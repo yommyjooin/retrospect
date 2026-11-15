@@ -1,16 +1,19 @@
 # 시스템 구조
 
-## 구성 (예정)
+## 구성
 
-- `web/` — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로.
-- `server/` — 별도 백엔드 API 서버. 웹과 나중의 스토어 앱이 같은 API를 쓴다.
+- `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
+- `server/` (예정) — Python 3.12 + FastAPI. 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
+  - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP, 카카오 OAuth (iOS 출시 시 Apple 로그인 요건 확인)
-  - 예약 작업(워커/크론): 공개일 처리, 알림 문자 발송
-- DB: 미정 (ADR로 결정)
+  - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
+  - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현. 로컬은 `ConsoleSender`. → ADR 0005
+- DB: PostgreSQL 16, Cloud SQL 서울. 앱은 `DATABASE_URL`만 안다. → ADR 0003
+- 특정 BaaS에 의존하지 않는다. 서버·DB 코드는 클라우드 전용 API를 쓰지 않는다.
 
 ## 데이터 모델 (초안)
 
-- **User**: id, phone(암호화), provider(phone/kakao/apple…), created_at
+- **User**: id, phone_enc(AES-GCM 암호문), phone_hash(HMAC-SHA256, UNIQUE), kakao_id(UNIQUE, nullable), created_at
 - **Season**: id, title, theme, object_type(tree…), reveal_at, owner_user_id, visibility(private/link/public)
 - **Question**: id, season_id, text, order
 - **Answer**: id, question_id, author_nickname, user_id(nullable), guest_token, body, created_at
