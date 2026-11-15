@@ -1,0 +1,132 @@
+"""계약: `app.services.accounts.claim_guest`.
+
+features.json `guest-claim`: 게스트가 인증하면 답이 계정으로 옮겨지고 다른 기기에서도 보인다.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+from sqlalchemy import select
+
+# isort: split
+from app.db.models import Answer
+from app.services.accounts import claim_guest
+from app.services.answers import Viewer, list_answers
+
+# isort: split
+from tests.acceptance.support import KST, Factory
+
+REVEAL = datetime(2026, 12, 25, 0, 0, tzinfo=KST)
+BEFORE = REVEAL - timedelta(days=3)
+TOKEN = "guest-claim-me"
+
+
+async def claim(db: Any, guest_token: str, user_id: uuid.UUID) -> int:
+    """새 세션에서 claim_guest를 부르고, 호출 뒤 커밋해 다른 세션에서 결과를 볼 수 있게 한다."""
+    async with db() as s:
+        moved = await claim_guest(s, guest_token, user_id)
+        await s.commit()
+    return moved
+
+
+async def owners(db: Any) -> dict[uuid.UUID, uuid.UUID | None]:
+    async with db() as s:
+        rows = (await s.execute(select(Answer.id, Answer.user_id))).all()
+    return {r[0]: r[1] for r in rows}
+
+
+async def test_claim_guest_moves_guest_answers_to_user_and_returns_count(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    s1 = await make.season(reveal_at=REVEAL)
+    s2 = await make.season(reveal_at=REVEAL)
+    q1 = await make.question(s1)
+    q2 = await make.question(s2)
+    a1 = await make.answer(q1, guest_token=TOKEN)
+    a2 = await make.answer(q1, guest_token=TOKEN)
+    a3 = await make.answer(q2, guest_token=TOKEN)
+
+    moved = await claim(db, TOKEN, user.id)
+
+    assert moved == 3
+    after = await owners(db)
+    assert after[a1.id] == user.id
+    assert after[a2.id] == user.id
+    assert after[a3.id] == user.id
+
+
+async def test_claim_guest_twice_returns_zero_the_second_time(db: Any, make: Factory) -> None:
+    user = await make.user()
+    q = await make.question(await make.season())
+    await make.answer(q, guest_token=TOKEN)
+    await make.answer(q, guest_token=TOKEN)
+
+    assert await claim(db, TOKEN, user.id) == 2
+    assert await claim(db, TOKEN, user.id) == 0
+
+
+async def test_claim_guest_with_unknown_token_returns_zero(db: Any, make: Factory) -> None:
+    user = await make.user()
+    q = await make.question(await make.season())
+    a = await make.answer(q, guest_token=TOKEN)
+
+    assert await claim(db, "guest-unknown", user.id) == 0
+    assert (await owners(db))[a.id] is None
+
+
+async def test_claim_guest_does_not_touch_answers_already_linked_to_another_user(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    other = await make.user()
+    q = await make.question(await make.season())
+    linked = await make.answer(q, user=other, guest_token=TOKEN)
+    free = await make.answer(q, guest_token=TOKEN)
+
+    moved = await claim(db, TOKEN, user.id)
+
+    assert moved == 1
+    after = await owners(db)
+    assert after[linked.id] == other.id
+    assert after[free.id] == user.id
+
+
+async def test_claim_guest_does_not_touch_answers_with_other_guest_token(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    q = await make.question(await make.season())
+    mine = await make.answer(q, guest_token=TOKEN)
+    others = await make.answer(q, guest_token="guest-someone-else")
+
+    moved = await claim(db, TOKEN, user.id)
+
+    assert moved == 1
+    after = await owners(db)
+    assert after[mine.id] == user.id
+    assert after[others.id] is None
+
+
+async def test_claimed_answers_are_mine_by_user_id_on_another_device(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    stranger = await make.user()
+    season = await make.season(reveal_at=REVEAL)
+    q = await make.question(season)
+    claimed = await make.answer(q, guest_token=TOKEN, body="게스트로 쓴 답")
+    theirs = await make.answer(q, user=stranger, body="남의 답")
+
+    await claim(db, TOKEN, user.id)
+
+    # 다른 기기: guest_token 없이 user_id 만으로 조회
+    async with db() as s:
+        views = {v.id: v for v in await list_answers(s, season.id, Viewer(user_id=user.id), BEFORE)}
+    assert views[claimed.id].is_mine is True
+    assert views[claimed.id].body == "게스트로 쓴 답"
+    assert views[theirs.id].is_mine is False
+    assert views[theirs.id].body is None
