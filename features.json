@@ -1,0 +1,40 @@
+{
+  "_rules": "에이전트는 passes 필드만 바꿀 수 있다. 끝까지 테스트한 뒤에만 true. 목록 추가·수정은 PM이 한다.",
+  "features": [
+    {
+      "id": "season-create",
+      "category": "season",
+      "description": "로그인한 사용자가 테마, 질문 목록, 공개일로 시즌을 만든다",
+      "steps": ["로그인", "시즌 만들기에서 제목·질문 2개·공개일 입력", "저장 후 초대 링크가 생성된다"],
+      "passes": false
+    },
+    {
+      "id": "guest-answer",
+      "category": "answer",
+      "description": "초대 링크로 들어온 사람이 가입 없이 닉네임으로 답을 건다",
+      "steps": ["로그아웃 상태로 초대 링크 열기", "닉네임 입력 후 질문에 답 작성", "트리에 걸린 개수가 1 늘어난다"],
+      "passes": false
+    },
+    {
+      "id": "reveal-hidden",
+      "category": "security",
+      "description": "공개일 전에는 API가 다른 사람의 답 본문을 내려주지 않는다",
+      "steps": ["공개일 전 시즌에 답 2개 작성", "다른 사용자로 답 목록 API 호출", "본문 없이 개수만 응답한다"],
+      "passes": false
+    },
+    {
+      "id": "guest-claim",
+      "category": "auth",
+      "description": "게스트가 문자 인증이나 카카오 로그인을 하면 답이 계정으로 옮겨지고 다른 기기에서도 보인다",
+      "steps": ["게스트로 답 작성", "문자 인증 완료", "다른 브라우저에서 같은 번호로 로그인하면 그 답이 보인다"],
+      "passes": false
+    },
+    {
+      "id": "reveal-notify",
+      "category": "notification",
+      "description": "공개일이 되면 트리가 열리고 인증한 참여자에게 알림 문자가 간다",
+      "steps": ["공개일이 지난 시즌 준비", "예약 작업 실행", "답 본문이 공개되고 문자 발송 기록이 남는다"],
+      "passes": false
+    }
+  ]
+}
