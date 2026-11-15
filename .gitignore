@@ -8,3 +8,11 @@ build/
 .svelte-kit/
 .obsidian/workspace*.json
 .claude/settings.local.json
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+mutants/
