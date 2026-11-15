@@ -49,6 +49,9 @@ select = [
 ]
 ignore = []
 
+[tool.ruff.lint.isort]
+known-first-party = ["app", "tests"]
+
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S105", "S106"]  # assert, test secrets
 "migrations/**" = ["E501"]
@@ -59,6 +62,18 @@ python_version = "3.12"
 strict = true
 files = ["app", "tests"]
 plugins = ["pydantic.mypy"]
+# tests/ 는 __init__.py 없는 네임스페이스 패키지다. 경로 기준으로 모듈 이름을 정한다
+# (tests/acceptance/support.py -> tests.acceptance.support).
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+# 인수 테스트는 test-designer 소유라 고치지 않는다. 테스트 쪽 표기에서만 나는 오류를 여기서 푼다.
+# - implicit_reexport: support.py의 `UTC = UTC` 재노출
+# - comparison-overlap: `type(SmsSender) is type(Protocol)` (런타임 확인용 비교)
+# - func-returns-value: `result = await sender.send(...)`로 None 반환을 확인하는 문장
+module = ["tests.acceptance.*"]
+implicit_reexport = true
+disable_error_code = ["comparison-overlap", "func-returns-value"]
 
 [[tool.mypy.overrides]]
 module = ["phonenumbers.*"]
