@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-15 — server-foundation QA 반려
+
+- **한 일**: qa-reviewer 검수. 구현 결함·원칙 위반은 없음. 204 테스트 통과, 인수 테스트 무변경 확인. mutmut 설정 수정(PM).
+- **반려 사유**:
+  1. (높음) "내 답이 있는 viewer에게도 남의 본문이 결과 행으로 오지 않는다"를 인수 테스트가 확인하지 않음. 공개 전 시즌 전체 본문을 조회해 파이썬에서 거르는 구현(실제 DB 레벨 누출)도 인수 테스트를 통과함. 지키는 건 SQL 문자열을 대조하는 단위 테스트 하나뿐.
+  2. (중간) 공개 후 `author_nickname`, `question_id`를 지키는 테스트가 없음 (뮤턴트 생존).
+  3. (중간) mutmut 설정 오류로 주간 CI가 실패를 가림 → PM이 수정함.
+  4. (낮음) claim_guest "커밋하지 않음"이 인수 테스트에 없음. 빈 `guest_token` 허용.
+- **남은 일**: (대표 승인 필요) test-designer 인수 테스트 보강 + `acceptance-change` 라벨. backend-dev 단위 테스트를 동작 기반으로 교체. 계약에 빈 guest_token 규칙 추가 여부. ADR 0006 승인.
+- **막힌 것**: 대표 결정 대기
+- **다음 시작점**: 승인되면 test-designer에게 QA 보고서의 "test-designer 권고" (a)(b)(c) 브리핑.
+
+
 ## 2026-11-15 — 서버 기반 구현 (backend-dev, 브랜치 `feat/server-foundation`)
 
 - **한 일**: `docs/architecture/server-foundation.md` 계약대로 `server/app/`(config, main, security/phone, sms, db, services/answers·accounts), Alembic 첫 마이그레이션, 단위 테스트 40개, Dockerfile, `.env.example`, `server/README.md`. 인수 테스트 164개는 수정 없이 전부 통과 (`git diff cb07b4f -- server/tests/acceptance/` 비어 있음). ruff, mypy strict, 마이그레이션 왕복 통과.
