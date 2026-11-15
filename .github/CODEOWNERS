@@ -1,0 +1,6 @@
+# 모든 변경은 대표 리뷰. 인수 테스트와 원칙 문서는 특히.
+*                          @yommyjooin
+/server/tests/acceptance/  @yommyjooin
+/AGENTS.md                 @yommyjooin
+/docs/product/             @yommyjooin
+/docs/decisions/           @yommyjooin

@@ -20,6 +20,8 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/product/` — 비전, MVP 범위
 - `docs/architecture/` — 시스템 구조, 데이터 모델, 플랫폼 로드맵
 - `docs/decisions/` — 결정 기록(ADR)
+- `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
+- `docs/engineering/testing.md` — 테스트 전략 (작성자 분리, 뮤테이션, 진짜 DB)
 - `progress.md` — 진행 로그와 핸드오프 노트 (최신이 위)
 - `features.json` — 기능 목록과 통과 여부
 
@@ -49,6 +51,8 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
+- 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
+- 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 
 ## 대표 승인이 필요한 것 (에이전트는 초안까지만)
 
