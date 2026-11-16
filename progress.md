@@ -4,6 +4,21 @@
 
 ---
 
+## 2026-11-16 — 인증 구현: 문자 인증번호 + 세션 (backend-dev, 브랜치 `feat/7-auth-otp`, 이슈 #7)
+
+- **한 일**: `create_app(sms_sender=, clock=)`과 `/auth/otp/request`, `/auth/otp/verify`, `/auth/me`, `/auth/logout` 구현. 테이블 `otps`, `auth_phone_states`, `auth_sessions`(마이그레이션 `0003`). `PhoneCrypto.otp_tag`/`otp_matches` 추가. 단위 테스트 `server/tests/unit/test_auth_internals.py`. `overview.md`(구성·데이터 모델·인증 절), `server/README.md`, ADR 0007(제안) 작성.
+- **결정과 이유**
+  - 인증번호는 번호 MAC 키셋으로 도메인 분리된 입력을 MAC해 저장. 계약의 환경 변수가 DB URL과 키셋 둘뿐이라 새 비밀 없이 6자리 대입을 막는 방법(ADR 0007).
+  - 세션 토큰은 `token_urlsafe(32)`, DB에는 SHA-256. 로그아웃은 행 삭제.
+  - 번호별 직렬화는 `pg_advisory_xact_lock(int4 네임스페이스, phone_hash 앞 4바이트)`. 상태 행이 없는 번호도 잠근다.
+  - 수락된 요청 = `otps` 한 행. 간격·횟수는 `issued_at`으로 센다. "가장 최근 발급"은 id 순서.
+  - 잠금 때 연속 실패 수를 0으로 되돌려 둔다(풀리면 0에서 시작).
+  - 문자는 커밋 뒤에 보낸다. 발송 실패 = 503, 그 요청은 수락으로 남는다(계약에 없는 부분, ADR 0007에 기록).
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 859개 통과, auth 인수 테스트 261개 3회 반복 통과. `git diff 525faf2 -- server/tests/acceptance/` 비어 있음.
+- **남은 일**: qa-reviewer 검수와 `app/services/auth.py`·`app/security/tokens.py` 뮤테이션. 만료 세션 행 정리 배치(지금은 로그아웃 때만 지움). MAC 키 교체 배치에 `otps`·`auth_phone_states` 포함(ADR 0007). 실제 문자 발송(솔라피, 대표 승인). AGENTS.md "레포 구조"의 server 설명 갱신(범위 밖이라 PM 몫).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/auth.py`, `server/app/api/auth.py`, `docs/decisions/0007-auth-otp-and-session-storage.md`
+
 ## 2026-11-16 — 하네스 v3: 태스크·요구사항·용어
 
 - **한 일**: 이슈 템플릿(`.github/ISSUE_TEMPLATE/`), 태스크 관리 규칙(`docs/engineering/tasks.md`), 로드맵(`docs/product/roadmap.md`), 요구사항 템플릿(`docs/product/requirements/_template.md`), 용어집(`docs/domain/glossary.md`), 작성 규칙(`docs/engineering/writing.md`). 문서 지도에 독자 열·archive 규칙 추가, 브리핑 양식에 금지·멈출 조건·검증 명령 추가. `/feature`에 이슈·요구사항 단계, `/weekly-retro`에 계획·용어 어긋남 점검 추가. 라벨 14개 생성. 첫 이슈 #7(인증).
