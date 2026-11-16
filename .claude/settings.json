@@ -8,5 +8,8 @@
       "Bash(git push --force:*)",
       "Bash(git push origin main:*)"
     ]
-  }
+  },
+  "enabledMcpjsonServers": [
+    "context7"
+  ]
 }
