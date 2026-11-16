@@ -35,6 +35,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - name: mutmut
-        run: uv run mutmut run || true
+        # 테스트가 DB 하나를 공유하므로 병렬 실행하지 않는다.
+        run: uv run mutmut run --max-children 1
       - name: 결과
+        if: always()
         run: uv run mutmut results

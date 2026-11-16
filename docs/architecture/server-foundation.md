@@ -23,19 +23,21 @@
 - `app: FastAPI`
 - `GET /health` → `200`, `{"status": "ok"}`. DB 없이도 응답.
 - `GET /health/db` → DB 연결되면 `200`, `{"database": "ok"}`. 연결 실패 시 `503`, `{"database": "unavailable"}`. 응답에 접속 문자열이나 예외 메시지를 넣지 않는다.
+- 앱은 프로세스 환경 변수 `DATABASE_URL`을 읽어 DB에 연결한다. DB가 없어도 앱 시작(lifespan)은 실패하지 않는다. 연결은 요청 시점에 시도한다.
 
 ## `app.security.phone`
 
 - `normalize_phone(raw: str) -> str` — 한국 번호를 E.164로. `"010-1234-5678"`, `"01012345678"`, `"+82 10 1234 5678"` → `"+821012345678"`. 휴대폰 번호가 아니거나 유효하지 않으면 `ValueError`.
-- `hash_phone(e164: str, key: bytes) -> str` — HMAC-SHA256의 소문자 hex 64자. 같은 입력·키 → 같은 값, 키가 다르면 다른 값.
+- 휴대폰이 아닌 번호(유선 02/031 등, 070 인터넷 전화, 1588 대표번호)도 `ValueError`. 한국 번호만 다룬다.
+- `hash_phone(e164: str, key: bytes) -> str` — E.164 문자열의 UTF-8 바이트에 대한 HMAC-SHA256의 소문자 hex 64자. 같은 입력·키 → 같은 값, 키가 다르면 다른 값.
 - `encrypt_phone(e164: str, key: bytes) -> bytes` — AES-256-GCM, 호출마다 새 nonce. 같은 번호를 두 번 암호화하면 결과가 다르다. 결과에 번호 원문(UTF-8 바이트)이 들어 있지 않다.
 - `decrypt_phone(token: bytes, key: bytes) -> str` — 왕복 복원. 다른 키나 변조된 토큰이면 `ValueError`.
-- `mask_phone(e164: str) -> str` — 로그용. `"+821012345678"` → `"+8210****5678"`.
+- `mask_phone(e164: str) -> str` — 로그용. 앞 5자 + `****` + 끝 4자리. `"+821012345678"` → `"+8210****5678"`.
 
 ## `app.sms`
 
 - `SmsSender` (typing.Protocol): `async def send(self, to_e164: str, text: str) -> None`
-- `ConsoleSender` — 실제로 보내지 않는다. `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다. 로그를 남긴다면 번호는 `mask_phone`으로, 본문은 남기지 않는다.
+- `ConsoleSender()` — 인자 없이 생성. 실제로 보내지 않는다. `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다. 로그나 stdout/stderr에 무언가 남긴다면 번호는 `mask_phone`으로만, 본문은 절대 남기지 않는다.
 
 ## `app.db`
 
@@ -45,24 +47,31 @@
   - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `created_at`
   - `Season`: `id`, `owner_user_id` (FK User, NOT NULL), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `created_at`
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE)
-  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다.
-- DB 제약 위반은 `sqlalchemy.exc.IntegrityError`로 드러난다.
+  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다. `guest_token`은 NULL이거나 1자 이상이다(빈 문자열 금지, CHECK 제약). 빈 문자열은 식별자로 보지 않는다.
+- `id`와 `created_at`은 생략하면 자동으로 채워진다 (UUID, 현재 시각 timezone-aware). `object_type`/`visibility` 기본값은 ORM 기본값과 DB `server_default` 둘 다 둔다.
+- 길이 규칙(닉네임 1–20자, 본문 1–2000자, 빈 문자열 금지)은 `CHECK (char_length(...) BETWEEN ...)` 제약으로 둔다. varchar 길이 제한(`String(20)`)으로 구현하지 않는다.
+- DB 제약 위반(UNIQUE, FK, NOT NULL, CHECK)은 모두 `sqlalchemy.exc.IntegrityError`로 드러난다.
 
 ## `app.services.answers`
 
 - `Viewer` — dataclass: `user_id: UUID | None = None`, `guest_token: str | None = None`
 - `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
 - `async def list_answers(session: AsyncSession, season_id: UUID, viewer: Viewer, now: datetime) -> list[AnswerView]`
-  - `now`는 timezone-aware여야 한다. naive면 `ValueError`.
+  - `now`는 timezone-aware여야 한다. naive(`tzinfo is None` 또는 `utcoffset()`이 `None`)면 `ValueError`.
   - `now < reveal_at`: 남의 답은 `body=None`. 내 답(같은 `user_id` 또는 같은 `guest_token`)은 `body`가 보인다.
   - `now >= reveal_at`: 모든 답의 `body`가 보인다.
+  - 공개 전후 모두 `id`, `question_id`, `author_nickname`, `created_at`, `is_mine`은 저장된 값 그대로다.
+  - `now`는 호출자(API 계층)가 서버 시각으로 넘긴다. 클라이언트가 보낸 시각을 쓰지 않는다.
   - 순서: `created_at` 오름차순.
-  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다** (조회 컬럼에서 제외).
+  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다**. 판정 기준: 공개 전 조회에서 실행되는 모든 SELECT를 같은 파라미터로 다시 실행했을 때, 그 결과 행 어디에도 남의 답 본문이 없다. 내 답이 있는 viewer(user_id만, guest_token만, 둘 다)에게도 똑같이 적용된다. 다른 시즌의 남의 답도 마찬가지다. 본문에서 파생된 값(길이, 해시, 일부분)도 내려주지 않는다. `Viewer(guest_token="")`는 guest_token이 없는 것으로 본다. 내 답이 없는 viewer라면 SELECT에 `answers.body`가 조회 컬럼으로 들어가지 않는다.
+  - 없는 `season_id`면 빈 리스트.
 - `async def count_answers(session: AsyncSession, season_id: UUID) -> int`
 
 ## `app.services.accounts`
 
 - `async def claim_guest(session: AsyncSession, guest_token: str, user_id: UUID) -> int`
   - 해당 `guest_token`이고 `user_id`가 비어 있는 답을 전부 `user_id`로 옮긴다. 옮긴 개수를 반환.
-  - 한 트랜잭션. 두 번 호출하면 두 번째는 `0`.
+  - 한 트랜잭션. 커밋은 함수 안에서 하지 않고 호출자가 한다(호출자가 커밋한 뒤 다시 불러도 결과가 같아야 한다). 두 번 호출하면 두 번째는 `0`.
   - 이미 다른 사용자에게 연결된 답은 건드리지 않는다.
+  - 호출 후 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
+  - 빈 문자열 `guest_token`이면 아무것도 옮기지 않고 `0`.

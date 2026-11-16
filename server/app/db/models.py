@@ -1,0 +1,121 @@
+"""데이터 모델. 규칙은 DB 제약(UNIQUE, FK, NOT NULL, CHECK)으로도 강제한다 (ADR 0003).
+
+문자열은 모두 ``Text``다. 길이 규칙은 varchar 길이가 아니라 ``char_length`` CHECK로 둔다.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import UTC, datetime
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Integer,
+    LargeBinary,
+    Text,
+    UniqueConstraint,
+    Uuid,
+    func,
+    text,
+)
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+
+VISIBILITIES = ("private", "link", "public")
+NICKNAME_MAX = 20
+BODY_MAX = 2000
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _id() -> Mapped[uuid.UUID]:
+    return mapped_column(
+        Uuid, primary_key=True, default=uuid.uuid4, server_default=text("gen_random_uuid()")
+    )
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(
+        DateTime(timezone=True), nullable=False, default=_now, server_default=func.now()
+    )
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = _id()
+    phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
+    phone_hash: Mapped[str | None] = mapped_column(Text, unique=True)
+    kakao_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Season(Base):
+    __tablename__ = "seasons"
+    __table_args__ = (
+        CheckConstraint(
+            "visibility IN ({})".format(", ".join(f"'{v}'" for v in VISIBILITIES)),
+            name="visibility_allowed",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _id()
+    owner_user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    theme: Mapped[str | None] = mapped_column(Text)
+    object_type: Mapped[str] = mapped_column(
+        Text, nullable=False, default="tree", server_default="tree"
+    )
+    reveal_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    visibility: Mapped[str] = mapped_column(
+        Text, nullable=False, default="link", server_default="link"
+    )
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Question(Base):
+    __tablename__ = "questions"
+    __table_args__ = (UniqueConstraint("season_id", "position"),)
+
+    id: Mapped[uuid.UUID] = _id()
+    season_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), nullable=False
+    )
+    text: Mapped[str] = mapped_column(Text, nullable=False)
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+
+
+class Answer(Base):
+    __tablename__ = "answers"
+    __table_args__ = (
+        CheckConstraint(
+            f"char_length(author_nickname) BETWEEN 1 AND {NICKNAME_MAX}",
+            name="author_nickname_length",
+        ),
+        CheckConstraint(f"char_length(body) BETWEEN 1 AND {BODY_MAX}", name="body_length"),
+        CheckConstraint(
+            "user_id IS NOT NULL OR guest_token IS NOT NULL", name="has_author_identity"
+        ),
+        # 빈 문자열은 식별자가 아니다. NULL이거나 1자 이상만 허용한다.
+        CheckConstraint(
+            "guest_token IS NULL OR char_length(guest_token) >= 1",
+            name="guest_token_not_empty",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = _id()
+    question_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    author_nickname: Mapped[str] = mapped_column(Text, nullable=False)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
+    guest_token: Mapped[str | None] = mapped_column(Text, index=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = _created_at()

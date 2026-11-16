@@ -58,7 +58,7 @@ cd server
 export TEST_DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect_test
 uv run pytest                     # 전체
 uv run pytest tests/acceptance    # 인수 테스트만
-uv run mutmut run                 # 뮤테이션 (느림)
+uv run mutmut run --max-children 1   # 뮤테이션 (느림, DB 공유라 병렬 금지)
 ```
 
 커버리지는 참고 지표다. 목표치를 채우려고 의미 없는 테스트를 쓰지 않는다.

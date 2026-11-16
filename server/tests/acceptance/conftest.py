@@ -1,0 +1,120 @@
+"""인수 테스트 공용 픽스처.
+
+이 파일은 `docs/architecture/server-foundation.md` 계약에 있는 공개 API만 쓴다.
+구현 내부(`server/app/`의 비공개 구조)를 가정하지 않는다.
+
+- DB가 필요한 테스트는 `TEST_DATABASE_URL`이 없으면 **실패**한다 (조용히 skip 하지 않는다).
+- 세션 시작 시 `server/`에서 `alembic upgrade head`, 끝날 때 `alembic downgrade base`.
+- 각 테스트가 끝나면 모델의 모든 테이블을 TRUNCATE 해서 다음 테스트는 빈 DB에서 시작한다.
+"""
+
+from __future__ import annotations
+
+import base64
+import os
+from collections.abc import AsyncIterator, Iterator
+from typing import Any
+
+import pytest
+import pytest_asyncio
+
+from tests.acceptance.support import Factory, run_alembic
+
+# 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키는 테스트 세션마다 새로 만든다.
+TEST_PHONE_ENC_KEY = os.urandom(32)
+TEST_PHONE_HASH_KEY = os.urandom(32)
+os.environ["PHONE_ENC_KEY"] = base64.b64encode(TEST_PHONE_ENC_KEY).decode()
+os.environ["PHONE_HASH_KEY"] = base64.b64encode(TEST_PHONE_HASH_KEY).decode()
+_TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
+if _TEST_DATABASE_URL:
+    os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
+
+MISSING_DB_MESSAGE = (
+    "TEST_DATABASE_URL 환경 변수가 없습니다. DB 인수 테스트는 실제 PostgreSQL 16이 필요합니다. "
+    "예: export TEST_DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect_test"
+)
+
+
+# ---------------------------------------------------------------- keys
+
+
+@pytest.fixture
+def enc_key() -> bytes:
+    return os.urandom(32)
+
+
+@pytest.fixture
+def hash_key() -> bytes:
+    return os.urandom(32)
+
+
+# ---------------------------------------------------------------- database
+
+
+@pytest.fixture(scope="session")
+def database_url() -> str:
+    if not _TEST_DATABASE_URL:
+        pytest.fail(MISSING_DB_MESSAGE, pytrace=False)
+    return _TEST_DATABASE_URL
+
+
+@pytest.fixture(scope="session")
+def migrated(database_url: str) -> Iterator[str]:
+    """스키마를 `alembic upgrade head`로 만들고, 세션 끝에 `downgrade base`."""
+    run_alembic(database_url, "upgrade", "head")
+    yield database_url
+    run_alembic(database_url, "downgrade", "base")
+
+
+@pytest_asyncio.fixture(scope="session")
+async def engine(migrated: str) -> AsyncIterator[Any]:
+    from app.db.session import create_engine
+
+    eng = create_engine(migrated)
+    yield eng
+    await eng.dispose()
+
+
+@pytest.fixture(scope="session")
+def sessionmaker(engine: Any) -> Any:
+    from app.db.session import create_sessionmaker
+
+    return create_sessionmaker(engine)
+
+
+async def truncate_all(engine: Any) -> None:
+    from sqlalchemy import text
+
+    # isort: split
+    from app.db.base import Base
+
+    preparer = engine.sync_engine.dialect.identifier_preparer
+    names = ", ".join(preparer.format_table(t) for t in Base.metadata.sorted_tables)
+    if not names:
+        return
+    async with engine.begin() as conn:
+        await conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+
+
+@pytest_asyncio.fixture
+async def db(engine: Any, sessionmaker: Any) -> AsyncIterator[Any]:
+    """빈 DB에서 시작하는 테스트용. sessionmaker를 돌려주고, 끝나면 모든 테이블을 비운다."""
+    await truncate_all(engine)
+    yield sessionmaker
+    await truncate_all(engine)
+
+
+@pytest_asyncio.fixture
+async def session(db: Any) -> AsyncIterator[Any]:
+    """제약 위반 확인용 단일 세션. 끝나면 롤백하고 닫는다."""
+    s = db()
+    try:
+        yield s
+    finally:
+        await s.rollback()
+        await s.close()
+
+
+@pytest.fixture
+def make(db: Any) -> Factory:
+    return Factory(db)
