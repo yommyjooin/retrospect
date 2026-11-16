@@ -19,7 +19,7 @@
 - 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET` (server-foundation과 같다).
 - `app.main.create_app(*, sms_sender: SmsSender | None = None, clock: Callable[[], datetime] | None = None) -> FastAPI`
   - `sms_sender`가 `None`이면 `ConsoleSender()`를 쓴다.
-  - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. 시간대가 없는(naive) 값을 돌려주면 그 요청은 `503 {"error": "unavailable"}`이다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
+  - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. 시간대가 없는(naive) 값을 돌려주면, 요청 검사(400)와 인증 헤더 검사(401)를 통과해 시간 규칙을 판단해야 하는 요청은 `503 {"error": "unavailable"}`이다. 그 전에 400/401로 끝나는 요청은 그대로 400/401이다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
   - 앱마다 상태를 메모리에 두지 않는다. 제한·인증번호·세션 상태는 모두 DB에 있다. 같은 DB를 쓰는 다른 `create_app()` 인스턴스에서도 같은 제한이 적용된다(서버 여러 대, 재시작 대비).
 - `app.main.app`은 `create_app()`으로 만든 기본 앱이다. 기존 `/health`, `/health/db` 동작은 그대로다.
 - 시작할 때(lifespan) DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 둘 중 하나라도 준비되지 않으면 아래 `/auth/*` 엔드포인트는 모두 `503 {"error": "unavailable"}`. 이때도 앱은 뜨고 `/health`는 200이다.
