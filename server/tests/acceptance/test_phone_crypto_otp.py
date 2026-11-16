@@ -180,13 +180,73 @@ def test_otp_does_not_match_bytes_of_a_different_length_or_shape_and_raises_noth
     assert crypto.otp_matches(candidate, E164, CODE) is False
 
 
+# ---------------------------------------------------------------- 비ASCII 인증번호 (입력은 UTF-8)
+
+NON_ASCII_CODES = [
+    "１２３４５６",  # 전각  # noqa: RUF001
+    "١٢٣٤٥٦",  # 아랍-인도
+    "१२३४५६",  # 데바나가리
+    "𝟏𝟐𝟑𝟒𝟓𝟔",  # 수학 굵은 숫자  # noqa: RUF001
+    "12345６",  # 마지막 한 자리만 전각  # noqa: RUF001
+    "인증번호",
+    "😀",
+]
+
+non_ascii_text = st.text(alphabet=st.characters(exclude_categories=["Cs"]), max_size=12).filter(
+    lambda t: not t.isascii()
+)
+
+
+@pytest.mark.parametrize("code", NON_ASCII_CODES)
+def test_otp_tag_of_a_non_ascii_code_is_the_mac_of_its_utf8_bytes(
+    crypto: PhoneCrypto, mac_keyset: str, code: str
+) -> None:
+    assert crypto.otp_tag(E164, code) == expected_tag(mac_keyset, E164, code)
+
+
+@settings(max_examples=100, deadline=None)
+@given(code=non_ascii_text)
+def test_otp_tag_of_any_unicode_code_is_the_mac_of_its_utf8_bytes(code: str) -> None:
+    c = _module_crypto()
+    assert c.otp_tag(E164, code) == expected_tag(_module_mac_keyset(), E164, code)
+
+
+@pytest.mark.parametrize("code", NON_ASCII_CODES)
+def test_otp_does_not_match_an_ascii_code_tag_with_a_non_ascii_code_and_raises_nothing(
+    crypto: PhoneCrypto, code: str
+) -> None:
+    tag = crypto.otp_tag(E164, "123456")
+    assert crypto.otp_matches(tag, E164, code) is False
+
+
+@settings(max_examples=100, deadline=None)
+@given(code=non_ascii_text)
+def test_otp_does_not_match_an_ascii_code_tag_with_any_unicode_code(code: str) -> None:
+    c = _module_crypto()
+    assert c.otp_matches(c.otp_tag(E164, "123456"), E164, code) is False
+
+
+@pytest.mark.parametrize("code", NON_ASCII_CODES)
+def test_otp_matches_a_non_ascii_code_tag_with_the_same_code(
+    crypto: PhoneCrypto, code: str
+) -> None:
+    assert crypto.otp_matches(crypto.otp_tag(E164, code), E164, code) is True
+
+
 # ---------------------------------------------------------------- hypothesis 용 공용 crypto
 
 _crypto_cache: list[PhoneCrypto] = []
+_mac_keyset_cache: list[str] = []
+
+
+def _module_mac_keyset() -> str:
+    if not _mac_keyset_cache:
+        _mac_keyset_cache.append(new_mac_keyset())
+    return _mac_keyset_cache[0]
 
 
 def _module_crypto() -> PhoneCrypto:
     """hypothesis 테스트는 함수 단위 픽스처를 쓰지 않는다. 모듈에서 한 번 만든 키셋을 쓴다."""
     if not _crypto_cache:
-        _crypto_cache.append(load(new_aead_keyset(), new_mac_keyset()))
+        _crypto_cache.append(load(new_aead_keyset(), _module_mac_keyset()))
     return _crypto_cache[0]
