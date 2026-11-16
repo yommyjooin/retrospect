@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-16 — ADR 0006 구현: Tink 키셋 (backend-dev, 브랜치 `feat/phone-keyset`)
+
+- **한 일**: `tink` 런타임 의존성 추가, `cryptography` 제거. `Settings`가 `phone_aead_keyset`/`phone_mac_keyset`(SecretStr), `kms_kek_uri`를 받는다. `app/security/keys.py`에 `load_phone_crypto`, `PhoneCrypto`, `python -m app.security.keys generate`. `phone.py`의 옛 원본 키 API 삭제. 단위 테스트 갱신, `overview.md`·`server/README.md`·`.env.example` 갱신.
+- **결정과 이유**
+  - 설정 검증 오류: `Settings.__init__`에서 `ValidationError`를 잡아 input 없는 새 오류(`from_exception_data`, 같은 type/loc/msg)로 만들고 `except` 밖에서 올린다. `hide_input_in_errors`는 `errors()`의 input을 지우지 않고, missing 오류의 input은 입력 전체(다른 키셋 포함)이기 때문.
+  - mypy: tink에 py.typed가 없어 `server/typings/tink/`에 쓰는 API만 최소 스텁. `ignore_missing_imports`만 쓰면 인수 테스트 `support.py`에서 no-any-return이 나고, `follow_untyped_imports`는 pb2 속성·type-abstract 오류가 난다.
+  - KMS: `gcp-kms://`만 지원, `tink.integration.gcpkms`를 지연 import. `tink[gcpkms]` extra(google-cloud-kms, grpc)는 설치하지 않음. 다른 prefix는 `ValueError`.
+  - DB 컬럼은 그대로(TEXT, bytea). 마이그레이션 없음.
+- **결과**: ruff check/format, mypy strict, 마이그레이션 왕복, pytest 417개 통과(`--with tink` 없이). `git diff 6697f15 -- server/tests/acceptance/` 비어 있음. `uv sync --locked` 성공.
+- **남은 일**: qa-reviewer 검수와 `app/security/keys.py` 뮤테이션. 운영 전 `tink[gcpkms]` 추가와 Cloud KMS·Secret Manager 설정(대표 승인). 앱 시작 시 `load_phone_crypto` 호출(아직 사용처 없음).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/security/keys.py`, `server/app/config.py`, `server/typings/tink/`
+
 ## 2026-11-16 — server-foundation QA 통과
 
 - **한 일**: 반려 2회 후 통과. test-designer가 차분 재실행 테스트(`1b9072d`)로 공개 전 파생값(길이·해시·일부분) 유출을 잡게 함. 빈 토큰 viewer, `utcoffset()` None, Protocol 검사 보강. PM이 계약에 naive 정의·파생값 규칙 추가(`faf1d43`).
