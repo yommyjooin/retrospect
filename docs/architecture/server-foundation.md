@@ -42,7 +42,7 @@
   - 키셋 JSON이 깨졌거나, 키 타입이 다르거나(AEAD 자리에 MAC 키셋 등), 암호화 키셋인데 KEK나 AAD가 맞지 않으면 `ValueError`.
   - 키셋 안의 **모든** 키가 허용 형식이어야 한다. AEAD: AES-256-GCM, 출력 prefix 타입 TINK. MAC: HMAC-SHA256, 태그 32바이트, 출력 prefix 타입 TINK. AES-128-GCM, RAW/LEGACY/CRUNCHY prefix, 짧은 태그 등은 `ValueError`.
   - `kms_kek_uri`가 없는데 `kek`를 넘기면 설정 오류로 보고 `ValueError`.
-  - `ValueError`의 메시지에 키셋 내용이 들어가지 않고, 원인 예외를 연결하지 않는다(`__cause__`와 `__context__`가 `None`, 즉 `raise ... from None`).
+  - `ValueError`의 메시지에 키셋 내용이 들어가지 않고, 원인 예외를 연결하지 않는다: `__cause__`와 `__context__`가 모두 `None`이다. (`raise ... from None`만으로는 `__context__`가 남으므로, 원래 예외를 처리한 `except` 블록 밖에서 새 `ValueError`를 올린다.)
 - `PhoneCrypto` — 번호 암호화와 조회 해시를 맡는다. 키 바이트를 밖으로 노출하지 않는다.
   - `encrypt(e164: str, user_id: UUID) -> bytes` — 키셋의 primary 키로 AEAD 암호화. AAD는 `b"retrospect:users.phone_enc:" + user_id.bytes`. 호출마다 결과가 다르다. 결과에 번호 원문(UTF-8 바이트)이 들어 있지 않다. 결과 앞 5바이트는 Tink 출력 prefix(버전 1바이트 + 키 id 4바이트)다.
   - `decrypt(token: bytes, user_id: UUID) -> str` — 왕복 복원. 다른 `user_id`(다른 행에 복사한 암호문), 다른 키셋, 변조된 토큰이면 `ValueError`.
