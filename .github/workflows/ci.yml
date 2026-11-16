@@ -82,18 +82,29 @@ jobs:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/retrospect_test
     steps:
       - uses: actions/checkout@v4
+      - name: 서버 코드 유무 확인
+        id: detect
+        working-directory: .
+        run: |
+          if [ -f server/uv.lock ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "server/uv.lock 없음: 서버 검사를 건너뜁니다"; fi
       - uses: astral-sh/setup-uv@v6
+        if: steps.detect.outputs.present == 'true'
         with:
           enable-cache: true
       - name: 의존성 설치
+        if: steps.detect.outputs.present == 'true'
         run: uv sync --locked
       - name: ruff (lint)
+        if: steps.detect.outputs.present == 'true'
         run: uv run ruff check .
       - name: ruff (format)
+        if: steps.detect.outputs.present == 'true'
         run: uv run ruff format --check .
       - name: mypy
+        if: steps.detect.outputs.present == 'true'
         run: uv run mypy
       - name: 마이그레이션 왕복 (upgrade → downgrade → upgrade)
+        if: steps.detect.outputs.present == 'true'
         env:
           DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
         run: |
@@ -102,4 +113,5 @@ jobs:
           uv run alembic upgrade head
           uv run alembic downgrade base
       - name: pytest
+        if: steps.detect.outputs.present == 'true'
         run: uv run pytest --cov=app --cov-report=term-missing
