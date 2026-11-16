@@ -19,8 +19,11 @@ BODY_FRAGMENTS = [TEXT, "482913", "비밀본문-xyzzy"]
 
 
 def test_sms_sender_is_a_typing_protocol() -> None:
-    # 메타클래스가 typing.Protocol의 메타클래스다 (= Protocol로 정의된 클래스).
-    assert isinstance(SmsSender, type(Protocol))
+    # typing.Protocol을 직접 상속해 정의한 클래스만 `_is_protocol`이 True다.
+    # (Protocol을 구현한 일반 클래스나 ABC는 False — 메타클래스 검사보다 강하다.)
+    assert getattr(SmsSender, "_is_protocol", False) is True
+    assert Protocol in SmsSender.__mro__
+    assert getattr(ConsoleSender, "_is_protocol", False) is False
     assert inspect.iscoroutinefunction(SmsSender.send)
     assert list(inspect.signature(SmsSender.send).parameters) == ["self", "to_e164", "text"]
 

@@ -11,7 +11,7 @@ import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone, tzinfo
 from typing import Any
 
 import pytest
@@ -838,3 +838,259 @@ async def test_rerun_detector_catches_a_leaky_parameterised_select(
     rows = await rerun_selects(engine, captured)
     assert w.marker["bob"] in markers_in_rows(rows, {w.marker["bob"]})
     assert w.marker["other_season"] not in markers_in_rows(rows, {w.marker["other_season"]})
+
+
+# ---------------------------------------------------------------- differential re-run
+#
+# 계약: "본문에서 파생된 값(길이, 해시, 일부분)도 내려주지 않는다."
+# 표지 문자열을 찾는 방식은 md5(body), char_length(body), left(body, 3) 같은 파생 값을 못 잡는다.
+# 그래서 차분으로 판정한다: 공개 전 조회의 SELECT를 다시 실행한 결과(R1)를 얻고,
+# **남의 답 본문만** 길이·내용이 모두 다른 값으로 바꿔 커밋한 뒤
+# 같은 SELECT를 다시 실행한 결과(R2)가 R1과 같아야 한다.
+# 결과가 남의 본문에 조금이라도 의존하면 R1 != R2 가 된다.
+
+DIFF_VIEWER_KINDS = [
+    "user_id_only",
+    "guest_token_only",
+    "user_id_and_guest_token",
+    "dual_answer_by_user_id",
+    "dual_answer_by_guest_token",
+    "anonymous",
+    "user_without_answers",
+    "guest_without_answers",
+    "empty_guest_token",
+    "user_id_with_empty_guest_token",
+]
+
+
+def _diff_viewer(w: LeakWorld, kind: str) -> Any:
+    if kind == "empty_guest_token":
+        return Viewer(guest_token="")
+    if kind == "user_id_with_empty_guest_token":
+        return Viewer(user_id=w.alice.id, guest_token="")
+    return _leak_viewer(w, kind)
+
+
+def _replacement_body(old: str) -> str:
+    # 첫 글자, 끝 글자, 길이, 해시가 모두 old와 다르다. 본문 CHECK(1~2000자) 안에 든다.
+    target = len(old) + 1 if len(old) < 2000 else len(old) - 1
+    base = (f"~바뀐본문-{uuid.uuid4().hex}-" + "q" * target)[: target - 1]
+    new = base + "!"
+    assert new[0] != old[0] and new[-1] != old[-1] and len(new) != len(old)
+    assert new[:3] != old[:3] and new[-3:] != old[-3:]
+    assert 1 <= len(new) <= 2000
+    return new
+
+
+async def replace_bodies(engine: Any, w: LeakWorld, names: set[str]) -> None:
+    """이름으로 고른 답의 본문을 별도 연결에서 바꾸고 커밋한다. w.marker도 새 값으로 갱신."""
+    from sqlalchemy import update
+
+    async with engine.begin() as conn:
+        for name in sorted(names):
+            old = w.marker[name]
+            new = _replacement_body(old)
+            result = await conn.execute(update(Answer).where(Answer.body == old).values(body=new))
+            assert result.rowcount == 1, f"테스트 데이터 오류: {name} 답을 찾지 못함"
+            w.marker[name] = new
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, dict):
+        return tuple(sorted((repr(k), _freeze(v)) for k, v in value.items()))
+    if isinstance(value, list | tuple | set | frozenset):
+        return tuple(_freeze(v) for v in value)
+    if isinstance(value, bytearray | memoryview):
+        return bytes(value)
+    if hasattr(value, "values") and callable(value.values):  # asyncpg Record (복합 타입)
+        return tuple(_freeze(v) for v in value.values())
+    return value
+
+
+async def rerun_selects_per_statement(engine: Any, captured: list[Captured]) -> list[list[str]]:
+    """잡은 SELECT를 별도 연결에서 다시 실행한다. 문장마다 결과 행을 정렬된 목록으로 돌려준다.
+
+    UPDATE 뒤에는 행의 물리적 순서가 바뀔 수 있으므로(ORDER BY 없는 SELECT),
+    행 순서는 비교에서 뺀다.
+    """
+    per_statement: list[list[str]] = []
+    async with engine.connect() as conn:
+        raw = await conn.get_raw_connection()
+        driver = raw.driver_connection
+        for c in captured:
+            if not is_select(c.statement):
+                continue
+            for params in _param_sets(c):
+                records = await driver.fetch(c.statement, *params)
+                per_statement.append(sorted(repr(_freeze(list(r.values()))) for r in records))
+        await conn.rollback()
+    return per_statement
+
+
+async def capture_list_answers(
+    db: Any, engine: Any, season_id: uuid.UUID, viewer: Any, now: datetime
+) -> tuple[list[Any], list[Captured]]:
+    async with db() as s:
+        with capture_sql_with_params(engine) as captured:
+            views = list(await list_answers(s, season_id, viewer, now))
+    selects = [c for c in captured if is_select(c.statement)]
+    assert selects, "list_answers가 SELECT를 실행하지 않았다"
+    return views, selects
+
+
+def test_replacement_body_differs_in_length_prefix_suffix_and_content() -> None:
+    for old in ("a", "LEAKMARK-x-" + "0" * 32, "가" * 2000):
+        new = _replacement_body(old)
+        assert new != old
+        assert len(new) != len(old)
+
+
+@pytest.mark.parametrize("kind", DIFF_VIEWER_KINDS)
+@pytest.mark.parametrize("now", [BEFORE, REVEAL - ONE_US], ids=["before", "1us_before"])
+async def test_rerun_before_reveal_does_not_depend_on_others_answer_bodies(
+    db: Any, engine: Any, leak_world: LeakWorld, kind: str, now: datetime
+) -> None:
+    w = leak_world
+    viewer = _diff_viewer(w, kind)
+    others = set(w.marker) - _mine(w, viewer)
+    assert others
+
+    _, selects = await capture_list_answers(db, engine, w.season.id, viewer, now)
+    r1 = await rerun_selects_per_statement(engine, selects)
+    await replace_bodies(engine, w, others)
+    r2 = await rerun_selects_per_statement(engine, selects)
+
+    assert r1 == r2, (
+        f"공개 전 {kind} viewer 조회의 SELECT 결과가 남의 답 본문에 따라 달라짐 "
+        f"(본문 또는 길이·해시·일부분 같은 파생 값이 실려 옴)\n"
+        f"SELECTs: {[c.statement for c in selects]}"
+    )
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "user_id_only",
+        "guest_token_only",
+        "user_id_and_guest_token",
+        "dual_answer_by_user_id",
+        "dual_answer_by_guest_token",
+        "user_id_with_empty_guest_token",
+    ],
+)
+async def test_rerun_before_reveal_does_depend_on_my_own_answer_bodies(
+    db: Any, engine: Any, leak_world: LeakWorld, kind: str
+) -> None:
+    # 대조군: 내 답 본문을 바꾸면 결과가 달라져야 한다(차분 판정이 실제로 동작함).
+    w = leak_world
+    viewer = _diff_viewer(w, kind)
+    mine = _mine(w, viewer)
+    assert mine
+
+    _, selects = await capture_list_answers(db, engine, w.season.id, viewer, BEFORE)
+    r1 = await rerun_selects_per_statement(engine, selects)
+    await replace_bodies(engine, w, mine)
+    r2 = await rerun_selects_per_statement(engine, selects)
+    assert r1 != r2
+
+    views, _ = await capture_list_answers(db, engine, w.season.id, viewer, BEFORE)
+    assert {v.body for v in views if v.body is not None} == {w.marker[n] for n in mine}
+
+
+@pytest.mark.parametrize("kind", ["anonymous", "user_without_answers", "empty_guest_token"])
+async def test_rerun_after_reveal_does_depend_on_others_answer_bodies(
+    db: Any, engine: Any, leak_world: LeakWorld, kind: str
+) -> None:
+    # 대조군: 공개 후에는 같은 절차에서 남의 본문을 바꾸면 결과가 달라져야 한다.
+    w = leak_world
+    viewer = _diff_viewer(w, kind)
+    others = set(w.marker) - _mine(w, viewer)
+
+    _, selects = await capture_list_answers(db, engine, w.season.id, viewer, AFTER)
+    r1 = await rerun_selects_per_statement(engine, selects)
+    await replace_bodies(engine, w, others)
+    r2 = await rerun_selects_per_statement(engine, selects)
+    assert r1 != r2
+
+
+# ---------------------------------------------------------------- empty guest_token viewer
+
+
+@pytest.mark.parametrize("now", [BEFORE, REVEAL - ONE_US], ids=["before", "1us_before"])
+async def test_empty_guest_token_viewer_owns_nothing_and_sees_no_body_before_reveal(
+    db: Any, world: World, now: datetime
+) -> None:
+    views = await listed(db, world, Viewer(guest_token=""), now)
+    assert [v.id for v in views] == world.season_answer_ids_in_order
+    for v in views:
+        assert v.is_mine is False
+        assert v.body is None
+
+
+async def test_empty_guest_token_viewer_owns_nothing_after_reveal(db: Any, world: World) -> None:
+    views = await listed(db, world, Viewer(guest_token=""), AFTER)
+    assert all(v.is_mine is False for v in views)
+    assert all(v.body == world.bodies[v.id] for v in views)
+
+
+@pytest.mark.parametrize("now", [BEFORE, REVEAL - ONE_US], ids=["before", "1us_before"])
+async def test_user_viewer_with_empty_guest_token_owns_only_own_user_answers(
+    db: Any, world: World, now: datetime
+) -> None:
+    views = by_id(await listed(db, world, Viewer(user_id=world.alice.id, guest_token=""), now))
+    assert views[world.a_alice.id].is_mine is True
+    assert views[world.a_alice.id].body == world.bodies[world.a_alice.id]
+    # 게스트 답(user_id 없음)과 남의 guest_token이 있는 답은 빈 토큰과 맞지 않는다.
+    for other in (world.a_guest, world.a_guest_2, world.a_bob):
+        assert views[other.id].is_mine is False
+        assert views[other.id].body is None
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["anonymous", "user_without_answers", "guest_without_answers", "empty_guest_token"],
+)
+async def test_body_column_is_not_selected_for_viewer_without_own_answers_before_reveal(
+    db: Any, engine: Any, leak_world: LeakWorld, kind: str
+) -> None:
+    w = leak_world
+    viewer = _diff_viewer(w, kind)
+    assert _mine(w, viewer) == set()
+    _, selects = await capture_list_answers(db, engine, w.season.id, viewer, BEFORE)
+    leaking = [c.statement for c in selects if selects_body_column_directly(c.statement)]
+    assert leaking == [], f"공개 전 {kind} viewer 조회에서 answers.body를 SELECT 함: {leaking}"
+
+
+# ---------------------------------------------------------------- naive: utcoffset() is None
+
+
+class _OffsetlessTZ(tzinfo):
+    """tzinfo는 붙어 있지만 utcoffset()이 None이다. 파이썬 정의상 이런 datetime은 naive다."""
+
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def tzname(self, dt: datetime | None) -> str | None:
+        return "OFFSETLESS"
+
+
+@pytest.mark.parametrize(
+    "now",
+    [
+        datetime(2026, 12, 1, 0, 0, tzinfo=_OffsetlessTZ()),
+        datetime(2026, 12, 25, 0, 0, tzinfo=_OffsetlessTZ()),
+        datetime(2027, 1, 1, 0, 0, tzinfo=_OffsetlessTZ()),
+    ],
+    ids=["before", "at", "after"],
+)
+async def test_list_answers_rejects_now_whose_tzinfo_has_no_utcoffset(
+    db: Any, world: World, now: datetime
+) -> None:
+    assert now.tzinfo is not None
+    assert now.utcoffset() is None
+    async with db() as s:
+        with pytest.raises(ValueError):
+            await list_answers(s, world.season.id, Viewer(), now)
