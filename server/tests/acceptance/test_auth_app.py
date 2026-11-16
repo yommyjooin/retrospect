@@ -172,10 +172,17 @@ with TestClient(create_app(sms_sender=sender), raise_server_exceptions=False) as
         "me_no_header": lambda: client.get("/auth/me"),
         "logout_no_header": lambda: client.post("/auth/logout"),
         "me_basic": lambda: client.get("/auth/me", headers={"Authorization": "Basic eDp5"}),
+        "logout_basic": lambda: client.post(
+            "/auth/logout", headers={"Authorization": "Basic eDp5"}
+        ),
     }
     for name, call in calls.items():
         r = call()
-        out[name] = {"status": r.status_code, "text": r.text}
+        out[name] = {
+            "status": r.status_code,
+            "text": r.text,
+            "www_authenticate": r.headers.get("www-authenticate"),
+        }
 out["sent"] = len(sender.sent)
 print("RESULT:" + json.dumps(out))
 """
@@ -192,7 +199,20 @@ ALL_AUTH_CALLS = [
     "me_no_header",
     "logout_no_header",
     "me_basic",
+    "logout_basic",
 ]
+
+# DB를 거치기 전에 400/401로 끝나는 요청과 그 응답 (계약 525faf2).
+PRE_DB_CALLS: dict[str, tuple[int, str]] = {
+    "request_broken_json": (400, "invalid_phone"),
+    "request_bad_phone": (400, "invalid_phone"),
+    "verify_bad_phone": (400, "invalid_phone"),
+    "verify_bad_code": (400, "invalid_code"),
+    "me_no_header": (401, "unauthorized"),
+    "logout_no_header": (401, "unauthorized"),
+    "me_basic": (401, "unauthorized"),
+    "logout_basic": (401, "unauthorized"),
+}
 
 
 def _run_app_with_env(changes: dict[str, str | None]) -> dict[str, Any]:
@@ -258,12 +278,23 @@ def test_auth_endpoints_return_503_and_send_no_sms_when_the_database_is_unreacha
 ) -> None:
     result = _run_app_with_env({"DATABASE_URL": UNREACHABLE_DATABASE_URL})
     assert result["health"]["status"] == 200
-    # DB를 거치는 정상 형식 요청만 본다. DB에 닿지 않는 400·401 요청의 순서는 계약에서 두 가지로
-    # 읽히므로(보고의 "남은 모호점") 확인하지 않는다.
+    # DB를 거치는 정상 형식 요청. DB 전에 400/401로 끝나는 요청은 아래 테스트가 본다.
     for name in ("request", "verify", "me", "logout"):
         assert result[name]["status"] == 503, (name, result[name])
         assert json.loads(result[name]["text"]) == {"error": "unavailable"}, name
     assert result["sent"] == 0, "DB에 닿지 못한 요청은 문자를 보내지 않는다"
+
+
+def test_requests_ending_in_400_or_401_before_the_database_keep_their_status_when_unreachable(
+    migrated: str,
+) -> None:
+    result = _run_app_with_env({"DATABASE_URL": UNREACHABLE_DATABASE_URL})
+    for name, (status, error) in PRE_DB_CALLS.items():
+        assert result[name]["status"] == status, (name, result[name])
+        assert json.loads(result[name]["text"]) == {"error": error}, name
+        if status == 401:
+            assert result[name]["www_authenticate"] == "Bearer", name
+    assert result["sent"] == 0
 
 
 @asynccontextmanager
@@ -335,3 +366,65 @@ def test_expires_at_is_exact_or_floored_to_the_second_and_expiry_uses_the_exact_
     assert auth.me(body["token"]).status_code == 200
     clock.set(exact)
     assert auth.me(body["token"]).status_code == 401
+
+
+async def test_requests_ending_in_400_or_401_before_the_database_keep_their_status_on_db_error(
+    auth: Auth, auth_db: Any, sender: RecordingSender
+) -> None:
+    async with public_tables_renamed(auth_db):
+        responses = {
+            "request broken json": auth.post_raw("/auth/otp/request", b"{"),
+            "request bad phone": auth.request("02-123-4567"),
+            "verify broken json": auth.post_raw("/auth/otp/verify", b"[]"),
+            "verify bad phone": auth.verify("02-123-4567", "1"),
+            "verify bad code": auth.verify(new_phone(), "12345"),
+            "me no header": auth.me(),
+            "me basic": auth.me(authorization="Basic eDp5"),
+            "logout no header": auth.logout(),
+            "logout basic": auth.logout(authorization="Basic eDp5"),
+        }
+    expected = {
+        "request broken json": (400, "invalid_phone"),
+        "request bad phone": (400, "invalid_phone"),
+        "verify broken json": (400, "invalid_phone"),
+        "verify bad phone": (400, "invalid_phone"),
+        "verify bad code": (400, "invalid_code"),
+    }
+    for name, r in responses.items():
+        status, error = expected.get(name, (401, "unauthorized"))
+        assert r.status_code == status, (name, r.text)
+        assert r.json() == {"error": error}, name
+        if status == 401:
+            assert r.headers.get("www-authenticate") == "Bearer", name
+    assert sender.sent == []
+
+
+# ---------------------------------------------------------------- naive clock
+
+
+class NaiveClock:
+    """시간대가 없는(naive) 시각을 돌려주는 잘못된 시계."""
+
+    def __call__(self) -> datetime:
+        return datetime(2031, 3, 14, 1, 0, 0)  # noqa: DTZ001 - 일부러 naive
+
+
+@pytest.mark.parametrize("call", ["request", "verify", "me", "logout"])
+def test_a_clock_returning_a_naive_datetime_makes_the_request_503_unavailable(
+    auth: Auth, auth_factory: AuthFactory, call: str
+) -> None:
+    # 시간 규칙에 닿는 정상 형식 요청만 본다. 토큰은 정상 시계 앱에서 발급한다.
+    phone = new_phone()
+    code = auth.issue(phone)
+    token = auth.login(new_phone())["token"]
+    naive = auth_factory(app_clock=NaiveClock())
+    if call == "request":
+        r = naive.request(new_phone())
+    elif call == "verify":
+        r = naive.verify(phone, code)
+    elif call == "me":
+        r = naive.me(token)
+    else:
+        r = naive.logout(token)
+    assert r.status_code == 503, r.text
+    assert r.json() == {"error": "unavailable"}
