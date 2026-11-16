@@ -37,7 +37,7 @@ id는 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(�
 
 - `phone_enc`: Tink 출력 형식 `0x01 || 키 id(4) || nonce(12) || 암호문 || tag(16)`. AAD는 `retrospect:users.phone_enc:` + `user_id` 16바이트라 다른 행에 복사하면 복호화되지 않는다. AEAD 키 교체는 새 키를 primary로 추가하면 되고 옛 암호문은 키 id로 계속 풀린다.
 - `phone_hash`: primary MAC 키의 Tink 출력(prefix 5바이트 + 태그 32바이트)의 hex. MAC 키 교체 시 모든 행을 다시 계산하는 배치가 필요하다.
-- 키셋 안의 모든 키는 AEAD는 AES-256-GCM, MAC은 HMAC-SHA256 32바이트 태그, 출력 prefix TINK여야 한다. 아니면 시작 시 거부.
+- 키셋 안의 모든 키(비활성·파기 상태 포함)는 키 재료 SYMMETRIC, 출력 prefix TINK여야 하고, AEAD는 AES-256-GCM, MAC은 HMAC-SHA256(태그 32바이트, 키 32바이트 이상)이어야 한다. 아니면 시작 시 거부. 세부는 `server-foundation.md`.
 
 ## 보안 원칙
 

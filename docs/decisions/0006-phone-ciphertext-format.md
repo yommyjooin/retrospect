@@ -27,7 +27,7 @@
   - 운영: 두 키셋을 Cloud KMS 키(KEK, 서울 리전)로 암호화한 JSON을 Secret Manager에 둔다. 서버는 시작할 때 KMS로 한 번 풀고, 이후 암호화·복호화는 메모리에서 한다. KEK URI는 `KMS_KEK_URI`.
   - 키셋 복호화 AAD는 용도별로 고정: `retrospect:keyset:phone-aead`, `retrospect:keyset:phone-mac`. 두 키셋을 바꿔 넣으면 실패한다.
   - 로컬·테스트: 평문 키셋. `python -m app.security.keys generate`로 만든다. 운영 키셋은 절대 평문으로 저장소·로그·채팅에 남기지 않는다.
-- 클라우드 의존: KMS는 Tink의 KMS 클라이언트를 통해서만 쓴다. URI prefix(`gcp-kms://`, `aws-kms://`, `hcvault://`)만 바꾸면 다른 KMS로 옮길 수 있으므로 ADR 0004의 "서버 코드는 클라우드 전용 API에 묶이지 않는다"와 충돌하지 않는다. KMS 접근 코드는 `app/security/keys.py` 한 곳에만 둔다.
+- 클라우드 의존: KMS는 Tink의 KMS 클라이언트를 통해서만 쓴다. KMS 접근 코드는 `app/security/keys.py` 한 곳에만 둔다. 지금은 `gcp-kms://`만 지원하고, 다른 prefix는 `ValueError`로 거부한다. 다른 KMS(`aws-kms://`, `hcvault://`)로 옮길 때는 `keys.py`의 KMS 클라이언트 선택 코드와 해당 tink extra만 바꾸면 되고, 데이터와 나머지 코드는 그대로다. 따라서 ADR 0004의 "서버 코드는 클라우드 전용 API에 묶이지 않는다"와 충돌하지 않는다.
 
 ## 키 교체 절차
 
