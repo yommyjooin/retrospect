@@ -1,9 +1,8 @@
-"""계약: `app.config.Settings`."""
+"""계약: `app.config.Settings` (ADR 0006: Tink 키셋)."""
 
 from __future__ import annotations
 
-import base64
-import os
+import json
 
 import pytest
 from pydantic import ValidationError
@@ -11,73 +10,151 @@ from pydantic import ValidationError
 # isort: split
 from app.config import Settings
 
+# isort: split
+from tests.acceptance.support import keyset_secrets, new_aead_keyset, new_mac_keyset
+
 DB_URL = "postgresql+asyncpg://user:pw@db.example:5432/retrospect"
+KEYSET_ENV = ["PHONE_AEAD_KEYSET", "PHONE_MAC_KEYSET"]
 
 
-def b64(raw: bytes) -> str:
-    return base64.b64encode(raw).decode()
+def value_last(keyset_json: str) -> str:
+    """같은 키셋을, 키 재료(`value`)가 JSON 맨 끝에 오도록 다시 쓴다.
+
+    잘린 입력값 표시(앞뒤 일부만 보여 주는 형식)로도 키 재료가 새는지 잡기 위해서다.
+    """
+    data = json.loads(keyset_json)
+    keys = []
+    for k in data["key"]:
+        kd = k["keyData"]
+        keys.append(
+            {
+                "keyId": k["keyId"],
+                "status": k["status"],
+                "outputPrefixType": k["outputPrefixType"],
+                "keyData": {
+                    "typeUrl": kd["typeUrl"],
+                    "keyMaterialType": kd["keyMaterialType"],
+                    "value": kd["value"],
+                },
+            }
+        )
+    return json.dumps({"primaryKeyId": data["primaryKeyId"], "key": keys})
+
+
+def assert_no_fragment_of_keys(text: str, keyset_json: str, width: int = 12) -> None:
+    """키 재료의 어떤 `width`자 조각도 text에 없어야 한다."""
+    for secret in keyset_secrets(keyset_json):
+        for i in range(len(secret) - width + 1):
+            assert secret[i : i + width] not in text
 
 
 @pytest.fixture
-def env(monkeypatch: pytest.MonkeyPatch) -> dict[str, bytes]:
-    enc = os.urandom(32)
-    hsh = os.urandom(48)
-    monkeypatch.setenv("DATABASE_URL", DB_URL)
-    monkeypatch.setenv("PHONE_ENC_KEY", b64(enc))
-    monkeypatch.setenv("PHONE_HASH_KEY", b64(hsh))
-    return {"enc": enc, "hash": hsh}
+def env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
+    values = {
+        "DATABASE_URL": DB_URL,
+        "PHONE_AEAD_KEYSET": value_last(new_aead_keyset()),
+        "PHONE_MAC_KEYSET": value_last(new_mac_keyset()),
+    }
+    for name, value in values.items():
+        monkeypatch.setenv(name, value)
+    monkeypatch.delenv("KMS_KEK_URI", raising=False)
+    return values
 
 
-def test_settings_load_database_url_and_decode_base64_keys(env: dict[str, bytes]) -> None:
+def test_settings_load_database_url_and_keysets_as_strings(env: dict[str, str]) -> None:
     s = Settings()
     assert s.database_url == DB_URL
-    assert isinstance(s.phone_enc_key, bytes)
-    assert isinstance(s.phone_hash_key, bytes)
-    assert s.phone_enc_key == env["enc"]
-    assert s.phone_hash_key == env["hash"]
+    assert isinstance(s.phone_aead_keyset, str)
+    assert isinstance(s.phone_mac_keyset, str)
+    assert s.phone_aead_keyset == env["PHONE_AEAD_KEYSET"]
+    assert s.phone_mac_keyset == env["PHONE_MAC_KEYSET"]
 
 
-@pytest.mark.parametrize("name", ["PHONE_ENC_KEY", "PHONE_HASH_KEY"])
-def test_settings_reject_missing_key(
-    env: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, name: str
+def test_settings_kms_kek_uri_defaults_to_none(env: dict[str, str]) -> None:
+    assert Settings().kms_kek_uri is None
+
+
+def test_settings_read_kms_kek_uri_from_environment(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    uri = "gcp-kms://projects/p/locations/asia-northeast3/keyRings/r/cryptoKeys/k"
+    monkeypatch.setenv("KMS_KEK_URI", uri)
+    assert Settings().kms_kek_uri == uri
+
+
+def test_settings_do_not_validate_keyset_contents(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 계약: 키셋 내용의 유효성은 load_phone_crypto가 검사한다.
+    monkeypatch.setenv("PHONE_AEAD_KEYSET", "not a keyset")
+    monkeypatch.setenv("PHONE_MAC_KEYSET", "{}")
+    s = Settings()
+    assert s.phone_aead_keyset == "not a keyset"
+    assert s.phone_mac_keyset == "{}"
+
+
+@pytest.mark.parametrize("name", KEYSET_ENV)
+def test_settings_reject_missing_keyset(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
     monkeypatch.delenv(name)
     with pytest.raises(ValidationError):
         Settings()
 
 
-@pytest.mark.parametrize("name", ["PHONE_ENC_KEY", "PHONE_HASH_KEY"])
-@pytest.mark.parametrize("value", ["%%% not base64 %%%", "abc", "@@@@"])
-def test_settings_reject_non_base64_key(
-    env: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, name: str, value: str
+@pytest.mark.parametrize("name", KEYSET_ENV)
+def test_settings_reject_empty_keyset(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, name: str
 ) -> None:
-    monkeypatch.setenv(name, value)
+    monkeypatch.setenv(name, "")
     with pytest.raises(ValidationError):
         Settings()
 
 
-@pytest.mark.parametrize("length", [0, 1, 16, 31, 33, 64])
-def test_settings_reject_phone_enc_key_not_exactly_32_bytes(
-    env: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, length: int
-) -> None:
-    monkeypatch.setenv("PHONE_ENC_KEY", b64(os.urandom(length)))
+@pytest.mark.parametrize("field", ["phone_aead_keyset", "phone_mac_keyset"])
+def test_settings_reject_empty_keyset_passed_as_argument(field: str) -> None:
+    kwargs = {
+        "database_url": DB_URL,
+        "phone_aead_keyset": new_aead_keyset(),
+        "phone_mac_keyset": new_mac_keyset(),
+    }
+    kwargs[field] = ""
     with pytest.raises(ValidationError):
-        Settings()
+        Settings(**kwargs)
 
 
-@pytest.mark.parametrize("length", [0, 1, 16, 31])
-def test_settings_reject_phone_hash_key_shorter_than_32_bytes(
-    env: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, length: int
+@pytest.mark.parametrize(
+    ("broken", "kept"),
+    [
+        ("PHONE_AEAD_KEYSET", "PHONE_MAC_KEYSET"),
+        ("PHONE_MAC_KEYSET", "PHONE_AEAD_KEYSET"),
+    ],
+)
+@pytest.mark.parametrize("how", ["missing", "empty"])
+def test_settings_validation_error_does_not_contain_keyset_contents(
+    env: dict[str, str],
+    monkeypatch: pytest.MonkeyPatch,
+    broken: str,
+    kept: str,
+    how: str,
 ) -> None:
-    monkeypatch.setenv("PHONE_HASH_KEY", b64(os.urandom(length)))
-    with pytest.raises(ValidationError):
+    if how == "missing":
+        monkeypatch.delenv(broken)
+    else:
+        monkeypatch.setenv(broken, "")
+    with pytest.raises(ValidationError) as excinfo:
         Settings()
+    text = f"{excinfo.value}\n{excinfo.value!r}"
+    assert env[kept] not in text
+    assert_no_fragment_of_keys(text, env[kept])
 
 
-@pytest.mark.parametrize("length", [32, 33, 64])
-def test_settings_accept_phone_hash_key_of_32_bytes_or_more(
-    env: dict[str, bytes], monkeypatch: pytest.MonkeyPatch, length: int
+def test_settings_validation_error_for_database_url_does_not_contain_keysets(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    key = os.urandom(length)
-    monkeypatch.setenv("PHONE_HASH_KEY", b64(key))
-    assert Settings().phone_hash_key == key
+    monkeypatch.delenv("DATABASE_URL")
+    with pytest.raises(ValidationError) as excinfo:
+        Settings()
+    text = f"{excinfo.value}\n{excinfo.value!r}"
+    for name in KEYSET_ENV:
+        assert_no_fragment_of_keys(text, env[name])

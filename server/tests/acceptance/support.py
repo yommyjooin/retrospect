@@ -5,6 +5,7 @@ conftest가 아닌 일반 모듈이라 테스트에서 import 해도 conftest가
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -14,15 +15,36 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+import tink
+from tink import aead, mac, secret_key_access
+from tink.proto import tink_pb2
 
 __all__ = [
+    "AEAD_KEYSET_AAD",
     "KST",
+    "MAC_KEYSET_AAD",
     "SERVER_DIR",
     "UTC",
     "Factory",
+    "encrypt_keyset",
+    "keyset_secrets",
+    "new_aead_keyset",
     "new_guest_token",
+    "new_kek",
+    "new_mac_keyset",
+    "parse_keyset",
+    "primary_key_id",
+    "rotate_keyset",
     "run_alembic",
+    "tink_prefix",
 ]
+
+aead.register()
+mac.register()
+
+# 계약(ADR 0006): 암호화된 키셋을 풀 때 쓰는 용도별 고정 AAD.
+AEAD_KEYSET_AAD = b"retrospect:keyset:phone-aead"
+MAC_KEYSET_AAD = b"retrospect:keyset:phone-mac"
 
 SERVER_DIR = Path(__file__).resolve().parents[2]
 
@@ -128,3 +150,79 @@ class Factory:
 
 def new_guest_token() -> str:
     return f"guest-{uuid.uuid4().hex}"
+
+
+# -------------------------------------------- Tink 키셋 (tink 공개 API로 직접 만든다)
+
+
+def _new_handle(template: Any) -> tink.KeysetHandle:
+    return tink.new_keyset_handle(template)
+
+
+def new_aead_keyset() -> str:
+    """평문 Tink JSON AEAD 키셋 (AES-256-GCM)."""
+    handle = _new_handle(aead.aead_key_templates.AES256_GCM)
+    return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
+
+
+def new_mac_keyset() -> str:
+    """평문 Tink JSON MAC 키셋 (HMAC-SHA256, 256비트 태그)."""
+    handle = _new_handle(mac.mac_key_templates.HMAC_SHA256_256BITTAG)
+    return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
+
+
+def parse_keyset(keyset_json: str) -> tink.KeysetHandle:
+    return tink.json_proto_keyset_format.parse(keyset_json, secret_key_access.TOKEN)
+
+
+def new_kek() -> aead.Aead:
+    """KMS 대신 쓰는 로컬 Tink AEAD (키셋 암호화 키)."""
+    return _new_handle(aead.aead_key_templates.AES256_GCM).primitive(aead.Aead)
+
+
+def encrypt_keyset(keyset_json: str, kek: aead.Aead, associated_data: bytes) -> str:
+    return tink.json_proto_keyset_format.serialize_encrypted(
+        parse_keyset(keyset_json), kek, associated_data
+    )
+
+
+def primary_key_id(keyset_json: str) -> int:
+    return parse_keyset(keyset_json).keyset_info().primary_key_id
+
+
+def tink_prefix(keyset_json: str) -> bytes:
+    """Tink 출력 prefix: 버전 0x01 + primary 키 id(빅엔디언 4바이트)."""
+    return b"\x01" + primary_key_id(keyset_json).to_bytes(4, "big")
+
+
+def rotate_keyset(keyset_json: str, template: Any) -> str:
+    """키셋에 같은 종류의 새 키를 추가하고 그 키를 primary로 승격한 키셋.
+
+    tink-py에는 KeysetManager 같은 공개 키셋 편집 API가 없어서, tink가 공개하는
+    `tink.proto.tink_pb2.Keyset` 메시지와 `tink.proto_keyset_format`으로 합친다.
+    옛 키는 ENABLED 그대로 남는다.
+    """
+    old = tink_pb2.Keyset.FromString(
+        tink.proto_keyset_format.serialize(parse_keyset(keyset_json), secret_key_access.TOKEN)
+    )
+    old_ids = {k.key_id for k in old.key}
+    while True:
+        new = tink_pb2.Keyset.FromString(
+            tink.proto_keyset_format.serialize(_new_handle(template), secret_key_access.TOKEN)
+        )
+        if new.primary_key_id not in old_ids:
+            break
+    old.key.extend(new.key)
+    old.primary_key_id = new.primary_key_id
+    handle = tink.proto_keyset_format.parse(old.SerializeToString(), secret_key_access.TOKEN)
+    return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
+
+
+def keyset_secrets(keyset_json: str) -> list[str]:
+    """오류 메시지·repr에 나오면 안 되는 문자열들 (키 재료 base64, 암호화 키셋 본문)."""
+    data = json.loads(keyset_json)
+    secrets = [k["keyData"]["value"] for k in data.get("key", [])]
+    if "encryptedKeyset" in data:
+        secrets.append(data["encryptedKeyset"])
+    # 너무 짧은 조각은 우연히 겹칠 수 있으니 16자 이상만 확인한다.
+    return [x for x in secrets if len(x) >= 16]
