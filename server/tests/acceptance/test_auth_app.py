@@ -428,3 +428,33 @@ def test_a_clock_returning_a_naive_datetime_makes_the_request_503_unavailable(
         r = naive.logout(token)
     assert r.status_code == 503, r.text
     assert r.json() == {"error": "unavailable"}
+
+
+def test_with_a_naive_clock_requests_ending_in_400_or_401_keep_their_status(
+    auth_factory: AuthFactory,
+) -> None:
+    naive = auth_factory(app_clock=NaiveClock())
+    responses = {
+        "request broken json": naive.post_raw("/auth/otp/request", b"{"),
+        "request bad phone": naive.request("02-123-4567"),
+        "verify broken json": naive.post_raw("/auth/otp/verify", b"[]"),
+        "verify bad phone": naive.verify("02-123-4567", "1"),
+        "verify bad code": naive.verify(new_phone(), "12345"),
+        "me no header": naive.me(),
+        "me basic": naive.me(authorization="Basic eDp5"),
+        "logout no header": naive.logout(),
+        "logout basic": naive.logout(authorization="Basic eDp5"),
+    }
+    expected = {
+        "request broken json": (400, "invalid_phone"),
+        "request bad phone": (400, "invalid_phone"),
+        "verify broken json": (400, "invalid_phone"),
+        "verify bad phone": (400, "invalid_phone"),
+        "verify bad code": (400, "invalid_code"),
+    }
+    for name, r in responses.items():
+        status, error = expected.get(name, (401, "unauthorized"))
+        assert r.status_code == status, (name, r.text)
+        assert r.json() == {"error": error}, name
+        if status == 401:
+            assert r.headers.get("www-authenticate") == "Bearer", name
