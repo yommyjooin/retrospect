@@ -6,14 +6,16 @@ Tink 출력 형식(prefix = 버전 0x01 + 키 id 4바이트)과 AAD 문자열은
 
 from __future__ import annotations
 
+import contextlib
 import functools
 import importlib
 import json
+import os
 import re
 import subprocess
 import sys
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from typing import Any
 from uuid import UUID
 
@@ -36,6 +38,7 @@ from tests.acceptance.support import (
     SERVER_DIR,
     Factory,
     encrypt_keyset,
+    keyset_from_templates,
     keyset_secrets,
     new_aead_keyset,
     new_kek,
@@ -43,6 +46,7 @@ from tests.acceptance.support import (
     parse_keyset,
     rotate_keyset,
     tink_prefix,
+    with_prefix,
 )
 
 DB_URL = "postgresql+asyncpg://user:pw@db.example:5432/retrospect"
@@ -90,6 +94,16 @@ def assert_no_keyset_material(text: str, *keysets: str) -> None:
         for raw in raw_key_bytes(ks):
             assert raw.hex() not in text
             assert repr(raw) not in text
+
+
+@contextlib.contextmanager
+def load_error() -> Iterator[Any]:
+    """load_phone_crypto의 ValueError: 원인 예외를 연결하지 않는다 (계약)."""
+    with pytest.raises(ValueError) as excinfo:
+        yield excinfo
+    exc = excinfo.value
+    assert exc.__cause__ is None, "ValueError.__cause__ must be None"
+    assert exc.__context__ is None, "ValueError.__context__ must be None"
 
 
 def error_text(exc: BaseException) -> str:
@@ -168,7 +182,7 @@ def test_load_phone_crypto_rejects_broken_aead_keyset_json(
     aead_keyset: str, mac_keyset: str, mutate: Callable[[str], str]
 ) -> None:
     broken = mutate(aead_keyset)
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_plain(broken, mac_keyset)
     assert_no_keyset_material(error_text(excinfo.value), mac_keyset)
     for secret in keyset_secrets(aead_keyset):
@@ -180,7 +194,7 @@ def test_load_phone_crypto_rejects_broken_mac_keyset_json(
     aead_keyset: str, mac_keyset: str, mutate: Callable[[str], str]
 ) -> None:
     broken = mutate(mac_keyset)
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_plain(aead_keyset, broken)
     assert_no_keyset_material(error_text(excinfo.value), aead_keyset)
     for secret in keyset_secrets(mac_keyset):
@@ -188,20 +202,20 @@ def test_load_phone_crypto_rejects_broken_mac_keyset_json(
 
 
 def test_load_phone_crypto_rejects_mac_keyset_in_aead_slot(mac_keyset: str) -> None:
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_plain(new_mac_keyset(), mac_keyset)
     assert_no_keyset_material(error_text(excinfo.value), mac_keyset)
 
 
 def test_load_phone_crypto_rejects_aead_keyset_in_mac_slot(aead_keyset: str) -> None:
     other = new_aead_keyset()
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_plain(aead_keyset, other)
     assert_no_keyset_material(error_text(excinfo.value), aead_keyset, other)
 
 
 def test_load_phone_crypto_rejects_swapped_keysets(aead_keyset: str, mac_keyset: str) -> None:
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_plain(mac_keyset, aead_keyset)
     assert_no_keyset_material(error_text(excinfo.value), aead_keyset, mac_keyset)
 
@@ -211,8 +225,8 @@ def test_load_phone_crypto_rejects_encrypted_keysets_when_kms_kek_uri_is_absent(
 ) -> None:
     enc_aead = encrypt_keyset(aead_keyset, kek, AEAD_KEYSET_AAD)
     enc_mac = encrypt_keyset(mac_keyset, kek, MAC_KEYSET_AAD)
-    with pytest.raises(ValueError) as excinfo:
-        load_phone_crypto(settings(enc_aead, enc_mac), kek=kek)
+    with load_error() as excinfo:
+        load_phone_crypto(settings(enc_aead, enc_mac))
     assert_no_keyset_material(error_text(excinfo.value), enc_aead, enc_mac)
 
 
@@ -250,7 +264,7 @@ def test_encrypted_keysets_load_to_the_same_keys_as_their_plaintext(
 def test_load_phone_crypto_rejects_encrypted_keysets_with_different_kek(
     encrypted: tuple[str, str],
 ) -> None:
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_phone_crypto(settings(*encrypted, kms_kek_uri=FAKE_KMS_URI), kek=new_kek())
     assert_no_keyset_material(error_text(excinfo.value), *encrypted)
 
@@ -259,7 +273,7 @@ def test_load_phone_crypto_rejects_encrypted_keysets_put_in_each_others_slot(
     encrypted: tuple[str, str], kek: aead.Aead
 ) -> None:
     enc_aead, enc_mac = encrypted
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_phone_crypto(settings(enc_mac, enc_aead, kms_kek_uri=FAKE_KMS_URI), kek=kek)
     assert_no_keyset_material(error_text(excinfo.value), enc_aead, enc_mac)
 
@@ -270,7 +284,7 @@ def test_load_phone_crypto_rejects_aead_keyset_encrypted_with_mac_keyset_aad(
     # 키 타입은 맞지만 AAD가 다른 용도의 것이다.
     wrong_aead = encrypt_keyset(aead_keyset, kek, MAC_KEYSET_AAD)
     enc_mac = encrypt_keyset(mac_keyset, kek, MAC_KEYSET_AAD)
-    with pytest.raises(ValueError):
+    with load_error():
         load_phone_crypto(settings(wrong_aead, enc_mac, kms_kek_uri=FAKE_KMS_URI), kek=kek)
 
 
@@ -279,7 +293,7 @@ def test_load_phone_crypto_rejects_mac_keyset_encrypted_with_aead_keyset_aad(
 ) -> None:
     enc_aead = encrypt_keyset(aead_keyset, kek, AEAD_KEYSET_AAD)
     wrong_mac = encrypt_keyset(mac_keyset, kek, AEAD_KEYSET_AAD)
-    with pytest.raises(ValueError):
+    with load_error():
         load_phone_crypto(settings(enc_aead, wrong_mac, kms_kek_uri=FAKE_KMS_URI), kek=kek)
 
 
@@ -289,14 +303,14 @@ def test_load_phone_crypto_rejects_keyset_encrypted_with_other_aad(
 ) -> None:
     wrong_aead = encrypt_keyset(aead_keyset, kek, aad)
     enc_mac = encrypt_keyset(mac_keyset, kek, MAC_KEYSET_AAD)
-    with pytest.raises(ValueError):
+    with load_error():
         load_phone_crypto(settings(wrong_aead, enc_mac, kms_kek_uri=FAKE_KMS_URI), kek=kek)
 
 
 def test_load_phone_crypto_rejects_plaintext_keysets_when_kms_kek_uri_is_set(
     aead_keyset: str, mac_keyset: str, kek: aead.Aead
 ) -> None:
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_phone_crypto(settings(aead_keyset, mac_keyset, kms_kek_uri=FAKE_KMS_URI), kek=kek)
     assert_no_keyset_material(error_text(excinfo.value), aead_keyset, mac_keyset)
 
@@ -305,7 +319,7 @@ def test_load_phone_crypto_rejects_one_plaintext_keyset_when_kms_kek_uri_is_set(
     aead_keyset: str, mac_keyset: str, kek: aead.Aead
 ) -> None:
     enc_aead = encrypt_keyset(aead_keyset, kek, AEAD_KEYSET_AAD)
-    with pytest.raises(ValueError) as excinfo:
+    with load_error() as excinfo:
         load_phone_crypto(settings(enc_aead, mac_keyset, kms_kek_uri=FAKE_KMS_URI), kek=kek)
     assert_no_keyset_material(error_text(excinfo.value), mac_keyset)
 
@@ -323,8 +337,134 @@ def test_load_phone_crypto_rejects_tampered_encrypted_keyset(
     data["encryptedKeyset"] = body[:i] + ("A" if body[i] != "A" else "B") + body[i + 1 :]
     tampered = json.dumps(data)
     args = (tampered, enc_mac) if which == "aead" else (enc_aead, tampered)
-    with pytest.raises(ValueError):
+    with load_error():
         load_phone_crypto(settings(*args, kms_kek_uri=FAKE_KMS_URI), kek=kek)
+
+
+# ================================================================ 키셋 안 모든 키의 형식
+
+AES256_GCM = aead.aead_key_templates.AES256_GCM
+HMAC_OK = mac.mac_key_templates.HMAC_SHA256_256BITTAG
+
+BAD_AEAD_TEMPLATES: list[Any] = [
+    pytest.param(aead.aead_key_templates.AES128_GCM, id="aes128-gcm"),
+    pytest.param(aead.aead_key_templates.AES128_GCM_RAW, id="aes128-gcm-raw"),
+    pytest.param(aead.aead_key_templates.AES256_GCM_RAW, id="aes256-gcm-raw"),
+    pytest.param(with_prefix(AES256_GCM, tink_pb2.LEGACY), id="aes256-gcm-legacy"),
+    pytest.param(with_prefix(AES256_GCM, tink_pb2.CRUNCHY), id="aes256-gcm-crunchy"),
+    pytest.param(aead.aead_key_templates.AES256_GCM_SIV, id="aes256-gcm-siv"),
+    pytest.param(aead.aead_key_templates.AES256_EAX, id="aes256-eax"),
+    pytest.param(aead.aead_key_templates.AES256_CTR_HMAC_SHA256, id="aes256-ctr-hmac"),
+    pytest.param(aead.aead_key_templates.XCHACHA20_POLY1305, id="xchacha20-poly1305"),
+]
+
+BAD_MAC_TEMPLATES: list[Any] = [
+    pytest.param(mac.mac_key_templates.HMAC_SHA256_128BITTAG, id="hmac-sha256-16-byte-tag"),
+    pytest.param(with_prefix(HMAC_OK, tink_pb2.RAW), id="hmac-sha256-raw"),
+    pytest.param(with_prefix(HMAC_OK, tink_pb2.LEGACY), id="hmac-sha256-legacy"),
+    pytest.param(with_prefix(HMAC_OK, tink_pb2.CRUNCHY), id="hmac-sha256-crunchy"),
+    pytest.param(mac.mac_key_templates.HMAC_SHA512_256BITTAG, id="hmac-sha512-32-byte-tag"),
+    pytest.param(mac.mac_key_templates.HMAC_SHA512_512BITTAG, id="hmac-sha512-64-byte-tag"),
+    pytest.param(mac.mac_key_templates.AES_CMAC, id="aes-cmac"),
+]
+
+
+def test_load_phone_crypto_accepts_keysets_whose_every_key_is_allowed() -> None:
+    crypto = load_plain(
+        keyset_from_templates(AES256_GCM, AES256_GCM),
+        keyset_from_templates(HMAC_OK, HMAC_OK),
+    )
+    uid = uuid.uuid4()
+    assert crypto.decrypt(crypto.encrypt(E164, uid), uid) == E164
+
+
+@pytest.mark.parametrize("template", BAD_AEAD_TEMPLATES)
+def test_load_phone_crypto_rejects_aead_keyset_with_disallowed_primary_key(
+    template: Any, mac_keyset: str
+) -> None:
+    bad = keyset_from_templates(template)
+    with load_error() as excinfo:
+        load_plain(bad, mac_keyset)
+    assert_no_keyset_material(error_text(excinfo.value), bad, mac_keyset)
+
+
+@pytest.mark.parametrize("template", BAD_AEAD_TEMPLATES)
+def test_load_phone_crypto_rejects_aead_keyset_with_disallowed_non_primary_key(
+    template: Any, mac_keyset: str
+) -> None:
+    # primary는 허용 형식(AES-256-GCM, TINK)이고, 보조 키 하나만 허용되지 않는다.
+    mixed = keyset_from_templates(AES256_GCM, template)
+    with load_error() as excinfo:
+        load_plain(mixed, mac_keyset)
+    assert_no_keyset_material(error_text(excinfo.value), mixed, mac_keyset)
+
+
+@pytest.mark.parametrize("template", BAD_AEAD_TEMPLATES)
+def test_load_phone_crypto_rejects_aead_keyset_with_disallowed_key_behind_allowed_primary(
+    template: Any, mac_keyset: str
+) -> None:
+    # 허용 키 두 개 사이에 허용되지 않는 키가 끼어 있다.
+    mixed = keyset_from_templates(AES256_GCM, AES256_GCM, template, AES256_GCM)
+    with load_error():
+        load_plain(mixed, mac_keyset)
+
+
+@pytest.mark.parametrize("template", BAD_MAC_TEMPLATES)
+def test_load_phone_crypto_rejects_mac_keyset_with_disallowed_primary_key(
+    template: Any, aead_keyset: str
+) -> None:
+    bad = keyset_from_templates(template)
+    with load_error() as excinfo:
+        load_plain(aead_keyset, bad)
+    assert_no_keyset_material(error_text(excinfo.value), aead_keyset, bad)
+
+
+@pytest.mark.parametrize("template", BAD_MAC_TEMPLATES)
+def test_load_phone_crypto_rejects_mac_keyset_with_disallowed_non_primary_key(
+    template: Any, aead_keyset: str
+) -> None:
+    mixed = keyset_from_templates(HMAC_OK, template)
+    with load_error() as excinfo:
+        load_plain(aead_keyset, mixed)
+    assert_no_keyset_material(error_text(excinfo.value), aead_keyset, mixed)
+
+
+def test_load_phone_crypto_rejects_encrypted_aead_keyset_with_raw_key(
+    mac_keyset: str, kek: aead.Aead
+) -> None:
+    mixed = keyset_from_templates(AES256_GCM, aead.aead_key_templates.AES256_GCM_RAW)
+    enc_aead = encrypt_keyset(mixed, kek, AEAD_KEYSET_AAD)
+    enc_mac = encrypt_keyset(mac_keyset, kek, MAC_KEYSET_AAD)
+    with load_error():
+        load_phone_crypto(settings(enc_aead, enc_mac, kms_kek_uri=FAKE_KMS_URI), kek=kek)
+
+
+def test_load_phone_crypto_rejects_encrypted_mac_keyset_with_short_tag_key(
+    aead_keyset: str, kek: aead.Aead
+) -> None:
+    mixed = keyset_from_templates(HMAC_OK, mac.mac_key_templates.HMAC_SHA256_128BITTAG)
+    enc_aead = encrypt_keyset(aead_keyset, kek, AEAD_KEYSET_AAD)
+    enc_mac = encrypt_keyset(mixed, kek, MAC_KEYSET_AAD)
+    with load_error():
+        load_phone_crypto(settings(enc_aead, enc_mac, kms_kek_uri=FAKE_KMS_URI), kek=kek)
+
+
+# ================================================================ kek 오용
+
+
+def test_load_phone_crypto_rejects_kek_without_kms_kek_uri_for_plaintext_keysets(
+    aead_keyset: str, mac_keyset: str, kek: aead.Aead
+) -> None:
+    with load_error() as excinfo:
+        load_phone_crypto(settings(aead_keyset, mac_keyset), kek=kek)
+    assert_no_keyset_material(error_text(excinfo.value), aead_keyset, mac_keyset)
+
+
+def test_load_phone_crypto_rejects_kek_without_kms_kek_uri_for_encrypted_keysets(
+    encrypted: tuple[str, str], kek: aead.Aead
+) -> None:
+    with load_error():
+        load_phone_crypto(settings(*encrypted), kek=kek)
 
 
 # ================================================================ PhoneCrypto: 키를 노출하지 않음
@@ -651,10 +791,22 @@ async def test_phone_enc_copied_to_another_user_row_does_not_decrypt(
 # ======================================================= python -m app.security.keys generate
 
 
-def run_generate() -> dict[str, Any]:
+SECRET_ENV_NAMES = {"DATABASE_URL", "TEST_DATABASE_URL", "KMS_KEK_URI"}
+
+
+def env_without_db_and_keysets() -> dict[str, str]:
+    return {
+        k: v
+        for k, v in os.environ.items()
+        if k not in SECRET_ENV_NAMES and not k.startswith("PHONE_")
+    }
+
+
+def run_generate(env: dict[str, str] | None = None) -> dict[str, Any]:
     result = subprocess.run(
         [sys.executable, "-m", "app.security.keys", "generate"],
         cwd=SERVER_DIR,
+        env=env,
         capture_output=True,
         text=True,
         timeout=60,
@@ -716,3 +868,13 @@ def test_generate_makes_new_keysets_each_time(generated: dict[str, Any]) -> None
     again = run_generate()
     assert again["phone_aead_keyset"] != generated["phone_aead_keyset"]
     assert again["phone_mac_keyset"] != generated["phone_mac_keyset"]
+
+
+def test_generate_works_without_any_db_or_keyset_environment_variables() -> None:
+    env = env_without_db_and_keysets()
+    assert not any(k.startswith("PHONE_") or k in SECRET_ENV_NAMES for k in env)
+    out = run_generate(env)
+    assert set(out) == {"phone_aead_keyset", "phone_mac_keyset"}
+    crypto = load_plain(out["phone_aead_keyset"], out["phone_mac_keyset"])
+    uid = uuid.uuid4()
+    assert crypto.decrypt(crypto.encrypt(E164, uid), uid) == E164

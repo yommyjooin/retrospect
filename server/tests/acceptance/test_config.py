@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 # isort: split
 from app.config import Settings
@@ -61,13 +61,35 @@ def env(monkeypatch: pytest.MonkeyPatch) -> dict[str, str]:
     return values
 
 
-def test_settings_load_database_url_and_keysets_as_strings(env: dict[str, str]) -> None:
+def error_text(exc: ValidationError) -> str:
+    """계약: 검증 오류의 str, repr, errors() 어디에도 키셋 내용이 없어야 한다."""
+    return f"{exc}\n{exc!r}\n{exc.errors()!r}"
+
+
+def test_settings_load_database_url_and_keysets_as_secret_strings(env: dict[str, str]) -> None:
     s = Settings()
     assert s.database_url == DB_URL
-    assert isinstance(s.phone_aead_keyset, str)
-    assert isinstance(s.phone_mac_keyset, str)
-    assert s.phone_aead_keyset == env["PHONE_AEAD_KEYSET"]
-    assert s.phone_mac_keyset == env["PHONE_MAC_KEYSET"]
+    assert isinstance(s.phone_aead_keyset, SecretStr)
+    assert isinstance(s.phone_mac_keyset, SecretStr)
+    assert s.phone_aead_keyset.get_secret_value() == env["PHONE_AEAD_KEYSET"]
+    assert s.phone_mac_keyset.get_secret_value() == env["PHONE_MAC_KEYSET"]
+
+
+def test_settings_keysets_passed_as_arguments_are_secret_strings() -> None:
+    aead_keyset, mac_keyset = new_aead_keyset(), new_mac_keyset()
+    s = Settings(database_url=DB_URL, phone_aead_keyset=aead_keyset, phone_mac_keyset=mac_keyset)
+    assert isinstance(s.phone_aead_keyset, SecretStr)
+    assert isinstance(s.phone_mac_keyset, SecretStr)
+    assert s.phone_aead_keyset.get_secret_value() == aead_keyset
+    assert s.phone_mac_keyset.get_secret_value() == mac_keyset
+
+
+def test_settings_repr_and_str_do_not_contain_keyset_contents(env: dict[str, str]) -> None:
+    s = Settings()
+    text = f"{s!r}\n{s!s}\n{s.phone_aead_keyset!r}\n{s.phone_mac_keyset!s}"
+    for name in KEYSET_ENV:
+        assert env[name] not in text
+        assert_no_fragment_of_keys(text, env[name])
 
 
 def test_settings_kms_kek_uri_defaults_to_none(env: dict[str, str]) -> None:
@@ -89,8 +111,8 @@ def test_settings_do_not_validate_keyset_contents(
     monkeypatch.setenv("PHONE_AEAD_KEYSET", "not a keyset")
     monkeypatch.setenv("PHONE_MAC_KEYSET", "{}")
     s = Settings()
-    assert s.phone_aead_keyset == "not a keyset"
-    assert s.phone_mac_keyset == "{}"
+    assert s.phone_aead_keyset.get_secret_value() == "not a keyset"
+    assert s.phone_mac_keyset.get_secret_value() == "{}"
 
 
 @pytest.mark.parametrize("name", KEYSET_ENV)
@@ -102,23 +124,30 @@ def test_settings_reject_missing_keyset(
         Settings()
 
 
+BLANK = ["", " ", "   ", "\t", "\n", " \t\r\n "]
+
+
+@pytest.mark.parametrize("value", BLANK, ids=repr)
 @pytest.mark.parametrize("name", KEYSET_ENV)
-def test_settings_reject_empty_keyset(
-    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, name: str
+def test_settings_reject_empty_or_whitespace_only_keyset(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, name: str, value: str
 ) -> None:
-    monkeypatch.setenv(name, "")
+    monkeypatch.setenv(name, value)
     with pytest.raises(ValidationError):
         Settings()
 
 
+@pytest.mark.parametrize("value", BLANK, ids=repr)
 @pytest.mark.parametrize("field", ["phone_aead_keyset", "phone_mac_keyset"])
-def test_settings_reject_empty_keyset_passed_as_argument(field: str) -> None:
+def test_settings_reject_empty_or_whitespace_only_keyset_passed_as_argument(
+    field: str, value: str
+) -> None:
     kwargs = {
         "database_url": DB_URL,
         "phone_aead_keyset": new_aead_keyset(),
         "phone_mac_keyset": new_mac_keyset(),
     }
-    kwargs[field] = ""
+    kwargs[field] = value
     with pytest.raises(ValidationError):
         Settings(**kwargs)
 
@@ -130,7 +159,7 @@ def test_settings_reject_empty_keyset_passed_as_argument(field: str) -> None:
         ("PHONE_MAC_KEYSET", "PHONE_AEAD_KEYSET"),
     ],
 )
-@pytest.mark.parametrize("how", ["missing", "empty"])
+@pytest.mark.parametrize("how", ["missing", "empty", "whitespace"])
 def test_settings_validation_error_does_not_contain_keyset_contents(
     env: dict[str, str],
     monkeypatch: pytest.MonkeyPatch,
@@ -141,12 +170,25 @@ def test_settings_validation_error_does_not_contain_keyset_contents(
     if how == "missing":
         monkeypatch.delenv(broken)
     else:
-        monkeypatch.setenv(broken, "")
+        monkeypatch.setenv(broken, "" if how == "empty" else "   ")
     with pytest.raises(ValidationError) as excinfo:
         Settings()
-    text = f"{excinfo.value}\n{excinfo.value!r}"
+    text = error_text(excinfo.value)
     assert env[kept] not in text
     assert_no_fragment_of_keys(text, env[kept])
+
+
+@pytest.mark.parametrize("field", ["phone_aead_keyset", "phone_mac_keyset"])
+def test_settings_validation_error_from_arguments_does_not_contain_keyset_contents(
+    field: str,
+) -> None:
+    kept_field = "phone_mac_keyset" if field == "phone_aead_keyset" else "phone_aead_keyset"
+    kept = value_last(new_mac_keyset() if kept_field == "phone_mac_keyset" else new_aead_keyset())
+    with pytest.raises(ValidationError) as excinfo:
+        Settings(database_url=DB_URL, **{field: " ", kept_field: kept})
+    text = error_text(excinfo.value)
+    assert kept not in text
+    assert_no_fragment_of_keys(text, kept)
 
 
 def test_settings_validation_error_for_database_url_does_not_contain_keysets(
@@ -155,6 +197,6 @@ def test_settings_validation_error_for_database_url_does_not_contain_keysets(
     monkeypatch.delenv("DATABASE_URL")
     with pytest.raises(ValidationError) as excinfo:
         Settings()
-    text = f"{excinfo.value}\n{excinfo.value!r}"
+    text = error_text(excinfo.value)
     for name in KEYSET_ENV:
         assert_no_fragment_of_keys(text, env[name])

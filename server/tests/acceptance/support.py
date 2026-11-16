@@ -27,6 +27,7 @@ __all__ = [
     "UTC",
     "Factory",
     "encrypt_keyset",
+    "keyset_from_templates",
     "keyset_secrets",
     "new_aead_keyset",
     "new_guest_token",
@@ -37,6 +38,7 @@ __all__ = [
     "rotate_keyset",
     "run_alembic",
     "tink_prefix",
+    "with_prefix",
 ]
 
 aead.register()
@@ -215,6 +217,35 @@ def rotate_keyset(keyset_json: str, template: Any) -> str:
     old.key.extend(new.key)
     old.primary_key_id = new.primary_key_id
     handle = tink.proto_keyset_format.parse(old.SerializeToString(), secret_key_access.TOKEN)
+    return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
+
+
+def with_prefix(template: Any, prefix_type: Any) -> Any:
+    """같은 키 템플릿에서 출력 prefix 타입만 바꾼 것 (`tink_pb2.RAW` 등)."""
+    out = tink_pb2.KeyTemplate()
+    out.CopyFrom(template)
+    out.output_prefix_type = prefix_type
+    return out
+
+
+def keyset_from_templates(primary: Any, *others: Any) -> str:
+    """첫 템플릿의 키를 primary로, 나머지 템플릿의 키는 ENABLED 보조 키로 담은 평문 키셋.
+
+    tink-py에 공개 키셋 편집 API가 없어 `tink.proto`로 합친다 (계약에서 허용).
+    """
+    merged = tink_pb2.Keyset.FromString(
+        tink.proto_keyset_format.serialize(_new_handle(primary), secret_key_access.TOKEN)
+    )
+    for template in others:
+        ids = {k.key_id for k in merged.key}
+        while True:
+            extra = tink_pb2.Keyset.FromString(
+                tink.proto_keyset_format.serialize(_new_handle(template), secret_key_access.TOKEN)
+            )
+            if extra.primary_key_id not in ids:
+                break
+        merged.key.extend(extra.key)
+    handle = tink.proto_keyset_format.parse(merged.SerializeToString(), secret_key_access.TOKEN)
     return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
 
 
