@@ -41,6 +41,7 @@ __all__ = [
     "run_alembic",
     "tink_prefix",
     "with_prefix",
+    "without_key_material",
 ]
 
 aead.register()
@@ -310,3 +311,20 @@ def hmac_sha256_keyset(primary_key_size: int, *other_key_sizes: int) -> str:
     keyset = tink_pb2.Keyset(primary_key_id=keys[0].key_id, key=keys)
     handle = tink.proto_keyset_format.parse(keyset.SerializeToString(), secret_key_access.TOKEN)
     return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
+
+
+def without_key_material(keyset_json: str, index: int, how: str, *, status: str) -> str:
+    """`index`번째 키의 키 재료를 없앤 키셋 JSON. 상태도 `status`로 바꾼다.
+
+    how: `"empty-value"`(keyData.value를 빈 문자열로) 또는 `"no-key-data"`(keyData 필드 삭제).
+    """
+    data = json.loads(keyset_json)
+    key = data["key"][index]
+    key["status"] = status
+    if how == "empty-value":
+        key["keyData"]["value"] = ""
+    elif how == "no-key-data":
+        del key["keyData"]
+    else:
+        raise AssertionError(how)
+    return json.dumps(data)

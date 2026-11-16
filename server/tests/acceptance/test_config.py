@@ -300,3 +300,38 @@ def test_settings_non_blank_kms_kek_uri_argument_is_kept() -> None:
         kms_kek_uri=uri,
     )
     assert s.kms_kek_uri == uri
+
+
+# ------------------------------------------------ kms_kek_uri 앞뒤 공백 제거
+
+PADDED_URIS = ["  gcp-kms://x  ", "\tgcp-kms://x\n", " gcp-kms://x", "gcp-kms://x \r\n"]
+
+
+@pytest.mark.parametrize("value", PADDED_URIS, ids=repr)
+def test_settings_kms_kek_uri_argument_is_stripped_of_surrounding_whitespace(value: str) -> None:
+    s = Settings(
+        database_url=DB_URL,
+        phone_aead_keyset=new_aead_keyset(),
+        phone_mac_keyset=new_mac_keyset(),
+        kms_kek_uri=value,
+    )
+    assert s.kms_kek_uri == "gcp-kms://x"
+
+
+@pytest.mark.parametrize("value", PADDED_URIS, ids=repr)
+def test_settings_kms_kek_uri_env_is_stripped_of_surrounding_whitespace(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("KMS_KEK_URI", value)
+    assert Settings().kms_kek_uri == "gcp-kms://x"
+
+
+def test_settings_kms_kek_uri_keeps_inner_whitespace() -> None:
+    # 앞뒤만 제거한다. 가운데 공백은 그대로 둔다.
+    s = Settings(
+        database_url=DB_URL,
+        phone_aead_keyset=new_aead_keyset(),
+        phone_mac_keyset=new_mac_keyset(),
+        kms_kek_uri="  gcp-kms://a b  ",
+    )
+    assert s.kms_kek_uri == "gcp-kms://a b"

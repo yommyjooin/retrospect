@@ -49,6 +49,7 @@ from tests.acceptance.support import (
     rotate_keyset,
     tink_prefix,
     with_prefix,
+    without_key_material,
 )
 
 DB_URL = "postgresql+asyncpg://user:pw@db.example:5432/retrospect"
@@ -518,6 +519,115 @@ def test_load_phone_crypto_accepts_allowed_destroyed_secondary_keys() -> None:
     crypto = load_plain(aead_ks, mac_ks)
     uid = uuid.uuid4()
     assert crypto.decrypt(crypto.encrypt(E164, uid), uid) == E164
+
+
+# ================================================================ 키 재료가 없는 DESTROYED 키
+
+NO_MATERIAL: list[Any] = [
+    pytest.param("empty-value", id="empty-value"),
+    pytest.param("no-key-data", id="no-key-data"),
+]
+
+
+@pytest.mark.parametrize("how", NO_MATERIAL)
+def test_load_phone_crypto_accepts_destroyed_aead_key_without_key_material(
+    how: str, mac_keyset: str
+) -> None:
+    aead_ks = without_key_material(
+        keyset_from_templates(AES256_GCM, AES256_GCM), 1, how, status="DESTROYED"
+    )
+    crypto = load_plain(aead_ks, mac_keyset)
+    uid = uuid.uuid4()
+    token = crypto.encrypt(E164, uid)
+    assert token[:5] == tink_prefix(aead_ks)
+    assert crypto.decrypt(token, uid) == E164
+
+
+@pytest.mark.parametrize("how", NO_MATERIAL)
+def test_load_phone_crypto_accepts_destroyed_mac_key_without_key_material(
+    how: str, aead_keyset: str
+) -> None:
+    mac_ks = without_key_material(
+        keyset_from_templates(HMAC_OK, HMAC_OK), 1, how, status="DESTROYED"
+    )
+    crypto = load_plain(aead_keyset, mac_ks)
+    digest = bytes.fromhex(crypto.hash(E164))
+    assert digest[:5] == tink_prefix(mac_ks)
+    parse_keyset(mac_ks).primitive(mac.Mac).verify_mac(digest, E164.encode("utf-8"))
+
+
+@pytest.mark.parametrize("how", NO_MATERIAL)
+def test_load_phone_crypto_skips_format_check_for_destroyed_key_without_key_material(
+    how: str,
+) -> None:
+    # 계약: 재료 없는 DESTROYED 키는 형식 검사 없이 허용한다. 원래 형식이 RAW/AES-128이어도 된다.
+    aead_ks = without_key_material(
+        keyset_from_templates(AES256_GCM, aead.aead_key_templates.AES128_GCM_RAW),
+        1,
+        how,
+        status="DESTROYED",
+    )
+    mac_ks = without_key_material(
+        keyset_from_templates(HMAC_OK, with_prefix(HMAC_OK, tink_pb2.RAW)),
+        1,
+        how,
+        status="DESTROYED",
+    )
+    crypto = load_plain(aead_ks, mac_ks)
+    uid = uuid.uuid4()
+    assert crypto.decrypt(crypto.encrypt(E164, uid), uid) == E164
+    assert crypto.hash(E164)[:10] == tink_prefix(mac_ks).hex()
+
+
+def test_load_phone_crypto_accepts_encrypted_keysets_with_destroyed_keys_without_material(
+    kek: aead.Aead,
+) -> None:
+    aead_ks = without_key_material(
+        keyset_from_templates(AES256_GCM, AES256_GCM), 1, "empty-value", status="DESTROYED"
+    )
+    mac_ks = without_key_material(
+        keyset_from_templates(HMAC_OK, HMAC_OK), 1, "no-key-data", status="DESTROYED"
+    )
+    enc_aead = encrypt_keyset(aead_ks, kek, AEAD_KEYSET_AAD)
+    enc_mac = encrypt_keyset(mac_ks, kek, MAC_KEYSET_AAD)
+    crypto = load_phone_crypto(settings(enc_aead, enc_mac, kms_kek_uri=FAKE_KMS_URI), kek=kek)
+    uid = uuid.uuid4()
+    assert crypto.decrypt(crypto.encrypt(E164, uid), uid) == E164
+
+
+@pytest.mark.parametrize("status", ["ENABLED", "DISABLED"])
+@pytest.mark.parametrize("how", NO_MATERIAL)
+def test_load_phone_crypto_rejects_aead_key_without_key_material_that_is_not_destroyed(
+    how: str, status: str, mac_keyset: str
+) -> None:
+    bad = without_key_material(keyset_from_templates(AES256_GCM, AES256_GCM), 1, how, status=status)
+    with load_error() as excinfo:
+        load_plain(bad, mac_keyset)
+    assert_no_keyset_material(error_text(excinfo.value), mac_keyset)
+
+
+@pytest.mark.parametrize("status", ["ENABLED", "DISABLED"])
+@pytest.mark.parametrize("how", NO_MATERIAL)
+def test_load_phone_crypto_rejects_mac_key_without_key_material_that_is_not_destroyed(
+    how: str, status: str, aead_keyset: str
+) -> None:
+    bad = without_key_material(keyset_from_templates(HMAC_OK, HMAC_OK), 1, how, status=status)
+    with load_error() as excinfo:
+        load_plain(aead_keyset, bad)
+    assert_no_keyset_material(error_text(excinfo.value), aead_keyset)
+
+
+@pytest.mark.parametrize("how", NO_MATERIAL)
+def test_load_phone_crypto_rejects_primary_key_without_key_material(
+    how: str, aead_keyset: str, mac_keyset: str
+) -> None:
+    # 재료 없는 키가 primary면(ENABLED) 쓸 수 없는 키셋이다.
+    bad_aead = without_key_material(aead_keyset, 0, how, status="ENABLED")
+    bad_mac = without_key_material(mac_keyset, 0, how, status="ENABLED")
+    with load_error():
+        load_plain(bad_aead, mac_keyset)
+    with load_error():
+        load_plain(aead_keyset, bad_mac)
 
 
 # ================================================================ 키 재료 타입은 SYMMETRIC
