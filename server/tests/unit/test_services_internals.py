@@ -1,16 +1,17 @@
-"""서비스 구현 세부: 공개 전 본문 조회 방식, 빈 토큰, 트랜잭션 경계, 동시 병합."""
+"""서비스 구현 세부: 빈 토큰 viewer, 같은 시각 정렬, 동시 병합.
+
+공개 전 본문 조회 방식(SELECT 재실행), 빈 토큰 병합, 롤백은 인수 테스트가 지킨다.
+"""
 
 from __future__ import annotations
 
 import asyncio
 import uuid
-from collections.abc import Iterator
-from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import event, select
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import Answer, Question, Season, User
 from app.services.accounts import claim_guest
@@ -46,57 +47,19 @@ async def _answer(sm: SM, q: Question, **kw: Any) -> Answer:
     return a
 
 
-@contextmanager
-def _capture(engine: AsyncEngine) -> Iterator[list[str]]:
-    out: list[str] = []
-
-    def before(_c: Any, _cur: Any, statement: str, *_a: Any) -> None:
-        out.append(statement)
-
-    event.listen(engine.sync_engine, "before_cursor_execute", before)
-    try:
-        yield out
-    finally:
-        event.remove(engine.sync_engine, "before_cursor_execute", before)
-
-
 # ---------------------------------------------------------------- list_answers
 
 
-async def test_body_is_only_selected_by_a_query_restricted_to_my_answers(
-    sm: SM, unit_engine: AsyncEngine
-) -> None:
+async def test_empty_guest_token_viewer_owns_nothing(sm: SM) -> None:
+    # 빈 토큰 답은 DB가 막으므로, 빈 토큰 viewer가 아무 답(게스트 답 포함)과도 맞지 않는지 본다.
     owner, season, q = await _seed(sm)
-    mine = await _answer(sm, q, user_id=owner.id, body="내 답")
-    theirs = await _answer(sm, q, guest_token="someone", body="남의 답")
-
+    await _answer(sm, q, guest_token="g", body="게스트 답")
+    await _answer(sm, q, user_id=owner.id, body="회원 답")
     async with sm() as s:
-        with _capture(unit_engine) as statements:
-            views = await list_answers(s, season.id, Viewer(user_id=owner.id), BEFORE)
-
-    assert {v.id: v.body for v in views} == {mine.id: "내 답", theirs.id: None}
-    with_body = [st for st in statements if "answers.body" in st]
-    assert len(with_body) == 1
-    # 본문 조회는 id 목록과 소유 조건 둘 다로 제한된다.
-    assert "answers.id IN" in with_body[0]
-    assert "answers.user_id =" in with_body[0]
-
-
-async def test_no_body_query_when_viewer_has_no_answers(sm: SM, unit_engine: AsyncEngine) -> None:
-    _, season, q = await _seed(sm)
-    await _answer(sm, q, guest_token="someone")
-    async with sm() as s:
-        with _capture(unit_engine) as statements:
-            await list_answers(s, season.id, Viewer(guest_token="me"), BEFORE)
-    assert not [st for st in statements if "answers.body" in st]
-
-
-async def test_empty_guest_token_is_not_an_identity(sm: SM) -> None:
-    _, season, q = await _seed(sm)
-    await _answer(sm, q, guest_token="", body="빈 토큰의 답")
-    async with sm() as s:
-        views = await list_answers(s, season.id, Viewer(guest_token=""), BEFORE)
-    assert [(v.is_mine, v.body) for v in views] == [(False, None)]
+        before = await list_answers(s, season.id, Viewer(guest_token=""), BEFORE)
+        after = await list_answers(s, season.id, Viewer(guest_token=""), REVEAL)
+    assert [(v.is_mine, v.body) for v in before] == [(False, None), (False, None)]
+    assert [v.is_mine for v in after] == [False, False]
 
 
 async def test_unknown_season_lists_nothing_even_after_reveal(sm: SM) -> None:
@@ -119,24 +82,6 @@ async def test_equal_created_at_is_ordered_deterministically(sm: SM) -> None:
 async def _owners(sm: SM) -> list[uuid.UUID | None]:
     async with sm() as s:
         return list((await s.execute(select(Answer.user_id))).scalars())
-
-
-async def test_claim_with_empty_token_moves_nothing(sm: SM) -> None:
-    owner, _, q = await _seed(sm)
-    await _answer(sm, q, guest_token="")
-    async with sm() as s:
-        assert await claim_guest(s, "", owner.id) == 0
-        await s.commit()
-    assert await _owners(sm) == [None]
-
-
-async def test_claim_is_not_committed_by_the_function(sm: SM) -> None:
-    owner, _, q = await _seed(sm)
-    await _answer(sm, q, guest_token="tok")
-    async with sm() as s:
-        assert await claim_guest(s, "tok", owner.id) == 1
-        await s.rollback()
-    assert await _owners(sm) == [None]
 
 
 async def test_concurrent_claims_move_each_answer_once(sm: SM) -> None:
