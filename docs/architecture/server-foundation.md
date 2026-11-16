@@ -47,7 +47,7 @@
   - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `created_at`
   - `Season`: `id`, `owner_user_id` (FK User, NOT NULL), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `created_at`
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE)
-  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다.
+  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다. `guest_token`은 NULL이거나 1자 이상이다(빈 문자열 금지, CHECK 제약). 빈 문자열은 식별자로 보지 않는다.
 - `id`와 `created_at`은 생략하면 자동으로 채워진다 (UUID, 현재 시각 timezone-aware). `object_type`/`visibility` 기본값은 ORM 기본값과 DB `server_default` 둘 다 둔다.
 - 길이 규칙(닉네임 1–20자, 본문 1–2000자, 빈 문자열 금지)은 `CHECK (char_length(...) BETWEEN ...)` 제약으로 둔다. varchar 길이 제한(`String(20)`)으로 구현하지 않는다.
 - DB 제약 위반(UNIQUE, FK, NOT NULL, CHECK)은 모두 `sqlalchemy.exc.IntegrityError`로 드러난다.
@@ -60,8 +60,10 @@
   - `now`는 timezone-aware여야 한다. naive면 `ValueError`.
   - `now < reveal_at`: 남의 답은 `body=None`. 내 답(같은 `user_id` 또는 같은 `guest_token`)은 `body`가 보인다.
   - `now >= reveal_at`: 모든 답의 `body`가 보인다.
+  - 공개 전후 모두 `id`, `question_id`, `author_nickname`, `created_at`, `is_mine`은 저장된 값 그대로다.
+  - `now`는 호출자(API 계층)가 서버 시각으로 넘긴다. 클라이언트가 보낸 시각을 쓰지 않는다.
   - 순서: `created_at` 오름차순.
-  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다**. 판정 기준: 공개 전 조회에서 남의 답 본문은 결과 행으로 전송되지 않는다. 내 답이 없는 viewer라면 실행되는 SELECT에 `answers.body`가 조회 컬럼으로 들어가지 않는다. (내 답 본문이 필요하면 별도 조회나 조건부 선택을 쓴다.)
+  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다**. 판정 기준: 공개 전 조회에서 실행되는 모든 SELECT를 같은 파라미터로 다시 실행했을 때, 그 결과 행 어디에도 남의 답 본문이 없다. 내 답이 있는 viewer(user_id만, guest_token만, 둘 다)에게도 똑같이 적용된다. 내 답이 없는 viewer라면 SELECT에 `answers.body`가 조회 컬럼으로 들어가지 않는다.
   - 없는 `season_id`면 빈 리스트.
 - `async def count_answers(session: AsyncSession, season_id: UUID) -> int`
 
@@ -71,3 +73,5 @@
   - 해당 `guest_token`이고 `user_id`가 비어 있는 답을 전부 `user_id`로 옮긴다. 옮긴 개수를 반환.
   - 한 트랜잭션. 커밋은 함수 안에서 하지 않고 호출자가 한다(호출자가 커밋해도, 함수가 이미 커밋한 상태여도 결과가 같아야 한다). 두 번 호출하면 두 번째는 `0`.
   - 이미 다른 사용자에게 연결된 답은 건드리지 않는다.
+  - 호출 후 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
+  - 빈 문자열 `guest_token`이면 아무것도 옮기지 않고 `0`.
