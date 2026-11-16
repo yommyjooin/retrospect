@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-11-16 — 하네스 보강 v2
+
+- **한 일**: `/feature`·`/weekly-retro` 스킬, designer·marketer 에이전트, 계약 변경 등급·동시 작업·브랜치 쌓기·Context7 규칙(`workflow.md`), 계약 템플릿(`docs/architecture/contracts/_template.md`), Context7 MCP(`.mcp.json`, settings, 에이전트 tools), Dependabot, `features.json`에 인증·트리 기능 5개 추가, 문서 지도 갱신. 주간 회고 예약 작업 생성(매주 일요일 20:47 KST, 클라우드, 푸시 알림).
+- **결정**: 기존 `docs/architecture/server-foundation.md`는 옮기지 않음(인수 테스트 docstring이 경로를 참조 → 이동하면 보호 라벨이 필요한 변경이 됨). 새 계약만 `contracts/`. 작업 보드는 Notion DB 대신 `features.json` + PR.
+- **남은 일**: 대표가 PR #2 → #3 → #5 → 이 PR 순서로 머지. 머지 후 다음 작업 브랜치는 `main`에서.
+- **막힌 것**: 없음
+- **다음 시작점**: (로컬) `/feature 인증 OTP` — `docs/architecture/contracts/auth.md`를 템플릿으로 작성, 범위는 문자 OTP + 세션(`auth-otp`, `auth-otp-limits`, `session`). 카카오는 첫 모임 이후.
+
+
 ## 2026-11-16 — phone-keyset QA 통과 (ADR 0006)
 
 - **한 일**: 번호 암호화를 Tink 키셋 + KMS 봉투 암호화로 교체. QA 1차 통과 후 권고 3건(계약 명시, 인수 테스트, ADR 문구)을 반영하고 최종 통과. 568 테스트 통과, 수동 뮤턴트 13종 전부 인수 테스트가 잡음, 이번 변경 부분 mutmut 생존 0.
