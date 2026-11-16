@@ -17,7 +17,7 @@ from typing import Any
 import pytest
 import tink
 from tink import aead, mac, secret_key_access
-from tink.proto import tink_pb2
+from tink.proto import common_pb2, hmac_pb2, tink_pb2
 
 __all__ = [
     "AEAD_KEYSET_AAD",
@@ -26,7 +26,9 @@ __all__ = [
     "SERVER_DIR",
     "UTC",
     "Factory",
+    "edit_key",
     "encrypt_keyset",
+    "hmac_sha256_keyset",
     "keyset_from_templates",
     "keyset_secrets",
     "new_aead_keyset",
@@ -257,3 +259,54 @@ def keyset_secrets(keyset_json: str) -> list[str]:
         secrets.append(data["encryptedKeyset"])
     # 너무 짧은 조각은 우연히 겹칠 수 있으니 16자 이상만 확인한다.
     return [x for x in secrets if len(x) >= 16]
+
+
+def edit_key(
+    keyset_json: str,
+    index: int,
+    *,
+    status: str | None = None,
+    key_material_type: str | None = None,
+) -> str:
+    """키셋 JSON의 `index`번째 키의 상태(`"DISABLED"` 등)나 키 재료 타입(`"REMOTE"` 등)만 바꾼다.
+
+    tink JSON 키셋 형식의 필드 이름(`status`, `keyData.keyMaterialType`)을 그대로 고친다.
+    tink 자체는 이렇게 바꾼 키셋도 읽는다(테스트 작성 시 확인).
+    """
+    data = json.loads(keyset_json)
+    key = data["key"][index]
+    if status is not None:
+        key["status"] = status
+    if key_material_type is not None:
+        key["keyData"]["keyMaterialType"] = key_material_type
+    return json.dumps(data)
+
+
+def _hmac_sha256_key(key_size: int, key_id: int) -> tink_pb2.Keyset.Key:
+    hmac_key = hmac_pb2.HmacKey(
+        version=0,
+        params=hmac_pb2.HmacParams(hash=common_pb2.SHA256, tag_size=32),
+        key_value=os.urandom(key_size),
+    )
+    return tink_pb2.Keyset.Key(
+        key_data=tink_pb2.KeyData(
+            type_url="type.googleapis.com/google.crypto.tink.HmacKey",
+            value=hmac_key.SerializeToString(),
+            key_material_type=tink_pb2.KeyData.SYMMETRIC,
+        ),
+        status=tink_pb2.ENABLED,
+        key_id=key_id,
+        output_prefix_type=tink_pb2.TINK,
+    )
+
+
+def hmac_sha256_keyset(primary_key_size: int, *other_key_sizes: int) -> str:
+    """HMAC-SHA256, 태그 32바이트, TINK prefix 키로 된 평문 MAC 키셋. 키 길이(바이트)만 고른다.
+
+    tink 템플릿은 키 길이 32바이트만 만들므로 `tink.proto`로 직접 만든다 (계약에서 허용).
+    """
+    sizes = (primary_key_size, *other_key_sizes)
+    keys = [_hmac_sha256_key(size, 1000 + i) for i, size in enumerate(sizes)]
+    keyset = tink_pb2.Keyset(primary_key_id=keys[0].key_id, key=keys)
+    handle = tink.proto_keyset_format.parse(keyset.SerializeToString(), secret_key_access.TOKEN)
+    return tink.json_proto_keyset_format.serialize(handle, secret_key_access.TOKEN)

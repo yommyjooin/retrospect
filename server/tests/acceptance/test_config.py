@@ -200,3 +200,103 @@ def test_settings_validation_error_for_database_url_does_not_contain_keysets(
     text = error_text(excinfo.value)
     for name in KEYSET_ENV:
         assert_no_fragment_of_keys(text, env[name])
+
+
+# ------------------------------------------------ 검증 오류는 원래 오류를 연결하지 않는다
+
+
+def assert_unchained(exc: BaseException) -> None:
+    # 계약: 원래 오류는 입력 전체를 담고 있으므로 연결하지 않는다.
+    assert exc.__cause__ is None, "ValidationError.__cause__ must be None"
+    assert exc.__context__ is None, "ValidationError.__context__ must be None"
+
+
+@pytest.mark.parametrize("how", ["missing", "empty", "whitespace"])
+@pytest.mark.parametrize("name", KEYSET_ENV)
+def test_settings_keyset_validation_error_has_no_cause_or_context(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, name: str, how: str
+) -> None:
+    if how == "missing":
+        monkeypatch.delenv(name)
+    else:
+        monkeypatch.setenv(name, "" if how == "empty" else " \t ")
+    with pytest.raises(ValidationError) as excinfo:
+        Settings()
+    assert_unchained(excinfo.value)
+
+
+def test_settings_validation_error_with_both_keysets_missing_has_no_cause_or_context(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for name in KEYSET_ENV:
+        monkeypatch.delenv(name)
+    with pytest.raises(ValidationError) as excinfo:
+        Settings()
+    assert_unchained(excinfo.value)
+
+
+@pytest.mark.parametrize("value", BLANK, ids=repr)
+@pytest.mark.parametrize("field", ["phone_aead_keyset", "phone_mac_keyset"])
+def test_settings_keyset_argument_validation_error_has_no_cause_or_context(
+    field: str, value: str
+) -> None:
+    kwargs: dict[str, object] = {
+        "database_url": DB_URL,
+        "phone_aead_keyset": new_aead_keyset(),
+        "phone_mac_keyset": new_mac_keyset(),
+    }
+    kwargs[field] = value
+    with pytest.raises(ValidationError) as excinfo:
+        Settings(**kwargs)
+    assert_unchained(excinfo.value)
+
+
+def test_settings_missing_database_url_error_has_no_cause_or_context(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DATABASE_URL")
+    with pytest.raises(ValidationError) as excinfo:
+        Settings()
+    assert_unchained(excinfo.value)
+
+
+@pytest.mark.parametrize("bad", [None, 5432, ["postgresql://x"]], ids=repr)
+def test_settings_invalid_database_url_argument_error_has_no_cause_or_context(
+    env: dict[str, str], bad: object
+) -> None:
+    with pytest.raises(ValidationError) as excinfo:
+        Settings(database_url=bad)
+    assert_unchained(excinfo.value)
+
+
+# ------------------------------------------------ 빈 KMS_KEK_URI는 없음
+
+
+@pytest.mark.parametrize("value", BLANK, ids=repr)
+def test_settings_blank_kms_kek_uri_env_is_none(
+    env: dict[str, str], monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    monkeypatch.setenv("KMS_KEK_URI", value)
+    assert Settings().kms_kek_uri is None
+
+
+@pytest.mark.parametrize("value", BLANK, ids=repr)
+def test_settings_blank_kms_kek_uri_argument_is_none(value: str) -> None:
+    s = Settings(
+        database_url=DB_URL,
+        phone_aead_keyset=new_aead_keyset(),
+        phone_mac_keyset=new_mac_keyset(),
+        kms_kek_uri=value,
+    )
+    assert s.kms_kek_uri is None
+
+
+def test_settings_non_blank_kms_kek_uri_argument_is_kept() -> None:
+    uri = "gcp-kms://projects/p/locations/l/keyRings/r/cryptoKeys/k"
+    s = Settings(
+        database_url=DB_URL,
+        phone_aead_keyset=new_aead_keyset(),
+        phone_mac_keyset=new_mac_keyset(),
+        kms_kek_uri=uri,
+    )
+    assert s.kms_kek_uri == uri
