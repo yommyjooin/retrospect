@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-16 — phone-keyset QA 통과 (ADR 0006)
+
+- **한 일**: 번호 암호화를 Tink 키셋 + KMS 봉투 암호화로 교체. QA 1차 통과 후 권고 3건(계약 명시, 인수 테스트, ADR 문구)을 반영하고 최종 통과. 568 테스트 통과, 수동 뮤턴트 13종 전부 인수 테스트가 잡음, 이번 변경 부분 mutmut 생존 0.
+- **결정**: 빈 `KMS_KEK_URI` = 없음, 값은 앞뒤 공백 제거. 재료 없는 DESTROYED 키는 형식 검사 없이 허용(tink가 DESTROYED 키를 primitive에 쓰지 않음을 소스로 확인). 키셋의 모든 키는 SYMMETRIC·TINK prefix, HMAC 키 ≥ 32바이트.
+- **정정**: 직전 노트의 "재료 없는 DESTROYED는 인수 테스트에 없음"은 `1321a0c`에서 해소됨.
+- **남은 일**:
+  - (대표) PR 머지, `acceptance-change` 라벨.
+  - (운영 전, 대표 승인) `tink[gcpkms]` 추가, Cloud KMS 키(서울)·Secret Manager 설정, 실제 KMS로 `kek=None` 경로 통합 테스트, KMS URI 접두어 거부 테스트.
+  - (후속, 낮음) 빈 URI + 암호화 키셋 + `kek` 인수 테스트, KMS 실패 원인 진단 방법, 앱 시작 시 `load_phone_crypto` 연결(인증 API 작업 때).
+- **막힌 것**: 없음
+- **다음 시작점**: 인증 API(문자 OTP, 카카오) 계약 문서 작성 → test-designer.
+
+
 ## 2026-11-16 — 계약 보강 구현: 빈 KMS_KEK_URI, 재료 없는 DESTROYED 키 (backend-dev, 브랜치 `feat/phone-keyset`)
 
 - **한 일**: `Settings.kms_kek_uri` 검증기 추가(빈 값·공백뿐이면 None, 값은 앞뒤 공백 제거). `load_phone_crypto`의 키 형식 검사에서 키 재료(`keyData.value`)가 없는 DESTROYED 키는 건너뜀. 빈 URI + `kek`는 None 판정 뒤 기존 분기로 `ValueError`(코드 변경 없음, 단위 테스트로 고정). `.env.example`·`overview.md` 갱신.
