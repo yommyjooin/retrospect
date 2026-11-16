@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-11-16 — server-foundation QA 통과
+
+- **한 일**: 반려 2회 후 통과. test-designer가 차분 재실행 테스트(`1b9072d`)로 공개 전 파생값(길이·해시·일부분) 유출을 잡게 함. 빈 토큰 viewer, `utcoffset()` None, Protocol 검사 보강. PM이 계약에 naive 정의·파생값 규칙 추가(`faf1d43`).
+- **결과**: 276 테스트 통과, 구현 변경 없음. 파생값 뮤턴트 8종 중 6종을 인수 테스트가 잡음. 생존 2종 중 하나(정렬 2차 키)는 결과가 같은 동등 변형이고, 다른 하나(상수 비교 boolean)는 차분 방식의 원리상 한계(1비트 정보).
+- **결정**: 대표가 ADR 0006을 Tink 키셋 + KMS 봉투 암호화로 승인. 이 PR이 아니라 별도 브랜치에서 진행.
+- **남은 일**: 대표의 PR 머지(`acceptance-change` 라벨 필요). 후속 과제로 공개 전 SELECT 결과 컬럼 허용 목록 검사(낮음).
+- **막힌 것**: 없음
+- **다음 시작점**: `feat/phone-keyset` 브랜치에서 ADR 0006 재작성 → 계약 수정 → test-designer → backend-dev → qa-reviewer.
+
+
 ## 2026-11-16 — QA 반려 대응: 구현·단위 테스트 (backend-dev, 브랜치 `feat/server-foundation`)
 
 - **한 일**: `answers.guest_token` 빈 문자열 금지 CHECK(`ck_answers_guest_token_not_empty`)를 모델과 새 마이그레이션 `0002`(downgrade 포함)에 추가. 단위 테스트에서 SQL 문자열 대조 테스트 2개와 인수 테스트와 겹치는 claim 테스트 2개(빈 토큰, 롤백)를 삭제하고, 빈 토큰 viewer 테스트는 빈 토큰 행을 넣지 않는 동작 테스트로 바꿈. `tests.acceptance.*` mypy override 제거(없어도 strict 통과). `overview.md`에 CHECK와 본문 비공개 판정 기준 반영.
