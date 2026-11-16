@@ -183,7 +183,8 @@ class PhoneCrypto:
     @staticmethod
     def _otp_input(e164: str, code: str) -> bytes:
         # `hash`의 입력(E.164, '+'로 시작)과 겹칠 수 없도록 용도 접두어를 붙인다(도메인 분리).
-        return OTP_TAG_PREFIX + e164.encode("utf-8") + b":" + code.encode("ascii")
+        # 번호와 인증번호 모두 UTF-8 바이트(계약). ASCII 숫자 인증번호는 바이트가 같다.
+        return OTP_TAG_PREFIX + e164.encode("utf-8") + b":" + code.encode("utf-8")
 
     def otp_tag(self, e164: str, code: str) -> bytes:
         """인증번호 저장용 MAC(prefix 5바이트 + 태그 32바이트). 키 없이는 6자리 대입으로 못 푼다."""
