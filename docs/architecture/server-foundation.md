@@ -8,15 +8,19 @@
 - 작업 디렉터리 `server/`, 패키지 이름 `app`.
 - 환경 변수
   - `DATABASE_URL` — 예: `postgresql+asyncpg://user:pw@host:5432/db`
-  - `PHONE_ENC_KEY` — base64로 인코딩한 32바이트 키 (AES-256-GCM)
-  - `PHONE_HASH_KEY` — base64로 인코딩한 32바이트 이상 키 (HMAC-SHA256)
+  - `PHONE_AEAD_KEYSET` — 번호 암호화용 Tink AEAD 키셋(JSON). 키 타입은 AES-256-GCM.
+  - `PHONE_MAC_KEYSET` — 번호 조회 해시용 Tink MAC 키셋(JSON). 키 타입은 HMAC-SHA256 256비트 태그.
+  - `KMS_KEK_URI` — 선택. 있으면 위 두 키셋은 이 KMS 키(KEK)로 암호화된 키셋이다(운영). 없으면 평문 키셋이다(로컬·테스트). 예: `gcp-kms://projects/.../cryptoKeys/...`
   - 테스트는 `TEST_DATABASE_URL`을 쓴다.
+- 키셋 생성: `python -m app.security.keys generate` 가 평문 AEAD·MAC 키셋 한 쌍을 JSON으로 출력한다(로컬·테스트용). 운영 키셋 생성과 KMS 암호화는 ADR 0006의 절차를 따른다.
 - 마이그레이션: `server/`에서 `alembic upgrade head`, `alembic downgrade base` 가 `DATABASE_URL` 기준으로 동작한다.
 
 ## `app.config`
 
-- `Settings` (pydantic-settings). 필드: `database_url: str`, `phone_enc_key: bytes`, `phone_hash_key: bytes` (환경 변수의 base64를 디코딩한 값).
-- 키가 없거나, base64가 아니거나, `phone_enc_key`가 32바이트가 아니거나, `phone_hash_key`가 32바이트 미만이면 `Settings()` 생성 시 `pydantic.ValidationError`.
+- `Settings` (pydantic-settings). 필드: `database_url: str`, `phone_aead_keyset: pydantic.SecretStr`, `phone_mac_keyset: pydantic.SecretStr`, `kms_kek_uri: str | None = None`.
+- `phone_aead_keyset` 또는 `phone_mac_keyset`이 없거나, 비어 있거나, 공백뿐이면 `Settings()` 생성 시 `pydantic.ValidationError`. 키셋 내용의 유효성은 `load_phone_crypto`가 검사한다.
+- 검증 오류의 `str`, `repr`, `errors()` 어디에도 키셋 내용이 들어가지 않는다. 검증 오류의 `__cause__`와 `__context__`는 `None`이다(원래 오류는 입력 전체를 담고 있으므로 연결하지 않는다). `Settings`의 `repr`에도 키셋 내용이 나오지 않는다.
+- `kms_kek_uri`가 빈 문자열이거나 공백뿐이면 `None`(없음)으로 본다. 값이 있으면 앞뒤 공백을 제거한다.
 
 ## `app.main`
 
@@ -29,10 +33,29 @@
 
 - `normalize_phone(raw: str) -> str` — 한국 번호를 E.164로. `"010-1234-5678"`, `"01012345678"`, `"+82 10 1234 5678"` → `"+821012345678"`. 휴대폰 번호가 아니거나 유효하지 않으면 `ValueError`.
 - 휴대폰이 아닌 번호(유선 02/031 등, 070 인터넷 전화, 1588 대표번호)도 `ValueError`. 한국 번호만 다룬다.
-- `hash_phone(e164: str, key: bytes) -> str` — E.164 문자열의 UTF-8 바이트에 대한 HMAC-SHA256의 소문자 hex 64자. 같은 입력·키 → 같은 값, 키가 다르면 다른 값.
-- `encrypt_phone(e164: str, key: bytes) -> bytes` — AES-256-GCM, 호출마다 새 nonce. 같은 번호를 두 번 암호화하면 결과가 다르다. 결과에 번호 원문(UTF-8 바이트)이 들어 있지 않다.
-- `decrypt_phone(token: bytes, key: bytes) -> str` — 왕복 복원. 다른 키나 변조된 토큰이면 `ValueError`.
 - `mask_phone(e164: str) -> str` — 로그용. 앞 5자 + `****` + 끝 4자리. `"+821012345678"` → `"+8210****5678"`.
+
+## `app.security.keys` (ADR 0006)
+
+- `load_phone_crypto(settings: Settings, kek: tink.aead.Aead | None = None) -> PhoneCrypto`
+  - `settings.kms_kek_uri`가 없으면 두 키셋을 평문 JSON 키셋으로 읽는다.
+  - `settings.kms_kek_uri`가 있으면 두 키셋을 `kek`로 암호화된 키셋으로 읽는다. 키셋 복호화 AAD는 AEAD 키셋이 `b"retrospect:keyset:phone-aead"`, MAC 키셋이 `b"retrospect:keyset:phone-mac"`. `kek`가 `None`이면 `kms_kek_uri`로 Tink의 KMS 클라이언트에서 KEK를 얻는다(운영 경로, 테스트하지 않음). 테스트는 로컬 Tink AEAD를 `kek`로 넘겨 이 경로를 확인한다.
+  - 키셋 JSON이 깨졌거나, 키 타입이 다르거나(AEAD 자리에 MAC 키셋 등), 암호화 키셋인데 KEK나 AAD가 맞지 않으면 `ValueError`.
+  - 키셋 안의 **모든** 키(상태가 ENABLED든 DISABLED든 DESTROYED든)가 허용 형식이어야 한다. 공통: 키 재료 타입 SYMMETRIC, 출력 prefix 타입 TINK. AEAD: AES-256-GCM(키 32바이트). MAC: HMAC-SHA256, 태그 32바이트, 키 32바이트 이상. AES-128-GCM, RAW/LEGACY/CRUNCHY prefix, REMOTE 등 SYMMETRIC이 아닌 키 재료, 짧은 태그, 16바이트 HMAC 키 등은 `ValueError`.
+  - 예외: DESTROYED 상태이면서 키 재료(keyData의 value)가 없는 키는 쓸 수 없으므로 형식 검사 없이 허용한다. 키 재료가 남아 있는 DESTROYED 키는 위 규칙을 따른다.
+  - `kms_kek_uri`가 빈 값(없음으로 봄)인데 `kek`를 넘기면, 없는데 넘긴 경우와 같이 `ValueError`.
+  - `decrypt`가 올리는 `ValueError`도 `__cause__`와 `__context__`가 `None`이다.
+  - `kms_kek_uri`가 없는데 `kek`를 넘기면 설정 오류로 보고 `ValueError`.
+  - `ValueError`의 메시지에 키셋 내용이 들어가지 않고, 원인 예외를 연결하지 않는다: `__cause__`와 `__context__`가 모두 `None`이다. (`raise ... from None`만으로는 `__context__`가 남으므로, 원래 예외를 처리한 `except` 블록 밖에서 새 `ValueError`를 올린다.)
+- `PhoneCrypto` — 번호 암호화와 조회 해시를 맡는다. 키 바이트를 밖으로 노출하지 않는다.
+  - `encrypt(e164: str, user_id: UUID) -> bytes` — 키셋의 primary 키로 AEAD 암호화. AAD는 `b"retrospect:users.phone_enc:" + user_id.bytes`. 호출마다 결과가 다르다. 결과에 번호 원문(UTF-8 바이트)이 들어 있지 않다. 결과 앞 5바이트는 Tink 출력 prefix(버전 1바이트 + 키 id 4바이트)다.
+  - `decrypt(token: bytes, user_id: UUID) -> str` — 왕복 복원. 다른 `user_id`(다른 행에 복사한 암호문), 다른 키셋, 변조된 토큰이면 `ValueError`.
+  - `hash(e164: str) -> str` — MAC 키셋의 primary 키로 E.164의 UTF-8 바이트에 MAC을 계산한 결과(prefix 5바이트 + 태그 32바이트)의 소문자 hex 74자. 같은 입력·키셋 → 같은 값, 다른 키셋 → 다른 값, 다른 번호 → 다른 값. 결과에 번호 원문이 들어 있지 않다.
+- 키 교체
+  - AEAD: 새 키를 키셋에 추가해 primary로 바꾸면, 새 암호화는 새 키로 하고 옛 키로 만든 토큰도 계속 복호화된다(prefix가 다르다).
+  - MAC: 해시는 primary 키로만 계산한다. MAC 키를 바꿀 때는 모든 행의 `phone_enc`를 복호화해 `phone_hash`를 다시 계산하는 배치를 돌린다(ADR 0006).
+- `python -m app.security.keys generate` — 평문 키셋 한 쌍을 `{"phone_aead_keyset": "...", "phone_mac_keyset": "..."}` JSON으로 stdout에 출력. DB나 키셋 환경 변수가 하나도 없어도 동작한다.
+- 테스트에서 키 교체 키셋은 tink가 공개한 `tink.proto` 모듈과 `tink.proto_keyset_format`으로 만들어도 된다(tink-py에 공개 키셋 편집 API가 없으므로).
 
 ## `app.sms`
 

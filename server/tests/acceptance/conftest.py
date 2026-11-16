@@ -10,7 +10,6 @@
 
 from __future__ import annotations
 
-import base64
 import os
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
@@ -18,13 +17,17 @@ from typing import Any
 import pytest
 import pytest_asyncio
 
-from tests.acceptance.support import Factory, run_alembic
+from tests.acceptance.support import Factory, new_aead_keyset, new_mac_keyset, run_alembic
 
-# 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키는 테스트 세션마다 새로 만든다.
-TEST_PHONE_ENC_KEY = os.urandom(32)
-TEST_PHONE_HASH_KEY = os.urandom(32)
-os.environ["PHONE_ENC_KEY"] = base64.b64encode(TEST_PHONE_ENC_KEY).decode()
-os.environ["PHONE_HASH_KEY"] = base64.b64encode(TEST_PHONE_HASH_KEY).decode()
+# 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
+# 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
+TEST_PHONE_AEAD_KEYSET = new_aead_keyset()
+TEST_PHONE_MAC_KEYSET = new_mac_keyset()
+os.environ["PHONE_AEAD_KEYSET"] = TEST_PHONE_AEAD_KEYSET
+os.environ["PHONE_MAC_KEYSET"] = TEST_PHONE_MAC_KEYSET
+os.environ.pop("KMS_KEK_URI", None)
+for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
+    os.environ.pop(_old, None)
 _TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if _TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
@@ -35,17 +38,19 @@ MISSING_DB_MESSAGE = (
 )
 
 
-# ---------------------------------------------------------------- keys
+# ---------------------------------------------------------------- keysets
 
 
 @pytest.fixture
-def enc_key() -> bytes:
-    return os.urandom(32)
+def aead_keyset() -> str:
+    """테스트마다 새로 만든 평문 AEAD 키셋 JSON."""
+    return new_aead_keyset()
 
 
 @pytest.fixture
-def hash_key() -> bytes:
-    return os.urandom(32)
+def mac_keyset() -> str:
+    """테스트마다 새로 만든 평문 MAC 키셋 JSON."""
+    return new_mac_keyset()
 
 
 # ---------------------------------------------------------------- database

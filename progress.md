@@ -4,6 +4,44 @@
 
 ---
 
+## 2026-11-16 — phone-keyset QA 통과 (ADR 0006)
+
+- **한 일**: 번호 암호화를 Tink 키셋 + KMS 봉투 암호화로 교체. QA 1차 통과 후 권고 3건(계약 명시, 인수 테스트, ADR 문구)을 반영하고 최종 통과. 568 테스트 통과, 수동 뮤턴트 13종 전부 인수 테스트가 잡음, 이번 변경 부분 mutmut 생존 0.
+- **결정**: 빈 `KMS_KEK_URI` = 없음, 값은 앞뒤 공백 제거. 재료 없는 DESTROYED 키는 형식 검사 없이 허용(tink가 DESTROYED 키를 primitive에 쓰지 않음을 소스로 확인). 키셋의 모든 키는 SYMMETRIC·TINK prefix, HMAC 키 ≥ 32바이트.
+- **정정**: 직전 노트의 "재료 없는 DESTROYED는 인수 테스트에 없음"은 `1321a0c`에서 해소됨.
+- **남은 일**:
+  - (대표) PR 머지, `acceptance-change` 라벨.
+  - (운영 전, 대표 승인) `tink[gcpkms]` 추가, Cloud KMS 키(서울)·Secret Manager 설정, 실제 KMS로 `kek=None` 경로 통합 테스트, KMS URI 접두어 거부 테스트.
+  - (후속, 낮음) 빈 URI + 암호화 키셋 + `kek` 인수 테스트, KMS 실패 원인 진단 방법, 앱 시작 시 `load_phone_crypto` 연결(인증 API 작업 때).
+- **막힌 것**: 없음
+- **다음 시작점**: 인증 API(문자 OTP, 카카오) 계약 문서 작성 → test-designer.
+
+
+## 2026-11-16 — 계약 보강 구현: 빈 KMS_KEK_URI, 재료 없는 DESTROYED 키 (backend-dev, 브랜치 `feat/phone-keyset`)
+
+- **한 일**: `Settings.kms_kek_uri` 검증기 추가(빈 값·공백뿐이면 None, 값은 앞뒤 공백 제거). `load_phone_crypto`의 키 형식 검사에서 키 재료(`keyData.value`)가 없는 DESTROYED 키는 건너뜀. 빈 URI + `kek`는 None 판정 뒤 기존 분기로 `ValueError`(코드 변경 없음, 단위 테스트로 고정). `.env.example`·`overview.md` 갱신.
+- **결정과 이유**
+  - "키 재료 없음" = `key_data.value`가 빈 바이트. `key_data` 필드 자체가 없는 경우도 같다(Tink가 둘 다 파싱함을 확인). 이 경우 prefix·재료 타입 검사도 생략(계약의 "형식 검사 없이").
+  - 재료 없는 ENABLED/DISABLED 키는 예외 대상이 아니므로 거부(단위 테스트).
+  - URI 안쪽 공백은 그대로 둔다(계약은 앞뒤만 언급).
+- **결과**: ruff check/format, mypy strict, 마이그레이션 왕복, pytest 542개 통과. `git diff 25bfc5c -- server/tests/acceptance/` 비어 있음. 새 단위 테스트는 예외 제거·DESTROYED 조건 제거 뮤턴트를 잡음(수동 확인).
+- **남은 일**: qa-reviewer 검수. 재료 없는 DESTROYED 키는 인수 테스트에 직접 확인이 없음(단위 테스트만) → test-designer 검토 대상.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/security/keys.py`(`_is_destroyed_without_material`), `server/app/config.py`
+
+## 2026-11-16 — ADR 0006 구현: Tink 키셋 (backend-dev, 브랜치 `feat/phone-keyset`)
+
+- **한 일**: `tink` 런타임 의존성 추가, `cryptography` 제거. `Settings`가 `phone_aead_keyset`/`phone_mac_keyset`(SecretStr), `kms_kek_uri`를 받는다. `app/security/keys.py`에 `load_phone_crypto`, `PhoneCrypto`, `python -m app.security.keys generate`. `phone.py`의 옛 원본 키 API 삭제. 단위 테스트 갱신, `overview.md`·`server/README.md`·`.env.example` 갱신.
+- **결정과 이유**
+  - 설정 검증 오류: `Settings.__init__`에서 `ValidationError`를 잡아 input 없는 새 오류(`from_exception_data`, 같은 type/loc/msg)로 만들고 `except` 밖에서 올린다. `hide_input_in_errors`는 `errors()`의 input을 지우지 않고, missing 오류의 input은 입력 전체(다른 키셋 포함)이기 때문.
+  - mypy: tink에 py.typed가 없어 `server/typings/tink/`에 쓰는 API만 최소 스텁. `ignore_missing_imports`만 쓰면 인수 테스트 `support.py`에서 no-any-return이 나고, `follow_untyped_imports`는 pb2 속성·type-abstract 오류가 난다.
+  - KMS: `gcp-kms://`만 지원, `tink.integration.gcpkms`를 지연 import. `tink[gcpkms]` extra(google-cloud-kms, grpc)는 설치하지 않음. 다른 prefix는 `ValueError`.
+  - DB 컬럼은 그대로(TEXT, bytea). 마이그레이션 없음.
+- **결과**: ruff check/format, mypy strict, 마이그레이션 왕복, pytest 417개 통과(`--with tink` 없이). `git diff 6697f15 -- server/tests/acceptance/` 비어 있음. `uv sync --locked` 성공.
+- **남은 일**: qa-reviewer 검수와 `app/security/keys.py` 뮤테이션. 운영 전 `tink[gcpkms]` 추가와 Cloud KMS·Secret Manager 설정(대표 승인). 앱 시작 시 `load_phone_crypto` 호출(아직 사용처 없음).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/security/keys.py`, `server/app/config.py`, `server/typings/tink/`
+
 ## 2026-11-16 — server-foundation QA 통과
 
 - **한 일**: 반려 2회 후 통과. test-designer가 차분 재실행 테스트(`1b9072d`)로 공개 전 파생값(길이·해시·일부분) 유출을 잡게 함. 빈 토큰 viewer, `utcoffset()` None, Protocol 검사 보강. PM이 계약에 naive 정의·파생값 규칙 추가(`faf1d43`).

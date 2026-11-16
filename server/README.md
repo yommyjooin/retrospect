@@ -9,8 +9,19 @@ Python 3.12 + FastAPI + SQLAlchemy 2 (async) + PostgreSQL 16. 모듈 계약은
 ```bash
 cd server
 uv sync                      # 의존성 설치 (CI는 uv sync --locked)
-cp .env.example .env         # 값 채우기. 키 생성법은 파일 안 주석 참고
+cp .env.example .env         # 값 채우기 (아래 키셋 생성)
 ```
+
+번호 암호화·조회 해시용 Tink 키셋(ADR 0006)을 로컬용으로 만든다. DB나 다른 환경 변수 없이 동작한다.
+
+```bash
+uv run python -m app.security.keys generate
+# {"phone_aead_keyset": "{...}", "phone_mac_keyset": "{...}"}
+```
+
+두 값을 `.env`의 `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`에 작은따옴표로 감싸 넣는다. `KMS_KEK_URI`는
+로컬에서 비워 둔다(평문 키셋). 운영은 KMS로 암호화한 키셋과 `KMS_KEK_URI`를 쓰며, 그 설정은 대표가 진행한다.
+GCP KMS 경로는 `tink[gcpkms]` extra가 필요한데 아직 의존성에 넣지 않았다.
 
 PostgreSQL 16이 필요하다. Docker라면:
 
@@ -73,4 +84,5 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 - 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`).
 - 번호 원문, 인증번호, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
+- 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
 - 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.
