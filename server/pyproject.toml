@@ -11,7 +11,6 @@ dependencies = [
     "sqlalchemy[asyncio]>=2.0.36",
     "asyncpg>=0.30",
     "alembic>=1.14",
-    "cryptography>=43",
     "phonenumbers>=8.13",
     "tink>=1.16.1",
 ]
