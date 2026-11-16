@@ -9,7 +9,7 @@
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
   - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 로컬은 `ConsoleSender`. → ADR 0005
   - 모듈 구조
-    - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`
+    - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None)
     - `app/main.py` — FastAPI 앱, 헬스체크. DB 엔진은 lifespan에서 만들고 접속은 요청 시점에
     - `app/security/phone.py` — 번호 정규화(한국 휴대폰만), 마스킹
     - `app/security/keys.py` — Tink 키셋 로딩(`load_phone_crypto`), `PhoneCrypto`(번호 암호화·조회 해시), 로컬 키셋 생성 CLI. KMS 접근 코드는 이 파일에만 → ADR 0006

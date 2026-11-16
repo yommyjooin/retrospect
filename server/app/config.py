@@ -58,3 +58,12 @@ class Settings(BaseSettings):
         if not value.get_secret_value().strip():
             raise ValueError("must not be empty or whitespace only")
         return value
+
+    @field_validator("kms_kek_uri")
+    @classmethod
+    def _blank_uri_is_absent(cls, value: str | None) -> str | None:
+        """빈 문자열·공백뿐이면 None(없음). 값이 있으면 앞뒤 공백을 뗀다."""
+        if value is None:
+            return None
+        stripped = value.strip()
+        return stripped or None

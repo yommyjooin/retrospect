@@ -81,3 +81,19 @@ def test_wrong_type_for_kms_kek_uri_is_reported_without_input() -> None:
         Settings(kms_kek_uri=123)
     assert info.value.errors()[0]["loc"] == ("kms_kek_uri",)
     assert info.value.errors()[0]["input"] is None
+
+
+def test_kms_kek_uri_surrounding_whitespace_is_trimmed(monkeypatch: pytest.MonkeyPatch) -> None:
+    uri = "gcp-kms://projects/p/locations/l/keyRings/r/cryptoKeys/k"
+    monkeypatch.setenv("KMS_KEK_URI", f" \t{uri}\n ")
+    assert Settings().kms_kek_uri == uri
+
+
+def test_kms_kek_uri_inner_whitespace_is_kept() -> None:
+    # 앞뒤만 뗀다. 안쪽 공백은 KMS 쪽에서 판단하게 그대로 둔다.
+    s = Settings(kms_kek_uri="  gcp-kms://a b  ")
+    assert s.kms_kek_uri == "gcp-kms://a b"
+
+
+def test_explicit_none_kms_kek_uri_stays_none() -> None:
+    assert Settings(kms_kek_uri=None).kms_kek_uri is None
