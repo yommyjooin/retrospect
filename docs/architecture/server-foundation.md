@@ -57,7 +57,7 @@
 - `Viewer` — dataclass: `user_id: UUID | None = None`, `guest_token: str | None = None`
 - `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
 - `async def list_answers(session: AsyncSession, season_id: UUID, viewer: Viewer, now: datetime) -> list[AnswerView]`
-  - `now`는 timezone-aware여야 한다. naive면 `ValueError`.
+  - `now`는 timezone-aware여야 한다. naive(`tzinfo is None` 또는 `utcoffset()`이 `None`)면 `ValueError`.
   - `now < reveal_at`: 남의 답은 `body=None`. 내 답(같은 `user_id` 또는 같은 `guest_token`)은 `body`가 보인다.
   - `now >= reveal_at`: 모든 답의 `body`가 보인다.
   - 공개 전후 모두 `id`, `question_id`, `author_nickname`, `created_at`, `is_mine`은 저장된 값 그대로다.
