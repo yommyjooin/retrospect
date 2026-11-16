@@ -7,6 +7,7 @@
 | 경로 | 내용 | 독자 | 주인 |
 |---|---|---|---|
 | `product/vision.md` | 컨셉, 원칙, 왜 만드는가 | 사람 | 대표 |
+| `product/concept-notes.md` | 비전의 근거: 개념, 책, 연구 | 사람 | PM |
 | `product/roadmap.md` | **지금 유효한 계획**과 순서 | 둘 다 | PM (대표 승인) |
 | `product/mvp.md` | MVP 범위, 이번엔 안 하는 것 | 둘 다 | PM |
 | `product/requirements/` | 기능별 요구사항(사람의 말, 열린 질문) | 둘 다 | PM 작성, 대표 확정 |
