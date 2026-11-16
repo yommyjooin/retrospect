@@ -22,13 +22,13 @@
 
 ## 데이터 모델
 
-첫 마이그레이션 `server/migrations/versions/0001_initial_schema.py`. 제약 세부는 계약 문서.
+마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK). 제약 세부는 계약 문서.
 id는 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(길이 규칙은 `char_length` CHECK).
 
 - **users**: id, phone_enc(bytea, AES-GCM 암호문), phone_hash(HMAC-SHA256 hex, UNIQUE), kakao_id(UNIQUE), created_at
 - **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), created_at
 - **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE)
-- **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상
+- **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지)
 
 게스트 답은 `guest_token`으로 추적하다가 인증 시 `claim_guest`가 `user_id`로 묶는다(UPDATE 한 문장, 멱등).
 
@@ -36,7 +36,7 @@ id는 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(�
 
 ## 보안 원칙
 
-- 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다.
+- 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다 판정 기준: 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행에 남의 답 본문이 없다(내 답이 있는 viewer 포함). `Viewer(guest_token="")`는 게스트 토큰이 없는 것으로 본다.
 - 번호는 암호화 저장, 다른 참여자에게는 닉네임만 노출. 번호 원문·인증번호·답 본문·접속 문자열·키는 로그와 오류 응답에 넣지 않는다(설정 검증 오류도 입력값을 숨김).
 - 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비).
 

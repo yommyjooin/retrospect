@@ -103,6 +103,11 @@ class Answer(Base):
         CheckConstraint(
             "user_id IS NOT NULL OR guest_token IS NOT NULL", name="has_author_identity"
         ),
+        # 빈 문자열은 식별자가 아니다. NULL이거나 1자 이상만 허용한다.
+        CheckConstraint(
+            "guest_token IS NULL OR char_length(guest_token) >= 1",
+            name="guest_token_not_empty",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
