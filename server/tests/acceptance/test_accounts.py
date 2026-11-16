@@ -130,3 +130,64 @@ async def test_claimed_answers_are_mine_by_user_id_on_another_device(
     assert views[claimed.id].body == "게스트로 쓴 답"
     assert views[theirs.id].is_mine is False
     assert views[theirs.id].body is None
+
+
+async def snapshot(db: Any) -> dict[uuid.UUID, tuple[uuid.UUID | None, str | None]]:
+    async with db() as s:
+        rows = (await s.execute(select(Answer.id, Answer.user_id, Answer.guest_token))).all()
+    return {r[0]: (r[1], r[2]) for r in rows}
+
+
+async def test_claim_guest_leaves_nothing_moved_when_caller_rolls_back(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    q = await make.question(await make.season())
+    a1 = await make.answer(q, guest_token=TOKEN)
+    a2 = await make.answer(q, guest_token=TOKEN)
+    before = await snapshot(db)
+
+    async with db() as s:
+        moved = await claim_guest(s, TOKEN, user.id)
+        await s.rollback()
+    assert moved == 2
+
+    # 새 세션에서 보면 아무 답도 옮겨지지 않았다.
+    assert await snapshot(db) == before
+    after = await owners(db)
+    assert after[a1.id] is None
+    assert after[a2.id] is None
+
+
+async def test_claim_guest_after_rolled_back_claim_moves_answers_again(
+    db: Any, make: Factory
+) -> None:
+    # 롤백된 호출은 "이미 옮김"으로 남지 않는다. 다시 부르면 0이 아니라 전부 옮긴다.
+    user = await make.user()
+    q = await make.question(await make.season())
+    a = await make.answer(q, guest_token=TOKEN)
+
+    async with db() as s:
+        await claim_guest(s, TOKEN, user.id)
+        await s.rollback()
+
+    assert await claim(db, TOKEN, user.id) == 1
+    assert (await owners(db))[a.id] == user.id
+
+
+async def test_claim_guest_with_empty_token_moves_nothing_and_returns_zero(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    other = await make.user()
+    q = await make.question(await make.season())
+    await make.answer(q, guest_token=TOKEN)
+    await make.answer(q, guest_token="g")
+    await make.answer(q, user=other)
+    await make.answer(q, user=other, guest_token="guest-other")
+    before = await snapshot(db)
+
+    moved = await claim(db, "", user.id)
+
+    assert moved == 0
+    assert await snapshot(db) == before

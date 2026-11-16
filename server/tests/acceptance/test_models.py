@@ -244,6 +244,43 @@ async def test_answer_with_both_user_id_and_guest_token_is_allowed(
     assert answer.user_id == user.id
 
 
+async def test_answer_with_empty_guest_token_and_no_user_is_rejected(
+    question: Any, session: Any
+) -> None:
+    await assert_flush_fails(
+        session,
+        Answer(
+            question_id=question.id, author_nickname="n", user_id=None, guest_token="", body="b"
+        ),
+    )
+
+
+async def test_answer_with_empty_guest_token_is_rejected_even_with_user_id(
+    make: Factory, question: Any, session: Any
+) -> None:
+    # 빈 문자열은 식별자가 아니다. user_id가 있어 "최소 하나" 조건을 만족해도 CHECK로 막힌다.
+    user = await make.user()
+    await assert_flush_fails(
+        session,
+        Answer(
+            question_id=question.id, author_nickname="n", user_id=user.id, guest_token="", body="b"
+        ),
+    )
+
+
+@pytest.mark.parametrize("with_user", [False, True], ids=["guest_only", "with_user"])
+async def test_answer_with_one_char_guest_token_is_allowed(
+    make: Factory, question: Any, db: Any, with_user: bool
+) -> None:
+    user = await make.user() if with_user else None
+    answer = await make.answer(question, user=user, guest_token="g")
+    async with db() as s:
+        stored = (
+            await s.execute(select(Answer.guest_token).where(Answer.id == answer.id))
+        ).scalar_one()
+    assert stored == "g"
+
+
 async def test_answer_user_must_exist(question: Any, session: Any) -> None:
     await assert_flush_fails(
         session,

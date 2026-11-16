@@ -17,10 +17,10 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import event
+from sqlalchemy import event, select
 
 # isort: split
-from app.db.models import Answer
+from app.db.models import Answer, Question
 from app.services.answers import AnswerView, Viewer, count_answers, list_answers
 
 # isort: split
@@ -437,3 +437,404 @@ async def test_count_answers_grows_by_one_per_new_answer(
         result = await count_answers(s, world.season.id)
     assert isinstance(result, int)
     assert result == 5
+
+
+# ---------------------------------------------------------------- unknown season
+
+
+@pytest.mark.parametrize("now", [BEFORE, REVEAL, AFTER], ids=["before", "at", "after"])
+async def test_unknown_season_id_lists_nothing(db: Any, world: World, now: datetime) -> None:
+    viewers = [
+        Viewer(),
+        Viewer(user_id=world.alice.id),
+        Viewer(guest_token=GUEST_TOKEN),
+        Viewer(user_id=world.alice.id, guest_token=GUEST_TOKEN),
+    ]
+    for viewer in viewers:
+        async with db() as s:
+            assert list(await list_answers(s, uuid.uuid4(), viewer, now)) == []
+
+
+# ---------------------------------------------------------------- fields equal stored values
+
+
+@dataclass(frozen=True)
+class StoredAnswer:
+    id: uuid.UUID
+    question_id: uuid.UUID
+    author_nickname: str
+    user_id: uuid.UUID | None
+    guest_token: str | None
+    body: str
+    created_at: datetime
+
+
+async def stored_answers(db: Any, season: Any) -> list[StoredAnswer]:
+    """같은 시즌의 답을 새 세션에서 DB 값 그대로 읽는다 (created_at 오름차순)."""
+    async with db() as s:
+        rows = (
+            await s.execute(
+                select(
+                    Answer.id,
+                    Answer.question_id,
+                    Answer.author_nickname,
+                    Answer.user_id,
+                    Answer.guest_token,
+                    Answer.body,
+                    Answer.created_at,
+                )
+                .join(Question, Question.id == Answer.question_id)
+                .where(Question.season_id == season.id)
+                .order_by(Answer.created_at)
+            )
+        ).all()
+    return [StoredAnswer(*r) for r in rows]
+
+
+def owned_by(a: StoredAnswer, viewer: Any) -> bool:
+    by_user = viewer.user_id is not None and a.user_id == viewer.user_id
+    by_token = viewer.guest_token is not None and a.guest_token == viewer.guest_token
+    return by_user or by_token
+
+
+def expected_view(a: StoredAnswer, viewer: Any, revealed: bool) -> Any:
+    mine = owned_by(a, viewer)
+    return AnswerView(
+        id=a.id,
+        question_id=a.question_id,
+        author_nickname=a.author_nickname,
+        created_at=a.created_at,
+        body=a.body if (revealed or mine) else None,
+        is_mine=mine,
+    )
+
+
+def _all_viewers(world: World) -> list[Any]:
+    return [
+        Viewer(),
+        Viewer(user_id=world.alice.id),
+        Viewer(guest_token=GUEST_TOKEN),
+        Viewer(user_id=world.alice.id, guest_token=GUEST_TOKEN),
+        Viewer(user_id=world.bob.id),
+        Viewer(guest_token="guest-bob-device"),
+        Viewer(user_id=world.carol.id),
+        Viewer(guest_token="guest-stranger"),
+    ]
+
+
+def assert_view_equals(view: Any, exp: Any) -> None:
+    assert view.id == exp.id
+    assert view.question_id == exp.question_id
+    assert view.author_nickname == exp.author_nickname
+    assert view.created_at == exp.created_at
+    assert view.created_at.utcoffset() is not None
+    assert view.is_mine is exp.is_mine
+    assert view.body == exp.body
+
+
+@pytest.mark.parametrize("now", [REVEAL, AFTER], ids=["at", "after"])
+async def test_answer_view_fields_equal_stored_values_after_reveal(
+    db: Any, world: World, now: datetime
+) -> None:
+    stored = await stored_answers(db, world.season)
+    assert len(stored) == 4
+    for viewer in _all_viewers(world):
+        views = await listed(db, world, viewer, now)
+        assert len(views) == len(stored)
+        for view, a in zip(views, stored, strict=True):
+            assert_view_equals(view, expected_view(a, viewer, revealed=True))
+            assert view.body == a.body
+
+
+@pytest.mark.parametrize("now", [BEFORE, REVEAL - ONE_US], ids=["before", "1us_before"])
+async def test_answer_view_fields_other_than_body_equal_stored_values_before_reveal(
+    db: Any, world: World, now: datetime
+) -> None:
+    stored = await stored_answers(db, world.season)
+    for viewer in _all_viewers(world):
+        views = await listed(db, world, viewer, now)
+        assert len(views) == len(stored)
+        for view, a in zip(views, stored, strict=True):
+            assert_view_equals(view, expected_view(a, viewer, revealed=False))
+
+
+@settings(
+    max_examples=60,
+    deadline=None,
+    suppress_health_check=[HealthCheck.function_scoped_fixture],
+)
+@given(data=st.data())
+async def test_answer_view_matches_stored_row_for_any_viewer_and_time(
+    db: Any, world: World, data: st.DataObject
+) -> None:
+    reveal_utc = REVEAL.astimezone(UTC).replace(tzinfo=None)
+    instant = data.draw(
+        st.one_of(
+            st.sampled_from([reveal_utc, reveal_utc - ONE_US, reveal_utc + ONE_US]),
+            st.datetimes(min_value=datetime(2000, 1, 1), max_value=datetime(2100, 1, 1)),  # noqa: DTZ001
+        )
+    )
+    now = instant.replace(tzinfo=UTC).astimezone(data.draw(OFFSETS))
+    viewer = data.draw(st.sampled_from(_all_viewers(world)))
+    stored = await stored_answers(db, world.season)
+    views = await listed(db, world, viewer, now)
+    revealed = now >= REVEAL
+    assert len(views) == len(stored)
+    for view, a in zip(views, stored, strict=True):
+        assert_view_equals(view, expected_view(a, viewer, revealed=revealed))
+
+
+# ---------------------------------------------------------------- re-run captured SELECTs
+#
+# 판정 기준(계약): 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때,
+# 결과 행 어디에도 남의 답 본문이 없다. 내 답이 있는 viewer에게도 똑같이 적용된다.
+# SQL 문자열 패턴이 아니라, 별도 연결에서 다시 실행한 결과 행으로 판정한다.
+
+
+@dataclass(frozen=True)
+class Captured:
+    statement: str
+    parameters: Any
+    executemany: bool
+
+
+@contextmanager
+def capture_sql_with_params(engine: Any) -> Iterator[list[Captured]]:
+    captured: list[Captured] = []
+
+    def before(
+        conn: Any, cursor: Any, statement: str, parameters: Any, context: Any, executemany: bool
+    ) -> None:
+        captured.append(Captured(statement, parameters, executemany))
+
+    event.listen(engine.sync_engine, "before_cursor_execute", before)
+    try:
+        yield captured
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", before)
+
+
+def is_select(statement: str) -> bool:
+    head = statement.lstrip().lstrip("(").lstrip().upper()
+    return head.startswith(("SELECT", "WITH"))
+
+
+def _param_sets(c: Captured) -> list[tuple[Any, ...]]:
+    params = c.parameters
+    if params is None:
+        return [()]
+    if isinstance(params, dict):
+        raise AssertionError(f"이름 있는 파라미터는 asyncpg 드라이버 문장으로 볼 수 없음: {c}")
+    if c.executemany:
+        return [tuple(p) for p in params]
+    return [tuple(params)]
+
+
+async def rerun_selects(engine: Any, captured: list[Captured]) -> list[list[Any]]:
+    """잡은 SELECT를 같은 파라미터로 **별도 연결**에서 asyncpg로 다시 실행해 결과 행을 돌려준다."""
+    rows: list[list[Any]] = []
+    async with engine.connect() as conn:
+        raw = await conn.get_raw_connection()
+        driver = raw.driver_connection
+        for c in captured:
+            if not is_select(c.statement):
+                continue
+            for params in _param_sets(c):
+                for record in await driver.fetch(c.statement, *params):
+                    rows.append(list(record.values()))
+        await conn.rollback()
+    return rows
+
+
+def _strings_in(value: Any) -> Iterator[str]:
+    if value is None:
+        return
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, bytes | bytearray | memoryview):
+        yield bytes(value).decode("utf-8", errors="replace")
+    elif isinstance(value, dict):
+        for k, v in value.items():
+            yield from _strings_in(k)
+            yield from _strings_in(v)
+    elif isinstance(value, list | tuple | set | frozenset):
+        for v in value:
+            yield from _strings_in(v)
+    elif hasattr(value, "values") and callable(value.values):  # asyncpg Record (복합 타입)
+        for v in value.values():
+            yield from _strings_in(v)
+    else:
+        yield str(value)
+
+
+def markers_in_rows(rows: list[list[Any]], markers: set[str]) -> set[str]:
+    found: set[str] = set()
+    for row in rows:
+        for s in _strings_in(row):
+            found |= {m for m in markers if m in s}
+    return found
+
+
+def test_marker_scanner_finds_markers_inside_nested_values() -> None:
+    rows: list[list[Any]] = [
+        [uuid.uuid4(), None, "앞-M1-뒤"],
+        [["x", "M2"], {"k": "M3"}, b"M4"],
+        [42, datetime(2026, 1, 1, tzinfo=UTC)],
+    ]
+    assert markers_in_rows(rows, {"M1", "M2", "M3", "M4", "M5"}) == {"M1", "M2", "M3", "M4"}
+
+
+@dataclass
+class LeakWorld:
+    season: Any
+    alice: Any  # user_id만으로 쓴 답 1개
+    bob: Any  # user_id + guest_token으로 쓴 답 1개
+    carol: Any  # 이 시즌에 답 없음
+    marker: dict[str, str]  # 답 이름 -> 고유 표지(본문)
+    owner: dict[str, tuple[Any, str | None]]  # 답 이름 -> (user, guest_token)
+
+
+LEAK_GUEST = "guest-leak-device"
+LEAK_BOB_DEVICE = "guest-leak-bob-device"
+
+
+@pytest.fixture
+async def leak_world(make: Factory) -> LeakWorld:
+    alice = await make.user(phone_hash="1" * 64)
+    bob = await make.user(phone_hash="2" * 64)
+    carol = await make.user(phone_hash="3" * 64)
+    dave = await make.user(phone_hash="4" * 64)
+    season = await make.season(alice, reveal_at=REVEAL)
+    other_season = await make.season(dave, reveal_at=REVEAL)
+    q1 = await make.question(season, position=1)
+    q2 = await make.question(season, position=2)
+    oq = await make.question(other_season, position=1)
+
+    owner: dict[str, tuple[Any, str | None]] = {
+        "alice": (alice, None),
+        "guest": (None, LEAK_GUEST),
+        "guest_2": (None, LEAK_GUEST),
+        "bob": (bob, LEAK_BOB_DEVICE),
+        "dave": (dave, None),
+        "stranger": (None, "guest-leak-stranger"),
+    }
+    marker = {name: f"LEAKMARK-{name}-{uuid.uuid4().hex}" for name in owner}
+    questions = {"alice": q2, "guest": q1, "guest_2": q2, "bob": q1, "dave": q1, "stranger": q2}
+    for i, (name, (user, token)) in enumerate(owner.items()):
+        await make.answer(
+            questions[name],
+            nickname=name[:20],
+            user=user,
+            guest_token=token,
+            body=marker[name],
+            created_at=T0 + timedelta(minutes=i),
+        )
+    # 다른 시즌에 있는 남의 답. 이것도 새면 안 된다.
+    owner["other_season"] = (dave, None)
+    marker["other_season"] = f"LEAKMARK-other-season-{uuid.uuid4().hex}"
+    await make.answer(oq, nickname="데이브", user=dave, body=marker["other_season"])
+    return LeakWorld(season=season, alice=alice, bob=bob, carol=carol, marker=marker, owner=owner)
+
+
+def _leak_viewer(w: LeakWorld, kind: str) -> Any:
+    return {
+        "user_id_only": Viewer(user_id=w.alice.id),
+        "guest_token_only": Viewer(guest_token=LEAK_GUEST),
+        "user_id_and_guest_token": Viewer(user_id=w.alice.id, guest_token=LEAK_GUEST),
+        "dual_answer_by_user_id": Viewer(user_id=w.bob.id),
+        "dual_answer_by_guest_token": Viewer(guest_token=LEAK_BOB_DEVICE),
+        "anonymous": Viewer(),
+        "user_without_answers": Viewer(user_id=w.carol.id),
+        "guest_without_answers": Viewer(guest_token="guest-leak-nobody"),
+    }[kind]
+
+
+def _mine(w: LeakWorld, viewer: Any) -> set[str]:
+    mine: set[str] = set()
+    for name, (user, token) in w.owner.items():
+        if name == "other_season":
+            continue
+        if viewer.user_id is not None and user is not None and user.id == viewer.user_id:
+            mine.add(name)
+        if viewer.guest_token is not None and token == viewer.guest_token:
+            mine.add(name)
+    return mine
+
+
+@pytest.mark.parametrize(
+    "kind",
+    [
+        "user_id_only",
+        "guest_token_only",
+        "user_id_and_guest_token",
+        "dual_answer_by_user_id",
+        "dual_answer_by_guest_token",
+        "anonymous",
+        "user_without_answers",
+        "guest_without_answers",
+    ],
+)
+@pytest.mark.parametrize("now", [BEFORE, REVEAL - ONE_US], ids=["before", "1us_before"])
+async def test_rerun_of_every_select_before_reveal_returns_no_others_answer_body(
+    db: Any, engine: Any, leak_world: LeakWorld, kind: str, now: datetime
+) -> None:
+    w = leak_world
+    viewer = _leak_viewer(w, kind)
+    mine = _mine(w, viewer)
+    others = set(w.marker) - mine
+    assert others, "테스트 데이터 오류: 남의 답이 있어야 한다"
+
+    async with db() as s:
+        with capture_sql_with_params(engine) as captured:
+            views = await list_answers(s, w.season.id, viewer, now)
+
+    # 반환값 자체도 계약대로인지 (대조)
+    assert len(views) == 6
+    visible = {v.body for v in views if v.body is not None}
+    assert visible == {w.marker[n] for n in mine}
+
+    selects = [c for c in captured if is_select(c.statement)]
+    assert selects, "list_answers가 SELECT를 실행하지 않았다"
+
+    rows = await rerun_selects(engine, captured)
+    leaked = markers_in_rows(rows, {w.marker[n] for n in others})
+    assert leaked == set(), (
+        f"공개 전 {kind} viewer 조회의 SELECT 결과 행에 남의 답 본문이 실려 옴: "
+        f"{sorted(n for n in others if w.marker[n] in leaked)}\n"
+        f"SELECTs: {[c.statement for c in selects]}"
+    )
+
+    # 대조군: 내 답 본문은 다시 실행한 결과 행에 나타나야 한다(판정 방법이 실제로 동작함).
+    assert markers_in_rows(rows, {w.marker[n] for n in mine}) == {w.marker[n] for n in mine}
+
+
+async def test_rerun_of_selects_after_reveal_does_return_bodies(
+    db: Any, engine: Any, leak_world: LeakWorld
+) -> None:
+    # 판정 방법의 대조군: 공개 후에는 같은 방법으로 남의 답 본문이 결과 행에서 보여야 한다.
+    w = leak_world
+    async with db() as s:
+        with capture_sql_with_params(engine) as captured:
+            views = await list_answers(s, w.season.id, Viewer(), AFTER)
+    assert len(views) == 6
+    rows = await rerun_selects(engine, captured)
+    in_season = {m for n, m in w.marker.items() if n != "other_season"}
+    assert markers_in_rows(rows, in_season) == in_season
+
+
+async def test_rerun_detector_catches_a_leaky_parameterised_select(
+    db: Any, engine: Any, leak_world: LeakWorld
+) -> None:
+    # 판정 도구 자체의 대조군: 파라미터가 있는 SELECT로 본문을 읽으면 다시 실행한 결과에서 잡힌다.
+    w = leak_world
+    async with db() as s:
+        with capture_sql_with_params(engine) as captured:
+            await s.execute(
+                select(Answer.id, Answer.body)
+                .join(Question, Question.id == Answer.question_id)
+                .where(Question.season_id == w.season.id, Answer.created_at >= T0)
+            )
+    assert any(c.parameters for c in captured if is_select(c.statement))
+    rows = await rerun_selects(engine, captured)
+    assert w.marker["bob"] in markers_in_rows(rows, {w.marker["bob"]})
+    assert w.marker["other_season"] not in markers_in_rows(rows, {w.marker["other_season"]})

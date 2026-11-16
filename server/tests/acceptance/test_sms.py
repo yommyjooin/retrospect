@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 import logging
+from collections.abc import Awaitable, Callable
 from typing import Protocol
 
 import pytest
@@ -18,7 +19,8 @@ BODY_FRAGMENTS = [TEXT, "482913", "비밀본문-xyzzy"]
 
 
 def test_sms_sender_is_a_typing_protocol() -> None:
-    assert type(SmsSender) is type(Protocol)
+    # 메타클래스가 typing.Protocol의 메타클래스다 (= Protocol로 정의된 클래스).
+    assert isinstance(SmsSender, type(Protocol))
     assert inspect.iscoroutinefunction(SmsSender.send)
     assert list(inspect.signature(SmsSender.send).parameters) == ["self", "to_e164", "text"]
 
@@ -37,9 +39,11 @@ def test_console_sender_starts_with_nothing_sent() -> None:
 
 async def test_console_sender_records_sent_messages_in_order() -> None:
     sender = ConsoleSender()
-    result = await sender.send(TO, TEXT)
+    # 반환값을 object로 받아 "None을 돌려준다"를 타입 검사기 경고 없이 확인한다.
+    send: Callable[[str, str], Awaitable[object]] = sender.send
+    returned = await send(TO, TEXT)
     await sender.send("+821098765432", "두 번째")
-    assert result is None
+    assert returned is None
     assert sender.sent == [(TO, TEXT), ("+821098765432", "두 번째")]
 
 
