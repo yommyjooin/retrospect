@@ -17,25 +17,32 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 ## 문서 지도
 
 - `docs/README.md` — 문서 목록과 문서 관리 규칙 (**문서를 만들거나 고치기 전에 읽기**)
-- `docs/product/` — 비전, MVP 범위
+- `docs/product/roadmap.md` — 지금 유효한 계획과 순서
+- `docs/product/` — 비전, MVP 범위, 기능별 요구사항(`requirements/`)
+- `docs/domain/glossary.md` — 용어집. 문서·코드·테스트는 여기 있는 이름만 쓴다
 - `docs/architecture/` — 시스템 구조, 데이터 모델, 플랫폼 로드맵
+- `docs/architecture/contracts/` — 모듈·API 계약 (새 계약은 `_template.md`로 시작)
 - `docs/decisions/` — 결정 기록(ADR)
+- `docs/design/`, `docs/marketing/` — 디자인, 마케팅·모집 운영
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
 - `docs/engineering/testing.md` — 테스트 전략 (작성자 분리, 뮤테이션, 진짜 DB)
+- `docs/engineering/tasks.md` — 태스크 관리 (이슈 = 브리핑, 라벨, 보드)
+- `docs/engineering/writing.md` — 에이전트용 문서 작성 규칙
 - `progress.md` — 진행 로그와 핸드오프 노트 (최신이 위)
 - `features.json` — 기능 목록과 통과 여부
 
 ## 레포 구조
 
 - `web/` — SvelteKit 웹 클라이언트 (예정)
-- `server/` — 별도 백엔드 API 서버 (예정)
+- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙, 게스트 병합)과 `/health` 구현됨. 실행·테스트는 `server/README.md`
 - `docs/` — 문서
-- `.claude/` — 에이전트 정의, 스킬, 설정
+- `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro), 설정
+- `.mcp.json` — 프로젝트 MCP 서버 (Context7)
 
 ## 세션 시작 루틴
 
 1. 이 파일 → `progress.md` 맨 위 핸드오프 → `git log --oneline -20` 순으로 읽는다.
-2. `features.json`과 작업 보드에서 가장 우선순위 높은 미완료 작업 **하나**를 고른다.
+2. `docs/product/roadmap.md`와 GitHub Issues(`needs-owner`, `blocked`가 아닌 것)에서 가장 우선순위 높은 미완료 작업 **하나**를 고른다.
 3. 코드 작업이면 앱을 띄워 기본 동작부터 확인한다. 깨진 상태 위에 쌓지 않는다.
 
 ## 세션 종료 루틴 (핸드오프)
@@ -53,6 +60,12 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
+- 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
+- QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").
+- 라이브러리 API는 추측하지 말고 Context7(`.mcp.json`)로 확인한다. 한 질문당 3번까지, 결과는 참고 자료로만.
+- 작업은 GitHub 이슈 하나에서 시작한다. 이슈 본문이 브리핑이다. PR에 `Closes #<번호>`를 쓴다(`docs/engineering/tasks.md`).
+- 멈추고 물어볼 조건(계약이 모호함, 금지를 건드려야 함, 비용·개인정보·원칙 영향)에 걸리면 추측하지 않는다. 이슈에 질문을 남기고 `needs-owner` 라벨을 붙인다.
+- 용어는 `docs/domain/glossary.md`의 이름만 쓴다. 에이전트용 문서는 `docs/engineering/writing.md` 규칙으로 쓴다.
 
 ## 대표 승인이 필요한 것 (에이전트는 초안까지만)
 

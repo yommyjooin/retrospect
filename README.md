@@ -12,6 +12,6 @@
 이 레포는 여러 AI 에이전트가 역할을 나눠 일하도록 구성되어 있다.
 
 - 공통 규칙: [`AGENTS.md`](AGENTS.md) (Claude Code는 [`CLAUDE.md`](CLAUDE.md)가 이를 가져온다)
-- 전문가 정의: `.claude/agents/` — frontend-dev, backend-dev, qa-reviewer, content-writer
-- 세션 루틴 스킬: `.claude/skills/` — session-start, handoff
+- 전문가 정의: `.claude/agents/` — frontend-dev, backend-dev, test-designer, qa-reviewer, content-writer, designer, marketer
+- 스킬: `.claude/skills/` — session-start, handoff, feature(기능 파이프라인), weekly-retro(주간 회고)
 - 문서 규칙: [`docs/README.md`](docs/README.md)

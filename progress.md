@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-11-16 — 하네스 v3: 태스크·요구사항·용어
+
+- **한 일**: 이슈 템플릿(`.github/ISSUE_TEMPLATE/`), 태스크 관리 규칙(`docs/engineering/tasks.md`), 로드맵(`docs/product/roadmap.md`), 요구사항 템플릿(`docs/product/requirements/_template.md`), 용어집(`docs/domain/glossary.md`), 작성 규칙(`docs/engineering/writing.md`). 문서 지도에 독자 열·archive 규칙 추가, 브리핑 양식에 금지·멈출 조건·검증 명령 추가. `/feature`에 이슈·요구사항 단계, `/weekly-retro`에 계획·용어 어긋남 점검 추가. 라벨 14개 생성. 첫 이슈 #7(인증).
+- **결정**: 작업 보드는 GitHub Issues + Projects로 바꿈(아래 v2의 "features.json + PR"을 대체). Spec Kit은 쓰지 않음 — 요구사항 → 계약 → 인수 테스트 흐름이 같은 역할. 용어집 ✳ 항목은 대표 확인 대기.
+- **남은 일**: 대표가 Projects 보드 생성(GraphQL 토큰이 없어 에이전트가 못 만듦), 용어집 ✳ 확정, #6 머지.
+- **막힌 것**: 없음
+- **다음 시작점**: 이슈 #7 → `/feature 인증` → `docs/product/requirements/auth.md`
+
+## 2026-11-16 — 하네스 보강 v2
+
+- **한 일**: `/feature`·`/weekly-retro` 스킬, designer·marketer 에이전트, 계약 변경 등급·동시 작업·브랜치 쌓기·Context7 규칙(`workflow.md`), 계약 템플릿(`docs/architecture/contracts/_template.md`), Context7 MCP(`.mcp.json`, settings, 에이전트 tools), Dependabot, `features.json`에 인증·트리 기능 5개 추가, 문서 지도 갱신. 주간 회고 예약 작업 생성(매주 일요일 20:47 KST, 클라우드, 푸시 알림).
+- **결정**: 기존 `docs/architecture/server-foundation.md`는 옮기지 않음(인수 테스트 docstring이 경로를 참조 → 이동하면 보호 라벨이 필요한 변경이 됨). 새 계약만 `contracts/`. 작업 보드는 Notion DB 대신 `features.json` + PR.
+- **남은 일**: 대표가 PR #2 → #3 → #5 → 이 PR 순서로 머지. 머지 후 다음 작업 브랜치는 `main`에서.
+- **막힌 것**: 없음
+- **다음 시작점**: (로컬) `/feature 인증 OTP` — `docs/architecture/contracts/auth.md`를 템플릿으로 작성, 범위는 문자 OTP + 세션(`auth-otp`, `auth-otp-limits`, `session`). 카카오는 첫 모임 이후.
+
+
 ## 2026-11-16 — phone-keyset QA 통과 (ADR 0006)
 
 - **한 일**: 번호 암호화를 Tink 키셋 + KMS 봉투 암호화로 교체. QA 1차 통과 후 권고 3건(계약 명시, 인수 테스트, ADR 문구)을 반영하고 최종 통과. 568 테스트 통과, 수동 뮤턴트 13종 전부 인수 테스트가 잡음, 이번 변경 부분 mutmut 생존 0.
