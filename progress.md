@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-11-16 — #7 인증 마무리: QA 통과 (PM)
+
+- **한 일**: `/feature` 전 과정 완료. 요구사항(`docs/product/requirements/auth.md`) → 계약(`contracts/auth.md`, `server-foundation.md`에 `otp_tag`/`otp_matches`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 920개. `features.json` auth 3개 `passes: true`.
+- **결정과 이유**: 값은 대표 지시("6자리, 나머지 업계 표준")로 NIST SP 800-63B-4와 국내 관행에서 골랐다(요구사항 문서 표). 문자 발송 실패는 503 + 수락으로 셈(문자 폭탄 방지).
+- **반려 사유 기록**: ① 계약 문장(525faf2)에 테스트 없음, 계약 밖 동작(발송 실패, naive clock), 공개 모듈 API 추가가 계약에 없음 ② `otp_tag` 입력 인코딩이 계약(UTF-8)과 다름. 교훈: 구현자가 공개 계약 모듈에 메서드를 더하면 PM이 같은 작업에서 계약에 올린다.
+- **남은 일**: 대표 확인(ADR 0007, 발송 실패 동작, `session` 설명 문구), 만료 세션 정리 배치, 잠금 악용 방지(IP 제한, 로드맵 7), MAC 키 교체 배치에 인증 테이블 포함, 실제 문자 발송(솔라피).
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 2 시즌 생성 API (`docs/product/roadmap.md`)
+
 ## 2026-11-16 — 인증 구현: 문자 인증번호 + 세션 (backend-dev, 브랜치 `feat/7-auth-otp`, 이슈 #7)
 
 - **한 일**: `create_app(sms_sender=, clock=)`과 `/auth/otp/request`, `/auth/otp/verify`, `/auth/me`, `/auth/logout` 구현. 테이블 `otps`, `auth_phone_states`, `auth_sessions`(마이그레이션 `0003`). `PhoneCrypto.otp_tag`/`otp_matches` 추가. 단위 테스트 `server/tests/unit/test_auth_internals.py`. `overview.md`(구성·데이터 모델·인증 절), `server/README.md`, ADR 0007(제안) 작성.
