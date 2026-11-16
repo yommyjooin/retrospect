@@ -11,6 +11,8 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -133,22 +135,64 @@ import importlib, json
 from fastapi.testclient import TestClient
 
 create_app = importlib.import_module("app.main").create_app
+
+
+class Recorder:
+    def __init__(self):
+        self.sent = []
+
+    async def send(self, to_e164, text):
+        self.sent.append(to_e164)
+
+
+sender = Recorder()
 out = {}
-with TestClient(create_app(), raise_server_exceptions=False) as client:
+with TestClient(create_app(sms_sender=sender), raise_server_exceptions=False) as client:
+    bearer = {"Authorization": "Bearer abcdefgh"}
+    json_hdr = {"Content-Type": "application/json"}
     calls = {
         "health": lambda: client.get("/health"),
         "request": lambda: client.post("/auth/otp/request", json={"phone": "010-2345-6789"}),
         "verify": lambda: client.post(
             "/auth/otp/verify", json={"phone": "010-2345-6789", "code": "123456"}
         ),
-        "me": lambda: client.get("/auth/me", headers={"Authorization": "Bearer abcdefgh"}),
-        "logout": lambda: client.post("/auth/logout", headers={"Authorization": "Bearer abcdefgh"}),
+        "me": lambda: client.get("/auth/me", headers=bearer),
+        "logout": lambda: client.post("/auth/logout", headers=bearer),
+        # 400·401이 될 요청들: 503이 먼저다
+        "request_broken_json": lambda: client.post(
+            "/auth/otp/request", content=b"{", headers=json_hdr
+        ),
+        "request_bad_phone": lambda: client.post("/auth/otp/request", json={"phone": "02-1"}),
+        "verify_bad_phone": lambda: client.post(
+            "/auth/otp/verify", json={"phone": "02-1", "code": "1"}
+        ),
+        "verify_bad_code": lambda: client.post(
+            "/auth/otp/verify", json={"phone": "010-2345-6789", "code": "1"}
+        ),
+        "me_no_header": lambda: client.get("/auth/me"),
+        "logout_no_header": lambda: client.post("/auth/logout"),
+        "me_basic": lambda: client.get("/auth/me", headers={"Authorization": "Basic eDp5"}),
     }
     for name, call in calls.items():
         r = call()
         out[name] = {"status": r.status_code, "text": r.text}
+out["sent"] = len(sender.sent)
 print("RESULT:" + json.dumps(out))
 """
+
+ALL_AUTH_CALLS = [
+    "request",
+    "verify",
+    "me",
+    "logout",
+    "request_broken_json",
+    "request_bad_phone",
+    "verify_bad_phone",
+    "verify_bad_code",
+    "me_no_header",
+    "logout_no_header",
+    "me_basic",
+]
 
 
 def _run_app_with_env(changes: dict[str, str | None]) -> dict[str, Any]:
@@ -193,3 +237,101 @@ def test_auth_endpoints_return_503_unavailable_when_startup_could_not_prepare_db
     for name in ("request", "verify", "me", "logout"):
         assert result[name]["status"] == 503, (name, result[name])
         assert json.loads(result[name]["text"]) == {"error": "unavailable"}, name
+
+
+@pytest.mark.parametrize("changes", list(UNREADY_ENVS.values()), ids=list(UNREADY_ENVS))
+def test_503_comes_before_request_validation_and_authentication_when_not_ready(
+    migrated: str, changes: dict[str, str | None]
+) -> None:
+    result = _run_app_with_env(changes)
+    for name in ALL_AUTH_CALLS:
+        assert result[name]["status"] == 503, (name, result[name])
+        assert json.loads(result[name]["text"]) == {"error": "unavailable"}, name
+    assert result["sent"] == 0
+
+
+UNREACHABLE_DATABASE_URL = "postgresql+asyncpg://nobody:pw@127.0.0.1:1/nodb"  # 포트 1: 연결 거부
+
+
+def test_auth_endpoints_return_503_and_send_no_sms_when_the_database_is_unreachable(
+    migrated: str,
+) -> None:
+    result = _run_app_with_env({"DATABASE_URL": UNREACHABLE_DATABASE_URL})
+    assert result["health"]["status"] == 200
+    # DB를 거치는 정상 형식 요청만 본다. DB에 닿지 않는 400·401 요청의 순서는 계약에서 두 가지로
+    # 읽히므로(보고의 "남은 모호점") 확인하지 않는다.
+    for name in ("request", "verify", "me", "logout"):
+        assert result[name]["status"] == 503, (name, result[name])
+        assert json.loads(result[name]["text"]) == {"error": "unavailable"}, name
+    assert result["sent"] == 0, "DB에 닿지 못한 요청은 문자를 보내지 않는다"
+
+
+@asynccontextmanager
+async def public_tables_renamed(engine: Any) -> AsyncIterator[None]:
+    """`public`의 모든 테이블(alembic_version 제외) 이름을 잠시 바꿔, 요청 중 DB 오류를 일으킨다."""
+    from sqlalchemy import text
+
+    preparer = engine.sync_engine.dialect.identifier_preparer
+    async with engine.begin() as conn:
+        names = list(
+            (
+                await conn.execute(
+                    text(
+                        "SELECT tablename FROM pg_tables "
+                        "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+                    )
+                )
+            ).scalars()
+        )
+        for n in names:
+            await conn.execute(
+                text(f"ALTER TABLE {preparer.quote(n)} RENAME TO {preparer.quote(n + '__off')}")
+            )
+    try:
+        yield
+    finally:
+        async with engine.begin() as conn:
+            for n in names:
+                await conn.execute(
+                    text(f"ALTER TABLE {preparer.quote(n + '__off')} RENAME TO {preparer.quote(n)}")
+                )
+
+
+async def test_a_database_error_during_a_request_is_503_unavailable_and_sends_no_sms(
+    auth: Auth, auth_db: Any, sender: RecordingSender, clock: FakeClock
+) -> None:
+    phone = new_phone()
+    code = auth.issue(phone)
+    token = auth.login(new_phone())["token"]
+    clock.advance(60 * SEC)
+    sent_before = len(sender.sent)
+    async with public_tables_renamed(auth_db):
+        responses = {
+            "request (new number)": auth.request(new_phone()),
+            "request (known number)": auth.request(phone),
+            "verify": auth.verify(phone, code),
+            "me": auth.me(token),
+            "logout": auth.logout(token),
+        }
+    for name, r in responses.items():
+        assert r.status_code == 503, (name, r.text)
+        assert r.json() == {"error": "unavailable"}, name
+    assert len(sender.sent) == sent_before
+
+
+def test_expires_at_is_exact_or_floored_to_the_second_and_expiry_uses_the_exact_instant(
+    auth_factory: AuthFactory,
+) -> None:
+    clock = FakeClock(datetime(2031, 3, 14, 1, 0, 0, 123456, tzinfo=UTC))
+    auth = auth_factory(app_clock=clock)
+    body = auth.login(new_phone())
+    exact = clock.now + timedelta(days=30)
+    shown = datetime.fromisoformat(body["expires_at"])
+    assert shown.utcoffset() is not None
+    assert shown in (exact, exact.replace(microsecond=0)), (shown, exact)
+    if shown.microsecond:
+        assert shown == exact
+    clock.set(exact - timedelta(microseconds=1))
+    assert auth.me(body["token"]).status_code == 200
+    clock.set(exact)
+    assert auth.me(body["token"]).status_code == 401

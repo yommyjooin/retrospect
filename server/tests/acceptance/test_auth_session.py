@@ -37,7 +37,7 @@ def assert_unauthorized(r: httpx.Response) -> None:
     assert r.json() == UNAUTHORIZED
     challenge = r.headers.get("www-authenticate")
     assert challenge is not None, "401에는 WWW-Authenticate 헤더가 있어야 한다"
-    assert challenge.split()[0] == "Bearer", challenge
+    assert challenge == "Bearer", challenge
 
 
 def comparable(r: httpx.Response) -> tuple[int, bytes, list[tuple[str, str]]]:
@@ -98,6 +98,26 @@ def test_me_without_an_authorization_header_is_401(auth: Auth) -> None:
 def test_me_with_a_malformed_authorization_header_is_401(auth: Auth, authorization: str) -> None:
     token, _, _ = login(auth)
     assert_unauthorized(auth.me(authorization=authorization.format(token=token)))
+
+
+@pytest.mark.parametrize("scheme", ["Bearer", "bearer", "BEARER", "BeArEr"])
+@pytest.mark.parametrize("gap", [" ", "  ", "     "], ids=["1 space", "2 spaces", "5 spaces"])
+def test_me_accepts_the_bearer_scheme_in_any_case_with_one_or_more_spaces(
+    auth: Auth, scheme: str, gap: str
+) -> None:
+    token, user, _ = login(auth)
+    r = auth.me(authorization=f"{scheme}{gap}{token}")
+    assert r.status_code == 200
+    assert r.json()["user"] == user
+
+
+@pytest.mark.parametrize("authorization", ["bearer {token}", "BEARER   {token}"])
+def test_logout_accepts_the_bearer_scheme_in_any_case_with_one_or_more_spaces(
+    auth: Auth, authorization: str
+) -> None:
+    token, _, _ = login(auth)
+    assert auth.logout(authorization=authorization.format(token=token)).status_code == 204
+    assert_unauthorized(auth.me(token))
 
 
 def test_me_with_an_unknown_token_is_401(auth: Auth) -> None:

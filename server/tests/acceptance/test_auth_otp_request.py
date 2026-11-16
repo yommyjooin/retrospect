@@ -449,6 +449,39 @@ def test_daily_limit_is_per_number(auth: Auth, clock: FakeClock) -> None:
     assert auth.request(new_phone()).status_code == 202
 
 
+# ---------------------------------------------------------------- 겹친 제한: 가장 늦게 풀리는 시각
+
+
+def test_retry_after_is_the_later_of_resend_interval_and_hourly_limit_when_hourly_is_later(
+    auth: Auth, clock: FakeClock
+) -> None:
+    phone = new_phone()
+    _accept_five_in_the_first_hour(auth, clock, phone)  # 마지막 수락 240초
+    clock.set(AUTH_T0 + 250 * SEC)
+    # 간격은 300초에, 시간당은 3600초에 풀린다.
+    assert_429(auth.request(phone), 3600 - 250)
+
+
+def test_retry_after_is_the_later_of_resend_interval_and_hourly_limit_when_interval_is_later(
+    auth: Auth, clock: FakeClock
+) -> None:
+    phone = new_phone()
+    for s in (0, 60, 120, 180, 3590):
+        clock.set(AUTH_T0 + s * SEC)
+        accept(auth, phone)
+    clock.set(AUTH_T0 + 3595 * SEC)
+    # 시간당은 3600초(5초 뒤)에, 간격은 3650초(55초 뒤)에 풀린다.
+    assert_429(auth.request(phone), 55)
+
+
+def test_retry_after_is_the_later_of_hourly_and_daily_limits(auth: Auth, clock: FakeClock) -> None:
+    phone = new_phone()
+    _accept_ten_in_a_day(auth, clock, phone)  # 마지막 수락 3840초
+    clock.set(AUTH_T0 + 3900 * SEC)
+    # 시간당 창 (300, 3900]에 5번: 7200초에 풀림. 하루 창에 10번: 86400초에 풀림.
+    assert_429(auth.request(phone), 86400 - 3900)
+
+
 # ---------------------------------------------------------------- 여러 앱 인스턴스, 동시성
 
 

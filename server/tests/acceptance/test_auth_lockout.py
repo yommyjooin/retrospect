@@ -17,6 +17,7 @@ import pytest
 
 # isort: split
 from tests.acceptance.support import (
+    AUTH_T0,
     Auth,
     AuthFactory,
     FakeClock,
@@ -237,6 +238,35 @@ def test_after_lockout_ends_the_failure_count_starts_again_from_zero(
     assert_429(auth.verify(phone, "123456"), 3600)
     clock.set(relocked_at + LOCK)
     assert auth.request(phone).status_code == 202
+
+
+# ---------------------------------------------------------------- 겹친 제한: 가장 늦게 풀리는 시각
+
+
+def test_retry_after_on_request_is_the_later_of_lockout_and_resend_interval(
+    auth: Auth, clock: FakeClock
+) -> None:
+    phone = new_phone()
+    code = auth.issue(phone)  # 간격은 60초 뒤에 풀린다
+    clock.advance(10 * SEC)
+    fail(auth, phone, 10, avoid=code)  # 잠금은 지금부터 3600초
+    assert_429(auth.request(phone), 3600)
+
+
+def test_retry_after_on_request_is_the_later_of_lockout_and_daily_limit(
+    auth: Auth, clock: FakeClock
+) -> None:
+    phone = new_phone()
+    code = ""
+    for s in (0, 60, 120, 180, 240, 3600, 3660, 3720, 3780, 3840):  # 하루 10번
+        clock.set(AUTH_T0 + s * SEC)
+        code = auth.issue(phone)
+    clock.set(AUTH_T0 + 3900 * SEC)
+    fail(auth, phone, 10, avoid=code)  # 7500초에 풀리는 잠금
+    # request: 잠금(7500), 시간당(7200), 하루(86400) 중 가장 늦은 것.
+    assert_429(auth.request(phone), 86400 - 3900)
+    # verify에는 잠금만 걸린다.
+    assert_429(auth.verify(phone, code), 3600)
 
 
 # ---------------------------------------------------------------- 번호 단위, 여러 인스턴스

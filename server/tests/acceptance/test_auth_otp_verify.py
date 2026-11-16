@@ -485,14 +485,34 @@ def test_verify_with_missing_or_mistyped_phone_is_400_invalid_phone(
     assert r.json() == INVALID_PHONE
 
 
-@pytest.mark.parametrize("content", [b"{", b"not json", b"", b"[]", b"null", b"{}"])
-def test_verify_with_broken_json_is_400_with_a_single_phone_or_code_error(
+@pytest.mark.parametrize(
+    "content",
+    [b"{", b"not json", b"", b"[]", b"null", b'"01012345678"', b"123456", b"{}", b'{"code": 1}'],
+)
+def test_verify_with_broken_json_non_object_body_or_no_fields_is_400_invalid_phone(
     auth: Auth, content: bytes
 ) -> None:
-    # 계약은 어느 쪽 코드인지 정하지 않는다(보고의 "모호한 점"). 400과 오류 본문 형식만 확인한다.
+    # 계약 "요청 검사 순서": 본문이 JSON 객체가 아니거나 깨졌으면 invalid_phone,
+    # 필드가 없으면 phone 문제이므로 invalid_phone.
     r = auth.post_raw("/auth/otp/verify", content)
     assert r.status_code == 400
-    assert r.json() in (INVALID_PHONE, INVALID_CODE)
+    assert r.json() == INVALID_PHONE
+
+
+@pytest.mark.parametrize("phone", ["", "abc", "02-123-4567", None, 1012345678])
+@pytest.mark.parametrize("code", ["", "12345", "abcdef", "１２３４５６", None, 123456])  # noqa: RUF001
+def test_verify_with_both_phone_and_code_wrong_is_400_invalid_phone(
+    auth: Auth, phone: object, code: object
+) -> None:
+    r = auth.verify(phone, code)
+    assert r.status_code == 400
+    assert r.json() == INVALID_PHONE
+
+
+def test_verify_with_wrong_phone_and_missing_code_is_400_invalid_phone(auth: Auth) -> None:
+    r = auth.post_json("/auth/otp/verify", {"phone": "02-123-4567"})
+    assert r.status_code == 400
+    assert r.json() == INVALID_PHONE
 
 
 # ---------------------------------------------------------------- 동시성
