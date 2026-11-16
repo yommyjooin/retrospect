@@ -33,7 +33,7 @@ id는 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(�
 
 게스트 답은 `guest_token`으로 추적하다가 인증 시 `claim_guest`가 `user_id`로 묶는다(UPDATE 한 문장, 멱등).
 
-번호 암호화와 조회 해시는 Tink 키셋으로 한다(ADR 0006). 키셋은 원본 키 대신 JSON 키셋으로 받고, 운영에서는 Cloud KMS 키(KEK, `KMS_KEK_URI`)로 암호화된 키셋을 시작 시 한 번 푼다(키셋 복호화 AAD는 용도별 고정). 로컬·테스트는 `python -m app.security.keys generate`로 만든 평문 키셋.
+번호 암호화와 조회 해시는 Tink 키셋으로 한다(ADR 0006). 키셋은 원본 키 대신 JSON 키셋으로 받고, 운영에서는 Cloud KMS 키(KEK, `KMS_KEK_URI`)로 암호화된 키셋을 시작 시 한 번 푼다(키셋 복호화 AAD는 용도별 고정). 로컬·테스트는 `python -m app.security.keys generate`로 만든 평문 키셋. 키셋의 모든 키(DISABLED·DESTROYED 포함)가 허용 형식이어야 하며, 예외로 키 재료가 없는 DESTROYED 키는 형식을 따지지 않는다.
 
 - `phone_enc`: Tink 출력 형식 `0x01 || 키 id(4) || nonce(12) || 암호문 || tag(16)`. AAD는 `retrospect:users.phone_enc:` + `user_id` 16바이트라 다른 행에 복사하면 복호화되지 않는다. AEAD 키 교체는 새 키를 primary로 추가하면 되고 옛 암호문은 키 id로 계속 풀린다.
 - `phone_hash`: primary MAC 키의 Tink 출력(prefix 5바이트 + 태그 32바이트)의 hex. MAC 키 교체 시 모든 행을 다시 계산하는 배치가 필요하다.

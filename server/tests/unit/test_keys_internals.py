@@ -6,7 +6,7 @@ import uuid
 
 import pytest
 import tink
-from tink import aead, secret_key_access
+from tink import aead, mac, secret_key_access
 from tink.proto import hmac_pb2, tink_pb2
 
 from app.config import Settings
@@ -136,3 +136,83 @@ def test_main_generate_prints_one_json_object(capsys: pytest.CaptureFixture[str]
     assert keys.main(["generate"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert set(out) == {"phone_aead_keyset", "phone_mac_keyset"}
+
+
+def _with_destroyed_key(keyset_json: str, template: tink_pb2.KeyTemplate, *, strip: str) -> str:
+    """`template` 형식의 DESTROYED 보조 키를 붙인다. `strip`: 'key_data' | 'value' | 'none'."""
+    merged = _proto(keyset_json)
+    key = _proto(_json(tink.new_keyset_handle(template))).key[0]
+    key.status = tink_pb2.DESTROYED
+    if strip == "key_data":
+        key.ClearField("key_data")
+    elif strip == "value":
+        key.key_data.value = b""
+    merged.key.append(key)
+    return _from_proto(merged)
+
+
+@pytest.mark.parametrize("strip", ["key_data", "value"])
+@pytest.mark.parametrize(
+    "template",
+    [aead.aead_key_templates.AES128_GCM, aead.aead_key_templates.AES256_GCM_RAW],
+    ids=["aes128", "raw-prefix"],
+)
+def test_destroyed_aead_key_without_material_is_accepted(
+    pair: dict[str, str], template: tink_pb2.KeyTemplate, strip: str
+) -> None:
+    ks = _with_destroyed_key(pair["phone_aead_keyset"], template, strip=strip)
+    crypto = load_phone_crypto(_settings(ks, pair["phone_mac_keyset"]))
+    uid = uuid.uuid4()
+    assert crypto.decrypt(crypto.encrypt(E164, uid), uid) == E164
+
+
+@pytest.mark.parametrize("strip", ["key_data", "value"])
+def test_destroyed_mac_key_without_material_is_accepted(pair: dict[str, str], strip: str) -> None:
+    ks = _with_destroyed_key(
+        pair["phone_mac_keyset"], mac.mac_key_templates.HMAC_SHA256_128BITTAG, strip=strip
+    )
+    crypto = load_phone_crypto(_settings(pair["phone_aead_keyset"], ks))
+    assert len(crypto.hash(E164)) == 74
+
+
+def test_destroyed_key_without_material_skips_prefix_and_material_type_checks(
+    pair: dict[str, str],
+) -> None:
+    merged = _proto(pair["phone_aead_keyset"])
+    key = merged.key.add()
+    key.CopyFrom(merged.key[0])
+    key.key_id = merged.key[0].key_id + 1
+    key.status = tink_pb2.DESTROYED
+    key.output_prefix_type = tink_pb2.LEGACY
+    key.key_data.key_material_type = tink_pb2.KeyData.REMOTE
+    key.key_data.value = b""
+    load_phone_crypto(_settings(_from_proto(merged), pair["phone_mac_keyset"]))
+
+
+def test_destroyed_key_with_material_of_disallowed_type_is_rejected(pair: dict[str, str]) -> None:
+    ks = _with_destroyed_key(
+        pair["phone_aead_keyset"], aead.aead_key_templates.AES128_GCM, strip="none"
+    )
+    with pytest.raises(ValueError):
+        load_phone_crypto(_settings(ks, pair["phone_mac_keyset"]))
+
+
+@pytest.mark.parametrize("status", [tink_pb2.ENABLED, tink_pb2.DISABLED])
+def test_non_destroyed_key_without_material_is_rejected(pair: dict[str, str], status: int) -> None:
+    # 예외는 DESTROYED에만 적용된다. 재료 없는 ENABLED/DISABLED 키는 형식 위반.
+    merged = _proto(pair["phone_aead_keyset"])
+    key = merged.key.add()
+    key.CopyFrom(merged.key[0])
+    key.key_id = merged.key[0].key_id + 1
+    key.status = status
+    key.key_data.value = b""
+    with pytest.raises(ValueError):
+        load_phone_crypto(_settings(_from_proto(merged), pair["phone_mac_keyset"]))
+
+
+@pytest.mark.parametrize("uri", ["", "   ", "\t\n"])
+def test_kek_with_blank_kms_kek_uri_is_rejected(pair: dict[str, str], uri: str) -> None:
+    kek = tink.new_keyset_handle(aead.aead_key_templates.AES256_GCM).primitive(aead.Aead)
+    with pytest.raises(ValueError) as info:
+        load_phone_crypto(_settings(pair["phone_aead_keyset"], pair["phone_mac_keyset"], uri), kek)
+    assert info.value.__context__ is None

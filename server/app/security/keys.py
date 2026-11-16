@@ -67,19 +67,30 @@ def _hmac_sha256_ok(key: tink_pb2.Keyset.Key) -> bool:
     )
 
 
+def _is_destroyed_without_material(key: tink_pb2.Keyset.Key) -> bool:
+    """키 재료(keyData.value)가 없는 DESTROYED 키. 다시 쓸 수 없으므로 형식을 따지지 않는다."""
+    return key.status == tink_pb2.DESTROYED and not key.key_data.value
+
+
 def _every_key_allowed(
     handle: tink.KeysetHandle, key_ok: Callable[[tink_pb2.Keyset.Key], bool]
 ) -> bool:
-    """키셋 안의 모든 키(primary가 아니어도, 비활성이어도)가 허용 형식이고 TINK prefix인지."""
+    """키셋 안의 모든 키(primary가 아니어도, 비활성이어도)가 허용 형식이고 TINK prefix인지.
+
+    예외: 키 재료가 없는 DESTROYED 키는 검사하지 않는다. 재료가 남은 DESTROYED 키는 검사한다.
+    """
     keyset = tink_pb2.Keyset.FromString(
         tink.proto_keyset_format.serialize(handle, secret_key_access.TOKEN)
     )
     if not keyset.key:
         return False
     return all(
-        key.output_prefix_type == tink_pb2.TINK
-        and key.key_data.key_material_type == tink_pb2.KeyData.SYMMETRIC
-        and key_ok(key)
+        _is_destroyed_without_material(key)
+        or (
+            key.output_prefix_type == tink_pb2.TINK
+            and key.key_data.key_material_type == tink_pb2.KeyData.SYMMETRIC
+            and key_ok(key)
+        )
         for key in keyset.key
     )
 
