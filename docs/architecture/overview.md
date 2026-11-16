@@ -9,7 +9,7 @@
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
   - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 로컬은 `ConsoleSender`. → ADR 0005
   - 모듈 구조
-    - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_ENC_KEY`, `PHONE_HASH_KEY`) 검증
+    - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`
     - `app/main.py` — FastAPI 앱, 헬스체크. DB 엔진은 lifespan에서 만들고 접속은 요청 시점에
     - `app/security/phone.py` — 번호 정규화(한국 휴대폰만), HMAC 해시, AES-256-GCM 암호화, 마스킹
     - `app/sms.py` — `SmsSender` 프로토콜, `ConsoleSender`
@@ -37,7 +37,7 @@ id는 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(�
 ## 보안 원칙
 
 - 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다. 판정 기준: 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행에 남의 답 본문이나 본문에서 파생된 값(길이, 해시, 일부분)이 없다(내 답이 있는 viewer 포함). `Viewer(guest_token="")`는 게스트 토큰이 없는 것으로 본다.
-- 번호는 암호화 저장, 다른 참여자에게는 닉네임만 노출. 번호 원문·인증번호·답 본문·접속 문자열·키는 로그와 오류 응답에 넣지 않는다(설정 검증 오류도 입력값을 숨김).
+- 번호는 암호화 저장, 다른 참여자에게는 닉네임만 노출. 번호 원문·인증번호·답 본문·접속 문자열·키는 로그와 오류 응답에 넣지 않는다(설정 검증 오류는 `str`/`repr`/`errors()` 어디에도 입력값을 싣지 않음).
 - 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비).
 
 ## 플랫폼 로드맵
