@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-11-16 — 하네스 v3: 태스크·요구사항·용어
+
+- **한 일**: 이슈 템플릿(`.github/ISSUE_TEMPLATE/`), 태스크 관리 규칙(`docs/engineering/tasks.md`), 로드맵(`docs/product/roadmap.md`), 요구사항 템플릿(`docs/product/requirements/_template.md`), 용어집(`docs/domain/glossary.md`), 작성 규칙(`docs/engineering/writing.md`). 문서 지도에 독자 열·archive 규칙 추가, 브리핑 양식에 금지·멈출 조건·검증 명령 추가. `/feature`에 이슈·요구사항 단계, `/weekly-retro`에 계획·용어 어긋남 점검 추가. 라벨 14개 생성. 첫 이슈 #7(인증).
+- **결정**: 작업 보드는 GitHub Issues + Projects로 바꿈(아래 v2의 "features.json + PR"을 대체). Spec Kit은 쓰지 않음 — 요구사항 → 계약 → 인수 테스트 흐름이 같은 역할. 용어집 ✳ 항목은 대표 확인 대기.
+- **남은 일**: 대표가 Projects 보드 생성(GraphQL 토큰이 없어 에이전트가 못 만듦), 용어집 ✳ 확정, #6 머지.
+- **막힌 것**: 없음
+- **다음 시작점**: 이슈 #7 → `/feature 인증` → `docs/product/requirements/auth.md`
+
 ## 2026-11-16 — 하네스 보강 v2
 
 - **한 일**: `/feature`·`/weekly-retro` 스킬, designer·marketer 에이전트, 계약 변경 등급·동시 작업·브랜치 쌓기·Context7 규칙(`workflow.md`), 계약 템플릿(`docs/architecture/contracts/_template.md`), Context7 MCP(`.mcp.json`, settings, 에이전트 tools), Dependabot, `features.json`에 인증·트리 기능 5개 추가, 문서 지도 갱신. 주간 회고 예약 작업 생성(매주 일요일 20:47 KST, 클라우드, 푸시 알림).
