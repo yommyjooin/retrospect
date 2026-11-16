@@ -51,9 +51,11 @@
   - `encrypt(e164: str, user_id: UUID) -> bytes` — 키셋의 primary 키로 AEAD 암호화. AAD는 `b"retrospect:users.phone_enc:" + user_id.bytes`. 호출마다 결과가 다르다. 결과에 번호 원문(UTF-8 바이트)이 들어 있지 않다. 결과 앞 5바이트는 Tink 출력 prefix(버전 1바이트 + 키 id 4바이트)다.
   - `decrypt(token: bytes, user_id: UUID) -> str` — 왕복 복원. 다른 `user_id`(다른 행에 복사한 암호문), 다른 키셋, 변조된 토큰이면 `ValueError`.
   - `hash(e164: str) -> str` — MAC 키셋의 primary 키로 E.164의 UTF-8 바이트에 MAC을 계산한 결과(prefix 5바이트 + 태그 32바이트)의 소문자 hex 74자. 같은 입력·키셋 → 같은 값, 다른 키셋 → 다른 값, 다른 번호 → 다른 값. 결과에 번호 원문이 들어 있지 않다.
+  - `otp_tag(e164: str, code: str) -> bytes` — 인증번호 저장용 MAC. MAC 키셋의 primary 키로 `b"retrospect:otps.code_tag:" + e164(UTF-8) + b":" + code(UTF-8)`에 MAC을 계산한 결과(prefix 5바이트 + 태그 32바이트, 37바이트). 같은 입력·키셋 → 같은 값. 번호나 인증번호가 다르면 다른 값. 결과에 번호 원문과 인증번호가 들어 있지 않다. 같은 번호의 `hash(e164)`와 다르다(입력 도메인 분리).
+  - `otp_matches(tag: bytes, e164: str, code: str) -> bool` — `tag`가 이 번호·인증번호의 `otp_tag`면 `True`. 키셋 안의 어느 키로 만든 태그든 확인한다(primary가 바뀌어도 옛 primary로 만든 태그가 `True`). 다른 키셋, 다른 번호, 다른 인증번호, 변조된 태그, 길이가 다른 바이트는 예외 없이 `False`.
 - 키 교체
   - AEAD: 새 키를 키셋에 추가해 primary로 바꾸면, 새 암호화는 새 키로 하고 옛 키로 만든 토큰도 계속 복호화된다(prefix가 다르다).
-  - MAC: 해시는 primary 키로만 계산한다. MAC 키를 바꿀 때는 모든 행의 `phone_enc`를 복호화해 `phone_hash`를 다시 계산하는 배치를 돌린다(ADR 0006).
+  - MAC: 해시는 primary 키로만 계산한다. MAC 키를 바꿀 때는 모든 행의 `phone_enc`를 복호화해 `phone_hash`를 다시 계산하는 배치를 돌린다(ADR 0006). 인증 상태 테이블의 `phone_hash`도 같이 바꾸거나 비운다(ADR 0007).
 - `python -m app.security.keys generate` — 평문 키셋 한 쌍을 `{"phone_aead_keyset": "...", "phone_mac_keyset": "..."}` JSON으로 stdout에 출력. DB나 키셋 환경 변수가 하나도 없어도 동작한다.
 - 테스트에서 키 교체 키셋은 tink가 공개한 `tink.proto` 모듈과 `tink.proto_keyset_format`으로 만들어도 된다(tink-py에 공개 키셋 편집 API가 없으므로).
 

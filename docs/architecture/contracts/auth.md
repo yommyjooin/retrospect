@@ -19,7 +19,7 @@
 - 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET` (server-foundation과 같다).
 - `app.main.create_app(*, sms_sender: SmsSender | None = None, clock: Callable[[], datetime] | None = None) -> FastAPI`
   - `sms_sender`가 `None`이면 `ConsoleSender()`를 쓴다.
-  - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
+  - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. 시간대가 없는(naive) 값을 돌려주면 그 요청은 `503 {"error": "unavailable"}`이다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
   - 앱마다 상태를 메모리에 두지 않는다. 제한·인증번호·세션 상태는 모두 DB에 있다. 같은 DB를 쓰는 다른 `create_app()` 인스턴스에서도 같은 제한이 적용된다(서버 여러 대, 재시작 대비).
 - `app.main.app`은 `create_app()`으로 만든 기본 앱이다. 기존 `/health`, `/health/db` 동작은 그대로다.
 - 시작할 때(lifespan) DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 둘 중 하나라도 준비되지 않으면 아래 `/auth/*` 엔드포인트는 모두 `503 {"error": "unavailable"}`. 이때도 앱은 뜨고 `/health`는 200이다.
@@ -51,6 +51,7 @@
   - 번호당 횟수: 이 번호로 수락된 요청이 지금 시각 기준 직전 3600초 안에 이미 5번 있으면 `429`. 직전 86400초 안에 이미 10번 있으면 `429`. (창은 `[now - 창, now)`가 아니라 `(now - 창, now]`로 센다: 정확히 창 길이만큼 지난 요청은 세지 않는다.)
   - 번호 잠금 중(아래 "연속 실패 잠금")이면 `429`.
   - `429`이면 문자를 보내지 않고, 이전 인증번호도 무효로 만들지 않는다. 거절된 요청은 횟수에 세지 않는다.
+  - 문자 발송 실패: `sms_sender.send`가 예외를 올리면 `503 {"error": "unavailable"}`. 이 요청은 **수락으로 센다**: 새 인증번호는 발급된 것으로 보고(이전 인증번호는 무효), 다시 받기 간격과 시간당·하루 횟수에 들어간다. 그래서 60초 안의 다음 요청은 `429`다. 발송 실패를 핑계로 문자를 무제한 보내게 하지 않기 위해서다. 응답과 로그에 번호 원문, 인증번호, 문자 본문, 예외 메시지를 넣지 않는다(예외 종류 이름은 로그에 남겨도 된다).
 - 같은 응답: 이 번호로 계정이 있든 없든 성공 응답(상태 코드, 본문)이 같다.
 
 ### `POST /auth/otp/verify`
