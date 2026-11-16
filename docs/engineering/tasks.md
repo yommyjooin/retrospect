@@ -33,11 +33,14 @@
 
 ## 보드 (GitHub Projects)
 
-칸: `대기` → `진행` → `검수` → `대표 확인` → `완료`.
+칸(Status): `Todo` → `In Progress` → `In Review` → `Owner Review` → `Done`.
 
-- `검수`: qa-reviewer 판정 대기.
-- `대표 확인`: QA 통과, 대표 머지 대기. 또는 `needs-owner`.
-- 대표는 `대표 확인` 칸과 `needs-owner` 라벨만 보면 된다.
+- `Todo`: 시작 전. 새 이슈의 기본값.
+- `In Progress`: 브랜치를 만들고 작업 중.
+- `In Review`: qa-reviewer 판정 대기.
+- `Owner Review`: QA 통과, 대표 머지 대기. 또는 `needs-owner`.
+- `Done`: 이슈가 닫힘 / PR이 머지됨.
+- 대표는 `Owner Review` 칸과 `needs-owner` 라벨만 보면 된다.
 
 ## 계획이 바뀔 때
 
