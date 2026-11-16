@@ -20,7 +20,7 @@
 - `Settings` (pydantic-settings). 필드: `database_url: str`, `phone_aead_keyset: pydantic.SecretStr`, `phone_mac_keyset: pydantic.SecretStr`, `kms_kek_uri: str | None = None`.
 - `phone_aead_keyset` 또는 `phone_mac_keyset`이 없거나, 비어 있거나, 공백뿐이면 `Settings()` 생성 시 `pydantic.ValidationError`. 키셋 내용의 유효성은 `load_phone_crypto`가 검사한다.
 - 검증 오류의 `str`, `repr`, `errors()` 어디에도 키셋 내용이 들어가지 않는다. 검증 오류의 `__cause__`와 `__context__`는 `None`이다(원래 오류는 입력 전체를 담고 있으므로 연결하지 않는다). `Settings`의 `repr`에도 키셋 내용이 나오지 않는다.
-- `kms_kek_uri`가 빈 문자열이거나 공백뿐이면 `None`(없음)으로 본다.
+- `kms_kek_uri`가 빈 문자열이거나 공백뿐이면 `None`(없음)으로 본다. 값이 있으면 앞뒤 공백을 제거한다.
 
 ## `app.main`
 
@@ -42,6 +42,8 @@
   - `settings.kms_kek_uri`가 있으면 두 키셋을 `kek`로 암호화된 키셋으로 읽는다. 키셋 복호화 AAD는 AEAD 키셋이 `b"retrospect:keyset:phone-aead"`, MAC 키셋이 `b"retrospect:keyset:phone-mac"`. `kek`가 `None`이면 `kms_kek_uri`로 Tink의 KMS 클라이언트에서 KEK를 얻는다(운영 경로, 테스트하지 않음). 테스트는 로컬 Tink AEAD를 `kek`로 넘겨 이 경로를 확인한다.
   - 키셋 JSON이 깨졌거나, 키 타입이 다르거나(AEAD 자리에 MAC 키셋 등), 암호화 키셋인데 KEK나 AAD가 맞지 않으면 `ValueError`.
   - 키셋 안의 **모든** 키(상태가 ENABLED든 DISABLED든 DESTROYED든)가 허용 형식이어야 한다. 공통: 키 재료 타입 SYMMETRIC, 출력 prefix 타입 TINK. AEAD: AES-256-GCM(키 32바이트). MAC: HMAC-SHA256, 태그 32바이트, 키 32바이트 이상. AES-128-GCM, RAW/LEGACY/CRUNCHY prefix, REMOTE 등 SYMMETRIC이 아닌 키 재료, 짧은 태그, 16바이트 HMAC 키 등은 `ValueError`.
+  - 예외: DESTROYED 상태이면서 키 재료(keyData의 value)가 없는 키는 쓸 수 없으므로 형식 검사 없이 허용한다. 키 재료가 남아 있는 DESTROYED 키는 위 규칙을 따른다.
+  - `kms_kek_uri`가 빈 값(없음으로 봄)인데 `kek`를 넘기면, 없는데 넘긴 경우와 같이 `ValueError`.
   - `decrypt`가 올리는 `ValueError`도 `__cause__`와 `__context__`가 `None`이다.
   - `kms_kek_uri`가 없는데 `kek`를 넘기면 설정 오류로 보고 `ValueError`.
   - `ValueError`의 메시지에 키셋 내용이 들어가지 않고, 원인 예외를 연결하지 않는다: `__cause__`와 `__context__`가 모두 `None`이다. (`raise ... from None`만으로는 `__context__`가 남으므로, 원래 예외를 처리한 `except` 블록 밖에서 새 `ValueError`를 올린다.)
