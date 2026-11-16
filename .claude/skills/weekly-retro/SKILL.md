@@ -28,6 +28,10 @@ description: 매주 팀(에이전트 하네스)을 회고한다. 한 주의 진�
 - 에이전트가 자주 묻거나 추측한 것 → 문서·계약 템플릿에 넣을 것
 - 도구 변화 중 우리 하네스에 바로 쓸 수 있는 것
 - 오래된 문서: 실제 레포 구조와 다른 서술(`AGENTS.md` 레포 구조, `docs/README.md` 문서 지도 등)
+- 계획 어긋남: `docs/product/roadmap.md`의 순서·상태가 열린 이슈, `progress.md`, `features.json`과 다른 곳
+- 용어 어긋남: 지난 7일 변경에서 `docs/domain/glossary.md`의 "쓰지 않을 말"이 쓰인 곳, 용어집에 없는 새 이름
+- 오래 멈춘 이슈: `needs-owner`나 `blocked`가 7일 넘게 붙은 이슈 → "대표 결정 필요"에 올린다
+- 대체됐는데 `archive/`로 옮기지 않은 문서
 
 ## 4. 바꾸기 (PR로만)
 

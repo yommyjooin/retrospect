@@ -12,6 +12,14 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 1. `/session-start`를 아직 안 했으면 먼저 한다.
 2. 브랜치: 앞 PR이 머지됐으면 `main`에서 새로 딴다. 아니면 바로 앞 브랜치 하나 위에만 쌓는다(`docs/engineering/workflow.md` "브랜치 쌓기").
 3. `features.json`에 이 기능 항목이 있는지 확인한다. 없으면 PM이 추가한다(`passes: false`).
+4. GitHub 이슈를 찾는다. 없으면 PM이 `.github/ISSUE_TEMPLATE/task.md`로 만든다. 브랜치 이름에 이슈 번호를 넣고, PR에 `Closes #<번호>`를 쓴다(`docs/engineering/tasks.md`).
+
+## 0.5 요구사항 (PM, 대표 확정)
+
+- 사람이 정해야 할 것이 있으면 `docs/product/requirements/_template.md`로 `requirements/<기능>.md`를 쓴다. 이미 있으면 읽기만 한다.
+- "열린 질문" 표를 대표에게 보낸다. 답을 받기 전에는 계약을 쓰지 않는다.
+- 새 용어가 나오면 `docs/domain/glossary.md`에 먼저 추가한다.
+- 기존 동작의 명확화나 내부 모듈뿐이면 이 단계를 건너뛰고 이유를 보고에 적는다.
 
 ## 1. 계약 (PM)
 
