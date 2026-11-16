@@ -63,7 +63,7 @@
   - 공개 전후 모두 `id`, `question_id`, `author_nickname`, `created_at`, `is_mine`은 저장된 값 그대로다.
   - `now`는 호출자(API 계층)가 서버 시각으로 넘긴다. 클라이언트가 보낸 시각을 쓰지 않는다.
   - 순서: `created_at` 오름차순.
-  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다**. 판정 기준: 공개 전 조회에서 실행되는 모든 SELECT를 같은 파라미터로 다시 실행했을 때, 그 결과 행 어디에도 남의 답 본문이 없다. 내 답이 있는 viewer(user_id만, guest_token만, 둘 다)에게도 똑같이 적용된다. 내 답이 없는 viewer라면 SELECT에 `answers.body`가 조회 컬럼으로 들어가지 않는다.
+  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다**. 판정 기준: 공개 전 조회에서 실행되는 모든 SELECT를 같은 파라미터로 다시 실행했을 때, 그 결과 행 어디에도 남의 답 본문이 없다. 내 답이 있는 viewer(user_id만, guest_token만, 둘 다)에게도 똑같이 적용된다. 다른 시즌의 남의 답도 마찬가지다. 본문에서 파생된 값(길이, 해시, 일부분)도 내려주지 않는다. `Viewer(guest_token="")`는 guest_token이 없는 것으로 본다. 내 답이 없는 viewer라면 SELECT에 `answers.body`가 조회 컬럼으로 들어가지 않는다.
   - 없는 `season_id`면 빈 리스트.
 - `async def count_answers(session: AsyncSession, season_id: UUID) -> int`
 
@@ -71,7 +71,7 @@
 
 - `async def claim_guest(session: AsyncSession, guest_token: str, user_id: UUID) -> int`
   - 해당 `guest_token`이고 `user_id`가 비어 있는 답을 전부 `user_id`로 옮긴다. 옮긴 개수를 반환.
-  - 한 트랜잭션. 커밋은 함수 안에서 하지 않고 호출자가 한다(호출자가 커밋해도, 함수가 이미 커밋한 상태여도 결과가 같아야 한다). 두 번 호출하면 두 번째는 `0`.
+  - 한 트랜잭션. 커밋은 함수 안에서 하지 않고 호출자가 한다(호출자가 커밋한 뒤 다시 불러도 결과가 같아야 한다). 두 번 호출하면 두 번째는 `0`.
   - 이미 다른 사용자에게 연결된 답은 건드리지 않는다.
   - 호출 후 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
   - 빈 문자열 `guest_token`이면 아무것도 옮기지 않고 `0`.
