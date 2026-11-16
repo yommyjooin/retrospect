@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-16 — QA 반려 대응: 구현·단위 테스트 (backend-dev, 브랜치 `feat/server-foundation`)
+
+- **한 일**: `answers.guest_token` 빈 문자열 금지 CHECK(`ck_answers_guest_token_not_empty`)를 모델과 새 마이그레이션 `0002`(downgrade 포함)에 추가. 단위 테스트에서 SQL 문자열 대조 테스트 2개와 인수 테스트와 겹치는 claim 테스트 2개(빈 토큰, 롤백)를 삭제하고, 빈 토큰 viewer 테스트는 빈 토큰 행을 넣지 않는 동작 테스트로 바꿈. `tests.acceptance.*` mypy override 제거(없어도 strict 통과). `overview.md`에 CHECK와 본문 비공개 판정 기준 반영.
+- **결정과 이유**
+  - `0001`은 고치지 않고 `0002`로 추가: 이미 적용된 DB와 이력을 맞추기 위함(브리핑 지시).
+  - 공개 후 `author_nickname`/`question_id` 등은 구현 변경 없이 새 인수 테스트를 통과함.
+- **결과**: ruff check/format, mypy strict, 마이그레이션 왕복(up→down→up→down), pytest 234개 통과. `git diff f97482d -- server/tests/acceptance/` 비어 있음.
+- **남은 일**: qa-reviewer 재검수와 뮤테이션 재실행. `Viewer(guest_token="")`는 계약에 있지만 인수 테스트에 직접 확인이 없음(단위 테스트만 있음) → test-designer 검토 대상. ADR 0006 승인.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/migrations/versions/0002_forbid_empty_guest_token.py`, `server/tests/unit/test_services_internals.py`
+
+---
+
 ## 2026-11-15 — server-foundation QA 반려
 
 - **한 일**: qa-reviewer 검수. 구현 결함·원칙 위반은 없음. 204 테스트 통과, 인수 테스트 무변경 확인. mutmut 설정 수정(PM).
