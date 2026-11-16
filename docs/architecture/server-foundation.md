@@ -1,0 +1,68 @@
+# 서버 기반 모듈 계약 (server-foundation)
+
+> 이 문서는 인수 테스트와 구현이 함께 따르는 **계약**이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
+> 바꾸려면 대표 승인과 함께 이 문서를 먼저 고친다.
+
+## 실행 환경
+
+- 작업 디렉터리 `server/`, 패키지 이름 `app`.
+- 환경 변수
+  - `DATABASE_URL` — 예: `postgresql+asyncpg://user:pw@host:5432/db`
+  - `PHONE_ENC_KEY` — base64로 인코딩한 32바이트 키 (AES-256-GCM)
+  - `PHONE_HASH_KEY` — base64로 인코딩한 32바이트 이상 키 (HMAC-SHA256)
+  - 테스트는 `TEST_DATABASE_URL`을 쓴다.
+- 마이그레이션: `server/`에서 `alembic upgrade head`, `alembic downgrade base` 가 `DATABASE_URL` 기준으로 동작한다.
+
+## `app.config`
+
+- `Settings` (pydantic-settings). 필드: `database_url: str`, `phone_enc_key: bytes`, `phone_hash_key: bytes` (환경 변수의 base64를 디코딩한 값).
+- 키가 없거나, base64가 아니거나, `phone_enc_key`가 32바이트가 아니거나, `phone_hash_key`가 32바이트 미만이면 `Settings()` 생성 시 `pydantic.ValidationError`.
+
+## `app.main`
+
+- `app: FastAPI`
+- `GET /health` → `200`, `{"status": "ok"}`. DB 없이도 응답.
+- `GET /health/db` → DB 연결되면 `200`, `{"database": "ok"}`. 연결 실패 시 `503`, `{"database": "unavailable"}`. 응답에 접속 문자열이나 예외 메시지를 넣지 않는다.
+
+## `app.security.phone`
+
+- `normalize_phone(raw: str) -> str` — 한국 번호를 E.164로. `"010-1234-5678"`, `"01012345678"`, `"+82 10 1234 5678"` → `"+821012345678"`. 휴대폰 번호가 아니거나 유효하지 않으면 `ValueError`.
+- `hash_phone(e164: str, key: bytes) -> str` — HMAC-SHA256의 소문자 hex 64자. 같은 입력·키 → 같은 값, 키가 다르면 다른 값.
+- `encrypt_phone(e164: str, key: bytes) -> bytes` — AES-256-GCM, 호출마다 새 nonce. 같은 번호를 두 번 암호화하면 결과가 다르다. 결과에 번호 원문(UTF-8 바이트)이 들어 있지 않다.
+- `decrypt_phone(token: bytes, key: bytes) -> str` — 왕복 복원. 다른 키나 변조된 토큰이면 `ValueError`.
+- `mask_phone(e164: str) -> str` — 로그용. `"+821012345678"` → `"+8210****5678"`.
+
+## `app.sms`
+
+- `SmsSender` (typing.Protocol): `async def send(self, to_e164: str, text: str) -> None`
+- `ConsoleSender` — 실제로 보내지 않는다. `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다. 로그를 남긴다면 번호는 `mask_phone`으로, 본문은 남기지 않는다.
+
+## `app.db`
+
+- `app.db.base.Base` — SQLAlchemy `DeclarativeBase`.
+- `app.db.session.create_engine(url: str) -> AsyncEngine`, `create_sessionmaker(engine) -> async_sessionmaker[AsyncSession]`
+- `app.db.models`: `User`, `Season`, `Question`, `Answer`. id는 UUID. 시각은 timezone-aware(`timestamptz`).
+  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `created_at`
+  - `Season`: `id`, `owner_user_id` (FK User, NOT NULL), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `created_at`
+  - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE)
+  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다.
+- DB 제약 위반은 `sqlalchemy.exc.IntegrityError`로 드러난다.
+
+## `app.services.answers`
+
+- `Viewer` — dataclass: `user_id: UUID | None = None`, `guest_token: str | None = None`
+- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
+- `async def list_answers(session: AsyncSession, season_id: UUID, viewer: Viewer, now: datetime) -> list[AnswerView]`
+  - `now`는 timezone-aware여야 한다. naive면 `ValueError`.
+  - `now < reveal_at`: 남의 답은 `body=None`. 내 답(같은 `user_id` 또는 같은 `guest_token`)은 `body`가 보인다.
+  - `now >= reveal_at`: 모든 답의 `body`가 보인다.
+  - 순서: `created_at` 오름차순.
+  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다** (조회 컬럼에서 제외).
+- `async def count_answers(session: AsyncSession, season_id: UUID) -> int`
+
+## `app.services.accounts`
+
+- `async def claim_guest(session: AsyncSession, guest_token: str, user_id: UUID) -> int`
+  - 해당 `guest_token`이고 `user_id`가 비어 있는 답을 전부 `user_id`로 옮긴다. 옮긴 개수를 반환.
+  - 한 트랜잭션. 두 번 호출하면 두 번째는 `0`.
+  - 이미 다른 사용자에게 연결된 답은 건드리지 않는다.

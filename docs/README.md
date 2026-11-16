@@ -7,6 +7,9 @@
 | `product/vision.md` | 컨셉, 원칙, 왜 만드는가 | 대표 |
 | `product/mvp.md` | MVP 범위, 이번엔 안 하는 것, 일정 | PM |
 | `architecture/overview.md` | 시스템 구조, 인증, 데이터 모델, 플랫폼 로드맵 | backend-dev |
+| `architecture/server-foundation.md` | 서버 기반 모듈 계약 (인수 테스트의 기준) | 대표 승인 |
+| `engineering/workflow.md` | 브랜치, 커밋, PR, 릴리즈, 린팅 | PM |
+| `engineering/testing.md` | 테스트 전략 | PM |
 | `decisions/` | 결정 기록(ADR), 번호순 | 결정한 사람 |
 | `../progress.md` | 진행 로그, 핸드오프 | 모든 에이전트 |
 | `../features.json` | 기능 목록과 통과 여부 | PM(목록), qa-reviewer(통과) |
