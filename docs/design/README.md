@@ -14,8 +14,18 @@ designer 에이전트가 관리한다(`.claude/agents/designer.md`). 이름 후�
 | `directions/a-cyworld.md` + `.html` | 방향 A 싸이월드·문방구 뉴트로: 하늘 바인더, 색 탭, 픽셀 방 트리, 깅엄 속지. |
 | `directions/b-riso.md` + `.html` | 방향 B 리소그래프 진: 잉크 2도+검정, 판 어긋남, 망점. 잉크 1안/2안 전환. |
 | `directions/c-retro-pc.md` + `.html` | 방향 C 레트로 컴퓨터·파티 초대장: PC통신 파란 화면, 청록 바탕화면, OS 창. |
+| `directions/d-picture-diary.*` | D 그림일기(레트로): 그림 칸 + 줄 칸, 크레파스, 날씨 칸 = 기분. |
+| `directions/e-feature-phone.*` | E 피처폰·문자(레트로): LCD, 소프트키, 키패드, "새 문자가 도착했습니다". |
+| `directions/f-scrapbook.*` | F 다꾸 스크랩북: 6공 바인더, 마스킹테이프, 콜라주. |
+| `directions/g-brutalist.*` | G 브루탈리스트: 화면 폭을 채우는 글씨, 1px 격자, 강조색 하나. |
+| `directions/h-objects.*` | H 감정 오브젝트(세련): 검정 바탕, 광택 도형, 이탤릭 세리프 한 단어. |
+| `directions/i-exhibition.*` | I 전시 도록(세련): 여백 + 진노랑 면, 작품 캡션, 설치 중/개막. |
+| `directions/j-aura.*` | J 빛의 오라(세련): 밤 바탕, 번진 빛, 공개일에 또렷해짐. |
+| `directions/k-device.*` | K 기기(세련): 점 글씨, 알루미늄 회색 + 빨강, 녹음/재생. |
+| `directions/l-still-life.*` | L 박물관 정물(세련): 전통색 무대, 좌대 위 오브제, 보자기 보따리. |
+| `directions/m-film-title.*` | M 영화 타이틀(세련): 원색 타이틀 카드, 자막, 엔딩 크레딧. |
 
-각 방향은 같은 화면 5개를 그린다: 초대 랜딩, 답 쓰기, 트리(공개 전), 공개일 한 통 열기, 내 회고 한 장.
+대표 반응(2026-11-17): A~C 중 A가 낫다. 각 방향은 같은 화면 5개를 그린다: 초대 랜딩, 답 쓰기, 트리(공개 전), 공개일 한 통 열기, 내 회고 한 장.
 
 ## 대체된 것
 
