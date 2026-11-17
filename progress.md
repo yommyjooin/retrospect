@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-11-17 — #19 시즌 생성·초대 코드: QA 통과 (PM)
+
+- **한 일**: `/feature` 전 과정. 요구사항(`docs/product/requirements/season-create.md`, 대표 답변으로 확정) → 계약(`docs/architecture/contracts/seasons.md`, `server-foundation.md`에 `Season.invite_code`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 1428개. `features.json` `season-create` `passes: true`(API 기준, 초대 링크 웹 주소는 로드맵 6).
+- **결정과 이유**: 초대 코드 8자 Crockford Base32(대표: 입력하기 쉬운 길이). 40비트라 대입 공격에 약함 → 로드맵 7에 초대 코드 조회 IP 제한 추가. 범위는 생성 + 내 시즌 목록·상세 + 초대 코드로 열기(대표). 공개일은 미래·365일 이내, 나머지 값은 추천대로(대표). 계약 명확화(PM): naive clock, 저장된 visibility 표시, 동시 요청 201/429만, 윤초·오프셋 범위, Bearer 형식, 짝 없는 서로게이트 400, `app.invite_codes` 공개 이름 여섯 개.
+- **반려 사유 기록**: ① 공개 계약 모듈에 계약 없는 공개 이름(`ALPHABET`, `LENGTH`, `is_normal_form`) — auth 때와 같은 유형 ② 새 공개 이름 테스트가 mutmut 주입 이름을 세어 뮤테이션 CI 전체를 깨뜨림. 교훈: `only_mutate`나 모듈 구조를 바꾸면 재검수 완료 조건에 "레포 설정 그대로 mutmut stats 수집 통과"를 넣는다.
+- **남은 일**: 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — `test_models` 등 기존 파일 헬퍼 추가 포함). QA 권고(낮음): 생성 제한의 READ COMMITTED 의존 고정·문서화, 접근 로그의 초대 코드 경로(로드맵 7 로그 정책), 라우팅 밖 오류 본문 형식, 요청 본문 크기 제한.
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 3 게스트 답 작성·트리 조회 API(`guest-answer`, `reveal-hidden`, `tree-view`). `/invites/{code}` 응답의 질문 id를 그대로 쓴다. 닉네임 규칙은 `server-foundation.md` `Answer`.
+
 ## 2026-11-17 — #19 시즌 QA 1차 반려 (PM)
 
 - **반려 사유**: (중간) 공개 계약 모듈 `app.invite_codes`에 계약에 없는 공개 이름 `ALPHABET`, `LENGTH`, `is_normal_form`. `models.py`가 실제로 쓰므로 내부용이 아님. auth 때와 같은 유형.
