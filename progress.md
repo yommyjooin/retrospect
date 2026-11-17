@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-11-17 — 시즌 구현: 만들기·조회·초대 코드 (backend-dev, 브랜치 `feat/19-season-create`, 이슈 #19)
+
+- **한 일**: `app/invite_codes.py`(generate/normalize/format), `Season.invite_code`(NOT NULL, UNIQUE, 정규형 CHECK) + 마이그레이션 `0004`(기존 행 채움, downgrade), `create_app(invite_code_factory=)`, `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}`, `GET /invites/{code}`. 라우터 `app/api/seasons.py`, 서비스 `app/services/seasons.py`, 세션 계정 조회 `app/services/auth.py`의 `session_user_id`. 단위 테스트 `server/tests/unit/test_seasons_internals.py`. `overview.md`(구성·데이터 모델·시즌 절), `server/README.md`, AGENTS.md 레포 구조 갱신.
+- **결정과 이유**
+  - ORM 기본값은 `mapped_column(default=)` 대신 `Season`의 `init` 이벤트: `invite_code` 키가 없을 때만 채운다(`None` 명시는 NOT NULL 위반으로 남김, 계약).
+  - CHECK는 `invite_code ~ '^[글자 32개 나열]{8}$'`. 범위 표기(`A-H`)는 정렬 규칙에 따라 달라질 수 있어 쓰지 않았다. 마이그레이션은 코드 생성을 파일 안에 복사해 둔다(앱 코드가 바뀌어도 리비전 동작 고정).
+  - 생성 횟수 직렬화: `pg_advisory_xact_lock(0x52455453 "RETS", 계정 id 앞 4바이트)`. auth의 번호 잠금 네임스페이스와 분리. 잠근 뒤 READ COMMITTED 새 스냅샷으로 창 안 행을 센다.
+  - 초대 코드 충돌: `INSERT ... ON CONFLICT (invite_code) DO NOTHING RETURNING id`. 미리 SELECT로 확인하는 방식은 동시 요청이 같은 코드를 고르면 UNIQUE 위반(503)이 나므로 피했다.
+  - `/seasons*`의 Bearer 문법은 `Bearer` + 공백 1개 이상 + 공백 아닌 글자로 시작하는 나머지(계약 411b7fa). auth 라우터의 token68 파서는 그대로 둠.
+  - 순서: 준비 안 됨 503 → 헤더 형식 401 → naive 시계 503 → 세션 조회 401 → 본문 400 → 429 → 저장. 세션 조회와 저장은 한 트랜잭션.
+  - `reveal_at`은 정규식 + `datetime(...)` 생성으로 직접 파싱(`fromisoformat`은 계약보다 넓다). 응답 시각은 UTC `isoformat()`.
+  - `Retry-After`는 계약 문장대로 창 안 "가장 이른" `created_at` + 86400초(직접 넣은 행으로 20개를 넘어도 같은 기준).
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1354개 통과, 시즌 인수 테스트 401개 3회 반복 통과. `git diff 5d1946e -- server/tests/acceptance/` 비어 있음.
+- **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 계약이 정하지 않은 입력: JSON 안의 짝 없는 서로게이트(`"\ud800"`)가 든 제목·질문은 DB 인코딩 오류로 503이 된다(400으로 할지 PM·대표 판단). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/seasons.py`, `server/app/api/seasons.py`, `docs/architecture/contracts/seasons.md`
+
 ## 2026-11-16 — #7 인증 마무리: QA 통과 (PM)
 
 - **한 일**: `/feature` 전 과정 완료. 요구사항(`docs/product/requirements/auth.md`) → 계약(`contracts/auth.md`, `server-foundation.md`에 `otp_tag`/`otp_matches`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 920개. `features.json` auth 3개 `passes: true`.
