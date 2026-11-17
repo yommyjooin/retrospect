@@ -12,6 +12,7 @@ DB가 필요 없는 순수 함수 테스트다.
 
 from __future__ import annotations
 
+import types
 from typing import Any
 
 import pytest
@@ -261,3 +262,149 @@ def test_format_example_from_the_contract() -> None:
 def test_format_rejects_anything_that_is_not_normal_form_with_value_error(raw: str) -> None:
     with pytest.raises(ValueError):
         mod().format_invite_code(raw)
+
+
+# ---------------------------------------------------------------- 7f638c0: 공개 이름
+
+PUBLIC_NAMES = {
+    "ALPHABET",
+    "LENGTH",
+    "is_normal_form",
+    "generate_invite_code",
+    "normalize_invite_code",
+    "format_invite_code",
+}
+
+
+def public_names(module: Any) -> set[str]:
+    """모듈 수준에서 밑줄로 시작하지 않는 이름 중, 이 모듈이 정의한 것.
+
+    제외 규칙(가져온 것은 공개 이름으로 보지 않는다):
+    - 모듈 객체(`import secrets` 등).
+    - `__module__`이 있고 그 값이 이 모듈이 아닌 객체: 가져온 함수·클래스(`from secrets import
+      choice`), typing 형식(`Final` 등), `from __future__ import annotations`의 `annotations`.
+    상수(str, int 등 `__module__`이 없는 값)는 모두 센다.
+    """
+    names = set()
+    for name, obj in vars(module).items():
+        if name.startswith("_") or isinstance(obj, types.ModuleType):
+            continue
+        owner = getattr(obj, "__module__", None)
+        if owner is not None and owner != module.__name__:
+            continue
+        names.add(name)
+    return names
+
+
+def test_the_public_names_are_exactly_the_six_from_the_contract() -> None:
+    assert public_names(mod()) == PUBLIC_NAMES
+
+
+def test_alphabet_is_exactly_the_contract_string_in_order() -> None:
+    alphabet = mod().ALPHABET
+    assert type(alphabet) is str
+    assert alphabet == "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    assert alphabet == INVITE_ALPHABET
+    assert len(alphabet) == 32
+
+
+def test_length_is_the_int_8() -> None:
+    length = mod().LENGTH
+    assert type(length) is int
+    assert length == 8
+
+
+@pytest.mark.parametrize(
+    "code",
+    ["K7MQXP2R", "00000000", "ZZZZZZZZ", "0123ABYZ", "HJKMNPQR", "STVWXYZ9"],
+)
+def test_is_normal_form_is_true_for_normal_form_codes(code: str) -> None:
+    assert mod().is_normal_form(code) is True
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param("k7mqxp2r", id="lowercase"),
+        pytest.param("K7MQxP2R", id="one-lowercase"),
+        pytest.param("K7MQ-XP2R", id="display-form"),
+        pytest.param("K7MQOP2R", id="has-O"),
+        pytest.param("K7MQIP2R", id="has-I"),
+        pytest.param("K7MQLP2R", id="has-L"),
+        pytest.param("K7MQXP2U", id="has-U"),
+        pytest.param("K7MQXP2", id="7-chars"),
+        pytest.param("K7MQXP2RA", id="9-chars"),
+        pytest.param("", id="empty"),
+        pytest.param(" K7MQXP2R", id="leading-space"),
+        pytest.param("K7MQ\tXP2", id="tab"),
+        pytest.param("".join(chr(ord(c) + 0xFEE0) for c in "K7MQXP2R"), id="fullwidth"),
+        pytest.param("K7MQXP2" + chr(0x0663), id="arabic-indic-digit"),
+        pytest.param("K7MQXP2" + chr(0xD800), id="lone-surrogate"),
+        pytest.param("K7MQXP2" + chr(0), id="nul"),
+    ],
+)
+def test_is_normal_form_is_false_without_normalizing(code: str) -> None:
+    assert mod().is_normal_form(code) is False
+
+
+def test_is_normal_form_of_a_generated_code_is_always_true() -> None:
+    m = mod()
+    for _ in range(500):
+        assert m.is_normal_form(m.generate_invite_code()) is True
+
+
+@given(code=canonical_codes)
+@settings(max_examples=300)
+def test_is_normal_form_is_true_for_every_normal_form_code(code: str) -> None:
+    assert mod().is_normal_form(code) is True
+
+
+def normalizes_to_itself(raw: str) -> bool:
+    try:
+        return bool(mod().normalize_invite_code(raw) == raw)
+    except ValueError:
+        return False
+
+
+@given(
+    raw=st.one_of(
+        st.text(max_size=12),
+        st.text(
+            alphabet=INVITE_ALPHABET
+            + INVITE_ALPHABET.lower()
+            + "ILOUilou- \t"
+            + "".join(BAD_CHARS),
+            max_size=12,
+        ),
+        canonical_codes,
+        noisy_variants().map(lambda pair: pair[1]),
+    )
+)
+@settings(max_examples=1000)
+@example(raw="K7MQXP2R")
+@example(raw="k7mqxp2r")
+@example(raw="K7MQ-XP2R")
+@example(raw="K7MQOP2R")
+@example(raw="")
+def test_is_normal_form_agrees_with_normalize_returning_the_input_unchanged(raw: str) -> None:
+    result = mod().is_normal_form(raw)
+    assert type(result) is bool
+    assert result == normalizes_to_itself(raw)
+    assert result == is_canonical(raw)
+
+
+@given(raw=st.text(max_size=40))
+@settings(max_examples=500)
+def test_is_normal_form_never_raises(raw: str) -> None:
+    assert type(mod().is_normal_form(raw)) is bool
+
+
+@given(raw=st.text(max_size=12))
+@settings(max_examples=500)
+def test_format_accepts_exactly_what_is_normal_form_accepts(raw: str) -> None:
+    m = mod()
+    if m.is_normal_form(raw):
+        assert m.format_invite_code(raw) == f"{raw[:4]}-{raw[4:]}"
+    else:
+        with pytest.raises(ValueError):
+            m.format_invite_code(raw)

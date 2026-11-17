@@ -1517,3 +1517,77 @@ def test_with_a_naive_clock_season_detail_with_a_valid_token_is_503_before_404(
         r = naive.get_season(token, target)
         assert r.status_code == 503, (target, r.text)
         assert r.json() == {"error": "unavailable"}
+
+
+# ---------------------------------------------------------------- 7f638c0: 원자성
+
+_FAIL_FN = "retrospect_test_fail_question_insert"
+
+
+class failing_question_inserts:
+    """`questions` 테이블 INSERT마다 예외를 내는 트리거를 잠시 건다(시즌 INSERT는 성공한다)."""
+
+    def __init__(self, engine: Any) -> None:
+        self.engine = engine
+        self.table = engine.sync_engine.dialect.identifier_preparer.quote(QUESTIONS)
+
+    async def __aenter__(self) -> None:
+        async with self.engine.begin() as conn:
+            await conn.execute(
+                text(
+                    f"CREATE OR REPLACE FUNCTION {_FAIL_FN}() RETURNS trigger "
+                    "LANGUAGE plpgsql AS $$ BEGIN "
+                    "RAISE EXCEPTION 'question insert blocked by test'; END $$"
+                )
+            )
+            await conn.execute(
+                text(
+                    f"CREATE TRIGGER {_FAIL_FN} BEFORE INSERT ON {self.table} "
+                    f"FOR EACH ROW EXECUTE FUNCTION {_FAIL_FN}()"
+                )
+            )
+
+    async def __aexit__(self, *exc: object) -> None:
+        async with self.engine.begin() as conn:
+            await conn.execute(text(f"DROP TRIGGER IF EXISTS {_FAIL_FN} ON {self.table}"))
+            await conn.execute(text(f"DROP FUNCTION IF EXISTS {_FAIL_FN}()"))
+
+
+async def test_a_db_error_while_saving_questions_is_503_and_leaves_no_season(
+    api: SeasonApi, auth_db: Any
+) -> None:
+    token, _ = api.login_user()
+    async with failing_question_inserts(auth_db):
+        r = api.create_season(token, season_body(api.clock, questions=["하나", "둘", "셋"]))
+    assert_error(r, 503, "unavailable")
+    assert await season_and_question_counts(auth_db) == (0, 0)
+
+
+async def test_a_failed_question_save_keeps_existing_seasons_and_does_not_count_toward_the_limit(
+    api: SeasonApi, auth_db: Any
+) -> None:
+    token, _ = api.login_user()
+    kept = create_ok(api, token, questions=["원래 질문"])
+    for _ in range(18):
+        create_ok(api, token)
+    before = await season_and_question_counts(auth_db)
+    assert before == (19, 1 + 2 * 18)
+    async with failing_question_inserts(auth_db):
+        for _ in range(3):
+            assert_error(api.create_season(token, season_body(api.clock)), 503, "unavailable")
+    assert await season_and_question_counts(auth_db) == before
+    assert api.get_season(token, kept["id"]).json()["season"] == kept
+    # 실패한 요청은 생성 횟수에 들어가지 않는다: 20번째는 성공, 21번째는 429.
+    create_ok(api, token)
+    assert_429(api.create_season(token, season_body(api.clock)))
+
+
+async def test_creation_works_again_once_question_saves_succeed(
+    api: SeasonApi, auth_db: Any
+) -> None:
+    token, _ = api.login_user()
+    async with failing_question_inserts(auth_db):
+        assert_error(api.create_season(token, season_body(api.clock)), 503, "unavailable")
+    season = create_ok(api, token, questions=["하나", "둘"])
+    assert [q["text"] for q in season["questions"]] == ["하나", "둘"]
+    assert await season_and_question_counts(auth_db) == (1, 2)
