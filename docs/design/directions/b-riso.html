@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방향 B — 리소그래프 진 (시안)</title>
+<!--
+  방향 B "리소그래프 진" 시안. 설명: b-riso.md
+  자체 완결: 외부 글꼴·CDN·이미지 파일 없음. 질감은 인라인 SVG(패턴, feTurbulence)로 만든다.
+  서비스 이름·공개일 화면 이름은 맨 아래 <script>의 NAMES 한 곳에서 바꾼다.
+-->
+<style>
+  /* ── 잉크 판. 한 시안에 잉크 3도(색 잉크 2 + 검정)까지만. ── */
+  :root, [data-inks="pink-blue"] {
+    --ink-a: #FF48B0;   /* 형광 분홍 (면·망점 전용, 글씨 금지) */
+    --ink-b: #0078BF;   /* 파랑 (면 + 큰 글씨, 흰 바탕 대비 4.6:1) */
+    --ink-b-text: #0078BF;
+    --ink-k: #111111;   /* 검정 (본문 글씨) */
+    --paper: #FCFCFA;   /* 흰 종이. 크림·베이지 아님 */
+  }
+  [data-inks="red-blue"] {
+    --ink-a: #F15060;   /* 밝은 빨강 (면·망점 전용) */
+    --ink-b: #3255A4;   /* 미디엄 블루 (흰 바탕 대비 7.1:1) */
+    --ink-b-text: #3255A4;
+    --ink-k: #111111;
+    --paper: #FCFCFA;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #2A2A2A;
+    color: #EDEDED;
+    font-family: "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    padding: 28px 24px 60px;
+  }
+  .sheet-head { max-width: 2100px; margin: 0 auto 22px; display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: end; }
+  .sheet-head h1 { font-size: 22px; font-weight: 900; letter-spacing: -0.02em; }
+  .sheet-head p { font-size: 13px; color: #BDBDBD; }
+  .ink-switch { display: flex; gap: 8px; }
+  .ink-switch button {
+    min-height: 44px; padding: 0 14px; font: 700 13px/1 inherit; font-family: inherit;
+    background: #EDEDED; color: #111; border: 0; cursor: pointer;
+  }
+  .ink-switch button[aria-pressed="true"] { background: #FFE800; }
+
+  .row { display: flex; flex-wrap: wrap; gap: 40px 28px; justify-content: center; }
+  figure { width: 390px; }
+  figcaption { font-size: 13px; font-weight: 700; margin-bottom: 10px; color: #EDEDED; }
+  figcaption b { display: inline-block; background: #EDEDED; color: #111; padding: 2px 6px; margin-right: 6px; }
+
+  /* ── 한 장 지면 ── */
+  .phone {
+    position: relative; width: 390px; height: 844px; overflow: hidden;
+    background: var(--paper); color: var(--ink-k);
+    isolation: isolate;
+  }
+  /* 종이 입자: 리소 종이의 고르지 않은 면. 화면 전체를 한 번 덮는다 */
+  .phone::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 50;
+    mix-blend-mode: multiply; opacity: .32;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' seed='7'/><feColorMatrix values='0 0 0 0 0.45  0 0 0 0 0.45  0 0 0 0 0.45  0 0 0 -1.6 1.05'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  }
+
+  .pad { padding: 0 22px; }
+
+  /* 머리줄: 진의 판권 줄처럼 */
+  .mast {
+    display: flex; justify-content: space-between; align-items: center;
+    height: 56px; padding: 0 22px; font-size: 12px; font-weight: 700; letter-spacing: .02em;
+    border-bottom: 5px solid var(--ink-b);
+  }
+  .mast .brand { font-weight: 900; font-size: 15px; letter-spacing: -0.01em; }
+  .mast a, .mast button {
+    color: var(--ink-k); text-decoration: none; font: inherit; background: none; border: 0;
+    min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; cursor: pointer;
+  }
+  .mast .tag-link { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+
+  /* 두꺼운 그로테스크 제목 + 판 어긋남(분홍 판이 2–3px 비켜 찍힘) */
+  .display {
+    font-family: "Black Han Sans", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+    font-weight: 900; letter-spacing: -0.035em; line-height: .98;
+    color: var(--ink-b-text); position: relative; white-space: pre-line;
+  }
+  .display::after {
+    content: attr(data-t); position: absolute; left: 3px; top: -2px; width: 100%;
+    color: var(--ink-a); mix-blend-mode: multiply; white-space: pre-line; pointer-events: none;
+  }
+  .display.k { color: var(--ink-k); }
+  .display.k::after { left: -2px; top: 2px; }
+
+  .meta { font-size: 13px; font-weight: 700; line-height: 1.5; }
+  .body { font-size: 16px; line-height: 1.6; }
+
+  /* 버튼: 파랑 면 위에 분홍 판이 비켜 겹쳐 보라로 찍힌다. 둥근 모서리·그림자 없음 */
+  .btn {
+    position: relative; display: flex; align-items: center; justify-content: space-between;
+    width: 100%; min-height: 64px; padding: 0 20px; border: 0; border-radius: 0; cursor: pointer;
+    background: var(--ink-b); color: #FFFFFF;
+    font-family: "Black Han Sans", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+    font-weight: 900; font-size: 22px; letter-spacing: -0.02em; text-align: left;
+    isolation: isolate;
+  }
+  .btn::before {
+    content: ""; position: absolute; inset: 0; transform: translate(-4px, 3px);
+    background: var(--ink-a); mix-blend-mode: multiply; z-index: -1; pointer-events: none;
+  }
+  .btn span { position: relative; z-index: 1; }
+  .btn .arrow { font-size: 26px; }
+  .btn-2 {
+    display: inline-flex; align-items: center; min-height: 48px; padding: 0 2px;
+    background: none; border: 0; color: var(--ink-k); cursor: pointer; font-family: inherit;
+    font-size: 16px; font-weight: 900; text-decoration: underline; text-decoration-color: var(--ink-a);
+    text-decoration-thickness: 6px; text-underline-offset: -1px; text-decoration-skip-ink: none;
+  }
+
+  /* 분홍 면 띠: 글씨는 검정만 */
+  .band { background: var(--ink-a); color: var(--ink-k); }
+  .stamp-k { display: inline-block; padding: 4px 8px; font-size: 13px; font-weight: 900; background: var(--ink-k); color: var(--paper); }
+
+  svg { display: block; overflow: visible; }
+  .mul { mix-blend-mode: multiply; }
+
+  /* ── 1 초대 랜딩 ── */
+  .s1 .hero { position: relative; height: 440px; }
+  .s1 .hero .display { position: absolute; left: 22px; top: 26px; font-size: 76px; z-index: 2; }
+  .s1 .hero .tree { position: absolute; right: -30px; top: 104px; width: 280px; z-index: 1; }
+  .s1 .datemark {
+    position: absolute; left: 22px; top: 292px; z-index: 3; width: 210px; white-space: nowrap; transform: rotate(-4deg);
+  }
+  .s1 .from { padding: 0 22px; margin-top: 4px; }
+  .s1 .cta { position: absolute; left: 22px; right: 22px; bottom: 34px; }
+  .s1 .cta .meta { margin-top: 10px; }
+
+  /* ── 2 답 쓰기 ── */
+  .s2 .qhead { display: flex; justify-content: space-between; align-items: center; padding: 18px 22px 0; }
+  .s2 .slip { position: relative; margin: 14px 0 0; padding: 26px 22px 30px; }
+  .s2 .slip svg.bg { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -1; }
+  .s2 .q { font-size: 50px; }
+  .s2 .hint { margin-top: 14px; font-size: 15px; font-weight: 700; }
+  .s2 .write { margin: 22px 22px 0; }
+  .s2 label { display: block; white-space: nowrap; font-size: 13px; font-weight: 900; margin-bottom: 6px; }
+  .s2 .lines {
+    position: relative; z-index: 1; display: block;
+    width: 100%; min-height: 147px; border: 0; resize: none; outline: none; background: transparent;
+    font: 900 26px/49px "Noto Sans KR", "Noto Sans CJK KR", sans-serif; color: var(--ink-b-text);
+    padding: 0; letter-spacing: -0.02em;
+  }
+  .s2 .ruled { position: relative; }
+  .s2 .ruled i { position: absolute; left: 0; right: 0; height: 3px; background: var(--ink-b); }
+  .s2 .nick { display: flex; align-items: center; gap: 10px; margin-top: 18px; }
+  .s2 .nick input {
+    flex: 1; min-height: 48px; border: 0; border-bottom: 4px solid var(--ink-k); background: transparent;
+    font: 900 20px "Noto Sans KR", "Noto Sans CJK KR", sans-serif; color: var(--ink-k); outline: none; border-radius: 0;
+  }
+  .s2 .actions { position: absolute; left: 22px; right: 22px; bottom: 30px; }
+  .s2 .actions .under { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+  /* ── 3 트리 공개 전 ── */
+  .s3 .top { position: relative; padding: 20px 22px 0; }
+  .s3 .top .display { font-size: 56px; }
+  .s3 .tree { width: 330px; margin: -6px auto 0; }
+  .s3 .count { padding: 0 22px; margin-top: 8px; font-size: 20px; font-weight: 900; letter-spacing: -0.02em; }
+  .s3 .who { padding: 10px 22px 0; }
+  .s3 .who .names { font-size: 17px; font-weight: 700; line-height: 1.55; }
+  .s3 .who .names i { font-style: normal; background: var(--ink-a); padding: 0 4px; font-weight: 900; }
+  .s3 .actions { position: absolute; left: 22px; right: 22px; bottom: 26px; }
+
+  /* ── 4 공개일 한 통 ── */
+  .s4 .top { position: relative; height: 318px; }
+  .s4 .top svg.field { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .s4 .top .display { position: absolute; left: 22px; top: 82px; font-size: 80px; color: var(--ink-k); }
+  .s4 .top .date { position: absolute; right: 22px; top: 24px; }
+  .s4 .letter { position: relative; padding: 28px 22px 0; background: var(--paper); }
+  .s4 .letter::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 10px; background: var(--ink-k); }
+  .s4 .letter .qq { font-size: 15px; font-weight: 900; margin-top: 8px; line-height: 1.45; }
+  .s4 .letter .ans { font-size: 60px; margin-top: 18px; }
+  .s4 .letter .by { margin-top: 22px; font-size: 20px; font-weight: 900; text-align: right; }
+  .s4 .actions { position: absolute; left: 22px; right: 22px; bottom: 30px; }
+
+  /* ── 5 내 회고 한 장 ── */
+  .s5 .poster {
+    position: relative; width: 346px; height: 432px; margin: 16px auto 0; overflow: hidden;
+    background: var(--paper); outline: 3px solid var(--ink-k); isolation: isolate;
+  }
+  .s5 .poster svg.art { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; }
+  .s5 .poster .p-in { position: absolute; inset: 0; padding: 16px 16px; z-index: 1; display: flex; flex-direction: column; }
+  .s5 .poster .p-top { display: flex; justify-content: space-between; font-size: 11px; font-weight: 900; }
+  .s5 .poster .p-title { font-size: 58px; margin-top: 10px; }
+  .s5 .poster dl { margin-top: auto; }
+  .s5 .poster dt { display: table; background: var(--paper); padding-right: 4px; font-size: 11px; font-weight: 900; margin-top: 8px; }
+  .s5 .poster dd { display: table; background: var(--paper); padding: 0 4px 1px 0; font-size: 22px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.15; color: var(--ink-k); }
+  .s5 .poster dd.blue { color: var(--ink-b-text); }
+  .s5 .poster .p-foot { display: flex; justify-content: space-between; margin-top: 12px; padding-top: 6px; border-top: 4px solid var(--ink-k); font-size: 11px; font-weight: 900; }
+  .s5 .chips { display: flex; gap: 10px; padding: 14px 22px 0; }
+  .s5 .chips button {
+    min-height: 44px; padding: 0 12px; background: none; border: 3px solid var(--ink-k); border-radius: 0;
+    font: 900 15px "Noto Sans KR", "Noto Sans CJK KR", sans-serif; color: var(--ink-k); cursor: pointer;
+  }
+  .s5 .actions { padding: 0 22px; margin-top: 22px; }
+  .s5 .actions .meta { margin-top: 4px; }
+</style>
+</head>
+<body data-inks="pink-blue">
+
+<!-- 공용 판: 망점 패턴, 잉크 입자 필터, 트리 몸통. 화면마다 다시 쓴다 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <!-- 망점(하프톤). 각도를 판마다 다르게: 분홍 15°, 파랑 75° -->
+    <pattern id="dotA" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)">
+      <circle cx="3.5" cy="3.5" r="2.3" style="fill:var(--ink-a)"/>
+    </pattern>
+    <pattern id="dotAs" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(15)">
+      <circle cx="3.5" cy="3.5" r="1.3" style="fill:var(--ink-a)"/>
+    </pattern>
+    <pattern id="dotB" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(75)">
+      <circle cx="3" cy="3" r="1.9" style="fill:var(--ink-b)"/>
+    </pattern>
+    <pattern id="dotBs" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(75)">
+      <circle cx="3" cy="3" r="1.1" style="fill:var(--ink-b)"/>
+    </pattern>
+    <pattern id="dotK" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <circle cx="2.5" cy="2.5" r="1.2" style="fill:var(--ink-k)"/>
+    </pattern>
+    <!-- 잉크 입자: 단색 면에 잉크가 덜 묻은 점이 생기고 가장자리가 거칠다 -->
+    <filter id="ink" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="1.1" numOctaves="1" seed="3" result="speck"/>
+      <feColorMatrix in="speck" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -9 5.2" result="holes"/>
+      <feComposite in="SourceGraphic" in2="holes" operator="in" result="speckled"/>
+      <feTurbulence type="turbulence" baseFrequency="0.05" numOctaves="2" seed="9" result="wob"/>
+      <feDisplacementMap in="speckled" in2="wob" scale="3.5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="rough" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="turbulence" baseFrequency="0.06" numOctaves="2" seed="4" result="w"/>
+      <feDisplacementMap in="SourceGraphic" in2="w" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+
+    <!-- 트리 몸통: 분홍 판(입자) + 파랑 망점 그늘(곱하기) + 비켜 찍힌 파랑 윤곽 -->
+    <symbol id="treeBody" viewBox="0 0 300 340">
+      <g filter="url(#ink)">
+        <polygon points="150,22 219,116 82,121" style="fill:var(--ink-a)"/>
+        <polygon points="151,74 252,207 50,212" style="fill:var(--ink-a)"/>
+        <polygon points="149,142 284,300 18,305" style="fill:var(--ink-a)"/>
+      </g>
+      <g class="mul" style="mix-blend-mode:multiply">
+        <polygon points="150,22 219,116 158,119" fill="url(#dotB)"/>
+        <polygon points="151,74 252,207 160,210" fill="url(#dotB)"/>
+        <polygon points="149,142 284,300 160,303" fill="url(#dotB)"/>
+        <rect x="134" y="298" width="34" height="38" style="fill:var(--ink-b)" filter="url(#ink)"/>
+      </g>
+      <g transform="translate(3,-2)" filter="url(#rough)" style="mix-blend-mode:multiply">
+        <polygon points="150,22 219,116 82,121" fill="none" style="stroke:var(--ink-b)" stroke-width="3"/>
+        <polygon points="151,74 252,207 50,212" fill="none" style="stroke:var(--ink-b)" stroke-width="3"/>
+        <polygon points="149,142 284,300 18,305" fill="none" style="stroke:var(--ink-b)" stroke-width="3"/>
+      </g>
+      <!-- 별: 파랑 면 + 분홍 판 어긋남 -->
+      <polygon points="150,-6 157,10 175,11 161,22 166,39 150,29 134,39 139,22 125,11 143,10" style="fill:var(--ink-b)" filter="url(#ink)"/>
+      <polygon transform="translate(-3,2)" points="150,-6 157,10 175,11 161,22 166,39 150,29 134,39 139,22 125,11 143,10" style="fill:var(--ink-a);mix-blend-mode:multiply"/>
+    </symbol>
+
+    <!-- 접힌 쪽지(공개 전 답 카드). 본문 자리 없음. 닫힌 모양만 -->
+    <symbol id="slip" viewBox="0 0 26 34">
+      <line x1="13" y1="0" x2="13" y2="6" style="stroke:var(--ink-k)" stroke-width="1.6"/>
+      <polygon points="2,6 24,6 24,32 2,32" style="fill:var(--ink-b)" filter="url(#ink)"/>
+      <polyline points="2,6 13,17 24,6" fill="none" style="stroke:var(--paper)" stroke-width="2"/>
+    </symbol>
+    <symbol id="slipMine" viewBox="0 0 26 34">
+      <line x1="13" y1="0" x2="13" y2="6" style="stroke:var(--ink-k)" stroke-width="1.6"/>
+      <polygon points="2,6 24,6 24,32 2,32" style="fill:var(--paper);stroke:var(--ink-k)" stroke-width="2.4"/>
+      <text x="13" y="27" text-anchor="middle" font-size="12" font-weight="900" style="fill:var(--ink-k)" font-family="Noto Sans KR, Noto Sans CJK KR, sans-serif">나</text>
+    </symbol>
+  </defs>
+</svg>
+
+<header class="sheet-head">
+  <div>
+    <h1>방향 B — 리소그래프 진</h1>
+    <p>390×844 · 잉크 3도(색 잉크 2 + 검정) · 카드·그림자·그라데이션 없음 · 설명은 b-riso.md</p>
+  </div>
+  <div class="ink-switch" role="group" aria-label="잉크 조합 고르기">
+    <button type="button" data-set="pink-blue" aria-pressed="true">1안 형광 분홍 + 파랑</button>
+    <button type="button" data-set="red-blue" aria-pressed="false">2안 밝은 빨강 + 미디엄 블루</button>
+  </div>
+</header>
+
+<main class="row">
+
+  <!-- ───────── 1. 초대 랜딩 ───────── -->
+  <figure>
+    <figcaption><b>1</b>초대 랜딩 — 처음 온 사람, 공개 전</figcaption>
+    <section class="phone s1" aria-label="초대 랜딩">
+      <div class="mast">
+        <span class="brand" data-name="brand"></span>
+        <span>제1호 · 크리스마스 시즌</span>
+      </div>
+      <div class="hero">
+        <h2 class="display" data-t="올해를&#10;트리에&#10;걸어요">올해를
+트리에
+걸어요</h2>
+        <svg class="tree" viewBox="0 0 300 340" role="img" aria-label="크리스마스 트리. 답 12개가 걸려 있어요.">
+          <use href="#treeBody"/>
+          <use href="#slip" x="120" y="70" width="22" height="29"/>
+          <use href="#slip" x="168" y="128" width="22" height="29"/>
+          <use href="#slip" x="96" y="160" width="22" height="29"/>
+          <use href="#slip" x="200" y="196" width="22" height="29"/>
+          <use href="#slip" x="58" y="236" width="22" height="29"/>
+          <use href="#slip" x="132" y="214" width="22" height="29"/>
+          <use href="#slip" x="232" y="262" width="22" height="29"/>
+          <use href="#slip" x="176" y="250" width="22" height="29"/>
+        </svg>
+        <div class="datemark">
+          <span class="stamp-k">12.25</span>
+          <p class="display k" style="font-size:30px;margin-top:6px" data-t="8밤 자면&#10;도착하는 날">8밤 자면
+<span data-name="reveal"></span></p>
+        </div>
+      </div>
+      <div class="from">
+        <p class="body"><b>솔방울</b>님이 초대했어요. 질문 한 장에 답을 적어 트리에 걸면, 12월 25일에 다 같이 열어요.</p>
+        <p class="meta" style="margin-top:8px">답 12개가 걸려 있어요</p>
+      </div>
+      <div class="cta">
+        <button class="btn" type="button"><span>질문 한 장 뽑기</span><span class="arrow" aria-hidden="true">→</span></button>
+        <p class="meta">가입 없이 바로 써요. 닉네임만 보여요.</p>
+      </div>
+    </section>
+  </figure>
+
+  <!-- ───────── 2. 답 쓰기 ───────── -->
+  <figure>
+    <figcaption><b>2</b>답 쓰기 — 질문 + 쓰기 칸 + 트리에 걸기</figcaption>
+    <section class="phone s2" aria-label="답 쓰기">
+      <div class="mast">
+        <a href="#" class="tag-link">← 트리로</a>
+        <span class="brand" data-name="brand"></span>
+      </div>
+      <div class="qhead">
+        <span class="stamp-k">지난날</span>
+        <span class="meta">12월 25일까지는 나만 읽어요</span>
+      </div>
+      <div class="slip">
+        <svg class="bg" viewBox="0 0 390 230" preserveAspectRatio="none" aria-hidden="true">
+          <!-- 찢어 붙인 분홍 망점 종이 -->
+          <polygon points="0,10 60,4 130,12 210,2 300,10 390,4 390,222 320,228 240,218 150,228 70,220 0,228" fill="url(#dotAs)"/>
+          <rect x="0" y="0" width="12" height="230" style="fill:var(--ink-a)" filter="url(#ink)"/>
+        </svg>
+        <h2 class="display k q" data-t="올해 나에게&#10;주는 상은?">올해 나에게
+주는 상은?</h2>
+        <p class="hint">낮잠 장인상은 어때요?</p>
+      </div>
+      <div class="write">
+        <label for="ans2">내 답</label>
+        <div class="ruled">
+          <i style="top:46px"></i><i style="top:95px"></i><i style="top:144px"></i>
+          <textarea id="ans2" class="lines" rows="3">동네 빵집 단골상</textarea>
+        </div>
+        <div class="nick">
+          <label for="nick2" style="margin:0">닉네임</label>
+          <input id="nick2" value="귤" maxlength="20">
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button"><span>트리에 걸기</span><span class="arrow" aria-hidden="true">↑</span></button>
+        <div class="under">
+          <button class="btn-2" type="button">다른 질문 뽑기</button>
+          <span class="meta">한 단어여도 좋아요</span>
+        </div>
+      </div>
+    </section>
+  </figure>
+
+  <!-- ───────── 3. 트리 공개 전 ───────── -->
+  <figure>
+    <figcaption><b>3</b>트리 — 공개 전 (개수 한 줄, 닉네임만)</figcaption>
+    <section class="phone s3" aria-label="트리 공개 전">
+      <div class="mast">
+        <span class="brand" data-name="brand"></span>
+        <a href="#" class="tag-link" aria-label="초대 링크 공유">초대하기</a>
+      </div>
+      <div class="top">
+        <h2 class="display" data-t="8밤 자면&#10;도착하는 날">8밤 자면
+<span data-name="reveal"></span></h2>
+      </div>
+      <svg class="tree" viewBox="0 0 300 340" role="img" aria-label="크리스마스 트리. 답 12개가 걸려 있어요.">
+        <use href="#treeBody"/>
+        <!-- 공개 전: 접힌 쪽지만. 본문·가짜 글씨 줄 없음 -->
+        <use href="#slip" x="124" y="62" width="22" height="29"/>
+        <use href="#slip" x="164" y="96" width="22" height="29"/>
+        <use href="#slip" x="98" y="132" width="22" height="29"/>
+        <use href="#slipMine" x="176" y="150" width="24" height="31"/>
+        <use href="#slip" x="132" y="180" width="22" height="29"/>
+        <use href="#slip" x="70" y="186" width="22" height="29"/>
+        <use href="#slip" x="214" y="214" width="22" height="29"/>
+        <use href="#slip" x="40" y="252" width="22" height="29"/>
+        <use href="#slip" x="104" y="240" width="22" height="29"/>
+        <use href="#slipMine" x="164" y="244" width="24" height="31"/>
+        <use href="#slip" x="236" y="266" width="22" height="29"/>
+        <use href="#slip" x="140" y="132" width="22" height="29"/>
+      </svg>
+      <p class="count">답 12개가 걸려 있어요</p>
+      <div class="who">
+        <p class="meta">함께 건 사람</p>
+        <p class="names">귤 / 눈사람 / 붕어빵 / 솔방울 / 요요 / <i>나</i></p>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button"><span>질문 한 장 뽑기</span><span class="arrow" aria-hidden="true">→</span></button>
+        <div style="margin-top:6px"><button class="btn-2" type="button">내 회고 한 장</button></div>
+      </div>
+    </section>
+  </figure>
+
+  <!-- ───────── 4. 공개일 한 통 ───────── -->
+  <figure>
+    <figcaption><b>4</b>도착하는 날 — 한 통 열기 (공개 후)</figcaption>
+    <section class="phone s4" aria-label="공개일 한 통 열기">
+      <div class="mast">
+        <a href="#" class="tag-link">← 트리로</a>
+        <span class="brand" data-name="brand"></span>
+      </div>
+      <div class="top">
+        <svg class="field" viewBox="0 0 390 300" preserveAspectRatio="none" aria-hidden="true">
+          <!-- 분홍 굵은 망점 면 + 파랑 고운 망점이 비켜 겹친 띠 -->
+          <rect x="0" y="0" width="390" height="300" fill="url(#dotA)"/>
+          <rect x="0" y="0" width="390" height="300" fill="url(#dotA)" transform="translate(3,3)" opacity=".7"/>
+          <polygon points="0,180 390,120 390,170 0,232" fill="url(#dotBs)" style="mix-blend-mode:multiply"/>
+        </svg>
+        <div class="date"><span class="stamp-k">2026.12.25 열림</span></div>
+        <h2 class="display k" data-t="도착하는&#10;날"><span data-name="reveal-br"></span></h2>
+      </div>
+      <article class="letter">
+        <p class="meta">지난날 · 귤님이 보냈어요</p>
+        <p class="qq">올해 나를 신나게 한 작은 물건이나 장소는?</p>
+        <p class="display ans" data-t="을지로 골목&#10;작은 인쇄소">을지로 골목
+작은 인쇄소</p>
+        <p class="by">— 귤</p>
+      </article>
+      <div class="actions">
+        <button class="btn" type="button"><span>다음 한 통</span><span class="arrow" aria-hidden="true">→</span></button>
+        <div style="margin-top:6px"><button class="btn-2" type="button">트리로</button></div>
+      </div>
+    </section>
+  </figure>
+
+  <!-- ───────── 5. 내 회고 한 장 ───────── -->
+  <figure>
+    <figcaption><b>5</b>내 회고 한 장 — 공유 이미지, 내 답만</figcaption>
+    <section class="phone s5" aria-label="내 회고 한 장">
+      <div class="mast">
+        <button type="button" class="tag-link">닫기</button>
+        <span>내 회고 한 장</span>
+      </div>
+      <div class="poster" role="img" aria-label="귤의 크리스마스 회고 2026. 내 답 넷.">
+        <svg class="art" viewBox="0 0 346 432" aria-hidden="true">
+          <!-- 큰 파랑 망점 원(장식 방울) + 분홍 별, 판 어긋남 -->
+          <circle cx="252" cy="176" r="124" fill="url(#dotB)"/>
+          <polygon points="252,70 276,140 350,142 292,186 314,258 252,214 190,258 212,186 154,142 228,140" style="fill:var(--ink-a);mix-blend-mode:multiply" filter="url(#ink)"/>
+          <circle cx="255" cy="173" r="124" fill="none" style="stroke:var(--ink-b);mix-blend-mode:multiply" stroke-width="4" filter="url(#rough)"/>
+          <rect x="0" y="262" width="346" height="170" fill="url(#dotAs)" style="mix-blend-mode:multiply"/>
+        </svg>
+        <div class="p-in">
+          <div class="p-top"><span>크리스마스 시즌 · 2026</span><span>12월 25일에 열려요</span></div>
+          <p class="display k p-title" data-t="귤의&#10;회고">귤의
+회고</p>
+          <dl>
+            <dt>올해의 나에게 붙인 이름</dt><dd class="blue">느긋한 탐험가</dd>
+            <dt>올해 나에게 주는 상</dt><dd>동네 빵집 단골상</dd>
+            <dt>신나게 한 작은 물건</dt><dd class="blue">중고 필름 카메라</dd>
+            <dt>내년 크리스마스엔</dt><dd>부산 시장에서 어묵</dd>
+          </dl>
+          <div class="p-foot"><span data-name="brand"></span><span>내 답만 담았어요</span></div>
+        </div>
+      </div>
+      <div class="chips">
+        <button type="button">답 고르기</button>
+        <button type="button">잉크 바꾸기</button>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button"><span>이미지로 저장</span><span class="arrow" aria-hidden="true">↓</span></button>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+          <button class="btn-2" type="button">공유하기</button>
+          <span class="meta">다른 사람의 답은 들어가지 않아요</span>
+        </div>
+      </div>
+    </section>
+  </figure>
+
+</main>
+
+<script>
+  // 이름은 여기 한 곳에서 바꾼다.
+  const NAMES = {
+    brand: "Retrospect(가칭)",
+    reveal: "도착하는 날",          // 공개일 화면 이름(임시)
+  };
+  NAMES["reveal-br"] = NAMES.reveal.replace(" ", "\n");
+
+  document.querySelectorAll("[data-name]").forEach(el => {
+    el.textContent = NAMES[el.dataset.name];
+  });
+  // 판 어긋남 층(data-t)도 같은 이름을 따라가게 한다
+  document.querySelectorAll(".display[data-t]").forEach(el => {
+    el.dataset.t = el.textContent;
+  });
+
+  // 잉크 조합 1안/2안 전환
+  document.querySelectorAll(".ink-switch button").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.body.dataset.inks = btn.dataset.set;
+      document.querySelectorAll(".ink-switch button").forEach(b =>
+        b.setAttribute("aria-pressed", String(b === btn)));
+    });
+  });
+</script>
+</body>
+</html>
