@@ -216,7 +216,12 @@ button{font-family:inherit;cursor:pointer}
 .bundle .seal svg{width:26px;height:26px}
 .bundle .me{position:absolute;right:-6px;top:-4px;font:13px/1 var(--f-pixel);padding:3px 5px 2px;border-radius:5px;border:1.5px solid #141414;background:#F5C842;color:#141414}
 
-/* 아지트 요약 */
+/* 아지트 요약: a4-home #19 방 그림 */
+.phone>.scene.azroom{margin:0;flex:none;height:400px;position:relative;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);overflow:hidden}
+.scene svg.room{width:390px;height:400px}
+.winhint{position:absolute;right:10px;top:6px;display:flex;align-items:center;gap:6px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:20px;padding:3px 12px 3px 10px;font:700 13px/1.4 var(--f-body);box-shadow:0 3px 0 var(--ink);pointer-events:none}
+.winhint::after{content:"";position:absolute;left:58px;bottom:-9px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.scard{min-height:64px}
 .azscene{flex:none;height:280px;position:relative;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);overflow:hidden}
 .azscene svg{width:390px;height:280px}
 .ktag{position:absolute;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px 0 var(--ink);padding:3px 10px 4px;font:700 14px/1.35 var(--f-body);pointer-events:none}
@@ -225,7 +230,7 @@ button{font-family:inherit;cursor:pointer}
 .scard .tx{flex:1;min-width:0;line-height:1.4}
 .scard b{display:block;font-size:16px}
 .scard .meta{color:var(--meta)}
-.rule{margin-top:12px;font-size:14px;color:var(--on-bg-sub);line-height:1.5}
+.rule{margin-top:8px;font-size:14px;color:var(--on-bg-sub);line-height:1.5}
 @media (prefers-reduced-motion:reduce){.orn.press{transform:none}}
 </style>
 </head>
@@ -430,13 +435,13 @@ button{font-family:inherit;cursor:pointer}
 
 <section class="shot">
 <h2>⑨ 아지트 요약 — 기념품 + 진행 중 카드</h2>
-<p class="memo">아지트 방에는 시즌 오브제를 놓지 않는다. 지난 시즌은 기념품(오브제 × 해마다 하나)으로만, 진행 중 시즌은 카드로만. a4-home #19와 같은 규칙을 한 장으로 줄였다(꾸미기·다이어리·한마디 타일은 a4-home 그대로라 뺐다).</p>
+<p class="memo">아지트 방에는 시즌 오브제를 놓지 않는다. 지난 시즌은 기념품(오브제 × 해마다 하나)으로만, 진행 중 시즌은 카드로만. a4-home #19와 같은 규칙을 한 장으로 줄였다방 그림은 a4-home #19의 아이소메트릭 방 그대로(꾸미기·다이어리·한마디 타일은 a4-home 그대로라 뺐다).</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
- <div class="top"><span class="htitle" style="padding-left:12px">솔방울의 아지트</span></div>
- <div class="azscene"><svg data-az role="img" aria-label="아지트 방. 바닥에 2025 트리 기념품과 화분 기념품, 선반에 생일 케이크 기념품, 방석에 앉은 아바타"></svg>
-  <span class="ktag" style="left:16px;top:12px">기념품만 놓여요</span></div>
- <div class="body" style="padding-top:14px">
+ <div class="top"><span class="htitle" style="padding-left:12px">털실의 아지트</span></div>
+ <div class="scene azroom"><svg class="room" data-room="1" data-keep="tree,cake,pot" role="group" aria-label="털실의 아지트 방. 크리스마스 트리, 생일 케이크, 봄 화분 기념품과 방석에 앉은 아바타, 밤하늘이 보이는 창문이 있다. 시즌 오브제는 놓이지 않는다."></svg>
+  <span class="winhint" aria-hidden="true">창문을 누르면 하늘로 ↗</span><span class="ktag" style="left:12px;top:8px">기념품만 놓여요</span></div>
+ <div class="body" style="padding-top:8px">
   <span class="label">진행 중</span>
   <a class="scard" href="#"><span class="ico" style="background:#E5F0E8"><svg data-spr="treeS" data-px="2" aria-hidden="true"></svg></span><span class="tx"><b>솔방울네 크리스마스 트리</b><span class="meta">12월 25일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
   <a class="scard" href="#"><span class="ico" style="background:#DDEEFA"><svg data-spr="bottle" data-px="3" aria-hidden="true"></svg></span><span class="tx"><b>바닷가 병편지</b><span class="meta">8월 15일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
@@ -491,7 +496,7 @@ var HC=["#D7263D","#2F6FB5","#F5C842","#2E7D4A","#8E5BB5","#FF8A1F","#F7B6C8","#
     BG=["#FFE7A8","#A9CBF0","#F7B6C8","#9ED9A8","#FFFDF6","#E8DDF6","#FFD7A8","#D9EBC4","#F1EEE4","#FFC9B0"];
 function pal(n){if(HAND[n])return HAND[n];var i=ALL.indexOf(n);var H=HC[(i*3)%HC.length];
  return {H:H,h:HC[(i*7+4)%HC.length],j:H,F:FC[(i*5)%FC.length],O:HC[(i*3+2)%HC.length],bg:BG[(i*7)%BG.length]};}
-var ME="솔방울";
+var ME="털실";
 function byKo(a,b){return a.localeCompare(b,"ko");}
 /* 들어온 순서(자리 순서). 화면 목록은 언제나 가나다순 */
 var SETS={
@@ -684,39 +689,13 @@ document.querySelectorAll("[data-bundles]").forEach(function(w){
 
 /* ===== 아지트 요약 그림 (a4-home 도트를 줄여 씀) ===== */
 var SPR={
- treeK:["..........Y..........",".........YYY.........","..........Y..........",".........GGG.........","........GRGGG........",".......GGGGGGG.......","........GGGGG........",".......GGGUGGG.......","......GGGGGGGGG......",".....GGGGGGGRGG......","......GGGGGGG........","......GGGGGGGGG......",".....GGYGGGGGGGG.....","....GGGGGGGGGUGGG....","...GGGGGGGGGGGGGGG...",".....GGGGGGGGGGG.....","....GGGRGGGGGGGGG....","...GGGGGGGGGGGGGYGG..","..GGGGGGGGGGGGGGGGG..",".GGGGGUGGGGGGGGGGGGG.","GGGGGGGGGGGGGGGGGGGGG",".........BBB.........",".........BBB.........",".......RRRRRRR.......",".......rrrrrrr......."],
  treeS:["...Y...","..GGG..",".GGRGG.","..GGG..",".GGGGG.","GGUGGGG",".GGGGG.","GGGGGRG","...B..."],
- cake:["...Y..Y..Y...","...R..U..G...","..KKKKKKKKK..",".KWWPWWPWWPK.",".KPPPPPPPPPK.",".KWWWWWWWWWK.",".KccccccccccK",".KWWPWWPWWPK.","KKKKKKKKKKKKK"],
- pot:["..P.....P....",".PYP...PYP...","..P..G..P....","..G.GGG.G....","...GG.GG.....","....GGG......","..KKKKKKKKK..","..KOOOOOOOK..","...KOOOOOK...","...KBBBBBK...","....KKKKK...."],
  bottle:["...KK...","...BB...","..KLLK..",".KLLLLK.",".KLWWLK.",".KLWRLK.",".KLLLLK.",".KLLLLK.",".KKKKKK."]
 };
 function drawSpr(g,map,p,ox,oy){for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c==="."||!PAL[c])continue;
  g.appendChild(el("rect",{x:ox+x*p,y:oy+y*p,width:p,height:p,fill:PAL[c]}));}}
 document.querySelectorAll("svg[data-spr]").forEach(function(s){var m=SPR[s.dataset.spr],p=+s.dataset.px||2;
  s.setAttribute("viewBox","0 0 "+(m[0].length*p)+" "+(m.length*p));s.setAttribute("width",m[0].length*p);s.setAttribute("height",m.length*p);s.setAttribute("shape-rendering","crispEdges");drawSpr(s,m,p,0,0);});
-document.querySelectorAll("svg[data-az]").forEach(function(s){
- s.setAttribute("viewBox","0 0 390 280");s.setAttribute("shape-rendering","crispEdges");
- s.appendChild(el("rect",{x:0,y:0,width:390,height:190,fill:"#F6E3A6"}));
- for(var x=0;x<390;x+=26)s.appendChild(el("rect",{x:x,y:0,width:2,height:120,fill:"#EBD38E"}));
- s.appendChild(el("rect",{x:0,y:120,width:390,height:70,fill:"#2E6B4A"}));
- for(var x=8;x<390;x+=22)s.appendChild(el("rect",{x:x,y:126,width:2,height:58,fill:"#245A3D"}));
- s.appendChild(el("rect",{x:0,y:118,width:390,height:4,fill:"#1C4A31"}));
- s.appendChild(el("rect",{x:0,y:190,width:390,height:90,fill:"#B07A4A"}));
- for(var y=200;y<280;y+=14)s.appendChild(el("rect",{x:0,y:y,width:390,height:2,fill:"#8C5A35"}));
- s.appendChild(el("rect",{x:0,y:188,width:390,height:4,fill:"#5E3A1C"}));
- /* 러그 */
- s.appendChild(el("rect",{x:120,y:226,width:170,height:40,fill:"#D7263D"}));
- for(var x=124;x<290;x+=12)s.appendChild(el("rect",{x:x,y:226,width:4,height:40,fill:"#F2E3C6",opacity:".55"}));
- /* 선반 + 케이크 기념품 */
- s.appendChild(el("rect",{x:236,y:96,width:120,height:8,fill:"#6B4126"}));s.appendChild(el("rect",{x:236,y:104,width:120,height:3,fill:"#4A2C1A"}));
- drawSpr(s,SPR.cake,3,257,69);
- /* 트리 기념품, 화분 기념품 */
- s.appendChild(el("ellipse",{cx:80,cy:262,rx:40,ry:7,fill:"rgba(70,34,120,.3)"}));drawSpr(s,SPR.treeK,4,38,164);
- s.appendChild(el("ellipse",{cx:330,cy:246,rx:22,ry:5,fill:"rgba(70,34,120,.3)"}));drawSpr(s,SPR.pot,4,306,202);
- /* 방석 + 아바타 */
- s.appendChild(el("ellipse",{cx:205,cy:254,rx:34,ry:9,fill:"#F5C842",stroke:"#2B1A3A","stroke-width":2}));
- var g=el("g",{transform:"translate(181,198)"});svgArt(g,outline(AV),4,pal(ME));s.appendChild(g);});
-
 /* 아이콘 */
 document.querySelectorAll("svg[data-ico]").forEach(function(s){var m=ICO[s.dataset.ico];
  s.setAttribute("viewBox","-1 -1 "+(m[0].length+2)+" "+(m.length+2));s.setAttribute("shape-rendering","crispEdges");
@@ -727,6 +706,237 @@ document.querySelectorAll("svg[data-ico]").forEach(function(s){var m=ICO[s.datas
 document.querySelectorAll(".themebar button").forEach(function(b){b.addEventListener("click",function(){
  var t=b.dataset.theme;document.querySelectorAll(".phone").forEach(function(p){p.classList.remove("theme-fir","theme-night");p.classList.add(t);});
  document.querySelectorAll(".themebar button").forEach(function(o){o.setAttribute("aria-pressed",String(o===b));});});});
+})();
+</script>
+<script>
+/* a4-home.html #19 아지트 방 그림을 그대로 옮김 (자체 도트) */
+(function(){
+"use strict";
+const NS="http://www.w3.org/2000/svg";
+function el(n,a){const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);return e;}
+/* ===== 픽셀 그림 (자체 도트. 실존 캐릭터·다른 서비스 그림 아님) ===== */
+const PAL={K:"#141414",k:"#2B1A3A",W:"#FFFFFF",w:"#FFF3D6",R:"#D7263D",r:"#9E1B2C",Y:"#F5C842",y:"#D9A21B",G:"#2F8A4E",g:"#1E5E36",h:"#5DBB6E",
+  B:"#8A5A2B",b:"#5E3A1C",P:"#F4A6B8",p:"#E0708F",S:"#FFD9B8",s:"#F0A987",U:"#3E7FC6",u:"#2B5C99",O:"#FF8A1F",L:"#A9D6F0",N:"#22306B",
+  C:"#C9CED6",c:"#F2E3C6",V:"#8E5BC4",v:"#5E3A8C",M:"#6B7480",T:"#3FA7A0",t:"#2A7570",X:"#E9E2D0"};
+const SPR={
+ house:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."],
+ cal:["K.K..K.K","KKKKKKKK","K......K","K.K.K..K","K......K","K.K..K.K","KKKKKKKK"],
+ star:["...K...","..KKK..","KKKKKKK",".KKKKK.",".KK.KK.","K.....K"],
+ dots:["........","KK.KK.KK","KK.KK.KK","........"],
+ backW:["....K","...KK","..KK.",".KK..","KK...",".KK..","..KK.","...KK","....K"],
+ xW:["K.....K","KK...KK",".KK.KK.","..KKK..",".KK.KK.","KK...KK","K.....K"],
+ kebab:["KK","KK","..","..","KK","KK","..","..","KK","KK"],
+ tick:["......W",".....WW","W...WW.","WW.WW..",".WWW..."],
+ brush:["......Kk..",".....KBK..","....KBK...","...KBK....","..KCCK....",".KRRRK....","KRRRRK....","KRRrK.....","KrrK......","KK........"],
+ book:[".KKKKKKKK.","KwwwwwwwYK","KwKKKKwwYK","KwwwwwwwYK","KwKKKKKwYK","KwwwwwwwYK","KwKKKwwwYK","KwwwwwwwYK","KKKKKKKKYK","........Y."],
+ talkb:[".KKKKKKKK.","KWWWWWWWWK","KWWWWWWWWK","KWKWWKWWKK","KWWWWWWWWK","KWWWWWWWWK",".KKWKKKKK.","..KWK.....","..KK......"],
+ cake:["...Y..Y..Y...","...R..U..G...","..KKKKKKKKK..",".KWWPWWPWWPK.",".KPPPPPPPPPK.",".KWWWWWWWWWK.",".KccccccccccK",".KWWPWWPWWPK.","KKKKKKKKKKKKK","KCCCCCCCCCCCK"],
+ pot:["..P.....P....",".PYP...PYP...","..P..G..P....","..G.GGG.G....","...GG.GG.....","....GGG......","..KKKKKKKKK..","..KOOOOOOOK..","...KOOOOOK...","...KBBBBBK...","....KKKKK...."],
+ bottle:["...KK...","...BB...","..KLLK..",".KLLLLK.",".KLWWLK.",".KLWRLK.",".KLLLLK.",".KLLLLK.",".KKKKKK."],
+ tree:["..........Y..........",".........YYY.........","..........Y..........",".........GGG.........","........GRGGG........",".......GGGGGGG.......","........GGGGG........",".......GGGUGGG.......","......GGGGGGGGG......",".....GGGGGGGRGG......","......GGGGGGG........","......GGGGGGGGG......",".....GGYGGGGGGGG.....","....GGGGGGGGGUGGG....","...GGGGGGGGGGGGGGG...",".....GGGGGGGGGGG.....","....GGGRGGGGGGGGG....","...GGGGGGGGGGGGGYGG..","..GGGGGGGGGGGGGGGGG..",".GGGGGUGGGGGGGGGGGGG.","GGGGGGGGGGGGGGGGGGGGG",".........BBB.........",".........BBB.........",".......RRRRRRR.......",".......rrrrrrr......."],
+ /* 아바타: 방울 털모자 + 목도리. 머리·몸 비율은 우리 것(눈썹 없는 점 눈, 볼터치) */
+ av:["......WW......",".....WWWW.....","....RRRRRR....","...RRrRRrRR...","..WWWWWWWWWW..","..KSSSSSSSSK..",".KSSSSSSSSSSK.",".KSSKSSSSKSSK.",".KSPSSSSSSPSK.","..KSSSssSSSK..","...KKKKKKKK...","..KGGGGGGGGK..",".KGGgGGGGGGGK.",".KXXXXGgXXXXK.","..KXXXXXXXXK..","..KXXXXXXXXK..","...KBBK.KBBK..","...KKK..KKK..."],
+ lampF:["..yYYYYy..",".yYYYYYYy.","yYYYYYYYYy","yyyyyyyyyy","....bb....","....bb....","....bb....","....bb....","....bb....","....bb....","....bb....","....bb....","....bb....","....bb....","...bbbb...","..bbbbbb.."],
+ fern:["..h...h..h..",".hGh.hGhhGh.","..hGhGGhGh..","hGGhGGGGhGGh",".hGGhGGhGGh.","..GGhGGhGG..","hGhGGGGGGhGh",".hGGhGGhGGh.","...hGGGGh...","....GgGg....","..KKKKKKKK..","..KwwwwwwK..","...KwwwwK...","...KwwwwK...","....KKKK...."],
+ lampS:["..yYYYy..",".yYYYYYy.","yyyyyyyyy","....b....","....b....","...bbb..."],
+ radio:["......K...",".....K....","KKKKKKKKKK","KRRRRKwwwK","KRKRKKwRwK","KRRRRKwwwK","KKKKKKKKKK"],
+ note:["..KK","..KK","..K.","..K.","KKK.","KKK."],
+ books:[".RRRRRRR.",".wwwwwww.","UUUUUUUU.","uuuuuuuu.",".GGGGGGGG",".wwwwwwww","YYYYYYYY.","yyyyyyyy."],
+ mug:[".w.w..","......","KKKKK.","KRRRKK","KRWRK.K","KRRRKK.","KKKKK.."],
+ gift:["..Y.Y..","...Y...","RRRYRRR","RRRYRRR","YYYYYYY","rRRYRRr","rRRYRRr","rrrYrrr"],
+ gift2:[".Y..Y.","..YY..","UUYYUU","UUYYUU","YYYYYY","uUYYUu","uuYYuu"],
+ slip:["..RRR...RRR",".RWWR..RWWR","RRRRR.RRRRR"],
+ sock:["RRR.","WWW.","RRR.","RRR.","RRRR","RRRRR",".RRRR"],
+ clock:[".KKKKK.","KwwKwwK","KwwKwwK","KwwKKwK","KwwwwwK","KwwwwwK",".KKKKK."],
+ pic:["KKKKKKKKKKKK","KNNNNNYNNNNK","KNNNNNNNNNNK","KNNWNNNNNNNK","KNNNNNNGNNNK","KNNNNNGGGNNK","KWWNNGGGGGWK","KWWWWWWWWWWK","KKKKKKKKKKKK"],
+ wreath:["...GGGG...","..GhGGhG..",".GGR..GRG.","GhG....GhG","GG......GG","GG......GG","GhG....GhG",".GRG..GGG.","..GGRRGG..","...RRRR...","....RR...."],
+ phone:["KKKKKK","KLLLLK","KLLLLK","KLLLLK","KLLLLK","KLLLLK","KKKKKK","KKWWKK","KKKKKK"],
+ talk:[".KKKKKK.","KKKKKKKK","KKYKKYKK","KKKKKKKK",".KKKKKK.","..KK....",".K......"]
+};
+SPR.av2=SPR.av.map(r=>r.replace(/R/g,"U").replace(/r/g,"u").replace(/G/g,"O").replace(/g/g,"y"));
+SPR.av4=SPR.av.map(r=>r.replace(/[RrGg]/g,c=>({R:"T",r:"t",G:"R",g:"r"})[c]));
+SPR.av3=SPR.av.map(r=>r.replace(/R/g,"Y").replace(/r/g,"y").replace(/G/g,"V").replace(/g/g,"v"));
+Object.keys(SPR).forEach(k=>{const m=SPR[k];let w=0;m.forEach(r=>{w=Math.max(w,r.length)});SPR[k]=m.map(r=>r.padEnd(w,"."));});
+SPR.tree=SPR.tree.map(row=>{let o="";for(let x=0;x<row.length;x++){let c=row[x];if(c==="G"){if(row[x+1]!=="G"&&"RUY".indexOf(row[x+1])<0)c="g";else if(row[x-1]!=="G"&&"RUY".indexOf(row[x-1])<0)c="h";}o+=c;}return o;});
+function drawSprite(g,map,px,ox,oy,mono){
+  for(let y=0;y<map.length;y++)for(let x=0;x<map[y].length;x++){const c=map[y][x];if(c==="."||!PAL[c])continue;
+    g.appendChild(el("rect",{x:ox+x*px,y:oy+y*px,width:px,height:px,fill:mono?"currentColor":PAL[c]}));}
+}
+function sprSize(n,px){return [SPR[n][0].length*px,SPR[n].length*px];}
+document.querySelectorAll("svg[data-sprite]").forEach(s=>{
+  const map=SPR[s.dataset.sprite],px=+s.dataset.px||2,w=map[0].length*px,h=map.length*px;
+  s.setAttribute("viewBox","0 0 "+w+" "+h);s.setAttribute("width",w);s.setAttribute("height",h);
+  s.setAttribute("shape-rendering","crispEdges");
+  drawSprite(s,map,px,0,0,s.dataset.mono);
+});
+
+/* ===== 아지트 방: 아이소메트릭, 화면 폭 390 × 360 ===== */
+const F0=[195,160],TA=[30,15],TB=[-30,15],WH=125;
+const fp=(i,j)=>[F0[0]+TA[0]*i+TB[0]*j,F0[1]+TA[1]*i+TB[1]*j];
+const up=(p,h)=>[p[0],p[1]-h];
+const add=(p,v,k)=>[p[0]+v[0]*k,p[1]+v[1]*k];
+const rw=(i,h)=>up(fp(i,0),h), lw=(j,h)=>up(fp(0,j),h);
+const OL={stroke:"#2B1A3A","stroke-width":1.5,"stroke-linejoin":"round"};
+const SHADOW="rgba(70,34,120,.36)";
+function P(pts,fill,ex){const a={points:pts.map(p=>p.map(v=>Math.round(v*10)/10).join(",")).join(" "),fill:fill};if(ex)for(const k in ex)a[k]=ex[k];return el("polygon",a);}
+function L(p,q,c,w,ex){const a={x1:p[0],y1:p[1],x2:q[0],y2:q[1],stroke:c,"stroke-width":w||1};if(ex)for(const k in ex)a[k]=ex[k];return el("line",a);}
+function box(g,i,j,w,d,h,c,noShadow){
+  const p0=fp(i,j),p1=fp(i+w,j),p2=fp(i+w,j+d),p3=fp(i,j+d);
+  if(!noShadow)g.appendChild(P([p1,add(p1,TB,.0),add(p2,TB,.45),add(p3,TB,.45),p3,p2],SHADOW));
+  g.appendChild(P([p3,p2,up(p2,h),up(p3,h)],c[1],OL));
+  g.appendChild(P([p1,p2,up(p2,h),up(p1,h)],c[2],OL));
+  g.appendChild(P([up(p0,h),up(p1,h),up(p2,h),up(p3,h)],c[0],OL));
+}
+/* 바닥 점 c에 발을 딛는 스프라이트 + 보랏빛 그림자 */
+function spr(g,name,px,c,o){o=o||{};const [w,h]=sprSize(name,px);
+  if(!o.noShadow){const r=Math.max(w/60,.35);g.appendChild(P([add(c,TA,-r*.6),add(c,TB,-r*.25),add(add(c,TA,r*.6),TB,.15),add(c,TB,r*.9)],SHADOW));}
+  const gg=el("g",o.cls?{class:o.cls}:{});drawSprite(gg,SPR[name],px,Math.round(c[0]-w/2),Math.round(c[1]-h+(o.lift||2)));g.appendChild(gg);return gg;}
+/* 벽에 붙이는 그림: 왼벽은 기울기 -0.5, 오른벽은 +0.5 */
+function onWall(g,side,pos,h,name,px){const p=side==="L"?lw(pos,h):rw(pos,h);const [w,hh]=sprSize(name,px);
+  const t=el("g",{transform:"matrix(1,"+(side==="L"?-0.5:0.5)+",0,1,"+p[0]+","+p[1]+")"});drawSprite(t,SPR[name],px,side==="L"?-w:0,-hh);g.appendChild(t);}
+const KEEP={
+  tree:{px:3,at:[0.95,0.95],label:"크리스마스 트리 — 솔방울네 크리스마스 트리 자세히"},
+  cake:{px:2,at:[3.9,3.05],lift:-14,label:"생일 케이크 — 서른 번째 생일 자세히"},
+  pot:{px:3,at:[2.85,0.55],label:"봄 화분 — 우리 동네 봄 자세히"}
+};
+let RID=0;
+function room(s){
+  const id="r"+(RID++);
+  s.setAttribute("viewBox","0 0 390 400");s.setAttribute("shape-rendering","crispEdges");
+  const keep=(s.dataset.keep||"").split(",").filter(Boolean),sel=s.dataset.sel,placed=s.dataset.placed;
+  const ce=s.dataset.cell?s.dataset.cell.split(",").map(Number):null;
+  const defs=el("defs",{});
+  defs.innerHTML='<linearGradient id="'+id+'sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1238"/><stop offset=".7" stop-color="#25336E"/><stop offset="1" stop-color="#3B4C8C"/></linearGradient>'+
+   '<linearGradient id="'+id+'dim" gradientUnits="userSpaceOnUse" x1="0" y1="30" x2="0" y2="250"><stop offset="0" stop-color="#3A1E6E" stop-opacity=".42"/><stop offset=".7" stop-color="#3A1E6E" stop-opacity=".08"/><stop offset="1" stop-color="#3A1E6E" stop-opacity=".22"/></linearGradient>'+
+   '<linearGradient id="'+id+'shaft" gradientUnits="userSpaceOnUse" x1="280" y1="80" x2="200" y2="220"><stop offset="0" stop-color="#C8D4FF" stop-opacity=".30"/><stop offset="1" stop-color="#C8D4FF" stop-opacity="0"/></linearGradient>'+
+   '<radialGradient id="'+id+'glow" gradientUnits="userSpaceOnUse" cx="333" cy="180" r="120"><stop offset="0" stop-color="#FFC56B" stop-opacity=".55"/><stop offset=".45" stop-color="#FFB04A" stop-opacity=".18"/><stop offset="1" stop-color="#FFB04A" stop-opacity="0"/></radialGradient>'+
+   '<radialGradient id="'+id+'glow2" gradientUnits="userSpaceOnUse" cx="60" cy="230" r="70"><stop offset="0" stop-color="#FFC56B" stop-opacity=".30"/><stop offset="1" stop-color="#FFC56B" stop-opacity="0"/></radialGradient>'+
+   '<clipPath id="'+id+'win"><polygon points="'+[rw(1.95,106),rw(3.65,106),rw(3.65,52),rw(1.95,52)].map(p=>p.join(",")).join(" ")+'"/></clipPath>';
+  s.appendChild(defs);
+  /* 바닥 아래 보랏빛 그림자 */
+  s.appendChild(P([add(fp(0,6),[0,24],1),add(fp(6,6),[0,30],1),add(fp(6,0),[0,24],1),[195,270]],"rgba(10,4,30,.38)"));
+  /* 벽 */
+  s.appendChild(P([fp(0,0),fp(0,6),lw(6,WH),lw(0,WH)],"#F0CF86"));
+  s.appendChild(P([fp(0,0),fp(6,0),rw(6,WH),rw(0,WH)],"#E3B964"));
+  for(let j=0.3;j<6;j+=0.5)for(let h=54,r=0;h<118;h+=14,r++){const p=lw(j+(r%2?0.25:0),h);s.appendChild(el("rect",{x:p[0]-1,y:p[1]-1,width:3,height:3,fill:r%2?"#D7263D":"#C98A3A",opacity:".55"}));}
+  for(let i=0.3;i<6;i+=0.5)for(let h=54,r=0;h<118;h+=14,r++){if(i>1.4&&i<4.2)continue;const p=rw(i+(r%2?0.25:0),h);s.appendChild(el("rect",{x:p[0]-1,y:p[1]-1,width:3,height:3,fill:r%2?"#D7263D":"#B97E30",opacity:".55"}));}
+  /* 아래 판벽(전나무색) */
+  s.appendChild(P([fp(0,0),fp(0,6),lw(6,42),lw(0,42)],"#2F6B4C"));
+  s.appendChild(P([fp(0,0),fp(6,0),rw(6,42),rw(0,42)],"#245A3F"));
+  for(let j=0.5;j<6;j+=0.75)s.appendChild(L(lw(j,6),lw(j,36),"rgba(0,0,0,.28)",2));
+  for(let i=0.5;i<6;i+=0.75)s.appendChild(L(rw(i,6),rw(i,36),"rgba(0,0,0,.28)",2));
+  s.appendChild(P([lw(0,42),lw(6,42),lw(6,46),lw(0,46)],"#7A4A26"));
+  s.appendChild(P([rw(0,42),rw(6,42),rw(6,46),rw(0,46)],"#6B3F20"));
+  /* 벽 위 보랏빛 어스름 */
+  s.appendChild(P([fp(0,0),fp(0,6),lw(6,WH),lw(0,WH)],"url(#"+id+"dim)"));
+  s.appendChild(P([fp(0,0),fp(6,0),rw(6,WH),rw(0,WH)],"url(#"+id+"dim)"));
+  s.appendChild(L(fp(0,0),lw(0,WH),"rgba(43,26,58,.5)",2));
+  /* 벽 두께(잘라 낸 단면) */
+  const oL=[-8,-4],oR=[8,-4];
+  s.appendChild(P([lw(6,WH),lw(0,WH),add(add(lw(0,WH),oL,1),oR,1),add(lw(6,WH),oL,1)],"#4A2E5C",OL));
+  s.appendChild(P([rw(6,WH),rw(0,WH),add(add(rw(0,WH),oL,1),oR,1),add(rw(6,WH),oR,1)],"#3B2449",OL));
+  s.appendChild(P([fp(0,6),lw(6,WH),add(lw(6,WH),oL,1),add(fp(0,6),oL,1)],"#5A3A6E",OL));
+  s.appendChild(P([fp(6,0),rw(6,WH),add(rw(6,WH),oR,1),add(fp(6,0),oR,1)],"#4A2E5C",OL));
+  /* 바닥: 나무 널 + 두께 */
+  s.appendChild(P([fp(0,6),fp(6,6),add(fp(6,6),[0,14],1),add(fp(0,6),add(oL,[0,14],1),1),add(fp(0,6),oL,1)],"#6E3F22",OL));
+  s.appendChild(P([fp(6,6),fp(6,0),add(fp(6,0),oR,1),add(fp(6,0),add(oR,[0,14],1),1),add(fp(6,6),[0,14],1)],"#57311A",OL));
+  s.appendChild(P([fp(0,0),fp(6,0),fp(6,6),fp(0,6)],"#B8743F"));
+  for(let j=0.5;j<6;j+=0.5)s.appendChild(L(fp(0,j),fp(6,j),"#95592E",1));
+  for(let j=0;j<6;j+=0.5)for(let i=(j*2%2?0.8:2.3);i<6;i+=3)s.appendChild(L(fp(i,j),fp(i,j+0.5),"#95592E",1));
+  /* 창으로 드는 달빛(바닥) */
+  s.appendChild(P([fp(1.8,0.15),fp(3.8,0.15),fp(3.2,2.7),fp(1.2,2.7)],"rgba(200,212,255,.26)"));
+  s.appendChild(L(fp(2.8,0.15),fp(2.2,2.7),"rgba(70,40,110,.25)",3));
+  s.appendChild(L(fp(1.5,1.45),fp(3.5,1.45),"rgba(70,40,110,.25)",3));
+  /* 러그: 빨강·크림 체크(크리스마스) */
+  const R0=[1.3,2.3],RW=3.4,RD=3.2,n=8;
+  s.appendChild(P([fp(R0[0]-.12,R0[1]-.12),fp(R0[0]+RW+.12,R0[1]-.12),fp(R0[0]+RW+.12,R0[1]+RD+.12),fp(R0[0]-.12,R0[1]+RD+.12)],"#F5C842",OL));
+  for(let a=0;a<n;a++)for(let b=0;b<n;b++){const i=R0[0]+RW*a/n,j=R0[1]+RD*b/n;
+    s.appendChild(P([fp(i,j),fp(i+RW/n,j),fp(i+RW/n,j+RD/n),fp(i,j+RD/n)],(a+b)%2?"#C8283B":((a%2)?"#F4E7CF":"#A51E30")));}
+  /* 창문 (= 하늘로 가는 문) */
+  s.appendChild(L(rw(1.3,121),rw(4.3,121),"#5E3A1C",3));
+  const wa=el("a",{href:"#","aria-label":"창문 — 하늘로 가기"});
+  wa.appendChild(P([rw(1.55,124),rw(4.05,124),rw(4.05,34),rw(1.55,34)],"transparent"));
+  wa.appendChild(P([rw(1.8,112),rw(3.8,112),rw(3.8,46),rw(1.8,46)],"#7A4A26",OL));
+  wa.appendChild(P([rw(1.95,106),rw(3.65,106),rw(3.65,52),rw(1.95,52)],"url(#"+id+"sky)"));
+  const sky=el("g",{"clip-path":"url(#"+id+"win)"});
+  [[2.1,96],[2.45,88],[3.0,100],[3.45,90],[2.25,74],[3.3,78],[2.7,84]].forEach((q,k)=>{const p=rw(q[0],q[1]);sky.appendChild(el("rect",{x:p[0],y:p[1],width:k%3?2:3,height:k%3?2:3,fill:"#FFF3C2",class:k%2?"tw":"","style":"animation-delay:"+(k*0.4)+"s"}));});
+  const mo=rw(3.35,102);sky.appendChild(el("rect",{x:mo[0],y:mo[1],width:8,height:8,fill:"#FFF3C2"}));sky.appendChild(el("rect",{x:mo[0]+3,y:mo[1]-1,width:7,height:7,fill:"#1A2557"}));
+  sky.appendChild(P([rw(1.95,52),rw(1.95,62),rw(2.5,66),rw(3.0,60),rw(3.65,64),rw(3.65,52)],"#E9EEF8"));
+  const ft=rw(3.1,66);sky.appendChild(P([[ft[0],ft[1]-14],[ft[0]+5,ft[1]],[ft[0]-5,ft[1]]],"#1E3A32"));
+  for(let k=0;k<6;k++){const p=rw(2.1+k*0.27,104-(k*13)%30);sky.appendChild(el("rect",{x:p[0],y:p[1],width:2,height:2,fill:"#fff",class:"flake",style:"animation-delay:"+(-k)+"s"}));}
+  wa.appendChild(sky);
+  wa.appendChild(L(rw(2.8,106),rw(2.8,52),"#7A4A26",3));
+  wa.appendChild(L(rw(1.95,79),rw(3.65,79),"#7A4A26",3));
+  wa.appendChild(P([rw(1.7,46),rw(3.9,46),add(rw(3.9,42),TB,.22),add(rw(1.7,42),TB,.22)],"#F4E7CF",OL));
+  /* 커튼 */
+  wa.appendChild(P([rw(1.35,120),rw(1.9,120),rw(1.75,40),rw(1.3,40)],"#C8283B",OL));
+  wa.appendChild(P([rw(3.7,120),rw(4.25,120),rw(4.3,40),rw(3.85,40)],"#C8283B",OL));
+  [1.5,1.65,3.95,4.1].forEach(i=>wa.appendChild(L(rw(i,116),rw(i,44),"#9E1B2C",2)));
+  s.appendChild(wa);
+  /* 공중의 달빛 */
+  s.appendChild(P([rw(1.95,106),rw(3.65,106),fp(3.2,2.7),fp(1.2,2.7)],"url(#"+id+"shaft)"));
+  /* 왼벽 소품: 시계, 액자, 겨우살이 화환, 선반 */
+  onWall(s,"L",1.15,92,"clock",3);
+  onWall(s,"L",4.55,62,"pic",3);
+  onWall(s,"R",5.25,64,"wreath",3);
+  /* 깃발·전구 줄 */
+  const bulbs=["#D7263D","#F5C842","#5DBB6E","#FF8A1F","#9CC9F5"];
+  [["L",0.15,5.9],["R",0.15,5.9]].forEach(([side,a,b])=>{
+    const pts=[];for(let t=a;t<=b+0.001;t+=0.15){const sag=7*Math.sin(Math.PI*((t-a)%1.25)/1.25);pts.push(side==="L"?lw(t,WH-10-sag):rw(t,WH-10-sag));}
+    s.appendChild(el("polyline",{points:pts.map(p=>p.join(",")).join(" "),fill:"none",stroke:"#2B1A3A","stroke-width":1.2}));
+    pts.forEach((p,k)=>{if(k%2)return;s.appendChild(el("rect",{x:p[0]-2,y:p[1]+1,width:4,height:5,fill:bulbs[(k/2)%5],class:(k/2)%3===0?"bl":"",style:"animation-delay:"+(k*0.13)+"s"}));});
+  });
+  /* 가구·소품 (뒤 → 앞) */
+  const items=[];
+  const it=(depth,fn)=>items.push([depth,fn]);
+  /* 책장(왼벽) + 양말 */
+  it(2.6,g=>{box(g,0,2.1,0.75,1.7,82,["#8A5A2B","#6E4421","#5E3A1C"]);
+    const cols=["#D7263D","#F5C842","#3E7FC6","#2F8A4E","#F4E7CF","#8E5BC4","#FF8A1F"];
+    [10,36,60].forEach((h0,sh)=>{g.appendChild(P([up(fp(.75,2.1),h0-2),up(fp(.75,3.8),h0-2),up(fp(.75,3.8),h0),up(fp(.75,2.1),h0)],"#3E2412"));
+      for(let k=0,jj=2.2;jj<3.65;k++){const bw=0.09+((k*7+sh)%3)*0.03,bh=14+((k*5+sh*3)%4)*3;if((k+sh)%6===5){jj+=0.12;continue;}
+        g.appendChild(P([up(fp(.75,jj),h0),up(fp(.75,jj+bw),h0),up(fp(.75,jj+bw),h0+bh),up(fp(.75,jj),h0+bh)],cols[(k*3+sh)%7],{stroke:"#2B1A3A","stroke-width":.8}));jj+=bw+0.015;}});
+    const top=up(fp(.4,2.5),82);drawSprite(g,SPR.lampS,2,top[0]-9,top[1]-12);
+    const sk=up(fp(.75,3.5),30);drawSprite(g,SPR.sock,2,sk[0]-2,sk[1]);});
+  if(keep.indexOf("tree")<0)it(1.9,g=>{spr(g,"fern",3,fp(0.95,0.95));});
+  /* 트리 앞 선물 */
+  if(keep.indexOf("tree")>=0)it(2.7,g=>{spr(g,"gift",3,fp(1.75,1.35));spr(g,"gift2",3,fp(1.35,1.9));});
+  /* 스탠드(오른쪽 구석) */
+  it(5.6,g=>{spr(g,"lampF",3,fp(5.3,0.55));});
+  /* 라디오 의자 */
+  it(5.2,g=>{box(g,0.25,4.5,0.75,0.75,22,["#3E7FC6","#2B5C99","#234B80"]);const c=up(fp(.62,4.87),22);drawSprite(g,SPR.radio,2,c[0]-10,c[1]-12);
+    if(s.dataset.welcome){drawSprite(g,SPR.note,2,c[0]+6,c[1]-34);drawSprite(g,SPR.note,2,c[0]+20,c[1]-48);}});
+  /* 방석 + 아바타 */
+  it(5.5,g=>{box(g,1.55,3.25,0.95,0.95,7,["#F5C842","#D9A21B","#B8860B"]);spr(g,"av",3,up(fp(2.02,3.72),5),{noShadow:1});});
+  /* 낮은 상 */
+  it(6.6,g=>{box(g,3.35,2.6,1.15,0.9,16,["#8A5A2B","#6E4421","#5E3A1C"]);const m=up(fp(4.25,2.8),16);drawSprite(g,SPR.mug,2,m[0]-6,m[1]-12);});
+  /* 바닥 책 더미, 슬리퍼 */
+  it(9.2,g=>{spr(g,"books",3,fp(4.9,4.3));});
+  it(8.4,g=>{spr(g,"slip",3,fp(3.1,5.3));});
+  /* 기념품 */
+  keep.forEach(name=>{const K=KEEP[name];let c=fp(K.at[0],K.at[1]),lift=K.lift||2,depth=K.at[0]+K.at[1]+.2;
+    const moved=ce&&(sel===name||placed===name);
+    if(moved){const o=c,oLift=lift;c=fp(2*ce[0]+1,2*ce[1]+1);lift=2;depth=2*ce[0]+2*ce[1]+2.2;
+      if(sel===name)it(K.at[0]+K.at[1]+.2,g=>{const gh=el("g",{opacity:".35"});spr(gh,name,K.px,o,{noShadow:1,lift:oLift});g.appendChild(gh);});}
+    it(depth,g=>{const [w,h]=sprSize(name,K.px);const a=el("a",{href:"#","aria-label":K.label});
+      const hw=Math.max(w+8,52),hh=Math.max(h+8,52);
+      a.appendChild(el("rect",{x:c[0]-hw/2,y:c[1]-hh+6-(lift<0?-lift:0),width:hw,height:hh,fill:"transparent"}));
+      spr(a,name,K.px,c,{lift:lift,noShadow:lift<0,cls:placed===name?"drop":""});
+      if(sel===name)a.appendChild(el("rect",{x:c[0]-w/2-5,y:c[1]-h-3,width:w+10,height:h+10,fill:"none",stroke:"#F5C842","stroke-width":2.5,"stroke-dasharray":"5 3"}));
+      g.appendChild(a);});
+  });
+  /* 꾸미기: 바닥 3×3 칸 */
+  if(s.dataset.grid){const gg=el("g",{});
+    for(let ci=0;ci<3;ci++)for(let cj=0;cj<3;cj++){const on=ce&&ce[0]===ci&&ce[1]===cj;
+      const a=el("a",{href:"#","aria-label":"바닥 "+(ci*3+cj+1)+"번 칸"+(on?", 고름":"")});
+      const pg=P([fp(2*ci,2*cj),fp(2*ci+2,2*cj),fp(2*ci+2,2*cj+2),fp(2*ci,2*cj+2)],on?"rgba(245,200,66,.72)":"rgba(255,253,246,.10)",{stroke:on?"#141414":"#FFFDF6","stroke-width":on?3:1.5});
+      if(!on)pg.setAttribute("stroke-dasharray","5 4");a.appendChild(pg);gg.appendChild(a);}
+    items.push([0.1,g=>g.appendChild(gg)]);}
+  items.sort((a,b)=>a[0]-b[0]).forEach(x=>x[1](s));
+  /* 불빛 */
+  s.appendChild(el("rect",{x:0,y:0,width:390,height:400,fill:"url(#"+id+"glow)","pointer-events":"none"}));
+  s.appendChild(el("rect",{x:0,y:0,width:390,height:400,fill:"url(#"+id+"glow2)","pointer-events":"none"}));
+}
+document.querySelectorAll("svg[data-room]").forEach(room);
 })();
 </script>
 </body>
