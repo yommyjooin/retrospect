@@ -14,6 +14,12 @@ designer 에이전트가 관리한다(`.claude/agents/designer.md`). 이름 후�
 | `directions/a-cyworld.md` + `.html` | 방향 A 싸이월드·문방구 뉴트로: 하늘 바인더, 색 탭, 픽셀 방 트리, 깅엄 속지. |
 | `directions/b-riso.md` + `.html` | 방향 B 리소그래프 진: 잉크 2도+검정, 판 어긋남, 망점. 잉크 1안/2안 전환. |
 | `directions/c-retro-pc.md` + `.html` | 방향 C 레트로 컴퓨터·파티 초대장: PC통신 파란 화면, 청록 바탕화면, OS 창. |
+| `mobile-cyworld.md` | A 싸이월드 폰 규칙(a3): 틀 없이 화면 전체, 48px 터치, 전체 화면 글쓰기, 표준 하단 탭, 하늘은 부드러운 밤하늘. a2의 폰 규칙을 대체. |
+| `directions/a3-base.css` | a3 공통 CSS. 모든 a3 시안이 그대로 붙여 쓴다. |
+| `directions/a3-participant.*` | A 폰 참여자(기능 1–11, 27장). |
+| `directions/a3-season.*` | A 폰 시즌 주인·시즌 홈피(기능 13–18, 15장). |
+| `directions/a3-home.*` | A 폰 내 홈피·설정(기능 19–21, 23–24, 16장). |
+| `directions/a3-sky.*` | A 폰 하늘·점 잇기(기능 22, 8장). |
 | `ia-cyworld.md` | A 싸이월드 방향: 기능 24개 목록, 기념품 규칙, 내비게이션(폰은 하단 인덱스 탭). |
 | `directions/a2-participant.*` | A 참여자 화면(기능 1–12, 28장): 초대~공개일~기념품, 로그인, 하단 탭 vs 오른쪽 탭 비교. |
 | `directions/a2-season.*` | A 시즌 주인·시즌 홈피(기능 13–18, 15장). |
