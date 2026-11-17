@@ -38,6 +38,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 
 - `main`에 머지되면 release-please가 다음 버전의 릴리즈 PR을 자동으로 만들고 갱신한다. (SemVer, `feat` → minor, `fix` → patch, `!` → major. 1.0 전에는 minor까지만)
 - 릴리즈 PR을 대표가 머지하면 태그와 GitHub Release, `CHANGELOG.md`가 생긴다.
+- 출시 전에는 0.x를 유지한다. 출시(첫 공개 운영) 때 대표 승인으로 `1.0.0`을 붙인다: 그 릴리즈 직전 커밋 본문에 `Release-As: 1.0.0` 한 줄을 넣는다.
 - 릴리즈가 생기면 배포 워크플로가 Cloud Run에 배포한다. (GCP 설정 전에는 건너뜀)
 - 배포 실패 시: Cloud Run 이전 리비전으로 트래픽을 되돌린다. DB 마이그레이션은 되돌릴 수 있게(downgrade 포함) 작성한다.
 
