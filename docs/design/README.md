@@ -14,6 +14,9 @@ designer 에이전트가 관리한다(`.claude/agents/designer.md`). 이름 후�
 | `directions/a-cyworld.md` + `.html` | 방향 A 싸이월드·문방구 뉴트로: 하늘 바인더, 색 탭, 픽셀 방 트리, 깅엄 속지. |
 | `directions/b-riso.md` + `.html` | 방향 B 리소그래프 진: 잉크 2도+검정, 판 어긋남, 망점. 잉크 1안/2안 전환. |
 | `directions/c-retro-pc.md` + `.html` | 방향 C 레트로 컴퓨터·파티 초대장: PC통신 파란 화면, 청록 바탕화면, OS 창. |
+| `mobile-a4.md` | a4: a3 폰 사용성 + 시즌 색 바탕·손맛·움직임. 싸이월드 요소 기준, 가칭 이름(아지트·시즌 마당). |
+| `directions/a4-base.css` | a4 공통 CSS(전나무·밤 테마). |
+| `directions/a4-participant.*` · `a4-season.*` · `a4-home.*` · `a4-sky.*` | a4 화면 68장(기능 1–24). 시안 위 버튼으로 테마 전환. |
 | `mobile-cyworld.md` | A 싸이월드 폰 규칙(a3): 틀 없이 화면 전체, 48px 터치, 전체 화면 글쓰기, 표준 하단 탭, 하늘은 부드러운 밤하늘. a2의 폰 규칙을 대체. |
 | `directions/a3-base.css` | a3 공통 CSS. 모든 a3 시안이 그대로 붙여 쓴다. |
 | `directions/a3-participant.*` | A 폰 참여자(기능 1–11, 27장). |
