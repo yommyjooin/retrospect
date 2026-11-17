@@ -19,8 +19,8 @@
 - 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET` (auth 계약과 같다).
 - `app.main.create_app(*, sms_sender=None, clock=None, invite_code_factory: Callable[[], str] | None = None) -> FastAPI`
   - `sms_sender`, `clock`은 auth 계약과 같다. 이 계약의 모든 시간 규칙(공개일 범위, `created_at`, 생성 횟수 창)은 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
-  - `clock`이 시간대 없는(naive) 값을 돌려주면, 요청 검사(400)와 인증 검사(401)를 통과한 `POST /seasons` 요청은 `503 {"error": "unavailable"}`이다.
-  - `invite_code_factory`는 정규형 초대 코드(아래 "초대 코드") 하나를 돌려주는 함수다. `None`이면 `app.invite_codes.generate_invite_code`를 쓴다. 테스트에서 코드 충돌을 만들 때 쓴다.
+  - `clock`이 시간대 없는(naive) 값을 돌려주면: `/seasons` 엔드포인트(`POST`, `GET` 모두)에서 `Authorization` 헤더가 없거나 `Bearer <token>` 형식이 아니면 `401`이다. 형식이 맞는 토큰이 있으면 세션 만료 판단에 시각이 필요하므로 토큰이 맞든 틀리든 본문 검사보다 먼저 `503 {"error": "unavailable"}`이다. `GET /invites/{code}`는 `clock`을 쓰지 않으므로 영향이 없다.
+  - `invite_code_factory`는 정규형 초대 코드(아래 "초대 코드") 하나를 돌려주는 함수다. `None`이면 `app.invite_codes.generate_invite_code`를 쓴다. 테스트에서 코드 충돌을 만들 때 쓴다. 검사(400)와 생성 횟수(429)를 통과한 요청에서만 부른다. 정규형이 아닌 값을 돌려주는 경우는 정하지 않는다(믿는 입력).
 - 준비 실패와 DB 오류는 auth 계약과 같다: 시작할 때 DB 엔진이나 `PhoneCrypto`가 준비되지 않으면 아래 엔드포인트는 모두 `503 {"error": "unavailable"}`이고 이 `503`이 400/401/404보다 먼저다. 처리 중 DB 오류는 `503`이다.
 
 ## 초대 코드 (`app.invite_codes`)
@@ -40,7 +40,7 @@
 ## 데이터 (server-foundation `Season`에 추가)
 
 - `Season.invite_code: str` — NOT NULL, UNIQUE, CHECK로 정규형(정확히 8글자, 글자 집합 안)만 허용한다.
-- ORM으로 `Season`을 만들 때 `invite_code`를 생략하면 `generate_invite_code()` 값으로 채워진다.
+- ORM으로 `Season`을 만들 때 `invite_code`를 생략하면 `generate_invite_code()` 값으로 채워진다. `invite_code=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`).
 - 마이그레이션 `0004`는 이미 있는 시즌 행마다 서로 다른 정규형 코드를 채운 뒤 제약을 건다. `downgrade`는 열과 제약을 지운다.
 - 한 번 정해진 `invite_code`는 이 계약의 어떤 엔드포인트로도 바뀌지 않는다.
 
@@ -62,7 +62,7 @@
   "title": str,
   "theme": str | null,
   "object_type": "tree",
-  "visibility": "link",
+  "visibility": "private" | "link" | "public",   // 저장된 값. 이 API로 만든 시즌은 항상 "link"
   "reveal_at": str,
   "created_at": str,
   "invite_code": str ("XXXX-XXXX"),
@@ -97,13 +97,13 @@
 - `title`: 문자열이어야 한다. 앞뒤 공백을 제거한 값이 1–40자여야 한다. U+0000이 들어 있으면 안 된다. 어기면 `400 invalid_title`. 저장·응답은 공백을 제거한 값.
 - `theme`: 키가 없거나 `null`이면 테마 없음(`null`). 문자열이면 앞뒤 공백을 제거한다. 제거한 값이 빈 문자열이면 `null`로 저장한다. 1–40자면 그 값. 41자 이상, 문자열·`null`이 아닌 타입, U+0000 포함은 `400 invalid_theme`.
 - `questions`: 배열이어야 하고 길이 1–10. 항목마다 문자열이고, 앞뒤 공백을 제거한 값이 1–200자이고, U+0000이 없어야 한다. 하나라도 어기면 `400 invalid_questions`. 같은 글의 질문이 여러 개여도 된다. 저장할 때 배열 순서대로 `position` 1, 2, …, n을 준다. 질문 글은 공백을 제거한 값.
-- `reveal_at`: `YYYY-MM-DDTHH:MM:SS`, 선택적으로 `.` 뒤 1–6자리 소수 초, 그리고 `Z` 또는 `±HH:MM` 오프셋으로 끝나는 문자열이어야 한다(대문자 `T`, `Z`). 오프셋이 없거나, 날짜만 있거나, 문자열이 아니거나, 있을 수 없는 날짜·시각이면 `400 invalid_reveal_at`. 값은 `clock() < reveal_at <= clock() + 365일`이어야 한다. 아니면 `400 invalid_reveal_at`.
+- `reveal_at`: `YYYY-MM-DDTHH:MM:SS`, 선택적으로 `.` 뒤 1–6자리 소수 초, 그리고 `Z` 또는 `±HH:MM` 오프셋으로 끝나는 문자열이어야 한다(대문자 `T`, `Z`). 오프셋이 없거나, 날짜만 있거나, 문자열이 아니거나, 있을 수 없는 날짜·시각(윤초 `:60` 포함)이거나, 오프셋이 `-23:59`–`+23:59` 밖이면 `400 invalid_reveal_at`. 값은 `clock() < reveal_at <= clock() + 365일`이어야 한다. 아니면 `400 invalid_reveal_at`.
 - 생성 횟수: 이 계정이 만든 시즌 중 `created_at`이 `(now - 86400초, now]`에 있는 것이 이미 20개면 `429 {"error": "too_many_requests"}` + `Retry-After`(정수 초, 1 이상: 그중 가장 이른 `created_at` + 86400초까지 남은 초를 올림). 거절된 요청은 세지 않는다.
 - 성공: `201 {"season": SeasonDetail}`
   - `owner_user_id`는 세션의 계정. `object_type`은 `"tree"`, `visibility`는 `"link"`, `created_at`은 `clock()`, `answer_count`는 0.
   - `invite_code`: `invite_code_factory()`가 준 코드. 이미 있는 시즌의 코드와 같으면 버리고 다시 부른다. 한 요청에서 최대 5번 부른다. 5번 모두 겹치면 `503 {"error": "unavailable"}`이고 아무것도 저장하지 않는다.
   - 시즌과 질문은 한 트랜잭션으로 저장한다. 어떤 이유로든 실패한 요청(400, 401, 429, 503)은 시즌도 질문도 남기지 않는다.
-- 동시성: 같은 계정으로 생성 요청이 동시에 여러 개 와도 24시간 창에서 수락은 20개를 넘지 않는다.
+- 동시성: 같은 계정으로 생성 요청이 동시에 여러 개 와도 24시간 창에서 수락은 20개를 넘지 않는다. 동시 요청의 응답은 `201` 또는 `429`뿐이다(경쟁 때문에 `503`이 나면 안 된다).
 
 ### `GET /seasons`
 
@@ -114,6 +114,7 @@
 
 - 인증: 로그인
 - 성공: 세션 계정이 주인이면 `200 {"season": SeasonDetail}`.
+- `season_id`는 파이썬 `uuid.UUID(season_id)`가 받는 형식이면 그 UUID로 찾는다(대문자, 하이픈 없는 형식 포함).
 - 오류: `season_id`가 UUID가 아님, 없는 시즌, 남의 시즌 → 모두 `404 {"error": "not_found"}`. 어느 경우인지 구분할 수 없다.
 
 ### `GET /invites/{code}`
@@ -122,6 +123,7 @@
 - `code`는 URL 경로 한 조각. `normalize_invite_code`로 정규형을 만들어 찾는다(예: `/invites/k7mq-xp2r`, `/invites/K7MQXP2R`, `/invites/K7MQ%20XP2R`는 같은 시즌).
 - 성공: 정규형이 같은 시즌이 있고 그 `visibility`가 `"link"` 또는 `"public"`이면 `200 {"season": InviteSeason}`.
 - 오류: 형식이 틀림(`ValueError`), 없는 코드, `visibility`가 `"private"` → 모두 `404 {"error": "not_found"}`. 어느 경우인지 구분할 수 없다.
+- 형식이 틀린 코드는 DB를 거치지 않고 `404`다(준비된 앱에서 DB 오류 중이어도 `404`). 형식이 맞는 코드는 DB 오류면 `503`.
 - 공개일 전이든 후든 응답 모양은 같다. 이 엔드포인트는 답 본문을 어떤 경우에도 내려주지 않는다.
 
 ## 경계와 오류
