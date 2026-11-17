@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-11-17 — #21 디자인: 이름·브랜드·화면 방향 (PM, designer, marketer, 브랜치 `docs/21-design-direction`)
+
+- **한 일**: `docs/design/`에 이름 후보(`naming.md`, marketer), 레퍼런스 20개(`references.md`), 브랜드 시안 3개·토큰, 화면 명세 5개(`screens/`), 하늘 시안 2개, 오브제 틀 규칙, HTML 목업 3개(`mockups/`). PM이 390px 스크린샷으로 원칙 점검.
+- **결정과 이유**: 대표 피드백 "레퍼런스가 가장 중요" → 시안 전에 레퍼런스 조사, 시안마다 참고 표시. designer 정의 수정은 별도 PR #24. 단계 표시는 "3/6" 대신 "지난날 · 오늘 · 다가올 날". 3분 쓰기는 끝나도 잠그지 않음.
+- **남은 일**: 대표 선택(이름 세트, 브랜드 시안, 섞어 쓰기, 하늘, 공개일 화면 이름, "n밤 자면" 말투). 선택 뒤 PM이 용어집 ✳ 확정. 로그인 화면 명세, 로고, `focus()` 키보드 확인(frontend-dev).
+- **막힌 것**: 세트 A "Retrospect" 상표 문제(미국 출원, 같은 이름 회고 앱). #21에 `needs-owner`.
+- **다음 시작점**: `docs/design/README.md`, `docs/design/naming.md`
+
 ## 2026-11-17 — #14 크리스마스 질문 세트 초안 (content-writer, 브랜치 `docs/christmas-questions`, PR #17)
 
 - **한 일**: `docs/content/questions/christmas-2026.md` 초안. 기본 7개(모임 6 + 공개일 1, 10분 안팎), 예비 "더 깊게(아는 사이)"·"더 가볍게" 각 5개. 근거 절(구체성, 평범한 순간의 재발견, 감사 표현, 좋은 일 나누기, 지속, 긍정 표현적 글쓰기). `docs/README.md` 목록에 `content/` 추가.
