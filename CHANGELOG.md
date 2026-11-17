@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/yommyjooin/retrospect/compare/v0.1.0...v0.2.0) (2026-11-17)
+
+
+### Features
+
+* **auth:** add SMS OTP login and bearer sessions ([#11](https://github.com/yommyjooin/retrospect/issues/11)) ([0a22d3f](https://github.com/yommyjooin/retrospect/commit/0a22d3fe15b370bb95dfbb934740a62e7e2f2473))
+
 ## 0.1.0 (2026-11-16)
 
 
