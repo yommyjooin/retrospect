@@ -9,9 +9,12 @@ import uuid
 from datetime import UTC, datetime
 
 from sqlalchemy import (
+    BigInteger,
     CheckConstraint,
     DateTime,
     ForeignKey,
+    Identity,
+    Index,
     Integer,
     LargeBinary,
     Text,
@@ -119,3 +122,62 @@ class Answer(Base):
     guest_token: Mapped[str | None] = mapped_column(Text, index=True)
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
+
+
+# ---------------------------------------------------------------- 인증 (contracts/auth.md)
+
+OTP_MAX_WRONG_ATTEMPTS = 5
+
+
+class Otp(Base):
+    """발급한 인증번호 하나 = 수락된 인증번호 요청 하나.
+
+    원문은 저장하지 않는다. `code_tag`는 `PhoneCrypto.otp_tag`(MAC)다. 번호별 "가장 최근 발급"은
+    `id`(발급 순서) 기준이다. 다시 받기 간격과 횟수 제한도 이 행들의 `issued_at`으로 센다.
+    """
+
+    __tablename__ = "otps"
+    __table_args__ = (
+        CheckConstraint(
+            f"wrong_attempts BETWEEN 0 AND {OTP_MAX_WRONG_ATTEMPTS}", name="wrong_attempts_range"
+        ),
+        Index("ix_otps_phone_hash_id", "phone_hash", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    phone_hash: Mapped[str] = mapped_column(Text, nullable=False)
+    code_tag: Mapped[bytes] = mapped_column(LargeBinary, nullable=False)
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    wrong_attempts: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthPhoneState(Base):
+    """번호별 연속 실패 수와 잠금. 인증번호를 받은 적 없는 번호도 실패하면 행이 생긴다."""
+
+    __tablename__ = "auth_phone_states"
+    __table_args__ = (
+        CheckConstraint("consecutive_failures >= 0", name="consecutive_failures_nonnegative"),
+    )
+
+    phone_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    consecutive_failures: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default="0"
+    )
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class AuthSession(Base):
+    """로그인 상태 하나(`auth_session`). 토큰 원문 대신 SHA-256(`token_hash`)만 둔다."""
+
+    __tablename__ = "auth_sessions"
+
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

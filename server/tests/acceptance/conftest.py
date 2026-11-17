@@ -12,12 +12,24 @@ from __future__ import annotations
 
 import os
 from collections.abc import AsyncIterator, Iterator
+from contextlib import ExitStack
 from typing import Any
 
 import pytest
 import pytest_asyncio
 
-from tests.acceptance.support import Factory, new_aead_keyset, new_mac_keyset, run_alembic
+from tests.acceptance.support import (
+    Auth,
+    AuthFactory,
+    Factory,
+    FakeClock,
+    RecordingSender,
+    create_auth_app,
+    new_aead_keyset,
+    new_mac_keyset,
+    run_alembic,
+    truncate_public_tables,
+)
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
 # 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
@@ -123,3 +135,52 @@ async def session(db: Any) -> AsyncIterator[Any]:
 @pytest.fixture
 def make(db: Any) -> Factory:
     return Factory(db)
+
+
+# ---------------------------------------------------------------- auth (contracts/auth.md)
+
+
+@pytest_asyncio.fixture
+async def auth_db(engine: Any) -> AsyncIterator[Any]:
+    """인증 테스트용. `public` 스키마의 모든 테이블을 테스트 전후로 비운다. 엔진을 돌려준다."""
+    await truncate_public_tables(engine)
+    yield engine
+    await truncate_public_tables(engine)
+
+
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock()
+
+
+@pytest.fixture
+def sender() -> RecordingSender:
+    return RecordingSender()
+
+
+@pytest.fixture
+def auth_factory(auth_db: Any, clock: FakeClock, sender: RecordingSender) -> Iterator[AuthFactory]:
+    """같은 DB를 쓰는 새 `create_app()` 인스턴스를 띄운다(lifespan 포함).
+
+    기본은 공용 시계(`clock`)와 공용 문자 흉내(`sender`).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_auth(
+            *, sms_sender: RecordingSender | None = None, app_clock: FakeClock | None = None
+        ) -> Auth:
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(sms_sender=s, clock=c)
+            client = stack.enter_context(TestClient(app))
+            return Auth(client, c, s)
+
+        yield make_auth
+
+
+@pytest.fixture
+def auth(auth_factory: AuthFactory) -> Auth:
+    """`create_app(sms_sender=sender, clock=clock)` 앱 하나."""
+    return auth_factory()

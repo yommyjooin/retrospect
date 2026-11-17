@@ -65,7 +65,7 @@
         "받은 인증번호 입력",
         "로그인 상태가 되고 같은 번호로 다시 로그인하면 같은 계정이다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "auth-otp-limits",
@@ -76,7 +76,7 @@
         "틀린 인증번호를 정해진 횟수 넘게 넣으면 막힌다",
         "응답과 로그에 번호 원문·인증번호가 없다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "session",
@@ -87,7 +87,7 @@
         "로그아웃",
         "같은 토큰으로 다시 조회하면 거부된다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "tree-view",

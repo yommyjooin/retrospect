@@ -13,7 +13,7 @@
 | # | 작업 | 기능(features.json) | 상태 |
 |---|---|---|---|
 | 0 | 서버 기반, 번호 암호화(Tink) | — | 완료 (#3, #5) |
-| 1 | 인증: 문자 OTP + 세션 (카카오 제외) | `auth-otp`, `auth-otp-limits`, `session` | 다음 (#7) |
+| 1 | 인증: 문자 OTP + 세션 (카카오 제외) | `auth-otp`, `auth-otp-limits`, `session` | 검수 통과, 머지 대기 (#7) |
 | 2 | 시즌 생성, 초대 링크 API | `season-create` | 대기 |
 | 3 | 게스트 답 작성, 트리 조회 API | `guest-answer`, `reveal-hidden`, `tree-view` | 대기 |
 | 4 | 게스트 답 → 계정 연결 API | `guest-claim` | 대기 |

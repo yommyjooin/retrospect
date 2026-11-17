@@ -1,7 +1,9 @@
 """FastAPI 앱.
 
-DB 엔진은 lifespan에서 만들지만 접속은 하지 않는다. 접속은 요청 시점에 시도한다.
-DB 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
+`create_app(sms_sender=..., clock=...)`이 앱을 만들고, `app`은 기본값으로 만든 앱이다.
+lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고 접속은
+요청 시점에 시도한다. 둘 중 하나라도 준비되지 않으면 `/auth/*`는 모두 503이고 `/health`는 200이다.
+실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
 
 from __future__ import annotations
@@ -9,19 +11,29 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
+from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from app.db.session import create_engine
+from app.api.auth import AuthDeps
+from app.api.auth import router as auth_router
+from app.config import Settings
+from app.db.session import create_engine, create_sessionmaker
+from app.security.keys import PhoneCrypto, load_phone_crypto
+from app.sms import ConsoleSender, SmsSender
 
 logger = logging.getLogger(__name__)
 
 DB_CHECK_TIMEOUT_SECONDS = 5.0
+
+
+def _utc_now() -> datetime:
+    return datetime.now(UTC)
 
 
 def _engine_from_env() -> AsyncEngine | None:
@@ -36,34 +48,61 @@ def _engine_from_env() -> AsyncEngine | None:
         return None
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    engine = _engine_from_env()
-    app.state.engine = engine
+def _phone_crypto_from_env() -> PhoneCrypto | None:
+    failure: str | None = None
     try:
-        yield
-    finally:
-        if engine is not None:
-            await engine.dispose()
+        return load_phone_crypto(Settings())
+    except Exception as exc:  # 설정 검증 오류, 키셋 오류: 내용은 남기지 않는다
+        failure = type(exc).__name__
+    logger.warning("phone crypto is not ready (%s); auth is unavailable", failure)
+    return None
 
 
-app = FastAPI(title="Retrospect API", lifespan=lifespan)
+def create_app(
+    *, sms_sender: SmsSender | None = None, clock: Callable[[], datetime] | None = None
+) -> FastAPI:
+    sender: SmsSender = sms_sender if sms_sender is not None else ConsoleSender()
+    now: Callable[[], datetime] = clock if clock is not None else _utc_now
 
-
-@app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
-
-
-@app.get("/health/db")
-async def health_db(request: Request) -> JSONResponse:
-    engine: AsyncEngine | None = getattr(request.app.state, "engine", None)
-    if engine is not None:
+    @asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        engine = _engine_from_env()
+        crypto = _phone_crypto_from_env()
+        app.state.engine = engine
+        app.state.auth = (
+            None
+            if engine is None or crypto is None
+            else AuthDeps(create_sessionmaker(engine), crypto, sender, now)
+        )
         try:
-            async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS), engine.connect() as conn:
-                await conn.execute(text("SELECT 1"))
-        except Exception as exc:  # 어떤 실패든 같은 503
-            logger.warning("database health check failed (%s)", type(exc).__name__)
-        else:
-            return JSONResponse({"database": "ok"})
-    return JSONResponse({"database": "unavailable"}, status_code=503)
+            yield
+        finally:
+            app.state.auth = None
+            app.state.engine = None
+            if engine is not None:
+                await engine.dispose()
+
+    app = FastAPI(title="Retrospect API", lifespan=lifespan)
+
+    @app.get("/health")
+    async def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @app.get("/health/db")
+    async def health_db(request: Request) -> JSONResponse:
+        engine: AsyncEngine | None = getattr(request.app.state, "engine", None)
+        if engine is not None:
+            try:
+                async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS), engine.connect() as conn:
+                    await conn.execute(text("SELECT 1"))
+            except Exception as exc:  # 어떤 실패든 같은 503
+                logger.warning("database health check failed (%s)", type(exc).__name__)
+            else:
+                return JSONResponse({"database": "ok"})
+        return JSONResponse({"database": "unavailable"}, status_code=503)
+
+    app.include_router(auth_router)
+    return app
+
+
+app = create_app()

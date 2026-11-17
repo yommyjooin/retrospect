@@ -43,6 +43,23 @@ curl localhost:8080/health      # {"status":"ok"}
 curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unavailable"}
 ```
 
+### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
+
+로컬 기본 앱은 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
+인증번호를 눈으로 받으려면 `create_app(sms_sender=...)`에 직접 만든 `SmsSender`를 넘긴다. 키셋이나
+`DATABASE_URL`이 준비되지 않으면 `/auth/*`는 모두 `503 {"error":"unavailable"}`이고 `/health`는 200이다.
+
+```bash
+curl -X POST localhost:8080/auth/otp/request -H 'Content-Type: application/json' \
+  -d '{"phone":"010-1234-5678"}'                      # 202 {"expires_in":180,"resend_after":60}
+curl -X POST localhost:8080/auth/otp/verify -H 'Content-Type: application/json' \
+  -d '{"phone":"010-1234-5678","code":"<6자리>"}'      # 200 {"token":..., "expires_at":..., ...}
+curl localhost:8080/auth/me -H "Authorization: Bearer $TOKEN"
+curl -X POST localhost:8080/auth/logout -H "Authorization: Bearer $TOKEN"   # 204
+```
+
+제한·잠금·세션 상태는 모두 DB에 있다(앱 재시작, 서버 여러 대에서도 같다). 마이그레이션 `0003` 이상이 필요하다.
+
 ## 검사와 테스트
 
 ```bash
@@ -65,7 +82,7 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 
 ```bash
 DATABASE_URL=$TEST_DATABASE_URL uv run alembic upgrade head
-DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0002 -m "설명"
+DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0004 -m "설명"
 ```
 
 생성된 파일은 꼭 읽고 고친다. `downgrade()`도 반드시 동작해야 한다.
@@ -83,6 +100,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 ## 규칙 (요약)
 
 - 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`).
-- 번호 원문, 인증번호, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
+- 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
+- 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
 - 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.

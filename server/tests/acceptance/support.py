@@ -5,15 +5,22 @@ conftest가 아닌 일반 모듈이라 테스트에서 import 해도 conftest가
 
 from __future__ import annotations
 
+import importlib
 import json
 import os
+import re
+import secrets
 import subprocess
 import sys
+import threading
 import uuid
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+import httpx
 import pytest
 import tink
 from tink import aead, mac, secret_key_access
@@ -21,27 +28,43 @@ from tink.proto import common_pb2, hmac_pb2, tink_pb2
 
 __all__ = [
     "AEAD_KEYSET_AAD",
+    "AUTH_T0",
     "KST",
     "MAC_KEYSET_AAD",
     "SERVER_DIR",
     "UTC",
+    "Auth",
+    "AuthFactory",
     "Factory",
+    "FakeClock",
+    "RecordingSender",
+    "create_auth_app",
+    "dashed",
+    "dump_database",
+    "e164",
     "edit_key",
     "encrypt_keyset",
+    "extract_code",
     "hmac_sha256_keyset",
+    "intl",
     "keyset_from_templates",
     "keyset_secrets",
     "new_aead_keyset",
     "new_guest_token",
     "new_kek",
     "new_mac_keyset",
+    "new_phone",
     "parse_keyset",
+    "phone_leak_forms",
     "primary_key_id",
     "rotate_keyset",
     "run_alembic",
+    "run_concurrently",
     "tink_prefix",
+    "truncate_public_tables",
     "with_prefix",
     "without_key_material",
+    "wrong_code",
 ]
 
 aead.register()
@@ -328,3 +351,268 @@ def without_key_material(keyset_json: str, index: int, how: str, *, status: str)
     else:
         raise AssertionError(how)
     return json.dumps(data)
+
+
+# ------------------------------------------- 인증 계약(contracts/auth.md)용 도우미
+
+# 가짜 시계의 시작 시각. 실제 시각과 멀리 떨어뜨려, 구현이 `clock` 대신 벽시계나 DB `now()`를 쓰면
+# 시간 규칙 테스트가 깨지게 한다. 마이크로초는 0이라 경계 계산이 정확하다.
+AUTH_T0 = datetime(2031, 3, 14, 1, 0, 0, tzinfo=UTC)
+
+_SIX_DIGITS = re.compile(r"(?<![0-9])[0-9]{6}(?![0-9])")
+_used_phones: set[str] = set()
+
+
+class FakeClock:
+    """`create_app(clock=...)`에 넘기는 조작 가능한 시계. 실제 sleep 없이 시간을 움직인다."""
+
+    def __init__(self, start: datetime = AUTH_T0) -> None:
+        self.now = start
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def set(self, when: datetime) -> datetime:
+        self.now = when
+        return when
+
+    def advance(self, delta: timedelta) -> datetime:
+        self.now = self.now + delta
+        return self.now
+
+
+class RecordingSender:
+    """`SmsSender`를 흉내 낸다. 보낸 `(to_e164, text)`를 순서대로 쌓는다.
+
+    여러 스레드에서 불려도 안전하다.
+    """
+
+    def __init__(self) -> None:
+        self.sent: list[tuple[str, str]] = []
+        self._lock = threading.Lock()
+
+    async def send(self, to_e164: str, text: str) -> None:
+        with self._lock:
+            self.sent.append((to_e164, text))
+
+    def texts_to(self, to_e164: str) -> list[str]:
+        with self._lock:
+            return [text for to, text in self.sent if to == to_e164]
+
+    def codes(self) -> list[str]:
+        with self._lock:
+            return [extract_code(text) for _, text in self.sent]
+
+
+def extract_code(text: str) -> str:
+    """문자 본문에서 인증번호를 꺼낸다. 본문에 독립된 6자리 숫자열이 정확히 하나 있다고 본다."""
+    found = _SIX_DIGITS.findall(text)
+    assert len(found) == 1, f"문자 본문에 6자리 숫자가 정확히 하나여야 한다: {len(found)}개"
+    code: str = found[0]
+    return code
+
+
+def wrong_code(code: str, k: int = 1) -> str:
+    """`code`와 다른, 형식이 맞는(ASCII 숫자 6자리) 인증번호.
+
+    k가 다르면 서로도 다르다(1 <= k < 10**6).
+    """
+    assert 1 <= k < 1_000_000
+    return f"{(int(code) + k) % 1_000_000:06d}"
+
+
+def new_phone() -> str:
+    """이 테스트 세션에서 처음 쓰는 무작위 휴대폰 번호. 국내 형식 `010XXXXXXXX`.
+
+    실행마다 다른 번호를 써서, 누출 검사에서 우연히 겹치는 일을 피한다.
+    """
+    from app.security.phone import normalize_phone
+
+    while True:
+        subscriber = str(secrets.choice("23456789")) + "".join(
+            secrets.choice("0123456789") for _ in range(7)
+        )
+        national = "010" + subscriber
+        if national in _used_phones:
+            continue
+        try:
+            normalize_phone(national)
+        except ValueError:
+            continue
+        _used_phones.add(national)
+        return national
+
+
+def dashed(national: str) -> str:
+    """`01012345678` -> `010-1234-5678`"""
+    return f"{national[:3]}-{national[3:7]}-{national[7:]}"
+
+
+def intl(national: str) -> str:
+    """`01012345678` -> `+82 10 1234 5678`"""
+    return f"+82 {national[1:3]} {national[3:7]} {national[7:]}"
+
+
+def e164(national: str) -> str:
+    """`01012345678` -> `+821012345678`"""
+    return "+82" + national[1:]
+
+
+def phone_leak_forms(national: str) -> list[str]:
+    """응답·로그·DB에 나오면 안 되는 번호 원문의 여러 형식."""
+    e = e164(national)
+    return [e, e.removeprefix("+"), national, national[1:], dashed(national), intl(national)]
+
+
+def create_auth_app(**kwargs: Any) -> Any:
+    """`app.main.create_app(**kwargs)`.
+
+    계약에 있는 이름이지만 구현 전에는 모듈에 없으므로, mypy가 import 단계에서 막지 않도록
+    `importlib`로 가져온다. 이름이 없으면 여기서 AttributeError로 실패한다.
+    """
+    module = importlib.import_module("app.main")
+    return module.create_app(**kwargs)
+
+
+class Auth:
+    """앱 인스턴스 하나에 대한 `/auth/*` 호출 도우미. 받은 모든 응답을 `history`에 남긴다."""
+
+    def __init__(self, client: Any, clock: FakeClock, sender: RecordingSender) -> None:
+        self.client = client
+        self.clock = clock
+        self.sender = sender
+        self.history: list[httpx.Response] = []
+        self._lock = threading.Lock()
+
+    def _keep(self, response: httpx.Response) -> httpx.Response:
+        with self._lock:
+            self.history.append(response)
+        return response
+
+    def request(self, phone: object) -> httpx.Response:
+        return self._keep(self.client.post("/auth/otp/request", json={"phone": phone}))
+
+    def verify(self, phone: object, code: object) -> httpx.Response:
+        return self._keep(self.client.post("/auth/otp/verify", json={"phone": phone, "code": code}))
+
+    def post_raw(self, path: str, content: bytes) -> httpx.Response:
+        return self._keep(
+            self.client.post(path, content=content, headers={"Content-Type": "application/json"})
+        )
+
+    def post_json(self, path: str, body: object) -> httpx.Response:
+        return self._keep(self.client.post(path, json=body))
+
+    def me(self, token: str | None = None, *, authorization: str | None = None) -> httpx.Response:
+        return self._keep(self.client.get("/auth/me", headers=_auth_headers(token, authorization)))
+
+    def logout(
+        self, token: str | None = None, *, authorization: str | None = None
+    ) -> httpx.Response:
+        return self._keep(
+            self.client.post("/auth/logout", headers=_auth_headers(token, authorization))
+        )
+
+    def issue(self, phone: str) -> str:
+        """인증번호를 요청해 202를 확인하고, 그 번호로 새로 온 문자 하나에서 인증번호를 꺼낸다."""
+        from app.security.phone import normalize_phone
+
+        to = normalize_phone(phone)
+        before = len(self.sender.texts_to(to))
+        r = self.request(phone)
+        assert r.status_code == 202, r.text
+        texts = self.sender.texts_to(to)
+        assert len(texts) == before + 1, "수락된 요청마다 문자는 정확히 한 번"
+        return extract_code(texts[-1])
+
+    def login(self, phone: str) -> dict[str, Any]:
+        code = self.issue(phone)
+        r = self.verify(phone, code)
+        assert r.status_code == 200, r.text
+        body: dict[str, Any] = r.json()
+        return body
+
+
+AuthFactory = Callable[..., Auth]
+"""`auth_factory` 픽스처의 타입: `(*, sms_sender=None, app_clock=None) -> Auth`."""
+
+
+def _auth_headers(token: str | None, authorization: str | None) -> dict[str, str]:
+    if authorization is not None:
+        return {"Authorization": authorization}
+    if token is not None:
+        return {"Authorization": f"Bearer {token}"}
+    return {}
+
+
+def run_concurrently[T](calls: list[Callable[[], T]]) -> list[T]:
+    """모든 호출을 각자 스레드에서 같은 순간(Barrier)에 시작한다."""
+    barrier = threading.Barrier(len(calls))
+
+    def start(fn: Callable[[], T]) -> T:
+        barrier.wait(timeout=30)
+        return fn()
+
+    with ThreadPoolExecutor(max_workers=len(calls)) as pool:
+        futures = [pool.submit(start, fn) for fn in calls]
+        return [f.result(timeout=120) for f in futures]
+
+
+async def truncate_public_tables(engine: Any) -> None:
+    """`public` 스키마의 모든 테이블(`alembic_version` 제외)을 비운다.
+
+    인증 구현이 어떤 테이블을 만들지 계약에 없으므로 모델 메타데이터가 아니라 DB 카탈로그로 찾는다.
+    """
+    from sqlalchemy import text
+
+    async with engine.begin() as conn:
+        names = (
+            await conn.execute(
+                text(
+                    "SELECT tablename FROM pg_tables "
+                    "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+                )
+            )
+        ).scalars()
+        preparer = engine.sync_engine.dialect.identifier_preparer
+        quoted = ", ".join(preparer.quote(n) for n in names)
+        if quoted:
+            await conn.execute(text(f"TRUNCATE {quoted} RESTART IDENTITY CASCADE"))
+
+
+async def dump_database(engine: Any) -> tuple[str, list[bytes]]:
+    """`public` 스키마 모든 테이블의 모든 행.
+
+    돌려주는 것: 행 전체를 `::text`로 바꾼 텍스트, bytea 열의 원래 바이트 목록.
+    """
+    from sqlalchemy import text
+
+    preparer = engine.sync_engine.dialect.identifier_preparer
+    rows_text: list[str] = []
+    raw: list[bytes] = []
+    async with engine.connect() as conn:
+        tables = list(
+            (
+                await conn.execute(
+                    text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+                )
+            ).scalars()
+        )
+        for table in tables:
+            q = preparer.quote(table)
+            result = await conn.execute(text(f"SELECT CAST(t AS text) FROM {q} AS t"))  # noqa: S608
+            rows_text.extend(f"{table}: {row}" for row in result.scalars())
+        columns = (
+            await conn.execute(
+                text(
+                    "SELECT table_name, column_name FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND data_type = 'bytea'"
+                )
+            )
+        ).all()
+        for table, column in columns:
+            result = await conn.execute(
+                text(f"SELECT {preparer.quote(column)} FROM {preparer.quote(table)}")  # noqa: S608
+            )
+            raw.extend(bytes(v) for v in result.scalars() if v is not None)
+    return "\n".join(rows_text), raw

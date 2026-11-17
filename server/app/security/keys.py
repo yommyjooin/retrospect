@@ -1,7 +1,8 @@
 """번호 암호화·조회 해시용 Tink 키셋 로딩 (ADR 0006).
 
 - AEAD 키셋(AES-256-GCM)으로 `users.phone_enc`를 암호화한다. AAD로 행(`user_id`)에 묶는다.
-- MAC 키셋(HMAC-SHA256, 32바이트 태그)으로 `users.phone_hash`를 만든다.
+- MAC 키셋(HMAC-SHA256, 32바이트 태그)으로 `users.phone_hash`를 만든다. 같은 키셋으로
+  인증번호 저장용 MAC(`otps.code_tag`)도 만든다. 입력에 용도 접두어를 붙여 번호 해시와 분리한다.
 - `KMS_KEK_URI`가 있으면 두 키셋은 KMS 키(KEK)로 암호화된 키셋이다.
   KMS 접근 코드는 이 파일에만 둔다.
 
@@ -31,6 +32,7 @@ mac.register()
 AEAD_KEYSET_AAD: Final = b"retrospect:keyset:phone-aead"
 MAC_KEYSET_AAD: Final = b"retrospect:keyset:phone-mac"
 PHONE_ENC_AAD_PREFIX: Final = b"retrospect:users.phone_enc:"
+OTP_TAG_PREFIX: Final = b"retrospect:otps.code_tag:"
 
 _AES_GCM_TYPE_URL: Final = "type.googleapis.com/google.crypto.tink.AesGcmKey"
 _HMAC_TYPE_URL: Final = "type.googleapis.com/google.crypto.tink.HmacKey"
@@ -177,6 +179,25 @@ class PhoneCrypto:
         """primary MAC 키로 만든 prefix 포함 MAC의 소문자 hex (74자)."""
         digest: bytes = self._mac.compute_mac(e164.encode("utf-8"))
         return digest.hex()
+
+    @staticmethod
+    def _otp_input(e164: str, code: str) -> bytes:
+        # `hash`의 입력(E.164, '+'로 시작)과 겹칠 수 없도록 용도 접두어를 붙인다(도메인 분리).
+        # 번호와 인증번호 모두 UTF-8 바이트(계약). ASCII 숫자 인증번호는 바이트가 같다.
+        return OTP_TAG_PREFIX + e164.encode("utf-8") + b":" + code.encode("utf-8")
+
+    def otp_tag(self, e164: str, code: str) -> bytes:
+        """인증번호 저장용 MAC(prefix 5바이트 + 태그 32바이트). 키 없이는 6자리 대입으로 못 푼다."""
+        tag: bytes = self._mac.compute_mac(self._otp_input(e164, code))
+        return tag
+
+    def otp_matches(self, tag: bytes, e164: str, code: str) -> bool:
+        """`tag`가 이 번호·인증번호의 `otp_tag`인지. 상수 시간 비교(Tink), 키셋의 모든 키로 확인."""
+        try:
+            self._mac.verify_mac(tag, self._otp_input(e164, code))
+        except tink.TinkError:
+            return False
+        return True
 
 
 def load_phone_crypto(settings: Settings, kek: aead.Aead | None = None) -> PhoneCrypto:
