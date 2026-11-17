@@ -88,17 +88,30 @@ svg{display:block}
 /* 아지트 방 */
 .phone>.scene{margin:0;flex:none;height:400px}
 .scene svg.room{width:390px;height:400px}
+/* 아지트 첫 화면: 방을 340px로 줄여(위아래 여백만 잘라 냄) 버튼 줄·참여 중 카드 2장·탭이 한 화면에 들어오게 */
+.phone>.scene.azit{height:340px}
+.scene.azit svg.room{height:340px}
 .winhint{position:absolute;right:10px;top:6px;display:flex;align-items:center;gap:6px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:20px;padding:3px 12px 3px 10px;font:700 13px/1.4 var(--f-body);box-shadow:0 3px 0 var(--ink);pointer-events:none}
 .winhint::after{content:"";position:absolute;left:58px;bottom:-9px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .bubble{position:absolute;left:12px;top:0;width:236px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:16px;padding:10px 14px;font-size:16px;line-height:1.5;box-shadow:0 4px 0 var(--ink)}
 .bubble b{display:block;font:20px/1.3 var(--f-title)}
 .bubble::after{content:"";position:absolute;left:140px;bottom:-10px;width:16px;height:16px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
-/* 큰 색 타일 */
-.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:8px var(--pad) 0}
-.tiles.two{grid-template-columns:repeat(2,1fr)}
-.tile{height:108px;font-size:15px;text-decoration:none;transition:transform .06s,box-shadow .06s}
-.tile:active{transform:translateY(3px);box-shadow:var(--shadow-press)}
+/* 버튼 줄: 가로형 낮은 버튼(아이콘 왼쪽 + 글자, 56px) */
+.acts{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px var(--pad) 0}
+.acts.two{grid-template-columns:repeat(2,1fr)}
+.abtn{height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);font:700 16px/1 var(--f-body);color:var(--ink);text-decoration:none;white-space:nowrap;transition:transform .06s,box-shadow .06s}
+.abtn svg{flex:none}
+.abtn:active{transform:translateY(3px);box-shadow:var(--shadow-press)}
 .t-gold{background:var(--gold)} .t-red{background:#D7263D;color:#fff} .t-sky{background:#9CC9F5}
+/* 참여 중: 공개일 가까운 순, 2장까지 + 더 보기 */
+.plabel{flex:none;display:block;padding:14px var(--pad) 6px}
+.jlist{flex:none;display:flex;flex-direction:column;gap:10px;padding:0 var(--pad)}
+.jcard{display:flex;align-items:center;gap:12px;height:64px;padding:0 8px 0 10px;text-decoration:none}
+.jcard .ico{width:40px;height:40px;border-radius:8px}
+.jcard .tx{flex:1;min-width:0;line-height:1.35}
+.jcard .tx b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jcard .tx .meta{display:block;font-size:14px}
+.jmore{flex:none;align-self:center;min-width:120px;height:48px;margin-top:6px;padding:0 16px;background:none;border:0;color:var(--on-bg);font:700 16px/1 var(--f-body);text-decoration:underline;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 /* 카드 행 */
 .srow{display:flex;align-items:center;gap:12px;min-height:68px;padding:8px 12px;margin:14px var(--pad) 0;text-decoration:none}
 .srow .tx{flex:1;min-width:0;line-height:1.4}
@@ -230,19 +243,23 @@ svg{display:block}
 <div class="phone theme-fir">
   <div class="status"></div>
   <div class="top"><span class="htitle">털실의 아지트</span></div>
-  <div class="scene"><svg class="room" data-room="1" data-keep="tree,cake,pot" role="group" aria-label="털실의 아지트 방. 크리스마스 트리, 생일 케이크, 봄 화분 기념품과 방석에 앉은 아바타, 밤하늘이 보이는 창문이 있다."></svg>
+  <div class="scene azit"><svg class="room" data-room="1" data-vb="0 22 390 340" data-keep="tree,cake,pot" role="group" aria-label="털실의 아지트 방. 크리스마스 트리, 생일 케이크, 봄 화분 기념품과 방석에 앉은 아바타, 밤하늘이 보이는 창문이 있다."></svg>
     <span class="winhint" aria-hidden="true">창문을 누르면 하늘로 ↗</span></div>
-  <nav class="tiles" aria-label="아지트 메뉴">
-    <a class="tile t-gold" href="#"><svg data-sprite="brush" data-px="4" aria-hidden="true"></svg>꾸미기</a>
-    <a class="tile t-red" href="#"><svg data-sprite="book" data-px="4" aria-hidden="true"></svg>다이어리</a>
-    <a class="tile t-sky" href="#"><svg data-sprite="talkb" data-px="4" aria-hidden="true"></svg>한마디</a>
+  <nav class="acts" aria-label="아지트 메뉴">
+    <a class="abtn t-gold" href="#"><svg data-sprite="brush" data-px="2" aria-hidden="true"></svg>꾸미기</a>
+    <a class="abtn t-red" href="#"><svg data-sprite="book" data-px="2" aria-hidden="true"></svg>다이어리</a>
+    <a class="abtn t-sky" href="#"><svg data-sprite="talkb" data-px="2" aria-hidden="true"></svg>한마디</a>
   </nav>
-  <a class="srow card" href="#"><span class="ico" style="background:#DDEEFA"><svg data-sprite="bottle" data-px="3" aria-hidden="true"></svg></span>
-    <span class="tx"><b>참여 중: 바닷가 병편지</b><span class="meta">8월 15일 <span class="rv"></span>. 그날 기념품이 하나 놓여요.</span></span><span class="chev" aria-hidden="true">›</span></a>
-  <p class="meta hint">기념품을 누르면 그 시즌의 내 답이 열려요.</p>
+  <span class="label plabel" id="join1">참여 중</span>
+  <div class="jlist" role="group" aria-labelledby="join1">
+    <a class="jcard card" href="#"><span class="ico" style="background:#DDEEFA"><svg data-sprite="bottle" data-px="3" aria-hidden="true"></svg></span>
+      <span class="tx"><b>바닷가 병편지</b><span class="meta">8월 15일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="jcard card" href="#"><span class="ico" style="background:#E5F0E8"><svg data-sprite="tree" data-px="1" aria-hidden="true"></svg></span>
+      <span class="tx"><b>솔방울네 크리스마스 트리</b><span class="meta">12월 25일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
+  </div>
   <nav class="tabs" data-on="home" aria-label="주 메뉴"></nav>
 </div>
-<p class="cap">하단 "아지트"(1). 창문(누를 곳 약 72×96px) → 기능 22 하늘(다른 시안). 기념품 누를 곳 52px 이상. 타일 셋은 높이 108px, 누르면 그림자가 줄며 내려앉는다.</p>
+<p class="cap">하단 "아지트"(1). 위에서부터 방(340px) → 버튼 줄(56px) → 참여 중 카드(64px, 공개일 가까운 순, 2장까지) → 탭. 창문(누를 곳 약 72×96px) → 기능 22 하늘. 기념품 누를 곳 52px 이상. 버튼은 누르면 그림자가 줄며 내려앉는다. 참여 중 시즌이 없으면 "참여 중" 라벨과 카드 줄을 통째로 그리지 않는다(빈칸 문구 없음).</p>
 </section>
 
 <!-- ===== 19-2 첫 아지트 ===== -->
@@ -251,18 +268,47 @@ svg{display:block}
 <div class="phone theme-fir">
   <div class="status"></div>
   <div class="top"><span class="htitle">털실의 아지트</span></div>
-  <div class="scene"><svg class="room" data-room="1" data-keep="" data-welcome="1" role="group" aria-label="처음 아지트 방. 방석에 앉은 아바타가 인사하고, 노래 나오는 라디오, 책장, 스탠드가 있고 창문 밖은 눈 오는 밤이다."></svg>
+  <div class="scene azit"><svg class="room" data-room="1" data-vb="0 22 390 340" data-keep="" data-welcome="1" role="group" aria-label="처음 아지트 방. 방석에 앉은 아바타가 인사하고, 노래 나오는 라디오, 책장, 스탠드가 있고 창문 밖은 눈 오는 밤이다."></svg>
     <div class="bubble" role="note"><b>어서 와요!</b>시즌 하나를 지나면 그때를 기억할 물건이 여기 놓여요.</div></div>
-  <nav class="tiles two" aria-label="아지트 메뉴">
-    <a class="tile t-red" href="#"><svg data-sprite="book" data-px="4" aria-hidden="true"></svg>다이어리</a>
-    <a class="tile t-sky" href="#"><svg data-sprite="talkb" data-px="4" aria-hidden="true"></svg>한마디</a>
+  <nav class="acts two" aria-label="아지트 메뉴">
+    <a class="abtn t-red" href="#"><svg data-sprite="book" data-px="3" aria-hidden="true"></svg>다이어리</a>
+    <a class="abtn t-sky" href="#"><svg data-sprite="talkb" data-px="3" aria-hidden="true"></svg>한마디</a>
   </nav>
-  <a class="srow card" href="#"><span class="ico" style="background:#E5F0E8"><svg data-sprite="tree" data-px="2" aria-hidden="true"></svg></span>
-    <span class="tx"><b>참여 중: 솔방울네 크리스마스 트리</b><span class="meta">12월 25일 <span class="rv"></span></span></span><span class="chev" aria-hidden="true">›</span></a>
+  <span class="label plabel" id="join2">참여 중</span>
+  <div class="jlist" role="group" aria-labelledby="join2">
+    <a class="jcard card" href="#"><span class="ico" style="background:#E5F0E8"><svg data-sprite="tree" data-px="1" aria-hidden="true"></svg></span>
+      <span class="tx"><b>솔방울네 크리스마스 트리</b><span class="meta">12월 25일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
+  </div>
   <p class="meta hint">서두를 것 없어요. 창문을 누르면 하늘로 가요.</p>
   <nav class="tabs" data-on="home" aria-label="주 메뉴"></nav>
 </div>
-<p class="cap">계정 연결 직후(0). 꾸미기 타일은 기념품이 생기면 나타난다(누를 수 없는 버튼 대신 없음). 빈 자리 표시 없이 기본 가구·아바타·라디오 음표로 채우고, 아바타 말풍선이 안내한다.</p>
+<p class="cap">계정 연결 직후(0). 같은 구조에서 꾸미기만 빠져 버튼이 둘이다(기념품이 생기면 나타난다. 누를 수 없는 버튼 대신 없음). 빈 자리 표시 없이 기본 가구·아바타·라디오 음표로 채우고, 아바타 말풍선이 안내한다. 말풍선이 창문 표시 자리를 가려서 창문 안내는 카드 아래 한 줄로 둔다.</p>
+</section>
+
+<!-- ===== 19-1b 참여 중 시즌 셋 ===== -->
+<section class="shot" aria-label="19 아지트 참여 중 시즌 셋">
+<h2># 19 · 아지트 — 참여 중 시즌이 셋일 때</h2>
+<div class="phone theme-fir">
+  <div class="status"></div>
+  <div class="top"><span class="htitle">털실의 아지트</span></div>
+  <div class="scene azit"><svg class="room" data-room="1" data-vb="0 22 390 340" data-keep="tree,cake,pot" role="group" aria-label="털실의 아지트 방. 크리스마스 트리, 생일 케이크, 봄 화분 기념품과 방석에 앉은 아바타, 밤하늘이 보이는 창문이 있다."></svg>
+    <span class="winhint" aria-hidden="true">창문을 누르면 하늘로 ↗</span></div>
+  <nav class="acts" aria-label="아지트 메뉴">
+    <a class="abtn t-gold" href="#"><svg data-sprite="brush" data-px="2" aria-hidden="true"></svg>꾸미기</a>
+    <a class="abtn t-red" href="#"><svg data-sprite="book" data-px="2" aria-hidden="true"></svg>다이어리</a>
+    <a class="abtn t-sky" href="#"><svg data-sprite="talkb" data-px="2" aria-hidden="true"></svg>한마디</a>
+  </nav>
+  <span class="label plabel" id="join3">참여 중</span>
+  <div class="jlist" role="group" aria-labelledby="join3">
+    <a class="jcard card" href="#"><span class="ico" style="background:#FFF3D6"><svg data-sprite="cake" data-px="2" aria-hidden="true"></svg></span>
+      <span class="tx"><b>모과네 생일 케이크</b><span class="meta">6월 12일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="jcard card" href="#"><span class="ico" style="background:#DDEEFA"><svg data-sprite="bottle" data-px="3" aria-hidden="true"></svg></span>
+      <span class="tx"><b>바닷가 병편지</b><span class="meta">8월 15일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
+  </div>
+  <button class="jmore" type="button" aria-expanded="false" aria-label="참여 중 시즌 더 보기">더 보기 ⌄</button>
+  <nav class="tabs" data-on="home" aria-label="주 메뉴"></nav>
+</div>
+<p class="cap">셋째 시즌(솔방울네 크리스마스 트리, 12월 25일)은 접혀 있다. "더 보기"(48px)에는 숫자를 붙이지 않는다. 누르면 그 자리에서 나머지 카드가 공개일 가까운 순으로 펼쳐지고 화면이 아래로 스크롤되며, 버튼은 "접기 ⌃"로 바뀐다. 진행 막대·남은 날 수·개수 표시 없음.</p>
 </section>
 
 <!-- ===== 19-3 꾸미기 ① ===== -->
@@ -711,7 +757,8 @@ const KEEP={
 let RID=0;
 function room(s){
   const id="r"+(RID++);
-  s.setAttribute("viewBox","0 0 390 400");s.setAttribute("shape-rendering","crispEdges");
+  /* data-vb: 아지트 첫 화면은 위아래 빈 여백을 잘라 340px로 보인다(그림 크기는 그대로) */
+  s.setAttribute("viewBox",s.dataset.vb||"0 0 390 400");s.setAttribute("shape-rendering","crispEdges");
   const keep=(s.dataset.keep||"").split(",").filter(Boolean),sel=s.dataset.sel,placed=s.dataset.placed;
   const ce=s.dataset.cell?s.dataset.cell.split(",").map(Number):null;
   const defs=el("defs",{});

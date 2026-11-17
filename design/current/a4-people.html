@@ -217,8 +217,23 @@ button{font-family:inherit;cursor:pointer}
 .bundle .me{position:absolute;right:-6px;top:-4px;font:13px/1 var(--f-pixel);padding:3px 5px 2px;border-radius:5px;border:1.5px solid #141414;background:#F5C842;color:#141414}
 
 /* 아지트 요약: a4-home #19 방 그림 */
-.phone>.scene.azroom{margin:0;flex:none;height:400px;position:relative;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);overflow:hidden}
-.scene svg.room{width:390px;height:400px}
+/* a4-home #19와 같은 구조: 방 340px(위아래 여백만 잘라 냄) → 버튼 줄 → 참여 중 카드 → 탭 */
+.phone>.scene.azroom{margin:0;flex:none;height:340px;position:relative;overflow:hidden}
+.scene svg.room{width:390px;height:340px}
+.acts{flex:none;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px var(--pad) 0}
+.acts.two{grid-template-columns:repeat(2,1fr)}
+.abtn{height:56px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 6px;border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);font:700 16px/1 var(--f-body);color:var(--ink);text-decoration:none;white-space:nowrap;transition:transform .06s,box-shadow .06s}
+.abtn svg{flex:none}
+.abtn:active{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.t-gold{background:var(--gold)} .t-red{background:#D7263D;color:#fff} .t-sky{background:#9CC9F5}
+.plabel{flex:none;padding:14px var(--pad) 6px}
+.jlist{flex:none;display:flex;flex-direction:column;gap:10px;padding:0 var(--pad)}
+.jcard{display:flex;align-items:center;gap:12px;height:64px;padding:0 8px 0 10px;text-decoration:none}
+.jcard .ico{width:40px;height:40px;border-radius:8px;border:2px solid var(--ink);display:grid;place-items:center;flex:none}
+.jcard .tx{flex:1;min-width:0;line-height:1.35}
+.jcard .tx b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.jcard .tx .meta{display:block;font-size:14px}
+.jmore{flex:none;align-self:center;min-width:120px;height:48px;margin-top:6px;padding:0 16px;background:none;border:0;color:var(--on-bg);font:700 16px/1 var(--f-body);text-decoration:underline;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .winhint{position:absolute;right:10px;top:6px;display:flex;align-items:center;gap:6px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:20px;padding:3px 12px 3px 10px;font:700 13px/1.4 var(--f-body);box-shadow:0 3px 0 var(--ink);pointer-events:none}
 .winhint::after{content:"";position:absolute;left:58px;bottom:-9px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .scard{min-height:64px}
@@ -434,19 +449,24 @@ button{font-family:inherit;cursor:pointer}
 <div class="grid">
 
 <section class="shot">
-<h2>⑨ 아지트 요약 — 기념품 + 진행 중 카드</h2>
-<p class="memo">아지트 방에는 시즌 오브제를 놓지 않는다. 지난 시즌은 기념품(오브제 × 해마다 하나)으로만, 진행 중 시즌은 카드로만. a4-home #19와 같은 규칙을 한 장으로 줄였다방 그림은 a4-home #19의 아이소메트릭 방 그대로(꾸미기·다이어리·한마디 타일은 a4-home 그대로라 뺐다).</p>
+<h2>⑨ 털실의 아지트 — 기념품 + 참여 중 카드</h2>
+<p class="memo">a4-home #19 아지트 첫 화면과 같은 구조: 방 → 꾸미기/다이어리/한마디 버튼 줄 → "참여 중" 카드(공개일 가까운 순, 2장까지, 셋 이상이면 숫자 없는 "더 보기") → 탭. 방에는 시즌 오브제를 놓지 않고 기념품만 둔다. 참여 중 시즌은 카드로만 보이고, 공개되면 카드가 사라지며 그 오브제의 기념품이 방에 하나 놓인다.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
- <div class="top"><span class="htitle" style="padding-left:12px">털실의 아지트</span></div>
- <div class="scene azroom"><svg class="room" data-room="1" data-keep="tree,cake,pot" role="group" aria-label="털실의 아지트 방. 크리스마스 트리, 생일 케이크, 봄 화분 기념품과 방석에 앉은 아바타, 밤하늘이 보이는 창문이 있다. 시즌 오브제는 놓이지 않는다."></svg>
-  <span class="winhint" aria-hidden="true">창문을 누르면 하늘로 ↗</span><span class="ktag" style="left:12px;top:8px">기념품만 놓여요</span></div>
- <div class="body" style="padding-top:8px">
-  <span class="label">진행 중</span>
-  <a class="scard" href="#"><span class="ico" style="background:#E5F0E8"><svg data-spr="treeS" data-px="2" aria-hidden="true"></svg></span><span class="tx"><b>솔방울네 크리스마스 트리</b><span class="meta">12월 25일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
-  <a class="scard" href="#"><span class="ico" style="background:#DDEEFA"><svg data-spr="bottle" data-px="3" aria-hidden="true"></svg></span><span class="tx"><b>바닷가 병편지</b><span class="meta">8월 15일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
-  <p class="rule">공개되면 카드가 사라지고 그 오브제의 기념품이 방에 하나 놓여요.</p>
+ <div class="top"><span class="htitle" style="padding-left:12px;font-size:26px">털실의 아지트</span></div>
+ <div class="scene azroom"><svg class="room" data-room="1" data-vb="0 22 390 340" data-keep="tree,cake,pot" role="group" aria-label="털실의 아지트 방. 크리스마스 트리, 생일 케이크, 봄 화분 기념품과 방석에 앉은 아바타, 밤하늘이 보이는 창문이 있다. 시즌 오브제는 놓이지 않는다."></svg>
+  <span class="winhint" aria-hidden="true">창문을 누르면 하늘로 ↗</span></div>
+ <nav class="acts" aria-label="아지트 메뉴">
+  <a class="abtn t-gold" href="#"><svg data-sprite="brush" data-px="2" aria-hidden="true"></svg>꾸미기</a>
+  <a class="abtn t-red" href="#"><svg data-sprite="book" data-px="2" aria-hidden="true"></svg>다이어리</a>
+  <a class="abtn t-sky" href="#"><svg data-sprite="talkb" data-px="2" aria-hidden="true"></svg>한마디</a>
+ </nav>
+ <span class="label plabel" id="azjoin">참여 중</span>
+ <div class="jlist" role="group" aria-labelledby="azjoin">
+  <a class="jcard card" href="#"><span class="ico" style="background:#DDEEFA"><svg data-spr="bottle" data-px="3" aria-hidden="true"></svg></span><span class="tx"><b>바닷가 병편지</b><span class="meta">8월 15일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
+  <a class="jcard card" href="#"><span class="ico" style="background:#E5F0E8"><svg data-spr="treeS" data-px="3" aria-hidden="true"></svg></span><span class="tx"><b>솔방울네 크리스마스 트리</b><span class="meta">12월 25일에 공개돼요</span></span><span class="chev" aria-hidden="true">›</span></a>
  </div>
+ <div style="flex:1" aria-hidden="true"></div>
  <nav class="tabs" data-tabs="아지트"></nav>
 </div>
 </section>
@@ -802,7 +822,8 @@ const KEEP={
 let RID=0;
 function room(s){
   const id="r"+(RID++);
-  s.setAttribute("viewBox","0 0 390 400");s.setAttribute("shape-rendering","crispEdges");
+  /* data-vb: 아지트 첫 화면은 위아래 빈 여백을 잘라 340px로 보인다(그림 크기는 그대로) */
+  s.setAttribute("viewBox",s.dataset.vb||"0 0 390 400");s.setAttribute("shape-rendering","crispEdges");
   const keep=(s.dataset.keep||"").split(",").filter(Boolean),sel=s.dataset.sel,placed=s.dataset.placed;
   const ce=s.dataset.cell?s.dataset.cell.split(",").map(Number):null;
   const defs=el("defs",{});
