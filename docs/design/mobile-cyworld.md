@@ -26,7 +26,7 @@
 
 ## 공통 CSS
 
-모든 a3 시안은 `docs/design/directions/a3-base.css`의 내용을 HTML `<style>` 맨 앞에 그대로 붙여 쓴다(자체 완결 유지). 값을 바꾸고 싶으면 파일마다 고치지 말고 PM에게 보고한다.
+모든 a3 시안은 `design/explorations/2026-11-17-a3-mobile/a3-base.css`의 내용을 HTML `<style>` 맨 앞에 그대로 붙여 쓴다(자체 완결 유지). 값을 바꾸고 싶으면 파일마다 고치지 말고 PM에게 보고한다.
 
 ## 원칙 (그대로)
 
