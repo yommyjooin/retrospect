@@ -1296,6 +1296,10 @@ def test_error_bodies_have_only_the_error_key(api: SeasonApi) -> None:
         pytest.param("2031-04-01T00:00:00+99:00", id="offset-plus-99"),
         pytest.param("2031-04-01T00:00:00+23:60", id="offset-minute-60"),
         pytest.param("2031-04-01T00:00:00-23:60", id="offset-minus-minute-60"),
+        pytest.param("2031-04-01T00:00:00+12:60", id="offset-12-60"),
+        pytest.param("2031-04-01T00:00:00+12:99", id="offset-12-99"),
+        pytest.param("2031-04-01T00:00:00-00:60", id="offset-minus-00-60"),
+        pytest.param("2031-04-01T00:00:00+00:99", id="offset-00-99"),
     ],
 )
 async def test_a_leap_second_or_an_offset_outside_plus_minus_23_59_is_invalid_reveal_at(
@@ -1314,6 +1318,9 @@ async def test_a_leap_second_or_an_offset_outside_plus_minus_23_59_is_invalid_re
         ("2031-04-01T23:59:00+23:59", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
         ("2031-03-31T00:01:00-23:59", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
         ("2031-04-01T23:59:59Z", datetime(2031, 4, 1, 23, 59, 59, tzinfo=UTC)),
+        ("2031-04-01T12:59:00+12:59", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
+        ("2031-03-31T23:00:00-01:00", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
+        ("2031-04-01T00:59:00+00:59", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
     ],
 )
 def test_offsets_up_to_plus_minus_23_59_and_second_59_are_accepted(
@@ -1434,3 +1441,79 @@ def test_a_naive_clock_does_not_affect_opening_a_season_by_invite_code(
         assert missing.status_code == 404
         assert missing.json() == {"error": "not_found"}
         assert naive.invite("K7MQXP2U", headers=headers).status_code == 404
+
+
+# ---------------------------------------------------------------- 411b7fa 명확화
+# naive clock 규칙은 POST /seasons, GET /seasons, GET /seasons/{season_id} 모두에 적용된다.
+# 형식이 맞는 토큰 = 스킴이 대소문자 구분 없이 Bearer, 공백 하나 이상 뒤 공백 아닌 글자 1자 이상.
+
+MALFORMED_BEARER = [
+    pytest.param(None, id="no-header"),
+    pytest.param("Basic eDp5", id="basic"),
+    pytest.param("Bearer", id="bearer-only"),
+    pytest.param("Bearer   ", id="bearer-and-spaces"),
+    pytest.param("bearer ", id="lowercase-bearer-and-space"),
+    pytest.param("Bearerabcdefgh", id="no-space"),
+]
+
+
+@pytest.mark.parametrize("authorization", MALFORMED_BEARER)
+def test_with_a_naive_clock_a_malformed_authorization_is_401_on_every_seasons_endpoint(
+    season_app_factory: SeasonAppFactory, authorization: str | None
+) -> None:
+    naive = season_app_factory(app_clock=NaiveClock())
+    sid = str(uuid.uuid4())
+    responses = {
+        "create": naive.create_season(
+            None, season_body(lambda: AUTH_T0), authorization=authorization
+        ),
+        "create broken body": naive.create_raw(None, b"{", authorization=authorization),
+        "list": naive.list_seasons(None, authorization=authorization),
+        "detail": naive.get_season(None, sid, authorization=authorization),
+        "detail not uuid": naive.get_season(None, "not-a-uuid", authorization=authorization),
+    }
+    for name, r in responses.items():
+        assert r.status_code == 401, (name, r.text)
+        assert r.json() == {"error": "unauthorized"}, name
+        assert r.headers.get("www-authenticate") == "Bearer", name
+
+
+@pytest.mark.parametrize(
+    "authorization",
+    [
+        pytest.param("Bearer !!!", id="punctuation-token"),
+        pytest.param("bEaReR    x", id="mixed-case-many-spaces-one-char"),
+        pytest.param("BEARER unknownTokenUnknownToken", id="uppercase-unknown"),
+    ],
+)
+async def test_with_a_naive_clock_any_well_formed_bearer_token_is_503_on_every_seasons_endpoint(
+    season_app_factory: SeasonAppFactory, auth_db: Any, authorization: str
+) -> None:
+    naive = season_app_factory(app_clock=NaiveClock())
+    responses = {
+        "create": naive.create_season(
+            None, season_body(lambda: AUTH_T0), authorization=authorization
+        ),
+        "create broken body": naive.create_raw(None, b"{", authorization=authorization),
+        "list": naive.list_seasons(None, authorization=authorization),
+        "detail": naive.get_season(None, str(uuid.uuid4()), authorization=authorization),
+        "detail not uuid": naive.get_season(None, "not-a-uuid", authorization=authorization),
+    }
+    for name, r in responses.items():
+        assert r.status_code == 503, (name, r.text)
+        assert r.json() == {"error": "unavailable"}, name
+    assert await season_and_question_counts(auth_db) == (0, 0)
+
+
+def test_with_a_naive_clock_season_detail_with_a_valid_token_is_503_before_404(
+    api: SeasonApi, season_app_factory: SeasonAppFactory
+) -> None:
+    token, _ = api.login_user()
+    other, _ = api.login_user()
+    mine = create_ok(api, token)["id"]
+    theirs = create_ok(api, other)["id"]
+    naive = season_app_factory(app_clock=NaiveClock())
+    for target in (mine, theirs, str(uuid.uuid4()), "not-a-uuid"):
+        r = naive.get_season(token, target)
+        assert r.status_code == 503, (target, r.text)
+        assert r.json() == {"error": "unavailable"}
