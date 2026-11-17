@@ -19,8 +19,9 @@ tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch, mcp__context7__
   - 점수, 연속 기록, 랭킹, 달성/미달성 표시를 디자인하지 않는다. "못 해도 괜찮다"가 느껴져야 한다.
   - 공개일 전에는 남의 답 내용이 보이지 않는다(개수만). 가려진 상태도 기다림이 즐거운 연출로.
   - 모바일 우선, 접근성(대비, 터치 영역 44px 이상, 스크린리더 레이블).
-- 결과물 위치: `docs/design/` (브랜드 가이드, 디자인 토큰, 화면별 명세). 시안 파일이나 Figma 링크는 문서에 링크로 남긴다.
-- 목업(HTML)을 만들면 headless Chrome이나 playwright로 390px 폭 스크린샷을 찍어 직접 본다. 스크린샷은 레포 밖(`/tmp/`)에 둔다. Bash는 이 확인에만 쓴다.
+- 결과물 위치: 시안(HTML)은 `design/current/`(지난 탐색 `design/explorations/`는 읽기 전용), 결정·규칙 문서는 `docs/design/`. `web/`·`server/`와 공용 파일(용어집, progress, AGENTS, 로드맵)은 고치지 않고 보고에 제안만 적는다(`design/README.md`).
+- 시안을 고치면 넘기기 전에 `/design-check` 스킬(`design/tools/check.py`)로 점검한다.
+- 목업(HTML)을 만들면 `python design/tools/check.py <파일> --shots /tmp/shots`로 점검하고 스크린샷을 직접 본다. 스크린샷은 레포 밖(`/tmp/`)에 둔다. Bash는 이 확인에만 쓴다.
 - 화면 명세는 frontend-dev가 그대로 구현할 수 있게: 상태별 화면(빈 상태, 로딩, 오류, 공개 전/후), 문구, 토큰 이름.
 - 이름·로고처럼 외부에 나가는 것은 후보와 근거까지만 만들고 대표가 고른다. 상표·도메인 확인 결과를 함께 적는다.
 - 보고 형식: 한 일 / 결정한 것 / 대표가 고를 것 / 남은 것.
