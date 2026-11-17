@@ -51,6 +51,7 @@
 - 인증("로그인")은 auth 계약의 `Authorization: Bearer <token>` 규칙과 같다. 실패하면 `401 {"error": "unauthorized"}` + `WWW-Authenticate: Bearer`. 어느 이유인지 구분할 수 없다.
 - 시각 필드(`reveal_at`, `created_at`)는 ISO 8601 문자열이고 UTC 오프셋(`Z` 또는 `±HH:MM`)을 포함한다. 같은 시각(instant)이면 오프셋은 달라도 된다. 마이크로초까지 같은 시각이어야 한다.
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`)로 센다. "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음)이다.
+- "U+0000이 들어 있으면 안 된다"는 규칙이 있는 모든 필드(`title`, `theme`, `questions` 항목)에는 짝이 없는 서로게이트(U+D800–U+DFFF, JSON의 `"\ud800"` 같은 이스케이프)도 들어 있으면 안 된다. 어기면 그 필드의 `400` 오류 코드다(`503`이 아니다).
 
 ### 시즌 상세 (`SeasonDetail`)
 
