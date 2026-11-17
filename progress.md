@@ -9,7 +9,7 @@
 - **한 일**: `/feature` 전 과정. 요구사항(`docs/product/requirements/season-create.md`, 대표 답변으로 확정) → 계약(`docs/architecture/contracts/seasons.md`, `server-foundation.md`에 `Season.invite_code`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 1428개. `features.json` `season-create` `passes: true`(API 기준, 초대 링크 웹 주소는 로드맵 6).
 - **결정과 이유**: 초대 코드 8자 Crockford Base32(대표: 입력하기 쉬운 길이). 40비트라 대입 공격에 약함 → 로드맵 7에 초대 코드 조회 IP 제한 추가. 범위는 생성 + 내 시즌 목록·상세 + 초대 코드로 열기(대표). 공개일은 미래·365일 이내, 나머지 값은 추천대로(대표). 계약 명확화(PM): naive clock, 저장된 visibility 표시, 동시 요청 201/429만, 윤초·오프셋 범위, Bearer 형식, 짝 없는 서로게이트 400, `app.invite_codes` 공개 이름 여섯 개.
 - **반려 사유 기록**: ① 공개 계약 모듈에 계약 없는 공개 이름(`ALPHABET`, `LENGTH`, `is_normal_form`) — auth 때와 같은 유형 ② 새 공개 이름 테스트가 mutmut 주입 이름을 세어 뮤테이션 CI 전체를 깨뜨림. 교훈: `only_mutate`나 모듈 구조를 바꾸면 재검수 완료 조건에 "레포 설정 그대로 mutmut stats 수집 통과"를 넣는다.
-- **남은 일**: 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — 새 인수 테스트 파일과 기존 `support.py`·`conftest.py` 헬퍼 추가, 기존 단언 변경 없음). QA 권고(낮음): 생성 제한의 READ COMMITTED 의존 고정·문서화, 접근 로그의 초대 코드 경로(로드맵 7 로그 정책), 라우팅 밖 오류 본문 형식, 요청 본문 크기 제한.
+- **남은 일**: 시즌의 오브제 색·무늬 자리(main의 기획 노트, `vision.md` 그림 방향)는 이번 계약·구현에 없음 → 대표 확인 후 후속 작업. 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — 새 인수 테스트 파일과 기존 `support.py`·`conftest.py` 헬퍼 추가, 기존 단언 변경 없음). QA 권고(낮음): 생성 제한의 READ COMMITTED 의존 고정·문서화, 접근 로그의 초대 코드 경로(로드맵 7 로그 정책), 라우팅 밖 오류 본문 형식, 요청 본문 크기 제한.
 - **막힌 것**: 없음
 - **다음 시작점**: 로드맵 3 게스트 답 작성·트리 조회 API(`guest-answer`, `reveal-hidden`, `tree-view`). `/invites/{code}` 응답의 질문 id를 그대로 쓴다. 닉네임 규칙은 `server-foundation.md` `Answer`.
 
@@ -36,6 +36,21 @@
 - **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
 - **막힌 것**: 없음
 - **다음 시작점**: `server/app/services/seasons.py`, `server/app/api/seasons.py`, `docs/architecture/contracts/seasons.md`
+## 2026-11-17 — #14 크리스마스 질문 세트 초안 (content-writer, 브랜치 `docs/christmas-questions`, PR #17)
+
+- **한 일**: `docs/content/questions/christmas-2026.md` 초안. 기본 7개(모임 6 + 공개일 1, 10분 안팎), 예비 "더 깊게(아는 사이)"·"더 가볍게" 각 5개. 근거 절(구체성, 평범한 순간의 재발견, 감사 표현, 좋은 일 나누기, 지속, 긍정 표현적 글쓰기). `docs/README.md` 목록에 `content/` 추가.
+- **결정과 이유**: 대표 피드백("답하고 싶을까?")으로 8개 워크시트를 짧게 바로 묻는 말투로 줄임(대표 예시 세 질문이 기본 1–3번). 참여자는 처음 보는 사이·아는 사이 모두 가능 → 기본은 처음 보는 사람 기준, 깊이는 각자. 공개일 질문(7번)은 앱에서 받는다 → 이슈 #18. 고마운 사람 질문 실명은 각자 알아서. 6번은 "~까?"로, 3번 도움말 "낮잠 장인상은 어때요?"(대표).
+- **남은 일**: 대표 머지. 노션 Plan A/B·모임 형식 확인, 외부 수업 표현 겹침 확인.
+- **막힌 것**: 없음
+- **다음 시작점**: 이슈 #18(`/feature`)
+
+## 2026-11-17 — 기획 정리와 릴리즈 버전 (PM)
+
+- **한 일**: #11(인증) 머지. 기획 논의 결과를 PR #13으로 반영(성장, 해본 것, 점 잇기 세 방법, 하늘 화면, 낯선 나, 오브제 그림 방향, AI스러운 이름 정리, 외부 강의 출처 정리). 이슈 #14(크리스마스 질문 세트). 릴리즈를 0.x로 되돌림(#15, 태그 v0.1.0), 0.2.0 릴리즈.
+- **결정과 이유**: 출시 전 0.x, 출시 때 `Release-As: 1.0.0`. 비슷한 답 찾기는 외부 AI vs 서버 안 모델을 나중에 ADR로(개인정보). 하늘 화면은 천문도/밤하늘 시안 비교 후 결정.
+- **남은 일**: 로드맵 2 시즌 생성 API(시즌에 오브제 색·무늬 자리 두기), #14 질문 세트, 로드맵 5 디자인(공개일 화면 이름, 하늘 시안, 사용자 호칭).
+- **막힌 것**: 없음
+- **다음 시작점**: `docs/product/roadmap.md` 2번 → `/feature 시즌 생성`
 
 ## 2026-11-16 — #7 인증 마무리: QA 통과 (PM)
 
