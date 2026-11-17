@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A2 시즌 주인과 시즌 홈피 (기능 13–18, 시안)</title>
+<style>
+/* ===== 이름 자리: 여기 두 줄만 바꾸면 화면 전체가 바뀐다 ===== */
+:root{
+  --brand-name: "Retrospect(가칭)";
+  --reveal-name: "도착하는 날";
+}
+/* ===== 토큰 (a-cyworld 그대로 + 폰 규칙) ===== */
+:root{
+  --c-outer:#7B86C4; --c-binder:#8EC3E0; --c-binder-edge:#4F8DB8; --c-page:#FFFFFF;
+  --c-tab:#2B6FA8; --c-tab-hi:#3E8FC6; --c-link:#2255AA; --c-orange:#FF8A00;
+  --c-pink:#F7B6C8; --c-sky:#A9D6F0; --c-ink:#1B1B1B; --c-ink-soft:#5E5E5E; --c-navy:#1B2A4A;
+  --c-rule:#B9C3CF; --c-red:#E8322B; --c-green:#2E9B4A; --c-night:#C2410C; --c-cell:#EAF4FB; --c-on:#FFF1C9;
+  /* 하단 인덱스 탭 색(흰 글씨 AA 이상) */
+  --t-home:#2B6FA8; --t-season:#B23A68; --t-sky:#22306B; --t-more:#2F6E42;
+  --f-px:"Galmuri11","Galmuri14","NeoDunggeunmo","DungGeunMo",monospace;
+  --f-body:"Gothic A1","돋움",Dotum,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  --f-sign:"Black Han Sans","Galmuri11",sans-serif;
+  --touch:44px; --binder-pad:10px; --itab-h:58px;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#2A2F55;font-family:var(--f-body);color:var(--c-ink);padding:24px 16px 48px}
+.doc-head{max-width:1300px;margin:0 auto 20px;color:#fff}
+.doc-head h1{font-family:var(--f-px);font-size:22px;margin:0 0 6px}
+.doc-head p{margin:0;font-size:15px;color:#D5D9F0;line-height:1.6}
+.board{display:flex;flex-wrap:wrap;gap:28px 24px;justify-content:center}
+.shot{display:flex;flex-direction:column;gap:8px;width:390px}
+.shot>h2{font-family:var(--f-px);font-size:15px;color:#fff;margin:0;line-height:1.4}
+.shot>.memo{font-size:13px;color:#D5D9F0;margin:0;line-height:1.5}
+.brand::after{content:var(--brand-name)}
+.rv::after{content:var(--reveal-name)}
+
+/* ===== 휴대폰 프레임 ===== */
+.phone{width:390px;height:844px;overflow:hidden;position:relative;background:var(--c-outer);
+  background-image:linear-gradient(#fff,#fff),linear-gradient(#fff,#fff),linear-gradient(#fff,#fff),linear-gradient(#fff,#fff);
+  background-size:4px 4px;background-repeat:no-repeat;background-position:22px 4px,120px 2px,250px 6px,340px 3px;
+  padding:12px 6px 0;display:flex;flex-direction:column;font-size:15px}
+.phone.tabbed{padding-bottom:14px}
+.binder{flex:1;min-height:0;background:var(--c-binder);border:2px solid var(--c-binder-edge);border-radius:10px;
+  position:relative;padding:var(--binder-pad);display:flex;flex-direction:column;margin-bottom:10px}
+.phone.tabbed .binder{border-radius:10px 10px 4px 4px;margin-bottom:0}
+.binder::before{content:"";position:absolute;inset:3px;border:2px dashed #fff;border-radius:7px;pointer-events:none}
+.topline{display:flex;align-items:center;justify-content:space-between;padding:0 4px 4px;position:relative;z-index:1;min-height:28px}
+.nights{font-family:var(--f-px);font-size:13px;color:var(--c-navy);display:flex;align-items:center;gap:6px}
+.nights b{display:inline-block;background:#fff;border:1px solid var(--c-navy);color:var(--c-night);padding:1px 6px;font-size:15px;line-height:18px}
+.topline .brand{font-family:var(--f-px);font-size:13px;color:var(--c-navy)}
+.titleline{position:relative;z-index:1;padding:0 4px 6px;font-family:var(--f-px);font-weight:700;font-size:16px;color:var(--c-navy);display:flex;align-items:center;gap:6px}
+.spread{flex:1;display:flex;min-height:0;position:relative;z-index:1}
+.rings{width:14px;flex:none;
+  background:repeating-linear-gradient(to bottom,transparent 0 16px,#8B95A3 16px 17px,#E6EAEF 17px 20px,#AEB6C1 20px 23px,#6E7886 23px 24px,transparent 24px 42px)}
+.page{flex:1;min-width:0;background:var(--c-page);border:1px solid #6E8FA8;position:relative;overflow:hidden;display:flex;flex-direction:column}
+.page::before{content:"";position:absolute;left:2px;top:0;bottom:0;width:8px;
+  background:radial-gradient(circle at 4px 20px,#7FA9C6 0 3px,transparent 3.5px) 0 0/8px 42px repeat-y;pointer-events:none}
+.page-in{padding:10px 10px 12px 14px;display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
+/* 넘기는 속지: 뒤에 같은 장 두 장이 늘 겹쳐 있다(장 수가 줄지 않는다 = 진행 표시 아님) */
+.page.stack{overflow:visible;margin-right:6px;margin-bottom:6px;
+  box-shadow:3px 3px 0 #fff,3px 3px 0 1px #6E8FA8,6px 6px 0 #fff,6px 6px 0 1px #6E8FA8}
+.page.stack .page-in{overflow:hidden}
+.dogear{position:absolute;right:-1px;bottom:-1px;width:22px;height:22px;background:linear-gradient(135deg,#fff 0 50%,#D6E6F2 50%);
+  border-left:1px solid #6E8FA8;border-top:1px solid #6E8FA8;pointer-events:none}
+.leaf-name{align-self:flex-start;font-family:var(--f-px);font-size:15px;font-weight:700;color:var(--c-ink);background:var(--c-pink);border:2px solid var(--c-ink);
+  padding:3px 10px;margin-left:-4px;box-shadow:2px 2px 0 var(--c-ink)}
+.leaf-name.sky{background:var(--c-sky)} .leaf-name.yel{background:#FFE14D} .leaf-name.grn{background:#B8E6C4}
+
+/* ===== 하단 인덱스 탭: 바인더 아래 가장자리에서 튀어나온 색 탭 ===== */
+.itabs{display:flex;gap:4px;padding:0 10px;height:calc(var(--itab-h) + 8px);flex:none;align-items:flex-start}
+.itab{flex:1;height:var(--itab-h);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  background:var(--tc);color:#fff;font-family:var(--f-px);font-size:14px;text-decoration:none;
+  border:2px solid var(--c-ink);border-top:none;border-radius:0 0 8px 8px;box-shadow:inset 0 -3px 0 rgba(0,0,0,.18)}
+.itab.on{background:#fff;color:var(--tc);font-weight:700;height:calc(var(--itab-h) + 8px);box-shadow:inset 0 4px 0 var(--tc)}
+.itab svg{flex:none}
+
+/* ===== 속지 안 요소 ===== */
+.sec{display:flex;align-items:center;justify-content:space-between;font-family:var(--f-px);font-size:14px;color:var(--c-link);font-weight:700;
+  border-bottom:1px solid var(--c-rule);padding-bottom:3px}
+.sec small{font-family:var(--f-body);font-weight:400;color:var(--c-ink-soft);font-size:13px}
+.room{display:block;width:100%;height:auto;border:1px solid var(--c-rule)}
+.small{font-size:13px;line-height:1.5;color:var(--c-ink-soft);margin:0}
+.body{font-size:15px;line-height:1.6;margin:0}
+a.link,button.link{min-width:44px;color:var(--c-link);text-decoration:underline;text-underline-offset:2px;background:none;border:0;font:inherit;font-size:15px;
+  min-height:var(--touch);display:inline-flex;align-items:center;padding:0 2px;cursor:pointer;font-family:var(--f-body)}
+table.grid{border-collapse:collapse;width:100%;font-size:15px}
+table.grid td,table.grid th{border:1px solid var(--c-rule);padding:4px 8px;height:var(--touch);text-align:left;font-weight:400;vertical-align:middle}
+table.grid th{background:var(--c-cell);color:var(--c-navy);font-family:var(--f-px);font-size:13px;width:84px}
+table.grid td.c{text-align:center;white-space:nowrap}
+table.grid tr.on td{background:var(--c-on)}
+.me-tag{display:inline-block;margin-left:4px;font-family:var(--f-px);font-size:13px;background:var(--c-orange);color:var(--c-ink);padding:0 4px;border:1px solid var(--c-ink);vertical-align:1px}
+.own-tag{display:inline-block;margin-left:4px;font-family:var(--f-px);font-size:13px;background:#FFE14D;color:var(--c-ink);padding:0 4px;border:1px solid var(--c-ink);vertical-align:1px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:calc(100% - 3px);min-height:52px;background:var(--c-orange);color:var(--c-ink);
+  font-family:var(--f-px);font-weight:700;font-size:17px;border:2px solid var(--c-ink);box-shadow:3px 3px 0 var(--c-ink);cursor:pointer}
+.btn.kakao{background:#FEE500}
+.btn.plain{background:#fff}
+.row2{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.foot{margin-top:auto;display:flex;flex-direction:column;gap:4px}
+.sign{font-family:var(--f-sign);font-weight:900;font-size:25px;line-height:1.15;color:#FFE14D;margin:0;letter-spacing:.5px;
+  text-shadow:-2px -2px 0 #1B1B1B,2px -2px 0 #1B1B1B,-2px 2px 0 #1B1B1B,2px 2px 0 #1B1B1B,0 2px 0 #1B1B1B,0 -2px 0 #1B1B1B,2px 0 0 #1B1B1B,-2px 0 0 #1B1B1B,4px 4px 0 #2B6FA8}
+.stamp{position:absolute;pointer-events:none}
+.gingham{padding:8px;border:2px solid var(--c-ink);
+  background:repeating-linear-gradient(0deg,rgba(247,182,200,.75) 0 6px,transparent 6px 12px),repeating-linear-gradient(90deg,rgba(247,182,200,.75) 0 6px,#fff 6px 12px)}
+.gingham.sky{background:repeating-linear-gradient(0deg,rgba(169,214,240,.8) 0 6px,transparent 6px 12px),repeating-linear-gradient(90deg,rgba(169,214,240,.8) 0 6px,#fff 6px 12px)}
+.note{background:#fff;border:2px solid var(--c-ink);padding:8px 10px;display:flex;gap:8px;align-items:flex-start}
+.note p{margin:0;font-size:15px;line-height:1.5}
+.field{border:2px solid var(--c-ink);background:#fff;min-height:48px;padding:10px 10px;font-size:16px;display:flex;align-items:center;justify-content:space-between}
+.field .ph{color:var(--c-ink-soft)}
+.lbl{font-family:var(--f-px);font-size:14px;color:var(--c-navy);margin:0 0 4px;font-weight:700}
+.radio{display:inline-block;width:18px;height:18px;border:2px solid var(--c-ink);border-radius:50%;background:#fff;flex:none;position:relative;vertical-align:-3px;margin-right:6px}
+.radio.on::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--c-ink)}
+.opt b{font-size:15px} .opt span:not(.radio){display:block;font-size:13px;color:var(--c-ink-soft);line-height:1.45}
+.qrow td{padding:6px 8px}
+.qrow .seg{font-family:var(--f-px);font-size:13px;color:var(--c-link);display:block}
+.qrow .qt{font-size:15px;line-height:1.4;display:block}
+.mv{width:44px;padding:0!important;text-align:center}
+.mv button{width:44px;height:44px;border:0;background:none;font-size:15px;color:var(--c-navy);cursor:pointer;font-family:var(--f-px)}
+.mv button[disabled]{color:#9AA3AE}
+.subtabs{display:flex;margin:0 -1px}
+.subtabs a{flex:1;height:var(--touch);display:flex;align-items:center;justify-content:center;border:1px solid var(--c-rule);margin-left:-1px;
+  font-family:var(--f-px);font-size:14px;color:var(--c-link);text-decoration:none;background:#fff;white-space:nowrap;padding:0 2px}
+.subtabs a.on{background:var(--c-on);color:var(--c-ink);font-weight:700;border-bottom-color:var(--c-on)}
+.club-head{display:flex;gap:10px;align-items:center}
+.club-head p{margin:0}
+.gb{border:1px solid var(--c-rule)}
+.gb-head{display:flex;justify-content:space-between;align-items:center;background:var(--c-cell);border-bottom:1px solid var(--c-rule);padding:4px 8px;font-size:13px;min-height:32px}
+.gb-head b{font-family:var(--f-px);color:var(--c-navy);font-size:14px}
+.gb-body{display:flex;gap:10px;padding:10px 8px 12px}
+.gb-av{width:56px;height:64px;flex:none;border:1px solid var(--c-rule);background:#FFF3F7;display:flex;align-items:center;justify-content:center}
+.gb-q{font-size:13px;color:var(--c-link);margin:0 0 4px;font-weight:700}
+.gb-a{font-size:16px;line-height:30px;margin:0;background:repeating-linear-gradient(to bottom,transparent 0 29px,#9FC8E6 29px 30px)}
+.cal{border-collapse:collapse;width:100%;table-layout:fixed}
+.cal th{font-family:var(--f-px);font-size:13px;color:var(--c-navy);background:var(--c-cell);border:1px solid var(--c-rule);height:28px;font-weight:400}
+.cal td{border:1px solid var(--c-rule);padding:0;height:44px;text-align:center}
+.cal td button{width:100%;min-width:44px;height:44px;border:0;background:none;font-size:15px;font-family:var(--f-body);color:var(--c-ink);cursor:pointer;position:relative}
+.cal td.sun button{color:#B3201B}
+.cal td.pick button{background:#E8322B;color:#fff;font-weight:700;outline:2px solid var(--c-ink);outline-offset:-2px}
+.cal td.today button::after{content:"오늘";position:absolute;left:0;right:0;bottom:1px;font-size:13px;color:var(--c-ink-soft)}
+.seg3{display:flex}
+.seg3 button{flex:1;min-height:44px;border:1px solid var(--c-rule);margin-left:-1px;background:#fff;font-size:15px;font-family:var(--f-body);color:var(--c-ink);cursor:pointer}
+.seg3 button.on{background:var(--c-on);font-weight:700;border-color:var(--c-ink);position:relative;z-index:1}
+.dim{position:absolute;inset:0;background:rgba(27,42,74,.6);z-index:5}
+.sheet-wrap{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:0 6px}
+.sheet{background:#fff;border:2px solid var(--c-ink);border-bottom:none;padding:12px 12px 14px 32px;position:relative;display:flex;flex-direction:column;gap:10px}
+.sheet::before{content:"";position:absolute;left:9px;top:14px;bottom:14px;width:12px;
+  background:radial-gradient(circle at 6px 6px,#fff 0 4px,var(--c-ink) 4.5px 5.5px,transparent 6px) 0 0/12px calc((100% - 12px)/5) repeat-y}
+.grab{align-self:center;width:44px;height:5px;background:var(--c-ink);margin:-4px 0 0}
+.lines{font-size:16px;line-height:30px;padding:0 4px;background:repeating-linear-gradient(to bottom,transparent 0 29px,#9FC8E6 29px 30px);min-height:60px}
+.caret{display:inline-block;width:2px;height:18px;background:var(--c-ink);vertical-align:-3px;margin-left:1px}
+.linkbox{display:flex;border:2px solid var(--c-ink);background:#fff}
+.linkbox code{flex:1;font-family:"D2Coding",monospace;font-size:15px;padding:10px;display:flex;align-items:center;min-width:0;overflow:hidden;white-space:nowrap}
+.linkbox button{border:0;border-left:2px solid var(--c-ink);background:var(--c-sky);font-family:var(--f-px);font-size:15px;min-width:76px;min-height:48px;cursor:pointer;color:var(--c-ink)}
+.toggle{display:flex;gap:0}
+.toggle button{min-width:64px;min-height:44px;border:1px solid var(--c-rule);background:#fff;font-size:15px;margin-left:-1px;cursor:pointer;font-family:var(--f-body)}
+.toggle button.on{background:var(--c-on);border-color:var(--c-ink);font-weight:700;position:relative}
+.season-row td{padding:8px}
+.season-row .nm{font-size:16px;font-weight:700;display:flex;align-items:center;min-height:44px;color:var(--c-link);text-decoration:underline;text-underline-offset:2px}
+.season-row .mt{font-size:13px;color:var(--c-ink-soft);display:block;margin-top:2px}
+.ico{width:56px;text-align:center;padding:4px!important}
+.hanmadi td{padding:8px}
+.hanmadi b{font-family:var(--f-px);font-size:14px;color:var(--c-navy)}
+.hanmadi span.t{display:block;font-size:15px;line-height:1.5;margin-top:2px}
+.hanmadi span.d{font-size:13px;color:var(--c-ink-soft);float:right}
+.inrow{display:flex;gap:6px}
+.inrow .field{flex:1;min-height:48px}
+.inrow .btn{width:auto;padding:0 14px;min-height:48px;font-size:15px}
+.sealed{display:flex;gap:10px;align-items:center;border:1px dashed var(--c-navy);padding:10px;background:#F4F8FC}
+.sealed p{margin:0;font-size:15px;line-height:1.5}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="doc-head">
+  <h1>A2 · 시즌 주인과 시즌 홈피 (기능 13–18)</h1>
+  <p>방향 A(싸이월드·문방구 뉴트로)의 폰 규칙판. 하단 인덱스 탭 4개, 바인더 테두리 10px, 픽셀 글꼴은 제목·라벨만, 본문 고딕 15px. 이름 자리: <span class="brand"></span> · 공개일 화면 이름: <span class="rv"></span> (CSS 맨 위 두 줄). 기준: <code>docs/design/ia-cyworld.md</code>.</p>
+</header>
+<main class="board">
+
+<section class="shot" aria-label="13 시즌 만들기 — 첫 장: 무엇을 돌아볼까">
+<h2># 13 · 시즌 만들기 — 첫 장: 무엇을 돌아볼까</h2><p class="memo">단계는 속지 한 장씩. 장 이름만 보이고 몇 번째 장인지는 없다. 뒤에 겹친 속지는 늘 두 장(줄지 않는다).</p>
+<div class="phone">
+ <div class="binder">
+  <div class="topline"><span class="nights">새 시즌</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>시즌 만들기</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page stack"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">그만두기</a><span class="small">솔방울로 로그인됨</span></div>
+<span class="leaf-name">무엇을 돌아볼까</span>
+<div><p class="lbl">테마</p><div class="field"><span>연말 회고</span><span class="caret"></span></div>
+<p class="small" style="margin-top:4px">짧게 적어요. 트리 위에 이렇게 보여요: <b style="color:var(--c-ink)">솔방울네 크리스마스 트리</b></p></div>
+<div><p class="lbl">질문 세트</p>
+<table class="grid" aria-label="질문 세트 템플릿 고르기">
+<tr class="on"><td class="opt"><span class="radio on"></span><b>연말 회고</b><span>지난날 → 오늘 → 다가올 날. 크리스마스 트리 기본 질문으로 시작해요.</span></td></tr>
+<tr><td class="opt"><span class="radio"></span><b>n일 챌린지</b><span>정한 기간을 지낸 뒤 "그 기간은 어땠나"를 물어요. 해냈는지는 표시하지 않아요.</span></td></tr>
+<tr><td class="opt"><span class="radio"></span><b>관계 회고</b><span>둘이나 몇 사람이 함께 지낸 한 해를 돌아봐요.</span></td></tr>
+</table>
+<p class="small" style="margin-top:4px">다음 장에서 질문을 고치고 순서를 바꿀 수 있어요.</p></div>
+<div class="foot"><button class="btn" type="button">넘기기 ▶ 질문 다듬기</button></div>
+</div><div class="dogear" aria-hidden="true"></div></div>
+  </div>
+ </div>
+ 
+ 
+</div>
+</section>
+<section class="shot" aria-label="13 시즌 만들기 — 질문 다듬기">
+<h2># 13 · 시즌 만들기 — 질문 다듬기</h2><p class="memo">연말 회고 = 크리스마스 2026 기본 질문 7개 그대로. 마지막 질문은 공개일 뒤에 답한다는 표시만 있다. 체크·번호 진행 없음.</p>
+<div class="phone">
+ <div class="binder">
+  <div class="topline"><span class="nights">새 시즌</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>시즌 만들기</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page stack"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">◀ 앞 장</a><a class="link" href="#">그만두기</a></div>
+<span class="leaf-name sky">질문 다듬기</span>
+<p class="small" style="color:var(--c-ink)">질문을 누르면 고쳐요. ▲▼로 순서를 바꿔요.</p>
+<table class="grid" aria-label="질문 목록"><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">올해 나를 신나게 한 작은 물건이나 장소는?</span></a></td><td class="mv"><button type="button" aria-label="위로" disabled>▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">올해의 나에게 이름을 붙인다면?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">올해 나에게 주는 상은?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">작년의 나라면 안 했을 일, 올해 해 본 것은?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">오늘</span><span class="qt">요즘 하루 중 기다려지는 작은 낙은?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">다가올 날</span><span class="qt">내년 크리스마스, 어디서 무엇을 먹고 있을까?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">오늘 · 공개일 뒤</span><span class="qt">지금 이 답들을 읽는 기분은?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" disabled>▼</button></td></tr></table>
+<div class="row2"><a class="link" href="#">+ 질문 더하기</a><a class="link" href="#">예비 질문 보기</a></div>
+<div class="foot"><button class="btn" type="button">넘기기 ▶ 공개일</button></div>
+</div><div class="dogear" aria-hidden="true"></div></div>
+  </div>
+ </div>
+ 
+ 
+</div>
+</section>
+<section class="shot" aria-label="13 질문 고치기 (시트)">
+<h2># 13 · 질문 고치기 (시트)</h2><p class="memo">글자 수 표시 없음. 예비 질문은 같은 구간 것만 보여 준다(questions/christmas-2026.md).</p>
+<div class="phone">
+ <div class="binder">
+  <div class="topline"><span class="nights">새 시즌</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>시즌 만들기</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page stack"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">◀ 앞 장</a><a class="link" href="#">그만두기</a></div>
+<span class="leaf-name sky">질문 다듬기</span>
+<table class="grid"><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">올해 나를 신나게 한 작은 물건이나 장소는?</span></a></td><td class="mv"><button type="button" aria-label="위로" disabled>▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">올해의 나에게 이름을 붙인다면?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">올해 나에게 주는 상은?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr><tr class="qrow"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><span class="seg">지난날</span><span class="qt">작년의 나라면 안 했을 일, 올해 해 본 것은?</span></a></td><td class="mv"><button type="button" aria-label="위로" >▲</button></td><td class="mv"><button type="button" aria-label="아래로" >▼</button></td></tr></table></div><div class="dogear" aria-hidden="true"></div></div>
+  </div>
+ </div>
+ 
+ <div class="dim" aria-hidden="true"></div>
+<div class="sheet-wrap" role="dialog" aria-label="질문 고치기"><div class="sheet">
+<div class="grab" aria-hidden="true"></div>
+<div class="row2"><span class="leaf-name yel" style="margin-left:-6px">질문 고치기</span><a class="link" href="#">닫기</a></div>
+<div><p class="lbl">구간</p><div class="seg3"><button class="on" type="button">지난날</button><button type="button">오늘</button><button type="button">다가올 날</button></div></div>
+<div><p class="lbl">질문</p><div class="field" style="display:block"><div class="lines">작년의 나라면 안 했을 일,<br>올해 해 본 것은?<span class="caret"></span></div></div></div>
+<div><p class="lbl">도움말 <span class="small" style="font-family:var(--f-body);font-weight:400">(없어도 돼요)</span></p><div class="field"><span>처음 먹어 본 음식처럼 작아도 좋아요.</span></div></div>
+<div><p class="lbl">같은 자리 예비 질문</p>
+<table class="grid"><tr><td>작년의 내가 보면 놀랄 올해의 나는?</td><td class="c" style="width:92px"><button class="link" type="button">이걸로</button></td></tr></table></div>
+<button class="btn" type="button">이대로 두기</button>
+<div class="row2"><span class="small">"왜"보다 "무엇"을 물어요</span><button class="link" type="button">이 질문 빼기</button></div>
+</div></div>
+</div>
+</section>
+<section class="shot" aria-label="13 시즌 만들기 — 공개일">
+<h2># 13 · 시즌 만들기 — 공개일</h2><p class="memo">오늘 이전 날짜는 누를 수 없다. 남은 밤(38밤)이 맨 윗줄에 바로 보인다.</p>
+<div class="phone">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>38</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>시즌 만들기</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page stack"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">◀ 앞 장</a><a class="link" href="#">그만두기</a></div>
+<span class="leaf-name grn">언제 함께 열까</span>
+<div class="row2"><button class="link" type="button" aria-label="지난달">◀</button><span style="font-family:var(--f-px);font-size:16px;font-weight:700;color:var(--c-navy)">2026년 12월</span><button class="link" type="button" aria-label="다음 달">▶</button></div>
+<table class="cal" aria-label="공개일 고르기"><tr><th>일</th><th>월</th><th>화</th><th>수</th><th>목</th><th>금</th><th>토</th></tr><tr><td class="sun"></td><td></td><td><button type="button" aria-label="12월 1일">1</button></td><td><button type="button" aria-label="12월 2일">2</button></td><td><button type="button" aria-label="12월 3일">3</button></td><td><button type="button" aria-label="12월 4일">4</button></td><td><button type="button" aria-label="12월 5일">5</button></td></tr><tr><td class="sun"><button type="button" aria-label="12월 6일">6</button></td><td><button type="button" aria-label="12월 7일">7</button></td><td><button type="button" aria-label="12월 8일">8</button></td><td><button type="button" aria-label="12월 9일">9</button></td><td><button type="button" aria-label="12월 10일">10</button></td><td><button type="button" aria-label="12월 11일">11</button></td><td><button type="button" aria-label="12월 12일">12</button></td></tr><tr><td class="sun"><button type="button" aria-label="12월 13일">13</button></td><td><button type="button" aria-label="12월 14일">14</button></td><td><button type="button" aria-label="12월 15일">15</button></td><td><button type="button" aria-label="12월 16일">16</button></td><td><button type="button" aria-label="12월 17일">17</button></td><td><button type="button" aria-label="12월 18일">18</button></td><td><button type="button" aria-label="12월 19일">19</button></td></tr><tr><td class="sun"><button type="button" aria-label="12월 20일">20</button></td><td><button type="button" aria-label="12월 21일">21</button></td><td><button type="button" aria-label="12월 22일">22</button></td><td><button type="button" aria-label="12월 23일">23</button></td><td><button type="button" aria-label="12월 24일">24</button></td><td class="pick"><button type="button" aria-label="12월 25일" aria-pressed="true">25</button></td><td><button type="button" aria-label="12월 26일">26</button></td></tr><tr><td class="sun"><button type="button" aria-label="12월 27일">27</button></td><td><button type="button" aria-label="12월 28일">28</button></td><td><button type="button" aria-label="12월 29일">29</button></td><td><button type="button" aria-label="12월 30일">30</button></td><td><button type="button" aria-label="12월 31일">31</button></td><td></td><td></td></tr></table>
+<div><p class="lbl">몇 시에</p><div class="seg3"><button type="button">아침 9시</button><button type="button">낮 12시</button><button class="on" type="button">저녁 7시</button></div></div>
+<div class="gingham sky" style="padding:6px"><div class="note"><svg data-sprite="mail" data-px="2" width="18" height="14" aria-hidden="true" style="flex:none;margin-top:4px"></svg>
+<p>12월 25일 저녁 7시에 함께 열어요. 그 전에는 <b>시즌 주인도</b> 답 내용을 볼 수 없어요.</p></div></div>
+<div class="foot"><button class="btn" type="button">넘기기 ▶ 누가 들어올까</button></div>
+</div><div class="dogear" aria-hidden="true"></div></div>
+  </div>
+ </div>
+ 
+ 
+</div>
+</section>
+<section class="shot" aria-label="13 시즌 만들기 — 누가 들어올까">
+<h2># 13 · 시즌 만들기 — 누가 들어올까</h2><p class="memo">'모두'(public)는 레시피와 함께 예정이라 그리지 않았다.</p>
+<div class="phone">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>38</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>시즌 만들기</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page stack"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">◀ 앞 장</a><a class="link" href="#">그만두기</a></div>
+<span class="leaf-name">누가 들어올까</span>
+<div><p class="lbl">열람 범위</p>
+<table class="grid" aria-label="열람 범위">
+<tr class="on"><td class="opt"><span class="radio on"></span><b>링크가 있는 사람</b><span>초대 링크를 받은 사람이 가입 없이 들어와요.</span></td></tr>
+<tr><td class="opt"><span class="radio"></span><b>나만</b><span>혼자 돌아보는 시즌이에요.</span></td></tr>
+</table></div>
+<div><p class="lbl">함께한 사람도 링크를 보낼 수 있게</p>
+<div class="row2" style="align-items:flex-start"><p class="small" style="color:var(--c-ink);font-size:15px;flex:1">답을 건 사람이 친구에게 초대 링크를 다시 보낼 수 있어요.</p>
+<div class="toggle" role="group" aria-label="재공유 허용"><button class="on" type="button" aria-pressed="true">허용</button><button type="button">안 함</button></div></div></div>
+<div><p class="lbl">이렇게 만들어요</p>
+<table class="grid"><tr><th>테마</th><td>연말 회고</td></tr><tr><th>질문</th><td>연말 회고 세트</td></tr><tr><th>공개일</th><td>12월 25일 저녁 7시</td></tr></table></div>
+<div class="foot"><button class="btn" type="button"><svg data-sprite="tree" data-px="1" width="21" height="25" aria-hidden="true"></svg>시즌 만들기</button>
+<p class="small" style="text-align:center">만든 뒤에도 고칠 수 있어요.</p></div>
+</div><div class="dogear" aria-hidden="true"></div></div>
+  </div>
+ </div>
+ 
+ 
+</div>
+</section>
+<section class="shot" aria-label="13 오류 — 만들지 못했어요">
+<h2># 13 · 오류 — 만들지 못했어요</h2><p class="memo">로딩: 버튼 글자만 '만드는 중…'으로 바뀌고 눌리지 않는다(두 번 눌러도 시즌 하나). 빙글 도는 표시 없음.</p>
+<div class="phone">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>38</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>시즌 만들기</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page stack"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">◀ 앞 장</a><a class="link" href="#">그만두기</a></div>
+<span class="leaf-name">누가 들어올까</span>
+<div class="gingham" style="padding:6px"><div class="note" style="flex-direction:column;gap:6px">
+<p style="font-family:var(--f-px);font-weight:700;font-size:16px">시즌을 만들지 못했어요</p>
+<p>인터넷 연결이 끊긴 것 같아요. 적어 둔 테마와 질문, 공개일은 그대로 남아 있어요.</p></div></div>
+<table class="grid"><tr><th>테마</th><td>연말 회고</td></tr><tr><th>질문</th><td>연말 회고 세트</td></tr><tr><th>공개일</th><td>12월 25일 저녁 7시</td></tr></table>
+<div class="foot"><button class="btn" type="button">다시 만들기</button></div>
+</div><div class="dogear" aria-hidden="true"></div></div>
+  </div>
+ </div>
+ 
+ 
+</div>
+</section>
+<section class="shot" aria-label="14 만든 직후 — 초대 링크 보내기">
+<h2># 14 · 만든 직후 — 초대 링크 보내기</h2><p class="memo">복사하면 버튼이 잠깐 '복사됨'으로 바뀐다. 복사 실패 시 링크 글자를 길게 눌러 고를 수 있게 둔다.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>38</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<div style="position:relative">
+<p class="sign">시즌이<br>만들어졌어요!</p>
+<svg class="stamp" data-stamp="12.25" style="right:0;top:-6px;transform:rotate(12deg)" width="74" height="74" aria-hidden="true"></svg></div>
+<svg class="room" data-room="sealed" data-n="0" viewBox="0 0 280 236" role="img" aria-label="픽셀 방 안의 트리. 아직 아무것도 걸리지 않았다." style="max-height:200px;object-fit:contain"></svg>
+<p class="body">초대 링크를 받은 사람은 가입 없이 바로 답을 걸어요.</p>
+<div class="linkbox"><code>…/s/k7Qm2</code><button type="button">복사</button></div>
+<button class="btn kakao" type="button">카카오톡으로 보내기</button>
+<div class="foot"><div class="row2"><a class="link" href="#">내가 먼저 한 장 걸기</a><a class="link" href="#">시즌 홈피로</a></div></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="15 시즌 관리 — 관리 탭 (시즌 주인만)">
+<h2># 15 · 시즌 관리 — 관리 탭 (시즌 주인만)</h2><p class="memo">1px 표 칸. 사람별 답 개수·참여 여부 표시 없음.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>8</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<nav class="subtabs" aria-label="시즌 홈피 메뉴"><a href="#" class="">홈</a><a href="#" class="">게시판</a><a href="#" class="">함께한 사람</a><a href="#" class="on" aria-current="page">관리</a></nav>
+<div><div class="sec">시즌 정보 <small>시즌 주인만 보여요</small></div>
+<table class="grid">
+<tr><th>테마</th><td>연말 회고</td><td class="c" style="width:64px"><a class="link" href="#">고치기</a></td></tr>
+<tr><th>질문</th><td>연말 회고 세트</td><td class="c"><a class="link" href="#">고치기</a></td></tr>
+<tr><th>공개일</th><td>12.25 저녁 7시</td><td class="c"><a class="link" href="#">고치기</a></td></tr>
+<tr><th>열람 범위</th><td>링크가 있는 사람</td><td class="c"><a class="link" href="#">고치기</a></td></tr>
+<tr><th>링크 전달</th><td>함께한 사람도 가능</td><td class="c"><a class="link" href="#">고치기</a></td></tr>
+</table></div>
+<div><div class="sec">초대 링크</div>
+<table class="grid"><tr><td class="c"><button class="link" type="button">링크 복사</button></td><td class="c"><button class="link" type="button">카카오톡으로 다시 보내기</button></td></tr></table></div>
+<div><div class="sec">함께한 사람 <small>가나다순</small></div><table class="grid" style="table-layout:fixed" aria-label="함께한 사람 닉네임(가나다순)"><tr><td>귤껍질</td><td>눈오리</td><td>몽글</td></tr><tr><td>붕어빵</td><td>솔방울<span class="own-tag">주인</span><span class="me-tag">나</span></td><td>털실</td></tr></table>
+<p class="small" style="margin-top:4px">닉네임만 보여요. 휴대폰 번호는 시즌 주인에게도 보이지 않아요.</p></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="15 시즌 정보 고치기 — 공개일">
+<h2># 15 · 시즌 정보 고치기 — 공개일</h2><p class="memo">공개일을 바꿀 때 문자로 알릴지는 비용 문제라 대표가 고른다.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>8</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<nav class="subtabs" aria-label="시즌 홈피 메뉴"><a href="#" class="">홈</a><a href="#" class="">게시판</a><a href="#" class="">함께한 사람</a><a href="#" class="on" aria-current="page">관리</a></nav>
+<div class="row2"><a class="link" href="#">◀ 관리로</a></div>
+<span class="leaf-name grn">공개일 고치기</span>
+<table class="grid">
+<tr><th>지금</th><td>12월 25일 저녁 7시</td></tr>
+<tr><th>바꿀 날</th><td><a class="link" href="#" style="font-weight:700">12월 26일 저녁 7시 ▾</a></td></tr>
+</table>
+<div class="gingham sky" style="padding:6px"><div class="note"><p>공개일을 바꾸면 트리 위 남은 밤이 바로 바뀌어요. 함께한 사람에게는 시즌 홈피에서 알려요.</p></div></div>
+<div class="foot"><button class="btn" type="button">이대로 바꾸기</button><div class="row2"><span class="small">공개일이 지나면 바꿀 수 없어요</span><a class="link" href="#">취소</a></div></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="16 시즌 홈피 — 공개 전">
+<h2># 16 · 시즌 홈피 — 공개 전</h2><p class="memo">싸이월드 클럽처럼 상단 가로 탭. 공개 전 게시판은 본문 없이 봉인 안내만.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span>까지 <b>8</b>밤</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<nav class="subtabs" aria-label="시즌 홈피 메뉴"><a href="#" class="on" aria-current="page">홈</a><a href="#" class="">게시판</a><a href="#" class="">함께한 사람</a><a href="#" class="">관리</a></nav>
+<div class="club-head"><svg data-stamp="12.25" width="52" height="52" aria-hidden="true" style="flex:none"></svg>
+<div><p class="body"><b>연말 회고</b> · 트리</p><p class="small">12월 25일 저녁 7시에 함께 열어요</p></div></div>
+<div><div class="sec">미니룸 <small>봉인된 채 걸려 있어요</small></div>
+<svg class="room" data-room="sealed" data-n="12" viewBox="0 0 280 236" role="img" aria-label="시즌의 미니룸. 트리에 봉인된 답 12개가 걸려 있다."></svg>
+<p class="small" style="margin-top:4px">답 12개가 걸려 있어요.</p></div>
+<div><div class="sec">함께한 사람 <small>가나다순</small></div><table class="grid" style="table-layout:fixed" aria-label="함께한 사람 닉네임(가나다순)"><tr><td>귤껍질</td><td>눈오리</td><td>몽글</td></tr><tr><td>붕어빵</td><td>솔방울<span class="own-tag">주인</span><span class="me-tag">나</span></td><td>털실</td></tr></table></div>
+<div><div class="sec">게시판</div>
+<div class="sealed"><svg data-sprite="mail" data-px="3" width="27" height="21" aria-hidden="true" style="flex:none"></svg><p><span class="rv"></span>에 열려요. 그 전에는 누구도, 시즌 주인도 답을 볼 수 없어요.</p></div></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="16 시즌 홈피 — 공개 뒤 (트리가 남는 미니룸)">
+<h2># 16 · 시즌 홈피 — 공개 뒤 (트리가 남는 미니룸)</h2><p class="memo">방문자 수·today/total 없음. 게시판 미리보기는 가나다순 앞 두 줄.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span> <b>12.25</b></span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<nav class="subtabs" aria-label="시즌 홈피 메뉴"><a href="#" class="on" aria-current="page">홈</a><a href="#" class="">게시판</a><a href="#" class="">함께한 사람</a><a href="#" class="">관리</a></nav>
+<div class="club-head"><svg data-stamp="X-MAS" width="52" height="52" aria-hidden="true" style="flex:none"></svg>
+<div><p class="body"><b>연말 회고</b> · 트리</p><p class="small">2026년 12월 25일에 함께 열었어요</p></div></div>
+<div><div class="sec">미니룸 <small>그날의 트리가 남아 있어요</small></div>
+<svg class="room" data-room="sealed" data-n="0" data-open="1" viewBox="0 0 280 236" role="img" aria-label="시즌의 미니룸. 열린 장식이 달린 트리가 그대로 남아 있다."></svg></div>
+<div><div class="sec">게시판 <a class="link" href="#" style="font-size:13px;margin:-10px 0">더 보기</a></div>
+<table class="grid">
+<tr><td><b style="font-family:var(--f-px);font-size:14px;color:var(--c-navy)">귤껍질</b> 동네 도서관 3층 창가 자리</td></tr>
+<tr><td><b style="font-family:var(--f-px);font-size:14px;color:var(--c-navy)">눈오리</b> 망원동 골목 끝 코인빨래방…</td></tr>
+</table></div>
+<div><div class="sec">함께한 사람 <small>가나다순</small></div><table class="grid" style="table-layout:fixed" aria-label="함께한 사람 닉네임(가나다순)"><tr><td>귤껍질</td><td>눈오리</td><td>몽글</td></tr><tr><td>붕어빵</td><td>솔방울<span class="own-tag">주인</span><span class="me-tag">나</span></td><td>털실</td></tr></table></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="16 게시판 — 공개된 답">
+<h2># 16 · 게시판 — 공개된 답</h2><p class="memo">공개 뒤에만 열리는 탭. 질문별로 넘기고, 답은 닉네임 가나다순. 번호(No.)·조회수 없음.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span> <b>12.25</b></span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<nav class="subtabs" aria-label="시즌 홈피 메뉴"><a href="#" class="">홈</a><a href="#" class="on" aria-current="page">게시판</a><a href="#" class="">함께한 사람</a><a href="#" class="">관리</a></nav>
+<table class="grid" aria-label="질문 고르기"><tr><td class="mv"><button type="button" aria-label="앞 질문">◀</button></td>
+<td><span class="small" style="font-family:var(--f-px);color:var(--c-link)">지난날</span><br><b style="font-size:15px">올해 나를 신나게 한 작은 물건이나 장소는?</b></td>
+<td class="mv"><button type="button" aria-label="다음 질문">▶</button></td></tr></table>
+<table class="grid" aria-label="이 질문의 답(닉네임 가나다순)"><tr class="hanmadi"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><b>귤껍질</b><span class="t">동네 도서관 3층 창가 자리</span></a></td></tr><tr class="hanmadi"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><b>눈오리</b><span class="t">망원동 골목 끝 코인빨래방. 건조기 돌아가는 걸 보고 있으면 머리가 조용해졌다.</span></a></td></tr><tr class="hanmadi"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><b>몽글</b><span class="t">중고로 산 필름 카메라</span></a></td></tr><tr class="hanmadi"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><b>붕어빵</b><span class="t">을지로 노가리 골목</span></a></td></tr><tr class="hanmadi"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><b>솔방울</b><span class="me-tag">나</span><span class="t">새로 산 초록 우산</span></a></td></tr><tr class="hanmadi"><td><a href="#" style="color:inherit;text-decoration:none;display:block;min-height:44px"><b>털실</b><span class="t">을지로 문방구에서 산 빨간 스테이플러</span></a></td></tr></table>
+<p class="small">답을 누르면 한마디를 남길 수 있어요.</p>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="17 답 상세 + 한마디">
+<h2># 17 · 답 상세 + 한마디</h2><p class="memo">한마디 수·반응 수·평가 없음. 공개일 뒤에만 쓸 수 있다.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights"><span class="rv"></span> <b>12.25</b></span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>솔방울네 크리스마스 트리</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<div class="row2" style="margin-top:-6px"><a class="link" href="#">◀ 게시판</a></div>
+<article class="gb" aria-label="눈오리님의 답">
+<div class="gb-head"><b>눈오리</b><span class="small">12월 3일에 걸었어요</span></div>
+<div class="gb-body"><div class="gb-av"><svg data-sprite="avatar2" data-px="3" width="36" height="48" aria-hidden="true"></svg></div>
+<div><p class="gb-q">올해 나를 신나게 한 작은 물건이나 장소는?</p>
+<p class="gb-a">망원동 골목 끝 코인빨래방. 건조기 돌아가는 걸 보고 있으면 머리가 조용해졌다.</p></div></div></article>
+<div><div class="sec">한마디 <small>남긴 순서</small></div>
+<table class="grid">
+<tr class="hanmadi"><td><b>털실</b><span class="d">12.25</span><span class="t">오, 코인빨래방 어디예요? 다음 모임 때 같이 가요.</span></td></tr>
+<tr class="hanmadi"><td><b>몽글</b><span class="d">12.25</span><span class="t">건조기 보는 기분 알 것 같아요.</span></td></tr>
+</table></div>
+<div class="foot">
+<p class="lbl">한마디 남기기</p>
+<div class="inrow"><div class="field"><span class="ph">더 듣고 싶은 부분을 물어봐요</span></div><button class="btn" type="button">남기기</button></div>
+<p class="small">한마디는 눈오리님의 방명록에도 모여요.</p></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="18 시즌 탭 — 참여 중 / 지난 시즌">
+<h2># 18 · 시즌 탭 — 참여 중 / 지난 시즌</h2><p class="memo">시즌별 답 개수·사람 수 없음. 남은 밤과 날짜만. 지난 시즌 예시는 예정 오브제(병편지)로 그린 가짜 데이터.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights">시즌</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>내 시즌</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<div><div class="sec">참여 중</div>
+<table class="grid">
+<tr class="season-row"><td class="ico"><svg data-sprite="tree" data-px="2" width="42" height="50" aria-hidden="true"></svg></td>
+<td><a class="nm" href="#">솔방울네 크리스마스 트리</a><span class="own-tag" style="margin:4px 0 0">주인</span><span class="mt"><span class="rv"></span>까지 8밤 · 12월 25일</span></td></tr>
+<tr class="season-row"><td class="ico"><svg data-sprite="tree" data-px="2" width="42" height="50" aria-hidden="true"></svg></td>
+<td><a class="nm" href="#">귤껍질네 크리스마스 트리</a><span class="mt"><span class="rv"></span>까지 9밤 · 12월 26일</span></td></tr>
+</table></div>
+<div><div class="sec">지난 시즌</div>
+<table class="grid">
+<tr class="season-row"><td class="ico"><svg data-sprite="openmail" data-px="2" width="32" height="24" aria-hidden="true"></svg></td>
+<td><a class="nm" href="#">몽글네 여름 병편지</a><span class="mt">2026년 8월 15일에 함께 열었어요</span></td></tr>
+</table></div>
+<div class="foot"><button class="btn" type="button"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>새 시즌 만들기</button>
+<p class="small" style="text-align:center">공개일이 가까운 순서로 보여요.</p></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+<section class="shot" aria-label="18 시즌 탭 — 빈 상태">
+<h2># 18 · 시즌 탭 — 빈 상태</h2><p class="memo">빈 미니룸에 빈 자리(슬롯)를 그리지 않는다. 트리만 서 있다.</p>
+<div class="phone tabbed">
+ <div class="binder">
+  <div class="topline"><span class="nights">시즌</span><span class="brand"></span></div>
+  <div class="titleline"><svg data-sprite="heart" data-px="2" width="14" height="12" aria-hidden="true"></svg>내 시즌</div>
+  <div class="spread">
+   <div class="rings" aria-hidden="true"></div>
+   <div class="page"><div class="page-in">
+<div style="position:relative;padding-top:8px"><p class="sign" style="font-size:23px">아직 함께한<br>시즌이 없어요</p></div>
+<svg class="room" data-room="sealed" data-n="0" viewBox="0 0 280 236" role="img" aria-label="아무것도 걸리지 않은 트리" style="opacity:.9"></svg>
+<p class="body">초대 링크를 받았다면 그 링크로 들어오면 여기에 생겨요. 직접 시즌을 열어 친구를 불러도 좋아요.</p>
+<div class="foot"><button class="btn" type="button"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>새 시즌 만들기</button>
+<div class="row2"><span class="small">시즌을 열면 시즌 주인이 돼요</span><a class="link" href="#">어떻게 쓰나요</a></div></div>
+</div></div>
+  </div>
+ </div>
+ <nav class="itabs" aria-label="큰 이동"><a class="itab" href="#" style="--tc:var(--t-home)"><svg data-ico="home" data-px="2" width="16" height="16" aria-hidden="true"></svg>내 홈피</a><a class="itab on" href="#" style="--tc:var(--t-season)" aria-current="page"><svg data-ico="flag" data-px="2" width="16" height="16" aria-hidden="true"></svg>시즌</a><a class="itab" href="#" style="--tc:var(--t-sky)"><svg data-ico="sky" data-px="2" width="16" height="16" aria-hidden="true"></svg>하늘</a><a class="itab" href="#" style="--tc:var(--t-more)"><svg data-ico="more" data-px="2" width="16" height="16" aria-hidden="true"></svg>더보기</a></nav>
+ 
+</div>
+</section>
+</main>
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+
+/* 픽셀 그림: 글자 지도 → rect. 실존 캐릭터를 본뜨지 않은 자체 도트. */
+var PAL={K:"#1B1B1B",W:"#FFFFFF",R:"#E8322B",r:"#B3201B",Y:"#FFD43B",G:"#2E9B4A",g:"#1F6E34",h:"#5CC46F",
+  B:"#8A5A2B",P:"#F7B6C8",p:"#E2789A",S:"#FFD9B8",U:"#3E8FC6",u:"#2B6FA8",O:"#FF8A00",L:"#A9D6F0",N:"#22306B",C:"#C9CED6"};
+var SPR={
+ heart:[".RR.RR.","RRRRRRR","RRRRRRR",".RRRRR.","..RRR..","...R..."],
+ star:["...Y...","..YYY..","YYYYYYY",".YYYYY.",".YY.YY.","Y.....Y"],
+ card:["KKKKKKKK.","KWWWWWWKK","KWOOOOWKK","KWWWWWWKK","KWOOOWWKK","KWWWWWWKK","KWWWWWWKK","KKKKKKKKK",".KKKKKKKK"],
+ gift:["..Y.Y..","...Y...","KKKYKKK","KPPYPPK","KYYYYYK","KPPYPPK","KKKKKKK"],
+ mail:["KKKKKKKKK","KWWWWWWWK","KKWWWWWKK","KWKWRWKWK","KWWKRKWWK","KWWWWWWWK","KKKKKKKKK"],
+ pencil:[".........KK...",".........KPK..","........KYYK..",".......KYOYK..","......KYOYK...",".....KYOYK....","....KYOYK.....","...KYOYK......","..KSSYK.......","..KSSK........",".KKK..........",".K............"],
+ openmail:["....KKKKKKKK....","....KWWWWWWK....","....KWUUUUWK....","KKKKKWWWWWWKKKKK","KWWKKWUUUWWKKWWK","KWWWKWWWWWWKWWWK","KWWWWKKKKKKWWWWK","KWWWWWKRRKWWWWWK","KWWWWKWRRWKWWWWK","KWWWKWWWWWWKWWWK","KWWKWWWWWWWWKWWK","KKKKKKKKKKKKKKKK"],
+ avatar:[".....RR.....","....RRRRW...","...RRRRRR...","..WWWWWWWW..","..KSSSSSSK..",".KSSSSSSSSK.",".KSKSSSSKSK.",".KSSSSSSSSK.",".KSpSSSSpSK.","..KSSSSSSK..","...KKKKKK...","..KUUUUUUK..",".KSUUUUUUSK.","..KUUUUUUK..","...KUUKUUK..","...KKK.KKK.."],
+ avatar2:["...KKKKKK...","..KLLLLLLK..",".KLLLLLLLLK.",".KWWWWWWWWK.","..KSSSSSSK..",".KSSSSSSSSK.",".KSKSSSSKSK.",".KSSSSSSSSK.",".KSpSSSSpSK.","..KSSKKSSK..","...KKKKKK...","..KOOOOOOK..",".KSOOOOOOSK.","..KOOOOOOK..","...KOOKOOK..","...KKK.KKK.."],
+ tree:["..........Y..........",".........YYY.........","..........Y..........",".........GGG.........","........GGGGG........",".......GGGGGGG.......","........GGGGG........",".......GGGGGGG.......","......GGGGGGGGG......",".....GGGGGGGGGGG.....",".......GGGGGGG.......","......GGGGGGGGG......",".....GGGGGGGGGGG.....","....GGGGGGGGGGGGG....","...GGGGGGGGGGGGGGG...",".....GGGGGGGGGGG.....","....GGGGGGGGGGGGG....","...GGGGGGGGGGGGGGG...","..GGGGGGGGGGGGGGGGG..",".GGGGGGGGGGGGGGGGGGG.","GGGGGGGGGGGGGGGGGGGGG",".........BBB.........",".........BBB.........",".......RRRRRRR.......",".......rrrrrrr......."]
+};
+function shade(map){ /* 나무 잎: 오른쪽 끝 어둡게, 왼쪽 끝 밝게 */
+  return map.map(function(row){var o="";for(var x=0;x<row.length;x++){var c=row[x];
+    if(c==="G"){if(row[x+1]!=="G")c="g";else if(row[x-1]!=="G")c="h";}o+=c;}return o;});
+}
+SPR.tree=shade(SPR.tree);
+function drawSprite(g,map,px,ox,oy){
+  for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c==="."||!PAL[c])continue;
+    g.appendChild(el("rect",{x:ox+x*px,y:oy+y*px,width:px,height:px,fill:PAL[c]}));}
+}
+document.querySelectorAll("svg[data-sprite]").forEach(function(s){
+  var map=SPR[s.dataset.sprite],px=+s.dataset.px||2;
+  s.setAttribute("viewBox","0 0 "+(map[0].length*px)+" "+(map.length*px));
+  s.setAttribute("shape-rendering","crispEdges");
+  drawSprite(s,map,px,0,0);
+});
+
+/* 원형 스탬프 배지 */
+document.querySelectorAll("svg[data-stamp]").forEach(function(s,i){
+  var t=s.dataset.stamp,id="arc"+i;
+  s.setAttribute("viewBox","0 0 100 100");
+  s.appendChild(el("circle",{cx:50,cy:50,r:46,fill:"#E8322B",stroke:"#1B1B1B","stroke-width":3}));
+  s.appendChild(el("circle",{cx:50,cy:50,r:31,fill:"none",stroke:"#fff","stroke-width":2,"stroke-dasharray":"3 3"}));
+  var d=el("path",{id:id,d:"M 14 50 A 36 36 0 1 1 86 50",fill:"none"});s.appendChild(d);
+  var tx=el("text",{"font-family":"Galmuri11, monospace","font-size":12,fill:"#fff","font-weight":700,"letter-spacing":2});
+  var tp=el("textPath",{href:"#"+id,startOffset:"50%","text-anchor":"middle"});tp.textContent="SEASON 2026";tx.appendChild(tp);s.appendChild(tx);
+  var c=el("text",{x:50,y:57,"text-anchor":"middle","font-family":"Galmuri11, monospace","font-size":t.length>4?17:19,"font-weight":700,fill:"#FFE14D",stroke:"#1B1B1B","stroke-width":.6});
+  c.textContent=t;s.appendChild(c);
+});
+
+/* 아이소메트릭 픽셀 방 + 트리 */
+function poly(pts,fill,stroke){return el("polygon",{points:pts.map(function(p){return p.join(",")}).join(" "),fill:fill,stroke:stroke||"none","stroke-width":stroke?2:0,"stroke-linejoin":"round"});}
+function room(s){
+  s.setAttribute("shape-rendering","crispEdges");
+  var T=[140,14],H=96,n=+s.dataset.n||0;
+  var topL=function(x){return 14+(140-x)/2;},topR=function(x){return 14+(x-140)/2;};
+  /* 바깥 하늘 */
+  s.appendChild(el("rect",{x:0,y:0,width:280,height:236,fill:"#EAF4FB"}));
+  /* 왼벽: 분홍 세로 줄무늬 벽지 */
+  for(var x=10;x<140;x+=13){var x2=Math.min(x+6.5,140);
+    s.appendChild(poly([[x,topL(x)],[x2,topL(x2)],[x2,topL(x2)+H],[x,topL(x)+H]],"#F7B6C8"));
+    s.appendChild(poly([[x2,topL(x2)],[x+13,topL(x+13)],[x+13,topL(x+13)+H],[x2,topL(x2)+H]],"#FFE3EC"));}
+  /* 오른벽: 하늘색 깅엄 */
+  s.appendChild(poly([[140,14],[270,79],[270,175],[140,110]],"#CFE8F7"));
+  for(var k=0;k<10;k++){var xa=140+k*13;
+    if(k%2===0)s.appendChild(poly([[xa,topR(xa)],[xa+6.5,topR(xa+6.5)],[xa+6.5,topR(xa+6.5)+H],[xa,topR(xa)+H]],"#A9D6F0"));}
+  /* 창문(밤, 눈) */
+  var wx=180,wy=topR(180)+18;
+  s.appendChild(poly([[wx,wy],[wx+52,wy+26],[wx+52,wy+76],[wx,wy+50]],"#22306B","#1B1B1B"));
+  s.appendChild(el("line",{x1:wx+26,y1:wy+13,x2:wx+26,y2:wy+63,stroke:"#fff","stroke-width":3}));
+  s.appendChild(el("line",{x1:wx,y1:wy+25,x2:wx+52,y2:wy+51,stroke:"#fff","stroke-width":3}));
+  [[8,10],[18,30],[38,24],[44,44],[12,40],[30,52]].forEach(function(p){s.appendChild(el("rect",{x:wx+p[0],y:wy+p[1]+p[0]/2-4,width:3,height:3,fill:"#fff"}));});
+  /* 왼벽 달력: 12/25 */
+  var cal=el("g",{transform:"matrix(1,-0.5,0,1,40,"+(topL(40)+20+20)+")"});
+  cal.appendChild(el("rect",{x:0,y:0,width:34,height:36,fill:"#fff",stroke:"#1B1B1B","stroke-width":2}));
+  cal.appendChild(el("rect",{x:0,y:0,width:34,height:10,fill:"#E8322B"}));
+  var ct=el("text",{x:17,y:30,"text-anchor":"middle","font-family":"Galmuri11, monospace","font-size":16,"font-weight":700,fill:"#1B1B1B"});ct.textContent="25";cal.appendChild(ct);
+  s.appendChild(cal);
+  /* 바닥: 나무 체크 타일 */
+  var F0=[140,110],a=[130/6,65/6],b=[-130/6,65/6];
+  for(var i=0;i<6;i++)for(var j=0;j<6;j++){
+    var p0=[F0[0]+i*a[0]+j*b[0],F0[1]+i*a[1]+j*b[1]];
+    s.appendChild(poly([p0,[p0[0]+a[0],p0[1]+a[1]],[p0[0]+a[0]+b[0],p0[1]+a[1]+b[1]],[p0[0]+b[0],p0[1]+b[1]]],(i+j)%2?"#E9B872":"#D59A55"));}
+  /* 테두리 */
+  s.appendChild(poly([[10,79],[140,14],[270,79],[270,175],[140,240],[10,175]],"none","#1B1B1B"));
+  s.appendChild(el("polyline",{points:"140,14 140,110 10,175",fill:"none",stroke:"#1B1B1B","stroke-width":2}));
+  s.appendChild(el("polyline",{points:"140,110 270,175",fill:"none",stroke:"#1B1B1B","stroke-width":2}));
+  /* 러그 */
+  s.appendChild(poly([[140,150],[196,178],[140,206],[84,178]],"#2E9B4A","#1B1B1B"));
+  s.appendChild(poly([[140,160],[176,178],[140,196],[104,178]],"#E8322B"));
+  /* 트리 */
+  var tg=el("g",{});drawSprite(tg,SPR.tree,5,140-52.5,186-125);s.appendChild(tg);
+  /* 봉인된 답: 봉투·선물 상자 (본문 없음) */
+  var spots=[[128,92],[146,100],[118,116],[152,120],[134,128],[106,138],[160,140],[124,150],[146,156],[100,160],[166,162],[132,170]];
+  for(var q=0;q<Math.min(n,spots.length);q++){
+    var og=el("g",{});var m=(q%3===1)?SPR.gift:SPR.mail;drawSprite(og,m,2,spots[q][0]-7,spots[q][1]-7);
+    if(s.dataset.tap==="1"&&q===2){og.appendChild(el("rect",{x:spots[q][0]-10,y:spots[q][1]-10,width:24,height:20,fill:"none",stroke:"#FF8A00","stroke-width":2,"stroke-dasharray":"3 2"}));}
+    s.appendChild(og);}
+  /* 픽셀 아바타(자체 도트) */
+  var ag=el("g",{});drawSprite(ag,SPR.avatar,3,52,150);s.appendChild(ag);
+}
+document.querySelectorAll("svg[data-room]").forEach(room);
+})();
+</script>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+var PAL={K:"#1B1B1B",W:"#FFFFFF",R:"#E8322B",Y:"#FFD43B",G:"#2E9B4A",B:"#8A5A2B",P:"#F7B6C8",U:"#3E8FC6",O:"#FF8A00",L:"#A9D6F0",N:"#22306B",S:"#FFD9B8"};
+var SPR={
+ home:["...KK...","..KRRK..",".KRRRRK.","KRRRRRRK",".KWWWWK.",".KWKKWK.",".KWKKWK.",".KKKKKK."],
+ flag:["KK......","KRRRRK..","KRRRRRK.","KRRRRK..","K.......","K.......","K.......","KK......"],
+ sky:["...Y....","...Y....","YYYYYYY.","..YYY...","..Y.Y...",".Y...Y..","........","........"],
+ more:["........","........","........","KK.KK.KK","KK.KK.KK","........","........","........"],
+ ball:[".KKK.","KXXXK","KXWXK","KXXXK",".KKK."],
+ key:[".KKK....","K...K...","K...KKKK","K...K.K.",".KKK..K."],
+ hour:["KKKKKK","KYYYYK",".KYYK.","..KK..",".K..K.","KYYYYK","KKKKKK"]
+};
+function draw(g,map,px,ox,oy,fill){
+  for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c===".")continue;
+    var f=c==="X"?fill:PAL[c];if(!f)continue;g.appendChild(el("rect",{x:ox+x*px,y:oy+y*px,width:px,height:px,fill:f}));}
+}
+document.querySelectorAll("svg[data-ico]").forEach(function(s){
+  var m=SPR[s.dataset.ico],px=+s.dataset.px||2;
+  s.setAttribute("viewBox","0 0 "+(m[0].length*px)+" "+(m.length*px));s.setAttribute("shape-rendering","crispEdges");
+  draw(s,m,px,0,0,s.dataset.fill||"#E8322B");
+});
+/* 공개 뒤 방: 봉투 대신 열린 장식(색 방울) */
+document.querySelectorAll("svg[data-open]").forEach(function(s){
+  var spots=[[128,92],[146,100],[118,116],[152,120],[134,128],[106,138],[160,140],[124,150],[146,156],[100,160],[166,162],[132,170]];
+  var cols=["#E8322B","#FFD43B","#3E8FC6","#F7B6C8","#FF8A00","#FFFFFF"];
+  spots.forEach(function(p,i){var g=el("g",{});draw(g,SPR.ball,2,p[0]-5,p[1]-5,cols[i%cols.length]);s.appendChild(g);});
+});
+})();
+</script>
+
+</body>
+</html>

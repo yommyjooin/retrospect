@@ -14,6 +14,10 @@ designer 에이전트가 관리한다(`.claude/agents/designer.md`). 이름 후�
 | `directions/a-cyworld.md` + `.html` | 방향 A 싸이월드·문방구 뉴트로: 하늘 바인더, 색 탭, 픽셀 방 트리, 깅엄 속지. |
 | `directions/b-riso.md` + `.html` | 방향 B 리소그래프 진: 잉크 2도+검정, 판 어긋남, 망점. 잉크 1안/2안 전환. |
 | `directions/c-retro-pc.md` + `.html` | 방향 C 레트로 컴퓨터·파티 초대장: PC통신 파란 화면, 청록 바탕화면, OS 창. |
+| `ia-cyworld.md` | A 싸이월드 방향: 기능 24개 목록, 기념품 규칙, 내비게이션(폰은 하단 인덱스 탭). |
+| `directions/a2-participant.*` | A 참여자 화면(기능 1–12, 28장): 초대~공개일~기념품, 로그인, 하단 탭 vs 오른쪽 탭 비교. |
+| `directions/a2-season.*` | A 시즌 주인·시즌 홈피(기능 13–18, 15장). |
+| `directions/a2-home.*` | A 내 홈피·하늘·설정(기능 19–24, 14장). |
 | `directions/d-picture-diary.*` | D 그림일기(레트로): 그림 칸 + 줄 칸, 크레파스, 날씨 칸 = 기분. |
 | `directions/e-feature-phone.*` | E 피처폰·문자(레트로): LCD, 소프트키, 키패드, "새 문자가 도착했습니다". |
 | `directions/f-scrapbook.*` | F 다꾸 스크랩북: 6공 바인더, 마스킹테이프, 콜라주. |
