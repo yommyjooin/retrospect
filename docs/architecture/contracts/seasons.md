@@ -28,6 +28,9 @@
 - 글자 집합: Crockford Base32 32글자 `0123456789ABCDEFGHJKMNPQRSTVWXYZ`. `I`, `L`, `O`, `U`는 없다.
 - 정규형: 위 글자 8개로 된 대문자 문자열(예: `K7MQXP2R`). DB에는 정규형으로 저장한다.
 - 보여주는 형: `XXXX-XXXX`(정규형 앞 4글자, `-`, 뒤 4글자). API 응답의 `invite_code`는 항상 이 형이다.
+- 공개 이름은 이 절에 적은 여섯 개(`ALPHABET`, `LENGTH`, `is_normal_form`, `generate_invite_code`, `normalize_invite_code`, `format_invite_code`)뿐이다. 그 밖의 이름은 밑줄로 시작하는 내부용이다.
+- `ALPHABET: str` — 정확히 `"0123456789ABCDEFGHJKMNPQRSTVWXYZ"`(32글자, 이 순서). `LENGTH: int` — `8`.
+- `is_normal_form(code: str) -> bool`: `code`가 정확히 `LENGTH`글자이고 모든 글자가 `ALPHABET` 안이면 `True`, 아니면 `False`. 정규화하지 않는다(소문자, `-`, `O`가 있으면 `False`). 예외를 올리지 않는다.
 - `generate_invite_code() -> str`: 정규형 하나. 글자마다 32글자 중 하나를 암호학적 난수로 고르게 고른다(`secrets`). 부를 때마다 독립이다.
 - `normalize_invite_code(raw: str) -> str`: 입력을 정규형으로 바꾼다.
   1. `-`, ASCII 공백(U+0020), 탭(U+0009)을 모두 지운다(위치와 개수 상관없음).
@@ -103,7 +106,7 @@
 - 성공: `201 {"season": SeasonDetail}`
   - `owner_user_id`는 세션의 계정. `object_type`은 `"tree"`, `visibility`는 `"link"`, `created_at`은 `clock()`, `answer_count`는 0.
   - `invite_code`: `invite_code_factory()`가 준 코드. 이미 있는 시즌의 코드와 같으면 버리고 다시 부른다. 한 요청에서 최대 5번 부른다. 5번 모두 겹치면 `503 {"error": "unavailable"}`이고 아무것도 저장하지 않는다.
-  - 시즌과 질문은 한 트랜잭션으로 저장한다. 어떤 이유로든 실패한 요청(400, 401, 429, 503)은 시즌도 질문도 남기지 않는다.
+  - 시즌과 질문은 한 트랜잭션으로 저장한다. 어떤 이유로든 실패한 요청(400, 401, 429, 503)은 시즌도 질문도 남기지 않는다. 시즌 행을 넣은 뒤 질문 저장이 DB 오류로 실패해도 `503`이고 시즌 행은 남지 않는다.
 - 동시성: 같은 계정으로 생성 요청이 동시에 여러 개 와도 24시간 창에서 수락은 20개를 넘지 않는다. 동시 요청의 응답은 `201` 또는 `429`뿐이다(경쟁 때문에 `503`이 나면 안 된다).
 
 ### `GET /seasons`

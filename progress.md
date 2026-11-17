@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-11-17 — #19 시즌 QA 1차 반려 (PM)
+
+- **반려 사유**: (중간) 공개 계약 모듈 `app.invite_codes`에 계약에 없는 공개 이름 `ALPHABET`, `LENGTH`, `is_normal_form`. `models.py`가 실제로 쓰므로 내부용이 아님. auth 때와 같은 유형.
+- **조치**: 계약에 올림(`contracts/seasons.md` "초대 코드" — 공개 이름 여섯 개, 나머지는 밑줄 내부용). QA 권고(낮음)도 반영: 질문 저장 중 DB 오류 시 원자성 문장 추가, `only_mutate`에 `app/invite_codes.py` 추가. → test-designer가 이 문장들의 테스트를 추가한 뒤 QA 재검수.
+- **나머지 권고(다음 작업)**: 생성 제한이 READ COMMITTED에 기댐(격리 수준 고정 또는 문서화), 접근 로그에 초대 코드 경로가 남음(로드맵 7 로그 정책), 라우팅 밖 경로 오류 본문이 FastAPI 기본 형식(auth도 같음).
+
 ## 2026-11-17 — 시즌 구현: 만들기·조회·초대 코드 (backend-dev, 브랜치 `feat/19-season-create`, 이슈 #19)
 
 - **한 일**: `app/invite_codes.py`(generate/normalize/format), `Season.invite_code`(NOT NULL, UNIQUE, 정규형 CHECK) + 마이그레이션 `0004`(기존 행 채움, downgrade), `create_app(invite_code_factory=)`, `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}`, `GET /invites/{code}`. 라우터 `app/api/seasons.py`, 서비스 `app/services/seasons.py`, 세션 계정 조회 `app/services/auth.py`의 `session_user_id`. 단위 테스트 `server/tests/unit/test_seasons_internals.py`. `overview.md`(구성·데이터 모델·시즌 절), `server/README.md`, AGENTS.md 레포 구조 갱신.
@@ -17,7 +23,7 @@
   - `reveal_at`은 정규식 + `datetime(...)` 생성으로 직접 파싱(`fromisoformat`은 계약보다 넓다). 응답 시각은 UTC `isoformat()`.
   - 짝 없는 서로게이트(계약 8bd85f1): `title`·`theme`·`questions` 항목에서 U+0000과 같은 금지 글자로 묶어 그 필드의 400(`has_forbidden_chars`, 정규식 `[\x00\ud800-\udfff]`). `json.loads`가 정상 쌍을 합치므로 남은 서로게이트는 모두 짝이 없다.
   - `Retry-After`는 계약 문장대로 창 안 "가장 이른" `created_at` + 86400초(직접 넣은 행으로 20개를 넘어도 같은 기준).
-- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1354개 통과, 시즌 인수 테스트 401개 3회 반복 통과. `git diff 5d1946e -- server/tests/acceptance/` 비어 있음.
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1394개 통과(서로게이트 테스트 포함), 시즌 인수 테스트 3회 반복 통과. `git diff 5d1946e -- server/tests/acceptance/` 비어 있음.
 - **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
 - **막힌 것**: 없음
 - **다음 시작점**: `server/app/services/seasons.py`, `server/app/api/seasons.py`, `docs/architecture/contracts/seasons.md`
