@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-11-17 — #14 크리스마스 질문 세트 초안 (content-writer, 브랜치 `docs/christmas-questions`)
+
+- **한 일**: `docs/content/questions/christmas-2026.md` 초안 작성(기본 8, 예비 7, 모두 24–33자, 구간 표시). `docs/README.md` 목록에 `content/` 추가.
+- **결정과 이유**: 낯선 나는 기본 세트에 "모습" 버전(3번)을 둠. "해 본 일" 버전은 잘한 일을 내놓으라는 압박이 생기고 용어집의 "해본 것"과 겹쳐 예비로. 구간은 지난날 3 / 오늘 2 / 다가올 날 2 + 공개일 1.
+- **남은 일**: 대표 검토·확정. 노션 Plan A/B·모임 형식으로 질문 개수와 2·4번 적합성 확인.
+- **막힌 것**: 8번(공개일에 답하는 질문)을 앱에서 받을 수 있는지 — 공개일 이후 답 받기는 현재 모델에 없음. 대표 결정 + backend-dev/designer 확인 필요.
+- **다음 시작점**: `docs/content/questions/christmas-2026.md`, PR 리뷰
+
 ## 2026-11-16 — #7 인증 마무리: QA 통과 (PM)
 
 - **한 일**: `/feature` 전 과정 완료. 요구사항(`docs/product/requirements/auth.md`) → 계약(`contracts/auth.md`, `server-foundation.md`에 `otp_tag`/`otp_matches`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 920개. `features.json` auth 3개 `passes: true`.
