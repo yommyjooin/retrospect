@@ -42,6 +42,7 @@ from tests.acceptance.support import (
     new_phone,
     phone_leak_forms,
     season_body,
+    tables_renamed,
 )
 
 SEC = timedelta(seconds=1)
@@ -379,3 +380,41 @@ def test_any_noisy_spelling_of_an_existing_code_opens_it(
         assert r.json()["season"]["invite_code"] == "H0JK-1MNP"
 
     check()
+
+
+# ---------------------------------------------------------------- 223b907 명확화
+
+MALFORMED = {
+    "7-chars": "K7MQXP2",
+    "9-chars": "K7MQXP2RA",
+    "has-U": "K7MQXP2U",
+    "symbol": "K7MQ!XP2",
+    "nbsp": "K7MQ%C2%A0XP2R",
+    "only-hyphens": "----",
+    "uuid": "00000000-0000-4000-8000-000000000000",
+}
+
+
+async def test_a_malformed_code_is_404_without_touching_the_database_even_during_a_db_error(
+    api: SeasonApi, auth_db: Any
+) -> None:
+    async with tables_renamed(auth_db):
+        responses = {name: api.invite(p) for name, p in MALFORMED.items()}
+        well_formed = api.invite("K7MQ-XP2R")
+    for name, r in responses.items():
+        assert r.status_code == 404, (name, r.text)
+        assert r.json() == NOT_FOUND, name
+    assert well_formed.status_code == 503, well_formed.text
+    assert well_formed.json() == {"error": "unavailable"}
+
+
+async def test_every_spelling_of_a_well_formed_code_is_503_during_a_db_error(
+    coded: SeasonApi, auth_db: Any
+) -> None:
+    make_season(coded)
+    async with tables_renamed(auth_db):
+        responses = [coded.invite(p) for p in (CODE, SHOWN, "k7mq-op1r", "K7MQ%200PIR")]
+    for r in responses:
+        assert r.status_code == 503, r.text
+        assert r.json() == {"error": "unavailable"}
+    assert coded.invite(CODE).status_code == 200

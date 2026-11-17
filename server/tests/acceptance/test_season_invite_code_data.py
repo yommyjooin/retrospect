@@ -111,6 +111,16 @@ async def test_invite_code_cannot_be_set_to_null(make: Factory, session: Any) ->
         )
 
 
+async def test_explicit_invite_code_none_is_not_filled_and_violates_not_null(
+    make: Factory, session: Any
+) -> None:
+    # 계약(223b907): `invite_code=None`을 명시하면 채우지 않는다 → IntegrityError.
+    owner = await make.user()
+    await assert_flush_fails(
+        session, Season(owner_user_id=owner.id, title="t", reveal_at=REVEAL, invite_code=None)
+    )
+
+
 NOT_NORMAL_FORM = [
     pytest.param("k7mqxp2r", id="lowercase"),
     pytest.param("K7MQ-XP2R", id="display-form"),

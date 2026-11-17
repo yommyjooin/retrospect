@@ -342,3 +342,57 @@ async def test_a_database_error_while_reading_is_503_unavailable(
     for name, r in responses.items():
         assert r.status_code == 503, (name, r.text)
         assert r.json() == {"error": "unavailable"}, name
+
+
+# ---------------------------------------------------------------- 223b907 명확화
+
+
+@pytest.mark.parametrize("visibility", ["private", "link", "public"])
+async def test_detail_and_list_show_the_stored_visibility(
+    api: SeasonApi, make: Factory, clock: FakeClock, visibility: str
+) -> None:
+    token, user_id = api.login_user()
+    season = await make.season(owner_of(user_id), visibility=visibility, created_at=clock.now)
+    assert detail(api, token, str(season.id))["visibility"] == visibility
+    assert [s["visibility"] for s in listed(api, token)] == [visibility]
+
+
+async def test_private_and_public_seasons_are_listed_for_their_owner_with_api_seasons(
+    api: SeasonApi, make: Factory, clock: FakeClock
+) -> None:
+    token, user_id = api.login_user()
+    made = create(api, token)
+    private = await make.season(owner_of(user_id), visibility="private", created_at=clock.now - SEC)
+    public = await make.season(
+        owner_of(user_id), visibility="public", created_at=clock.now - 2 * SEC
+    )
+    got = [(s["id"], s["visibility"]) for s in listed(api, token)]
+    assert got == [(made["id"], "link"), (str(private.id), "private"), (str(public.id), "public")]
+
+
+@pytest.mark.parametrize(
+    "spell",
+    [
+        pytest.param(lambda u: str(u).upper(), id="uppercase"),
+        pytest.param(lambda u: u.hex, id="no-hyphens"),
+        pytest.param(lambda u: u.hex.upper(), id="no-hyphens-uppercase"),
+        pytest.param(lambda u: "{" + str(u) + "}", id="braces"),
+        pytest.param(lambda u: "urn:uuid:" + str(u), id="urn"),
+    ],
+)
+def test_detail_accepts_any_spelling_that_python_uuid_accepts(api: SeasonApi, spell: Any) -> None:
+    token, _ = api.login_user()
+    other, _ = api.login_user()
+    season = create(api, token)
+    theirs = create(api, other)
+    sid = uuid.UUID(season["id"])
+    text_id = spell(sid)
+    assert uuid.UUID(text_id) == sid  # 전제: 파이썬 uuid.UUID가 받는 형식
+    assert detail(api, token, text_id) == detail(api, token, season["id"])
+    # 같은 형식이라도 남의 시즌·없는 시즌은 404다.
+    r = api.get_season(token, spell(uuid.UUID(theirs["id"])))
+    assert r.status_code == 404, r.text
+    assert r.json() == NOT_FOUND
+    r = api.get_season(token, spell(uuid.uuid4()))
+    assert r.status_code == 404, r.text
+    assert r.json() == NOT_FOUND

@@ -69,7 +69,9 @@ def assert_created(r: httpx.Response) -> dict[str, Any]:
     assert r.status_code == 201, r.text
     body = r.json()
     assert set(body) == {"season"}, body
-    return assert_season_detail(body["season"])
+    season = assert_season_detail(body["season"])
+    assert season["visibility"] == "link", "이 API로 만든 시즌은 항상 link"
+    return season
 
 
 def assert_429(r: httpx.Response, retry_after: int | None = None) -> None:
@@ -129,7 +131,7 @@ def test_creating_a_season_returns_201_with_exactly_the_season_detail_keys(
     r = api.create_season(token, season_body(api.clock))
     assert r.status_code == 201, r.text
     assert set(r.json()) == {"season"}
-    assert_season_detail(r.json()["season"])
+    assert assert_season_detail(r.json()["season"])["visibility"] == "link"
 
 
 def test_created_season_has_the_given_title_theme_questions_and_reveal_at(
@@ -1072,16 +1074,14 @@ async def test_concurrent_creations_never_accept_more_than_20_in_the_window(
     ]
     results = run_concurrently(calls)
     statuses = Counter(r.status_code for r in results)
-    # 계약은 "수락이 20개를 넘지 않는다"만 정한다. 수락이 아닌 응답은 429 또는 503이다.
-    assert set(statuses) <= {201, 429, 503}, statuses
+    # 동시 요청의 응답은 201 또는 429뿐이다(경쟁 때문에 503이 나면 안 된다).
+    assert set(statuses) <= {201, 429}, statuses
     assert 15 + statuses[201] <= 20, statuses
     for r in results:
         if r.status_code == 201:
             assert_season_detail(r.json()["season"])
-        elif r.status_code == 429:
-            assert_429(r)
         else:
-            assert_error(r, 503, "unavailable")
+            assert_429(r)
     assert await count_rows(auth_db, Season) == 15 + statuses[201]
     # 남은 자리는 차례로 채울 수 있고, 창 안의 수락은 정확히 20개에서 멈춘다.
     while True:
@@ -1104,9 +1104,18 @@ async def test_a_burst_of_concurrent_creations_from_empty_accepts_at_most_20(
     ]
     results = run_concurrently(calls)
     statuses = Counter(r.status_code for r in results)
-    assert set(statuses) <= {201, 429, 503}, statuses
+    assert set(statuses) <= {201, 429}, statuses
     assert statuses[201] <= 20, statuses
     assert await count_rows(auth_db, Season) == statuses[201]
+    for r in results:
+        if r.status_code == 429:
+            assert_429(r)
+    while True:
+        r = a.create_season(token, season_body(clock))
+        if r.status_code != 201:
+            assert_429(r)
+            break
+    assert await count_rows(auth_db, Season) == 20
 
 
 # ---------------------------------------------------------------- 초대 코드 생성기
@@ -1270,3 +1279,158 @@ def test_error_bodies_have_only_the_error_key(api: SeasonApi) -> None:
         body = json.loads(r.content)
         assert list(body) == ["error"], body
         assert isinstance(body["error"], str)
+
+
+# ---------------------------------------------------------------- 223b907 명확화
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [
+        pytest.param("2031-06-30T23:59:60Z", id="leap-second-utc"),
+        pytest.param("2031-07-01T08:59:60+09:00", id="leap-second-kst"),
+        pytest.param("2031-04-01T00:00:60.5Z", id="second-60-with-fraction"),
+        pytest.param("2031-04-01T00:00:00+24:00", id="offset-plus-24"),
+        pytest.param("2031-04-01T00:00:00-24:00", id="offset-minus-24"),
+        pytest.param("2031-04-01T00:00:00+25:00", id="offset-plus-25"),
+        pytest.param("2031-04-01T00:00:00+99:00", id="offset-plus-99"),
+        pytest.param("2031-04-01T00:00:00+23:60", id="offset-minute-60"),
+        pytest.param("2031-04-01T00:00:00-23:60", id="offset-minus-minute-60"),
+    ],
+)
+async def test_a_leap_second_or_an_offset_outside_plus_minus_23_59_is_invalid_reveal_at(
+    api: SeasonApi, auth_db: Any, raw: str
+) -> None:
+    token, _ = api.login_user()
+    assert_error(
+        api.create_season(token, season_body(api.clock, reveal_at=raw)), 400, "invalid_reveal_at"
+    )
+    assert await season_and_question_counts(auth_db) == (0, 0)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("2031-04-01T23:59:00+23:59", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
+        ("2031-03-31T00:01:00-23:59", datetime(2031, 4, 1, 0, 0, tzinfo=UTC)),
+        ("2031-04-01T23:59:59Z", datetime(2031, 4, 1, 23, 59, 59, tzinfo=UTC)),
+    ],
+)
+def test_offsets_up_to_plus_minus_23_59_and_second_59_are_accepted(
+    api: SeasonApi, raw: str, expected: datetime
+) -> None:
+    token, _ = api.login_user()
+    season = create_ok(api, token, reveal_at=raw)
+    assert instant(season["reveal_at"]) == expected
+
+
+async def test_the_invite_code_factory_is_not_called_for_requests_rejected_with_400_401_or_429(
+    season_app_factory: SeasonAppFactory, make: Factory, clock: FakeClock
+) -> None:
+    factory = CodeFactory()  # 불리면 AssertionError로 요청이 실패한다
+    api = season_app_factory(invite_code_factory=factory)
+    token, user_id = api.login_user()
+    assert_unauthorized(api.create_season(None, season_body(clock)))
+    assert_unauthorized(api.create_season("unknown-token-unknown-token", season_body(clock)))
+    assert_error(api.create_raw(token, b"{"), 400, "invalid_body")
+    for broken in (BAD_TITLE, BAD_THEME, BAD_QUESTIONS, BAD_REVEAL):
+        assert api.create_season(token, season_body(clock, **broken)).status_code == 400
+    past = (clock.now - SEC).isoformat()
+    assert_error(
+        api.create_season(token, season_body(clock, reveal_at=past)), 400, "invalid_reveal_at"
+    )
+    for _ in range(20):
+        await make.season(owner_of(user_id), created_at=clock.now)
+    assert_429(api.create_season(token, season_body(clock)))
+    assert factory.calls == 0
+
+
+def test_the_invite_code_factory_is_called_once_for_an_accepted_request_without_collision(
+    season_app_factory: SeasonAppFactory,
+) -> None:
+    factory = CodeFactory(["MNPQ2345"])
+    api = season_app_factory(invite_code_factory=factory)
+    token, _ = api.login_user()
+    assert create_ok(api, token)["invite_code"] == "MNPQ-2345"
+    assert factory.calls == 1
+
+
+# naive clock: 헤더 없음·Bearer 형식이 아님 → 401. 형식이 맞는 토큰이면 맞든 틀리든 503이
+# 본문 검사보다 먼저다. `/invites`는 영향이 없다.
+
+NOT_BEARER = [
+    pytest.param(None, id="no-header"),
+    pytest.param("Basic eDp5", id="basic"),
+    pytest.param("Bearer", id="bearer-without-token"),
+    pytest.param("Token abcdefghijklmnop", id="other-scheme"),
+]
+
+
+@pytest.mark.parametrize("authorization", NOT_BEARER)
+def test_with_a_naive_clock_create_and_list_without_a_bearer_token_are_401(
+    season_app_factory: SeasonAppFactory, authorization: str | None
+) -> None:
+    naive = season_app_factory(app_clock=NaiveClock())
+    body = season_body(lambda: AUTH_T0)
+    assert_unauthorized(naive.create_season(None, body, authorization=authorization))
+    assert_unauthorized(naive.create_raw(None, b"{", authorization=authorization))
+    assert_unauthorized(naive.list_seasons(None, authorization=authorization))
+
+
+async def test_with_a_naive_clock_a_valid_token_is_503_before_any_body_check(
+    api: SeasonApi, season_app_factory: SeasonAppFactory, auth_db: Any
+) -> None:
+    token, _ = api.login_user()
+    naive = season_app_factory(app_clock=NaiveClock())
+    responses = {
+        "valid body": naive.create_season(token, season_body(api.clock)),
+        "broken json": naive.create_raw(token, b"{"),
+        "array body": naive.create_raw(token, b"[]"),
+        "bad title": naive.create_season(token, season_body(api.clock, **BAD_TITLE)),
+        "bad theme": naive.create_season(token, season_body(api.clock, **BAD_THEME)),
+        "bad questions": naive.create_season(token, season_body(api.clock, **BAD_QUESTIONS)),
+        "bad reveal_at": naive.create_season(token, season_body(api.clock, **BAD_REVEAL)),
+        "lowercase scheme": naive.create_season(
+            None, season_body(api.clock), authorization=f"bearer {token}"
+        ),
+        "list": naive.list_seasons(token),
+    }
+    for name, r in responses.items():
+        assert r.status_code == 503, (name, r.text)
+        assert r.json() == {"error": "unavailable"}, name
+    assert await season_and_question_counts(auth_db) == (0, 0)
+
+
+async def test_with_a_naive_clock_an_unknown_well_formed_token_is_503_not_401(
+    season_app_factory: SeasonAppFactory, auth_db: Any
+) -> None:
+    naive = season_app_factory(app_clock=NaiveClock())
+    unknown = "unknownTokenUnknownToken0123456789"
+    responses = {
+        "valid body": naive.create_season(unknown, season_body(lambda: AUTH_T0)),
+        "broken json": naive.create_raw(unknown, b"{"),
+        "bad title": naive.create_season(unknown, season_body(lambda: AUTH_T0, **BAD_TITLE)),
+        "list": naive.list_seasons(unknown),
+    }
+    for name, r in responses.items():
+        assert r.status_code == 503, (name, r.text)
+        assert r.json() == {"error": "unavailable"}, name
+    assert await season_and_question_counts(auth_db) == (0, 0)
+
+
+def test_a_naive_clock_does_not_affect_opening_a_season_by_invite_code(
+    api: SeasonApi, season_app_factory: SeasonAppFactory
+) -> None:
+    token, _ = api.login_user()
+    season = create_ok(api, token)
+    naive = season_app_factory(app_clock=NaiveClock())
+    expected = api.invite(season["invite_code"])
+    assert expected.status_code == 200
+    for headers in (None, {"Authorization": f"Bearer {token}"}):
+        r = naive.invite(season["invite_code"], headers=headers)
+        assert r.status_code == 200, r.text
+        assert r.json() == expected.json()
+        missing = naive.invite("ZZZZ-ZZZZ" if season["invite_code"] != "ZZZZ-ZZZZ" else "YYYY-YYYY")
+        assert missing.status_code == 404
+        assert missing.json() == {"error": "not_found"}
+        assert naive.invite("K7MQXP2U", headers=headers).status_code == 404

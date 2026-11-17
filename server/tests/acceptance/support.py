@@ -816,7 +816,8 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     assert isinstance(season["title"], str)
     assert season["theme"] is None or isinstance(season["theme"], str)
     assert season["object_type"] == "tree"
-    assert season["visibility"] == "link"
+    # 저장된 값. 이 API로 만든 시즌은 항상 "link"(생성 테스트가 따로 확인한다).
+    assert season["visibility"] in ("private", "link", "public"), season["visibility"]
     instant(season["reveal_at"])
     instant(season["created_at"])
     assert isinstance(season["invite_code"], str)
