@@ -1,7 +1,7 @@
 # 로드맵 (지금 유효한 계획)
 
 > 독자: 사람과 에이전트. 상태: 확정. 계획이 바뀌면 이 파일만 고친다(`docs/engineering/tasks.md` "계획이 바뀔 때").
-> 갱신: 2026-11-16
+> 갱신: 2026-11-17
 
 ## 목표
 
@@ -14,12 +14,12 @@
 |---|---|---|---|
 | 0 | 서버 기반, 번호 암호화(Tink) | — | 완료 (#3, #5) |
 | 1 | 인증: 문자 OTP + 세션 (카카오 제외) | `auth-otp`, `auth-otp-limits`, `session` | 완료 (#11) |
-| 2 | 시즌 생성, 초대 링크 API | `season-create` | 대기 |
+| 2 | 시즌 생성, 초대 링크 API | `season-create` | 진행 중 (#19) |
 | 3 | 게스트 답 작성, 트리 조회 API | `guest-answer`, `reveal-hidden`, `tree-view` | 대기 |
 | 4 | 게스트 답 → 계정 연결 API | `guest-claim` | 대기 |
 | 5 | 이름·브랜드·화면 디자인 (서비스 이름 + 태그라인 + 사용자 호칭을 한 묶음으로 후보 받기, designer·marketer) | — | 대기 (4 전에 끝나야 6이 막히지 않음) |
 | 6 | 웹 화면 (SvelteKit) | 위 기능들의 화면 | 대기 (1의 API 명세 이후 병렬 가능) |
-| 7 | 인프라: GCP, Cloud Run, Cloud SQL, KMS·Secret Manager, `tink[gcpkms]`, KMS 통합 테스트 | — | 대기 (첫 모임 1주 전까지, 대표 승인) |
+| 7 | 인프라: GCP, Cloud Run, Cloud SQL, KMS·Secret Manager, `tink[gcpkms]`, KMS 통합 테스트, 초대 코드 조회·인증 요청 IP 제한 | — | 대기 (첫 모임 1주 전까지, 대표 승인) |
 | 8 | 공개일 예약 작업, 알림 문자 | `reveal-notify` | 대기 (12/25 전까지) |
 | 9 | 카카오 로그인 | `kakao-login` | 첫 모임 이후 |
 | 10 | 점 잇기 시범(앱 없이 질문으로): 1월 모임에서 크리스마스 답을 다시 보고 "지금의 나는", "해본 것"(낯선 나 포함), "이어지는 게 있나요?"를 묻는다 | (요구사항 먼저) | 1월 모임 전, 대표 확정 후 |
