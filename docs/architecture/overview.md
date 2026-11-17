@@ -26,11 +26,11 @@
 
 ## 데이터 모델
 
-마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개). 제약 세부는 계약 문서.
+마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개), `0004_season_invite_code.py`(`seasons.invite_code`, 기존 행마다 서로 다른 코드를 채운 뒤 제약). 제약 세부는 계약 문서.
 id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(길이 규칙은 `char_length` CHECK).
 
 - **users**: id, phone_enc(bytea, Tink AEAD AES-256-GCM 암호문), phone_hash(text, Tink MAC HMAC-SHA256 출력의 hex 74자, UNIQUE), kakao_id(UNIQUE), created_at
-- **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), created_at
+- **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), invite_code(정규형 8글자 Crockford Base32, NOT NULL, UNIQUE, 정규형만 CHECK. ORM으로 만들 때 키를 생략하면 `init` 이벤트가 `generate_invite_code()`로 채우고, `None`을 명시하면 채우지 않는다), created_at
 - **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE)
 - **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지)
 - **otps** (인증번호, 수락된 요청 하나당 한 행): id(bigint identity), phone_hash, code_tag(bytea, 인증번호의 Tink MAC), issued_at, wrong_attempts(0–5, CHECK), used_at(nullable). 인덱스 (phone_hash, id). 번호의 "가장 최근 발급"은 id가 가장 큰 행. 하루 창을 지난 행은 그 번호의 다음 수락 때 지운다
