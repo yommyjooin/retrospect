@@ -283,3 +283,20 @@ async def test_questions_get_positions_in_array_order(sm: SM) -> None:
     assert got is not None
     assert [(q.position, q.text) for q in got.questions] == [(1, "다"), (2, "가"), (3, "나")]
     assert {q.id for q in got.questions} == {q.id for q in view.questions}
+
+
+@pytest.mark.parametrize(
+    ("value", "bad"),
+    [
+        ("가나", False),
+        (chr(0x1F384), False),  # 정상 쌍은 json.loads 뒤 코드 포인트 하나
+        (chr(0xD7FF) + chr(0xE000), False),  # 서로게이트 범위 바로 밖
+        ("\x00", True),
+        (chr(0xD800), True),
+        (chr(0xDFFF), True),
+        ("가" + chr(0xDC00) + "나", True),
+    ],
+)
+def test_forbidden_chars_are_nul_and_lone_surrogates(value: str, bad: bool) -> None:
+    assert service.has_forbidden_chars(value) is bad
+    assert (service.parse_title(value) is None) is bad

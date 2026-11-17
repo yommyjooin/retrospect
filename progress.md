@@ -15,9 +15,10 @@
   - `/seasons*`의 Bearer 문법은 `Bearer` + 공백 1개 이상 + 공백 아닌 글자로 시작하는 나머지(계약 411b7fa). auth 라우터의 token68 파서는 그대로 둠.
   - 순서: 준비 안 됨 503 → 헤더 형식 401 → naive 시계 503 → 세션 조회 401 → 본문 400 → 429 → 저장. 세션 조회와 저장은 한 트랜잭션.
   - `reveal_at`은 정규식 + `datetime(...)` 생성으로 직접 파싱(`fromisoformat`은 계약보다 넓다). 응답 시각은 UTC `isoformat()`.
+  - 짝 없는 서로게이트(계약 8bd85f1): `title`·`theme`·`questions` 항목에서 U+0000과 같은 금지 글자로 묶어 그 필드의 400(`has_forbidden_chars`, 정규식 `[\x00\ud800-\udfff]`). `json.loads`가 정상 쌍을 합치므로 남은 서로게이트는 모두 짝이 없다.
   - `Retry-After`는 계약 문장대로 창 안 "가장 이른" `created_at` + 86400초(직접 넣은 행으로 20개를 넘어도 같은 기준).
 - **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1354개 통과, 시즌 인수 테스트 401개 3회 반복 통과. `git diff 5d1946e -- server/tests/acceptance/` 비어 있음.
-- **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 계약이 정하지 않은 입력: JSON 안의 짝 없는 서로게이트(`"\ud800"`)가 든 제목·질문은 DB 인코딩 오류로 503이 된다(400으로 할지 PM·대표 판단). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
+- **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
 - **막힌 것**: 없음
 - **다음 시작점**: `server/app/services/seasons.py`, `server/app/api/seasons.py`, `docs/architecture/contracts/seasons.md`
 
