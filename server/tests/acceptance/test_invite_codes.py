@@ -283,11 +283,16 @@ def public_names(module: Any) -> set[str]:
     - 모듈 객체(`import secrets` 등).
     - `__module__`이 있고 그 값이 이 모듈이 아닌 객체: 가져온 함수·클래스(`from secrets import
       choice`), typing 형식(`Final` 등), `from __future__ import annotations`의 `annotations`.
+    - 뮤테이션 도구(mutmut 3)가 실행 중에 모듈에 넣는 이름: `__mutmut`이 들어간 이름
+      (`x_normalize_invite_code__mutmut_7` 등)과 `mutants_`로 시작하는 이름. 계약의 이름이 아니라
+      `mutation.yml` 실행에서만 생기는 도구 산물이다.
     상수(str, int 등 `__module__`이 없는 값)는 모두 센다.
     """
     names = set()
     for name, obj in vars(module).items():
         if name.startswith("_") or isinstance(obj, types.ModuleType):
+            continue
+        if "__mutmut" in name or name.startswith("mutants_"):
             continue
         owner = getattr(obj, "__module__", None)
         if owner is not None and owner != module.__name__:
@@ -298,6 +303,21 @@ def public_names(module: Any) -> set[str]:
 
 def test_the_public_names_are_exactly_the_six_from_the_contract() -> None:
     assert public_names(mod()) == PUBLIC_NAMES
+
+
+def test_the_public_name_rule_ignores_only_mutation_tool_names() -> None:
+    # 제외 규칙이 너무 넓어지지 않았는지: mutmut 이름은 빠지고, 그 밖의 새 공개 이름은 잡힌다.
+    fake = types.ModuleType("app.invite_codes_fake")
+    for name in PUBLIC_NAMES:
+        setattr(fake, name, 1)
+    fake.x_normalize_invite_code__mutmut_7 = 1  # type: ignore[attr-defined]
+    fake.x_format_invite_code__mutmut_orig = 1  # type: ignore[attr-defined]
+    fake.mutants_x_format_invite_code__mutmut = 1  # type: ignore[attr-defined]
+    fake._private = 1  # type: ignore[attr-defined]
+    assert public_names(fake) == PUBLIC_NAMES
+    fake.EXTRA = "x"  # type: ignore[attr-defined]
+    fake.mutmut_like = 1  # type: ignore[attr-defined]
+    assert public_names(fake) == PUBLIC_NAMES | {"EXTRA", "mutmut_like"}
 
 
 def test_alphabet_is_exactly_the_contract_string_in_order() -> None:
