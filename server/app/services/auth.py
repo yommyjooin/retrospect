@@ -268,6 +268,22 @@ async def current_user(
     return CurrentUser(row.id, phone)
 
 
+async def session_user_id(session: AsyncSession, token: str, now: datetime) -> uuid.UUID | None:
+    """토큰의 세션이 있고 만료 전(`now < expires_at`)이면 그 계정 id. 번호는 풀지 않는다."""
+    require_aware(now)
+    row = (
+        await session.execute(
+            select(AuthSession.user_id, AuthSession.expires_at).where(
+                AuthSession.token_hash == token_digest(token)
+            )
+        )
+    ).first()
+    if row is None or now >= row.expires_at:
+        return None
+    user_id: uuid.UUID = row.user_id
+    return user_id
+
+
 async def end_session(session: AsyncSession, token: str, now: datetime) -> bool:
     """로그아웃. 유효한 세션이었으면 True. 만료된 세션 행도 이참에 지운다(응답은 401)."""
     require_aware(now)

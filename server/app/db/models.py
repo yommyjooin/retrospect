@@ -20,12 +20,16 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     Uuid,
+    event,
     func,
     text,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
+from app.invite_codes import ALPHABET as INVITE_ALPHABET
+from app.invite_codes import LENGTH as INVITE_CODE_LENGTH
+from app.invite_codes import generate_invite_code
 
 VISIBILITIES = ("private", "link", "public")
 NICKNAME_MAX = 20
@@ -65,6 +69,12 @@ class Season(Base):
             "visibility IN ({})".format(", ".join(f"'{v}'" for v in VISIBILITIES)),
             name="visibility_allowed",
         ),
+        # 정규형만: 글자 집합의 글자로 정확히 8글자. 범위(`A-H`)는 정렬 규칙에 따라 달라질 수 있어
+        # 글자를 모두 나열한다. PostgreSQL `~`는 대소문자를 가리고 `$`는 문자열 끝에서만 맞는다.
+        CheckConstraint(
+            f"invite_code ~ '^[{INVITE_ALPHABET}]{{{INVITE_CODE_LENGTH}}}$'",
+            name="invite_code_normal_form",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -80,7 +90,16 @@ class Season(Base):
     visibility: Mapped[str] = mapped_column(
         Text, nullable=False, default="link", server_default="link"
     )
+    # 생략하면 `_fill_invite_code`가 채운다. `default=`는 None을 명시해도 채워 버리므로 쓰지 않는다.
+    invite_code: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     created_at: Mapped[datetime] = _created_at()
+
+
+@event.listens_for(Season, "init")
+def _fill_invite_code(target: Season, args: tuple[object, ...], kwargs: dict[str, object]) -> None:
+    """`Season(...)`에 `invite_code` 키가 없을 때만 새 코드를 넣는다. `None` 명시는 그대로 둔다."""
+    if "invite_code" not in kwargs:
+        kwargs["invite_code"] = generate_invite_code()
 
 
 class Question(Base):

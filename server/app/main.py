@@ -1,8 +1,9 @@
 """FastAPI 앱.
 
-`create_app(sms_sender=..., clock=...)`이 앱을 만들고, `app`은 기본값으로 만든 앱이다.
-lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고 접속은
-요청 시점에 시도한다. 둘 중 하나라도 준비되지 않으면 `/auth/*`는 모두 503이고 `/health`는 200이다.
+`create_app(sms_sender=..., clock=..., invite_code_factory=...)`이 앱을 만들고, `app`은 기본값으로
+만든 앱이다. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고
+접속은 요청 시점에 시도한다. 둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`는
+모두 503이고 `/health`는 200이다.
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
 
@@ -22,8 +23,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.api.auth import AuthDeps
 from app.api.auth import router as auth_router
+from app.api.seasons import SeasonDeps, invites_router, seasons_router
 from app.config import Settings
 from app.db.session import create_engine, create_sessionmaker
+from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
 from app.sms import ConsoleSender, SmsSender
 
@@ -59,25 +62,33 @@ def _phone_crypto_from_env() -> PhoneCrypto | None:
 
 
 def create_app(
-    *, sms_sender: SmsSender | None = None, clock: Callable[[], datetime] | None = None
+    *,
+    sms_sender: SmsSender | None = None,
+    clock: Callable[[], datetime] | None = None,
+    invite_code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
     sender: SmsSender = sms_sender if sms_sender is not None else ConsoleSender()
     now: Callable[[], datetime] = clock if clock is not None else _utc_now
+    new_code: Callable[[], str] = (
+        invite_code_factory if invite_code_factory is not None else generate_invite_code
+    )
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = _engine_from_env()
         crypto = _phone_crypto_from_env()
         app.state.engine = engine
-        app.state.auth = (
-            None
-            if engine is None or crypto is None
-            else AuthDeps(create_sessionmaker(engine), crypto, sender, now)
-        )
+        app.state.auth = None
+        app.state.seasons = None
+        if engine is not None and crypto is not None:
+            sessionmaker = create_sessionmaker(engine)
+            app.state.auth = AuthDeps(sessionmaker, crypto, sender, now)
+            app.state.seasons = SeasonDeps(sessionmaker, now, new_code)
         try:
             yield
         finally:
             app.state.auth = None
+            app.state.seasons = None
             app.state.engine = None
             if engine is not None:
                 await engine.dispose()
@@ -102,6 +113,8 @@ def create_app(
         return JSONResponse({"database": "unavailable"}, status_code=503)
 
     app.include_router(auth_router)
+    app.include_router(seasons_router)
+    app.include_router(invites_router)
     return app
 
 

@@ -4,6 +4,38 @@
 
 ---
 
+## 2026-11-17 — #19 시즌 생성·초대 코드: QA 통과 (PM)
+
+- **한 일**: `/feature` 전 과정. 요구사항(`docs/product/requirements/season-create.md`, 대표 답변으로 확정) → 계약(`docs/architecture/contracts/seasons.md`, `server-foundation.md`에 `Season.invite_code`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 1428개. `features.json` `season-create` `passes: true`(API 기준, 초대 링크 웹 주소는 로드맵 6).
+- **결정과 이유**: 초대 코드 8자 Crockford Base32(대표: 입력하기 쉬운 길이). 40비트라 대입 공격에 약함 → 로드맵 7에 초대 코드 조회 IP 제한 추가. 범위는 생성 + 내 시즌 목록·상세 + 초대 코드로 열기(대표). 공개일은 미래·365일 이내, 나머지 값은 추천대로(대표). 계약 명확화(PM): naive clock, 저장된 visibility 표시, 동시 요청 201/429만, 윤초·오프셋 범위, Bearer 형식, 짝 없는 서로게이트 400, `app.invite_codes` 공개 이름 여섯 개.
+- **반려 사유 기록**: ① 공개 계약 모듈에 계약 없는 공개 이름(`ALPHABET`, `LENGTH`, `is_normal_form`) — auth 때와 같은 유형 ② 새 공개 이름 테스트가 mutmut 주입 이름을 세어 뮤테이션 CI 전체를 깨뜨림. 교훈: `only_mutate`나 모듈 구조를 바꾸면 재검수 완료 조건에 "레포 설정 그대로 mutmut stats 수집 통과"를 넣는다.
+- **남은 일**: 시즌의 오브제 색·무늬 자리(main의 기획 노트, `vision.md` 그림 방향)는 이번 계약·구현에 없음 → 대표 확인 후 후속 작업. 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — 새 인수 테스트 파일과 기존 `support.py`·`conftest.py` 헬퍼 추가, 기존 단언 변경 없음). QA 권고(낮음): 생성 제한의 READ COMMITTED 의존 고정·문서화, 접근 로그의 초대 코드 경로(로드맵 7 로그 정책), 라우팅 밖 오류 본문 형식, 요청 본문 크기 제한.
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 3 게스트 답 작성·트리 조회 API(`guest-answer`, `reveal-hidden`, `tree-view`). `/invites/{code}` 응답의 질문 id를 그대로 쓴다. 닉네임 규칙은 `server-foundation.md` `Answer`.
+
+## 2026-11-17 — #19 시즌 QA 1차 반려 (PM)
+
+- **반려 사유**: (중간) 공개 계약 모듈 `app.invite_codes`에 계약에 없는 공개 이름 `ALPHABET`, `LENGTH`, `is_normal_form`. `models.py`가 실제로 쓰므로 내부용이 아님. auth 때와 같은 유형.
+- **조치**: 계약에 올림(`contracts/seasons.md` "초대 코드" — 공개 이름 여섯 개, 나머지는 밑줄 내부용). QA 권고(낮음)도 반영: 질문 저장 중 DB 오류 시 원자성 문장 추가, `only_mutate`에 `app/invite_codes.py` 추가. → test-designer가 이 문장들의 테스트를 추가한 뒤 QA 재검수.
+- **나머지 권고(다음 작업)**: 생성 제한이 READ COMMITTED에 기댐(격리 수준 고정 또는 문서화), 접근 로그에 초대 코드 경로가 남음(로드맵 7 로그 정책), 라우팅 밖 경로 오류 본문이 FastAPI 기본 형식(auth도 같음).
+
+## 2026-11-17 — 시즌 구현: 만들기·조회·초대 코드 (backend-dev, 브랜치 `feat/19-season-create`, 이슈 #19)
+
+- **한 일**: `app/invite_codes.py`(generate/normalize/format), `Season.invite_code`(NOT NULL, UNIQUE, 정규형 CHECK) + 마이그레이션 `0004`(기존 행 채움, downgrade), `create_app(invite_code_factory=)`, `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}`, `GET /invites/{code}`. 라우터 `app/api/seasons.py`, 서비스 `app/services/seasons.py`, 세션 계정 조회 `app/services/auth.py`의 `session_user_id`. 단위 테스트 `server/tests/unit/test_seasons_internals.py`. `overview.md`(구성·데이터 모델·시즌 절), `server/README.md`, AGENTS.md 레포 구조 갱신.
+- **결정과 이유**
+  - ORM 기본값은 `mapped_column(default=)` 대신 `Season`의 `init` 이벤트: `invite_code` 키가 없을 때만 채운다(`None` 명시는 NOT NULL 위반으로 남김, 계약).
+  - CHECK는 `invite_code ~ '^[글자 32개 나열]{8}$'`. 범위 표기(`A-H`)는 정렬 규칙에 따라 달라질 수 있어 쓰지 않았다. 마이그레이션은 코드 생성을 파일 안에 복사해 둔다(앱 코드가 바뀌어도 리비전 동작 고정).
+  - 생성 횟수 직렬화: `pg_advisory_xact_lock(0x52455453 "RETS", 계정 id 앞 4바이트)`. auth의 번호 잠금 네임스페이스와 분리. 잠근 뒤 READ COMMITTED 새 스냅샷으로 창 안 행을 센다.
+  - 초대 코드 충돌: `INSERT ... ON CONFLICT (invite_code) DO NOTHING RETURNING id`. 미리 SELECT로 확인하는 방식은 동시 요청이 같은 코드를 고르면 UNIQUE 위반(503)이 나므로 피했다.
+  - `/seasons*`의 Bearer 문법은 `Bearer` + 공백 1개 이상 + 공백 아닌 글자로 시작하는 나머지(계약 411b7fa). auth 라우터의 token68 파서는 그대로 둠.
+  - 순서: 준비 안 됨 503 → 헤더 형식 401 → naive 시계 503 → 세션 조회 401 → 본문 400 → 429 → 저장. 세션 조회와 저장은 한 트랜잭션.
+  - `reveal_at`은 정규식 + `datetime(...)` 생성으로 직접 파싱(`fromisoformat`은 계약보다 넓다). 응답 시각은 UTC `isoformat()`.
+  - 짝 없는 서로게이트(계약 8bd85f1): `title`·`theme`·`questions` 항목에서 U+0000과 같은 금지 글자로 묶어 그 필드의 400(`has_forbidden_chars`, 정규식 `[\x00\ud800-\udfff]`). `json.loads`가 정상 쌍을 합치므로 남은 서로게이트는 모두 짝이 없다.
+  - `Retry-After`는 계약 문장대로 창 안 "가장 이른" `created_at` + 86400초(직접 넣은 행으로 20개를 넘어도 같은 기준).
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1394개 통과(서로게이트 테스트 포함), 시즌 인수 테스트 3회 반복 통과. `git diff 5d1946e -- server/tests/acceptance/` 비어 있음.
+- **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/seasons.py`, `server/app/api/seasons.py`, `docs/architecture/contracts/seasons.md`
 ## 2026-11-17 — #14 크리스마스 질문 세트 초안 (content-writer, 브랜치 `docs/christmas-questions`, PR #17)
 
 - **한 일**: `docs/content/questions/christmas-2026.md` 초안. 기본 7개(모임 6 + 공개일 1, 10분 안팎), 예비 "더 깊게(아는 사이)"·"더 가볍게" 각 5개. 근거 절(구체성, 평범한 순간의 재발견, 감사 표현, 좋은 일 나누기, 지속, 긍정 표현적 글쓰기). `docs/README.md` 목록에 `content/` 추가.

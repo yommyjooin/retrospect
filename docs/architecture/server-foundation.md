@@ -71,7 +71,7 @@
 - `app.db.session.create_engine(url: str) -> AsyncEngine`, `create_sessionmaker(engine) -> async_sessionmaker[AsyncSession]`
 - `app.db.models`: `User`, `Season`, `Question`, `Answer`. id는 UUID. 시각은 timezone-aware(`timestamptz`).
   - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `created_at`
-  - `Season`: `id`, `owner_user_id` (FK User, NOT NULL), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `created_at`
+  - `Season`: `id`, `owner_user_id` (FK User, NOT NULL), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `invite_code` (NOT NULL, UNIQUE, 정규형만 CHECK, 생략하면 ORM이 채움 — `docs/architecture/contracts/seasons.md` "데이터"), `created_at`
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE)
   - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다. `guest_token`은 NULL이거나 1자 이상이다(빈 문자열 금지, CHECK 제약). 빈 문자열은 식별자로 보지 않는다.
 - `id`와 `created_at`은 생략하면 자동으로 채워진다 (UUID, 현재 시각 timezone-aware). `object_type`/`visibility` 기본값은 ORM 기본값과 DB `server_default` 둘 다 둔다.

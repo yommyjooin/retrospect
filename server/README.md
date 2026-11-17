@@ -60,6 +60,23 @@ curl -X POST localhost:8080/auth/logout -H "Authorization: Bearer $TOKEN"   # 20
 
 제한·잠금·세션 상태는 모두 DB에 있다(앱 재시작, 서버 여러 대에서도 같다). 마이그레이션 `0003` 이상이 필요하다.
 
+### 시즌과 초대 코드 (계약: `docs/architecture/contracts/seasons.md`)
+
+시즌 만들기와 내 시즌 조회는 로그인(Bearer)이 필요하고, 초대 코드로 열기는 로그인이 필요 없다.
+공개일은 지금보다 뒤이고 365일 안이어야 하며 시간대(`Z` 또는 `±HH:MM`)가 있어야 한다. 마이그레이션 `0004` 이상이 필요하다.
+
+```bash
+curl -X POST localhost:8080/seasons -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"title":"2026 크리스마스 회고","theme":"올해의 나","questions":["올해 가장 고마웠던 순간은?"],"reveal_at":"2026-12-25T00:00:00+09:00"}'
+                                         # 201 {"season": {"id":..., "invite_code":"K7MQ-XP2R", ...}}
+curl localhost:8080/seasons -H "Authorization: Bearer $TOKEN"              # 200 {"seasons": [...]}
+curl localhost:8080/seasons/$SEASON_ID -H "Authorization: Bearer $TOKEN"   # 200, 남의 시즌·없는 시즌은 404
+curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·하이픈·공백 무관, 답 본문 없음)
+```
+
+한 계정은 24시간에 시즌 20개까지 만든다(넘으면 429 + `Retry-After`). 테스트에서 초대 코드를 정하려면
+`create_app(invite_code_factory=...)`에 정규형 코드를 돌려주는 함수를 넘긴다.
+
 ## 검사와 테스트
 
 ```bash
@@ -99,7 +116,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 ## 규칙 (요약)
 
-- 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`).
+- 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`). 시즌·초대 코드 조회는 답 개수만 센다 (`app/services/seasons.py`).
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.

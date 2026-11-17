@@ -3,16 +3,19 @@
 ## 구성
 
 - `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
-- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
+- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
   - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 로컬은 `ConsoleSender`. → ADR 0005
   - 모듈 구조
     - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None)
-    - `app/main.py` — `create_app(sms_sender=, clock=)`과 기본 앱 `app`, 헬스체크. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`는 503
+    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`는 503
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
     - `app/services/auth.py` — 인증번호 요청·확인, 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
+    - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 트랜잭션 경계, `SeasonDetail`·`InviteSeason` 응답 모양
+    - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록·상세, 초대 코드로 열기
+    - `app/invite_codes.py` — 초대 코드 생성(`secrets`)·정규화·보여주는 형
     - `app/security/tokens.py` — 인증번호 생성·형식 검사, 세션 토큰 생성과 SHA-256
     - `app/security/phone.py` — 번호 정규화(한국 휴대폰만), 마스킹
     - `app/security/keys.py` — Tink 키셋 로딩(`load_phone_crypto`), `PhoneCrypto`(번호 암호화·조회 해시·인증번호 MAC), 로컬 키셋 생성 CLI. KMS 접근 코드는 이 파일에만 → ADR 0006
@@ -26,11 +29,11 @@
 
 ## 데이터 모델
 
-마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개). 제약 세부는 계약 문서.
+마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개), `0004_season_invite_code.py`(`seasons.invite_code`, 기존 행마다 서로 다른 코드를 채운 뒤 제약). 제약 세부는 계약 문서.
 id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(길이 규칙은 `char_length` CHECK).
 
 - **users**: id, phone_enc(bytea, Tink AEAD AES-256-GCM 암호문), phone_hash(text, Tink MAC HMAC-SHA256 출력의 hex 74자, UNIQUE), kakao_id(UNIQUE), created_at
-- **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), created_at
+- **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), invite_code(정규형 8글자 Crockford Base32, NOT NULL, UNIQUE, 정규형만 CHECK. ORM으로 만들 때 키를 생략하면 `init` 이벤트가 `generate_invite_code()`로 채우고, `None`을 명시하면 채우지 않는다), created_at
 - **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE)
 - **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지)
 - **otps** (인증번호, 수락된 요청 하나당 한 행): id(bigint identity), phone_hash, code_tag(bytea, 인증번호의 Tink MAC), issued_at, wrong_attempts(0–5, CHECK), used_at(nullable). 인덱스 (phone_hash, id). 번호의 "가장 최근 발급"은 id가 가장 큰 행. 하루 창을 지난 행은 그 번호의 다음 수락 때 지운다
@@ -57,6 +60,16 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 세션 토큰은 `secrets.token_urlsafe(32)`(256비트), DB에는 SHA-256만. 절대 만료 30일, 비활동 연장 없음.
 - 문자는 트랜잭션 커밋 뒤에 보낸다. DB 오류가 난 요청은 보내지 않는다. 발송이 실패하면 503이고 그 요청은 수락으로 센 채 남는다(다시 받기 간격이 걸린다).
 - 쿼리 파라미터에는 `phone_hash`, `code_tag`, `token_hash`, 암호문만 넘긴다. SQL 로그를 DEBUG로 켜도 번호 원문·인증번호·토큰이 나오지 않는다.
+
+## 시즌 (만들기, 내 시즌, 초대 코드)
+
+계약은 [`contracts/seasons.md`](contracts/seasons.md).
+
+- `POST /seasons` → 201(로그인), `GET /seasons`, `GET /seasons/{season_id}`(주인만, 아니면 404), `GET /invites/{code}`(로그인 없음).
+- `/seasons*` 순서: 준비 안 됨 503 → Bearer 형식 401 → 시계가 naive면 503 → 세션 조회 401 → 본문 400 → 생성 횟수 429 → 저장. 세션 조회와 저장은 한 트랜잭션이다.
+- 생성 횟수는 `seasons.created_at`(= 앱 `clock()`)으로 센다. 창 `(now - 86400초, now]`에 20개면 429, `Retry-After`는 창 안 가장 이른 `created_at` + 86400초까지 남은 초(올림). 한 계정의 생성은 `pg_advisory_xact_lock(시즌 네임스페이스, 계정 id 앞 4바이트)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 수락이 20개를 넘지 않고, 경쟁 때문에 503이 나지 않는다.
+- 초대 코드는 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 넣는다. 겹치면 코드를 다시 골라 한 요청에서 5번까지 시도하고, 모두 겹치면 503이고 아무것도 남지 않는다.
+- 초대 코드로 열기는 코드를 먼저 정규화한다. 형식이 틀리면 DB를 거치지 않고 404. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임이 없고 답은 개수만 센다(답 본문 열을 SELECT 하지 않는다).
 
 ## 보안 원칙
 

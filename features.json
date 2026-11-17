@@ -10,7 +10,7 @@
         "시즌 만들기에서 제목·질문 2개·공개일 입력",
         "저장 후 초대 링크가 생성된다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "guest-answer",

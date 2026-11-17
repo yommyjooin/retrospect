@@ -21,9 +21,12 @@ import pytest_asyncio
 from tests.acceptance.support import (
     Auth,
     AuthFactory,
+    CodeFactory,
     Factory,
     FakeClock,
     RecordingSender,
+    SeasonApi,
+    SeasonAppFactory,
     create_auth_app,
     new_aead_keyset,
     new_mac_keyset,
@@ -184,3 +187,42 @@ def auth_factory(auth_db: Any, clock: FakeClock, sender: RecordingSender) -> Ite
 def auth(auth_factory: AuthFactory) -> Auth:
     """`create_app(sms_sender=sender, clock=clock)` 앱 하나."""
     return auth_factory()
+
+
+# ---------------------------------------------------------------- seasons (contracts/seasons.md)
+
+
+@pytest.fixture
+def season_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender
+) -> Iterator[SeasonAppFactory]:
+    """같은 DB를 쓰는 새 `create_app()` 인스턴스(lifespan 포함)를 `SeasonApi`로 감싸 띄운다.
+
+    기본은 공용 시계(`clock`), 공용 문자 흉내(`sender`), `invite_code_factory=None`(기본 생성기).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *,
+            app_clock: Any = None,
+            invite_code_factory: CodeFactory | None = None,
+            sms_sender: RecordingSender | None = None,
+        ) -> SeasonApi:
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            kwargs: dict[str, Any] = {"sms_sender": s, "clock": c}
+            if invite_code_factory is not None:
+                kwargs["invite_code_factory"] = invite_code_factory
+            app = create_auth_app(**kwargs)
+            client = stack.enter_context(TestClient(app))
+            return SeasonApi(client, c, s)
+
+        yield make_app
+
+
+@pytest.fixture
+def api(season_app_factory: SeasonAppFactory) -> SeasonApi:
+    """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (시즌 계약용 도우미)."""
+    return season_app_factory()
