@@ -1,0 +1,157 @@
+# 답 계약 (계정 닉네임, 답 작성·수정·삭제, 트리 조회)
+
+> 이 문서는 인수 테스트와 구현이 함께 따르는 계약이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
+> 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
+
+- 상태: 확정
+- 관련 기능(features.json id): `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
+- 관련 요구사항: `docs/product/requirements/guest-answer.md`
+- 관련 이슈: #28, #18
+- 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `list_answers`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
+
+## 범위
+
+- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 트리 조회, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한.
+- 다루지 않는 것: 게스트 답(이 계약의 엔드포인트는 `Answer.guest_token`을 쓰지 않는다), 계정 연결(`claim_guest`), 답장, 시즌 주인의 답 관리, IP별 제한.
+
+## 실행 환경
+
+- `create_app`, `clock`, 준비 실패 `503`, 처리 중 DB 오류 `503`은 seasons 계약과 같다. 이 계약의 모든 시간 규칙(공개 전·공개, `created_at`)은 `clock()`으로 판단한다. DB의 `now()`를 쓰지 않는다.
+- 공개 전 = `clock() < reveal_at`. 공개 = `clock() >= reveal_at`. 공개일과 정확히 같은 시각은 공개다.
+
+## 용어 (이 계약 안에서)
+
+- **보는 계정**: 요청의 세션 계정.
+- **참여자**: 시즌 S의 답(`Answer.user_id`가 그 계정)이 하나 이상 있는 계정. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다.
+- **볼 수 있는 계정**: 시즌 S의 참여자이거나 시즌 주인(`Season.owner_user_id`)인 계정.
+
+## 데이터 (server-foundation에 추가)
+
+- `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
+- `User.nickname_key: str | None` — UNIQUE. `nickname`에서 ASCII 대문자 `A`–`Z`만 소문자로 바꾼 값. `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
+- `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
+- `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스). 한 계정은 질문 하나에 답 하나.
+- 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
+- 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `guest_token`이 `NULL`, `author_nickname`이 그 계정의 지금 `nickname`이다.
+- 같은 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같게 유지한다(닉네임을 바꾸면 같은 트랜잭션에서 모두 바꾼다). 이 계약 밖에서 넣은 행은 정하지 않는다.
+
+## 공통
+
+- 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다.
+- 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
+- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_required`, `invalid_question`, `invalid_answer_body`, `question_closed`, `question_not_open`, `not_participant`, `already_answered`, `season_full`, `answer_locked`, `unauthorized`, `not_found`, `unavailable`.
+- 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
+- 금지 글자: U+0000과 짝 없는 서로게이트(U+D800–U+DFFF). 닉네임과 답 본문에 들어 있으면 그 필드의 `400`이다.
+- 시각 필드는 seasons 계약과 같은 ISO 8601 + UTC 오프셋 문자열.
+- UUID 경로·필드는 파이썬 `uuid.UUID(value)`가 받는 형식이면 그 UUID로 본다.
+
+### 답 (`AnswerItem`)
+
+키는 정확히 이것뿐이다. 계정 id, 번호, 게스트 토큰은 없다:
+
+```
+{
+  "id": str (UUID),
+  "question_id": str (UUID),
+  "author_nickname": str,
+  "created_at": str,
+  "body": str | null,
+  "is_mine": bool
+}
+```
+
+## 인터페이스
+
+### `GET /me/nickname`
+
+- 성공: `200 {"nickname": str | null}` — 보는 계정의 지금 닉네임. 정한 적 없으면 `null`.
+
+### `PUT /me/nickname`
+
+- 요청: `{"nickname": str}`. 다른 키는 무시한다.
+- 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body` ② `nickname`.
+- `nickname`: 문자열이어야 한다. 유니코드 NFC로 정규화한 뒤 앞뒤 공백을 제거한 값이 1–20자여야 하고 금지 글자가 없어야 한다. 아니면 `400 invalid_nickname`. 저장·응답은 그 값.
+- 다른 계정의 `nickname_key`와 같으면 `409 nickname_taken`. 바뀌는 것은 없다. 보는 계정 자신의 지금 값과 키가 같으면(예: `gini` → `Gini`) 겹침이 아니다.
+- 성공: `200 {"nickname": str}`. `User.nickname`, `User.nickname_key`, 그 계정의 모든 답의 `author_nickname`을 한 트랜잭션으로 바꾼다. 실패한 요청은 아무것도 바꾸지 않는다.
+- 동시성: 서로 다른 계정이 같은 키의 닉네임을 동시에 요청하면 정확히 하나만 `200`이고 나머지는 `409 nickname_taken`이다(`503`이 아니다).
+
+### `GET /invites/{code}/tree`
+
+- `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다.
+- 성공: `200`
+
+```
+{
+  "season": InviteSeason,           // seasons 계약과 같은 값
+  "viewer": {"is_owner": bool, "is_participant": bool},
+  "answers": [AnswerItem, ...]
+}
+```
+
+- `answers`
+  - 볼 수 있는 계정이 아니면 항상 빈 배열이다(공개 전후 모두).
+  - 볼 수 있는 계정이면 그 시즌의 모든 답. `created_at` 오름차순, 같으면 `id` 문자열 오름차순.
+  - 공개 전: 보는 계정의 답만 `body`가 있고, 나머지는 `body: null`.
+  - 공개: 모든 답의 `body`가 있다.
+  - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
+- 새지 않는 것(판정 기준): 아래 두 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
+  1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
+  2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+
+### `POST /invites/{code}/answers`
+
+- 요청: `{"question_id": str, "body": str}`. 다른 키(예: `user_id`, `author_nickname`, `guest_token`, `created_at`)는 무시하고 저장 결과에 영향이 없다.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
+  1. 인증 `401`
+  2. 초대 코드 `404 not_found` (트리 조회와 같은 규칙)
+  3. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
+  4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
+  5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
+  6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
+  7. 답 받는 기간: 공개 전 질문인데 공개면 `409 question_closed`. 공개 뒤 질문인데 공개 전이면 `409 question_not_open`.
+  8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`.
+  9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`.
+  10. 이 시즌의 답이 이미 1000개면 `409 season_full`.
+- 성공: `201 {"answer": AnswerItem}` — `body`는 저장한 값, `is_mine: true`, `created_at`은 `clock()`, `author_nickname`은 보는 계정의 `nickname`.
+- 실패한 요청은 답을 남기지 않는다.
+- 동시성
+  - 같은 계정이 같은 질문에 동시에 여러 번 요청하면 정확히 하나만 `201`, 나머지는 `409 already_answered`.
+  - 한 시즌에 동시에 많은 요청이 와도 그 시즌의 답은 1000개를 넘지 않는다. 경쟁 때문에 생기는 응답은 `201` 또는 `409`뿐이다(`503`이 아니다).
+
+### `PATCH /answers/{answer_id}`
+
+- 요청: `{"body": str}`.
+- 검사 순서: ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body` ④ `body` 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 질문이 공개 뒤 질문이거나, 시즌이 공개면 `409 answer_locked`.
+- 성공: `200 {"answer": AnswerItem}`. `body`만 바뀐다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다.
+- 고치기 전 본문은 어디에도 남지 않는다(다른 테이블·열에 복사하지 않는다).
+
+### `DELETE /answers/{answer_id}`
+
+- 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙).
+- 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다.
+
+## seasons 계약에 더하는 것 (질문 종류)
+
+- `POST /seasons`의 `questions` 항목은 문자열 또는 객체 `{"text": str, "answer_phase": "before_reveal" | "after_reveal"}`이다.
+  - 문자열 항목은 `answer_phase`가 `"before_reveal"`인 질문이다.
+  - 객체의 `answer_phase` 키가 없으면 `"before_reveal"`. 다른 키는 무시한다. `text`는 문자열 항목과 같은 규칙.
+  - 객체인데 `text`가 규칙에 맞지 않거나, `answer_phase`가 두 값 중 하나가 아니거나, 항목이 문자열·객체가 아니면 `400 invalid_questions`.
+  - `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
+- `SeasonDetail`과 `InviteSeason`의 `questions` 항목은 정확히 `{"id", "position", "text", "answer_phase"}`다.
+
+## 경계와 오류
+
+- 닉네임: 20자 → 성공, 21자 → `400`. 공백만 → `400`. NFD로 보낸 `"지니"`는 NFC `"지니"`로 저장되고, 다른 계정의 NFC `"지니"`와 겹친다(`409`). `Gini`가 있으면 다른 계정의 `gini`는 `409`. 한글 대소문자 개념 없음.
+- 답 본문: 2000자 → 성공, 2001자 → `400`.
+- 공개일 경계: 공개 전 질문은 `reveal_at - 1마이크로초`에 `201`, `reveal_at`에 `409 question_closed`. 공개 뒤 질문은 `reveal_at - 1마이크로초`에 `409 question_not_open`, `reveal_at`에 `201`.
+- 수정·삭제: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
+- 공개 뒤 질문 마감 없음: `reveal_at + 365일`에도 `201`.
+- 시즌 답: 1000번째 → `201`, 1001번째 → `409 season_full`. 하나를 지우면 다시 `201`.
+- 참여자: 공개 전 질문에 답이 있는 계정은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `answers`가 빈 배열).
+- 응답 본문 어디에도 계정 id, 번호 원문, 가린 번호, 게스트 토큰이 나오지 않는다.
+
+## 테스트하지 않는 것
+
+- IP별 요청 제한(로드맵 7).
+- 웹이 닉네임을 언제 묻는지(로드맵 6).
