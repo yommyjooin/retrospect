@@ -162,8 +162,15 @@ async def test_season_rejects_unknown_visibility(
     )
 
 
-async def test_season_requires_owner(session: Any, db: Any) -> None:
-    await assert_flush_fails(session, Season(owner_user_id=None, title="t", reveal_at=REVEAL))
+async def test_season_may_have_no_owner(make: Factory, db: Any) -> None:
+    # 계약 server-foundation `Season.owner_user_id`: NULL 허용 = 주인 없는 시즌(accounts-delete,
+    # 8304125).
+    async with db() as s:
+        season = Season(owner_user_id=None, title="t", reveal_at=REVEAL)
+        s.add(season)
+        await s.commit()
+        await s.refresh(season)
+    assert season.owner_user_id is None
 
 
 async def test_season_owner_must_exist(session: Any, db: Any) -> None:
