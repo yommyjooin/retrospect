@@ -1,11 +1,14 @@
 """계정 닉네임 (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`").
 
 - 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리(`clean_nickname`):
-  NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로. 정리한 값에 금지 글자가
-  없고(`has_forbidden_nickname_chars`) 1~20자이고 키가 빈 문자열이 아니어야 한다. 겹침은
-  `nickname_key_of`(정리한 값의 `str.lower()`에서 U+200D를 지운 값)로 판단한다.
+  NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로. 정리한 값이 1~20자이고,
+  금지 글자(`is_forbidden_nickname_char`)가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 하나 이상이고,
+  키가 빈 문자열이 아니어야 한다. 겹침은 `nickname_key_of`(정리한 값의 `str.lower()`에서 "키에서
+  지우는 글자" U+200D·U+FE0E·U+FE0F를 지운 값)로 판단한다.
+- 미할당 글자(`Cn`)·NFKC·`lower()`는 파이썬 `unicodedata`(3.12 = Unicode 15.0.0)를 따른다.
 - 키는 파이썬에서만 계산한다. DB의 `lower()`는 정렬 규칙(locale)과 서버 버전에 따라 달라질 수 있어
-  키를 DB CHECK로 묶지 않는다. 마이그레이션 0006도 이 모듈의 함수로 키를 다시 계산한다.
+  키를 DB CHECK로 묶지 않는다. 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
+  import하지 않는다).
 - 닉네임 바꾸기는 모두 트랜잭션 안의 `pg_advisory_xact_lock` 하나로 줄 세운다. 그래서 서로 다른
   계정이 같은 키를 동시에 요청해도, 두 계정이 서로의 닉네임으로 맞바꾸려 해도 UNIQUE 위반이나
   교착 없이 한쪽만 받아들여지고 나머지는 겹침(409)이 된다. 닉네임 바꾸기는 드물어서 한 줄로
@@ -37,10 +40,35 @@ NICKNAME_LOCK_NAMESPACE: Final = 0x5245544E
 NICKNAME_LOCK_KEY: Final = 0
 
 ZWJ: Final = "\u200d"
-# 화면에 비어 보이는 한글 채움 문자. 범주가 `Lo`라 범주 검사로는 걸리지 않는다.
-HANGUL_FILLERS: Final = frozenset({"\u115f", "\u1160", "\u3164", "\uffa0"})
-# `Cs`(짝 없는 서로게이트)도 여기서 막는다. U+0000은 `Cc`다.
-FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Zl", "Zp"})
+VS15: Final = "\ufe0e"
+VS16: Final = "\ufe0f"
+# 저장 값에는 남고 금지도 아니지만 비교 키에서는 지우는 글자.
+KEY_REMOVED: Final = frozenset({ZWJ, VS15, VS16})
+# `Cs`(짝 없는 서로게이트)·`Cn`(미할당)도 여기서 막는다. U+0000은 `Cc`다.
+FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
+# 계약의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함). 한글 채움 문자 4개도 여기 들어 있다.
+DEFAULT_IGNORABLE_RANGES: Final[tuple[tuple[int, int], ...]] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+BRAILLE_BLANK: Final = "\u2800"
+# 보이는 글자: 일반 범주의 첫 글자가 L, N, P, S.
+VISIBLE_CATEGORY_GROUPS: Final = frozenset("LNPS")
 
 _SPACE_RUN: Final = re.compile(" {2,}")
 
@@ -60,21 +88,45 @@ def clean_nickname(value: str) -> str:
     return _SPACE_RUN.sub(" ", value.strip(" "))
 
 
-def has_forbidden_nickname_chars(value: str) -> bool:
-    """`Cc`·`Cf`(U+200D 제외)·`Co`·`Cs`·`Zl`·`Zp` 또는 한글 채움 문자가 하나라도 있으면 True."""
-    return any(
-        c != ZWJ and (c in HANGUL_FILLERS or unicodedata.category(c) in FORBIDDEN_CATEGORIES)
-        for c in value
+def is_noncharacter(c: str) -> bool:
+    """U+FDD0~U+FDEF와 모든 평면의 마지막 두 글자(U+xxFFFE, U+xxFFFF)."""
+    o = ord(c)
+    return 0xFDD0 <= o <= 0xFDEF or o & 0xFFFE == 0xFFFE
+
+
+def is_default_ignorable(c: str) -> bool:
+    o = ord(c)
+    return any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE_RANGES)
+
+
+def is_forbidden_nickname_char(c: str) -> bool:
+    """금지 글자 한 글자 판정. "키에서 지우는 글자" 3개는 허용한다."""
+    if c in KEY_REMOVED:
+        return False
+    return (
+        unicodedata.category(c) in FORBIDDEN_CATEGORIES
+        or is_default_ignorable(c)
+        or is_noncharacter(c)
+        or c == BRAILLE_BLANK
     )
 
 
+def has_forbidden_nickname_chars(value: str) -> bool:
+    return any(is_forbidden_nickname_char(c) for c in value)
+
+
+def has_visible_char(value: str) -> bool:
+    """일반 범주가 `L*`·`N*`·`P*`·`S*`인 글자가 하나 이상이면 True."""
+    return any(unicodedata.category(c)[0] in VISIBLE_CATEGORY_GROUPS for c in value)
+
+
 def nickname_key_of(nickname: str) -> str:
-    """비교 키: 정리한 값에 `str.lower()`, 그다음 U+200D를 모두 지운 값."""
-    return nickname.lower().replace(ZWJ, "")
+    """비교 키: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 모두 지운 값."""
+    return "".join(c for c in nickname.lower() if c not in KEY_REMOVED)
 
 
 def nickname_problem(nickname: str) -> str | None:
-    """정리한 값으로 저장할 수 없는 이유. 저장할 수 있으면 None. 마이그레이션 0006도 쓴다.
+    """정리한 값으로 저장할 수 없는 이유. 저장할 수 있으면 None.
 
     이유는 고정된 짧은 말이고 닉네임 글자를 담지 않는다(로그에 남지 않게).
     """
@@ -82,6 +134,8 @@ def nickname_problem(nickname: str) -> str | None:
         return "length"
     if has_forbidden_nickname_chars(nickname):
         return "forbidden_char"
+    if not has_visible_char(nickname):
+        return "no_visible_char"
     if not nickname_key_of(nickname):
         return "empty_key"
     return None

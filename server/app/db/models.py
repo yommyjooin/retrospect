@@ -63,6 +63,8 @@ class User(Base):
         ),
         # `nickname_key`(`app.services.nicknames.nickname_key_of`)는 파이썬에서만 계산한다.
         # DB의 `lower()`는 정렬 규칙(locale)에 따라 달라질 수 있어 CHECK로 묶지 않는다(0006).
+        # 둘 다 NULL이거나 둘 다 NULL이 아니다(0006).
+        CheckConstraint("(nickname IS NULL) = (nickname_key IS NULL)", name="nickname_key_pair"),
     )
 
     id: Mapped[uuid.UUID] = _id()
