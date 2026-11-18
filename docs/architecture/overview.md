@@ -3,7 +3,7 @@
 ## 구성
 
 - `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
-- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 트리 조회 `/invites/{code}/tree`, 답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
+- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 트리 조회 `/invites/{code}/tree`, 답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)), 계정 삭제 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`(계약: [`contracts/accounts-delete.md`](contracts/accounts-delete.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
@@ -12,13 +12,15 @@
     - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None)
     - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
-    - `app/services/auth.py` — 인증번호 요청·확인, 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
-    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 오류 응답
+    - `app/services/auth.py` — 인증번호 요청·확인(목적별: `check_code`), 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
+    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답
     - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. `SeasonDetail`·`InviteSeason` 응답 모양
     - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록·상세, 초대 코드로 열기
     - `app/api/answers.py` — `/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}` 라우터. 오류 코드 → 상태 코드, `AnswerItem` 응답 모양
     - `app/services/nicknames.py` — 닉네임 규칙(RFC 8266 Nickname 프로필: NFKC, `Zs`를 띄어쓰기 한 칸으로, 앞뒤 공백 제거, 금지 글자, 보이는 글자 1개 이상, 1~20자), 비교 키 `nickname_key_of`, 겹침 확인과 바꾸기(그 계정 답의 `author_nickname`도 함께). 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(앱 코드를 import하지 않음)
     - `app/services/answering.py` — 답 작성(검사 4~10단계, 시즌 잠금, 1000개 제한), 내 답 찾기·수정·삭제(공개 뒤 잠김), 트리 조회(참여자·시즌 주인 판단, 볼 수 없는 계정은 답 행을 읽지 않음)
+    - `app/api/account_delete.py` — `/me/delete/preview`, `/me/delete/otp`, `/me/delete` 라우터. 삭제 검사 순서(본문 → `code` 형식 → 잠금 → 인증번호), 삭제용 문자 본문(“계정 삭제”), 커밋 뒤 문자 발송
+    - `app/services/account_delete.py` — 미리 보기(내 답 개수, 지울 시즌·남길 시즌), 계정 번호를 풀어 삭제용 인증번호 발급, 삭제 1–6을 한 트랜잭션에서(잠금 순서: 계정 행 → 번호 → 내 시즌들의 답 잠금 키 오름차순 → 행)
     - `app/invite_codes.py` — 초대 코드 생성(`secrets`)·정규화·보여주는 형
     - `app/security/tokens.py` — 인증번호 생성·형식 검사, 세션 토큰 생성과 SHA-256
     - `app/security/phone.py` — 번호 정규화(한국 휴대폰만), 마스킹
@@ -63,6 +65,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 인증번호는 `PhoneCrypto.otp_tag`(번호 MAC 키셋, 입력 `retrospect:otps.code_tag:` + E.164 + `:` + 인증번호)로만 저장한다. 키 없이 DB만으로는 6자리 대입으로 풀 수 없다. 확인은 Tink `verify_mac`(상수 시간, 키셋의 모든 키).
 - 세션 토큰은 `secrets.token_urlsafe(32)`(256비트), DB에는 SHA-256만. 절대 만료 30일, 비활동 연장 없음.
 - 문자는 트랜잭션 커밋 뒤에 보낸다. DB 오류가 난 요청은 보내지 않는다. 발송이 실패하면 503이고 그 요청은 수락으로 센 채 남는다(다시 받기 간격이 걸린다).
+- 인증번호마다 목적(`login`/`account_delete`)이 있다. 확인은 가장 최근 인증번호의 목적이 맞을 때만 받고, 다른 목적의 인증번호를 보내면 틀린 시도 수는 늘리지 않고 번호의 연속 실패 수에만 센다. 간격·횟수·잠금은 두 목적을 함께 센다.
 - 쿼리 파라미터에는 `phone_hash`, `code_tag`, `token_hash`, 암호문만 넘긴다. SQL 로그를 DEBUG로 켜도 번호 원문·인증번호·토큰이 나오지 않는다.
 
 ## 시즌 (만들기, 내 시즌, 초대 코드)
@@ -86,6 +89,15 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 공개 전 질문은 `clock() < reveal_at`에만, 공개 뒤 질문은 `clock() >= reveal_at`부터 마감 없이 받는다. 공개 뒤 질문은 참여자(그 시즌에 `user_id` 답이 있는 계정)나 시즌 주인만 답한다.
 - 수정·삭제는 내 답 행만 `FOR UPDATE`로 찾는다(본문 열 없이). 공개 뒤 질문의 답이거나 시즌이 공개면 잠긴다(409). 옛 본문은 다른 곳에 옮기지 않는다.
 - 트리: 볼 수 있는 계정(참여자 또는 시즌 주인)이 아니면 답 행을 아예 읽지 않고 `answers`는 빈 배열이다(공개 뒤에도). 볼 수 있으면 `list_answers`로 읽는다: 공개 전에는 메타데이터만 읽고 내 답 본문만 소유 조건을 건 별도 조회로 가져온다. 순서는 `created_at`, 같으면 `id`(PostgreSQL UUID 순서 = 소문자 문자열 순서).
+
+## 계정 삭제
+
+계약은 [`contracts/accounts-delete.md`](contracts/accounts-delete.md), 요구사항은 `docs/product/requirements/account-delete.md`.
+
+- `GET /me/delete/preview` → 200, `POST /me/delete/otp` → 202(계정 번호로 `account_delete` 인증번호 문자), `POST /me/delete` → 204. 모두 로그인이 필요하다.
+- 삭제는 한 트랜잭션이다: 인증번호 확인·사용, 내 답 삭제, 지울 시즌(남의 답 없음) 삭제, 남길 시즌(남의 답 있음, `user_id` NULL 답 포함) `owner_user_id` NULL, 세션 삭제, 이 번호의 `otps`·`auth_phone_states` 삭제, 계정 행 삭제. 실패하면 전부 롤백되고 503(인증번호는 쓰이지 않은 채로 남는다).
+- 동시성: 계정 행 `FOR UPDATE` → 번호 advisory lock → 내 시즌들의 답 advisory lock(키 오름차순) 순서로 잡은 뒤 지울/남길 시즌을 판단한다. 같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 삭제 뒤에는 401이다. 답 작성은 검사 전에 시즌 답 잠금을 잡고 시즌이 사라졌으면 404, 남은 시즌에 201을 받은 답은 삭제 판단에 들어가 시즌이 남는다.
+- 주인 없는 시즌은 `/seasons*`에 나오지 않고(404), 초대 코드로는 그대로 열린다. 트리의 `is_owner`는 누구에게나 false, 공개 뒤 본문과 공개 뒤 질문은 참여자만.
 
 ## 보안 원칙
 

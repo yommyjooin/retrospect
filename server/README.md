@@ -105,6 +105,23 @@ curl -X DELETE localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKE
 한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지. 트리는 참여자와 시즌 주인에게만 답을 보여 주고,
 공개 전에는 내 답 본문만 있다.
 
+### 계정 삭제 (계약: `docs/architecture/contracts/accounts-delete.md`)
+
+모두 로그인(Bearer)이 필요하다. 마이그레이션 `0007` 이상이 필요하다. 삭제용 인증번호는 계정에 저장된 번호로
+간다(문자 본문에 "계정 삭제"). 다시 받기 간격·횟수·잠금은 로그인 인증번호와 함께 센다.
+
+```bash
+curl localhost:8080/me/delete/preview -H "Authorization: Bearer $TOKEN"
+                                         # 200 {"answer_count": 3, "seasons_to_delete": [...], "seasons_to_keep": [...]}
+curl -X POST localhost:8080/me/delete/otp -H "Authorization: Bearer $TOKEN"   # 202 {"expires_in":180,"resend_after":60}
+curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"code":"123456"}'                  # 204, 틀리면 400 invalid_code
+```
+
+삭제는 한 트랜잭션이다: 내 답, 남의 답이 없는 내 시즌(질문·답 포함), 세션, 이 번호의 인증번호·번호 상태,
+계정 행을 지우고, 남의 답이 있는 내 시즌은 주인만 비운다(주인 없는 시즌: 초대 코드로는 열리고 `/seasons`에는
+나오지 않는다). DB 오류면 전부 롤백되고 503이며 인증번호는 쓰이지 않은 채로 남는다.
+
 ## 검사와 테스트
 
 ```bash
@@ -127,7 +144,7 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 
 ```bash
 DATABASE_URL=$TEST_DATABASE_URL uv run alembic upgrade head
-DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0006 -m "설명"
+DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0008 -m "설명"
 ```
 
 생성된 파일은 꼭 읽고 고친다. `downgrade()`도 반드시 동작해야 한다.
@@ -146,6 +163,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 - 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`). 시즌·초대 코드 조회는 답 개수만 센다 (`app/services/seasons.py`). 트리는 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
-- 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`).
+- 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
+- 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
 - 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.
