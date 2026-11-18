@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-11-18 — #32 닉네임 RFC 8266 규칙 구현 (backend-dev, 브랜치 `feat/32-nickname-precis`)
+
+- **한 일**: 계약 `contracts/answers.md` "닉네임 규칙"(b294d39, 172ed5c) 구현. `server/app/services/nicknames.py`에 `clean_nickname`(NFKC → `Zs`를 U+0020 → 앞뒤 U+0020 제거 → 연속 공백 하나), `has_forbidden_nickname_chars`(`Cc`·`Cf`(U+200D 제외)·`Co`·`Cs`·`Zl`·`Zp`·한글 채움 4자), `nickname_key_of`(`str.lower()`에서 U+200D 제거), `nickname_problem`(길이·금지 글자·빈 키), `parse_nickname`이 이들을 씀. 마이그레이션 `server/migrations/versions/0006_nickname_rfc8266_keys.py`. 모델에서 키 CHECK 삭제. 단위 테스트 `server/tests/unit/test_answering_internals.py` 갱신. `overview.md`, `server/README.md` 갱신.
+- **결정과 이유**
+  - 0005의 계약 밖 CHECK `ck_users_nickname_key_matches`를 0006 upgrade에서 지우고 downgrade에서 되살림. 새 키는 파이썬 `str.lower()`라 PG `lower()`(정렬 규칙·버전 의존)로 CHECK를 두지 않음.
+  - 0006은 키를 `app.services.nicknames` 함수로 계산(서비스와 같은 함수, PM 지시). 대가: 나중에 이 함수가 바뀌면 0006 동작도 바뀜. 규칙을 다시 바꿀 때는 새 리비전이 옛 규칙을 고정해 가져야 함.
+  - 0006 실패는 행을 모두 검사한 뒤 RuntimeError 하나(계정 id와 이유 `not_cleaned`/`length`/`forbidden_char`/`empty_key`/`key_collides_with`만, 닉네임 글자는 넣지 않음). 마이그레이션 전체가 한 트랜잭션이라 CHECK 삭제까지 되돌려짐. 오프라인(`--sql`) 모드는 거부.
+  - 키를 다시 쓸 때 UNIQUE가 잠깐 겹치지 않게 대상 행 키를 먼저 NULL로 둔 뒤 채움(upgrade·downgrade 모두).
+  - 금지 글자 검사는 정리한 값에만(계약대로). 답 작성의 계정 행 `FOR SHARE`는 그대로.
+- **결과**: ruff check/format 통과. mypy는 인수 테스트 한 곳 때문에 실패(아래 막힌 것). 마이그레이션 왕복·`alembic check` 통과. pytest 전체 2115개 통과. 닉네임 인수 테스트 4개 파일(331개) 3회 반복 통과. `git diff bcd1fea -- server/tests/acceptance/` 비어 있음. mutmut(레포 설정 그대로): 생성·stats·clean tests·forced fail 통과, 표본 `x_nickname_key_of__mutmut_1` 죽음. `nicknames.py` 뮤턴트 전체 실행은 환경 재시작으로 끊겨 못 함.
+- **남은 일**: qa-reviewer 검수. `app/services/nicknames.py` 뮤턴트 전체 실행(주간 CI 또는 QA).
+- **막힌 것**: `uv run mypy`가 `server/tests/acceptance/test_nickname_migration.py:248`(`rows: list[tuple[str, str]]`를 `seed_users`의 `list[tuple[str | None, str | None]]`에 넘김, list 불변성) 한 줄로 실패. 인수 테스트라 고치지 않음. test-designer가 `seed_users` 인자를 `Sequence[...]`로 바꾸거나 매개변수 타입을 맞추면 됨.
+- **다음 시작점**: `server/app/services/nicknames.py`, `server/migrations/versions/0006_nickname_rfc8266_keys.py`
+
 ## 2026-11-18 — #28 답 작성·트리 조회 + #18 공개 뒤 질문: QA 통과 (PM)
 
 - **한 일**: `/feature` 전 과정. 이슈 #28 생성(#18 함께). 요구사항(`docs/product/requirements/guest-answer.md`, 대표 답 9개) → 계약(`contracts/answers.md` 새로, `seasons.md` 질문 종류, `server-foundation.md`) → 인수 테스트(test-designer, acc42b3·9222921) → 구현(backend-dev, 709cd89..d489d41) → QA 1번에 통과. pytest 1839개. `features.json` `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question` `passes: true`(API 기준, 화면은 로드맵 6).
