@@ -1,0 +1,240 @@
+"""`/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}`
+엔드포인트 (docs/architecture/contracts/answers.md).
+
+모두 로그인이 필요하다. 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
+먼저다(`app.api.common.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는 SELECT 없이
+404다.
+
+응답의 답(`AnswerItem`)에는 계정 id, 번호, 게스트 토큰이 없다. 로그에는 예외 종류 이름만 남긴다.
+"""
+
+from __future__ import annotations
+
+import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any, Final
+
+from fastapi import APIRouter, Request, Response
+from fastapi.responses import JSONResponse
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+
+from app.api.common import Clock, error, json_object, logged_in, not_found
+from app.api.seasons import invite_season
+from app.invite_codes import normalize_invite_code
+from app.services import answering as service
+from app.services import nicknames
+from app.services.answers import AnswerView
+from app.services.seasons import find_by_invite_code
+
+_WHAT = "answer"
+
+# 계약의 오류 코드 → 상태 코드.
+_STATUS: Final = {
+    "invalid_body": 400,
+    "invalid_nickname": 400,
+    "invalid_question": 400,
+    "invalid_answer_body": 400,
+    "not_participant": 403,
+    "not_found": 404,
+    "nickname_taken": 409,
+    "nickname_required": 409,
+    "question_closed": 409,
+    "question_not_open": 409,
+    "already_answered": 409,
+    "season_full": 409,
+    "answer_locked": 409,
+}
+
+
+@dataclass(frozen=True)
+class AnswerDeps:
+    """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.answers`는 None."""
+
+    sessionmaker: async_sessionmaker[AsyncSession]
+    clock: Clock
+
+
+me_router = APIRouter(prefix="/me")
+invite_answers_router = APIRouter(prefix="/invites")
+answers_router = APIRouter(prefix="/answers")
+
+
+def _deps(request: Request) -> AnswerDeps | None:
+    deps: AnswerDeps | None = getattr(request.app.state, "answers", None)
+    return deps
+
+
+def _refused(refusal: service.Refused) -> JSONResponse:
+    return error(_STATUS[refusal.code], refusal.code)
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat()
+
+
+def answer_item(view: AnswerView) -> dict[str, Any]:
+    """계약 `AnswerItem`. 키는 정확히 이것뿐이다."""
+    return {
+        "id": str(view.id),
+        "question_id": str(view.question_id),
+        "author_nickname": view.author_nickname,
+        "created_at": _iso(view.created_at),
+        "body": view.body,
+        "is_mine": view.is_mine,
+    }
+
+
+def _invite_code(code: str) -> str | None:
+    try:
+        return normalize_invite_code(code)
+    except ValueError:
+        return None
+
+
+# ---------------------------------------------------------------- /me/nickname
+
+
+@me_router.get("/nickname")
+async def get_nickname(request: Request) -> Response:
+    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | None:
+        return await nicknames.get_nickname(session, user_id)
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    return JSONResponse({"nickname": result})
+
+
+@me_router.put("/nickname")
+async def put_nickname(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> str | service.Refused:
+        if body is None:
+            return service.Refused("invalid_body")
+        nickname = nicknames.parse_nickname(body.get("nickname"))
+        if nickname is None:
+            return service.Refused("invalid_nickname")
+        saved = await nicknames.set_nickname(session, user_id, nickname)
+        if isinstance(saved, nicknames.NicknameTaken):
+            return service.Refused("nickname_taken")
+        return saved
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    return JSONResponse({"nickname": result})
+
+
+# ---------------------------------------------------------------- /invites/{code}/*
+
+
+@invite_answers_router.get("/{code}/tree")
+async def tree(request: Request, code: str) -> Response:
+    normal = _invite_code(code)
+
+    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> service.Tree | None:
+        if normal is None:
+            return None  # 형식이 틀린 코드: 시즌을 찾지 않는다
+        season = await find_by_invite_code(session, normal)
+        if season is None:
+            return None
+        return await service.read_tree(session, season, user_id, now)
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if result is None:
+        return not_found()
+    return JSONResponse(
+        {
+            "season": invite_season(result.season),
+            "viewer": {"is_owner": result.is_owner, "is_participant": result.is_participant},
+            "answers": [answer_item(a) for a in result.answers],
+        }
+    )
+
+
+@invite_answers_router.post("/{code}/answers")
+async def create(request: Request, code: str) -> Response:
+    normal = _invite_code(code)
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> AnswerView | service.Refused:
+        if normal is None:
+            return service.Refused("not_found")
+        season = await find_by_invite_code(session, normal)
+        if season is None:
+            return service.Refused("not_found")
+        if body is None:
+            return service.Refused("invalid_body")
+        return await service.create_answer(session, season, user_id, body, now)
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    return JSONResponse({"answer": answer_item(result)}, status_code=201)
+
+
+# ---------------------------------------------------------------- /answers/{answer_id}
+
+
+async def _mine(
+    session: AsyncSession, answer_id: str, user_id: uuid.UUID
+) -> service.MyAnswer | None:
+    wanted = service.parse_uuid(answer_id)
+    if wanted is None:
+        return None
+    return await service.find_my_answer(session, wanted, user_id)
+
+
+@answers_router.patch("/{answer_id}")
+async def edit(request: Request, answer_id: str) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> AnswerView | service.Refused:
+        mine = await _mine(session, answer_id, user_id)
+        if mine is None:
+            return service.Refused("not_found")
+        if body is None:
+            return service.Refused("invalid_body")
+        text = service.parse_body(body.get("body"))
+        if text is None:
+            return service.Refused("invalid_answer_body")
+        return await service.edit_answer(session, mine, text, now)
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    return JSONResponse({"answer": answer_item(result)})
+
+
+@answers_router.delete("/{answer_id}")
+async def delete(request: Request, answer_id: str) -> Response:
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> service.Refused | None:
+        mine = await _mine(session, answer_id, user_id)
+        if mine is None:
+            return service.Refused("not_found")
+        return await service.delete_answer(session, mine, now)
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    return Response(status_code=204)

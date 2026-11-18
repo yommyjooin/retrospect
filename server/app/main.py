@@ -2,8 +2,8 @@
 
 `create_app(sms_sender=..., clock=..., invite_code_factory=...)`이 앱을 만들고, `app`은 기본값으로
 만든 앱이다. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고
-접속은 요청 시점에 시도한다. 둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`는
-모두 503이고 `/health`는 200이다.
+접속은 요청 시점에 시도한다. 둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`,
+`/me/*`, `/answers/*`는 모두 503이고 `/health`는 200이다.
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
 
@@ -21,6 +21,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.api.answers import AnswerDeps, answers_router, invite_answers_router, me_router
 from app.api.auth import AuthDeps
 from app.api.auth import router as auth_router
 from app.api.seasons import SeasonDeps, invites_router, seasons_router
@@ -80,15 +81,18 @@ def create_app(
         app.state.engine = engine
         app.state.auth = None
         app.state.seasons = None
+        app.state.answers = None
         if engine is not None and crypto is not None:
             sessionmaker = create_sessionmaker(engine)
             app.state.auth = AuthDeps(sessionmaker, crypto, sender, now)
             app.state.seasons = SeasonDeps(sessionmaker, now, new_code)
+            app.state.answers = AnswerDeps(sessionmaker, now)
         try:
             yield
         finally:
             app.state.auth = None
             app.state.seasons = None
+            app.state.answers = None
             app.state.engine = None
             if engine is not None:
                 await engine.dispose()
@@ -115,6 +119,9 @@ def create_app(
     app.include_router(auth_router)
     app.include_router(seasons_router)
     app.include_router(invites_router)
+    app.include_router(invite_answers_router)
+    app.include_router(me_router)
+    app.include_router(answers_router)
     return app
 
 
