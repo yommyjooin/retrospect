@@ -1,7 +1,14 @@
 """계정 닉네임 (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`").
 
-- 닉네임은 NFC로 정규화하고 앞뒤 공백을 지운 값이다. 겹침은 `nickname_key`(ASCII `A`~`Z`만
-  소문자로 바꾼 값)로 판단한다.
+- 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리(`clean_nickname`):
+  NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로. 정리한 값이 1~20자이고,
+  금지 글자(`is_forbidden_nickname_char`)가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 하나 이상이고,
+  키가 빈 문자열이 아니어야 한다. 겹침은 `nickname_key_of`(정리한 값의 `str.lower()`에서 "키에서
+  지우는 글자" U+200D·U+FE0E·U+FE0F를 지운 값)로 판단한다.
+- 미할당 글자(`Cn`)·NFKC·`lower()`는 파이썬 `unicodedata`(3.12 = Unicode 15.0.0)를 따른다.
+- 키는 파이썬에서만 계산한다. DB의 `lower()`는 정렬 규칙(locale)과 서버 버전에 따라 달라질 수 있어
+  키를 DB CHECK로 묶지 않는다. 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
+  import하지 않는다).
 - 닉네임 바꾸기는 모두 트랜잭션 안의 `pg_advisory_xact_lock` 하나로 줄 세운다. 그래서 서로 다른
   계정이 같은 키를 동시에 요청해도, 두 계정이 서로의 닉네임으로 맞바꾸려 해도 UNIQUE 위반이나
   교착 없이 한쪽만 받아들여지고 나머지는 겹침(409)이 된다. 닉네임 바꾸기는 드물어서 한 줄로
@@ -14,6 +21,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 import uuid
 from dataclasses import dataclass
@@ -23,7 +31,6 @@ from sqlalchemy import Integer, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Answer, User
-from app.services.seasons import has_forbidden_chars
 
 NICKNAME_MAX: Final = 20
 
@@ -32,7 +39,38 @@ NICKNAME_MAX: Final = 20
 NICKNAME_LOCK_NAMESPACE: Final = 0x5245544E
 NICKNAME_LOCK_KEY: Final = 0
 
-_ASCII_LOWER: Final = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+ZWJ: Final = "\u200d"
+VS15: Final = "\ufe0e"
+VS16: Final = "\ufe0f"
+# 저장 값에는 남고 금지도 아니지만 비교 키에서는 지우는 글자.
+KEY_REMOVED: Final = frozenset({ZWJ, VS15, VS16})
+# `Cs`(짝 없는 서로게이트)·`Cn`(미할당)도 여기서 막는다. U+0000은 `Cc`다.
+FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
+# 계약의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함). 한글 채움 문자 4개도 여기 들어 있다.
+DEFAULT_IGNORABLE_RANGES: Final[tuple[tuple[int, int], ...]] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+BRAILLE_BLANK: Final = "\u2800"
+# 보이는 글자: 일반 범주의 첫 글자가 L, N, P, S.
+VISIBLE_CATEGORY_GROUPS: Final = frozenset("LNPS")
+
+_SPACE_RUN: Final = re.compile(" {2,}")
 
 
 @dataclass(frozen=True)
@@ -40,17 +78,75 @@ class NicknameTaken:
     """다른 계정이 같은 `nickname_key`를 쓰고 있다. 응답은 409."""
 
 
+def clean_nickname(value: str) -> str:
+    """정리: ① NFKC ② `Zs`를 모두 U+0020으로 ③ 앞뒤 U+0020 제거 ④ 연속 U+0020을 하나로.
+
+    U+0020만 지운다. 탭·줄바꿈 같은 다른 보이지 않는 글자는 남겨 금지 글자 검사가 막게 한다.
+    """
+    value = unicodedata.normalize("NFKC", value)
+    value = "".join(" " if unicodedata.category(c) == "Zs" else c for c in value)
+    return _SPACE_RUN.sub(" ", value.strip(" "))
+
+
+def is_noncharacter(c: str) -> bool:
+    """U+FDD0~U+FDEF와 모든 평면의 마지막 두 글자(U+xxFFFE, U+xxFFFF)."""
+    o = ord(c)
+    return 0xFDD0 <= o <= 0xFDEF or o & 0xFFFE == 0xFFFE
+
+
+def is_default_ignorable(c: str) -> bool:
+    o = ord(c)
+    return any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE_RANGES)
+
+
+def is_forbidden_nickname_char(c: str) -> bool:
+    """금지 글자 한 글자 판정. "키에서 지우는 글자" 3개는 허용한다."""
+    if c in KEY_REMOVED:
+        return False
+    return (
+        unicodedata.category(c) in FORBIDDEN_CATEGORIES
+        or is_default_ignorable(c)
+        or is_noncharacter(c)
+        or c == BRAILLE_BLANK
+    )
+
+
+def has_forbidden_nickname_chars(value: str) -> bool:
+    return any(is_forbidden_nickname_char(c) for c in value)
+
+
+def has_visible_char(value: str) -> bool:
+    """일반 범주가 `L*`·`N*`·`P*`·`S*`인 글자가 하나 이상이면 True."""
+    return any(unicodedata.category(c)[0] in VISIBLE_CATEGORY_GROUPS for c in value)
+
+
+def nickname_key_of(nickname: str) -> str:
+    """비교 키: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 모두 지운 값."""
+    return "".join(c for c in nickname.lower() if c not in KEY_REMOVED)
+
+
+def nickname_problem(nickname: str) -> str | None:
+    """정리한 값으로 저장할 수 없는 이유. 저장할 수 있으면 None.
+
+    이유는 고정된 짧은 말이고 닉네임 글자를 담지 않는다(로그에 남지 않게).
+    """
+    if not 1 <= len(nickname) <= NICKNAME_MAX:
+        return "length"
+    if has_forbidden_nickname_chars(nickname):
+        return "forbidden_char"
+    if not has_visible_char(nickname):
+        return "no_visible_char"
+    if not nickname_key_of(nickname):
+        return "empty_key"
+    return None
+
+
 def parse_nickname(raw: object) -> str | None:
-    """문자열이고, NFC → 앞뒤 공백 제거 값이 1~20자이고 금지 글자가 없으면 그 값. 아니면 None."""
-    if not isinstance(raw, str) or has_forbidden_chars(raw):
+    """문자열이고, 정리한 값을 저장할 수 있으면(`nickname_problem`이 None) 그 값. 아니면 None."""
+    if not isinstance(raw, str):
         return None
-    value = unicodedata.normalize("NFC", raw).strip()
-    return value if 1 <= len(value) <= NICKNAME_MAX else None
-
-
-def nickname_key(nickname: str) -> str:
-    """ASCII 대문자 `A`~`Z`만 소문자로 바꾼 값. 다른 글자(한글, `Ä`, 전각 등)는 그대로."""
-    return nickname.translate(_ASCII_LOWER)
+    value = clean_nickname(raw)
+    return None if nickname_problem(value) is not None else value
 
 
 async def get_nickname(session: AsyncSession, user_id: uuid.UUID) -> str | None:
@@ -62,7 +158,7 @@ async def set_nickname(
     session: AsyncSession, user_id: uuid.UUID, nickname: str
 ) -> str | NicknameTaken:
     """`nickname`은 `parse_nickname`을 통과한 값이다. 바꾼 값 또는 `NicknameTaken`."""
-    key = nickname_key(nickname)
+    key = nickname_key_of(nickname)
     await session.execute(
         select(
             func.pg_advisory_xact_lock(

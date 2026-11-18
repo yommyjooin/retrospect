@@ -37,7 +37,6 @@ BODY_MAX = 2000
 
 # 답 계약(contracts/answers.md "데이터"). 이 모듈은 계약 모듈이라 새 이름은 밑줄로 둔다.
 _ANSWER_PHASES = ("before_reveal", "after_reveal")
-_ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 
 
 def _now() -> datetime:
@@ -62,13 +61,10 @@ class User(Base):
         CheckConstraint(
             f"char_length(nickname) BETWEEN 1 AND {NICKNAME_MAX}", name="nickname_length"
         ),
-        # `nickname_key`는 `nickname`에서 ASCII 대문자만 소문자로 바꾼 값이다(둘 다 NULL이거나).
-        # `translate`는 글자를 그대로 바꿔 넣으므로 정렬 규칙(locale)에 따라 달라지지 않는다.
-        CheckConstraint(
-            "nickname_key IS NOT DISTINCT FROM "
-            f"translate(nickname, '{_ASCII_UPPER}', '{_ASCII_UPPER.lower()}')",
-            name="nickname_key_matches",
-        ),
+        # `nickname_key`(`app.services.nicknames.nickname_key_of`)는 파이썬에서만 계산한다.
+        # DB의 `lower()`는 정렬 규칙(locale)에 따라 달라질 수 있어 CHECK로 묶지 않는다(0006).
+        # 둘 다 NULL이거나 둘 다 NULL이 아니다(0006).
+        CheckConstraint("(nickname IS NULL) = (nickname_key IS NULL)", name="nickname_key_pair"),
     )
 
     id: Mapped[uuid.UUID] = _id()

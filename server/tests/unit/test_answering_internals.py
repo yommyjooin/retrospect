@@ -1,5 +1,6 @@
 """답·닉네임 구현 세부: 입력 정리 함수, 답 받는 기간·잠김 판단, advisory lock 키, 질문 객체 파서,
-닉네임 키 CHECK, 닉네임 맞바꾸기 경쟁, 볼 수 없는 계정의 트리가 답 행을 읽지 않는 것,
+닉네임 정리·키 함수, 마이그레이션 0006의 행 검사, 닉네임 키 CHECK가 없는 것, 닉네임 맞바꾸기 경쟁,
+볼 수 없는 계정의 트리가 답 행을 읽지 않는 것,
 `ON CONFLICT` 뒷받침.
 
 계약 동작(검사 순서, 경계, 동시성, 응답 모양, 새지 않는 것)은 인수 테스트가 지킨다.
@@ -8,14 +9,18 @@
 from __future__ import annotations
 
 import asyncio
+import importlib.util
+import subprocess
+import sys
+import unicodedata
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 import pytest
 from sqlalchemy import event, select
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.api.answers import _STATUS, answer_item
@@ -40,30 +45,240 @@ US = timedelta(microseconds=1)
         ("가" * 20, "가" * 20),
         ("가" * 21, None),
         ("", None),
-        ("　", None),
+        ("\u3000", None),
         ("지\x00니", None),
         ("\ud800", None),
+        ("a\udfffb", None),
         (None, None),
         (1, None),
-        ("é", "é"),  # NFC로 합쳐 한 글자
+        ("e\u0301", "\u00e9"),  # NFKC로 합쳐 한 글자
+        ("\uff27\uff49\uff4e\uff49", "Gini"),
+        ("\u3000지\u3000\u3000니 ", "지 니"),
+        ("\u200d", None),  # 키가 빈 문자열
+        ("지\u200d니", "지\u200d니"),
+        ("\u3164", None),
+        ("\t지니", None),  # U+0020만 지운다
+        ("Gini\u034f", None),  # Default_Ignorable(Mn)
+        ("Gini\ufe00", None),
+        ("Gini\ufdd0", None),  # noncharacter
+        ("Gini\U0010ffff", None),
+        ("Gini\u0378", None),  # 미할당
+        ("\u2800", None),
+        ("\u0301", None),  # 보이는 글자 없음
+        ("\u2764\ufe0f", "\u2764\ufe0f"),
+        ("\ufe0f", None),
     ],
 )
 def test_parse_nickname(raw: object, expected: str | None) -> None:
     assert nicknames.parse_nickname(raw) == expected
 
 
-def test_nfc_comes_before_the_length_check() -> None:
-    # NFD 40 코드 포인트 = NFC 20자
-    decomposed = "가" * 20
+def test_nfkc_comes_before_the_length_check() -> None:
+    # NFD 40 코드 포인트 = NFKC 20자
+    decomposed = "가" * 20
     assert nicknames.parse_nickname(decomposed) == "가" * 20
+
+
+def test_spaces_are_collapsed_before_the_length_check() -> None:
+    assert nicknames.parse_nickname("가" * 10 + "   " + "가" * 9) == "가" * 10 + " " + "가" * 9
+
+
+@pytest.mark.parametrize(
+    ("value", "cleaned"),
+    [
+        ("  a  b  ", "a b"),
+        ("\u1680a\u00a0\u2003b\u3000", "a b"),
+        ("a\tb", "a\tb"),
+        ("\n", "\n"),
+        ("\ufb01", "fi"),
+        ("", ""),
+    ],
+)
+def test_clean_nickname(value: str, cleaned: str) -> None:
+    assert nicknames.clean_nickname(value) == cleaned
+    assert nicknames.clean_nickname(cleaned) == cleaned
+
+
+@pytest.mark.parametrize(
+    ("nickname", "problem"),
+    [
+        ("가", None),
+        ("가" * 20, None),
+        ("\u2764\ufe0f", None),
+        ("e\u0301", None),
+        ("", "length"),
+        ("가" * 21, "length"),
+        ("a\u200b", "forbidden_char"),
+        ("a\ue000", "forbidden_char"),
+        ("a\u2028", "forbidden_char"),
+        ("a\u2029", "forbidden_char"),
+        ("a\ud800", "forbidden_char"),
+        ("a\uffa0", "forbidden_char"),
+        ("a\u115f", "forbidden_char"),
+        ("a\u1160", "forbidden_char"),
+        ("a\x7f", "forbidden_char"),
+        ("a\u034f", "forbidden_char"),
+        ("a\u17b4", "forbidden_char"),
+        ("a\u180b", "forbidden_char"),
+        ("a\ufff0", "forbidden_char"),
+        ("a\U0001bca0", "forbidden_char"),
+        ("a\U0001d173", "forbidden_char"),
+        ("a\U000e0fff", "forbidden_char"),
+        ("a\ufdef", "forbidden_char"),
+        ("a\U0001fffe", "forbidden_char"),
+        ("a\u0378", "forbidden_char"),
+        ("a\u2800", "forbidden_char"),
+        ("\u0301", "no_visible_char"),
+        ("\u20dd", "no_visible_char"),
+        ("\u0903", "no_visible_char"),
+        ("\u200d", "no_visible_char"),
+        ("\u200d" * 20, "no_visible_char"),
+        ("\u200d" * 21, "length"),
+    ],
+)
+def test_nickname_problem(nickname: str, problem: str | None) -> None:
+    assert nicknames.nickname_problem(nickname) == problem
+
+
+def test_the_rules_follow_unicode_15_0_0() -> None:
+    # 계약: 미할당(`Cn`)·NFKC·lower()의 기준은 파이썬 3.12의 unicodedata(Unicode 15.0.0).
+    # 파이썬을 올리면 이 테스트가 먼저 알려준다(키가 달라질 수 있어 계약 확인이 필요하다).
+    assert unicodedata.unidata_version == "15.0.0"
 
 
 @pytest.mark.parametrize(
     ("nickname", "key"),
-    [("Gini", "gini"), ("AZaz@[`{", "azaz@[`{"), ("Ärger", "Ärger"), ("\uff27", "\uff27")],
+    [
+        ("Gini", "gini"),
+        ("AZaz@[`{", "azaz@[`{"),
+        ("Ärger", "ärger"),
+        ("\u03a3\u0391\u03a3", "\u03c3\u03b1\u03c2"),  # 끝 시그마
+        ("Gi\u200dni\u200d", "gini"),
+        ("Gini\ufe0f", "gini"),
+        ("Gini\ufe0e", "gini"),
+        ("\u2764\ufe0f", "\u2764"),
+        ("지 니", "지 니"),
+    ],
 )
-def test_nickname_key_lowercases_only_ascii_letters(nickname: str, key: str) -> None:
-    assert nicknames.nickname_key(nickname) == key
+def test_nickname_key_of_is_python_lower_without_key_removed_chars(nickname: str, key: str) -> None:
+    assert nicknames.nickname_key_of(nickname) == key
+
+
+# ---------------------------------------------------------------- 마이그레이션 0006 (DB 없음)
+
+_MIGRATION_0006 = (
+    Path(__file__).resolve().parents[2] / "migrations/versions/0006_nickname_rfc8266_keys.py"
+)
+
+
+def _migration_0006() -> Any:
+    spec = importlib.util.spec_from_file_location("_migration_0006", _MIGRATION_0006)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_loading_migration_0006_imports_no_app_module() -> None:
+    # 0006은 규칙을 리비전 안에 고정한다. 새 프로세스에서 불러 app.* 모듈이 생기지 않는지 본다.
+    code = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('m0006', {str(_MIGRATION_0006)!r})\n"
+        "m = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(m)\n"
+        "print(sorted(n for n in sys.modules if n == 'app' or n.startswith('app.')))\n"
+    )
+    out = subprocess.run(  # noqa: S603 - 고정된 인자로 이 파이썬 실행
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=60
+    )
+    assert out.stdout.strip() == "[]"
+
+
+def _all_code_points() -> Iterator[str]:
+    return (chr(o) for o in range(0x110000))
+
+
+def test_migration_0006_fixed_char_rules_match_the_service_for_every_code_point() -> None:
+    m = _migration_0006()
+    for c in _all_code_points():
+        assert m._forbidden(c) == nicknames.is_forbidden_nickname_char(c), hex(ord(c))
+
+
+NICKNAME_SAMPLES = [
+    "Gini",
+    "\uff27\uff49\uff4e\uff49",
+    "  지  니 ",
+    "\u3000a\u1680b\u00a0",
+    "\u2764\ufe0f",
+    "Gi\u200dni",
+    "\u200d\ufe0e",
+    "\u0301",
+    "e\u0301",
+    "\u1100\u1161",
+    "\ufb01",
+    "\u212a",
+    "\u03a3\u0391\u03a3",
+    "İz",
+    "Straße",
+    "가" * 21,
+    "",
+    "a\u200b",
+    "a\u0378",
+    "\u2800",
+    "a\tb",
+    "\ufdfa",
+]
+
+
+@pytest.mark.parametrize("value", NICKNAME_SAMPLES)
+def test_migration_0006_fixed_rules_match_the_service(value: str) -> None:
+    m = _migration_0006()
+    assert m._clean(value) == nicknames.clean_nickname(value)
+    cleaned = nicknames.clean_nickname(value)
+    assert m._key(cleaned) == nicknames.nickname_key_of(cleaned)
+    assert (m._problem(cleaned) is None) == (nicknames.parse_nickname(cleaned) is not None)
+    if cleaned != value:
+        assert m._problem(value) == "not_cleaned"
+
+
+def test_migration_0006_computes_keys() -> None:
+    m = _migration_0006()
+    a, b, c = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    rows = [(a, "ÄRGER"), (b, "Gi\u200dni"), (c, "\u2764\ufe0f")]
+    assert m._new_keys(rows) == {a: "ärger", b: "gini", c: "\u2764"}
+    assert m._new_keys([]) == {}
+
+
+@pytest.mark.parametrize(
+    ("rows", "reason"),
+    [
+        ([("Äqzx", "x"), ("äqzx", "y")], "key_collides_with"),
+        ([("Qzhw\ufe0f", "x"), ("qzhw", "y")], "key_collides_with"),
+        ([("\uff27qzx", "x")], "not_cleaned"),
+        ([(" 지니", "x")], "not_cleaned"),
+        ([("qzx\u200b", "x")], "forbidden_char"),
+        ([("qzx\u034f", "x")], "forbidden_char"),
+        ([("\u0301", "x")], "no_visible_char"),
+        ([("\u200d", "x")], "no_visible_char"),
+        # 0005 CHECK가 21자를 막아 인수 테스트로는 넣을 수 없는 경우
+        ([("가" * 21, "x")], "length"),
+        ([("가" * 20 + "\u200d", "x")], "length"),
+    ],
+)
+def test_migration_0006_refuses_rows_and_names_only_ids_and_reasons(
+    rows: list[tuple[str, str]], reason: str
+) -> None:
+    m = _migration_0006()
+    ids = [uuid.uuid4() for _ in rows]
+    with pytest.raises(RuntimeError) as info:
+        m._new_keys([(uid, nick) for uid, (nick, _) in zip(ids, rows, strict=True)])
+    message = str(info.value)
+    assert reason in message
+    assert str(ids[-1]) in message
+    for nick, _ in rows:
+        for text in (nick.strip(), nicknames.nickname_key_of(nick.strip())):
+            assert not text or text not in message, text
 
 
 @pytest.mark.parametrize(
@@ -191,7 +406,7 @@ async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
     async with sm.begin() as s:
         user = User(
             nickname=nickname,
-            nickname_key=None if nickname is None else nicknames.nickname_key(nickname),
+            nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
         )
         s.add(user)
         await s.flush()
@@ -212,17 +427,14 @@ async def _season(sm: SM, owner: uuid.UUID, *phases: str) -> tuple[Season, list[
         return season, [q.id for q in qs]
 
 
-async def test_the_database_rejects_a_key_that_does_not_match_the_nickname(sm: SM) -> None:
+async def test_the_database_has_no_check_tying_the_key_to_the_nickname(sm: SM) -> None:
+    # 0006이 0005의 ASCII 키 CHECK를 지웠다. 키는 파이썬에서만 계산한다.
+    async with sm.begin() as s:
+        s.add(User(nickname="Ä", nickname_key=nicknames.nickname_key_of("Ä")))
+        s.add(User(nickname="Gi\u200dni", nickname_key="gini"))
     async with sm() as s:
-        s.add(User(nickname="Gini", nickname_key="Gini"))
-        with pytest.raises(IntegrityError):
-            await s.flush()
-        await s.rollback()
-    async with sm() as s:
-        s.add(User(nickname=None, nickname_key="gini"))
-        with pytest.raises(IntegrityError):
-            await s.flush()
-        await s.rollback()
+        keys = set((await s.execute(select(User.nickname_key))).scalars())
+    assert {"ä", "gini"} <= keys
 
 
 async def test_swapping_nicknames_concurrently_never_errors(sm: SM) -> None:

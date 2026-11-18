@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
 import threading
 import unicodedata
 import uuid
@@ -40,10 +41,16 @@ __all__ = [
     "assert_unauthorized",
     "capture_app_sql",
     "comparable",
+    "fetch_rows",
     "is_select",
     "json_bytes",
     "markers_in_rows",
-    "nfc_strip",
+    "nickname_char_is_forbidden",
+    "nickname_has_forbidden",
+    "nickname_has_visible",
+    "nickname_key_of",
+    "nickname_precis",
+    "nickname_result",
     "replace_bodies",
     "replacement_body",
     "rerun_selects",
@@ -89,16 +96,105 @@ def assert_answer_item(item: object) -> dict[str, Any]:
     return item
 
 
-def nfc_strip(value: str) -> str:
-    """계약: 유니코드 NFC로 정규화한 뒤 앞뒤 공백 제거(`str.strip()`)."""
-    return unicodedata.normalize("NFC", value).strip()
+# ---------------------------------------------------------------- 닉네임 규칙
+#
+# 계약 "닉네임 규칙 (RFC 8266 Nickname 프로필을 따른다)"을 문장 그대로 옮긴 것.
+# 테스트의 기대값은 이 함수로 계산한다(구현을 보지 않았다).
+
+_SPACES = re.compile(" {2,}")
+HANGUL_FILLERS = frozenset({"\u115f", "\u1160", "\u3164", "\uffa0"})
+ZWJ = "\u200d"
+VS15 = "\ufe0e"
+VS16 = "\ufe0f"
+# 계약 f54ffe5 "키에서 지우는 글자": 저장은 되고 금지도 아니지만 비교 키에서 지운다.
+KEY_REMOVED = frozenset({ZWJ, VS15, VS16})
+_FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Co", "Zl", "Zp", "Cs", "Cn"})
+# 계약 f54ffe5의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함).
+DEFAULT_IGNORABLE_RANGES: tuple[tuple[int, int], ...] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+BRAILLE_BLANK = "\u2800"
+
+
+def is_default_ignorable(c: str) -> bool:
+    o = ord(c)
+    return any(a <= o <= b for a, b in DEFAULT_IGNORABLE_RANGES)
+
+
+def is_noncharacter(c: str) -> bool:
+    o = ord(c)
+    return 0xFDD0 <= o <= 0xFDEF or (o & 0xFFFE) == 0xFFFE
+
+
+def nickname_precis(value: str) -> str:
+    """정리: (1) NFKC (2) `Zs`를 U+0020으로 (3) 앞뒤 U+0020 제거 (4) 연속 U+0020을 하나로."""
+    v = unicodedata.normalize("NFKC", value)
+    v = "".join(" " if unicodedata.category(c) == "Zs" else c for c in v)
+    v = v.strip(" ")
+    return _SPACES.sub(" ", v)
+
+
+def nickname_char_is_forbidden(c: str) -> bool:
+    """계약 "금지 글자" 한 글자 판정. "키에서 지우는 글자" 3개는 허용."""
+    if c in KEY_REMOVED:
+        return False
+    return (
+        unicodedata.category(c) in _FORBIDDEN_CATEGORIES
+        or c in HANGUL_FILLERS
+        or is_default_ignorable(c)
+        or is_noncharacter(c)
+        or c == BRAILLE_BLANK
+    )
+
+
+def nickname_has_forbidden(cleaned: str) -> bool:
+    return any(nickname_char_is_forbidden(c) for c in cleaned)
+
+
+def nickname_has_visible(cleaned: str) -> bool:
+    """계약 "보이는 글자": 일반 범주 `L*`, `N*`, `P*`, `S*`인 글자가 하나 이상."""
+    return any(unicodedata.category(c)[0] in "LNPS" for c in cleaned)
+
+
+def nickname_result(value: str) -> str | None:
+    """`PUT /me/nickname`에 보낸 문자열의 저장 값. `400 invalid_nickname`이면 `None`."""
+    cleaned = nickname_precis(value)
+    if not 1 <= len(cleaned) <= 20 or nickname_has_forbidden(cleaned):
+        return None
+    if not nickname_has_visible(cleaned) or nickname_key_of(cleaned) == "":
+        return None
+    return cleaned
+
+
+def nickname_key_of(nickname: str) -> str:
+    """계약 `nickname_key_of`: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 지운 값."""
+    return "".join(c for c in nickname.lower() if c not in KEY_REMOVED)
 
 
 _ASCII_UPPER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 
 
 def ascii_lower(value: str) -> str:
-    """계약 `nickname_key`: ASCII 대문자 `A`~`Z`만 소문자로 바꾼 값."""
+    """마이그레이션 0005 규칙의 `nickname_key`: ASCII 대문자 `A`~`Z`만 소문자로 바꾼 값.
+
+    0006 `downgrade`가 키를 이 규칙으로 되돌린다.
+    """
     return value.translate(_ASCII_UPPER)
 
 
@@ -442,3 +538,21 @@ def run_sql(url: str, statement: str, params: dict[str, Any] | None = None) -> N
             await eng.dispose()
 
     asyncio.run(go())
+
+
+def fetch_rows(url: str, statement: str, params: dict[str, Any] | None = None) -> list[Any]:
+    """동기 테스트(hypothesis 예시 안)에서 SELECT 한 문장을 새 엔진으로 실행해 행을 돌려준다."""
+    from sqlalchemy import text
+
+    # isort: split
+    from app.db.session import create_engine
+
+    async def go() -> list[Any]:
+        eng = create_engine(url)
+        try:
+            async with eng.connect() as conn:
+                return [tuple(r) for r in await conn.execute(text(statement), params or {})]
+        finally:
+            await eng.dispose()
+
+    return asyncio.run(go())
