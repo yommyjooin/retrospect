@@ -37,6 +37,7 @@ from tests.acceptance.support_answers import (
     assert_error,
     nickname_key_of,
     nickname_precis,
+    nickname_result,
 )
 
 USERS = User.__table__.name
@@ -323,14 +324,20 @@ async def test_migration_0006_fails_when_an_existing_nickname_is_not_in_cleaned_
         pytest.param("\u2800", id="braille-blank"),
         pytest.param("\ufe0f", id="vs16-only-empty-key"),
         pytest.param(ZWJ + "\ufe0e", id="zwj-vs15-empty-key"),
+        # 계약 358ae7d: PUT에서 400이 될 값(보이는 글자 없음)도 실패한다.
+        pytest.param("\u0301", id="combining-acute-only-no-visible"),
+        pytest.param("\u0301\u0302", id="two-Mn-no-visible"),
+        pytest.param("\u20dd", id="Me-only-no-visible"),
+        pytest.param("\u0903", id="Mc-only-no-visible"),
     ],
 )
 async def test_migration_0006_fails_on_an_existing_nickname_with_a_forbidden_char_or_empty_key(
     at_0005: str, nickname: str
 ) -> None:
     url = at_0005
-    # 정리 결과와는 같다: 실패 원인은 금지 글자나 빈 키뿐이다.
+    # 정리 결과와는 같다: 실패 원인은 PUT에서 400이 될 값이라는 것뿐이다.
     assert nickname_precis(nickname) == nickname
+    assert nickname_result(nickname) is None
     ids = await seed_users(url, [(nickname, ascii_lower(nickname)), ("Tree", "tree"), (None, None)])
     before = await users_by_id(url)
     result = alembic_result(url, "upgrade", "0006")
