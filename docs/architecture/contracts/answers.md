@@ -23,7 +23,7 @@
 
 - **보는 계정**: 요청의 세션 계정.
 - **참여자**: 시즌 S의 답(`Answer.user_id`가 그 계정)이 하나 이상 있는 계정. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다.
-- **볼 수 있는 계정**: 시즌 S의 참여자이거나 시즌 주인(`Season.owner_user_id`)인 계정.
+- **볼 수 있는 계정**: 시즌 S의 참여자이거나 시즌 주인(`Season.owner_user_id`)인 계정. 주인 없는 시즌(`contracts/accounts-delete.md`)에서는 참여자뿐이다.
 
 ## 데이터 (server-foundation에 추가)
 

@@ -1,7 +1,7 @@
 # 계정 삭제 요구사항
 
 > 독자: 사람(대표)과 에이전트. 상태: 확정 (2026-11-18, 대표 답변).
-> 확정되면 PM이 계약(`docs/architecture/contracts/accounts-delete.md` 예정)으로 옮긴다.
+> 계약: `docs/architecture/contracts/accounts-delete.md`.
 
 - 관련 기능(features.json id): `account-delete` (새로)
 - 관련 이슈: #31
