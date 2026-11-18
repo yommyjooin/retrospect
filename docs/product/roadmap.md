@@ -15,7 +15,7 @@
 | 0 | 서버 기반, 번호 암호화(Tink) | — | 완료 (#3, #5) |
 | 1 | 인증: 문자 OTP + 세션 (카카오 제외) | `auth-otp`, `auth-otp-limits`, `session` | 완료 (#11) |
 | 2 | 시즌 생성, 초대 링크 API (오브제 색·무늬 자리 포함) | `season-create` | 검수 통과, PR 대기 (#19). 색·무늬 자리는 아직 없음(후속) |
-| 3 | 답 작성(로그인 필수), 계정 닉네임, 트리 조회, 공개 뒤 질문(#18) API | `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question` | 진행 중 (#28) |
+| 3 | 답 작성(로그인 필수), 계정 닉네임, 트리 조회, 공개 뒤 질문(#18) API | `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question` | 검수 통과, PR 대기 (#28) |
 | 4 | 게스트 코드 정리(`guest_token`, `claim_guest`) — 2026-11-18 로그인 필수 결정으로 계정 연결 API는 만들지 않는다 | — | 대기 |
 | 5 | 이름·브랜드·화면 디자인 (서비스 이름 + 태그라인 + 사용자 호칭을 한 묶음으로 후보 받기, designer·marketer) | — | 대기 (4 전에 끝나야 6이 막히지 않음) |
 | 6 | 웹 화면 (SvelteKit) | 위 기능들의 화면 | 대기 (1의 API 명세 이후 병렬 가능) |

@@ -21,7 +21,7 @@
         "닉네임 정하기",
         "다른 계정이 같은 닉네임을 정하면 거절된다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "guest-answer",
@@ -33,18 +33,18 @@
         "질문에 답 작성",
         "트리에 걸린 개수가 1 늘어난다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "reveal-hidden",
       "category": "security",
-      "description": "공개일 전에는 API가 다른 사람의 답 본문을 내려주지 않는다",
+      "description": "공개일 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 공개 뒤에도 참여자와 시즌 주인에게만 내려준다",
       "steps": [
         "공개일 전 시즌에 답 2개 작성",
-        "다른 사용자로 답 목록 API 호출",
-        "본문 없이 개수만 응답한다"
+        "다른 참여자로 트리 API 호출",
+        "남의 답은 본문 없이(닉네임·시각만) 오고, 참여자가 아니면 답 목록이 비어 있다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "guest-claim",
@@ -110,7 +110,7 @@
         "질문과 걸린 개수만 보인다",
         "공개 후 참여자로 다시 열면 답 내용이 보이고, 참여자가 아니면 보이지 않는다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "after-reveal-question",
@@ -121,7 +121,7 @@
         "공개 전에 그 질문에 답하면 거절된다",
         "공개 후 참여자가 답하면 걸린다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "kakao-login",

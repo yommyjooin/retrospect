@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-11-18 — #28 답 작성·트리 조회 + #18 공개 뒤 질문: QA 통과 (PM)
+
+- **한 일**: `/feature` 전 과정. 이슈 #28 생성(#18 함께). 요구사항(`docs/product/requirements/guest-answer.md`, 대표 답 9개) → 계약(`contracts/answers.md` 새로, `seasons.md` 질문 종류, `server-foundation.md`) → 인수 테스트(test-designer, acc42b3·9222921) → 구현(backend-dev, 709cd89..d489d41) → QA 1번에 통과. pytest 1839개. `features.json` `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question` `passes: true`(API 기준, 화면은 로드맵 6).
+- **결정과 이유(대표)**: 답 작성은 로그인 필수로 원칙 변경(AGENTS.md·vision·mvp 반영), 닉네임은 서비스 전체에서 하나(ASCII 대소문자 무시, NFC). 공개 뒤 본문은 참여자+시즌 주인만(코드가 퍼져도 모르는 사람이 못 읽게). 질문당 답 1개, 공개일 전까지 수정·삭제, 수정 기록 없음, 다시 답하기는 답장(로드맵 10–11). 공개 뒤 질문은 10개 안에서 자유·공개 전 질문 1개 이상·끝 없이·참여자와 시즌 주인만. 시즌당 답 1000개. 로드맵 4는 게스트 코드 정리로 바뀜.
+- **계약 명확화(PM)**: 인증이 경로 검사보다 먼저(naive clock·세션 DB 오류는 503), 같은 계정 닉네임 동시 변경, `claim_guest`가 UNIQUE를 어기면 IntegrityError.
+- **로그인 정책(PR #29, 대표 확정)**: 문자 인증 유지 + 카카오(회원번호만, 토큰 서버 저장 안 함) 첫 모임 전 #30, 계정 삭제 첫 모임 전 #31, iOS 앱은 Sign in with Apple 필수(Apple 4.8), Google은 해외 참여자가 생기면.
+- **QA 권고**: ① (중간) 답 작성 ↔ 닉네임 변경 동시성 문장·테스트 없음(FOR SHARE 제거 뮤턴트 생존) → 후속 이슈 ② (낮음) 보이지 않는 문자·양방향 제어 문자·전각으로 닉네임 흉내 가능 → 대표 판단, 같은 후속 이슈 ③ `reveal-hidden` steps 문구 정리(PM 반영) ④ mutmut `create_answer`·`set_nickname` 102개 미실행(수동 뮤테이션으로 대신).
+- **남은 일**: 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — 기존 `support.py` 질문 키, `test_seasons_create.py` 한 케이스, `test_accounts.py` 준비 데이터 변경). 솔라피 실제 발송 준비(로그인 필수라 첫 모임에 필요).
+- **막힌 것**: 없음
+- **다음 시작점**: #30 카카오 로그인(`docs/product/requirements/login-methods.md`) 또는 #31 계정 삭제. 둘 다 요구사항 열린 질문부터.
+
 ## 2026-11-18 — #28(+#18) 닉네임·답·트리 구현 (backend-dev, 브랜치 `feat/28-guest-answer`)
 
 - **한 일**: 계약 `contracts/answers.md` 구현. `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`, `POST /invites/{code}/answers`, `PATCH`/`DELETE /answers/{answer_id}`. `POST /seasons` 질문 객체·`answer_phase`, `SeasonDetail`/`InviteSeason` 질문 키 `answer_phase`. 모델·마이그레이션 `0005`(`users.nickname`/`nickname_key`, `questions.answer_phase`, `answers` 부분 UNIQUE `uq_answers_question_id_user_id`). 새 파일 `server/app/api/common.py`(seasons 라우터에서 옮긴 인증·트랜잭션 공통 처리), `server/app/api/answers.py`, `server/app/services/nicknames.py`, `server/app/services/answering.py`, 단위 테스트 `server/tests/unit/test_answering_internals.py`. `overview.md`, `server/README.md`, AGENTS.md 레포 구조 갱신.
