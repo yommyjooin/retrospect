@@ -92,8 +92,9 @@ class Season(Base):
     )
 
     id: Mapped[uuid.UUID] = _id()
-    owner_user_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    # NULL = 주인 없는 시즌. 계정 삭제(contracts/accounts-delete.md)로만 생긴다(0007).
+    owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     theme: Mapped[str | None] = mapped_column(Text)
@@ -177,12 +178,17 @@ class Answer(Base):
 # ---------------------------------------------------------------- 인증 (contracts/auth.md)
 
 OTP_MAX_WRONG_ATTEMPTS = 5
+# 인증번호 목적 (contracts/accounts-delete.md "인증번호 목적", 0007).
+OTP_PURPOSE_LOGIN = "login"
+OTP_PURPOSE_ACCOUNT_DELETE = "account_delete"
+OTP_PURPOSES = (OTP_PURPOSE_LOGIN, OTP_PURPOSE_ACCOUNT_DELETE)
 
 
 class Otp(Base):
     """발급한 인증번호 하나 = 수락된 인증번호 요청 하나.
 
-    원문은 저장하지 않는다. `code_tag`는 `PhoneCrypto.otp_tag`(MAC)다. 번호별 "가장 최근 발급"은
+    원문은 저장하지 않는다. `code_tag`는 `PhoneCrypto.otp_tag`(MAC)다. `purpose`는 이 인증번호를
+    받아 주는 곳(로그인 확인 또는 계정 삭제)이다. 번호별 "가장 최근 발급"은
     `id`(발급 순서) 기준이다. 다시 받기 간격과 횟수 제한도 이 행들의 `issued_at`으로 센다.
     """
 
@@ -190,6 +196,10 @@ class Otp(Base):
     __table_args__ = (
         CheckConstraint(
             f"wrong_attempts BETWEEN 0 AND {OTP_MAX_WRONG_ATTEMPTS}", name="wrong_attempts_range"
+        ),
+        CheckConstraint(
+            "purpose IN ({})".format(", ".join(f"'{p}'" for p in OTP_PURPOSES)),
+            name="purpose_allowed",
         ),
         Index("ix_otps_phone_hash_id", "phone_hash", "id"),
     )
@@ -202,6 +212,9 @@ class Otp(Base):
         Integer, nullable=False, default=0, server_default="0"
     )
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    purpose: Mapped[str] = mapped_column(
+        Text, nullable=False, default=OTP_PURPOSE_LOGIN, server_default=OTP_PURPOSE_LOGIN
+    )
 
 
 class AuthPhoneState(Base):
