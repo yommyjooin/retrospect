@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
+
+- **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.
+- **결정과 이유**
+  - 대표(계약 승인): 삭제용 인증번호를 로그인용과 분리(`Otp.purpose`), 문자에 "계정 삭제" 글자, 삭제할 때 그 번호의 `otps`·`auth_phone_states`도 지움(번호 해시 남기지 않음 → 요청 제한도 처음부터), 미리 보기 = 답 개수 + 지울/남길 시즌 목록, 주인 없는 시즌은 `/seasons`에서 안 보이고 초대 코드로만.
+  - PM(명확화): 인증번호 사용과 삭제가 한 트랜잭션(503이면 code 재사용 가능), 로그 금지는 이 계약 엔드포인트 처리 중, 동시 삭제로 시즌이 사라지면 상대는 정확히 404, 리비전 0007.
+  - backend-dev: 잠금 순서 계정 행 → advisory → 데이터 행. 번호 없는 계정은 `/me/delete/otp` 503, `/me/delete` 400(계약 밖, #30에서 계약으로).
+- **남은 일**: 대표가 PR 리뷰·머지(`acceptance-change` 라벨 필요: `test_models.py` `test_season_requires_owner` → `test_season_may_have_no_owner`). 후속: #39(같은 번호의 로그인 확인 ↔ 삭제 교착, 503), #30 브리핑에 번호 없는 계정의 삭제 확인 넣기, 주인도 남의 답도 없는 시즌 정리 정책(이슈 없음, 낮음). overview.md "계정 삭제 → 동시성"에 #39 예외는 #39에서.
+- **막힌 것**: 없음
+- **다음 시작점**: PR 머지 뒤 `/session-start`. 후보: #30 카카오 로그인(`docs/product/requirements/login-methods.md`, PR #29 머지 필요) 또는 #39.
+
 ## 2026-11-18 — #31 QA 1차 반려 (PM 기록)
 
 - **반려(중간)**: `server/tests/acceptance/test_account_delete_verify.py:194`의 parametrize id(`repr`)에 전각·아라비아-인도 숫자가 들어가 mutmut clean tests 단계가 `not found`로 실패(주간 뮤테이션 CI 전체가 멈춤). 고칠 것: ASCII 이름 id. 담당 test-designer.
