@@ -4,6 +4,13 @@
 
 ---
 
+## 2026-11-18 — #31 QA 1차 반려 (PM 기록)
+
+- **반려(중간)**: `server/tests/acceptance/test_account_delete_verify.py:194`의 parametrize id(`repr`)에 전각·아라비아-인도 숫자가 들어가 mutmut clean tests 단계가 `not found`로 실패(주간 뮤테이션 CI 전체가 멈춤). 고칠 것: ASCII 이름 id. 담당 test-designer.
+- **QA 결과 요약**: pytest 2460, race 5회, 수동 뮤턴트 8/8 잡음, mutmut(사본) 273 killed / 10 동등 생존. 구현 변경 필요 없음.
+- **후속 이슈로(PM 판단)**: ① 같은 번호로 로그인 확인과 계정 삭제가 동시에 오면 교착 → 한쪽 503(데이터 손상 없음, 계약 동시성 문장 밖). 문서의 잠금 순서 문장에 예외를 적고 후속 이슈 ② 번호 없는 계정(카카오) 삭제 확인과 응답은 #30에서 계약으로 ③ 주인도 남의 답도 없는 시즌 정리 정책.
+- **다음**: test-designer id 수정 → QA 2차(레포 설정 그대로 mutmut clean tests 통과를 완료 조건에).
+
 ## 2026-11-18 — #31 계정 삭제 구현 (backend-dev, 브랜치 `feat/31-account-delete`)
 
 - **한 일**: 계약 `contracts/accounts-delete.md`(8304125, 6ffd912) 구현, 인수 테스트(11aaf98..ba62afc) 수정 없이 통과. 마이그레이션 `server/migrations/versions/0007_account_delete.py`(owner NULL 허용 + `ON DELETE SET NULL`, `otps.purpose`, 주인 없는 시즌이 있으면 downgrade 실패). `server/app/services/auth.py` `check_code`(목적별 확인), `server/app/services/account_delete.py`, `server/app/api/account_delete.py`, `server/app/api/common.py`(세션 계정 행 잠금), `server/app/services/answering.py`(시즌 잠금을 검사 앞으로, 사라진 시즌은 not_found), `server/app/api/answers.py`(닉네임은 계정 행 FOR UPDATE). 단위 테스트 `server/tests/unit/test_account_delete_internals.py`. overview·README·AGENTS 갱신.
