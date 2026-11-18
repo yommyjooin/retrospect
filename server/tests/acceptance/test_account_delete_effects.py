@@ -3,7 +3,9 @@
 성공(`204`)이면 한 트랜잭션에서: 내 답을 모두 지운다 / 지울 시즌을 지운다(질문·답도) /
 남길 시즌의 `owner_user_id`를 `NULL`로(다른 열·질문·남의 답은 그대로) / 계정의 세션을 모두 지운다 /
 이 번호의 `phone_hash`로 저장된 `otps`, `auth_phone_states` 행을 지운다 / `users` 행을 지운다.
-하나라도 실패하면 아무것도 바뀌지 않고 `503`.
+인증번호를 맞다고 판단해 쓰는 것과 1-6이 모두 한 트랜잭션이다. 하나라도 실패하면 아무것도 바뀌지
+않고 `503`: 그 인증번호는 쓰이지 않은 채로 남고(같은 `code`로 유효 기간 안에 다시 시도할 수 있다),
+연속 실패 수도 그대로다(6ffd912).
 
 삭제 뒤: 어느 테이블 어느 열에도 계정 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 세션 토큰
 해시,
@@ -364,7 +366,7 @@ def test_the_otp_request_limits_start_over_for_the_same_number(
 ) -> None:
     # 지우기 전 한 시간 안에 이 번호로 수락된 요청: 로그인 둘(build) + 삭제용 하나 = 3
     dapi.delete_me(w.me)
-    # 간격(60초)도 처음부터: 삭제용 인증번호를 받은 바로 그 시각에 다시 요청해도 수락된다.
+    # 계약(6ffd912): "60초 다시 받기 간격 포함: 삭제 직후 `POST /auth/otp/request`는 `202`".
     for i in range(5):
         r = dapi.request(w.me.phone)
         assert r.status_code == 202, (i, r.text)
@@ -489,8 +491,23 @@ class blocking_trigger:
 # 삭제(1).
 BLOCKS = [(USERS, "DELETE"), (SEASONS, "UPDATE"), (SEASONS, "DELETE"), (ANSWERS, "DELETE")]
 
-# 인증번호 행과 번호 상태 행은 확인 단계에서 바뀔 수 있어 비교에서 뺀다(계약 모호점으로 보고).
-_EXCLUDED_FROM_UNCHANGED = {"otps", "auth_phone_states"}
+
+def _unchanged(before: dict[str, Any], after: dict[str, Any]) -> list[str]:
+    """행이 달라진 테이블 이름(인증번호 `otps`·번호 상태 `auth_phone_states` 포함)."""
+    changed = []
+    for name in sorted(set(before) | set(after)):
+        old = sorted(json.dumps(x, sort_keys=True) for x in before.get(name, []))
+        new = sorted(json.dumps(x, sort_keys=True) for x in after.get(name, []))
+        if old != new:
+            changed.append(name)
+    return changed
+
+
+def _fail_twice(dapi: DeleteApi, w: World, code: str) -> None:
+    """틀린 code 2번: 번호 상태(연속 실패 수)와 인증번호의 틀린 시도 수가 0이 아니게 해 둔다."""
+    for k in (1, 2):
+        bad = f"{(int(code) + k) % 1_000_000:06d}"
+        assert_error(dapi.delete_account(w.me.token, {"code": bad}), 400, "invalid_code")
 
 
 @pytest.mark.parametrize(("table", "event"), BLOCKS, ids=[f"{t}-{e}" for t, e in BLOCKS])
@@ -498,17 +515,55 @@ async def test_if_any_step_fails_the_delete_is_503_and_nothing_is_changed(
     dapi: DeleteApi, w: World, auth_db: Any, table: str, event: str
 ) -> None:
     code = dapi.delete_code(w.me)
+    _fail_twice(dapi, w, code)
     before = await all_rows(auth_db)
+    assert before["auth_phone_states"], "연속 실패 수가 있는 번호 상태 행"
     async with blocking_trigger(auth_db, table, event):
         r = dapi.delete_account(w.me.token, {"code": code})
     assert_error(r, 503, "unavailable")
     after = await all_rows(auth_db)
-    for name in before:
-        if name in _EXCLUDED_FROM_UNCHANGED:
-            continue
-        assert sorted(json.dumps(x, sort_keys=True) for x in after[name]) == sorted(
-            json.dumps(x, sort_keys=True) for x in before[name]
-        ), f"{name} 테이블이 바뀌었다"
+    assert _unchanged(before, after) == [], "503이면 인증번호·번호 상태까지 아무것도 바뀌지 않는다"
     assert dapi.me(w.me.token).status_code == 200
     assert dapi.me(w.me_second_token).status_code == 200
     assert dapi.tree_ok(w.other, w.s_theirs["invite_code"])["season"]["answer_count"] == 3
+
+
+@pytest.mark.parametrize(("table", "event"), BLOCKS, ids=[f"{t}-{e}" for t, e in BLOCKS])
+async def test_after_a_503_the_same_code_is_still_unused_and_deletes_the_account(
+    dapi: DeleteApi, w: World, auth_db: Any, table: str, event: str
+) -> None:
+    code = dapi.delete_code(w.me)
+    async with blocking_trigger(auth_db, table, event):
+        assert_error(dapi.delete_account(w.me.token, {"code": code}), 503, "unavailable")
+    dapi.clock.advance(179 * SEC)  # 발급 후 179초: 아직 유효 기간 안
+    r = dapi.delete_account(w.me.token, {"code": code})
+    assert r.status_code == 204, r.text
+    assert await user_row(auth_db, w.me.user_id) is None
+
+
+@pytest.mark.parametrize(
+    ("more", "locked"),
+    [(5, False), (6, True)],
+    ids=["503-not-counted-as-failure", "503-does-not-reset-count"],
+)
+async def test_a_503_leaves_the_consecutive_failure_count_as_it_was(
+    dapi: DeleteApi, w: World, auth_db: Any, more: int, locked: bool
+) -> None:
+    code = dapi.delete_code(w.me)
+    for k in range(1, 5):  # 이 인증번호로 4번 틀림: 연속 실패 4
+        bad = f"{(int(code) + k) % 1_000_000:06d}"
+        assert_error(dapi.delete_account(w.me.token, {"code": bad}), 400, "invalid_code")
+    async with blocking_trigger(auth_db, USERS, "DELETE"):
+        assert_error(dapi.delete_account(w.me.token, {"code": code}), 503, "unavailable")
+    # 로그인 확인으로 더 실패한다(이 삭제용 인증번호의 틀린 시도 수는 늘지 않는다).
+    # 503 뒤 연속 실패 수가 그대로 4라면: 5번 더 → 9(맞는 code는 204), 6번 더 → 10(잠금, 429).
+    # 503을 실패로 셌다면 첫 경우가 429, 0으로 되돌렸다면 둘째 경우가 204가 된다.
+    for k in range(more):
+        bad = f"{(int(code) + 10 + k) % 1_000_000:06d}"
+        assert_error(dapi.verify(w.me.phone, bad), 400, "invalid_code")
+    r = dapi.delete_account(w.me.token, {"code": code})
+    if locked:
+        assert_error(r, 429, "too_many_requests")
+        assert await user_row(auth_db, w.me.user_id) is not None
+    else:
+        assert r.status_code == 204, r.text

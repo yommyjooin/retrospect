@@ -3,7 +3,8 @@
 - `Season.owner_user_id`는 `NULL`을 허용한다. FK `users.id`는 `ON DELETE SET NULL`.
 - `Otp.purpose`: `"login"` | `"account_delete"`. NOT NULL, DB `server_default` `"login"`, CHECK
   제약.
-- 마이그레이션 `0007`이 위 두 가지를 바꾼다. 기존 인증번호는 `"login"`.
+- 마이그레이션 `0007`(리비전 id `"0007"`, `down_revision` `"0006"`)이 위 두 가지를
+  바꾼다. 기존 인증번호는 `"login"`.
   `downgrade`는 `owner_user_id`가 `NULL`인 시즌이 있으면 실패한다(실패하면 바뀐 것이 남지 않는다).
   없으면 NOT NULL·FK·`purpose`를 0006 상태로 되돌린다.
 - testing.md: `upgrade head` → `downgrade` → `upgrade head`가 모두 성공한다.
@@ -227,6 +228,21 @@ async def test_otp_purpose_accepts_only_login_and_account_delete(
             await _execute(clean, f"UPDATE {OTPS} SET purpose = :p", {"p": bad})  # noqa: S608
     with pytest.raises(DBAPIError):
         await _execute(clean, f"UPDATE {OTPS} SET purpose = NULL")  # noqa: S608
+
+
+# ---------------------------------------------------------------- 리비전 id (6ffd912)
+
+
+async def test_head_is_revision_0007_and_one_step_down_is_0006(clean: str) -> None:
+    url = clean
+    assert await alembic_version(url) == ["0007"], '리비전 id는 "0007"'
+    heads = alembic_result(url, "heads")
+    assert heads.returncode == 0, heads.stderr
+    assert heads.stdout.split()[0] == "0007", heads.stdout
+    run_alembic(url, "downgrade", "-1")
+    assert await alembic_version(url) == ["0006"], 'down_revision은 "0006"'
+    run_alembic(url, "upgrade", "+1")
+    assert await alembic_version(url) == ["0007"]
 
 
 # ---------------------------------------------------------------- 0007 왕복
