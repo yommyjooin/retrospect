@@ -592,7 +592,8 @@ async def test_duplicate_question_texts_are_allowed_and_stored_separately(
         pytest.param([None], id="null-item"),
         pytest.param([True], id="bool-item"),
         pytest.param([["질문"]], id="array-item"),
-        pytest.param([{"text": "질문"}], id="object-item"),
+        # 질문 객체(contracts/answers.md)는 이제 받는다. `text`가 없는 객체는 여전히 400.
+        pytest.param([{"question": "질문"}], id="object-item-without-text"),
         pytest.param(["질\x00문"], id="nul"),
         pytest.param(["좋은 질문", "\x00"], id="nul-only-item"),
     ],

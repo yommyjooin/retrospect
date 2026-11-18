@@ -45,9 +45,12 @@ async def test_claim_guest_moves_guest_answers_to_user_and_returns_count(
     s1 = await make.season(reveal_at=REVEAL)
     s2 = await make.season(reveal_at=REVEAL)
     q1 = await make.question(s1)
+    q1b = await make.question(s1, position=2)
     q2 = await make.question(s2)
+    # 답 계약(contracts/answers.md): 한 계정은 질문 하나에 답 하나.
+    # 옮긴 뒤에도 (question_id, user_id)가 겹치지 않게 질문을 나눈다.
     a1 = await make.answer(q1, guest_token=TOKEN)
-    a2 = await make.answer(q1, guest_token=TOKEN)
+    a2 = await make.answer(q1b, guest_token=TOKEN)
     a3 = await make.answer(q2, guest_token=TOKEN)
 
     moved = await claim(db, TOKEN, user.id)
@@ -61,9 +64,13 @@ async def test_claim_guest_moves_guest_answers_to_user_and_returns_count(
 
 async def test_claim_guest_twice_returns_zero_the_second_time(db: Any, make: Factory) -> None:
     user = await make.user()
-    q = await make.question(await make.season())
+    season = await make.season()
+    q = await make.question(season)
+    q2 = await make.question(season, position=2)
+    # 답 계약(contracts/answers.md): 한 계정은 질문 하나에 답 하나.
+    # 옮긴 뒤에도 (question_id, user_id)가 겹치지 않게 질문을 나눈다.
     await make.answer(q, guest_token=TOKEN)
-    await make.answer(q, guest_token=TOKEN)
+    await make.answer(q2, guest_token=TOKEN)
 
     assert await claim(db, TOKEN, user.id) == 2
     assert await claim(db, TOKEN, user.id) == 0
@@ -142,9 +149,13 @@ async def test_claim_guest_leaves_nothing_moved_when_caller_rolls_back(
     db: Any, make: Factory
 ) -> None:
     user = await make.user()
-    q = await make.question(await make.season())
+    season = await make.season()
+    q = await make.question(season)
+    q2 = await make.question(season, position=2)
+    # 답 계약(contracts/answers.md): 한 계정은 질문 하나에 답 하나.
+    # 옮긴 뒤에도 (question_id, user_id)가 겹치지 않게 질문을 나눈다.
     a1 = await make.answer(q, guest_token=TOKEN)
-    a2 = await make.answer(q, guest_token=TOKEN)
+    a2 = await make.answer(q2, guest_token=TOKEN)
     before = await snapshot(db)
 
     async with db() as s:
@@ -180,11 +191,15 @@ async def test_claim_guest_with_empty_token_moves_nothing_and_returns_zero(
 ) -> None:
     user = await make.user()
     other = await make.user()
-    q = await make.question(await make.season())
+    season = await make.season()
+    q = await make.question(season)
+    q2 = await make.question(season, position=2)
     await make.answer(q, guest_token=TOKEN)
     await make.answer(q, guest_token="g")
+    # 답 계약(contracts/answers.md): 한 계정은 질문 하나에 답 하나.
+    # 옮긴 뒤에도 (question_id, user_id)가 겹치지 않게 질문을 나눈다.
     await make.answer(q, user=other)
-    await make.answer(q, user=other, guest_token="guest-other")
+    await make.answer(q2, user=other, guest_token="guest-other")
     before = await snapshot(db)
 
     moved = await claim(db, "", user.id)
