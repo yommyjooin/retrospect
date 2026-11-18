@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-11-18 — #28(+#18) 닉네임·답·트리 구현 (backend-dev, 브랜치 `feat/28-guest-answer`)
+
+- **한 일**: 계약 `contracts/answers.md` 구현. `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`, `POST /invites/{code}/answers`, `PATCH`/`DELETE /answers/{answer_id}`. `POST /seasons` 질문 객체·`answer_phase`, `SeasonDetail`/`InviteSeason` 질문 키 `answer_phase`. 모델·마이그레이션 `0005`(`users.nickname`/`nickname_key`, `questions.answer_phase`, `answers` 부분 UNIQUE `uq_answers_question_id_user_id`). 새 파일 `server/app/api/common.py`(seasons 라우터에서 옮긴 인증·트랜잭션 공통 처리), `server/app/api/answers.py`, `server/app/services/nicknames.py`, `server/app/services/answering.py`, 단위 테스트 `server/tests/unit/test_answering_internals.py`. `overview.md`, `server/README.md`, AGENTS.md 레포 구조 갱신.
+- **결정과 이유**
+  - 닉네임 바꾸기는 전부 advisory lock 하나(`"RETN"`, 0)로 줄 세움. 키별 잠금이나 UNIQUE 위반 처리로는 두 계정이 서로의 닉네임으로 맞바꿀 때 교착(503)이 날 수 있음. 닉네임 쓰기는 드물다.
+  - 답 작성: 계정 행 `FOR SHARE`(닉네임 바꾸기와 겹치면 기다림 → `author_nickname` 일관), 4~8단계 검사 뒤 시즌 advisory lock(`"RETA"`, 시즌 id 앞 4바이트) → 이미 답함 → 1000개 → `INSERT ... ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`(잠금 밖 쓰기와 겹쳐도 409).
+  - 트리: 볼 수 있는 계정이 아니면 답 행을 아예 읽지 않음. 볼 수 있으면 기존 `list_answers`(공개 전 본문 미조회) 재사용. 동점 순서는 PostgreSQL UUID 순서 = 소문자 문자열 순서.
+  - `users`에 CHECK `nickname_key IS NOT DISTINCT FROM translate(nickname, A-Z, a-z)` 추가(계약보다 엄격, 계약 위반 없음, 인수 테스트와 충돌 없음).
+  - 계약 모듈(`app.db.models`)의 새 상수는 밑줄 이름(`_ANSWER_PHASES`, `_ASCII_UPPER`).
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1839개 통과. 새·바뀐 인수 테스트 9개 파일(644개) 3회 반복 통과(동시성 포함). `git diff 9222921 -- server/tests/acceptance/` 비어 있음. mutmut(레포 설정 그대로, `only_mutate`의 `app/services/*`가 새 서비스 파일을 이미 포함): 뮤턴트 생성(12개 파일), stats, clean tests 통과. 새 파일 일부(닉네임·본문·UUID 정리, 기간·잠김 판단, 질문 파서) 표본 91개 모두 죽음. 전체 뮤테이션(새 파일 384개)은 돌리지 않음.
+- **남은 일**: qa-reviewer 검수. 새 파일 전체 mutmut(주간 CI). 처음 몇 개만 돌려 본 결과 이번에 건드리지 않은 `app.security.keys`, `claim_guest`에 생존 뮤턴트가 있었음(이번 범위 밖).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/answering.py`, `server/app/services/nicknames.py`, `server/app/api/answers.py`, `docs/architecture/contracts/answers.md`
+
 ## 2026-11-17 — #19 시즌 생성·초대 코드: QA 통과 (PM)
 
 - **한 일**: `/feature` 전 과정. 요구사항(`docs/product/requirements/season-create.md`, 대표 답변으로 확정) → 계약(`docs/architecture/contracts/seasons.md`, `server-foundation.md`에 `Season.invite_code`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 1428개. `features.json` `season-create` `passes: true`(API 기준, 초대 링크 웹 주소는 로드맵 6).
