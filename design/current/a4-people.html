@@ -92,6 +92,9 @@ button{font-family:inherit;cursor:pointer}
 .ycap{position:absolute;left:12px;top:10px;background:rgba(20,20,20,.84);color:#FFFFFF;border-radius:8px;padding:4px 9px;font:13px/1.4 var(--f-pixel)}
 .orns{position:absolute;inset:0}
 .dimall{position:absolute;inset:0;background:rgba(6,10,28,.45);pointer-events:none}
+/* 시즌 마당: 장면이 버튼 줄과 탭 사이 남는 높이를 다 가진다(빈칸 없음). 448px 이상이면 그림 7배 + 장식 60px */
+.yard.fill{flex:1 1 auto;min-height:384px}
+.axis.end{padding-bottom:14px}
 
 /* 얼굴 장식: 사람마다 하나, 답 개수와 상관없이 같은 크기 */
 .orn{position:absolute;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;border:2px solid #1B1530;padding:0;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 9%,transparent 10%),var(--oc);box-shadow:0 3px 0 #1B1530,inset -5px -6px 0 rgba(27,21,48,.16);display:grid;place-items:center;overflow:visible}
@@ -102,6 +105,8 @@ button{font-family:inherit;cursor:pointer}
 .orn.lit{box-shadow:0 3px 0 #1B1530,0 0 0 4px rgba(255,236,160,.35),0 0 18px 4px rgba(255,220,120,.35)}
 .orn.press{transform:scale(1.14);z-index:3;box-shadow:0 3px 0 #1B1530,0 0 0 5px #FFF1A8,0 0 24px 8px rgba(255,225,130,.6)}
 .orn.dim{filter:brightness(.55) saturate(.7)}
+.yard.big .orn{width:60px;height:60px;margin:-30px 0 0 -30px}
+.yard.big .orn svg{width:44px;height:44px}
 .orn.sm{width:26px;height:26px;margin:-13px 0 0 -13px;border-width:1.5px;box-shadow:0 2px 0 #1B1530}
 .orn.sm svg{width:20px;height:20px}
 .orn.sm::before{top:-6px;width:8px;height:5px;margin-left:-4px;border-width:1.5px}
@@ -262,28 +267,26 @@ button{font-family:inherit;cursor:pointer}
 
 <section class="shot">
 <h2>① 공개 전 · 3명 — 얼굴 장식을 누르는 중</h2>
-<p class="memo">사람마다 얼굴 장식 하나(52px). 누르고 있으면 이름표에 닉네임(털실)과 "12월 25일에 공개돼요"만 뜬다. 공개 전이라 떼도 아무것도 열리지 않는다. 내 장식에 "나".</p>
+<p class="memo">사람마다 얼굴 장식 하나(60px, 장면이 버튼 줄 위까지 다 차서 그림이 7배). 누르고 있으면 이름표에 닉네임(털실)과 "12월 25일에 공개돼요"만 뜬다. 공개 전이라 떼도 아무것도 열리지 않는다. 내 장식에 "나".</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-set="p3" data-press="털실" data-pre="1" role="img" aria-label="눈 마당의 트리에 세 사람의 얼굴 장식이 걸려 있다. 공개 전이라 답 내용은 보이지 않는다"></div>
+ <div class="yard fill" data-yard data-set="p3" data-press="털실" data-pre="1" role="img" aria-label="눈 마당의 트리에 세 사람의 얼굴 장식이 걸려 있다. 공개 전이라 답 내용은 보이지 않는다"></div>
  <p class="info"><span class="seg-chip c-next">12.25</span><span>12월 25일에 공개돼요 · <b>3명</b>이 함께해요</span></p>
- <div class="axis"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
- <span class="grow"></span>
+ <div class="axis end"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
  <nav class="tabs" data-tabs="시즌"></nav>
 </div>
 </section>
 
 <section class="shot">
 <h2>② 공개 전 · 10명</h2>
-<p class="memo">10명이 와도 장식은 10개. 크기는 그대로 52px, 자리는 들어온 순서대로 미리 섞어 둔 자리표를 채운다(꼭대기가 1등처럼 보이지 않게 별 바로 아래부터 채우지 않음). 15명까지 이 크기.</p>
+<p class="memo">10명이 와도 장식은 10개. 크기는 그대로 60px, 자리는 들어온 순서대로 미리 섞어 둔 자리표를 채운다(꼭대기가 1등처럼 보이지 않게 별 바로 아래부터 채우지 않음). 15명까지 이 크기.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-set="p10" data-pre="1" role="img" aria-label="눈 마당의 트리에 열 사람의 얼굴 장식이 걸려 있다. 공개 전이라 답 내용은 보이지 않는다"></div>
+ <div class="yard fill" data-yard data-set="p10" data-pre="1" role="img" aria-label="눈 마당의 트리에 열 사람의 얼굴 장식이 걸려 있다. 공개 전이라 답 내용은 보이지 않는다"></div>
  <p class="info"><span class="seg-chip c-next">12.25</span><span>12월 25일에 공개돼요 · <b>10명</b>이 함께해요</span></p>
- <div class="axis"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
- <span class="grow"></span>
+ <div class="axis end"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
  <nav class="tabs" data-tabs="시즌"></nav>
 </div>
 </section>
@@ -294,11 +297,10 @@ button{font-family:inherit;cursor:pointer}
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-set="p30" data-pre="1" role="img" aria-label="눈 마당의 트리에 서른 사람의 작은 얼굴 장식이 촘촘히 걸려 있다"></div>
+ <div class="yard fill" data-yard data-set="p30" data-pre="1" role="img" aria-label="눈 마당의 트리에 서른 사람의 작은 얼굴 장식이 촘촘히 걸려 있다"></div>
  <p class="info"><span class="seg-chip c-next">12.25</span><span>12월 25일에 공개돼요 · <b>30명</b>이 함께해요</span></p>
  <div class="axis"><span class="label">사람별로 읽기</span><button class="pbtn" type="button"><span class="stack" data-stack="귤껍질,눈오리,몽글"></span><span class="t">함께한 사람<small>가나다순으로 찾아요</small></span><span class="chev" aria-hidden="true">›</span></button></div>
- <div class="axis"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
- <span class="grow"></span>
+ <div class="axis end"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
  <nav class="tabs" data-tabs="시즌"></nav>
 </div>
 </section>
@@ -314,10 +316,9 @@ button{font-family:inherit;cursor:pointer}
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-set="p10" data-open="1" data-press="눈오리" role="img" aria-label="불이 켜진 트리에 열 사람의 얼굴 장식. 눈오리의 장식을 누르고 있다"></div>
+ <div class="yard fill" data-yard data-set="p10" data-open="1" data-press="눈오리" role="img" aria-label="불이 켜진 트리에 열 사람의 얼굴 장식. 눈오리의 장식을 누르고 있다"></div>
  <p class="info"><span class="seg-chip" style="background:#F7B6C8">공개</span><span>12월 25일에 공개됐어요 · <b>10명</b></span></p>
- <div class="axis"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
- <span class="grow"></span>
+ <div class="axis end"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
  <nav class="tabs" data-tabs="시즌"></nav>
 </div>
 </section>
@@ -435,10 +436,9 @@ button{font-family:inherit;cursor:pointer}
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-set="p10" data-open="1" data-lit="1" role="img" aria-label="불이 켜진 트리에 열 사람의 얼굴 장식"></div>
+ <div class="yard fill" data-yard data-set="p10" data-open="1" data-lit="1" role="img" aria-label="불이 켜진 트리에 열 사람의 얼굴 장식"></div>
  <div style="padding:14px var(--pad) 0;flex:none"><div class="bubble" style="--tail:186px"><b>얼굴을 누르면 그 사람 답</b>을 넘겨 봐요.<div class="row2"><span>질문별로는 아래 버튼으로</span><button class="sbtn" type="button">알겠어요</button></div></div></div>
- <div class="axis"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
- <span class="grow"></span>
+ <div class="axis end"><span class="label">질문별로 읽기</span><div class="zrow" data-zrow></div></div>
  <nav class="tabs" data-tabs="시즌"></nav>
 </div>
 </section>
@@ -579,8 +579,11 @@ document.querySelectorAll("[data-plist]").forEach(function(n){var last="",html="
   html+='<button class="prow'+(p==="눈오리"?' pressed':'')+'" type="button" role="listitem" aria-label="'+p+(p===ME?", 나":"")+'의 답 넘겨 보기"><span class="avatar" data-avl="'+p+'"></span><span class="nm">'+p+(p===ME?'<span class="own">나</span>':'')+'</span><span class="chev" aria-hidden="true">›</span></button>';});
  n.innerHTML=html;n.querySelectorAll("[data-avl]").forEach(function(a){a.appendChild(avSVG(a.dataset.avl));});});
 
-/* ===== 시즌 마당 (a4-season 그림, 캔버스 130×96을 S배로) ===== */
+/* ===== 시즌 마당 (a4-season 그림, 캔버스 130×96을 S배로) =====
+   S·LEFT·TOP은 장면마다 yard()가 실제 높이로 다시 정한다. 높이 448px(=64×7) 이상이면 7배, 아니면 6배.
+   보이는 맨 위 줄 v0: 기본 14(별 위 여백), 장면이 길면 아래(받침·선물)부터 더 보여 주고 10보다 위로는 올리지 않는다 */
 var S=6,LEFT=195-65.5*S,TOP=-14*S,YH=384;
+function fitYard(h){S=h>=64*7?7:6;var vis=h/S,v0=Math.min(14,Math.max(10,86-vis));LEFT=Math.round(195-65.5*S);TOP=Math.round(-v0*S);}
 function px(u){return Math.round(LEFT+(u+.5)*S);} function py(v){return Math.round(TOP+(v+.5)*S);}
 var TIERS=[[22,12,1,9],[31,14,4,14],[42,16,6,19],[55,20,8,25]];
 function hwAt(v){var m=-1;TIERS.forEach(function(t){if(v>=t[0]&&v<t[0]+t[1]){var hw=t[2]+(t[3]-t[2])*(v-t[0])/(t[1]-1);if(hw>m)m=hw;}});return m;}
@@ -595,7 +598,8 @@ function smallSeats(n){var out=[],row=0;for(var v=28;v<=72;v+=4.4,row++){var hw=
  return out.slice(0,n);}
 
 function yard(box){
- box.style.height=YH+"px";
+ if(!box.classList.contains("fill"))box.style.height=YH+"px";
+ fitYard(box.clientHeight||YH);
  var cv=document.createElement("canvas"),W=130,H=96;cv.width=W;cv.height=H;
  cv.style.left=LEFT+"px";cv.style.top=TOP+"px";cv.style.width=(W*S)+"px";cv.style.height=(H*S)+"px";
  box.appendChild(cv);var sn=document.createElement("div");sn.className="snowfx";box.appendChild(sn);
@@ -650,6 +654,7 @@ function yard(box){
 
  /* 얼굴 장식 */
  var set=SETS[box.dataset.set]||[],small=set.length>15,press=box.dataset.press,pre=!!box.dataset.pre;
+ if(S>6&&!small)box.classList.add("big");
  var wrap=document.createElement("div");wrap.className="orns";
  if(small){wrap.setAttribute("aria-hidden","true");}else{wrap.setAttribute("role","group");wrap.setAttribute("aria-label","함께한 사람 얼굴 장식, 가나다순으로 읽음");}
  if(box.getAttribute("aria-hidden")==="true")wrap.setAttribute("aria-hidden","true");
@@ -671,7 +676,7 @@ function yard(box){
   var X=px(it.s[0]),Y=py(it.s[1]);
   var t=document.createElement("div");t.className="ntag";t.setAttribute("role","status");
   t.innerHTML=press+'<small>'+(pre?"12월 25일에 공개돼요":"떼면 "+press+"님 답을 넘겨 봐요")+'</small>';
-  var tl=Math.max(10,Math.min(390-10-200,X-30));t.style.left=tl+"px";t.style.top=(Y-100)+"px";t.style.setProperty("--tx",(X-tl-6)+"px");
+  var tl=Math.max(10,Math.min(390-10-200,X-30));t.style.left=tl+"px";t.style.top=(Y-(S>6?108:100))+"px";t.style.setProperty("--tx",(X-tl-6)+"px");
   box.appendChild(t);
   var f=document.createElement("div");f.className="finger";f.style.left=(X+6)+"px";f.style.top=(Y+8)+"px";box.appendChild(f);}
 }
