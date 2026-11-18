@@ -29,7 +29,7 @@
 
 - `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
 - `User.nickname_key: str | None` — UNIQUE. `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
-- 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르면 업그레이드가 실패한다(지금 운영 데이터 없음). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
+- 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 금지 글자가 있거나, 키가 빈 문자열이면 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스). 한 계정은 질문 하나에 답 하나.
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
@@ -49,6 +49,7 @@
   - 일반 범주 `Cc`(제어 문자: 탭, 줄바꿈 포함), `Cf`(서식 문자: 폭 0 공백 U+200B, 양방향 제어 U+202A–U+202E·U+2066–U+2069 등), `Co`(사용자 정의 영역), `Zl`, `Zp`. 단 U+200D(ZWJ, 이모지 조합에 쓰임)는 허용한다.
   - 한글 채움 문자 U+115F, U+1160, U+3164, U+FFA0(화면에 비어 보인다).
 - 길이: 정리한 값이 1–20자(코드 포인트). 빈 값은 `400 invalid_nickname`.
+- 비교 키가 빈 문자열이면(예: U+200D만) `400 invalid_nickname`. 보이는 글자가 없는 닉네임을 막는다.
 - 비교 키 `nickname_key_of(nickname)`: 정리한 값에 파이썬 `str.lower()`를 적용하고 U+200D를 모두 지운 값. 다른 계정의 키와 같으면 겹침이다.
 - 결과 예: `Gini` = `gini` = `GINI` = `Ｇｉｎｉ`(겹침). `Ä` = `ä`(겹침). `Gini` + U+200B, `Gi` + U+202E + `ni`, U+3164만 → `400`. `Gini` + U+200D → 저장은 되지만 키가 `gini`라 `Gini`와 겹친다. `지 니`와 `지니`는 다른 닉네임이다(띄어쓰기는 비교에서 빼지 않는다, RFC 8266과 같음). 탭이 든 `지\t니` → `400`.
 - 닮은 글자(러시아 문자 `а`와 영문 `a` 등, Unicode UTS #39)는 이 계약에서 같게 보지 않는다(로드맵에 후속).
