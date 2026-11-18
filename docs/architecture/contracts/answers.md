@@ -38,6 +38,7 @@
 ## 공통
 
 - 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다.
+- 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다 먼저다. 순서: 준비 안 됨 `503` → 헤더 없음·형식 틀림 `401` → naive `clock` `503` → 세션 조회(DB) 실패는 `503`, 모르는·만료된 토큰은 `401` → 그 뒤 엔드포인트별 검사. 따라서 형식이 맞는 토큰이 있으면 형식이 틀린 초대 코드나 UUID가 아닌 `answer_id`도 naive `clock`이면 `503`, 세션 조회 중 DB 오류면 `503`이다. "DB를 거치지 않고 `404`"는 초대 코드로 시즌을 찾는 SELECT를 하지 않는다는 뜻이다.
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
 - 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_required`, `invalid_question`, `invalid_answer_body`, `question_closed`, `question_not_open`, `not_participant`, `already_answered`, `season_full`, `answer_locked`, `unauthorized`, `not_found`, `unavailable`.
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
@@ -74,6 +75,7 @@
 - 다른 계정의 `nickname_key`와 같으면 `409 nickname_taken`. 바뀌는 것은 없다. 보는 계정 자신의 지금 값과 키가 같으면(예: `gini` → `Gini`) 겹침이 아니다.
 - 성공: `200 {"nickname": str}`. `User.nickname`, `User.nickname_key`, 그 계정의 모든 답의 `author_nickname`을 한 트랜잭션으로 바꾼다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 동시성: 서로 다른 계정이 같은 키의 닉네임을 동시에 요청하면 정확히 하나만 `200`이고 나머지는 `409 nickname_taken`이다(`503`이 아니다).
+- 동시성: 같은 계정이 서로 다른 닉네임으로 동시에 여러 번 요청하면 응답은 `200` 또는 `409`뿐이다(`503`이 아니다). 끝난 뒤 그 계정의 `nickname`은 `200`을 받은 값 중 하나이고, 그 계정의 모든 답의 `author_nickname`이 그 값과 같다.
 
 ### `GET /invites/{code}/tree`
 
