@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-18 — #32 QA 1차 반려 반영 (backend-dev, 브랜치 `feat/32-nickname-precis`)
+
+- **한 일**: 계약 f54ffe5·358ae7d 구현(인수 테스트 723667b·4879431). `server/app/services/nicknames.py`: 금지 글자에 Default_Ignorable 고정 목록(`DEFAULT_IGNORABLE_RANGES`)·noncharacter·`Cn`·U+2800 추가(`is_forbidden_nickname_char`), 보이는 글자 1개 이상(`has_visible_char`), 키에서 U+200D·U+FE0E·U+FE0F 제거(`KEY_REMOVED`). 이유 코드에 `no_visible_char` 추가. `server/migrations/versions/0006_nickname_rfc8266_keys.py`: 규칙 고정 사본(`_clean`, `_forbidden`, `_key`, `_problem`), 앱 import 없음, NULL 짝 CHECK `ck_users_nickname_key_pair` 추가(downgrade에서 제거). `app/db/models.py`에 같은 CHECK. 단위 테스트 `server/tests/unit/test_answering_internals.py`: 고정 사본 = 서비스(글자 판정은 모든 코드 포인트 0–0x10FFFF, 정리·키·판정은 표본), 0006을 새 프로세스에서 불러도 `app.*` 모듈 없음, 21자·20자+ZWJ 행의 `length` 실패(0005 CHECK 때문에 인수 테스트로 못 넣는 경우), `unicodedata.unidata_version == "15.0.0"`. `overview.md`, `server/README.md` 갱신.
+- **결정과 이유**
+  - 0006 규칙 사본은 서비스와 상수까지 따로 둔다(계약: 앱 코드 import 금지). 둘이 어긋나면 단위 테스트가 잡는다. 나중에 규칙이 바뀌면 그 테스트는 "0006 사본 = 그때의 규칙"이 아니게 되므로 테스트를 옛 규칙 고정 비교로 바꾸고 새 리비전을 만든다.
+  - 이유 판정 순서: `not_cleaned` → `length` → `forbidden_char` → `no_visible_char` → `empty_key`. 키에서 지우는 글자만 있는 값은 `no_visible_char`로 먼저 걸린다(둘 다 400).
+  - 겹침은 DB 쓰기 전에 파이썬에서 찾는다. UNIQUE 위반 메시지가 키 값을 담기 때문(실패 출력에 글자 없음).
+  - 유니코드 버전 의존(`Cn`·NFKC·`lower()`)은 `.python-version` 3.12로 고정하고, 단위 테스트가 15.0.0을 확인해 파이썬을 올릴 때 알려준다.
+- **결과**: 아래 완료 조건 보고 참고(ruff·format·`mypy`·`mypy . --exclude mutants`, 마이그레이션 왕복·`alembic check`, pytest 전체 2274개, 닉네임 인수 테스트 3회, `git diff 4879431 -- server/tests/acceptance/` 비어 있음, mutmut 생성·stats).
+- **남은 일**: qa-reviewer 2차 검수. `nicknames.py` 뮤턴트 전체 실행.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/nicknames.py`, `server/migrations/versions/0006_nickname_rfc8266_keys.py`
+
 ## 2026-11-18 — #32 QA 1차 반려 (PM 기록)
 
 - **반려 R1(중간)**: 금지 목록이 일반 범주(Cc/Cf/Co/Zl/Zp)만이라 Default_Ignorable(Mn인 U+034F, U+FE00 등), noncharacter, 미할당 글자로 `Gini` 흉내가 됐다. U+2800·결합 부호만으로도 닉네임이 됐다.
@@ -15,13 +28,13 @@
 - **한 일**: 계약 `contracts/answers.md` "닉네임 규칙"(b294d39, 172ed5c) 구현. `server/app/services/nicknames.py`에 `clean_nickname`(NFKC → `Zs`를 U+0020 → 앞뒤 U+0020 제거 → 연속 공백 하나), `has_forbidden_nickname_chars`(`Cc`·`Cf`(U+200D 제외)·`Co`·`Cs`·`Zl`·`Zp`·한글 채움 4자), `nickname_key_of`(`str.lower()`에서 U+200D 제거), `nickname_problem`(길이·금지 글자·빈 키), `parse_nickname`이 이들을 씀. 마이그레이션 `server/migrations/versions/0006_nickname_rfc8266_keys.py`. 모델에서 키 CHECK 삭제. 단위 테스트 `server/tests/unit/test_answering_internals.py` 갱신. `overview.md`, `server/README.md` 갱신.
 - **결정과 이유**
   - 0005의 계약 밖 CHECK `ck_users_nickname_key_matches`를 0006 upgrade에서 지우고 downgrade에서 되살림. 새 키는 파이썬 `str.lower()`라 PG `lower()`(정렬 규칙·버전 의존)로 CHECK를 두지 않음.
-  - 0006은 키를 `app.services.nicknames` 함수로 계산(서비스와 같은 함수, PM 지시). 대가: 나중에 이 함수가 바뀌면 0006 동작도 바뀜. 규칙을 다시 바꿀 때는 새 리비전이 옛 규칙을 고정해 가져야 함.
+  - (QA 1차 뒤 바뀜, 위 노트) 0006은 처음엔 `app.services.nicknames` 함수를 import했다.
   - 0006 실패는 행을 모두 검사한 뒤 RuntimeError 하나(계정 id와 이유 `not_cleaned`/`length`/`forbidden_char`/`empty_key`/`key_collides_with`만, 닉네임 글자는 넣지 않음). 마이그레이션 전체가 한 트랜잭션이라 CHECK 삭제까지 되돌려짐. 오프라인(`--sql`) 모드는 거부.
   - 키를 다시 쓸 때 UNIQUE가 잠깐 겹치지 않게 대상 행 키를 먼저 NULL로 둔 뒤 채움(upgrade·downgrade 모두).
   - 금지 글자 검사는 정리한 값에만(계약대로). 답 작성의 계정 행 `FOR SHARE`는 그대로.
-- **결과**: ruff check/format 통과. mypy는 인수 테스트 한 곳 때문에 실패(아래 막힌 것). 마이그레이션 왕복·`alembic check` 통과. pytest 전체 2115개 통과. 닉네임 인수 테스트 4개 파일(331개) 3회 반복 통과. `git diff bcd1fea -- server/tests/acceptance/` 비어 있음. mutmut(레포 설정 그대로): 생성·stats·clean tests·forced fail 통과, 표본 `x_nickname_key_of__mutmut_1` 죽음. `nicknames.py` 뮤턴트 전체 실행은 환경 재시작으로 끊겨 못 함.
+- **결과**: ruff check/format 통과. mypy는 그때 인수 테스트 한 곳 때문에 실패(79eb5bd로 해결). 마이그레이션 왕복·`alembic check` 통과. pytest 전체 2115개 통과. 닉네임 인수 테스트 4개 파일(331개) 3회 반복 통과. `git diff bcd1fea -- server/tests/acceptance/` 비어 있음. mutmut(레포 설정 그대로): 생성·stats·clean tests·forced fail 통과, 표본 `x_nickname_key_of__mutmut_1` 죽음. `nicknames.py` 뮤턴트 전체 실행은 환경 재시작으로 끊겨 못 함.
 - **남은 일**: qa-reviewer 검수. `app/services/nicknames.py` 뮤턴트 전체 실행(주간 CI 또는 QA).
-- **막힌 것**: `uv run mypy`가 `server/tests/acceptance/test_nickname_migration.py:248`(`rows: list[tuple[str, str]]`를 `seed_users`의 `list[tuple[str | None, str | None]]`에 넘김, list 불변성) 한 줄로 실패. 인수 테스트라 고치지 않음. test-designer가 `seed_users` 인자를 `Sequence[...]`로 바꾸거나 매개변수 타입을 맞추면 됨.
+- **막힌 것**: (해결됨) 인수 테스트 `test_nickname_migration.py`의 mypy 오류 한 줄은 test-designer가 79eb5bd에서 고침.
 - **다음 시작점**: `server/app/services/nicknames.py`, `server/migrations/versions/0006_nickname_rfc8266_keys.py`
 
 ## 2026-11-18 — #28 답 작성·트리 조회 + #18 공개 뒤 질문: QA 통과 (PM)
