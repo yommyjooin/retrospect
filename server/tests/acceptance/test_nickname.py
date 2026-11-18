@@ -3,10 +3,11 @@
 
 - 로그인 필요. 401 + `WWW-Authenticate: Bearer`.
 - PUT 검사 순서: ① 본문 JSON 객체 → `400 invalid_body` ② `nickname`.
-- `nickname`: 문자열. NFC 정규화 → 앞뒤 공백 제거 → 1~20자, 금지 글자(U+0000, 짝 없는 서로게이트)
-  없음. 아니면 `400 invalid_nickname`. 저장·응답은 그 값.
-- 다른 계정의 `nickname_key`(ASCII `A`~`Z`만 소문자로 바꾼 값)와 같으면 `409 nickname_taken`.
-  자기 지금 값과 키가 같으면 겹침이 아니다.
+- `nickname`: 문자열. "닉네임 규칙"(NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을
+  하나로)으로 정리한 값이 1~20자이고 금지 글자가 없어야 한다. 아니면 `400 invalid_nickname`.
+  저장·응답은 정리한 값. (규칙 자체의 예시·범주는 `test_nickname_rules.py`)
+- 다른 계정의 `nickname_key`(`nickname_key_of`: 정리 값의 `str.lower()`에서 U+200D를 지운 값)와
+  같으면 `409 nickname_taken`. 자기 지금 값과 키가 같으면 겹침이 아니다.
 - 성공하면 `nickname`, `nickname_key`, 그 계정의 모든 답 `author_nickname`이 한 트랜잭션으로 바뀐다.
   실패한 요청은 아무것도 바꾸지 않는다.
 - 동시에 같은 키를 요청하면 정확히 하나만 200, 나머지 409(503이 아니다).
@@ -39,18 +40,21 @@ from tests.acceptance.support_answers import (
     AnswerApi,
     AnswerAppFactory,
     Person,
-    ascii_lower,
     assert_error,
     assert_unauthorized,
+    fetch_rows,
     json_bytes,
-    nfc_strip,
+    nickname_key_of,
+    nickname_precis,
+    nickname_result,
 )
 
-COMBINING_ACUTE = "́"
+COMBINING_ACUTE = "\u0301"
 JINI_NFC = "지니"
 JINI_NFD = unicodedata.normalize("NFD", JINI_NFC)
-KELVIN = "\u212a"  # KELVIN SIGN: NFC로 정규화하면 ASCII "K"(U+004B)가 된다
-FULLWIDTH_GINI = "\uff27\uff29\uff2e\uff29"  # 전각 GINI
+KELVIN = "\u212a"  # KELVIN SIGN: NFKC로 정규화하면 ASCII "K"(U+004B)가 된다
+FULLWIDTH_GINI = "\uff27\uff29\uff2e\uff29"  # 전각 GINI -> NFKC "GINI"
+ZWJ = "\u200d"
 
 
 def put_ok(api: AnswerApi, p: Person, nickname: str) -> str:
@@ -227,25 +231,26 @@ def test_other_keys_in_the_body_are_ignored(aapi: AnswerApi) -> None:
         pytest.param("가", id="1-char"),
         pytest.param("가" * 20, id="20-chars"),
         pytest.param("a" * 20, id="20-ascii"),
-        pytest.param("  " + "가" * 20 + "\n\t", id="20-after-strip"),
-        pytest.param("　지니　", id="ideographic-space-stripped"),
+        pytest.param("  " + "가" * 20 + "   ", id="20-after-strip"),
+        pytest.param("\u3000지니\u3000", id="ideographic-space-stripped"),
         pytest.param(unicodedata.normalize("NFD", "가" * 20), id="40-nfd-code-points-are-20-nfc"),
         pytest.param(("e" + COMBINING_ACUTE) * 20, id="decomposed-e-acute-x20"),
         pytest.param("지 니", id="inner-space-kept"),
         pytest.param("🎄트리", id="emoji"),
     ],
 )
-def test_a_nickname_that_is_1_to_20_characters_after_nfc_and_strip_is_saved_as_that_value(
+def test_a_nickname_that_is_1_to_20_characters_after_cleaning_is_saved_as_the_cleaned_value(
     aapi: AnswerApi, value: str
 ) -> None:
     p = aapi.person()
-    expected = nfc_strip(value)
+    expected = nickname_precis(value)
+    assert nickname_result(value) == expected
     assert 1 <= len(expected) <= 20
     assert put_ok(aapi, p, value) == expected
     assert get_value(aapi, p) == expected
 
 
-async def test_an_nfd_nickname_is_stored_as_nfc(aapi: AnswerApi, auth_db: Any) -> None:
+async def test_an_nfd_nickname_is_stored_as_nfkc(aapi: AnswerApi, auth_db: Any) -> None:
     p = aapi.person()
     assert JINI_NFD != JINI_NFC
     assert put_ok(aapi, p, JINI_NFD) == JINI_NFC
@@ -266,13 +271,17 @@ MISSING = object()
         pytest.param({"nickname": "지니"}, id="object"),
         pytest.param("", id="empty"),
         pytest.param("   ", id="spaces-only"),
-        pytest.param("\t\n　", id="unicode-whitespace-only"),
+        pytest.param("\t\n\u3000", id="unicode-whitespace-only"),
         pytest.param("가" * 21, id="21-chars"),
         pytest.param(" " + "가" * 21 + " ", id="21-after-strip"),
         pytest.param(unicodedata.normalize("NFD", "가" * 21), id="21-nfc-chars-sent-as-nfd"),
         pytest.param("a" * 21, id="21-ascii"),
         pytest.param("지\x00니", id="nul-inside"),
         pytest.param("\x00", id="nul-only"),
+        # 계약 b294d39: 정리 ③은 U+0020만 지운다. 탭·줄바꿈(Cc)은 지워지지 않고 금지 글자다.
+        pytest.param("  " + "가" * 20 + "\n\t", id="20-chars-with-trailing-newline-and-tab"),
+        pytest.param("\t지니", id="leading-tab"),
+        pytest.param("지니\n", id="trailing-newline"),
     ],
 )
 async def test_an_invalid_nickname_is_400_invalid_nickname_and_changes_nothing(
@@ -307,29 +316,33 @@ def test_a_paired_surrogate_escape_is_a_normal_character(aapi: AnswerApi) -> Non
 
 
 @pytest.mark.parametrize(
-    ("value", "key"),
+    ("value", "saved", "key"),
     [
-        ("Gini", "gini"),
-        ("GINI", "gini"),
-        ("gini", "gini"),
-        ("지니", "지니"),
-        ("Ärger", "Ärger"),
-        ("ÉCOLE", "École"),
-        ("STRASSE", "strasse"),
-        ("Straße", "straße"),
-        (KELVIN, "k"),  # NFC가 먼저: KELVIN SIGN -> "K" -> 키 "k"
-        (FULLWIDTH_GINI, FULLWIDTH_GINI),  # 전각 문자
-        ("A-Z_0", "a-z_0"),
+        ("Gini", "Gini", "gini"),
+        ("GINI", "GINI", "gini"),
+        ("gini", "gini", "gini"),
+        ("지니", "지니", "지니"),
+        ("Ärger", "Ärger", "ärger"),
+        ("ÉCOLE", "ÉCOLE", "école"),
+        ("STRASSE", "STRASSE", "strasse"),
+        ("Straße", "Straße", "straße"),  # str.lower()는 ß를 ss로 바꾸지 않는다
+        (KELVIN, "K", "k"),  # NFKC가 먼저: KELVIN SIGN -> "K" -> 키 "k"
+        (FULLWIDTH_GINI, "GINI", "gini"),  # 전각 -> NFKC 반각
+        ("\u01c4", "D\u017d", "d\u017e"),  # Ǆ -> NFKC "DŽ" -> 키 "dž"
+        ("İ", "İ", "i\u0307"),  # str.lower()는 길이가 늘 수 있다
+        ("ΣΑΣ", "ΣΑΣ", "σας"),
+        ("Gini" + ZWJ, "Gini" + ZWJ, "gini"),  # U+200D는 저장되지만 키에서 지운다
+        ("A-Z_0", "A-Z_0", "a-z_0"),
     ],
 )
-async def test_nickname_key_lowercases_only_ascii_a_to_z(
-    aapi: AnswerApi, auth_db: Any, value: str, key: str
+async def test_nickname_key_is_the_lowercase_of_the_cleaned_value_without_zwj(
+    aapi: AnswerApi, auth_db: Any, value: str, saved: str, key: str
 ) -> None:
     p = aapi.person()
-    saved = put_ok(aapi, p, value)
-    assert saved == nfc_strip(value)
+    assert nickname_result(value) == saved
+    assert nickname_key_of(saved) == key
+    assert put_ok(aapi, p, value) == saved
     assert await stored_user(auth_db, p.user_id) == (saved, key)
-    assert ascii_lower(saved) == key
 
 
 async def test_nickname_and_nickname_key_change_together(aapi: AnswerApi, auth_db: Any) -> None:
@@ -354,8 +367,17 @@ async def test_nickname_and_nickname_key_change_together(aapi: AnswerApi, auth_d
         pytest.param(JINI_NFD, JINI_NFC, id="nfd-then-nfc"),
         pytest.param("gini", "  gini  ", id="spaces-around"),
         pytest.param("Gini Tree", "gini tree", id="with-inner-space"),
-        pytest.param("k", KELVIN, id="kelvin-sign-is-K-after-nfc"),
+        pytest.param("k", KELVIN, id="kelvin-sign-is-K-after-nfkc"),
         pytest.param("e" + COMBINING_ACUTE, "\u00e9", id="decomposed-e-acute"),
+        # 계약 b294d39에서 겹치게 바뀐 것(이전에는 겹치지 않음)
+        pytest.param("Ä", "ä", id="non-ascii-case"),
+        pytest.param("ÉCOLE", "école", id="non-ascii-capital"),
+        pytest.param("gini", FULLWIDTH_GINI, id="fullwidth-is-halfwidth"),
+        pytest.param(FULLWIDTH_GINI, "gini", id="fullwidth-first"),
+        pytest.param("Gini", "Gini" + ZWJ, id="zwj-removed-from-key"),
+        pytest.param("Gini" + ZWJ, "gini", id="zwj-first"),
+        pytest.param("지 니", "지  니", id="double-space-collapses"),
+        pytest.param("지 니", "지\u3000니", id="ideographic-space-is-space"),
     ],
 )
 async def test_a_nickname_whose_key_another_account_has_is_409_and_changes_nothing(
@@ -384,22 +406,24 @@ def test_an_account_without_a_nickname_gets_409_for_a_taken_one_and_stays_null(
 @pytest.mark.parametrize(
     ("first", "second"),
     [
-        pytest.param("Ä", "ä", id="non-ascii-case"),
-        pytest.param("ÉCOLE", "école", id="non-ascii-capital"),
-        pytest.param("STRASSE", "straße", id="sharp-s-not-folded"),
-        pytest.param("gini", FULLWIDTH_GINI, id="fullwidth-is-different"),
+        pytest.param("STRASSE", "straße", id="lower-does-not-fold-sharp-s"),
         pytest.param("gini", "gini2", id="different"),
         pytest.param("지니", "지 니", id="inner-space-differs"),
+        pytest.param("gini", "gi ni", id="ascii-inner-space-differs"),
         pytest.param("é", "e", id="accent-differs"),
+        # 닮은 글자(UTS #39)는 같게 보지 않는다
+        pytest.param("gini", "g\u0456ni", id="cyrillic-i-is-not-latin-i"),
+        pytest.param("anna", "\u0430nna", id="cyrillic-a-is-not-latin-a"),
     ],
 )
-def test_nicknames_that_differ_beyond_ascii_case_do_not_collide(
+def test_nicknames_whose_keys_differ_do_not_collide(
     aapi: AnswerApi, first: str, second: str
 ) -> None:
+    assert nickname_key_of(nickname_precis(first)) != nickname_key_of(nickname_precis(second))
     a = aapi.person()
     b = aapi.person()
     put_ok(aapi, a, first)
-    assert put_ok(aapi, b, second) == second
+    assert put_ok(aapi, b, second) == nickname_precis(second)
 
 
 @pytest.mark.parametrize(
@@ -409,6 +433,9 @@ def test_nicknames_that_differ_beyond_ascii_case_do_not_collide(
         pytest.param("Gini", "Gini", id="same-value"),
         pytest.param("GINI", "gini", id="to-lower"),
         pytest.param(JINI_NFC, JINI_NFD, id="same-as-nfd"),
+        pytest.param("gini", FULLWIDTH_GINI, id="to-fullwidth"),
+        pytest.param("Gini", "Gini" + ZWJ, id="add-zwj"),
+        pytest.param("지 니", "  지\u3000\u3000니 ", id="same-after-cleaning"),
     ],
 )
 async def test_changing_to_a_value_with_my_own_key_is_not_a_collision(
@@ -417,8 +444,8 @@ async def test_changing_to_a_value_with_my_own_key_is_not_a_collision(
     p = aapi.person()
     put_ok(aapi, p, first)
     saved = put_ok(aapi, p, second)
-    assert saved == nfc_strip(second)
-    assert await stored_user(auth_db, p.user_id) == (saved, ascii_lower(saved))
+    assert saved == nickname_precis(second)
+    assert await stored_user(auth_db, p.user_id) == (saved, nickname_key_of(saved))
 
 
 def test_a_nickname_given_up_by_one_account_can_be_taken_by_another(aapi: AnswerApi) -> None:
@@ -498,7 +525,7 @@ async def test_concurrent_requests_for_the_same_key_give_exactly_one_200_and_the
     aapi: AnswerApi, auth_db: Any
 ) -> None:
     people = [aapi.person() for _ in range(12)]
-    spellings = ["Gini", "gini", "GINI", "gInI", "GiNi", "giNI"] * 2
+    spellings = ["Gini", "gini", "GINI", FULLWIDTH_GINI, "Gini" + ZWJ, " gini\u3000"] * 2
     results = run_concurrently(
         [
             partial(aapi.put_nickname, p.token, {"nickname": v})
@@ -516,7 +543,7 @@ async def test_concurrent_requests_for_the_same_key_give_exactly_one_200_and_the
         ).all()
     assert [k[0] for k in keys] == ["gini"]
     winners = [p for p, r in zip(people, results, strict=True) if r.status_code == 200]
-    assert ascii_lower(get_value(aapi, winners[0]) or "") == "gini"
+    assert nickname_key_of(get_value(aapi, winners[0]) or "") == "gini"
 
 
 async def test_concurrent_different_nicknames_by_one_account_end_consistent(
@@ -547,7 +574,7 @@ async def test_concurrent_different_nicknames_by_one_account_end_consistent(
             assert r.json() == {"error": "nickname_taken"}
     nickname, key = await stored_user(auth_db, me.user_id)
     assert nickname in accepted
-    assert key == ascii_lower(nickname or "")
+    assert key == nickname_key_of(nickname or "")
     assert await stored_author_nicknames(auth_db, me.user_id) == [nickname] * 4
     assert get_value(aapi, me) == nickname
 
@@ -557,57 +584,150 @@ async def test_concurrent_different_nicknames_by_one_account_end_consistent(
 NICKNAME_TEXT = st.text(
     alphabet=st.one_of(
         st.characters(exclude_categories=["Cs"]),
-        st.sampled_from([" ", "\t", "\n", "　", "\x00", COMBINING_ACUTE, "가", "A", "z"]),
+        st.sampled_from(
+            [
+                " ",
+                "\t",
+                "\n",
+                "\u3000",
+                "\u00a0",
+                "\u1680",
+                "\u2003",
+                "\x00",
+                COMBINING_ACUTE,
+                "가",
+                "A",
+                "z",
+                "\uff27",
+                "\u200b",
+                ZWJ,
+                "\u202e",
+                "\u3164",
+                "\ue000",
+                "\u2028",
+                "\ufdfa",
+            ]
+        ),
     ),
     max_size=30,
 )
 
 
-def test_any_string_is_saved_as_its_nfc_stripped_form_or_rejected_with_400(
-    aapi: AnswerApi,
+def key_is_not_empty(value: str) -> bool:
+    """계약 모호점(보고함): U+200D만 남는 값은 키가 빈 문자열이 된다. 그 입력은 확인을 보류한다."""
+    result = nickname_result(value)
+    return result is None or nickname_key_of(result) != ""
+
+
+PROPERTY_SETTINGS = settings(
+    deadline=None,
+    suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+)
+
+
+def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_400(
+    aapi: AnswerApi, migrated: str
 ) -> None:
     p = aapi.person()
     put_ok(aapi, p, "시작")
     state = {"current": "시작"}
 
-    @given(value=st.one_of(NICKNAME_TEXT, st.sampled_from(["가" * 20, "가" * 21, " a "])))
-    @settings(
-        max_examples=120,
-        deadline=None,
-        suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+    @given(
+        value=st.one_of(
+            NICKNAME_TEXT,
+            st.sampled_from(["가" * 20, "가" * 21, " a ", "\ufdfa" + "ab", "\ufdfa" + "abc"]),
+        ).filter(key_is_not_empty)
     )
+    @settings(PROPERTY_SETTINGS, max_examples=150)
     def check(value: str) -> None:
-        expected = nfc_strip(value)
+        expected = nickname_result(value)
         r = aapi.put_nickname(p.token, {"nickname": value})
-        if 1 <= len(expected) <= 20 and "\x00" not in expected:
+        if expected is not None:
             assert r.status_code == 200, (value, r.text)
             assert r.json() == {"nickname": expected}
             state["current"] = expected
         else:
             assert_error(r, 400, "invalid_nickname")
         assert get_value(aapi, p) == state["current"]
+        rows = fetch_rows(
+            migrated,
+            f"SELECT nickname, nickname_key FROM {User.__table__.name} WHERE id = :id",  # noqa: S608
+            {"id": uuid.UUID(p.user_id)},
+        )
+        assert rows == [(state["current"], nickname_key_of(state["current"]))], value
 
     check()
 
 
-async def test_stored_nickname_key_is_always_the_ascii_lowercase_of_the_nickname(
-    aapi: AnswerApi, auth_db: Any
-) -> None:
+def test_sending_a_saved_nickname_again_saves_the_same_value(aapi: AnswerApi) -> None:
+    # 정리는 멱등이다: 저장 값을 다시 보내면 같은 값이 저장된다.
     p = aapi.person()
-    values = [
-        "AbC가",
-        "ÀBC",
-        "MiXeD Case",
-        "ZZZ",
-        "Ǆ",
-        "ΣΑΣ",
-        "İstanbul",
-        "ﬀ",
-        "\uff3a",
-        "@[`{",  # A-Z 바로 앞뒤 글자
-    ]
-    for v in values:
-        saved = put_ok(aapi, p, v)
-        nickname, key = await stored_user(auth_db, p.user_id)
-        assert nickname == saved == nfc_strip(v)
-        assert key == ascii_lower(saved), (v, key)
+
+    @given(value=NICKNAME_TEXT.filter(key_is_not_empty))
+    @settings(PROPERTY_SETTINGS, max_examples=120)
+    def check(value: str) -> None:
+        first = aapi.put_nickname(p.token, {"nickname": value})
+        if first.status_code != 200:
+            assert_error(first, 400, "invalid_nickname")
+            return
+        saved = first.json()["nickname"]
+        again = aapi.put_nickname(p.token, {"nickname": saved})
+        assert again.status_code == 200, (value, again.text)
+        assert again.json() == {"nickname": saved}
+
+    check()
+
+
+def key_preserving_variant(data: st.DataObject, base: str) -> str:
+    """대소문자, 전각, U+200D, Zs 공백, 앞뒤 공백을 섞은 변형. 기대값은 계약 함수로 계산한다."""
+    out: list[str] = []
+    for c in base:
+        if c.isascii() and c.isalpha() and data.draw(st.booleans()):
+            c = c.swapcase()
+        if "!" <= c <= "~" and data.draw(st.booleans()):
+            c = chr(ord(c) + 0xFEE0)  # 전각 ASCII
+        if c == " " and data.draw(st.booleans()):
+            c = data.draw(st.sampled_from(["  ", "\u3000", "\u00a0", "\u2003 "]))
+        out.append(c)
+        if data.draw(st.booleans()):
+            out.append(ZWJ)
+    pad = st.sampled_from(["", " ", "\u3000", "\u00a0\u00a0"])
+    return data.draw(pad) + "".join(out) + data.draw(pad)
+
+
+BASE_NICK = st.text(
+    alphabet=st.sampled_from(list("abcXYZ09-_ 가나")), min_size=1, max_size=10
+).filter(lambda v: nickname_result(v) is not None)
+
+
+def test_a_value_with_another_accounts_key_is_409_and_any_other_key_is_saved(
+    aapi: AnswerApi,
+) -> None:
+    a = aapi.person()
+    b = aapi.person()
+    counter = {"n": 0}
+
+    @given(data=st.data())
+    @settings(PROPERTY_SETTINGS, max_examples=80)
+    def check(data: st.DataObject) -> None:
+        counter["n"] += 1
+        n = counter["n"]
+        base = data.draw(BASE_NICK)
+        other = (
+            key_preserving_variant(data, base) if data.draw(st.booleans()) else data.draw(BASE_NICK)
+        )
+        saved_a = put_ok(aapi, a, base)
+        expected_b = nickname_result(other)
+        r = aapi.put_nickname(b.token, {"nickname": other})
+        if expected_b is None:
+            assert_error(r, 400, "invalid_nickname")
+        elif nickname_key_of(expected_b) == nickname_key_of(saved_a):
+            assert_error(r, 409, "nickname_taken")
+        else:
+            assert r.status_code == 200, (base, other, r.text)
+            assert r.json() == {"nickname": expected_b}
+        # 다음 예시를 위해 두 계정을 겹치지 않는 값으로 돌려 둔다.
+        put_ok(aapi, a, f"초기화A{n}")
+        put_ok(aapi, b, f"초기화B{n}")
+
+    check()

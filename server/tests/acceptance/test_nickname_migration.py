@@ -1,0 +1,336 @@
+"""계약: `docs/architecture/contracts/answers.md` "데이터" 마이그레이션 `0006` (b294d39).
+
+- 이미 있는 행의 `nickname_key`를 새 규칙(`nickname_key_of`)으로 다시 계산한다.
+- 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 정리 결과와 다르면 업그레이드가 실패한다.
+- `downgrade`는 0005 규칙(ASCII `A`-`Z`만 소문자)으로 키를 되돌린다.
+- `nickname`이 `NULL`이면 `nickname_key`도 `NULL`.
+"""
+
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import uuid
+from datetime import datetime
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+
+# isort: split
+from app.db.models import Answer, Question, Season, User
+from app.db.session import create_engine
+
+# isort: split
+from tests.acceptance.support import (
+    SERVER_DIR,
+    UTC,
+    random_invite_code,
+    run_alembic,
+    truncate_public_tables,
+)
+from tests.acceptance.support_answers import (
+    AnswerAppFactory,
+    ascii_lower,
+    assert_error,
+    nickname_key_of,
+    nickname_precis,
+)
+
+USERS = User.__table__.name
+SEASONS = Season.__table__.name
+QUESTIONS = Question.__table__.name
+ANSWERS = Answer.__table__.name
+ZWJ = "\u200d"
+BASE = datetime(2031, 1, 1, tzinfo=UTC)
+
+
+def alembic_result(url: str, *args: str) -> subprocess.CompletedProcess[str]:
+    """실패해도 테스트를 멈추지 않는 `alembic <args>`."""
+    env = {**os.environ, "DATABASE_URL": url}
+    return subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "alembic", *args],
+        cwd=SERVER_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+
+async def _execute(url: str, sql: str, params: dict[str, Any] | None = None) -> None:
+    eng = create_engine(url)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text(sql), params or {})
+    finally:
+        await eng.dispose()
+
+
+async def _rows(url: str, sql: str, params: dict[str, Any] | None = None) -> list[tuple[Any, ...]]:
+    eng = create_engine(url)
+    try:
+        async with eng.connect() as conn:
+            return [tuple(r) for r in await conn.execute(text(sql), params or {})]
+    finally:
+        await eng.dispose()
+
+
+async def users_by_id(url: str) -> dict[uuid.UUID, tuple[str | None, str | None]]:
+    rows = await _rows(url, f"SELECT id, nickname, nickname_key FROM {USERS}")  # noqa: S608
+    return {r[0]: (r[1], r[2]) for r in rows}
+
+
+async def seed_users(url: str, users: list[tuple[str | None, str | None]]) -> list[uuid.UUID]:
+    """`(nickname, nickname_key)` 목록대로 계정을 SQL로 넣는다. 0005 이상 스키마."""
+    ids = [uuid.uuid4() for _ in users]
+    eng = create_engine(url)
+    try:
+        async with eng.begin() as conn:
+            for uid, (nick, key) in zip(ids, users, strict=True):
+                await conn.execute(
+                    text(
+                        f"INSERT INTO {USERS} (id, created_at, nickname, nickname_key) "  # noqa: S608
+                        "VALUES (:id, :at, :n, :k)"
+                    ),
+                    {"id": uid, "at": BASE, "n": nick, "k": key},
+                )
+    finally:
+        await eng.dispose()
+    return ids
+
+
+async def seed_answer(url: str, user_id: uuid.UUID, author_nickname: str) -> uuid.UUID:
+    """시즌 하나, 질문 하나, 그 계정의 답 하나를 SQL로 넣는다. 0005 이상 스키마."""
+    season, question, answer = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    eng = create_engine(url)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(
+                text(
+                    f"INSERT INTO {SEASONS} "  # noqa: S608
+                    "(id, owner_user_id, title, theme, object_type, reveal_at, visibility, "
+                    "invite_code, created_at) VALUES (:id, :o, '옛 시즌', NULL, 'tree', :r, "
+                    "'link', :c, :at)"
+                ),
+                {
+                    "id": season,
+                    "o": user_id,
+                    "r": datetime(2031, 12, 25, tzinfo=UTC),
+                    "c": random_invite_code(),
+                    "at": BASE,
+                },
+            )
+            await conn.execute(
+                text(
+                    f"INSERT INTO {QUESTIONS} (id, season_id, text, position) "  # noqa: S608
+                    "VALUES (:id, :s, '옛 질문', 1)"
+                ),
+                {"id": question, "s": season},
+            )
+            await conn.execute(
+                text(
+                    f"INSERT INTO {ANSWERS} "  # noqa: S608
+                    "(id, question_id, author_nickname, user_id, guest_token, body, created_at) "
+                    "VALUES (:id, :q, :n, :u, NULL, '옛 답', :at)"
+                ),
+                {"id": answer, "q": question, "n": author_nickname, "u": user_id, "at": BASE},
+            )
+    finally:
+        await eng.dispose()
+    return answer
+
+
+async def _clear(url: str) -> None:
+    for table in (ANSWERS, QUESTIONS, SEASONS):
+        await _execute(url, f"DELETE FROM {table}")  # noqa: S608
+    eng = create_engine(url)
+    try:
+        await truncate_public_tables(eng)
+    finally:
+        await eng.dispose()
+
+
+@pytest.fixture
+async def at_0005(migrated: str, engine: Any) -> Any:
+    """빈 DB를 0005로 내렸다가, 테스트가 끝나면 비우고 head로 올린다."""
+    url = migrated
+    await truncate_public_tables(engine)
+    await engine.dispose()
+    run_alembic(url, "downgrade", "0005")
+    try:
+        yield url
+    finally:
+        await _clear(url)
+        run_alembic(url, "downgrade", "0005")  # 실패한 업그레이드가 남긴 것이 있어도 맞춘다
+        run_alembic(url, "upgrade", "head")
+        await engine.dispose()
+        await truncate_public_tables(engine)
+
+
+# 0005 규칙(ASCII만 소문자)으로 저장돼 있던 값. 모두 정리 결과와 같고 새 키도 겹치지 않는다.
+OLD_ROWS: list[tuple[str, str]] = [
+    ("Gini", "gini"),
+    ("ÄRGER", "Ärger"),
+    ("ÉCOLE", "École"),
+    ("İz", "İz"),
+    ("\u03a3\u0391\u03a3", "\u03a3\u0391\u03a3"),
+    ("Ab" + ZWJ + "c", "ab" + ZWJ + "c"),
+    ("지 니", "지 니"),
+    ("지니", "지니"),
+    ("Straße", "straße"),
+    ("STRASSE", "strasse"),
+]
+
+
+def test_the_seed_rows_follow_the_old_rule_and_are_already_clean() -> None:
+    for nick, key in OLD_ROWS:
+        assert ascii_lower(nick) == key
+        assert nickname_precis(nick) == nick
+    assert len({nickname_key_of(n) for n, _ in OLD_ROWS}) == len(OLD_ROWS)
+
+
+async def test_migration_0006_recomputes_existing_nickname_keys_with_the_new_rule(
+    at_0005: str,
+) -> None:
+    url = at_0005
+    ids = await seed_users(url, [*OLD_ROWS, (None, None)])
+    answer = await seed_answer(url, ids[0], "Gini")
+
+    run_alembic(url, "upgrade", "0006")
+
+    users = await users_by_id(url)
+    assert len(users) == len(OLD_ROWS) + 1
+    for uid, (nick, _old_key) in zip(ids, OLD_ROWS, strict=False):
+        assert users[uid] == (nick, nickname_key_of(nick)), nick
+    assert users[ids[-1]] == (None, None)
+    author = await _rows(
+        url,
+        f"SELECT author_nickname FROM {ANSWERS} WHERE id = :id",  # noqa: S608
+        {"id": answer},
+    )
+    assert author == [("Gini",)]
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        pytest.param([("Ä", "Ä"), ("ä", "ä")], id="non-ascii-case"),
+        pytest.param([("Gini", "gini"), ("Gini" + ZWJ, "gini" + ZWJ)], id="zwj"),
+        pytest.param([("ÉCOLE", "École"), ("école", "école")], id="non-ascii-capital"),
+        pytest.param(
+            [
+                ("\u03c3\u03b1\u03c2", "\u03c3\u03b1\u03c2"),
+                ("\u03a3\u0391\u03a3", "\u03a3\u0391\u03a3"),
+            ],
+            id="greek",
+        ),
+    ],
+)
+async def test_migration_0006_fails_when_recomputed_keys_collide(
+    at_0005: str, rows: list[tuple[str, str]]
+) -> None:
+    url = at_0005
+    ids = await seed_users(url, rows)
+    result = alembic_result(url, "upgrade", "0006")
+    assert result.returncode != 0, "다시 계산한 키가 겹치면 업그레이드가 실패한다"
+    assert set(await users_by_id(url)) == set(ids), "실패해도 계정 행은 지우지 않는다"
+
+    # 겹치는 계정 하나를 사람이 정리하면 올라간다(실패 원인이 겹침이었다).
+    await _execute(url, f"DELETE FROM {USERS} WHERE id = :id", {"id": ids[1]})  # noqa: S608
+    run_alembic(url, "downgrade", "0005")
+    run_alembic(url, "upgrade", "0006")
+    users = await users_by_id(url)
+    assert users[ids[0]] == (rows[0][0], nickname_key_of(rows[0][0]))
+
+
+@pytest.mark.parametrize(
+    "nickname",
+    [
+        pytest.param("\uff27\uff49\uff4e\uff49", id="fullwidth"),
+        pytest.param("지  니", id="double-space"),
+        pytest.param("지\u3000니", id="ideographic-space"),
+        pytest.param("지\u00a0니", id="no-break-space"),
+        pytest.param("지\u1680니", id="ogham-space"),
+        pytest.param(" 지니", id="leading-space"),
+        pytest.param("지니 ", id="trailing-space"),
+        pytest.param("\u1100\u1161", id="conjoining-jamo-compose"),
+        pytest.param("\ufb01", id="ligature"),
+        pytest.param("\u212a", id="kelvin-sign"),
+    ],
+)
+async def test_migration_0006_fails_when_an_existing_nickname_is_not_in_cleaned_form(
+    at_0005: str, nickname: str
+) -> None:
+    url = at_0005
+    assert nickname_precis(nickname) != nickname
+    ids = await seed_users(url, [(nickname, ascii_lower(nickname)), ("Tree", "tree")])
+    result = alembic_result(url, "upgrade", "0006")
+    assert result.returncode != 0, "정리 결과와 다른 nickname이 있으면 업그레이드가 실패한다"
+    assert set(await users_by_id(url)) == set(ids), "실패해도 계정 행은 지우지 않는다"
+
+    # 그 닉네임을 정리한 값으로 사람이 고치면 올라간다(실패 원인이 그 값이었다).
+    cleaned = nickname_precis(nickname)
+    await _execute(
+        url,
+        f"UPDATE {USERS} SET nickname = :n, nickname_key = :k WHERE id = :id",  # noqa: S608
+        {"n": cleaned, "k": ascii_lower(cleaned), "id": ids[0]},
+    )
+    run_alembic(url, "downgrade", "0005")
+    run_alembic(url, "upgrade", "0006")
+    users = await users_by_id(url)
+    assert users[ids[0]] == (cleaned, nickname_key_of(cleaned))
+
+
+async def test_migration_0006_downgrade_restores_ascii_only_lowercase_keys(at_0005: str) -> None:
+    url = at_0005
+    ids = await seed_users(url, [*OLD_ROWS, (None, None)])
+    run_alembic(url, "upgrade", "0006")
+    # 0006에서 새 규칙으로 들어온 계정도 0005 규칙으로 되돌린다.
+    [late] = await seed_users(url, [("ÖL" + ZWJ, nickname_key_of("ÖL" + ZWJ))])
+
+    run_alembic(url, "downgrade", "0005")
+
+    users = await users_by_id(url)
+    assert len(users) == len(OLD_ROWS) + 2
+    for uid, (nick, old_key) in zip(ids, OLD_ROWS, strict=False):
+        assert users[uid] == (nick, old_key), nick
+    assert users[ids[-1]] == (None, None)
+    assert users[late] == ("ÖL" + ZWJ, ascii_lower("ÖL" + ZWJ))
+    assert users[late][1] == "Öl" + ZWJ
+
+
+async def test_migration_0006_round_trip_keeps_rows_and_ends_with_new_keys(at_0005: str) -> None:
+    url = at_0005
+    ids = await seed_users(url, [*OLD_ROWS, (None, None)])
+    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "downgrade", "0005")
+    run_alembic(url, "upgrade", "head")
+    users = await users_by_id(url)
+    assert set(users) == set(ids)
+    for uid, (nick, _old_key) in zip(ids, OLD_ROWS, strict=False):
+        assert users[uid] == (nick, nickname_key_of(nick)), nick
+    assert users[ids[-1]] == (None, None)
+
+
+async def test_migration_0006_upgrades_empty_tables(at_0005: str) -> None:
+    run_alembic(at_0005, "upgrade", "0006")
+    run_alembic(at_0005, "downgrade", "0005")
+    run_alembic(at_0005, "upgrade", "0006")
+
+
+async def test_after_migration_0006_an_existing_capital_a_umlaut_blocks_a_new_small_one(
+    at_0005: str, engine: Any, answer_app_factory: AnswerAppFactory
+) -> None:
+    url = at_0005
+    await seed_users(url, [("Ä", "Ä"), ("Gini", "gini")])
+    run_alembic(url, "upgrade", "head")
+    await engine.dispose()
+    api = answer_app_factory()
+    p = api.person()
+    assert_error(api.put_nickname(p.token, {"nickname": "ä"}), 409, "nickname_taken")
+    assert_error(
+        api.put_nickname(p.token, {"nickname": "\uff47\uff49\uff4e\uff49"}), 409, "nickname_taken"
+    )
