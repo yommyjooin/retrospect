@@ -191,7 +191,32 @@ BAD_FORMATS: list[Any] = [
 ]
 
 
-@pytest.mark.parametrize("bad", BAD_FORMATS, ids=[repr(b) for b in BAD_FORMATS])
+# 사람이 읽을 수 있는 ASCII id(백슬래시·비ASCII 없음): mutmut이 같은 프로세스에서 노드 id로 다시
+# 찾을 수 있어야 한다.
+BAD_FORMAT_IDS = [
+    "five-digits",
+    "seven-digits",
+    "empty-string",
+    "leading-space",
+    "trailing-space",
+    "inner-space",
+    "letter",
+    "fullwidth-digits",
+    "arabic-indic-digits",
+    "plus-sign",
+    "minus-sign",
+    "exponent",
+    "json-integer",
+    "json-float",
+    "json-null",
+    "json-true",
+    "json-array",
+    "json-object",
+]
+assert len(BAD_FORMAT_IDS) == len(BAD_FORMATS)
+
+
+@pytest.mark.parametrize("bad", BAD_FORMATS, ids=BAD_FORMAT_IDS)
 async def test_a_code_that_is_not_exactly_six_ascii_digits_is_400_invalid_code(
     dapi: DeleteApi, auth_db: Any, bad: Any
 ) -> None:
