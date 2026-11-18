@@ -36,6 +36,12 @@ CREATE_LIMIT: Final = 20
 INVITE_CODE_ATTEMPTS: Final = 5
 OPEN_BY_INVITE: Final = ("link", "public")
 
+# 질문 종류 (contracts/answers.md "seasons 계약에 더하는 것"). 공개 전 질문은 공개일 전에만, 공개 뒤
+# 질문은 공개일부터 답을 받는다.
+BEFORE_REVEAL: Final = "before_reveal"
+AFTER_REVEAL: Final = "after_reveal"
+ANSWER_PHASES: Final = (BEFORE_REVEAL, AFTER_REVEAL)
+
 # pg_advisory_xact_lock(int4, int4)의 첫 키. 인증의 번호 잠금("RETR")과 겹치지 않게 고정("RETS").
 SEASON_LOCK_NAMESPACE: Final = 0x52455453
 
@@ -61,12 +67,20 @@ class Invalid:
 
 
 @dataclass(frozen=True)
+class NewQuestion:
+    """검사를 통과한 질문 하나. `text`는 앞뒤 공백을 지운 값이다."""
+
+    text: str
+    answer_phase: str = BEFORE_REVEAL
+
+
+@dataclass(frozen=True)
 class NewSeason:
-    """검사를 통과한 생성 요청. 글은 모두 앞뒤 공백을 지운 값이다."""
+    """검사를 통과한 생성 요청. 글은 모두 앞뒤 공백을 지운 값이다. 질문은 배열 순서대로다."""
 
     title: str
     theme: str | None
-    questions: tuple[str, ...]
+    questions: tuple[NewQuestion, ...]
     reveal_at: datetime
 
 
@@ -80,6 +94,7 @@ class QuestionView:
     id: uuid.UUID
     position: int
     text: str
+    answer_phase: str = BEFORE_REVEAL
 
 
 @dataclass(frozen=True)
@@ -134,13 +149,32 @@ def parse_theme(raw: object) -> tuple[bool, str | None]:
     return (True, value) if len(value) <= THEME_MAX else (False, None)
 
 
-def parse_questions(raw: object) -> tuple[str, ...] | None:
+def parse_question(item: object) -> NewQuestion | None:
+    """문자열(공개 전 질문) 또는 `{"text": str, "answer_phase": ...}` 객체. 다른 키는 무시한다."""
+    if isinstance(item, str):
+        text = _clean_text(item, QUESTION_MAX)
+        return None if text is None else NewQuestion(text)
+    if not isinstance(item, dict):
+        return None
+    text = _clean_text(item.get("text"), QUESTION_MAX)
+    phase = item.get("answer_phase", BEFORE_REVEAL)
+    # `in` 비교는 `True == 1` 같은 타입 섞임이 없도록 문자열인지 먼저 본다.
+    if text is None or not isinstance(phase, str) or phase not in ANSWER_PHASES:
+        return None
+    return NewQuestion(text, phase)
+
+
+def parse_questions(raw: object) -> tuple[NewQuestion, ...] | None:
+    """배열 길이 1~10, 항목마다 `parse_question`이 받고, 공개 전 질문이 하나 이상."""
     if not isinstance(raw, list) or not 1 <= len(raw) <= QUESTIONS_MAX:
         return None
-    cleaned = [_clean_text(item, QUESTION_MAX) for item in raw]
-    if any(q is None for q in cleaned):
+    parsed = [parse_question(item) for item in raw]
+    questions = tuple(q for q in parsed if q is not None)
+    if len(questions) != len(parsed):
         return None
-    return tuple(q for q in cleaned if q is not None)
+    if all(q.answer_phase != BEFORE_REVEAL for q in questions):
+        return None
+    return questions
 
 
 def parse_reveal_at(raw: object) -> datetime | None:
@@ -268,13 +302,19 @@ async def create_season(
         return CodesExhausted()
 
     questions = tuple(
-        QuestionView(uuid.uuid4(), position, text)
-        for position, text in enumerate(new.questions, start=1)
+        QuestionView(uuid.uuid4(), position, q.text, q.answer_phase)
+        for position, q in enumerate(new.questions, start=1)
     )
     await session.execute(
         pg_insert(Question).values(
             [
-                {"id": q.id, "season_id": season_id, "text": q.text, "position": q.position}
+                {
+                    "id": q.id,
+                    "season_id": season_id,
+                    "text": q.text,
+                    "position": q.position,
+                    "answer_phase": q.answer_phase,
+                }
                 for q in questions
             ]
         )
@@ -301,12 +341,18 @@ async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[Seaso
     questions: dict[uuid.UUID, list[QuestionView]] = {i: [] for i in ids}
     for q in (
         await session.execute(
-            select(Question.season_id, Question.id, Question.position, Question.text)
+            select(
+                Question.season_id,
+                Question.id,
+                Question.position,
+                Question.text,
+                Question.answer_phase,
+            )
             .where(Question.season_id.in_(ids))
             .order_by(Question.season_id, Question.position)
         )
     ).all():
-        questions[q.season_id].append(QuestionView(q.id, q.position, q.text))
+        questions[q.season_id].append(QuestionView(q.id, q.position, q.text, q.answer_phase))
     # `count_answers`와 같은 셈을 시즌 여러 개에 한 번에. 답 본문 열은 읽지 않는다.
     counts: dict[uuid.UUID, int] = {
         r.season_id: int(r.n)
@@ -359,11 +405,22 @@ async def get_season(
     return (await _views(session, [season]))[0]
 
 
-async def open_by_invite_code(session: AsyncSession, code: str) -> SeasonView | None:
-    """정규형 `code`의 시즌. 열람 범위가 `link`나 `public`이 아니면 None."""
-    season = await session.scalar(
+async def find_by_invite_code(session: AsyncSession, code: str) -> Season | None:
+    """정규형 `code`의 시즌 행. 열람 범위가 `link`나 `public`이 아니면 None."""
+    season: Season | None = await session.scalar(
         select(Season).where(Season.invite_code == code, Season.visibility.in_(OPEN_BY_INVITE))
     )
+    return season
+
+
+async def view_of(session: AsyncSession, season: Season) -> SeasonView:
+    """시즌 행 하나의 응답 내용(질문, 답 개수). 답 본문 열은 읽지 않는다."""
+    return (await _views(session, [season]))[0]
+
+
+async def open_by_invite_code(session: AsyncSession, code: str) -> SeasonView | None:
+    """정규형 `code`의 시즌. 열람 범위가 `link`나 `public`이 아니면 None."""
+    season = await find_by_invite_code(session, code)
     if season is None:
         return None
-    return (await _views(session, [season]))[0]
+    return await view_of(session, season)

@@ -63,7 +63,10 @@ def _iso(value: datetime) -> str:
 
 
 def _questions(view: service.SeasonView) -> list[dict[str, Any]]:
-    return [{"id": str(q.id), "position": q.position, "text": q.text} for q in view.questions]
+    return [
+        {"id": str(q.id), "position": q.position, "text": q.text, "answer_phase": q.answer_phase}
+        for q in view.questions
+    ]
 
 
 def season_detail(view: service.SeasonView) -> dict[str, Any]:

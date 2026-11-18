@@ -164,7 +164,7 @@ def _new(**kw: Any) -> service.NewSeason:
     base: dict[str, Any] = {
         "title": "t",
         "theme": None,
-        "questions": ("q1", "q2"),
+        "questions": (service.NewQuestion("q1"), service.NewQuestion("q2")),
         "reveal_at": T0 + timedelta(days=1),
     }
     return service.NewSeason(**{**base, **kw})
@@ -276,7 +276,11 @@ async def test_questions_get_positions_in_array_order(sm: SM) -> None:
     owner = await _user(sm)
     async with sm.begin() as s:
         view = await service.create_season(
-            s, owner, _new(questions=("다", "가", "나")), T0, lambda: "FFFFFFFF"
+            s,
+            owner,
+            _new(questions=tuple(service.NewQuestion(t) for t in ("다", "가", "나"))),
+            T0,
+            lambda: "FFFFFFFF",
         )
     assert isinstance(view, service.SeasonView)
     async with sm.begin() as s:

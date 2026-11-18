@@ -77,6 +77,9 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 한 계정은 24시간에 시즌 20개까지 만든다(넘으면 429 + `Retry-After`). 테스트에서 초대 코드를 정하려면
 `create_app(invite_code_factory=...)`에 정규형 코드를 돌려주는 함수를 넘긴다.
 
+질문 항목은 문자열(공개 전 질문) 또는 `{"text": "...", "answer_phase": "after_reveal"}` 객체다. 공개 전 질문이
+하나는 있어야 한다.
+
 ## 검사와 테스트
 
 ```bash
