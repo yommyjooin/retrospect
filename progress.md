@@ -4,6 +4,15 @@
 
 ---
 
+## 2026-11-18 — #32 닉네임 규칙(RFC 8266): QA 2차 통과 (PM)
+
+- **한 일**: 대표 결정대로 닉네임을 RFC 8266 방식으로(NFKC, 공백 한 칸, 유니코드 소문자 키, 보이지 않는·제어 문자 금지). 1차 QA 반려(Default_Ignorable·noncharacter·미할당 글자 누락) 뒤 계약 f54ffe5·358ae7d로 RFC 8264 FreeformClass를 따르게 보완, 이모지 선택자 U+FE0E/U+FE0F는 허용하되 키에서 제거, 보이는 글자 1개 이상, NULL 짝 CHECK, 0006 규칙 고정(앱 import 금지), `.python-version` 3.12. 답 작성 ↔ 닉네임 변경 동시성 문장과 테스트(#28 QA 권고). pytest 2274.
+- **결정**: 띄어쓰기는 비교에서 빼지 않음(표준대로, 대표). UTS #39 닮은 글자는 로드맵 14(대표: 나중).
+- **QA 2차 권고(낮음)**: B1 0006 소스의 보이지 않는 글자를 이스케이프로, B2 `is_noncharacter`가 Cn 금지와 겹쳐 지켜 주는 테스트 없음, B3 `empty_key` 분기에 닿을 수 없음 → 후속 이슈.
+- **남은 일**: 대표가 #33 머지 → 이 브랜치를 main 위로 rebase(workflow "브랜치 쌓기") → PR base를 main으로 → 대표 머지. `acceptance-change` 라벨 필요.
+- **막힌 것**: 없음
+- **다음 시작점**: #30 카카오 로그인 또는 #31 계정 삭제(요구사항 열린 질문부터).
+
 ## 2026-11-18 — #32 QA 1차 반려 반영 (backend-dev, 브랜치 `feat/32-nickname-precis`)
 
 - **한 일**: 계약 f54ffe5·358ae7d 구현(인수 테스트 723667b·4879431). `server/app/services/nicknames.py`: 금지 글자에 Default_Ignorable 고정 목록(`DEFAULT_IGNORABLE_RANGES`)·noncharacter·`Cn`·U+2800 추가(`is_forbidden_nickname_char`), 보이는 글자 1개 이상(`has_visible_char`), 키에서 U+200D·U+FE0E·U+FE0F 제거(`KEY_REMOVED`). 이유 코드에 `no_visible_char` 추가. `server/migrations/versions/0006_nickname_rfc8266_keys.py`: 규칙 고정 사본(`_clean`, `_forbidden`, `_key`, `_problem`), 앱 import 없음, NULL 짝 CHECK `ck_users_nickname_key_pair` 추가(downgrade에서 제거). `app/db/models.py`에 같은 CHECK. 단위 테스트 `server/tests/unit/test_answering_internals.py`: 고정 사본 = 서비스(글자 판정은 모든 코드 포인트 0–0x10FFFF, 정리·키·판정은 표본), 0006을 새 프로세스에서 불러도 `app.*` 모듈 없음, 21자·20자+ZWJ 행의 `length` 실패(0005 CHECK 때문에 인수 테스트로 못 넣는 경우), `unicodedata.unidata_version == "15.0.0"`. `overview.md`, `server/README.md` 갱신.
