@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-11-18 — #31 계정 삭제 구현 (backend-dev, 브랜치 `feat/31-account-delete`)
+
+- **한 일**: 계약 `contracts/accounts-delete.md`(8304125, 6ffd912) 구현, 인수 테스트(11aaf98..ba62afc) 수정 없이 통과. 마이그레이션 `server/migrations/versions/0007_account_delete.py`(owner NULL 허용 + `ON DELETE SET NULL`, `otps.purpose`, 주인 없는 시즌이 있으면 downgrade 실패). `server/app/services/auth.py` `check_code`(목적별 확인), `server/app/services/account_delete.py`, `server/app/api/account_delete.py`, `server/app/api/common.py`(세션 계정 행 잠금), `server/app/services/answering.py`(시즌 잠금을 검사 앞으로, 사라진 시즌은 not_found), `server/app/api/answers.py`(닉네임은 계정 행 FOR UPDATE). 단위 테스트 `server/tests/unit/test_account_delete_internals.py`. overview·README·AGENTS 갱신.
+- **결정과 이유**
+  - 잠금 순서: 계정 행 → advisory lock(번호 RETR, 시즌 생성 RETS, 닉네임 RETN, 시즌 답 RETA) → 데이터 행. 로그인 요청은 `logged_in`에서 계정 행을 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제가 먼저 커밋되면 기다리던 요청은 행이 없어 401.
+  - 닉네임 바꾸기를 `FOR UPDATE`로 먼저 잠그는 이유: `nickname_key`는 UNIQUE 열이라 UPDATE가 `FOR UPDATE` 잠금을 잡는다. 공유 잠금 둘이 서로 올리려 하면 교착이 난다.
+  - 삭제는 내 시즌들의 RETA 잠금을 키 오름차순으로 잡은 뒤 지울/남길 시즌을 판단한다. 답 작성은 검사 전에 RETA를 잡고 시즌이 없으면 404.
+  - 번호 없는 계정(예정: 카카오)은 삭제용 인증번호 요청 503, 삭제 400(계약 밖, #30에서 다시).
+- **남은 일**: qa-reviewer 검수. 남의 답 삭제(`DELETE /answers/{id}`)는 RETA를 잡지 않아 삭제 판단 직후 지워지면 남의 답 없는 주인 없는 시즌이 남을 수 있다(계약의 동시성 범위 밖, 판단 필요). 이 기능의 `features.json` passes는 QA 뒤.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/account_delete.py`, `server/app/api/common.py`
+
 ## 2026-11-18 — 세션 마무리: #28·#18 머지, #32 PR 대기, #31 요구사항 확정 (PM)
 
 - **한 일**: #28(+#18) 답 작성·트리·공개 뒤 질문 → PR #33 머지됨. #32 닉네임 규칙(RFC 8266, QA 2차 통과) → PR #37, #33 머지 뒤 main 위로 rebase 완료. 로그인 수단·스토어 정책 요구사항 → PR #29. 이슈 #30(카카오 로그인), #31(계정 삭제), #36(닉네임 정리, 낮음) 생성. #31 요구사항 `docs/product/requirements/account-delete.md` 대표 답으로 확정(이 브랜치 `docs/31-account-delete`).
