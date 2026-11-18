@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-11-18 — 세션 마무리: #28·#18 머지, #32 PR 대기, #31 요구사항 확정 (PM)
+
+- **한 일**: #28(+#18) 답 작성·트리·공개 뒤 질문 → PR #33 머지됨. #32 닉네임 규칙(RFC 8266, QA 2차 통과) → PR #37, #33 머지 뒤 main 위로 rebase 완료. 로그인 수단·스토어 정책 요구사항 → PR #29. 이슈 #30(카카오 로그인), #31(계정 삭제), #36(닉네임 정리, 낮음) 생성. #31 요구사항 `docs/product/requirements/account-delete.md` 대표 답으로 확정(이 브랜치 `docs/31-account-delete`).
+- **결정**(대표, 2026-11-18): 답 작성 로그인 필수. 로그인은 문자 인증 + 카카오(회원번호만, 첫 모임 전), iOS 앱은 Sign in with Apple, Google은 해외 참여자가 생기면. 계정 삭제는 첫 모임 전, 바로 삭제, 내 답 모두 삭제("탈퇴한 사용자"로 남기기는 하지 않음 — 개인정보보호법 21조, Google Play 삭제 규칙, 작은 모임이라 익명이 안 됨), 번호 해시·닉네임 남기지 않음, 삭제 전 인증 한 번 더, 남의 답이 있는 내 시즌은 주인 없이 남김. 닉네임 닮은 글자(UTS #39)는 로드맵 14로 나중.
+- **남은 일**: 대표가 PR #37(`acceptance-change` 라벨)과 #29 머지. 솔라피 발신번호 등록(로그인 필수라 첫 모임에 필요).
+- **막힌 것**: 없음. 참고: 세션 서버가 자주 재시작돼 긴 서브에이전트 작업이 끊겼다 → 브리핑에 "중간 커밋, 긴 명령은 결과를 파일로" 넣기. 로컬 PG는 root로 `pg_ctl`이 안 돼 `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -l /tmp/pg/log start"`.
+- **다음 시작점**: `/session-start` → `/feature`로 #31 계정 삭제. 브랜치 `docs/31-account-delete`(요구사항 확정본 있음)에서 이어서 `docs/architecture/contracts/accounts-delete.md`(새, `_template.md`)부터. 카카오 계정의 재로그인 확인은 #30 이후. #37이 아직 머지 전이면 그 위에 한 단계 쌓는다.
+
 ## 2026-11-18 — #32 닉네임 규칙(RFC 8266): QA 2차 통과 (PM)
 
 - **한 일**: 대표 결정대로 닉네임을 RFC 8266 방식으로(NFKC, 공백 한 칸, 유니코드 소문자 키, 보이지 않는·제어 문자 금지). 1차 QA 반려(Default_Ignorable·noncharacter·미할당 글자 누락) 뒤 계약 f54ffe5·358ae7d로 RFC 8264 FreeformClass를 따르게 보완, 이모지 선택자 U+FE0E/U+FE0F는 허용하되 키에서 제거, 보이는 글자 1개 이상, NULL 짝 CHECK, 0006 규칙 고정(앱 import 금지), `.python-version` 3.12. 답 작성 ↔ 닉네임 변경 동시성 문장과 테스트(#28 QA 권고). pytest 2274.
