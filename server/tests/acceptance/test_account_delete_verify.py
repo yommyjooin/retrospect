@@ -452,3 +452,91 @@ def test_a_delete_code_of_another_number_does_not_delete_my_account(dapi: Delete
         assert_invalid_code(dapi.delete_account(b.token, {"code": code_a}))
     ok(dapi.delete_account(a.token, {"code": code_a}))
     ok(dapi.delete_account(b.token, {"code": code_b}))
+
+
+# ---------------------------------------------------------------- 준비 실패, 처리 중 DB 오류
+
+_UNREADY_SCRIPT = """
+import importlib, json
+from fastapi.testclient import TestClient
+
+create_app = importlib.import_module("app.main").create_app
+out = {}
+with TestClient(create_app(), raise_server_exceptions=False) as client:
+    bearer = {"Authorization": "Bearer abcdefghijklmnopqrstuvwxyz0123456789"}
+    calls = {
+        "health": lambda: client.get("/health"),
+        "preview": lambda: client.get("/me/delete/preview", headers=bearer),
+        "otp": lambda: client.post("/me/delete/otp", headers=bearer),
+        "delete": lambda: client.post("/me/delete", json={"code": "123456"}, headers=bearer),
+        "preview_no_header": lambda: client.get("/me/delete/preview"),
+        "otp_no_header": lambda: client.post("/me/delete/otp"),
+        "delete_no_header": lambda: client.post("/me/delete", content=b"{"),
+    }
+    for name, call in calls.items():
+        r = call()
+        out[name] = {"status": r.status_code, "text": r.text}
+print("RESULT:" + json.dumps(out))
+"""
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [{"PHONE_AEAD_KEYSET": "{not json"}, {"DATABASE_URL": None}],
+    ids=["broken-keyset", "no-database-url"],
+)
+def test_every_delete_endpoint_is_503_first_when_startup_could_not_prepare(
+    migrated: str, changes: dict[str, str | None]
+) -> None:
+    import json
+    import os
+    import subprocess
+    import sys
+
+    from tests.acceptance.support import SERVER_DIR
+
+    env = dict(os.environ)
+    for key, value in changes.items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
+    proc = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", _UNREADY_SCRIPT],
+        cwd=SERVER_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    line = next(ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT:"))
+    result = json.loads(line.removeprefix("RESULT:"))
+    assert result["health"]["status"] == 200
+    for name, r in result.items():
+        if name == "health":
+            continue
+        assert r["status"] == 503, (name, r)
+        assert json.loads(r["text"]) == {"error": "unavailable"}, name
+
+
+async def test_a_database_error_while_handling_a_delete_request_is_503_and_without_token_401(
+    dapi: DeleteApi, auth_db: Any
+) -> None:
+    from tests.acceptance.support import tables_renamed
+
+    me = dapi.person()
+    code = dapi.delete_code(me)
+    async with tables_renamed(auth_db):
+        with_token = [
+            dapi.preview(me.token),
+            dapi.delete_otp(me.token),
+            dapi.delete_account(me.token, {"code": code}),
+        ]
+        without = [dapi.preview(None), dapi.delete_otp(None), dapi.delete_raw(None, b"{")]
+    for r in with_token:
+        assert_error(r, 503, "unavailable")
+    for r in without:
+        assert_unauthorized(r)
+    await still_there(dapi, auth_db, me)
