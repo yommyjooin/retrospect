@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Any
 
+import pytest
 from sqlalchemy import select
 
 # isort: split
@@ -206,3 +207,57 @@ async def test_claim_guest_with_empty_token_moves_nothing_and_returns_zero(
 
     assert moved == 0
     assert await snapshot(db) == before
+
+
+# ---------------------------------------------------------------- UNIQUE와 겹칠 때 (2ab98bc)
+#
+# 계약(server-foundation `claim_guest`): 옮기면 `(question_id, user_id)` UNIQUE를 어기게 되는 경우
+# `IntegrityError`를 올린다. 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
+
+
+async def _claim_expecting_integrity_error(db: Any, guest_token: str, user_id: uuid.UUID) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    async with db() as s:
+        with pytest.raises(IntegrityError):
+            await claim_guest(s, guest_token, user_id)
+            await s.flush()
+        await s.rollback()
+
+
+async def test_claim_guest_raises_integrity_error_when_two_answers_of_the_token_share_a_question(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    season = await make.season()
+    q = await make.question(season)
+    q2 = await make.question(season, position=2)
+    await make.answer(q, guest_token=TOKEN)
+    await make.answer(q, guest_token=TOKEN)
+    await make.answer(q2, guest_token=TOKEN)  # 겹치지 않는 답도 함께 옮겨지지 않는다
+    before = await snapshot(db)
+
+    await _claim_expecting_integrity_error(db, TOKEN, user.id)
+
+    assert await snapshot(db) == before
+    assert all(owner is None for owner in (await owners(db)).values())
+
+
+async def test_claim_guest_raises_integrity_error_when_the_account_already_answered_the_question(
+    db: Any, make: Factory
+) -> None:
+    user = await make.user()
+    season = await make.season()
+    q = await make.question(season)
+    q2 = await make.question(season, position=2)
+    own = await make.answer(q, user=user, body="계정으로 쓴 답")
+    await make.answer(q, guest_token=TOKEN)
+    other_q = await make.answer(q2, guest_token=TOKEN)
+    before = await snapshot(db)
+
+    await _claim_expecting_integrity_error(db, TOKEN, user.id)
+
+    assert await snapshot(db) == before
+    after = await owners(db)
+    assert after[own.id] == user.id
+    assert after[other_q.id] is None

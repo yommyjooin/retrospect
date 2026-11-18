@@ -519,6 +519,39 @@ async def test_concurrent_requests_for_the_same_key_give_exactly_one_200_and_the
     assert ascii_lower(get_value(aapi, winners[0]) or "") == "gini"
 
 
+async def test_concurrent_different_nicknames_by_one_account_end_consistent(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # 계약(2ab98bc): 응답은 200 또는 409뿐. 끝난 뒤 nickname은 200을 받은 값 중 하나이고
+    # 그 계정의 모든 답의 author_nickname이 그 값과 같다.
+    owner = aapi.person("동시주인")
+    me = aapi.person("처음값")
+    s1 = aapi.new_season(owner, ["하나", "둘", "셋"])
+    s2 = aapi.new_season(owner, ["넷"])
+    for s in (s1, s2):
+        for q in s["questions"]:
+            aapi.answer(me, s["invite_code"], q["id"], "답")
+    values = [f"새이름{i}" for i in range(10)]
+    results = run_concurrently(
+        [partial(aapi.put_nickname, me.token, {"nickname": v}) for v in values]
+    )
+    assert {r.status_code for r in results} <= {200, 409}, [
+        (r.status_code, r.text) for r in results
+    ]
+    accepted = {v for v, r in zip(values, results, strict=True) if r.status_code == 200}
+    assert accepted, "적어도 하나는 받아들여진다(겹치는 다른 계정이 없다)"
+    for v, r in zip(values, results, strict=True):
+        if r.status_code == 200:
+            assert r.json() == {"nickname": v}
+        else:
+            assert r.json() == {"error": "nickname_taken"}
+    nickname, key = await stored_user(auth_db, me.user_id)
+    assert nickname in accepted
+    assert key == ascii_lower(nickname or "")
+    assert await stored_author_nicknames(auth_db, me.user_id) == [nickname] * 4
+    assert get_value(aapi, me) == nickname
+
+
 # ---------------------------------------------------------------- 성질
 
 NICKNAME_TEXT = st.text(
