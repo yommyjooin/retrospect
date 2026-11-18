@@ -82,8 +82,8 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 ### 닉네임, 답, 트리 (계약: `docs/architecture/contracts/answers.md`)
 
-모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(서비스 전체에서 ASCII 대소문자만 무시하고
-겹치지 않는다). 마이그레이션 `0005` 이상이 필요하다.
+모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자를
+무시해 서비스 전체에서 겹치지 않는다. 계약 "닉네임 규칙"). 마이그레이션 `0006` 이상이 필요하다.
 
 ```bash
 curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
