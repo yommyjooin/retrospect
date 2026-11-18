@@ -28,8 +28,8 @@
 ## 데이터 (server-foundation에 추가)
 
 - `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
-- `User.nickname_key: str | None` — UNIQUE. `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
-- 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 금지 글자가 있거나, 키가 빈 문자열이면 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
+- `User.nickname_key: str | None` — UNIQUE. `nickname`과 `nickname_key`는 둘 다 `NULL`이거나 둘 다 `NULL`이 아니다(DB CHECK). `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
+- 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 금지 글자가 있거나, 키가 빈 문자열이면 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0006은 이 계약의 규칙을 리비전 안에 고정해 두고 앱 코드를 import하지 않는다(나중에 규칙이 바뀌어도 0006의 동작은 같다). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스). 한 계정은 질문 하나에 답 하나.
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
@@ -48,10 +48,16 @@
   - U+0000과 짝 없는 서로게이트(공통 규칙)
   - 일반 범주 `Cc`(제어 문자: 탭, 줄바꿈 포함), `Cf`(서식 문자: 폭 0 공백 U+200B, 양방향 제어 U+202A–U+202E·U+2066–U+2069 등), `Co`(사용자 정의 영역), `Zl`, `Zp`. 단 U+200D(ZWJ, 이모지 조합에 쓰임)는 허용한다.
   - 한글 채움 문자 U+115F, U+1160, U+3164, U+FFA0(화면에 비어 보인다).
+  - Default_Ignorable_Code_Point(RFC 8264 FreeformClass가 금지, 화면에 안 보이는 글자). 이 계약의 고정 목록: U+00AD, U+034F, U+061C, U+115F–U+1160, U+17B4–U+17B5, U+180B–U+180F, U+200B–U+200F, U+202A–U+202E, U+2060–U+206F, U+3164, U+FE00–U+FE0F, U+FEFF, U+FFA0, U+FFF0–U+FFF8, U+1BCA0–U+1BCA3, U+1D173–U+1D17A, U+E0000–U+E0FFF. 단 아래 "키에서 지우는 글자" 3개는 허용한다.
+  - Noncharacter: U+FDD0–U+FDEF, 그리고 모든 평면의 마지막 두 글자(U+xxFFFE, U+xxFFFF).
+  - 미할당 글자(일반 범주 `Cn`). 기준은 서버가 쓰는 파이썬 `unicodedata`(파이썬 3.12 = Unicode 15.0.0, 레포가 3.12로 고정한다). 유니코드 버전이 오르면 키가 달라질 수 있는 글자를 받지 않기 위해서다.
+  - U+2800(점자 빈칸, 화면에 비어 보인다).
+- 키에서 지우는 글자: U+200D(ZWJ), U+FE0E, U+FE0F(이모지 모양 선택자. 폰 키보드가 `❤️`처럼 이모지 뒤에 붙여 보낸다). 저장 값에는 남고, 비교 키에서는 지운다.
+- 보이는 글자: 정리한 값에 일반 범주가 `L*`, `N*`, `P*`, `S*`인 글자가 하나 이상 있어야 한다. 없으면(예: 결합 부호 U+0301만) `400 invalid_nickname`.
 - 길이: 정리한 값이 1–20자(코드 포인트). 빈 값은 `400 invalid_nickname`.
 - 비교 키가 빈 문자열이면(예: U+200D만) `400 invalid_nickname`. 보이는 글자가 없는 닉네임을 막는다.
-- 비교 키 `nickname_key_of(nickname)`: 정리한 값에 파이썬 `str.lower()`를 적용하고 U+200D를 모두 지운 값. 다른 계정의 키와 같으면 겹침이다.
-- 결과 예: `Gini` = `gini` = `GINI` = `Ｇｉｎｉ`(겹침). `Ä` = `ä`(겹침). `Gini` + U+200B, `Gi` + U+202E + `ni`, U+3164만 → `400`. `Gini` + U+200D → 저장은 되지만 키가 `gini`라 `Gini`와 겹친다. `지 니`와 `지니`는 다른 닉네임이다(띄어쓰기는 비교에서 빼지 않는다, RFC 8266과 같음). 탭이 든 `지\t니` → `400`.
+- 비교 키 `nickname_key_of(nickname)`: 정리한 값에 파이썬 `str.lower()`를 적용하고 "키에서 지우는 글자"를 모두 지운 값. 다른 계정의 키와 같으면 겹침이다.
+- 결과 예: `Gini` = `gini` = `GINI` = `Ｇｉｎｉ`(겹침). `Ä` = `ä`(겹침). `Gini` + U+200B, `Gi` + U+202E + `ni`, U+3164만 → `400`. `Gini` + U+200D, `Gini` + U+FE0F → 저장은 되지만 키가 `gini`라 `Gini`와 겹친다. `❤️`(U+2764 U+FE0F)는 저장되고 키는 `❤`. `Gini` + U+034F, `Gini` + U+FE00, `Gini` + U+FDD0, `Gini` + U+0378(미할당), U+2800만, U+0301만 → `400`. `지 니`와 `지니`는 다른 닉네임이다(띄어쓰기는 비교에서 빼지 않는다, RFC 8266과 같음). 탭이 든 `지\t니` → `400`.
 - 닮은 글자(러시아 문자 `а`와 영문 `a` 등, Unicode UTS #39)는 이 계약에서 같게 보지 않는다(로드맵에 후속).
 
 ## 공통
