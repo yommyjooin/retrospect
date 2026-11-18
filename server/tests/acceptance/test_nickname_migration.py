@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import uuid
+from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
@@ -95,7 +96,7 @@ async def assert_nothing_from_0006_remains(
     assert await alembic_version(url) == ["0005"]
 
 
-async def seed_users(url: str, users: list[tuple[str | None, str | None]]) -> list[uuid.UUID]:
+async def seed_users(url: str, users: Sequence[tuple[str | None, str | None]]) -> list[uuid.UUID]:
     """`(nickname, nickname_key)` 목록대로 계정을 SQL로 넣는다. 0005 이상 스키마."""
     ids = [uuid.uuid4() for _ in users]
     eng = create_engine(url)
