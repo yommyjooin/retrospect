@@ -374,6 +374,33 @@ async def test_zwj_is_allowed_and_kept_in_the_saved_value(
 
 
 @pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(ZWJ, id="zwj-only"),
+        pytest.param(ZWJ * 3, id="zwj-x3"),
+        pytest.param(f"  {ZWJ}{IDEOGRAPHIC_SPACE}", id="zwj-between-stripped-spaces"),
+        pytest.param(f"{OGHAM_SPACE}{ZWJ}{ZWJ} ", id="zwj-x2-with-zs-ends"),
+    ],
+)
+async def test_a_value_whose_key_is_empty_is_400_and_changes_nothing(
+    aapi: AnswerApi, auth_db: Any, value: str
+) -> None:
+    # 계약 172ed5c: 비교 키가 빈 문자열이면(U+200D만) 400 invalid_nickname.
+    assert nickname_key_of(nickname_precis(value)) == ""
+    p = aapi.person("원래값")
+    assert_error(aapi.put_nickname(p.token, {"nickname": value}), 400, "invalid_nickname")
+    assert await stored_user(auth_db, p.user_id) == ("원래값", "원래값")
+    q = aapi.person()
+    assert_error(aapi.put_nickname(q.token, {"nickname": value}), 400, "invalid_nickname")
+    assert get_value(aapi, q) is None
+
+
+def test_a_zwj_next_to_a_visible_character_still_has_a_nonempty_key(aapi: AnswerApi) -> None:
+    p = aapi.person()
+    assert put_ok(aapi, p, ZWJ + "a" + ZWJ) == ZWJ + "a" + ZWJ
+
+
+@pytest.mark.parametrize(
     ("first", "second"),
     [
         pytest.param("\U0001f469\u200d\U0001f4bb", "\U0001f469\U0001f4bb", id="emoji-with-zwj"),
@@ -471,5 +498,5 @@ def test_the_key_helper_matches_the_contract_examples() -> None:
     assert nickname_key_of(nickname_precis("Gini" + ZWJ)) == "gini"
     assert nickname_precis("지  니") == "지 니"
     assert nickname_key_of("지 니") != nickname_key_of("지니")
-    for bad in ("Gini\u200b", "Gi\u202eni", "\u3164", "지\t니"):
+    for bad in ("Gini\u200b", "Gi\u202eni", "\u3164", "지\t니", ZWJ):
         assert nickname_result(bad) is None

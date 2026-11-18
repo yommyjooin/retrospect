@@ -613,12 +613,6 @@ NICKNAME_TEXT = st.text(
 )
 
 
-def key_is_not_empty(value: str) -> bool:
-    """계약 모호점(보고함): U+200D만 남는 값은 키가 빈 문자열이 된다. 그 입력은 확인을 보류한다."""
-    result = nickname_result(value)
-    return result is None or nickname_key_of(result) != ""
-
-
 PROPERTY_SETTINGS = settings(
     deadline=None,
     suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
@@ -635,8 +629,19 @@ def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_4
     @given(
         value=st.one_of(
             NICKNAME_TEXT,
-            st.sampled_from(["가" * 20, "가" * 21, " a ", "\ufdfa" + "ab", "\ufdfa" + "abc"]),
-        ).filter(key_is_not_empty)
+            st.sampled_from(
+                [
+                    "가" * 20,
+                    "가" * 21,
+                    " a ",
+                    "\ufdfa" + "ab",
+                    "\ufdfa" + "abc",
+                    ZWJ,
+                    ZWJ * 3,
+                    f" {ZWJ}\u3000",
+                ]
+            ),
+        )
     )
     @settings(PROPERTY_SETTINGS, max_examples=150)
     def check(value: str) -> None:
@@ -663,7 +668,7 @@ def test_sending_a_saved_nickname_again_saves_the_same_value(aapi: AnswerApi) ->
     # 정리는 멱등이다: 저장 값을 다시 보내면 같은 값이 저장된다.
     p = aapi.person()
 
-    @given(value=NICKNAME_TEXT.filter(key_is_not_empty))
+    @given(value=st.one_of(NICKNAME_TEXT, st.sampled_from([ZWJ, ZWJ * 2, f" {ZWJ} "])))
     @settings(PROPERTY_SETTINGS, max_examples=120)
     def check(value: str) -> None:
         first = aapi.put_nickname(p.token, {"nickname": value})

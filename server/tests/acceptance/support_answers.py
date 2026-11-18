@@ -128,6 +128,8 @@ def nickname_result(value: str) -> str | None:
     cleaned = nickname_precis(value)
     if not 1 <= len(cleaned) <= 20 or nickname_has_forbidden(cleaned):
         return None
+    if nickname_key_of(cleaned) == "":  # 계약 172ed5c: 비교 키가 빈 문자열이면 400
+        return None
     return cleaned
 
 

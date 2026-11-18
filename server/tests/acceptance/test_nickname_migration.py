@@ -83,6 +83,18 @@ async def users_by_id(url: str) -> dict[uuid.UUID, tuple[str | None, str | None]
     return {r[0]: (r[1], r[2]) for r in rows}
 
 
+async def alembic_version(url: str) -> list[str]:
+    return [r[0] for r in await _rows(url, "SELECT version_num FROM alembic_version")]
+
+
+async def assert_nothing_from_0006_remains(
+    url: str, before: dict[uuid.UUID, tuple[str | None, str | None]]
+) -> None:
+    """계약 172ed5c: 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행은 0005 상태 그대로)."""
+    assert await users_by_id(url) == before
+    assert await alembic_version(url) == ["0005"]
+
+
 async def seed_users(url: str, users: list[tuple[str | None, str | None]]) -> list[uuid.UUID]:
     """`(nickname, nickname_key)` 목록대로 계정을 SQL로 넣는다. 0005 이상 스키마."""
     ids = [uuid.uuid4() for _ in users]
@@ -234,9 +246,11 @@ async def test_migration_0006_fails_when_recomputed_keys_collide(
 ) -> None:
     url = at_0005
     ids = await seed_users(url, rows)
+    before = await users_by_id(url)
     result = alembic_result(url, "upgrade", "0006")
     assert result.returncode != 0, "다시 계산한 키가 겹치면 업그레이드가 실패한다"
-    assert set(await users_by_id(url)) == set(ids), "실패해도 계정 행은 지우지 않는다"
+    assert set(before) == set(ids)
+    await assert_nothing_from_0006_remains(url, before)
 
     # 겹치는 계정 하나를 사람이 정리하면 올라간다(실패 원인이 겹침이었다).
     await _execute(url, f"DELETE FROM {USERS} WHERE id = :id", {"id": ids[1]})  # noqa: S608
@@ -267,9 +281,11 @@ async def test_migration_0006_fails_when_an_existing_nickname_is_not_in_cleaned_
     url = at_0005
     assert nickname_precis(nickname) != nickname
     ids = await seed_users(url, [(nickname, ascii_lower(nickname)), ("Tree", "tree")])
+    before = await users_by_id(url)
     result = alembic_result(url, "upgrade", "0006")
     assert result.returncode != 0, "정리 결과와 다른 nickname이 있으면 업그레이드가 실패한다"
-    assert set(await users_by_id(url)) == set(ids), "실패해도 계정 행은 지우지 않는다"
+    assert set(before) == set(ids)
+    await assert_nothing_from_0006_remains(url, before)
 
     # 그 닉네임을 정리한 값으로 사람이 고치면 올라간다(실패 원인이 그 값이었다).
     cleaned = nickname_precis(nickname)
@@ -282,6 +298,40 @@ async def test_migration_0006_fails_when_an_existing_nickname_is_not_in_cleaned_
     run_alembic(url, "upgrade", "0006")
     users = await users_by_id(url)
     assert users[ids[0]] == (cleaned, nickname_key_of(cleaned))
+
+
+@pytest.mark.parametrize(
+    "nickname",
+    [
+        pytest.param("Gini\u200b", id="zero-width-space"),
+        pytest.param("Gi\u202eni", id="bidi-override"),
+        pytest.param("지\t니", id="tab"),
+        pytest.param("\u1160", id="hangul-filler"),
+        pytest.param("a\ue000", id="private-use"),
+        pytest.param("a\u2028b", id="line-separator"),
+        pytest.param(ZWJ, id="zwj-only-empty-key"),
+        pytest.param(ZWJ * 2, id="zwj-x2-empty-key"),
+    ],
+)
+async def test_migration_0006_fails_on_an_existing_nickname_with_a_forbidden_char_or_empty_key(
+    at_0005: str, nickname: str
+) -> None:
+    url = at_0005
+    # 정리 결과와는 같다: 실패 원인은 금지 글자나 빈 키뿐이다.
+    assert nickname_precis(nickname) == nickname
+    ids = await seed_users(url, [(nickname, ascii_lower(nickname)), ("Tree", "tree"), (None, None)])
+    before = await users_by_id(url)
+    result = alembic_result(url, "upgrade", "0006")
+    assert result.returncode != 0, "금지 글자가 있거나 키가 빈 문자열이면 업그레이드가 실패한다"
+    await assert_nothing_from_0006_remains(url, before)
+
+    # 그 계정을 사람이 정리하면 올라간다(실패 원인이 그 값이었다).
+    await _execute(url, f"DELETE FROM {USERS} WHERE id = :id", {"id": ids[0]})  # noqa: S608
+    run_alembic(url, "downgrade", "0005")
+    run_alembic(url, "upgrade", "0006")
+    users = await users_by_id(url)
+    assert users[ids[1]] == ("Tree", "tree")
+    assert users[ids[2]] == (None, None)
 
 
 async def test_migration_0006_downgrade_restores_ascii_only_lowercase_keys(at_0005: str) -> None:
