@@ -35,6 +35,10 @@ VISIBILITIES = ("private", "link", "public")
 NICKNAME_MAX = 20
 BODY_MAX = 2000
 
+# 답 계약(contracts/answers.md "데이터"). 이 모듈은 계약 모듈이라 새 이름은 밑줄로 둔다.
+_ANSWER_PHASES = ("before_reveal", "after_reveal")
+_ASCII_UPPER = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
 
 def _now() -> datetime:
     return datetime.now(UTC)
@@ -54,11 +58,25 @@ def _created_at() -> Mapped[datetime]:
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (
+        CheckConstraint(
+            f"char_length(nickname) BETWEEN 1 AND {NICKNAME_MAX}", name="nickname_length"
+        ),
+        # `nickname_key`는 `nickname`에서 ASCII 대문자만 소문자로 바꾼 값이다(둘 다 NULL이거나).
+        # `translate`는 글자를 그대로 바꿔 넣으므로 정렬 규칙(locale)에 따라 달라지지 않는다.
+        CheckConstraint(
+            "nickname_key IS NOT DISTINCT FROM "
+            f"translate(nickname, '{_ASCII_UPPER}', '{_ASCII_UPPER.lower()}')",
+            name="nickname_key_matches",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _id()
     phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     phone_hash: Mapped[str | None] = mapped_column(Text, unique=True)
     kakao_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    nickname: Mapped[str | None] = mapped_column(Text)
+    nickname_key: Mapped[str | None] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = _created_at()
 
 
@@ -104,7 +122,13 @@ def _fill_invite_code(target: Season, args: tuple[object, ...], kwargs: dict[str
 
 class Question(Base):
     __tablename__ = "questions"
-    __table_args__ = (UniqueConstraint("season_id", "position"),)
+    __table_args__ = (
+        UniqueConstraint("season_id", "position"),
+        CheckConstraint(
+            "answer_phase IN ({})".format(", ".join(f"'{p}'" for p in _ANSWER_PHASES)),
+            name="answer_phase_allowed",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = _id()
     season_id: Mapped[uuid.UUID] = mapped_column(
@@ -112,6 +136,9 @@ class Question(Base):
     )
     text: Mapped[str] = mapped_column(Text, nullable=False)
     position: Mapped[int] = mapped_column(Integer, nullable=False)
+    answer_phase: Mapped[str] = mapped_column(
+        Text, nullable=False, default="before_reveal", server_default="before_reveal"
+    )
 
 
 class Answer(Base):
@@ -129,6 +156,14 @@ class Answer(Base):
         CheckConstraint(
             "guest_token IS NULL OR char_length(guest_token) >= 1",
             name="guest_token_not_empty",
+        ),
+        # 한 계정은 질문 하나에 답 하나. 계정 없는 행(게스트)은 묶지 않는다.
+        Index(
+            "uq_answers_question_id_user_id",
+            "question_id",
+            "user_id",
+            unique=True,
+            postgresql_where=text("user_id IS NOT NULL"),
         ),
     )
 

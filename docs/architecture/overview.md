@@ -29,18 +29,18 @@
 
 ## 데이터 모델
 
-마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개), `0004_season_invite_code.py`(`seasons.invite_code`, 기존 행마다 서로 다른 코드를 채운 뒤 제약). 제약 세부는 계약 문서.
+마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개), `0004_season_invite_code.py`(`seasons.invite_code`, 기존 행마다 서로 다른 코드를 채운 뒤 제약), `0005_nicknames_and_answer_phase.py`(`users.nickname`·`nickname_key`, `questions.answer_phase`, `answers` `(question_id, user_id)` 부분 UNIQUE. 기존 답에 같은 쌍이 둘 이상이면 업그레이드가 실패한다). 제약 세부는 계약 문서.
 id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(길이 규칙은 `char_length` CHECK).
 
-- **users**: id, phone_enc(bytea, Tink AEAD AES-256-GCM 암호문), phone_hash(text, Tink MAC HMAC-SHA256 출력의 hex 74자, UNIQUE), kakao_id(UNIQUE), created_at
+- **users**: id, phone_enc(bytea, Tink AEAD AES-256-GCM 암호문), phone_hash(text, Tink MAC HMAC-SHA256 출력의 hex 74자, UNIQUE), kakao_id(UNIQUE), nickname(nullable, 1–20자 CHECK), nickname_key(nullable, UNIQUE, CHECK: `nickname`에서 ASCII `A`–`Z`만 소문자로 바꾼 값과 같다(`translate`), 둘 다 NULL이거나 둘 다 있다), created_at
 - **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), invite_code(정규형 8글자 Crockford Base32, NOT NULL, UNIQUE, 정규형만 CHECK. ORM으로 만들 때 키를 생략하면 `init` 이벤트가 `generate_invite_code()`로 채우고, `None`을 명시하면 채우지 않는다), created_at
-- **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE)
-- **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지)
+- **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE), answer_phase(`before_reveal`/`after_reveal`, 기본 `before_reveal`, CHECK)
+- **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지). 부분 UNIQUE 인덱스 `uq_answers_question_id_user_id`: `(question_id, user_id) WHERE user_id IS NOT NULL`(한 계정은 질문 하나에 답 하나)
 - **otps** (인증번호, 수락된 요청 하나당 한 행): id(bigint identity), phone_hash, code_tag(bytea, 인증번호의 Tink MAC), issued_at, wrong_attempts(0–5, CHECK), used_at(nullable). 인덱스 (phone_hash, id). 번호의 "가장 최근 발급"은 id가 가장 큰 행. 하루 창을 지난 행은 그 번호의 다음 수락 때 지운다
 - **auth_phone_states** (번호별 연속 실패 잠금): phone_hash(PK), consecutive_failures(≥0, CHECK), locked_until(nullable). 인증번호를 받은 적 없는 번호도 실패하면 행이 생긴다
 - **auth_sessions** (세션): id(UUID), user_id(FK users, ON DELETE CASCADE), token_hash(bytea, 세션 토큰의 SHA-256, UNIQUE), created_at, expires_at(발급 + 30일). 로그아웃하면 행을 지운다
 
-게스트 답은 `guest_token`으로 추적하다가 인증 시 `claim_guest`가 `user_id`로 묶는다(UPDATE 한 문장, 멱등).
+게스트 답은 `guest_token`으로 추적하다가 인증 시 `claim_guest`가 `user_id`로 묶는다(UPDATE 한 문장, 멱등). 옮기면 `(question_id, user_id)` UNIQUE를 어기는 경우 `IntegrityError`가 나고, 호출자가 롤백하면 아무것도 옮겨지지 않는다. 2026-11-18부터 API는 게스트 답을 만들지 않는다(답 작성은 로그인 필수, 정리는 로드맵 4).
 
 번호 암호화와 조회 해시는 Tink 키셋으로 한다(ADR 0006). 키셋은 원본 키 대신 JSON 키셋으로 받고, 운영에서는 Cloud KMS 키(KEK, `KMS_KEK_URI`)로 암호화된 키셋을 시작 시 한 번 푼다(키셋 복호화 AAD는 용도별 고정). 로컬·테스트는 `python -m app.security.keys generate`로 만든 평문 키셋. 키셋의 모든 키(DISABLED·DESTROYED 포함)가 허용 형식이어야 하며, 예외로 키 재료가 없는 DESTROYED 키는 형식을 따지지 않는다.
 
