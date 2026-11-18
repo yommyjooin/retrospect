@@ -6,7 +6,7 @@
 - 상태: 확정
 - 관련 기능(features.json id): `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
 - 관련 요구사항: `docs/product/requirements/guest-answer.md`
-- 관련 이슈: #28, #18
+- 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로)
 - 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `list_answers`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
 
 ## 범위
@@ -28,12 +28,30 @@
 ## 데이터 (server-foundation에 추가)
 
 - `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
-- `User.nickname_key: str | None` — UNIQUE. `nickname`에서 ASCII 대문자 `A`–`Z`만 소문자로 바꾼 값. `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
+- `User.nickname_key: str | None` — UNIQUE. `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
+- 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르면 업그레이드가 실패한다(지금 운영 데이터 없음). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스). 한 계정은 질문 하나에 답 하나.
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
 - 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `guest_token`이 `NULL`, `author_nickname`이 그 계정의 지금 `nickname`이다.
 - 같은 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같게 유지한다(닉네임을 바꾸면 같은 트랜잭션에서 모두 바꾼다). 이 계약 밖에서 넣은 행은 정하지 않는다.
+- 동시성: 같은 계정의 답 작성(`POST /invites/{code}/answers`)과 닉네임 바꾸기(`PUT /me/nickname`)가 동시에 일어나도, 모두 끝난 뒤 그 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같다. 두 요청의 응답은 각자의 규칙대로(`201`/`409`, `200`/`409`)이고 `503`이 아니다.
+
+## 닉네임 규칙 (RFC 8266 Nickname 프로필을 따른다)
+
+- 정리(`PUT /me/nickname`의 입력 → 저장 값), 순서대로:
+  1. 유니코드 NFKC로 정규화한다(전각 영문·숫자가 반각이 된다: `Ｇｉｎｉ` → `Gini`).
+  2. 일반 범주 `Zs`(공백 문자)인 글자를 모두 U+0020으로 바꾼다.
+  3. 앞뒤 U+0020을 지운다.
+  4. 연속한 U+0020을 하나로 줄인다(`지  니` → `지 니`).
+- 금지 글자(정리한 값에 하나라도 있으면 `400 invalid_nickname`):
+  - U+0000과 짝 없는 서로게이트(공통 규칙)
+  - 일반 범주 `Cc`(제어 문자: 탭, 줄바꿈 포함), `Cf`(서식 문자: 폭 0 공백 U+200B, 양방향 제어 U+202A–U+202E·U+2066–U+2069 등), `Co`(사용자 정의 영역), `Zl`, `Zp`. 단 U+200D(ZWJ, 이모지 조합에 쓰임)는 허용한다.
+  - 한글 채움 문자 U+115F, U+1160, U+3164, U+FFA0(화면에 비어 보인다).
+- 길이: 정리한 값이 1–20자(코드 포인트). 빈 값은 `400 invalid_nickname`.
+- 비교 키 `nickname_key_of(nickname)`: 정리한 값에 파이썬 `str.lower()`를 적용하고 U+200D를 모두 지운 값. 다른 계정의 키와 같으면 겹침이다.
+- 결과 예: `Gini` = `gini` = `GINI` = `Ｇｉｎｉ`(겹침). `Ä` = `ä`(겹침). `Gini` + U+200B, `Gi` + U+202E + `ni`, U+3164만 → `400`. `Gini` + U+200D → 저장은 되지만 키가 `gini`라 `Gini`와 겹친다. `지 니`와 `지니`는 다른 닉네임이다(띄어쓰기는 비교에서 빼지 않는다, RFC 8266과 같음). 탭이 든 `지\t니` → `400`.
+- 닮은 글자(러시아 문자 `а`와 영문 `a` 등, Unicode UTS #39)는 이 계약에서 같게 보지 않는다(로드맵에 후속).
 
 ## 공통
 
@@ -71,7 +89,7 @@
 
 - 요청: `{"nickname": str}`. 다른 키는 무시한다.
 - 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body` ② `nickname`.
-- `nickname`: 문자열이어야 한다. 유니코드 NFC로 정규화한 뒤 앞뒤 공백을 제거한 값이 1–20자여야 하고 금지 글자가 없어야 한다. 아니면 `400 invalid_nickname`. 저장·응답은 그 값.
+- `nickname`: 문자열이어야 한다. "닉네임 규칙"으로 정리한 값이 1–20자이고 금지 글자가 없어야 한다. 아니면 `400 invalid_nickname`. 저장·응답은 정리한 값.
 - 다른 계정의 `nickname_key`와 같으면 `409 nickname_taken`. 바뀌는 것은 없다. 보는 계정 자신의 지금 값과 키가 같으면(예: `gini` → `Gini`) 겹침이 아니다.
 - 성공: `200 {"nickname": str}`. `User.nickname`, `User.nickname_key`, 그 계정의 모든 답의 `author_nickname`을 한 트랜잭션으로 바꾼다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 동시성: 서로 다른 계정이 같은 키의 닉네임을 동시에 요청하면 정확히 하나만 `200`이고 나머지는 `409 nickname_taken`이다(`503`이 아니다).
@@ -144,7 +162,7 @@
 
 ## 경계와 오류
 
-- 닉네임: 20자 → 성공, 21자 → `400`. 공백만 → `400`. NFD로 보낸 `"지니"`는 NFC `"지니"`로 저장되고, 다른 계정의 NFC `"지니"`와 겹친다(`409`). `Gini`가 있으면 다른 계정의 `gini`는 `409`. 한글 대소문자 개념 없음.
+- 닉네임: 정리한 값 20자 → 성공, 21자 → `400`. 공백만 → `400`. NFD로 보낸 `"지니"`는 NFKC `"지니"`로 저장되고, 다른 계정의 `"지니"`와 겹친다(`409`). `Gini`가 있으면 다른 계정의 `gini`, `Ｇｉｎｉ`는 `409`. 나머지 예는 "닉네임 규칙".
 - 답 본문: 2000자 → 성공, 2001자 → `400`.
 - 공개일 경계: 공개 전 질문은 `reveal_at - 1마이크로초`에 `201`, `reveal_at`에 `409 question_closed`. 공개 뒤 질문은 `reveal_at - 1마이크로초`에 `409 question_not_open`, `reveal_at`에 `201`.
 - 수정·삭제: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
