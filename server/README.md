@@ -77,6 +77,32 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 한 계정은 24시간에 시즌 20개까지 만든다(넘으면 429 + `Retry-After`). 테스트에서 초대 코드를 정하려면
 `create_app(invite_code_factory=...)`에 정규형 코드를 돌려주는 함수를 넘긴다.
 
+질문 항목은 문자열(공개 전 질문) 또는 `{"text": "...", "answer_phase": "after_reveal"}` 객체다. 공개 전 질문이
+하나는 있어야 한다.
+
+### 닉네임, 답, 트리 (계약: `docs/architecture/contracts/answers.md`)
+
+모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(서비스 전체에서 ASCII 대소문자만 무시하고
+겹치지 않는다). 마이그레이션 `0005` 이상이 필요하다.
+
+```bash
+curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken
+curl localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN"            # 200 {"nickname": ... | null}
+curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
+                                         # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}
+curl localhost:8080/invites/K7MQ-XP2R/tree -H "Authorization: Bearer $TOKEN"
+                                         # 200 {"season": {...}, "viewer": {...}, "answers": [...]}
+curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"body":"고친 답"}'   # 200, 공개 뒤엔 409 answer_locked
+curl -X DELETE localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN"  # 204
+```
+
+공개 전 질문은 공개일 전까지, 공개 뒤 질문은 공개일부터 받는다(공개 뒤 질문은 참여자와 시즌 주인만).
+한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지. 트리는 참여자와 시즌 주인에게만 답을 보여 주고,
+공개 전에는 내 답 본문만 있다.
+
 ## 검사와 테스트
 
 ```bash
@@ -99,7 +125,7 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 
 ```bash
 DATABASE_URL=$TEST_DATABASE_URL uv run alembic upgrade head
-DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0004 -m "설명"
+DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0006 -m "설명"
 ```
 
 생성된 파일은 꼭 읽고 고친다. `downgrade()`도 반드시 동작해야 한다.
@@ -116,7 +142,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 ## 규칙 (요약)
 
-- 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`). 시즌·초대 코드 조회는 답 개수만 센다 (`app/services/seasons.py`).
+- 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`). 시즌·초대 코드 조회는 답 개수만 센다 (`app/services/seasons.py`). 트리는 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.

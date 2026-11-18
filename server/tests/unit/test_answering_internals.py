@@ -1,0 +1,327 @@
+"""답·닉네임 구현 세부: 입력 정리 함수, 답 받는 기간·잠김 판단, advisory lock 키, 질문 객체 파서,
+닉네임 키 CHECK, 닉네임 맞바꾸기 경쟁, 볼 수 없는 계정의 트리가 답 행을 읽지 않는 것,
+`ON CONFLICT` 뒷받침.
+
+계약 동작(검사 순서, 경계, 동시성, 응답 모양, 새지 않는 것)은 인수 테스트가 지킨다.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import uuid
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import event, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
+
+from app.api.answers import _STATUS, answer_item
+from app.db.models import Answer, Question, Season, User
+from app.services import answering, nicknames
+from app.services import auth as auth_service
+from app.services import seasons as seasons_service
+from app.services.answers import AnswerView
+
+SM = async_sessionmaker[AsyncSession]
+T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
+US = timedelta(microseconds=1)
+
+
+# ---------------------------------------------------------------- 입력 정리 (DB 없음)
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("  지니 ", "지니"),
+        ("가" * 20, "가" * 20),
+        ("가" * 21, None),
+        ("", None),
+        ("　", None),
+        ("지\x00니", None),
+        ("\ud800", None),
+        (None, None),
+        (1, None),
+        ("é", "é"),  # NFC로 합쳐 한 글자
+    ],
+)
+def test_parse_nickname(raw: object, expected: str | None) -> None:
+    assert nicknames.parse_nickname(raw) == expected
+
+
+def test_nfc_comes_before_the_length_check() -> None:
+    # NFD 40 코드 포인트 = NFC 20자
+    decomposed = "가" * 20
+    assert nicknames.parse_nickname(decomposed) == "가" * 20
+
+
+@pytest.mark.parametrize(
+    ("nickname", "key"),
+    [("Gini", "gini"), ("AZaz@[`{", "azaz@[`{"), ("Ärger", "Ärger"), ("\uff27", "\uff27")],
+)
+def test_nickname_key_lowercases_only_ascii_letters(nickname: str, key: str) -> None:
+    assert nicknames.nickname_key(nickname) == key
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (" 답 ", "답"),
+        ("가" * 2000, "가" * 2000),
+        ("가" * 2001, None),
+        ("\n\t", None),
+        ("답\x00", None),
+        ("답\udfff", None),
+        (["답"], None),
+    ],
+)
+def test_parse_body(raw: object, expected: str | None) -> None:
+    assert answering.parse_body(raw) == expected
+
+
+def test_parse_uuid_accepts_what_python_accepts_and_nothing_else() -> None:
+    u = uuid.uuid4()
+    assert answering.parse_uuid(str(u).upper()) == u
+    assert answering.parse_uuid("{" + str(u) + "}") == u
+    assert answering.parse_uuid(str(u) + "0") is None
+    assert answering.parse_uuid(u.int) is None
+    assert answering.parse_uuid(None) is None
+
+
+def test_phase_refusal_switches_exactly_at_reveal() -> None:
+    before, after = seasons_service.BEFORE_REVEAL, seasons_service.AFTER_REVEAL
+    assert answering.phase_refusal(before, T0, T0 - US) is None
+    assert answering.phase_refusal(before, T0, T0) == answering.Refused("question_closed")
+    assert answering.phase_refusal(after, T0, T0 - US) == answering.Refused("question_not_open")
+    assert answering.phase_refusal(after, T0, T0) is None
+    assert answering.phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
+
+
+def _mine(phase: str) -> answering.MyAnswer:
+    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", T0 - US, phase, T0)
+
+
+def test_is_locked() -> None:
+    assert not answering.is_locked(_mine(seasons_service.BEFORE_REVEAL), T0 - US)
+    assert answering.is_locked(_mine(seasons_service.BEFORE_REVEAL), T0)
+    assert answering.is_locked(_mine(seasons_service.AFTER_REVEAL), T0 - timedelta(days=1))
+
+
+def test_lock_keys_are_int4_and_namespaces_differ() -> None:
+    sid = uuid.uuid4()
+    key = answering.season_lock_key(sid)
+    assert key == answering.season_lock_key(sid)
+    assert -(2**31) <= key < 2**31
+    namespaces = {
+        int(answering.ANSWER_LOCK_NAMESPACE),
+        int(nicknames.NICKNAME_LOCK_NAMESPACE),
+        int(seasons_service.SEASON_LOCK_NAMESPACE),
+        int(auth_service.ADVISORY_LOCK_NAMESPACE),
+    }
+    assert len(namespaces) == 4
+
+
+@pytest.mark.parametrize(
+    ("item", "expected"),
+    [
+        ("  질문 ", seasons_service.NewQuestion("질문")),
+        ({"text": "질문"}, seasons_service.NewQuestion("질문")),
+        (
+            {"text": "질문", "answer_phase": "after_reveal", "x": 1},
+            seasons_service.NewQuestion("질문", "after_reveal"),
+        ),
+        ({"text": "질문", "answer_phase": None}, None),
+        ({"text": "질문", "answer_phase": True}, None),
+        ({"answer_phase": "before_reveal"}, None),
+        (["질문"], None),
+        (1, None),
+    ],
+)
+def test_parse_question(item: object, expected: seasons_service.NewQuestion | None) -> None:
+    assert seasons_service.parse_question(item) == expected
+
+
+def test_parse_questions_needs_a_before_reveal_question() -> None:
+    after = {"text": "뒤", "answer_phase": "after_reveal"}
+    assert seasons_service.parse_questions([after]) is None
+    parsed = seasons_service.parse_questions([after, "앞"])
+    assert parsed is not None
+    assert [q.answer_phase for q in parsed] == ["after_reveal", "before_reveal"]
+
+
+def test_every_refusal_code_has_a_status() -> None:
+    codes = {
+        "invalid_body",
+        "invalid_nickname",
+        "nickname_taken",
+        "nickname_required",
+        "invalid_question",
+        "invalid_answer_body",
+        "question_closed",
+        "question_not_open",
+        "not_participant",
+        "already_answered",
+        "season_full",
+        "answer_locked",
+        "not_found",
+    }
+    assert set(_STATUS) == codes
+    assert _STATUS["not_participant"] == 403
+    assert {_STATUS[c] for c in codes if c.startswith("invalid_")} == {400}
+
+
+def test_answer_item_has_exactly_the_contract_keys_and_utc_time() -> None:
+    from datetime import timezone
+
+    view = AnswerView(
+        uuid.uuid4(), uuid.uuid4(), "n", T0.astimezone(timezone(timedelta(hours=9))), None, False
+    )
+    item = answer_item(view)
+    assert set(item) == {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"}
+    assert item["created_at"] == "2031-03-14T01:00:00+00:00"
+
+
+# ---------------------------------------------------------------- DB
+
+
+async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
+    async with sm.begin() as s:
+        user = User(
+            nickname=nickname,
+            nickname_key=None if nickname is None else nicknames.nickname_key(nickname),
+        )
+        s.add(user)
+        await s.flush()
+        return user.id
+
+
+async def _season(sm: SM, owner: uuid.UUID, *phases: str) -> tuple[Season, list[uuid.UUID]]:
+    async with sm.begin() as s:
+        season = Season(owner_user_id=owner, title="t", reveal_at=T0)
+        s.add(season)
+        await s.flush()
+        qs = [
+            Question(season_id=season.id, text="q", position=i, answer_phase=p)
+            for i, p in enumerate(phases or ("before_reveal",), start=1)
+        ]
+        s.add_all(qs)
+        await s.flush()
+        return season, [q.id for q in qs]
+
+
+async def test_the_database_rejects_a_key_that_does_not_match_the_nickname(sm: SM) -> None:
+    async with sm() as s:
+        s.add(User(nickname="Gini", nickname_key="Gini"))
+        with pytest.raises(IntegrityError):
+            await s.flush()
+        await s.rollback()
+    async with sm() as s:
+        s.add(User(nickname=None, nickname_key="gini"))
+        with pytest.raises(IntegrityError):
+            await s.flush()
+        await s.rollback()
+
+
+async def test_swapping_nicknames_concurrently_never_errors(sm: SM) -> None:
+    a = await _user(sm, "gini")
+    b = await _user(sm, "tree")
+
+    async def change(user_id: uuid.UUID, value: str) -> str | nicknames.NicknameTaken:
+        async with sm.begin() as s:
+            result = await nicknames.set_nickname(s, user_id, value)
+            await asyncio.sleep(0.05)  # 다른 쪽이 잠금을 기다리게 잡고 있는다
+            return result
+
+    results = await asyncio.gather(change(a, "tree"), change(b, "gini"))
+    assert list(results) == [nicknames.NicknameTaken(), nicknames.NicknameTaken()]
+    async with sm() as s:
+        rows = {r.id: r.nickname for r in await s.execute(select(User.id, User.nickname))}
+    assert rows == {a: "gini", b: "tree"}
+
+
+async def test_set_nickname_rewrites_only_my_answers(sm: SM) -> None:
+    me = await _user(sm, "old")
+    other = await _user(sm, "other")
+    _, (q,) = await _season(sm, other)
+    async with sm.begin() as s:
+        s.add(Answer(question_id=q, author_nickname="old", user_id=me, body="b"))
+        s.add(Answer(question_id=q, author_nickname="other", user_id=other, body="b"))
+        s.add(Answer(question_id=q, author_nickname="게스트", guest_token="g", body="b"))
+    async with sm.begin() as s:
+        assert await nicknames.set_nickname(s, me, "New") == "New"
+    async with sm() as s:
+        names = sorted((await s.execute(select(Answer.author_nickname))).scalars())
+        assert await nicknames.get_nickname(s, me) == "New"
+    assert names == ["New", "other", "게스트"]
+
+
+@pytest.fixture
+def statements(unit_engine: AsyncEngine) -> Iterator[list[str]]:
+    seen: list[str] = []
+
+    def record(conn: Any, cursor: Any, statement: str, *args: Any) -> None:
+        seen.append(statement)
+
+    event.listen(unit_engine.sync_engine, "before_cursor_execute", record)
+    yield seen
+    event.remove(unit_engine.sync_engine, "before_cursor_execute", record)
+
+
+async def test_a_tree_for_an_account_that_cannot_view_reads_no_answer_columns(
+    sm: SM, statements: list[str]
+) -> None:
+    owner = await _user(sm, "owner")
+    p = await _user(sm, "p")
+    stranger = await _user(sm, "stranger")
+    season, (q,) = await _season(sm, owner)
+    async with sm.begin() as s:
+        s.add(Answer(question_id=q, author_nickname="p", user_id=p, body="비밀"))
+    statements.clear()
+    async with sm.begin() as s:
+        tree = await answering.read_tree(s, season, stranger, T0 + timedelta(days=1))
+    assert (tree.is_owner, tree.is_participant, tree.answers) == (False, False, ())
+    assert tree.season.answer_count == 1
+    for st in statements:
+        assert "answers.body" not in st, st
+        assert "answers.author_nickname" not in st, st
+
+
+async def test_a_conflicting_insert_is_already_answered_not_an_error(sm: SM) -> None:
+    # 시즌 잠금을 거치지 않은 쓰기(이 계약 밖)와 겹친 경우: "이미 답함" 확인은 아직 커밋되지 않은
+    # 행을 보지 못하고 지나가고, INSERT가 그 트랜잭션을 기다린 뒤 ON CONFLICT DO NOTHING으로 받는다.
+    owner = await _user(sm, "owner")
+    season, (q,) = await _season(sm, owner)
+    async with sm() as outside:
+        outside.add(Answer(question_id=q, author_nickname="owner", user_id=owner, body="밖"))
+        await outside.flush()
+
+        async def create() -> AnswerView | answering.Refused:
+            async with sm.begin() as s:
+                return await answering.create_answer(
+                    s, season, owner, {"question_id": str(q), "body": "안"}, T0 - US
+                )
+
+        task = asyncio.create_task(create())
+        await asyncio.sleep(0.3)
+        assert not task.done(), "INSERT가 겹치는 행의 트랜잭션을 기다려야 한다"
+        await outside.commit()
+    assert await task == answering.Refused("already_answered")
+    async with sm() as s:
+        assert list((await s.execute(select(Answer.body))).scalars()) == ["밖"]
+
+
+async def test_after_reveal_questions_need_owner_or_participant(sm: SM) -> None:
+    owner = await _user(sm, "owner")
+    stranger = await _user(sm, "stranger")
+    season, (q_before, q_after) = await _season(sm, owner, "before_reveal", "after_reveal")
+    payload = {"question_id": str(q_after), "body": "뒤"}
+    async with sm.begin() as s:
+        refused = await answering.create_answer(s, season, stranger, payload, T0)
+        assert refused == answering.Refused("not_participant")
+        assert isinstance(await answering.create_answer(s, season, owner, payload, T0), AnswerView)
+        assert not await answering.is_participant(s, season.id, stranger)
+        assert await answering.is_participant(s, season.id, owner)
+    assert q_before != q_after

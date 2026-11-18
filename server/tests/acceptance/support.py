@@ -28,6 +28,7 @@ from tink.proto import common_pb2, hmac_pb2, tink_pb2
 
 __all__ = [
     "AEAD_KEYSET_AAD",
+    "ANSWER_PHASES",
     "AUTH_T0",
     "DISPLAY_INVITE_CODE",
     "INVITE_ALPHABET",
@@ -160,11 +161,16 @@ class Factory:
         )
 
     async def question(
-        self, season: Any, *, position: int = 1, text: str = "올해 가장 고마웠던 순간은?"
+        self,
+        season: Any,
+        *,
+        position: int = 1,
+        text: str = "올해 가장 고마웠던 순간은?",
+        **kw: Any,
     ) -> Any:
         from app.db.models import Question
 
-        return await self._save(Question(season_id=season.id, text=text, position=position))
+        return await self._save(Question(season_id=season.id, text=text, position=position, **kw))
 
     async def answer(
         self,
@@ -784,7 +790,10 @@ SEASON_DETAIL_KEYS = frozenset(
 INVITE_SEASON_KEYS = frozenset(
     {"invite_code", "title", "theme", "object_type", "reveal_at", "questions", "answer_count"}
 )
-QUESTION_KEYS = frozenset({"id", "position", "text"})
+# 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
+# 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase"}.
+QUESTION_KEYS = frozenset({"id", "position", "text", "answer_phase"})
+ANSWER_PHASES = ("before_reveal", "after_reveal")
 
 
 def instant(value: object) -> datetime:
@@ -803,6 +812,7 @@ def assert_questions_shape(questions: object) -> list[dict[str, Any]]:
         uuid.UUID(q["id"])
         assert type(q["position"]) is int, q
         assert isinstance(q["text"], str), q
+        assert q["answer_phase"] in ANSWER_PHASES, q
     positions = [q["position"] for q in questions]
     assert positions == sorted(positions), "질문은 position 오름차순"
     return questions

@@ -3,18 +3,22 @@
 ## 구성
 
 - `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
-- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
+- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 트리 조회 `/invites/{code}/tree`, 답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
   - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 로컬은 `ConsoleSender`. → ADR 0005
   - 모듈 구조
     - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None)
-    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`는 503
+    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
     - `app/services/auth.py` — 인증번호 요청·확인, 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
-    - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 트랜잭션 경계, `SeasonDetail`·`InviteSeason` 응답 모양
-    - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록·상세, 초대 코드로 열기
+    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 오류 응답
+    - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. `SeasonDetail`·`InviteSeason` 응답 모양
+    - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록·상세, 초대 코드로 열기
+    - `app/api/answers.py` — `/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}` 라우터. 오류 코드 → 상태 코드, `AnswerItem` 응답 모양
+    - `app/services/nicknames.py` — 닉네임 정리(NFC, 앞뒤 공백, 1~20자), `nickname_key`, 겹침 확인과 바꾸기(그 계정 답의 `author_nickname`도 함께)
+    - `app/services/answering.py` — 답 작성(검사 4~10단계, 시즌 잠금, 1000개 제한), 내 답 찾기·수정·삭제(공개 뒤 잠김), 트리 조회(참여자·시즌 주인 판단, 볼 수 없는 계정은 답 행을 읽지 않음)
     - `app/invite_codes.py` — 초대 코드 생성(`secrets`)·정규화·보여주는 형
     - `app/security/tokens.py` — 인증번호 생성·형식 검사, 세션 토큰 생성과 SHA-256
     - `app/security/phone.py` — 번호 정규화(한국 휴대폰만), 마스킹
@@ -29,18 +33,18 @@
 
 ## 데이터 모델
 
-마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개), `0004_season_invite_code.py`(`seasons.invite_code`, 기존 행마다 서로 다른 코드를 채운 뒤 제약). 제약 세부는 계약 문서.
+마이그레이션 `server/migrations/versions/`: `0001_initial_schema.py`(테이블 4개), `0002_forbid_empty_guest_token.py`(빈 `guest_token` 금지 CHECK), `0003_auth_otps_and_sessions.py`(인증 테이블 3개), `0004_season_invite_code.py`(`seasons.invite_code`, 기존 행마다 서로 다른 코드를 채운 뒤 제약), `0005_nicknames_and_answer_phase.py`(`users.nickname`·`nickname_key`, `questions.answer_phase`, `answers` `(question_id, user_id)` 부분 UNIQUE. 기존 답에 같은 쌍이 둘 이상이면 업그레이드가 실패한다). 제약 세부는 계약 문서.
 id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 모두 `timestamptz`, 문자열은 모두 `text`(길이 규칙은 `char_length` CHECK).
 
-- **users**: id, phone_enc(bytea, Tink AEAD AES-256-GCM 암호문), phone_hash(text, Tink MAC HMAC-SHA256 출력의 hex 74자, UNIQUE), kakao_id(UNIQUE), created_at
+- **users**: id, phone_enc(bytea, Tink AEAD AES-256-GCM 암호문), phone_hash(text, Tink MAC HMAC-SHA256 출력의 hex 74자, UNIQUE), kakao_id(UNIQUE), nickname(nullable, 1–20자 CHECK), nickname_key(nullable, UNIQUE, CHECK: `nickname`에서 ASCII `A`–`Z`만 소문자로 바꾼 값과 같다(`translate`), 둘 다 NULL이거나 둘 다 있다), created_at
 - **seasons**: id, owner_user_id(FK users, NOT NULL), title, theme, object_type(기본 `tree`), reveal_at, visibility(`private`/`link`/`public`, 기본 `link`, CHECK), invite_code(정규형 8글자 Crockford Base32, NOT NULL, UNIQUE, 정규형만 CHECK. ORM으로 만들 때 키를 생략하면 `init` 이벤트가 `generate_invite_code()`로 채우고, `None`을 명시하면 채우지 않는다), created_at
-- **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE)
-- **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지)
+- **questions**: id, season_id(FK seasons, ON DELETE CASCADE), text, position(시즌 안에서 UNIQUE), answer_phase(`before_reveal`/`after_reveal`, 기본 `before_reveal`, CHECK)
+- **answers**: id, question_id(FK questions, ON DELETE CASCADE), author_nickname(1–20자), user_id(FK users, nullable), guest_token(nullable), body(1–2000자), created_at. CHECK: user_id 또는 guest_token 중 하나 이상, guest_token은 NULL이거나 1자 이상(빈 문자열 금지). 부분 UNIQUE 인덱스 `uq_answers_question_id_user_id`: `(question_id, user_id) WHERE user_id IS NOT NULL`(한 계정은 질문 하나에 답 하나)
 - **otps** (인증번호, 수락된 요청 하나당 한 행): id(bigint identity), phone_hash, code_tag(bytea, 인증번호의 Tink MAC), issued_at, wrong_attempts(0–5, CHECK), used_at(nullable). 인덱스 (phone_hash, id). 번호의 "가장 최근 발급"은 id가 가장 큰 행. 하루 창을 지난 행은 그 번호의 다음 수락 때 지운다
 - **auth_phone_states** (번호별 연속 실패 잠금): phone_hash(PK), consecutive_failures(≥0, CHECK), locked_until(nullable). 인증번호를 받은 적 없는 번호도 실패하면 행이 생긴다
 - **auth_sessions** (세션): id(UUID), user_id(FK users, ON DELETE CASCADE), token_hash(bytea, 세션 토큰의 SHA-256, UNIQUE), created_at, expires_at(발급 + 30일). 로그아웃하면 행을 지운다
 
-게스트 답은 `guest_token`으로 추적하다가 인증 시 `claim_guest`가 `user_id`로 묶는다(UPDATE 한 문장, 멱등).
+게스트 답은 `guest_token`으로 추적하다가 인증 시 `claim_guest`가 `user_id`로 묶는다(UPDATE 한 문장, 멱등). 옮기면 `(question_id, user_id)` UNIQUE를 어기는 경우 `IntegrityError`가 나고, 호출자가 롤백하면 아무것도 옮겨지지 않는다. 2026-11-18부터 API는 게스트 답을 만들지 않는다(답 작성은 로그인 필수, 정리는 로드맵 4).
 
 번호 암호화와 조회 해시는 Tink 키셋으로 한다(ADR 0006). 키셋은 원본 키 대신 JSON 키셋으로 받고, 운영에서는 Cloud KMS 키(KEK, `KMS_KEK_URI`)로 암호화된 키셋을 시작 시 한 번 푼다(키셋 복호화 AAD는 용도별 고정). 로컬·테스트는 `python -m app.security.keys generate`로 만든 평문 키셋. 키셋의 모든 키(DISABLED·DESTROYED 포함)가 허용 형식이어야 하며, 예외로 키 재료가 없는 DESTROYED 키는 형식을 따지지 않는다.
 
@@ -71,9 +75,21 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 초대 코드는 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 넣는다. 겹치면 코드를 다시 골라 한 요청에서 5번까지 시도하고, 모두 겹치면 503이고 아무것도 남지 않는다.
 - 초대 코드로 열기는 코드를 먼저 정규화한다. 형식이 틀리면 DB를 거치지 않고 404. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임이 없고 답은 개수만 센다(답 본문 열을 SELECT 하지 않는다).
 
+## 답 (닉네임, 작성·수정·삭제, 트리)
+
+계약은 [`contracts/answers.md`](contracts/answers.md), 요구사항은 `docs/product/requirements/guest-answer.md`.
+
+- `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`, `POST /invites/{code}/answers` → 201, `PATCH /answers/{answer_id}` → 200, `DELETE /answers/{answer_id}` → 204. 모두 로그인이 필요하다.
+- 순서: 준비 안 됨 503 → Bearer 형식 401 → 시계가 naive면 503 → 세션 조회(DB 오류 503, 모르는·만료된 토큰 401) → 엔드포인트별 검사. 형식이 틀린 초대 코드는 세션 조회 뒤 시즌을 찾는 SELECT 없이 404, UUID가 아닌 `answer_id`는 404.
+- 닉네임은 계정에 하나, 서비스 전체에서 `nickname_key`(ASCII 대소문자만 무시)로 겹치지 않는다. 바꾸기는 모두 `pg_advisory_xact_lock(닉네임 네임스페이스, 0)` 하나로 줄 세운다(드문 쓰기). 그래서 같은 키를 동시에 요청하거나 두 계정이 닉네임을 맞바꾸려 해도 UNIQUE 위반·교착 없이 200/409만 나온다. 바꾸면 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`도 바꾼다.
+- 답 작성은 계정 행을 `FOR SHARE`로 읽어 닉네임을 얻는다(닉네임 바꾸기와 겹치면 한쪽이 기다린다). 질문·본문·답 받는 기간·참여자 검사 뒤, `pg_advisory_xact_lock(답 네임스페이스, 시즌 id 앞 4바이트)`로 시즌을 잠그고 "이미 답함"과 시즌 답 1000개를 센다. 삽입은 `ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`. 그래서 동시 요청에도 201/409만 나오고 1000개를 넘지 않는다.
+- 공개 전 질문은 `clock() < reveal_at`에만, 공개 뒤 질문은 `clock() >= reveal_at`부터 마감 없이 받는다. 공개 뒤 질문은 참여자(그 시즌에 `user_id` 답이 있는 계정)나 시즌 주인만 답한다.
+- 수정·삭제는 내 답 행만 `FOR UPDATE`로 찾는다(본문 열 없이). 공개 뒤 질문의 답이거나 시즌이 공개면 잠긴다(409). 옛 본문은 다른 곳에 옮기지 않는다.
+- 트리: 볼 수 있는 계정(참여자 또는 시즌 주인)이 아니면 답 행을 아예 읽지 않고 `answers`는 빈 배열이다(공개 뒤에도). 볼 수 있으면 `list_answers`로 읽는다: 공개 전에는 메타데이터만 읽고 내 답 본문만 소유 조건을 건 별도 조회로 가져온다. 순서는 `created_at`, 같으면 `id`(PostgreSQL UUID 순서 = 소문자 문자열 순서).
+
 ## 보안 원칙
 
-- 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다. 판정 기준: 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행에 남의 답 본문이나 본문에서 파생된 값(길이, 해시, 일부분)이 없다(내 답이 있는 viewer 포함). `Viewer(guest_token="")`는 게스트 토큰이 없는 것으로 본다.
+- 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 공개 뒤에도 답 본문은 그 시즌 참여자와 시즌 주인에게만 내려주고, 그 밖의 계정 요청에서는 답 행을 읽지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다. 판정 기준: 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행에 남의 답 본문이나 본문에서 파생된 값(길이, 해시, 일부분)이 없다(내 답이 있는 viewer 포함). `Viewer(guest_token="")`는 게스트 토큰이 없는 것으로 본다.
 - 번호는 암호화 저장, 다른 참여자에게는 닉네임만 노출. 번호 원문·인증번호·세션 토큰·답 본문·접속 문자열·키셋은 로그와 오류 응답에 넣지 않는다(설정 검증 오류는 `str`/`repr`/`errors()` 어디에도 입력값을 싣지 않고, 키셋 로딩 오류는 원인 예외를 연결하지 않음).
 - 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비).
 

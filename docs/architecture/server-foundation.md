@@ -70,10 +70,10 @@
 - `app.db.base.Base` — SQLAlchemy `DeclarativeBase`.
 - `app.db.session.create_engine(url: str) -> AsyncEngine`, `create_sessionmaker(engine) -> async_sessionmaker[AsyncSession]`
 - `app.db.models`: `User`, `Season`, `Question`, `Answer`. id는 UUID. 시각은 timezone-aware(`timestamptz`).
-  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `created_at`
+  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`
   - `Season`: `id`, `owner_user_id` (FK User, NOT NULL), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `invite_code` (NOT NULL, UNIQUE, 정규형만 CHECK, 생략하면 ORM이 채움 — `docs/architecture/contracts/seasons.md` "데이터"), `created_at`
-  - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE)
-  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다. `guest_token`은 NULL이거나 1자 이상이다(빈 문자열 금지, CHECK 제약). 빈 문자열은 식별자로 보지 않는다.
+  - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE), `answer_phase` (`before_reveal` | `after_reveal`, 기본값 `before_reveal`, CHECK — `contracts/answers.md`)
+  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다. `guest_token`은 NULL이거나 1자 이상이다(빈 문자열 금지, CHECK 제약). 빈 문자열은 식별자로 보지 않는다. `(question_id, user_id)`는 `user_id`가 있는 행에서 UNIQUE(`contracts/answers.md`). 2026-11-18부터 API는 게스트 답을 만들지 않는다(`guest_token`, `claim_guest`는 정리 예정, 로드맵 4).
 - `id`와 `created_at`은 생략하면 자동으로 채워진다 (UUID, 현재 시각 timezone-aware). `object_type`/`visibility` 기본값은 ORM 기본값과 DB `server_default` 둘 다 둔다.
 - 길이 규칙(닉네임 1–20자, 본문 1–2000자, 빈 문자열 금지)은 `CHECK (char_length(...) BETWEEN ...)` 제약으로 둔다. varchar 길이 제한(`String(20)`)으로 구현하지 않는다.
 - DB 제약 위반(UNIQUE, FK, NOT NULL, CHECK)은 모두 `sqlalchemy.exc.IntegrityError`로 드러난다.
@@ -101,3 +101,4 @@
   - 이미 다른 사용자에게 연결된 답은 건드리지 않는다.
   - 호출 후 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
   - 빈 문자열 `guest_token`이면 아무것도 옮기지 않고 `0`.
+  - 옮기면 `(question_id, user_id)` UNIQUE(`contracts/answers.md`)를 어기게 되는 경우(같은 토큰의 답 둘이 한 질문에 있음, 그 계정이 이미 그 질문에 답함) `sqlalchemy.exc.IntegrityError`를 올린다. 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.

@@ -16,7 +16,8 @@ from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.api.auth import _BEARER as AUTH_BEARER
-from app.api.seasons import bearer_token, invite_season, season_detail
+from app.api.common import bearer_token
+from app.api.seasons import invite_season, season_detail
 from app.db.models import Answer, AuthSession, Season, User
 from app.invite_codes import is_normal_form
 from app.security.tokens import token_digest
@@ -163,7 +164,7 @@ def _new(**kw: Any) -> service.NewSeason:
     base: dict[str, Any] = {
         "title": "t",
         "theme": None,
-        "questions": ("q1", "q2"),
+        "questions": (service.NewQuestion("q1"), service.NewQuestion("q2")),
         "reveal_at": T0 + timedelta(days=1),
     }
     return service.NewSeason(**{**base, **kw})
@@ -275,7 +276,11 @@ async def test_questions_get_positions_in_array_order(sm: SM) -> None:
     owner = await _user(sm)
     async with sm.begin() as s:
         view = await service.create_season(
-            s, owner, _new(questions=("다", "가", "나")), T0, lambda: "FFFFFFFF"
+            s,
+            owner,
+            _new(questions=tuple(service.NewQuestion(t) for t in ("다", "가", "나"))),
+            T0,
+            lambda: "FFFFFFFF",
         )
     assert isinstance(view, service.SeasonView)
     async with sm.begin() as s:

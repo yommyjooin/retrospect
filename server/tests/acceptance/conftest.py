@@ -33,6 +33,7 @@ from tests.acceptance.support import (
     run_alembic,
     truncate_public_tables,
 )
+from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
 # 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
@@ -226,3 +227,36 @@ def season_app_factory(
 def api(season_app_factory: SeasonAppFactory) -> SeasonApi:
     """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (시즌 계약용 도우미)."""
     return season_app_factory()
+
+
+# ---------------------------------------------------------------- answers (contracts/answers.md)
+
+
+@pytest.fixture
+def answer_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender
+) -> Iterator[AnswerAppFactory]:
+    """같은 DB를 쓰는 새 `create_app()` 인스턴스(lifespan 포함)를 `AnswerApi`로 감싸 띄운다.
+
+    기본은 공용 시계(`clock`), 공용 문자 흉내(`sender`).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *, app_clock: Any = None, sms_sender: RecordingSender | None = None
+        ) -> AnswerApi:
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(sms_sender=s, clock=c)
+            client = stack.enter_context(TestClient(app))
+            return AnswerApi(client, c, s)
+
+        yield make_app
+
+
+@pytest.fixture
+def aapi(answer_app_factory: AnswerAppFactory) -> AnswerApi:
+    """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (답 계약용 도우미)."""
+    return answer_app_factory()

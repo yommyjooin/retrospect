@@ -90,8 +90,13 @@ async def test_concurrent_claims_move_each_answer_once(sm: SM) -> None:
         other = User()
         s.add(other)
         await s.commit()
-    for _ in range(3):
-        await _answer(sm, q, guest_token="tok")
+    # 한 계정은 질문 하나에 답 하나(부분 UNIQUE): 옮긴 뒤 겹치지 않게 질문을 나눈다.
+    async with sm() as s:
+        more = [Question(season_id=q.season_id, text="q", position=p) for p in (2, 3)]
+        s.add_all(more)
+        await s.commit()
+    for question in (q, *more):
+        await _answer(sm, question, guest_token="tok")
 
     async def claim(user_id: uuid.UUID) -> int:
         async with sm() as s:
