@@ -1,7 +1,7 @@
 """계약: `docs/architecture/contracts/answers.md` "데이터 (server-foundation에 추가)".
 
 - `User.nickname`: 1~20자 CHECK(`char_length`), 처음에는 `NULL`.
-- `User.nickname_key`: UNIQUE. `nickname`이 `NULL`이면 `NULL`.
+- `User.nickname_key`: UNIQUE. `nickname`이 `NULL`이면 `NULL`. 둘 다 NULL이거나 둘 다 아니다.
 - `Question.answer_phase`: `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB
   `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스).
@@ -107,6 +107,37 @@ async def test_nickname_key_is_unique(make: Factory, session: Any) -> None:
 async def test_many_users_with_null_nickname_key_are_allowed(make: Factory) -> None:
     for _ in range(3):
         await make.user()
+
+
+@pytest.mark.parametrize(
+    ("nickname", "key"),
+    [
+        pytest.param("Gini", None, id="nickname-without-key"),
+        pytest.param(None, "gini", id="key-only"),
+    ],
+)
+async def test_nickname_and_nickname_key_are_both_null_or_both_set(
+    session: Any, nickname: str | None, key: str | None
+) -> None:
+    # 계약 f54ffe5: 둘 다 NULL이거나 둘 다 NULL이 아니다(DB CHECK).
+    await expect_integrity_error(session, User(nickname=nickname, nickname_key=key))
+
+
+async def test_clearing_only_one_of_nickname_and_nickname_key_is_rejected(
+    make: Factory, engine: Any
+) -> None:
+    user = await make.user(nickname="Gini", nickname_key="gini")
+    for column in ("nickname", "nickname_key"):
+        await sql_fails(
+            engine,
+            f"UPDATE {USERS} SET {column} = NULL WHERE id = :id",  # noqa: S608
+            {"id": user.id},
+        )
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(f"UPDATE {USERS} SET nickname = NULL, nickname_key = NULL WHERE id = :id"),  # noqa: S608
+            {"id": user.id},
+        )
 
 
 # ---------------------------------------------------------------- Question.answer_phase

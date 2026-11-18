@@ -195,6 +195,8 @@ OLD_ROWS: list[tuple[str, str]] = [
     ("지니", "지니"),
     ("Straße", "straße"),
     ("STRASSE", "strasse"),
+    ("Hi\ufe0f", "hi\ufe0f"),  # f54ffe5: U+FE0F는 새 키에서 지운다
+    ("\u2764\ufe0f", "\u2764\ufe0f"),
 ]
 
 
@@ -312,6 +314,15 @@ async def test_migration_0006_fails_when_an_existing_nickname_is_not_in_cleaned_
         pytest.param("a\u2028b", id="line-separator"),
         pytest.param(ZWJ, id="zwj-only-empty-key"),
         pytest.param(ZWJ * 2, id="zwj-x2-empty-key"),
+        # 계약 f54ffe5에서 더한 금지 글자와 키에서 지우는 글자
+        pytest.param("Gini\u034f", id="default-ignorable-Mn"),
+        pytest.param("Gini\ufe00", id="variation-selector-1"),
+        pytest.param("Gini\ufdd0", id="noncharacter"),
+        pytest.param("Gini\U0010ffff", id="plane-16-noncharacter"),
+        pytest.param("Gini\u0378", id="unassigned"),
+        pytest.param("\u2800", id="braille-blank"),
+        pytest.param("\ufe0f", id="vs16-only-empty-key"),
+        pytest.param(ZWJ + "\ufe0e", id="zwj-vs15-empty-key"),
     ],
 )
 async def test_migration_0006_fails_on_an_existing_nickname_with_a_forbidden_char_or_empty_key(
@@ -385,3 +396,35 @@ async def test_after_migration_0006_an_existing_capital_a_umlaut_blocks_a_new_sm
     assert_error(
         api.put_nickname(p.token, {"nickname": "\uff47\uff49\uff4e\uff49"}), 409, "nickname_taken"
     )
+
+
+# ---------------------------------------------------------------- 실패 메시지 (f54ffe5)
+
+
+@pytest.mark.parametrize(
+    ("rows", "fragments"),
+    [
+        pytest.param(
+            [("\u00c4rgqzx", "\u00c4rgqzx"), ("\u00e4rgqzx", "\u00e4rgqzx")],
+            ["rgqzx", "RGQZX"],
+            id="collision",
+        ),
+        pytest.param([("Qzx  wvk", "qzx  wvk")], ["Qzx", "qzx", "wvk"], id="not-cleaned"),
+        pytest.param([("Zxwvk\u200b", "zxwvk\u200b")], ["xwvk", "XWVK"], id="forbidden"),
+        pytest.param(
+            [(ZWJ + "\ufe0f", ZWJ + "\ufe0f")],
+            [ZWJ, "\ufe0f", "\\u200d", "\\ufe0f", "\\xe2\\x80\\x8d", "\\xef\\xb8\\x8f"],
+            id="empty-key",
+        ),
+    ],
+)
+async def test_migration_0006_failure_output_contains_no_nickname_or_key_characters(
+    at_0005: str, rows: list[tuple[str, str]], fragments: list[str]
+) -> None:
+    url = at_0005
+    await seed_users(url, rows)
+    result = alembic_result(url, "upgrade", "0006")
+    assert result.returncode != 0
+    output = result.stdout + result.stderr
+    for fragment in fragments:
+        assert fragment.lower() not in output.lower(), fragment

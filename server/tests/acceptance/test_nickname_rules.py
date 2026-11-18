@@ -27,12 +27,18 @@ from tests.acceptance.support_answers import (
     AnswerApi,
     Person,
     assert_error,
+    nickname_char_is_forbidden,
     nickname_key_of,
     nickname_precis,
     nickname_result,
 )
 
 ZWJ = "\u200d"
+VS15 = "\ufe0e"  # 텍스트 모양 선택자
+VS16 = "\ufe0f"  # 이모지 모양 선택자
+HEART = "\u2764"
+BRAILLE_BLANK = "\u2800"
+COMBINING_ACUTE = "\u0301"
 FULLWIDTH_GINI = "\uff27\uff49\uff4e\uff49"  # 전각 "Gini"
 FULLWIDTH_A = "\uff21"
 OGHAM_SPACE = "\u1680"  # Zs인데 NFKC가 바꾸지 않는다: 정리 \u2461가 따로 필요한 글자
@@ -107,6 +113,13 @@ def test_a_umlaut_upper_and_lower_collide(aapi: AnswerApi, first: str, second: s
         pytest.param("Gi\u202eni", id="gi-right-to-left-override-ni"),
         pytest.param("\u3164", id="hangul-filler-only"),
         pytest.param("지\t니", id="tab-inside"),
+        # 계약 f54ffe5의 결과 예
+        pytest.param("Gini\u034f", id="gini-combining-grapheme-joiner"),
+        pytest.param("Gini\ufe00", id="gini-variation-selector-1"),
+        pytest.param("Gini\ufdd0", id="gini-noncharacter"),
+        pytest.param("Gini\u0378", id="gini-unassigned"),
+        pytest.param(BRAILLE_BLANK, id="braille-blank-only"),
+        pytest.param(COMBINING_ACUTE, id="combining-acute-only"),
     ],
 )
 async def test_contract_examples_that_are_400_invalid_nickname(
@@ -322,12 +335,36 @@ def _forbidden_samples() -> list[Any]:
         "Zl": ["\u2028"],
         "Zp": ["\u2029"],
         "filler": ["\u115f", "\u1160", "\u3164", "\uffa0"],
+        # 계약 f54ffe5: Default_Ignorable 고정 목록. 범주가 Cf가 아닌 것(Mn, Cn)을 골랐다.
+        "ignorable-Mn": ["\u034f", "\u17b4", "\u180b", "\ufe00", "\ufe01", "\U000e0100"],
+        "ignorable-other": [
+            "\u180e",
+            "\u2065",
+            "\ufff0",
+            "\U0001bca0",
+            "\U0001d173",
+            "\U000e0fff",
+        ],
+        "noncharacter": [
+            "\ufdd0",
+            "\ufdef",
+            "\ufffe",
+            "\uffff",
+            "\U0001fffe",
+            "\U0002ffff",
+            "\U0010ffff",
+        ],
+        "Cn": ["\u0378", "\u0530", "\U0002fffd"],  # 파이썬 3.12(Unicode 15.0.0) 기준 미할당
+        "braille-blank": [BRAILLE_BLANK],
     }
     params = []
     for kind, chars in samples.items():
         for c in chars:
-            if kind != "filler":
+            if kind in {"Cc", "Cf", "Co", "Zl", "Zp", "Cn"}:
                 assert unicodedata.category(c) == kind, (hex(ord(c)), kind)
+            if kind == "ignorable-Mn":
+                assert unicodedata.category(c) == "Mn", hex(ord(c))
+            assert nickname_char_is_forbidden(c), hex(ord(c))
             params.append(pytest.param(c, id=f"{kind}-U+{ord(c):04X}"))
     return params
 
@@ -370,7 +407,97 @@ async def test_zwj_is_allowed_and_kept_in_the_saved_value(
 ) -> None:
     p = aapi.person()
     assert put_ok(aapi, p, value) == value
-    assert await stored_user(auth_db, p.user_id) == (value, value.lower().replace(ZWJ, ""))
+    assert await stored_user(auth_db, p.user_id) == (value, nickname_key_of(value))
+
+
+# ---------------------------------------------------------------- 키에서 지우는 글자 (f54ffe5)
+
+
+async def test_red_heart_with_vs16_is_saved_as_sent_and_its_key_is_the_bare_heart(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    p = aapi.person()
+    assert put_ok(aapi, p, HEART + VS16) == HEART + VS16
+    assert await stored_user(auth_db, p.user_id) == (HEART + VS16, HEART)
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        pytest.param("Gini", "Gini" + VS16, id="gini-then-vs16"),
+        pytest.param("Gini" + VS16, "gini", id="vs16-then-gini"),
+        pytest.param("Gini" + VS15, "GINI", id="vs15"),
+        pytest.param(HEART + VS16, HEART, id="heart-emoji-then-bare"),
+        pytest.param(HEART, HEART + VS16, id="bare-then-heart-emoji"),
+        pytest.param(HEART + VS15, HEART + VS16, id="text-then-emoji-presentation"),
+        pytest.param("Gini" + ZWJ + VS16, "gini", id="zwj-and-vs16"),
+    ],
+)
+def test_values_that_differ_only_by_key_removed_characters_collide(
+    aapi: AnswerApi, first: str, second: str
+) -> None:
+    assert_collides(aapi, first, second)
+
+
+@pytest.mark.parametrize(
+    ("value", "key"),
+    [
+        pytest.param("Gini" + VS16, "gini", id="vs16"),
+        pytest.param("Gini" + VS15, "gini", id="vs15"),
+        pytest.param(f"A{VS16}{ZWJ}{VS15}b", "ab", id="all-three"),
+        pytest.param("\U0001f468\u200d\U0001f469\ufe0f", "\U0001f468\U0001f469", id="emoji"),
+    ],
+)
+async def test_vs15_and_vs16_are_allowed_kept_and_removed_from_the_key(
+    aapi: AnswerApi, auth_db: Any, value: str, key: str
+) -> None:
+    p = aapi.person()
+    assert put_ok(aapi, p, value) == value
+    assert await stored_user(auth_db, p.user_id) == (value, key)
+
+
+# ---------------------------------------------------------------- 보이는 글자 (f54ffe5)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param(COMBINING_ACUTE, id="Mn-only"),
+        pytest.param(COMBINING_ACUTE + "\u0302\u0303", id="Mn-x3"),
+        pytest.param("\u20dd", id="Me-only"),
+        pytest.param("\u0903", id="Mc-only"),
+        pytest.param(f" {COMBINING_ACUTE} {COMBINING_ACUTE} ", id="Mn-and-spaces"),
+        pytest.param(COMBINING_ACUTE + ZWJ, id="Mn-and-zwj"),
+        pytest.param(COMBINING_ACUTE + VS16, id="Mn-and-vs16"),
+    ],
+)
+async def test_a_value_without_a_letter_number_punctuation_or_symbol_is_400(
+    aapi: AnswerApi, auth_db: Any, value: str
+) -> None:
+    assert nickname_result(value) is None
+    p = aapi.person("원래값")
+    assert_error(aapi.put_nickname(p.token, {"nickname": value}), 400, "invalid_nickname")
+    assert await stored_user(auth_db, p.user_id) == ("원래값", "원래값")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("a", id="L"),
+        pytest.param("7", id="N"),
+        pytest.param("!", id="P"),
+        pytest.param("\u2605", id="S-star"),
+        pytest.param(HEART, id="S-heart"),
+        pytest.param("e" + COMBINING_ACUTE, id="letter-and-Mn"),
+        pytest.param(COMBINING_ACUTE + "_", id="Mn-then-punctuation"),
+        pytest.param("\u0903" + "1", id="Mc-then-number"),
+    ],
+)
+def test_one_visible_character_is_enough(aapi: AnswerApi, value: str) -> None:
+    expected = nickname_precis(value)
+    assert nickname_result(value) == expected
+    p = aapi.person()
+    assert put_ok(aapi, p, value) == expected
 
 
 @pytest.mark.parametrize(
@@ -380,6 +507,8 @@ async def test_zwj_is_allowed_and_kept_in_the_saved_value(
         pytest.param(ZWJ * 3, id="zwj-x3"),
         pytest.param(f"  {ZWJ}{IDEOGRAPHIC_SPACE}", id="zwj-between-stripped-spaces"),
         pytest.param(f"{OGHAM_SPACE}{ZWJ}{ZWJ} ", id="zwj-x2-with-zs-ends"),
+        pytest.param(VS16, id="vs16-only"),
+        pytest.param(ZWJ + VS15 + VS16, id="all-key-removed"),
     ],
 )
 async def test_a_value_whose_key_is_empty_is_400_and_changes_nothing(
@@ -387,6 +516,7 @@ async def test_a_value_whose_key_is_empty_is_400_and_changes_nothing(
 ) -> None:
     # 계약 172ed5c: 비교 키가 빈 문자열이면(U+200D만) 400 invalid_nickname.
     assert nickname_key_of(nickname_precis(value)) == ""
+    assert nickname_result(value) is None
     p = aapi.person("원래값")
     assert_error(aapi.put_nickname(p.token, {"nickname": value}), 400, "invalid_nickname")
     assert await stored_user(auth_db, p.user_id) == ("원래값", "원래값")
@@ -500,3 +630,10 @@ def test_the_key_helper_matches_the_contract_examples() -> None:
     assert nickname_key_of("지 니") != nickname_key_of("지니")
     for bad in ("Gini\u200b", "Gi\u202eni", "\u3164", "지\t니", ZWJ):
         assert nickname_result(bad) is None
+    for bad in ("\u034f", "\ufe00", "\ufdd0", "\u0378"):
+        assert nickname_result("Gini" + bad) is None
+    assert nickname_result(BRAILLE_BLANK) is None
+    assert nickname_result(COMBINING_ACUTE) is None
+    assert nickname_result(HEART + VS16) == HEART + VS16
+    assert nickname_key_of(HEART + VS16) == HEART
+    assert nickname_key_of("Gini" + VS16) == "gini"

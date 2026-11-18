@@ -45,7 +45,9 @@ __all__ = [
     "is_select",
     "json_bytes",
     "markers_in_rows",
+    "nickname_char_is_forbidden",
     "nickname_has_forbidden",
+    "nickname_has_visible",
     "nickname_key_of",
     "nickname_precis",
     "nickname_result",
@@ -102,25 +104,72 @@ def assert_answer_item(item: object) -> dict[str, Any]:
 _SPACES = re.compile(" {2,}")
 HANGUL_FILLERS = frozenset({"\u115f", "\u1160", "\u3164", "\uffa0"})
 ZWJ = "\u200d"
-_FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Co", "Zl", "Zp", "Cs"})
+VS15 = "\ufe0e"
+VS16 = "\ufe0f"
+# 계약 f54ffe5 "키에서 지우는 글자": 저장은 되고 금지도 아니지만 비교 키에서 지운다.
+KEY_REMOVED = frozenset({ZWJ, VS15, VS16})
+_FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cf", "Co", "Zl", "Zp", "Cs", "Cn"})
+# 계약 f54ffe5의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함).
+DEFAULT_IGNORABLE_RANGES: tuple[tuple[int, int], ...] = (
+    (0x00AD, 0x00AD),
+    (0x034F, 0x034F),
+    (0x061C, 0x061C),
+    (0x115F, 0x1160),
+    (0x17B4, 0x17B5),
+    (0x180B, 0x180F),
+    (0x200B, 0x200F),
+    (0x202A, 0x202E),
+    (0x2060, 0x206F),
+    (0x3164, 0x3164),
+    (0xFE00, 0xFE0F),
+    (0xFEFF, 0xFEFF),
+    (0xFFA0, 0xFFA0),
+    (0xFFF0, 0xFFF8),
+    (0x1BCA0, 0x1BCA3),
+    (0x1D173, 0x1D17A),
+    (0xE0000, 0xE0FFF),
+)
+BRAILLE_BLANK = "\u2800"
+
+
+def is_default_ignorable(c: str) -> bool:
+    o = ord(c)
+    return any(a <= o <= b for a, b in DEFAULT_IGNORABLE_RANGES)
+
+
+def is_noncharacter(c: str) -> bool:
+    o = ord(c)
+    return 0xFDD0 <= o <= 0xFDEF or (o & 0xFFFE) == 0xFFFE
 
 
 def nickname_precis(value: str) -> str:
-    """정리: ① NFKC ② `Zs`를 U+0020으로 ③ 앞뒤 U+0020 제거 ④ 연속 U+0020을 하나로."""
+    """정리: (1) NFKC (2) `Zs`를 U+0020으로 (3) 앞뒤 U+0020 제거 (4) 연속 U+0020을 하나로."""
     v = unicodedata.normalize("NFKC", value)
     v = "".join(" " if unicodedata.category(c) == "Zs" else c for c in v)
     v = v.strip(" ")
     return _SPACES.sub(" ", v)
 
 
+def nickname_char_is_forbidden(c: str) -> bool:
+    """계약 "금지 글자" 한 글자 판정. "키에서 지우는 글자" 3개는 허용."""
+    if c in KEY_REMOVED:
+        return False
+    return (
+        unicodedata.category(c) in _FORBIDDEN_CATEGORIES
+        or c in HANGUL_FILLERS
+        or is_default_ignorable(c)
+        or is_noncharacter(c)
+        or c == BRAILLE_BLANK
+    )
+
+
 def nickname_has_forbidden(cleaned: str) -> bool:
-    """금지 글자: U+0000, 서로게이트, `Cc`, `Cf`(U+200D 제외), `Co`, `Zl`, `Zp`, 한글 채움 문자."""
-    for c in cleaned:
-        if c == ZWJ:
-            continue
-        if c in HANGUL_FILLERS or unicodedata.category(c) in _FORBIDDEN_CATEGORIES:
-            return True
-    return False
+    return any(nickname_char_is_forbidden(c) for c in cleaned)
+
+
+def nickname_has_visible(cleaned: str) -> bool:
+    """계약 "보이는 글자": 일반 범주 `L*`, `N*`, `P*`, `S*`인 글자가 하나 이상."""
+    return any(unicodedata.category(c)[0] in "LNPS" for c in cleaned)
 
 
 def nickname_result(value: str) -> str | None:
@@ -128,14 +177,14 @@ def nickname_result(value: str) -> str | None:
     cleaned = nickname_precis(value)
     if not 1 <= len(cleaned) <= 20 or nickname_has_forbidden(cleaned):
         return None
-    if nickname_key_of(cleaned) == "":  # 계약 172ed5c: 비교 키가 빈 문자열이면 400
+    if not nickname_has_visible(cleaned) or nickname_key_of(cleaned) == "":
         return None
     return cleaned
 
 
 def nickname_key_of(nickname: str) -> str:
-    """계약 `nickname_key_of`: 정리한 값에 `str.lower()`, 그다음 U+200D를 모두 지운 값."""
-    return nickname.lower().replace(ZWJ, "")
+    """계약 `nickname_key_of`: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 지운 값."""
+    return "".join(c for c in nickname.lower() if c not in KEY_REMOVED)
 
 
 _ASCII_UPPER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")

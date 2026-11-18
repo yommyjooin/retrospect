@@ -333,6 +333,8 @@ def test_a_paired_surrogate_escape_is_a_normal_character(aapi: AnswerApi) -> Non
         ("ΣΑΣ", "ΣΑΣ", "σας"),
         ("Gini" + ZWJ, "Gini" + ZWJ, "gini"),  # U+200D는 저장되지만 키에서 지운다
         ("A-Z_0", "A-Z_0", "a-z_0"),
+        ("Gini\ufe0f", "Gini\ufe0f", "gini"),  # f54ffe5: U+FE0E/U+FE0F도 키에서 지운다
+        ("\u2764\ufe0f", "\u2764\ufe0f", "\u2764"),
     ],
 )
 async def test_nickname_key_is_the_lowercase_of_the_cleaned_value_without_zwj(
@@ -606,6 +608,17 @@ NICKNAME_TEXT = st.text(
                 "\ue000",
                 "\u2028",
                 "\ufdfa",
+                # 계약 f54ffe5: 키에서 지우는 글자, Default_Ignorable(Mn), Noncharacter, Cn, U+2800
+                "\ufe0e",
+                "\ufe0f",
+                "\u2764",
+                "\u034f",
+                "\ufe00",
+                "\ufdd0",
+                "\uffff",
+                "\u0378",
+                "\u2800",
+                "\u0903",
             ]
         ),
     ),
@@ -695,7 +708,7 @@ def key_preserving_variant(data: st.DataObject, base: str) -> str:
             c = data.draw(st.sampled_from(["  ", "\u3000", "\u00a0", "\u2003 "]))
         out.append(c)
         if data.draw(st.booleans()):
-            out.append(ZWJ)
+            out.append(data.draw(st.sampled_from([ZWJ, "\ufe0e", "\ufe0f"])))
     pad = st.sampled_from(["", " ", "\u3000", "\u00a0\u00a0"])
     return data.draw(pad) + "".join(out) + data.draw(pad)
 
