@@ -20,7 +20,14 @@ from sqlalchemy import Integer, delete, func, literal, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import OTP_MAX_WRONG_ATTEMPTS, AuthPhoneState, AuthSession, Otp, User
+from app.db.models import (
+    OTP_MAX_WRONG_ATTEMPTS,
+    OTP_PURPOSE_LOGIN,
+    AuthPhoneState,
+    AuthSession,
+    Otp,
+    User,
+)
 from app.security.keys import PhoneCrypto
 from app.security.phone import mask_phone
 from app.security.tokens import new_otp_code, new_session_token, token_digest
@@ -117,9 +124,16 @@ async def _latest_otp(session: AsyncSession, phone_hash: str) -> Otp | None:
 
 
 async def request_otp(
-    session: AsyncSession, crypto: PhoneCrypto, e164: str, now: datetime
+    session: AsyncSession,
+    crypto: PhoneCrypto,
+    e164: str,
+    now: datetime,
+    purpose: str = OTP_PURPOSE_LOGIN,
 ) -> Issued | Limited:
-    """인증번호 요청. 수락하면 새 인증번호 행을 만든다(이전 것은 '가장 최근'이 아니게 되어 무효)."""
+    """인증번호 요청. 수락하면 새 인증번호 행을 만든다(이전 것은 '가장 최근'이 아니게 되어 무효).
+
+    간격·횟수·잠금은 번호 단위라 목적(`purpose`)과 상관없이 함께 센다.
+    """
     require_aware(now)
     phone_hash = crypto.hash(e164)
     await _lock_phone(session, phone_hash)
@@ -161,7 +175,14 @@ async def request_otp(
     await session.execute(
         delete(Otp).where(Otp.phone_hash == phone_hash, Otp.issued_at <= now - _OTP_RETENTION)
     )
-    session.add(Otp(phone_hash=phone_hash, code_tag=crypto.otp_tag(e164, code), issued_at=now))
+    session.add(
+        Otp(
+            phone_hash=phone_hash,
+            code_tag=crypto.otp_tag(e164, code),
+            issued_at=now,
+            purpose=purpose,
+        )
+    )
     await session.flush()
     return Issued(code)
 
@@ -194,10 +215,26 @@ async def _user_for_phone(
     return winner, False
 
 
-async def verify_otp(
-    session: AsyncSession, crypto: PhoneCrypto, e164: str, code: str, now: datetime
-) -> LoggedIn | Limited | Rejected:
-    """인증번호 확인. `code`는 이미 ASCII 숫자 6자리로 검사된 값이다."""
+@dataclass(frozen=True)
+class Accepted:
+    """맞는 인증번호. 같은 트랜잭션에서 `used_at`을 채웠고 연속 실패 수를 0으로 되돌렸다."""
+
+    phone_hash: str
+
+
+async def check_code(
+    session: AsyncSession,
+    crypto: PhoneCrypto,
+    e164: str,
+    code: str,
+    now: datetime,
+    purpose: str,
+) -> Accepted | Limited | Rejected:
+    """번호 잠금 → 가장 최근 인증번호 확인. `code`는 이미 ASCII 숫자 6자리로 검사된 값이다.
+
+    가장 최근 인증번호의 목적이 `purpose`가 아니면 그 인증번호는 없는 것과 같다(틀린 시도 수를
+    늘리지 않는다). 실패는 목적과 상관없이 번호의 연속 실패 수에 센다.
+    """
     require_aware(now)
     phone_hash = crypto.hash(e164)
     await _lock_phone(session, phone_hash)
@@ -210,6 +247,7 @@ async def verify_otp(
     otp = await _latest_otp(session, phone_hash)
     usable = (
         otp is not None
+        and otp.purpose == purpose
         and otp.used_at is None
         and otp.wrong_attempts < OTP_MAX_WRONG_ATTEMPTS
         and now - otp.issued_at < OTP_TTL
@@ -221,19 +259,8 @@ async def verify_otp(
         if state is not None:
             state.consecutive_failures = 0
             state.locked_until = None
-        user_id, is_new_user = await _user_for_phone(session, crypto, e164, phone_hash, now)
-        token = new_session_token()
-        expires_at = now + SESSION_TTL
-        session.add(
-            AuthSession(
-                user_id=user_id,
-                token_hash=token_digest(token),
-                created_at=now,
-                expires_at=expires_at,
-            )
-        )
         await session.flush()
-        return LoggedIn(token, expires_at, user_id, mask_phone(e164), is_new_user)
+        return Accepted(phone_hash)
 
     if otp is not None and usable:
         otp.wrong_attempts += 1
@@ -248,6 +275,28 @@ async def verify_otp(
         state.consecutive_failures = 0
     await session.flush()
     return Rejected()
+
+
+async def verify_otp(
+    session: AsyncSession, crypto: PhoneCrypto, e164: str, code: str, now: datetime
+) -> LoggedIn | Limited | Rejected:
+    """로그인 인증번호 확인. `code`는 이미 ASCII 숫자 6자리로 검사된 값이다."""
+    checked = await check_code(session, crypto, e164, code, now, OTP_PURPOSE_LOGIN)
+    if not isinstance(checked, Accepted):
+        return checked
+    user_id, is_new_user = await _user_for_phone(session, crypto, e164, checked.phone_hash, now)
+    token = new_session_token()
+    expires_at = now + SESSION_TTL
+    session.add(
+        AuthSession(
+            user_id=user_id,
+            token_hash=token_digest(token),
+            created_at=now,
+            expires_at=expires_at,
+        )
+    )
+    await session.flush()
+    return LoggedIn(token, expires_at, user_id, mask_phone(e164), is_new_user)
 
 
 async def current_user(
