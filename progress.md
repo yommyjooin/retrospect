@@ -4,6 +4,12 @@
 
 ---
 
+## 2026-11-18 — #32 QA 1차 반려 (PM 기록)
+
+- **반려 R1(중간)**: 금지 목록이 일반 범주(Cc/Cf/Co/Zl/Zp)만이라 Default_Ignorable(Mn인 U+034F, U+FE00 등), noncharacter, 미할당 글자로 `Gini` 흉내가 됐다. U+2800·결합 부호만으로도 닉네임이 됐다.
+- **PM 조치**: 계약 f54ffe5 — RFC 8264 FreeformClass대로 Default_Ignorable(고정 목록)·Noncharacter·Cn·U+2800 금지, 보이는 글자(L/N/P/S) 1개 이상, U+FE0E/U+FE0F는 이모지용으로 허용하되 키에서 지움, nickname/key NULL 짝 CHECK, 0006은 규칙을 리비전 안에 고정(앱 import 금지, QA A1), 실패 메시지에 글자 없음(A4), `.python-version` 3.12(A6). 대표 결정("보이지 않는·제어 문자 금지", RFC 8266 따름) 범위 안의 보완으로 판단.
+- **다음**: test-designer 테스트 추가 → backend-dev 수정 → QA 2차. progress.md 16·18행의 mypy "막힌 것"은 79eb5bd로 해결됨(A3).
+
 ## 2026-11-18 — #32 닉네임 RFC 8266 규칙 구현 (backend-dev, 브랜치 `feat/32-nickname-precis`)
 
 - **한 일**: 계약 `contracts/answers.md` "닉네임 규칙"(b294d39, 172ed5c) 구현. `server/app/services/nicknames.py`에 `clean_nickname`(NFKC → `Zs`를 U+0020 → 앞뒤 U+0020 제거 → 연속 공백 하나), `has_forbidden_nickname_chars`(`Cc`·`Cf`(U+200D 제외)·`Co`·`Cs`·`Zl`·`Zp`·한글 채움 4자), `nickname_key_of`(`str.lower()`에서 U+200D 제거), `nickname_problem`(길이·금지 글자·빈 키), `parse_nickname`이 이들을 씀. 마이그레이션 `server/migrations/versions/0006_nickname_rfc8266_keys.py`. 모델에서 키 CHECK 삭제. 단위 테스트 `server/tests/unit/test_answering_internals.py` 갱신. `overview.md`, `server/README.md` 갱신.
