@@ -14,15 +14,18 @@ from __future__ import annotations
 import json
 import logging
 import secrets
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from dataclasses import dataclass, field
+from typing import Any
 
 import httpx
 import pytest
 
 # isort: split
 from tests.acceptance.support import FakeClock, RecordingSender, phone_leak_forms, wrong_code
-from tests.acceptance.support_answers import AFTER
-from tests.acceptance.support_delete import SEC, DeleteAppFactory
+from tests.acceptance.support_answers import AFTER, Person
+from tests.acceptance.support_delete import SEC, DeleteApi, DeleteAppFactory
 from tests.acceptance.test_auth_leaks import capture_every_logger, record_text
 from tests.acceptance.test_auth_sms_failure import FlakySender
 
@@ -37,7 +40,13 @@ class Flow:
     responses: list[httpx.Response] = field(default_factory=list)
 
 
-def run_flow(factory: DeleteAppFactory, clock: FakeClock, sender: RecordingSender) -> Flow:
+def run_flow(
+    factory: DeleteAppFactory,
+    clock: FakeClock,
+    sender: RecordingSender,
+    phase: Callable[[], AbstractContextManager[Any]] = nullcontext,
+) -> Flow:
+    """준비(로그인, 시즌, 답)를 한 뒤 `phase()` 안에서 삭제 흐름을 돌린다."""
     flow = Flow()
     api = factory()
     flaky = FlakySender()
@@ -56,6 +65,21 @@ def run_flow(factory: DeleteAppFactory, clock: FakeClock, sender: RecordingSende
         flow.bodies.append(body)
         api.answer(p, s["invite_code"], s["questions"][i]["id"], body)
 
+    with phase():
+        _delete_phase(api, flaky_api, flaky, flow, clock, me, other)
+    flow.codes += sender.codes()
+    return flow
+
+
+def _delete_phase(
+    api: DeleteApi,
+    flaky_api: DeleteApi,
+    flaky: FlakySender,
+    flow: Flow,
+    clock: FakeClock,
+    me: Person,
+    other: Person,
+) -> None:
     start = len(api.history)
     # 미리 보기, 인증 없음
     assert api.preview(me.token).status_code == 200
@@ -92,8 +116,6 @@ def run_flow(factory: DeleteAppFactory, clock: FakeClock, sender: RecordingSende
     assert api.delete_otp(me.token).status_code == 401
     flow.responses += api.history[start:]
     flow.responses += flaky_api.history
-    flow.codes += sender.codes()
-    return flow
 
 
 def secrets_of(flow: Flow) -> dict[str, str]:
@@ -138,10 +160,23 @@ def test_delete_flow_logs_of_every_logger_and_level_contain_none_of_them(
     capfd: pytest.CaptureFixture[str],
 ) -> None:
     caplog.set_level(logging.DEBUG)
-    with capture_every_logger() as spy:
-        flow = run_flow(delete_app_factory, clock, sender)
-    out, err = capfd.readouterr()
-    texts = [record_text(r) for r in [*caplog.records, *spy.records]] + [out, err]
+    capfd.readouterr()  # 준비 단계 출력은 버린다
+
+    @contextmanager
+    def phase() -> Iterator[None]:
+        caplog.clear()
+        capfd.readouterr()
+        with capture_every_logger() as spy:
+            yield
+        records.extend(spy.records)
+        records.extend(caplog.records)
+        outputs.extend(capfd.readouterr())
+
+    records: list[logging.LogRecord] = []
+    outputs: list[str] = []
+    flow = run_flow(delete_app_factory, clock, sender, phase)
+    assert records, "삭제 단계의 로그를 잡았어야 한다(DEBUG)"
+    texts = [record_text(r) for r in records] + outputs
     joined = "\n".join(texts)
     for secret, kind in secrets_of(flow).items():
         assert secret not in joined, f"{kind}가 로그/출력에 나옴"

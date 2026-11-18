@@ -235,6 +235,7 @@ async def test_otp_purpose_accepts_only_login_and_account_delete(
 async def test_migration_0007_round_trip_restores_the_0006_schema_and_back(clean: str) -> None:
     url = clean
     head = await schema_state(url)
+    assert head["owner_nullable"] == "YES" and head["purpose"] is not None, "head는 0007 이후"
     run_alembic(url, "downgrade", "0006")
     at_0006 = await schema_state(url)
     assert await alembic_version(url) == ["0006"]

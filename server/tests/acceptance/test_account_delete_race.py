@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import json
 import uuid
 from collections.abc import Callable
 from datetime import timedelta
@@ -30,7 +31,13 @@ from app.db.models import Answer, Season, User
 
 # isort: split
 from tests.acceptance.support import run_concurrently
-from tests.acceptance.support_delete import SEC, DeleteApi, DeleteAppFactory
+from tests.acceptance.support_delete import (
+    SEC,
+    DeleteApi,
+    DeleteAppFactory,
+    all_rows,
+    user_row,
+)
 
 APPS = 4
 ROUNDS = 8
@@ -64,6 +71,9 @@ async def test_concurrent_deletes_with_the_same_code_succeed_exactly_once(
         me = api.person(f"동시삭제{rnd}")
         owner_season = api.new_season(me, ["질문"])
         api.answer(me, owner_season["invite_code"], owner_season["questions"][0]["id"], "답")
+        user = await user_row(auth_db, me.user_id)
+        assert user is not None
+        phone_hash = str(user["phone_hash"])
         code = api.delete_code(me)
         calls: list[Callable[[], httpx.Response]] = [
             partial(apps[i % APPS].delete_account, me.token, {"code": code}) for i in range(6)
@@ -77,6 +87,9 @@ async def test_concurrent_deletes_with_the_same_code_succeed_exactly_once(
             assert r.status_code in (400, 401), (rnd, r.status_code, r.text)
             assert _err(r) == ("invalid_code" if r.status_code == 400 else "unauthorized")
         assert await leftovers(auth_db, me.user_id) == (0, 0, 0)
+        # 늦게 끝난 요청이 이 번호의 인증번호·번호 상태 행을 다시 만들지 않는다.
+        rows = json.dumps(await all_rows(auth_db))
+        assert phone_hash not in rows, f"{rnd}판: 삭제 뒤 phone_hash가 남았다"
 
 
 async def test_deleting_while_the_same_account_answers_renames_and_creates_seasons_leaves_nothing(
