@@ -112,9 +112,9 @@ svg{display:block}
 .yard .stamp{position:absolute;width:84px;height:84px;border-radius:50%;background:#FFFDF6;border:3px solid #B01E30;box-shadow:inset 0 0 0 3px #FFFDF6,inset 0 0 0 5px #B01E30;color:#B01E30;display:grid;place-items:center;text-align:center;font:13px/1.25 var(--f-pixel)}
 .yard .stamp b{display:block;font:20px/1.1 var(--f-title)}
 
-/* 시즌 마당 세그먼트 (a4-season과 같음) */
-.sseg{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:14px;background:var(--bg2);margin:12px var(--pad) 0;flex:none}
-.sseg a{flex:1;min-height:48px;display:grid;place-items:center;border-radius:10px;font:700 14px/1.2 var(--f-body);color:var(--on-bg-sub);text-decoration:none;white-space:nowrap;border:2px solid transparent}
+/* 시즌 마당 위 칸: 머리 바로 아래(트리 위). 화면 단위 전환. a4-people-alt B안 상단과 같은 모양 */
+.sseg{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:14px;background:var(--bg2);margin:2px var(--pad) 10px;flex:none}
+.sseg a{flex:1;min-height:48px;display:grid;place-items:center;border-radius:10px;font:700 15px/1.2 var(--f-body);color:var(--on-bg-sub);text-decoration:none;white-space:nowrap;border:2px solid transparent}
 .sseg a.on{background:var(--cta);color:var(--cta-ink);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
 .hintline{font-size:14px;color:var(--on-bg-sub);text-align:center;padding:10px var(--pad) 0;flex:none}
 .sec{display:flex;align-items:center;justify-content:space-between;padding:10px 0 6px}
@@ -215,6 +215,39 @@ svg{display:block}
 .ztile svg{width:26px;height:38px;flex:none}
 .ztile.pressed{transform:translateY(3px);box-shadow:var(--shadow-press);background:#FFF4CF}
 .theme-night .ztile.pressed{background:#FFE9D2}
+.axis{flex:none;padding:12px var(--pad) 0}
+.axis .label{margin-bottom:8px}
+.axis .zrow{padding:0}
+/* A안: 트리는 보는 그림, 눈 위 사람을 누르면 사람별 */
+.pp{position:absolute;width:48px;height:52px;padding:0;margin:0;background:none;border:0;border-radius:14px;cursor:pointer}
+.pp:focus{outline:none}
+.pp:focus-visible{outline:3px dashed var(--cta);outline-offset:0}
+.pp .me{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font:13px/1 var(--f-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid #141414;background:#F5C842;color:#141414;white-space:nowrap}
+.psign{position:absolute;width:84px;height:48px;padding:0;background:none;border:0;display:flex;align-items:flex-end;justify-content:center;cursor:pointer}
+.psign span{height:34px;padding:0 10px;display:flex;align-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;box-shadow:0 2px 0 var(--ink);font:700 15px/1 var(--f-body);white-space:nowrap}
+.psign:focus-visible{outline:3px dashed var(--cta);outline-offset:0}
+.dimall{position:absolute;inset:0;background:rgba(6,10,28,.45);pointer-events:none}
+.plit{position:absolute;width:40px;height:56px;overflow:hidden;pointer-events:none;border-radius:12px;box-shadow:0 0 0 3px rgba(255,241,168,.9),0 0 22px 6px rgba(255,225,130,.5)}
+.plit canvas{filter:brightness(1.3) saturate(1.15)}
+.ntag{position:absolute;width:236px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:6px 12px 7px;font:700 18px/1.3 var(--f-body);z-index:4;pointer-events:none;animation:tagin .18s ease-out}
+.ntag small{display:block;font:400 13px/1.35 var(--f-body);color:var(--meta)}
+.ntag::after{content:"";position:absolute;left:var(--tx,20px);bottom:-8px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.yard .spk{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;background:#FFF6C8;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);pointer-events:none;display:none;animation:tw 1.2s ease-in-out infinite}
+.yard .spk.b{animation-delay:-.6s}
+.yard.tw .spk{display:block}
+@keyframes tw{50%{opacity:.35;transform:scale(.7)}}
+/* A안: 사람별 넘겨보기 */
+.fhd .mid.who{align-items:center;gap:8px;font:700 17px/1.3 var(--f-body)}
+.fhd .mid.who .avatar{width:36px;height:36px}.fhd .mid.who .avatar svg{width:28px;height:28px}
+.axisnote{flex:none;text-align:center;font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub);padding:0 var(--pad) 6px}
+.lq{font:700 18px/1.45 var(--f-body);margin-top:10px}
+/* A안: 함께한 사람 목록 */
+.ini{display:block;font:13px/1 var(--f-pixel);color:var(--meta);padding:12px 4px 6px;border-bottom:1px solid var(--hair)}
+.prow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:4px 4px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:400 17px/1.3 var(--f-body);color:var(--ink);cursor:pointer}
+.prow .avatar{width:44px;height:44px}.prow .avatar svg{width:36px;height:36px}
+.prow .nm{flex:1}
+.prow .chev{color:var(--meta);width:22px;flex:none}
+.prow .me{display:inline-block;font:13px/1 var(--f-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid var(--ink);background:var(--cta);color:var(--cta-ink);margin-left:6px;vertical-align:2px}
 @media (prefers-reduced-motion:reduce){.rise{transform:translateY(46px) scale(.72)!important;opacity:1!important}.ztag.on{animation:none}}
 </style>
 </head>
@@ -222,21 +255,21 @@ svg{display:block}
 <div class="sheetwrap">
 <header>
 <h1>A4 · 공개 후 트리 구역 누르기와 넘겨보기</h1>
-<p>트리는 세 구역(아래 가지 = 지난날, 가운데 = 오늘, 꼭대기 = 다가올 날)을 가진다. 공개 후 누르는 단위는 장식이 아니라 구역이다. 기준: docs/design/object-system.md "3구역", mobile-a4.md, mobile-cyworld.md. 그림은 a4-season 시즌 마당을 4배로 키워 트리 중심으로 자른 것. 첫 화면의 트리는 실제로 눌러 볼 수 있다(손가락·마우스를 대고 위아래로 움직여 보기, Tab으로 구역 이동).</p>
+<p>트리는 세 구역(아래 가지 = 지난날, 가운데 = 오늘, 꼭대기 = 다가올 날)을 가진다. 두 안을 비교한다. <b>A안</b>: 트리는 보는 그림, 트리 아래 버튼 줄 = 질문별, 눈 위 사람 = 사람별. <b>B안</b>: 트리 구역을 직접 눌러 질문별(맨 위 두 묶음의 흐름). 구역 시트·넘겨보기는 두 안이 같이 쓴다. 시즌 마당의 "트리 / 게시판 (/ 관리)" 칸은 머리 바로 아래로 올렸다. 기준: docs/design/object-system.md "3구역", mobile-a4.md, mobile-cyworld.md. 그림은 a4-season 시즌 마당을 4배로 키워 트리 중심으로 자른 것. 첫 화면(B안) 트리와 A안 첫 화면의 사람은 실제로 눌러 볼 수 있다.</p>
 <div class="themebar" role="group" aria-label="시즌 테마 바꿔 보기"><button type="button" data-theme="theme-fir" aria-pressed="true">전나무</button><button type="button" data-theme="theme-night" aria-pressed="false">밤</button></div>
 </header>
 
-<h2 class="grp">공개 후: 구역 누르기 → 시트 → 넘겨보기</h2>
+<h2 class="grp">공개 후(B안 흐름): 구역 누르기 → 시트 → 넘겨보기 · A안은 같은 시트를 아래 버튼으로 연다</h2>
 <div class="grid">
 
 <section class="shot">
-<h2># 16 · 시즌 마당 — 구역을 누르는 중 (지난날)</h2>
-<p class="memo">기본은 경계가 보이지 않는다. 손가락을 대는 순간 그 구역만 은은히 밝아지고 이름표가 뜬다. 손을 떼면 시트가 열리고, 다른 구역으로 미끄러지면 불빛이 따라간다.</p>
+<h2># 16 · B안 시즌 마당 — 구역을 누르는 중 (지난날)</h2>
+<p class="memo">기본은 경계가 보이지 않는다. 손가락을 대는 순간 그 구역만 은은히 밝아지고 이름표가 뜬다. 손을 떼면 시트가 열리고, 다른 구역으로 미끄러지면 불빛이 따라간다. 위 칸 "트리 / 게시판"은 화면 단위 전환.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
  <div class="yard" data-yard data-h="440" data-open="1" data-ppl="6" data-press="past" data-finger="232,352" data-live="1"></div>
- <nav class="sseg" data-sseg="홈"></nav>
  <div class="body">
   <div class="sec"><span class="label">게시판 미리보기</span><a href="#">게시판 전체 ›</a></div>
   <a class="card acard" href="#"><span class="avatar" data-av="0"></span><span class="t"><span class="n">귤껍질</span><span class="x">동네 도서관 3층 창가 자리</span></span></a>
@@ -251,6 +284,7 @@ svg{display:block}
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
  <div class="yard" data-yard data-h="440" data-open="1" data-ppl="6" data-press="past"></div>
  <div class="scrim"></div>
  <div class="sheet" role="dialog" aria-label="지난날에 걸린 답" style="top:236px">
@@ -273,6 +307,7 @@ svg{display:block}
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="털실네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
  <div class="yard" data-yard data-h="440" data-open="1" data-ppl="6" data-press="past"></div>
  <div class="scrim"></div>
  <div class="sheet" role="dialog" aria-label="지난날에 걸린 답" style="top:64px">
@@ -336,6 +371,7 @@ svg{display:block}
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="몽글네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
  <div class="yard" data-yard data-h="440" data-open="1" data-ppl="3" data-balls="5" data-press="past" data-sub-past="답 2개"></div>
  <div class="dimmer"></div>
  <div class="rise">
@@ -390,12 +426,13 @@ svg{display:block}
 </section>
 
 <section class="shot">
-<h2># 16 · 돌아온 시즌 마당 — 구역 안내 (말풍선 1회)</h2>
-<p class="memo">처음 읽기를 마치고 마당에 돌아온 첫 번에만, 세 구역의 경계와 이름을 한꺼번에 보여 준다. "알겠어요"를 누르거나 트리를 누르면 사라지고 다시 나오지 않는다.</p>
+<h2># 16 · B안 돌아온 시즌 마당 — 구역 안내 (말풍선 1회)</h2>
+<p class="memo">처음 읽기를 마치고 마당에 돌아온 첫 번에만, 세 구역의 경계와 이름을 한꺼번에 보여 준다. "알겠어요"를 누르거나 트리를 누르면 사라지고 다시 나오지 않는다. 장면 높이 392px(위 칸과 말풍선 자리). A안의 안내 문구는 .md에.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-h="440" data-open="1" data-ppl="6" data-coach="1"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
+ <div class="yard" data-yard data-h="392" data-open="1" data-ppl="6" data-coach="1"></div>
  <div style="padding:16px var(--pad) 0;flex:none">
   <div class="bubble" style="--tail:180px"><b>트리를 눌러 다시 넘겨 볼 수 있어요.</b> 아래 가지는 지난날, 가운데는 오늘, 꼭대기는 다가올 날이에요.<div class="row2"><button class="sbtn" type="button">알겠어요</button></div></div>
  </div>
@@ -410,11 +447,12 @@ svg{display:block}
 <div class="grid">
 
 <section class="shot">
-<h2># 6·16 · 공개 전 — 다가올 날을 누름</h2>
-<p class="memo">공개 전에도 구역은 밝아지고 이름표가 뜨지만, 시트에는 본문이 없다. 그 구역에 답을 건 사람 수 한 줄과 닉네임(가나다순)만. 서버가 본문을 내려주지 않는다.</p>
+<h2># 6·16 · 공개 전 — 다가올 날을 누름 (B안 트리 / A안 버튼 줄)</h2>
+<p class="memo">공개 전에도 구역은 밝아지고 이름표가 뜨지만, 시트에는 본문이 없다. 그 구역에 답을 건 사람 수 한 줄과 닉네임(가나다순)만. 서버가 본문을 내려주지 않는다. A안에서는 버튼 줄 "다가올 날"이 같은 시트를 연다.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
  <div class="yard" data-yard data-h="440" data-n="12" data-ppl="6" data-press="next" data-sub-next="12월 25일에 공개돼요" data-cap="12개가 걸려 있어요"></div>
  <div class="scrim" style="background:rgba(0,0,0,.3)"></div>
  <div class="sheet" role="dialog" aria-label="다가올 날, 12월 25일에 공개돼요">
@@ -429,40 +467,130 @@ svg{display:block}
 
 </div>
 
-<h2 class="grp">접근성: 트리 아래 구역 버튼 줄을 둘까 (2안 비교)</h2>
+<h2 class="grp">A안 · B안 비교: 질문별을 버튼 줄로 둘까, 트리 구역으로 둘까</h2>
 <div class="grid">
 
 <section class="shot">
-<h2># 16 · A안 — 트리 + 구역 버튼 줄</h2>
-<p class="memo">트리는 그대로 누를 수 있고, 아래에 같은 세 구역을 큰 버튼 줄로 한 번 더. 엄지가 닿는 아래쪽, 스크린리더는 버튼 세 개만 읽으면 된다. 트리 크기는 B안과 같고, 게시판 미리보기 자리를 버튼 줄이 차지한다.</p>
+<h2># 16 · A안 — 트리는 보기 + 질문별 버튼 줄 + 눈 위 사람 (30명)</h2>
+<p class="memo">트리는 보는 그림이다. 누르면 방울이 잠깐 반짝일 뿐 아무것도 열리지 않는다(그림은 누른 직후). 질문별은 아래 버튼 줄, 사람별은 눈 위 사람. 눈 위에는 나(털실)와 섞어 고른 4명, 나머지는 가운데 팻말 "외 25명"에서 목록으로.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
- <div class="yard" data-yard data-h="440" data-open="1" data-ppl="6" data-press="now"></div>
- <div class="zrow" role="group" aria-label="구역별로 답 보기">
-  <button class="ztile" type="button" aria-label="지난날 답 보기, 질문 4개"><svg data-ztree="past" aria-hidden="true"></svg>지난날</button>
-  <button class="ztile pressed" type="button" aria-label="오늘 답 보기, 질문 2개"><svg data-ztree="now" aria-hidden="true"></svg>오늘</button>
-  <button class="ztile" type="button" aria-label="다가올 날 답 보기, 질문 1개"><svg data-ztree="next" aria-hidden="true"></svg>다가올 날</button>
+ <nav class="sseg" data-sseg="트리"></nav>
+ <div class="yard" data-yard data-view="people" data-h="440" data-open="1" data-ppos="20,79,1;33,82,2;45,83,3;80,83,4;93,80,5" data-me="5" data-others="25" data-tw="1" data-live="1"></div>
+ <div class="axis"><span class="label">질문별로 읽기</span>
+  <div class="zrow" role="group" aria-label="질문별로 읽기">
+   <button class="ztile" type="button" aria-label="지난날 질문별로 읽기, 질문 4개"><svg data-ztree="past" aria-hidden="true"></svg>지난날</button>
+   <button class="ztile" type="button" aria-label="오늘 질문별로 읽기, 질문 2개"><svg data-ztree="now" aria-hidden="true"></svg>오늘</button>
+   <button class="ztile" type="button" aria-label="다가올 날 질문별로 읽기, 질문 1개"><svg data-ztree="next" aria-hidden="true"></svg>다가올 날</button>
+  </div>
  </div>
- <nav class="sseg" data-sseg="홈"></nav>
  <span style="flex:1"></span>
  <nav class="tabs" data-tabs="시즌"></nav>
 </div>
 </section>
 
 <section class="shot">
-<h2># 16 · B안 — 트리만 (구역이 곧 버튼)</h2>
-<p class="memo">버튼 줄 없이 트리가 크다. 세 구역은 보이지 않는 큰 버튼이라 스크린리더는 "지난날 답 보기" 등 셋을 읽고, 키보드·스위치 초점이 오면 그 구역 테두리가 점선으로 보인다(그림은 오늘에 초점).</p>
+<h2># 16 · B안 — 트리만 (구역이 곧 버튼) · 시즌 주인이 볼 때</h2>
+<p class="memo">버튼 줄 없이 트리가 크다. 세 구역은 보이지 않는 큰 버튼이라 스크린리더는 "지난날 답 보기" 등 셋을 읽고, 키보드·스위치 초점이 오면 그 구역 테두리가 점선으로 보인다(그림은 오늘에 초점). 시즌 주인(솔방울)에게만 위 칸에 "관리"가 붙는다.</p>
 <div class="phone theme-fir">
  <div class="status" data-s></div>
  <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리" data-owner="1"></nav>
  <div class="yard" data-yard data-h="440" data-open="1" data-ppl="6" data-press="now" data-kfocus="now"></div>
- <nav class="sseg" data-sseg="홈"></nav>
  <div class="body">
   <div class="sec"><span class="label">게시판 미리보기</span><a href="#">게시판 전체 ›</a></div>
   <a class="card acard" href="#"><span class="avatar" data-av="0"></span><span class="t"><span class="n">귤껍질</span><span class="x">동네 도서관 3층 창가 자리</span></span></a>
  </div>
  <nav class="tabs" data-tabs="시즌"></nav>
+</div>
+</section>
+
+</div>
+
+<h2 class="grp">A안 · 눈 위 사람을 누르면 사람별</h2>
+<div class="grid">
+
+<section class="shot">
+<h2># 16 · A안 — 사람을 누르는 중 (공개 후, 눈오리)</h2>
+<p class="memo">대고 있으면 그 사람만 밝아지고 나머지 장면은 살짝 어두워진다. 말풍선은 닉네임과 "손을 떼면 답을 넘겨 읽어요"뿐, 답 개수는 쓰지 않는다. 떼면 그 사람의 답을 사람별로 넘겨 읽는다(다음 장).</p>
+<div class="phone theme-fir">
+ <div class="status" data-s></div>
+ <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
+ <div class="yard" data-yard data-view="people" data-h="440" data-open="1" data-ppos="20,79,1;33,82,2;45,83,3;80,83,4;93,80,5" data-me="5" data-others="25" data-ppress="0" data-pfinger="1"></div>
+ <div class="axis"><span class="label">질문별로 읽기</span>
+  <div class="zrow" role="group" aria-label="질문별로 읽기">
+   <button class="ztile" type="button" aria-label="지난날 질문별로 읽기, 질문 4개"><svg data-ztree="past" aria-hidden="true"></svg>지난날</button>
+   <button class="ztile" type="button" aria-label="오늘 질문별로 읽기, 질문 2개"><svg data-ztree="now" aria-hidden="true"></svg>오늘</button>
+   <button class="ztile" type="button" aria-label="다가올 날 질문별로 읽기, 질문 1개"><svg data-ztree="next" aria-hidden="true"></svg>다가올 날</button>
+  </div>
+ </div>
+ <span style="flex:1"></span>
+ <nav class="tabs" data-tabs="시즌"></nav>
+</div>
+</section>
+
+<section class="shot">
+<h2># 17 · A안 — 사람별 넘겨보기 (눈오리의 답)</h2>
+<p class="memo">한 사람의 답을 질문 순서대로(지난날 → 오늘 → 다가올 날) 넘긴다. 종이마다 질문과 구역 표시가 바뀌고, 순번·답 수는 없다. 그 사람 끝에서는 "다음 사람(가나다순)"과 "트리로 돌아가기". 한마디는 질문별 넘겨보기와 같다.</p>
+<div class="phone theme-fir">
+ <div class="status" data-s></div>
+ <div class="fhd"><button class="ibtn" type="button" aria-label="트리로 돌아가기"><svg data-ico="close"></svg></button><span class="mid who"><span class="avatar" data-av="1"></span>눈오리</span><span class="spacer"></span></div>
+ <p class="axisnote">사람별로 읽는 중 · 옆으로 넘기면 다음 질문</p>
+ <div class="stage">
+  <div class="leaf peek l" aria-hidden="true"></div>
+  <article class="leaf" aria-roledescription="넘겨보는 답" aria-label="눈오리님의 답, 올해 나를 신나게 한 작은 물건이나 장소는?">
+   <span class="seg-chip c-past" style="align-self:flex-start">지난날</span>
+   <p class="lq">올해 나를 신나게 한 작은 물건이나 장소는?</p>
+   <span class="meta" style="margin-top:2px">12월 3일에 걸었어요</span>
+   <p class="lans">망원동 골목 끝 코인빨래방. 건조기 돌아가는 걸 보고 있으면 머리가 조용해졌다. 일요일 밤마다 갔다.</p>
+   <div class="hmw"><span class="label">한마디</span>
+    <div class="hm"><span class="avatar" data-av="5"></span><p><span class="n">털실</span>나도 거기 가 봤어요! 의자 삐걱거리는 곳 맞죠</p></div>
+   </div>
+  </article>
+  <div class="leaf peek r" aria-hidden="true"></div>
+ </div>
+ <div class="fnav"><button class="rbtn" type="button" aria-label="이전 답"><svg data-ico="back"></svg></button><span>옆으로 넘겨 읽어요</span><button class="rbtn" type="button" aria-label="다음 답"><svg data-ico="next"></svg></button></div>
+ <div class="composer"><span class="box">눈오리님에게 한마디</span><button class="send" type="button">남기기</button></div>
+</div>
+</section>
+
+<section class="shot">
+<h2># 6·16 · A안 공개 전 — 사람을 누름 (몽글)</h2>
+<p class="memo">공개 전에는 사람을 눌러도 닉네임 말풍선만 뜬다. 답 본문도 답 개수도 없고, 손을 떼면 그냥 닫힌다. 서버가 공개일 전 본문을 내려주지 않으므로 넘겨보기 화면 자체가 없다.</p>
+<div class="phone theme-fir">
+ <div class="status" data-s></div>
+ <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
+ <div class="yard" data-yard data-view="people" data-h="440" data-n="12" data-cap="12개가 걸려 있어요" data-ppos="20,79,1;33,82,2;45,83,3;80,83,4;93,80,5" data-me="5" data-others="25" data-ppress="1" data-pfinger="1"></div>
+ <div class="axis"><span class="label">질문별로 보기</span>
+  <div class="zrow" role="group" aria-label="질문별로 보기">
+   <button class="ztile" type="button" aria-label="지난날, 12월 25일에 공개돼요"><svg data-ztree="past" aria-hidden="true"></svg>지난날</button>
+   <button class="ztile" type="button" aria-label="오늘, 12월 25일에 공개돼요"><svg data-ztree="now" aria-hidden="true"></svg>오늘</button>
+   <button class="ztile" type="button" aria-label="다가올 날, 12월 25일에 공개돼요"><svg data-ztree="next" aria-hidden="true"></svg>다가올 날</button>
+  </div>
+ </div>
+ <span style="flex:1"></span>
+ <nav class="tabs" data-tabs="시즌"></nav>
+</div>
+</section>
+
+<section class="shot">
+<h2># 16 · A안 — 함께한 사람 (팻말 "외 25명"을 누름)</h2>
+<p class="memo">30명 모두 닉네임 가나다순, 순서에 다른 뜻 없음. 내 줄에만 "나". 공개 후에는 줄을 누르면 그 사람의 사람별 넘겨보기, 공개 전에는 줄이 버튼이 아니고 닉네임만 보인다.</p>
+<div class="phone theme-fir">
+ <div class="status" data-s></div>
+ <div class="top" data-ytop="솔방울네 크리스마스 트리"></div>
+ <nav class="sseg" data-sseg="트리"></nav>
+ <div class="yard" data-yard data-view="people" data-h="440" data-open="1" data-ppos="20,79,1;33,82,2;45,83,3;80,83,4;93,80,5" data-me="5" data-others="25"></div>
+ <div class="scrim"></div>
+ <div class="sheet" role="dialog" aria-label="함께한 사람 30명, 닉네임 가나다순" style="top:236px">
+  <div class="grip"></div>
+  <div class="sh-top"><h3>함께한 사람 30명</h3><button class="ibtn" type="button" aria-label="닫기"><svg data-ico="close"></svg></button></div>
+  <p class="lead">닉네임 가나다순이에요. 누르면 그 사람의 답을 넘겨 읽어요.</p>
+  <div class="sh-scroll" data-plist></div>
+ </div>
 </div>
 </section>
 
@@ -511,8 +639,10 @@ document.querySelectorAll("[data-s]").forEach(function(s){s.setAttribute("aria-h
  s.innerHTML='<span>9:41</span><span style="display:flex;gap:6px;align-items:center"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" fill="currentColor"/><rect x="5" y="5" width="3" height="7" fill="currentColor"/><rect x="10" y="2" width="3" height="10" fill="currentColor"/><rect x="15" y="0" width="3" height="12" fill="currentColor"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="2.5" y="2.5" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" fill="currentColor"/></svg></span>';});
 document.querySelectorAll("[data-ytop]").forEach(function(h){
  h.innerHTML='<button class="ibtn" type="button" aria-label="시즌 목록으로"><svg data-ico="back"></svg></button><h1 class="htitle sm">'+h.dataset.ytop+'</h1><button class="ibtn" type="button" aria-label="초대 링크 보내기"><svg data-ico="link"></svg></button>';});
-document.querySelectorAll("[data-sseg]").forEach(function(n){n.setAttribute("aria-label","시즌 마당 메뉴");
- n.innerHTML=["홈","게시판","함께한 사람","관리"].map(function(t){var on=t===n.dataset.sseg;return '<a href="#"'+(on?' class="on" aria-current="page"':'')+'>'+t+'</a>';}).join("");});
+/* 시즌 마당 위 칸: 트리 / 게시판 (+ 시즌 주인에게만 관리). 함께한 사람은 눈 위 사람과 목록으로 대신한다 */
+document.querySelectorAll("[data-sseg]").forEach(function(n){n.setAttribute("aria-label","시즌 마당 화면");
+ var items=["트리","게시판"];if(n.dataset.owner)items.push("관리");
+ n.innerHTML=items.map(function(t){var on=t===n.dataset.sseg;return '<a href="#"'+(on?' class="on" aria-current="page"':'')+'>'+t+'</a>';}).join("");});
 document.querySelectorAll("[data-tabs]").forEach(function(n){n.setAttribute("aria-label","큰 이동");
  n.innerHTML=[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]===n.dataset.tabs;
   return '<a href="#"'+(on?' class="on" aria-current="page"':'')+'><svg data-ico="'+t[0]+'" width="24" height="24" aria-hidden="true"></svg>'+t[1]+'</a>';}).join("");});
@@ -530,6 +660,15 @@ document.querySelectorAll("[data-fold]").forEach(function(n){
  n.innerHTML=FOLD.map(function(q,i){var who=q[1].map(function(k){return PEOPLE[k][0];}).join(" · ");
   if(i===0)return '<button class="qfold open" type="button" aria-expanded="true"><span class="t"><b>'+q[0]+'</b></span><svg class="chev" data-ico="up" width="18" height="18" aria-hidden="true"></svg></button>'+ANS.q1.slice(0,3).map(rowHTML).join("");
   return '<button class="qfold" type="button" aria-expanded="false"><span class="t"><b>'+q[0]+'</b><span class="who">'+who+'</span></span><svg class="chev" data-ico="down" width="18" height="18" aria-hidden="true"></svg></button>';}).join("");});
+/* A안 함께한 사람 30명: 닉네임 가나다순, 첫소리마다 머리글. 내 줄(털실)에만 "나" */
+var NAMES30=["군밤","귤껍질","김밥","꽃게","나비","너구리","노을","눈오리","단팥","달고나","도토리","마카롱","모과","몽글","바람","밤톨","붕어빵","비누","사과","산책","소금","솔방울","수박","아몬드","오리","유자","자두","참새","털실","호떡"];
+var CHO=["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+document.querySelectorAll("[data-plist]").forEach(function(n){var last="",h="";
+ NAMES30.forEach(function(nm,i){var c=CHO[Math.floor((nm.charCodeAt(0)-0xAC00)/588)];
+  if(c!==last){h+='<span class="ini">'+c+'</span>';last=c;}
+  var pi=i%PEOPLE.length;PEOPLE.forEach(function(p,j){if(p[0]===nm)pi=j;});var mine=nm==="털실";
+  h+='<button class="prow" type="button" aria-label="'+nm+(mine?"(나)":"")+', 이 사람의 답 넘겨 읽기"><span class="avatar">'+avHTML(pi)+'</span><span class="nm">'+nm+(mine?'<span class="me" aria-hidden="true">나</span>':'')+'</span><svg class="chev" data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>';});
+ n.innerHTML=h;});
 document.querySelectorAll("[data-av]").forEach(function(n){n.innerHTML=avHTML(+n.dataset.av);});
 
 /* 구역 미니 트리 아이콘: 위 5줄 = 다가올 날, 가운데 4줄 = 오늘, 아래 4줄 = 지난날 */
@@ -542,7 +681,7 @@ document.querySelectorAll("svg[data-ztree]").forEach(function(s){ztree(s,s.datas
 /* ===== 시즌 마당 장면 (a4-season 그림, 캔버스 130×96) ===== */
 var FIG=["...W...","..HHH..",".HHHHH.",".hjhjh.",".SSSSS.",".SESES.",".CSSSC.","FFFFFF.",".OOOOF.",".OOOOO.",".E...E."];
 var ENV=ART.env, BALL=["yXX","XXX","XXX"];
-function paint(cv,n,open,ppl,balls){
+function paint(cv,n,open,ppl,balls,ppos){
  var W=130,H=96;cv.width=W;cv.height=H;var c=cv.getContext("2d");
  function R(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}
  function Px(x,y,col){R(x,y,1,1,col);}
@@ -628,6 +767,8 @@ function paint(cv,n,open,ppl,balls){
  ell(121,90,10,2,"#FFE6A8",.55);glow(121,60,12,"#FFD36A",.12);
  R(120,63,3,26,"#2B2840");R(121,63,1,26,"#4A4670");R(118,88,7,2,"#2B2840");
  R(118,57,7,7,"#2B2840");R(119,58,5,5,"#FFE08A");R(119,58,2,2,"#FFF6D0");R(117,56,9,1,"#2B2840");R(118,55,7,1,"#FFFFFF");
+ /* A안: 눈 위 사람 자리를 정해서 받음(누르는 자리 48px 간격) */
+ if(ppos){ppos.forEach(function(p){ell(p[0]+3,p[1]+11,4,1,"#B4AEDF");spr(FIG,p[0],p[1],PEOPLE[p[2]][1],"#1B1530");});return;}
  var pos=[[22,77],[34,81],[44,84],[79,83],[90,79],[97,85]].slice(0,ppl);
  if(ppl===3)pos=[[38,82],[82,83],[92,79]];
  pos.sort(function(a,b){return a[1]-b[1];}).forEach(function(p,ii){var pal=PEOPLE[(ppl===3?[2,4,5][ii]:ii)%PEOPLE.length][1];
@@ -642,14 +783,59 @@ function geom(H){var T=H-96*S,u=(TB-TT)/3*S,c1=T+TT*S+u,c2=T+TT*S+2*u;
  return {T:T,c1:c1,c2:c2,band:{next:[0,c1],now:[c1,c2],past:[c2,H]},mid:{next:T+(TT*S)+u/2,now:c1+u/2,past:c2+u/2}};}
 function zoneAt(g,y){return y<g.c1?"next":(y<g.c2?"now":"past");}
 
+/* ===== A안: 트리는 보는 그림, 눈 위 사람 = 사람별 =====
+   트리는 버튼이 아니다. 누르면 방울만 잠깐 반짝이고 아무것도 열리지 않는다(정보 없음, 스크린리더에 버튼으로 읽히지 않음).
+   눈 위 사람: 자리마다 48×52px 버튼, 가운데 간격 48px 이상. 공개 후 = 그 사람의 답 넘겨보기, 공개 전 = 닉네임 말풍선만.
+   서 있는 사람은 5명까지(나 + 섞어 고른 4명). 나머지는 가운데 팻말 "외 n명" → 함께한 사람 목록(가나다순). */
+function peopleYard(box,g,cv,P){
+ var open=!!box.dataset.open,me=box.dataset.me!=null?+box.dataset.me:-1,others=+(box.dataset.others||0);
+ function mk(cls,tag){var e=document.createElement(tag||"div");e.className=cls;return e;}
+ box.setAttribute("role","group");
+ box.setAttribute("aria-label",(open?"불이 켜진 트리":"공개 전 트리, 봉투만 보이고 내용은 없음")+". 눈 위에 "+P.length+"명이 서 있어요"+(others?", 외 "+others+"명":""));
+ if(open)[[65,30],[58,40],[71,39],[55,52],[66,50],[77,53],[52,64],[63,62],[75,66],[47,72]].forEach(function(p,i){var s=mk("spk"+(i%2?" b":""),"span");s.setAttribute("aria-hidden","true");s.style.left=(CROP+p[0]*S)+"px";s.style.top=(g.T+p[1]*S)+"px";box.appendChild(s);});
+ if(box.dataset.tw)box.classList.add("tw");
+ var ppl=P.map(function(p){var sx=CROP+p[0]*S,sy=g.T+p[1]*S,nm=PEOPLE[p[2]][0];
+  var b=mk("pp","button");b.type="button";b.style.left=(sx-10)+"px";b.style.top=(sy-4)+"px";
+  b.setAttribute("aria-label",nm+(p[2]===me?"(나)":"")+(open?", 이 사람의 답 넘겨 읽기":", 12월 25일에 공개돼요"));
+  if(p[2]===me){var m=mk("me","span");m.textContent="나";m.setAttribute("aria-hidden","true");b.appendChild(m);}
+  box.appendChild(b);return {b:b,sx:sx,sy:sy,cx:sx+14,nm:nm};});
+ if(others>0&&ppl.length>=4){var sg=mk("psign","button");sg.type="button";
+  sg.style.left=(Math.round((ppl[2].cx+ppl[3].cx)/2)-42)+"px";sg.style.top=(g.T+83*S-6)+"px";
+  sg.setAttribute("aria-label","함께한 사람 "+(P.length+others)+"명 모두 보기, 닉네임 가나다순");
+  sg.innerHTML="<span>외 "+others+"명</span>";box.appendChild(sg);}
+ var ov=[];
+ function press(k,finger){ov.forEach(function(e){e.remove();});ov=[];if(k==null||!ppl[k])return;var t=ppl[k];
+  var d=mk("dimall");box.appendChild(d);ov.push(d);
+  var L=t.sx-6,Tp=t.sy-6,lit=mk("plit");lit.style.left=L+"px";lit.style.top=Tp+"px";
+  var cl=document.createElement("canvas");cl.width=130;cl.height=96;cl.getContext("2d").drawImage(cv,0,0);
+  cl.style.left=(CROP-L)+"px";cl.style.top=(g.T-Tp)+"px";cl.style.width=130*S+"px";cl.style.height=96*S+"px";lit.appendChild(cl);box.appendChild(lit);ov.push(lit);
+  var tag=mk("ntag"),tl=Math.max(12,Math.min(t.cx-40,390-12-236));tag.style.left=tl+"px";tag.style.top=(t.sy-96)+"px";tag.style.setProperty("--tx",(t.cx-tl-7)+"px");
+  tag.setAttribute("aria-hidden","true");
+  tag.innerHTML=t.nm+"<small>"+(open?"손을 떼면 답을 넘겨 읽어요":"12월 25일에 공개돼요")+"</small>";box.appendChild(tag);ov.push(tag);
+  if(finger){var f=mk("finger on");f.setAttribute("aria-hidden","true");f.style.left=t.cx+"px";f.style.top=(t.sy+24)+"px";box.appendChild(f);ov.push(f);}}
+ var def=box.dataset.ppress!=null?+box.dataset.ppress:null,df=!!box.dataset.pfinger;
+ function reset(){press(def,df);}
+ reset();
+ if(box.dataset.live){
+  ppl.forEach(function(t,k){
+   t.b.addEventListener("pointerdown",function(){press(k,true);});
+   ["pointerup","pointerleave","pointercancel"].forEach(function(ev){t.b.addEventListener(ev,function(){setTimeout(reset,600);});});
+   t.b.addEventListener("focus",function(){if(t.b.matches(":focus-visible"))press(k,false);});
+   t.b.addEventListener("blur",reset);});
+  var tmr;box.addEventListener("pointerdown",function(e){if(e.target.closest(".pp,.psign"))return;
+   box.classList.add("tw");clearTimeout(tmr);tmr=setTimeout(function(){box.classList.remove("tw");},1200);});}
+}
+
 document.querySelectorAll("[data-yard]").forEach(function(box){
  var H=+box.dataset.h,g=geom(H);box.style.height=H+"px";
  var cv=document.createElement("canvas");cv.setAttribute("aria-hidden","true");
- paint(cv,+box.dataset.n||0,!!box.dataset.open,+(box.dataset.ppl||0),+(box.dataset.balls||0));
+ var ppos=box.dataset.ppos?box.dataset.ppos.split(";").map(function(s){return s.split(",").map(Number);}):null;
+ paint(cv,+box.dataset.n||0,!!box.dataset.open,+(box.dataset.ppl||0),+(box.dataset.balls||0),ppos);
  function place(c,top){c.style.left=CROP+"px";c.style.top=top+"px";c.style.width=130*S+"px";c.style.height=96*S+"px";}
  place(cv,g.T);box.appendChild(cv);
  var fx=document.createElement("div");fx.className="snowfx";box.appendChild(fx);
  if(box.dataset.cap){var cap=document.createElement("span");cap.className="ycap";cap.textContent=box.dataset.cap;box.appendChild(cap);}
+ if(box.dataset.view==="people"){peopleYard(box,g,cv,ppos);return;}
  box.setAttribute("role","group");
  box.setAttribute("aria-label",box.dataset.open?"불이 켜진 트리. 아래 가지는 지난날, 가운데는 오늘, 꼭대기는 다가올 날":"공개 전 트리. 봉투만 보이고 내용은 없음");
  var parts={};
