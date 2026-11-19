@@ -15,6 +15,7 @@ Authorization 형식(401) → 시계가 naive면 503 → 세션 조회(DB 오류
 계정 행에 KEY SHARE를 건다. 같은 번호의 계정 삭제와 겹치면 교착으로 한쪽이 503일 수 있다(#39).
 
 실패 응답과 로그에는 예외 종류 이름만 남긴다. 세션 토큰·번호·답 본문·닉네임은 넣지 않는다.
+예외 때문에 503이 되면 `log_failure`로 한 줄을 남긴다(server-foundation "예외 로그", #47).
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from typing import Any, Final, Literal, Protocol
 from fastapi import Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import User
@@ -65,6 +67,18 @@ class _Unauthorized:
     """세션이 없거나 만료됐다. 응답은 401."""
 
 
+def log_failure(what: str, exc: BaseException) -> None:
+    """예외 때문에 503이 될 때 남기는 기록 한 줄(server-foundation "예외 로그").
+
+    등급: DB 오류(`SQLAlchemyError` 또는 `OSError` 인스턴스)는 WARNING, 그 밖은 ERROR.
+    메시지에는 `what`(코드에 박힌 이름)과 예외 종류 이름만 넣는다. 예외 메시지(`str(exc)`)와
+    트레이스백(`exc_info`)은 넣지 않는다.
+    드라이버 예외를 SQLAlchemy가 감싸지 않은 채 받으면 ERROR다.
+    """
+    level = logging.WARNING if isinstance(exc, SQLAlchemyError | OSError) else logging.ERROR
+    logger.log(level, "%s request failed (%s)", what, type(exc).__name__)
+
+
 def error(status: int, code: str, headers: dict[str, str] | None = None) -> JSONResponse:
     return JSONResponse({"error": code}, status_code=status, headers=headers)
 
@@ -90,12 +104,12 @@ def bearer_token(header: str | None) -> str | None:
 
 def current_time(clock: Clock, what: str) -> datetime:
     """`clock()`. naive이거나 시계가 실패하면 `Unavailable`."""
-    failure: str | None = None
+    failure: Exception
     try:
         return require_aware(clock())
-    except Exception as exc:  # naive 값(ValueError) 또는 시계 자체의 오류
-        failure = type(exc).__name__
-    logger.warning("%s request has no usable clock (%s)", what, failure)
+    except Exception as exc:  # naive 값(ValueError, 그래서 ERROR) 또는 시계 자체의 오류
+        failure = exc
+    log_failure(what, failure)
     raise Unavailable
 
 
@@ -103,14 +117,15 @@ async def in_transaction[T](
     deps: Deps, work: Callable[[AsyncSession], Awaitable[T]], what: str
 ) -> T:
     """`work`를 한 트랜잭션에서 실행하고 커밋한다. 어떤 실패든 `Unavailable`."""
-    failure: str | None = None
+    failure: Exception
     try:
         async with deps.sessionmaker.begin() as session:
             return await work(session)
     except Exception as exc:  # DB 접속 실패, SQL 오류, 코드 생성기 오류 등은 모두 같은 503
-        failure = type(exc).__name__
+        failure = exc
     # except 밖에서 올려 원래 예외(SQL과 파라미터가 실려 있다)를 연결하지 않는다.
-    logger.warning("%s request failed (%s)", what, failure)
+    # 등급은 예외 종류로 나눈다(DB 오류 WARNING, 코드 생성기 등의 프로그래밍 오류 ERROR).
+    log_failure(what, failure)
     raise Unavailable
 
 
