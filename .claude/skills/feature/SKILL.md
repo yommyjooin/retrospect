@@ -41,10 +41,20 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 
 ## 3. 구현 (backend-dev / frontend-dev)
 
+### 3a. 설계 메모 먼저 (backend-dev)
+
+- 코딩 전에 반 페이지 설계 메모를 받는다: 바뀌는 테이블·열·제약·인덱스, 트랜잭션과 잠금 범위, 주요 쿼리와 쿼리 수, 새 공개 이름(있으면), 마이그레이션 단계.
+- PM이 계약과 `docs/engineering/backend.md`에 대조해 확인한다. 계약에 없는 공개 이름이 있으면 계약에 올리고 test-designer에게 테스트를 맡긴 뒤 구현을 시작한다.
+- 메모는 PR 본문 "설계" 칸에 붙인다.
+
+### 3b. 구현
+
 브리핑에 반드시 넣는다:
+- `docs/engineering/backend.md` (규칙과 안티패턴)
+- 숫자 기준: 목록 API 쿼리 수 상한, 새 쿼리의 `EXPLAIN` 첨부
 - 계약 경로와 바뀐 커밋, 인수 테스트 커밋 해시(`git diff <해시> -- server/tests/acceptance/`가 비어야 함)
 - 인수 테스트 수정 금지, 테스트 환경 감지·하드코딩 금지
-- 완료 기준: ruff, format, mypy, 마이그레이션 왕복, pytest 전체, acceptance diff 비어 있음
+- 완료 기준: ruff, format, mypy, 마이그레이션 왕복, `alembic check`, pytest 전체, acceptance diff 비어 있음. 새 모듈이 생겼거나 `[tool.mutmut]` 설정을 바꿨으면 레포 설정 그대로 mutmut 실행이 통과
 - 문서 갱신(`overview.md` 등)과 `progress.md` 핸드오프
 
 ## 4. 검수 (qa-reviewer)

@@ -20,6 +20,7 @@
 | `content/` | 질문 세트(`questions/`), 앱 안의 문구 초안 | 사람 | content-writer (대표 확정) |
 | `engineering/workflow.md` | 브랜치, 커밋, PR, 릴리즈, 린팅, 계약 변경 등급, 동시 작업, Context7 | 에이전트 | PM |
 | `engineering/tasks.md` | 태스크 관리: 이슈, 라벨, 보드, 계획 변경 | 둘 다 | PM |
+| `engineering/backend.md` | 백엔드 규칙: DB, 쿼리, 동시성, 마이그레이션, 안티패턴, 출시 전 점검 | 에이전트 | PM |
 | `engineering/testing.md` | 테스트 전략 | 에이전트 | PM |
 | `engineering/writing.md` | 에이전트용 문서 작성 규칙 | 에이전트 | PM |
 | `decisions/` | 결정 기록(ADR), 번호순 | 둘 다 | 결정한 사람 |

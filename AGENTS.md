@@ -27,6 +27,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/decisions/` — 결정 기록(ADR)
 - `docs/design/`, `docs/marketing/` — 디자인, 마케팅·모집 운영
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
+- `docs/engineering/backend.md` — 백엔드 규칙 (DB, 쿼리, 동시성, 마이그레이션, 안티패턴)
 - `docs/engineering/testing.md` — 테스트 전략 (작성자 분리, 뮤테이션, 진짜 DB)
 - `docs/engineering/tasks.md` — 태스크 관리 (이슈 = 브리핑, 라벨, 보드)
 - `docs/engineering/writing.md` — 에이전트용 문서 작성 규칙
