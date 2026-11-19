@@ -203,6 +203,17 @@
 - 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙).
 - 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다.
 
+## 공개 이름 (#44에서 추가·변경한 것)
+
+2026-11-19 이전 이름은 정리하지 않는다(`docs/engineering/backend.md` 2절). 이 절은 #44가 새로 만들거나 바꾸는 이름만 적는다.
+
+- `app.api.common.read_page(params: starlette.datastructures.QueryParams, *, default: int, maximum: int) -> tuple[int, tuple[datetime, uuid.UUID] | None] | str`
+  - "페이지 나누기"의 `limit`·`cursor` 규칙대로 읽는다. 성공이면 `(limit, after)`(`after`는 커서 위치, 없으면 `None`). 실패면 문자열 `"invalid_limit"` 또는 `"invalid_cursor"`(`limit`을 먼저 본다). 예외를 올리지 않고 DB에 접근하지 않는다.
+- `app.api.common.encode_cursor(created_at: datetime, item_id: uuid.UUID) -> str`
+  - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
+- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.Tree.summary`(`Tree.answers` 대신). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
+
 ## seasons 계약에 더하는 것 (질문 종류)
 
 - `POST /seasons`의 `questions` 항목은 문자열 또는 객체 `{"text": str, "answer_phase": "before_reveal" | "after_reveal"}`이다.
