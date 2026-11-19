@@ -1,9 +1,10 @@
 """FastAPI 앱.
 
 `create_app(sms_sender=..., clock=..., invite_code_factory=...)`이 앱을 만들고, `app`은 기본값으로
-만든 앱이다. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고
-접속은 요청 시점에 시도한다. 둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`,
-`/me/*`, `/answers/*`는 모두 503이고 `/health`는 200이다.
+만든 앱이다. lifespan에서 DB 엔진(`DATABASE_URL`, `DatabaseSettings()`)과
+`load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고 접속은 요청 시점에 시도한다.
+둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는
+모두 503이고 `/health`는 200이다. 잠금 대기·문장·빈 연결 대기 시간 초과도 DB 오류라 503이다.
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
 
@@ -18,6 +19,7 @@ from datetime import UTC, datetime
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -27,7 +29,7 @@ from app.api.answers import AnswerDeps, answers_router, invite_answers_router, m
 from app.api.auth import AuthDeps
 from app.api.auth import router as auth_router
 from app.api.seasons import SeasonDeps, invites_router, seasons_router
-from app.config import Settings
+from app.config import DatabaseSettings, Settings
 from app.db.session import create_engine, create_sessionmaker
 from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
@@ -42,13 +44,33 @@ def _utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def _database_settings_from_env() -> DatabaseSettings | None:
+    """`DatabaseSettings()`. 틀린 값이 몇 개든 WARNING 한 줄(환경 변수 이름만, 값 없이)과 None."""
+    failure: str | None = None
+    try:
+        return DatabaseSettings()
+    except ValidationError as exc:
+        fields = sorted(
+            {str(err["loc"][0]) for err in exc.errors(include_input=False) if err["loc"]}
+        )
+        failure = ", ".join(f"DB_{field.upper()}" for field in fields) or type(exc).__name__
+    except Exception as exc:  # 예상 밖의 오류도 내용 없이 종류만
+        failure = type(exc).__name__
+    # except 밖에서 남겨 원래 오류(입력값 포함)를 로그에 연결하지 않는다.
+    logger.warning("database settings are invalid (%s); database features are unavailable", failure)
+    return None
+
+
 def _engine_from_env() -> AsyncEngine | None:
     url = os.environ.get("DATABASE_URL")
     if not url:
         logger.warning("DATABASE_URL is not set; database features are unavailable")
         return None
+    settings = _database_settings_from_env()
+    if settings is None:
+        return None
     try:
-        return create_engine(url)
+        return create_engine(url, settings)
     except Exception as exc:  # 잘못된 URL이어도 앱은 뜬다
         logger.warning("invalid DATABASE_URL (%s)", type(exc).__name__)
         return None

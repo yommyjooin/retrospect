@@ -43,6 +43,21 @@ curl localhost:8080/health      # {"status":"ok"}
 curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unavailable"}
 ```
 
+### DB 연결 풀·시간 제한 (선택, 계약: `docs/architecture/server-foundation.md` "실행 환경")
+
+| 환경 변수 | 기본값 | 범위 |
+|---|---|---|
+| `DB_POOL_SIZE` | `5` | 1–50 |
+| `DB_MAX_OVERFLOW` | `10` | 0–50 |
+| `DB_POOL_TIMEOUT_MS` | `5000` | 100–60000 |
+| `DB_LOCK_TIMEOUT_MS` | `3000` | 100–60000 |
+| `DB_STATEMENT_TIMEOUT_MS` | `10000` | 100–300000 |
+
+값은 앞뒤 공백을 지운 ASCII 10진수만 받는다. 없거나 비었으면 기본값이다. 하나라도 틀리면(정수 아님,
+범위 밖) 앱은 뜨지만 DB를 쓰는 엔드포인트와 `/health/db`가 모두 503이고, 시작 로그에 틀린 변수 이름이
+담긴 WARNING이 한 줄 남는다(값은 남기지 않는다). 요청 중 잠금 대기·문장·빈 연결 대기 시간이 넘으면
+`503 {"error":"unavailable"}`이고 그 요청은 아무것도 남기지 않는다.
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 로컬 기본 앱은 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
