@@ -9,7 +9,8 @@
   - 발송기 없음이면 `POST /auth/otp/request`는 `503 {"error": "unavailable"}`.
 
 `ConsoleSender`로 보냈는지는 `app.sms.ConsoleSender.send`를 바꿔 끼워 본다(`console_sends`).
-"공백"은 ASCII 공백(U+0020)만 쓴다. 탭·줄바꿈·유니코드 공백은 계약이 정하지 않아 보류.
+지우는 앞뒤 공백류는 U+0020, 탭, `\n`, `\r`뿐이고 대소문자는 ASCII만 본다(605eeba).
+그 밖의 글자(전각 글자, U+00A0, 수직 탭, U+017F 등)는 변환하지 않으므로 모르는 값이다.
 """
 
 from __future__ import annotations
@@ -43,6 +44,10 @@ CONSOLE_VALUES: dict[str, str] = {
     "leading-space": " console",
     "trailing-space": "console ",
     "padded-mixed": "   CoNSoLE  ",
+    "tab-padded": "\tconsole\t",
+    "newline-padded": "console\n",
+    "crlf-padded": "\r\nCONSOLE\r\n",
+    "all-ascii-blanks": " \t\r\n Console \n\r\t ",
 }
 
 NO_SENDER_VALUES: dict[str, str | None] = {
@@ -58,6 +63,17 @@ NO_SENDER_VALUES: dict[str, str | None] = {
     "list": "console,solapi",
     "none-word": "none",
     "true-word": "true",
+    "blanks-only": " \t\r\n",
+    "fullwidth": "\uff43\uff4f\uff4e\uff53\uff4f\uff4c\uff45",
+    "fullwidth-upper": "\uff23\uff2f\uff2e\uff33\uff2f\uff2c\uff25",
+    "nbsp-leading": "\u00a0console",
+    "nbsp-trailing": "console\u00a0",
+    "vertical-tab": "\x0bconsole",
+    "form-feed": "console\x0c",
+    "ideographic-space": "\u3000console",
+    "next-line-u0085": "console\u0085",
+    "long-s": "con\u017fole",
+    "inner-tab": "con\tsole",
 }
 
 
@@ -78,7 +94,7 @@ def started(app: Any) -> Iterator[TestClient]:
 
 
 @pytest.mark.parametrize("value", list(CONSOLE_VALUES.values()), ids=list(CONSOLE_VALUES))
-def test_sms_sender_console_in_any_case_with_surrounding_spaces_sends_through_console_sender(
+def test_sms_sender_console_in_any_ascii_case_with_surrounding_ascii_blanks_uses_console_sender(
     auth_db: Any, monkeypatch: pytest.MonkeyPatch, console_sends: ConsoleSends, value: str
 ) -> None:
     set_sms_sender(monkeypatch, value)
@@ -255,53 +271,94 @@ def test_no_sender_at_startup_logs_exactly_one_warning_without_the_value(
 
 
 _PRINTABLE_ASCII = st.characters(min_codepoint=0x20, max_codepoint=0x7E)
+# 계약이 지우는 앞뒤 공백류
+_ASCII_BLANKS = " \t\n\r"
+# 지우지 않는 공백류·비슷한 글자(모르는 값이 되어야 한다)
+_OTHER_BLANKS = "\x0b\x0c\x1c\x1d\x1e\x1f\x85\xa0\u1680\u2000\u2007\u2028\u2029\u202f\u3000\ufeff"
+_LOOKALIKES = (
+    "\uff43\uff4f\uff4e\uff53\uff4c\uff45\uff23\uff2f\uff2e\uff33\uff2c\uff25\u017f\u0441\u043e"
+)
+# 환경 변수에 넣을 수 있는 글자(짝 없는 서로게이트와 NUL 제외)
+_ANY_ENV_CHAR = st.characters(exclude_categories=["Cs"], exclude_characters="\x00")
+
+
+def _ascii_lower(value: str) -> str:
+    return value.translate(
+        str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+    )
+
+
+def expect_console(value: str) -> bool:
+    """계약: 앞뒤 ASCII 공백류를 지우고 ASCII 대소문자만 무시해 `console`과 같은가."""
+    return _ascii_lower(value.strip(_ASCII_BLANKS)) == "console"
+
+
+def _pad(draw: st.DrawFn, alphabet: str, most: int) -> str:
+    return "".join(draw(st.lists(st.sampled_from(alphabet), max_size=most)))
 
 
 @st.composite
 def console_like(draw: st.DrawFn) -> str:
-    """대소문자를 섞고 앞뒤에 ASCII 공백을 붙인 `console`."""
+    """ASCII 대소문자를 섞고 앞뒤에 ASCII 공백류를 붙인 `console`."""
     word = "".join(c.upper() if draw(st.booleans()) else c for c in "console")
-    return " " * draw(st.integers(0, 3)) + word + " " * draw(st.integers(0, 3))
+    return _pad(draw, _ASCII_BLANKS, 4) + word + _pad(draw, _ASCII_BLANKS, 4)
+
+
+@st.composite
+def console_with_other_blank(draw: st.DrawFn) -> str:
+    """앞이나 뒤에 지우지 않는 공백류가 하나 이상 붙은 `console`(ASCII 공백류와 섞일 수 있다)."""
+    word = "".join(c.upper() if draw(st.booleans()) else c for c in "console")
+    other = draw(st.sampled_from(_OTHER_BLANKS))
+    inner = _pad(draw, _ASCII_BLANKS, 2)
+    if draw(st.booleans()):
+        return _pad(draw, _ASCII_BLANKS, 2) + other + inner + word
+    return word + inner + other + _pad(draw, _ASCII_BLANKS, 2)
 
 
 @st.composite
 def almost_console(draw: st.DrawFn) -> str:
-    """`console` 한 글자를 바꾸거나, 지우거나, 앞·안·뒤에 끼운 값(앞뒤 공백은 섞어도 된다)."""
+    """`console` 한 글자를 바꾸거나, 지우거나, 앞·안·뒤에 끼운 값(앞뒤 공백류는 섞어도 된다)."""
     word = list("console")
     i = draw(st.integers(0, len(word)))
     how = draw(st.sampled_from(["replace", "delete", "insert"]))
-    ch = draw(_PRINTABLE_ASCII.filter(lambda c: c != " "))
+    ch = draw(
+        st.one_of(_PRINTABLE_ASCII, st.sampled_from(_LOOKALIKES + _OTHER_BLANKS)).filter(
+            lambda c: c not in _ASCII_BLANKS
+        )
+    )
     if how == "replace":
         word[min(i, len(word) - 1)] = ch
     elif how == "delete":
         del word[min(i, len(word) - 1)]
     else:
         word.insert(i, ch)
-    return " " * draw(st.integers(0, 2)) + "".join(word) + " " * draw(st.integers(0, 2))
+    return _pad(draw, _ASCII_BLANKS, 2) + "".join(word) + _pad(draw, _ASCII_BLANKS, 2)
 
 
 @settings(
-    max_examples=60,
+    max_examples=100,
     deadline=None,
     suppress_health_check=[HealthCheck.function_scoped_fixture, HealthCheck.too_slow],
 )
 @given(
     value=st.one_of(
         console_like(),
+        console_with_other_blank(),
         almost_console(),
         st.text(alphabet=_PRINTABLE_ASCII, max_size=12),
+        st.text(alphabet=_ANY_ENV_CHAR, max_size=12),
     )
 )
-def test_the_default_sender_is_console_exactly_when_the_trimmed_value_is_console_ignoring_case(
+def test_the_default_sender_is_console_exactly_when_the_ascii_normalized_value_is_console(
     auth_db: Any, monkeypatch: pytest.MonkeyPatch, console_sends: ConsoleSends, value: str
 ) -> None:
     set_sms_sender(monkeypatch, value)
-    expect_console = value.strip(" ").lower() == "console"
+    console = expect_console(value)
     before = len(console_sends.sent)
     phone = new_phone()
     with started(create_auth_app(clock=FakeClock())) as client:
         r = client.post("/auth/otp/request", json={"phone": phone})
-    if expect_console:
+    if console:
         assert r.status_code == 202, (value, r.text)
         assert console_sends.to()[before:] == [e164(phone)], value
     else:

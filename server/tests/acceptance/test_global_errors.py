@@ -17,9 +17,11 @@
 - DB 상태: 테이블 이름을 잠시 바꿔 요청 중 DB 오류(엔드포인트가 스스로 잡는 트랜잭션 실패).
 
 "기록 한 줄"은 그 요청 동안 `app` 아래 `WARNING` 이상 기록이 정확히 하나라는 뜻으로 확인한다.
-예외 메시지·트레이스백은 `app` 아래뿐 아니라 어느 로거에도 없어야 한다고 본다(보고의 모호점).
-503을 돌려준 뒤 예외를 서버 밖으로 다시 올리는지는 계약이 정하지 않아, 클라이언트는
-`raise_server_exceptions=False`로 띄운다(보고의 모호점).
+예외 메시지는 어느 로거에도 없고, 트레이스백(`exc_info`가 있는 기록)도 어느 로거에도 없다.
+예외는 앱 밖(ASGI 서버)으로 다시 올라가지 않는다(605eeba): 기본 `TestClient`
+(`raise_server_exceptions=True`)로도 예외가 클라이언트까지 오지 않고 503 JSON이다.
+등급·모양 테스트는 실패가 503 확인으로 드러나도록 `raise_server_exceptions=False`로 띄우고,
+다시 올리지 않는지는 아래 "앱 밖으로 올라가지 않는다" 테스트가 따로 본다.
 """
 
 from __future__ import annotations
@@ -185,7 +187,10 @@ def err_factory(auth_db: Any) -> Iterator[Callable[..., ErrApp]]:
     with ExitStack() as stack:
 
         def make(
-            *, sms_sender: RecordingSender | None = None, invite_code_factory: Any = None
+            *,
+            sms_sender: RecordingSender | None = None,
+            invite_code_factory: Any = None,
+            raise_server_exceptions: bool = False,
         ) -> ErrApp:
             clock = RaisingClock()
             sender = sms_sender if sms_sender is not None else RecordingSender()
@@ -195,7 +200,9 @@ def err_factory(auth_db: Any) -> Iterator[Callable[..., ErrApp]]:
             app = create_auth_app(**kwargs)
             switch = BoomSwitch()
             attach_boom_route(app, switch)
-            client = stack.enter_context(TestClient(app, raise_server_exceptions=False))
+            client = stack.enter_context(
+                TestClient(app, raise_server_exceptions=raise_server_exceptions)
+            )
             return ErrApp(DeleteApi(client, clock, sender), clock, switch, sender)
 
         yield make
@@ -543,3 +550,65 @@ async def test_a_database_error_inside_an_endpoint_is_logged_once_as_warning_wit
         forbidden=[*secrets, "Traceback"],
         app_only=app_only,
     )
+
+
+# ================================================================ 앱 밖으로 올라가지 않는다
+
+
+@pytest.fixture
+def strict(err_factory: Callable[..., ErrApp]) -> ErrApp:
+    """기본 `TestClient`(`raise_server_exceptions=True`): 앱 밖으로 올라간 예외는 여기서 터진다."""
+    return err_factory(raise_server_exceptions=True)
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "RuntimeError",
+        "KeyError",
+        "custom_Exception_subclass",
+        "asyncpg_PostgresError",
+        "OSError",
+        "sa_OperationalError",
+        "custom_SQLAlchemyError_subclass",
+    ],
+)
+def test_an_uncaught_exception_does_not_escape_the_app_even_with_raise_server_exceptions(
+    strict: ErrApp, name: str
+) -> None:
+    exc, secret = make_exc(name)
+    with spy_logs() as spy:
+        r = boom(strict, exc)  # 앱 밖으로 다시 올리면 여기서 그 예외가 터진다
+    assert_unavailable_without(r, forbidden_for(secret))
+    tracebacks = [rec for rec in spy.records if rec.exc_info]
+    assert tracebacks == [], [(rec.name, rec.getMessage()) for rec in tracebacks]
+    assert_one_app_line(
+        spy, level=level_for(exc), type_names={type(exc).__name__}, forbidden=forbidden_for(secret)
+    )
+
+
+@pytest.mark.parametrize("name", ["RuntimeError", "ConnectionError"])
+@pytest.mark.parametrize("endpoint", ["otp-request", "auth-me", "seasons-list", "delete-preview"])
+def test_an_exception_inside_an_endpoint_does_not_escape_the_app_even_with_raise_server_exceptions(
+    strict: ErrApp, endpoint: str, name: str
+) -> None:
+    call = _clock_call(strict, endpoint)
+    exc, secret = make_exc(name)
+    strict.clock.exc = exc
+    try:
+        with spy_logs() as spy:
+            r = call()
+    finally:
+        strict.clock.exc = None
+    assert_unavailable_without(r, forbidden_for(secret))
+    tracebacks = [rec for rec in spy.records if rec.exc_info]
+    assert tracebacks == [], [(rec.name, rec.getMessage()) for rec in tracebacks]
+
+
+def test_the_app_keeps_serving_after_exceptions_with_raise_server_exceptions(
+    strict: ErrApp,
+) -> None:
+    for name in ("RuntimeError", "OSError", "SQLAlchemyError"):
+        assert boom(strict, make_exc(name)[0]).status_code == 503
+    assert strict.api.client.get(BOOM_PATH).json() == {"boom": "off"}
+    assert strict.api.client.get("/health").json() == {"status": "ok"}

@@ -9,7 +9,7 @@
 
 두 앱을 같은 DB·같은 시계로 띄운다: `dapi`(흉내 발송기를 준 앱)와 `bare`(`SMS_SENDER` 없음,
 `sms_sender` 안 줌 = 발송기 없음). 인증번호는 `dapi`로 받고, `bare`에서 쓴다.
-"준비 실패와 같다"를 근거로, 발송기 없음 `503`은 DB 상태로 정해지는 `429`보다도 먼저라고 본다.
+발송기 없음 `503`은 그 엔드포인트의 모든 검사(400, 401, 429 간격·횟수·잠금)보다 먼저다(605eeba).
 """
 
 from __future__ import annotations
@@ -98,6 +98,18 @@ def test_otp_request_without_a_sender_is_503_even_for_a_locked_number(
     for k in range(1, 11):
         assert dapi.verify(phone, wrong_code(code, k)).status_code == 400
     assert dapi.verify(phone, code).status_code == 429
+    assert_no_sender_503(bare.request(phone))
+
+
+def test_otp_request_without_a_sender_is_503_even_when_the_hourly_limit_is_reached(
+    bare: DeleteApi, dapi: DeleteApi, clock: FakeClock
+) -> None:
+    phone = new_phone()
+    for i in range(5):
+        clock.set(AUTH_T0 + 60 * i * SEC)
+        assert dapi.request(phone).status_code == 202
+    clock.set(AUTH_T0 + 300 * SEC)
+    assert dapi.request(phone).status_code == 429
     assert_no_sender_503(bare.request(phone))
 
 
@@ -216,6 +228,31 @@ def test_delete_otp_without_a_sender_is_503_even_inside_the_resend_interval(
     bare: DeleteApi, dapi: DeleteApi
 ) -> None:
     me = dapi.person()  # 방금 로그인 인증번호를 받았다
+    assert dapi.delete_otp(me.token).status_code == 429
+    assert_no_sender_503(bare.delete_otp(me.token))
+
+
+def test_delete_otp_without_a_sender_is_503_even_when_the_hourly_limit_is_reached(
+    bare: DeleteApi, dapi: DeleteApi, clock: FakeClock
+) -> None:
+    me = dapi.person()  # 로그인 인증번호 1번
+    for _ in range(4):
+        dapi.delete_code(me)  # 60초씩 지나 4번 더 = 시간당 5번
+    clock.advance(60 * SEC)
+    assert dapi.delete_otp(me.token).status_code == 429
+    assert_no_sender_503(bare.delete_otp(me.token))
+
+
+def test_delete_otp_without_a_sender_is_503_even_for_a_locked_number(
+    bare: DeleteApi, dapi: DeleteApi, clock: FakeClock
+) -> None:
+    me = dapi.person()
+    code = dapi.delete_code(me)
+    for k in range(1, 11):
+        assert_error(
+            dapi.delete_account(me.token, {"code": wrong_code(code, k)}), 400, "invalid_code"
+        )
+    clock.advance(60 * SEC)
     assert dapi.delete_otp(me.token).status_code == 429
     assert_no_sender_503(bare.delete_otp(me.token))
 
