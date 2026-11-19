@@ -266,17 +266,17 @@ def console_like(draw: st.DrawFn) -> str:
 
 @st.composite
 def almost_console(draw: st.DrawFn) -> str:
-    """`console` 한 글자를 바꾸거나, 지우거나, 안쪽에 글자를 끼운 값(앞뒤 공백은 섞어도 된다)."""
+    """`console` 한 글자를 바꾸거나, 지우거나, 앞·안·뒤에 끼운 값(앞뒤 공백은 섞어도 된다)."""
     word = list("console")
-    i = draw(st.integers(0, len(word) - 1))
+    i = draw(st.integers(0, len(word)))
     how = draw(st.sampled_from(["replace", "delete", "insert"]))
-    ch = draw(_PRINTABLE_ASCII)
+    ch = draw(_PRINTABLE_ASCII.filter(lambda c: c != " "))
     if how == "replace":
-        word[i] = ch
+        word[min(i, len(word) - 1)] = ch
     elif how == "delete":
-        del word[i]
+        del word[min(i, len(word) - 1)]
     else:
-        word.insert(i + 1, ch)
+        word.insert(i, ch)
     return " " * draw(st.integers(0, 2)) + "".join(word) + " " * draw(st.integers(0, 2))
 
 
