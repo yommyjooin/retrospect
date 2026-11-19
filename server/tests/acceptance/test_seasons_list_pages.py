@@ -141,7 +141,7 @@ def test_a_bad_limit_is_invalid_limit_before_a_bad_cursor(api: SeasonApi) -> Non
 
 def test_a_bad_cursor_with_a_valid_limit_is_invalid_cursor(api: SeasonApi) -> None:
     token, _ = api.login_user()
-    assert_error(api.list_seasons(token, limit="50", cursor="!!"), 400, "invalid_cursor")
+    assert_error(api.list_seasons(token, limit="50", cursor="A" * 201), 400, "invalid_cursor")
     assert_error(api.list_seasons(token, cursor=""), 400, "invalid_cursor")
 
 

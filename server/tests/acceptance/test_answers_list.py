@@ -216,7 +216,7 @@ def test_a_bad_cursor_is_invalid_cursor_before_a_bad_question(
     aapi: AnswerApi, tw: AnswerWorld, kind: str
 ) -> None:
     token = tw.person(kind).token
-    for cursor in ("not-a-cursor", ""):
+    for cursor in ("A" * 201, ""):
         r = aapi.answers_page(token, tw.code, limit="10", cursor=cursor, question_id="x")
         assert_error(r, 400, "invalid_cursor")
 
@@ -246,6 +246,30 @@ def test_a_question_id_that_is_not_a_question_of_this_season_is_invalid_question
         limit="5",
         cursor=a_cursor(aapi, tw),
     )
+    assert_error(r, 400, "invalid_question")
+
+
+@pytest.mark.parametrize("kind", ["p1", "owner", "stranger"])
+@pytest.mark.parametrize(
+    "query",
+    [
+        pytest.param(
+            lambda w: f"question_id={w.q_before}&question_id={w.q_before}", id="same-twice"
+        ),
+        pytest.param(
+            lambda w: f"question_id={w.q_before}&question_id={w.q_before_2}", id="two-questions"
+        ),
+        pytest.param(lambda w: f"question_id=&question_id={w.q_before}", id="empty-then-valid"),
+        pytest.param(
+            lambda w: f"question_id={w.q_before}&limit=5&question_id={w.q_before}", id="split"
+        ),
+    ],
+)
+def test_question_id_given_twice_is_invalid_question(
+    aapi: AnswerApi, tw: AnswerWorld, kind: str, query: Any
+) -> None:
+    # 계약 e8263c9: 같은 이름이 여러 번이면 invalid_question. 볼 수 없는 계정에게도 먼저 검사한다.
+    r = aapi.answers_page(tw.person(kind).token, tw.code, query=query(tw))
     assert_error(r, 400, "invalid_question")
 
 

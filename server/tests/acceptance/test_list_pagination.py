@@ -5,8 +5,10 @@
 
 - `limit`: ASCII 숫자만으로 된 10진 정수이고 범위 안. 빈 값, 부호, 공백, 소수점, 범위 밖,
   같은 이름 여러 번 → `400 invalid_limit`.
-- `cursor`: 길이 1~200의 이 API가 만든 값이 아니면(깨진 값, 빈 문자열, 같은 이름 여러 번)
-  → `400 invalid_cursor`.
+- `cursor`: 위치로 해석할 수 없는 값(깨진 값, 빈 문자열, 길이 1~200 밖, 같은 이름 여러 번)
+  → `400 invalid_cursor`. 서명하지 않는다: 고친 값이나 다른 엔드포인트의 커서도 해석되면
+  그 위치 다음부터 준다(e8263c9). 해석 가능 여부는 구현 몫이라 200이면 성질로 본다.
+- `limit` 앞자리 0은 괜찮다(`05` = 5, e8263c9).
 - `next_cursor`: 뒤에 남은 항목이 있으면 문자열, 없으면 `null`.
   마지막 페이지가 정확히 `limit`개면 `null`.
 - 커서는 위치만 담는다: 다른 계정·시즌·`question_id`와 함께 보내면
@@ -257,6 +259,35 @@ def test_a_limit_that_is_not_ascii_digits_in_range_is_invalid_limit(
 
 
 @pytest.mark.parametrize(
+    ("value", "n"),
+    [
+        pytest.param("05", 5, id="05"),
+        pytest.param("007", 7, id="007"),
+        pytest.param("01", 1, id="01"),
+        pytest.param("0000000000000000000003", 3, id="many-zeros"),
+    ],
+)
+def test_a_limit_with_leading_zeros_is_that_number(listing: Listing, value: str, n: int) -> None:
+    ids, cursor = listing.ok(limit=value)
+    assert ids == listing.expected()[:n]
+    assert cursor is not None
+    ids2, _ = listing.ok(limit=value, cursor=cursor)
+    assert ids2 == listing.expected()[n : 2 * n]
+
+
+def test_the_maximum_limit_with_a_leading_zero_is_accepted(listing: Listing) -> None:
+    ids, cursor = listing.ok(limit=f"0{listing.max_limit}")
+    assert ids == listing.expected()
+    assert cursor is None
+
+
+@pytest.mark.parametrize("which", ["00", "0-max-plus-1"])
+def test_a_limit_with_leading_zeros_is_still_range_checked(listing: Listing, which: str) -> None:
+    value = "00" if which == "00" else f"0{listing.max_limit + 1}"
+    assert_error(listing.page(limit=value), 400, "invalid_limit")
+
+
+@pytest.mark.parametrize(
     "query",
     [
         pytest.param("limit=5&limit=5", id="same-twice"),
@@ -278,7 +309,7 @@ def test_limit_1_and_the_maximum_are_accepted(listing: Listing) -> None:
 
 
 def test_a_bad_limit_is_reported_before_a_bad_cursor(listing: Listing) -> None:
-    assert_error(listing.page(limit="0", cursor="not-a-cursor"), 400, "invalid_limit")
+    assert_error(listing.page(limit="0", cursor="A" * 201), 400, "invalid_limit")
     assert_error(listing.page(limit="0", cursor=""), 400, "invalid_limit")
 
 
@@ -292,36 +323,98 @@ def tamper_variants(valid: str) -> dict[str, str]:
         "middle-char-changed": swapped,
         "reversed": valid[::-1],
         "first-half": valid[: max(1, mid)],
-        "padded-to-201": (valid + "A" * 201)[:201],
+        "last-char-dropped": valid[:-1],
+        "char-appended": valid + "A",
     }
+
+
+def assert_invalid_or_a_position_slice(listing: Listing, r: httpx.Response, limit: int) -> None:
+    """계약 e8263c9: 커서는 서명하지 않는다. 해석할 수 없으면 `400 invalid_cursor`, 해석되면
+    "그 위치 다음부터"다. 어느 쪽인지는 구현 몫이라, 200이면 위치만 담는다는 성질을 본다:
+    내 목록의 정렬 순서에서 이어진 한 구간(어떤 위치 다음 `limit`개)이고, 남의 항목이 없고,
+    `next_cursor`는 그 뒤에 남은 항목이 있을 때만 있다."""
+    if r.status_code == 400:
+        assert r.json() == {"error": "invalid_cursor"}, r.text
+        return
+    assert r.status_code == 200, (r.status_code, r.text)
+    body = r.json()
+    assert set(body) == {listing.items_key, "next_cursor"}, sorted(body)
+    ids = [i["id"] for i in body[listing.items_key]]
+    expected = listing.expected()
+    assert set(ids) <= set(expected), "남의 항목이 나왔다"
+    k = expected.index(ids[0]) if ids else len(expected)
+    assert ids == expected[k : k + limit], "정렬 순서에서 이어진 한 구간이 아니다"
+    has_more = k + len(ids) < len(expected)
+    assert (body["next_cursor"] is not None) is has_more, body["next_cursor"]
 
 
 @pytest.mark.parametrize(
     "value",
     [
         pytest.param("", id="empty"),
+        pytest.param("A" * 201, id="201-chars"),
+        pytest.param("A" * 1000, id="1000-chars"),
+    ],
+)
+def test_an_empty_or_too_long_cursor_is_invalid_cursor(listing: Listing, value: str) -> None:
+    assert_error(listing.page(cursor=value), 400, "invalid_cursor")
+
+
+def test_a_valid_cursor_padded_beyond_200_characters_is_invalid_cursor(listing: Listing) -> None:
+    valid = listing.a_cursor(limit=3)
+    assert_error(listing.page(cursor=(valid + "A" * 201)[:201]), 400, "invalid_cursor")
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
         pytest.param("x", id="one-char"),
         pytest.param("not-a-cursor", id="word"),
         pytest.param("null", id="null-word"),
         pytest.param("0", id="zero"),
-        pytest.param("A" * 200, id="200-chars-not-made-by-api"),
-        pytest.param("A" * 201, id="201-chars"),
+        pytest.param("A" * 200, id="200-chars"),
         pytest.param("%" * 10, id="percent-signs"),
-        pytest.param("ééé", id="non-ascii"),
+        pytest.param("\u00e9\u00e9\u00e9", id="non-ascii"),
+        pytest.param('{"id": 1}', id="json"),
     ],
 )
-def test_a_cursor_not_made_by_this_api_is_invalid_cursor(listing: Listing, value: str) -> None:
-    assert_error(listing.page(cursor=value), 400, "invalid_cursor")
+@pytest.mark.parametrize("limit", [3, 100], ids=["limit-3", "limit-100"])
+def test_a_cursor_not_made_by_this_api_is_invalid_or_gives_a_slice_of_my_list(
+    listing: Listing, value: str, limit: int
+) -> None:
+    limit = min(limit, listing.max_limit)
+    assert_invalid_or_a_position_slice(listing, listing.page(cursor=value, limit=limit), limit)
 
 
-def test_a_tampered_cursor_is_invalid_cursor(listing: Listing) -> None:
+def test_a_tampered_cursor_is_invalid_or_gives_a_slice_of_my_list(listing: Listing) -> None:
     valid = listing.a_cursor(limit=3)
     for name, value in tamper_variants(valid).items():
-        if value == valid:
+        if value == valid or not 1 <= len(value) <= 200:
             continue
-        r = listing.page(cursor=value)
-        assert r.status_code == 400, (name, r.status_code, r.text)
-        assert r.json() == {"error": "invalid_cursor"}, name
+        r = listing.page(cursor=value, limit=4)
+        try:
+            assert_invalid_or_a_position_slice(listing, r, 4)
+        except AssertionError as exc:
+            raise AssertionError(f"{name}: {exc}") from exc
+
+
+async def test_a_tampered_cursor_from_another_account_never_shows_its_items(
+    aapi: AnswerApi, make: Factory, auth_db: Any, listing: Listing
+) -> None:
+    # 남의 목록에서 받은 커서를 고쳐 보내도 결과는 내 목록의 한 구간이다.
+    other = await build_listing(listing.kind, aapi, make, auth_db)
+    valid = other.a_cursor(limit=5)
+    for name, value in {"as-is": valid, **tamper_variants(valid)}.items():
+        if not 1 <= len(value) <= 200:
+            continue
+        r = listing.page(cursor=value, limit=4)
+        try:
+            assert_invalid_or_a_position_slice(listing, r, 4)
+        except AssertionError as exc:
+            raise AssertionError(f"{name}: {exc}") from exc
+        if r.status_code == 200:
+            got = {i["id"] for i in r.json()[listing.items_key]}
+            assert not got & set(other.keys), name
 
 
 @pytest.mark.parametrize("same", [True, False], ids=["same-twice", "two-different"])
@@ -571,6 +664,22 @@ async def test_a_cursor_from_a_viewer_used_by_an_account_that_cannot_view_gives_
     r = s.page(cursor=cursor, token=stranger.token)
     assert r.status_code == 200, r.text
     assert r.json() == {"answers": [], "next_cursor": None}
+
+
+async def test_a_cursor_from_the_other_endpoint_is_invalid_or_gives_a_slice_of_my_list(
+    aapi: AnswerApi, make: Factory, auth_db: Any
+) -> None:
+    # 계약 e8263c9: 다른 엔드포인트가 준 커서도 해석되면 "그 위치 다음부터"(남의 항목 없음).
+    seasons = await build_listing("seasons", aapi, make, auth_db)
+    answers = await build_listing("answers", aapi, make, auth_db)
+    for source, target in ((seasons, answers), (answers, seasons)):
+        for limit in (1, 4, 10):
+            cursor = source.a_cursor(limit=limit)
+            r = target.page(cursor=cursor, limit=5)
+            assert_invalid_or_a_position_slice(target, r, 5)
+            if r.status_code == 200:
+                got = {i["id"] for i in r.json()[target.items_key]}
+                assert not got & set(source.keys), (source.kind, target.kind)
 
 
 # ---------------------------------------------------------------- 새지 않는 것
