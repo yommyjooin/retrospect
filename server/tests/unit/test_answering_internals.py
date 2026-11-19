@@ -494,7 +494,7 @@ async def test_a_tree_for_an_account_that_cannot_view_reads_no_answer_columns(
     statements.clear()
     async with sm.begin() as s:
         tree = await answering.read_tree(s, season, stranger, T0 + timedelta(days=1))
-    assert (tree.is_owner, tree.is_participant, tree.answers) == (False, False, ())
+    assert (tree.is_owner, tree.is_participant, tree.summary) == (False, False, None)
     assert tree.season.answer_count == 1
     for st in statements:
         assert "answers.body" not in st, st

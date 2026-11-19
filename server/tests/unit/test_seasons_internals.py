@@ -195,7 +195,8 @@ async def test_exhausted_codes_insert_nothing_and_stop_after_five_calls(sm: SM) 
         result = await service.create_season(s, owner, _new(), T0, same)
         assert isinstance(result, service.CodesExhausted)
         assert len(calls) == service.INVITE_CODE_ATTEMPTS
-        assert len(await service.list_seasons(s, owner)) == 1
+        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        assert (len(views), more) == (1, False)
 
 
 @pytest.fixture
@@ -228,7 +229,8 @@ async def test_season_reads_never_select_the_answer_body_column(
         )
     statements.clear()
     async with sm.begin() as s:
-        assert len(await service.list_seasons(s, owner)) == 1
+        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        assert (len(views), more) == (1, False)
         got = await service.get_season(s, owner, view.id)
         assert got is not None and got.answer_count == 1
         opened = await service.open_by_invite_code(s, "DDDDDDDD")
