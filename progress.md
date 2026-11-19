@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-11-19 — #47 문자 발송기 명시와 전역 예외 처리 구현 (backend-dev, 브랜치 `feat/47-sms-sender-errors`)
+
+- **한 일**: 계약 15e70b4·605eeba·4818b2e를 구현했다. 인수 테스트(c2a577a..64cf2c1)는 수정하지 않고 통과한다. `git diff 64cf2c1 -- server/tests/acceptance/`가 비어 있다.
+  - `server/app/main.py`: lifespan에서 `_sms_sender_from_env()`로 발송기를 고른다. 전역 예외는 순수 ASGI 미들웨어 `_CatchAll`이 처리한다. `/health/db` 실패도 `log_failure`로 기록한다.
+  - `server/app/api/common.py`: 공개 이름 `log_failure` 추가.
+  - `server/app/api/auth.py`, `server/app/api/account_delete.py`: `sms_sender: SmsSender | None`. 문자를 보내는 엔드포인트는 맨 앞에서 503.
+  - 단위 테스트: `server/tests/unit/test_main_and_sms_internals.py`.
+  - 문서: overview, `server/README.md`, `server/.env.example`.
+  - pytest 2763 통과.
+- **결정과 이유**
+  - 발송기 없음은 deps의 `sms_sender=None` 하나로 표현한다. 상태를 한 곳에만 두고, mypy가 보내기 전에 걸러 내도록 강제하기 위해서다.
+  - `SMS_SENDER` 비교는 `strip(" \t\n\r")`, `isascii()`, `lower()`다. `casefold()`와 기본 `strip()`은 계약과 어긋난다.
+  - Starlette `exception_handler(Exception)`를 쓰지 않는다. `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올린다. 그래서 `ServerErrorMiddleware` 안쪽, `ExceptionMiddleware` 바깥에 순수 ASGI 미들웨어를 둔다.
+  - 응답이 시작된 뒤 생긴 예외는 기록만 하고 다시 올리지 않는다.
+- **남은 일**: QA 검수, PR(`Closes #47`).
+  - 대표 알림: `SMS_SENDER`가 없는 운영에서는 로그인 문자가 503이다. 솔라피 승인 전까지 운영 로그인이 막힌다.
+  - 로컬 `.env`에 `SMS_SENDER=console`이 필요하다.
+  - 로드맵 9 "오류 모아 보기"에서 `app` ERROR 기록을 집계한다. 예외가 uvicorn·OTel까지 올라가지 않으므로 이 기록이 유일한 신호다.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/main.py` `_CatchAll`, `server/app/api/common.py` `log_failure`
+
 ## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
 
 - **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.
