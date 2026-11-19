@@ -617,8 +617,10 @@ async def test_answers_show_the_cleaned_nickname(aapi: AnswerApi, auth_db: Any) 
             )
         ).all()
     assert [r[0] for r in rows] == [f"새 이름{ZWJ}"]
-    tree = aapi.tree_ok(me, s["invite_code"])
-    assert [a["author_nickname"] for a in tree["answers"]] == [f"새 이름{ZWJ}"]
+    answers = aapi.answers_all(me, s["invite_code"])
+    assert [a["author_nickname"] for a in answers] == [f"새 이름{ZWJ}"]
+    summary = aapi.tree_ok(me, s["invite_code"])["summary"]
+    assert summary["participants"] == [{"nickname": f"새 이름{ZWJ}", "is_me": True}]
 
 
 def test_the_key_helper_matches_the_contract_examples() -> None:

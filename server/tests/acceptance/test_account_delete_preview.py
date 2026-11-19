@@ -225,16 +225,14 @@ def test_preview_reflects_the_database_at_the_time_of_the_request(
     assert body["seasons_to_delete"] == pw.ids("mine_only")
     assert pw.seasons["empty"]["id"] in [s["id"] for s in body["seasons_to_keep"]]
     # 남의 답이 지워지면 다시 지울 시즌이 된다.
-    other_answer = next(
-        a for a in dapi.tree_ok(pw.other, pw.code("other"))["answers"] if a["is_mine"]
-    )
+    other_answer = next(a for a in dapi.answers_all(pw.other, pw.code("other")) if a["is_mine"])
     assert dapi.delete_answer(pw.other.token, other_answer["id"]).status_code == 204
     body = dapi.preview_ok(pw.me)
     assert {s["id"] for s in body["seasons_to_delete"]} == {
         pw.seasons[n]["id"] for n in ("mine_only", "other")
     }
     # 내 답을 지우면 개수가 준다.
-    mine = next(a for a in dapi.tree_ok(pw.me, pw.code("theirs"))["answers"] if a["is_mine"])
+    mine = next(a for a in dapi.answers_all(pw.me, pw.code("theirs")) if a["is_mine"])
     assert dapi.delete_answer(pw.me.token, mine["id"]).status_code == 204
     assert dapi.preview_ok(pw.me)["answer_count"] == pw.my_answers - 1
 
@@ -257,9 +255,7 @@ async def test_the_deletion_removes_a_season_whose_other_answers_vanished_after_
 ) -> None:
     body = dapi.preview_ok(pw.me)
     assert pw.seasons["other"]["id"] in [s["id"] for s in body["seasons_to_keep"]]
-    other_answer = next(
-        a for a in dapi.tree_ok(pw.other, pw.code("other"))["answers"] if a["is_mine"]
-    )
+    other_answer = next(a for a in dapi.answers_all(pw.other, pw.code("other")) if a["is_mine"])
     assert dapi.delete_answer(pw.other.token, other_answer["id"]).status_code == 204
     dapi.delete_me(pw.me)
     assert await season_row(auth_db, pw.seasons["other"]["id"]) is None

@@ -20,10 +20,14 @@ from typing import Any
 import httpx
 
 from tests.acceptance.support import (
+    MAX_PAGES,
     SeasonApi,
     _auth_headers,
+    assert_invite_season,
+    assert_page_cursor,
     instant,
     new_phone,
+    query_string,
 )
 
 __all__ = [
@@ -31,6 +35,10 @@ __all__ = [
     "ANSWER_ITEM_KEYS",
     "BEFORE",
     "ONE_US",
+    "PARTICIPANT_KEYS",
+    "SUMMARY_KEYS",
+    "SUMMARY_QUESTION_KEYS",
+    "TREE_KEYS",
     "AnswerApi",
     "AnswerAppFactory",
     "Captured",
@@ -38,6 +46,7 @@ __all__ = [
     "ascii_lower",
     "assert_answer_item",
     "assert_error",
+    "assert_tree_summary",
     "assert_unauthorized",
     "capture_app_sql",
     "comparable",
@@ -66,6 +75,33 @@ AFTER = "after_reveal"
 ANSWER_ITEM_KEYS = frozenset(
     {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"}
 )
+
+
+# 계약 #44 "`GET /invites/{code}/tree`": 응답 키와 `TreeSummary` 키는 정확히 이것뿐이다.
+TREE_KEYS = frozenset({"season", "viewer", "summary"})
+SUMMARY_KEYS = frozenset({"questions", "participants"})
+SUMMARY_QUESTION_KEYS = frozenset({"question_id", "answer_count", "has_mine"})
+PARTICIPANT_KEYS = frozenset({"nickname", "is_me"})
+
+
+def assert_tree_summary(summary: object) -> dict[str, Any] | None:
+    """`TreeSummary | null` 모양(키 집합과 타입)을 확인하고 돌려준다."""
+    if summary is None:
+        return None
+    assert isinstance(summary, dict), summary
+    assert set(summary) == SUMMARY_KEYS, sorted(summary)
+    assert isinstance(summary["questions"], list)
+    for q in summary["questions"]:
+        assert isinstance(q, dict) and set(q) == SUMMARY_QUESTION_KEYS, q
+        assert str(uuid.UUID(q["question_id"])) == q["question_id"], q
+        assert type(q["answer_count"]) is int and q["answer_count"] >= 0, q
+        assert type(q["has_mine"]) is bool, q
+    assert isinstance(summary["participants"], list)
+    for p in summary["participants"]:
+        assert isinstance(p, dict) and set(p) == PARTICIPANT_KEYS, p
+        assert isinstance(p["nickname"], str), p
+        assert type(p["is_me"]) is bool, p
+    return summary
 
 
 def assert_error(r: httpx.Response, status: int, code: str) -> None:
@@ -287,17 +323,78 @@ class AnswerApi(SeasonApi):
         )
 
     def tree_ok(self, p: Person, code: str) -> dict[str, Any]:
+        """`GET /invites/{code}/tree` 200과 모양(#44: `season`, `viewer`, `summary`)을 확인한다."""
         r = self.tree(p.token, code)
         assert r.status_code == 200, r.text
         body: dict[str, Any] = r.json()
-        assert set(body) == {"season", "viewer", "answers"}, sorted(body)
+        assert set(body) == TREE_KEYS, sorted(body)
+        assert_invite_season(body["season"])
         assert set(body["viewer"]) == {"is_owner", "is_participant"}, body["viewer"]
         assert type(body["viewer"]["is_owner"]) is bool
         assert type(body["viewer"]["is_participant"]) is bool
+        assert_tree_summary(body["summary"])
+        return body
+
+    # ---------------------------------------------------------------- 답 목록 (#44)
+
+    def answers_page(
+        self,
+        token: str | None,
+        code: str,
+        *,
+        limit: str | int | None = None,
+        cursor: str | None = None,
+        question_id: str | None = None,
+        query: str | None = None,
+        authorization: str | None = None,
+    ) -> httpx.Response:
+        """`GET /invites/{code}/answers`. `query`를 주면 쿼리 문자열을 그대로 붙인다."""
+        url = f"/invites/{code}/answers" + query_string(
+            query, question_id=question_id, limit=limit, cursor=cursor
+        )
+        return self._keep(self.client.get(url, headers=_auth_headers(token, authorization)))
+
+    def answers_ok(
+        self,
+        p: Person,
+        code: str,
+        *,
+        limit: str | int | None = None,
+        cursor: str | None = None,
+        question_id: str | None = None,
+    ) -> dict[str, Any]:
+        """답 목록 한 페이지. 200과 모양(`answers`, `next_cursor`)을 확인한다."""
+        r = self.answers_page(p.token, code, limit=limit, cursor=cursor, question_id=question_id)
+        assert r.status_code == 200, r.text
+        body: dict[str, Any] = r.json()
+        assert set(body) == {"answers", "next_cursor"}, sorted(body)
         assert isinstance(body["answers"], list)
         for item in body["answers"]:
             assert_answer_item(item)
+        assert_page_cursor(body["next_cursor"], body["answers"])
+        assert len(body["answers"]) <= (int(limit) if limit is not None else 50)
         return body
+
+    def answers_all(
+        self,
+        p: Person,
+        code: str,
+        *,
+        question_id: str | None = None,
+        limit: str | int | None = None,
+    ) -> list[dict[str, Any]]:
+        """`next_cursor`를 따라 끝까지 받은 답 전부. 같은 답이 두 번 오면 실패한다."""
+        out: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _ in range(MAX_PAGES):
+            body = self.answers_ok(p, code, limit=limit, cursor=cursor, question_id=question_id)
+            out.extend(body["answers"])
+            cursor = body["next_cursor"]
+            if cursor is None:
+                ids = [a["id"] for a in out]
+                assert len(ids) == len(set(ids)), "이어 받는 중 같은 답이 두 번 왔다"
+                return out
+        raise AssertionError(f"{MAX_PAGES} 페이지를 넘어도 next_cursor가 끝나지 않는다")
 
     # ---------------------------------------------------------------- 답
 

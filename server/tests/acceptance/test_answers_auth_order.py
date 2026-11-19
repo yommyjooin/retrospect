@@ -46,6 +46,13 @@ def _tree(code: str) -> Call:
     return call
 
 
+def _list(code: str) -> Call:
+    def call(a: AnswerApi, t: str | None) -> httpx.Response:
+        return a.answers_page(t, code, limit="0", cursor="", question_id="x")
+
+    return call
+
+
 def _post(code: str) -> Call:
     def call(a: AnswerApi, t: str | None) -> httpx.Response:
         return a.post_answer(t, code, {"question_id": "x", "body": "답"})
@@ -72,6 +79,7 @@ def path_calls() -> dict[str, Call]:
     calls: dict[str, Call] = {}
     for code in MALFORMED_CODES:
         calls[f"tree {code}"] = _tree(code)
+        calls[f"list {code}"] = _list(code)
         calls[f"post {code}"] = _post(code)
     for aid in NOT_UUIDS:
         calls[f"patch {aid}"] = _patch(aid)
@@ -144,7 +152,7 @@ def test_seasons_detector_matches_only_the_seasons_table() -> None:
 
 
 @pytest.mark.parametrize("code", MALFORMED_CODES)
-@pytest.mark.parametrize("endpoint", ["tree", "post"])
+@pytest.mark.parametrize("endpoint", ["tree", "list", "post"])
 def test_a_malformed_code_is_404_without_a_select_that_looks_up_the_season(
     aapi: AnswerApi, code: str, endpoint: str
 ) -> None:
@@ -154,6 +162,8 @@ def test_a_malformed_code_is_404_without_a_select_that_looks_up_the_season(
     with capture_app_sql() as captured:
         if endpoint == "tree":
             r = aapi.tree(me.token, code)
+        elif endpoint == "list":
+            r = aapi.answers_page(me.token, code)
         else:
             r = aapi.post_answer(me.token, code, {"question_id": "x", "body": "답"})
     assert_error(r, 404, "not_found")

@@ -301,6 +301,7 @@ ENDPOINTS: dict[str, Callable[[DeleteApi, str, World], httpx.Response]] = {
     "GET /me/nickname": lambda a, t, w: a.get_nickname(t),
     "PUT /me/nickname": lambda a, t, w: a.put_nickname(t, {"nickname": "새이름"}),
     "GET /invites/{code}/tree": lambda a, t, w: a.tree(t, w.s_keep["invite_code"]),
+    "GET /invites/{code}/answers": lambda a, t, w: a.answers_page(t, w.s_keep["invite_code"]),
     "POST /invites/{code}/answers": lambda a, t, w: a.post_answer(
         t, w.s_keep["invite_code"], {"question_id": w.s_keep["questions"][1]["id"], "body": "x"}
     ),
@@ -349,7 +350,7 @@ async def test_logging_in_again_with_the_same_number_makes_a_new_empty_account(
     assert body["user"]["id"] != w.me.user_id
     token = body["token"]
     assert dapi.get_nickname(token).json() == {"nickname": None}
-    assert dapi.list_seasons(token).json() == {"seasons": []}
+    assert dapi.list_seasons(token).json() == {"seasons": [], "next_cursor": None}
     assert dapi.preview(token).json() == {
         "answer_count": 0,
         "seasons_to_delete": [],
@@ -358,7 +359,10 @@ async def test_logging_in_again_with_the_same_number_makes_a_new_empty_account(
     assert_error(dapi.get_season(token, w.s_keep["id"]), 404, "not_found")
     tree = dapi.tree(token, w.s_theirs["invite_code"]).json()
     assert tree["viewer"] == {"is_owner": False, "is_participant": False}
-    assert tree["answers"] == []
+    assert tree["summary"] is None
+    listed = dapi.answers_page(token, w.s_theirs["invite_code"])
+    assert listed.status_code == 200, listed.text
+    assert listed.json() == {"answers": [], "next_cursor": None}
 
 
 def test_the_otp_request_limits_start_over_for_the_same_number(
@@ -392,8 +396,16 @@ def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
 # ---------------------------------------------------------------- 다른 참여자의 트리
 
 
-def _my_items(tree: dict[str, Any], nickname: str | None) -> list[dict[str, Any]]:
-    return [a for a in tree["answers"] if a["author_nickname"] == nickname]
+def _my_items(answers: list[dict[str, Any]], nickname: str | None) -> list[dict[str, Any]]:
+    return [a for a in answers if a["author_nickname"] == nickname]
+
+
+def _participant_names(tree: dict[str, Any]) -> list[str]:
+    return [p["nickname"] for p in tree["summary"]["participants"]]
+
+
+def _summary_total(tree: dict[str, Any]) -> int:
+    return sum(q["answer_count"] for q in tree["summary"]["questions"])
 
 
 def test_my_answers_disappear_from_other_participants_trees_and_counts_drop(
@@ -401,16 +413,26 @@ def test_my_answers_disappear_from_other_participants_trees_and_counts_drop(
 ) -> None:
     before_theirs = dapi.tree_ok(w.other, w.s_theirs["invite_code"])
     before_keep = dapi.tree_ok(w.third, w.s_keep["invite_code"])
-    assert len(_my_items(before_theirs, w.me.nickname)) == 1
-    assert len(_my_items(before_keep, w.me.nickname)) == 1
+    list_theirs = dapi.answers_all(w.other, w.s_theirs["invite_code"])
+    list_keep = dapi.answers_all(w.third, w.s_keep["invite_code"])
+    assert len(_my_items(list_theirs, w.me.nickname)) == 1
+    assert len(_my_items(list_keep, w.me.nickname)) == 1
+    assert w.me.nickname in _participant_names(before_theirs)
+    assert w.me.nickname in _participant_names(before_keep)
     detail_before = dapi.get_season(w.other.token, w.s_theirs["id"]).json()["season"]
     dapi.delete_me(w.me)
     after_theirs = dapi.tree_ok(w.other, w.s_theirs["invite_code"])
     after_keep = dapi.tree_ok(w.third, w.s_keep["invite_code"])
-    assert _my_items(after_theirs, w.me.nickname) == []
-    assert _my_items(after_keep, w.me.nickname) == []
-    assert len(after_theirs["answers"]) == len(before_theirs["answers"]) - 1
-    assert len(after_keep["answers"]) == len(before_keep["answers"]) - 1
+    after_list_theirs = dapi.answers_all(w.other, w.s_theirs["invite_code"])
+    after_list_keep = dapi.answers_all(w.third, w.s_keep["invite_code"])
+    assert _my_items(after_list_theirs, w.me.nickname) == []
+    assert _my_items(after_list_keep, w.me.nickname) == []
+    assert len(after_list_theirs) == len(list_theirs) - 1
+    assert len(after_list_keep) == len(list_keep) - 1
+    assert w.me.nickname not in _participant_names(after_theirs)
+    assert w.me.nickname not in _participant_names(after_keep)
+    assert _summary_total(after_theirs) == _summary_total(before_theirs) - 1
+    assert _summary_total(after_keep) == _summary_total(before_keep) - 1
     assert after_theirs["season"]["answer_count"] == before_theirs["season"]["answer_count"] - 1
     assert after_keep["season"]["answer_count"] == before_keep["season"]["answer_count"] - 1
     invite = dapi.invite(w.s_theirs["invite_code"]).json()["season"]
