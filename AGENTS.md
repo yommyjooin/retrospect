@@ -36,7 +36,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 ## 레포 구조
 
 - `web/` — SvelteKit 웹 클라이언트 (예정)
-- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙, 게스트 병합), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·트리(`/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`) 구현됨. 실행·테스트는 `server/README.md`
+- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙, 게스트 병합), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·트리(`/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 실행·테스트는 `server/README.md`
 - `docs/` — 문서
 - `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro), 설정
 - `.mcp.json` — 프로젝트 MCP 서버 (Context7)

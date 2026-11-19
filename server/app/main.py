@@ -21,6 +21,8 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.api.account_delete import AccountDeleteDeps
+from app.api.account_delete import router as account_delete_router
 from app.api.answers import AnswerDeps, answers_router, invite_answers_router, me_router
 from app.api.auth import AuthDeps
 from app.api.auth import router as auth_router
@@ -82,17 +84,20 @@ def create_app(
         app.state.auth = None
         app.state.seasons = None
         app.state.answers = None
+        app.state.account_delete = None
         if engine is not None and crypto is not None:
             sessionmaker = create_sessionmaker(engine)
             app.state.auth = AuthDeps(sessionmaker, crypto, sender, now)
             app.state.seasons = SeasonDeps(sessionmaker, now, new_code)
             app.state.answers = AnswerDeps(sessionmaker, now)
+            app.state.account_delete = AccountDeleteDeps(sessionmaker, crypto, sender, now)
         try:
             yield
         finally:
             app.state.auth = None
             app.state.seasons = None
             app.state.answers = None
+            app.state.account_delete = None
             app.state.engine = None
             if engine is not None:
                 await engine.dispose()
@@ -121,6 +126,7 @@ def create_app(
     app.include_router(invites_router)
     app.include_router(invite_answers_router)
     app.include_router(me_router)
+    app.include_router(account_delete_router)
     app.include_router(answers_router)
     return app
 

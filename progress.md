@@ -4,6 +4,44 @@
 
 ---
 
+## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
+
+- **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.
+- **결정과 이유**
+  - 대표(계약 승인): 삭제용 인증번호를 로그인용과 분리(`Otp.purpose`), 문자에 "계정 삭제" 글자, 삭제할 때 그 번호의 `otps`·`auth_phone_states`도 지움(번호 해시 남기지 않음 → 요청 제한도 처음부터), 미리 보기 = 답 개수 + 지울/남길 시즌 목록, 주인 없는 시즌은 `/seasons`에서 안 보이고 초대 코드로만.
+  - PM(명확화): 인증번호 사용과 삭제가 한 트랜잭션(503이면 code 재사용 가능), 로그 금지는 이 계약 엔드포인트 처리 중, 동시 삭제로 시즌이 사라지면 상대는 정확히 404, 리비전 0007.
+  - backend-dev: 잠금 순서 계정 행 → advisory → 데이터 행. 번호 없는 계정은 `/me/delete/otp` 503, `/me/delete` 400(계약 밖, #30에서 계약으로).
+- **남은 일**: 대표가 PR 리뷰·머지(`acceptance-change` 라벨 필요: `test_models.py` `test_season_requires_owner` → `test_season_may_have_no_owner`). 후속: #39(같은 번호의 로그인 확인 ↔ 삭제 교착, 503), #30 브리핑에 번호 없는 계정의 삭제 확인 넣기, 주인도 남의 답도 없는 시즌 정리 정책(이슈 없음, 낮음). overview.md "계정 삭제 → 동시성"에 #39 예외는 #39에서.
+- **막힌 것**: 없음
+- **다음 시작점**: PR 머지 뒤 `/session-start`. 후보: #30 카카오 로그인(`docs/product/requirements/login-methods.md`, PR #29 머지 필요) 또는 #39.
+
+## 2026-11-18 — #31 QA 1차 반려 (PM 기록)
+
+- **반려(중간)**: `server/tests/acceptance/test_account_delete_verify.py:194`의 parametrize id(`repr`)에 전각·아라비아-인도 숫자가 들어가 mutmut clean tests 단계가 `not found`로 실패(주간 뮤테이션 CI 전체가 멈춤). 고칠 것: ASCII 이름 id. 담당 test-designer.
+- **QA 결과 요약**: pytest 2460, race 5회, 수동 뮤턴트 8/8 잡음, mutmut(사본) 273 killed / 10 동등 생존. 구현 변경 필요 없음.
+- **후속 이슈로(PM 판단)**: ① 같은 번호로 로그인 확인과 계정 삭제가 동시에 오면 교착 → 한쪽 503(데이터 손상 없음, 계약 동시성 문장 밖). 문서의 잠금 순서 문장에 예외를 적고 후속 이슈 ② 번호 없는 계정(카카오) 삭제 확인과 응답은 #30에서 계약으로 ③ 주인도 남의 답도 없는 시즌 정리 정책.
+- **다음**: test-designer id 수정 → QA 2차(레포 설정 그대로 mutmut clean tests 통과를 완료 조건에).
+
+## 2026-11-18 — #31 계정 삭제 구현 (backend-dev, 브랜치 `feat/31-account-delete`)
+
+- **한 일**: 계약 `contracts/accounts-delete.md`(8304125, 6ffd912) 구현, 인수 테스트(11aaf98..ba62afc) 수정 없이 통과. 마이그레이션 `server/migrations/versions/0007_account_delete.py`(owner NULL 허용 + `ON DELETE SET NULL`, `otps.purpose`, 주인 없는 시즌이 있으면 downgrade 실패). `server/app/services/auth.py` `check_code`(목적별 확인), `server/app/services/account_delete.py`, `server/app/api/account_delete.py`, `server/app/api/common.py`(세션 계정 행 잠금), `server/app/services/answering.py`(시즌 잠금을 검사 앞으로, 사라진 시즌은 not_found), `server/app/api/answers.py`(닉네임은 계정 행 FOR UPDATE). 단위 테스트 `server/tests/unit/test_account_delete_internals.py`. overview·README·AGENTS 갱신.
+- **결정과 이유**
+  - 잠금 순서: 계정 행 → advisory lock(번호 RETR, 시즌 생성 RETS, 닉네임 RETN, 시즌 답 RETA) → 데이터 행. 로그인 요청은 `logged_in`에서 계정 행을 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제가 먼저 커밋되면 기다리던 요청은 행이 없어 401.
+  - 닉네임 바꾸기를 `FOR UPDATE`로 먼저 잠그는 이유: `nickname_key`는 UNIQUE 열이라 UPDATE가 `FOR UPDATE` 잠금을 잡는다. 공유 잠금 둘이 서로 올리려 하면 교착이 난다.
+  - 삭제는 내 시즌들의 RETA 잠금을 키 오름차순으로 잡은 뒤 지울/남길 시즌을 판단한다. 답 작성은 검사 전에 RETA를 잡고 시즌이 없으면 404.
+  - 번호 없는 계정(예정: 카카오)은 삭제용 인증번호 요청 503, 삭제 400(계약 밖, #30에서 다시).
+- **남은 일**: qa-reviewer 검수. 남의 답 삭제(`DELETE /answers/{id}`)는 RETA를 잡지 않아 삭제 판단 직후 지워지면 남의 답 없는 주인 없는 시즌이 남을 수 있다(계약의 동시성 범위 밖, 판단 필요). 이 기능의 `features.json` passes는 QA 뒤.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/account_delete.py`, `server/app/api/common.py`
+
+## 2026-11-18 — 세션 마무리: #28·#18 머지, #32 PR 대기, #31 요구사항 확정 (PM)
+
+- **한 일**: #28(+#18) 답 작성·트리·공개 뒤 질문 → PR #33 머지됨. #32 닉네임 규칙(RFC 8266, QA 2차 통과) → PR #37, #33 머지 뒤 main 위로 rebase 완료. 로그인 수단·스토어 정책 요구사항 → PR #29. 이슈 #30(카카오 로그인), #31(계정 삭제), #36(닉네임 정리, 낮음) 생성. #31 요구사항 `docs/product/requirements/account-delete.md` 대표 답으로 확정(이 브랜치 `docs/31-account-delete`).
+- **결정**(대표, 2026-11-18): 답 작성 로그인 필수. 로그인은 문자 인증 + 카카오(회원번호만, 첫 모임 전), iOS 앱은 Sign in with Apple, Google은 해외 참여자가 생기면. 계정 삭제는 첫 모임 전, 바로 삭제, 내 답 모두 삭제("탈퇴한 사용자"로 남기기는 하지 않음 — 개인정보보호법 21조, Google Play 삭제 규칙, 작은 모임이라 익명이 안 됨), 번호 해시·닉네임 남기지 않음, 삭제 전 인증 한 번 더, 남의 답이 있는 내 시즌은 주인 없이 남김. 닉네임 닮은 글자(UTS #39)는 로드맵 14로 나중.
+- **남은 일**: 대표가 PR #37(`acceptance-change` 라벨)과 #29 머지. 솔라피 발신번호 등록(로그인 필수라 첫 모임에 필요).
+- **막힌 것**: 없음. 참고: 세션 서버가 자주 재시작돼 긴 서브에이전트 작업이 끊겼다 → 브리핑에 "중간 커밋, 긴 명령은 결과를 파일로" 넣기. 로컬 PG는 root로 `pg_ctl`이 안 돼 `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -l /tmp/pg/log start"`.
+- **다음 시작점**: `/session-start` → `/feature`로 #31 계정 삭제. 브랜치 `docs/31-account-delete`(요구사항 확정본 있음)에서 이어서 `docs/architecture/contracts/accounts-delete.md`(새, `_template.md`)부터. 카카오 계정의 재로그인 확인은 #30 이후. #37이 아직 머지 전이면 그 위에 한 단계 쌓는다.
+
 ## 2026-11-18 — #32 닉네임 규칙(RFC 8266): QA 2차 통과 (PM)
 
 - **한 일**: 대표 결정대로 닉네임을 RFC 8266 방식으로(NFKC, 공백 한 칸, 유니코드 소문자 키, 보이지 않는·제어 문자 금지). 1차 QA 반려(Default_Ignorable·noncharacter·미할당 글자 누락) 뒤 계약 f54ffe5·358ae7d로 RFC 8264 FreeformClass를 따르게 보완, 이모지 선택자 U+FE0E/U+FE0F는 허용하되 키에서 제거, 보이는 글자 1개 이상, NULL 짝 CHECK, 0006 규칙 고정(앱 import 금지), `.python-version` 3.12. 답 작성 ↔ 닉네임 변경 동시성 문장과 테스트(#28 QA 권고). pytest 2274.

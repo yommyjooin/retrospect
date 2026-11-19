@@ -5,8 +5,9 @@
   조회 단계에서부터 읽지 않는다. 트리의 답 목록은 `app.services.answers.list_answers`(공개 전에는
   메타데이터만 읽고 내 답 본문만 따로 읽는다)를 쓰고, 볼 수 있는 계정이 아니면 답 행을 아예 읽지
   않는다. 수정·삭제는 내 답 행만 찾고 본문 열은 읽지 않는다.
-- 답 작성은 시즌마다 `pg_advisory_xact_lock`으로 줄 세운다. 그래서 같은 계정이 같은 질문에 동시에
-  보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가 경쟁 없이 판단된다(201/409만).
+- 답 작성은 시즌마다 `pg_advisory_xact_lock`으로 줄 세운다(검사보다 먼저 잡는다). 그래서 같은
+  계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
+  경쟁 없이 판단된다(201/409만). 계정 삭제와도 이 잠금으로 줄 선다.
   `(question_id, user_id)` 부분 UNIQUE는 `ON CONFLICT DO NOTHING`으로 받아 경쟁이 남아도 409다.
 - 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(`app.services.nicknames`)는 그 행을
   바꾸므로 둘이 겹치면 한쪽이 기다리고, 새 답의 `author_nickname`은 항상 계정의 지금 닉네임이다.
@@ -130,15 +131,19 @@ async def read_tree(
     return Tree(view, is_owner, participant, tuple(answers))
 
 
-async def _lock_season(session: AsyncSession, season_id: uuid.UUID) -> None:
+async def lock_season_key(session: AsyncSession, key: int) -> None:
+    """`season_lock_key`로 뽑은 키의 답 잠금(트랜잭션 끝까지)."""
     await session.execute(
         select(
             func.pg_advisory_xact_lock(
-                literal(ANSWER_LOCK_NAMESPACE, Integer),
-                literal(season_lock_key(season_id), Integer),
+                literal(ANSWER_LOCK_NAMESPACE, Integer), literal(key, Integer)
             )
         )
     )
+
+
+async def _lock_season(session: AsyncSession, season_id: uuid.UUID) -> None:
+    await lock_season_key(session, season_lock_key(season_id))
 
 
 async def create_answer(
@@ -148,8 +153,17 @@ async def create_answer(
     body: Mapping[str, Any],
     now: datetime,
 ) -> AnswerView | Refused:
-    """계약의 검사 4~10단계를 순서대로 하고 답을 건다. `body`는 JSON 객체다(3단계는 호출자)."""
+    """계약의 검사 4~10단계를 순서대로 하고 답을 건다. `body`는 JSON 객체다(3단계는 호출자).
+
+    검사 전에 시즌을 잠근다. 계정 삭제(`app.services.account_delete`)는 지울 시즌을 판단하기 전에
+    같은 잠금을 잡으므로, 잠근 뒤에도 시즌이 있으면 이 트랜잭션이 끝날 때까지 지워지지 않고, 이미
+    지워졌으면 `not_found`다(질문을 못 찾아 `invalid_question`이 되거나 FK 위반 503이 되지 않는다).
+    """
     require_aware(now)
+    await _lock_season(session, season.id)
+    if await session.scalar(select(Season.id).where(Season.id == season.id)) is None:
+        return Refused("not_found")
+
     # 4. 닉네임. FOR SHARE: 이 트랜잭션이 끝날 때까지 닉네임이 바뀌지 않는다.
     nickname = await session.scalar(
         select(User.nickname).where(User.id == user_id).with_for_update(read=True)
@@ -188,7 +202,6 @@ async def create_answer(
         return Refused("not_participant")
 
     # 9, 10. 시즌을 잠근 뒤의 문장은 앞서 잠갔던 요청이 커밋한 답을 본다(READ COMMITTED).
-    await _lock_season(session, season.id)
     answered = await session.scalar(
         select(exists().where(Answer.question_id == question_id, Answer.user_id == user_id))
     )
