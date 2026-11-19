@@ -172,14 +172,17 @@ def assert_one_app_line(
     level: int,
     type_names: set[str],
     forbidden: list[str],
+    app_only: list[str] | None = None,
 ) -> logging.LogRecord:
     """`app` 로거 아래 WARNING 이상 기록이 정확히 하나이고 계약의 모양인지 확인한다.
 
     - 등급이 `level`.
     - 메시지(`getMessage()`)에 `type_names` 중 하나(예외 종류 이름)가 들어 있다.
     - `exc_info`, `exc_text`, `stack_info`가 없다(트레이스백 없음).
-    - `forbidden`(예외 메시지, SQL, 파라미터 등)이 그 기록 어디에도(인자·추가 필드 포함) 없다.
-    - 모든 로거의 어떤 기록에도 `forbidden`과 그 예외의 트레이스백이 없다.
+    - `forbidden`(예외 메시지 등)이 모든 로거의 어떤 기록에도(인자·추가 필드 포함) 없다.
+    - `app_only`(SQL, 파라미터 등)가 `app` 아래 기록에 없다. 모든 로거를 DEBUG로 낮추면
+      SQLAlchemy 엔진 로거가 SQL과 파라미터를 남기므로(테스트가 켠 것) 그 로거는 보지 않는다.
+    - 모든 로거의 어떤 기록에도 트레이스백(`exc_info`)이 없다.
     """
     lines = spy.app_at_least_warning()
     shown = [(r.name, r.levelname, r.getMessage()) for r in lines]
@@ -194,6 +197,9 @@ def assert_one_app_line(
     everything = spy.text()
     for secret in forbidden:
         assert secret not in everything, f"로그에 {secret!r}가 나옴"
+    app_text = "\n".join(record_text(r) for r in spy.app())
+    for secret in app_only or []:
+        assert secret not in app_text, f"`app` 로그에 {secret!r}가 나옴"
     tracebacks = [r for r in spy.records if r.exc_info and r.exc_info[1] is not None]
     assert tracebacks == [], [(r.name, r.getMessage()) for r in tracebacks]
     return rec
