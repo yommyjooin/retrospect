@@ -19,7 +19,7 @@
 | 4 | 게스트 코드 정리(`guest_token`, `claim_guest`) — 2026-11-18 로그인 필수 결정으로 계정 연결 API는 만들지 않는다 | — | 대기 |
 | 5 | 이름·브랜드·화면 디자인 (서비스 이름 + 태그라인 + 사용자 호칭을 한 묶음으로 후보 받기, designer·marketer) | — | 대기 (4 전에 끝나야 6이 막히지 않음) |
 | 6 | 웹 화면 (SvelteKit) | 위 기능들의 화면 | 대기 (1의 API 명세 이후 병렬 가능) |
-| 7 | 인프라: GCP, Cloud Run, Cloud SQL, KMS·Secret Manager, `tink[gcpkms]`, KMS 통합 테스트, 초대 코드 조회·인증 요청 IP 제한 | — | 대기 (첫 모임 1주 전까지, 대표 승인) |
+| 7 | 인프라: GCP, Cloud Run, Cloud SQL, KMS·Secret Manager, `tink[gcpkms]`, KMS 통합 테스트, 초대 코드 조회·인증 요청 IP 제한, DB 연결 풀 설정, 공개일 부하 테스트, 자동 백업, 요청 ID·오류 모아 보기 (`docs/engineering/backend.md` 9절) | — | 대기 (첫 모임 1주 전까지, 대표 승인) |
 | 8 | 공개일 예약 작업, 알림 문자 | `reveal-notify` | 대기 (12/25 전까지) |
 | 9 | 카카오 로그인 (문자 인증과 함께 둔다. 회원번호만 받고 카카오 토큰은 서버에 저장하지 않는다, `requirements/login-methods.md`) | `kakao-login` | 대기 (첫 모임 전, 2026-11-18 대표 결정) |
 | 9a | 계정 삭제 (내 답 포함, 웹에서) | `account-delete` | 대기 (첫 모임 전, 2026-11-18 대표 결정. 데이터 삭제 방식은 요구사항에서 대표 확정) |
