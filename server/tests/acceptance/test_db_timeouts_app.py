@@ -190,3 +190,20 @@ def test_app_treats_empty_database_settings_as_defaults(
     assert r.json() == {"database": "ok"}
     token, _ = api.login_user()
     assert api.create_season(token, season_body(api.clock)).status_code == 201
+
+
+def test_app_reads_padded_and_whitespace_only_database_settings(
+    migrated: str, monkeypatch: pytest.MonkeyPatch, season_app_factory: SeasonAppFactory
+) -> None:
+    # 계약(7bec7ff): 앞뒤 ASCII 공백류는 지우고, 공백류뿐이면 기본값.
+    monkeypatch.setenv(DB_ENV["pool_size"], " 2\t")
+    monkeypatch.setenv(DB_ENV["max_overflow"], "\n")
+    monkeypatch.setenv(DB_ENV["lock_timeout_ms"], " 0150 ")
+    api: SeasonApi = season_app_factory()
+    assert api.client.get("/health/db").status_code == 200
+    token, _ = api.login_user()
+    # lock_timeout 150ms가 걸렸는지: 잠금을 5초 쥐고 있어도 곧바로 503.
+    with LockHolder(migrated, lock_seasons_sql(), release_after=5):
+        r, elapsed = timed(lambda: api.create_season(token, season_body(api.clock)))
+    assert_unavailable(r)
+    assert elapsed < 3.0, elapsed

@@ -154,6 +154,13 @@ def _bad_cases() -> dict[str, dict[str, str]]:
         cases[f"{field}-not-integer"] = {name: "abc"}
     cases["lowercase-name-out-of-range"] = {"db_pool_size": "0"}
     cases["two-fields-bad"] = {DB_ENV["pool_size"]: "0", DB_ENV["lock_timeout_ms"]: "x"}
+    # 계약(7bec7ff): 정수 형식은 앞뒤 ASCII 공백류를 지운 뒤 ASCII 숫자만.
+    cases["plus-sign"] = {DB_ENV["pool_size"]: "+5"}
+    cases["underscore"] = {DB_ENV["pool_timeout_ms"]: "1_000"}
+    cases["point-zero"] = {DB_ENV["lock_timeout_ms"]: "3000.0"}
+    cases["exponent"] = {DB_ENV["statement_timeout_ms"]: "1e4"}
+    cases["fullwidth-digit"] = {DB_ENV["pool_size"]: "\uff17"}
+    cases["nbsp-padded"] = {DB_ENV["max_overflow"]: "\u00a03"}
     return cases
 
 
@@ -211,3 +218,32 @@ def test_invalid_database_settings_log_one_warning_without_the_value(
     assert result["startup_warnings"] == baseline_startup_warnings + 1, result["log"]
     logged = "\n".join(result["log"]) + "\n" + output
     assert "7382915" not in logged, logged
+
+
+# 계약(7bec7ff): 틀린 값이 몇 개든 WARNING은 한 줄이다.
+MULTI_BAD = {
+    "two-out-of-range": {DB_ENV["pool_size"]: "7382915", DB_ENV["max_overflow"]: "7382916"},
+    "range-and-not-integer": {
+        DB_ENV["pool_timeout_ms"]: "-7382915",
+        DB_ENV["lock_timeout_ms"]: "zq7382915xv",
+    },
+    "all-five": {
+        DB_ENV["pool_size"]: "7382915",
+        DB_ENV["max_overflow"]: "+7382915",
+        DB_ENV["pool_timeout_ms"]: "7382915.0",
+        DB_ENV["lock_timeout_ms"]: "7_382_915",
+        DB_ENV["statement_timeout_ms"]: "zq7382915xv",
+    },
+}
+
+
+@pytest.mark.parametrize("changes", list(MULTI_BAD.values()), ids=list(MULTI_BAD))
+def test_several_invalid_database_settings_still_log_exactly_one_warning_without_values(
+    baseline_startup_warnings: int, changes: dict[str, str]
+) -> None:
+    result, output = run_app(changes, calls="health")
+    assert result["calls"]["health_db"]["status"] == 503
+    assert result["startup_warnings"] == baseline_startup_warnings + 1, result["log"]
+    logged = "\n".join(result["log"]) + "\n" + output
+    assert "7382915" not in logged, logged
+    assert "7_382_915" not in logged, logged

@@ -177,6 +177,21 @@ NON_INTEGERS = {
     "with_unit": "250ms",
     "two_numbers": "5 5",
     "double_sign": "--5",
+    # 계약(7bec7ff): 부호·`_`·소수점·지수·16진수는 정수가 아니다.
+    "plus_sign": "+5",
+    "minus_zero": "-0",
+    "underscore": "1_000",
+    "point_zero": "7.0",
+    "exponent": "1e3",
+    "hex": "0x10",
+    # ASCII 숫자만: 전각 숫자, 다른 문자 체계의 숫자는 정수가 아니다.
+    "fullwidth_digit": "\uff17",
+    "arabic_indic_digit": "\u0667",
+    # 지우는 공백류는 U+0020, 탭, LF, CR뿐이다. 그 밖의 공백은 남아서 정수가 아니게 만든다.
+    "nbsp_padded": "\u00a07\u00a0",
+    "ideographic_space_padded": "\u30007",
+    "vertical_tab_padded": "\x0b7",
+    "form_feed_padded": "7\x0c",
 }
 
 
@@ -188,6 +203,83 @@ def test_database_settings_reject_non_integer_environment_values(
     monkeypatch.setenv(DB_ENV[field], value)
     with pytest.raises(ValidationError):
         database_settings()
+
+
+# ------------------------------------------------ 앞뒤 ASCII 공백류와 앞자리 0 (환경 변수)
+
+
+PADDED = {
+    "spaces": " 7 ",
+    "tab_newline": "\t7\n",
+    "crlf": "7\r\n",
+    "mixed": " \t\r\n7 \t\r\n",
+}
+
+
+@pytest.mark.parametrize("value", list(PADDED.values()), ids=list(PADDED))
+@pytest.mark.parametrize("field", ["pool_size", "max_overflow"])
+def test_database_settings_strip_surrounding_ascii_whitespace_from_environment_values(
+    monkeypatch: pytest.MonkeyPatch, field: str, value: str
+) -> None:
+    monkeypatch.setenv(DB_ENV[field], value)
+    assert getattr(database_settings(), field) == 7
+
+
+WHITESPACE_ONLY = {"space": " ", "spaces": "   ", "tab": "\t", "newline": "\n", "mixed": " \t\r\n "}
+
+
+@pytest.mark.parametrize("value", list(WHITESPACE_ONLY.values()), ids=list(WHITESPACE_ONLY))
+@pytest.mark.parametrize("field", FIELD_NAMES)
+def test_database_settings_whitespace_only_environment_value_means_default(
+    monkeypatch: pytest.MonkeyPatch, field: str, value: str
+) -> None:
+    monkeypatch.setenv(DB_ENV[field], value)
+    assert values_of(database_settings()) == DEFAULTS
+
+
+@pytest.mark.parametrize(
+    ("field", "raw", "value"),
+    [
+        ("pool_size", "007", 7),
+        ("max_overflow", "0", 0),
+        ("max_overflow", "000", 0),
+        ("pool_timeout_ms", "0100", 100),
+        ("statement_timeout_ms", "00300000", 300000),
+    ],
+    ids=["pool_size-007", "max_overflow-0", "max_overflow-000", "pool_timeout-0100", "stmt-max"],
+)
+def test_database_settings_accept_leading_zeros_in_environment_values(
+    monkeypatch: pytest.MonkeyPatch, field: str, raw: str, value: int
+) -> None:
+    monkeypatch.setenv(DB_ENV[field], raw)
+    assert getattr(database_settings(), field) == value
+
+
+def test_database_settings_leading_zeros_do_not_hide_out_of_range_values(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(DB_ENV["pool_size"], "000")
+    with pytest.raises(ValidationError):
+        database_settings()
+
+
+# ------------------------------------------------ 인자는 파이썬 int만
+
+
+NOT_INT_ARGUMENTS = {
+    "true": True,
+    "false": False,
+    "digit_string": "5",
+    "float": 5.0,
+    "none": None,
+}
+
+
+@pytest.mark.parametrize("value", list(NOT_INT_ARGUMENTS.values()), ids=list(NOT_INT_ARGUMENTS))
+@pytest.mark.parametrize("field", FIELD_NAMES)
+def test_database_settings_arguments_accept_only_python_int(field: str, value: object) -> None:
+    with pytest.raises(ValidationError):
+        database_settings(**{field: value})
 
 
 # ------------------------------------------------ 범위 경계 (인자)
@@ -258,3 +350,50 @@ def test_any_out_of_range_environment_value_is_rejected(fv: tuple[str, int]) -> 
     field, value = fv
     with env_vars({DB_ENV[field]: str(value)}), pytest.raises(ValidationError):
         database_settings()
+
+
+# ------------------------------------------------ 성질: 환경 변수 해석 규칙 전체
+
+
+ASCII_WS = " \t\n\r"
+# 판단에 영향을 주는 글자들. NUL은 환경 변수에 넣을 수 없어서 뺀다.
+RAW_ALPHABET = "0123456789" + ASCII_WS + "+-_.eExXab\u00a0\u3000\x0b\x0c\uff17\u0667"
+
+
+def expected_from_environment(raw: str) -> int | str | None:
+    """계약 해석의 독립 모델. None = 기본값, int = 그 값, "invalid" = 정수 아님."""
+    stripped = raw.strip(ASCII_WS)
+    if stripped == "":
+        return None
+    if all("0" <= c <= "9" for c in stripped):
+        return int(stripped)
+    return "invalid"
+
+
+raw_values = st.one_of(
+    st.text(alphabet=RAW_ALPHABET, max_size=8),
+    st.builds(
+        lambda pad1, zeros, n, pad2: pad1 + "0" * zeros + str(n) + pad2,
+        st.text(alphabet=ASCII_WS, max_size=3),
+        st.integers(min_value=0, max_value=4),
+        st.integers(min_value=0, max_value=400000),
+        st.text(alphabet=ASCII_WS, max_size=3),
+    ),
+)
+
+
+@settings(max_examples=400, suppress_health_check=[HealthCheck.function_scoped_fixture])
+@given(field=st.sampled_from(FIELD_NAMES), raw=raw_values)
+def test_any_environment_value_follows_the_strip_then_ascii_digits_rule(
+    field: str, raw: str
+) -> None:
+    want = expected_from_environment(raw)
+    lo, hi = RANGES[field]
+    with env_vars({DB_ENV[field]: raw}):
+        if want is None:
+            assert values_of(database_settings()) == DEFAULTS
+        elif isinstance(want, int) and lo <= want <= hi:
+            assert values_of(database_settings()) == {**DEFAULTS, field: want}
+        else:
+            with pytest.raises(ValidationError):
+                database_settings()
