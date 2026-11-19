@@ -77,11 +77,19 @@ async def open_connections(engine: Any, n: int, stack: AsyncExitStack) -> list[A
     return conns
 
 
-async def time_to_pool_timeout(engine: Any) -> float:
+async def time_to_pool_timeout(engine: Any, limit: float = 10.0) -> float:
+    """빈 연결이 없을 때 하나 더 열려고 하면 풀 대기 시간 초과로 실패하기까지 걸린 시간.
+
+    `limit`초 안에 포기하지 않으면 그 자체로 실패다(테스트가 오래 매달리지 않게).
+    """
     started = time.monotonic()
-    with pytest.raises(exc.TimeoutError):
-        async with engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
+    try:
+        async with asyncio.timeout(limit):
+            with pytest.raises(exc.TimeoutError):
+                async with engine.connect() as conn:
+                    await conn.execute(text("SELECT 1"))
+    except TimeoutError:
+        pytest.fail(f"풀이 {limit}s 안에 대기를 포기하지 않았다")
     return time.monotonic() - started
 
 
