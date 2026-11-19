@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-11-19 — #45 DB 풀·시간 제한, 잠금 키 해시 구현 (backend-dev, 브랜치 `chore/45-db-pool-timeouts`)
+
+- **한 일**: 계약 `server-foundation.md`(fd9b421, 7bec7ff)을 구현했다. 인수 테스트(f8c8b08, e93bbaa, e7cba72, 2a00cf7)는 고치지 않고 통과했다.
+  - `server/app/config.py`: `DatabaseSettings` 추가. `DB_` 접두어, StrictInt와 범위 검사, 따로 만든 env 소스(`_DbEnvSource`)가 공백류 4개를 지우고 ASCII 숫자만 받는다.
+  - `server/app/db/session.py`: `create_engine(url, settings)`가 풀 설정을 쓰고, asyncpg `server_settings`로 `lock_timeout`·`statement_timeout`을 건다.
+  - `server/app/main.py`: 설정이 틀리면 엔진이 없고, 변수 이름만 담은 WARNING 1줄을 남긴다.
+  - 잠금 키: `answering.season_lock_key`와 `seasons.lock_key`를 SHA-256 앞 4바이트로 바꿨다. 닉네임은 전역 키 대신 `nickname_key` 해시 키를 쓴다(`NICKNAME_LOCK_KEY` 삭제).
+  - 단위 테스트 추가: `server/tests/unit/test_db_settings_internals.py`, `server/tests/unit/test_lock_keys_internals.py`.
+  - 문서: overview, README, `.env.example`, backend.md 9절.
+- **결정과 이유**
+  - 시간 제한은 `connect` 이벤트의 SET 대신 `server_settings`로 건다. 연결을 열 때 왕복이 하나 더 생기지 않는다. PgBouncer transaction 모드를 쓰게 되면 역할 설정이나 `SET LOCAL`로 바꿔야 한다.
+  - 닉네임은 UNIQUE + savepoint 방식을 쓰지 않는다. 동시 맞바꾸기에서 교착이 나 503이 되기 때문이다.
+  - 시간 초과 → 503은 기존 `in_transaction`의 `except Exception`으로 충분해서 새 코드를 넣지 않았다.
+- **남은 일**:
+  - qa-reviewer 검수.
+  - 운영 값은 로드맵 7 부하 테스트와 함께 정한다.
+  - 범위 밖: `idle_in_transaction_session_timeout`, 전역 예외 처리기, #47 로그 등급.
+  - 배포 중 옛 인스턴스와 새 인스턴스가 같이 돌면 잠금 키가 달라 몇 초 동안 상호 배제가 깨질 수 있다. 출시 전이라 영향이 없다.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/config.py`, `server/app/db/session.py`, `server/app/services/nicknames.py`
+
 ## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
 
 - **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.
