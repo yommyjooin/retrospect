@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-19 — #44 목록 페이지 나누기·트리 요약 구현 (backend-dev, 브랜치 `feat/44-list-pagination`)
+
+- **한 일**: 계약(4c94ce2, e8263c9, 88293d6) 구현, 인수 테스트(ef42d83, aae4190, eda5f2b) 수정 없이 통과(pytest 2987). `GET /seasons` keyset 페이지, `GET /invites/{code}/tree` 요약, `GET /invites/{code}/answers` 새 답 목록, `POST /invites/{code}/answers` 검사 SELECT 하나로. `server/app/api/common.py` `read_page`·`encode_cursor`. 단위 테스트 `server/tests/unit/test_paging_internals.py`. overview "목록 페이지 나누기 (#44)".
+- **결정과 이유**
+  - PM 승인 설계 메모(`/feature` 3a): 인증 2문장은 그대로, 데이터 쿼리를 합쳐 상한을 맞춘다. 쿼리 수 seasons 4(빈 목록 3), tree 5(볼 수 없는 계정 4), answers 5(4), POST 7.
+  - 커서: 서명 없음, 마이크로초 8바이트 + UUID 16바이트 base64url 32글자, 두 엔드포인트 공통.
+  - 마이그레이션 0008 없음: 시즌당 답 1000·계정당 하루 시즌 20 상한으로 기존 인덱스로 충분. `test_account_delete_migration.py`가 head를 0007로 고정한 것도 이유.
+  - 공개 전 답 목록은 본문 열을 `CASE WHEN user_id = 나`로 감싸 한 문장(기존 `list_answers`는 2문장).
+  - POST 검사 문장은 advisory lock 뒤 시작하는 한 스냅샷. 잠금 순서(계정 행 → RETA → 계정 행 FOR SHARE → 데이터 행)는 그대로.
+- **남은 일**: qa-reviewer 검수. 정리 후보(이제 API가 안 씀): `app.services.answers.list_answers`·`count_answers`(기반 계약), `answering.is_participant`, `seasons.view_of`·`newest_first`. 기존 한 열 인덱스와 복합 인덱스는 운영 규모가 커지면.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/answering.py`(`_tally`, `_participants`, `list_answer_page`, `create_answer`), `server/app/api/common.py`
+
 ## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
 
 - **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.
