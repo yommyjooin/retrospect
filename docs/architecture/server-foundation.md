@@ -11,7 +11,7 @@
   - `PHONE_AEAD_KEYSET` — 번호 암호화용 Tink AEAD 키셋(JSON). 키 타입은 AES-256-GCM.
   - `PHONE_MAC_KEYSET` — 번호 조회 해시용 Tink MAC 키셋(JSON). 키 타입은 HMAC-SHA256 256비트 태그.
   - `KMS_KEK_URI` — 선택. 있으면 위 두 키셋은 이 KMS 키(KEK)로 암호화된 키셋이다(운영). 없으면 평문 키셋이다(로컬·테스트). 예: `gcp-kms://projects/.../cryptoKeys/...`
-  - DB 연결 풀·시간 제한(#45). 모두 선택이고, 없거나 빈 값이면 기본값이다. 정수가 아니거나 범위 밖이면 "DB 준비 안 됨"이다(아래 `app.main`).
+  - DB 연결 풀·시간 제한(#45). 모두 선택이다. 값의 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운 뒤 판단한다. 없거나, 비었거나, 공백류뿐이면 기본값이다. 남은 값은 ASCII 숫자 `0`–`9`만으로 된 10진수여야 한다(부호 `+`·`-`, `_`, 소수점, 지수 `e`, 단위는 정수가 아니다). 정수가 아니거나 범위 밖이면 "DB 준비 안 됨"이다(아래 `app.main`). 표의 이름만 읽는다(접두어 없는 `POOL_SIZE` 등은 읽지 않는다).
 
     | 환경 변수 | 뜻 | 기본값 | 범위 |
     |---|---|---|---|
@@ -31,7 +31,7 @@
 - `Settings` (pydantic-settings). 필드: `database_url: str`, `phone_aead_keyset: pydantic.SecretStr`, `phone_mac_keyset: pydantic.SecretStr`, `kms_kek_uri: str | None = None`.
 - `phone_aead_keyset` 또는 `phone_mac_keyset`이 없거나, 비어 있거나, 공백뿐이면 `Settings()` 생성 시 `pydantic.ValidationError`. 키셋 내용의 유효성은 `load_phone_crypto`가 검사한다.
 - 검증 오류의 `str`, `repr`, `errors()` 어디에도 키셋 내용이 들어가지 않는다. 검증 오류의 `__cause__`와 `__context__`는 `None`이다(원래 오류는 입력 전체를 담고 있으므로 연결하지 않는다). `Settings`의 `repr`에도 키셋 내용이 나오지 않는다.
-- `DatabaseSettings` (pydantic-settings, #45). 필드: `pool_size: int = 5`, `max_overflow: int = 10`, `pool_timeout_ms: int = 5000`, `lock_timeout_ms: int = 3000`, `statement_timeout_ms: int = 10000`. 환경 변수는 위 표의 이름(대소문자 구분 없음). 범위는 위 표와 같고, 밖이면 `pydantic.ValidationError`. 키셋·`DATABASE_URL`이 없어도 만들 수 있다. 빈 문자열 환경 변수는 없음(기본값)으로 본다.
+- `DatabaseSettings` (pydantic-settings, #45). 필드: `pool_size: int = 5`, `max_overflow: int = 10`, `pool_timeout_ms: int = 5000`, `lock_timeout_ms: int = 3000`, `statement_timeout_ms: int = 10000`. 환경 변수는 위 표의 이름(대소문자 구분 없음). 범위는 위 표와 같고, 밖이면 `pydantic.ValidationError`. 키셋·`DATABASE_URL`이 없어도 만들 수 있다. 환경 변수 해석(공백류·정수 형식)은 위 "실행 환경"과 같다. 인자로 직접 넘긴 값은 파이썬 `int`(bool 제외)만 받는다.
 - `kms_kek_uri`가 빈 문자열이거나 공백뿐이면 `None`(없음)으로 본다. 값이 있으면 앞뒤 공백을 제거한다.
 
 ## `app.main`
@@ -39,7 +39,7 @@
 - `app: FastAPI`
 - `GET /health` → `200`, `{"status": "ok"}`. DB 없이도 응답.
 - `GET /health/db` → DB 연결되면 `200`, `{"database": "ok"}`. 연결 실패 시 `503`, `{"database": "unavailable"}`. 응답에 접속 문자열이나 예외 메시지를 넣지 않는다.
-- 앱은 시작할 때(lifespan) 환경 변수 `DATABASE_URL`과 `DatabaseSettings()`를 읽어 `create_engine(url, settings)`로 엔진을 만든다(#45). `DatabaseSettings()`가 실패하면(정수 아님, 범위 밖) 엔진이 없는 것과 같다: `/health/db`는 `503`, DB를 쓰는 엔드포인트는 모두 `503 unavailable`이고 `/health`는 200. 이때 `WARNING` 한 줄을 남기고 값의 내용은 남기지 않는다.
+- 앱은 시작할 때(lifespan) 환경 변수 `DATABASE_URL`과 `DatabaseSettings()`를 읽어 `create_engine(url, settings)`로 엔진을 만든다(#45). `DatabaseSettings()`가 실패하면(정수 아님, 범위 밖) 엔진이 없는 것과 같다: `/health/db`는 `503`, DB를 쓰는 엔드포인트는 모두 `503 unavailable`이고 `/health`는 200. 이때 틀린 값이 몇 개든 `WARNING` 한 줄을 남기고 값의 내용은 남기지 않는다(어느 변수가 틀렸는지 이름은 남겨도 된다).
 - 요청 처리 중 잠금 대기 시간 초과(`lock_timeout`), 문장 시간 초과(`statement_timeout`), 빈 연결 대기 시간 초과(`pool_timeout`)는 DB 오류다. 응답은 `503 {"error": "unavailable"}`이고 그 트랜잭션은 아무것도 남기지 않는다(롤백).
 - 앱은 프로세스 환경 변수 `DATABASE_URL`을 읽어 DB에 연결한다. DB가 없어도 앱 시작(lifespan)은 실패하지 않는다. 연결은 요청 시점에 시도한다.
 
