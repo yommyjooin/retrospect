@@ -11,7 +11,7 @@
   - `PHONE_AEAD_KEYSET` — 번호 암호화용 Tink AEAD 키셋(JSON). 키 타입은 AES-256-GCM.
   - `PHONE_MAC_KEYSET` — 번호 조회 해시용 Tink MAC 키셋(JSON). 키 타입은 HMAC-SHA256 256비트 태그.
   - `KMS_KEK_URI` — 선택. 있으면 위 두 키셋은 이 KMS 키(KEK)로 암호화된 키셋이다(운영). 없으면 평문 키셋이다(로컬·테스트). 예: `gcp-kms://projects/.../cryptoKeys/...`
-  - `SMS_SENDER` — 선택. 기본 앱이 쓸 문자 발송기 이름(#47). 지금 받는 값은 `console` 하나다(`ConsoleSender`, 실제로 보내지 않음, 로컬·개발 전용). 앞뒤 공백을 지우고 대소문자를 구분하지 않는다. 없거나, 비었거나, 모르는 값이면 "발송기 없음"이다. 운영 발송기(솔라피) 값은 대표 승인 뒤 이 목록에 추가한다.
+  - `SMS_SENDER` — 선택. 기본 앱이 쓸 문자 발송기 이름(#47). 지금 받는 값은 `console` 하나다(`ConsoleSender`, 실제로 보내지 않음, 로컬·개발 전용). 앞뒤의 ASCII 공백류(U+0020, 탭 U+0009, 줄바꿈 U+000A·U+000D)를 지우고 ASCII 대소문자를 구분하지 않는다(그 밖의 글자는 변환하지 않는다. 예: 전각 `ｃｏｎｓｏｌｅ`, 앞뒤 U+00A0는 모르는 값). 없거나, 비었거나, 모르는 값이면 "발송기 없음"이다. 운영 발송기(솔라피) 값은 대표 승인 뒤 이 목록에 추가한다.
   - 테스트는 `TEST_DATABASE_URL`을 쓴다.
 - 키셋 생성: `python -m app.security.keys generate` 가 평문 AEAD·MAC 키셋 한 쌍을 JSON으로 출력한다(로컬·테스트용). 운영 키셋 생성과 KMS 암호화는 ADR 0006의 절차를 따른다.
 - 마이그레이션: `server/`에서 `alembic upgrade head`, `alembic downgrade base` 가 `DATABASE_URL` 기준으로 동작한다.
@@ -58,9 +58,9 @@
 - 키 교체
   - AEAD: 새 키를 키셋에 추가해 primary로 바꾸면, 새 암호화는 새 키로 하고 옛 키로 만든 토큰도 계속 복호화된다(prefix가 다르다).
   - MAC: 해시는 primary 키로만 계산한다. MAC 키를 바꿀 때는 모든 행의 `phone_enc`를 복호화해 `phone_hash`를 다시 계산하는 배치를 돌린다(ADR 0006). 인증 상태 테이블의 `phone_hash`도 같이 바꾸거나 비운다(ADR 0007).
-- 전역 오류 처리(#47): 어느 엔드포인트든 처리 중 잡히지 않은 예외가 나오면 응답은 `503 {"error": "unavailable"}`이다. `500`이나 평문 본문이 나가지 않는다. 응답 본문·헤더에 예외 메시지가 없다.
+- 전역 오류 처리(#47): 어느 엔드포인트든 처리 중 잡히지 않은 예외가 나오면 응답은 `503 {"error": "unavailable"}`이다. `500`이나 평문 본문이 나가지 않는다. 응답 본문·헤더에 예외 메시지가 없다. 그 예외는 앱 밖(ASGI 서버)으로 다시 올라가지 않는다. 그래서 서버(uvicorn 등)가 트레이스백을 따로 남기지 않는다.
 - 예외 로그(#47): 예외 때문에 `503`이 되는 모든 경우(엔드포인트가 스스로 잡아 `503`으로 바꾸는 트랜잭션 실패 포함)에 `app` 로거 아래로 기록 한 줄을 남긴다. 메시지에는 예외 종류 이름만 있고, 예외 메시지·트레이스백(`exc_info`)·SQL·파라미터가 없다. 등급은 예외 종류로 나눈다.
-  - DB 오류 = `sqlalchemy.exc.SQLAlchemyError` 또는 `OSError`(그 하위 `TimeoutError`, `ConnectionError` 포함)의 인스턴스 → `WARNING`.
+  - DB 오류 = `sqlalchemy.exc.SQLAlchemyError` 또는 `OSError`(그 하위 `TimeoutError`, `ConnectionError` 포함)의 인스턴스 → `WARNING`. 드라이버 예외를 그대로(SQLAlchemy가 감싸지 않은 채) 받은 경우는 그 밖의 예외다.
   - 그 밖의 예외(프로그래밍 오류) → `ERROR`.
   - 예외: 문자 발송 실패(`SmsSender.send`가 올린 예외)는 종류와 상관없이 `WARNING`이다(외부 서비스 실패).
 - `python -m app.security.keys generate` — 평문 키셋 한 쌍을 `{"phone_aead_keyset": "...", "phone_mac_keyset": "..."}` JSON으로 stdout에 출력. DB나 키셋 환경 변수가 하나도 없어도 동작한다.
