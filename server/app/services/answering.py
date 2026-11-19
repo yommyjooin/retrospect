@@ -16,6 +16,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -101,8 +102,11 @@ def is_locked(mine: MyAnswer, now: datetime) -> bool:
 
 
 def season_lock_key(season_id: uuid.UUID) -> int:
-    """시즌 id에서 뽑은 int4. 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다."""
-    return int.from_bytes(season_id.bytes[:4], "big", signed=True)
+    """시즌 id의 SHA-256 앞 4바이트(signed int4). 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다.
+
+    id 앞 4바이트를 쓰지 않는다. UUIDv7은 앞부분이 시각이라 같은 시간대의 시즌이 한 키로 묶인다.
+    """
+    return int.from_bytes(hashlib.sha256(season_id.bytes).digest()[:4], "big", signed=True)
 
 
 # ---------------------------------------------------------------- DB
