@@ -30,6 +30,8 @@
     - `app/services/answers.py` — 답 목록(공개일 규칙), `app/services/accounts.py` — 게스트 병합
     - `migrations/` — Alembic(async, `DATABASE_URL`만 읽음). 컨테이너 시작 시 자동 실행하지 않음
   - 배포 이미지: `server/Dockerfile` (uv, 비루트, `PORT` 기본 8080)
+  - 배포 주의(#45): advisory lock 키 계산(네임스페이스·해시)을 바꾸는 배포는 옛 인스턴스와 새 인스턴스가 함께 도는 동안 같은 자원에 다른 키를 잡아 상호 배제가 잠깐 깨진다. 이런 배포는 트래픽을 한 번에 전환한다.
+  - 마이그레이션(alembic, `migrations/env.py`)은 자체 엔진을 써서 `DB_LOCK_TIMEOUT_MS`·`DB_STATEMENT_TIMEOUT_MS`가 걸리지 않는다. 운영 마이그레이션의 별도 `lock_timeout`은 로드맵 7 후보.
 - DB: PostgreSQL 16, Cloud SQL 서울. 앱은 `DATABASE_URL`과 풀·시간 제한 설정(`DB_*`)만 안다. → ADR 0003
   - 엔진 풀은 `DB_POOL_SIZE` + `DB_MAX_OVERFLOW`, 빈 연결 대기 `DB_POOL_TIMEOUT_MS`. 모든 연결은 asyncpg `server_settings`로 `lock_timeout`·`statement_timeout`을 갖는다(PgBouncer transaction 모드를 쓰게 되면 역할 설정이나 `SET LOCAL`로 바꿔야 한다). 세 시간 초과는 모두 `503 unavailable`이고 트랜잭션은 롤백된다.
 - 특정 BaaS에 의존하지 않는다. 서버·DB 코드는 클라우드 전용 API를 쓰지 않는다. 키셋 복호화용 KMS는 Tink의 KMS 클라이언트로만 쓰고 URI prefix로 교체할 수 있다(ADR 0006).
