@@ -266,18 +266,32 @@ def test_database_settings_leading_zeros_do_not_hide_out_of_range_values(
 # ------------------------------------------------ 인자는 파이썬 int만
 
 
-NOT_INT_ARGUMENTS = {
-    "true": True,
-    "false": False,
-    "digit_string": "5",
-    "float": 5.0,
-    "none": None,
-}
+def not_int_arguments(field: str) -> dict[str, object]:
+    """int가 아닌 인자. 값 자체는 범위 안이라 범위 검사로 우연히 거부되지 않는다(bool 제외)."""
+    lo, _ = RANGES[field]
+    n = lo + 1
+    return {
+        "true": True,
+        "false": False,
+        "digit_string": str(n),
+        "float": float(n),
+        "none": None,
+    }
 
 
-@pytest.mark.parametrize("value", list(NOT_INT_ARGUMENTS.values()), ids=list(NOT_INT_ARGUMENTS))
-@pytest.mark.parametrize("field", FIELD_NAMES)
-def test_database_settings_arguments_accept_only_python_int(field: str, value: object) -> None:
+NOT_INT_CASES = [
+    (field, kind, value)
+    for field in FIELD_NAMES
+    for kind, value in not_int_arguments(field).items()
+]
+
+
+@pytest.mark.parametrize(
+    ("field", "kind", "value"), NOT_INT_CASES, ids=[f"{f}-{k}" for f, k, _ in NOT_INT_CASES]
+)
+def test_database_settings_arguments_accept_only_python_int(
+    field: str, kind: str, value: object
+) -> None:
     with pytest.raises(ValidationError):
         database_settings(**{field: value})
 
