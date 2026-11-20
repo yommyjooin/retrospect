@@ -48,15 +48,17 @@ def test_create_app_still_serves_health(auth: Auth) -> None:
     assert r.json() == {"database": "ok"}
 
 
-def test_create_app_without_sms_sender_sends_through_console_sender(
+def test_create_app_without_sms_sender_uses_console_sender_when_sms_sender_is_console(
     auth_db: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # #47: sms_sender가 None이면 SMS_SENDER=console일 때만 ConsoleSender(예전엔 언제나).
     sent: list[tuple[str, str]] = []
 
     async def record(self: ConsoleSender, to_e164: str, text: str) -> None:
         sent.append((to_e164, text))
 
     monkeypatch.setattr(ConsoleSender, "send", record)
+    monkeypatch.setenv("SMS_SENDER", "console")
     phone = new_phone()
     with TestClient(create_auth_app(clock=FakeClock())) as client:
         r = client.post("/auth/otp/request", json={"phone": phone})
@@ -67,12 +69,14 @@ def test_create_app_without_sms_sender_sends_through_console_sender(
 def test_default_app_is_a_create_app_app_serving_health_and_auth(
     auth_db: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # #47: 기본 앱도 create_app()이므로 발송기는 SMS_SENDER로 정한다. console을 준다.
     sent: list[tuple[str, str]] = []
 
     async def record(self: ConsoleSender, to_e164: str, text: str) -> None:
         sent.append((to_e164, text))
 
     monkeypatch.setattr(ConsoleSender, "send", record)
+    monkeypatch.setenv("SMS_SENDER", "console")
     from app.main import app
 
     phone = new_phone()
@@ -82,6 +86,31 @@ def test_default_app_is_a_create_app_app_serving_health_and_auth(
     assert r.status_code == 202
     assert r.json() == {"expires_in": 180, "resend_after": 60}
     assert [to for to, _ in sent] == [e164(phone)]
+
+
+def test_default_app_without_sms_sender_serves_health_and_refuses_otp_request_with_503(
+    auth_db: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sent: list[tuple[str, str]] = []
+
+    async def record(self: ConsoleSender, to_e164: str, text: str) -> None:
+        sent.append((to_e164, text))
+
+    monkeypatch.setattr(ConsoleSender, "send", record)
+    monkeypatch.delenv("SMS_SENDER", raising=False)
+    from app.main import app
+
+    with TestClient(app) as client:
+        health = client.get("/health")
+        db = client.get("/health/db")
+        r = client.post("/auth/otp/request", json={"phone": new_phone()})
+    assert health.status_code == 200
+    assert health.json() == {"status": "ok"}
+    assert db.status_code == 200
+    assert db.json() == {"database": "ok"}
+    assert r.status_code == 503, r.text
+    assert r.json() == {"error": "unavailable"}
+    assert sent == []
 
 
 def test_create_app_without_clock_uses_the_current_utc_time(auth_db: Any) -> None:

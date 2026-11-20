@@ -6,7 +6,9 @@
 (400 invalid_code) → 삭제. 인증번호 확인과 삭제는 한 트랜잭션이고, 어느 단계든 DB 오류면 전부
 롤백되고 503이다.
 
-삭제용 인증번호 문자는 커밋 뒤에 보낸다(auth 계약 `POST /auth/otp/request`와 같다). 응답과 로그에는
+삭제용 인증번호 문자는 커밋 뒤에 보낸다(auth 계약 `POST /auth/otp/request`와 같다).
+발송기가 없으면(`AccountDeleteDeps.sms_sender`가 None, #47) `POST /me/delete/otp`는
+인증 검사를 포함한 모든 검사보다 먼저 503이고 DB에 가지 않는다. 응답과 로그에는
 번호 원문·인증번호·세션 토큰·답 본문을 넣지 않는다. 실패 로그에는 예외 종류 이름만 남긴다.
 """
 
@@ -37,11 +39,11 @@ _WHAT = "account delete"
 @dataclass(frozen=True)
 class AccountDeleteDeps:
     """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.account_delete`는
-    None이다."""
+    None이다. `sms_sender`가 None이면 발송기 없음(#47)이다."""
 
     sessionmaker: async_sessionmaker[AsyncSession]
     crypto: PhoneCrypto
-    sms_sender: SmsSender
+    sms_sender: SmsSender | None
     clock: Clock
 
 
@@ -92,8 +94,10 @@ async def preview(request: Request) -> Response:
 @router.post("/delete/otp")
 async def request_code(request: Request) -> Response:
     deps = _deps(request)
-    if deps is None:
+    # 발송기 없음은 준비 실패와 같다: 인증(401)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
+    if deps is None or deps.sms_sender is None:
         return unavailable()
+    sender = deps.sms_sender
     crypto = deps.crypto
 
     async def work(
@@ -113,7 +117,7 @@ async def request_code(request: Request) -> Response:
     # 커밋한 뒤에 보낸다. DB 오류가 난 요청은 문자를 보내지 않는다.
     failure: str | None = None
     try:
-        await deps.sms_sender.send(result.e164, sms_text(result.code))
+        await sender.send(result.e164, sms_text(result.code))
     except Exception as exc:  # 발송 실패의 원인은 종류 이름만 남긴다
         failure = type(exc).__name__
     if failure is not None:
