@@ -34,5 +34,10 @@ ENV PATH="/app/.venv/bin:$PATH" \
 USER app
 EXPOSE 8080
 
+# 로컬·CI용 헬스체크(curl 없이 표준 라이브러리로). Cloud Run은 Docker HEALTHCHECK를 쓰지 않으므로
+# 운영 헬스체크는 Cloud Run 시작·활성 프로브로 따로 건다(docs/ops/deploy.md).
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f\"http://127.0.0.1:{os.environ.get('PORT', '8080')}/health\", timeout=2)"]
+
 # Cloud Run이 PORT를 넣어준다. 마이그레이션은 이미지 시작 때 돌리지 않는다(별도 Job으로).
 CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]

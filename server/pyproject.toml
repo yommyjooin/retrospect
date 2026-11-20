@@ -12,7 +12,7 @@ dependencies = [
     "asyncpg>=0.30",
     "alembic>=1.14",
     "phonenumbers>=8.13",
-    "tink>=1.16.1",
+    "tink[gcpkms]>=1.16.1",
 ]
 
 [dependency-groups]
@@ -72,7 +72,7 @@ module = ["phonenumbers.*"]
 ignore_missing_imports = true
 
 # tink에는 py.typed가 없다. 이 레포가 쓰는 공개 API만 typings/tink 스텁으로 타입을 준다.
-# GCP KMS 클라이언트(tink[gcpkms] extra)는 설치하지 않으므로 스텁 없이 Any로 둔다.
+# GCP KMS 클라이언트(tink[gcpkms] extra)는 운영 경로에서만 쓰고 테스트하지 않으므로 스텁 없이 Any로 둔다.
 [[tool.mypy.overrides]]
 module = ["tink.integration", "tink.integration.*"]
 ignore_missing_imports = true
