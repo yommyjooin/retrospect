@@ -59,6 +59,8 @@ POLL = 0.02
 async def _install_hold_trigger(engine: Any, held_user_id: str) -> None:
     """`held_user_id` 행의 `nickname_key`가 바뀌면 커밋 전에 advisory lock을 기다리게 한다."""
     uid = str(uuid.UUID(held_user_id))  # UUID 형식 확인 뒤 리터럴로 넣는다(DDL은 바인드 불가).
+    # 강제 종료된 이전 실행이 남긴 잔재가 있어도 막히지 않게 먼저 지운다.
+    await _drop_hold_trigger(engine)
     async with engine.begin() as conn:
         await conn.execute(
             text(
@@ -114,6 +116,8 @@ async def _backend_waiting_on_test_lock(engine: Any, holder_pid: int) -> int | N
                     "SELECT l.pid FROM pg_locks l "
                     "WHERE l.locktype = 'advisory' AND NOT l.granted "
                     "AND l.classid = :k1 AND l.objid = :k2 AND l.objsubid = 2 "
+                    "AND l.database = "
+                    "(SELECT oid FROM pg_database WHERE datname = current_database()) "
                     "AND :holder = ANY(pg_blocking_pids(l.pid))"
                 ),
                 {"k1": LOCK_K1, "k2": LOCK_K2, "holder": holder_pid},
@@ -158,6 +162,33 @@ async def _stored(engine: Any, user_id: str) -> tuple[str | None, str | None]:
     return nick, key
 
 
+async def _assert_no_leftovers(engine: Any) -> None:
+    """임시 트리거·함수와 테스트 advisory lock이 이 DB에 남아 있지 않다."""
+    async with engine.connect() as conn:
+        triggers = (
+            await conn.execute(
+                text("SELECT tgname FROM pg_trigger WHERE tgname = :n"), {"n": TRIGGER}
+            )
+        ).all()
+        functions = (
+            await conn.execute(
+                text("SELECT proname FROM pg_proc WHERE proname = :n"), {"n": FUNCTION}
+            )
+        ).all()
+        held = (
+            await conn.execute(
+                text(
+                    "SELECT l.pid FROM pg_locks l WHERE l.locktype = 'advisory' "
+                    "AND l.classid = :k1 AND l.objid = :k2 AND l.objsubid = 2 "
+                    "AND l.database = "
+                    "(SELECT oid FROM pg_database WHERE datname = current_database()) "
+                ),
+                {"k1": LOCK_K1, "k2": LOCK_K2},
+            )
+        ).all()
+    assert (triggers, functions, held) == ([], [], []), (triggers, functions, held)
+
+
 def _response_or_none(f: Future[httpx.Response]) -> str | None:
     if not f.done():
         return None
@@ -196,10 +227,11 @@ async def test_another_account_asking_for_the_same_key_while_the_first_is_uncomm
     pool = ThreadPoolExecutor(max_workers=2)
     first_f: Future[httpx.Response] | None = None
     second_f: Future[httpx.Response] | None = None
-    await _install_hold_trigger(auth_db, first.user_id)
-    holder = await auth_db.connect()
+    holder: Any = None
     released = False
     try:
+        await _install_hold_trigger(auth_db, first.user_id)
+        holder = await auth_db.connect()
         await holder.execute(
             text("SELECT pg_advisory_lock(:k1, :k2)"), {"k1": LOCK_K1, "k2": LOCK_K2}
         )
@@ -217,22 +249,32 @@ async def test_another_account_asking_for_the_same_key_while_the_first_is_uncomm
         # 2. second: 같은 키의 새 닉네임. first가 커밋 전이므로 first 때문에 기다리게 된다.
         second_f = pool.submit(second_app.put_nickname, second.token, {"nickname": second_value})
 
-        async def second_waiting() -> list[tuple[int, str | None]] | None:
+        # 겹침이 성립하는 상태는 둘 중 하나다.
+        # (a) second의 백엔드가 first의 백엔드 때문에 Lock 대기 중.
+        # (b) second가 이미 `409 nickname_taken`으로 끝났고 first는 아직 테스트 잠금을 기다린다
+        #     (계약상 나중 요청의 올바른 응답이다). 그 밖의 이른 응답(200, 503 등)은 실패.
+        async def second_overlapped() -> str | None:
             blocked = [
                 p for p in await _backends_blocked_by(auth_db, first_pid) if p[0] != holder_pid
             ]
-            return blocked or None
+            if blocked:
+                assert len(blocked) == 1, f"first 때문에 기다리는 백엔드는 second 하나뿐: {blocked}"
+                assert blocked[0][1] == "Lock", blocked
+                assert not second_f.done(), _response_or_none(second_f)
+                return "waiting"
+            if second_f.done():
+                r = second_f.result()
+                if r.status_code == 409 and r.json() == {"error": "nickname_taken"}:
+                    return "answered-409"
+            return None
 
-        blocked = await _wait_for(
-            "나중 요청의 DB 백엔드가 먼저 보낸 요청의 백엔드 때문에 기다리는",
-            second_waiting,
+        overlap = await _wait_for(
+            "나중 요청이 먼저 보낸 요청의 백엔드 때문에 기다리거나 409로 끝난",
+            second_overlapped,
             lambda: _response_or_none(second_f),
         )
-        assert len(blocked) == 1, f"first 때문에 기다리는 백엔드는 second 하나뿐: {blocked}"
-        assert blocked[0][1] == "Lock", blocked
-        # 겹침 증거: 잠금을 놓기 전에는 두 요청 모두 끝나지 않았고,
-        # first는 여전히 테스트 잠금을 기다린다.
-        assert not second_f.done(), _response_or_none(second_f)
+        assert overlap in {"waiting", "answered-409"}
+        # 겹침 증거: 이 시점에 first는 끝나지 않았고 여전히 테스트 잠금을 기다린다.
         assert not first_f.done(), _response_or_none(first_f)
         assert await _backend_waiting_on_test_lock(auth_db, holder_pid) == first_pid
 
@@ -244,9 +286,10 @@ async def test_another_account_asking_for_the_same_key_while_the_first_is_uncomm
         first_r = await asyncio.wrap_future(first_f)
         second_r = await asyncio.wrap_future(second_f)
     finally:
-        if not released:
-            await holder.execute(text("SELECT pg_advisory_unlock_all()"))
-        await holder.close()
+        if holder is not None:
+            if not released:
+                await holder.execute(text("SELECT pg_advisory_unlock_all()"))
+            await holder.close()
         for f in (first_f, second_f):
             if f is not None:
                 # 정리 단계. 원래 실패를 가리지 않는다.
@@ -268,27 +311,11 @@ async def test_another_account_asking_for_the_same_key_while_the_first_is_uncomm
     assert await _stored(auth_db, second.user_id) == (second_old, nickname_key_of(second_old))
     assert first_app.get_nickname(second.token).json() == {"nickname": second_old}
     assert first_app.get_nickname(first.token).json() == {"nickname": first_value}
+    await _assert_no_leftovers(auth_db)
 
 
-async def test_the_hold_trigger_and_function_are_gone_after_the_race_tests(auth_db: Any) -> None:
-    async with auth_db.connect() as conn:
-        triggers = (
-            await conn.execute(
-                text("SELECT tgname FROM pg_trigger WHERE tgname = :n"), {"n": TRIGGER}
-            )
-        ).all()
-        functions = (
-            await conn.execute(
-                text("SELECT proname FROM pg_proc WHERE proname = :n"), {"n": FUNCTION}
-            )
-        ).all()
-        held = (
-            await conn.execute(
-                text(
-                    "SELECT pid FROM pg_locks WHERE locktype = 'advisory' "
-                    "AND classid = :k1 AND objid = :k2 AND objsubid = 2"
-                ),
-                {"k1": LOCK_K1, "k2": LOCK_K2},
-            )
-        ).all()
-    assert triggers == [] and functions == [] and held == []
+async def test_no_hold_trigger_function_or_test_lock_is_left_in_the_database(
+    auth_db: Any,
+) -> None:
+    """파일 안 실행 순서와 관계없이 성립한다(경쟁 테스트도 각자 끝에서 같은 것을 확인한다)."""
+    await _assert_no_leftovers(auth_db)
