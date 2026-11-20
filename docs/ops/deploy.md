@@ -156,6 +156,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - N: 최대 인스턴스 수(`--max-instances`).
 - 15: 인스턴스당 최대 연결. 서버는 SQLAlchemy 기본값(`pool_size` 5 + `max_overflow` 10)을 쓴다. 이 값은 아직 설정으로 바꿀 수 없다(`backend.md` 9절, 후속).
 - N x 5: 배포 중 겹침. 새 리비전이 뜨는 동안 옛 리비전 인스턴스가 유휴 연결(`pool_size` 5)을 들고 남는다. `--max-instances`는 리비전마다 따로 센다.
+  - 가정: 트래픽이 넘어간 뒤의 값이다. 넘어가는 순간 옛 인스턴스가 요청을 처리 중이면 인스턴스당 15까지 쓴다. 그래서 요청이 몰릴 때 배포하지 않는다.
 - 1: 마이그레이션 Job.
 - 3: Cloud SQL 관리 연결과 사람이 `psql`로 붙는 연결(가정).
 - 3: PostgreSQL `superuser_reserved_connections`(기본 3). 일반 사용자 `retrospect`는 이 자리를 쓰지 못한다(가정: Cloud SQL도 기본값).
@@ -194,7 +195,8 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 1. (대표) Cloud Shell에서 이미지를 빌드해 Artifact Registry에 올린다. `<IMAGE>`는 `asia-northeast3-docker.pkg.dev/<PROJECT>/retrospect/server:first`다.
    ```bash
-   git clone https://github.com/yommyjooin/retrospect && cd retrospect
+   gh auth login                      # 레포가 비공개라 먼저 GitHub 로그인(브라우저 인증)
+   gh repo clone yommyjooin/retrospect && cd retrospect   # 이 PR이 머지된 main 기준
    gcloud auth configure-docker asia-northeast3-docker.pkg.dev --quiet
    docker build --platform linux/amd64 -t <IMAGE> server
    docker push <IMAGE>
@@ -207,7 +209,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
    curl -fsS https://<서비스 주소>/health/db     # {"database":"ok"}
    curl -s -o /dev/null -w '%{http_code}\n' https://<서비스 주소>/auth/me   # 401 (503이면 키셋·KMS 설정 문제)
    ```
-5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포를 한다.
+5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
 
 `/auth/me`가 503이면 서버 로그에서 `phone crypto is not ready (<예외 종류>)`를 찾는다. 로그에는 예외 종류만 있다.
 
