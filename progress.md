@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-11-20 — #39 로그인 확인 ↔ 계정 삭제 교착: QA 통과, PR 대기 (PM)
+
+- **한 일**: `/feature` 전 과정, 대표 부재(비행 중) 세션. main(5c54e72)에서 `fix/39-verify-delete-deadlock`. 계약 명확화(dff791a → 96dd6a3 → a8206f6) → 인수 테스트(test-designer, a220221, 153fa42, 5bbc90f) → 설계 메모(backend-dev, PM 승인, PR 본문) → 구현(a60dd49) → QA 1차 통과. pytest 2473, 경합 테스트 5회 503 0건.
+- **결정과 이유**
+  - PM(등급 판단): 명확화. 새 입력·출력·오류 없음, 기존 동시성 문장들의 "503이 아니다"와의 모순 해소. 대표 검토 때 이의가 있으면 PR에서.
+  - PM(계약): 한 번호의 유효한 인증번호는 하나뿐이라 "확인 200 + 삭제 204"는 없다(96dd6a3). 삭제 뒤에 끝난 확인 실패는 새 시도처럼 실패 수로 센다 → `auth_phone_states`에 실패 1번이 남을 수 있음(a8206f6). 삭제 400도 실패를 센다(교착을 400으로 바꾸지 않음).
+  - backend-dev(설계): verify가 RETR 전에 계정 행 `FOR KEY SHARE`. 전 경로 RETR 먼저 안은 기각.
+- **QA 권고(낮음)**: 실패 확인 반복으로 남의 계정 행에 KEY SHARE가 짧게 걸려 본인 닉네임·삭제가 밀리초 밀림(시간 차이로만 드러남), 경합 인수 테스트의 실패 수 표본은 순서에 따라 공허 통과 가능(단위 (c)가 보완), mutmut는 시간상 생략(수동 뮤턴트 5개 중 등가 1·기존 테스트가 잡는 1 외 모두 잡음).
+- **남은 일**: 대표가 PR 리뷰·머지(`acceptance-change` 라벨은 필요 없음: 새 인수 테스트 파일만 추가, 기존 테스트 수정 없음). 앱 `lock_timeout` 부재는 PR #51(#45)과 맞물림 — #51 머지 뒤 이 경로에 영향 없는지 확인.
+- **막힌 것**: 없음
+- **다음 시작점**: PR 머지 뒤 `/session-start`. 후보: #30 카카오 로그인, #53 배포 준비.
+
 ## 2026-11-20 — #39 로그인 확인 ↔ 계정 삭제 교착: 구현 (backend-dev)
 
 - **한 일**: 브랜치 `fix/39-verify-delete-deadlock`. 설계 메모 PM 승인 뒤 구현(a60dd49). `verify_otp`가 번호 잠금(RETR) 전에 `phone_hash`로 계정 행을 `FOR KEY SHARE`로 잡고, 그 id를 세션 INSERT에 다시 쓴다(`server/app/services/auth.py` `_lock_account_for_phone`, `_user_for_phone(locked=...)`). 잠금 순서 문서에서 예외 문장을 지움(`server/README.md`, `app/api/common.py`, `app/services/account_delete.py` 머리말, `overview.md` 인증·계정 삭제 동시성). 단위 테스트 `server/tests/unit/test_auth_lock_order.py` 5개: 문장 순서·쿼리 수, 삭제가 계정 행을 쥔 동안 확인이 RETR 없이 기다림(A 경로), 기다리는 동안 삭제가 커밋되면 `Rejected`와 연속 실패 수 1(B 경로). 5개 모두 옛 구현에서는 실패(교착 감지)한다.
@@ -13,7 +25,7 @@
   - 새 공개 이름, 테이블, 마이그레이션은 없다. ADR 0008 구조 이동(#46)과 섞지 않고 지금 위치를 유지했다.
   - 남는 이론상 구간(사전 조회 때 계정이 없다가 RETR을 기다리는 사이 생긴 경우)은 `_user_for_phone` 주석에 적었다. 계약의 경합에서는 도달하지 않는다.
 - **결과**: ruff check/format 통과. 마이그레이션 왕복과 `alembic check` 통과("No new upgrade operations detected."). 경합 인수 테스트 5회 반복 503 0건(`/tmp/be39-race.txt`). 전체 pytest 2473개 통과(`/tmp/be39-full.txt`). `git diff 153fa42 -- server/tests/acceptance/` 비어 있음. 새 모듈과 mutmut 설정 변경이 없어 mutmut은 생략.
-- **막힌 것**: `mypy`(그리고 `mypy . --exclude mutants`)가 인수 테스트 한 곳에서 실패한다. `server/tests/acceptance/test_account_delete_verify_race.py:149` `setup_account`에 반환 타입이 없다(`no-untyped-def`, a220221에서 들어옴). 인수 테스트라 손대지 않았고 test-designer 몫이다. 다른 파일은 통과.
+- **막힌 것**: (5bbc90f에서 해결됨) `mypy`(그리고 `mypy . --exclude mutants`)가 인수 테스트 한 곳에서 실패했다. `server/tests/acceptance/test_account_delete_verify_race.py:149` `setup_account`에 반환 타입이 없다(`no-untyped-def`, a220221에서 들어옴). 인수 테스트라 손대지 않았고 test-designer 몫이다. 다른 파일은 통과.
 - **남은 일**: test-designer가 위 mypy 한 줄을 고친다 → QA 검수 → PR(`Closes #39`). 기존부터 있던 차이: 앱 코드에 `lock_timeout` 설정이 없다(`backend.md` 5절). 별도 이슈를 권한다.
 - **다음 시작점**: `server/app/services/auth.py` `verify_otp`, `server/tests/unit/test_auth_lock_order.py`
 
