@@ -4,7 +4,7 @@
 
 ---
 
-## 2026-11-20 — #53 배포 준비(비용 없음): QA 1차 반려 반영, PR 대기 (PM)
+## 2026-11-20 — #53 배포 준비(비용 없음): QA 3차 통과, PR 대기 (PM)
 
 - **한 일**: 브랜치 `chore/53-deploy-prep`(main 5c54e72). Dockerfile `HEALTHCHECK`, CI `image` job(hadolint → build → uid 10001 → `/health` 200 → healthy → gcpkms import), `tink[gcpkms]`, deploy.yml(빌드·푸시 → 마이그레이션 Job `--wait` → 배포 → `--to-latest`, 변수 확인 단계), `server/loadtest/`(seed, reveal_burst), `docs/ops/deploy.md`, `docs/ops/loadtest.md`. GCP 자원은 만들지 않음. ruff·mypy(loadtest 포함)·마이그레이션 왕복·pytest 2460 통과.
 - **결정과 이유**
@@ -12,7 +12,7 @@
   - PM: KMS 경로는 계약(`server-foundation.md`)과 `keys.py`에 이미 있음 → extra만 추가, 계약 변경 없음, 대표 질문 없음.
   - PM: 운영 키셋 생성 CLI는 계약 밖이라 만들지 않고, 절차서에 스니펫으로(로컬 KEK로 확인). 정식 CLI가 필요하면 계약 변경(대표).
   - PM: 부하 도구는 locust 대신 asyncio + httpx(같은 순간 동시 시작, 새 의존성 없음).
-  - QA 1차 반려(절차서): 첫 배포 순서 하나로, Cloud Shell·`--platform linux/amd64`·configure-docker, 되돌리기 뒤 `--to-latest`(워크플로에도), 풀 계산에 배포 중 겹침·예약 연결 → g1-small 최대 2대.
+  - QA 1차 반려(절차서), 2차 반려(비공개 레포 clone → `gh repo clone`), 3차 통과: 첫 배포 순서 하나로, Cloud Shell·`--platform linux/amd64`·configure-docker, 되돌리기 뒤 `--to-latest`(워크플로에도), 풀 계산에 배포 중 겹침·예약 연결 → g1-small 최대 2대.
 - **부하 테스트(로컬)**: 200명 동시, 시즌의 답 보기 p50 5.6s / p95 8.1s, 5xx 0, 응답 554KB가 병목.
 - **남은 일**: CI `image` job 첫 통과 확인(로컬 docker 미실시). 대표가 PR 머지, 그 뒤 deploy.md 1–10단계. 후속 이슈로 올릴 것: 답 보기 응답 크기(계약 변경), DB 풀 설정, 솔라피 발송기(없으면 운영 로그인 불가), 운영 사양 부하 테스트. actionlint는 이 세션에서 실행 권한이 거부돼 못 돌림.
 - **막힌 것**: 없음
