@@ -37,6 +37,7 @@ from tests.acceptance.support import (
     phone_leak_forms,
     wrong_code,
 )
+from tests.acceptance.support_log_leaks import assert_no_int_codes
 
 SEC = timedelta(seconds=1)
 
@@ -188,6 +189,8 @@ def test_logs_of_every_logger_and_level_contain_no_phone_number_code_or_token(
     forbidden = secrets_of(flow, sender)
     for secret, kind in forbidden.items():
         assert secret not in joined, f"{kind}가 로그/출력에 나옴"
+    # 정수로 남긴 인증번호(앞자리 0이 사라진 `12345`)는 문자열 검색에 걸리지 않는다(#55).
+    assert_no_int_codes([*caplog.records, *spy.records], sender.codes())
 
 
 async def test_database_holds_no_raw_phone_number_code_or_token_in_any_table_or_column(

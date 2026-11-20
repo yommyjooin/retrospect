@@ -46,6 +46,7 @@ from tests.acceptance.support import (
     RecordingSender,
     create_auth_app,
     e164,
+    extract_code,
     new_phone,
     phone_leak_forms,
     tables_renamed,
@@ -439,7 +440,13 @@ def test_a_failed_sms_send_is_503_and_logged_once_as_warning_whatever_the_except
     text = sender.sent[-1][1]
     forbidden = [*forbidden_for(secret), text, *phone_leak_forms(phone)]
     assert_unavailable_without(r, forbidden)
-    assert_one_app_line(spy, level=WARNING, type_names={type(exc).__name__}, forbidden=forbidden)
+    assert_one_app_line(
+        spy,
+        level=WARNING,
+        type_names={type(exc).__name__},
+        forbidden=forbidden,
+        codes=[extract_code(text)],
+    )
 
 
 # ================================================================ 엔드포인트가 스스로 잡는 DB 오류
