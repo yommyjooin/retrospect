@@ -31,7 +31,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
-USER app
+USER 10001:10001
 EXPOSE 8080
 
 # 로컬·CI용 헬스체크(curl 없이 표준 라이브러리로). Cloud Run은 Docker HEALTHCHECK를 쓰지 않으므로
