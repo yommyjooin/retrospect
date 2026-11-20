@@ -11,8 +11,12 @@
 
 - `A-login-latest`: 삭제용을 받고 로그인용을 받았다. 맞는 로그인 `code` 확인 ‖ 삭제(무효 `code`)
   → 확인 `200`, 삭제 `400 invalid_code`, 확인이 받은 토큰 유효, 계정·답·시즌 그대로.
+  삭제 `400`의 실패가 세어졌는지는 밖에서 볼 수 없다(확인 `200`이 0으로 되돌리고 순서를 알 수
+  없다). 끝난 뒤 연속 실패 수가 0 또는 1이라는 것만 잰다.
 - `B-delete-latest`: 로그인용을 받고 삭제용을 받았다. 맞는 삭제 `code` 삭제 ‖ 확인(무효 `code`)
   → 삭제 `204`, 확인 `400 invalid_code`, 계정 없음.
+  확인의 실패는 연속 실패 수로 센다: `auth_phone_states`에 그 번호 행이 남았으면 정확히 1이고,
+  다른 표에는 그 번호가 없다(a8206f6). 연속 실패 수는 표본 판에서 응답(잠금)으로 잰다.
 
 무효 `code`(파라미터 `other_code`)는 두 가지다: `stale`은 먼저 받았다가 무효가 된 인증번호의
 맞는 `code`, `wrong`은 지금 유효한 인증번호와 다른 형식이 맞는 `code`.
@@ -50,6 +54,10 @@ from tests.acceptance.support_delete import (
 )
 
 ROUNDS = 30
+# 연속 실패 수를 재는 판(시간을 줄이려고 표본만). 재면 그 번호는 잠긴다.
+PROBE_EVERY = 3
+# auth 계약 "연속 실패 잠금": 연속 실패 수가 10이 되는 순간 잠긴다.
+LOCK_AT = 10
 
 LATEST = ["A-login-latest", "B-delete-latest"]
 OTHER_CODES = ["stale", "wrong"]
@@ -116,6 +124,28 @@ async def snapshot(engine: Any, user_id: str) -> Snapshot:
     return Snapshot(user, answers, seasons, season_answers)
 
 
+def failure_count(api: DeleteApi, phone: str, where: str) -> int:
+    """그 번호의 지금 연속 실패 수가 0인지 1인지를 응답만으로 잰다(0 또는 1이어야 한다).
+
+    인증번호가 없는(또는 유효하지 않은) 번호로 형식이 맞는 틀린 확인을 하면 그때마다 1씩 센다
+    (auth 계약 "그 밖의 실패"). `LOCK_AT - 1`번 틀리면 이미 1번이 있었을 때만 그 순간 10이 되어
+    잠기므로, 다음 요청이 `429`면 1, `400 invalid_code`면 0이다.
+    그 전에 `429`가 나오면 2 이상이다.
+    """
+    for i in range(LOCK_AT - 1):
+        r = api.verify(phone, "000000")
+        assert r.status_code == 400, (
+            f"연속 실패 수가 1보다 많다({i + 1}번째 틀린 확인 {_show(r)}): {where}"
+        )
+        assert _err(r) == "invalid_code", where
+    r = api.verify(phone, "000000")
+    if r.status_code == 429:
+        assert _err(r) == "too_many_requests", where
+        return 1
+    assert r.status_code == 400 and _err(r) == "invalid_code", f"{_show(r)}: {where}"
+    return 0
+
+
 def setup_account(api: DeleteApi, host: Person, target: dict[str, Any], kind: str, rnd: int):
     """새 번호의 계정을 만든다.
 
@@ -144,6 +174,7 @@ async def test_login_verify_racing_account_delete_on_one_phone_never_503(
     host = api.person("다른주인")
     target = api.new_season(host, ["남의 시즌 질문"], title="남의 시즌")
     unavailable: list[int] = []
+    counts: list[int] = []
     failures: list[str] = []
     for rnd in range(ROUNDS):
         me = setup_account(api, host, target, account, rnd)
@@ -212,6 +243,14 @@ async def test_login_verify_racing_account_delete_on_one_phone_never_503(
             ]
             assert left == [], f"삭제 뒤 그 번호의 흔적이 남은 테이블 {left}: {where}"
             assert apps[0].me(me.token).status_code == 401, f"삭제한 계정의 토큰: {where}"
+            if rnd % PROBE_EVERY == 0:
+                # 확인의 실패는 연속 실패 수로 센다. `auth_phone_states`에 그 번호의 행이 남았다면
+                # 실패는 정확히 1번이다.
+                state_left = phone_hash in json.dumps(rows.get("auth_phone_states", []))
+                count = failure_count(apps[0], me.phone, where)
+                counts.append(count)
+                if state_left:
+                    assert count == 1, f"번호 상태 행이 남았는데 연속 실패 수가 {count}: {where}"
         else:
             after = await snapshot(auth_db, me.user_id)
             assert after == before, (
@@ -225,7 +264,15 @@ async def test_login_verify_racing_account_delete_on_one_phone_never_503(
                 got = apps[0].me(body["token"])
                 assert got.status_code == 200, f"확인이 받은 토큰: {where}"
                 assert got.json()["user"]["id"] == me.user_id, where
+            if rnd % PROBE_EVERY == 0:
+                # 확인 200은 연속 실패 수를 0으로, 삭제 400은 1을 더한다. 둘의 순서는 밖에서
+                # 알 수 없으므로 "삭제의 실패가 세어졌다"는 확인할 수 없고,
+                # 끝난 뒤 0 또는 1이라는 것만 잰다.
+                counts.append(failure_count(apps[0], me.phone, where))
         api.clock.advance(1 * SEC)
 
-    print(f"[#39] {latest} {other_code} {account}: 503 {len(unavailable)}/{ROUNDS}판 {unavailable}")
+    print(
+        f"[#39] {latest} {other_code} {account}: 503 {len(unavailable)}/{ROUNDS}판 {unavailable}"
+        f" 연속 실패 수 표본 {counts}"
+    )
     assert not failures, f"503 {len(unavailable)}/{ROUNDS}판:\n" + "\n".join(failures)
