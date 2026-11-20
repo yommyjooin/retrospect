@@ -136,7 +136,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   --service-account=retrospect-run@<PROJECT>.iam.gserviceaccount.com \
   --add-cloudsql-instances=<연결 이름> \
   --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest \
-  --set-env-vars=KMS_KEK_URI=gcp-kms://... \
+  --set-env-vars=KMS_KEK_URI=gcp-kms://...,DB_POOL_SIZE=<표의 P>,DB_MAX_OVERFLOW=<표의 O> \
   --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=<표의 값> \
   --cpu-boost --allow-unauthenticated \
   --startup-probe=httpGet.path=/health,initialDelaySeconds=0,periodSeconds=2,failureThreshold=15 \
@@ -147,28 +147,34 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - `--concurrency=40`은 시작값이다. 운영 부하 테스트(`loadtest.md` 후속 4) 뒤 다시 정한다.
 - Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
+- `SMS_SENDER`는 넣지 않는다. 솔라피 발송기가 들어오기 전까지 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)은 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산
 
-조건: N x 15 + N x 5 + 1 + 3 + 3 < Cloud SQL `max_connections`.
+풀 값은 환경 변수로 정한다(#45, `server/README.md`): `DB_POOL_SIZE`(P, 기본 5), `DB_MAX_OVERFLOW`(O, 기본 10), `DB_POOL_TIMEOUT_MS`(기본 5000).
+
+조건: N x (P + O) + N x P + 1 + 3 + 3 < Cloud SQL `max_connections`.
 
 - N: 최대 인스턴스 수(`--max-instances`).
-- 15: 인스턴스당 최대 연결. 서버는 SQLAlchemy 기본값(`pool_size` 5 + `max_overflow` 10)을 쓴다. 이 값은 아직 설정으로 바꿀 수 없다(`backend.md` 9절, 후속).
-- N x 5: 배포 중 겹침. 새 리비전이 뜨는 동안 옛 리비전 인스턴스가 유휴 연결(`pool_size` 5)을 들고 남는다. `--max-instances`는 리비전마다 따로 센다.
-  - 가정: 트래픽이 넘어간 뒤의 값이다. 넘어가는 순간 옛 인스턴스가 요청을 처리 중이면 인스턴스당 15까지 쓴다. 그래서 요청이 몰릴 때 배포하지 않는다.
+- P + O: 인스턴스 하나가 여는 최대 연결.
+- N x P: 배포 중 겹침. 새 리비전이 뜨는 동안 옛 리비전 인스턴스가 유휴 연결(P개)을 들고 남는다. `--max-instances`는 리비전마다 따로 센다.
+  - 가정: 트래픽이 넘어간 뒤의 값이다. 넘어가는 순간 옛 인스턴스가 요청을 처리 중이면 P + O까지 쓴다. 그래서 요청이 몰릴 때 배포하지 않는다.
 - 1: 마이그레이션 Job.
 - 3: Cloud SQL 관리 연결과 사람이 `psql`로 붙는 연결(가정).
 - 3: PostgreSQL `superuser_reserved_connections`(기본 3). 일반 사용자 `retrospect`는 이 자리를 쓰지 못한다(가정: Cloud SQL도 기본값).
 
-| Cloud SQL 사양 | 기본 `max_connections` | 최대 인스턴스 N | 계산 |
+| Cloud SQL 사양 | 기본 `max_connections` | 권장 P / O / N | 계산 |
 |---|---|---|---|
-| `db-f1-micro` (공유 코어, 0.6GB) | 25 | **1** (배포 중 겹침은 못 버팀) | 겹침 없이 15 + 7 = 22 < 25. 겹침을 넣으면 27 > 25 |
-| `db-g1-small` (공유 코어, 1.7GB) | 50 | **2** | 2 x 15 + 2 x 5 + 7 = 47 < 50 |
+| `db-f1-micro` (공유 코어, 0.6GB) | 25 | 3 / 5 / **1** | 1 x 8 + 1 x 3 + 7 = 18 < 25. N = 2면 29 |
+| `db-g1-small` (공유 코어, 1.7GB) | 50 | 4 / 4 / **3** | 3 x 8 + 3 x 4 + 7 = 43 < 50. N = 4면 55 |
+| 참고: 기본값 그대로 | — | 5 / 10 | f1-micro는 N = 1도 겹침에서 27 > 25. g1-small은 N = 2(47) |
 
-- `db-f1-micro`에서는 요청이 몰릴 때 배포하지 않는다. 배포 중 연결이 모자라면 새 요청이 `503 unavailable`을 받는다.
+- 8단계의 `--set-env-vars`에 `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`를 표의 값으로 넣는다. `--max-instances`는 표의 N이다.
+- `DB_POOL_TIMEOUT_MS`는 5000 그대로 둔다. 연결을 5초 안에 못 받으면 503으로 빨리 실패한다. 로컬 부하 테스트에서 이 503이 1건 나왔다(`loadtest.md` 2차). 풀을 키워도 CPU 병목은 그대로라서, 인스턴스를 늘려 푼다.
+- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(`loadtest.md` 후속 4)에서 다시 정한다.
 - 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
-- 공개일 부하 테스트(`loadtest.md`)에서 프로세스 하나로는 200명 동시 열기의 p50이 5.6초였다. 공개일 전에는 `db-g1-small` + 최대 인스턴스 2를 둔다. 풀 크기를 설정으로 뺀 뒤(후속) 인스턴스당 연결을 줄이고 인스턴스를 늘린다.
+- 공개일 전에는 `db-g1-small` + N = 3으로 둔다.
 - 공개일 당일에는 배포하지 않는다.
 - `max_connections` 플래그를 직접 바꾸지 않는다. 바꾸면 사양을 올려도 값이 따라 오르지 않는다.
 
@@ -248,8 +254,8 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 `backend.md` 9절의 점검 목록 중 서버 코드 변경이 필요한 것. 각각 이슈로 진행한다.
 
-1. 문자 발송기: 지금 기본 앱은 `ConsoleSender`라 운영에서 인증번호 문자가 가지 않는다. 솔라피 발송기와 설정(대표 승인)이 필요하다. 이것 없이는 로그인할 수 없다.
-2. DB 풀 크기를 설정 값으로 뺀다.
+1. 문자 발송기: 솔라피 발송기 구현과 `SMS_SENDER` 값(대표 승인, 비용). 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
+2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(`loadtest.md` 후속 4).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
 5. 웹 도메인이 정해지면 CORS.
