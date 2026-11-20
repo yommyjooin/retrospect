@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -225,8 +226,11 @@ def parse_new_season(body: Mapping[str, Any], now: datetime) -> NewSeason | Inva
 
 
 def lock_key(user_id: uuid.UUID) -> int:
-    """계정 id에서 뽑은 int4. 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다."""
-    return int.from_bytes(user_id.bytes[:4], "big", signed=True)
+    """계정 id의 SHA-256 앞 4바이트(signed int4). 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다.
+
+    id 앞 4바이트를 쓰지 않는다. UUIDv7은 앞부분이 시각이라 같은 시간대의 계정이 한 키로 묶인다.
+    """
+    return int.from_bytes(hashlib.sha256(user_id.bytes).digest()[:4], "big", signed=True)
 
 
 async def _lock_owner(session: AsyncSession, user_id: uuid.UUID) -> None:
