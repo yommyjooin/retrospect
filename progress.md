@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-11-20 — #39 로그인 확인 ↔ 계정 삭제 교착: 구현 (backend-dev)
+
+- **한 일**: 브랜치 `fix/39-verify-delete-deadlock`. 설계 메모 PM 승인 뒤 구현(a60dd49). `verify_otp`가 번호 잠금(RETR) 전에 `phone_hash`로 계정 행을 `FOR KEY SHARE`로 잡고, 그 id를 세션 INSERT에 다시 쓴다(`server/app/services/auth.py` `_lock_account_for_phone`, `_user_for_phone(locked=...)`). 잠금 순서 문서에서 예외 문장을 지움(`server/README.md`, `app/api/common.py`, `app/services/account_delete.py` 머리말, `overview.md` 인증·계정 삭제 동시성). 단위 테스트 `server/tests/unit/test_auth_lock_order.py` 5개: 문장 순서·쿼리 수, 삭제가 계정 행을 쥔 동안 확인이 RETR 없이 기다림(A 경로), 기다리는 동안 삭제가 커밋되면 `Rejected`와 연속 실패 수 1(B 경로). 5개 모두 옛 구현에서는 실패(교착 감지)한다.
+- **결정과 이유**
+  - 해결안: verify가 계정 행을 먼저 잡는다(메모 2절). 대안 "전 경로를 RETR 먼저로"는 전역 잠금 순서를 뒤집고 `/me/delete/otp`까지 바꿔야 해서 기각. 세션 INSERT 직전에 잠그는 안과 FK 지연은 순서가 그대로라 기각.
+  - 쿼리 수: 성공(기존 계정 6, 새 계정 7)은 그대로, `400`/`429`는 +1. 새 쿼리 EXPLAIN은 `uq_users_phone_hash` Index Scan + LockRows.
+  - 새 공개 이름, 테이블, 마이그레이션은 없다. ADR 0008 구조 이동(#46)과 섞지 않고 지금 위치를 유지했다.
+  - 남는 이론상 구간(사전 조회 때 계정이 없다가 RETR을 기다리는 사이 생긴 경우)은 `_user_for_phone` 주석에 적었다. 계약의 경합에서는 도달하지 않는다.
+- **결과**: ruff check/format 통과. 마이그레이션 왕복과 `alembic check` 통과("No new upgrade operations detected."). 경합 인수 테스트 5회 반복 503 0건(`/tmp/be39-race.txt`). 전체 pytest 2473개 통과(`/tmp/be39-full.txt`). `git diff 153fa42 -- server/tests/acceptance/` 비어 있음. 새 모듈과 mutmut 설정 변경이 없어 mutmut은 생략.
+- **막힌 것**: `mypy`(그리고 `mypy . --exclude mutants`)가 인수 테스트 한 곳에서 실패한다. `server/tests/acceptance/test_account_delete_verify_race.py:149` `setup_account`에 반환 타입이 없다(`no-untyped-def`, a220221에서 들어옴). 인수 테스트라 손대지 않았고 test-designer 몫이다. 다른 파일은 통과.
+- **남은 일**: test-designer가 위 mypy 한 줄을 고친다 → QA 검수 → PR(`Closes #39`). 기존부터 있던 차이: 앱 코드에 `lock_timeout` 설정이 없다(`backend.md` 5절). 별도 이슈를 권한다.
+- **다음 시작점**: `server/app/services/auth.py` `verify_otp`, `server/tests/unit/test_auth_lock_order.py`
+
 ## 2026-11-19 — #45 QA 통과, PR (PM)
 
 - **한 일**: `/feature` 전 과정. 계약 fd9b421(대표 승인 — 동작 변경), 명확화 7bec7ff → 인수 테스트(test-designer, f8c8b08..2a00cf7) → 설계 메모 → 구현(backend-dev, ee70514..25bf438) → QA 1차 통과(pytest 2787, 동시성 3회 반복 흔들림 없음, 수동 뮤턴트 11/11, mutmut 생존은 모두 동등).
