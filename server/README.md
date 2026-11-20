@@ -178,7 +178,13 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 ```
 
 비루트 사용자로 `uvicorn app.main:app --port ${PORT:-8080}`을 실행한다. 이미지 시작 시
-마이그레이션은 돌리지 않는다.
+마이그레이션은 돌리지 않는다(운영은 Cloud Run Job, [`docs/ops/deploy.md`](../docs/ops/deploy.md)).
+`HEALTHCHECK`는 `/health`를 본다. CI `image` job이 빌드·비루트·`/health`를 확인한다.
+
+## 공개일 부하 테스트
+
+`loadtest/`: 로컬 DB에 시즌 하나와 참여자 200명을 넣고, 공개 시각에 모두가 같은 시즌을 동시에 연다.
+방법과 결과는 [`docs/ops/loadtest.md`](../docs/ops/loadtest.md).
 
 ## 규칙 (요약)
 

@@ -1,0 +1,236 @@
+# 배포 절차서: API 서버 → Cloud Run(서울)
+
+> 독자: 대표와 에이전트. 상태: 초안 (이슈 #53, 2026-11-20). 아직 아무 GCP 자원도 만들지 않았다.
+
+근거: ADR 0004(호스팅), ADR 0006(번호 암호화 키셋), `docs/engineering/backend.md` 6·9절.
+모든 자원은 `asia-northeast3`(서울)에 둔다. 아래 이름(`retrospect-…`)은 예시다. 바꾸면 GitHub Variables도 같이 바꾼다.
+
+## 누가 무엇을
+
+| 단계 | 대표 | 에이전트 |
+|---|---|---|
+| 1. 프로젝트·결제·예산 알림 | 한다 | — |
+| 2. Artifact Registry | 한다 | — |
+| 3. Cloud SQL | 한다 | 플래그 값 제공(아래) |
+| 4. KMS 키와 운영 키셋 | 한다(키셋 원문을 에이전트에게 주지 않는다) | 스크립트 제공(아래) |
+| 5. Secret Manager | 한다 | — |
+| 6. 서비스 계정과 권한 | 한다 | — |
+| 7. 마이그레이션 Job | 처음 한 번 만든다 | 뒤로는 배포 워크플로가 이미지만 바꾼다 |
+| 8. Cloud Run 서비스 | 처음 한 번 만든다 | 뒤로는 배포 워크플로가 배포한다 |
+| 9. GitHub Variables·환경 | 한다 | — |
+| 10. 첫 배포와 확인 | 릴리즈 PR 머지 | 확인 명령 실행, 결과 보고 |
+
+에이전트는 GCP 자원을 만들지 않는다. 비용이 드는 설정은 대표가 한다(`AGENTS.md`).
+
+## 이미 레포에 있는 것
+
+- `server/Dockerfile`: uv로 잠금 파일대로 설치, 비루트(uid 10001), `PORT` 사용, 시작 때 마이그레이션 안 함, `HEALTHCHECK`(로컬·CI용).
+- CI `image` job: hadolint → `docker build` → 비루트 확인 → `/health` 200 → `HEALTHCHECK` healthy → `tink.integration.gcpkms` import.
+- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포. `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
+- KMS 경로 코드(`app/security/keys.py`)와 `tink[gcpkms]` 의존성. Cloud Run에서는 서비스 계정의 기본 자격 증명으로 KMS에 접속한다.
+
+## 1. 프로젝트 준비 (대표)
+
+1. GCP 프로젝트를 만든다(예: `retrospect-prod`).
+2. 결제 계정을 연결한다.
+3. 예산 알림을 만든다(예: 월 3만 원, 50%·90%·100%).
+4. API를 켠다:
+   ```bash
+   gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com \
+     cloudkms.googleapis.com artifactregistry.googleapis.com iamcredentials.googleapis.com sts.googleapis.com
+   ```
+
+## 2. Artifact Registry (대표)
+
+```bash
+gcloud artifacts repositories create retrospect --repository-format=docker --location=asia-northeast3
+```
+
+- 선택: 정리 정책으로 최근 이미지 10개만 남긴다.
+
+## 3. Cloud SQL (대표)
+
+1. 인스턴스를 만든다. PostgreSQL 16, 서울, 단일 영역, SSD 10GB, 자동 백업 켜기, 시점 복구(PITR) 켜기.
+   - 사양은 "연결 풀 계산"의 표에서 고른다. 공개일 전에는 `db-g1-small` 이상으로 둔다.
+2. 플래그를 넣는다(로그에 답 본문·파라미터가 남지 않게, `backend.md` 9절):
+   - `log_error_verbosity=terse`
+   - `log_parameter_max_length=0`
+   - `log_parameter_max_length_on_error=0`
+   - `log_min_error_statement=panic` (오류 로그에 SQL 문장을 남기지 않는다)
+   - 가정: 네 플래그 모두 Cloud SQL 지원 플래그 목록에 있다. 없는 플래그가 있으면 넣지 말고 에이전트에게 알린다.
+3. DB `retrospect`와 사용자 `retrospect`를 만든다. 비밀번호는 32자 이상 무작위로 만든다.
+4. 연결 이름(`PROJECT:asia-northeast3:INSTANCE`)을 적어 둔다. 공개 IP 승인 네트워크는 비워 둔다(Cloud Run은 Cloud SQL 연결로 붙는다).
+
+## 4. KMS 키와 운영 키셋 (대표)
+
+1. 키링과 키를 만든다(대칭 암호화, 소프트웨어 보호, 교체 주기 1년):
+   ```bash
+   gcloud kms keyrings create retrospect --location=asia-northeast3
+   gcloud kms keys create phone-keysets --keyring=retrospect --location=asia-northeast3 \
+     --purpose=encryption --rotation-period=365d --next-rotation-time=$(date -u -d '+365 days' +%Y-%m-%dT%H:%M:%SZ)
+   ```
+2. `KMS_KEK_URI`는 `gcp-kms://projects/<PROJECT>/locations/asia-northeast3/keyRings/retrospect/cryptoKeys/phone-keysets`다.
+3. 운영 키셋을 만든다. 레포의 `server/`에서(키에 `cloudkms.cryptoKeyEncrypter` 권한이 있는 계정으로 `gcloud auth application-default login` 뒤) 아래를 실행한다. 평문 키셋은 메모리에만 있고 출력은 KMS로 암호화된 키셋이다.
+   ```bash
+   KMS_KEK_URI=gcp-kms://... uv run python - > /tmp/keysets.json <<'EOF'
+   import json, os
+   import tink
+   from tink import aead, mac
+   from tink.integration import gcpkms
+   from app.security.keys import AEAD_KEYSET_AAD, MAC_KEYSET_AAD
+   aead.register(); mac.register()
+   uri = os.environ["KMS_KEK_URI"]
+   kek = gcpkms.GcpKmsClient(uri, None).get_aead(uri)
+   a = tink.new_keyset_handle(aead.aead_key_templates.AES256_GCM)
+   m = tink.new_keyset_handle(mac.mac_key_templates.HMAC_SHA256_256BITTAG)
+   print(json.dumps({
+       "phone_aead_keyset": tink.json_proto_keyset_format.serialize_encrypted(a, kek, AEAD_KEYSET_AAD),
+       "phone_mac_keyset": tink.json_proto_keyset_format.serialize_encrypted(m, kek, MAC_KEYSET_AAD),
+   }))
+   EOF
+   ```
+   - 2026-11-20 에이전트가 같은 코드를 로컬 Tink KEK로 확인했다: `load_phone_crypto`가 읽고, 번호 암호화·복호화가 맞고, 두 키셋을 바꿔 넣으면 `ValueError`다.
+   - 다음 단계에서 Secret Manager에 넣은 뒤 `/tmp/keysets.json`을 지운다. 키셋은 저장소·채팅·이슈에 붙이지 않는다.
+4. 키셋을 한 번 만든 뒤 다시 만들지 않는다. 다시 만들면 이미 저장된 번호를 읽을 수 없다. 키 교체는 ADR 0006 "키 교체"를 따른다.
+
+## 5. Secret Manager (대표)
+
+| 비밀 | 값 |
+|---|---|
+| `database-url` | `postgresql+asyncpg://retrospect:<비밀번호>@/retrospect?host=/cloudsql/<연결 이름>` |
+| `phone-aead-keyset` | 4단계 출력의 `phone_aead_keyset` |
+| `phone-mac-keyset` | 4단계 출력의 `phone_mac_keyset` |
+
+- `database-url`의 유닉스 소켓 형식(`?host=/cloudsql/...`)은 2026-11-20 로컬 asyncpg로 확인했다(소켓 디렉터리를 `host`로 넘김).
+- `KMS_KEK_URI`는 비밀이 아니다. 서비스의 일반 환경 변수로 넣는다.
+
+## 6. 서비스 계정과 권한 (대표)
+
+1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 세 비밀에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
+2. 배포용 `retrospect-deploy@`: `roles/run.developer`, Artifact Registry 저장소에 `roles/artifactregistry.writer`, 실행용 계정에 `roles/iam.serviceAccountUser`.
+3. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다. 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
+4. 키 파일(JSON)은 만들지 않는다.
+
+## 7. 마이그레이션 Job (대표, 처음 한 번)
+
+처음에는 이미지가 없으므로, 배포 워크플로를 한 번 수동 실행해 이미지를 올린 뒤 만든다(10단계 순서 참고). 또는 로컬에서 같은 Dockerfile로 빌드해 올린다.
+
+```bash
+gcloud run jobs create retrospect-migrate --region=asia-northeast3 --image=<IMAGE> \
+  --command=alembic --args=upgrade,head \
+  --service-account=retrospect-run@<PROJECT>.iam.gserviceaccount.com \
+  --set-cloudsql-instances=<연결 이름> \
+  --set-secrets=DATABASE_URL=database-url:latest \
+  --max-retries=0 --task-timeout=600s
+```
+
+- 마이그레이션은 `DATABASE_URL`만 쓴다(`migrations/env.py`).
+- 재시도는 0이다. 실패하면 사람이 원인을 본다.
+
+## 8. Cloud Run 서비스 (대표, 처음 한 번)
+
+```bash
+gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
+  --service-account=retrospect-run@<PROJECT>.iam.gserviceaccount.com \
+  --add-cloudsql-instances=<연결 이름> \
+  --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest \
+  --set-env-vars=KMS_KEK_URI=gcp-kms://... \
+  --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=<표의 값> \
+  --cpu-boost --allow-unauthenticated \
+  --startup-probe=httpGet.path=/health,initialDelaySeconds=0,periodSeconds=2,failureThreshold=15 \
+  --liveness-probe=httpGet.path=/health,periodSeconds=30
+```
+
+- 가정: `--startup-probe`, `--liveness-probe` 플래그는 설치한 gcloud 버전에 있다. 없으면 `gcloud beta run deploy`를 쓰거나 콘솔의 "상태 확인"에서 같은 값을 넣는다.
+- `--concurrency=40`은 시작값이다. 운영 부하 테스트(`loadtest.md` 후속 4) 뒤 다시 정한다.
+- Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
+- 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
+- 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
+
+## 연결 풀 계산
+
+조건: 최대 인스턴스 수 x 인스턴스당 최대 연결 + 마이그레이션 Job 1 + 예비 3 < Cloud SQL `max_connections`.
+
+- 인스턴스당 최대 연결은 지금 15다. 서버가 SQLAlchemy 기본값(`pool_size` 5 + `max_overflow` 10)을 쓰고, 아직 설정으로 바꿀 수 없다(`backend.md` 9절, 후속).
+- 예비 3은 Cloud SQL 관리 연결과 사람이 `psql`로 붙는 연결이다(가정).
+
+| Cloud SQL 사양 | 기본 `max_connections` | 최대 인스턴스(풀 15일 때) | 계산 |
+|---|---|---|---|
+| `db-f1-micro` (공유 코어, 0.6GB) | 25 | **1** | 1 x 15 + 1 + 3 = 19 < 25. 2대면 34 |
+| `db-g1-small` (공유 코어, 1.7GB) | 50 | **3** | 3 x 15 + 1 + 3 = 49 < 50 |
+
+- 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
+- 공개일 부하 테스트(`loadtest.md`)에서 프로세스 하나로는 200명 동시 열기의 p50이 5.6초였다. 공개일 전에는 `db-g1-small` + 최대 인스턴스 3을 둔다. 풀 크기를 설정으로 뺀 뒤(후속) 인스턴스당 연결을 줄이고 인스턴스를 늘린다.
+- `max_connections` 플래그를 직접 바꾸지 않는다. 바꾸면 사양을 올려도 값이 따라 오르지 않는다.
+
+## 9. GitHub Variables와 환경 (대표)
+
+1. 저장소 Settings → Environments에서 `production`을 만든다. 필수 리뷰어에 대표를 넣는다(배포 전 승인).
+2. 저장소 Variables에 넣는다(비밀이 아니므로 Secrets가 아니라 Variables):
+
+| 이름 | 값 |
+|---|---|
+| `GCP_PROJECT_ID` | 프로젝트 id |
+| `GCP_REGION` | `asia-northeast3` |
+| `GCP_WIF_PROVIDER` | `projects/<번호>/locations/global/workloadIdentityPools/<풀>/providers/<공급자>` |
+| `GCP_DEPLOY_SA` | `retrospect-deploy@<PROJECT>.iam.gserviceaccount.com` |
+| `GCP_AR_REPO` | `retrospect` |
+| `CLOUD_RUN_SERVICE` | `retrospect-api` |
+| `CLOUD_RUN_MIGRATE_JOB` | `retrospect-migrate` |
+
+- `GCP_PROJECT_ID`를 넣는 순간 워크플로가 켜진다. 다른 변수가 하나라도 비어 있으면 워크플로가 "변수 확인" 단계에서 실패하고 아무것도 바꾸지 않는다.
+
+## 10. 첫 배포와 확인
+
+처음에는 Job과 서비스가 없어서 워크플로의 마이그레이션 단계가 실패한다. 그래서 처음 한 번은 이 순서로 한다.
+
+1. (대표) 로컬에서 이미지를 빌드해 Artifact Registry에 올린다: `docker build -t <IMAGE> server && docker push <IMAGE>`.
+2. (대표) 7단계로 Job을 만든다. `gcloud run jobs execute retrospect-migrate --region=asia-northeast3 --wait`로 마이그레이션을 올린다.
+3. (대표) 8단계로 서비스를 만든다.
+4. (에이전트) 확인한다:
+   ```bash
+   curl -fsS https://<서비스 주소>/health        # {"status":"ok"}
+   curl -fsS https://<서비스 주소>/health/db     # {"database":"ok"}
+   curl -s -o /dev/null -w '%{http_code}\n' https://<서비스 주소>/auth/me   # 401 (503이면 키셋·KMS 설정 문제)
+   ```
+5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포를 한다.
+
+`/auth/me`가 503이면 서버 로그에서 `phone crypto is not ready (<예외 종류>)`를 찾는다. 로그에는 예외 종류만 있다.
+
+## 되돌리기
+
+- 앱: 이전 리비전으로 트래픽을 옮긴다.
+  ```bash
+  gcloud run revisions list --service=retrospect-api --region=asia-northeast3
+  gcloud run services update-traffic retrospect-api --region=asia-northeast3 --to-revisions=<이전 리비전>=100
+  ```
+- 마이그레이션: 운영에서 `downgrade`를 쓰지 않는다. 앞으로 고치는 마이그레이션을 새로 만든다(`backend.md` 6절). 그래서 새 마이그레이션은 이전 리비전의 코드와도 동작해야 한다(열 추가 먼저, 삭제는 다음 릴리즈).
+- 데이터: Cloud SQL 시점 복구로 새 인스턴스에 복원한 뒤 확인하고 바꾼다. 데이터 삭제·복구는 대표 승인 사항이다.
+- 배포 워크플로 자체를 끄려면 `GCP_PROJECT_ID` 변수를 지운다.
+
+## 예상 월 비용 (2026-11 가격, USD, 트래픽 적음)
+
+| 항목 | 예상 | 근거 |
+|---|---|---|
+| Cloud SQL `db-f1-micro` 서울 | 약 $10 + 저장소·백업 $2–4 | 인스턴스 시간 요금, SSD 10GB |
+| Cloud SQL `db-g1-small` 서울 (공개일 전 권장) | f1-micro의 2–3배로 가정 | 가격 계산기로 확인한다 |
+| Cloud Run | $0 근처 | 요청 기반 과금, 월 무료 한도(요청 200만, vCPU 180,000초) 안 |
+| Secret Manager | $0 근처 | 비밀 버전 6개 무료, 3개 사용 |
+| Cloud KMS | 약 $0.06 + 사용량 | 키 버전 1개. 시작 때 한 번 푼다 |
+| Artifact Registry | $0–1 (가정) | 이미지 정리 정책으로 10개만 |
+| **합계** | **약 $12–15 (f1-micro), g1-small이면 더 높음** | |
+
+- 문자 발송(솔라피) 비용은 따로다(ADR 0005).
+- 새 결제 계정의 무료 크레딧이 있으면 그 안에서 시작할 수 있다.
+
+## 출시 전에 아직 남은 것 (이 절차서 밖)
+
+`backend.md` 9절의 점검 목록 중 서버 코드 변경이 필요한 것. 각각 이슈로 진행한다.
+
+1. 문자 발송기: 지금 기본 앱은 `ConsoleSender`라 운영에서 인증번호 문자가 가지 않는다. 솔라피 발송기와 설정(대표 승인)이 필요하다. 이것 없이는 로그인할 수 없다.
+2. DB 풀 크기를 설정 값으로 뺀다.
+3. 요청 크기 상한, IP별 제한, 요청 ID.
+4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
+5. 웹 도메인이 정해지면 CORS.
+6. 시즌의 답 보기 응답 크기(`loadtest.md` "후속").
+7. 자동 백업 복구 연습 한 번(대표).

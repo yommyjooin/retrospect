@@ -74,7 +74,7 @@ jobs:
           if [ -f server/Dockerfile ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "server/Dockerfile 없음: 건너뜁니다"; fi
       - name: hadolint
         if: steps.detect.outputs.present == 'true'
-        uses: hadolint/hadolint-action@v3.1.0
+        uses: hadolint/hadolint-action@v3.5.0
         with:
           dockerfile: server/Dockerfile
       - name: docker build
