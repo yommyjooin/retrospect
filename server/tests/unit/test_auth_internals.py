@@ -239,6 +239,6 @@ def test_sms_failure_is_503_without_leaking_the_number_or_text(
 
 def test_naive_clock_is_503(unit_app_env: None, sm: SM) -> None:
     naive = datetime(2031, 1, 1)  # noqa: DTZ001 - 계약 위반 시계를 흉내 낸다
-    with TestClient(create_app(clock=lambda: naive)) as client:
+    with TestClient(create_app(sms_sender=_FailingSender(), clock=lambda: naive)) as client:
         r = client.post("/auth/otp/request", json={"phone": "010-2345-6789"})
     assert r.status_code == 503

@@ -5,6 +5,16 @@
 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고 접속은 요청 시점에 시도한다.
 둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는
 모두 503이고 `/health`는 200이다. 잠금 대기·문장·빈 연결 대기 시간 초과도 DB 오류라 503이다.
+
+문자 발송기(#47): `sms_sender`를 주면 그것을 쓴다. 주지 않으면 lifespan에서(시작할 때마다)
+`SMS_SENDER`를 한 번 읽는다. `console`(앞뒤 ASCII 공백류 제거, ASCII 대소문자 무시)이면
+`ConsoleSender()`, 그 밖이면 발송기 없음이다. 그때 `POST /auth/otp/request`와
+`POST /me/delete/otp`는 503이다.
+
+전역 오류 처리(#47): 잡히지 않은 예외는 `_CatchAll`이 `503 {"error": "unavailable"}`으로 바꾸고
+`log_failure`로 한 줄 남긴다. 예외를 ASGI 서버로 다시 올리지 않는다. Starlette의
+`exception_handler(Exception)`는 `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올리므로 쓰지 않는다.
+
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
 
@@ -16,18 +26,21 @@ import os
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from typing import Final
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.account_delete import AccountDeleteDeps
 from app.api.account_delete import router as account_delete_router
 from app.api.answers import AnswerDeps, answers_router, invite_answers_router, me_router
 from app.api.auth import AuthDeps
 from app.api.auth import router as auth_router
+from app.api.common import log_failure, unavailable
 from app.api.seasons import SeasonDeps, invites_router, seasons_router
 from app.config import DatabaseSettings, Settings
 from app.db.session import create_engine, create_sessionmaker
@@ -38,6 +51,10 @@ from app.sms import ConsoleSender, SmsSender
 logger = logging.getLogger(__name__)
 
 DB_CHECK_TIMEOUT_SECONDS = 5.0
+
+# `SMS_SENDER` 앞뒤에서 지우는 글자(server-foundation).
+# 기본 `str.strip()`은 U+00A0 등도 지우므로 쓰지 않는다.
+_SMS_SENDER_BLANKS: Final = " \t\n\r"
 
 
 def _utc_now() -> datetime:
@@ -86,13 +103,58 @@ def _phone_crypto_from_env() -> PhoneCrypto | None:
     return None
 
 
+def _sms_sender_from_env() -> SmsSender | None:
+    """`SMS_SENDER`로 기본 발송기를 고른다. 모르는 값이면 None(발송기 없음). 값은 남기지 않는다."""
+    value = os.environ.get("SMS_SENDER", "").strip(_SMS_SENDER_BLANKS)
+    # ASCII만 비교한다. casefold()는 U+017F를 s로 바꾼다. 전각 글자는 ASCII가 아니라 모르는 값.
+    if value.isascii() and value.lower() == "console":
+        return ConsoleSender()
+    logger.warning("SMS_SENDER is missing or unknown; SMS endpoints are unavailable")
+    return None
+
+
+class _CatchAll:
+    """잡히지 않은 예외를 `503 {"error": "unavailable"}`으로 바꾸는 순수 ASGI 미들웨어.
+
+    `ServerErrorMiddleware` 안쪽, `ExceptionMiddleware` 바깥에 놓인다(`add_middleware`). 그래서
+    404·405·HTTPException·검증 오류는 안쪽에서 처리되고, 그 밖의 예외만 여기로 온다.
+    예외는 다시 올리지 않는다(ASGI 서버가 트레이스백을 남기지 않게).
+    응답이 이미 시작됐으면 503을 보낼 수 없으므로 기록만 한다.
+    `BaseException`(취소 등)과 http가 아닌 scope(lifespan, websocket)는 건드리지 않는다.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        started = False
+
+        async def watch(message: Message) -> None:
+            nonlocal started
+            if message["type"] == "http.response.start":
+                started = True
+            await send(message)
+
+        failure: Exception
+        try:
+            await self.app(scope, receive, watch)
+            return
+        except Exception as exc:  # 어떤 예외든 같은 503. 종류 이름만 남긴다
+            failure = exc
+        log_failure("unhandled", failure)
+        if not started:
+            await unavailable()(scope, receive, send)
+
+
 def create_app(
     *,
     sms_sender: SmsSender | None = None,
     clock: Callable[[], datetime] | None = None,
     invite_code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
-    sender: SmsSender = sms_sender if sms_sender is not None else ConsoleSender()
     now: Callable[[], datetime] = clock if clock is not None else _utc_now
     new_code: Callable[[], str] = (
         invite_code_factory if invite_code_factory is not None else generate_invite_code
@@ -102,6 +164,8 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = _engine_from_env()
         crypto = _phone_crypto_from_env()
+        # 주입한 발송기가 있으면 환경 변수를 보지 않는다. 없으면 시작할 때마다 새로 읽는다.
+        sender = sms_sender if sms_sender is not None else _sms_sender_from_env()
         app.state.engine = engine
         app.state.auth = None
         app.state.seasons = None
@@ -125,6 +189,7 @@ def create_app(
                 await engine.dispose()
 
     app = FastAPI(title="Retrospect API", lifespan=lifespan)
+    app.add_middleware(_CatchAll)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
@@ -134,13 +199,15 @@ def create_app(
     async def health_db(request: Request) -> JSONResponse:
         engine: AsyncEngine | None = getattr(request.app.state, "engine", None)
         if engine is not None:
+            failure: Exception
             try:
                 async with asyncio.timeout(DB_CHECK_TIMEOUT_SECONDS), engine.connect() as conn:
                     await conn.execute(text("SELECT 1"))
-            except Exception as exc:  # 어떤 실패든 같은 503
-                logger.warning("database health check failed (%s)", type(exc).__name__)
+            except Exception as exc:  # 어떤 실패든 같은 503. 등급은 예외 종류로(log_failure)
+                failure = exc
             else:
                 return JSONResponse({"database": "ok"})
+            log_failure("database health check", failure)
         return JSONResponse({"database": "unavailable"}, status_code=503)
 
     app.include_router(auth_router)
