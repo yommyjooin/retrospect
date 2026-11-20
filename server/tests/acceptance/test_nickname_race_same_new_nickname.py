@@ -15,7 +15,8 @@
 3. `second`의 요청이 끝나지 않았고 `second`의 DB 백엔드가 `first`의 백엔드 때문에 기다리는 것을
    확인한 뒤 잠금을 놓는다.
 
-`first`는 이미 행을 바꿨으므로 `200`, `second`는 커밋된 `first`의 키와 겹치므로 `409 nickname_taken`.
+`first`는 이미 행을 바꿨으므로 `200`, `second`는 커밋된 `first`의 키와 겹치므로
+`409 nickname_taken`.
 `503`은 없다. 대기 확인에는 상한 시간이 있고, 넘으면 무엇을 기다렸는지 적고 실패한다.
 
 구현 내부를 가정하지 않는다. DB 이름은 `docs/architecture/overview.md`의 `users`(`id`, `nickname`,
@@ -25,6 +26,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -86,7 +88,10 @@ async def _wait_for[T](
     probe: Callable[[], Awaitable[T | None]],
     fail_if: Callable[[], str | None] = lambda: None,
 ) -> T:
-    """`probe()`가 None이 아닌 값을 돌려줄 때까지 기다린다. 상한을 넘거나 `fail_if()`가 이유를 주면 실패."""
+    """`probe()`가 None이 아닌 값을 돌려줄 때까지 기다린다.
+
+    상한(`WAIT_LIMIT`)을 넘거나 `fail_if()`가 이유를 돌려주면 실패한다.
+    """
     deadline = time.monotonic() + WAIT_LIMIT
     while True:
         found = await probe()
@@ -158,7 +163,7 @@ def _response_or_none(f: Future[httpx.Response]) -> str | None:
         return None
     try:
         r = f.result()
-    except Exception as e:  # noqa: BLE001 - 실패 메시지로 그대로 보여 준다
+    except Exception as e:  # 실패 메시지로 그대로 보여 준다
         return f"요청이 예외로 끝났다: {e!r}"
     return f"요청이 이미 응답했다: {r.status_code} {r.text}"
 
@@ -166,10 +171,10 @@ def _response_or_none(f: Future[httpx.Response]) -> str | None:
 @pytest.mark.parametrize("held", ["A", "B"])
 @pytest.mark.parametrize(
     ("first_value", "second_value"),
-    [("같은새이름", "같은새이름"), ("Gini", "ＧＩＮＩ")],
+    [("같은새이름", "같은새이름"), ("Gini", "\uff27\uff29\uff2e\uff29")],  # 둘째는 전각 GINI
     ids=["same-value", "same-key-other-spelling"],
 )
-async def test_a_second_account_requesting_the_new_nickname_while_the_first_is_uncommitted_gets_409(
+async def test_another_account_asking_for_the_same_key_while_the_first_is_uncommitted_gets_409(
     answer_app_factory: AnswerAppFactory,
     auth_db: Any,
     held: str,
@@ -225,7 +230,8 @@ async def test_a_second_account_requesting_the_new_nickname_while_the_first_is_u
         )
         assert len(blocked) == 1, f"first 때문에 기다리는 백엔드는 second 하나뿐: {blocked}"
         assert blocked[0][1] == "Lock", blocked
-        # 겹침 증거: 잠금을 놓기 전에는 두 요청 모두 끝나지 않았고 first는 여전히 테스트 잠금을 기다린다.
+        # 겹침 증거: 잠금을 놓기 전에는 두 요청 모두 끝나지 않았고,
+        # first는 여전히 테스트 잠금을 기다린다.
         assert not second_f.done(), _response_or_none(second_f)
         assert not first_f.done(), _response_or_none(first_f)
         assert await _backend_waiting_on_test_lock(auth_db, holder_pid) == first_pid
@@ -243,10 +249,9 @@ async def test_a_second_account_requesting_the_new_nickname_while_the_first_is_u
         await holder.close()
         for f in (first_f, second_f):
             if f is not None:
-                try:
+                # 정리 단계. 원래 실패를 가리지 않는다.
+                with contextlib.suppress(Exception):
                     f.result(timeout=60)
-                except Exception:  # noqa: BLE001, S110 - 정리 단계. 원래 실패를 가리지 않는다
-                    pass
         pool.shutdown(wait=True)
         await _drop_hold_trigger(auth_db)
 
