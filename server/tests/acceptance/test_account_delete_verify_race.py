@@ -146,7 +146,9 @@ def failure_count(api: DeleteApi, phone: str, where: str) -> int:
     return 0
 
 
-def setup_account(api: DeleteApi, host: Person, target: dict[str, Any], kind: str, rnd: int):
+def setup_account(
+    api: DeleteApi, host: Person, target: dict[str, Any], kind: str, rnd: int
+) -> Person:
     """새 번호의 계정을 만든다.
 
     `with-seasons-and-answers`면 지울 시즌·남길 시즌·남의 시즌의 답을 단다.
