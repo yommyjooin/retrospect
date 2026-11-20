@@ -60,7 +60,7 @@ known-first-party = ["app", "tests"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["app", "tests"]
+files = ["app", "tests", "loadtest"]
 plugins = ["pydantic.mypy"]
 # tests/ 는 __init__.py 없는 네임스페이스 패키지다. 경로 기준으로 모듈 이름을 정한다
 # (tests/acceptance/support.py -> tests.acceptance.support).

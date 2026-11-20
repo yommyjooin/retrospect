@@ -22,11 +22,13 @@
 
 에이전트는 GCP 자원을 만들지 않는다. 비용이 드는 설정은 대표가 한다(`AGENTS.md`).
 
+대표는 아래 명령을 Cloud Shell에서 실행한다. Cloud Shell에는 gcloud, docker, GNU `date`가 있고 기계가 amd64다. macOS 터미널에서는 `date -d`와 `docker build`(arm64 이미지)가 다르게 동작한다.
+
 ## 이미 레포에 있는 것
 
 - `server/Dockerfile`: uv로 잠금 파일대로 설치, 비루트(uid 10001), `PORT` 사용, 시작 때 마이그레이션 안 함, `HEALTHCHECK`(로컬·CI용).
 - CI `image` job: hadolint → `docker build` → 비루트 확인 → `/health` 200 → `HEALTHCHECK` healthy → `tink.integration.gcpkms` import.
-- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포. `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
+- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로. `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
 - KMS 경로 코드(`app/security/keys.py`)와 `tink[gcpkms]` 의존성. Cloud Run에서는 서비스 계정의 기본 자격 증명으로 KMS에 접속한다.
 
 ## 1. 프로젝트 준비 (대표)
@@ -58,7 +60,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
    - `log_parameter_max_length_on_error=0`
    - `log_min_error_statement=panic` (오류 로그에 SQL 문장을 남기지 않는다)
    - 가정: 네 플래그 모두 Cloud SQL 지원 플래그 목록에 있다. 없는 플래그가 있으면 넣지 말고 에이전트에게 알린다.
-3. DB `retrospect`와 사용자 `retrospect`를 만든다. 비밀번호는 32자 이상 무작위로 만든다.
+3. DB `retrospect`와 사용자 `retrospect`를 만든다. 비밀번호는 32자 이상 무작위 영숫자로 만든다. `@ / # : ? %`가 들어가면 5단계의 `database-url`이 깨진다. 예: `openssl rand -hex 24`.
 4. 연결 이름(`PROJECT:asia-northeast3:INSTANCE`)을 적어 둔다. 공개 IP 승인 네트워크는 비워 둔다(Cloud Run은 Cloud SQL 연결로 붙는다).
 
 ## 4. KMS 키와 운영 키셋 (대표)
@@ -113,7 +115,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 
 ## 7. 마이그레이션 Job (대표, 처음 한 번)
 
-처음에는 이미지가 없으므로, 배포 워크플로를 한 번 수동 실행해 이미지를 올린 뒤 만든다(10단계 순서 참고). 또는 로컬에서 같은 Dockerfile로 빌드해 올린다.
+처음에는 이미지가 없다. 10단계 1번으로 이미지를 먼저 올린 뒤 이 Job을 만든다.
 
 ```bash
 gcloud run jobs create retrospect-migrate --region=asia-northeast3 --image=<IMAGE> \
@@ -149,18 +151,24 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 ## 연결 풀 계산
 
-조건: 최대 인스턴스 수 x 인스턴스당 최대 연결 + 마이그레이션 Job 1 + 예비 3 < Cloud SQL `max_connections`.
+조건: N x 15 + N x 5 + 1 + 3 + 3 < Cloud SQL `max_connections`.
 
-- 인스턴스당 최대 연결은 지금 15다. 서버가 SQLAlchemy 기본값(`pool_size` 5 + `max_overflow` 10)을 쓰고, 아직 설정으로 바꿀 수 없다(`backend.md` 9절, 후속).
-- 예비 3은 Cloud SQL 관리 연결과 사람이 `psql`로 붙는 연결이다(가정).
+- N: 최대 인스턴스 수(`--max-instances`).
+- 15: 인스턴스당 최대 연결. 서버는 SQLAlchemy 기본값(`pool_size` 5 + `max_overflow` 10)을 쓴다. 이 값은 아직 설정으로 바꿀 수 없다(`backend.md` 9절, 후속).
+- N x 5: 배포 중 겹침. 새 리비전이 뜨는 동안 옛 리비전 인스턴스가 유휴 연결(`pool_size` 5)을 들고 남는다. `--max-instances`는 리비전마다 따로 센다.
+- 1: 마이그레이션 Job.
+- 3: Cloud SQL 관리 연결과 사람이 `psql`로 붙는 연결(가정).
+- 3: PostgreSQL `superuser_reserved_connections`(기본 3). 일반 사용자 `retrospect`는 이 자리를 쓰지 못한다(가정: Cloud SQL도 기본값).
 
-| Cloud SQL 사양 | 기본 `max_connections` | 최대 인스턴스(풀 15일 때) | 계산 |
+| Cloud SQL 사양 | 기본 `max_connections` | 최대 인스턴스 N | 계산 |
 |---|---|---|---|
-| `db-f1-micro` (공유 코어, 0.6GB) | 25 | **1** | 1 x 15 + 1 + 3 = 19 < 25. 2대면 34 |
-| `db-g1-small` (공유 코어, 1.7GB) | 50 | **3** | 3 x 15 + 1 + 3 = 49 < 50 |
+| `db-f1-micro` (공유 코어, 0.6GB) | 25 | **1** (배포 중 겹침은 못 버팀) | 겹침 없이 15 + 7 = 22 < 25. 겹침을 넣으면 27 > 25 |
+| `db-g1-small` (공유 코어, 1.7GB) | 50 | **2** | 2 x 15 + 2 x 5 + 7 = 47 < 50 |
 
+- `db-f1-micro`에서는 요청이 몰릴 때 배포하지 않는다. 배포 중 연결이 모자라면 새 요청이 `503 unavailable`을 받는다.
 - 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
-- 공개일 부하 테스트(`loadtest.md`)에서 프로세스 하나로는 200명 동시 열기의 p50이 5.6초였다. 공개일 전에는 `db-g1-small` + 최대 인스턴스 3을 둔다. 풀 크기를 설정으로 뺀 뒤(후속) 인스턴스당 연결을 줄이고 인스턴스를 늘린다.
+- 공개일 부하 테스트(`loadtest.md`)에서 프로세스 하나로는 200명 동시 열기의 p50이 5.6초였다. 공개일 전에는 `db-g1-small` + 최대 인스턴스 2를 둔다. 풀 크기를 설정으로 뺀 뒤(후속) 인스턴스당 연결을 줄이고 인스턴스를 늘린다.
+- 공개일 당일에는 배포하지 않는다.
 - `max_connections` 플래그를 직접 바꾸지 않는다. 바꾸면 사양을 올려도 값이 따라 오르지 않는다.
 
 ## 9. GitHub Variables와 환경 (대표)
@@ -184,7 +192,13 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 처음에는 Job과 서비스가 없어서 워크플로의 마이그레이션 단계가 실패한다. 그래서 처음 한 번은 이 순서로 한다.
 
-1. (대표) 로컬에서 이미지를 빌드해 Artifact Registry에 올린다: `docker build -t <IMAGE> server && docker push <IMAGE>`.
+1. (대표) Cloud Shell에서 이미지를 빌드해 Artifact Registry에 올린다. `<IMAGE>`는 `asia-northeast3-docker.pkg.dev/<PROJECT>/retrospect/server:first`다.
+   ```bash
+   git clone https://github.com/yommyjooin/retrospect && cd retrospect
+   gcloud auth configure-docker asia-northeast3-docker.pkg.dev --quiet
+   docker build --platform linux/amd64 -t <IMAGE> server
+   docker push <IMAGE>
+   ```
 2. (대표) 7단계로 Job을 만든다. `gcloud run jobs execute retrospect-migrate --region=asia-northeast3 --wait`로 마이그레이션을 올린다.
 3. (대표) 8단계로 서비스를 만든다.
 4. (에이전트) 확인한다:
@@ -205,6 +219,11 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   gcloud run services update-traffic retrospect-api --region=asia-northeast3 --to-revisions=<이전 리비전>=100
   ```
 - 마이그레이션: 운영에서 `downgrade`를 쓰지 않는다. 앞으로 고치는 마이그레이션을 새로 만든다(`backend.md` 6절). 그래서 새 마이그레이션은 이전 리비전의 코드와도 동작해야 한다(열 추가 먼저, 삭제는 다음 릴리즈).
+- 되돌린 뒤 고친 릴리즈를 내면, 배포 워크플로의 마지막 단계(`update-traffic --to-latest`)가 트래픽을 새 리비전으로 옮긴다. 손으로 되돌린 뒤 워크플로 없이 다시 배포했다면 직접 실행한다:
+  ```bash
+  gcloud run services update-traffic retrospect-api --region=asia-northeast3 --to-latest
+  ```
+  `--to-revisions`로 트래픽을 고정하면 그 뒤 배포한 리비전에 트래픽이 가지 않는다(가정: Cloud Run 문서 기준).
 - 데이터: Cloud SQL 시점 복구로 새 인스턴스에 복원한 뒤 확인하고 바꾼다. 데이터 삭제·복구는 대표 승인 사항이다.
 - 배포 워크플로 자체를 끄려면 `GCP_PROJECT_ID` 변수를 지운다.
 

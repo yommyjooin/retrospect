@@ -6,7 +6,7 @@ name: Deploy (server → Cloud Run)
 #   GCP_AR_REPO(Artifact Registry 저장소 이름), CLOUD_RUN_SERVICE, CLOUD_RUN_MIGRATE_JOB
 # 인증은 키 파일 대신 Workload Identity Federation을 쓴다.
 #
-# 순서: 이미지 빌드·푸시 → 마이그레이션 Job을 새 이미지로 실행(끝까지 기다림) → 서비스 배포.
+# 순서: 이미지 빌드·푸시 → 마이그레이션 Job을 새 이미지로 실행(끝까지 기다림) → 서비스 배포 → 트래픽 최신으로.
 # 마이그레이션이 실패하면 서비스는 바뀌지 않는다(옛 리비전이 그대로 트래픽을 받는다).
 # 그래서 마이그레이션은 "옛 코드와 새 코드가 둘 다 도는" 형태여야 한다(docs/engineering/backend.md 6절).
 
@@ -53,6 +53,7 @@ jobs:
 
       - uses: google-github-actions/auth@v3
         with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
 
@@ -78,3 +79,9 @@ jobs:
           service: ${{ vars.CLOUD_RUN_SERVICE }}
           region: ${{ vars.GCP_REGION }}
           image: ${{ env.IMAGE }}
+
+      # 되돌리기(update-traffic --to-revisions)로 트래픽이 고정돼 있어도 새 리비전으로 옮긴다.
+      - name: 트래픽을 새 리비전으로
+        run: |
+          gcloud run services update-traffic "${{ vars.CLOUD_RUN_SERVICE }}" \
+            --region "${{ vars.GCP_REGION }}" --to-latest

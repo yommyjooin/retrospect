@@ -4,6 +4,8 @@
 공개일은 지금부터 `--reveal-in`초 뒤다. 결과(초대 코드, 공개일, 토큰 목록)는 JSON 파일로 쓴다.
 
 - 운영 DB를 쓰지 않는다. 접속 주소의 호스트가 localhost·127.0.0.1·::1이 아니면 거부한다.
+  주소에 `host` 쿼리(유닉스 소켓)가 있어도 거부한다. localhost로 연 Cloud SQL Auth Proxy를 막으려고
+  `cloudsqlsuperuser` 역할이 있는 DB(Cloud SQL)도 거부한다.
 - 계정에는 번호를 넣지 않는다(번호 없는 계정). 문자 발송·키셋이 필요 없다.
 - 토큰 파일은 이 로컬 테스트에서만 쓰는 비밀값이다. 레포에 커밋하지 않는다
   (기본 경로 `loadtest/.run/`, git 무시).
@@ -24,7 +26,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import insert
+from sqlalchemy import insert, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -40,6 +42,10 @@ _QUESTIONS = (
     "요즘 나를 웃게 하는 것은?",
     "지금의 나에게 해 주고 싶은 말은?",
 )
+
+
+class _NotLocalError(Exception):
+    """Cloud SQL로 보이는 DB. 넣지 않는다."""
 
 
 def _parse() -> argparse.Namespace:
@@ -99,6 +105,11 @@ async def _seed(url: str, args: argparse.Namespace) -> dict[str, object]:
     engine = create_async_engine(url)
     try:
         async with engine.begin() as conn:
+            cloud_sql = await conn.scalar(
+                text("SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'cloudsqlsuperuser')")
+            )
+            if cloud_sql:
+                raise _NotLocalError
             await conn.execute(insert(User), users)
             await conn.execute(
                 insert(Season),
@@ -133,10 +144,15 @@ def main() -> int:
     if not url:
         print("DATABASE_URL이 필요합니다", file=sys.stderr)
         return 2
-    if make_url(url).host not in _LOCAL_HOSTS:
+    parsed = make_url(url)
+    if parsed.host not in _LOCAL_HOSTS or "host" in parsed.query:
         print("로컬 DB(localhost)에만 넣습니다. 운영·원격 DB는 거부합니다", file=sys.stderr)
         return 2
-    result = asyncio.run(_seed(url, args))
+    try:
+        result = asyncio.run(_seed(url, args))
+    except _NotLocalError:
+        print("Cloud SQL로 보이는 DB입니다(cloudsqlsuperuser 역할). 넣지 않습니다", file=sys.stderr)
+        return 2
     args.out.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     args.out.touch(mode=0o600)
     args.out.write_text(json.dumps(result), encoding="utf-8")
