@@ -7,19 +7,26 @@
 앱이 인증번호를 정수로 남기면(`extra={"otp": int(code)}`, `logger.debug("%d", int(code))`)
 앞자리 0이 사라져 `12345`로 찍히므로 문자열 검색에 걸리지 않는다. 여기 검사는 그것을 잡는다.
 
-- 구조 검사(`int_code_leaks`): 각 기록의 `args`와 표준 `LogRecord` 속성이 아닌 필드(`extra=`)
-  를 재귀로 훑어(list/tuple/set/frozenset/dict 값, dict 키 포함) `int`(bool 제외) 값이
-  `int(code)`와 같으면 누출이다. 정수끼리 비교하므로 시각 필드(`relativeCreated` 등. 표준
-  속성이라 보지도 않는다)의 숫자와 우연히 겹치지 않는다.
-- 메시지 검사(`message_code_leaks`): 포맷된 메시지(`getMessage()`) 안에 숫자 경계가 있는 정확한
-  일치로 `str(int(code))`가 있으면 누출이다(f-string으로 미리 포맷한 경우). 앞자리 0이 없는 코드는
-  문자열 검색이 이미 잡고, 짧은 숫자(4자리 이하)는 상태 코드·횟수 같은 무관한 숫자와 겹치므로,
-  `int(code)`가 정확히 5자리일 때(코드 `010000`-`099999`)만 본다. `__dict__` repr 전체가
-  아니라 메시지에만 본다.
+- 구조 검사(`int_code_leaks`): 각 기록의 `args`, 문자열이 아닌 `msg`(`logger.info(1234)`),
+  예외의 `args`(`exc_info`), 표준 `LogRecord` 속성이 아닌 필드(`extra=`)를 재귀로 훑어
+  (list/tuple/set/frozenset/dict 값, dict 키 포함) `int`(bool 제외) 값이 `int(code)`와 같으면
+  누출이다. 정수끼리 비교하므로 시각 필드(`relativeCreated` 등. 표준 속성이라 보지도 않는다)의
+  숫자와 우연히 겹치지 않는다.
+- 메시지 검사(`message_code_leaks`): 포맷된 메시지(`getMessage()`) 안에 영숫자 경계가 있는
+  정확한 일치로 `str(int(code))`가 있으면 누출이다(f-string으로 미리 포맷한 경우). 경계를 숫자가
+  아니라 영숫자로 두는 것은 hex 다이제스트·`0x...` 주소 속의 우연한 5자리를 빼기 위해서다
+  (`otp=12345`, `otp:12345`, `(12345)`는 잡고 `a69c24969dad` 속은 잡지 않는다).
+  앞자리 0이 없는 코드는 문자열 검색이 이미 잡고, 짧은 숫자(4자리 이하)는 상태 코드·횟수 같은
+  무관한 숫자와 겹치므로, `int(code)`가 정확히 5자리일 때(코드 `010000`-`099999`)만 본다.
+  `__dict__` repr 전체가 아니라 메시지에만 본다.
 
 남는 한계: 코드 `000000`-`009999`(정수로 4자리 이하)를 f-string 등으로 메시지 안에 미리 포맷해
 남기면 잡지 못한다. 그런 숫자는 무관한 숫자와 구분할 수 없다. 이 범위도 `args`/`extra=`의
 정수로 남기면 구조 검사가 잡는다.
+
+일부러 두는 오탐: 테스트 클라이언트(httpx) 로그 `args`의 응답 상태 코드 정수(200, 429 등) 때문에
+코드 `000200` 같은 몇 개 값은 우연히 걸릴 수 있다(코드당 약 6e-6). httpx 로거를 빼면 그 로거의
+다른 위치도 못 보게 되고, 상태 코드 위치만 빼려면 httpx 내부 로그 형식에 기대야 해서 두었다.
 """
 
 from __future__ import annotations
@@ -69,6 +76,10 @@ def _ints_in(value: Any, path: str, seen: set[int]) -> Iterator[tuple[str, int]]
 def _record_ints(record: logging.LogRecord) -> Iterator[tuple[str, int]]:
     seen: set[int] = set()
     yield from _ints_in(record.args, "args", seen)
+    if not isinstance(record.msg, str):
+        yield from _ints_in(record.msg, "msg", seen)
+    if record.exc_info and record.exc_info[1] is not None:
+        yield from _ints_in(record.exc_info[1].args, "exc_info.args", seen)
     for key, value in record.__dict__.items():
         if key in STANDARD_RECORD_ATTRS:
             continue
@@ -81,7 +92,10 @@ def _code_ints(codes: Iterable[str]) -> set[int]:
 
 
 def int_code_leaks(records: Iterable[logging.LogRecord], codes: Iterable[str]) -> list[str]:
-    """`args`나 `extra=` 필드에 정수로 남은 인증번호의 위치(`로거 이름: 경로`). 없으면 빈 목록."""
+    """`args`·`msg`·예외 `args`·`extra=` 필드에 정수로 남은 인증번호의 위치(`로거 이름: 경로`).
+
+    없으면 빈 목록.
+    """
     wanted = _code_ints(codes)
     found: list[str] = []
     for record in records:
@@ -102,7 +116,7 @@ def _message(record: logging.LogRecord) -> str:
 def message_code_leaks(records: Iterable[logging.LogRecord], codes: Iterable[str]) -> list[str]:
     """포맷된 메시지에 정수로(앞자리 0 없이) 찍힌 5자리 인증번호가 있는 기록의 로거 이름."""
     patterns = [
-        re.compile(rf"(?<![0-9]){n}(?![0-9])")
+        re.compile(rf"(?<![0-9A-Za-z]){n}(?![0-9A-Za-z])")
         for n in sorted(_code_ints(codes))
         if len(str(n)) == _MESSAGE_DIGITS
     ]

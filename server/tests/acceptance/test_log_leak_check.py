@@ -106,6 +106,10 @@ STRUCT_SHAPES: dict[str, Callable[[logging.Logger, int, int], None]] = {
     "extra-dict-value": lambda lg, lv, n: lg.log(lv, "sent", extra={"ctx": {"otp": n}}),
     "extra-dict-key": lambda lg, lv, n: lg.log(lv, "sent", extra={"ctx": {n: True}}),
     "extra-deep": lambda lg, lv, n: lg.log(lv, "sent", extra={"a": [{"b": ({"c": [n]},)}]}),
+    "msg-int": lambda lg, lv, n: lg.log(lv, n),
+    "msg-list": lambda lg, lv, n: lg.log(lv, ["otp", n]),
+    "exc-args": lambda lg, lv, n: lg.log(lv, "failed", exc_info=ValueError("bad code", n)),
+    "exc-args-nested": lambda lg, lv, n: lg.log(lv, "failed", exc_info=RuntimeError({"otp": [n]})),
 }
 
 
@@ -168,6 +172,8 @@ def test_other_ints_in_args_and_extra_are_not_taken_for_the_code(code: str, k: i
             lg.debug("n %d", o)
             lg.info("sent", extra={"count": o, "nested": [{"v": (o,)}], "keys": {o: o}})
             lg.debug("%(o)s", {"o": o})
+            lg.debug(o)
+            lg.warning("failed", exc_info=ValueError("x", o, [o]))
 
     records = _records(emit)
     assert int_code_leaks(records, [code]) == []
@@ -286,3 +292,48 @@ def test_a_self_referencing_container_does_not_loop_and_is_still_scanned() -> No
 def test_an_empty_code_list_is_a_broken_check_not_a_pass() -> None:
     with pytest.raises(AssertionError, match="검사할 인증번호"):
         assert_no_int_codes([], [])
+
+
+@pytest.mark.parametrize("template", ["otp={}", "otp {}", "otp:{}", "({})", "{}", "[{}] sent"])
+@settings(max_examples=100, deadline=None)
+@given(code=five_digit_int_codes)
+@example(code="012345")
+@example(code="024969")
+@example(code="080140")
+def test_a_five_digit_int_code_next_to_punctuation_or_space_is_caught(
+    template: str, code: str
+) -> None:
+    records = _records(lambda lg: lg.info(template.format(int(code))))
+    assert message_code_leaks(records, [code]), (template, code)
+
+
+@pytest.mark.parametrize(
+    ("message", "code"),
+    [
+        ("digest a69c24969dad", "024969"),
+        ("at 0x7ff1fdf80140>", "080140"),
+        ("at 0x7ff1fdf80140>", "017999"),
+    ],
+    ids=["hex-digest", "hex-address-tail", "hex-address-other"],
+)
+def test_five_digits_inside_hex_words_are_not_taken_for_the_code(message: str, code: str) -> None:
+    records = _records(lambda lg: lg.debug(message))
+    assert message_code_leaks(records, [code]) == []
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    code=five_digit_int_codes,
+    left=st.sampled_from("abcdefxABCDEFX"),
+    right=st.sampled_from("abcdefxABCDEFX"),
+    side=st.sampled_from(["left", "right", "both"]),
+)
+@example(code="012345", left="x", right="f", side="both")
+def test_a_five_digit_number_glued_to_letters_is_not_taken_for_the_code(
+    code: str, left: str, right: str, side: str
+) -> None:
+    n = int(code)
+    word = {"left": f"{left}{n}", "right": f"{n}{right}", "both": f"0{left}{n}{right}"}[side]
+    records = _records(lambda lg: lg.debug(f"<Connection object at {word}>"))
+    assert message_code_leaks(records, [code]) == []
+    assert not _caught(records, code)
