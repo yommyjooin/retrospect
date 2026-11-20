@@ -42,6 +42,17 @@
 - **막힌 것**: (5bbc90f에서 해결됨) `mypy`(그리고 `mypy . --exclude mutants`)가 인수 테스트 한 곳에서 실패했다. `server/tests/acceptance/test_account_delete_verify_race.py:149` `setup_account`에 반환 타입이 없다(`no-untyped-def`, a220221에서 들어옴). 인수 테스트라 손대지 않았고 test-designer 몫이다. 다른 파일은 통과.
 - **남은 일**: test-designer가 위 mypy 한 줄을 고친다 → QA 검수 → PR(`Closes #39`). 기존부터 있던 차이: 앱 코드에 `lock_timeout` 설정이 없다(`backend.md` 5절). 별도 이슈를 권한다.
 - **다음 시작점**: `server/app/services/auth.py` `verify_otp`, `server/tests/unit/test_auth_lock_order.py`
+## 2026-11-20 — #55 로그 검사: 정수로 남긴 인증번호(앞자리 0 포함) 잡기: QA 통과, PR 대기 (PM)
+
+- **한 일**: test-designer가 `server/tests/acceptance/support_log_leaks.py`(새)와 자기 검증 `test_log_leak_check.py`(새, 60개)를 씀(49ab2a9, QA 권고 반영 5f5403c). 기존 문자열 검사 뒤에 정수 검사 한 줄씩: `test_auth_leaks.py`, `test_account_delete_leaks.py`, `test_auth_sms_failure.py`, `test_global_errors.py`(`support_errors.assert_one_app_line`에 선택 인자 `codes=`). 기존 검사는 그대로.
+- **결정과 이유**
+  - 구조 검사: `args`, 표준이 아닌 `__dict__` 키(`extra=`), 문자열이 아닌 `msg`, `exc_info[1].args`를 재귀로 훑어 bool이 아닌 `int`가 `int(code)`와 같으면 누출. 정수 비교라 시각 필드 숫자와 우연히 겹치지 않는다. 표준 속성 목록은 빈 LogRecord에서 계산.
+  - 메시지 검사: `int(code)`가 5자리(코드 010000–099999)일 때만 `getMessage()`에서 영숫자 경계 정확 일치. 4자리 이하는 상태 코드·`LIMIT 1` 등 오탐이 많아 검사하지 않음(한계, 테스트로 고정). 영숫자 경계는 sqlalchemy hex·주소 속 우연 일치를 없애려고(QA 권고). 한글이 붙은 `코드12345`는 잡힘.
+  - httpx 테스트 클라이언트 로그의 상태 코드 정수(코드 `000200` 등, 코드당 약 6e-6)는 그대로 둠. 위치만 빼려면 httpx 내부 형식에 기대야 해서.
+- **결과**: 앱에 앞자리 0 코드를 고정하고 정수로 남긴 변형(`extra`, `%d`, f-string, 중첩)을 새 검사가 모두 잡음(QA). 망가뜨린 검사 변형 18종 모두 자기 검증에 걸림. PM이 #48 수정(PR #56)을 얹은 사본에서 인증 누출 테스트 200회·삭제 누출 테스트 50회 실패 0. main만으로는 #48 오탐(시각 필드)이 그대로라 반복 실패가 났다(9/200, 3/50, 모두 옛 문자열 검사 줄). 전체 pytest 3132 통과(직렬). qa-reviewer 통과(1차 + 수정분 재검수).
+- **남은 일**: 대표가 `acceptance-change` 라벨을 붙이고 머지. #56을 먼저 머지하길 권함(그 전엔 이 테스트들이 #48 오탐으로 가끔 실패). 사본에서 #56 커밋이 충돌 없이 얹힘(`progress.md` 맨 위만 겹침 → 나중 머지 쪽 rebase). 남는 한계: 코드 000000–009999를 메시지에 미리 포맷해 남기는 경우(args/extra 정수는 잡음), 연쇄 예외(`__cause__`)·예외 속성 안의 정수. QA 권고(낮음): `코드{}`/`{}번` 템플릿을 ASCII `ids=`로 자기 검증에 고정.
+- **막힌 것**: 없음. 이 환경에 `pytest-xdist`가 없어 전체 테스트는 직렬.
+- **다음 시작점**: 머지 뒤 `/session-start`.
 
 ## 2026-11-19 — #45 QA 통과, PR (PM)
 
