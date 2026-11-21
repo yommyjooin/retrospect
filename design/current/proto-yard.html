@@ -97,6 +97,11 @@ input,textarea{font-family:inherit}
 .scr.paperscr{background:var(--paper);color:var(--ink)}
 /* 화면마다 쌓임 맥락을 따로 둔다: 마당 머리(z 7)·안내 말풍선이 위에 올라온 글쓰기·넘겨보기·시트를 뚫고 보이지 않게 */
 .scr{isolation:isolate}
+/* 상태 표시줄 edge-to-edge: 높이는 --sb(프레임 44px, 실제 폰은 safe-area-inset-top). 마당·공개일 연출이 맨 위면
+   상태 표시줄 뒤를 장면 하늘과 같은 #0C1230 + 작은 별로 채운다(장면은 그대로, 하늘만 위로 이어 보임). 글자·아이콘 흰색(대비 약 17:1) */
+.phone{--sb:44px}
+.phone>.status{height:var(--sb);position:relative;z-index:1}
+.phone.nighttop>.status{background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
 .mynote{flex:none;padding:14px var(--pad) 32px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--sub);font-size:15px;line-height:1.5;text-align:center}
 .scr.off-r{transform:translateX(100%)}
 .scr.off-b{transform:translateY(100%)}
@@ -427,7 +432,8 @@ input,textarea{font-family:inherit}
 @media (max-width:430px){
  body{display:block;padding:0}
  .phone{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
- .phone>.status{display:none}
+ .phone{--sb:env(safe-area-inset-top,0px)}
+ .phone>.status>*{display:none}
  .testbar{display:flex;flex:none;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid rgba(0,0,0,.25);background:rgba(0,0,0,.22);color:inherit;font:600 13px/1.3 var(--f-body)}
  .phone.paper .testbar{background:var(--paper2)}
  .ctl{position:fixed;inset:0;z-index:100;display:none;width:auto;background:rgba(24,22,32,.97);overflow-y:auto;padding:28px 16px 40px;align-content:flex-start;justify-content:flex-start}
@@ -962,7 +968,10 @@ var phone=document.getElementById("phone"),host=document.getElementById("screens
 var LAYERS=[],YARD=null,RM=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 var lastW=0,lastH=0;
 function topLayer(){return LAYERS[LAYERS.length-1]||null;}
-function syncPaper(){var L=topLayer();phone.classList.toggle("paper",!!(L&&L.paper));}
+function syncPaper(){var L=topLayer();phone.classList.toggle("paper",!!(L&&L.paper));
+ /* edge-to-edge: 맨 위 화면이 마당(시트만 떠 있어도)이나 공개일 연출이면 상태 표시줄 뒤도 밤하늘. 지난 시즌은 머리 줄(테마 바탕)이 맨 위라 제외 */
+ var S=null;for(var i=LAYERS.length-1;i>=0;i--)if(LAYERS[i].kind==="screen"){S=LAYERS[i];break;}
+ phone.classList.toggle("nighttop",S?!!S.rv:!ST.past);}
 function syncInert(){var all=[yardEl];LAYERS.forEach(function(L){all=all.concat(L.els);});
  var on=topLayer()?topLayer().els:[yardEl];
  all.forEach(function(e){if(on.indexOf(e)>=0)e.removeAttribute("inert");else e.setAttribute("inert","");});}
@@ -971,7 +980,7 @@ function restore(L){var r=L&&L.ret;if(r&&r.focus&&document.body.contains(r)){try
 function pushScreen(inner,opts){opts=opts||{};hideToast();var from=opts.from||"r";
  var el=document.createElement("div");el.className="scr"+(opts.paper?" paperscr":"")+(opts.cls?" "+opts.cls:"")+(from==="f"?" fade":"")+(opts.instant?"":(from==="b"?" off-b":(from==="f"?" off-f":" off-r")));el.innerHTML=inner;host.appendChild(el);
  void el.offsetWidth;el.classList.remove("off-r","off-b","off-f");
- var L={kind:"screen",els:[el],from:from,paper:!!opts.paper,data:opts.data||null,ret:document.activeElement,onGone:opts.onGone||null};LAYERS.push(L);
+ var L={kind:"screen",els:[el],from:from,paper:!!opts.paper,data:opts.data||null,ret:document.activeElement,onGone:opts.onGone||null,rv:opts.cls==="rvscr"};LAYERS.push(L);
  syncPaper();syncInert();focusIn(el);return L;}
 function pushSheet(inner,label,cls){hideToast();var sc=document.createElement("div");sc.className="scrim";sc.dataset.act="close";sc.setAttribute("aria-hidden","true");
  var sh=document.createElement("div");sh.className="sheet"+(cls?" "+cls:"");sh.setAttribute("role","dialog");sh.setAttribute("aria-modal","true");sh.setAttribute("aria-label",label);sh.innerHTML=inner;
@@ -1019,6 +1028,7 @@ function renderYard(intro){
  else YARD=Y3.draw(box,STAND,set.length-STAND.length,function(n){openFlip("p",n);},openPeople,openReadSheet);
  lastW=box.clientWidth;lastH=box.clientHeight;
  if(past)drawPhoto(yardEl.querySelector(".pframe"));
+ syncPaper();
  if(intro&&!past)showIntro();
 }
 /* 첫 진입 안내: 트리 위에 말풍선 2.5초 + 트리가 은은하게 반짝. 어디든 누르면 바로 닫히고, 그 누름은 그대로 통과한다.
