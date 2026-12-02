@@ -22,7 +22,7 @@
   - `sms_sender`를 주면 그것을 쓰고 환경 변수 `SMS_SENDER`는 보지 않는다.
   - `sms_sender`가 `None`이면 시작할 때(lifespan, 시작할 때마다) `SMS_SENDER`(server-foundation)를 한 번 읽는다. `console`이면 `ConsoleSender()`를 쓴다. 그 밖(없음, 빈 값, 모르는 값)이면 발송기 없음이다(#47). 이때 `WARNING` 한 줄을 남기고 값의 내용은 남기지 않는다.
   - 발송기 없음이면 문자를 보내는 엔드포인트(`POST /auth/otp/request`, accounts 계약 `POST /me/delete/otp`)는 `503 {"error": "unavailable"}`이다. 이 `503`은 준비 실패와 같아서 그 엔드포인트의 모든 검사(400, 401, 429 다시 받기 간격·횟수·잠금)보다 먼저이고, DB에 아무것도 쓰지 않는다(인증번호 발급·횟수에 들어가지 않는다). 문자를 보내지 않는 엔드포인트(`/auth/otp/verify`, `/auth/me`, `/auth/logout`, 시즌·답·미리 보기·계정 삭제 확인 등)는 발송기와 상관없이 그대로 동작한다.
-  - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. 시간대가 없는(naive) 값을 돌려주면, 요청 검사(400)와 인증 헤더 검사(401)를 통과해 시간 규칙을 판단해야 하는 요청은 `503 {"error": "unavailable"}`이다. 그 전에 400/401로 끝나는 요청은 그대로 400/401이다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
+  - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. 시간대가 없는(naive: `tzinfo is None` 또는 `utcoffset()`이 `None`) 값을 돌려주면, 요청 검사(400)와 인증 헤더 검사(401)를 통과해 시간 규칙을 판단해야 하는 요청은 `503 {"error": "unavailable"}`이다. 그 전에 400/401로 끝나는 요청은 그대로 400/401이다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
   - 앱마다 상태를 메모리에 두지 않는다. 제한·인증번호·세션 상태는 모두 DB에 있다. 같은 DB를 쓰는 다른 `create_app()` 인스턴스에서도 같은 제한이 적용된다(서버 여러 대, 재시작 대비).
 - `app.main.app`은 `create_app()`으로 만든 기본 앱이다. 기존 `/health`, `/health/db` 동작은 그대로다.
 - 시작할 때(lifespan) DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 둘 중 하나라도 준비되지 않으면 아래 `/auth/*` 엔드포인트는 모두 `503 {"error": "unavailable"}`. 이때도 앱은 뜨고 `/health`는 200이다.

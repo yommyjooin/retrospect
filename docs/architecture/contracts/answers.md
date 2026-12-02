@@ -115,12 +115,12 @@
 {
   "season": InviteSeason,           // seasons 계약과 같은 값
   "viewer": {"is_owner": bool, "is_participant": bool},
-  "summary": TreeSummary | null
+  "summary": SeasonSummary | null
 }
 ```
 
 - `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두).
-- `TreeSummary` — 키는 정확히 이것뿐이다:
+- `SeasonSummary` — 키는 정확히 이것뿐이다:
 
 ```
 {
