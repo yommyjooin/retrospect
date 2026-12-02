@@ -47,17 +47,6 @@
       "passes": true
     },
     {
-      "id": "guest-claim",
-      "category": "auth",
-      "description": "(보류, 2026-11-18 로그인 필수 결정) 게스트 답을 계정으로 옮긴다. 새 게스트 답이 생기지 않아 만들지 않는다",
-      "steps": [
-        "게스트로 답 작성",
-        "문자 인증 완료",
-        "다른 브라우저에서 같은 번호로 로그인하면 그 답이 보인다"
-      ],
-      "passes": false
-    },
-    {
       "id": "reveal-notify",
       "category": "notification",
       "description": "공개일이 되면 트리가 열리고 인증한 참여자에게 알림 문자가 간다",
