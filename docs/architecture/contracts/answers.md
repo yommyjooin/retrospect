@@ -213,7 +213,7 @@
   - "페이지 나누기"의 `limit`·`cursor` 규칙대로 읽는다. 성공이면 `(limit, after)`(`after`는 커서 위치, 없으면 `None`). 실패면 문자열 `"invalid_limit"` 또는 `"invalid_cursor"`(`limit`을 먼저 본다). 예외를 올리지 않고 DB에 접근하지 않는다.
 - `app.api.common.encode_cursor(created_at: datetime, item_id: uuid.UUID) -> str`
   - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
-- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.read_summary`(#69, 예전 `read_tree`)와 그 결과의 `summary` 필드. 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.read_summary`(#69, 예전 `read_tree`)와 그 결과 타입 `app.services.answering.SummaryResult`(API가 응답을 만들 때 타입 검사를 받도록 공개, 필드는 구현이 정한다). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
 
 ## seasons 계약에 더하는 것 (질문 종류)
