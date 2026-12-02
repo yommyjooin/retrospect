@@ -35,7 +35,7 @@
 
 1. GCP 프로젝트를 만든다(예: `retrospect-prod`).
 2. 결제 계정을 연결한다.
-3. 예산 알림을 만든다: 월 3만 원, 50%·90%·100%(대표 결정 2026-12-01).
+3. 예산 알림을 만든다: 월 6만 원, 50%·90%·100%(대표 결정 2026-12-01, "예상 월 비용").
 4. API를 켠다:
    ```bash
    gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com \
@@ -74,8 +74,8 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 2. `KMS_KEK_URI`는 `gcp-kms://projects/<PROJECT>/locations/asia-northeast3/keyRings/retrospect/cryptoKeys/phone-keysets`다.
 3. 운영 키셋을 만들어 바로 Secret Manager에 넣는다. Cloud Shell에서 아래를 차례로 실행한다. 실행하는 계정에는 KMS 키 `phone-keysets`의 `roles/cloudkms.cryptoKeyEncrypter`와 Secret 생성 권한이 있어야 한다.
    ```bash
-   # 레포가 없으면 먼저 10단계 1번의 `gh auth login`, `gh repo clone` 두 줄을 실행한다
-   cd retrospect/server
+   # 레포가 없으면 먼저 홈(`cd ~`)에서 10단계 1번의 `gh auth login`, `gh repo clone` 두 줄을 실행한다
+   cd ~/retrospect/server
    command -v uv || { curl -LsSf https://astral.sh/uv/install.sh | sh && source "$HOME/.local/bin/env"; }
    uv sync --locked --no-dev
    gcloud auth application-default login
@@ -109,7 +109,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
    )"
    for pair in "phone-aead-keyset phone_aead_keyset" "phone-mac-keyset phone_mac_keyset"; do
      set -- $pair
-     printf '%s' "$keysets" | jq -r ".$2" | tr -d '\n' | gcloud secrets create "$1" \
+     printf '%s' "$keysets" | jq -er ".$2" | tr -d '\n' | gcloud secrets create "$1" \
        --replication-policy=user-managed --locations=asia-northeast3 --data-file=-
    done
    echo "키셋 두 개를 Secret Manager에 넣었다."
@@ -264,17 +264,17 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - 데이터: Cloud SQL 시점 복구로 새 인스턴스에 복원한 뒤 확인하고 바꾼다. 데이터 삭제·복구는 대표 승인 사항이다.
 - 배포 워크플로 자체를 끄려면 `GCP_PROJECT_ID` 변수를 지운다.
 
-## 예상 월 비용 (2026-11 가격, USD, 트래픽 적음)
+## 예상 월 비용 (2026-12 가격, USD, 트래픽 적음)
 
 | 항목 | 예상 | 근거 |
 |---|---|---|
-| Cloud SQL `db-f1-micro` 서울 | 약 $10 + 저장소·백업 $2–4 | 인스턴스 시간 요금, SSD 10GB |
-| Cloud SQL `db-g1-small` 서울 (공개일 전 권장) | f1-micro의 2–3배로 가정 | 가격 계산기로 확인한다 |
+| Cloud SQL `db-g1-small` 서울 (결정 2026-12-01) | 약 $33 + 저장소·백업 $2–4 | 인스턴스 시간 요금(가격 비교 사이트의 MySQL 서울 값, PostgreSQL도 같다고 가정), SSD 10GB |
+| 참고: Cloud SQL `db-f1-micro` 서울 | 약 $10 + 저장소·백업 $2–4 | 쓰지 않음 |
 | Cloud Run | $0 근처 | 요청 기반 과금, 월 무료 한도(요청 200만, vCPU 180,000초) 안 |
 | Secret Manager | $0 근처 | 비밀 버전 6개 무료, 3개 사용 |
 | Cloud KMS | 약 $0.06 + 사용량 | 키 버전 1개. 시작 때 한 번 푼다 |
 | Artifact Registry | $0–1 (가정) | 이미지 정리 정책으로 10개만 |
-| **합계** | **약 $12–15 (f1-micro), g1-small이면 더 높음** | |
+| **합계** | **약 $36–40 (약 5만–5.5만 원)** | |
 
 - 문자 발송(솔라피) 비용은 따로다(ADR 0005).
 - 새 결제 계정의 무료 크레딧이 있으면 그 안에서 시작할 수 있다.
