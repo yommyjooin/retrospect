@@ -171,11 +171,8 @@ async def summary(request: Request, code: str) -> Response:
     return JSONResponse(result)
 
 
-def _summary_body(result: Any) -> dict[str, Any]:
-    """`read_summary` 결과 → 응답 본문.
-
-    서비스의 결과 클래스는 `_` 이름(계약 밖)이라 여기서 타입 이름으로 부르지 않는다.
-    """
+def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
+    """`read_summary` 결과 → 응답 본문."""
     summary = None
     if result.summary is not None:
         summary = {

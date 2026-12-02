@@ -85,7 +85,7 @@ class _SeasonSummary:
 
 
 @dataclass(frozen=True)
-class _SummaryResult:
+class SummaryResult:
     """`read_summary` 결과. `summary`는 볼 수 있는 계정이 아니면 None이다."""
 
     season: SeasonView
@@ -226,7 +226,7 @@ async def _participants(
 
 async def read_summary(
     session: AsyncSession, season: Season, user_id: uuid.UUID, now: datetime
-) -> _SummaryResult:
+) -> SummaryResult:
     """시즌 요약(`GET /invites/{code}/summary`).
 
     답 본문과 본문에서 나온 값은 어떤 SELECT에도 없다(공개 전후 같음).
@@ -238,9 +238,9 @@ async def read_summary(
     view, questions = await _tally(session, season, user_id)
     participant = any(q.has_mine for q in questions)
     if not (is_owner or participant):
-        return _SummaryResult(view, is_owner, participant, None)
+        return SummaryResult(view, is_owner, participant, None)
     people = await _participants(session, season.id, user_id)
-    return _SummaryResult(view, is_owner, participant, _SeasonSummary(questions, people))
+    return SummaryResult(view, is_owner, participant, _SeasonSummary(questions, people))
 
 
 async def list_answer_page(
