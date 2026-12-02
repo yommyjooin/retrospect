@@ -108,18 +108,8 @@
 
 ## `app.services.answers`
 
-- `Viewer` — dataclass: `user_id: UUID | None = None`, `guest_token: str | None = None`
 - `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
-- `async def list_answers(session: AsyncSession, season_id: UUID, viewer: Viewer, now: datetime) -> list[AnswerView]`
-  - `now`는 timezone-aware여야 한다. naive(`tzinfo is None` 또는 `utcoffset()`이 `None`)면 `ValueError`.
-  - `now < reveal_at`: 남의 답은 `body=None`. 내 답(같은 `user_id` 또는 같은 `guest_token`)은 `body`가 보인다.
-  - `now >= reveal_at`: 모든 답의 `body`가 보인다.
-  - 공개 전후 모두 `id`, `question_id`, `author_nickname`, `created_at`, `is_mine`은 저장된 값 그대로다.
-  - `now`는 호출자(API 계층)가 서버 시각으로 넘긴다. 클라이언트가 보낸 시각을 쓰지 않는다.
-  - 순서: `created_at` 오름차순.
-  - 공개일 전에는 남의 답 본문을 **DB에서 읽어오지도 않는다**. 판정 기준: 공개 전 조회에서 실행되는 모든 SELECT를 같은 파라미터로 다시 실행했을 때, 그 결과 행 어디에도 남의 답 본문이 없다. 내 답이 있는 viewer(user_id만, guest_token만, 둘 다)에게도 똑같이 적용된다. 다른 시즌의 남의 답도 마찬가지다. 본문에서 파생된 값(길이, 해시, 일부분)도 내려주지 않는다. `Viewer(guest_token="")`는 guest_token이 없는 것으로 본다. 내 답이 없는 viewer라면 SELECT에 `answers.body`가 조회 컬럼으로 들어가지 않는다.
-  - 없는 `season_id`면 빈 리스트.
-- `async def count_answers(session: AsyncSession, season_id: UUID) -> int`
+- 목록 조회 함수(`list_answers`, `count_answers`, `Viewer`)는 #69에서 지웠다. 답 목록 규칙은 `contracts/answers.md` `GET /invites/{code}/answers`가 정한다.
 
 ## `app.services.accounts`
 

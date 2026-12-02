@@ -1,4 +1,4 @@
-# 답 계약 (계정 닉네임, 답 작성·수정·삭제, 트리 조회, 답 목록)
+# 답 계약 (계정 닉네임, 답 작성·수정·삭제, 시즌 요약, 답 목록)
 
 > 이 문서는 인수 테스트와 구현이 함께 따르는 계약이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
@@ -7,11 +7,11 @@
 - 관련 기능(features.json id): `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
 - 관련 요구사항: `docs/product/requirements/guest-answer.md`
 - 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로)
-- 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `list_answers`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
+- 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `AnswerView`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
 
 ## 범위
 
-- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 트리 조회, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한.
+- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한.
 - 다루지 않는 것: 게스트 답(이 계약의 엔드포인트는 `Answer.guest_token`을 쓰지 않는다), 계정 연결(`claim_guest`), 답장, 시즌 주인의 답 관리, IP별 제한.
 
 ## 실행 환경
@@ -102,9 +102,11 @@
 - 동시성: 서로 다른 계정이 같은 키의 닉네임을 동시에 요청하면 정확히 하나만 `200`이고 나머지는 `409 nickname_taken`이다(`503`이 아니다).
 - 동시성: 같은 계정이 서로 다른 닉네임으로 동시에 여러 번 요청하면 응답은 `200` 또는 `409`뿐이다(`503`이 아니다). 끝난 뒤 그 계정의 `nickname`은 `200`을 받은 값 중 하나이고, 그 계정의 모든 답의 `author_nickname`이 그 값과 같다.
 
-### `GET /invites/{code}/tree`
+### `GET /invites/{code}/summary`
 
-트리 그림에 필요한 요약만 준다. 답 본문과 답 목록은 없다(#44, 답은 `GET /invites/{code}/answers`).
+(#69에서 `/tree`에서 이름을 바꿨다. `GET /invites/{code}/tree`는 없다: 404.)
+
+시즌 화면(트리 등 오브제) 그림에 필요한 요약만 준다. 답 본문과 답 목록은 없다(#44, 답은 `GET /invites/{code}/answers`).
 
 - `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다.
 - 성공: `200`
@@ -136,9 +138,9 @@
 
 ### `GET /invites/{code}/answers`
 
-시즌의 답을 페이지로 나눠 준다(#44). 예전 트리 조회의 `answers` 규칙을 그대로 옮겼다.
+시즌의 답을 페이지로 나눠 준다(#44). 예전 트리 조회(`/tree`)의 `answers` 규칙을 그대로 옮겼다.
 
-- 인증(401), `code`(404)는 트리 조회와 같다.
+- 인증(401), `code`(404)는 시즌 요약과 같다.
 - 요청 쿼리: `question_id`(선택, 이 시즌의 질문 하나만), `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택).
 - 검사 순서: `401` → `404` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → `question_id`가 UUID가 아니거나(빈 값 포함), 같은 이름이 여러 번이거나, 이 시즌의 질문이 아니면 `400 invalid_question`. 이 검사들은 볼 수 있는 계정인지와 상관없이 먼저 한다.
 - 성공: `200 {"answers": [AnswerItem, ...], "next_cursor": str | null}`
@@ -169,14 +171,14 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/tree` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9.
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9.
 
 ### `POST /invites/{code}/answers`
 
 - 요청: `{"question_id": str, "body": str}`. 다른 키(예: `user_id`, `author_nickname`, `guest_token`, `created_at`)는 무시하고 저장 결과에 영향이 없다.
 - 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
   1. 인증 `401`
-  2. 초대 코드 `404 not_found` (트리 조회와 같은 규칙)
+  2. 초대 코드 `404 not_found` (시즌 요약과 같은 규칙)
   3. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
   4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
   5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
@@ -211,7 +213,7 @@
   - "페이지 나누기"의 `limit`·`cursor` 규칙대로 읽는다. 성공이면 `(limit, after)`(`after`는 커서 위치, 없으면 `None`). 실패면 문자열 `"invalid_limit"` 또는 `"invalid_cursor"`(`limit`을 먼저 본다). 예외를 올리지 않고 DB에 접근하지 않는다.
 - `app.api.common.encode_cursor(created_at: datetime, item_id: uuid.UUID) -> str`
   - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
-- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.Tree.summary`(`Tree.answers` 대신). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.read_summary`(#69, 예전 `read_tree`)와 그 결과의 `summary` 필드. 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
 
 ## seasons 계약에 더하는 것 (질문 종류)
