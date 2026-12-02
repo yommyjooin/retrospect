@@ -58,6 +58,14 @@
 - **남은 일**: test-designer가 위 mypy 한 줄을 고친다 → QA 검수 → PR(`Closes #39`). 기존부터 있던 차이: 앱 코드에 `lock_timeout` 설정이 없다(`backend.md` 5절). 별도 이슈를 권한다.
 - **다음 시작점**: `server/app/services/auth.py` `verify_otp`, `server/tests/unit/test_auth_lock_order.py`
 
+## 2026-11-20 — #48 로그 검사 오탐 수정: QA 통과, PR 대기 (PM)
+
+- **한 일**: test-designer가 `server/tests/acceptance/test_auth_leaks.py`의 `record_text()`를 고침(4508d91). `repr(record.__dict__)`에서 표준 숫자 메타 6개(`created`, `msecs`, `relativeCreated`, `thread`, `process`, `lineno`)만 빼고 나머지(메시지, `args`, `extra`, `exc_text`, `stack_info`, 문자열 메타)는 그대로 검사. `record_text` 자기 검증 테스트 6개(hypothesis) 추가. `test_auth_sms_failure.py`, `test_account_delete_leaks.py`도 같은 함수를 쓰므로 함께 고쳐짐.
+- **결정과 이유**: 제외는 키 이름으로만. 표준 속성 이름은 `extra=`로 넘길 수 없어(`makeRecord` KeyError) 추가 필드가 제외 목록에 걸려 빠질 일이 없다. `levelno`는 두 자리라 제외하지 않음(목록 최소).
+- **결과**: 200회 반복 FAIL 0(인증번호 600개 모두 다름), QA 50회 반복 FAIL 0, 전체 pytest 2466 통과(직렬), 앱에 인증번호 로그를 임시로 넣은 변형(메시지·`extra` 정수) 모두 잡힘. qa-reviewer 통과.
+- **남은 일**: 대표가 PR에 `acceptance-change` 라벨을 붙이고 머지. 후속 #55(앞자리 0인 인증번호를 정수로 로그에 남기는 변형, 기존부터 있던 한계, 낮음).
+- **막힌 것**: 없음. 참고: 이 환경에 `pytest-xdist`가 없어 전체 테스트는 직렬(약 8분 30초).
+- **다음 시작점**: 머지 뒤 `/session-start`.
 ## 2026-11-19 — #45 QA 통과, PR (PM)
 
 - **한 일**: `/feature` 전 과정. 계약 fd9b421(대표 승인 — 동작 변경), 명확화 7bec7ff → 인수 테스트(test-designer, f8c8b08..2a00cf7) → 설계 메모 → 구현(backend-dev, ee70514..25bf438) → QA 1차 통과(pytest 2787, 동시성 3회 반복 흔들림 없음, 수동 뮤턴트 11/11, mutmut 생존은 모두 동등).
