@@ -132,7 +132,9 @@ input,textarea{font-family:inherit}
 .yard canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
 .snowfx{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#FFFFFF 1.4px,transparent 1.8px),radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.5px);background-size:70px 70px,43px 43px;background-position:0 0,20px 10px;animation:snow 9s linear infinite;opacity:.8}
 @keyframes snow{to{background-position:14px 70px,6px 86px}}
-.ycap{position:absolute;left:12px;top:10px;background:rgba(20,20,20,.84);color:#FFFFFF;border-radius:8px;padding:4px 9px;font:13px/1.4 var(--f-pixel);pointer-events:none}
+/* 공개일 칩 (12-02 대표): 흰 바탕 + 검정 글씨, 둥근 칩. 바탕 불투명도는 --capa(컨트롤 100/85/70%, 기본 1).
+   70%여도 밤하늘(#0C1230) 위 실제 바탕은 약 #B6B8C0 → 검정 글씨 대비 약 9:1 */
+.ycap{position:absolute;left:12px;top:10px;background:rgba(255,255,255,var(--capa,1));color:#141414;border:1.5px solid #141414;border-radius:999px;padding:5px 12px 4px;font:13px/1.4 var(--f-pixel);pointer-events:none}
 .ycap.b{top:auto;bottom:10px}
 .orns{position:absolute;inset:0}
 .dimall{position:absolute;inset:0;background:rgba(6,10,28,.45);pointer-events:none}
@@ -415,9 +417,16 @@ input,textarea{font-family:inherit}
 /* 바텀시트: 질문 시트(공개 전) · 읽기 시트(공개 후, 약 85%) */
 .sheet.tall{top:15%}
 .grpl{display:block;padding:14px 0 4px;font-size:inherit;font-weight:400}
-.qpick .wchip,.qpick .mychip{flex:none;min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;font:700 14px/1 var(--f-body);color:#141414}
-.qpick .wchip{background:var(--paper);box-shadow:0 2px 0 var(--ink)}
-.qpick .mychip{background:var(--gold)}
+.qpick .wchip,.qpick .mychip,.qw .wchip,.qw .mychip{flex:none;min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;font:700 14px/1 var(--f-body);color:#141414}
+.qpick .wchip,.qw .wchip{background:var(--paper);box-shadow:0 2px 0 var(--ink)}
+.qpick .mychip,.qw .mychip{background:var(--gold)}
+/* 공개 후 읽기 시트의 질문 줄: [질문 펼치기 버튼] + 오른쪽 [쓰기 / 내 답] 버튼(12-02 대표: 공개 후에도 답 걸기) */
+.qhd{display:flex;align-items:center;gap:4px;border-bottom:1px dashed #CFC8B6}
+.qhd.open{border-bottom:0}
+.qhd .qfold{flex:1;min-width:0;border-bottom:0}
+.qw{flex:none;min-width:64px;min-height:48px;padding:0;margin-right:-4px;border:0;background:none;display:grid;place-items:center;border-radius:12px}
+.qw:active .wchip,.qw:active .mychip{transform:translateY(2px);box-shadow:none}
+.qw:focus{outline:none}.qw:focus-visible{outline:3px dashed var(--link);outline-offset:-2px}
 .qpick:active{background:#FFF4CF}
 .rseg{flex:none;display:flex;gap:4px;padding:4px;margin:4px 0 8px;border:2px solid var(--ink);border-radius:14px;background:var(--paper2)}
 .rseg button{flex:1;min-height:48px;border:2px solid transparent;border-radius:10px;background:none;color:var(--meta);font:700 16px/1.2 var(--f-body)}
@@ -448,10 +457,12 @@ input,textarea{font-family:inherit}
 
 <div class="ctl" id="ctl" role="region" aria-label="테스트 설정">
  <p class="ttl">시즌 마당 프로토타입 · 트리를 누르면</p>
- <p class="ctx">나는 털실 · 시즌 주인은 솔방울 · 공개 전에는 눈길에서 함께 기다리고, 12월 25일에 공개돼요 · 트리를 누르면 질문이 나와요</p>
+ <p class="ctx">나는 털실 · 시즌 주인은 솔방울 · 공개 전에는 눈길에서 함께 기다리고, 12월 25일에 공개돼요 · 트리를 누르면 질문이 나와요 · 공개 후에도 답을 걸 수 있어요</p>
  <div class="cgrp"><span id="lb-p">때</span><div class="seg2" role="group" aria-labelledby="lb-p"><button type="button" data-c="phase" data-v="before" aria-pressed="false">공개 전</button><button type="button" data-c="phase" data-v="after" aria-pressed="true">공개 후</button></div></div>
  <div class="cgrp"><span id="lb-v">안</span><div class="seg2" role="group" aria-labelledby="lb-v"><button type="button" data-c="variant" data-v="1" aria-pressed="true">1안 얼굴 장식</button><button type="button" data-c="variant" data-v="3" aria-pressed="false">3안 눈 위 사람</button></div></div>
  <div class="cgrp"><span id="lb-c">사람</span><div class="seg2" role="group" aria-labelledby="lb-c"><button type="button" data-c="count" data-v="10" aria-pressed="true">10명</button><button type="button" data-c="count" data-v="30" aria-pressed="false">30명</button></div></div>
+ <div class="cgrp"><span id="lb-m">털실의 답</span><div class="seg2" role="group" aria-labelledby="lb-m"><button type="button" data-c="mine" data-v="has" aria-pressed="true">있음</button><button type="button" data-c="mine" data-v="none" aria-pressed="false">하나도 없음</button></div></div>
+ <div class="cgrp"><span id="lb-a">공개일 칩 바탕</span><div class="seg2" role="group" aria-labelledby="lb-a"><button type="button" data-c="capa" data-v="100" aria-pressed="true">칩 100%</button><button type="button" data-c="capa" data-v="85" aria-pressed="false">85%</button><button type="button" data-c="capa" data-v="70" aria-pressed="false">70%</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="fir" aria-pressed="true">초록</button><button type="button" data-c="theme" data-v="night" aria-pressed="false">남색</button></div></div>
  <div class="cgrp"><span id="lb-r">공개일 연출</span><div class="seg2" role="group" aria-labelledby="lb-r"><button type="button" data-c="rv" data-v="A" aria-pressed="true">연출 A 불 켜기</button><button type="button" data-c="rv" data-v="B" aria-pressed="false">연출 B 함께 풀기</button></div></div>
  <div class="cgrp"><span id="lb-k">연출 A</span><div class="seg2" role="group" aria-labelledby="lb-k"><button type="button" data-c="tap" data-v="on" aria-pressed="true">탭 있음</button><button type="button" data-c="tap" data-v="off" aria-pressed="false">탭 없음</button></div></div>
@@ -459,7 +470,7 @@ input,textarea{font-family:inherit}
  <button type="button" class="cbtn" data-c="reveal">공개일 연출 보기</button>
  <button type="button" class="cbtn" data-c="past">지난 시즌 보기</button>
  <details class="tasks"><summary>테스트 과제 펼치기</summary>
-  <ol><li>[공개 전] 내 답을 하나 걸어 보세요.</li><li>[공개 전] 이미 걸어 둔 내 답 하나를 고쳐 보세요.</li><li>[공개 후] 눈오리의 답을 찾아보세요.</li><li>[공개 후] '올해 나를 신나게 한 작은 물건이나 장소는?'에 모두가 쓴 답을 보세요.</li></ol>
+  <ol><li>[공개 전] 내 답을 하나 걸어 보세요.</li><li>[공개 전] 이미 걸어 둔 내 답 하나를 고쳐 보세요.</li><li>[공개 후] 눈오리의 답을 찾아보세요.</li><li>[공개 후] '올해 나를 신나게 한 작은 물건이나 장소는?'에 모두가 쓴 답을 보세요.</li><li>[공개 후 · 털실의 답 하나도 없음] 지금 답을 하나 걸어 보세요.</li></ol>
   <p>과제를 읽어 준 뒤에는 말없이 지켜봐요. 막히면 "어디를 누르고 싶어요?"만 물어요. 마당에 들어올 때 뜨는 안내(2.5초)를 봤는지도 적어요.</p>
   <p>공개 전 과제를 다 한 뒤 "다른 사람 답이 안 보이는 건 어땠어요?"를 물어요.</p>
  </details>
@@ -610,11 +621,15 @@ var EXTRA_ANS=(function(){var cnt=[0,0,0,0,0,0,0],out=[];
  EXTRA.forEach(function(n,i){add(n,i%7,i);if(i%2===0)add(n,(i+3)%7,i+1);});return out;})();
 var SEEDC=[["눈오리",1,"털실","다음엔 같이 가요. 컵라면은 제가 챙길게요"],["눈오리",0,"털실","나도 거기 가 봤어요! 의자 삐걱거리는 곳 맞죠"],["귤껍질",0,"몽글","거기 오후 자리 맡기 어렵던데, 비결 알려 주세요"],["털실",6,"솔방울","그 목도리 제가 하고 다닐게요"]];
 
-var ST={variant:"1",count:10,theme:"fir",phase:"after",rv:"A",tap:"on",past:false,added:[],edits:{},comments:{}},MID=0;
+/* mine: "has" = 털실이 미리 건 답 5개가 있음, "none" = 하나도 안 건 사람(미리 넣은 털실 답을 뺀다). capa = 공개일 칩 바탕 불투명도(%) */
+var ST={variant:"1",count:10,theme:"fir",phase:"after",rv:"A",tap:"on",past:false,mine:"has",capa:"100",added:[],edits:{},comments:{}},MID=0;
+/* 첫 진입 안내를 이미 본 때(세션 동안만 기억, 브라우저 저장소는 쓰지 않는다). "처음부터"로 초기화 */
+var SEEN={before:false,after:false};
 function resetComments(){ST.comments={};SEEDC.forEach(function(s){CORE.forEach(function(a,i){if(a[0]===s[0]&&a[1]===s[1]){var id="c"+i;(ST.comments[id]=ST.comments[id]||[]).push({n:s[2],t:s[3]});}});});}
 resetComments();
 function currentSet(){return ST.count===30?P30:P10;}
 function allAnswers(){var out=CORE.map(function(a,i){return {id:"c"+i,n:a[0],q:a[1],t:a[2],d:a[3]};});
+ if(ST.mine==="none")out=out.filter(function(a){return a.n!==ME;});
  if(ST.count===30)out=out.concat(EXTRA_ANS);out=out.concat(ST.added);
  /* 공개 전에 고친 내 답 */
  return out.map(function(a){if(ST.edits[a.id]!=null){var b={};for(var k in a)b[k]=a[k];b.t=ST.edits[a.id];if(b.d)b.d=0;return b;}return a;});}
@@ -695,7 +710,7 @@ var Y1=(function(){
   var cv=mkCanvas(box,g);Y3.paint(cv,0,true,0,-1,null,g.MOON);addBands(box,g,cv);addSnow(box);
 
   box.setAttribute("role","group");
-  box.setAttribute("aria-label","불이 켜진 트리에 "+set.length+"명의 얼굴 장식"+(small?". 얼굴이 작아서 트리를 누르면 질문별·사람별로 골라 읽어요":""));
+  box.setAttribute("aria-label","불이 켜진 트리에 "+set.length+"명의 얼굴 장식"+(small?". 얼굴이 작아서 트리를 누르면 질문, 함께한 사람으로 골라 읽어요":""));
   var btns={},sel=null,ov=[];
   treeSparks(box,g);
   treeButton(box,g,[],function(){if(sel){clear();return;}onTree();});
@@ -716,7 +731,7 @@ var Y1=(function(){
    b.addEventListener("click",function(e){e.stopPropagation();if(sel===it.n)onPick(it.n);else select(it);});
    btns[it.n]=b;wrap.appendChild(b);});
   box.appendChild(wrap);
-  addCap(box,"공개됐어요 · "+set.length+"명");
+  addCap(box,"공개 완료");
   function clear(){ov.forEach(function(e){e.remove();});ov=[];sel=null;Object.keys(btns).forEach(function(k){btns[k].classList.remove("press","dim");});}
   function select(it){clear();sel=it.n;Object.keys(btns).forEach(function(k){btns[k].classList.add(k===it.n?"press":"dim");});
    var d=document.createElement("div");d.className="dimall";box.insertBefore(d,wrap);ov.push(d);
@@ -844,7 +859,7 @@ var Y3=(function(){
   /* 3안은 4배 고정, 아래 맞춤. 위로 남는 곳은 별 하늘 띠 */
   var gg={S:S,CROP:CROP,T:g.T,X:function(u){return CROP+u*S;},Y:function(v){return g.T+v*S;}};addBands(box,gg,cv);
   var fx=document.createElement("div");fx.className="snowfx";box.appendChild(fx);
-  addCap(box,"공개됐어요 · "+(P.length+others)+"명");
+  addCap(box,"공개 완료");
   function mk(cls,tag){var e=document.createElement(tag||"div");e.className=cls;return e;}
   box.setAttribute("role","group");
   box.setAttribute("aria-label","불이 켜진 트리. 눈 위에 "+P.length+"명이 서 있어요"+(others?", 외 "+others+"명":""));
@@ -933,7 +948,7 @@ var Y0=(function(){
   var list=fitRows(waitCrowd(count),g.VU);
   var cv=mkCanvas(box,g);Y3.paint(cv,0,false,0,0,null,g.MOON);drawCrowd(cv.getContext("2d"),list,null,null,true);
   addBands(box,g,cv);addSnow(box);
-  addCap(box,"12월 25일에 공개돼요");
+  addCap(box,"12월 25일 공개 예정");
   box.setAttribute("role","group");box.setAttribute("aria-label","불이 꺼진 트리 앞 눈길에 "+total+"명이 모여 기다려요. 답은 12월 25일에 함께 공개돼요");
   var sel=null,ov=[],pos={},sparks=[],tm,BWd=48,BH=11*S+12;
   /* 사람 버튼 자리: 그림 가운데에 맞춘 48 × (11·S+12)px. 앞줄 간격은 fitRows가 48px 안팎으로 맞춘다 */
@@ -946,21 +961,26 @@ var Y0=(function(){
    if(p.n===ME){var m=document.createElement("span");m.className="me";m.textContent="나";m.setAttribute("aria-hidden","true");b.appendChild(m);}
    b.addEventListener("click",function(e){e.stopPropagation();if(sel===p.n)clear();else show(p.n);});
    box.appendChild(b);pos[p.n]=f;});
+  /* 누르지 않는 사람(30명의 실루엣)도 자리는 안다: 질문 시트 [함께한 사람]에서 눌렀을 때 눈길 위에서 강조하려고 */
+  list.forEach(function(p){if(pos[p.n])return;var w=p.small?5:7,hh=p.small?7:11,cx=g.X(p.x+w/2),l=Math.round(cx-w*S/2-6),t=Math.round(g.Y(p.y)-6);
+   pos[p.n]={p:p,l:l,t:t,r:Math.round(cx+w*S/2+6),b:Math.round(g.Y(p.y+hh)+6),cx:cx};});
   function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
-  /* 닉네임 말풍선만. 답은 없다 */
-  function show(nm){clear();var t=pos[nm];if(!t)return;sel=nm;
-   var tag=document.createElement("div");tag.className="ntag";tag.setAttribute("aria-hidden","true");
+  /* 닉네임 말풍선만. 답은 없다. live면 스크린리더가 읽는다(시트에서 찾아 왔을 때) */
+  function show(nm,live){clear();var t=pos[nm];if(!t)return;sel=nm;
+   var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
    tag.innerHTML=esc(nm)+(nm===ME?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
    tag.style.left=tl+"px";tag.style.top=Math.max(TOPH,t.t-(nm===ME?24:10)-h)+"px";tag.style.setProperty("--tx",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
   /* 답을 걸면 내 캐릭터가 작게 반짝 */
-  function flash(nm){var t=pos[nm];if(!t)return;
+  function flash(nm){var t=pos[nm];if(!t)return;var tw=t.r-t.l,th=t.b-t.t;
    sparks.forEach(function(x){x.remove();});sparks=[];
-   var gl=document.createElement("span");gl.className="wglow";gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(BWd-4)+"px";gl.style.height=(BH-4)+"px";box.appendChild(gl);sparks.push(gl);
-   [[-6,8],[BWd+4,0],[BWd,BH-12]].forEach(function(d,i){var s=document.createElement("span");s.className="spk"+(i%2?" b":"");s.setAttribute("aria-hidden","true");s.style.left=(t.l+d[0])+"px";s.style.top=(t.t+d[1])+"px";box.appendChild(s);sparks.push(s);});
+   var gl=document.createElement("span");gl.className="wglow";gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(tw-4)+"px";gl.style.height=(th-4)+"px";box.appendChild(gl);sparks.push(gl);
+   [[-6,8],[tw+4,0],[tw,th-12]].forEach(function(d,i){var s=document.createElement("span");s.className="spk"+(i%2?" b":"");s.setAttribute("aria-hidden","true");s.style.left=(t.l+d[0])+"px";s.style.top=(t.t+d[1])+"px";box.appendChild(s);sparks.push(s);});
    box.classList.add("tw");clearTimeout(tm);tm=setTimeout(function(){box.classList.remove("tw");sparks.forEach(function(x){x.remove();});sparks=[];},1600);}
-  return {clear:clear,flash:flash};}
+  /* 질문 시트 [함께한 사람]에서 누른 사람: 눈길 위에서 반짝 + 닉네임 말풍선(답 없음) */
+  function spot(nm){show(nm,true);flash(nm);}
+  return {clear:clear,flash:flash,spot:spot};}
  return {draw:draw};})();
 
 /* ===== 화면 쌓기: 마당(바닥) 위에 화면·시트가 올라온다 ===== */
@@ -1016,9 +1036,10 @@ function renderYard(intro){
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div>';
  }
  var many=set.length>15;
- h+='<p class="sr" id="yhint">'+(before?'트리를 누르면 질문에 답할 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요'
-   :(ST.variant==="1"&&!many?'트리를 누르면 질문별, 사람별로 모두의 답을 읽어요. 얼굴 장식은 한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답을 넘겨 읽어요'
-   :'트리를 누르면 질문별, 사람별로 모두의 답을 읽어요'+(ST.variant==="3"?'. 눈 위 사람은 한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답을 넘겨 읽어요':'')))+'</p>';
+ var rd=past?'트리를 누르면 질문, 함께한 사람으로 모두의 답을 읽어요':'트리를 누르면 질문, 함께한 사람으로 모두의 답을 읽고, 질문마다 내 답도 걸 수 있어요';
+ h+='<p class="sr" id="yhint">'+(before?'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요'
+   :(ST.variant==="1"&&!many?rd+'. 얼굴 장식은 한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답을 넘겨 읽어요'
+   :rd+(ST.variant==="3"?'. 눈 위 사람은 한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답을 넘겨 읽어요':'')))+'</p>';
  h+='</div><nav class="tabs" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
    return '<button type="button" data-act="tab" data-v="'+t[1]+'"'+(on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';
  yardEl.innerHTML=h;YARD=null;
@@ -1029,13 +1050,19 @@ function renderYard(intro){
  lastW=box.clientWidth;lastH=box.clientHeight;
  if(past)drawPhoto(yardEl.querySelector(".pframe"));
  syncPaper();
- if(intro&&!past)showIntro();
+ if(intro&&!past)enterYard();
 }
+/* 첫 진입 안내를 띄울지 (12-02 대표): 공개 전 처음 한 번, 공개 후 처음 한 번, 그리고 내가 건 답이 하나도 없으면 들어올 때마다.
+   "들어올 때" = 페이지를 열 때, 테스트 시작, 컨트롤로 [때]·[안]·[사람]·[털실의 답]을 바꿀 때, 처음부터, 지난 시즌에서 돌아올 때, 공개일 연출이 끝날 때 */
+function myCount(){return allAnswers().filter(function(a){return a.n===ME;}).length;}
+function enterYard(){if(ST.past)return;var k=ST.phase==="before"?"before":"after",none=myCount()===0;
+ if(SEEN[k]&&!none)return;SEEN[k]=true;showIntro();}
 /* 첫 진입 안내: 트리 위에 말풍선 2.5초 + 트리가 은은하게 반짝. 어디든 누르면 바로 닫히고, 그 누름은 그대로 통과한다.
    줄인 움직임이면 반짝 없이 말풍선만 */
 var INTRO_T=null;
 function showIntro(){var b=yardEl.querySelector(".yintro"),box=yardEl.querySelector(".yard.full");if(!b||!box)return;
- b.textContent=ST.phase==="before"?"트리를 누르면 질문에 답할 수 있어요":"트리를 누르면 모두의 답을 볼 수 있어요";
+ /* 공개 후에 아직 건 답이 없으면 걸 수 있다는 것도 알린다 */
+ b.textContent=ST.phase==="before"?"트리를 누르면 질문에 답할 수 있어요":(myCount()===0?"트리를 누르면 답을 읽고 걸 수 있어요":"트리를 누르면 모두의 답을 볼 수 있어요");
  b.classList.add("on");if(!RM)box.classList.add("intro");
  clearTimeout(INTRO_T);INTRO_T=setTimeout(hideIntro,2500);}
 function hideIntro(){clearTimeout(INTRO_T);INTRO_T=null;var b=yardEl.querySelector(".yintro"),box=yardEl.querySelector(".yard.full");
@@ -1050,32 +1077,38 @@ function drawPhoto(fr){var cv=fr.querySelector("canvas"),PS=3,w=fr.clientWidth||
 
 /* 구역 시트: 질문 순서대로, 질문 안은 닉네임 가나다순. 질문 4개 이상이면 맨 위만 펼친다 */
 function arowHTML(a){return '<button class="arow" type="button" data-act="arow" data-id="'+a.id+'"><span class="avatar">'+avStr(a.n)+'</span><span class="t"><span class="n">'+a.n+(a.n===ME?'<span class="own" aria-hidden="true">나</span>':'')+'</span><span class="x">'+esc(a.t)+'</span></span><span class="chev" aria-hidden="true">›</span></button>';}
-/* 공개 후 읽기 시트(트리를 누르면, 높이 약 85%): 맨 위 [질문별 | 사람별].
-   질문별 = 지난날/오늘/다가올 날 머리글 아래 모든 질문(처음엔 모두 접힘, 접힌 줄은 질문만). 펼치면 답 카드: 내 답 맨 위("나"), 나머지 가나다순.
-   사람별 = 함께한 사람(나 맨 위, 가나다순) → 사람별 넘겨보기. 쓰기 버튼은 없다(공개 후 걸기는 미정) */
-function openReadSheet(){
- var h='<div class="grip" aria-hidden="true"></div><div class="sh-top"><h3 id="rs-t">질문별로 읽기</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기">'+ico("close")+'</button></div>'
-  +'<div class="rseg" role="tablist" aria-label="읽는 방법"><button type="button" role="tab" id="rt-q" aria-selected="true" aria-controls="rp-q" data-act="rseg" data-v="q">질문별</button><button type="button" role="tab" id="rt-p" aria-selected="false" aria-controls="rp-p" tabindex="-1" data-act="rseg" data-v="p">사람별</button></div>'
-  +'<div class="sh-scroll rpan" id="rp-q" role="tabpanel" aria-labelledby="rt-q"><p class="lead">질문을 누르면 펼쳐져요. 내 답이 맨 위, 나머지는 닉네임 가나다순이에요.</p>';
+/* 공개 후 읽기 시트(트리를 누르면, 높이 약 85%): 맨 위 [질문 | 함께한 사람].
+   질문 = 지난날/오늘/다가올 날 머리글 아래 모든 질문(처음엔 모두 접힘, 접힌 줄은 질문 + 오른쪽 쓰기/내 답). 펼치면 답 카드: 내 답 맨 위("나"), 나머지 가나다순.
+   함께한 사람 = 나 맨 위, 가나다순 → 사람별 넘겨보기 */
+/* 질문 시트 공통 머리: 제목 + 닫기 + [질문 | 함께한 사람] (12-02 대표: 공개 전·후, 인원과 상관없이 언제나) */
+function sheetHead(qTitle,pTitle){return '<div class="grip" aria-hidden="true"></div><div class="sh-top"><h3 id="rs-t">'+qTitle+'</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기">'+ico("close")+'</button></div>'
+  +'<div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" id="rt-q" aria-selected="true" aria-controls="rp-q" data-act="rseg" data-v="q" data-title="'+qTitle+'">질문</button><button type="button" role="tab" id="rt-p" aria-selected="false" aria-controls="rp-p" tabindex="-1" data-act="rseg" data-v="p" data-title="'+pTitle+'">함께한 사람</button></div>';}
+/* 공개 후 질문 줄: 펼치기 버튼 + 오른쪽에 내가 안 답한 질문은 "쓰기", 답한 질문은 "내 답"(고치기). 지난 시즌에는 없음 */
+function writeBtnHTML(qi){var m=myAns(qi);
+ return '<button class="qw" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'">'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';}
+function openReadSheet(){var canWrite=!ST.past;
+ var h=sheetHead("질문별로 읽기","함께한 사람")
+  +'<div class="sh-scroll rpan" id="rp-q" role="tabpanel" aria-labelledby="rt-q"><p class="lead">질문을 누르면 펼쳐져요. 내 답이 맨 위, 나머지는 닉네임 가나다순이에요.'+(canWrite?' 지금 걸어도 바로 함께 읽어요.':'')+'</p>';
  ZONES.forEach(function(z){h+='<h4 class="grpl">'+chip(z.k)+'</h4>';
   qsOf(z.k).forEach(function(qi){var as=ansQ(qi);
-   h+='<button class="qfold" type="button" data-act="qfold" aria-expanded="false" aria-controls="qa'+qi+'"><span class="t"><b>'+Q[qi].t+'</b></span><span class="chev" aria-hidden="true">'+ico("down",18)+'</span></button>'
+   h+='<div class="qhd"><button class="qfold" type="button" data-act="qfold" aria-expanded="false" aria-controls="qa'+qi+'"><span class="t"><b>'+Q[qi].t+'</b></span><span class="chev" aria-hidden="true">'+ico("down",18)+'</span></button>'+(canWrite?writeBtnHTML(qi):'')+'</div>'
     +'<div class="qa" id="qa'+qi+'" hidden>'+as.map(arowHTML).join("")+'</div>';});});
- h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden><p class="lead">나를 맨 위에, 나머지는 닉네임 가나다순이에요. 누르면 그 사람의 답을 넘겨 읽어요.</p>'+prowsHTML()+'</div>';
- pushSheet(h,"모두의 답 읽기","tall");}
+ h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden><p class="lead">나를 맨 위에, 나머지는 닉네임 가나다순이에요. 누르면 그 사람의 답을 넘겨 읽어요.</p>'+prowsHTML("read")+'</div>';
+ pushSheet(h,"질문과 함께한 사람","tall");}
 function setReadSeg(b){var sh=b.closest(".sheet"),v=b.dataset.v;if(!sh)return;
  sh.querySelectorAll('[data-act="rseg"]').forEach(function(x){var on=x.dataset.v===v;x.setAttribute("aria-selected",String(on));x.tabIndex=on?0:-1;});
  sh.querySelector("#rp-q").hidden=v!=="q";sh.querySelector("#rp-p").hidden=v!=="p";
- sh.querySelector("#rs-t").textContent=v==="q"?"질문별로 읽기":"사람별로 읽기";}
+ sh.querySelector("#rs-t").textContent=b.dataset.title;}
 
 /* 함께한 사람 (닉네임 가나다순, 첫소리 묶음, 내 줄에만 "나") */
-/* 나는 머리글 없이 맨 위, 그 아래 가나다순 첫소리 머리글. read=false면 누르지 않는 줄(공개 전) */
-function prowsHTML(read){var last="",h="";if(read==null)read=true;
+/* 나는 머리글 없이 맨 위, 그 아래 가나다순 첫소리 머리글.
+   mode "read"(공개 후) = 누르면 그 사람의 답 넘겨보기 / "spot"(공개 전) = 누르면 시트가 닫히고 그 사람이 눈길 위에서 잠깐 반짝(답 없음) */
+function prowsHTML(mode){var last="",h="";mode=mode||"read";
  peopleOrder().forEach(function(p){var me=p===ME;
   if(!me){var k=cho(p);if(k!==last){h+='<span class="ini" aria-hidden="true">'+k+'</span>';last=k;}}
   var inner='<span class="avatar">'+avStr(p)+'</span><span class="nm">'+p+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span>';
-  if(read)h+='<button class="prow" type="button" data-act="prow" data-n="'+p+'" aria-label="'+p+(me?"(나)":"")+', 답 넘겨 읽기">'+inner+'<span class="chev" aria-hidden="true">›</span></button>';
-  else h+='<div class="prow" role="listitem" aria-label="'+p+(me?"(나)":"")+'">'+inner+'</div>';});return h;}
+  if(mode==="read")h+='<button class="prow" type="button" data-act="prow" data-n="'+p+'" aria-label="'+p+(me?"(나)":"")+', 답 넘겨 읽기">'+inner+'<span class="chev" aria-hidden="true">›</span></button>';
+  else h+='<button class="prow" type="button" data-act="spot" data-n="'+p+'" aria-label="'+p+(me?"(나)":"")+', 눈길에서 찾기">'+inner+'</button>';});return h;}
 /* 3안 "외 n명" 팻말 → 함께한 사람 시트 */
 function openPeople(){var n=currentSet().length;
  pushSheet('<div class="grip" aria-hidden="true"></div><div class="sh-top"><h3>함께한 사람 '+n+'명</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기">'+ico("close")+'</button></div><p class="lead">나를 맨 위에, 나머지는 닉네임 가나다순이에요. 누르면 그 사람의 답을 넘겨 읽어요.</p><div class="sh-scroll">'+prowsHTML()+'</div>',"함께한 사람 "+n+"명, 닉네임 가나다순");}
@@ -1083,15 +1116,18 @@ function openPeople(){var n=currentSet().length;
 /* 공개 전 질문 시트(트리를 누르면): 구역 머리글 아래 질문 줄. 내가 답한 질문은 "내 답"(누르면 그 답 고치기), 아니면 "쓰기".
    개수·진행 표시 없음. 남의 답은 본문도 개수도 없다 */
 function myAns(qi){var m=allAnswers().filter(function(a){return a.n===ME&&a.q===qi;});return m[m.length-1]||null;}
-function openAskSheet(){var h='<div class="grip" aria-hidden="true"></div><div class="sh-top"><h3>질문에 답하기</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기">'+ico("close")+'</button></div><p class="lead">하나만 걸어도 괜찮아요. 다른 사람 답은 12월 25일에 함께 공개돼요.</p><div class="sh-scroll">';
+function openAskSheet(){var h=sheetHead("질문에 답하기","함께한 사람")
+  +'<div class="sh-scroll rpan" id="rp-q" role="tabpanel" aria-labelledby="rt-q"><p class="lead">하나만 걸어도 괜찮아요. 다른 사람 답은 12월 25일에 함께 공개돼요.</p>';
  ZONES.forEach(function(z){h+='<h4 class="grpl">'+chip(z.k)+'</h4>';qsOf(z.k).forEach(function(qi){var m=myAns(qi);
   h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+Q[qi].t+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
- h+='</div>';pushSheet(h,"질문에 답하기");}
+ /* 공개 전 함께한 사람: 닉네임만(답·개수 없음). 누르면 눈길 위에서 그 사람이 잠깐 반짝 */
+ h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden><p class="lead">나를 맨 위에, 나머지는 닉네임 가나다순이에요. 누르면 눈길에서 찾아 줘요. 답은 12월 25일에 함께 공개돼요.</p>'+prowsHTML("spot")+'</div>';
+ pushSheet(h,"질문과 함께한 사람");}
 /* 종이 글쓰기. ed가 있으면 내 답 고치기(같은 화면, 글이 채워져 있다) */
 function openEditor(qi,ed){pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(ed?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">걸기</button></div>'
   +'<div class="qline">'+chip(Q[qi].z)+'<span class="qt" id="edq">'+Q[qi].t+'</span></div>'
   +'<textarea class="edtext" data-autofocus aria-labelledby="edq" placeholder="떠오르는 대로 한 줄이면 충분해요." maxlength="400">'+(ed?esc(ed.t):'')+'</textarea>'
-  +'<div class="toolbar bottom"><span class="avatar">'+avStr(ME)+'</span><span class="w">털실로 걸어요</span></div>',{paper:true,from:"b",data:{q:qi,edit:ed?ed.id:null}});}
+  +'<div class="toolbar bottom"><span class="avatar">'+avStr(ME)+'</span><span class="w">털실로 걸어요'+(!ST.past&&ST.phase==="after"?' · 걸면 바로 모두에게 보여요':'')+'</span></div>',{paper:true,from:"b",data:{q:qi,edit:ed?ed.id:null}});}
 function hang(){var L=topLayer();if(!L||!L.data)return;var ta=L.els[0].querySelector("textarea"),txt=ta.value.trim();
  if(!txt){toast("한 줄만 적어도 걸 수 있어요");ta.focus();return;}
  if(L.data.edit){ST.edits[L.data.edit]=txt;closeAll();toast("고쳐 걸었어요");}
@@ -1112,7 +1148,7 @@ function openReveal(){
   +'<span class="metag" aria-hidden="true" hidden>나</span></div>'
   +'<div class="rvend"><h2 class="bigq">12월 25일, 공개됐어요</h2><button class="btn primary" type="button" data-act="mixread">한 통씩 넘겨 읽기</button><button class="btn ghost rvlater" type="button" data-act="closeall">나중에 트리에서 골라 읽을게요</button></div>';
  /* 끝나면 미끄러지지 않고 사라져(0.35초) 같은 구도의 마당이 드러난다. 마당은 첫 진입 안내를 띄운다 */
- var L=pushScreen(h,{instant:true,cls:"rvscr",from:"f",onGone:function(instant){if(!instant)showIntro();}});var root=L.els[0],box=root.querySelector(".rvscene");
+ var L=pushScreen(h,{instant:true,cls:"rvscr",from:"f",onGone:function(instant){if(!instant)enterYard();}});var root=L.els[0],box=root.querySelector(".rvscene");
  var cvs=box.querySelectorAll("canvas"),cv=cvs[0],fxc=cvs[1],dark=box.querySelector(".rvdark"),glowEl=box.querySelector(".rvglow"),layer=box.querySelector(".rvlayer"),
      ask=box.querySelector(".rvask"),act=box.querySelector(".rvmine,.rvrib"),metag=box.querySelector(".metag"),skip=root.querySelector(".skip"),endEl=root.querySelector(".rvend");
  /* 구도 (풀스크린): 장면 = 화면 전체 높이. 장면 전체(트리·집·울타리·눈길·사람·달·별)를 같은 정수 배율 S로 그린다.
@@ -1305,6 +1341,7 @@ function hlCard(id){var T=topLayer();if(!T||T.kind!=="sheet")return;var sh=T.els
  setTimeout(function(){card.classList.remove("hl");},1400);}
 function setFold(b,open){var panel=document.getElementById(b.getAttribute("aria-controls"));
  b.setAttribute("aria-expanded",String(open));b.classList.toggle("open",open);if(panel)panel.hidden=!open;
+ if(b.parentNode&&b.parentNode.classList.contains("qhd"))b.parentNode.classList.toggle("open",open);
  var w=b.querySelector(".who");if(w)w.hidden=open;b.querySelector(".chev").innerHTML=ico(open?"up":"down",18);}
 function hmHTML(id){var cs=ST.comments[id]||[];if(!cs.length)return "";
  return '<div class="hmw"><span class="label">한마디</span>'+cs.map(function(c){return '<div class="hm"><span class="avatar">'+avStr(c.n)+'</span><p><span class="n">'+c.n+'</span>'+esc(c.t)+'</p></div>';}).join("")+'</div>';}
@@ -1323,7 +1360,11 @@ function renderFlip(L,dir){var F=L.data,root=L.els[0],end=F.i>=F.seq.length,a=en
   else if(F.mode==="p")leaf='<article class="leaf cur" aria-roledescription="넘겨보는 답" aria-label="'+F.name+'님의 답, '+esc(Q[a.q].t)+'">'+chip(Q[a.q].z).replace('class="seg-chip','style="align-self:flex-start" class="seg-chip')+'<p class="lq">'+Q[a.q].t+'</p><span class="meta" style="margin-top:2px">'+dayText(a)+'</span><p class="lans">'+esc(a.t)+'</p>'+hmHTML(a.id)+'</article>';
   else leaf='<article class="leaf cur" aria-roledescription="넘겨보는 답" aria-label="'+a.n+'님의 답"><div class="lwho"><span class="avatar">'+avStr(a.n)+'</span><span><b>'+a.n+(a.n===ME?'<span class="own" aria-hidden="true">나</span>':'')+'</b><span class="meta">'+dayText(a)+'</span></span></div><p class="lans">'+esc(a.t)+'</p>'+hmHTML(a.id)+'</article>';
  }else if(F.mode==="m"){
-  leaf='<article class="leaf cur endleaf" aria-label="모두 넘겨 읽었어요"><h4>모두 넘겨 읽었어요</h4><p>이제 트리를 누르면 질문별로, 사람별로 골라 읽을 수 있어요.</p><button class="btn primary" type="button" data-act="closeall">트리로 가기</button></article>';
+  leaf='<article class="leaf cur endleaf" aria-label="모두 넘겨 읽었어요"><h4>모두 넘겨 읽었어요</h4><p>이제 트리를 누르면 질문이나 함께한 사람을 골라 읽을 수 있어요.</p><button class="btn primary" type="button" data-act="closeall">트리로 가기</button></article>';
+ }else if(F.mode==="p"&&!F.seq.length&&F.name===ME&&!ST.past){
+  /* 내가 건 답이 하나도 없을 때 내 얼굴 장식·내 줄을 누르면: 탓하지 않고 걸 수 있는 길만 */
+  leaf='<article class="leaf cur endleaf" aria-label="아직 걸어 둔 답이 없어요"><span class="avatar" style="width:60px;height:60px">'+avStr(ME)+'</span><h4>아직 걸어 둔 답이 없어요</h4><p>질문을 골라 지금 걸어도 바로 함께 읽어요.</p>'
+   +'<button class="btn primary" type="button" data-act="gowrite">질문 보고 쓰기</button>'+homeBtn("paper")+'</article>';
  }else if(F.mode==="p"){var np=nextPerson(F.name);
   leaf='<article class="leaf cur endleaf" aria-label="끝까지 넘김">'+'<span class="avatar" style="width:60px;height:60px">'+avStr(F.name)+'</span><h4>'+(F.name===ME?"내 답을":F.name+"님 답을")+' 끝까지 넘겼어요</h4><p>다른 사람의 답도 읽어 볼 수 있어요.</p>'
    +(np?'<button class="btn primary" type="button" data-act="endnext">다음 사람, '+np+'</button>'+homeBtn("paper"):homeBtn("primary"))+'</article>';
@@ -1379,6 +1420,8 @@ phone.addEventListener("click",function(e){var b=e.target.closest("[data-act]");
   case "prow":openFlip("p",b.dataset.n,null,"people");break;
   case "flipback":backFromFlip();break;
   case "pickq":{var qn=+b.dataset.q;openEditor(qn,myAns(qn));break;}
+  case "spot":{var sn=b.dataset.n;closeTop();if(YARD&&YARD.spot)YARD.spot(sn);break;}
+  case "gowrite":closeAll(true);openReadSheet();break;
   case "hang":hang();break;
   case "prev":if(L)step(L,-1);break;
   case "next":if(L)step(L,1);break;
@@ -1388,7 +1431,7 @@ phone.addEventListener("click",function(e){var b=e.target.closest("[data-act]");
   case "rvskip":if(L&&L.data&&L.data.finish)L.data.finish();break;
   case "mixread":openFlip("m");break;
   case "savephoto":toast("프로토타입에서는 저장되지 않아요");break;
-  case "pastback":ST.past=false;renderYard();break;
+  case "pastback":ST.past=false;renderYard(true);break;
  }});
 document.addEventListener("keydown",function(e){
  if(e.key==="Escape"){if(document.body.classList.contains("ctl-open")){closeCtl();return;}if(isFlip(topLayer())){backFromFlip();e.preventDefault();}else if(LAYERS.length){closeTop();e.preventDefault();}return;}
@@ -1398,21 +1441,24 @@ document.addEventListener("keydown",function(e){
 /* ===== 테스트 컨트롤 (폰 바깥) ===== */
 var NAMES={variant:{"1":"1안","3":"3안"},theme:{fir:"초록",night:"남색"},phase:{before:"공개 전",after:"공개 후"}};
 var tbar=document.getElementById("tbar"),ctl=document.getElementById("ctl");
-function updateTestbar(){tbar.textContent="테스트 설정 · "+NAMES.phase[ST.phase]+" · "+NAMES.variant[ST.variant]+" · "+ST.count+"명 · "+NAMES.theme[ST.theme]+" · 연출 "+ST.rv+(ST.rv==="A"?(ST.tap==="on"?" 탭":" 탭 없음"):"");}
+function updateTestbar(){tbar.textContent="테스트 설정 · "+NAMES.phase[ST.phase]+" · "+NAMES.variant[ST.variant]+" · "+ST.count+"명 · "+(ST.mine==="none"?"내 답 없음 · ":"")+NAMES.theme[ST.theme]+" · 칩 "+ST.capa+"% · 연출 "+ST.rv+(ST.rv==="A"?(ST.tap==="on"?" 탭":" 탭 없음"):"");}
 function closeCtl(){document.body.classList.remove("ctl-open");try{tbar.focus({preventScroll:true});}catch(e){}}
 function pressCtl(c,v){ctl.querySelectorAll('[data-c="'+c+'"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===String(v)));});}
 function setCtl(c,v){
  if(c==="variant")ST.variant=v;else if(c==="count")ST.count=+v;
  else if(c==="phase"){ST.phase=v;ST.past=false;}
  else if(c==="rv")ST.rv=v;else if(c==="tap")ST.tap=v;
+ else if(c==="mine")ST.mine=v;
+ else if(c==="capa"){ST.capa=v;phone.style.setProperty("--capa",String(+v/100));}
  else if(c==="theme"){ST.theme=v;phone.classList.remove("theme-fir","theme-night");phone.classList.add("theme-"+v);}
  pressCtl(c,v);
- if(c!=="theme"&&c!=="rv"&&c!=="tap"){closeAll(true);renderYard(true);}
+ if(c!=="theme"&&c!=="rv"&&c!=="tap"&&c!=="capa"){closeAll(true);renderYard(true);}
  updateTestbar();}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c;
- if(c==="reset"){ST.added=[];ST.edits={};MID=0;resetComments();ST.past=false;closeAll(true);renderYard(true);toast("처음 상태로 돌렸어요");}
- else if(c==="go"){closeCtl();if(!LAYERS.length)showIntro();}
- else if(c==="reveal"){closeCtl();ST.past=false;ST.phase="after";pressCtl("phase","after");updateTestbar();closeAll(true);renderYard();openReveal();}
+ if(c==="reset"){ST.added=[];ST.edits={};MID=0;resetComments();ST.past=false;SEEN.before=false;SEEN.after=false;closeAll(true);renderYard(true);toast("처음 상태로 돌렸어요");}
+ else if(c==="go"){closeCtl();if(!LAYERS.length)enterYard();}
+ /* 실제로는 공개일 연출이 공개 후 첫 진입이다: 연출을 볼 때 공개 후 안내를 아직 안 본 것으로 돌린다 */
+ else if(c==="reveal"){closeCtl();ST.past=false;ST.phase="after";SEEN.after=false;pressCtl("phase","after");updateTestbar();closeAll(true);renderYard();openReveal();}
  else if(c==="past"){closeCtl();ST.past=true;closeAll(true);renderYard();}
  else setCtl(c,b.dataset.v);});
 tbar.addEventListener("click",function(){document.body.classList.add("ctl-open");var f=ctl.querySelector("button");if(f)f.focus({preventScroll:true});});
