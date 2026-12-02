@@ -31,7 +31,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
-- 리뷰 순서: CI 통과 → `qa-reviewer` 판정(PR 코멘트 또는 `progress.md`) → 대표 승인 → squash 머지.
+- 리뷰 순서: CI 통과 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress.md`) → 대표 승인 → squash 머지.
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
 ## 릴리즈

@@ -7,4 +7,4 @@
 - 탐색·조사처럼 결과물이 큰 일은 서브에이전트에 맡겨 메인 컨텍스트를 깨끗하게 둔다.
 - 세션 시작은 `/session-start`, 끝은 `/handoff` 스킬을 쓴다.
 - 기능·계약 변경은 `/feature` 스킬로 진행한다. 주간 회고는 `/weekly-retro`(예약 작업이 매주 실행).
-- 전문가: frontend-dev, backend-dev, test-designer, qa-reviewer, content-writer, designer, marketer.
+- 전문가: frontend-dev, backend-dev, test-designer, qa-reviewer, db-reviewer, content-writer, designer, marketer.
