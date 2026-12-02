@@ -17,6 +17,69 @@
 - **막힌 것**: 없음
 - **다음 시작점**: `server/app/services/answering.py`(`_tally`, `_participants`, `list_answer_page`, `create_answer`), `server/app/api/common.py`
 
+## 2026-11-19 — #45 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 계약 fd9b421(대표 승인 — 동작 변경), 명확화 7bec7ff → 인수 테스트(test-designer, f8c8b08..2a00cf7) → 설계 메모 → 구현(backend-dev, ee70514..25bf438) → QA 1차 통과(pytest 2787, 동시성 3회 반복 흔들림 없음, 수동 뮤턴트 11/11, mutmut 생존은 모두 동등).
+- **결정과 이유**
+  - 대표: 기본값 임시(풀 5+10, 풀 대기 5초, 잠금 3초, 문장 10초), 잘못된 값은 기본값으로 덮지 않고 DB 준비 안 됨.
+  - PM(명확화): 환경 변수는 앞뒤 ASCII 공백류 4개만 지우고 ASCII 숫자만, 인자는 파이썬 int만, 틀린 값이 몇 개든 경고 한 줄.
+  - PM(설계): 닉네임 잠금은 새 `nickname_key` 해시 키, 잠금 키는 sha256 앞 4바이트, 해시 함수는 모듈별 private, `NICKNAME_LOCK_KEY` 삭제.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨 필요 — 기존 인수 테스트는 그대로, 새 파일만 추가. CI 보호 규칙은 추가도 변경으로 본다). 운영 값은 로드맵 7 부하 테스트. 후속 이슈: 옛 키로 잠그는 회귀를 인수 수준에서 잡는 닉네임 경쟁 테스트(QA 권고).
+- **막힌 것**: 없음
+- **다음 시작점**: #44(`/home/claude/wt-44`, 구현 중).
+
+## 2026-11-19 — #45 DB 풀·시간 제한, 잠금 키 해시 구현 (backend-dev, 브랜치 `chore/45-db-pool-timeouts`)
+
+- **한 일**: 계약 `server-foundation.md`(fd9b421, 7bec7ff)을 구현했다. 인수 테스트(f8c8b08, e93bbaa, e7cba72, 2a00cf7)는 고치지 않고 통과했다.
+  - `server/app/config.py`: `DatabaseSettings` 추가. `DB_` 접두어, StrictInt와 범위 검사, 따로 만든 env 소스(`_DbEnvSource`)가 공백류 4개를 지우고 ASCII 숫자만 받는다.
+  - `server/app/db/session.py`: `create_engine(url, settings)`가 풀 설정을 쓰고, asyncpg `server_settings`로 `lock_timeout`·`statement_timeout`을 건다.
+  - `server/app/main.py`: 설정이 틀리면 엔진이 없고, 변수 이름만 담은 WARNING 1줄을 남긴다.
+  - 잠금 키: `answering.season_lock_key`와 `seasons.lock_key`를 SHA-256 앞 4바이트로 바꿨다. 닉네임은 전역 키 대신 `nickname_key` 해시 키를 쓴다(`NICKNAME_LOCK_KEY` 삭제).
+  - 단위 테스트 추가: `server/tests/unit/test_db_settings_internals.py`, `server/tests/unit/test_lock_keys_internals.py`.
+  - 문서: overview, README, `.env.example`, backend.md 9절.
+- **결정과 이유**
+  - 시간 제한은 `connect` 이벤트의 SET 대신 `server_settings`로 건다. 연결을 열 때 왕복이 하나 더 생기지 않는다. PgBouncer transaction 모드를 쓰게 되면 역할 설정이나 `SET LOCAL`로 바꿔야 한다.
+  - 닉네임은 UNIQUE + savepoint 방식을 쓰지 않는다. 동시 맞바꾸기에서 교착이 나 503이 되기 때문이다.
+  - 시간 초과 → 503은 기존 `in_transaction`의 `except Exception`으로 충분해서 새 코드를 넣지 않았다.
+- **남은 일**:
+  - qa-reviewer 검수.
+  - 운영 값은 로드맵 7 부하 테스트와 함께 정한다.
+  - 범위 밖: `idle_in_transaction_session_timeout`, 전역 예외 처리기, #47 로그 등급.
+  - 배포 중 옛 인스턴스와 새 인스턴스가 같이 돌면 잠금 키가 달라 몇 초 동안 상호 배제가 깨질 수 있다. 출시 전이라 영향이 없다.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/config.py`, `server/app/db/session.py`, `server/app/services/nicknames.py`
+
+## 2026-11-19 — #47 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 계약 15e70b4(대표 승인 — 동작 변경), 명확화 605eeba·4818b2e → 인수 테스트(test-designer, c2a577a..64cf2c1) → 설계 메모(`log_failure` 공개 이름을 계약에 올림) → 구현(backend-dev, 1fd8c8e..0b1e9ac) → QA 1차 통과(pytest 2763, 수동 뮤턴트 6개 중 5 잡음, 1 동등). `features.json`에는 이 항목 없음.
+- **결정과 이유**
+  - 대표: 발송기 없음 503은 문자를 보내는 두 엔드포인트만(`/auth/*` 전체 아님 — 로그인 확인·로그아웃·내 정보까지 막을 이유 없음).
+  - PM(명확화): `SMS_SENDER`는 앞뒤 ASCII 공백류 4개만 지우고 ASCII 대소문자 무시. 503은 429보다도 먼저. 예외는 앱 밖으로 다시 올리지 않는다(uvicorn 트레이스백에 예외 메시지가 남지 않게). naive 시계 ERROR, `/health/db` 실패도 분류 규칙.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨). 솔라피 연결 전까지 운영에서 문자 로그인 503(의도). 로드맵 9에서 `app` 로거 ERROR 집계. #48(flaky 로그 검사).
+- **막힌 것**: 없음
+- **다음 시작점**: #45(`/home/claude/wt-45`, 구현 중), #44(`/home/claude/wt-44`, 인수 테스트 중).
+
+## 2026-11-19 — #47 문자 발송기 명시와 전역 예외 처리 구현 (backend-dev, 브랜치 `feat/47-sms-sender-errors`)
+
+- **한 일**: 계약 15e70b4·605eeba·4818b2e를 구현했다. 인수 테스트(c2a577a..64cf2c1)는 수정하지 않고 통과한다. `git diff 64cf2c1 -- server/tests/acceptance/`가 비어 있다.
+  - `server/app/main.py`: lifespan에서 `_sms_sender_from_env()`로 발송기를 고른다. 전역 예외는 순수 ASGI 미들웨어 `_CatchAll`이 처리한다. `/health/db` 실패도 `log_failure`로 기록한다.
+  - `server/app/api/common.py`: 공개 이름 `log_failure` 추가.
+  - `server/app/api/auth.py`, `server/app/api/account_delete.py`: `sms_sender: SmsSender | None`. 문자를 보내는 엔드포인트는 맨 앞에서 503.
+  - 단위 테스트: `server/tests/unit/test_main_and_sms_internals.py`.
+  - 문서: overview, `server/README.md`, `server/.env.example`.
+  - pytest 2763 통과.
+- **결정과 이유**
+  - 발송기 없음은 deps의 `sms_sender=None` 하나로 표현한다. 상태를 한 곳에만 두고, mypy가 보내기 전에 걸러 내도록 강제하기 위해서다.
+  - `SMS_SENDER` 비교는 `strip(" \t\n\r")`, `isascii()`, `lower()`다. `casefold()`와 기본 `strip()`은 계약과 어긋난다.
+  - Starlette `exception_handler(Exception)`를 쓰지 않는다. `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올린다. 그래서 `ServerErrorMiddleware` 안쪽, `ExceptionMiddleware` 바깥에 순수 ASGI 미들웨어를 둔다.
+  - 응답이 시작된 뒤 생긴 예외는 기록만 하고 다시 올리지 않는다.
+- **남은 일**: QA 검수, PR(`Closes #47`).
+  - 대표 알림: `SMS_SENDER`가 없는 운영에서는 로그인 문자가 503이다. 솔라피 승인 전까지 운영 로그인이 막힌다.
+  - 로컬 `.env`에 `SMS_SENDER=console`이 필요하다.
+  - 로드맵 9 "오류 모아 보기"에서 `app` ERROR 기록을 집계한다. 예외가 uvicorn·OTel까지 올라가지 않으므로 이 기록이 유일한 신호다.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/main.py` `_CatchAll`, `server/app/api/common.py` `log_failure`
+
 ## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
 
 - **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.

@@ -43,9 +43,30 @@ curl localhost:8080/health      # {"status":"ok"}
 curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unavailable"}
 ```
 
+### DB 연결 풀·시간 제한 (선택, 계약: `docs/architecture/server-foundation.md` "실행 환경")
+
+| 환경 변수 | 기본값 | 범위 |
+|---|---|---|
+| `DB_POOL_SIZE` | `5` | 1–50 |
+| `DB_MAX_OVERFLOW` | `10` | 0–50 |
+| `DB_POOL_TIMEOUT_MS` | `5000` | 100–60000 |
+| `DB_LOCK_TIMEOUT_MS` | `3000` | 100–60000 |
+| `DB_STATEMENT_TIMEOUT_MS` | `10000` | 100–300000 |
+
+마이그레이션(`alembic`)에는 위 시간 제한이 걸리지 않는다(`migrations/env.py`가 자체 엔진을 쓴다).
+
+값은 앞뒤 공백을 지운 ASCII 10진수만 받는다. 없거나 비었으면 기본값이다. 하나라도 틀리면(정수 아님,
+범위 밖) 앱은 뜨지만 DB를 쓰는 엔드포인트와 `/health/db`가 모두 503이고, 시작 로그에 틀린 변수 이름이
+담긴 WARNING이 한 줄 남는다(값은 남기지 않는다). 요청 중 잠금 대기·문장·빈 연결 대기 시간이 넘으면
+`503 {"error":"unavailable"}`이고 그 요청은 아무것도 남기지 않는다.
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
-로컬 기본 앱은 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
+기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.
+그러면 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
+`SMS_SENDER`가 없거나 모르는 값이면 발송기 없음이다. 시작할 때 WARNING 한 줄을 남기고,
+`POST /auth/otp/request`와 `POST /me/delete/otp`는 `503 {"error":"unavailable"}`이다. 다른
+엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않는다(솔라피 값은 대표 승인 뒤 추가).
 인증번호를 눈으로 받으려면 `create_app(sms_sender=...)`에 직접 만든 `SmsSender`를 넘긴다. 키셋이나
 `DATABASE_URL`이 준비되지 않으면 `/auth/*`는 모두 `503 {"error":"unavailable"}`이고 `/health`는 200이다.
 

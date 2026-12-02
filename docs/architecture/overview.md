@@ -7,13 +7,14 @@
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
-  - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 로컬은 `ConsoleSender`. → ADR 0005
+  - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 기본 앱의 발송기는 환경 변수 `SMS_SENDER`로 명시한다(#47). 지금 받는 값은 `console`(`ConsoleSender`, 로컬·개발 전용) 하나다. 없거나 모르는 값이면 발송기 없음이고, 문자를 보내는 `POST /auth/otp/request`, `POST /me/delete/otp`는 모든 검사보다 먼저 503이다. → ADR 0005
+  - 오류: 잡히지 않은 예외는 전역 미들웨어(`app/main.py` `_CatchAll`, 순수 ASGI)가 `503 {"error": "unavailable"}`으로 바꾸고, ASGI 서버로 다시 올리지 않는다. 예외 때문에 503이 되는 곳은 모두 `app.api.common.log_failure`로 한 줄을 남긴다. 등급은 DB 오류(`SQLAlchemyError`/`OSError`) `WARNING`, 그 밖 `ERROR`이고, 문자 발송 실패는 언제나 `WARNING`이다(server-foundation "예외 로그", #47)
   - 모듈 구조
-    - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None)
-    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크. lifespan에서 DB 엔진과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503
+    - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None). `DatabaseSettings`는 선택 `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·`DB_POOL_TIMEOUT_MS`·`DB_LOCK_TIMEOUT_MS`·`DB_STATEMENT_TIMEOUT_MS`(ASCII 10진수, 범위 검사, 인자는 int만)
+    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다. DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
     - `app/services/auth.py` — 인증번호 요청·확인(목적별: `check_code`), 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
-    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
+    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
     - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. `SeasonDetail`·`InviteSeason` 응답 모양
     - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록(keyset 페이지)·상세, 초대 코드로 열기
     - `app/api/answers.py` — `/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}` 라우터. 오류 코드 → 상태 코드, `AnswerItem` 응답 모양
@@ -30,7 +31,10 @@
     - `app/services/answers.py` — 답 목록(공개일 규칙), `app/services/accounts.py` — 게스트 병합
     - `migrations/` — Alembic(async, `DATABASE_URL`만 읽음). 컨테이너 시작 시 자동 실행하지 않음
   - 배포 이미지: `server/Dockerfile` (uv, 비루트, `PORT` 기본 8080)
-- DB: PostgreSQL 16, Cloud SQL 서울. 앱은 `DATABASE_URL`만 안다. → ADR 0003
+  - 배포 주의(#45): advisory lock 키 계산(네임스페이스·해시)을 바꾸는 배포는 옛 인스턴스와 새 인스턴스가 함께 도는 동안 같은 자원에 다른 키를 잡아 상호 배제가 잠깐 깨진다. 이런 배포는 트래픽을 한 번에 전환한다.
+  - 마이그레이션(alembic, `migrations/env.py`)은 자체 엔진을 써서 `DB_LOCK_TIMEOUT_MS`·`DB_STATEMENT_TIMEOUT_MS`가 걸리지 않는다. 운영 마이그레이션의 별도 `lock_timeout`은 로드맵 7 후보.
+- DB: PostgreSQL 16, Cloud SQL 서울. 앱은 `DATABASE_URL`과 풀·시간 제한 설정(`DB_*`)만 안다. → ADR 0003
+  - 엔진 풀은 `DB_POOL_SIZE` + `DB_MAX_OVERFLOW`, 빈 연결 대기 `DB_POOL_TIMEOUT_MS`. 모든 연결은 asyncpg `server_settings`로 `lock_timeout`·`statement_timeout`을 갖는다(PgBouncer transaction 모드를 쓰게 되면 역할 설정이나 `SET LOCAL`로 바꿔야 한다). 세 시간 초과는 모두 `503 unavailable`이고 트랜잭션은 롤백된다.
 - 특정 BaaS에 의존하지 않는다. 서버·DB 코드는 클라우드 전용 API를 쓰지 않는다. 키셋 복호화용 KMS는 Tink의 KMS 클라이언트로만 쓰고 URI prefix로 교체할 수 있다(ADR 0006).
 
 ## 데이터 모델
@@ -74,7 +78,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 - `POST /seasons` → 201(로그인), `GET /seasons`(페이지, 기본 20·최대 50, 아래 "목록 페이지 나누기"), `GET /seasons/{season_id}`(주인만, 아니면 404), `GET /invites/{code}`(로그인 없음).
 - `/seasons*` 순서: 준비 안 됨 503 → Bearer 형식 401 → 시계가 naive면 503 → 세션 조회 401 → 본문 400 → 생성 횟수 429 → 저장. 세션 조회와 저장은 한 트랜잭션이다.
-- 생성 횟수는 `seasons.created_at`(= 앱 `clock()`)으로 센다. 창 `(now - 86400초, now]`에 20개면 429, `Retry-After`는 창 안 가장 이른 `created_at` + 86400초까지 남은 초(올림). 한 계정의 생성은 `pg_advisory_xact_lock(시즌 네임스페이스, 계정 id 앞 4바이트)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 수락이 20개를 넘지 않고, 경쟁 때문에 503이 나지 않는다.
+- 생성 횟수는 `seasons.created_at`(= 앱 `clock()`)으로 센다. 창 `(now - 86400초, now]`에 20개면 429, `Retry-After`는 창 안 가장 이른 `created_at` + 86400초까지 남은 초(올림). 한 계정의 생성은 `pg_advisory_xact_lock(시즌 네임스페이스, 계정 id의 SHA-256 앞 4바이트)`로 줄 세운다(id 앞 4바이트는 UUIDv7에서 시각이라 쓰지 않는다). 그래서 서버 여러 대가 동시에 받아도 수락이 20개를 넘지 않고, 경쟁 때문에 503이 나지 않는다.
 - 초대 코드는 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 넣는다. 겹치면 코드를 다시 골라 한 요청에서 5번까지 시도하고, 모두 겹치면 503이고 아무것도 남지 않는다.
 - 초대 코드로 열기는 코드를 먼저 정규화한다. 형식이 틀리면 DB를 거치지 않고 404. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임이 없고 답은 개수만 센다(답 본문 열을 SELECT 하지 않는다).
 
@@ -84,8 +88,8 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 - `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`(요약), `GET /invites/{code}/answers`(답 목록 페이지, 기본 50·최대 100, `question_id`로 거르기), `POST /invites/{code}/answers` → 201, `PATCH /answers/{answer_id}` → 200, `DELETE /answers/{answer_id}` → 204. 모두 로그인이 필요하다.
 - 순서: 준비 안 됨 503 → Bearer 형식 401 → 시계가 naive면 503 → 세션 조회(DB 오류 503, 모르는·만료된 토큰 401) → 엔드포인트별 검사. 형식이 틀린 초대 코드는 세션 조회 뒤 시즌을 찾는 SELECT 없이 404, UUID가 아닌 `answer_id`는 404.
-- 닉네임은 계정에 하나, 서비스 전체에서 `nickname_key`로 겹치지 않는다. 규칙은 RFC 8266 방식(계약 "닉네임 규칙"): 입력을 NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로 정리하고, 정리한 값에 금지 글자(`Cc`·`Cf`·`Co`·서로게이트·미할당 `Cn`·`Zl`·`Zp`, Default_Ignorable 고정 목록, noncharacter, U+2800. U+200D·U+FE0E·U+FE0F는 허용)가 있거나, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 없거나, 1–20자가 아니거나, 키가 빈 문자열이면 `400`. 유니코드 기준은 파이썬 3.12 `unicodedata`(15.0.0, `.python-version`). 전각·대소문자·U+200D·U+FE0E·U+FE0F 차이는 겹침, 띄어쓰기 차이는 다른 닉네임, 닮은 글자(UTS #39)는 아직 같게 보지 않는다(로드맵 14). 바꾸기는 모두 `pg_advisory_xact_lock(닉네임 네임스페이스, 0)` 하나로 줄 세운다(드문 쓰기). 그래서 같은 키를 동시에 요청하거나 두 계정이 닉네임을 맞바꾸려 해도 UNIQUE 위반·교착 없이 200/409만 나온다. 바꾸면 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`도 바꾼다.
-- 답 작성은 먼저 `pg_advisory_xact_lock(답 네임스페이스, 시즌 id 앞 4바이트)`로 시즌을 잠그고, 계정 행을 `FOR SHARE`로 읽어 닉네임을 얻는다(닉네임 바꾸기와 겹치면 한쪽이 기다린다). 그다음 시즌이 남아 있나·질문 종류·참여자·이미 답함·시즌 답 수를 SELECT 한 문장(스냅샷 하나, 잠금 뒤 시작)으로 읽고 계약 순서대로 판단한다. 삽입은 `ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`. 그래서 동시 요청에도 201/409만 나오고 1000개를 넘지 않는다.
+- 닉네임은 계정에 하나, 서비스 전체에서 `nickname_key`로 겹치지 않는다. 규칙은 RFC 8266 방식(계약 "닉네임 규칙"): 입력을 NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로 정리하고, 정리한 값에 금지 글자(`Cc`·`Cf`·`Co`·서로게이트·미할당 `Cn`·`Zl`·`Zp`, Default_Ignorable 고정 목록, noncharacter, U+2800. U+200D·U+FE0E·U+FE0F는 허용)가 있거나, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 없거나, 1–20자가 아니거나, 키가 빈 문자열이면 `400`. 유니코드 기준은 파이썬 3.12 `unicodedata`(15.0.0, `.python-version`). 전각·대소문자·U+200D·U+FE0E·U+FE0F 차이는 겹침, 띄어쓰기 차이는 다른 닉네임, 닮은 글자(UTS #39)는 아직 같게 보지 않는다(로드맵 14). 바꾸기는 새 키마다 `pg_advisory_xact_lock(닉네임 네임스페이스, nickname_key의 SHA-256 앞 4바이트)`로 줄 세운다(#45). 키를 쓰는 트랜잭션은 그 키의 잠금을 쥔 하나뿐이고, 다른 계정이 커밋 전에 떠나는 중인 키는 옛 값이 보여 409다. 그래서 같은 키를 동시에 요청하거나 두 계정이 닉네임을 맞바꾸려 해도 UNIQUE 위반·교착 없이 200/409만 나오고, 서로 다른 키끼리는 줄을 서지 않는다. 바꾸면 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`도 바꾼다.
+- 답 작성은 먼저 `pg_advisory_xact_lock(답 네임스페이스, 시즌 id의 SHA-256 앞 4바이트)`로 시즌을 잠그고, 계정 행을 `FOR SHARE`로 읽어 닉네임을 얻는다(닉네임 바꾸기와 겹치면 한쪽이 기다린다). 그다음 시즌이 남아 있나·질문 종류·참여자·이미 답함·시즌 답 수를 SELECT 한 문장(스냅샷 하나, 잠금 뒤 시작)으로 읽고 계약 순서대로 판단한다. 삽입은 `ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`. 그래서 동시 요청에도 201/409만 나오고 1000개를 넘지 않는다.
 - 공개 전 질문은 `clock() < reveal_at`에만, 공개 뒤 질문은 `clock() >= reveal_at`부터 마감 없이 받는다. 공개 뒤 질문은 참여자(그 시즌에 `user_id` 답이 있는 계정)나 시즌 주인만 답한다.
 - 수정·삭제는 내 답 행만 `FOR UPDATE`로 찾는다(본문 열 없이). 공개 뒤 질문의 답이거나 시즌이 공개면 잠긴다(409). 옛 본문은 다른 곳에 옮기지 않는다.
 - 트리 요약(`GET /invites/{code}/tree`): 질문, 질문별 답 수, 내 답이 있는 질문을 `questions LEFT JOIN answers GROUP BY` 한 문장으로 읽는다. 시즌 답 수는 그 합이고 참여 여부는 "내 답이 있는 질문이 있음"이다. 볼 수 있는 계정(참여자 또는 시즌 주인)이면 참여자 목록을 한 문장(`DISTINCT ON (user_id)`로 각자 가장 이른 답, 지금 닉네임)으로 더 읽고, 아니면 `summary: null`이고 닉네임을 읽지 않는다. 어떤 SELECT에도 답 본문이나 본문에서 나온 값이 없다. 시즌 `reveal_at`은 초대 코드로 찾은 행에서 한 번만 읽는다.

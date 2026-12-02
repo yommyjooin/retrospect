@@ -3,6 +3,27 @@
 > 독자: 에이전트(backend-dev, qa-reviewer, PM). 상태: 확정 (2026-11-19).
 > 지금 코드(`server/app/`)가 쓰는 방식을 규칙으로 적었다. 규칙을 바꾸려면 이 문서를 먼저 고친다.
 
+## 0. 폴더 구조 (ADR 0008)
+
+```
+server/app/
+  config.py, sms.py, invite_codes.py, db/, security/   # 기반 모듈. 경로는 server-foundation.md가 정한다
+  http.py              # 공통 HTTP 도우미 (지금 app/api/common.py)
+  features/
+    auth/              # contracts/auth.md
+    seasons/           # contracts/seasons.md
+    answers/           # contracts/answers.md
+    accounts/          # 닉네임, 계정 삭제
+      __init__.py      # 이 기능의 공개 이름만 내보낸다
+      api.py           # 라우터
+      service.py       # 규칙, 쿼리, 잠금
+  main.py              # create_app: 기능 라우터 등록
+```
+
+- 기능끼리는 상대 기능의 `__init__.py`가 내보낸 이름만 쓴다. 기반 모듈은 기능을 import하지 않는다. CI의 `import-linter`가 검사한다.
+- 테이블 정의는 `app/db/models.py` 한 곳에 둔다(마이그레이션과 기반 계약이 쓰는 경로).
+- 지금 코드(`app/api/`, `app/services/`)는 #46에서 이 구조로 옮긴다. 옮기기 전까지 새 코드는 기존 위치를 따른다.
+
 ## 1. 계층
 
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
@@ -89,7 +110,7 @@
 
 ## 9. 출시 전 점검 (로드맵 7과 함께)
 
-- DB 연결 풀: Cloud Run 최대 인스턴스 × 풀 크기가 Cloud SQL 최대 연결 수보다 작게. `create_async_engine`의 `pool_size`, `max_overflow`를 설정으로 뺀다.
+- DB 연결 풀: Cloud Run 최대 인스턴스 × (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`)가 Cloud SQL 최대 연결 수보다 작게. 풀·`lock_timeout`·`statement_timeout`은 설정으로 뺐다(#45, `DatabaseSettings`). 남은 일: 부하 테스트로 운영 값을 정한다.
 - 공개일 부하: 공개 시각에 동시 200명이 같은 시즌을 여는 부하 테스트를 한 번 돌린다.
 - 시간대: 공개일 입력·표시는 한국 시간, 저장은 UTC(계약에 명시).
 - 요청 크기 상한, IP별 제한(초대 코드 조회, 인증 요청).

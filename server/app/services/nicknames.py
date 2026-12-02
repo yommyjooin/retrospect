@@ -9,10 +9,17 @@
 - 키는 파이썬에서만 계산한다. DB의 `lower()`는 정렬 규칙(locale)과 서버 버전에 따라 달라질 수 있어
   키를 DB CHECK로 묶지 않는다. 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
   import하지 않는다).
-- 닉네임 바꾸기는 모두 트랜잭션 안의 `pg_advisory_xact_lock` 하나로 줄 세운다. 그래서 서로 다른
-  계정이 같은 키를 동시에 요청해도, 두 계정이 서로의 닉네임으로 맞바꾸려 해도 UNIQUE 위반이나
-  교착 없이 한쪽만 받아들여지고 나머지는 겹침(409)이 된다. 닉네임 바꾸기는 드물어서 한 줄로
-  충분하다.
+- 닉네임 바꾸기는 새 `nickname_key`마다 트랜잭션 안의 `pg_advisory_xact_lock`(키의 SHA-256 앞
+  4바이트)으로 줄 세운다. 어떤 키를 쓰는(UPDATE) 트랜잭션은 그 키의 잠금을 쥔 하나뿐이다
+  (`nickname_key`를 쓰는 곳은 `set_nickname`뿐). 그래서 같은 키를 동시에 요청하면 하나만 200이고
+  나머지는 409다. 다른 계정이 그 키를 떠나는 중이면(커밋 전) READ COMMITTED 스냅샷에 옛 값이 보여
+  409다. 두 계정이 서로의 닉네임으로 맞바꾸려 하면 둘 다 409다. 어느 경우든 UNIQUE 위반에 닿지
+  않는다. 서로 다른 키끼리는 줄을 서지 않는다.
+- 잠금 순서: 계정 행 `FOR UPDATE`(호출자) → 이 잠금 하나 → 내 계정 행·내 답 행. 이 잠금을 쥔 채
+  기다릴 수 있는 것은 내 답 행뿐이고(계정 삭제의 CASCADE), 계정 삭제는 이 잠금을 잡지 않으므로
+  교착이 생기지 않는다.
+- 이 UNIQUE 위반을 savepoint로 받는 방식(잠금 없이 UPDATE)은 쓰지 않는다. 맞바꾸기를 동시에
+  하면 서로의 진행 중인 행을 기다리다 교착(503)이 난다.
 - 계정 행을 바꾼 뒤 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`을 바꾼다. 답 작성은
   계정 행을 `FOR SHARE`로 읽으므로(`app.services.answering`) 바꾸는 중에 옛 닉네임으로 답이
   생기지 않는다.
@@ -21,6 +28,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 import uuid
@@ -34,10 +42,9 @@ from app.db.models import Answer, User
 
 NICKNAME_MAX: Final = 20
 
-# pg_advisory_xact_lock(int4, int4)의 키. 인증("RETR"), 시즌 생성("RETS")과 겹치지 않게
-# 고정("RETN").
+# pg_advisory_xact_lock(int4, int4)의 첫 키. 인증("RETR"), 시즌 생성("RETS")과 겹치지 않게
+# 고정("RETN"). 둘째 키는 새 `nickname_key`에서 뽑는다(`_lock_key`).
 NICKNAME_LOCK_NAMESPACE: Final = 0x5245544E
-NICKNAME_LOCK_KEY: Final = 0
 
 ZWJ: Final = "\u200d"
 VS15: Final = "\ufe0e"
@@ -154,6 +161,11 @@ async def get_nickname(session: AsyncSession, user_id: uuid.UUID) -> str | None:
     return nickname
 
 
+def _lock_key(key: str) -> int:
+    """`nickname_key`의 SHA-256 앞 4바이트(signed int4). 겹쳐도 줄을 더 세울 뿐이다."""
+    return int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest()[:4], "big", signed=True)
+
+
 async def set_nickname(
     session: AsyncSession, user_id: uuid.UUID, nickname: str
 ) -> str | NicknameTaken:
@@ -162,7 +174,7 @@ async def set_nickname(
     await session.execute(
         select(
             func.pg_advisory_xact_lock(
-                literal(NICKNAME_LOCK_NAMESPACE, Integer), literal(NICKNAME_LOCK_KEY, Integer)
+                literal(NICKNAME_LOCK_NAMESPACE, Integer), literal(_lock_key(key), Integer)
             )
         )
     )

@@ -35,6 +35,7 @@ from tests.acceptance.support import (
 )
 from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
+from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
 # 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
@@ -45,6 +46,9 @@ os.environ["PHONE_MAC_KEYSET"] = TEST_PHONE_MAC_KEYSET
 os.environ.pop("KMS_KEK_URI", None)
 for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
     os.environ.pop(_old, None)
+# `SMS_SENDER`(#47)는 개발자 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 발송기 없음).
+# 기본 발송기가 필요한 테스트는 monkeypatch로 직접 정한다. 하위 프로세스도 이 환경을 물려받는다.
+os.environ.pop("SMS_SENDER", None)
 _TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if _TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
@@ -292,3 +296,44 @@ def delete_app_factory(
 def dapi(delete_app_factory: DeleteAppFactory) -> DeleteApi:
     """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (계정 삭제 계약용 도우미)."""
     return delete_app_factory()
+
+
+# ---------------------------------------------------- 문자 발송기 선택 (#47, contracts/auth.md)
+
+
+@pytest.fixture
+def console_sends(monkeypatch: pytest.MonkeyPatch) -> ConsoleSends:
+    """`app.sms.ConsoleSender.send`를 바꿔 끼워, 어느 인스턴스로 보낸 것이든 모은다."""
+    return patch_console_sender(monkeypatch)
+
+
+@pytest.fixture
+def no_sender_factory(
+    auth_db: Any,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+    console_sends: ConsoleSends,
+) -> Iterator[DeleteAppFactory]:
+    """`SMS_SENDER`가 없는 환경에서 `create_app(clock=...)` 앱(= 발송기 없음)을 띄운다.
+
+    같은 DB, 같은 공용 시계(`clock`). 돌려주는 `DeleteApi.sender`는 앱에 넘기지 않은 빈 흉내라
+    언제나 비어 있어야 한다. `ConsoleSender`로 보낸 것은 `console_sends`에 모인다.
+    """
+    from fastapi.testclient import TestClient
+
+    monkeypatch.delenv("SMS_SENDER", raising=False)
+    with ExitStack() as stack:
+
+        def make_app(*, app_clock: Any = None) -> DeleteApi:
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(clock=c)
+            client = stack.enter_context(TestClient(app))
+            return DeleteApi(client, c, RecordingSender())
+
+        yield make_app
+
+
+@pytest.fixture
+def bare(no_sender_factory: DeleteAppFactory) -> DeleteApi:
+    """발송기 없음 앱 하나(`SMS_SENDER` 없음, `sms_sender` 안 줌). 공용 `clock`과 DB를 쓴다."""
+    return no_sender_factory()
