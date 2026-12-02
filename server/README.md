@@ -105,7 +105,7 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자를
 무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자는 받지 않는다. 계약 "닉네임 규칙").
-마이그레이션 `0006` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
+마이그레이션 `0008` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
 Unicode 15.0.0)로 고정한다. venv가 다른 버전이면 `uv venv --python 3.12`로 다시 만든다.
 
 ```bash
@@ -167,7 +167,7 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 
 ```bash
 DATABASE_URL=$TEST_DATABASE_URL uv run alembic upgrade head
-DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0008 -m "설명"
+DATABASE_URL=$TEST_DATABASE_URL uv run alembic revision --autogenerate --rev-id 0009 -m "설명"
 ```
 
 생성된 파일은 꼭 읽고 고친다. `downgrade()`도 반드시 동작해야 한다.

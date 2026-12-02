@@ -7,7 +7,7 @@
 
 `GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
 
-응답의 답(`AnswerItem`)에는 계정 id, 번호, 게스트 토큰이 없다. 로그에는 예외 종류 이름만 남긴다.
+응답의 답(`AnswerItem`)에는 계정 id, 번호가 없다. 로그에는 예외 종류 이름만 남긴다.
 """
 
 from __future__ import annotations
