@@ -63,7 +63,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 계약은 [`contracts/auth.md`](contracts/auth.md), 결정 이유는 ADR 0007(제안).
 
 - `POST /auth/otp/request` → 202, `POST /auth/otp/verify` → 200 + 세션 토큰, `GET /auth/me`, `POST /auth/logout`(Bearer).
-- 상태는 모두 DB. 한 번호에 대한 요청·확인은 트랜잭션 안에서 `pg_advisory_xact_lock(네임스페이스, phone_hash에서 뽑은 int4)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 다시 받기 간격·횟수 제한을 넘는 수락, 같은 인증번호의 중복 성공, 같은 번호의 계정 중복이 없다.
+- 상태는 모두 DB. 한 번호에 대한 요청·확인은 트랜잭션 안에서 `pg_advisory_xact_lock(네임스페이스, phone_hash에서 뽑은 int4)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 다시 받기 간격·횟수 제한을 넘는 수락, 같은 인증번호의 중복 성공, 같은 번호의 계정 중복이 없다. 확인은 번호 잠금 전에 그 번호의 계정 행을 `FOR KEY SHARE`로 잡는다(잠금 순서 계정 행 → 번호 잠금, 계정 삭제와 같다).
 - 다시 받기 간격과 시간당·하루 횟수는 `otps.issued_at`으로 센다(수락된 요청 = 발급된 인증번호). 창은 `(now - 창, now]`. 429의 `Retry-After`는 걸린 제한 중 가장 늦게 풀리는 시각까지 남은 초(올림).
 - 시간 판단은 모두 앱의 `clock()`. DB `now()`를 쓰지 않는다.
 - 인증번호는 `PhoneCrypto.otp_tag`(번호 MAC 키셋, 입력 `retrospect:otps.code_tag:` + E.164 + `:` + 인증번호)로만 저장한다. 키 없이 DB만으로는 6자리 대입으로 풀 수 없다. 확인은 Tink `verify_mac`(상수 시간, 키셋의 모든 키).
@@ -104,6 +104,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 커서는 서명하지 않고 위치만 담는다: epoch부터의 마이크로초(부호 있는 8바이트) + 항목 UUID 16바이트를 base64url로 적은 32글자. 계정·시즌·필터·엔드포인트를 담지 않아 두 엔드포인트가 같은 형식이고, 어떤 커서든 "그 요청의 목록에서 그 위치 다음"이다. 위치의 항목이 지워져도 된다.
 - 시계: 위치는 앱 `clock()`으로 정한 `created_at`이다. 앱 인스턴스끼리 시계가 어긋나 이미 지나간 커서보다 이른 `created_at`으로 새 답이 생기면, 이어 받던 사람의 남은 페이지에는 그 답이 나오지 않는다(계약은 처음부터 있던 항목만 빠지지 않으면 된다).
 - 쿼리 수(인증 2개 포함, 성공 요청): `GET /seasons` 4(시즌이 없으면 3), 시즌 요약 5(볼 수 없는 계정 4), 답 목록 5(볼 수 없는 계정 4), 답 작성 7. 상한은 4/7/6/9.
+- 시즌 목록의 질문과 답 수는 한 문장으로 읽는다: `questions WHERE season_id IN (페이지의 시즌들)`에 질문마다 상관 스칼라 서브쿼리 `(SELECT count(*) FROM answers WHERE question_id = q.id)`. `LEFT JOIN ... GROUP BY`로 쓰면 시즌이 50개쯤일 때 플래너가 answers 전체 Seq Scan + Hash Join을 고르므로(답 48만 행에서 약 96ms) 이 모양을 쓴다. 스칼라 서브쿼리는 조인으로 풀리지 않아 늘 질문마다 `ix_answers_question_id`로 그 질문의 답만 읽는다(같은 데이터에서 약 3ms). 트리 요약은 한 시즌(질문 ≤10)이라 `GROUP BY` 그대로다.
 - 인덱스: 시즌당 답 1000개·질문 10개와 계정당 하루 시즌 20개 상한이 작아 기존 인덱스(`seasons(owner_user_id)`, `answers(question_id)`, `answers(user_id)`)로 충분하다. 운영 규모가 커지면 복합 인덱스 `seasons(owner_user_id, created_at DESC, id)`, `answers(question_id, created_at, id)`를 더한다.
 
 ## 계정 삭제
@@ -112,7 +113,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 - `GET /me/delete/preview` → 200, `POST /me/delete/otp` → 202(계정 번호로 `account_delete` 인증번호 문자), `POST /me/delete` → 204. 모두 로그인이 필요하다.
 - 삭제는 한 트랜잭션이다: 인증번호 확인·사용, 내 답 삭제, 지울 시즌(남의 답 없음) 삭제, 남길 시즌(남의 답 있음, `user_id` NULL 답 포함) `owner_user_id` NULL, 세션 삭제, 이 번호의 `otps`·`auth_phone_states` 삭제, 계정 행 삭제. 실패하면 전부 롤백되고 503(인증번호는 쓰이지 않은 채로 남는다).
-- 동시성: 계정 행 `FOR UPDATE` → 번호 advisory lock → 내 시즌들의 답 advisory lock(키 오름차순) 순서로 잡은 뒤 지울/남길 시즌을 판단한다. 같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 삭제 뒤에는 401이다. 답 작성은 검사 전에 시즌 답 잠금을 잡고 시즌이 사라졌으면 404, 남은 시즌에 201을 받은 답은 삭제 판단에 들어가 시즌이 남는다.
+- 동시성: 계정 행 `FOR UPDATE` → 번호 advisory lock → 내 시즌들의 답 advisory lock(키 오름차순) 순서로 잡은 뒤 지울/남길 시즌을 판단한다. 같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 삭제 뒤에는 401이다. 같은 번호의 로그인 확인(`POST /auth/otp/verify`)도 번호 잠금 전에 `phone_hash`로 찾은 계정 행을 `FOR KEY SHARE`로 잡는다. 그래서 삭제와 겹쳐도 교착(503) 없이 한쪽이 기다리고, 삭제가 먼저 커밋되면 확인은 계정 없는 번호의 새 시도(`400`, 연속 실패 수 1)다(#39). 답 작성은 검사 전에 시즌 답 잠금을 잡고 시즌이 사라졌으면 404, 남은 시즌에 201을 받은 답은 삭제 판단에 들어가 시즌이 남는다.
 - 주인 없는 시즌은 `/seasons*`에 나오지 않고(404), 초대 코드로는 그대로 열린다. 시즌 요약의 `is_owner`는 누구에게나 false, 공개 뒤 본문과 공개 뒤 질문은 참여자만.
 
 ## 보안 원칙

@@ -31,7 +31,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
-- 리뷰 순서: CI 통과 → `qa-reviewer` 판정(PR 코멘트 또는 `progress.md`) → 대표 승인 → squash 머지.
+- 리뷰 순서: CI 통과 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress.md`) → 대표 승인 → squash 머지.
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
 ## 릴리즈
@@ -65,6 +65,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - **QA가 도는 동안 같은 폴더에서 커밋, 브랜치 전환, 파일 수정을 하지 않는다.** QA는 `HEAD`와 `git status` 기준으로 판정한다.
 - 그동안 다른 일이 필요하면 `git worktree add ../wt-<이름> <브랜치>`로 별도 폴더에서 한다. 끝나면 `git worktree remove`.
 - 테스트 DB를 공유하므로 pytest·mutmut를 두 곳에서 동시에 돌리지 않는다. 동시에 돌려야 하면 별도 DB(`retrospect_<이름>`)를 만들고 끝나면 지운다.
+- 병렬 브랜치는 모두 `progress.md` 맨 위에 핸드오프 노트를 더하므로 거기서 충돌한다. 나중에 머지하는 PR이 `main` 위로 rebase하면서 **두 노트를 모두 남기고** 날짜가 늦은 것을 위에 둔다. 남의 노트를 지우거나 합치지 않는다. 충돌이 `progress.md`뿐이면 PR 본문 "남은 일"에 적을 필요는 없다.
 
 ## 브랜치 쌓기
 
