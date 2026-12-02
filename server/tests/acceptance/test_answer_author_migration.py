@@ -101,7 +101,7 @@ async def schema_state(url: str) -> dict[str, Any]:
     )
     constraints = await _rows(
         url,
-        "SELECT r.relname, c.conname, c.contype, pg_get_constraintdef(c.oid) "
+        "SELECT r.relname, c.conname, c.contype::text, pg_get_constraintdef(c.oid) "
         "FROM pg_constraint c JOIN pg_class r ON r.oid = c.conrelid "
         "JOIN pg_namespace n ON n.oid = r.relnamespace "
         "WHERE n.nspname = 'public' AND r.relname IN (:a, :s)",
