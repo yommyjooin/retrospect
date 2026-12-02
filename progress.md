@@ -33,20 +33,6 @@
 - **막힌 것**: 없음
 - **다음 시작점**: 로드맵 다음 항목.
 
-## 2026-11-19 — #44 목록 페이지 나누기·트리 요약 구현 (backend-dev, 브랜치 `feat/44-list-pagination`)
-
-- **한 일**: 계약(4c94ce2, e8263c9, 88293d6) 구현, 인수 테스트(ef42d83, aae4190, eda5f2b) 수정 없이 통과(pytest 2987). `GET /seasons` keyset 페이지, `GET /invites/{code}/tree` 요약, `GET /invites/{code}/answers` 새 답 목록, `POST /invites/{code}/answers` 검사 SELECT 하나로. `server/app/api/common.py` `read_page`·`encode_cursor`. 단위 테스트 `server/tests/unit/test_paging_internals.py`. overview "목록 페이지 나누기 (#44)".
-- **결정과 이유**
-  - PM 승인 설계 메모(`/feature` 3a): 인증 2문장은 그대로, 데이터 쿼리를 합쳐 상한을 맞춘다. 쿼리 수 seasons 4(빈 목록 3), tree 5(볼 수 없는 계정 4), answers 5(4), POST 7.
-  - 커서: 서명 없음, 마이크로초 8바이트 + UUID 16바이트 base64url 32글자, 두 엔드포인트 공통.
-  - 마이그레이션 0008 없음: 시즌당 답 1000·계정당 하루 시즌 20 상한으로 기존 인덱스로 충분. `test_account_delete_migration.py`가 head를 0007로 고정한 것도 이유.
-  - 공개 전 답 목록은 본문 열을 `CASE WHEN user_id = 나`로 감싸 한 문장(기존 `list_answers`는 2문장).
-  - POST 검사 문장은 advisory lock 뒤 시작하는 한 스냅샷. 잠금 순서(계정 행 → RETA → 계정 행 FOR SHARE → 데이터 행)는 그대로.
-- **남은 일**: qa-reviewer 검수. 정리 후보(이제 API가 안 씀): `app.services.answers.list_answers`·`count_answers`(기반 계약), `answering.is_participant`, `seasons.view_of`·`newest_first`. 기존 한 열 인덱스와 복합 인덱스는 운영 규모가 커지면.
-- **막힌 것**: 없음
-- **다음 시작점**: `server/app/services/answering.py`(`_tally`, `_participants`, `list_answer_page`, `create_answer`), `server/app/api/common.py`
-
-
 ## 2026-12-02 — #39 rebase와 대표 확인 반영: QA 3차 통과, PR #58 갱신 (PM)
 
 - **한 일**: PR #58이 main과 충돌(#45·#47 머지)해 main 18d2fce 위로 rebase(충돌은 progress.md뿐, 노트 모두 보존). 전체 pytest 3103. 대표 결정 반영 → 범위 문장(6e19676, 791806d) → 인수 테스트(141f3d5, 2fdf631) → QA 2차·3차 통과. 후속 이슈 #63. PR에 `acceptance-change` 라벨(대표 승인으로 PM이 붙임).
@@ -120,6 +106,29 @@
 - **남은 일**: 대표가 PR에 `acceptance-change` 라벨을 붙이고 머지. 후속 #55(앞자리 0인 인증번호를 정수로 로그에 남기는 변형, 기존부터 있던 한계, 낮음).
 - **막힌 것**: 없음. 참고: 이 환경에 `pytest-xdist`가 없어 전체 테스트는 직렬(약 8분 30초).
 - **다음 시작점**: 머지 뒤 `/session-start`.
+## 2026-11-20 — #52 닉네임 경쟁(같은 새 닉네임) 인수 테스트: QA 통과, PR 대기 (PM)
+
+- **한 일**: test-designer가 `server/tests/acceptance/test_nickname_race_same_new_nickname.py`를 새로 씀(e140ae5, fa2f8ac, QA 권고 반영 3a8f8bc). 옛 닉네임이 다른 두 계정이 같은 새 닉네임 키를 요청하고, 먼저 간 쪽을 `users` AFTER UPDATE 임시 트리거 + 테스트 advisory lock(`0x527E5752, 52`)으로 커밋 전에 붙잡은 채 다른 쪽을 보낸다. 겹침은 `pg_locks`/`pg_blocking_pids`로 확인. 결과 200 하나 + `409 nickname_taken`, 503 없음, 키 행 하나. 같은 값/다른 표기(전각)·A/B 대칭 4가지 + 잔재 확인.
+- **결정과 이유**: 앱 구현 대신 DB 수준(트리거)으로 붙잡아 계약 밖 내부 구조를 가정하지 않음. 먼저 UPDATE한 쪽을 200으로 단언(이미 UNIQUE 인덱스 항목을 잡고 있어 계약의 "정확히 하나 200"을 만족하는 유일한 현실적 결과, QA 동의). 잠금을 놓기 전 second가 Lock 대기 중이거나 이미 409면 겹침 성립으로 받음(QA R3).
+- **결과**: main에서 통과(30회×2 FAIL 0). PM이 PR #51(#45, 닉네임 키별 잠금) 코드 사본에서 통과, 그 사본의 `set_nickname`을 옛 `nickname_key`로 잠그게 바꾼 변형에서 경쟁 테스트 4개 모두 실패(5회 연속, second 503 IntegrityError). QA가 main에서 잠금을 지운 변형도 실패 확인. 전체 pytest 2465 통과(직렬). qa-reviewer 통과(1차 + 수정분 재검수).
+- **남은 일**: 대표가 `acceptance-change` 라벨을 붙이고 머지. #51과 순서 무관(이 테스트는 둘 다에서 통과). #48 PR(#56)과 `progress.md` 맨 위가 겹치므로 나중 머지 쪽을 rebase.
+- **막힌 것**: 없음. 이 환경에 `pytest-xdist`가 없어 `-n auto`는 못 돌림.
+- **다음 시작점**: 머지 뒤 `/session-start`.
+
+## 2026-11-19 — #44 목록 페이지 나누기·트리 요약 구현 (backend-dev, 브랜치 `feat/44-list-pagination`)
+
+- **한 일**: 계약(4c94ce2, e8263c9, 88293d6) 구현, 인수 테스트(ef42d83, aae4190, eda5f2b) 수정 없이 통과(pytest 2987). `GET /seasons` keyset 페이지, `GET /invites/{code}/tree` 요약, `GET /invites/{code}/answers` 새 답 목록, `POST /invites/{code}/answers` 검사 SELECT 하나로. `server/app/api/common.py` `read_page`·`encode_cursor`. 단위 테스트 `server/tests/unit/test_paging_internals.py`. overview "목록 페이지 나누기 (#44)".
+- **결정과 이유**
+  - PM 승인 설계 메모(`/feature` 3a): 인증 2문장은 그대로, 데이터 쿼리를 합쳐 상한을 맞춘다. 쿼리 수 seasons 4(빈 목록 3), tree 5(볼 수 없는 계정 4), answers 5(4), POST 7.
+  - 커서: 서명 없음, 마이크로초 8바이트 + UUID 16바이트 base64url 32글자, 두 엔드포인트 공통.
+  - 마이그레이션 0008 없음: 시즌당 답 1000·계정당 하루 시즌 20 상한으로 기존 인덱스로 충분. `test_account_delete_migration.py`가 head를 0007로 고정한 것도 이유.
+  - 공개 전 답 목록은 본문 열을 `CASE WHEN user_id = 나`로 감싸 한 문장(기존 `list_answers`는 2문장).
+  - POST 검사 문장은 advisory lock 뒤 시작하는 한 스냅샷. 잠금 순서(계정 행 → RETA → 계정 행 FOR SHARE → 데이터 행)는 그대로.
+- **남은 일**: qa-reviewer 검수. 정리 후보(이제 API가 안 씀): `app.services.answers.list_answers`·`count_answers`(기반 계약), `answering.is_participant`, `seasons.view_of`·`newest_first`. 기존 한 열 인덱스와 복합 인덱스는 운영 규모가 커지면.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/answering.py`(`_tally`, `_participants`, `list_answer_page`, `create_answer`), `server/app/api/common.py`
+
+
 ## 2026-11-19 — #45 QA 통과, PR (PM)
 
 - **한 일**: `/feature` 전 과정. 계약 fd9b421(대표 승인 — 동작 변경), 명확화 7bec7ff → 인수 테스트(test-designer, f8c8b08..2a00cf7) → 설계 메모 → 구현(backend-dev, ee70514..25bf438) → QA 1차 통과(pytest 2787, 동시성 3회 반복 흔들림 없음, 수동 뮤턴트 11/11, mutmut 생존은 모두 동등).
