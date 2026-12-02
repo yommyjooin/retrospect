@@ -4,6 +4,14 @@
 
 ---
 
+## 2026-12-02 — #44 db-reviewer F1: 시즌 목록 답 수 쿼리 모양 (backend-dev)
+
+- **한 일**: `server/app/services/seasons.py` `_tally_rows`를 `LEFT JOIN answers … GROUP BY`에서 질문마다 상관 스칼라 서브쿼리 `count(*)`로 바꿨다. 문장 수·결과 같음(답 48.7만 행 데이터에서 시즌 3000개 전체 결과 EXCEPT 양방향 0행). 단위 테스트 2개(`tests/unit/test_seasons_internals.py`: SQL 모양, 시즌별 합·질문 없는 시즌 0). overview "목록 페이지 나누기"에 한 줄.
+- **결정과 이유**: 시즌 50개 IN에서 플래너가 answers 전체 Seq Scan + Hash Join을 골라 약 96ms(15.7k buf). 인덱스로는 VM이 비면 다시 Seq Scan이라 쿼리 모양으로 막는다. 바꾼 뒤 2.9ms(1.5k buf), VM이 비어도 질문마다 Bitmap으로 약 11ms. `answering._tally`(한 시즌)는 그대로.
+- **남은 일**: 인덱스 권고 R1·R2는 #70 마이그레이션에서(`/tmp/dbr44-report.md`).
+- **막힌 것**: 없음
+- **다음 시작점**: QA 재확인 후 대표 머지.
+
 ## 2026-12-02 — #44 QA 통과, PR (PM)
 
 - **한 일**: `/feature` 전 과정. 요구사항 `requirements/list-pagination.md`(대표 확정) → 계약 4c94ce2, 명확화 e8263c9, 공개 이름 88293d6 → 인수 테스트(test-designer, ef42d83, aae4190, eda5f2b) → 설계 메모 → 구현(backend-dev, 1732967, a06004b) → main(#47·#45) merge 1d50681 → 테스트 보강 104d96b(#47 테스트를 새 트리 모양으로, mutmut 비동등 생존 2개 막기) → QA 통과(pytest 3621, 경쟁 3회, 수동 뮤턴트 8/8, mutmut 생존은 모두 동등).
