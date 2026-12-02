@@ -3,7 +3,7 @@
 ## 구성
 
 - `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
-- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 트리 조회 `/invites/{code}/tree`, 답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)), 계정 삭제 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`(계약: [`contracts/accounts-delete.md`](contracts/accounts-delete.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
+- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 트리 요약 `/invites/{code}/tree`, 답 목록·답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)), 계정 삭제 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`(계약: [`contracts/accounts-delete.md`](contracts/accounts-delete.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
@@ -14,12 +14,12 @@
     - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다. DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
     - `app/services/auth.py` — 인증번호 요청·확인(목적별: `check_code`), 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
-    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답
+    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
     - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. `SeasonDetail`·`InviteSeason` 응답 모양
-    - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록·상세, 초대 코드로 열기
+    - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록(keyset 페이지)·상세, 초대 코드로 열기
     - `app/api/answers.py` — `/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}` 라우터. 오류 코드 → 상태 코드, `AnswerItem` 응답 모양
     - `app/services/nicknames.py` — 닉네임 규칙(RFC 8266 Nickname 프로필: NFKC, `Zs`를 띄어쓰기 한 칸으로, 앞뒤 공백 제거, 금지 글자, 보이는 글자 1개 이상, 1~20자), 비교 키 `nickname_key_of`, 겹침 확인과 바꾸기(그 계정 답의 `author_nickname`도 함께). 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(앱 코드를 import하지 않음)
-    - `app/services/answering.py` — 답 작성(검사 4~10단계, 시즌 잠금, 1000개 제한), 내 답 찾기·수정·삭제(공개 뒤 잠김), 트리 조회(참여자·시즌 주인 판단, 볼 수 없는 계정은 답 행을 읽지 않음)
+    - `app/services/answering.py` — 답 작성(검사 4~10단계, 시즌 잠금, 1000개 제한), 내 답 찾기·수정·삭제(공개 뒤 잠김), 트리 요약·답 목록(참여자·시즌 주인 판단, 볼 수 없는 계정은 참여자·답 행을 읽지 않음, 요약은 본문을 읽지 않음)
     - `app/api/account_delete.py` — `/me/delete/preview`, `/me/delete/otp`, `/me/delete` 라우터. 삭제 검사 순서(본문 → `code` 형식 → 잠금 → 인증번호), 삭제용 문자 본문(“계정 삭제”), 커밋 뒤 문자 발송
     - `app/services/account_delete.py` — 미리 보기(내 답 개수, 지울 시즌·남길 시즌), 계정 번호를 풀어 삭제용 인증번호 발급, 삭제 1–6을 한 트랜잭션에서(잠금 순서: 계정 행 → 번호 → 내 시즌들의 답 잠금 키 오름차순 → 행)
     - `app/invite_codes.py` — 초대 코드 생성(`secrets`)·정규화·보여주는 형
@@ -76,7 +76,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 계약은 [`contracts/seasons.md`](contracts/seasons.md).
 
-- `POST /seasons` → 201(로그인), `GET /seasons`, `GET /seasons/{season_id}`(주인만, 아니면 404), `GET /invites/{code}`(로그인 없음).
+- `POST /seasons` → 201(로그인), `GET /seasons`(페이지, 기본 20·최대 50, 아래 "목록 페이지 나누기"), `GET /seasons/{season_id}`(주인만, 아니면 404), `GET /invites/{code}`(로그인 없음).
 - `/seasons*` 순서: 준비 안 됨 503 → Bearer 형식 401 → 시계가 naive면 503 → 세션 조회 401 → 본문 400 → 생성 횟수 429 → 저장. 세션 조회와 저장은 한 트랜잭션이다.
 - 생성 횟수는 `seasons.created_at`(= 앱 `clock()`)으로 센다. 창 `(now - 86400초, now]`에 20개면 429, `Retry-After`는 창 안 가장 이른 `created_at` + 86400초까지 남은 초(올림). 한 계정의 생성은 `pg_advisory_xact_lock(시즌 네임스페이스, 계정 id의 SHA-256 앞 4바이트)`로 줄 세운다(id 앞 4바이트는 UUIDv7에서 시각이라 쓰지 않는다). 그래서 서버 여러 대가 동시에 받아도 수락이 20개를 넘지 않고, 경쟁 때문에 503이 나지 않는다.
 - 초대 코드는 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 넣는다. 겹치면 코드를 다시 골라 한 요청에서 5번까지 시도하고, 모두 겹치면 503이고 아무것도 남지 않는다.
@@ -86,13 +86,26 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 계약은 [`contracts/answers.md`](contracts/answers.md), 요구사항은 `docs/product/requirements/guest-answer.md`.
 
-- `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`, `POST /invites/{code}/answers` → 201, `PATCH /answers/{answer_id}` → 200, `DELETE /answers/{answer_id}` → 204. 모두 로그인이 필요하다.
+- `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`(요약), `GET /invites/{code}/answers`(답 목록 페이지, 기본 50·최대 100, `question_id`로 거르기), `POST /invites/{code}/answers` → 201, `PATCH /answers/{answer_id}` → 200, `DELETE /answers/{answer_id}` → 204. 모두 로그인이 필요하다.
 - 순서: 준비 안 됨 503 → Bearer 형식 401 → 시계가 naive면 503 → 세션 조회(DB 오류 503, 모르는·만료된 토큰 401) → 엔드포인트별 검사. 형식이 틀린 초대 코드는 세션 조회 뒤 시즌을 찾는 SELECT 없이 404, UUID가 아닌 `answer_id`는 404.
 - 닉네임은 계정에 하나, 서비스 전체에서 `nickname_key`로 겹치지 않는다. 규칙은 RFC 8266 방식(계약 "닉네임 규칙"): 입력을 NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로 정리하고, 정리한 값에 금지 글자(`Cc`·`Cf`·`Co`·서로게이트·미할당 `Cn`·`Zl`·`Zp`, Default_Ignorable 고정 목록, noncharacter, U+2800. U+200D·U+FE0E·U+FE0F는 허용)가 있거나, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 없거나, 1–20자가 아니거나, 키가 빈 문자열이면 `400`. 유니코드 기준은 파이썬 3.12 `unicodedata`(15.0.0, `.python-version`). 전각·대소문자·U+200D·U+FE0E·U+FE0F 차이는 겹침, 띄어쓰기 차이는 다른 닉네임, 닮은 글자(UTS #39)는 아직 같게 보지 않는다(로드맵 14). 바꾸기는 새 키마다 `pg_advisory_xact_lock(닉네임 네임스페이스, nickname_key의 SHA-256 앞 4바이트)`로 줄 세운다(#45). 키를 쓰는 트랜잭션은 그 키의 잠금을 쥔 하나뿐이고, 다른 계정이 커밋 전에 떠나는 중인 키는 옛 값이 보여 409다. 그래서 같은 키를 동시에 요청하거나 두 계정이 닉네임을 맞바꾸려 해도 UNIQUE 위반·교착 없이 200/409만 나오고, 서로 다른 키끼리는 줄을 서지 않는다. 바꾸면 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`도 바꾼다.
-- 답 작성은 계정 행을 `FOR SHARE`로 읽어 닉네임을 얻는다(닉네임 바꾸기와 겹치면 한쪽이 기다린다). 검사보다 먼저 `pg_advisory_xact_lock(답 네임스페이스, 시즌 id의 SHA-256 앞 4바이트)`로 시즌을 잠그고(시즌이 그새 지워졌으면 404), 질문·본문·답 받는 기간·참여자를 검사한 뒤 "이미 답함"과 시즌 답 1000개를 센다. 삽입은 `ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`. 그래서 동시 요청에도 201/409만 나오고 1000개를 넘지 않는다.
+- 답 작성은 먼저 `pg_advisory_xact_lock(답 네임스페이스, 시즌 id의 SHA-256 앞 4바이트)`로 시즌을 잠그고, 계정 행을 `FOR SHARE`로 읽어 닉네임을 얻는다(닉네임 바꾸기와 겹치면 한쪽이 기다린다). 그다음 시즌이 남아 있나·질문 종류·참여자·이미 답함·시즌 답 수를 SELECT 한 문장(스냅샷 하나, 잠금 뒤 시작)으로 읽고 계약 순서대로 판단한다. 삽입은 `ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`. 그래서 동시 요청에도 201/409만 나오고 1000개를 넘지 않는다.
 - 공개 전 질문은 `clock() < reveal_at`에만, 공개 뒤 질문은 `clock() >= reveal_at`부터 마감 없이 받는다. 공개 뒤 질문은 참여자(그 시즌에 `user_id` 답이 있는 계정)나 시즌 주인만 답한다.
 - 수정·삭제는 내 답 행만 `FOR UPDATE`로 찾는다(본문 열 없이). 공개 뒤 질문의 답이거나 시즌이 공개면 잠긴다(409). 옛 본문은 다른 곳에 옮기지 않는다.
-- 트리: 볼 수 있는 계정(참여자 또는 시즌 주인)이 아니면 답 행을 아예 읽지 않고 `answers`는 빈 배열이다(공개 뒤에도). 볼 수 있으면 `list_answers`로 읽는다: 공개 전에는 메타데이터만 읽고 내 답 본문만 소유 조건을 건 별도 조회로 가져온다. 순서는 `created_at`, 같으면 `id`(PostgreSQL UUID 순서 = 소문자 문자열 순서).
+- 트리 요약(`GET /invites/{code}/tree`): 질문, 질문별 답 수, 내 답이 있는 질문을 `questions LEFT JOIN answers GROUP BY` 한 문장으로 읽는다. 시즌 답 수는 그 합이고 참여 여부는 "내 답이 있는 질문이 있음"이다. 볼 수 있는 계정(참여자 또는 시즌 주인)이면 참여자 목록을 한 문장(`DISTINCT ON (user_id)`로 각자 가장 이른 답, 지금 닉네임)으로 더 읽고, 아니면 `summary: null`이고 닉네임을 읽지 않는다. 어떤 SELECT에도 답 본문이나 본문에서 나온 값이 없다. 시즌 `reveal_at`은 초대 코드로 찾은 행에서 한 번만 읽는다.
+- 답 목록(`GET /invites/{code}/answers`): 검사 순서 401 → 404 → `invalid_limit` → `invalid_cursor` → `invalid_question`(볼 수 있는 계정인지보다 먼저). 질문 확인과 참여 여부는 한 문장. 볼 수 있는 계정이 아니면 답 행을 읽지 않고 빈 페이지다. 볼 수 있으면 페이지 한 문장: 공개 전에는 본문 열을 `CASE WHEN user_id = 나 THEN body END`로 감싸 SELECT 결과에 남의 본문이 없다. 순서는 `created_at`, 같으면 `id`(PostgreSQL UUID 순서 = 소문자 문자열 순서). `app.services.answers.list_answers`는 기반 계약 함수로 남아 있고 API는 쓰지 않는다.
+
+## 목록 페이지 나누기 (#44)
+
+계약은 `contracts/answers.md` "페이지 나누기", "쿼리 수".
+
+- `GET /seasons`(`created_at` 내림차순, `id` 오름차순)와 `GET /invites/{code}/answers`(`created_at`, `id` 오름차순)는 keyset 페이지다. `limit + 1`개를 읽어 더 있으면 `limit`번째 항목의 위치로 `next_cursor`를 만든다. OFFSET을 쓰지 않으므로 이어 받는 사이에 항목이 생기거나 지워져도 받은 항목이 다시 오거나 남은 항목을 건너뛰지 않는다. 시즌 목록은 방향이 섞여 `created_at <= c AND (created_at < c OR id > cid)`, 답 목록은 행 값 비교 `(created_at, id) > (c, cid)`.
+- 쿼리 문자열은 `request.query_params.getlist`로 읽는다(같은 이름 여러 번 검출, 빈 값 유지). `limit`은 ASCII 숫자만(앞자리 0 허용) 범위 안.
+- 커서는 서명하지 않고 위치만 담는다: epoch부터의 마이크로초(부호 있는 8바이트) + 항목 UUID 16바이트를 base64url로 적은 32글자. 계정·시즌·필터·엔드포인트를 담지 않아 두 엔드포인트가 같은 형식이고, 어떤 커서든 "그 요청의 목록에서 그 위치 다음"이다. 위치의 항목이 지워져도 된다.
+- 시계: 위치는 앱 `clock()`으로 정한 `created_at`이다. 앱 인스턴스끼리 시계가 어긋나 이미 지나간 커서보다 이른 `created_at`으로 새 답이 생기면, 이어 받던 사람의 남은 페이지에는 그 답이 나오지 않는다(계약은 처음부터 있던 항목만 빠지지 않으면 된다).
+- 쿼리 수(인증 2개 포함, 성공 요청): `GET /seasons` 4(시즌이 없으면 3), 트리 5(볼 수 없는 계정 4), 답 목록 5(볼 수 없는 계정 4), 답 작성 7. 상한은 4/7/6/9.
+- 시즌 목록의 질문과 답 수는 한 문장으로 읽는다: `questions WHERE season_id IN (페이지의 시즌들)`에 질문마다 상관 스칼라 서브쿼리 `(SELECT count(*) FROM answers WHERE question_id = q.id)`. `LEFT JOIN ... GROUP BY`로 쓰면 시즌이 50개쯤일 때 플래너가 answers 전체 Seq Scan + Hash Join을 고르므로(답 48만 행에서 약 96ms) 이 모양을 쓴다. 스칼라 서브쿼리는 조인으로 풀리지 않아 늘 질문마다 `ix_answers_question_id`로 그 질문의 답만 읽는다(같은 데이터에서 약 3ms). 트리 요약은 한 시즌(질문 ≤10)이라 `GROUP BY` 그대로다.
+- 인덱스: 시즌당 답 1000개·질문 10개와 계정당 하루 시즌 20개 상한이 작아 기존 인덱스(`seasons(owner_user_id)`, `answers(question_id)`, `answers(user_id)`)로 충분하다. 운영 규모가 커지면 복합 인덱스 `seasons(owner_user_id, created_at DESC, id)`, `answers(question_id, created_at, id)`를 더한다.
 
 ## 계정 삭제
 

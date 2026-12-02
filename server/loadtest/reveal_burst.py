@@ -1,7 +1,8 @@
 """공개 시각 동시 접속 부하 테스트 (docs/ops/loadtest.md).
 
 `loadtest.seed`가 만든 파일을 읽고, 참여자 N명이 공개 시각에 **동시에** 같은 시즌을 연다:
-초대 코드로 열기(`GET /invites/{code}`) → 시즌의 답 보기(`GET /invites/{code}/tree`).
+초대 코드로 열기(`GET /invites/{code}`) → 트리 요약(`GET /invites/{code}/tree`)
+→ 답 목록(`GET /invites/{code}/answers`, `next_cursor` 끝까지).
 그 뒤 `--duration`초 동안 `--think`초 간격(±50% 흔들림)으로 다시 연다(새로고침).
 
 확인하는 것:
@@ -88,10 +89,23 @@ async def _user(
     stats = first
     while True:
         await _get(client, stats, "invite", f"/invites/{code}", token)
-        tree = await _get(client, stats, "tree", f"/invites/{code}/tree", token)
-        if tree is not None:
+        await _get(client, stats, "tree", f"/invites/{code}/tree", token)
+        # 답은 목록 API로 끝까지 이어 받는다(#44: 트리 조회는 본문 없는 요약만 준다).
+        answers: list[dict[str, Any]] = []
+        cursor: str | None = None
+        complete = True
+        while True:
+            path = f"/invites/{code}/answers?limit=100" + (f"&cursor={cursor}" if cursor else "")
+            page = await _get(client, stats, "answers", path, token)
+            if page is None:
+                complete = False
+                break
+            answers.extend(page.get("answers", []))
+            cursor = page.get("next_cursor")
+            if not cursor:
+                break
+        if complete:
             revealed = datetime.now(UTC) >= reveal_at
-            answers = tree.get("answers", [])
             with_body = sum(1 for a in answers if a.get("body"))
             if revealed and (len(answers) != expected_answers or with_body != expected_answers):
                 stats.wrong["revealed_but_missing_answers"] += 1

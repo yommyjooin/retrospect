@@ -480,10 +480,13 @@ async def test_changing_the_nickname_changes_author_nickname_of_all_my_answers(
     assert await stored_author_nicknames(auth_db, me.user_id) == ["새이름"] * 3
     assert await stored_author_nicknames(auth_db, other.user_id) == ["남"]
     for s in (s1, s2):
-        tree = aapi.tree_ok(me, s["invite_code"])
-        mine = [a for a in tree["answers"] if a["is_mine"]]
+        answers = aapi.answers_all(me, s["invite_code"])
+        mine = [a for a in answers if a["is_mine"]]
         assert mine and all(a["author_nickname"] == "새이름" for a in mine)
-        assert all(a["author_nickname"] == "남" for a in tree["answers"] if not a["is_mine"])
+        assert all(a["author_nickname"] == "남" for a in answers if not a["is_mine"])
+        # 트리 요약의 참여자 닉네임도 지금 닉네임이다(#44).
+        summary = aapi.tree_ok(me, s["invite_code"])["summary"]
+        assert [p["nickname"] for p in summary["participants"] if p["is_me"]] == ["새이름"]
 
 
 async def test_a_rejected_nickname_change_leaves_my_answers_alone(

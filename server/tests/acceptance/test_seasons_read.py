@@ -59,12 +59,8 @@ def create(api: SeasonApi, token: str, **overrides: Any) -> dict[str, Any]:
 
 
 def listed(api: SeasonApi, token: str) -> list[dict[str, Any]]:
-    r = api.list_seasons(token)
-    assert r.status_code == 200, r.text
-    body = r.json()
-    assert set(body) == {"seasons"}, body
-    seasons = body["seasons"]
-    assert isinstance(seasons, list)
+    """내 시즌 전부(#44: `next_cursor`를 따라 끝까지 받는다. 모양은 `seasons_page`가 확인)."""
+    seasons = api.seasons_all(token)
     for s in seasons:
         assert_season_detail(s)
     return seasons
@@ -94,7 +90,7 @@ def test_listing_with_no_seasons_returns_an_empty_array(api: SeasonApi) -> None:
     token, _ = api.login_user()
     r = api.list_seasons(token)
     assert r.status_code == 200
-    assert r.json() == {"seasons": []}
+    assert r.json() == {"seasons": [], "next_cursor": None}
 
 
 def test_listing_returns_only_the_session_accounts_seasons(api: SeasonApi) -> None:
@@ -106,7 +102,7 @@ def test_listing_returns_only_the_session_accounts_seasons(api: SeasonApi) -> No
     assert {s["id"] for s in listed(api, other)} == their_ids
 
 
-def test_listing_returns_all_seasons_without_paging(api: SeasonApi, clock: FakeClock) -> None:
+def test_following_next_cursor_returns_all_seasons(api: SeasonApi, clock: FakeClock) -> None:
     token, _ = api.login_user()
     ids = set()
     for _ in range(3):  # 생성 횟수 제한(24시간 20개)을 넘겨 가며 여러 날에 걸쳐 만든다
@@ -117,6 +113,10 @@ def test_listing_returns_all_seasons_without_paging(api: SeasonApi, clock: FakeC
     # 세션은 30일 만료라 3일 동안은 같은 토큰이 유효하다.
     assert {s["id"] for s in listed(api, token)} == ids
     assert len(ids) == 60
+    # 기본 limit 20: 첫 페이지는 20개이고 다음 커서가 있다(#44).
+    first = api.seasons_page(token)
+    assert len(first["seasons"]) == 20
+    assert first["next_cursor"] is not None
 
 
 def test_listing_is_ordered_by_created_at_descending(api: SeasonApi, clock: FakeClock) -> None:

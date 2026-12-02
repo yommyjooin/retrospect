@@ -1,4 +1,4 @@
-# 답 계약 (계정 닉네임, 답 작성·수정·삭제, 트리 조회)
+# 답 계약 (계정 닉네임, 답 작성·수정·삭제, 트리 조회, 답 목록)
 
 > 이 문서는 인수 테스트와 구현이 함께 따르는 계약이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
@@ -104,6 +104,8 @@
 
 ### `GET /invites/{code}/tree`
 
+트리 그림에 필요한 요약만 준다. 답 본문과 답 목록은 없다(#44, 답은 `GET /invites/{code}/answers`).
+
 - `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다.
 - 성공: `200`
 
@@ -111,13 +113,37 @@
 {
   "season": InviteSeason,           // seasons 계약과 같은 값
   "viewer": {"is_owner": bool, "is_participant": bool},
-  "answers": [AnswerItem, ...]
+  "summary": TreeSummary | null
 }
 ```
 
-- `answers`
-  - 볼 수 있는 계정이 아니면 항상 빈 배열이다(공개 전후 모두).
-  - 볼 수 있는 계정이면 그 시즌의 모든 답. `created_at` 오름차순, 같으면 `id` 문자열 오름차순.
+- `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두).
+- `TreeSummary` — 키는 정확히 이것뿐이다:
+
+```
+{
+  "questions": [{"question_id": str (UUID), "answer_count": int, "has_mine": bool}, ...],
+  "participants": [{"nickname": str, "is_me": bool}, ...]
+}
+```
+
+  - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `answer_count`는 그 질문의 답 수(0 포함). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`.
+  - `participants`: 그 시즌의 참여자 모두(보는 계정 포함). 순서는 참여자마다 가장 이른 답의 (`created_at`, `id` 문자열) 오름차순. `nickname`은 그 계정의 지금 `nickname`. `is_me`는 보는 계정이면 `true`. 시즌 주인이라도 답이 없으면 없다.
+  - 시즌당 답이 최대 1000개라 `participants`도 최대 1000개다. 페이지를 나누지 않는다.
+- 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+- 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
+
+### `GET /invites/{code}/answers`
+
+시즌의 답을 페이지로 나눠 준다(#44). 예전 트리 조회의 `answers` 규칙을 그대로 옮겼다.
+
+- 인증(401), `code`(404)는 트리 조회와 같다.
+- 요청 쿼리: `question_id`(선택, 이 시즌의 질문 하나만), `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택).
+- 검사 순서: `401` → `404` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → `question_id`가 UUID가 아니거나(빈 값 포함), 같은 이름이 여러 번이거나, 이 시즌의 질문이 아니면 `400 invalid_question`. 이 검사들은 볼 수 있는 계정인지와 상관없이 먼저 한다.
+- 성공: `200 {"answers": [AnswerItem, ...], "next_cursor": str | null}`
+  - 볼 수 있는 계정이 아니면 항상 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두, `question_id`·`cursor`와 상관없이 위 검사를 통과한 요청).
+  - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
   - 공개 전: 보는 계정의 답만 `body`가 있고, 나머지는 `body: null`.
   - 공개: 모든 답의 `body`가 있다.
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
@@ -125,6 +151,25 @@
   1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
   2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+- 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
+
+### 페이지 나누기 (공통, #44)
+
+`GET /seasons`(seasons 계약)와 `GET /invites/{code}/answers`에 같다.
+
+- `limit`: 쿼리 문자열이 ASCII 숫자만으로 된 10진 정수이고 범위 안이어야 한다. 앞자리 0은 괜찮다(`05` = 5). 없으면 기본값. 빈 문자열, 부호(`+`, `-`), 공백, 소수점, 범위 밖 → `400 invalid_limit`. 같은 이름이 여러 번 오면 `400 invalid_limit`.
+- `cursor`: 불투명한 문자열이다. 클라이언트는 받은 `next_cursor`를 그대로 돌려보낼 뿐 해석하지 않는다. 서버가 위치로 해석할 수 없는 값(깨진 값, 빈 문자열, 길이 1–200 밖, 같은 이름이 여러 번)이면 `400 invalid_cursor`. 커서는 서명하지 않는다: 손으로 고쳤더라도 위치로 해석되면 그 위치 다음부터 준다(위치만 담으므로 남의 항목이 나오지 않는다). 다른 엔드포인트가 준 커서도 해석되면 같은 규칙이다.
+- `next_cursor`: 이번 페이지 뒤에 정렬 순서상 남은 항목이 있으면 문자열, 없으면 `null`. 마지막 페이지가 정확히 `limit`개로 끝나면 `null`이어야 한다(빈 다음 페이지를 만들지 않는다).
+- 커서는 "정렬 순서에서 이 항목 다음"이라는 위치만 담는다. 계정·시즌·필터를 담지 않는다. 다른 계정·다른 시즌·다른 `question_id`와 함께 보낸 커서는 그 요청의 목록에서 같은 위치 다음부터 준다(남의 항목이 나오지 않는다).
+- 이어 받는 사이에 항목이 생기거나 지워져도: 이미 받은 항목이 다시 오지 않는다. 첫 요청부터 끝까지 있었던 항목은 빠지지 않는다. 지워진 항목은 그 뒤 페이지에 나오지 않는다.
+- 커서에 들어 있는 항목이 그사이 지워져도 커서는 유효하다(같은 위치 다음부터).
+- 응답 본문·`next_cursor`에 계정 id, 번호, 답 본문이 들어가지 않는다.
+
+### 쿼리 수 (#44)
+
+- 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
+- 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
+- 상한: `GET /seasons` 4, `GET /invites/{code}/tree` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9.
 
 ### `POST /invites/{code}/answers`
 
@@ -158,6 +203,17 @@
 - 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙).
 - 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다.
 
+## 공개 이름 (#44에서 추가·변경한 것)
+
+2026-11-19 이전 이름은 정리하지 않는다(`docs/engineering/backend.md` 2절). 이 절은 #44가 새로 만들거나 바꾸는 이름만 적는다.
+
+- `app.api.common.read_page(params: starlette.datastructures.QueryParams, *, default: int, maximum: int) -> tuple[int, tuple[datetime, uuid.UUID] | None] | str`
+  - "페이지 나누기"의 `limit`·`cursor` 규칙대로 읽는다. 성공이면 `(limit, after)`(`after`는 커서 위치, 없으면 `None`). 실패면 문자열 `"invalid_limit"` 또는 `"invalid_cursor"`(`limit`을 먼저 본다). 예외를 올리지 않고 DB에 접근하지 않는다.
+- `app.api.common.encode_cursor(created_at: datetime, item_id: uuid.UUID) -> str`
+  - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
+- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.Tree.summary`(`Tree.answers` 대신). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
+
 ## seasons 계약에 더하는 것 (질문 종류)
 
 - `POST /seasons`의 `questions` 항목은 문자열 또는 객체 `{"text": str, "answer_phase": "before_reveal" | "after_reveal"}`이다.
@@ -175,7 +231,7 @@
 - 수정·삭제: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
 - 공개 뒤 질문 마감 없음: `reveal_at + 365일`에도 `201`.
 - 시즌 답: 1000번째 → `201`, 1001번째 → `409 season_full`. 하나를 지우면 다시 `201`.
-- 참여자: 공개 전 질문에 답이 있는 계정은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `answers`가 빈 배열).
+- 참여자: 공개 전 질문에 답이 있는 계정은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `summary`가 `null`, 답 목록이 빈 배열).
 - 응답 본문 어디에도 계정 id, 번호 원문, 가린 번호, 게스트 토큰이 나오지 않는다.
 
 ## 테스트하지 않는 것

@@ -106,6 +106,8 @@ def test_the_tree_of_an_ownerless_season_opens_and_nobody_is_the_owner(
     tree = dapi.tree_ok(p, ow.code)
     assert tree["viewer"]["is_owner"] is False
     assert tree["viewer"]["is_participant"] is (who == "p1")
+    # 주인 없는 시즌에서 볼 수 있는 계정은 참여자뿐이다: 요약도 참여자에게만 있다(#44).
+    assert (tree["summary"] is not None) is (who == "p1")
 
 
 def test_the_former_owners_number_logging_in_again_is_not_the_owner(
@@ -116,8 +118,9 @@ def test_the_former_owners_number_logging_in_again_is_not_the_owner(
     again = Person(ow.former_owner.phone, token, "")
     tree = dapi.tree_ok(again, ow.code)
     assert tree["viewer"] == {"is_owner": False, "is_participant": False}
-    assert tree["answers"] == []
-    assert dapi.list_seasons(token).json() == {"seasons": []}
+    assert tree["summary"] is None
+    assert dapi.answers_ok(again, ow.code) == {"answers": [], "next_cursor": None}
+    assert dapi.list_seasons(token).json() == {"seasons": [], "next_cursor": None}
     assert_error(dapi.get_season(token, ow.season["id"]), 404, "not_found")
 
 
@@ -146,17 +149,18 @@ def test_a_season_created_after_the_deletion_is_still_listed_for_its_owner(
 def test_before_reveal_a_participant_sees_only_their_own_body(
     dapi: DeleteApi, ow: Ownerless
 ) -> None:
-    tree = dapi.tree_ok(ow.p1, ow.code)
-    bodies = {a["body"] for a in tree["answers"]}
+    answers = dapi.answers_all(ow.p1, ow.code)
+    bodies = {a["body"] for a in answers}
     assert bodies == {ow.bodies["p1"], None}
-    assert len(tree["answers"]) == 2
-    assert ow.bodies["owner"] not in str(tree)
+    assert len(answers) == 2
+    assert ow.bodies["owner"] not in str(answers)
 
 
 def test_before_reveal_a_non_participant_sees_no_answers_and_can_answer_a_before_question(
     dapi: DeleteApi, ow: Ownerless
 ) -> None:
-    assert dapi.tree_ok(ow.stranger, ow.code)["answers"] == []
+    assert dapi.tree_ok(ow.stranger, ow.code)["summary"] is None
+    assert dapi.answers_ok(ow.stranger, ow.code) == {"answers": [], "next_cursor": None}
     item = dapi.answer(ow.stranger, ow.code, ow.q2, "낯선 사람의 답")
     assert item["is_mine"] is True
     assert dapi.tree_ok(ow.stranger, ow.code)["viewer"]["is_participant"] is True
@@ -166,7 +170,7 @@ def test_before_reveal_a_participant_can_edit_and_delete_their_answer(
     dapi: DeleteApi, ow: Ownerless, clock: FakeClock
 ) -> None:
     clock.set(ow.reveal - ONE_US)
-    mine = next(a for a in dapi.tree_ok(ow.p1, ow.code)["answers"] if a["is_mine"])
+    mine = next(a for a in dapi.answers_all(ow.p1, ow.code) if a["is_mine"])
     r = dapi.patch_answer(ow.p1.token, mine["id"], {"body": "고친 답"})
     assert r.status_code == 200, r.text
     assert dapi.delete_answer(ow.p1.token, mine["id"]).status_code == 204
@@ -188,8 +192,8 @@ def test_at_reveal_participants_see_every_remaining_body(
 ) -> None:
     clock.set(ow.reveal)
     for p in (ow.p1, ow.p2):
-        tree = dapi.tree_ok(p, ow.code)
-        assert {a["body"] for a in tree["answers"]} == {ow.bodies["p1"], ow.bodies["p2"]}
+        answers = dapi.answers_all(p, ow.code)
+        assert {a["body"] for a in answers} == {ow.bodies["p1"], ow.bodies["p2"]}
 
 
 def test_at_reveal_a_non_participant_sees_no_answers_and_no_nicknames(
@@ -198,11 +202,15 @@ def test_at_reveal_a_non_participant_sees_no_answers_and_no_nicknames(
     clock.set(ow.reveal)
     r = dapi.tree(ow.stranger.token, ow.code)
     assert r.status_code == 200
-    assert r.json()["answers"] == []
-    for p in (ow.p1, ow.p2):
-        assert p.nickname is not None and p.nickname not in r.text
-    for body in ow.bodies.values():
-        assert body not in r.text
+    assert r.json()["summary"] is None
+    listed = dapi.answers_page(ow.stranger.token, ow.code)
+    assert listed.status_code == 200
+    assert listed.json() == {"answers": [], "next_cursor": None}
+    for resp in (r, listed):
+        for p in (ow.p1, ow.p2):
+            assert p.nickname is not None and p.nickname not in resp.text
+        for body in ow.bodies.values():
+            assert body not in resp.text
 
 
 def test_at_reveal_a_before_reveal_question_is_closed(
@@ -230,7 +238,7 @@ def test_after_reveal_answers_are_locked_in_an_ownerless_season(
     dapi: DeleteApi, ow: Ownerless, clock: FakeClock
 ) -> None:
     clock.set(ow.reveal)
-    mine = next(a for a in dapi.tree_ok(ow.p1, ow.code)["answers"] if a["is_mine"])
+    mine = next(a for a in dapi.answers_all(ow.p1, ow.code) if a["is_mine"])
     assert_error(dapi.patch_answer(ow.p1.token, mine["id"], {"body": "x"}), 409, "answer_locked")
     assert_error(dapi.delete_answer(ow.p1.token, mine["id"]), 409, "answer_locked")
 
@@ -250,7 +258,11 @@ async def test_an_ownerless_season_kept_only_by_a_null_user_answer_shows_bodies_
     viewer = dapi.person("구경꾼")
     r = dapi.tree(viewer.token, season["invite_code"])
     assert r.status_code == 200
-    assert r.json()["answers"] == []
+    assert r.json()["summary"] is None
     assert r.json()["viewer"] == {"is_owner": False, "is_participant": False}
     assert guest_body not in r.text
+    listed = dapi.answers_page(viewer.token, season["invite_code"])
+    assert listed.status_code == 200
+    assert listed.json() == {"answers": [], "next_cursor": None}
+    assert guest_body not in listed.text
     assert dapi.invite(season["invite_code"]).json()["season"]["answer_count"] == 1

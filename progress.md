@@ -4,6 +4,39 @@
 
 ---
 
+## 2026-12-02 — #44 db-reviewer F1: 시즌 목록 답 수 쿼리 모양 (backend-dev)
+
+- **한 일**: `server/app/services/seasons.py` `_tally_rows`를 `LEFT JOIN answers … GROUP BY`에서 질문마다 상관 스칼라 서브쿼리 `count(*)`로 바꿨다. 문장 수·결과 같음(답 48.7만 행 데이터에서 시즌 3000개 전체 결과 EXCEPT 양방향 0행). 단위 테스트 2개(`tests/unit/test_seasons_internals.py`: SQL 모양, 시즌별 합·질문 없는 시즌 0). overview "목록 페이지 나누기"에 한 줄.
+- **결정과 이유**: 시즌 50개 IN에서 플래너가 answers 전체 Seq Scan + Hash Join을 골라 약 96ms(15.7k buf). 인덱스로는 VM이 비면 다시 Seq Scan이라 쿼리 모양으로 막는다. 바꾼 뒤 2.9ms(1.5k buf), VM이 비어도 질문마다 Bitmap으로 약 11ms. `answering._tally`(한 시즌)는 그대로.
+- **남은 일**: 인덱스 권고 R1·R2는 #70 마이그레이션에서(`/tmp/dbr44-report.md`).
+- **막힌 것**: 없음
+- **다음 시작점**: QA 재확인 후 대표 머지.
+
+## 2026-12-02 — #44 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 요구사항 `requirements/list-pagination.md`(대표 확정) → 계약 4c94ce2, 명확화 e8263c9, 공개 이름 88293d6 → 인수 테스트(test-designer, ef42d83, aae4190, eda5f2b) → 설계 메모 → 구현(backend-dev, 1732967, a06004b) → main(#47·#45) merge 1d50681 → 테스트 보강 104d96b(#47 테스트를 새 트리 모양으로, mutmut 비동등 생존 2개 막기) → QA 통과(pytest 3621, 경쟁 3회, 수동 뮤턴트 8/8, mutmut 생존은 모두 동등).
+- **결정과 이유**
+  - 대표: 내 시즌 목록 기본 20·최대 50. 트리는 본문 없는 요약, 답은 `GET /invites/{code}/answers`(기본 50·최대 100, 질문으로 거르기).
+  - PM: 커서는 서명하지 않는다(위치만 담아 고쳐도 남의 항목이 안 나옴, 비밀 키를 늘리지 않음). 두 목록이 같은 커서 형식. 마이그레이션 0008(복합 인덱스) 없음 — 시즌·답 상한이 작아 기존 인덱스로 충분.
+- **중단 기록**: 환경 재시작으로 구현 중(mutmut)·QA 중 두 번 에이전트가 끊겼다. 결과 파일(/tmp)로 이어서 마무리. 긴 명령은 Bash `run_in_background`로.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨 필요). 운영 규모가 커지면 `seasons(owner_user_id, created_at DESC, id)` 인덱스. 선택: `limit+1` LIMIT 확인 테스트, 1000명 참여자 테스트. 정리 후보: `answers.list_answers`·`count_answers`, `answering.is_participant`, `seasons.view_of`·`newest_first`. `/tree` 이름 바꾸기는 따로.
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 다음 항목.
+
+## 2026-11-19 — #44 목록 페이지 나누기·트리 요약 구현 (backend-dev, 브랜치 `feat/44-list-pagination`)
+
+- **한 일**: 계약(4c94ce2, e8263c9, 88293d6) 구현, 인수 테스트(ef42d83, aae4190, eda5f2b) 수정 없이 통과(pytest 2987). `GET /seasons` keyset 페이지, `GET /invites/{code}/tree` 요약, `GET /invites/{code}/answers` 새 답 목록, `POST /invites/{code}/answers` 검사 SELECT 하나로. `server/app/api/common.py` `read_page`·`encode_cursor`. 단위 테스트 `server/tests/unit/test_paging_internals.py`. overview "목록 페이지 나누기 (#44)".
+- **결정과 이유**
+  - PM 승인 설계 메모(`/feature` 3a): 인증 2문장은 그대로, 데이터 쿼리를 합쳐 상한을 맞춘다. 쿼리 수 seasons 4(빈 목록 3), tree 5(볼 수 없는 계정 4), answers 5(4), POST 7.
+  - 커서: 서명 없음, 마이크로초 8바이트 + UUID 16바이트 base64url 32글자, 두 엔드포인트 공통.
+  - 마이그레이션 0008 없음: 시즌당 답 1000·계정당 하루 시즌 20 상한으로 기존 인덱스로 충분. `test_account_delete_migration.py`가 head를 0007로 고정한 것도 이유.
+  - 공개 전 답 목록은 본문 열을 `CASE WHEN user_id = 나`로 감싸 한 문장(기존 `list_answers`는 2문장).
+  - POST 검사 문장은 advisory lock 뒤 시작하는 한 스냅샷. 잠금 순서(계정 행 → RETA → 계정 행 FOR SHARE → 데이터 행)는 그대로.
+- **남은 일**: qa-reviewer 검수. 정리 후보(이제 API가 안 씀): `app.services.answers.list_answers`·`count_answers`(기반 계약), `answering.is_participant`, `seasons.view_of`·`newest_first`. 기존 한 열 인덱스와 복합 인덱스는 운영 규모가 커지면.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/answering.py`(`_tally`, `_participants`, `list_answer_page`, `create_answer`), `server/app/api/common.py`
+
+
 ## 2026-12-02 — #39 rebase와 대표 확인 반영: QA 3차 통과, PR #58 갱신 (PM)
 
 - **한 일**: PR #58이 main과 충돌(#45·#47 머지)해 main 18d2fce 위로 rebase(충돌은 progress.md뿐, 노트 모두 보존). 전체 pytest 3103. 대표 결정 반영 → 범위 문장(6e19676, 791806d) → 인수 테스트(141f3d5, 2fdf631) → QA 2차·3차 통과. 후속 이슈 #63. PR에 `acceptance-change` 라벨(대표 승인으로 PM이 붙임).

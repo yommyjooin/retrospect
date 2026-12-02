@@ -2,6 +2,8 @@
 
 `/seasons*` 검사 순서: 준비 안 됨(503) → Authorization 형식(401) → 시계가 naive면 503 → 세션 조회
 (401) → 본문(400) → 생성 횟수(429) → 저장. 세션 조회부터는 DB를 거치므로 DB 오류는 503이다.
+`GET /seasons`는 세션 조회 뒤 `limit`(400 invalid_limit) → `cursor`(400 invalid_cursor) →
+keyset 페이지.
 
 `/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회. 시계도 인증도 쓰지
 않는다. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다.
@@ -24,11 +26,13 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.api.common import (
     Clock,
     Unavailable,
+    encode_cursor,
     error,
     in_transaction,
     json_object,
     logged_in,
     not_found,
+    read_page,
     unavailable,
 )
 from app.invite_codes import normalize_invite_code
@@ -38,6 +42,10 @@ from app.services.auth import Limited
 logger = logging.getLogger(__name__)
 
 _WHAT = "season"
+
+# `GET /seasons` 페이지 크기 (contracts/seasons.md).
+_PAGE_DEFAULT = 20
+_PAGE_MAX = 50
 
 
 @dataclass(frozen=True)
@@ -132,15 +140,25 @@ async def create(request: Request) -> Response:
 
 @seasons_router.get("")
 async def list_mine(request: Request) -> Response:
+    # 쿼리 검사는 DB가 필요 없지만 인증(401)이 먼저라 세션을 확인한 뒤에 결과를 쓴다.
+    page = read_page(request.query_params, default=_PAGE_DEFAULT, maximum=_PAGE_MAX)
+
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> list[service.SeasonView]:
-        return await service.list_seasons(session, user_id)
+    ) -> tuple[list[service.SeasonView], bool] | str:
+        if isinstance(page, str):
+            return page
+        limit, after = page
+        return await service.list_seasons(session, user_id, limit=limit, after=after)
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
-    return JSONResponse({"seasons": [season_detail(v) for v in result]})
+    if isinstance(result, str):
+        return error(400, result)
+    views, more = result
+    cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
+    return JSONResponse({"seasons": [season_detail(v) for v in views], "next_cursor": cursor})
 
 
 @seasons_router.get("/{season_id}")

@@ -5,6 +5,8 @@
 먼저다(`app.api.common.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는 SELECT 없이
 404다.
 
+`GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
+
 응답의 답(`AnswerItem`)에는 계정 id, 번호, 게스트 토큰이 없다. 로그에는 예외 종류 이름만 남긴다.
 """
 
@@ -19,7 +21,15 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.common import Clock, error, json_object, logged_in, not_found
+from app.api.common import (
+    Clock,
+    encode_cursor,
+    error,
+    json_object,
+    logged_in,
+    not_found,
+    read_page,
+)
 from app.api.seasons import invite_season
 from app.invite_codes import normalize_invite_code
 from app.services import answering as service
@@ -28,6 +38,10 @@ from app.services.answers import AnswerView
 from app.services.seasons import find_by_invite_code
 
 _WHAT = "answer"
+
+# `GET /invites/{code}/answers` 페이지 크기 (contracts/answers.md).
+_PAGE_DEFAULT = 50
+_PAGE_MAX = 100
 
 # 계약의 오류 코드 → 상태 코드.
 _STATUS: Final = {
@@ -152,13 +166,76 @@ async def tree(request: Request, code: str) -> Response:
         return result
     if result is None:
         return not_found()
+    summary = None
+    if result.summary is not None:
+        summary = {
+            "questions": [
+                {
+                    "question_id": str(q.question_id),
+                    "answer_count": q.answer_count,
+                    "has_mine": q.has_mine,
+                }
+                for q in result.summary.questions
+            ],
+            "participants": [
+                {"nickname": p.nickname, "is_me": p.is_me} for p in result.summary.participants
+            ],
+        }
     return JSONResponse(
         {
             "season": invite_season(result.season),
             "viewer": {"is_owner": result.is_owner, "is_participant": result.is_participant},
-            "answers": [answer_item(a) for a in result.answers],
+            "summary": summary,
         }
     )
+
+
+def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
+    """(맞는지, 질문 id). 없으면 (True, None).
+
+    여러 번이거나 UUID가 아니면(빈 값 포함) (False, None).
+    """
+    values = request.query_params.getlist("question_id")
+    if not values:
+        return True, None
+    wanted = service.parse_uuid(values[0]) if len(values) == 1 else None
+    return wanted is not None, wanted
+
+
+@invite_answers_router.get("/{code}/answers")
+async def list_page(request: Request, code: str) -> Response:
+    normal = _invite_code(code)
+    # 쿼리 검사는 DB가 필요 없지만 401 → 404 → limit → cursor → question_id 순서로 알린다.
+    page = read_page(request.query_params, default=_PAGE_DEFAULT, maximum=_PAGE_MAX)
+    question_ok, question_id = _question_filter(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> tuple[list[AnswerView], bool] | service.Refused | str:
+        if normal is None:
+            return service.Refused("not_found")
+        season = await find_by_invite_code(session, normal)
+        if season is None:
+            return service.Refused("not_found")
+        if isinstance(page, str):
+            return page
+        if not question_ok:
+            return service.Refused("invalid_question")
+        limit, after = page
+        return await service.list_answer_page(
+            session, season, user_id, now, question_id=question_id, limit=limit, after=after
+        )
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, str):
+        return error(400, result)
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    views, more = result
+    cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
+    return JSONResponse({"answers": [answer_item(v) for v in views], "next_cursor": cursor})
 
 
 @invite_answers_router.post("/{code}/answers")

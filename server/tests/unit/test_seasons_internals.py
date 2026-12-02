@@ -195,7 +195,8 @@ async def test_exhausted_codes_insert_nothing_and_stop_after_five_calls(sm: SM) 
         result = await service.create_season(s, owner, _new(), T0, same)
         assert isinstance(result, service.CodesExhausted)
         assert len(calls) == service.INVITE_CODE_ATTEMPTS
-        assert len(await service.list_seasons(s, owner)) == 1
+        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        assert (len(views), more) == (1, False)
 
 
 @pytest.fixture
@@ -228,7 +229,8 @@ async def test_season_reads_never_select_the_answer_body_column(
         )
     statements.clear()
     async with sm.begin() as s:
-        assert len(await service.list_seasons(s, owner)) == 1
+        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        assert (len(views), more) == (1, False)
         got = await service.get_season(s, owner, view.id)
         assert got is not None and got.answer_count == 1
         opened = await service.open_by_invite_code(s, "DDDDDDDD")
@@ -237,6 +239,49 @@ async def test_season_reads_never_select_the_answer_body_column(
     assert selects
     for st in selects:
         assert "answers.body" not in st, st
+
+
+async def test_tally_rows_counts_answers_per_question_with_a_correlated_subquery(
+    unit_engine: AsyncEngine,
+) -> None:
+    # LEFT JOIN + GROUP BY는 시즌이 많을 때 answers 전체 Seq Scan으로 간다(#44 db-reviewer F1).
+    stmt = service._tally_rows([uuid.uuid4(), uuid.uuid4()])
+    sql = str(stmt.compile(dialect=unit_engine.dialect))
+    flat = " ".join(sql.split())
+    assert "JOIN" not in flat.upper(), flat
+    assert "GROUP BY" not in flat.upper(), flat
+    assert flat.count("FROM answers") == 1, flat
+    assert "(SELECT count(*) AS count_1 FROM answers WHERE answers.question_id = questions.id)" in (
+        flat
+    ), flat
+    assert flat.endswith("ORDER BY questions.season_id, questions.position"), flat
+    assert "answers.body" not in flat, flat
+
+
+async def test_views_sum_question_counts_per_season_and_keep_empty_ones(sm: SM) -> None:
+    owner = await _user(sm)
+    three = (service.NewQuestion("a"), service.NewQuestion("b"), service.NewQuestion("c"))
+    async with sm.begin() as s:
+        busy = await service.create_season(s, owner, _new(questions=three), T0, lambda: "FFFFFFFF")
+        quiet = await service.create_season(s, owner, _new(), T0 + SEC, lambda: "GGGGGGGG")
+        bare = Season(owner_user_id=owner, title="t", reveal_at=T0, invite_code="HHHHHHHH")
+        s.add(bare)
+    assert isinstance(busy, service.SeasonView) and isinstance(quiet, service.SeasonView)
+    per_question = {busy.questions[0].id: 3, busy.questions[2].id: 1, quiet.questions[1].id: 2}
+    async with sm.begin() as s:
+        for qid, n in per_question.items():
+            for i in range(n):
+                s.add(
+                    Answer(question_id=qid, author_nickname="n", guest_token=f"{qid}{i}", body="b")
+                )
+    async with sm.begin() as s:
+        got = await service.get_season(s, owner, busy.id)
+        rows = [await s.get(Season, i) for i in (busy.id, quiet.id, bare.id)]
+        views = {v.id: v for v in await service._views(s, [r for r in rows if r is not None])}
+    assert got is not None and got.answer_count == 4
+    assert [v.answer_count for v in (views[busy.id], views[quiet.id], views[bare.id])] == [4, 2, 0]
+    assert [q.text for q in views[busy.id].questions] == ["a", "b", "c"]
+    assert views[bare.id].questions == ()
 
 
 async def test_open_by_invite_code_skips_private_seasons(sm: SM) -> None:

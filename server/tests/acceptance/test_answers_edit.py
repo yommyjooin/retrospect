@@ -142,8 +142,8 @@ async def test_patch_leaves_no_trace_of_the_old_body_anywhere(
 def test_patch_twice_keeps_the_latest_body(aapi: AnswerApi, ew: EditWorld) -> None:
     patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "하나"}))
     patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "둘"}))
-    tree = aapi.tree_ok(ew.me, ew.code)
-    assert [a["body"] for a in tree["answers"] if a["is_mine"]] == ["둘"]
+    answers = aapi.answers_all(ew.me, ew.code)
+    assert [a["body"] for a in answers if a["is_mine"]] == ["둘"]
 
 
 def test_patch_does_not_touch_other_answers(
@@ -151,7 +151,7 @@ def test_patch_does_not_touch_other_answers(
 ) -> None:
     patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "내 것만"}))
     clock.set(ew.reveal)
-    got = {a["id"]: a for a in aapi.tree_ok(ew.other, ew.code)["answers"]}
+    got = {a["id"]: a for a in aapi.answers_all(ew.other, ew.code)}
     assert got[ew.others["id"]]["body"] == ew.others["body"]
 
 
@@ -209,7 +209,7 @@ def test_after_delete_the_answer_is_gone_for_every_endpoint(aapi: AnswerApi, ew:
     assert aapi.invite(ew.code).json()["season"]["answer_count"] == 1
     assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 404, "not_found")
     assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "x"}), 404, "not_found")
-    assert ew.mine["id"] not in {a["id"] for a in aapi.tree_ok(ew.owner, ew.code)["answers"]}
+    assert ew.mine["id"] not in {a["id"] for a in aapi.answers_all(ew.owner, ew.code)}
 
 
 # ---------------------------------------------------------------- ① 401
@@ -455,7 +455,7 @@ def test_editing_my_answer_is_allowed_exactly_before_reveal_at_any_time(
         else:
             assert_error(r, 409, "answer_locked")
         clock.set(ew.reveal)
-        mine = [a for a in aapi.tree_ok(ew.me, ew.code)["answers"] if a["is_mine"]]
+        mine = [a for a in aapi.answers_all(ew.me, ew.code) if a["is_mine"]]
         assert [a["body"] for a in mine] == [state["body"]]
 
     check()

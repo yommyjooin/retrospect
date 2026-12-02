@@ -114,7 +114,10 @@
 ### `GET /seasons`
 
 - 인증: 로그인
-- 성공: `200 {"seasons": [SeasonDetail, ...]}` — 세션 계정이 주인인 시즌만, 전부(페이지 나눔 없음). `created_at` 내림차순, 같으면 `id` 문자열 오름차순. 없으면 빈 배열.
+- 요청 쿼리(#44): `limit`(선택, 기본 `20`, `1`–`50`), `cursor`(선택, 앞 응답의 `next_cursor`). 페이지 나누기 공통 규칙은 `contracts/answers.md` "페이지 나누기"를 따른다.
+- 성공: `200 {"seasons": [SeasonDetail, ...], "next_cursor": str | null}` — 세션 계정이 주인인 시즌만. `created_at` 내림차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개. 없으면 빈 배열과 `null`.
+- 검사 순서: 인증 `401` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor`.
+- 쿼리 수: 페이지 하나에 4개 이하(`contracts/answers.md` "쿼리 수"). 시즌 수와 상관없다.
 
 ### `GET /seasons/{season_id}`
 

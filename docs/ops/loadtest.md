@@ -5,7 +5,7 @@
 ## 무엇을 재나
 
 - 공개일 시각에 참여자 200명이 같은 시즌을 **동시에** 연다(`docs/engineering/backend.md` 9절).
-- 한 사람의 동작: 초대 코드로 열기(`GET /invites/{code}`) → 시즌의 답 보기(`GET /invites/{code}/tree`).
+- 한 사람의 동작: 초대 코드로 열기(`GET /invites/{code}`) → 트리 요약(`GET /invites/{code}/tree`) → 답 목록(`GET /invites/{code}/answers?limit=100`, `next_cursor` 끝까지 이어 받기, #44). 지연 시간은 요청마다(`answers`는 페이지마다) 잰다.
 - 그 뒤 30초 동안 2초(±50%) 간격으로 다시 연다(새로고침).
 - 확인: 지연 시간, 상태 코드, 공개 뒤 응답에 모든 답(참여자 수 x 질문 수)의 본문이 있는지.
 

@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from sqlalchemy import Integer, func, literal, select
+from sqlalchemy import Integer, Select, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -337,38 +337,47 @@ async def create_season(
     )
 
 
+def _tally_rows(
+    season_ids: Sequence[uuid.UUID],
+) -> Select[uuid.UUID, uuid.UUID, int, str, str, int]:
+    """시즌들의 질문과 질문별 답 수. 답 본문 열은 읽지 않는다.
+
+    시즌의 답 수 = 그 시즌 질문들의 답 수 합(`count_answers`와 같은 셈: 답 → 질문 → 시즌).
+    답 수는 질문마다 상관 스칼라 서브쿼리로 센다. `LEFT JOIN ... GROUP BY`로 쓰면 시즌이 많을 때
+    플래너가 answers 전체 Seq Scan + Hash Join을 고른다. 스칼라 서브쿼리는 조인으로 풀리지 않아
+    늘 질문마다 `ix_answers_question_id`로 그 질문의 답만 읽는다.
+    """
+    n = (
+        select(func.count())
+        .select_from(Answer)
+        .where(Answer.question_id == Question.id)
+        .correlate(Question)
+        .scalar_subquery()
+    )
+    return (
+        select(
+            Question.season_id,
+            Question.id,
+            Question.position,
+            Question.text,
+            Question.answer_phase,
+            n.label("n"),
+        )
+        .where(Question.season_id.in_(season_ids))
+        .order_by(Question.season_id, Question.position)
+    )
+
+
 async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[SeasonView]:
     rows = list(seasons)
     if not rows:
         return []
     ids = [s.id for s in rows]
     questions: dict[uuid.UUID, list[QuestionView]] = {i: [] for i in ids}
-    for q in (
-        await session.execute(
-            select(
-                Question.season_id,
-                Question.id,
-                Question.position,
-                Question.text,
-                Question.answer_phase,
-            )
-            .where(Question.season_id.in_(ids))
-            .order_by(Question.season_id, Question.position)
-        )
-    ).all():
+    counts: dict[uuid.UUID, int] = dict.fromkeys(ids, 0)
+    for q in (await session.execute(_tally_rows(ids))).all():
         questions[q.season_id].append(QuestionView(q.id, q.position, q.text, q.answer_phase))
-    # `count_answers`와 같은 셈을 시즌 여러 개에 한 번에. 답 본문 열은 읽지 않는다.
-    counts: dict[uuid.UUID, int] = {
-        r.season_id: int(r.n)
-        for r in (
-            await session.execute(
-                select(Question.season_id, func.count(Answer.id).label("n"))
-                .join(Question, Question.id == Answer.question_id)
-                .where(Question.season_id.in_(ids))
-                .group_by(Question.season_id)
-            )
-        ).all()
-    }
+        counts[q.season_id] += int(q.n)
     return [
         SeasonView(
             id=s.id,
@@ -380,7 +389,7 @@ async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[Seaso
             created_at=s.created_at,
             invite_code=s.invite_code,
             questions=tuple(questions[s.id]),
-            answer_count=counts.get(s.id, 0),
+            answer_count=counts[s.id],
         )
         for s in rows
     ]
@@ -392,9 +401,30 @@ def newest_first(views: Iterable[SeasonView]) -> list[SeasonView]:
     return sorted(by_id, key=lambda v: v.created_at, reverse=True)
 
 
-async def list_seasons(session: AsyncSession, owner_id: uuid.UUID) -> list[SeasonView]:
-    seasons = (await session.scalars(select(Season).where(Season.owner_user_id == owner_id))).all()
-    return newest_first(await _views(session, seasons))
+async def list_seasons(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    *,
+    limit: int,
+    after: tuple[datetime, uuid.UUID] | None,
+) -> tuple[list[SeasonView], bool]:
+    """주인인 시즌 한 페이지와 뒤에 더 있는지. `created_at` 내림차순, 같으면 `id` 오름차순.
+
+    `after`는 정렬 순서의 위치(커서)다. 그 위치 다음부터 `limit`개. 위치의 시즌이 지워졌어도 된다.
+    PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다.
+    """
+    stmt = select(Season).where(Season.owner_user_id == owner_id)
+    if after is not None:
+        at, after_id = after
+        # 방향이 섞여 행 값 비교를 못 쓴다. `<=`는 인덱스 범위 조건으로 쓰이게 덧붙였다.
+        stmt = stmt.where(
+            Season.created_at <= at,
+            or_(Season.created_at < at, Season.id > after_id),
+        )
+    stmt = stmt.order_by(Season.created_at.desc(), Season.id).limit(limit + 1)
+    seasons = list((await session.scalars(stmt)).all())
+    more = len(seasons) > limit
+    return await _views(session, seasons[:limit]), more
 
 
 async def get_season(

@@ -149,7 +149,6 @@ async def test_answers_created_while_the_nickname_changes_show_the_final_nicknam
     results = run_concurrently(calls)
     assert all(r.status_code in {200, 201, 409} for r in results), [r.text for r in results]
     nick, _key, _authors = await stored_state(auth_db, me.user_id)
-    tree = api.tree_ok(me, code)
-    mine = [a for a in tree["answers"] if a["is_mine"]]
+    mine = [a for a in api.answers_all(me, code) if a["is_mine"]]
     assert len(mine) == sum(r.status_code == 201 for r in results)
     assert {a["author_nickname"] for a in mine} <= {nick}

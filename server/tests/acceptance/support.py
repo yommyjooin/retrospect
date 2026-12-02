@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -35,6 +36,7 @@ __all__ = [
     "INVITE_SEASON_KEYS",
     "KST",
     "MAC_KEYSET_AAD",
+    "MAX_PAGES",
     "QUESTION_KEYS",
     "SEASON_DETAIL_KEYS",
     "SERVER_DIR",
@@ -48,6 +50,7 @@ __all__ = [
     "SeasonApi",
     "SeasonAppFactory",
     "assert_invite_season",
+    "assert_page_cursor",
     "assert_questions_shape",
     "assert_season_detail",
     "count_rows",
@@ -72,6 +75,7 @@ __all__ = [
     "parse_keyset",
     "phone_leak_forms",
     "primary_key_id",
+    "query_string",
     "random_invite_code",
     "rotate_keyset",
     "run_alembic",
@@ -709,9 +713,47 @@ class SeasonApi(Auth):
         return self._keep(self.client.post("/seasons", content=content, headers=headers))
 
     def list_seasons(
-        self, token: str | None, *, authorization: str | None = None
+        self,
+        token: str | None,
+        *,
+        authorization: str | None = None,
+        limit: str | int | None = None,
+        cursor: str | None = None,
+        query: str | None = None,
     ) -> httpx.Response:
-        return self._keep(self.client.get("/seasons", headers=_auth_headers(token, authorization)))
+        """`GET /seasons`. `query`를 주면 쿼리 문자열을 그대로(인코딩한 채로) 붙인다."""
+        url = "/seasons" + query_string(query, limit=limit, cursor=cursor)
+        return self._keep(self.client.get(url, headers=_auth_headers(token, authorization)))
+
+    def seasons_page(
+        self, token: str, *, limit: str | int | None = None, cursor: str | None = None
+    ) -> dict[str, Any]:
+        """`GET /seasons` 한 페이지. 200과 모양(`seasons`, `next_cursor`)을 확인한다."""
+        r = self.list_seasons(token, limit=limit, cursor=cursor)
+        assert r.status_code == 200, r.text
+        body: dict[str, Any] = r.json()
+        assert set(body) == {"seasons", "next_cursor"}, sorted(body)
+        assert isinstance(body["seasons"], list)
+        for s in body["seasons"]:
+            assert_season_detail(s)
+        assert_page_cursor(body["next_cursor"], body["seasons"])
+        if limit is not None:
+            assert len(body["seasons"]) <= int(limit)
+        return body
+
+    def seasons_all(self, token: str, *, limit: str | int | None = None) -> list[dict[str, Any]]:
+        """`next_cursor`를 따라 끝까지 받은 내 시즌 전부. 같은 시즌이 두 번 오면 실패한다."""
+        out: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _ in range(MAX_PAGES):
+            body = self.seasons_page(token, limit=limit, cursor=cursor)
+            out.extend(body["seasons"])
+            cursor = body["next_cursor"]
+            if cursor is None:
+                ids = [s["id"] for s in out]
+                assert len(ids) == len(set(ids)), "이어 받는 중 같은 시즌이 두 번 왔다"
+                return out
+        raise AssertionError(f"{MAX_PAGES} 페이지를 넘어도 next_cursor가 끝나지 않는다")
 
     def get_season(
         self, token: str | None, season_id: str, *, authorization: str | None = None
@@ -723,6 +765,32 @@ class SeasonApi(Auth):
     def invite(self, code: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
         """`GET /invites/{code}`. `code`는 경로 조각 그대로(퍼센트 인코딩 포함) 보낸다."""
         return self._keep(self.client.get(f"/invites/{code}", headers=headers or {}))
+
+
+# 이어 받기 도우미가 멈추는 상한(무한 커서 방지). 테스트 데이터는 이보다 훨씬 적다.
+MAX_PAGES = 2000
+
+
+def query_string(raw: str | None, **params: str | int | None) -> str:
+    """쿼리 문자열. `raw`가 있으면 그대로, 없으면 `None`이 아닌 값을 퍼센트 인코딩해 붙인다.
+
+    공백은 `%20`, `+`는 `%2B`로 보낸다(서버가 받는 값이 보낸 글자 그대로가 되게).
+    """
+    if raw is not None:
+        return "?" + raw if raw else ""
+    parts = [
+        f"{quote(k, safe='')}={quote(str(v), safe='')}" for k, v in params.items() if v is not None
+    ]
+    return "?" + "&".join(parts) if parts else ""
+
+
+def assert_page_cursor(next_cursor: object, items: list[Any]) -> None:
+    """`next_cursor`는 `null`이거나 길이 1~200 문자열. 빈 페이지 뒤에는 남은 항목이 없다."""
+    if next_cursor is None:
+        return
+    assert isinstance(next_cursor, str), next_cursor
+    assert 1 <= len(next_cursor) <= 200, len(next_cursor)
+    assert items, "빈 페이지인데 next_cursor가 있다"
 
 
 SeasonAppFactory = Callable[..., SeasonApi]

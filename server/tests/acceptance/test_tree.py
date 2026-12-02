@@ -1,22 +1,26 @@
-"""계약: `docs/architecture/contracts/answers.md` "`GET /invites/{code}/tree`", "용어",
+"""계약: `docs/architecture/contracts/answers.md` "`GET /invites/{code}/tree`"(#44 요약), "용어",
 "경계와 오류".
 
 - 로그인 필요. 인증(401)이 404보다 먼저. 코드 규칙(정규화, 형식 틀림·없음·private → 같은 404)은
   `GET /invites/{code}`와 같다.
-- `200 {"season": InviteSeason, "viewer": {"is_owner", "is_participant"}, "answers": [...]}`.
-- 볼 수 있는 계정(참여자 또는 시즌 주인)이 아니면 `answers`는 항상 빈 배열(공개 전후 모두).
-- 볼 수 있는 계정이면 그 시즌의 모든 답. `created_at` 오름차순, 같으면 `id` 문자열 오름차순.
-  공개 전: 보는 계정의 답만 `body`가 있다. 공개: 모든 답의 `body`가 있다.
-- 새지 않는 것: 공개 전 요청과, 볼 수 있는 계정이 아닌 요청에서 실행된 모든 SELECT를 같은 파라미터로
-  다시 실행해도 결과 행 어디에도 남의 답 본문과 그 파생값(길이, 해시, 일부분)이 없다.
+- `200 {"season": InviteSeason, "viewer": {"is_owner", "is_participant"},
+  "summary": TreeSummary | null}`.
+  응답에 `answers` 키는 없다(답은 `GET /invites/{code}/answers`, `test_answers_list.py`).
+- `summary`는 볼 수 있는 계정이 아니면 `null`(공개 전후 모두).
+- `TreeSummary = {"questions": [{"question_id", "answer_count", "has_mine"}], "participants":
+  [{"nickname", "is_me"}]}`. 질문은 `position` 오름차순, 답 수는 0 포함.
+  참여자는 각자 가장 이른 답의 (`created_at`, `id` 문자열) 오름차순, 지금 닉네임,
+  시즌 주인이라도 답이 없으면 없다.
+- 새지 않는 것: 이 요청의 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행 어디에도 답 본문과
+  파생값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+- 시즌의 `reveal_at`은 한 번만 읽는다.
 """
 
 from __future__ import annotations
 
 import secrets
 import uuid
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from types import SimpleNamespace
 from typing import Any
@@ -24,10 +28,8 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import text
 
 # isort: split
-from app.db.models import Answer
 from app.security.phone import mask_phone
 
 # isort: split
@@ -36,13 +38,10 @@ from tests.acceptance.support import (
     Factory,
     FakeClock,
     e164,
-    instant,
-    new_guest_token,
     phone_leak_forms,
     tables_renamed,
 )
 from tests.acceptance.support_answers import (
-    AFTER,
     ONE_US,
     AnswerApi,
     AnswerAppFactory,
@@ -58,121 +57,79 @@ from tests.acceptance.support_answers import (
     rerun_selects,
     rerun_selects_per_statement,
 )
-
-ANSWERS = Answer.__table__.name
-
-
-@dataclass
-class TreeWorld:
-    owner: Person  # 이 시즌에 답 없음
-    p1: Person  # 답 1개
-    p2: Person  # 답 2개
-    stranger: Person  # 이 시즌에 답 없음 (다른 시즌에는 있음)
-    season: dict[str, Any]
-    code: str
-    reveal: datetime
-    q_before: str
-    q_before_2: str
-    q_after: str
-    other_code: str
-    bodies: dict[str, str] = field(default_factory=dict)  # 이름 -> 본문(고유 표지)
-    owners: dict[str, Person | None] = field(default_factory=dict)  # 이름 -> 쓴 계정
-    ids: dict[str, str] = field(default_factory=dict)  # 이름 -> 답 id
-
-    def person(self, kind: str) -> Person:
-        return {
-            "owner": self.owner,
-            "p1": self.p1,
-            "p2": self.p2,
-            "stranger": self.stranger,
-        }[kind]
-
-    def mine(self, p: Person) -> set[str]:
-        return {n for n, o in self.owners.items() if o is not None and o.user_id == p.user_id}
-
-    def in_season(self) -> set[str]:
-        return {n for n in self.bodies if n != "other_season"}
-
-
-def marker(name: str) -> str:
-    return f"TREEMARK-{name}-{uuid.uuid4().hex}"
-
-
-async def build_world(api: AnswerApi, make: Factory) -> TreeWorld:
-    clock = api.clock
-    reveal = clock() + timedelta(days=2)
-    owner = api.person(f"주인{secrets.token_hex(3)}")
-    p1 = api.person(f"하나{secrets.token_hex(3)}")
-    p2 = api.person(f"둘{secrets.token_hex(3)}")
-    stranger = api.person(f"남{secrets.token_hex(3)}")
-    season = api.new_season(
-        owner,
-        ["앞 하나", "앞 둘", {"text": "뒤", "answer_phase": AFTER}],
-        reveal_at=reveal,
-    )
-    other_owner = api.person(f"딴주인{secrets.token_hex(3)}")
-    other = api.new_season(other_owner, ["딴 질문"], reveal_at=reveal)
-    qs = [q["id"] for q in season["questions"]]
-    w = TreeWorld(
-        owner=owner,
-        p1=p1,
-        p2=p2,
-        stranger=stranger,
-        season=season,
-        code=season["invite_code"],
-        reveal=reveal,
-        q_before=qs[0],
-        q_before_2=qs[1],
-        q_after=qs[2],
-        other_code=other["invite_code"],
-    )
-
-    def put(name: str, p: Person, code: str, qid: str) -> None:
-        w.bodies[name] = marker(name)
-        w.owners[name] = p
-        clock.advance(timedelta(seconds=1))
-        w.ids[name] = api.answer(p, code, qid, w.bodies[name])["id"]
-
-    put("p2_a", p2, w.code, w.q_before)
-    put("p1", p1, w.code, w.q_before)
-    put("p2_b", p2, w.code, w.q_before_2)
-    put("other_season", stranger, w.other_code, other["questions"][0]["id"])
-    # 이 계약 밖(ORM)에서 넣은 게스트 답도 그 시즌의 답이다.
-    w.bodies["guest"] = marker("guest")
-    w.owners["guest"] = None
-    row = await make.answer(
-        SimpleNamespace(id=uuid.UUID(w.q_before_2)),
-        nickname="게스트",
-        guest_token=GUEST_TOKEN,
-        body=w.bodies["guest"],
-        created_at=clock() + timedelta(seconds=1),
-    )
-    w.ids["guest"] = str(row.id)
-    clock.advance(timedelta(seconds=5))
-    return w
-
-
-GUEST_TOKEN = f"guest-tree-{uuid.uuid4().hex}"
+from tests.acceptance.support_lists import (
+    BEFORE_KINDS,
+    GUEST_TOKEN,
+    AnswerWorld,
+    build_world,
+    insert_answers,
+    prepare_viewer,
+)
 
 
 @pytest.fixture
-async def tw(aapi: AnswerApi, make: Factory) -> TreeWorld:
+async def tw(aapi: AnswerApi, make: Factory) -> AnswerWorld:
     return await build_world(aapi, make)
 
 
-def by_id(tree: dict[str, Any]) -> dict[str, dict[str, Any]]:
-    return {a["id"]: a for a in tree["answers"]}
+VIEWER_KINDS = ["owner", "p1", "p2", "stranger"]
+ALL_TIMES = [
+    pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
+    pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
+    pytest.param(lambda w: w.reveal, id="at-reveal"),
+    pytest.param(lambda w: w.reveal + ONE_US, id="1us-after"),
+    pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+]
+
+
+def summary_of(aapi: AnswerApi, p: Person, code: str) -> dict[str, Any]:
+    summary = aapi.tree_ok(p, code)["summary"]
+    assert summary is not None, "볼 수 있는 계정에게는 요약이 있다"
+    assert isinstance(summary, dict)
+    return summary
+
+
+def counts(summary: dict[str, Any]) -> list[int]:
+    return [q["answer_count"] for q in summary["questions"]]
+
+
+def has_mine(summary: dict[str, Any]) -> list[bool]:
+    return [q["has_mine"] for q in summary["questions"]]
+
+
+def names(summary: dict[str, Any]) -> list[str]:
+    return [p["nickname"] for p in summary["participants"]]
 
 
 # ---------------------------------------------------------------- 모양
 
 
 def test_the_tree_has_the_same_season_as_the_invite_endpoint(
-    aapi: AnswerApi, tw: TreeWorld
+    aapi: AnswerApi, tw: AnswerWorld
 ) -> None:
     tree = aapi.tree_ok(tw.p1, tw.code)
     assert tree["season"] == aapi.invite(tw.code).json()["season"]
     assert tree["season"]["answer_count"] == 4
+
+
+@pytest.mark.parametrize("kind", ["owner", "participant"])
+def test_the_tree_season_carries_the_theme_like_the_invite_endpoint(
+    aapi: AnswerApi, kind: str
+) -> None:
+    # 계약: 트리의 `season`은 seasons 계약 `GET /invites/{code}`와 같은 값(`theme` 포함).
+    owner = aapi.person(f"테마주인{secrets.token_hex(3)}")
+    guest = aapi.person(f"테마손님{secrets.token_hex(3)}")
+    theme = f"올해의 나 {secrets.token_hex(3)}"
+    season = aapi.new_season(owner, ["올해 고마웠던 순간은?"], theme=theme)
+    code = season["invite_code"]
+    aapi.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
+    viewer = owner if kind == "owner" else guest
+    tree = aapi.tree_ok(viewer, code)
+    invite = aapi.invite(code)
+    assert invite.status_code == 200, invite.text
+    assert invite.json()["season"]["theme"] == theme
+    assert tree["season"]["theme"] == theme
+    assert tree["season"] == invite.json()["season"]
 
 
 @pytest.mark.parametrize(
@@ -185,12 +142,12 @@ def test_the_tree_has_the_same_season_as_the_invite_endpoint(
     ],
 )
 def test_viewer_flags_tell_owner_and_participant(
-    aapi: AnswerApi, tw: TreeWorld, kind: str, flags: dict[str, bool]
+    aapi: AnswerApi, tw: AnswerWorld, kind: str, flags: dict[str, bool]
 ) -> None:
     assert aapi.tree_ok(tw.person(kind), tw.code)["viewer"] == flags
 
 
-def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: TreeWorld) -> None:
+def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: AnswerWorld) -> None:
     aapi.answer(tw.owner, tw.code, tw.q_before, "주인의 답")
     assert aapi.tree_ok(tw.owner, tw.code)["viewer"] == {"is_owner": True, "is_participant": True}
 
@@ -204,9 +161,22 @@ def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: T
     ],
 )
 def test_any_spelling_of_the_code_opens_the_same_tree(
-    aapi: AnswerApi, tw: TreeWorld, spell: Any
+    aapi: AnswerApi, tw: AnswerWorld, spell: Any
 ) -> None:
     assert aapi.tree_ok(tw.p1, spell(tw.code)) == aapi.tree_ok(tw.p1, tw.code)
+
+
+@pytest.mark.parametrize("kind", VIEWER_KINDS)
+@pytest.mark.parametrize("when", ALL_TIMES)
+def test_the_tree_has_exactly_season_viewer_and_summary_and_no_answers_key(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
+) -> None:
+    clock.set(when(tw))
+    r = aapi.tree(tw.person(kind).token, tw.code)
+    assert r.status_code == 200, r.text
+    assert set(r.json()) == {"season", "viewer", "summary"}
+    assert "answers" not in r.json()
+    aapi.tree_ok(tw.person(kind), tw.code)  # 요약 모양(키 집합·타입)
 
 
 # ---------------------------------------------------------------- 인증과 404
@@ -222,14 +192,14 @@ NOT_LOGGED_IN = [
 
 @pytest.mark.parametrize("authorization", NOT_LOGGED_IN)
 def test_the_tree_without_a_valid_login_is_401_even_for_a_bad_code(
-    aapi: AnswerApi, tw: TreeWorld, authorization: str | None
+    aapi: AnswerApi, tw: AnswerWorld, authorization: str | None
 ) -> None:
     for code in (tw.code, "ZZZZ-ZZZU", "nope", "ZZZZZZZZ"):
         assert_unauthorized(aapi.tree(None, code, authorization=authorization))
 
 
 def test_a_logged_out_or_expired_session_cannot_see_the_tree(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     assert aapi.logout(tw.p1.token).status_code == 204
     assert_unauthorized(aapi.tree(tw.p1.token, tw.code))
@@ -243,7 +213,7 @@ class NaiveClock:
 
 
 def test_with_a_naive_clock_the_tree_is_401_without_bearer_and_503_with_a_token(
-    aapi: AnswerApi, answer_app_factory: AnswerAppFactory, tw: TreeWorld
+    aapi: AnswerApi, answer_app_factory: AnswerAppFactory, tw: AnswerWorld
 ) -> None:
     naive = answer_app_factory(app_clock=NaiveClock())
     assert_unauthorized(naive.tree(None, tw.code))
@@ -253,7 +223,7 @@ def test_with_a_naive_clock_the_tree_is_401_without_bearer_and_503_with_a_token(
 
 
 async def test_a_missing_malformed_or_private_code_is_the_same_404(
-    aapi: AnswerApi, make: Factory, tw: TreeWorld
+    aapi: AnswerApi, make: Factory, tw: AnswerWorld
 ) -> None:
     private = await make.season(
         SimpleNamespace(id=uuid.UUID(tw.owner.user_id)), visibility="private"
@@ -276,32 +246,267 @@ async def test_a_missing_malformed_or_private_code_is_the_same_404(
 
 
 async def test_a_database_error_while_reading_the_tree_is_503(
-    aapi: AnswerApi, auth_db: Any, tw: TreeWorld
+    aapi: AnswerApi, auth_db: Any, tw: AnswerWorld
 ) -> None:
     async with tables_renamed(auth_db):
         r = aapi.tree(tw.p1.token, tw.code)
     assert_error(r, 503, "unavailable")
 
 
-# ---------------------------------------------------------------- 볼 수 있는 계정이 아님
+# ---------------------------------------------------------------- 요약: 질문
+
+
+@pytest.mark.parametrize("kind", ["owner", "p1", "p2"])
+@pytest.mark.parametrize("when", ALL_TIMES)
+def test_summary_lists_every_question_in_position_order_with_its_answer_count(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
+) -> None:
+    clock.set(when(tw))
+    tree = aapi.tree_ok(tw.person(kind), tw.code)
+    summary = tree["summary"]
+    assert summary is not None
+    assert [q["question_id"] for q in summary["questions"]] == [
+        q["id"] for q in tree["season"]["questions"]
+    ]
+    assert [q["question_id"] for q in summary["questions"]] == tw.questions()
+    # 앞 하나: p2_a, p1 / 앞 둘: p2_b, 게스트 / 뒤: 0개(0도 나온다)
+    assert counts(summary) == [2, 2, 0]
+
+
+async def test_summary_questions_follow_position_not_creation_order(
+    aapi: AnswerApi, make: Factory
+) -> None:
+    owner = aapi.person("자리순")
+    season = await make.season(SimpleNamespace(id=uuid.UUID(owner.user_id)))
+    third = await make.question(season, position=3, text="셋")
+    first = await make.question(season, position=1, text="하나")
+    second = await make.question(season, position=2, text="둘")
+    code = season.invite_code
+    summary = summary_of(aapi, owner, code)
+    assert [q["question_id"] for q in summary["questions"]] == [
+        str(first.id),
+        str(second.id),
+        str(third.id),
+    ]
+    assert counts(summary) == [0, 0, 0]
+    assert has_mine(summary) == [False, False, False]
+    assert summary["participants"] == []
+
+
+def test_summary_answer_counts_add_up_to_the_season_answer_count(
+    aapi: AnswerApi, tw: AnswerWorld
+) -> None:
+    tree = aapi.tree_ok(tw.owner, tw.code)
+    assert sum(counts(tree["summary"])) == tree["season"]["answer_count"] == 4
 
 
 @pytest.mark.parametrize(
-    "when",
+    ("kind", "expected"),
     [
-        pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
-        pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
-        pytest.param(lambda w: w.reveal, id="at-reveal"),
-        pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+        ("owner", [False, False, False]),
+        ("p1", [True, False, False]),
+        ("p2", [True, True, False]),
     ],
 )
-def test_an_account_that_cannot_view_gets_no_answers_and_no_nicknames(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock, when: Any
+def test_has_mine_is_true_only_for_questions_the_viewer_answered(
+    aapi: AnswerApi, tw: AnswerWorld, kind: str, expected: list[bool]
+) -> None:
+    assert has_mine(summary_of(aapi, tw.person(kind), tw.code)) == expected
+
+
+def test_counts_and_has_mine_follow_a_new_and_a_deleted_answer(
+    aapi: AnswerApi, tw: AnswerWorld
+) -> None:
+    item = aapi.answer(tw.p1, tw.code, tw.q_before_2, "하나 더")
+    s = summary_of(aapi, tw.p1, tw.code)
+    assert counts(s) == [2, 3, 0]
+    assert has_mine(s) == [True, True, False]
+    assert has_mine(summary_of(aapi, tw.p2, tw.code)) == [True, True, False]
+    assert aapi.delete_answer(tw.p1.token, item["id"]).status_code == 204
+    assert aapi.delete_answer(tw.p1.token, tw.ids["p1"]).status_code == 204
+    # p1은 이제 참여자가 아니다(답 없음): 요약은 null. 남은 참여자에게 보이는 수는 준다.
+    assert aapi.tree_ok(tw.p1, tw.code)["summary"] is None
+    s2 = summary_of(aapi, tw.p2, tw.code)
+    assert counts(s2) == [1, 2, 0]
+
+
+def test_after_reveal_answers_are_counted_under_the_after_reveal_question(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
+) -> None:
+    clock.set(tw.reveal + timedelta(hours=1))
+    aapi.answer(tw.p1, tw.code, tw.q_after, "읽고 나니")
+    s = summary_of(aapi, tw.p1, tw.code)
+    assert counts(s) == [2, 2, 1]
+    assert has_mine(s) == [True, False, True]
+    assert has_mine(summary_of(aapi, tw.p2, tw.code)) == [True, True, False]
+
+
+def test_answers_of_other_seasons_are_not_counted_and_their_authors_are_not_listed(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
+) -> None:
+    clock.set(tw.reveal)
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert counts(s) == [2, 2, 0]
+    assert tw.stranger.nickname not in names(s)
+    assert tw.stranger.user_id not in str(s)
+
+
+# ---------------------------------------------------------------- 요약: 참여자
+
+
+@pytest.mark.parametrize("kind", ["owner", "p1", "p2"])
+def test_participants_are_ordered_by_each_ones_earliest_answer(
+    aapi: AnswerApi, tw: AnswerWorld, kind: str
+) -> None:
+    # p2의 답은 1·3번째, p1은 2번째: 가장 이른 답 기준이면 p2, p1 (계정을 만든 순서는 p1, p2).
+    viewer = tw.person(kind)
+    s = summary_of(aapi, viewer, tw.code)
+    assert s["participants"] == [
+        {"nickname": tw.p2.nickname, "is_me": kind == "p2"},
+        {"nickname": tw.p1.nickname, "is_me": kind == "p1"},
+    ]
+
+
+def test_a_participant_with_several_answers_appears_once(aapi: AnswerApi, tw: AnswerWorld) -> None:
+    s = summary_of(aapi, tw.p1, tw.code)
+    assert tw.p2.nickname is not None
+    assert names(s).count(tw.p2.nickname) == 1
+    assert len(s["participants"]) == 2
+
+
+def test_participant_order_uses_the_earliest_remaining_answer_after_a_delete(
+    aapi: AnswerApi, tw: AnswerWorld
+) -> None:
+    assert aapi.delete_answer(tw.p2.token, tw.ids["p2_a"]).status_code == 204
+    s = summary_of(aapi, tw.p2, tw.code)
+    assert s["participants"] == [
+        {"nickname": tw.p1.nickname, "is_me": False},
+        {"nickname": tw.p2.nickname, "is_me": True},
+    ]
+
+
+def test_participants_with_the_same_earliest_created_at_are_ordered_by_answer_id_string(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
+) -> None:
+    same = clock.advance(timedelta(seconds=1))
+    first_ids: dict[str, str] = {}
+    people = [aapi.person(f"같은때{i}{secrets.token_hex(2)}") for i in range(6)]
+    for p in people:
+        clock.set(same)
+        assert p.nickname is not None
+        first_ids[p.nickname] = aapi.answer(p, tw.code, tw.q_before, "같은 시각")["id"]
+    # 같은 사람의 더 늦은 답은 순서에 영향이 없다.
+    clock.set(same + timedelta(seconds=1))
+    for p in people[:3]:
+        aapi.answer(p, tw.code, tw.q_before_2, "나중 답")
+    tied = sorted(first_ids, key=lambda n: first_ids[n])
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert names(s) == [tw.p2.nickname, tw.p1.nickname, *tied]
+
+
+def _uuid_with_prefix(prefix: str) -> str:
+    """id 문자열 순서를 정하기 위해 앞 8자리를 고른 UUID."""
+    return str(uuid.UUID(prefix + uuid.uuid4().hex[8:]))
+
+
+@pytest.mark.parametrize("insert_order", ["low-id-first", "low-id-last"])
+async def test_a_participants_earliest_answer_among_same_created_at_answers_is_the_lowest_id(
+    aapi: AnswerApi, tw: AnswerWorld, engine: Any, insert_order: str
+) -> None:
+    # 계약: 참여자 순서는 각자 "가장 이른 답"의 (`created_at`, `id` 문자열) 오름차순.
+    # A의 답 셋이 모두 같은 `created_at`이면 A의 가장 이른 답은 id가 가장 작은 것(a_low)이다.
+    # B의 유일한 답도 같은 `created_at`이고 id가 a_low와 A의 나머지 답 사이에 온다.
+    # 그래서 A가 B보다 앞이다. A의 답을 id 없이 고르면(나머지 둘 중 하나) B가 앞이 된다.
+    a = aapi.person(f"에이{secrets.token_hex(3)}")
+    b = aapi.person(f"비{secrets.token_hex(3)}")
+    same = aapi.clock() + timedelta(seconds=1)
+    a_low = _uuid_with_prefix("10000000")
+    b_id = _uuid_with_prefix("80000000")
+    a_high = [_uuid_with_prefix("c0000000"), _uuid_with_prefix("f0000000")]
+    a_rows = [
+        {"id": i, "question_id": q, "user_id": a.user_id, "author_nickname": a.nickname}
+        for i, q in zip([a_low, *a_high], [tw.q_before, tw.q_before_2, tw.q_after], strict=True)
+    ]
+    if insert_order == "low-id-last":
+        a_rows.reverse()
+    b_row = {
+        "id": b_id,
+        "question_id": tw.q_before,
+        "user_id": b.user_id,
+        "author_nickname": b.nickname,
+    }
+    rows = [{**r, "created_at": same} for r in [*a_rows, b_row]]
+    await insert_answers(engine, rows)
+    assert a_low < b_id < min(a_high)
+    aapi.clock.advance(timedelta(seconds=5))
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert s["participants"] == [
+        {"nickname": tw.p2.nickname, "is_me": False},
+        {"nickname": tw.p1.nickname, "is_me": False},
+        {"nickname": a.nickname, "is_me": False},
+        {"nickname": b.nickname, "is_me": False},
+    ]
+    s_b = summary_of(aapi, b, tw.code)
+    assert names(s_b) == [tw.p2.nickname, tw.p1.nickname, a.nickname, b.nickname]
+
+
+def test_the_owner_without_answers_is_not_a_participant_but_gets_a_summary(
+    aapi: AnswerApi, tw: AnswerWorld
+) -> None:
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert tw.owner.nickname not in names(s)
+    assert not any(p["is_me"] for p in s["participants"])
+
+
+def test_the_owner_appears_last_after_answering(aapi: AnswerApi, tw: AnswerWorld) -> None:
+    aapi.answer(tw.owner, tw.code, tw.q_before_2, "주인도 답")
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert s["participants"] == [
+        {"nickname": tw.p2.nickname, "is_me": False},
+        {"nickname": tw.p1.nickname, "is_me": False},
+        {"nickname": tw.owner.nickname, "is_me": True},
+    ]
+
+
+def test_a_guest_answer_counts_but_the_guest_is_not_a_participant(
+    aapi: AnswerApi, tw: AnswerWorld
+) -> None:
+    # 참여자 = 답의 `user_id`가 그 계정인 계정. 게스트 답(`user_id` NULL)은 계정이 아니다.
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert counts(s)[1] == 2
+    assert "게스트" not in names(s)
+
+
+def test_participant_nickname_is_the_current_nickname(aapi: AnswerApi, tw: AnswerWorld) -> None:
+    new = f"바뀐{secrets.token_hex(3)}"
+    r = aapi.put_nickname(tw.p1.token, {"nickname": new})
+    assert r.status_code == 200, r.text
+    s = summary_of(aapi, tw.p2, tw.code)
+    assert names(s) == [tw.p2.nickname, new]
+    assert tw.p1.nickname not in names(s)
+
+
+@pytest.mark.parametrize("kind", ["owner", "p1", "p2"])
+def test_the_summary_is_the_same_before_and_after_reveal(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str
+) -> None:
+    clock.set(tw.reveal - ONE_US)
+    before = summary_of(aapi, tw.person(kind), tw.code)
+    clock.set(tw.reveal)
+    assert summary_of(aapi, tw.person(kind), tw.code) == before
+
+
+# ---------------------------------------------------------------- 볼 수 있는 계정이 아님
+
+
+@pytest.mark.parametrize("when", ALL_TIMES)
+def test_an_account_that_cannot_view_gets_summary_null_and_no_nicknames(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, when: Any
 ) -> None:
     clock.set(when(tw))
     r = aapi.tree(tw.stranger.token, tw.code)
     tree = aapi.tree_ok(tw.stranger, tw.code)
-    assert tree["answers"] == []
+    assert tree["summary"] is None
     assert tree["season"]["answer_count"] == 4
     for p in (tw.owner, tw.p1, tw.p2):
         assert p.nickname and p.nickname not in r.text
@@ -310,160 +515,39 @@ def test_an_account_that_cannot_view_gets_no_answers_and_no_nicknames(
         assert body not in r.text
 
 
-def test_an_account_that_deleted_all_its_answers_is_not_a_participant(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock
+def test_an_account_that_deleted_all_its_answers_gets_summary_null(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_a"]).status_code == 204
-    assert aapi.tree_ok(tw.p2, tw.code)["viewer"]["is_participant"] is True
+    assert aapi.tree_ok(tw.p2, tw.code)["summary"] is not None
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     clock.set(tw.reveal + timedelta(days=1))
+    r = aapi.tree(tw.p2.token, tw.code)
     tree = aapi.tree_ok(tw.p2, tw.code)
     assert tree["viewer"] == {"is_owner": False, "is_participant": False}
-    assert tree["answers"] == []
-
-
-# ---------------------------------------------------------------- 공개 전: 볼 수 있는 계정
-
-
-@pytest.mark.parametrize("kind", ["p1", "p2", "owner"])
-@pytest.mark.parametrize(
-    "when",
-    [
-        pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
-        pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
-    ],
-)
-def test_before_reveal_a_viewer_sees_every_answer_but_only_own_bodies(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock, kind: str, when: Any
-) -> None:
-    clock.set(when(tw))
-    viewer = tw.person(kind)
-    tree = aapi.tree_ok(viewer, tw.code)
-    got = by_id(tree)
-    assert set(got) == {tw.ids[n] for n in tw.in_season()}
-    mine = tw.mine(viewer)
-    for name in tw.in_season():
-        item = got[tw.ids[name]]
-        assert item["is_mine"] is (name in mine), name
-        assert item["body"] == (tw.bodies[name] if name in mine else None), name
-    r = aapi.tree(viewer.token, tw.code)
-    for name in tw.in_season() - mine:
-        assert tw.bodies[name] not in r.text
-
-
-def test_before_reveal_others_answers_still_show_nickname_question_and_created_at(
-    aapi: AnswerApi, tw: TreeWorld
-) -> None:
-    item = by_id(aapi.tree_ok(tw.p1, tw.code))[tw.ids["p2_b"]]
-    assert item["author_nickname"] == tw.p2.nickname
-    assert item["question_id"] == tw.q_before_2
-    assert item["body"] is None
-    assert item["is_mine"] is False
-
-
-# ---------------------------------------------------------------- 공개: 볼 수 있는 계정
-
-
-@pytest.mark.parametrize("kind", ["p1", "p2", "owner"])
-@pytest.mark.parametrize(
-    "when",
-    [
-        pytest.param(lambda w: w.reveal, id="at-reveal"),
-        pytest.param(lambda w: w.reveal + ONE_US, id="1us-after"),
-        pytest.param(lambda w: w.reveal + timedelta(days=25), id="after"),
-    ],
-)
-def test_from_reveal_a_viewer_sees_every_body(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock, kind: str, when: Any
-) -> None:
-    clock.set(when(tw))
-    viewer = tw.person(kind)
-    got = by_id(aapi.tree_ok(viewer, tw.code))
-    assert set(got) == {tw.ids[n] for n in tw.in_season()}
-    mine = tw.mine(viewer)
-    for name in tw.in_season():
-        assert got[tw.ids[name]]["body"] == tw.bodies[name], name
-        assert got[tw.ids[name]]["is_mine"] is (name in mine), name
-
-
-def test_an_after_reveal_answer_is_in_the_tree_with_its_body(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock
-) -> None:
-    clock.set(tw.reveal + timedelta(hours=1))
-    item = aapi.answer(tw.p1, tw.code, tw.q_after, "읽고 나니 따뜻하다")
-    got = by_id(aapi.tree_ok(tw.p2, tw.code))
-    assert got[item["id"]]["body"] == "읽고 나니 따뜻하다"
-    assert got[item["id"]]["question_id"] == tw.q_after
-    assert aapi.tree_ok(tw.stranger, tw.code)["answers"] == []
-
-
-# ---------------------------------------------------------------- 순서와 범위
-
-
-async def test_answers_are_ordered_by_created_at_then_id_string(
-    aapi: AnswerApi, make: Factory, tw: TreeWorld, clock: FakeClock
-) -> None:
-    # 같은 시각의 답 여럿을 만든다.
-    same = clock.now
-    extra = [aapi.person(f"동시각{i}") for i in range(4)]
-    for p in extra:
-        clock.set(same)
-        aapi.answer(p, tw.code, tw.q_before, "같은 시각")
-    # 지금보다 이른 created_at 행(ORM)도 섞는다.
-    early = await make.answer(
-        SimpleNamespace(id=uuid.UUID(tw.q_before)),
-        nickname="이른답",
-        guest_token=new_guest_token(),
-        created_at=tw.reveal - timedelta(days=30),
-    )
-    for viewer in (tw.p1, tw.owner):
-        items = aapi.tree_ok(viewer, tw.code)["answers"]
-        keys = [(instant(a["created_at"]), a["id"]) for a in items]
-        assert keys == sorted(keys)
-        assert items[0]["id"] == str(early.id)
-        tied = [a["id"] for a in items if instant(a["created_at"]) == same]
-        assert len(tied) == 4 and tied == sorted(tied)
-
-
-def test_answers_of_other_seasons_are_not_in_the_tree(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock
-) -> None:
-    clock.set(tw.reveal)
-    for viewer in (tw.owner, tw.p1):
-        tree = aapi.tree_ok(viewer, tw.code)
-        assert tw.ids["other_season"] not in by_id(tree)
-        assert tw.bodies["other_season"] not in str(tree)
-
-
-async def test_answer_fields_equal_the_stored_rows(
-    aapi: AnswerApi, auth_db: Any, tw: TreeWorld, clock: FakeClock
-) -> None:
-    clock.set(tw.reveal)
-    got = by_id(aapi.tree_ok(tw.owner, tw.code))
-    async with auth_db.connect() as conn:
-        rows = (
-            await conn.execute(
-                text(
-                    f"SELECT id, question_id, author_nickname, created_at, body FROM {ANSWERS} "  # noqa: S608
-                    "WHERE id = ANY(:ids)"
-                ),
-                {"ids": [uuid.UUID(tw.ids[n]) for n in tw.in_season()]},
-            )
-        ).all()
-    assert len(rows) == len(got) == 4
-    for row in rows:
-        item = got[str(row[0])]
-        assert item["question_id"] == str(row[1])
-        assert item["author_nickname"] == row[2]
-        assert instant(item["created_at"]) == row[3]
-        assert item["body"] == row[4]
+    assert tree["summary"] is None
+    assert tw.p1.nickname and tw.p1.nickname not in r.text
+    assert tw.owner.nickname and tw.owner.nickname not in r.text
 
 
 # ---------------------------------------------------------------- 응답에 나오지 않는 것
 
 
+@pytest.mark.parametrize("kind", VIEWER_KINDS)
+@pytest.mark.parametrize("when", ALL_TIMES)
+def test_the_tree_response_contains_no_answer_body_not_even_the_viewers_own(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
+) -> None:
+    clock.set(when(tw))
+    r = aapi.tree(tw.person(kind).token, tw.code)
+    assert r.status_code == 200
+    for name, body in tw.bodies.items():
+        assert body not in r.text, name
+        assert body.split("-")[-1] not in r.text, name  # 표지의 일부분
+
+
 def test_tree_responses_contain_no_account_id_phone_or_guest_token(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     people = (tw.owner, tw.p1, tw.p2, tw.stranger)
     forbidden = [GUEST_TOKEN]
@@ -482,9 +566,10 @@ def test_tree_responses_contain_no_account_id_phone_or_guest_token(
 # ---------------------------------------------------------------- 새지 않는 것: SELECT 다시 실행
 #
 # 판정 기준(계약): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 별도 연결에서 다시 실행한
-# 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문이 없다(표지 검사).
+# 결과 행 어디에도 답 본문이 없다(보는 계정의 본문 포함, 표지 검사).
 # 파생값(길이, 해시, 일부분)은 차분으로 판정한다: 다시 실행한 결과(R1)를 얻고,
-# 남의 답 본문만 길이·내용이 다른 값으로 바꾼 뒤 다시 실행한 결과(R2)가 R1과 같아야 한다.
+# 모든 답 본문을 길이·내용이 다른 값으로 바꾼 뒤 다시 실행한 결과(R2)가 R1과 같아야 한다.
+# 대조군(차분 판정이 실제로 동작함)은 `test_answers_list.py`의 답 목록 조회에 있다.
 
 
 async def capture_tree(aapi: AnswerApi, viewer: Person, code: str) -> list[Captured]:
@@ -496,163 +581,94 @@ async def capture_tree(aapi: AnswerApi, viewer: Person, code: str) -> list[Captu
     return selects
 
 
-async def prepare_viewer(aapi: AnswerApi, tw: TreeWorld, kind: str) -> Person:
-    """kind에 맞는 보는 계정. 필요하면 상태를 만든다(공개 전에 불러야 한다)."""
-    if kind == "owner_with_answer":
-        tw.bodies["owner"] = marker("owner")
-        tw.owners["owner"] = tw.owner
-        tw.ids["owner"] = aapi.answer(tw.owner, tw.code, tw.q_before, tw.bodies["owner"])["id"]
-        return tw.owner
-    if kind == "former_participant":
-        for name in ("p2_a", "p2_b"):
-            assert aapi.delete_answer(tw.p2.token, tw.ids[name]).status_code == 204
-            del tw.bodies[name], tw.owners[name], tw.ids[name]
-        return tw.p2
-    return {
-        "owner_without_answers": tw.owner,
-        "participant_one_answer": tw.p1,
-        "participant_two_answers": tw.p2,
-        "stranger": tw.stranger,
-    }[kind]
-
-
-BEFORE_KINDS = [
-    "owner_without_answers",
-    "owner_with_answer",
-    "participant_one_answer",
-    "participant_two_answers",
-    "stranger",
-    "former_participant",
+TREE_LEAK_KINDS = [*BEFORE_KINDS]
+TREE_LEAK_TIMES = [
+    pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
+    pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
+    pytest.param(lambda w: w.reveal, id="at-reveal"),
+    pytest.param(lambda w: w.reveal + timedelta(days=10), id="after"),
 ]
-NOT_VIEWABLE_AFTER_KINDS = ["stranger", "former_participant"]
 
 
-def leak_times() -> list[Any]:
-    return [
-        pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
-        pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
-    ]
-
-
-@pytest.mark.parametrize("kind", BEFORE_KINDS)
-@pytest.mark.parametrize("when", leak_times())
-async def test_rerun_of_every_select_before_reveal_returns_no_others_answer_body(
-    aapi: AnswerApi, engine: Any, tw: TreeWorld, clock: FakeClock, kind: str, when: Any
+@pytest.mark.parametrize("kind", TREE_LEAK_KINDS)
+@pytest.mark.parametrize("when", TREE_LEAK_TIMES)
+async def test_rerun_of_every_tree_select_returns_no_answer_body_not_even_the_viewers_own(
+    aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
     viewer = await prepare_viewer(aapi, tw, kind)
     clock.set(when(tw))
-    mine = tw.mine(viewer)
-    others = set(tw.bodies) - mine
-    assert others
-
     selects = await capture_tree(aapi, viewer, tw.code)
     rows = await rerun_selects(engine, selects)
-    leaked = markers_in_rows(rows, {tw.bodies[n] for n in others})
+    leaked = markers_in_rows(rows, set(tw.bodies.values()))
     assert leaked == set(), (
-        f"공개 전 {kind} 트리 조회의 SELECT 결과 행에 남의 답 본문이 실려 옴: "
-        f"{sorted(n for n in others if tw.bodies[n] in leaked)}\n"
+        f"{kind} 트리 조회의 SELECT 결과 행에 답 본문이 실려 옴: "
+        f"{sorted(n for n, b in tw.bodies.items() if b in leaked)}\n"
         f"SELECTs: {[c.statement for c in selects]}"
     )
-    # 대조군: 이 시즌의 내 답 본문은 응답에 있으므로 다시 실행한 결과 행에도 나타나야 한다.
-    mine_here = {tw.bodies[n] for n in mine & tw.in_season()}
-    assert markers_in_rows(rows, mine_here) == mine_here
 
 
-@pytest.mark.parametrize("kind", BEFORE_KINDS)
-@pytest.mark.parametrize("when", leak_times())
-async def test_rerun_before_reveal_does_not_depend_on_others_answer_bodies(
-    aapi: AnswerApi, engine: Any, tw: TreeWorld, clock: FakeClock, kind: str, when: Any
+@pytest.mark.parametrize("kind", TREE_LEAK_KINDS)
+@pytest.mark.parametrize("when", TREE_LEAK_TIMES)
+async def test_rerun_of_every_tree_select_does_not_depend_on_any_answer_body(
+    aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
     viewer = await prepare_viewer(aapi, tw, kind)
     clock.set(when(tw))
-    others = set(tw.bodies) - tw.mine(viewer)
-
     selects = await capture_tree(aapi, viewer, tw.code)
     r1 = await rerun_selects_per_statement(engine, selects)
-    await replace_bodies(engine, tw.bodies, others)
+    await replace_bodies(engine, tw.bodies, set(tw.bodies))
     r2 = await rerun_selects_per_statement(engine, selects)
     assert r1 == r2, (
-        f"공개 전 {kind} 트리 조회의 SELECT 결과가 남의 답 본문에 따라 달라짐 "
+        f"{kind} 트리 조회의 SELECT 결과가 답 본문에 따라 달라짐 "
         f"(본문 또는 길이·해시·일부분 같은 파생값이 실려 옴)\n"
         f"SELECTs: {[c.statement for c in selects]}"
     )
 
 
-@pytest.mark.parametrize("kind", NOT_VIEWABLE_AFTER_KINDS)
-@pytest.mark.parametrize(
-    "when",
-    [
-        pytest.param(lambda w: w.reveal, id="at-reveal"),
-        pytest.param(lambda w: w.reveal + timedelta(days=10), id="after"),
-    ],
-)
-async def test_rerun_for_an_account_that_cannot_view_after_reveal_returns_no_body(
-    aapi: AnswerApi, engine: Any, tw: TreeWorld, clock: FakeClock, kind: str, when: Any
+@pytest.mark.parametrize("kind", ["owner", "p1", "stranger"])
+async def test_the_tree_reads_the_season_reveal_at_only_once(
+    aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock, kind: str
 ) -> None:
-    viewer = await prepare_viewer(aapi, tw, kind)
-    clock.set(when(tw))
-    assert tw.mine(viewer) & tw.in_season() == set()
-    others = set(tw.bodies) - tw.mine(viewer)
-
-    selects = await capture_tree(aapi, viewer, tw.code)
-    rows = await rerun_selects(engine, selects)
-    assert markers_in_rows(rows, {tw.bodies[n] for n in others}) == set(), (
-        f"공개 뒤 {kind}(볼 수 있는 계정 아님) 트리 조회의 SELECT에 답 본문이 실려 옴\n"
+    # 판정: 잡은 SELECT를 다시 실행해 결과 행에 그 시즌의 `reveal_at` 값이 나오는 문장 수.
+    clock.set(tw.reveal - ONE_US)
+    selects = await capture_tree(aapi, tw.person(kind), tw.code)
+    per_statement: list[int] = []
+    async with engine.connect() as conn:
+        raw = await conn.get_raw_connection()
+        driver = raw.driver_connection
+        for c in selects:
+            params = tuple(c.parameters or ())
+            records = await driver.fetch(c.statement, *params)
+            hit = any(v == tw.reveal for rec in records for v in rec.values())
+            per_statement.append(int(hit))
+        await conn.rollback()
+    assert sum(per_statement) == 1, (
+        f"시즌의 reveal_at을 읽은 SELECT 수: {sum(per_statement)}\n"
         f"SELECTs: {[c.statement for c in selects]}"
     )
-    r1 = await rerun_selects_per_statement(engine, selects)
-    await replace_bodies(engine, tw.bodies, others)
-    r2 = await rerun_selects_per_statement(engine, selects)
-    assert r1 == r2, "볼 수 있는 계정이 아닌 조회의 SELECT 결과가 답 본문에 따라 달라짐"
-
-
-@pytest.mark.parametrize("kind", ["owner_without_answers", "participant_one_answer"])
-async def test_rerun_after_reveal_for_a_viewer_does_depend_on_others_bodies(
-    aapi: AnswerApi, engine: Any, tw: TreeWorld, clock: FakeClock, kind: str
-) -> None:
-    # 대조군: 공개 뒤 볼 수 있는 계정은 같은 절차에서 남의 본문을 바꾸면 결과가 달라져야 한다.
-    viewer = await prepare_viewer(aapi, tw, kind)
-    clock.set(tw.reveal)
-    others = tw.in_season() - tw.mine(viewer)
-    selects = await capture_tree(aapi, viewer, tw.code)
-    rows = await rerun_selects(engine, selects)
-    assert markers_in_rows(rows, {tw.bodies[n] for n in others}) == {tw.bodies[n] for n in others}
-    r1 = await rerun_selects_per_statement(engine, selects)
-    await replace_bodies(engine, tw.bodies, others)
-    r2 = await rerun_selects_per_statement(engine, selects)
-    assert r1 != r2
-
-
-async def test_rerun_before_reveal_does_depend_on_my_own_body(
-    aapi: AnswerApi, engine: Any, tw: TreeWorld, clock: FakeClock
-) -> None:
-    # 대조군: 차분 판정이 실제로 동작한다(내 본문을 바꾸면 결과가 달라진다).
-    clock.set(tw.reveal - ONE_US)
-    selects = await capture_tree(aapi, tw.p1, tw.code)
-    r1 = await rerun_selects_per_statement(engine, selects)
-    await replace_bodies(engine, tw.bodies, {"p1"})
-    r2 = await rerun_selects_per_statement(engine, selects)
-    assert r1 != r2
 
 
 # ---------------------------------------------------------------- 성질
 
-VIEWERS = ["owner", "p1", "p2", "stranger"]
 
-
-def test_tree_rules_hold_for_any_viewer_at_any_time(
-    aapi: AnswerApi, tw: TreeWorld, clock: FakeClock
+def test_tree_summary_rules_hold_for_any_viewer_at_any_time(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     start = clock.now
     span = int((tw.reveal - start + timedelta(days=20)) / ONE_US)
     reveal_offset = int((tw.reveal - start) / ONE_US)
+    expected_has_mine = {
+        "owner": [False, False, False],
+        "p1": [True, False, False],
+        "p2": [True, True, False],
+    }
 
     @given(
         offset=st.one_of(
             st.integers(0, span),
             st.sampled_from([reveal_offset - 1, reveal_offset, reveal_offset + 1]),
         ),
-        kind=st.sampled_from(VIEWERS),
+        kind=st.sampled_from(VIEWER_KINDS),
     )
     @settings(
         max_examples=80,
@@ -660,19 +676,23 @@ def test_tree_rules_hold_for_any_viewer_at_any_time(
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )
     def check(offset: int, kind: str) -> None:
-        now = clock.set(start + offset * ONE_US)
+        clock.set(start + offset * ONE_US)
         viewer = tw.person(kind)
+        r = aapi.tree(viewer.token, tw.code)
         tree = aapi.tree_ok(viewer, tw.code)
+        for body in tw.bodies.values():
+            assert body not in r.text
         if kind == "stranger":
-            assert tree["answers"] == []
+            assert tree["summary"] is None
+            for p in (tw.owner, tw.p1, tw.p2):
+                assert p.nickname and p.nickname not in r.text
             return
-        mine = tw.mine(viewer)
-        got = by_id(tree)
-        assert set(got) == {tw.ids[n] for n in tw.in_season()}
-        for name in tw.in_season():
-            item = got[tw.ids[name]]
-            visible = now >= tw.reveal or name in mine
-            assert item["body"] == (tw.bodies[name] if visible else None), (name, now)
-            assert item["is_mine"] is (name in mine)
+        s = tree["summary"]
+        assert counts(s) == [2, 2, 0]
+        assert has_mine(s) == expected_has_mine[kind]
+        assert s["participants"] == [
+            {"nickname": tw.p2.nickname, "is_me": kind == "p2"},
+            {"nickname": tw.p1.nickname, "is_me": kind == "p1"},
+        ]
 
     check()
