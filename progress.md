@@ -6,7 +6,7 @@
 
 ## 2026-12-01 — #53 배포 준비: 대표 확인 반영, PR #54 머지 대기 (PM)
 
-- **대표 결정(2026-12-01, 채팅)**: Cloud SQL `db-g1-small`, `DB_POOL_SIZE` 4 / `DB_MAX_OVERFLOW` 4 / 최대 인스턴스 3. 예산 알림 월 3만 원. 운영 키셋은 절차서 스니펫으로 하고, 두 안전장치(Secret이 있으면 멈춤, 파일 없이 바로 Secret Manager)를 넣음. 정식 CLI는 만들지 않고 이슈도 만들지 않음(키 교체가 필요해질 때 교체 도구를 이슈로). 후속: #44에 부하 결과 코멘트, 솔라피 발송기 이슈, 운영 사양 부하 테스트 이슈.
+- **대표 결정(2026-12-01, 채팅)**: Cloud SQL `db-g1-small`, `DB_POOL_SIZE` 4 / `DB_MAX_OVERFLOW` 4 / 최대 인스턴스 3. 예산 알림 월 3만 원. 운영 키셋은 절차서 스니펫으로 하고, 두 안전장치(Secret이 있으면 멈춤, 파일 없이 바로 Secret Manager)를 넣음. 정식 CLI는 만들지 않고 이슈도 만들지 않음(키 교체가 필요해질 때 교체 도구를 이슈로). 후속: #44에 부하 결과 코멘트, 솔라피 발송기 #64, 운영 사양 부하 테스트 #65(`blocked`: GCP 준비 뒤).
 - **CI**: 89ed602에서 전부 통과(`image` job 포함). 로컬 docker는 이 세션 환경에서 불가.
 - **한 일**: 브랜치 `chore/53-deploy-prep`. 5c54e72에서 시작했다. PR 뒤 main에 #45(풀 설정)·#47(발송기)이 머지돼 18d2fce 위로 rebase했다(progress.md 충돌만, 두 노트 모두 남김). Dockerfile `HEALTHCHECK`, CI `image` job(hadolint → build → uid 10001 → `/health` 200 → healthy → gcpkms import), `tink[gcpkms]`, deploy.yml(빌드·푸시 → 마이그레이션 Job `--wait` → 배포 → `--to-latest`, 변수 확인 단계), `server/loadtest/`(seed, reveal_burst), `docs/ops/deploy.md`, `docs/ops/loadtest.md`. GCP 자원은 만들지 않음. ruff·mypy(loadtest 포함)·마이그레이션 왕복·pytest 2460 통과.
 - **결정과 이유**

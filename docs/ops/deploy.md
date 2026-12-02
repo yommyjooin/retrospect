@@ -173,7 +173,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 ```
 
 - 가정: `--startup-probe`, `--liveness-probe` 플래그는 설치한 gcloud 버전에 있다. 없으면 `gcloud beta run deploy`를 쓰거나 콘솔의 "상태 확인"에서 같은 값을 넣는다.
-- `--concurrency=40`은 시작값이다. 운영 부하 테스트(`loadtest.md` 후속 4) 뒤 다시 정한다.
+- `--concurrency=40`은 시작값이다. 운영 사양 부하 테스트(#65) 뒤 다시 정한다.
 - Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
 - `SMS_SENDER`는 넣지 않는다. 솔라피 발송기가 들어오기 전까지 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)은 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
@@ -201,7 +201,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 - 8단계의 `--set-env-vars`에 `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`를 표의 값으로 넣는다. `--max-instances`는 표의 N이다.
 - `DB_POOL_TIMEOUT_MS`는 5000 그대로 둔다. 연결을 5초 안에 못 받으면 503으로 빨리 실패한다. 로컬 부하 테스트에서 이 503이 1건 나왔다(`loadtest.md` 2차). 풀을 키워도 CPU 병목은 그대로라서, 인스턴스를 늘려 푼다.
-- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(`loadtest.md` 후속 4)에서 다시 정한다.
+- 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(#65)에서 다시 정한다.
 - 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
 - 대표 결정(2026-12-01): `db-g1-small`, P 4 / O 4 / N 3.
 - 공개일 당일에는 배포하지 않는다.
@@ -283,10 +283,10 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 `backend.md` 9절의 점검 목록 중 서버 코드 변경이 필요한 것. 각각 이슈로 진행한다.
 
-1. 문자 발송기: 솔라피 발송기 구현과 `SMS_SENDER` 값(대표 승인, 비용). 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
-2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(`loadtest.md` 후속 4).
+1. 문자 발송기: 솔라피 발송기 구현과 `SMS_SENDER` 값(#64, 대표 승인, 비용). 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
+2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
 5. 웹 도메인이 정해지면 CORS.
-6. 시즌의 답 보기 응답 크기(`loadtest.md` "후속").
+6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).
