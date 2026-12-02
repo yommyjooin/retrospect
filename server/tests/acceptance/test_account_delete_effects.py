@@ -10,7 +10,8 @@
 삭제 뒤: 어느 테이블 어느 열에도 계정 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 세션 토큰
 해시,
 내 답 본문이 남지 않는다. 토큰은 모든 엔드포인트에서 `401`. 같은 번호로 다시 로그인하면 새 계정.
-닉네임은 바로 다른 계정이 쓸 수 있다. 다른 참여자의 트리에서 내 답이 사라지고 `answer_count`가 준다.
+닉네임은 바로 다른 계정이 쓸 수 있다. 다른 참여자의 시즌 요약에서 내 답이 사라지고
+`answer_count`가 준다.
 """
 
 from __future__ import annotations
@@ -152,7 +153,7 @@ async def test_my_seasons_without_other_answers_are_deleted_with_their_questions
     for s in gone:
         assert await season_row(auth_db, s["id"]) is None
         assert_error(dapi.invite(s["invite_code"]), 404, "not_found")
-        assert_error(dapi.tree(w.other.token, s["invite_code"]), 404, "not_found")
+        assert_error(dapi.summary(w.other.token, s["invite_code"]), 404, "not_found")
     assert not question_ids & set(await uuid_rows(auth_db, Question))
     answers = await uuid_rows(auth_db, Answer)
     assert not [a for a in answers.values() if a["question_id"] in question_ids]
@@ -300,7 +301,7 @@ ENDPOINTS: dict[str, Callable[[DeleteApi, str, World], httpx.Response]] = {
     ),
     "GET /me/nickname": lambda a, t, w: a.get_nickname(t),
     "PUT /me/nickname": lambda a, t, w: a.put_nickname(t, {"nickname": "새이름"}),
-    "GET /invites/{code}/tree": lambda a, t, w: a.tree(t, w.s_keep["invite_code"]),
+    "GET /invites/{code}/summary": lambda a, t, w: a.summary(t, w.s_keep["invite_code"]),
     "GET /invites/{code}/answers": lambda a, t, w: a.answers_page(t, w.s_keep["invite_code"]),
     "POST /invites/{code}/answers": lambda a, t, w: a.post_answer(
         t, w.s_keep["invite_code"], {"question_id": w.s_keep["questions"][1]["id"], "body": "x"}
@@ -357,9 +358,9 @@ async def test_logging_in_again_with_the_same_number_makes_a_new_empty_account(
         "seasons_to_keep": [],
     }
     assert_error(dapi.get_season(token, w.s_keep["id"]), 404, "not_found")
-    tree = dapi.tree(token, w.s_theirs["invite_code"]).json()
-    assert tree["viewer"] == {"is_owner": False, "is_participant": False}
-    assert tree["summary"] is None
+    resp = dapi.summary(token, w.s_theirs["invite_code"]).json()
+    assert resp["viewer"] == {"is_owner": False, "is_participant": False}
+    assert resp["summary"] is None
     listed = dapi.answers_page(token, w.s_theirs["invite_code"])
     assert listed.status_code == 200, listed.text
     assert listed.json() == {"answers": [], "next_cursor": None}
@@ -393,26 +394,26 @@ def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
     assert nickname_key_of(r.json()["nickname"]) == nickname_key_of(w.me.nickname)
 
 
-# ---------------------------------------------------------------- 다른 참여자의 트리
+# ---------------------------------------------------------------- 다른 참여자의 시즌 요약
 
 
 def _my_items(answers: list[dict[str, Any]], nickname: str | None) -> list[dict[str, Any]]:
     return [a for a in answers if a["author_nickname"] == nickname]
 
 
-def _participant_names(tree: dict[str, Any]) -> list[str]:
-    return [p["nickname"] for p in tree["summary"]["participants"]]
+def _participant_names(resp: dict[str, Any]) -> list[str]:
+    return [p["nickname"] for p in resp["summary"]["participants"]]
 
 
-def _summary_total(tree: dict[str, Any]) -> int:
-    return sum(q["answer_count"] for q in tree["summary"]["questions"])
+def _summary_total(resp: dict[str, Any]) -> int:
+    return sum(q["answer_count"] for q in resp["summary"]["questions"])
 
 
-def test_my_answers_disappear_from_other_participants_trees_and_counts_drop(
+def test_my_answers_disappear_from_other_participants_summaries_and_counts_drop(
     dapi: DeleteApi, w: World
 ) -> None:
-    before_theirs = dapi.tree_ok(w.other, w.s_theirs["invite_code"])
-    before_keep = dapi.tree_ok(w.third, w.s_keep["invite_code"])
+    before_theirs = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
+    before_keep = dapi.summary_ok(w.third, w.s_keep["invite_code"])
     list_theirs = dapi.answers_all(w.other, w.s_theirs["invite_code"])
     list_keep = dapi.answers_all(w.third, w.s_keep["invite_code"])
     assert len(_my_items(list_theirs, w.me.nickname)) == 1
@@ -421,8 +422,8 @@ def test_my_answers_disappear_from_other_participants_trees_and_counts_drop(
     assert w.me.nickname in _participant_names(before_keep)
     detail_before = dapi.get_season(w.other.token, w.s_theirs["id"]).json()["season"]
     dapi.delete_me(w.me)
-    after_theirs = dapi.tree_ok(w.other, w.s_theirs["invite_code"])
-    after_keep = dapi.tree_ok(w.third, w.s_keep["invite_code"])
+    after_theirs = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
+    after_keep = dapi.summary_ok(w.third, w.s_keep["invite_code"])
     after_list_theirs = dapi.answers_all(w.other, w.s_theirs["invite_code"])
     after_list_keep = dapi.answers_all(w.third, w.s_keep["invite_code"])
     assert _my_items(after_list_theirs, w.me.nickname) == []
@@ -450,10 +451,10 @@ def test_a_season_where_i_only_participated_stays_the_same_for_its_owner_and_par
     assert [s["id"] for s in dapi.list_seasons(w.other.token).json()["seasons"]] == [
         w.s_theirs["id"]
     ]
-    tree = dapi.tree_ok(w.third, w.s_theirs["invite_code"])
-    assert tree["viewer"] == {"is_owner": False, "is_participant": True}
-    owner_tree = dapi.tree_ok(w.other, w.s_theirs["invite_code"])
-    assert owner_tree["viewer"]["is_owner"] is True
+    resp = dapi.summary_ok(w.third, w.s_theirs["invite_code"])
+    assert resp["viewer"] == {"is_owner": False, "is_participant": True}
+    owner_resp = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
+    assert owner_resp["viewer"]["is_owner"] is True
 
 
 # ---------------------------------------------------------------- 답·시즌 없는 계정
@@ -547,7 +548,7 @@ async def test_if_any_step_fails_the_delete_is_503_and_nothing_is_changed(
     assert _unchanged(before, after) == [], "503이면 인증번호·번호 상태까지 아무것도 바뀌지 않는다"
     assert dapi.me(w.me.token).status_code == 200
     assert dapi.me(w.me_second_token).status_code == 200
-    assert dapi.tree_ok(w.other, w.s_theirs["invite_code"])["season"]["answer_count"] == 3
+    assert dapi.summary_ok(w.other, w.s_theirs["invite_code"])["season"]["answer_count"] == 3
 
 
 @pytest.mark.parametrize(("table", "event"), BLOCKS, ids=[f"{t}-{e}" for t, e in BLOCKS])

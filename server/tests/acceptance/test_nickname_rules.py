@@ -619,7 +619,7 @@ async def test_answers_show_the_cleaned_nickname(aapi: AnswerApi, auth_db: Any) 
     assert [r[0] for r in rows] == [f"새 이름{ZWJ}"]
     answers = aapi.answers_all(me, s["invite_code"])
     assert [a["author_nickname"] for a in answers] == [f"새 이름{ZWJ}"]
-    summary = aapi.tree_ok(me, s["invite_code"])["summary"]
+    summary = aapi.summary_ok(me, s["invite_code"])["summary"]
     assert summary["participants"] == [{"nickname": f"새 이름{ZWJ}", "is_me": True}]
 
 

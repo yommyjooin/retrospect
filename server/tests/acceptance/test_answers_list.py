@@ -1,7 +1,7 @@
 """계약: `docs/architecture/contracts/answers.md` "`GET /invites/{code}/answers`"(#44), "용어",
-"경계와 오류". 예전 트리 조회의 `answers` 규칙을 옮긴 것이다.
+"경계와 오류". 예전 `/tree` 응답의 `answers` 규칙을 옮긴 것이다.
 
-- 로그인 필요. 인증(401), 코드(404)는 트리 조회와 같다.
+- 로그인 필요. 인증(401), 코드(404)는 시즌 요약과 같다.
 - 쿼리: `question_id`(선택), `limit`(기본 50, 1~100), `cursor`(선택).
 - 검사 순서: 401 → 404 → `invalid_limit` → `invalid_cursor` → `invalid_question`.
 - `200 {"answers": [AnswerItem], "next_cursor": str | null}`.
@@ -333,7 +333,7 @@ def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     clock.set(tw.reveal + timedelta(days=1))
     assert aapi.answers_ok(tw.p2, tw.code) == EMPTY
-    assert aapi.tree_ok(tw.p2, tw.code)["viewer"] == {"is_owner": False, "is_participant": False}
+    assert aapi.summary_ok(tw.p2, tw.code)["viewer"] == {"is_owner": False, "is_participant": False}
 
 
 # ---------------------------------------------------------------- 공개 전: 볼 수 있는 계정

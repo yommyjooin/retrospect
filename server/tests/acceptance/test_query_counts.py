@@ -4,7 +4,7 @@
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건
   `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 성공(2xx)하는 요청에 적용하고 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/tree` 7, `GET /invites/{code}/answers` 6,
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6,
   `POST /invites/{code}/answers` 9.
 
 데이터 수를 바꿔(시즌 1·30개, 답 1·200개, 참여자 1·30명, 질문 1·10개) 같은 상한을 확인한다.
@@ -30,7 +30,7 @@ from tests.acceptance.support_answers import AFTER, ONE_US, AnswerApi, Person
 from tests.acceptance.support_lists import count_queries, insert_answers, insert_users, marker
 
 CAP_SEASONS = 4
-CAP_TREE = 7
+CAP_SUMMARY = 7
 CAP_LIST = 6
 CAP_POST = 9
 
@@ -154,13 +154,13 @@ def viewers(b: Big) -> dict[str, Person]:
 
 @pytest.mark.parametrize("shape", SHAPES)
 @pytest.mark.parametrize("revealed", [False, True], ids=["before-reveal", "after-reveal"])
-async def test_the_tree_takes_at_most_7_queries(
+async def test_the_summary_takes_at_most_7_queries(
     aapi: AnswerApi, auth_db: Any, clock: FakeClock, shape: Shape, revealed: bool
 ) -> None:
     b = await build_big(aapi, auth_db, shape)
     clock.set(b.reveal if revealed else b.reveal - ONE_US)
     for name, p in viewers(b).items():
-        r = assert_within(partial(aapi.tree, p.token, b.code), CAP_TREE, f"tree {name}")
+        r = assert_within(partial(aapi.summary, p.token, b.code), CAP_SUMMARY, f"summary {name}")
         if name != "stranger":
             s = r.json()["summary"]
             assert sum(q["answer_count"] for q in s["questions"]) == shape.answers

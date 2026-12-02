@@ -38,7 +38,7 @@ __all__ = [
     "PARTICIPANT_KEYS",
     "SUMMARY_KEYS",
     "SUMMARY_QUESTION_KEYS",
-    "TREE_KEYS",
+    "SUMMARY_RESPONSE_KEYS",
     "AnswerApi",
     "AnswerAppFactory",
     "Captured",
@@ -77,8 +77,8 @@ ANSWER_ITEM_KEYS = frozenset(
 )
 
 
-# 계약 #44 "`GET /invites/{code}/tree`": 응답 키와 `TreeSummary` 키는 정확히 이것뿐이다.
-TREE_KEYS = frozenset({"season", "viewer", "summary"})
+# 계약 #44 "`GET /invites/{code}/summary`": 응답 키와 `TreeSummary` 키는 정확히 이것뿐이다.
+SUMMARY_RESPONSE_KEYS = frozenset({"season", "viewer", "summary"})
 SUMMARY_KEYS = frozenset({"questions", "participants"})
 SUMMARY_QUESTION_KEYS = frozenset({"question_id", "answer_count", "has_mine"})
 PARTICIPANT_KEYS = frozenset({"nickname", "is_me"})
@@ -246,7 +246,7 @@ class Person:
 
 
 class AnswerApi(SeasonApi):
-    """`/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{id}` 도우미."""
+    """`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`."""
 
     # ---------------------------------------------------------------- 계정
 
@@ -315,19 +315,19 @@ class AnswerApi(SeasonApi):
 
     # ---------------------------------------------------------------- 트리
 
-    def tree(
+    def summary(
         self, token: str | None, code: str, *, authorization: str | None = None
     ) -> httpx.Response:
         return self._keep(
-            self.client.get(f"/invites/{code}/tree", headers=_auth_headers(token, authorization))
+            self.client.get(f"/invites/{code}/summary", headers=_auth_headers(token, authorization))
         )
 
-    def tree_ok(self, p: Person, code: str) -> dict[str, Any]:
-        """`GET /invites/{code}/tree` 200과 모양(#44: `season`, `viewer`, `summary`)을 확인한다."""
-        r = self.tree(p.token, code)
+    def summary_ok(self, p: Person, code: str) -> dict[str, Any]:
+        """`GET /invites/{code}/summary` 200과 모양(`season`, `viewer`, `summary`)을 확인한다."""
+        r = self.summary(p.token, code)
         assert r.status_code == 200, r.text
         body: dict[str, Any] = r.json()
-        assert set(body) == TREE_KEYS, sorted(body)
+        assert set(body) == SUMMARY_RESPONSE_KEYS, sorted(body)
         assert_invite_season(body["season"])
         assert set(body["viewer"]) == {"is_owner", "is_participant"}, body["viewer"]
         assert type(body["viewer"]["is_owner"]) is bool

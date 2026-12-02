@@ -77,7 +77,7 @@ with TestClient(create_app(sms_sender=sender), raise_server_exceptions=False) as
             "season_list": lambda: client.get("/seasons", headers=bearer),
             "season_detail": lambda: client.get(f"/seasons/{q}", headers=bearer),
             "invite": lambda: client.get("/invites/K7MQXP2R"),
-            "tree": lambda: client.get("/invites/K7MQXP2R/tree", headers=bearer),
+            "summary": lambda: client.get("/invites/K7MQXP2R/summary", headers=bearer),
             "answer_create": lambda: client.post(
                 "/invites/K7MQXP2R/answers", json={"question_id": q, "body": "b"}, headers=bearer
             ),
@@ -111,7 +111,7 @@ DB_ENDPOINTS = [
     "season_list",
     "season_detail",
     "invite",
-    "tree",
+    "summary",
     "answer_create",
     "answer_edit",
     "answer_delete",
