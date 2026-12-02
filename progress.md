@@ -4,8 +4,10 @@
 
 ---
 
-## 2026-11-20 — #53 배포 준비(비용 없음): main 18d2fce 위로 옮기고 부하 테스트 다시, PR #54 (PM)
+## 2026-12-01 — #53 배포 준비: 대표 확인 반영, PR #54 머지 대기 (PM)
 
+- **대표 결정(2026-12-01, 채팅)**: Cloud SQL `db-g1-small`, `DB_POOL_SIZE` 4 / `DB_MAX_OVERFLOW` 4 / 최대 인스턴스 3. 예산 알림 월 3만 원. 운영 키셋은 절차서 스니펫으로 하고, 두 안전장치(Secret이 있으면 멈춤, 파일 없이 바로 Secret Manager)를 넣음. 정식 CLI는 만들지 않고 이슈도 만들지 않음(키 교체가 필요해질 때 교체 도구를 이슈로). 후속: #44에 부하 결과 코멘트, 솔라피 발송기 이슈, 운영 사양 부하 테스트 이슈.
+- **CI**: 89ed602에서 전부 통과(`image` job 포함). 로컬 docker는 이 세션 환경에서 불가.
 - **한 일**: 브랜치 `chore/53-deploy-prep`. 5c54e72에서 시작했다. PR 뒤 main에 #45(풀 설정)·#47(발송기)이 머지돼 18d2fce 위로 rebase했다(progress.md 충돌만, 두 노트 모두 남김). Dockerfile `HEALTHCHECK`, CI `image` job(hadolint → build → uid 10001 → `/health` 200 → healthy → gcpkms import), `tink[gcpkms]`, deploy.yml(빌드·푸시 → 마이그레이션 Job `--wait` → 배포 → `--to-latest`, 변수 확인 단계), `server/loadtest/`(seed, reveal_burst), `docs/ops/deploy.md`, `docs/ops/loadtest.md`. GCP 자원은 만들지 않음. ruff·mypy(loadtest 포함)·마이그레이션 왕복·pytest 2460 통과.
 - **결정과 이유**
   - 대표(비행 중 지시): 이 세션은 Docker Hub·ghcr.io가 막혀 이미지를 못 받음 → 다시 시도하지 않고 hadolint + CI 이미지 빌드로 대신 확인. 못 한 확인은 PR 본문에.
@@ -14,9 +16,9 @@
   - PM: 부하 도구는 locust 대신 asyncio + httpx(같은 순간 동시 시작, 새 의존성 없음).
   - QA 1차 반려(절차서), 2차 반려(비공개 레포 clone → `gh repo clone`), 3차 통과: 첫 배포 순서 하나로, Cloud Shell·`--platform linux/amd64`·configure-docker, 되돌리기 뒤 `--to-latest`(워크플로에도), 풀 계산에 배포 중 겹침·예약 연결(rebase 뒤 `DB_*` 설정으로 다시 계산).
 - **부하 테스트(로컬)**: 200명 동시. 1차(5c54e72): 시즌의 답 보기 p50 5.6s, 5xx 0. 2차(18d2fce, 풀 대기 5초): p50 4.5s / p95 7.7s, 풀 대기 시간 초과 503이 1건. 병목은 응답 554KB(CPU). 절차서 풀 권장값은 g1-small P4/O4/N3, f1-micro P3/O5/N1(계산값, 운영 사양에서 다시 잼).
-- **남은 일**: CI `image` job 첫 통과 확인(로컬 docker 미실시). 대표가 PR 머지, 그 뒤 deploy.md 1–10단계. 후속 이슈로 올릴 것: 답 보기 응답 크기(계약 변경), 솔라피 발송기(없으면 운영 인증번호 요청 503), 운영 사양 부하 테스트로 풀 값 확정. actionlint는 이 세션에서 실행 권한이 거부돼 못 돌림.
+- **남은 일**: 대표가 PR 머지, 그 뒤 deploy.md 1–10단계. 후속은 대표 결정대로 이슈·코멘트로 올림(위). actionlint는 이 세션에서 실행 권한이 거부돼 못 돌림.
 - **막힌 것**: 없음
-- **다음 시작점**: PR CI 결과. 실패 시 `.github/workflows/ci.yml` `image` job, `server/Dockerfile`.
+- **다음 시작점**: PR #54 머지 뒤 `docs/ops/deploy.md` 1단계(대표). 에이전트는 10단계 4번 확인.
 ## 2026-11-19 — #45 QA 통과, PR (PM)
 
 - **한 일**: `/feature` 전 과정. 계약 fd9b421(대표 승인 — 동작 변경), 명확화 7bec7ff → 인수 테스트(test-designer, f8c8b08..2a00cf7) → 설계 메모 → 구현(backend-dev, ee70514..25bf438) → QA 1차 통과(pytest 2787, 동시성 3회 반복 흔들림 없음, 수동 뮤턴트 11/11, mutmut 생존은 모두 동등).

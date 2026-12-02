@@ -35,7 +35,7 @@
 
 1. GCP 프로젝트를 만든다(예: `retrospect-prod`).
 2. 결제 계정을 연결한다.
-3. 예산 알림을 만든다(예: 월 3만 원, 50%·90%·100%).
+3. 예산 알림을 만든다: 월 3만 원, 50%·90%·100%(대표 결정 2026-12-01).
 4. API를 켠다:
    ```bash
    gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com \
@@ -53,7 +53,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 ## 3. Cloud SQL (대표)
 
 1. 인스턴스를 만든다. PostgreSQL 16, 서울, 단일 영역, SSD 10GB, 자동 백업 켜기, 시점 복구(PITR) 켜기.
-   - 사양은 "연결 풀 계산"의 표에서 고른다. 공개일 전에는 `db-g1-small` 이상으로 둔다.
+   - 사양은 `db-g1-small`이다(대표 결정 2026-12-01, "연결 풀 계산").
 2. 플래그를 넣는다(로그에 답 본문·파라미터가 남지 않게, `backend.md` 9절):
    - `log_error_verbosity=terse`
    - `log_parameter_max_length=0`
@@ -72,9 +72,25 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
      --purpose=encryption --rotation-period=365d --next-rotation-time=$(date -u -d '+365 days' +%Y-%m-%dT%H:%M:%SZ)
    ```
 2. `KMS_KEK_URI`는 `gcp-kms://projects/<PROJECT>/locations/asia-northeast3/keyRings/retrospect/cryptoKeys/phone-keysets`다.
-3. 운영 키셋을 만든다. 레포의 `server/`에서(키에 `cloudkms.cryptoKeyEncrypter` 권한이 있는 계정으로 `gcloud auth application-default login` 뒤) 아래를 실행한다. 평문 키셋은 메모리에만 있고 출력은 KMS로 암호화된 키셋이다.
+3. 운영 키셋을 만들어 바로 Secret Manager에 넣는다. Cloud Shell에서 아래를 차례로 실행한다. 실행하는 계정에는 KMS 키 `phone-keysets`의 `roles/cloudkms.cryptoKeyEncrypter`와 Secret 생성 권한이 있어야 한다.
    ```bash
-   KMS_KEK_URI=gcp-kms://... uv run python - > /tmp/keysets.json <<'EOF'
+   # 레포가 없으면 먼저 10단계 1번의 `gh auth login`, `gh repo clone` 두 줄을 실행한다
+   cd retrospect/server
+   command -v uv || { curl -LsSf https://astral.sh/uv/install.sh | sh && source "$HOME/.local/bin/env"; }
+   uv sync --locked --no-dev
+   gcloud auth application-default login
+   export KMS_KEK_URI=gcp-kms://projects/<PROJECT>/locations/asia-northeast3/keyRings/retrospect/cryptoKeys/phone-keysets
+
+   bash -euo pipefail <<'SH'
+   # 안전장치 1: Secret이 이미 있으면 멈춘다. 덮어쓰면 이미 저장된 번호를 영영 읽을 수 없다.
+   for s in phone-aead-keyset phone-mac-keyset; do
+     if gcloud secrets describe "$s" >/dev/null 2>&1; then
+       echo "멈춤: Secret $s 이(가) 이미 있다. 키셋을 다시 만들지 않는다." >&2
+       exit 1
+     fi
+   done
+   # 안전장치 2: 키셋을 파일에 쓰지 않는다. 셸 변수(메모리)로 받아 파이프로 바로 넣는다.
+   keysets="$(uv run --no-dev python - <<'PY'
    import json, os
    import tink
    from tink import aead, mac
@@ -89,19 +105,32 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
        "phone_aead_keyset": tink.json_proto_keyset_format.serialize_encrypted(a, kek, AEAD_KEYSET_AAD),
        "phone_mac_keyset": tink.json_proto_keyset_format.serialize_encrypted(m, kek, MAC_KEYSET_AAD),
    }))
-   EOF
+   PY
+   )"
+   for pair in "phone-aead-keyset phone_aead_keyset" "phone-mac-keyset phone_mac_keyset"; do
+     set -- $pair
+     printf '%s' "$keysets" | jq -r ".$2" | tr -d '\n' | gcloud secrets create "$1" \
+       --replication-policy=user-managed --locations=asia-northeast3 --data-file=-
+   done
+   echo "키셋 두 개를 Secret Manager에 넣었다."
+   SH
    ```
-   - 2026-11-20 에이전트가 같은 코드를 로컬 Tink KEK로 확인했다: `load_phone_crypto`가 읽고, 번호 암호화·복호화가 맞고, 두 키셋을 바꿔 넣으면 `ValueError`다.
-   - 다음 단계에서 Secret Manager에 넣은 뒤 `/tmp/keysets.json`을 지운다. 키셋은 저장소·채팅·이슈에 붙이지 않는다.
-4. 키셋을 한 번 만든 뒤 다시 만들지 않는다. 다시 만들면 이미 저장된 번호를 읽을 수 없다. 키 교체는 ADR 0006 "키 교체"를 따른다.
+   - 넣는 값은 KMS로 암호화된 키셋이다. 평문 키셋은 Python 프로세스 메모리에만 있다.
+   - 2026-11-20 에이전트가 Python 부분을 로컬 Tink KEK로 확인했다: `load_phone_crypto`가 읽고, 번호 암호화·복호화가 맞고, 두 키셋을 바꿔 넣으면 `ValueError`다.
+   - 2026-12-01 에이전트가 `gcloud`·`uv`를 가짜로 바꿔 셸 흐름을 확인했다: Secret이 있으면 키셋을 만들기 전에 멈추고, 없으면 두 Secret을 한 줄 JSON으로 만든다. 줄바꿈을 뺀 실제 키셋도 `load_phone_crypto`가 읽는다(로컬 KEK). 실제 GCP에서는 돌려 보지 않았다.
+   - 중간에 실패해 Secret이 하나만 생겼다면: 아직 번호가 하나도 저장되지 않은 첫 설정일 때만, 생긴 Secret을 지우고 다시 실행한다.
+   - 키셋은 저장소·채팅·이슈에 붙이지 않는다.
+4. 키셋을 한 번 만든 뒤 다시 만들지 않는다. 다시 만들면 이미 저장된 번호를 읽을 수 없다.
+   - KMS 키의 1년 자동 교체는 키셋을 다시 만들 필요가 없다. 옛 KMS 키 버전으로 계속 풀린다.
+   - 번호 키 자체를 바꿔야 할 때(예: 유출 의심)는 ADR 0006 "키 교체"를 따른다. 그때 키 추가와 전체 재암호화를 하는 교체 도구를 이슈로 만든다(대표 결정 2026-12-01: 지금은 만들지 않음).
 
 ## 5. Secret Manager (대표)
 
 | 비밀 | 값 |
 |---|---|
 | `database-url` | `postgresql+asyncpg://retrospect:<비밀번호>@/retrospect?host=/cloudsql/<연결 이름>` |
-| `phone-aead-keyset` | 4단계 출력의 `phone_aead_keyset` |
-| `phone-mac-keyset` | 4단계 출력의 `phone_mac_keyset` |
+| `phone-aead-keyset` | 4단계 3번이 넣는다 |
+| `phone-mac-keyset` | 4단계 3번이 넣는다 |
 
 - `database-url`의 유닉스 소켓 형식(`?host=/cloudsql/...`)은 2026-11-20 로컬 asyncpg로 확인했다(소켓 디렉터리를 `host`로 넘김).
 - `KMS_KEK_URI`는 비밀이 아니다. 서비스의 일반 환경 변수로 넣는다.
@@ -174,7 +203,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - `DB_POOL_TIMEOUT_MS`는 5000 그대로 둔다. 연결을 5초 안에 못 받으면 503으로 빨리 실패한다. 로컬 부하 테스트에서 이 503이 1건 나왔다(`loadtest.md` 2차). 풀을 키워도 CPU 병목은 그대로라서, 인스턴스를 늘려 푼다.
 - 권장 P / O는 계산으로 정한 시작값이다. 운영 사양 부하 테스트(`loadtest.md` 후속 4)에서 다시 정한다.
 - 공유 코어 사양은 Cloud SQL SLA 대상이 아니다(ADR 0004에서 감수하기로 함).
-- 공개일 전에는 `db-g1-small` + N = 3으로 둔다.
+- 대표 결정(2026-12-01): `db-g1-small`, P 4 / O 4 / N 3.
 - 공개일 당일에는 배포하지 않는다.
 - `max_connections` 플래그를 직접 바꾸지 않는다. 바꾸면 사양을 올려도 값이 따라 오르지 않는다.
 
