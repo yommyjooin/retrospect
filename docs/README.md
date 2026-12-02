@@ -16,6 +16,8 @@
 | `architecture/server-foundation.md` | 서버 기반 모듈 계약 (인수 테스트의 기준) | 에이전트 | 대표 승인 |
 | `architecture/contracts/` | 새 모듈·API 계약 (`_template.md`로 시작) | 에이전트 | 대표 승인(동작 변경) / PM(명확화) |
 | `design/` | 브랜드, 디자인 토큰, 화면 명세 | 둘 다 | designer |
+| `ops/deploy.md` | 배포 절차서: GCP 준비, Cloud SQL, 키셋, Cloud Run, 연결 풀 계산, 되돌리기, 비용 | 둘 다 | PM (대표가 실행) |
+| `ops/loadtest.md` | 공개일 부하 테스트 방법과 결과 | 둘 다 | backend-dev |
 | `marketing/` | 채널, 모집 흐름, 게시 초안(`drafts/`) | 사람 | marketer |
 | `content/` | 질문 세트(`questions/`), 앱 안의 문구 초안 | 사람 | content-writer (대표 확정) |
 | `engineering/workflow.md` | 브랜치, 커밋, PR, 릴리즈, 린팅, 계약 변경 등급, 동시 작업, Context7 | 에이전트 | PM |

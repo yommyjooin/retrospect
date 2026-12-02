@@ -22,6 +22,7 @@ import httpx
 import pytest
 
 from tests.acceptance.support import FakeClock
+from tests.acceptance.support_log_leaks import assert_no_int_codes
 from tests.acceptance.test_auth_leaks import capture_every_logger, record_text
 
 __all__ = [
@@ -173,6 +174,7 @@ def assert_one_app_line(
     type_names: set[str],
     forbidden: list[str],
     app_only: list[str] | None = None,
+    codes: list[str] | None = None,
 ) -> logging.LogRecord:
     """`app` 로거 아래 WARNING 이상 기록이 정확히 하나이고 계약의 모양인지 확인한다.
 
@@ -183,6 +185,7 @@ def assert_one_app_line(
     - `app_only`(SQL, 파라미터 등)가 `app` 아래 기록에 없다. 모든 로거를 DEBUG로 낮추면
       SQLAlchemy 엔진 로거가 SQL과 파라미터를 남기므로(테스트가 켠 것) 그 로거는 보지 않는다.
     - 모든 로거의 어떤 기록에도 트레이스백(`exc_info`)이 없다.
+    - `codes`(인증번호)가 모든 로거의 어떤 기록에도 정수로 남지 않았다(`support_log_leaks`, #55).
     """
     lines = spy.app_at_least_warning()
     shown = [(r.name, r.levelname, r.getMessage()) for r in lines]
@@ -202,6 +205,8 @@ def assert_one_app_line(
         assert secret not in app_text, f"`app` 로그에 {secret!r}가 나옴"
     tracebacks = [r for r in spy.records if r.exc_info and r.exc_info[1] is not None]
     assert tracebacks == [], [(r.name, r.getMessage()) for r in tracebacks]
+    if codes is not None:
+        assert_no_int_codes(spy.records, codes)
     return rec
 
 

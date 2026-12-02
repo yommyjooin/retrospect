@@ -63,7 +63,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 계약은 [`contracts/auth.md`](contracts/auth.md), 결정 이유는 ADR 0007(제안).
 
 - `POST /auth/otp/request` → 202, `POST /auth/otp/verify` → 200 + 세션 토큰, `GET /auth/me`, `POST /auth/logout`(Bearer).
-- 상태는 모두 DB. 한 번호에 대한 요청·확인은 트랜잭션 안에서 `pg_advisory_xact_lock(네임스페이스, phone_hash에서 뽑은 int4)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 다시 받기 간격·횟수 제한을 넘는 수락, 같은 인증번호의 중복 성공, 같은 번호의 계정 중복이 없다.
+- 상태는 모두 DB. 한 번호에 대한 요청·확인은 트랜잭션 안에서 `pg_advisory_xact_lock(네임스페이스, phone_hash에서 뽑은 int4)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 다시 받기 간격·횟수 제한을 넘는 수락, 같은 인증번호의 중복 성공, 같은 번호의 계정 중복이 없다. 확인은 번호 잠금 전에 그 번호의 계정 행을 `FOR KEY SHARE`로 잡는다(잠금 순서 계정 행 → 번호 잠금, 계정 삭제와 같다).
 - 다시 받기 간격과 시간당·하루 횟수는 `otps.issued_at`으로 센다(수락된 요청 = 발급된 인증번호). 창은 `(now - 창, now]`. 429의 `Retry-After`는 걸린 제한 중 가장 늦게 풀리는 시각까지 남은 초(올림).
 - 시간 판단은 모두 앱의 `clock()`. DB `now()`를 쓰지 않는다.
 - 인증번호는 `PhoneCrypto.otp_tag`(번호 MAC 키셋, 입력 `retrospect:otps.code_tag:` + E.164 + `:` + 인증번호)로만 저장한다. 키 없이 DB만으로는 6자리 대입으로 풀 수 없다. 확인은 Tink `verify_mac`(상수 시간, 키셋의 모든 키).
@@ -113,7 +113,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 - `GET /me/delete/preview` → 200, `POST /me/delete/otp` → 202(계정 번호로 `account_delete` 인증번호 문자), `POST /me/delete` → 204. 모두 로그인이 필요하다.
 - 삭제는 한 트랜잭션이다: 인증번호 확인·사용, 내 답 삭제, 지울 시즌(남의 답 없음) 삭제, 남길 시즌(남의 답 있음, `user_id` NULL 답 포함) `owner_user_id` NULL, 세션 삭제, 이 번호의 `otps`·`auth_phone_states` 삭제, 계정 행 삭제. 실패하면 전부 롤백되고 503(인증번호는 쓰이지 않은 채로 남는다).
-- 동시성: 계정 행 `FOR UPDATE` → 번호 advisory lock → 내 시즌들의 답 advisory lock(키 오름차순) 순서로 잡은 뒤 지울/남길 시즌을 판단한다. 같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 삭제 뒤에는 401이다. 답 작성은 검사 전에 시즌 답 잠금을 잡고 시즌이 사라졌으면 404, 남은 시즌에 201을 받은 답은 삭제 판단에 들어가 시즌이 남는다.
+- 동시성: 계정 행 `FOR UPDATE` → 번호 advisory lock → 내 시즌들의 답 advisory lock(키 오름차순) 순서로 잡은 뒤 지울/남길 시즌을 판단한다. 같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 삭제 뒤에는 401이다. 같은 번호의 로그인 확인(`POST /auth/otp/verify`)도 번호 잠금 전에 `phone_hash`로 찾은 계정 행을 `FOR KEY SHARE`로 잡는다. 그래서 삭제와 겹쳐도 교착(503) 없이 한쪽이 기다리고, 삭제가 먼저 커밋되면 확인은 계정 없는 번호의 새 시도(`400`, 연속 실패 수 1)다(#39). 답 작성은 검사 전에 시즌 답 잠금을 잡고 시즌이 사라졌으면 404, 남은 시즌에 201을 받은 답은 삭제 판단에 들어가 시즌이 남는다.
 - 주인 없는 시즌은 `/seasons*`에 나오지 않고(404), 초대 코드로는 그대로 열린다. 트리의 `is_owner`는 누구에게나 false, 공개 뒤 본문과 공개 뒤 질문은 참여자만.
 
 ## 보안 원칙

@@ -4,6 +4,9 @@
 - 시간 판단은 모두 호출자가 넘긴 `now`(앱의 `clock()`)로 한다. DB `now()`를 쓰지 않는다.
 - 한 번호에 대한 요청·확인은 트랜잭션 안의 `pg_advisory_xact_lock`으로 줄 세운다. 그래서 여러 앱
   인스턴스가 동시에 같은 번호를 다뤄도 제한을 넘는 수락이나 중복 성공이 없다.
+- 잠금 순서는 다른 경로와 같다: 계정 행 → 번호 advisory lock("RETR") → 데이터 행. 로그인 확인
+  (`verify_otp`)은 세션이 없으므로 번호의 계정 행을 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다.
+  그래서 같은 번호 계정의 삭제(계정 행 `FOR UPDATE` → 번호 잠금)와 겹쳐도 교착이 없다(#39).
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`). 문자 발송은 커밋 뒤에 호출자가 한다.
 - 쿼리에는 번호 원문·인증번호·세션 토큰을 넘기지 않는다. `phone_hash`, `code_tag`(MAC),
   `token_hash`(SHA-256)만 넘긴다. SQL 로그를 DEBUG로 켜도 원문이 나오지 않는다.
@@ -187,13 +190,33 @@ async def request_otp(
     return Issued(code)
 
 
+async def _lock_account_for_phone(session: AsyncSession, phone_hash: str) -> uuid.UUID | None:
+    """번호의 계정 행을 `FOR KEY SHARE`로 트랜잭션 끝까지 잠근다. 계정이 없으면 None.
+
+    번호 잠금보다 먼저 부른다(잠금 순서: 계정 행 → 번호 잠금). 삭제가 그 행을 `FOR UPDATE`로 잡고
+    있으면 끝날 때까지 기다리고, 그사이 지워졌으면 None이다(READ COMMITTED에서 다시 읽는다).
+    """
+    return await session.scalar(
+        select(User.id)
+        .where(User.phone_hash == phone_hash)
+        .with_for_update(key_share=True, read=True)
+    )
+
+
 async def _user_for_phone(
-    session: AsyncSession, crypto: PhoneCrypto, e164: str, phone_hash: str, now: datetime
+    session: AsyncSession,
+    crypto: PhoneCrypto,
+    e164: str,
+    phone_hash: str,
+    now: datetime,
+    locked: uuid.UUID | None,
 ) -> tuple[uuid.UUID, bool]:
-    """`phone_hash`가 같은 계정, 없으면 새로 만든다. (계정 id, 새로 만들었는지)."""
-    existing = await session.scalar(select(User.id).where(User.phone_hash == phone_hash))
-    if existing is not None:
-        return existing, False
+    """`phone_hash`가 같은 계정, 없으면 새로 만든다. (계정 id, 새로 만들었는지).
+
+    `locked`는 번호 잠금 전에 `_lock_account_for_phone`으로 잠근 계정 id다. 있으면 그대로 쓴다.
+    """
+    if locked is not None:
+        return locked, False
     user_id = uuid.uuid4()
     inserted = await session.scalar(
         pg_insert(User)
@@ -208,7 +231,10 @@ async def _user_for_phone(
     )
     if inserted is not None:
         return inserted, True
-    # 번호 잠금 밖에서(예: 다른 경로의 계정 생성) 먼저 만들어진 경우.
+    # 잠금 전 조회 뒤에 다른 확인이 먼저 만든 경우(또는 번호 잠금 밖의 다른 경로). 이 계정 행의
+    # KEY SHARE는 번호 잠금 뒤에 걸리지만, 그 계정을 `FOR UPDATE`로 쥔 삭제가 있으려면 이 확인이
+    # 계정이 생긴 뒤 발급된 인증번호로 성공해야 한다(요청 본문은 잠금 전 조회보다 먼저 정해졌다).
+    # 그래서 계약의 경합(두 요청 전에 계정이 있음)에서는 이 분기로 오지 않는다.
     winner = await session.scalar(select(User.id).where(User.phone_hash == phone_hash))
     if winner is None:  # pragma: no cover - UNIQUE 충돌 뒤에는 행이 있다
         raise RuntimeError("user row vanished after a phone_hash conflict")
@@ -280,11 +306,19 @@ async def check_code(
 async def verify_otp(
     session: AsyncSession, crypto: PhoneCrypto, e164: str, code: str, now: datetime
 ) -> LoggedIn | Limited | Rejected:
-    """로그인 인증번호 확인. `code`는 이미 ASCII 숫자 6자리로 검사된 값이다."""
+    """로그인 인증번호 확인. `code`는 이미 ASCII 숫자 6자리로 검사된 값이다.
+
+    계정 행(`FOR KEY SHARE`) → 번호 잠금(`check_code`) 순서다. 세션 INSERT의 FK 검사는 이미 잡은
+    계정 행 잠금이라 기다리지 않는다.
+    """
+    require_aware(now)
+    locked = await _lock_account_for_phone(session, crypto.hash(e164))
     checked = await check_code(session, crypto, e164, code, now, OTP_PURPOSE_LOGIN)
     if not isinstance(checked, Accepted):
         return checked
-    user_id, is_new_user = await _user_for_phone(session, crypto, e164, checked.phone_hash, now)
+    user_id, is_new_user = await _user_for_phone(
+        session, crypto, e164, checked.phone_hash, now, locked
+    )
     token = new_session_token()
     expires_at = now + SESSION_TTL
     session.add(

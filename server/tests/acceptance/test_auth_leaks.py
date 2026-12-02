@@ -15,6 +15,7 @@ import base64
 import binascii
 import json
 import logging
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
@@ -23,6 +24,8 @@ from typing import Any
 
 import httpx
 import pytest
+from hypothesis import example, given
+from hypothesis import strategies as st
 
 # isort: split
 from tests.acceptance.support import (
@@ -37,6 +40,7 @@ from tests.acceptance.support import (
     phone_leak_forms,
     wrong_code,
 )
+from tests.acceptance.support_log_leaks import assert_no_int_codes
 
 SEC = timedelta(seconds=1)
 
@@ -73,9 +77,23 @@ def capture_every_logger() -> Iterator[_ListHandler]:
             lg.setLevel(level)
 
 
+# 로깅 모듈이 레코드마다 채우는 숫자 시각·식별 메타. 무작위 인증번호(6자리)가 이 숫자 안에
+# 우연히 들어가 검사가 가끔 실패했다(#48). 이 표준 속성만 검색에서 뺀다. `extra=`는 표준
+# 속성 이름을 쓸 수 없으므로(makeRecord가 KeyError) 추가 필드는 이 목록에 걸리지 않는다.
+LOGGING_NUMERIC_METADATA = frozenset(
+    {"created", "msecs", "relativeCreated", "thread", "process", "lineno"}
+)
+
+
 def record_text(record: logging.LogRecord) -> str:
+    """레코드에서 검색할 텍스트: 포맷한 메시지(예외·스택 포함)와 숫자 시각·식별 메타를 뺀 모든 속성.
+
+    `msg`, `args`, `exc_info`, `exc_text`, `stack_info`, `extra=`로 붙은 필드(문자열·숫자·중첩
+    객체 모두)는 그대로 남는다.
+    """
     formatted = logging.Formatter("%(name)s %(levelname)s %(message)s").format(record)
-    return formatted + "\n" + repr(record.__dict__)
+    fields = {k: v for k, v in record.__dict__.items() if k not in LOGGING_NUMERIC_METADATA}
+    return formatted + "\n" + repr(fields)
 
 
 @dataclass
@@ -188,6 +206,8 @@ def test_logs_of_every_logger_and_level_contain_no_phone_number_code_or_token(
     forbidden = secrets_of(flow, sender)
     for secret, kind in forbidden.items():
         assert secret not in joined, f"{kind}가 로그/출력에 나옴"
+    # 정수로 남긴 인증번호(앞자리 0이 사라진 `12345`)는 문자열 검색에 걸리지 않는다(#55).
+    assert_no_int_codes([*caplog.records, *spy.records], sender.codes())
 
 
 async def test_database_holds_no_raw_phone_number_code_or_token_in_any_table_or_column(
@@ -205,3 +225,90 @@ async def test_database_holds_no_raw_phone_number_code_or_token_in_any_table_or_
         for raw in token_raw_bytes(token):
             assert not any(raw in v for v in raw_values), "세션 토큰 원문 바이트가 DB에 저장됨"
             assert raw.hex() not in rows_text, "세션 토큰 원문 바이트가 DB에 저장됨"
+
+
+# --- 검사 도구 자체 확인: record_text가 새는 곳은 다 보고, 숫자 시각 메타의 우연만 무시한다 ---
+
+_codes = st.integers(min_value=0, max_value=999_999).map(lambda n: f"{n:06d}")
+# 정수로 로그에 남긴 인증번호는 앞자리 0이 사라지므로 0으로 시작하지 않는 번호로 확인한다.
+_codes_without_leading_zero = st.integers(min_value=100_000, max_value=999_999).map(str)
+
+
+def _make_record(
+    msg: str,
+    args: tuple[object, ...] = (),
+    *,
+    exc_info: Any = None,
+    extra: dict[str, object] | None = None,
+    stack_info: str | None = None,
+) -> logging.LogRecord:
+    return logging.getLogger("leak.selfcheck").makeRecord(
+        "leak.selfcheck",
+        logging.INFO,
+        "selfcheck.py",
+        1,
+        msg,
+        args,
+        exc_info,
+        func="selfcheck",
+        extra=extra,
+        sinfo=stack_info,
+    )
+
+
+def _exc_info_with(message: str) -> Any:
+    try:
+        raise RuntimeError(message)
+    except RuntimeError:
+        return sys.exc_info()
+
+
+@given(code=_codes)
+@example(code="000000")
+def test_leak_check_sees_code_in_message(code: str) -> None:
+    assert code in record_text(_make_record(f"sent {code}"))
+
+
+@given(code=_codes)
+def test_leak_check_sees_code_in_args(code: str) -> None:
+    assert code in record_text(_make_record("sent %s", (code,)))
+    # 포맷되지 않는 args(자리표시자 없음)도 레코드에 남아 있으면 본다.
+    assert code in record_text(_make_record("sent", ({"code": code},)))
+
+
+@given(code=_codes)
+def test_leak_check_sees_code_in_extra_string_and_nested_field(code: str) -> None:
+    assert code in record_text(_make_record("sent", extra={"x": code}))
+    assert code in record_text(_make_record("sent", extra={"x": {"y": [f"c={code}"]}}))
+
+
+@given(code=_codes_without_leading_zero)
+def test_leak_check_sees_code_in_extra_integer_field(code: str) -> None:
+    assert code in record_text(_make_record("sent", extra={"x": int(code)}))
+    assert code in record_text(_make_record("sent", extra={"x": {"y": (int(code),)}}))
+    assert code in record_text(_make_record("sent", extra={"x": float(code)}))
+
+
+@given(code=_codes)
+def test_leak_check_sees_code_in_exception_message_and_stack_info(code: str) -> None:
+    assert code in record_text(_make_record("failed", exc_info=_exc_info_with(f"bad {code}")))
+    assert code in record_text(_make_record("failed", stack_info=f"Stack (most recent): {code}"))
+    # 이미 포맷된 예외 텍스트만 붙은 레코드도 본다.
+    record = _make_record("failed")
+    record.exc_text = f"RuntimeError: bad {code}"
+    assert code in record_text(record)
+
+
+@given(code=_codes)
+@example(code="000000")
+def test_leak_check_ignores_code_digits_only_inside_numeric_time_and_id_metadata(
+    code: str,
+) -> None:
+    record = _make_record("sent")
+    record.created = float(f"1{code}{code}.{code}")
+    record.msecs = float(f"{code}.0")
+    record.relativeCreated = float(f"{code}{code}.{code}")
+    record.thread = int(f"1{code}{code}")
+    record.process = int(f"1{code}")
+    record.lineno = int(f"1{code}")
+    assert code not in record_text(record)

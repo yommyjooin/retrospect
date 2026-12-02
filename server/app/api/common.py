@@ -10,9 +10,8 @@ Authorization 형식(401) → 시계가 naive면 503 → 세션 조회(DB 오류
 `FOR UPDATE`). 계정 삭제(`app.services.account_delete`)는 계정 행을 `FOR UPDATE`로 잠그므로, 같은
 계정의 다른 요청과 겹치면 한쪽이 끝날 때까지 기다린다. 삭제가 먼저 커밋되면 기다리던 요청은 행이
 없어 401이다(답 작성·시즌 만들기가 지워진 계정으로 행을 남기거나 503이 되지 않는다). 잠금 순서는
-계정 행 → advisory lock → 데이터 행이다.
-예외: 로그인 확인(`/auth/otp/verify`)은 번호 advisory lock을 먼저 잡고 세션 INSERT의 FK 검사로
-계정 행에 KEY SHARE를 건다. 같은 번호의 계정 삭제와 겹치면 교착으로 한쪽이 503일 수 있다(#39).
+계정 행 → advisory lock → 데이터 행이다. 세션이 없는 로그인 확인(`/auth/otp/verify`)도 번호의
+계정 행을 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡아 같은 순서를 지킨다(`app.services.auth`, #39).
 
 실패 응답과 로그에는 예외 종류 이름만 남긴다. 세션 토큰·번호·답 본문·닉네임은 넣지 않는다.
 

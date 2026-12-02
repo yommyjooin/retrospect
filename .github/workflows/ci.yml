@@ -59,6 +59,50 @@ jobs:
           fi
           echo "OK"
 
+  image:
+    name: server 이미지 (hadolint, build, /health)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - name: 서버 Dockerfile 유무 확인
+        id: detect
+        working-directory: .
+        run: |
+          if [ -f server/Dockerfile ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "server/Dockerfile 없음: 건너뜁니다"; fi
+      - name: hadolint
+        if: steps.detect.outputs.present == 'true'
+        uses: hadolint/hadolint-action@v3.5.0
+        with:
+          dockerfile: server/Dockerfile
+      - name: docker build
+        if: steps.detect.outputs.present == 'true'
+        run: docker build -t retrospect-server:ci .
+      - name: 비루트 실행과 /health 200
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          test "$(docker run --rm --entrypoint id retrospect-server:ci -u)" = "10001"
+          docker run -d --name api -p 8080:8080 retrospect-server:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS localhost:8080/health; then echo; break; fi
+            sleep 1
+          done
+          test "$(curl -s -o /dev/null -w '%{http_code}' localhost:8080/health)" = "200"
+          # 이미지 안 HEALTHCHECK 명령이 성공하는지 (DB·키셋 없이 /health만)
+          for _ in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' api)
+            [ "$status" = "starting" ] || break
+            sleep 2
+          done
+          echo "HEALTHCHECK: $status"
+          test "$status" = "healthy"
+          docker run --rm --entrypoint python retrospect-server:ci -c "from tink.integration import gcpkms"
+      - name: 컨테이너 로그
+        if: always() && steps.detect.outputs.present == 'true'
+        run: docker logs api 2>&1 | tail -50 || true
+
   server:
     name: server (lint, type, test)
     runs-on: ubuntu-latest

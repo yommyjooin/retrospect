@@ -26,6 +26,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/architecture/contracts/` — 모듈·API 계약 (새 계약은 `_template.md`로 시작)
 - `docs/decisions/` — 결정 기록(ADR)
 - `docs/design/`, `docs/marketing/` — 디자인, 마케팅·모집 운영
+- `docs/ops/` — 배포 절차서(`deploy.md`), 공개일 부하 테스트(`loadtest.md`)
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
 - `docs/engineering/backend.md` — 백엔드 규칙 (폴더 구조, DB, 쿼리, 동시성, 마이그레이션, 안티패턴)
 - `docs/engineering/frontend.md` — 프론트 규칙 (구조, API 타입 생성, 화면 원칙)

@@ -7,6 +7,8 @@
 - 잠금 순서(교착을 피하려고 모든 경로가 같은 순서로 잡는다):
   1. 계정 행 `FOR UPDATE` — 호출자(`app.api.common.logged_in`, `account_lock="exclusive"`).
      같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 서로 기다린다.
+     같은 번호의 로그인 확인(`app.services.auth.verify_otp`)도 번호 잠금 전에 그 계정 행을
+     `FOR KEY SHARE`로 잡으므로 삭제와 교착하지 않고 기다린다(#39).
   2. 번호 advisory lock(`app.services.auth`, "RETR") — 인증번호 요청·확인과 줄 선다.
   3. 내가 주인인 시즌마다 답 advisory lock(`app.services.answering`, "RETA"), 키 오름차순.
      남이 그 시즌에 답을 쓰는 것과 줄 선다. 그 뒤에 "지울 시즌"·"남길 시즌"을 판단한다.

@@ -1,8 +1,14 @@
 name: Deploy (server → Cloud Run)
 
-# GCP 설정 전에는 실행되지 않는다. 저장소 Variables에 아래를 넣으면 켜진다:
-#   GCP_PROJECT_ID, GCP_REGION(asia-northeast3), GCP_WIF_PROVIDER, GCP_DEPLOY_SA, CLOUD_RUN_SERVICE
+# GCP 설정 전에는 실행되지 않는다(GCP_PROJECT_ID가 비면 job 전체를 건너뜀). 절차: docs/ops/deploy.md
+# 저장소 Variables (모두 대표가 GCP 준비 뒤 넣는다):
+#   GCP_PROJECT_ID, GCP_REGION(asia-northeast3), GCP_WIF_PROVIDER, GCP_DEPLOY_SA,
+#   GCP_AR_REPO(Artifact Registry 저장소 이름), CLOUD_RUN_SERVICE, CLOUD_RUN_MIGRATE_JOB
 # 인증은 키 파일 대신 Workload Identity Federation을 쓴다.
+#
+# 순서: 이미지 빌드·푸시 → 마이그레이션 Job을 새 이미지로 실행(끝까지 기다림) → 서비스 배포 → 트래픽 최신으로.
+# 마이그레이션이 실패하면 서비스는 바뀌지 않는다(옛 리비전이 그대로 트래픽을 받는다).
+# 그래서 마이그레이션은 "옛 코드와 새 코드가 둘 다 도는" 형태여야 한다(docs/engineering/backend.md 6절).
 
 on:
   release:
@@ -13,19 +19,69 @@ permissions:
   contents: read
   id-token: write
 
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
 jobs:
   deploy:
     if: ${{ vars.GCP_PROJECT_ID != '' }}
     runs-on: ubuntu-latest
     environment: production
+    env:
+      IMAGE: ${{ vars.GCP_REGION }}-docker.pkg.dev/${{ vars.GCP_PROJECT_ID }}/${{ vars.GCP_AR_REPO }}/server:${{ github.sha }}
     steps:
+      - name: 변수 확인
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+          WIF: ${{ vars.GCP_WIF_PROVIDER }}
+          SA: ${{ vars.GCP_DEPLOY_SA }}
+          AR: ${{ vars.GCP_AR_REPO }}
+          SERVICE: ${{ vars.CLOUD_RUN_SERVICE }}
+          JOB: ${{ vars.CLOUD_RUN_MIGRATE_JOB }}
+        run: |
+          missing=""
+          for name in REGION WIF SA AR SERVICE JOB; do
+            if [ -z "${!name}" ]; then missing="$missing $name"; fi
+          done
+          if [ -n "$missing" ]; then
+            echo "GCP_PROJECT_ID는 있는데 다음 변수가 비어 있습니다:$missing (docs/ops/deploy.md)"
+            exit 1
+          fi
+
       - uses: actions/checkout@v7
+
       - uses: google-github-actions/auth@v3
         with:
+          project_id: ${{ vars.GCP_PROJECT_ID }}
           workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
           service_account: ${{ vars.GCP_DEPLOY_SA }}
-      - uses: google-github-actions/deploy-cloudrun@v3
+
+      - uses: google-github-actions/setup-gcloud@v3
+
+      - name: 이미지 빌드·푸시 (Artifact Registry)
+        working-directory: server
+        run: |
+          gcloud auth configure-docker "${{ vars.GCP_REGION }}-docker.pkg.dev" --quiet
+          docker build -t "$IMAGE" .
+          docker push "$IMAGE"
+
+      - name: 마이그레이션 (Cloud Run Job, alembic upgrade head)
+        run: |
+          gcloud run jobs update "${{ vars.CLOUD_RUN_MIGRATE_JOB }}" \
+            --region "${{ vars.GCP_REGION }}" --image "$IMAGE"
+          gcloud run jobs execute "${{ vars.CLOUD_RUN_MIGRATE_JOB }}" \
+            --region "${{ vars.GCP_REGION }}" --wait
+
+      - name: 서비스 배포
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ vars.CLOUD_RUN_SERVICE }}
           region: ${{ vars.GCP_REGION }}
-          source: ./server
+          image: ${{ env.IMAGE }}
+
+      # 되돌리기(update-traffic --to-revisions)로 트래픽이 고정돼 있어도 새 리비전으로 옮긴다.
+      - name: 트래픽을 새 리비전으로
+        run: |
+          gcloud run services update-traffic "${{ vars.CLOUD_RUN_SERVICE }}" \
+            --region "${{ vars.GCP_REGION }}" --to-latest

@@ -26,7 +26,7 @@
 | 라벨 | 뜻 |
 |---|---|
 | `type:feat`, `type:fix`, `type:docs`, `type:chore` | 작업 종류 |
-| `agent:backend`, `agent:frontend`, `agent:test`, `agent:qa`, `agent:design`, `agent:content`, `agent:marketing`, `agent:pm` | 담당 |
+| `agent:backend`, `agent:frontend`, `agent:test`, `agent:qa`, `agent:db`, `agent:design`, `agent:content`, `agent:marketing`, `agent:pm` | 담당 |
 | `needs-owner` | 대표 결정 대기. 에이전트가 멈추고 질문을 남겼다 |
 | `blocked` | 다른 이슈나 외부 일(발신번호 등록 등) 때문에 못 한다. 본문에 무엇 때문인지 쓴다 |
 | `acceptance-change` | 인수 테스트를 바꾼 PR. 대표만 붙인다 |
