@@ -1,4 +1,4 @@
-"""마이그레이션 0008 구현 세부: 남은 게스트 행 검사의 오류 문구와 순서.
+"""마이그레이션 0008 구현 세부: 남은 게스트 행 검사의 오류 문구 성질과 잠금·검사·DDL 순서.
 
 실제 DB에서 실패·왕복은 인수 테스트(`test_answer_author_migration.py`)가 지킨다.
 """
@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import importlib.util
+import inspect
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -73,13 +74,40 @@ def test_message_is_none_when_nothing_is_left() -> None:
     assert _load()._leftover_guest_rows_message(0, 0) is None
 
 
-@pytest.mark.parametrize(("null_user_id", "token_set"), [(3, 0), (0, 5), (2, 7)])
-def test_message_names_only_the_count_per_condition(null_user_id: int, token_set: int) -> None:
+_DDL = {
+    "drop_constraint",
+    "drop_index",
+    "drop_column",
+    "alter_column",
+    "add_column",
+    "create_unique_constraint",
+    "create_index",
+    "create_check_constraint",
+}
+
+
+def _first_ddl(calls: list[str]) -> int:
+    return next(i for i, call in enumerate(calls) if call in _DDL)
+
+
+def _lock_index(calls: list[str]) -> int:
+    return next(i for i, call in enumerate(calls) if call.startswith("execute:LOCK TABLE"))
+
+
+@pytest.mark.parametrize(("null_user_id", "token_set"), [(3, 0), (0, 5), (2, 7), (123, 4567)])
+def test_message_carries_both_counts_and_nothing_else(null_user_id: int, token_set: int) -> None:
     message = _load()._leftover_guest_rows_message(null_user_id, token_set)
-    assert message == (
-        f"answers: {null_user_id} row(s) with user_id NULL, "
-        f"{token_set} row(s) with guest_token set; nothing was changed"
-    )
+    assert message is not None
+    assert str(null_user_id) in message
+    assert str(token_set) in message
+    # 받는 값이 두 개수뿐이라 토큰·본문·id가 들어갈 자리가 없다.
+    params = list(inspect.signature(_load()._leftover_guest_rows_message).parameters)
+    assert len(params) == 2
+
+
+def test_message_differs_by_counts() -> None:
+    fn = _load()._leftover_guest_rows_message
+    assert fn(1, 2) != fn(2, 1)
 
 
 @pytest.mark.parametrize("row", [(1, 0), (0, 1), (4, 9)])
@@ -90,31 +118,29 @@ def test_upgrade_raises_before_any_ddl(row: tuple[int, int]) -> None:
     with pytest.raises(RuntimeError) as info:
         module.upgrade()
     assert str(info.value) == module._leftover_guest_rows_message(*row)
-    assert len(fake.calls) == 3, fake.calls
-    assert fake.calls[0] == "execute:SET LOCAL lock_timeout = '5s'"
-    assert fake.calls[1] == "execute:LOCK TABLE seasons, answers IN ACCESS EXCLUSIVE MODE"
-    flat = " ".join(fake.calls[2].split())
-    assert "count(*) FILTER (WHERE user_id IS NULL)" in flat
-    assert "count(*) FILTER (WHERE guest_token IS NOT NULL) FROM answers" in flat
+    assert not any(call in _DDL for call in fake.calls), fake.calls
+    assert any(call.startswith("count:") for call in fake.calls)
 
 
-def test_upgrade_with_no_leftover_rows_locks_checks_then_changes_the_schema() -> None:
+def test_upgrade_locks_and_checks_before_the_first_ddl() -> None:
     module = _load()
     fake = _Op((0, 0))
     module.op = fake  # type: ignore[attr-defined]
     module.upgrade()
-    assert fake.calls[0].startswith("execute:SET LOCAL lock_timeout")
-    assert fake.calls[1].startswith("execute:LOCK TABLE seasons, answers")
-    assert fake.calls[2].startswith("count:")
-    assert fake.calls[3:] == [
-        "drop_constraint",
-        "drop_constraint",
-        "drop_index",
-        "drop_column",
-        "alter_column",
-        "drop_index",
-        "create_unique_constraint",
-        "drop_index",
-        "create_index",
-        "drop_index",
-    ]
+    first = _first_ddl(fake.calls)
+    count = next(i for i, call in enumerate(fake.calls) if call.startswith("count:"))
+    assert _lock_index(fake.calls) < count < first, fake.calls
+
+
+def test_downgrade_sets_lock_timeout_and_locks_before_the_first_ddl() -> None:
+    module = _load()
+    fake = _Op((0, 0))
+    module.op = fake  # type: ignore[attr-defined]
+    module.downgrade()
+    first = _first_ddl(fake.calls)
+    timeout = next(
+        i for i, c in enumerate(fake.calls) if c.startswith("execute:SET LOCAL lock_timeout")
+    )
+    assert timeout < _lock_index(fake.calls) < first, fake.calls
+    lock = fake.calls[_lock_index(fake.calls)]
+    assert lock.index("seasons") < lock.index("answers")

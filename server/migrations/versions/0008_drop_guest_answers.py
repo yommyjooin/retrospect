@@ -7,6 +7,8 @@
   담는다(id·본문·토큰·닉네임은 담지 않는다). 사람이 그 행을 정리한 뒤 다시 올린다.
 - 검사 전에 `seasons`, `answers`를 ACCESS EXCLUSIVE로 잠근다(앱과 같은 seasons → answers 순서).
   검사한 상태와 DDL을 적용하는 상태가 같다. 마이그레이션 전체가 한 트랜잭션이다(`env.py`).
+- 올리기·내리기 모두 `SET LOCAL lock_timeout = '5s'` 뒤 같은 순서로 잠근다. `SET LOCAL`은 이 트랜잭션 끝까지
+  유지된다 — 같은 `upgrade head`로 뒤 리비전을 함께 올리면 그것들도 5초 제한 아래에서 돈다.
 - 내리기는 잃는 값이 없다. `guest_token` 열은 모두 NULL로 다시 생긴다(열 위치는 맨 끝).
 - 배포 순서: 올릴 때 0008 먼저 → 새 코드. 되돌릴 때 코드 먼저 → `downgrade 0007`.
   새 코드의 `ON CONFLICT (question_id, user_id)`는 0007의 부분 인덱스를 arbiter로 찾지 못한다.
@@ -72,6 +74,8 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    op.execute("SET LOCAL lock_timeout = '5s'")
+    op.execute("LOCK TABLE seasons, answers IN ACCESS EXCLUSIVE MODE")
     op.create_index(op.f("ix_seasons_owner_user_id"), "seasons", ["owner_user_id"])
     op.drop_index(_SEASON_INDEX, table_name="seasons")
     op.create_index(op.f("ix_answers_question_id"), "answers", ["question_id"])
