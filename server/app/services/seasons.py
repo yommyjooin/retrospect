@@ -342,7 +342,7 @@ def _tally_rows(
 ) -> Select[uuid.UUID, uuid.UUID, int, str, str, int]:
     """시즌들의 질문과 질문별 답 수. 답 본문 열은 읽지 않는다.
 
-    시즌의 답 수 = 그 시즌 질문들의 답 수 합(`count_answers`와 같은 셈: 답 → 질문 → 시즌).
+    시즌의 답 수 = 그 시즌 질문들의 답 수 합(답 → 질문 → 시즌).
     """
     return (
         select(

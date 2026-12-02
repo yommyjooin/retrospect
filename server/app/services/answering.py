@@ -1,8 +1,8 @@
-"""답 작성·수정·삭제, 트리 요약, 답 목록 (docs/architecture/contracts/answers.md).
+"""답 작성·수정·삭제, 시즌 요약, 답 목록 (docs/architecture/contracts/answers.md).
 
 - 시간 판단은 모두 호출자가 넘긴 `now`(앱의 `clock()`)로 한다. DB `now()`를 쓰지 않는다.
 - 공개일 전 남의 답 본문, 그리고 볼 수 있는 계정(참여자·시즌 주인)이 아닌 요청의 답 본문은 SQL
-  조회 단계에서부터 읽지 않는다. 트리 요약은 본문 열을 어떤 SELECT에도 넣지 않는다. 답 목록
+  조회 단계에서부터 읽지 않는다. 시즌 요약은 본문 열을 어떤 SELECT에도 넣지 않는다. 답 목록
   (`list_answer_page`)은 볼 수 있는 계정일 때만 답 행을 읽고, 공개 전에는 본문 열을 `CASE`로 감싸
   보는 계정의 답 본문만 결과에 나온다. 수정·삭제는 내 답 행만 찾고 본문 열은 읽지 않는다.
 - 목록은 keyset 페이지다(`created_at`, `id` 오름차순, `after` 위치 다음). OFFSET을 쓰지 않으므로
@@ -65,7 +65,7 @@ class Refused:
 
 @dataclass(frozen=True)
 class _QuestionTally:
-    """트리 요약의 질문 하나. 본문에서 나온 값은 없다."""
+    """시즌 요약의 질문 하나. 본문에서 나온 값은 없다."""
 
     question_id: uuid.UUID
     answer_count: int
@@ -79,19 +79,19 @@ class _Participant:
 
 
 @dataclass(frozen=True)
-class _TreeSummary:
+class _SeasonSummary:
     questions: tuple[_QuestionTally, ...]
     participants: tuple[_Participant, ...]
 
 
 @dataclass(frozen=True)
-class Tree:
-    """트리 조회 결과. `summary`는 볼 수 있는 계정이 아니면 None이다."""
+class _SummaryResult:
+    """`read_summary` 결과. `summary`는 볼 수 있는 계정이 아니면 None이다."""
 
     season: SeasonView
     is_owner: bool
-    is_participant: bool
-    summary: _TreeSummary | None
+    participant: bool
+    summary: _SeasonSummary | None
 
 
 @dataclass(frozen=True)
@@ -151,21 +151,12 @@ def season_lock_key(season_id: uuid.UUID) -> int:
 # ---------------------------------------------------------------- DB
 
 
-async def is_participant(session: AsyncSession, season_id: uuid.UUID, user_id: uuid.UUID) -> bool:
-    """이 시즌에 이 계정의 답(`Answer.user_id`)이 하나라도 있는지. 답 본문은 읽지 않는다."""
-    in_season = select(Question.id).where(Question.season_id == season_id)
-    found = await session.scalar(
-        select(exists().where(Answer.user_id == user_id, Answer.question_id.in_(in_season)))
-    )
-    return bool(found)
-
-
 def _in_season(season_id: uuid.UUID) -> Select[uuid.UUID]:
     return select(Question.id).where(Question.season_id == season_id)
 
 
 def _mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnElement[bool]:
-    """이 시즌에 이 계정의 답이 있으면 참(`is_participant`와 같은 정의)."""
+    """이 시즌에 이 계정의 답(`Answer.user_id`)이 있으면 참(참여자의 정의)."""
     return exists().where(Answer.user_id == user_id, Answer.question_id.in_(_in_season(season_id)))
 
 
@@ -174,7 +165,7 @@ async def _tally(
 ) -> tuple[SeasonView, tuple[_QuestionTally, ...]]:
     """질문, 질문별 답 수, 보는 계정의 답이 있는 질문을 한 문장으로. 본문 열은 읽지 않는다.
 
-    시즌의 `answer_count`는 질문별 답 수의 합(`count_answers`와 같은 셈)이다.
+    시즌의 `answer_count`는 질문별 답 수의 합(답 → 질문 → 시즌)이다.
     `season`은 이미 읽은 행이라 `reveal_at`을 다시 읽지 않는다.
     """
     rows = (
@@ -233,10 +224,12 @@ async def _participants(
     return tuple(_Participant(r.nickname, bool(r.is_me)) for r in rows)
 
 
-async def read_tree(
+async def read_summary(
     session: AsyncSession, season: Season, user_id: uuid.UUID, now: datetime
-) -> Tree:
-    """트리 요약. 답 본문과 본문에서 나온 값은 어떤 SELECT에도 없다(공개 전후 같음).
+) -> _SummaryResult:
+    """시즌 요약(`GET /invites/{code}/summary`).
+
+    답 본문과 본문에서 나온 값은 어떤 SELECT에도 없다(공개 전후 같음).
 
     볼 수 있는 계정(주인 또는 참여자)이 아니면 참여자 닉네임을 읽지 않는다.
     """
@@ -245,9 +238,9 @@ async def read_tree(
     view, questions = await _tally(session, season, user_id)
     participant = any(q.has_mine for q in questions)
     if not (is_owner or participant):
-        return Tree(view, is_owner, participant, None)
+        return _SummaryResult(view, is_owner, participant, None)
     people = await _participants(session, season.id, user_id)
-    return Tree(view, is_owner, participant, _TreeSummary(questions, people))
+    return _SummaryResult(view, is_owner, participant, _SeasonSummary(questions, people))
 
 
 async def list_answer_page(

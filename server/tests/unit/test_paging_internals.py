@@ -284,10 +284,10 @@ async def test_list_seasons_with_no_seasons_sends_one_statement(
     assert len(statements) == 1
 
 
-# ---------------------------------------------------------------- read_tree
+# ---------------------------------------------------------------- read_summary
 
 
-async def test_tree_summary_counts_mine_and_participant_order(sm: SM) -> None:
+async def test_summary_summary_counts_mine_and_participant_order(sm: SM) -> None:
     owner = await _user(sm, "주인")
     p1 = await _user(sm, "하나")
     p2 = await _user(sm, "둘")
@@ -299,21 +299,21 @@ async def test_tree_summary_counts_mine_and_participant_order(sm: SM) -> None:
     await _answer(sm, q2, p1, T0 + 2 * SEC)
     await _answer(sm, q1, None, T0)  # 게스트: 세지만 참여자는 아니다
     async with sm() as s:
-        tree = await answering.read_tree(s, season, p1, T0)
-    assert tree.summary is not None
-    assert [(q.question_id, q.answer_count, q.has_mine) for q in tree.summary.questions] == [
+        result = await answering.read_summary(s, season, p1, T0)
+    assert result.summary is not None
+    assert [(q.question_id, q.answer_count, q.has_mine) for q in result.summary.questions] == [
         (q1, 2, False),
         (q2, 2, True),
         (q3, 0, False),
     ]
-    assert [(p.nickname, p.is_me) for p in tree.summary.participants] == [
+    assert [(p.nickname, p.is_me) for p in result.summary.participants] == [
         ("둘", False),
         ("하나", True),
     ]
-    assert (tree.is_owner, tree.is_participant, tree.season.answer_count) == (False, True, 4)
+    assert (result.is_owner, result.participant, result.season.answer_count) == (False, True, 4)
 
 
-async def test_tree_participants_with_the_same_earliest_time_follow_answer_id(sm: SM) -> None:
+async def test_summary_participants_with_the_same_earliest_time_follow_answer_id(sm: SM) -> None:
     owner = await _user(sm, "주인")
     a = await _user(sm, "가")
     b = await _user(sm, "나")
@@ -322,13 +322,13 @@ async def test_tree_participants_with_the_same_earliest_time_follow_answer_id(sm
     await _answer(sm, q, a, T0, answer_id=high)
     await _answer(sm, q, b, T0, answer_id=low)
     async with sm() as s:
-        tree = await answering.read_tree(s, season, owner, T0)
-    assert tree.summary is not None
-    assert [p.nickname for p in tree.summary.participants] == ["나", "가"]
-    assert tree.is_owner and not tree.is_participant
+        result = await answering.read_summary(s, season, owner, T0)
+    assert result.summary is not None
+    assert [p.nickname for p in result.summary.participants] == ["나", "가"]
+    assert result.is_owner and not result.participant
 
 
-async def test_tree_for_a_stranger_reads_no_nickname_and_has_no_summary(
+async def test_summary_for_a_stranger_reads_no_nickname_and_has_no_summary(
     sm: SM, statements: list[str]
 ) -> None:
     owner = await _user(sm, "주인")
@@ -338,8 +338,8 @@ async def test_tree_for_a_stranger_reads_no_nickname_and_has_no_summary(
     await _answer(sm, q, p, T0)
     statements.clear()
     async with sm() as s:
-        tree = await answering.read_tree(s, season, stranger, T0)
-    assert tree.summary is None and tree.season.answer_count == 1
+        result = await answering.read_summary(s, season, stranger, T0)
+    assert result.summary is None and result.season.answer_count == 1
     assert len(statements) == 1
     assert all("users.nickname" not in st for st in statements)
 

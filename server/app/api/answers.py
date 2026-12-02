@@ -1,4 +1,4 @@
-"""`/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}`
+"""`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{answer_id}`
 엔드포인트 (docs/architecture/contracts/answers.md).
 
 모두 로그인이 필요하다. 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
@@ -149,23 +149,33 @@ async def put_nickname(request: Request) -> Response:
 # ---------------------------------------------------------------- /invites/{code}/*
 
 
-@invite_answers_router.get("/{code}/tree")
-async def tree(request: Request, code: str) -> Response:
+@invite_answers_router.get("/{code}/summary")
+async def summary(request: Request, code: str) -> Response:
     normal = _invite_code(code)
 
-    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> service.Tree | None:
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> dict[str, Any] | None:
         if normal is None:
             return None  # 형식이 틀린 코드: 시즌을 찾지 않는다
         season = await find_by_invite_code(session, normal)
         if season is None:
             return None
-        return await service.read_tree(session, season, user_id, now)
+        return _summary_body(await service.read_summary(session, season, user_id, now))
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if result is None:
         return not_found()
+    return JSONResponse(result)
+
+
+def _summary_body(result: Any) -> dict[str, Any]:
+    """`read_summary` 결과 → 응답 본문.
+
+    서비스의 결과 클래스는 `_` 이름(계약 밖)이라 여기서 타입 이름으로 부르지 않는다.
+    """
     summary = None
     if result.summary is not None:
         summary = {
@@ -181,13 +191,11 @@ async def tree(request: Request, code: str) -> Response:
                 {"nickname": p.nickname, "is_me": p.is_me} for p in result.summary.participants
             ],
         }
-    return JSONResponse(
-        {
-            "season": invite_season(result.season),
-            "viewer": {"is_owner": result.is_owner, "is_participant": result.is_participant},
-            "summary": summary,
-        }
-    )
+    return {
+        "season": invite_season(result.season),
+        "viewer": {"is_owner": result.is_owner, "is_participant": result.participant},
+        "summary": summary,
+    }
 
 
 def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
