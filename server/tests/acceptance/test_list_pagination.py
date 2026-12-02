@@ -690,7 +690,7 @@ def test_pages_and_cursors_contain_no_account_id_phone_or_answer_body(listing: L
     forbidden = [me.user_id, me.user_id.replace("-", ""), mask_phone(e164(me.phone))]
     forbidden += phone_leak_forms(me.phone)
     if listing.kind == "answers":
-        # 공개 전 남의(게스트) 답 본문: 응답에도 커서에도 없어야 한다.
+        # 공개 전 남의 답 본문: 응답에도 커서에도 없어야 한다.
         forbidden += listing.bodies
         forbidden += [b.split("-")[-1] for b in listing.bodies]
     for limit in (1, 3, listing.max_limit):

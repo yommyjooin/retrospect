@@ -66,7 +66,7 @@ async def build(dapi: DeleteApi, auth_db: Any) -> PreviewWorld:
     other = dapi.person(f"남{secrets.token_hex(3)}")
     w = PreviewWorld(me=me, other=other)
     # 내 시즌 다섯 개. 1초 간격으로 만들어 created_at이 다르다(마지막이 가장 최근).
-    for name in ("empty", "mine_only", "other", "guest", "after"):
+    for name in ("empty", "mine_only", "other", "outside", "after"):
         clock.advance(1 * SEC)
         w.seasons[name] = dapi.new_season(me, QUESTIONS, title=f"시즌 {name}")
     clock.advance(1 * SEC)
@@ -80,8 +80,9 @@ async def build(dapi: DeleteApi, auth_db: Any) -> PreviewWorld:
 
     w.bodies["other"] = mark("남의답")
     dapi.answer(other, w.code("other"), w.q("other", 1), w.bodies["other"])
-    w.bodies["guest"] = mark("손님답")
-    await insert_answer(auth_db, w.q("guest", 0), w.bodies["guest"], nickname="옛손님")
+    # API 밖(행 직접 삽입)에서 넣은 다른 계정의 답 하나뿐인 시즌.
+    w.bodies["outside"] = mark("밖에서넣은답")
+    await insert_answer(auth_db, w.q("outside", 0), w.bodies["outside"], nickname="옛손님")
     w.bodies["after"] = mark("공개뒤남의답")
     await insert_answer(
         auth_db, w.q("after", 2), w.bodies["after"], user_id=other.user_id, nickname="공개뒤"
@@ -124,11 +125,11 @@ def test_my_season_with_another_accounts_answer_is_to_be_kept(
     assert pw.seasons["other"]["id"] in keep
 
 
-def test_my_season_whose_only_other_answer_has_a_null_user_id_is_to_be_kept(
+def test_my_season_whose_only_answer_is_another_accounts_is_to_be_kept(
     dapi: DeleteApi, pw: PreviewWorld
 ) -> None:
     keep = [s["id"] for s in dapi.preview_ok(pw.me)["seasons_to_keep"]]
-    assert pw.seasons["guest"]["id"] in keep
+    assert pw.seasons["outside"]["id"] in keep
 
 
 def test_my_season_whose_only_other_answer_is_to_an_after_reveal_question_is_to_be_kept(
@@ -139,7 +140,7 @@ def test_my_season_whose_only_other_answer_is_to_an_after_reveal_question_is_to_
 
 
 def test_seasons_to_keep_are_newest_first(dapi: DeleteApi, pw: PreviewWorld) -> None:
-    assert dapi.preview_ok(pw.me)["seasons_to_keep"] == pw.ids("after", "guest", "other")
+    assert dapi.preview_ok(pw.me)["seasons_to_keep"] == pw.ids("after", "outside", "other")
 
 
 def test_a_season_of_another_owner_where_i_answered_is_in_neither_list(

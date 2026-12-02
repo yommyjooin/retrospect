@@ -195,22 +195,29 @@ async def insert_answer(
     nickname: str = "손님",
     created_at: datetime | None = None,
 ) -> str:
-    """계약 밖에서 답 행을 넣는다(예: `user_id`가 `NULL`인 게스트 답, 다른 계정의 답).
+    """계약 밖에서 다른 계정의 답 행을 넣는다.
 
-    `user_id`가 없으면 `guest_token`을 채운다(server-foundation CHECK).
+    `user_id`가 없으면 이 답만을 위한 새 계정(번호 없음, 고유한 닉네임)을 만들어 그 계정의
+    답으로 넣는다. 답의 `author_nickname`은 `nickname`이다(계약 밖 행이라 정하지 않는다).
+    `Answer.user_id`는 NOT NULL이다(#70).
     """
     from sqlalchemy import insert
 
     # isort: split
-    from app.db.models import Answer
+    from app.db.models import Answer, User
 
+    if user_id is None:
+        nick = f"남{secrets.token_hex(6)}"
+        uid = uuid.uuid4()
+        async with engine.begin() as conn:
+            await conn.execute(insert(User).values(id=uid, nickname=nick, nickname_key=nick))
+        user_id = str(uid)
     aid = uuid.uuid4()
     values: dict[str, Any] = {
         "id": aid,
         "question_id": uuid.UUID(question_id),
         "author_nickname": nickname,
-        "user_id": uuid.UUID(user_id) if user_id is not None else None,
-        "guest_token": None if user_id is not None else f"guest-{secrets.token_hex(12)}",
+        "user_id": uuid.UUID(user_id),
         "body": body,
     }
     if created_at is not None:

@@ -4,9 +4,12 @@
 - `User.nickname_key`: UNIQUE. `nickname`이 `NULL`이면 `NULL`. 둘 다 NULL이거나 둘 다 아니다.
 - `Question.answer_phase`: `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB
   `server_default` 모두 `"before_reveal"`, CHECK 제약.
-- `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스).
+- `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70).
 - 마이그레이션 `0005`: 기존 질문은 `"before_reveal"`. 같은 `(question_id, user_id)` 답이 둘 이상이면
   업그레이드가 실패한다. `downgrade`는 추가한 것만 지운다.
+
+0005 테스트는 0004 스키마(`guest_token` 열이 있음)에 행을 넣는다. 정리할 때 답을 모두 지운 뒤
+head로 올린다(0008 안전 검사).
 """
 
 from __future__ import annotations
@@ -31,7 +34,6 @@ from tests.acceptance.support import (
     SERVER_DIR,
     UTC,
     Factory,
-    new_guest_token,
     random_invite_code,
     run_alembic,
     truncate_public_tables,
@@ -227,12 +229,6 @@ async def test_different_accounts_can_answer_the_same_question(make: Factory) ->
     await make.answer(q, user=await make.user())
 
 
-async def test_rows_without_user_id_are_not_limited_by_the_unique_index(make: Factory) -> None:
-    q = await make.question(await make.season())
-    await make.answer(q, guest_token=new_guest_token())
-    await make.answer(q, guest_token=new_guest_token())
-
-
 # ---------------------------------------------------------------- 마이그레이션 0005
 
 
@@ -285,6 +281,11 @@ async def _execute(url: str, sql: str, params: dict[str, Any] | None = None) -> 
 
 
 REVEAL = datetime(2031, 12, 25, tzinfo=UTC)
+
+
+def _old_guest_token() -> str:
+    """0004~0007 스키마의 `answers.guest_token` 값(#70 전 게스트 답)."""
+    return f"guest-{uuid.uuid4().hex}"
 
 
 async def _seed_at_0004(
@@ -343,12 +344,12 @@ async def _seed_at_0004(
             await add(questions[0], owner, None)
             await add(questions[1], owner, None)
             await add(questions[0], other, None)
-            await add(questions[0], None, new_guest_token())
+            await add(questions[0], None, _old_guest_token())
             if duplicate_user_answer:
                 await add(questions[0], owner, None)
             if duplicate_guest_answer:
-                await add(questions[1], None, new_guest_token())
-                await add(questions[1], None, new_guest_token())
+                await add(questions[1], None, _old_guest_token())
+                await add(questions[1], None, _old_guest_token())
     finally:
         await eng.dispose()
     return {"owner": owner, "other": other, "questions": questions, "answers": answers}

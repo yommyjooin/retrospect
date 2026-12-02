@@ -36,7 +36,6 @@ from tests.acceptance.support import (
     FakeClock,
     e164,
     instant,
-    new_guest_token,
     phone_leak_forms,
     run_concurrently,
 )
@@ -143,7 +142,6 @@ async def test_a_logged_in_account_with_a_nickname_answers_a_question(
     assert str(row["id"]) == item["id"]
     assert str(row["question_id"]) == w.q_before
     assert row["user_id"] == uuid.UUID(me.user_id)
-    assert row["guest_token"] is None
     assert row["author_nickname"] == "답하는사람"
     assert row["body"] == "고마운 순간"
     assert row["created_at"] == aapi.clock()
@@ -221,7 +219,6 @@ async def test_ignored_keys_do_not_affect_the_stored_answer(
     rows = await answer_rows(auth_db)
     assert len(rows) == 1
     assert rows[0]["user_id"] == uuid.UUID(me.user_id)
-    assert rows[0]["guest_token"] is None
     assert rows[0]["author_nickname"] == "진짜이름"
     assert rows[0]["created_at"] == aapi.clock()
     assert str(rows[0]["id"]) == item["id"]
@@ -737,13 +734,13 @@ async def test_the_limit_counts_answers_of_this_season_only(
     )
 
 
-async def test_the_limit_counts_answers_on_every_question_including_guest_rows(
+async def test_the_limit_counts_answers_on_every_question_including_rows_inserted_outside_the_api(
     aapi: AnswerApi, db: Any, make: Factory, w: World
 ) -> None:
     await seed_answers(db, w.q_before, 500)
     await seed_answers(db, w.q_before_2, 499)
     q = type("Q", (), {"id": uuid.UUID(w.q_before_2)})()
-    await make.answer(q, guest_token=new_guest_token())
+    await make.answer(q)  # 새 계정의 답(행 직접 삽입)
     assert_error(
         aapi.post_answer(aapi.person("꽉참").token, w.code, body_of(w.q_before)), 409, "season_full"
     )
@@ -814,7 +811,7 @@ async def test_check_order_between_later_steps(
 # ---------------------------------------------------------------- 응답에 나오지 않는 것
 
 
-def test_answer_responses_contain_no_account_id_phone_or_guest_token(
+def test_answer_responses_contain_no_account_id_or_phone(
     aapi: AnswerApi, w: World, clock: FakeClock
 ) -> None:
     me = aapi.person("비밀")

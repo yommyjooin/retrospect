@@ -98,7 +98,8 @@ class Shape:
 SHAPES = [
     pytest.param(Shape(questions=1, participants=1, answers=1), id="small"),
     pytest.param(Shape(questions=10, participants=30, answers=200), id="large"),
-    pytest.param(Shape(questions=10, participants=1, answers=200), id="many-answers-one-person"),
+    # 계정은 질문 하나에 답 하나라 답이 많으면 참여자도 많다(#70: 게스트 답 없음).
+    pytest.param(Shape(questions=1, participants=200, answers=200), id="many-answers-one-question"),
     pytest.param(Shape(questions=2, participants=30, answers=30), id="many-people"),
 ]
 

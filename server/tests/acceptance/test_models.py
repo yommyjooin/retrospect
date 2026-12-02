@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError
 from app.db.models import Answer, Question, Season, User
 
 # isort: split
-from tests.acceptance.support import KST, UTC, Factory, new_guest_token
+from tests.acceptance.support import KST, UTC, Factory
 
 REVEAL = datetime(2026, 12, 25, 0, 0, tzinfo=KST)
 
@@ -34,6 +34,12 @@ async def count(sessionmaker: Any, model: Any) -> int:
 async def question(make: Factory) -> Any:
     season = await make.season()
     return await make.question(season)
+
+
+@pytest.fixture
+async def author(make: Factory) -> Any:
+    """제약 하나만 어기는 답 행을 만들 때 쓰는 계정(`user_id`는 NOT NULL)."""
+    return await make.user()
 
 
 # ---------------------------------------------------------------- column types
@@ -221,71 +227,71 @@ async def test_question_season_must_exist(session: Any, db: Any) -> None:
 # ---------------------------------------------------------------- Answer: author
 
 
-async def test_answer_requires_user_id_or_guest_token(question: Any, session: Any) -> None:
+async def test_answer_without_user_id_is_rejected(question: Any, session: Any) -> None:
+    # server-foundation `Answer.user_id` NOT NULL (#70).
     await assert_flush_fails(
-        session,
-        Answer(
-            question_id=question.id, author_nickname="n", user_id=None, guest_token=None, body="b"
-        ),
+        session, Answer(question_id=question.id, author_nickname="n", user_id=None, body="b")
     )
 
 
-async def test_answer_with_only_user_id_is_allowed(make: Factory, question: Any) -> None:
-    user = await make.user()
-    answer = await make.answer(question, user=user, guest_token=None)
-    assert answer.user_id == user.id
-
-
-async def test_answer_with_only_guest_token_is_allowed(make: Factory, question: Any) -> None:
-    token = new_guest_token()
-    answer = await make.answer(question, guest_token=token)
-    assert answer.guest_token == token
-    assert answer.user_id is None
-
-
-async def test_answer_with_both_user_id_and_guest_token_is_allowed(
-    make: Factory, question: Any
-) -> None:
-    user = await make.user()
-    answer = await make.answer(question, user=user, guest_token=new_guest_token())
-    assert answer.user_id == user.id
-
-
-async def test_answer_with_empty_guest_token_and_no_user_is_rejected(
-    question: Any, session: Any
-) -> None:
+async def test_answer_with_user_id_omitted_is_rejected(question: Any, session: Any) -> None:
     await assert_flush_fails(
-        session,
-        Answer(
-            question_id=question.id, author_nickname="n", user_id=None, guest_token="", body="b"
-        ),
+        session, Answer(question_id=question.id, author_nickname="n", body="b")
     )
 
 
-async def test_answer_with_empty_guest_token_is_rejected_even_with_user_id(
-    make: Factory, question: Any, session: Any
-) -> None:
-    # 빈 문자열은 식별자가 아니다. user_id가 있어 "최소 하나" 조건을 만족해도 CHECK로 막힌다.
+async def test_answer_with_user_id_is_allowed(make: Factory, question: Any, db: Any) -> None:
     user = await make.user()
-    await assert_flush_fails(
-        session,
-        Answer(
-            question_id=question.id, author_nickname="n", user_id=user.id, guest_token="", body="b"
-        ),
-    )
-
-
-@pytest.mark.parametrize("with_user", [False, True], ids=["guest_only", "with_user"])
-async def test_answer_with_one_char_guest_token_is_allowed(
-    make: Factory, question: Any, db: Any, with_user: bool
-) -> None:
-    user = await make.user() if with_user else None
-    answer = await make.answer(question, user=user, guest_token="g")
+    answer = await make.answer(question, user=user)
     async with db() as s:
         stored = (
-            await s.execute(select(Answer.guest_token).where(Answer.id == answer.id))
+            await s.execute(select(Answer.user_id).where(Answer.id == answer.id))
         ).scalar_one()
-    assert stored == "g"
+    assert stored == user.id
+
+
+def test_answer_model_has_no_guest_token() -> None:
+    # #70: 게스트 답 열을 지웠다. 모델 속성도, 테이블 열도 없다.
+    assert not hasattr(Answer, "guest_token")
+    assert "guest_token" not in Answer.__table__.c
+    with pytest.raises(TypeError):
+        Answer(question_id=uuid.uuid4(), author_nickname="n", body="b", guest_token="g")
+
+
+async def test_answers_table_has_no_guest_token_column(db: Any) -> None:
+    async with db() as s:
+        found = (
+            await s.execute(
+                text(
+                    "SELECT count(*) FROM information_schema.columns "
+                    "WHERE table_schema = current_schema() AND table_name = 'answers' "
+                    "AND column_name = 'guest_token'"
+                )
+            )
+        ).scalar_one()
+    assert found == 0
+
+
+async def test_same_account_answering_the_same_question_twice_is_rejected(
+    make: Factory, question: Any, session: Any
+) -> None:
+    user = await make.user()
+    await make.answer(question, user=user)
+    await assert_flush_fails(
+        session, Answer(question_id=question.id, author_nickname="n", user_id=user.id, body="b")
+    )
+
+
+async def test_same_account_may_answer_different_questions_and_accounts_may_share_one(
+    make: Factory, question: Any, db: Any
+) -> None:
+    season = await make.season()
+    other_q = await make.question(season)
+    a, b = await make.user(), await make.user()
+    await make.answer(question, user=a)
+    await make.answer(other_q, user=a)
+    await make.answer(question, user=b)
+    assert await count(db, Answer) == 3
 
 
 async def test_answer_user_must_exist(question: Any, session: Any) -> None:
@@ -295,10 +301,10 @@ async def test_answer_user_must_exist(question: Any, session: Any) -> None:
     )
 
 
-async def test_answer_question_must_exist(session: Any, db: Any) -> None:
+async def test_answer_question_must_exist(author: Any, session: Any) -> None:
     await assert_flush_fails(
         session,
-        Answer(question_id=uuid.uuid4(), author_nickname="n", guest_token="g", body="b"),
+        Answer(question_id=uuid.uuid4(), author_nickname="n", user_id=author.id, body="b"),
     )
 
 
@@ -309,23 +315,24 @@ async def test_answer_question_must_exist(session: Any, db: Any) -> None:
 async def test_answer_nickname_of_1_to_20_chars_is_allowed(
     make: Factory, question: Any, nickname: str
 ) -> None:
-    answer = await make.answer(question, nickname=nickname, guest_token=new_guest_token())
+    answer = await make.answer(question, nickname=nickname)
     assert answer.author_nickname == nickname
 
 
 @pytest.mark.parametrize("nickname", ["", "a" * 21, "가" * 21, "a" * 100])
 async def test_answer_nickname_outside_1_to_20_chars_is_rejected(
-    question: Any, session: Any, nickname: str
+    question: Any, author: Any, session: Any, nickname: str
 ) -> None:
     await assert_flush_fails(
         session,
-        Answer(question_id=question.id, author_nickname=nickname, guest_token="g", body="b"),
+        Answer(question_id=question.id, author_nickname=nickname, user_id=author.id, body="b"),
     )
 
 
-async def test_answer_requires_nickname(question: Any, session: Any) -> None:
+async def test_answer_requires_nickname(question: Any, author: Any, session: Any) -> None:
     await assert_flush_fails(
-        session, Answer(question_id=question.id, author_nickname=None, guest_token="g", body="b")
+        session,
+        Answer(question_id=question.id, author_nickname=None, user_id=author.id, body="b"),
     )
 
 
@@ -333,22 +340,24 @@ async def test_answer_requires_nickname(question: Any, session: Any) -> None:
 async def test_answer_body_of_1_to_2000_chars_is_allowed(
     make: Factory, question: Any, body: str
 ) -> None:
-    answer = await make.answer(question, body=body, guest_token=new_guest_token())
+    answer = await make.answer(question, body=body)
     assert answer.body == body
 
 
 @pytest.mark.parametrize("body", ["", "a" * 2001, "가" * 2001])
 async def test_answer_body_outside_1_to_2000_chars_is_rejected(
-    question: Any, session: Any, body: str
+    question: Any, author: Any, session: Any, body: str
 ) -> None:
     await assert_flush_fails(
-        session, Answer(question_id=question.id, author_nickname="n", guest_token="g", body=body)
+        session,
+        Answer(question_id=question.id, author_nickname="n", user_id=author.id, body=body),
     )
 
 
-async def test_answer_requires_body(question: Any, session: Any) -> None:
+async def test_answer_requires_body(question: Any, author: Any, session: Any) -> None:
     await assert_flush_fails(
-        session, Answer(question_id=question.id, author_nickname="n", guest_token="g", body=None)
+        session,
+        Answer(question_id=question.id, author_nickname="n", user_id=author.id, body=None),
     )
 
 
@@ -361,9 +370,9 @@ async def test_deleting_season_deletes_its_questions_and_answers(make: Factory, 
     q1 = await make.question(doomed, position=1)
     q2 = await make.question(doomed, position=2)
     q_kept = await make.question(kept, position=1)
-    await make.answer(q1, guest_token="g1")
-    await make.answer(q2, guest_token="g2")
-    kept_answer = await make.answer(q_kept, guest_token="g3")
+    await make.answer(q1)
+    await make.answer(q2)
+    kept_answer = await make.answer(q_kept)
 
     async with db() as s:
         await s.execute(delete(Season).where(Season.id == doomed.id))
@@ -380,8 +389,8 @@ async def test_deleting_question_deletes_its_answers(make: Factory, db: Any) -> 
     season = await make.season()
     doomed = await make.question(season, position=1)
     kept = await make.question(season, position=2)
-    await make.answer(doomed, guest_token="g1")
-    kept_answer = await make.answer(kept, guest_token="g2")
+    await make.answer(doomed)
+    kept_answer = await make.answer(kept)
 
     async with db() as s:
         await s.execute(delete(Question).where(Question.id == doomed.id))

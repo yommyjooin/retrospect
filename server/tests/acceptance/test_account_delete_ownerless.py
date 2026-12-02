@@ -243,14 +243,14 @@ def test_after_reveal_answers_are_locked_in_an_ownerless_season(
     assert_error(dapi.delete_answer(ow.p1.token, mine["id"]), 409, "answer_locked")
 
 
-async def test_an_ownerless_season_kept_only_by_a_null_user_answer_shows_bodies_to_nobody(
+async def test_an_ownerless_season_kept_by_a_row_from_outside_the_api_shows_no_body_to_a_stranger(
     dapi: DeleteApi, clock: FakeClock, auth_db: Any
 ) -> None:
     reveal = clock() + timedelta(days=2)
     owner = dapi.person("손님만")
     season = dapi.new_season(owner, ["앞"], reveal_at=reveal)
-    guest_body = f"OW-손님-{secrets.token_hex(5)}"
-    await insert_answer(auth_db, season["questions"][0]["id"], guest_body, nickname="손님")
+    kept_body = f"OW-손님-{secrets.token_hex(5)}"
+    await insert_answer(auth_db, season["questions"][0]["id"], kept_body, nickname="손님")
     dapi.delete_me(owner)
     row = await season_row(auth_db, season["id"])
     assert row is not None and row["owner_user_id"] is None
@@ -260,9 +260,9 @@ async def test_an_ownerless_season_kept_only_by_a_null_user_answer_shows_bodies_
     assert r.status_code == 200
     assert r.json()["summary"] is None
     assert r.json()["viewer"] == {"is_owner": False, "is_participant": False}
-    assert guest_body not in r.text
+    assert kept_body not in r.text
     listed = dapi.answers_page(viewer.token, season["invite_code"])
     assert listed.status_code == 200
     assert listed.json() == {"answers": [], "next_cursor": None}
-    assert guest_body not in listed.text
+    assert kept_body not in listed.text
     assert dapi.invite(season["invite_code"]).json()["season"]["answer_count"] == 1
