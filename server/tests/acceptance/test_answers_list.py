@@ -1,7 +1,7 @@
 """계약: `docs/architecture/contracts/answers.md` "`GET /invites/{code}/answers`"(#44), "용어",
-"경계와 오류". 예전 트리 조회의 `answers` 규칙을 옮긴 것이다.
+"경계와 오류". 예전 `/tree` 응답의 `answers` 규칙을 옮긴 것이다.
 
-- 로그인 필요. 인증(401), 코드(404)는 트리 조회와 같다.
+- 로그인 필요. 인증(401), 코드(404)는 시즌 요약과 같다.
 - 쿼리: `question_id`(선택), `limit`(기본 50, 1~100), `cursor`(선택).
 - 검사 순서: 401 → 404 → `invalid_limit` → `invalid_cursor` → `invalid_question`.
 - `200 {"answers": [AnswerItem], "next_cursor": str | null}`.
@@ -14,13 +14,17 @@
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
 
 페이지 나누기 공통 규칙(limit 형식, cursor, next_cursor, 이어 받기)은 `test_list_pagination.py`.
+
+맨 아래 "#69에서 옮김"은 기반 계약에서 지운 `list_answers`의 검사 중
+이 HTTP 계약에 같은 규칙이 있는데 아직 HTTP 테스트가 없던 것을 옮긴 것이다
+(시계의 시간대, 답 없는 시즌, 공개 전 본문 밖 필드, `utcoffset()`이 없는 시계).
 """
 
 from __future__ import annotations
 
 import secrets
 import uuid
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from typing import Any
 
@@ -333,7 +337,7 @@ def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     clock.set(tw.reveal + timedelta(days=1))
     assert aapi.answers_ok(tw.p2, tw.code) == EMPTY
-    assert aapi.tree_ok(tw.p2, tw.code)["viewer"] == {"is_owner": False, "is_participant": False}
+    assert aapi.summary_ok(tw.p2, tw.code)["viewer"] == {"is_owner": False, "is_participant": False}
 
 
 # ---------------------------------------------------------------- 공개 전: 볼 수 있는 계정
@@ -798,3 +802,116 @@ def by_name_question(tw: AnswerWorld, name: str) -> str:
         "p2_b": tw.q_before_2,
         "guest": tw.q_before_2,
     }[name]
+
+
+# ---------------------------------------------------------- #69에서 옮김 (`list_answers` 검사)
+
+CLOCK_OFFSETS = [
+    pytest.param(UTC, id="utc"),
+    pytest.param(timezone(timedelta(hours=-11)), id="minus-11"),
+    pytest.param(timezone(timedelta(hours=14)), id="plus-14"),
+    pytest.param(timezone.min, id="min-offset"),
+    pytest.param(timezone.max, id="max-offset"),
+]
+
+
+@pytest.mark.parametrize("offset", CLOCK_OFFSETS)
+def test_reveal_is_compared_as_an_instant_whatever_offset_the_clock_returns(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, offset: timezone
+) -> None:
+    # 계약: 공개 전 = `clock() < reveal_at`, 공개 = `clock() >= reveal_at`(같은 순간 비교).
+    viewer = tw.p1
+    mine = tw.mine(viewer)
+    clock.set((tw.reveal - ONE_US).astimezone(offset))
+    got = by_id(aapi.answers_all(viewer, tw.code))
+    for name in tw.in_season():
+        expected = tw.bodies[name] if name in mine else None
+        assert got[tw.ids[name]]["body"] == expected, (name, "1us-before")
+    clock.set(tw.reveal.astimezone(offset))
+    got = by_id(aapi.answers_all(viewer, tw.code))
+    for name in tw.in_season():
+        assert got[tw.ids[name]]["body"] == tw.bodies[name], (name, "at-reveal")
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        pytest.param(timedelta(days=-1), id="before"),
+        pytest.param(-ONE_US, id="1us-before"),
+        pytest.param(timedelta(0), id="at-reveal"),
+        pytest.param(timedelta(days=20), id="after"),
+    ],
+)
+def test_the_owner_of_a_season_without_answers_gets_an_empty_list(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, when: timedelta
+) -> None:
+    owner = aapi.person(f"빈주인{secrets.token_hex(3)}")
+    season = aapi.new_season(owner, ["아직 아무도 답하지 않은 질문"], reveal_at=tw.reveal)
+    clock.set(tw.reveal + when)
+    assert aapi.answers_ok(owner, season["invite_code"]) == EMPTY
+    qid = season["questions"][0]["id"]
+    assert aapi.answers_ok(owner, season["invite_code"], question_id=qid) == EMPTY
+
+
+@pytest.mark.parametrize("kind", ["p1", "p2", "owner"])
+@pytest.mark.parametrize(
+    "when",
+    [
+        pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
+        pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
+    ],
+)
+async def test_before_reveal_every_field_but_others_bodies_equals_the_stored_rows(
+    aapi: AnswerApi, auth_db: Any, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
+) -> None:
+    clock.set(when(tw))
+    viewer = tw.person(kind)
+    got = by_id(aapi.answers_all(viewer, tw.code))
+    async with auth_db.connect() as conn:
+        rows = (
+            await conn.execute(
+                text(
+                    "SELECT id, question_id, author_nickname, created_at, body, user_id "  # noqa: S608
+                    f"FROM {ANSWERS} WHERE id = ANY(:ids)"
+                ),
+                {"ids": [uuid.UUID(tw.ids[n]) for n in tw.in_season()]},
+            )
+        ).all()
+    assert len(rows) == len(got) == 4
+    for row in rows:
+        item = got[str(row[0])]
+        mine = row[5] is not None and str(row[5]) == viewer.user_id
+        assert item["question_id"] == str(row[1])
+        assert item["author_nickname"] == row[2]
+        assert instant(item["created_at"]) == row[3]
+        assert item["is_mine"] is mine
+        assert item["body"] == (row[4] if mine else None)
+
+
+class _OffsetlessTZ(tzinfo):
+    """tzinfo는 붙어 있지만 utcoffset()이 None이다. 파이썬 정의상 이런 datetime은 naive다."""
+
+    def utcoffset(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def dst(self, dt: datetime | None) -> timedelta | None:
+        return None
+
+    def tzname(self, dt: datetime | None) -> str | None:
+        return "OFFSETLESS"
+
+
+class OffsetlessClock:
+    def __call__(self) -> datetime:
+        return datetime(2031, 3, 14, 1, 0, 0, tzinfo=_OffsetlessTZ())
+
+
+def test_with_an_offsetless_clock_the_answer_list_is_401_without_bearer_and_503_with_a_token(
+    answer_app_factory: AnswerAppFactory, tw: AnswerWorld
+) -> None:
+    now = OffsetlessClock()()
+    assert now.tzinfo is not None and now.utcoffset() is None
+    app = answer_app_factory(app_clock=OffsetlessClock())
+    assert_unauthorized(app.answers_page(None, tw.code))
+    assert_error(app.answers_page(tw.p1.token, tw.code), 503, "unavailable")
+    assert_error(app.answers_page("unknownTokenUnknownToken0123", tw.code), 503, "unavailable")

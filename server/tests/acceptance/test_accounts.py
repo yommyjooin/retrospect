@@ -6,7 +6,7 @@ features.json `guest-claim`: 게스트가 인증하면 답이 계정으로 옮�
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -15,13 +15,11 @@ from sqlalchemy import select
 # isort: split
 from app.db.models import Answer
 from app.services.accounts import claim_guest
-from app.services.answers import Viewer, list_answers
 
 # isort: split
 from tests.acceptance.support import KST, Factory
 
 REVEAL = datetime(2026, 12, 25, 0, 0, tzinfo=KST)
-BEFORE = REVEAL - timedelta(days=3)
 TOKEN = "guest-claim-me"
 
 
@@ -117,27 +115,6 @@ async def test_claim_guest_does_not_touch_answers_with_other_guest_token(
     after = await owners(db)
     assert after[mine.id] == user.id
     assert after[others.id] is None
-
-
-async def test_claimed_answers_are_mine_by_user_id_on_another_device(
-    db: Any, make: Factory
-) -> None:
-    user = await make.user()
-    stranger = await make.user()
-    season = await make.season(reveal_at=REVEAL)
-    q = await make.question(season)
-    claimed = await make.answer(q, guest_token=TOKEN, body="게스트로 쓴 답")
-    theirs = await make.answer(q, user=stranger, body="남의 답")
-
-    await claim(db, TOKEN, user.id)
-
-    # 다른 기기: guest_token 없이 user_id 만으로 조회
-    async with db() as s:
-        views = {v.id: v for v in await list_answers(s, season.id, Viewer(user_id=user.id), BEFORE)}
-    assert views[claimed.id].is_mine is True
-    assert views[claimed.id].body == "게스트로 쓴 답"
-    assert views[theirs.id].is_mine is False
-    assert views[theirs.id].body is None
 
 
 async def snapshot(db: Any) -> dict[uuid.UUID, tuple[uuid.UUID | None, str | None]]:

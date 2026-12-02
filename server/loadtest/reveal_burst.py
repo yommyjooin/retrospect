@@ -1,7 +1,7 @@
 """공개 시각 동시 접속 부하 테스트 (docs/ops/loadtest.md).
 
 `loadtest.seed`가 만든 파일을 읽고, 참여자 N명이 공개 시각에 **동시에** 같은 시즌을 연다:
-초대 코드로 열기(`GET /invites/{code}`) → 트리 요약(`GET /invites/{code}/tree`)
+초대 코드로 열기(`GET /invites/{code}`) → 시즌 요약(`GET /invites/{code}/summary`)
 → 답 목록(`GET /invites/{code}/answers`, `next_cursor` 끝까지).
 그 뒤 `--duration`초 동안 `--think`초 간격(±50% 흔들림)으로 다시 연다(새로고침).
 
@@ -89,8 +89,8 @@ async def _user(
     stats = first
     while True:
         await _get(client, stats, "invite", f"/invites/{code}", token)
-        await _get(client, stats, "tree", f"/invites/{code}/tree", token)
-        # 답은 목록 API로 끝까지 이어 받는다(#44: 트리 조회는 본문 없는 요약만 준다).
+        await _get(client, stats, "summary", f"/invites/{code}/summary", token)
+        # 답은 목록 API로 끝까지 이어 받는다(#44: 시즌 요약은 본문을 주지 않는다).
         answers: list[dict[str, Any]] = []
         cursor: str | None = None
         complete = True

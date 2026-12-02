@@ -1,6 +1,6 @@
 """계약: `docs/architecture/contracts/accounts-delete.md` "삭제 뒤의 동작" — 주인 없는 시즌.
 
-- `GET /invites/{code}`, `GET /invites/{code}/tree`는 그대로 동작한다. 트리의 `viewer.is_owner`는
+- `GET /invites/{code}`, `GET /invites/{code}/summary`는 그대로 동작한다. 요약의 `viewer.is_owner`는
   누구에게나
   `false`.
 - `GET /seasons`에는 누구에게도 나오지 않고, `GET /seasons/{season_id}`는 누구에게나 `404
@@ -99,15 +99,15 @@ def test_the_invite_of_an_ownerless_season_still_opens_with_the_same_reveal_at(
 
 
 @pytest.mark.parametrize("who", ["p1", "stranger"])
-def test_the_tree_of_an_ownerless_season_opens_and_nobody_is_the_owner(
+def test_the_summary_of_an_ownerless_season_opens_and_nobody_is_the_owner(
     dapi: DeleteApi, ow: Ownerless, who: str
 ) -> None:
     p = ow.p1 if who == "p1" else ow.stranger
-    tree = dapi.tree_ok(p, ow.code)
-    assert tree["viewer"]["is_owner"] is False
-    assert tree["viewer"]["is_participant"] is (who == "p1")
+    resp = dapi.summary_ok(p, ow.code)
+    assert resp["viewer"]["is_owner"] is False
+    assert resp["viewer"]["is_participant"] is (who == "p1")
     # 주인 없는 시즌에서 볼 수 있는 계정은 참여자뿐이다: 요약도 참여자에게만 있다(#44).
-    assert (tree["summary"] is not None) is (who == "p1")
+    assert (resp["summary"] is not None) is (who == "p1")
 
 
 def test_the_former_owners_number_logging_in_again_is_not_the_owner(
@@ -116,9 +116,9 @@ def test_the_former_owners_number_logging_in_again_is_not_the_owner(
     code = dapi.login_code(ow.former_owner.phone)
     token = dapi.verify(ow.former_owner.phone, code).json()["token"]
     again = Person(ow.former_owner.phone, token, "")
-    tree = dapi.tree_ok(again, ow.code)
-    assert tree["viewer"] == {"is_owner": False, "is_participant": False}
-    assert tree["summary"] is None
+    resp = dapi.summary_ok(again, ow.code)
+    assert resp["viewer"] == {"is_owner": False, "is_participant": False}
+    assert resp["summary"] is None
     assert dapi.answers_ok(again, ow.code) == {"answers": [], "next_cursor": None}
     assert dapi.list_seasons(token).json() == {"seasons": [], "next_cursor": None}
     assert_error(dapi.get_season(token, ow.season["id"]), 404, "not_found")
@@ -159,11 +159,11 @@ def test_before_reveal_a_participant_sees_only_their_own_body(
 def test_before_reveal_a_non_participant_sees_no_answers_and_can_answer_a_before_question(
     dapi: DeleteApi, ow: Ownerless
 ) -> None:
-    assert dapi.tree_ok(ow.stranger, ow.code)["summary"] is None
+    assert dapi.summary_ok(ow.stranger, ow.code)["summary"] is None
     assert dapi.answers_ok(ow.stranger, ow.code) == {"answers": [], "next_cursor": None}
     item = dapi.answer(ow.stranger, ow.code, ow.q2, "낯선 사람의 답")
     assert item["is_mine"] is True
-    assert dapi.tree_ok(ow.stranger, ow.code)["viewer"]["is_participant"] is True
+    assert dapi.summary_ok(ow.stranger, ow.code)["viewer"]["is_participant"] is True
 
 
 def test_before_reveal_a_participant_can_edit_and_delete_their_answer(
@@ -200,7 +200,7 @@ def test_at_reveal_a_non_participant_sees_no_answers_and_no_nicknames(
     dapi: DeleteApi, ow: Ownerless, clock: FakeClock
 ) -> None:
     clock.set(ow.reveal)
-    r = dapi.tree(ow.stranger.token, ow.code)
+    r = dapi.summary(ow.stranger.token, ow.code)
     assert r.status_code == 200
     assert r.json()["summary"] is None
     listed = dapi.answers_page(ow.stranger.token, ow.code)
@@ -256,7 +256,7 @@ async def test_an_ownerless_season_kept_only_by_a_null_user_answer_shows_bodies_
     assert row is not None and row["owner_user_id"] is None
     clock.set(reveal)
     viewer = dapi.person("구경꾼")
-    r = dapi.tree(viewer.token, season["invite_code"])
+    r = dapi.summary(viewer.token, season["invite_code"])
     assert r.status_code == 200
     assert r.json()["summary"] is None
     assert r.json()["viewer"] == {"is_owner": False, "is_participant": False}

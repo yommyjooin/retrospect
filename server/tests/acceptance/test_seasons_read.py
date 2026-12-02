@@ -2,7 +2,7 @@
 
 - 목록: 세션 계정이 주인인 시즌만, 전부. `created_at` 내림차순, 같으면 `id` 문자열 오름차순.
 - 상세: 주인이면 200. UUID 아님·없음·남의 시즌은 모두 같은 `404 not_found`.
-- `answer_count`는 `count_answers(season.id)`. 질문은 `position` 오름차순.
+- `answer_count`는 그 시즌 질문들의 답 수 합. 질문은 `position` 오름차순.
 - 한 번 정해진 `invite_code`는 어떤 엔드포인트로도 바뀌지 않는다.
 - 응답 어디에도 시즌 주인의 번호 원문·가린 번호가 없다.
 """

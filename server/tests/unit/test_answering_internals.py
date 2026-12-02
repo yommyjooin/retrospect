@@ -482,7 +482,7 @@ def statements(unit_engine: AsyncEngine) -> Iterator[list[str]]:
     event.remove(unit_engine.sync_engine, "before_cursor_execute", record)
 
 
-async def test_a_tree_for_an_account_that_cannot_view_reads_no_answer_columns(
+async def test_a_summary_for_an_account_that_cannot_view_reads_no_answer_columns(
     sm: SM, statements: list[str]
 ) -> None:
     owner = await _user(sm, "owner")
@@ -493,9 +493,9 @@ async def test_a_tree_for_an_account_that_cannot_view_reads_no_answer_columns(
         s.add(Answer(question_id=q, author_nickname="p", user_id=p, body="비밀"))
     statements.clear()
     async with sm.begin() as s:
-        tree = await answering.read_tree(s, season, stranger, T0 + timedelta(days=1))
-    assert (tree.is_owner, tree.is_participant, tree.summary) == (False, False, None)
-    assert tree.season.answer_count == 1
+        result = await answering.read_summary(s, season, stranger, T0 + timedelta(days=1))
+    assert (result.is_owner, result.participant, result.summary) == (False, False, None)
+    assert result.season.answer_count == 1
     for st in statements:
         assert "answers.body" not in st, st
         assert "answers.author_nickname" not in st, st
@@ -534,6 +534,4 @@ async def test_after_reveal_questions_need_owner_or_participant(sm: SM) -> None:
         refused = await answering.create_answer(s, season, stranger, payload, T0)
         assert refused == answering.Refused("not_participant")
         assert isinstance(await answering.create_answer(s, season, owner, payload, T0), AnswerView)
-        assert not await answering.is_participant(s, season.id, stranger)
-        assert await answering.is_participant(s, season.id, owner)
     assert q_before != q_after

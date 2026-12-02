@@ -475,7 +475,7 @@ DB_ENDPOINTS = [
     "seasons-create",
     "seasons-list",
     "invite",
-    "tree",
+    "summary",
     "nickname-put",
     "answer-post",
     "delete-preview",
@@ -515,7 +515,7 @@ def _db_calls(api: DeleteApi) -> tuple[dict[str, Callable[[], Any]], list[str], 
         ),
         "seasons-list": lambda: api.list_seasons(owner.token),
         "invite": lambda: api.invite(code),
-        "tree": lambda: api.tree(guest.token, code),
+        "summary": lambda: api.summary(guest.token, code),
         "nickname-put": lambda: api.put_nickname(guest.token, {"nickname": "새손님"}),
         "answer-post": lambda: api.post_answer(
             guest.token, code, {"question_id": qid, "body": "따뜻한 저녁"}

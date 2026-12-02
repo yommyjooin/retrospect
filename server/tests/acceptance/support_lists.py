@@ -1,6 +1,6 @@
-"""#44 트리 요약·답 목록·페이지 나누기·쿼리 수 인수 테스트 도우미.
+"""#44 시즌 요약·답 목록·페이지 나누기·쿼리 수 인수 테스트 도우미.
 
-계약: `docs/architecture/contracts/answers.md` "`GET /invites/{code}/tree`",
+계약: `docs/architecture/contracts/answers.md` "`GET /invites/{code}/summary`",
 "`GET /invites/{code}/answers`", "페이지 나누기", "쿼리 수",
 `contracts/seasons.md` "`GET /seasons`".
 

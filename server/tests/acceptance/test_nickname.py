@@ -484,8 +484,8 @@ async def test_changing_the_nickname_changes_author_nickname_of_all_my_answers(
         mine = [a for a in answers if a["is_mine"]]
         assert mine and all(a["author_nickname"] == "새이름" for a in mine)
         assert all(a["author_nickname"] == "남" for a in answers if not a["is_mine"])
-        # 트리 요약의 참여자 닉네임도 지금 닉네임이다(#44).
-        summary = aapi.tree_ok(me, s["invite_code"])["summary"]
+        # 시즌 요약의 참여자 닉네임도 지금 닉네임이다(#44).
+        summary = aapi.summary_ok(me, s["invite_code"])["summary"]
         assert [p["nickname"] for p in summary["participants"] if p["is_me"]] == ["새이름"]
 
 

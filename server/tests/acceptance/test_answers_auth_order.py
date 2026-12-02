@@ -39,9 +39,9 @@ NOT_UUIDS = ["not-a-uuid", "1234", "zzzzzzzz-zzzz-zzzz-zzzz-zzzzzzzzzzzz"]
 Call = Callable[[AnswerApi, str | None], httpx.Response]
 
 
-def _tree(code: str) -> Call:
+def _summary(code: str) -> Call:
     def call(a: AnswerApi, t: str | None) -> httpx.Response:
-        return a.tree(t, code)
+        return a.summary(t, code)
 
     return call
 
@@ -78,7 +78,7 @@ def path_calls() -> dict[str, Call]:
     """경로 검사가 틀린(형식이 틀린 코드, UUID 아닌 answer_id) 요청들."""
     calls: dict[str, Call] = {}
     for code in MALFORMED_CODES:
-        calls[f"tree {code}"] = _tree(code)
+        calls[f"summary {code}"] = _summary(code)
         calls[f"list {code}"] = _list(code)
         calls[f"post {code}"] = _post(code)
     for aid in NOT_UUIDS:
@@ -152,7 +152,7 @@ def test_seasons_detector_matches_only_the_seasons_table() -> None:
 
 
 @pytest.mark.parametrize("code", MALFORMED_CODES)
-@pytest.mark.parametrize("endpoint", ["tree", "list", "post"])
+@pytest.mark.parametrize("endpoint", ["summary", "list", "post"])
 def test_a_malformed_code_is_404_without_a_select_that_looks_up_the_season(
     aapi: AnswerApi, code: str, endpoint: str
 ) -> None:
@@ -160,8 +160,8 @@ def test_a_malformed_code_is_404_without_a_select_that_looks_up_the_season(
     owner = aapi.person("시즌주인")
     aapi.new_season(owner)  # 시즌이 있어도 형식이 틀린 코드로는 찾지 않는다
     with capture_app_sql() as captured:
-        if endpoint == "tree":
-            r = aapi.tree(me.token, code)
+        if endpoint == "summary":
+            r = aapi.summary(me.token, code)
         elif endpoint == "list":
             r = aapi.answers_page(me.token, code)
         else:
@@ -177,6 +177,6 @@ def test_a_well_formed_missing_code_does_look_up_the_season(aapi: AnswerApi) -> 
     # 대조군: 형식이 맞는 코드는 시즌을 찾는 SELECT가 있다(판정 방법이 실제로 동작함).
     me = aapi.person("대조")
     with capture_app_sql() as captured:
-        r = aapi.tree(me.token, "ZZZZ-ZZZZ")
+        r = aapi.summary(me.token, "ZZZZ-ZZZZ")
     assert_error(r, 404, "not_found")
     assert any(_mentions_seasons_table(c.statement) for c in captured if is_select(c.statement))

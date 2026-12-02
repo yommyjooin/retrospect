@@ -7,14 +7,14 @@
 - 관련 기능(features.json id): `season-create`
 - 관련 요구사항: `docs/product/requirements/season-create.md`
 - 관련 이슈: #19
-- 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`, `count_answers`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
+- 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
 
 ## 범위
 
 - 다루는 것: 시즌 만들기, 내 시즌 목록·상세, 초대 코드로 시즌 열기(로그인 없이), 초대 코드 형식, 계정당 생성 횟수 제한.
 - 주인 없는 시즌(`owner_user_id`가 `NULL`, 계정 삭제로 생김)의 동작: `contracts/accounts-delete.md` "삭제 뒤의 동작".
 - 질문 종류(공개 전 질문·공개 뒤 질문)는 `contracts/answers.md` "seasons 계약에 더하는 것"이 이 문서의 질문 규칙에 더해진다(이슈 #18).
-- 다루지 않는 것: 시즌 수정·삭제, 초대 코드 재발급, 답 작성·트리 조회(`contracts/answers.md`), 질문 세트 템플릿, 초대 링크의 웹 주소 형식, IP별 제한.
+- 다루지 않는 것: 시즌 수정·삭제, 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 질문 세트 템플릿, 초대 링크의 웹 주소 형식, IP별 제한.
 
 ## 실행 환경
 
@@ -73,7 +73,7 @@
   "created_at": str,
   "invite_code": str ("XXXX-XXXX"),
   "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...],  // position 오름차순
-  "answer_count": int   // count_answers(season.id)
+  "answer_count": int   // 그 시즌 질문들의 답 수 합
 }
 ```
 

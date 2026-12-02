@@ -126,7 +126,7 @@ async def test_concurrent_answers_and_nickname_changes_by_one_account_leave_all_
     assert api.get_nickname(me.token).json() == {"nickname": previous}
 
 
-async def test_answers_created_while_the_nickname_changes_show_the_final_nickname_in_the_tree(
+async def test_answers_created_while_the_nickname_changes_show_the_final_nickname_in_the_list(
     answer_app_factory: AnswerAppFactory, auth_db: Any
 ) -> None:
     apps = [answer_app_factory() for _ in range(APPS)]

@@ -350,7 +350,7 @@ def test_without_a_sender_auth_me_and_logout_keep_their_401(bare: DeleteApi, cal
     assert_unauthorized(r)
 
 
-def test_without_a_sender_seasons_invites_nickname_tree_and_answers_work(
+def test_without_a_sender_seasons_invites_nickname_summary_and_answers_work(
     bare: DeleteApi, dapi: DeleteApi
 ) -> None:
     owner = dapi.person()
@@ -367,8 +367,8 @@ def test_without_a_sender_seasons_invites_nickname_tree_and_answers_work(
     assert bare.invite(code).status_code == 200
     assert bare.get_nickname(guest.token).json() == {"nickname": "손님"}
     item = bare.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
-    tree = bare.tree_ok(guest, code)
-    assert tree["summary"] == {
+    resp = bare.summary_ok(guest, code)
+    assert resp["summary"] == {
         "questions": [
             {"question_id": season["questions"][0]["id"], "answer_count": 1, "has_mine": True}
         ],

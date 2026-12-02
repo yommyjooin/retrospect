@@ -1,6 +1,6 @@
-"""서비스 구현 세부: 빈 토큰 viewer, 같은 시각 정렬, 동시 병합.
+"""서비스 구현 세부: 동시 병합.
 
-공개 전 본문 조회 방식(SELECT 재실행), 빈 토큰 병합, 롤백은 인수 테스트가 지킨다.
+빈 토큰 병합, 롤백은 인수 테스트가 지킨다.
 """
 
 from __future__ import annotations
@@ -15,7 +15,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db.models import Answer, Question, Season, User
 from app.services.accounts import claim_guest
-from app.services.answers import Viewer, list_answers
 
 REVEAL = datetime(2030, 1, 1, tzinfo=UTC)
 BEFORE = REVEAL - timedelta(days=1)
@@ -45,35 +44,6 @@ async def _answer(sm: SM, q: Question, **kw: Any) -> Answer:
         s.add(a)
         await s.commit()
     return a
-
-
-# ---------------------------------------------------------------- list_answers
-
-
-async def test_empty_guest_token_viewer_owns_nothing(sm: SM) -> None:
-    # 빈 토큰 답은 DB가 막으므로, 빈 토큰 viewer가 아무 답(게스트 답 포함)과도 맞지 않는지 본다.
-    owner, season, q = await _seed(sm)
-    await _answer(sm, q, guest_token="g", body="게스트 답")
-    await _answer(sm, q, user_id=owner.id, body="회원 답")
-    async with sm() as s:
-        before = await list_answers(s, season.id, Viewer(guest_token=""), BEFORE)
-        after = await list_answers(s, season.id, Viewer(guest_token=""), REVEAL)
-    assert [(v.is_mine, v.body) for v in before] == [(False, None), (False, None)]
-    assert [v.is_mine for v in after] == [False, False]
-
-
-async def test_unknown_season_lists_nothing_even_after_reveal(sm: SM) -> None:
-    async with sm() as s:
-        assert await list_answers(s, uuid.uuid4(), Viewer(), REVEAL + timedelta(days=1)) == []
-
-
-async def test_equal_created_at_is_ordered_deterministically(sm: SM) -> None:
-    _, season, q = await _seed(sm)
-    t = datetime(2026, 12, 1, tzinfo=UTC)
-    ids = sorted([(await _answer(sm, q, guest_token=f"g{i}", created_at=t)).id for i in range(5)])
-    async with sm() as s:
-        views = await list_answers(s, season.id, Viewer(), BEFORE)
-    assert [v.id for v in views] == ids
 
 
 # ---------------------------------------------------------------- claim_guest

@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-02 — #69 구현 (backend-dev)
+
+- **한 일**: 계약 9a9511f·19bcb0a 구현, 인수 테스트(c7811e1, 5ede6ec, 8060461) 수정 없이 통과(pytest 3579). `GET /invites/{code}/tree` → `/summary`(옛 경로 404), `answering.read_tree` → `read_summary`. `answers.list_answers`·`count_answers`·`Viewer`, `answering.is_participant` 삭제, 쓰던 단위 테스트 정리. overview, server README 갱신.
+- **결정과 이유**: `read_summary` 결과 클래스는 공개 이름 `SummaryResult`(PM이 계약에 올림, 1412859). 라우트의 `_summary_body(result: service.SummaryResult)`가 타입 검사를 받는다. 안쪽 클래스(`_SeasonSummary` 등)는 `_` 그대로. DB·SQL 변경 없음.
+- **남은 일**: qa-reviewer 검수. 부하 테스트는 PM이 #44 merge(5720a02)로 `/summary` + 답 목록으로 바꿨고, 참여자 5명 로컬 실행으로 확인. glossary `Viewer` 행은 #70에서.
+- **막힌 것**: 없음.
+- **다음 시작점**: `server/app/services/answering.py` `read_summary`, `server/app/api/answers.py` `summary`.
+
+---
+
 ## 2026-12-02 — #44 db-reviewer F1: 시즌 목록 답 수 쿼리 모양 (backend-dev)
 
 - **한 일**: `server/app/services/seasons.py` `_tally_rows`를 `LEFT JOIN answers … GROUP BY`에서 질문마다 상관 스칼라 서브쿼리 `count(*)`로 바꿨다. 문장 수·결과 같음(답 48.7만 행 데이터에서 시즌 3000개 전체 결과 EXCEPT 양방향 0행). 단위 테스트 2개(`tests/unit/test_seasons_internals.py`: SQL 모양, 시즌별 합·질문 없는 시즌 0). overview "목록 페이지 나누기"에 한 줄.
