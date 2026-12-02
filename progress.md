@@ -18,6 +18,21 @@
 - **막힌 것**: 없음
 - **다음 시작점**: PR #58 머지 뒤 `/session-start`.
 
+## 2026-12-01 — #53 배포 준비: 대표 확인 반영, PR #54 머지 대기 (PM)
+
+- **대표 결정(2026-12-01, 채팅)**: Cloud SQL `db-g1-small`, `DB_POOL_SIZE` 4 / `DB_MAX_OVERFLOW` 4 / 최대 인스턴스 3. 예산 알림 월 6만 원(처음 3만 원으로 정했다가, g1-small 예상 월 $36–40을 보고 올림). 운영 키셋은 절차서 스니펫으로 하고, 두 안전장치(Secret이 있으면 멈춤, 파일 없이 바로 Secret Manager)를 넣음. 정식 CLI는 만들지 않고 이슈도 만들지 않음(키 교체가 필요해질 때 교체 도구를 이슈로). 후속: #44에 부하 결과 코멘트, 솔라피 발송기 #64, 운영 사양 부하 테스트 #65(`blocked`: GCP 준비 뒤).
+- **CI**: 89ed602에서 전부 통과(`image` job 포함). 로컬 docker는 이 세션 환경에서 불가.
+- **한 일**: 브랜치 `chore/53-deploy-prep`. 5c54e72에서 시작했다. PR 뒤 main에 #45(풀 설정)·#47(발송기)이 머지돼 18d2fce 위로 rebase했다(progress.md 충돌만, 두 노트 모두 남김). Dockerfile `HEALTHCHECK`, CI `image` job(hadolint → build → uid 10001 → `/health` 200 → healthy → gcpkms import), `tink[gcpkms]`, deploy.yml(빌드·푸시 → 마이그레이션 Job `--wait` → 배포 → `--to-latest`, 변수 확인 단계), `server/loadtest/`(seed, reveal_burst), `docs/ops/deploy.md`, `docs/ops/loadtest.md`. GCP 자원은 만들지 않음. ruff·mypy(loadtest 포함)·마이그레이션 왕복·pytest 2460 통과.
+- **결정과 이유**
+  - 대표(비행 중 지시): 이 세션은 Docker Hub·ghcr.io가 막혀 이미지를 못 받음 → 다시 시도하지 않고 hadolint + CI 이미지 빌드로 대신 확인. 못 한 확인은 PR 본문에.
+  - PM: KMS 경로는 계약(`server-foundation.md`)과 `keys.py`에 이미 있음 → extra만 추가, 계약 변경 없음, 대표 질문 없음.
+  - PM: 운영 키셋 생성 CLI는 계약 밖이라 만들지 않고, 절차서에 스니펫으로(로컬 KEK로 확인). 정식 CLI가 필요하면 계약 변경(대표).
+  - PM: 부하 도구는 locust 대신 asyncio + httpx(같은 순간 동시 시작, 새 의존성 없음).
+  - QA 1차 반려(절차서), 2차 반려(비공개 레포 clone → `gh repo clone`), 3차 통과: 첫 배포 순서 하나로, Cloud Shell·`--platform linux/amd64`·configure-docker, 되돌리기 뒤 `--to-latest`(워크플로에도), 풀 계산에 배포 중 겹침·예약 연결(rebase 뒤 `DB_*` 설정으로 다시 계산).
+- **부하 테스트(로컬)**: 200명 동시. 1차(5c54e72): 시즌의 답 보기 p50 5.6s, 5xx 0. 2차(18d2fce, 풀 대기 5초): p50 4.5s / p95 7.7s, 풀 대기 시간 초과 503이 1건. 병목은 응답 554KB(CPU). 절차서 풀 권장값은 g1-small P4/O4/N3, f1-micro P3/O5/N1(계산값, 운영 사양에서 다시 잼).
+- **남은 일**: 대표가 PR 머지, 그 뒤 deploy.md 1–10단계. 후속은 대표 결정대로 이슈·코멘트로 올림(위). actionlint는 이 세션에서 실행 권한이 거부돼 못 돌림.
+- **막힌 것**: 없음
+- **다음 시작점**: PR #54 머지 뒤 `docs/ops/deploy.md` 1단계(대표). 에이전트는 10단계 4번 확인.
 ## 2026-11-20 — #39 로그인 확인 ↔ 계정 삭제 교착: QA 통과, PR 대기 (PM)
 
 - **한 일**: `/feature` 전 과정, 대표 부재(비행 중) 세션. main(5c54e72)에서 `fix/39-verify-delete-deadlock`. 계약 명확화(dff791a → 96dd6a3 → a8206f6) → 인수 테스트(test-designer, a220221, 153fa42, 5bbc90f) → 설계 메모(backend-dev, PM 승인, PR 본문) → 구현(a60dd49) → QA 1차 통과. pytest 2473, 경합 테스트 5회 503 0건.

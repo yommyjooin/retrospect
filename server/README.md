@@ -21,7 +21,7 @@ uv run python -m app.security.keys generate
 
 두 값을 `.env`의 `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`에 작은따옴표로 감싸 넣는다. `KMS_KEK_URI`는
 로컬에서 비워 둔다(평문 키셋). 운영은 KMS로 암호화한 키셋과 `KMS_KEK_URI`를 쓰며, 그 설정은 대표가 진행한다.
-GCP KMS 경로는 `tink[gcpkms]` extra가 필요한데 아직 의존성에 넣지 않았다.
+GCP KMS 경로는 `tink[gcpkms]` extra를 쓴다(의존성에 포함). Cloud Run에서는 서비스 계정의 기본 자격 증명(ADC)으로 KMS에 접속한다. 운영 설정은 [`docs/ops/deploy.md`](../docs/ops/deploy.md).
 
 PostgreSQL 16이 필요하다. Docker라면:
 
@@ -178,7 +178,13 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 ```
 
 비루트 사용자로 `uvicorn app.main:app --port ${PORT:-8080}`을 실행한다. 이미지 시작 시
-마이그레이션은 돌리지 않는다.
+마이그레이션은 돌리지 않는다(운영은 Cloud Run Job, [`docs/ops/deploy.md`](../docs/ops/deploy.md)).
+`HEALTHCHECK`는 `/health`를 본다. CI `image` job이 빌드·비루트·`/health`를 확인한다.
+
+## 공개일 부하 테스트
+
+`loadtest/`: 로컬 DB에 시즌 하나와 참여자 200명을 넣고, 공개 시각에 모두가 같은 시즌을 동시에 연다.
+방법과 결과는 [`docs/ops/loadtest.md`](../docs/ops/loadtest.md).
 
 ## 규칙 (요약)
 
