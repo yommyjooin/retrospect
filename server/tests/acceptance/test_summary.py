@@ -774,7 +774,7 @@ async def test_the_summary_reads_the_season_reveal_at_only_once(
 # ---------------------------------------------------------------- 성질
 
 
-def test_summary_summary_rules_hold_for_any_viewer_at_any_time(
+def test_summary_rules_hold_for_any_viewer_at_any_time(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     start = clock.now
