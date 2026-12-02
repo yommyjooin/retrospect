@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-02 — #70 구현: 게스트 답 지우기, 마이그레이션 0008 (backend-dev)
+
+- **한 일**: 계약 eaa1738·4e0f1c2 구현, 인수 테스트(8e104e2, 80bae7c, 83799fc) 수정 없이 통과(pytest 3682, `/tmp/70-impl-pytest.txt`). `server/migrations/versions/0008_drop_guest_answers.py`, 모델(`Answer.user_id` NOT NULL, `guest_token` 삭제, UNIQUE 제약, 시즌 인덱스 `(owner_user_id, created_at DESC, id)`), `app/services/accounts.py`(`claim_guest`) 삭제, `ON CONFLICT (question_id, user_id)` 술어 없이, NULL 분기 정리. 단위 테스트 게스트 행 → 계정 행, 0008 오류 문구·순서 테스트(`tests/unit/test_migration_0008_internals.py`). overview, `docs/ops/deploy.md` 되돌리기, AGENTS.md, backend-dev 정의, testing.md.
+- **결정과 이유**: db-reviewer F1·L1·L2 반영. 0008은 `SET LOCAL lock_timeout = '5s'` → `LOCK TABLE seasons, answers`(앱과 같은 순서) → 한 번 훑어 `user_id` NULL·`guest_token` 있음을 세고, 하나라도 있으면 조건별 행 수만 담아 실패(잃는 값 없음). 배포는 0008 먼저 → 새 코드, 되돌릴 때 코드 먼저 → downgrade(새 `ON CONFLICT`는 0007에서 arbiter를 못 찾는다).
+- **남은 일**: db-reviewer 3c, qa-reviewer 검수. PM: `features.json`의 `guest-claim` 설명·단계, `docs/product/roadmap.md` 4번 행, `requirements/auth.md:42`·`guest-answer.md:35`의 `claim_guest` 문장.
+- **막힌 것**: 없음.
+- **다음 시작점**: `server/migrations/versions/0008_drop_guest_answers.py`, `server/app/services/answering.py` `create_answer`.
+
+---
+
 ## 2026-12-02 — #69 구현 (backend-dev)
 
 - **한 일**: 계약 9a9511f·19bcb0a 구현, 인수 테스트(c7811e1, 5ede6ec, 8060461) 수정 없이 통과(pytest 3579). `GET /invites/{code}/tree` → `/summary`(옛 경로 404), `answering.read_tree` → `read_summary`. `answers.list_answers`·`count_answers`·`Viewer`, `answering.is_participant` 삭제, 쓰던 단위 테스트 정리. overview, server README 갱신.
