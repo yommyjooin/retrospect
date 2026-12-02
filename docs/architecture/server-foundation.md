@@ -113,7 +113,7 @@
 
 ## 마이그레이션 0008 (#70)
 
-- 올리기: `answers`에 `user_id IS NULL`인 행이 하나라도 있으면 아무것도 바꾸지 않고 실패한다(오류 메시지에 행 수만, 내용 없음). 지우지 않는다.
+- 올리기: `answers`에 `user_id IS NULL`이거나 `guest_token IS NOT NULL`인 행이 하나라도 있으면 아무것도 바꾸지 않고 실패한다(오류 메시지에 조건별 행 수만, 내용 없음). 아무 값도 지우지 않는다. 그런 행은 사람이 확인하고 정리한 뒤 다시 올린다.
 - 그다음 한 트랜잭션에서: CHECK `has_author_identity`·`guest_token_not_empty`, 인덱스 `ix_answers_guest_token`, 열 `guest_token`을 지운다. `user_id`를 NOT NULL로. 부분 UNIQUE 인덱스 `uq_answers_question_id_user_id`를 같은 이름의 UNIQUE 제약 `(question_id, user_id)`로 바꾸고, 접두가 겹치는 `ix_answers_question_id`를 지운다. 시즌 인덱스 `ix_seasons_owner_user_id`를 `ix_seasons_owner_user_id_created_at_id (owner_user_id, created_at DESC, id)`로 바꾼다.
 - 내리기: 위를 되돌린다. `guest_token` 열은 NULL로 다시 생긴다(올릴 때 값이 없었으므로 잃는 것 없음).
 - 결과 스키마에서 `alembic check`가 비어 있다(모델과 같다).
