@@ -4,10 +4,10 @@
 - 로그인 필요. 인증(401)이 404보다 먼저. 코드 규칙(정규화, 형식 틀림·없음·private → 같은 404)은
   `GET /invites/{code}`와 같다.
 - `200 {"season": InviteSeason, "viewer": {"is_owner", "is_participant"},
-  "summary": TreeSummary | null}`.
+  "summary": SeasonSummary | null}`.
   응답에 `answers` 키는 없다(답은 `GET /invites/{code}/answers`, `test_answers_list.py`).
 - `summary`는 볼 수 있는 계정이 아니면 `null`(공개 전후 모두).
-- `TreeSummary = {"questions": [{"question_id", "answer_count", "has_mine"}], "participants":
+- `SeasonSummary = {"questions": [{"question_id", "answer_count", "has_mine"}], "participants":
   [{"nickname", "is_me"}]}`. 질문은 `position` 오름차순, 답 수는 0 포함.
   참여자는 각자 가장 이른 답의 (`created_at`, `id` 문자열) 오름차순, 지금 닉네임,
   시즌 주인이라도 답이 없으면 없다.

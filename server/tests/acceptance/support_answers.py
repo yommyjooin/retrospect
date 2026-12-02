@@ -46,7 +46,7 @@ __all__ = [
     "ascii_lower",
     "assert_answer_item",
     "assert_error",
-    "assert_tree_summary",
+    "assert_season_summary",
     "assert_unauthorized",
     "capture_app_sql",
     "comparable",
@@ -77,15 +77,15 @@ ANSWER_ITEM_KEYS = frozenset(
 )
 
 
-# 계약 #44 "`GET /invites/{code}/summary`": 응답 키와 `TreeSummary` 키는 정확히 이것뿐이다.
+# 계약 #44 "`GET /invites/{code}/summary`": 응답 키와 `SeasonSummary` 키는 정확히 이것뿐이다.
 SUMMARY_RESPONSE_KEYS = frozenset({"season", "viewer", "summary"})
 SUMMARY_KEYS = frozenset({"questions", "participants"})
 SUMMARY_QUESTION_KEYS = frozenset({"question_id", "answer_count", "has_mine"})
 PARTICIPANT_KEYS = frozenset({"nickname", "is_me"})
 
 
-def assert_tree_summary(summary: object) -> dict[str, Any] | None:
-    """`TreeSummary | null` 모양(키 집합과 타입)을 확인하고 돌려준다."""
+def assert_season_summary(summary: object) -> dict[str, Any] | None:
+    """`SeasonSummary | null` 모양(키 집합과 타입)을 확인하고 돌려준다."""
     if summary is None:
         return None
     assert isinstance(summary, dict), summary
@@ -332,7 +332,7 @@ class AnswerApi(SeasonApi):
         assert set(body["viewer"]) == {"is_owner", "is_participant"}, body["viewer"]
         assert type(body["viewer"]["is_owner"]) is bool
         assert type(body["viewer"]["is_participant"]) is bool
-        assert_tree_summary(body["summary"])
+        assert_season_summary(body["summary"])
         return body
 
     # ---------------------------------------------------------------- 답 목록 (#44)
