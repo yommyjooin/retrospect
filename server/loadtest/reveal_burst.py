@@ -90,7 +90,7 @@ async def _user(
     while True:
         await _get(client, stats, "invite", f"/invites/{code}", token)
         await _get(client, stats, "summary", f"/invites/{code}/summary", token)
-        # 답은 목록 API로 끝까지 이어 받는다(#44: 트리 조회는 본문 없는 요약만 준다).
+        # 답은 목록 API로 끝까지 이어 받는다(#44: 시즌 요약은 본문을 주지 않는다).
         answers: list[dict[str, Any]] = []
         cursor: str | None = None
         complete = True
