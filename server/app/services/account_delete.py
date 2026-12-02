@@ -24,7 +24,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import Exists, SQLColumnExpression, delete, exists, func, or_, select, update
+from sqlalchemy import Exists, SQLColumnExpression, delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import (
@@ -81,11 +81,11 @@ def newest_first(items: Sequence[SeasonItem]) -> tuple[SeasonItem, ...]:
 
 
 def _others_answer_in(season_id: SQLColumnExpression[uuid.UUID], user_id: uuid.UUID) -> Exists:
-    """시즌에 남의 답(다른 계정 또는 `user_id`가 NULL)이 있는지. 답 본문 열은 읽지 않는다."""
+    """시즌에 남의 답(다른 계정의 답)이 있는지. 답 본문 열은 읽지 않는다."""
     return exists().where(
         Answer.question_id == Question.id,
         Question.season_id == season_id,
-        or_(Answer.user_id.is_(None), Answer.user_id != user_id),
+        Answer.user_id != user_id,
     )
 
 

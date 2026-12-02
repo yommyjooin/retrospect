@@ -163,13 +163,15 @@ async def _answer(
     body: str = "본문",
     answer_id: uuid.UUID | None = None,
 ) -> uuid.UUID:
+    """`user`가 None이면 이 답만 쓴 새 계정을 만든다(답은 모두 계정의 것, 0008)."""
+    if user is None:
+        user = await _user(sm, f"남{uuid.uuid4().hex[:8]}")
     async with sm.begin() as s:
         row = Answer(
             id=answer_id or uuid.uuid4(),
             question_id=question,
             author_nickname="n",
             user_id=user,
-            guest_token=None if user else f"g-{uuid.uuid4().hex}",
             body=body,
             created_at=at,
         )
@@ -297,7 +299,7 @@ async def test_summary_summary_counts_mine_and_participant_order(sm: SM) -> None
     await _answer(sm, q1, p2, T0 + 1 * SEC)
     await _answer(sm, q2, p2, T0 + 5 * SEC)
     await _answer(sm, q2, p1, T0 + 2 * SEC)
-    await _answer(sm, q1, None, T0)  # 게스트: 세지만 참여자는 아니다
+    await _answer(sm, q1, await _user(sm, "셋"), T0)
     async with sm() as s:
         result = await answering.read_summary(s, season, p1, T0)
     assert result.summary is not None
@@ -307,6 +309,7 @@ async def test_summary_summary_counts_mine_and_participant_order(sm: SM) -> None
         (q3, 0, False),
     ]
     assert [(p.nickname, p.is_me) for p in result.summary.participants] == [
+        ("셋", False),
         ("둘", False),
         ("하나", True),
     ]
@@ -444,7 +447,9 @@ async def test_create_answer_sees_the_season_limit_and_my_earlier_answer(sm: SM)
     owner = await _user(sm, "주인")
     me = await _user(sm, "나")
     season, (q1, q2) = await _season(sm, owner, "before_reveal", "before_reveal")
+    others = [uuid.uuid4() for _ in range(answering.SEASON_ANSWER_LIMIT - 1)]
     async with sm.begin() as s:
+        await s.execute(insert(User), [{"id": u} for u in others])
         await s.execute(
             insert(Answer),
             [
@@ -452,11 +457,11 @@ async def test_create_answer_sees_the_season_limit_and_my_earlier_answer(sm: SM)
                     "id": uuid.uuid4(),
                     "question_id": q2,
                     "author_nickname": "n",
-                    "guest_token": f"g{i}",
+                    "user_id": u,
                     "body": "b",
                     "created_at": T0,
                 }
-                for i in range(answering.SEASON_ANSWER_LIMIT - 1)
+                for u in others
             ],
         )
     async with sm.begin() as s:
