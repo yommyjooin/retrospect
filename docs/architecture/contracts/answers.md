@@ -12,7 +12,7 @@
 ## 범위
 
 - 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한.
-- 다루지 않는 것: 게스트 답(이 계약의 엔드포인트는 `Answer.guest_token`을 쓰지 않는다), 계정 연결(`claim_guest`), 답장, 시즌 주인의 답 관리, IP별 제한.
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한.
 
 ## 실행 환경
 
@@ -33,7 +33,7 @@
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `(question_id, user_id)`에 UNIQUE(`user_id IS NOT NULL`인 행만, 부분 인덱스). 한 계정은 질문 하나에 답 하나.
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
-- 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `guest_token`이 `NULL`, `author_nickname`이 그 계정의 지금 `nickname`이다.
+- 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `author_nickname`이 그 계정의 지금 `nickname`이다.
 - 같은 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같게 유지한다(닉네임을 바꾸면 같은 트랜잭션에서 모두 바꾼다). 이 계약 밖에서 넣은 행은 정하지 않는다.
 - 동시성: 같은 계정의 답 작성(`POST /invites/{code}/answers`)과 닉네임 바꾸기(`PUT /me/nickname`)가 동시에 일어나도, 모두 끝난 뒤 그 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같다. 두 요청의 응답은 각자의 규칙대로(`201`/`409`, `200`/`409`)이고 `503`이 아니다.
 

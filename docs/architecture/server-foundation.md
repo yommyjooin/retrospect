@@ -101,7 +101,7 @@
   - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`
   - `Season`: `id`, `owner_user_id` (FK User, `NULL` 허용 = 주인 없는 시즌, ON DELETE SET NULL — `contracts/accounts-delete.md`), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `invite_code` (NOT NULL, UNIQUE, 정규형만 CHECK, 생략하면 ORM이 채움 — `docs/architecture/contracts/seasons.md` "데이터"), `created_at`
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE), `answer_phase` (`before_reveal` | `after_reveal`, 기본값 `before_reveal`, CHECK — `contracts/answers.md`)
-  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, nullable), `guest_token: str | None`, `body` (NOT NULL, 1–2000자), `created_at`. CHECK: `user_id`와 `guest_token` 중 최소 하나는 있다. `guest_token`은 NULL이거나 1자 이상이다(빈 문자열 금지, CHECK 제약). 빈 문자열은 식별자로 보지 않는다. `(question_id, user_id)`는 `user_id`가 있는 행에서 UNIQUE(`contracts/answers.md`). 2026-11-18부터 API는 게스트 답을 만들지 않는다(`guest_token`, `claim_guest`는 정리 예정, 로드맵 4).
+  - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, **NOT NULL**, #70), `body` (NOT NULL, 1–2000자), `created_at`. `(question_id, user_id)`는 UNIQUE 제약 `uq_answers_question_id_user_id`(부분 인덱스가 아닌 제약, #70). 게스트 답(`guest_token`)은 #70에서 열째 지웠다(2026-11-18 대표 결정: 답 작성은 로그인 필수).
 - `id`와 `created_at`은 생략하면 자동으로 채워진다 (UUID, 현재 시각 timezone-aware). `object_type`/`visibility` 기본값은 ORM 기본값과 DB `server_default` 둘 다 둔다.
 - 길이 규칙(닉네임 1–20자, 본문 1–2000자, 빈 문자열 금지)은 `CHECK (char_length(...) BETWEEN ...)` 제약으로 둔다. varchar 길이 제한(`String(20)`)으로 구현하지 않는다.
 - DB 제약 위반(UNIQUE, FK, NOT NULL, CHECK)은 모두 `sqlalchemy.exc.IntegrityError`로 드러난다.
@@ -111,12 +111,13 @@
 - `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
 - 목록 조회 함수(`list_answers`, `count_answers`, `Viewer`)는 #69에서 지웠다. 답 목록 규칙은 `contracts/answers.md` `GET /invites/{code}/answers`가 정한다.
 
+## 마이그레이션 0008 (#70)
+
+- 올리기: `answers`에 `user_id IS NULL`인 행이 하나라도 있으면 아무것도 바꾸지 않고 실패한다(오류 메시지에 행 수만, 내용 없음). 지우지 않는다.
+- 그다음 한 트랜잭션에서: CHECK `has_author_identity`·`guest_token_not_empty`, 인덱스 `ix_answers_guest_token`, 열 `guest_token`을 지운다. `user_id`를 NOT NULL로. 부분 UNIQUE 인덱스 `uq_answers_question_id_user_id`를 같은 이름의 UNIQUE 제약 `(question_id, user_id)`로 바꾸고, 접두가 겹치는 `ix_answers_question_id`를 지운다. 시즌 인덱스 `ix_seasons_owner_user_id`를 `ix_seasons_owner_user_id_created_at_id (owner_user_id, created_at DESC, id)`로 바꾼다.
+- 내리기: 위를 되돌린다. `guest_token` 열은 NULL로 다시 생긴다(올릴 때 값이 없었으므로 잃는 것 없음).
+- 결과 스키마에서 `alembic check`가 비어 있다(모델과 같다).
+
 ## `app.services.accounts`
 
-- `async def claim_guest(session: AsyncSession, guest_token: str, user_id: UUID) -> int`
-  - 해당 `guest_token`이고 `user_id`가 비어 있는 답을 전부 `user_id`로 옮긴다. 옮긴 개수를 반환.
-  - 한 트랜잭션. 커밋은 함수 안에서 하지 않고 호출자가 한다(호출자가 커밋한 뒤 다시 불러도 결과가 같아야 한다). 두 번 호출하면 두 번째는 `0`.
-  - 이미 다른 사용자에게 연결된 답은 건드리지 않는다.
-  - 호출 후 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
-  - 빈 문자열 `guest_token`이면 아무것도 옮기지 않고 `0`.
-  - 옮기면 `(question_id, user_id)` UNIQUE(`contracts/answers.md`)를 어기게 되는 경우(같은 토큰의 답 둘이 한 질문에 있음, 그 계정이 이미 그 질문에 답함) `sqlalchemy.exc.IntegrityError`를 올린다. 호출자가 롤백하면 아무 답도 옮겨지지 않은 상태로 남는다.
+- #70에서 지웠다(게스트 병합 `claim_guest`).
