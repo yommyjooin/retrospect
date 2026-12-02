@@ -62,6 +62,7 @@ from tests.acceptance.support_lists import (
     GUEST_TOKEN,
     AnswerWorld,
     build_world,
+    insert_answers,
     prepare_viewer,
 )
 
@@ -109,6 +110,26 @@ def test_the_tree_has_the_same_season_as_the_invite_endpoint(
     tree = aapi.tree_ok(tw.p1, tw.code)
     assert tree["season"] == aapi.invite(tw.code).json()["season"]
     assert tree["season"]["answer_count"] == 4
+
+
+@pytest.mark.parametrize("kind", ["owner", "participant"])
+def test_the_tree_season_carries_the_theme_like_the_invite_endpoint(
+    aapi: AnswerApi, kind: str
+) -> None:
+    # 계약: 트리의 `season`은 seasons 계약 `GET /invites/{code}`와 같은 값(`theme` 포함).
+    owner = aapi.person(f"테마주인{secrets.token_hex(3)}")
+    guest = aapi.person(f"테마손님{secrets.token_hex(3)}")
+    theme = f"올해의 나 {secrets.token_hex(3)}"
+    season = aapi.new_season(owner, ["올해 고마웠던 순간은?"], theme=theme)
+    code = season["invite_code"]
+    aapi.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
+    viewer = owner if kind == "owner" else guest
+    tree = aapi.tree_ok(viewer, code)
+    invite = aapi.invite(code)
+    assert invite.status_code == 200, invite.text
+    assert invite.json()["season"]["theme"] == theme
+    assert tree["season"]["theme"] == theme
+    assert tree["season"] == invite.json()["season"]
 
 
 @pytest.mark.parametrize(
@@ -381,6 +402,52 @@ def test_participants_with_the_same_earliest_created_at_are_ordered_by_answer_id
     tied = sorted(first_ids, key=lambda n: first_ids[n])
     s = summary_of(aapi, tw.owner, tw.code)
     assert names(s) == [tw.p2.nickname, tw.p1.nickname, *tied]
+
+
+def _uuid_with_prefix(prefix: str) -> str:
+    """id 문자열 순서를 정하기 위해 앞 8자리를 고른 UUID."""
+    return str(uuid.UUID(prefix + uuid.uuid4().hex[8:]))
+
+
+@pytest.mark.parametrize("insert_order", ["low-id-first", "low-id-last"])
+async def test_a_participants_earliest_answer_among_same_created_at_answers_is_the_lowest_id(
+    aapi: AnswerApi, tw: AnswerWorld, engine: Any, insert_order: str
+) -> None:
+    # 계약: 참여자 순서는 각자 "가장 이른 답"의 (`created_at`, `id` 문자열) 오름차순.
+    # A의 답 셋이 모두 같은 `created_at`이면 A의 가장 이른 답은 id가 가장 작은 것(a_low)이다.
+    # B의 유일한 답도 같은 `created_at`이고 id가 a_low와 A의 나머지 답 사이에 온다.
+    # 그래서 A가 B보다 앞이다. A의 답을 id 없이 고르면(나머지 둘 중 하나) B가 앞이 된다.
+    a = aapi.person(f"에이{secrets.token_hex(3)}")
+    b = aapi.person(f"비{secrets.token_hex(3)}")
+    same = aapi.clock() + timedelta(seconds=1)
+    a_low = _uuid_with_prefix("10000000")
+    b_id = _uuid_with_prefix("80000000")
+    a_high = [_uuid_with_prefix("c0000000"), _uuid_with_prefix("f0000000")]
+    a_rows = [
+        {"id": i, "question_id": q, "user_id": a.user_id, "author_nickname": a.nickname}
+        for i, q in zip([a_low, *a_high], [tw.q_before, tw.q_before_2, tw.q_after], strict=True)
+    ]
+    if insert_order == "low-id-last":
+        a_rows.reverse()
+    b_row = {
+        "id": b_id,
+        "question_id": tw.q_before,
+        "user_id": b.user_id,
+        "author_nickname": b.nickname,
+    }
+    rows = [{**r, "created_at": same} for r in [*a_rows, b_row]]
+    await insert_answers(engine, rows)
+    assert a_low < b_id < min(a_high)
+    aapi.clock.advance(timedelta(seconds=5))
+    s = summary_of(aapi, tw.owner, tw.code)
+    assert s["participants"] == [
+        {"nickname": tw.p2.nickname, "is_me": False},
+        {"nickname": tw.p1.nickname, "is_me": False},
+        {"nickname": a.nickname, "is_me": False},
+        {"nickname": b.nickname, "is_me": False},
+    ]
+    s_b = summary_of(aapi, b, tw.code)
+    assert names(s_b) == [tw.p2.nickname, tw.p1.nickname, a.nickname, b.nickname]
 
 
 def test_the_owner_without_answers_is_not_a_participant_but_gets_a_summary(

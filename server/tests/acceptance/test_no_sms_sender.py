@@ -368,7 +368,15 @@ def test_without_a_sender_seasons_invites_nickname_tree_and_answers_work(
     assert bare.get_nickname(guest.token).json() == {"nickname": "손님"}
     item = bare.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
     tree = bare.tree_ok(guest, code)
-    assert [a["id"] for a in tree["answers"]] == [item["id"]]
+    assert tree["summary"] == {
+        "questions": [
+            {"question_id": season["questions"][0]["id"], "answer_count": 1, "has_mine": True}
+        ],
+        "participants": [{"nickname": "손님", "is_me": True}],
+    }
+    listed = bare.answers_ok(guest, code)
+    assert [a["id"] for a in listed["answers"]] == [item["id"]]
+    assert listed["next_cursor"] is None
     r = bare.patch_answer(guest.token, item["id"], {"body": "더 따뜻한 저녁"})
     assert r.status_code == 200, r.text
     r = bare.delete_answer(guest.token, item["id"])
