@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-02 — #69 구현 (backend-dev)
+
+- **한 일**: 계약 9a9511f·19bcb0a 구현, 인수 테스트(c7811e1, 5ede6ec, 8060461) 수정 없이 통과(pytest 3579). `GET /invites/{code}/tree` → `/summary`(옛 경로 404), `answering.read_tree` → `read_summary`. `answers.list_answers`·`count_answers`·`Viewer`, `answering.is_participant` 삭제, 쓰던 단위 테스트 정리. overview, server README 갱신.
+- **결정과 이유**: `read_summary` 결과 클래스는 `_SummaryResult`(공개 이름 아님, 계약은 "그 결과의 `summary` 필드"만 정함). API는 `work` 안에서 응답 dict를 만들어 클래스 이름을 부르지 않는다(`_summary_body(result: Any)`). DB·SQL 변경 없음.
+- **남은 일**: 부하 테스트(`server/loadtest/reveal_burst.py`, `docs/ops/loadtest.md`)를 요약 + 답 목록 끝까지로 바꾸기. 이 브랜치에 없다(origin/main dc77492 #54에만 있음). `docs/domain/glossary.md`의 `Viewer` 행 정리(범위 밖).
+- **막힌 것**: 위 부하 테스트 — main을 이 브랜치에 합칠지 PM 결정 필요.
+- **다음 시작점**: `server/app/services/answering.py` `read_summary`, `server/app/api/answers.py` `summary`.
+
+---
+
 ## 2026-12-02 — #44 QA 통과, PR (PM)
 
 - **한 일**: `/feature` 전 과정. 요구사항 `requirements/list-pagination.md`(대표 확정) → 계약 4c94ce2, 명확화 e8263c9, 공개 이름 88293d6 → 인수 테스트(test-designer, ef42d83, aae4190, eda5f2b) → 설계 메모 → 구현(backend-dev, 1732967, a06004b) → main(#47·#45) merge 1d50681 → 테스트 보강 104d96b(#47 테스트를 새 트리 모양으로, mutmut 비동등 생존 2개 막기) → QA 통과(pytest 3621, 경쟁 3회, 수동 뮤턴트 8/8, mutmut 생존은 모두 동등).
