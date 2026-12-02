@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-02 — #44 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 요구사항 `requirements/list-pagination.md`(대표 확정) → 계약 4c94ce2, 명확화 e8263c9, 공개 이름 88293d6 → 인수 테스트(test-designer, ef42d83, aae4190, eda5f2b) → 설계 메모 → 구현(backend-dev, 1732967, a06004b) → main(#47·#45) merge 1d50681 → 테스트 보강 104d96b(#47 테스트를 새 트리 모양으로, mutmut 비동등 생존 2개 막기) → QA 통과(pytest 3621, 경쟁 3회, 수동 뮤턴트 8/8, mutmut 생존은 모두 동등).
+- **결정과 이유**
+  - 대표: 내 시즌 목록 기본 20·최대 50. 트리는 본문 없는 요약, 답은 `GET /invites/{code}/answers`(기본 50·최대 100, 질문으로 거르기).
+  - PM: 커서는 서명하지 않는다(위치만 담아 고쳐도 남의 항목이 안 나옴, 비밀 키를 늘리지 않음). 두 목록이 같은 커서 형식. 마이그레이션 0008(복합 인덱스) 없음 — 시즌·답 상한이 작아 기존 인덱스로 충분.
+- **중단 기록**: 환경 재시작으로 구현 중(mutmut)·QA 중 두 번 에이전트가 끊겼다. 결과 파일(/tmp)로 이어서 마무리. 긴 명령은 Bash `run_in_background`로.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨 필요). 운영 규모가 커지면 `seasons(owner_user_id, created_at DESC, id)` 인덱스. 선택: `limit+1` LIMIT 확인 테스트, 1000명 참여자 테스트. 정리 후보: `answers.list_answers`·`count_answers`, `answering.is_participant`, `seasons.view_of`·`newest_first`. `/tree` 이름 바꾸기는 따로.
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 다음 항목.
+
 ## 2026-11-19 — #44 목록 페이지 나누기·트리 요약 구현 (backend-dev, 브랜치 `feat/44-list-pagination`)
 
 - **한 일**: 계약(4c94ce2, e8263c9, 88293d6) 구현, 인수 테스트(ef42d83, aae4190, eda5f2b) 수정 없이 통과(pytest 2987). `GET /seasons` keyset 페이지, `GET /invites/{code}/tree` 요약, `GET /invites/{code}/answers` 새 답 목록, `POST /invites/{code}/answers` 검사 SELECT 하나로. `server/app/api/common.py` `read_page`·`encode_cursor`. 단위 테스트 `server/tests/unit/test_paging_internals.py`. overview "목록 페이지 나누기 (#44)".

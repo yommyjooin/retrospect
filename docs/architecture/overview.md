@@ -19,7 +19,7 @@
     - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록(keyset 페이지)·상세, 초대 코드로 열기
     - `app/api/answers.py` — `/me/nickname`, `/invites/{code}/tree`, `/invites/{code}/answers`, `/answers/{answer_id}` 라우터. 오류 코드 → 상태 코드, `AnswerItem` 응답 모양
     - `app/services/nicknames.py` — 닉네임 규칙(RFC 8266 Nickname 프로필: NFKC, `Zs`를 띄어쓰기 한 칸으로, 앞뒤 공백 제거, 금지 글자, 보이는 글자 1개 이상, 1~20자), 비교 키 `nickname_key_of`, 겹침 확인과 바꾸기(그 계정 답의 `author_nickname`도 함께). 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(앱 코드를 import하지 않음)
-    - `app/services/answering.py` — 답 작성(검사 4~10단계, 시즌 잠금, 1000개 제한), 내 답 찾기·수정·삭제(공개 뒤 잠김), 트리 조회(참여자·시즌 주인 판단, 볼 수 없는 계정은 답 행을 읽지 않음)
+    - `app/services/answering.py` — 답 작성(검사 4~10단계, 시즌 잠금, 1000개 제한), 내 답 찾기·수정·삭제(공개 뒤 잠김), 트리 요약·답 목록(참여자·시즌 주인 판단, 볼 수 없는 계정은 참여자·답 행을 읽지 않음, 요약은 본문을 읽지 않음)
     - `app/api/account_delete.py` — `/me/delete/preview`, `/me/delete/otp`, `/me/delete` 라우터. 삭제 검사 순서(본문 → `code` 형식 → 잠금 → 인증번호), 삭제용 문자 본문(“계정 삭제”), 커밋 뒤 문자 발송
     - `app/services/account_delete.py` — 미리 보기(내 답 개수, 지울 시즌·남길 시즌), 계정 번호를 풀어 삭제용 인증번호 발급, 삭제 1–6을 한 트랜잭션에서(잠금 순서: 계정 행 → 번호 → 내 시즌들의 답 잠금 키 오름차순 → 행)
     - `app/invite_codes.py` — 초대 코드 생성(`secrets`)·정규화·보여주는 형
