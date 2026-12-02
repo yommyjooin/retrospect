@@ -46,6 +46,7 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 - 코딩 전에 반 페이지 설계 메모를 받는다: 바뀌는 테이블·열·제약·인덱스, 트랜잭션과 잠금 범위, 주요 쿼리와 쿼리 수, 새 공개 이름(있으면), 마이그레이션 단계.
 - PM이 계약과 `docs/engineering/backend.md`에 대조해 확인한다. 계약에 없는 공개 이름이 있으면 계약에 올리고 test-designer에게 테스트를 맡긴 뒤 구현을 시작한다.
 - 메모는 PR 본문 "설계" 칸에 붙인다.
+- **DB가 바뀌면 db-reviewer가 메모를 먼저 본다**: `migrations/`, `app/db/models.py`, 서비스의 SQL(새 쿼리, WHERE·JOIN·ORDER BY·잠금 변경)이 바뀌는 메모는 db-reviewer에게 보낸다(브리핑: 메모 경로, 계약, 쓸 로컬 DB 이름). "승인"을 받은 뒤 구현을 시작한다. "고칠 것"이면 backend-dev가 메모를 고친다. 인덱스·제약·마이그레이션 방식은 db-reviewer 권고를 따르고, 따르지 않으면 이유를 PR "설계" 칸에 적는다.
 
 ### 3b. 구현
 
@@ -56,6 +57,12 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 - 인수 테스트 수정 금지, 테스트 환경 감지·하드코딩 금지
 - 완료 기준: ruff, format, mypy, 마이그레이션 왕복, `alembic check`, pytest 전체, acceptance diff 비어 있음. 새 모듈이 생겼거나 `[tool.mutmut]` 설정을 바꿨으면 레포 설정 그대로 mutmut 실행이 통과
 - 문서 갱신(`overview.md` 등)과 `progress.md` 핸드오프
+
+### 3c. DB 검토 (db-reviewer, DB가 바뀐 경우만)
+
+- 구현이 끝나면 QA 전에 db-reviewer가 현실적인 데이터(`server/loadtest/seed.py` 또는 브리핑이 정한 규모)에서 새·바뀐 쿼리의 `EXPLAIN (ANALYZE, BUFFERS)`, 마이그레이션 잠금 수준·되돌리기를 본다.
+- "고칠 것"이면 backend-dev에게 고칠 것만 브리핑 → 다시 3c. 결과는 PR 본문 "설계" 칸에 붙인다.
+- DB가 바뀌지 않은 작업은 건너뛰고 보고에 "DB 변경 없음"을 적는다.
 
 ## 4. 검수 (qa-reviewer)
 

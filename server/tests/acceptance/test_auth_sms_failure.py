@@ -30,6 +30,7 @@ from tests.acceptance.support import (
     new_phone,
     phone_leak_forms,
 )
+from tests.acceptance.support_log_leaks import assert_no_int_codes
 from tests.acceptance.test_auth_leaks import capture_every_logger, record_text
 
 SEC = timedelta(seconds=1)
@@ -191,3 +192,5 @@ def test_a_failed_send_leaks_no_number_code_text_or_exception_message(
     for secret, kind in forbidden.items():
         assert secret not in exposed_responses, f"{kind}가 응답에 나옴"
         assert secret not in logs, f"{kind}가 로그/출력에 나옴"
+    # 정수로 남긴 인증번호(앞자리 0이 사라진 `12345`)는 문자열 검색에 걸리지 않는다(#55).
+    assert_no_int_codes([*caplog.records, *spy.records], [extract_code(t) for _, t in flaky.sent])

@@ -342,8 +342,18 @@ def _tally_rows(
 ) -> Select[uuid.UUID, uuid.UUID, int, str, str, int]:
     """시즌들의 질문과 질문별 답 수. 답 본문 열은 읽지 않는다.
 
-    시즌의 답 수 = 그 시즌 질문들의 답 수 합(`count_answers`와 같은 셈: 답 → 질문 → 시즌).
+    시즌의 답 수 = 그 시즌 질문들의 답 수 합(답 → 질문 → 시즌).
+    답 수는 질문마다 상관 스칼라 서브쿼리로 센다. `LEFT JOIN ... GROUP BY`로 쓰면 시즌이 많을 때
+    플래너가 answers 전체 Seq Scan + Hash Join을 고른다. 스칼라 서브쿼리는 조인으로 풀리지 않아
+    늘 질문마다 `ix_answers_question_id`로 그 질문의 답만 읽는다.
     """
+    n = (
+        select(func.count())
+        .select_from(Answer)
+        .where(Answer.question_id == Question.id)
+        .correlate(Question)
+        .scalar_subquery()
+    )
     return (
         select(
             Question.season_id,
@@ -351,11 +361,9 @@ def _tally_rows(
             Question.position,
             Question.text,
             Question.answer_phase,
-            func.count(Answer.id).label("n"),
+            n.label("n"),
         )
-        .outerjoin(Answer, Answer.question_id == Question.id)
         .where(Question.season_id.in_(season_ids))
-        .group_by(Question.id)
         .order_by(Question.season_id, Question.position)
     )
 
