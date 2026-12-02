@@ -191,6 +191,6 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 - 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answers.py`). 시즌·초대 코드 조회는 답 개수만 센다 (`app/services/seasons.py`). 트리는 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
-- 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 예외: 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호 잠금을 먼저 잡고, 세션을 넣을 때 FK 검사로 계정 행에 `KEY SHARE`가 걸린다. 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 오면 교착으로 한쪽이 `503`이 될 수 있다(데이터는 그대로, 다시 시도하면 된다). 후속 이슈 #39.
+- 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/services/auth.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
 - 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.
