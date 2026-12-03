@@ -374,17 +374,17 @@ input,textarea{font-family:inherit}
 .qrow .btn{width:auto;height:48px;padding:0 14px;font-size:15px;flex:none}
 
 /* 지난 시즌 · 단체 사진 */
-.htitle.sm.pastt{font-size:19px;white-space:normal;line-height:1.25}
-.ymain.past .yard{flex:none;height:440px}
 .pcard{margin:4px var(--pad) 0;padding:10px 10px 12px;flex:none;transform:rotate(-1deg)}
 .pframe{position:relative;height:228px;overflow:hidden;border:2px solid var(--ink);border-radius:6px;background:#0C1230}
 .pframe canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
 .pdate{position:absolute;right:8px;bottom:6px;font:13px/1 var(--f-pixel);color:#FF9A3C;letter-spacing:.06em}
-.pcard figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:10px 4px 0}
-.pcap{font:700 15px/1.4 var(--f-body)}
-.pn{font-size:13px;color:var(--meta);flex:none}
+/* 사진 아래 캡션 (12-03 대표): 날짜 한 줄 + 이름 줄(나 맨 앞, 나머지 가나다순, 13px, 줄바꿈 허용). 인원수 없음.
+   이름 하나와 뒤의 " ·"를 한 덩어리(nowrap)로 묶어 이름 중간이나 "·" 앞에서 줄이 바뀌지 않게 한다 */
+.pcard figcaption{padding:10px 4px 0}
+.pcap{display:block;font:700 15px/1.4 var(--f-body)}
+.pnames{margin-top:4px;font-size:13px;line-height:1.6;color:var(--sub)}
+.pnames .pnm{white-space:nowrap}
 .psave{flex:none;padding:16px var(--pad) 4px}
-.plab{flex:none;padding:14px var(--pad) 8px}
 
 /* ===== 새 구조 (11-21): 트리를 누르면. 머리 탭·버튼 줄·"+ 답 걸기" 없음 =====
    장면이 상태 표시줄 아래부터 하단 내비 위까지 채운다. 머리(← · 시즌 이름)는 장면 위에 얹는다(배경 띠 없이 글자 그림자) */
@@ -432,38 +432,19 @@ input,textarea{font-family:inherit}
 .rseg button[aria-selected="true"]{background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
 .rseg button:focus{outline:none}.rseg button:focus-visible{outline:3px dashed var(--link);outline-offset:1px}
 .rpan .lead{margin:6px 0 2px}
-/* 구역 머리글 후보 (12-02 대표가 고름, 컨트롤 [머리글 1|2|3|4]). 문구는 그대로, 모양만 다르다. 글자 13px 이상, 대비 AA
-   1 = 색 칩(.grpl + .seg-chip) / 2 = 굵은 작은 글자 + 얇은 가로선 / 3 = 픽셀 아이콘 + 글자 / 4 = 묶음 전체를 옅은 색 카드로 */
-.grpl.zh2{display:flex;align-items:center;gap:10px;padding:18px 0 6px;font:700 13px/1.4 var(--f-body);color:var(--sub);letter-spacing:.04em}
-.grpl.zh2::after{content:"";flex:1;height:1px;background:#B9B3A4}
+/* 시트 구역 머리글 (12-03 대표: 3번 확정): 18px 픽셀 아이콘(먹색) + 글자 14px 굵게, 색 없음. 먹 / 종이 약 18:1 */
 .grpl.zh3{display:flex;align-items:center;gap:6px;padding:16px 0 4px;font:700 14px/1.4 var(--f-body);color:var(--ink)}
 .grpl.zh3 svg{flex:none}
-.zcard{margin:12px 0 0;padding:0 12px 2px;border:1.5px solid var(--hair);border-radius:12px}
-.zc-past{background:#FFF5D6}.zc-now{background:#E6F4E8}.zc-next{background:#E5EFFA}
-.zlab{display:block;padding:10px 0 0;font:700 13px/1.4 var(--f-body);color:var(--ink)}
-.zcard .qpick{border-bottom-color:rgba(20,20,20,.14)}
-.zcard .qpick:last-child{border-bottom:0}
-.zcard .qhd{border-bottom-color:rgba(20,20,20,.2)}
-/* 지난 시즌 B: 단체 사진이 맨 위 꽉(상태 표시줄 뒤 밤하늘과 이어짐), 머리는 사진 위에 */
-.pbigw{position:relative;flex:none}
-.pbig{position:relative;overflow:hidden;background-color:#0C1230;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:21px 9px,44px 24px}
-.pbig canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
-.pbig .pdate{right:12px;bottom:8px}
-.pband{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 12px 12px;background:#ECEEFB;color:var(--ink);border-bottom:2px solid var(--ink)}
-.pband .pcap{font:700 14px/1.4 var(--f-body)}
-.pmini{flex:none;min-height:48px;padding:0 16px;border:2px solid var(--ink);border-radius:24px;background:var(--paper);color:var(--ink);font:700 14px/1 var(--f-body);box-shadow:0 2px 0 var(--ink)}
-.pmini:active{transform:translateY(2px);box-shadow:none}
-.pmini:focus{outline:none}.pmini:focus-visible{outline:3px dashed var(--link);outline-offset:2px}
-.ymain.pb .yhead .htitle{font-size:19px}
-/* 지난 시즌 C: 장면 오른쪽 위 "단체 사진" (누르는 자리 48px, 보이는 칩은 작게) */
+/* 지난 시즌 (12-03 대표: C 확정): 장면 오른쪽 위 "단체 사진" (누르는 자리 48px, 보이는 칩은 작게) */
 .phbtn{position:absolute;right:8px;top:51px;z-index:7;min-width:48px;min-height:48px;padding:0 4px;border:0;background:none;display:grid;place-items:center;border-radius:20px}
 .phbtn span{display:block;padding:6px 12px 5px;border:1.5px solid #141414;border-radius:999px;background:#FFFFFF;color:#141414;font:700 14px/1.3 var(--f-body);box-shadow:0 2px 0 #141414}
 .phbtn:active span{transform:translateY(2px);box-shadow:none}
 .phbtn:focus{outline:none}.phbtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-2px}
-/* 단체 사진 시트 (지난 시즌 C): 내용 높이만큼 */
+/* 단체 사진 시트 (지난 시즌 C): 내용 높이만큼, 화면 위 56px은 남긴다. 사진 카드(+ 캡션)는 시트 안에서 스크롤, "사진으로 저장"은 아래 고정 */
 .sheet.fit{top:auto;max-height:calc(100% - 56px)}
+.sheet.fit .sh-scroll{flex:0 1 auto;min-height:0;padding-bottom:10px}
 .sheet .pcard{margin:4px 0 0}
-.sheet .psave{padding:18px 0 0}
+.sheet .psave{flex:none;padding:12px 0 0}
 /* 공개일 연출 → 마당: 미끄러지지 않고 사라진다(그림이 튀지 않게) */
 .scr.fade{transition:opacity .35s ease-out}
 .scr.off-f{opacity:0}
@@ -493,8 +474,6 @@ input,textarea{font-family:inherit}
  <div class="cgrp"><span id="lb-v">안</span><div class="seg2" role="group" aria-labelledby="lb-v"><button type="button" data-c="variant" data-v="1" aria-pressed="true">1안 얼굴 장식</button><button type="button" data-c="variant" data-v="3" aria-pressed="false">3안 눈 위 사람</button></div></div>
  <div class="cgrp"><span id="lb-c">사람</span><div class="seg2" role="group" aria-labelledby="lb-c"><button type="button" data-c="count" data-v="10" aria-pressed="true">10명</button><button type="button" data-c="count" data-v="30" aria-pressed="false">30명</button></div></div>
  <div class="cgrp"><span id="lb-m">털실의 답</span><div class="seg2" role="group" aria-labelledby="lb-m"><button type="button" data-c="mine" data-v="has" aria-pressed="true">있음</button><button type="button" data-c="mine" data-v="none" aria-pressed="false">하나도 없음</button></div></div>
- <div class="cgrp"><span id="lb-h">구역 머리글</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hdr" data-v="1" aria-pressed="true">머리글 1</button><button type="button" data-c="hdr" data-v="2" aria-pressed="false">2</button><button type="button" data-c="hdr" data-v="3" aria-pressed="false">3</button><button type="button" data-c="hdr" data-v="4" aria-pressed="false">4</button></div></div>
- <div class="cgrp"><span id="lb-s">지난 시즌</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="pastv" data-v="A" aria-pressed="true">지난 시즌 A</button><button type="button" data-c="pastv" data-v="B" aria-pressed="false">B</button><button type="button" data-c="pastv" data-v="C" aria-pressed="false">C</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="fir" aria-pressed="true">초록</button><button type="button" data-c="theme" data-v="night" aria-pressed="false">남색</button></div></div>
  <div class="cgrp"><span id="lb-r">공개일 연출</span><div class="seg2" role="group" aria-labelledby="lb-r"><button type="button" data-c="rv" data-v="A" aria-pressed="true">연출 A 불 켜기</button><button type="button" data-c="rv" data-v="B" aria-pressed="false">연출 B 함께 풀기</button></div></div>
  <div class="cgrp"><span id="lb-k">연출 A</span><div class="seg2" role="group" aria-labelledby="lb-k"><button type="button" data-c="tap" data-v="on" aria-pressed="true">탭 있음</button><button type="button" data-c="tap" data-v="off" aria-pressed="false">탭 없음</button></div></div>
@@ -657,9 +636,8 @@ var EXTRA_ANS=(function(){var cnt=[0,0,0,0,0,0,0],out=[];
  EXTRA.forEach(function(n,i){add(n,i%7,i);if(i%2===0)add(n,(i+3)%7,i+1);});return out;})();
 var SEEDC=[["눈오리",1,"털실","다음엔 같이 가요. 컵라면은 제가 챙길게요"],["눈오리",0,"털실","나도 거기 가 봤어요! 의자 삐걱거리는 곳 맞죠"],["귤껍질",0,"몽글","거기 오후 자리 맡기 어렵던데, 비결 알려 주세요"],["털실",6,"솔방울","그 목도리 제가 하고 다닐게요"]];
 
-/* mine: "has" = 털실이 미리 건 답 5개가 있음, "none" = 하나도 안 건 사람(미리 넣은 털실 답을 뺀다).
-   hdr = 시트 구역 머리글 후보(1–4), pastv = 지난 시즌 화면 안(A·B·C) */
-var ST={variant:"1",count:10,theme:"fir",phase:"after",rv:"A",tap:"on",past:false,pastv:"A",hdr:"1",mine:"has",added:[],edits:{},comments:{}},MID=0;
+/* mine: "has" = 털실이 미리 건 답 5개가 있음, "none" = 하나도 안 건 사람(미리 넣은 털실 답을 뺀다) */
+var ST={variant:"1",count:10,theme:"fir",phase:"after",rv:"A",tap:"on",past:false,mine:"has",added:[],edits:{},comments:{}},MID=0;
 /* 첫 진입 안내를 이미 본 때(세션 동안만 기억, 브라우저 저장소는 쓰지 않는다). "처음부터"로 초기화 */
 var SEEN={before:false,after:false};
 function resetComments(){ST.comments={};SEEDC.forEach(function(s){CORE.forEach(function(a,i){if(a[0]===s[0]&&a[1]===s[1]){var id="c"+i;(ST.comments[id]=ST.comments[id]||[]).push({n:s[2],t:s[3]});}});});}
@@ -674,14 +652,9 @@ function qsOf(zk){var r=[];Q.forEach(function(q,i){if(q.z===zk)r.push(i);});retu
 function zoneOf(k){return ZONES.filter(function(z){return z.k===k;})[0];}
 function nextZone(k){var i=ZONES.indexOf(zoneOf(k));return ZONES[i+1]||null;}
 function chip(zk){var z=zoneOf(zk);return '<span class="seg-chip '+z.c+'">'+z.n+'</span>';}
-/* 시트 안 구역 머리글 (컨트롤 [머리글 1|2|3|4], 공개 전 질문 시트·공개 후 읽기 시트 공통). 4는 묶음 전체를 카드로 감싸서 zoneClose가 닫는다 */
+/* 시트 안 구역 머리글 (12-03 대표: 3번 확정). 공개 전 질문 시트·공개 후 읽기 시트 공통: 픽셀 아이콘(aria-hidden) + 글자, 색 없음 */
 var ZICO={past:"hourglass",now:"sun",next:"star"};
-function zoneOpen(zk){var z=zoneOf(zk),v=ST.hdr;
- if(v==="2")return '<h4 class="grpl zh2">'+z.n+'</h4>';
- if(v==="3")return '<h4 class="grpl zh3">'+ico(ZICO[zk],18)+'<span>'+z.n+'</span></h4>';
- if(v==="4")return '<div class="zcard zc-'+zk+'"><h4 class="zlab">'+z.n+'</h4>';
- return '<h4 class="grpl">'+chip(zk)+'</h4>';}
-function zoneClose(){return ST.hdr==="4"?'</div>':'';}
+function zoneHead(zk){var z=zoneOf(zk);return '<h4 class="grpl zh3">'+ico(ZICO[zk],18)+'<span>'+z.n+'</span></h4>';}
 /* 질문 안 순서: 내 답이 맨 위, 그다음 닉네임 가나다순 */
 function mineFirst(a,b){return (a===ME?0:1)-(b===ME?0:1)||byKo(a,b);}
 function ansQ(qi){var all=allAnswers();return all.filter(function(a){return a.q===qi;}).sort(function(a,b){return mineFirst(a.n,b.n)||(all.indexOf(a)-all.indexOf(b));});}
@@ -1034,10 +1007,9 @@ var LAYERS=[],YARD=null,RM=!!(window.matchMedia&&window.matchMedia("(prefers-red
 var lastW=0,lastH=0;
 function topLayer(){return LAYERS[LAYERS.length-1]||null;}
 function syncPaper(){var L=topLayer();phone.classList.toggle("paper",!!(L&&L.paper));
- /* edge-to-edge: 맨 위 화면이 마당(시트만 떠 있어도)이나 공개일 연출이면 상태 표시줄 뒤도 밤하늘. 지난 시즌은 머리 줄(테마 바탕)이 맨 위라 제외 */
+ /* edge-to-edge: 맨 위 화면이 마당(시트만 떠 있어도, 지난 시즌 포함)이나 공개일 연출이면 상태 표시줄 뒤도 밤하늘 */
  var S=null;for(var i=LAYERS.length-1;i>=0;i--)if(LAYERS[i].kind==="screen"){S=LAYERS[i];break;}
- /* 지난 시즌 B(사진이 맨 위)·C(장면이 맨 위)도 밤하늘. A는 머리 줄(테마 바탕)이 맨 위 */
- phone.classList.toggle("nighttop",S?!!S.rv:(!ST.past||ST.pastv!=="A"));}
+ phone.classList.toggle("nighttop",S?!!S.rv:true);}
 function syncInert(){var all=[yardEl];LAYERS.forEach(function(L){all=all.concat(L.els);});
  var on=topLayer()?topLayer().els:[yardEl];
  all.forEach(function(e){if(on.indexOf(e)>=0)e.removeAttribute("inert");else e.setAttribute("inert","");});}
@@ -1067,34 +1039,19 @@ function hideToast(){clearTimeout(tt);toastEl.classList.remove("on");}
    트리를 누르면 공개 전 = 질문 시트(답하기), 공개 후 = 읽기 시트(질문별 | 사람별). intro면 첫 진입 안내 2.5초 */
 function renderYard(intro){
  var set=currentSet(),past=ST.past,before=!past&&ST.phase==="before";
- var h,pv=past?ST.pastv:null,PASTCAP="2026년 12월 25일 공개";
+ var h,PASTCAP="2026년 12월 25일 공개";
  hideIntro();hideToast();
- var PHOTOLBL="단체 사진. 2026년 12월 25일, 불 켜진 트리 앞 눈길에 함께한 사람들이 서 있어요";
- if(pv==="B"){
-  /* 지난 시즌 B: 단체 사진이 화면 맨 위 꽉(상태 표시줄 뒤 밤하늘과 이어짐). ←·시즌 이름은 사진 위, 사진 아래 띠에 "사진으로 저장".
-     스크롤하면 불 켜진 트리 마당(읽기) */
-  h='<div class="ymain past pb"><div class="pbigw"><div class="yhead"><button class="ibtn" type="button" data-act="pastback" aria-label="지금 시즌으로 돌아가기">'+ico("back")+'</button><h1 class="htitle sm">'+TITLE+' · 2026</h1></div>'
-   +'<figure class="pbig" role="img" aria-label="'+PHOTOLBL+'"><canvas aria-hidden="true"></canvas><span class="pdate" aria-hidden="true">2026.12.25</span></figure>'
-   +'<div class="pband"><span class="pcap">2026년 12월 25일 · 함께한 사람들 '+set.length+'명</span><button class="pmini" type="button" data-act="savephoto">사진으로 저장</button></div></div>'
-   +'<span class="label plab">트리에서 다시 읽기</span><div class="yard"></div>';
- }else if(pv==="C"){
-  /* 지난 시즌 C: 공개 후 마당과 같은 장면(불 켜진 트리, 화면 꽉). 칩 "2026년 12월 25일 공개", 오른쪽 위 "단체 사진" → 사진 시트 */
+ if(past){
+  /* 지난 시즌 (12-03 대표: C 확정): 공개 후 마당과 같은 장면(불 켜진 트리, 화면 꽉). 칩 "2026년 12월 25일 공개", 오른쪽 위 "단체 사진" → 사진 시트 */
   h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="pastback" aria-label="지금 시즌으로 돌아가기">'+ico("back")+'</button><h1 class="htitle sm">'+TITLE+'</h1></div>'
    +'<button class="phbtn" type="button" data-act="photo" aria-label="단체 사진 보기"><span aria-hidden="true">단체 사진</span></button>'
    +'<div class="yard full"></div>';
- }else if(past){
-  /* 지난 시즌 A: 답 걸기·게시판 없이, 맨 위 단체 사진 → 그 아래 같은 마당(읽기) */
-  h='<div class="top"><button class="ibtn" type="button" data-act="pastback" aria-label="지금 시즌으로 돌아가기">'+ico("back")+'</button><h1 class="htitle sm pastt">'+TITLE+' · 2026</h1></div>'
-   +'<div class="ymain past"><figure class="card pcard" role="img" aria-label="단체 사진. 2026년 12월 25일, 불 켜진 트리 앞 눈길에 함께한 사람들이 서 있어요"><div class="pframe"><canvas aria-hidden="true"></canvas><span class="pdate" aria-hidden="true">2026.12.25</span></div>'
-   +'<figcaption><span class="pcap">2026년 12월 25일 · 함께한 사람들</span><span class="pn">'+set.length+'명</span></figcaption></figure>'
-   +'<div class="psave"><button class="btn paper" type="button" data-act="savephoto">사진으로 저장</button></div>'
-   +'<span class="label plab">트리에서 다시 읽기</span><div class="yard"></div>';
  }else{
   /* 머리: ← 와 시즌 이름만, 장면 위에 얹는다(배경 띠 없이 글자 그림자) */
   h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button><h1 class="htitle sm">'+TITLE+'</h1></div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div>';
  }
- var many=set.length>15,useY1=ST.variant==="1"||pv==="C";
+ var many=set.length>15,useY1=ST.variant==="1"||past;
  var rd=past?'트리를 누르면 질문, 함께한 사람으로 모두의 답을 읽어요':'트리를 누르면 질문, 함께한 사람으로 모두의 답을 읽고, 질문마다 내 답도 걸 수 있어요';
  h+='<p class="sr" id="yhint">'+(before?'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요'
    :(useY1&&!many?rd+'. 얼굴 장식은 한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답을 넘겨 읽어요'
@@ -1104,11 +1061,9 @@ function renderYard(intro){
  yardEl.innerHTML=h;YARD=null;
  var box=yardEl.querySelector(".yard");
  if(before)YARD=Y0.draw(box,ST.count,set.length,openAskSheet);
- else if(useY1)YARD=Y1.draw(box,set,function(n){openFlip("p",n);},openReadSheet,(pv==="B"||pv==="C")?PASTCAP:null);
+ else if(useY1)YARD=Y1.draw(box,set,function(n){openFlip("p",n);},openReadSheet,past?PASTCAP:null);
  else YARD=Y3.draw(box,STAND,set.length-STAND.length,function(n){openFlip("p",n);},openPeople,openReadSheet);
  lastW=box.clientWidth;lastH=box.clientHeight;
- if(pv==="A")drawPhoto(yardEl.querySelector(".pframe"));
- else if(pv==="B")drawBigPhoto(yardEl.querySelector(".pbig"));
  syncPaper();
  if(intro&&!past)enterYard();
 }
@@ -1130,22 +1085,21 @@ function hideIntro(){clearTimeout(INTRO_T);INTRO_T=null;var b=yardEl.querySelect
  if(box)box.classList.remove("intro");}
 yardEl.addEventListener("pointerdown",function(){if(INTRO_T)hideIntro();},true);
 yardEl.addEventListener("keydown",function(){if(INTRO_T)hideIntro();},true);
-/* 단체 사진: 불 켜진 트리 앞 눈길에 함께한 사람들 (보기용, 누름 동작 없음, 이름 없음) */
+/* 단체 사진: 불 켜진 트리 앞 눈길에 함께한 사람들 (보기용, 누름 동작 없음, 사진 속 이름표 없음) */
 function drawPhoto(fr){var cv=fr.querySelector("canvas"),PS=3,w=fr.clientWidth||326;
  Y3.paint(cv,0,true,0,0,null);drawCrowd(cv.getContext("2d"),crowd(ST.count),null,null,false);
  cv.style.width=130*PS+"px";cv.style.height=96*PS+"px";cv.style.left=Math.round(w/2-65*PS)+"px";cv.style.top=(-20*PS)+"px";}
-/* 지난 시즌 B의 큰 단체 사진: 화면 폭을 다 덮는 정수 배율(390 폭 3배). 위 PTOP px는 별 하늘(머리 자리), 그 아래 캔버스 전체 */
-function drawBigPhoto(fig){var cv=fig.querySelector("canvas"),w=fig.clientWidth||390,PS=Math.max(3,Math.ceil(w/130)),PTOP=44;
- Y3.paint(cv,0,true,0,0,null);drawCrowd(cv.getContext("2d"),crowd(ST.count),null,null,false);
- fig.style.height=(PTOP+96*PS)+"px";
- cv.style.width=130*PS+"px";cv.style.height=96*PS+"px";cv.style.left=Math.round(w/2-65*PS)+"px";cv.style.top=PTOP+"px";}
-/* 지난 시즌 C: "단체 사진" → 사진 시트 + 사진으로 저장 */
-function openPhotoSheet(){var n=currentSet().length;
+/* 지난 시즌: "단체 사진" → 사진 시트 + 사진으로 저장.
+   캡션 (12-03 대표): "2026년 12월 25일" 한 줄 + 이름 줄(나 맨 앞, 나머지 가나다순, 인원수 없음). 사진 속 머리 위 이름표는 달지 않는다.
+   사진 카드는 시트 안에서 스크롤(이름이 많으면), "사진으로 저장"은 아래 고정. 저장되는 이미지에도 같은 캡션이 사진 아래에 들어간다 */
+function photoNamesHTML(){var ps=peopleOrder();
+ return '<p class="pnames"><span class="sr">함께한 사람: </span>'+ps.map(function(p,i){return '<span class="pnm">'+esc(p)+(i<ps.length-1?' ·':'')+'</span>';}).join(" ")+'</p>';}
+function openPhotoSheet(){
  var L=pushSheet('<div class="grip" aria-hidden="true"></div><div class="sh-top"><h3>단체 사진</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기">'+ico("close")+'</button></div>'
-  +'<figure class="card pcard" role="img" aria-label="단체 사진. 2026년 12월 25일, 불 켜진 트리 앞 눈길에 함께한 사람들이 서 있어요"><div class="pframe"><canvas aria-hidden="true"></canvas><span class="pdate" aria-hidden="true">2026.12.25</span></div>'
-  +'<figcaption><span class="pcap">2026년 12월 25일 · 함께한 사람들</span><span class="pn">'+n+'명</span></figcaption></figure>'
+  +'<div class="sh-scroll"><figure class="card pcard"><div class="pframe" role="img" aria-label="단체 사진. 불 켜진 트리 앞 눈길에 함께한 사람들이 서 있어요"><canvas aria-hidden="true"></canvas><span class="pdate" aria-hidden="true">2026.12.25</span></div>'
+  +'<figcaption><span class="pcap">2026년 12월 25일</span>'+photoNamesHTML()+'</figcaption></figure></div>'
   +'<div class="psave"><button class="btn primary" type="button" data-act="savephoto">사진으로 저장</button></div>',"단체 사진","fit");
- drawPhoto(L.els[1].querySelector(".pframe"));}
+ L.photo=true;drawPhoto(L.els[1].querySelector(".pframe"));}
 
 /* 구역 시트: 질문 순서대로, 질문 안은 닉네임 가나다순. 질문 4개 이상이면 맨 위만 펼친다 */
 function arowHTML(a){return '<button class="arow" type="button" data-act="arow" data-id="'+a.id+'"><span class="avatar">'+avStr(a.n)+'</span><span class="t"><span class="n">'+a.n+(a.n===ME?'<span class="own" aria-hidden="true">나</span>':'')+'</span><span class="x">'+esc(a.t)+'</span></span><span class="chev" aria-hidden="true">›</span></button>';}
@@ -1162,13 +1116,12 @@ function openReadSheet(){var canWrite=!ST.past;
  var h=sheetHead("질문별로 읽기","함께한 사람")
   +'<div class="sh-scroll rpan" id="rp-q" role="tabpanel" aria-labelledby="rt-q">';
  /* 안내 문구 없음 (12-02 대표): 펼침은 질문 줄의 ⌄가, 순서는 보면 안다 */
- ZONES.forEach(function(z){h+=zoneOpen(z.k);
+ ZONES.forEach(function(z){h+=zoneHead(z.k);
   qsOf(z.k).forEach(function(qi){var as=ansQ(qi);
    h+='<div class="qhd"><button class="qfold" type="button" data-act="qfold" aria-expanded="false" aria-controls="qa'+qi+'"><span class="t"><b>'+Q[qi].t+'</b></span><span class="chev" aria-hidden="true">'+ico("down",18)+'</span></button>'+(canWrite?writeBtnHTML(qi):'')+'</div>'
-    +'<div class="qa" id="qa'+qi+'" hidden>'+as.map(arowHTML).join("")+'</div>';});
-  h+=zoneClose();});
+    +'<div class="qa" id="qa'+qi+'" hidden>'+as.map(arowHTML).join("")+'</div>';});});
  h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden>'+prowsHTML("read")+'</div>';
- var L=pushSheet(h,"질문과 함께한 사람","tall");L.reopen=openReadSheet;}
+ pushSheet(h,"질문과 함께한 사람","tall");}
 function setReadSeg(b){var sh=b.closest(".sheet"),v=b.dataset.v;if(!sh)return;
  sh.querySelectorAll('[data-act="rseg"]').forEach(function(x){var on=x.dataset.v===v;x.setAttribute("aria-selected",String(on));x.tabIndex=on?0:-1;});
  sh.querySelector("#rp-q").hidden=v!=="q";sh.querySelector("#rp-p").hidden=v!=="p";
@@ -1190,12 +1143,11 @@ function openPeople(){var n=currentSet().length;
 function myAns(qi){var m=allAnswers().filter(function(a){return a.n===ME&&a.q===qi;});return m[m.length-1]||null;}
 function openAskSheet(){var h=sheetHead("질문에 답하기","함께한 사람")
   +'<div class="sh-scroll rpan" id="rp-q" role="tabpanel" aria-labelledby="rt-q"><p class="lead">하나만 걸어도 괜찮아요.</p>';
- ZONES.forEach(function(z){h+=zoneOpen(z.k);qsOf(z.k).forEach(function(qi){var m=myAns(qi);
-  h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+Q[qi].t+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});
-  h+=zoneClose();});
+ ZONES.forEach(function(z){h+=zoneHead(z.k);qsOf(z.k).forEach(function(qi){var m=myAns(qi);
+  h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+Q[qi].t+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
  /* 공개 전 함께한 사람: 닉네임만(답·개수 없음), 안내 문구 없음. 누르면 눈길 위에서 그 사람이 잠깐 반짝 */
  h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden>'+prowsHTML("spot")+'</div>';
- var L=pushSheet(h,"질문과 함께한 사람");L.reopen=openAskSheet;}
+ pushSheet(h,"질문과 함께한 사람");}
 /* 종이 글쓰기. ed가 있으면 내 답 고치기(같은 화면, 글이 채워져 있다) */
 function openEditor(qi,ed){pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(ed?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">걸기</button></div>'
   +'<div class="qline">'+chip(Q[qi].z)+'<span class="qt" id="edq">'+Q[qi].t+'</span></div>'
@@ -1515,7 +1467,7 @@ document.addEventListener("keydown",function(e){
 /* ===== 테스트 컨트롤 (폰 바깥) ===== */
 var NAMES={variant:{"1":"1안","3":"3안"},theme:{fir:"초록",night:"남색"},phase:{before:"공개 전",after:"공개 후"}};
 var tbar=document.getElementById("tbar"),ctl=document.getElementById("ctl");
-function updateTestbar(){tbar.textContent="테스트 설정 · "+NAMES.phase[ST.phase]+" · "+NAMES.variant[ST.variant]+" · "+ST.count+"명 · "+(ST.mine==="none"?"내 답 없음 · ":"")+NAMES.theme[ST.theme]+" · 머리글 "+ST.hdr+(ST.past?" · 지난 시즌 "+ST.pastv:"")+" · 연출 "+ST.rv+(ST.rv==="A"?(ST.tap==="on"?" 탭":" 탭 없음"):"");}
+function updateTestbar(){tbar.textContent="테스트 설정 · "+NAMES.phase[ST.phase]+" · "+NAMES.variant[ST.variant]+" · "+ST.count+"명 · "+(ST.mine==="none"?"내 답 없음 · ":"")+NAMES.theme[ST.theme]+(ST.past?" · 지난 시즌":"")+" · 연출 "+ST.rv+(ST.rv==="A"?(ST.tap==="on"?" 탭":" 탭 없음"):"");}
 function closeCtl(){document.body.classList.remove("ctl-open");try{tbar.focus({preventScroll:true});}catch(e){}}
 function pressCtl(c,v){ctl.querySelectorAll('[data-c="'+c+'"]').forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.v===String(v)));});}
 function setCtl(c,v){
@@ -1523,12 +1475,10 @@ function setCtl(c,v){
  else if(c==="phase"){ST.phase=v;ST.past=false;}
  else if(c==="rv")ST.rv=v;else if(c==="tap")ST.tap=v;
  else if(c==="mine")ST.mine=v;
- /* 지난 시즌 안을 고르면 바로 지난 시즌을 보여 준다 */
- else if(c==="pastv"){ST.pastv=v;ST.past=true;}
  else if(c==="theme"){ST.theme=v;phone.classList.remove("theme-fir","theme-night");phone.classList.add("theme-"+v);}
  pressCtl(c,v);
- /* 머리글은 마당을 다시 그리지 않는다. 질문 시트가 맨 위에 떠 있으면 같은 시트를 새 머리글로 다시 연다 */
- if(c==="hdr"){ST.hdr=v;var T=topLayer();if(T&&T.kind==="sheet"&&T.reopen){var re=T.reopen;closeTop(true);re();}}
+ /* 지난 시즌에서 [사람]을 바꾸면 지난 시즌 그대로 다시 그리고, 단체 사진 시트가 떠 있었으면 다시 연다(10명·30명 캡션 비교) */
+ if(c==="count"&&ST.past){var T=topLayer(),ph=!!(T&&T.photo);closeAll(true);renderYard(true);if(ph)openPhotoSheet();}
  else if(c!=="theme"&&c!=="rv"&&c!=="tap"){closeAll(true);renderYard(true);}
  updateTestbar();}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c;
