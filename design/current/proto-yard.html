@@ -222,10 +222,11 @@ input,textarea{font-family:inherit}
 .sh-scroll{flex:1;overflow-y:auto;margin:0 calc(-1*var(--pad));padding:0 var(--pad) 8px;-webkit-overflow-scrolling:touch}
 .qfold{display:flex;align-items:center;gap:10px;width:100%;min-height:64px;text-align:left;font:inherit;color:var(--ink);background:none;border:0;border-bottom:1px dashed #CFC8B6;padding:8px 4px 8px 0}
 .qfold .t{flex:1;min-width:0}
-.qfold b{display:block;font:700 16px/1.4 var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 접힌 질문 줄은 두 줄까지, 그 뒤는 "…" (12-04 대표). 펼치면 끝까지 보인다. 전체 질문은 버튼 aria-label에 */
+.qfold b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font:700 16px/1.4 var(--f-body);overflow-wrap:anywhere}
 .qfold .who{display:block;font-size:13px;color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 .qfold.open{border-bottom:0;padding-bottom:4px}
-.qfold.open b{white-space:normal}
+.qfold.open b{display:block;-webkit-line-clamp:unset;overflow:visible}
 .qfold .chev svg{color:var(--meta)}
 .qa{padding-top:4px}
 .arow{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:72px;text-align:left;font:inherit;color:var(--ink);background:#FFFFFF;border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px 0 var(--ink);padding:10px 8px 10px 12px;margin-bottom:10px}
@@ -239,7 +240,7 @@ input,textarea{font-family:inherit}
 .arow .chev{align-self:center}
 .grpl{display:block;padding:14px 0 4px}
 .qpick{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 2px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:700 16px/1.4 var(--f-body);color:var(--ink)}
-.qpick .t{flex:1}
+.qpick .t{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
 
 /* 함께한 사람 목록 */
 .lhead{flex:none;padding:0 var(--pad) 12px}
@@ -418,6 +419,16 @@ input,textarea{font-family:inherit}
 .yintro.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .25s,transform .25s}
 /* 바텀시트: 질문 시트(공개 전) · 읽기 시트(공개 후, 약 85%) */
 .sheet.tall{top:15%}
+/* 질문 시트 두 높이 (12-04 대표): 기본 높이(공개 전 = 아래에서 최대 620px, 공개 후 = 85%) ↔ 전체 화면(상태 표시줄 바로 아래, top 0).
+   손잡이 = 96×48px 버튼(보이는 막대 40×5는 그대로 위 8px). 버튼은 머리 위에 겹쳐 얹고, 머리 자리는 위 여백 25px(= 예전 8 + 막대 5 + 12)로 지킨다.
+   위 모서리는 전체 화면에서도 20px 그대로(시트임이 보이고, 끄는 동안 모양이 바뀌지 않는다). 끄는 동안은 transition 없음 */
+.sheet.sizable{padding-top:25px;transition:transform .2s ease-out,top .25s ease-out}
+.sheet.sizable.full{top:0}
+.sheet.sizable.dragging{transition:none}
+.sheet .gripbtn{position:absolute;left:50%;top:0;z-index:1;width:96px;height:48px;margin-left:-48px;padding:0;border:0;border-radius:12px;background:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.sheet .gripbtn::before{content:"";position:absolute;left:28px;top:8px;width:40px;height:5px;border-radius:3px;background:#B9B3A4}
+.sheet.dragging .gripbtn{cursor:grabbing}
+.sheet .gripbtn:focus{outline:none}.sheet .gripbtn:focus-visible{outline:3px dashed var(--link);outline-offset:-3px}
 .grpl{display:block;padding:14px 0 4px;font-size:inherit;font-weight:400}
 .qpick .wchip,.qpick .mychip,.qw .wchip,.qw .mychip{flex:none;min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;font:700 14px/1 var(--f-body);color:#141414}
 .qpick .wchip,.qw .wchip{background:var(--paper);box-shadow:0 2px 0 var(--ink)}
@@ -485,7 +496,7 @@ input,textarea{font-family:inherit}
  <button type="button" class="cbtn" data-c="reveal">공개일 연출 보기</button>
  <button type="button" class="cbtn" data-c="past">지난 시즌 보기</button>
  <details class="tasks"><summary>테스트 과제 펼치기</summary>
-  <ol><li>[공개 전] 내 답을 하나 걸어 보세요.</li><li>[공개 전] 이미 걸어 둔 내 답 하나를 고쳐 보세요.</li><li>[공개 후] 눈오리의 답을 찾아보세요.</li><li>[공개 후] '올해 나를 신나게 한 작은 물건이나 장소는?'에 모두가 쓴 답을 보세요.</li><li>[공개 후 · 털실의 답 하나도 없음] 지금 답을 하나 걸어 보세요.</li></ol>
+  <ol><li>[공개 전] 내 답을 하나 걸어 보세요.</li><li>[공개 전] 이미 걸어 둔 내 답 하나를 고쳐 보세요.</li><li>[공개 후] 눈오리의 답을 찾아보세요.</li><li>[공개 후] '올해 나를 신나게 한 작은 물건이나 장소는?'에 모두가 쓴 답을 보세요.</li><li>[공개 후 · 털실의 답 하나도 없음] 지금 답을 하나 걸어 보세요.</li><li>[공개 전 또는 공개 후] 질문 시트를 크게 봐 보세요.</li></ol>
   <p>과제를 읽어 준 뒤에는 말없이 지켜봐요. 막히면 "어디를 누르고 싶어요?"만 물어요. 마당에 들어올 때 뜨는 안내(2.5초)를 봤는지도 적어요.</p>
   <p>공개 전 과제를 다 한 뒤 "다른 사람 답이 안 보이는 건 어땠어요?"를 물어요.</p>
  </details>
@@ -584,7 +595,8 @@ var Q=[
  {z:"past",t:"올해 고마웠던 사람에게 한 줄"},
  {z:"now",t:"요즘 하루 중 가장 좋아하는 시간은?"},
  {z:"now",t:"지금의 나에게 이름을 붙인다면?"},
- {z:"next",t:"다가올 날, 기대되는 작은 장면 하나는?"}
+ /* 긴 질문 확인용(93자, 12-04 대표: 질문 길이 상한을 100자 안으로 늘리는 중): 시트의 두 줄 줄임, 글쓰기·넘겨보기의 전체 표시 */
+ {z:"next",t:"다가올 날, 내년 이맘때쯤 문득 떠올리면 괜히 웃음이 날 것 같은 작은 장면 하나는? 누구와 어디에서 무엇을 하고 있을지, 떠오르는 만큼만 한 줄로 적어 봐도 좋아요."}
 ];
 var CORE=[
  ["귤껍질",0,"동네 도서관 3층 창가 자리. 오후 네 시쯤이면 해가 책장 끝까지 들어온다. 거기 앉으면 휴대폰을 덜 보게 됐다.",1],
@@ -1121,7 +1133,8 @@ function arowHTML(a){return '<button class="arow" type="button" data-act="arow" 
    질문 = 지난날/오늘/다가올 날 머리글 아래 모든 질문(처음엔 모두 접힘, 접힌 줄은 질문 + 오른쪽 쓰기/내 답). 펼치면 답 카드: 내 답 맨 위("나"), 나머지 가나다순.
    함께한 사람 = 나 맨 위, 가나다순 → 사람별 넘겨보기 */
 /* 질문 시트 공통 머리: 제목 + 닫기 + [질문 | 함께한 사람] (12-02 대표: 공개 전·후, 인원과 상관없이 언제나) */
-function sheetHead(qTitle,pTitle){return '<div class="grip" aria-hidden="true"></div><div class="sh-top"><h3 id="rs-t">'+qTitle+'</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기">'+ico("close")+'</button></div>'
+/* 손잡이 = 버튼(12-04 대표): 누르면 기본 높이 ↔ 전체 화면, 끌면 손가락을 따라간다(bindGrip). 열 때 포커스는 지금처럼 닫기 */
+function sheetHead(qTitle,pTitle){return '<button class="gripbtn" type="button" data-act="grip" aria-label="크게 보기"></button><div class="sh-top"><h3 id="rs-t">'+qTitle+'</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
   +'<div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" id="rt-q" aria-selected="true" aria-controls="rp-q" data-act="rseg" data-v="q" data-title="'+qTitle+'">질문</button><button type="button" role="tab" id="rt-p" aria-selected="false" aria-controls="rp-p" tabindex="-1" data-act="rseg" data-v="p" data-title="'+pTitle+'">함께한 사람</button></div>';}
 /* 공개 후 질문 줄: 펼치기 버튼 + 오른쪽에 내가 안 답한 질문은 "쓰기", 답한 질문은 "내 답"(고치기). 지난 시즌에는 없음 */
 function writeBtnHTML(qi){var m=myAns(qi);
@@ -1132,10 +1145,44 @@ function openReadSheet(){var canWrite=!ST.past;
  /* 안내 문구 없음 (12-02 대표): 펼침은 질문 줄의 ⌄가, 순서는 보면 안다 */
  ZONES.forEach(function(z){h+=zoneHead(z.k);
   qsOf(z.k).forEach(function(qi){var as=ansQ(qi);
-   h+='<div class="qhd"><button class="qfold" type="button" data-act="qfold" aria-expanded="false" aria-controls="qa'+qi+'"><span class="t"><b>'+Q[qi].t+'</b></span><span class="chev" aria-hidden="true">'+ico("down",18)+'</span></button>'+(canWrite?writeBtnHTML(qi):'')+'</div>'
+   h+='<div class="qhd"><button class="qfold" type="button" data-act="qfold" aria-expanded="false" aria-controls="qa'+qi+'" aria-label="'+esc(Q[qi].t)+'"><span class="t"><b>'+esc(Q[qi].t)+'</b></span><span class="chev" aria-hidden="true">'+ico("down",18)+'</span></button>'+(canWrite?writeBtnHTML(qi):'')+'</div>'
     +'<div class="qa" id="qa'+qi+'" hidden>'+as.map(arowHTML).join("")+'</div>';});});
  h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden>'+prowsHTML("read")+'</div>';
- pushSheet(h,"질문과 함께한 사람","tall");}
+ bindGrip(pushSheet(h,"질문과 함께한 사람","tall sizable"));}
+/* ===== 질문 시트 두 높이 (12-04 대표) =====
+   기본 높이 ↔ 전체 화면(상태 표시줄 바로 아래). 바꾸는 길: 손잡이를 끈다 / 손잡이를 누른다(Enter·Space 포함).
+   끌기: 손가락을 따라 시트 위끝이 움직인다. 기본 높이보다 아래로 끌면 시트가 통째로 내려가고 가림막이 옅어진다.
+   놓으면: 튕김은 한 단계씩 — 아래로 튕기면 전체 화면에서 시작했으면 기본 높이, 기본 높이에서 시작했으면 닫힘. 위로 튕기면 전체 화면.
+   천천히 끌어 놓으면 기본 높이 아래로 (화면 높이 − 기본 위끝)의 25% 넘게 내려갔을 때 닫힘, 아니면 가까운 높이. 6px 안 움직임은 누름으로 친다.
+   시트 안 내용(DOM)은 그대로라 [질문|함께한 사람] 선택, 펼침, 스크롤 위치가 높이를 바꿔도 남는다.
+   움직임 줄이기면 놓은 뒤 붙는 움직임 없이 바로 바뀐다(base의 reduced-motion 규칙) */
+var GRIP_AT=0;
+function sheetDefTop(sh){var H=host.clientHeight||800;return sh.classList.contains("tall")?Math.round(H*.15):Math.max(56,H-620);}
+function setSheetFull(sh,full){sh.classList.toggle("full",full);var g=sh.querySelector(".gripbtn");if(g)g.setAttribute("aria-label",full?"원래 크기로":"크게 보기");}
+function bindGrip(L){var sc=L.els[0],sh=L.els[1],g=sh.querySelector(".gripbtn");if(!g)return;
+ var y0=null,pid=null,top0=0,def=0,cur=0,moved=false,vel=0,lastY=0,lastT=0;
+ function reset(){sh.classList.remove("dragging");sh.style.top="";sh.style.transform="";sc.style.transition="";sc.style.opacity="";}
+ g.addEventListener("pointerdown",function(e){if(e.button>0)return;pid=e.pointerId;y0=e.clientY;def=sheetDefTop(sh);top0=sh.classList.contains("full")?0:def;cur=top0;moved=false;vel=0;lastY=e.clientY;lastT=e.timeStamp;
+  try{g.setPointerCapture(pid);}catch(x){}});
+ g.addEventListener("pointermove",function(e){if(y0===null||e.pointerId!==pid)return;var dy=e.clientY-y0;
+  if(!moved){if(Math.abs(dy)<6)return;moved=true;sh.classList.add("dragging");sc.style.transition="none";}
+  var dt=e.timeStamp-lastT;if(dt>0)vel=.7*((e.clientY-lastY)/dt)+.3*vel;lastY=e.clientY;lastT=e.timeStamp;
+  cur=Math.max(0,top0+dy);
+  if(cur<=def){sh.style.top=cur+"px";sh.style.transform="";sc.style.opacity="";}
+  else{var H=host.clientHeight||800;sh.style.top=def+"px";sh.style.transform="translateY("+(cur-def)+"px)";sc.style.opacity=String(Math.max(0,1-(cur-def)/Math.max(1,H-def)).toFixed(3));}});
+ g.addEventListener("pointerup",function(e){if(y0===null||e.pointerId!==pid)return;y0=null;if(!moved)return;GRIP_AT=performance.now();
+  if(e.timeStamp-lastT>90)vel=0;/* 멈췄다 놓으면 튕김 아님 */
+  /* 튕김은 한 단계씩(iOS 시트처럼): 아래로 튕기면 전체 화면 → 기본 높이, 기본 높이 → 닫힘. 위로 튕기면 전체 화면.
+     튕김이 아니면(천천히 끌어 놓기) 기본 높이 아래로 25% 넘게 내려갔을 때만 닫힘, 아니면 가까운 높이 */
+  var H=host.clientHeight||800,flick=vel>.5?1:(vel<-.5?-1:0),
+      shut=flick===1?top0===def:(flick===0&&cur>def&&(cur-def)>(H-def)*.25);
+  reset();
+  /* 닫을 때는 위끝을 기본 높이로 두고 내려 보낸다(전체 화면에서 끌어 닫아도 시트가 커지며 내려가지 않게) */
+  if(shut){setSheetFull(sh,false);if(topLayer()===L)closeTop();return;}
+  setSheetFull(sh,flick===-1?true:(flick===1?false:cur<def/2));});
+ g.addEventListener("pointercancel",function(){if(y0===null)return;y0=null;if(moved)reset();});}
+function toggleSheetSize(b){if(performance.now()-GRIP_AT<500)return;/* 끈 뒤 따라오는 click은 무시 */
+ var sh=b.closest(".sheet");if(sh)setSheetFull(sh,!sh.classList.contains("full"));}
 function setReadSeg(b){var sh=b.closest(".sheet"),v=b.dataset.v;if(!sh)return;
  sh.querySelectorAll('[data-act="rseg"]').forEach(function(x){var on=x.dataset.v===v;x.setAttribute("aria-selected",String(on));x.tabIndex=on?0:-1;});
  sh.querySelector("#rp-q").hidden=v!=="q";sh.querySelector("#rp-p").hidden=v!=="p";
@@ -1158,10 +1205,10 @@ function myAns(qi){var m=allAnswers().filter(function(a){return a.n===ME&&a.q===
 function openAskSheet(){var h=sheetHead("질문에 답하기","함께한 사람")
   +'<div class="sh-scroll rpan" id="rp-q" role="tabpanel" aria-labelledby="rt-q"><p class="lead">하나만 걸어도 괜찮아요.</p>';
  ZONES.forEach(function(z){h+=zoneHead(z.k);qsOf(z.k).forEach(function(qi){var m=myAns(qi);
-  h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+Q[qi].t+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
+  h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+esc(Q[qi].t)+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
  /* 공개 전 함께한 사람: 닉네임만(답·개수 없음), 안내 문구 없음. 누르면 눈길 위에서 그 사람이 잠깐 반짝 */
  h+='</div><div class="sh-scroll rpan" id="rp-p" role="tabpanel" aria-labelledby="rt-p" hidden>'+prowsHTML("spot")+'</div>';
- pushSheet(h,"질문과 함께한 사람");}
+ bindGrip(pushSheet(h,"질문과 함께한 사람","sizable"));}
 /* 종이 글쓰기. ed가 있으면 내 답 고치기(같은 화면, 글이 채워져 있다) */
 function openEditor(qi,ed){pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(ed?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">걸기</button></div>'
   +'<div class="qline">'+zoneMark(Q[qi].z,16)+'<span class="qt" id="edq">'+Q[qi].t+'</span></div>'
@@ -1457,6 +1504,7 @@ phone.addEventListener("click",function(e){var b=e.target.closest("[data-act]");
   case "tab":if(b.dataset.v!=="시즌")toast("이번 테스트 범위 밖이에요");break;
   case "rseg":setReadSeg(b);break;
   case "close":closeTop();break;
+  case "grip":toggleSheetSize(b);break;
   case "closeall":closeAll();break;
   case "qfold":setFold(b,b.getAttribute("aria-expanded")!=="true");break;
   case "arow":{var an=findAns(b.dataset.id);if(an)openFlip("q",Q[an.q].z,an.id,"zone");break;}
