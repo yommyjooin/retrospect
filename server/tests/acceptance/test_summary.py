@@ -60,7 +60,6 @@ from tests.acceptance.support_answers import (
 )
 from tests.acceptance.support_lists import (
     BEFORE_KINDS,
-    GUEST_TOKEN,
     AnswerWorld,
     build_world,
     insert_answers,
@@ -392,7 +391,7 @@ def test_summary_lists_every_question_in_position_order_with_its_answer_count(
         q["id"] for q in resp["season"]["questions"]
     ]
     assert [q["question_id"] for q in summary["questions"]] == tw.questions()
-    # 앞 하나: p2_a, p1 / 앞 둘: p2_b, 게스트 / 뒤: 0개(0도 나온다)
+    # 앞 하나: p2_a, p1 / 앞 둘: p2_b, p3 / 뒤: 0개(0도 나온다)
     assert counts(summary) == [2, 2, 0]
 
 
@@ -481,12 +480,14 @@ def test_answers_of_other_seasons_are_not_counted_and_their_authors_are_not_list
 def test_participants_are_ordered_by_each_ones_earliest_answer(
     aapi: AnswerApi, tw: AnswerWorld, kind: str
 ) -> None:
-    # p2의 답은 1·3번째, p1은 2번째: 가장 이른 답 기준이면 p2, p1 (계정을 만든 순서는 p1, p2).
+    # p2의 답은 1·3번째, p1은 2번째, p3은 5번째: 가장 이른 답 기준이면 p2, p1, p3
+    # (계정을 만든 순서는 p1, p2, p3).
     viewer = tw.person(kind)
     s = summary_of(aapi, viewer, tw.code)
     assert s["participants"] == [
         {"nickname": tw.p2.nickname, "is_me": kind == "p2"},
         {"nickname": tw.p1.nickname, "is_me": kind == "p1"},
+        {"nickname": tw.p3.nickname, "is_me": kind == "p3"},
     ]
 
 
@@ -494,7 +495,7 @@ def test_a_participant_with_several_answers_appears_once(aapi: AnswerApi, tw: An
     s = summary_of(aapi, tw.p1, tw.code)
     assert tw.p2.nickname is not None
     assert names(s).count(tw.p2.nickname) == 1
-    assert len(s["participants"]) == 2
+    assert len(s["participants"]) == 3
 
 
 def test_participant_order_uses_the_earliest_remaining_answer_after_a_delete(
@@ -505,6 +506,7 @@ def test_participant_order_uses_the_earliest_remaining_answer_after_a_delete(
     assert s["participants"] == [
         {"nickname": tw.p1.nickname, "is_me": False},
         {"nickname": tw.p2.nickname, "is_me": True},
+        {"nickname": tw.p3.nickname, "is_me": False},
     ]
 
 
@@ -524,7 +526,7 @@ def test_participants_with_the_same_earliest_created_at_are_ordered_by_answer_id
         aapi.answer(p, tw.code, tw.q_before_2, "나중 답")
     tied = sorted(first_ids, key=lambda n: first_ids[n])
     s = summary_of(aapi, tw.owner, tw.code)
-    assert names(s) == [tw.p2.nickname, tw.p1.nickname, *tied]
+    assert names(s) == [tw.p2.nickname, tw.p1.nickname, tw.p3.nickname, *tied]
 
 
 def _uuid_with_prefix(prefix: str) -> str:
@@ -566,11 +568,12 @@ async def test_a_participants_earliest_answer_among_same_created_at_answers_is_t
     assert s["participants"] == [
         {"nickname": tw.p2.nickname, "is_me": False},
         {"nickname": tw.p1.nickname, "is_me": False},
+        {"nickname": tw.p3.nickname, "is_me": False},
         {"nickname": a.nickname, "is_me": False},
         {"nickname": b.nickname, "is_me": False},
     ]
     s_b = summary_of(aapi, b, tw.code)
-    assert names(s_b) == [tw.p2.nickname, tw.p1.nickname, a.nickname, b.nickname]
+    assert names(s_b) == [tw.p2.nickname, tw.p1.nickname, tw.p3.nickname, a.nickname, b.nickname]
 
 
 def test_the_owner_without_answers_is_not_a_participant_but_gets_a_summary(
@@ -587,17 +590,9 @@ def test_the_owner_appears_last_after_answering(aapi: AnswerApi, tw: AnswerWorld
     assert s["participants"] == [
         {"nickname": tw.p2.nickname, "is_me": False},
         {"nickname": tw.p1.nickname, "is_me": False},
+        {"nickname": tw.p3.nickname, "is_me": False},
         {"nickname": tw.owner.nickname, "is_me": True},
     ]
-
-
-def test_a_guest_answer_counts_but_the_guest_is_not_a_participant(
-    aapi: AnswerApi, tw: AnswerWorld
-) -> None:
-    # 참여자 = 답의 `user_id`가 그 계정인 계정. 게스트 답(`user_id` NULL)은 계정이 아니다.
-    s = summary_of(aapi, tw.owner, tw.code)
-    assert counts(s)[1] == 2
-    assert "게스트" not in names(s)
 
 
 def test_participant_nickname_is_the_current_nickname(aapi: AnswerApi, tw: AnswerWorld) -> None:
@@ -605,7 +600,7 @@ def test_participant_nickname_is_the_current_nickname(aapi: AnswerApi, tw: Answe
     r = aapi.put_nickname(tw.p1.token, {"nickname": new})
     assert r.status_code == 200, r.text
     s = summary_of(aapi, tw.p2, tw.code)
-    assert names(s) == [tw.p2.nickname, new]
+    assert names(s) == [tw.p2.nickname, new, tw.p3.nickname]
     assert tw.p1.nickname not in names(s)
 
 
@@ -631,9 +626,8 @@ def test_an_account_that_cannot_view_gets_summary_null_and_no_nicknames(
     resp = aapi.summary_ok(tw.stranger, tw.code)
     assert resp["summary"] is None
     assert resp["season"]["answer_count"] == 4
-    for p in (tw.owner, tw.p1, tw.p2):
+    for p in (tw.owner, tw.p1, tw.p2, tw.p3):
         assert p.nickname and p.nickname not in r.text
-    assert "게스트" not in r.text
     for body in tw.bodies.values():
         assert body not in r.text
 
@@ -669,11 +663,11 @@ def test_the_summary_response_contains_no_answer_body_not_even_the_viewers_own(
         assert body.split("-")[-1] not in r.text, name  # 표지의 일부분
 
 
-def test_summary_responses_contain_no_account_id_phone_or_guest_token(
+def test_summary_responses_contain_no_account_id_or_phone(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
-    people = (tw.owner, tw.p1, tw.p2, tw.stranger)
-    forbidden = [GUEST_TOKEN]
+    people = (tw.owner, tw.p1, tw.p2, tw.p3, tw.stranger)
+    forbidden: list[str] = []
     for p in people:
         forbidden += [p.user_id, p.user_id.replace("-", ""), mask_phone(e164(p.phone))]
         forbidden += phone_leak_forms(p.phone)
@@ -807,7 +801,7 @@ def test_summary_rules_hold_for_any_viewer_at_any_time(
             assert body not in r.text
         if kind == "stranger":
             assert resp["summary"] is None
-            for p in (tw.owner, tw.p1, tw.p2):
+            for p in (tw.owner, tw.p1, tw.p2, tw.p3):
                 assert p.nickname and p.nickname not in r.text
             return
         s = resp["summary"]
@@ -816,6 +810,7 @@ def test_summary_rules_hold_for_any_viewer_at_any_time(
         assert s["participants"] == [
             {"nickname": tw.p2.nickname, "is_me": kind == "p2"},
             {"nickname": tw.p1.nickname, "is_me": kind == "p1"},
+            {"nickname": tw.p3.nickname, "is_me": False},
         ]
 
     check()

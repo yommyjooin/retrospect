@@ -34,7 +34,6 @@ from tests.acceptance.support import (
     FakeClock,
     dump_database,
     instant,
-    new_guest_token,
 )
 from tests.acceptance.support_answers import (
     AFTER,
@@ -272,18 +271,17 @@ async def test_with_a_naive_clock_patch_and_delete_are_401_without_bearer_and_50
 async def test_not_a_uuid_missing_and_someone_elses_answer_are_the_same_404(
     aapi: AnswerApi, auth_db: Any, make: Factory, ew: EditWorld
 ) -> None:
-    guest = await make.answer(
+    outside = await make.answer(  # 새 계정의 답(행 직접 삽입)
         SimpleNamespace(id=uuid.UUID(ew.q_before_2)),
-        nickname="게스트",
-        guest_token=new_guest_token(),
-        body="게스트 답",
+        nickname="밖에서",
+        body="밖에서 넣은 답",
     )
     targets = {
         "not-a-uuid": "not-a-uuid",
         "uuid-plus": ew.mine["id"] + "0",
         "missing": str(uuid.uuid4()),
         "others": ew.others["id"],
-        "guest-row": str(guest.id),
+        "outside-row": str(outside.id),
         "question-id": ew.q_before,
     }
     patch = {n: aapi.patch_answer(ew.me.token, t, {"body": "가로채기"}) for n, t in targets.items()}
@@ -301,7 +299,7 @@ async def test_not_a_uuid_missing_and_someone_elses_answer_are_the_same_404(
     assert len({comparable(r) for r in [*delete.values(), owner_delete]}) == 1
     others = await row_of(auth_db, ew.others["id"])
     assert others is not None and others["body"] == ew.others["body"]
-    assert await row_of(auth_db, str(guest.id)) is not None
+    assert await row_of(auth_db, str(outside.id)) is not None
 
 
 async def test_someone_elses_answer_is_404_even_after_reveal(

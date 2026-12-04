@@ -68,7 +68,6 @@ __all__ = [
     "keyset_from_templates",
     "keyset_secrets",
     "new_aead_keyset",
-    "new_guest_token",
     "new_kek",
     "new_mac_keyset",
     "new_phone",
@@ -182,12 +181,17 @@ class Factory:
         *,
         nickname: str = "지니",
         user: Any = None,
-        guest_token: str | None = None,
         body: str = "답",
         created_at: datetime | None = None,
     ) -> Any:
+        """답 행. `user`를 주지 않으면 새 계정을 만들어 그 계정의 답으로 넣는다.
+
+        `Answer.user_id`는 NOT NULL이다(server-foundation, #70).
+        """
         from app.db.models import Answer
 
+        if user is None:
+            user = await self.user()
         kw: dict[str, Any] = {}
         if created_at is not None:
             kw["created_at"] = created_at
@@ -195,16 +199,11 @@ class Factory:
             Answer(
                 question_id=question.id,
                 author_nickname=nickname,
-                user_id=user.id if user is not None else None,
-                guest_token=guest_token,
+                user_id=user.id,
                 body=body,
                 **kw,
             )
         )
-
-
-def new_guest_token() -> str:
-    return f"guest-{uuid.uuid4().hex}"
 
 
 # -------------------------------------------- Tink 키셋 (tink 공개 API로 직접 만든다)

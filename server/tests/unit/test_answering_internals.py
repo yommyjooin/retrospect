@@ -461,13 +461,12 @@ async def test_set_nickname_rewrites_only_my_answers(sm: SM) -> None:
     async with sm.begin() as s:
         s.add(Answer(question_id=q, author_nickname="old", user_id=me, body="b"))
         s.add(Answer(question_id=q, author_nickname="other", user_id=other, body="b"))
-        s.add(Answer(question_id=q, author_nickname="게스트", guest_token="g", body="b"))
     async with sm.begin() as s:
         assert await nicknames.set_nickname(s, me, "New") == "New"
     async with sm() as s:
         names = sorted((await s.execute(select(Answer.author_nickname))).scalars())
         assert await nicknames.get_nickname(s, me) == "New"
-    assert names == ["New", "other", "게스트"]
+    assert names == ["New", "other"]
 
 
 @pytest.fixture

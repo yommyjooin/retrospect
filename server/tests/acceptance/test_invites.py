@@ -38,7 +38,6 @@ from tests.acceptance.support import (
     assert_invite_season,
     e164,
     instant,
-    new_guest_token,
     new_phone,
     phone_leak_forms,
     season_body,
@@ -287,9 +286,8 @@ async def add_answers(
         for j in range(2):
             body = f"비밀본문-{secrets.token_hex(8)}"
             nick = f"닉{secrets.token_hex(4)}"
-            kw: dict[str, Any] = (
-                {"user": owner_of(owner_id)} if (i + j) % 2 else {"guest_token": new_guest_token()}
-            )
+            # 질문마다 주인의 답 하나와 다른 새 계정의 답 하나.
+            kw: dict[str, Any] = {"user": owner_of(owner_id)} if (i + j) % 2 else {}
             await make.answer(question, nickname=nick, body=body, **kw)
             bodies.append(body)
             nicknames.append(nick)
@@ -335,7 +333,7 @@ async def test_invite_response_has_the_same_keys_before_and_after_reveal_for_any
     future = await make.season(reveal_at=datetime(2099, 1, 1, tzinfo=KST))
     for s in (past, future):
         q = await make.question(s)
-        await make.answer(q, guest_token=new_guest_token(), body=f"본문{secrets.token_hex(8)}")
+        await make.answer(q, body=f"본문{secrets.token_hex(8)}")
         r = api.invite(s.invite_code)
         assert r.status_code == 200
         assert set(r.json()["season"]) == INVITE_SEASON_KEYS

@@ -2,7 +2,7 @@
 /me/delete`.
 
 성질(무작위 시즌·답 배치마다):
-- 미리 보기의 `seasons_to_delete`는 내가 주인이고 남의 답(다른 계정 또는 `user_id`가 `NULL`)이 없는
+- 미리 보기의 `seasons_to_delete`는 내가 주인이고 남의 답(다른 계정의 답)이 없는
   시즌, `seasons_to_keep`은 남의 답이 하나 이상인 내 시즌. 둘 다 `created_at` 내림차순, 같으면 `id`
   오름차순. `answer_count`는 모든 시즌의 내 답 개수.
 - 삭제 뒤 남는 행: 지울 시즌과 그 질문·답은 없고, 남길 시즌은 `owner_user_id`가 `NULL`, 남의 시즌은
@@ -10,7 +10,7 @@
   답은 "내 답이 아니고 지운 시즌의 답도 아닌 것"이 정확히 남는다. 질문은 지우지 않은 시즌의 것이
   남는다.
 
-배치는 DB에 직접 넣는다(계약 밖에서 넣은 행: 공개 뒤 질문의 답, 게스트 답 포함).
+배치는 DB에 직접 넣는다(계약 밖에서 넣은 행: 공개 뒤 질문의 답 포함).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from tests.acceptance.support import UTC, random_invite_code
 from tests.acceptance.support_answers import AFTER, BEFORE, Person
 from tests.acceptance.support_delete import DeleteApi
 
-AUTHORS = ("me", "other", "third", "guest")
+AUTHORS = ("me", "other", "third", "fourth")
 PHASES = (BEFORE, BEFORE, AFTER)  # 질문 세 개: 앞, 앞, 뒤
 BASE = datetime(2030, 6, 1, tzinfo=UTC)
 
@@ -62,10 +62,9 @@ def season_plans(draw: st.DrawFn) -> SeasonPlan:
     seen: set[tuple[int, str]] = set()
     answers: list[tuple[int, str]] = []
     for q, who in raw:
-        if who != "guest":  # 계정은 질문 하나에 답 하나(answers 계약)
-            if (q, who) in seen:
-                continue
-            seen.add((q, who))
+        if (q, who) in seen:  # 계정은 질문 하나에 답 하나(answers 계약)
+            continue
+        seen.add((q, who))
         answers.append((q, who))
     return SeasonPlan(owner=owner, created=created, answers=answers)
 
@@ -120,8 +119,7 @@ def seed(url: str, plans: list[SeasonPlan], ids: dict[str, str]) -> Seeded:
                                 id=aid,
                                 question_id=qids[q],
                                 author_nickname=f"닉{who}",
-                                user_id=None if who == "guest" else uuid.UUID(ids[who]),
-                                guest_token=f"guest-{aid.hex}" if who == "guest" else None,
+                                user_id=uuid.UUID(ids[who]),
                                 body=f"성질 답 {n} {aid.hex}",
                                 created_at=created + timedelta(microseconds=n),
                             )
@@ -200,6 +198,7 @@ def test_preview_and_deletion_follow_the_season_rules_for_any_arrangement(
     url = migrated
     other = dapi.person("성질남")
     third = dapi.person("성질셋")
+    fourth = dapi.person("성질넷")
 
     @given(plans=st.lists(season_plans(), min_size=0, max_size=5))
     @settings(
@@ -209,7 +208,12 @@ def test_preview_and_deletion_follow_the_season_rules_for_any_arrangement(
     )
     def check(plans: list[SeasonPlan]) -> None:
         me: Person = dapi.person()
-        ids = {"me": me.user_id, "other": other.user_id, "third": third.user_id}
+        ids = {
+            "me": me.user_id,
+            "other": other.user_id,
+            "third": third.user_id,
+            "fourth": fourth.user_id,
+        }
         seeded = seed(url, plans, ids)
         to_delete, to_keep = expected_lists(seeded)
         my_count = sum(1 for _, who in seeded.answers.values() if who == "me")
@@ -238,5 +242,6 @@ def test_preview_and_deletion_follow_the_season_rules_for_any_arrangement(
         }
         assert dapi.me(other.token).status_code == 200
         assert dapi.me(third.token).status_code == 200
+        assert dapi.me(fourth.token).status_code == 200
 
     check()

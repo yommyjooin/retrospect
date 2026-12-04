@@ -15,7 +15,6 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from types import SimpleNamespace
 from typing import Any
 
 from tests.acceptance.support import Factory, instant
@@ -29,7 +28,6 @@ from tests.acceptance.support_answers import (
 
 __all__ = [
     "BEFORE_KINDS",
-    "GUEST_TOKEN",
     "NOT_VIEWABLE_AFTER_KINDS",
     "AnswerWorld",
     "answer_key",
@@ -44,8 +42,6 @@ __all__ = [
     "season_key",
 ]
 
-GUEST_TOKEN = f"guest-list-{uuid.uuid4().hex}"
-
 
 def marker(name: str) -> str:
     """답 본문 표지. 응답·SELECT 결과에 나오는지 문자열로 찾는다."""
@@ -57,6 +53,7 @@ class AnswerWorld:
     owner: Person  # 이 시즌에 답 없음
     p1: Person  # 답 1개
     p2: Person  # 답 2개
+    p3: Person  # 답 1개(앞 둘), 가장 늦게 건 참여자
     stranger: Person  # 이 시즌에 답 없음 (다른 시즌에는 있음)
     season: dict[str, Any]
     code: str
@@ -75,6 +72,7 @@ class AnswerWorld:
             "owner": self.owner,
             "p1": self.p1,
             "p2": self.p2,
+            "p3": self.p3,
             "stranger": self.stranger,
         }[kind]
 
@@ -92,13 +90,15 @@ async def build_world(api: AnswerApi, make: Factory) -> AnswerWorld:
     """시즌 하나(질문: 공개 전 둘, 공개 뒤 하나)와 답 넷, 다른 시즌의 답 하나.
 
     답이 걸린 순서(1초 간격): p2_a(p2, 앞 하나), p1(앞 하나), p2_b(p2, 앞 둘),
-    other_season(stranger, 다른 시즌), guest(ORM 게스트 답, 앞 둘).
+    other_season(stranger, 다른 시즌), p3(p3, 앞 둘).
+    참여자는 가장 이른 답 순서로 p2, p1, p3.
     """
     clock = api.clock
     reveal = clock() + timedelta(days=2)
     owner = api.person(f"주인{secrets.token_hex(3)}")
     p1 = api.person(f"하나{secrets.token_hex(3)}")
     p2 = api.person(f"둘{secrets.token_hex(3)}")
+    p3 = api.person(f"셋{secrets.token_hex(3)}")
     stranger = api.person(f"남{secrets.token_hex(3)}")
     season = api.new_season(
         owner,
@@ -112,6 +112,7 @@ async def build_world(api: AnswerApi, make: Factory) -> AnswerWorld:
         owner=owner,
         p1=p1,
         p2=p2,
+        p3=p3,
         stranger=stranger,
         season=season,
         code=season["invite_code"],
@@ -133,17 +134,7 @@ async def build_world(api: AnswerApi, make: Factory) -> AnswerWorld:
     put("p1", p1, w.code, w.q_before)
     put("p2_b", p2, w.code, w.q_before_2)
     put("other_season", stranger, w.other_code, w.other_question)
-    # 이 계약 밖(ORM)에서 넣은 게스트 답도 그 시즌의 답이다.
-    w.bodies["guest"] = marker("guest")
-    w.owners["guest"] = None
-    row = await make.answer(
-        SimpleNamespace(id=uuid.UUID(w.q_before_2)),
-        nickname="게스트",
-        guest_token=GUEST_TOKEN,
-        body=w.bodies["guest"],
-        created_at=clock() + timedelta(seconds=1),
-    )
-    w.ids["guest"] = str(row.id)
+    put("p3", p3, w.code, w.q_before_2)
     clock.advance(timedelta(seconds=5))
     return w
 
@@ -213,22 +204,31 @@ async def insert_users(engine: Any, nicknames: list[str], at: datetime) -> list[
 
 async def insert_answers(engine: Any, rows: list[dict[str, Any]]) -> list[str]:
     """답 행을 한 번에 넣는다. 각 행: `question_id`, `created_at`, 그리고 선택으로
-    `user_id`(없으면 게스트 토큰), `author_nickname`, `body`, `id`. id 목록을 돌려준다."""
+    `user_id`, `author_nickname`, `body`, `id`. id 목록을 돌려준다.
+
+    `user_id`가 없는 행은 그 행만을 위한 새 계정(닉네임 있음)을 만들어 그 계정의 답으로 넣는다.
+    `author_nickname`을 주지 않으면 그 계정의 닉네임이다. `Answer.user_id`는 NOT NULL이다(#70).
+    """
     from sqlalchemy import insert
 
     # isort: split
     from app.db.models import Answer
 
+    missing = [i for i, r in enumerate(rows) if not r.get("user_id")]
+    new_nicks = [f"벌크{uuid.uuid4().hex[:12]}" for _ in missing]
+    new_ids = (
+        await insert_users(engine, new_nicks, min(r["created_at"] for r in rows)) if missing else []
+    )
+    made = {i: (u, n) for i, u, n in zip(missing, new_ids, new_nicks, strict=True)}
     values = []
-    for r in rows:
-        user_id = r.get("user_id")
+    for i, r in enumerate(rows):
+        user_id, nick = made.get(i, (r.get("user_id"), "벌크"))
         values.append(
             {
                 "id": uuid.UUID(r["id"]) if "id" in r else uuid.uuid4(),
                 "question_id": uuid.UUID(r["question_id"]),
-                "user_id": uuid.UUID(user_id) if user_id else None,
-                "guest_token": None if user_id else f"bulk-{uuid.uuid4().hex}",
-                "author_nickname": r.get("author_nickname", "벌크"),
+                "user_id": uuid.UUID(user_id),
+                "author_nickname": r.get("author_nickname", nick),
                 "body": r.get("body", marker("bulk")),
                 "created_at": r["created_at"],
             }

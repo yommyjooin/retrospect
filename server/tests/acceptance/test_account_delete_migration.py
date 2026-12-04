@@ -8,6 +8,8 @@
   `downgrade`는 `owner_user_id`가 `NULL`인 시즌이 있으면 실패한다(실패하면 바뀐 것이 남지 않는다).
   없으면 NOT NULL·FK·`purpose`를 0006 상태로 되돌린다.
 - testing.md: `upgrade head` → `downgrade` → `upgrade head`가 모두 성공한다.
+
+head는 0008(#70) 이후일 수 있다. 0007 자체를 보는 테스트는 먼저 0007로 내린 뒤 본다.
 """
 
 from __future__ import annotations
@@ -233,16 +235,15 @@ async def test_otp_purpose_accepts_only_login_and_account_delete(
 # ---------------------------------------------------------------- 리비전 id (6ffd912)
 
 
-async def test_head_is_revision_0007_and_one_step_down_is_0006(clean: str) -> None:
+async def test_revision_0007_steps_down_to_0006_and_back_up_to_0007(clean: str) -> None:
     url = clean
+    run_alembic(url, "downgrade", "0007")
     assert await alembic_version(url) == ["0007"], '리비전 id는 "0007"'
-    heads = alembic_result(url, "heads")
-    assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.split()[0] == "0007", heads.stdout
     run_alembic(url, "downgrade", "-1")
     assert await alembic_version(url) == ["0006"], 'down_revision은 "0006"'
     run_alembic(url, "upgrade", "+1")
     assert await alembic_version(url) == ["0007"]
+    run_alembic(url, "upgrade", "head")
 
 
 # ---------------------------------------------------------------- 0007 왕복
@@ -310,6 +311,8 @@ async def test_downgrade_fails_while_an_ownerless_season_exists_and_changes_noth
     await seed_season(url, owner=uid)
     ownerless = await seed_season(url, owner=None)
     await engine.dispose()
+    # 0007 내리기만 본다(0008 내리기는 별도 트랜잭션일 수 있다).
+    run_alembic(url, "downgrade", "0007")
     state = await schema_state(url)
     version = await alembic_version(url)
     seasons = await table_rows(url, SEASONS)
@@ -336,12 +339,13 @@ async def test_downgrade_fails_for_an_ownerless_season_made_by_a_real_account_de
     url = clean
     api = delete_app_factory()
     owner = api.person("내려갈주인")
-    guest = api.person("남는손님")
+    stayer = api.person("남는사람")
     season = api.new_season(owner, ["질문"])
-    api.answer(guest, season["invite_code"], season["questions"][0]["id"], "남는 답")
+    api.answer(stayer, season["invite_code"], season["questions"][0]["id"], "남는 답")
     api.delete_me(owner)
     await engine.dispose()
+    run_alembic(url, "downgrade", "0007")  # 계정 답만 있으니 0008 내리기는 된다
     result = alembic_result(url, "downgrade", "0006")
     assert result.returncode != 0
-    assert await alembic_version(url) != ["0006"]
+    assert await alembic_version(url) == ["0007"]
     assert (await schema_state(url))["owner_nullable"] == "YES"

@@ -115,9 +115,9 @@ async def build(dapi: DeleteApi, auth_db: Any) -> World:
     theirs(third, w.s_keep, 1, "keep-third")
     theirs(third, w.s_theirs, 0, "theirs-third")
     theirs(other, w.s_theirs, 1, "theirs-owner")
-    guest = mark("keep-guest")
-    await insert_answer(auth_db, w.s_keep["questions"][1]["id"], guest, nickname="옛손님")
-    w.other_bodies["keep-guest"] = guest
+    outside = mark("keep-outside")  # API 밖에서 넣은 다른 계정의 답
+    await insert_answer(auth_db, w.s_keep["questions"][1]["id"], outside, nickname="옛손님")
+    w.other_bodies["keep-outside"] = outside
     return w
 
 

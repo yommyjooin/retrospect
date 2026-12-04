@@ -256,6 +256,8 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   gcloud run services update-traffic retrospect-api --region=asia-northeast3 --to-revisions=<이전 리비전>=100
   ```
 - 마이그레이션: 운영에서 `downgrade`를 쓰지 않는다. 앞으로 고치는 마이그레이션을 새로 만든다(`backend.md` 6절). 그래서 새 마이그레이션은 이전 리비전의 코드와도 동작해야 한다(열 추가 먼저, 삭제는 다음 릴리즈).
+- 0008(#70, 게스트 답 지우기)은 이 규칙의 예외다: 새 코드의 `ON CONFLICT (question_id, user_id)`가 0007 스키마에서 실패한다. 올릴 때는 0008 먼저 → 새 코드, 되돌릴 때는 코드 먼저 → `downgrade 0007`(출시 전에만. 잃는 값은 없다).
+  0008이 적용된 뒤 새 리비전으로 트래픽이 넘어가기 전까지(되돌릴 때도 그 사이) 옛 코드의 답 쓰기는 실패한다(무중단 아님, 출시 전이라 허용).
 - 되돌린 뒤 고친 릴리즈를 내면, 배포 워크플로의 마지막 단계(`update-traffic --to-latest`)가 트래픽을 새 리비전으로 옮긴다. 손으로 되돌린 뒤 워크플로 없이 다시 배포했다면 직접 실행한다:
   ```bash
   gcloud run services update-traffic retrospect-api --region=asia-northeast3 --to-latest

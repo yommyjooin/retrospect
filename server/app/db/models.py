@@ -89,12 +89,20 @@ class Season(Base):
             f"invite_code ~ '^[{INVITE_ALPHABET}]{{{INVITE_CODE_LENGTH}}}$'",
             name="invite_code_normal_form",
         ),
+        # 내 시즌 목록(`GET /seasons`, created_at DESC, id keyset)과 주인별 조회,
+        # FK `ON DELETE SET NULL`이 쓴다(0008).
+        Index(
+            "ix_seasons_owner_user_id_created_at_id",
+            "owner_user_id",
+            text("created_at DESC"),
+            "id",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
     # NULL = 주인 없는 시즌. 계정 삭제(contracts/accounts-delete.md)로만 생긴다(0007).
     owner_user_id: Mapped[uuid.UUID | None] = mapped_column(
-        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
+        Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     theme: Mapped[str | None] = mapped_column(Text)
@@ -146,31 +154,19 @@ class Answer(Base):
             name="author_nickname_length",
         ),
         CheckConstraint(f"char_length(body) BETWEEN 1 AND {BODY_MAX}", name="body_length"),
-        CheckConstraint(
-            "user_id IS NOT NULL OR guest_token IS NOT NULL", name="has_author_identity"
-        ),
-        # 빈 문자열은 식별자가 아니다. NULL이거나 1자 이상만 허용한다.
-        CheckConstraint(
-            "guest_token IS NULL OR char_length(guest_token) >= 1",
-            name="guest_token_not_empty",
-        ),
-        # 한 계정은 질문 하나에 답 하나. 계정 없는 행(게스트)은 묶지 않는다.
-        Index(
-            "uq_answers_question_id_user_id",
-            "question_id",
-            "user_id",
-            unique=True,
-            postgresql_where=text("user_id IS NOT NULL"),
-        ),
+        # 한 계정은 질문 하나에 답 하나(`uq_answers_question_id_user_id`, 0008).
+        # 접두 `question_id`는 FK CASCADE와 질문별 조회가 쓴다(`question_id` 인덱스는 따로 없다).
+        UniqueConstraint("question_id", "user_id"),
     )
 
     id: Mapped[uuid.UUID] = _id()
     question_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False, index=True
+        Uuid, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False
     )
     author_nickname: Mapped[str] = mapped_column(Text, nullable=False)
-    user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid, ForeignKey("users.id"), index=True)
-    guest_token: Mapped[str | None] = mapped_column(Text, index=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id"), nullable=False, index=True
+    )
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
 

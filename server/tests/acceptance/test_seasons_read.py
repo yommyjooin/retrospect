@@ -33,7 +33,6 @@ from tests.acceptance.support import (
     assert_season_detail,
     e164,
     instant,
-    new_guest_token,
     new_phone,
     phone_leak_forms,
     season_body,
@@ -218,10 +217,10 @@ async def test_answer_count_is_the_number_of_answers_in_the_season(
     other = create(api, token, questions=["남의 시즌 질문"])
     q1, q2 = (SimpleNamespace(id=uuid.UUID(q["id"])) for q in created["questions"])
     oq = SimpleNamespace(id=uuid.UUID(other["questions"][0]["id"]))
-    await make.answer(q1, nickname="가", guest_token=new_guest_token())
+    await make.answer(q1, nickname="가")
     await make.answer(q1, nickname="나", user=owner_of(user_id))
-    await make.answer(q2, nickname="다", guest_token=new_guest_token())
-    await make.answer(oq, nickname="라", guest_token=new_guest_token())
+    await make.answer(q2, nickname="다")
+    await make.answer(oq, nickname="라")
     assert detail(api, token, created["id"])["answer_count"] == 3
     assert detail(api, token, other["id"])["answer_count"] == 1
     by_id = {s["id"]: s for s in listed(api, token)}

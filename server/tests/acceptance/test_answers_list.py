@@ -44,7 +44,6 @@ from tests.acceptance.support import (
     FakeClock,
     e164,
     instant,
-    new_guest_token,
     phone_leak_forms,
     tables_renamed,
 )
@@ -66,7 +65,6 @@ from tests.acceptance.support_answers import (
 )
 from tests.acceptance.support_lists import (
     BEFORE_KINDS,
-    GUEST_TOKEN,
     NOT_VIEWABLE_AFTER_KINDS,
     AnswerWorld,
     answer_key,
@@ -290,7 +288,7 @@ def test_question_id_in_any_form_python_uuid_accepts_is_that_question(
     aapi: AnswerApi, tw: AnswerWorld, spell: Any
 ) -> None:
     got = aapi.answers_ok(tw.owner, tw.code, question_id=spell(tw.q_before_2))
-    assert {a["id"] for a in got["answers"]} == {tw.ids["p2_b"], tw.ids["guest"]}
+    assert {a["id"] for a in got["answers"]} == {tw.ids["p2_b"], tw.ids["p3"]}
 
 
 # ---------------------------------------------------------------- 볼 수 있는 계정이 아님
@@ -322,9 +320,8 @@ def test_an_account_that_cannot_view_gets_an_empty_list_and_no_nicknames(
         r = aapi.answers_page(tw.stranger.token, tw.code, **kw)
         assert r.status_code == 200, (name, r.text)
         assert r.json() == EMPTY, name
-        for p in (tw.owner, tw.p1, tw.p2):
+        for p in (tw.owner, tw.p1, tw.p2, tw.p3):
             assert p.nickname and p.nickname not in r.text, name
-        assert "게스트" not in r.text
         for body in tw.bodies.values():
             assert body not in r.text, name
 
@@ -427,7 +424,7 @@ def test_question_id_keeps_only_that_questions_answers_with_the_same_body_rules(
     revealed = when >= timedelta(0)
     expected = {
         tw.q_before: ["p2_a", "p1"],
-        tw.q_before_2: ["p2_b", "guest"],
+        tw.q_before_2: ["p2_b", "p3"],
         tw.q_after: [],
     }
     for qid, names in expected.items():
@@ -458,7 +455,7 @@ def test_the_filtered_list_is_the_full_list_restricted_to_that_question(
 # ---------------------------------------------------------------- limit 기본값과 범위
 
 
-async def _season_with_guest_answers(
+async def _season_with_many_answers(
     aapi: AnswerApi, auth_db: Any, n: int
 ) -> tuple[Person, str, list[str]]:
     owner = aapi.person(f"많은답{secrets.token_hex(3)}")
@@ -483,7 +480,7 @@ async def _season_with_guest_answers(
 async def test_the_default_limit_is_50(
     aapi: AnswerApi, auth_db: Any, n: int, first_len: int, has_next: bool
 ) -> None:
-    owner, code, ids = await _season_with_guest_answers(aapi, auth_db, n)
+    owner, code, ids = await _season_with_many_answers(aapi, auth_db, n)
     page = aapi.answers_ok(owner, code)
     assert [a["id"] for a in page["answers"]] == ids[:first_len]
     assert (page["next_cursor"] is not None) is has_next
@@ -491,7 +488,7 @@ async def test_the_default_limit_is_50(
 
 @pytest.mark.parametrize("limit", ["1", "100"])
 async def test_limit_1_and_100_are_accepted(aapi: AnswerApi, auth_db: Any, limit: str) -> None:
-    owner, code, ids = await _season_with_guest_answers(aapi, auth_db, 101)
+    owner, code, ids = await _season_with_many_answers(aapi, auth_db, 101)
     page = aapi.answers_ok(owner, code, limit=limit)
     assert [a["id"] for a in page["answers"]] == ids[: int(limit)]
     assert page["next_cursor"] is not None
@@ -518,7 +515,6 @@ async def test_answers_are_ordered_by_created_at_then_id_string(
     early = await make.answer(
         SimpleNamespace(id=uuid.UUID(tw.q_before)),
         nickname="이른답",
-        guest_token=new_guest_token(),
         created_at=tw.reveal - timedelta(days=30),
     )
     for viewer in (tw.p1, tw.owner):
@@ -568,11 +564,11 @@ async def test_answer_fields_equal_the_stored_rows(
 # ---------------------------------------------------------------- 응답에 나오지 않는 것
 
 
-def test_answer_list_responses_contain_no_account_id_phone_or_guest_token(
+def test_answer_list_responses_contain_no_account_id_or_phone(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
-    people = (tw.owner, tw.p1, tw.p2, tw.stranger)
-    forbidden = [GUEST_TOKEN]
+    people = (tw.owner, tw.p1, tw.p2, tw.p3, tw.stranger)
+    forbidden: list[str] = []
     for p in people:
         forbidden += [p.user_id, p.user_id.replace("-", ""), mask_phone(e164(p.phone))]
         forbidden += phone_leak_forms(p.phone)
@@ -800,7 +796,7 @@ def by_name_question(tw: AnswerWorld, name: str) -> str:
         "p2_a": tw.q_before,
         "p1": tw.q_before,
         "p2_b": tw.q_before_2,
-        "guest": tw.q_before_2,
+        "p3": tw.q_before_2,
     }[name]
 
 

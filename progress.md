@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-02 — #70 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정 + db-reviewer 두 번(첫 실사용). 계약 eaa1738·4e0f1c2(대표 승인) → 인수 테스트(8e104e2·80bae7c·83799fc) → 설계 메모 → db-reviewer 3a(고칠 것: 안전 검사 두 조건) → 구현(7fa98c4·29e542d·701e379) → db-reviewer 3c 승인 → QA 통과(pytest 3682, 0008 손 확인, 뮤턴트 126개 중 비동등 생존 없음) → 권고 반영(82dfe88·8207700, pytest 3685).
+- **결정과 이유**
+  - 대표: 게스트 흔적을 열까지 지운다. `features.json` `guest-claim` 항목은 대표 허락으로 PM이 지움(만들 일이 없어짐).
+  - PM: 0008 안전 검사는 `user_id IS NULL` 또는 `guest_token IS NOT NULL`이면 아무것도 바꾸지 않고 멈춘다(값을 몰래 지우지 않음).
+  - db-reviewer: 인덱스 R1(seasons `(owner_user_id, created_at DESC, id)`)·R2(부분 UNIQUE → 제약, `ix_answers_question_id` 삭제)를 0008에 묶음. 잠금은 seasons → answers, `lock_timeout` 5초.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨). 배포는 0008 Job → 새 코드 순서, 그 사이 몇 초 답 쓰기 실패(무중단 아님). #72(계정 삭제 잠금 수), #74(부하 테스트 출력), #67·#68(DB 기계 검사).
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 다음 항목 또는 #67·#68.
+
+## 2026-12-02 — #70 구현: 게스트 답 지우기, 마이그레이션 0008 (backend-dev)
+
+- **한 일**: 계약 eaa1738·4e0f1c2 구현, 인수 테스트(8e104e2, 80bae7c, 83799fc) 수정 없이 통과(pytest 3682, `/tmp/70-impl-pytest.txt`). `server/migrations/versions/0008_drop_guest_answers.py`, 모델(`Answer.user_id` NOT NULL, `guest_token` 삭제, UNIQUE 제약, 시즌 인덱스 `(owner_user_id, created_at DESC, id)`), `app/services/accounts.py`(`claim_guest`) 삭제, `ON CONFLICT (question_id, user_id)` 술어 없이, NULL 분기 정리. 단위 테스트 게스트 행 → 계정 행, 0008 오류 문구·순서 테스트(`tests/unit/test_migration_0008_internals.py`). overview, `docs/ops/deploy.md` 되돌리기, AGENTS.md, backend-dev 정의, testing.md.
+- **결정과 이유**: db-reviewer F1·L1·L2 반영. 0008은 `SET LOCAL lock_timeout = '5s'` → `LOCK TABLE seasons, answers`(앱과 같은 순서) → 한 번 훑어 `user_id` NULL·`guest_token` 있음을 세고, 하나라도 있으면 조건별 행 수만 담아 실패(잃는 값 없음). 배포는 0008 먼저 → 새 코드, 되돌릴 때 코드 먼저 → downgrade(새 `ON CONFLICT`는 0007에서 arbiter를 못 찾는다).
+- **남은 일**: db-reviewer 3c, qa-reviewer 검수. PM: `features.json`의 `guest-claim` 설명·단계, `docs/product/roadmap.md` 4번 행, `requirements/auth.md:42`·`guest-answer.md:35`의 `claim_guest` 문장.
+- **막힌 것**: 없음.
+- **다음 시작점**: `server/migrations/versions/0008_drop_guest_answers.py`, `server/app/services/answering.py` `create_answer`.
+
+---
+
 ## 2026-12-02 — #69 구현 (backend-dev)
 
 - **한 일**: 계약 9a9511f·19bcb0a 구현, 인수 테스트(c7811e1, 5ede6ec, 8060461) 수정 없이 통과(pytest 3579). `GET /invites/{code}/tree` → `/summary`(옛 경로 404), `answering.read_tree` → `read_summary`. `answers.list_answers`·`count_answers`·`Viewer`, `answering.is_participant` 삭제, 쓰던 단위 테스트 정리. overview, server README 갱신.

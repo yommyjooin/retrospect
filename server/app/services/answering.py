@@ -204,12 +204,12 @@ async def _participants(
 ) -> tuple[_Participant, ...]:
     """시즌 참여자(답이 있는 계정). 각자 가장 이른 답의 (`created_at`, `id`) 순서, 지금 닉네임.
 
-    게스트 답(`user_id`가 NULL)은 참여자가 아니다. 답이 있는 계정은 닉네임이 있다(계약).
+    답이 있는 계정은 닉네임이 있다(계약).
     """
     first = (
         select(Answer.user_id, Answer.created_at, Answer.id)
         .join(Question, Question.id == Answer.question_id)
-        .where(Question.season_id == season_id, Answer.user_id.is_not(None))
+        .where(Question.season_id == season_id)
         .order_by(Answer.user_id, Answer.created_at, Answer.id)
         .ext(distinct_on(Answer.user_id))
         .subquery()
@@ -280,7 +280,8 @@ async def list_answer_page(
     if not (season.owner_user_id == user_id or checked.participant):
         return [], False
 
-    is_mine = func.coalesce(Answer.user_id == user_id, false())
+    # `user_id`는 NOT NULL이고 INNER JOIN이라 NULL이 나오지 않는다.
+    is_mine = Answer.user_id == user_id
     body: ColumnElement[Any] = (
         Answer.body.expression
         if now >= season.reveal_at
@@ -420,14 +421,10 @@ async def create_answer(
             question_id=question_id,
             author_nickname=nickname,
             user_id=user_id,
-            guest_token=None,
             body=text,
             created_at=now,
         )
-        .on_conflict_do_nothing(
-            index_elements=[Answer.question_id, Answer.user_id],
-            index_where=Answer.user_id.is_not(None),
-        )
+        .on_conflict_do_nothing(index_elements=[Answer.question_id, Answer.user_id])
         .returning(Answer.id)
     )
     if inserted is None:

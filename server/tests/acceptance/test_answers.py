@@ -70,8 +70,8 @@ async def test_rerun_detector_catches_a_leaky_parameterised_select(
     oq = await make.question(other_season)
     mine = f"LEAKMARK-here-{uuid.uuid4().hex}"
     elsewhere = f"LEAKMARK-elsewhere-{uuid.uuid4().hex}"
-    await make.answer(q, guest_token=f"guest-{uuid.uuid4().hex}", body=mine)
-    await make.answer(oq, guest_token=f"guest-{uuid.uuid4().hex}", body=elsewhere)
+    await make.answer(q, body=mine)
+    await make.answer(oq, body=elsewhere)
 
     async with db() as s:
         with capture_app_sql() as captured:

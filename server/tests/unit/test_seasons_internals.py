@@ -223,7 +223,7 @@ async def test_season_reads_never_select_the_answer_body_column(
             Answer(
                 question_id=view.questions[0].id,
                 author_nickname="n",
-                guest_token="g",
+                user_id=owner,
                 body="비밀",
             )
         )
@@ -268,12 +268,11 @@ async def test_views_sum_question_counts_per_season_and_keep_empty_ones(sm: SM) 
         s.add(bare)
     assert isinstance(busy, service.SeasonView) and isinstance(quiet, service.SeasonView)
     per_question = {busy.questions[0].id: 3, busy.questions[2].id: 1, quiet.questions[1].id: 2}
+    writers = [await _user(sm) for _ in range(max(per_question.values()))]
     async with sm.begin() as s:
         for qid, n in per_question.items():
-            for i in range(n):
-                s.add(
-                    Answer(question_id=qid, author_nickname="n", guest_token=f"{qid}{i}", body="b")
-                )
+            for writer in writers[:n]:
+                s.add(Answer(question_id=qid, author_nickname="n", user_id=writer, body="b"))
     async with sm.begin() as s:
         got = await service.get_season(s, owner, busy.id)
         rows = [await s.get(Season, i) for i in (busy.id, quiet.id, bare.id)]
