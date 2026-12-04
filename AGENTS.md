@@ -61,7 +61,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
-- 폴더 주인: `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `progress.md`, `AGENTS.md`, `docs/product/roadmap.md`)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
+- 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `progress.md`, `AGENTS.md`, `docs/product/roadmap.md`)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
