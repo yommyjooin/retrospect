@@ -160,6 +160,8 @@ svg{display:block}
 .ans .a.clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ans .more{height:48px;display:inline-flex;align-items:center;gap:4px;color:var(--link);font-size:15px;font-weight:700;background:none;border:0;padding:0 12px 0 0;text-decoration:underline}
 .ans .link{margin-top:8px;display:flex;gap:8px;align-items:flex-start;font-size:14px;color:var(--sub);line-height:1.5}
+/* 시즌 주인이 지우거나 보관한 질문의 내 답 (12-04 대표): 질문 바로 아래 회색 13px 한 줄. 색이 아니라 글자로 알린다. 경고 색·아이콘 없음. --meta / 종이 약 6.6:1 */
+.ans .qstate{display:block;font-size:13px;line-height:1.5;color:var(--meta);margin-top:2px}
 .mark{font:700 13px/1.5 var(--f-body);border:2px solid var(--ink);border-radius:6px;padding:0 6px;background:var(--gold);color:var(--ink);flex:none}
 /* 한마디 */
 .mine{padding:12px 16px;margin-bottom:12px}
@@ -412,15 +414,15 @@ svg{display:block}
     <article class="card ans"><p class="q">올해 나를 신나게 한 작은 물건이나 장소는?</p>
       <p class="a clamp">을지로 문방구에서 산 빨간 스테이플러. 처음엔 그냥 색이 예뻐서 샀는데, 그 뒤로 영수증이며 전시 티켓이며 손에 잡히는 건 다 찍어서 공책에 붙이기 시작했다. 일 년 치를 넘겨 보니 내가 어디를 다녔는지 지도처럼 보여서 이상하게 뿌듯했다.</p>
       <button class="more" type="button" aria-expanded="false">더 읽기 ⌄</button></article>
-    <article class="card ans"><p class="q">올해의 나에게 이름을 붙인다면?</p>
+    <article class="card ans"><p class="q">올해의 나에게 이름을 붙인다면?</p><span class="qstate">시즌에서 보관된 질문</span>
       <p class="a">느린 산책가</p>
       <p class="link" style="padding-bottom:10px"><span class="mark">답장</span><span>생일 27에 이어 씀: 여전히 느리게, 대신 멀리</span></p></article>
-    <article class="card ans"><p class="q">요즘 하루 중 기다려지는 작은 낙은?</p>
+    <article class="card ans"><p class="q">요즘 하루 중 기다려지는 작은 낙은?</p><span class="qstate">시즌에서 지워진 질문</span>
       <p class="a" style="padding-bottom:10px">퇴근길 붕어빵</p></article>
   </div>
   <nav class="tabs" data-on="home" aria-label="주 메뉴"></nav>
 </div>
-<p class="cap">아지트 → 다이어리 타일(1). 오래 읽는 곳이라 밝은 종이 바탕. 긴 답은 세 줄 뒤 "더 읽기"(48px). 참여 중 시즌(병편지) 칩에는 내 답만.</p>
+<p class="cap">아지트 → 다이어리 타일(1). 오래 읽는 곳이라 밝은 종이 바탕. 긴 답은 세 줄 뒤 "더 읽기"(48px). 참여 중 시즌(병편지) 칩에는 내 답만. 시즌 주인이 질문을 보관하거나 지워도 내 답은 다이어리에 남는다(12-04 대표). 그 답 카드에는 질문 바로 아래 회색 13px 한 줄 "시즌에서 보관된 질문" / "시즌에서 지워진 질문"(둘째·셋째 카드). 색·아이콘 없이 글자만, 답 카드의 다른 모양과 동작은 같다.</p>
 </section>
 
 <!-- ===== 20-2 다이어리 펼침 ===== -->
