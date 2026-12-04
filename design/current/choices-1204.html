@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>대표가 고를 것 (12-04) — 선택색 · 보조 버튼 · 픽셀 글꼴 · 안내 반복 · 질문 다듬기</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다. */
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9",monospace; --f-title:"Black Han Sans","Gothic A1",sans-serif;
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:600 15px/1 var(--f-body)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+.htitle{font:30px/1.2 var(--f-title);color:var(--on-bg);-webkit-text-stroke:0;text-shadow:2px 2px 0 var(--ink)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub);letter-spacing:.02em}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:700 17px/1 var(--f-body);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== choices-1204 추가분. 위 base 값은 바꾸지 않는다. 새 변수는 docs/design/system.md 기준 이름 ===== */
+:root{--fs-1:13px;--fs-2:14px;--fs-3:16px;--fs-4:18px;--fs-5:22px;--fs-6:26px;--r-xs:4px;--r-s:8px;--r-l:16px;--r-pill:999px;--shadow-m:0 3px 0 var(--ink);--shadow-s:0 2px 0 var(--ink);--danger:#B01E30}
+.theme-fir{--cta-soft:#FFF4CF}
+.theme-night{--cta-soft:#FFE9D2}
+
+/* 보드 (폰 밖) */
+html,body{background:#E7E3DA}
+body{padding:24px 24px 96px;font-family:var(--f-body);color:#1F2329;word-break:keep-all}
+.doc{max-width:1760px;margin:0 auto}
+.doc h1{font:28px/1.3 var(--f-title)}
+.doc p{font-size:15px;line-height:1.6;color:#2E3540;max-width:1100px;margin-top:6px}
+.ctl{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.ctl span{font:700 15px var(--f-body);margin-right:4px}
+.ctl button{min-height:48px;padding:0 18px;border:2px solid #141414;border-radius:999px;background:#FFFDF6;color:#141414;font:700 16px var(--f-body);cursor:pointer}
+.ctl button[aria-pressed="true"]{background:#141414;color:#FFFFFF}
+.part{max-width:1760px;margin:48px auto 0}
+.part>h2{font:700 22px/1.4 var(--f-body);border-bottom:2px solid #141414;padding-bottom:6px}
+.part>p{font-size:15px;line-height:1.6;color:#2E3540;margin-top:8px;max-width:1100px}
+.lane{display:flex;flex-wrap:wrap;gap:40px 28px;margin-top:20px;align-items:flex-start}
+.lane+.lane{margin-top:32px}
+.shot{width:390px;display:flex;flex-direction:column;gap:10px}
+.shot.wide{width:auto}
+.nm{display:inline-block;align-self:flex-start;font:44px/1 var(--f-title);background:#141414;color:#FFFFFF;padding:8px 16px 6px;border-radius:10px;letter-spacing:.02em}
+.nm.sm{font-size:30px;padding:6px 12px 4px}
+.cap{font:700 16px/1.45 var(--f-body)}
+.note{font-size:14px;line-height:1.6;color:#3D4552}
+.note b{color:#1F2329}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #141414,0 10px 0 rgba(20,20,20,.18);flex:none;word-break:keep-all}
+.phone button{font-family:inherit;cursor:pointer}
+.phone svg{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.cropw{height:270px;overflow:hidden;border-radius:28px 28px 0 0;box-shadow:0 0 0 2px #141414}
+.cropw .phone{box-shadow:none}
+
+/* 흐름 화면 공통 (system.md 4절 "흐름 화면") */
+.fh{flex:none;height:56px;display:flex;align-items:center;padding:0 8px}
+.ib{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none;border-radius:var(--r)}
+.ib:focus-visible,.addz:focus-visible,.qe:focus-visible,.qh:focus-visible{outline:3px solid var(--cta);outline-offset:-3px}
+.gap48{width:48px;flex:none}
+.grow{flex:1}
+.scroll{flex:1;min-height:0;overflow-y:auto;padding:0 var(--pad) 24px}
+.ft{font:var(--fs-6)/1.25 var(--f-title);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);padding-top:4px}
+.fsub{font-size:var(--fs-2);line-height:1.5;color:var(--on-bg-sub);margin-top:8px}
+.cta2{flex:none;padding:12px var(--pad) 16px;background:var(--bg);box-shadow:0 -2px 0 var(--bg2)}
+.pb{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:56px;border:2px solid var(--ink);border-radius:var(--r);background:var(--cta);color:var(--cta-ink);font:700 var(--fs-4)/1 var(--f-body);box-shadow:var(--shadow)}
+.pb:active{transform:translateY(3px);box-shadow:var(--shadow-press)}
+
+/* 구역 머리글 3번: 픽셀 아이콘 + 글자 (proto-yard zh3). 테마 바탕 위 흰색, 종이 위 먹 */
+.zh{display:flex;align-items:center;gap:8px;margin:24px 0 8px;font:700 var(--fs-2)/1.45 var(--f-body);color:var(--on-bg)}
+.card .zh,.sheet .zh{color:var(--ink)}
+.zh svg{flex:none}
+
+/* 질문 줄: a4-season #13 손맛 카드(흰 카드 + 먹 테두리 + 그림자) + 오른쪽 손잡이. 카드를 누르면 고치기 시트(›) */
+.ql{list-style:none}
+.q13{display:flex;align-items:stretch;position:relative;margin-bottom:8px;background:#FFFFFF;color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow-m)}
+.q13 .qt{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:60px;padding:8px 4px 8px 12px;border:0;background:none;text-align:left;font:400 var(--fs-3)/1.45 var(--f-body);color:var(--ink);border-radius:10px 0 0 10px}
+.q13 .qt .tx{flex:1}
+.q13 .handle{width:56px;min-height:48px;display:grid;place-items:center;background:none;border:0;border-left:2px dashed #CFC8B6;flex:none;cursor:grab;color:#6F7480;border-radius:0 10px 10px 0}
+.q13 .handle i{display:grid;grid-template-columns:repeat(2,5px);gap:4px}
+.q13 .handle i b{width:5px;height:5px;background:currentColor;display:block}
+.q13.lift{transform:translate(6px,-8px) rotate(-1.4deg);box-shadow:0 8px 0 var(--ink);z-index:2;background:var(--cta-soft)}
+.q13.lift .handle{color:var(--ink)}
+.drop{list-style:none;height:0;border-top:4px dashed var(--ink);margin:-2px 8px 6px;position:relative;z-index:1}
+.q13 .qt:focus-visible,.q13 .handle:focus-visible{outline:3px solid var(--ink);outline-offset:-4px}
+.chev{flex:none;width:24px;text-align:center;font-size:22px;line-height:1;color:var(--meta)}
+
+/* 5-1: 구역 끝 "+ 지난날에 더하기" 글자 링크급 줄 */
+.addz{display:flex;align-items:center;gap:8px;min-height:48px;width:100%;padding:0 4px;margin-top:-2px;border:0;background:none;color:var(--on-bg);font:700 var(--fs-3)/1.2 var(--f-body);text-align:left;border-radius:var(--r)}
+.addz span{text-decoration:underline;text-underline-offset:3px}
+
+/* 종이 바탕 흐름 (12-04 PM: a4-season #13 기준). 종이 위 큰 제목은 그림자 없음(system.md 4절) */
+.phone.paper .ft{color:var(--ink);text-shadow:none}
+.phone.paper .fsub{color:var(--sub)}
+.phone.paper .zh{color:var(--ink)}
+.phone.paper .addz{color:var(--link)}
+.phone.paper .cta2{background:var(--paper);box-shadow:0 -1px 0 var(--hair)}
+.phone.paper .ib:focus-visible{outline-color:var(--ink)}
+.garland{height:16px;flex:none;margin-top:-4px}
+.garland svg{width:390px;height:16px;display:block}
+/* 1단계 질문 세트 타일 (a4-season #13-1). 선택 = 1-B: 먹 테두리 바깥선 + 눌림 + 체크 */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:16px}
+.tset{min-height:136px;padding:0;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;align-items:stretch;border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);position:relative;font:inherit;text-align:left;color:var(--ink)}
+.tset .face{height:84px;display:grid;place-items:center;border-bottom:2px solid var(--ink)}
+.tset .nm2{display:block;padding:8px 12px 10px;font:700 var(--fs-3)/1.3 var(--f-body)}
+.tset .nm2 small{display:block;font:400 var(--fs-1)/1.35 var(--f-body);color:var(--meta);margin-top:2px}
+.tset.on{transform:translateY(3px);box-shadow:var(--shadow-press);outline:3px solid var(--ink);outline-offset:3px}
+.tset .chk{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#FFFFFF;display:grid;place-items:center;border:2px solid #FFFFFF}
+.f-plaid{background-color:#D7263D;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 6px,transparent 6px 18px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 6px,transparent 6px 18px)}
+.f-gold{background:#F5C842;background-image:radial-gradient(rgba(255,255,255,.55) 1.5px,transparent 2px);background-size:14px 14px}
+.f-sky{background:#8EC5E8;background-image:radial-gradient(#FFFFFF 1.5px,transparent 2px);background-size:16px 16px}
+.f-pap{background:#F1EEE4;background-image:repeating-linear-gradient(0deg,transparent 0 13px,#D9D4C7 13px 14px)}
+.bub{position:relative;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow-m);padding:12px 16px;font-size:var(--fs-2);line-height:1.5;margin-top:20px}
+.bub::before{content:"";position:absolute;top:-8px;left:76px;width:12px;height:12px;background:var(--paper);border-left:2px solid var(--ink);border-top:2px solid var(--ink);transform:rotate(45deg)}
+.inp{height:56px;display:flex;align-items:center;padding:0 16px;border:2px solid var(--ink);border-radius:var(--r);background:#FFFFFF;font:400 var(--fs-4)/1 var(--f-body);color:var(--ink)}
+.irows{background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;margin-top:16px;color:var(--ink)}
+.irw{display:flex;align-items:center;gap:12px;min-height:56px;padding:0 8px 0 16px;border-bottom:1px solid var(--hair)}
+.irw:last-child{border-bottom:0}
+.irw .k{width:72px;flex:none;font-size:var(--fs-2);color:var(--sub)}
+.irw .v{flex:1}
+/* 고치기 시트의 위험 동작: 글자 링크 + --danger */
+.dl{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:8px;background:none;border:0;color:var(--danger);font:700 var(--fs-3)/1 var(--f-body);text-decoration:underline;text-underline-offset:3px}
+.ta.val{color:var(--ink)}
+
+/* 선택 표시: 1-A = 강조색, 1-B = 종이 + 먹 테두리 + 굵게 (기본은 1-B) */
+.sg{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:var(--r-l);background:var(--paper2)}
+.sg button{flex:1;min-height:48px;border:2px solid transparent;border-radius:var(--r-s);background:none;font:400 var(--fs-3)/1.2 var(--f-body);color:var(--meta)}
+.sg button.on{background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:var(--shadow-s);font-weight:700}
+.selA .sg button.on{background:var(--cta);color:var(--cta-ink)}
+.tcs{display:flex;flex-wrap:wrap;gap:8px}
+.tc{display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:0 16px;border-radius:var(--r-pill);border:2px solid var(--on-bg-sub);background:none;color:var(--on-bg);font:400 var(--fs-3)/1 var(--f-body)}
+.tc .ck{display:none}
+.tc.on{border-color:var(--ink);box-shadow:var(--shadow-s);font-weight:700;background:var(--paper);color:var(--ink)}
+.tc.on .ck{display:block}
+.selA .tc.on{background:var(--cta);color:var(--cta-ink)}
+.flb{display:block;font:700 var(--fs-2)/1.4 var(--f-body);color:var(--on-bg);margin:20px 0 8px}
+
+/* 내 것 표시 (강조색, 12-04 대표) */
+.mychip,.wchip{flex:none;font:700 var(--fs-1)/1 var(--f-body);padding:7px 10px 6px;border-radius:var(--r-pill);border:1.5px solid var(--ink)}
+.mychip{background:var(--cta);color:var(--cta-ink)}
+.wchip{background:var(--paper);color:var(--ink);box-shadow:var(--shadow-s)}
+.me{display:inline-block;font:13px/1 var(--f-pixel);padding:3px 6px 2px;border-radius:var(--r-xs);border:1.5px solid var(--ink);background:var(--cta);color:var(--cta-ink);margin-left:6px;vertical-align:2px}
+.rs{padding:12px 16px 16px;margin-top:24px}
+.rs h2{font:700 var(--fs-4)/1.45 var(--f-body);min-height:40px;display:flex;align-items:center;margin-bottom:8px}
+.rq{display:flex;align-items:center;gap:12px;min-height:56px;border-bottom:1px solid var(--hair);font:700 var(--fs-3)/1.4 var(--f-body)}
+.rq .t{flex:1}
+.ac{display:flex;gap:12px;align-items:flex-start;padding:12px;margin:12px 0;border:2px solid var(--ink);border-radius:var(--r);background:#FFFFFF;box-shadow:var(--shadow-m)}
+.ac b{display:block;font:700 var(--fs-2)/1.4 var(--f-body)}
+.ac p{font-size:var(--fs-3);line-height:1.5}
+.av{width:44px;height:44px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;flex:none;color:#141414;overflow:hidden}
+.av.sm{width:36px;height:36px}
+.av.lg{width:56px;height:56px}
+
+/* 보조 버튼: 2-A = 흰 테두리 속 비움 52, 2-B = 종이 채움 + 먹 테두리 + 그림자 56/48 */
+.sx{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;font:700 var(--fs-4)/1 var(--f-body);border-radius:var(--r);border:2px solid var(--ink)}
+.sx.s{width:auto;padding:0 16px;font-size:var(--fs-3)}
+.secA .sx{height:52px;background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none}
+.secA .card .sx,.secA .leaf .sx{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.secA .sx.s{height:48px}
+.secB .sx{height:56px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
+.secB .sx.s{height:48px;box-shadow:var(--shadow-m)}
+.sx:active{transform:translateY(2px)}
+.hd5{flex:1;font:var(--fs-5)/1.25 var(--f-title);color:var(--on-bg);text-shadow:2px 2px 0 var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tl{min-height:48px;padding:0 12px;background:none;border:0;color:var(--on-bg);font:700 var(--fs-3)/1 var(--f-body);text-decoration:underline;text-underline-offset:3px}
+.room{position:relative;height:300px;flex:none;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);background:linear-gradient(#3B337B 0 52%,#2A2660 52% 54%,#6E64A8 54%)}
+.room .win{position:absolute;left:40px;top:34px;width:96px;height:76px;border:4px solid #141414;background:#0C1230;box-shadow:inset 0 0 0 3px #F1EEE4}
+.room .win::after{content:"";position:absolute;left:58px;top:12px;width:12px;height:12px;border-radius:50%;background:#FFF1C9}
+.room .cell{position:absolute;left:150px;top:214px;width:120px;height:56px;border:3px dashed #F5C842;background:rgba(245,200,66,.28);border-radius:4px}
+.room .obj{position:absolute;left:186px;top:150px}
+.pk{display:flex;gap:12px;align-items:flex-start;padding:16px}
+.pki{width:64px;height:64px;border:2px solid var(--ink);border-radius:var(--r-s);display:grid;place-items:center;background:#E5F0E8;flex:none}
+.pkt{font:700 var(--fs-4)/1.45 var(--f-body)}
+.pad20{padding:16px var(--pad) 0;flex:none}
+.who{display:flex;align-items:center;justify-content:center;gap:8px;font:700 var(--fs-4)/1 var(--f-body)}
+.stage{flex:1;position:relative;min-height:0}
+.leaf{position:absolute;top:4px;bottom:12px;left:28px;right:28px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r-l);box-shadow:var(--shadow);padding:28px 20px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;overflow:hidden}
+.leaf::before{content:"";position:absolute;left:0;right:0;top:0;height:7px;background:repeating-linear-gradient(-45deg,#D7263D 0 8px,#FFFDF6 8px 14px,#2F6FB5 14px 22px,#FFFDF6 22px 28px)}
+.leaf h2{font:700 var(--fs-4)/1.45 var(--f-body)}
+.leaf p{font-size:var(--fs-3);line-height:1.6;color:var(--sub);margin-bottom:8px}
+.fnav2{flex:none;display:flex;align-items:center;padding:4px 12px 24px}
+.rb{width:52px;height:52px;border-radius:50%;background:var(--paper);color:var(--ink);border:2px solid var(--ink);box-shadow:var(--shadow-m);display:grid;place-items:center}
+.rb[disabled]{opacity:.4}
+
+/* 시트 */
+.sh{display:flex;flex-direction:column;padding-bottom:24px}
+.sh-top{display:flex;align-items:center;min-height:56px}
+.sh-top h2{flex:1;font:700 var(--fs-4)/1.45 var(--f-body)}
+.sh-top .ib{margin-right:-12px;color:var(--ink)}
+.fl{display:block;font:700 var(--fs-2)/1.4 var(--f-body);color:var(--ink);margin:16px 0 8px}
+.ta{min-height:96px;border:3px solid var(--ink);border-radius:var(--r);background:#FFFFFF;padding:12px 16px;font:var(--fs-3)/1.6 var(--f-body);color:var(--meta);box-shadow:0 0 0 3px var(--cta)}
+.zm{display:flex;align-items:center;gap:8px;font:700 var(--fs-2)/1.4 var(--f-body);color:var(--ink);margin-top:4px}
+.alt{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--hair)}
+.alt span{flex:1;font-size:var(--fs-3);line-height:1.45}
+.alt .sx.s{height:48px;background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:var(--shadow-m)}
+.addbig{margin-top:24px;height:56px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow)}
+
+/* 5-0: 작업 폴더 final.html 8-2 그대로 옮김 (a4-season #13-2) */
+.s0 .garl{height:16px;flex:none;margin-top:-4px;background-image:radial-gradient(circle at 6px 9px,#D7263D 3px,transparent 3.6px),radial-gradient(circle at 18px 9px,#F5C842 2.6px,transparent 3.2px),linear-gradient(#2E7D4A,#2E7D4A);background-size:24px 16px,24px 16px,100% 3px;background-repeat:repeat-x,repeat-x,no-repeat;background-position:0 0,0 0,0 6px}
+.s0 .ibtn{color:var(--ink)}
+.s0 .htl{font:30px/1.2 var(--f-title);color:var(--ink);text-shadow:2px 2px 0 var(--accent)}
+.s0 .lead{font-size:16px;color:var(--sub);margin:6px 0 12px;line-height:1.5}
+.s0 .sc0{flex:1;min-height:0;overflow-y:auto;padding:0 var(--pad) 16px}
+.s0 .qlist{display:flex;flex-direction:column;gap:8px}
+.s0 .qrow{display:flex;align-items:stretch;background:#fff;border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px 0 var(--ink);position:relative}
+.s0 .qrow .qt{flex:1;display:block;padding:8px 0 8px 12px;min-height:60px;color:inherit;text-decoration:none}
+.s0 .qrow .q{display:block;font-size:16px;line-height:1.4;margin-top:4px}
+.s0 .seg-chip{display:inline-block;font:13px/1 var(--f-pixel);padding:4px 7px 3px;border:1.5px solid var(--ink);border-radius:6px;color:var(--ink)}
+.s0 .c-past{background:#F5C842}.s0 .c-now{background:#9ED9A8}.s0 .c-next{background:#A9CBF0}.s0 .c-open{background:#F7B6C8}
+.s0 .handle{width:56px;min-height:48px;display:grid;place-items:center;background:none;border:0;border-left:2px dashed #CFC8B6;flex:none;color:#6F7480}
+.s0 .handle i{display:grid;grid-template-columns:repeat(2,5px);gap:4px}
+.s0 .handle i b{width:5px;height:5px;background:currentColor;display:block}
+.s0 .qrow.lift{transform:translate(6px,-8px) rotate(-1.4deg);box-shadow:0 8px 0 var(--ink);z-index:2;background:#FFF7D6}
+.s0 .qrow.lift .handle{color:var(--ink)}
+.s0 .dropline{height:0;border-top:4px dashed var(--accent);margin:-2px 8px}
+.s0 .addrow{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 4px;color:var(--link);font-weight:700;text-decoration:none}
+.s0 .cta{background:var(--paper)}
+/* 5-0b 시트: a4-season #13-3 그대로 */
+.s0 .sheet h3{font:700 19px/1.3 var(--f-body)}
+.s0 .shtop0{display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;min-height:48px}
+.s0 .fl0{font:700 14px/1.4 var(--f-body);display:block;margin:0 0 8px;color:var(--ink)}
+.s0 .chunk{display:flex;gap:6px;padding:4px;border:2px solid var(--ink);border-radius:14px;background:var(--paper2)}
+.s0 .chunk button{flex:1;min-height:48px;border:0;border-radius:10px;background:none;font:700 15px var(--f-body);color:var(--sub)}
+.s0 .chunk button.on{background:var(--cta);color:var(--cta-ink);border:2px solid var(--ink);box-shadow:0 2px 0 var(--ink)}
+.s0 .textarea{width:100%;border:2px solid var(--ink);border-radius:12px;padding:12px 16px;font:16px/1.6 var(--f-body);min-height:96px;background:#fff;box-shadow:0 0 0 3px var(--cta)}
+.s0 .alt0{display:flex;align-items:center;gap:10px;min-height:60px;border-bottom:1px dashed #CFC8B6}
+.s0 .alt0 span{flex:1;font-size:16px;line-height:1.45}
+.s0 .sbtn{min-height:48px;min-width:68px;padding:0 14px;border-radius:10px;border:2px solid var(--ink);background:var(--paper);font:700 15px var(--f-body);color:var(--ink);box-shadow:0 3px 0 var(--ink)}
+.s0 .btn.danger{background:none;border:0;box-shadow:none;color:#B01E30;height:48px;text-decoration:underline}
+
+/* 판 3: 픽셀 글꼴 견본 */
+.fp{width:390px;border:2px solid #141414;border-radius:16px;overflow:hidden;background:#FFFDF6}
+.fpA{--px:"Galmuri11",monospace;--pxs:13px}
+.fpB{--px:"Galmuri14",monospace;--pxs:14px}
+.fpC{--px:"Galmuri14",monospace;--pxs:15px}
+.fp .px{font-family:var(--px);font-size:var(--pxs);line-height:1.4;letter-spacing:0}
+.fp .z{position:relative}
+.fp .sc{height:150px;background-color:#0C1230;background-image:radial-gradient(#B9C0F0 1px,transparent 1.5px),radial-gradient(#FFF6D8 1px,transparent 1.5px);background-size:37px 29px,53px 41px;background-position:4px 6px,20px 14px}
+.fp .dchip{position:absolute;left:12px;top:12px;background:#FFFFFF;color:#141414;border:1.5px solid #141414;border-radius:999px;padding:5px 12px 4px;white-space:nowrap}
+.fp .ovl{position:absolute;left:14px;top:60px;color:#C9D3EE;text-shadow:2px 2px 0 #141414}
+.fp .orn{position:absolute;right:56px;top:76px;width:52px;height:52px;border-radius:50%;border:2px solid #1B1530;background:#F7B6C8;box-shadow:0 3px 0 #1B1530}
+.fp .orn .me{position:absolute;left:50%;bottom:-16px;transform:translateX(-50%);margin:0;font-family:var(--px);font-size:var(--pxs);white-space:nowrap}
+.fp .th{background:var(--bg);color:var(--on-bg);padding:16px 14px;display:flex;gap:24px;align-items:center;flex-wrap:wrap}
+.fp .th .lb{color:var(--on-bg-sub)}
+.fp .zhp{display:flex;align-items:center;gap:8px;color:var(--on-bg)}
+.fp .pp{background:#FFFDF6;color:#141414;padding:16px 14px;display:flex;gap:16px;align-items:center;min-height:120px}
+.fp .pp .lb{color:var(--meta);flex:1}
+.fp .pmark{width:84px;height:84px;border-radius:50%;border:3px solid #B01E30;color:#B01E30;display:grid;place-content:center;text-align:center;transform:rotate(9deg);flex:none}
+.fp .pmark b{display:block;font:18px/1.1 var(--f-title)}
+.fp .tagline{display:block;font:700 13px/1.4 var(--f-body);color:#3D4552;padding:8px 14px;background:#F1EEE4;border-top:1px solid #D9D4C7}
+
+/* 판 4: 순서 그림 */
+.seq{display:flex;flex-wrap:wrap;gap:16px 10px;align-items:flex-start;margin-top:12px}
+.mini{width:156px;display:flex;flex-direction:column;gap:8px}
+.mf{position:relative;width:156px;height:300px;border-radius:18px;border:2px solid #141414;overflow:hidden;background:linear-gradient(#0C1230 0 64%,#2A2660 64% 70%,#ECEEFB 70%)}
+.mf .tr{position:absolute;left:50%;top:132px;transform:translateX(-50%)}
+.mf.lit .tr{filter:drop-shadow(0 0 8px rgba(255,211,77,.8))}
+.mf .ppl{position:absolute;left:14px;right:14px;bottom:28px;display:flex;justify-content:space-between}
+.mf .ppl i{width:10px;height:16px;background:#2F6FB5;border:2px solid #141414;border-radius:3px 3px 0 0}
+.mf .ppl i:nth-child(2n){background:#D7263D}.mf .ppl i:nth-child(3n){background:#F5C842}
+.mf.lit .ppl{display:none}
+.mb{position:absolute;left:8px;right:8px;top:14px;background:#FFFDF6;color:#141414;border:2px solid #141414;border-radius:12px;box-shadow:0 3px 0 #141414;padding:8px 10px;font:700 13px/1.45 var(--f-body)}
+.mb::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-6px;background:#FFFDF6;border-right:2px solid #141414;border-bottom:2px solid #141414;transform:rotate(45deg)}
+.mb small{display:block;font:400 13px/1.45 var(--f-body);color:#4A4F57;margin-top:4px}
+.mcap{font-size:13px;line-height:1.5;color:#2E3540}
+.mcap b{display:block;font:700 14px/1.4 var(--f-body);color:#1F2329}
+.res{font:700 14px/1.4 var(--f-body)}
+.res.on{color:#1F5FA8}.res.off{color:#565C66}
+.arr{align-self:center;font:700 20px var(--f-body);color:#141414;margin-top:-40px}
+</style>
+</head>
+<body>
+<header class="doc">
+<h1>대표가 고를 것 (12-04): 선택 · 보조 버튼 · 픽셀 글꼴 · 안내 반복 · 질문 다듬기</h1>
+<p>판마다 큰 이름표(1-A, 1-B …)로 고르면 됩니다. 근거와 디자이너 추천은 <code>design/current/choices-1204.md</code>. 기준 문서: <code>docs/design/system.md</code>. 나 = 털실, 시즌 주인 = 솔방울, 공개일 12월 25일.</p>
+<p>픽셀 글꼴(판 3)은 이 컴퓨터에 Galmuri11·Galmuri14가 깔려 있을 때만 제대로 보입니다(파일에 글꼴을 넣지 않았다). 없으면 고정폭 글꼴로 대신 보입니다.</p>
+<div class="ctl" role="group" aria-label="테마"><span>테마</span><button type="button" data-theme="theme-night" aria-pressed="true">남색 (기본)</button><button type="button" data-theme="theme-fir" aria-pressed="false">초록</button></div>
+</header>
+
+<!-- ========== 판 1 ========== -->
+<section class="part" aria-labelledby="h1p">
+<h2 id="h1p">판 1. 선택된 상태의 색</h2>
+<p>견본 화면: 위는 시즌 만들기 1단계의 질문 세트 칩, 아래 종이는 공개 후 읽기 시트 조각([질문 | 함께한 사람] 전환, "내 답" 칩, "나" 표), 맨 아래 주 버튼. 두 판은 선택 표시만 다르다. 강조색이 몇 군데 겹치는지 본다.</p>
+<div class="lane">
+<div class="shot"><span class="nm">1-A</span><p class="cap">선택 = 강조색(--cta)</p>
+<div class="phone theme-night selA" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><span class="gap48"></span><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">무엇을 돌아볼까요?</h1>
+  <span class="flb">질문 세트</span>
+  <div class="tcs" role="radiogroup" aria-label="질문 세트"><button class="tc on" type="button" role="radio" aria-checked="true"><svg class="ck" data-i="check" data-c="2"></svg>연말 회고</button><button class="tc" type="button" role="radio" aria-checked="false">관계 회고</button><button class="tc" type="button" role="radio" aria-checked="false">직접 짓기</button></div>
+  <div class="card rs">
+   <h2>질문별로 읽기</h2>
+   <div class="sg" role="tablist" aria-label="질문과 함께한 사람"><button class="on" type="button" role="tab" aria-selected="true">질문</button><button type="button" role="tab" aria-selected="false">함께한 사람</button></div>
+   <h3 class="zh"><svg data-i="hourglass" data-c="2"></svg>지난날</h3>
+   <div class="rq"><span class="t">올해 나를 신나게 한 작은 물건이나 장소는?</span><span class="mychip">내 답</span></div>
+   <div class="ac"><span class="av" style="background:#F1EEE4"><svg data-i="face" data-c="3"></svg></span><div><b>털실<span class="me">나</span></b><p>뜨개 가게 2층 작업대. 실 고르는 데만 한 시간이 걸린다.</p></div></div>
+   <div class="rq" style="border-bottom:0"><span class="t">올해 새로 해 본 것은?</span><span class="wchip">쓰기</span></div>
+  </div>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+<p class="note">강조색이 있는 곳: <b>질문 세트 칩 · 세그먼트 "질문" · "내 답" 칩 · "나" 표 · 다음 = 5곳</b>. 고른 칩·세그먼트와 "내 답"이 같은 색이라 "고른 것"과 "내 것"이 같은 뜻으로 읽힌다.</p>
+</div>
+
+<div class="shot"><span class="nm">1-B</span><p class="cap">선택 = 종이색 + 먹 테두리 + 굵은 글씨</p>
+<div class="phone theme-night selB" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><span class="gap48"></span><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">무엇을 돌아볼까요?</h1>
+  <span class="flb">질문 세트</span>
+  <div class="tcs" role="radiogroup" aria-label="질문 세트"><button class="tc on" type="button" role="radio" aria-checked="true"><svg class="ck" data-i="check" data-c="2"></svg>연말 회고</button><button class="tc" type="button" role="radio" aria-checked="false">관계 회고</button><button class="tc" type="button" role="radio" aria-checked="false">직접 짓기</button></div>
+  <div class="card rs">
+   <h2>질문별로 읽기</h2>
+   <div class="sg" role="tablist" aria-label="질문과 함께한 사람"><button class="on" type="button" role="tab" aria-selected="true">질문</button><button type="button" role="tab" aria-selected="false">함께한 사람</button></div>
+   <h3 class="zh"><svg data-i="hourglass" data-c="2"></svg>지난날</h3>
+   <div class="rq"><span class="t">올해 나를 신나게 한 작은 물건이나 장소는?</span><span class="mychip">내 답</span></div>
+   <div class="ac"><span class="av" style="background:#F1EEE4"><svg data-i="face" data-c="3"></svg></span><div><b>털실<span class="me">나</span></b><p>뜨개 가게 2층 작업대. 실 고르는 데만 한 시간이 걸린다.</p></div></div>
+   <div class="rq" style="border-bottom:0"><span class="t">올해 새로 해 본 것은?</span><span class="wchip">쓰기</span></div>
+  </div>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+<p class="note">강조색이 있는 곳: <b>"내 답" 칩 · "나" 표 · 다음 = 3곳</b>. 강조색은 "내 것"과 "누를 다음 동작"만 뜻한다. 고른 칩에는 색 말고도 체크 아이콘이 붙는다(두 판 모두).</p>
+</div>
+</div>
+</section>
+
+<!-- ========== 판 2 ========== -->
+<section class="part" aria-labelledby="h2p">
+<h2 id="h2p">판 2. 보조 버튼 모양</h2>
+<p>판마다 두 화면: 테마 바탕 위(아지트 꾸미기 ② 자리 고르기)와 종이 위(사람별 넘겨보기 끝 장). 주 버튼은 두 판 모두 같다. 작은 보조 버튼(48px)은 꾸미기 카드 안 "다른 기념품".</p>
+<div class="lane">
+<div class="shot"><span class="nm">2-A</span><p class="cap">테마 바탕 위 · 흰 테두리, 속 비움, 그림자 없음, 52px</p>
+<div class="phone theme-night secA" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="꾸미기 닫기"><svg data-i="close"></svg></button><h1 class="hd5">아지트 꾸미기</h1><button class="tl" type="button">완료</button></div>
+ <div class="room" role="img" aria-label="꾸미는 중인 아지트 방. 바닥 칸 하나가 금색으로 칠해져 있다"><span class="win"></span><span class="cell"></span><span class="obj"><svg data-art="tree" data-c="8"></svg></span></div>
+ <div class="pad20">
+  <div class="card pk"><span class="pki"><svg data-art="tree" data-c="5"></svg></span><div class="grow"><p class="pkt">크리스마스 트리를 어디에 둘까요?</p><button class="sx s" type="button" style="margin-top:12px">다른 기념품</button></div></div>
+  <button class="sx" type="button" style="margin-top:16px">처음 자리로</button>
+ </div>
+ <div class="grow"></div>
+ <div class="cta2"><button class="pb" type="button">여기에 놓기</button></div>
+</div>
+</div>
+<div class="shot"><span class="nm">2-A</span><p class="cap">종이 위 · 먹 테두리, 종이색, 그림자 없음, 52px</p>
+<div class="phone theme-night secA" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="뒤로"><svg data-i="back"></svg></button><div class="grow who"><span class="av sm" style="background:#9ED9A8"><svg data-i="face" data-c="2"></svg></span>솔방울</div><span class="gap48"></span></div>
+ <div class="stage"><div class="leaf">
+  <span class="av lg" style="background:#9ED9A8"><svg data-i="face" data-c="4"></svg></span>
+  <h2>솔방울의 답은 여기까지예요</h2>
+  <p>다음 사람의 답을 이어 읽어도 되고, 트리로 돌아가도 돼요.</p>
+  <button class="pb" type="button">다음 사람, 몽글</button>
+  <button class="sx" type="button">트리로 돌아가기</button>
+ </div></div>
+ <div class="fnav2"><button class="rb" type="button" aria-label="이전 답"><svg data-i="back"></svg></button><span class="grow"></span><button class="rb" type="button" aria-label="다음 답" disabled><svg data-i="next"></svg></button></div>
+</div>
+</div>
+<div class="shot"><span class="nm">2-B</span><p class="cap">테마 바탕 위 · 종이 채움 + 먹 테두리 + 그림자, 56px</p>
+<div class="phone theme-night secB" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="꾸미기 닫기"><svg data-i="close"></svg></button><h1 class="hd5">아지트 꾸미기</h1><button class="tl" type="button">완료</button></div>
+ <div class="room" role="img" aria-label="꾸미는 중인 아지트 방. 바닥 칸 하나가 금색으로 칠해져 있다"><span class="win"></span><span class="cell"></span><span class="obj"><svg data-art="tree" data-c="8"></svg></span></div>
+ <div class="pad20">
+  <div class="card pk"><span class="pki"><svg data-art="tree" data-c="5"></svg></span><div class="grow"><p class="pkt">크리스마스 트리를 어디에 둘까요?</p><button class="sx s" type="button" style="margin-top:12px">다른 기념품</button></div></div>
+  <button class="sx" type="button" style="margin-top:16px">처음 자리로</button>
+ </div>
+ <div class="grow"></div>
+ <div class="cta2"><button class="pb" type="button">여기에 놓기</button></div>
+</div>
+</div>
+<div class="shot"><span class="nm">2-B</span><p class="cap">종이 위 · 종이 채움 + 먹 테두리 + 그림자, 56px</p>
+<div class="phone theme-night secB" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="뒤로"><svg data-i="back"></svg></button><div class="grow who"><span class="av sm" style="background:#9ED9A8"><svg data-i="face" data-c="2"></svg></span>솔방울</div><span class="gap48"></span></div>
+ <div class="stage"><div class="leaf">
+  <span class="av lg" style="background:#9ED9A8"><svg data-i="face" data-c="4"></svg></span>
+  <h2>솔방울의 답은 여기까지예요</h2>
+  <p>다음 사람의 답을 이어 읽어도 되고, 트리로 돌아가도 돼요.</p>
+  <button class="pb" type="button">다음 사람, 몽글</button>
+  <button class="sx" type="button">트리로 돌아가기</button>
+ </div></div>
+ <div class="fnav2"><button class="rb" type="button" aria-label="이전 답"><svg data-i="back"></svg></button><span class="grow"></span><button class="rb" type="button" aria-label="다음 답" disabled><svg data-i="next"></svg></button></div>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ========== 판 3 ========== -->
+<section class="part" aria-labelledby="h3p">
+<h2 id="h3p">판 3. 픽셀 글꼴 크기</h2>
+<p>실제 크기. 한 판 안에: 장면 위 공개일 칩, 공개일 연출 머리의 작은 줄(그림 위 헤더 문구), 얼굴 장식 아래 "나" 표, 테마 바탕 위 라벨, 구역 머리글을 픽셀 글꼴로 썼을 때, 종이 위 긴 라벨과 소인 작은 글자. Galmuri 배포본 기준 크기는 Galmuri11 = 12px, Galmuri14 = 15px이다. 그래서 13px·14px는 둘 다 격자에서 벗어난다. 3-C(Galmuri14, 15px)를 참고로 더했다.</p>
+<div class="lane">
+<div class="shot"><span class="nm">3-A</span><p class="cap">Galmuri11 · 13px</p>
+<div class="fp fpA">
+ <div class="z sc"><span class="dchip px">12월 25일 공개 예정</span><span class="ovl px">솔방울네 크리스마스 트리</span><span class="orn" aria-hidden="true"><span class="me">나</span></span></div>
+ <div class="z th theme-night" data-th><span class="lb px">참여 중</span><span class="zhp px"><svg data-i="hourglass" data-c="2"></svg>지난날</span><span class="zhp px"><svg data-i="sun" data-c="2"></svg>오늘</span></div>
+ <div class="z pp"><span class="lb px">솔방울네 크리스마스 트리 · 12월 25일</span><span class="pmark"><b>12.25</b><span class="px">함께 공개</span></span></div>
+ <span class="tagline">Galmuri11은 12px 격자. 13px에서는 칸 하나가 약 1.08px라 획 굵기가 고르지 않다.</span>
+</div>
+</div>
+<div class="shot"><span class="nm">3-B</span><p class="cap">Galmuri14 · 14px</p>
+<div class="fp fpB">
+ <div class="z sc"><span class="dchip px">12월 25일 공개 예정</span><span class="ovl px">솔방울네 크리스마스 트리</span><span class="orn" aria-hidden="true"><span class="me">나</span></span></div>
+ <div class="z th theme-night" data-th><span class="lb px">참여 중</span><span class="zhp px"><svg data-i="hourglass" data-c="2"></svg>지난날</span><span class="zhp px"><svg data-i="sun" data-c="2"></svg>오늘</span></div>
+ <div class="z pp"><span class="lb px">솔방울네 크리스마스 트리 · 12월 25일</span><span class="pmark"><b>12.25</b><span class="px">함께 공개</span></span></div>
+ <span class="tagline">Galmuri14는 15px 격자. 14px에서는 칸 하나가 약 0.93px라 일부 획이 빠지거나 겹친다.</span>
+</div>
+</div>
+<div class="shot"><span class="nm">3-C</span><p class="cap">참고: Galmuri14 · 15px (격자 크기)</p>
+<div class="fp fpC">
+ <div class="z sc"><span class="dchip px">12월 25일 공개 예정</span><span class="ovl px">솔방울네 크리스마스 트리</span><span class="orn" aria-hidden="true"><span class="me">나</span></span></div>
+ <div class="z th theme-night" data-th><span class="lb px">참여 중</span><span class="zhp px"><svg data-i="hourglass" data-c="2"></svg>지난날</span><span class="zhp px"><svg data-i="sun" data-c="2"></svg>오늘</span></div>
+ <div class="z pp"><span class="lb px">솔방울네 크리스마스 트리 · 12월 25일</span><span class="pmark"><b>12.25</b><span class="px">함께 공개</span></span></div>
+ <span class="tagline">칸 하나 = 1px. 획이 고르다. 공개일 칩이 약 20px 넓어진다.</span>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ========== 판 4 ========== -->
+<section class="part" aria-labelledby="h4p">
+<h2 id="h4p">판 4. 마당 첫 진입 안내(2.5초)가 언제 뜨는가</h2>
+<p>같은 여섯 장면을 두 규칙으로. 1–5는 털실 한 사람이 시간 순서로 들어오는 것, 6은 공개 전에 한 번 들어왔지만 답을 걸지 않은 다른 사람이 공개 후에 들어오는 것. 1의 말풍선은 12-04 결정대로 시즌 주인의 초대 말풍선이 안내 자리에 뜬 모습이다.</p>
+<div class="lane"><div class="shot wide"><span class="nm">4-A</span><p class="cap">답이 없으면 들어올 때마다 + 답이 있으면 공개 전·후 한 번씩 (12-02 결정)</p>
+<div class="seq">
+ <div class="mini"><div class="mf"><div class="mb"><b>솔방울</b> 올해 크리스마스, 같이 돌아봐요<small>트리를 누르면 질문에 답할 수 있어요</small></div><span class="tr"><svg data-art="tree" data-c="8"></svg></span><span class="ppl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><p class="mcap"><b>① 초대 링크로 처음</b>공개 전 · 내 답 없음</p><p class="res on">안내 뜸</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf"><div class="mb">트리를 누르면 질문에 답할 수 있어요</div><span class="tr"><svg data-art="tree" data-c="8"></svg></span><span class="ppl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><p class="mcap"><b>② 다음 날 다시</b>공개 전 · 내 답 없음</p><p class="res on">안내 뜸</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf"><span class="tr"><svg data-art="tree" data-c="8"></svg></span><span class="ppl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><p class="mcap"><b>③ 답을 건 뒤 다시</b>공개 전 · 내 답 있음</p><p class="res off">안내 없음</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf lit"><div class="mb">트리를 누르면 모두의 답을 볼 수 있어요</div><span class="tr"><svg data-art="treelit" data-c="8"></svg></span></div><p class="mcap"><b>④ 공개일 연출 뒤 마당</b>공개 후 처음</p><p class="res on">안내 뜸</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf lit"><span class="tr"><svg data-art="treelit" data-c="8"></svg></span></div><p class="mcap"><b>⑤ 공개 후 다시</b>내 답 있음</p><p class="res off">안내 없음</p></div>
+ <span class="arr" aria-hidden="true">·</span>
+ <div class="mini"><div class="mf lit"><div class="mb">트리를 누르면 답을 읽고 걸 수 있어요</div><span class="tr"><svg data-art="treelit" data-c="8"></svg></span></div><p class="mcap"><b>⑥ 다른 사람, 공개 후</b>공개 전에 와 봤지만 답 없음</p><p class="res on">안내 뜸 (걸 때까지 매번)</p></div>
+</div></div></div>
+
+<div class="lane"><div class="shot wide"><span class="nm">4-B</span><p class="cap">처음 한 번만</p>
+<div class="seq">
+ <div class="mini"><div class="mf"><div class="mb"><b>솔방울</b> 올해 크리스마스, 같이 돌아봐요<small>트리를 누르면 질문에 답할 수 있어요</small></div><span class="tr"><svg data-art="tree" data-c="8"></svg></span><span class="ppl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><p class="mcap"><b>① 초대 링크로 처음</b>공개 전 · 내 답 없음</p><p class="res on">안내 뜸</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf"><span class="tr"><svg data-art="tree" data-c="8"></svg></span><span class="ppl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><p class="mcap"><b>② 다음 날 다시</b>공개 전 · 내 답 없음</p><p class="res off">안내 없음</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf"><span class="tr"><svg data-art="tree" data-c="8"></svg></span><span class="ppl" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></div><p class="mcap"><b>③ 답을 건 뒤 다시</b>공개 전 · 내 답 있음</p><p class="res off">안내 없음</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf lit"><span class="tr"><svg data-art="treelit" data-c="8"></svg></span></div><p class="mcap"><b>④ 공개일 연출 뒤 마당</b>공개 후 처음</p><p class="res off">안내 없음 (연출 끝 글이 대신)</p></div>
+ <span class="arr" aria-hidden="true">→</span>
+ <div class="mini"><div class="mf lit"><span class="tr"><svg data-art="treelit" data-c="8"></svg></span></div><p class="mcap"><b>⑤ 공개 후 다시</b>내 답 있음</p><p class="res off">안내 없음</p></div>
+ <span class="arr" aria-hidden="true">·</span>
+ <div class="mini"><div class="mf lit"><span class="tr"><svg data-art="treelit" data-c="8"></svg></span></div><p class="mcap"><b>⑥ 다른 사람, 공개 후</b>공개 전에 와 봤지만 답 없음</p><p class="res off">안내 없음</p></div>
+</div></div></div>
+</section>
+
+<!-- ========== 판 5 ========== -->
+<section class="part" aria-labelledby="h5p">
+<h2 id="h5p">판 5. 질문 다듬기 (시즌 만들기 2단계)</h2>
+<p>질문 7개(지난날 4 · 오늘 2 · 다가올 날 1). 5-0은 지금 8-2, 5-0b는 a4-season #13 원본(비교 기준). 5-1–5-3은 #13을 바탕으로 쓴다: 종이 바탕, 헤더 ← · 닫기, 본문 첫 줄 큰 간판체 제목(그림자 없음), 손맛 카드 + 오른쪽 손잡이, 고치기 시트의 예비 질문 "이걸로". 바꾼 것: 구역 머리글 3번으로 묶기(색 칩 없앰), 끌기는 구역 안에서만, 놓일 자리 표시는 먹 점선, 시트의 "구간" → "구역", 시트 선택 표시는 1-B. 보조 버튼은 2-B로 그렸다. 판마다 오른쪽에 "아래까지 내린 모습"을 붙였다.</p>
+
+<div class="lane">
+<div class="shot"><span class="nm">5-0</span><p class="cap">지금 8-2 그대로 (비교 기준)</p>
+<div class="phone paper theme-night s0" data-th id="p50">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="garland" data-garland aria-hidden="true"></div>
+ <div class="top"><button class="ibtn" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="ttl"></span><button class="ibtn" type="button" aria-label="그만두기"><svg data-i="close"></svg></button></div>
+ <div class="sc0 scroll">
+  <h1 class="htl">질문 다듬기</h1>
+  <p class="lead">위에서부터 차례로 보여요.</p>
+  <div class="qlist">
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">올해 나를 신나게 한 작은 물건이나 장소는?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">올해의 나에게 이름을 붙인다면?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow lift"><a class="qt" href="#"><span class="seg-chip c-now">오늘</span><span class="q">요즘 하루 중 기다려지는 작은 낙은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이, 끄는 중"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">올해 나에게 주는 상은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="dropline" aria-hidden="true"></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">작년의 나라면 안 했을 일, 올해 해 본 것은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-next">다가올 날</span><span class="q">내년 크리스마스, 어디서 무엇을 먹고 있을까?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-open">공개일에 공개돼요</span><span class="q">지금 이 답들을 읽는 기분은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <a class="addrow" href="#"><svg data-i="plus" data-c="3"></svg>질문 더하기</a>
+  </div>
+ </div>
+ <div class="cta"><button class="btn primary" type="button">다음</button></div>
+</div>
+<p class="note">종이 바탕 + 꼬마전구 화환 띠 + 간판체 30px(먹 + 강조색 그림자). 1·3단계(테마 바탕, 흰 제목)와 바탕·제목 색·헤더 높이가 달라 흐름 중간에 화면이 바뀐 것처럼 보인다. 줄마다 색 칩(12-04에 없애기로 한 모양), 구역이 섞인 한 줄 목록, 놓일 자리는 강조 점선(남색 테마 금, 초록 테마 빨강). "질문 더하기"는 목록 맨 끝 파란 글자.</p>
+</div>
+<div class="shot"><span class="nm">5-0b</span><p class="cap">a4-season #13 원본 · 질문 다듬기 (초록 테마 원본)</p>
+<div class="phone paper theme-fir s0">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="garland" data-garland aria-hidden="true"></div>
+ <div class="top"><button class="ibtn" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="ttl"></span><button class="ibtn" type="button" aria-label="그만두기"><svg data-i="close"></svg></button></div>
+ <div class="sc0 scroll">
+  <h1 class="htl">질문 다듬기</h1>
+  <p class="lead">위에서부터 차례로 보여요.</p>
+  <div class="qlist">
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">올해 나를 신나게 한 작은 물건이나 장소는?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">올해의 나에게 이름을 붙인다면?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow lift"><a class="qt" href="#"><span class="seg-chip c-now">오늘</span><span class="q">요즘 하루 중 기다려지는 작은 낙은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이, 끄는 중"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">올해 나에게 주는 상은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="dropline" aria-hidden="true"></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-past">지난날</span><span class="q">작년의 나라면 안 했을 일, 올해 해 본 것은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-next">다가올 날</span><span class="q">내년 크리스마스, 어디서 무엇을 먹고 있을까?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <div class="qrow"><a class="qt" href="#"><span class="seg-chip c-open">공개일에 공개돼요</span><span class="q">지금 이 답들을 읽는 기분은?</span></a><button class="handle" type="button" aria-label="순서 바꾸기 손잡이"><i><b></b><b></b><b></b><b></b><b></b><b></b></i></button></div>
+   <a class="addrow" href="#"><svg data-i="plus" data-c="3"></svg>질문 더하기</a>
+  </div>
+ </div>
+ <div class="cta"><button class="btn primary" type="button">다음</button></div>
+</div>
+<p class="note">8-2와 마크업이 같다(작업 폴더 사본의 8-2는 #13-2를 남색 테마로 옮긴 것). 이 판만 원본 초록 테마로 고정했다(테마 버튼을 눌러도 바뀌지 않음).</p>
+</div>
+<div class="shot"><span class="nm sm">5-0b 시트</span><p class="cap">a4-season #13 원본 · 질문 고치기 (시트)</p>
+<div class="phone paper theme-fir s0">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="garland" data-garland aria-hidden="true"></div>
+ <div class="top" inert><button class="ibtn" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button></div>
+ <div class="body" inert><h1 class="htl">질문 다듬기</h1></div>
+ <div class="scrim"></div>
+ <div class="sheet" role="dialog" aria-label="질문 고치기">
+  <div class="grip" aria-hidden="true"></div>
+  <div class="shtop0"><h3>질문 고치기</h3><button class="ibtn" type="button" aria-label="닫기"><svg data-i="close"></svg></button></div>
+  <span class="fl0" style="margin-top:6px">구간</span>
+  <div class="chunk" role="group" aria-label="구간"><button class="on" type="button" aria-pressed="true">지난날</button><button type="button" aria-pressed="false">오늘</button><button type="button" aria-pressed="false">다가올 날</button></div>
+  <span class="fl0" style="margin-top:16px">질문</span>
+  <div class="textarea" role="textbox" aria-multiline="true" aria-label="질문">올해 나를 신나게 한 작은 물건이나 장소는?</div>
+  <span class="fl0" style="margin-top:18px">같은 구간 예비 질문</span>
+  <div class="alt0"><span>올해 가장 많이 들은 노래는?</span><button class="sbtn" type="button">이걸로</button></div>
+  <div class="alt0"><span>올해 처음 가 본 곳은?</span><button class="sbtn" type="button">이걸로</button></div>
+  <div style="height:18px"></div>
+  <button class="btn primary" type="button">이대로 두기</button>
+  <button class="btn danger" type="button">이 질문 빼기</button>
+ </div>
+</div>
+<p class="note">선택된 구간이 강조색(판 1의 1-A 모양), 라벨 "구간"은 다른 화면에 없는 말.</p>
+</div>
+</div>
+
+<div class="lane">
+<div class="shot"><span class="nm sm">1단계</span><p class="cap">같은 종이 바탕·헤더로 맞춘 1단계 "무엇을 돌아볼까요?"</p>
+<div class="phone paper theme-night" data-th>
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><span class="gap48"></span><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">무엇을 돌아볼까요?</h1>
+  <p class="fsub">질문 세트를 하나 골라요. 다음에서 고칠 수 있어요.</p>
+  <div class="tiles" role="radiogroup" aria-label="질문 세트">
+   <button class="tset on" type="button" role="radio" aria-checked="true"><span class="face f-plaid"><svg data-art="tree" data-c="6"></svg></span><span class="nm2">연말 회고<small>크리스마스 트리</small></span><span class="chk" aria-hidden="true"><svg data-i="check" data-c="2"></svg></span></button>
+   <button class="tset" type="button" role="radio" aria-checked="false"><span class="face f-gold"><svg data-i="sun" data-c="5" style="color:#141414"></svg></span><span class="nm2">n일 챌린지<small>하루 한 질문</small></span></button>
+   <button class="tset" type="button" role="radio" aria-checked="false"><span class="face f-sky"><svg data-i="face" data-c="6" style="color:#141414"></svg></span><span class="nm2">관계 회고<small>곁에 있던 사람</small></span></button>
+   <button class="tset" type="button" role="radio" aria-checked="false"><span class="face f-pap"><svg data-i="plus" data-c="6" style="color:#141414"></svg></span><span class="nm2">직접 짓기<small>빈 질문지에서</small></span></button>
+  </div>
+  <div class="bub"><b>연말 회고</b> · 지난날 → 오늘 → 다가올 날 순서로 묻는 크리스마스 트리 기본 질문이에요.</div>
+  <span class="fl" style="margin-top:20px">테마</span>
+  <div class="inp" role="textbox" aria-label="테마">연말 회고</div>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+<p class="note">#13-1의 타일·말풍선·테마 칸 그대로, 바탕만 종이. 고른 타일은 먹 바깥선 + 눌림 + 체크(1-B, 원본은 강조색 바깥선).</p>
+</div>
+<div class="shot"><span class="nm">5-1</span><p class="cap">구역마다 마지막 줄 "+ 지난날에 더하기" · 끄는 중</p>
+<div class="phone paper theme-night" data-th id="p51">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">질문 다듬기</h1>
+  <p class="fsub">위에서부터 차례로 보여요.</p>
+  <div data-list data-set="q7" data-add="zone" data-drag="1"></div>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+<p class="note">지난날 둘째 질문을 끄는 중. 떠오른 카드는 누름 바탕(--cta-soft), 놓일 자리는 먹 점선. 끌기는 그 구역 안에서만 된다(구역 머리글을 넘지 않는다).</p>
+</div>
+<div class="shot" data-clone="p51" data-scroll="end" data-nodrag="1"><span class="nm sm">5-1 ↓</span><p class="cap">아래까지 내린 모습</p></div>
+</div>
+
+<div class="lane">
+<div class="shot" data-clone="p51" data-sheet="shEdit" data-nodrag="1"><span class="nm sm">고치기 시트</span><p class="cap">질문 카드를 누르면 (5-1·5-2·5-3 같음)</p><p class="note">#13-3 그대로에 세 가지만 바꿨다: 라벨 "구간" → "구역", 선택은 1-B(종이 + 먹 테두리 + 굵게), 예비 질문 줄 구분선은 실선. 구역을 바꾸면 그 질문은 새 구역의 맨 끝으로 간다(구역을 바꾸는 길은 여기뿐).</p></div>
+<div class="shot" data-clone="p51" data-sheet="sh51" data-nodrag="1"><span class="nm sm">5-1 더하기 시트</span><p class="cap">"+ 지난날에 더하기"를 누르면</p><p class="note">구역을 고르는 칸이 없다. 누른 줄이 곧 구역이다. 더하면 그 구역 맨 끝에 새 카드가 생긴다.</p></div>
+</div>
+
+<div class="lane">
+<div class="shot"><span class="nm">5-1 · 30</span><p class="cap">질문 30개가 다 찼을 때</p>
+<div class="phone paper theme-night" data-th id="p51f">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">질문 다듬기</h1>
+  <p class="fsub">위에서부터 차례로 보여요.</p>
+  <p class="fsub" style="color:var(--ink);font-weight:700">질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.</p>
+  <div data-list data-set="q30" data-add="none"></div>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+<p class="note">"+ …에 더하기" 줄이 세 구역 모두에서 사라진다(흐리게 남기지 않는다). 숫자 세기 대신 제목 아래 문장 하나. 하나를 빼면 줄이 돌아온다.</p>
+</div>
+<div class="shot" data-clone="p51f" data-scroll="end"><span class="nm sm">5-1 · 30 ↓</span><p class="cap">아래까지 내린 모습</p></div>
+</div>
+
+<div class="lane">
+<div class="shot"><span class="nm">5-2</span><p class="cap">헤더 통일 + 목록 맨 아래 큰 보조 버튼 하나</p>
+<div class="phone paper theme-night" data-th id="p52">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">질문 다듬기</h1>
+  <p class="fsub">위에서부터 차례로 보여요.</p>
+  <div data-list data-set="q7" data-add="none"></div>
+  <button class="sx addbig" type="button"><svg data-i="plus" data-c="2"></svg>질문 더하기</button>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+</div>
+<div class="shot" data-clone="p52" data-scroll="end"><span class="nm sm">5-2 ↓</span><p class="cap">아래까지 내린 모습</p><p class="note">"질문 더하기"(보조, 종이)와 "다음"(강조)이 위아래로 붙는다.</p></div>
+<div class="shot" data-clone="p52" data-sheet="sh52"><span class="nm sm">5-2 시트</span><p class="cap">"질문 더하기"를 누르면</p><p class="note">구역을 먼저 고른다(기본 "오늘"). 5-1보다 한 번 더 누른다.</p></div>
+</div>
+
+<div class="lane">
+<div class="shot"><span class="nm">5-3</span><p class="cap">헤더 통일 + 헤더 오른쪽 "+" 아이콘(48px)</p>
+<div class="phone paper theme-night" data-th id="p53">
+ <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+ <div class="fh"><button class="ib" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="grow"></span><button class="ib" type="button" aria-label="질문 더하기"><svg data-i="plus"></svg></button><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+ <div class="scroll">
+  <h1 class="ft">질문 다듬기</h1>
+  <p class="fsub">위에서부터 차례로 보여요.</p>
+  <div data-list data-set="q7" data-add="none"></div>
+ </div>
+ <div class="cta2"><button class="pb" type="button">다음</button></div>
+</div>
+<p class="note">"+"는 5-2와 같은 시트를 연다. "+"와 닫기 ×가 나란히 있어 엄지가 잘못 누르기 쉽고, 흐름 헤더 규칙(← 와 닫기만)에서 벗어난다.</p>
+</div>
+<div class="shot" data-clone="p53" data-scroll="end"><span class="nm sm">5-3 ↓</span><p class="cap">아래까지 내린 모습</p></div>
+</div>
+
+<div class="lane">
+<div class="shot wide"><span class="nm">흐름</span><p class="cap">헤더 비교: 지금(작업 폴더 사본) 위, 맞춘 뒤 아래. 1단계 → 2단계 → 3단계</p>
+<div class="lane" style="margin-top:8px">
+ <div class="shot"><p class="cap">지금 · 1단계 (8-1)</p><div class="cropw"><div class="phone theme-night" data-th>
+  <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+  <div class="top"><span class="gap48"></span><span class="ttl"></span><button class="ibtn" type="button" aria-label="그만두기"><svg data-i="close"></svg></button></div>
+  <div class="body"><h1 class="htitle">무엇을 돌아볼까</h1><p style="font-size:16px;color:var(--on-bg-sub);margin:6px 0 16px;line-height:1.5">질문 세트를 하나 골라요. 다음 장에서 고칠 수 있어요.</p></div>
+ </div></div></div>
+ <div class="shot"><p class="cap">지금 · 2단계 (8-2 = 5-0)</p><div class="cropw"><div class="phone paper theme-night s0" data-th>
+  <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+  <div class="garland" data-garland aria-hidden="true"></div>
+  <div class="top"><button class="ibtn" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="ttl"></span><button class="ibtn" type="button" aria-label="그만두기"><svg data-i="close"></svg></button></div>
+  <div class="body"><h1 class="htl">질문 다듬기</h1><p class="lead">위에서부터 차례로 보여요.</p></div>
+ </div></div></div>
+ <div class="shot"><p class="cap">지금 · 3단계 자리 (사본의 8-4)</p><div class="cropw"><div class="phone theme-night" data-th>
+  <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+  <div class="top"><button class="ibtn" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="ttl"></span><button class="ibtn" type="button" aria-label="그만두기"><svg data-i="close"></svg></button></div>
+  <div class="body"><h1 class="htitle">언제 함께 열까</h1><p style="font-size:16px;color:var(--on-bg-sub);margin:6px 0 16px;line-height:1.5">이날 모두의 답이 함께 공개돼요.</p></div>
+ </div></div></div>
+</div>
+<div class="lane" style="margin-top:20px">
+ <div class="shot"><p class="cap">맞춘 뒤 · 1단계</p><div class="cropw"><div class="phone paper theme-night" data-th>
+  <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+  <div class="fh"><span class="gap48"></span><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+  <div class="scroll"><h1 class="ft">무엇을 돌아볼까요?</h1><p class="fsub">질문 세트를 하나 골라요. 다음에서 고칠 수 있어요.</p></div>
+ </div></div></div>
+ <div class="shot"><p class="cap">맞춘 뒤 · 2단계 (5-1)</p><div class="cropw"><div class="phone paper theme-night" data-th>
+  <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+  <div class="fh"><button class="ib" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+  <div class="scroll"><h1 class="ft">질문 다듬기</h1><p class="fsub">위에서부터 차례로 보여요.</p><h3 class="zh"><svg data-i="hourglass" data-c="2"></svg>지난날</h3></div>
+ </div></div></div>
+ <div class="shot"><p class="cap">맞춘 뒤 · 3단계</p><div class="cropw"><div class="phone paper theme-night" data-th>
+  <div class="status"><span>9:41</span><span aria-hidden="true">▂▄▆ ▮</span></div>
+  <div class="fh"><button class="ib" type="button" aria-label="앞 단계로"><svg data-i="back"></svg></button><span class="grow"></span><button class="ib" type="button" aria-label="시즌 만들기 그만두기"><svg data-i="close"></svg></button></div>
+  <div class="scroll"><h1 class="ft">공개일 · 시즌 이름</h1><p class="fsub">이날 모두의 답이 함께 공개돼요.</p><div class="irows"><div class="irw"><span class="k">날짜</span><span class="v">12월 25일 금요일</span><span class="chev" aria-hidden="true">›</span></div></div></div>
+ </div></div></div>
+</div>
+<p class="note">맞춘 뒤: 세 단계 모두 종이 바탕(a4-season #13 기준), 헤더 56px(← · 닫기), 본문 첫 줄 간판체 26px 먹 글씨(그림자 없음), 아래 14px 보조 글. 1단계는 앞 단계가 없어 ← 자리를 비운다(닫기 위치가 흔들리지 않게). 꼬마전구 화환 띠는 지금 2단계에만 있어서 뺐다(md의 질문).</p>
+</div>
+</div>
+</section>
+
+<template id="sh51">
+ <div class="scrim"></div>
+ <div class="sheet sh" role="dialog" aria-modal="true" aria-label="지난날에 질문 더하기">
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sh-top"><h2>질문 더하기</h2><button class="ib" type="button" aria-label="닫기"><svg data-i="close"></svg></button></div>
+  <p class="zm"><svg data-i="hourglass" data-c="2"></svg>지난날</p>
+  <span class="fl">질문</span>
+  <div class="ta" role="textbox" aria-multiline="true" aria-label="질문">예: 올해 자주 걸은 길은?</div>
+  <span class="fl">이런 질문도 있어요</span>
+  <div class="alt"><span>올해 처음 가 본 곳은?</span><button class="sx s" type="button">이걸로</button></div>
+  <div class="alt"><span>올해 손으로 만든 것은?</span><button class="sx s" type="button">이걸로</button></div>
+  <div style="height:20px"></div>
+  <button class="pb" type="button">더하기</button>
+ </div>
+</template>
+<template id="sh52">
+ <div class="scrim"></div>
+ <div class="sheet sh" role="dialog" aria-modal="true" aria-label="질문 더하기">
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sh-top"><h2>질문 더하기</h2><button class="ib" type="button" aria-label="닫기"><svg data-i="close"></svg></button></div>
+  <span class="fl" style="margin-top:4px">어디에 더할까요?</span>
+  <div class="sg" role="radiogroup" aria-label="어디에 더할까요?"><button type="button" role="radio" aria-checked="false">지난날</button><button class="on" type="button" role="radio" aria-checked="true">오늘</button><button type="button" role="radio" aria-checked="false">다가올 날</button></div>
+  <span class="fl">질문</span>
+  <div class="ta" role="textbox" aria-multiline="true" aria-label="질문">예: 요즘 궁금한 것은?</div>
+  <span class="fl">이런 질문도 있어요</span>
+  <div class="alt"><span>요즘 자주 하는 말은?</span><button class="sx s" type="button">이걸로</button></div>
+  <div class="alt"><span>지금 가방 속에 꼭 있는 것은?</span><button class="sx s" type="button">이걸로</button></div>
+  <div style="height:20px"></div>
+  <button class="pb" type="button">더하기</button>
+ </div>
+</template>
+<template id="shEdit">
+ <div class="scrim"></div>
+ <div class="sheet sh" role="dialog" aria-modal="true" aria-label="질문 고치기">
+  <div class="grip" aria-hidden="true"></div>
+  <div class="sh-top"><h2>질문 고치기</h2><button class="ib" type="button" aria-label="닫기"><svg data-i="close"></svg></button></div>
+  <span class="fl" style="margin-top:4px">구역</span>
+  <div class="sg" role="radiogroup" aria-label="구역"><button class="on" type="button" role="radio" aria-checked="true">지난날</button><button type="button" role="radio" aria-checked="false">오늘</button><button type="button" role="radio" aria-checked="false">다가올 날</button></div>
+  <span class="fl">질문</span>
+  <div class="ta val" role="textbox" aria-multiline="true" aria-label="질문">올해 나를 신나게 한 작은 물건이나 장소는?</div>
+  <span class="fl">같은 구역 예비 질문</span>
+  <div class="alt"><span>올해 가장 많이 들은 노래는?</span><button class="sx s" type="button">이걸로</button></div>
+  <div class="alt"><span>올해 처음 가 본 곳은?</span><button class="sx s" type="button">이걸로</button></div>
+  <div style="height:20px"></div>
+  <button class="pb" type="button">이대로 두기</button>
+  <button class="dl" type="button">이 질문 빼기</button>
+ </div>
+</template>
+
+<script>
+(function(){
+"use strict";
+/* 픽셀 아이콘 (proto-yard ICO + 이 파일에서 더한 check·grip·face). 칸 하나 = data-c px(기본 3, 24px 상자에 7칸 = 21px) */
+var ICO={
+ close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"],
+ back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."],
+ next:["...K...","....K..",".....K.","KKKKKKK",".....K.","....K..","...K..."],
+ plus:["...K...","...K...","...K...","KKKKKKK","...K...","...K...","...K..."],
+ check:["......K",".....KK","K...KK.","KK.KK..",".KKK...","..K...."],
+ grip:["K.K","...","K.K","...","K.K"],
+ face:[".KKKKK.","K.....K","K.K.K.K","K.....K","K.KKK.K","K.....K",".KKKKK."],
+ hourglass:["KKKKKKK",".K...K.",".KK.KK.","..KKK..","...K...","..K.K..",".K.K.K.",".KKKKK.","KKKKKKK"],
+ sun:["....K....",".K.....K.","...KKK...","..KKKKK..","K.KKKKK.K","..KKKKK..","...KKK...",".K.....K.","....K...."],
+ star:["...K...","...K...","KKKKKKK",".KKKKK.","..KKK..",".KK.KK.","KK...KK"]
+};
+/* 색 그림: 트리(불 꺼짐 / 켜짐) */
+var ART={
+ tree:{m:["...Y...","..GGG..",".GgGGG.","..GGG..",".GGgGG.","GGGGGGG",".GgGGG.","GGGGgGG","...B..."],p:{Y:"#C9C3B4",G:"#2E7D4A",g:"#1C5A35",B:"#6B4126"}},
+ treelit:{m:["...Y...","..GOG..",".GgGRG.","..GOG..",".RGgGO.","GOGGGRG",".GgOGG.","GRGGgOG","...B..."],p:{Y:"#FFD34D",G:"#2E7D4A",g:"#1C5A35",B:"#6B4126",O:"#FFF1A8",R:"#F7B6C8"}}
+};
+function svgOf(m,c,pal){var w=m[0].length,h=m.length,r="";
+ for(var y=0;y<h;y++)for(var x=0;x<w;x++){var k=m[y][x];if(k===".")continue;r+='<rect x="'+x+'" y="'+y+'" width="1" height="1"'+(pal?' fill="'+pal[k]+'"':'')+'/>';}
+ return {w:w*c,h:h*c,vb:"0 0 "+w+" "+h,inner:r};}
+function fillIco(s){var m=ICO[s.dataset.i];if(!m)return;var o=svgOf(m,+(s.dataset.c||3));
+ s.setAttribute("viewBox",o.vb);s.setAttribute("width",o.w);s.setAttribute("height",o.h);s.setAttribute("fill","currentColor");
+ s.setAttribute("shape-rendering","crispEdges");s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");s.innerHTML=o.inner;}
+function fillArt(s){var a=ART[s.dataset.art];if(!a)return;var o=svgOf(a.m,+(s.dataset.c||4),a.p);
+ s.setAttribute("viewBox",o.vb);s.setAttribute("width",o.w);s.setAttribute("height",o.h);
+ s.setAttribute("shape-rendering","crispEdges");s.setAttribute("aria-hidden","true");s.setAttribute("focusable","false");s.innerHTML=o.inner;}
+
+/* 질문 (7개 = proto-yard Q, 30개 = 그 7개 + 지어 넣은 23개) */
+var Z={past:["지난날","hourglass"],now:["오늘","sun"],next:["다가올 날","star"]};
+var Q7=[["past","올해 나를 신나게 한 작은 물건이나 장소는?"],["past","올해 새로 해 본 것은?"],["past","올해 자주 들은 노래는?"],["past","올해 고마웠던 사람에게 한 줄"],
+ ["now","요즘 하루 중 가장 좋아하는 시간은?"],["now","지금의 나에게 이름을 붙인다면?"],["next","다가올 날, 기대되는 작은 장면 하나는?"]];
+var Q30=Q7.slice(0,4).concat([["past","작년의 나라면 안 했을 일, 올해 해 본 것은?"],["past","올해 처음 가 본 곳은?"],["past","올해 가장 많이 웃은 날은?"],["past","올해 손으로 만든 것은?"],["past","올해 마음에 남은 말 한마디는?"],["past","올해 자주 먹은 음식은?"],["past","올해 나를 놀라게 한 나의 모습은?"],["past","올해 찍은 사진 중 하나를 고른다면?"],["past","올해 알게 된 작은 요령은?"],["past","올해 자주 걸은 길은?"]],
+ Q7.slice(4,6),[["now","요즘 자주 하는 말은?"],["now","지금 가방 속에 꼭 있는 것은?"],["now","요즘 나를 편하게 하는 것은?"],["now","지금 곁에 있는 사람에게 한 줄"],["now","요즘 궁금한 것은?"],["now","오늘 창밖은 어떤가요?"],["now","지금 듣고 싶은 노래는?"]],
+ Q7.slice(6),[["next","내년 크리스마스, 어디서 무엇을 먹고 있을까?"],["next","내년에 가 보고 싶은 곳은?"],["next","내년의 나에게 한 줄"],["next","해 보고 싶은 작은 일 하나는?"],["next","다음 계절에 입고 싶은 옷은?"],["next","다시 만나고 싶은 사람은?"]]);
+/* a4-season #13 카드: 질문(누르면 고치기 시트) + 오른쪽 손잡이. 손잡이는 같은 구역 안에서만 옮긴다 */
+var DOTS='<i><b></b><b></b><b></b><b></b><b></b><b></b></i>';
+function row(t,lift){return '<li class="q13'+(lift?' lift':'')+'"><button class="qt" type="button" aria-label="'+t+', 고치기"><span class="tx">'+t+'</span><span class="chev" aria-hidden="true">›</span></button>'+
+ '<button class="handle" type="button" aria-label="순서 바꾸기: '+t+(lift?', 끄는 중':'')+'">'+DOTS+'</button></li>';}
+document.querySelectorAll("[data-list]").forEach(function(el){var set=el.dataset.set==="q30"?Q30:Q7,html="",drag=!!el.dataset.drag;
+ ["past","now","next"].forEach(function(z){var qs=set.filter(function(q){return q[0]===z;});
+  /* 끄는 중(5-1만): 지난날 둘째 카드가 떠오르고, 셋째 카드 아래에 놓일 자리 먹 점선 */
+  var items=qs.map(function(q,i){var h=row(q[1],drag&&z==="past"&&i===1);if(drag&&z==="past"&&i===2)h+='<li class="drop" aria-hidden="true" data-dragmark></li>';return h;});
+  html+='<section aria-label="'+Z[z][0]+'"><h3 class="zh"><svg data-i="'+Z[z][1]+'" data-c="2"></svg>'+Z[z][0]+'</h3><ul class="ql">'+items.join("")+'</ul>';
+  if(el.dataset.add==="zone")html+='<button class="addz" type="button" aria-label="'+Z[z][0]+'에 질문 더하기"><svg data-i="plus" data-c="2"></svg><span>'+Z[z][0]+'에 더하기</span></button>';
+  html+='</section>';});
+ el.innerHTML=html;});
+
+/* 복제: 아래까지 내린 모습, 시트 */
+var scrollLater=[];
+document.querySelectorAll("[data-clone]").forEach(function(s){var src=document.getElementById(s.dataset.clone);if(!src)return;
+ var c=src.cloneNode(true);c.removeAttribute("id");
+ if(s.dataset.nodrag){c.querySelectorAll("[data-dragmark]").forEach(function(d){d.remove();});
+  c.querySelectorAll(".q13.lift").forEach(function(r){r.classList.remove("lift");var h=r.querySelector(".handle");h.setAttribute("aria-label",h.getAttribute("aria-label").replace(", 끄는 중",""));});}
+ if(s.dataset.sheet){[].slice.call(c.children).forEach(function(k){k.setAttribute("inert","");k.setAttribute("aria-hidden","true");});
+  c.appendChild(document.getElementById(s.dataset.sheet).content.cloneNode(true));}
+ var cap=s.querySelector(".cap");cap.parentNode.insertBefore(c,cap.nextSibling);
+ if(s.dataset.scroll==="end")scrollLater.push(c);});
+
+/* 꼬마전구 화환 (a4-season 화환 코드 그대로) */
+document.querySelectorAll("[data-garland]").forEach(function(g){var r="",cols=["#D7263D","#F5C842","#2F6FB5","#F5C842"];
+ for(var x=0;x<130;x++){var y=1+Math.round(1.5+1.5*Math.sin(x/4.2));r+='<rect x="'+x+'" y="'+y+'" width="1" height="2" fill="'+(x%2?"#1C5A35":"#2E7D4A")+'"/>';
+  if(x%8===4)r+='<rect x="'+x+'" y="'+(y+2)+'" width="2" height="2" fill="'+cols[(x>>3)%4]+'"/>';}
+ g.innerHTML='<svg viewBox="0 0 130 6" shape-rendering="crispEdges" preserveAspectRatio="none" aria-hidden="true" focusable="false">'+r+'</svg>';});
+document.querySelectorAll("svg[data-i]").forEach(fillIco);
+document.querySelectorAll("svg[data-art]").forEach(fillArt);
+scrollLater.forEach(function(c){var sc=c.querySelector(".scroll");if(sc)sc.scrollTop=sc.scrollHeight;});
+
+/* 테마 전환 */
+var btns=document.querySelectorAll("[data-theme]");
+btns.forEach(function(b){b.addEventListener("click",function(){var t=b.dataset.theme;
+ document.querySelectorAll("[data-th]").forEach(function(e){e.classList.remove("theme-night","theme-fir");e.classList.add(t);});
+ btns.forEach(function(x){x.setAttribute("aria-pressed",x===b?"true":"false");});});});
+})();
+</script>
+</body>
+</html>
