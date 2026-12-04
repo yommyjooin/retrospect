@@ -1,0 +1,459 @@
+"""계약: `docs/architecture/contracts/answers.md` "`PATCH /answers/{answer_id}`",
+"`DELETE /answers/{answer_id}`", "경계와 오류"(수정·삭제).
+
+- PATCH 검사 순서: ① 401 ② UUID 아님·없는 답·보는 계정의 답이 아님 → 같은 `404 not_found`
+  ③ `400 invalid_body` ④ `400 invalid_answer_body`(작성과 같은 규칙)
+  ⑤ 공개 뒤 질문이거나 시즌이 공개면
+  `409 answer_locked`.
+- 성공: `200 {"answer": AnswerItem}`. `body`만 바뀐다. 고치기 전 본문은 어디에도 남지 않는다.
+- DELETE 검사 순서: ① 401 ② 404 ③ 409 answer_locked. 성공 `204`, 행이 지워지고 본문은 남지 않는다.
+- 경계: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
+"""
+
+from __future__ import annotations
+
+import secrets
+import uuid
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from types import SimpleNamespace
+from typing import Any
+
+import httpx
+import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
+from sqlalchemy import text
+
+# isort: split
+from app.db.models import Answer
+
+# isort: split
+from tests.acceptance.support import (
+    Factory,
+    FakeClock,
+    dump_database,
+    instant,
+)
+from tests.acceptance.support_answers import (
+    AFTER,
+    ONE_US,
+    AnswerApi,
+    AnswerAppFactory,
+    Person,
+    assert_answer_item,
+    assert_error,
+    assert_unauthorized,
+    comparable,
+    json_bytes,
+)
+
+ANSWERS = Answer.__table__.name
+COMBINING_ACUTE = "́"
+
+
+@dataclass
+class EditWorld:
+    owner: Person
+    me: Person
+    other: Person
+    code: str
+    reveal: datetime
+    q_before: str
+    q_before_2: str
+    q_after: str
+    mine: dict[str, Any]  # 내 답(공개 전 질문)
+    others: dict[str, Any]  # 남의 답
+
+
+@pytest.fixture
+def ew(aapi: AnswerApi) -> EditWorld:
+    owner = aapi.person(f"주인{secrets.token_hex(3)}")
+    me = aapi.person(f"나{secrets.token_hex(3)}")
+    other = aapi.person(f"남{secrets.token_hex(3)}")
+    reveal = aapi.clock() + timedelta(days=2)
+    season = aapi.new_season(
+        owner, ["앞 하나", "앞 둘", {"text": "뒤", "answer_phase": AFTER}], reveal_at=reveal
+    )
+    qs = [q["id"] for q in season["questions"]]
+    code = season["invite_code"]
+    mine = aapi.answer(me, code, qs[0], f"고치기 전 본문 {uuid.uuid4().hex}")
+    others = aapi.answer(other, code, qs[0], f"남의 본문 {uuid.uuid4().hex}")
+    return EditWorld(owner, me, other, code, reveal, qs[0], qs[1], qs[2], mine, others)
+
+
+async def row_of(engine: Any, answer_id: str) -> dict[str, Any] | None:
+    async with engine.connect() as conn:
+        row = (
+            (
+                await conn.execute(
+                    text(f"SELECT * FROM {ANSWERS} WHERE id = :id"),  # noqa: S608
+                    {"id": uuid.UUID(answer_id)},
+                )
+            )
+            .mappings()
+            .one_or_none()
+        )
+    return dict(row) if row is not None else None
+
+
+def patched(r: httpx.Response) -> dict[str, Any]:
+    assert r.status_code == 200, r.text
+    payload = r.json()
+    assert set(payload) == {"answer"}, payload
+    return assert_answer_item(payload["answer"])
+
+
+# ---------------------------------------------------------------- PATCH 성공
+
+
+async def test_patch_changes_only_the_body(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock
+) -> None:
+    before = await row_of(auth_db, ew.mine["id"])
+    clock.advance(timedelta(hours=5, microseconds=7))
+    item = patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "  고친 본문  "}))
+    assert item["body"] == "고친 본문"
+    assert item["is_mine"] is True
+    assert item["id"] == ew.mine["id"]
+    assert item["question_id"] == ew.mine["question_id"]
+    assert item["author_nickname"] == ew.mine["author_nickname"] == ew.me.nickname
+    assert instant(item["created_at"]) == instant(ew.mine["created_at"])
+    after = await row_of(auth_db, ew.mine["id"])
+    assert before is not None and after is not None
+    assert after["body"] == "고친 본문"
+    assert {k: v for k, v in after.items() if k != "body"} == {
+        k: v for k, v in before.items() if k != "body"
+    }
+
+
+async def test_patch_leaves_no_trace_of_the_old_body_anywhere(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld
+) -> None:
+    old = ew.mine["body"]
+    patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "새 본문"}))
+    rows_text, raw = await dump_database(auth_db)
+    assert old not in rows_text
+    assert old.split()[-1] not in rows_text  # 표지 부분(hex)도 없다
+    assert all(old.encode() not in b for b in raw)
+
+
+def test_patch_twice_keeps_the_latest_body(aapi: AnswerApi, ew: EditWorld) -> None:
+    patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "하나"}))
+    patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "둘"}))
+    answers = aapi.answers_all(ew.me, ew.code)
+    assert [a["body"] for a in answers if a["is_mine"]] == ["둘"]
+
+
+def test_patch_does_not_touch_other_answers(
+    aapi: AnswerApi, ew: EditWorld, clock: FakeClock
+) -> None:
+    patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "내 것만"}))
+    clock.set(ew.reveal)
+    got = {a["id"]: a for a in aapi.answers_all(ew.other, ew.code)}
+    assert got[ew.others["id"]]["body"] == ew.others["body"]
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param("가" * 2000, id="2000-chars"),
+        pytest.param("\n" + "가" * 2000 + " ", id="2000-after-strip"),
+        pytest.param(("e" + COMBINING_ACUTE) * 1000, id="2000-code-points"),
+        pytest.param("가", id="1-char"),
+    ],
+)
+def test_patch_accepts_a_body_of_1_to_2000_characters_after_strip(
+    aapi: AnswerApi, ew: EditWorld, body: str
+) -> None:
+    item = patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": body}))
+    assert item["body"] == body.strip()
+
+
+@pytest.mark.parametrize(
+    "spell",
+    [
+        pytest.param(str.upper, id="uppercase"),
+        pytest.param(lambda s: s.replace("-", ""), id="no-hyphens"),
+    ],
+)
+def test_answer_id_in_any_form_python_uuid_accepts_is_that_answer(
+    aapi: AnswerApi, ew: EditWorld, spell: Any
+) -> None:
+    item = patched(aapi.patch_answer(ew.me.token, spell(ew.mine["id"]), {"body": "형식"}))
+    assert item["id"] == ew.mine["id"]
+    assert aapi.delete_answer(ew.me.token, spell(ew.mine["id"])).status_code == 204
+
+
+# ---------------------------------------------------------------- DELETE 성공
+
+
+async def test_delete_removes_the_row_and_leaves_no_trace_of_the_body(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld
+) -> None:
+    old = ew.mine["body"]
+    r = aapi.delete_answer(ew.me.token, ew.mine["id"])
+    assert r.status_code == 204, r.text
+    assert r.content == b""
+    assert await row_of(auth_db, ew.mine["id"]) is None
+    assert await row_of(auth_db, ew.others["id"]) is not None
+    rows_text, raw = await dump_database(auth_db)
+    assert old not in rows_text
+    assert all(old.encode() not in b for b in raw)
+
+
+def test_after_delete_the_answer_is_gone_for_every_endpoint(aapi: AnswerApi, ew: EditWorld) -> None:
+    assert aapi.invite(ew.code).json()["season"]["answer_count"] == 2
+    assert aapi.delete_answer(ew.me.token, ew.mine["id"]).status_code == 204
+    assert aapi.invite(ew.code).json()["season"]["answer_count"] == 1
+    assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 404, "not_found")
+    assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "x"}), 404, "not_found")
+    assert ew.mine["id"] not in {a["id"] for a in aapi.answers_all(ew.owner, ew.code)}
+
+
+# ---------------------------------------------------------------- ① 401
+
+NOT_LOGGED_IN = [
+    pytest.param(None, id="no-header"),
+    pytest.param("Basic eDp5", id="basic"),
+    pytest.param("Bearer", id="bearer-without-token"),
+    pytest.param("Bearer not-a-real-token-at-all-0123456789", id="unknown-token"),
+]
+
+
+@pytest.mark.parametrize("authorization", NOT_LOGGED_IN)
+async def test_patch_and_delete_without_a_valid_login_are_401_before_404(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, authorization: str | None
+) -> None:
+    for answer_id in (ew.mine["id"], "not-a-uuid", str(uuid.uuid4())):
+        assert_unauthorized(
+            aapi.patch_answer(None, answer_id, {"body": "x"}, authorization=authorization)
+        )
+        assert_unauthorized(
+            aapi.patch_answer_raw(None, answer_id, b"{", authorization=authorization)
+        )
+        assert_unauthorized(aapi.delete_answer(None, answer_id, authorization=authorization))
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == ew.mine["body"]
+
+
+def test_a_logged_out_session_cannot_patch_or_delete(aapi: AnswerApi, ew: EditWorld) -> None:
+    assert aapi.logout(ew.me.token).status_code == 204
+    assert_unauthorized(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "x"}))
+    assert_unauthorized(aapi.delete_answer(ew.me.token, ew.mine["id"]))
+
+
+class NaiveClock:
+    def __call__(self) -> datetime:
+        return datetime(2031, 3, 14, 1, 0, 0)  # noqa: DTZ001 - 일부러 naive
+
+
+async def test_with_a_naive_clock_patch_and_delete_are_401_without_bearer_and_503_with_a_token(
+    aapi: AnswerApi, answer_app_factory: AnswerAppFactory, auth_db: Any, ew: EditWorld
+) -> None:
+    naive = answer_app_factory(app_clock=NaiveClock())
+    assert_unauthorized(naive.patch_answer(None, ew.mine["id"], {"body": "x"}))
+    assert_unauthorized(naive.delete_answer(None, ew.mine["id"], authorization="Basic eDp5"))
+    for r in (
+        naive.patch_answer(ew.me.token, ew.mine["id"], {"body": "x"}),
+        naive.patch_answer_raw(ew.me.token, ew.mine["id"], b"{"),
+        naive.patch_answer(ew.me.token, ew.mine["id"], {"body": ""}),
+        naive.delete_answer(ew.me.token, ew.mine["id"]),
+    ):
+        assert_error(r, 503, "unavailable")
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == ew.mine["body"]
+
+
+# ---------------------------------------------------------------- ② 404
+
+
+async def test_not_a_uuid_missing_and_someone_elses_answer_are_the_same_404(
+    aapi: AnswerApi, auth_db: Any, make: Factory, ew: EditWorld
+) -> None:
+    outside = await make.answer(  # 새 계정의 답(행 직접 삽입)
+        SimpleNamespace(id=uuid.UUID(ew.q_before_2)),
+        nickname="밖에서",
+        body="밖에서 넣은 답",
+    )
+    targets = {
+        "not-a-uuid": "not-a-uuid",
+        "uuid-plus": ew.mine["id"] + "0",
+        "missing": str(uuid.uuid4()),
+        "others": ew.others["id"],
+        "outside-row": str(outside.id),
+        "question-id": ew.q_before,
+    }
+    patch = {n: aapi.patch_answer(ew.me.token, t, {"body": "가로채기"}) for n, t in targets.items()}
+    patch_broken = {n: aapi.patch_answer_raw(ew.me.token, t, b"{") for n, t in targets.items()}
+    patch_empty = {n: aapi.patch_answer(ew.me.token, t, {"body": ""}) for n, t in targets.items()}
+    delete = {n: aapi.delete_answer(ew.me.token, t) for n, t in targets.items()}
+    # 시즌 주인도 남의 답을 고치거나 지울 수 없다.
+    owner_patch = aapi.patch_answer(ew.owner.token, ew.others["id"], {"body": "주인"})
+    owner_delete = aapi.delete_answer(ew.owner.token, ew.others["id"])
+    every = [*patch.values(), *patch_broken.values(), *patch_empty.values()]
+    every += [*delete.values(), owner_patch, owner_delete]
+    for r in every:
+        assert_error(r, 404, "not_found")
+    assert len({comparable(r) for r in [*patch.values(), owner_patch]}) == 1
+    assert len({comparable(r) for r in [*delete.values(), owner_delete]}) == 1
+    others = await row_of(auth_db, ew.others["id"])
+    assert others is not None and others["body"] == ew.others["body"]
+    assert await row_of(auth_db, str(outside.id)) is not None
+
+
+async def test_someone_elses_answer_is_404_even_after_reveal(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock
+) -> None:
+    clock.set(ew.reveal)
+    assert_error(aapi.patch_answer(ew.me.token, ew.others["id"], {"body": "x"}), 404, "not_found")
+    assert_error(aapi.delete_answer(ew.me.token, ew.others["id"]), 404, "not_found")
+
+
+# ---------------------------------------------------------------- ③ 본문, ④ body
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param(b"", id="empty"),
+        pytest.param(b"{", id="broken"),
+        pytest.param(b"[]", id="array"),
+        pytest.param(b'"x"', id="string"),
+        pytest.param(b"null", id="null"),
+    ],
+)
+async def test_patch_with_a_body_that_is_not_a_json_object_is_400_invalid_body(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, content: bytes
+) -> None:
+    assert_error(aapi.patch_answer_raw(ew.me.token, ew.mine["id"], content), 400, "invalid_body")
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == ew.mine["body"]
+
+
+MISSING = object()
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        pytest.param(MISSING, id="missing"),
+        pytest.param(None, id="null"),
+        pytest.param(1, id="number"),
+        pytest.param(["x"], id="array"),
+        pytest.param("", id="empty"),
+        pytest.param(" \n\t", id="whitespace"),
+        pytest.param("가" * 2001, id="2001-chars"),
+        pytest.param(" " + "가" * 2001, id="2001-after-strip"),
+        pytest.param("가\x00", id="nul"),
+    ],
+)
+async def test_patch_with_an_invalid_body_is_400_invalid_answer_body_and_changes_nothing(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, body: object
+) -> None:
+    payload: dict[str, Any] = {} if body is MISSING else {"body": body}
+    assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], payload), 400, "invalid_answer_body")
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == ew.mine["body"]
+
+
+async def test_patch_with_an_unpaired_surrogate_is_400_invalid_answer_body(
+    aapi: AnswerApi, ew: EditWorld
+) -> None:
+    r = aapi.patch_answer_raw(ew.me.token, ew.mine["id"], json_bytes({"body": "고침\ud800"}))
+    assert_error(r, 400, "invalid_answer_body")
+
+
+# ---------------------------------------------------------------- ⑤ 잠김
+
+
+def test_patch_and_delete_succeed_one_microsecond_before_reveal(
+    aapi: AnswerApi, ew: EditWorld, clock: FakeClock
+) -> None:
+    clock.set(ew.reveal - ONE_US)
+    patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "마지막 고침"}))
+    assert aapi.delete_answer(ew.me.token, ew.mine["id"]).status_code == 204
+
+
+@pytest.mark.parametrize(
+    "when",
+    [
+        pytest.param(lambda w: w.reveal, id="at-reveal"),
+        pytest.param(lambda w: w.reveal + ONE_US, id="1us-after"),
+        pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+    ],
+)
+async def test_patch_and_delete_are_409_answer_locked_from_reveal(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock, when: Any
+) -> None:
+    clock.set(when(ew))
+    assert_error(
+        aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "늦은 고침"}), 409, "answer_locked"
+    )
+    assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 409, "answer_locked")
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == ew.mine["body"]
+
+
+async def test_an_answer_to_an_after_reveal_question_is_locked_even_if_the_clock_goes_back(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock
+) -> None:
+    clock.set(ew.reveal)
+    item = aapi.answer(ew.owner, ew.code, ew.q_after, "공개 뒤 답")
+    for when in (ew.reveal, ew.reveal - ONE_US, ew.reveal - timedelta(days=1)):
+        clock.set(when)
+        assert_error(
+            aapi.patch_answer(ew.owner.token, item["id"], {"body": "고침"}), 409, "answer_locked"
+        )
+        assert_error(aapi.delete_answer(ew.owner.token, item["id"]), 409, "answer_locked")
+    row = await row_of(auth_db, item["id"])
+    assert row is not None and row["body"] == "공개 뒤 답"
+
+
+def test_patch_checks_body_before_lock(aapi: AnswerApi, ew: EditWorld, clock: FakeClock) -> None:
+    clock.set(ew.reveal)
+    assert_error(aapi.patch_answer_raw(ew.me.token, ew.mine["id"], b"{"), 400, "invalid_body")
+    assert_error(
+        aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": ""}), 400, "invalid_answer_body"
+    )
+    assert_error(
+        aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "ok"}), 409, "answer_locked"
+    )
+
+
+# ---------------------------------------------------------------- 성질
+
+
+def test_editing_my_answer_is_allowed_exactly_before_reveal_at_any_time(
+    aapi: AnswerApi, ew: EditWorld, clock: FakeClock
+) -> None:
+    start = clock.now
+    span = int((ew.reveal - start + timedelta(days=20)) / ONE_US)
+    reveal_offset = int((ew.reveal - start) / ONE_US)
+    state = {"body": ew.mine["body"]}
+
+    @given(
+        offset=st.one_of(
+            st.integers(0, span),
+            st.sampled_from([reveal_offset - 1, reveal_offset, reveal_offset + 1]),
+        )
+    )
+    @settings(
+        max_examples=60,
+        deadline=None,
+        suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+    )
+    def check(offset: int) -> None:
+        now = clock.set(start + offset * ONE_US)
+        new = f"시각 {offset}"
+        r = aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": new})
+        if now < ew.reveal:
+            assert patched(r)["body"] == new
+            state["body"] = new
+        else:
+            assert_error(r, 409, "answer_locked")
+        clock.set(ew.reveal)
+        mine = [a for a in aapi.answers_all(ew.me, ew.code) if a["is_mine"]]
+        assert [a["body"] for a in mine] == [state["body"]]
+
+    check()

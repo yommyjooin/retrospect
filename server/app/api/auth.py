@@ -3,7 +3,11 @@
 검사 순서: 준비 안 됨(503) → 본문/`phone`(400 invalid_phone) → `code`(400 invalid_code) 또는
 Authorization 헤더(401) → DB. DB를 거치는 단계의 어떤 오류든 503이고 문자를 보내지 않는다.
 
-로그에는 예외 종류 이름만 남긴다. 번호 원문·인증번호·토큰은 넣지 않는다.
+`POST /otp/request`는 발송기가 없으면(`AuthDeps.sms_sender`가 None, #47) 모든 검사보다 먼저 503이고
+DB에 가지 않는다.
+
+로그에는 예외 종류 이름만 남긴다. 번호 원문·인증번호·토큰은 넣지 않는다. 시계·트랜잭션 실패는
+`log_failure`(등급은 예외 종류로), 문자 발송 실패는 언제나 WARNING이다.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from app.api.common import log_failure
 from app.security.keys import PhoneCrypto
 from app.security.phone import normalize_phone
 from app.security.tokens import is_otp_format
@@ -36,11 +41,14 @@ _BEARER: Final = re.compile(r"[Bb][Ee][Aa][Rr][Ee][Rr] +([A-Za-z0-9\-._~+/]+=*)"
 
 @dataclass(frozen=True)
 class AuthDeps:
-    """시작할 때 준비가 끝난 것들. 하나라도 없으면 `app.state.auth`는 None이다."""
+    """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.auth`는 None이다.
+
+    `sms_sender`가 None이면 발송기 없음(#47)이다. 문자를 보내는 엔드포인트만 503이다.
+    """
 
     sessionmaker: async_sessionmaker[AsyncSession]
     crypto: PhoneCrypto
-    sms_sender: SmsSender
+    sms_sender: SmsSender | None
     clock: Clock
 
 
@@ -103,15 +111,15 @@ async def _in_transaction[T](
     deps: AuthDeps, work: Callable[[AsyncSession, datetime], Awaitable[T]]
 ) -> T:
     """`work`를 한 트랜잭션에서 실행하고 커밋한다. 어떤 실패든 `_Unavailable`."""
-    failure: str | None = None
+    failure: Exception
     try:
         now = service.require_aware(deps.clock())
         async with deps.sessionmaker.begin() as session:
             return await work(session, now)
-    except Exception as exc:  # DB 접속 실패, SQL 오류, 커밋 실패 등은 모두 같은 503
-        failure = type(exc).__name__
+    except Exception as exc:  # 시계 오류, naive 값, DB 접속 실패, SQL 오류, 커밋 실패는 모두 503
+        failure = exc
     # except 밖에서 올려 원래 예외(SQL과 파라미터가 실려 있다)를 연결하지 않는다.
-    logger.warning("auth request failed (%s)", failure)
+    log_failure("auth", failure)
     raise _Unavailable
 
 
@@ -122,8 +130,10 @@ def _sms_text(code: str) -> str:
 @router.post("/otp/request")
 async def otp_request(request: Request) -> Response:
     deps = _deps(request)
-    if deps is None:
+    # 발송기 없음은 준비 실패와 같다: 본문 검사(400)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
+    if deps is None or deps.sms_sender is None:
         return _unavailable()
+    sender = deps.sms_sender
     body = await _json_object(request)
     e164 = None if body is None else _phone(body)
     if e164 is None:
@@ -142,7 +152,7 @@ async def otp_request(request: Request) -> Response:
     # 커밋한 뒤에 보낸다. DB 오류가 난 요청은 문자를 보내지 않는다.
     failure: str | None = None
     try:
-        await deps.sms_sender.send(e164, _sms_text(result.code))
+        await sender.send(e164, _sms_text(result.code))
     except Exception as exc:  # 발송 실패의 원인은 종류 이름만 남긴다
         failure = type(exc).__name__
     if failure is not None:

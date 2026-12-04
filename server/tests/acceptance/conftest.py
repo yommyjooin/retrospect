@@ -21,15 +21,21 @@ import pytest_asyncio
 from tests.acceptance.support import (
     Auth,
     AuthFactory,
+    CodeFactory,
     Factory,
     FakeClock,
     RecordingSender,
+    SeasonApi,
+    SeasonAppFactory,
     create_auth_app,
     new_aead_keyset,
     new_mac_keyset,
     run_alembic,
     truncate_public_tables,
 )
+from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
+from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
+from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
 # 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
@@ -40,6 +46,9 @@ os.environ["PHONE_MAC_KEYSET"] = TEST_PHONE_MAC_KEYSET
 os.environ.pop("KMS_KEK_URI", None)
 for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
     os.environ.pop(_old, None)
+# `SMS_SENDER`(#47)는 개발자 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 발송기 없음).
+# 기본 발송기가 필요한 테스트는 monkeypatch로 직접 정한다. 하위 프로세스도 이 환경을 물려받는다.
+os.environ.pop("SMS_SENDER", None)
 _TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if _TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
@@ -184,3 +193,147 @@ def auth_factory(auth_db: Any, clock: FakeClock, sender: RecordingSender) -> Ite
 def auth(auth_factory: AuthFactory) -> Auth:
     """`create_app(sms_sender=sender, clock=clock)` 앱 하나."""
     return auth_factory()
+
+
+# ---------------------------------------------------------------- seasons (contracts/seasons.md)
+
+
+@pytest.fixture
+def season_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender
+) -> Iterator[SeasonAppFactory]:
+    """같은 DB를 쓰는 새 `create_app()` 인스턴스(lifespan 포함)를 `SeasonApi`로 감싸 띄운다.
+
+    기본은 공용 시계(`clock`), 공용 문자 흉내(`sender`), `invite_code_factory=None`(기본 생성기).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *,
+            app_clock: Any = None,
+            invite_code_factory: CodeFactory | None = None,
+            sms_sender: RecordingSender | None = None,
+        ) -> SeasonApi:
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            kwargs: dict[str, Any] = {"sms_sender": s, "clock": c}
+            if invite_code_factory is not None:
+                kwargs["invite_code_factory"] = invite_code_factory
+            app = create_auth_app(**kwargs)
+            client = stack.enter_context(TestClient(app))
+            return SeasonApi(client, c, s)
+
+        yield make_app
+
+
+@pytest.fixture
+def api(season_app_factory: SeasonAppFactory) -> SeasonApi:
+    """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (시즌 계약용 도우미)."""
+    return season_app_factory()
+
+
+# ---------------------------------------------------------------- answers (contracts/answers.md)
+
+
+@pytest.fixture
+def answer_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender
+) -> Iterator[AnswerAppFactory]:
+    """같은 DB를 쓰는 새 `create_app()` 인스턴스(lifespan 포함)를 `AnswerApi`로 감싸 띄운다.
+
+    기본은 공용 시계(`clock`), 공용 문자 흉내(`sender`).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *, app_clock: Any = None, sms_sender: RecordingSender | None = None
+        ) -> AnswerApi:
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(sms_sender=s, clock=c)
+            client = stack.enter_context(TestClient(app))
+            return AnswerApi(client, c, s)
+
+        yield make_app
+
+
+@pytest.fixture
+def aapi(answer_app_factory: AnswerAppFactory) -> AnswerApi:
+    """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (답 계약용 도우미)."""
+    return answer_app_factory()
+
+
+# ---------------------------------------------------- account delete (contracts/accounts-delete.md)
+
+
+@pytest.fixture
+def delete_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender
+) -> Iterator[DeleteAppFactory]:
+    """같은 DB를 쓰는 새 `create_app()` 인스턴스(lifespan 포함)를 `DeleteApi`로 감싸 띄운다.
+
+    기본은 공용 시계(`clock`), 공용 문자 흉내(`sender`).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(*, app_clock: Any = None, sms_sender: Any = None) -> DeleteApi:
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(sms_sender=s, clock=c)
+            client = stack.enter_context(TestClient(app))
+            return DeleteApi(client, c, s)
+
+        yield make_app
+
+
+@pytest.fixture
+def dapi(delete_app_factory: DeleteAppFactory) -> DeleteApi:
+    """`create_app(sms_sender=sender, clock=clock)` 앱 하나 (계정 삭제 계약용 도우미)."""
+    return delete_app_factory()
+
+
+# ---------------------------------------------------- 문자 발송기 선택 (#47, contracts/auth.md)
+
+
+@pytest.fixture
+def console_sends(monkeypatch: pytest.MonkeyPatch) -> ConsoleSends:
+    """`app.sms.ConsoleSender.send`를 바꿔 끼워, 어느 인스턴스로 보낸 것이든 모은다."""
+    return patch_console_sender(monkeypatch)
+
+
+@pytest.fixture
+def no_sender_factory(
+    auth_db: Any,
+    clock: FakeClock,
+    monkeypatch: pytest.MonkeyPatch,
+    console_sends: ConsoleSends,
+) -> Iterator[DeleteAppFactory]:
+    """`SMS_SENDER`가 없는 환경에서 `create_app(clock=...)` 앱(= 발송기 없음)을 띄운다.
+
+    같은 DB, 같은 공용 시계(`clock`). 돌려주는 `DeleteApi.sender`는 앱에 넘기지 않은 빈 흉내라
+    언제나 비어 있어야 한다. `ConsoleSender`로 보낸 것은 `console_sends`에 모인다.
+    """
+    from fastapi.testclient import TestClient
+
+    monkeypatch.delenv("SMS_SENDER", raising=False)
+    with ExitStack() as stack:
+
+        def make_app(*, app_clock: Any = None) -> DeleteApi:
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(clock=c)
+            client = stack.enter_context(TestClient(app))
+            return DeleteApi(client, c, RecordingSender())
+
+        yield make_app
+
+
+@pytest.fixture
+def bare(no_sender_factory: DeleteAppFactory) -> DeleteApi:
+    """발송기 없음 앱 하나(`SMS_SENDER` 없음, `sms_sender` 안 줌). 공용 `clock`과 DB를 쓴다."""
+    return no_sender_factory()

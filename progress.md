@@ -4,6 +4,352 @@
 
 ---
 
+## 2026-12-02 — #70 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정 + db-reviewer 두 번(첫 실사용). 계약 eaa1738·4e0f1c2(대표 승인) → 인수 테스트(8e104e2·80bae7c·83799fc) → 설계 메모 → db-reviewer 3a(고칠 것: 안전 검사 두 조건) → 구현(7fa98c4·29e542d·701e379) → db-reviewer 3c 승인 → QA 통과(pytest 3682, 0008 손 확인, 뮤턴트 126개 중 비동등 생존 없음) → 권고 반영(82dfe88·8207700, pytest 3685).
+- **결정과 이유**
+  - 대표: 게스트 흔적을 열까지 지운다. `features.json` `guest-claim` 항목은 대표 허락으로 PM이 지움(만들 일이 없어짐).
+  - PM: 0008 안전 검사는 `user_id IS NULL` 또는 `guest_token IS NOT NULL`이면 아무것도 바꾸지 않고 멈춘다(값을 몰래 지우지 않음).
+  - db-reviewer: 인덱스 R1(seasons `(owner_user_id, created_at DESC, id)`)·R2(부분 UNIQUE → 제약, `ix_answers_question_id` 삭제)를 0008에 묶음. 잠금은 seasons → answers, `lock_timeout` 5초.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨). 배포는 0008 Job → 새 코드 순서, 그 사이 몇 초 답 쓰기 실패(무중단 아님). #72(계정 삭제 잠금 수), #74(부하 테스트 출력), #67·#68(DB 기계 검사).
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 다음 항목 또는 #67·#68.
+
+## 2026-12-02 — #70 구현: 게스트 답 지우기, 마이그레이션 0008 (backend-dev)
+
+- **한 일**: 계약 eaa1738·4e0f1c2 구현, 인수 테스트(8e104e2, 80bae7c, 83799fc) 수정 없이 통과(pytest 3682, `/tmp/70-impl-pytest.txt`). `server/migrations/versions/0008_drop_guest_answers.py`, 모델(`Answer.user_id` NOT NULL, `guest_token` 삭제, UNIQUE 제약, 시즌 인덱스 `(owner_user_id, created_at DESC, id)`), `app/services/accounts.py`(`claim_guest`) 삭제, `ON CONFLICT (question_id, user_id)` 술어 없이, NULL 분기 정리. 단위 테스트 게스트 행 → 계정 행, 0008 오류 문구·순서 테스트(`tests/unit/test_migration_0008_internals.py`). overview, `docs/ops/deploy.md` 되돌리기, AGENTS.md, backend-dev 정의, testing.md.
+- **결정과 이유**: db-reviewer F1·L1·L2 반영. 0008은 `SET LOCAL lock_timeout = '5s'` → `LOCK TABLE seasons, answers`(앱과 같은 순서) → 한 번 훑어 `user_id` NULL·`guest_token` 있음을 세고, 하나라도 있으면 조건별 행 수만 담아 실패(잃는 값 없음). 배포는 0008 먼저 → 새 코드, 되돌릴 때 코드 먼저 → downgrade(새 `ON CONFLICT`는 0007에서 arbiter를 못 찾는다).
+- **남은 일**: db-reviewer 3c, qa-reviewer 검수. PM: `features.json`의 `guest-claim` 설명·단계, `docs/product/roadmap.md` 4번 행, `requirements/auth.md:42`·`guest-answer.md:35`의 `claim_guest` 문장.
+- **막힌 것**: 없음.
+- **다음 시작점**: `server/migrations/versions/0008_drop_guest_answers.py`, `server/app/services/answering.py` `create_answer`.
+
+---
+
+## 2026-12-02 — #69 구현 (backend-dev)
+
+- **한 일**: 계약 9a9511f·19bcb0a 구현, 인수 테스트(c7811e1, 5ede6ec, 8060461) 수정 없이 통과(pytest 3579). `GET /invites/{code}/tree` → `/summary`(옛 경로 404), `answering.read_tree` → `read_summary`. `answers.list_answers`·`count_answers`·`Viewer`, `answering.is_participant` 삭제, 쓰던 단위 테스트 정리. overview, server README 갱신.
+- **결정과 이유**: `read_summary` 결과 클래스는 공개 이름 `SummaryResult`(PM이 계약에 올림, 1412859). 라우트의 `_summary_body(result: service.SummaryResult)`가 타입 검사를 받는다. 안쪽 클래스(`_SeasonSummary` 등)는 `_` 그대로. DB·SQL 변경 없음.
+- **남은 일**: qa-reviewer 검수. 부하 테스트는 PM이 #44 merge(5720a02)로 `/summary` + 답 목록으로 바꿨고, 참여자 5명 로컬 실행으로 확인. glossary `Viewer` 행은 #70에서.
+- **막힌 것**: 없음.
+- **다음 시작점**: `server/app/services/answering.py` `read_summary`, `server/app/api/answers.py` `summary`.
+
+---
+
+## 2026-12-02 — #44 db-reviewer F1: 시즌 목록 답 수 쿼리 모양 (backend-dev)
+
+- **한 일**: `server/app/services/seasons.py` `_tally_rows`를 `LEFT JOIN answers … GROUP BY`에서 질문마다 상관 스칼라 서브쿼리 `count(*)`로 바꿨다. 문장 수·결과 같음(답 48.7만 행 데이터에서 시즌 3000개 전체 결과 EXCEPT 양방향 0행). 단위 테스트 2개(`tests/unit/test_seasons_internals.py`: SQL 모양, 시즌별 합·질문 없는 시즌 0). overview "목록 페이지 나누기"에 한 줄.
+- **결정과 이유**: 시즌 50개 IN에서 플래너가 answers 전체 Seq Scan + Hash Join을 골라 약 96ms(15.7k buf). 인덱스로는 VM이 비면 다시 Seq Scan이라 쿼리 모양으로 막는다. 바꾼 뒤 2.9ms(1.5k buf), VM이 비어도 질문마다 Bitmap으로 약 11ms. `answering._tally`(한 시즌)는 그대로.
+- **남은 일**: 인덱스 권고 R1·R2는 #70 마이그레이션에서(`/tmp/dbr44-report.md`).
+- **막힌 것**: 없음
+- **다음 시작점**: QA 재확인 후 대표 머지.
+
+## 2026-12-02 — #44 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 요구사항 `requirements/list-pagination.md`(대표 확정) → 계약 4c94ce2, 명확화 e8263c9, 공개 이름 88293d6 → 인수 테스트(test-designer, ef42d83, aae4190, eda5f2b) → 설계 메모 → 구현(backend-dev, 1732967, a06004b) → main(#47·#45) merge 1d50681 → 테스트 보강 104d96b(#47 테스트를 새 트리 모양으로, mutmut 비동등 생존 2개 막기) → QA 통과(pytest 3621, 경쟁 3회, 수동 뮤턴트 8/8, mutmut 생존은 모두 동등).
+- **결정과 이유**
+  - 대표: 내 시즌 목록 기본 20·최대 50. 트리는 본문 없는 요약, 답은 `GET /invites/{code}/answers`(기본 50·최대 100, 질문으로 거르기).
+  - PM: 커서는 서명하지 않는다(위치만 담아 고쳐도 남의 항목이 안 나옴, 비밀 키를 늘리지 않음). 두 목록이 같은 커서 형식. 마이그레이션 0008(복합 인덱스) 없음 — 시즌·답 상한이 작아 기존 인덱스로 충분.
+- **중단 기록**: 환경 재시작으로 구현 중(mutmut)·QA 중 두 번 에이전트가 끊겼다. 결과 파일(/tmp)로 이어서 마무리. 긴 명령은 Bash `run_in_background`로.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨 필요). 운영 규모가 커지면 `seasons(owner_user_id, created_at DESC, id)` 인덱스. 선택: `limit+1` LIMIT 확인 테스트, 1000명 참여자 테스트. 정리 후보: `answers.list_answers`·`count_answers`, `answering.is_participant`, `seasons.view_of`·`newest_first`. `/tree` 이름 바꾸기는 따로.
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 다음 항목.
+
+## 2026-12-02 — #39 rebase와 대표 확인 반영: QA 3차 통과, PR #58 갱신 (PM)
+
+- **한 일**: PR #58이 main과 충돌(#45·#47 머지)해 main 18d2fce 위로 rebase(충돌은 progress.md뿐, 노트 모두 보존). 전체 pytest 3103. 대표 결정 반영 → 범위 문장(6e19676, 791806d) → 인수 테스트(141f3d5, 2fdf631) → QA 2차·3차 통과. 후속 이슈 #63. PR에 `acceptance-change` 라벨(대표 승인으로 PM이 붙임).
+- **결정과 이유**(대표, 2026-12-01·02)
+  - 계약 등급은 명확화로 확정(삭제 뒤 틀린 확인의 실패 1번 기록은 새 시도의 기록).
+  - #45 `lock_timeout`과의 관계: `server-foundation.md`에 범위 문장. 동시성의 "`503` 아님"은 교착에 대한 것이고, 교착은 어떤 오류로 끊기든 예외가 아니다. 순환 없이 시간 제한보다 오래 쥔 경우만 `503` 예외.
+  - 그 문장의 인수 테스트는 계약 밖 내부 동작(계정 행 잠금)에 기대지 않게 `otps` 표 잠금으로 확인(QA 권고 채택). 잠금 순서는 단위·경합 테스트가 지킨다.
+  - QA 낮음 권고(남의 번호로 틀린 확인 시 대기·시간 차이)는 #63으로.
+- **확인 결과**: #45와 맞물림 이상 없음(교착 감지 1초 < lock_timeout 3초, 뮤턴트 3개 모두 잡힘). 7행 노트의 "#51 머지 뒤 영향 확인"은 끝남.
+- **QA 3차 권고(낮음, 반영 안 함)**: 범위 문장을 "경쟁(교착·제약 충돌 포함) 때문에"로 넓히기 — 뜻이 넓어지므로 대표 확인 필요. `lock_timeout < deadlock_timeout` 설정으로 경합 테스트 한 판. verify가 중간 커밋하게 바뀌면 "503 뒤 세션 행 불변" 테스트.
+- **남은 일**: 대표 리뷰·머지(CI 결과 확인).
+- **막힌 것**: 없음
+- **다음 시작점**: PR #58 머지 뒤 `/session-start`.
+
+## 2026-12-01 — #53 배포 준비: 대표 확인 반영, PR #54 머지 대기 (PM)
+
+- **대표 결정(2026-12-01, 채팅)**: Cloud SQL `db-g1-small`, `DB_POOL_SIZE` 4 / `DB_MAX_OVERFLOW` 4 / 최대 인스턴스 3. 예산 알림 월 6만 원(처음 3만 원으로 정했다가, g1-small 예상 월 $36–40을 보고 올림). 운영 키셋은 절차서 스니펫으로 하고, 두 안전장치(Secret이 있으면 멈춤, 파일 없이 바로 Secret Manager)를 넣음. 정식 CLI는 만들지 않고 이슈도 만들지 않음(키 교체가 필요해질 때 교체 도구를 이슈로). 후속: #44에 부하 결과 코멘트, 솔라피 발송기 #64, 운영 사양 부하 테스트 #65(`blocked`: GCP 준비 뒤).
+- **CI**: 89ed602에서 전부 통과(`image` job 포함). 로컬 docker는 이 세션 환경에서 불가.
+- **한 일**: 브랜치 `chore/53-deploy-prep`. 5c54e72에서 시작했다. PR 뒤 main에 #45(풀 설정)·#47(발송기)이 머지돼 18d2fce 위로 rebase했다(progress.md 충돌만, 두 노트 모두 남김). Dockerfile `HEALTHCHECK`, CI `image` job(hadolint → build → uid 10001 → `/health` 200 → healthy → gcpkms import), `tink[gcpkms]`, deploy.yml(빌드·푸시 → 마이그레이션 Job `--wait` → 배포 → `--to-latest`, 변수 확인 단계), `server/loadtest/`(seed, reveal_burst), `docs/ops/deploy.md`, `docs/ops/loadtest.md`. GCP 자원은 만들지 않음. ruff·mypy(loadtest 포함)·마이그레이션 왕복·pytest 2460 통과.
+- **결정과 이유**
+  - 대표(비행 중 지시): 이 세션은 Docker Hub·ghcr.io가 막혀 이미지를 못 받음 → 다시 시도하지 않고 hadolint + CI 이미지 빌드로 대신 확인. 못 한 확인은 PR 본문에.
+  - PM: KMS 경로는 계약(`server-foundation.md`)과 `keys.py`에 이미 있음 → extra만 추가, 계약 변경 없음, 대표 질문 없음.
+  - PM: 운영 키셋 생성 CLI는 계약 밖이라 만들지 않고, 절차서에 스니펫으로(로컬 KEK로 확인). 정식 CLI가 필요하면 계약 변경(대표).
+  - PM: 부하 도구는 locust 대신 asyncio + httpx(같은 순간 동시 시작, 새 의존성 없음).
+  - QA 1차 반려(절차서), 2차 반려(비공개 레포 clone → `gh repo clone`), 3차 통과: 첫 배포 순서 하나로, Cloud Shell·`--platform linux/amd64`·configure-docker, 되돌리기 뒤 `--to-latest`(워크플로에도), 풀 계산에 배포 중 겹침·예약 연결(rebase 뒤 `DB_*` 설정으로 다시 계산).
+- **부하 테스트(로컬)**: 200명 동시. 1차(5c54e72): 시즌의 답 보기 p50 5.6s, 5xx 0. 2차(18d2fce, 풀 대기 5초): p50 4.5s / p95 7.7s, 풀 대기 시간 초과 503이 1건. 병목은 응답 554KB(CPU). 절차서 풀 권장값은 g1-small P4/O4/N3, f1-micro P3/O5/N1(계산값, 운영 사양에서 다시 잼).
+- **남은 일**: 대표가 PR 머지, 그 뒤 deploy.md 1–10단계. 후속은 대표 결정대로 이슈·코멘트로 올림(위). actionlint는 이 세션에서 실행 권한이 거부돼 못 돌림.
+- **막힌 것**: 없음
+- **다음 시작점**: PR #54 머지 뒤 `docs/ops/deploy.md` 1단계(대표). 에이전트는 10단계 4번 확인.
+## 2026-11-20 — #39 로그인 확인 ↔ 계정 삭제 교착: QA 통과, PR 대기 (PM)
+
+- **한 일**: `/feature` 전 과정, 대표 부재(비행 중) 세션. main(5c54e72)에서 `fix/39-verify-delete-deadlock`. 계약 명확화(dff791a → 96dd6a3 → a8206f6) → 인수 테스트(test-designer, a220221, 153fa42, 5bbc90f) → 설계 메모(backend-dev, PM 승인, PR 본문) → 구현(a60dd49) → QA 1차 통과. pytest 2473, 경합 테스트 5회 503 0건.
+- **결정과 이유**
+  - PM(등급 판단): 명확화. 새 입력·출력·오류 없음, 기존 동시성 문장들의 "503이 아니다"와의 모순 해소. 대표 검토 때 이의가 있으면 PR에서.
+  - PM(계약): 한 번호의 유효한 인증번호는 하나뿐이라 "확인 200 + 삭제 204"는 없다(96dd6a3). 삭제 뒤에 끝난 확인 실패는 새 시도처럼 실패 수로 센다 → `auth_phone_states`에 실패 1번이 남을 수 있음(a8206f6). 삭제 400도 실패를 센다(교착을 400으로 바꾸지 않음).
+  - backend-dev(설계): verify가 RETR 전에 계정 행 `FOR KEY SHARE`. 전 경로 RETR 먼저 안은 기각.
+- **QA 권고(낮음)**: 실패 확인 반복으로 남의 계정 행에 KEY SHARE가 짧게 걸려 본인 닉네임·삭제가 밀리초 밀림(시간 차이로만 드러남), 경합 인수 테스트의 실패 수 표본은 순서에 따라 공허 통과 가능(단위 (c)가 보완), mutmut는 시간상 생략(수동 뮤턴트 5개 중 등가 1·기존 테스트가 잡는 1 외 모두 잡음).
+- **남은 일**: 대표가 PR 리뷰·머지(`acceptance-change` 라벨 필요: CI가 `server/tests/acceptance/` 변경을 막는다. 새 파일 추가만, 기존 테스트 수정 없음). 앱 `lock_timeout` 부재는 PR #51(#45)과 맞물림 — #51 머지 뒤 이 경로에 영향 없는지 확인.
+- **막힌 것**: 없음
+- **다음 시작점**: PR 머지 뒤 `/session-start`. 후보: #30 카카오 로그인, #53 배포 준비.
+
+## 2026-11-20 — #39 로그인 확인 ↔ 계정 삭제 교착: 구현 (backend-dev)
+
+- **한 일**: 브랜치 `fix/39-verify-delete-deadlock`. 설계 메모 PM 승인 뒤 구현(a60dd49). `verify_otp`가 번호 잠금(RETR) 전에 `phone_hash`로 계정 행을 `FOR KEY SHARE`로 잡고, 그 id를 세션 INSERT에 다시 쓴다(`server/app/services/auth.py` `_lock_account_for_phone`, `_user_for_phone(locked=...)`). 잠금 순서 문서에서 예외 문장을 지움(`server/README.md`, `app/api/common.py`, `app/services/account_delete.py` 머리말, `overview.md` 인증·계정 삭제 동시성). 단위 테스트 `server/tests/unit/test_auth_lock_order.py` 5개: 문장 순서·쿼리 수, 삭제가 계정 행을 쥔 동안 확인이 RETR 없이 기다림(A 경로), 기다리는 동안 삭제가 커밋되면 `Rejected`와 연속 실패 수 1(B 경로). 5개 모두 옛 구현에서는 실패(교착 감지)한다.
+- **결정과 이유**
+  - 해결안: verify가 계정 행을 먼저 잡는다(메모 2절). 대안 "전 경로를 RETR 먼저로"는 전역 잠금 순서를 뒤집고 `/me/delete/otp`까지 바꿔야 해서 기각. 세션 INSERT 직전에 잠그는 안과 FK 지연은 순서가 그대로라 기각.
+  - 쿼리 수: 성공(기존 계정 6, 새 계정 7)은 그대로, `400`/`429`는 +1. 새 쿼리 EXPLAIN은 `uq_users_phone_hash` Index Scan + LockRows.
+  - 새 공개 이름, 테이블, 마이그레이션은 없다. ADR 0008 구조 이동(#46)과 섞지 않고 지금 위치를 유지했다.
+  - 남는 이론상 구간(사전 조회 때 계정이 없다가 RETR을 기다리는 사이 생긴 경우)은 `_user_for_phone` 주석에 적었다. 계약의 경합에서는 도달하지 않는다.
+- **결과**: ruff check/format 통과. 마이그레이션 왕복과 `alembic check` 통과("No new upgrade operations detected."). 경합 인수 테스트 5회 반복 503 0건(`/tmp/be39-race.txt`). 전체 pytest 2473개 통과(`/tmp/be39-full.txt`). `git diff 153fa42 -- server/tests/acceptance/` 비어 있음. 새 모듈과 mutmut 설정 변경이 없어 mutmut은 생략.
+- **막힌 것**: (5bbc90f에서 해결됨) `mypy`(그리고 `mypy . --exclude mutants`)가 인수 테스트 한 곳에서 실패했다. `server/tests/acceptance/test_account_delete_verify_race.py:149` `setup_account`에 반환 타입이 없다(`no-untyped-def`, a220221에서 들어옴). 인수 테스트라 손대지 않았고 test-designer 몫이다. 다른 파일은 통과.
+- **남은 일**: test-designer가 위 mypy 한 줄을 고친다 → QA 검수 → PR(`Closes #39`). 기존부터 있던 차이: 앱 코드에 `lock_timeout` 설정이 없다(`backend.md` 5절). 별도 이슈를 권한다.
+- **다음 시작점**: `server/app/services/auth.py` `verify_otp`, `server/tests/unit/test_auth_lock_order.py`
+## 2026-11-20 — #55 로그 검사: 정수로 남긴 인증번호(앞자리 0 포함) 잡기: QA 통과, PR 대기 (PM)
+
+- **한 일**: test-designer가 `server/tests/acceptance/support_log_leaks.py`(새)와 자기 검증 `test_log_leak_check.py`(새, 60개)를 씀(49ab2a9, QA 권고 반영 5f5403c). 기존 문자열 검사 뒤에 정수 검사 한 줄씩: `test_auth_leaks.py`, `test_account_delete_leaks.py`, `test_auth_sms_failure.py`, `test_global_errors.py`(`support_errors.assert_one_app_line`에 선택 인자 `codes=`). 기존 검사는 그대로.
+- **결정과 이유**
+  - 구조 검사: `args`, 표준이 아닌 `__dict__` 키(`extra=`), 문자열이 아닌 `msg`, `exc_info[1].args`를 재귀로 훑어 bool이 아닌 `int`가 `int(code)`와 같으면 누출. 정수 비교라 시각 필드 숫자와 우연히 겹치지 않는다. 표준 속성 목록은 빈 LogRecord에서 계산.
+  - 메시지 검사: `int(code)`가 5자리(코드 010000–099999)일 때만 `getMessage()`에서 영숫자 경계 정확 일치. 4자리 이하는 상태 코드·`LIMIT 1` 등 오탐이 많아 검사하지 않음(한계, 테스트로 고정). 영숫자 경계는 sqlalchemy hex·주소 속 우연 일치를 없애려고(QA 권고). 한글이 붙은 `코드12345`는 잡힘.
+  - httpx 테스트 클라이언트 로그의 상태 코드 정수(코드 `000200` 등, 코드당 약 6e-6)는 그대로 둠. 위치만 빼려면 httpx 내부 형식에 기대야 해서.
+- **결과**: 앱에 앞자리 0 코드를 고정하고 정수로 남긴 변형(`extra`, `%d`, f-string, 중첩)을 새 검사가 모두 잡음(QA). 망가뜨린 검사 변형 18종 모두 자기 검증에 걸림. PM이 #48 수정(PR #56)을 얹은 사본에서 인증 누출 테스트 200회·삭제 누출 테스트 50회 실패 0. main만으로는 #48 오탐(시각 필드)이 그대로라 반복 실패가 났다(9/200, 3/50, 모두 옛 문자열 검사 줄). 전체 pytest 3132 통과(직렬). qa-reviewer 통과(1차 + 수정분 재검수).
+- **남은 일**: 대표가 `acceptance-change` 라벨을 붙이고 머지. #56을 먼저 머지하길 권함(그 전엔 이 테스트들이 #48 오탐으로 가끔 실패). 사본에서 #56 커밋이 충돌 없이 얹힘(`progress.md` 맨 위만 겹침 → 나중 머지 쪽 rebase). 남는 한계: 코드 000000–009999를 메시지에 미리 포맷해 남기는 경우(args/extra 정수는 잡음), 연쇄 예외(`__cause__`)·예외 속성 안의 정수. QA 권고(낮음): `코드{}`/`{}번` 템플릿을 ASCII `ids=`로 자기 검증에 고정.
+- **막힌 것**: 없음. 이 환경에 `pytest-xdist`가 없어 전체 테스트는 직렬.
+- **다음 시작점**: 머지 뒤 `/session-start`.
+
+## 2026-11-20 — #48 로그 검사 오탐 수정: QA 통과, PR 대기 (PM)
+
+- **한 일**: test-designer가 `server/tests/acceptance/test_auth_leaks.py`의 `record_text()`를 고침(4508d91). `repr(record.__dict__)`에서 표준 숫자 메타 6개(`created`, `msecs`, `relativeCreated`, `thread`, `process`, `lineno`)만 빼고 나머지(메시지, `args`, `extra`, `exc_text`, `stack_info`, 문자열 메타)는 그대로 검사. `record_text` 자기 검증 테스트 6개(hypothesis) 추가. `test_auth_sms_failure.py`, `test_account_delete_leaks.py`도 같은 함수를 쓰므로 함께 고쳐짐.
+- **결정과 이유**: 제외는 키 이름으로만. 표준 속성 이름은 `extra=`로 넘길 수 없어(`makeRecord` KeyError) 추가 필드가 제외 목록에 걸려 빠질 일이 없다. `levelno`는 두 자리라 제외하지 않음(목록 최소).
+- **결과**: 200회 반복 FAIL 0(인증번호 600개 모두 다름), QA 50회 반복 FAIL 0, 전체 pytest 2466 통과(직렬), 앱에 인증번호 로그를 임시로 넣은 변형(메시지·`extra` 정수) 모두 잡힘. qa-reviewer 통과.
+- **남은 일**: 대표가 PR에 `acceptance-change` 라벨을 붙이고 머지. 후속 #55(앞자리 0인 인증번호를 정수로 로그에 남기는 변형, 기존부터 있던 한계, 낮음).
+- **막힌 것**: 없음. 참고: 이 환경에 `pytest-xdist`가 없어 전체 테스트는 직렬(약 8분 30초).
+- **다음 시작점**: 머지 뒤 `/session-start`.
+## 2026-11-20 — #52 닉네임 경쟁(같은 새 닉네임) 인수 테스트: QA 통과, PR 대기 (PM)
+
+- **한 일**: test-designer가 `server/tests/acceptance/test_nickname_race_same_new_nickname.py`를 새로 씀(e140ae5, fa2f8ac, QA 권고 반영 3a8f8bc). 옛 닉네임이 다른 두 계정이 같은 새 닉네임 키를 요청하고, 먼저 간 쪽을 `users` AFTER UPDATE 임시 트리거 + 테스트 advisory lock(`0x527E5752, 52`)으로 커밋 전에 붙잡은 채 다른 쪽을 보낸다. 겹침은 `pg_locks`/`pg_blocking_pids`로 확인. 결과 200 하나 + `409 nickname_taken`, 503 없음, 키 행 하나. 같은 값/다른 표기(전각)·A/B 대칭 4가지 + 잔재 확인.
+- **결정과 이유**: 앱 구현 대신 DB 수준(트리거)으로 붙잡아 계약 밖 내부 구조를 가정하지 않음. 먼저 UPDATE한 쪽을 200으로 단언(이미 UNIQUE 인덱스 항목을 잡고 있어 계약의 "정확히 하나 200"을 만족하는 유일한 현실적 결과, QA 동의). 잠금을 놓기 전 second가 Lock 대기 중이거나 이미 409면 겹침 성립으로 받음(QA R3).
+- **결과**: main에서 통과(30회×2 FAIL 0). PM이 PR #51(#45, 닉네임 키별 잠금) 코드 사본에서 통과, 그 사본의 `set_nickname`을 옛 `nickname_key`로 잠그게 바꾼 변형에서 경쟁 테스트 4개 모두 실패(5회 연속, second 503 IntegrityError). QA가 main에서 잠금을 지운 변형도 실패 확인. 전체 pytest 2465 통과(직렬). qa-reviewer 통과(1차 + 수정분 재검수).
+- **남은 일**: 대표가 `acceptance-change` 라벨을 붙이고 머지. #51과 순서 무관(이 테스트는 둘 다에서 통과). #48 PR(#56)과 `progress.md` 맨 위가 겹치므로 나중 머지 쪽을 rebase.
+- **막힌 것**: 없음. 이 환경에 `pytest-xdist`가 없어 `-n auto`는 못 돌림.
+- **다음 시작점**: 머지 뒤 `/session-start`.
+
+## 2026-11-19 — #44 목록 페이지 나누기·트리 요약 구현 (backend-dev, 브랜치 `feat/44-list-pagination`)
+
+- **한 일**: 계약(4c94ce2, e8263c9, 88293d6) 구현, 인수 테스트(ef42d83, aae4190, eda5f2b) 수정 없이 통과(pytest 2987). `GET /seasons` keyset 페이지, `GET /invites/{code}/tree` 요약, `GET /invites/{code}/answers` 새 답 목록, `POST /invites/{code}/answers` 검사 SELECT 하나로. `server/app/api/common.py` `read_page`·`encode_cursor`. 단위 테스트 `server/tests/unit/test_paging_internals.py`. overview "목록 페이지 나누기 (#44)".
+- **결정과 이유**
+  - PM 승인 설계 메모(`/feature` 3a): 인증 2문장은 그대로, 데이터 쿼리를 합쳐 상한을 맞춘다. 쿼리 수 seasons 4(빈 목록 3), tree 5(볼 수 없는 계정 4), answers 5(4), POST 7.
+  - 커서: 서명 없음, 마이크로초 8바이트 + UUID 16바이트 base64url 32글자, 두 엔드포인트 공통.
+  - 마이그레이션 0008 없음: 시즌당 답 1000·계정당 하루 시즌 20 상한으로 기존 인덱스로 충분. `test_account_delete_migration.py`가 head를 0007로 고정한 것도 이유.
+  - 공개 전 답 목록은 본문 열을 `CASE WHEN user_id = 나`로 감싸 한 문장(기존 `list_answers`는 2문장).
+  - POST 검사 문장은 advisory lock 뒤 시작하는 한 스냅샷. 잠금 순서(계정 행 → RETA → 계정 행 FOR SHARE → 데이터 행)는 그대로.
+- **남은 일**: qa-reviewer 검수. 정리 후보(이제 API가 안 씀): `app.services.answers.list_answers`·`count_answers`(기반 계약), `answering.is_participant`, `seasons.view_of`·`newest_first`. 기존 한 열 인덱스와 복합 인덱스는 운영 규모가 커지면.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/answering.py`(`_tally`, `_participants`, `list_answer_page`, `create_answer`), `server/app/api/common.py`
+
+
+## 2026-11-19 — #45 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 계약 fd9b421(대표 승인 — 동작 변경), 명확화 7bec7ff → 인수 테스트(test-designer, f8c8b08..2a00cf7) → 설계 메모 → 구현(backend-dev, ee70514..25bf438) → QA 1차 통과(pytest 2787, 동시성 3회 반복 흔들림 없음, 수동 뮤턴트 11/11, mutmut 생존은 모두 동등).
+- **결정과 이유**
+  - 대표: 기본값 임시(풀 5+10, 풀 대기 5초, 잠금 3초, 문장 10초), 잘못된 값은 기본값으로 덮지 않고 DB 준비 안 됨.
+  - PM(명확화): 환경 변수는 앞뒤 ASCII 공백류 4개만 지우고 ASCII 숫자만, 인자는 파이썬 int만, 틀린 값이 몇 개든 경고 한 줄.
+  - PM(설계): 닉네임 잠금은 새 `nickname_key` 해시 키, 잠금 키는 sha256 앞 4바이트, 해시 함수는 모듈별 private, `NICKNAME_LOCK_KEY` 삭제.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨 필요 — 기존 인수 테스트는 그대로, 새 파일만 추가. CI 보호 규칙은 추가도 변경으로 본다). 운영 값은 로드맵 7 부하 테스트. 후속 이슈: 옛 키로 잠그는 회귀를 인수 수준에서 잡는 닉네임 경쟁 테스트(QA 권고).
+- **막힌 것**: 없음
+- **다음 시작점**: #44(`/home/claude/wt-44`, 구현 중).
+
+## 2026-11-19 — #45 DB 풀·시간 제한, 잠금 키 해시 구현 (backend-dev, 브랜치 `chore/45-db-pool-timeouts`)
+
+- **한 일**: 계약 `server-foundation.md`(fd9b421, 7bec7ff)을 구현했다. 인수 테스트(f8c8b08, e93bbaa, e7cba72, 2a00cf7)는 고치지 않고 통과했다.
+  - `server/app/config.py`: `DatabaseSettings` 추가. `DB_` 접두어, StrictInt와 범위 검사, 따로 만든 env 소스(`_DbEnvSource`)가 공백류 4개를 지우고 ASCII 숫자만 받는다.
+  - `server/app/db/session.py`: `create_engine(url, settings)`가 풀 설정을 쓰고, asyncpg `server_settings`로 `lock_timeout`·`statement_timeout`을 건다.
+  - `server/app/main.py`: 설정이 틀리면 엔진이 없고, 변수 이름만 담은 WARNING 1줄을 남긴다.
+  - 잠금 키: `answering.season_lock_key`와 `seasons.lock_key`를 SHA-256 앞 4바이트로 바꿨다. 닉네임은 전역 키 대신 `nickname_key` 해시 키를 쓴다(`NICKNAME_LOCK_KEY` 삭제).
+  - 단위 테스트 추가: `server/tests/unit/test_db_settings_internals.py`, `server/tests/unit/test_lock_keys_internals.py`.
+  - 문서: overview, README, `.env.example`, backend.md 9절.
+- **결정과 이유**
+  - 시간 제한은 `connect` 이벤트의 SET 대신 `server_settings`로 건다. 연결을 열 때 왕복이 하나 더 생기지 않는다. PgBouncer transaction 모드를 쓰게 되면 역할 설정이나 `SET LOCAL`로 바꿔야 한다.
+  - 닉네임은 UNIQUE + savepoint 방식을 쓰지 않는다. 동시 맞바꾸기에서 교착이 나 503이 되기 때문이다.
+  - 시간 초과 → 503은 기존 `in_transaction`의 `except Exception`으로 충분해서 새 코드를 넣지 않았다.
+- **남은 일**:
+  - qa-reviewer 검수.
+  - 운영 값은 로드맵 7 부하 테스트와 함께 정한다.
+  - 범위 밖: `idle_in_transaction_session_timeout`, 전역 예외 처리기, #47 로그 등급.
+  - 배포 중 옛 인스턴스와 새 인스턴스가 같이 돌면 잠금 키가 달라 몇 초 동안 상호 배제가 깨질 수 있다. 출시 전이라 영향이 없다.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/config.py`, `server/app/db/session.py`, `server/app/services/nicknames.py`
+
+## 2026-11-19 — #47 QA 통과, PR (PM)
+
+- **한 일**: `/feature` 전 과정. 계약 15e70b4(대표 승인 — 동작 변경), 명확화 605eeba·4818b2e → 인수 테스트(test-designer, c2a577a..64cf2c1) → 설계 메모(`log_failure` 공개 이름을 계약에 올림) → 구현(backend-dev, 1fd8c8e..0b1e9ac) → QA 1차 통과(pytest 2763, 수동 뮤턴트 6개 중 5 잡음, 1 동등). `features.json`에는 이 항목 없음.
+- **결정과 이유**
+  - 대표: 발송기 없음 503은 문자를 보내는 두 엔드포인트만(`/auth/*` 전체 아님 — 로그인 확인·로그아웃·내 정보까지 막을 이유 없음).
+  - PM(명확화): `SMS_SENDER`는 앞뒤 ASCII 공백류 4개만 지우고 ASCII 대소문자 무시. 503은 429보다도 먼저. 예외는 앱 밖으로 다시 올리지 않는다(uvicorn 트레이스백에 예외 메시지가 남지 않게). naive 시계 ERROR, `/health/db` 실패도 분류 규칙.
+- **남은 일**: 대표 PR 머지(`acceptance-change` 라벨). 솔라피 연결 전까지 운영에서 문자 로그인 503(의도). 로드맵 9에서 `app` 로거 ERROR 집계. #48(flaky 로그 검사).
+- **막힌 것**: 없음
+- **다음 시작점**: #45(`/home/claude/wt-45`, 구현 중), #44(`/home/claude/wt-44`, 인수 테스트 중).
+
+## 2026-11-19 — #47 문자 발송기 명시와 전역 예외 처리 구현 (backend-dev, 브랜치 `feat/47-sms-sender-errors`)
+
+- **한 일**: 계약 15e70b4·605eeba·4818b2e를 구현했다. 인수 테스트(c2a577a..64cf2c1)는 수정하지 않고 통과한다. `git diff 64cf2c1 -- server/tests/acceptance/`가 비어 있다.
+  - `server/app/main.py`: lifespan에서 `_sms_sender_from_env()`로 발송기를 고른다. 전역 예외는 순수 ASGI 미들웨어 `_CatchAll`이 처리한다. `/health/db` 실패도 `log_failure`로 기록한다.
+  - `server/app/api/common.py`: 공개 이름 `log_failure` 추가.
+  - `server/app/api/auth.py`, `server/app/api/account_delete.py`: `sms_sender: SmsSender | None`. 문자를 보내는 엔드포인트는 맨 앞에서 503.
+  - 단위 테스트: `server/tests/unit/test_main_and_sms_internals.py`.
+  - 문서: overview, `server/README.md`, `server/.env.example`.
+  - pytest 2763 통과.
+- **결정과 이유**
+  - 발송기 없음은 deps의 `sms_sender=None` 하나로 표현한다. 상태를 한 곳에만 두고, mypy가 보내기 전에 걸러 내도록 강제하기 위해서다.
+  - `SMS_SENDER` 비교는 `strip(" \t\n\r")`, `isascii()`, `lower()`다. `casefold()`와 기본 `strip()`은 계약과 어긋난다.
+  - Starlette `exception_handler(Exception)`를 쓰지 않는다. `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올린다. 그래서 `ServerErrorMiddleware` 안쪽, `ExceptionMiddleware` 바깥에 순수 ASGI 미들웨어를 둔다.
+  - 응답이 시작된 뒤 생긴 예외는 기록만 하고 다시 올리지 않는다.
+- **남은 일**: QA 검수, PR(`Closes #47`).
+  - 대표 알림: `SMS_SENDER`가 없는 운영에서는 로그인 문자가 503이다. 솔라피 승인 전까지 운영 로그인이 막힌다.
+  - 로컬 `.env`에 `SMS_SENDER=console`이 필요하다.
+  - 로드맵 9 "오류 모아 보기"에서 `app` ERROR 기록을 집계한다. 예외가 uvicorn·OTel까지 올라가지 않으므로 이 기록이 유일한 신호다.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/main.py` `_CatchAll`, `server/app/api/common.py` `log_failure`
+
+## 2026-11-18 — #31 계정 삭제: QA 2차 통과, PR 대기 (PM)
+
+- **한 일**: `/feature` 전 과정. 브랜치 `docs/31-account-delete`를 main(#37·#38) 위로 rebase → force push가 막혀 새 브랜치 `feat/31-account-delete`로(대표 결정, 옛 브랜치는 그대로). 계약 `contracts/accounts-delete.md`(8304125, 대표 승인 — 동작 변경) + 명확화 6ffd912 → 인수 테스트(test-designer, 11aaf98..ba62afc, 60eed50) → 구현(backend-dev, 8c7e2e2..fdf5ead) → QA 1차 반려(mutmut id) → 2차 통과. pytest 2460. `features.json` `account-delete` `passes: true`.
+- **결정과 이유**
+  - 대표(계약 승인): 삭제용 인증번호를 로그인용과 분리(`Otp.purpose`), 문자에 "계정 삭제" 글자, 삭제할 때 그 번호의 `otps`·`auth_phone_states`도 지움(번호 해시 남기지 않음 → 요청 제한도 처음부터), 미리 보기 = 답 개수 + 지울/남길 시즌 목록, 주인 없는 시즌은 `/seasons`에서 안 보이고 초대 코드로만.
+  - PM(명확화): 인증번호 사용과 삭제가 한 트랜잭션(503이면 code 재사용 가능), 로그 금지는 이 계약 엔드포인트 처리 중, 동시 삭제로 시즌이 사라지면 상대는 정확히 404, 리비전 0007.
+  - backend-dev: 잠금 순서 계정 행 → advisory → 데이터 행. 번호 없는 계정은 `/me/delete/otp` 503, `/me/delete` 400(계약 밖, #30에서 계약으로).
+- **남은 일**: 대표가 PR 리뷰·머지(`acceptance-change` 라벨 필요: `test_models.py` `test_season_requires_owner` → `test_season_may_have_no_owner`). 후속: #39(같은 번호의 로그인 확인 ↔ 삭제 교착, 503), #30 브리핑에 번호 없는 계정의 삭제 확인 넣기, 주인도 남의 답도 없는 시즌 정리 정책(이슈 없음, 낮음). overview.md "계정 삭제 → 동시성"에 #39 예외는 #39에서.
+- **막힌 것**: 없음
+- **다음 시작점**: PR 머지 뒤 `/session-start`. 후보: #30 카카오 로그인(`docs/product/requirements/login-methods.md`, PR #29 머지 필요) 또는 #39.
+
+## 2026-11-18 — #31 QA 1차 반려 (PM 기록)
+
+- **반려(중간)**: `server/tests/acceptance/test_account_delete_verify.py:194`의 parametrize id(`repr`)에 전각·아라비아-인도 숫자가 들어가 mutmut clean tests 단계가 `not found`로 실패(주간 뮤테이션 CI 전체가 멈춤). 고칠 것: ASCII 이름 id. 담당 test-designer.
+- **QA 결과 요약**: pytest 2460, race 5회, 수동 뮤턴트 8/8 잡음, mutmut(사본) 273 killed / 10 동등 생존. 구현 변경 필요 없음.
+- **후속 이슈로(PM 판단)**: ① 같은 번호로 로그인 확인과 계정 삭제가 동시에 오면 교착 → 한쪽 503(데이터 손상 없음, 계약 동시성 문장 밖). 문서의 잠금 순서 문장에 예외를 적고 후속 이슈 ② 번호 없는 계정(카카오) 삭제 확인과 응답은 #30에서 계약으로 ③ 주인도 남의 답도 없는 시즌 정리 정책.
+- **다음**: test-designer id 수정 → QA 2차(레포 설정 그대로 mutmut clean tests 통과를 완료 조건에).
+
+## 2026-11-18 — #31 계정 삭제 구현 (backend-dev, 브랜치 `feat/31-account-delete`)
+
+- **한 일**: 계약 `contracts/accounts-delete.md`(8304125, 6ffd912) 구현, 인수 테스트(11aaf98..ba62afc) 수정 없이 통과. 마이그레이션 `server/migrations/versions/0007_account_delete.py`(owner NULL 허용 + `ON DELETE SET NULL`, `otps.purpose`, 주인 없는 시즌이 있으면 downgrade 실패). `server/app/services/auth.py` `check_code`(목적별 확인), `server/app/services/account_delete.py`, `server/app/api/account_delete.py`, `server/app/api/common.py`(세션 계정 행 잠금), `server/app/services/answering.py`(시즌 잠금을 검사 앞으로, 사라진 시즌은 not_found), `server/app/api/answers.py`(닉네임은 계정 행 FOR UPDATE). 단위 테스트 `server/tests/unit/test_account_delete_internals.py`. overview·README·AGENTS 갱신.
+- **결정과 이유**
+  - 잠금 순서: 계정 행 → advisory lock(번호 RETR, 시즌 생성 RETS, 닉네임 RETN, 시즌 답 RETA) → 데이터 행. 로그인 요청은 `logged_in`에서 계정 행을 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제가 먼저 커밋되면 기다리던 요청은 행이 없어 401.
+  - 닉네임 바꾸기를 `FOR UPDATE`로 먼저 잠그는 이유: `nickname_key`는 UNIQUE 열이라 UPDATE가 `FOR UPDATE` 잠금을 잡는다. 공유 잠금 둘이 서로 올리려 하면 교착이 난다.
+  - 삭제는 내 시즌들의 RETA 잠금을 키 오름차순으로 잡은 뒤 지울/남길 시즌을 판단한다. 답 작성은 검사 전에 RETA를 잡고 시즌이 없으면 404.
+  - 번호 없는 계정(예정: 카카오)은 삭제용 인증번호 요청 503, 삭제 400(계약 밖, #30에서 다시).
+- **남은 일**: qa-reviewer 검수. 남의 답 삭제(`DELETE /answers/{id}`)는 RETA를 잡지 않아 삭제 판단 직후 지워지면 남의 답 없는 주인 없는 시즌이 남을 수 있다(계약의 동시성 범위 밖, 판단 필요). 이 기능의 `features.json` passes는 QA 뒤.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/account_delete.py`, `server/app/api/common.py`
+
+## 2026-11-18 — 세션 마무리: #28·#18 머지, #32 PR 대기, #31 요구사항 확정 (PM)
+
+- **한 일**: #28(+#18) 답 작성·트리·공개 뒤 질문 → PR #33 머지됨. #32 닉네임 규칙(RFC 8266, QA 2차 통과) → PR #37, #33 머지 뒤 main 위로 rebase 완료. 로그인 수단·스토어 정책 요구사항 → PR #29. 이슈 #30(카카오 로그인), #31(계정 삭제), #36(닉네임 정리, 낮음) 생성. #31 요구사항 `docs/product/requirements/account-delete.md` 대표 답으로 확정(이 브랜치 `docs/31-account-delete`).
+- **결정**(대표, 2026-11-18): 답 작성 로그인 필수. 로그인은 문자 인증 + 카카오(회원번호만, 첫 모임 전), iOS 앱은 Sign in with Apple, Google은 해외 참여자가 생기면. 계정 삭제는 첫 모임 전, 바로 삭제, 내 답 모두 삭제("탈퇴한 사용자"로 남기기는 하지 않음 — 개인정보보호법 21조, Google Play 삭제 규칙, 작은 모임이라 익명이 안 됨), 번호 해시·닉네임 남기지 않음, 삭제 전 인증 한 번 더, 남의 답이 있는 내 시즌은 주인 없이 남김. 닉네임 닮은 글자(UTS #39)는 로드맵 14로 나중.
+- **남은 일**: 대표가 PR #37(`acceptance-change` 라벨)과 #29 머지. 솔라피 발신번호 등록(로그인 필수라 첫 모임에 필요).
+- **막힌 것**: 없음. 참고: 세션 서버가 자주 재시작돼 긴 서브에이전트 작업이 끊겼다 → 브리핑에 "중간 커밋, 긴 명령은 결과를 파일로" 넣기. 로컬 PG는 root로 `pg_ctl`이 안 돼 `su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg/data -l /tmp/pg/log start"`.
+- **다음 시작점**: `/session-start` → `/feature`로 #31 계정 삭제. 브랜치 `docs/31-account-delete`(요구사항 확정본 있음)에서 이어서 `docs/architecture/contracts/accounts-delete.md`(새, `_template.md`)부터. 카카오 계정의 재로그인 확인은 #30 이후. #37이 아직 머지 전이면 그 위에 한 단계 쌓는다.
+
+## 2026-11-18 — #32 닉네임 규칙(RFC 8266): QA 2차 통과 (PM)
+
+- **한 일**: 대표 결정대로 닉네임을 RFC 8266 방식으로(NFKC, 공백 한 칸, 유니코드 소문자 키, 보이지 않는·제어 문자 금지). 1차 QA 반려(Default_Ignorable·noncharacter·미할당 글자 누락) 뒤 계약 f54ffe5·358ae7d로 RFC 8264 FreeformClass를 따르게 보완, 이모지 선택자 U+FE0E/U+FE0F는 허용하되 키에서 제거, 보이는 글자 1개 이상, NULL 짝 CHECK, 0006 규칙 고정(앱 import 금지), `.python-version` 3.12. 답 작성 ↔ 닉네임 변경 동시성 문장과 테스트(#28 QA 권고). pytest 2274.
+- **결정**: 띄어쓰기는 비교에서 빼지 않음(표준대로, 대표). UTS #39 닮은 글자는 로드맵 14(대표: 나중).
+- **QA 2차 권고(낮음)**: B1 0006 소스의 보이지 않는 글자를 이스케이프로, B2 `is_noncharacter`가 Cn 금지와 겹쳐 지켜 주는 테스트 없음, B3 `empty_key` 분기에 닿을 수 없음 → 후속 이슈.
+- **남은 일**: 대표가 #33 머지 → 이 브랜치를 main 위로 rebase(workflow "브랜치 쌓기") → PR base를 main으로 → 대표 머지. `acceptance-change` 라벨 필요.
+- **막힌 것**: 없음
+- **다음 시작점**: #30 카카오 로그인 또는 #31 계정 삭제(요구사항 열린 질문부터).
+
+## 2026-11-18 — #32 QA 1차 반려 반영 (backend-dev, 브랜치 `feat/32-nickname-precis`)
+
+- **한 일**: 계약 f54ffe5·358ae7d 구현(인수 테스트 723667b·4879431). `server/app/services/nicknames.py`: 금지 글자에 Default_Ignorable 고정 목록(`DEFAULT_IGNORABLE_RANGES`)·noncharacter·`Cn`·U+2800 추가(`is_forbidden_nickname_char`), 보이는 글자 1개 이상(`has_visible_char`), 키에서 U+200D·U+FE0E·U+FE0F 제거(`KEY_REMOVED`). 이유 코드에 `no_visible_char` 추가. `server/migrations/versions/0006_nickname_rfc8266_keys.py`: 규칙 고정 사본(`_clean`, `_forbidden`, `_key`, `_problem`), 앱 import 없음, NULL 짝 CHECK `ck_users_nickname_key_pair` 추가(downgrade에서 제거). `app/db/models.py`에 같은 CHECK. 단위 테스트 `server/tests/unit/test_answering_internals.py`: 고정 사본 = 서비스(글자 판정은 모든 코드 포인트 0–0x10FFFF, 정리·키·판정은 표본), 0006을 새 프로세스에서 불러도 `app.*` 모듈 없음, 21자·20자+ZWJ 행의 `length` 실패(0005 CHECK 때문에 인수 테스트로 못 넣는 경우), `unicodedata.unidata_version == "15.0.0"`. `overview.md`, `server/README.md` 갱신.
+- **결정과 이유**
+  - 0006 규칙 사본은 서비스와 상수까지 따로 둔다(계약: 앱 코드 import 금지). 둘이 어긋나면 단위 테스트가 잡는다. 나중에 규칙이 바뀌면 그 테스트는 "0006 사본 = 그때의 규칙"이 아니게 되므로 테스트를 옛 규칙 고정 비교로 바꾸고 새 리비전을 만든다.
+  - 이유 판정 순서: `not_cleaned` → `length` → `forbidden_char` → `no_visible_char` → `empty_key`. 키에서 지우는 글자만 있는 값은 `no_visible_char`로 먼저 걸린다(둘 다 400).
+  - 겹침은 DB 쓰기 전에 파이썬에서 찾는다. UNIQUE 위반 메시지가 키 값을 담기 때문(실패 출력에 글자 없음).
+  - 유니코드 버전 의존(`Cn`·NFKC·`lower()`)은 `.python-version` 3.12로 고정하고, 단위 테스트가 15.0.0을 확인해 파이썬을 올릴 때 알려준다.
+- **결과**: 아래 완료 조건 보고 참고(ruff·format·`mypy`·`mypy . --exclude mutants`, 마이그레이션 왕복·`alembic check`, pytest 전체 2274개, 닉네임 인수 테스트 3회, `git diff 4879431 -- server/tests/acceptance/` 비어 있음, mutmut 생성·stats).
+- **남은 일**: qa-reviewer 2차 검수. `nicknames.py` 뮤턴트 전체 실행.
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/nicknames.py`, `server/migrations/versions/0006_nickname_rfc8266_keys.py`
+
+## 2026-11-18 — #32 QA 1차 반려 (PM 기록)
+
+- **반려 R1(중간)**: 금지 목록이 일반 범주(Cc/Cf/Co/Zl/Zp)만이라 Default_Ignorable(Mn인 U+034F, U+FE00 등), noncharacter, 미할당 글자로 `Gini` 흉내가 됐다. U+2800·결합 부호만으로도 닉네임이 됐다.
+- **PM 조치**: 계약 f54ffe5 — RFC 8264 FreeformClass대로 Default_Ignorable(고정 목록)·Noncharacter·Cn·U+2800 금지, 보이는 글자(L/N/P/S) 1개 이상, U+FE0E/U+FE0F는 이모지용으로 허용하되 키에서 지움, nickname/key NULL 짝 CHECK, 0006은 규칙을 리비전 안에 고정(앱 import 금지, QA A1), 실패 메시지에 글자 없음(A4), `.python-version` 3.12(A6). 대표 결정("보이지 않는·제어 문자 금지", RFC 8266 따름) 범위 안의 보완으로 판단.
+- **다음**: test-designer 테스트 추가 → backend-dev 수정 → QA 2차. progress.md 16·18행의 mypy "막힌 것"은 79eb5bd로 해결됨(A3).
+
+## 2026-11-18 — #32 닉네임 RFC 8266 규칙 구현 (backend-dev, 브랜치 `feat/32-nickname-precis`)
+
+- **한 일**: 계약 `contracts/answers.md` "닉네임 규칙"(b294d39, 172ed5c) 구현. `server/app/services/nicknames.py`에 `clean_nickname`(NFKC → `Zs`를 U+0020 → 앞뒤 U+0020 제거 → 연속 공백 하나), `has_forbidden_nickname_chars`(`Cc`·`Cf`(U+200D 제외)·`Co`·`Cs`·`Zl`·`Zp`·한글 채움 4자), `nickname_key_of`(`str.lower()`에서 U+200D 제거), `nickname_problem`(길이·금지 글자·빈 키), `parse_nickname`이 이들을 씀. 마이그레이션 `server/migrations/versions/0006_nickname_rfc8266_keys.py`. 모델에서 키 CHECK 삭제. 단위 테스트 `server/tests/unit/test_answering_internals.py` 갱신. `overview.md`, `server/README.md` 갱신.
+- **결정과 이유**
+  - 0005의 계약 밖 CHECK `ck_users_nickname_key_matches`를 0006 upgrade에서 지우고 downgrade에서 되살림. 새 키는 파이썬 `str.lower()`라 PG `lower()`(정렬 규칙·버전 의존)로 CHECK를 두지 않음.
+  - (QA 1차 뒤 바뀜, 위 노트) 0006은 처음엔 `app.services.nicknames` 함수를 import했다.
+  - 0006 실패는 행을 모두 검사한 뒤 RuntimeError 하나(계정 id와 이유 `not_cleaned`/`length`/`forbidden_char`/`empty_key`/`key_collides_with`만, 닉네임 글자는 넣지 않음). 마이그레이션 전체가 한 트랜잭션이라 CHECK 삭제까지 되돌려짐. 오프라인(`--sql`) 모드는 거부.
+  - 키를 다시 쓸 때 UNIQUE가 잠깐 겹치지 않게 대상 행 키를 먼저 NULL로 둔 뒤 채움(upgrade·downgrade 모두).
+  - 금지 글자 검사는 정리한 값에만(계약대로). 답 작성의 계정 행 `FOR SHARE`는 그대로.
+- **결과**: ruff check/format 통과. mypy는 그때 인수 테스트 한 곳 때문에 실패(79eb5bd로 해결). 마이그레이션 왕복·`alembic check` 통과. pytest 전체 2115개 통과. 닉네임 인수 테스트 4개 파일(331개) 3회 반복 통과. `git diff bcd1fea -- server/tests/acceptance/` 비어 있음. mutmut(레포 설정 그대로): 생성·stats·clean tests·forced fail 통과, 표본 `x_nickname_key_of__mutmut_1` 죽음. `nicknames.py` 뮤턴트 전체 실행은 환경 재시작으로 끊겨 못 함.
+- **남은 일**: qa-reviewer 검수. `app/services/nicknames.py` 뮤턴트 전체 실행(주간 CI 또는 QA).
+- **막힌 것**: (해결됨) 인수 테스트 `test_nickname_migration.py`의 mypy 오류 한 줄은 test-designer가 79eb5bd에서 고침.
+- **다음 시작점**: `server/app/services/nicknames.py`, `server/migrations/versions/0006_nickname_rfc8266_keys.py`
+
+## 2026-11-18 — #28 답 작성·트리 조회 + #18 공개 뒤 질문: QA 통과 (PM)
+
+- **한 일**: `/feature` 전 과정. 이슈 #28 생성(#18 함께). 요구사항(`docs/product/requirements/guest-answer.md`, 대표 답 9개) → 계약(`contracts/answers.md` 새로, `seasons.md` 질문 종류, `server-foundation.md`) → 인수 테스트(test-designer, acc42b3·9222921) → 구현(backend-dev, 709cd89..d489d41) → QA 1번에 통과. pytest 1839개. `features.json` `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question` `passes: true`(API 기준, 화면은 로드맵 6).
+- **결정과 이유(대표)**: 답 작성은 로그인 필수로 원칙 변경(AGENTS.md·vision·mvp 반영), 닉네임은 서비스 전체에서 하나(ASCII 대소문자 무시, NFC). 공개 뒤 본문은 참여자+시즌 주인만(코드가 퍼져도 모르는 사람이 못 읽게). 질문당 답 1개, 공개일 전까지 수정·삭제, 수정 기록 없음, 다시 답하기는 답장(로드맵 10–11). 공개 뒤 질문은 10개 안에서 자유·공개 전 질문 1개 이상·끝 없이·참여자와 시즌 주인만. 시즌당 답 1000개. 로드맵 4는 게스트 코드 정리로 바뀜.
+- **계약 명확화(PM)**: 인증이 경로 검사보다 먼저(naive clock·세션 DB 오류는 503), 같은 계정 닉네임 동시 변경, `claim_guest`가 UNIQUE를 어기면 IntegrityError.
+- **로그인 정책(PR #29, 대표 확정)**: 문자 인증 유지 + 카카오(회원번호만, 토큰 서버 저장 안 함) 첫 모임 전 #30, 계정 삭제 첫 모임 전 #31, iOS 앱은 Sign in with Apple 필수(Apple 4.8), Google은 해외 참여자가 생기면.
+- **QA 권고**: ① (중간) 답 작성 ↔ 닉네임 변경 동시성 문장·테스트 없음(FOR SHARE 제거 뮤턴트 생존) → 후속 이슈 ② (낮음) 보이지 않는 문자·양방향 제어 문자·전각으로 닉네임 흉내 가능 → 대표 판단, 같은 후속 이슈 ③ `reveal-hidden` steps 문구 정리(PM 반영) ④ mutmut `create_answer`·`set_nickname` 102개 미실행(수동 뮤테이션으로 대신).
+- **남은 일**: 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — 기존 `support.py` 질문 키, `test_seasons_create.py` 한 케이스, `test_accounts.py` 준비 데이터 변경). 솔라피 실제 발송 준비(로그인 필수라 첫 모임에 필요).
+- **막힌 것**: 없음
+- **다음 시작점**: #30 카카오 로그인(`docs/product/requirements/login-methods.md`) 또는 #31 계정 삭제. 둘 다 요구사항 열린 질문부터.
+
+## 2026-11-18 — #28(+#18) 닉네임·답·트리 구현 (backend-dev, 브랜치 `feat/28-guest-answer`)
+
+- **한 일**: 계약 `contracts/answers.md` 구현. `GET`/`PUT /me/nickname`, `GET /invites/{code}/tree`, `POST /invites/{code}/answers`, `PATCH`/`DELETE /answers/{answer_id}`. `POST /seasons` 질문 객체·`answer_phase`, `SeasonDetail`/`InviteSeason` 질문 키 `answer_phase`. 모델·마이그레이션 `0005`(`users.nickname`/`nickname_key`, `questions.answer_phase`, `answers` 부분 UNIQUE `uq_answers_question_id_user_id`). 새 파일 `server/app/api/common.py`(seasons 라우터에서 옮긴 인증·트랜잭션 공통 처리), `server/app/api/answers.py`, `server/app/services/nicknames.py`, `server/app/services/answering.py`, 단위 테스트 `server/tests/unit/test_answering_internals.py`. `overview.md`, `server/README.md`, AGENTS.md 레포 구조 갱신.
+- **결정과 이유**
+  - 닉네임 바꾸기는 전부 advisory lock 하나(`"RETN"`, 0)로 줄 세움. 키별 잠금이나 UNIQUE 위반 처리로는 두 계정이 서로의 닉네임으로 맞바꿀 때 교착(503)이 날 수 있음. 닉네임 쓰기는 드물다.
+  - 답 작성: 계정 행 `FOR SHARE`(닉네임 바꾸기와 겹치면 기다림 → `author_nickname` 일관), 4~8단계 검사 뒤 시즌 advisory lock(`"RETA"`, 시즌 id 앞 4바이트) → 이미 답함 → 1000개 → `INSERT ... ON CONFLICT (question_id, user_id) WHERE user_id IS NOT NULL DO NOTHING`(잠금 밖 쓰기와 겹쳐도 409).
+  - 트리: 볼 수 있는 계정이 아니면 답 행을 아예 읽지 않음. 볼 수 있으면 기존 `list_answers`(공개 전 본문 미조회) 재사용. 동점 순서는 PostgreSQL UUID 순서 = 소문자 문자열 순서.
+  - `users`에 CHECK `nickname_key IS NOT DISTINCT FROM translate(nickname, A-Z, a-z)` 추가(계약보다 엄격, 계약 위반 없음, 인수 테스트와 충돌 없음).
+  - 계약 모듈(`app.db.models`)의 새 상수는 밑줄 이름(`_ANSWER_PHASES`, `_ASCII_UPPER`).
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1839개 통과. 새·바뀐 인수 테스트 9개 파일(644개) 3회 반복 통과(동시성 포함). `git diff 9222921 -- server/tests/acceptance/` 비어 있음. mutmut(레포 설정 그대로, `only_mutate`의 `app/services/*`가 새 서비스 파일을 이미 포함): 뮤턴트 생성(12개 파일), stats, clean tests 통과. 새 파일 일부(닉네임·본문·UUID 정리, 기간·잠김 판단, 질문 파서) 표본 91개 모두 죽음. 전체 뮤테이션(새 파일 384개)은 돌리지 않음.
+- **남은 일**: qa-reviewer 검수. 새 파일 전체 mutmut(주간 CI). 처음 몇 개만 돌려 본 결과 이번에 건드리지 않은 `app.security.keys`, `claim_guest`에 생존 뮤턴트가 있었음(이번 범위 밖).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/answering.py`, `server/app/services/nicknames.py`, `server/app/api/answers.py`, `docs/architecture/contracts/answers.md`
+
+## 2026-11-17 — #19 시즌 생성·초대 코드: QA 통과 (PM)
+
+- **한 일**: `/feature` 전 과정. 요구사항(`docs/product/requirements/season-create.md`, 대표 답변으로 확정) → 계약(`docs/architecture/contracts/seasons.md`, `server-foundation.md`에 `Season.invite_code`) → 인수 테스트(test-designer) → 구현(backend-dev) → QA 2번 반려 뒤 통과. pytest 1428개. `features.json` `season-create` `passes: true`(API 기준, 초대 링크 웹 주소는 로드맵 6).
+- **결정과 이유**: 초대 코드 8자 Crockford Base32(대표: 입력하기 쉬운 길이). 40비트라 대입 공격에 약함 → 로드맵 7에 초대 코드 조회 IP 제한 추가. 범위는 생성 + 내 시즌 목록·상세 + 초대 코드로 열기(대표). 공개일은 미래·365일 이내, 나머지 값은 추천대로(대표). 계약 명확화(PM): naive clock, 저장된 visibility 표시, 동시 요청 201/429만, 윤초·오프셋 범위, Bearer 형식, 짝 없는 서로게이트 400, `app.invite_codes` 공개 이름 여섯 개.
+- **반려 사유 기록**: ① 공개 계약 모듈에 계약 없는 공개 이름(`ALPHABET`, `LENGTH`, `is_normal_form`) — auth 때와 같은 유형 ② 새 공개 이름 테스트가 mutmut 주입 이름을 세어 뮤테이션 CI 전체를 깨뜨림. 교훈: `only_mutate`나 모듈 구조를 바꾸면 재검수 완료 조건에 "레포 설정 그대로 mutmut stats 수집 통과"를 넣는다.
+- **남은 일**: 시즌의 오브제 색·무늬 자리(main의 기획 노트, `vision.md` 그림 방향)는 이번 계약·구현에 없음 → 대표 확인 후 후속 작업. 대표 PR 리뷰·머지(`acceptance-change` 라벨 필요 — 새 인수 테스트 파일과 기존 `support.py`·`conftest.py` 헬퍼 추가, 기존 단언 변경 없음). QA 권고(낮음): 생성 제한의 READ COMMITTED 의존 고정·문서화, 접근 로그의 초대 코드 경로(로드맵 7 로그 정책), 라우팅 밖 오류 본문 형식, 요청 본문 크기 제한.
+- **막힌 것**: 없음
+- **다음 시작점**: 로드맵 3 게스트 답 작성·트리 조회 API(`guest-answer`, `reveal-hidden`, `tree-view`). `/invites/{code}` 응답의 질문 id를 그대로 쓴다. 닉네임 규칙은 `server-foundation.md` `Answer`.
+
+## 2026-11-17 — #19 시즌 QA 1차 반려 (PM)
+
+- **반려 사유**: (중간) 공개 계약 모듈 `app.invite_codes`에 계약에 없는 공개 이름 `ALPHABET`, `LENGTH`, `is_normal_form`. `models.py`가 실제로 쓰므로 내부용이 아님. auth 때와 같은 유형.
+- **조치**: 계약에 올림(`contracts/seasons.md` "초대 코드" — 공개 이름 여섯 개, 나머지는 밑줄 내부용). QA 권고(낮음)도 반영: 질문 저장 중 DB 오류 시 원자성 문장 추가, `only_mutate`에 `app/invite_codes.py` 추가. → test-designer가 이 문장들의 테스트를 추가한 뒤 QA 재검수.
+- **나머지 권고(다음 작업)**: 생성 제한이 READ COMMITTED에 기댐(격리 수준 고정 또는 문서화), 접근 로그에 초대 코드 경로가 남음(로드맵 7 로그 정책), 라우팅 밖 경로 오류 본문이 FastAPI 기본 형식(auth도 같음).
+
+## 2026-11-17 — 시즌 구현: 만들기·조회·초대 코드 (backend-dev, 브랜치 `feat/19-season-create`, 이슈 #19)
+
+- **한 일**: `app/invite_codes.py`(generate/normalize/format), `Season.invite_code`(NOT NULL, UNIQUE, 정규형 CHECK) + 마이그레이션 `0004`(기존 행 채움, downgrade), `create_app(invite_code_factory=)`, `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}`, `GET /invites/{code}`. 라우터 `app/api/seasons.py`, 서비스 `app/services/seasons.py`, 세션 계정 조회 `app/services/auth.py`의 `session_user_id`. 단위 테스트 `server/tests/unit/test_seasons_internals.py`. `overview.md`(구성·데이터 모델·시즌 절), `server/README.md`, AGENTS.md 레포 구조 갱신.
+- **결정과 이유**
+  - ORM 기본값은 `mapped_column(default=)` 대신 `Season`의 `init` 이벤트: `invite_code` 키가 없을 때만 채운다(`None` 명시는 NOT NULL 위반으로 남김, 계약).
+  - CHECK는 `invite_code ~ '^[글자 32개 나열]{8}$'`. 범위 표기(`A-H`)는 정렬 규칙에 따라 달라질 수 있어 쓰지 않았다. 마이그레이션은 코드 생성을 파일 안에 복사해 둔다(앱 코드가 바뀌어도 리비전 동작 고정).
+  - 생성 횟수 직렬화: `pg_advisory_xact_lock(0x52455453 "RETS", 계정 id 앞 4바이트)`. auth의 번호 잠금 네임스페이스와 분리. 잠근 뒤 READ COMMITTED 새 스냅샷으로 창 안 행을 센다.
+  - 초대 코드 충돌: `INSERT ... ON CONFLICT (invite_code) DO NOTHING RETURNING id`. 미리 SELECT로 확인하는 방식은 동시 요청이 같은 코드를 고르면 UNIQUE 위반(503)이 나므로 피했다.
+  - `/seasons*`의 Bearer 문법은 `Bearer` + 공백 1개 이상 + 공백 아닌 글자로 시작하는 나머지(계약 411b7fa). auth 라우터의 token68 파서는 그대로 둠.
+  - 순서: 준비 안 됨 503 → 헤더 형식 401 → naive 시계 503 → 세션 조회 401 → 본문 400 → 429 → 저장. 세션 조회와 저장은 한 트랜잭션.
+  - `reveal_at`은 정규식 + `datetime(...)` 생성으로 직접 파싱(`fromisoformat`은 계약보다 넓다). 응답 시각은 UTC `isoformat()`.
+  - 짝 없는 서로게이트(계약 8bd85f1): `title`·`theme`·`questions` 항목에서 U+0000과 같은 금지 글자로 묶어 그 필드의 400(`has_forbidden_chars`, 정규식 `[\x00\ud800-\udfff]`). `json.loads`가 정상 쌍을 합치므로 남은 서로게이트는 모두 짝이 없다.
+  - `Retry-After`는 계약 문장대로 창 안 "가장 이른" `created_at` + 86400초(직접 넣은 행으로 20개를 넘어도 같은 기준).
+- **결과**: ruff check/format, mypy strict 통과. 마이그레이션 왕복 통과. pytest 전체 1394개 통과(서로게이트 테스트 포함), 시즌 인수 테스트 3회 반복 통과. `git diff 5d1946e -- server/tests/acceptance/` 비어 있음.
+- **남은 일**: qa-reviewer 검수와 `app/services/seasons.py` 뮤테이션(`only_mutate`에 이미 포함). 요청 본문 크기 제한 없음(운영 인프라 몫). 초대 코드 조회 IP 제한(로드맵 7).
+- **막힌 것**: 없음
+- **다음 시작점**: `server/app/services/seasons.py`, `server/app/api/seasons.py`, `docs/architecture/contracts/seasons.md`
 ## 2026-11-18 — #21 디자인 방향 a4 결정, 확정안 정리 중 (PM, designer, 브랜치 `docs/21-design-direction`, PR #25)
 
 - **한 일**: a4(시즌 색 바탕 + 픽셀 장면) 시안 정리, `design/` 폴더 분리와 점검 도구(`design/tools/check.py`, `/design-check`). 오브제에 거는 방식 비교(얼굴·고른 장식·질문 방울·분위기·3구역) → 클릭 프로토타입 `design/current/proto-yard.html`. 확정안 `design/current/final.html` 작성 중(designer).

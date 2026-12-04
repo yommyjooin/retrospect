@@ -1,0 +1,242 @@
+# 답 계약 (계정 닉네임, 답 작성·수정·삭제, 시즌 요약, 답 목록)
+
+> 이 문서는 인수 테스트와 구현이 함께 따르는 계약이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
+> 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
+
+- 상태: 확정
+- 관련 기능(features.json id): `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
+- 관련 요구사항: `docs/product/requirements/guest-answer.md`
+- 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로)
+- 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `AnswerView`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
+
+## 범위
+
+- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한.
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한.
+
+## 실행 환경
+
+- `create_app`, `clock`, 준비 실패 `503`, 처리 중 DB 오류 `503`은 seasons 계약과 같다. 이 계약의 모든 시간 규칙(공개 전·공개, `created_at`)은 `clock()`으로 판단한다. DB의 `now()`를 쓰지 않는다.
+- 공개 전 = `clock() < reveal_at`. 공개 = `clock() >= reveal_at`. 공개일과 정확히 같은 시각은 공개다.
+
+## 용어 (이 계약 안에서)
+
+- **보는 계정**: 요청의 세션 계정.
+- **참여자**: 시즌 S의 답(`Answer.user_id`가 그 계정)이 하나 이상 있는 계정. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다.
+- **볼 수 있는 계정**: 시즌 S의 참여자이거나 시즌 주인(`Season.owner_user_id`)인 계정. 주인 없는 시즌(`contracts/accounts-delete.md`)에서는 참여자뿐이다.
+
+## 데이터 (server-foundation에 추가)
+
+- `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
+- `User.nickname_key: str | None` — UNIQUE. `nickname`과 `nickname_key`는 둘 다 `NULL`이거나 둘 다 `NULL`이 아니다(DB CHECK). `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
+- 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 그 값을 `PUT /me/nickname`으로 보냈을 때 `400 invalid_nickname`이 될 값이면(금지 글자, 보이는 글자 없음, 길이, 빈 키) 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0006은 이 계약의 규칙을 리비전 안에 고정해 두고 앱 코드를 import하지 않는다(나중에 규칙이 바뀌어도 0006의 동작은 같다). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
+- `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
+- `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나.
+- 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
+- 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `author_nickname`이 그 계정의 지금 `nickname`이다.
+- 같은 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같게 유지한다(닉네임을 바꾸면 같은 트랜잭션에서 모두 바꾼다). 이 계약 밖에서 넣은 행은 정하지 않는다.
+- 동시성: 같은 계정의 답 작성(`POST /invites/{code}/answers`)과 닉네임 바꾸기(`PUT /me/nickname`)가 동시에 일어나도, 모두 끝난 뒤 그 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같다. 두 요청의 응답은 각자의 규칙대로(`201`/`409`, `200`/`409`)이고 `503`이 아니다.
+
+## 닉네임 규칙 (RFC 8266 Nickname 프로필을 따른다)
+
+- 정리(`PUT /me/nickname`의 입력 → 저장 값), 순서대로:
+  1. 유니코드 NFKC로 정규화한다(전각 영문·숫자가 반각이 된다: `Ｇｉｎｉ` → `Gini`).
+  2. 일반 범주 `Zs`(공백 문자)인 글자를 모두 U+0020으로 바꾼다.
+  3. 앞뒤 U+0020을 지운다.
+  4. 연속한 U+0020을 하나로 줄인다(`지  니` → `지 니`).
+- 금지 글자(정리한 값에 하나라도 있으면 `400 invalid_nickname`):
+  - U+0000과 짝 없는 서로게이트(공통 규칙)
+  - 일반 범주 `Cc`(제어 문자: 탭, 줄바꿈 포함), `Cf`(서식 문자: 폭 0 공백 U+200B, 양방향 제어 U+202A–U+202E·U+2066–U+2069 등), `Co`(사용자 정의 영역), `Zl`, `Zp`. 단 U+200D(ZWJ, 이모지 조합에 쓰임)는 허용한다.
+  - 한글 채움 문자 U+115F, U+1160, U+3164, U+FFA0(화면에 비어 보인다).
+  - Default_Ignorable_Code_Point(RFC 8264 FreeformClass가 금지, 화면에 안 보이는 글자). 이 계약의 고정 목록: U+00AD, U+034F, U+061C, U+115F–U+1160, U+17B4–U+17B5, U+180B–U+180F, U+200B–U+200F, U+202A–U+202E, U+2060–U+206F, U+3164, U+FE00–U+FE0F, U+FEFF, U+FFA0, U+FFF0–U+FFF8, U+1BCA0–U+1BCA3, U+1D173–U+1D17A, U+E0000–U+E0FFF. 단 아래 "키에서 지우는 글자" 3개는 허용한다.
+  - Noncharacter: U+FDD0–U+FDEF, 그리고 모든 평면의 마지막 두 글자(U+xxFFFE, U+xxFFFF).
+  - 미할당 글자(일반 범주 `Cn`). 기준은 서버가 쓰는 파이썬 `unicodedata`(파이썬 3.12 = Unicode 15.0.0, 레포가 3.12로 고정한다). 유니코드 버전이 오르면 키가 달라질 수 있는 글자를 받지 않기 위해서다.
+  - U+2800(점자 빈칸, 화면에 비어 보인다).
+- 키에서 지우는 글자: U+200D(ZWJ), U+FE0E, U+FE0F(이모지 모양 선택자. 폰 키보드가 `❤️`처럼 이모지 뒤에 붙여 보낸다). 저장 값에는 남고, 비교 키에서는 지운다.
+- 보이는 글자: 정리한 값에 일반 범주가 `L*`, `N*`, `P*`, `S*`인 글자가 하나 이상 있어야 한다. 없으면(예: 결합 부호 U+0301만) `400 invalid_nickname`.
+- 길이: 정리한 값이 1–20자(코드 포인트). 빈 값은 `400 invalid_nickname`.
+- 비교 키가 빈 문자열이면(예: U+200D만) `400 invalid_nickname`. 보이는 글자가 없는 닉네임을 막는다.
+- 비교 키 `nickname_key_of(nickname)`: 정리한 값에 파이썬 `str.lower()`를 적용하고 "키에서 지우는 글자"를 모두 지운 값. 다른 계정의 키와 같으면 겹침이다.
+- 결과 예: `Gini` = `gini` = `GINI` = `Ｇｉｎｉ`(겹침). `Ä` = `ä`(겹침). `Gini` + U+200B, `Gi` + U+202E + `ni`, U+3164만 → `400`. `Gini` + U+200D, `Gini` + U+FE0F → 저장은 되지만 키가 `gini`라 `Gini`와 겹친다. `❤️`(U+2764 U+FE0F)는 저장되고 키는 `❤`. `Gini` + U+034F, `Gini` + U+FE00, `Gini` + U+FDD0, `Gini` + U+0378(미할당), U+2800만, U+0301만 → `400`. `지 니`와 `지니`는 다른 닉네임이다(띄어쓰기는 비교에서 빼지 않는다, RFC 8266과 같음). 탭이 든 `지\t니` → `400`.
+- 닮은 글자(러시아 문자 `а`와 영문 `a` 등, Unicode UTS #39)는 이 계약에서 같게 보지 않는다(로드맵에 후속).
+
+## 공통
+
+- 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다.
+- 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다 먼저다. 순서: 준비 안 됨 `503` → 헤더 없음·형식 틀림 `401` → naive `clock` `503` → 세션 조회(DB) 실패는 `503`, 모르는·만료된 토큰은 `401` → 그 뒤 엔드포인트별 검사. 따라서 형식이 맞는 토큰이 있으면 형식이 틀린 초대 코드나 UUID가 아닌 `answer_id`도 naive `clock`이면 `503`, 세션 조회 중 DB 오류면 `503`이다. "DB를 거치지 않고 `404`"는 초대 코드로 시즌을 찾는 SELECT를 하지 않는다는 뜻이다.
+- 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
+- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_required`, `invalid_question`, `invalid_answer_body`, `question_closed`, `question_not_open`, `not_participant`, `already_answered`, `season_full`, `answer_locked`, `unauthorized`, `not_found`, `unavailable`.
+- 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
+- 금지 글자: U+0000과 짝 없는 서로게이트(U+D800–U+DFFF). 닉네임과 답 본문에 들어 있으면 그 필드의 `400`이다.
+- 시각 필드는 seasons 계약과 같은 ISO 8601 + UTC 오프셋 문자열.
+- UUID 경로·필드는 파이썬 `uuid.UUID(value)`가 받는 형식이면 그 UUID로 본다.
+
+### 답 (`AnswerItem`)
+
+키는 정확히 이것뿐이다. 계정 id, 번호는 없다:
+
+```
+{
+  "id": str (UUID),
+  "question_id": str (UUID),
+  "author_nickname": str,
+  "created_at": str,
+  "body": str | null,
+  "is_mine": bool
+}
+```
+
+## 인터페이스
+
+### `GET /me/nickname`
+
+- 성공: `200 {"nickname": str | null}` — 보는 계정의 지금 닉네임. 정한 적 없으면 `null`.
+
+### `PUT /me/nickname`
+
+- 요청: `{"nickname": str}`. 다른 키는 무시한다.
+- 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body` ② `nickname`.
+- `nickname`: 문자열이어야 한다. "닉네임 규칙"으로 정리한 값이 1–20자이고 금지 글자가 없어야 한다. 아니면 `400 invalid_nickname`. 저장·응답은 정리한 값.
+- 다른 계정의 `nickname_key`와 같으면 `409 nickname_taken`. 바뀌는 것은 없다. 보는 계정 자신의 지금 값과 키가 같으면(예: `gini` → `Gini`) 겹침이 아니다.
+- 성공: `200 {"nickname": str}`. `User.nickname`, `User.nickname_key`, 그 계정의 모든 답의 `author_nickname`을 한 트랜잭션으로 바꾼다. 실패한 요청은 아무것도 바꾸지 않는다.
+- 동시성: 서로 다른 계정이 같은 키의 닉네임을 동시에 요청하면 정확히 하나만 `200`이고 나머지는 `409 nickname_taken`이다(`503`이 아니다).
+- 동시성: 같은 계정이 서로 다른 닉네임으로 동시에 여러 번 요청하면 응답은 `200` 또는 `409`뿐이다(`503`이 아니다). 끝난 뒤 그 계정의 `nickname`은 `200`을 받은 값 중 하나이고, 그 계정의 모든 답의 `author_nickname`이 그 값과 같다.
+
+### `GET /invites/{code}/summary`
+
+(#69에서 `/tree`에서 이름을 바꿨다. `GET /invites/{code}/tree`는 없다: 404.)
+
+시즌 화면(트리 등 오브제) 그림에 필요한 요약만 준다. 답 본문과 답 목록은 없다(#44, 답은 `GET /invites/{code}/answers`).
+
+- `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다.
+- 성공: `200`
+
+```
+{
+  "season": InviteSeason,           // seasons 계약과 같은 값
+  "viewer": {"is_owner": bool, "is_participant": bool},
+  "summary": SeasonSummary | null
+}
+```
+
+- `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두).
+- `SeasonSummary` — 키는 정확히 이것뿐이다:
+
+```
+{
+  "questions": [{"question_id": str (UUID), "answer_count": int, "has_mine": bool}, ...],
+  "participants": [{"nickname": str, "is_me": bool}, ...]
+}
+```
+
+  - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `answer_count`는 그 질문의 답 수(0 포함). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`.
+  - `participants`: 그 시즌의 참여자 모두(보는 계정 포함). 순서는 참여자마다 가장 이른 답의 (`created_at`, `id` 문자열) 오름차순. `nickname`은 그 계정의 지금 `nickname`. `is_me`는 보는 계정이면 `true`. 시즌 주인이라도 답이 없으면 없다.
+  - 시즌당 답이 최대 1000개라 `participants`도 최대 1000개다. 페이지를 나누지 않는다.
+- 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+- 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
+
+### `GET /invites/{code}/answers`
+
+시즌의 답을 페이지로 나눠 준다(#44). 예전 트리 조회(`/tree`)의 `answers` 규칙을 그대로 옮겼다.
+
+- 인증(401), `code`(404)는 시즌 요약과 같다.
+- 요청 쿼리: `question_id`(선택, 이 시즌의 질문 하나만), `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택).
+- 검사 순서: `401` → `404` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → `question_id`가 UUID가 아니거나(빈 값 포함), 같은 이름이 여러 번이거나, 이 시즌의 질문이 아니면 `400 invalid_question`. 이 검사들은 볼 수 있는 계정인지와 상관없이 먼저 한다.
+- 성공: `200 {"answers": [AnswerItem, ...], "next_cursor": str | null}`
+  - 볼 수 있는 계정이 아니면 항상 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두, `question_id`·`cursor`와 상관없이 위 검사를 통과한 요청).
+  - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
+  - 공개 전: 보는 계정의 답만 `body`가 있고, 나머지는 `body: null`.
+  - 공개: 모든 답의 `body`가 있다.
+  - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
+- 새지 않는 것(판정 기준): 아래 두 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
+  1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
+  2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+- 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
+
+### 페이지 나누기 (공통, #44)
+
+`GET /seasons`(seasons 계약)와 `GET /invites/{code}/answers`에 같다.
+
+- `limit`: 쿼리 문자열이 ASCII 숫자만으로 된 10진 정수이고 범위 안이어야 한다. 앞자리 0은 괜찮다(`05` = 5). 없으면 기본값. 빈 문자열, 부호(`+`, `-`), 공백, 소수점, 범위 밖 → `400 invalid_limit`. 같은 이름이 여러 번 오면 `400 invalid_limit`.
+- `cursor`: 불투명한 문자열이다. 클라이언트는 받은 `next_cursor`를 그대로 돌려보낼 뿐 해석하지 않는다. 서버가 위치로 해석할 수 없는 값(깨진 값, 빈 문자열, 길이 1–200 밖, 같은 이름이 여러 번)이면 `400 invalid_cursor`. 커서는 서명하지 않는다: 손으로 고쳤더라도 위치로 해석되면 그 위치 다음부터 준다(위치만 담으므로 남의 항목이 나오지 않는다). 다른 엔드포인트가 준 커서도 해석되면 같은 규칙이다.
+- `next_cursor`: 이번 페이지 뒤에 정렬 순서상 남은 항목이 있으면 문자열, 없으면 `null`. 마지막 페이지가 정확히 `limit`개로 끝나면 `null`이어야 한다(빈 다음 페이지를 만들지 않는다).
+- 커서는 "정렬 순서에서 이 항목 다음"이라는 위치만 담는다. 계정·시즌·필터를 담지 않는다. 다른 계정·다른 시즌·다른 `question_id`와 함께 보낸 커서는 그 요청의 목록에서 같은 위치 다음부터 준다(남의 항목이 나오지 않는다).
+- 이어 받는 사이에 항목이 생기거나 지워져도: 이미 받은 항목이 다시 오지 않는다. 첫 요청부터 끝까지 있었던 항목은 빠지지 않는다. 지워진 항목은 그 뒤 페이지에 나오지 않는다.
+- 커서에 들어 있는 항목이 그사이 지워져도 커서는 유효하다(같은 위치 다음부터).
+- 응답 본문·`next_cursor`에 계정 id, 번호, 답 본문이 들어가지 않는다.
+
+### 쿼리 수 (#44)
+
+- 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
+- 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9.
+
+### `POST /invites/{code}/answers`
+
+- 요청: `{"question_id": str, "body": str}`. 다른 키(예: `user_id`, `author_nickname`, `guest_token`, `created_at`)는 무시하고 저장 결과에 영향이 없다.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
+  1. 인증 `401`
+  2. 초대 코드 `404 not_found` (시즌 요약과 같은 규칙)
+  3. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
+  4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
+  5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
+  6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
+  7. 답 받는 기간: 공개 전 질문인데 공개면 `409 question_closed`. 공개 뒤 질문인데 공개 전이면 `409 question_not_open`.
+  8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`.
+  9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`.
+  10. 이 시즌의 답이 이미 1000개면 `409 season_full`.
+- 성공: `201 {"answer": AnswerItem}` — `body`는 저장한 값, `is_mine: true`, `created_at`은 `clock()`, `author_nickname`은 보는 계정의 `nickname`.
+- 실패한 요청은 답을 남기지 않는다.
+- 동시성
+  - 같은 계정이 같은 질문에 동시에 여러 번 요청하면 정확히 하나만 `201`, 나머지는 `409 already_answered`.
+  - 한 시즌에 동시에 많은 요청이 와도 그 시즌의 답은 1000개를 넘지 않는다. 경쟁 때문에 생기는 응답은 `201` 또는 `409`뿐이다(`503`이 아니다).
+
+### `PATCH /answers/{answer_id}`
+
+- 요청: `{"body": str}`.
+- 검사 순서: ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body` ④ `body` 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 질문이 공개 뒤 질문이거나, 시즌이 공개면 `409 answer_locked`.
+- 성공: `200 {"answer": AnswerItem}`. `body`만 바뀐다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다.
+- 고치기 전 본문은 어디에도 남지 않는다(다른 테이블·열에 복사하지 않는다).
+
+### `DELETE /answers/{answer_id}`
+
+- 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙).
+- 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다.
+
+## 공개 이름 (#44에서 추가·변경한 것)
+
+2026-11-19 이전 이름은 정리하지 않는다(`docs/engineering/backend.md` 2절). 이 절은 #44가 새로 만들거나 바꾸는 이름만 적는다.
+
+- `app.api.common.read_page(params: starlette.datastructures.QueryParams, *, default: int, maximum: int) -> tuple[int, tuple[datetime, uuid.UUID] | None] | str`
+  - "페이지 나누기"의 `limit`·`cursor` 규칙대로 읽는다. 성공이면 `(limit, after)`(`after`는 커서 위치, 없으면 `None`). 실패면 문자열 `"invalid_limit"` 또는 `"invalid_cursor"`(`limit`을 먼저 본다). 예외를 올리지 않고 DB에 접근하지 않는다.
+- `app.api.common.encode_cursor(created_at: datetime, item_id: uuid.UUID) -> str`
+  - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
+- `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.read_summary`(#69, 예전 `read_tree`)와 그 결과 타입 `app.services.answering.SummaryResult`(API가 응답을 만들 때 타입 검사를 받도록 공개, 필드는 구현이 정한다). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
+
+## seasons 계약에 더하는 것 (질문 종류)
+
+- `POST /seasons`의 `questions` 항목은 문자열 또는 객체 `{"text": str, "answer_phase": "before_reveal" | "after_reveal"}`이다.
+  - 문자열 항목은 `answer_phase`가 `"before_reveal"`인 질문이다.
+  - 객체의 `answer_phase` 키가 없으면 `"before_reveal"`. 다른 키는 무시한다. `text`는 문자열 항목과 같은 규칙.
+  - 객체인데 `text`가 규칙에 맞지 않거나, `answer_phase`가 두 값 중 하나가 아니거나, 항목이 문자열·객체가 아니면 `400 invalid_questions`.
+  - `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
+- `SeasonDetail`과 `InviteSeason`의 `questions` 항목은 정확히 `{"id", "position", "text", "answer_phase"}`다.
+
+## 경계와 오류
+
+- 닉네임: 정리한 값 20자 → 성공, 21자 → `400`. 공백만 → `400`. NFD로 보낸 `"지니"`는 NFKC `"지니"`로 저장되고, 다른 계정의 `"지니"`와 겹친다(`409`). `Gini`가 있으면 다른 계정의 `gini`, `Ｇｉｎｉ`는 `409`. 나머지 예는 "닉네임 규칙".
+- 답 본문: 2000자 → 성공, 2001자 → `400`.
+- 공개일 경계: 공개 전 질문은 `reveal_at - 1마이크로초`에 `201`, `reveal_at`에 `409 question_closed`. 공개 뒤 질문은 `reveal_at - 1마이크로초`에 `409 question_not_open`, `reveal_at`에 `201`.
+- 수정·삭제: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
+- 공개 뒤 질문 마감 없음: `reveal_at + 365일`에도 `201`.
+- 시즌 답: 1000번째 → `201`, 1001번째 → `409 season_full`. 하나를 지우면 다시 `201`.
+- 참여자: 공개 전 질문에 답이 있는 계정은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `summary`가 `null`, 답 목록이 빈 배열).
+- 응답 본문 어디에도 계정 id, 번호 원문, 가린 번호가 나오지 않는다.
+
+## 테스트하지 않는 것
+
+- IP별 요청 제한(로드맵 7).
+- 웹이 닉네임을 언제 묻는지(로드맵 6).

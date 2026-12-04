@@ -10,10 +10,10 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 질문 → 답을 적어 걸기 → 정해진 날 함께 공개. 첫 시즌은 크리스마스 트리.
 
 **지켜야 할 원칙**
-- 가볍게: 초대 링크로 들어온 사람은 가입 없이 바로 마당을 보고 답을 쓴다. 답을 걸 때 처음 한 번 휴대폰 번호로 로그인하고 닉네임을 짓는다(2026-12-04 대표: 게스트 없음).
+- 가볍게: 초대 링크로 들어온 사람은 가입 없이 마당을 보고 답을 쓴다. 걸 때 문자 인증 한 번과 닉네임만 있으면 된다. (2026-11-18 대표 결정: 게스트 답 대신 로그인 필수, 2026-12-04: 쓰는 건 로그인 전에도, 로그인은 걸 때)
 - 달성하지 못해도 괜찮다: 달성 여부 표시, 점수, 연속 기록, 랭킹을 만들지 않는다.
 - 돌아보기는 호기심으로: 질문은 "왜" 대신 "무엇"을 묻고, 자책을 부르는 질문을 기본으로 두지 않는다(`docs/product/vision.md`).
-- 공개일 전의 답은 서버가 내려주지 않는다. 화면에서 가리는 것으로 끝내지 않는다.
+- 공개일 전의 답은 서버가 내려주지 않는다. 화면에서 가리는 것으로 끝내지 않는다. 공개 뒤에도 답 본문은 그 시즌 참여자와 시즌 주인에게만 내려준다.
 - 개인정보(휴대폰 번호)는 암호화해 저장하고, 다른 참여자에게는 닉네임만 보인다.
 
 ## 문서 지도
@@ -25,8 +25,11 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/architecture/` — 시스템 구조, 데이터 모델, 플랫폼 로드맵
 - `docs/architecture/contracts/` — 모듈·API 계약 (새 계약은 `_template.md`로 시작)
 - `docs/decisions/` — 결정 기록(ADR)
-- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙 문서, 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
+- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙·흐름 명세(`flows.md`), 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
+- `docs/ops/` — 배포 절차서(`deploy.md`), 공개일 부하 테스트(`loadtest.md`)
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
+- `docs/engineering/backend.md` — 백엔드 규칙 (폴더 구조, DB, 쿼리, 동시성, 마이그레이션, 안티패턴)
+- `docs/engineering/frontend.md` — 프론트 규칙 (구조, API 타입 생성, 화면 원칙)
 - `docs/engineering/testing.md` — 테스트 전략 (작성자 분리, 뮤테이션, 진짜 DB)
 - `docs/engineering/tasks.md` — 태스크 관리 (이슈 = 브리핑, 라벨, 보드)
 - `docs/engineering/writing.md` — 에이전트용 문서 작성 규칙
@@ -36,8 +39,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 ## 레포 구조
 
 - `web/` — SvelteKit 웹 클라이언트 (예정)
-- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙, 게스트 병합), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`) 구현됨. 실행·테스트는 `server/README.md`
-- `design/` — 디자인 시안(HTML)과 점검 도구(`design/tools/`). 지금 안은 `design/current/`, 지난 탐색은 `explorations/`(읽기 전용)
+- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 실행·테스트는 `server/README.md`
 - `docs/` — 문서
 - `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro, design-check), 설정
 - `.mcp.json` — 프로젝트 MCP 서버 (Context7)
@@ -57,6 +59,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 ## 작업 규칙
 
 - 한 세션 = 한 작업. 끝나면 새 세션.
+- 세션은 언제든 끊길 수 있다. 단계가 끝날 때마다 커밋하고, 몇 분 넘게 걸리는 명령(전체 pytest, mutmut 등)은 결과를 파일로 남긴다. 다시 시작하면 `git status`와 그 파일부터 확인하고, 끝난 일을 처음부터 다시 하지 않는다.
 - 컨텍스트가 커지기 전에(절반을 넘기 시작하면) 핸드오프 노트를 먼저 쓰고 압축하거나 새 세션을 연다.
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.

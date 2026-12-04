@@ -16,10 +16,14 @@
 | `architecture/server-foundation.md` | 서버 기반 모듈 계약 (인수 테스트의 기준) | 에이전트 | 대표 승인 |
 | `architecture/contracts/` | 새 모듈·API 계약 (`_template.md`로 시작) | 에이전트 | 대표 승인(동작 변경) / PM(명확화) |
 | `design/` | 브랜드, 디자인 토큰, 화면 명세 | 둘 다 | designer |
+| `ops/deploy.md` | 배포 절차서: GCP 준비, Cloud SQL, 키셋, Cloud Run, 연결 풀 계산, 되돌리기, 비용 | 둘 다 | PM (대표가 실행) |
+| `ops/loadtest.md` | 공개일 부하 테스트 방법과 결과 | 둘 다 | backend-dev |
 | `marketing/` | 채널, 모집 흐름, 게시 초안(`drafts/`) | 사람 | marketer |
 | `content/` | 질문 세트(`questions/`), 앱 안의 문구 초안 | 사람 | content-writer (대표 확정) |
 | `engineering/workflow.md` | 브랜치, 커밋, PR, 릴리즈, 린팅, 계약 변경 등급, 동시 작업, Context7 | 에이전트 | PM |
 | `engineering/tasks.md` | 태스크 관리: 이슈, 라벨, 보드, 계획 변경 | 둘 다 | PM |
+| `engineering/frontend.md` | 프론트 규칙: 구조, API 타입 생성, 화면 원칙, 테스트 | 에이전트 | PM |
+| `engineering/backend.md` | 백엔드 규칙: DB, 쿼리, 동시성, 마이그레이션, 안티패턴, 출시 전 점검 | 에이전트 | PM |
 | `engineering/testing.md` | 테스트 전략 | 에이전트 | PM |
 | `engineering/writing.md` | 에이전트용 문서 작성 규칙 | 에이전트 | PM |
 | `decisions/` | 결정 기록(ADR), 번호순 | 둘 다 | 결정한 사람 |
@@ -54,5 +58,6 @@ GitHub 이슈가 있으면 이슈 본문(`.github/ISSUE_TEMPLATE/task.md`)이 �
 완료 조건: 직접 실행할 명령과 기대 결과
 금지: 이 작업에서 하면 안 되는 것
 멈추고 물어볼 조건: 계약이 모호함 / 금지를 건드려야 함 / 비용·개인정보·원칙 영향
+중단 대비: 단계가 끝날 때마다 커밋한다. 몇 분 넘게 걸리는 명령은 결과를 파일(/tmp/...)로 남긴다. 다시 시작하면 git status와 그 파일부터 확인한다
 보고 형식: 한 일 / 결정한 것 / 완료 조건별 결과(명령과 출력) / 남은 것 / 막힌 것
 ```

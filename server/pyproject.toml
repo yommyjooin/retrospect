@@ -12,7 +12,7 @@ dependencies = [
     "asyncpg>=0.30",
     "alembic>=1.14",
     "phonenumbers>=8.13",
-    "tink>=1.16.1",
+    "tink[gcpkms]>=1.16.1",
 ]
 
 [dependency-groups]
@@ -60,7 +60,7 @@ known-first-party = ["app", "tests"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["app", "tests"]
+files = ["app", "tests", "loadtest"]
 plugins = ["pydantic.mypy"]
 # tests/ 는 __init__.py 없는 네임스페이스 패키지다. 경로 기준으로 모듈 이름을 정한다
 # (tests/acceptance/support.py -> tests.acceptance.support).
@@ -72,7 +72,7 @@ module = ["phonenumbers.*"]
 ignore_missing_imports = true
 
 # tink에는 py.typed가 없다. 이 레포가 쓰는 공개 API만 typings/tink 스텁으로 타입을 준다.
-# GCP KMS 클라이언트(tink[gcpkms] extra)는 설치하지 않으므로 스텁 없이 Any로 둔다.
+# GCP KMS 클라이언트(tink[gcpkms] extra)는 운영 경로에서만 쓰고 테스트하지 않으므로 스텁 없이 Any로 둔다.
 [[tool.mypy.overrides]]
 module = ["tink.integration", "tink.integration.*"]
 ignore_missing_imports = true
@@ -94,5 +94,5 @@ source = ["app"]
 # 핵심 규칙 모듈만 뮤테이션한다. 테스트가 alembic을 쓰므로 마이그레이션도 복사한다.
 # 모든 테스트가 DB 하나를 공유하므로 반드시 --max-children 1 로 실행한다.
 source_paths = ["app/"]
-only_mutate = ["app/services/*", "app/security/*"]
+only_mutate = ["app/services/*", "app/security/*", "app/invite_codes.py"]
 also_copy = ["migrations/", "alembic.ini"]

@@ -19,6 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 import httpx
 import pytest
@@ -28,16 +29,31 @@ from tink.proto import common_pb2, hmac_pb2, tink_pb2
 
 __all__ = [
     "AEAD_KEYSET_AAD",
+    "ANSWER_PHASES",
     "AUTH_T0",
+    "DISPLAY_INVITE_CODE",
+    "INVITE_ALPHABET",
+    "INVITE_SEASON_KEYS",
     "KST",
     "MAC_KEYSET_AAD",
+    "MAX_PAGES",
+    "QUESTION_KEYS",
+    "SEASON_DETAIL_KEYS",
     "SERVER_DIR",
     "UTC",
     "Auth",
     "AuthFactory",
+    "CodeFactory",
     "Factory",
     "FakeClock",
     "RecordingSender",
+    "SeasonApi",
+    "SeasonAppFactory",
+    "assert_invite_season",
+    "assert_page_cursor",
+    "assert_questions_shape",
+    "assert_season_detail",
+    "count_rows",
     "create_auth_app",
     "dashed",
     "dump_database",
@@ -46,20 +62,25 @@ __all__ = [
     "encrypt_keyset",
     "extract_code",
     "hmac_sha256_keyset",
+    "instant",
     "intl",
+    "invite_codes",
     "keyset_from_templates",
     "keyset_secrets",
     "new_aead_keyset",
-    "new_guest_token",
     "new_kek",
     "new_mac_keyset",
     "new_phone",
     "parse_keyset",
     "phone_leak_forms",
     "primary_key_id",
+    "query_string",
+    "random_invite_code",
     "rotate_keyset",
     "run_alembic",
     "run_concurrently",
+    "season_body",
+    "tables_renamed",
     "tink_prefix",
     "truncate_public_tables",
     "with_prefix",
@@ -143,11 +164,16 @@ class Factory:
         )
 
     async def question(
-        self, season: Any, *, position: int = 1, text: str = "올해 가장 고마웠던 순간은?"
+        self,
+        season: Any,
+        *,
+        position: int = 1,
+        text: str = "올해 가장 고마웠던 순간은?",
+        **kw: Any,
     ) -> Any:
         from app.db.models import Question
 
-        return await self._save(Question(season_id=season.id, text=text, position=position))
+        return await self._save(Question(season_id=season.id, text=text, position=position, **kw))
 
     async def answer(
         self,
@@ -155,12 +181,17 @@ class Factory:
         *,
         nickname: str = "지니",
         user: Any = None,
-        guest_token: str | None = None,
         body: str = "답",
         created_at: datetime | None = None,
     ) -> Any:
+        """답 행. `user`를 주지 않으면 새 계정을 만들어 그 계정의 답으로 넣는다.
+
+        `Answer.user_id`는 NOT NULL이다(server-foundation, #70).
+        """
         from app.db.models import Answer
 
+        if user is None:
+            user = await self.user()
         kw: dict[str, Any] = {}
         if created_at is not None:
             kw["created_at"] = created_at
@@ -168,16 +199,11 @@ class Factory:
             Answer(
                 question_id=question.id,
                 author_nickname=nickname,
-                user_id=user.id if user is not None else None,
-                guest_token=guest_token,
+                user_id=user.id,
                 body=body,
                 **kw,
             )
         )
-
-
-def new_guest_token() -> str:
-    return f"guest-{uuid.uuid4().hex}"
 
 
 # -------------------------------------------- Tink 키셋 (tink 공개 API로 직접 만든다)
@@ -616,3 +642,298 @@ async def dump_database(engine: Any) -> tuple[str, list[bytes]]:
             )
             raw.extend(bytes(v) for v in result.scalars() if v is not None)
     return "\n".join(rows_text), raw
+
+
+# ------------------------------------------- 시즌 계약(contracts/seasons.md)용 도우미
+
+# 계약: 초대 코드 글자 집합(Crockford Base32). `I`, `L`, `O`, `U`가 없다.
+INVITE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+
+def invite_codes() -> Any:
+    """`app.invite_codes` 모듈.
+
+    구현 전에는 모듈이 없으므로 mypy가 import 단계에서 막지 않도록 `importlib`로 가져온다.
+    """
+    return importlib.import_module("app.invite_codes")
+
+
+def random_invite_code() -> str:
+    """테스트가 직접 만드는 정규형 초대 코드(앱 구현과 독립)."""
+    return "".join(secrets.choice(INVITE_ALPHABET) for _ in range(8))
+
+
+class CodeFactory:
+    """`create_app(invite_code_factory=...)`에 넘기는 흉내. 정해 둔 코드를 순서대로 돌려준다.
+
+    목록을 다 쓰면 `then`이 있으면 그것을 부르고, 없으면 AssertionError(너무 많이 불렸다).
+    여러 스레드에서 불려도 안전하다.
+    """
+
+    def __init__(self, codes: list[str] | None = None, then: Callable[[], str] | None = None):
+        self.codes = list(codes or [])
+        self.then = then
+        self.calls = 0
+        self.returned: list[str] = []
+        self._lock = threading.Lock()
+
+    def __call__(self) -> str:
+        with self._lock:
+            self.calls += 1
+            if self.codes:
+                code = self.codes.pop(0)
+            elif self.then is not None:
+                code = self.then()
+            else:
+                raise AssertionError("invite_code_factory가 정해 둔 횟수보다 많이 불렸다")
+            self.returned.append(code)
+            return code
+
+
+class SeasonApi(Auth):
+    """앱 인스턴스 하나에 대한 `/auth/*`, `/seasons`, `/invites/*` 호출 도우미."""
+
+    def login_user(self, phone: str | None = None) -> tuple[str, str]:
+        """새 번호(또는 주어진 번호)로 로그인해 (token, user_id)를 돌려준다."""
+        body = self.login(phone or new_phone())
+        return body["token"], body["user"]["id"]
+
+    def create_season(
+        self, token: str | None, body: object, *, authorization: str | None = None
+    ) -> httpx.Response:
+        return self._keep(
+            self.client.post("/seasons", json=body, headers=_auth_headers(token, authorization))
+        )
+
+    def create_raw(
+        self, token: str | None, content: bytes, *, authorization: str | None = None
+    ) -> httpx.Response:
+        headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
+        return self._keep(self.client.post("/seasons", content=content, headers=headers))
+
+    def list_seasons(
+        self,
+        token: str | None,
+        *,
+        authorization: str | None = None,
+        limit: str | int | None = None,
+        cursor: str | None = None,
+        query: str | None = None,
+    ) -> httpx.Response:
+        """`GET /seasons`. `query`를 주면 쿼리 문자열을 그대로(인코딩한 채로) 붙인다."""
+        url = "/seasons" + query_string(query, limit=limit, cursor=cursor)
+        return self._keep(self.client.get(url, headers=_auth_headers(token, authorization)))
+
+    def seasons_page(
+        self, token: str, *, limit: str | int | None = None, cursor: str | None = None
+    ) -> dict[str, Any]:
+        """`GET /seasons` 한 페이지. 200과 모양(`seasons`, `next_cursor`)을 확인한다."""
+        r = self.list_seasons(token, limit=limit, cursor=cursor)
+        assert r.status_code == 200, r.text
+        body: dict[str, Any] = r.json()
+        assert set(body) == {"seasons", "next_cursor"}, sorted(body)
+        assert isinstance(body["seasons"], list)
+        for s in body["seasons"]:
+            assert_season_detail(s)
+        assert_page_cursor(body["next_cursor"], body["seasons"])
+        if limit is not None:
+            assert len(body["seasons"]) <= int(limit)
+        return body
+
+    def seasons_all(self, token: str, *, limit: str | int | None = None) -> list[dict[str, Any]]:
+        """`next_cursor`를 따라 끝까지 받은 내 시즌 전부. 같은 시즌이 두 번 오면 실패한다."""
+        out: list[dict[str, Any]] = []
+        cursor: str | None = None
+        for _ in range(MAX_PAGES):
+            body = self.seasons_page(token, limit=limit, cursor=cursor)
+            out.extend(body["seasons"])
+            cursor = body["next_cursor"]
+            if cursor is None:
+                ids = [s["id"] for s in out]
+                assert len(ids) == len(set(ids)), "이어 받는 중 같은 시즌이 두 번 왔다"
+                return out
+        raise AssertionError(f"{MAX_PAGES} 페이지를 넘어도 next_cursor가 끝나지 않는다")
+
+    def get_season(
+        self, token: str | None, season_id: str, *, authorization: str | None = None
+    ) -> httpx.Response:
+        return self._keep(
+            self.client.get(f"/seasons/{season_id}", headers=_auth_headers(token, authorization))
+        )
+
+    def invite(self, code: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
+        """`GET /invites/{code}`. `code`는 경로 조각 그대로(퍼센트 인코딩 포함) 보낸다."""
+        return self._keep(self.client.get(f"/invites/{code}", headers=headers or {}))
+
+
+# 이어 받기 도우미가 멈추는 상한(무한 커서 방지). 테스트 데이터는 이보다 훨씬 적다.
+MAX_PAGES = 2000
+
+
+def query_string(raw: str | None, **params: str | int | None) -> str:
+    """쿼리 문자열. `raw`가 있으면 그대로, 없으면 `None`이 아닌 값을 퍼센트 인코딩해 붙인다.
+
+    공백은 `%20`, `+`는 `%2B`로 보낸다(서버가 받는 값이 보낸 글자 그대로가 되게).
+    """
+    if raw is not None:
+        return "?" + raw if raw else ""
+    parts = [
+        f"{quote(k, safe='')}={quote(str(v), safe='')}" for k, v in params.items() if v is not None
+    ]
+    return "?" + "&".join(parts) if parts else ""
+
+
+def assert_page_cursor(next_cursor: object, items: list[Any]) -> None:
+    """`next_cursor`는 `null`이거나 길이 1~200 문자열. 빈 페이지 뒤에는 남은 항목이 없다."""
+    if next_cursor is None:
+        return
+    assert isinstance(next_cursor, str), next_cursor
+    assert 1 <= len(next_cursor) <= 200, len(next_cursor)
+    assert items, "빈 페이지인데 next_cursor가 있다"
+
+
+SeasonAppFactory = Callable[..., SeasonApi]
+"""`season_app_factory` 픽스처의 타입.
+
+`(*, app_clock=None, invite_code_factory=None, sms_sender=None) -> SeasonApi`.
+"""
+
+
+class tables_renamed:
+    """`public`의 모든 테이블(alembic_version 제외) 이름을 잠시 바꿔 요청 중 DB 오류를 일으킨다."""
+
+    def __init__(self, engine: Any) -> None:
+        self.engine = engine
+        self.names: list[str] = []
+
+    async def __aenter__(self) -> None:
+        from sqlalchemy import text
+
+        preparer = self.engine.sync_engine.dialect.identifier_preparer
+        async with self.engine.begin() as conn:
+            self.names = list(
+                (
+                    await conn.execute(
+                        text(
+                            "SELECT tablename FROM pg_tables "
+                            "WHERE schemaname = 'public' AND tablename <> 'alembic_version'"
+                        )
+                    )
+                ).scalars()
+            )
+            for n in self.names:
+                await conn.execute(
+                    text(f"ALTER TABLE {preparer.quote(n)} RENAME TO {preparer.quote(n + '__off')}")
+                )
+
+    async def __aexit__(self, *exc: object) -> None:
+        from sqlalchemy import text
+
+        preparer = self.engine.sync_engine.dialect.identifier_preparer
+        async with self.engine.begin() as conn:
+            for n in self.names:
+                await conn.execute(
+                    text(f"ALTER TABLE {preparer.quote(n + '__off')} RENAME TO {preparer.quote(n)}")
+                )
+
+
+DISPLAY_INVITE_CODE = re.compile(f"^[{INVITE_ALPHABET}]{{4}}-[{INVITE_ALPHABET}]{{4}}$")
+
+# 계약 "시즌 상세 (`SeasonDetail`)", "초대 화면 시즌 (`InviteSeason`)": 키는 정확히 이것뿐이다.
+SEASON_DETAIL_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "theme",
+        "object_type",
+        "visibility",
+        "reveal_at",
+        "created_at",
+        "invite_code",
+        "questions",
+        "answer_count",
+    }
+)
+INVITE_SEASON_KEYS = frozenset(
+    {"invite_code", "title", "theme", "object_type", "reveal_at", "questions", "answer_count"}
+)
+# 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
+# 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase"}.
+QUESTION_KEYS = frozenset({"id", "position", "text", "answer_phase"})
+ANSWER_PHASES = ("before_reveal", "after_reveal")
+
+
+def instant(value: object) -> datetime:
+    """응답의 시각 문자열을 aware datetime으로. UTC 오프셋이 있어야 한다."""
+    assert isinstance(value, str), value
+    parsed = datetime.fromisoformat(value)
+    assert parsed.utcoffset() is not None, f"UTC 오프셋이 없다: {value}"
+    return parsed
+
+
+def assert_questions_shape(questions: object) -> list[dict[str, Any]]:
+    assert isinstance(questions, list), questions
+    for q in questions:
+        assert isinstance(q, dict), q
+        assert set(q) == QUESTION_KEYS, q
+        uuid.UUID(q["id"])
+        assert type(q["position"]) is int, q
+        assert isinstance(q["text"], str), q
+        assert q["answer_phase"] in ANSWER_PHASES, q
+    positions = [q["position"] for q in questions]
+    assert positions == sorted(positions), "질문은 position 오름차순"
+    return questions
+
+
+def assert_season_detail(season: object) -> dict[str, Any]:
+    """`SeasonDetail` 모양(키 집합과 타입)을 확인하고 돌려준다."""
+    assert isinstance(season, dict), season
+    assert set(season) == SEASON_DETAIL_KEYS, sorted(season)
+    assert str(uuid.UUID(season["id"])) == season["id"]
+    assert isinstance(season["title"], str)
+    assert season["theme"] is None or isinstance(season["theme"], str)
+    assert season["object_type"] == "tree"
+    # 저장된 값. 이 API로 만든 시즌은 항상 "link"(생성 테스트가 따로 확인한다).
+    assert season["visibility"] in ("private", "link", "public"), season["visibility"]
+    instant(season["reveal_at"])
+    instant(season["created_at"])
+    assert isinstance(season["invite_code"], str)
+    assert DISPLAY_INVITE_CODE.fullmatch(season["invite_code"]), season["invite_code"]
+    assert_questions_shape(season["questions"])
+    assert type(season["answer_count"]) is int
+    return season
+
+
+def assert_invite_season(season: object) -> dict[str, Any]:
+    """`InviteSeason` 모양(키 집합과 타입)을 확인하고 돌려준다."""
+    assert isinstance(season, dict), season
+    assert set(season) == INVITE_SEASON_KEYS, sorted(season)
+    assert isinstance(season["invite_code"], str)
+    assert DISPLAY_INVITE_CODE.fullmatch(season["invite_code"]), season["invite_code"]
+    assert isinstance(season["title"], str)
+    assert season["theme"] is None or isinstance(season["theme"], str)
+    assert season["object_type"] == "tree"
+    instant(season["reveal_at"])
+    assert_questions_shape(season["questions"])
+    assert type(season["answer_count"]) is int
+    return season
+
+
+def season_body(clock: Callable[[], datetime], **overrides: Any) -> dict[str, Any]:
+    """`POST /seasons`의 정상 요청 본문. 공개일은 시계 기준 30일 뒤."""
+    body: dict[str, Any] = {
+        "title": "2031 봄 회고",
+        "theme": "올해의 나",
+        "questions": ["지난 계절에 가장 고마웠던 순간은?", "오늘 나를 웃게 한 것은?"],
+        "reveal_at": (clock() + timedelta(days=30)).isoformat(),
+    }
+    body.update(overrides)
+    return body
+
+
+async def count_rows(engine: Any, model: Any) -> int:
+    from sqlalchemy import text
+
+    table = engine.sync_engine.dialect.identifier_preparer.quote(model.__table__.name)
+    async with engine.connect() as conn:
+        return int((await conn.execute(text(f"SELECT count(*) FROM {table}"))).scalar_one())  # noqa: S608

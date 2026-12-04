@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.main import app
+from app.main import _CatchAll, _sms_sender_from_env, app
 from app.sms import ConsoleSender
 
 
@@ -32,7 +34,7 @@ def test_health_db_failure_log_has_no_connection_details(
     with TestClient(app) as client:
         assert client.get("/health/db").status_code == 503
     logged = "\n".join(r.getMessage() for r in caplog.records if r.name.startswith("app"))
-    assert "database health check failed" in logged
+    assert "database health check request failed" in logged
     for secret in ("who", "pw-xyz", "127.0.0.1", "dbname"):
         assert secret not in logged
 
@@ -52,3 +54,127 @@ def test_console_senders_do_not_share_history() -> None:
     a, b = ConsoleSender(), ConsoleSender()
     a.sent.append(("x", "y"))
     assert b.sent == []
+
+
+# ---------------------------------------------------------------- SMS_SENDER (#47)
+
+
+@pytest.mark.parametrize("value", ["console", "CONSOLE", " \t\r\nConSole\n", "console\r\n"])
+def test_sms_sender_from_env_accepts_ascii_console(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, value: str
+) -> None:
+    monkeypatch.setenv("SMS_SENDER", value)
+    caplog.set_level(logging.DEBUG, logger="app")
+    first, second = _sms_sender_from_env(), _sms_sender_from_env()
+    assert isinstance(first, ConsoleSender) and isinstance(second, ConsoleSender)
+    assert first is not second  # 시작할 때마다 새 인스턴스
+    assert [r for r in caplog.records if r.levelno >= logging.WARNING] == []
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        None,
+        "",
+        " \t",
+        "solapi",
+        "con\u017fole",  # casefold()면 console이 된다
+        "\u212aonsole",  # 켈빈 기호: 무관하지만 비 ASCII
+        "\uff43\uff4f\uff4e\uff53\uff4f\uff4c\uff45",
+        "\u00a0console",  # 기본 strip()이면 지워진다
+        "console\u0085",
+        "\x0bconsole",
+        "console\x0c",
+    ],
+)
+def test_sms_sender_from_env_rejects_everything_else_with_one_warning_without_value(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, value: str | None
+) -> None:
+    if value is None:
+        monkeypatch.delenv("SMS_SENDER", raising=False)
+    else:
+        monkeypatch.setenv("SMS_SENDER", value)
+    caplog.set_level(logging.DEBUG, logger="app")
+    assert _sms_sender_from_env() is None
+    lines = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert [(r.name, r.levelno) for r in lines] == [("app.main", logging.WARNING)]
+    if value and value.strip():
+        assert value.strip() not in lines[0].getMessage()
+
+
+# ---------------------------------------------------------------- _CatchAll (#47)
+
+
+class _Sent:
+    def __init__(self) -> None:
+        self.messages: list[dict[str, Any]] = []
+
+    async def __call__(self, message: Any) -> None:
+        self.messages.append(message)
+
+
+async def _receive() -> Any:
+    return {"type": "http.request", "body": b"", "more_body": False}
+
+
+_HTTP_SCOPE: dict[str, Any] = {
+    "type": "http",
+    "method": "GET",
+    "path": "/x",
+    "headers": [],
+    "query_string": b"",
+}
+
+
+def test_catch_all_after_the_response_started_logs_and_does_not_send_or_raise(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise KeyError("secret-after-start")
+
+    sent = _Sent()
+    caplog.set_level(logging.DEBUG, logger="app")
+    asyncio.run(_CatchAll(inner)(dict(_HTTP_SCOPE), _receive, sent))
+    assert [m["type"] for m in sent.messages] == ["http.response.start"]
+    assert [(r.name, r.levelno, r.getMessage()) for r in caplog.records] == [
+        ("app.api.common", logging.ERROR, "unhandled request failed (KeyError)")
+    ]
+    assert "secret-after-start" not in caplog.text
+
+
+def test_catch_all_before_the_response_sends_503_json() -> None:
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        raise OSError("secret")
+
+    sent = _Sent()
+    asyncio.run(_CatchAll(inner)(dict(_HTTP_SCOPE), _receive, sent))
+    start, body = sent.messages
+    assert start["status"] == 503
+    assert body["body"] == b'{"error":"unavailable"}'
+
+
+def test_catch_all_leaves_non_http_scopes_and_base_exceptions_alone() -> None:
+    async def failing(scope: Any, receive: Any, send: Any) -> None:
+        raise RuntimeError("lifespan")
+
+    async def cancelled(scope: Any, receive: Any, send: Any) -> None:
+        raise asyncio.CancelledError
+
+    with pytest.raises(RuntimeError):
+        asyncio.run(_CatchAll(failing)({"type": "lifespan"}, _receive, _Sent()))
+    with pytest.raises(asyncio.CancelledError):
+        asyncio.run(_CatchAll(cancelled)(dict(_HTTP_SCOPE), _receive, _Sent()))
+
+
+def test_catch_all_sits_between_server_errors_and_exception_middleware() -> None:
+    from starlette.middleware.errors import ServerErrorMiddleware
+    from starlette.middleware.exceptions import ExceptionMiddleware
+
+    layers: list[type] = []
+    node: Any = app.build_middleware_stack()
+    while hasattr(node, "app"):
+        layers.append(type(node))
+        node = node.app
+    assert layers.index(ServerErrorMiddleware) < layers.index(_CatchAll)
+    assert layers.index(_CatchAll) < layers.index(ExceptionMiddleware)
