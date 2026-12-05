@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-05 — #86 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마 (PM, backend-dev, qa-reviewer)
+
+브랜치 `chore/86-openapi-schemas`(main 위).
+
+- **한 일**: 엔드포인트 20개에 `response_model`·`status_code`(201·202·204)·`responses`(실제 오류 코드)·`openapi_extra`(요청 본문·쿼리)를 달았다. `Error`(`{"error": str}`) 컴포넌트, 401 `WWW-Authenticate`·429 `Retry-After` 헤더, 자동 422 제거. `tests/unit/test_openapi.py` 15개(상태 코드 스냅샷, 계약 키, 실제 응답을 문서 모델로 strict 검증).
+- **결정과 이유**: 모든 분기가 `Response`를 직접 반환하므로 FastAPI가 `response_model` 직렬화를 건너뛴다. 응답은 바이트 단위로 같다(85개 요청 비교, QA가 별도 worktree로 재현). 본문·쿼리는 지금처럼 직접 읽고 문서에만 적었다(선언하면 422와 검사 순서가 바뀜). 문서 모델은 모듈 안 `_` 이름, 컴포넌트 이름은 `create_model` 첫 인자. 요청 단계 3a는 DB 변경 없음이라 db-reviewer 생략.
+- **검수**: qa-reviewer 통과. ruff·format·mypy 통과, pytest 3705 passed, acceptance diff 0, 수동 변형 9/9 잡힘. mutmut·마이그레이션 왕복은 services·security·migrations 변경 없음이라 해당 없음.
+- **남은 일**: 계약에 없는 컴포넌트 이름 20개(`LoginResult` 등)가 웹 생성 타입에 드러난다. 계약 쪽에 "OpenAPI 스키마 이름" 목록을 올리고 용어집과 대조할지 대표 판단. 503 경로 실제 응답 검사 한 줄, `/health/db` 503 Literal 분리(권고). 엔드포인트별 오류 코드 enum은 후속.
+- **다음 시작점**: #89가 `web/src/lib/api/openapi.json`을 이 스키마로 다시 만들고 `AnswerItemWire`를 `components['schemas']['AnswerItem']`로 바꾼다.
+
+---
+
 ## 2026-12-05 — #87 화면 부품 (PM, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/87-ui-parts`(#84 위에 쌓음).

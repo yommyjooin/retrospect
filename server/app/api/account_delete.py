@@ -10,6 +10,10 @@
 발송기가 없으면(`AccountDeleteDeps.sms_sender`가 None, #47) `POST /me/delete/otp`는
 인증 검사를 포함한 모든 검사보다 먼저 503이고 DB에 가지 않는다. 응답과 로그에는
 번호 원문·인증번호·세션 토큰·답 본문을 넣지 않는다. 실패 로그에는 예외 종류 이름만 남긴다.
+
+OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
+`Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
+요청 본문은 직접 읽는다(`openapi_extra`로 문서에만).
 """
 
 from __future__ import annotations
@@ -18,10 +22,11 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import ConfigDict, Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import Clock, error, json_object, logged_in, unavailable
@@ -50,6 +55,33 @@ class AccountDeleteDeps:
 router = APIRouter(prefix="/me")
 
 
+# ---------------------------------------------------------------- OpenAPI 문서용 모양
+
+_CLOSED: Final = ConfigDict(extra="forbid")
+
+_SeasonItem = create_model(
+    "DeleteSeasonItem", __config__=_CLOSED, id=(uuid.UUID, ...), title=(str, ...)
+)
+_DeletePreview = create_model(
+    "DeletePreview",
+    __config__=_CLOSED,
+    answer_count=(int, Field(description="내 답 개수(모든 시즌)")),
+    seasons_to_delete=(list[_SeasonItem], ...),
+    seasons_to_keep=(list[_SeasonItem], ...),
+)
+_DeleteCodeSent = create_model(
+    "DeleteCodeSent",
+    __config__=_CLOSED,
+    expires_in=(int, Field(description="인증번호 유효 시간(초)")),
+    resend_after=(int, Field(description="다시 받을 수 있을 때까지(초)")),
+)
+_DeleteRequest = create_model("DeleteRequest", code=(str, Field(description="ASCII 숫자 6자리")))
+
+_UNAVAILABLE: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
+_UNAUTHORIZED: Final[dict[int | str, dict[str, Any]]] = {401: {"description": "`unauthorized`"}}
+_TOO_MANY: Final[dict[int | str, dict[str, Any]]] = {429: {"description": "`too_many_requests`"}}
+
+
 @dataclass(frozen=True)
 class _Refused:
     status: int
@@ -74,7 +106,11 @@ def sms_text(code: str) -> str:
     return f"[Retrospect] 계정 삭제 인증번호 {code}. 요청하지 않았다면 입력하지 마세요."
 
 
-@router.get("/delete/preview")
+@router.get(
+    "/delete/preview",
+    response_model=_DeletePreview,
+    responses={**_UNAUTHORIZED, **_UNAVAILABLE},
+)
 async def preview(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> service.Preview:
         return await service.preview(session, user_id)
@@ -91,7 +127,12 @@ async def preview(request: Request) -> Response:
     )
 
 
-@router.post("/delete/otp")
+@router.post(
+    "/delete/otp",
+    status_code=202,
+    response_model=_DeleteCodeSent,
+    responses={**_UNAUTHORIZED, **_TOO_MANY, **_UNAVAILABLE},
+)
 async def request_code(request: Request) -> Response:
     deps = _deps(request)
     # 발송기 없음은 준비 실패와 같다: 인증(401)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
@@ -132,7 +173,22 @@ async def request_code(request: Request) -> Response:
     )
 
 
-@router.post("/delete")
+@router.post(
+    "/delete",
+    status_code=204,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_code`"},
+        **_UNAUTHORIZED,
+        **_TOO_MANY,
+        **_UNAVAILABLE,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _DeleteRequest.model_json_schema()}},
+        }
+    },
+)
 async def delete(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:

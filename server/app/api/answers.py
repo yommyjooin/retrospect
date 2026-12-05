@@ -8,6 +8,11 @@
 `GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
 
 응답의 답(`AnswerItem`)에는 계정 id, 번호가 없다. 로그에는 예외 종류 이름만 남긴다.
+
+OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
+`Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
+본문·쿼리는 직접 읽는다(`openapi_extra`로 문서에만).
+문서 모델에는 기본값·예시를 두지 않는다(공개 전 남의 답 본문이 문서에 들어갈 자리가 없게).
 """
 
 from __future__ import annotations
@@ -15,10 +20,11 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any, Final
+from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import (
@@ -59,6 +65,113 @@ _STATUS: Final = {
     "season_full": 409,
     "answer_locked": 409,
 }
+
+
+# ---------------------------------------------------------------- OpenAPI 문서용 모양
+
+_CLOSED: Final = ConfigDict(extra="forbid")
+
+_AnswerItem = create_model(
+    "AnswerItem",
+    __config__=_CLOSED,
+    id=(uuid.UUID, ...),
+    question_id=(uuid.UUID, ...),
+    author_nickname=(str, ...),
+    created_at=(datetime, ...),
+    body=(
+        str | None,
+        Field(description="보는 계정이 볼 수 없는 답(공개 전 남의 답)은 null"),
+    ),
+    is_mine=(bool, ...),
+)
+_AnswerResult = create_model("AnswerResult", __config__=_CLOSED, answer=(_AnswerItem, ...))
+_AnswerPage = create_model(
+    "AnswerPage",
+    __config__=_CLOSED,
+    answers=(list[_AnswerItem], ...),
+    next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
+)
+_MyNickname = create_model(
+    "MyNickname",
+    __config__=_CLOSED,
+    nickname=(str | None, Field(description="정한 적 없으면 null")),
+)
+_SavedNickname = create_model("SavedNickname", __config__=_CLOSED, nickname=(str, ...))
+_Viewer = create_model(
+    "SummaryViewer", __config__=_CLOSED, is_owner=(bool, ...), is_participant=(bool, ...)
+)
+_QuestionSummary = create_model(
+    "QuestionSummary",
+    __config__=_CLOSED,
+    question_id=(uuid.UUID, ...),
+    answer_count=(int, ...),
+    has_mine=(bool, ...),
+)
+_Participant = create_model(
+    "SummaryParticipant", __config__=_CLOSED, nickname=(str, ...), is_me=(bool, ...)
+)
+_SeasonSummary = create_model(
+    "SeasonSummary",
+    __config__=_CLOSED,
+    questions=(list[_QuestionSummary], ...),
+    participants=(list[_Participant], ...),
+)
+# 시즌 모양은 seasons 라우터가 문서에 올린 `InviteSeason`을 가리킨다(같은 값, seasons 계약).
+# `$ref` 하나만 두면 pydantic이 자기 정의에서 찾으려다 실패하므로 `allOf`로 감싼다.
+_InviteSeasonRef = Annotated[
+    dict[str, Any],
+    WithJsonSchema({"allOf": [{"$ref": "#/components/schemas/InviteSeason"}]}),
+]
+_SummaryResult = create_model(
+    "SummaryResult",
+    __config__=_CLOSED,
+    season=(_InviteSeasonRef, ...),
+    viewer=(_Viewer, ...),
+    summary=(
+        _SeasonSummary | None,
+        Field(description="볼 수 있는 계정(참여자·시즌 주인)이 아니면 null"),
+    ),
+)
+
+_NicknameRequest = create_model("NicknameRequest", nickname=(str, ...))
+_NewAnswer = create_model("NewAnswer", question_id=(str, ...), body=(str, ...))
+_AnswerEdit = create_model("AnswerEdit", body=(str, Field(description="앞뒤 공백을 지운 1-2000자")))
+
+
+def _body(model: type[BaseModel]) -> dict[str, Any]:
+    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다."""
+    schema = {"content": {"application/json": {"schema": model.model_json_schema()}}}
+    return {"requestBody": {"required": True, **schema}}
+
+
+_UNAVAILABLE: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
+_UNAUTHORIZED: Final[dict[int | str, dict[str, Any]]] = {401: {"description": "`unauthorized`"}}
+_NOT_FOUND: Final[dict[int | str, dict[str, Any]]] = {404: {"description": "`not_found`"}}
+_LOCKED: Final[dict[int | str, dict[str, Any]]] = {409: {"description": "`answer_locked`"}}
+
+# `GET /invites/{code}/answers` 쿼리 문서. 값은 `read_page`·`_question_filter`가 직접 읽는다.
+_PAGE_PARAMS: Final[list[dict[str, Any]]] = [
+    {
+        "name": "question_id",
+        "in": "query",
+        "required": False,
+        "description": "이 시즌의 질문 하나만",
+        "schema": {"type": "string", "format": "uuid"},
+    },
+    {
+        "name": "limit",
+        "in": "query",
+        "required": False,
+        "schema": {"type": "integer", "minimum": 1, "maximum": _PAGE_MAX, "default": _PAGE_DEFAULT},
+    },
+    {
+        "name": "cursor",
+        "in": "query",
+        "required": False,
+        "description": "앞 응답의 `next_cursor`",
+        "schema": {"type": "string", "minLength": 1, "maxLength": 200},
+    },
+]
 
 
 @dataclass(frozen=True)
@@ -109,7 +222,7 @@ def _invite_code(code: str) -> str | None:
 # ---------------------------------------------------------------- /me/nickname
 
 
-@me_router.get("/nickname")
+@me_router.get("/nickname", response_model=_MyNickname, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
 async def get_nickname(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | None:
         return await nicknames.get_nickname(session, user_id)
@@ -120,7 +233,17 @@ async def get_nickname(request: Request) -> Response:
     return JSONResponse({"nickname": result})
 
 
-@me_router.put("/nickname")
+@me_router.put(
+    "/nickname",
+    response_model=_SavedNickname,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_nickname`"},
+        **_UNAUTHORIZED,
+        409: {"description": "`nickname_taken`"},
+        **_UNAVAILABLE,
+    },
+    openapi_extra=_body(_NicknameRequest),
+)
 async def put_nickname(request: Request) -> Response:
     body = await json_object(request)
 
@@ -149,7 +272,11 @@ async def put_nickname(request: Request) -> Response:
 # ---------------------------------------------------------------- /invites/{code}/*
 
 
-@invite_answers_router.get("/{code}/summary")
+@invite_answers_router.get(
+    "/{code}/summary",
+    response_model=_SummaryResult,
+    responses={**_UNAUTHORIZED, **_NOT_FOUND, **_UNAVAILABLE},
+)
 async def summary(request: Request, code: str) -> Response:
     normal = _invite_code(code)
 
@@ -207,7 +334,17 @@ def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
     return wanted is not None, wanted
 
 
-@invite_answers_router.get("/{code}/answers")
+@invite_answers_router.get(
+    "/{code}/answers",
+    response_model=_AnswerPage,
+    responses={
+        400: {"description": "`invalid_limit`, `invalid_cursor`, `invalid_question`"},
+        **_UNAUTHORIZED,
+        **_NOT_FOUND,
+        **_UNAVAILABLE,
+    },
+    openapi_extra={"parameters": _PAGE_PARAMS},
+)
 async def list_page(request: Request, code: str) -> Response:
     normal = _invite_code(code)
     # 쿼리 검사는 DB가 필요 없지만 401 → 404 → limit → cursor → question_id 순서로 알린다.
@@ -243,7 +380,23 @@ async def list_page(request: Request, code: str) -> Response:
     return JSONResponse({"answers": [answer_item(v) for v in views], "next_cursor": cursor})
 
 
-@invite_answers_router.post("/{code}/answers")
+@invite_answers_router.post(
+    "/{code}/answers",
+    status_code=201,
+    response_model=_AnswerResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_question`, `invalid_answer_body`"},
+        **_UNAUTHORIZED,
+        403: {"description": "`not_participant`"},
+        **_NOT_FOUND,
+        409: {
+            "description": "`nickname_required`, `question_closed`, `question_not_open`, "
+            "`already_answered`, `season_full`"
+        },
+        **_UNAVAILABLE,
+    },
+    openapi_extra=_body(_NewAnswer),
+)
 async def create(request: Request, code: str) -> Response:
     normal = _invite_code(code)
     body = await json_object(request)
@@ -280,7 +433,18 @@ async def _mine(
     return await service.find_my_answer(session, wanted, user_id)
 
 
-@answers_router.patch("/{answer_id}")
+@answers_router.patch(
+    "/{answer_id}",
+    response_model=_AnswerResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_answer_body`"},
+        **_UNAUTHORIZED,
+        **_NOT_FOUND,
+        **_LOCKED,
+        **_UNAVAILABLE,
+    },
+    openapi_extra=_body(_AnswerEdit),
+)
 async def edit(request: Request, answer_id: str) -> Response:
     body = await json_object(request)
 
@@ -305,7 +469,11 @@ async def edit(request: Request, answer_id: str) -> Response:
     return JSONResponse({"answer": answer_item(result)})
 
 
-@answers_router.delete("/{answer_id}")
+@answers_router.delete(
+    "/{answer_id}",
+    status_code=204,
+    responses={**_UNAUTHORIZED, **_NOT_FOUND, **_LOCKED, **_UNAVAILABLE},
+)
 async def delete(request: Request, answer_id: str) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
