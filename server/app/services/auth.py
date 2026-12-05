@@ -38,7 +38,7 @@ from app.security.tokens import new_otp_code, new_session_token, token_digest
 OTP_TTL: Final = timedelta(seconds=180)
 RESEND_INTERVAL: Final = timedelta(seconds=60)
 # (창 길이, 그 창 안에서 이미 수락된 요청이 이만큼 있으면 거절)
-REQUEST_WINDOWS: Final = ((timedelta(seconds=3600), 5), (timedelta(seconds=86400), 10))
+REQUEST_WINDOWS: Final = ((timedelta(seconds=3600), 10), (timedelta(seconds=86400), 20))
 LOCK_AFTER_FAILURES: Final = 10
 LOCK_DURATION: Final = timedelta(seconds=3600)
 SESSION_TTL: Final = timedelta(days=30)
