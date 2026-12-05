@@ -1,0 +1,86 @@
+// 빌드 결과 검사(web-client-rules.md 1-2 "XSS 줄이기", "측정 요청"; web-client.md 1-1·1-3).
+// 이 테스트는 npm run build를 직접 돌린다(약 수 초).
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+const web = new URL('../..', import.meta.url).pathname;
+const build = join(web, 'build');
+let headers = '';
+let html = '';
+
+beforeAll(() => {
+	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe' });
+	headers = readFileSync(join(build, '_headers'), 'utf8');
+	html = readFileSync(join(build, 'index.html'), 'utf8');
+}, 180_000);
+
+function allFiles(dir: string): string[] {
+	return readdirSync(dir).flatMap((n) => {
+		const p = join(dir, n);
+		return statSync(p).isDirectory() ? allFiles(p) : [p];
+	});
+}
+
+function cspDirectives(policy: string): Map<string, string[]> {
+	return new Map(
+		policy
+			.split(';')
+			.map((d) => d.trim().split(/\s+/))
+			.filter((parts) => parts[0])
+			.map(([name, ...values]) => [name ?? '', values])
+	);
+}
+
+describe('빌드 결과', () => {
+	it('fallback index.html이 있고 404.html은 없다(web-client.md 1-3)', () => {
+		expect(existsSync(join(build, 'index.html'))).toBe(true);
+		expect(existsSync(join(build, '404.html'))).toBe(false);
+	});
+
+	it('_headers에 nosniff, Referrer-Policy same-origin이 있다', () => {
+		expect(headers).toMatch(/^\s+X-Content-Type-Options: nosniff$/m);
+		expect(headers).toMatch(/^\s+Referrer-Policy: same-origin$/m);
+		expect(headers).not.toContain('__CSP__');
+	});
+
+	it('_headers CSP: connect-src는 self와 API뿐, 외부 스크립트 없음, frame-ancestors none', () => {
+		const line = /^\s+Content-Security-Policy: (.+)$/m.exec(headers)?.[1] ?? '';
+		const csp = cspDirectives(line);
+		expect(csp.get('connect-src')).toEqual(["'self'", 'https://api.retro.dogu.im']);
+		const script = csp.get('script-src') ?? [];
+		expect(script[0]).toBe("'self'");
+		for (const v of script.slice(1)) expect(v).toMatch(/^'sha256-[A-Za-z0-9+/=]+'$/);
+		expect(csp.get('font-src')).toEqual(["'self'"]);
+		expect(csp.get('object-src')).toEqual(["'none'"]);
+		expect(csp.get('base-uri')).toEqual(["'none'"]);
+		expect(csp.get('frame-ancestors')).toEqual(["'none'"]);
+		expect(line).not.toMatch(/https?:\/\/(?!api\.retro\.dogu\.im)/);
+	});
+
+	it('_headers의 스크립트 해시가 index.html meta CSP의 해시와 같다', () => {
+		const hashes = (s: string) => [...s.matchAll(/'sha256-[^']+'/g)].map((m) => m[0]).sort();
+		const meta = /http-equiv="content-security-policy" content="([^"]+)"/.exec(html)?.[1] ?? '';
+		expect(hashes(meta).length).toBeGreaterThan(0);
+		expect(hashes(headers)).toEqual(hashes(meta));
+	});
+
+	it('모의 API(MSW)와 worker 파일이 운영 빌드에 없다', () => {
+		const files = allFiles(build);
+		expect(files.some((f) => f.endsWith('mockServiceWorker.js'))).toBe(false);
+		const js = files.filter((f) => f.endsWith('.js'));
+		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/mockServiceWorker|virtual:msw/);
+	});
+
+	it('외부 출처 스크립트·글꼴·스타일을 부르지 않는다', () => {
+		expect(html).not.toMatch(/<(script|link)[^>]+(src|href)="(https?:)?\/\//);
+		const css = allFiles(build).filter((f) => f.endsWith('.css'));
+		for (const f of css) {
+			const text = readFileSync(f, 'utf8');
+			expect(text, f).not.toMatch(/url\((["']?)(https?:)?\/\//);
+			// font-src 'self'라 data: 글꼴은 막힌다. 빌드가 글꼴을 파일로 두어야 한다.
+			expect(text, f).not.toMatch(/url\((["']?)data:font/);
+		}
+	});
+});

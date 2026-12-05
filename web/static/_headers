@@ -1,0 +1,12 @@
+# Cloudflare 응답 헤더(web-client.md 1-3, web-client-auth.md 2-5·6절).
+# Content-Security-Policy 줄은 빌드가 만든다(scripts/finalize-headers.mjs, 원본 csp.config.js). 이 파일에 손으로 쓰지 않는다.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  Content-Security-Policy: __CSP__
+
+/index.html
+  Cache-Control: no-cache
+
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
