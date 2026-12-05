@@ -372,12 +372,13 @@ def test_the_otp_request_limits_start_over_for_the_same_number(
     # 지우기 전 한 시간 안에 이 번호로 수락된 요청: 로그인 둘(build) + 삭제용 하나 = 3
     dapi.delete_me(w.me)
     # 계약(6ffd912): "60초 다시 받기 간격 포함: 삭제 직후 `POST /auth/otp/request`는 `202`".
-    for i in range(5):
+    # 시간당 10번(계약 f75e36d, #76). 이전 3번을 그대로 셌다면 늦어도 여덟 번째에서 429다.
+    for i in range(10):
         r = dapi.request(w.me.phone)
         assert r.status_code == 202, (i, r.text)
         clock.advance(60 * SEC)
-    assert dapi.request(w.me.phone).status_code == 429  # 새로 센 다섯 번
-    assert len(sender.texts_to(e164(w.me.phone))) >= 5
+    assert dapi.request(w.me.phone).status_code == 429  # 새로 센 열 번
+    assert len(sender.texts_to(e164(w.me.phone))) >= 10
 
 
 def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
