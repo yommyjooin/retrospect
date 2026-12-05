@@ -60,6 +60,24 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 담긴 WARNING이 한 줄 남는다(값은 남기지 않는다). 요청 중 잠금 대기·문장·빈 연결 대기 시간이 넘으면
 `503 {"error":"unavailable"}`이고 그 요청은 아무것도 남기지 않는다.
 
+### 웹 허용 출처, CORS, 캐시 금지 (계약: `contracts/auth.md` "웹 세션", #80)
+
+`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retro.dogu.im`).
+`create_app()`이 불릴 때 한 번 읽는다. 항목은 `https://<호스트>[:<포트>]`, `http://localhost[:<포트>]`,
+`http://127.0.0.1[:<포트>]`만 받는다(전부 소문자, 경로·끝 `/`·`*` 없음). 하나라도 틀리면 목록 전체를 비우고
+WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 박지 않는다.
+
+- 허용 출처의 요청: 응답에 `Access-Control-Allow-Origin: <그 출처>`, `Access-Control-Allow-Credentials: true`,
+  `Access-Control-Expose-Headers: Retry-After`. 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은
+  메서드 `GET, POST, PUT, PATCH, DELETE`, 헤더 `Authorization, Content-Type, X-Client`이면 200(`Max-Age: 600`),
+  아니면 400. 허용되지 않은 출처에는 CORS 헤더가 없다(요청 자체는 그대로 처리한다).
+- `/health`, `/health/db`와 사전 요청을 뺀 모든 응답에 `Cache-Control: no-store`.
+
+```bash
+curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
+  -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type, x-client'  # 200
+```
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.

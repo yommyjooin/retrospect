@@ -11,7 +11,7 @@
   - 오류: 잡히지 않은 예외는 전역 미들웨어(`app/main.py` `_CatchAll`, 순수 ASGI)가 `503 {"error": "unavailable"}`으로 바꾸고, ASGI 서버로 다시 올리지 않는다. 예외 때문에 503이 되는 곳은 모두 `app.api.common.log_failure`로 한 줄을 남긴다. 등급은 DB 오류(`SQLAlchemyError`/`OSError`) `WARNING`, 그 밖 `ERROR`이고, 문자 발송 실패는 언제나 `WARNING`이다(server-foundation "예외 로그", #47)
   - 모듈 구조
     - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None). `DatabaseSettings`는 선택 `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·`DB_POOL_TIMEOUT_MS`·`DB_LOCK_TIMEOUT_MS`·`DB_STATEMENT_TIMEOUT_MS`(ASCII 10진수, 범위 검사, 인자는 int만)
-    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다. DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄
+    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다. DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄. `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`에 두고, 같은 집합으로 CORS·캐시 금지 미들웨어(`_WebHeaders`, 순수 ASGI, `_CatchAll` 바깥)를 건다(#80)
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
     - `app/services/auth.py` — 인증번호 요청·확인(목적별: `check_code`), 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
     - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
@@ -123,6 +123,8 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 공개 뒤에도 답 본문은 그 시즌 참여자와 시즌 주인에게만 내려주고, 그 밖의 계정 요청에서는 답 행을 읽지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다. 판정 기준: 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행에 남의 답 본문이나 본문에서 파생된 값(길이, 해시, 일부분)이 없다(내 답이 있는 계정 포함).
 - 번호는 암호화 저장, 다른 참여자에게는 닉네임만 노출. 번호 원문·인증번호·세션 토큰·답 본문·접속 문자열·키셋은 로그와 오류 응답에 넣지 않는다(설정 검증 오류는 `str`/`repr`/`errors()` 어디에도 입력값을 싣지 않고, 키셋 로딩 오류는 원인 예외를 연결하지 않음).
 - 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비).
+- CORS(#80, 계약 `contracts/auth.md` "웹 세션"): 허용 출처는 환경 변수 `WEB_ORIGINS`뿐이다(코드에 박지 않는다, 틀린 항목이 있으면 목록 전체가 빈다). 허용 출처에만 `Access-Control-Allow-Origin`(그 값, `*` 없음)과 `Allow-Credentials`를 준다. Starlette `CORSMiddleware`는 허용되지 않은 출처에도 `Allow-Credentials`를 붙여 쓰지 않는다. CORS는 인증이 아니다(허용되지 않은 출처의 요청도 그대로 처리하고, 쿠키 상태 변경은 CSRF가 막는다).
+- 캐시 금지: `/health`, `/health/db`와 사전 요청을 뺀 모든 응답(오류·404·전역 503 포함)에 `Cache-Control: no-store`.
 
 ## 플랫폼 로드맵
 

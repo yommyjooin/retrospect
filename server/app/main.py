@@ -15,6 +15,9 @@
 `log_failure`로 한 줄 남긴다. 예외를 ASGI 서버로 다시 올리지 않는다. Starlette의
 `exception_handler(Exception)`는 `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올리므로 쓰지 않는다.
 
+웹(#80): `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`(CSRF,
+`app.api.web_session`)와 `_WebHeaders`(CORS, 캐시 금지)에 같은 집합을 준다.
+
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
 
@@ -23,6 +26,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -33,6 +37,8 @@ from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.account_delete import AccountDeleteDeps
@@ -55,6 +61,21 @@ DB_CHECK_TIMEOUT_SECONDS = 5.0
 # `SMS_SENDER` 앞뒤에서 지우는 글자(server-foundation).
 # 기본 `str.strip()`은 U+00A0 등도 지우므로 쓰지 않는다.
 _SMS_SENDER_BLANKS: Final = " \t\n\r"
+
+# `WEB_ORIGINS` 항목 형식(contracts/auth.md "허용 출처"). 앞뒤 공백류는 `SMS_SENDER`와 같다.
+# `[a-z0-9]`는 ASCII만이다. `fullmatch`라 끝 줄바꿈도 틀린 항목이다.
+_WEB_ORIGIN: Final = re.compile(
+    r"https://[a-z0-9.-]+(?::[0-9]{1,5})?|http://(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?"
+)
+
+# CORS(contracts/auth.md "CORS"). 사전 요청은 이 메서드·헤더(소문자 비교)만 허락한다.
+_CORS_METHODS: Final = ("GET", "POST", "PUT", "PATCH", "DELETE")
+_CORS_HEADERS: Final = ("Authorization", "Content-Type", "X-Client")
+_CORS_HEADERS_LOWER: Final = frozenset(h.lower() for h in _CORS_HEADERS)
+_CORS_MAX_AGE: Final = "600"
+_PREFLIGHT_VARY: Final = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
+# 캐시 금지에서 빼는 경로(contracts/auth.md "캐시 금지").
+_CACHEABLE_PATHS: Final = frozenset({"/health", "/health/db"})
 
 
 def _utc_now() -> datetime:
@@ -111,6 +132,90 @@ def _sms_sender_from_env() -> SmsSender | None:
         return ConsoleSender()
     logger.warning("SMS_SENDER is missing or unknown; SMS endpoints are unavailable")
     return None
+
+
+def _web_origins_from_env() -> frozenset[str]:
+    """`WEB_ORIGINS`의 허용 출처. 틀린 항목이 하나라도 있으면 빈 집합과 WARNING 한 줄(값 없이).
+
+    없거나 비었거나 공백류뿐이면 빈 집합이고 경고하지 않는다.
+    """
+    raw = os.environ.get("WEB_ORIGINS", "")
+    if raw.strip(_SMS_SENDER_BLANKS) == "":
+        return frozenset()
+    entries = [entry.strip(_SMS_SENDER_BLANKS) for entry in raw.split(",")]
+    if all(_WEB_ORIGIN.fullmatch(entry) for entry in entries):
+        return frozenset(entries)
+    logger.warning("WEB_ORIGINS is invalid; web origins are disabled")
+    return frozenset()
+
+
+class _WebHeaders:
+    """CORS와 캐시 금지 헤더를 붙이는 순수 ASGI 미들웨어(contracts/auth.md "CORS", "캐시 금지").
+
+    Starlette `CORSMiddleware`는 허용되지 않은 출처에도 `Access-Control-Allow-Credentials`를
+    붙이므로 쓰지 않는다. `_CatchAll` 바깥에 놓여 404·405·검증 오류·전역 503에도 헤더가 붙는다.
+
+    - 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은 앱으로 넘기지 않고 여기서 답한다.
+      허용 출처이고 메서드·헤더가 목록 안이면 200, 아니면 400(본문 없음, 계약이 정하지 않음).
+    - 그 밖의 응답: 허용 출처면 Allow-Origin(그 값), Allow-Credentials, Expose-Headers. 모든
+      응답의 `Vary`에 `Origin`(계약보다 넓게 허용됨). `/health`, `/health/db` 밖은
+      `Cache-Control: no-store`.
+
+    요청 헤더 값은 로그에 남기지 않는다.
+    """
+
+    def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
+        self.app = app
+        self.origins = origins
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request_headers = Headers(scope=scope)
+        origin = request_headers.get("origin")
+        allowed = origin is not None and origin in self.origins
+        if scope["method"] == "OPTIONS" and "access-control-request-method" in request_headers:
+            await self._preflight(request_headers, origin if allowed else None)(
+                scope, receive, send
+            )
+            return
+        no_store = scope["path"] not in _CACHEABLE_PATHS
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if allowed and origin is not None:
+                    headers["Access-Control-Allow-Origin"] = origin
+                    headers["Access-Control-Allow-Credentials"] = "true"
+                    headers["Access-Control-Expose-Headers"] = "Retry-After"
+                if "origin" not in _tokens(headers.getlist("vary")):
+                    headers.add_vary_header("Origin")
+                if no_store:
+                    headers["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+    def _preflight(self, request_headers: Headers, origin: str | None) -> Response:
+        headers = {"Vary": _PREFLIGHT_VARY}
+        if origin is None:
+            return Response(status_code=400, headers=headers)
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        method = request_headers["access-control-request-method"]
+        asked = _tokens(request_headers.getlist("access-control-request-headers"))
+        if method not in _CORS_METHODS or not asked <= _CORS_HEADERS_LOWER:
+            return Response(status_code=400, headers=headers)
+        headers["Access-Control-Allow-Methods"] = ", ".join(_CORS_METHODS)
+        headers["Access-Control-Allow-Headers"] = ", ".join(_CORS_HEADERS)
+        headers["Access-Control-Max-Age"] = _CORS_MAX_AGE
+        return Response(status_code=200, headers=headers)
+
+
+def _tokens(values: list[str]) -> set[str]:
+    """쉼표로 나뉜 헤더 값들(여러 줄)의 소문자 토큰. 빈 토큰은 버린다."""
+    return {t.strip().lower() for value in values for t in value.split(",") if t.strip()}
 
 
 class _CatchAll:
@@ -188,8 +293,13 @@ def create_app(
             if engine is not None:
                 await engine.dispose()
 
+    # `create_app()`이 불릴 때 한 번 읽는다(lifespan이 아니다). CSRF와 CORS가 같은 집합을 쓴다.
+    web_origins = _web_origins_from_env()
     app = FastAPI(title="Retrospect API", lifespan=lifespan)
+    app.state.web_origins = web_origins
     app.add_middleware(_CatchAll)
+    # 나중에 넣은 미들웨어가 바깥이다: ServerErrorMiddleware → _WebHeaders → _CatchAll → 라우터.
+    app.add_middleware(_WebHeaders, origins=web_origins)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
