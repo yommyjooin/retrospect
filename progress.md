@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-12-06 — #80 첫 덩어리: 웹 세션 쿠키·CSRF·CORS·no-store (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/80-web-cookie-session`(main 8cd5d3e 위). PR은 `Refs #80`(7·8번과 Worker가 남아 이슈는 열어 둔다).
+
+- **한 일**
+  - 계약 f6836be(대표 승인), 명확화 09f8273(대표 확인), 순서 문장 명확화 ebfea0c. `contracts/auth.md` "웹 세션" 절.
+  - 인수 테스트 c18c055·a0898fa·5c21140·4572b90·b00b5ab(6파일, 사본에서 틀린 구현 14개 잡힘).
+  - 구현 caa6c83(CORS·no-store·`WEB_ORIGINS`, `app/main.py` `_WebHeaders`), 2017b9b(쿠키·CSRF, `app/api/web_session.py`), 34b69b0(mutmut 대상). DB 변경 없음(db-reviewer 건너뜀).
+  - **QA 1차 통과**: pytest 3928, 수동 뮤턴트 11개 중 10개 잡힘(q2 `/healthz` 접두어는 권고), mutmut `web_session.py` 99개 중 85 잡힘·14 동등 뮤턴트, 보안 탐침 17개 통과.
+  - 로컬 끝까지 테스트(Chrome headless, 웹 `http://localhost:5173`, API `localhost:8080`, 공격 페이지 같은 사이트·다른 사이트): 16/16 통과. 스크립트 `/tmp/e2e80/run_e2e.py`, 결과 `/tmp/e2e80/report.md`(PR 본문에 옮김).
+  - PM 문서: 용어집(세션 쿠키·웹 요청·허용 출처·CSRF 검사), `deploy.md` 8절 `WEB_ORIGINS`, `web-client-auth.md` SameSite Strict·CORS 구현됨·8절 상태.
+- **결정 (대표 12-06)**
+  - 계약 전/후 승인. `X-Client: web` 로그인은 본문 `token` 대신 `__Host-session` 쿠키(HttpOnly·Secure·SameSite=Strict·Max-Age 30일). Bearer 우선. 로그아웃·삭제 204와 쿠키 401은 쿠키 지우기. 쿠키 쓰기·웹 otp는 `Origin` 허용 + `X-Client: web` 아니면 `403 forbidden`. `WEB_ORIGINS` 틀린 항목 하나면 전체 빈 목록. `/health*` 빼고 `Cache-Control: no-store`.
+  - 7(행동 이벤트)·8(오류·측정 수집)은 다음 덩어리(사람 묶는 값·보관 기간 대표 결정 필요).
+  - Worker PR에 기본 주소 직접 접근 막기(Worker 비밀 헤더 ↔ 서버 `ORIGIN_SECRET`, 다르면 404) 넣음.
+- **남은 일 (순서)**
+  1. 이 PR 리뷰·머지(대표).
+  2. Worker PR: `ORIGIN_SECRET` 계약 문장 → 인수 테스트 → 구현, Worker 코드(Host를 run.app으로, Origin·Set-Cookie 그대로, 비밀 헤더 붙임). 이 브랜치 위에 쌓는다.
+  3. #80 다음 덩어리: 7·8번(대표 결정 먼저).
+- **막힌 것 / 메모**
+  - QA 권고(낮음): 캐시 금지 테스트에 `/healthz` 같은 접두어 경로 추가(test-designer). 따옴표로 감싼 쿠키 값을 Starlette가 벗겨 인증됨 — 계약에 "정하지 않음"으로 적을지 PM 판단. 웹은 `X-Client` 값을 정확히 `web`으로(frontend 규칙).
+  - `features.json`: `session`·`auth-otp`·`account-delete` 회귀 없음, true 유지. 웹 세션 항목 새로 만들지 대표 결정.
+  - 로컬 웹 개발: `__Host-` 쿠키는 Secure라 `http://localhost`에서만 예외로 저장된다. 웹과 API 모두 `localhost`로(`127.0.0.1`과 섞으면 다른 사이트).
+- **다음 시작점**: Worker PR — `docs/ops/domain.md` 4·5, `docs/architecture/contracts/auth.md` "웹 세션"(또는 server-foundation)에 `ORIGIN_SECRET` 문장 초안.
+
+---
+
 ## 2026-12-05 — #76 계약 정리: 문자 요청 제한 + 첫 덩어리(공개 전 숨기기) (PM, test-designer, backend-dev, db-reviewer, qa-reviewer, planner, designer)
 
 브랜치 `feat/76-otp-request-limits`. main bb67938(#83) 위로 다시 쌓았다(서버·계약 변경 없는 docs 커밋들이라 테스트 영향 없음). PR은 `Refs #76`(이슈는 마지막 덩어리에서 닫는다).
