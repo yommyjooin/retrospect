@@ -51,7 +51,7 @@
 - 오류 수집(D-9): 12/25부터 클라이언트·서버 모두, 도구는 우리 API → GCP Cloud Logging·Error Reporting(대표 12-05).
 - 측정(D-6): 웹 → 우리 API → GCP, 서버 이벤트. 제3자 측정 스크립트 없음(대표 12-05, 초대 링크가 능력 URL이라서).
 - 도메인(D-3): 웹 `retro.dogu.im`, API `api.retro.dogu.im`(대표 12-05).
-- 열려 있는 것: API 도메인 연결 방식(Cloud Run 서울 리전은 도메인 매핑이 없다).
+- API 연결: Cloudflare Worker → Cloud Run 기본 주소(대표 12-05, 서울 리전은 도메인 매핑이 없다). 공개일 전 Workers 유료 월 5달러 승인.
 - 다시 볼 조건
   - API를 웹과 다른 사이트에 두게 되면 웹 세션(W5)을 다시 본다.
   - 오류 수집 도구(D-9)가 제3자 스크립트면 CSP와 XSS 줄이기를 다시 본다.

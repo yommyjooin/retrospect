@@ -248,6 +248,17 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 `/auth/me`가 503이면 서버 로그에서 `phone crypto is not ready (<예외 종류>)`를 찾는다. 로그에는 예외 종류만 있다.
 
+## 11. 도메인과 Cloudflare (대표 결정 12-05)
+
+웹은 `retro.dogu.im`(Cloudflare Pages), API는 `api.retro.dogu.im`(Cloudflare Worker → Cloud Run)이다. Cloud Run 도메인 매핑은 `asia-northeast3`에서 쓸 수 없다. Cloudflare 무료 플랜은 origin rule의 `Host` 헤더 바꾸기를 주지 않는다(Enterprise 전용). 그래서 Worker가 Cloud Run 기본 주소(`*.run.app`)로 요청을 넘긴다.
+
+1. (대표) Cloudflare 계정에 `dogu.im`을 Free 플랜으로 추가한다. 가져온 기존 DNS 레코드(메일 등)를 확인한다. Cloudflare가 준 네임서버 2개를 적어 둔다.
+2. (대표) 후이즈: 로그인 → 도메인 관리 → `dogu.im` → 네임서버 변경 → 1·2차에 Cloudflare 네임서버를 넣고 저장한다. DNSSEC가 켜져 있으면 먼저 끈다. 반영까지 최대 48시간.
+3. Pages 프로젝트에 사용자 지정 도메인 `retro.dogu.im`을 단다.
+4. Worker `retro-api`를 만들고 경로 `api.retro.dogu.im/*`에 단다. Worker는 경로·쿼리·메서드·본문·헤더를 그대로 Cloud Run 기본 주소로 넘기고 응답(`Set-Cookie` 포함)을 그대로 돌려준다. 쿠키 이름이 `__Host-`라 `Domain`이 없고, 브라우저는 `api.retro.dogu.im` 쿠키로 저장한다. 가정: Worker 코드와 `Origin`·`X-Forwarded-For` 처리는 #80에서 backend-dev가 정한다.
+5. Cloud Run 서비스는 기본 주소를 켜 둔다. 기본 주소로 직접 오는 요청을 막을지(공유 비밀 헤더 검사 등)는 #80에서 정한다.
+6. 비용: Worker 무료 플랜은 하루 10만 요청이다. 공개일(12/25) 전에 Workers 유료(월 5달러, 월 1,000만 요청 포함)로 올린다(대표 승인 12-05). 올리는 시점은 부하 테스트(`loadtest.md`) 결과로 정한다.
+
 ## 되돌리기
 
 - 앱: 이전 리비전으로 트래픽을 옮긴다.
@@ -289,6 +300,6 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
-5. CORS: 웹 출처 `https://retro.dogu.im`(대표 12-05). API 주소 `api.retro.dogu.im`. Cloud Run 도메인 매핑은 `asia-northeast3`에서 쓸 수 없어 연결 방식을 따로 정한다(`docs/architecture/web-client-auth.md` 8절 9).
+5. CORS: 웹 출처 `https://retro.dogu.im`(대표 12-05). API 주소 `api.retro.dogu.im`. 연결은 11절(Cloudflare Worker).
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).

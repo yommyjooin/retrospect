@@ -206,7 +206,7 @@
 | 6 | CSRF: 쿠키 인증 + 상태 바꾸는 요청의 `Origin` 허용 목록 검사, `GET`은 상태를 바꾸지 않음, 사용자 정의 헤더(선택) | 계약 auth 공통 | D-1 |
 | 7 | CORS(5-1 표): 웹 출처에 자격 증명 허용, 와일드카드 금지, `Vary: Origin`, `Retry-After` 노출, 사전 요청 캐시 | 계약 변경 여부는 PM | D-1 |
 | 8 | 인증이 필요한 모든 응답에 `Cache-Control: no-store` | 계약 변경 여부는 PM | — |
-| 9 | API를 `api.retro.dogu.im`에 연결한다. 사실(PM 12-05, Cloud Run 문서): Cloud Run 도메인 매핑은 `asia-northeast3`(서울)에서 쓸 수 없다. 선택지: 외부 Application Load Balancer(비용), Firebase Hosting 앞단, Cloudflare 프록시(DNS가 Cloudflare여야 함) | 대표(연결 방식, 비용이면 승인) | D-1 조건 |
+| 9 | API를 `api.retro.dogu.im`에 연결한다. 사실(PM 12-05, Cloud Run 문서): Cloud Run 도메인 매핑은 `asia-northeast3`(서울)에서 쓸 수 없다. 결정(대표 12-05): `dogu.im` DNS를 Cloudflare로 옮기고 Cloudflare Worker가 Cloud Run 기본 주소로 넘긴다(무료 플랜은 `Host` 바꾸기가 없어서). 공개일 전 Workers 유료(월 5달러) 승인. 절차 `docs/ops/deploy.md` 11절 | Worker 코드는 backend-dev(#80) | D-1 조건 |
 | 10 | 연출 봄: 시즌 × 계정 "연출 본 시각" 저장. 기록 엔드포인트(두 번 와도 처음 시각을 지킨다), 공개 후 마당 응답에 그 값. 로그인한 사람만 | #76에 더함, 데이터 모델 추가(db-reviewer) | D-5 |
 | 11 | 행동 이벤트(6-1): 목록 확정, 사람을 묶는 값(계정 id 대신: 묶지 않음·키를 건 가명 id 등), 보관 기간, 저장 곳 | 개인정보 영향이면 대표 승인 | D-6 |
 | 12 | 오류 수집·측정: 서버 자체 오류를 구조화 로그로 남긴다. 클라이언트 오류 보고와 측정(화면 보기·Web Vitals, 6절)을 받는 엔드포인트를 만든다(D-6, D-9 E1: 로그인 없이 받음, 크기·횟수 제한, 서버에서 다시 거름) | 도구 E1 결정(대표 12-05), 비용이면 대표 승인 | D-9 |
