@@ -204,7 +204,9 @@ input,textarea{font-family:inherit}
 .yhead .ibtn{pointer-events:auto;color:#FFFFFF;filter:drop-shadow(0 1px 0 #0C1230) drop-shadow(0 0 3px #0C1230)}
 .yhead .ibtn:focus{outline:none}.yhead .ibtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px;border-radius:12px}
 .yhead .htitle{color:#FFFFFF;text-shadow:2px 2px 0 #141414,0 0 8px #0C1230,0 0 2px #0C1230}
-.yard.full .ycap{top:60px}
+/* 12-06 대표 결정: 시즌 이름은 두 줄까지, 넘으면 둘째 줄 끝 "…". 머리는 늘어난 만큼 하늘을 덮고 장면(트리·눈길·사람)은 그대로, 공개일 칩과 달만 머리 아래로 내려간다 */
+.yhead .htitle.sm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.yard.full .ycap{top:calc(var(--yhead-h,56px) + 4px)}
 .treebtn{position:absolute;padding:0;margin:0;border:0;background:none;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .treebtn:focus{outline:none}.treebtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
 /* 12-05 대표 결정: 자리는 placeBubble(화면 가로 가운데, 트리 몸통 중간), 꼬리는 아래 가운데에서 트리를 가리킨다. 폭 = 화면 폭 − 좌우 20px, 280px까지 */
@@ -548,10 +550,10 @@ function lookWords(L){var top=TOPS[L.t],w=HAIRC[L.hc][1]+" "+HAIRS[L.hs]+" 머�
 
 /* ===== 장면 (proto-yard 그대로: sceneGeom, 캔버스, 하늘 띠, 눈, 칩, 트리 버튼, 반짝) ===== */
 var TOPH=56,ASKH=84,TABH=84;
-function sceneGeom(BW,H){var S=4;
+function sceneGeom(BW,H,HD){var S=4;HD=Math.max(TOPH,HD||0);
  [7,6,5].some(function(s){if(62*s<=BW&&88*s+TOPH+ASKH<=H){S=s;return true;}return false;});
  var CROP=Math.round(BW/2-65*S),T=Math.max(TOPH-8*S,Math.min(Math.round(H*.45-47*S),H-ASKH-96*S)),U1=(BW-CROP)/S;
- var g={S:S,CROP:CROP,T:T,BW:BW,H:H,VU:BW/S,MOON:[Math.min(104,Math.floor(U1)-7),Math.max(11,Math.ceil((TOPH+4-T)/S)+5)]};
+ var g={S:S,CROP:CROP,T:T,BW:BW,H:H,VU:BW/S,MOON:[Math.min(104,Math.floor(U1)-7),Math.max(11,Math.ceil((HD+4-T)/S)+5)],TOP:HD};
  g.X=function(u){return CROP+u*S;};g.Y=function(v){return T+v*S;};return g;}
 function placeCanvas(k,g){k.width=130;k.height=96;k.style.left=g.CROP+"px";k.style.top=g.T+"px";k.style.width=130*g.S+"px";k.style.height=96*g.S+"px";}
 function mkCanvas(box,g){var cv=document.createElement("canvas");cv.setAttribute("aria-hidden","true");placeCanvas(cv,g);box.appendChild(cv);return cv;}
@@ -712,6 +714,7 @@ var CODE_OK="7K3MQ9TD";
 /* ================= 한 폰 = 한 앱. 위 큰 폰과 아래 정지 화면이 같은 코드로 돈다 ================= */
 var APPN=0;
 function App(phone,cfg){
+ var TTL=cfg.title||TITLE;/* 시즌 이름(긴 이름 확인용 cfg.title) */
  var U="f"+(++APPN)+"-";
  var host=phone.querySelector(".screens"),base=host.querySelector(".base"),toastEl=phone.querySelector(".ptoast");
  var BOARD=!!cfg.board,RM=BOARD||REDUCED;
@@ -780,7 +783,7 @@ function App(phone,cfg){
  function crowdSet(){return S.hung?OTHERS.concat([S.nick]):OTHERS.slice();}
  function figPal(n){return (S.nick&&n===S.nick&&S.look)?figPalOf(S.look):pal(n);}
  function renderYard(){var tabs=S.loggedIn,sil=!S.hung,hid=U+"yhint";
-  var h='<div class="ymain full"><div class="yhead'+(tabs?'':' nob')+'">'+(tabs?'<button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button>':'')+'<h1 class="htitle sm">'+TITLE+'</h1></div>'
+  var h='<div class="ymain full"><div class="yhead'+(tabs?'':' nob')+'">'+(tabs?'<button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button>':'')+'<h1 class="htitle sm">'+esc(TTL)+'</h1></div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
    +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 남기고 나면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
   if(tabs)h+='<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
@@ -793,7 +796,7 @@ function App(phone,cfg){
  /* 공개 전 눈길 (proto Y0.draw). sil = 가린 사람(12-05 Q0-7: 로그인 전·아직 안 남긴 사람에게 닉네임 없음, 12-05 A안 뒷모습).
     가린 사람도 누를 수 있고, 누르면 "남기고 나면 누구인지 보여요" 말풍선(12-05) */
  function drawWait(box,set,sil,onTree,extra,hid){
-  box.innerHTML="";var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
+  box.innerHTML="";var hd=box.parentNode&&box.parentNode.querySelector(".yhead"),HD=Math.max(TOPH,hd?hd.offsetHeight:0);box.style.setProperty("--yhead-h",HD+"px");var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra,HD),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
   var list=fitRows(waitCrowd(set),g.VU);
   var cv=mkCanvas(box,g);paint(cv,0,false,0,0,null,g.MOON);
   var ctx=cv.getContext("2d");list.forEach(function(p){var si=set.indexOf(p.n);figDraw(ctx,sil?FIG_BACK:FIG,Math.round(p.x),p.y,sil?ANON[si]:figPal(p.n),"#1B1530");});
@@ -816,7 +819,7 @@ function App(phone,cfg){
    var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
    tag.innerHTML=anon?"남기고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
-   tag.style.left=tl+"px";tag.style.top=Math.max(TOPH,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
+   tag.style.left=tl+"px";tag.style.top=Math.max(g.TOP,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
   function flash(nm){var t=pos[nm];if(!t)return;var tw=t.r-t.l,th=t.b-t.t;sparks.forEach(function(x){x.remove();});sparks=[];
    var gl=document.createElement("span");gl.className="wglow"+(BOARD?" hold":"");gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(tw-4)+"px";gl.style.height=(th-4)+"px";box.appendChild(gl);sparks.push(gl);
@@ -837,7 +840,7 @@ function App(phone,cfg){
     가리지 않을 것: 별(12–20칸)·머리글·공개일 칩(마당 위 ~96px) 위로는 22칸, 사람(70칸 아래) 쪽으로는 꼬리 끝이 68칸 위.
     작은 화면에서 둘이 부딪히면 위(별)를 지킨다. 초대 말풍선(2-1·2-3)과 첫 진입 안내(2-2)가 같은 자리 */
  function placeBubble(b){if(!YARD)return;var g=YARD.g,w=b.offsetWidth,h=b.offsetHeight,
-   lo=Math.max(g.Y(22),TOPH+40),hi=g.Y(68)-8-h,t=Math.min(Math.max(g.Y(46)-h/2,lo),hi);
+   lo=Math.max(g.Y(22),g.TOP+40),hi=g.Y(68)-8-h,t=Math.min(Math.max(g.Y(46)-h/2,lo),hi);
   b.style.left=Math.round((g.BW-w)/2)+"px";b.style.top=Math.round(Math.max(t,lo))+"px";}
  function hideIntro(){if(INTRO_T===null)return;clearTimeout(INTRO_T);INTRO_T=null;var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");
   if(b&&b.classList.contains("on")){b.classList.remove("on");setTimeout(function(){if(!b.classList.contains("on"))b.textContent="";},300);}
