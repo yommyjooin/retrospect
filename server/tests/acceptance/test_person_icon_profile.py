@@ -200,15 +200,21 @@ def test_an_icon_that_is_not_nine_json_integers_in_range_is_400_invalid_icon(
     assert stored_profile(migrated, p.user_id) == expected_row(None, None)
 
 
-def _part_value(n: int) -> st.SearchStrategy[object]:
-    in_or_next = st.integers(min_value=-1, max_value=n)  # 범위 양 끝과 바로 밖
-    junk = st.sampled_from([True, False, 0.0, 1.0, "0", None, [0], 2**31])
-    return st.one_of(in_or_next, in_or_next, in_or_next, junk)
+JUNK = st.sampled_from([True, False, 0.0, 1.0, "0", "1", None, [0], {"v": 0}, 2**31, -(2**31)])
 
 
 @st.composite
 def icon_like(draw: st.DrawFn) -> dict[str, object]:
-    out: dict[str, object] = {k: draw(_part_value(n)) for k, n in ICON_PARTS}
+    """맞는 아이콘에서 0~2개 값을 범위 끝·바로 밖·정수 아닌 값으로 바꾼다.
+    가끔 키를 빼거나 더한다.
+
+    한 번에 한 규칙만 어긋난 값이 자주 나와야 규칙 하나를 빠뜨린 구현이 드러난다.
+    """
+    out: dict[str, object] = {k: draw(st.integers(0, n - 1)) for k, n in ICON_PARTS}
+    for _ in range(draw(st.integers(0, 2))):
+        key = draw(st.sampled_from(ICON_KEYS))
+        n = dict(ICON_PARTS)[key]
+        out[key] = draw(st.one_of(st.sampled_from([-1, 0, n - 1, n]), JUNK))
     if draw(st.integers(0, 9)) == 0:
         del out[draw(st.sampled_from(ICON_KEYS))]
     if draw(st.integers(0, 9)) == 0:
@@ -233,7 +239,7 @@ def test_any_icon_is_judged_valid_exactly_when_every_key_is_an_integer_in_range(
     @example(value={**saved, "accessory": 2})
     @example(value={**saved, "scarf_color": 8})
     @example(value={**saved, "accessory": True})
-    @settings(PROPERTY_SETTINGS, max_examples=150)
+    @settings(PROPERTY_SETTINGS, max_examples=200)
     def check(value: dict[str, object]) -> None:
         r = aapi.post_profile(p.token, {"nickname": "판정", "icon": value})
         if not is_valid_icon(value):
