@@ -6,7 +6,7 @@
 
 ## 2026-12-05 — #76 계약 정리: 문자 요청 제한 + 첫 덩어리(공개 전 숨기기) (PM, test-designer, backend-dev, db-reviewer, qa-reviewer, planner, designer)
 
-브랜치 `feat/76-otp-request-limits`(main d15dc06에서, push 전). main에 #78(c550c5c, 로드맵 18–21)이 더 있어 PR 전에 main 위로 다시 쌓는다.
+브랜치 `feat/76-otp-request-limits`. main bb67938(#83) 위로 다시 쌓았다(서버·계약 변경 없는 docs 커밋들이라 테스트 영향 없음). PR은 `Refs #76`(이슈는 마지막 덩어리에서 닫는다).
 
 - **한 일**
   - 문자 요청 제한: 계약 f75e36d, 문서 숫자 faec1e6, 인수 테스트 08f1227, 구현 66402ae. **QA 통과**(수동 뮤턴트 6개, pytest 3691).
