@@ -4,6 +4,27 @@
 
 ---
 
+## 2026-12-06 — #21 확정안 흐름 02(공개 전 마당과 답 쓰기) + flows.md 명세 v3 (PM, designer, planner, content-writer)
+
+브랜치 둘: `design/21-flow-02`(시안·결정 기록·system.md), `docs/21-flows-v3`(flows.md·용어집·로드맵·AGENTS·vision·이 노트).
+
+- **한 일**:
+  - 흐름 02 확정안 `design/current/flow-02-before.html·md`. 원본(proto-yard, final 2장, choices-1204 판 5) 복사 → 정해진 것만 바꿈, "기존 시안과 다른 점" 표(결정 날짜). 정지 화면 32장. PM이 `check.py` 직접 실행: 흐름 01·02 두 테마 문제 0. 아티팩트 "흐름 02 — 공개 전 마당과 답 쓰기"(claude.ai/artifact/1fUQeiuE4jQJfmZV3HDBof).
+  - 흐름 01 시안·`system.md`: 동사 "남기기" 통일, 마당 머리 시즌 이름 두 줄, 보조 버튼 기준을 12-04 2-A로, 다시 시도 버튼 세기 규칙(5-1).
+  - `docs/design/flows.md` 명세 v3: 12-05·12-06 결정 반영, 부록 결정 대조표(mobile-a4 대표 결정 전부 + 로드맵 18–21 + #76 댓글). 읽기 아티팩트 v3(claude.ai/artifact/A6DbbZmMMvCjShM6W8g5R9)는 12-06 반영 전 판이다.
+  - 용어집: 걸다 → 남기다, 한마디 동작 쓰기, 새 말 넷(함께하지 않은 사람, 뒷모습, 다른 얼굴, 웹 첫 주소 화면), 닉네임 "이름" 예외. AGENTS·vision "답을 적어 남기기". 로드맵: 계정 삭제 화면을 12/25 "반드시"로.
+- **결정**: `docs/design/mobile-a4.md` "12-06 대표 결정" 1–5차(흐름 02 고를 것, 초대 입구 C, 동사 남기기, 계정 삭제 화면 12/25, 다시 시도 자리·세기, 시즌 이름 두 줄, flows v3 ❓ 다수).
+- **남은 일**:
+  - flows.md ❓ 61개(막음 20). 급한 것: Q7-14(함께하지 않은 사람이 공개 후 얼굴 장식을 누르면), Q12-4(삭제 유예 7일 동안 보이는 것, 개인정보 → 대표 승인), Q5-12(보관 질문을 30개에 세나, 추천 B로 바뀜).
+  - C-52: `docs/product/requirements/account-delete.md`(11-18 "바로 삭제, 웹 화면 범위 밖")가 12-05 E·12-06 결정과 다름 → planner가 요구사항을 고친다. `features.json`에 계정 삭제 화면 작업 추가(PM 제안, 대표 확인).
+  - 자리 문구 전부(흐름 02 md "문구" 표: 마감 한 줄, 저장했어요, 다시 남겼어요, 나만 보기 설명, "로그인하면 바로 남아요" 등) → 세션 A(content-writer).
+  - `a4-base.css`에 `.btn.line` 옮기기(system.md 12절 순서). flows.md는 2400줄을 넘어 절별로 나누기 제안.
+  - 흐름 02 md "PM 확인"의 계약에 없는 것(질문 30개·100자, 구역·보탠 사람, 나만 보는 채로 본문 고치기, 보태기 마감 시각) → #76 다음 덩어리.
+- **막힌 것**: 없음.
+- **다음 시작점**: 두 PR 머지(대표 승인) 뒤 claude.ai 프로젝트 문서 `session-prompts.md`의 "흐름 02가 확정된 뒤 연다" 줄: A(문구), 흐름 03, 흐름 04. 흐름 03은 `design/current/proto-yard.html`과 `docs/design/flows.md` 6·7절부터.
+
+---
+
 ## 2026-12-05 — #76 계약 정리: 문자 요청 제한 + 첫 덩어리(공개 전 숨기기) (PM, test-designer, backend-dev, db-reviewer, qa-reviewer, planner, designer)
 
 브랜치 `feat/76-otp-request-limits`. main bb67938(#83) 위로 다시 쌓았다(서버·계약 변경 없는 docs 커밋들이라 테스트 영향 없음). PR은 `Refs #76`(이슈는 마지막 덩어리에서 닫는다).
