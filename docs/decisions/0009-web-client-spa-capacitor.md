@@ -12,7 +12,7 @@
 2. 세션 토큰 보관. `docs/engineering/frontend.md` 2절과 `docs/product/requirements/auth.md` 37행은 "SvelteKit 서버가 httpOnly 쿠키에 둔다, 브라우저 JS가 토큰을 읽지 않는다"고 한다. SPA에는 SvelteKit 서버가 없다. 계약 auth는 토큰을 응답 본문으로 주고 `Authorization: Bearer`로만 받는다. 토큰은 30일 절대 만료다.
 3. 픽셀 장면. 마당·공개일 연출·단체 사진·지난 시즌·아지트 방·닉네임 짓기가 같은 그림 규칙(정수 배율, 자리 계산)을 쓴다. frontend.md 1절에는 이것을 둘 자리가 없다.
 
-설계 전문: `docs/architecture/web-client.md`, `web-client-ui.md`, `web-client-rules.md`.
+설계 전문: `docs/architecture/web-client.md`(문서 목록이 머리에 있다), `web-client-ui.md`, `web-client-scene.md`, `web-client-parts.md`, `web-client-rules.md`.
 
 ## 선택지
 
