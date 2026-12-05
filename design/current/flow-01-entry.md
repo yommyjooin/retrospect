@@ -1,4 +1,4 @@
-> 독자: 대표(확인), PM, frontend-dev(구현), content-writer(문구). 상태: 시안 (대표 확인 대기). 2026-12-05 designer, 이슈 #21. 같은 날 대표 피드백(`docs/design/mobile-a4.md` "12-05 대표 결정 (확정안 흐름 01)")을 반영했다. 그 뒤 12-05 "입력·안내 문구 정책"(`docs/design/system.md` 9절)과 초대 말풍선 자리를 반영했고, 같은 날 대표 결정으로 말풍선을 가운데로 옮겼다.
+> 독자: 대표(확인), PM, frontend-dev(구현), content-writer(문구). 상태: 시안 (대표 확인 대기). 2026-12-05 designer, 이슈 #21. 같은 날 대표 피드백(`docs/design/mobile-a4.md` "12-05 대표 결정 (확정안 흐름 01)")을 반영했다. 그 뒤 12-05 "입력·안내 문구 정책"(`docs/design/system.md` 9절)과 초대 말풍선 자리를 반영했고, 같은 날 대표 결정으로 말풍선을 가운데로 옮겼다. 그 뒤 12-05 글자 규칙(`docs/design/system.md` 1절 확정)을 적용했다(글자만, 모양·배치·색은 그대로).
 
 # 흐름 01 — 처음 들어오기 → 첫 답 걸기 (걸 때 로그인)
 
@@ -95,6 +95,7 @@
 | 화면 | 원본 파일·번호 | 무엇이 바뀌었나 | 근거 |
 |---|---|---|---|
 | 모든 화면 | proto-yard·a4-participant `--f-pixel` | 픽셀 글꼴 Galmuri11 13px → Galmuri14 15px(공개일 칩, "나" 표, 작은 라벨, 남은 시간, 말풍선 말하는 이) | 12-04 선택지 3-C |
+| 모든 화면 (12-05 글자 규칙 적용) | proto-yard·a4-participant·final 원본 글자 값, `type-1205.md` "어긋난 곳" 1–6·8–11·13–19·26–27 | 글자를 역할 토큰(`--t-*`)과 면 글자색(`--tx*`)으로 바꿨다. 흐름 화면 제목(번호·인증번호·링크·닉네임·코드)은 모두 간판체 26(`--t-screen`), 번호·인증번호 화면 머리의 "로그인" 글자는 뺌(본문 제목 하나). 제목 아래 한 줄은 16 보조색. 입력 라벨은 픽셀 → 본문체 700 14. 말풍선 글은 400 16, 말하는 이 줄 "솔방울님의 초대"는 본문체 700 14(닉네임은 픽셀로 쓰지 않음). 시트 제목 18, 버튼 18·작은 버튼·글자 링크 16(700), 입력 글자 18(자간 0), 인증번호 칸 26 폭 고정 숫자, 남은 시간은 본문 보조색 + 숫자 `.num`, 오류 14/1.6 `--err`, 토스트 16/1.6, 탭 700 13. 브랜드 한 줄·공개일 칩·"나" 표만 픽셀 15. 모양·배치·색 결정은 그대로(공개일 칩은 같은 높이가 되게 안쪽 여백만 8/7px). 말풍선 꼬리 변수 이름 `--tx` → `--tail-x`(글자색 토큰과 겹침) | 12-05 대표 "제목 글꼴 A", "글자 규칙 확정" (`docs/design/system.md` 1절) |
 | 모든 화면 | final.md ② / a4-participant `.btn.paper` | 보조 버튼: 테마 바탕 위 흰 테두리·속 비움·그림자 없음 52px(작은 것 48px), 종이·시트 위 먹 테두리·종이색·그림자 없음 | 12-04 선택지 2-A |
 | 모든 화면 | a4-base `--cta` | 강조색: 남색 테마 주황, 초록 테마 노랑. 주 버튼·걸기·"나" 표에만 | 12-04 강조색 |
 | 2-1 마당 | proto-yard 공개 전 마당 | 아래 탭 없음(로그인하면 생김) | 12-04 Q0-3, 12-05 Q0-5(A안의 입구를 채택), 브리핑 |
@@ -191,7 +192,7 @@
 ## 인증번호 시간과 429 (12-05, frontend-dev)
 
 - 유효 시간: 받은 때부터 3:00 → 0:00(`expires_in` 180). 1초마다. 0:00이면 칸 오류 "시간이 지났으니 인증번호를 다시 받아 주세요."와 다시 받기 켜짐.
-- 다시 받기: 받은 때부터 60초(`resend_after` 60) 동안 꺼진 버튼 "다시 받기 0:42", 그 뒤 "인증번호 다시 받기". 꺼진 모양 = `.btn[disabled]`(속 비움, 점선 테두리, 보조 글자색, 그림자 없음). 남은 초는 픽셀 글꼴 `.cd`(숫자 폭 고정, 글자가 흔들리지 않음). 남은 초를 스크린리더 실시간 알림으로 읽지 않는다.
+- 다시 받기: 받은 때부터 60초(`resend_after` 60) 동안 꺼진 버튼 "다시 받기 0:42", 그 뒤 "인증번호 다시 받기". 꺼진 모양 = `.btn[disabled]`(속 비움, 점선 테두리, 보조 글자색, 그림자 없음). 남은 초는 `.cd.num`(본문체 700 + `tabular-nums`, 숫자 폭 고정이라 글자가 흔들리지 않음. 12-05 글자 규칙으로 픽셀에서 바꿈). 남은 초를 스크린리더 실시간 알림으로 읽지 않는다.
 - 시각("오후 5시 41분부터")은 어디에도 쓰지 않는다.
 - 진행 막대는 없다. 카운트다운은 시간 안내라 둔다(브리핑).
 
@@ -300,8 +301,9 @@ content-writer가 정하기 전 문구는 "미정"이다. 화면에 넣은 것�
 
 ## 토큰과 부품 (frontend-dev)
 
-- 색: `--bg`, `--on-bg`, `--on-bg-sub`, `--cta`, `--cta-ink`, `--cta-soft`, `--paper`, `--paper2`, `--ink`, `--sub`, `--meta`, `--hair`, `--link`. 장면 하늘 #0C1230. 오류 칸 바탕 #FFE8E6, 오류 글 #A81B2E(a4-participant 값 그대로. system.md `--danger` #B01E30과 다르다 → 남은 것).
-- 모양: `--r`(12), `--r-sheet`(20), `--shadow`, `--shadow-press`. 글꼴 `--f-body`, `--f-title`, `--f-pixel`(Galmuri14 15px).
+- 색: `--bg`, `--on-bg`, `--on-bg-sub`, `--cta`, `--cta-ink`, `--cta-soft`, `--paper`, `--paper2`, `--ink`, `--sub`, `--meta`, `--hair`, `--link`. 장면 하늘 #0C1230. 오류 칸 바탕 #FFE8E6, 오류 글 `--err` #A81B2E(12-05에 `--danger`를 이 값 하나로 합침, `--danger`는 별칭). 글자색은 면 토큰 `--tx`, `--tx-sub`, `--tx-meta`, `--tx-link`(system.md 1-4).
+- 모양: `--r`(12), `--r-sheet`(20), `--shadow`, `--shadow-press`. 글꼴 `--f-body`, `--f-title`(간판체, 빠진 글자는 Gothic A1 800), `--f-pixel`(Galmuri14 15px).
+- 글자(12-05 확정, system.md 1-3): 화면에서 `font-size`를 따로 적지 않고 역할 토큰을 쓴다. 이 시안에서 쓰는 곳: 흐름 화면 제목 `.h2`·`.htitle.s` = `--t-screen`, 마당 머리 `.htitle.sm` = `--t-scene`, 시트 제목·글쓰기 질문·불러오는 중 한 줄 = `--t-title`, 사람 줄·이름표 이름 = `--t-row`, 제목 아래 한 줄 `.lead`·말풍선 글·글쓰기 아래 줄 = `--t-body`(한 줄은 `--tx-sub`), 토스트 = `--t-body-strong`, 입력 = `--t-input`, 라벨·말하는 이 줄 = `--t-label`, 56px 버튼 = `--t-button`, 48px 버튼·글자 링크·제안 칩 = `--t-button-s`, 오류 = `--t-error`(기다림은 같은 크기 400 `--tx`), 맥락 줄·이름표 보조 = `--t-meta`, 탭·질문 줄 구역 표시 = `--t-meta-strong`, 공개일 칩·"나" 표·브랜드 = `--t-pixel`, 인증번호 칸 = `--t-code`.
 - 부품(시안 클래스): 주 버튼 `.btn.primary`, 보조 `.btn.line`(작은 것 `.sm`), 글자 링크 `.tlink`, 입력칸 `input.field`, 인증번호 `.otpw > input.otpin + .otp > span×6`, 오류 꼬리표 `.errtag`(`role="alert"`, 칸에 `aria-invalid`, `aria-describedby`), 글쓰기 띠 `.banner`, 시트 `.sheet.fit`, 초대 말풍선 `.yintro.inv`, 닉네임 장면 `.scn`, 제안 `.sugs .chip`. `.tbd`(자리 문구 표)는 시안 전용, 구현하지 않는다.
 - 키보드: 번호 `type=tel inputmode=numeric autocomplete=tel enterkeyhint=go`(maxlength 없음), 인증번호 `inputmode=numeric autocomplete=one-time-code pattern=[0-9]* maxlength=6`, 닉네임 `maxlength=20 autocomplete=nickname enterkeyhint=go`, 코드 `autocapitalize=characters autocomplete=off autocorrect=off spellcheck=false`(maxlength 없음). 오류 자리의 기다림 글(짧은 429) `.fhelp`(형식 도움말로 쓰지 않는다). 자리표시자 없음. 마당 안내 말풍선 `.yintro`(자리는 `placeBubble`). 꺼진 버튼 `.btn[disabled]`, 남은 초 `.cd`, 기다림 꼬리표 `.errtag.wait`, 장면 위 탭 `.tabs.ovl`.
 - 저절로 포커스: 글쓰기 입력칸, 번호 칸, 인증번호 칸. 닉네임 칸은 주지 않는다(키보드가 아이콘을 가린다).
@@ -371,6 +373,6 @@ content-writer가 정하기 전 문구는 "미정"이다. 화면에 넣은 것�
 
 - 용어집: "닉네임"의 쓰지 않을 말에 "이름"이 있다. 12-05 결정 문구("이 이름으로 걸기", "이 이름만 보여요")가 이 말을 쓴다. 화면 문구 예외로 적을지 PM이 정한다. 이 시안은 결정 문구는 그대로, 그 밖(제목·라벨·오류)은 "닉네임"으로 썼다.
 - 용어집: "공개 전" 정의의 "개수·닉네임만 보이는 상태"는 12-04 Q2-5(개수 없음)·12-05 Q0-7(걸기 전 닉네임 없음)과 다르다.
-- `a4-base.css`: 3-C에 맞춰 `--f-pixel`을 `"Galmuri14","Galmuri11",monospace`로, 픽셀 글자 13px → 15px. 이 시안은 추가분에서 덮어썼다. base를 고치면 다른 시안도 같이 바뀐다.
+- ~~`a4-base.css`: 3-C에 맞춰 `--f-pixel`을 Galmuri14로, 픽셀 글자 13px → 15px~~ → 12-05 글자 규칙 적용 때 base에 넣었다. 이 시안의 덮어쓰기는 뺐다.
 - `docs/design/references.md`: 위 "참고:"의 일곱 항목(Partiful RSVP, web.dev SMS OTP, DiceBear pixel-art, Pixel Dudes Maker, Baymard 입력 마스크, GOV.UK 전화번호 확인, Sky)을 "흐름 01" 절로 더한다. 이번 브리핑이 두 파일만 허락해서 여기에만 적었다.
-- system.md 7절 "Galmuri14를 14px로" → 15px(choices-1204.md에서 이미 지적).
+- ~~system.md 7절 "Galmuri14를 14px로" → 15px~~ → 12-05에 고쳤다.

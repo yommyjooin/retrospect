@@ -5,36 +5,70 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>흐름 01 — 처음 들어오기 → 첫 답 걸기 (걸 때 로그인) · 눌러 보는 시안</title>
 <style>
-/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다. */
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
 :root{
   --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
   --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
   --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
   --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
-  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9",monospace; --f-title:"Black Han Sans","Gothic A1",sans-serif;
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
   --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
 }
 /* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
 .theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
 .theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
 *{box-sizing:border-box;margin:0;padding:0}
-.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
 .phone.paper{background:var(--paper);color:var(--ink)}
 .status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
 .top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
 .top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
-.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:600 15px/1 var(--f-body)}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
 .top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
-.htitle{font:30px/1.2 var(--f-title);color:var(--on-bg);-webkit-text-stroke:0;text-shadow:2px 2px 0 var(--ink)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
 .body{flex:1;overflow:hidden;padding:0 var(--pad)}
-.label{font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub);letter-spacing:.02em}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
 .card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
 .card .label,.sheet .label,.paper .label{color:var(--meta)}
 .sub{color:var(--on-bg-sub);font-size:14px}
 .card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
 .meta{color:var(--on-bg-sub);font-size:13px}
 .card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
-.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:700 17px/1 var(--f-body);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
 .btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
 .btn.primary{background:var(--cta);color:var(--cta-ink)}
 .btn.paper{background:var(--paper)}
@@ -45,7 +79,7 @@
 .tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
 .tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
 .phone.paper .tabs{background:var(--paper2)}
-.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
 .phone.paper .tabs a{color:var(--meta)}
 .tabs a.on{color:var(--tab-on)}
 .phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
@@ -59,6 +93,8 @@
 .stamp{position:absolute;transform:rotate(-8deg)}
 .kb{height:291px;background:#D1D5DB;flex:none}
 .toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 
 /* ===== proto-yard 추가분에서 이 흐름에 쓰는 것만 그대로 옮김 (a4-base 값은 덮어쓰지 않는다) ===== */
@@ -95,11 +131,11 @@ input,textarea{font-family:inherit}
 .scr.off-b{transform:translateY(100%)}
 .scrim{opacity:0;transition:opacity .2s ease-out}
 .scrim.on{opacity:1}
-.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:700 16px/1.5 var(--f-body);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
+.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
 .ptoast.on{opacity:1;transform:none}
 .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
-.htitle.sm{font-size:22px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
-.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--tab-ink);background:none;border:0;min-height:48px}
+.htitle.sm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);background:none;border:0;min-height:48px}
 .tabs button.on{color:var(--tab-on)}
 .phone.paper .tabs button{color:var(--meta)}
 .phone.paper .tabs button.on{color:var(--ink)}
@@ -109,22 +145,23 @@ input,textarea{font-family:inherit}
 .zmark svg{flex:none}
 .avatar svg{width:36px;height:36px}
 .label{display:block}
-.own{display:inline-block;font:13px/1 var(--f-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid var(--ink);background:var(--cta);color:var(--cta-ink);vertical-align:2px;margin-left:6px}
+.own{display:inline-block;font:var(--t-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid var(--ink);background:var(--cta);color:var(--cta-ink);vertical-align:2px;margin-left:6px}
 .ymain{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
 .yard{position:relative;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);overflow:hidden;flex:1 0 auto;min-height:330px;max-height:600px;background:#0C1230;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .yard canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
 .snowfx{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#FFFFFF 1.4px,transparent 1.8px),radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.5px);background-size:70px 70px,43px 43px;background-position:0 0,20px 10px;animation:snow 9s linear infinite;opacity:.8}
 @keyframes snow{to{background-position:14px 70px,6px 86px}}
-.ycap{position:absolute;left:12px;top:10px;background:#FFFFFF;color:#141414;border:1.5px solid #141414;border-radius:999px;padding:5px 12px 4px;font:13px/1.4 var(--f-pixel);pointer-events:none}
+.ycap{position:absolute;left:12px;top:10px;background:#FFFFFF;color:#141414;border:1.5px solid #141414;border-radius:999px;padding:8px 12px 7px;font:var(--t-pixel);pointer-events:none}
 .dimall{position:absolute;inset:0;background:rgba(6,10,28,.45);pointer-events:none}
-.ntag{position:absolute;min-height:48px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:6px 12px 7px;font:700 18px/1.3 var(--f-body);white-space:nowrap;z-index:4;text-align:left;animation:tagin .18s ease-out}
-.ntag small{display:block;font:400 13px/1.35 var(--f-body);color:var(--meta)}
-.ntag::after{content:"";position:absolute;left:var(--tx,20px);bottom:-8px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.ntag{position:absolute;min-height:48px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:6px 12px 7px;font:var(--t-row);white-space:nowrap;z-index:4;text-align:left;animation:tagin .18s ease-out}
+.ntag small{display:block;font:var(--t-meta);color:var(--meta)}
+/* 꼬리 자리 변수는 --tail-x(글자색 토큰 --tx와 이름이 겹치지 않게, 12-05) */
+.ntag::after{content:"";position:absolute;left:var(--tail-x,20px);bottom:-8px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 @keyframes tagin{from{transform:translateY(6px);opacity:0}}
 .pp{position:absolute;width:48px;height:52px;padding:0;margin:0;background:none;border:0;border-radius:14px;cursor:pointer}
 .pp:focus{outline:none}
 .pp:focus-visible{outline:3px dashed var(--cta);outline-offset:0}
-.pp .me{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font:13px/1 var(--f-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid #141414;background:var(--cta);color:var(--cta-ink);white-space:nowrap}
+.pp .me{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font:var(--t-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid #141414;background:var(--cta);color:var(--cta-ink);white-space:nowrap}
 .yard .spk{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;background:#FFF6C8;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);pointer-events:none;display:none;animation:tw 1.2s ease-in-out infinite}
 .yard .spk.b{animation-delay:-.6s}
 .yard.tw .spk:not(.tsp),.yard.intro .spk.tsp{display:block}
@@ -133,13 +170,13 @@ input,textarea{font-family:inherit}
 .sheet{display:flex;flex-direction:column;overflow:hidden;top:max(56px,calc(100% - 620px));transform:translateY(100%);transition:transform .2s ease-out}
 .sheet.on{transform:none}
 .sh-top{display:flex;align-items:center;gap:10px;min-height:48px;flex:none}
-.sh-top h3{flex:1;font:700 20px/1.3 var(--f-body)}
+.sh-top h3{flex:1;font:var(--t-title)}
 .sheet .ibtn{margin-right:-12px;color:var(--ink)}
-.sheet .lead{flex:none;font-size:14px;color:var(--sub);margin:0 0 4px;line-height:1.5}
+.sheet .lead{flex:none;font:var(--t-body);color:var(--tx-sub);margin:0 0 4px}
 .sh-scroll{flex:1;overflow-y:auto;margin:0 calc(-1*var(--pad));padding:0 var(--pad) 8px;-webkit-overflow-scrolling:touch}
 .qpick{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 2px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:700 16px/1.4 var(--f-body);color:var(--ink)}
 .qpick .t{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
-.prow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:4px 10px 4px 14px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:400 17px/1.3 var(--f-body);color:var(--ink)}
+.prow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:4px 10px 4px 14px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:var(--t-row);color:var(--ink)}
 .sh-scroll .prow{padding:4px}
 .prow .avatar{width:44px;height:44px}
 .prow .nm{flex:1}
@@ -147,18 +184,18 @@ input,textarea{font-family:inherit}
 .prow.mine{border-bottom:2px solid #B9B3A4}
 .edbar{flex:none;height:60px;display:flex;align-items:center;gap:4px;padding:0 14px 0 8px;border-bottom:2px solid var(--ink)}
 .edbar .ibtn{color:var(--ink)}
-.edbar .mid{flex:1;text-align:center;font-size:13px;color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edbar .mid{flex:1;text-align:center;font:var(--t-meta);color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hang{height:48px;width:auto;padding:0 22px;font-size:16px;border-radius:24px;flex:none}
 .qline{flex:none;display:flex;align-items:flex-start;gap:10px;padding:14px var(--pad);background:var(--paper2);border-bottom:1px solid var(--hair)}
-.qline .zmark{flex:none;gap:4px;font-size:13px;margin-top:3px}
-.qline .qt{flex:1;font:700 17px/1.45 var(--f-body);color:var(--ink)}
+.qline .zmark{flex:none;gap:4px;font:var(--t-meta-strong);margin-top:4px}
+.qline .qt{flex:1;font:var(--t-title);color:var(--ink)}
 .edtext{flex:1;width:100%;min-height:0;border:0;resize:none;padding:14px var(--pad) 0;font:18px/32px var(--f-body);color:var(--ink);background-color:var(--paper);background-image:linear-gradient(transparent 31px,#E8E2D2 31px);background-size:100% 32px;background-position:0 14px;background-attachment:local}
 .edtext::placeholder{color:var(--meta)}
 .edtext:focus{outline:none}
 .edtext:focus-visible{box-shadow:inset 0 0 0 3px var(--cta)}
 .toolbar.bottom{height:72px;padding-bottom:20px}
 .toolbar .avatar{width:36px;height:36px}.toolbar .avatar svg{width:28px;height:28px}
-.toolbar .w{font-size:14px;color:var(--sub)}
+.toolbar .w{font:var(--t-body);color:var(--sub)}
 .wglow{position:absolute;width:40px;height:56px;border-radius:12px;pointer-events:none;box-shadow:0 0 0 3px rgba(255,241,168,.9),0 0 22px 6px rgba(255,225,130,.5);animation:wg 1.5s ease-out forwards}
 @keyframes wg{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:none}}
 .ymain.full{position:relative;flex:1;min-height:0;overflow:hidden;display:block}
@@ -171,7 +208,7 @@ input,textarea{font-family:inherit}
 .treebtn{position:absolute;padding:0;margin:0;border:0;background:none;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .treebtn:focus{outline:none}.treebtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
 /* 12-05 대표 결정: 자리는 placeBubble(화면 가로 가운데, 트리 몸통 중간), 꼬리는 아래 가운데에서 트리를 가리킨다. 폭 = 화면 폭 − 좌우 20px, 280px까지 */
-.yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:700 17px/1.4 var(--f-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
+.yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:var(--t-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
 .yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
 .sheet.sizable{padding-top:25px;transition:transform .2s ease-out,top .25s ease-out}
@@ -196,53 +233,57 @@ input,textarea{font-family:inherit}
 .sheet.fit{top:auto;max-height:calc(100% - 56px)}
 
 /* ===== a4-participant · final에서 옮긴 조각 (로그인 #4·#5, 불러오는 중·링크 오류 #1, final 1-1·1-2·3-3) ===== */
-.kick{display:block;font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub);margin-bottom:2px}
+/* 12-05 글자 규칙: 브랜드 한 줄은 픽셀 글자(--t-pixel) */
+.kick{display:block;font:var(--t-pixel);color:var(--on-bg-sub);margin-bottom:6px}
 .brand::after{content:var(--brand-name)}
-.lead{font-size:16px;line-height:1.6}
+/* 제목 아래 한 줄(믿음·가치·상황 문구) = 본문 16 보조색 하나 (12-05 확정) */
+.lead,.hd .sub{font:var(--t-body);color:var(--tx-sub)}
 .lead b{font-weight:700}
-.h2{font:700 24px/1.4 var(--f-body);letter-spacing:-.3px}
+/* 흐름 화면 제목 = 화면 제목(간판체 26, 12-05 확정 A). 테마 바탕 위에만 먹 그림자 */
+.h2{font:var(--t-screen);letter-spacing:0;color:var(--tx);text-shadow:var(--title-shadow)}
 .hd{flex:none;padding:2px var(--pad) 8px}
-.htitle.s{font-size:26px}
+.htitle.s{font:var(--t-screen)}
 .center{display:flex;flex-direction:column;align-items:center;text-align:center}
 .top .ttl{text-align:left}
-.flab{display:block;font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub);margin:20px 0 8px}
-.field{height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);display:flex;align-items:center;padding:0 16px;font-size:20px;letter-spacing:.5px;box-shadow:0 0 0 3px var(--cta)}
+.flab{display:block;font:var(--t-label);color:var(--tx);margin:20px 0 8px}
+.field{height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);display:flex;align-items:center;padding:0 16px;font:var(--t-input);letter-spacing:0;box-shadow:0 0 0 3px var(--cta)}
 .otp{display:flex;gap:8px;margin-top:20px}
-.otp span{width:50px;height:60px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:700 24px/1 var(--f-body);box-shadow:0 3px 0 var(--ink)}
+.otp span{width:50px;height:60px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:var(--t-code);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
 .otp span.cur{box-shadow:0 0 0 3px var(--cta)}
 .otp.err span{background:#FFE8E6}
-.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:#A81B2E;border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font-size:15px;line-height:1.5;font-weight:700}
-.errtag svg{flex:none;margin-top:4px}
-.timer{font:700 15px/1 var(--f-pixel);color:var(--on-bg)}
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:var(--err);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:var(--t-error)}
+.errtag svg{flex:none;margin-top:5px}
+/* 남은 시간: 앞말은 본문 보조색, 바뀌는 숫자는 .num(700, 폭 고정) */
+.otprow .meta{font:var(--t-body);color:var(--tx-sub)}
+.timer{color:var(--tx)}
 .linkrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
-.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--on-bg);font-size:15px;text-decoration:underline;text-underline-offset:3px;background:none;border:0;font-family:var(--f-body);cursor:pointer;flex:none}
-.sheet h2{font:700 20px/1.4 var(--f-body)}
+.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--on-bg);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer;flex:none}
+.sheet h2{font:var(--t-title)}
 .sheet .sx{display:flex;justify-content:space-between;align-items:center}
 .sheet .btn{margin-top:16px}
 .sheet .btn+.btn{margin-top:10px}
 .btn svg{image-rendering:pixelated}
 .cta .btn+.btn{margin-top:10px}
-.bubble-who,.yintro .who{display:block;font:13px/1.4 var(--f-pixel);color:var(--meta);margin-bottom:2px}
-.banner{flex:none;display:flex;gap:10px;align-items:flex-start;padding:12px var(--pad);background:#FFE8E6;border-bottom:2px solid var(--ink);font-size:15px;line-height:1.5;color:var(--ink)}
-.banner b{color:#A81B2E}
-.banner svg{flex:none;margin-top:4px}
+/* 말하는 이 줄: 닉네임이 들어가므로 픽셀이 아니라 본문체 라벨(700 14). 말풍선 글은 보통 굵기, 이 줄만 굵게 (12-05 확정) */
+.bubble-who,.yintro .who{display:block;font:var(--t-label);color:var(--meta);margin-bottom:2px}
+.banner{flex:none;display:flex;gap:10px;align-items:flex-start;padding:12px var(--pad);background:#FFE8E6;border-bottom:2px solid var(--ink);font:var(--t-body);color:var(--ink)}
+.banner b{font-weight:700;color:var(--err)}
+.banner svg{flex:none;margin-top:5px}
 /* final.md ② 보조 버튼 = 12-04 선택지 2-A: 흰 테두리, 속 비움, 그림자 없음. 종이·시트 위에서는 먹 테두리 + 종이색 */
 .btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none;height:52px}
 .paper .btn.line,.sheet .btn.line,.card .btn.line{background:var(--paper);border-color:var(--ink);color:var(--ink)}
-.btn.line.sm{height:48px;width:auto;padding:0 16px;font-size:15px}
+.btn.line.sm{height:48px;width:auto;padding:0 16px;font:var(--t-button-s)}
 .btn.line:active{transform:translateY(2px);box-shadow:none}
 .loadscr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
-.loadscr p{font:700 22px/1.4 var(--f-body)}
+.loadscr p{font:var(--t-title)}
 
 /* ===== flow-01 추가분 (이번에 정해진 것만) ===== */
-/* 12-04 선택지 3-C: 픽셀 글꼴은 Galmuri14를 15px(제 크기)로. a4-base의 --f-pixel·13px는 base를 고칠 때 함께 바뀐다(PM) */
-.phone{--f-pixel:"Galmuri14","Galmuri11",monospace}
-.phone .ycap,.phone .own,.phone .pp .me,.phone .kick,.phone .flab,.phone .timer,.phone .label,.phone .yintro .who{font-size:15px}
+/* 12-04 선택지 3-C: 픽셀 글꼴은 Galmuri14 15px. 12-05부터 a4-base의 --f-pixel·--t-pixel이 같은 값이라 여기서 덮지 않는다 */
 .phone .pp .me{top:-16px}
 /* 로그인 전(Q0-5 A): 마당 머리에 ← 없음, 제목은 왼쪽 20px에서 */
 .yhead.nob{padding-left:18px}
 /* 시즌 주인의 초대 말풍선(12-04 Q1-2): 첫 진입 안내 자리, 누를 때까지 */
-.yintro.inv{font:400 16px/1.55 var(--f-body);text-align:left;padding:12px 16px}
+.yintro.inv{text-align:left;padding:12px 16px}
 /* 입력칸: 원본 .field(종이·먹 테두리·20px)를 진짜 입력칸으로. 강조 고리는 포커스일 때만 */
 input.field{width:100%;font-family:var(--f-body);box-shadow:none;outline:none}
 input.field:focus{box-shadow:0 0 0 3px var(--cta)}
@@ -255,8 +296,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .lgt svg{flex:none;image-rendering:pixelated}
 /* 시트 손잡이(z-index 1)가 위에 올라온 글쓰기·로그인 화면을 뚫고 보이지 않게 시트마다 쌓임 맥락을 둔다 */
 .sheet{z-index:0}
-.tbd{display:inline-block;align-self:flex-start;margin-top:12px;padding:2px 8px;border:1.5px dashed var(--meta);border-radius:6px;font:700 13px/1.5 var(--f-body);color:var(--meta)}
-.sheet.lgs .lead{font-size:16px;color:var(--ink);margin-top:6px}
+.tbd{display:inline-block;align-self:flex-start;margin-top:12px;padding:2px 8px;border:1.5px dashed var(--meta);border-radius:6px;font:var(--t-meta-strong);color:var(--meta)}
+.sheet.lgs .lead{margin-top:6px}
 /* 닉네임 짓기: final 1-2의 장면(픽셀 마당 3배) + 큰 사람 아이콘 + "다른 얼굴"(2-A 작은 보조) */
 .scn{position:relative;flex:none;height:236px;overflow:hidden;background:#0C1230;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);-webkit-user-select:none;user-select:none}
 .scn canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
@@ -267,11 +308,11 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .nickbody{flex:1;overflow-y:auto;padding:0 var(--pad) 8px}
 .nickbody .flab{margin-top:14px}
 .sugs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.sugs .chip{font:700 15px/1.2 var(--f-body);cursor:pointer}
+.sugs .chip{font:var(--t-button-s);cursor:pointer}
 /* 그 밖 */
 .pnote{padding:12px 0}
 .ptoast.act{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:4px 8px 4px 16px}
-.ptoast .tlink{color:var(--link);font-weight:700;font-size:16px}
+.ptoast .tlink{color:var(--link)}
 .wglow.hold{animation:none;opacity:1}
 .ehd{padding-top:40px}
 
@@ -279,11 +320,12 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 /* 아래 탭은 마당 위에 덮는다: 탭이 생겨도 장면은 그대로, 탭 높이만큼 아래 바닥이 덮인다 */
 .tabs.ovl{position:absolute;left:0;right:0;bottom:0;z-index:8}
 /* 오류 자리의 기다림 글(짧은 429). 12-05 정책으로 칸 아래 형식 도움말은 없다 */
-.fhelp{margin-top:8px;font-size:14px;line-height:1.5;color:var(--on-bg-sub)}
-/* 꺼진 버튼: 속 비움 + 점선 테두리 + 보조 글자색. 남은 초는 픽셀 글꼴(숫자 폭 고정) */
+/* 기다림은 오류 크기(14/1.6) 보통 굵기 + 본색(12-05 글자 규칙) */
+.fhelp{margin-top:8px;font:400 var(--fs-2)/var(--lh-body) var(--f-body);color:var(--tx)}
+/* 꺼진 버튼: 속 비움 + 점선 테두리 + 보조 글자색. 남은 초는 본문체 .num(숫자 폭 고정, 12-05) */
 .btn[disabled]{background:none;border:2px dashed var(--on-bg-sub);color:var(--on-bg-sub);box-shadow:none;transform:none;cursor:default}
 .paper .btn[disabled],.sheet .btn[disabled]{border-color:var(--meta);color:var(--meta)}
-.cd{font:15px/1 var(--f-pixel);font-variant-numeric:tabular-nums}
+.cd{font-variant-numeric:tabular-nums}
 .otprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
 .otprow .btn{flex:none;margin:0}
 /* 긴 제한(1시간·하루·잠금): 오류가 아니라 기다림. 빨간 글 대신 먹 글 + 모래시계 */
@@ -291,7 +333,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .errtag.wait b{font-weight:700}
 /* 링크 화면 둘(연결 끊김 / 링크가 잘못됨) */
 .bad .h2{margin-top:4px}
-.cta .hint{font-size:14px;line-height:1.5;color:var(--on-bg-sub);text-align:center;margin-top:12px}
+.cta .hint{font:var(--t-body);color:var(--tx-sub);text-align:center;margin-top:12px}
 /* 화면 목록 전용: 탭 없음/탭 있음 비교용 발끝 선 */
 .guide{position:absolute;left:0;right:0;height:0;border-top:2px dashed #FF8A1F;z-index:9;pointer-events:none}
 .guide span{position:absolute;left:8px;top:6px;font:700 13px/1.4 var(--f-body);background:#141414;color:#FFFFFF;padding:1px 6px;border-radius:4px}
@@ -764,7 +806,7 @@ function App(phone,cfg){
    var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
    tag.innerHTML=anon?"걸고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
-   tag.style.left=tl+"px";tag.style.top=Math.max(TOPH,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tx",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
+   tag.style.left=tl+"px";tag.style.top=Math.max(TOPH,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
   function flash(nm){var t=pos[nm];if(!t)return;var tw=t.r-t.l,th=t.b-t.t;sparks.forEach(function(x){x.remove();});sparks=[];
    var gl=document.createElement("span");gl.className="wglow"+(BOARD?" hold":"");gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(tw-4)+"px";gl.style.height=(th-4)+"px";box.appendChild(gl);sparks.push(gl);
@@ -857,7 +899,8 @@ function App(phone,cfg){
    +'<p class="lead">'+(hang?'쓴 글은 그대로 있고, 로그인하면 바로 걸려요.':'시즌은 로그인한 사람만 만들 수 있어요.')+'</p>'
    +'<button class="btn primary" type="button" data-act="login-phone">'+spr("phonepx",2)+'휴대폰 번호로 로그인</button>'
    +'<button class="btn line" type="button" data-act="login-kakao">'+spr("kakao",2)+'카카오로 로그인</button>',"로그인","fit lgs");}
- function loginTop(){return '<div class="top"><button class="ibtn" type="button" data-act="close" aria-label="뒤로">'+ico("back",24)+'</button><span class="ttl">로그인</span></div>';}
+ /* 흐름 화면은 머리 제목을 비운다(system.md 4절, 12-05 글자 규칙). 본문 첫 줄(.h2)이 하나뿐인 제목 */
+ function loginTop(){return '<div class="top"><button class="ibtn" type="button" data-act="close" aria-label="뒤로">'+ico("back",24)+'</button></div>';}
  /* 12-05 정책: 자리표시자 없음, 형식 도움말 없음. 형식은 칸이 맞춘다("-" 저절로, 대문자로, 숫자 키패드). 칸 바로 아래는 오류 자리 */
  var PHT=null;
  function fieldHTML(id,key,attrs,desc){
@@ -891,7 +934,7 @@ function App(phone,cfg){
  /* 번호 화면의 "인증번호 받기": 짧은 429(같은 번호 60초 안)는 버튼을 끄고 남은 초를 센다. 번호를 고치면 바로 켜진다 */
  function tickPhone(){clearTimeout(PHT);var L=topLayer();if(!L)return;var scr=L.els[0],btn=scr.querySelector('[data-act="send-otp"]'),f=scr.querySelector('[data-in="phone"]');if(!btn||!f)return;
   var d=phoneDigits(f.value),left=S.gap&&S.gap.d===d?Math.ceil((S.gap.until-now())/1000):0;
-  if(left>0){btn.disabled=true;btn.innerHTML='인증번호 받기 <span class="cd">'+mmss(left)+'</span>';if(!BOARD)PHT=setTimeout(tickPhone,1000);}
+  if(left>0){btn.disabled=true;btn.innerHTML='인증번호 받기 <span class="cd num">'+mmss(left)+'</span>';if(!BOARD)PHT=setTimeout(tickPhone,1000);}
   else{btn.innerHTML='인증번호 받기';btn.disabled=S.blocked===d;if(S.gap&&S.gap.d===d){S.gap=null;var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML="";}}}
  function phoneInput(f){reformat(f,fmtPhone,/\d/);var scr=f.closest(".scr"),d=phoneDigits(f.value);
   if(S.blocked===d)setWait(scr,LIMIT[S.sms],f);else if(S.gap&&S.gap.d===d){}else setErr(scr,".errslot","",f);tickPhone();}
@@ -907,7 +950,7 @@ function App(phone,cfg){
    +'<div class="otpw"><input class="otpin" data-in="otp" data-autofocus type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" enterkeyhint="done" aria-label="인증번호 6자리" aria-describedby="'+U+'oerr '+U+'otm">'
    +'<div class="otp" aria-hidden="true">'+[0,1,2,3,4,5].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'</div></div>'
    +'<div class="errslot" id="'+U+'oerr"></div>'
-   +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>'
+   +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer num">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>'
    +'<div class="cta"><button class="btn primary" type="button" data-act="otp-ok">확인</button></div>',{from:"r",data:{otp:true}});
   S.otpState=null;tickOtp();}
  /* 유효 시간 3:00 → 0:00, "다시 받기"는 꺼진 채 남은 초를 세다가 켜진다. 0:00이면 오류 + 다시 받기 켜짐(12-05) */
@@ -916,7 +959,7 @@ function App(phone,cfg){
    el=scr.querySelector(".timer"),rb=scr.querySelector('[data-act="resend"]');
   if(el)el.textContent=mmss(left);
   if(S.otpState==="limit"||S.otpState==="lock"){rb.disabled=true;rb.innerHTML="인증번호 다시 받기";return;}
-  if(rl>0){rb.disabled=true;rb.innerHTML='다시 받기 <span class="cd">'+mmss(rl)+'</span>';}
+  if(rl>0){rb.disabled=true;rb.innerHTML='다시 받기 <span class="cd num">'+mmss(rl)+'</span>';}
   else{rb.disabled=false;rb.innerHTML="인증번호 다시 받기";}
   if(left===0){if(S.otpState!=="expired"){S.otpState="expired";setErr(scr,".errslot","시간이 지났으니 인증번호를 다시 받아 주세요.",scr.querySelector('[data-in="otp"]'));}return;}
   if(!BOARD)OTP_T=setTimeout(tickOtp,1000);}
