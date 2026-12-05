@@ -34,7 +34,7 @@
 | 번호당 연속 실패 | 10번이면 1시간 잠금. 새 인증번호를 받아도 숫자는 이어진다 | NIST 3.2.2: 연속 실패 제한 필수(상한 100). 새 비밀값 발급이 횟수를 초기화하지 않는다 |
 | 다시 받기 | 60초 간격, 번호당 1시간 5번·24시간 10번 | 문자 비용과 문자 폭탄(SMS pumping) 방지 |
 | 세션 | 로그인 후 30일 절대 만료, 비활동 만료 없음 | NIST AAL1: 재인증 주기 30일 이하 권장, 비활동 만료는 선택 |
-| 세션 전달 | `Authorization: Bearer` 토큰 | 아키텍처 원칙: 쿠키에만 의존하지 않는다(앱 웹뷰 대비). 웹은 SvelteKit 서버가 토큰을 자기 httpOnly 쿠키에 둔다 |
+| 세션 전달 | 웹: API가 주는 HttpOnly·Secure·SameSite 쿠키. 스토어 앱(Capacitor): `Authorization: Bearer` 토큰. 서버는 둘 다 받는다 | 결정 2026-12-05(대표, #35). 웹은 서버 기능 없는 SPA다. 브라우저 JS는 토큰을 읽지 않는다. 앱은 토큰을 Keychain/Keystore에 둔다. 웹과 API는 같은 사이트 도메인이어야 한다(도메인 미정). `docs/architecture/web-client-auth.md`, ADR `docs/decisions/0009-web-client-spa-capacitor.md` |
 
 ## 범위 밖
 

@@ -1,0 +1,188 @@
+> 독자: 에이전트와 사람. 상태: 초안.
+
+# 웹 클라이언트 구조 — 부품: 시트, 쓰던 글, 입력 마스크, 남은 시간
+
+- 이슈 #35, 2026-12-05 frontend-dev. 문서 목록은 [`web-client.md`](web-client.md) 머리에 있다.
+- 표기는 `web-client.md`와 같다: "결정" / "추천" / "가정" / "예정".
+- 각 절은 같은 순서로 쓴다: 폴더와 이름 → 데이터 모양 → 동작 → 테스트.
+
+## 1. 시트: 두 높이와 끌기
+
+### 1-1. 폴더와 이름
+
+- `lib/ui/sheet/Sheet.svelte`: 시트 틀(손잡이, 머리, 가림막, 포커스, `inert`). 기능을 모른다.
+- `lib/ui/sheet/settle.ts`: 놓았을 때 어디로 갈지 고르는 순수 함수.
+- 적용: 공개 전 질문 시트, 공개 후 읽기 시트, 지난 시즌 읽기 시트(`sizable`). 단체 사진 시트 등은 한 높이다(proto-yard.md "질문 시트 두 높이").
+
+### 1-2. 데이터 모양
+
+```ts
+type SheetSize = 'base' | 'full';
+type SheetState = { id: string; size: SheetSize };       // shallow routing의 page.state.sheet
+type SettleInput = { start: SheetSize; topPx: number; baseTopPx: number;
+                     hostHeightPx: number; velocityPxPerMs: number; movedPx: number };
+type SettleResult = SheetSize | 'closed' | 'tap';
+```
+
+### 1-3. 동작 (결정: 12-04 기준 선택지, 값은 proto-yard.md)
+
+| 항목 | 규칙 |
+|---|---|
+| 기본 높이 | 공개 전 위끝 `max(56px, 100% − 620px)`, 공개 후 위끝 `15%` |
+| 전체 화면 | 위끝 0(상태 표시줄·안전 영역 바로 아래). 위 모서리는 20px 그대로 |
+| 손잡이 | 버튼, 누르는 영역 96×48px, `touch-action: none`. 이름 "크게 보기" / "원래 크기로" |
+| 누르기(Enter·Space 포함) | 기본 ↔ 전체 화면 |
+| 끌기 | pointer 이벤트 + `setPointerCapture`. 위끝이 손가락을 따른다(0 위로 넘지 않음). 기본보다 아래로 끌면 가림막이 그만큼 옅어진다 |
+| 놓기 | 6px 안 움직임 = 누름. 0.5px/ms 넘게 튕기면 한 단계(아래로: 전체 → 기본, 기본 → 닫힘 / 위로: 전체). 90ms 멈췄다 놓으면 튕김이 아니다. 천천히 놓으면 기본 위끝 아래로 (시트가 놓이는 곳 높이 − 기본 위끝)의 25% 넘게 내려갔을 때 닫힘, 아니면 가까운 높이(기본 위끝의 절반보다 위면 전체 화면) |
+| 목록 스크롤과 끌기 | 첫 버전은 손잡이로만 끈다. 목록을 밀어 시트를 키우지 않는다(proto-yard.md [디자이너], 과제 6 결과로 다시 본다). 넣게 되면: 목록 `scrollTop`이 0이고 아래로 끌 때만 시트가 받는다 |
+| 키보드 | 시트 최대 높이 = 보이는 높이 − 56px. 시트 아래 끝은 `var(--kb)` 위(`web-client-ui.md` 2-2) |
+| 뒤로 가기 | 시트를 열 때 `pushState`로 기록 하나. 높이 바꾸기는 `replaceState`(기록을 늘리지 않음). 그래서 뒤로 한 번이면 닫힌다. Esc·가림막·닫기도 `history.back()`으로 닫는다 |
+| 시트를 연 채 새로고침 | 기록 항목은 남지만 `page.state`는 사라진다(SvelteKit shallow routing). 그래서 시트는 닫힌 채 열리고, 뒤로 가기 한 번이 아무 일 없이 지나간다. 처리(결정 아님, 추천): 12/25는 뒤로 가기 한 번이 헛도는 것을 받아들인다. 시트 열림을 주소나 우리 키로 남기지 않는다(SvelteKit 내부 `history.state` 키에 기대지 않기 위해서다). `replaceState`로 덮어도 기록 항목 수는 줄지 않으므로 쓰지 않는다. 가정: 이 동작은 SvelteKit 판마다 다를 수 있어 첫 PR에서 확인한다 |
+| 움직임 줄이기 | 옮겨 가는 움직임 없이 바로 그 높이에 놓는다. 끄는 동안 손가락은 그대로 따른다 |
+| 접근성 | `role="dialog"`, `aria-modal="true"`, 제목으로 이름. 뒤 화면 `inert`. 열면 포커스는 닫기 버튼(`data-autofocus`), 닫으면 연 버튼. Tab 순서: 손잡이 → 닫기 → [질문 \| 함께한 사람] → 목록 |
+
+### 1-4. 테스트
+
+1. Vitest `settle` 표: 6px 누름 → `tap`, 위로 0.6px/ms → `full`, 기본에서 아래로 0.6px/ms → `closed`, 전체에서 아래로 0.6px/ms → `base`, 천천히 기본 아래 26% → `closed`, 24% → `base`, 기본 위끝 절반보다 위에서 놓음 → `full`.
+2. Playwright(터치 흉내): 손잡이를 빠르게 위로 끌면 위끝 0, 손잡이 누르기로 오간다, 뒤로 가기·Esc로 닫힌다, `reducedMotion: 'reduce'`에서 전환 애니메이션이 없다.
+
+## 2. 쓰던 글 (기기 저장)
+
+### 2-1. 폴더와 이름
+
+- `lib/features/answer/draft.ts`: 저장·불러오기·지우기. 저장소는 `platform.storage`(웹 `localStorage`, 앱 Preferences, `web-client.md` 5절).
+- `lib/platform/lifecycle.ts`: `onHide(cb)`. 웹 `visibilitychange`(hidden)·`pagehide`, 앱 `@capacitor/app` `appStateChange`(`isActive: false`).
+
+### 2-2. 데이터 모양
+
+```ts
+// 키: draft:{초대 코드}:{questionId}
+type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null; baseAnswerId: string | null };
+```
+
+- `ownerUserId`: 쓸 때 로그인해 있었으면 그 계정 id, 아니면 `null`.
+- `baseAnswerId`: 고쳐 걸기(이미 건 답을 고침)이면 그 답 id.
+
+### 2-3. 저장 시점
+
+1. 글이 바뀌고 0.5초 뒤(디바운스).
+2. `lifecycle.onHide`가 오면 기다리지 않고 바로(탭 닫기, 새로고침, 다른 앱으로 감, 앱 백그라운드).
+3. 걸기를 눌러 로그인 시트를 열기 직전에 바로.
+- 저장에 실패하면(저장 공간 없음) 메모리의 글로 계속한다. 화면에 알리지 않는다(추천). 가정: 이때 새로고침하면 글을 잃는다.
+
+### 2-4. 걸 때 로그인을 다녀와도 남는 순서 (결정 12-04 B안·Q3-3, 12-05 Q4-7·Q3-8)
+
+| 단계 | 화면 | 쓰던 글 | 메모리의 "걸려던 것" |
+|---|---|---|---|
+| 1 | 종이 글쓰기에서 쓴다 | 2-3대로 저장, `ownerUserId: null` | — |
+| 2 | "걸기" → 로그인 전 → 로그인 시트 | 바로 저장(2-3 3) | `{ code, questionId }` |
+| 3 | 번호 → `POST /auth/otp/request` | 그대로 | 그대로 |
+| 4 | 인증번호 → `POST /auth/otp/verify` 성공 → 세션 받음(웹: 서버가 쿠키를 줌, 앱: 토큰 저장) | 그대로 | 그대로 |
+| 5 | `GET /me/nickname`이 `null` → 닉네임 짓기 → `PUT /me/nickname` | 그대로 | 그대로 |
+| 6 | 시즌 요약 `has_mine`이 `true`면 두 답 고르기(12-05 Q3-8). `summary`가 `null`이면 내 답 없음으로 본다 | 그대로 | 그대로 |
+| 7 | `POST /invites/{code}/answers` 성공(201) | 지운다 | 지운다 |
+| 7' | 실패 | 그대로. 글쓰기로 돌아가 띠 "걸지 못했어요. 다시 걸어 주세요" | 지운다 |
+
+- 로그인 시트를 닫거나 번호·인증번호에서 뒤로 가거나 닉네임 짓기에서 나가도 글쓰기로 돌아오면 글이 그대로다(flow-01-entry.md "흐름과 탭 수").
+
+### 2-5. 끊기는 경우
+
+| 경우 | 처리 |
+|---|---|
+| 3–5단계에서 탭을 닫음·새로고침 | 글은 남는다. "걸려던 것"은 메모리라 사라진다. 다음에 같은 질문 글쓰기를 열면 글이 채워진다. 세션을 이미 받았으면 로그인한 사람으로 다시 걸면 된다 |
+| 앱이 백그라운드에서 종료됨 | `appStateChange`에서 이미 저장했다. 다시 열면 같은 처리 |
+| 로그아웃 | 이 기기의 `draft:*`와 `iconDraft`를 모두 지운다(결정 12-05 D-8, D-7) |
+| 계정 삭제(`POST /me/delete` 204) | 이 기기의 `draft:*`와 `iconDraft`를 모두 지운다. 앱은 토큰도 지운다. 웹 쿠키는 서버가 지운다(`web-client-auth.md` 2-3) |
+| 다른 계정으로 로그인(앞 계정 세션이 만료되어 로그아웃 없이 바뀜) | 로그인 성공 때 `ownerUserId`가 `null`도 아니고 새 계정 id와도 다른 글을 지운다. `null`인 글은 새 계정이 이어 쓴다(로그인 전에 쓴 글을 거는 흐름이 이것이다) |
+| 30일 지난 글 | 앱이 시작할 때 지운다 |
+
+### 2-6. 테스트
+
+1. Vitest(가짜 저장소·가짜 시계): 디바운스 0.5초, `onHide`에 바로 저장, 201에 지움, 실패에 남김, 로그아웃에 모두 지움, 다른 계정 로그인 때 남의 글만 지움, 30일 지난 글 지움.
+2. Playwright: 처음 온 사람이 글을 쓰고 걸기 → 번호 → 인증번호 화면에서 새로고침 → 같은 질문 글쓰기를 열면 글이 그대로다. 로그인 끝까지 가면 걸리고 저장소에 `draft:` 키가 없다.
+
+## 3. 번호·코드·인증번호 입력 마스크
+
+### 3-1. 폴더와 이름
+
+- 순수 함수(기능 폴더): `lib/features/auth/phone.ts`(`formatPhone`, `phoneToSend`, `isMobilePhone`), `lib/features/auth/otp.ts`(`otpDigits`), `lib/features/season/inviteCode.ts`(`formatInviteCode`, `inviteCodeToSend`). 모두 문자열만 받고 돌려준다.
+- 부품: `lib/ui/MaskedInput.svelte`. `format(raw) → 화면 값`을 속성으로 받는다. 기능을 모른다.
+- 커서: `lib/ui/caret.ts`의 `caretAfter(nextValue, countBefore, isCounted)`. 고치기 전 커서 앞의 "세는 글자"(숫자 또는 코드 글자) 수를 세어 고친 값에서 같은 수 뒤에 둔다.
+
+### 3-2. 규칙 (flow-01-entry.md "입력 칸 규칙", system.md 8-2·9-3)
+
+| 칸 | 속성 | 화면 값 | 서버로 보낼 값 |
+|---|---|---|---|
+| 휴대폰 번호 | `type=tel inputmode=numeric autocomplete=tel enterkeyhint=go`, maxlength 없음. `autocomplete`는 나중 문서 flow-01의 `tel`을 따른다(system.md 8-2는 `tel-national`, `web-client-rules.md` 3-4) | 숫자만 남겨 `-`: 11자리 3-4-4, `010`이 아닌 10자리 3-3-4. 넷째 숫자부터 `-`. `+82`·`82`로 시작하는 11자리 이상이면 `82` → `0`(0이 겹치면 하나). 11자리를 넘으면 버린다 | 숫자만(`01012345678`). 계약 `normalize_phone`이 받는 형식 |
+| 초대 코드 | `type=text autocapitalize=characters autocomplete=off autocorrect=off spellcheck=false enterkeyhint=go`, maxlength 없음 | 기호·공백 버림, 대문자, `O`→`0`, `I`·`L`→`1`, 8글자로 자름, 넷째 뒤 `-`. 글자 집합 밖(`U` 등)은 그대로 둔다 | `XXXX-XXXX`(계약 `normalize_invite_code`가 다시 정규화) |
+| 인증번호 | `<input>` 하나, `type=text inputmode=numeric enterkeyhint=done autocomplete=one-time-code pattern=[0-9]* maxlength=6`(system.md 8-2 + flow-01) | 숫자만, 6자리. 6칸 그림은 위에 그린다 | 숫자 6자리. 6자리가 차면 저절로 확인 |
+
+- 지우기: 저절로 넣은 `-` 바로 뒤에서 지우면 `-` 대신 그 앞 글자를 지운다(`beforeinput`의 `deleteContentBackward`를 가로챈다).
+- 붙여넣기: `insertFromPaste`도 같은 `format`을 거친다. 공백·하이픈·괄호·`+82`가 섞여도 된다.
+- 한글 IME: `compositionstart`부터 `compositionend`까지는 고치지 않는다. 끝나면 한 번 `format`한다. 초대 코드 칸에서 한글 자모는 이때 버려진다. 이유: 조합 중에 값을 바꾸면 iOS·Android 키보드에서 글자가 겹치거나 사라진다(가정: 기기별 확인 필요).
+- 화면 검사: 번호는 `01[016789]` + 7–8자리가 아니면 `invalid_phone` 문구를 칸 아래에 보인다. 이 검사는 서버보다 넓다. 그래도 안전하다: 화면을 통과한 값을 서버가 `400 invalid_phone`으로 거절하면 같은 문구가 같은 자리에 보인다.
+
+### 3-3. 테스트 (Vitest 표)
+
+| 칸 | 입력 | 화면 값 | 보낼 값 |
+|---|---|---|---|
+| 번호 | `01012345678` | `010-1234-5678` | `01012345678` |
+| 번호 | `0101` | `010-1` | — |
+| 번호 | `0101234` | `010-1234` | — |
+| 번호 | `01012345` | `010-1234-5` | — |
+| 번호 | `+82 10 1234 5678` | `010-1234-5678` | `01012345678` |
+| 번호 | `82 010 1234 5678` | `010-1234-5678` | `01012345678` |
+| 번호 | `(010) 1234-5678` | `010-1234-5678` | `01012345678` |
+| 번호 | `0111234567` | `011-123-4567` | `0111234567` |
+| 번호 | `010123456789` | `010-1234-5678` | `01012345678` |
+| 코드 | `k7mq xp2r` | `K7MQ-XP2R` | `K7MQ-XP2R` |
+| 코드 | `7k3m-q9td` | `7K3M-Q9TD` | `7K3M-Q9TD` |
+| 코드 | `oil1` | `0111` | — |
+| 코드 | `7K3MQ` | `7K3M-Q` | — |
+| 코드 | `7K3MQ9TDXX` | `7K3M-Q9TD` | `7K3M-Q9TD` |
+| 코드 | `7ㅋK3` | `7K3` | — |
+| 인증번호 | `123 456` | `123456` | `123456` |
+| 인증번호 | `1234567` | `123456` | `123456` |
+
+- 커서 예 1: `010-1234-5678`에서 커서가 `010-12` 뒤(숫자 5개 뒤)일 때 `9`를 넣으면 숫자가 12자리라 마지막 `8`을 버린다. 화면 값 `010-1293-4567`, 커서는 숫자 6개 뒤(`010-129` 뒤).
+- 커서 예 2: `010-1234`에서 커서가 `-` 바로 뒤일 때 지우기를 누르면 `-` 대신 셋째 숫자 `0`이 지워진다. 화면 값 `011-234`, 커서는 숫자 2개 뒤(`01` 뒤).
+- Playwright: 실제 칸에 붙여넣기·지우기를 하고 위 표와 같은 화면 값인지 본다(Chromium, WebKit).
+
+## 4. 남은 시간
+
+### 4-1. 폴더와 이름
+
+- `lib/ui/time/deadline.ts`: `startDeadline(durationSec)` → `{ remainingSec(), expired(), onExpire(cb) }`. 기능을 모른다.
+- `lib/ui/time/Countdown.svelte`: `m:ss` 글자. 클래스 `.num`(본문체 700 + `tabular-nums`, system.md 1-5 규칙 6).
+
+### 4-2. 기준
+
+- 길이는 서버가 준다: `expires_in`(180), `resend_after`(60), `Retry-After`(429). 화면은 그 값을 숫자로 고정해 두지 않는다.
+- 시작점은 응답을 받은 순간의 `performance.now()`다(단조 시계). 기기 벽시계(`Date.now()`)를 쓰지 않는다. 이유: 사용자가 기기 시각을 바꾸면 벽시계가 튄다.
+- 남은 초 = `ceil(길이 − (지금 performance.now() − 시작) / 1000)`, 0 아래면 0.
+- 1초마다 다시 그린다. 화면이 다시 보이면(`visibilitychange` visible, 앱 `appStateChange` 활성) 바로 다시 계산한다.
+- 가정: iOS에서 앱·탭이 멈춘 동안 `performance.now()`가 멈출 수 있다. 그러면 남은 시간이 실제보다 길게 보인다. 판단은 서버가 하므로(만료된 인증번호는 `400 invalid_code`) 화면이 틀려도 안전한 쪽이다. 실기기에서 확인한다.
+
+### 4-3. 0이 되면
+
+| 남은 시간 | 0이 되면 | 출처 |
+|---|---|---|
+| 인증번호 3:00 | 칸 아래 오류 "시간이 지났으니 인증번호를 다시 받아 주세요."(`role="alert"`, 한 번), "다시 받기"가 켜진다. "확인" 버튼은 켜 둔다(서버가 판단) | flow-01-entry.md, 명세 빈 곳 9 추천 |
+| 다시 받기 0:42 | 버튼 글이 "인증번호 다시 받기"로 바뀌고 켜진다 | flow-01-entry.md |
+| 429 짧은 기다림(1–60초) | 받기·다시 받기 버튼이 켜진다. 같은 번호일 때만 기다렸다(번호를 고치면 바로 켜진다) | flow-01-entry.md 429 표 |
+| 429 긴 기다림(1시간·하루·잠금) | 시간을 보이지 않는다. 길이가 지나면 버튼을 조용히 켠다(추천) | 12-05 "시각 표시 없음" |
+
+- 스크린리더: 남은 초를 실시간 알림으로 읽지 않는다. 0이 되어 생기는 오류 한 문장만 읽힌다(flow-01-entry.md).
+- 진행 막대를 두지 않는다. 카운트다운은 시간 안내라 둔다(flow-01-entry.md "원칙 점검").
+
+### 4-4. 공개일까지 남은 시간
+
+- 사실: 결정된 화면에 공개일 카운트다운은 없다. 마당 칩은 "12월 25일 공개 예정"이다(12-02). 그래서 긴 카운트다운 부품은 만들지 않는다.
+- 공개 시각 판단은 서버 응답으로 한다. 마당을 연 채로 공개 시각이 지나도 다음 진입 때 연출을 보인다(12-04 Q6-3). 그래서 화면이 서버 시각을 정확히 알 필요가 없다.
+- 나중에 서버 시각이 필요해지면(예: 공개 직후 자동 새로고침): 응답 `Date` 헤더와 받은 순간의 `Date.now()` 차이를 쓴다. 가정: `Date`는 CORS 기본 공개 헤더가 아니라 서버가 노출해야 한다. 1초 단위라 오차가 1초 남짓이다.
+
+### 4-5. 테스트
+
+1. Vitest(가짜 `performance.now`): 180초 시작 → `3:00`, 0.5초 뒤 `3:00`, 179.5초 뒤 `0:01`, 180초 뒤 `0:00`과 `onExpire` 한 번. 벽시계를 1시간 앞당겨도 값이 같다.
+2. Vitest: 숨김 → 200초 뒤 보임 → 바로 만료, `onExpire` 한 번.
+3. Playwright: 인증번호 화면에서 남은 시간 글자의 폭이 초가 바뀌어도 같다(`tabular-nums`). `aria-live` 영역 안에 남은 시간이 없다.
