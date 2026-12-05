@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-05 — #35 뒤: 측정 도구를 우리 API → GCP로 (PM)
+
+브랜치 `docs/35-measure-own-api`.
+
+- **한 일**: PM이 Cloudflare Web Analytics 문서를 확인했다. 쿼리는 남기지 않지만 경로는 보내고, 경로를 가리는 설정이 없다. 시즌 화면이 모두 `/i/{code}` 아래라 초대 코드가 밖으로 나간다. 대표가 A안을 골랐다. `web-client-auth.md` 6절·2-5·2-6, `web-client-rules.md` 1-2·D-6, `web-client.md` 4절, ADR 0009를 고쳤다.
+- **결정(대표, 12-05)**: D-6 도구를 바꾼다. 화면 보기·Web Vitals는 웹 → 우리 API → GCP Cloud Logging(오류 보고와 같은 길). 웹에 제3자 스크립트 없음. 경로 틀만 보냄, `Referrer-Policy: same-origin`. 근거: W3C "Good Practices for Capability URLs".
+- **남은 일**: #80 8절 12에 측정 받기를 더함(댓글). 지표 화면은 첫 배포 때 GCP 로그 기반 지표로.
+- **막힌 것**: 웹 도메인 이름(#80 선행).
+- **다음 시작점**: #80(`/feature`, auth 계약 변경 전/후 대표 승인).
+
+---
+
 ## 2026-12-05 — #35 웹 클라이언트 구조 설계 초안 (PM, frontend-dev, qa-reviewer)
 
 브랜치 `docs/35-web-client-structure`. `blocked` 라벨은 대표 지시로 뗐다.
@@ -27,7 +39,7 @@
   5. 용어집 제안(`web-client-rules.md` 6절): 장면 엔진, 플랫폼 어댑터, 쓰던 글, 색 테마, 사람 아이콘.
   6. 첫 PR에서 확인할 가정 목록은 각 문서의 "가정" 표시.
 - **막힌 것**: 없음(남은 결정은 아래). 로드맵 18–21 줄은 main이 아니라 `docs/21-sms-limit-note` 브랜치에만 있다.
-- **남은 결정**: 웹 도메인 이름(#80 선행). 측정 비컨 경로: Cloudflare는 경로를 보내고 가리는 설정이 없다(PM 확인 12-05). 시즌 화면이 모두 `/i/{code}` 아래라 처리 방법을 대표가 정한다. 그 전에는 비컨을 싣지 않는다.
+- **남은 결정**: 웹 도메인 이름(#80 선행). (측정 비컨 문제는 위 노트에서 결정됨.)
 - **덤으로 본 것**: requirements/auth.md 11행 "답을 건 게스트"가 게스트 없음 결정과 어긋남(planner). web-client.md 2-2 의존 표가 `routes/`→`platform` import를 막는데 `+layout.ts`가 `platform.session`을 넘긴다고 적힘(frontend-dev, 첫 코드 PR 전).
 - **다음 시작점**: 서버 몫 이슈(W5 쿠키 세션·CSRF·CORS·Cache-Control·이벤트·오류 수집, `web-client-auth.md` 8절)를 `/feature`로. 연출 봄·아이콘 저장은 #76 댓글(19·20항목).
 
