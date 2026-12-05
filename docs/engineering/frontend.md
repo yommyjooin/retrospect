@@ -29,6 +29,11 @@ web/src/
 
 - 서버 OpenAPI(`/openapi.json`)에서 TypeScript 타입을 생성한다(`openapi-typescript`). 생성 파일은 손으로 고치지 않는다.
 - 서버 응답 모양이 바뀌면 타입을 다시 생성하고, 깨지는 화면을 같은 PR에서 고친다. CI에서 "생성 결과가 커밋된 것과 같은가"를 검사한다.
+- 생성(#84): `cd web && npm run api:types`. 이 명령은 `server/`에서 `app.main:app.openapi()`를 실행해 `web/src/lib/api/openapi.json`(스냅샷)을 쓰고, `openapi-typescript`로 `web/src/lib/api/schema.d.ts`를 만든다. 두 파일을 커밋한다. 서버 없이 스냅샷만으로 다시 만들 때는 `npm run api:types -- --no-server`.
+- CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.
+- 사실(2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 스키마가 없다(모든 응답이 빈 `200`). 그래서 생성 타입은 경로 이름만 쓸모 있다. 응답 모양은 `lib/api`의 변환 함수(예: `answers.ts` `AnswerItemWire`)가 계약 문서를 옮겨 적는다. 서버가 응답 모델을 OpenAPI에 내면 생성 타입으로 바꾼다(서버 몫, PM이 이슈로 옮긴다).
+- 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
+- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
 - 앱(Capacitor)은 `Authorization: Bearer`로 보낸다. 토큰은 Keychain/Keystore에 두고 `lib/platform`만 다룬다.
 - 근거와 세부(CORS·CSRF·XSS 줄이기)는 ADR 0009, `docs/architecture/web-client-auth.md`. 서버의 쿠키 발급은 auth 계약 변경 뒤다(예정).

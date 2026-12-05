@@ -1,5 +1,6 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { msw } from 'msw/vite';
 import { defineConfig } from 'vitest/config';
 
 // 웹은 adapter-static SPA다(docs/architecture/web-client.md 1-1, ADR 0009).
@@ -12,7 +13,9 @@ export default defineConfig({
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
 			adapter: adapter({ fallback: 'index.html' })
-		})
+		}),
+		// 모의 API worker는 개발 서버에서만 준다. 운영 빌드는 virtual:msw를 import하지 않아 worker를 내보내지 않는다.
+		msw()
 	],
 	test: {
 		expect: { requireAssertions: true },

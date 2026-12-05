@@ -14,7 +14,8 @@
 		"lint": "eslint .",
 		"test": "vitest run",
 		"test:e2e": "playwright test",
-		"prepare": "svelte-kit sync || echo ''"
+		"prepare": "svelte-kit sync || echo ''",
+		"api:types": "node scripts/gen-api-types.mjs"
 	},
 	"devDependencies": {
 		"@eslint/js": "10.0.1",
@@ -29,6 +30,8 @@
 		"eslint-plugin-svelte": "3.24.1",
 		"galmuri": "2.40.3",
 		"globals": "17.15.0",
+		"msw": "3.0.9",
+		"openapi-typescript": "7.13.0",
 		"svelte": "5.60.2",
 		"svelte-check": "4.7.9",
 		"typescript": "6.0.3",
@@ -39,5 +42,10 @@
 	"imports": {
 		"#lib": "./src/lib/index.js",
 		"#lib/*": "./src/lib/*"
+	},
+	"overrides": {
+		"openapi-typescript": {
+			"typescript": "$typescript"
+		}
 	}
 }
