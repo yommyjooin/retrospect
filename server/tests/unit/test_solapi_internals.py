@@ -248,6 +248,11 @@ async def test_a_lone_surrogate_in_the_text_is_sent_as_is() -> None:
     assert body["messages"][0]["text"] == text
 
 
+def test_only_slashes_are_dropped_from_the_end_of_base_url() -> None:
+    sender = SolapiSender("k", "s", "01012345678", base_url="http://h/preX//")
+    assert repr(sender).startswith("SolapiSender(url='http://h/preX/messages/v4/send-many/detail'")
+
+
 def test_repr_has_no_credentials() -> None:
     sender = SolapiSender("keyKEY1", "secretSECRET1", "01012345678", base_url="http://h/")
     assert repr(sender) == (
