@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>사람 아이콘 그림판 — 40가지 모양과 크기별 같은 사람 (person-icon-board.md)</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 이 시안 전용: 그림판 ===== */
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:24px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+.doc{width:min(840px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
+.doc h1{font:700 20px/1.4 var(--f-body);color:#FFFFFF}
+.doc p{margin-top:4px}
+/* 그림판 한 구역 = 폰보다 넓은 한 장(.phone.board). 테마 바탕 위에 종이 카드, 사람은 카드 안의 밝은 자리에 선다 */
+.phone.board{width:840px;height:auto;overflow:visible;padding-bottom:16px}
+.bhd{padding:16px 20px 12px}
+.bhd h2{font:var(--t-screen);color:var(--tx);text-shadow:var(--title-shadow)}
+.bhd p{font:var(--t-body);color:var(--tx-sub);margin-top:4px}
+.bcard{margin:0 16px 12px;padding:12px;box-shadow:0 3px 0 var(--ink)}
+.bcard h3{font:var(--t-title);color:var(--tx)}
+.bcard .note{font:var(--t-meta);color:var(--tx-meta);margin-top:6px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:6px;font:var(--t-meta);color:var(--tx-meta)}
+.legend i{display:inline-block;width:18px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px;background:#EEF1FB;border:2px solid #EEF1FB}
+.legend i.new{background:#FFF4CF;border:2px dashed var(--ink)}
+
+/* 40가지 격자: 머리 모양 4줄 × (모자 5 × 안경 2) 10칸 */
+.g40{display:grid;grid-template-columns:66px repeat(5,62px) 12px repeat(5,62px);gap:3px;margin-top:10px;align-items:center}
+.g40 .gh{font:var(--t-meta-strong);color:var(--tx);text-align:center;line-height:1.3;align-self:end}
+.g40 .gh small{display:block;font:var(--t-meta);color:var(--tx-meta)}
+.g40 .grp{font:var(--t-label);color:var(--tx);text-align:center;border-bottom:2px solid var(--ink);padding-bottom:2px}
+.g40 .rh{font:var(--t-meta-strong);color:var(--tx);line-height:1.3}
+.g40 .rh small{display:block;font:var(--t-meta);color:var(--tx-meta)}
+.g40 .sp{width:12px}
+.gc{position:relative;height:96px;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding-top:4px;border-radius:6px;background:#EEF1FB;border:2px solid #EEF1FB;font:var(--t-meta-strong);color:var(--ink)}
+.gc.new{background:#FFF4CF;border:2px dashed var(--ink)}
+.gc .fg{width:60px;height:66px}
+.gc.sm{height:auto;min-height:56px;padding:4px 0}
+.gc.yd{background:#ECEEFB;border-color:#ECEEFB}
+.gc.yd.new{background:#ECEEFB;border:2px dashed var(--ink)}
+.gc.tr{background:#1C5A35;border-color:#1C5A35}
+.gc.tr.new{border:2px dashed #FFF1A8}
+
+/* 눈길 작은 사람: 장면 캔버스와 같은 1칸 = 1px 캔버스를 배율 S로 키운다(flow-01 figDraw 그대로) */
+canvas.yf{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+
+/* 얼굴 장식: proto-yard .rvf 그대로(크기 = 30px × S/4, 16명 이상 .many = 16px × S/4) */
+.orb{position:relative;display:block}
+.rvf{position:absolute;width:calc(30px*var(--k,1));height:calc(30px*var(--k,1));margin:calc(-15px*var(--k,1)) 0 0 calc(-15px*var(--k,1));border-radius:50%;border:2px solid #1B1530;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 9%,transparent 10%),var(--oc);box-shadow:0 2px 0 #1B1530;display:grid;place-items:center;opacity:0}
+.rvf svg{width:calc(22px*var(--k,1));height:calc(22px*var(--k,1));border-radius:50%}
+.rvf::before{content:"";position:absolute;left:50%;top:calc(-6px*var(--k,1));width:calc(8px*var(--k,1));height:calc(5px*var(--k,1));margin-left:calc(-4px*var(--k,1));background:#F5C842;border:1.5px solid #1B1530;border-radius:2px 2px 0 0}
+.many .rvf{width:calc(16px*var(--k,1));height:calc(16px*var(--k,1));margin:calc(-8px*var(--k,1)) 0 0 calc(-8px*var(--k,1));border-width:1.5px;box-shadow:none}
+.many .rvf svg{width:calc(12px*var(--k,1));height:calc(12px*var(--k,1))}
+.many .rvf::before{top:calc(-4px*var(--k,1));width:calc(6px*var(--k,1));height:calc(3px*var(--k,1));margin-left:calc(-3px*var(--k,1));border-width:1px}
+.rvf.on{opacity:1}
+.orb .rvf{left:50%;top:55%}
+
+/* 목록 동그라미: base .avatar + flow-01 .avatar svg 36 + .prow .avatar 44 그대로 */
+.avatar svg{width:36px;height:36px}
+.prow .avatar{width:44px;height:44px}
+
+/* 크기별 같은 사람 */
+.sz{display:grid;grid-template-columns:96px 124px repeat(6,88px);gap:6px 4px;margin-top:10px;align-items:stretch}
+.sz .hh{font:var(--t-meta-strong);color:var(--tx);line-height:1.35;padding:0 2px 4px;border-bottom:2px solid var(--ink);align-self:end}
+.sz .hh small{display:block;font:var(--t-meta);color:var(--tx-meta)}
+.sz .who{font:var(--t-meta-strong);color:var(--tx);line-height:1.35;align-self:center}
+.sz .who small{display:block;font:var(--t-meta);color:var(--tx-meta)}
+.box{display:grid;place-items:center;border-radius:6px;min-height:150px;overflow:hidden;position:relative}
+.box.big{background:#0C1230}
+.box.big .glow{position:absolute;left:50%;top:-6px;width:220px;height:160px;margin-left:-110px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,210,122,.5),rgba(255,210,122,0));pointer-events:none}
+.box.big svg{position:relative;width:100px;height:110px}
+.box.snow{background:#ECEEFB}
+.box.list{background:var(--paper)}
+.box.tree{background:#1C5A35}
+.sz .sep{grid-column:1/-1;height:0;border-top:1px solid var(--hair)}
+.sz.sz4{grid-template-columns:150px 124px repeat(3,88px) 1fr}
+.sz4 .gap{grid-column:1/-1;height:6px}
+</style>
+</head>
+<body>
+
+<section class="doc" aria-label="설명">
+ <h1>사람 아이콘 그림판 (12-06)</h1>
+ <p>문서는 <code>design/current/person-icon-board.md</code>. 그림은 새로 그리지 않았다. 큰 그림(<code>lookMap</code>)은 <code>person-icon-parts.html</code>, 눈길 작은 사람(<code>FIG</code>·<code>figDraw</code>)과 뒷모습(<code>FIG_BACK</code>·<code>anonPal</code>)은 <code>flow-01-entry.html</code>, 얼굴 장식(<code>AV</code>·<code>.rvf</code>)은 <code>proto-yard.html</code>에서 그대로 옮겼다. 목도리는 늘 두른다(12-06 되돌림, 키 9개).</p>
+</section>
+
+<!-- 1. 40가지 모양 -->
+<div class="phone theme-night board" aria-label="그림판 1: 40가지 모양">
+ <div class="bhd"><h2>40가지 모양</h2><p>머리 모양 4 × 모자 5(없음 포함) × 안경 2. 색은 한 벌로 고정.</p></div>
+ <section class="card bcard">
+  <h3>큰 그림 (칸 3px로 줄여 보임, 실제 닉네임 화면은 칸 5px)</h3>
+  <div class="legend"><span><i></i>옛 24가지(flow-01 한 칸 "모자·장신구" 6개와 같은 모양)</span><span><i class="new"></i>새 16가지(안경 + 모자, 나누면서 생김)</span></div>
+  <div class="g40" id="g40"></div>
+  <p class="note" id="g40fix"></p>
+ </section>
+</div>
+
+<!-- 2. 같은 40가지, 작은 크기 -->
+<div class="phone theme-night board" aria-label="그림판 2: 같은 40가지를 마당 크기와 얼굴 장식 크기로">
+ <div class="bhd"><h2>같은 40가지, 작은 크기</h2><p>위 격자와 같은 자리, 같은 값. 실제 화면 크기 그대로.</p></div>
+ <section class="card bcard">
+  <h3>눈길 (마당) · 54×78px · 9×13칸 · 칸 6px</h3>
+  <div class="g40" id="g40y"></div>
+ </section>
+ <section class="card bcard">
+  <h3>트리 얼굴 장식 · 15명 이하 · 장식 45px, 그림 33px</h3>
+  <div class="g40" id="g40o"></div>
+ </section>
+ <section class="card bcard">
+  <h3>트리 얼굴 장식 · 16명 이상 · 장식 24px, 그림 18px</h3>
+  <div class="g40 many" id="g40m"></div>
+  <p class="note">작은 크기에서는 머리 모양과 안경이 그려지지 않고, 귀마개와 리본이 같은 띠로 그려진다. 40가지가 4가지(없음, 털모자, 띠, 베레모)로 줄어든다.</p>
+ </section>
+</div>
+
+<!-- 3. 크기별 같은 사람 -->
+<div class="phone theme-night board" aria-label="그림판 3: 크기별 같은 사람">
+ <div class="bhd"><h2>크기별 같은 사람</h2><p>390×844 폰 기준(장면 배율 6). 뒷모습은 그 사람과 상관없는 무작위 색.</p></div>
+ <section class="card bcard">
+  <div class="sz" id="sz"></div>
+  <p class="note">칸 크기가 정수가 아닌 곳(목록, 얼굴 장식)은 원본 시안 그대로 둔 값이다. 문서의 "보인 것" 참고.</p>
+ </section>
+</div>
+
+<!-- 4. 같은 색 계열이 겹치는 쌍 -->
+<div class="phone theme-night board" aria-label="그림판 4: 작은 크기에서 같아 보이는 쌍">
+ <div class="bhd"><h2>작은 크기에서 같아 보이는 쌍</h2><p>머리색과 모자 색이 같은 계열이면 베레모가 머리에 묻힌다.</p></div>
+ <section class="card bcard">
+  <div class="sz sz4" id="sz4"></div>
+  <p class="note">파란 머리(#2F6FB5)와 파란 모자(#2F6FB5)는 같은 값이다. 빨강·노랑·분홍은 값이 조금 다르다. 큰 그림에서는 모두 구분된다.</p>
+ </section>
+</div>
+
+<script>
+/* ===== person-icon-parts.html에서 그대로 옮김 (그 파일은 flow-01-entry.html에서 옮김): 외곽선·SVG 그리기 ===== */
+var PAL={K:"#141414",W:"#FFFFFF",S:"#FFD9B8",C:"#F28CA0",E:"#1B1530"};
+function outline(map){var h=map.length,w=map[0].length,o=[];
+ for(var y=-1;y<=h;y++){var row="";for(var x=-1;x<=w;x++){var c=(map[y]&&map[y][x])||".";
+  if(c==="."){var n=[[0,1],[0,-1],[1,0],[-1,0]].some(function(d){var cc=map[y+d[1]]&&map[y+d[1]][x+d[0]];return cc&&cc!==".";});row+=n?"K":".";}else row+=c;}
+  o.push(row);}return o;}
+function artStr(map,px,p,cls){var r="";
+ for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c===".")continue;var f=(p&&p[c])||PAL[c];if(!f)continue;
+  r+='<rect x="'+(x*px)+'" y="'+(y*px)+'" width="'+px+'" height="'+px+'" fill="'+f+'"/>';}
+ return '<svg viewBox="0 0 '+(map[0].length*px)+' '+(map.length*px)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false"'+(cls?' class="'+cls+'"':'')+'>'+r+'</svg>';}
+function seeded(s){return function(){s=(s*16807)%2147483647;return s/2147483647;};}
+var AV=[".....WW.....","....HHHH....","...HHHHHH...","..HHHHHHHH..","..hjhjhjhj..","..SSSSSSSS..","..SESSSSES..","..SESSSSES..","..SCSSSSCS..","...SSSSSS...","..FFFFFFFF..",".OOOFFOOOOO."];
+var FIG=["...W...","..HHH..",".HHHHH.",".hjhjh.",".SSSSS.",".SESES.",".CSSSC.","FFFFFF.",".OOOOF.",".OOOOO.",".E...E."];
+
+/* ===== 부위 표 (person-icon-parts.html 그대로) ===== */
+var SKIN=[["#F7DCC4","#F2A7A0"],["#EFC29C","#E8968A"],["#D29A6C","#C46F5C"],["#A86A40","#C0604A"],["#6F4327","#A04A3C"]];
+var HAIR=[["#231915","검은"],["#6B4126","갈색"],["#B5793A","밤빛"],["#E3C46A","금빛"],["#9A9AA6","회색"],["#C0392B","빨간"],["#2F6FB5","파란"],["#F28CA0","분홍"]];
+var CLOTH=[["#D7263D","빨간"],["#2F6FB5","파란"],["#2E7D4A","초록"],["#F5C842","노란"],["#8E5BB5","보라"],["#FF8A1F","주황"],["#F7B6C8","분홍"],["#F2E3C6","크림색"]];
+var HAIR_STYLE=["짧은","긴","단발","양갈래"];
+var HEADWEAR=["없음","털모자","귀마개","베레모","리본"];
+var ACCESSORY=["없음","안경"];
+var SCARF=["없음","목도리"];
+function lookPal(L){return {W:"#FFFDF6",T:CLOTH[L.headwear_color][0],Q:CLOTH[L.accessory_color][0],b:"#FFFDF6",A:HAIR[L.hair_color][0],S:SKIN[L.skin][0],C:SKIN[L.skin][1],E:"#1B1530",G:"#DDEFFF",F:CLOTH[L.scarf_color][0],O:CLOTH[L.outfit_color][0],L:"#2A2F3A",K:"#141414"};}
+function lookMap(L){var W=18,H=20,g=[],y;for(y=0;y<H;y++){var r=[];for(var x=0;x<W;x++)r.push(".");g.push(r);}
+ function p(x,y,c){if(y>=0&&y<H&&x>=0&&x<W)g[y][x]=c;}
+ function hl(x0,x1,y,c){for(var x=x0;x<=x1;x++)p(x,y,c);}
+ var hw=L.headwear,hs=L.hair_style;
+ for(y=17;y<=19;y++){hl(6,7,y,"L");hl(10,11,y,"L");}
+ for(y=12;y<=16;y++)hl(4,13,y,"O");for(y=12;y<=15;y++){p(3,y,"O");p(14,y,"O");}p(3,16,"S");p(14,16,"S");
+ if(L.scarf===1){hl(4,13,10,"F");hl(4,13,11,"F");for(y=12;y<=14;y++)hl(10,11,y,"F");}
+ else{hl(4,13,10,"O");hl(7,10,10,"S");hl(4,13,11,"O");}
+ if(hs===1){for(y=8;y<=12;y++){p(3,y,"A");p(14,y,"A");}}
+ for(y=5;y<=9;y++)hl(5,12,y,"S");
+ hl(4,13,5,"A");for(y=6;y<=7;y++){p(4,y,"A");p(13,y,"A");}
+ if(hs===1||hs===2){for(y=5;y<=9;y++){p(4,y,"A");p(13,y,"A");}}
+ if(hs===2){hl(5,7,6,"A");p(12,6,"A");}
+ if(hs===3){[[2,7],[2,8],[3,8],[1,9],[2,9],[2,10]].forEach(function(q){p(q[0],q[1],"A");p(17-q[0],q[1],"A");});}
+ p(7,7,"E");p(10,7,"E");p(6,8,"C");p(11,8,"C");
+ function dome(){hl(6,11,3,"A");hl(5,12,4,"A");}
+ if(hw===1){hl(8,9,0,"W");hl(8,9,1,"W");hl(6,7,1,"T");hl(10,11,1,"T");hl(5,12,2,"T");hl(5,12,3,"T");hl(4,13,4,"b");}
+ else if(hw===2){dome();hl(6,11,2,"T");p(5,3,"T");p(12,3,"T");p(4,4,"T");p(13,4,"T");for(y=5;y<=7;y++){hl(3,4,y,"T");hl(13,14,y,"T");}}
+ else if(hw===3){dome();p(9,1,"T");hl(5,12,2,"T");hl(4,13,3,"T");}
+ else if(hw===4){dome();p(11,2,"T");p(14,2,"T");hl(11,14,3,"T");p(11,4,"T");p(14,4,"T");}
+ else dome();
+ if(L.accessory===1){hl(6,8,6,"Q");hl(9,11,6,"Q");p(6,7,"G");p(8,7,"G");p(9,7,"G");p(11,7,"G");}
+ return g.map(function(r){return r.join("");});}
+function bigFig(L,px,cls){return artStr(outline(lookMap(L)),px||2,lookPal(L),cls);}
+function figPalOf(L){var hw=L.headwear,hc=HAIR[L.hair_color][0],tc=CLOTH[L.headwear_color][0],hat=hw===1||hw===3;
+ return {W:hw===1?"#FFFDF6":hc,H:hat?tc:hc,j:hat?tc:hc,h:hw===1?"#FFFDF6":((hw===2||hw===4)?tc:hc),S:SKIN[L.skin][0],C:SKIN[L.skin][1],F:CLOTH[L.scarf===1?L.scarf_color:L.outfit_color][0],O:CLOTH[L.outfit_color][0],E:"#1B1530",K:"#141414"};}
+function lookWords(L){var w=HAIR[L.hair_color][1]+" "+HAIR_STYLE[L.hair_style]+" 머리";
+ if(L.headwear)w+=", "+CLOTH[L.headwear_color][1]+" "+HEADWEAR[L.headwear];
+ if(L.accessory)w+=", "+CLOTH[L.accessory_color][1]+" "+ACCESSORY[L.accessory];
+ w+=", "+CLOTH[L.outfit_color][1]+" 옷";
+ if(L.scarf)w+=", "+CLOTH[L.scarf_color][1]+" "+SCARF[L.scarf];
+ return w;}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+/* ===== flow-01-entry.html에서 그대로 옮김: 뒷모습, 무작위 색, 장면 캔버스에 작은 사람 그리기 ===== */
+var HAIRC=HAIR; /* flow-01의 이름 */
+var FIG_BACK=["...W...","..HHH..",".HHHHH.",".hjhjh.",".AAAAA.",".AAAAA.",".AAAAA.","FFFFFF.",".OFOOO.",".OOOOO.",".E...E."];
+function anonPal(rnd){function k(a){return a[Math.floor(rnd()*a.length)];}
+ var hat=k(CLOTH)[0],band=rnd()<.5?"#FFFDF6":k(CLOTH)[0];
+ return {W:"#FFFDF6",H:hat,j:hat,h:band,A:k(HAIRC)[0],F:k(CLOTH)[0],O:k(CLOTH)[0],E:"#2A2F3A"};}
+function figDraw(c,map,x,y,p,ol){var h=map.length,w=map[0].length;function P(xx,yy,col){c.fillStyle=col;c.fillRect(x+xx,y+yy,1,1);}
+ c.globalAlpha=.7;c.fillStyle="#B4AEDF";c.fillRect(x,y+h,w,1);c.globalAlpha=1;
+ for(var yy=-1;yy<=h;yy++)for(var xx=-1;xx<=w;xx++){var cc=map[yy]&&map[yy][xx];if(cc&&cc!==".")continue;
+  if([[0,1],[0,-1],[1,0],[-1,0]].some(function(d){var q=map[yy+d[1]]&&map[yy+d[1]][xx+d[0]];return q&&q!==".";}))P(xx,yy,ol);}
+ for(var j=0;j<h;j++)for(var i=0;i<w;i++){var ch=map[j][i];if(ch===".")continue;P(i,j,(p&&p[ch])||PAL[ch]);}}
+
+/* ===== 그림판에서만: 그리는 자리 ===== */
+var S=6;            /* 390×844 폰의 장면 배율(flow-01-entry.md "장면 배율 6") */
+var ORN_BG="#F1EEE4"; /* 얼굴 장식 바탕 = flow-01 figPalOf의 bg (부위 표에는 없음) */
+var queue=[];
+/* 눈길 작은 사람: 1칸 = 1px 캔버스(테두리 1칸씩 포함 9×13)를 S배로 */
+function yardSlot(map,pal){var id="yc"+queue.length;queue.push([id,map,pal]);
+ return '<canvas class="yf" id="'+id+'" width="9" height="13" style="width:'+(9*S)+'px;height:'+(13*S)+'px" aria-hidden="true"></canvas>';}
+function flush(){queue.forEach(function(q){var cv=document.getElementById(q[0]);if(!cv)return;figDraw(cv.getContext("2d"),q[1],1,1,q[2],"#1B1530");});queue=[];}
+/* 얼굴 장식: proto-yard avStr(AV를 칸 3px로 그린 SVG)을 .rvf에 넣는다. k = S/4 */
+function orn(L,k,many){var d=Math.round((many?16:30)*k)+10;
+ return '<span class="orb'+(many?' many':'')+'" style="--k:'+k+';width:'+d+'px;height:'+d+'px"><span class="rvf on" style="--oc:'+ORN_BG+'">'+artStr(outline(AV),3,figPalOf(L))+'</span></span>';}
+
+/* 격자 색 한 벌: 갈색 머리, 빨간 모자, 파란 안경테, 초록 옷, 노란 목도리, 피부 1 */
+var FIX={skin:1,hair_style:0,hair_color:1,headwear:0,headwear_color:0,accessory:0,accessory_color:1,outfit_color:2,scarf:1,scarf_color:3};
+function lk(o){var L={};for(var k in FIX)L[k]=FIX[k];for(k in o)L[k]=o[k];return L;}
+/* 옛 24 = 안경 없음 5칸 전부 + "안경만"(모자 없음 + 안경) 1칸. 새 16 = 안경 + 모자 1–4 */
+function isNew(hw,acc){return acc===1&&hw>0;}
+function grid(el,cell,cls){var h='<span></span><span class="grp" style="grid-column:2/7">안경 없음 <code>accessory 0</code></span><span class="sp"></span><span class="grp" style="grid-column:8/13">안경 <code>accessory 1</code></span>';
+ h+='<span></span>';
+ for(var a=0;a<2;a++){if(a)h+='<span class="sp"></span>';
+  for(var w=0;w<5;w++)h+='<span class="gh">'+(a&&!w?'안경만':HEADWEAR[w])+'<small>headwear '+w+'</small></span>';}
+ for(var s=0;s<4;s++){h+='<span class="rh">'+HAIR_STYLE[s]+' 머리<small>hair_style '+s+'</small></span>';
+  for(a=0;a<2;a++){if(a)h+='<span class="sp"></span>';
+   for(w=0;w<5;w++){var L=lk({hair_style:s,headwear:w,accessory:a}),nw=isNew(w,a);
+    h+='<span class="gc '+(cls||'')+(nw?' new':'')+'" role="img" aria-label="'+esc(lookWords(L))+(nw?' (새)':' (옛 24)')+'">'+cell(L)+(cls?'':'<span>'+(nw?'새':'옛')+'</span>')+'</span>';}}}
+ el.innerHTML=h;}
+grid(document.getElementById("g40"),function(L){return bigFig(L,3,"fg");});
+document.getElementById("g40fix").textContent="고정한 색: 갈색 머리, 빨간 모자, 파란 안경, 초록 옷, 노란 목도리, 피부 1. 줄 = 머리 모양, 칸 = 모자 × 안경.";
+grid(document.getElementById("g40y"),function(L){return yardSlot(FIG,figPalOf(L));},"sm yd");
+grid(document.getElementById("g40o"),function(L){return orn(L,S/4,false);},"sm tr");
+grid(document.getElementById("g40m"),function(L){return orn(L,S/4,true);},"sm tr");
+
+/* ===== 크기별 같은 사람 ===== */
+var A={skin:2,hair_style:0,hair_color:0,headwear:3,headwear_color:2,accessory:0,accessory_color:4,outfit_color:1,scarf:1,scarf_color:3};
+function vary(o){var L={};for(var k in A)L[k]=A[k];for(k in o)L[k]=o[k];return L;}
+var PEOPLE=[
+ ["가","기준",A],
+ ["나","가와 머리 모양·안경만 다름",vary({hair_style:1,accessory:1,accessory_color:0})],
+ ["다","가와 모자만 다름(주황 귀마개)",vary({headwear:2,headwear_color:5})],
+ ["라","다와 모자만 다름(주황 리본)",vary({headwear:4,headwear_color:5})]
+];
+var COLS=[
+ ["큰 그림","닉네임 화면 · 100×110px · 20×22칸 · 칸 5px"],
+ ["눈길","마당 · 54×78px · 9×13칸 · 칸 6px"],
+ ["목록","함께한 사람 줄 · 원 44px, 그림 36px · 14×14칸 · 칸 약 2.6px"],
+ ["장식 15명 이하","장식 45px, 그림 33px · 칸 약 2.4px"],
+ ["장식 16명 이상","장식 24px, 그림 18px · 칸 약 1.3px"],
+ ["장식 16명 이상, 작은 폰","배율 5 · 장식 20px, 그림 15px · 칸 약 1.1px"],
+ ["뒷모습","로그인 전 눈길 · 54×78px · 칸 6px · 색 무작위"]
+];
+(function(){var h='<span class="hh">사람</span>';
+ COLS.forEach(function(c){h+='<span class="hh">'+c[0]+'<small>'+c[1]+'</small></span>';});
+ var r=seeded(7);
+ PEOPLE.forEach(function(P,i){var L=P[2],w=esc(lookWords(L));
+  h+='<span class="who">'+P[0]+'<small>'+P[1]+'</small><small>'+w+'</small></span>';
+  h+='<span class="box big" role="img" aria-label="큰 그림: '+w+'"><span class="glow"></span>'+bigFig(L,5)+'</span>';
+  h+='<span class="box snow" role="img" aria-label="눈길: '+w+'">'+yardSlot(FIG,figPalOf(L))+'</span>';
+  h+='<span class="box list prow" role="img" aria-label="목록: '+w+'"><span class="avatar">'+artStr(outline(AV),3,figPalOf(L))+'</span></span>';
+  h+='<span class="box tree" role="img" aria-label="장식 15명 이하: '+w+'">'+orn(L,6/4,false)+'</span>';
+  h+='<span class="box tree" role="img" aria-label="장식 16명 이상: '+w+'">'+orn(L,6/4,true)+'</span>';
+  h+='<span class="box tree" role="img" aria-label="장식 16명 이상 작은 폰: '+w+'">'+orn(L,5/4,true)+'</span>';
+  h+='<span class="box snow" role="img" aria-label="뒷모습, 이 사람과 상관없는 무작위 색">'+yardSlot(FIG_BACK,anonPal(r))+'</span>';});
+ document.getElementById("sz").innerHTML=h;})();
+
+/* ===== 같아 보이는 쌍: 머리색 = 모자 색 계열일 때 베레모 vs 모자 없음 ===== */
+(function(){var B={skin:1,hair_style:0,hair_color:6,headwear:0,headwear_color:1,accessory:0,accessory_color:0,outfit_color:2,scarf:1,scarf_color:3};
+ function v(o){var L={};for(var k in B)L[k]=B[k];for(k in o)L[k]=o[k];return L;}
+ var PAIRS=[["파란 머리 · 파란 모자",6,1],["빨간 머리 · 빨간 모자",5,0],["금빛 머리 · 노란 모자",3,3],["분홍 머리 · 분홍 모자",7,6]];
+ var h='<span class="hh">쌍</span><span class="hh">큰 그림<small>칸 5px</small></span><span class="hh">눈길<small>칸 6px</small></span><span class="hh">장식 15명 이하<small>45px</small></span><span class="hh">장식 16명 이상<small>24px</small></span><span></span>';
+ PAIRS.forEach(function(P,i){if(i)h+='<span class="gap"></span>';
+  [[1,"베레모"],[0,"모자 없음"]].forEach(function(t){var L=v({hair_color:P[1],headwear_color:P[2],headwear:t[0]?3:0}),w=esc(lookWords(L));
+   h+='<span class="who">'+P[0]+'<small>'+t[1]+'</small></span>';
+   h+='<span class="box big" style="min-height:130px" role="img" aria-label="큰 그림: '+w+'"><span class="glow"></span>'+bigFig(L,5)+'</span>';
+   h+='<span class="box snow" role="img" aria-label="눈길: '+w+'">'+yardSlot(FIG,figPalOf(L))+'</span>';
+   h+='<span class="box tree" role="img" aria-label="장식 15명 이하: '+w+'">'+orn(L,6/4,false)+'</span>';
+   h+='<span class="box tree" role="img" aria-label="장식 16명 이상: '+w+'">'+orn(L,6/4,true)+'</span><span></span>';});});
+ document.getElementById("sz4").innerHTML=h;})();
+flush();
+</script>
+</body>
+</html>
