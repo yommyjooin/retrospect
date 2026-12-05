@@ -45,7 +45,7 @@
 | `/me`, `/sky`, `/more` | 아지트, 하늘, 더보기 | 필요 |
 | `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
 
-- 결정(대표 12-05, D-3): 초대 링크 주소는 `https://<웹 도메인>/i/XXXX-XXXX`다. 도메인 이름·비용은 첫 초대 링크 전에 정한다(대기). 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
+- 결정(대표 12-05, D-3): 초대 링크 주소는 `https://retro.dogu.im/i/XXXX-XXXX`다(도메인 결정 12-05). 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
 - 이유: 짧다. 경로 첫 조각이 고정이라 유니버설 링크(1-4)의 경로 규칙 `/i/*` 하나로 앱에 넘긴다.
 - 초대 링크는 사람들에게 퍼진 뒤 바꿀 수 없다. 그래서 첫 링크 전에 정했다(`web-client-rules.md` D-3).
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
@@ -67,7 +67,7 @@
 - 결정: 앱이 있으면 초대 링크가 앱으로 열리고, 없으면 웹으로 열린다(11-18, overview.md).
 - 방식: 웹 주소 하나를 앱과 웹이 같이 쓴다. 앱이 없으면 같은 주소가 그대로 웹 마당이다. 따로 만드는 fallback 화면은 없다.
 - 확인한 사실(Capacitor 딥링크 안내, https://capacitorjs.com/docs/guides/deep-links):
-  - iOS: `https://<도메인>/.well-known/apple-app-site-association`(확장자 없음), Xcode Associated Domains `applinks:<도메인>`.
+  - iOS: `https://retro.dogu.im/.well-known/apple-app-site-association`(확장자 없음), Xcode Associated Domains `applinks:retro.dogu.im`.
   - Android: `/.well-known/assetlinks.json`.
   - 앱은 `App.addListener('appUrlOpen', …)`으로 열린 주소를 받는다.
 - 추천: 두 파일을 `web/static/.well-known/`에 두고 같은 배포로 올린다. 앱에 넘길 경로는 `/i/*`만이다.

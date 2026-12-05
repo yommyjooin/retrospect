@@ -19,6 +19,7 @@
 | 8. Cloud Run 서비스 | 처음 한 번 만든다 | 뒤로는 배포 워크플로가 배포한다 |
 | 9. GitHub Variables·환경 | 한다 | — |
 | 10. 첫 배포와 확인 | 릴리즈 PR 머지 | 확인 명령 실행, 결과 보고 |
+| 11. 도메인과 Cloudflare | 네임서버 변경, Cloudflare 계정·Workers 유료 전환 | Worker 코드(#80), Pages 도메인 연결 안내 |
 
 에이전트는 GCP 자원을 만들지 않는다. 비용이 드는 설정은 대표가 한다(`AGENTS.md`).
 
@@ -248,6 +249,10 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 `/auth/me`가 503이면 서버 로그에서 `phone crypto is not ready (<예외 종류>)`를 찾는다. 로그에는 예외 종류만 있다.
 
+## 11. 도메인과 Cloudflare (대표, 결정 12-05)
+
+웹 `retro.dogu.im`(Cloudflare Pages), API `api.retro.dogu.im`(Cloudflare Worker → Cloud Run). 절차는 `docs/ops/domain.md`.
+
 ## 되돌리기
 
 - 앱: 이전 리비전으로 트래픽을 옮긴다.
@@ -276,7 +281,8 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 | Secret Manager | $0 근처 | 비밀 버전 6개 무료, 3개 사용 |
 | Cloud KMS | 약 $0.06 + 사용량 | 키 버전 1개. 시작 때 한 번 푼다 |
 | Artifact Registry | $0–1 (가정) | 이미지 정리 정책으로 10개만 |
-| **합계** | **약 $36–40 (약 5만–5.5만 원)** | |
+| Cloudflare Workers | $0 → 공개일 전 $5 | 무료 하루 10만 요청. 공개일 전 유료 월 $5(월 1,000만 요청 포함, 대표 승인 12-05). Pages·DNS는 무료 |
+| **합계** | **약 $36–40, 공개일 전부터 약 $41–45** | |
 
 - 문자 발송(솔라피) 비용은 따로다(ADR 0005).
 - 새 결제 계정의 무료 크레딧이 있으면 그 안에서 시작할 수 있다.
@@ -289,6 +295,6 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
-5. 웹 도메인이 정해지면 CORS.
+5. CORS: 웹 출처 `https://retro.dogu.im`(대표 12-05). API 주소 `api.retro.dogu.im`. 연결은 `docs/ops/domain.md`(Cloudflare Worker).
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).

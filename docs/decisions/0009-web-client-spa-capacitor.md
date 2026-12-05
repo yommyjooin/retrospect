@@ -36,7 +36,7 @@
 - 빌드: 1-A. `ssr = false`, `fallback: 'index.html'`, prerender 없음. 결정(overview.md)을 ADR로 남긴다.
 - 웹 토큰: W5. 결정(대표 2026-12-05, D-1). API가 `HttpOnly`·`Secure`·`SameSite`(Lax 이상) 쿠키로 세션을 준다. 브라우저 JS는 토큰을 읽지 않는다. 웹의 토큰 어댑터는 아무것도 하지 않는다(no-op).
   - 근거(대표): RFC 10017(BCP 212, 2026-08)은 개인정보를 다루는 앱에 서버 쪽 쿠키 세션(BFF 계열)을 권한다. 같은 도메인 앱은 서버 쪽 쿠키 세션 상태를 쓰라고 한다. `localStorage`는 그 출처의 악성 스크립트가 읽는다. OWASP HTML5 Security Cheat Sheet는 세션 식별자를 `localStorage`에 두지 말라고 한다.
-  - 조건: 웹과 API가 같은 사이트다(예: `example.kr` + `api.example.kr`). 도메인 이름은 대표가 정한다(D-3).
+  - 조건: 웹과 API가 같은 사이트다(웹 `retro.dogu.im` + API `api.retro.dogu.im`, D-3 결정 12-05).
   - 처음 제안(W1 `localStorage`)은 버렸다. 제안 이유였던 "서버 기능 없음"은 W5에서도 지켜진다. 쿠키는 웹이 아니라 API가 준다.
 - 앱 토큰: A2. 결정(대표 2026-12-05, D-2). 앱은 `Authorization: Bearer`로 보낸다. 서버는 쿠키와 Bearer를 둘 다 받는다.
 - 웹과 앱의 차이는 `lib/platform/` 플랫폼 어댑터 한 곳에 둔다. 결정(대표 2026-12-05, D-4: frontend.md 1절에 반영). 화면 코드는 플랫폼을 모른다.
@@ -50,7 +50,8 @@
 - 웹과 API를 같은 사이트 주소에 두는 일(도메인 정하기, API 도메인 연결)이 서버 쿠키 발급보다 먼저다.
 - 오류 수집(D-9): 12/25부터 클라이언트·서버 모두, 도구는 우리 API → GCP Cloud Logging·Error Reporting(대표 12-05).
 - 측정(D-6): 웹 → 우리 API → GCP, 서버 이벤트. 제3자 측정 스크립트 없음(대표 12-05, 초대 링크가 능력 URL이라서).
-- 열려 있는 것: 웹 도메인 이름(D-3, API는 `api.<웹 도메인>`).
+- 도메인(D-3): 웹 `retro.dogu.im`, API `api.retro.dogu.im`(대표 12-05).
+- API 연결: Cloudflare Worker → Cloud Run 기본 주소(대표 12-05, 서울 리전은 도메인 매핑이 없다). 공개일 전 Workers 유료 월 5달러 승인.
 - 다시 볼 조건
   - API를 웹과 다른 사이트에 두게 되면 웹 세션(W5)을 다시 본다.
   - 오류 수집 도구(D-9)가 제3자 스크립트면 CSP와 XSS 줄이기를 다시 본다.
