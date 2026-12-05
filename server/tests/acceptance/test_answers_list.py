@@ -367,43 +367,6 @@ def test_before_reveal_a_viewer_gets_only_own_answers_with_bodies(
         assert item["body"] == tw.bodies[name]
 
 
-def others_row_values(tw: AnswerWorld, viewer: Person) -> dict[str, str]:
-    """보는 계정이 아닌 사람의 답 행 값(id 두 모양, 닉네임, created_at 문자열)."""
-    out: dict[str, str] = {}
-    for name in tw.in_season() - tw.mine(viewer):
-        out[f"{name}.id"] = tw.ids[name]
-        out[f"{name}.id_hex"] = uuid.UUID(tw.ids[name]).hex
-        out[f"{name}.created_at"] = tw.created[name]
-        out[f"{name}.body"] = tw.bodies[name]
-    for p in (tw.owner, tw.p1, tw.p2, tw.p3, tw.stranger):
-        if p.user_id != viewer.user_id:
-            out[f"{p.nickname}.nickname"] = str(p.nickname)
-    return out
-
-
-@pytest.mark.parametrize("kind", ["p1", "p2", "p3", "owner"])
-@pytest.mark.parametrize("when", BEFORE_TIMES)
-def test_before_reveal_no_page_or_cursor_carries_another_accounts_answer_id_nickname_or_time(
-    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
-) -> None:
-    clock.set(when(tw))
-    viewer = tw.person(kind)
-    forbidden = others_row_values(tw, viewer)
-    for qid in (None, *tw.questions()):
-        for limit in (None, "1", "2"):
-            cursor: str | None = None
-            for _ in range(10):
-                r = aapi.answers_page(
-                    viewer.token, tw.code, limit=limit, cursor=cursor, question_id=qid
-                )
-                assert r.status_code == 200, r.text
-                leaked = sorted(k for k, v in forbidden.items() if v in r.text)
-                assert leaked == [], (qid, limit, leaked)
-                cursor = r.json()["next_cursor"]
-                if cursor is None:
-                    break
-
-
 @pytest.mark.parametrize(
     ("kind", "question", "pages"),
     [

@@ -66,7 +66,6 @@ class AnswerWorld:
     bodies: dict[str, str] = field(default_factory=dict)  # 이름 -> 본문(고유 표지)
     owners: dict[str, Person | None] = field(default_factory=dict)  # 이름 -> 쓴 계정
     ids: dict[str, str] = field(default_factory=dict)  # 이름 -> 답 id
-    created: dict[str, str] = field(default_factory=dict)  # 이름 -> 응답의 created_at 문자열
     qids: dict[str, str] = field(default_factory=dict)  # 이름 -> 질문 id
     order: list[str] = field(default_factory=list)  # 건 순서(이름)
 
@@ -101,7 +100,6 @@ class AnswerWorld:
     def record(self, name: str, p: Person, item: dict[str, Any]) -> None:
         self.owners[name] = p
         self.ids[name] = item["id"]
-        self.created[name] = item["created_at"]
         self.qids[name] = item["question_id"]
         self.order.append(name)
 
