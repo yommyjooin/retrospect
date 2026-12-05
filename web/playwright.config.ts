@@ -8,17 +8,23 @@ const chromium = {
 	...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {})
 };
 
+// 이 설정이 띄운 서버만 쓴다(reuseExistingServer: false). 포트에 다른 서버(다른 작업 폴더의 preview 등)가 있으면
+// 그 서버로 검사하지 않고 실패한다. 동시에 돌리려면 PW_PORT로 다른 포트를 준다.
+const port = Number(process.env.PW_PORT ?? 4173);
+
 export default defineConfig({
 	testDir: 'tests',
 	testMatch: ['e2e/**/*.e2e.ts', 'acceptance/**/*.e2e.ts'],
 	forbidOnly: !!process.env.CI,
 	reporter: process.env.CI ? 'github' : 'list',
+	// 데모 경로(/dev/scene)가 있는 빌드(VITE_DEMO_ROUTES=1, build-demo/)로 띄운다. 운영 빌드 build/는 건드리지 않는다.
 	webServer: {
-		command: 'npm run build && npm run preview -- --port 4173 --strictPort',
-		port: 4173,
-		reuseExistingServer: !process.env.CI
+		command: `npm run build && npm run preview -- --port ${port} --strictPort`,
+		env: { VITE_DEMO_ROUTES: '1' },
+		url: `http://localhost:${port}/`,
+		reuseExistingServer: false
 	},
-	use: { baseURL: 'http://localhost:4173', hasTouch: true },
+	use: { baseURL: `http://localhost:${port}`, hasTouch: true },
 	projects: [
 		{ name: 'chromium-360', use: { ...chromium, viewport: { width: 360, height: 740 } } },
 		{ name: 'chromium-390', use: { ...chromium, viewport: { width: 390, height: 844 } } },

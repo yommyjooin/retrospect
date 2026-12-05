@@ -65,8 +65,11 @@ lib/scene/
 
 - 논리 격자: 장면 캔버스는 130×96칸이다(proto-yard.md). 모든 자리(트리, 사람, 장식, 말풍선, 누르는 곳)는 칸 단위로 계산한다.
 - 배율 S(CSS px / 칸): proto-yard.md 규칙 그대로다. 7, 6, 5 중 ① `62·S ≤ 폭` ② `56 + 88·S + 84 ≤ 높이`를 둘 다 만족하는 가장 큰 값, 없으면 4.
+- 결정(#88, PM): 이 절과 2-2의 "높이"는 마당 전체 높이 H다. H = 장면 상자 + 하단 내비 84px. 장면 상자는 하단 내비 아래까지 덮는다. 그래서 `sceneGeom`은 장면 상자 높이를 그대로 H로 받는다(시안 `yardGeom`의 `clientHeight + TABH`와 같은 값). 공개일 연출은 화면 전체가 H다.
 - 기기 배율 D(기기 픽셀 / 칸) = `round(S × devicePixelRatio)`. 캔버스는 D로 그린다. 그래서 칸 하나가 늘 정수 기기 픽셀이다.
 - CSS 칸 크기 = `D / devicePixelRatio`. DPR이 정수(2, 3)면 S와 같다. DPR이 소수(Android 2.625 등)면 S와 조금 다르다. 소수 CSS px는 괜찮다. 기기 픽셀이 정수이기 때문이다.
+- 결정(#88): 캔버스 0열의 x(`left`)와 0행의 y(`top` = T)는 기기 픽셀 경계로 반올림한다(`round(값 × dpr) / dpr`). 그래서 칸 경계가 늘 기기 픽셀 경계다. 오차는 0.5 CSS px 이하다.
+- 결정(#88): 캔버스 기기 픽셀 크기 = `round(장면 상자 CSS 크기 × dpr)`(예: 740 × 2.625 = 1942.5 → 1943).
 - 캔버스 CSS: `image-rendering: pixelated`. 1:1로 그리므로 원래는 필요 없다. 브라우저가 크기를 다시 맞출 때 흐려지지 않게 둔다. 가정: iOS Safari가 `pixelated`를 지원한다. 첫 PR에서 caniuse로 확인한다.
 - 그리기: `ctx.imageSmoothingEnabled = false`. 칸 그림은 `fillRect`(칸 × D)로 그린다. 그림을 미리 굽고 싶으면 `OffscreenCanvas`에 칸 1px로 그린 뒤 D배로 `drawImage`한다(추천: 사람 아이콘처럼 되풀이되는 그림).
 
@@ -77,7 +80,7 @@ lib/scene/
 | 가로 | 캔버스 x=65칸(트리 가운데)을 화면 가운데에 둔다. 넘치는 양옆은 잘린다 | proto-yard.md "가로" |
 | 위 | 캔버스 위 남는 곳은 별만 있는 하늘 띠(#0C1230) | proto-yard.md "하늘" |
 | 아래 | 같은 배율 앞쪽 눈 바닥(눈길, 발자국, 눈 둔덕, 작은 나무). 아래 탭은 장면 위에 덮는다. 탭이 생겨도 장면을 다시 계산하지 않는다 | flow-01-entry.md "마당 아래 공간"(`addFore`) |
-| 세로 자리 | `T = max(56 − 8·S, min(0.45·높이 − 47·S, 높이 − 84 − 96·S))` | proto-yard.md "세로" |
+| 세로 자리 | `T = max(56 − 8·S, min(0.45·높이 − 47·S, 높이 − 84 − 96·S))`. 결정(#88): 식의 S 자리에 CSS 칸 크기(D/dpr)를 넣는다. 정수 DPR이면 같은 값이다. 소수 DPR에서도 트리 가운데가 H의 45%에 온다 | proto-yard.md "세로" |
 | 넓은 화면(태블릿·데스크톱) | 추천(designer 확인 필요): 앱 기둥 폭을 최대 480px로 두고 가운데에 놓는다. 양옆은 색 테마 바탕색. 그래서 캔버스가 늘 기둥을 덮는다 | 모바일 우선(frontend-dev 정의) |
 
 ### 2-3. 크기가 바뀔 때
@@ -170,3 +173,82 @@ type IconSpec = {
 4. 범위 밖(Vitest): `"9.9.9.9.9.9.9.9"`, 빈 문자열, 칸 수가 모자란 문자열 → 기본 아이콘, 예외 없음.
 5. `randomIcon`(Vitest): 가짜 난수로 값이 모두 범위 안이다. "다른 얼굴"이 바로 전과 같은 조합을 돌려주지 않는다.
 6. 임시 저장(Vitest·Playwright): 닉네임 짓기에서 새로고침해도 같은 얼굴, 닉네임 저장 200 뒤 `iconDraft` 키 없음.
+
+## 4. 적용 (#88, 장면 엔진 첫 단계)
+
+- 2026-12-05 frontend-dev. 범위: 1-3의 `layout/`, `draw/`, `motion/`, `palette.ts`, `Scene.svelte`, `bake.ts` 자리, 데모 경로. 사람 아이콘(3절)과 공개일 연출은 다음 이슈다.
+- 인수 테스트: `web/tests/acceptance/scene/`(test-designer). 공개 이름은 그 폴더의 `README.md` 표와 `contract.ts`가 원본이다.
+
+### 4-1. 파일
+
+| 파일 (`web/src/lib/scene/`) | 하는 일 |
+|---|---|
+| `types.ts` | `SceneInput`, `ScenePerson`, `SceneGeom`, `CssBox` 등. `index.ts`가 타입을 내보낸다 |
+| `palette.ts` | 픽셀 그림 고유 색. `SKY` #0C1230, `SNOW` #ECEEFB, `TREE_COLORS`, `THEME_CLASS` |
+| `layout/scale.ts` | `pickScale`, `sceneGeom`, 칸 → CSS px(`cssX`, `cssY`), 달 자리 |
+| `layout/seats.ts` | 공개 전 사람 자리 10칸(4-3) |
+| `layout/hit.ts` | `toCssBox`, `sceneHitBoxes`(4-4) |
+| `sprites/grid.ts` | 칸 격자. 칸마다 불투명 단색 하나 |
+| `sprites/yard.ts` | 캔버스 130×96칸 그림(시안 `Y3.paint`를 옮김). 트리 칸 판별 `inTree` |
+| `sprites/ground.ts` | 위 하늘 띠(`addBands`), 아래 앞쪽 눈 바닥(`addFore`) |
+| `sprites/placeholder-person.ts` | 사람 아이콘 전 임시 그림(4-5). 사람 아이콘 이슈에서 지운다 |
+| `draw/index.ts` | `drawScene`: 칸 격자를 기기 픽셀로 칠한다 |
+| `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
+| `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
+| `bake.ts` | `bakeScene`: 정지 장면을 PNG Blob으로. `OffscreenCanvas`가 없으면 `null`. 캡션 글자는 단체 사진 이슈에서 더한다(예정) |
+| `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다 |
+
+### 4-2. 그리기
+
+- `drawScene`은 장면 상자 전체를 칠한다. 캔버스 위 줄은 하늘 띠, 0–95줄은 캔버스 그림, 그 아래는 앞쪽 눈 바닥이다.
+- 칸 (x, y)는 기기 픽셀 `(X0 + x·D, Y0 + y·D, D, D)`다. `X0 = round(left × dpr)`, `Y0 = round(top × dpr)`.
+- `drawScene`은 불투명 단색 `fillRect`만 쓴다. 같은 색 칸은 가로로 이어 한 번에 칠한다.
+- 시안의 투명 겹침(`globalAlpha`)은 격자에 칠할 때 아래 색과 미리 섞는다. 결과는 단색이다.
+- 결정: 트리 칸에는 겹침을 칠하지 않는다. 트리 칸 색은 `TREE_COLORS`에만 있다. 이유: 덮개 맞춤 검사(2-5 3)가 트리 버튼 가운데 점의 색을 그 목록에서 찾는다. 그래서 시안과 두 곳이 다르다. ① 트리 위 별빛 겹침을 그리지 않는다. ② 트리 불빛 둘레 3×3 겹침을 그리지 않는다.
+- 캔버스 130칸보다 장면이 넓으면 캔버스 줄과 눈 바닥 줄은 양끝 칸 색을 늘인다. 하늘 띠는 `SKY`로 채운다.
+- 반짝임: 움직임 줄이기가 아니면 하늘 띠 별 중 4분의 1이 700ms마다 어두워진다. 움직임 줄이기면 `time`과 상관없이 같은 그림이다.
+- 공개 후 그림은 불 켜진 트리다(시안 1안, 방울 없음). 얼굴 장식은 사람 아이콘 이슈에서 그린다(예정).
+
+### 4-3. 사람 자리 (공개 전, 시안 `waitCrowd` 10명 값)
+
+| 자리 | 그림 왼쪽 위 칸(줄이기 전) | 줄 |
+|---|---|---|
+| 0–7 | x 19, 31, 43, 55, 67, 79, 91, 103 / y 83 | 앞줄 |
+| 8, 9 | x 26, 93 / y 70 | 뒷줄 양옆 |
+
+- 그림은 7×11칸이다. 발밑 그림자 한 줄이 y + 11에 있다.
+- 화면 폭 맞춤(시안 `fitRows`): 줄마다 가운데(65)를 두고 간격만 좁힌다. 배율 `k = min(1, (보이는 칸 − 7 − 2.4) / (줄 양끝 가운데 거리))`.
+- 결정(#88): 줄 양끝은 그 줄의 자리 전체로 잡는다. 이유: 누가 더 들어와도 다른 사람 자리가 움직이지 않는다. 시안은 늘 10명이 차 있어 결과가 같다.
+- 결정(#88): x는 칸으로 반올림한다. 그림과 버튼이 같은 칸에 맞는다. 시안은 그림만 반올림했다. 그래서 390×800 공개 전 10명의 트리 버튼 왼쪽은 시안 52px 대신 54px, 오른쪽은 338px 대신 336px다.
+- 0–9가 아닌 자리, 같은 자리의 두 번째 사람은 그리지 않고 버튼도 없다.
+
+### 4-4. 누르는 곳
+
+- `sceneHitBoxes`는 Tab 순서대로 돌려준다: 트리 → 사람(이름 가나다순).
+- 트리 버튼: proto-yard.md "누르는 영역 규칙" 그대로다. 이름은 공개 전·공개 후 모두 "트리: 질문 보기"다(시안 `treeButton`과 같다).
+- 사람 버튼(공개 전): 그림 가운데에 맞춘 48 × (11·칸 + 12)px. `id`는 `seat:<자리>`다.
+- 사람 버튼 이름: 닉네임. 닉네임이 없으면 "기다리는 사람". 나는 뒤에 "(나)"를 붙인다. 내 버튼 위에 "나" 표(16px, `aria-hidden`)를 둔다.
+- 공개 후: 지금은 트리 버튼 하나다. 얼굴 장식 버튼은 사람 아이콘 이슈에서 더한다(예정).
+- 결정(#88): 누르는 곳이 장면 상자 밖으로 나가면 크기를 두고 안으로 민다. 이유: 320 폭(S=4)에서 앞줄 맨 끝 버튼이 왼쪽으로 5px 나간다.
+
+### 4-5. 입력 값
+
+- `ScenePerson.state` 값: `'waiting'`(공개 전 눈길에서 기다리는 사람) 하나. 연출·얼굴 장식 상태는 그 이슈에서 더한다(예정).
+- `ScenePerson.icon`: 3-1의 문자열 모양(`"1.2.0.5.3.1.6.4"`). 지금은 그리지 않는다.
+- 사람 아이콘 전 임시 그림: 뒷모습 모양(`FIG_BACK`) + 한 벌 색(시안 30명 실루엣 색). 닉네임·`icon`과 상관없이 모두 같다. 사람 아이콘 이슈가 `renderPerson`·`renderBack`으로 바꾼다(예정).
+- `colorTheme` → 장면 상자 클래스: `THEME_CLASS`(`night` → `theme-night`, `fir` → `theme-fir`). `tokens.css`의 색 테마 클래스와 하나씩 맞는다(인수 테스트 `palette.test.ts`).
+
+### 4-6. 데모 경로
+
+- 결정(#88, PM): 데모 경로(`/dev/*`)는 빌드 때 환경 변수 `VITE_DEMO_ROUTES=1`일 때만 켠다. 셸 환경 변수로만 준다. `.env` 파일에 두지 않는다. 이유: `scripts/finalize-headers.mjs`는 셸 값만 읽는다.
+- 플래그가 없는 운영 빌드에서 `/dev/*`는 SvelteKit 404 화면이다(`routes/dev/+layout.ts`).
+- 데모 화면 조각(`routes/dev/scene/SceneDemo.svelte`)은 플래그가 켜진 빌드에서만 `import()`한다. 운영 빌드에는 그 조각이 없다. 검사: `tests/rules/build-output.test.ts` "데모 경로"가 `build/`의 JS·HTML에 데모 표식 문자열이 없음을 본다.
+- 데모 빌드는 `build-demo/`에 나온다. 운영 배포 폴더 `build/`에 섞이지 않는다.
+- `/dev/scene`: 모의 데이터 공개 전 10명 장면(닉네임 있는 사람, 나 하나, 닉네임 없는 사람 둘). 화면 전체가 장면 상자다. 링크는 없다.
+- Playwright `webServer`는 `VITE_DEMO_ROUTES=1`로 빌드하고 `vite preview`로 띄운다. `reuseExistingServer: false`다. 포트(기본 4173, `PW_PORT`로 바꿈)에 다른 서버가 있으면 실패한다.
+
+### 4-7. 확인하지 못한 것
+
+- 가정: iOS Safari가 `image-rendering: pixelated`를 지원한다(2-1). #88에서 caniuse를 확인하지 않았다. 1:1로 그리므로 지원하지 않아도 그림은 같다.
+- 실제 기기(중간급 Android) 프레임 측정은 하지 않았다(1-2 다시 볼 조건). 지금 장면은 정지 그림 + 700ms마다 다시 칠하기다.
+

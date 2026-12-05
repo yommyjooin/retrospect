@@ -61,9 +61,9 @@ web/src/
 | `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`) |
 | `npm run lint` | ESLint(경계 규칙 `web-client.md` 2-3) |
 | `npm run check` | `svelte-check`(타입). 경고도 실패다 |
-| `npm run test` | Vitest(`src/**/*.test.ts`, `tests/rules/`). 빌드 결과 검사가 빌드를 한 번 돈다 |
-| `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다 |
-| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`). 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
+| `npm run test` | Vitest(`src/**/*.test.ts`, `tests/rules/`, `tests/acceptance/**/*.test.ts`). 빌드 결과 검사가 운영 빌드를 한 번 돈다 |
+| `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다. `VITE_DEMO_ROUTES=1`이면 데모 경로(`/dev/*`)를 넣고 `build-demo/`에 낸다(`web-client-scene.md` 4-6). 배포는 플래그 없는 `build/`만 쓴다 |
+| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`). 데모 경로가 있는 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)를 포트 4173에 띄운다. 그 포트에 다른 서버가 있으면 실패한다. 다른 포트는 `PW_PORT=<포트>`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
 | `npm run api:types` | 서버 OpenAPI → `src/lib/api/openapi.json`, `schema.d.ts`(2절) |
 
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
