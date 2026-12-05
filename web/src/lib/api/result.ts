@@ -1,0 +1,50 @@
+// 요청 하나의 결과를 화면이 고르기 쉬운 모양으로(#89). 오류 코드는 서버의 {"error": "<코드>"}, 끊김은 status 0.
+// 응답 본문을 로그에 남기지 않는다(web-client-auth.md 2-6).
+import type { ApiClient, ApiMethod, ApiPath, RequestOptions } from './client';
+
+export type ApiResult<T> =
+	| { readonly ok: true; readonly status: number; readonly data: T }
+	| {
+			readonly ok: false;
+			/** 0이면 연결 끊김(fetch가 던짐) */
+			readonly status: number;
+			/** 서버 오류 코드. 끊김은 'network', 본문에 코드가 없으면 'unknown' */
+			readonly error: string;
+			/** Retry-After 초. 없거나 숫자가 아니면 null */
+			readonly retryAfter: number | null;
+	  };
+
+function errorCode(data: unknown): string {
+	if (typeof data === 'object' && data !== null && 'error' in data) {
+		const e = data.error;
+		if (typeof e === 'string' && e !== '') return e;
+	}
+	return 'unknown';
+}
+
+function retryAfterOf(headers: Headers): number | null {
+	const raw = headers.get('Retry-After');
+	if (raw === null || raw.trim() === '') return null;
+	const n = Number(raw);
+	return Number.isFinite(n) ? n : null;
+}
+
+/**
+ * 요청을 보내고 결과를 돌려준다. 던지지 않는다(취소 신호로 멈춘 요청만 던진다).
+ * 성공 본문의 모양은 부르는 쪽이 생성 타입(wire.ts)으로 정한다.
+ */
+export async function send<T>(
+	client: ApiClient,
+	method: ApiMethod,
+	path: ApiPath,
+	options: RequestOptions = {}
+): Promise<ApiResult<T>> {
+	try {
+		const res = await client.request(method, path, options);
+		if (res.ok) return { ok: true, status: res.status, data: res.data as T };
+		return { ok: false, status: res.status, error: errorCode(res.data), retryAfter: retryAfterOf(res.headers) };
+	} catch (e) {
+		if (e instanceof DOMException && e.name === 'AbortError') throw e;
+		return { ok: false, status: 0, error: 'network', retryAfter: null };
+	}
+}

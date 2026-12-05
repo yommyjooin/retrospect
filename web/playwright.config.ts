@@ -3,8 +3,10 @@ import { defineConfig, devices } from '@playwright/test';
 // web-client-rules.md 1절: Chromium·WebKit, 폭 360×740과 390×844.
 // 로컬에서 Playwright 브라우저를 받을 수 없으면 PW_CHROMIUM_PATH로 설치된 Chrome을 쓴다.
 const chromiumPath = process.env.PW_CHROMIUM_PATH;
+// devices['Desktop Chrome']는 hasTouch: false라 아래 use의 hasTouch를 덮는다. 터치 흉내(touchscreen.tap)를 쓰는 테스트가 있어 다시 켠다(#89).
 const chromium = {
 	...devices['Desktop Chrome'],
+	hasTouch: true,
 	...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {})
 };
 
