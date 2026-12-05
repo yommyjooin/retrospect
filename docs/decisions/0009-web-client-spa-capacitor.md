@@ -44,7 +44,7 @@
 
 ## 결과
 
-- frontend.md 1·2·3·4절은 2026-12-05에 고쳤다(D-4, D-1). 요구사항 auth 37행은 planner가 고친다(`web-client-rules.md` 4절 표).
+- frontend.md 1·2·3·4절은 2026-12-05에 고쳤다(D-4, D-1). 요구사항 auth 37행도 같은 날 W5로 고쳤다(`web-client-rules.md` 4절 표).
 - 서버 몫(`web-client-auth.md` 8절): 계약 auth 변경(쿠키 발급, 쿠키·Bearer 둘 다 받기, 로그아웃·계정 삭제 때 쿠키 지우기), CSRF(`SameSite` + `Origin` 허용 목록 검사), CORS(웹 출처에 `Access-Control-Allow-Credentials: true`, 와일드카드 금지, `Retry-After` 노출). 계약 변경은 `/feature` 순서와 대표 승인을 거친다.
 - 감수할 것: XSS가 생기면 토큰은 훔치지 못해도 페이지가 열린 동안 그 사람으로 요청을 보낸다. 측정 스크립트(D-6)도 같은 페이지에서 돈다. 그래서 CSP와 `{@html}` 금지를 그대로 두고 CI에서 검사한다(`web-client-rules.md` 1-2).
 - 웹과 API를 같은 사이트 주소에 두는 일(도메인 정하기, API 도메인 연결)이 서버 쿠키 발급보다 먼저다.

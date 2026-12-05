@@ -18,7 +18,7 @@
     - `docs/decisions/0009-web-client-spa-capacitor.md`(제안)
   - qa-reviewer 두 번 검토했다. 1차 반려 6건과 2차 경미 반려 2건을 반영했다(2차는 PM이 직접 고침).
   - `docs/README.md` 문서 표에 web-client 문서를 더했다.
-- **결정(대표, 12-05)**: `web-client-rules.md` 5절. D-1 웹 세션은 API가 주는 HttpOnly 쿠키(W5, 근거 RFC 10017), 앱은 Bearer + Keychain/Keystore(D-2). D-3 초대 링크 `/i/XXXX-XXXX`. D-4 frontend.md 고침(적용). D-5 "연출 봄"은 서버 기록 + 연출 다시 보기 넣음. D-6 Cloudflare Web Analytics + 서버 이벤트 행동 지표 + 보호 규칙. D-7 아이콘은 클라이언트가 뽑고 닉네임과 함께 저장, 닉네임 짓기 중 기기 임시 저장. D-8 쓰던 글 기기 저장(로그아웃·삭제·30일에 지움). D-9 오류 수집은 웹·앱·서버 모두(도구 대기, 추천: 우리 API → Cloud Logging/Error Reporting). ADR 0009 결정. requirements/auth.md 37행 W5로(planner).
+- **결정(대표, 12-05)**: `web-client-rules.md` 5절. D-1 웹 세션은 API가 주는 HttpOnly 쿠키(W5, 근거 RFC 10017), 앱은 Bearer + Keychain/Keystore(D-2). D-3 초대 링크 `/i/XXXX-XXXX`. D-4 frontend.md 고침(적용). D-5 "연출 봄"은 서버 기록 + 연출 다시 보기 넣음. D-6 Cloudflare Web Analytics + 서버 이벤트 행동 지표 + 보호 규칙. D-7 아이콘은 클라이언트가 뽑고 닉네임과 함께 저장, 닉네임 짓기 중 기기 임시 저장. D-8 쓰던 글 기기 저장(로그아웃·삭제·30일에 지움). D-9 오류 수집은 웹·앱·서버 모두, 도구는 우리 API → GCP Cloud Logging·Error Reporting. 도메인 구조: API는 `api.<웹 도메인>`. ADR 0009 결정. requirements/auth.md 37행 W5로(planner 초안, PM 커밋).
 - **남은 일**
   1. (끝남) 대표 결정 D-1–D-9 반영, frontend.md·requirements/auth.md 고침, ADR 0009 결정.
   2. planner: flows v3에 Q6-9(B), 연출 다시 보기, D-8 반영. designer·content-writer: "연출 다시 보기" 자리·문구.
@@ -26,8 +26,8 @@
   4. designer: system.md 8-2·8-4·6절을 flow-01·proto-yard에 맞추기(`web-client-rules.md` 3-4). 장면 480px 기둥·앱 세로 고정 확인.
   5. 용어집 제안(`web-client-rules.md` 6절): 장면 엔진, 플랫폼 어댑터, 쓰던 글, 색 테마, 사람 아이콘.
   6. 첫 PR에서 확인할 가정 목록은 각 문서의 "가정" 표시.
-- **막힌 것**: 대표 결정 D-1–D-9. 로드맵 18–21 줄은 main이 아니라 `docs/21-sms-limit-note` 브랜치에만 있다.
-- **남은 결정**: D-9 오류 수집 도구, 웹 도메인 이름(W5 조건: 웹과 API가 같은 사이트). Cloudflare 비컨이 `/i/{code}` 경로를 가릴 수 없으면 초대 화면 측정을 뺄지(web-client-auth.md 6절 가정).
+- **막힌 것**: 없음(남은 결정은 아래). 로드맵 18–21 줄은 main이 아니라 `docs/21-sms-limit-note` 브랜치에만 있다.
+- **남은 결정**: 웹 도메인 이름(#80 선행). 측정 비컨 경로: Cloudflare는 경로를 보내고 가리는 설정이 없다(PM 확인 12-05). 시즌 화면이 모두 `/i/{code}` 아래라 처리 방법을 대표가 정한다. 그 전에는 비컨을 싣지 않는다.
 - **덤으로 본 것**: requirements/auth.md 11행 "답을 건 게스트"가 게스트 없음 결정과 어긋남(planner). web-client.md 2-2 의존 표가 `routes/`→`platform` import를 막는데 `+layout.ts`가 `platform.session`을 넘긴다고 적힘(frontend-dev, 첫 코드 PR 전).
 - **다음 시작점**: 서버 몫 이슈(W5 쿠키 세션·CSRF·CORS·Cache-Control·이벤트·오류 수집, `web-client-auth.md` 8절)를 `/feature`로. 연출 봄·아이콘 저장은 #76 댓글(19·20항목).
 

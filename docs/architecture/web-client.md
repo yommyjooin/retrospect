@@ -195,7 +195,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 전문은 [`web-client-auth.md`](web-client-auth.md)에 있다. 서버가 할 일 목록은 그 문서 8절이다.
 - 결정(대표 12-05, D-1): 웹 세션은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키다. 브라우저 JS는 토큰을 읽지 않는다. `fetch`는 `credentials: 'include'`다.
 - 결정(D-2): 앱은 `Authorization: Bearer` + Keychain/Keystore다. 서버는 쿠키와 Bearer를 둘 다 받는다.
-- 결정(D-6): 측정은 Cloudflare Web Analytics + 서버 이벤트다. 결정(D-9): 오류는 클라이언트와 서버 모두에서 모은다. 도구는 대기다.
+- 결정(D-6): 측정은 Cloudflare Web Analytics + 서버 이벤트다. 결정(D-9): 오류는 클라이언트와 서버 모두에서 모은다. 도구는 E1(우리 API → GCP Cloud Logging·Error Reporting)이다.
 
 ## 5. 플랫폼 어댑터 (`lib/platform/`)
 
