@@ -4,6 +4,29 @@
 
 ---
 
+## 2026-12-06 — #64 솔라피 문자 발송기 `SMS_SENDER=solapi` (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/64-solapi-sender`(main 8cd5d3e 위). PR `Closes #64`, `acceptance-change` 라벨 필요.
+
+- **한 일**
+  - 계약 0c7c854(server-foundation "실행 환경"·"`app.sms`", contracts/auth.md), 명확화 de14598(test-designer 모호점 8개).
+  - 인수 테스트 e1d68ca·dfd981f·4a5cfa6(`test_sms_solapi*.py`, `support_solapi.py`, `test_sms_text_length.py`, conftest가 `SOLAPI_*`를 비움). 솔라피는 127.0.0.1 가짜 서버와 `httpx.MockTransport`로만, `block_real_solapi`가 실제 이름 풀이를 막음.
+  - 구현 9a02c61(httpx 런타임 의존성), 7b23eb3(`SmsSendError`, `SolapiSender`, mutmut `only_mutate`에 `app/sms.py`), d68879f(main 선택), 문서 4ee9fc3·9468db0(deploy.md 5·6·8·10, README, .env.example, overview.md, ADR 0005), f61b4f4(단위 테스트).
+  - **QA 1차 반려**(문서: 운영 기본 uvicorn에서는 `app` INFO가 안 보이는데 deploy.md·README가 INFO `SMS sender: solapi` 확인을 적음) → 9468db0. 권고였던 90바이트 단문 테스트 4a5cfa6 추가 → **2차 통과**. pytest 4081 통과(1차), 부분 720 통과(2차), 수동 뮤턴트 10개 모두 잡힘, mutmut sms 242개 중 230 죽음·12 동등 변형.
+- **결정**
+  - 대표(12-06): 문자 본문 지금 문구 그대로(로그인 53바이트, 삭제 74바이트, cp949). 재시도는 연결을 못 맺은 경우(`ConnectError`·`ConnectTimeout`)만 1번. 시도당 5초. 계약 승인.
+  - PM: `type=SMS` 고정(90바이트 넘으면 장문 대신 `rejected`). main에 SOLAPI_* 검사를 private로 따로 두고 hypothesis로 생성자 규칙과 일치 확인(새 공개 이름 없음). connect 제한도 5초(새 상수 없음). 시도마다 새 `AsyncClient`(`trust_env=False`, 리다이렉트 안 따라감). DB 변경 없음 → db-reviewer 생략. 서명 date의 벽시계는 프로토콜 값이라 backend.md "벽시계 금지"의 예외(코드 주석).
+- **남은 일 / 대표 확인**
+  1. 대표: 솔라피 가입·발신번호 등록·충전·키 발급, Secret 세 개 등록, 재배포, 10단계 6번 첫 실제 발송 확인(비용·승인).
+  2. 대표: 솔라피 API 키 **허용 IP를 켜면 Cloud Run에서 막힌다**(나가는 IP 고정 아님). 끄거나 고정 IP NAT(비용).
+  3. 대표 판단(QA 권고): connect 제한과 시도 제한이 같은 5초라 SYN이 버려지는 경우는 `timeout`이 되고 재시도하지 않는다. 재시도는 연결 거부·DNS 실패에만 걸린다. 블랙홀도 재시도하려면 connect 제한 2–3초(최악 지연 약 7–8초, 계약 변경).
+  4. 낮음: 응답 본문 크기 상한 없음, deploy.md에 버그 경로 ERROR `SMS sender SOLAPI rejected the settings` 한 줄 추가, README 긴 줄 정리.
+  5. 운영 로그 수준(`app` INFO가 운영에서 안 보임)을 정할지 별도 이슈 검토.
+- **막힌 것**: 없음. 실제 솔라피 요청·발송·계정 설정은 하지 않음.
+- **다음 시작점**: PR 머지 뒤 대표의 솔라피 설정 → `docs/ops/deploy.md` 5·8·10단계. 코드 쪽 다음 작업은 #76 둘째 덩어리(위 노트).
+
+---
+
 ## 2026-12-05 — #76 계약 정리: 문자 요청 제한 + 첫 덩어리(공개 전 숨기기) (PM, test-designer, backend-dev, db-reviewer, qa-reviewer, planner, designer)
 
 브랜치 `feat/76-otp-request-limits`. main bb67938(#83) 위로 다시 쌓았다(서버·계약 변경 없는 docs 커밋들이라 테스트 영향 없음). PR은 `Refs #76`(이슈는 마지막 덩어리에서 닫는다).
