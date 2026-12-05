@@ -178,6 +178,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
 - `SMS_SENDER`는 넣지 않는다. 솔라피 발송기가 들어오기 전까지 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)은 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
+- `WEB_ORIGINS=https://retro.dogu.im`을 `--set-env-vars`에 넣는다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retro.dogu.im/seasons -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retro.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산
@@ -295,6 +296,6 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
-5. CORS: 웹 출처 `https://retro.dogu.im`(대표 12-05). API 주소 `api.retro.dogu.im`. 연결은 `docs/ops/domain.md`(Cloudflare Worker).
+5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retro.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).
