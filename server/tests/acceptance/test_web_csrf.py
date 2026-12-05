@@ -374,6 +374,10 @@ def test_csrf_403_comes_before_the_401_of_an_unknown_cookie(web: WebApi) -> None
     assert_forbidden(r)
     r = web.send("POST", "/auth/logout", cookie="", x_client=None)
     assert_forbidden(r)
+    r = web.send("POST", "/seasons", cookie="", json={}, x_client=None)
+    assert_forbidden(r)
+    r = web.send("PUT", "/me/nickname", cookie="", json={"nickname": "a"}, origin="null")
+    assert_forbidden(r)
 
 
 def test_csrf_403_comes_before_404_of_a_missing_answer(web: WebApi) -> None:

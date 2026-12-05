@@ -287,6 +287,8 @@ def app_with(monkeypatch: pytest.MonkeyPatch, value: str) -> Iterator[tuple[WebA
 @example(entries=[(ORIGIN, "", "")], stranger=LOCAL)
 @example(entries=[(ORIGIN, " ", "\t"), ("https://retro.example.com/", "", "")], stranger=LOCAL)
 @example(entries=[(LOCAL, "", ""), ("http://example.com", "", "")], stranger=ORIGIN)
+@example(entries=[("", " ", "\t")], stranger=ORIGIN)
+@example(entries=[("", "", ""), (ORIGIN, "", "")], stranger=LOCAL)
 def test_an_origin_is_allowed_exactly_when_every_entry_is_valid_and_it_is_listed(
     auth_db: Any,
     monkeypatch: pytest.MonkeyPatch,
@@ -295,9 +297,10 @@ def test_an_origin_is_allowed_exactly_when_every_entry_is_valid_and_it_is_listed
 ) -> None:
     names = [e for e, _, _ in entries]
     value = ",".join(f"{a}{e}{b}" for e, a, b in entries)
-    all_valid = all(_CONTRACT_FORM.fullmatch(e) for e in names)
+    blank = value.strip(" \t") == ""  # 비었거나 공백류뿐: 빈 목록, 경고 없음
+    all_valid = not blank and all(_CONTRACT_FORM.fullmatch(e) for e in names)
     with app_with(monkeypatch, value) as (api, records):
-        assert len(warnings_in(records)) == (0 if all_valid else 1), (value, all_valid)
+        assert len(warnings_in(records)) == (0 if all_valid or blank else 1), (value, all_valid)
         for e in names:
             if e and _CONTRACT_FORM.fullmatch(e):
                 assert allowed(api, e) is all_valid, (value, e)
