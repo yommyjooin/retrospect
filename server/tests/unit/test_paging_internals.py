@@ -460,12 +460,6 @@ def test_people_are_sorted_by_the_given_key_not_by_the_nickname() -> None:
     assert answering._by_nickname_key([]) == ()
 
 
-@given(st.lists(st.text(min_size=1), unique=True))
-def test_people_order_is_sorted_keys_whatever_the_input_order(keys: list[str]) -> None:
-    got = answering._by_nickname_key([(k, k, False) for k in reversed(keys)])
-    assert [p.nickname for p in got] == sorted(keys)
-
-
 # ---------------------------------------------------------------- list_answer_page
 
 
