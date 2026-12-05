@@ -4,8 +4,8 @@
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 상태: 확정
-- 관련 기능(features.json id): `account-nickname`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
-- 관련 요구사항: `docs/product/requirements/guest-answer.md`
+- 관련 기능(features.json id): `account-nickname`, `person-icon`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
+- 관련 요구사항: `docs/product/requirements/guest-answer.md`, `docs/product/requirements/person-icon-nickname.md`
 - 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로)
 - 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `AnswerView`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
 
@@ -31,6 +31,8 @@
 - `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
 - `User.nickname_key: str | None` — UNIQUE. `nickname`과 `nickname_key`는 둘 다 `NULL`이거나 둘 다 `NULL`이 아니다(DB CHECK). `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
 - 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 그 값을 `PUT /me/nickname`으로 보냈을 때 `400 invalid_nickname`이 될 값이면(금지 글자, 보이는 글자 없음, 길이, 빈 키) 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0006은 이 계약의 규칙을 리비전 안에 고정해 두고 앱 코드를 import하지 않는다(나중에 규칙이 바뀌어도 0006의 동작은 같다). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
+- `User`의 사람 아이콘(#76 2a, 12-06 대표): 9개 정수 열 `icon_skin`, `icon_hair_style`, `icon_hair_color`, `icon_headwear`, `icon_headwear_color`, `icon_accessory`, `icon_accessory_color`, `icon_outfit_color`, `icon_scarf_color`(각각 아래 "사람 아이콘"의 범위 CHECK)와 `User.icon_key: str | None`(UNIQUE). 9개 열과 `icon_key`는 모두 `NULL`이거나 모두 `NULL`이 아니다. `nickname`이 `NULL`이면 아이콘도 `NULL`이고, `nickname`이 있으면 아이콘도 있다(DB CHECK). `icon_key`는 늘 `icon_key_of(그 계정의 9개 값)`이다.
+- 마이그레이션(2a): 이미 `nickname`이 있는 계정마다 아직 아무도 안 쓰는 `icon_key`의 아이콘을 하나씩 넣는다(지금 운영 데이터 없음). `downgrade`는 추가한 열·제약만 지운다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나.
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
@@ -61,18 +63,40 @@
 - 결과 예: `Gini` = `gini` = `GINI` = `Ｇｉｎｉ`(겹침). `Ä` = `ä`(겹침). `Gini` + U+200B, `Gi` + U+202E + `ni`, U+3164만 → `400`. `Gini` + U+200D, `Gini` + U+FE0F → 저장은 되지만 키가 `gini`라 `Gini`와 겹친다. `❤️`(U+2764 U+FE0F)는 저장되고 키는 `❤`. `Gini` + U+034F, `Gini` + U+FE00, `Gini` + U+FDD0, `Gini` + U+0378(미할당), U+2800만, U+0301만 → `400`. `지 니`와 `지니`는 다른 닉네임이다(띄어쓰기는 비교에서 빼지 않는다, RFC 8266과 같음). 탭이 든 `지\t니` → `400`.
 - 닮은 글자(러시아 문자 `а`와 영문 `a` 등, Unicode UTS #39)는 이 계약에서 같게 보지 않는다(로드맵에 후속).
 
+## 사람 아이콘 (#76 2a, 12-06 대표, 부위 표 `design/current/person-icon-parts.md`)
+
+- `Icon`: 키가 정확히 아래 9개인 JSON 객체. 값은 JSON 정수(`true`/`false`, 소수 표기 `1.0`, 문자열은 안 됨)이고 `0 ≤ 값 < 개수`다. 키가 빠지거나 더 있거나 값이 어긋나면 그 필드의 `400 invalid_icon`.
+
+| 키 | 개수 |
+|---|---|
+| `skin` | 5 |
+| `hair_style` | 4 |
+| `hair_color` | 8 |
+| `headwear` | 5 (0 = 없음) |
+| `headwear_color` | 8 |
+| `accessory` | 2 (0 = 없음) |
+| `accessory_color` | 8 |
+| `outfit_color` | 8 |
+| `scarf_color` | 8 |
+
+- 비교 키 `icon_key_of(icon) -> str`: `"{skin}.{hair_style}.{hair_color}.{headwear}.{hc}.{accessory}.{ac}.{outfit_color}"`. `hc`는 `headwear`가 0이면 `-`, 아니면 `headwear_color`. `ac`는 `accessory`가 0이면 `-`, 아니면 `accessory_color`. `scarf_color`는 들지 않는다. 두 아이콘의 비교 키가 같으면 같은 아이콘이다(380,160가지).
+- 서비스 전체에서 같은 `icon_key`는 하나의 계정만 가진다(DB UNIQUE). "없음"인 부위의 색 값은 비교 키에 들지 않지만 받은 값 그대로 저장하고 돌려준다.
+- 응답의 `Icon`은 저장한 9개 값 그대로다. 응답에 `icon_key`는 나오지 않는다.
+
 ## 공통
 
 - 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다.
 - 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다 먼저다. 순서: 준비 안 됨 `503` → 헤더 없음·형식 틀림 `401` → naive `clock` `503` → 세션 조회(DB) 실패는 `503`, 모르는·만료된 토큰은 `401` → 그 뒤 엔드포인트별 검사. 따라서 형식이 맞는 토큰이 있으면 형식이 틀린 초대 코드나 UUID가 아닌 `answer_id`도 naive `clock`이면 `503`, 세션 조회 중 DB 오류면 `503`이다. "DB를 거치지 않고 `404`"는 초대 코드로 시즌을 찾는 SELECT를 하지 않는다는 뜻이다.
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_required`, `invalid_question`, `invalid_answer_body`, `question_closed`, `question_not_open`, `not_participant`, `already_answered`, `season_full`, `answer_locked`, `unauthorized`, `not_found`, `unavailable`.
+- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_required`, `invalid_icon`, `icon_taken`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_closed`, `question_not_open`, `not_participant`, `already_answered`, `season_full`, `answer_locked`, `unauthorized`, `not_found`, `unavailable`.
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
 - 금지 글자: U+0000과 짝 없는 서로게이트(U+D800–U+DFFF). 닉네임과 답 본문에 들어 있으면 그 필드의 `400`이다.
 - 시각 필드는 seasons 계약과 같은 ISO 8601 + UTC 오프셋 문자열.
 - UUID 경로·필드는 파이썬 `uuid.UUID(value)`가 받는 형식이면 그 UUID로 본다.
 
 ### 답 (`AnswerItem`)
+
+`author_icon`은 쓴 계정의 지금 아이콘이다(#76 2a). 답이 있는 계정은 닉네임과 아이콘이 있다.
 
 키는 정확히 이것뿐이다. 계정 id, 번호는 없다:
 
@@ -81,6 +105,7 @@
   "id": str (UUID),
   "question_id": str (UUID),
   "author_nickname": str,
+  "author_icon": Icon,
   "created_at": str,
   "body": str | null,
   "is_mine": bool
@@ -93,7 +118,29 @@
 
 - 성공: `200 {"nickname": str | null}` — 보는 계정의 지금 닉네임. 정한 적 없으면 `null`.
 
+### `GET /me/profile` (#76 2a)
+
+- 성공: `200 {"nickname": str | null, "icon": Icon | null}` — 보는 계정의 지금 값. 둘 다 있거나 둘 다 `null`이다.
+
+### `POST /me/icon-candidates` (#76 2a)
+
+- 요청 본문은 보지 않는다.
+- 성공: `200 {"candidates": [Icon, ...]}` — 정확히 8개. 8개의 `icon_key`는 서로 다르고, 응답을 만들 때 어떤 계정의 `icon_key`와도 같지 않다. 서버는 후보를 잡아 두지 않는다(같은 후보가 다른 계정에게도 갈 수 있다). 후보는 안 쓰인 비교 키 중에서 무작위로 고른다(분포는 테스트하지 않는다). `headwear`·`accessory`가 0인 후보의 색 값도 범위 안이다.
+- 요청 제한: 이 계정의 수락된 요청이 `(now - 60초, now]`에 이미 10번이면, 또는 `(now - 3600초, now]`에 이미 100번이면 `429 {"error": "too_many_requests"}` + `Retry-After`(auth 계약의 `Retry-After` 규칙과 같다: 가장 늦게 풀리는 제한까지 남은 초를 올림, 1 이상). 거절된 요청은 세지 않는다. 계정 단위이고 다른 계정에 영향이 없다. 시각은 `clock()`.
+- 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 아이콘 값·`icon_key`·닉네임이 없다(안 쓰였는지는 후보의 비교 키를 조건으로 넣어 확인한다).
+- 동시성: 같은 계정이 동시에 많이 요청해도 제한을 넘는 수락은 없다. 응답은 `200` 또는 `429`뿐이다.
+
+### `POST /me/profile` (#76 2a, 처음 짓기)
+
+- 요청: `{"nickname": str, "icon": Icon}`. 다른 키는 무시한다.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다: ① `400 invalid_body` ② `nickname`(`PUT /me/nickname`과 같은 규칙) `400 invalid_nickname` ③ `icon` `400 invalid_icon` ④ 이미 닉네임이 있는 계정이면: 저장된 `nickname_key`와 요청 닉네임의 키가 같고 저장된 아이콘 9개 값이 요청과 모두 같으면 `200 {"nickname", "icon"}`(저장된 값, 바뀌는 것 없음), 아니면 `409 profile_exists` ⑤ 다른 계정의 `nickname_key`와 같으면 `409 nickname_taken` ⑥ 다른 계정의 `icon_key`와 같으면 `409 icon_taken`.
+- 성공: `201 {"nickname": str, "icon": Icon}`. `nickname`·`nickname_key`·아이콘 9개 값·`icon_key`를 한 트랜잭션으로 저장한다. 실패한 요청은 아무것도 바꾸지 않는다.
+- 서버가 준 후보인지는 따지지 않는다(범위 안이고 아무도 안 쓰면 받는다, 12-06 N3).
+- 동시성: 서로 다른 계정이 같은 `icon_key`(또는 같은 `nickname_key`)로 동시에 요청하면 정확히 하나만 `201`이고 나머지는 `409 icon_taken`(또는 `409 nickname_taken`)이다. 같은 계정이 동시에 여러 번 요청하면 저장은 한 번이고 응답은 `201`·`200`·`409 profile_exists`뿐이다. 어느 경우도 `503`이 아니다.
+
 ### `PUT /me/nickname`
+
+- (#76 2a) 닉네임 바꾸기 전용이다. 보는 계정의 `nickname`이 `NULL`이면 본문 검사보다 먼저 `409 profile_required`이고 바뀌는 것은 없다(처음 짓기는 `POST /me/profile`). 아이콘은 바꾸지 않는다.
 
 - 요청: `{"nickname": str}`. 다른 키는 무시한다.
 - 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body` ② `nickname`.
@@ -126,16 +173,16 @@
 ```
 {
   "questions": [{"question_id": str (UUID), "has_mine": bool}, ...],
-  "participants": [{"nickname": str, "is_me": bool}, ...]
+  "participants": [{"nickname": str, "icon": Icon, "is_me": bool}, ...]
 }
 ```
 
   - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`. 질문별 답 수는 공개 전후 모두 주지 않는다(12-04 대표 결정 Q2-5).
-  - `participants`: 그 시즌의 함께한 사람 모두(보는 계정 포함). 답이 없는 시즌 주인도 `nickname`이 있으면 든다. 순서는 `nickname_key`의 코드 포인트 오름차순(파이썬 문자열 비교. 한글 음절끼리는 가나다순과 같다). `nickname_key`는 계정마다 다르므로 순서는 하나로 정해진다. `nickname`은 그 계정의 지금 `nickname`. `is_me`는 보는 계정이면 `true`.
+  - `participants`: 그 시즌의 함께한 사람 모두(보는 계정 포함). 답이 없는 시즌 주인도 `nickname`이 있으면 든다. 순서는 `nickname_key`의 코드 포인트 오름차순(파이썬 문자열 비교. 한글 음절끼리는 가나다순과 같다). `nickname_key`는 계정마다 다르므로 순서는 하나로 정해진다. `nickname`·`icon`은 그 계정의 지금 값. `is_me`는 보는 계정이면 `true`.
   - 시즌당 답이 최대 1000개라 `participants`는 최대 1001개다(참여자 1000 + 시즌 주인). 페이지를 나누지 않는다.
   - `len(participants)`는 `season.people_count`와 같다.
 - 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`가 없다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·아이콘 값(9개 열)·`icon_key`가 없다.
 - 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
 
 ### `GET /invites/{code}/answers`
@@ -155,7 +202,7 @@
   1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
   2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
 - 공개 전 요청의 응답에는 다른 계정의 답 `id`, 닉네임, `created_at`이 나오지 않는다(`next_cursor` 포함).
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`가 없다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·아이콘 값(9개 열)·`icon_key`가 없다.
 - 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
 
 ### 페이지 나누기 (공통, #44)
@@ -174,7 +221,7 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9.
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 6, `GET /me/profile` 3.
 
 ### `POST /invites/{code}/answers`
 
