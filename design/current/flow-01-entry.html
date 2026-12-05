@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>흐름 01 — 처음 들어오기 → 첫 답 걸기 (걸 때 로그인) · 눌러 보는 시안</title>
+<title>흐름 01 — 처음 들어오기 → 첫 답 남기기 (남길 때 로그인) · 눌러 보는 시안</title>
 <style>
 /* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
    12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
@@ -204,7 +204,9 @@ input,textarea{font-family:inherit}
 .yhead .ibtn{pointer-events:auto;color:#FFFFFF;filter:drop-shadow(0 1px 0 #0C1230) drop-shadow(0 0 3px #0C1230)}
 .yhead .ibtn:focus{outline:none}.yhead .ibtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px;border-radius:12px}
 .yhead .htitle{color:#FFFFFF;text-shadow:2px 2px 0 #141414,0 0 8px #0C1230,0 0 2px #0C1230}
-.yard.full .ycap{top:60px}
+/* 12-06 대표 결정: 시즌 이름은 두 줄까지, 넘으면 둘째 줄 끝 "…". 머리는 늘어난 만큼 하늘을 덮고 장면(트리·눈길·사람)은 그대로, 공개일 칩과 달만 머리 아래로 내려간다 */
+.yhead .htitle.sm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.yard.full .ycap{top:calc(var(--yhead-h,56px) + 4px)}
 .treebtn{position:absolute;padding:0;margin:0;border:0;background:none;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .treebtn:focus{outline:none}.treebtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
 /* 12-05 대표 결정: 자리는 placeBubble(화면 가로 가운데, 트리 몸통 중간), 꼬리는 아래 가운데에서 트리를 가리킨다. 폭 = 화면 폭 − 좌우 20px, 280px까지 */
@@ -384,12 +386,12 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 <body>
 
 <div class="ctl" id="ctl" role="region" aria-label="테스트 설정">
- <p class="ttl">흐름 01 · 처음 들어오기 → 첫 답 걸기 (걸 때 로그인)</p>
+ <p class="ttl">흐름 01 · 처음 들어오기 → 첫 답 남기기 (남길 때 로그인)</p>
  <p class="ctx">시즌 "솔방울네 크리스마스 트리"(시즌 주인 솔방울, 12월 25일 공개 예정). 인증번호는 <b>123456</b>이면 맞아요. 이미 있는 닉네임: <b>털실</b>, 눈오리, 몽글 등. "운영자"는 쓸 수 없어요. 맞는 초대 코드: <b>7K3M-Q9TD</b>.</p>
  <div class="cgrp"><span>시작</span><button type="button" class="cbtn" data-c="start" data-v="link">초대 링크로 열기</button><button type="button" class="cbtn" data-c="start" data-v="entry">웹 첫 주소로 열기</button><button type="button" class="cbtn" data-c="start" data-v="badlink">깨진 링크로 열기</button><button type="button" class="cbtn" data-c="reenter">마당에 다시 들어오기</button></div>
  <div class="cgrp"><span id="lb-w">들어오는 사람</span><div class="seg2" role="group" aria-labelledby="lb-w"><button type="button" data-c="who" data-v="new" aria-pressed="true">처음 온 사람</button><button type="button" data-c="who" data-v="member" aria-pressed="false">로그인한 사람</button></div></div>
  <div class="cgrp"><span id="lb-a">번호</span><div class="seg2" role="group" aria-labelledby="lb-a"><button type="button" data-c="acct" data-v="new" aria-pressed="true">새 번호</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">쓰던 번호(닉네임 있음)</button></div></div>
- <div class="cgrp"><span id="lb-h">걸기</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hangFail" data-v="no" aria-pressed="true">바로 걸림</button><button type="button" data-c="hangFail" data-v="once" aria-pressed="false">한 번 실패</button></div></div>
+ <div class="cgrp"><span id="lb-h">남기기</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hangFail" data-v="no" aria-pressed="true">바로 남김</button><button type="button" data-c="hangFail" data-v="once" aria-pressed="false">한 번 실패</button></div></div>
  <div class="cgrp"><span id="lb-s">문자 요청(429)</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="gap" aria-pressed="false">60초 안</button><button type="button" data-c="sms" data-v="hour" aria-pressed="false">1시간 10번</button><button type="button" data-c="sms" data-v="day" aria-pressed="false">하루 20번</button><button type="button" data-c="sms" data-v="lock" aria-pressed="false">잠금</button></div></div>
  <div class="cgrp"><span id="lb-l">불러오기</span><div class="seg2" role="group" aria-labelledby="lb-l"><button type="button" data-c="load" data-v="fast" aria-pressed="true">빠름</button><button type="button" data-c="load" data-v="slow" aria-pressed="false">1초 넘음</button><button type="button" data-c="load" data-v="cut" aria-pressed="false">연결 끊김</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
@@ -410,7 +412,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 <div class="faces" id="faces"></div>
 
 <section class="doc" aria-label="가린 사람 견본">
- <h2>가린 사람 견본 (공개 전, 로그인 전·아직 걸지 않은 사람에게, 12-05 A안 뒷모습)</h2>
+ <h2>가린 사람 견본 (공개 전, 로그인 전·아직 남기지 않은 사람에게, 12-05 A안 뒷모습)</h2>
  <p>트리를 바라보고 선 뒷모습. 얼굴·닉네임 없음. 모자·머리·목도리·옷 색은 자리마다 무작위이고 그 사람의 사람 아이콘과 상관없다. 마당 그림(7×11칸)을 크게 보인 것.</p>
 </section>
 <div class="faces" id="anons"></div>
@@ -443,7 +445,7 @@ var HAND={
 };
 function pal(n){return HAND[n]||{H:"#2F6FB5",h:"#FFFFFF",j:"#2F6FB5",F:"#F5C842",O:"#2E7D4A",bg:"#F1EEE4"};}
 var TITLE="솔방울네 크리스마스 트리",OWNER="솔방울";
-/* 이 시즌에 이미 건 사람(proto의 10명에서 털실을 뺀 9명). 자리 순서: proto P10에서 털실 자리에 모과를 넣었다. 내가 걸면 마지막 자리(뒷줄 오른쪽)에 선다 */
+/* 이 시즌에 이미 남긴 사람(proto의 10명에서 털실을 뺀 9명). 자리 순서: proto P10에서 털실 자리에 모과를 넣었다. 내가 남기면 마지막 자리(뒷줄 오른쪽)에 선다 */
 var OTHERS=["솔방울","모과","몽글","귤껍질","눈오리","붕어빵","단팥","호빵","도토리"];
 function byKo(a,b){return a.localeCompare(b,"ko");}
 function outline(map){var h=map.length,w=map[0].length,o=[];
@@ -548,10 +550,10 @@ function lookWords(L){var top=TOPS[L.t],w=HAIRC[L.hc][1]+" "+HAIRS[L.hs]+" 머�
 
 /* ===== 장면 (proto-yard 그대로: sceneGeom, 캔버스, 하늘 띠, 눈, 칩, 트리 버튼, 반짝) ===== */
 var TOPH=56,ASKH=84,TABH=84;
-function sceneGeom(BW,H){var S=4;
+function sceneGeom(BW,H,HD){var S=4;HD=Math.max(TOPH,HD||0);
  [7,6,5].some(function(s){if(62*s<=BW&&88*s+TOPH+ASKH<=H){S=s;return true;}return false;});
  var CROP=Math.round(BW/2-65*S),T=Math.max(TOPH-8*S,Math.min(Math.round(H*.45-47*S),H-ASKH-96*S)),U1=(BW-CROP)/S;
- var g={S:S,CROP:CROP,T:T,BW:BW,H:H,VU:BW/S,MOON:[Math.min(104,Math.floor(U1)-7),Math.max(11,Math.ceil((TOPH+4-T)/S)+5)]};
+ var g={S:S,CROP:CROP,T:T,BW:BW,H:H,VU:BW/S,MOON:[Math.min(104,Math.floor(U1)-7),Math.max(11,Math.ceil((HD+4-T)/S)+5)],TOP:HD};
  g.X=function(u){return CROP+u*S;};g.Y=function(v){return T+v*S;};return g;}
 function placeCanvas(k,g){k.width=130;k.height=96;k.style.left=g.CROP+"px";k.style.top=g.T+"px";k.style.width=130*g.S+"px";k.style.height=96*g.S+"px";}
 function mkCanvas(box,g){var cv=document.createElement("canvas");cv.setAttribute("aria-hidden","true");placeCanvas(cv,g);box.appendChild(cv);return cv;}
@@ -712,6 +714,7 @@ var CODE_OK="7K3MQ9TD";
 /* ================= 한 폰 = 한 앱. 위 큰 폰과 아래 정지 화면이 같은 코드로 돈다 ================= */
 var APPN=0;
 function App(phone,cfg){
+ var TTL=cfg.title||TITLE;/* 시즌 이름(긴 이름 확인용 cfg.title) */
  var U="f"+(++APPN)+"-";
  var host=phone.querySelector(".screens"),base=host.querySelector(".base"),toastEl=phone.querySelector(".ptoast");
  var BOARD=!!cfg.board,RM=BOARD||REDUCED;
@@ -780,9 +783,9 @@ function App(phone,cfg){
  function crowdSet(){return S.hung?OTHERS.concat([S.nick]):OTHERS.slice();}
  function figPal(n){return (S.nick&&n===S.nick&&S.look)?figPalOf(S.look):pal(n);}
  function renderYard(){var tabs=S.loggedIn,sil=!S.hung,hid=U+"yhint";
-  var h='<div class="ymain full"><div class="yhead'+(tabs?'':' nob')+'">'+(tabs?'<button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button>':'')+'<h1 class="htitle sm">'+TITLE+'</h1></div>'
+  var h='<div class="ymain full"><div class="yhead'+(tabs?'':' nob')+'">'+(tabs?'<button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button>':'')+'<h1 class="htitle sm">'+esc(TTL)+'</h1></div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
-   +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 걸고 나면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
+   +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 남기고 나면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
   if(tabs)h+='<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
    return '<button type="button" data-act="tab" data-v="'+t[1]+'"'+(on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';
   setBase("yard",h);
@@ -790,10 +793,10 @@ function App(phone,cfg){
   if(cfg.guide&&YARD){var gd=document.createElement("div");gd.className="guide";gd.setAttribute("aria-hidden","true");gd.style.top=YARD.g.Y(94)+"px";gd.innerHTML="<span>발끝 "+YARD.g.Y(94)+"px</span>";box.appendChild(gd);}}
  /* 가린 사람의 색: 앱마다 한 번 뽑는다(화면 목록은 고정 씨앗) */
  var ANON=(function(){var r=seeded(BOARD?7:(Date.now()%2147483646)+1),a=[];for(var i=0;i<SLOTS.length;i++)a.push(anonPal(r));return a;})();
- /* 공개 전 눈길 (proto Y0.draw). sil = 가린 사람(12-05 Q0-7: 로그인 전·아직 안 건 사람에게 닉네임 없음, 12-05 A안 뒷모습).
-    가린 사람도 누를 수 있고, 누르면 "걸고 나면 누구인지 보여요" 말풍선(12-05) */
+ /* 공개 전 눈길 (proto Y0.draw). sil = 가린 사람(12-05 Q0-7: 로그인 전·아직 안 남긴 사람에게 닉네임 없음, 12-05 A안 뒷모습).
+    가린 사람도 누를 수 있고, 누르면 "남기고 나면 누구인지 보여요" 말풍선(12-05) */
  function drawWait(box,set,sil,onTree,extra,hid){
-  box.innerHTML="";var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
+  box.innerHTML="";var hd=box.parentNode&&box.parentNode.querySelector(".yhead"),HD=Math.max(TOPH,hd?hd.offsetHeight:0);box.style.setProperty("--yhead-h",HD+"px");var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra,HD),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
   var list=fitRows(waitCrowd(set),g.VU);
   var cv=mkCanvas(box,g);paint(cv,0,false,0,0,null,g.MOON);
   var ctx=cv.getContext("2d");list.forEach(function(p){var si=set.indexOf(p.n);figDraw(ctx,sil?FIG_BACK:FIG,Math.round(p.x),p.y,sil?ANON[si]:figPal(p.n),"#1B1530");});
@@ -814,9 +817,9 @@ function App(phone,cfg){
   function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
   function show(nm,live,anon){clear();var t=pos[nm];if(!t)return;sel=nm;
    var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
-   tag.innerHTML=anon?"걸고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
+   tag.innerHTML=anon?"남기고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
-   tag.style.left=tl+"px";tag.style.top=Math.max(TOPH,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
+   tag.style.left=tl+"px";tag.style.top=Math.max(g.TOP,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
   function flash(nm){var t=pos[nm];if(!t)return;var tw=t.r-t.l,th=t.b-t.t;sparks.forEach(function(x){x.remove();});sparks=[];
    var gl=document.createElement("span");gl.className="wglow"+(BOARD?" hold":"");gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(tw-4)+"px";gl.style.height=(th-4)+"px";box.appendChild(gl);sparks.push(gl);
@@ -828,7 +831,7 @@ function App(phone,cfg){
   if(!S.hung&&!S.seenInvite){S.seenInvite=true;showBubble("invite");return;}
   if(S.seenIntro&&S.hung)return;S.seenIntro=true;showBubble("intro");}
  function showBubble(kind){var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");if(!b||!box)return;
-  if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+OWNER+'님의 초대</span>트리에 답을 하나 걸어 줘요.<br>12월 25일에 함께 공개돼요.';}
+  if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+OWNER+'님의 초대</span>트리에 답을 하나 남겨 줘요.<br>12월 25일에 함께 공개돼요.';}
   else{b.classList.remove("inv");b.innerHTML="트리를 누르면<br>질문에 답할 수 있어요";}/* 가운데 280px 폭에서 "수 / 있어요"로 끊기지 않게 줄을 정해 둔다 */
   placeBubble(b);b.classList.add("on");if(!RM)box.classList.add("intro");
   clearTimeout(INTRO_T);INTRO_T=kind==="intro"&&!BOARD?setTimeout(hideIntro,2500):-1;}
@@ -837,7 +840,7 @@ function App(phone,cfg){
     가리지 않을 것: 별(12–20칸)·머리글·공개일 칩(마당 위 ~96px) 위로는 22칸, 사람(70칸 아래) 쪽으로는 꼬리 끝이 68칸 위.
     작은 화면에서 둘이 부딪히면 위(별)를 지킨다. 초대 말풍선(2-1·2-3)과 첫 진입 안내(2-2)가 같은 자리 */
  function placeBubble(b){if(!YARD)return;var g=YARD.g,w=b.offsetWidth,h=b.offsetHeight,
-   lo=Math.max(g.Y(22),TOPH+40),hi=g.Y(68)-8-h,t=Math.min(Math.max(g.Y(46)-h/2,lo),hi);
+   lo=Math.max(g.Y(22),g.TOP+40),hi=g.Y(68)-8-h,t=Math.min(Math.max(g.Y(46)-h/2,lo),hi);
   b.style.left=Math.round((g.BW-w)/2)+"px";b.style.top=Math.round(Math.max(t,lo))+"px";}
  function hideIntro(){if(INTRO_T===null)return;clearTimeout(INTRO_T);INTRO_T=null;var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");
   if(b&&b.classList.contains("on")){b.classList.remove("on");setTimeout(function(){if(!b.classList.contains("on"))b.textContent="";},300);}
@@ -850,11 +853,11 @@ function App(phone,cfg){
  function prowsHTML(){var list=crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}),h="";
   list.forEach(function(p){var me=p===S.nick;h+='<button class="prow'+(me?' mine':'')+'" type="button" data-act="spot" data-n="'+esc(p)+'" aria-label="'+esc(p)+(me?"(나)":"")+', 눈길에서 찾기"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span><span class="nm">'+esc(p)+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span></button>';});return h;}
  function openAskSheet(){hideIntro();var h=sheetHead("질문에 답하기","함께한 사람")
-   +'<div class="sh-scroll rpan" id="'+U+'rp-q" role="tabpanel" aria-labelledby="'+U+'rt-q"><p class="lead">하나만 걸어도 괜찮아요.</p>';
+   +'<div class="sh-scroll rpan" id="'+U+'rp-q" role="tabpanel" aria-labelledby="'+U+'rt-q"><p class="lead">하나만 남겨도 괜찮아요.</p>';
   ZONES.forEach(function(z){h+=zoneHead(z.k);qsOf(z.k).forEach(function(qi){var m=S.mine[qi]!=null;
    h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+esc(Q[qi].t)+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
-  /* [함께한 사람]: 걸기 전(로그인 전 포함)에는 닉네임을 내려받지 않는다(12-05 Q0-7). 무엇을 보일지는 흐름 명세에 없다 → 임시 한 줄 */
-  h+='</div><div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+(S.hung?prowsHTML():'<p class="lead pnote">걸고 나면 함께한 사람의 닉네임이 보여요.</p>')+'</div>';
+  /* [함께한 사람]: 남기기 전(로그인 전 포함)에는 닉네임을 내려받지 않는다(12-05 Q0-7). 무엇을 보일지는 흐름 명세에 없다 → 임시 한 줄 */
+  h+='</div><div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+(S.hung?prowsHTML():'<p class="lead pnote">남기고 나면 함께한 사람의 닉네임이 보여요.</p>')+'</div>';
   bindGrip(pushSheet(h,"질문과 함께한 사람","sizable"));}
  function setReadSeg(b){var sh=b.closest(".sheet"),v=b.dataset.v;if(!sh)return;
   sh.querySelectorAll('[data-act="rseg"]').forEach(function(x){var on=x.dataset.v===v;x.setAttribute("aria-selected",String(on));x.tabIndex=on?0:-1;});
@@ -877,17 +880,17 @@ function App(phone,cfg){
   g.addEventListener("pointercancel",function(){if(y0===null)return;y0=null;if(moved)reset();});}
 
  /* ----- 3. 종이 글쓰기 (proto openEditor) ----- */
- function footHTML(){if(S.loggedIn&&S.nick)return '<span class="avatar">'+myAv()+'</span><span class="w">'+esc(S.nick)+ro(S.nick)+' 걸어요</span>';
-  if(S.loggedIn)return '<span class="w">걸면 닉네임을 지어요</span>';return '<span class="w">걸면 휴대폰 번호로 로그인해요</span>';}
+ function footHTML(){if(S.loggedIn&&S.nick)return '<span class="avatar">'+myAv()+'</span><span class="w">'+esc(S.nick)+ro(S.nick)+' 남겨요</span>';
+  if(S.loggedIn)return '<span class="w">남길 때 닉네임을 지어요</span>';return '<span class="w">남길 때 휴대폰 번호로 로그인해요</span>';}
  function openEditor(qi){var m=S.mine[qi],d=S.drafts[qi],val=d!=null?d:(m||"");
-  pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(m!=null?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">걸기</button></div>'
+  pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(m!=null?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">남기기</button></div>'
    +'<div class="qline">'+zoneMark(Q[qi].z,16)+'<span class="qt" id="'+U+'edq">'+esc(Q[qi].t)+'</span></div><div class="bslot"></div>'
    +'<textarea class="edtext" data-in="draft" data-autofocus aria-labelledby="'+U+'edq" placeholder="떠오르는 대로 한 줄이면 충분해요." maxlength="2000">'+esc(val)+'</textarea>'
    +'<div class="toolbar bottom">'+footHTML()+'</div>',{paper:true,from:"b",data:{q:qi,editor:true}});}
  function editorLayer(){for(var i=LAYERS.length-1;i>=0;i--)if(LAYERS[i].data&&LAYERS[i].data.editor)return LAYERS[i];return null;}
  function hang(){var L=topLayer();if(!L||!L.data||!L.data.editor)return;var ta=L.els[0].querySelector("textarea"),txt=ta.value.trim();
   var bs=L.els[0].querySelector(".bslot");if(bs)bs.innerHTML="";
-  if(!txt){toast("한 줄만 적어도 걸 수 있어요");if(!BOARD)ta.focus();return;}
+  if(!txt){toast("한 줄만 적어도 남길 수 있어요");if(!BOARD)ta.focus();return;}
   S.pending={kind:"hang",q:L.data.q,txt:txt};
   if(!S.loggedIn){openLoginSheet();return;}
   if(!S.nick){openNick();return;}
@@ -895,18 +898,18 @@ function App(phone,cfg){
  function doHang(){var p=S.pending;if(!p)return;
   if(S.failNext){S.failNext=false;backToEditor(true);return;}
   var edit=S.mine[p.q]!=null;S.mine[p.q]=p.txt;delete S.drafts[p.q];S.hung=true;S.pending=null;
-  closeAll(true);renderYard();if(YARD)YARD.flash(S.nick);toast(edit?"고쳐 걸었어요":"걸었어요");}
- /* 이름 저장 뒤 걸기 실패(12-05 Q4-7): 이름은 다시 묻지 않고 글쓰기로. 원본 a4-participant #3·final 3-3의 띠(.banner) 자리 */
+  closeAll(true);renderYard();if(YARD)YARD.flash(S.nick);toast(edit?"고쳐 남겼어요":"남겼어요");}
+ /* 이름 저장 뒤 남기기 실패(12-05 Q4-7): 이름은 다시 묻지 않고 글쓰기로. 원본 a4-participant #3·final 3-3의 띠(.banner) 자리 */
  function backToEditor(fail){while(LAYERS.length&&topLayer()!==editorLayer())closeTop(true);
   var L=topLayer();if(!L)return;var r=L.els[0];r.querySelector(".toolbar").innerHTML=footHTML();
-  if(fail)r.querySelector(".bslot").innerHTML='<div class="banner" role="alert">'+spr("warn",2)+'<p><b>걸지 못했어요.</b> 다시 걸어 주세요.</p></div>';
+  if(fail)r.querySelector(".bslot").innerHTML='<div class="banner" role="alert">'+spr("warn",2)+'<p><b>남기지 못했어요.</b> 다시 남겨 주세요.</p></div>';
   if(S.baseKind==="yard")renderYard();syncInert();}
 
  /* ----- 4. 로그인 (a4-participant #4 시트 모양 + #5 번호·인증번호) ----- */
  function openLoginSheet(){var hang=S.pending&&S.pending.kind==="hang";
-  pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><div class="lgt">'+spr("env",5)+'<h2 id="'+U+'lg-t">'+(hang?'걸기 전에 로그인해요':'시즌을 만들기 전에 로그인해요')+'</h2></div><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+  pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><div class="lgt">'+spr("env",5)+'<h2 id="'+U+'lg-t">'+(hang?'남기기 전에 로그인해요':'시즌을 만들기 전에 로그인해요')+'</h2></div><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
    +'<p class="tbd">자리 문구 · 문구 미정</p>'
-   +'<p class="lead">'+(hang?'쓴 글은 그대로 있고, 로그인하면 바로 걸려요.':'시즌은 로그인한 사람만 만들 수 있어요.')+'</p>'
+   +'<p class="lead">'+(hang?'쓴 글은 그대로 있고, 로그인하면 바로 남아요.':'시즌은 로그인한 사람만 만들 수 있어요.')+'</p>'
    +'<button class="btn primary" type="button" data-act="login-phone">'+spr("phonepx",2)+'휴대폰 번호로 로그인</button>'
    +'<button class="btn line" type="button" data-act="login-kakao">'+spr("kakao",2)+'카카오로 로그인</button>',"로그인","fit lgs");}
  /* 흐름 화면은 머리 제목을 비운다(system.md 4절, 12-05 글자 규칙). 본문 첫 줄(.h2)이 하나뿐인 제목 */
@@ -998,13 +1001,13 @@ function App(phone,cfg){
  var KB=!!phone.querySelector(".kbd");
  function openNick(){var hang=S.pending&&S.pending.kind==="hang";S.face=S.face||(BOARD?SAMPLES[cfg.face||0]:randLook());
   var lw=esc(lookWords(S.face));
-  var L=pushScreen('<div class="top"><button class="ibtn" type="button" data-act="nick-close" aria-label="'+(hang?'걸지 않고 글쓰기로':'닫기')+'">'+ico("close",24)+'</button></div>'
+  var L=pushScreen('<div class="top"><button class="ibtn" type="button" data-act="nick-close" aria-label="'+(hang?'남기지 않고 글쓰기로':'닫기')+'">'+ico("close",24)+'</button></div>'
    +'<div class="nickscroll"><div class="hd"><h1 class="htitle s">닉네임을 지어 주세요</h1><p class="sub" id="'+U+'nm" style="margin-top:4px">다른 사람에게는 이 이름만 보이고, 나중에 바꿀 수 있어요.</p></div>'
    +'<div class="scn" role="img" aria-label="내 사람 아이콘: '+lw+'"><canvas aria-hidden="true"></canvas><span class="glow" aria-hidden="true"></span>'+bigFig(S.face)
    +'</div><div class="facebar"><button class="btn line sm" type="button" data-act="reroll" aria-label="다른 얼굴 받기">'+ico("dice",20)+'다른 얼굴</button></div>'
    +'<div class="nickbody"><label class="flab" for="'+U+'nn">닉네임</label><input class="field" id="'+U+'nn" data-in="nick" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="go" aria-describedby="'+U+'nerr '+U+'nm">'
    +'<div class="errslot" id="'+U+'nerr"></div></div></div>'
-   +'<div class="cta"><button class="btn primary" type="button" data-act="nick-ok">'+(hang?'이 이름으로 걸기':'이 이름으로 시작하기')+'</button></div>'
+   +'<div class="cta"><button class="btn primary" type="button" data-act="nick-ok">'+(hang?'이 이름으로 남기기':'이 이름으로 시작하기')+'</button></div>'
    +'<p class="sr" aria-live="polite" data-live="face"></p>',{from:"r"});
   helloScene(L.els[0].querySelector(".scn"));if(KB)fitNick(L.els[0]);}
  /* final 1-2: 배경은 픽셀 마당(3배) */
@@ -1107,7 +1110,7 @@ function mkPhone(){var d=document.createElement("div");d.className="phone theme-
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
 var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",load:"fast",theme:"night"},MODE="link";
-var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 걸림",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금"},load:{fast:"빠름",slow:"1초 넘음",cut:"연결 끊김"},theme:{night:"남색",fir:"초록"}};
+var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금"},load:{fast:"빠름",slow:"1초 넘음",cut:"연결 끊김"},theme:{night:"남색",fir:"초록"}};
 bindPhone(main);
 function boot(mode){MODE=mode||MODE;if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop");
@@ -1146,13 +1149,13 @@ var SHOTS=[
  {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},
  {id:"2-1",t:"마당 · 처음 들어옴 (탭 없음)",n:"초대 말풍선(누를 때까지). 눈길 위 사람은 트리를 바라보는 뒷모습, 색은 무작위. 아래는 눈 바닥과 트리로 가는 발자국 길. 주황 점선 = 발끝 높이(화면 목록 전용).",cfg:{guide:true},run:function(a){a.yard();}},
  {id:"2-3",t:"마당 · 로그인한 사람이 이 시즌에 처음 (탭 있음)",n:"탭이 눈 바닥 아래쪽을 덮을 뿐 트리·사람 자리는 2-1과 같다(발끝 선이 같은 높이).",cfg:{who:"member",guide:true},run:function(a){a.yard();}},
- {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"걸고 나면 누구인지 보여요\"(자리 문구). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
- {id:"2-2",t:"마당 · 다시 들어옴 (첫 진입 안내)",n:"아직 건 답이 없으면 들어올 때마다 2.5초(4-A). 초대 말풍선은 처음 한 번.",run:function(a){a.yard();a.reenter();}},
- {g:"3 · 질문 고르고 쓰기",s:"트리(1) → 질문 줄(2) → 걸기(3), proto-yard 그대로"},
+ {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"남기고 나면 누구인지 보여요\"(자리 문구). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
+ {id:"2-2",t:"마당 · 다시 들어옴 (첫 진입 안내)",n:"아직 남긴 답이 없으면 들어올 때마다 2.5초(4-A). 초대 말풍선은 처음 한 번.",run:function(a){a.yard();a.reenter();}},
+ {g:"3 · 질문 고르고 쓰기",s:"트리(1) → 질문 줄(2) → 남기기(3), proto-yard 그대로"},
  {id:"3-1",t:"질문 시트 [질문]",n:"proto-yard 그대로. 개수·진행 표시 없음.",run:function(a){a.yard();a.tree();}},
- {id:"3-2",t:"질문 시트 [함께한 사람] · 걸기 전",n:"닉네임을 내려받지 않는 동안 보일 것은 흐름 명세에 없다 → 임시 한 줄.",run:function(a){a.yard();a.tree();a.seg();}},
- {id:"3-3",t:"글쓰기 · 로그인 전",n:"아래 줄 \"걸면 휴대폰 번호로 로그인해요\"(flows 3, 문구 미정). 쓰던 글은 기기에 저장.",run:function(a){toEditor(a);}},
- {g:"3 · 걸 때 로그인",s:"처음 걸 때만. 쓰던 글은 그대로"},
+ {id:"3-2",t:"질문 시트 [함께한 사람] · 남기기 전",n:"닉네임을 내려받지 않는 동안 보일 것은 흐름 명세에 없다 → 임시 한 줄.",run:function(a){a.yard();a.tree();a.seg();}},
+ {id:"3-3",t:"글쓰기 · 로그인 전",n:"아래 줄 \"남길 때 휴대폰 번호로 로그인해요\"(flows 3, 문구 미정). 쓰던 글은 기기에 저장.",run:function(a){toEditor(a);}},
+ {g:"3 · 남길 때 로그인",s:"처음 남길 때만. 쓰던 글은 그대로"},
  {id:"4-1",t:"로그인 시트",n:"제목·한 줄은 자리 문구(content-writer 전). 한 줄은 \"쓴 글이 없어질까\"에만(12-05 문구 정책). \"나중에\" 없음, 닫기는 글쓰기로.",run:function(a){toEditor(a);a.hang();}},
  {id:"4-2",t:"번호 입력 · 빈 칸",n:"12-05 문구 정책: 제목, 믿음 한 줄, 라벨, 칸. 자리표시자·형식 도움말 없음(\"-\"는 칸이 넣는다). 칸 아래는 오류 자리.",run:function(a){toEditor(a);a.hang();a.loginPhone();}},
  {id:"4-2P",t:"번호 · 붙여넣은 \"+82 10 1234 5678\"",n:"자동 채우기·연락처 복사로 들어온 +82, 공백, \"-\"를 숫자로 바꿔 010-1234-5678로 보인다.",run:function(a){toEditor(a);a.hang();a.loginPhone();a.phone("+82 10 1234 5678");}},
@@ -1164,15 +1167,15 @@ var SHOTS=[
  {id:"4-8",t:"긴 제한 · 하루 20번",n:"Retry-After 3600초 넘음. \"내일\"은 24시간 창이라 맞지 않을 수 있다(md PM 확인).",cfg:{sms:"day"},run:function(a){toPhone(a);a.sendOtp();}},
  {id:"4-9",t:"긴 제한 · 연속 10번 틀려 잠김",n:"인증번호 확인의 429는 잠금뿐(계약 auth). 확인·다시 받기를 끄고 \"번호 고치기\"만 남는다.",cfg:{sms:"lock",el:40},run:function(a){toOtp(a);a.otp("481209");}},
  {g:"4 · 닉네임 짓기와 아이콘 받기",s:"인증번호 다음 한 화면, 처음 한 번(12-05 Q4-7)"},
- {id:"5-1",t:"닉네임 짓기 (걸기에서)",n:"무작위 아이콘 + \"다른 얼굴\". 주 버튼 \"이 이름으로 걸기\". 설명 한 문장(12-05 대표 결정).",run:function(a){toOtp(a);a.otp("123456");}},
+ {id:"5-1",t:"닉네임 짓기 (남기기에서)",n:"무작위 아이콘 + \"다른 얼굴\". 주 버튼 \"이 이름으로 남기기\". 설명 한 문장(12-05 대표 결정).",run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-1K",t:"닉네임 짓기 · 키보드 열림",n:"12-05: 제목·장면·칸이 한 스크롤 영역, 주 버튼만 키보드 위에 고정. 키보드가 열리면 칸 라벨이 맨 위로 온다. 회색 = 기기 키보드 자리 336px.",cfg:{kb:true},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-2",t:"이미 있는 닉네임",n:"12-05 대표 A안: 제안 칩을 작게(높이 48 그대로, 글자 700 14·좌우 12). 짧은 닉네임이면 세 칩이 한 줄. 장면·사람은 5-1 그대로.",run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
  {id:"5-2K",t:"이미 있는 닉네임 · 키보드 열림",n:"칸 라벨이 맨 위로 스크롤. 한 줄 칩이라 오류·제안까지 키보드 위에 들어간다.",cfg:{kb:true},run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
  {id:"5-2L",t:"이미 있는 닉네임 · 긴 닉네임 (키보드 닫힘)",n:"칩이 여러 줄이 되면 오류·제안 끝이 보이게 화면 안에서 위로 스크롤한다. 제목이 가려지는 것은 받아들임(12-05 대표).",run:function(a){toOtp(a);a.otp("123456");a.nick("크리스마스눈사람");a.nickOk();}},
  {id:"5-3",t:"닉네임 짓기 (시즌 만들기에서)",n:"같은 화면, 주 버튼만 \"이 이름으로 시작하기\". 아이콘은 들어올 때마다 무작위(여기는 견본 3).",cfg:{face:2},run:function(a){a.entry();a.create();a.loginPhone();a.phone("01012345678");a.sendOtp();a.otp("123456");}},
- {g:"5 · 건 뒤",s:""},
- {id:"6-1",t:"걸었어요 (마당, 로그인 뒤)",n:"토스트 \"걸었어요\" 하나. 내 사람이 눈길에 서고 반짝. 이제 함께한 사람이라 앞모습·색·닉네임이 보이고 탭이 장면 위에 생긴다.",cfg:{face:1},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
- {id:"6-2",t:"걸지 못했어요 (이름 저장 뒤)",n:"이름은 다시 묻지 않고 글쓰기로. 글 그대로, \"걸기\"를 다시 누른다.",cfg:{hangFail:"once"},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
+ {g:"5 · 남긴 뒤",s:""},
+ {id:"6-1",t:"남겼어요 (마당, 로그인 뒤)",n:"토스트 \"남겼어요\" 하나. 내 사람이 눈길에 서고 반짝. 이제 함께한 사람이라 앞모습·색·닉네임이 보이고 탭이 장면 위에 생긴다.",cfg:{face:1},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
+ {id:"6-2",t:"남기지 못했어요 (이름 저장 뒤)",n:"이름은 다시 묻지 않고 글쓰기로. 글 그대로, \"남기기\"를 다시 누른다.",cfg:{hangFail:"once"},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
  {g:"6 · 웹 첫 주소 (로그인하지 않은 사람)",s:"\"코드로 들어가기\" 칸과 \"새 시즌 만들기\"만(12-05 Q0-5). 코드는 8글자(대표 결정)"},
  {id:"7-1",t:"코드로 들어가기 · 빈 칸",n:"12-05 문구 정책: 제목, 라벨, 칸. 설명·도움말 없음. 칸이 대문자로 바꾸고 4글자 뒤 \"-\"를 넣는다.",run:function(a){a.entry();}},
  {id:"7-3",t:"코드 · 소문자·공백·O를 섞어 쳤을 때",n:"\"7k3m q9td\"·\"7K3M-Q9TD\"·\"7k3mq9td\" 모두 7K3M-Q9TD. O→0, I·L→1은 계약이 받아 주므로 칸에서도 바꿔 보인다.",run:function(a){a.entry();a.code("7k3m q9td");}},
