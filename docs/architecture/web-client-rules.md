@@ -46,7 +46,7 @@
 |---|---|---|
 | 터치 영역 | 보이는 `button`, `a[href]`, `input`, `textarea`, `select`, `[role=button]`, `[role=tab]`, `[tabindex="0"]`의 상자가 48×48px 이상. 예외 목록은 비어 있다 | Playwright `boundingBox()` |
 | 글자 크기 | 보이는 글이 있는 모든 요소의 계산된 `font-size`가 13px 이상. 입력칸은 16px 이상 | Playwright `getComputedStyle` |
-| 13px 쓰임 | 13px(`--fs-1`) 글자는 `--t-meta`·`--t-meta-strong` 역할(메타, 아래 탭 라벨, 질문 줄 구역 표시)에만 있다. 다른 역할의 계산된 크기는 14px 이상이다 | Playwright(요소의 역할 클래스와 계산된 크기 대조), eslint(`--fs-1`을 역할 토큰 밖에서 쓰지 않음) |
+| 13px 쓰임 | 13px(`--fs-1`) 글자는 `--t-meta`·`--t-meta-strong` 역할(메타, 아래 탭 라벨, 질문 줄 구역 표시)에만 있다. 다른 역할의 계산된 크기는 14px 이상이다 | Playwright(요소의 역할 클래스와 계산된 크기 대조), stylelint(`--fs-1`을 역할 토큰 밖에서 쓰지 않음, 가정: 규칙은 첫 PR에서 고른다) |
 | 대비 | axe 규칙 `color-contrast`(태그 `wcag2aa`) 위반 0. 장면 위 글처럼 axe가 판단하지 못한 항목(incomplete)은 목록으로 남겨 PR에 붙인다 | `@axe-core/playwright` |
 | 토큰 대비 | 글자·바탕 토큰 쌍(`--tx`/`--bg` 두 색 테마, `--tx-sub`/`--bg`, `--cta-ink`/`--cta`, `--err`/`--paper`, `--meta`/`--paper2`)이 4.5:1 이상 | Vitest(대비 계산 함수) |
 | 움직임 줄이기 | `reducedMotion: 'reduce'`로 열면 `document.getAnimations()`가 비어 있고, 공개일 연출이 마지막 장면으로 바로 간다 | Playwright |
@@ -116,8 +116,8 @@
 | system.md 8-2 인증번호 `type=text`, `enterkeyhint=done` | flow-01 "토큰과 부품"에는 두 속성이 없다 | 둘을 합친다(`web-client-parts.md` 3-2) |
 | system.md 8-4 저절로 포커스: 종이 글쓰기, 인증번호 칸 | flow-01 356행: 글쓰기, 번호 칸, 인증번호 칸 | flow-01(나중 문서) |
 | system.md 6절 시트를 열면 포커스는 제목 | proto-yard "질문 시트 두 높이": 닫기 버튼(`data-autofocus`) | proto-yard(나중 문서, 기준 화면) |
-| flows 10-A 하루 20개를 넘김: "다시 만들 수 있는 시각"을 보인다 | 12-05: 시각을 쓰지 않는다(인증번호 429 결정) | 시각 없이 한 문장. 시즌 만들기 429는 `waitKind` 밖이다(인증 엔드포인트만 다룸). 문구는 content-writer |
-| frontend.md 3절(38행) "번호는 … 서버가 준 가린 번호만" | 인증번호 화면 상황 문구 "010-****-5678로 보냈어요"(system.md 9-2, flow-01)는 클라이언트가 방금 입력한 값으로 만든다 | 화면 결정을 따른다. 본인 화면, 입력 직후라 서버 값이 없다. frontend.md 문장은 4절 표에서 고친다 |
+| flows 10절 분기표(1209행) 하루 20개를 넘김: "다시 만들 수 있는 시각"을 보인다 | 12-05: 시각을 쓰지 않는다(인증번호 429 결정) | 시각 없이 한 문장. 시즌 만들기 429는 `waitKind` 밖이다(인증 엔드포인트만 다룸). 문구는 content-writer |
+| frontend.md 3절(38행) "번호는 … 서버가 준 가린 번호만" | 인증번호 화면 상황 문구 "010-****-5678로 보냈어요"(system.md 9-2, flow-01)는 클라이언트가 방금 입력한 값으로 만든다 | 화면 결정을 따른다. 본인 화면, 입력 직후라 서버 값이 없다. frontend.md 문장은 4절 표에서 고친다(D-4 범위) |
 
 - 위 system.md와의 차이 넷(번호 `autocomplete`, 인증번호 속성, 저절로 포커스, 시트 포커스)은 designer가 system.md를 나중 문서에 맞출 거리다. 웹은 그동안 오른쪽 열을 따른다.
 

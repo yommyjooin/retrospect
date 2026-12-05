@@ -37,7 +37,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 | 목록 스크롤과 끌기 | 첫 버전은 손잡이로만 끈다. 목록을 밀어 시트를 키우지 않는다(proto-yard.md [디자이너], 과제 6 결과로 다시 본다). 넣게 되면: 목록 `scrollTop`이 0이고 아래로 끌 때만 시트가 받는다 |
 | 키보드 | 시트 최대 높이 = 보이는 높이 − 56px. 시트 아래 끝은 `var(--kb)` 위(`web-client-ui.md` 2-2) |
 | 뒤로 가기 | 시트를 열 때 `pushState`로 기록 하나. 높이 바꾸기는 `replaceState`(기록을 늘리지 않음). 그래서 뒤로 한 번이면 닫힌다. Esc·가림막·닫기도 `history.back()`으로 닫는다 |
-| 시트를 연 채 새로고침 | 기록 항목은 남지만 `page.state`는 사라진다(SvelteKit shallow routing). 그래서 시트는 닫힌 채 열리고, 뒤로 가기 한 번이 아무 일 없이 지나간다. 처리(추천): 첫 불러오기에서 `page.state`가 비어 있는데 지난번 시트 표시가 남아 있으면 `replaceState`로 시트 없는 상태로 덮는다. 가정: 이 동작은 SvelteKit 판마다 다를 수 있어 첫 PR에서 확인한다 |
+| 시트를 연 채 새로고침 | 기록 항목은 남지만 `page.state`는 사라진다(SvelteKit shallow routing). 그래서 시트는 닫힌 채 열리고, 뒤로 가기 한 번이 아무 일 없이 지나간다. 처리(결정 아님, 추천): 12/25는 뒤로 가기 한 번이 헛도는 것을 받아들인다. 시트 열림을 주소나 우리 키로 남기지 않는다(SvelteKit 내부 `history.state` 키에 기대지 않기 위해서다). `replaceState`로 덮어도 기록 항목 수는 줄지 않으므로 쓰지 않는다. 가정: 이 동작은 SvelteKit 판마다 다를 수 있어 첫 PR에서 확인한다 |
 | 움직임 줄이기 | 옮겨 가는 움직임 없이 바로 그 높이에 놓는다. 끄는 동안 손가락은 그대로 따른다 |
 | 접근성 | `role="dialog"`, `aria-modal="true"`, 제목으로 이름. 뒤 화면 `inert`. 열면 포커스는 닫기 버튼(`data-autofocus`), 닫으면 연 버튼. Tab 순서: 손잡이 → 닫기 → [질문 \| 함께한 사람] → 목록 |
 

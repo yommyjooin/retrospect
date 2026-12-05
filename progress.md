@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-12-05 — #35 웹 클라이언트 구조 설계 초안 (PM, frontend-dev, qa-reviewer)
+
+브랜치 `docs/35-web-client-structure`. `blocked` 라벨은 대표 지시로 뗐다.
+
+- **한 일**
+  - frontend-dev가 구조 문서 다섯 개와 ADR 초안을 썼다(모두 300줄 이하, 상태: 초안/제안).
+    - `docs/architecture/web-client.md`: 빌드·라우팅, 폴더·의존 방향, 상태·쓰던 글, 토큰·CORS·캐시·민감한 값, 플랫폼 어댑터, 앱 심사
+    - `web-client-ui.md`: 토큰·글꼴·색 테마, 키보드·뷰포트, 문구·429
+    - `web-client-scene.md`: 장면 엔진, 정수 배율, 사람 아이콘 부위 조합
+    - `web-client-parts.md`: 시트 두 높이와 끌기, 쓰던 글 기기 저장, 입력 마스크, 남은 시간
+    - `web-client-rules.md`: 원칙 검사, 기준 문서 부딪침, 승인되면 바꿀 문장, 대표 결정 D-1–D-9, 용어집 제안
+    - `docs/decisions/0009-web-client-spa-capacitor.md`(제안)
+  - qa-reviewer 두 번 검토했다. 1차 반려 6건과 2차 경미 반려 2건을 반영했다(2차는 PM이 직접 고침).
+  - `docs/README.md` 문서 표에 web-client 문서를 더했다.
+- **결정**: 없음. 문서의 내용은 전부 "추천"이다. 대표 결정 목록은 `web-client-rules.md` 5절(D-1–D-9).
+- **남은 일**
+  1. 대표가 D-1–D-9를 정한다. D-1(웹 토큰 보관), D-3(초대 링크 경로), D-4(frontend.md 고치기), D-7(사람 아이콘 누가 뽑나)은 코드 시작 전.
+  2. 승인되면 `web-client-rules.md` 4절 표대로 frontend.md·requirements/auth.md를 고치고 ADR 0009를 "결정"으로 바꾼다.
+  3. backend-dev 이슈: CORS(허용 출처, `Retry-After` 노출) + 인증 응답 `Cache-Control: no-store`. 웹 주소가 정해진 뒤.
+  4. designer: system.md 8-2·8-4·6절을 flow-01·proto-yard에 맞추기(`web-client-rules.md` 3-4). 장면 480px 기둥·앱 세로 고정 확인.
+  5. 용어집 제안(`web-client-rules.md` 6절): 장면 엔진, 플랫폼 어댑터, 쓰던 글, 색 테마, 사람 아이콘.
+  6. 첫 PR에서 확인할 가정 목록은 각 문서의 "가정" 표시.
+- **막힌 것**: 대표 결정 D-1–D-9. 로드맵 18–21 줄은 main이 아니라 `docs/21-sms-limit-note` 브랜치에만 있다.
+- **다음 시작점**: `docs/architecture/web-client-rules.md` 5절. 대표 답을 받아 4절 표를 적용한다.
+
+---
+
 ## 2026-12-05 — #21 디자인: 결정 정리, 흐름·로직 명세, 기준 문서, 확정안 흐름 01 (PM, designer, planner)
 
 브랜치 `docs/21-design-direction`(PR #25, 열림, main 병합 필요 = 대표). 이 세션은 11-21부터 12-05까지 이어졌다. **결정 원본은 `docs/design/mobile-a4.md` "대표 결정" 절들**이다(11-18, 11-21, 12-02, 12-03, 12-04 여러 묶음, 12-05 여러 묶음). 나중 결정이 앞을 덮는다. 이 노트는 요약일 뿐이고, 새 세션은 그 절들을 끝까지 읽는다.

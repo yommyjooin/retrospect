@@ -13,6 +13,7 @@
 | `product/requirements/` | 기능별 요구사항(사람의 말, 열린 질문) | 둘 다 | PM 작성, 대표 확정 |
 | `domain/glossary.md` | 용어집: 용어, 코드 이름, 정의, 쓰지 않을 말 | 둘 다 | PM |
 | `architecture/overview.md` | 시스템 구조, 인증, 데이터 모델, 플랫폼 로드맵 | 둘 다 | backend-dev |
+| `architecture/web-client.md` (+ `-ui`, `-scene`, `-parts`, `-rules`) | 웹 클라이언트 구조: 빌드(SPA + Capacitor), 폴더·의존 방향, 상태, 토큰, 플랫폼 어댑터, 장면 엔진, 부품, 원칙 검사, 대표 결정 목록 (초안, #35) | 에이전트 | frontend-dev (대표 승인) |
 | `architecture/server-foundation.md` | 서버 기반 모듈 계약 (인수 테스트의 기준) | 에이전트 | 대표 승인 |
 | `architecture/contracts/` | 새 모듈·API 계약 (`_template.md`로 시작) | 에이전트 | 대표 승인(동작 변경) / PM(명확화) |
 | `design/` | 브랜드, 디자인 토큰, 화면 명세 | 둘 다 | designer |
