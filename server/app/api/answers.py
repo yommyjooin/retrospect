@@ -80,7 +80,11 @@ _AnswerItem = create_model(
     created_at=(datetime, ...),
     body=(
         str | None,
-        Field(description="보는 계정이 볼 수 없는 답(공개 전 남의 답)은 null"),
+        Field(
+            description=(
+                "볼 수 없는 본문은 null(계약 `AnswerItem`). 공개 전에는 남의 답 행이 오지 않는다"
+            )
+        ),
     ),
     is_mine=(bool, ...),
 )
@@ -104,7 +108,6 @@ _QuestionSummary = create_model(
     "QuestionSummary",
     __config__=_CLOSED,
     question_id=(uuid.UUID, ...),
-    answer_count=(int, ...),
     has_mine=(bool, ...),
 )
 _Participant = create_model(
@@ -304,11 +307,7 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
     if result.summary is not None:
         summary = {
             "questions": [
-                {
-                    "question_id": str(q.question_id),
-                    "answer_count": q.answer_count,
-                    "has_mine": q.has_mine,
-                }
+                {"question_id": str(q.question_id), "has_mine": q.has_mine}
                 for q in result.summary.questions
             ],
             "participants": [
@@ -316,7 +315,7 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
             ],
         }
     return {
-        "season": invite_season(result.season),
+        "season": invite_season(result.season, result.people_count),
         "viewer": {"is_owner": result.is_owner, "is_participant": result.participant},
         "summary": summary,
     }

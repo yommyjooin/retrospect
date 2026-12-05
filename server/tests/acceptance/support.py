@@ -851,11 +851,10 @@ SEASON_DETAIL_KEYS = frozenset(
         "created_at",
         "invite_code",
         "questions",
-        "answer_count",
     }
 )
 INVITE_SEASON_KEYS = frozenset(
-    {"invite_code", "title", "theme", "object_type", "reveal_at", "questions", "answer_count"}
+    {"invite_code", "title", "theme", "object_type", "reveal_at", "questions", "people_count"}
 )
 # 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
 # 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase"}.
@@ -900,7 +899,6 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     assert isinstance(season["invite_code"], str)
     assert DISPLAY_INVITE_CODE.fullmatch(season["invite_code"]), season["invite_code"]
     assert_questions_shape(season["questions"])
-    assert type(season["answer_count"]) is int
     return season
 
 
@@ -915,7 +913,7 @@ def assert_invite_season(season: object) -> dict[str, Any]:
     assert season["object_type"] == "tree"
     instant(season["reveal_at"])
     assert_questions_shape(season["questions"])
-    assert type(season["answer_count"]) is int
+    assert type(season["people_count"]) is int and season["people_count"] >= 0, season
     return season
 
 

@@ -6,7 +6,7 @@
 keyset 페이지.
 
 `/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회. 시계도 인증도 쓰지
-않는다. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다.
+않는다. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다(함께한 사람은 수만).
 
 OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
 `Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
@@ -41,6 +41,7 @@ from app.api.common import (
     unavailable,
 )
 from app.invite_codes import normalize_invite_code
+from app.services import answering
 from app.services import seasons as service
 from app.services.auth import Limited
 
@@ -97,7 +98,6 @@ _SeasonDetail = create_model(
     created_at=(datetime, ...),
     invite_code=(str, _SHOWN_CODE),
     questions=(list[_Question], Field(description="`position` 오름차순")),
-    answer_count=(int, Field(description="그 시즌 질문들의 답 수 합")),
 )
 _InviteSeason = create_model(
     "InviteSeason",
@@ -108,7 +108,7 @@ _InviteSeason = create_model(
     object_type=(_ObjectType, ...),
     reveal_at=(datetime, ...),
     questions=(list[_Question], Field(description="`position` 오름차순")),
-    answer_count=(int, ...),
+    people_count=(int, Field(ge=0, description="함께한 사람 수")),
 )
 _SeasonResult = create_model("SeasonResult", __config__=_CLOSED, season=(_SeasonDetail, ...))
 _SeasonPage = create_model(
@@ -209,12 +209,14 @@ def season_detail(view: service.SeasonView) -> dict[str, Any]:
         "created_at": _iso(view.created_at),
         "invite_code": view.shown_invite_code,
         "questions": _questions(view),
-        "answer_count": view.answer_count,
     }
 
 
-def invite_season(view: service.SeasonView) -> dict[str, Any]:
-    """계약 `InviteSeason`. 시즌 id, 주인, 열람 범위, 생성 시각은 넣지 않는다."""
+def invite_season(view: service.SeasonView, people_count: int) -> dict[str, Any]:
+    """계약 `InviteSeason`. 시즌 id, 주인, 열람 범위, 생성 시각은 넣지 않는다.
+
+    `people_count`는 함께한 사람 수(`app.services.answering.people_count`)다.
+    """
     return {
         "invite_code": view.shown_invite_code,
         "title": view.title,
@@ -222,7 +224,7 @@ def invite_season(view: service.SeasonView) -> dict[str, Any]:
         "object_type": view.object_type,
         "reveal_at": _iso(view.reveal_at),
         "questions": _questions(view),
-        "answer_count": view.answer_count,
+        "people_count": people_count,
     }
 
 
@@ -344,13 +346,18 @@ async def open_invite(request: Request, code: str) -> Response:
     except ValueError:
         return not_found()
 
-    async def work(session: AsyncSession) -> service.SeasonView | None:
-        return await service.open_by_invite_code(session, normal)
+    async def work(session: AsyncSession) -> dict[str, Any] | None:
+        # 문장 셋: 시즌, 질문, 함께한 사람 수.
+        season = await service.find_by_invite_code(session, normal)
+        if season is None:
+            return None
+        view = await service.view_of(session, season)
+        return invite_season(view, await answering.people_count(session, season))
 
     try:
-        view = await in_transaction(deps, work, _WHAT)
+        shown = await in_transaction(deps, work, _WHAT)
     except Unavailable:
         return unavailable()
-    if view is None:
+    if shown is None:
         return not_found()
-    return JSONResponse({"season": invite_season(view)})
+    return JSONResponse({"season": shown})
