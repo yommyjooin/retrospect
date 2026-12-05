@@ -564,9 +564,19 @@ async def test_concurrent_requests_for_the_same_key_give_exactly_one_200_and_the
             assert r.json() == {"error": "nickname_taken"}
     async with auth_db.connect() as conn:
         keys = (
-            await conn.execute(select(User.nickname_key).where(User.nickname_key.is_not(None)))
+            await conn.execute(
+                select(User.nickname_key).where(User.id.in_([uuid.UUID(p.user_id) for p in people]))
+            )
         ).all()
-    assert [k[0] for k in keys] == ["gini"]
+    # 이긴 하나만 "gini"이고 나머지는 처음 지은 임시 닉네임 그대로다.
+    assert sorted(k[0] for k in keys) == sorted(
+        ["gini"]
+        + [
+            nickname_key_of(p.nickname or "")
+            for p, r in zip(people, results, strict=True)
+            if r.status_code == 409
+        ]
+    )
     winners = [p for p, r in zip(people, results, strict=True) if r.status_code == 200]
     assert nickname_key_of(get_value(aapi, winners[0]) or "") == "gini"
 
