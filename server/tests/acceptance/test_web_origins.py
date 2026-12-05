@@ -3,7 +3,7 @@
 server-foundation `WEB_ORIGINS`.
 
 - `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽는다. 쉼표로 나누고 각 항목의 앞뒤 ASCII
-  공백류를 지운다.
+  공백류(U+0020, 탭, U+000A, U+000D)만 지운다. 다른 공백류가 붙은 항목은 틀린 항목이다.
 - 항목 형식(전부 소문자): `https://<호스트>[:<포트>]`(호스트는 `a-z0-9-.`만),
   `http://localhost[:<포트>]`, `http://127.0.0.1[:<포트>]`. 포트는 ASCII 숫자 1-5자리.
 - 하나라도 틀린 항목이 있으면 목록 전체가 빈 목록이고 `WARNING` 한 줄(값 없음). 앱은 뜬다.
@@ -69,6 +69,34 @@ def test_several_origins_separated_by_commas_with_blanks_are_all_allowed(
     assert allowed(api, "http://127.0.0.1:8080")
     assert not allowed(api, "http://localhost")
     assert not allowed(api, "http://127.0.0.1")
+
+
+def test_entries_are_trimmed_of_space_tab_cr_and_lf(web_app_factory: WebAppFactory) -> None:
+    api = web_app_factory(origins=f"\r\n {ORIGIN}\t\r\n,\n{LOCAL} \r")
+    assert allowed(api, ORIGIN)
+    assert allowed(api, LOCAL)
+
+
+OTHER_BLANKS = {
+    "vertical-tab": "\x0b",
+    "form-feed": "\x0c",
+    "nbsp": "\u00a0",
+    "ideographic-space": "\u3000",
+    "next-line": "\u0085",
+}
+
+
+@pytest.mark.parametrize("blank", list(OTHER_BLANKS.values()), ids=list(OTHER_BLANKS))
+@pytest.mark.parametrize("side", ["leading", "trailing"])
+def test_an_entry_padded_with_another_blank_is_bad_and_empties_the_list(
+    web_app_factory: WebAppFactory, blank: str, side: str
+) -> None:
+    padded = blank + ORIGIN if side == "leading" else ORIGIN + blank
+    with spy_logs() as spy:
+        api = web_app_factory(origins=f"{padded},{LOCAL}")
+    assert len(warnings_in(spy.records)) == 1
+    assert not allowed(api, ORIGIN)
+    assert not allowed(api, LOCAL)
 
 
 VALID_SINGLE = {
@@ -257,7 +285,7 @@ INVALID_ORIGIN = st.builds(
 _CONTRACT_FORM = re.compile(
     r"https://[a-z0-9.-]+(:[0-9]{1,5})?|http://(localhost|127\.0\.0\.1)(:[0-9]{1,5})?"
 )
-_PAD = st.sampled_from(["", " ", "  ", "\t", " \t "])
+_PAD = st.sampled_from(["", " ", "  ", "\t", " \t ", "\n", "\r\n"])
 
 
 @contextmanager
@@ -297,7 +325,7 @@ def test_an_origin_is_allowed_exactly_when_every_entry_is_valid_and_it_is_listed
 ) -> None:
     names = [e for e, _, _ in entries]
     value = ",".join(f"{a}{e}{b}" for e, a, b in entries)
-    blank = value.strip(" \t") == ""  # 비었거나 공백류뿐: 빈 목록, 경고 없음
+    blank = value.strip(" \t\n\r") == ""  # 비었거나 공백류뿐: 빈 목록, 경고 없음
     all_valid = not blank and all(_CONTRACT_FORM.fullmatch(e) for e in names)
     with app_with(monkeypatch, value) as (api, records):
         assert len(warnings_in(records)) == (0 if all_valid or blank else 1), (value, all_valid)
