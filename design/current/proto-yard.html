@@ -453,9 +453,10 @@ input,textarea{font-family:inherit}
 .orn2.lit .rvf{box-shadow:0 0 0 3px rgba(255,241,168,.6),0 0 16px 6px rgba(255,220,120,.55)}
 .orn2:focus{outline:none}.orn2:focus-visible{outline:3px dashed var(--cta);outline-offset:2px}
 /* 첫 진입 안내 말풍선 (2.5초). 누름은 통과시킨다 */
-.yintro{position:absolute;left:50%;top:94px;z-index:6;width:max-content;max-width:calc(100% - 32px);transform:translate(-50%,6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:var(--t-body);text-align:center;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
+/* 12-05 대표 결정(flow-01과 같은 규칙): 자리는 placeBubble(화면 가로 가운데, 트리 몸통 중간), 꼬리는 아래 가운데에서 트리를 가리킨다. 폭 = 화면 폭 − 좌우 20px, 280px까지 */
+.yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:var(--t-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
 .yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
-.yintro.on{opacity:1;visibility:visible;transform:translate(-50%,0);transition:opacity .25s,transform .25s}
+.yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
 /* 바텀시트: 질문 시트(공개 전) · 읽기 시트(공개 후, 약 85%) */
 .sheet.tall{top:15%}
 /* 질문 시트 두 높이 (12-04 대표): 기본 높이(공개 전 = 아래에서 최대 620px, 공개 후 = 85%) ↔ 전체 화면(상태 표시줄 바로 아래, top 0).
@@ -977,7 +978,7 @@ var Y3=(function(){
   var tmr;
   function sparkle(ms){box.classList.add("tw");clearTimeout(tmr);tmr=setTimeout(function(){box.classList.remove("tw");},ms||1000);}
   box.addEventListener("click",function(e){if(e.target.closest(".pp,.psign,.ntag"))return;if(sel!=null)clear();});
-  return {clear:clear,flash:function(){sparkle(1400);}};
+  return {g:gg,clear:clear,flash:function(){sparkle(1400);}};
  }
  return {draw:draw,paint:paint,FIG:FIG};
 })();
@@ -1140,10 +1141,18 @@ function enterYard(){if(ST.past)return;var k=ST.phase==="before"?"before":"after
    줄인 움직임이면 반짝 없이 말풍선만 */
 var INTRO_T=null;
 function showIntro(){var b=yardEl.querySelector(".yintro"),box=yardEl.querySelector(".yard.full");if(!b||!box)return;
- /* 공개 후에 아직 건 답이 없으면 걸 수 있다는 것도 알린다 */
- b.textContent=ST.phase==="before"?"트리를 누르면 질문에 답할 수 있어요":(myCount()===0?"트리를 누르면 답을 읽고 걸 수 있어요":"트리를 누르면 모두의 답을 볼 수 있어요");
- b.classList.add("on");if(!RM)box.classList.add("intro");
+ /* 공개 후에 아직 건 답이 없으면 걸 수 있다는 것도 알린다.
+    가운데 280px 폭에서 어색하게 끊기지 않게 "트리를 누르면 / …" 두 줄로 줄을 정해 둔다(flow-01과 같음) */
+ b.innerHTML="트리를 누르면<br>"+(ST.phase==="before"?"질문에 답할 수 있어요":(myCount()===0?"답을 읽고 걸 수 있어요":"모두의 답을 볼 수 있어요"));
+ placeBubble(b,box);b.classList.add("on");if(!RM)box.classList.add("intro");
  clearTimeout(INTRO_T);INTRO_T=setTimeout(hideIntro,2500);}
+/* 말풍선 자리(12-05 대표 결정, flow-01-entry placeBubble 그대로): 화면 가로 가운데, 꼬리는 아래 가운데에서 트리 몸통·선물 쪽을 가리킨다.
+   세로 가운데 = 장면 46칸(트리 셋째 층). 폭은 화면 폭 − 40px, 280px까지(CSS).
+   가리지 않을 것: 별(12–20칸)·머리글·공개일 칩(마당 위 ~96px) 위로는 22칸, 사람(70칸 아래) 쪽으로는 꼬리 끝이 68칸 위.
+   작은 화면에서 둘이 부딪히면 위(별)를 지킨다. 장면 칸은 그린 안(1안·공개 전·3안)의 것을 쓴다 */
+function placeBubble(b,box){var g=(YARD&&YARD.g)||yardGeom(box),w=b.offsetWidth,h=b.offsetHeight,
+  lo=Math.max(g.Y(22),TOPH+40),hi=g.Y(68)-8-h,t=Math.min(Math.max(g.Y(46)-h/2,lo),hi);
+ b.style.left=Math.round(((g.BW||box.clientWidth)-w)/2)+"px";b.style.top=Math.round(Math.max(t,lo))+"px";}
 function hideIntro(){clearTimeout(INTRO_T);INTRO_T=null;var b=yardEl.querySelector(".yintro"),box=yardEl.querySelector(".yard.full");
  if(b&&b.classList.contains("on")){b.classList.remove("on");setTimeout(function(){if(!b.classList.contains("on"))b.textContent="";},300);}
  if(box)box.classList.remove("intro");}
