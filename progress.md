@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-05 — #88 장면 엔진 첫 단계 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/88-scene-engine`(#84 위에 쌓음).
+
+- **한 일**: test-designer가 인수 테스트(`web/tests/acceptance/scene/`, 단위 168개, e2e 36개)를 먼저 썼다(4bf8dfb). frontend-dev가 `lib/scene`(SceneInput·ScenePerson, pickScale·sceneGeom, 사람 자리 10칸, 누르는 곳, 그리기, 팔레트, 움직임 줄이기, 크기 바뀜 감시, bake, Scene.svelte)과 데모 `/dev/scene`을 만들었다.
+- **결정과 이유**(web-client-scene.md 2절·4절): sceneGeom height는 마당 전체 높이. 소수 DPR의 T는 CSS 칸(D/dpr). left·top은 기기 픽셀로 반올림. 사람 자리는 시안 값. state는 'waiting'만. 트리 위 투명 겹침은 생략(덮개 검사가 실제 픽셀 색으로 확인). 사람 버튼은 반올림 전 그림 가운데 기준, 48px 하한 우선. "나" 표는 누르기를 받지 않는다. 데모는 `VITE_DEMO_ROUTES=1` 빌드에서만.
+- **검수**: qa-reviewer 1차 통과(권고) → 버튼 겹침·CI grep 수정 → 2차 반려("나" 표가 뒷줄 버튼 누르기를 가로챔, 처음부터 있던 문제) → 수정 → 3차 통과. vitest 261, e2e 48, check 0/0.
+- **남은 일**: (대표·designer) 장면 폭 384px 미만에서 앞줄 이웃 버튼이 (384−W)/7 px 겹친다(360: 3.43px, 320: 9.14px). 앞줄 인원 줄이기·두 줄·사람 버튼 48px 예외 중 결정 필요. 시안과 다른 점(트리 위 별빛·불빛 번짐 생략, 임시 사람 그림) 확인. (test-designer) 인수 테스트 README의 틀린 문장, 기기 픽셀 반올림·그림 밀림·"나" 표 피하기 테스트 보강. 사람 아이콘·연출은 다음 이슈.
+- **막힌 것**: 없음.
+- **다음 시작점**: #89(흐름 01). #87과 인수 테스트 실행 방식을 #89 통합에서 맞춘다.
 ## 2026-12-05 — #86 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마 (PM, backend-dev, qa-reviewer)
 
 브랜치 `chore/86-openapi-schemas`(main 위).
