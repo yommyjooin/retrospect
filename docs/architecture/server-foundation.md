@@ -14,8 +14,8 @@
   - `SMS_SENDER` — 선택. 기본 앱이 쓸 문자 발송기 이름(#47). 받는 값은 `console`(`ConsoleSender`, 실제로 보내지 않음, 로컬·개발 전용)과 `solapi`(`SolapiSender`, 운영, #64) 둘이다. 앞뒤의 ASCII 공백류(U+0020, 탭 U+0009, 줄바꿈 U+000A·U+000D)를 지우고 ASCII 대소문자를 구분하지 않는다(그 밖의 글자는 변환하지 않는다. 예: 전각 `ｃｏｎｓｏｌｅ`, 앞뒤 U+00A0는 모르는 값). 없거나, 비었거나, 모르는 값이면 "발송기 없음"이다.
   - `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SOLAPI_SENDER_NUMBER` — `SMS_SENDER`가 `solapi`일 때만 읽는다(#64). 운영에서는 Secret Manager로 넣는다. 각 값의 앞뒤 ASCII 공백류(위와 같은 네 글자)를 지운 뒤 판단한다.
     - `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`: ASCII 영문자·숫자(`A`–`Z`, `a`–`z`, `0`–`9`)만으로 된 1–128자.
-    - `SOLAPI_SENDER_NUMBER`(솔라피에 사전등록한 발신번호): 하이픈 `-`을 모두 지운 뒤 ASCII 숫자만으로 된 8–12자. 보낼 때는 하이픈을 지운 값을 쓴다.
-    - 셋 중 하나라도 없거나 규칙에 맞지 않으면 발송기 없음이다. 시작할 때 `WARNING` 한 줄을 남긴다. 줄에는 문제 있는 변수 **이름**만 있고 어느 변수의 값도 없다.
+    - `SOLAPI_SENDER_NUMBER`(솔라피에 사전등록한 발신번호): 앞뒤 공백류를 지운 **다음** 하이픈 `-`을 모두 지우고, 남은 값이 ASCII 숫자만으로 된 8–12자여야 한다(예: `"-\t01012345678"`은 하이픈을 지우면 탭이 남으므로 틀림). 보낼 때는 하이픈을 지운 값을 쓴다.
+    - 셋 중 하나라도 없거나 규칙에 맞지 않으면 발송기 없음이다. 시작할 때 `WARNING` 한 줄을 남긴다. 줄에는 문제 있는(없거나 틀린) 변수의 **이름이 모두** 있고, 문제없는 `SOLAPI_*` 변수의 이름은 없으며, 어느 변수의 값도 없다.
   - DB 연결 풀·시간 제한(#45). 모두 선택이다. 값의 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운 뒤 판단한다. 없거나, 비었거나, 공백류뿐이면 기본값이다. 남은 값은 ASCII 숫자 `0`–`9`만으로 된 10진수여야 한다(부호 `+`·`-`, `_`, 소수점, 지수 `e`, 단위는 정수가 아니다). 정수가 아니거나 범위 밖이면 "DB 준비 안 됨"이다(아래 `app.main`). 표의 이름만 읽는다(접두어 없는 `POOL_SIZE` 등은 읽지 않는다).
 
     | 환경 변수 | 뜻 | 기본값 | 범위 |
@@ -103,17 +103,17 @@
   | `http_status` | 응답 상태가 200이 아님 |
   | `bad_response` | 상태 200인데 본문이 JSON 객체가 아님 |
   | `rejected` | 상태 200, JSON 객체인데 `failedMessageList`가 비어 있지 않은 배열이거나 배열·`null`이 아닌 값 |
-  | `transport` | 그 밖의 HTTP 전송 오류 |
+  | `transport` | 그 밖에 `transport`나 HTTP 라이브러리가 올린 모든 예외(`httpx.PoolTimeout`, `httpx.ProxyError`, 응답 없이 끊김, httpx 예외가 아닌 예외 포함). 다시 시도하지 않는다 |
 
 - `SolapiSender(api_key: str, api_secret: str, sender_number: str, *, base_url: str = "https://api.solapi.com", timeout_seconds: float = 5.0, transport: httpx.AsyncBaseTransport | None = None)` (#64, ADR 0005) — 운영 발송기. `SmsSender`를 만족한다.
   - 생성자는 세 값을 위 환경 변수와 같은 규칙(앞뒤 공백류 지움, 글자·길이, 발신번호 하이픈 지움)으로 검사하고, 어긋나면 `ValueError`. 메시지에 값이 없다. 생성할 때 네트워크에 접속하지 않는다.
   - `base_url`과 `transport`는 테스트용이다(가짜 솔라피 서버, `httpx.MockTransport`). 기본 앱은 둘 다 기본값으로 만든다. `transport`를 주면 모든 요청이 그것을 지난다.
-  - `send(to_e164, text)`는 한 번 시도마다 HTTP 요청을 정확히 하나 보낸다: `POST {base_url}/messages/v4/send-many/detail`, 헤더 `Content-Type: application/json`, 본문 JSON `{"messages": [{"to": <국내 번호>, "from": <발신번호>, "text": <text>, "type": "SMS"}]}`. 그 밖의 키는 넣지 않는다. 국내 번호는 `to_e164`의 `+82`를 `0`으로 바꾼 숫자열이다(`"+821012345678"` → `"01012345678"`). `text`는 바꾸지 않고 그대로 보낸다.
+  - `send(to_e164, text)`는 한 번 시도마다 HTTP 요청을 정확히 하나 보낸다: `POST {base_url}/messages/v4/send-many/detail`(`base_url` 끝의 `/`는 모두 지운 뒤 붙인다. `base_url`의 경로 접두어는 그대로 둔다), 헤더 `Content-Type`의 미디어 타입 `application/json`(`charset` 매개변수는 있어도 된다), 본문 JSON `{"messages": [{"to": <국내 번호>, "from": <발신번호>, "text": <text>, "type": "SMS"}]}`. 그 밖의 키는 넣지 않는다. 국내 번호는 `to_e164`의 `+82`를 `0`으로 바꾼 숫자열이다(`"+821012345678"` → `"01012345678"`). `text`는 바꾸지 않고 그대로 보낸다.
   - 인증 헤더(솔라피 API Key 인증): `Authorization: HMAC-SHA256 apiKey=<api_key>, date=<date>, salt=<salt>, signature=<signature>`. `date`는 보내는 순간의 UTC 시각을 초 단위로 쓴 `YYYY-MM-DDTHH:MM:SSZ`. `salt`는 시도마다 새로 뽑은 무작위 32자 소문자 hex. `signature`는 `api_secret`(UTF-8)을 키로 `date + salt`(UTF-8)에 HMAC-SHA256을 계산한 소문자 hex 64자. 시크릿 자체는 요청 어디에도(헤더, 본문, URL) 들어가지 않는다.
   - 성공: 응답 상태 200이고, 본문이 JSON 객체이고, `failedMessageList`가 없거나 `null`이거나 빈 배열이면 `None`을 돌려준다. 나머지는 모두 `SmsSendError`(위 표).
   - 시간 제한: 한 번의 시도(연결, 보내기, 응답 받기 전부)는 `timeout_seconds`(기본 5초) 안에 끝난다. 넘으면 그 시도는 실패다.
-  - 재시도(2026-12-06 대표 결정): 첫 시도가 **연결을 맺지 못해서**(연결 거부, 이름 풀이 실패, 연결 시간 초과) 실패했을 때만 한 번 더 시도한다. 두 번째 시도는 새 `date`·`salt`·`signature`를 쓴다. 시도는 최대 두 번이다. 응답을 받았거나(상태와 무관), 연결 뒤 시간 초과, 그 밖의 오류는 다시 시도하지 않는다. 그래서 솔라피에 닿았을 수 있는 요청은 다시 보내지 않는다(같은 문자가 두 번 가지 않게).
-  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름(응답 본문 `errorCode` 또는 `failedMessageList[0].statusCode`가 ASCII 영문자·숫자·`_`만의 1–64자일 때만, 아니면 남기지 않음)만 있다. 성공하면 남기지 않거나, 남긴다면 번호는 `mask_phone`으로만 쓴다.
+  - 재시도(2026-12-06 대표 결정): 첫 시도가 **연결을 맺지 못해서** 실패했을 때만 한 번 더 시도한다. "연결을 맺지 못함"은 그 시도에서 `httpx.ConnectError` 또는 `httpx.ConnectTimeout`이 올라온 경우다(연결 거부, 이름 풀이 실패 포함). 시도 전체 시간 제한(`timeout_seconds`)이 끝나서 끊긴 시도는 어느 단계에서 끊겼든 `timeout`이고 다시 시도하지 않는다. 두 번째 시도는 새 `date`·`salt`·`signature`를 쓴다. 시도는 최대 두 번이다. 응답을 받았거나(상태와 무관), 연결 뒤 시간 초과, 그 밖의 오류는 다시 시도하지 않는다. 그래서 솔라피에 닿았을 수 있는 요청은 다시 보내지 않는다(같은 문자가 두 번 가지 않게).
+  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름만 있다. 오류 이름은 `http_status`이면 응답 본문 JSON 객체의 `errorCode`, `rejected`이면 `failedMessageList[0].statusCode`이고, 그 값이 문자열이며 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다(숫자 값, 그 밖의 값, 다른 reason이면 남기지 않는다). 성공하면 남기지 않거나, 남긴다면 번호는 `mask_phone`으로만 쓴다.
   - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것 제외), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
   - 문자 본문은 호출하는 쪽이 정한다(`contracts/auth.md`, `contracts/accounts-delete.md`). 2026-12-06 대표 결정: 지금 문구를 그대로 쓴다. 둘 다 단문(SMS) 90바이트 안이다. `type`을 `SMS`로 고정하므로 더 긴 본문은 장문으로 바뀌지 않고 솔라피가 거절한다(`rejected`).
 
