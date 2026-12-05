@@ -387,6 +387,15 @@ async def test_people_count_of_a_season_without_answers_is_the_owner_with_a_nick
     assert all("answers.body" not in st for st in statements)
 
 
+def test_together_finds_users_by_pk_with_any_array(unit_engine: AsyncEngine) -> None:
+    # 성능 회귀 방지: 조인으로 되돌아가면 users 전체 읽기 계획이 나온다(#76 db-reviewer 3c).
+    for owner in (uuid.uuid4(), None):
+        season = Season(id=uuid.uuid4(), owner_user_id=owner)
+        stmt = answering._together(season, Answer.user_id.expression)
+        flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
+        assert "users.id = ANY (array((SELECT" in flat, flat
+
+
 async def test_viewer_facts_for_a_stranger_have_no_person_rows_only_the_count(sm: SM) -> None:
     owner = await _user(sm, "주인")
     p = await _user(sm, "하나")

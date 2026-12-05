@@ -35,6 +35,7 @@ from sqlalchemy import (
     Select,
     Text,
     Uuid,
+    any_,
     exists,
     func,
     literal,
@@ -182,21 +183,22 @@ def _together(
 ) -> Select[uuid.UUID, str | None, str | None]:
     """함께한 사람의 (`id`, `nickname`, `nickname_key`). `answer_user_id`는 시즌 답의 `user_id` 열.
 
-    계정 id 집합(답한 계정 UNION 시즌 주인)을 먼저 만들고 `users` PK로 찾는다.
+    계정 id 집합(답한 계정 UNION 시즌 주인)을 먼저 배열로 만들고 `users` PK로 찾는다.
     `id IN (...) OR id = 주인`으로 쓰면 OR 때문에 `users` 전체를 읽을 수 있다.
     주인 없는 시즌은 주인 줄이 없다. 답이 있는 계정은 닉네임이 있으므로(계약)
     `nickname IS NOT NULL`은 닉네임 없는 주인만 뺀다.
     """
     answered = select(answer_user_id.label("user_id"))
     ids = (
-        answered.distinct().subquery()
+        answered.distinct()
         if season.owner_user_id is None
-        else union(answered, select(literal(season.owner_user_id, Uuid))).subquery()
+        else union(answered, select(literal(season.owner_user_id, Uuid)))
     )
-    return (
-        select(User.id, User.nickname, User.nickname_key)
-        .join(ids, ids.c.user_id == User.id)
-        .where(User.nickname.is_not(None))
+    # `id = ANY(array(...))`: id 집합을 먼저 배열로 만들어 users PK로만 찾는다. 조인으로 쓰면
+    # users가 10만 행 근처일 때 플래너가 Hash Join + users 전체 읽기를 고른다(#76 db-reviewer 3c).
+    return select(User.id, User.nickname, User.nickname_key).where(
+        User.id == any_(func.array(ids.scalar_subquery())),
+        User.nickname.is_not(None),
     )
 
 
