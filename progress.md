@@ -4,6 +4,36 @@
 
 ---
 
+## 2026-12-06 — #76 둘째 덩어리 준비: 사람 아이콘·닉네임 요구사항 확정, 계약 직전 (PM, designer, planner, test-designer)
+
+브랜치 `feat/76-chunk2`(PR #93 머지 전 머리 244f0b1 위에 쌓음 → **PR 전에 main 8cd5d3e 위로 다시 쌓기**: `git rebase --onto origin/main 244f0b1`). push 전.
+
+- **한 일**
+  - PR #93(문자 제한 + 첫 덩어리) 대표 승인으로 squash 머지(8cd5d3e). `acceptance-change` 라벨은 대표 지시로 PM이 붙임.
+  - 계약: 볼 수 없는 계정의 SELECT 결과 행에도 닉네임 없음(aca8637, answers.md 2곳·seasons.md `GET /invites/{code}`), 인수 테스트 35a10f4(37개, 변형 8개 중 6개는 기존 테스트가 못 잡던 것). **구현은 이미 지킴 → QA 필요**(이 브랜치 PR에서).
+  - `features.json` `reveal-hidden` 단계 2 "트리 API" → "답 목록 API"(대표 승인).
+  - 사람 아이콘: 부위 표 `design/current/person-icon-parts.md`(키 9개), 그림판 `design/current/person-icon-board.html`, 요구사항 `docs/product/requirements/person-icon-nickname.md`(확정, N1–N16 답).
+- **결정 (12-06 대표, 원문 `docs/design/mobile-a4.md` 12-06 절)**
+  - 아이콘은 서비스 전체에서 하나(비교 키 8자리: 목도리 색 뺌, 380,160가지). 서버가 전체에서 안 쓰인 것 중 무작위로 뽑음(한 번에 후보 8개, 1분 10번·1시간 100번). 후보 잡아 두지 않음, 저장 때 겹치면 409 + 새 후보. 닉네임과 같은 요청으로 저장.
+  - 계정에 하나 + 옷차림 층(목도리는 시즌 테마가 두름, 색은 계정). 바꾸기는 아지트(1/8), 닉네임과 같게(어디서나 지금 아이콘, 전 것 30일 잡아 둠).
+  - 남의 닉네임·아이콘은 그 시즌 함께한 사람·주인에게만. 함께한 사람의 아지트에 갈 수 있음(1/8). 답에도 아이콘.
+  - 계정 삭제 뒤 닉네임·아이콘 비교 키 30일 잡아 둠(처리방침 문장 필요).
+  - 작은 그림은 머리 실루엣만 더함(안경·귀마개는 6px 이하에서 안 읽힘). 장식 42px, 목록 42px.
+  - "마당에서 가장 달라 보이게" 뽑기는 뺌.
+- **남은 일 (순서)**
+  1. designer: 그림판 "안 D(머리 실루엣만)"과 숫자(진행 중이었음, 결과는 그림판 md). 끝나면 커밋.
+  2. 브랜치를 main 위로 다시 쌓기.
+  3. **둘째 덩어리 계약 전/후 초안 → 대표 승인**: 닉네임 규칙(띄어쓰기 무시 — `nickname_key`에서 U+0020 빼기, 막는 이름 목록, 바꾼 이름 30일, 30일에 한 번, 되돌리기), 처음 짓기 = 닉네임 + 아이콘 9개 키 필수(`PUT /me/nickname` 나누기), 후보 요청 API, 꾸밈말 제안 API(제한 1분 10번·1시간 100번 추천), `participants`·`AnswerItem`에 아이콘, 409 아이콘 겹침, 볼 수 없는 계정 SQL 행에 아이콘 없음. `features.json` `account-nickname` 문장 변경 + 새 기능(사람 아이콘) 전/후 승인. 크면 2a(아이콘·처음 짓기)·2b(닉네임 보강·바꾸기)로 나눈다.
+  4. 막는 이름·꾸밈말 목록(content-writer 첫 판, 대표 확인).
+  5. 그다음 /feature: test-designer → backend-dev 설계 메모 → db-reviewer(유일 제약, 잡아 두기 표, 후보 8개를 쿼리 하나로) → 구현 → db-reviewer 3c → QA(안티패턴 표, N+1, 쿼리 수, EXPLAIN).
+- **막힌 것 / 메모**
+  - 다른 세션 몫: `docs/architecture/web-client-scene.md` 3절 "웹이 뽑는다" → 서버 후보(frontend-dev), `docs/design/flows.md` v3(Q1-6·Q1-8·Q0-7 덮임, C-2·3·33·34·35 풀림), `flow-01-entry.html` 아이콘 번호·머리색·목록 크기.
+  - 용어집 추가 제안(PM): 사람 아이콘, 꾸밈말, 잡아 둔 이름, 옷차림 층, "다른 계정"(보는 계정 자신 제외).
+  - 테스트 DB: 5434 임시 클러스터(`su postgres`, `/usr/lib/postgresql/16/bin`). 세션이 바뀌면 다시 띄운다(앞 노트 방법).
+- **다음 시작점**: `docs/product/requirements/person-icon-nickname.md` → `docs/architecture/contracts/answers.md` 닉네임 절 전/후 초안.
+
+---
+
 ## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
 
 브랜치 `feat/87-ui-parts`(PR #90).
