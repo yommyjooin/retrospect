@@ -241,6 +241,12 @@ function lookWords(L){var w=HAIR[L.hair_color][1]+" "+HAIR_STYLE[L.hair_style]+"
  w+=", "+CLOTH[L.outfit_color][1]+" 옷";
  if(THEME_SCARF)w+=", "+CLOTH[L.scarf_color][1]+" 목도리";
  return w;}
+/* 작은 그림 머리 실루엣(12-06 대표 결정, md 4절 "작은 그림 칸 표"): 머리 양옆 한 줄에 머리색 칸. 줄 번호 = 머리 모양 [짧은, 긴, 단발, 양갈래] */
+var FIG_SIDE=[[],[3,4,5,6],[3,4],[5,6]],AV_SIDE=[[],[4,5,6,7,8,9],[4,5,6],[7,8,9]];
+function sidePal(L){var p=figPalOf(L);p.A=HAIR[L.hair_color][0];return p;}
+function figSide(L){var g=FIG.map(function(r){return r.split("");});FIG_SIDE[L.hair_style].forEach(function(y){g[y][0]="A";g[y][6]="A";});return g.map(function(r){return r.join("");});}
+function avSide(L){var g=AV.map(function(r){return r.split("");});AV_SIDE[L.hair_style].forEach(function(y){g[y][1]="A";g[y][10]="A";});
+ if(L.hair_style===3){g[8][0]=g[8][11]=g[9][0]=g[9][11]="A";}return g.map(function(r){return r.join("");});}
 /* ===== 12-06: 같은 아이콘 비교 키 (person-icon-parts.md 2절). 피부 포함, "없음"인 모자·장신구의 색은 뺀다. 목도리 색은 넣지 않는다(12-06 대표 B) ===== */
 function compareKey(L){return [L.skin,L.hair_style,L.hair_color,L.headwear,L.headwear?L.headwear_color:"-",L.accessory,L.accessory?L.accessory_color:"-",L.outfit_color].join(".");}
 /* ===== 평가 도구(뽑기에는 쓰지 않음, md 3-2): 마당 크기 다름. 작은 사람 FIG의 다섯 칸 묶음, 무게 = 칸 수(합 30). 피부는 재지 않는다 ===== */
@@ -270,10 +276,10 @@ function partBlock(p){var n=p.list.length,h='<section class="card part"><h3><cod
 document.getElementById("p1").innerHTML=PARTS.slice(0,5).map(partBlock).join("");
 function P(k){return PARTS.filter(function(p){return p.k===k;})[0];}
 document.getElementById("p2").innerHTML=["accessory","accessory_color","outfit_color","scarf_color"].map(function(k){return partBlock(P(k));}).join("")
- +'<section class="card part"><h3><span>얼굴 장식·목록 얼굴 (12×12칸) · 무작위 8명</span></h3><div class="small av" role="img" aria-label="얼굴 견본 8명">'+(function(){var r=seeded(11),h="";for(var i=0;i<8;i++){var L=randLook(r);h+=artStr(outline(AV),3,figPalOf(L));}return h;})()+'</div></section>';
+ +'<section class="card part"><h3><span>얼굴 장식·목록 얼굴 (12×12칸) · 무작위 8명</span></h3><div class="small av" role="img" aria-label="얼굴 견본 8명">'+(function(){var r=seeded(11),h="";for(var i=0;i<8;i++){var L=randLook(r);h+=artStr(outline(avSide(L)),3,sidePal(L));}return h;})()+'</div></section>';
 /* 30명: 서버 규칙(안 쓰인 비교 키에서 고르게, 각자 후보 8개 중 첫 번째를 고름) */
 var CROWD_S=(function(){var r=seeded(2026),t={},out=[];for(var i=0;i<30;i++){var L=serverCandidates(t,r)[0];t[compareKey(L)]=1;out.push(L);}return out;})();
-function yardRow(list,lab){return '<div class="yard" role="img" aria-label="'+lab+'">'+list.map(function(L){return artStr(outline(FIG),3,figPalOf(L));}).join("")+'</div>';}
+function yardRow(list,lab){return '<div class="yard" role="img" aria-label="'+lab+'">'+list.map(function(L){return artStr(outline(figSide(L)),3,sidePal(L));}).join("")+'</div>';}
 /* 서는 자리 규칙 + 30명 */
 var DEMO={skin:2,hair_style:1,hair_color:0,headwear:3,headwear_color:2,accessory:0,accessory_color:0,outfit_color:1,scarf_color:4};
 var SPOTS=[["background:var(--bg)","테마 바탕 그대로 (안 씀)"],["background:#EEF1FB","눈길"],["background:radial-gradient(closest-side,#FFD27A 0,#0C1230 100%)","장면 + 빛"],["circ","목록 동그라미"]];
@@ -281,7 +287,7 @@ document.getElementById("p3").innerHTML='<section class="card part"><h3><span>�
  +SPOTS.map(function(s){return '<div class="spot">'+(s[0]==="circ"?'<span class="sbox circ">':'<span class="sbox" style="'+s[0]+'">')+bigFig(DEMO,3)+'</span>'+s[1]+'</div>';}).join("")+'</div>'
  +'<p class="note">어두운 머리·옷은 테마 바탕 위에서 3:1이 안 된다. 사람은 늘 밝은 자리에 둔다.</p></section>'
  +'<section class="card part"><h3><span>마당 크기 30명 · 서버 규칙(안 쓰인 비교 키에서 고르게)</span></h3>'+yardRow(CROWD_S,"서버 규칙으로 고른 30명")
- +'<p class="note">가장 닮은 두 사람의 다름(평가 도구): '+minPair(CROWD_S)+' (30 중). 작은 그림은 지금 그림이다. 칸 더하기 안은 person-icon-board.html.</p></section>';
+ +'<p class="note">가장 닮은 두 사람의 다름(평가 도구): '+minPair(CROWD_S)+' (30 중). 작은 그림은 머리 실루엣을 더한 그림(12-06)이다.</p></section>';
 </script>
 </body>
 </html>

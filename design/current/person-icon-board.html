@@ -190,7 +190,7 @@ canvas.yf{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 <section class="doc" aria-label="설명">
  <h1>사람 아이콘 그림판 (12-06, 2판)</h1>
  <p>문서는 <code>design/current/person-icon-board.md</code>. 큰 그림(<code>lookMap</code>)은 <code>person-icon-parts.html</code>, 눈길 작은 사람(<code>FIG</code>·<code>figDraw</code>)·뒷모습(<code>FIG_BACK</code>·<code>anonPal</code>)은 <code>flow-01-entry.html</code>, 얼굴 장식(<code>AV</code>·<code>.rvf</code>)은 <code>proto-yard.html</code>에서 옮겼다. 키 9개(목도리는 테마가 두름). 머리색 5개(1·2·5·6·7번)는 새 값(판 8).</p>
- <p>2판에서 새로 그린 것: 안 A·B·C의 작은 그림 칸(판 3–5에 칸 목록). 그 밖의 그림은 옮긴 그대로다.</p>
+ <p>새로 그린 것: 작은 그림 칸. 12-06 대표 결정은 안 D(머리 실루엣만, 판 3). 안 A·B·C(판 4–6)는 검토했으나 고르지 않았다. 그 밖의 그림은 옮긴 그대로다.</p>
 </section>
 
 <!-- 1. 40가지 모양 -->
@@ -218,13 +218,14 @@ canvas.yf{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 </div>
 
 <!-- 3–5. 안 A·B·C -->
-<div class="phone theme-night board" aria-label="그림판 3: 안 A" id="optA"></div>
-<div class="phone theme-night board" aria-label="그림판 4: 안 B" id="optB"></div>
-<div class="phone theme-night board" aria-label="그림판 5: 안 C" id="optC"></div>
+<div class="phone theme-night board" aria-label="그림판 3: 안 D, 머리 실루엣만 (고름)" id="optD"></div>
+<div class="phone theme-night board" aria-label="그림판 4: 안 A, 고르지 않음" id="optA"></div>
+<div class="phone theme-night board" aria-label="그림판 5: 안 B, 고르지 않음" id="optB"></div>
+<div class="phone theme-night board" aria-label="그림판 6: 안 C, 고르지 않음" id="optC"></div>
 
-<!-- 6. 크기별 같은 사람 (추천 적용) -->
-<div class="phone theme-night board" aria-label="그림판 6: 크기별 같은 사람, 추천안 적용">
- <div class="bhd"><h2>크기별 같은 사람 (추천 적용)</h2><p>안 B + 정수 배율 + 새 머리색. 390×844 폰(장면 배율 6). 둘째 칸은 지금 눈길(비교).</p></div>
+<!-- 7. 크기별 같은 사람 (결정 적용) -->
+<div class="phone theme-night board" aria-label="그림판 7: 크기별 같은 사람, 안 D 적용">
+ <div class="bhd"><h2>크기별 같은 사람 (안 D 적용)</h2><p>안 D + 정수 배율(목록·장식 42) + 새 머리색. 390×844 폰(장면 배율 6). 둘째 칸은 지금 눈길(비교).</p></div>
  <section class="card bcard">
   <div class="sz" id="sz"></div>
   <p class="note">뒷모습은 그 사람과 상관없는 무작위 색이고, 칸을 더하지 않는다(서버 값이 아님).</p>
@@ -232,16 +233,16 @@ canvas.yf{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 </div>
 
 <!-- 7. 정수 배율 -->
-<div class="phone theme-night board" aria-label="그림판 7: 목록과 얼굴 장식의 정수 배율">
+<div class="phone theme-night board" aria-label="그림판 8: 목록과 얼굴 장식의 정수 배율">
  <div class="bhd"><h2>목록·장식 정수 배율</h2><p>system.md 7절: 픽셀 그림은 칸 하나를 정수 px로. 얼굴 그림은 14×14칸.</p></div>
  <section class="card bcard">
   <div class="sz szi" id="szi"></div>
-  <p class="note">추천: 목록 원 48 / 그림 42(칸 3). 장식 15명 이하 그림 = 칸 ⌊S/2⌋px(S 6·7 → 42, 장식 48 / S 5 → 28, 장식 34). 16명 이상 그림 14(칸 1), 장식 18. 장식 자리 간격(15명 이하 9칸 = S 6에서 54px, 16명 이상 4.6칸 = 27.6px) 안에 들어간다.</p>
+  <p class="note">12-06 확정: 목록 원 48 / 그림 42(칸 3), 장식 15명 이하 그림 42(칸 3, 장식 48). 제안(확정 밖): S 5에서는 그림 28(칸 2, 장식 34). 16명 이상 그림 14(칸 1), 장식 18. 장식 자리 간격(15명 이하 9칸 = S 6에서 54px, 16명 이상 4.6칸 = 27.6px) 안에 들어간다.</p>
  </section>
 </div>
 
 <!-- 8. 색값 -->
-<div class="phone theme-night board" aria-label="그림판 8: 머리색 바꾼 값">
+<div class="phone theme-night board" aria-label="그림판 9: 머리색 바꾼 값">
  <div class="bhd"><h2>머리색 떼어 놓기</h2><p>머리와 맞닿는 색(모자 천·피부)과 ΔE 18 이상이 되게 머리색 5개를 바꿨다.</p></div>
  <section class="card bcard">
   <table class="ctab" id="ctab"></table>
@@ -335,6 +336,7 @@ function figMapOpt(L,o){if(o==="now")return FIG;
  var C=o==="C",d=C?1:0,g=grid2(FIG.map(function(r){return C?"."+r+".":r;})),hw=L.headwear,hs=L.hair_style;
  function s(x,y,c){if(g[y]&&x>=0&&x<g[y].length)g[y][x]=c;}
  function b(x,y,c){s(x+d,y,c);} /* 바탕(7칸) 좌표 */
+ if(o==="D"){var yd=FIG_SIDE[hs];yd.forEach(function(y){b(0,y,"A");b(6,y,"A");});return g.map(function(r){return r.join("");});}
  if(o==="B"||C){var ys=hs===2?[3,4]:hs===3?[5,6]:hs===1?[3,4,5,6]:[];
   if(C&&hs===2)ys=[3,4,5];
   if(C&&hs===3){ys=[4];s(0,5,"A");s(8,5,"A");s(0,6,"A");s(8,6,"A");}
@@ -343,9 +345,16 @@ function figMapOpt(L,o){if(o==="now")return FIG;
  if(hw===4){for(x=1;x<=5;x++)b(x,3,"A");b(5,1,"T");b(6,0,"T");b(6,2,"T");if(C)s(8,1,"T");}
  if(L.accessory===1){b(1,5,"Q");b(3,5,"Q");b(5,5,"Q");}
  return g.map(function(r){return r.join("");});}
+/* 안 D (12-06 대표 결정): 머리 실루엣만. 머리 양옆 한 줄(눈길 x 0·6, 장식 x 1·10)에 머리색 칸. 줄 번호 = 머리 모양 [짧은, 긴, 단발, 양갈래] */
+var FIG_SIDE=[[],[3,4,5,6],[3,4],[5,6]];
+var AV_SIDE=[[],[4,5,6,7,8,9],[4,5,6],[7,8,9]];
 function avMapOpt(L,o){if(o==="now")return AV;
  var C=o==="C",g=grid2(AV),hw=L.headwear,hs=L.hair_style;
  function s(x,y,c){if(g[y]&&x>=0&&x<g[y].length)g[y][x]=c;}
+ if(o==="D"){AV_SIDE[hs].forEach(function(y){s(1,y,"A");s(10,y,"A");});
+  /* 양갈래는 끝이 바깥으로 1칸 벌어진다(장식 42px에서 단발과 헷갈려서 더함, md 3절) */
+  if(hs===3){s(0,8,"A");s(11,8,"A");s(0,9,"A");s(11,9,"A");}
+  return g.map(function(r){return r.join("");});}
  if(o==="B"||C){var ys=hs===2?[4,5,6]:hs===3?[7,8,9]:hs===1?[4,5,6,7,8,9]:[];
   if(C&&hs===2)ys=[4,5,6,7];
   if(C&&hs===3){ys=[6,7];s(0,7,"A");s(11,7,"A");s(0,8,"A");s(11,8,"A");}
@@ -397,33 +406,37 @@ var OPT={
   slot:"눈길 사람 폭 54 → 66px(11×S). 앞줄 8명 간격 약 46px라 옆 사람과 8px 겹침 → 앞줄 7명으로 줄이거나 겹침 허용. 장식(AV 12×12)은 크기 그대로",
   n:{y:"40가지(B와 같은 수), 양갈래·귀마개가 실루엣으로",d:"576,000",p:"0.1%",o:"576,000"}}
 };
+OPT.D={t:"안 D · 머리 실루엣만 (12-06 대표 결정, 크기 그대로 7×11)",cells:["머리 양옆 한 줄에 머리색 칸(눈길 x 0·6 / 장식 x 1·10). 짧은 = 없음, 단발 = 위(눈길 y 3–4 / 장식 y 4–6), 양갈래 = 아래(y 5–6 / y 7–9, 장식은 끝이 바깥 x 0·11 y 8–9로 1칸 벌어짐), 긴 = 위아래 전부(y 3–6 / y 4–9)","안경·귀마개·리본 칸은 넣지 않는다(6px 이하에서 안경·귀마개로 읽히지 않음). 귀마개·리본은 지금처럼 같은 띠"],
+  slot:"크기·자리 그대로(옆칸은 원래 7칸 폭 안). 장면 배율 S, 눈길 자리 폭, 누르는 영역 바뀜 없음. 바뀌는 칸: 눈길 최대 8, 장식 최대 12(양갈래 10)",
+  n:{y:"40 → 16가지(머리 모양 4 × 모자 4)",d:"47,616",p:"1.2%",o:"47,616"}};
 var NOW_N={d:"9,216",p:"7.8%"};
-function optPanel(k){var o=OPT[k],el=document.getElementById("opt"+k);
- el.innerHTML='<div class="bhd"><h2>'+o.t.split(" · ")[0]+(k==="B"?'<span class="rec">추천</span>':'')+'</h2><p>'+o.t.split(" · ")[1]+'</p></div>'
- +'<section class="card bcard"><h3>새로 그린 칸</h3><ul>'+o.cells.map(function(c){return '<li>'+c+'</li>';}).join("")+'</ul>'
- +'<p class="note">'+o.slot+'</p>'
- +'<div class="nums"><div><b>'+o.n.d+'</b>마당에서 눈에 다른 가짓수(피부 뺌, 목도리 두름). 지금 '+NOW_N.d+'</div><div><b>'+o.n.p+'</b>무작위 30명 시즌에 똑같아 보이는 두 사람이 있을 확률. 지금 '+NOW_N.p+'</div><div><b>'+o.n.o+'</b>장식(14×14칸)에서 눈에 다른 가짓수</div><div><b>'+o.n.y+'</b>위 40가지 격자</div></div></section>'
+function nums(o){return '<div class="nums"><div><b>'+o.n.d+'</b>마당에서 눈에 다른 가짓수(피부 뺌, 목도리 두름). 지금 '+NOW_N.d+'</div><div><b>'+o.n.p+'</b>무작위 30명 시즌에 똑같아 보이는 두 사람이 있을 확률. 지금 '+NOW_N.p+'</div><div><b>'+o.n.o+'</b>장식(14×14칸)에서 눈에 다른 가짓수</div><div><b>'+o.n.y+'</b>위 40가지 격자</div></div>';}
+function optPanel(k){var o=OPT[k],el=document.getElementById("opt"+k),full=k==="D";
+ el.innerHTML='<div class="bhd"><h2>'+o.t.split(" · ")[0]+(full?'<span class="rec">고름</span>':'')+'</h2><p>'+(full?'':'검토했으나 고르지 않음 · ')+o.t.split(" · ")[1]+'</p></div>'
+ +'<section class="card bcard"><h3>'+(full?'새로 그린 칸':'칸')+'</h3><ul>'+o.cells.map(function(c){return '<li>'+c+'</li>';}).join("")+'</ul>'
+ +'<p class="note">'+o.slot+'</p>'+nums(o)+'</section>'
  +'<section class="card bcard"><h3>눈길 · 칸 6px</h3><div class="g40" id="g'+k+'y"></div></section>'
- +'<section class="card bcard"><h3>얼굴 장식 15명 이하 · 정수 배율(그림 42 = 칸 3px, 장식 48)</h3><div class="g40" id="g'+k+'o"></div></section>'
- +'<section class="card bcard"><h3>얼굴 장식 16명 이상 · 그림 14 = 칸 1px, 장식 18</h3><div class="g40" id="g'+k+'m"></div></section>';
+ +(full?'<section class="card bcard"><h3>얼굴 장식 15명 이하 · 그림 42 = 칸 3px, 장식 48 (확정)</h3><div class="g40" id="g'+k+'o"></div></section>'
+ +'<section class="card bcard"><h3>얼굴 장식 16명 이상 · 그림 14 = 칸 1px, 장식 18</h3><div class="g40" id="g'+k+'m"></div></section>':'');
  grid(document.getElementById("g"+k+"y"),function(L){return yardSlot(figMapOpt(L,k),fpal(L));},"sm yd");
+ if(!full)return;
  grid(document.getElementById("g"+k+"o"),function(L){return ball(avMapOpt(L,k),fpal(L),3);},"sm tr");
  grid(document.getElementById("g"+k+"m"),function(L){return ball(avMapOpt(L,k),fpal(L),1);},"sm tr");}
-["A","B","C"].forEach(optPanel);
+["D","A","B","C"].forEach(optPanel);
 
-/* ===== 크기별 같은 사람 (추천: 안 B + 정수 배율) ===== */
+/* ===== 크기별 같은 사람 (12-06 결정: 안 D + 정수 배율) ===== */
 var A0={skin:2,hair_style:0,hair_color:0,headwear:3,headwear_color:2,accessory:0,accessory_color:4,outfit_color:1,scarf_color:3};
 function vary(o){var L={};for(var k in A0)L[k]=A0[k];for(k in o)L[k]=o[k];return L;}
 var PEOPLE=[
  ["가","기준",A0],
- ["나","가와 머리 모양·안경만 다름",vary({hair_style:1,accessory:1,accessory_color:0})],
- ["다","가와 모자만 다름(주황 귀마개)",vary({headwear:2,headwear_color:5})],
- ["라","다와 모자만 다름(주황 리본)",vary({headwear:4,headwear_color:5})]
+ ["나","가와 머리 모양(긴)·안경만 다름",vary({hair_style:1,accessory:1,accessory_color:0})],
+ ["다","가와 머리 모양만 다름(단발)",vary({hair_style:2})],
+ ["라","가와 머리 모양만 다름(양갈래)",vary({hair_style:3})]
 ];
 var COLS=[
  ["큰 그림","닉네임 화면 · 100×110px · 칸 5px"],
  ["눈길 지금","54×78px · 칸 6px"],
- ["눈길 안 B","54×78px · 칸 6px"],
+ ["눈길 안 D","54×78px · 칸 6px"],
  ["목록","원 48, 그림 42 · 칸 3px"],
  ["장식 15명 이하","장식 48, 그림 42 · 칸 3px"],
  ["장식 16명 이상","장식 18, 그림 14 · 칸 1px"],
@@ -436,15 +449,15 @@ var COLS=[
   h+='<span class="who">'+P[0]+'<small>'+P[1]+'</small><small>'+w+'</small></span>';
   h+='<span class="box big" role="img" aria-label="큰 그림: '+w+'"><span class="glow"></span>'+bigFig(L,5)+'</span>';
   h+='<span class="box snow" role="img" aria-label="눈길 지금: '+w+'">'+yardSlot(FIG,figPalOf(L))+'</span>';
-  h+='<span class="box snow" role="img" aria-label="눈길 안 B: '+w+'">'+yardSlot(figMapOpt(L,"B"),p)+'</span>';
-  h+='<span class="box list" role="img" aria-label="목록: '+w+'"><span class="avatar i42">'+artStr(outline(avMapOpt(L,"B")),3,p)+'</span></span>';
-  h+='<span class="box tree" role="img" aria-label="장식 15명 이하: '+w+'">'+ball(avMapOpt(L,"B"),p,3)+'</span>';
-  h+='<span class="box tree" role="img" aria-label="장식 16명 이상: '+w+'">'+ball(avMapOpt(L,"B"),p,1)+'</span>';
+  h+='<span class="box snow" role="img" aria-label="눈길 안 D: '+w+'">'+yardSlot(figMapOpt(L,"D"),p)+'</span>';
+  h+='<span class="box list" role="img" aria-label="목록: '+w+'"><span class="avatar i42">'+artStr(outline(avMapOpt(L,"D")),3,p)+'</span></span>';
+  h+='<span class="box tree" role="img" aria-label="장식 15명 이하: '+w+'">'+ball(avMapOpt(L,"D"),p,3)+'</span>';
+  h+='<span class="box tree" role="img" aria-label="장식 16명 이상: '+w+'">'+ball(avMapOpt(L,"D"),p,1)+'</span>';
   h+='<span class="box snow" role="img" aria-label="뒷모습, 이 사람과 상관없는 무작위 색">'+yardSlot(FIG_BACK,anonPal(r))+'</span>';});
  document.getElementById("sz").innerHTML=h;})();
 
 /* ===== 정수 배율 비교: 한 사람(나) ===== */
-(function(){var L=PEOPLE[1][2],p=fpal(L),m=avMapOpt(L,"B"),w=esc(lookWords(L));
+(function(){var L=PEOPLE[1][2],p=fpal(L),m=avMapOpt(L,"D"),w=esc(lookWords(L));
  var h='<span class="hh">크기</span><span class="hh">지금<small>칸이 정수 아님</small></span><span class="hh">칸 1px</span><span class="hh">칸 2px</span><span class="hh">칸 3px</span><span class="hh">고른 값</span><span></span>';
  function nowOrn(k,many){return '<span class="box tree" style="min-height:96px">'+'<span class="orb'+(many?' many':'')+'" style="--k:'+k+';width:'+(Math.round((many?16:30)*k)+10)+'px;height:'+(Math.round((many?16:30)*k)+10)+'px"><span class="rvf on" style="--oc:'+ORN_BG+'">'+artStr(outline(m),3,p)+'</span></span></span>';}
  function bx(px,cls){return '<span class="box '+cls+'" style="min-height:96px" role="img" aria-label="칸 '+px+'px: '+w+'">'+(cls==="list"?'<span class="avatar" style="width:'+(14*px+6)+'px;height:'+(14*px+6)+'px">'+artStr(outline(m),px,p).replace('<svg ','<svg style="width:'+(14*px)+'px;height:'+(14*px)+'px" ')+'</span>':ball(m,p,px))+'</span>';}
@@ -476,7 +489,7 @@ flush();
 /* ===== 세기(그림판 숫자의 출처). 콘솔이나 점검 도구에서 BOARD.stats() =====
    마당 크기에서 눈에 다른 것: 피부 1로 고정, 목도리 두름, 저장 값 중 "없음"의 색은 하나로(비교 키와 같은 공간 × 목도리 색).
    30명 확률: 서버가 안 쓰인 비교 키에서 고르게 뽑음 = 위 공간에서 고르게(피부는 그림을 바꾸지 않게 뺌). 20만 번 뽑아 본다 */
-window.BOARD={stats:function(opts,trials){var out={};opts=opts||["now","A","B","C"];trials=trials||200000;
+window.BOARD={stats:function(opts,trials){var out={};opts=opts||["now","D","A","B","C"];trials=trials||200000;
  opts.forEach(function(o){["fig","av"].forEach(function(kind){var ids=[],seen=new Map();
   for(var hs=0;hs<4;hs++)for(var hc=0;hc<8;hc++)for(var hw=0;hw<5;hw++)for(var hwc=0;hwc<(hw?8:1);hwc++)for(var ac=0;ac<2;ac++)for(var acc=0;acc<(ac?8:1);acc++)for(var oc=0;oc<8;oc++)for(var sc=0;sc<8;sc++){
    var L={skin:1,hair_style:hs,hair_color:hc,headwear:hw,headwear_color:hwc,accessory:ac,accessory_color:acc,outfit_color:oc,scarf_color:sc};
