@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방향 I — 전시 도록 (시안)</title>
+<style>
+/* ===== 이름 자리: 여기 두 줄만 바꾸면 화면 전체가 바뀐다 ===== */
+:root{
+  --brand-name: "Retrospect(가칭)";
+  --reveal-name: "도착하는 날";
+}
+/* ===== 토큰 ===== */
+:root{
+  --paper:#FFFFFF;
+  --ink:#111111;           /* 흰 바탕 18.9:1 */
+  --ink-soft:#5C5C5C;      /* 흰 바탕 6.7:1 — 캡션 라벨 */
+  --rule:#111111;          /* 가는 선은 회색이 아니라 검정 1px */
+  /* 강한 면색 하나. 기본 = 진노랑 */
+  --acc:#FFD400;           /* 위 글씨 --on-acc #111 13.2:1 */
+  --on-acc:#111111;
+  --on-acc-soft:#3D3D3D;   /* 진노랑 위 작은 글씨 7.6:1 */
+  --f-sans:"IBM Plex Sans KR","Gothic A1","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  --f-mono:"IBM Plex Mono","IBM Plex Sans KR","Gothic A1",ui-monospace,monospace;
+  --gx:20px;               /* 바깥 여백 */
+  --gap:12px;              /* 단 사이 */
+  --touch:44px;
+}
+/* 2안: 빨강 면 (글씨는 흰색 4.9:1, 작은 글씨도 흰색만) */
+:root[data-acc="red"]{--acc:#D62D17;--on-acc:#FFFFFF;--on-acc-soft:#FFFFFF}
+/* 글꼴 2안: Gothic A1 */
+:root[data-face="gothic"]{--f-sans:"Gothic A1","IBM Plex Sans KR","Apple SD Gothic Neo","Noto Sans KR",sans-serif}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#EDEDED;font-family:var(--f-sans);word-break:keep-all;overflow-wrap:break-word;color:var(--ink);padding:28px 16px 56px;
+  font-feature-settings:"tnum" 1;-webkit-font-smoothing:antialiased}
+.brand::after{content:var(--brand-name)}
+.rv::after{content:var(--reveal-name)}
+
+/* 문서 머리(시안 설명, 휴대폰 밖) */
+.doc-head{max-width:2080px;margin:0 auto 28px;display:grid;grid-template-columns:1fr auto;gap:8px 32px;align-items:end;border-bottom:1px solid var(--ink);padding-bottom:16px}
+.doc-head h1{font-size:28px;font-weight:600;letter-spacing:-0.02em;margin:0}
+.doc-head h1 small{display:block;font-family:var(--f-mono);font-size:13px;font-weight:400;letter-spacing:0;color:var(--ink-soft);margin-bottom:6px}
+.doc-head p{margin:0;font-size:14px;line-height:1.6;color:#333;max-width:760px}
+.switch{display:flex;gap:20px}
+.switch fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:4px}
+.switch legend{float:left;font-family:var(--f-mono);font-size:13px;color:var(--ink-soft);margin-right:6px}
+.switch button{min-height:var(--touch);min-width:var(--touch);padding:0 12px;border:1px solid var(--ink);background:var(--paper);font:500 14px var(--f-sans);color:var(--ink);cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+
+.board{display:flex;flex-wrap:wrap;gap:36px;justify-content:center}
+.shot{display:flex;flex-direction:column;gap:10px}
+.shot>h2{font-size:14px;font-weight:500;margin:0;display:flex;gap:10px}
+.shot>h2 span{font-family:var(--f-mono);color:var(--ink-soft)}
+
+/* ===== 휴대폰 프레임 ===== */
+.phone{width:390px;height:844px;overflow:hidden;position:relative;background:var(--paper);font-size:15px;line-height:1.55;
+  display:flex;flex-direction:column}
+
+/* 3단 격자 */
+.g3{display:grid;grid-template-columns:repeat(3,1fr);column-gap:var(--gap);padding:0 var(--gx)}
+.span2{grid-column:span 2}.span3{grid-column:1/-1}.c2{grid-column:2}.c3{grid-column:3}
+.r{text-align:right}
+
+/* 머리줄 */
+.bar{height:52px;align-items:center;border-bottom:1px solid var(--rule);flex:none}
+.bar .t{font-size:13px;font-weight:600;letter-spacing:-0.01em}
+.bar .m{font-size:13px;color:var(--ink-soft)}
+a,.lk{color:inherit}
+.back{display:inline-flex;align-items:center;min-height:var(--touch);font-size:14px;font-weight:500;text-decoration:none}
+
+/* 캡션 문법 */
+.lab{font-size:13px;line-height:1.4;color:var(--ink-soft);letter-spacing:0}
+.mono,.lab .en{font-family:var(--f-mono);font-size:13px;letter-spacing:0}
+.lab b{font-weight:500;color:var(--ink)}
+.on-acc .lab{color:var(--on-acc-soft)}
+.on-acc .lab b{color:var(--on-acc)}
+.cap{font-size:13px;line-height:1.5}
+.cap .ko{font-weight:600}
+.no{font-family:var(--f-mono);font-size:13px;font-weight:500}
+
+/* 면색 */
+.field{background:var(--acc);color:var(--on-acc)}
+.on-acc{color:var(--on-acc)}
+
+/* 표제 */
+.display{font-weight:700;letter-spacing:-0.035em;line-height:1.04;margin:0}
+.en{font-family:var(--f-mono);font-size:13px;font-weight:400;letter-spacing:0}
+
+/* 정보 표: 3단, 위에 1px 선 */
+.info{border-top:1px solid var(--rule);padding-top:10px;padding-bottom:12px}
+.info .k{font-size:13px;color:var(--ink-soft)}
+.info .v{font-size:16px;font-weight:600;letter-spacing:-0.01em}
+
+/* 버튼 */
+.btn{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;padding:0 18px;border:0;
+  background:var(--ink);color:var(--paper);font:600 17px var(--f-sans);letter-spacing:-0.01em;cursor:pointer;text-decoration:none}
+.btn .arr{font-family:var(--f-mono);font-weight:400}
+.btn.ghost{background:var(--paper);color:var(--ink);border:1px solid var(--ink)}
+.textlink{display:inline-flex;align-items:center;min-height:var(--touch);min-width:var(--touch);justify-content:center;font-size:14px;font-weight:500;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+.foot{margin-top:auto;padding:0 var(--gx) 22px}
+.note{font-size:13px;color:var(--ink-soft)}
+
+/* 트리(설치 작품) */
+.t-ink{fill:var(--ink)}.t-acc{fill:var(--acc)}.t-paper{fill:var(--paper)}
+.t-line{fill:none;stroke:var(--ink);stroke-width:1.5}
+.t-thin{fill:none;stroke:var(--ink);stroke-width:1}
+
+/* ===== 화면 1 ===== */
+.s1 .field{height:470px;position:relative;padding-top:18px}
+.s1 .display{font-size:46px;margin-top:14px}
+.s1 .tree{position:absolute;right:14px;bottom:0;width:224px;height:306px}
+.s1 .tcap{position:absolute;left:var(--gx);bottom:18px;width:108px}
+.s1 .intro{font-size:16px;line-height:1.6;margin:14px 0 0;letter-spacing:-0.01em}
+
+/* ===== 화면 2 ===== */
+.qhead{padding-top:18px}
+.q{font-size:30px;font-weight:700;letter-spacing:-0.035em;line-height:1.24;margin:10px 0 2px}
+.write{margin:16px var(--gx) 0;padding:18px 18px 16px;min-height:232px;display:flex;flex-direction:column}
+.write label{font-size:13px;color:var(--on-acc-soft)}
+.write textarea{flex:1;margin-top:8px;border:0;background:transparent;resize:none;color:var(--on-acc);
+  font:600 25px/1.3 var(--f-sans);letter-spacing:-0.03em;padding:0;outline-offset:4px}
+.caret{display:inline-block;width:2px;height:26px;background:var(--on-acc);vertical-align:-4px;margin-left:2px}
+.preview{margin-top:16px}
+.preview .row{border-top:1px solid var(--rule);padding-top:8px;padding-bottom:8px}
+.nick{display:flex;align-items:center;gap:6px}
+
+/* ===== 화면 3 ===== */
+.s3 .display{font-size:44px;margin-top:8px}
+.view{position:relative;height:292px;margin-top:14px}
+.view svg{position:absolute;left:0;top:0}
+.wall{position:absolute;left:168px;top:118px;width:202px;height:140px;padding:14px 14px 12px;border:1px solid var(--ink);display:flex;flex-direction:column;justify-content:space-between}
+.wall p{margin:0;font-size:15px;font-weight:600;line-height:1.45;letter-spacing:-0.02em}
+.wall .lab{font-size:13px}
+.vcap{position:absolute;left:var(--gx);top:262px}
+.count{font-size:16px;font-weight:600;letter-spacing:-0.01em;padding-top:10px;padding-bottom:10px;border-top:1px solid var(--rule)}
+.names{border-top:1px solid var(--rule);padding-top:10px;row-gap:4px}
+.names div{font-size:15px;min-height:26px}
+.me{font-family:var(--f-mono);font-size:13px;color:var(--ink-soft)}
+
+/* ===== 화면 4 ===== */
+.s4 .field{padding-top:16px;padding-bottom:20px}
+.hang{display:grid;grid-template-columns:1fr 104px;column-gap:var(--gap);padding:0 var(--gx);margin-top:16px;align-items:end}
+.work{background:var(--paper);color:var(--ink);height:272px;padding:18px;display:flex;align-items:flex-end;
+  box-shadow:0 0 0 1px var(--ink)}
+.work p{margin:0;font-size:30px;font-weight:700;letter-spacing:-0.04em;line-height:1.14}
+.label{font-size:13px;line-height:1.45;border-top:1px solid currentColor;padding-top:8px}
+.label .no{display:block;margin-bottom:4px}
+.label .ttl{font-weight:600;display:block;margin-bottom:4px}
+.nav{height:52px;align-items:center;border-bottom:1px solid var(--rule)}
+.nav a{display:inline-flex;align-items:center;min-height:var(--touch);font-size:14px;font-weight:500;text-decoration:none}
+.rq{padding-top:16px}
+.rq h3{font-size:23px;font-weight:700;letter-spacing:-0.035em;line-height:1.25;margin:8px 0 4px}
+.rq .help{font-size:14px;color:var(--ink-soft);margin:0 0 10px}
+.rq textarea{width:100%;height:112px;border:0;border-bottom:1px solid var(--ink);resize:none;font:400 16px/1.5 var(--f-sans);padding:4px 0;color:var(--ink);background:transparent}
+.rq textarea::placeholder{color:var(--ink-soft)}
+
+/* ===== 화면 5 ===== */
+.sheet{margin:16px var(--gx) 0;height:664px;padding:16px 16px 14px;display:flex;flex-direction:column}
+.sheet .top{display:flex;justify-content:space-between}
+.sheet .display{font-size:42px;margin-top:22px}
+.sheet .sub{font-size:13px;margin-top:8px;color:var(--on-acc-soft)}
+.cat{margin-top:16px}
+.cat .e{display:grid;grid-template-columns:44px 1fr;column-gap:8px;border-top:1px solid currentColor;padding:9px 0 9px}
+.cat .qq{font-size:13px;line-height:1.35;color:var(--on-acc-soft)}
+.cat .aa{font-size:17px;font-weight:700;letter-spacing:-0.03em;line-height:1.3}
+.sheet .bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;border-top:1px solid currentColor;padding-top:8px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btns .btn{justify-content:center}
+</style>
+</head>
+<body>
+
+<header class="doc-head">
+  <h1><small>Direction I · 3차 방향 · 2026-11-17</small>방향 I — 전시 도록</h1>
+  <div class="switch" role="group" aria-label="시안 바꿔 보기">
+    <fieldset><legend>면색</legend>
+      <button type="button" data-set="acc" data-val="" aria-pressed="true">진노랑</button>
+      <button type="button" data-set="acc" data-val="red" aria-pressed="false">빨강</button>
+    </fieldset>
+    <fieldset><legend>글꼴</legend>
+      <button type="button" data-set="face" data-val="" aria-pressed="true">IBM Plex Sans KR</button>
+      <button type="button" data-set="face" data-val="gothic" aria-pressed="false">Gothic A1</button>
+    </fieldset>
+  </div>
+  <p>흰 벽 + 강한 면색 하나. 답 한 개 = 출품작 한 점, 캡션은 번호·제목(질문)·작가(닉네임)·연도·재료. 공개 전 = 설치 중(가벽, 작품 수만), 공개일 = 개막. 트리는 전시장 안의 설치 작품(삼각형·좌대·사각형)이다.</p>
+</header>
+
+<main class="board">
+
+<!-- ========== 1 초대 랜딩 ========== -->
+<section class="shot" aria-label="1 초대 랜딩">
+<h2><span>01</span>초대 랜딩 — 처음 온 사람</h2>
+<div class="phone s1">
+  <div class="g3 bar">
+    <div class="t span2 brand"></div>
+    <div class="m r mono">Invitation</div>
+  </div>
+
+  <div class="field on-acc">
+    <div class="g3">
+      <div class="lab span2"><b>크리스마스 시즌</b> <span class="en">2026</span></div>
+      <div class="lab r">설치 중</div>
+      <h1 class="display span3">눈오리의<br>크리스마스<br>트리</h1>
+      <div class="en span3" style="margin-top:10px">Christmas Tree, 2026</div>
+    </div>
+
+    <svg class="tree" viewBox="0 0 214 292" role="img" aria-label="설치 작품: 검은 삼각형 트리에 사각형 답 12개가 걸려 있다. 내용은 보이지 않는다.">
+      <rect class="t-paper t-thin" x="68" y="246" width="78" height="46"/>
+      <polygon class="t-ink" points="107,22 196,246 18,246"/>
+      <circle class="t-acc t-thin" cx="107" cy="14" r="7"/>
+      <g class="t-acc">
+        <rect x="100" y="66" width="12" height="12"/>
+        <rect x="86" y="102" width="12" height="12"/><rect x="114" y="98" width="12" height="12"/>
+        <rect x="70" y="140" width="12" height="12"/><rect x="100" y="146" width="12" height="12"/><rect x="128" y="136" width="12" height="12"/>
+        <rect x="58" y="182" width="12" height="12"/><rect x="90" y="186" width="12" height="12"/><rect x="120" y="180" width="12" height="12"/><rect x="146" y="190" width="12" height="12"/>
+        <rect x="46" y="222" width="12" height="12"/><rect x="150" y="224" width="12" height="12"/>
+      </g>
+    </svg>
+    <div class="tcap cap">
+      <div class="lab" style="margin-bottom:4px">설치 작품</div>
+      <div class="ko">크리스마스 트리</div>
+      <div>2026</div>
+      <div>종이, 실, 답 12점</div>
+    </div>
+  </div>
+
+  <div class="g3 info" style="margin-top:0;border-top:0;padding-top:14px">
+    <div><div class="k">개막 <span class="mono">Opening</span></div><div class="v">12.25 금</div></div>
+    <div><div class="k">출품 <span class="mono">Works</span></div><div class="v">답 12점</div></div>
+    <div><div class="k">초대 <span class="mono">Host</span></div><div class="v">눈오리</div></div>
+    <p class="intro span3">질문 한 장을 뽑아 답을 적어 걸어요. 12월 25일, 걸린 답을 다 같이 열어 봐요.</p>
+  </div>
+
+  <div class="foot">
+    <a class="btn" href="#s2">질문 한 장 뽑기 <span class="arr" aria-hidden="true">→</span></a>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px">
+      <span class="note">가입 없이 바로 써요</span>
+      <a class="textlink" href="#login">로그인</a>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ========== 2 답 쓰기 ========== -->
+<section class="shot" aria-label="2 답 쓰기" id="s2">
+<h2><span>02</span>답 쓰기</h2>
+<div class="phone s2">
+  <div class="g3 bar">
+    <a class="back span2" href="#s3" aria-label="트리로 돌아가기">← 트리</a>
+    <div class="m r mono">12.17</div>
+  </div>
+
+  <div class="g3 qhead">
+    <div class="lab"><b>질문 1</b></div>
+    <div class="lab">지난날</div>
+    <div class="lab r en">Question 01</div>
+    <h1 class="q span3">올해 나를 신나게 한 작은 물건이나 장소는?</h1>
+    <div class="span3"><a class="textlink" href="#draw">다른 질문 뽑기</a></div>
+  </div>
+
+  <div class="write field on-acc">
+    <label for="ans">내 답</label>
+    <textarea id="ans" aria-label="내 답">동네 도서관 3층 창가 자리</textarea>
+  </div>
+
+  <div class="g3 preview">
+    <div class="lab span3" style="margin-bottom:8px">걸리면 이렇게 적혀요 <span class="en">Label</span></div>
+    <div class="row no">No. 13</div>
+    <div class="row cap ko span2">올해 나를 신나게 한 작은 물건이나 장소는?</div>
+    <div class="row cap nick" style="grid-column:1/2">털실</div>
+    <div class="row cap">2026</div>
+    <div class="row cap r">종이에 답</div>
+    <div class="span3"><a class="textlink" href="#nick">닉네임 바꾸기</a></div>
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button">트리에 걸기 <span class="arr" aria-hidden="true">→</span></button>
+  </div>
+</div>
+</section>
+
+<!-- ========== 3 트리 공개 전 ========== -->
+<section class="shot" aria-label="3 트리 공개 전" id="s3">
+<h2><span>03</span>트리 — 공개 전(설치 중)</h2>
+<div class="phone s3">
+  <div class="g3 bar">
+    <div class="t span2 brand"></div>
+    <div class="m r mono">12.17</div>
+  </div>
+
+  <div class="g3" style="padding-top:18px">
+    <div class="lab span2"><b>설치 중</b> <span class="en">Under installation</span></div>
+    <div class="lab r">개막까지 8일</div>
+    <h1 class="display span3">12월 25일<br>개막</h1>
+  </div>
+
+  <div class="view">
+    <svg width="390" height="292" viewBox="0 0 390 292" role="img" aria-label="전시장 안 트리 설치 작품. 가벽이 앞을 가리고 있다.">
+      <line class="t-thin" x1="0" y1="258.5" x2="390" y2="258.5"/>
+      <rect class="t-paper t-line" x="92" y="220" width="70" height="38"/>
+      <polygon class="t-line" points="127,18 212,220 42,220"/>
+      <circle class="t-line" cx="127" cy="11" r="6"/>
+      <g class="t-thin">
+        <rect x="121" y="60" width="11" height="11"/>
+        <rect x="106" y="94" width="11" height="11"/><rect x="134" y="90" width="11" height="11"/>
+        <rect x="90" y="128" width="11" height="11"/><rect x="120" y="134" width="11" height="11"/><rect x="148" y="124" width="11" height="11"/>
+        <rect x="78" y="166" width="11" height="11"/><rect x="108" y="170" width="11" height="11"/><rect x="138" y="164" width="11" height="11"/>
+        <rect x="66" y="200" width="11" height="11"/><rect x="96" y="198" width="11" height="11"/><rect x="170" y="196" width="11" height="11"/>
+      </g>
+      <!-- 가벽 다리 -->
+      <rect class="t-ink" x="182" y="258" width="18" height="4"/><rect class="t-ink" x="338" y="258" width="18" height="4"/>
+    </svg>
+    <div class="wall field on-acc" style="height:140px">
+      <p>지금은 설치 중이에요.<br>걸린 답은 12월 25일<br>0시에 함께 공개돼요.</p>
+      <div class="lab">가벽 <span class="en">Temporary wall</span></div>
+    </div>
+    <div class="vcap cap" style="top:264px"><span class="ko">크리스마스 트리</span>, 2026</div>
+  </div>
+
+  <div class="g3">
+    <div class="count span3">답 12개가 걸려 있어요.</div>
+  </div>
+  <div class="g3 names" aria-label="함께 건 사람, 가나다순">
+    <div class="lab span3" style="margin-bottom:4px">출품자 <span class="en">Participants</span> · 가나다순</div>
+    <div>귤</div><div>눈오리</div><div>도토리묵</div>
+    <div>마루</div><div>모과</div><div>밤톨</div>
+    <div>붕어빵</div><div>털실 <span class="me">나</span></div><div>호떡</div>
+  </div>
+
+  <div class="foot">
+    <a class="btn" href="#s2">질문 한 장 더 뽑기 <span class="arr" aria-hidden="true">→</span></a>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:2px">
+      <a class="textlink" href="#mine">내 답 보기</a>
+      <a class="textlink" href="#invite">초대 링크 보내기</a>
+    </div>
+  </div>
+</div>
+</section>
+
+<!-- ========== 4 공개일 한 통 열기 ========== -->
+<section class="shot" aria-label="4 공개일 한 통 열기">
+<h2><span>04</span>공개일 — 개막, 한 점 보기</h2>
+<div class="phone s4">
+  <div class="g3 bar">
+    <div class="t span2 rv"></div>
+    <div class="m r mono">12.25</div>
+  </div>
+
+  <div class="field on-acc">
+    <div class="g3">
+      <div class="lab span2"><b>개막</b> <span class="en">Opening</span></div>
+      <div class="lab r">눈오리의 트리</div>
+    </div>
+    <div class="hang">
+      <figure class="work" style="margin:0" aria-label="출품작 No. 3">
+        <p>버스 창가<br>명상상</p>
+      </figure>
+      <div class="label">
+        <span class="no">No. 3</span>
+        <span class="ttl">올해 나에게 주는 상은?</span>
+        <span>귤</span><br>
+        <span>2026</span><br>
+        <span>종이에 답</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="g3 nav">
+    <a href="#prev">← 이전 답</a>
+    <div></div>
+    <a class="r" href="#next" style="justify-content:flex-end">다음 답 →</a>
+  </div>
+
+  <div class="g3 rq">
+    <div class="lab"><b>질문 7</b></div>
+    <div class="lab">오늘</div>
+    <div class="lab r en">Question 07</div>
+    <div class="span3">
+      <h3>지금 이 답들을 읽는 기분은?</h3>
+      <p class="help">더 듣고 싶은 답도 함께 적어도 좋아요.</p>
+      <label for="feel" class="lab" style="position:absolute;left:-9999px">지금 이 답들을 읽는 기분</label>
+      <textarea id="feel" placeholder="여기에 적어요"></textarea>
+    </div>
+  </div>
+
+  <div class="foot">
+    <button class="btn" type="button">남겨 두기 <span class="arr" aria-hidden="true">→</span></button>
+  </div>
+</div>
+</section>
+
+<!-- ========== 5 내 회고 한 장 ========== -->
+<section class="shot" aria-label="5 내 회고 한 장">
+<h2><span>05</span>내 회고 한 장 — 공유 이미지</h2>
+<div class="phone s5">
+  <div class="g3 bar">
+    <a class="back span2" href="#s3" aria-label="트리로 돌아가기">← 트리</a>
+    <div class="m r">내 회고 한 장</div>
+  </div>
+
+  <div class="sheet field on-acc" role="img" aria-label="공유 이미지: 털실의 답 6개">
+    <div class="top lab"><b class="brand"></b><span class="en">Christmas 2026</span></div>
+    <div class="display">털실<br>2026</div>
+    <div class="sub">크리스마스 트리 출품작 6점 · 눈오리의 트리</div>
+    <div class="cat">
+      <div class="e"><span class="no">No. 1</span><div><div class="qq">올해 나를 신나게 한 작은 물건이나 장소는?</div><div class="aa">동네 도서관 3층 창가 자리</div></div></div>
+      <div class="e"><span class="no">No. 2</span><div><div class="qq">올해의 나에게 이름을 붙인다면?</div><div class="aa">느리게 걷는 사람</div></div></div>
+      <div class="e"><span class="no">No. 3</span><div><div class="qq">올해 나에게 주는 상은?</div><div class="aa">라면 국물 연구상</div></div></div>
+      <div class="e"><span class="no">No. 4</span><div><div class="qq">작년의 나라면 안 했을 일, 올해 해 본 것은?</div><div class="aa">혼자 영화관 맨 앞줄</div></div></div>
+      <div class="e"><span class="no">No. 5</span><div><div class="qq">요즘 하루 중 기다려지는 작은 낙은?</div><div class="aa">퇴근길 붕어빵</div></div></div>
+      <div class="e"><span class="no">No. 6</span><div><div class="qq">내년 크리스마스, 어디서 무엇을 먹고 있을까?</div><div class="aa">바닷가 숙소에서 어묵탕</div></div></div>
+    </div>
+    <div class="bottom lab"><span>개막 <span class="en">2026.12.25</span></span><span class="en">p. 1</span></div>
+  </div>
+
+  <div class="foot">
+    <div class="btns">
+      <button class="btn" type="button">이미지 저장</button>
+      <button class="btn ghost" type="button">공유하기</button>
+    </div>
+  </div>
+</div>
+</section>
+
+</main>
+
+<script>
+document.querySelectorAll('.switch button').forEach(function(b){
+  b.addEventListener('click',function(){
+    var key=b.getAttribute('data-set'),val=b.getAttribute('data-val');
+    if(val){document.documentElement.setAttribute('data-'+key,val)}else{document.documentElement.removeAttribute('data-'+key)}
+    b.parentNode.querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed',String(x===b))});
+  });
+});
+</script>
+</body>
+</html>

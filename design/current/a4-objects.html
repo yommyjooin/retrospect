@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A4 오브제 시스템 (담는 방식 × 겉모양 × 3구역, 폰 시안)</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다. */
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9",monospace; --f-title:"Black Han Sans","Gothic A1",sans-serif;
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:600 15px/1 var(--f-body)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+.htitle{font:30px/1.2 var(--f-title);color:var(--on-bg);-webkit-text-stroke:0;text-shadow:2px 2px 0 var(--ink)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub);letter-spacing:.02em}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:700 17px/1 var(--f-body);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== a4-objects 추가분 (a4-base.css 뒤) ===== */
+/* 시즌 색 제안: 딸기 (base에 없는 셋째 테마. 대표 확인 전 이 파일에만) */
+.theme-berry{--bg:#6E1F3D;--bg2:#561630;--on-bg:#FFFFFF;--on-bg-sub:#F6D3DF;--cta:#F5C842;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#4A1229;--tab-on:#F5C842;--tab-ink:#F6D3DF}
+html,body{background:#24232B}
+.sheetwrap{max-width:1360px;margin:0 auto;padding:32px 24px 80px;font-family:var(--f-body);color:#F3F0E8}
+.sheetwrap>header h1{font:30px/1.3 var(--f-title)}
+.sheetwrap>header p{font-size:15px;color:#D2CEDB;margin-top:6px;max-width:960px}
+.themebar{display:flex;gap:10px;margin-top:16px;align-items:center}
+.themebar button{height:48px;min-width:96px;padding:0 18px;border:2px solid #141414;border-radius:12px;font:700 16px var(--f-body);background:#FFFDF6;color:#141414;box-shadow:0 4px 0 #000}
+.themebar button[aria-pressed="true"]{background:#F5C842}
+section.grp-sec{margin-top:44px}
+section.grp-sec>h2{font:24px/1.3 var(--f-title);color:#FFFFFF}
+section.grp-sec>p{font-size:15px;color:#D2CEDB;margin-top:4px;max-width:960px}
+.grid{display:flex;flex-wrap:wrap;gap:44px 32px;margin-top:20px}
+.shot h3{font:700 15px/1.4 var(--f-body);margin-bottom:4px;color:#FFFFFF}
+.shot .memo{font-size:13px;color:#D2CEDB;width:390px;min-height:40px;margin-bottom:10px}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4)}
+svg{display:block}
+canvas{image-rendering:pixelated;display:block}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.htitle.sm{font-size:22px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.lead{font-size:16px;color:var(--on-bg-sub);margin:6px 0 12px;line-height:1.5}
+.card .lead,.paper .lead{color:var(--sub)}
+.ohead{display:flex;align-items:center;gap:12px}
+.mbadge{height:34px;padding:0 12px 0 8px;border:2px solid var(--ink);border-radius:17px;background:var(--paper);color:var(--ink);font:700 14px/1 var(--f-body);display:inline-flex;align-items:center;gap:6px;box-shadow:0 2px 0 var(--ink)}
+.mbadge .v{font-weight:400;color:var(--sub)}
+.stage{background:var(--bg2);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);position:relative;overflow:hidden;color:var(--on-bg)}
+.pair{display:flex;gap:12px}
+.pair .stage{flex:1;display:flex;flex-direction:column;align-items:center;padding:4px 0 6px}
+.cap{font:13px/1.4 var(--f-pixel);color:var(--on-bg-sub)}
+.pair .cap{margin-top:2px}
+.lg{margin-top:10px;padding-top:6px}
+.lg .cap{padding:0 12px}
+.zwrap{position:relative;display:flex;justify-content:center}
+.zwrap.h{padding-bottom:40px}
+.zb{position:absolute;background:none;border:0;padding:0;color:inherit;cursor:pointer;border-radius:8px}
+.zb:focus-visible{outline:3px solid var(--cta);outline-offset:-3px}
+.zl{position:absolute;font:13px/1.35 var(--f-pixel);color:var(--on-bg-sub);text-align:right;white-space:nowrap;pointer-events:none}
+.zl b{display:block;color:var(--on-bg);font-weight:400}
+.zl.chip-l{background:var(--paper);color:var(--meta);border:2px solid var(--ink);border-radius:8px;padding:2px 8px;text-align:left}
+.zl.chip-l b{color:var(--ink);display:inline;margin-right:6px}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.scene.st{background:var(--bg2);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);display:flex;justify-content:center}
+.scene .zwrap{width:100%}
+/* 시즌 값 */
+.vrow{display:flex;align-items:center;gap:14px;background:var(--bg);color:var(--on-bg);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:6px 14px 6px 6px;margin-bottom:12px}
+.vrow canvas{background:var(--bg2);border-radius:8px}
+.vrow b{display:block;font:20px/1.3 var(--f-title)}
+.vrow .sub{color:var(--on-bg-sub);font-size:14px;margin-top:4px}
+.vrow .meta{color:var(--on-bg-sub);font-size:13px;margin-top:6px;font-family:var(--f-pixel)}
+.note{background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;font-size:15px;line-height:1.5}
+.note b{font-weight:700}
+.note ul{list-style:none}
+.note li{padding-left:14px;position:relative;margin-top:4px}
+.note li::before{content:"";position:absolute;left:0;top:10px;width:6px;height:6px;background:var(--ink)}
+/* 기념품 */
+.kgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.ktile{background:var(--bg2);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;padding:12px 4px 8px;color:var(--on-bg)}
+.ktile canvas{margin-bottom:6px}
+.ktile b{font:700 15px/1.3 var(--f-body)}
+.ktile .cap{margin-top:2px}
+.bubble{position:absolute;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:6px 12px;font:700 14px/1.4 var(--f-body);box-shadow:0 3px 0 var(--ink)}
+.bubble::after{content:"";position:absolute;left:24px;bottom:-9px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+/* 시즌 만들기: 오브제 고르기 */
+.ogrp{margin-bottom:10px}
+.ghd{display:flex;align-items:baseline;gap:8px;margin-bottom:6px}
+.ghd .gname{font:700 16px/1.3 var(--f-body);color:var(--on-bg)}
+.ghd .gsub{font:13px/1.3 var(--f-pixel);color:var(--on-bg-sub)}
+.gtiles{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.otile{position:relative;border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);background:var(--paper);color:var(--ink);padding:0;overflow:hidden;display:flex;align-items:stretch;min-height:116px;text-align:left;font-family:var(--f-body);transition:transform .06s,box-shadow .06s}
+.otile .opic{background:var(--bg2);width:98px;display:flex;align-items:center;justify-content:center;border-right:2px solid var(--ink);flex:none}
+.otile .otx{padding:8px 6px;white-space:nowrap;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.otile .oname{font:700 17px/1.3 var(--f-body)}
+.otile .ozone{font-size:13px;line-height:1.35;color:var(--meta)}
+.otile[aria-pressed="true"]{transform:translateY(3px);box-shadow:var(--shadow-press),0 0 0 3px var(--cta)}
+.otile .chk{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;background:var(--ink);color:#FFFFFF;display:none;place-items:center}
+.otile[aria-pressed="true"] .chk{display:grid}
+/* 색·무늬 */
+.lbl{font:700 15px/1.3 var(--f-body);color:var(--on-bg);margin:14px 0 8px}
+.swg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sw{height:64px;border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);background:var(--paper);color:var(--ink);display:flex;align-items:center;gap:8px;padding:0 10px;font:700 15px/1 var(--f-body);transition:transform .06s,box-shadow .06s}
+.sw i{width:28px;height:28px;border-radius:50%;border:2px solid var(--ink);flex:none;position:relative;overflow:hidden}
+.sw i::after{content:"";position:absolute;right:-2px;bottom:-2px;width:14px;height:14px;background:var(--dot)}
+.sw[aria-pressed="true"]{transform:translateY(3px);box-shadow:var(--shadow-press),0 0 0 3px var(--cta)}
+.ptg{display:flex;gap:10px}
+.pt{flex:1}
+.pt.chip{justify-content:center;gap:8px;font-weight:700}
+.pt canvas{width:24px;height:24px;border:2px solid var(--ink);border-radius:4px}
+.preview{display:flex;flex-direction:column;align-items:center;padding:8px 0 4px}
+.preview .ptitle{font:700 15px/1.3 var(--f-body);color:var(--on-bg)}
+/* 많을 때 시트 */
+.qrow{min-height:60px;width:100%;display:flex;align-items:center;gap:10px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font-family:var(--f-body);color:var(--ink);padding:6px 0}
+.qrow .qt{flex:1;font-size:16px;line-height:1.35}
+.qrow .qn{display:block;font-size:13px;color:var(--meta);margin-top:2px}
+.sheet h2{font:700 20px/1.3 var(--f-body)}
+.ptxt{font-size:16px;color:var(--on-bg);margin:12px 0 4px;line-height:1.5}
+.ptxt.sub2{font-size:14px;color:var(--on-bg-sub);margin-top:2px}
+.sibrow{margin-top:10px;width:100%;height:60px;display:flex;align-items:center;gap:10px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:0 12px 0 0;overflow:hidden;text-align:left;font-family:var(--f-body)}
+.sibpic{width:72px;align-self:stretch;background:var(--bg2);border-right:2px solid var(--ink);display:flex;align-items:flex-start;justify-content:center;overflow:hidden}
+.sibtx{flex:1;display:flex;flex-direction:column}
+.sibtx b{font-size:16px}
+.meta2{font-size:13px;color:var(--meta)}
+@media (prefers-reduced-motion:reduce){.otile,.sw{transition:none}}
+
+</style>
+</head>
+<body>
+<div class="sheetwrap">
+<header><h1>A4 · 오브제 시스템 (담는 방식 × 겉모양 × 3구역)</h1>
+<p>기준: docs/design/object-system.md. 방식(걸기·꽂기·담기)이 장식 모양과 자리 규칙을 한 번만 정하고, 오브제는 겉모양만 그린다. 모든 그림은 같은 엔진(아래 스크립트 renderObj)이 그린다: 겉모양 함수 + 방식의 자리 규칙. 예시 답은 지어낸 것이고 본문은 없다.</p>
+<div class="themebar" role="group" aria-label="테마 바꾸기"><button type="button" data-theme="theme-fir" aria-pressed="true">전나무</button><button type="button" data-theme="theme-night" aria-pressed="false">밤</button></div>
+</header>
+<section class="grp-sec"><h2>걸기 — 트리 · 빨랫줄</h2><p>같은 장식(봉인 봉투 → 열린 봉투), 같은 자리 규칙(걸 수 있는 곳에 엇갈린 후보, 가장 먼 자리부터). 다른 것은 겉모양과 고리 색(금실 / 나무 집게)뿐.</p><div class="grid"><div class="shot"><h3># 13 · 오브제 자세히 — 트리 (걸기)</h3><p class="memo">처음 / 도착하는 날 전 / 도착하는 날(구역 경계). 아래 세 칸이 누름 영역.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="ohead"><h1 class="htitle">트리</h1><span class="mbadge"><svg data-ico="hook" width="18" height="18" aria-hidden="true"></svg>걸기 <span class="v">· 답을 걸어요</span></span></div>
+ <p class="lead">답이 봉투가 되어 가지에 걸려요. 아래 가지는 지난날, 가운데는 오늘, 꼭대기는 다가올 날.</p>
+ <div class="pair">
+  <figure class="stage"><canvas data-obj="tree" data-state="empty" data-scale="2" role="img" aria-label="트리, 처음: 아직 아무것도 없어요"></canvas><figcaption class="cap">처음</figcaption></figure>
+  <figure class="stage"><canvas data-obj="tree" data-state="sealed" data-counts="4,3,3" data-scale="2" role="img" aria-label="트리, 도착하는 날 전: 봉투가 봉인된 채로 있어요"></canvas><figcaption class="cap">도착하는 날 전</figcaption></figure>
+ </div>
+ <figure class="stage lg"><figcaption class="cap">도착하는 날 · 구역을 눌러 읽어요</figcaption>
+  <div class="zwrap"><canvas data-obj="tree" data-state="open" data-counts="4,3,3" data-zones="1" data-scale="3" data-press="1" role="img" aria-label="트리, 도착하는 날: 세 구역 경계가 보여요"></canvas></div>
+ </figure>
+ <button class="sibrow" type="button"><span class="sibpic"><canvas data-obj="cloth" data-state="empty" data-scale="1" aria-hidden="true"></canvas></span><span class="sibtx"><span class="meta2">같은 걸기 · 장식과 자리 규칙이 같아요</span><b>빨랫줄 보기</b></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+<div class="cta"><button class="btn primary" type="button">트리로 할래요</button></div>
+</div></div><div class="shot"><h3># 13 · 오브제 자세히 — 빨랫줄 (걸기)</h3><p class="memo">구역이 왼쪽·가운데·오른쪽. 줄 하나를 셋으로 나눈다. 많아지면 줄이 늘어난다.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="ohead"><h1 class="htitle">빨랫줄</h1><span class="mbadge"><svg data-ico="hook" width="18" height="18" aria-hidden="true"></svg>걸기 <span class="v">· 답을 걸어요</span></span></div>
+ <p class="lead">답이 봉투가 되어 줄에 걸려요. 왼쪽부터 지난날, 오늘, 다가올 날.</p>
+ <div class="pair">
+  <figure class="stage"><canvas data-obj="cloth" data-state="empty" data-scale="2" role="img" aria-label="빨랫줄, 처음: 아직 아무것도 없어요"></canvas><figcaption class="cap">처음</figcaption></figure>
+  <figure class="stage"><canvas data-obj="cloth" data-state="sealed" data-counts="4,3,3" data-scale="2" role="img" aria-label="빨랫줄, 도착하는 날 전: 봉투가 봉인된 채로 있어요"></canvas><figcaption class="cap">도착하는 날 전</figcaption></figure>
+ </div>
+ <figure class="stage lg"><figcaption class="cap">도착하는 날 · 구역을 눌러 읽어요</figcaption>
+  <div class="zwrap h"><canvas data-obj="cloth" data-state="open" data-counts="4,3,3" data-zones="1" data-scale="3" data-press="1" role="img" aria-label="빨랫줄, 도착하는 날: 세 구역 경계가 보여요"></canvas></div>
+ </figure>
+ <button class="sibrow" type="button"><span class="sibpic"><canvas data-obj="tree" data-state="empty" data-scale="1" aria-hidden="true"></canvas></span><span class="sibtx"><span class="meta2">같은 걸기 · 장식과 자리 규칙이 같아요</span><b>트리 보기</b></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+<div class="cta"><button class="btn primary" type="button">빨랫줄로 할래요</button></div>
+</div></div></div></section>
+<section class="grp-sec"><h2>꽂기 — 케이크 · 화분</h2><p>같은 장식(봉인 깃발 → 열린 깃발), 같은 자리 규칙(구역마다 꽂는 턱 하나, 가운데부터 가장 먼 자리, 많아지면 뒷줄).</p><div class="grid"><div class="shot"><h3># 13 · 오브제 자세히 — 케이크 (꽂기)</h3><p class="memo">층마다 위 턱에 꽂는다. 촛불 곁이 다가올 날.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="ohead"><h1 class="htitle">케이크</h1><span class="mbadge"><svg data-ico="pin" width="18" height="18" aria-hidden="true"></svg>꽂기 <span class="v">· 답을 꽂아요</span></span></div>
+ <p class="lead">답이 작은 깃발이 되어 꽂혀요. 아래층은 지난날, 가운데층은 오늘, 촛불 곁은 다가올 날.</p>
+ <div class="pair">
+  <figure class="stage"><canvas data-obj="cake" data-state="empty" data-scale="2" role="img" aria-label="케이크, 처음: 아직 아무것도 없어요"></canvas><figcaption class="cap">처음</figcaption></figure>
+  <figure class="stage"><canvas data-obj="cake" data-state="sealed" data-counts="4,3,3" data-scale="2" role="img" aria-label="케이크, 도착하는 날 전: 깃발이 봉인된 채로 있어요"></canvas><figcaption class="cap">도착하는 날 전</figcaption></figure>
+ </div>
+ <figure class="stage lg"><figcaption class="cap">도착하는 날 · 구역을 눌러 읽어요</figcaption>
+  <div class="zwrap"><canvas data-obj="cake" data-state="open" data-counts="4,3,3" data-zones="1" data-scale="3" data-press="1" role="img" aria-label="케이크, 도착하는 날: 세 구역 경계가 보여요"></canvas></div>
+ </figure>
+ <button class="sibrow" type="button"><span class="sibpic"><canvas data-obj="pot" data-state="empty" data-scale="1" aria-hidden="true"></canvas></span><span class="sibtx"><span class="meta2">같은 꽂기 · 장식과 자리 규칙이 같아요</span><b>화분 보기</b></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+<div class="cta"><button class="btn primary" type="button">케이크로 할래요</button></div>
+</div></div><div class="shot"><h3># 13 · 오브제 자세히 — 화분 (꽂기)</h3><p class="memo">흙·잎·꽃봉오리 위 턱에 꽂는다. 케이크와 같은 턱 규칙.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="ohead"><h1 class="htitle">화분</h1><span class="mbadge"><svg data-ico="pin" width="18" height="18" aria-hidden="true"></svg>꽂기 <span class="v">· 답을 꽂아요</span></span></div>
+ <p class="lead">답이 작은 깃발이 되어 꽂혀요. 흙은 지난날, 잎은 오늘, 꽃봉오리 곁은 다가올 날.</p>
+ <div class="pair">
+  <figure class="stage"><canvas data-obj="pot" data-state="empty" data-scale="2" role="img" aria-label="화분, 처음: 아직 아무것도 없어요"></canvas><figcaption class="cap">처음</figcaption></figure>
+  <figure class="stage"><canvas data-obj="pot" data-state="sealed" data-counts="4,3,3" data-scale="2" role="img" aria-label="화분, 도착하는 날 전: 깃발이 봉인된 채로 있어요"></canvas><figcaption class="cap">도착하는 날 전</figcaption></figure>
+ </div>
+ <figure class="stage lg"><figcaption class="cap">도착하는 날 · 구역을 눌러 읽어요</figcaption>
+  <div class="zwrap"><canvas data-obj="pot" data-state="open" data-counts="4,3,3" data-zones="1" data-scale="3" data-press="1" role="img" aria-label="화분, 도착하는 날: 세 구역 경계가 보여요"></canvas></div>
+ </figure>
+ <button class="sibrow" type="button"><span class="sibpic"><canvas data-obj="cake" data-state="empty" data-scale="1" aria-hidden="true"></canvas></span><span class="sibtx"><span class="meta2">같은 꽂기 · 장식과 자리 규칙이 같아요</span><b>케이크 보기</b></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+<div class="cta"><button class="btn primary" type="button">화분으로 할래요</button></div>
+</div></div></div></section>
+<section class="grp-sec"><h2>담기 — 유리병 · 우체통</h2><p>같은 장식(봉인 쪽지 → 열린 쪽지), 같은 자리 규칙(구역 칸 바닥부터 한 줄씩, 줄 안에서는 가운데부터). 칸 경계는 공개 전에도 보인다(받침·선반).</p><div class="grid"><div class="shot"><h3># 13 · 오브제 자세히 — 유리병 (담기)</h3><p class="memo">층 받침 두 장이 구역 경계. 뚜껑 천이 무늬 자리.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="ohead"><h1 class="htitle">유리병</h1><span class="mbadge"><svg data-ico="jar" width="18" height="18" aria-hidden="true"></svg>담기 <span class="v">· 답을 담아요</span></span></div>
+ <p class="lead">답이 접힌 쪽지가 되어 쌓여요. 바닥은 지난날, 가운데는 오늘, 입구는 다가올 날.</p>
+ <div class="pair">
+  <figure class="stage"><canvas data-obj="jar" data-state="empty" data-scale="2" role="img" aria-label="유리병, 처음: 아직 아무것도 없어요"></canvas><figcaption class="cap">처음</figcaption></figure>
+  <figure class="stage"><canvas data-obj="jar" data-state="sealed" data-counts="4,3,3" data-scale="2" role="img" aria-label="유리병, 도착하는 날 전: 쪽지가 봉인된 채로 있어요"></canvas><figcaption class="cap">도착하는 날 전</figcaption></figure>
+ </div>
+ <figure class="stage lg"><figcaption class="cap">도착하는 날 · 구역을 눌러 읽어요</figcaption>
+  <div class="zwrap"><canvas data-obj="jar" data-state="open" data-counts="4,3,3" data-zones="1" data-scale="3" data-press="1" role="img" aria-label="유리병, 도착하는 날: 세 구역 경계가 보여요"></canvas></div>
+ </figure>
+ <button class="sibrow" type="button"><span class="sibpic"><canvas data-obj="box" data-state="empty" data-scale="1" aria-hidden="true"></canvas></span><span class="sibtx"><span class="meta2">같은 담기 · 장식과 자리 규칙이 같아요</span><b>우체통 보기</b></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+<div class="cta"><button class="btn primary" type="button">유리병으로 할래요</button></div>
+</div></div><div class="shot"><h3># 13 · 오브제 자세히 — 우체통 (담기)</h3><p class="memo">앞 창 안의 선반 두 개가 구역 경계. 아래 띠가 무늬 자리.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="ohead"><h1 class="htitle">우체통</h1><span class="mbadge"><svg data-ico="jar" width="18" height="18" aria-hidden="true"></svg>담기 <span class="v">· 답을 담아요</span></span></div>
+ <p class="lead">답이 접힌 쪽지가 되어 칸마다 쌓여요. 아래 칸은 지난날, 가운데 칸은 오늘, 투입구 칸은 다가올 날.</p>
+ <div class="pair">
+  <figure class="stage"><canvas data-obj="box" data-state="empty" data-scale="2" role="img" aria-label="우체통, 처음: 아직 아무것도 없어요"></canvas><figcaption class="cap">처음</figcaption></figure>
+  <figure class="stage"><canvas data-obj="box" data-state="sealed" data-counts="4,3,3" data-scale="2" role="img" aria-label="우체통, 도착하는 날 전: 쪽지가 봉인된 채로 있어요"></canvas><figcaption class="cap">도착하는 날 전</figcaption></figure>
+ </div>
+ <figure class="stage lg"><figcaption class="cap">도착하는 날 · 구역을 눌러 읽어요</figcaption>
+  <div class="zwrap"><canvas data-obj="box" data-state="open" data-counts="4,3,3" data-zones="1" data-scale="3" data-press="1" role="img" aria-label="우체통, 도착하는 날: 세 구역 경계가 보여요"></canvas></div>
+ </figure>
+ <button class="sibrow" type="button"><span class="sibpic"><canvas data-obj="jar" data-state="empty" data-scale="1" aria-hidden="true"></canvas></span><span class="sibtx"><span class="meta2">같은 담기 · 장식과 자리 규칙이 같아요</span><b>유리병 보기</b></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+<div class="cta"><button class="btn primary" type="button">우체통으로 할래요</button></div>
+</div></div></div></section>
+<section class="grp-sec"><h2>시즌 값 · 기념품</h2><p>같은 케이크에 시즌 값(색·무늬·제목)만 바꾼 세 벌. 기념품은 오브제를 반으로 줄이고 해를 새긴 것.</p><div class="grid"><div class="shot"><h3># 13 · 시즌 값 예 — 케이크 세 벌</h3><p class="memo">전나무+체크 / 밤+물방울 / 딸기(제안 색)+줄무늬. 장식 자리는 셋 다 같다.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="뒤로"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <h1 class="htitle">같은 케이크, 세 시즌</h1>
+ <p class="lead">겉모양과 꽂히는 자리는 그대로예요. 시즌 주인은 색과 무늬만 골라요.</p>
+ <div class="vrow theme-fir" data-pal="fir" data-pat="check"><canvas data-obj="cake" data-state="sealed" data-counts="4,3,2" data-scale="2" role="img" aria-label="전나무 색, 체크 무늬 케이크"></canvas><div><b>솔방울네 성탄 케이크</b><div class="sub">전나무 · 체크</div><div class="meta">빨강 띠, 크림</div></div></div>
+ <div class="vrow theme-night" data-pal="night" data-pat="dots"><canvas data-obj="cake" data-state="sealed" data-counts="4,3,2" data-scale="2" role="img" aria-label="밤 색, 물방울 무늬 케이크"></canvas><div><b>눈오리의 겨울밤</b><div class="sub">밤 · 물방울</div><div class="meta">남색 크림, 촛불 주황</div></div></div>
+ <div class="vrow theme-berry" data-pal="berry" data-pat="stripe"><canvas data-obj="cake" data-state="sealed" data-counts="4,3,2" data-scale="2" role="img" aria-label="딸기 색, 줄무늬 케이크"></canvas><div><b>털실의 서른 번째 생일</b><div class="sub">딸기(제안) · 줄무늬</div><div class="meta">분홍 크림, 사탕 줄</div></div></div>
+</div>
+</div></div><div class="shot"><h3># 10 · 기념품 축소판 (설명용)</h3><p class="memo">오브제 × 해마다 하나. 등급·개수 비교 없음.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="뒤로"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <h1 class="htitle">기념품</h1>
+ <p class="lead">오브제를 작게 줄이고 받침에 해를 새겨요. 오브제마다 해마다 하나예요.</p>
+ <div class="kgrid"><div class="ktile"><canvas data-obj="tree" data-souv="1" data-state="open" data-k=".5" data-scale="2" data-fixpal="fir" role="img" aria-label="2026 트리 기념품"></canvas><b>트리</b><span class="cap">2026</span></div><div class="ktile"><canvas data-obj="cloth" data-souv="1" data-state="open" data-k=".5" data-scale="2" data-fixpal="fir" role="img" aria-label="2026 빨랫줄 기념품"></canvas><b>빨랫줄</b><span class="cap">2026</span></div><div class="ktile"><canvas data-obj="cake" data-souv="1" data-state="open" data-k=".5" data-scale="2" data-fixpal="fir" role="img" aria-label="2026 케이크 기념품"></canvas><b>케이크</b><span class="cap">2026</span></div><div class="ktile"><canvas data-obj="pot" data-souv="1" data-state="open" data-k=".5" data-scale="2" data-fixpal="fir" role="img" aria-label="2026 화분 기념품"></canvas><b>화분</b><span class="cap">2026</span></div><div class="ktile"><canvas data-obj="jar" data-souv="1" data-state="open" data-k=".5" data-scale="2" data-fixpal="fir" role="img" aria-label="2026 유리병 기념품"></canvas><b>유리병</b><span class="cap">2026</span></div><div class="ktile"><canvas data-obj="box" data-souv="1" data-state="open" data-k=".5" data-scale="2" data-fixpal="fir" role="img" aria-label="2026 우체통 기념품"></canvas><b>우체통</b><span class="cap">2026</span></div></div>
+ <div class="note" style="margin-top:16px"><b>줄이는 규칙 (방식마다 한 번)</b><ul>
+  <li>겉모양을 반으로 줄여요. 따로 그리지 않아요.</li>
+  <li>구역마다 열린 장식 하나씩. 답 개수와 상관없어요.</li>
+  <li>받침 금판에 해. 2026은 전나무 빨강·금이에요.</li></ul></div>
+</div>
+</div></div><div class="shot"><h3># 19 · 아지트 방에 놓인 기념품 크기</h3><p class="memo">바닥 넷, 선반 둘. 아바타와 크기 비교.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="body" style="padding-top:8px">
+ <h1 class="htitle">털실의 아지트</h1>
+ <div class="scene" style="margin-top:8px"><canvas data-room="1" style="width:390px;height:344px" role="img" aria-label="아지트 방: 바닥에 트리·빨랫줄·화분·우체통 기념품, 선반에 케이크·유리병 기념품, 가운데에 아바타"></canvas>
+  <span class="bubble" style="left:14px;top:2px">선반엔 케이크·유리병</span></div>
+ <div class="note" style="margin-top:6px"><b>놓였을 때 크기</b><ul>
+  <li>바닥에 놓는 것(트리·빨랫줄·화분·우체통): 아바타 키의 1.5배쯤</li>
+  <li>선반·창턱에 놓는 것(케이크·유리병): 같은 그림, 선반 위</li>
+  <li>놓을 자리는 그리지 않아요. 기념품이 있는 만큼만 놓여요.</li></ul></div>
+</div>
+<nav class="tabs" data-tabs="아지트"></nav>
+</div></div></div></section>
+<section class="grp-sec"><h2>시즌 만들기에 들어가는 두 단계</h2><p>a4-season #13 흐름: 무엇을 돌아볼까 → <b>무엇에 담을까</b> → <b>어떤 빛깔로 할까</b> → 질문 다듬기 → 언제 함께 열까 → 누가 들어올까.</p><div class="grid"><div class="shot"><h3># 13 · 시즌 만들기 — 무엇에 담을까</h3><p class="memo">방식별 묶음, 큰 타일. 질문 세트가 기본 오브제를 골라 둔다. 고른 타일을 한 번 더 누르면 오브제 자세히.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="질문 세트로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button><span class="ttl"></span><button class="ibtn" type="button" aria-label="시즌 만들기 닫기"><svg data-ico="close" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body" data-otg>
+ <h1 class="htitle">무엇에 담을까</h1>
+ <p class="lead" style="margin-bottom:10px">연말 회고에 어울리는 트리를 골라 두었어요.</p>
+ <div class="ogrp"><div class="ghd"><span class="gname">걸기</span><span class="gsub">답을 걸어요</span></div><div class="gtiles"><button class="otile" type="button" aria-pressed="true"><span class="opic"><canvas data-obj="tree" data-state="empty" data-scale="1.5" role="img" aria-label="트리 그림"></canvas></span><span class="otx"><span class="oname">트리</span></span><span class="chk"><svg data-ico="check" width="14" height="14" aria-hidden="true"></svg></span></button><button class="otile" type="button" aria-pressed="false"><span class="opic"><canvas data-obj="cloth" data-state="empty" data-scale="1.5" role="img" aria-label="빨랫줄 그림"></canvas></span><span class="otx"><span class="oname">빨랫줄</span></span><span class="chk"><svg data-ico="check" width="14" height="14" aria-hidden="true"></svg></span></button></div></div>
+ <div class="ogrp"><div class="ghd"><span class="gname">꽂기</span><span class="gsub">답을 꽂아요</span></div><div class="gtiles"><button class="otile" type="button" aria-pressed="false"><span class="opic"><canvas data-obj="cake" data-state="empty" data-scale="1.5" role="img" aria-label="케이크 그림"></canvas></span><span class="otx"><span class="oname">케이크</span></span><span class="chk"><svg data-ico="check" width="14" height="14" aria-hidden="true"></svg></span></button><button class="otile" type="button" aria-pressed="false"><span class="opic"><canvas data-obj="pot" data-state="empty" data-scale="1.5" role="img" aria-label="화분 그림"></canvas></span><span class="otx"><span class="oname">화분</span></span><span class="chk"><svg data-ico="check" width="14" height="14" aria-hidden="true"></svg></span></button></div></div>
+ <div class="ogrp"><div class="ghd"><span class="gname">담기</span><span class="gsub">답을 담아요</span></div><div class="gtiles"><button class="otile" type="button" aria-pressed="false"><span class="opic"><canvas data-obj="jar" data-state="empty" data-scale="1.5" role="img" aria-label="유리병 그림"></canvas></span><span class="otx"><span class="oname">유리병</span></span><span class="chk"><svg data-ico="check" width="14" height="14" aria-hidden="true"></svg></span></button><button class="otile" type="button" aria-pressed="false"><span class="opic"><canvas data-obj="box" data-state="empty" data-scale="1.5" role="img" aria-label="우체통 그림"></canvas></span><span class="otx"><span class="oname">우체통</span></span><span class="chk"><svg data-ico="check" width="14" height="14" aria-hidden="true"></svg></span></button></div></div>
+</div>
+<div class="cta"><button class="btn primary" type="button">다음</button></div>
+</div></div><div class="shot"><h3># 13 · 시즌 만들기 — 어떤 빛깔로 할까</h3><p class="memo">색·무늬를 누르면 바탕과 미리보기가 바로 바뀐다(눌러 보세요).</p><div class="phone theme-fir" data-pat="check">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="오브제 고르기로 돌아가기"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button><span class="ttl"></span><button class="ibtn" type="button" aria-label="시즌 만들기 닫기"><svg data-ico="close" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <h1 class="htitle">어떤 빛깔로 할까</h1>
+ <p class="lead" style="margin-bottom:10px">고르면 바탕과 트리가 바로 바뀌어요.</p>
+ <div class="stage preview"><span class="ptitle">솔방울네 크리스마스 트리</span><canvas data-obj="tree" data-state="empty" data-scale="3" role="img" aria-label="미리보기: 고른 색과 무늬의 트리"></canvas></div>
+ <p class="lbl">색</p>
+ <div class="swg" data-swg>
+  <button class="sw" type="button" data-sw="fir" aria-pressed="true"><i style="background:#1E4D36;--dot:#D7263D"></i>전나무</button>
+  <button class="sw" type="button" data-sw="night" aria-pressed="false"><i style="background:#16224A;--dot:#FF8A1F"></i>밤</button>
+  <button class="sw" type="button" data-sw="berry" aria-pressed="false"><i style="background:#6E1F3D;--dot:#F79AB6"></i>딸기</button>
+ </div>
+ <p class="lbl">무늬</p>
+ <div class="ptg" data-ptg>
+  <button class="chip pt on" type="button" data-p="check" aria-pressed="true"><canvas data-patsw="check" aria-hidden="true"></canvas>체크</button>
+  <button class="chip pt" type="button" data-p="dots" aria-pressed="false"><canvas data-patsw="dots" aria-hidden="true"></canvas>물방울</button>
+  <button class="chip pt" type="button" data-p="stripe" aria-pressed="false"><canvas data-patsw="stripe" aria-hidden="true"></canvas>줄무늬</button>
+ </div>
+</div>
+<div class="cta"><button class="btn primary" type="button">다음</button></div>
+</div></div></div></section>
+<section class="grp-sec"><h2>답이 아주 많을 때 (질문 30 × 10명)</h2><p>빈 자리 없이 촘촘해지기만 하고 구역 경계는 그대로. 기본 크기에 다 들어가지 않으면 오브제가 화면 폭까지 커지고(해상도 2배) 장식은 가장 작은 단계로.</p><div class="grid"><div class="shot"><h3># 16 · 많을 때 — 트리 (도착하는 날)</h3><p class="memo">답 300개, 장식 3단계 중 가장 작은 것. 구역 이름표를 누름 영역 안에.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="시즌 목록으로"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button><h1 class="htitle sm">솔방울네 크리스마스 트리</h1><button class="ibtn" type="button" aria-label="초대 링크 보내기"><svg data-ico="link" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="scene st"><div class="zwrap"><canvas data-obj="tree" data-k="2" data-state="open" data-counts="100,100,100" data-zones="1" data-scale="3" data-press="chip" role="img" aria-label="질문 30개에 열 명이 건 트리. 장식이 촘촘하고 세 구역 경계가 보여요"></canvas></div></div>
+ <p class="ptxt">질문 30개, 열 명이 함께 걸었어요.</p>
+ <p class="ptxt sub2">구역을 누르면 그 구역 질문이 모여 열려요.</p>
+</div>
+<nav class="tabs" data-tabs="시즌"></nav>
+</div></div><div class="shot"><h3># 16 · 많을 때 — 유리병 (가운데 구역을 누름)</h3><p class="memo">구역 시트: 질문별로 묶여 있고 질문을 고르면 옆으로 넘겨 읽는다. 순번 없음.</p><div class="phone theme-fir">
+<div class="status" data-s></div>
+<div class="top"><button class="ibtn" type="button" aria-label="시즌 목록으로"><svg data-ico="back" width="22" height="22" aria-hidden="true"></svg></button><h1 class="htitle sm">우리 동네 연말 병</h1><button class="ibtn" type="button" aria-label="초대 링크 보내기"><svg data-ico="link" width="22" height="22" aria-hidden="true"></svg></button></div>
+<div class="body">
+ <div class="scene st"><div class="zwrap"><canvas data-obj="jar" data-k="2" data-state="open" data-counts="100,100,100" data-zones="1" data-hl="1" data-scale="3" data-press="chip" role="img" aria-label="질문 30개에 열 명이 담은 유리병. 가운데 구역을 누른 상태"></canvas></div></div>
+</div>
+<div class="sheet" style="height:330px">
+ <div class="grip"></div>
+ <h2>오늘 · 가운데</h2>
+ <p class="sub" style="margin-bottom:4px">질문을 고르면 답을 옆으로 넘겨 읽어요.</p>
+ <button class="qrow" type="button"><span class="qt">요즘 나를 웃게 하는 것은 무엇인가요<span class="qn">귤껍질 · 눈오리 · 몽글 · 붕어빵 …</span></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button><button class="qrow" type="button"><span class="qt">올해 가장 자주 간 곳은 어디인가요<span class="qn">귤껍질 · 몽글 · 솔방울 · 털실 …</span></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button><button class="qrow" type="button"><span class="qt">지금 책상 위에 무엇이 있나요<span class="qn">눈오리 · 붕어빵 · 솔방울 · 털실 …</span></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button><button class="qrow" type="button"><span class="qt">요즘 자주 듣는 노래는 무엇인가요<span class="qn">귤껍질 · 눈오리 · 붕어빵 · 털실 …</span></span><svg data-ico="next" width="18" height="18" aria-hidden="true"></svg></button>
+</div>
+</div></div></div></section>
+</div>
+<script>
+(function(){
+"use strict";
+/* ===== 오브제 시스템 그림 엔진 (자체 도트, 예시 코드이며 계약이 아님) =====
+   오브제 = 겉모양 함수 px(u,v) + 3구역 + 방식(걸기·꽂기·담기)이 주는 자리 규칙.
+   단위 좌표: 폭 64 × 높이 72. k = 단위당 픽셀(1 = 기본, 2 = 화면 폭까지 커진 오브제, 0.5 = 기념품). */
+var OL="#1B1530";
+var PALS={
+ fir:{acc:"#D7263D",acc2:"#9E1B2E",acc3:"#F06A7A",pat:"#FFF6EC",frost:"#FFF7EE",frost2:"#E6D9C8",ribbon:"#D7263D",name:"전나무"},
+ night:{acc:"#FF8A1F",acc2:"#B85A0E",acc3:"#FFB870",pat:"#22306B",frost:"#3A4C9A",frost2:"#283673",ribbon:"#F5C842",name:"밤"},
+ berry:{acc:"#E2557F",acc2:"#A8325A",acc3:"#F79AB6",pat:"#FFFFFF",frost:"#FFD9E4",frost2:"#F2B3C8",ribbon:"#E2557F",name:"딸기"}
+};
+var CARD=["#F5C842","#7FD4FF","#FF8FA0","#9EE6A0","#FFB870","#C9A8F0"];
+var PATS={
+ check:function(x,y){return ((x>>1)+(y>>1))%2===0;},
+ dots:function(x,y){return (x%4===1&&y%4===1)||(x%4===3&&y%4===3);},
+ stripe:function(x,y){return (((x+y)>>1)%2)===0;}
+};
+function ell(u,v,cx,cy,rx,ry){var a=(u-cx)/rx,b=(v-cy)/ry;return a*a+b*b<=1;}
+function hash(x,y){var h=(x*374761393+y*668265263)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;}
+
+/* ---------- 겉모양 ---------- */
+var TREE_T=[[7,10,2,10],[13,13,4,17],[23,12,7,21],[31,15,9,25],[43,15,11,28]];
+function treePx(u,v,x,y,P,k){
+ /* 별 */
+ var du=Math.abs(u-32),dv=Math.abs(v-5);
+ if((du<=0.6&&dv<=3.6)||(dv<=0.6&&du<=3.6)||(du+dv<=2.2)) return (du<0.8&&dv<0.8)?"#FFFFFF":(u<32&&v<5?"#FFF1A8":"#FFD34D");
+ for(var i=0;i<TREE_T.length;i++){var t=TREE_T[i];
+  if(v>=t[0]&&v<t[0]+t[1]){var hw=t[2]+(t[3]-t[2])*(v-t[0])/(t[1]-1);if(du>hw)continue;
+   var rel=(u-32)/hw,last=v+1/k>=t[0]+t[1],last2=v+2/k>=t[0]+t[1];
+   if(last)return "#0B2A1B";
+   if(last2&&x%3!==0)return rel>.3?"#C9CCEB":"#F4F6FF";
+   /* 금실 줄(장식, 자리 아님) */
+   var yl=t[0]+t[1]*.25+(t[1]*.55)*(u-(32-t[3]))/(2*t[3]);
+   if(Math.abs(v-yl)<0.55/k&&Math.abs(rel)<.92)return x%4===0?"#FFF1A8":"#F5C842";
+   var col="#2E7D4A";
+   if(rel<-.55)col="#4FA865";else if(rel>.5)col="#1C5A35";else if(rel>.25&&(x+y)%2)col="#1C5A35";else if(rel<-.2&&(x+y)%2)col="#4FA865";
+   if(rel>.8)col="#24435E";
+   if((x*3+y*5)%11===0&&rel<.4)col="#7CC97F";
+   return col;}}
+ if(v>=58&&v<62&&du<=3)return u<31?"#8C5A35":"#5E3622";
+ /* 트리 치마 (무늬 자리) */
+ if(v>=60&&v<67&&ell(u,v,32,63.2,21,3.6)){var sc=v>=65.6&&(Math.floor(u/2.5)%2===0);if(sc)return null;
+  if(v<61)return P.acc3;return P.pf(x,y)?P.acc:P.pat;}
+ /* 선물 상자 */
+ if(u>=40&&u<46&&v>=59&&v<64)return (u>=42.6&&u<43.6)||(v>=60.8&&v<61.8)?"#F5C842":"#2F6FB5";
+ if(u>=17&&u<22&&v>=60&&v<64)return (u>=19&&u<20)?"#FFFFFF":"#F5C842";
+ return null;}
+
+var CL_ROPE=function(r,u){var t=(u-32)/28;return r+3*(1-t*t);};
+function clothPx(u,v,x,y,P,k){
+ /* 기둥 */
+ if((u>=3&&u<5.5)||(u>=58.5&&u<61)){if(v>=10&&v<65)return (u<4||(u>=58.5&&u<59.5))?"#B07A4A":"#8C5A35";}
+ if(v>=10&&v<12&&((u>=0.5&&u<8)||(u>=56&&u<63.5)))return v<11?"#B07A4A":"#5E3622";
+ if(v>=9&&v<10&&((u>=0.5&&u<8)||(u>=56&&u<63.5))&&x%3)return "#F4F6FF";
+ /* 작은 새 */
+ if(ell(u,v,61.5,7.6,1.8,1.4))return u>62.6?"#FF8A1F":(v<7.2?"#6B4126":"#D7263D");
+ /* 빨래 바구니 (무늬 자리) */
+ if(v>=58&&v<66){var hw=7-(v-58)*.3;if(Math.abs(u-32)<=hw){if(v<59)return "#F5C842";if(v>=60&&v<63)return P.pf(x,y)?P.acc:P.pat;return (x+y)%3===0?"#8C5A35":"#C99A5E";}}
+ return null;}
+function clothFront(c,k,P){/* 줄은 몸통 뒤 장식 앞에 그린다 */}
+
+var CAKE_T=[[20,14,22,42],[34,17,16,48],[51,14,10,54]];
+function cakePx(u,v,x,y,P,k){
+ /* 초 */
+ var cs=[26,32,38];for(var i=0;i<3;i++){if(Math.abs(u-cs[i])<1.05&&v>=12&&v<21){return ((y>>1)%2)?P.acc:"#FFFFFF";}
+  if(Math.abs(u-cs[i])<0.5&&v>=10.5&&v<12)return "#1B1530";}
+ for(var t=0;t<3;t++){var T=CAKE_T[t];if(v<T[0]||v>=T[0]+T[1]||u<T[2]||u>=T[3])continue;
+  var top=v<T[0]+3,cor=(u<T[2]+1||u>=T[3]-1)&&v<T[0]+1;if(cor)return null;
+  var rs=(u-T[2])/(T[3]-T[2]);
+  if(top)return v<T[0]+1&&rs<.5?"#FFFFFF":(rs>.8?P.frost2:P.frost);
+  var drip=v<T[0]+5&&((Math.floor(u*1.3)*7)%5<2||v<T[0]+3.6);if(drip)return rs>.85?P.frost2:P.frost;
+  var mid=T[0]+T[1]*.62;if(Math.abs(v-mid)<2.1)return P.pf(x,y)?P.acc:P.pat;
+  if(v+1/k>=T[0]+T[1])return P.frost2;
+  return rs>.82?P.frost2:(rs<.12?"#FFFFFF":P.frost);}
+ if(v>=65&&v<68&&ell(u,v,32,66,27,2.2))return v<66?"#F4F6FF":"#AEB1DD";
+ return null;}
+
+function potPx(u,v,x,y,P,k){
+ /* 꽃봉오리 */
+ var buds=[[25,16,3.4,3],[32,13.5,3.6,3.2],[39,16,3.4,3],[28.5,21,2.6,2.2],[35.5,21,2.6,2.2]];
+ for(var b=0;b<buds.length;b++){var B=buds[b];if(ell(u,v,B[0],B[1],B[2],B[3])){if(v<B[1]-B[3]*.4&&u<B[0])return "#FFFFFF";return u>B[0]+B[2]*.3?"#E0708F":"#F7B6C8";}}
+ if(ell(u,v,32,21,11,5))return ((x+y)%2&&u>34)?"#1C5A35":(u<28?"#4FA865":"#2E7D4A");
+ /* 잎 무더기 */
+ var L=[[14,37,9,3.2,-0.45],[50,37,9,3.2,0.45],[19,42,10,3.4,-0.15],[45,42,10,3.4,0.15],[24,34,8,3.4,-0.8],[40,34,8,3.4,0.8],[32,39,11,6,0]];
+ for(var i=0;i<L.length;i++){var E=L[i],ca=Math.cos(E[4]),sa=Math.sin(E[4]),du2=u-E[0],dv2=v-E[1],ru=du2*ca+dv2*sa,rv0=-du2*sa+dv2*ca;
+  if((ru/E[2])*(ru/E[2])+(rv0/E[3])*(rv0/E[3])<=1){var rel=ru/E[2],rv=rv0/E[3];
+  if(Math.abs(rv)<.18&&Math.abs(rel)<.8)return "#1C5A35";if(rv<-.35)return (x+y)%3?"#4FA865":"#7CC97F";if(rv>.4)return "#1C5A35";return "#2E7D4A";}}
+ /* 줄기 */
+ if(u>=31&&u<33.2&&v>=21&&v<52)return u<32?"#2E7D4A":"#1C5A35";
+ /* 흙 */
+ if(v>=50.5&&v<53&&Math.abs(u-32)<=14)return (x*7+y*3)%5===0?"#6B4126":"#3E2416";
+ /* 화분 (무늬 자리) */
+ if(v>=52.5&&v<55.5&&Math.abs(u-32)<=16)return v<53.5?P.acc3:P.acc;
+ if(v>=55.5&&v<68){var hw=14-(v-55.5)*.3;if(Math.abs(u-32)<=hw){if(v>=58&&v<63.5)return P.pf(x,y)?P.acc:P.pat;
+  return u>32+hw*.55?P.acc2:(u<32-hw*.7?P.acc3:P.acc);}}
+ return null;}
+
+function jarHW(v){if(v<12.5)return 0;if(v<17)return 11;if(v<22)return 11+(v-17)*1.4;if(v<61)return 18;if(v<64)return 18-(v-61)*1.2;return 0;}
+function jarPx(u,v,x,y,P,k){var du=Math.abs(u-32);
+ /* 뚜껑 천 (무늬 자리) */
+ if(v>=4&&v<12.5){var hw=v<6?9+(v-4)*3:15+Math.min(2,(v-6)*.6);var sc=v>=11.5&&((Math.floor(u)%3)===0);if(du<=hw&&!sc)return P.pf(x,y)?P.acc:P.pat;}
+ if(v>=12&&v<13.6&&du<=12.5)return P.ribbon;
+ if(ell(u,v,46.5,13,2.2,1.6)||ell(u,v,50.5,13,2.2,1.6))return P.ribbon;
+ if(u>=47&&u<49.5&&v>=13.5&&v<17&&(Math.floor(v)%2===0||u<48))return P.ribbon;
+ var hw2=jarHW(v);if(hw2===0){if(v>=64&&v<66&&du<=17)return "#8FA6D6";return null;}
+ if(du>hw2)return null;
+ if(v<14.5)return "#DDE8FF";
+ /* 층 받침 (구역 경계) */
+ if(du<=hw2-1&&((v>=31&&v<32)||(v>=47.5&&v<48.5)))return "#F2E8D0";
+ if(u<32-hw2+1.6)return "rgba(225,238,255,.55)";
+ if(u>32+hw2-2)return "rgba(130,150,210,.45)";
+ return (x+y)%2?"rgba(190,212,255,.16)":"rgba(190,212,255,.10)";}
+function jarFront(c,k,P){c.globalAlpha=.75;c.fillStyle="#FFFFFF";for(var y=Math.round(25*k);y<Math.round(52*k);y++){if(y%Math.max(1,Math.round(9*k))===0)continue;c.fillRect(Math.round(16.6*k),y,Math.max(1,Math.round(k)),1);}
+ c.fillRect(Math.round(19*k),Math.round(25*k),Math.max(1,Math.round(k)),Math.max(1,Math.round(3*k)));c.globalAlpha=1;}
+
+function boxPx(u,v,x,y,P,k){var du=Math.abs(u-32);
+ /* 눈 모자 */
+ if(v>=3.5&&v<6.5&&du<=14&&!(v<4.8&&(Math.floor(u/3)%2)))return v<5?"#FFFFFF":"#DDE0F7";
+ if(v>=5&&v<12&&ell(u,v,32,12.5,18,7.2))return u<24?P.acc3:(u>42?P.acc2:P.acc);
+ if(v>=7.6&&v<10.4&&du<=2.6)return (v>=8.4&&v<9.6&&du<=1.6)?"#E9E2D0":"#FFFFFF";
+ if(v>=62&&v<67&&du<=3)return u<31?"#4A4670":"#2B2840";
+ if(v>=66.5&&v<68.5&&du<=7)return "#2B2840";
+ if(v<12||v>=62||du>18)return null;
+ /* 투입구 */
+ if(v>=14&&v<16.5&&du<=8)return v<14.8?"#5A1020":OL;
+ /* 앞 창 */
+ if(v>=19&&v<58&&du<=14.5){if(du>13.6||v<19.9||v>=57.1)return P.acc2;
+  if((v>=30.5&&v<32)||(v>=45.5&&v<47))return v<31.2||(v>=45.5&&v<46.2)?"#E0B27A":"#8C5A35";
+  return (x+y)%2?"#232B57":"#1E2550";}
+ if(v>=58&&v<62)return P.pf(x,y)?P.acc:P.pat;
+ return u<17?P.acc3:(u>46?P.acc2:P.acc);}
+function boxFront(c,k,P){c.globalAlpha=.32;c.fillStyle="#FFFFFF";
+ for(var i=0;i<Math.round(9*k);i++){c.fillRect(Math.round(20*k)+i,Math.round(22*k)+i*2,1,Math.max(1,Math.round(k)));c.fillRect(Math.round(20*k)+i,Math.round(36*k)+i*2,1,Math.max(1,Math.round(k)));}
+ c.globalAlpha=1;}
+
+/* ---------- 방식 (틀): 장식 모양과 자리 규칙은 여기 한 번만 ---------- */
+var METHOD={
+ hang:{verb:"걸다",stages:[
+   {sl:2,s:["WWWWW","WwWwW","WWRWW","WWWWW"],o:[".CCC.","WCCCW","WwCwW","WWWWW"],gx:7,gy:8},
+   {sl:1,s:["WWWW","WRwW","WWWW"],o:["CCCC","WCCW","WWWW"],gx:5,gy:5},
+   {sl:1,s:["WRW","WWW"],o:["CCC","WWW"],gx:4,gy:4}]},
+ stick:{verb:"꽂다",stages:[
+   {sl:4,s:["WWWW","WWRW","WWWW"],o:["CCCC","CWWC","CCCC"],gx:6,rows:1,lift:2},
+   {sl:3,s:["WWW","WRW"],o:["CCC","CWC"],gx:4,rows:2,lift:3},
+   {sl:2,s:["WR","WW"],o:["CC","CW"],gx:3,rows:3,lift:3}]},
+ put:{verb:"담다",stages:[
+   {s:["WWWWW","WwRwW","WWWWW"],s2:[".WWWW","WWRwW","WWWW."],o:["CCCCC","CWWWC","CCCCC"],o2:[".CCCC","CCWWC","CCCC."],gx:6,gy:4},
+   {s:["WWWW","WRwW"],s2:[".WWW","WWRW"],o:["CCCC","CWWC"],o2:[".CCC","CCWC"],gx:5,gy:3},
+   {s:["WWW","WRW"],s2:["WWW","WRW"],o:["CCC","CWC"],o2:["CCC","CWC"],gx:4,gy:2}]}
+};
+/* 오브제: 구역 순서 [지난날, 오늘, 다가올 날]. zr = 구역 사각형(단위). */
+var OBJ={
+ tree:{name:"트리",m:"hang",px:treePx,dir:"v",parts:["아래 가지","가운데","꼭대기"],
+   zr:[[2,46,62,72],[2,26,62,46],[2,0,62,26]],
+   hz:[[46,58],[26,46],[9,26]]},
+ cloth:{name:"빨랫줄",m:"hang",px:clothPx,dir:"h",parts:["왼쪽","가운데","오른쪽"],
+   zr:[[0,0,23,72],[23,0,41,72],[41,0,64,72]],
+   ropes:[[20,34],[16,25,34,43],[15,21,27,33,39,45]],ropeX:[5.5,58.5]},
+ cake:{name:"케이크",m:"stick",px:cakePx,dir:"v",parts:["아래층","가운데층","촛불"],
+   zr:[[2,45,62,72],[2,27,62,45],[2,0,62,27]],
+   ledges:[[53,12,52],[36,18,46],[22,23.5,40.5]]},
+ pot:{name:"화분",m:"stick",px:potPx,dir:"v",parts:["뿌리·흙","줄기·잎","꽃봉오리"],
+   zr:[[2,45,62,72],[2,27,62,45],[2,0,62,27]],
+   ledges:[[52.4,19,45],[36,17,47],[20,22,42]]},
+ jar:{name:"유리병",m:"put",px:jarPx,front:jarFront,dir:"v",parts:["바닥","가운데","입구"],
+   zr:[[2,48,62,72],[2,31.5,62,48],[2,0,62,31.5]],
+   bands:[[48.5,63],[32,47.5],[16,31]],inner:function(v){return jarHW(v)-1.6;}},
+ box:{name:"우체통",m:"put",px:boxPx,front:boxFront,dir:"v",parts:["아래 칸","가운데 칸","투입구 칸"],
+   zr:[[2,47,62,72],[2,30,62,47],[2,0,62,30]],
+   bands:[[47.5,57],[32,45.5],[20,30]],inner:function(v){return 13.4;}}
+};
+
+/* 후보 자리 만들기 (방식마다 하나) */
+function cands(o,z,st,k,mask,W,H){var M=METHOD[o.m].stages[st],w=M.s[0].length,h=M.s.length,out=[];
+ if(o.m==="hang"){
+  if(o.ropes){var R=o.ropes[st],z0=o.zr[z][0],z1=o.zr[z][2];
+   R.forEach(function(r){for(var x=Math.ceil((Math.max(z0,o.ropeX[0])+1.5)*k+w/2);x<=Math.floor((Math.min(z1,o.ropeX[1])-1.5)*k-w/2);x+=M.gx){
+     out.push({x:x,y:Math.round(CL_ROPE(r,(x+.5)/k)*k)+1});}});
+   return out;}
+  var hz=o.hz[z],y0=Math.round(hz[0]*k),y1=Math.round(hz[1]*k),j=0;
+  for(var y=y0+1;y+M.sl+h<=y1;y+=M.gy,j++){var off=(j%2)*Math.floor(M.gx/2);
+   for(var x=Math.round(32*k)-M.gx*20+off;x<Math.round(32*k)+M.gx*20;x+=M.gx){
+    var l=x-Math.floor(w/2),r=l+w-1,b=y+M.sl+h-1;
+    if(in_(mask,W,H,x,y)&&in_(mask,W,H,l,b)&&in_(mask,W,H,r,b)&&in_(mask,W,H,l,y+M.sl)&&in_(mask,W,H,r,y+M.sl))out.push({x:x,y:y});}}
+  return out;}
+ if(o.m==="stick"){var L=o.ledges[z];
+  for(var row=0;row<M.rows;row++){var by=Math.round(L[0]*k)-row*M.lift,off2=(row%2)*Math.floor(M.gx/2);
+   for(var x2=Math.round(L[1]*k)+off2;x2+w<=Math.round(L[2]*k);x2+=M.gx)out.push({x:x2,y:by,row:row});}
+  return out;}
+ if(o.m==="put"){var B=o.bands[z],bot=Math.round(B[1]*k),top=Math.round(B[0]*k),row2=0;
+  for(var y2=bot;y2-h+1>=top;y2-=M.gy,row2++){var iw=o.inner(y2/k)*k,L2=Math.round(32*k-iw),R2=Math.round(32*k+iw);
+   var n=Math.floor((R2-L2-w)/M.gx)+1;if(n<1)continue;var x0=L2+Math.floor((R2-L2-((n-1)*M.gx+w))/2)+((row2%2)?Math.floor(M.gx/2):0);
+   if(x0+(n-1)*M.gx+w>R2)n--;
+   var idx=[];for(var i=0;i<n;i++)idx.push(i);var c=(n-1)/2;idx.sort(function(a,b){return Math.abs(a-c)-Math.abs(b-c)||a-b;});
+   idx.forEach(function(i){out.push({x:x0+i*M.gx,y:y2,row:row2});});}
+  return out;}
+}
+function in_(m,W,H,x,y){return x>=0&&y>=0&&x<W&&y<H&&m[y*W+x];}
+/* 가장 먼 자리 순서: 처음은 구역 가운데, 다음부터는 이미 건 것들에서 가장 먼 후보 (걸기·꽂기). 담기는 아래 줄부터 가운데→바깥. */
+function order(o,list){if(o.m==="put"||list.length<2)return list;
+ var cx=0,cy=0;list.forEach(function(p){cx+=p.x;cy+=p.y;});cx/=list.length;cy/=list.length;
+ var rest=list.slice(),out=[];rest.sort(function(a,b){return (Math.abs(a.x-cx)+Math.abs(a.y-cy))-(Math.abs(b.x-cx)+Math.abs(b.y-cy));});
+ out.push(rest.shift());var dmin=rest.map(function(p){return d2(p,out[0]);});
+ while(rest.length){var bi=0;for(var i=1;i<rest.length;i++)if(dmin[i]>dmin[bi]+1e-9)bi=i;var p=rest.splice(bi,1)[0];dmin.splice(bi,1);out.push(p);
+  for(var j=0;j<rest.length;j++)dmin[j]=Math.min(dmin[j],d2(rest[j],p));}
+ return out;}
+function d2(a,b){var dx=a.x-b.x,dy=(a.y-b.y)*1.3;return dx*dx+dy*dy;}
+
+function spr(c,map,x,y,pal){var h=map.length,w=map[0].length;
+ for(var yy=-1;yy<=h;yy++)for(var xx=-1;xx<=w;xx++){var cc=map[yy]&&map[yy][xx];if(cc&&cc!==".")continue;
+  if([[0,1],[0,-1],[1,0],[-1,0]].some(function(d){var q=map[yy+d[1]]&&map[yy+d[1]][xx+d[0]];return q&&q!==".";})){c.fillStyle=OL;c.fillRect(x+xx,y+yy,1,1);}}
+ for(var j=0;j<h;j++)for(var i=0;i<w;i++){var ch=map[j][i];if(ch===".")continue;c.fillStyle=pal[ch]||"#F0F";c.fillRect(x+i,y+j,1,1);}}
+
+function ground(c,o,k,W,H){
+ var cy=67*k,rx=(o.dir==="h"?33:29)*k,ry=3.6*k;
+ for(var y=Math.floor(cy-ry);y<=Math.ceil(cy+ry);y++)for(var x=0;x<W;x++){var a=(x+.5-32*k)/rx,b=(y+.5-cy)/ry;if(a*a+b*b>1)continue;
+  c.fillStyle=b<-.3?"#ECEEFB":(b<.4?((x+y)%2?"#D6D8F3":"#E3E5F8"):"#C3C6EB");c.fillRect(x,y,1,1);}
+ c.globalAlpha=.85;var sx=36*k,sr=19*k,sry=1.8*k;
+ for(var y2=Math.floor(cy-sry);y2<=Math.ceil(cy+sry);y2++)for(var x2=0;x2<W;x2++){var a2=(x2+.5-sx)/sr,b2=(y2+.5-cy+.6*k)/sry;if(a2*a2+b2*b2<=1){c.fillStyle="#ABA5DA";c.fillRect(x2,y2,1,1);}}
+ c.globalAlpha=1;}
+
+function plinth(c,k,W,H,year){var top=Math.round(66*k);
+ c.fillStyle=OL;c.fillRect(Math.round(5*k)-1,top-1,W-Math.round(10*k)+2,H-top+1);
+ c.fillStyle="#8C5A35";c.fillRect(Math.round(5*k),top,W-Math.round(10*k),H-top-1);
+ c.fillStyle="#B07A4A";c.fillRect(Math.round(5*k),top,W-Math.round(10*k),1);
+ /* 2026 픽셀 숫자 */
+ var D={"0":["111","101","101","101","111"],"2":["111","001","111","100","111"],"6":["111","100","111","101","111"]};
+ var s=String(year),tw=s.length*4-1,x0=Math.round(W/2-tw/2),y0=top+2;
+ c.fillStyle="#F5C842";c.fillRect(x0-2,y0-1,tw+4,7);c.fillStyle="#7A5A10";
+ for(var i=0;i<s.length;i++){var g=D[s[i]];for(var r=0;r<5;r++)for(var q=0;q<3;q++)if(g[r][q]==="1")c.fillRect(x0+i*4+q,y0+r,1,1);}}
+
+/* ---------- 그리기 ---------- */
+function render(cv,opt){
+ var o=OBJ[opt.obj],k=opt.k||1,W=Math.round(64*k),H=Math.round(72*k)+(opt.souvenir?Math.round(6):0);
+ cv.width=W;cv.height=H;var c=cv.getContext("2d");c.clearRect(0,0,W,H);
+ var base=PALS[opt.pal]||PALS.fir,P={};for(var kk in base)P[kk]=base[kk];P.pf=PATS[opt.pat||"check"];
+ /* 배경 눈송이 */
+ if(!opt.souvenir){var sd=7;var r=function(){sd=(sd*16807)%2147483647;return sd/2147483647;};
+  c.fillStyle="#FFFFFF";for(var s=0;s<Math.round(14*k);s++){var sx=Math.floor(r()*W),sy=Math.floor(r()*H*.8);c.globalAlpha=.25+r()*.35;c.fillRect(sx,sy,1,1);}c.globalAlpha=1;
+  ground(c,o,k,W,H);}
+ else plinth(c,k,W,H,opt.year||2026);
+ /* 겉모양 */
+ var mask=new Uint8Array(W*H),col=new Array(W*H);
+ for(var y=0;y<Math.round(72*k);y++)for(var x=0;x<W;x++){var cc=o.px((x+.5)/k,(y+.5)/k,x,y,P,k);if(cc){mask[y*W+x]=1;col[y*W+x]=cc;}}
+ for(var y3=0;y3<H;y3++)for(var x3=0;x3<W;x3++){var i3=y3*W+x3;
+  if(mask[i3]){c.fillStyle=col[i3];c.fillRect(x3,y3,1,1);continue;}
+  if((x3>0&&mask[i3-1])||(x3<W-1&&mask[i3+1])||(y3>0&&mask[i3-W])||(y3<H-1&&mask[i3+W])){c.fillStyle=OL;c.fillRect(x3,y3,1,1);}}
+ /* 빨랫줄: 줄 */
+ var st=opt.stage;var counts=opt.counts||[0,0,0];
+ if(st===undefined){st=0;for(var s2=0;s2<3;s2++){var ok=true;for(var z=0;z<3;z++){if(counts[z]>cands(o,z,s2,k,mask,W,H).length){ok=false;break;}}st=s2;if(ok)break;}}
+ if(opt.souvenir)st=2;
+ if(o.ropes){var R=o.ropes[Math.min(st,2)];if(opt.state==="empty")R=o.ropes[0];
+  R.forEach(function(rr){for(var x=Math.round(o.ropeX[0]*k);x<Math.round(o.ropeX[1]*k);x++){c.fillStyle=x%5===0?"#B9AE96":"#E9E2D0";c.fillRect(x,Math.round(CL_ROPE(rr,(x+.5)/k)*k),1,1);}});}
+ /* 촛불 */
+ if(opt.obj==="cake"){[26,32,38].forEach(function(u){var fx=Math.round(u*k),fy=Math.round(9.5*k);c.globalAlpha=.18;c.fillStyle="#FFD36A";c.beginPath();c.arc(fx,fy,3.2*k,0,7);c.fill();c.globalAlpha=1;
+   c.fillStyle="#FF8A1F";c.fillRect(fx-Math.max(1,Math.round(k*.6)),fy-Math.round(k),Math.max(2,Math.round(1.6*k)),Math.max(2,Math.round(2.4*k)));c.fillStyle="#FFF1A8";c.fillRect(fx-Math.round(k*.3),fy-Math.round(.4*k),Math.max(1,Math.round(.8*k)),Math.max(1,Math.round(1.2*k)));});}
+ /* 별빛 */
+ if(opt.obj==="tree"){c.globalAlpha=opt.state==="open"?.2:.12;c.fillStyle="#FFD34D";c.beginPath();c.arc(32*k,5*k,(opt.state==="open"?9:6)*k,0,7);c.fill();c.globalAlpha=1;}
+ /* 장식 */
+ var M=METHOD[o.m],placed=[];
+ if(opt.state!=="empty"){
+  for(var z2=0;z2<3;z2++){var n=opt.souvenir?1:counts[z2];if(!n)continue;var L=order(o,cands(o,z2,st,k,mask,W,H));if(!L.length)continue;
+   for(var i=0;i<n;i++){var p=L[i%L.length],ext=Math.floor(i/L.length);var jx=(st>0&&o.m!=="stick")?Math.floor(hash(p.x,p.y)*3)-1:0,jy=(st>0&&o.m==="hang")?Math.floor(hash(p.y,p.x)*2):0;placed.push({x:p.x+ext+jx,y:p.y-ext+jy,row:p.row||0,z:z2,i:i});}}
+  var Sg=M.stages[st];
+  if(o.m==="stick")placed.sort(function(a,b){return b.row-a.row||a.x-b.x;});
+  else if(o.m==="hang")placed.sort(function(a,b){return a.y-b.y;});
+  placed.forEach(function(p){var open=opt.state==="open"||opt.souvenir,cc2=CARD[(p.z*2+p.i)%CARD.length];
+   var pal={W:"#FFFFFF",w:"#C9CCEB",R:"#D7263D",C:cc2};
+   if(o.m==="hang"){var map=open?Sg.o:Sg.s,w=map[0].length;c.fillStyle=o.ropes?"#B07A4A":"#F5C842";c.fillRect(p.x,p.y,1,Sg.sl);spr(c,map,p.x-Math.floor(w/2),p.y+Sg.sl,pal);}
+   else if(o.m==="stick"){var map2=open?Sg.o:Sg.s,h2=map2.length;c.fillStyle="#C9A06A";c.fillRect(p.x,p.y-Sg.sl,1,Sg.sl);c.fillStyle="#7A5A30";c.fillRect(p.x,p.y-1,1,1);spr(c,map2,p.x,p.y-Sg.sl-h2,pal);}
+   else{var alt=((p.i*7+p.z*3)%3)===1,map3=open?(alt?Sg.o2:Sg.o):(alt?Sg.s2:Sg.s);spr(c,map3,p.x,p.y-map3.length+1,pal);}});
+ }
+ if(o.front)o.front(c,k,P);
+ /* 구역 경계 (공개 뒤, 누르기 직전에만 은은히) */
+ if(opt.zones){var dash=function(x0,y0,x1,y1,solid){if(y0===y1){for(var x=x0;x<=x1;x++)if(solid||((x>>1)%2===0))c.fillRect(x,y0,1,1);}else{for(var y=y0;y<=y1;y++)if(solid||((y>>1)%2===0))c.fillRect(x0,y,1,1);}};
+  var R0=o.zr,X0=Math.round(Math.min(R0[0][0],R0[2][0])*k),X1=Math.round(Math.max(R0[0][2],R0[2][2])*k)-1,Y0=0,Y1=Math.min(H,Math.round(72*k))-1;
+  c.fillStyle="#FFFFFF";c.globalAlpha=.5;dash(X0,Y0,X1,Y0);dash(X0,Y1,X1,Y1);dash(X0,Y0,X0,Y1);dash(X1,Y0,X1,Y1);
+  [0,1].forEach(function(zi){var r=R0[zi];if(o.dir==="v")dash(X0,Math.round(r[1]*k),X1,Math.round(r[1]*k));else dash(Math.round(r[2]*k),Y0,Math.round(r[2]*k),Y1);});
+  if(opt.hl!==undefined){var r=R0[opt.hl],x0=Math.round(r[0]*k),y0=Math.round(r[1]*k),x1=Math.round(r[2]*k)-1,y1=Math.min(Y1,Math.round(r[3]*k));
+   c.globalAlpha=.14;c.fillRect(x0,y0,x1-x0+1,y1-y0+1);c.globalAlpha=.95;dash(x0,y0,x1,y0,1);dash(x0,y1,x1,y1,1);dash(x0,y0,x0,y1,1);dash(x1,y0,x1,y1,1);}
+  c.globalAlpha=1;}
+ return {stage:st,count:placed.length};
+}
+window.OBJ=OBJ;window.PALS=PALS;window.renderObj=render;window.METHOD=METHOD;
+})();
+
+</script>
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+var ICO={
+ azit:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."],
+ tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],
+ sky:["...K....","...K....","KKKKKKK.","..KKK...","..K.K...",".K...K..","........"],
+ more:["........","........","KK.KK.KK","KK.KK.KK","........"],
+ close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"],
+ back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."],
+ next:["..K....","...K...","....K..",".....K.","....K..","...K...","..K...."],
+ check:["......K",".....KK","K...KK.","KK.KK..",".KKK...","..K...."],
+ link:["....KKK.","...K...K","....K..K",".KK.K.K.","K..K.K..","K..K....","K...K...",".KKK...."],
+ hook:["..KKK..",".K...K.",".....K.","....K..","...K...","...K...","..KKK..",".KKKKK.",".KKKKK."],
+ pin:["..KKKK.","..KKKK.","..KKKK.","..K....","..K....","..K....","..K....",".KKK..."],
+ jar:["..KKK..",".KKKKK.",".K...K.","K.....K","K.K.K.K","K..K..K","KKKKKKK"]
+};
+/* 상태 막대 */
+document.querySelectorAll("[data-s]").forEach(function(s){
+ s.innerHTML='<span>9:41</span><span style="display:flex;gap:6px;align-items:center" aria-hidden="true"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" fill="currentColor"/><rect x="5" y="5" width="3" height="7" fill="currentColor"/><rect x="10" y="2" width="3" height="10" fill="currentColor"/><rect x="15" y="0" width="3" height="12" fill="currentColor"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="2.5" y="2.5" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" fill="currentColor"/></svg></span>';});
+document.querySelectorAll("[data-tabs]").forEach(function(n){
+ n.setAttribute("aria-label","큰 이동");
+ n.innerHTML=[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]===n.dataset.tabs;
+  return '<a href="#"'+(on?' class="on" aria-current="page"':'')+'><svg data-ico="'+t[0]+'" width="24" height="24" aria-hidden="true"></svg>'+t[1]+'</a>';}).join("");});
+document.querySelectorAll("svg[data-ico]").forEach(function(s){var m=ICO[s.dataset.ico];
+ s.setAttribute("viewBox","-1 -1 "+(m[0].length+2)+" "+(m.length+2));s.setAttribute("shape-rendering","crispEdges");
+ if(!s.getAttribute("width")){s.setAttribute("width","22");s.setAttribute("height","22");}
+ for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")s.appendChild(el("rect",{x:x,y:y,width:1,height:1,fill:"currentColor"}));});
+
+function themeOf(e){var p=e.closest("[data-pal]");if(p&&p.dataset.pal)return p.dataset.pal;var ph=e.closest(".phone");
+ if(ph.classList.contains("theme-berry"))return "berry";return ph.classList.contains("theme-night")?"night":"fir";}
+function patOf(e){var p=e.closest("[data-pat]");return p?p.dataset.pat:"check";}
+
+/* 구역 누름 영역과 이름: 그림의 구역 경계를 따르고, 바깥 구역은 무대 끝까지 넓힌다(폭 전체 × 높이 약 1/3) */
+var ZN=["지난날","오늘","다가올 날"];
+function zoneButtons(cv,o,sc,k,chip){var wrap=cv.parentElement;wrap.querySelectorAll(".zb").forEach(function(b){b.remove();});
+ var W=wrap.clientWidth,H=wrap.clientHeight,cl=cv.offsetLeft,ct=cv.offsetTop;
+ o.zr.forEach(function(r,zi){var b=document.createElement("button");b.type="button";b.className="zb";
+  b.setAttribute("aria-label",ZN[zi]+" 구역("+o.parts[zi]+") 읽기");
+  var lab='<span class="zl'+(chip?' chip-l':'')+'"><b>'+ZN[zi]+'</b>'+o.parts[zi]+'</span>';
+  if(o.dir==="v"){var t=ct+r[1]*k*sc,bt=ct+Math.min(72,r[3])*k*sc;if(zi===2)t=0;if(zi===0)bt=H;
+   b.style.cssText="left:0;width:"+W+"px;top:"+t+"px;height:"+(bt-t)+"px";b.innerHTML=lab;
+   wrap.appendChild(b);var l=b.firstChild;
+   if(chip){l.style.right="8px";l.style.top=(zi===2?(ct+r[1]*k*sc+6-t):6)+"px";}
+   else{l.style.right="8px";l.style.top=Math.max(4,((r[1]+Math.min(72,r[3]))/2*k*sc+ct-t)-l.offsetHeight/2)+"px";}}
+  else{var x0=cl+r[0]*k*sc,x1=cl+r[2]*k*sc;if(zi===0)x0=0;if(zi===2)x1=W;
+   b.style.cssText="top:0;height:"+H+"px;left:"+x0+"px;width:"+(x1-x0)+"px";b.innerHTML=lab;wrap.appendChild(b);var l2=b.firstChild;
+   l2.style.textAlign="center";l2.style.bottom="6px";l2.style.left=((x1-x0)/2-l2.offsetWidth/2)+"px";}
+ });}
+
+function renderAll(){
+ document.querySelectorAll("canvas[data-obj]").forEach(function(cv){var d=cv.dataset,k=+(d.k||1),sc=+(d.scale||2);
+  var r=renderObj(cv,{obj:d.obj,k:k,state:d.state||"empty",counts:(d.counts||"0,0,0").split(",").map(Number),zones:!!d.zones,hl:d.hl!==undefined?+d.hl:undefined,
+   pal:d.fixpal||themeOf(cv),pat:d.pat||patOf(cv),souvenir:!!d.souv});
+  cv.style.width=cv.width*sc+"px";cv.style.height=cv.height*sc+"px";
+  if(d.press)zoneButtons(cv,OBJ[d.obj],sc,k,d.press==="chip");});
+ document.querySelectorAll("canvas[data-room]").forEach(room);
+ document.querySelectorAll("canvas[data-patsw]").forEach(function(cv){var P=PALS[themeOf(cv)],f={check:function(x,y){return ((x>>1)+(y>>1))%2===0;},dots:function(x,y){return (x%4===1&&y%4===1)||(x%4===3&&y%4===3);},stripe:function(x,y){return (((x+y)>>1)%2)===0;}}[cv.dataset.patsw];
+  cv.width=12;cv.height=12;var c=cv.getContext("2d");for(var y=0;y<12;y++)for(var x=0;x<12;x++){c.fillStyle=f(x,y)?P.acc:P.pat;c.fillRect(x,y,1,1);}});
+}
+
+/* ===== 아지트 방 (기념품 크기 예) 195×170, 2배로 보임 ===== */
+var AV=["......WW......",".....WWWW.....","....RRRRRR....","...RRrRRrRR...","..WWWWWWWWWW..","..KSSSSSSSSK..",".KSSSSSSSSSSK.",".KSSKSSSSKSSK.",".KSPSSSSSSPSK.","..KSSSssSSSK..","...KKKKKKKK...","..KGGGGGGGGK..",".KGGgGGGGGGGK.",".KXXXXGgXXXXK.","..KXXXXXXXXK..","..KXXXXXXXXK..","...KBBK.KBBK..","...KKK..KKK..."];
+var AVP={K:"#2B1A3A",W:"#FFFFFF",R:"#D7263D",r:"#9E1B2C",S:"#FFD9B8",s:"#F0A987",P:"#F4A6B8",G:"#2F8A4E",g:"#1E5E36",X:"#E9E2D0",B:"#8A5A2B"};
+function room(cv){var W=195,H=172;cv.width=W;cv.height=H;var c=cv.getContext("2d");c.clearRect(0,0,W,H);
+ function px(x,y,col){c.fillStyle=col;c.fillRect(x,y,1,1);}
+ var T=[97,80];
+ function fl(a,b){return [T[0]+86*a-86*b,T[1]+43*a+43*b];}
+ function rw(s,h){return [97+86*s,80+43*s-h];} function lw(s,h){return [97-86*s,80+43*s-h];}
+ for(var y=0;y<H;y++)for(var x=0;x<W;x++){
+  var a=((x-97)/86+(y-80)/43)/2,b=((y-80)/43-(x-97)/86)/2;
+  if(a>=0&&a<=1&&b>=0&&b<=1){var pl=Math.floor(b*14),j=Math.floor(a*5+(pl%2)*.5);var col=pl%2?"#B07A4A":"#A26C3F";
+   if(Math.abs(b*14-Math.round(b*14))<.05)col="#6E3F24";else if(Math.abs((a*5+(pl%2)*.5)-Math.round(a*5+(pl%2)*.5))<.012)col="#7E4C2C";
+   /* 러그 */
+   var ra=(a-.52)/.24,rb=(b-.5)/.26;if(Math.abs(ra)<=1&&Math.abs(rb)<=1){col=(Math.abs(ra)>.86||Math.abs(rb)>.86)?"#F5C842":((((Math.floor(a*40))+(Math.floor(b*40)))%2)?"#D7263D":"#FFF6EC");}
+   px(x,y,col);continue;}
+  /* 바닥 두께 */
+  var ee=(a>1&&b>=0&&b<=1&&a<1.08)?"#5E3622":((b>1&&a>=0&&a<=1&&b<1.08)?"#6E3F24":null);if(ee&&y<H){px(x,y,ee);continue;}
+  /* 오른쪽 벽 */
+  if(x>=97&&x<=183){var s=(x-97)/86,h=80+43*s-y;if(h>=0&&h<=66){px(x,y,wall(s,h,"R",x,y));continue;}}
+  if(x<97&&x>=11){var s2=(97-x)/86,h2=80+43*s2-y;if(h2>=0&&h2<=66){px(x,y,wall(s2,h2,"L",x,y));continue;}}
+ }
+ function wall(s,h,side,x,y){
+  if(h>64)return "#2B1A3A";if(h>61)return "#8C5A35";
+  if(side==="R"&&s>=.36&&s<=.66&&h>=26&&h<=54){/* 창 */
+   if(s<.375||s>.645||h<27.5||h>52.5||Math.abs(s-.51)<.008||Math.abs(h-40)<.8)return "#5E3622";
+   if(h<33)return ((x+y)%2&&h>31)?"#C9CCEB":"#ECEEFB";
+   var st=(x*13+y*7)%41===0;if(st)return "#FFF6D8";
+   if(s>.56&&s<.6&&h>44&&h<49)return "#FFF1C9";
+   return h>46?"#10173D":(h>38?"#1A2157":"#2D2C70");}
+  if(side==="R"&&((s>=.31&&s<.36)||(s>.66&&s<=.71))&&h>=22&&h<=58)return ((Math.floor(s*200))%2)?"#D7263D":"#9E1B2E";
+  if(h<20){if(h<2)return "#1C4A33";return (Math.floor(s*12)%2===0&&Math.abs(s*12-Math.round(s*12))<.06)?"#1C4A33":(side==="L"?"#2E6B4A":"#285F41");}
+  if(h<22)return "#B07A4A";
+  var str=Math.floor(s*30)%2===0;return side==="L"?(str?"#F6E7B8":"#FBF0CC"):(str?"#EAD9A6":"#F1E3B6");}
+ /* 벽 위 전구 줄 */
+ var lc=["#FF4D5E","#FFD34D","#6CE08E","#7FD4FF"];
+ for(var i=0;i<=40;i++){var s3=i/40;[["L",lw],["R",rw]].forEach(function(w,wi){var sag=2*Math.sin((s3*4%1)*Math.PI),p=w[1](s3,57-sag);px(Math.round(p[0]),Math.round(p[1]),"#1C5A35");
+   if(i%3===0){var q=lc[(i/3+wi)%4];c.globalAlpha=.3;c.fillStyle=q;c.fillRect(Math.round(p[0])-1,Math.round(p[1]),3,3);c.globalAlpha=1;px(Math.round(p[0]),Math.round(p[1])+1,q);}});}
+ /* 창빛 */
+ c.globalAlpha=.16;c.fillStyle="#FFF6D0";for(var y2=0;y2<H;y2++)for(var x2=0;x2<W;x2++){var a2=((x2-97)/86+(y2-80)/43)/2,b2=((y2-80)/43-(x2-97)/86)/2;
+  if(a2>.42&&a2<.72&&b2>.04&&b2<.34&&(b2-.04)>(a2-.72)*-.2)c.fillRect(x2,y2,1,1);}c.globalAlpha=1;
+ /* 선반 (왼벽) */
+ var s0=.22,s1=.66,hh=36,d=[5,2.5];
+ for(var t=0;t<=1;t+=.004){var p0=lw(s0+(s1-s0)*t,hh);for(var q=0;q<=1;q+=.1){var x3=Math.round(p0[0]+d[0]*q),y3=Math.round(p0[1]+d[1]*q);px(x3,y3,"#C99A5E");px(x3,y3+1,"#8C5A35");px(x3,y3+2,"#5E3622");}}
+ [.27,.6].forEach(function(s){var p=lw(s,hh);for(var k=1;k<6;k++)px(Math.round(p[0])+1,Math.round(p[1])+2+k,"#5E3622");});
+ /* 보랏빛 그림자 + 물건 */
+ function shadow(x,y,rx){c.globalAlpha=.36;c.fillStyle="rgb(70,34,120)";for(var yy=-2;yy<=2;yy++){var w=Math.round(rx*Math.sqrt(1-(yy*yy)/6.5));c.fillRect(x-w+3,y+yy,2*w,1);}c.globalAlpha=1;}
+ function souv(obj,x,y,onShelf){var oc=document.createElement("canvas");renderObj(oc,{obj:obj,k:.5,souvenir:true,state:"open",pal:"fir"});
+  if(!onShelf)shadow(x,y,13);c.drawImage(oc,Math.round(x-oc.width/2),Math.round(y-oc.height));}
+ function avatar(x,y){shadow(x,y,7);var h=AV.length,w=AV[0].length;for(var j=0;j<h;j++)for(var i=0;i<w;i++){var ch=AV[j][i];if(ch===".")continue;px(x-7+i,y-h+j,AVP[ch]);}}
+ var sh1=lw(.36,hh),sh2=lw(.55,hh);
+ souv("cake",sh1[0]+3,sh1[1]+2,true);souv("jar",sh2[0]+3,sh2[1]+2,true);
+ var items=[["tree",fl(.1,.26)],["box",fl(.62,.1)],["cloth",fl(.16,.78)],["pot",fl(.86,.5)],["av",fl(.55,.62)]];
+ items.sort(function(a,b){return a[1][1]-b[1][1];}).forEach(function(it){if(it[0]==="av")avatar(Math.round(it[1][0]),Math.round(it[1][1]));else souv(it[0],it[1][0],it[1][1]+2);});
+ /* 스탠드 빛 */
+ c.globalAlpha=.10;c.fillStyle="#FFD36A";c.beginPath();c.arc(170,104,26,0,7);c.fill();c.globalAlpha=1;
+ var lp=[172,118];for(var k2=0;k2<26;k2++)px(lp[0],lp[1]-k2,"#5E3622");c.fillStyle="#2B1A3A";c.fillRect(lp[0]-6,lp[1]-33,13,1);c.fillStyle="#F5C842";c.fillRect(lp[0]-5,lp[1]-32,11,5);c.fillStyle="#D9A21B";c.fillRect(lp[0]-6,lp[1]-27,13,1);c.fillStyle="#5E3622";c.fillRect(lp[0]-3,lp[1],7,2);
+}
+
+/* 테마 전환 */
+document.querySelectorAll(".themebar button").forEach(function(b){b.addEventListener("click",function(){
+ var t=b.dataset.theme;document.querySelectorAll(".phone").forEach(function(p){p.classList.remove("theme-fir","theme-night","theme-berry");p.classList.add(t);});
+ document.querySelectorAll(".themebar button").forEach(function(o){o.setAttribute("aria-pressed",String(o===b));});
+ document.querySelectorAll("[data-swg] .sw").forEach(function(s){s.setAttribute("aria-pressed",String("theme-"+s.dataset.sw===t));});
+ renderAll();});});
+/* 시즌 만들기: 색·무늬 고르면 미리보기가 바로 바뀐다 */
+document.querySelectorAll("[data-swg] .sw").forEach(function(b){b.addEventListener("click",function(){var ph=b.closest(".phone");
+ ph.classList.remove("theme-fir","theme-night","theme-berry");ph.classList.add("theme-"+b.dataset.sw);
+ b.parentElement.querySelectorAll(".sw").forEach(function(o){o.setAttribute("aria-pressed",String(o===b));});renderAll();});});
+document.querySelectorAll("[data-ptg] .pt").forEach(function(b){b.addEventListener("click",function(){var ph=b.closest(".phone");ph.dataset.pat=b.dataset.p;
+ b.parentElement.querySelectorAll(".pt").forEach(function(o){o.setAttribute("aria-pressed",String(o===b));o.classList.toggle("on",o===b);});renderAll();});});
+document.querySelectorAll("[data-otg] .otile").forEach(function(b){b.addEventListener("click",function(){
+ b.closest("[data-otg]").querySelectorAll(".otile").forEach(function(o){o.setAttribute("aria-pressed",String(o===b));});
+});});
+window.renderAll=renderAll;
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(renderAll);
+renderAll();
+})();
+
+</script>
+</body>
+</html>

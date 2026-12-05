@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A3 — 하늘 (점 잇기, 기능 22 시안)</title>
+<style>
+/* a3 공통 — 싸이월드 방향, 폰 규칙 (docs/design/mobile-cyworld.md). 파일마다 고치지 않는다. */
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --c-bg:#FFFFFF; --c-bg2:#F3F5F8; --c-line:#E3E7EC; --c-ink:#1B1B1B; --c-sub:#5B6470; --c-meta:#5F6874;
+  --c-head:#2B6FA8; --c-head-ink:#FFFFFF; --c-accent:#FF7A00; --c-accent-ink:#1B1B1B; --c-link:#1F5FA8;
+  --c-pink:#F7B6C8; --c-sky1:#0B1640; --c-sky2:#123A5C; --c-sky3:#1E6B73; --c-star:#FFF6D8;
+  --r-sheet:16px; --r-btn:12px; --r-card:12px;
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9","DungGeunMo",monospace;
+  --f-title:"Black Han Sans","Gothic A1",sans-serif;
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--c-bg);font-family:var(--f-body);color:var(--c-ink);font-size:16px;line-height:1.6;display:flex;flex-direction:column}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.head{flex:none;min-height:52px;display:flex;align-items:center;gap:8px;padding:0 8px 0 var(--pad);background:var(--c-head);color:var(--c-head-ink)}
+.head h1{font:700 18px/1.3 var(--f-body);flex:1}
+.head .ibtn{width:48px;height:48px;display:grid;place-items:center;color:inherit;background:none;border:0}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:13px/1.4 var(--f-pixel);color:var(--c-meta);letter-spacing:.02em}
+.title{font:28px/1.25 var(--f-title)}
+.sub{color:var(--c-sub);font-size:14px}
+.meta{color:var(--c-meta);font-size:13px}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c-accent);vertical-align:middle}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--c-line)}
+.row .chev{margin-left:auto;color:var(--c-meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r-btn);border:0;font:700 17px/1 var(--f-body);display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--c-accent);color:var(--c-accent-ink)}
+.btn.line{background:#fff;color:var(--c-ink);border:1.5px solid var(--c-ink)}
+.btn.ghost{background:none;color:var(--c-link);text-decoration:underline;height:48px}
+.cta{flex:none;padding:12px var(--pad) 12px;background:var(--c-bg);border-top:1px solid var(--c-line)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;border-top:1px solid var(--c-line);background:#fff}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--c-meta);text-decoration:none;min-height:48px}
+.tabs a.on{color:var(--c-ink);box-shadow:inset 0 3px 0 var(--c-accent)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.18);padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#C9CED6;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.chip{min-height:48px;padding:0 14px;border-radius:20px;border:1.5px solid var(--c-line);display:inline-flex;align-items:center;font-size:14px;background:#fff}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--c-bg2);display:grid;place-items:center;overflow:hidden;flex:none}
+.miniroom{margin:0 calc(-1 * var(--pad));aspect-ratio:390/280;background:var(--c-bg2)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--c-line);background:var(--c-bg2);flex:none}
+/* ===== a3-sky 추가분 (a3-base 뒤에 덧붙임) ===== */
+:root{
+  --sky-dot:#FFF6D8;           /* 답 점: 모두 같은 크기·밝기 */
+  --sky-line:#FFE9C2;          /* 이어짐 선: 세 종류 모두 같은 색, 모양으로만 구분 */
+  --sky-ink:#EEF3FA;           /* 하늘 위 글씨 */
+  --sky-ink2:#B9C8DA;          /* 하늘 위 보조 글씨 */
+  --sky-glass:rgba(8,22,44,.72);
+  --sky-edge:rgba(255,246,216,.28);
+}
+html,body{margin:0}
+body{background:#E7EAF0;font-family:var(--f-body);color:var(--c-ink);padding:28px 20px 56px}
+.doc-head{max-width:1320px;margin:0 auto 24px}
+.doc-head h1{font:700 22px/1.3 var(--f-body);margin:0 0 6px}
+.doc-head p{margin:0;font-size:15px;color:var(--c-sub);line-height:1.6;max-width:880px}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center}
+.shot{display:flex;flex-direction:column;gap:10px;width:390px}
+.shot>h2{font:15px/1.3 var(--f-pixel);color:var(--c-ink);margin:0}
+.shot>.note{font-size:14px;line-height:1.6;color:var(--c-sub);margin:0}
+.phone{box-shadow:0 0 0 1px #C9CED6}
+
+/* 하단 탭: 픽셀 아이콘 */
+.tabs svg{width:18px;height:18px;image-rendering:pixelated}
+/* 하늘 화면용 탭: 색만 바꿈 */
+.tabs.night{background:rgba(7,18,36,.9);border-top-color:rgba(255,255,255,.12)}
+.tabs.night a{color:#B4C2D6}
+.tabs.night a.on{color:var(--c-accent)} /* 어두운 바탕: 주황 글씨 7.1:1 + base의 위 주황 막대 */
+
+/* 하늘 화면 */
+.phone.night{background:linear-gradient(180deg,var(--c-sky1) 0%,var(--c-sky2) 52%,var(--c-sky3) 100%);color:var(--sky-ink)}
+.phone.night>:not(.scrim):not(.sheet):not(svg){position:relative;z-index:1}
+.phone.night>.scrim{z-index:2}.phone.night .sheet:not(.night){color:var(--c-ink)}.phone.night>.sheet{z-index:3}
+.phone.night>svg.sky{position:absolute;inset:0;z-index:0;width:390px;height:844px;display:block}
+.status.on-dark{color:#fff}
+.skyhead{flex:none;height:52px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.skyhead h1{flex:1;font:700 17px/1.3 var(--f-body);color:var(--sky-ink);text-align:center}
+.skyhead .ibtn,.tbtn{min-width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:var(--sky-ink);background:none;border:0;font:600 15px/1 var(--f-body);padding:0 10px;border-radius:24px}
+.skyfill{flex:1;pointer-events:none}
+.skybar{flex:none;display:flex;gap:10px;padding:0 var(--pad) 14px;align-items:center}
+.gbtn{height:var(--btn-h);border-radius:var(--r-btn);border:1px solid var(--sky-edge);background:var(--sky-glass);color:var(--sky-ink);font:700 17px/1 var(--f-body);display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 18px;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.gbtn.wide{flex:1}
+.gbtn.sm{height:48px;font-size:15px;font-weight:600}
+.glass{background:var(--sky-glass);border:1px solid var(--sky-edge);border-radius:var(--r-card);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.sky-label{font:13px/1.4 var(--f-pixel);color:var(--sky-ink2);letter-spacing:.06em}
+
+/* 점·선 움직임 */
+.draw{animation:draw 1.4s cubic-bezier(.4,0,.2,1) .2s both}
+.draw.slow{animation-duration:1.8s}
+@keyframes draw{from{stroke-dashoffset:var(--len)}to{stroke-dashoffset:0}}
+.twinkle{animation:twinkle 2.4s ease-in-out infinite}
+.twinkle.d2{animation-delay:.6s}.twinkle.d3{animation-delay:1.2s}.twinkle.d4{animation-delay:1.8s}
+@keyframes twinkle{0%,100%{opacity:.35}50%{opacity:.95}}
+.afterglow{animation:afterglow 2.6s ease-out .4s both}
+@keyframes afterglow{0%{opacity:0}35%{opacity:.95}100%{opacity:.55}}
+@media (prefers-reduced-motion: reduce){
+  .draw,.draw.slow{animation:none;stroke-dashoffset:0}
+  .twinkle{animation:none;opacity:.75}
+  .afterglow{animation:none;opacity:.55}
+}
+
+/* 시트 */
+.sheet .shead{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:48px}
+.sheet .close{min-width:48px;height:48px;border:0;background:none;color:var(--c-link);font:600 15px/1 var(--f-body);text-decoration:underline}
+.ans{font:700 20px/1.4 var(--f-body);margin:4px 0 2px}
+.q{font-size:15px;color:var(--c-sub);line-height:1.5}
+.linkrow{min-height:64px;display:flex;align-items:center;gap:12px;border-top:1px solid var(--c-line);border-bottom:1px solid var(--c-line);text-decoration:none;color:var(--c-ink)}
+.linkrow .t{flex:1;display:flex;flex-direction:column;gap:2px;font-size:16px;line-height:1.4}
+.linkrow .chev{color:var(--c-meta);font-size:20px;width:24px;text-align:center}
+.sheet.night{background:#0E1F3C;color:var(--sky-ink);box-shadow:0 -10px 30px rgba(0,0,0,.4);border-top:1px solid var(--sky-edge)}
+.sheet.night .grip{background:#4A5D7A}
+.legend-row{min-height:72px;display:flex;align-items:center;gap:16px;border-bottom:1px solid rgba(255,255,255,.12)}
+.legend-row .t{flex:1;display:flex;flex-direction:column;gap:2px}
+.legend-row b{font-size:16px}
+.legend-row span{font-size:14px;color:#C3D0E0;line-height:1.5}
+.toast{display:flex;align-items:center;gap:8px;padding:4px 4px 4px 18px;border-radius:28px;min-height:56px}
+.toast p{flex:1;font:700 16px/1.3 var(--f-body);color:var(--sky-ink)}
+
+/* 목록으로 보기 */
+.seg{flex:none;display:flex;gap:0;margin:12px var(--pad) 4px;border:1.5px solid var(--c-head);border-radius:var(--r-btn);overflow:hidden}
+.seg a{flex:1;height:48px;display:flex;align-items:center;justify-content:center;font:600 15px/1 var(--f-body);color:var(--c-head);text-decoration:none}
+.seg a.on{background:var(--c-head);color:#fff}
+.sec-label{display:flex;align-items:baseline;gap:8px;padding:18px 0 6px;border-bottom:1px solid var(--c-ink)}
+.sec-label b{font:700 16px/1.3 var(--f-body)}
+.lrow{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--c-line);padding:8px 0;text-decoration:none;color:var(--c-ink)}
+.lrow .t{flex:1;display:flex;flex-direction:column;gap:2px;line-height:1.45}
+.lrow .t span{font-size:16px}
+.lrow .t small{font-size:13px;color:var(--c-meta)}
+.lrow .chev{color:var(--c-meta);font-size:20px}
+.lrow .pt{width:10px;height:10px;border-radius:50%;background:#1B2A4A;flex:none}
+</style>
+</head>
+<body>
+<header class="doc-head">
+  <h1>A3 — 하늘 (점 잇기, 기능 22)</h1>
+  <p>미니룸 창문 밖의 하늘. 여기만 픽셀에서 벗어나 부드러운 밤하늘로 그렸다. 답 하나 = 점 하나(모두 같은 크기·밝기), 이어짐 = 가는 빛의 선. 선 색은 하나, 모양으로만 구분한다. 창문 밖에 작은 픽셀 집(내 미니룸)이 언덕 위에 남아 있어 싸이월드 쪽과 이어진다. 예시 데이터는 지어낸 것(털실의 지난 시즌 셋).</p>
+</header>
+<main class="board">
+
+<!-- ① 창문 → 하늘 전환 -->
+<section class="shot" aria-label="22 창문에서 하늘로 넘어가는 순간">
+<h2># 22 · 창문에서 하늘로 (전환 중간)</h2>
+<div class="phone">
+  <svg class="trans" data-trans viewBox="0 0 390 844" width="390" height="844" style="position:absolute;inset:0" role="img" aria-label="미니룸 창문이 화면 가장자리까지 커지며 창밖 밤하늘이 화면을 채우는 중"></svg>
+  <div class="status" style="position:relative;z-index:1"><span>9:41</span><span>●●● ▮</span></div>
+</div>
+<p class="note">미니룸에서 창문을 누르면 0.5초 동안 창문이 화면 가장자리까지 커지고, 기울기가 펴지고, 창살이 옅어진다(이 장면은 중간쯤). 끝나면 ②. 뒤로 가기는 거꾸로 창문으로 줄어든다. 움직임 줄이기 설정이면 0.2초 페이드로 바로 바뀐다.</p>
+</section>
+
+<!-- ② 하늘 전체 -->
+<section class="shot" aria-label="22 하늘 전체">
+<h2># 22 · 하늘</h2>
+<div class="phone night">
+  <svg class="sky" data-sky data-mode="full" viewBox="0 0 390 844" role="group" aria-label="털실의 하늘. 세 시즌의 답 16개가 같은 크기 점으로 떠 있고, 이어진 답 4쌍이 선으로 이어져 있다."></svg>
+  <div class="status on-dark"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="skyhead">
+    <a class="ibtn" href="#" aria-label="미니룸으로">‹ 미니룸</a>
+    <h1>털실의 하늘</h1>
+    <a class="ibtn" href="#">목록</a>
+  </div>
+  <div class="skyfill"></div>
+  <div class="skybar">
+    <button class="gbtn sm" type="button">선 모양</button>
+    <button class="gbtn wide" type="button">두 답 잇기</button>
+  </div>
+  <nav class="tabs night" aria-label="주 메뉴">
+    <a href="#"><svg data-sprite="house" aria-hidden="true"></svg>내 홈피</a>
+    <a href="#"><svg data-sprite="cal" aria-hidden="true"></svg>시즌</a>
+    <a class="on" href="#" aria-current="page"><svg data-sprite="star" aria-hidden="true"></svg>하늘</a>
+    <a href="#"><svg data-sprite="dots" aria-hidden="true"></svg>더보기</a>
+  </nav>
+</div>
+<p class="note">시즌 이름은 별자리 이름처럼 무리 옆에 작게. 붙인 제목(23)이 있으면 둘째 줄. 선은 다른 시즌의 답 사이에만 생긴다(같은 시즌 안은 잇지 않음). 처음 열 때 선이 하나씩 그려진다. 점 위치는 화면이 정하고, 시즌이 쌓이면 위로 밀며 늘어난다(세로 스크롤).</p>
+</section>
+
+<!-- ③ 점 하나 누름 -->
+<section class="shot" aria-label="22 점 하나를 누른 시트">
+<h2># 22 · 점 하나 누름</h2>
+<div class="phone night">
+  <svg class="sky" data-sky data-mode="full" data-pick="c5" viewBox="0 0 390 844" role="group" aria-label="털실의 하늘. 삿포로에서 수프카레 점이 골라져 있다."></svg>
+  <div class="status on-dark"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="skyhead">
+    <a class="ibtn" href="#" aria-label="미니룸으로">‹ 미니룸</a>
+    <h1>털실의 하늘</h1>
+    <a class="ibtn" href="#">목록</a>
+  </div>
+  <div class="scrim" style="background:rgba(4,10,24,.28)"></div>
+  <div class="sheet" role="dialog" aria-label="고른 답">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="shead"><span class="label">크리스마스 26 · 다가올 날</span><button class="close" type="button">닫기</button></div>
+    <p class="q">내년 크리스마스, 어디서 무엇을 먹고 있을까?</p>
+    <p class="ans">삿포로에서 수프카레</p>
+    <p class="label" style="margin:14px 0 6px">이어진 답</p>
+    <a class="linkrow" href="#">
+      <svg width="40" height="10" aria-hidden="true"><line x1="2" y1="5" x2="38" y2="5" stroke="#1B2A4A" stroke-width="2" stroke-dasharray="9 5"/></svg>
+      <span class="t"><span class="meta">해본 것 · 봄 27</span><span>동네 카레집 세 군데 가 봄</span></span><span class="chev" aria-hidden="true">›</span>
+    </a>
+    <div style="height:16px"></div>
+    <button class="btn primary" type="button">이 답에서 잇기</button>
+    <a class="btn ghost" href="#" style="margin-top:4px">다이어리에서 보기</a>
+  </div>
+</div>
+<p class="note">시트는 반쯤 올라오고, 위로 끌면 끝까지. 고른 점은 주황 고리로만 표시(점 자체는 그대로). 이어진 답을 누르면 하늘이 그 점으로 옮겨 가며 시트가 바뀐다. "해본 것 적기"는 다가올 날 답에만, 이어진 답이 없을 때 그 자리에 둔다.</p>
+</section>
+
+<!-- ④ 직접 잇기: 두 번째 점 고르기 -->
+<section class="shot" aria-label="22 직접 잇기, 이을 점 고르기">
+<h2># 22 · 직접 잇기 — 이을 점 고르기</h2>
+<div class="phone night">
+  <svg class="sky" data-sky data-mode="pick" data-from="c4" viewBox="0 0 390 844" role="group" aria-label="퇴근길 붕어빵에서 잇는 중. 다른 시즌의 점 10개가 깜빡이며 고를 수 있다."></svg>
+  <div class="status on-dark"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="skyhead">
+    <span style="width:48px"></span>
+    <h1>이을 답 고르기</h1>
+    <button class="tbtn" type="button">그만두기</button>
+  </div>
+  <div class="skyfill"></div>
+  <div class="glass" style="margin:0 var(--pad) 34px;padding:14px 16px 10px" role="status">
+    <p class="sky-label">이 답에서 · 크리스마스 26</p>
+    <p style="font:700 18px/1.4 var(--f-body);margin:2px 0 6px">퇴근길 붕어빵</p>
+    <p style="font-size:15px;color:var(--sky-ink2);line-height:1.5">깜빡이는 점을 누르면 바로 이어져요. 다른 시즌의 내 답만 이을 수 있어요.</p>
+    <a class="btn ghost" href="#" style="color:#BFD8FF;justify-content:flex-start;padding:0">목록에서 고르기</a>
+  </div>
+</div>
+<p class="note">들어오는 길: 점 → "이 답에서 잇기", 또는 ②의 "두 답 잇기" → 첫 점. 첫 점은 주황 고리, 고를 수 있는 점은 둘레 고리만 은은히 깜빡인다(점의 크기·밝기는 그대로). 같은 시즌 점은 고리가 없다. 움직임 줄이기면 고리가 깜빡이지 않고 켜진 채. 탭 막대는 잇는 동안 숨긴다.</p>
+</section>
+
+<!-- ⑤ 이어진 직후 -->
+<section class="shot" aria-label="22 이어진 직후">
+<h2># 22 · 이어진 직후</h2>
+<div class="phone night">
+  <svg class="sky" data-sky data-mode="full" data-new="c4,s3" viewBox="0 0 390 844" role="group" aria-label="퇴근길 붕어빵과 베란다 바질 키우기가 직접 잇기 선으로 새로 이어졌다."></svg>
+  <div class="status on-dark"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="skyhead">
+    <a class="ibtn" href="#" aria-label="미니룸으로">‹ 미니룸</a>
+    <h1>털실의 하늘</h1>
+    <a class="ibtn" href="#">목록</a>
+  </div>
+  <div class="skyfill"></div>
+  <div class="glass toast" style="margin:0 var(--pad) 12px" role="status" aria-live="polite">
+    <p>이어졌어요</p>
+    <button class="tbtn" type="button" style="color:#BFD8FF;text-decoration:underline">되돌리기</button>
+  </div>
+  <div class="skybar">
+    <button class="gbtn sm" type="button">선 모양</button>
+    <button class="gbtn wide" type="button">두 답 잇기</button>
+  </div>
+  <nav class="tabs night" aria-label="주 메뉴">
+    <a href="#"><svg data-sprite="house" aria-hidden="true"></svg>내 홈피</a>
+    <a href="#"><svg data-sprite="cal" aria-hidden="true"></svg>시즌</a>
+    <a class="on" href="#" aria-current="page"><svg data-sprite="star" aria-hidden="true"></svg>하늘</a>
+    <a href="#"><svg data-sprite="dots" aria-hidden="true"></svg>더보기</a>
+  </nav>
+</div>
+<p class="note">두 번째 점을 누르면 첫 점에서 선이 1.8초 동안 그려지고(stroke-dashoffset), 그려진 선 둘레의 빛 번짐이 한 번 밝아졌다가 다른 선과 같은 밝기로 가라앉는다. 확인 단계 없이 바로 잇고 "되돌리기"를 6초 둔다. 이유를 적는 칸은 없다.</p>
+</section>
+
+<!-- ⑥ 선 모양 범례 -->
+<section class="shot" aria-label="22 선 모양 범례">
+<h2># 22 · 선 모양 (범례)</h2>
+<div class="phone night">
+  <svg class="sky" data-sky data-mode="full" viewBox="0 0 390 844" aria-hidden="true"></svg>
+  <div class="status on-dark"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="skyhead">
+    <a class="ibtn" href="#" aria-label="미니룸으로">‹ 미니룸</a>
+    <h1>털실의 하늘</h1>
+    <a class="ibtn" href="#">목록</a>
+  </div>
+  <div class="scrim" style="background:rgba(4,10,24,.45)"></div>
+  <div class="sheet night" role="dialog" aria-label="선 모양">
+    <div class="grip" aria-hidden="true"></div>
+    <div class="shead"><b style="font-size:18px">선 모양</b><button class="close" type="button" style="color:#BFD8FF">닫기</button></div>
+    <div class="legend-row">
+      <svg width="64" height="14" aria-hidden="true"><line x1="2" y1="7" x2="62" y2="7" stroke="#FFE9C2" stroke-width="2" stroke-linecap="round"/></svg>
+      <div class="t"><b>답장</b><span>지난 답이 다음 시즌에 다시 보였을 때, 거기에 이어 쓴 답</span></div>
+    </div>
+    <div class="legend-row">
+      <svg width="64" height="14" aria-hidden="true"><line x1="2" y1="7" x2="62" y2="7" stroke="#FFE9C2" stroke-width="2" stroke-dasharray="10 6" stroke-linecap="round"/></svg>
+      <div class="t"><b>해본 것</b><span>다가올 날에 적은 것을 나중에 해본 것으로 돌아봄. 안 했어도 괜찮아요</span></div>
+    </div>
+    <div class="legend-row">
+      <svg width="64" height="14" aria-hidden="true"><line x1="3" y1="7" x2="62" y2="7" stroke="#FFE9C2" stroke-width="2.4" stroke-dasharray="0.1 6" stroke-linecap="round"/></svg>
+      <div class="t"><b>직접 잇기</b><span>내가 골라 이은 두 답</span></div>
+    </div>
+    <p style="font-size:14px;color:#C3D0E0;line-height:1.6;margin:14px 0 16px">선 색은 모두 같고 모양으로만 달라요. 점은 모두 같은 크기예요. 답 하나에 점 하나.</p>
+    <button class="gbtn wide" type="button" style="width:100%">닫기</button>
+  </div>
+</div>
+<p class="note">②의 "선 모양"에서 열린다. 범례는 하늘에 늘 띄워 두지 않고(하늘을 가리지 않게) 필요할 때만. 선 색은 하나(#FFE9C2), 모양으로만 구분해 색을 구별하기 어려워도 읽힌다.</p>
+</section>
+
+<!-- ⑦ 빈 하늘 -->
+<section class="shot" aria-label="22 빈 하늘">
+<h2># 22 · 빈 하늘 (첫 시즌 전)</h2>
+<div class="phone night">
+  <svg class="sky" data-sky data-mode="empty" viewBox="0 0 390 844" aria-hidden="true"></svg>
+  <div class="status on-dark"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="skyhead">
+    <a class="ibtn" href="#" aria-label="미니룸으로">‹ 미니룸</a>
+    <h1>털실의 하늘</h1>
+    <span style="width:48px"></span>
+  </div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 36px 120px;text-align:center">
+    <p style="font:700 22px/1.4 var(--f-body);color:#FFF6D8">아직 고요한 하늘이에요</p>
+    <p style="font-size:16px;color:var(--sky-ink2);margin-top:10px">시즌에 답을 걸면, 그 답이 여기 점으로 떠요. 점이 둘 이상 생기면 서로 이어 볼 수 있어요.</p>
+  </div>
+  <div class="skybar"><a class="gbtn wide" href="#" style="text-decoration:none">시즌 보러 가기</a></div>
+  <nav class="tabs night" aria-label="주 메뉴">
+    <a href="#"><svg data-sprite="house" aria-hidden="true"></svg>내 홈피</a>
+    <a href="#"><svg data-sprite="cal" aria-hidden="true"></svg>시즌</a>
+    <a class="on" href="#" aria-current="page"><svg data-sprite="star" aria-hidden="true"></svg>하늘</a>
+    <a href="#"><svg data-sprite="dots" aria-hidden="true"></svg>더보기</a>
+  </nav>
+</div>
+<p class="note">별가루와 언덕 위 내 미니룸의 불 켜진 창만 있다. 빈 자리·자리표·"0개"는 그리지 않는다. 언덕 위 창의 따뜻한 빛으로 "기다리는 하늘"을 낸다.</p>
+</section>
+
+<!-- ⑧ 목록으로 보기 -->
+<section class="shot" aria-label="22 목록으로 보기">
+<h2># 22 · 목록으로 보기 (화면 읽기 대안)</h2>
+<div class="phone">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div class="head">
+    <h1>털실의 하늘</h1>
+  </div>
+  <nav class="seg" aria-label="보기 방식"><a href="#">하늘로 보기</a><a class="on" href="#" aria-current="page">목록으로 보기</a></nav>
+  <div class="body">
+    <div class="sec-label"><b>봄 27</b><span class="label">우리 동네 봄</span></div>
+    <a class="lrow" href="#"><span class="t"><span>문방구 다시 가기, 이번엔 공책</span><small>다가올 날 · 직접 잇기: 을지로 문방구에서 산 빨간 스테이플러 (크리스마스 26)</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="lrow" href="#"><span class="t"><span>동네 카레집 세 군데 가 봄</span><small>해본 것: 삿포로에서 수프카레 (크리스마스 26)</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="lrow" href="#"><span class="t"><span>이삿짐 속 오래된 일기장</span><small>지난날 · 직접 잇기: 서른한 살엔 자전거 (생일 27)</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="lrow" href="#"><span class="t"><span>새 동네에서 처음 들어간 가게</span><small>지난날</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="lrow" href="#"><span class="t"><span>새 집 창가 자리</span><small>오늘</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <a class="lrow" href="#"><span class="t"><span>베란다 바질 키우기</span><small>오늘</small></span><span class="chev" aria-hidden="true">›</span></a>
+    <div class="sec-label"><b>생일 27</b><span class="label">서른 번째 생일</span></div>
+    <a class="lrow" href="#"><span class="t"><span>여전히 느리게, 대신 멀리</span><small>오늘 · 답장: 느린 산책가 (크리스마스 26)</small></span><span class="chev" aria-hidden="true">›</span></a>
+  </div>
+  <nav class="tabs" aria-label="주 메뉴">
+    <a href="#"><svg data-sprite="house" aria-hidden="true"></svg>내 홈피</a>
+    <a href="#"><svg data-sprite="cal" aria-hidden="true"></svg>시즌</a>
+    <a class="on" href="#" aria-current="page"><svg data-sprite="star" aria-hidden="true"></svg>하늘</a>
+    <a href="#"><svg data-sprite="dots" aria-hidden="true"></svg>더보기</a>
+  </nav>
+</div>
+<p class="note">하늘과 같은 내용을 글로. 최근 시즌부터, 시즌 안은 질문 순서대로가 아니라 이어진 답이 먼저. 행을 누르면 ③과 같은 시트. 그 시트의 "이 답에서 잇기"는 여기서 목록 시트(시즌 고르기 → 답 고르기)로 열려 끌기·점 누르기 없이 이을 수 있다. 화면 읽기 프로그램을 켜면 하늘 탭이 이 보기로 먼저 열린다.</p>
+</section>
+
+</main>
+
+<script>
+(function(){
+"use strict";
+var NS="http://www.w3.org/2000/svg";
+function el(n,a){var e=document.createElementNS(NS,n);for(var k in a)e.setAttribute(k,a[k]);return e;}
+
+/* ===== 픽셀 탭 아이콘 (a2에서 가져옴, 자체 도트) ===== */
+var PAL={K:"currentColor",Y:"currentColor",R:"currentColor",W:"none"};
+var SPR={
+ house:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."],
+ cal:["KKKKKKKK","KKKKKKKK","K......K","K.K.K..K","K......K","K.K.K..K","K......K","KKKKKKKK"],
+ star:["...K....","...K....","..KKK...","KKKKKKK.",".KKKKK..","..KKK...",".KK.KK..","K.....K."],
+ dots:["........","........","........","KK.KK.KK","KK.KK.KK","........","........","........"]
+};
+document.querySelectorAll("svg[data-sprite]").forEach(function(s){
+  var m=SPR[s.dataset.sprite];s.setAttribute("viewBox","0 0 8 8");s.setAttribute("shape-rendering","crispEdges");
+  m.forEach(function(r,y){for(var x=0;x<r.length;x++)if(r[x]!=="."&&r[x]!=="W")s.appendChild(el("rect",{x:x,y:y,width:1,height:1,fill:"currentColor"}));});
+});
+
+/* ===== 하늘 데이터 (지어낸 예시) ===== */
+var SEASONS=[
+  {id:"c",name:"크리스마스 26",title:"붕어빵의 겨울",lx:22,ly:118},
+  {id:"b",name:"생일 27",title:"서른 번째 생일",lx:248,ly:128},
+  {id:"s",name:"봄 27",title:"우리 동네 봄",lx:22,ly:398}
+];
+var DOTS={
+  c1:[60,190,"낮잠 장인상"], c2:[128,150,"느린 산책가"], c3:[92,262,"을지로 문방구에서 산 빨간 스테이플러"],
+  c4:[176,226,"퇴근길 붕어빵"], c5:[150,318,"삿포로에서 수프카레"], c6:[46,330,"혼자 국밥집 가기"],
+  b1:[262,168,"여전히 느리게, 대신 멀리"], b2:[334,206,"생일 아침 수영"], b3:[282,262,"동생이 준 머플러"], b4:[340,316,"서른한 살엔 자전거"],
+  s1:[70,470,"새 동네에서 처음 들어간 가게"], s2:[150,430,"동네 카레집 세 군데 가 봄"], s3:[232,486,"베란다 바질 키우기"],
+  s4:[318,446,"이삿짐 속 오래된 일기장"], s5:[110,560,"문방구 다시 가기, 이번엔 공책"], s6:[268,580,"새 집 창가 자리"]
+};
+var LINKS=[["c2","b1","reply"],["c5","s2","tried"],["c3","s5","mine"],["b4","s4","mine"]];
+var KIND={reply:"답장",tried:"해본 것",mine:"직접 잇기"};
+
+/* 고정 씨앗 난수: 늘 같은 별가루 */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;var t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+var uid=0;
+
+function defs(s,id){
+  var d=el("defs",{});
+  var g=el("linearGradient",{id:"bg"+id,x1:0,y1:0,x2:0,y2:1});
+  [["0","#0B1640"],["0.5","#123A5C"],["1","#1E6B73"]].forEach(function(p){g.appendChild(el("stop",{offset:p[0],"stop-color":p[1]}));});
+  d.appendChild(g);
+  var h=el("radialGradient",{id:"halo"+id});
+  h.appendChild(el("stop",{offset:"0","stop-color":"#FFF6D8","stop-opacity":".55"}));
+  h.appendChild(el("stop",{offset:".45","stop-color":"#FFF6D8","stop-opacity":".14"}));
+  h.appendChild(el("stop",{offset:"1","stop-color":"#FFF6D8","stop-opacity":"0"}));
+  d.appendChild(h);
+  var m=el("radialGradient",{id:"moon"+id});
+  m.appendChild(el("stop",{offset:"0","stop-color":"#FFF6D8","stop-opacity":".16"}));
+  m.appendChild(el("stop",{offset:"1","stop-color":"#FFF6D8","stop-opacity":"0"}));
+  d.appendChild(m);
+  var w=el("radialGradient",{id:"win"+id});
+  w.appendChild(el("stop",{offset:"0","stop-color":"#FFB347","stop-opacity":".55"}));
+  w.appendChild(el("stop",{offset:"1","stop-color":"#FFB347","stop-opacity":"0"}));
+  d.appendChild(w);
+  var hz=el("radialGradient",{id:"hz"+id,cx:".5",cy:"1",r:".9"});
+  hz.appendChild(el("stop",{offset:"0","stop-color":"#4FB3A9","stop-opacity":".22"}));
+  hz.appendChild(el("stop",{offset:"1","stop-color":"#4FB3A9","stop-opacity":"0"}));
+  d.appendChild(hz);
+  var f=el("filter",{id:"blur"+id,x:"-20%",y:"-20%",width:"140%",height:"140%"});
+  f.appendChild(el("feGaussianBlur",{stdDeviation:"2.2"}));d.appendChild(f);
+  var f2=el("filter",{id:"blur2"+id,x:"-30%",y:"-30%",width:"160%",height:"160%"});
+  f2.appendChild(el("feGaussianBlur",{stdDeviation:"5"}));d.appendChild(f2);
+  s.appendChild(d);
+}
+
+/* 별가루: 답 점보다 훨씬 작고 흐리게 (반지름 0.35–1.0, 불투명도 0.12–0.5) */
+function dust(g,W,H,seed,n){
+  var r=rng(seed);
+  for(var i=0;i<n;i++){var x=r()*W,y=r()*H*0.86;
+    g.appendChild(el("circle",{cx:x.toFixed(1),cy:y.toFixed(1),r:(0.35+r()*0.65).toFixed(2),fill:r()<.7?"#FFF6D8":"#CFE9F2","fill-opacity":(0.2+r()*0.4).toFixed(2)}));}
+  /* 비스듬한 은하수 띠: 더 촘촘하지만 더 흐리게 */
+  for(var j=0;j<260;j++){var t=r(),off=(r()+r()+r()-1.5)*46;
+    var x2=-20+t*(W+40),y2=H*0.62-t*H*0.5+off;
+    g.appendChild(el("circle",{cx:x2.toFixed(1),cy:y2.toFixed(1),r:(0.3+r()*0.45).toFixed(2),fill:"#E6F3F5","fill-opacity":(0.12+r()*0.26).toFixed(2)}));}
+}
+
+/* 언덕과 작은 픽셀 집(내 미니룸, 불 켜진 창) */
+function hills(g,id,glow){
+  g.appendChild(el("rect",{x:0,y:520,width:390,height:324,fill:"url(#hz"+id+")"}));
+  g.appendChild(el("path",{d:"M0 724 C 80 708 150 712 210 704 S 320 646 390 640 L390 844 L0 844Z",fill:"#0F3440","fill-opacity":".85"}));
+  g.appendChild(el("path",{d:"M0 748 C 90 730 170 742 240 730 S 340 690 390 684 L390 844 L0 844Z",fill:"#08202A"}));
+  var hx=330,hy=646;
+  g.appendChild(el("circle",{cx:hx+7,cy:hy+8,r:glow?44:22,fill:"url(#win"+id+")"}));
+  var p=el("g",{"shape-rendering":"crispEdges"});
+  [[3,0,8,2],[1,2,12,2],[0,4,14,2],[2,6,10,9]].forEach(function(b){p.appendChild(el("rect",{x:hx+b[0],y:hy+b[1],width:b[2],height:b[3],fill:"#061820"}));});
+  p.appendChild(el("rect",{x:hx+5,y:hy+8,width:4,height:4,fill:"#FFB347"}));
+  g.appendChild(p);
+}
+
+function dotAt(s,id,k,opts){
+  var p=DOTS[k];
+  var a=el("a",{href:"#","aria-label":"내 답: "+p[2]});
+  a.appendChild(el("circle",{cx:p[0],cy:p[1],r:24,fill:"transparent"}));
+  a.appendChild(el("circle",{cx:p[0],cy:p[1],r:15,fill:"url(#halo"+id+")"}));
+  a.appendChild(el("circle",{cx:p[0],cy:p[1],r:3.6,fill:"#FFF6D8"}));
+  if(opts.ring==="pick"){a.appendChild(el("circle",{cx:p[0],cy:p[1],r:12,fill:"none",stroke:"#FF7A00","stroke-width":2.5}));}
+  if(opts.ring==="cand"){a.appendChild(el("circle",{cx:p[0],cy:p[1],r:12,fill:"none",stroke:"#FFF6D8","stroke-width":1.4,"class":"twinkle d"+(1+opts.i%4)}));}
+  s.appendChild(a);
+}
+
+function lineEl(a,b,kind,id,cls,extra){
+  var len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+  var mid="m"+id+"_"+(uid++);
+  /* 그려지는 움직임: 마스크의 선을 stroke-dashoffset으로 연다 → 점선도 자연스럽게 그려짐 */
+  var mask=el("mask",{id:mid,maskUnits:"userSpaceOnUse",x:0,y:0,width:390,height:844});
+  mask.appendChild(el("line",{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#fff","stroke-width":14,"stroke-linecap":"round","class":cls,
+    "stroke-dasharray":len.toFixed(1),style:"--len:"+len.toFixed(1)}));
+  var g=el("g",{mask:"url(#"+mid+")"});
+  var at={x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:"#FFE9C2","stroke-width":1.6,"stroke-linecap":"round","stroke-opacity":".9"};
+  if(kind==="tried")at["stroke-dasharray"]="10 6";
+  if(kind==="mine"){at["stroke-dasharray"]="0.1 6";at["stroke-width"]=2.4;}
+  var glow=el("line",Object.assign({},at,{"stroke-width":extra?6:4,"stroke-opacity":extra?".9":".45",filter:"url(#blur"+id+")"}));
+  if(extra)glow.setAttribute("class","afterglow");
+  g.appendChild(glow);g.appendChild(el("line",at));
+  return [mask,g];
+}
+
+function sky(s){
+  var id=++uid,mode=s.dataset.mode;
+  s.setAttribute("width",390);s.setAttribute("height",844);
+  defs(s,id);
+  s.appendChild(el("rect",{x:0,y:0,width:390,height:844,fill:"url(#bg"+id+")"}));
+  s.appendChild(el("circle",{cx:340,cy:70,r:160,fill:"url(#moon"+id+")"}));
+  var dg=el("g",{"aria-hidden":"true"});dust(dg,390,844,7,mode==="empty"?420:340);s.appendChild(dg);
+  var hg=el("g",{"aria-hidden":"true"});hills(hg,id,mode==="empty");s.appendChild(hg);
+  if(mode==="empty")return;
+  /* 시즌 이름: 별자리 이름처럼 작게 */
+  SEASONS.forEach(function(se){
+    var t=el("text",{x:se.lx,y:se.ly,"font-family":"Galmuri11, Galmuri9, monospace","font-size":13,fill:"#DCE6F2","letter-spacing":"2"});t.textContent=se.name;s.appendChild(t);
+    var t2=el("text",{x:se.lx,y:se.ly+18,"font-family":"Gothic A1, Noto Sans KR, sans-serif","font-size":13,fill:"#A9BCD0","letter-spacing":"1"});t2.textContent=se.title;s.appendChild(t2);
+  });
+  var defsEl=s.querySelector("defs");
+  var lg=el("g",{});
+  LINKS.forEach(function(L){var r=lineEl(DOTS[L[0]],DOTS[L[1]],L[2],id,"draw");defsEl.appendChild(r[0]);lg.appendChild(r[1]);});
+  if(s.dataset.new){var nw=s.dataset.new.split(",");var r2=lineEl(DOTS[nw[0]],DOTS[nw[1]],"mine",id,"draw slow",true);defsEl.appendChild(r2[0]);lg.appendChild(r2[1]);}
+  s.appendChild(lg);
+  var from=s.dataset.from,pick=s.dataset.pick,i=0;
+  Object.keys(DOTS).forEach(function(k){
+    var o={};
+    if(k===pick||k===from)o.ring="pick";
+    else if(mode==="pick"&&from&&k[0]!==from[0]){o.ring="cand";o.i=i++;}
+    dotAt(s,id,k,o);
+  });
+}
+document.querySelectorAll("svg[data-sky]").forEach(sky);
+
+/* ===== ① 전환 중간 프레임: 픽셀 벽이 크게 밀려나고 창 안은 부드러운 하늘 ===== */
+document.querySelectorAll("svg[data-trans]").forEach(function(s){
+  var id=++uid;defs(s,id);
+  var d=s.querySelector("defs");
+  /* 창 모양: 원래 기울기 0.5 → 0.2로 펴지는 중 */
+  var win=[[-6,92],[396,172],[396,800],[-6,720]];
+  var cp=el("clipPath",{id:"wc"+id});cp.appendChild(el("polygon",{points:win.map(function(p){return p.join(",")}).join(" ")}));d.appendChild(cp);
+  /* 벽(크게 확대된 픽셀 줄무늬) */
+  s.appendChild(el("rect",{x:0,y:0,width:390,height:844,fill:"#CFE8F7"}));
+  var wg=el("g",{"shape-rendering":"crispEdges"});
+  for(var x=0;x<390;x+=72){wg.appendChild(el("polygon",{points:x+",0 "+(x+36)+",0 "+(x+36)+",844 "+x+",844",fill:"#A9D6F0"}));}
+  s.appendChild(wg);
+  /* 창 안 하늘 */
+  var inner=el("g",{"clip-path":"url(#wc"+id+")"});
+  inner.appendChild(el("rect",{x:0,y:0,width:390,height:844,fill:"url(#bg"+id+")"}));
+  inner.appendChild(el("circle",{cx:340,cy:150,r:150,fill:"url(#moon"+id+")"}));
+  var dg=el("g",{});dust(dg,390,844,7,220);inner.appendChild(dg);
+  var hg=el("g",{});hills(hg,id,false);inner.appendChild(hg);
+  /* 점 몇 개가 먼저 떠오름 */
+  [["c2"],["b1"],["c5"],["s2"],["c3"],["s5"]].forEach(function(k){var p=DOTS[k[0]];
+    inner.appendChild(el("circle",{cx:p[0],cy:p[1]+40,r:15,fill:"url(#halo"+id+")"}));
+    inner.appendChild(el("circle",{cx:p[0],cy:p[1]+40,r:3.6,fill:"#FFF6D8"}));});
+  [["c2","b1",""],["c5","s2","10 6"]].forEach(function(L){var a=DOTS[L[0]],b=DOTS[L[1]];
+    inner.appendChild(el("line",{x1:a[0],y1:a[1]+40,x2:b[0],y2:b[1]+40,stroke:"#FFE9C2","stroke-width":1.6,"stroke-opacity":".6","stroke-dasharray":L[2]||"none"}));});
+  s.appendChild(inner);
+  /* 창틀(픽셀, 흰 테 + 검은 외곽) */
+  var poly=win.map(function(p){return p.join(",")}).join(" ");
+  s.appendChild(el("polygon",{points:poly,fill:"none",stroke:"#1B1B1B","stroke-width":22,"stroke-linejoin":"miter"}));
+  s.appendChild(el("polygon",{points:poly,fill:"none",stroke:"#FFFFFF","stroke-width":14,"stroke-linejoin":"miter"}));
+  /* 창살: 옅어지는 중 */
+  s.appendChild(el("line",{x1:195,y1:132,x2:195,y2:760,stroke:"#fff","stroke-width":12,"stroke-opacity":".35"}));
+  s.appendChild(el("line",{x1:-6,y1:406,x2:396,y2:486,stroke:"#fff","stroke-width":12,"stroke-opacity":".35"}));
+});
+})();
+</script>
+</body>
+</html>

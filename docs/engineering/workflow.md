@@ -4,6 +4,7 @@
 
 - `main`은 항상 배포 가능한 상태. 직접 push 금지, PR로만 머지. 머지는 대표가 한다.
 - 브랜치 이름: `<type>/<짧은-설명>` — 예: `feat/season-create`, `fix/reveal-leak`, `docs/stack-adrs`
+- 디자인 시안 작업: `design/<이슈번호>-<짧은-설명>`. `design/` 폴더만 바꾸고, 결정 문서(`docs/design/`)는 같은 브랜치에서 함께 고쳐도 된다. 커밋 type은 `docs`.
 - 한 브랜치 = 한 작업. 300줄(테스트 제외)이 넘어가면 나눈다.
 
 ## 커밋 메시지 (Conventional Commits)

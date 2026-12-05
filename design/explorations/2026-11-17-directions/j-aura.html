@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방향 J — 빛의 오라 (시안)</title>
+<style>
+/* ===== 이름 자리: 여기 두 줄만 바꾸면 화면 전체가 바뀐다 ===== */
+:root{
+  --brand-name: "Retrospect(가칭)";
+  --reveal-name: "도착하는 날";
+}
+/* ===== 토큰: 겨울밤 네 색 ===== */
+:root{
+  --night:#080D18;        /* 바탕: 짙은 밤 남색 */
+  --night-2:#0D1729;      /* 바탕 위쪽 */
+  --fir-deep:#0E2B22;     /* 전나무 그늘(트리 덩어리) */
+  --fir:#174A36;
+  --fir-glow:#46B07E;     /* 빛: 전나무 초록 — 다가올 날 */
+  --candle:#FF9B42;       /* 빛·주 버튼: 촛불 주황 — 지난날 */
+  --ember:#E2572C;        /* 빛: 불씨(장식 전용) */
+  --snow:#EDF2F6;         /* 글씨·빛: 눈빛 흰 — 오늘 */
+  --snow-dim:#A3B0C2;     /* 작은 설명 글씨 */
+  --hair:rgba(237,242,246,.22); /* 1px 가는 선 */
+  --f-sans:"Gothic A1","Pretendard","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  --f-serif:"Gowun Batang","Nanum Myeongjo","AppleMyungjo","Noto Serif KR","Noto Serif CJK KR",serif;
+  --f-num:"Instrument Serif","Gowun Batang",Georgia,serif;
+  --touch:44px;
+  /* 그레인: SVG feTurbulence 한 장 */
+  --grain:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.1 -.25'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#04070D;font-family:var(--f-sans);color:var(--snow);padding:28px 16px 56px;-webkit-font-smoothing:antialiased;word-break:keep-all}
+.doc-head{max-width:2050px;margin:0 auto 24px;padding:0 4px}
+.doc-head h1{font-weight:300;font-size:30px;letter-spacing:-.04em;margin:0 0 6px}
+.doc-head p{margin:0;font-size:14px;color:var(--snow-dim);line-height:1.6}
+.board{display:flex;flex-wrap:wrap;gap:32px;justify-content:center}
+.shot{display:flex;flex-direction:column;gap:10px}
+.shot>h2{font-size:13px;font-weight:400;color:var(--snow-dim);margin:0;letter-spacing:.02em}
+.brand::after{content:var(--brand-name)}
+.rv::after{content:var(--reveal-name)}
+
+/* ===== 휴대폰 ===== */
+.phone{width:390px;height:844px;overflow:hidden;position:relative;isolation:isolate;
+  background:
+    radial-gradient(110% 55% at 50% 112%, var(--fir-deep) 0%, transparent 62%),
+    linear-gradient(180deg, var(--night-2) 0%, var(--night) 55%, #070C14 100%);
+  font-size:15px;line-height:1.55}
+.phone::after{content:"";position:absolute;inset:0;background-image:var(--grain);background-size:180px;
+  opacity:.24;mix-blend-mode:overlay;pointer-events:none;z-index:50}
+.layer{position:relative;z-index:2}
+
+/* 맨 윗줄 */
+.bar{height:var(--touch);display:flex;align-items:center;justify-content:space-between;padding:0 20px;margin-top:10px;
+  font-size:13px;color:var(--snow-dim);letter-spacing:.01em}
+.bar .brand{color:var(--snow);font-weight:600;letter-spacing:-.01em}
+.link{color:var(--snow);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:4px;
+  min-height:var(--touch);min-width:var(--touch);display:inline-flex;align-items:center;font-size:14px}
+.link.dim{color:var(--snow-dim)}
+.back{color:var(--snow);text-decoration:none;font-size:14px;min-height:var(--touch);min-width:var(--touch);display:inline-flex;align-items:center;gap:8px}
+
+/* 아주 큰, 촘촘한 산세리프 */
+.display{font-weight:300;letter-spacing:-.055em;line-height:1.04;margin:0;color:var(--snow);word-break:keep-all}
+.display em{font-style:normal;color:var(--candle)}
+.eyebrow{font-size:13px;color:var(--snow-dim);display:flex;align-items:center;gap:8px;margin:0}
+.eyebrow .dot{width:9px;height:9px;border-radius:50%;background:var(--c,var(--candle));box-shadow:0 0 10px 2px var(--c,var(--candle))}
+.num{font-family:var(--f-num);font-style:italic;font-weight:400;letter-spacing:-.03em;line-height:.9}
+.serif{font-family:var(--f-serif)}
+.rule{height:1px;background:var(--hair);border:0;margin:0}
+
+/* ===== 빛(답 하나 = 빛 하나) ===== */
+.tree{position:absolute}
+.haze{position:absolute;inset:0;filter:blur(26px);opacity:.9}
+.haze::before{content:"";position:absolute;inset:4% 2% 0;clip-path:polygon(50% 0,97% 100%,3% 100%);
+  background:linear-gradient(180deg,var(--fir) 0%,var(--fir-deep) 100%)}
+.orb{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:var(--s);height:var(--s);transform:translate(-50%,-50%);
+  border-radius:50%;mix-blend-mode:screen;
+  background:radial-gradient(closest-side,var(--c) 0%,color-mix(in oklab,var(--c) 70%,transparent) 30%,color-mix(in oklab,var(--c) 22%,transparent) 62%,transparent 100%);
+  filter:blur(9px);opacity:.9}
+/* 공개 뒤: 가장자리가 또렷해진다 */
+.orb.clear{filter:none;opacity:.95;
+  background:radial-gradient(closest-side,color-mix(in oklab,var(--c) 30%,#fff) 0%,var(--c) 55%,var(--c) 96%,transparent 100%);
+  box-shadow:0 0 14px 2px color-mix(in oklab,var(--c) 55%,transparent),0 0 46px 14px color-mix(in oklab,var(--c) 18%,transparent)}
+.orb.hot{width:calc(var(--s)*1.35);height:calc(var(--s)*1.35);
+  box-shadow:0 0 20px 4px color-mix(in oklab,var(--c) 70%,transparent),0 0 90px 30px color-mix(in oklab,var(--c) 26%,transparent)}
+.ring{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:calc(var(--s) + 14px);height:calc(var(--s) + 14px);
+  transform:translate(-50%,-50%);border:1px solid rgba(237,242,246,.75);border-radius:50%}
+.orb.hot+.ring{width:calc(var(--s)*1.35 + 18px);height:calc(var(--s)*1.35 + 18px)}
+.apex{position:absolute;left:calc(var(--x)*1%);top:calc(var(--y)*1%);width:5px;height:5px;transform:translate(-50%,-50%);
+  border-radius:50%;background:#fff;box-shadow:0 0 12px 3px rgba(255,255,255,.55)}
+
+/* ===== 버튼: 촛불 한 줄 ===== */
+.cta{display:flex;align-items:center;justify-content:space-between;width:100%;height:56px;padding:0 20px;
+  background:var(--candle);color:var(--night);border:0;font:700 17px/1 var(--f-sans);letter-spacing:-.02em;text-decoration:none}
+.cta .ar{font-weight:400;font-size:20px}
+.ghost{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;padding:0 20px;
+  background:transparent;color:var(--snow);border:1px solid rgba(237,242,246,.55);font:600 16px/1 var(--f-sans);text-decoration:none}
+
+.names{font-size:14px;color:var(--snow);letter-spacing:-.01em;word-spacing:.08em}
+.names .me{color:var(--candle)}
+.lbl{font-size:13px;color:var(--snow-dim)}
+
+/* 아래 이동 줄 */
+.nav{position:absolute;left:0;right:0;bottom:0;height:64px;display:flex;border-top:1px solid var(--hair);z-index:3;
+  background:linear-gradient(180deg,rgba(8,13,24,.0),rgba(8,13,24,.85) 30%)}
+.nav a{flex:1;display:flex;align-items:center;justify-content:center;color:var(--snow-dim);text-decoration:none;font-size:14px;min-height:var(--touch)}
+.nav a.on{color:var(--snow);font-weight:700}
+.nav a.on::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--candle);margin-right:8px;box-shadow:0 0 8px 2px var(--candle)}
+
+/* ===== 1 초대 랜딩 ===== */
+.s1 .t1{position:absolute;left:44px;top:258px;width:346px;height:360px}
+.s1 .hero{position:absolute;left:24px;top:84px;right:20px;z-index:3}
+.s1 .hero .display{font-size:48px}
+.s1 .from{font-size:14px;color:var(--candle);margin:0 0 14px}
+.s1 .foot{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:0 24px 8px}
+.s1 .when{display:flex;align-items:flex-end;gap:14px;margin-bottom:14px}
+.s1 .when .num{font-size:64px;color:var(--snow)}
+.s1 .when p{margin:0 0 6px;font-size:14px;color:var(--snow-dim);line-height:1.5}
+.lbl{white-space:nowrap}
+.s1 .who{display:flex;gap:12px;align-items:baseline;padding:12px 0 16px;border-top:1px solid var(--hair)}
+.s1 .sub{display:flex;justify-content:space-between;align-items:center;padding-top:4px}
+
+/* ===== 2 답 쓰기 ===== */
+.s2 .wrap{padding:0 24px}
+.s2 .top{display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 16px;margin-top:10px}
+.s2 .q{font-size:46px;margin:18px 0 14px}
+.s2 .help{font-size:15px;color:var(--snow-dim);margin:0 0 30px}
+.s2 .write{font-family:var(--f-serif);font-size:23px;line-height:1.6;color:var(--snow);padding-bottom:16px;border-bottom:1px solid rgba(237,242,246,.5);min-height:150px;letter-spacing:-.01em}
+.s2 .caret{display:inline-block;width:1.5px;height:1.1em;background:var(--candle);vertical-align:-.18em;margin-left:2px}
+.s2 .nick{display:flex;justify-content:space-between;align-items:center;height:52px;border-bottom:1px solid var(--hair);margin-top:6px}
+.s2 .nick b{font-weight:600;font-size:16px}
+.s2 .becomes{position:absolute;left:12px;right:24px;bottom:140px;display:flex;gap:18px;align-items:center;z-index:2}
+.s2 .becomes .one{position:relative;width:150px;height:150px;flex:none}
+.s2 .becomes p{margin:0;font-size:14px;color:var(--snow-dim);line-height:1.55}
+.s2 .becomes p b{color:var(--snow);font-weight:600}
+.s2 .go{position:absolute;left:24px;right:24px;bottom:24px;z-index:3}
+
+/* ===== 3 트리 공개 전 ===== */
+.s3 .head{padding:0 24px;margin-top:6px}
+.s3 .head .display{font-size:40px}
+.s3 .wait{display:flex;align-items:baseline;gap:10px;margin:10px 0 0;font-size:14px;color:var(--snow-dim)}
+.s3 .wait b{font-family:var(--f-num);font-style:italic;font-weight:400;font-size:30px;color:var(--candle)}
+.s3 .t3{position:absolute;left:30px;top:212px;width:330px;height:372px}
+.s3 .bigdate{position:absolute;right:-6px;top:150px;font-size:150px;color:rgba(237,242,246,.07);z-index:1;pointer-events:none}
+.s3 .info{position:absolute;left:24px;right:24px;bottom:78px;z-index:3}
+.s3 .count{font-size:15px;margin:0 0 4px;color:var(--snow)}
+.s3 .count+p{margin:0 0 12px;font-size:14px;color:var(--snow-dim)}
+.s3 .legend{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--snow-dim);margin-left:auto}
+.s3 .legend i{width:14px;height:14px;border:1px solid rgba(237,242,246,.75);border-radius:50%}
+.s3 .who{display:flex;gap:12px;align-items:baseline;padding:12px 0 10px;border-top:1px solid var(--hair)}
+.s3 .more{margin-top:6px}
+
+/* ===== 4 공개일 ===== */
+.s4 .day{padding:0 24px;display:flex;align-items:flex-end;justify-content:space-between;margin-top:2px}
+.s4 .day .num{font-size:84px;color:var(--candle)}
+.s4 .day .rvlabel{font-size:14px;color:var(--snow);margin:0 0 10px;text-align:right;line-height:1.45}
+.s4 .day .rvlabel span{color:var(--snow-dim)}
+.s4 .t4{position:absolute;left:70px;top:140px;width:250px;height:240px}
+.s4 .letter{position:absolute;left:24px;right:24px;top:388px;z-index:3}
+.s4 .letter .qq{font-size:13px;color:var(--snow-dim);margin:0 0 8px}
+.s4 .letter .ans{font-family:var(--f-serif);font-size:24px;line-height:1.5;margin:0 0 8px;letter-spacing:-.015em}
+.s4 .letter .by{font-size:14px;color:var(--candle);margin:0}
+.s4 .step{display:flex;justify-content:space-between;margin-top:4px}
+.s4 .today{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:16px 24px 24px;border-top:1px solid var(--hair);
+  background:linear-gradient(180deg,rgba(14,43,34,.0),rgba(14,43,34,.55))}
+.s4 .today .lbl{margin:0 0 6px}
+.s4 .today h3{font-weight:300;font-size:25px;letter-spacing:-.045em;margin:0 0 4px;line-height:1.2}
+.s4 .today .help{font-size:14px;color:var(--snow-dim);margin:0 0 10px}
+.s4 .today .field{height:48px;display:flex;align-items:center;border-bottom:1px solid rgba(237,242,246,.5);
+  font-family:var(--f-serif);font-size:17px;color:var(--snow-dim);margin-bottom:14px}
+
+/* ===== 5 내 회고 한 장 ===== */
+.s5 .top{display:flex;justify-content:space-between;align-items:center;padding:0 12px 0 16px;margin-top:10px}
+.poster{position:relative;margin:4px 16px 0;height:628px;overflow:hidden;isolation:isolate;
+  background:radial-gradient(90% 50% at 50% 100%,var(--fir-deep),transparent 70%),linear-gradient(180deg,#0B1526,var(--night));
+  border:1px solid rgba(237,242,246,.14)}
+.poster::after{content:"";position:absolute;inset:0;background-image:var(--grain);background-size:180px;opacity:.18;mix-blend-mode:soft-light;pointer-events:none}
+.poster .ph{position:absolute;left:22px;top:22px;right:22px;z-index:2}
+.poster .ph .lbl{margin:0 0 10px}
+.poster .ph .display{font-size:42px}
+.poster .t5{position:absolute;right:16px;top:18px;width:120px;height:130px}
+.poster ol{list-style:none;margin:0;padding:0;position:absolute;left:22px;right:22px;top:156px;z-index:2}
+.poster li{display:grid;grid-template-columns:14px 1fr;column-gap:12px;padding:11px 0;border-top:1px solid rgba(237,242,246,.14)}
+.poster li i{width:9px;height:9px;border-radius:50%;margin-top:6px;background:var(--c);box-shadow:0 0 8px 2px var(--c)}
+.poster li .qq{font-size:13px;color:var(--snow-dim);line-height:1.4}
+.poster li .a{font-family:var(--f-serif);font-size:18px;line-height:1.4;color:var(--snow);letter-spacing:-.01em}
+.poster .pf{position:absolute;left:22px;right:22px;bottom:16px;display:flex;justify-content:space-between;font-size:13px;color:var(--snow-dim);z-index:2}
+.s5 .acts{display:flex;gap:8px;padding:14px 16px 0}
+.s5 .acts .cta,.s5 .acts .ghost{height:52px;font-size:16px}
+.s5 .keep{display:flex;justify-content:center;margin-top:2px}
+
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</head>
+<body>
+<header class="doc-head">
+  <h1>방향 J — 빛의 오라</h1>
+  <p>답 하나 = 빛 하나. 공개 전에는 번진 빛(내용 없음), <span class="rv"></span>에 하나씩 또렷해진다. 빛 색은 질문 구간: 촛불 주황 = 지난날, 눈빛 흰 = 오늘, 전나무 초록 = 다가올 날. 390×844.</p>
+</header>
+<main class="board">
+
+<!-- ================= 1 초대 랜딩 ================= -->
+<section class="shot" aria-label="1 초대 랜딩">
+<h2>1 · 초대 랜딩</h2>
+<div class="phone s1">
+  <div class="bar layer"><span class="brand"></span><span>크리스마스 시즌 2026</span></div>
+  <div class="hero">
+    <p class="from">눈오리님이 트리에 초대했어요</p>
+    <h1 class="display">트리에<br>빛 하나를<br><em>걸어 주세요</em></h1>
+  </div>
+  <div class="tree t1" role="img" aria-label="빛이 모여 트리 모양을 이룬 그림. 빛은 모두 흐리게 번져 있고 내용은 보이지 않는다.">
+<div class="haze" aria-hidden="true"></div>
+<i class="orb" style="--x:50;--y:12;--s:44px;--c:var(--snow)"></i>
+<i class="orb" style="--x:40;--y:25;--s:60px;--c:var(--candle)"></i>
+<i class="orb" style="--x:61;--y:28;--s:48px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:33;--y:42;--s:58px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:53;--y:43;--s:74px;--c:var(--candle)"></i>
+<i class="orb" style="--x:70;--y:47;--s:46px;--c:var(--snow)"></i>
+<i class="orb" style="--x:26;--y:60;--s:62px;--c:var(--candle)"></i>
+<i class="orb" style="--x:45;--y:61;--s:48px;--c:var(--snow)"></i>
+<i class="orb" style="--x:63;--y:63;--s:70px;--c:var(--ember)"></i>
+<i class="orb" style="--x:20;--y:79;--s:52px;--c:var(--snow)"></i>
+<i class="orb" style="--x:39;--y:80;--s:76px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:59;--y:82;--s:56px;--c:var(--candle)"></i>
+<i class="orb" style="--x:78;--y:79;--s:62px;--c:var(--candle)"></i>
+<i class="apex" style="--x:50;--y:4"></i>
+  </div>
+  <div class="foot">
+    <div class="when"><span class="num">12.25</span><p><span class="rv"></span>에 다 함께 열려요.<br>그 전에는 누구의 답도 보이지 않아요.</p></div>
+    <div class="who"><span class="lbl">함께 건 사람</span><span class="names">겨울잠 · 귤껍질 · 눈오리 · 모과차 · 솔방울 · 호빵</span></div>
+    <a class="cta" href="#">질문 한 장 뽑기<span class="ar" aria-hidden="true">→</span></a>
+    <div class="sub"><span class="lbl">가입 없이 바로 써요</span><a class="link dim" href="#">계정이 있어요</a></div>
+  </div>
+</div>
+</section>
+
+<!-- ================= 2 답 쓰기 ================= -->
+<section class="shot" aria-label="2 답 쓰기">
+<h2>2 · 답 쓰기</h2>
+<div class="phone s2">
+  <div class="top layer"><a class="back" href="#"><span aria-hidden="true">←</span> 트리</a><a class="link dim" href="#">다른 질문 뽑기</a></div>
+  <div class="wrap layer">
+    <p class="eyebrow" style="margin-top:22px"><span class="dot" style="--c:var(--candle)"></span>지난날</p>
+    <h1 class="display q">올해 나에게<br>주는 상은?</h1>
+    <p class="help">낮잠 장인상은 어때요?</p>
+    <label class="sr" for="ans">답</label>
+    <div class="write" id="ans" role="textbox" aria-multiline="true">귤 까기 장인상.<br>겨울 내내 손끝이 노랬다.<span class="caret" aria-hidden="true"></span></div>
+    <div class="nick"><span class="lbl">트리에 보일 이름</span><b>털실</b></div>
+  </div>
+  <div class="becomes">
+    <div class="one" aria-hidden="true"><i class="orb" style="--x:50;--y:50;--s:150px;--c:var(--candle)"></i></div>
+    <p>걸면 <b>빛 하나</b>가 돼요.<br>12월 25일까지는<br>아무도 읽지 못해요.</p>
+  </div>
+  <div class="go"><a class="cta" href="#">트리에 걸기<span class="ar" aria-hidden="true">→</span></a></div>
+</div>
+</section>
+
+<!-- ================= 3 트리 공개 전 ================= -->
+<section class="shot" aria-label="3 트리 공개 전">
+<h2>3 · 트리 — 공개 전</h2>
+<div class="phone s3">
+  <div class="bar layer"><span class="brand"></span><a class="link dim" href="#">초대 링크 복사</a></div>
+  <div class="head layer">
+    <h1 class="display">겨울잠 모임의<br>트리</h1>
+    <p class="wait"><span><span class="rv"></span>까지</span><span><b>8</b>밤</span></p>
+  </div>
+  <span class="num bigdate" aria-hidden="true">12.25</span>
+  <div class="tree t3" role="img" aria-label="빛이 모인 트리. 모든 빛이 흐리게 번져 있다. 내가 건 빛 두 개에 가는 테두리가 있다.">
+<div class="haze" aria-hidden="true"></div>
+<i class="orb" style="--x:50;--y:13;--s:44px;--c:var(--snow)"></i>
+<i class="orb" style="--x:41;--y:25;--s:58px;--c:var(--candle)"></i>
+<i class="orb" style="--x:60;--y:27;--s:48px;--c:var(--fir-glow)"></i>
+<i class="ring" style="--x:60;--y:27;--s:48px"></i>
+<i class="orb" style="--x:34;--y:40;--s:54px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:52;--y:41;--s:70px;--c:var(--candle)"></i>
+<i class="orb" style="--x:68;--y:45;--s:44px;--c:var(--snow)"></i>
+<i class="orb" style="--x:28;--y:56;--s:60px;--c:var(--candle)"></i>
+<i class="orb" style="--x:45;--y:58;--s:46px;--c:var(--snow)"></i>
+<i class="orb" style="--x:62;--y:59;--s:66px;--c:var(--ember)"></i>
+<i class="orb" style="--x:77;--y:64;--s:42px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:22;--y:74;--s:50px;--c:var(--snow)"></i>
+<i class="orb" style="--x:39;--y:76;--s:70px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:57;--y:78;--s:52px;--c:var(--candle)"></i>
+<i class="ring" style="--x:57;--y:78;--s:52px"></i>
+<i class="orb" style="--x:76;--y:79;--s:58px;--c:var(--candle)"></i>
+<i class="orb" style="--x:30;--y:90;--s:46px;--c:var(--ember)"></i>
+<i class="orb" style="--x:66;--y:91;--s:52px;--c:var(--snow)"></i>
+<i class="apex" style="--x:50;--y:5"></i>
+  </div>
+  <div class="info">
+    <div style="display:flex;align-items:flex-start"><div><p class="count">답 14개가 걸려 있어요</p><p>아직은 아무도 읽을 수 없어요.</p></div><span class="legend"><i></i>내 빛</span></div>
+    <div class="who"><span class="lbl">함께 건 사람</span><span class="names">겨울잠 · 귤껍질 · 눈오리 · 모과차 · 솔방울 · <span class="me">털실(나)</span> · 호빵</span></div>
+    <a class="ghost more" href="#">질문 한 장 더 뽑기<span aria-hidden="true">→</span></a>
+  </div>
+  <nav class="nav" aria-label="이동"><a class="on" href="#" aria-current="page">트리</a><a href="#">내 답</a><a href="#">초대</a></nav>
+</div>
+</section>
+
+<!-- ================= 4 공개일 — 한 통 열기 ================= -->
+<section class="shot" aria-label="4 공개일 한 통 열기">
+<h2>4 · <span class="rv"></span> — 한 통 열기</h2>
+<div class="phone s4">
+  <div class="bar layer"><span class="brand"></span><a class="link dim" href="#">트리 전체 보기</a></div>
+  <div class="day layer"><span class="num">12.25</span><p class="rvlabel">오늘은 <span class="rv"></span><br><span>빛을 하나씩 열어요</span></p></div>
+  <div class="tree t4" role="img" aria-label="트리의 빛 가운데 지금 연 하나가 또렷하고 크다. 이미 연 빛 몇 개도 또렷하고, 나머지는 아직 번져 있다.">
+<div class="haze" aria-hidden="true"></div>
+<i class="orb clear" style="--x:50;--y:12;--s:24px;--c:var(--snow)"></i>
+<i class="orb" style="--x:40;--y:26;--s:40px;--c:var(--candle)"></i>
+<i class="orb" style="--x:61;--y:28;--s:34px;--c:var(--fir-glow)"></i>
+<i class="orb clear" style="--x:32;--y:44;--s:26px;--c:var(--fir-glow)"></i>
+<i class="orb clear hot" style="--x:52;--y:47;--s:44px;--c:var(--candle)"></i>
+<i class="ring" style="--x:52;--y:47;--s:44px"></i>
+<i class="orb" style="--x:73;--y:46;--s:34px;--c:var(--snow)"></i>
+<i class="orb" style="--x:25;--y:64;--s:44px;--c:var(--candle)"></i>
+<i class="orb" style="--x:43;--y:70;--s:34px;--c:var(--snow)"></i>
+<i class="orb clear" style="--x:74;--y:68;--s:26px;--c:var(--ember)"></i>
+<i class="orb" style="--x:18;--y:86;--s:36px;--c:var(--snow)"></i>
+<i class="orb" style="--x:37;--y:88;--s:48px;--c:var(--fir-glow)"></i>
+<i class="orb" style="--x:58;--y:86;--s:38px;--c:var(--candle)"></i>
+<i class="orb" style="--x:80;--y:87;--s:44px;--c:var(--candle)"></i>
+<i class="apex" style="--x:50;--y:3"></i>
+  </div>
+  <article class="letter">
+    <p class="qq">올해 나를 신나게 한 작은 물건이나 장소는?</p>
+    <p class="ans">동네 도서관 3층 창가 자리. 눈 오는 날엔 거기서만 책이 읽혀요.</p>
+    <p class="by">— 눈오리</p>
+    <div class="step"><a class="link dim" href="#">← 이전 빛</a><a class="link" href="#">다음 빛 →</a></div>
+  </article>
+  <section class="today" aria-label="오늘의 질문">
+    <p class="lbl">오늘의 질문</p>
+    <h3>지금 이 답들을 읽는 기분은?</h3>
+    <p class="help">더 듣고 싶은 답도 함께 적어도 좋아요.</p>
+    <div class="field">여기에 적어요</div>
+    <a class="cta" href="#">트리에 걸기<span class="ar" aria-hidden="true">→</span></a>
+  </section>
+</div>
+</section>
+
+<!-- ================= 5 내 회고 한 장 ================= -->
+<section class="shot" aria-label="5 내 회고 한 장">
+<h2>5 · 내 회고 한 장 (공유 이미지)</h2>
+<div class="phone s5">
+  <div class="top layer"><a class="back" href="#"><span aria-hidden="true">←</span> 트리</a><span class="lbl">내 답만 담겨요</span></div>
+  <figure class="poster" aria-label="공유 이미지: 털실의 2026 크리스마스. 내 답 6개.">
+    <div class="ph"><p class="lbl">크리스마스 시즌 2026</p><h1 class="display">털실의<br>2026</h1></div>
+    <div class="tree t5" aria-hidden="true">
+<div class="haze" aria-hidden="true"></div>
+<i class="orb clear" style="--x:50;--y:10;--s:22px;--c:var(--candle)"></i>
+<i class="orb clear" style="--x:36;--y:38;--s:24px;--c:var(--candle)"></i>
+<i class="orb clear" style="--x:64;--y:38;--s:22px;--c:var(--candle)"></i>
+<i class="orb clear" style="--x:24;--y:70;--s:24px;--c:var(--candle)"></i>
+<i class="orb clear" style="--x:50;--y:70;--s:24px;--c:var(--snow)"></i>
+<i class="orb clear" style="--x:76;--y:70;--s:22px;--c:var(--fir-glow)"></i>
+    </div>
+    <ol>
+      <li style="--c:var(--candle)"><i></i><div><div class="qq">올해 나를 신나게 한 작은 물건이나 장소는?</div><div class="a">합정 레코드 가게의 청음 헤드폰</div></div></li>
+      <li style="--c:var(--candle)"><i></i><div><div class="qq">올해의 나에게 이름을 붙인다면?</div><div class="a">느긋한 탐험가</div></div></li>
+      <li style="--c:var(--candle)"><i></i><div><div class="qq">올해 나에게 주는 상은?</div><div class="a">귤 까기 장인상</div></div></li>
+      <li style="--c:var(--candle)"><i></i><div><div class="qq">작년의 나라면 안 했을 일, 올해 해 본 것은?</div><div class="a">혼자 제주 올레 7코스 걷기</div></div></li>
+      <li style="--c:var(--snow)"><i></i><div><div class="qq">요즘 하루 중 기다려지는 작은 낙은?</div><div class="a">퇴근길 붕어빵 두 개</div></div></li>
+      <li style="--c:var(--fir-glow)"><i></i><div><div class="qq">내년 크리스마스, 어디서 무엇을 먹고 있을까?</div><div class="a">삿포로 골목의 수프카레</div></div></li>
+    </ol>
+    <figcaption class="pf"><span class="brand"></span><span>12.25 <span class="rv"></span></span></figcaption>
+  </figure>
+  <div class="acts"><a class="cta" href="#" style="flex:1">이미지 저장</a><a class="ghost" href="#" style="flex:1">공유하기</a></div>
+  <div class="keep"><a class="link dim" href="#">내 회고 보관하기</a></div>
+</div>
+</section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,2 @@
+# 디자인 시안은 생성물처럼 접어서 보여 준다(PR 리뷰에서 코드를 가리지 않게).
+design/**/*.html linguist-generated=true

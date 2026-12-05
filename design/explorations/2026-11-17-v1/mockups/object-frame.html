@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>오브제 틀: 트리 — 초안</title>
+<!-- 상태: 초안 (대표 선택 대기). 규칙: docs/design/object-frame.md. 외부 자원 없음. 답 데이터는 개수·질문 위치만 있고 본문은 없다. -->
+<style>
+:root{--paper:#F7F0E4;--paperDeep:#EDE3D1;--ink:#2A2320;--inkSoft:#5C5049;--sans:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;--serif:"Gowun Batang","Noto Serif KR",serif}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);padding:20px 16px 40px}
+h1{font:700 24px/1.3 var(--serif);margin:0 0 6px}h2{font:700 19px/1.4 var(--serif);margin:28px 0 6px}
+p{font-size:15px;line-height:1.6;margin:0 0 8px}.cap{font-size:13px;color:var(--inkSoft);line-height:1.5}
+.row{display:flex;flex-wrap:wrap;gap:16px}
+.cell{flex:1 1 170px;max-width:360px;background:var(--paperDeep);border-radius:10px;padding:10px}
+.cell.big{flex-basis:300px}
+.tree{width:100%;height:auto;display:block}
+code{font-size:12px;background:#fff8;padding:1px 4px;border-radius:3px}
+dl{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:12.5px;margin:6px 0 0;color:var(--ink)}dt{color:var(--inkSoft)}dd{margin:0}
+</style>
+</head>
+<body>
+<h1>오브제 틀: 트리</h1>
+<p class="cap">같은 틀(실루엣·장식 자리 규칙·띠)에 시즌 값(색 팔레트·무늬·제목·공개일)만 바꿔 넣는다. 그림은 매번 새로 그리지 않는다.</p>
+
+<h2>1. 레이어</h2>
+<p class="cap">아래에서 위로 쌓는다: 실루엣 → 무늬 채움 → 줄 장식 → 꼭대기 → 답 카드 → 제목·공개일 띠.</p>
+<div class="row" id="layers"></div>
+
+<h2>2. 같은 틀, 시즌 값 세 벌</h2>
+<div class="row" id="seasons"></div>
+
+<h2>3. 답이 늘어날 때 (같은 시즌)</h2>
+<p class="cap">정해진 칸 수를 보여 주지 않는다. 빈 고리·점선 자리가 없다. 답이 단계 수용량을 넘으면 장식이 조금 작아지며 다시 앉는다.</p>
+<div class="row" id="growth"></div>
+
+<h2>4. 답 카드 모양 = 질문 구간</h2>
+<p class="cap">봉투 = 지난날, 방울 = 오늘, 쪽지 = 다가올 날. 색은 질문마다 다르다. 쓴 사람·개수와 상관없다. 위: 공개 전(봉인) / 아래: 공개 후(열림).</p>
+<div class="row" id="shapes"></div>
+
+<script>
+/* 오브제 틀: 트리. docs/design/object-frame.md 규칙을 그대로 따른다. */
+const BRAND = { name: "Retrospect(가칭)", revealName: "도착하는 날" }; // 이름 자리: 여기 한 곳만 바꾼다.
+const PALETTES = {
+  xmas:        { label: "크리스마스 숲", body: "#24513A", bodyText: "#F7F0E4", accent: "#9E2F2A", shine: "#E8C36A", ribbon: "#9E2F2A", ribbonText: "#F7F0E4" },
+  winterNight: { label: "겨울밤",       body: "#24304F", bodyText: "#F7F0E4", accent: "#E2B04A", shine: "#E2B04A", ribbon: "#E2B04A", ribbonText: "#24304F" },
+  plum:        { label: "자두꽃",       body: "#6B3B57", bodyText: "#F7F0E4", accent: "#F2C9C4", shine: "#F2C9C4", ribbon: "#F2C9C4", ribbonText: "#6B3B57" }
+};
+const INK = "#2A2320", PAPER = "#F7F0E4", PAPER_DEEP = "#EDE3D1";
+const SILHOUETTE = [[150,28],[204,118],[184,118],[238,204],[214,204],[268,292],[32,292],[86,204],[62,204],[116,118],[96,118]];
+
+function rng(seed) { let a = 0; for (const c of String(seed)) a = (a * 31 + c.charCodeAt(0)) >>> 0;
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function inside(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+  const [xi, yi] = poly[i], [xj, yj] = poly[j];
+  if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
+function fits(x, y, m) { return [[0,0],[m,0],[-m,0],[0,m],[0,-m*0.4]].every(([dx,dy]) => inside(x+dx, y+dy, SILHOUETTE)); }
+
+/* 밀도 단계: 단계 안에서는 자리가 바뀌지 않는다. 답이 단계 수용량을 넘을 때만 다음 단계로 한 번 다시 앉는다. */
+const LEVELS = [ { d: 40, size: 28 }, { d: 31, size: 22 }, { d: 24, size: 17 }, { d: 19, size: 13 } ];
+function candidates(seed, level) {
+  const r = rng(seed + ":" + level), { d, size } = LEVELS[level], pts = [];
+  for (let k = 0; k < 20000; k++) { const x = 34 + r() * 232, y = 44 + r() * 244;
+    if (!fits(x, y, size * 0.7)) continue;
+    if (pts.every(p => (p[0]-x)**2 + (p[1]-y)**2 >= d*d)) pts.push([x, y]); }
+  /* 가장 먼 점 순서: 답이 적어도 트리 전체에 고르게 퍼진다. */
+  const order = [pts.splice(Math.floor(r() * pts.length), 1)[0]];
+  while (pts.length) { let bi = 0, bd = -1;
+    pts.forEach((p, i) => { const m = Math.min(...order.map(o => (o[0]-p[0])**2 + (o[1]-p[1])**2)); if (m > bd) { bd = m; bi = i; } });
+    order.push(pts.splice(bi, 1)[0]); }
+  return order; }
+function placements(seed, n) {
+  for (let level = 0; level < LEVELS.length; level++) { const c = candidates(seed, level);
+    if (c.length >= n || level === LEVELS.length - 1) return { pts: c.slice(0, n), size: LEVELS[level].size, level }; } }
+
+function patternDef(id, kind, color) {
+  const o = 'opacity="0.38"';
+  if (kind === "stripes") return `<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="5" height="14" fill="${color}" ${o}/></pattern>`;
+  if (kind === "dots") return `<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="${color}" ${o}/><circle cx="11" cy="11" r="1.4" fill="${color}" ${o}/></pattern>`;
+  if (kind === "snow") return `<pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><g stroke="${color}" stroke-width="1.3" ${o} stroke-linecap="round"><path d="M13 7v12M7.8 10l10.4 6M7.8 16l10.4-6"/></g></pattern>`;
+  return `<pattern id="${id}" width="20" height="12" patternUnits="userSpaceOnUse"><polyline points="0,9 5,3 10,9 15,3 20,9" fill="none" stroke="${color}" stroke-width="1.6" ${o}/></pattern>`; }
+
+/* 답 카드 모양은 질문 구간으로만 정한다: past=봉투, today=방울, future=쪽지. 쓴 사람과 상관없다. */
+function ornament(kind, s, opened, pal, mine, q) {
+  /* 색은 질문(position)으로 정한다. 같은 질문의 답은 같은 색, 다른 질문은 다른 색 → 다양한 질문에 답할수록 트리가 다채롭다. */
+  const fills = [PAPER, pal.shine, pal.accent, "#FFFBF3", pal.shine, pal.accent], f = fills[(q - 1) % fills.length];
+  const string = `<line x1="0" y1="${-s*0.62}" x2="0" y2="${-s*0.95}" stroke="${pal.shine}" stroke-width="1.2"/>`;
+  let g = "";
+  if (kind === "past") { const w = s*1.15, h = s*0.78;
+    g = `<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="2" fill="${f}" stroke="${INK}" stroke-width="1"/>` +
+      (opened ? `<path d="M${-w/2} ${-h/2} L0 ${-h*1.05} L${w/2} ${-h/2}" fill="${PAPER_DEEP}" stroke="${INK}" stroke-width="1"/><path d="M${-w/2} ${-h/2} L0 ${h*0.05} L${w/2} ${-h/2}" fill="none" stroke="${INK}" stroke-width="0.8" opacity=".5"/>`
+              : `<path d="M${-w/2} ${-h/2} L0 ${h*0.12} L${w/2} ${-h/2}" fill="none" stroke="${INK}" stroke-width="1"/><circle cx="0" cy="${h*0.08}" r="${s*0.13}" fill="${f === pal.accent ? INK : pal.accent}" stroke="${INK}" stroke-width="0.6"/>`); }
+  else if (kind === "today") { const r = s*0.5;
+    g = `<rect x="${-s*0.14}" y="${-r-4}" width="${s*0.28}" height="5" fill="${pal.shine}"/><circle r="${r}" fill="${f}" stroke="${INK}" stroke-width="1"/>` +
+      (opened ? `<circle r="${r*0.55}" fill="none" stroke="${INK}" stroke-width="0.8" stroke-dasharray="2 2"/>` : `<path d="M${-r} 0 Q0 ${r*0.5} ${r} 0" fill="none" stroke="${INK}" stroke-width="1"/><circle cx="${-r*0.35}" cy="${-r*0.35}" r="${r*0.16}" fill="#fff" opacity=".7"/>`); }
+  else { const w = s*0.8, h = s*1.05;
+    g = `<path d="M${-w/2} ${-h/2+4} L${-w/2+4} ${-h/2} L${w/2-4} ${-h/2} L${w/2} ${-h/2+4} L${w/2} ${h/2} L${-w/2} ${h/2} Z" fill="${f}" stroke="${INK}" stroke-width="1"/><circle cx="0" cy="${-h/2+6}" r="2" fill="${INK}"/>` +
+      (opened ? `<path d="M${-w/2+5} ${h*0.05} H${w/2-5}" stroke="${INK}" stroke-width="0.8" opacity=".5"/>` : `<path d="M${-w/2} ${h*0.1} L${w/2} ${h*0.1}" stroke="${INK}" stroke-width="1" stroke-dasharray="3 2"/>`); }
+  const ring = mine ? `<circle r="${s*0.85}" fill="none" stroke="${pal.shine}" stroke-width="1.6" stroke-dasharray="3 3"/>` : "";
+  return `<g>${string}${ring}${g}</g>`; }
+
+/* opts: { seed, palette, pattern, title, reveal, answers:[{section, nick, mine}], opened, sway, label } */
+function treeSVG(o) {
+  const pal = PALETTES[o.palette], id = "p" + Math.floor(rng(o.seed + o.palette)() * 1e9);
+  const pts = SILHOUETTE.map(p => p.join(",")).join(" ");
+  const { pts: spots, size } = placements(o.seed, o.answers.length);
+  const orns = o.answers.map((a, i) => { const [x, y] = spots[i] || [150, 200];
+    const label = o.opened ? `${a.nick}님의 답` : (a.mine ? "내가 건 답" : `${a.nick}님이 건 답, 12월 25일에 열려요`);
+    const delay = (i * 0.37) % 4;
+    return `<g class="orn${o.sway ? " sway" : ""}" style="animation-delay:-${delay}s" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" role="button" tabindex="0" aria-label="${label}">` +
+      `<rect x="-22" y="-26" width="44" height="44" fill="transparent"/>${ornament(a.section, size, o.opened, pal, a.mine, a.q || (i % 6) + 1)}</g>`; }).join("");
+  const label = o.label || `${pal.label} 트리. 답 ${o.answers.length}개가 걸려 있어요.`;
+  return `<svg viewBox="0 0 300 372" class="tree" role="img" aria-label="${label}">
+  <defs>${patternDef(id, o.pattern, pal.accent)}<clipPath id="c${id}"><polygon points="${pts}"/></clipPath></defs>
+  <g data-layer="silhouette"><polygon points="${pts}" fill="${pal.body}"/><rect x="136" y="292" width="28" height="22" fill="#5C4033"/></g>
+  <g data-layer="pattern" clip-path="url(#c${id})"><rect width="300" height="300" fill="url(#${id})"/></g>
+  <g data-layer="garland" clip-path="url(#c${id})" fill="none" stroke="${pal.shine}" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round">
+    <path d="M96 104 Q150 132 204 104"/><path d="M70 190 Q150 226 230 190"/><path d="M44 278 Q150 314 256 278"/></g>
+  <g data-layer="topper" transform="translate(150 26)"><path class="${o.glow ? "glow" : ""}" d="M0 -14 L4 -4 L14 -4 L6 3 L9 13 L0 7 L-9 13 L-6 3 L-14 -4 L-4 -4 Z" fill="${pal.shine}" stroke="${INK}" stroke-width="0.8"/></g>
+  <g data-layer="ornaments">${orns}</g>
+  <g data-layer="band" transform="translate(150 336)">
+    <rect x="-112" y="-20" width="224" height="40" rx="4" fill="${pal.ribbon}"/>
+    <path d="M-112 -20 l-12 20 l12 20 M112 -20 l12 20 l-12 20" fill="${pal.ribbon}"/>
+    <text y="-2" text-anchor="middle" font-size="13" font-weight="700" fill="${pal.ribbonText}" font-family="Gowun Batang, Noto Serif KR, serif">${o.title}</text>
+    <text y="13" text-anchor="middle" font-size="10.5" fill="${pal.ribbonText}" font-family="Pretendard, system-ui, sans-serif">${o.reveal}</text></g>
+</svg>`; }
+function fillBrand(root = document) { root.querySelectorAll("[data-brand]").forEach(el => el.textContent = BRAND[el.dataset.brand]); }
+
+const SECTION_OF = q => q <= 4 ? "past" : (q === 5 ? "today" : "future");
+function answers(n, seed) { const r = rng(seed), out = [];
+  for (let i = 0; i < n; i++) { const q = 1 + Math.floor(r() * 6); out.push({ q, section: SECTION_OF(q), nick: "참여자", mine: false }); }
+  return out; }
+function cell(html, title, dl, big) { return `<div class="cell${big ? " big" : ""}">${html}<p class="cap" style="margin:6px 0 0;font-weight:600;color:#2A2320">${title}</p>${dl ? `<dl>${dl}</dl>` : ""}</div>`; }
+function only(svg, keep) { const d = document.createElement("div"); d.innerHTML = svg;
+  d.querySelectorAll("[data-layer]").forEach(g => { if (!keep.includes(g.dataset.layer)) g.remove(); }); return d.innerHTML; }
+
+const base = { seed: "layer", palette: "xmas", pattern: "snow", title: "크리스마스 회고", reveal: "12월 25일에 열려요", answers: answers(9, "L") };
+const steps = [["silhouette"], ["silhouette","pattern"], ["silhouette","pattern","garland","topper"], ["silhouette","pattern","garland","topper","ornaments"], ["silhouette","pattern","garland","topper","ornaments","band"]];
+const names = ["① 실루엣", "② + 무늬 채움", "③ + 줄 장식·꼭대기 (고정)", "④ + 답 카드", "⑤ + 제목·공개일 띠"];
+document.getElementById("layers").innerHTML = steps.map((k, i) => cell(only(treeSVG(base), k), names[i])).join("");
+
+const sets = [
+  { seed: "s1", palette: "xmas", pattern: "snow", title: "크리스마스 회고", reveal: "12월 25일에 열려요", answers: answers(6, "a"), d: "공개 전 · 답 6" },
+  { seed: "s2", palette: "winterNight", pattern: "dots", title: "동지 밤의 회고", reveal: "12월 21일에 열려요", answers: answers(16, "b"), d: "공개 전 · 답 16" },
+  { seed: "s3", palette: "plum", pattern: "zigzag", title: "우리 팀 한 해", reveal: "12월 30일에 열었어요", answers: answers(28, "c"), opened: true, d: "공개 후 · 답 28" } ];
+document.getElementById("seasons").innerHTML = sets.map(s => cell(treeSVG(s), `${PALETTES[s.palette].label} · 무늬 ${s.pattern}`,
+  `<dt>palette</dt><dd><code>season.${s.palette}</code></dd><dt>pattern</dt><dd><code>${s.pattern}</code></dd><dt>title</dt><dd>${s.title}</dd><dt>상태</dt><dd>${s.d}</dd>`, true)).join("");
+
+document.getElementById("growth").innerHTML = [1, 8, 20, 45].map(n => { const p = placements("grow", n);
+  return cell(treeSVG({ seed: "grow", palette: "xmas", pattern: "stripes", title: "크리스마스 회고", reveal: "12월 25일에 열려요", answers: answers(n, "g" + n) }),
+    `답 ${n}개`, `<dt>밀도 단계</dt><dd>${p.level}</dd><dt>장식 크기</dt><dd>${p.size}</dd>`); }).join("");
+
+const pal = PALETTES.xmas;
+document.getElementById("shapes").innerHTML = [false, true].map(opened => [1, 2, 3, 4, 5, 6].map(q =>
+  `<svg viewBox="-30 -36 60 66" width="56" height="62" role="img" aria-label="${q}번 질문, ${opened ? "공개 후" : "공개 전"}"><rect x="-30" y="-36" width="60" height="66" fill="${pal.body}" rx="6"/>${ornament(SECTION_OF(q), 30, opened, pal, false, q)}</svg>`).join("")).map(r => `<div style="display:flex;gap:6px;flex-wrap:wrap">${r}</div>`).join("");
+fillBrand();
+</script>
+</body>
+</html>

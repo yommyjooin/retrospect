@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방향 K — 기기 (시안)</title>
+<style>
+/* ===== 이름 자리: 여기 두 줄만 바꾸면 화면 전체가 바뀐다 ===== */
+:root{
+  --brand-name: "Retrospect(가칭)";
+  --reveal-name: "도착하는 날";
+}
+/* ===== 토큰 =====
+   간격: 4의 배수만 쓴다 (4 8 12 16 20 24 32)
+   글씨: 13 라벨 / 15 본문 / 17 강조 / 22 질문 / 28 제목 — 다섯 단계
+   격자: 좌우 20, 4단, 단 사이 8 → 키 한 칸 81.5px (정사각)        */
+:root{
+  --body:#DADBD7;        /* 알루미늄 바탕 */
+  --key:#F2F2EF;         /* 밝은 키 */
+  --key-lip:#A9AAA5;     /* 키 아래 턱 (경계) */
+  --key-dk:#1A1A1A;      /* 어두운 키 */
+  --ink:#121212;         /* 바탕 13.5:1, 밝은 키 16.7:1 */
+  --ink-2:#4A4A46;       /* 바탕 6.4:1, 밝은 키 7.9:1 */
+  --scr:#0C0C0C;         /* 표시창 */
+  --scr-ink:#F2F2F2;     /* 표시창 17.5:1 */
+  --scr-dim:#9C9C9A;     /* 표시창 7.1:1 */
+  --scr-dot:#6A6A68;     /* 표시창 위 트리 점(글씨 아님) */
+  --paper:#FAFAF8;       /* 쓰는 칸 */
+  --sig:#F2301B;         /* 신호색 하나: 표시창 위 4.9:1, 위 글씨 #121212 4.7:1 */
+  --f-sans:"Gothic A1","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  --f-mono:"Space Mono","Gothic A1","Apple SD Gothic Neo",ui-monospace,monospace;
+  --gx:20px; --gap:8px; --touch:44px;
+  --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s5:20px; --s6:24px; --s8:32px;
+}
+/* 2안 신호색: 주황 (표시창 위 6.3:1) */
+:root[data-sig="orange"]{--sig:#FF5A1F}
+
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:#ECECEA;color:var(--ink);font-family:var(--f-sans);word-break:keep-all;overflow-wrap:break-word;
+  padding:28px 16px 56px;-webkit-font-smoothing:antialiased}
+.brand::after{content:var(--brand-name)}
+.rv::after{content:var(--reveal-name)}
+.mono{font-family:var(--f-mono);letter-spacing:0}
+
+/* 문서 머리 (휴대폰 밖) */
+.doc-head{max-width:2080px;margin:0 auto 28px;display:grid;grid-template-columns:1fr auto;gap:8px 32px;align-items:end;padding-bottom:16px;border-bottom:2px solid var(--ink)}
+.doc-head h1{font-size:28px;font-weight:700;letter-spacing:-0.02em;margin:0}
+.doc-head h1 small{display:block;font:400 13px var(--f-mono);color:var(--ink-2);margin-bottom:6px}
+.doc-head p{margin:0;font-size:14px;line-height:1.6;max-width:760px;color:#333}
+.switch{display:flex;align-items:center;gap:4px}
+.switch span{font:400 13px var(--f-mono);color:var(--ink-2);margin-right:6px}
+.switch button{min-height:var(--touch);min-width:var(--touch);padding:0 14px;border:0;background:var(--key);box-shadow:inset 0 -2px 0 var(--key-lip);
+  font:700 14px var(--f-sans);color:var(--ink);cursor:pointer;border-radius:6px}
+.switch button[aria-pressed="true"]{background:var(--key-dk);color:var(--scr-ink);box-shadow:none}
+.board{display:flex;flex-wrap:wrap;gap:36px;justify-content:center}
+.shot{display:flex;flex-direction:column;gap:10px}
+.shot>h2{font-size:14px;font-weight:700;margin:0;display:flex;gap:10px}
+.shot>h2 span{font:400 13px var(--f-mono);color:var(--ink-2)}
+
+/* ===== 휴대폰 ===== */
+.phone{width:390px;height:844px;overflow:hidden;position:relative;background:var(--body);border-radius:44px;
+  display:flex;flex-direction:column;font-size:15px;line-height:1.5}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:6px 28px 0 32px;font:700 14px var(--f-mono)}
+.status i{display:inline-block;background:var(--ink);margin-left:3px}
+.status .sq{width:4px;height:8px}.status .sq:nth-child(2){height:10px}.status .sq:nth-child(3){height:12px}
+.status .bt{width:22px;height:11px;border-radius:2px;margin-left:8px}
+
+/* 머리줄: 왼쪽 이름, 오른쪽 기술 라벨 */
+.head{height:52px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 var(--gx)}
+.head .t{font-size:15px;font-weight:700;letter-spacing:-0.01em}
+.lab{font:400 13px/1.3 var(--f-mono);color:var(--ink-2);letter-spacing:0}
+.lab b{font-weight:700;color:var(--ink)}
+.led{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--sig);vertical-align:1px;margin-right:6px}
+.blink{animation:blink 1.4s steps(1) infinite}
+@keyframes blink{50%{opacity:.15}}
+@media (prefers-reduced-motion:reduce){.blink{animation:none}}
+.back{display:inline-flex;align-items:center;gap:8px;min-height:var(--touch);min-width:var(--touch);font:700 15px var(--f-sans);color:var(--ink);text-decoration:none}
+.back .mono{font-weight:400}
+
+/* 표시창 */
+.scr{margin:0 var(--gx);background:var(--scr);color:var(--scr-ink);border-radius:12px;position:relative;flex:none}
+.scr .lab{color:var(--scr-dim)}
+.scr .lab b{color:var(--scr-ink)}
+.scr-row{display:flex;justify-content:space-between;align-items:center;padding:var(--s4) var(--s4) 0}
+
+/* 점 글씨 */
+.dots{display:block}
+.dots svg,.tree svg{display:block;overflow:visible}
+.lab .ko{font-family:var(--f-sans)}
+
+/* 키 격자: 4단 정사각 */
+.keys{display:grid;grid-template-columns:repeat(4,1fr);gap:var(--gap);padding:0 var(--gx)}
+.key{position:relative;aspect-ratio:1/1;min-height:var(--touch);border:0;border-radius:8px;background:var(--key);color:var(--ink);
+  box-shadow:inset 0 -3px 0 var(--key-lip);padding:var(--s2) var(--s2) var(--s3);display:flex;flex-direction:column;justify-content:space-between;
+  align-items:flex-start;text-align:left;font:700 15px/1.25 var(--f-sans);letter-spacing:-0.01em;cursor:pointer;text-decoration:none}
+.key .lab{color:var(--ink-2)}
+.key.w2{grid-column:span 2;aspect-ratio:auto}
+.key.w4{grid-column:1/-1;aspect-ratio:auto;height:64px;flex-direction:row;align-items:center;padding:0 var(--s4)}
+.key.dk{background:var(--key-dk);color:var(--scr-ink);box-shadow:inset 0 -3px 0 #000}
+.key.dk .lab{color:var(--scr-dim)}
+.key .on{position:absolute;top:10px;right:10px;width:8px;height:8px;border-radius:50%;background:var(--sig)}
+.key .rec{width:20px;height:20px;border-radius:50%;background:var(--sig);flex:none}
+.key .row{display:flex;align-items:center;gap:var(--s3);width:100%;justify-content:space-between}
+.key.big{font-size:17px}
+
+.foot{margin-top:auto;padding-bottom:28px}
+.note{font-size:13px;color:var(--ink-2);padding:var(--s3) var(--gx) 0;display:flex;justify-content:space-between;align-items:center}
+.note a{color:var(--ink);font-weight:700;min-height:var(--touch);display:inline-flex;align-items:center;text-underline-offset:3px}
+
+/* 글씨 단계 */
+.t13{font-size:13px}.t15{font-size:15px}.t17{font-size:17px;font-weight:700;letter-spacing:-0.01em}
+.t22{font-size:22px;font-weight:700;line-height:1.35;letter-spacing:-0.02em}
+.t28{font-size:28px;font-weight:700;line-height:1.28;letter-spacing:-0.03em}
+.dim{color:var(--ink-2)}
+
+/* 이름표 줄 */
+.names{display:flex;flex-wrap:wrap;gap:var(--s2) var(--s4);font-size:15px}
+.names .me::before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--sig);margin-right:6px;vertical-align:2px}
+
+/* ===== 화면 1 ===== */
+.s1 .scr{height:316px}
+.s1 .tree{position:absolute;right:20px;bottom:20px}
+.s1 .date{position:absolute;left:var(--s4);bottom:var(--s4)}
+.s1 .date .lab{display:block;margin-top:var(--s2)}
+.s1 .copy{padding:var(--s8) var(--gx) 0}
+.s1 .copy .t15{margin:0 0 var(--s2)}
+.s1 .copy .t28{margin:0}
+.s1 .meta{display:grid;grid-template-columns:96px 1fr;gap:var(--s2) 0;padding:var(--s5) var(--gx) 0;font-size:15px}
+.s1 .meta .lab{padding-top:2px}
+
+/* ===== 화면 2 ===== */
+.s2 .scr{padding-bottom:var(--s5)}
+.s2 .q{padding:var(--s5) var(--s4) 0;margin:0}
+.s2 .help{padding:var(--s2) var(--s4) 0;margin:0;color:var(--scr-dim);font-size:15px}
+.tape{margin:var(--s3) var(--gx) 0;background:var(--paper);border-radius:12px;padding:var(--s4);height:248px;position:relative;
+  box-shadow:inset 0 0 0 2px var(--ink)}
+.tape .lab{display:flex;justify-content:space-between}
+.tape .txt{font-size:22px;font-weight:700;letter-spacing:-0.02em;line-height:1.4;margin-top:var(--s3)}
+.caret{display:inline-block;width:2px;height:24px;background:var(--sig);vertical-align:-4px;margin-left:2px}
+.who{display:flex;align-items:center;justify-content:space-between;margin:var(--s3) var(--gx) 0;min-height:var(--touch)}
+.who .chip{display:inline-flex;align-items:center;gap:var(--s2);min-height:var(--touch);padding:0 var(--s4);border-radius:22px;background:var(--key);box-shadow:inset 0 -2px 0 var(--key-lip);
+  font:700 15px var(--f-sans);color:var(--ink);border:0}
+
+/* ===== 화면 3 ===== */
+.s3 .scr{height:476px}
+.s3 .tree{position:absolute;left:50%;transform:translateX(-50%);top:96px}
+.s3 .scr .bot{position:absolute;left:var(--s4);right:var(--s4);bottom:var(--s4);display:flex;justify-content:space-between;align-items:flex-end}
+.s3 .count{padding:var(--s5) var(--gx) 0;display:flex;justify-content:space-between;align-items:baseline}
+.s3 .names{padding:var(--s3) var(--gx) 0}
+.legend{display:flex;gap:var(--s4)}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:1px}
+
+/* ===== 화면 4 ===== */
+.s4 .scr{height:300px;padding:0}
+.s4 .from{padding:var(--s5) var(--s4) 0}
+.s4 .ans{padding:var(--s3) var(--s4) 0;margin:0;font-size:28px;font-weight:700;line-height:1.28;letter-spacing:-0.03em}
+.s4 .scr .bot{position:absolute;left:var(--s4);right:var(--s4);bottom:var(--s4);display:flex;justify-content:space-between;align-items:flex-end}
+.s4 .transport{margin-top:var(--s3)}
+.s4 .transport .key{aspect-ratio:auto;height:64px;flex-direction:row;align-items:center;justify-content:space-between;padding:0 var(--s4)}
+.s4 .q7{padding:var(--s6) var(--gx) 0}
+.s4 .q7 .t22{margin:0}
+.s4 .q7 .t15{margin:var(--s1) 0 0}
+.s4 .tape{height:88px;margin-top:var(--s3)}
+.s4 .tape .ph{font-size:17px;color:#5E5E5A}
+
+/* ===== 화면 5 ===== */
+.card{margin:0 var(--gx);background:#ECEDEA;border-radius:16px;padding:var(--s5);height:612px;position:relative;box-shadow:inset 0 0 0 1px #B9BAB5}
+.card .top{display:flex;justify-content:space-between}
+.card .hero{display:flex;justify-content:space-between;align-items:flex-end;margin-top:var(--s6)}
+.card .hero .lab{display:block;margin-top:var(--s2)}
+.list{margin:var(--s6) 0 0;padding:0;list-style:none}
+.list li{display:grid;grid-template-columns:44px 1fr;padding:var(--s2) 0;border-top:2px solid var(--ink)}
+.list li .q{font-size:13px;color:var(--ink-2);line-height:1.4}
+.list li .a{font-size:17px;font-weight:700;letter-spacing:-0.01em;line-height:1.35}
+.card .sign{position:absolute;left:var(--s5);right:var(--s5);bottom:var(--s5);display:flex;justify-content:space-between}
+.s5 .keys{margin-top:var(--s3)}
+.s5 .keys .key{aspect-ratio:auto;height:64px;flex-direction:row;align-items:center;justify-content:space-between;padding:0 var(--s4)}
+</style>
+</head>
+<body>
+
+<header class="doc-head">
+  <div>
+    <h1><small>direction k / device</small>방향 K — 기기</h1>
+    <p>화면 하나가 작은 기기 하나다. 알루미늄 회색 몸체, 검정 표시창, 정사각 키. 질문에 답 쓰기는 <b>rec</b>, 트리는 표시창에 점으로 찍히고, 공개일은 <b>play</b>. 신호색은 하나만 쓰고 녹음 점·내 답·켜진 키에만 둔다. 레벨 미터, 진행 막대, 남은 시간은 없다.</p>
+  </div>
+  <div class="switch" role="group" aria-label="신호색 바꾸기">
+    <span>signal</span>
+    <button type="button" data-set="red" aria-pressed="true">빨강</button>
+    <button type="button" data-set="orange" aria-pressed="false">주황</button>
+  </div>
+</header>
+
+<main class="board">
+
+<!-- ================= 1. 초대 랜딩 ================= -->
+<section class="shot">
+  <h2><span>01</span>초대 랜딩</h2>
+  <div class="phone s1">
+    <div class="status"><span>9:41</span><span><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="bt"></i></span></div>
+    <div class="head">
+      <span class="t brand"></span>
+      <span class="lab">ch.<b>christmas</b></span>
+    </div>
+
+    <div class="scr" aria-label="공개 전 트리. 답 12개가 걸려 있다.">
+      <div class="scr-row"><span class="lab">tree.01</span><span class="lab"><span class="led"></span>standby</span></div>
+      <div class="tree" data-tree="12" data-p="9" data-mine="-1"></div>
+      <div class="date">
+        <div data-dots="12.25" data-p="6" data-color="var(--scr-ink)" aria-label="12월 25일"></div>
+        <span class="lab">play <b>00:00</b></span>
+      </div>
+    </div>
+
+    <div class="copy">
+      <p class="t15">털실님이 초대한 트리</p>
+      <h1 class="t28">질문에 답을 적어 걸면,<br>12월 25일에 함께 열려요.</h1>
+    </div>
+    <div class="meta">
+      <span class="lab">hung</span><span>답 12개가 걸려 있어요</span>
+      <span class="lab">with</span><span>고구마 · 눈오리 · 밤톨 · 털실 · 호떡</span>
+    </div>
+
+    <div class="foot">
+      <div class="keys">
+        <a class="key" href="#s3"><span class="lab">tree</span>트리<br>보기</a>
+        <a class="key" href="#login"><span class="lab">log in</span>로그인</a>
+        <a class="key w2 dk big" href="#s2"><span class="row"><span class="lab">rec</span><span class="rec"></span></span>질문 한 장<br>뽑기</a>
+      </div>
+      <p class="note"><span>가입 없이 바로 써요.</span><span class="mono">7 questions</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 2. 답 쓰기 ================= -->
+<section class="shot">
+  <h2><span>02</span>답 쓰기 (rec)</h2>
+  <div class="phone s2">
+    <div class="status"><span>9:41</span><span><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="bt"></i></span></div>
+    <div class="head">
+      <a class="back" href="#s3"><span class="mono">&lt;</span>트리</a>
+      <span class="lab"><span class="led blink"></span><b>rec</b></span>
+    </div>
+
+    <div class="scr">
+      <div class="scr-row">
+        <span class="lab">q.<b>03</b> · <span class="ko">지난날</span></span>
+        <div data-dots="REC" data-p="4" data-color="var(--sig)" aria-label="녹음 중"></div>
+      </div>
+      <h1 class="q t22">올해 나에게 주는 상은?</h1>
+      <p class="help">낮잠 장인상은 어때요?</p>
+    </div>
+
+    <div class="tape" role="textbox" aria-multiline="true" aria-label="답">
+      <div class="lab"><span>answer</span><span>tape a</span></div>
+      <div class="txt">귤 까기 장인상.<br>껍질을 한 번에 벗긴 날이 많았다<span class="caret blink"></span></div>
+    </div>
+
+    <div class="who">
+      <span class="lab">name</span>
+      <button class="chip" type="button" aria-label="닉네임 바꾸기, 지금 털실">털실 <span class="mono" style="font-weight:400">edit</span></button>
+    </div>
+
+    <div class="foot">
+      <div class="keys">
+        <button class="key" type="button"><span class="lab">shuffle</span>다른<br>질문</button>
+        <button class="key" type="button"><span class="lab">list</span>질문<br>목록</button>
+        <button class="key w2 dk big" type="button"><span class="row"><span class="lab">hang</span><span class="rec"></span></span>트리에<br>걸기</button>
+      </div>
+      <p class="note"><span>12월 25일 전에는 나만 볼 수 있어요.</span></p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 3. 트리 공개 전 ================= -->
+<section class="shot" id="s3">
+  <h2><span>03</span>트리 — 공개 전 (standby)</h2>
+  <div class="phone s3">
+    <div class="status"><span>9:41</span><span><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="bt"></i></span></div>
+    <div class="head">
+      <span class="t">털실님의 트리</span>
+      <span class="lab"><span class="led"></span>standby</span>
+    </div>
+
+    <div class="scr" aria-label="공개 전 트리. 점 하나가 답 하나. 내용은 12월 25일에 열린다.">
+      <div class="scr-row"><span class="lab">tree.01</span><span class="lab">ch.<b>christmas</b></span></div>
+      <div class="tree" data-tree="12" data-p="15" data-mine="5"></div>
+      <div class="bot">
+        <div data-dots="12.25" data-p="4" data-color="var(--scr-ink)" aria-label="12월 25일"></div>
+        <span class="lab">then <b>play</b></span>
+      </div>
+    </div>
+
+    <div class="count">
+      <span class="t17">답 12개가 걸려 있어요</span>
+      <span class="legend lab"><span><i style="background:var(--sig)"></i><span class="ko">내 답</span></span><span><i style="background:var(--ink)"></i><span class="ko">걸린 답</span></span></span>
+    </div>
+    <div class="names" aria-label="함께 건 사람, 가나다순">
+      <span>고구마</span><span>눈오리</span><span>도토리</span><span>밤톨</span><span>붕어빵</span><span class="me">털실</span><span>호떡</span>
+    </div>
+
+    <div class="foot">
+      <nav class="keys" aria-label="이동">
+        <a class="key" href="#s3" aria-current="page"><span class="on"></span><span class="lab">tree</span>트리</a>
+        <a class="key" href="#mine"><span class="lab">mine</span>내 답</a>
+        <a class="key" href="#invite"><span class="lab">invite</span>초대</a>
+        <a class="key dk" href="#s2"><span class="row"><span class="lab">rec</span><span class="rec"></span></span>질문<br>뽑기</a>
+      </nav>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 4. 공개일: 한 통 열기 ================= -->
+<section class="shot">
+  <h2><span>04</span>공개일 — 한 통 열기 (play)</h2>
+  <div class="phone s4">
+    <div class="status"><span>9:41</span><span><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="bt"></i></span></div>
+    <div class="head">
+      <span class="t rv"></span>
+      <span class="lab"><b>play</b></span>
+    </div>
+
+    <div class="scr">
+      <div class="scr-row">
+        <div data-dots="&gt; PLAY" data-p="4" data-color="var(--sig)" aria-label="재생"></div>
+        <span class="lab">from <b><span class="ko">눈오리</span></b></span>
+      </div>
+      <p class="from lab">q.<b>03</b> · <span class="ko">올해 나에게 주는 상은?</span></p>
+      <p class="ans">겨울 귤 소믈리에상.<br>박스마다 맛이 달랐다.</p>
+      <div class="bot">
+        <div data-dots="12.25" data-p="4" data-color="var(--scr-ink)" aria-label="12월 25일"></div>
+        <span class="lab">tree.01</span>
+      </div>
+    </div>
+
+    <div class="keys transport">
+      <button class="key w2" type="button"><span>이전 답</span><span class="lab">&lt;&lt; prev</span></button>
+      <button class="key w2" type="button"><span>다음 답</span><span class="lab">next &gt;&gt;</span></button>
+    </div>
+
+    <div class="q7">
+      <span class="lab">q.<b>07</b> · <span class="ko">오늘</span></span>
+      <h2 class="t22">지금 이 답들을 읽는 기분은?</h2>
+      <p class="t15 dim">더 듣고 싶은 답도 함께 적어도 좋아요.</p>
+    </div>
+    <div class="tape" role="textbox" aria-label="지금 이 답들을 읽는 기분은?">
+      <div class="ph">한 줄이어도 좋아요<span class="caret blink"></span></div>
+    </div>
+
+    <div class="foot">
+      <div class="keys">
+        <button class="key w4 dk" type="button"><span class="t17">트리에 걸기</span><span class="row" style="width:auto"><span class="lab">hang</span><span class="rec"></span></span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= 5. 내 회고 한 장 ================= -->
+<section class="shot">
+  <h2><span>05</span>내 회고 한 장 (공유 이미지)</h2>
+  <div class="phone s5">
+    <div class="status"><span>9:41</span><span><i class="sq"></i><i class="sq"></i><i class="sq"></i><i class="bt"></i></span></div>
+    <div class="head">
+      <a class="back" href="#s3"><span class="mono">&lt;</span>내 회고 한 장</a>
+      <span class="lab">1080 × 1920</span>
+    </div>
+
+    <figure class="card" style="margin-top:0;margin-bottom:0" aria-label="털실의 2026 크리스마스 회고 이미지">
+      <div class="top"><span class="lab brand"></span><span class="lab">tree.01</span></div>
+      <div class="hero">
+        <div>
+          <div data-dots="2026" data-p="8" data-color="var(--ink)" aria-label="2026"></div>
+          <span class="lab">christmas · <b><span class="ko">털실</span></b></span>
+        </div>
+        <div class="tree" data-tree="6" data-p="6" data-mine="all" data-light="1"></div>
+      </div>
+      <ol class="list">
+        <li><span class="lab">q.01</span><div><div class="q">올해 나를 신나게 한 작은 물건이나 장소는?</div><div class="a">동네 수영장 맨 끝 레인</div></div></li>
+        <li><span class="lab">q.02</span><div><div class="q">올해의 나에게 이름을 붙인다면?</div><div class="a">느긋한 탐험가</div></div></li>
+        <li><span class="lab">q.03</span><div><div class="q">올해 나에게 주는 상은?</div><div class="a">귤 까기 장인상</div></div></li>
+        <li><span class="lab">q.04</span><div><div class="q">작년의 나라면 안 했을 일, 올해 해 본 것은?</div><div class="a">혼자 기차 타고 강릉</div></div></li>
+        <li><span class="lab">q.05</span><div><div class="q">요즘 하루 중 기다려지는 작은 낙은?</div><div class="a">아침 첫 커피 내리기</div></div></li>
+        <li><span class="lab">q.06</span><div><div class="q">내년 크리스마스, 어디서 무엇을 먹고 있을까?</div><div class="a">리스본에서 에그타르트</div></div></li>
+      </ol>
+      <div class="sign"><span class="lab">12.25.2026</span><span class="lab"><span class="led"></span>rec by <span class="ko">털실</span></span></div>
+    </figure>
+
+    <div class="foot">
+      <div class="keys">
+        <button class="key w2 dk" type="button"><span>이미지 저장</span><span class="lab">save</span></button>
+        <button class="key w2" type="button"><span>공유하기</span><span class="lab">share</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<script>
+/* 점 글씨: 5×7 글리프를 SVG 원으로 찍는다. 꺼진 점은 그리지 않는다. */
+const G={
+ "0":["01110","10001","10011","10101","11001","10001","01110"],
+ "1":["00100","01100","00100","00100","00100","00100","01110"],
+ "2":["01110","10001","00001","00010","00100","01000","11111"],
+ "3":["11111","00010","00100","00010","00001","10001","01110"],
+ "4":["00010","00110","01010","10010","11111","00010","00010"],
+ "5":["11111","10000","11110","00001","00001","10001","01110"],
+ "6":["00110","01000","10000","11110","10001","10001","01110"],
+ "7":["11111","00001","00010","00100","01000","01000","01000"],
+ "8":["01110","10001","10001","01110","10001","10001","01110"],
+ "9":["01110","10001","10001","01111","00001","00010","01100"],
+ ".":["0","0","0","0","0","0","1"],
+ " ":["00","00","00","00","00","00","00"],
+ ">":["1000","1100","1110","1111","1110","1100","1000"],
+ "A":["01110","10001","10001","11111","10001","10001","10001"],
+ "C":["01110","10001","10000","10000","10000","10001","01110"],
+ "E":["11111","10000","10000","11110","10000","10000","11111"],
+ "L":["10000","10000","10000","10000","10000","10000","11111"],
+ "P":["11110","10001","10001","11110","10000","10000","10000"],
+ "R":["11110","10001","10001","11110","10100","10010","10001"],
+ "Y":["10001","10001","01010","00100","00100","00100","00100"]
+};
+const NS="http://www.w3.org/2000/svg";
+function svgEl(w,h,label){
+  const s=document.createElementNS(NS,"svg");
+  s.setAttribute("width",w);s.setAttribute("height",h);s.setAttribute("viewBox",`0 0 ${w} ${h}`);
+  s.setAttribute("aria-hidden","true");return s;
+}
+function dot(s,x,y,r,fill){const c=document.createElementNS(NS,"circle");c.setAttribute("cx",x);c.setAttribute("cy",y);c.setAttribute("r",r);c.setAttribute("fill",fill);s.appendChild(c);return c;}
+document.querySelectorAll("[data-dots]").forEach(el=>{
+  const t=el.dataset.dots,p=+el.dataset.p,col=el.dataset.color||"currentColor";
+  let cols=0;[...t].forEach((ch,i)=>{cols+=G[ch][0].length+(i<t.length-1?1:0)});
+  const s=svgEl(cols*p,7*p);let x=0;
+  [...t].forEach(ch=>{const g=G[ch];g.forEach((row,ry)=>[...row].forEach((b,rx)=>{if(b==="1")dot(s,(x+rx+.5)*p,(ry+.5)*p,p*.42,col)}));x+=g[0].length+1;});
+  el.setAttribute("role","img");el.appendChild(s);
+});
+
+/* 점 매트릭스 트리: 그림은 고정, 답 = 장식 점. 장식 자리는 개수만큼만 찍는다(빈 자리 없음). */
+const TREE=[
+ "........*........",
+ "........#........",
+ "........#........",
+ ".......###.......",
+ "......#####......",
+ ".....#######.....",
+ ".......###.......",
+ "......#####......",
+ ".....#######.....",
+ "....#########....",
+ "...###########...",
+ ".....#######.....",
+ "....#########....",
+ "...###########...",
+ "..#############..",
+ ".###############.",
+ ".......###.......",
+ ".......###......."
+];
+/* 장식이 놓이는 순서(걸린 순서대로 앞에서부터 쓴다) */
+const SLOTS=[[4,8],[7,7],[8,10],[10,5],[9,8],[12,6],[13,10],[11,11],[14,4],[15,8],[14,13],[12,8],[10,9],[15,12],[13,3]];
+document.querySelectorAll("[data-tree]").forEach(el=>{
+  const n=+el.dataset.tree,p=+el.dataset.p,mine=el.dataset.mine,light=el.dataset.light;
+  const w=TREE[0].length,h=TREE.length,s=svgEl(w*p,h*p);
+  const orn=new Map();SLOTS.slice(0,n).forEach(([r,c],i)=>orn.set(r+","+c,i));
+  const base=light?"#8E8F8A":"var(--scr-dot)",ornC=light?"var(--ink)":"var(--scr-ink)";
+  TREE.forEach((row,r)=>[...row].forEach((b,c)=>{
+    if(b===".")return;const cx=(c+.5)*p,cy=(r+.5)*p;
+    if(b==="*"){dot(s,cx,cy,p*.62,"var(--sig)");return;}
+    const k=r+","+c;
+    if(orn.has(k)){const i=orn.get(k);const isMine=mine==="all"||+mine===i;dot(s,cx,cy,p*.5,isMine?"var(--sig)":ornC);}
+    else dot(s,cx,cy,p*.3,base);
+  }));
+  el.setAttribute("role","img");if(!el.getAttribute("aria-label"))el.setAttribute("aria-label",`점으로 찍은 트리, 장식 ${n}개`);
+  el.appendChild(s);
+});
+
+/* 신호색 바꾸기 */
+document.querySelectorAll(".switch button").forEach(b=>b.addEventListener("click",()=>{
+  document.documentElement.dataset.sig=b.dataset.set;
+  document.querySelectorAll(".switch button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+}));
+if(location.hash==="#orange"){document.querySelector('[data-set="orange"]').click();}
+</script>
+</body>
+</html>

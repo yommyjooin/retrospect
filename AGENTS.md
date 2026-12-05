@@ -10,7 +10,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 질문 → 답을 적어 걸기 → 정해진 날 함께 공개. 첫 시즌은 크리스마스 트리.
 
 **지켜야 할 원칙**
-- 가볍게: 초대 링크로 들어온 사람은 문자 인증 한 번과 닉네임만으로 바로 답을 쓴다. (2026-11-18 대표 결정: 게스트 답 대신 로그인 필수)
+- 가볍게: 초대 링크로 들어온 사람은 가입 없이 마당을 보고 답을 쓴다. 걸 때 문자 인증 한 번과 닉네임만 있으면 된다. (2026-11-18 대표 결정: 게스트 답 대신 로그인 필수, 2026-12-04: 쓰는 건 로그인 전에도, 로그인은 걸 때)
 - 달성하지 못해도 괜찮다: 달성 여부 표시, 점수, 연속 기록, 랭킹을 만들지 않는다.
 - 돌아보기는 호기심으로: 질문은 "왜" 대신 "무엇"을 묻고, 자책을 부르는 질문을 기본으로 두지 않는다(`docs/product/vision.md`).
 - 공개일 전의 답은 서버가 내려주지 않는다. 화면에서 가리는 것으로 끝내지 않는다. 공개 뒤에도 답 본문은 그 시즌 참여자와 시즌 주인에게만 내려준다.
@@ -25,7 +25,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/architecture/` — 시스템 구조, 데이터 모델, 플랫폼 로드맵
 - `docs/architecture/contracts/` — 모듈·API 계약 (새 계약은 `_template.md`로 시작)
 - `docs/decisions/` — 결정 기록(ADR)
-- `docs/design/`, `docs/marketing/` — 디자인, 마케팅·모집 운영
+- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙·흐름 명세(`flows.md`), 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
 - `docs/ops/` — 배포 절차서(`deploy.md`), 공개일 부하 테스트(`loadtest.md`)
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
 - `docs/engineering/backend.md` — 백엔드 규칙 (폴더 구조, DB, 쿼리, 동시성, 마이그레이션, 안티패턴)
@@ -41,7 +41,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `web/` — SvelteKit 웹 클라이언트 (예정)
 - `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 실행·테스트는 `server/README.md`
 - `docs/` — 문서
-- `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro), 설정
+- `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro, design-check), 설정
 - `.mcp.json` — 프로젝트 MCP 서버 (Context7)
 
 ## 세션 시작 루틴
@@ -64,6 +64,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
+- 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `progress.md`, `AGENTS.md`, `docs/product/roadmap.md`)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").

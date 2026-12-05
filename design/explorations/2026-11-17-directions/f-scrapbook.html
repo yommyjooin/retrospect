@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>방향 F — 다꾸 스크랩북 콜라주 (시안)</title>
+<style>
+/* ===== 이름 자리: 여기 두 줄만 바꾸면 화면 전체가 바뀐다 ===== */
+:root{
+  --brand-name: "Retrospect(가칭)";
+  --reveal-name: "도착하는 날";
+}
+/* ===== 토큰 ===== */
+:root{
+  --c-cover:#2346D6;      /* 6공 바인더 표지(코발트 PVC). 흰 글씨 7.2:1 */
+  --c-page:#FFFFFF;       /* 흰 속지 */
+  --c-grid:#CFE0F2;       /* 모눈 1px */
+  --c-ink:#141414;        /* 글씨 */
+  --c-ink-soft:#4A4A4A;   /* 작은 설명 8.9:1 */
+  --c-pen:#2140C9;        /* 파란 볼펜 메모 7.9:1 */
+  --c-redpen:#D3122B;     /* 빨간 펜, 라벨 테이프 5.4:1 */
+  --c-pink:#FF3D8B;       /* 형광 분홍(검정 글씨 5.5:1) */
+  --c-pink-paper:#FFC2DA;
+  --c-lemon:#FFE94A;      /* 레몬(검정 14.9:1) */
+  --c-green:#13B26B;      /* 초록(검정 6.7:1) */
+  --c-sky:#6EC3FF;        /* 하늘(검정 9.6:1) */
+  --c-orange:#FF7A1A;
+  --c-red:#F0312E;        /* 장식 전용 */
+  --f-hand:"Nanum Pen Script","Nanum Pen","Gaegu",cursive;     /* 손글씨 메모 */
+  --f-hand2:"Gaegu","Nanum Pen Script","Nanum Pen",cursive;     /* 답·질문 손글씨 */
+  --f-ui:"Gothic A1","Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;
+  --f-big:"Black Han Sans","Gothic A1",sans-serif;
+  --f-mono:"D2Coding","Galmuri11",monospace;
+  --touch:44px;
+  /* 마스킹테이프 찢긴 톱니 끝 */
+  --zig:polygon(4px 0,calc(100% - 4px) 0,100% 13%,calc(100% - 5px) 27%,100% 40%,calc(100% - 3px) 54%,100% 67%,calc(100% - 5px) 81%,100% 92%,calc(100% - 3px) 100%,4px 100%,0 88%,5px 76%,0 63%,4px 50%,0 37%,5px 24%,0 11%);
+  --zig2:polygon(3px 0,calc(100% - 5px) 0,100% 10%,calc(100% - 3px) 22%,100% 36%,calc(100% - 5px) 49%,100% 62%,calc(100% - 3px) 76%,100% 88%,calc(100% - 4px) 100%,5px 100%,0 90%,3px 79%,0 66%,5px 52%,0 40%,4px 27%,0 14%);
+  --torn-top:polygon(0.0% 3px,3.8% 2px,7.7% 6px,11.5% 2px,15.4% 5px,19.2% 4px,23.1% 1px,26.9% 5px,30.8% 1px,34.6% 4px,38.5% 1px,42.3% 2px,46.2% 4px,50.0% 7px,53.8% 2px,57.7% 3px,61.5% 5px,65.4% 8px,69.2% 5px,73.1% 4px,76.9% 8px,80.8% 1px,84.6% 7px,88.5% 3px,92.3% 2px,96.2% 2px,100.0% 3px,100% 100%,0 100%);
+  --torn-bot:polygon(0 0,100% 0,100.0% calc(100% - 1px),96.2% calc(100% - 3px),92.3% calc(100% - 2px),88.5% calc(100% - 1px),84.6% calc(100% - 5px),80.8% calc(100% - 1px),76.9% calc(100% - 2px),73.1% calc(100% - 5px),69.2% calc(100% - 6px),65.4% calc(100% - 8px),61.5% calc(100% - 8px),57.7% calc(100% - 1px),53.8% calc(100% - 6px),50.0% calc(100% - 7px),46.2% calc(100% - 2px),42.3% calc(100% - 3px),38.5% calc(100% - 2px),34.6% calc(100% - 7px),30.8% calc(100% - 5px),26.9% calc(100% - 5px),23.1% calc(100% - 2px),19.2% calc(100% - 5px),15.4% calc(100% - 5px),11.5% calc(100% - 4px),7.7% calc(100% - 7px),3.8% calc(100% - 5px),0.0% calc(100% - 4px));
+  --receipt:polygon(0 0,100% 0,100% 100%,95.83% calc(100% - 7px),91.67% 100%,87.5% calc(100% - 7px),83.33% 100%,79.17% calc(100% - 7px),75% 100%,70.83% calc(100% - 7px),66.67% 100%,62.5% calc(100% - 7px),58.33% 100%,54.17% calc(100% - 7px),50% 100%,45.83% calc(100% - 7px),41.67% 100%,37.5% calc(100% - 7px),33.33% 100%,29.17% calc(100% - 7px),25% 100%,20.83% calc(100% - 7px),16.67% 100%,12.5% calc(100% - 7px),8.33% 100%,4.17% calc(100% - 7px),0 100%);
+  --torn-lr:polygon(calc(100% - 4px) 0.0%,calc(100% - 2px) 7.1%,calc(100% - 5px) 14.3%,calc(100% - 2px) 21.4%,calc(100% - 6px) 28.6%,calc(100% - 5px) 35.7%,calc(100% - 6px) 42.9%,calc(100% - 5px) 50.0%,calc(100% - 5px) 57.1%,calc(100% - 4px) 64.3%,100% 71.4%,calc(100% - 6px) 78.6%,calc(100% - 3px) 85.7%,calc(100% - 6px) 92.9%,calc(100% - 1px) 100.0%,5px 100.0%,0px 92.9%,1px 85.7%,0px 78.6%,2px 71.4%,3px 64.3%,6px 57.1%,1px 50.0%,3px 42.9%,4px 35.7%,0px 28.6%,4px 21.4%,1px 14.3%,0px 7.1%,5px 0.0%);
+  --cut:polygon(1% 1px,99.5% 0,100% calc(100% - 2px),0 100%);
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+.phone{word-break:keep-all;overflow-wrap:break-word}
+body{background:#191B22;font-family:var(--f-ui);color:var(--c-ink);padding:24px 16px 48px}
+.doc-head{max-width:1240px;margin:0 auto 20px;color:#fff}
+.doc-head h1{font-family:var(--f-big);font-weight:400;font-size:24px;margin:0 0 6px}
+.doc-head p{margin:0;font-size:14px;color:#D9DCE6;line-height:1.6}
+.board{display:flex;flex-wrap:wrap;gap:28px;justify-content:center}
+.shot{display:flex;flex-direction:column;gap:8px}
+.shot>h2{font-size:15px;color:#fff;margin:0;font-weight:700}
+.brand::after{content:var(--brand-name)}
+.rv::after{content:var(--reveal-name)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ===== 휴대폰 = 6공 바인더 한 권 ===== */
+.phone{width:390px;height:844px;overflow:hidden;position:relative;background:var(--c-cover);font-size:14px}
+/* 표지 가장자리 박음질 */
+.phone::before{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(255,255,255,.55);pointer-events:none}
+/* 흰 모눈 속지 + 6공 펀치 구멍(위 3, 아래 3) */
+.leaf{position:absolute;left:26px;right:30px;top:12px;bottom:12px;background-color:var(--c-page);
+  background-image:
+    radial-gradient(circle at 13px 72px,var(--c-cover) 6px,#9AA7C4 6.5px,transparent 7.5px),
+    radial-gradient(circle at 13px 128px,var(--c-cover) 6px,#9AA7C4 6.5px,transparent 7.5px),
+    radial-gradient(circle at 13px 184px,var(--c-cover) 6px,#9AA7C4 6.5px,transparent 7.5px),
+    radial-gradient(circle at 13px calc(100% - 184px),var(--c-cover) 6px,#9AA7C4 6.5px,transparent 7.5px),
+    radial-gradient(circle at 13px calc(100% - 128px),var(--c-cover) 6px,#9AA7C4 6.5px,transparent 7.5px),
+    radial-gradient(circle at 13px calc(100% - 72px),var(--c-cover) 6px,#9AA7C4 6.5px,transparent 7.5px),
+    linear-gradient(var(--c-grid) 1px,transparent 1px),
+    linear-gradient(90deg,var(--c-grid) 1px,transparent 1px);
+  background-size:auto,auto,auto,auto,auto,auto,14px 14px,14px 14px;
+  background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 6px,4px 0;
+  box-shadow:1px 0 0 #AEB8CF}
+.leaf-in{position:absolute;inset:0;padding:14px 22px 14px 30px;display:flex;flex-direction:column}
+/* 링: 표지에서 구멍까지 걸친 쇠고리 */
+.rings i{position:absolute;left:9px;width:31px;height:9px;border-radius:5px;z-index:6;
+  background:linear-gradient(#FFFFFF,#C9CFDA 40%,#8D95A6 75%,#5E6677);box-shadow:0 1px 0 rgba(0,0,0,.35)}
+/* 인덱스 필름 플래그(오른쪽) */
+.flags{position:absolute;right:2px;top:250px;display:flex;flex-direction:column;gap:6px;z-index:8}
+.flag{width:46px;height:62px;display:flex;align-items:center;justify-content:flex-end;padding-right:9px;text-decoration:none;
+  writing-mode:vertical-rl;font-family:var(--f-ui);font-weight:800;font-size:14px;letter-spacing:2px;color:var(--c-ink);
+  background:linear-gradient(90deg,var(--fc-film) 0 16px,var(--fc) 16px)}
+.flag.f1{--fc:var(--c-pink);--fc-film:rgba(255,61,139,.32)}
+.flag.f2{--fc:var(--c-lemon);--fc-film:rgba(255,226,40,.38)}
+.flag.f3{--fc:var(--c-green);--fc-film:rgba(19,178,107,.3)}
+.flag[aria-current]{width:52px;margin-left:-6px;box-shadow:inset -3px 0 0 var(--c-ink)}
+
+/* ===== 마스킹테이프 ===== */
+.tape{position:absolute;z-index:4;height:22px;width:78px;clip-path:var(--zig);opacity:.86;mix-blend-mode:multiply;pointer-events:none;
+  transform:rotate(var(--tr,0deg))}
+.tape.z2{clip-path:var(--zig2)}
+.t-check{background-color:#FFD3E5;background-image:linear-gradient(90deg,rgba(255,61,139,.5) 50%,transparent 50%),linear-gradient(rgba(255,61,139,.5) 50%,transparent 50%);background-size:8px 8px}
+.t-candy{background:repeating-linear-gradient(45deg,#F0312E 0 5px,#FFFFFF 5px 11px)}
+.t-lemon{background:repeating-linear-gradient(90deg,#FFE94A 0 9px,#FFF6B0 9px 12px)}
+.t-green{background:repeating-linear-gradient(-45deg,#13B26B 0 4px,#A6EBC8 4px 9px)}
+.t-sky{background-color:#A8DBFF;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16'%3E%3Cpath d='M8 3v10M3.7 5.5l8.6 5M3.7 10.5l8.6-5' stroke='%23ffffff' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");background-size:16px 16px}
+.t-flower{background-color:#FFB3CF;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18'%3E%3Cg fill='%23F0312E'%3E%3Ccircle cx='9' cy='5.5' r='2.2'/%3E%3Ccircle cx='12.4' cy='8.4' r='2.2'/%3E%3Ccircle cx='11' cy='12.4' r='2.2'/%3E%3Ccircle cx='7' cy='12.4' r='2.2'/%3E%3Ccircle cx='5.6' cy='8.4' r='2.2'/%3E%3C/g%3E%3Ccircle cx='9' cy='9.2' r='1.6' fill='%23FFE94A'/%3E%3C/svg%3E");background-size:18px 18px}
+.t-black{background:repeating-linear-gradient(90deg,#141414 0 6px,#FFFFFF 6px 12px)}
+
+/* ===== 붙인 종이 조각 ===== */
+.sw{position:relative;transform:rotate(var(--r,0deg));filter:drop-shadow(0 1px 0 rgba(0,0,0,.2)) drop-shadow(0 2px 1px rgba(0,0,0,.07))}
+.paper{position:relative;background:#fff}
+.p-lemon{background:var(--c-lemon)}
+.p-pinkgrid{background-color:var(--c-pink-paper);background-image:linear-gradient(rgba(255,255,255,.75) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.75) 1px,transparent 1px);background-size:12px 12px}
+.p-lined{background-color:#fff;background-image:linear-gradient(90deg,transparent 26px,#F27A8F 26px 27px,transparent 27px),repeating-linear-gradient(transparent 0 29px,#8FC3EA 29px 30px)}
+.p-sky{background:#BFE4FF}
+.p-mint{background:#B7F0D2}
+.p-receipt{background:#fff;clip-path:var(--receipt);font-family:var(--f-mono)}
+.torn-top{clip-path:var(--torn-top)}
+.torn-bot{clip-path:var(--torn-bot)}
+.torn-lr{clip-path:var(--torn-lr)}
+.cut{clip-path:var(--cut)}
+.ticket{-webkit-mask:radial-gradient(circle 7px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 7px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 7px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 7px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
+
+/* ===== 글씨 ===== */
+.memo{font-family:var(--f-hand);font-size:25px;line-height:1.05;color:var(--c-pen);margin:0}
+.memo.red{color:var(--c-redpen)}
+.hand{font-family:var(--f-hand2);font-weight:700}
+.small{font-size:13px;line-height:1.5;color:var(--c-ink-soft);margin:0}
+.line{font-size:14px;line-height:1.5;margin:0;font-weight:600}
+/* 라벨 프린터 테이프(검정 바탕 흰 글씨, 볼록 글자) */
+.dymo{display:inline-block;background:#141414;color:#fff;font-family:var(--f-ui);font-weight:800;font-size:13px;letter-spacing:2px;line-height:1;
+  padding:6px 10px 6px 11px;clip-path:polygon(0 8%,100% 0,99% 100%,1% 94%);text-shadow:0 1px 0 rgba(255,255,255,.28),0 -1px 0 #000}
+.dymo.red{background:var(--c-redpen)}
+/* 오려 붙인 글자(랜섬 레터) 제목 */
+.ransom{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;line-height:1}
+.ransom span{display:inline-block;padding:3px 4px 2px;font-size:27px;transform:rotate(var(--rr));filter:drop-shadow(0 1px 0 rgba(0,0,0,.25))}
+.ransom .w{display:inline-flex;gap:2px;padding:0;transform:none;filter:none}
+.ransom .k0{background:#141414;color:#fff;font-family:var(--f-big);--rr:-4deg}
+.ransom .k1{background:var(--c-lemon);font-family:var(--f-hand2);font-weight:700;font-size:34px;--rr:3deg}
+.ransom .k2{background:var(--c-pink);font-family:var(--f-ui);font-weight:900;--rr:-2deg}
+.ransom .k3{background:#fff;color:var(--c-redpen);font-family:var(--f-big);--rr:5deg;outline:1px solid #DADDE3}
+.ransom .k4{background:var(--c-sky);font-family:var(--f-ui);font-weight:800;--rr:-5deg}
+.ransom .k5{background:var(--c-green);font-family:var(--f-big);--rr:2deg}
+.ransom .k6{background:var(--c-pink-paper);color:var(--c-pen);font-family:var(--f-hand);font-size:34px;--rr:-3deg}
+
+/* 버튼 = 칼선 따라 뜯는 스티커(흰 테두리, 접힌 귀퉁이) */
+.sticker-btn{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:56px;border:0;cursor:pointer;
+  font-family:var(--f-ui);font-weight:800;font-size:18px;color:var(--c-ink);background:var(--sb,var(--c-pink));
+  box-shadow:0 0 0 4px #fff,0 0 0 5px #C5CCD8,0 3px 0 4px rgba(0,0,0,.12);
+  clip-path:none;transform:rotate(var(--r,-1deg));margin:6px 0}
+.sticker-btn::after{content:"";position:absolute;right:-4px;bottom:-4px;width:22px;height:22px;
+  background:linear-gradient(135deg,transparent 50%,#fff 50%);box-shadow:-1px -1px 0 #C5CCD8;
+  clip-path:polygon(100% 0,100% 100%,0 100%)}
+.sticker-btn.green{--sb:var(--c-green)}
+.sticker-btn.lemon{--sb:var(--c-lemon)}
+.link{display:inline-flex;align-items:center;min-height:var(--touch);min-width:44px;padding:0 2px;color:var(--c-pen);font-family:var(--f-ui);
+  font-size:14px;font-weight:700;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px;background:none;border:0;cursor:pointer}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.bignum{display:block;overflow:visible}
+
+/* 트리 */
+.tree{display:block;width:100%;height:auto;overflow:visible}
+
+/* 닉네임 테이프 */
+.names{display:flex;flex-wrap:wrap;gap:8px 6px;margin:0;padding:0;list-style:none}
+.names li{position:relative;padding:4px 10px 2px;font-family:var(--f-hand);font-size:22px;line-height:1;color:var(--c-ink);clip-path:var(--zig);
+  transform:rotate(var(--r,0deg))}
+.names li:nth-child(6n+1){background:#FFD3E5;--r:-2deg}
+.names li:nth-child(6n+2){background:#FFF3A0;--r:1.5deg}
+.names li:nth-child(6n+3){background:#C2E8FF;--r:-1deg}
+.names li:nth-child(6n+4){background:#BFF1D6;--r:2deg}
+.names li:nth-child(6n+5){background:#FFD9BF;--r:-2.5deg}
+.names li:nth-child(6n+6){background:#E6D9FF;--r:1deg}
+.names .me b{font-family:var(--f-ui);font-size:13px;font-weight:800;color:var(--c-redpen);margin-left:3px}
+
+/* 답 쓰기 칸 */
+textarea.write{display:block;width:100%;border:0;background:transparent;resize:none;outline:none;
+  font-family:var(--f-hand2);font-weight:700;font-size:21px;line-height:30px;color:var(--c-ink);padding:18px 10px 0 34px}
+textarea.write:focus-visible{outline:2px solid var(--c-pen);outline-offset:-2px}
+.field{display:flex;align-items:center;gap:10px}
+.field input{flex:1;min-width:0;height:var(--touch);border:0;border-bottom:2px solid var(--c-ink);background:transparent;
+  font-family:var(--f-hand2);font-weight:700;font-size:21px;color:var(--c-ink);padding:0 4px}
+</style>
+</head>
+<body>
+
+<!-- 공용 그림 재료: 테이프·종이 무늬, 가위로 자른 가장자리 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <pattern id="pg-check" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="10" fill="#7FD9A6"/><rect width="5" height="10" fill="#13B26B" opacity=".55"/><rect width="10" height="5" fill="#13B26B" opacity=".55"/>
+    </pattern>
+    <pattern id="pg-stripe" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <rect width="8" height="8" fill="#0E8F55"/><rect width="3" height="8" fill="#3CCB86"/>
+    </pattern>
+    <pattern id="pg-dot" width="9" height="9" patternUnits="userSpaceOnUse">
+      <rect width="9" height="9" fill="#1FA866"/><circle cx="4.5" cy="4.5" r="1.6" fill="#FFFFFF"/>
+    </pattern>
+    <pattern id="pg-plaid" width="12" height="12" patternUnits="userSpaceOnUse">
+      <rect width="12" height="12" fill="#B2261F"/><rect x="0" y="4" width="12" height="3" fill="#F0312E"/><rect x="4" y="0" width="3" height="12" fill="#F0312E" opacity=".7"/><rect x="0" y="10" width="12" height="1" fill="#FFE94A"/>
+    </pattern>
+    <filter id="cut" x="-5%" y="-5%" width="110%" height="115%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="4" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feDropShadow in="d" dx="0" dy="1.2" stdDeviation="0.5" flood-color="#000" flood-opacity=".28"/>
+    </filter>
+    <filter id="flat" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="1" stdDeviation="0.4" flood-color="#000" flood-opacity=".25"/>
+    </filter>
+    <!-- 별 스티커 -->
+    <path id="star" d="M0,-22 L6.2,-7.6 L21,-6.8 L9.6,3.2 L13.2,18 L0,9.6 L-13.2,18 L-9.6,3.2 L-21,-6.8 L-6.2,-7.6 Z"/>
+    <!-- 봉인한 꼬리표(답 하나). 앞면 글은 공개일 전까지 보이지 않는다 -->
+    <g id="tag">
+      <path d="M-11,-2 L-6,-9 L6,-9 L11,-2 L11,22 L-11,22 Z" stroke="#141414" stroke-width="1.2"/>
+      <circle cx="0" cy="-3" r="2.2" fill="#fff" stroke="#141414" stroke-width="1"/>
+      <circle cx="0" cy="11" r="5.5" fill="#D3122B"/>
+      <path d="M0,7.6 L1.1,10 L3.6,10.2 L1.7,11.9 L2.3,14.4 L0,13.1 L-2.3,14.4 L-1.7,11.9 L-3.6,10.2 L-1.1,10 Z" fill="#fff"/>
+    </g>
+    <g id="heart"><path d="M0,9 C-14,0 -10,-11 -3,-9 C-1,-8.5 0,-7 0,-5.5 C0,-7 1,-8.5 3,-9 C10,-11 14,0 0,9 Z" stroke="#fff" stroke-width="3.5" stroke-linejoin="round"/></g>
+    <g id="ribbon"><path d="M0,0 C-10,-12 -24,-8 -20,0 C-24,8 -10,12 0,0 Z M0,0 C10,-12 24,-8 20,0 C24,8 10,12 0,0 Z M-2,1 L-10,22 L-5,19 L-3,24 L1,3 Z M2,1 L10,22 L5,19 L3,24 L-1,3 Z" stroke="#141414" stroke-width="1.1" stroke-linejoin="round"/><circle r="3.6" stroke="#141414" stroke-width="1.1"/></g>
+    <g id="orn"><circle r="8" stroke="#fff" stroke-width="3"/><circle r="9.6" fill="none" stroke="#B9C1CF" stroke-width=".8"/></g>
+  </defs>
+</svg>
+
+<!-- 트리 원본(화면 1·3에서 같은 그림을 쓴다) -->
+<template id="tree-tpl">
+<svg class="tree" viewBox="0 0 270 300" role="img" aria-label="종이를 오려 붙인 트리. 봉인한 꼬리표 12개가 걸려 있다. 꼬리표 앞면은 공개일에 보인다.">
+  <!-- 줄기: 체크 천 -->
+  <rect x="117" y="244" width="36" height="40" fill="url(#pg-plaid)" filter="url(#cut)"/>
+  <!-- 아래 단 -->
+  <polygon points="14,252 72,196 132,128 196,192 256,248 136,262" fill="url(#pg-check)" filter="url(#cut)"/>
+  <!-- 가운데 단 -->
+  <polygon points="36,192 92,140 134,78 182,136 232,186 132,200" fill="url(#pg-stripe)" filter="url(#cut)"/>
+  <!-- 윗 단 -->
+  <polygon points="66,132 106,90 136,30 166,86 204,128 134,138" fill="url(#pg-dot)" filter="url(#cut)"/>
+  <!-- 단마다 붙인 테이프 조각 -->
+  <rect x="190" y="210" width="44" height="13" fill="#FFE94A" opacity=".8" transform="rotate(-28 212 216)" style="mix-blend-mode:multiply"/>
+  <rect x="42" y="160" width="40" height="13" fill="#FF8FBF" opacity=".8" transform="rotate(32 62 166)" style="mix-blend-mode:multiply"/>
+  <rect x="150" y="62" width="34" height="12" fill="#A8DBFF" opacity=".85" transform="rotate(-38 167 68)" style="mix-blend-mode:multiply"/>
+  <!-- 꼬리표 끈 -->
+  <g stroke="#141414" stroke-width="1" fill="none" opacity=".75">
+    <path d="M96,118 q2,8 0,14"/><path d="M168,112 q-2,8 0,14"/><path d="M134,104 q2,7 0,12"/>
+    <path d="M70,178 q2,8 0,14"/><path d="M112,168 q-2,8 0,14"/><path d="M158,170 q2,8 0,14"/><path d="M204,172 q-2,8 0,14"/>
+    <path d="M48,228 q2,8 0,14"/><path d="M92,222 q-2,8 0,14"/><path d="M136,226 q2,8 0,14"/><path d="M180,222 q-2,8 0,14"/><path d="M224,230 q2,8 0,14"/>
+  </g>
+  <g filter="url(#flat)">
+    <use href="#tag" x="96" y="140" fill="#FFF6B0" transform="rotate(-8 96 140)"/>
+    <use href="#tag" x="168" y="134" fill="#FFD3E5" transform="rotate(7 168 134)"/>
+    <use href="#tag" x="134" y="124" fill="#FFFFFF" transform="rotate(3 134 124)"/>
+    <use href="#tag" x="70" y="200" fill="#C2E8FF" transform="rotate(6 70 200)"/>
+    <use href="#tag" x="112" y="190" fill="#FFFFFF" transform="rotate(-5 112 190)"/>
+    <use href="#tag" x="158" y="192" fill="#FFF6B0" transform="rotate(9 158 192)"/>
+    <use href="#tag" x="204" y="194" fill="#FFD3E5" transform="rotate(-7 204 194)"/>
+    <use href="#tag" x="48" y="250" fill="#FFD3E5" transform="rotate(-6 48 250)"/>
+    <use href="#tag" x="92" y="244" fill="#FFFFFF" transform="rotate(5 92 244)"/>
+    <use href="#tag" x="136" y="248" fill="#C2E8FF" transform="rotate(-3 136 248)"/>
+    <use href="#tag" x="180" y="244" fill="#FFF6B0" transform="rotate(7 180 244)"/>
+    <use href="#tag" x="224" y="252" fill="#FFFFFF" transform="rotate(-9 224 252)"/>
+  </g>
+  <!-- 동그라미 스티커 -->
+  <g filter="url(#flat)">
+    <use href="#orn" x="120" y="78" fill="#F0312E"/><use href="#orn" x="184" y="152" fill="#2346D6"/>
+    <use href="#orn" x="60" y="146" fill="#FF3D8B"/><use href="#orn" x="232" y="218" fill="#F0312E"/>
+    <use href="#orn" x="30" y="222" fill="#FFE94A"/>
+  </g>
+  <!-- 꼭대기 별 스티커: 회색 칼선 + 흰 여백 + 노랑 -->
+  <g transform="translate(136 30) rotate(-8)" filter="url(#flat)">
+    <use href="#star" fill="#FFE94A" stroke="#BCC4D2" stroke-width="10" stroke-linejoin="round"/>
+    <use href="#star" fill="#FFE94A" stroke="#FFFFFF" stroke-width="7" stroke-linejoin="round"/>
+    <use href="#star" fill="#FFE94A"/>
+  </g>
+</svg>
+</template>
+
+<header class="doc-head">
+  <h1>방향 F — 다꾸 스크랩북 콜라주</h1>
+  <p>흰 모눈 속지를 끼운 6공 바인더 한 권. 질문·답·트리는 오리고 찢은 종이 조각이고, 반투명 마스킹테이프로 붙인다. 390×844 화면 5개. 서비스 이름: <span class="brand"></span> / 공개일 화면 이름: <span class="rv"></span></p>
+</header>
+
+<main class="board">
+
+<!-- ========== 1. 초대 랜딩 ========== -->
+<section class="shot" aria-labelledby="s1"><h2 id="s1">1 · 초대 랜딩</h2>
+<div class="phone">
+  <div class="leaf"><div class="leaf-in" style="gap:8px">
+    <div class="row" style="margin-top:2px">
+      <span class="dymo brand" aria-label="서비스 이름"></span>
+      <p class="memo" style="font-size:23px;transform:rotate(-2deg)">호빵님이 연 트리</p>
+    </div>
+    <h1 class="ransom" data-text="트리에 초대받았어요" style="margin-top:8px"></h1>
+
+    <!-- 분홍 모눈 종이에 붙인 트리 -->
+    <div class="sw" style="--r:-1.5deg;margin:14px 6px 0 2px">
+      <i class="tape t-candy" style="left:-12px;top:-8px;--tr:-38deg"></i>
+      <i class="tape t-lemon z2" style="right:-14px;top:-6px;--tr:34deg;width:70px"></i>
+      <div class="paper p-pinkgrid cut" style="padding:12px 8px 6px">
+        <div data-tree></div>
+      </div>
+      <i class="tape t-sky" style="right:30px;bottom:-10px;--tr:-6deg;width:64px"></i>
+    </div>
+    <!-- 큰 날짜 스티커 -->
+    <svg class="bignum" width="132" height="56" viewBox="0 0 132 56" style="margin:-34px 0 0 -6px;transform:rotate(-6deg);position:relative;z-index:5" role="img" aria-label="12월 25일">
+      <g font-family="Black Han Sans, Gothic A1, sans-serif" font-size="46" text-anchor="start" stroke-linejoin="round">
+        <text x="8" y="46" fill="#FF3D8B" stroke="#BCC4D2" stroke-width="12">12.25</text>
+        <text x="8" y="46" fill="#FF3D8B" stroke="#fff" stroke-width="9">12.25</text>
+        <text x="8" y="46" fill="#FF3D8B">12.25</text>
+      </g>
+    </svg>
+    <p class="line">답 12개가 걸려 있어요.<br>12월 25일에 함께 열어요.</p>
+    <div style="margin-top:6px"><span class="dymo red">먼저 건 사람</span></div>
+    <ul class="names" aria-label="먼저 건 사람, 가나다순">
+      <li>귤껍질</li><li>눈오리</li><li>마늘빵</li><li>펭귄발</li><li>호빵</li>
+    </ul>
+
+    <div style="margin-top:auto;position:relative">
+      <svg width="40" height="34" viewBox="-20 -14 40 30" style="position:absolute;right:4px;top:-26px;transform:rotate(14deg)" filter="url(#flat)" aria-hidden="true"><use href="#heart" fill="#FF3D8B"/></svg>
+      <div class="row" style="justify-content:flex-start;gap:4px;margin:0 0 2px 8px">
+        <p class="memo" style="transform:rotate(-3deg)">가입 없이 바로 써요</p>
+        <svg width="44" height="34" viewBox="0 0 44 34" aria-hidden="true"><path d="M4,6 C16,4 30,8 33,24 M27,19 L33.5,26 L38,17" fill="none" stroke="#2140C9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <button class="sticker-btn" type="button">질문 한 장 뽑기</button>
+      <div class="row" style="justify-content:center;margin-top:4px"><a class="link" href="#">계정이 있으면 로그인</a></div>
+    </div>
+  </div></div>
+  <div class="rings" aria-hidden="true"><i style="top:80px"></i><i style="top:136px"></i><i style="top:192px"></i><i style="bottom:195px"></i><i style="bottom:139px"></i><i style="bottom:83px"></i></div>
+</div>
+</section>
+
+<!-- ========== 2. 답 쓰기 ========== -->
+<section class="shot" aria-labelledby="s2"><h2 id="s2">2 · 답 쓰기</h2>
+<div class="phone">
+  <div class="leaf"><div class="leaf-in" style="gap:10px">
+    <div class="row">
+      <p class="memo red" style="transform:rotate(-3deg)">한 장 뽑았다!</p>
+      <span class="dymo">지난날</span>
+    </div>
+    <!-- 질문: 찢은 레몬 메모지 -->
+    <div class="sw" style="--r:-2deg;margin:12px 4px 0">
+      <i class="tape t-candy" style="left:50%;top:-12px;margin-left:-40px;--tr:3deg;width:80px"></i>
+      <div class="paper p-lemon torn-lr" style="padding:22px 18px 18px">
+        <p class="hand" style="margin:0;font-size:25px;line-height:1.25">올해 나를 신나게 한<br>작은 물건이나 장소는?</p>
+      </div>
+    </div>
+    <div class="row" style="justify-content:flex-end"><button class="link" type="button">다른 질문 뽑기</button></div>
+
+    <!-- 쓰기 칸: 줄 노트를 찢어 붙인 것 -->
+    <div class="sw" style="--r:1deg;margin:0 2px">
+      <i class="tape t-check" style="left:-14px;top:2px;--tr:-40deg;width:62px"></i>
+      <i class="tape t-check z2" style="right:-14px;top:2px;--tr:40deg;width:62px"></i>
+      <div class="paper p-lined torn-top" style="padding-top:12px;padding-bottom:6px">
+        <label for="a2" class="sr">답</label>
+        <textarea id="a2" class="write" rows="9">을지로 문구점 2층 스티커 코너.
+갈 때마다 한 시간씩 있었다
+마스킹테이프 벽 앞에서</textarea>
+      </div>
+    </div>
+    <p class="memo" style="font-size:23px;margin:2px 0 0 6px;transform:rotate(-1.5deg)">한 단어여도 좋아요 ✎</p>
+
+    <div class="field" style="margin-top:2px">
+      <label for="n2" class="dymo red" style="flex:none">닉네임</label>
+      <input id="n2" value="털실" autocomplete="nickname">
+    </div>
+    <p class="small">다른 사람에게는 닉네임만 보여요.</p>
+
+    <div style="margin-top:auto">
+      <button class="sticker-btn green" type="button" style="--r:1deg">트리에 걸기</button>
+    </div>
+  </div></div>
+  <div class="rings" aria-hidden="true"><i style="top:80px"></i><i style="top:136px"></i><i style="top:192px"></i><i style="bottom:195px"></i><i style="bottom:139px"></i><i style="bottom:83px"></i></div>
+</div>
+</section>
+
+<!-- ========== 3. 트리 — 공개 전 ========== -->
+<section class="shot" aria-labelledby="s3"><h2 id="s3">3 · 트리 — 공개 전</h2>
+<div class="phone">
+  <div class="leaf"><div class="leaf-in" style="gap:8px">
+    <div class="row">
+      <span class="dymo">크리스마스 회고 2026</span>
+      <p class="memo" style="font-size:23px;transform:rotate(3deg)">호빵네 트리</p>
+    </div>
+    <div style="position:relative;margin:6px 6px 0 0">
+      <div data-tree></div>
+    </div>
+    <p class="line">답 12개가 걸려 있어요.</p>
+    <p class="small" style="margin-top:-6px">꼬리표는 12월 25일에 다 같이 뒤집어요.</p>
+
+    <div style="margin-top:8px"><span class="dymo red">함께 건 사람</span></div>
+    <ul class="names" aria-label="함께 건 사람, 가나다순">
+      <li>귤껍질</li><li>눈오리</li><li>마늘빵</li><li class="me">털실<b>나</b></li><li>펭귄발</li><li>호빵</li>
+    </ul>
+
+    <div class="row" style="margin-top:18px;align-items:center;justify-content:flex-start;gap:6px">
+      <svg class="bignum" width="132" height="56" viewBox="0 0 132 56" style="transform:rotate(-5deg)" role="img" aria-label="12월 25일">
+        <g font-family="Black Han Sans, Gothic A1, sans-serif" font-size="46" stroke-linejoin="round">
+          <text x="8" y="46" fill="#2346D6" stroke="#BCC4D2" stroke-width="12">12.25</text>
+          <text x="8" y="46" fill="#2346D6" stroke="#fff" stroke-width="9">12.25</text>
+          <text x="8" y="46" fill="#2346D6">12.25</text>
+        </g>
+      </svg>
+      <div class="sw" style="--r:4deg">
+        <i class="tape t-green" style="left:12px;top:-10px;width:52px;--tr:-4deg"></i>
+        <div class="paper p-sky torn-bot" style="padding:12px 10px 12px;text-align:center">
+          <p class="memo" style="font-size:22px;color:var(--c-ink)">열리기까지</p>
+          <p style="margin:2px 0 0;font-family:var(--f-big);font-size:26px;line-height:1">8밤</p>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:6px;align-items:flex-end">
+      <p class="memo" style="font-size:23px;transform:rotate(-2deg)">한 명 더 부를까?</p>
+      <button class="link" type="button">초대 링크 복사</button>
+    </div>
+    <div style="margin-top:auto">
+      <button class="sticker-btn lemon" type="button">질문 하나 더 뽑기</button>
+    </div>
+  </div></div>
+  <div class="rings" aria-hidden="true"><i style="top:80px"></i><i style="top:136px"></i><i style="top:192px"></i><i style="bottom:195px"></i><i style="bottom:139px"></i><i style="bottom:83px"></i></div>
+  <nav class="flags" aria-label="이동">
+    <a class="flag f1" href="#" aria-current="page">트리</a><a class="flag f2" href="#">내 답</a><a class="flag f3" href="#">초대</a>
+  </nav>
+</div>
+</section>
+
+<!-- ========== 4. 공개일 — 한 통 열기 ========== -->
+<section class="shot" aria-labelledby="s4"><h2 id="s4">4 · <span class="rv"></span> — 한 통 열기</h2>
+<div class="phone">
+  <div class="leaf"><div class="leaf-in" style="gap:8px">
+    <div class="row" style="align-items:flex-start">
+      <h1 class="ransom" data-from="--reveal-name" style="margin-top:4px;max-width:200px"></h1>
+      <p class="memo red" style="font-size:23px;transform:rotate(4deg);margin-top:8px">오늘 열렸다!</p>
+    </div>
+
+    <!-- 항공 봉투 + 꺼낸 답 -->
+    <div style="position:relative;height:350px;margin-top:14px">
+      <svg width="250" height="150" viewBox="0 0 250 150" style="position:absolute;left:10px;top:150px;transform:rotate(-4deg)" filter="url(#flat)" aria-hidden="true">
+        <defs><pattern id="airmail" width="22" height="22" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="22" height="22" fill="#fff"/><rect width="7" height="22" fill="#F0312E"/><rect x="11" width="7" height="22" fill="#2346D6"/></pattern></defs>
+        <rect x="0" y="0" width="250" height="150" fill="url(#airmail)"/>
+        <rect x="8" y="8" width="234" height="134" fill="#F4F8FF"/>
+        <path d="M8,8 L125,70 L242,8" fill="none" stroke="#9AA7C4" stroke-width="1.2"/>
+        <g transform="translate(196 22)"><rect width="34" height="40" fill="#fff" stroke="#9AA7C4" stroke-dasharray="2 2"/><rect x="4" y="4" width="26" height="32" fill="#13B26B"/><path d="M17,9 L25,28 H9 Z" fill="#FFE94A"/></g>
+        <text x="22" y="122" font-family="Nanum Pen Script, Nanum Pen, Gaegu, cursive" font-size="22" fill="#2140C9">from. 눈오리</text>
+      </svg>
+      <!-- 꺼낸 답 한 장 -->
+      <div class="sw" style="--r:2.5deg;position:absolute;left:12px;right:6px;top:0">
+        <i class="tape t-flower" style="left:-10px;top:-6px;--tr:-32deg;width:70px"></i>
+        <i class="tape t-flower z2" style="right:-8px;top:-4px;--tr:30deg;width:62px"></i>
+        <div class="paper p-lined torn-bot" style="padding:16px 14px 22px 36px">
+          <p class="small" style="color:var(--c-ink-soft)"><b style="color:var(--c-ink)">눈오리</b> · 올해 나에게 주는 상은?</p>
+          <p class="hand" style="margin:6px 0 0;font-size:24px;line-height:30px">이불 밖으로 나온 용기상.<br>12월 아침마다 받을 만했다</p>
+        </div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:-6px">
+      <a class="link" href="#">← 이전 한 통</a><a class="link" href="#">다음 한 통 →</a>
+    </div>
+
+    <!-- 공개일 질문: 분홍 포스트잇 -->
+    <div class="sw" style="--r:-1.5deg;margin:18px 2px 0">
+      <i class="tape t-sky" style="left:50%;margin-left:-38px;top:-10px;width:76px"></i>
+      <div class="paper p-pinkgrid" style="padding:18px 14px 6px">
+        <p class="hand" style="margin:0;font-size:22px;line-height:1.2">지금 이 답들을 읽는 기분은?</p>
+        <p class="small" style="color:#3A3A3A">더 듣고 싶은 답도 함께 적어도 좋아요.</p>
+        <label for="a4" class="sr">답</label>
+        <textarea id="a4" class="write" rows="2" style="padding:6px 0 0;background:repeating-linear-gradient(transparent 0 35px,#141414 35px 36.5px);line-height:36px;font-size:20px;height:80px" placeholder="여기에 적어요"></textarea>
+      </div>
+    </div>
+    <button class="sticker-btn green" type="button" style="--r:1deg;margin-top:auto">트리에 걸기</button>
+  </div></div>
+  <div class="rings" aria-hidden="true"><i style="top:80px"></i><i style="top:136px"></i><i style="top:192px"></i><i style="bottom:195px"></i><i style="bottom:139px"></i><i style="bottom:83px"></i></div>
+</div>
+</section>
+
+<!-- ========== 5. 내 회고 한 장 (공유 이미지) ========== -->
+<section class="shot" aria-labelledby="s5"><h2 id="s5">5 · 내 회고 한 장 (공유 이미지)</h2>
+<div class="phone">
+  <div class="leaf"><div class="leaf-in" style="gap:6px;padding-top:12px">
+    <!-- 여기부터 이미지로 저장되는 영역 -->
+    <figure style="margin:0;position:relative;flex:1;min-height:0" aria-label="털실의 2026 크리스마스 회고 한 장">
+      <div class="row" style="align-items:flex-end">
+        <div>
+          <span class="dymo">털실의 크리스마스</span>
+          <p class="memo" style="font-size:22px;margin:4px 0 0 2px">12.25 열어 본 날</p>
+        </div>
+        <svg class="bignum" width="112" height="52" viewBox="0 0 112 52" style="transform:rotate(5deg);margin-right:-4px" role="img" aria-label="2026">
+          <g font-family="Black Han Sans, Gothic A1, sans-serif" font-size="44" stroke-linejoin="round">
+            <text x="6" y="44" fill="#13B26B" stroke="#BCC4D2" stroke-width="12">2026</text>
+            <text x="6" y="44" fill="#13B26B" stroke="#fff" stroke-width="9">2026</text>
+            <text x="6" y="44" fill="#13B26B">2026</text>
+          </g>
+        </svg>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px 12px;margin-top:16px">
+        <!-- 1 영수증 -->
+        <div class="sw" style="--r:-3deg">
+          <i class="tape t-lemon" style="left:22px;top:-10px;width:60px;--tr:4deg"></i>
+          <div class="paper p-receipt" style="padding:12px 9px 16px">
+            <p class="small" style="font-family:var(--f-mono);color:var(--c-ink-soft)">올해 나를 신나게 한 작은 물건이나 장소는?</p>
+            <p style="margin:4px 0 0;border-top:1.5px dashed #141414;padding-top:5px;font-size:14px;font-weight:700;line-height:1.4">을지로 문구점 2층 스티커 코너</p>
+          </div>
+        </div>
+        <!-- 2 표 조각 -->
+        <div class="sw" style="--r:2.5deg;margin-top:10px">
+          <i class="tape t-candy" style="right:-10px;top:-6px;width:52px;--tr:38deg"></i>
+          <div class="paper p-sky ticket" style="padding:10px 14px 10px 16px;border-left:0">
+            <p class="small" style="color:#2B2B2B">올해의 나에게 이름을 붙인다면?</p>
+            <p class="hand" style="margin:4px 0 0;font-size:21px;line-height:1.15">우당탕 리모델링 중</p>
+          </div>
+        </div>
+        <!-- 3 꼬리표 -->
+        <div class="sw" style="--r:2deg">
+          <i class="tape t-green" style="left:-16px;top:-10px;width:46px;--tr:-35deg"></i>
+          <div class="paper p-mint cut" style="padding:12px 10px 10px">
+            <p class="small" style="color:#2B2B2B">올해 나에게 주는 상은?</p>
+            <p class="hand" style="margin:4px 0 0;font-size:21px;line-height:1.15">버스 대신 걸어 본 상</p>
+          </div>
+        </div>
+        <!-- 4 노트 조각 -->
+        <div class="sw" style="--r:-2deg;margin-top:-4px">
+          <i class="tape t-check" style="left:30px;top:-10px;width:56px;--tr:-3deg"></i>
+          <div class="paper p-lined torn-top" style="padding:12px 8px 8px 34px;background-image:linear-gradient(90deg,transparent 26px,#F27A8F 26px 27px,transparent 27px),repeating-linear-gradient(transparent 0 23px,#8FC3EA 23px 24px)">
+            <p class="small" style="color:#2B2B2B">작년의 나라면 안 했을 일, 올해 해 본 것은?</p>
+            <p class="hand" style="margin:2px 0 0;font-size:21px;line-height:1.15">혼자 캠핑</p>
+          </div>
+        </div>
+        <!-- 5 레몬 메모 -->
+        <div class="sw" style="--r:-1.5deg">
+          <i class="tape t-sky z2" style="left:24px;top:-10px;width:58px;--tr:6deg"></i>
+          <div class="paper p-lemon torn-bot" style="padding:12px 10px 14px">
+            <p class="small" style="color:#2B2B2B">요즘 하루 중 기다려지는 작은 낙은?</p>
+            <p class="hand" style="margin:4px 0 0;font-size:21px;line-height:1.15">퇴근길 편의점 신상 구경</p>
+          </div>
+        </div>
+        <!-- 6 분홍 모눈 -->
+        <div class="sw" style="--r:3deg;margin-top:6px">
+          <i class="tape t-flower" style="right:-10px;top:-6px;width:56px;--tr:34deg"></i>
+          <div class="paper p-pinkgrid cut" style="padding:12px 10px 10px">
+            <p class="small" style="color:#2B2B2B">내년 크리스마스, 어디서 무엇을 먹고 있을까?</p>
+            <p class="hand" style="margin:4px 0 0;font-size:21px;line-height:1.15">제주 바닷가에서 귤</p>
+          </div>
+        </div>
+      </div>
+      <!-- 7 공개일에 쓴 답: 길게 찢은 노트 띠 -->
+      <div class="sw" style="--r:-1deg;margin:20px 0 0">
+        <i class="tape t-black" style="left:-10px;top:8px;width:46px;--tr:-80deg"></i>
+        <i class="tape t-lemon z2" style="right:-10px;top:8px;width:46px;--tr:80deg"></i>
+        <div class="paper p-lined torn-bot" style="padding:10px 14px 16px 36px">
+          <p class="small" style="color:#2B2B2B">지금 이 답들을 읽는 기분은?</p>
+          <p class="hand" style="margin:2px 0 0;font-size:21px;line-height:1.25">다들 비슷하게 살았구나 싶어서 든든하다</p>
+        </div>
+      </div>
+      <svg width="60" height="44" viewBox="-26 -14 52 40" style="position:absolute;left:-2px;bottom:4px;transform:rotate(-12deg)" filter="url(#flat)" aria-hidden="true"><use href="#ribbon" fill="#FF3D8B"/></svg>
+      <p class="small" style="position:absolute;right:0;bottom:2px;font-weight:700;color:var(--c-ink)"><span class="brand"></span></p>
+    </figure>
+    <!-- 이미지 영역 끝 -->
+    <div class="row" style="gap:12px;margin-top:6px">
+      <button class="sticker-btn lemon" type="button" style="flex:1">이미지 저장</button>
+      <button class="link" type="button">공유하기</button>
+    </div>
+  </div></div>
+  <div class="rings" aria-hidden="true"><i style="top:80px"></i><i style="top:136px"></i><i style="top:192px"></i><i style="bottom:195px"></i><i style="bottom:139px"></i><i style="bottom:83px"></i></div>
+  <nav class="flags" aria-label="이동" style="top:330px">
+    <a class="flag f1" href="#">트리</a><a class="flag f2" href="#" aria-current="page">내 답</a><a class="flag f3" href="#">초대</a>
+  </nav>
+</div>
+</section>
+
+</main>
+
+<script>
+/* 트리 그림 복제 */
+const tpl=document.getElementById('tree-tpl');
+document.querySelectorAll('[data-tree]').forEach(el=>el.appendChild(tpl.content.cloneNode(true)));
+/* 오려 붙인 글자 제목: data-text 또는 CSS 변수(--reveal-name)에서 글자를 가져온다 */
+document.querySelectorAll('.ransom').forEach(h=>{
+  let t=h.dataset.text;
+  if(h.dataset.from){t=getComputedStyle(document.documentElement).getPropertyValue(h.dataset.from).trim().replace(/^["']|["']$/g,'');}
+  h.setAttribute('aria-label',t);
+  let i=0;
+  t.split(/\s+/).forEach(word=>{
+    const w=document.createElement('span');w.className='w';w.setAttribute('aria-hidden','true');
+    for(const ch of word){const s=document.createElement('span');s.className='k'+([0,1,2,4,5,3,6][i%7]);s.textContent=ch;i++;w.appendChild(s);}
+    h.appendChild(w);
+  });
+});
+</script>
+</body>
+</html>

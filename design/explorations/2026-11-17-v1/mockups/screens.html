@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retrospect(가칭) 화면 목업 — 초안</title>
+<!-- 상태: 초안 (대표 선택 대기). 명세: docs/design/screens/*.md, 토큰: docs/design/tokens.md.
+     외부 CDN·외부 글꼴·이미지 파일 없음. 글꼴은 이름만 적고 시스템 글꼴로 대신한다.
+     공개 전 장면에는 남의 답 본문을 넣지 않았다. 닉네임과 답은 지어낸 예시다. -->
+<style>
+:root{
+  --color-paper:#F7F0E4; --color-paperDeep:#EDE3D1; --color-ink:#2A2320; --color-inkSoft:#5C5049; --color-line:#8A7B6B;
+  --color-postmark:#A83E2C; --color-onPostmark:#F7F0E4; --color-stamp:#2E5B4B; --color-onStamp:#F7F0E4; --color-notice:#2E5B4B;
+  --color-reveal-bg:#1C1916; --color-reveal-surface:#2A2521; --color-reveal-text:#F1E7D8; --color-reveal-textSoft:#BFB2A0; --color-reveal-glow:#E9A55B;
+  --space-1:4px; --space-2:8px; --space-3:12px; --space-4:16px; --space-5:24px; --space-6:32px; --space-7:48px;
+  --size-touch:44px; --size-button:52px;
+  --font-sans:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;
+  --font-serif:"Gowun Batang","Noto Serif KR","Nanum Myeongjo",serif;
+  --radius-s:4px; --radius-m:10px; --radius-l:20px; --radius-pill:999px;
+  --shadow-paper:0 1px 2px rgba(42,35,32,.12),0 4px 12px rgba(42,35,32,.08); --shadow-lift:0 6px 20px rgba(42,35,32,.18);
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:#CFC5B5;font-family:var(--font-sans);color:var(--color-ink);padding:24px 0;}
+.page-head{max-width:820px;margin:0 auto 16px;padding:0 16px;font-size:14px;line-height:1.6}
+.page-head h1{font-family:var(--font-serif);font-size:22px;margin:0 0 4px}
+.grid{display:flex;flex-wrap:wrap;gap:32px 24px;justify-content:center}
+figure{margin:0;width:390px;max-width:100%}
+figcaption{font-size:13px;font-weight:600;padding:0 8px 8px;color:#2A2320}
+.phone{position:relative;width:100%;height:844px;overflow:hidden;background:var(--color-paper);border-radius:28px;box-shadow:0 0 0 1px #8A7B6B,0 10px 30px rgba(0,0,0,.18);
+  background-image:radial-gradient(rgba(42,35,32,.035) 1px,transparent 1.2px),radial-gradient(rgba(42,35,32,.025) 1px,transparent 1.2px);background-size:7px 7px,11px 11px;background-position:0 0,3px 5px}
+.phone.dark{background:var(--color-reveal-bg);color:var(--color-reveal-text);background-image:none}
+.status{height:44px}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:0 var(--space-2);min-height:var(--size-touch)}
+.icon-btn{min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:inherit;font:600 15px var(--font-sans);padding:0 8px;border-radius:var(--radius-m)}
+.brandname{font-size:13px;color:var(--color-inkSoft);font-weight:600;letter-spacing:.02em}
+.body{padding:0 var(--space-4)}
+.display{font:700 28px/1.3 var(--font-serif);margin:var(--space-3) 0 var(--space-2)}
+.question{font:700 22px/1.45 var(--font-serif);margin:0}
+.text{font-size:16px;line-height:1.6;margin:0 0 var(--space-3)}
+.caption{font-size:13px;line-height:1.5;color:var(--color-inkSoft);margin:0}
+.dark .caption{color:var(--color-reveal-textSoft)}
+.dark .envelope .caption{color:var(--color-inkSoft)}
+.label{display:block;font:600 15px/1.4 var(--font-sans);margin:var(--space-4) 0 var(--space-2)}
+.input{width:100%;min-height:48px;border:1.5px solid var(--color-line);border-radius:var(--radius-s);background:var(--color-paperDeep);font:16px var(--font-sans);padding:12px;color:var(--color-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:var(--space-2)}
+.chip{min-height:44px;padding:0 16px;border-radius:var(--radius-pill);border:1.5px solid var(--color-line);background:transparent;font:600 15px var(--font-sans);color:var(--color-ink)}
+.chip[aria-pressed="true"],.chip[aria-checked="true"]{background:var(--color-stamp);border-color:var(--color-stamp);color:var(--color-onStamp)}
+.btn{display:flex;width:100%;align-items:center;justify-content:center;min-height:var(--size-button);border-radius:var(--radius-m);font:600 16px var(--font-sans);border:0}
+.btn-primary{background:var(--color-postmark);color:var(--color-onPostmark)}
+.btn-secondary{background:transparent;border:1.5px solid var(--color-stamp);color:var(--color-stamp);min-height:48px}
+.dark .btn-primary{background:var(--color-reveal-glow);color:var(--color-reveal-bg)}
+.dark .btn-secondary{border-color:var(--color-reveal-textSoft);color:var(--color-reveal-text)}
+.link{min-height:44px;display:inline-flex;align-items:center;color:var(--color-stamp);font:600 15px var(--font-sans);text-decoration:underline;text-underline-offset:3px;background:none;border:0;padding:0}
+.dock{position:absolute;left:0;right:0;bottom:0;padding:var(--space-3) var(--space-4) 28px;display:grid;gap:var(--space-2);background:linear-gradient(transparent,var(--color-paper) 22%)}
+.dark .dock{background:linear-gradient(transparent,var(--color-reveal-bg) 22%)}
+.card{background:var(--color-paperDeep);border-radius:var(--radius-m);box-shadow:var(--shadow-paper);padding:var(--space-4)}
+.notice{background:var(--color-paperDeep);color:var(--color-notice);border-radius:var(--radius-m);padding:12px 14px;font-size:15px;line-height:1.5;display:flex;gap:8px;align-items:flex-start;justify-content:space-between}
+/* 우표: 톱니 테두리 */
+.stamp{position:relative;display:inline-block;padding:7px;background:radial-gradient(circle,transparent 3.4px,#FFFBF3 3.9px) -5px -5px/10px 10px;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
+.stamp-in{display:block;padding:8px 12px;font:700 15px/1.3 var(--font-serif);min-width:120px}
+.stamp-row{display:flex;align-items:center;gap:var(--space-3);margin:var(--space-3) 0}
+.postmark{width:76px;height:76px;transform:rotate(-8deg);flex:none}
+.tree{width:100%;height:auto;display:block}
+.tree .orn{cursor:pointer}
+.tree .sway{transform-box:fill-box;transform-origin:50% 0;animation:sway 4s ease-in-out infinite}
+@keyframes sway{0%,100%{rotate:-3deg}50%{rotate:3deg}}
+.tree .glow{animation:glow 3s ease-in-out infinite}
+@keyframes glow{50%{filter:drop-shadow(0 0 6px #E8C36A)}}
+.snow{position:absolute;inset:0;pointer-events:none}
+.snow i{position:absolute;width:5px;height:5px;border-radius:50%;background:#fff;opacity:.8;animation:fall 9s linear infinite}
+@keyframes fall{from{transform:translateY(-20px)}to{transform:translateY(560px)}}
+.nicks{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.nick{font-size:13px;padding:4px 10px;border-radius:var(--radius-pill);background:var(--color-paperDeep);color:var(--color-ink)}
+.nick b{font-size:11px;margin-left:4px;color:var(--color-postmark)}
+.paperlines{background:repeating-linear-gradient(var(--color-paperDeep) 0 29px,#D9CCB6 29px 30px);border:1.5px solid var(--color-line);border-radius:var(--radius-s);min-height:210px;padding:4px 12px;font:18px/30px var(--font-serif);color:var(--color-ink)}
+.paperlines .ph{color:var(--color-inkSoft)}
+.caret{display:inline-block;width:2px;height:20px;background:var(--color-postmark);vertical-align:-3px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.sections{display:flex;gap:6px;font-size:13px;color:var(--color-inkSoft);margin:var(--space-2) 0 var(--space-3)}
+.sections b{color:var(--color-ink)}
+.qcard{background:#FFFBF3;border-radius:var(--radius-m);box-shadow:var(--shadow-lift);padding:20px 18px;position:relative}
+.qcard:before{content:"";position:absolute;left:0;right:0;top:0;height:6px;border-radius:var(--radius-m) var(--radius-m) 0 0;background:repeating-linear-gradient(90deg,#A83E2C 0 14px,#FFFBF3 14px 20px,#2E5B4B 20px 34px,#FFFBF3 34px 40px)}
+.qrow{display:flex;gap:var(--space-4);margin:var(--space-2) 0}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--color-paper);border-radius:var(--radius-l) var(--radius-l) 0 0;box-shadow:0 -8px 30px rgba(0,0,0,.2);padding:var(--space-3) var(--space-4) 28px}
+.scrim{position:absolute;inset:0;background:rgba(42,35,32,.45)}
+.grab{width:40px;height:4px;border-radius:2px;background:var(--color-line);margin:0 auto var(--space-3)}
+.kbd{position:absolute;left:0;right:0;bottom:0;height:250px;background:#D4CDC3;border-top:1px solid #b9b0a3;display:grid;place-items:center;color:#5C5049;font-size:13px}
+.hourglass{width:22px;height:28px}
+.hourglass .sand{animation:sand 2.4s linear infinite}
+@keyframes sand{0%{opacity:.2}50%{opacity:1}100%{opacity:.2}}
+.timer{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--color-stamp);font-weight:600}
+.envelope{background:var(--color-paper);color:var(--color-ink);border-radius:6px;box-shadow:0 10px 30px rgba(0,0,0,.4);padding:22px 20px;position:relative;overflow:hidden}
+.envelope .flap{position:absolute;left:0;right:0;top:0;height:70px;background:linear-gradient(to bottom right,transparent 49.5%,#D9CCB6 50%) left/50% 100% no-repeat,linear-gradient(to bottom left,transparent 49.5%,#D9CCB6 50%) right/50% 100% no-repeat;opacity:.6}
+.letter{background:#FFFBF3;color:var(--color-ink);border-radius:4px;padding:18px;font:18px/1.7 var(--font-serif);box-shadow:0 4px 12px rgba(0,0,0,.3)}
+.state-list{display:grid;gap:12px}
+.skeleton{background:var(--color-paperDeep);border-radius:var(--radius-m)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.swatch{width:44px;height:44px;border-radius:50%;border:3px solid transparent;box-shadow:0 0 0 1px #8A7B6B}
+.swatch[aria-checked="true"]{border-color:var(--color-paper);box-shadow:0 0 0 2px var(--color-ink)}
+.swatches{display:flex;gap:14px;align-items:flex-end}
+.swatches span{font-size:12px;display:block;text-align:center;margin-top:4px}
+.mini-tree{width:140px;flex:none}
+:focus-visible{outline:2px solid var(--color-postmark);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<header class="page-head">
+  <h1>화면 목업 (초안, 대표 선택 대기)</h1>
+  <p>390px 모바일 기준. 시안 A "소인 찍힌 엽서" + 공개일 장면만 시안 B 바탕(섞어 쓰기 안). 서비스 이름은 <b data-brand="name"></b>, 공개일 화면 이름은 "<span data-brand="revealName"></span>"(임시). 두 값은 이 파일 스크립트의 <code>BRAND</code> 한 곳에서 바꾼다. 글꼴은 Pretendard·고운바탕 이름만 적었고, 설치되지 않은 기기에서는 시스템 글꼴로 보인다.</p>
+</header>
+<main class="grid">
+
+<!-- 1 시즌 만들기 -->
+<figure><figcaption>1. 시즌 만들기 (빈 상태에서 입력 중)</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="닫기">닫기</button><span class="brandname" data-brand="name"></span><span style="width:44px"></span></div>
+  <div class="body">
+    <h2 class="display" style="margin-top:0">새 시즌을 엽니다</h2>
+    <div class="card" style="display:flex;gap:12px;align-items:center;padding:8px 12px">
+      <div class="mini-tree tree-slot" style="width:92px" data-tree='{"seed":"create","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"2026. 12. 25 공개","answers":[]}'></div>
+      <p class="caption">엽서 미리보기. 적는 대로 바로 바뀌어요.</p>
+    </div>
+    <label class="label" for="theme">테마</label>
+    <input class="input" id="theme" value="크리스마스 회고">
+    <span class="label" id="qs">질문 세트</span>
+    <div class="chips" role="radiogroup" aria-labelledby="qs">
+      <button class="chip" role="radio" aria-checked="true">연말 회고</button><button class="chip" role="radio" aria-checked="false">n일 챌린지</button><button class="chip" role="radio" aria-checked="false">관계 회고</button></div>
+    <button class="link">질문 목록 펼치기</button>
+    <label class="label" for="rv" style="margin-top:4px">언제 함께 열까요?</label>
+    <input class="input" id="rv" value="2026. 12. 25. 오후 7:00" aria-describedby="rvh">
+    <p class="caption" id="rvh" style="margin-top:6px">이날 전에는 서로의 답이 보이지 않아요.</p>
+    <span class="label" id="sc">시즌 색</span>
+    <div class="swatches" role="radiogroup" aria-labelledby="sc">
+      <div><button class="swatch" role="radio" aria-checked="true" aria-label="크리스마스 숲" style="background:#24513A"></button><span>크리스마스 숲</span></div>
+      <div><button class="swatch" role="radio" aria-checked="false" aria-label="겨울밤" style="background:#24304F"></button><span>겨울밤</span></div>
+      <div><button class="swatch" role="radio" aria-checked="false" aria-label="자두꽃" style="background:#6B3B57"></button><span>자두꽃</span></div></div>
+    <p class="caption" style="margin-top:10px">열람 범위: 초대 링크가 있는 사람만 들어올 수 있어요.</p>
+  </div>
+  <div class="dock"><button class="btn btn-primary">시즌 열기</button></div>
+</div></figure>
+
+<!-- 1b 완료 시트 -->
+<figure><figcaption>1b. 시즌을 연 직후 (완료 시트)</figcaption>
+<div class="phone"><div class="status"></div><div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-label="시즌을 열었어요"><div class="grab"></div>
+    <div class="stamp-row" style="justify-content:center">
+      <span class="stamp"><span class="stamp-in" style="background:#9E2F2A;color:#F7F0E4">크리스마스 회고</span></span>
+      <svg class="postmark" viewBox="0 0 80 80" aria-hidden="true"><g fill="none" stroke="#A83E2C" stroke-width="2" opacity=".85"><circle cx="40" cy="40" r="34"/><circle cx="40" cy="40" r="26"/></g><text x="40" y="45" text-anchor="middle" font-size="14" font-weight="700" fill="#A83E2C" font-family="Pretendard,system-ui">12.25</text></svg></div>
+    <h2 class="display" style="text-align:center">시즌을 열었어요</h2>
+    <p class="text" style="text-align:center">초대 링크를 보내면, 받은 사람은 가입 없이 바로 답을 걸 수 있어요.</p>
+    <div style="display:grid;gap:8px"><button class="btn btn-primary">초대 링크 복사</button><button class="btn btn-secondary">공유하기</button>
+    <button class="link" style="justify-self:center">트리 보러 가기</button></div>
+    <p class="caption" aria-live="polite" style="text-align:center">복사했어요</p>
+  </div>
+</div></figure>
+
+<!-- 2a 초대 랜딩 -->
+<figure><figcaption>2a. 초대 랜딩 — 탭 1 "질문 한 장 뽑기"</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><span class="brandname" data-brand="name" style="padding-left:8px"></span><span></span></div>
+  <div class="body">
+    <div class="stamp-row"><span class="stamp"><span class="stamp-in" style="background:#9E2F2A;color:#F7F0E4">크리스마스 회고</span></span>
+      <svg class="postmark" viewBox="0 0 80 80" aria-label="12월 25일 공개" role="img"><g fill="none" stroke="#A83E2C" stroke-width="2" opacity=".85"><circle cx="40" cy="40" r="34"/><circle cx="40" cy="40" r="26"/><path d="M76 30 q6 4 12 0 M76 40 q6 4 12 0 M76 50 q6 4 12 0"/></g><text x="40" y="45" text-anchor="middle" font-size="14" font-weight="700" fill="#A83E2C" font-family="Pretendard,system-ui">12.25</text></svg></div>
+    <p class="text"><b>호두</b>님이 트리에 초대했어요</p>
+    <div class="tree-slot" style="width:78%;margin:0 auto" data-tree='{"seed":"xmas2026","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"12월 25일에 열려요","sway":true,"answers":"12"}'></div>
+    <p class="caption" style="text-align:center;margin-top:4px">벌써 답 12개가 걸려 있어요</p>
+    <p class="text" style="margin-top:12px">질문 한 장을 뽑아 답을 적고 트리에 걸어요. 12월 25일, <span data-brand="revealName"></span>(임시)에 함께 열어요.</p>
+  </div>
+  <div class="dock"><button class="btn btn-primary">질문 한 장 뽑기</button><button class="link" style="justify-self:center">로그인하고 참여하기</button></div>
+</div></figure>
+
+<!-- 2b 답 쓰기 -->
+<figure><figcaption>2b. 답 쓰기 (3분 쓰기 켬) — 탭 2 "트리에 걸기"</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="트리로 돌아가기">← 트리로</button><button class="icon-btn" aria-pressed="true" style="color:#2E5B4B">3분 쓰기 켬</button></div>
+  <div class="body">
+    <div class="sections" aria-label="지난날의 질문"><b>지난날</b><span aria-hidden="true">·</span><span>오늘</span><span aria-hidden="true">·</span><span>다가올 날</span></div>
+    <div class="qcard"><p class="timer"><svg class="hourglass" viewBox="0 0 22 28" aria-hidden="true"><path d="M3 2h16M3 26h16M5 2c0 8 12 8 12 12S5 18 5 26M17 2c0 8-12 8-12 12s12 4 12 12" fill="none" stroke="#2E5B4B" stroke-width="1.6"/><path class="sand" d="M11 13v8" stroke="#A83E2C" stroke-width="1.6"/><path d="M7 25h8l-4-3z" fill="#A83E2C"/></svg>3분 쓰기 중</p>
+      <h1 class="question" id="q1" style="margin-top:8px">올해 나를 신나게 한 작은 물건이나 장소는?</h1></div>
+    <div class="qrow"><button class="link">다른 질문 뽑기</button><button class="link">질문 고르기</button></div>
+    <div class="paperlines" role="textbox" aria-multiline="true" aria-labelledby="q1"><span class="ph">한 단어여도 좋아요.</span><span class="caret"></span></div>
+  </div>
+  <div class="dock" style="bottom:250px;padding-bottom:12px"><button class="btn btn-primary">트리에 걸기</button></div>
+  <div class="kbd" aria-hidden="true">키보드</div>
+</div></figure>
+
+<!-- 2c 3분 지남 -->
+<figure><figcaption>2c. 3분이 지났을 때 — 실패 표시 없음, 계속 쓴다</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="트리로 돌아가기">← 트리로</button><button class="icon-btn" aria-pressed="true" style="color:#2E5B4B">3분 쓰기 켬</button></div>
+  <div class="body">
+    <div class="sections" aria-label="오늘의 질문"><span>지난날</span><span aria-hidden="true">·</span><b>오늘</b><span aria-hidden="true">·</span><span>다가올 날</span></div>
+    <div class="qcard"><h1 class="question" id="q5">요즘 하루 중 기다려지는 작은 낙은?</h1></div>
+    <div class="notice" role="status" aria-live="polite" style="margin:12px 0"><span>3분이 지났어요. 더 쓰고 싶으면 그대로 이어 써도 돼요.</span><button class="icon-btn" style="color:#2E5B4B;flex:none">알겠어요</button></div>
+    <div class="paperlines" role="textbox" aria-multiline="true" aria-labelledby="q5">퇴근길에 들르는 붕어빵 가게. 아저씨가 팥을 꼬리까지 넣어 준다. 그리고<span class="caret"></span></div>
+  </div>
+  <div class="dock" style="bottom:250px;padding-bottom:12px"><button class="btn btn-primary">트리에 걸기</button></div>
+  <div class="kbd" aria-hidden="true">키보드</div>
+</div></figure>
+
+<!-- 2d 닉네임 -->
+<figure><figcaption>2d. 닉네임 시트 (처음 한 번) — 탭 3 "이 이름으로 걸기"</figcaption>
+<div class="phone"><div class="status"></div><div class="scrim"></div>
+  <div class="sheet" role="dialog" aria-labelledby="nk" style="bottom:250px;border-radius:20px 20px 0 0"><div class="grab"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2 id="nk" class="question" style="font-size:20px">트리에 어떤 이름으로 걸까요?</h2><button class="icon-btn" aria-label="닫기">✕</button></div>
+    <label class="label" for="nick">닉네임</label><input class="input" id="nick" value="호빵" aria-describedby="nkh">
+    <p class="caption" id="nkh" style="margin:6px 0 12px">다른 사람에게는 이 이름만 보여요. 1–20자.</p>
+    <button class="btn btn-primary">이 이름으로 걸기</button></div>
+  <div class="kbd" aria-hidden="true">키보드</div>
+</div></figure>
+
+<!-- 2e 건 직후 -->
+<figure><figcaption>2e. 건 직후 (게스트) — 계정 연결 권유</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="body" style="padding-top:12px">
+    <div class="tree-slot" style="width:70%;margin:0 auto" data-tree='{"seed":"xmas2026","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"12월 25일에 열려요","answers":"13m"}'></div>
+    <h2 class="display" style="text-align:center">트리에 걸었어요</h2>
+    <p class="text" style="text-align:center">12월 25일, <span data-brand="revealName"></span>(임시)에 함께 열어요.</p>
+    <div class="card" style="margin-top:8px"><p class="text" style="margin-bottom:8px"><b>내 회고 보관하기</b><br>다른 기기에서도 내 답을 보려면 문자로 한 번만 확인해요.</p>
+      <div style="display:flex;gap:8px"><button class="btn btn-secondary" style="flex:1">내 회고 보관하기</button><button class="icon-btn" style="color:#5C5049">나중에</button></div></div>
+  </div>
+  <div class="dock"><button class="btn btn-primary">하나 더 뽑기</button><button class="btn btn-secondary">트리 보러 가기</button></div>
+</div></figure>
+
+<!-- 3a 트리 빈 상태 -->
+<figure><figcaption>3a. 트리 — 빈 상태 (답 0개). 빈 고리·자리표시 없음</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><span class="brandname" data-brand="name" style="padding-left:8px"></span><button class="icon-btn" aria-label="초대 링크 공유" style="color:#2E5B4B">초대하기</button></div>
+  <div class="body">
+    <p class="display" style="font-size:24px">38밤 자면 <span data-brand="revealName"></span></p>
+    <div class="tree-slot" data-tree='{"seed":"empty","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"12월 25일에 열려요","answers":[]}'></div>
+    <p class="caption" style="text-align:center">첫 답을 걸어 주세요</p>
+  </div>
+  <div class="dock"><button class="btn btn-primary">질문 한 장 뽑기</button><button class="link" style="justify-self:center">내 회고 한 장</button></div>
+</div></figure>
+
+<!-- 3b 트리 공개 전 -->
+<figure><figcaption>3b. 트리 — 공개 전 (개수·닉네임만)</figcaption>
+<div class="phone"><div class="status"></div><div class="snow" aria-hidden="true"><i style="left:12%;animation-delay:-1s"></i><i style="left:34%;animation-delay:-5s"></i><i style="left:58%;animation-delay:-3s"></i><i style="left:81%;animation-delay:-7s"></i><i style="left:92%;animation-delay:-2s"></i></div>
+  <div class="bar"><span class="brandname" data-brand="name" style="padding-left:8px"></span><button class="icon-btn" aria-label="초대 링크 공유" style="color:#2E5B4B">초대하기</button></div>
+  <div class="body">
+    <p class="display" style="font-size:24px;margin-top:0">8밤 자면 <span data-brand="revealName"></span></p>
+    <div class="tree-slot" data-tree='{"seed":"xmas2026","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"12월 25일에 열려요","sway":true,"answers":"12m"}'></div>
+    <p class="caption" style="text-align:center">답 12개가 걸려 있어요 · <button class="link" style="font-size:13px">목록으로 보기</button></p>
+    <p class="caption" style="margin-top:10px;font-weight:600;color:#2A2320" id="who">함께 건 사람</p>
+    <ul class="nicks" aria-labelledby="who" style="list-style:none;padding:0;margin:6px 0 0"><li class="nick">귤</li><li class="nick">눈사람</li><li class="nick">모과</li><li class="nick">솔방울</li><li class="nick">털장갑</li><li class="nick">호빵<b>나</b></li></ul>
+  </div>
+  <div class="dock"><button class="btn btn-primary">질문 한 장 뽑기</button></div>
+</div></figure>
+
+<!-- 3c 장식 누름 -->
+<figure><figcaption>3c. 공개 전, 남의 장식을 눌렀을 때 — 본문 자리는 봉인</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><span class="brandname" data-brand="name" style="padding-left:8px"></span><span></span></div>
+  <div class="body">
+    <div class="tree-slot" style="opacity:.55" data-tree='{"seed":"xmas2026","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"12월 25일에 열려요","answers":"12m"}'></div>
+  </div>
+  <div class="sheet" role="dialog" aria-label="솔방울님이 건 답"><div class="grab"></div>
+    <div style="display:flex;gap:14px;align-items:center">
+      <svg width="64" height="48" viewBox="0 0 64 48" aria-hidden="true"><rect x="2" y="4" width="60" height="40" rx="3" fill="#F7F0E4" stroke="#2A2320"/><path d="M2 4 L32 28 L62 4" fill="none" stroke="#2A2320"/><circle cx="32" cy="27" r="7" fill="#9E2F2A"/></svg>
+      <div><p class="text" style="margin:0"><b>솔방울</b>님이 걸었어요.</p><p class="caption">12월 25일에 열려요. 그때 함께 읽어요.</p></div></div>
+    <hr style="border:0;border-top:1px solid #8A7B6B;margin:16px 0">
+    <p class="caption" style="font-weight:600;color:#2A2320">내 장식을 누르면</p>
+    <div class="card" style="margin-top:6px;background:#FFFBF3"><p class="caption">내가 건 답 · 다가올 날</p><p style="font:700 17px/1.4 var(--font-serif);margin:4px 0">내년 크리스마스, 어디서 무엇을 먹고 있을까?</p><p style="font:17px/1.6 var(--font-serif);margin:0">바닷가 민박에서 굴 넣은 떡국</p><button class="link">고치기</button></div>
+  </div>
+</div></figure>
+
+<!-- 3d 트리 공개 후 -->
+<figure><figcaption>3d. 트리 — 공개 후</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><span class="brandname" data-brand="name" style="padding-left:8px"></span><button class="icon-btn" aria-label="초대 링크 공유" style="color:#2E5B4B">초대하기</button></div>
+  <div class="body">
+    <p class="display" style="font-size:24px;margin-top:0"><span data-brand="revealName"></span>이에요. 함께 열어 볼까요?</p>
+    <div class="tree-slot" data-tree='{"seed":"xmas2026","palette":"xmas","pattern":"snow","title":"크리스마스 회고","reveal":"12월 25일에 열었어요","opened":true,"glow":true,"answers":"12m"}'></div>
+    <p class="caption" style="text-align:center">답 12개가 도착했어요 · <button class="link" style="font-size:13px">목록으로 보기</button></p>
+  </div>
+  <div class="dock"><button class="btn btn-primary">한 통씩 열기</button><button class="link" style="justify-self:center">내 회고 한 장</button></div>
+</div></figure>
+
+<!-- 4a 공개일 시작 -->
+<figure><figcaption>4a. 공개일 화면 — 시작 (섞어 쓰기: 어두운 바탕)</figcaption>
+<div class="phone dark"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="트리로 돌아가기">← 트리로</button><span></span></div>
+  <div class="body" style="padding-top:120px;text-align:center">
+    <svg width="120" height="90" viewBox="0 0 120 90" aria-hidden="true"><rect x="6" y="10" width="108" height="72" rx="4" fill="#F7F0E4"/><path d="M6 10 L60 50 L114 10" fill="none" stroke="#2A2320" stroke-width="1.5"/><circle cx="60" cy="48" r="10" fill="#9E2F2A"/><g transform="translate(92 26) rotate(-8)" fill="none" stroke="#A83E2C" stroke-width="1.5"><circle r="14"/><circle r="10"/></g></svg>
+    <h1 class="display"><span data-brand="revealName"></span>이에요</h1>
+    <p class="text" style="color:#BFB2A0">트리에 걸린 답이 한 통씩 도착했어요.<br>천천히 열어 봐요.</p>
+  </div>
+  <div class="dock"><button class="btn btn-primary">첫 통 열기</button></div>
+</div></figure>
+
+<!-- 4b 한 통 열림 -->
+<figure><figcaption>4b. 한 통 열림 — 몇 번째·남은 개수 표시 없음 (공개 후라 본문 있음)</figcaption>
+<div class="phone dark"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="트리로 돌아가기">← 트리로</button><span></span></div>
+  <div class="body" style="padding-top:40px">
+    <article class="envelope" aria-label="귤님의 답"><div class="flap" aria-hidden="true"></div>
+      <div style="position:relative;display:flex;justify-content:space-between;align-items:flex-start;margin-top:30px">
+        <div><p class="caption">지난날</p><h2 style="font:700 19px/1.45 var(--font-serif);margin:4px 0 0">올해 나를 신나게 한 작은 물건이나 장소는?</h2></div>
+        <svg width="56" height="56" viewBox="0 0 80 80" style="transform:rotate(-8deg);flex:none" aria-hidden="true"><g fill="none" stroke="#A83E2C" stroke-width="2.4"><circle cx="40" cy="40" r="34"/><circle cx="40" cy="40" r="26"/></g><text x="40" y="46" text-anchor="middle" font-size="16" font-weight="700" fill="#A83E2C">12.25</text></svg></div>
+      <div class="letter" tabindex="-1" style="margin-top:16px">동네 도서관 3층 창가 자리. 오후 네 시쯤 해가 책상 끝까지 들어온다.</div>
+      <p class="caption" style="margin-top:12px;text-align:right">— 귤님이 보냈어요</p>
+    </article>
+  </div>
+  <div class="dock"><button class="btn btn-primary">다음 한 통</button><button class="btn btn-secondary">트리로</button></div>
+</div></figure>
+
+<!-- 4c 마지막 질문 -->
+<figure><figcaption>4c. 마지막 장면 — 공개일 질문</figcaption>
+<div class="phone dark"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="트리로 돌아가기">← 트리로</button><span></span></div>
+  <div class="body" style="padding-top:24px">
+    <p class="caption">오늘</p>
+    <h1 class="question" id="q7" style="font-size:24px;margin:6px 0">지금 이 답들을 읽는 기분은?</h1>
+    <p class="caption" style="margin-bottom:14px">더 듣고 싶은 답도 함께 적어도 좋아요.</p>
+    <div class="paperlines" role="textbox" aria-multiline="true" aria-labelledby="q7" style="min-height:260px"><span class="ph">한 단어여도 좋아요.</span></div>
+  </div>
+  <div class="dock"><button class="btn btn-primary">트리에 걸기</button><button class="btn btn-secondary">나중에 적을게요</button></div>
+</div></figure>
+
+<!-- 5a 내 회고 한 장 -->
+<figure><figcaption>5a. 내 회고 한 장 — 미리보기 (내 답만)</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="bar"><button class="icon-btn" aria-label="닫기">닫기</button><span></span></div>
+  <div class="body">
+    <h1 class="display" style="margin-top:0">내 회고 한 장</h1>
+    <div role="img" aria-label="크리스마스 회고 내 회고 한 장. 올해 나를 신나게 한 작은 물건이나 장소는? 새로 산 빨간 우산. 올해의 나에게 이름을 붙인다면? 느긋한 탐험가. 올해 나에게 주는 상은? 국물 요리 연구상. 요즘 하루 중 기다려지는 작은 낙은? 퇴근길 붕어빵." style="aspect-ratio:4/5;background:#FFFBF3;border-radius:10px;box-shadow:var(--shadow-paper);padding:18px;position:relative;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start">
+        <span class="stamp"><span class="stamp-in" style="background:#24513A;color:#F7F0E4;font-size:13px;min-width:0">크리스마스 회고</span></span>
+        <div style="text-align:center"><svg width="62" height="62" viewBox="0 0 80 80" style="transform:rotate(-8deg)"><g fill="none" stroke="#A83E2C" stroke-width="2.4" opacity=".9"><circle cx="40" cy="40" r="34"/><circle cx="40" cy="40" r="26"/></g><text x="40" y="38" text-anchor="middle" font-size="11" fill="#A83E2C">2026</text><text x="40" y="52" text-anchor="middle" font-size="14" font-weight="700" fill="#A83E2C">12.25</text></svg><p class="caption" style="font-size:11px">12월 25일에 열려요</p></div></div>
+      <h2 style="font:700 20px/1.3 var(--font-serif);margin:8px 0 10px">호빵의 크리스마스 회고</h2>
+      <dl style="margin:0;display:grid;gap:9px;font-family:var(--font-serif)">
+        <div><dt class="caption" style="font-size:12px">올해 나를 신나게 한 작은 물건이나 장소는?</dt><dd style="margin:0;font-size:17px">새로 산 빨간 우산</dd></div>
+        <div><dt class="caption" style="font-size:12px">올해의 나에게 이름을 붙인다면?</dt><dd style="margin:0;font-size:17px">느긋한 탐험가</dd></div>
+        <div><dt class="caption" style="font-size:12px">올해 나에게 주는 상은?</dt><dd style="margin:0;font-size:17px">국물 요리 연구상</dd></div>
+        <div><dt class="caption" style="font-size:12px">요즘 하루 중 기다려지는 작은 낙은?</dt><dd style="margin:0;font-size:17px">퇴근길 붕어빵</dd></div></dl>
+      <p class="caption" style="position:absolute;left:18px;bottom:12px;font-size:11px" data-brand="name"></p>
+    </div>
+    <div class="chips" style="margin:12px 0"><button class="chip">답 고르기</button><button class="chip">색 바꾸기</button></div>
+  </div>
+  <div class="dock"><p class="caption" style="text-align:center">내 답만 담겨요. 다른 사람의 답은 들어가지 않아요.</p><button class="btn btn-primary">이미지로 저장</button><button class="btn btn-secondary">공유하기</button></div>
+</div></figure>
+
+<!-- 6 상태 모음 -->
+<figure><figcaption>6. 상태 모음 — 로딩·오류·입력 확인 (빨강 경고 없음)</figcaption>
+<div class="phone"><div class="status"></div>
+  <div class="body state-list">
+    <p class="caption" style="font-weight:600;color:#2A2320">로딩 (트리)</p>
+    <div aria-busy="true" style="display:flex;gap:12px;align-items:center"><svg width="70" height="80" viewBox="0 0 300 300" aria-hidden="true"><polygon points="150,28 204,118 184,118 238,204 214,204 268,292 32,292 86,204 62,204 116,118 96,118" fill="#EDE3D1"/></svg><p class="text" style="margin:0">트리를 가져오는 중…</p></div>
+    <p class="caption" style="font-weight:600;color:#2A2320">오류 (걸기)</p>
+    <div class="notice" role="alert" style="color:#2A2320">연결이 잠깐 끊겼어요. 적은 답은 이 기기에 그대로 있어요. 다시 걸어 주세요.</div>
+    <button class="btn btn-primary">다시 걸기</button>
+    <p class="caption" style="font-weight:600;color:#2A2320">오류 (링크)</p>
+    <div class="card"><p class="text" style="margin:0">이 초대 링크로는 들어갈 수 없어요. 링크를 보낸 분께 다시 받아 주세요.</p></div>
+    <p class="caption" style="font-weight:600;color:#2A2320">입력 확인 (빈 답으로 걸기)</p>
+    <div class="paperlines" style="min-height:90px" aria-describedby="e1"></div>
+    <p class="caption" id="e1" style="color:#2E5B4B;font-weight:600">한 단어만 적어도 걸 수 있어요.</p>
+    <p class="caption" style="font-weight:600;color:#2A2320">공개 전에 공개일 화면 주소로 옴</p>
+    <div class="card"><p class="text" style="margin:0">아직 열리기 전이에요. 12월 25일에 만나요.</p></div>
+  </div>
+</div></figure>
+
+</main>
+<script>
+/* 오브제 틀: 트리. docs/design/object-frame.md 규칙을 그대로 따른다. */
+const BRAND = { name: "Retrospect(가칭)", revealName: "도착하는 날" }; // 이름 자리: 여기 한 곳만 바꾼다.
+const PALETTES = {
+  xmas:        { label: "크리스마스 숲", body: "#24513A", bodyText: "#F7F0E4", accent: "#9E2F2A", shine: "#E8C36A", ribbon: "#9E2F2A", ribbonText: "#F7F0E4" },
+  winterNight: { label: "겨울밤",       body: "#24304F", bodyText: "#F7F0E4", accent: "#E2B04A", shine: "#E2B04A", ribbon: "#E2B04A", ribbonText: "#24304F" },
+  plum:        { label: "자두꽃",       body: "#6B3B57", bodyText: "#F7F0E4", accent: "#F2C9C4", shine: "#F2C9C4", ribbon: "#F2C9C4", ribbonText: "#6B3B57" }
+};
+const INK = "#2A2320", PAPER = "#F7F0E4", PAPER_DEEP = "#EDE3D1";
+const SILHOUETTE = [[150,28],[204,118],[184,118],[238,204],[214,204],[268,292],[32,292],[86,204],[62,204],[116,118],[96,118]];
+
+function rng(seed) { let a = 0; for (const c of String(seed)) a = (a * 31 + c.charCodeAt(0)) >>> 0;
+  return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function inside(x, y, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+  const [xi, yi] = poly[i], [xj, yj] = poly[j];
+  if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) c = !c; } return c; }
+function fits(x, y, m) { return [[0,0],[m,0],[-m,0],[0,m],[0,-m*0.4]].every(([dx,dy]) => inside(x+dx, y+dy, SILHOUETTE)); }
+
+/* 밀도 단계: 단계 안에서는 자리가 바뀌지 않는다. 답이 단계 수용량을 넘을 때만 다음 단계로 한 번 다시 앉는다. */
+const LEVELS = [ { d: 40, size: 28 }, { d: 31, size: 22 }, { d: 24, size: 17 }, { d: 19, size: 13 } ];
+function candidates(seed, level) {
+  const r = rng(seed + ":" + level), { d, size } = LEVELS[level], pts = [];
+  for (let k = 0; k < 20000; k++) { const x = 34 + r() * 232, y = 44 + r() * 244;
+    if (!fits(x, y, size * 0.7)) continue;
+    if (pts.every(p => (p[0]-x)**2 + (p[1]-y)**2 >= d*d)) pts.push([x, y]); }
+  /* 가장 먼 점 순서: 답이 적어도 트리 전체에 고르게 퍼진다. */
+  const order = [pts.splice(Math.floor(r() * pts.length), 1)[0]];
+  while (pts.length) { let bi = 0, bd = -1;
+    pts.forEach((p, i) => { const m = Math.min(...order.map(o => (o[0]-p[0])**2 + (o[1]-p[1])**2)); if (m > bd) { bd = m; bi = i; } });
+    order.push(pts.splice(bi, 1)[0]); }
+  return order; }
+function placements(seed, n) {
+  for (let level = 0; level < LEVELS.length; level++) { const c = candidates(seed, level);
+    if (c.length >= n || level === LEVELS.length - 1) return { pts: c.slice(0, n), size: LEVELS[level].size, level }; } }
+
+function patternDef(id, kind, color) {
+  const o = 'opacity="0.38"';
+  if (kind === "stripes") return `<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse" patternTransform="rotate(35)"><rect width="5" height="14" fill="${color}" ${o}/></pattern>`;
+  if (kind === "dots") return `<pattern id="${id}" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="2.2" fill="${color}" ${o}/><circle cx="11" cy="11" r="1.4" fill="${color}" ${o}/></pattern>`;
+  if (kind === "snow") return `<pattern id="${id}" width="26" height="26" patternUnits="userSpaceOnUse"><g stroke="${color}" stroke-width="1.3" ${o} stroke-linecap="round"><path d="M13 7v12M7.8 10l10.4 6M7.8 16l10.4-6"/></g></pattern>`;
+  return `<pattern id="${id}" width="20" height="12" patternUnits="userSpaceOnUse"><polyline points="0,9 5,3 10,9 15,3 20,9" fill="none" stroke="${color}" stroke-width="1.6" ${o}/></pattern>`; }
+
+/* 답 카드 모양은 질문 구간으로만 정한다: past=봉투, today=방울, future=쪽지. 쓴 사람과 상관없다. */
+function ornament(kind, s, opened, pal, mine, q) {
+  /* 색은 질문(position)으로 정한다. 같은 질문의 답은 같은 색, 다른 질문은 다른 색 → 다양한 질문에 답할수록 트리가 다채롭다. */
+  const fills = [PAPER, pal.shine, pal.accent, "#FFFBF3", pal.shine, pal.accent], f = fills[(q - 1) % fills.length];
+  const string = `<line x1="0" y1="${-s*0.62}" x2="0" y2="${-s*0.95}" stroke="${pal.shine}" stroke-width="1.2"/>`;
+  let g = "";
+  if (kind === "past") { const w = s*1.15, h = s*0.78;
+    g = `<rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="2" fill="${f}" stroke="${INK}" stroke-width="1"/>` +
+      (opened ? `<path d="M${-w/2} ${-h/2} L0 ${-h*1.05} L${w/2} ${-h/2}" fill="${PAPER_DEEP}" stroke="${INK}" stroke-width="1"/><path d="M${-w/2} ${-h/2} L0 ${h*0.05} L${w/2} ${-h/2}" fill="none" stroke="${INK}" stroke-width="0.8" opacity=".5"/>`
+              : `<path d="M${-w/2} ${-h/2} L0 ${h*0.12} L${w/2} ${-h/2}" fill="none" stroke="${INK}" stroke-width="1"/><circle cx="0" cy="${h*0.08}" r="${s*0.13}" fill="${f === pal.accent ? INK : pal.accent}" stroke="${INK}" stroke-width="0.6"/>`); }
+  else if (kind === "today") { const r = s*0.5;
+    g = `<rect x="${-s*0.14}" y="${-r-4}" width="${s*0.28}" height="5" fill="${pal.shine}"/><circle r="${r}" fill="${f}" stroke="${INK}" stroke-width="1"/>` +
+      (opened ? `<circle r="${r*0.55}" fill="none" stroke="${INK}" stroke-width="0.8" stroke-dasharray="2 2"/>` : `<path d="M${-r} 0 Q0 ${r*0.5} ${r} 0" fill="none" stroke="${INK}" stroke-width="1"/><circle cx="${-r*0.35}" cy="${-r*0.35}" r="${r*0.16}" fill="#fff" opacity=".7"/>`); }
+  else { const w = s*0.8, h = s*1.05;
+    g = `<path d="M${-w/2} ${-h/2+4} L${-w/2+4} ${-h/2} L${w/2-4} ${-h/2} L${w/2} ${-h/2+4} L${w/2} ${h/2} L${-w/2} ${h/2} Z" fill="${f}" stroke="${INK}" stroke-width="1"/><circle cx="0" cy="${-h/2+6}" r="2" fill="${INK}"/>` +
+      (opened ? `<path d="M${-w/2+5} ${h*0.05} H${w/2-5}" stroke="${INK}" stroke-width="0.8" opacity=".5"/>` : `<path d="M${-w/2} ${h*0.1} L${w/2} ${h*0.1}" stroke="${INK}" stroke-width="1" stroke-dasharray="3 2"/>`); }
+  const ring = mine ? `<circle r="${s*0.85}" fill="none" stroke="${pal.shine}" stroke-width="1.6" stroke-dasharray="3 3"/>` : "";
+  return `<g>${string}${ring}${g}</g>`; }
+
+/* opts: { seed, palette, pattern, title, reveal, answers:[{section, nick, mine}], opened, sway, label } */
+function treeSVG(o) {
+  const pal = PALETTES[o.palette], id = "p" + Math.floor(rng(o.seed + o.palette)() * 1e9);
+  const pts = SILHOUETTE.map(p => p.join(",")).join(" ");
+  const { pts: spots, size } = placements(o.seed, o.answers.length);
+  const orns = o.answers.map((a, i) => { const [x, y] = spots[i] || [150, 200];
+    const label = o.opened ? `${a.nick}님의 답` : (a.mine ? "내가 건 답" : `${a.nick}님이 건 답, 12월 25일에 열려요`);
+    const delay = (i * 0.37) % 4;
+    return `<g class="orn${o.sway ? " sway" : ""}" style="animation-delay:-${delay}s" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})" role="button" tabindex="0" aria-label="${label}">` +
+      `<rect x="-22" y="-26" width="44" height="44" fill="transparent"/>${ornament(a.section, size, o.opened, pal, a.mine, a.q || (i % 6) + 1)}</g>`; }).join("");
+  const label = o.label || `${pal.label} 트리. 답 ${o.answers.length}개가 걸려 있어요.`;
+  return `<svg viewBox="0 0 300 372" class="tree" role="img" aria-label="${label}">
+  <defs>${patternDef(id, o.pattern, pal.accent)}<clipPath id="c${id}"><polygon points="${pts}"/></clipPath></defs>
+  <g data-layer="silhouette"><polygon points="${pts}" fill="${pal.body}"/><rect x="136" y="292" width="28" height="22" fill="#5C4033"/></g>
+  <g data-layer="pattern" clip-path="url(#c${id})"><rect width="300" height="300" fill="url(#${id})"/></g>
+  <g data-layer="garland" clip-path="url(#c${id})" fill="none" stroke="${pal.shine}" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round">
+    <path d="M96 104 Q150 132 204 104"/><path d="M70 190 Q150 226 230 190"/><path d="M44 278 Q150 314 256 278"/></g>
+  <g data-layer="topper" transform="translate(150 26)"><path class="${o.glow ? "glow" : ""}" d="M0 -14 L4 -4 L14 -4 L6 3 L9 13 L0 7 L-9 13 L-6 3 L-14 -4 L-4 -4 Z" fill="${pal.shine}" stroke="${INK}" stroke-width="0.8"/></g>
+  <g data-layer="ornaments">${orns}</g>
+  <g data-layer="band" transform="translate(150 336)">
+    <rect x="-112" y="-20" width="224" height="40" rx="4" fill="${pal.ribbon}"/>
+    <path d="M-112 -20 l-12 20 l12 20 M112 -20 l12 20 l-12 20" fill="${pal.ribbon}"/>
+    <text y="-2" text-anchor="middle" font-size="13" font-weight="700" fill="${pal.ribbonText}" font-family="Gowun Batang, Noto Serif KR, serif">${o.title}</text>
+    <text y="13" text-anchor="middle" font-size="10.5" fill="${pal.ribbonText}" font-family="Pretendard, system-ui, sans-serif">${o.reveal}</text></g>
+</svg>`; }
+function fillBrand(root = document) { root.querySelectorAll("[data-brand]").forEach(el => el.textContent = BRAND[el.dataset.brand]); }
+
+const NICKS = ["귤","눈사람","모과","솔방울","털장갑","호빵"];
+const SECTION_OF = q => q <= 4 ? "past" : (q === 5 ? "today" : "future");
+function sample(n, withMine) { const out = [];
+  for (let i = 0; i < n; i++) { const q = (i * 5 + 2) % 6 + 1; out.push({ q, section: SECTION_OF(q), nick: NICKS[(i * 7 + 2) % 5], mine: false }); }
+  if (withMine) { out[3] = { q: 6, section: "future", nick: "호빵", mine: true }; out[8 % n] = { q: 1, section: "past", nick: "호빵", mine: true }; }
+  return out; }
+document.querySelectorAll(".tree-slot").forEach(el => { const o = JSON.parse(el.dataset.tree);
+  if (typeof o.answers === "string") { const m = o.answers.endsWith("m"); o.answers = sample(parseInt(o.answers), m); }
+  el.innerHTML = treeSVG(o); });
+fillBrand();
+</script>
+</body>
+</html>

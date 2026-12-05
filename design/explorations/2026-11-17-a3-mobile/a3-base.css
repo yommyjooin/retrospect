@@ -1,0 +1,41 @@
+/* a3 공통 — 싸이월드 방향, 폰 규칙 (docs/design/mobile-cyworld.md). 파일마다 고치지 않는다. */
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --c-bg:#FFFFFF; --c-bg2:#F3F5F8; --c-line:#E3E7EC; --c-ink:#1B1B1B; --c-sub:#5B6470; --c-meta:#5F6874;
+  --c-head:#2B6FA8; --c-head-ink:#FFFFFF; --c-accent:#FF7A00; --c-accent-ink:#1B1B1B; --c-link:#1F5FA8;
+  --c-pink:#F7B6C8; --c-sky1:#0B1640; --c-sky2:#123A5C; --c-sky3:#1E6B73; --c-star:#FFF6D8;
+  --r-sheet:16px; --r-btn:12px; --r-card:12px;
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif; --f-pixel:"Galmuri11","Galmuri9","DungGeunMo",monospace;
+  --f-title:"Black Han Sans","Gothic A1",sans-serif;
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--c-bg);font-family:var(--f-body);color:var(--c-ink);font-size:16px;line-height:1.6;display:flex;flex-direction:column}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.head{flex:none;min-height:52px;display:flex;align-items:center;gap:8px;padding:0 8px 0 var(--pad);background:var(--c-head);color:var(--c-head-ink)}
+.head h1{font:700 18px/1.3 var(--f-body);flex:1}
+.head .ibtn{width:48px;height:48px;display:grid;place-items:center;color:inherit;background:none;border:0}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:13px/1.4 var(--f-pixel);color:var(--c-meta);letter-spacing:.02em}
+.title{font:28px/1.25 var(--f-title)}
+.sub{color:var(--c-sub);font-size:14px}
+.meta{color:var(--c-meta);font-size:13px}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--c-accent);vertical-align:middle}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--c-line)}
+.row .chev{margin-left:auto;color:var(--c-meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r-btn);border:0;font:700 17px/1 var(--f-body);display:flex;align-items:center;justify-content:center;gap:8px}
+.btn.primary{background:var(--c-accent);color:var(--c-accent-ink)}
+.btn.line{background:#fff;color:var(--c-ink);border:1.5px solid var(--c-ink)}
+.btn.ghost{background:none;color:var(--c-link);text-decoration:underline;height:48px}
+.cta{flex:none;padding:12px var(--pad) 12px;background:var(--c-bg);border-top:1px solid var(--c-line)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;border-top:1px solid var(--c-line);background:#fff}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:600 13px/1 var(--f-body);color:var(--c-meta);text-decoration:none;min-height:48px}
+.tabs a.on{color:var(--c-ink);box-shadow:inset 0 3px 0 var(--c-accent)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:var(--r-sheet) var(--r-sheet) 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.18);padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#C9CED6;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.4)}
+.chip{min-height:48px;padding:0 14px;border-radius:20px;border:1.5px solid var(--c-line);display:inline-flex;align-items:center;font-size:14px;background:#fff}
+.avatar{width:40px;height:40px;border-radius:50%;background:var(--c-bg2);display:grid;place-items:center;overflow:hidden;flex:none}
+.miniroom{margin:0 calc(-1 * var(--pad));aspect-ratio:390/280;background:var(--c-bg2)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:48px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:1px solid var(--c-line);background:var(--c-bg2);flex:none}
