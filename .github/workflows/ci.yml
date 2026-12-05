@@ -191,6 +191,13 @@ jobs:
       - name: vitest
         if: steps.detect.outputs.present == 'true'
         run: npm run test
+      # 인수 테스트(tests/acceptance/ui)는 Vitest browser mode라 Chromium이 있어야 돈다(frontend.md 5절).
+      - name: Playwright 브라우저 (인수 테스트용)
+        if: steps.detect.outputs.present == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: vitest 인수 테스트 (브라우저)
+        if: steps.detect.outputs.present == 'true'
+        run: npm run test:acceptance
       - name: 빌드 (index.html, _headers)
         if: steps.detect.outputs.present == 'true'
         run: |
@@ -235,6 +242,7 @@ jobs:
       - name: Playwright 브라우저
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium
+      # tests/e2e와 tests/acceptance의 *.e2e.ts. webServer가 데모 경로를 켠 빌드(VITE_DEMO_ROUTES=1)로 띄운다.
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         run: npx playwright test --project=chromium-360 --project=chromium-390
