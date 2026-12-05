@@ -64,6 +64,9 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 - 시트 안 누르는 것(`button`, `a[href]`, `[role=button]`)은 최소 48×48px을 `Sheet`가 준다.
 - 데모 페이지 `/demo/sheet`(e2e용, `web/src/routes/demo/sheet/`): 열 때 `pushState('', { sheet: { id, size: 'base' } })`, 높이가 바뀌면 `replaceState`, `onclose`는 `history.back()`. 데모 경로는 `VITE_DEMO_ROUTES=1`일 때만 열린다(`docs/engineering/frontend.md` 5절).
 - 확인한 사실(1-3 "시트를 연 채 새로고침"의 가정): SvelteKit 3.5.0 `pushState`·`replaceState`는 `App.PageState`(`web/src/app.d.ts`의 `sheet?`)를 받는다. 새로고침 뒤 `page.state` 동작은 화면이 생기면 e2e로 본다(이번에는 확인하지 않았다).
+- 적용(#89): 질문 시트(`features/answer/QuestionSheet.svelte`)와 로그인 시트(`features/auth/LoginSheet.svelte`)가 `Sheet`를 쓴다. `App.PageState`에 `writer?`(글쓰기 질문), `login?`(로그인 시트 시작 단계)을 더했다(`web-client.md` 1-2 적용 5). 확인한 사실(e2e): 시트를 연 채 새로고침하면 시트는 닫힌 채 열린다.
+- 결정(#89, 인수 테스트 `flow-01/write.e2e.ts`의 줄 순서 검사): 질문 시트가 아래에서 올라오는 220ms 동안 질문 줄 목록을 `visibility: hidden`으로 둔다(`getAnimations()`가 끝나면 보인다. 움직임 줄이기면 바로). 이유: 움직이는 동안 줄의 자리를 재면 순서가 뒤바뀌어 보이고, 움직이는 줄을 누르지 않게 한다.
+- 질문 시트 제목은 [함께한 사람] 칸에서도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀐다). 이유: 시트의 접근 가능한 이름이 칸마다 바뀌지 않게(인수 테스트가 같은 이름으로 시트를 찾는다). designer 확인 필요.
 
 ## 2. 쓰던 글 (기기 저장)
 
@@ -128,6 +131,8 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 - `discard`·`clearAll`은 기다리던 저장도 취소한다(지운 글이 0.5초 뒤 되살아나지 않는다).
 - 30일: `updatedAt`이 지금보다 30일 넘게 앞서면 지운다. `updatedAt`을 읽을 수 없는 글도 지운다.
 - 화면 연결(시작 때 `purgeExpired`, 로그인 때 `onLogin`, 로그아웃·계정 삭제 때 `clearAll`)은 그 화면 이슈에서 한다.
+- 적용(#89): `features/answer/drafts.ts`의 `drafts()`가 저장소 하나를 앱 전체에 준다. `routes/+layout.ts`가 시작 때 부르고, 그때 `purgeExpired`를 돈다. `features/auth`의 로그인 알림(`onLogin`: 인증번호 확인 성공, 시작 때 `GET /auth/me`가 다른 계정을 알려 줌)에 `onLogin(userId)`, 로그아웃 알림(`onLogout`: `logout()`, 다른 탭의 `logout` 방송)에 `clearAll()`을 건다. 로그아웃 화면(더보기)과 계정 삭제 화면은 다음 이슈다.
+- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`). 걸기를 누르면 화면이 `flush()`한 뒤 건다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
 
 ## 3. 번호·코드·인증번호 입력 마스크
 

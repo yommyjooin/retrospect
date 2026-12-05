@@ -196,7 +196,7 @@ type IconSpec = {
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
 | `bake.ts` | `bakeScene`: 정지 장면을 PNG Blob으로. `OffscreenCanvas`가 없으면 `null`. 캡션 글자는 단체 사진 이슈에서 더한다(예정) |
-| `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다 |
+| `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다. #89: 선택 props `overlay`(Snippet, 구도 `SceneGeom`을 받는다)로 장면 위 글(마당 말풍선)을 장면 칸 좌표로 얹는다 |
 
 ### 4-2. 그리기
 

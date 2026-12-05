@@ -254,11 +254,14 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: 인수 테스트가 playwright 대상에 있는지
         if: steps.detect.outputs.present == 'true'
-        # 장면(scene)·부품(ui) 인수 e2e가 빠지면 조용히 건너뛰지 않고 실패한다. grep -q 대신 끝까지 읽는다(위 vitest 단계와 같은 이유)
+        # 장면(scene)·부품(ui)·흐름 01(flow-01, #89) 인수 e2e가 빠지면 조용히 건너뛰지 않고 실패한다. grep -q 대신 끝까지 읽는다(위 vitest 단계와 같은 이유)
         run: |
           list="$(npx playwright test --list --project=chromium-360 --project=chromium-390)"
           echo "$list" | grep 'acceptance/scene/scene.e2e.ts' > /dev/null
           echo "$list" | grep 'acceptance/ui/sheet.e2e.ts' > /dev/null
+          for f in entry write login-hang login-errors privacy principles; do
+            echo "$list" | grep "acceptance/flow-01/$f.e2e.ts" > /dev/null
+          done
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 데모 경로(/demo/*, /dev/*)를 띄운다(playwright.config.ts)

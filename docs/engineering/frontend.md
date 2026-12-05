@@ -1,6 +1,6 @@
 # 프론트 규칙: 구조, API 연결, 화면
 
-> 독자: 에이전트(frontend-dev, designer, qa-reviewer, PM). 상태: 확정 (2026-11-19, ADR 0008). 2026-12-05 #35 반영(대표 D-4: 장면 엔진·플랫폼 어댑터 폴더, 48px·13px. 대표 D-1: 웹 세션은 API 쿠키. 설계는 `docs/architecture/web-client.md`). `web/`에 코드가 생기기 전에 정한 규칙이다. 첫 구현에서 맞지 않는 점이 나오면 이 문서를 먼저 고친다.
+> 독자: 에이전트(frontend-dev, designer, qa-reviewer, PM). 상태: 확정 (2026-11-19, ADR 0008). 2026-12-05 #89 반영(첫 화면 흐름, 모의 API 상태, 요청 결과 `send`). 2026-12-05 #35 반영(대표 D-4: 장면 엔진·플랫폼 어댑터 폴더, 48px·13px. 대표 D-1: 웹 세션은 API 쿠키. 설계는 `docs/architecture/web-client.md`). `web/`에 코드가 생기기 전에 정한 규칙이다. 첫 구현에서 맞지 않는 점이 나오면 이 문서를 먼저 고친다.
 
 ## 1. 구조
 
@@ -34,6 +34,8 @@ web/src/
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
 - 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
+- 모의 API 상태(#89, 흐름 01을 손으로 돌기): 초대 코드 `7K3M-Q9TD`(공개 전 시즌), `0FF1-1NE0`(연결 끊김), `S10W-S10W`(2.5초 늦게), 그 밖은 404. 인증번호 `123456`이 맞고 `999999`는 확인 429(잠금). 번호 끝자리 `0000` 쓰던 번호(닉네임 "털실"), `1111` 쓰던 번호(닉네임 전), `4201`·`4202`·`4203` 받기 429(42·1800·86400초). 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음, 운영자는 막힘. 답 본문에 "실패"가 있으면 한 번 503. 세션은 메모리 값이라 새로고침하면 로그인 전이다. 목록은 `handlers.ts` 머리에도 있다.
+- 요청 결과(#89): 기능 폴더는 `lib/api`의 `send(client, method, path, options)`로 부른다. 던지지 않고 `{ ok: true, data }` 또는 `{ ok: false, status, error, retryAfter }`(끊김은 `status: 0`)를 돌려준다. 응답 모양은 `lib/api/wire.ts`의 별칭(`InviteResultWire` 등, 생성 타입에서 가져옴)으로 정한다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
 - 앱(Capacitor)은 `Authorization: Bearer`로 보낸다. 토큰은 Keychain/Keystore에 두고 `lib/platform`만 다룬다.
 - 근거와 세부(CORS·CSRF·XSS 줄이기)는 ADR 0009, `docs/architecture/web-client-auth.md`. 서버의 쿠키 발급은 auth 계약 변경 뒤다(예정).
@@ -64,14 +66,16 @@ web/src/
 | `npm run test` | Vitest, Node 환경: `src/**/*.test.ts`, `tests/rules/`, 장면 인수 테스트 `tests/acceptance/scene/*.test.ts`. 부품 인수 테스트(`tests/acceptance/ui/`)는 넣지 않는다(브라우저가 있어야 한다). 빌드 결과 검사가 운영 빌드를 한 번 돈다(데모 플래그 없이) |
 | `npm run test:acceptance` | 부품 인수 테스트 `tests/acceptance/ui/*.test.ts`. Vitest browser mode, 실제 Chromium(`@vitest/browser-playwright`) 390×844, 설정 `tests/acceptance/ui/vitest.config.ts`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
 | `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다. 셸에 `VITE_DEMO_ROUTES=1`이 있으면 데모 경로를 넣고 `build-demo/`에 낸다. 배포는 플래그 없는 `build/`만 쓴다 |
-| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`). 데모 경로가 있는 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)를 포트 4173에 띄운다(`reuseExistingServer: false`). 그 포트에 다른 서버가 있으면 실패한다. 다른 포트는 `PW_PORT=<포트>`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
+| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`, 흐름 01 `tests/acceptance/flow-01/`은 API를 `page.route`로 흉내 내 운영과 같은 빌드에서 돈다). 데모 경로가 있는 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)를 포트 4173에 띄운다(`reuseExistingServer: false`). 그 포트에 다른 서버가 있으면 실패한다. 다른 포트는 `PW_PORT=<포트>`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
 | `npm run api:types` | 서버 OpenAPI → `src/lib/api/openapi.json`, `schema.d.ts`(2절) |
 
-- CI(`.github/workflows/ci.yml`): `web` 작업이 `npm run test`와 `npm run test:acceptance`를 둘 다 돈다. 그 앞에서 `vitest list --filesOnly`로 장면 인수 테스트가 `npm run test` 대상에 있고, 부품 인수 테스트는 거기 없고 `test:acceptance` 대상에 있는지 본다. `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`가 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 단계들과 `test.include`를 지킨다.
+- CI(`.github/workflows/ci.yml`): `web` 작업이 `npm run test`와 `npm run test:acceptance`를 둘 다 돈다. 그 앞에서 `vitest list --filesOnly`로 장면 인수 테스트가 `npm run test` 대상에 있고, 부품 인수 테스트는 거기 없고 `test:acceptance` 대상에 있는지 본다. `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 여섯 파일(`entry`, `write`, `login-hang`, `login-errors`, `privacy`, `principles`, #89)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 단계들과 `test.include`를 지킨다.
 - 데모 경로(#87 `/demo/*`, #88 `/dev/*`): 부품·장면을 화면 없이 띄우는 e2e용 페이지다. 플래그 `VITE_DEMO_ROUTES=1`일 때만 열린다.
   - 개발 서버(`npm run dev`): `.env.development`가 켠다.
   - 빌드: 셸 환경 변수로만 켠다. `vite build`는 `.env.development`를 읽지 않고, `scripts/finalize-headers.mjs`는 셸 값만 읽는다. 그래서 빌드가 읽는 `.env`, `.env.production`에는 이 플래그를 두지 않는다.
   - 플래그를 켠 빌드는 `build-demo/`에 나온다. 운영 배포 폴더 `build/`에 섞이지 않는다(`npm run test:e2e` 뒤에도 `build/`는 운영 빌드다).
   - 플래그 없는 운영 빌드: `routes/demo/+layout.ts`, `routes/dev/+layout.ts`가 404를 낸다. 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 `build/`의 JS에 데모 글·표식이 없음을 본다.
+- Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
+- 화면 흐름(#89): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 걸 때 로그인 시트), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·걸기·쓰던 글), `features/auth`(로그인 상태·로그인 시트). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)".
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
 - 버전은 `package.json`에 정확한 값으로 고정한다(`.npmrc` `save-exact`). `openapi-typescript` 7.13.0은 peer로 TypeScript 5를 적지만 `overrides`로 TypeScript 6을 쓴다. 이유: SvelteKit 3는 TypeScript 6 이상, `svelte-check`·`typescript-eslint`는 6.0까지다.
