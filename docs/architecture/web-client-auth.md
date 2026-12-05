@@ -68,7 +68,7 @@
 
 - 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹에는 제3자 스크립트가 없다(6절).
 - 모두 코드로 확인한다(`web-client-rules.md` 1-2).
-  1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' <API 주소>`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
+  1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
   2. 가정: SvelteKit `kit.csp`(mode `hash`)가 fallback `index.html`의 시작 스크립트 해시를 넣는다. 첫 빌드에서 확인한다. 안 되면 `_headers`에 해시를 넣는 빌드 단계를 둔다.
   3. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
   4. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
@@ -206,7 +206,7 @@
 | 6 | CSRF: 쿠키 인증 + 상태 바꾸는 요청의 `Origin` 허용 목록 검사, `GET`은 상태를 바꾸지 않음, 사용자 정의 헤더(선택) | 계약 auth 공통 | D-1 |
 | 7 | CORS(5-1 표): 웹 출처에 자격 증명 허용, 와일드카드 금지, `Vary: Origin`, `Retry-After` 노출, 사전 요청 캐시 | 계약 변경 여부는 PM | D-1 |
 | 8 | 인증이 필요한 모든 응답에 `Cache-Control: no-store` | 계약 변경 여부는 PM | — |
-| 9 | API를 `api.retro.dogu.im`에 연결한다. 사실(PM 12-05, Cloud Run 문서): Cloud Run 도메인 매핑은 `asia-northeast3`(서울)에서 쓸 수 없다. 결정(대표 12-05): `dogu.im` DNS를 Cloudflare로 옮기고 Cloudflare Worker가 Cloud Run 기본 주소로 넘긴다(무료 플랜은 `Host` 바꾸기가 없어서). 공개일 전 Workers 유료(월 5달러) 승인. 절차 `docs/ops/deploy.md` 11절 | Worker 코드는 backend-dev(#80) | D-1 조건 |
+| 9 | API를 `api.retro.dogu.im`에 연결한다. 사실(PM 12-05, Cloud Run 문서): Cloud Run 도메인 매핑은 `asia-northeast3`(서울)에서 쓸 수 없다. 결정(대표 12-05): `dogu.im` DNS를 Cloudflare로 옮기고 Cloudflare Worker가 Cloud Run 기본 주소로 넘긴다(무료 플랜은 `Host` 바꾸기가 없어서). 공개일 전 Workers 유료(월 5달러) 승인. 절차 `docs/ops/domain.md` | Worker 코드는 backend-dev(#80) | D-1 조건 |
 | 10 | 연출 봄: 시즌 × 계정 "연출 본 시각" 저장. 기록 엔드포인트(두 번 와도 처음 시각을 지킨다), 공개 후 마당 응답에 그 값. 로그인한 사람만 | #76에 더함, 데이터 모델 추가(db-reviewer) | D-5 |
 | 11 | 행동 이벤트(6-1): 목록 확정, 사람을 묶는 값(계정 id 대신: 묶지 않음·키를 건 가명 id 등), 보관 기간, 저장 곳 | 개인정보 영향이면 대표 승인 | D-6 |
 | 12 | 오류 수집·측정: 서버 자체 오류를 구조화 로그로 남긴다. 클라이언트 오류 보고와 측정(화면 보기·Web Vitals, 6절)을 받는 엔드포인트를 만든다(D-6, D-9 E1: 로그인 없이 받음, 크기·횟수 제한, 서버에서 다시 거름) | 도구 E1 결정(대표 12-05), 비용이면 대표 승인 | D-9 |

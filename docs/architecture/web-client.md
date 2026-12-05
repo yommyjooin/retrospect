@@ -67,7 +67,7 @@
 - 결정: 앱이 있으면 초대 링크가 앱으로 열리고, 없으면 웹으로 열린다(11-18, overview.md).
 - 방식: 웹 주소 하나를 앱과 웹이 같이 쓴다. 앱이 없으면 같은 주소가 그대로 웹 마당이다. 따로 만드는 fallback 화면은 없다.
 - 확인한 사실(Capacitor 딥링크 안내, https://capacitorjs.com/docs/guides/deep-links):
-  - iOS: `https://<도메인>/.well-known/apple-app-site-association`(확장자 없음), Xcode Associated Domains `applinks:<도메인>`.
+  - iOS: `https://retro.dogu.im/.well-known/apple-app-site-association`(확장자 없음), Xcode Associated Domains `applinks:retro.dogu.im`.
   - Android: `/.well-known/assetlinks.json`.
   - 앱은 `App.addListener('appUrlOpen', …)`으로 열린 주소를 받는다.
 - 추천: 두 파일을 `web/static/.well-known/`에 두고 같은 배포로 올린다. 앱에 넘길 경로는 `/i/*`만이다.

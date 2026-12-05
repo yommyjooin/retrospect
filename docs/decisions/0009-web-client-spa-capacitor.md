@@ -36,7 +36,7 @@
 - 빌드: 1-A. `ssr = false`, `fallback: 'index.html'`, prerender 없음. 결정(overview.md)을 ADR로 남긴다.
 - 웹 토큰: W5. 결정(대표 2026-12-05, D-1). API가 `HttpOnly`·`Secure`·`SameSite`(Lax 이상) 쿠키로 세션을 준다. 브라우저 JS는 토큰을 읽지 않는다. 웹의 토큰 어댑터는 아무것도 하지 않는다(no-op).
   - 근거(대표): RFC 10017(BCP 212, 2026-08)은 개인정보를 다루는 앱에 서버 쪽 쿠키 세션(BFF 계열)을 권한다. 같은 도메인 앱은 서버 쪽 쿠키 세션 상태를 쓰라고 한다. `localStorage`는 그 출처의 악성 스크립트가 읽는다. OWASP HTML5 Security Cheat Sheet는 세션 식별자를 `localStorage`에 두지 말라고 한다.
-  - 조건: 웹과 API가 같은 사이트다(예: `example.kr` + `api.example.kr`). 도메인 이름은 대표가 정한다(D-3).
+  - 조건: 웹과 API가 같은 사이트다(웹 `retro.dogu.im` + API `api.retro.dogu.im`, D-3 결정 12-05).
   - 처음 제안(W1 `localStorage`)은 버렸다. 제안 이유였던 "서버 기능 없음"은 W5에서도 지켜진다. 쿠키는 웹이 아니라 API가 준다.
 - 앱 토큰: A2. 결정(대표 2026-12-05, D-2). 앱은 `Authorization: Bearer`로 보낸다. 서버는 쿠키와 Bearer를 둘 다 받는다.
 - 웹과 앱의 차이는 `lib/platform/` 플랫폼 어댑터 한 곳에 둔다. 결정(대표 2026-12-05, D-4: frontend.md 1절에 반영). 화면 코드는 플랫폼을 모른다.

@@ -8,7 +8,7 @@
 
 - **결정(대표)**: 웹 `retro.dogu.im`(Pages), API `api.retro.dogu.im`(Cloudflare Worker → Cloud Run). `dogu.im` DNS를 후이즈에서 Cloudflare로 옮긴다. 공개일 전 Workers 유료 월 5달러 승인.
 - **이유**: Cloud Run 도메인 매핑은 서울 리전에 없다. Cloudflare Free는 `Host` 헤더 바꾸기가 없다.
-- **남은 일**: 대표가 네임서버 변경(`docs/ops/deploy.md` 11절 1·2). 그 뒤 Pages 도메인 연결, Worker 코드(#80).
+- **남은 일**: 대표가 네임서버 변경(`docs/ops/domain.md` 1·2). 그 뒤 Pages 도메인 연결, Worker 코드(#80).
 - **다음 시작점**: #80.
 
 ---
