@@ -347,7 +347,9 @@ async def test_summary_for_an_owner_without_answers_or_nickname(sm: SM) -> None:
         assert await answering.people_count(s, season) == 1
     assert result.summary is not None
     assert [(x.nickname, x.is_me) for x in result.summary.participants] == [("하나", False)]
-    assert result.people_count == 1
+    # 함께한 사람 행이 있어도 주인은 답이 없으므로 참여자가 아니고 has_mine도 없다.
+    assert (result.is_owner, result.participant, result.people_count) == (True, False, 1)
+    assert [x.has_mine for x in result.summary.questions] == [False]
 
 
 async def test_summary_of_an_ownerless_season_counts_participants_only(sm: SM) -> None:
