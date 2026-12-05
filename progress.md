@@ -4,6 +4,33 @@
 
 ---
 
+## 2026-12-05 — #84 웹 뼈대 (PM, frontend-dev, qa-reviewer)
+
+브랜치 `feat/84-web-skeleton`.
+
+- **한 일**: frontend-dev가 `web/`에 SvelteKit 3 SPA 뼈대를 세웠다(단계별 커밋 7개). 화면·장면 엔진·부품은 없다.
+  - adapter-static, `ssr=false`, fallback `index.html`. 폴더 경계 ESLint(import-x `no-restricted-paths`, `fetch`·`localStorage`·`@capacitor/*` 자리 제한, `{@html}`·placeholder 금지)와 금지 18건·허용 6건 테스트.
+  - `lib/ui/tokens.css`와 a4-base.css 일치 테스트, 자체 호스팅 글꼴, `.theme-night`·`.theme-fir`.
+  - `lib/api`: OpenAPI 스냅샷 + `openapi-typescript` 생성 타입(커밋, CI가 `git diff`로 최신 확인), `credentials:'include'`·`cache:'no-store'`, MSW 3 모의 API(개발 + `VITE_MOCK_API=1`만, 운영 빌드에 없음).
+  - `lib/platform` 인터페이스와 웹 구현(앱은 빈 자리). 원칙 검사(13px, 48px 틀, 공개 전 본문 타입, 저장소 금지 키). Playwright 설정·스모크.
+  - `static/_headers` + 빌드 뒤 CSP 해시 채우기, CI 작업 `web`·`web-e2e`.
+- **결정과 이유**
+  - TypeScript 6.0.3: svelte-check·typescript-eslint가 7을 아직 받지 않는다.
+  - SvelteKit 3: 설정은 `vite.config.ts`, `$lib` 대신 `#lib`.
+  - `+layout.ts` → `platform.session` 어긋남: 의존 표는 두고 넘기는 자리를 `features/auth`의 `startSession()`으로 옮겼다(web-client.md 2-2·2-3, -auth 4절 고침).
+  - CSP에 `style-src 'unsafe-inline'`, `img-src data: blob:`을 더했다(근거 web-client-auth.md 2-5).
+  - Context7은 이 세션에서 닿지 않아(MCP 없음, 프록시 차단) node_modules 타입 정의·공식 문서로 확인했다.
+- **남은 일**
+  1. backend-dev 이슈: OpenAPI에 요청·응답 모델, 실제 상태 코드, `{"error"}` 스키마. 지금은 모든 응답이 빈 200이라 생성 타입이 경로 이름만 쓸모 있다. 답 응답 모양은 계약 문서를 손으로 옮겼다.
+  2. 웹: `lib/api/errors.ts`, `report.ts`, axe 대비 검사, stylelint 13px, WebKit 실행, 파비콘(designer).
+  3. CI에서 `web-e2e`(Playwright 브라우저 설치)를 실제로 확인.
+  4. 정책 제안: `acceptance-guard`가 `web/tests/acceptance/`도 보게.
+  5. 용어집 후보: 모의 API, 보안 헤더, 기기 저장.
+- **막힌 것**: 이 환경에서 Playwright 브라우저 다운로드 실패(시스템 Chrome으로 대신 통과), brotli 없음(Galmuri는 woff).
+- **다음 시작점**: 다음 이슈 후보 — 부품(`lib/ui`), 장면 엔진(`lib/scene`), 흐름 01 화면(`/i/[code]`). 파일: `web/src/lib/api/answers.ts`, `web/src/lib/platform/types.ts`, `web/eslint.config.js`.
+
+---
+
 ## 2026-12-05 — 도메인 retro.dogu.im과 Cloudflare 연결 (PM)
 
 - **결정(대표)**: 웹 `retro.dogu.im`(Pages), API `api.retro.dogu.im`(Cloudflare Worker → Cloud Run). `dogu.im` DNS를 후이즈에서 Cloudflare로 옮긴다. 공개일 전 Workers 유료 월 5달러 승인.
