@@ -132,13 +132,26 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 | `database-url` | `postgresql+asyncpg://retrospect:<비밀번호>@/retrospect?host=/cloudsql/<연결 이름>` |
 | `phone-aead-keyset` | 4단계 3번이 넣는다 |
 | `phone-mac-keyset` | 4단계 3번이 넣는다 |
+| `solapi-api-key` | 솔라피 API 키(대표, 아래) |
+| `solapi-api-secret` | 솔라피 API 시크릿(대표, 아래) |
+| `solapi-sender-number` | 솔라피에 사전등록한 발신번호. 하이픈은 있어도 된다(대표, 아래) |
 
 - `database-url`의 유닉스 소켓 형식(`?host=/cloudsql/...`)은 2026-11-20 로컬 asyncpg로 확인했다(소켓 디렉터리를 `host`로 넘김).
 - `KMS_KEK_URI`는 비밀이 아니다. 서비스의 일반 환경 변수로 넣는다.
+- 솔라피 세 값(#64)은 대표가 솔라피 계정·발신번호 등록·충전·키 발급을 마친 뒤 넣는다(비용, 대표 승인). 값이 셸 기록에 남지 않게 표준 입력으로 넣는다. 저장소·로그·채팅에 붙이지 않는다.
+  ```bash
+  for name in solapi-api-key solapi-api-secret solapi-sender-number; do
+    printf '%s 값: ' "$name"; read -rs V; echo
+    printf '%s' "$V" | gcloud secrets create "$name" \
+      --replication-policy=user-managed --locations=asia-northeast3 --data-file=-
+    unset V
+  done
+  ```
+- 솔라피 API 키에 "허용 IP"를 켜면 Cloud Run의 나가는 IP가 고정돼 있지 않아 막힌다. 켜지 않거나, 고정 IP(NAT, 비용)를 따로 정한다.
 
 ## 6. 서비스 계정과 권한 (대표)
 
-1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 세 비밀에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
+1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 5단계의 여섯 비밀에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
 2. 배포용 `retrospect-deploy@`: `roles/run.developer`, Artifact Registry 저장소에 `roles/artifactregistry.writer`, 실행용 계정에 `roles/iam.serviceAccountUser`.
 3. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다. 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
 4. 키 파일(JSON)은 만들지 않는다.
@@ -165,8 +178,8 @@ gcloud run jobs create retrospect-migrate --region=asia-northeast3 --image=<IMAG
 gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   --service-account=retrospect-run@<PROJECT>.iam.gserviceaccount.com \
   --add-cloudsql-instances=<연결 이름> \
-  --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest \
-  --set-env-vars=KMS_KEK_URI=gcp-kms://...,DB_POOL_SIZE=<표의 P>,DB_MAX_OVERFLOW=<표의 O> \
+  --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest,SOLAPI_API_KEY=solapi-api-key:latest,SOLAPI_API_SECRET=solapi-api-secret:latest,SOLAPI_SENDER_NUMBER=solapi-sender-number:latest \
+  --set-env-vars=KMS_KEK_URI=gcp-kms://...,DB_POOL_SIZE=<표의 P>,DB_MAX_OVERFLOW=<표의 O>,SMS_SENDER=solapi \
   --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=<표의 값> \
   --cpu-boost --allow-unauthenticated \
   --startup-probe=httpGet.path=/health,initialDelaySeconds=0,periodSeconds=2,failureThreshold=15 \
@@ -177,7 +190,8 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - `--concurrency=40`은 시작값이다. 운영 사양 부하 테스트(#65) 뒤 다시 정한다.
 - Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
-- `SMS_SENDER`는 넣지 않는다. 솔라피 발송기가 들어오기 전까지 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)은 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
+- `SMS_SENDER=solapi`(#64). 시작 로그에 `SMS sender: solapi`(INFO)가 있어야 한다. 대신 `SMS sender SOLAPI is not ready (<변수 이름>, ...)` WARNING이 있으면 그 비밀이 없거나 형식이 틀린 것이다(로그에 값은 없다). 그때와 솔라피 비밀을 아직 넣지 않았을 때는 `SMS_SENDER`와 `SOLAPI_*`를 빼고 배포한다. 그러면 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)이 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
+- 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패하면 `solapi send failed: reason=<이유>` WARNING이 남고 그 요청은 503이다.
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산
@@ -247,6 +261,8 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
    ```
 5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
 
+6. (대표, 솔라피 비밀을 넣은 뒤 한 번) 시작 로그에서 `SMS sender: solapi`를 확인하고, 대표 본인 번호로 `POST /auth/otp/request`를 한 번 보내 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다.
+
 `/auth/me`가 503이면 서버 로그에서 `phone crypto is not ready (<예외 종류>)`를 찾는다. 로그에는 예외 종류만 있다.
 
 ## 11. 도메인과 Cloudflare (대표, 결정 12-05)
@@ -291,7 +307,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 `backend.md` 9절의 점검 목록 중 서버 코드 변경이 필요한 것. 각각 이슈로 진행한다.
 
-1. 문자 발송기: 솔라피 발송기 구현과 `SMS_SENDER` 값(#64, 대표 승인, 비용). 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
+1. 문자 발송기: 코드는 들어왔다(#64, `SMS_SENDER=solapi`). 남은 것은 대표 몫이다(비용, 승인): 솔라피 계정, 발신번호 사전등록, 충전, API 키 발급, 5단계 비밀 등록, 8단계 재배포, 10단계 6번 첫 실제 발송 확인. 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
