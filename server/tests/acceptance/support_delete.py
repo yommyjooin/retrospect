@@ -19,6 +19,7 @@ import httpx
 
 from tests.acceptance.support import _auth_headers, extract_code
 from tests.acceptance.support_answers import AnswerApi, Person, assert_error
+from tests.acceptance.support_icons import fresh_icon, icon_columns
 
 __all__ = [
     "DELETE_SMS_WORDS",
@@ -210,7 +211,11 @@ async def insert_answer(
         nick = f"남{secrets.token_hex(6)}"
         uid = uuid.uuid4()
         async with engine.begin() as conn:
-            await conn.execute(insert(User).values(id=uid, nickname=nick, nickname_key=nick))
+            await conn.execute(
+                insert(User).values(
+                    id=uid, nickname=nick, nickname_key=nick, **icon_columns(fresh_icon())
+                )
+            )
         user_id = str(uid)
     aid = uuid.uuid4()
     values: dict[str, Any] = {

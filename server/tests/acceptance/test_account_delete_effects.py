@@ -50,6 +50,7 @@ from tests.acceptance.support_delete import (
     user_row,
     uuid_rows,
 )
+from tests.acceptance.support_icons import fresh_icon
 
 USERS = User.__table__.name
 SEASONS = Season.__table__.name
@@ -386,12 +387,11 @@ def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
 ) -> None:
     assert w.me.nickname is not None
     newcomer = dapi.person()
-    assert_error(
-        dapi.put_nickname(newcomer.token, {"nickname": w.me.nickname}), 409, "nickname_taken"
-    )
+    r = dapi.post_profile(newcomer.token, {"nickname": w.me.nickname, "icon": fresh_icon()})
+    assert_error(r, 409, "nickname_taken")
     dapi.delete_me(w.me)
-    r = dapi.put_nickname(newcomer.token, {"nickname": w.me.nickname.upper()})
-    assert r.status_code == 200, r.text
+    r = dapi.post_profile(newcomer.token, {"nickname": w.me.nickname.upper(), "icon": fresh_icon()})
+    assert r.status_code == 201, r.text
     assert nickname_key_of(r.json()["nickname"]) == nickname_key_of(w.me.nickname)
 
 

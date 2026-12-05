@@ -5,7 +5,8 @@
   `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 성공(2xx)하는 요청에 적용하고 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
 - 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6,
-  `POST /invites/{code}/answers` 9.
+  `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 6,
+  `GET /me/profile` 3(#76 2a).
 
 데이터 수를 바꿔(시즌 1·30개, 답 1·200개, 참여자 1·30명, 질문 1·10개) 같은 상한을 확인한다.
 """
@@ -33,6 +34,9 @@ CAP_SEASONS = 4
 CAP_SUMMARY = 7
 CAP_LIST = 6
 CAP_POST = 9
+CAP_CANDIDATES = 5
+CAP_PROFILE = 6
+CAP_GET_PROFILE = 3
 
 
 def counted(call: Callable[[], httpx.Response]) -> tuple[httpx.Response, int, list[str]]:
@@ -224,3 +228,27 @@ async def test_posting_an_answer_takes_at_most_9_queries(
         "POST after-reveal question (participant)",
         status=201,
     )
+
+
+# ---------------------------------------------------------------- /me/profile, 후보 (#76 2a)
+
+
+@pytest.mark.parametrize("others", [0, 2000], ids=["no-other-accounts", "2000-accounts"])
+async def test_profile_endpoints_take_at_most_their_query_caps(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, others: int
+) -> None:
+    # 후보마다 따로 쓰였는지 묻는 구현은 8번 이상 묻게 되어 상한 5를 넘는다.
+    if others:
+        await insert_users(
+            auth_db, [f"쿼리{i}{secrets.token_hex(3)}" for i in range(others)], clock()
+        )
+    me = aapi.person()
+    assert_within(lambda: aapi.get_profile(me.token), CAP_GET_PROFILE, "GET /me/profile (null)")
+    r = assert_within(lambda: aapi.icon_candidates(me.token), CAP_CANDIDATES, "candidates")
+    for _ in range(3):
+        r = assert_within(lambda: aapi.icon_candidates(me.token), CAP_CANDIDATES, "again")
+    chosen = r.json()["candidates"][0]
+    body = {"nickname": f"쿼리나{secrets.token_hex(3)}", "icon": chosen}
+    assert_within(lambda: aapi.post_profile(me.token, body), CAP_PROFILE, "POST 201", status=201)
+    assert_within(lambda: aapi.post_profile(me.token, body), CAP_PROFILE, "POST retry 200")
+    assert_within(lambda: aapi.get_profile(me.token), CAP_GET_PROFILE, "GET /me/profile")
