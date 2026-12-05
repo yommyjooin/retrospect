@@ -170,9 +170,9 @@ input,textarea{font-family:inherit}
 .yard.full .ycap{top:60px}
 .treebtn{position:absolute;padding:0;margin:0;border:0;background:none;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .treebtn:focus{outline:none}.treebtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
-/* 12-05: 자리는 placeBubble(트리 몸통 중간 오른쪽), 꼬리는 왼쪽 가운데에서 트리를 가리킨다 */
-.yintro{position:absolute;left:16px;top:0;z-index:6;width:max-content;max-width:236px;transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:700 17px/1.4 var(--f-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
-.yintro::after{content:"";position:absolute;left:-8px;top:50%;width:12px;height:12px;margin-top:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(135deg)}
+/* 12-05 대표 결정: 자리는 placeBubble(화면 가로 가운데, 트리 몸통 중간), 꼬리는 아래 가운데에서 트리를 가리킨다. 폭 = 화면 폭 − 좌우 20px, 280px까지 */
+.yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:700 17px/1.4 var(--f-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
+.yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
 .sheet.sizable{padding-top:25px;transition:transform .2s ease-out,top .25s ease-out}
 .sheet.sizable.full{top:0}
@@ -777,14 +777,16 @@ function App(phone,cfg){
   if(S.seenIntro&&S.hung)return;S.seenIntro=true;showBubble("intro");}
  function showBubble(kind){var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");if(!b||!box)return;
   if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+OWNER+'님의 초대</span>트리에 답을 하나 걸어 줘요.<br>12월 25일에 함께 공개돼요.';}
-  else{b.classList.remove("inv");b.textContent="트리를 누르면 질문에 답할 수 있어요";}
+  else{b.classList.remove("inv");b.innerHTML="트리를 누르면<br>질문에 답할 수 있어요";}/* 가운데 280px 폭에서 "수 / 있어요"로 끊기지 않게 줄을 정해 둔다 */
   placeBubble(b);b.classList.add("on");if(!RM)box.classList.add("intro");
   clearTimeout(INTRO_T);INTRO_T=kind==="intro"&&!BOARD?setTimeout(hideIntro,2500):-1;}
- /* 말풍선 자리(12-05 대표 피드백 "너무 위에 있다"): 트리 몸통 중간 오른쪽, 꼬리는 왼쪽(트리)을 가리킨다.
-    세로 가운데 = 장면 46칸(트리 셋째 층). 오른쪽 끝 16px에 붙이고 폭은 236px까지. 별(12–20칸)·머리글·공개일 칩·사람(70칸 아래)을 가리지 않는다.
-    초대 말풍선(2-1·2-3)과 첫 진입 안내(2-2)가 같은 자리 */
- function placeBubble(b){if(!YARD)return;var g=YARD.g,w=b.offsetWidth,h=b.offsetHeight;
-  b.style.left=Math.round(g.BW-16-w)+"px";b.style.top=Math.round(g.Y(46)-h/2)+"px";}
+ /* 말풍선 자리(12-05 대표 결정 "마당 가운데로"): 화면 가로 가운데, 꼬리는 아래 가운데에서 트리 몸통·선물 쪽을 가리킨다.
+    세로 가운데 = 장면 46칸(트리 셋째 층). 폭은 화면 폭 − 40px, 280px까지(CSS).
+    가리지 않을 것: 별(12–20칸)·머리글·공개일 칩(마당 위 ~96px) 위로는 22칸, 사람(70칸 아래) 쪽으로는 꼬리 끝이 68칸 위.
+    작은 화면에서 둘이 부딪히면 위(별)를 지킨다. 초대 말풍선(2-1·2-3)과 첫 진입 안내(2-2)가 같은 자리 */
+ function placeBubble(b){if(!YARD)return;var g=YARD.g,w=b.offsetWidth,h=b.offsetHeight,
+   lo=Math.max(g.Y(22),TOPH+40),hi=g.Y(68)-8-h,t=Math.min(Math.max(g.Y(46)-h/2,lo),hi);
+  b.style.left=Math.round((g.BW-w)/2)+"px";b.style.top=Math.round(Math.max(t,lo))+"px";}
  function hideIntro(){if(INTRO_T===null)return;clearTimeout(INTRO_T);INTRO_T=null;var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");
   if(b&&b.classList.contains("on")){b.classList.remove("on");setTimeout(function(){if(!b.classList.contains("on"))b.textContent="";},300);}
   if(box)box.classList.remove("intro");}
