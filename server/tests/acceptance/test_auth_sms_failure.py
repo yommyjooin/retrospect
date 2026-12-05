@@ -139,20 +139,22 @@ def test_failed_sends_count_toward_the_hourly_limit(
     app: Auth, flaky: FlakySender, clock: FakeClock
 ) -> None:
     phone = new_phone()
-    for s in (0, 60, 120, 180, 240):
-        clock.set(AUTH_T0 + s * SEC)
+    for i in range(10):  # 계약 f75e36d(#76): 시간당 10번
+        clock.set(AUTH_T0 + 60 * i * SEC)
         failed_request(app, flaky, phone)
-    clock.set(AUTH_T0 + 300 * SEC)
+    clock.set(AUTH_T0 + 600 * SEC)
     flaky.fail = False
-    assert_429(app.request(phone), 3300)
-    assert len(flaky.texts_to(e164(phone))) == 5
+    assert_429(app.request(phone), 3000)
+    assert len(flaky.texts_to(e164(phone))) == 10
 
 
 def test_failed_sends_count_toward_the_daily_limit(
     app: Auth, flaky: FlakySender, clock: FakeClock
 ) -> None:
     phone = new_phone()
-    for i, s in enumerate((0, 60, 120, 180, 240, 3600, 3660, 3720, 3780, 3840)):
+    # 계약 f75e36d(#76): 하루 20번. 첫 시간 10번(0-540초), 둘째 시간 10번(3600-4140초).
+    times = [60 * i for i in range(10)] + [3600 + 60 * i for i in range(10)]
+    for i, s in enumerate(times):
         clock.set(AUTH_T0 + s * SEC)
         if i % 2:  # 성공과 실패를 섞는다
             flaky.fail = False
@@ -162,6 +164,7 @@ def test_failed_sends_count_toward_the_daily_limit(
     clock.set(AUTH_T0 + 7200 * SEC)
     flaky.fail = False
     assert_429(app.request(phone), 86400 - 7200)
+    assert len(flaky.texts_to(e164(phone))) == 20
 
 
 def test_a_failed_send_leaks_no_number_code_text_or_exception_message(

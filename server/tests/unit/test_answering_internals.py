@@ -494,7 +494,7 @@ async def test_a_summary_for_an_account_that_cannot_view_reads_no_answer_columns
     async with sm.begin() as s:
         result = await answering.read_summary(s, season, stranger, T0 + timedelta(days=1))
     assert (result.is_owner, result.participant, result.summary) == (False, False, None)
-    assert result.season.answer_count == 1
+    assert result.people_count == 2
     for st in statements:
         assert "answers.body" not in st, st
         assert "answers.author_nickname" not in st, st

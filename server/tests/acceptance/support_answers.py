@@ -80,7 +80,7 @@ ANSWER_ITEM_KEYS = frozenset(
 # 계약 #44 "`GET /invites/{code}/summary`": 응답 키와 `SeasonSummary` 키는 정확히 이것뿐이다.
 SUMMARY_RESPONSE_KEYS = frozenset({"season", "viewer", "summary"})
 SUMMARY_KEYS = frozenset({"questions", "participants"})
-SUMMARY_QUESTION_KEYS = frozenset({"question_id", "answer_count", "has_mine"})
+SUMMARY_QUESTION_KEYS = frozenset({"question_id", "has_mine"})
 PARTICIPANT_KEYS = frozenset({"nickname", "is_me"})
 
 
@@ -94,7 +94,6 @@ def assert_season_summary(summary: object) -> dict[str, Any] | None:
     for q in summary["questions"]:
         assert isinstance(q, dict) and set(q) == SUMMARY_QUESTION_KEYS, q
         assert str(uuid.UUID(q["question_id"])) == q["question_id"], q
-        assert type(q["answer_count"]) is int and q["answer_count"] >= 0, q
         assert type(q["has_mine"]) is bool, q
     assert isinstance(summary["participants"], list)
     for p in summary["participants"]:
@@ -333,6 +332,9 @@ class AnswerApi(SeasonApi):
         assert type(body["viewer"]["is_owner"]) is bool
         assert type(body["viewer"]["is_participant"]) is bool
         assert_season_summary(body["summary"])
+        if body["summary"] is not None:
+            # 계약: `len(participants)`는 `season.people_count`와 같다.
+            assert len(body["summary"]["participants"]) == body["season"]["people_count"], body
         return body
 
     # ---------------------------------------------------------------- 답 목록 (#44)

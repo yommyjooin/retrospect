@@ -109,7 +109,7 @@ def test_creation_limit_waits_for_the_earliest_creation_in_the_window() -> None:
 
 def test_newest_first_breaks_ties_by_id_string() -> None:
     def view(created: datetime, sid: uuid.UUID) -> service.SeasonView:
-        return service.SeasonView(sid, "t", None, "tree", "link", T0, created, "AAAAAAAA", (), 0)
+        return service.SeasonView(sid, "t", None, "tree", "link", T0, created, "AAAAAAAA", ())
 
     ids = sorted((uuid.uuid4() for _ in range(5)), key=str)
     views = [view(T0, ids[3]), view(T0 + SEC, ids[4]), view(T0, ids[0]), view(T0, ids[2])]
@@ -129,11 +129,13 @@ def test_lock_key_is_a_stable_int4() -> None:
 
 
 def test_invite_season_has_no_id_owner_visibility_or_created_at() -> None:
-    v = service.SeasonView(uuid.uuid4(), "t", None, "tree", "private", T0, T0, "K7MQXP2R", (), 3)
-    shown = invite_season(v)
+    v = service.SeasonView(uuid.uuid4(), "t", None, "tree", "private", T0, T0, "K7MQXP2R", ())
+    shown = invite_season(v, 3)
     assert shown["invite_code"] == "K7MQ-XP2R"
+    assert shown["people_count"] == 3
     assert {"id", "visibility", "created_at"} & set(shown) == set()
     assert season_detail(v)["visibility"] == "private"
+    assert "people_count" not in season_detail(v)
 
 
 # ---------------------------------------------------------------- ORM init 이벤트
@@ -232,33 +234,26 @@ async def test_season_reads_never_select_the_answer_body_column(
         views, more = await service.list_seasons(s, owner, limit=50, after=None)
         assert (len(views), more) == (1, False)
         got = await service.get_season(s, owner, view.id)
-        assert got is not None and got.answer_count == 1
-        opened = await service.open_by_invite_code(s, "DDDDDDDD")
-        assert opened is not None and opened.answer_count == 1
+        assert got is not None and got.questions == view.questions
+        season = await service.find_by_invite_code(s, "DDDDDDDD")
+        assert season is not None
+        opened = await service.view_of(s, season)
+        assert opened.questions == view.questions
     selects = [st for st in statements if st.lstrip().upper().startswith("SELECT")]
     assert selects
     for st in selects:
-        assert "answers.body" not in st, st
+        assert "answers" not in st, st
 
 
-async def test_tally_rows_counts_answers_per_question_with_a_correlated_subquery(
-    unit_engine: AsyncEngine,
-) -> None:
-    # LEFT JOIN + GROUP BY는 시즌이 많을 때 answers 전체 Seq Scan으로 간다(#44 db-reviewer F1).
-    stmt = service._tally_rows([uuid.uuid4(), uuid.uuid4()])
-    sql = str(stmt.compile(dialect=unit_engine.dialect))
-    flat = " ".join(sql.split())
+async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> None:
+    stmt = service._question_rows([uuid.uuid4(), uuid.uuid4()])
+    flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
+    assert "answers" not in flat, flat
     assert "JOIN" not in flat.upper(), flat
-    assert "GROUP BY" not in flat.upper(), flat
-    assert flat.count("FROM answers") == 1, flat
-    assert "(SELECT count(*) AS count_1 FROM answers WHERE answers.question_id = questions.id)" in (
-        flat
-    ), flat
     assert flat.endswith("ORDER BY questions.season_id, questions.position"), flat
-    assert "answers.body" not in flat, flat
 
 
-async def test_views_sum_question_counts_per_season_and_keep_empty_ones(sm: SM) -> None:
+async def test_views_keep_questions_per_season_and_empty_ones(sm: SM) -> None:
     owner = await _user(sm)
     three = (service.NewQuestion("a"), service.NewQuestion("b"), service.NewQuestion("c"))
     async with sm.begin() as s:
@@ -267,23 +262,15 @@ async def test_views_sum_question_counts_per_season_and_keep_empty_ones(sm: SM) 
         bare = Season(owner_user_id=owner, title="t", reveal_at=T0, invite_code="HHHHHHHH")
         s.add(bare)
     assert isinstance(busy, service.SeasonView) and isinstance(quiet, service.SeasonView)
-    per_question = {busy.questions[0].id: 3, busy.questions[2].id: 1, quiet.questions[1].id: 2}
-    writers = [await _user(sm) for _ in range(max(per_question.values()))]
     async with sm.begin() as s:
-        for qid, n in per_question.items():
-            for writer in writers[:n]:
-                s.add(Answer(question_id=qid, author_nickname="n", user_id=writer, body="b"))
-    async with sm.begin() as s:
-        got = await service.get_season(s, owner, busy.id)
         rows = [await s.get(Season, i) for i in (busy.id, quiet.id, bare.id)]
         views = {v.id: v for v in await service._views(s, [r for r in rows if r is not None])}
-    assert got is not None and got.answer_count == 4
-    assert [v.answer_count for v in (views[busy.id], views[quiet.id], views[bare.id])] == [4, 2, 0]
     assert [q.text for q in views[busy.id].questions] == ["a", "b", "c"]
+    assert views[quiet.id].questions == quiet.questions
     assert views[bare.id].questions == ()
 
 
-async def test_open_by_invite_code_skips_private_seasons(sm: SM) -> None:
+async def test_find_by_invite_code_skips_private_seasons(sm: SM) -> None:
     owner = await _user(sm)
     async with sm.begin() as s:
         s.add(
@@ -296,7 +283,7 @@ async def test_open_by_invite_code_skips_private_seasons(sm: SM) -> None:
             )
         )
     async with sm.begin() as s:
-        assert await service.open_by_invite_code(s, "EEEEEEEE") is None
+        assert await service.find_by_invite_code(s, "EEEEEEEE") is None
 
 
 async def test_session_user_id_honours_expiry(sm: SM) -> None:

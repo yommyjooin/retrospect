@@ -7,6 +7,7 @@
 - 형식이 틀림, 없는 코드, `private`은 모두 같은 `404 not_found`.
 - 키는 정확히 InviteSeason의 것뿐이다. 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임이 없다.
 - 공개일 전이든 후든 응답 모양은 같고, 답 본문은 어떤 경우에도 내려주지 않는다.
+- `people_count`: 함께한 사람 수(답이 있는 계정 + 닉네임 있는 주인). 답 수가 아니다.
 """
 
 from __future__ import annotations
@@ -104,7 +105,7 @@ def test_anyone_can_open_a_season_by_its_invite_code_without_login(coded: Season
         "object_type": "tree",
         "reveal_at": got["reveal_at"],
         "questions": season["questions"],
-        "answer_count": 0,
+        "people_count": 0,  # 주인은 닉네임이 없고 답도 없다
     }
     assert instant(got["reveal_at"]) == instant(season["reveal_at"])
 
@@ -275,33 +276,32 @@ def test_a_valid_token_of_the_owner_or_an_expired_token_changes_nothing(
 # ---------------------------------------------------------------- 답 본문과 닉네임
 
 
-async def add_answers(
-    make: Factory, season: dict[str, Any], owner_id: str
-) -> tuple[list[str], list[str]]:
-    """시즌의 질문마다 답을 ORM으로 건다. (본문 목록, 닉네임 목록)을 돌려준다."""
+async def add_answers(make: Factory, season: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """질문 k에 계정 k와 k+1의 답을 ORM으로 건다(계정은 닉네임 있음, 주인은 답 없음).
+
+    질문이 n개면 답 2n개, 함께한 사람 n+1명(주인은 닉네임이 없어 들지 않는다).
+    (본문 목록, 닉네임 목록)을 돌려준다.
+    """
+    nicknames = [f"닉{secrets.token_hex(4)}" for _ in range(len(season["questions"]) + 1)]
+    users = [await make.user(nickname=n, nickname_key=n) for n in nicknames]
     bodies: list[str] = []
-    nicknames: list[str] = []
-    for i, q in enumerate(season["questions"]):
+    for k, q in enumerate(season["questions"]):
         question = SimpleNamespace(id=uuid.UUID(q["id"]))
-        for j in range(2):
+        for j in (k, k + 1):
             body = f"비밀본문-{secrets.token_hex(8)}"
-            nick = f"닉{secrets.token_hex(4)}"
-            # 질문마다 주인의 답 하나와 다른 새 계정의 답 하나.
-            kw: dict[str, Any] = {"user": owner_of(owner_id)} if (i + j) % 2 else {}
-            await make.answer(question, nickname=nick, body=body, **kw)
+            await make.answer(question, nickname=nicknames[j], user=users[j], body=body)
             bodies.append(body)
-            nicknames.append(nick)
     return bodies, nicknames
 
 
-async def test_answer_count_is_shown_but_answer_bodies_and_nicknames_never_are(
+async def test_people_count_is_shown_but_answer_bodies_and_nicknames_never_are(
     coded: SeasonApi, make: Factory, clock: FakeClock
 ) -> None:
     reveal = clock.now + timedelta(days=1)
-    token, owner_id, season = make_season(
+    token, _, season = make_season(
         coded, questions=["하나", "둘", "셋"], reveal_at=reveal.isoformat()
     )
-    bodies, nicknames = await add_answers(make, season, owner_id)
+    bodies, nicknames = await add_answers(make, season)
     before = coded.invite(CODE)
     # 공개일이 지난 뒤, 그리고 주인 토큰을 붙여도 마찬가지다.
     clock.set(reveal)
@@ -311,19 +311,20 @@ async def test_answer_count_is_shown_but_answer_bodies_and_nicknames_never_are(
     for r in (before, at_reveal, after):
         assert r.status_code == 200, r.text
         got = assert_invite_season(r.json()["season"])
-        assert got["answer_count"] == len(bodies) == 6
+        # 답 6개, 계정 4명(같은 계정의 답 둘은 한 사람), 닉네임 없는 주인은 빠진다.
+        assert (got["people_count"], len(bodies)) == (4, 6)
         for secret in (*bodies, *nicknames):
             assert secret not in r.text, secret
             assert secret[-8:] not in r.text
     assert before.json() == at_reveal.json() == after.json(), "공개일 전후 응답 모양이 같다"
 
 
-async def test_answers_of_other_seasons_are_not_counted(api: SeasonApi, make: Factory) -> None:
+async def test_people_of_other_seasons_are_not_counted(api: SeasonApi, make: Factory) -> None:
     _, _, a = make_season(api, questions=["하나"])
-    _, owner_b, b = make_season(api, questions=["하나", "둘"])
-    await add_answers(make, b, owner_b)
-    assert invite_ok(api, a["invite_code"])["answer_count"] == 0
-    assert invite_ok(api, b["invite_code"])["answer_count"] == 4
+    _, _, b = make_season(api, questions=["하나", "둘"])
+    await add_answers(make, b)
+    assert invite_ok(api, a["invite_code"])["people_count"] == 0
+    assert invite_ok(api, b["invite_code"])["people_count"] == 3
 
 
 async def test_invite_response_has_the_same_keys_before_and_after_reveal_for_any_season(
