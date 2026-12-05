@@ -29,6 +29,7 @@
   1. `src/routes/+layout.ts`에 `export const ssr = false`를 둔다.
   2. `prerender`를 켜지 않는다(모든 화면이 fallback 한 장으로 열린다).
   3. `adapter-static({ fallback: 'index.html' })`로 둔다. 이유: Capacitor는 `webDir`의 `index.html`을 연다. Cloudflare도 없는 경로에 `index.html`을 준다(1-3).
+- 적용(#84): SvelteKit 3는 `svelte.config.js`를 읽지 않는다. 위 설정은 `web/vite.config.ts`의 `sveltekit({ adapter })`에 있다. `$lib` 대신 `package.json` `imports`의 `#lib`을 쓴다(확장자 `.js` 필수, https://svelte.dev/docs/kit/migrating-to-sveltekit-3, 2026-12-05 확인).
 - 확인한 사실: SvelteKit 문서는 SPA에 `ssr = false`와 `fallback`을 쓰라고 한다. `index.html`이라는 이름은 prerender와 부딪칠 수 있다고 경고한다. 우리는 prerender를 쓰지 않으므로 부딪치지 않는다(https://svelte.dev/docs/kit/single-page-apps, 2026-12-05 확인).
 - 확인한 사실: SPA는 첫 화면에 네트워크 왕복이 하나 더 든다. 초대 링크 첫 화면은 "불러오는 중"(flows 1-A)으로 받는다.
 - 앱은 빌드 결과를 앱 안에 묶는다. 추천: `capacitor.config`의 `server.url`(원격 주소 열기)을 쓰지 않는다. 이유: 원격 웹을 여는 앱은 App Store 4.2(`web-client-rules.md` 7-1)에서 약하다.
