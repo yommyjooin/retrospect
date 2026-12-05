@@ -61,12 +61,17 @@ web/src/
 | `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`) |
 | `npm run lint` | ESLint(경계 규칙 `web-client.md` 2-3) |
 | `npm run check` | `svelte-check`(타입). 경고도 실패다 |
-| `npm run test` | Vitest(`src/**/*.test.ts`, `tests/rules/`). Node 환경. 빌드 결과 검사가 빌드를 한 번 돈다(데모 플래그 없이) |
-| `npm run test:acceptance` | 인수 테스트 `tests/acceptance/ui/*.test.ts`. Vitest browser mode, 실제 Chromium(`@vitest/browser-playwright`) 390×844. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>`. `npm run test`에 들지 않는다(브라우저가 있어야 한다). CI `web` 작업이 따로 돈다 |
-| `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다 |
-| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`). `webServer`가 `VITE_DEMO_ROUTES=1`로 빌드해 띄운다(데모 경로 켬). 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
+| `npm run test` | Vitest, Node 환경: `src/**/*.test.ts`, `tests/rules/`, 장면 인수 테스트 `tests/acceptance/scene/*.test.ts`. 부품 인수 테스트(`tests/acceptance/ui/`)는 넣지 않는다(브라우저가 있어야 한다). 빌드 결과 검사가 운영 빌드를 한 번 돈다(데모 플래그 없이) |
+| `npm run test:acceptance` | 부품 인수 테스트 `tests/acceptance/ui/*.test.ts`. Vitest browser mode, 실제 Chromium(`@vitest/browser-playwright`) 390×844, 설정 `tests/acceptance/ui/vitest.config.ts`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
+| `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다. 셸에 `VITE_DEMO_ROUTES=1`이 있으면 데모 경로를 넣고 `build-demo/`에 낸다. 배포는 플래그 없는 `build/`만 쓴다 |
+| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`). 데모 경로가 있는 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)를 포트 4173에 띄운다(`reuseExistingServer: false`). 그 포트에 다른 서버가 있으면 실패한다. 다른 포트는 `PW_PORT=<포트>`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
 | `npm run api:types` | 서버 OpenAPI → `src/lib/api/openapi.json`, `schema.d.ts`(2절) |
 
-- 데모 경로(#87): `src/routes/demo/*`는 부품을 화면 없이 띄우는 e2e용 페이지다. 빌드·개발 때 `VITE_DEMO_ROUTES=1`이면 열린다. `npm run dev`는 `.env.development`에서 켠다. 운영 빌드(`npm run build`, 플래그 없음)에서는 `routes/demo/+layout.ts`가 404를 내고, 각 `+page.ts`가 플래그가 켜졌을 때만 데모 부품을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 플래그 없는 빌드의 JS에 데모 글이 없음을 본다. 운영 배포 빌드는 이 플래그를 넣지 않는다. 주의: `npm run test:e2e` 뒤의 `build/`는 데모가 든 빌드다. 배포 전에 `npm run build`를 다시 돈다.
+- CI(`.github/workflows/ci.yml`): `web` 작업이 `npm run test`와 `npm run test:acceptance`를 둘 다 돈다. 그 앞에서 `vitest list --filesOnly`로 장면 인수 테스트가 `npm run test` 대상에 있고, 부품 인수 테스트는 거기 없고 `test:acceptance` 대상에 있는지 본다. `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`가 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 단계들과 `test.include`를 지킨다.
+- 데모 경로(#87 `/demo/*`, #88 `/dev/*`): 부품·장면을 화면 없이 띄우는 e2e용 페이지다. 플래그 `VITE_DEMO_ROUTES=1`일 때만 열린다.
+  - 개발 서버(`npm run dev`): `.env.development`가 켠다.
+  - 빌드: 셸 환경 변수로만 켠다. `vite build`는 `.env.development`를 읽지 않고, `scripts/finalize-headers.mjs`는 셸 값만 읽는다. 그래서 빌드가 읽는 `.env`, `.env.production`에는 이 플래그를 두지 않는다.
+  - 플래그를 켠 빌드는 `build-demo/`에 나온다. 운영 배포 폴더 `build/`에 섞이지 않는다(`npm run test:e2e` 뒤에도 `build/`는 운영 빌드다).
+  - 플래그 없는 운영 빌드: `routes/demo/+layout.ts`, `routes/dev/+layout.ts`가 404를 낸다. 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 `build/`의 JS에 데모 글·표식이 없음을 본다.
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
 - 버전은 `package.json`에 정확한 값으로 고정한다(`.npmrc` `save-exact`). `openapi-typescript` 7.13.0은 peer로 TypeScript 5를 적지만 `overrides`로 TypeScript 6을 쓴다. 이유: SvelteKit 3는 TypeScript 6 이상, `svelte-check`·`typescript-eslint`는 6.0까지다.
