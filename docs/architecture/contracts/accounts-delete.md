@@ -100,7 +100,7 @@
 - 삭제한 계정의 토큰은 모든 엔드포인트에서 `401`이다.
 - 같은 번호로 다시 로그인하면 `is_new_user: true`인 새 계정이다. 이전 계정과 `user.id`가 다르고, 닉네임은 `null`, 내 시즌·내 답은 없다. 인증번호 요청 제한도 처음부터 다시 센다(60초 다시 받기 간격 포함: 삭제 직후 `POST /auth/otp/request`는 `202`).
 - 삭제한 계정의 닉네임(같은 `nickname_key`)은 바로 다른 계정이 정할 수 있다.
-- 다른 참여자의 시즌 요약(`GET /invites/{code}/summary`)과 답 목록(`GET /invites/{code}/answers`)에서 내 답은 사라지고 `answer_count`(`InviteSeason`, `SeasonDetail`)도 그만큼 줄어든다.
+- 다른 참여자의 시즌 요약(`GET /invites/{code}/summary`)과 답 목록(`GET /invites/{code}/answers`)에서 내 답은 사라진다. 내가 그 시즌의 함께한 사람이었으면 빠지고 `people_count`(`InviteSeason`)도 1 줄어든다.
 - 주인 없는 시즌:
   - `GET /invites/{code}`, `GET /invites/{code}/summary`는 그대로 동작한다. 요약의 `viewer.is_owner`는 누구에게나 `false`.
   - `GET /seasons`에는 누구에게도 나오지 않고, `GET /seasons/{season_id}`는 누구에게나 `404 not_found`.
