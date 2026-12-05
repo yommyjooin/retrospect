@@ -160,7 +160,7 @@ svg{display:block}
 
  <div class="phone theme-night" aria-label="자리 규칙과 30명 견본">
   <div class="status" aria-hidden="true"><span>9:41</span><span></span></div>
-  <div class="hd"><h2>서는 자리와 30명</h2><p>서버가 마당에서 가장 다르게 고른다.</p></div>
+  <div class="hd"><h2>서는 자리와 30명</h2><p>서버가 안 쓰인 조합에서 고르게 뽑는다.</p></div>
   <div class="pbody" id="p3"></div>
  </div>
 </div>
@@ -182,7 +182,8 @@ var FIG=["...W...","..HHH..",".HHHHH.",".hjhjh.",".SSSSS.",".SESES.",".CSSSC.","
 
 /* ===== 부위 표 (person-icon-parts.md). 번호 = 배열 자리. 뒤에만 더하고 지우거나 순서를 바꾸지 않는다 ===== */
 var SKIN=[["#F7DCC4","#F2A7A0"],["#EFC29C","#E8968A"],["#D29A6C","#C46F5C"],["#A86A40","#C0604A"],["#6F4327","#A04A3C"]]; /* [피부, 볼] */
-var HAIR=[["#231915","검은"],["#6B4126","갈색"],["#B5793A","밤빛"],["#E3C46A","금빛"],["#9A9AA6","회색"],["#C0392B","빨간"],["#2F6FB5","파란"],["#F28CA0","분홍"]];
+/* 12-06 2판: 1·2·5·6·7번 값을 바꿈(맞닿는 피부·모자 천과 ΔE 18 이상, person-icon-board.md). 번호는 그대로 */
+var HAIR=[["#231915","검은"],["#5A2A2A","갈색"],["#C47A2C","밤빛"],["#E3C46A","금빛"],["#9A9AA6","회색"],["#A8302A","빨간"],["#3B4BA8","파란"],["#EE7A96","분홍"]];
 var CLOTH=[["#D7263D","빨간"],["#2F6FB5","파란"],["#2E7D4A","초록"],["#F5C842","노란"],["#8E5BB5","보라"],["#FF8A1F","주황"],["#F7B6C8","분홍"],["#F2E3C6","크림색"]];
 var HAIR_STYLE=["짧은","긴","단발","양갈래"];
 var HEADWEAR=["없음","털모자","귀마개","베레모","리본"];
@@ -240,19 +241,21 @@ function lookWords(L){var w=HAIR[L.hair_color][1]+" "+HAIR_STYLE[L.hair_style]+"
  w+=", "+CLOTH[L.outfit_color][1]+" 옷";
  if(THEME_SCARF)w+=", "+CLOTH[L.scarf_color][1]+" 목도리";
  return w;}
-/* ===== 12-06: 같은 아이콘 비교 키 (person-icon-parts.md 2절). 피부 포함, "없음"인 모자·장신구의 색은 뺀다 ===== */
-function compareKey(L){return [L.skin,L.hair_style,L.hair_color,L.headwear,L.headwear?L.headwear_color:"-",L.accessory,L.accessory?L.accessory_color:"-",L.outfit_color,L.scarf_color].join(".");}
-/* ===== 12-06: 마당 크기 다름 (md 3절). 작은 사람 FIG의 다섯 칸 묶음, 무게 = 그 묶음의 칸 수(합 30). 피부는 재지 않는다 ===== */
+/* ===== 12-06: 같은 아이콘 비교 키 (person-icon-parts.md 2절). 피부 포함, "없음"인 모자·장신구의 색은 뺀다. 목도리 색은 넣지 않는다(12-06 대표 B) ===== */
+function compareKey(L){return [L.skin,L.hair_style,L.hair_color,L.headwear,L.headwear?L.headwear_color:"-",L.accessory,L.accessory?L.accessory_color:"-",L.outfit_color].join(".");}
+/* ===== 평가 도구(뽑기에는 쓰지 않음, md 3-2): 마당 크기 다름. 작은 사람 FIG의 다섯 칸 묶음, 무게 = 칸 수(합 30). 피부는 재지 않는다 ===== */
 var YARD_W={top:10,pom:1,band:3,scarf:7,outfit:9};
 function yardSlots(L){var hw=L.headwear,hc=HAIR[L.hair_color][0],tc=CLOTH[L.headwear_color][0],hat=hw===1||hw===3;
  return {top:hat?tc:hc,pom:hw===1?"#FFFDF6":hc,band:hw===1?"#FFFDF6":((hw===2||hw===4)?tc:hc),scarf:CLOTH[L.scarf_color][0],outfit:CLOTH[L.outfit_color][0]};}
 function yardDist(a,b){var A=yardSlots(a),B=yardSlots(b),d=0;for(var k in YARD_W)if(A[k]!==B[k])d+=YARD_W[k];return d;}
-/* 서버 뽑기(견본용): 아직 아무도 안 쓰는 후보 64개 중, 그 시즌 함께한 사람과의 가장 작은 다름이 가장 큰 것 */
-function serverPick(taken,season,rnd){var best=null,bs=-1;
- for(var i=0;i<64;i++){var L=randLook(rnd);if(taken[compareKey(L)])continue;
-  var s=season.length?Math.min.apply(null,season.map(function(o){return yardDist(L,o);})):0;
-  if(s>bs){bs=s;best=L;}}
- return best;}
+/* 서버 뽑기(견본용, 12-06 대표): 서비스 전체에서 안 쓰인 비교 키 중 고르게 무작위. 한 번에 후보 8개.
+   비교 키 공간에서 고르게 = 모자·장신구가 "없음"이면 색을 뽑지 않는다(없음 1 : 모자 4×8). 목도리 색은 따로 고르게 */
+function keyLook(rnd){function k(n){return Math.floor(rnd()*n);}
+ var hwi=k(33),aci=k(9);
+ return {skin:k(5),hair_style:k(4),hair_color:k(8),headwear:hwi?1+Math.floor((hwi-1)/8):0,headwear_color:hwi?(hwi-1)%8:0,
+  accessory:aci?1:0,accessory_color:aci?aci-1:0,outfit_color:k(8),scarf_color:k(8)};}
+function serverPick(taken,rnd){for(;;){var L=keyLook(rnd);if(!taken[compareKey(L)])return L;}}
+function serverCandidates(taken,rnd){var out=[],t=Object.assign({},taken);while(out.length<8){var L=serverPick(t,rnd);t[compareKey(L)]=1;out.push(L);}return out;}
 function minPair(list){var m=99;for(var i=0;i<list.length;i++)for(var j=i+1;j<list.length;j++)m=Math.min(m,yardDist(list[i],list[j]));return m;}
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
 
@@ -268,9 +271,8 @@ document.getElementById("p1").innerHTML=PARTS.slice(0,5).map(partBlock).join("")
 function P(k){return PARTS.filter(function(p){return p.k===k;})[0];}
 document.getElementById("p2").innerHTML=["accessory","accessory_color","outfit_color","scarf_color"].map(function(k){return partBlock(P(k));}).join("")
  +'<section class="card part"><h3><span>얼굴 장식·목록 얼굴 (12×12칸) · 무작위 8명</span></h3><div class="small av" role="img" aria-label="얼굴 견본 8명">'+(function(){var r=seeded(11),h="";for(var i=0;i<8;i++){var L=randLook(r);h+=artStr(outline(AV),3,figPalOf(L));}return h;})()+'</div></section>';
-/* 30명 두 벌: 서버 규칙으로 한 명씩 걸 때 / 그냥 무작위 */
-var CROWD_S=(function(){var r=seeded(2026),t={},out=[];for(var i=0;i<30;i++){var L=serverPick(t,out,r);t[compareKey(L)]=1;out.push(L);}return out;})();
-var CROWD_R=(function(){var r=seeded(2026),out=[];for(var i=0;i<30;i++)out.push(randLook(r));return out;})();
+/* 30명: 서버 규칙(안 쓰인 비교 키에서 고르게, 각자 후보 8개 중 첫 번째를 고름) */
+var CROWD_S=(function(){var r=seeded(2026),t={},out=[];for(var i=0;i<30;i++){var L=serverCandidates(t,r)[0];t[compareKey(L)]=1;out.push(L);}return out;})();
 function yardRow(list,lab){return '<div class="yard" role="img" aria-label="'+lab+'">'+list.map(function(L){return artStr(outline(FIG),3,figPalOf(L));}).join("")+'</div>';}
 /* 서는 자리 규칙 + 30명 */
 var DEMO={skin:2,hair_style:1,hair_color:0,headwear:3,headwear_color:2,accessory:0,accessory_color:0,outfit_color:1,scarf_color:4};
@@ -278,10 +280,8 @@ var SPOTS=[["background:var(--bg)","테마 바탕 그대로 (안 씀)"],["backgr
 document.getElementById("p3").innerHTML='<section class="card part"><h3><span>어디에 서나: 검은 테두리가 밝은 자리와 대비를 만든다</span></h3><div class="spots">'
  +SPOTS.map(function(s){return '<div class="spot">'+(s[0]==="circ"?'<span class="sbox circ">':'<span class="sbox" style="'+s[0]+'">')+bigFig(DEMO,3)+'</span>'+s[1]+'</div>';}).join("")+'</div>'
  +'<p class="note">어두운 머리·옷은 테마 바탕 위에서 3:1이 안 된다. 사람은 늘 밝은 자리에 둔다.</p></section>'
- +'<section class="card part"><h3><span>마당 크기 30명 · 서버 규칙(가장 다르게)</span></h3>'+yardRow(CROWD_S,"서버 규칙으로 고른 30명")
- +'<p class="note">가장 닮은 두 사람의 다름: '+minPair(CROWD_S)+' (30 중)</p></section>'
- +'<section class="card part"><h3><span>마당 크기 30명 · 그냥 무작위 (비교)</span></h3>'+yardRow(CROWD_R,"무작위 30명")
- +'<p class="note">가장 닮은 두 사람의 다름: '+minPair(CROWD_R)+' (30 중)</p></section>';
+ +'<section class="card part"><h3><span>마당 크기 30명 · 서버 규칙(안 쓰인 비교 키에서 고르게)</span></h3>'+yardRow(CROWD_S,"서버 규칙으로 고른 30명")
+ +'<p class="note">가장 닮은 두 사람의 다름(평가 도구): '+minPair(CROWD_S)+' (30 중). 작은 그림은 지금 그림이다. 칸 더하기 안은 person-icon-board.html.</p></section>';
 </script>
 </body>
 </html>
