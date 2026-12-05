@@ -222,3 +222,9 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 가정: 위 공식 플러그인(`@capacitor/haptics`, `share`, `preferences`, `app`, `push-notifications`, `keyboard`)에 Capacitor 8용 판이 있다. 앱 작업 첫날 버전을 확인한다.
 - 확인한 사실(Capacitor 8): 새 iOS 프로젝트는 Swift Package Manager가 기본이다. iOS 최소 15.0, Android minSdk 24·targetSdk 36, Node 22 이상이다(https://ionic.io/blog/announcing-capacitor-8, https://capawesome.io/blog/how-to-upgrade-your-capacitor-app-to-capacitor-8/).
 - 각 어댑터는 같은 TypeScript 인터페이스를 웹·앱 두 구현이 만족한다. 화면 테스트(Vitest)는 가짜 구현을 넣는다.
+- 적용(#84):
+  1. 인터페이스: `web/src/lib/platform/types.ts`. 웹 구현: `platform/web/`. 앱 구현 자리: `platform/app.ts`(비어 있다, 부르면 거절). 진입: `platform/index.ts`의 `getPlatform()`.
+  2. 고르는 법: 웹 묶음이 `@capacitor/core`를 import하지 않도록 앱 웹뷰의 전역 `Capacitor.isNativePlatform()`을 읽는다. 앱이면 `import('./app')`으로 불러온다.
+  3. 표에 더한 어댑터: `lifecycle.onHide`(`web-client-parts.md` 2-1). `push`는 이후라 아직 없다.
+  4. 저장 키: `draft:{초대 코드}:{questionId}`, `iconDraft`, `seen:{이름}`(첫 진입 안내 봄 등). 키 모양이 값 타입(`Draft`, `IconDraft`, `SeenFlag`)을 정한다. 웹 구현은 실행 중에도 다른 키를 거절한다.
+  5. `session`은 `lib/api`의 `SessionTransport`와 같은 모양이다. `features/auth`의 `startSession()`이 넘긴다(2-2).
