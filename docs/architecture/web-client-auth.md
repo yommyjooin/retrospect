@@ -107,7 +107,7 @@
 | 사용자 정의 헤더(5-2) | 붙인다 | 붙이지 않는다 |
 
 - 모든 `fetch`에 `cache: 'no-store'`를 준다. 이유: 브라우저 HTTP 캐시(디스크)에 답 본문이 남지 않게.
-- 오류 수집 요청(7절)은 웹에서도 `credentials: 'omit'`이다. 이유: 오류 보고를 계정에 잇지 않는다.
+- 오류 수집·측정 요청(6·7절)은 웹에서도 `credentials: 'omit'`이다. 이유: 오류 보고와 측정을 계정에 잇지 않는다.
 
 ## 5. CORS·CSRF
 
@@ -144,7 +144,7 @@
   2. 웹 전체에 `Referrer-Policy: same-origin`을 둔다(`web-client.md` 1-3). 외부 링크로 나갈 때 초대 코드가 붙은 주소가 넘어가지 않는다.
   3. CSP에 측정용 외부 출처를 더하지 않는다. `connect-src`는 `'self'`와 API 주소뿐이다.
   4. 보내는 요청을 검사한다(`web-client-rules.md` 1-2 "측정 요청").
-- 추천: Web Vitals는 `web-vitals` 패키지로 잰다(가정: 판·크기는 첫 PR에서 확인). 화면 보기는 SvelteKit `afterNavigate`에서 경로 틀을 보낸다. 한 화면에 한 번, 화면을 떠날 때 `navigator.sendBeacon`으로 묶어 보낸다. 로그인 없이 받는다(`credentials: 'omit'`, 7-1과 같음).
+- 추천: Web Vitals는 `web-vitals` 패키지로 잰다(가정: 판·크기는 첫 PR에서 확인). 화면 보기는 SvelteKit `afterNavigate`에서 경로 틀을 보낸다. 한 화면에 한 번, 화면을 떠날 때 `fetch(url, { method: 'POST', keepalive: true, credentials: 'omit' })`로 묶어 보낸다. `navigator.sendBeacon`은 쓰지 않는다. 이유: Beacon 명세는 credentials 모드를 `include`로 고정해서, 같은 사이트인 API로 세션 쿠키가 실린다. 오류 보고(7-1)도 같다.
 - 추천: 받는 엔드포인트는 오류 보고와 하나로 묶는다(서버 몫 8절 12). 크기·횟수 제한, 서버에서 다시 거름.
 - 가정: GCP 무료 사용량 안이다. 볼 지표(화면별 보기 수, LCP·INP·CLS 분포)는 로그 기반 지표로 만든다. 첫 배포 때 확인한다. 유료가 되면 대표 승인이다.
 - 감수할 것: Cloudflare 무료 대시보드를 쓰지 않는다. 지표 화면을 GCP에서 따로 만든다.
