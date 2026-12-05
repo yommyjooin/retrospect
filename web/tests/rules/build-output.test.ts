@@ -11,7 +11,10 @@ let headers = '';
 let html = '';
 
 beforeAll(() => {
-	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe' });
+	// 운영 빌드: 데모 플래그를 셸에서 물려받지 않게 지운다(frontend.md 5절 "데모 경로").
+	const env = { ...process.env };
+	delete env.VITE_DEMO_ROUTES;
+	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe', env });
 	headers = readFileSync(join(build, '_headers'), 'utf8');
 	html = readFileSync(join(build, 'index.html'), 'utf8');
 }, 180_000);
@@ -71,6 +74,13 @@ describe('빌드 결과', () => {
 		expect(files.some((f) => f.endsWith('mockServiceWorker.js'))).toBe(false);
 		const js = files.filter((f) => f.endsWith('.js'));
 		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/mockServiceWorker|virtual:msw/);
+	});
+
+	it('데모 경로(/demo/*)의 데모 코드가 운영 빌드에 없다(VITE_DEMO_ROUTES 없음)', () => {
+		const js = allFiles(build).filter((f) => f.endsWith('.js'));
+		expect(js.length).toBeGreaterThan(0);
+		// SheetDemo.svelte에만 있는 글. 데모 부품이 묶이면 이 글이 JS에 들어간다.
+		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/시트 열기|demo-question/);
 	});
 
 	it('외부 출처 스크립트·글꼴·스타일을 부르지 않는다', () => {
