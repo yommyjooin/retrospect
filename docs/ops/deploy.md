@@ -289,6 +289,6 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
-5. 웹 도메인이 정해지면 CORS.
+5. CORS: 웹 출처 `https://retro.dogu.im`(대표 12-05). API 주소 `api.retro.dogu.im`. Cloud Run 도메인 매핑은 `asia-northeast3`에서 쓸 수 없어 연결 방식을 따로 정한다(`docs/architecture/web-client-auth.md` 8절 9).
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).
