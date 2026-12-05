@@ -6,7 +6,7 @@
 - 초대 코드 충돌은 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 확인한다. 동시에 같은
   코드를 고른 요청이 있어도 트랜잭션이 깨지지 않고 다음 코드를 시도한다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`).
-- 이 모듈은 답 본문 열을 읽지 않는다. 답은 개수(`count`)만 센다.
+- 이 모듈은 답(`answers`)을 읽지 않는다. 시즌 응답에 답 수가 없다(contracts/seasons.md).
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ from sqlalchemy import Integer, Select, func, literal, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.models import Answer, Question, Season
+from app.db.models import Question, Season
 from app.invite_codes import format_invite_code
 from app.services.auth import Limited, require_aware, seconds_until
 
@@ -111,7 +111,6 @@ class SeasonView:
     created_at: datetime
     invite_code: str
     questions: tuple[QuestionView, ...]
-    answer_count: int
 
     @property
     def shown_invite_code(self) -> str:
@@ -333,27 +332,17 @@ async def create_season(
         created_at=now,
         invite_code=code,
         questions=questions,
-        answer_count=0,
     )
 
 
-def _tally_rows(
+def _question_rows(
     season_ids: Sequence[uuid.UUID],
-) -> Select[uuid.UUID, uuid.UUID, int, str, str, int]:
-    """시즌들의 질문과 질문별 답 수. 답 본문 열은 읽지 않는다.
+) -> Select[uuid.UUID, uuid.UUID, int, str, str]:
+    """시즌들의 질문, 시즌 id와 `position` 순서. `questions`만 읽는다.
 
-    시즌의 답 수 = 그 시즌 질문들의 답 수 합(답 → 질문 → 시즌).
-    답 수는 질문마다 상관 스칼라 서브쿼리로 센다. `LEFT JOIN ... GROUP BY`로 쓰면 시즌이 많을 때
-    플래너가 answers 전체 Seq Scan + Hash Join을 고른다. 스칼라 서브쿼리는 조인으로 풀리지 않아
-    늘 질문마다 `ix_answers_question_id`로 그 질문의 답만 읽는다.
+    `questions`의 UNIQUE `(season_id, position)`(`uq_questions_season_id_position`)이 시즌 id로
+    찾고 순서도 준다.
     """
-    n = (
-        select(func.count())
-        .select_from(Answer)
-        .where(Answer.question_id == Question.id)
-        .correlate(Question)
-        .scalar_subquery()
-    )
     return (
         select(
             Question.season_id,
@@ -361,7 +350,6 @@ def _tally_rows(
             Question.position,
             Question.text,
             Question.answer_phase,
-            n.label("n"),
         )
         .where(Question.season_id.in_(season_ids))
         .order_by(Question.season_id, Question.position)
@@ -374,10 +362,8 @@ async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[Seaso
         return []
     ids = [s.id for s in rows]
     questions: dict[uuid.UUID, list[QuestionView]] = {i: [] for i in ids}
-    counts: dict[uuid.UUID, int] = dict.fromkeys(ids, 0)
-    for q in (await session.execute(_tally_rows(ids))).all():
+    for q in (await session.execute(_question_rows(ids))).all():
         questions[q.season_id].append(QuestionView(q.id, q.position, q.text, q.answer_phase))
-        counts[q.season_id] += int(q.n)
     return [
         SeasonView(
             id=s.id,
@@ -389,7 +375,6 @@ async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[Seaso
             created_at=s.created_at,
             invite_code=s.invite_code,
             questions=tuple(questions[s.id]),
-            answer_count=counts[s.id],
         )
         for s in rows
     ]
@@ -448,13 +433,5 @@ async def find_by_invite_code(session: AsyncSession, code: str) -> Season | None
 
 
 async def view_of(session: AsyncSession, season: Season) -> SeasonView:
-    """시즌 행 하나의 응답 내용(질문, 답 개수). 답 본문 열은 읽지 않는다."""
+    """시즌 행 하나의 응답 내용(질문). 답은 읽지 않는다."""
     return (await _views(session, [season]))[0]
-
-
-async def open_by_invite_code(session: AsyncSession, code: str) -> SeasonView | None:
-    """정규형 `code`의 시즌. 열람 범위가 `link`나 `public`이 아니면 None."""
-    season = await find_by_invite_code(session, code)
-    if season is None:
-        return None
-    return await view_of(session, season)

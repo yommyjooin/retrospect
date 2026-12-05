@@ -258,7 +258,7 @@ async def test_list_seasons_after_a_position_skips_ties_up_to_that_id_only(sm: S
         assert [v.id for v in views[:3]] == ids
 
 
-async def test_list_seasons_counts_answers_per_season_in_one_statement(
+async def test_list_seasons_reads_questions_in_one_statement_and_no_answers(
     sm: SM, statements: list[str]
 ) -> None:
     owner = await _user(sm, "주인")
@@ -270,10 +270,9 @@ async def test_list_seasons_counts_answers_per_season_in_one_statement(
     statements.clear()
     async with sm() as s:
         views, _ = await seasons_service.list_seasons(s, owner, limit=10, after=None)
-    assert [v.answer_count for v in views] == [3, 1, 0]
     assert [[q.position for q in v.questions] for v in views] == [[1, 2], [1], [1]]
     assert len(statements) == 2
-    assert all("answers.body" not in st for st in statements)
+    assert all("answers" not in st for st in statements), statements
 
 
 async def test_list_seasons_with_no_seasons_sends_one_statement(
@@ -289,7 +288,9 @@ async def test_list_seasons_with_no_seasons_sends_one_statement(
 # ---------------------------------------------------------------- read_summary
 
 
-async def test_summary_summary_counts_mine_and_participant_order(sm: SM) -> None:
+async def test_summary_has_mine_and_people_in_nickname_key_order(
+    sm: SM, statements: list[str]
+) -> None:
     owner = await _user(sm, "주인")
     p1 = await _user(sm, "하나")
     p2 = await _user(sm, "둘")
@@ -300,35 +301,108 @@ async def test_summary_summary_counts_mine_and_participant_order(sm: SM) -> None
     await _answer(sm, q2, p2, T0 + 5 * SEC)
     await _answer(sm, q2, p1, T0 + 2 * SEC)
     await _answer(sm, q1, await _user(sm, "셋"), T0)
+    statements.clear()
     async with sm() as s:
         result = await answering.read_summary(s, season, p1, T0)
+    assert len(statements) == 2, statements
     assert result.summary is not None
-    assert [(q.question_id, q.answer_count, q.has_mine) for q in result.summary.questions] == [
-        (q1, 2, False),
-        (q2, 2, True),
-        (q3, 0, False),
+    assert [(q.question_id, q.has_mine) for q in result.summary.questions] == [
+        (q1, False),
+        (q2, True),
+        (q3, False),
     ]
+    # 가장 이른 답 순서(셋, 둘, 하나)가 아니라 nickname_key 순서(둘, 셋, 주인, 하나).
     assert [(p.nickname, p.is_me) for p in result.summary.participants] == [
-        ("셋", False),
         ("둘", False),
+        ("셋", False),
+        ("주인", False),
         ("하나", True),
     ]
-    assert (result.is_owner, result.participant, result.season.answer_count) == (False, True, 4)
+    assert (result.is_owner, result.participant, result.people_count) == (False, True, 4)
 
 
-async def test_summary_participants_with_the_same_earliest_time_follow_answer_id(sm: SM) -> None:
+async def test_summary_for_an_owner_who_also_answered_lists_the_owner_once(sm: SM) -> None:
     owner = await _user(sm, "주인")
-    a = await _user(sm, "가")
-    b = await _user(sm, "나")
     season, (q,) = await _season(sm, owner)
-    low, high = sorted([uuid.uuid4(), uuid.uuid4()], key=str)
-    await _answer(sm, q, a, T0, answer_id=high)
-    await _answer(sm, q, b, T0, answer_id=low)
+    await _answer(sm, q, owner, T0)
     async with sm() as s:
         result = await answering.read_summary(s, season, owner, T0)
     assert result.summary is not None
-    assert [p.nickname for p in result.summary.participants] == ["나", "가"]
-    assert result.is_owner and not result.participant
+    assert [(p.nickname, p.is_me) for p in result.summary.participants] == [("주인", True)]
+    assert (result.is_owner, result.participant, result.people_count) == (True, True, 1)
+    assert [q.has_mine for q in result.summary.questions] == [True]
+
+
+async def test_summary_for_an_owner_without_answers_or_nickname(sm: SM) -> None:
+    owner = await _user(sm)
+    p = await _user(sm, "하나")
+    season, (q,) = await _season(sm, owner)
+    async with sm() as s:
+        empty = await answering.read_summary(s, season, owner, T0)
+    assert empty.summary is not None and empty.summary.participants == ()
+    assert (empty.is_owner, empty.participant, empty.people_count) == (True, False, 0)
+    await _answer(sm, q, p, T0)
+    async with sm() as s:
+        result = await answering.read_summary(s, season, owner, T0)
+        assert await answering.people_count(s, season) == 1
+    assert result.summary is not None
+    assert [(x.nickname, x.is_me) for x in result.summary.participants] == [("하나", False)]
+    assert result.people_count == 1
+
+
+async def test_summary_of_an_ownerless_season_counts_participants_only(sm: SM) -> None:
+    p = await _user(sm, "하나")
+    stranger = await _user(sm, "남")
+    season, (q1, q2) = await _season(sm, None, "before_reveal", "before_reveal")
+    await _answer(sm, q1, p, T0)
+    await _answer(sm, q2, p, T0 + SEC)
+    async with sm() as s:
+        mine = await answering.read_summary(s, season, p, T0)
+        other = await answering.read_summary(s, season, stranger, T0)
+        assert await answering.people_count(s, season) == 1
+    assert mine.summary is not None
+    assert [(x.nickname, x.is_me) for x in mine.summary.participants] == [("하나", True)]
+    assert (mine.is_owner, mine.participant, mine.people_count) == (False, True, 1)
+    assert (other.is_owner, other.participant, other.summary, other.people_count) == (
+        False,
+        False,
+        None,
+        1,
+    )
+
+
+async def test_people_count_of_a_season_without_answers_is_the_owner_with_a_nickname(
+    sm: SM, statements: list[str]
+) -> None:
+    named = await _user(sm, "주인")
+    season, _ = await _season(sm, named)
+    bare, _ = await _season(sm, await _user(sm))
+    statements.clear()
+    async with sm() as s:
+        assert await answering.people_count(s, season) == 1
+        assert await answering.people_count(s, bare) == 0
+    assert len(statements) == 2
+    assert all("answers.body" not in st for st in statements)
+
+
+async def test_viewer_facts_for_a_stranger_have_no_person_rows_only_the_count(sm: SM) -> None:
+    owner = await _user(sm, "주인")
+    p = await _user(sm, "하나")
+    stranger = await _user(sm, "남")
+    season, (q,) = await _season(sm, owner)
+    await _answer(sm, q, p, T0)
+    async with sm() as s:
+        rows = (await s.execute(answering._viewer_facts(season, stranger, False))).all()
+        owner_rows = (await s.execute(answering._viewer_facts(season, owner, True))).all()
+    # 볼 수 없는 계정: 닉네임이 결과 행에 없다. 수 한 행뿐.
+    assert [(r.kind, r.question_id, r.nickname, r.nickname_key, r.is_me, r.n) for r in rows] == [
+        ("count", None, None, None, None, 2)
+    ]
+    # 볼 수 있는 계정(주인): 수 행이 없고 사람 행만.
+    assert sorted((r.kind, r.nickname, r.is_me, r.n) for r in owner_rows) == [
+        ("person", "주인", True, None),
+        ("person", "하나", False, None),
+    ]
 
 
 async def test_summary_for_a_stranger_reads_no_nickname_and_has_no_summary(
@@ -342,46 +416,85 @@ async def test_summary_for_a_stranger_reads_no_nickname_and_has_no_summary(
     statements.clear()
     async with sm() as s:
         result = await answering.read_summary(s, season, stranger, T0)
-    assert result.summary is None and result.season.answer_count == 1
-    assert len(statements) == 1
-    assert all("users.nickname" not in st for st in statements)
+    assert (result.summary, result.people_count, result.participant) == (None, 2, False)
+    assert len(statements) == 2
+
+
+# 정렬 (DB 없음): `nickname_key` 코드 포인트 오름차순. 닉네임 그대로가 아니라 키로 정렬한다.
+_NAMES = ["🎄트리", "하늘", "Zeta", "가나다", "❤b", "alpha", "9lives", "❤\ufe0fa", "Éclair", "éa"]
+
+
+def test_people_are_sorted_by_nickname_key_code_points() -> None:
+    people = [(n, nicknames.nickname_key_of(n), n == "하늘") for n in _NAMES]
+    got = answering._by_nickname_key(people)
+    assert [p.nickname for p in got] == [
+        "9lives",
+        "alpha",
+        "Zeta",
+        "éa",
+        "Éclair",
+        "❤\ufe0fa",
+        "❤b",
+        "가나다",
+        "하늘",
+        "🎄트리",
+    ]
+    assert [p.is_me for p in got] == [p.nickname == "하늘" for p in got]
+
+
+def test_people_are_sorted_by_the_given_key_not_by_the_nickname() -> None:
+    # 닉네임 순서와 키 순서가 반대인 입력: 키를 따른다.
+    got = answering._by_nickname_key([("가", "b", False), ("나", "a", True)])
+    assert [(p.nickname, p.is_me) for p in got] == [("나", True), ("가", False)]
+    assert answering._by_nickname_key([]) == ()
+
+
+@given(st.lists(st.text(min_size=1), unique=True))
+def test_people_order_is_sorted_keys_whatever_the_input_order(keys: list[str]) -> None:
+    got = answering._by_nickname_key([(k, k, False) for k in reversed(keys)])
+    assert [p.nickname for p in got] == sorted(keys)
 
 
 # ---------------------------------------------------------------- list_answer_page
 
 
-async def test_answer_page_before_reveal_has_only_my_bodies_and_pages_by_position(sm: SM) -> None:
+async def test_answer_page_before_reveal_has_only_my_rows_and_pages_among_them(sm: SM) -> None:
     owner = await _user(sm, "주인")
     me = await _user(sm, "나")
-    season, (q1, q2) = await _season(sm, owner, "before_reveal", "before_reveal")
-    mine = await _answer(sm, q1, me, T0 + SEC, body="내 본문")
+    season, (q1, q2, q3) = await _season(sm, owner, *["before_reveal"] * 3)
     theirs = await _answer(sm, q2, None, T0, body="남 본문")
+    mine = await _answer(sm, q1, me, T0 + SEC, body="내 본문")
+    mine2 = await _answer(sm, q3, me, T0 + 3 * SEC, body="내 둘째")
     later = await _answer(sm, q2, owner, T0 + 2 * SEC, body="주인 본문")
+    last = await _answer(sm, q1, None, T0 + 4 * SEC, body="남 마지막")
     before = season.reveal_at - US
     async with sm() as s:
         page = await answering.list_answer_page(
-            s, season, me, before, question_id=None, limit=2, after=None
+            s, season, me, before, question_id=None, limit=1, after=None
+        )
+        assert page == ([AnswerView(mine, q1, "n", T0 + SEC, "내 본문", True)], True)
+        # 남은 것이 남의 답뿐이면 더 없다.
+        page = await answering.list_answer_page(
+            s, season, me, before, question_id=None, limit=1, after=(T0 + SEC, mine)
+        )
+        assert page == ([AnswerView(mine2, q3, "n", T0 + 3 * SEC, "내 둘째", True)], False)
+        # 주인도 공개 전에는 자기 답만.
+        page = await answering.list_answer_page(
+            s, season, owner, before, question_id=None, limit=5, after=None
+        )
+        assert page == ([AnswerView(later, q2, "n", T0 + 2 * SEC, "주인 본문", True)], False)
+        # 공개 시각부터는 모든 답과 본문.
+        page = await answering.list_answer_page(
+            s, season, me, season.reveal_at, question_id=None, limit=10, after=None
         )
         assert not isinstance(page, answering.Refused)
-        views, more = page
-        assert [(v.id, v.body, v.is_mine) for v in views] == [
-            (theirs, None, False),
+        assert [(v.id, v.body, v.is_mine) for v in page[0]] == [
+            (theirs, "남 본문", False),
             (mine, "내 본문", True),
+            (later, "주인 본문", False),
+            (mine2, "내 둘째", True),
+            (last, "남 마지막", False),
         ]
-        assert more
-        page = await answering.list_answer_page(
-            s, season, me, before, question_id=None, limit=2, after=(T0 + SEC, mine)
-        )
-        assert page == (
-            [AnswerView(later, q2, "n", T0 + 2 * SEC, None, False)],
-            False,
-        )
-        # 공개 시각부터는 모든 본문.
-        page = await answering.list_answer_page(
-            s, season, me, season.reveal_at, question_id=q2, limit=5, after=None
-        )
-        assert not isinstance(page, answering.Refused)
-        assert [v.body for v in page[0]] == ["남 본문", "주인 본문"]
         assert page[1] is False
 
 
@@ -406,7 +519,7 @@ async def test_answer_page_checks_the_question_before_viewability(
         assert got == ([], False)
         assert len(statements) == 1, "볼 수 없는 계정이면 답 행을 읽지 않는다"
         got = await answering.list_answer_page(
-            s, season, owner, T0, question_id=q, limit=5, after=None
+            s, season, owner, season.reveal_at, question_id=q, limit=5, after=None
         )
         assert not isinstance(got, answering.Refused) and len(got[0]) == 1
 
@@ -419,7 +532,7 @@ async def test_answer_page_more_flag_is_exact_at_the_limit(sm: SM) -> None:
     async with sm() as s:
         for limit, more in ((2, True), (3, False), (4, False)):
             got = await answering.list_answer_page(
-                s, season, owner, T0, question_id=None, limit=limit, after=None
+                s, season, owner, season.reveal_at, question_id=None, limit=limit, after=None
             )
             assert not isinstance(got, answering.Refused)
             assert (len(got[0]), got[1]) == (min(limit, 3), more), limit
