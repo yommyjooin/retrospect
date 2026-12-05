@@ -794,7 +794,7 @@ function App(phone,cfg){
  /* 가린 사람의 색: 앱마다 한 번 뽑는다(화면 목록은 고정 씨앗) */
  var ANON=(function(){var r=seeded(BOARD?7:(Date.now()%2147483646)+1),a=[];for(var i=0;i<SLOTS.length;i++)a.push(anonPal(r));return a;})();
  /* 공개 전 눈길 (proto Y0.draw). sil = 가린 사람(12-05 Q0-7: 로그인 전·아직 안 남긴 사람에게 닉네임 없음, 12-05 A안 뒷모습).
-    가린 사람도 누를 수 있고, 누르면 "남기고 나면 누구인지 보여요" 말풍선(12-05) */
+    가린 사람도 누를 수 있고, 누르면 "답을 하나 남기면 누구인지 보여요" 말풍선(12-05, 문구 12-06 6차) */
  function drawWait(box,set,sil,onTree,extra,hid){
   box.innerHTML="";var hd=box.parentNode&&box.parentNode.querySelector(".yhead"),HD=Math.max(TOPH,hd?hd.offsetHeight:0);box.style.setProperty("--yhead-h",HD+"px");var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra,HD),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
   var list=fitRows(waitCrowd(set),g.VU);
@@ -817,7 +817,7 @@ function App(phone,cfg){
   function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
   function show(nm,live,anon){clear();var t=pos[nm];if(!t)return;sel=nm;
    var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
-   tag.innerHTML=anon?"남기고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
+   tag.innerHTML=anon?"답을 하나 남기면 누구인지 보여요":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
    tag.style.left=tl+"px";tag.style.top=Math.max(g.TOP,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
@@ -1149,7 +1149,7 @@ var SHOTS=[
  {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},
  {id:"2-1",t:"마당 · 처음 들어옴 (탭 없음)",n:"초대 말풍선(누를 때까지). 눈길 위 사람은 트리를 바라보는 뒷모습, 색은 무작위. 아래는 눈 바닥과 트리로 가는 발자국 길. 주황 점선 = 발끝 높이(화면 목록 전용).",cfg:{guide:true},run:function(a){a.yard();}},
  {id:"2-3",t:"마당 · 로그인한 사람이 이 시즌에 처음 (탭 있음)",n:"탭이 눈 바닥 아래쪽을 덮을 뿐 트리·사람 자리는 2-1과 같다(발끝 선이 같은 높이).",cfg:{who:"member",guide:true},run:function(a){a.yard();}},
- {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"남기고 나면 누구인지 보여요\"(자리 문구). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
+ {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"답을 하나 남기면 누구인지 보여요\"(문구 정함 12-06). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
  {id:"2-2",t:"마당 · 다시 들어옴 (첫 진입 안내)",n:"아직 남긴 답이 없으면 들어올 때마다 2.5초(4-A). 초대 말풍선은 처음 한 번.",run:function(a){a.yard();a.reenter();}},
  {g:"3 · 질문 고르고 쓰기",s:"트리(1) → 질문 줄(2) → 남기기(3), proto-yard 그대로"},
  {id:"3-1",t:"질문 시트 [질문]",n:"proto-yard 그대로. 개수·진행 표시 없음.",run:function(a){a.yard();a.tree();}},

@@ -834,7 +834,7 @@ function App(phone,cfg){
   function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
   function show(nm,live,anon){clear();var t=pos[nm];if(!t)return;sel=nm;
    var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
-   tag.innerHTML=anon?"남기고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
+   tag.innerHTML=anon?"답을 하나 남기면 누구인지 보여요":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
    tag.style.left=tl+"px";tag.style.top=Math.max(g.TOP,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
@@ -842,7 +842,7 @@ function App(phone,cfg){
    var gl=document.createElement("span");gl.className="wglow"+(BOARD?" hold":"");gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(tw-4)+"px";gl.style.height=(th-4)+"px";box.appendChild(gl);sparks.push(gl);
    [[-6,8],[tw+4,0],[tw,th-12]].forEach(function(d,i){var s=document.createElement("span");s.className="spk"+(i%2?" b":"");s.setAttribute("aria-hidden","true");s.style.left=(t.l+d[0])+"px";s.style.top=(t.t+d[1])+"px";box.appendChild(s);sparks.push(s);});
    box.classList.add("tw");if(BOARD)return;clearTimeout(tm);tm=setTimeout(function(){box.classList.remove("tw");sparks.forEach(function(x){x.remove();});sparks=[];},1600);}
-  return {g:g,clear:clear,flash:flash,tap:function(nm){show(nm,true);},spot:function(nm){show(nm,true);flash(nm);}};}
+  return {g:g,clear:clear,flash:flash,tap:function(nm){show(nm,true);},anonTap:function(i){var n=set[i];if(n)show(n,true,true);},spot:function(nm){show(nm,true);flash(nm);}};}
  /* 들어올 때 (12-02 + 12-04 선택지 4-A): 내 답이 하나도 없으면 매번, 있으면 처음 한 번. 흐름 02의 "남긴 답 있음"은 이미 본 사람 */
  function enterYard(){if(S.baseKind!=="yard")return;if(S.seenIntro&&S.hung)return;S.seenIntro=true;showBubble();}
  function showBubble(){var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");if(!b||!box)return;
@@ -1049,7 +1049,7 @@ function App(phone,cfg){
  function sheetEl(){var L=topLayer();return L&&L.kind==="sheet"?L.els[1]:null;}
  return {start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
   reenter:function(){closeAll(true);renderYard();enterYard();},yard:function(){renderYard();enterYard();},
-  tapName:function(n){hideIntro();if(YARD)YARD.tap(n);},
+  tapName:function(n){hideIntro();if(YARD)YARD.tap(n);},anon:function(i){hideIntro();if(YARD&&YARD.anonTap)YARD.anonTap(i);},
   tree:function(){openAskSheet();},seg:function(){var b=host.querySelector('.sheet [data-v="p"]');if(b)setReadSeg(b);},
   bottom:function(){var p=host.querySelector('.sheet .rpan:not([hidden])');if(p)p.scrollTop=p.scrollHeight;},
   full:function(){var s=host.querySelector(".sheet.sizable");if(s)setSheetFull(s,true);},
@@ -1100,6 +1100,7 @@ var SHOTS=[
  {id:"1-1",t:"마당 · 남긴 사람이 다시 들어옴",n:"함께한 사람이라 앞모습·색·닉네임이 보인다. 내 답이 있고 안내를 이미 봤으니 첫 진입 안내 없음(12-04 4-A). 내 사람은 뒷줄 오른쪽(12-05 처음 남긴 사람은 뒷줄 빈자리). 머리 오른쪽 공유 버튼 = 초대 링크 보내기(12-06 초대 입구 C, 로그인한 사람에게만).",run:function(a){a.yard();}},
  {id:"1-2",t:"마당 · 사람을 누르면 닉네임만",n:"proto-yard·final 2-2 그대로. 답으로 가는 길 없음. 다시 누르거나 빈 곳을 누르면 닫힌다.",run:function(a){a.yard();a.tapName("눈오리");}},
  {id:"1-3",t:"마당 · 아직 안 남긴 사람 (로그인함)",n:"가린 사람(뒷모습, 12-05). 내 답이 없으면 들어올 때마다 첫 진입 안내(12-02). 로그인했으니 ←·머리 오른쪽 공유(초대) 버튼·아래 탭이 있다.",cfg:{who:"member"},run:function(a){a.yard();}},
+ {id:"1-3B",t:"마당 · 아직 안 남긴 사람이 가린 사람을 누름",n:"12-06 6차: 말풍선 \"답을 하나 남기면 누구인지 보여요\" 한 줄(흐름 01 2-4와 같음). 다시 누르거나 빈 곳을 누르면 닫힌다.",cfg:{who:"member"},run:function(a){a.yard();a.anon(3);}},
  {id:"1-4",t:"마당 · 시즌 이름이 길 때 (40자)",n:"12-06: 시즌 이름은 두 줄까지 보이고, 넘으면 둘째 줄 끝 \"…\". 머리가 늘어난 만큼 하늘을 덮는다. 장면(트리·눈길·사람)은 움직이지 않고, 공개일 칩은 머리 아래 4px, 달은 머리 아래로 내려간다. 이름 40자는 두 줄에 다 들어가지 않는다(한 줄 약 17자).",cfg:{title:LONG_TITLE},run:function(a){a.yard();}},
  {g:"2 · 질문 시트 \"질문에 답하기\"",s:"proto-yard 그대로 + 목록 맨 아래 \"질문 보태기\", [함께한 사람] 맨 아래 \"초대 링크 보내기\""},
  {id:"2-1",t:"질문 시트 [질문] · 남긴 사람",n:"남긴 질문은 \"내 답\"(강조색), 아닌 질문은 \"쓰기\". 개수·진행 표시 없음. 질문 줄은 두 줄 뒤 \"…\"(12-04).",run:function(a){a.yard();a.tree();}},
