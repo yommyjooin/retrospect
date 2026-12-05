@@ -52,7 +52,9 @@ export default defineConfig(({ command, mode }) => {
 		test: {
 			expect: { requireAssertions: true },
 			environment: 'node',
-			include: ['src/**/*.{test,spec}.ts', 'tests/rules/**/*.test.ts', 'tests/acceptance/**/*.test.ts'],
+			// 인수 테스트는 Node에서 도는 장면(scene)만 넣는다. 부품(ui) 인수 테스트는 브라우저 모드라
+			// npm run test:acceptance(tests/acceptance/ui/vitest.config.ts)가 돌린다(frontend.md 5절).
+			include: ['src/**/*.{test,spec}.ts', 'tests/rules/**/*.test.ts', 'tests/acceptance/scene/**/*.test.ts'],
 			// Playwright(tests/e2e, tests/acceptance의 *.e2e.ts)는 npm run test:e2e가 돌린다.
 			// ESLint를 여러 번 띄우는 테스트가 있다.
 			testTimeout: 30_000
