@@ -284,23 +284,308 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+        /** AnswerItem */
+        AnswerItem: {
+            /** Author Nickname */
+            author_nickname: string;
+            /**
+             * Body
+             * @description 보는 계정이 볼 수 없는 답(공개 전 남의 답)은 null
+             */
+            body: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Mine */
+            is_mine: boolean;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Context */
-            ctx?: Record<string, never>;
-            /** Input */
-            input?: unknown;
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
+        /** AnswerPage */
+        AnswerPage: {
+            /** Answers */
+            answers: components["schemas"]["AnswerItem"][];
+            /**
+             * Next Cursor
+             * @description 다음 페이지 커서. 없으면 null
+             */
+            next_cursor: string | null;
+        };
+        /** AnswerResult */
+        AnswerResult: {
+            answer: components["schemas"]["AnswerItem"];
+        };
+        /** AuthUser */
+        AuthUser: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Phone
+             * @description 가린 번호(`mask_phone`)
+             */
+            phone: string;
+        };
+        /** CurrentUser */
+        CurrentUser: {
+            user: components["schemas"]["AuthUser"];
+        };
+        /** DatabaseHealth */
+        DatabaseHealth: {
+            /**
+             * Database
+             * @enum {string}
+             */
+            database: "ok" | "unavailable";
+        };
+        /** DeleteCodeSent */
+        DeleteCodeSent: {
+            /**
+             * Expires In
+             * @description 인증번호 유효 시간(초)
+             */
+            expires_in: number;
+            /**
+             * Resend After
+             * @description 다시 받을 수 있을 때까지(초)
+             */
+            resend_after: number;
+        };
+        /** DeletePreview */
+        DeletePreview: {
+            /**
+             * Answer Count
+             * @description 내 답 개수(모든 시즌)
+             */
+            answer_count: number;
+            /** Seasons To Delete */
+            seasons_to_delete: components["schemas"]["DeleteSeasonItem"][];
+            /** Seasons To Keep */
+            seasons_to_keep: components["schemas"]["DeleteSeasonItem"][];
+        };
+        /** DeleteSeasonItem */
+        DeleteSeasonItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+        };
+        /** Error */
+        Error: {
+            /**
+             * Error
+             * @description 오류 코드. 엔드포인트별 코드는 응답 설명에 있다.
+             */
+            error: string;
+        };
+        /** InviteResult */
+        InviteResult: {
+            season: components["schemas"]["InviteSeason"];
+        };
+        /** InviteSeason */
+        InviteSeason: {
+            /** Answer Count */
+            answer_count: number;
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Object Type
+             * @constant
+             */
+            object_type: "tree";
+            /**
+             * Questions
+             * @description `position` 오름차순
+             */
+            questions: components["schemas"]["SeasonQuestion"][];
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /** Theme */
+            theme: string | null;
+            /** Title */
+            title: string;
+        };
+        /** LoginCodeSent */
+        LoginCodeSent: {
+            /**
+             * Expires In
+             * @description 인증번호 유효 시간(초)
+             */
+            expires_in: number;
+            /**
+             * Resend After
+             * @description 다시 받을 수 있을 때까지(초)
+             */
+            resend_after: number;
+        };
+        /** LoginResult */
+        LoginResult: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Is New User */
+            is_new_user: boolean;
+            /**
+             * Token
+             * @description 세션 토큰
+             */
+            token: string;
+            user: components["schemas"]["AuthUser"];
+        };
+        /** MyNickname */
+        MyNickname: {
+            /**
+             * Nickname
+             * @description 정한 적 없으면 null
+             */
+            nickname: string | null;
+        };
+        /** QuestionSummary */
+        QuestionSummary: {
+            /** Answer Count */
+            answer_count: number;
+            /** Has Mine */
+            has_mine: boolean;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+        };
+        /** SavedNickname */
+        SavedNickname: {
+            /** Nickname */
+            nickname: string;
+        };
+        /** SeasonDetail */
+        SeasonDetail: {
+            /**
+             * Answer Count
+             * @description 그 시즌 질문들의 답 수 합
+             */
+            answer_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Object Type
+             * @constant
+             */
+            object_type: "tree";
+            /**
+             * Questions
+             * @description `position` 오름차순
+             */
+            questions: components["schemas"]["SeasonQuestion"][];
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /** Theme */
+            theme: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "link" | "public";
+        };
+        /** SeasonPage */
+        SeasonPage: {
+            /**
+             * Next Cursor
+             * @description 다음 페이지 커서. 없으면 null
+             */
+            next_cursor: string | null;
+            /** Seasons */
+            seasons: components["schemas"]["SeasonDetail"][];
+        };
+        /** SeasonQuestion */
+        SeasonQuestion: {
+            /**
+             * Answer Phase
+             * @enum {string}
+             */
+            answer_phase: "before_reveal" | "after_reveal";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /** Text */
+            text: string;
+        };
+        /** SeasonResult */
+        SeasonResult: {
+            season: components["schemas"]["SeasonDetail"];
+        };
+        /** SeasonSummary */
+        SeasonSummary: {
+            /** Participants */
+            participants: components["schemas"]["SummaryParticipant"][];
+            /** Questions */
+            questions: components["schemas"]["QuestionSummary"][];
+        };
+        /** SummaryParticipant */
+        SummaryParticipant: {
+            /** Is Me */
+            is_me: boolean;
+            /** Nickname */
+            nickname: string;
+        };
+        /** SummaryResult */
+        SummaryResult: {
+            /** Season */
+            season: components["schemas"]["InviteSeason"];
+            /** @description 볼 수 있는 계정(참여자·시즌 주인)이 아니면 null */
+            summary: components["schemas"]["SeasonSummary"] | null;
+            viewer: components["schemas"]["SummaryViewer"];
+        };
+        /** SummaryViewer */
+        SummaryViewer: {
+            /** Is Owner */
+            is_owner: boolean;
+            /** Is Participant */
+            is_participant: boolean;
         };
     };
     responses: never;
@@ -323,21 +608,48 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
+                content?: never;
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description `not_found` */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `answer_locked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -351,7 +663,17 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Body
+                     * @description 앞뒤 공백을 지운 1-2000자
+                     */
+                    body: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -359,16 +681,54 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AnswerResult"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description `invalid_body`, `invalid_answer_body` */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `answer_locked` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -383,12 +743,30 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -408,7 +786,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["CurrentUser"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -420,15 +818,54 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Phone
+                     * @description `normalize_phone`이 받는 형식
+                     */
+                    phone: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LoginCodeSent"];
+                };
+            };
+            /** @description `invalid_phone` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -440,7 +877,22 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Code
+                     * @description ASCII 숫자 6자리
+                     */
+                    code: string;
+                    /**
+                     * Phone
+                     * @description `normalize_phone`이 받는 형식
+                     */
+                    phone: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -448,7 +900,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["LoginResult"];
+                };
+            };
+            /** @description `invalid_phone`, `invalid_code` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -490,7 +971,16 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DatabaseHealth"];
+                };
+            };
+            /** @description DB에 닿지 않음 */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatabaseHealth"];
                 };
             };
         };
@@ -512,23 +1002,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["InviteResult"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description `not_found` */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
     };
     list_page_invites__code__answers_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description 이 시즌의 질문 하나만 */
+                question_id?: string;
+                limit?: number;
+                /** @description 앞 응답의 `next_cursor` */
+                cursor?: string;
+            };
             header?: never;
             path: {
                 code: string;
@@ -543,16 +1048,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["AnswerPage"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description `invalid_limit`, `invalid_cursor`, `invalid_question` */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -566,24 +1100,80 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Body */
+                    body: string;
+                    /** Question Id */
+                    question_id: string;
                 };
             };
-            /** @description Validation Error */
-            422: {
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["AnswerResult"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_question`, `invalid_answer_body` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_participant` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `nickname_required`, `question_closed`, `question_not_open`, `already_answered`, `season_full` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -605,16 +1195,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SummaryResult"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -626,15 +1236,63 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Code
+                     * @description ASCII 숫자 6자리
+                     */
+                    code: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_body`, `invalid_code` */
+            400: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -649,12 +1307,43 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Successful Response */
-            200: {
+            202: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DeleteCodeSent"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -674,7 +1363,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["DeletePreview"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -694,7 +1403,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["MyNickname"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -706,7 +1435,14 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Nickname */
+                    nickname: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -714,14 +1450,56 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SavedNickname"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_nickname` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `nickname_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
     };
     list_mine_seasons_get: {
         parameters: {
-            query?: never;
+            query?: {
+                limit?: number;
+                /** @description 앞 응답의 `next_cursor` */
+                cursor?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -734,7 +1512,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SeasonPage"];
+                };
+            };
+            /** @description `invalid_limit`, `invalid_cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -746,15 +1553,74 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": {
+                    questions: (string | {
+                        /** @enum {string} */
+                        answer_phase?: "before_reveal" | "after_reveal";
+                        text: string;
+                    })[];
+                    /**
+                     * Format: date-time
+                     * @description UTC 오프셋 포함 ISO 8601
+                     */
+                    reveal_at: string;
+                    /** @description 0-40자 */
+                    theme?: string | null;
+                    /** @description 앞뒤 공백을 지운 1-40자 */
+                    title: string;
+                };
+            };
+        };
         responses: {
             /** @description Successful Response */
-            200: {
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SeasonResult"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
@@ -776,16 +1642,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["SeasonResult"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };
