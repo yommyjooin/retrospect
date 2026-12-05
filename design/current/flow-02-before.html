@@ -374,7 +374,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .qpick.fresh{background:var(--cta-soft)}
 /* 시트를 불러오지 못함 (flows 2 "시트 안 한 줄 + 다시 시도") */
 .sfail{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:16px 0}
-/* 질문 보태기 시트 = choices-1204 판 5 "5-2 시트"(.sh, .fl, .sg, .ta, .alt). 선택은 1-B, 보조는 2-A, 글자는 12-05 역할 토큰 */
+/* 질문 보태기 시트 = choices-1204 판 5 "5-2 시트"(.sh, .fl, .sg, .ta). 예비 질문(.alt)은 12-06에 뺐다. 선택은 1-B, 보조는 2-A, 글자는 12-05 역할 토큰 */
 .sheet.addsh{overflow-y:auto}
 .sheet .fl{display:block;font:var(--t-label);color:var(--ink);margin:16px 0 8px}
 .sheet .fl.first{margin-top:4px}
@@ -385,9 +385,11 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .qta{display:block;width:100%;min-height:96px;border:3px solid var(--ink);border-radius:var(--r);background:#FFFFFF;padding:12px 16px;font:var(--t-body);color:var(--ink);resize:none;outline:none}
 .qta:focus{box-shadow:0 0 0 3px var(--cta)}
 .qta[aria-invalid="true"]{background:#FFE8E6}
-.alt{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--hair)}
-.alt span{flex:1;font:400 var(--fs-3)/var(--lh-ui) var(--f-body);color:var(--ink)}
-.alt .btn{margin:0;flex:none}
+/* 시트 제목 아래 마감 한 줄(12-06 고를 것 3 B, system.md 9-2 상황 문구: --t-body 16 --tx-sub) */
+.addsh .lead.addwhen{margin:6px 0 0}
+.addsh .fl.first{margin-top:16px}
+/* 걸기 전 [함께한 사람]: 한 줄 + 초대 링크(12-06 Q2-7) */
+.rpan .pnote+.addq{margin-top:4px}
 .sheet .addgo{margin-top:20px}
 /* 화면 목록 전용: 자리 문구 표(.tbd)를 시트 안 줄 끝에 */
 .tbd.inl{margin-top:6px}
@@ -735,10 +737,6 @@ var EXTRA=[["past","작년의 나라면 안 했을 일, 올해 해 본 것은?"]
  ["next","내년 크리스마스, 어디서 무엇을 먹고 있을까?"],["next","내년에 가 보고 싶은 곳은?"],["next","내년의 나에게 한 줄"],["next","해 보고 싶은 작은 일 하나는?"],["next","다음 계절에 입고 싶은 옷은?"],["next","다시 만나고 싶은 사람은?"]];
 var QMAX=30;
 function makeQ(n){var out=Q.map(function(q,i){return {id:i,z:q.z,t:q.t};});for(var i=0;out.length<n&&i<EXTRA.length;i++)out.push({id:100+i,z:EXTRA[i][0],t:EXTRA[i][1]});return out;}
-/* 예비 질문(choices-1204 5-2 시트 "이런 질문도 있어요"). 목록에 이미 있는 것은 빼고 둘 */
-var SPARE={past:["올해 처음 가 본 곳은?","올해 손으로 만든 것은?","올해 가장 오래 앉아 있던 자리는?","올해 새로 알게 된 동네는?"],
- now:["요즘 자주 하는 말은?","지금 가방 속에 꼭 있는 것은?","요즘 아침에 가장 먼저 하는 일은?","요즘 자주 쓰는 물건은?"],
- next:["내년에 가 보고 싶은 곳은?","해 보고 싶은 작은 일 하나는?","다음 봄에 심어 보고 싶은 것은?","내년 이맘때 듣고 싶은 말은?"]};
 /* 털실이 이미 건 답 (proto-yard CORE의 털실 답 5개, 질문 id 기준) */
 var MINE0=[[0,"뜨개 가게 2층 작업대. 실 고르는 데만 한 시간이 걸린다."],[2,"뜨개질할 때 틀어 두는 라디오 오프닝 곡"],[3,"목도리 떠 달라고 해 준 솔방울에게. 덕분에 끝까지 떴다."],[4,"실을 감는 시간. 손이 바쁘면 머리가 쉰다."],[6,"내가 뜬 목도리를 누가 하고 다니는 걸 길에서 보는 장면"]];
 
@@ -850,13 +848,14 @@ function App(phone,cfg){
  function sheetHead(qTitle,pTitle){return '<button class="gripbtn" type="button" data-act="grip" aria-label="크게 보기"></button><div class="sh-top"><h3 id="'+U+'rs-t">'+qTitle+'</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
   +'<div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" id="'+U+'rt-q" aria-selected="true" aria-controls="'+U+'rp-q" data-act="rseg" data-v="q" data-title="'+qTitle+'">질문</button><button type="button" role="tab" id="'+U+'rt-p" aria-selected="false" aria-controls="'+U+'rp-p" tabindex="-1" data-act="rseg" data-v="p" data-title="'+pTitle+'">함께한 사람</button></div>';}
  function myAv(){return artStr(AVO,3,S.look?figPalOf(S.look):pal(S.nick));}
+ var INVITE='<button class="btn line addq" type="button" data-act="invite">초대 링크 보내기</button>';
  function prowsHTML(){var list=crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}),h="";
   list.forEach(function(p){var me=p===S.nick;h+='<button class="prow'+(me?' mine':'')+'" type="button" data-act="spot" data-n="'+esc(p)+'" aria-label="'+esc(p)+(me?"(나)":"")+', 눈길에서 찾기"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span><span class="nm">'+esc(p)+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span></button>';});
   /* 12-04 Q10-6: 초대 링크 다시 보내기는 [함께한 사람] 맨 아래, 참여자도 */
-  return h+'<button class="btn line addq" type="button" data-act="invite">초대 링크 보내기</button>';}
- /* 목록 맨 아래 (12-04 선택지 5-2 + 12-04 Q5-2 + choices 판 5 "30개"): 마감 뒤에는 아무것도 없다, 30개면 버튼 대신 문장 */
+  return h+INVITE;}
+ /* 목록 맨 아래 (12-04 선택지 5-2 + 12-04 Q5-2 + 12-06 고를 것 2 B): 마감 뒤에는 아무것도 없다, 30개면 버튼 대신 참여자용 문장 하나 */
  function addHTML(){if(!S.addOpen)return "";
-  if(QS.length>=QMAX)return '<p class="lead qfull">질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.</p><p class="tbd inl">자리 문구 · 대표가 고를 것 3</p>';
+  if(QS.length>=QMAX)return '<p class="lead qfull">질문은 30개까지 둘 수 있어요.</p>';
   return '<button class="btn line addq" type="button" data-act="add">'+ico("plus",20)+'질문 보태기</button>';}
  function qPanelHTML(){
   if(S.sheetFail)return '<div class="sfail" role="alert"><p class="lead">질문을 불러오지 못했어요.</p><button class="btn line sm" type="button" data-act="sheet-retry">다시 시도하기</button><p class="tbd">자리 문구 · 문구 미정</p></div>';
@@ -864,7 +863,8 @@ function App(phone,cfg){
   ZONES.forEach(function(z){h+=zoneHead(z.k);qsOfZ(z.k).forEach(function(q){var m=S.mine[q.id]!=null,pv=!!S.priv[q.id];
    h+='<button class="qpick" type="button" data-act="pickq" data-q="'+q.id+'" aria-label="'+esc(q.t)+(m?(pv?', 나만 보는 내 답 열기':', 내 답 고치기'):', 쓰기')+'"><span class="t">'+esc(q.t)+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
   return h+addHTML();}
- function pPanelHTML(){return S.hung?prowsHTML():'<p class="lead pnote">걸고 나면 함께한 사람의 닉네임이 보여요.</p>';}
+ /* 걸기 전: 한 줄 + "초대 링크 보내기"(12-06 Q2-7, 2-4B와 같은 보조 버튼) */
+ function pPanelHTML(){return S.hung?prowsHTML():'<p class="lead pnote">걸고 나면 함께한 사람의 닉네임이 보여요.</p>'+INVITE;}
  function openAskSheet(){hideIntro();var h=sheetHead("질문에 답하기","함께한 사람")
    +'<div class="sh-scroll rpan" id="'+U+'rp-q" role="tabpanel" aria-labelledby="'+U+'rt-q">'+qPanelHTML()+'</div>'
    +'<div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+pPanelHTML()+'</div>'
@@ -894,14 +894,14 @@ function App(phone,cfg){
   g.addEventListener("pointercancel",function(){if(y0===null)return;y0=null;if(moved)reset();});}
 
  /* ----- 3. 종이 글쓰기 (proto openEditor) + 고쳐 걸기·나만 보기·다시 걸기 ----- */
- /* 아래 줄: 닉네임 전 / 새 답 / 내 답(+ "나만 보기로 바꾸기", 12-04) / 나만 보는 답("나만 보는 답이에요 · 다시 걸기", 12-05) */
+ /* 아래 줄: 닉네임 전 / 새 답 / 내 답(+ "나만 보기로 바꾸기", 12-04) / 나만 보는 답("나만 보는 답이에요 · 다시 걸기", 12-05). 나만 보는 답의 머리 버튼은 "저장"(12-06 Q3-11 A) */
  function footHTML(qi){if(!S.nick)return '<span class="w">걸면 닉네임을 지어요</span>';
   var av='<span class="avatar">'+myAv()+'</span>';
   if(S.priv[qi])return av+'<span class="w">나만 보는 답이에요 ·</span><button class="tlink" type="button" data-act="rehang">다시 걸기</button>';
   var line=av+'<span class="w">'+esc(S.nick)+ro(S.nick)+' 걸어요</span>';
   return S.mine[qi]!=null?line+'<button class="tlink" type="button" data-act="private">나만 보기로 바꾸기</button>':line;}
  function openEditor(qi){var q=qById(qi),m=S.mine[qi],d=S.drafts[qi],val=d!=null?d:(m||"");
-  pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(m!=null?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">걸기</button></div>'
+  pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(m!=null?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span>'+(S.priv[qi]?'<button class="btn primary hang" type="button" data-act="save">저장</button></div>':'<button class="btn primary hang" type="button" data-act="hang">걸기</button></div>')
    +'<div class="qline">'+zoneMark(q.z,16)+'<span class="qt" id="'+U+'edq">'+esc(q.t)+'</span></div><div class="bslot"></div>'
    +'<textarea class="edtext" data-in="draft" data-autofocus aria-labelledby="'+U+'edq" placeholder="떠오르는 대로 한 줄이면 충분해요." maxlength="2000">'+esc(val)+'</textarea>'
    +'<div class="toolbar bottom">'+footHTML(qi)+'</div>',{paper:true,from:"b",data:{q:qi,editor:true}});}
@@ -916,6 +916,12 @@ function App(phone,cfg){
   if(S.failNext){S.failNext=false;backToEditor(true);return;}
   var edit=S.mine[p.q]!=null,re=!!S.priv[p.q];S.mine[p.q]=p.txt;delete S.priv[p.q];delete S.drafts[p.q];S.hung=true;S.pending=null;
   closeAll(true);renderYard();if(YARD)YARD.flash(S.nick);toast(re?"다시 걸었어요":(edit?"고쳐 걸었어요":"걸었어요"));}
+ /* 나만 보는 답 저장(12-06 Q3-11 A): 나만 보는 채로 고친 글을 저장하고 마당으로(나만 보기 뒤와 같은 끝, 12-06 고를 것 1 A).
+    빈 채로 저장 = 걸기와 같이 막는다(디자이너: 빈 저장은 답을 지우는 것과 같은데, 지우기는 이 흐름에 없다) */
+ function save(){var L=topLayer();if(!L||!L.data||!L.data.editor)return;var ta=L.els[0].querySelector("textarea"),txt=ta.value.trim();
+  var bs=L.els[0].querySelector(".bslot");if(bs)bs.innerHTML="";
+  if(!txt){toast("한 줄만 적어도 저장할 수 있어요");if(!BOARD)ta.focus();return;}
+  S.mine[L.data.q]=txt;delete S.drafts[L.data.q];closeAll(true);renderYard();toast("저장했어요");}
  /* 걸지 못했어요: final 3-3 띠(흐름 01 6-2와 같은 모양) */
  function backToEditor(fail){while(LAYERS.length&&topLayer()!==editorLayer())closeTop(true);
   var L=topLayer();if(!L)return;var r=L.els[0];r.querySelector(".toolbar").innerHTML=footHTML(L.data.q);
@@ -929,19 +935,17 @@ function App(phone,cfg){
    +'<button class="btn line" type="button" data-act="close">그대로 두기</button>',"이 답을 나만 볼까요?","fit lgs");}
  function privOk(){var L=editorLayer();if(!L)return;S.priv[L.data.q]=true;closeAll(true);renderYard();toast("이제 나만 봐요");}
 
- /* ----- 4. 질문 보태기 (choices-1204 판 5 "5-2 시트": 구역 고르기(기본 오늘) + 질문 칸 + 예비 질문 + [보태기]) ----- */
- function sparesOf(zk){var have=QS.map(function(q){return q.t;});return SPARE[zk].filter(function(t){return have.indexOf(t)<0;}).slice(0,2);}
- function sparesHTML(){return sparesOf(S.addZ).map(function(t){return '<div class="alt"><span>'+esc(t)+'</span><button class="btn line sm" type="button" data-act="spare" data-v="'+esc(t)+'" aria-label="'+esc(t)+', 이걸로">이걸로</button></div>';}).join("");}
+ /* ----- 4. 질문 보태기 (choices-1204 판 5 "5-2 시트": 구역 고르기(기본 오늘) + 질문 칸 + [보태기]).
+    12-06: 제목 아래 마감 한 줄(고를 것 3 B), 예비 질문은 뺌(고를 것 5: DB/API에 없음) ----- */
  function openAdd(){S.addZ="now";
   pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>질문 보태기</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<p class="lead addwhen">12월 22일 저녁 7시까지 보탤 수 있어요.</p><p class="tbd inl">자리 문구 · content-writer</p>'
    +'<span class="fl first" id="'+U+'az">어디에 보탤까요?</span><div class="sg" role="radiogroup" aria-labelledby="'+U+'az">'+ZONES.map(function(z){var on=z.k===S.addZ;
     return '<button type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="addz" data-v="'+z.k+'">'+z.n+'</button>';}).join("")+'</div>'
    +'<label class="fl" for="'+U+'aq">질문</label><textarea class="qta" id="'+U+'aq" data-in="addq" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'aerr"></textarea><div class="errslot" id="'+U+'aerr"></div>'
-   +'<span class="fl" id="'+U+'asp">이런 질문도 있어요</span><div class="spares" role="group" aria-labelledby="'+U+'asp">'+sparesHTML()+'</div>'
    +'<button class="btn primary addgo" type="button" data-act="add-ok">보태기</button>',"질문 보태기","fit addsh",{add:true});}
  function setZone(b){var sh=b.closest(".sheet");S.addZ=b.dataset.v;
-  sh.querySelectorAll('[data-act="addz"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});
-  sh.querySelector(".spares").innerHTML=sparesHTML();}
+  sh.querySelectorAll('[data-act="addz"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});}
  /* 서버가 거절하는 두 경우(flows 5 "경계 상황" 추천): 쓴 질문은 칸에 남기고 칸 아래 한 문장. 시트 뒤 목록도 바로 맞춘다 */
  function addOk(){var L=topLayer();if(!L||!L.data||!L.data.add)return;var sh=L.els[1],f=sh.querySelector('[data-in="addq"]'),v=f.value.replace(/\s+/g," ").trim();
   if(!v){setErr(sh,".errslot","질문을 적어 주세요.",f);return;}
@@ -1003,11 +1007,11 @@ function App(phone,cfg){
    case "sheet-retry":S.sheetFail=false;refreshAsk();break;
    case "pickq":openEditor(+b.dataset.q);break;
    case "hang":case "rehang":hang();break;
+   case "save":save();break;
    case "private":openPrivate();break;
    case "priv-ok":privOk();break;
    case "add":openAdd();break;
    case "addz":setZone(b);break;
-   case "spare":{var sh2=b.closest(".sheet"),f=sh2.querySelector('[data-in="addq"]');f.value=b.dataset.v;setErr(sh2,".errslot","",f);break;}
    case "add-ok":addOk();break;
    case "reroll":reroll();break;
    case "sug":{var scr=topLayer().els[0],nf=scr.querySelector('[data-in="nick"]');nf.value=b.dataset.v;setErr(scr,".errslot","",nf);if(!BOARD)nf.focus();break;}
@@ -1039,9 +1043,9 @@ function App(phone,cfg){
   full:function(){var s=host.querySelector(".sheet.sizable");if(s)setSheetFull(s,true);},
   spot:function(n){closeTop(true);if(YARD)YARD.spot(n);},
   pick:function(q){openEditor(q);},type:function(t){var L=editorLayer(),ta=L.els[0].querySelector("textarea");ta.value=t;S.drafts[L.data.q]=t;},
-  hang:hang,priv:openPrivate,privOk:privOk,
+  hang:hang,save:save,priv:openPrivate,privOk:privOk,
   add:openAdd,zone:function(k){var b=sheetEl().querySelector('[data-act="addz"][data-v="'+k+'"]');setZone(b);},
-  addType:function(t){sheetEl().querySelector('[data-in="addq"]').value=t;},spare:function(i){sheetEl().querySelectorAll('[data-act="spare"]')[i||0].click();},addOk:addOk};}
+  addType:function(t){sheetEl().querySelector('[data-in="addq"]').value=t;},addOk:addOk};}
 
 function bindPhone(phone){
  phone.addEventListener("click",function(e){if(phone.__app)phone.__app.onClick(e);});
@@ -1087,7 +1091,7 @@ var SHOTS=[
  {g:"2 · 질문 시트 \"질문에 답하기\"",s:"proto-yard 그대로 + 목록 맨 아래 \"질문 보태기\", [함께한 사람] 맨 아래 \"초대 링크 보내기\""},
  {id:"2-1",t:"질문 시트 [질문] · 건 사람",n:"건 질문은 \"내 답\"(강조색), 아닌 질문은 \"쓰기\". 개수·진행 표시 없음. 질문 줄은 두 줄 뒤 \"…\"(12-04).",run:function(a){a.yard();a.tree();}},
  {id:"2-2",t:"질문 시트 [질문] · 목록 맨 아래",n:"12-04 선택지 5-2: 목록 맨 아래 버튼 하나. 참여자는 \"질문 보태기\"(12-04). 보조 2-A(종이 위 먹 테두리, 그림자 없음).",run:function(a){a.yard();a.tree();a.bottom();}},
- {id:"2-3",t:"질문 시트 [함께한 사람] · 걸기 전",n:"걸기 전에는 남의 닉네임을 내려받지 않는다(12-05 Q0-7). 무엇을 보일지 명세에 없어 흐름 01 3-2의 임시 한 줄 그대로.",cfg:{who:"member"},run:function(a){a.yard();a.tree();a.seg();}},
+ {id:"2-3",t:"질문 시트 [함께한 사람] · 걸기 전",n:"걸기 전에는 남의 닉네임을 내려받지 않는다(12-05 Q0-7). 흐름 01 3-2의 임시 한 줄 아래에 \"초대 링크 보내기\"(12-06 Q2-7, 2-4B와 같은 보조 버튼).",cfg:{who:"member"},run:function(a){a.yard();a.tree();a.seg();}},
  {id:"2-4",t:"질문 시트 [함께한 사람] · 건 뒤",n:"나 맨 위(\"나\") → 가나다순, 머리글·안내 문구 없음(12-02). 맨 아래 \"초대 링크 보내기\"(12-04 Q10-6, 보조).",run:function(a){a.yard();a.tree();a.seg();}},
  {id:"2-4B",t:"[함께한 사람] · 건 뒤 · 목록 맨 아래",n:"\"초대 링크 보내기\"(보조 2-A, 질문 보태기와 같은 모양). 누르면 기기의 공유 창(시안 범위 밖). 코드를 함께 보일지는 명세 ❓Q1-9.",run:function(a){a.yard();a.tree();a.seg();a.bottom();}},
  {id:"2-5",t:"[함께한 사람] 줄을 누르면",n:"시트가 닫히고 그 사람이 눈길에서 1.5초 반짝 + 닉네임 말풍선(proto-yard 그대로).",run:function(a){a.yard();a.tree();a.seg();a.spot("몽글");}},
@@ -1104,15 +1108,16 @@ var SHOTS=[
  {id:"4-3",t:"나만 보기 확인 시트",n:"제목·버튼은 12-04 문구 그대로. 설명은 12-05 고침(\"트리에서 빠지고\" → \"다른 사람에게 보이지 않아요\")을 따른 자리 문구.",run:function(a){toEdit(a);a.priv();}},
  {id:"4-4",t:"이제 나만 봐요",n:"글쓰기와 시트가 닫히고 마당. 토스트 \"이제 나만 봐요\"(12-04). 공개 전에 걸었으니 눈길에서 빠지지 않는다(함께한 사람).",run:function(a){toPriv(a);}},
  {id:"4-5",t:"질문 시트 · 나만 보는 답도 \"내 답\"",n:"12-05: 질문 줄 칩은 \"내 답\" 그대로. 구분은 글쓰기 아래 줄에서.",run:function(a){toPriv(a);a.tree();}},
- {id:"4-6",t:"글쓰기 · 나만 보는 답",n:"아래 줄 \"나만 보는 답이에요 · 다시 걸기\"(12-05). \"나만 보기로 바꾸기\"는 없다.",run:function(a){toPriv(a);a.tree();a.pick(0);}},
- {id:"4-7",t:"다시 걸었어요",n:"\"다시 걸기\"를 누르면 다시 걸린다. 토스트 \"다시 걸었어요\"(자리 문구).",run:function(a){toPriv(a);a.tree();a.pick(0);a.hang();}},
+ {id:"4-6",t:"글쓰기 · 나만 보는 답",n:"머리 버튼 \"저장\"(12-06 Q3-11 A): 나만 보는 채로 고친 글을 저장한다. 다시 걸기는 아래 줄 링크로만(\"나만 보는 답이에요 · 다시 걸기\", 12-05). \"나만 보기로 바꾸기\"는 없다.",run:function(a){toPriv(a);a.tree();a.pick(0);}},
+ {id:"4-6B",t:"저장했어요",n:"\"저장\"을 누르면 글쓰기와 시트가 닫히고 마당 + 토스트 \"저장했어요\"(자리 문구). 나만 보기 뒤와 같은 끝(12-06 고를 것 1 A). 걸리지 않았으니 내 사람은 반짝이지 않는다. 빈 채로 저장하면 토스트 \"한 줄만 적어도 저장할 수 있어요\"(자리 문구), 글쓰기에 머문다.",run:function(a){toPriv(a);a.tree();a.pick(0);a.type("뜨개 가게 2층 작업대. 오늘은 창가 쪽 자리.");a.save();}},
+ {id:"4-7",t:"다시 걸었어요",n:"아래 줄 링크 \"다시 걸기\"를 누르면 다시 걸린다. 토스트 \"다시 걸었어요\"(자리 문구).",run:function(a){toPriv(a);a.tree();a.pick(0);a.hang();}},
  {g:"5 · 질문 보태기",s:"12-04 선택지 5-2: 목록 맨 아래 버튼 → 구역 시트(기본 오늘). 30개까지, 공개 3일 전 마감(12-04 Q5-2)"},
- {id:"5-1",t:"질문 보태기 시트",n:"choices-1204 5-2 시트. 구역 기본 \"오늘\", 고른 칸은 1-B. 질문 칸 자리표시자 없음(12-05), 100자(12-04 Q5-1), 글자 수 표시 없음.",run:function(a){a.yard();a.tree();a.bottom();a.add();}},
- {id:"5-2",t:"보태기 · 구역을 바꾸고 예비 질문을 고름",n:"\"다가올 날\"을 고르면 예비 질문도 그 구역 것으로 바뀐다. \"이걸로\" = 칸에 채움.",run:function(a){a.yard();a.tree();a.bottom();a.add();a.zone("next");a.spare(0);}},
+ {id:"5-1",t:"질문 보태기 시트",n:"choices-1204 5-2 시트. 제목 아래 마감 한 줄(12-06 고를 것 3 B, 상황 문구, 자리 문구: 공개일 12월 25일 저녁 7시의 3일 전). 구역 기본 \"오늘\", 고른 칸은 1-B. 질문 칸 자리표시자 없음(12-05), 100자(12-04 Q5-1), 글자 수 표시 없음. 예비 질문 없음(12-06 고를 것 5).",run:function(a){a.yard();a.tree();a.bottom();a.add();}},
+ {id:"5-2",t:"보태기 · 구역을 바꿈",n:"\"다가올 날\"을 고른 모양(1-B). 질문 칸·버튼은 그대로다. 예비 질문은 12-06에 뺐다.",run:function(a){a.yard();a.tree();a.bottom();a.add();a.zone("next");}},
  {id:"5-3",t:"보태기 · 빈 칸으로 보태기",n:"칸 아래 오류 한 문장(12-05 정책). 자리 문구.",run:function(a){a.yard();a.tree();a.bottom();a.add();a.addOk();}},
  {id:"5-4",t:"보탠 뒤",n:"시트가 닫히고 고른 구역 맨 끝에 새 질문(\"쓰기\"), 1.4초 강조(--cta-soft). 토스트는 이 줄을 가려서 쓰지 않고 스크린리더에만 \"질문을 보탰어요\"(디자이너). 보탠 사람 표시는 없다(명세 ❓Q5-3).",run:function(a){a.yard();a.tree();a.bottom();a.add();a.zone("next");a.addType("내년 이맘때 어떤 옷을 입고 있을까?");a.addOk();}},
- {id:"5-5",t:"30개가 찼을 때",n:"버튼 대신 문장 하나(choices 판 5). 흐리게 남기지 않고 남은 개수를 세지 않는다. 문장 자리와 참여자용 문구는 대표가 고를 것.",cfg:{qn:"30"},run:function(a){a.yard();a.tree();a.bottom();}},
- {id:"5-6",t:"마감 뒤 (공개 3일 전이 지남)",n:"버튼이 없다(flows 2 분기표). 다른 문장도 없다(정하지 않음 → 대표가 고를 것).",cfg:{add:"closed"},run:function(a){a.yard();a.tree();a.bottom();}},
+ {id:"5-5",t:"30개가 찼을 때",n:"버튼 자리에 참여자용 문장 하나 \"질문은 30개까지 둘 수 있어요.\"(12-06 고를 것 2 B). 흐리게 남기지 않고 남은 개수를 세지 않는다.",cfg:{qn:"30"},run:function(a){a.yard();a.tree();a.bottom();}},
+ {id:"5-6",t:"마감 뒤 (공개 3일 전이 지남)",n:"버튼이 없다(flows 2 분기표). 다른 문장도 없다. 마감은 보태기 시트 제목 아래에서 미리 알린다(12-06 고를 것 3 B).",cfg:{add:"closed"},run:function(a){a.yard();a.tree();a.bottom();}},
  {id:"5-7",t:"보태는 동안 마감 시각이 지남",n:"서버 거절. 쓴 질문은 칸에 남는다. 뒤 목록에서 버튼이 사라진다(flows 5 경계 상황 추천). 자리 문구.",cfg:{addFail:"deadline"},run:function(a){a.yard();a.tree();a.bottom();a.add();a.addType("요즘 가장 자주 웃게 하는 사람은?");a.addOk();}},
  {id:"5-8",t:"보태는 동안 30개가 참",n:"다른 사람이 먼저 보태 30개가 됐다. 같은 모양, 자리 문구.",cfg:{qn:"29",addFail:"full"},run:function(a){a.yard();a.tree();a.bottom();a.add();a.addType("요즘 가장 자주 웃게 하는 사람은?");a.addOk();}}
 ];
