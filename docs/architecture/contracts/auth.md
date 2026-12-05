@@ -120,6 +120,8 @@
 3. 둘 다 없으면 지금처럼 `401`(쿠키 지우기 없음).
 - 쿠키 출처에서도 인증 순서(준비 안 됨 `503` → 헤더·쿠키 `401` → naive 시계 `503` → 세션 조회)는 Bearer와 같다. 단 아래 CSRF `403`이 준비 안 됨 `503` 바로 뒤에 온다.
 - 로그인이 필요 없는 엔드포인트(`GET /invites/{code}` 등)는 쿠키를 보지 않는다.
+- 요청에 `__Host-session` 쿠키가 둘 이상인 경우는 정하지 않는다.
+- 구현용 이름 `app.api.web_session`(인증 출처 판단, CSRF 검사, 쿠키 발급·지우기 헬퍼)은 API 모듈끼리 쓰려고 공개한다. 동작은 이 절의 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
 ### CSRF
 
@@ -134,7 +136,7 @@
 
 ### 허용 출처 (`WEB_ORIGINS`, server-foundation "실행 환경")
 
-- `create_app()`이 불릴 때 환경 변수 `WEB_ORIGINS`를 한 번 읽는다. 쉼표(`,`)로 나누고 각 항목의 앞뒤 ASCII 공백류를 지운다.
+- `create_app()`이 불릴 때 환경 변수 `WEB_ORIGINS`를 한 번 읽는다. 쉼표(`,`)로 나누고 각 항목의 앞뒤 ASCII 공백류(U+0020, 탭 U+0009, U+000A, U+000D — `SMS_SENDER`와 같다)를 지운다.
 - 항목마다 아래 중 하나와 정확히 맞아야 한다(전부 소문자):
   - `https://<호스트>` 또는 `https://<호스트>:<포트>`. 호스트는 `a`–`z`, `0`–`9`, `-`, `.`만.
   - `http://localhost`, `http://127.0.0.1`(각각 `:<포트>`를 붙여도 된다). 포트는 ASCII 숫자 1–5자리.
@@ -147,6 +149,7 @@
 - 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)이고 `Origin`이 허용 출처이며 요청한 메서드·헤더가 아래 목록 안이면: 상태 `200`, `Access-Control-Allow-Methods`에 `GET`, `POST`, `PUT`, `PATCH`, `DELETE`가, `Access-Control-Allow-Headers`에 `Authorization`, `Content-Type`, `X-Client`가 모두 들어 있다(대소문자 구분 없이 비교). `Access-Control-Max-Age`는 `600`.
 - `Origin`이 허용 출처가 아니면(사전 요청 포함) 응답에 `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials` 헤더가 없다. 사전 요청이 아닌 요청은 CORS와 상관없이 그 엔드포인트 규칙대로 처리한다(CORS는 인증이 아니다. 상태를 바꾸는 쿠키 요청은 CSRF가 막는다).
 - `Access-Control-Allow-Origin` 값이 `*`인 응답은 없다.
+- 정하지 않는 것: 허용 출처가 목록 밖의 메서드·헤더를 묻는 사전 요청, `Origin` 없는 `OPTIONS`의 상태 코드와 헤더(브라우저가 막는다). `Vary`에 `Origin`이 더 있는 것(`Origin` 없는 요청의 응답 포함)은 허용한다.
 - `Origin` 헤더가 있는 요청의 응답(사전 요청 포함)은 `Vary` 헤더 값에 `Origin`이 들어 있다.
 
 ### 캐시 금지
