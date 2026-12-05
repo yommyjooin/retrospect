@@ -145,6 +145,23 @@ curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
 계정 행을 지우고, 남의 답이 있는 내 시즌은 주인만 비운다(주인 없는 시즌: 초대 코드로는 열리고 `/seasons`에는
 나오지 않는다). DB 오류면 전부 롤백되고 503이며 인증번호는 쓰이지 않은 채로 남는다.
 
+### OpenAPI (`/openapi.json`, #86)
+
+웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
+(200·201·202·204)와 응답 모델, 오류 상태 코드가 있다. 오류 응답은 모두 `Error`(`{"error": str}`)를 가리키고,
+그 엔드포인트가 내는 오류 코드는 응답 설명에 적는다. 예외는 `/health/db`의 503(`DatabaseHealth`).
+
+- 문서 모델은 라우터 모듈 안의 `_` 이름(`create_model("AnswerItem", ...)`)이다. 엔드포인트는 모든 분기에서
+  `Response`를 직접 돌려주므로 `response_model`은 응답을 바꾸지 않는다. 응답을 만드는 코드와 문서 모델을 함께 고친다.
+- 본문·쿼리는 직접 읽고(검사 순서와 오류 코드가 계약대로) `openapi_extra`로 문서에만 적는다. 그래서 FastAPI의
+  422는 나지 않고, `app.main._Api.openapi`가 자동 422를 지운다.
+- `tests/unit/test_openapi.py`가 엔드포인트별 상태 코드 스냅샷과 실제 응답이 문서 모델에 맞는지 본다.
+  상태 코드나 응답 키를 바꾸면 이 테스트도 같이 고친다.
+
+```bash
+uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), ensure_ascii=False, indent=2))" > openapi.json
+```
+
 ## 검사와 테스트
 
 ```bash

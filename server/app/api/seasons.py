@@ -8,6 +8,10 @@ keyset 페이지.
 `/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회. 시계도 인증도 쓰지
 않는다. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다.
 
+OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
+`Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
+본문·쿼리는 직접 읽는다(`openapi_extra`로 문서에만).
+
 로그에는 예외 종류 이름만 남긴다. 세션 토큰·번호·답 본문은 넣지 않는다.
 """
 
@@ -17,10 +21,11 @@ import logging
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final, Literal
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import ConfigDict, Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import (
@@ -59,6 +64,121 @@ class SeasonDeps:
 
 seasons_router = APIRouter(prefix="/seasons")
 invites_router = APIRouter(prefix="/invites")
+
+
+# ---------------------------------------------------------------- OpenAPI 문서용 모양
+
+_CLOSED: Final = ConfigDict(extra="forbid")
+_Phase = Literal["before_reveal", "after_reveal"]
+_ObjectType = Literal["tree"]
+_Visibility = Literal["private", "link", "public"]
+_SHOWN_CODE: Final = Field(
+    description="보여주는 형 `XXXX-XXXX`",
+    pattern=r"^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
+)
+
+_Question = create_model(
+    "SeasonQuestion",
+    __config__=_CLOSED,
+    id=(uuid.UUID, ...),
+    position=(int, ...),
+    text=(str, ...),
+    answer_phase=(_Phase, ...),
+)
+_SeasonDetail = create_model(
+    "SeasonDetail",
+    __config__=_CLOSED,
+    id=(uuid.UUID, ...),
+    title=(str, ...),
+    theme=(str | None, ...),
+    object_type=(_ObjectType, ...),
+    visibility=(_Visibility, ...),
+    reveal_at=(datetime, ...),
+    created_at=(datetime, ...),
+    invite_code=(str, _SHOWN_CODE),
+    questions=(list[_Question], Field(description="`position` 오름차순")),
+    answer_count=(int, Field(description="그 시즌 질문들의 답 수 합")),
+)
+_InviteSeason = create_model(
+    "InviteSeason",
+    __config__=_CLOSED,
+    invite_code=(str, _SHOWN_CODE),
+    title=(str, ...),
+    theme=(str | None, ...),
+    object_type=(_ObjectType, ...),
+    reveal_at=(datetime, ...),
+    questions=(list[_Question], Field(description="`position` 오름차순")),
+    answer_count=(int, ...),
+)
+_SeasonResult = create_model("SeasonResult", __config__=_CLOSED, season=(_SeasonDetail, ...))
+_SeasonPage = create_model(
+    "SeasonPage",
+    __config__=_CLOSED,
+    seasons=(list[_SeasonDetail], ...),
+    next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
+)
+_InviteResult = create_model("InviteResult", __config__=_CLOSED, season=(_InviteSeason, ...))
+
+# 요청 본문은 직접 읽는다(검사 순서와 오류 코드가 계약대로). 질문 항목은 글 또는 객체.
+_NEW_SEASON: Final[dict[str, Any]] = {
+    "title": "NewSeason",
+    "type": "object",
+    "required": ["title", "questions", "reveal_at"],
+    "properties": {
+        "title": {"type": "string", "description": "앞뒤 공백을 지운 1-40자"},
+        "theme": {"anyOf": [{"type": "string"}, {"type": "null"}], "description": "0-40자"},
+        "questions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+                "anyOf": [
+                    {"type": "string"},
+                    {
+                        "type": "object",
+                        "required": ["text"],
+                        "properties": {
+                            "text": {"type": "string"},
+                            "answer_phase": {
+                                "type": "string",
+                                "enum": ["before_reveal", "after_reveal"],
+                            },
+                        },
+                    },
+                ]
+            },
+        },
+        "reveal_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC 오프셋 포함 ISO 8601",
+        },
+    },
+}
+
+
+def _page_params(default: int, maximum: int) -> list[dict[str, Any]]:
+    """`limit`·`cursor` 쿼리 문서. 값은 `read_page`가 직접 읽는다."""
+    return [
+        {
+            "name": "limit",
+            "in": "query",
+            "required": False,
+            "schema": {"type": "integer", "minimum": 1, "maximum": maximum, "default": default},
+        },
+        {
+            "name": "cursor",
+            "in": "query",
+            "required": False,
+            "description": "앞 응답의 `next_cursor`",
+            "schema": {"type": "string", "minLength": 1, "maxLength": 200},
+        },
+    ]
+
+
+_UNAVAILABLE: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
+_UNAUTHORIZED: Final[dict[int | str, dict[str, Any]]] = {401: {"description": "`unauthorized`"}}
+_NOT_FOUND: Final[dict[int | str, dict[str, Any]]] = {404: {"description": "`not_found`"}}
 
 
 def _deps(request: Request) -> SeasonDeps | None:
@@ -106,7 +226,26 @@ def invite_season(view: service.SeasonView) -> dict[str, Any]:
     }
 
 
-@seasons_router.post("")
+@seasons_router.post(
+    "",
+    status_code=201,
+    response_model=_SeasonResult,
+    responses={
+        400: {
+            "description": "`invalid_body`, `invalid_title`, `invalid_theme`, "
+            "`invalid_questions`, `invalid_reveal_at`"
+        },
+        **_UNAUTHORIZED,
+        429: {"description": "`too_many_requests`"},
+        **_UNAVAILABLE,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _NEW_SEASON}},
+        }
+    },
+)
 async def create(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
@@ -138,7 +277,16 @@ async def create(request: Request) -> Response:
     return JSONResponse({"season": season_detail(result)}, status_code=201)
 
 
-@seasons_router.get("")
+@seasons_router.get(
+    "",
+    response_model=_SeasonPage,
+    responses={
+        400: {"description": "`invalid_limit`, `invalid_cursor`"},
+        **_UNAUTHORIZED,
+        **_UNAVAILABLE,
+    },
+    openapi_extra={"parameters": _page_params(_PAGE_DEFAULT, _PAGE_MAX)},
+)
 async def list_mine(request: Request) -> Response:
     # 쿼리 검사는 DB가 필요 없지만 인증(401)이 먼저라 세션을 확인한 뒤에 결과를 쓴다.
     page = read_page(request.query_params, default=_PAGE_DEFAULT, maximum=_PAGE_MAX)
@@ -161,7 +309,11 @@ async def list_mine(request: Request) -> Response:
     return JSONResponse({"seasons": [season_detail(v) for v in views], "next_cursor": cursor})
 
 
-@seasons_router.get("/{season_id}")
+@seasons_router.get(
+    "/{season_id}",
+    response_model=_SeasonResult,
+    responses={**_UNAUTHORIZED, **_NOT_FOUND, **_UNAVAILABLE},
+)
 async def detail(request: Request, season_id: str) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
@@ -180,7 +332,9 @@ async def detail(request: Request, season_id: str) -> Response:
     return JSONResponse({"season": season_detail(result)})
 
 
-@invites_router.get("/{code}")
+@invites_router.get(
+    "/{code}", response_model=_InviteResult, responses={**_NOT_FOUND, **_UNAVAILABLE}
+)
 async def open_invite(request: Request, code: str) -> Response:
     deps = _deps(request)
     if deps is None:
