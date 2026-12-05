@@ -61,8 +61,10 @@ __all__ = [
     "outcome",
     "parse_auth",
     "raises",
+    "raises_any",
     "respond",
     "sms_module",
+    "stall",
     "verify_attempt",
 ]
 
@@ -340,7 +342,7 @@ def closed_port_url() -> str:
 
 # ---------------------------------------------------------------- httpx.MockTransport
 
-Step = Callable[[httpx.Request], httpx.Response]
+Step = Callable[[httpx.Request], Any]
 
 
 def respond(status: int = 200, *, json_body: Any = OK_BODY, content: bytes | None = None) -> Step:
@@ -359,6 +361,25 @@ def raises(exc_type: type[httpx.RequestError], message: str) -> Step:
     return step
 
 
+def stall(seconds: float) -> Step:
+    """응답도 예외도 없이 `seconds`초 동안 붙잡는다(httpx 시간 제한이 닿지 않는 단계)."""
+
+    async def step(request: httpx.Request) -> httpx.Response:
+        await asyncio.sleep(seconds)
+        return httpx.Response(200, json=OK_BODY, request=request)
+
+    return step
+
+
+def raises_any(exc: BaseException) -> Step:
+    """httpx 예외가 아닌 것을 포함해 `exc`를 그대로 올린다."""
+
+    def step(request: httpx.Request) -> httpx.Response:
+        raise exc
+
+    return step
+
+
 class Script:
     """`httpx.MockTransport`. 시도마다 `steps`를 앞에서부터 하나씩 쓴다. 비면 성공."""
 
@@ -367,7 +388,7 @@ class Script:
         self.attempts: list[Attempt] = []
         self.transport = httpx.MockTransport(self._handle)
 
-    def _handle(self, request: httpx.Request) -> httpx.Response:
+    def _handle(self, request: httpx.Request) -> Any:
         body = request.read()
         self.attempts.append(
             Attempt(

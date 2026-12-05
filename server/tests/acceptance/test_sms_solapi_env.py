@@ -227,6 +227,7 @@ def _bad_values(env: Env, tag: str) -> dict[str, list[tuple[str, str | None]]]:
             ("plus", "+82" + env.number[1:]),
             ("inner-space", f"{env.number[:3]} {env.number[3:]}"),
             ("fullwidth-digit", env.number[:10] + "\uff11"),
+            ("hyphen-then-tab", "-\t" + env.number),
         ],
     }
 
@@ -275,6 +276,9 @@ def test_sms_sender_solapi_with_a_missing_or_invalid_value_means_no_sender_and_o
     assert len(warnings) == 1, f"시작할 때 WARNING 한 줄: {shown}"
     assert warnings[0].levelno == logging.WARNING, shown
     assert var in warnings[0].getMessage(), f"WARNING에 문제 있는 변수 이름이 있어야 한다: {shown}"
+    for other in SOLAPI_VARS:
+        if other != var:
+            assert other not in warnings[0].getMessage(), f"문제없는 {other}의 이름이 나옴: {shown}"
     assert not any(x.getMessage() == INFO_LINE for x in startup_records)
     logged = spy.text() + "\n" + out + "\n" + err
     leaks = [*env.values(), tag]
@@ -297,7 +301,55 @@ def test_sms_sender_solapi_without_any_solapi_value_is_no_sender_with_one_warnin
     assert r.json() == UNAVAILABLE
     warnings = [x for x in startup_records if x.levelno >= logging.WARNING]
     assert len(warnings) == 1, [(x.name, x.getMessage()) for x in warnings]
-    assert any(name in warnings[0].getMessage() for name in SOLAPI_VARS)
+    for name in SOLAPI_VARS:
+        assert name in warnings[0].getMessage(), "문제 있는 변수 이름이 모두 있어야 한다"
+    assert fake.seen() == []
+
+
+MULTI_BAD: dict[str, dict[str, str | None]] = {
+    "key-and-secret": {"SOLAPI_API_KEY": None, "SOLAPI_API_SECRET": "bad-secret"},
+    "secret-and-number": {"SOLAPI_API_SECRET": "", "SOLAPI_SENDER_NUMBER": "123"},
+    "key-and-number": {"SOLAPI_API_KEY": "k k", "SOLAPI_SENDER_NUMBER": None},
+    "all-three-invalid": {
+        "SOLAPI_API_KEY": "k-k",
+        "SOLAPI_API_SECRET": "s s",
+        "SOLAPI_SENDER_NUMBER": "+8210",
+    },
+}
+
+
+@pytest.mark.parametrize("bad", list(MULTI_BAD.values()), ids=list(MULTI_BAD))
+def test_the_warning_names_every_problem_variable_and_no_valid_one(
+    auth_db: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    fake: _FakeSolapi,
+    redirect: Redirect,
+    bad: dict[str, str | None],
+) -> None:
+    env = new_env()
+    values: dict[str, str | None] = {
+        "SMS_SENDER": "solapi",
+        "SOLAPI_API_KEY": env.key,
+        "SOLAPI_API_SECRET": env.secret,
+        "SOLAPI_SENDER_NUMBER": env.number,
+        **bad,
+    }
+    set_env(monkeypatch, values)
+    with spy_logs() as spy, TestClient(create_auth_app(clock=FakeClock())) as client:
+        startup_records = list(spy.records)
+        r = client.post("/auth/otp/request", json={"phone": new_phone()})
+    assert r.status_code == 503, r.text
+    warnings = [x for x in startup_records if x.levelno >= logging.WARNING]
+    shown = [(x.name, x.getMessage()) for x in warnings]
+    assert len(warnings) == 1, shown
+    msg = warnings[0].getMessage()
+    for name in SOLAPI_VARS:
+        if name in bad:
+            assert name in msg, f"문제 있는 {name}의 이름이 없다: {shown}"
+        else:
+            assert name not in msg, f"문제없는 {name}의 이름이 나옴: {shown}"
+    for value in [*env.values(), *(v for v in bad.values() if v and len(v) >= 6)]:
+        assert value not in spy.text(), "SOLAPI_* 값이 로그에 나옴"
     assert fake.seen() == []
 
 

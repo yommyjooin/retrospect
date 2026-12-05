@@ -46,8 +46,10 @@ from tests.acceptance.support_solapi import (
     new_sender_number,
     outcome,
     raises,
+    raises_any,
     respond,
     sms_module,
+    stall,
     verify_attempt,
 )
 
@@ -200,6 +202,19 @@ def test_text_is_sent_unchanged(creds: Creds, text: str) -> None:
     assert outcome(via_script(creds, script), VALID_TO, text) is None
     (a,) = script.attempts
     assert a.json()["messages"][0]["text"] == text
+
+
+@pytest.mark.parametrize(
+    ("suffix", "prefix"),
+    [("/", ""), ("//", ""), ("/pre", "/pre"), ("/pre/", "/pre"), ("/pre/fix//", "/pre/fix")],
+    ids=["slash", "two-slashes", "prefix", "prefix-slash", "nested-prefix-slashes"],
+)
+def test_trailing_slashes_of_base_url_are_dropped_and_its_path_prefix_is_kept(
+    fake: FakeSolapi, creds: Creds, suffix: str, prefix: str
+) -> None:
+    sender = make_sender(creds.key, creds.secret, creds.number, base_url=fake.url + suffix)
+    assert outcome(sender, VALID_TO, "x") is None
+    assert [a.target for a in fake.seen()] == [prefix + PATH]
 
 
 # ---------------------------------------------------------------- 인증 헤더
@@ -495,16 +510,42 @@ def test_failures_that_may_have_reached_solapi_are_not_retried(creds: Creds, fir
     assert len(script.attempts) == 1
 
 
-@pytest.mark.parametrize(
-    "exc",
-    [httpx.ReadError, httpx.WriteError, httpx.RemoteProtocolError, httpx.LocalProtocolError],
-    ids=["read-error", "write-error", "remote-protocol", "local-protocol"],
-)
-def test_other_http_transport_errors_are_transport(
-    creds: Creds, exc: type[httpx.RequestError]
+TRANSPORT_FAILURES: dict[str, Any] = {
+    "read-error": raises(httpx.ReadError, "boom"),
+    "write-error": raises(httpx.WriteError, "boom"),
+    "remote-protocol": raises(httpx.RemoteProtocolError, "boom"),
+    "local-protocol": raises(httpx.LocalProtocolError, "boom"),
+    "pool-timeout": raises(httpx.PoolTimeout, "boom"),
+    "proxy-error": raises(httpx.ProxyError, "boom"),
+    "not-httpx-runtime": raises_any(RuntimeError("boom")),
+    "not-httpx-connection-refused": raises_any(ConnectionRefusedError("boom")),
+    "not-httpx-value": raises_any(ValueError("boom")),
+}
+
+
+@pytest.mark.parametrize("failure", list(TRANSPORT_FAILURES.values()), ids=list(TRANSPORT_FAILURES))
+def test_any_other_exception_from_the_transport_is_transport_and_not_retried(
+    creds: Creds, failure: Any
 ) -> None:
-    script = Script(raises(exc, "boom"))
+    # 계약(de14598): PoolTimeout, ProxyError, httpx 예외가 아닌 예외(OSError 포함)도 `transport`.
+    # 재시도는 httpx.ConnectError·ConnectTimeout일 때만이다.
+    script = Script(failure, respond())
     assert_send_error(outcome(via_script(creds, script), VALID_TO, "x"), "transport")
+    assert len(script.attempts) == 1
+
+
+def test_an_attempt_held_past_timeout_seconds_at_any_stage_is_timeout_and_not_retried(
+    creds: Creds,
+) -> None:
+    # transport가 응답도 예외도 없이 붙잡는다: httpx의 단계별 시간 제한이 닿지 않는다.
+    # 계약(de14598): 시도 전체 제한으로 끊긴 시도는 어느 단계든 `timeout`, 재시도 없음.
+    script = Script(stall(10.0), respond())
+    started = time.monotonic()
+    err = outcome(via_script(creds, script, timeout_seconds=0.5), VALID_TO, "x")
+    elapsed = time.monotonic() - started
+    assert_send_error(err, "timeout")
+    assert len(script.attempts) == 1
+    assert elapsed < 0.5 + 1.5, f"시도는 timeout_seconds 안에 끝나야 한다: {elapsed:.2f}s"
 
 
 def test_a_server_that_closes_the_connection_without_answering_is_transport_and_not_resent(
@@ -661,6 +702,72 @@ def test_a_safe_status_code_of_the_first_failed_message_is_logged(
     msg = assert_one_sms_warning(spy, "rejected")
     assert error_name in msg
     assert mark not in spy.text()
+
+
+def _only_warning_text(creds: Creds, step: Any, reason: str) -> tuple[str, str]:
+    with spy_logs() as spy:
+        assert_send_error(outcome(via_script(creds, Script(step)), VALID_TO, "x"), reason)
+    return assert_one_sms_warning(spy, reason), spy.text()
+
+
+def test_http_status_logs_only_error_code_and_rejected_only_the_first_status_code(
+    creds: Creds,
+) -> None:
+    # 계약(de14598): http_status → `errorCode`, rejected → `failedMessageList[0].statusCode`.
+    # 맞는 자리에 값이 없거나 안전하지 않을 때도 다른 자리 값으로 바꿔 남기지 않는다.
+    a, b, c = (f"Z{secrets.token_hex(6)}" for _ in range(3))
+    msg, _ = _only_warning_text(
+        creds,
+        respond(400, json_body={"errorCode": a, "failedMessageList": [{"statusCode": b}]}),
+        "http_status",
+    )
+    assert a in msg and b not in msg
+    body: dict[str, Any]
+    for body in (
+        {"failedMessageList": [{"statusCode": b}]},
+        {"errorCode": "bad name", "failedMessageList": [{"statusCode": b}]},
+    ):
+        _, logged = _only_warning_text(creds, respond(400, json_body=body), "http_status")
+        assert b not in logged, "http_status에서 failedMessageList의 statusCode를 남김"
+    msg, _ = _only_warning_text(
+        creds,
+        respond(200, json_body={"errorCode": b, "failedMessageList": [{"statusCode": a}]}),
+        "rejected",
+    )
+    assert a in msg and b not in msg
+    for body in (
+        {"errorCode": b, "failedMessageList": [{"other": 1}]},
+        {"errorCode": b, "failedMessageList": [{"statusCode": "bad name"}]},
+        {"errorCode": b, "failedMessageList": [None, {"statusCode": c}]},
+        {"errorCode": b, "failedMessageList": {"statusCode": c}},
+    ):
+        _, logged = _only_warning_text(creds, respond(200, json_body=body), "rejected")
+        assert b not in logged, "rejected에서 errorCode를 남김"
+        assert c not in logged, "rejected에서 첫 항목이 아닌 statusCode를 남김"
+
+
+@pytest.mark.parametrize("where", ["errorCode", "statusCode"])
+@pytest.mark.parametrize("kind", ["int", "float", "list", "object", "bool"])
+def test_a_non_string_solapi_error_name_is_not_logged(creds: Creds, where: str, kind: str) -> None:
+    number = 700000 + secrets.randbelow(99999)
+    value: Any = {
+        "int": number,
+        "float": number + 0.5,
+        "list": [str(number)],
+        "object": {"code": str(number)},
+        "bool": True,
+    }[kind]
+    if where == "errorCode":
+        script = Script(respond(400, json_body={"errorCode": value}))
+        reason = "http_status"
+    else:
+        script = Script(respond(200, json_body={"failedMessageList": [{"statusCode": value}]}))
+        reason = "rejected"
+    with spy_logs() as spy:
+        assert_send_error(outcome(via_script(creds, script), VALID_TO, "x"), reason)
+    msg = assert_one_sms_warning(spy, reason)
+    assert str(number) not in spy.text(), "문자열이 아닌 오류 이름(숫자 등)을 남김"
+    assert "True" not in msg
 
 
 def _unsafe_codes(tag: str) -> dict[str, tuple[str, list[str]]]:

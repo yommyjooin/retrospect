@@ -141,6 +141,7 @@ VALID_NUMBERS: dict[str, str] = {
     "seoul-dashed": "02-123-4567",
     "many-hyphens": "--0101234--5678--",
     "padded": " \t010-1234-5678\r\n",
+    "blanks-outside-edge-hyphens": " \t-010-1234-5678-\n",
 }
 
 INVALID_NUMBERS: dict[str, str] = {
@@ -161,6 +162,10 @@ INVALID_NUMBERS: dict[str, str] = {
     "en-dash": "010\u20131234\u20135678",
     "nbsp-padded": "\u00a001012345678",
     "vertical-tab-padded": "01012345678\x0b",
+    # 계약(de14598): 공백류를 먼저 지우고 하이픈을 지운다. 하이픈 안쪽의 공백류는 남아 틀린다.
+    "hyphen-then-tab": "-\t01012345678",
+    "tab-then-hyphen": "01012345678\t-",
+    "hyphen-then-space": "- 01012345678",
 }
 
 
@@ -256,15 +261,14 @@ def credentials(draw: st.DrawFn) -> str:
 
 @st.composite
 def numbers(draw: st.DrawFn) -> str:
-    # 하이픈과 공백류가 한 끝에서 섞이는 값(예: "-\t0101...")은 "공백 먼저 지우기"와
-    # "하이픈 먼저 지우기"의 결과가 달라 계약이 갈릴 수 있으므로 만들지 않는다(보고 참고).
+    """하이픈과 공백류가 끝에서 섞이는 값도 만든다(공백류 먼저, 하이픈 다음, de14598)."""
     core = draw(
         st.one_of(
             st.text(alphabet="0123456789-", min_size=0, max_size=16),
             st.text(alphabet="0123456789-+(). \uff10\u0663a", min_size=1, max_size=14),
+            st.text(alphabet="0123456789- \t", min_size=8, max_size=16),
         )
     )
-    core = core.strip(ASCII_BLANKS)
     return draw(_BLANK_PADS) + core + draw(_BLANK_PADS)
 
 
@@ -275,6 +279,8 @@ def numbers(draw: st.DrawFn) -> str:
 @example(key="a", secret="b", number="1234567")
 @example(key="a", secret="b", number="1234567890123")
 @example(key="a", secret="\u0663", number="12345678")
+@example(key="a", secret="b", number="-\t01012345678")
+@example(key="a", secret="b", number=" -01012345678- ")
 def test_the_constructor_accepts_exactly_the_values_the_rule_accepts(
     key: str, secret: str, number: str
 ) -> None:
