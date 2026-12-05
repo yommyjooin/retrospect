@@ -4,11 +4,11 @@
 
 - 이슈 #35, 2026-12-05 frontend-dev. `web/` 코드는 아직 없다. 이 문서는 첫 코드 전에 구조를 정하는 설계안이다.
 - 문서 목록
-  - 이 문서: 빌드·라우팅, 폴더, 상태, 인증, 플랫폼 어댑터, 앱 심사.
+  - 이 문서: 빌드·라우팅, 폴더, 상태, 인증, 플랫폼 어댑터.
   - [`web-client-ui.md`](web-client-ui.md): 디자인 토큰, 글꼴, 색 테마, 키보드, 문구, 접근성.
   - [`web-client-scene.md`](web-client-scene.md): 장면 엔진, 정수 배율 그리기, 사람 아이콘.
   - [`web-client-parts.md`](web-client-parts.md): 시트 두 높이와 끌기, 쓰던 글, 입력 마스크, 남은 시간.
-  - [`web-client-rules.md`](web-client-rules.md): 원칙을 테스트로, 기준 문서 부딪침, 승인되면 바꿀 문장, 대표 결정이 필요한 것, 용어집 제안.
+  - [`web-client-rules.md`](web-client-rules.md): 원칙을 테스트로, 기준 문서 부딪침, 승인되면 바꿀 문장, 대표 결정, 용어집 제안, 앱 심사 대비(7절).
 - 결정 기록: [ADR 0009](../decisions/0009-web-client-spa-capacitor.md)(상태: 제안).
 - 표기: "결정"은 대표나 ADR이 정한 것이다. "추천"은 이 문서의 제안이다. "가정"은 확인하지 못한 사실이다. "예정"은 계획이다.
 - 근거 문서
@@ -30,9 +30,9 @@
   3. `adapter-static({ fallback: 'index.html' })`로 둔다. 이유: Capacitor는 `webDir`의 `index.html`을 연다. Cloudflare도 없는 경로에 `index.html`을 준다(1-3).
 - 확인한 사실: SvelteKit 문서는 SPA에 `ssr = false`와 `fallback`을 쓰라고 한다. `index.html`이라는 이름은 prerender와 부딪칠 수 있다고 경고한다. 우리는 prerender를 쓰지 않으므로 부딪치지 않는다(https://svelte.dev/docs/kit/single-page-apps, 2026-12-05 확인).
 - 확인한 사실: SPA는 첫 화면에 네트워크 왕복이 하나 더 든다. 초대 링크 첫 화면은 "불러오는 중"(flows 1-A)으로 받는다.
-- 앱은 빌드 결과를 앱 안에 묶는다. 추천: `capacitor.config`의 `server.url`(원격 주소 열기)을 쓰지 않는다. 이유: 원격 웹을 여는 앱은 App Store 4.2(6절)에서 약하다.
+- 앱은 빌드 결과를 앱 안에 묶는다. 추천: `capacitor.config`의 `server.url`(원격 주소 열기)을 쓰지 않는다. 이유: 원격 웹을 여는 앱은 App Store 4.2(`web-client-rules.md` 7-1)에서 약하다.
 
-### 1-2. 경로 (추천)
+### 1-2. 경로 (초대 링크 `/i/` 결정 12-05 D-3, 나머지 추천)
 
 | 경로 | 화면 | 로그인 |
 |---|---|---|
@@ -42,11 +42,11 @@
 | `/i/{code}/manage` | 시즌 관리(시즌 주인만) | 필요 |
 | `/seasons/new` | 시즌 만들기 4단계 | 필요(12-04: 로그인한 사람만 만든다) |
 | `/me`, `/sky`, `/more` | 아지트, 하늘, 더보기 | 필요 |
-| `/more/delete` | 계정 삭제(6-3) | 필요 |
+| `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
 
-- 추천: 초대 링크 주소는 `https://<웹 도메인>/i/XXXX-XXXX`다. 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
+- 결정(대표 12-05, D-3): 초대 링크 주소는 `https://<웹 도메인>/i/XXXX-XXXX`다. 도메인 이름·비용은 첫 초대 링크 전에 정한다(대기). 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
 - 이유: 짧다. 경로 첫 조각이 고정이라 유니버설 링크(1-4)의 경로 규칙 `/i/*` 하나로 앱에 넘긴다.
-- 초대 링크는 사람들에게 퍼진 뒤 바꿀 수 없다. 그래서 첫 링크를 내보내기 전에 정한다(`web-client-rules.md` D-3).
+- 초대 링크는 사람들에게 퍼진 뒤 바꿀 수 없다. 그래서 첫 링크 전에 정했다(`web-client-rules.md` D-3).
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
@@ -140,17 +140,17 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 공개 전에는 답 목록(`GET /invites/{code}/answers`)에서 `is_mine: true` 행만 쓴다. 남의 행은 세지도 그리지도 않는다. 이유: #76에서 서버가 남의 행을 숨기기 전까지의 방어다(flows C-3, 12-04 Q2-5).
 - 금지: 서버 데이터(남의 닉네임, 남의 답 본문, 시즌 요약)를 기기 저장소에 쓰지 않는다. 공개 뒤의 본문도 쓰지 않는다. 이유: 열람 자격(함께한 사람, 12-05 A)이 바뀌어도 기기에 남는다. 2-3의 lint와 `web-client-rules.md` 1절의 테스트로 막는다.
 
-### 3-2. 쓰던 글 (12-04 Q3-3 결정, 단위·지우기·기간은 추천: flows ❓Q3-9가 열려 있어 `web-client-rules.md` D-8)
+### 3-2. 쓰던 글 (12-04 Q3-3 결정, 단위·지우기·기간은 결정 12-05 D-8)
 
 - 결정: 쓰던 글은 기기에 저장된다. 로그인하러 다녀와도 남는다.
 - 키: `draft:{초대 코드}:{questionId}`. 시즌 × 질문마다 하나다. 값 모양은 `web-client-parts.md` 2-2.
 - 저장 때: 글이 바뀌고 0.5초 뒤. 닫을 때 묻지 않는다.
-- 지울 때(추천):
+- 지울 때(결정 12-05, D-8):
   1. 걸기(또는 고쳐 걸기)가 성공하면 그 키를 지운다.
   2. 로그아웃하거나 계정 삭제(204)가 끝나면 이 기기의 `draft:*`를 모두 지운다.
-  3. 앱이 시작할 때 `updatedAt`이 30일 넘은 키를 지운다(flows Q3-9 추천 "30일", 근거 없음).
+  3. 앱이 시작할 때 `updatedAt`이 30일 넘은 키를 지운다(30일: 세션 기간과 같게 맞춘 값, 다른 근거 없음).
 - 저장 시점·끊기는 경우·다른 계정 로그인 처리는 `web-client-parts.md` 2절.
-- 둘 곳: 웹 `localStorage`, 앱 Capacitor Preferences. 쓰던 글은 비밀값이 아니지만 개인 글이다. 공용 기기에 남는 위험을 받아들일지는 대표 결정 D-8이다. 추천은 받아들인다.
+- 둘 곳: 웹 `localStorage`, 앱 Capacitor Preferences. 쓰던 글은 비밀값이 아니지만 개인 글이다. 로그인하지 않고 떠난 글도 남기고 공용 기기 위험을 받아들인다(결정 12-05, D-8). flows ❓Q3-9 반영은 planner 몫이다.
 - 가정: iOS 웹뷰의 `localStorage`는 저장 공간이 모자라면 지워질 수 있다. 그래서 앱은 Preferences를 쓴다.
 
 ### 3-3. 로그인 전에 쓴 답을 로그인 뒤 거는 흐름 (12-04 B안, 12-05 Q4-7·Q3-8)
@@ -184,13 +184,13 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 결정(overview.md 로드맵 3): 웹은 adapter-static SPA(서버 기능 없음)다. 그래서 `hooks.server.ts`가 없다. 위 두 문장은 이 결정과 함께 지킬 수 없다.
 - 계약 auth는 세션을 `Authorization: Bearer`로만 받는다. 토큰은 `POST /auth/otp/verify` 응답 본문 `token`으로 온다. 쿠키를 주는 엔드포인트는 없다.
 - 토큰은 발급 + 30일에 끝난다(절대 만료, 연장 없음, 계약 auth). 새로 받는 길은 문자 인증뿐이다. 문자는 보낼 때마다 돈이 든다(ADR 0005).
-- 이 부딪침은 대표 결정이다(`web-client-rules.md` D-1). 아래는 선택지와 추천이다.
+- 이 부딪침은 대표 결정이다(`web-client-rules.md` D-1, 대기). 아래는 선택지와 추천이다. 측정 스크립트를 넣기로 해서(D-6) W1의 위험이 커진다(4-2 W1 단점).
 
 ### 4-2. 웹 토큰 보관 선택지
 
 | 선택지 | 장점 | 단점 |
 |---|---|---|
-| W1 `localStorage` | 30일 유지. 탭·새로고침·카카오톡 안 브라우저를 다시 열어도 로그인 그대로. 서버 변경 없음 | XSS가 일어나면 스크립트가 토큰을 읽어 밖으로 보낼 수 있다. 훔친 토큰은 그 사람이 로그아웃하기 전까지 최대 30일 쓰인다 |
+| W1 `localStorage` | 30일 유지. 탭·새로고침·카카오톡 안 브라우저를 다시 열어도 로그인 그대로. 서버 변경 없음 | XSS가 일어나면 스크립트가 토큰을 읽어 밖으로 보낼 수 있다. 훔친 토큰은 그 사람이 로그아웃하기 전까지 최대 30일 쓰인다. 같은 페이지에서 도는 측정 스크립트(D-6)도 토큰을 읽을 수 있다 |
 | W2 `sessionStorage` | 탭을 닫으면 사라진다 | XSS에는 W1과 같이 약하다. 카카오톡에서 링크를 다시 열 때마다 새 탭이라 다시 문자 인증 → 문자 비용과 "가볍게" 원칙에 어긋난다 |
 | W3 메모리만 | XSS가 저장소를 훑어도 없다 | 새로고침하면 로그아웃. 쓸 수 없다 |
 | W4 웹 도메인 앞 작은 프록시(Cloudflare Worker 등)가 httpOnly 쿠키를 들고 API에 Bearer를 붙인다 | JS가 토큰을 못 읽는다(frontend.md 2절 취지 그대로). 같은 도메인이라 CORS가 없다 | "서버 기능 없음" 결정을 사실상 되돌린다. 모든 API 요청이 한 번 더 거친다(공개일 부하). 호출 수만큼 비용이 들 수 있다. CSRF 방어를 따로 둔다. 앱은 이 길을 쓰지 않아 인증 경로가 둘이 된다 |
@@ -200,7 +200,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - W1의 XSS 줄이기(모두 코드로 확인한다, `web-client-rules.md` 1절):
   1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' <API 주소>`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
   2. 가정: SvelteKit `kit.csp`(mode `hash`)가 fallback `index.html`의 시작 스크립트 해시를 넣는다. 첫 빌드에서 확인한다. 안 되면 `_headers`에 해시를 손으로 넣는 빌드 단계를 둔다.
-  3. 제3자 스크립트(분석, 광고, 위젯)를 넣지 않는다. 넣으려면 대표 결정이다.
+  3. 제3자 스크립트는 측정 스크립트 하나만 둔다(결정 12-05 D-6, 도구 미정). CSP `script-src`·`connect-src`에 그 출처만 더한다. 광고·위젯은 넣지 않는다. 오류 보고 도구는 12/25에 쓰지 않는다(결정 12-05 D-9).
   4. `{@html}` 금지(2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
   5. 토큰은 `lib/platform/token` 한 곳만 읽고 쓴다. 로그·오류 화면·오류 보고에 넣지 않는다.
   6. 로그아웃은 `POST /auth/logout`(서버에서 무효) 뒤 기기에서 지운다.
@@ -208,10 +208,11 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 민감한 값 규칙(계약 auth "응답·로그에 나오지 않는다"를 클라이언트로 넓힘): 번호 원문, 인증번호, 세션 토큰, 답 본문을 아래 어디에도 넣지 않는다.
   1. 콘솔(`console.*`, 개발 빌드 포함).
   2. URL(경로·쿼리·해시). 번호·인증번호 검사는 요청 본문으로만 보낸다.
-  3. 오류 화면과 오류 보고(D-9 도구를 쓰게 되면 보내기 전에 걸러낸다).
+  3. 오류 화면과 오류 보고(D-9로 나중에 붙이면 보내기 전에 걸러낸다).
+  5. 측정 도구로 보내는 내용. 경로의 초대 코드는 가린다: `/i/7K3M-Q9TD/write/<id>` → `/i/:code/write/:id`. 쿼리·해시는 보내지 않는다.
   4. 기기 저장소. 예외는 하나다: 쓰던 글의 내 본문(`Draft.body`, 3-2). 저장 어댑터의 `Token` 타입은 `{ token, expires_at }`뿐이고 `user.phone`(가린 번호)도 넣지 않는다.
 
-### 4-3. 앱 토큰 보관 선택지 (예정: 스토어 앱)
+### 4-3. 앱 토큰 보관 (결정 12-05 D-2, 스토어 앱 예정)
 
 | 선택지 | 장점 | 단점 |
 |---|---|---|
@@ -219,7 +220,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | A2 Keychain/Keystore 플러그인(예: `@aparajita/capacitor-secure-storage` 8.0.0) | iOS Keychain, Android Keystore 키로 AES-GCM 암호화 | 커뮤니티 플러그인이다. 웹 구현은 암호화 없는 `localStorage`라 웹에서 쓰지 않는다 |
 | A3 웹뷰 `localStorage` | 웹과 코드 하나 | A1보다 약하다. 가정: 저장 공간이 모자라면 지워질 수 있다 |
 
-- 추천: A2. 토큰 어댑터만 웹(W1)과 앱(A2)으로 나눈다(5절).
+- 결정(대표 12-05, D-2): A2. 토큰 어댑터만 웹(W1)과 앱(A2)으로 나눈다(5절).
 - 확인한 사실: 위 플러그인 README는 iOS Keychain, Android Keystore + AES-GCM, 웹은 디버그용 `localStorage`라고 적는다(unpkg `@aparajita/capacitor-secure-storage@8.0.0`, 2026-12-05 확인).
 - 가정: 이 플러그인이 Swift Package Manager로 설치된다. README에는 SPM 데모만 있다. 앱 작업 첫날 확인한다. 안 되면 다른 Keychain 플러그인을 고른다.
 
@@ -270,28 +271,3 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 가정: 위 공식 플러그인(`@capacitor/haptics`, `share`, `preferences`, `app`, `push-notifications`, `keyboard`)에 Capacitor 8용 판이 있다. 앱 작업 첫날 버전을 확인한다.
 - 확인한 사실(Capacitor 8): 새 iOS 프로젝트는 Swift Package Manager가 기본이다. iOS 최소 15.0, Android minSdk 24·targetSdk 36, Node 22 이상이다(https://ionic.io/blog/announcing-capacitor-8, https://capawesome.io/blog/how-to-upgrade-your-capacitor-app-to-capacitor-8/).
 - 각 어댑터는 같은 TypeScript 인터페이스를 웹·앱 두 구현이 만족한다. 화면 테스트(Vitest)는 가짜 구현을 넣는다.
-
-## 6. 앱 심사 대비 (예정: 스토어 앱)
-
-지침 번호와 글은 2026-12-05 https://developer.apple.com/app-store/review/guidelines/ 에서 다시 확인했다. 4.8·5.1.1(v) 해석은 `requirements/login-methods.md`(11-18 확인)를 따른다.
-
-### 6-1. 4.2 최소 기능("repackaged website"를 넘어야 한다)
-
-- 구조로 받는 것:
-  1. 앱은 웹 묶음을 앱 안에 담는다(1-1, `server.url` 없음). 연결이 없어도 화면 틀은 뜬다.
-  2. 앱에서만 되는 기능은 모두 플랫폼 어댑터 뒤에 있다: 공개일 연출의 진동(11-18), 푸시, 유니버설·앱 링크, 사진첩 저장, 공유 시트(overview.md 로드맵 3).
-  3. 장면 엔진이 단체 사진·공유 이미지를 기기에서 그림으로 굽는다(`web-client-scene.md`). 앱은 그것을 사진첩에 바로 넣는다.
-- 가정: 이 기능들로 4.2를 통과한다. 심사 결과는 알 수 없다.
-
-### 6-2. 4.8 로그인 서비스
-
-- 결정(11-18): 카카오 로그인을 넣으면 Apple 로그인도 함께 넣는다.
-- 구조로 받는 것: `features/auth`가 로그인 수단을 목록으로 다룬다. 로그인 시트는 `platform.info`와 설정으로 받은 수단만 그린다. 수단을 더할 때 화면 흐름(3-3)은 바뀌지 않는다.
-- 사실: 카카오·Apple 로그인 계약이 아직 없다. 3-3의 "걸려던 것" 보관(`sessionStorage`)은 다른 화면으로 다녀오는 로그인에 필요하다.
-
-### 6-3. 5.1.1(v) 앱 안 계정 삭제
-
-- 사실: 계약 `accounts-delete.md`(미리 보기 → 삭제 인증번호 → 삭제)가 main에 있다.
-- 결정(12-04 Q12-3): 12/25 웹에는 "내 데이터 지우기" 화면을 넣지 않고 문의로 받는다. 스토어 앱 전에는 넣는다.
-- 구조로 받는 것: 삭제 화면은 `features/account`의 `/more/delete` 한 곳이다. 같은 경로를 앱 안과 웹에서 연다. Google Play가 요구하는 "앱 밖 웹 링크"(login-methods.md)도 이 주소다.
-- 부딪침(앱 전 예정): 삭제 확인은 문자 인증번호다(계약). Apple 로그인만 쓰는 계정은 번호가 없어 지금 계약으로는 지울 수 없다. Apple 로그인 계약 때 다시 본다.
