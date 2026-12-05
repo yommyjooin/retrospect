@@ -69,7 +69,9 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
 `solapi`이면 `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`(영문자·숫자 1~128자), `SOLAPI_SENDER_NUMBER`(사전등록한
 발신번호, 하이픈 허용)를 함께 읽는다. 셋이 맞으면 시작할 때 INFO `SMS sender: solapi`, 하나라도 없거나 틀리면
-발송기 없음과 WARNING 한 줄(변수 이름만)이다. 솔라피 값은 운영 Secret Manager에만 두고 로컬 `.env`·저장소·
+발송기 없음과 WARNING 한 줄(변수 이름만)이다. 기본 uvicorn 설정에서는 `app` INFO가 보이지 않으므로, 시작 로그에
+`SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된
+것이다. 실제 동작 확인은 첫 실제 발송(대표 승인, `docs/ops/deploy.md` 10단계 6번)으로 한다. 솔라피 값은 운영 Secret Manager에만 두고 로컬 `.env`·저장소·
 로그·채팅에 넣지 않는다. 로컬·테스트는 `console`이나 가짜 솔라피(`tests/acceptance/support_solapi.py`)를 쓴다.
 인증번호를 눈으로 받으려면 `create_app(sms_sender=...)`에 직접 만든 `SmsSender`를 넘긴다. 키셋이나
 `DATABASE_URL`이 준비되지 않으면 `/auth/*`는 모두 `503 {"error":"unavailable"}`이고 `/health`는 200이다.

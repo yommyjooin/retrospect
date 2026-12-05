@@ -190,7 +190,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - `--concurrency=40`은 시작값이다. 운영 사양 부하 테스트(#65) 뒤 다시 정한다.
 - Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
-- `SMS_SENDER=solapi`(#64). 시작 로그에 `SMS sender: solapi`(INFO)가 있어야 한다. 대신 `SMS sender SOLAPI is not ready (<변수 이름>, ...)` WARNING이 있으면 그 비밀이 없거나 형식이 틀린 것이다(로그에 값은 없다). 그때와 솔라피 비밀을 아직 넣지 않았을 때는 `SMS_SENDER`와 `SOLAPI_*`를 빼고 배포한다. 그러면 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)이 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
+- `SMS_SENDER=solapi`(#64). 기본 uvicorn 설정에서는 `app` 로거의 INFO가 로그에 보이지 않는다(`SMS sender: solapi` 줄은 나오지 않는 것이 정상이다). 시작 로그에 `SMS sender SOLAPI is not ready (<변수 이름>, ...)`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된 것이다. `SMS sender SOLAPI is not ready` WARNING이 있으면 그 비밀이 없거나 형식이 틀린 것이다(로그에 값은 없다). 실제 동작 확인은 10단계 6번의 첫 실제 발송(대표 승인)으로 한다. 그때와 솔라피 비밀을 아직 넣지 않았을 때는 `SMS_SENDER`와 `SOLAPI_*`를 빼고 배포한다. 그러면 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)이 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
 - 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패하면 `solapi send failed: reason=<이유>` WARNING이 남고 그 요청은 503이다.
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
@@ -261,7 +261,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
    ```
 5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
 
-6. (대표, 솔라피 비밀을 넣은 뒤 한 번) 시작 로그에서 `SMS sender: solapi`를 확인하고, 대표 본인 번호로 `POST /auth/otp/request`를 한 번 보내 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다.
+6. (대표, 솔라피 비밀을 넣은 뒤 한 번) 시작 로그에 `SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없는지 확인하고(기본 uvicorn 설정에서는 INFO `SMS sender: solapi`가 보이지 않는다), 대표 본인 번호로 `POST /auth/otp/request`를 한 번 보내 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다.
 
 `/auth/me`가 503이면 서버 로그에서 `phone crypto is not ready (<예외 종류>)`를 찾는다. 로그에는 예외 종류만 있다.
 
