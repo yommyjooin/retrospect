@@ -177,11 +177,7 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
     if result.summary is not None:
         summary = {
             "questions": [
-                {
-                    "question_id": str(q.question_id),
-                    "answer_count": q.answer_count,
-                    "has_mine": q.has_mine,
-                }
+                {"question_id": str(q.question_id), "has_mine": q.has_mine}
                 for q in result.summary.questions
             ],
             "participants": [
@@ -189,7 +185,7 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
             ],
         }
     return {
-        "season": invite_season(result.season),
+        "season": invite_season(result.season, result.people_count),
         "viewer": {"is_owner": result.is_owner, "is_participant": result.participant},
         "summary": summary,
     }

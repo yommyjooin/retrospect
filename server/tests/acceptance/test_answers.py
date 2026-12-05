@@ -2,7 +2,7 @@
 
 #69에서 기반 계약의 목록 조회 함수(`list_answers`, `count_answers`, `Viewer`)를 지웠다.
 답 목록 규칙은 `contracts/answers.md` `GET /invites/{code}/answers`(`test_answers_list.py`),
-시즌의 답 수는 `answer_count`(`test_seasons_read.py`, `test_invites.py`)가 정한다.
+시즌의 답 수는 어느 응답에도 없다(#76, 함께한 사람 수 `people_count`는 `test_invites.py`).
 
 이 파일에는 남은 기반 계약(`AnswerView`)과, 새지 않는 것 판정에 쓰는 도구
 (`support_answers`의 `markers_in_rows`, `replacement_body`, `rerun_selects`)의 대조 검사만 둔다.

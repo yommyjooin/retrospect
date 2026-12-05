@@ -202,13 +202,17 @@ async def test_delete_removes_the_row_and_leaves_no_trace_of_the_body(
     assert all(old.encode() not in b for b in raw)
 
 
-def test_after_delete_the_answer_is_gone_for_every_endpoint(aapi: AnswerApi, ew: EditWorld) -> None:
-    assert aapi.invite(ew.code).json()["season"]["answer_count"] == 2
+def test_after_delete_the_answer_is_gone_for_every_endpoint(
+    aapi: AnswerApi, ew: EditWorld, clock: FakeClock
+) -> None:
+    # 함께한 사람: 주인, 나, 남 → 내 하나뿐인 답을 지우면 나는 빠진다.
+    assert aapi.invite(ew.code).json()["season"]["people_count"] == 3
     assert aapi.delete_answer(ew.me.token, ew.mine["id"]).status_code == 204
-    assert aapi.invite(ew.code).json()["season"]["answer_count"] == 1
+    assert aapi.invite(ew.code).json()["season"]["people_count"] == 2
     assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 404, "not_found")
     assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "x"}), 404, "not_found")
-    assert ew.mine["id"] not in {a["id"] for a in aapi.answers_all(ew.owner, ew.code)}
+    clock.set(ew.reveal)
+    assert [a["id"] for a in aapi.answers_all(ew.owner, ew.code)] == [ew.others["id"]]
 
 
 # ---------------------------------------------------------------- ① 401

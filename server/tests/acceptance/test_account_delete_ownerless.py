@@ -95,7 +95,7 @@ def test_the_invite_of_an_ownerless_season_still_opens_with_the_same_reveal_at(
     assert instant(season["reveal_at"]) == ow.reveal
     assert season["title"] == ow.season["title"]
     assert season["questions"] == ow.season["questions"]
-    assert season["answer_count"] == 2
+    assert season["people_count"] == 2  # 참여자 p1, p2만(주인 없음)
 
 
 @pytest.mark.parametrize("who", ["p1", "stranger"])
@@ -146,14 +146,11 @@ def test_a_season_created_after_the_deletion_is_still_listed_for_its_owner(
 # ---------------------------------------------------------------- 공개 전
 
 
-def test_before_reveal_a_participant_sees_only_their_own_body(
+def test_before_reveal_a_participant_sees_only_their_own_answer(
     dapi: DeleteApi, ow: Ownerless
 ) -> None:
     answers = dapi.answers_all(ow.p1, ow.code)
-    bodies = {a["body"] for a in answers}
-    assert bodies == {ow.bodies["p1"], None}
-    assert len(answers) == 2
-    assert ow.bodies["owner"] not in str(answers)
+    assert [(a["body"], a["is_mine"]) for a in answers] == [(ow.bodies["p1"], True)]
 
 
 def test_before_reveal_a_non_participant_sees_no_answers_and_can_answer_a_before_question(
@@ -265,4 +262,4 @@ async def test_an_ownerless_season_kept_by_a_row_from_outside_the_api_shows_no_b
     assert listed.status_code == 200
     assert listed.json() == {"answers": [], "next_cursor": None}
     assert kept_body not in listed.text
-    assert dapi.invite(season["invite_code"]).json()["season"]["answer_count"] == 1
+    assert dapi.invite(season["invite_code"]).json()["season"]["people_count"] == 1

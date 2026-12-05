@@ -258,13 +258,14 @@ def test_retry_after_on_request_is_the_later_of_lockout_and_daily_limit(
 ) -> None:
     phone = new_phone()
     code = ""
-    for s in (0, 60, 120, 180, 240, 3600, 3660, 3720, 3780, 3840):  # 하루 10번
+    # 하루 20번(계약 f75e36d, #76): 첫 시간 10번(0-540초), 둘째 시간 10번(3600-4140초).
+    for s in [60 * i for i in range(10)] + [3600 + 60 * i for i in range(10)]:
         clock.set(AUTH_T0 + s * SEC)
         code = auth.issue(phone)
-    clock.set(AUTH_T0 + 3900 * SEC)
-    fail(auth, phone, 10, avoid=code)  # 7500초에 풀리는 잠금
-    # request: 잠금(7500), 시간당(7200), 하루(86400) 중 가장 늦은 것.
-    assert_429(auth.request(phone), 86400 - 3900)
+    clock.set(AUTH_T0 + 4200 * SEC)
+    fail(auth, phone, 10, avoid=code)  # 7800초에 풀리는 잠금
+    # request: 잠금(7800), 시간당(7200), 하루(86400) 중 가장 늦은 것.
+    assert_429(auth.request(phone), 86400 - 4200)
     # verify에는 잠금만 걸린다.
     assert_429(auth.verify(phone, code), 3600)
 
