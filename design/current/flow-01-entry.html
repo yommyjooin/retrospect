@@ -276,6 +276,30 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .wglow.hold{animation:none;opacity:1}
 .ehd{padding-top:40px}
 
+/* ===== 12-05 대표 결정(확정안 흐름 01) 반영분 ===== */
+/* 아래 탭은 마당 위에 덮는다: 탭이 생겨도 장면은 그대로, 탭 높이만큼 아래 바닥이 덮인다 */
+.tabs.ovl{position:absolute;left:0;right:0;bottom:0;z-index:8}
+/* 입력칸 + 칸 아래 도움말 + (B안) 흐린 마스크 */
+.fwrap{position:relative}
+.fmask{position:absolute;left:0;top:0;height:56px;display:flex;align-items:center;padding:0 18px;font:400 20px/1 var(--f-body);letter-spacing:.5px;color:#A3A7B0;pointer-events:none;white-space:pre;z-index:1}
+.fmask i{font-style:normal;visibility:hidden}
+.fhelp{margin-top:8px;font-size:14px;line-height:1.5;color:var(--on-bg-sub)}
+/* 꺼진 버튼: 속 비움 + 점선 테두리 + 보조 글자색. 남은 초는 픽셀 글꼴(숫자 폭 고정) */
+.btn[disabled]{background:none;border:2px dashed var(--on-bg-sub);color:var(--on-bg-sub);box-shadow:none;transform:none;cursor:default}
+.paper .btn[disabled],.sheet .btn[disabled]{border-color:var(--meta);color:var(--meta)}
+.cd{font:15px/1 var(--f-pixel);font-variant-numeric:tabular-nums}
+.otprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
+.otprow .btn{flex:none;margin:0}
+/* 긴 제한(1시간·하루·잠금): 오류가 아니라 기다림. 빨간 글 대신 먹 글 + 모래시계 */
+.errtag.wait{color:var(--ink);font-weight:400}
+.errtag.wait b{font-weight:700}
+/* 링크 화면 둘(연결 끊김 / 링크가 잘못됨) */
+.bad .h2{margin-top:4px}
+.cta .hint{font-size:14px;line-height:1.5;color:var(--on-bg-sub);text-align:center;margin-top:12px}
+/* 화면 목록 전용: 탭 없음/탭 있음 비교용 발끝 선 */
+.guide{position:absolute;left:0;right:0;height:0;border-top:2px dashed #FF8A1F;z-index:9;pointer-events:none}
+.guide span{position:absolute;left:8px;top:6px;font:700 13px/1.4 var(--f-body);background:#141414;color:#FFFFFF;padding:1px 6px;border-radius:4px}
+
 /* 화면 목록(정지 화면) */
 .doc{width:min(1100px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
 .doc h2{font:700 19px/1.4 var(--f-body);color:#FFFFFF;margin:24px 0 6px}
@@ -293,6 +317,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .facecard b{display:block;font-size:15px}
 
 @media (max-width:430px){
+ .seg2{flex-wrap:wrap}
  body{display:block;padding:0}
  #mainPhone{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
  #mainPhone{--sb:env(safe-area-inset-top,0px)}
@@ -317,7 +342,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <div class="cgrp"><span id="lb-w">들어오는 사람</span><div class="seg2" role="group" aria-labelledby="lb-w"><button type="button" data-c="who" data-v="new" aria-pressed="true">처음 온 사람</button><button type="button" data-c="who" data-v="member" aria-pressed="false">로그인한 사람</button></div></div>
  <div class="cgrp"><span id="lb-a">번호</span><div class="seg2" role="group" aria-labelledby="lb-a"><button type="button" data-c="acct" data-v="new" aria-pressed="true">새 번호</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">쓰던 번호(닉네임 있음)</button></div></div>
  <div class="cgrp"><span id="lb-h">걸기</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hangFail" data-v="no" aria-pressed="true">바로 걸림</button><button type="button" data-c="hangFail" data-v="once" aria-pressed="false">한 번 실패</button></div></div>
- <div class="cgrp"><span id="lb-s">문자 요청</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="429" aria-pressed="false">너무 많음(429)</button></div></div>
+ <div class="cgrp"><span id="lb-s">문자 요청(429)</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="gap" aria-pressed="false">60초 안</button><button type="button" data-c="sms" data-v="hour" aria-pressed="false">1시간 5번</button><button type="button" data-c="sms" data-v="day" aria-pressed="false">하루 10번</button><button type="button" data-c="sms" data-v="lock" aria-pressed="false">잠금</button></div></div>
+ <div class="cgrp"><span id="lb-p">자리표시자</span><div class="seg2" role="group" aria-labelledby="lb-p"><button type="button" data-c="ph" data-v="none" aria-pressed="true">없음(도움말만)</button><button type="button" data-c="ph" data-v="mask" aria-pressed="false">흐린 마스크</button></div></div>
  <div class="cgrp"><span id="lb-l">불러오기</span><div class="seg2" role="group" aria-labelledby="lb-l"><button type="button" data-c="load" data-v="fast" aria-pressed="true">빠름</button><button type="button" data-c="load" data-v="slow" aria-pressed="false">1초 넘음</button><button type="button" data-c="load" data-v="cut" aria-pressed="false">연결 끊김</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
  <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
@@ -335,6 +361,12 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <p>피부색 5 × 머리 모양 4 × 머리색 8 × 모자·장신구 6(색 8) × 옷 색 8 × 목도리 색 8. 처음엔 무작위로 받고 닉네임 짓기 화면의 "다른 얼굴"로 다시 뽑는다. 그림은 final 1-2 큰 사람 아이콘(16×20칸)을 18×20칸 정수 배율 픽셀로 옮겼다.</p>
 </section>
 <div class="faces" id="faces"></div>
+
+<section class="doc" aria-label="가린 사람 견본">
+ <h2>가린 사람 견본 (공개 전, 로그인 전·아직 걸지 않은 사람에게, 12-05 A안 뒷모습)</h2>
+ <p>트리를 바라보고 선 뒷모습. 얼굴·닉네임 없음. 모자·머리·목도리·옷 색은 자리마다 무작위이고 그 사람의 사람 아이콘과 상관없다. 마당 그림(7×11칸)을 크게 보인 것.</p>
+</section>
+<div class="faces" id="anons"></div>
 
 <section class="doc" aria-label="화면 목록">
  <h2>화면 목록 (위 프로토타입을 단계마다 멈춘 화면)</h2>
@@ -402,7 +434,10 @@ var SPR={
  kakao:["..KKKKKK..",".KKKKKKKK.","KKKKKKKKKK","KKKKKKKKKK",".KKKKKKKK.","..KKKKKK..","..KK......",".K........"],
  hourglass:["KKKKKKKKK","KwwwwwwwK",".KYYYYYK.","..KYYYK..","...KYK...","....K....","...KwK...","..KwYwK..",".KwYYYwK.","KYYYYYYYK","KKKKKKKKK"],
  openmail:["....KKKKKKKK....","....KwwwwwwK....","....KwRRRRwK....","KKKKKwwwwwwKKKKK","KwwKKwYYYwwKKwwK","KwwwKwwwwwwKwwwK","KwwwwKKKKKKwwwwK","KwwwwwKRRKwwwwwK","KwwwwKwRRwKwwwwK","KwwwKwwwwwwKwwwK","KwwKwwwwwwwwKwwK","KKKKKKKKKKKKKKKK"],
- warn:["...R...","..RRR..","..RWR..",".RRWRR.",".RRRRR.","RRRWRRR","RRRRRRR"]
+ warn:["...R...","..RRR..","..RWR..",".RRWRR.",".RRRRR.","RRRWRRR","RRRRRRR"],
+ /* 새로(12-05): 끊어진 실 전화기(연결이 끊김), 작은 모래시계(긴 제한 = 기다림) */
+ cupphone:["KKKK..............KKKK","KYYK..............KYYK","KYYKK............KKYYK","KYYK.KK........KK.KYYK","KYYK...KK.Y..KK...KYYK","KYYK......Y.Y.....KYYK","KYYK.....Y........KYYK",".KK................KK."],
+ sand:["KKKKKKK",".KYYYK.","..KYK..","...K...","..KwK..",".KwYwK.","KKKKKKK"]
 };
 function spr(name,px){var m=SPR[name];return artStr(m,px,UIP).replace('<svg ','<svg width="'+(m[0].length*px)+'" height="'+(m.length*px)+'" ');}
 
@@ -478,7 +513,28 @@ function addBands(box,g,ref){var S=g.S,T=g.T,CROP=g.CROP;
   sk.width=130;sk.height=E;sk.setAttribute("aria-hidden","true");sc.fillStyle="#0C1230";sc.fillRect(0,0,130,E);
   for(var q=0,nq=Math.round(130*E*.008);q<nq;q++){var qx=Math.floor(sr()*130),qy=Math.floor(sr()*E);sc.fillStyle=sr()>.7?"#FFF6D8":"#B9C0F0";sc.fillRect(qx,qy,1,1);}
   sk.style.left=CROP+"px";sk.style.top=(T-E*S)+"px";sk.style.width=130*S+"px";sk.style.height=E*S+"px";box.insertBefore(sk,ref);}
- var sf=document.createElement("div");sf.setAttribute("aria-hidden","true");sf.style.cssText="position:absolute;left:0;right:0;bottom:0;top:"+(T+96*S)+"px;background:#ECEEFB";box.insertBefore(sf,ref.nextSibling);}
+ var sf=document.createElement("div");sf.setAttribute("aria-hidden","true");sf.style.cssText="position:absolute;left:0;right:0;bottom:0;top:"+(T+96*S)+"px;background:#ECEEFB";box.insertBefore(sf,ref.nextSibling);
+ addFore(box,g,sf);}
+/* 앞쪽 눈 바닥(12-05): 장면 아래 남는 자리를 같은 배율 픽셀로 채운다. 화면 아래에서 트리로 이어지는 눈길과 발자국,
+   눈 둔덕, 작은 눈 덮인 나무. 아래 탭이 생기면 이 바닥의 아래쪽이 탭에 덮인다(트리·사람 자리는 그대로) */
+function addFore(box,g,after){var S=g.S,top=g.T+96*S,E=Math.ceil(Math.max(0,g.H-top)/S)+1;if(E<2)return;
+ var cv=document.createElement("canvas");cv.width=130;cv.height=E;cv.setAttribute("aria-hidden","true");var c=cv.getContext("2d");
+ function R(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}function Px(x,y,col){R(x,y,1,1,col);}
+ function ell(cx,cy,rx,ry,col){for(var dy=-ry;dy<=ry;dy++){var w=Math.round(rx*Math.sqrt(Math.max(0,1-(dy*dy)/(ry*ry+.01))));R(cx-w,cy+dy,2*w+1,1,col);}}
+ R(0,0,130,E,"#ECEEFB");
+ /* 눈 둔덕(그늘 → 밝은 윗면) */
+ [[14,E-5,14,4],[118,E-8,12,3],[40,E+1,10,3]].forEach(function(m){ell(m[0],m[1]+1,m[2],m[3],"#D6D8F3");ell(m[0],m[1],m[2]-1,m[3]-1,"#F7F8FE");});
+ /* 눈길: 위(트리 앞 마당, 폭 ±7)에서 아래(가까운 쪽)로 넓어진다 */
+ for(var y=0;y<E;y++){var hw=Math.round(7+y*.4),l=65-hw,r=65+hw;R(l,y,r-l+1,1,"#E1E3F7");
+  if((y%2)===0){Px(l,y,"#CDD0EF");Px(r,y,"#CDD0EF");}else{Px(l-1,y,"#DADCF4");Px(r+1,y,"#DADCF4");}}
+ /* 발자국: 트리 쪽으로 걸어간 한 사람 */
+ for(var y=1,i=0;y<E-1;y+=3,i++){var fx=65+(i%2?2:-3),w=y>E/2?2:1;R(fx,y,w,2,"#BFC2E6");}
+ /* 눈 덮인 작은 나무 둘 */
+ [[22,E-14],[104,E-16]].forEach(function(t){var x=t[0],y0=t[1];R(x-1,y0+8,2,3,"#4A2C1A");
+  for(var k=0;k<8;k++){var w=Math.floor(k/2)+1;R(x-w,y0+k,2*w,1,k%3===0?"#F4F6FF":(k%2?"#1C5A35":"#2E7D4A"));}});
+ /* 반짝이는 눈 */
+ for(var y=0;y<E;y++)for(var x=0;x<130;x++){if(Math.abs(x-65)<9+y*.4)continue;if((x*7+y*13)%41===0)Px(x,y,"#FFFFFF");}
+ cv.style.left=g.CROP+"px";cv.style.top=top+"px";cv.style.width=130*S+"px";cv.style.height=E*S+"px";box.insertBefore(cv,after.nextSibling);}
 function addSnow(box){var sn=document.createElement("div");sn.className="snowfx";sn.setAttribute("aria-hidden","true");box.appendChild(sn);}
 function addCap(box,txt){var cap=document.createElement("span");cap.className="ycap";cap.textContent=txt;cap.setAttribute("aria-hidden","true");box.appendChild(cap);}
 function treeButton(box,g,avoid,onTree,hid){var L=g.X(40)-4,R=g.X(90)+4,T0=g.Y(12),B=g.Y(80),mid=g.X(65);
@@ -583,7 +639,13 @@ function waitCrowd(set){var out=[];set.forEach(function(n,i){var s=SLOTS[i];if(s
 function fitRows(list,VU){var rows={};
  SLOTS.forEach(function(s){var cc=s[0]+3.5,r=rows[s[1]]||(rows[s[1]]={a:1e9,b:-1e9});r.a=Math.min(r.a,cc);r.b=Math.max(r.b,cc);});
  return list.map(function(p){var r=rows[p.y],w=7,m=(r.a+r.b)/2,k=r.b>r.a?Math.min(1,(VU-w-2.4)/(r.b-r.a)):1;return {x:65+(p.x+w/2-m)*k-w/2,y:p.y,n:p.n};});}
-var SIL={W:"#3A3470",H:"#2B2550",h:"#2B2550",j:"#2B2550",S:"#2B2550",E:"#1B1530",C:"#2B2550",F:"#241F48",O:"#241F48"};
+/* 가린 사람(12-05, 대표 A안 뒷모습): 트리를 바라보고 선 뒷모습. 얼굴·닉네임 없음.
+   모자·머리·목도리·옷 색은 자리마다 무작위이고 그 사람의 사람 아이콘과 상관없다(같은 사람도 들어올 때마다 다르게 보인다) */
+var FIG_BACK=["...W...","..HHH..",".HHHHH.",".hjhjh.",".AAAAA.",".AAAAA.",".AAAAA.","FFFFFF.",".OFOOO.",".OOOOO.",".E...E."];
+function anonPal(rnd){function k(a){return a[Math.floor(rnd()*a.length)];}
+ var hat=k(CLOTH)[0],band=rnd()<.5?"#FFFDF6":k(CLOTH)[0];
+ return {W:"#FFFDF6",H:hat,j:hat,h:band,A:k(HAIRC)[0],F:k(CLOTH)[0],O:k(CLOTH)[0],E:"#2A2F3A"};}
+function seeded(s){return function(){s=(s*16807)%2147483647;return s/2147483647;};}
 function figDraw(c,map,x,y,p,ol){var h=map.length,w=map[0].length;function P(xx,yy,col){c.fillStyle=col;c.fillRect(x+xx,y+yy,1,1);}
  c.globalAlpha=.7;c.fillStyle="#B4AEDF";c.fillRect(x,y+h,w,1);c.globalAlpha=1;
  for(var yy=-1;yy<=h;yy++)for(var xx=-1;xx<=w;xx++){var cc=map[yy]&&map[yy][xx];if(cc&&cc!==".")continue;
@@ -593,7 +655,6 @@ function figDraw(c,map,x,y,p,ol){var h=map.length,w=map[0].length;function P(xx,
 /* 한국어 조사, 시각 */
 function jong(s){var c=s.charCodeAt(s.length-1);if(c<0xAC00||c>0xD7A3)return -1;return (c-0xAC00)%28;}
 function ro(s){var j=jong(s);return (j>0&&j!==8)?"으로":"로";}
-function kTime(ms){var d=new Date(Math.ceil(ms/60000)*60000),h=d.getHours(),m=d.getMinutes();return (h<12?"오전 ":"오후 ")+(h%12||12)+"시"+(m?" "+m+"분":"");}
 var REDUCED=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
 function nkey(s){return s.replace(/\s+/g,"").toLowerCase();}
 var TAKEN=OTHERS.concat(["털실","가랑비","별사탕","유자차"]).map(nkey);
@@ -607,7 +668,7 @@ function App(phone,cfg){
  var U="f"+(++APPN)+"-";
  var host=phone.querySelector(".screens"),base=host.querySelector(".base"),toastEl=phone.querySelector(".ptoast");
  var BOARD=!!cfg.board,RM=BOARD||REDUCED;
- var S={acct:cfg.acct||"new",failNext:cfg.hangFail==="once",sms429:cfg.sms==="429",load:cfg.load||"fast",
+ var S={acct:cfg.acct||"new",failNext:cfg.hangFail==="once",sms:cfg.sms||"ok",load:cfg.load||"fast",
   loggedIn:false,nick:null,look:null,hung:false,mine:{},drafts:{},seenInvite:false,seenIntro:false,pending:null,
   baseKind:null,mode:"link",sentAt:0,digits:"",face:null,timers:[]};
  if(cfg.who==="member"){S.loggedIn=true;S.nick=OLD_NICK;S.look=OLD_LOOK;}
@@ -647,21 +708,25 @@ function App(phone,cfg){
  /* 불러오는 중 (flows 1-A): 장면 자리에 밤하늘 바탕만, 글자 없음. 1초 넘으면 한 줄(a4-participant #1의 모래시계 + 문구) */
  function renderLoading(withText){setBase("loading",'<div class="loadscr"><div class="center" role="status" aria-live="polite" style="gap:16px">'
   +(withText?spr("hourglass",7)+'<p>트리를 꺼내고 있어요</p>':'<span class="sr">불러오는 중</span>')+'</div></div>');}
- /* 링크를 열 수 없음 (a4-participant #1, 404 하나로 구분 없이) */
+ /* 링크 화면은 둘(12-05). ① 링크가 잘못됨·없는 시즌(404 하나로 구분 없이): 다시 불러와도 같으니 "코드로 들어가기"와 새 링크 받기 한 줄 */
  function renderBad(){setBase("bad",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
-  +'<div class="body center" style="justify-content:center;gap:16px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>트리를 찾지 못했어요</p><p class="lead">링크가 잘렸거나 바뀌었을 수 있어요.<br>초대한 사람에게 링크를 다시 받아 주세요.</p></div>'
-  +'<div class="cta"><button class="btn line" type="button" data-act="retry">다시 시도하기</button></div>');}
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>트리를 찾지 못했어요</p><p class="lead">링크가 잘렸거나 바뀌었을 수 있어요.</p></div>'
+  +'<div class="cta"><button class="btn primary" type="button" data-act="to-entry">코드로 들어가기</button><p class="hint">링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.</p></div>');}
+ /* ② 연결이 끊김: 링크는 맞을 수 있으니 "다시 시도하기"(다시 불러오기) 하나. 그림은 끊어진 실 전화기 */
+ function renderCut(){setBase("cut",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">연결이 잠깐 끊겼어요</p><p class="lead">와이파이나 데이터가 켜져 있는지 보고<br>다시 시도해 주세요.</p></div>'
+  +'<div class="cta"><button class="btn primary" type="button" data-act="retry">다시 시도하기</button></div>');}
  /* 웹 첫 주소, 로그인하지 않은 사람 (12-05 Q0-5): "코드로 들어가기" 칸 + "새 시즌 만들기"만 */
  function renderEntry(){setBase("entry",'<div class="hd ehd"><span class="kick brand"></span><h1 class="htitle s">코드로 들어가기</h1></div>'
   +'<div class="body"><p class="lead">초대받은 시즌의 코드를 적어 주세요.</p><label class="flab" for="'+U+'code">초대 코드</label>'
-  +'<input class="field" id="'+U+'code" data-in="code" type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" maxlength="9" placeholder="XXXX-XXXX" aria-describedby="'+U+'cerr">'
+  +fieldHTML(U+'code','code','type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"',"XXXX-XXXX","링크에 있는 8글자예요. 대소문자는 상관없어요.",U+'cerr')
   +'<div class="errslot" id="'+U+'cerr"></div></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="code-go">들어가기</button><button class="btn line" type="button" data-act="create">새 시즌 만들기</button></div>');}
  function start(mode){S.mode=mode;closeAll(true);hideToast();S.timers.forEach(clearTimeout);S.timers=[];
   if(mode==="entry"){renderEntry();return;}
   renderLoading(false);if(BOARD)return;
   later(function(){if(S.baseKind==="loading")renderLoading(true);},1000);
-  if(S.load==="cut"){later(function(){toast("연결이 잠깐 끊겼어요.",{act:"retry",label:"다시 시도",hold:true});},1300);return;}
+  if(S.load==="cut"){later(function(){renderCut();},1300);return;}
   later(function(){if(mode==="badlink")renderBad();else{renderYard();enterYard();}},S.load==="slow"?2300:600);}
 
  /* ----- 2. 마당 공개 전 (proto-yard 그대로 + 로그인 전 규칙) ----- */
@@ -670,32 +735,39 @@ function App(phone,cfg){
  function renderYard(){var tabs=S.loggedIn,sil=!S.hung,hid=U+"yhint";
   var h='<div class="ymain full"><div class="yhead'+(tabs?'':' nob')+'">'+(tabs?'<button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button>':'')+'<h1 class="htitle sm">'+TITLE+'</h1></div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
-   +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
-  if(tabs)h+='<nav class="tabs" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
+   +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 걸고 나면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
+  if(tabs)h+='<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
    return '<button type="button" data-act="tab" data-v="'+t[1]+'"'+(on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';
   setBase("yard",h);
-  var box=base.querySelector(".yard");YARD=drawWait(box,crowdSet(),sil,openAskSheet,tabs?TABH:0,hid);}
- /* 공개 전 눈길 (proto Y0.draw). sil = 닉네임 없는 실루엣(12-05 Q0-7: 로그인 전·아직 안 건 사람에게). 실루엣은 누르지 않는다 */
+  var box=base.querySelector(".yard");YARD=drawWait(box,crowdSet(),sil,openAskSheet,0,hid);
+  if(cfg.guide&&YARD){var gd=document.createElement("div");gd.className="guide";gd.setAttribute("aria-hidden","true");gd.style.top=YARD.g.Y(94)+"px";gd.innerHTML="<span>발끝 "+YARD.g.Y(94)+"px</span>";box.appendChild(gd);}}
+ /* 가린 사람의 색: 앱마다 한 번 뽑는다(화면 목록은 고정 씨앗) */
+ var ANON=(function(){var r=seeded(BOARD?7:(Date.now()%2147483646)+1),a=[];for(var i=0;i<SLOTS.length;i++)a.push(anonPal(r));return a;})();
+ /* 공개 전 눈길 (proto Y0.draw). sil = 가린 사람(12-05 Q0-7: 로그인 전·아직 안 건 사람에게 닉네임 없음, 12-05 A안 뒷모습).
+    가린 사람도 누를 수 있고, 누르면 "걸고 나면 누구인지 보여요" 말풍선(12-05) */
  function drawWait(box,set,sil,onTree,extra,hid){
-  box.innerHTML="";var g=sceneGeom(box.clientWidth||390,(box.clientHeight||716)+extra),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
+  box.innerHTML="";var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra),Sx=g.S,BW=g.BW;box.style.setProperty("--k",String(Sx/4));
   var list=fitRows(waitCrowd(set),g.VU);
   var cv=mkCanvas(box,g);paint(cv,0,false,0,0,null,g.MOON);
-  var ctx=cv.getContext("2d");list.forEach(function(p){figDraw(ctx,FIG,Math.round(p.x),p.y,sil?SIL:figPal(p.n),sil?"#15122E":"#1B1530");});
+  var ctx=cv.getContext("2d");list.forEach(function(p){var si=set.indexOf(p.n);figDraw(ctx,sil?FIG_BACK:FIG,Math.round(p.x),p.y,sil?ANON[si]:figPal(p.n),"#1B1530");});
   addBands(box,g,cv);addSnow(box);addCap(box,"12월 25일 공개 예정");
   box.setAttribute("role","group");box.setAttribute("aria-label","불이 꺼진 트리 앞 눈길에 "+set.length+"명이 모여 기다려요. 답은 12월 25일에 함께 공개돼요");
   var sel=null,ov=[],pos={},sparks=[],tm,BWd=48,BH=11*Sx+12;
   var fronts=list.map(function(p){var cx=g.X(p.x+3.5),cy=g.Y(p.y+5.5),l=Math.round(cx-BWd/2),t=Math.round(cy-BH/2);return {p:p,l:l,t:t,r:l+BWd,b:t+BH,cx:cx};});
   treeSparks(box,g);
-  treeButton(box,g,sil?[]:fronts.map(function(f){return {l:f.l,r:f.r,t:f.t-(f.p.n===S.nick?16:0),b:f.b};}),function(){if(sel){clear();return;}onTree();},hid);
+  treeButton(box,g,fronts.map(function(f){return {l:f.l,r:f.r,t:f.t-(f.p.n===S.nick?16:0),b:f.b};}),function(){if(sel){clear();return;}onTree();},hid);
   fronts.forEach(function(f){pos[f.p.n]=f;});
+  if(sil)fronts.slice().sort(function(a,b){return a.l-b.l||a.t-b.t;}).forEach(function(f){var b=document.createElement("button");b.type="button";b.className="pp";
+   b.style.left=f.l+"px";b.style.top=f.t+"px";b.style.width=BWd+"px";b.style.height=BH+"px";b.setAttribute("aria-label","기다리는 사람");b.setAttribute("aria-describedby",hid);
+   b.addEventListener("click",function(e){e.stopPropagation();if(sel===f.p.n)clear();else show(f.p.n,true,true);});box.appendChild(b);});
   if(!sil)fronts.slice().sort(function(a,b){return byKo(a.p.n,b.p.n);}).forEach(function(f){var p=f.p,me=p.n===S.nick,b=document.createElement("button");b.type="button";b.className="pp";
    b.style.left=f.l+"px";b.style.top=f.t+"px";b.style.width=BWd+"px";b.style.height=BH+"px";b.setAttribute("aria-label",p.n+(me?"(나)":""));b.setAttribute("aria-describedby",hid);
    if(me){var m=document.createElement("span");m.className="me";m.textContent="나";m.setAttribute("aria-hidden","true");b.appendChild(m);}
    b.addEventListener("click",function(e){e.stopPropagation();if(sel===p.n)clear();else show(p.n);});box.appendChild(b);});
   function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
-  function show(nm,live){clear();var t=pos[nm];if(!t)return;sel=nm;
+  function show(nm,live,anon){clear();var t=pos[nm];if(!t)return;sel=nm;
    var tag=document.createElement("div");tag.className="ntag";if(live)tag.setAttribute("role","status");else tag.setAttribute("aria-hidden","true");
-   tag.innerHTML=esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
+   tag.innerHTML=anon?"걸고 나면 누구인지 보여요<small>자리 문구 · 문구 미정</small>":esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
    var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
    tag.style.left=tl+"px";tag.style.top=Math.max(TOPH,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tx",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
   box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
@@ -703,7 +775,7 @@ function App(phone,cfg){
    var gl=document.createElement("span");gl.className="wglow"+(BOARD?" hold":"");gl.setAttribute("aria-hidden","true");gl.style.left=(t.l+2)+"px";gl.style.top=(t.t+2)+"px";gl.style.width=(tw-4)+"px";gl.style.height=(th-4)+"px";box.appendChild(gl);sparks.push(gl);
    [[-6,8],[tw+4,0],[tw,th-12]].forEach(function(d,i){var s=document.createElement("span");s.className="spk"+(i%2?" b":"");s.setAttribute("aria-hidden","true");s.style.left=(t.l+d[0])+"px";s.style.top=(t.t+d[1])+"px";box.appendChild(s);sparks.push(s);});
    box.classList.add("tw");if(BOARD)return;clearTimeout(tm);tm=setTimeout(function(){box.classList.remove("tw");sparks.forEach(function(x){x.remove();});sparks=[];},1600);}
-  return {clear:clear,flash:flash,spot:function(nm){show(nm,true);flash(nm);}};}
+  return {g:g,clear:clear,flash:flash,spot:function(nm){show(nm,true);flash(nm);},anonTap:function(i){var n=set[i];if(n)show(n,true,true);}};}
  /* 들어올 때 (12-04 Q1-2 + 선택지 4-A + flows Q0-8 추천): 처음 들어온 함께하지 않은 사람에게는 초대 말풍선 하나. 그 뒤로는 첫 진입 안내 규칙 */
  function enterYard(){if(S.baseKind!=="yard")return;
   if(!S.hung&&!S.seenInvite){S.seenInvite=true;showBubble("invite");return;}
@@ -784,48 +856,88 @@ function App(phone,cfg){
    +'<button class="btn primary" type="button" data-act="login-phone">'+spr("phonepx",2)+'휴대폰 번호로 로그인</button>'
    +'<button class="btn line" type="button" data-act="login-kakao">'+spr("kakao",2)+'카카오로 로그인</button>',"로그인","fit lgs");}
  function loginTop(){return '<div class="top"><button class="ibtn" type="button" data-act="close" aria-label="뒤로">'+ico("back",24)+'</button><span class="ttl">로그인</span></div>';}
+ /* 자리표시자(대표가 고를 것, 기본 none): none = 비움 + 칸 아래 도움말. mask = 흐린 마스크가 치는 만큼 지워진다(aria-hidden, 스크린리더는 라벨·도움말을 읽는다) */
+ var PHM=cfg.ph==="mask",PHT=null;
+ function fieldHTML(id,key,attrs,mask,help,desc){
+  return '<div class="fwrap">'+(PHM?'<span class="fmask" aria-hidden="true" data-mask="'+mask+'"><i></i>'+mask+'</span>':'')
+   +'<input class="field" id="'+id+'" data-in="'+key+'" '+attrs+' aria-describedby="'+desc+' '+id+'-h"></div>'
+   +'<p class="fhelp" id="'+id+'-h">'+help+'</p>';}
+ function syncMask(f){var m=f.parentNode&&f.parentNode.querySelector(".fmask");if(!m)return;var t=m.dataset.mask,v=f.value;
+  m.innerHTML='<i>'+esc(v)+'</i>'+esc(v.length<t.length?t.slice(v.length):"");}
+ /* 저절로 넣는 "-" 때문에 커서가 끝으로 튀지 않게: 커서 앞의 의미 있는 글자 수를 세어 같은 자리에 둔다 */
+ /* 저절로 넣은 "-" 바로 뒤에서 지우기를 누르면 "-" 대신 그 앞 글자를 지운다(지워도 그대로인 칸이 되지 않게) */
+ function reformat(f,fmt,isSig){var raw=f.value,pos=f.selectionStart,atEnd=pos==null||pos>=raw.length,n=0,i;
+  if(LAST_IT==="deleteContentBackward"&&pos!=null&&f.dataset.prev&&fmt(raw)===f.dataset.prev){var j=pos-1;while(j>=0&&!isSig.test(raw[j]))j--;if(j>=0){raw=raw.slice(0,j)+raw.slice(j+1);pos=j;atEnd=false;}}
+  for(i=0;i<(pos||0);i++)if(isSig.test(raw[i]))n++;
+  var v=fmt(raw);if(v!==raw)f.value=v;
+  if(!atEnd&&document.activeElement===f){var p=0,c=0;while(p<v.length&&c<n){if(isSig.test(v[p]))c++;p++;}try{f.setSelectionRange(p,p);}catch(e){}}
+  f.dataset.prev=v;syncMask(f);}
+ function now(){return BOARD?(cfg.el||18)*1000:Date.now();}
+ function mmss(s){return Math.floor(s/60)+":"+("0"+s%60).slice(-2);}
+ /* 긴 제한(Retry-After > 60초, 또는 확인 요청의 429). 시각은 보이지 않는다(12-05). 문구는 자리 문구 */
+ var LIMIT={hour:"<b>1시간 안에 인증번호를 여러 번 받았어요.</b> 1시간쯤 뒤에 다시 해 주세요.",day:"<b>오늘은 인증번호를 더 받을 수 없어요.</b> 내일 다시 해 주세요.",lock:"<b>인증번호가 여러 번 맞지 않았어요.</b> 이 번호로는 1시간쯤 뒤에 다시 해 주세요."};
+ function setWait(scr,html,field){var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML='<div class="errtag wait" role="status">'+spr("sand",2)+'<span>'+html+'</span></div>';if(field)field.removeAttribute("aria-invalid");}
  function openPhone(){pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">휴대폰 번호를 알려 주세요</p>'
    +'<p class="lead" style="margin-top:4px">인증번호 6자리를 문자로 보내요. 비밀번호는 만들지 않아요.</p>'
-   +'<label class="flab" for="'+U+'ph">휴대폰 번호</label><input class="field" id="'+U+'ph" data-in="phone" data-autofocus type="tel" inputmode="numeric" autocomplete="tel-national" enterkeyhint="go" maxlength="13" placeholder="010-0000-0000" aria-describedby="'+U+'pherr '+U+'phm">'
+   +'<label class="flab" for="'+U+'ph">휴대폰 번호</label>'
+   +fieldHTML(U+'ph','phone','data-autofocus type="tel" inputmode="numeric" autocomplete="tel" enterkeyhint="go"',"010-0000-0000","숫자만 누르면 돼요. 하이픈(-)은 저절로 들어가요.",U+'pherr '+U+'phm')
    +'<div class="errslot" id="'+U+'pherr"></div><p class="meta" id="'+U+'phm" style="margin-top:12px">번호는 암호화해 저장해요. 다른 사람에게는 닉네임만 보여요.</p></div>'
    +'<div class="cta"><button class="btn primary" type="button" data-act="send-otp">인증번호 받기</button></div>',{from:"r"});}
  function setErr(scr,slotSel,html,field){var sl=scr.querySelector(slotSel);if(sl)sl.innerHTML=html?'<div class="errtag" role="alert">'+spr("warn",2)+'<span>'+html+'</span></div>':"";
   if(field){if(html)field.setAttribute("aria-invalid","true");else field.removeAttribute("aria-invalid");}}
- function fmtPhone(v){var d=v.replace(/\D/g,"").slice(0,11);if(d.length<4)return d;if(d.length<8)return d.slice(0,3)+"-"+d.slice(3);return d.slice(0,3)+"-"+d.slice(3,d.length-4)+"-"+d.slice(-4);}
- function tooMany(at){return "잠시 뒤 다시 해 주세요. "+kTime(at)+"부터 다시 받을 수 있어요.";}
- function sendOtp(){var L=topLayer(),scr=L.els[0],f=scr.querySelector('[data-in="phone"]'),d=f.value.replace(/\D/g,"");
+ /* 숫자만 남긴다. 붙여넣은 "-", 공백, 괄호, "+82 10…"(자동 채우기·연락처 복사)도 받는다 */
+ function phoneDigits(v){var d=v.replace(/\D/g,"");if(/\+\s*82/.test(v)||(/^82/.test(d)&&d.length>=11)){d="0"+d.slice(2);if(/^00/.test(d))d=d.slice(1);}return d.slice(0,11);}
+ function fmtPhone(v){var d=phoneDigits(v);if(d.length<4)return d;if(d.length<8)return d.slice(0,3)+"-"+d.slice(3);
+  if(d.length===10&&!/^010/.test(d))return d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6);return d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7);}
+ /* 번호 화면의 "인증번호 받기": 짧은 429(같은 번호 60초 안)는 버튼을 끄고 남은 초를 센다. 번호를 고치면 바로 켜진다 */
+ function tickPhone(){clearTimeout(PHT);var L=topLayer();if(!L)return;var scr=L.els[0],btn=scr.querySelector('[data-act="send-otp"]'),f=scr.querySelector('[data-in="phone"]');if(!btn||!f)return;
+  var d=phoneDigits(f.value),left=S.gap&&S.gap.d===d?Math.ceil((S.gap.until-now())/1000):0;
+  if(left>0){btn.disabled=true;btn.innerHTML='인증번호 받기 <span class="cd">'+mmss(left)+'</span>';if(!BOARD)PHT=setTimeout(tickPhone,1000);}
+  else{btn.innerHTML='인증번호 받기';btn.disabled=S.blocked===d;if(S.gap&&S.gap.d===d){S.gap=null;var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML="";}}}
+ function phoneInput(f){reformat(f,fmtPhone,/\d/);var scr=f.closest(".scr"),d=phoneDigits(f.value);
+  if(S.blocked===d)setWait(scr,LIMIT[S.sms],f);else if(S.gap&&S.gap.d===d){}else setErr(scr,".errslot","",f);tickPhone();}
+ function sendOtp(){var L=topLayer(),scr=L.els[0],f=scr.querySelector('[data-in="phone"]'),d=phoneDigits(f.value),btn=scr.querySelector('[data-act="send-otp"]');
+  if(btn.disabled)return;
   if(!/^01[016789]\d{7,8}$/.test(d)){setErr(scr,".errslot","휴대폰 번호를 다시 확인해 주세요.",f);return;}
-  if(S.sms429){setErr(scr,".errslot",tooMany(Date.now()+3600000),f);return;}
-  setErr(scr,".errslot","",f);S.digits=d;S.sentAt=Date.now();openOtp();}
+  if(S.sms==="gap"){setErr(scr,".errslot","",f);S.gap={d:d,until:now()+42000};scr.querySelector(".errslot").innerHTML='<p class="fhelp" role="status">같은 번호로는 1분에 한 번 받을 수 있어요.</p>';tickPhone();return;}
+  if(S.sms==="hour"||S.sms==="day"){S.blocked=d;setWait(scr,LIMIT[S.sms],f);tickPhone();return;}
+  setErr(scr,".errslot","",f);S.digits=d;S.sentAt=BOARD?0:now();S.resendAt=S.sentAt+60000;openOtp();}
  function openOtp(){var d=S.digits||"01012345678",mask=d.slice(0,3)+"-****-"+d.slice(-4);
   pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">문자로 온 6자리를 적어 주세요</p>'
    +'<div class="linkrow" style="margin-top:0"><span class="lead">'+mask+'로 보냈어요</span><button class="tlink" type="button" data-act="close">번호 고치기</button></div>'
-   +'<div class="otpw"><input class="otpin" data-in="otp" data-autofocus type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" enterkeyhint="done" aria-label="인증번호 6자리" aria-describedby="'+U+'oerr">'
+   +'<div class="otpw"><input class="otpin" data-in="otp" data-autofocus type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" enterkeyhint="done" aria-label="인증번호 6자리" aria-describedby="'+U+'oerr '+U+'otm">'
    +'<div class="otp" aria-hidden="true">'+[0,1,2,3,4,5].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'</div></div>'
    +'<div class="errslot" id="'+U+'oerr"></div>'
-   +'<div class="linkrow"><span class="meta">남은 시간 <span class="timer">'+(BOARD?'2:41':'3:00')+'</span></span><button class="tlink" type="button" data-act="resend"'+(BOARD&&cfg.late?'':' hidden')+'>인증번호 다시 받기</button></div></div>'
+   +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>'
    +'<div class="cta"><button class="btn primary" type="button" data-act="otp-ok">확인</button></div>',{from:"r",data:{otp:true}});
-  startTimer();showResendLater();}
- /* "다시 받기"는 보낸 지 60초 뒤부터(flows 4, 계약 auth). 그 전에는 숨긴다(흐린 버튼·초 세기 없음) */
- function showResendLater(){if(BOARD)return;var L=topLayer(),b=L.els[0].querySelector('[data-act="resend"]');b.hidden=true;later(function(){b.hidden=false;},60000);}
- function startTimer(){stopTimer();if(BOARD)return;var end=Date.now()+180000;
-  OTP_T=setInterval(function(){var L=topLayer();if(!L||!L.data||!L.data.otp)return;var left=Math.max(0,Math.round((end-Date.now())/1000)),el=L.els[0].querySelector(".timer");
-   if(el)el.textContent=Math.floor(left/60)+":"+("0"+left%60).slice(-2);
-   if(left===0){stopTimer();setErr(L.els[0],".errslot","시간이 지났어요. 인증번호를 다시 받아 주세요.");}},1000);}
- function stopTimer(){if(OTP_T){clearInterval(OTP_T);OTP_T=null;}}
+  S.otpState=null;tickOtp();}
+ /* 유효 시간 3:00 → 0:00, "다시 받기"는 꺼진 채 남은 초를 세다가 켜진다. 0:00이면 오류 + 다시 받기 켜짐(12-05) */
+ function tickOtp(){clearTimeout(OTP_T);OTP_T=null;var L=topLayer();if(!L||!L.data||!L.data.otp)return;var scr=L.els[0],t=now(),
+   left=Math.max(0,Math.ceil((S.sentAt+180000-t)/1000)),rl=Math.max(0,Math.ceil((S.resendAt-t)/1000)),
+   el=scr.querySelector(".timer"),rb=scr.querySelector('[data-act="resend"]');
+  if(el)el.textContent=mmss(left);
+  if(S.otpState==="limit"||S.otpState==="lock"){rb.disabled=true;rb.innerHTML="인증번호 다시 받기";return;}
+  if(rl>0){rb.disabled=true;rb.innerHTML='다시 받기 <span class="cd">'+mmss(rl)+'</span>';}
+  else{rb.disabled=false;rb.innerHTML="인증번호 다시 받기";}
+  if(left===0){if(S.otpState!=="expired"){S.otpState="expired";setErr(scr,".errslot","시간이 지났어요. 인증번호를 다시 받아 주세요.",scr.querySelector('[data-in="otp"]'));}return;}
+  if(!BOARD)OTP_T=setTimeout(tickOtp,1000);}
+ function stopTimer(){if(OTP_T){clearTimeout(OTP_T);OTP_T=null;}clearTimeout(PHT);}
  function otpShow(scr,v,err){var sp=scr.querySelectorAll(".otp span");sp.forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});
   scr.querySelector(".otp").classList.toggle("err",!!err);}
- function otpInput(f){var scr=f.closest(".scr"),v=f.value.replace(/\D/g,"").slice(0,6);f.value=v;otpShow(scr,v,false);setErr(scr,".errslot","",f);
+ function otpInput(f){if(S.otpState==="lock")return;var scr=f.closest(".scr"),v=f.value.replace(/\D/g,"").slice(0,6);f.value=v;otpShow(scr,v,false);
+  if(S.otpState!=="expired")setErr(scr,".errslot","",f);
   if(v.length===6){if(BOARD)verify(scr,v);else later(function(){verify(scr,v);},150);}}
  function verify(scr,v){var f=scr.querySelector('[data-in="otp"]');if(!v)v=f.value;
+  /* 확인 요청의 429는 잠금뿐(계약 auth) → 잠금 문구 */
+  if(S.sms==="lock"){S.otpState="lock";otpShow(scr,v,false);setWait(scr,LIMIT.lock,f);scr.querySelector('[data-act="otp-ok"]').disabled=true;tickOtp();return;}
   if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","인증번호가 맞지 않아요. 문자를 다시 확인해 주세요.",f);return;}
   stopTimer();S.loggedIn=true;
   if(S.acct==="old"){S.nick=OLD_NICK;S.look=OLD_LOOK;if(S.baseKind==="yard")renderYard();finishLogin();}
   else{if(S.baseKind==="yard")renderYard();openNick();}}
  function resend(){var L=topLayer(),scr=L.els[0],f=scr.querySelector('[data-in="otp"]');
-  if(S.sms429){setErr(scr,".errslot",tooMany(Date.now()+3600000),f);return;}
-  if(Date.now()-S.sentAt<60000){setErr(scr,".errslot",tooMany(S.sentAt+60000),f);return;}
-  S.sentAt=Date.now();f.value="";otpShow(scr,"",false);setErr(scr,".errslot","",f);startTimer();showResendLater();toast("인증번호를 다시 보냈어요");}
+  if(now()<S.resendAt||S.otpState==="lock")return;
+  if(S.sms==="hour"||S.sms==="day"){S.otpState="limit";setWait(scr,LIMIT[S.sms],f);tickOtp();return;}
+  S.sentAt=now();S.resendAt=S.sentAt+60000;S.otpState=null;f.value="";otpShow(scr,"",false);setErr(scr,".errslot","",f);tickOtp();toast("인증번호를 다시 보냈어요");}
  function finishLogin(){var p=S.pending;if(p&&p.kind==="hang"){doHang();return;}
   closeAll(true);S.pending=null;toast("시즌 만들기 1단계로 가요 · 이 시안 범위 밖");}
 
@@ -859,8 +971,11 @@ function App(phone,cfg){
  function nickClose(){var p=S.pending;if(p&&p.kind==="hang"){backToEditor(false);return;}closeAll();S.pending=null;}
 
  /* ----- 1-B. 초대 코드 ----- */
- function codeInput(f){var v=f.value.toUpperCase().replace(/[^0-9A-Z]/g,"").slice(0,8);f.value=v.length>4?v.slice(0,4)+"-"+v.slice(4):v;setErr(base,".errslot","",f);}
- function codeGo(){var f=base.querySelector('[data-in="code"]'),n=f.value.toUpperCase().replace(/[\s-]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1");
+ /* 초대 코드(계약 seasons normalize_invite_code와 같은 규칙): "-"·공백 무시, 대문자로, O→0, I·L→1. 4글자 뒤에 "-"를 저절로 넣는다.
+    U·다른 글자는 그대로 두고 "들어가기"에서 서버가 404 → 칸 아래 오류 */
+ function fmtCode(v){var n=v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);return n.length>4?n.slice(0,4)+"-"+n.slice(4):n;}
+ function codeInput(f){reformat(f,fmtCode,/[0-9A-Za-z]/);setErr(base,".errslot","",f);}
+ function codeGo(){var f=base.querySelector('[data-in="code"]'),n=fmtCode(f.value).replace("-","");
   if(n!==CODE_OK){setErr(base,".errslot","코드를 다시 확인해 주세요.",f);return;}start("link");}
 
  /* ----- 누르기·입력 ----- */
@@ -885,10 +1000,12 @@ function App(phone,cfg){
    case "code-go":codeGo();break;
    case "create":S.pending={kind:"create"};openLoginSheet();break;
    case "retry":hideToast();S.load="fast";start(S.mode);break;
+   case "to-entry":start("entry");break;
   }}
- function onInput(e){var f=e.target,k=f.dataset&&f.dataset.in;if(!k)return;
+ var LAST_IT="";
+ function onInput(e){var f=e.target,k=f.dataset&&f.dataset.in;if(!k)return;LAST_IT=e.inputType||"";
   if(k==="draft"){var L=editorLayer();if(L)S.drafts[L.data.q]=f.value;}
-  else if(k==="phone"){f.value=fmtPhone(f.value);setErr(f.closest(".scr"),".errslot","",f);}
+  else if(k==="phone")phoneInput(f);
   else if(k==="otp")otpInput(f);
   else if(k==="nick")setErr(f.closest(".scr"),".errslot","",f);
   else if(k==="code")codeInput(f);}
@@ -902,11 +1019,11 @@ function App(phone,cfg){
 
  /* 정지 화면용 손 (테스트가 사람 대신 누른다) */
  var api={start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
-  loading:function(t){renderLoading(t);},cut:function(){toast("연결이 잠깐 끊겼어요.",{act:"retry",label:"다시 시도",hold:true});},
+  loading:function(t){renderLoading(t);},cut:function(){renderCut();},anon:function(i){hideIntro();if(YARD)YARD.anonTap(i);},
   bad:function(){renderBad();},yard:function(){renderYard();enterYard();},reenter:function(){renderYard();enterYard();},entry:function(){renderEntry();},
   tree:function(){openAskSheet();},seg:function(){var b=host.querySelector('.sheet [data-v="p"]');if(b)setReadSeg(b);},pick:function(q){openEditor(q);},
   type:function(t){var L=editorLayer(),ta=L.els[0].querySelector("textarea");ta.value=t;S.drafts[L.data.q]=t;},hang:hang,
-  loginPhone:function(){openPhone();},phone:function(v){var f=topLayer().els[0].querySelector('[data-in="phone"]');f.value=fmtPhone(v);},sendOtp:sendOtp,
+  loginPhone:function(){openPhone();},phone:function(v){var f=topLayer().els[0].querySelector('[data-in="phone"]');f.value=v;phoneInput(f);},sendOtp:sendOtp,
   otp:function(v){var f=topLayer().els[0].querySelector('[data-in="otp"]');f.value=v;otpInput(f);},
   nick:function(v){topLayer().els[0].querySelector('[data-in="nick"]').value=v;},nickOk:nickOk,
   code:function(v){var f=base.querySelector('[data-in="code"]');f.value=v;codeInput(f);},codeGo:codeGo,
@@ -924,13 +1041,13 @@ function mkPhone(){var d=document.createElement("div");d.className="phone theme-
 
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
-var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",load:"fast",theme:"night"},MODE="link";
-var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 걸림",once:"한 번 실패"},sms:{ok:"문자 보통",429:"문자 429"},load:{fast:"빠름",slow:"1초 넘음",cut:"연결 끊김"},theme:{night:"남색",fir:"초록"}};
+var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",ph:"none",load:"fast",theme:"night"},MODE="link";
+var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 걸림",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금"},ph:{none:"자리표시자 없음",mask:"흐린 마스크"},load:{fast:"빠름",slow:"1초 넘음",cut:"연결 끊김"},theme:{night:"남색",fir:"초록"}};
 bindPhone(main);
 function boot(mode){MODE=mode||MODE;if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop");
  main.__app=App(main,CFG);main.__app.start(MODE);
- tbar.textContent="테스트 설정 · "+["who","acct","hangFail","sms","load","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
+ tbar.textContent="테스트 설정 · "+["who","acct","hangFail","sms","ph","load","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c,v=b.dataset.v;
  if(c==="go"){document.body.classList.remove("ctl-open");boot();return;}
  if(c==="start"){document.body.classList.remove("ctl-open");boot(v);return;}
@@ -948,39 +1065,50 @@ boot("link");
 /* ===== 아이콘 견본 ===== */
 document.getElementById("faces").innerHTML=SAMPLES.map(function(L,i){return '<div class="facecard"><div class="fbg">'+bigFig(L,"x")+'</div><b>견본 '+(i+1)+'</b>'+esc(lookWords(L))+', '+CLOTH[L.f][1]+' 목도리</div>';}).join("");
 
+document.getElementById("anons").innerHTML=(function(){var r=seeded(7),h="";for(var i=0;i<6;i++){h+='<div class="facecard" style="width:150px"><div class="fbg" style="height:110px">'+artStr(outline(FIG_BACK),8,anonPal(r)).replace("<svg ",'<svg style="width:72px;height:104px" ')+'</div><b>자리 '+(i+1)+'</b>무작위 색</div>';}return h;})();
+
 /* ===== 화면 목록: 같은 앱을 단계마다 멈춘다 ===== */
 var TXT="동네 도서관 3층 창가 자리. 오후 네 시쯤이면 해가 책장 끝까지 들어온다.";
 function toEditor(a){a.yard();a.tree();a.pick(0);a.type(TXT);}
 function toPhone(a){toEditor(a);a.hang();a.loginPhone();a.phone("01012345678");}
 function toOtp(a){toPhone(a);a.sendOtp();}
 var SHOTS=[
- {g:"1 · 초대 링크로 들어오기",s:"랜딩 화면 없이 바로 마당(12-04)"},
+ {g:"1 · 초대 링크로 들어오기",s:"랜딩 화면 없이 바로 마당(12-04). 열지 못하면 화면이 둘로 나뉜다(12-05)"},
  {id:"1-1",t:"불러오는 중 (처음 1초)",n:"장면 자리에 밤하늘 바탕만, 글자 없음(flows 1-A).",run:function(a){a.loading(false);}},
  {id:"1-2",t:"불러오는 중 (1초 넘음)",n:"모래시계 + 한 줄. 문구 미정(content-writer).",run:function(a){a.loading(true);}},
- {id:"1-3",t:"불러오는 중 · 연결이 끊겼을 때",n:"토스트 + \"다시 시도\" 글자 링크(flows 1-A).",run:function(a){a.loading(true);a.cut();}},
- {id:"1-4",t:"링크를 열 수 없음",n:"잘못된 주소·없는 코드·지운 시즌·나만 보는 시즌을 구분하지 않는다(404 하나).",run:function(a){a.bad();}},
- {id:"2-1",t:"마당 · 처음 들어옴 (초대 말풍선)",n:"시즌 주인의 초대 말풍선이 첫 진입 안내 자리에, 누를 때까지. 눈길 위 사람은 닉네임 없는 실루엣, 누르지 않는다. 아래 탭·← 없음.",run:function(a){a.yard();}},
+ {id:"1-3",t:"연결이 끊김",n:"12-05: 토스트 대신 한 화면. 링크는 맞을 수 있으니 \"다시 시도하기\"(다시 불러오기) 하나. 그림은 끊어진 실 전화기.",run:function(a){a.cut();}},
+ {id:"1-4",t:"링크가 잘못됨 · 없는 시즌",n:"12-05: 다시 불러와도 같으니 \"코드로 들어가기\"(웹 첫 주소의 코드 칸으로) + 새 링크를 받아 보라는 한 줄. 404 하나라 경우를 구분하지 않는다.",run:function(a){a.bad();}},
+ {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},
+ {id:"2-1",t:"마당 · 처음 들어옴 (탭 없음)",n:"초대 말풍선(누를 때까지). 눈길 위 사람은 트리를 바라보는 뒷모습, 색은 무작위. 아래는 눈 바닥과 트리로 가는 발자국 길. 주황 점선 = 발끝 높이(화면 목록 전용).",cfg:{guide:true},run:function(a){a.yard();}},
+ {id:"2-3",t:"마당 · 로그인한 사람이 이 시즌에 처음 (탭 있음)",n:"탭이 눈 바닥 아래쪽을 덮을 뿐 트리·사람 자리는 2-1과 같다(발끝 선이 같은 높이).",cfg:{who:"member",guide:true},run:function(a){a.yard();}},
+ {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"걸고 나면 누구인지 보여요\"(자리 문구). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
  {id:"2-2",t:"마당 · 다시 들어옴 (첫 진입 안내)",n:"아직 건 답이 없으면 들어올 때마다 2.5초(4-A). 초대 말풍선은 처음 한 번.",run:function(a){a.yard();a.reenter();}},
- {id:"2-3",t:"마당 · 로그인한 사람이 이 시즌에 처음",n:"탭·← 있음. 아직 걸지 않았으므로 실루엣(Q0-7). 걸 때 로그인 단계 없음.",cfg:{who:"member"},run:function(a){a.yard();}},
- {g:"2 · 질문 고르고 쓰기",s:"트리(1) → 질문 줄(2) → 걸기(3), proto-yard 그대로"},
+ {g:"3 · 질문 고르고 쓰기",s:"트리(1) → 질문 줄(2) → 걸기(3), proto-yard 그대로"},
  {id:"3-1",t:"질문 시트 [질문]",n:"proto-yard 그대로. 개수·진행 표시 없음.",run:function(a){a.yard();a.tree();}},
  {id:"3-2",t:"질문 시트 [함께한 사람] · 걸기 전",n:"닉네임을 내려받지 않는 동안 보일 것은 흐름 명세에 없다 → 임시 한 줄.",run:function(a){a.yard();a.tree();a.seg();}},
  {id:"3-3",t:"글쓰기 · 로그인 전",n:"아래 줄 \"걸면 휴대폰 번호로 로그인해요\"(flows 3, 문구 미정). 쓰던 글은 기기에 저장.",run:function(a){toEditor(a);}},
  {g:"3 · 걸 때 로그인",s:"처음 걸 때만. 쓰던 글은 그대로"},
  {id:"4-1",t:"로그인 시트",n:"제목·이유 문구는 자리 문구(content-writer 전). \"나중에\" 없음, 닫기는 글쓰기로.",run:function(a){toEditor(a);a.hang();}},
- {id:"4-2",t:"번호 입력",n:"a4-participant #5. 제목 \"로그인\", 믿음 문구에서 \"보관\"을 뺐다.",run:function(a){toPhone(a);}},
- {id:"4-3",t:"번호 · 요청이 너무 많음 (429)",n:"남은 횟수가 아니라 다시 받을 수 있는 시각.",cfg:{sms:"429"},run:function(a){toPhone(a);a.sendOtp();}},
- {id:"4-4",t:"인증번호 입력",n:"입력칸은 하나(one-time-code), 6칸은 그림. 6자리가 차면 저절로 확인.",run:function(a){toOtp(a);a.otp("481");}},
- {id:"4-5",t:"인증번호 · 맞지 않음 (invalid_code)",n:"틀림·시간 지남·이미 씀·5번 틀림을 한 문구로. 보낸 지 60초가 지나 \"다시 받기\"가 보이는 때.",cfg:{late:true},run:function(a){toOtp(a);a.otp("481209");}},
+ {id:"4-2",t:"번호 입력 · 빈 칸 (자리표시자 없음, 기본)",n:"칸 하나, tel·numeric·autocomplete=tel. 라벨 \"휴대폰 번호\", 칸 아래 도움말. 자리표시자는 비운다.",run:function(a){toEditor(a);a.hang();a.loginPhone();}},
+ {id:"4-2M",t:"번호 입력 · 흐린 마스크 (대안)",n:"대표가 고를 것. 흐린 010-0000-0000이 치는 만큼 지워진다. 여기는 \"0101\"까지 친 모습.",cfg:{ph:"mask"},run:function(a){toEditor(a);a.hang();a.loginPhone();a.phone("0101");}},
+ {id:"4-2P",t:"번호 · 붙여넣은 \"+82 10 1234 5678\"",n:"자동 채우기·연락처 복사로 들어온 +82, 공백, \"-\"를 숫자로 바꿔 010-1234-5678로 보인다.",run:function(a){toEditor(a);a.hang();a.loginPhone();a.phone("+82 10 1234 5678");}},
+ {id:"4-3",t:"번호 · 같은 번호 60초 안 (짧은 429)",n:"Retry-After ≤ 60: 버튼을 끄고 남은 초를 센다. 0이 되면 켜진다. 번호를 고치면 바로 켜진다. 시각 표시 없음.",cfg:{sms:"gap"},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-4",t:"인증번호 입력 (보낸 지 18초)",n:"남은 시간 2:42(3:00 → 0:00). \"다시 받기 0:42\"는 꺼진 모양(점선·속 비움), 60초가 지나면 켜진다.",run:function(a){toOtp(a);a.otp("481");}},
+ {id:"4-5",t:"인증번호 · 맞지 않음 (보낸 지 63초)",n:"invalid_code 한 문구. 60초가 지나 \"인증번호 다시 받기\"가 켜졌다.",cfg:{el:63},run:function(a){toOtp(a);a.otp("481209");}},
+ {id:"4-6",t:"인증번호 · 시간이 지남 (0:00)",n:"남은 시간 0:00이면 \"시간이 지났어요. 인증번호를 다시 받아 주세요.\" 다시 받기는 켜져 있다.",cfg:{el:180},run:function(a){toOtp(a);}},
+ {id:"4-7",t:"긴 제한 · 1시간에 5번",n:"Retry-After 61–3600초. 카운트다운·시각 대신 상황 문구. 오류가 아니라 기다림이라 먹 글 + 모래시계. 번호를 고치면 버튼이 켜진다.",cfg:{sms:"hour"},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-8",t:"긴 제한 · 하루 10번",n:"Retry-After 3600초 넘음. \"내일\"은 24시간 창이라 맞지 않을 수 있다(md PM 확인).",cfg:{sms:"day"},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-9",t:"긴 제한 · 연속 10번 틀려 잠김",n:"인증번호 확인의 429는 잠금뿐(계약 auth). 확인·다시 받기를 끄고 \"번호 고치기\"만 남는다.",cfg:{sms:"lock",el:40},run:function(a){toOtp(a);a.otp("481209");}},
  {g:"4 · 닉네임 짓기와 아이콘 받기",s:"인증번호 다음 한 화면, 처음 한 번(12-05 Q4-7)"},
  {id:"5-1",t:"닉네임 짓기 (걸기에서)",n:"무작위 아이콘 + \"다른 얼굴\". 주 버튼 \"이 이름으로 걸기\".",run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-2",t:"닉네임 · 이미 있는 닉네임",n:"꾸밈말 제안 2~3개, 누르면 칸에 채운다. 꾸밈말 목록은 content-writer.",run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
  {id:"5-3",t:"닉네임 짓기 (시즌 만들기에서)",n:"같은 화면, 주 버튼만 \"이 이름으로 시작하기\". 아이콘은 들어올 때마다 무작위(여기는 견본 3).",cfg:{face:2},run:function(a){a.entry();a.create();a.loginPhone();a.phone("01012345678");a.sendOtp();a.otp("123456");}},
  {g:"5 · 건 뒤",s:""},
- {id:"6-1",t:"걸었어요 (마당, 로그인 뒤)",n:"토스트 \"걸었어요\" 하나. 내 사람이 눈길에 서고 반짝. 이제 함께한 사람이라 닉네임이 보이고 탭이 생긴다.",cfg:{face:1},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
+ {id:"6-1",t:"걸었어요 (마당, 로그인 뒤)",n:"토스트 \"걸었어요\" 하나. 내 사람이 눈길에 서고 반짝. 이제 함께한 사람이라 앞모습·색·닉네임이 보이고 탭이 장면 위에 생긴다.",cfg:{face:1},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
  {id:"6-2",t:"걸지 못했어요 (이름 저장 뒤)",n:"이름은 다시 묻지 않고 글쓰기로. 글 그대로, \"걸기\"를 다시 누른다.",cfg:{hangFail:"once"},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
- {g:"6 · 웹 첫 주소 (로그인하지 않은 사람)",s:"\"코드로 들어가기\" 칸과 \"새 시즌 만들기\"만(12-05 Q0-5)"},
- {id:"7-1",t:"코드로 들어가기",n:"맞으면 불러오는 중 → 초대 링크와 같은 첫 진입.",run:function(a){a.entry();}},
+ {g:"6 · 웹 첫 주소 (로그인하지 않은 사람)",s:"\"코드로 들어가기\" 칸과 \"새 시즌 만들기\"만(12-05 Q0-5). 코드는 8글자(대표 결정)"},
+ {id:"7-1",t:"코드로 들어가기 · 빈 칸",n:"칸 하나, 대문자로, 4글자 뒤 \"-\" 저절로. 도움말 \"링크에 있는 8글자예요. 대소문자는 상관없어요.\"",run:function(a){a.entry();}},
+ {id:"7-3",t:"코드 · 소문자·공백·O를 섞어 쳤을 때",n:"\"7k3m q9td\"·\"7K3M-Q9TD\"·\"7k3mq9td\" 모두 7K3M-Q9TD. O→0, I·L→1은 계약이 받아 주므로 칸에서도 바꿔 보인다.",run:function(a){a.entry();a.code("7k3m q9td");}},
  {id:"7-2",t:"코드가 틀렸을 때",n:"형식 틀림·없는 코드·지운 시즌을 구분하지 않는다. 칸 내용은 그대로.",run:function(a){a.entry();a.code("7K3MQ9TB");a.codeGo();}}
 ];
 var board=document.getElementById("board");
