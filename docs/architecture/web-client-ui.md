@@ -21,6 +21,7 @@
 - 옮기지 않는 것: `.phone`의 폭·높이, `.status`, `.kb`, `.toolbar` 같은 시안 그림 전용 규칙.
 - 면 글자색: 시안의 `.phone`(색 테마 바탕 위)과 `.paper`·`.card`·`.sheet`(종이 위) 규칙을 웹에서는 `.surface-theme`, `.surface-paper` 두 클래스로 옮긴다(추천 이름). 값은 system.md 1-4 그대로다.
 - 맞춤 테스트(Vitest): 두 파일에서 같은 이름의 사용자 정의 속성을 읽어 값을 비교한다. 다르면 실패한다. designer가 `a4-base.css`를 고치면 frontend-dev가 같은 PR이나 다음 PR에서 `tokens.css`를 맞춘다.
+- 적용(#84): `web/src/lib/ui/tokens.css`. 시안 `.phone` → `.surface-theme`, `.paper`(·`.card`·`.sheet`) → `.surface-paper`. 맞춤 테스트는 `web/tests/rules/tokens-match.test.ts`다. 값은 공백과 16진 대소문자만 무시하고 비교한다. `tokens.css`에 시안에 없는 선택자를 두지 않는다.
 - 장면 엔진은 색 테마의 색을 그릴 때 `getComputedStyle(장면 요소).getPropertyValue('--bg')`로 읽는다. 픽셀 그림 고유 색(나무, 눈, 하늘 #0C1230)은 `lib/scene/palette.ts`에 둔다.
 - 화면 코드는 `font-size`를 따로 적지 않고 역할 토큰(`font: var(--t-body)`)을 쓴다(flow-01-entry.md "토큰과 부품").
 
@@ -38,8 +39,12 @@
 | F1 직접 올리기(`web/static/fonts/`, 같은 출처) | CSP `font-src 'self'`. 제3자 요청 없음. 앱은 오프라인에서도 글꼴이 있다 | 하위 집합 만드는 빌드 단계가 하나 는다 |
 | F2 Google Fonts CSS | 조각 나누기가 이미 되어 있다 | 제3자 요청(접속 IP가 나간다). CSP에 외부 출처를 연다. 앱이 오프라인이면 글꼴이 없다. Galmuri는 Google Fonts에 없다(가정) |
 
-- 추천: F1. 하위 집합은 `pyftsubset`(design/tools와 같은 도구)으로 만든다.
-- 가정: 세 글꼴의 라이선스가 웹 글꼴로 올리기를 허락한다(SIL OFL로 알고 있다). 첫 PR에서 각 저장소의 라이선스 파일을 확인한다.
+- 결정(#84): F1. 모든 글꼴 파일을 웹과 같은 출처에서 준다. 외부 글꼴 CDN을 쓰지 않는다.
+- 적용(#84, `web/src/lib/ui/fonts.css`):
+  1. Gothic A1 400·700, Black Han Sans: npm `@fontsource/gothic-a1`·`@fontsource/black-han-sans`(5.3.0)의 CSS를 import한다. 이 패키지는 `unicode-range`로 나눈 woff2 조각과 `font-display: swap`을 이미 갖고 있다. Vite가 조각을 `_app/immutable/assets/`로 묶는다. 그래서 `pyftsubset` 단계가 없다.
+  2. `"Title Fill"`: `web/scripts/gen-title-fill.mjs`가 Gothic A1 800 조각 CSS의 글꼴 이름을 바꾸고 굵기 서술자를 뺀 `fonts/title-fill.css`를 만든다. 테스트(`web/tests/rules/fonts.test.ts`)가 파일이 최신인지 본다.
+  3. Galmuri14: `web/scripts/subset-galmuri.sh`가 `pyftsubset`으로 ASCII + `scripts/galmuri-chars.txt`의 글자만 남긴 `static/fonts/galmuri14-stamp.woff`(약 9KB)를 만든다. 결과 파일을 커밋한다. 도장 글자를 더하는 화면 작업은 글자 목록을 고치고 스크립트를 다시 돌린다. woff2가 아니라 woff다. 이유: 이 환경에 brotli가 없다.
+- 확인한 사실(#84): 세 글꼴 모두 SIL OFL 1.1이다(각 패키지 `LICENSE`, `package.json` `license`). Reserved Font Name은 없다. Galmuri 하위 집합 옆에 라이선스(`static/fonts/Galmuri-OFL.txt`)를 둔다.
 - `font-display`: 본문은 `swap`. 간판체도 `swap`. 글꼴이 늦게 와도 글이 먼저 보인다.
 - 장면을 이미지로 구울 때(`web-client-scene.md` 1-3 `bake.ts`)는 `document.fonts.load()`가 끝난 뒤 그린다. 이유: 캔버스는 글꼴이 오기 전 대체 글꼴로 굳어 버린다.
 
@@ -47,7 +52,7 @@
 
 - 결정: 색 테마는 시즌 주인이 시즌마다 고른다. 첫 시즌은 남색 고정이다(12-04 Q0-2). 기본은 남색이다(11-18).
 - 단위: 시즌 화면(마당, 글쓰기 헤더, 공개일 연출, 지난 시즌)의 맨 바깥 요소에 `theme-night` 또는 `theme-fir` 클래스를 단다. `routes/i/[code]/+layout.svelte`가 정한다.
-- 시즌 밖 화면(첫 주소, 아지트, 하늘, 더보기, 아래 탭): 남색. 결정(12-03): 아래 탭 바는 어디서나 색 테마의 색이다.
+- 시즌 밖 화면(첫 주소, 아지트, 하늘, 더보기, 아래 탭): 남색. 적용(#84): `web/src/app.html`의 `<html class="theme-night surface-theme">`이 기본이다. 결정(12-03): 아래 탭 바는 어디서나 색 테마의 색이다.
 - 사실: 계약에 색 테마 칸이 없다. `Season.theme`는 용어집에서 "주제 글"이다(flows 부딪침 C-10). 그래서 웹은 `Season.theme`를 색 테마로 읽지 않는다. 색 테마 칸이 계약에 생길 때까지 모든 시즌은 남색이다.
 - 강조색은 색 테마를 따른다(12-04): 남색 = 주황, 초록 = 노랑. `--cta`가 색 테마 클래스에서 바뀌므로 부품 코드는 분기하지 않는다.
 

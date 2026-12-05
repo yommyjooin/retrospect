@@ -159,3 +159,82 @@ jobs:
       - name: pytest
         if: steps.detect.outputs.present == 'true'
         run: uv run pytest --cov=app --cov-report=term-missing
+
+  web:
+    name: web (lint, type, test, build, API 타입)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - name: 웹 코드 유무 확인
+        id: detect
+        working-directory: .
+        run: |
+          if [ -f web/package-lock.json ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "web/package-lock.json 없음: 웹 검사를 건너뜁니다"; fi
+      - uses: actions/setup-node@v7
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 의존성 설치
+        if: steps.detect.outputs.present == 'true'
+        run: npm ci
+      - name: eslint
+        if: steps.detect.outputs.present == 'true'
+        run: npm run lint
+      - name: svelte-check (타입)
+        if: steps.detect.outputs.present == 'true'
+        run: npm run check
+      - name: vitest
+        if: steps.detect.outputs.present == 'true'
+        run: npm run test
+      - name: 빌드 (index.html, _headers)
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          npm run build
+          test -f build/index.html
+          test -f build/_headers
+          grep -q "Content-Security-Policy: default-src 'self'" build/_headers
+      # API 타입이 서버 OpenAPI와 같은지 (docs/engineering/frontend.md 2절)
+      - uses: astral-sh/setup-uv@v7
+        if: steps.detect.outputs.present == 'true'
+        with:
+          enable-cache: true
+      - name: API 타입 최신 확인
+        if: steps.detect.outputs.present == 'true'
+        run: |
+          (cd ../server && uv sync --locked)
+          npm run api:types
+          git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
+
+  web-e2e:
+    name: web e2e (Playwright Chromium)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - name: 웹 코드 유무 확인
+        id: detect
+        working-directory: .
+        run: |
+          if [ -f web/playwright.config.ts ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "web/playwright.config.ts 없음: 건너뜁니다"; fi
+      - uses: actions/setup-node@v7
+        if: steps.detect.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: 의존성 설치
+        if: steps.detect.outputs.present == 'true'
+        run: npm ci
+      - name: Playwright 브라우저
+        if: steps.detect.outputs.present == 'true'
+        run: npx playwright install --with-deps chromium
+      - name: playwright
+        if: steps.detect.outputs.present == 'true'
+        run: npx playwright test --project=chromium-360 --project=chromium-390

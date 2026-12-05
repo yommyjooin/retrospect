@@ -1,0 +1,35 @@
+/* 전역 바탕. 토큰은 tokens.css, 글꼴은 fonts.css. */
+@import './tokens.css';
+@import './fonts.css';
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+	margin: 0;
+	padding: 0;
+}
+
+html {
+	background: var(--bg);
+	color: var(--on-bg);
+	font: var(--t-body);
+	word-break: keep-all;
+	overflow-wrap: break-word;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
+}
+
+body {
+	min-height: 100dvh;
+}
+
+/* 움직임 줄이기(web-client-ui.md 5절). 장면 엔진은 matchMedia로 따로 검사한다. */
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation: none !important;
+		transition: none !important;
+	}
+}

@@ -11,6 +11,11 @@
 - CI가 PR마다 돈다: `svelte-check`(타입), `eslint`, `vitest`, `playwright`.
 - Playwright 프로젝트: Chromium·WebKit, 폭 360×740과 390×844, 색 테마 남색·초록. 화면은 모의 API로 상태마다 연다(화면 목록은 flow-01-entry.md 정지 화면 번호를 따른다).
 - 가정: Playwright WebKit은 iOS Safari의 키보드 동작을 흉내 내지 못한다. 키보드는 2절의 실제 기기 확인으로 본다.
+- 적용(#84, 화면 전 뼈대):
+  - 설정: `web/playwright.config.ts`(프로젝트 `chromium-360`, `chromium-390`, `webkit-390`). 실행: `npm run test:e2e`. 브라우저를 받을 수 없는 곳은 `PW_CHROMIUM_PATH`로 설치된 Chrome을 쓴다.
+  - 검사 틀: `web/tests/e2e/principles.ts`(`findSmallTouchTargets` 48px, `findSmallText` 13px·입력칸 16px, `findSecretsInStorage`). 화면 테스트가 이 함수를 부른다.
+  - 지금 도는 것: 타입(1-1 `answers.test.ts`), 기기 저장 키 제한(`platform.test.ts`), 요청 규칙(`client.test.ts`), 토큰 맞춤(`tokens-match.test.ts`), 13px 정적 검사(`min-font-size.test.ts`), lint 경계(`lint-boundaries.test.ts`), 빌드 결과 `_headers`(`build-output.test.ts`).
+  - CI가 도는 것: `eslint`, `svelte-check`, `vitest`, 빌드, Playwright(`chromium-*`). WebKit은 화면이 생기면 더한다.
 
 ### 1-1. 공개 전 남의 답 본문이 클라이언트 상태에 들어오지 않는다
 
