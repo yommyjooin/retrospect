@@ -785,7 +785,7 @@ function App(phone,cfg){
  function renderYard(){var tabs=S.loggedIn,sil=!S.hung,hid=U+"yhint";
   var h='<div class="ymain full"><div class="yhead'+(tabs?'':' nob')+'">'+(tabs?'<button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button>':'')+'<h1 class="htitle sm">'+esc(TTL)+'</h1></div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
-   +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 남기고 나면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
+   +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 하나 남기면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>';
   if(tabs)h+='<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
    return '<button type="button" data-act="tab" data-v="'+t[1]+'"'+(on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';
   setBase("yard",h);
