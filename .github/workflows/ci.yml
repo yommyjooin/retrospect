@@ -188,6 +188,10 @@ jobs:
       - name: svelte-check (타입)
         if: steps.detect.outputs.present == 'true'
         run: npm run check
+      - name: 인수 테스트가 vitest 대상에 있는지
+        if: steps.detect.outputs.present == 'true'
+        # tests/acceptance/scene이 test.include에서 빠지면 조용히 건너뛰지 않고 실패한다
+        run: npx vitest list --filesOnly | grep -q 'tests/acceptance/scene/'
       - name: vitest
         if: steps.detect.outputs.present == 'true'
         run: npm run test
@@ -235,6 +239,10 @@ jobs:
       - name: Playwright 브라우저
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium
+      - name: 인수 테스트가 playwright 대상에 있는지
+        if: steps.detect.outputs.present == 'true'
+        run: npx playwright test --list --project=chromium-360 --project=chromium-390 | grep -q 'acceptance/scene/scene.e2e.ts'
       - name: playwright
         if: steps.detect.outputs.present == 'true'
+        # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /dev/scene을 띄운다(playwright.config.ts)
         run: npx playwright test --project=chromium-360 --project=chromium-390
