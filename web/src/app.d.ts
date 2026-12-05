@@ -8,6 +8,8 @@ declare global {
 	interface ImportMetaEnv {
 		readonly VITE_API_BASE_URL?: string;
 		readonly VITE_MOCK_API?: string;
+		/** '1'이면 데모 경로(/dev/*)를 빌드에 넣는다. 운영 빌드에는 두지 않는다 */
+		readonly VITE_DEMO_ROUTES?: string;
 	}
 }
 

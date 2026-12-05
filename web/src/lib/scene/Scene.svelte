@@ -1,0 +1,139 @@
+<!--
+	장면 하나: canvas 하나(그림, 스크린리더에서 숨김) + 누르는 곳(DOM 버튼). web-client-scene.md 1-3, 2-3, 2-4.
+	장면 상자는 부모가 준 크기를 다 채운다. 마당에서는 하단 내비 아래까지 덮는다(높이 = 마당 전체 높이 H).
+	글자(시즌 이름, 공개일 칩, 말풍선)는 이 부품 밖 DOM이 그 위에 얹는다.
+-->
+<script lang="ts">
+	import { drawScene } from './draw/index';
+	import { sceneHitBoxes } from './layout/index';
+	import { prefersReducedMotion, TWINKLE_MS } from './motion/index';
+	import { SKY, THEME_CLASS } from './palette';
+	import type { SceneGeom, SceneInput } from './types';
+	import { browserWatchEnv, watchSceneSize } from './watch';
+
+	type Props = {
+		input: SceneInput;
+		/** 트리 버튼을 눌렀을 때 */
+		onTree?: () => void;
+		/** 사람 버튼을 눌렀을 때(자리 번호) */
+		onPerson?: (seat: number) => void;
+		/** 누르는 곳이 함께 읽힐 안내 요소 id(proto-yard.md `yhint`) */
+		describedBy?: string;
+	};
+
+	let { input, onTree, onPerson, describedBy }: Props = $props();
+
+	let box = $state<HTMLDivElement>();
+	let canvas = $state<HTMLCanvasElement>();
+	let geom = $state<SceneGeom | null>(null);
+	let reducedMotion = $state(true);
+	const started = typeof performance === 'undefined' ? 0 : performance.now();
+
+	const boxes = $derived(geom ? sceneHitBoxes(input, geom) : []);
+	const me = $derived(new Set(input.people.filter((p) => p.isMe).map((p) => `seat:${p.seat}`)));
+
+	function paint(g: SceneGeom, scene: SceneInput) {
+		const ctx = canvas?.getContext('2d');
+		if (!canvas || !ctx) return;
+		if (canvas.width !== g.pixelWidth) canvas.width = g.pixelWidth;
+		if (canvas.height !== g.pixelHeight) canvas.height = g.pixelHeight;
+		drawScene(ctx, scene, g, { reducedMotion, time: performance.now() - started });
+	}
+
+	// 크기·dpr 바뀜을 본다. 움직임 줄이기 설정도 바뀌면 따라간다.
+	$effect(() => {
+		if (!box) return;
+		const query = window.matchMedia('(prefers-reduced-motion: reduce)');
+		reducedMotion = prefersReducedMotion((q) => window.matchMedia(q));
+		const onMotion = () => (reducedMotion = query.matches);
+		query.addEventListener('change', onMotion);
+		const stop = watchSceneSize(box, (g) => (geom = g), browserWatchEnv(window));
+		return () => {
+			stop();
+			query.removeEventListener('change', onMotion);
+		};
+	});
+
+	// 구도·입력이 바뀌면 다시 그린다. 움직임 줄이기가 아니면 별이 박자마다 반짝인다.
+	$effect(() => {
+		const g = geom;
+		const scene = input;
+		if (!g) return;
+		paint(g, scene);
+		if (reducedMotion) return;
+		const timer = setInterval(() => paint(g, scene), TWINKLE_MS);
+		return () => clearInterval(timer);
+	});
+
+	function press(id: string) {
+		if (id === 'tree') onTree?.();
+		else if (id.startsWith('seat:')) onPerson?.(Number(id.slice(5)));
+	}
+</script>
+
+<div class="scene {THEME_CLASS[input.colorTheme]}" style:background={SKY} bind:this={box}>
+	<canvas
+		bind:this={canvas}
+		aria-hidden="true"
+		style:width={geom ? `${geom.width}px` : '100%'}
+		style:height={geom ? `${geom.height}px` : '100%'}
+	></canvas>
+	{#each boxes as b (b.id)}
+		<button
+			type="button"
+			class="hit"
+			class:tree={b.id === 'tree'}
+			aria-label={b.label}
+			aria-describedby={describedBy}
+			style:left="{b.left}px"
+			style:top="{b.top}px"
+			style:width="{b.width}px"
+			style:height="{b.height}px"
+			onclick={() => press(b.id)}
+		>
+			{#if me.has(b.id)}<span class="me" aria-hidden="true">나</span>{/if}
+		</button>
+	{/each}
+</div>
+
+<style>
+	.scene {
+		position: relative;
+		width: 100%;
+		height: 100%;
+		overflow: hidden;
+	}
+	canvas {
+		position: absolute;
+		left: 0;
+		top: 0;
+		display: block;
+		image-rendering: pixelated;
+	}
+	.hit {
+		position: absolute;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.hit:focus-visible {
+		outline: 3px dotted #fff1a8;
+		outline-offset: -3px;
+	}
+	/* 누르기를 받지 않는다: 표가 뒷줄 버튼 아래끝 16px과 겹친다(web-client-scene.md 4-4) */
+	.me {
+		pointer-events: none;
+		position: absolute;
+		left: 50%;
+		top: -16px;
+		transform: translateX(-50%);
+		padding: 0 4px;
+		font: var(--t-meta-strong);
+		line-height: 16px;
+		color: var(--cta-ink);
+		background: var(--cta);
+	}
+</style>
