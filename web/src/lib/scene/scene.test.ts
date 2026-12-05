@@ -170,6 +170,45 @@ describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () =>
 		}
 	);
 
+	// 문서 4-3 표: 버튼 가운데가 그린 그림 가운데에서 벗어나는 최대 거리(px)
+	const driftOf = (s: ScreenSize) => {
+		const g = sceneGeom(s);
+		let max = 0;
+		for (const b of sceneHitBoxes(ten, g).filter((x) => x.id.startsWith('seat:'))) {
+			const [x] = waitingSeatCell(seatOf(b), g) ?? [0, 0];
+			max = Math.max(max, Math.abs(cssX(g, x + 3.5) - (b.left + b.width / 2)));
+		}
+		return max;
+	};
+
+	it.each([
+		[{ width: 320, height: 568, dpr: 2 }, 6.0],
+		[{ width: 360, height: 740, dpr: 2.625 }, 0.2],
+		[{ width: 375, height: 812, dpr: 3 }, 6.0],
+		[{ width: 390, height: 800, dpr: 3 }, 3.0],
+		[{ width: 390, height: 844, dpr: 3 }, 3.0],
+		[{ width: 430, height: 932, dpr: 3 }, 2.2]
+	] as const)('button_center_stays_near_the_drawn_figure_on_%j_up_to_%s_px', (s, max) => {
+		expect(driftOf(s)).toBeLessThanOrEqual(max + 0.05);
+	});
+
+	it('property_button_center_is_at_most_8px_from_the_drawn_figure_on_any_phone', () => {
+		fc.assert(
+			fc.property(
+				fc.record({
+					width: fc.integer({ min: 320, max: 480 }),
+					height: fc.integer({ min: 560, max: 1000 }),
+					dpr: fc.constantFrom(1, 2, 2.625, 3)
+				}),
+				(s) => {
+					// 폭 320–480 전체 최대 7.62px(374×668 dpr 2.625, 문서 4-3)
+					expect(driftOf(s)).toBeLessThanOrEqual(8);
+				}
+			),
+			{ numRuns: 300 }
+		);
+	});
+
 	it('screens_384px_or_wider_have_no_overlap_at_all', () => {
 		expect(allowed(3, 4, 384)).toBe(0);
 		for (const s of [

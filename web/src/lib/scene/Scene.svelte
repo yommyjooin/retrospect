@@ -123,7 +123,9 @@
 		outline: 3px dotted #fff1a8;
 		outline-offset: -3px;
 	}
+	/* 누르기를 받지 않는다: 표가 뒷줄 버튼 아래끝 16px과 겹친다(web-client-scene.md 4-4) */
 	.me {
+		pointer-events: none;
 		position: absolute;
 		left: 50%;
 		top: -16px;
