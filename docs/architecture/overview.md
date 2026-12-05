@@ -103,8 +103,10 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 쿼리 문자열은 `request.query_params.getlist`로 읽는다(같은 이름 여러 번 검출, 빈 값 유지). `limit`은 ASCII 숫자만(앞자리 0 허용) 범위 안.
 - 커서는 서명하지 않고 위치만 담는다: epoch부터의 마이크로초(부호 있는 8바이트) + 항목 UUID 16바이트를 base64url로 적은 32글자. 계정·시즌·필터·엔드포인트를 담지 않아 두 엔드포인트가 같은 형식이고, 어떤 커서든 "그 요청의 목록에서 그 위치 다음"이다. 위치의 항목이 지워져도 된다.
 - 시계: 위치는 앱 `clock()`으로 정한 `created_at`이다. 앱 인스턴스끼리 시계가 어긋나 이미 지나간 커서보다 이른 `created_at`으로 새 답이 생기면, 이어 받던 사람의 남은 페이지에는 그 답이 나오지 않는다(계약은 처음부터 있던 항목만 빠지지 않으면 된다).
-- 쿼리 수(인증 2개 포함, 성공 요청): `GET /seasons` 4(시즌이 없으면 3), 시즌 요약 5(볼 수 없는 계정 4), 답 목록 5(볼 수 없는 계정 4), 답 작성 7. 상한은 4/7/6/9.
-- 시즌 목록의 질문과 답 수는 한 문장으로 읽는다: `questions WHERE season_id IN (페이지의 시즌들)`에 질문마다 상관 스칼라 서브쿼리 `(SELECT count(*) FROM answers WHERE question_id = q.id)`. `LEFT JOIN ... GROUP BY`로 쓰면 시즌이 50개쯤일 때 플래너가 answers 전체 Seq Scan + Hash Join을 고르므로(답 48만 행에서 약 96ms) 이 모양을 쓴다. 스칼라 서브쿼리는 조인으로 풀리지 않아 늘 질문마다 `ix_answers_question_id`로 그 질문의 답만 읽는다(같은 데이터에서 약 3ms). 트리 요약은 한 시즌(질문 ≤10)이라 `GROUP BY` 그대로다.
+- 쿼리 수(인증 2개 포함, 성공 요청): `GET /seasons` 4(시즌이 없으면 3), 시즌 요약 5(볼 수 없는 계정도 5), 답 목록 5(볼 수 없는 계정 4), 답 작성 7. 상한은 4/7/6/9. `GET /invites/{code}`는 로그인이 없어 3(시즌, 질문, 함께한 사람 수).
+- 시즌 목록과 초대 코드 조회의 질문은 `_question_rows`(`app/services/seasons.py`)로 읽는다: `questions WHERE season_id IN (시즌들)`만 읽고 answers를 읽지 않는다(시즌 응답에 답 수가 없다). 초대 코드 조회는 따로 함께한 사람 수(`answering.people_count`)만 센다.
+- 시즌 요약은 질문 한 문장과 `_viewer_facts` 한 문장이다. `_viewer_facts`는 CTE(`sa` 시즌 답의 `question_id`·`user_id`, `mine`, `people`)에 태그(`kind`) 단 행 `UNION ALL`(`mine`, `person`, `count`)이다. 격리 수준은 READ COMMITTED 그대로이고, 한 문장이 스냅샷 하나를 보므로 참여 여부와 함께한 사람이 어긋나지 않는다. REPEATABLE READ는 읽기 전용이면 계정 행 `FOR KEY SHARE`와 충돌하고 읽기·쓰기면 직렬화 오류 503이 나서 쓰지 않는다.
+- 함께한 사람은 `_together`(`app/services/answering.py`)로 찾는다: 계정 id 집합(답한 계정 UNION 시즌 주인)을 먼저 배열로 만들어 `users.id = ANY(array(...))`로 `users` PK만 찾는다. 조인이나 `id IN (...) OR id = 주인`으로 쓰면 `users`가 10만 행쯤일 때 플래너가 Hash Join이나 `users` 전체 읽기를 고른다(#76 db-reviewer).
 - 인덱스: 시즌당 답 1000개·질문 10개와 계정당 하루 시즌 20개 상한이 작아 기존 인덱스(`seasons(owner_user_id)`, `answers(question_id)`, `answers(user_id)`)로 충분하다. 운영 규모가 커지면 복합 인덱스 `seasons(owner_user_id, created_at DESC, id)`, `answers(question_id, created_at, id)`를 더한다.
 
 ## 계정 삭제
