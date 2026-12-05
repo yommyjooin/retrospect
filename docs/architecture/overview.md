@@ -5,16 +5,17 @@
 - `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
 - `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 시즌 요약 `/invites/{code}/summary`, 답 목록·답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)), 계정 삭제 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`(계약: [`contracts/accounts-delete.md`](contracts/accounts-delete.md)). 웹과 나중의 스토어 앱이 같은 API를 쓴다. Cloud Run 서울에 배포. → ADR 0002, 0004
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
-  - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
+  - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰, 웹은 같은 토큰을 HttpOnly 세션 쿠키로(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
   - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 기본 앱의 발송기는 환경 변수 `SMS_SENDER`로 명시한다(#47). 지금 받는 값은 `console`(`ConsoleSender`, 로컬·개발 전용) 하나다. 없거나 모르는 값이면 발송기 없음이고, 문자를 보내는 `POST /auth/otp/request`, `POST /me/delete/otp`는 모든 검사보다 먼저 503이다. → ADR 0005
   - 오류: 잡히지 않은 예외는 전역 미들웨어(`app/main.py` `_CatchAll`, 순수 ASGI)가 `503 {"error": "unavailable"}`으로 바꾸고, ASGI 서버로 다시 올리지 않는다. 예외 때문에 503이 되는 곳은 모두 `app.api.common.log_failure`로 한 줄을 남긴다. 등급은 DB 오류(`SQLAlchemyError`/`OSError`) `WARNING`, 그 밖 `ERROR`이고, 문자 발송 실패는 언제나 `WARNING`이다(server-foundation "예외 로그", #47)
   - 모듈 구조
     - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None). `DatabaseSettings`는 선택 `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·`DB_POOL_TIMEOUT_MS`·`DB_LOCK_TIMEOUT_MS`·`DB_STATEMENT_TIMEOUT_MS`(ASCII 10진수, 범위 검사, 인자는 int만)
     - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다. DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄. `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`에 두고, 같은 집합으로 CORS·캐시 금지 미들웨어(`_WebHeaders`, 순수 ASGI, `_CatchAll` 바깥)를 건다(#80)
-    - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
+    - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더·세션 쿠키), 웹 `/otp/*` CSRF, 웹 로그인의 쿠키 발급, 로그아웃의 쿠키 지우기, 트랜잭션 경계, 문자 발송, 오류 응답
+    - `app/api/web_session.py` — 웹 세션(#80): 웹 요청 판단(`is_web_request`), CSRF(`csrf_ok`, `app.state.web_origins`), 인증 출처 관문(`session_gate` → `Credential`, 쿠키 출처 401은 쿠키 지우기), 쿠키 발급·지우기 헤더(`set_session_cookie`, `clear_session_cookie`)
     - `app/services/auth.py` — 인증번호 요청·확인(목적별: `check_code`), 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
-    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
+    - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: 인증 출처·CSRF(`web_session.session_gate`), Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
     - `app/api/seasons.py` — `/seasons`, `/seasons/{season_id}`, `/invites/{code}` 라우터. `SeasonDetail`·`InviteSeason` 응답 모양
     - `app/services/seasons.py` — 생성 요청 검사(제목·테마·질문(문자열 또는 질문 객체, 질문 종류)·공개일), 계정당 24시간 20개 제한, 초대 코드 충돌 재시도, 내 시즌 목록(keyset 페이지)·상세, 초대 코드로 열기
     - `app/api/answers.py` — `/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{answer_id}` 라우터. 오류 코드 → 상태 코드, `AnswerItem` 응답 모양
@@ -60,7 +61,9 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 계약은 [`contracts/auth.md`](contracts/auth.md), 결정 이유는 ADR 0007(제안).
 
-- `POST /auth/otp/request` → 202, `POST /auth/otp/verify` → 200 + 세션 토큰, `GET /auth/me`, `POST /auth/logout`(Bearer).
+- `POST /auth/otp/request` → 202, `POST /auth/otp/verify` → 200 + 세션 토큰, `GET /auth/me`, `POST /auth/logout`(Bearer 또는 세션 쿠키).
+- 웹 세션(#80, `app/api/web_session.py`): `X-Client: web` 로그인은 토큰을 본문 대신 `__Host-session` 쿠키(HttpOnly, Secure, SameSite=Strict, Path=/, Max-Age 30일, Domain 없음)로 준다. 쿠키 값과 Bearer 토큰은 같은 `sessions` 행(`token_hash`)이다. 인증 출처: `Authorization` 헤더가 있으면 Bearer(쿠키는 보지 않음), 없고 쿠키가 있으면 쿠키. 쿠키 출처의 401, 로그아웃 204, 계정 삭제 204는 쿠키 지우기(빈 값, `Max-Age=0`, `expires` 없음)를 준다. 쿠키 헤더는 직접 만든다(Starlette `set_cookie`는 `SameSite=strict`·벽시계 `expires`).
+- CSRF: 쿠키 출처의 `POST`/`PUT`/`PATCH`/`DELETE`와 웹 `/auth/otp/*`는 `Origin`이 `WEB_ORIGINS` 중 하나와 정확히 같고 `X-Client: web`이어야 한다. 아니면 403이고 DB·문자·횟수에 아무것도 남기지 않는다. 순서: 준비 안 됨 503 → CSRF 403 → 400·401·시계 503·세션 조회. DB에 가기 전에 끝나 쿼리 수는 그대로다. Bearer 요청은 검사하지 않는다(브라우저가 자동으로 붙이지 않는다).
 - 상태는 모두 DB. 한 번호에 대한 요청·확인은 트랜잭션 안에서 `pg_advisory_xact_lock(네임스페이스, phone_hash에서 뽑은 int4)`로 줄 세운다. 그래서 서버 여러 대가 동시에 받아도 다시 받기 간격·횟수 제한을 넘는 수락, 같은 인증번호의 중복 성공, 같은 번호의 계정 중복이 없다. 확인은 번호 잠금 전에 그 번호의 계정 행을 `FOR KEY SHARE`로 잡는다(잠금 순서 계정 행 → 번호 잠금, 계정 삭제와 같다).
 - 다시 받기 간격과 시간당·하루 횟수는 `otps.issued_at`으로 센다(수락된 요청 = 발급된 인증번호). 창은 `(now - 창, now]`. 429의 `Retry-After`는 걸린 제한 중 가장 늦게 풀리는 시각까지 남은 초(올림).
 - 시간 판단은 모두 앱의 `clock()`. DB `now()`를 쓰지 않는다.
@@ -122,7 +125,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 
 - 공개일(`reveal_at`) 전에는 API가 다른 사람의 답 본문을 내려주지 않는다. 공개 뒤에도 답 본문은 그 시즌 참여자와 시즌 주인에게만 내려주고, 그 밖의 계정 요청에서는 답 행을 읽지 않는다. 서비스 계층에서 본문 컬럼을 SELECT 하지 않고, 내 답 본문은 소유 조건을 건 별도 조회로만 가져온다. 판정 기준: 공개 전 조회에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행에 남의 답 본문이나 본문에서 파생된 값(길이, 해시, 일부분)이 없다(내 답이 있는 계정 포함).
 - 번호는 암호화 저장, 다른 참여자에게는 닉네임만 노출. 번호 원문·인증번호·세션 토큰·답 본문·접속 문자열·키셋은 로그와 오류 응답에 넣지 않는다(설정 검증 오류는 `str`/`repr`/`errors()` 어디에도 입력값을 싣지 않고, 키셋 로딩 오류는 원인 예외를 연결하지 않음).
-- 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비).
+- 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비). 웹은 HttpOnly 세션 쿠키를 쓰고 스크립트가 토큰을 보지 못한다. 쿠키로 상태를 바꾸는 요청은 `Origin` 허용 목록 + `X-Client: web` CSRF 검사를 받는다(위 "인증").
 - CORS(#80, 계약 `contracts/auth.md` "웹 세션"): 허용 출처는 환경 변수 `WEB_ORIGINS`뿐이다(코드에 박지 않는다, 틀린 항목이 있으면 목록 전체가 빈다). 허용 출처에만 `Access-Control-Allow-Origin`(그 값, `*` 없음)과 `Allow-Credentials`를 준다. Starlette `CORSMiddleware`는 허용되지 않은 출처에도 `Allow-Credentials`를 붙여 쓰지 않는다. CORS는 인증이 아니다(허용되지 않은 출처의 요청도 그대로 처리하고, 쿠키 상태 변경은 CSRF가 막는다).
 - 캐시 금지: `/health`, `/health/db`와 사전 요청을 뺀 모든 응답(오류·404·전역 503 포함)에 `Cache-Control: no-store`.
 

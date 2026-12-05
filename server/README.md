@@ -97,6 +97,23 @@ curl localhost:8080/auth/me -H "Authorization: Bearer $TOKEN"
 curl -X POST localhost:8080/auth/logout -H "Authorization: Bearer $TOKEN"   # 204
 ```
 
+웹(`X-Client: web`)으로 로그인하면 본문에 `token`이 없고 `__Host-session` 세션 쿠키(HttpOnly, Secure,
+SameSite=Strict, Path=/, Max-Age 30일)를 받는다. `Authorization` 헤더가 없으면 이 쿠키로 인증한다(헤더가
+있으면 헤더가 이긴다). 쿠키로 보내는 `POST`/`PUT`/`PATCH`/`DELETE`와 웹 `/auth/otp/*`는 `Origin`이
+`WEB_ORIGINS` 중 하나와 정확히 같고 `X-Client: web`이어야 한다. 아니면 `403 {"error":"forbidden"}`.
+로그아웃·계정 삭제 204와 쿠키로 보낸 요청의 401은 쿠키 지우기(`Max-Age=0`)를 준다. `__Host-` 쿠키는
+`Secure`라 브라우저는 `http://`로 다시 보내지 않는다. curl로는 쿠키를 헤더로 직접 넣는다.
+
+```bash
+W=(-H 'X-Client: web' -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json')
+curl -i -X POST localhost:8080/auth/otp/request "${W[@]}" -d '{"phone":"010-1234-5678"}'   # 202
+curl -i -X POST localhost:8080/auth/otp/verify "${W[@]}" \
+  -d '{"phone":"010-1234-5678","code":"<6자리>"}'   # 200 + Set-Cookie: __Host-session=<토큰>; ...
+curl localhost:8080/auth/me -H "Cookie: __Host-session=$COOKIE"                 # 200 (GET은 CSRF 검사 없음)
+curl -i -X POST localhost:8080/auth/logout "${W[@]}" -H "Cookie: __Host-session=$COOKIE"   # 204 + 쿠키 지우기
+curl -i -X POST localhost:8080/auth/logout -H "Cookie: __Host-session=$COOKIE"  # 403 forbidden (Origin·X-Client 없음)
+```
+
 요청 제한은 번호당 60초 간격, 1시간 10번, 24시간 20번이다(로그인과 계정 삭제 인증번호를 함께 센다).
 제한·잠금·세션 상태는 모두 DB에 있다(앱 재시작, 서버 여러 대에서도 같다). 마이그레이션 `0003` 이상이 필요하다.
 

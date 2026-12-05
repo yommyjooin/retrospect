@@ -3,8 +3,11 @@
 대상: `/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`.
 
 인증 순서(contracts/seasons.md "실행 환경", contracts/answers.md "공통"): 준비 안 됨(503) →
-Authorization 형식(401) → 시계가 naive면 503 → 세션 조회(DB 오류 503, 모르는·만료된 토큰 401) →
-엔드포인트별 검사. 세션 조회와 엔드포인트의 처리는 한 트랜잭션이다.
+쿠키 출처의 상태 변경 요청이면 CSRF(403) → Authorization 형식·세션 쿠키(401) → 시계가 naive면
+503 → 세션 조회(DB 오류 503, 모르는·만료된 토큰 401) → 엔드포인트별 검사. 세션 조회와
+엔드포인트의 처리는 한 트랜잭션이다. 인증 출처(Bearer 또는 `__Host-session` 쿠키)와 CSRF는
+`app.api.web_session`이 판단한다(contracts/auth.md "웹 세션", #80). 쿠키 출처의 401은 쿠키
+지우기를 붙인다.
 
 세션을 찾은 뒤 그 계정 행을 잠근다(기본 `FOR KEY SHARE`, 계정 행을 바꾸거나 지우는 요청은
 `FOR UPDATE`). 계정 삭제(`app.services.account_delete`)는 계정 행을 `FOR UPDATE`로 잠그므로, 같은
@@ -42,6 +45,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.datastructures import QueryParams
 
+from app.api.web_session import session_gate
 from app.db.models import User
 from app.services.auth import require_aware, session_user_id
 
@@ -166,9 +170,10 @@ async def logged_in[T](
     """준비·헤더·시계를 확인하고, 한 트랜잭션에서 세션 계정을 찾아 잠근 뒤 `work`를 부른다."""
     if deps is None:
         return unavailable()
-    token = bearer_token(request.headers.get("authorization"))
-    if token is None:
-        return unauthorized()
+    gate = session_gate(request, bearer_token)
+    if isinstance(gate, Response):
+        return gate
+    token = gate.token
     try:
         now = current_time(deps.clock, what)
     except Unavailable:
@@ -185,7 +190,7 @@ async def logged_in[T](
     except Unavailable:
         return unavailable()
     if isinstance(result, _Unauthorized):
-        return unauthorized()
+        return gate.unauthorized()
     return result
 
 

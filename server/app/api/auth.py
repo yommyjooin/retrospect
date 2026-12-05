@@ -1,7 +1,9 @@
 """`/auth/*` 엔드포인트 (docs/architecture/contracts/auth.md).
 
-검사 순서: 준비 안 됨(503) → 본문/`phone`(400 invalid_phone) → `code`(400 invalid_code) 또는
-Authorization 헤더(401) → DB. DB를 거치는 단계의 어떤 오류든 503이고 문자를 보내지 않는다.
+검사 순서: 준비 안 됨(503) → CSRF(403, 웹 요청인 `/otp/*`와 쿠키 출처의 로그아웃) →
+본문/`phone`(400 invalid_phone) → `code`(400 invalid_code) 또는 Authorization 헤더·세션 쿠키(401)
+→ DB. 웹 세션(쿠키 발급·지우기, 인증 출처)은 `app.api.web_session`(contracts/auth.md "웹 세션").
+DB를 거치는 단계의 어떤 오류든 503이고 문자를 보내지 않는다.
 
 `POST /otp/request`는 발송기가 없으면(`AuthDeps.sms_sender`가 None, #47) 모든 검사보다 먼저 503이고
 DB에 가지 않는다.
@@ -25,6 +27,13 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import log_failure
+from app.api.web_session import (
+    clear_session_cookie,
+    csrf_ok,
+    is_web_request,
+    session_gate,
+    set_session_cookie,
+)
 from app.security.keys import PhoneCrypto
 from app.security.phone import normalize_phone
 from app.security.tokens import is_otp_format
@@ -71,8 +80,8 @@ def _too_many(limited: service.Limited) -> JSONResponse:
     return _error(429, "too_many_requests", {"Retry-After": str(limited.retry_after)})
 
 
-def _unauthorized() -> JSONResponse:
-    return _error(401, "unauthorized", {"WWW-Authenticate": "Bearer"})
+def _forbidden() -> JSONResponse:
+    return _error(403, "forbidden")
 
 
 def _deps(request: Request) -> AuthDeps | None:
@@ -99,10 +108,7 @@ def _phone(body: dict[str, Any]) -> str | None:
         return None
 
 
-def _bearer_token(request: Request) -> str | None:
-    header = request.headers.get("authorization")
-    if header is None:
-        return None
+def _bearer_token(header: str) -> str | None:
     match = _BEARER.fullmatch(header)
     return match.group(1) if match else None
 
@@ -133,6 +139,8 @@ async def otp_request(request: Request) -> Response:
     # 발송기 없음은 준비 실패와 같다: 본문 검사(400)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
     if deps is None or deps.sms_sender is None:
         return _unavailable()
+    if is_web_request(request) and not csrf_ok(request):
+        return _forbidden()
     sender = deps.sms_sender
     body = await _json_object(request)
     e164 = None if body is None else _phone(body)
@@ -172,6 +180,9 @@ async def otp_verify(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
         return _unavailable()
+    web = is_web_request(request)
+    if web and not csrf_ok(request):
+        return _forbidden()
     body = await _json_object(request)
     e164 = None if body is None else _phone(body)
     if body is None or e164 is None:
@@ -193,14 +204,17 @@ async def otp_verify(request: Request) -> Response:
         return _too_many(result)
     if isinstance(result, service.Rejected):
         return _error(400, "invalid_code")
-    return JSONResponse(
-        {
-            "token": result.token,
-            "expires_at": result.expires_at.astimezone(UTC).isoformat(),
-            "user": {"id": str(result.user_id), "phone": result.phone},
-            "is_new_user": result.is_new_user,
-        }
-    )
+    shown: dict[str, Any] = {
+        "expires_at": result.expires_at.astimezone(UTC).isoformat(),
+        "user": {"id": str(result.user_id), "phone": result.phone},
+        "is_new_user": result.is_new_user,
+    }
+    if not web:
+        return JSONResponse({"token": result.token, **shown})
+    # 웹 요청: 토큰은 본문이 아니라 HttpOnly 세션 쿠키로만 준다.
+    response = JSONResponse(shown)
+    set_session_cookie(response, result.token)
+    return response
 
 
 @router.get("/me")
@@ -208,9 +222,10 @@ async def me(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
         return _unavailable()
-    token = _bearer_token(request)
-    if token is None:
-        return _unauthorized()
+    gate = session_gate(request, _bearer_token)
+    if isinstance(gate, Response):
+        return gate
+    token = gate.token
 
     async def work(session: AsyncSession, now: datetime) -> service.CurrentUser | None:
         return await service.current_user(session, deps.crypto, token, now)
@@ -220,7 +235,7 @@ async def me(request: Request) -> Response:
     except _Unavailable:
         return _unavailable()
     if user is None:
-        return _unauthorized()
+        return gate.unauthorized()
     return JSONResponse({"user": {"id": str(user.id), "phone": user.phone}})
 
 
@@ -229,9 +244,10 @@ async def logout(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
         return _unavailable()
-    token = _bearer_token(request)
-    if token is None:
-        return _unauthorized()
+    gate = session_gate(request, _bearer_token)
+    if isinstance(gate, Response):
+        return gate
+    token = gate.token
 
     async def work(session: AsyncSession, now: datetime) -> bool:
         return await service.end_session(session, token, now)
@@ -241,5 +257,8 @@ async def logout(request: Request) -> Response:
     except _Unavailable:
         return _unavailable()
     if not ended:
-        return _unauthorized()
-    return Response(status_code=204)
+        return gate.unauthorized()
+    # 인증 출처와 상관없이 쿠키 지우기를 준다(Bearer 로그아웃이어도).
+    response = Response(status_code=204)
+    clear_session_cookie(response)
+    return response
