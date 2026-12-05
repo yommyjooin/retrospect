@@ -33,7 +33,7 @@
         "질문에 답 작성",
         "그 질문에 내 답이 있다고 표시된다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "reveal-hidden",
@@ -44,7 +44,7 @@
         "다른 참여자로 트리 API 호출",
         "공개 전에는 내 답만 오고 남의 답 행은 오지 않는다. 참여자가 아니면 답 목록이 비어 있다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "reveal-notify",
@@ -99,7 +99,7 @@
         "질문과 함께한 사람 수만 보이고 답 개수는 없다",
         "공개 후 참여자로 다시 열면 답 내용이 보이고, 참여자가 아니면 보이지 않는다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "after-reveal-question",
