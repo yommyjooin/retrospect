@@ -1,5 +1,6 @@
 // 빌드 결과가 뜨는지와 원칙 검사 틀이 동작하는지 본다.
 import { expect, test, type Page } from '@playwright/test';
+import type { Draft } from '#lib/platform/index.js';
 import { findSecretsInStorage, findSmallText, findSmallTouchTargets } from './principles';
 
 /** 앱이 시작할 때 GET /auth/me를 보낸다(#89). 이 검사에는 서버가 없으므로 로그인 전(401)으로 답한다. */
@@ -58,11 +59,21 @@ test.describe('검사 틀', () => {
 	});
 
 	test('기기 저장소의 토큰·번호를 찾는다', async ({ page }) => {
+		await loggedOutApi(page);
 		await page.goto('/');
-		await page.evaluate(() => {
-			localStorage.setItem('draft:ABCD-EFGH:q1', JSON.stringify({ body: '010-1234-5678' }));
+		// 앱은 시작 때 30일 지난(또는 updatedAt을 읽을 수 없는) 쓰던 글을 지운다(purgeExpired, web-client.md 3-2).
+		// 그래서 실제 쓰던 글 모양(방금 고친 글)으로 넣는다. 번호가 든 본문을 찾는지가 이 검사의 뜻이다.
+		const draft = {
+			v: 1,
+			body: '010-1234-5678',
+			updatedAt: new Date().toISOString(),
+			ownerUserId: null,
+			baseAnswerId: null
+		} satisfies Draft;
+		await page.evaluate((d) => {
+			localStorage.setItem('draft:ABCD-EFGH:q1', d);
 			localStorage.setItem('seen:intro', '{"v":1}');
-		});
+		}, JSON.stringify(draft));
 		expect(await findSecretsInStorage(page)).toEqual(['draft:ABCD-EFGH:q1']);
 	});
 });
