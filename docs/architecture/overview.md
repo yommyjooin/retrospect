@@ -7,11 +7,11 @@
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰(구현됨, 아래 "인증"), 카카오 OAuth(예정, iOS 출시 시 Apple 로그인 요건 확인)
   - 예약 작업: 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행. 멱등.
-  - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현(예정). 기본 앱의 발송기는 환경 변수 `SMS_SENDER`로 명시한다(#47). 지금 받는 값은 `console`(`ConsoleSender`, 로컬·개발 전용) 하나다. 없거나 모르는 값이면 발송기 없음이고, 문자를 보내는 `POST /auth/otp/request`, `POST /me/delete/otp`는 모든 검사보다 먼저 503이다. → ADR 0005
+  - 문자: `SmsSender` 인터페이스 뒤에 솔라피 구현 `SolapiSender`(#64). 기본 앱의 발송기는 환경 변수 `SMS_SENDER`로 명시한다(#47). 받는 값은 `console`(`ConsoleSender`, 로컬·개발 전용)과 `solapi`(`SolapiSender`, 운영, `SOLAPI_API_KEY`·`SOLAPI_API_SECRET`·`SOLAPI_SENDER_NUMBER` 필요)다. 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다(같은 문자가 두 번 가지 않게). 실패는 `SmsSendError(reason)`이고 엔드포인트는 503이다. 없거나 모르는 값, 또는 `SOLAPI_*`가 없거나 틀리면 발송기 없음이고, 문자를 보내는 `POST /auth/otp/request`, `POST /me/delete/otp`는 모든 검사보다 먼저 503이다. → ADR 0005
   - 오류: 잡히지 않은 예외는 전역 미들웨어(`app/main.py` `_CatchAll`, 순수 ASGI)가 `503 {"error": "unavailable"}`으로 바꾸고, ASGI 서버로 다시 올리지 않는다. 예외 때문에 503이 되는 곳은 모두 `app.api.common.log_failure`로 한 줄을 남긴다. 등급은 DB 오류(`SQLAlchemyError`/`OSError`) `WARNING`, 그 밖 `ERROR`이고, 문자 발송 실패는 언제나 `WARNING`이다(server-foundation "예외 로그", #47)
   - 모듈 구조
     - `app/config.py` — 환경 변수(`DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, 선택 `KMS_KEK_URI`) 검증. 키셋은 `SecretStr`. `KMS_KEK_URI`는 앞뒤 공백을 떼고, 빈 값·공백뿐이면 없음(None). `DatabaseSettings`는 선택 `DB_POOL_SIZE`·`DB_MAX_OVERFLOW`·`DB_POOL_TIMEOUT_MS`·`DB_LOCK_TIMEOUT_MS`·`DB_STATEMENT_TIMEOUT_MS`(ASCII 10진수, 범위 검사, 인자는 int만)
-    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다. DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄
+    - `app/main.py` — `create_app(sms_sender=, clock=, invite_code_factory=)`과 기본 앱 `app`, 헬스체크, 전역 예외 미들웨어. lifespan에서 DB 엔진(`create_engine(DATABASE_URL, DatabaseSettings())`)과 `load_phone_crypto(Settings())`를 준비하고(접속은 요청 시점에), 하나라도 실패하면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는 503. `sms_sender`를 주지 않았으면 같은 lifespan에서(시작할 때마다) `SMS_SENDER`를 읽는다(`solapi`이면 `SOLAPI_*`도 읽고, 맞으면 INFO `SMS sender: solapi`, 틀리면 변수 이름만 담은 WARNING 한 줄). DB 설정이 틀리면 변수 이름만 담은 WARNING 한 줄
     - `app/api/auth.py` — `/auth/*` 라우터. 요청 검사(본문·`phone`·`code`·Bearer 헤더), 트랜잭션 경계, 문자 발송, 오류 응답
     - `app/services/auth.py` — 인증번호 요청·확인(목적별: `check_code`), 횟수·시간 제한, 연속 실패 잠금, 세션 조회·종료
     - `app/api/common.py` — 로그인이 필요한 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`, `/answers/*`)의 공통 처리: Bearer 형식 검사(auth 라우터보다 넓은 문법: 공백 아닌 글자면 형식이 맞다), 시계 검사, 세션 조회와 처리를 묶는 트랜잭션 경계, 예외 로그 `log_failure`, 세션 계정 행 잠금(기본 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`. 삭제와 겹친 같은 계정의 요청은 기다리거나 401), 오류 응답, 목록 쿼리 `limit`·`cursor` 읽기(`read_page`)와 커서 만들기(`encode_cursor`)
@@ -26,7 +26,7 @@
     - `app/security/tokens.py` — 인증번호 생성·형식 검사, 세션 토큰 생성과 SHA-256
     - `app/security/phone.py` — 번호 정규화(한국 휴대폰만), 마스킹
     - `app/security/keys.py` — Tink 키셋 로딩(`load_phone_crypto`), `PhoneCrypto`(번호 암호화·조회 해시·인증번호 MAC), 로컬 키셋 생성 CLI. KMS 접근 코드는 이 파일에만 → ADR 0006
-    - `app/sms.py` — `SmsSender` 프로토콜, `ConsoleSender`
+    - `app/sms.py` — `SmsSender` 프로토콜, `ConsoleSender`, `SmsSendError`, `SolapiSender`(httpx, 시도마다 새 클라이언트, 프록시 환경 변수 무시)
     - `app/db/` — `base.py`(제약 이름 규칙), `session.py`(엔진·세션), `models.py`
     - `app/services/answers.py` — 답 보기 모양 `AnswerView`(목록 조회 함수는 #69에서 지움)
     - `migrations/` — Alembic(async, `DATABASE_URL`만 읽음). 컨테이너 시작 시 자동 실행하지 않음
