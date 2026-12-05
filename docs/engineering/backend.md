@@ -93,6 +93,13 @@ server/app/
 - DB 오류는 `503 unavailable`로 바꾼다. 500이 밖으로 새지 않는다. 전역 예외 처리기로 마지막을 막는다.
 - DB 오류와 프로그래밍 오류는 로그 등급을 나눈다. 둘 다 503으로 덮어 버그가 묻히지 않게 한다.
 
+## 7.1 OpenAPI (#86)
+
+- 웹은 `/openapi.json`으로 타입을 만든다. 엔드포인트를 추가하거나 바꾸면 `response_model`(성공 모델), `status_code`(성공 코드), `responses=`(내는 오류 상태 코드와 그 오류 코드 목록), 요청 본문·쿼리(`openapi_extra`)를 같이 적는다.
+- 문서 모델은 응답 dict와 키가 같아야 한다. `extra="forbid"`, 모든 필드 required, 기본값·예시를 두지 않는다(공개 전 남의 답 본문이 예시로 새지 않게).
+- 엔드포인트는 `Response`를 직접 돌려준다. `response_model`로 응답을 거르거나 만들지 않는다(바이트가 바뀐다).
+- 오류 응답은 `Error` 스키마를 가리킨다(`app.main._Api.openapi`가 단다). `tests/unit/test_openapi.py`의 스냅샷을 같이 고친다.
+
 ## 7.5 DB 검토 (db-reviewer)
 
 - DB를 바꾸는 작업(`migrations/`, `app/db/models.py`, 서비스의 새·바뀐 SQL)은 만든 사람과 다른 `db-reviewer`가 두 번 본다: 설계 메모 단계(인덱스·제약·잠금·마이그레이션 방식)와 구현 뒤 QA 전(현실적인 데이터에서 `EXPLAIN`, 마이그레이션 잠금). 순서는 `/feature` 3a·3c.

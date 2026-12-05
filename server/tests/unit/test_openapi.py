@@ -1,0 +1,478 @@
+"""OpenAPI 검사(#86): 문서가 실제 응답을 설명하는지.
+
+1. 스냅샷: 모든 경로·메서드의 문서 상태 코드, 2xx 스키마, 오류 응답이 `Error`를 가리키는지.
+2. 실제 응답: 대표 흐름의 응답(상태 코드, 본문)이 그 엔드포인트 문서와 맞는지. 문서 모델은
+   `extra="forbid"`라서 응답에 문서에 없는 키가 있거나 키가 빠지면 실패한다.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterator
+from datetime import UTC, datetime, timedelta
+from typing import Any
+
+import httpx
+import pytest
+from fastapi.testclient import TestClient
+from pydantic import BaseModel
+
+from app.api import account_delete, answers, auth, seasons
+from app.main import _DatabaseHealth, _Error, create_app
+from app.security.keys import generate_plaintext_keysets
+
+T0 = datetime(2031, 3, 14, 1, 0, 0, tzinfo=UTC)
+
+# 경로·메서드 → 문서에 적은 상태 코드. 상태 코드를 바꾸면 여기와 문서를 같이 고친다.
+EXPECTED: dict[tuple[str, str], set[str]] = {
+    ("/health", "get"): {"200"},
+    ("/health/db", "get"): {"200", "503"},
+    ("/auth/otp/request", "post"): {"202", "400", "429", "503"},
+    ("/auth/otp/verify", "post"): {"200", "400", "429", "503"},
+    ("/auth/me", "get"): {"200", "401", "503"},
+    ("/auth/logout", "post"): {"204", "401", "503"},
+    ("/seasons", "post"): {"201", "400", "401", "429", "503"},
+    ("/seasons", "get"): {"200", "400", "401", "503"},
+    ("/seasons/{season_id}", "get"): {"200", "401", "404", "503"},
+    ("/invites/{code}", "get"): {"200", "404", "503"},
+    ("/invites/{code}/summary", "get"): {"200", "401", "404", "503"},
+    ("/invites/{code}/answers", "get"): {"200", "400", "401", "404", "503"},
+    ("/invites/{code}/answers", "post"): {"201", "400", "401", "403", "404", "409", "503"},
+    ("/me/nickname", "get"): {"200", "401", "503"},
+    ("/me/nickname", "put"): {"200", "400", "401", "409", "503"},
+    ("/me/delete/preview", "get"): {"200", "401", "503"},
+    ("/me/delete/otp", "post"): {"202", "401", "429", "503"},
+    ("/me/delete", "post"): {"204", "400", "401", "429", "503"},
+    ("/answers/{answer_id}", "patch"): {"200", "400", "401", "404", "409", "503"},
+    ("/answers/{answer_id}", "delete"): {"204", "401", "404", "409", "503"},
+}
+
+# 요청 본문을 문서에 적은 엔드포인트와 그 속성.
+REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
+    ("/auth/otp/request", "post"): {"phone"},
+    ("/auth/otp/verify", "post"): {"phone", "code"},
+    ("/seasons", "post"): {"title", "theme", "questions", "reveal_at"},
+    ("/invites/{code}/answers", "post"): {"question_id", "body"},
+    ("/me/nickname", "put"): {"nickname"},
+    ("/me/delete", "post"): {"code"},
+    ("/answers/{answer_id}", "patch"): {"body"},
+}
+
+# 계약 문서의 "키는 정확히 이것뿐이다" 모양.
+CONTRACT_SHAPES: dict[str, set[str]] = {
+    "AnswerItem": {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"},
+    "SeasonDetail": {
+        "id",
+        "title",
+        "theme",
+        "object_type",
+        "visibility",
+        "reveal_at",
+        "created_at",
+        "invite_code",
+        "questions",
+    },
+    "InviteSeason": {
+        "invite_code",
+        "title",
+        "theme",
+        "object_type",
+        "reveal_at",
+        "questions",
+        "people_count",
+    },
+    "SeasonQuestion": {"id", "position", "text", "answer_phase"},
+    "SeasonSummary": {"questions", "participants"},
+    "SummaryResult": {"season", "viewer", "summary"},
+    "DeletePreview": {"answer_count", "seasons_to_delete", "seasons_to_keep"},
+    "LoginResult": {"token", "expires_at", "user", "is_new_user"},
+    "Error": {"error"},
+}
+
+_ERROR_REF = {"$ref": "#/components/schemas/Error"}
+
+
+@pytest.fixture(scope="module")
+def spec() -> dict[str, Any]:
+    return create_app().openapi()
+
+
+def _operations(spec: dict[str, Any]) -> Iterator[tuple[str, str, dict[str, Any]]]:
+    for path, methods in spec["paths"].items():
+        for method, operation in methods.items():
+            yield path, method, operation
+
+
+def _walk(node: Any) -> Iterator[tuple[str, Any]]:
+    if isinstance(node, dict):
+        for key, value in node.items():
+            yield key, value
+            yield from _walk(value)
+    elif isinstance(node, list):
+        for item in node:
+            yield from _walk(item)
+
+
+# ---------------------------------------------------------------- 스냅샷
+
+
+def test_documented_status_codes_match_the_snapshot(spec: dict[str, Any]) -> None:
+    documented = {(p, m): set(op["responses"]) for p, m, op in _operations(spec)}
+    assert documented == EXPECTED
+
+
+def test_every_operation_has_a_success_schema(spec: dict[str, Any]) -> None:
+    for path, method, operation in _operations(spec):
+        success = [s for s in operation["responses"] if s.startswith("2")]
+        assert len(success) == 1, (path, method)
+        response = operation["responses"][success[0]]
+        if success[0] == "204":
+            assert "content" not in response, (path, method)
+        else:
+            assert response["content"]["application/json"]["schema"], (path, method)
+
+
+def test_every_error_response_points_to_the_error_schema(spec: dict[str, Any]) -> None:
+    for path, method, operation in _operations(spec):
+        for status, response in operation["responses"].items():
+            if int(status) < 400:
+                continue
+            schema = response["content"]["application/json"]["schema"]
+            if (path, status) == ("/health/db", "503"):
+                # server-foundation: `{"database": "unavailable"}`. 오류 코드 본문이 아니다.
+                assert schema == {"$ref": "#/components/schemas/DatabaseHealth"}
+                continue
+            assert schema == _ERROR_REF, (path, method, status)
+            assert response["description"].startswith("`"), (path, method, status)
+
+
+def test_error_schema_is_a_single_string_key(spec: dict[str, Any]) -> None:
+    error = spec["components"]["schemas"]["Error"]
+    assert error["type"] == "object"
+    assert error["required"] == ["error"]
+    assert set(error["properties"]) == {"error"}
+    assert error["properties"]["error"]["type"] == "string"
+    assert error["additionalProperties"] is False
+
+
+def test_error_headers_are_documented(spec: dict[str, Any]) -> None:
+    for path, method, operation in _operations(spec):
+        for status, response in operation["responses"].items():
+            headers = set(response.get("headers", {}))
+            if status == "401":
+                assert headers == {"WWW-Authenticate"}, (path, method)
+            elif status == "429":
+                assert headers == {"Retry-After"}, (path, method)
+            else:
+                assert headers == set(), (path, method, status)
+
+
+def test_no_validation_error_responses(spec: dict[str, Any]) -> None:
+    # 경로 파라미터가 모두 `str`이고 본문·쿼리는 직접 읽으므로 FastAPI의 422는 나지 않는다.
+    for path, method, operation in _operations(spec):
+        assert "422" not in operation["responses"], (path, method)
+    assert "HTTPValidationError" not in spec["components"]["schemas"]
+    assert "ValidationError" not in spec["components"]["schemas"]
+
+
+def test_every_ref_resolves(spec: dict[str, Any]) -> None:
+    schemas = spec["components"]["schemas"]
+    refs = [value for key, value in _walk(spec) if key == "$ref"]
+    assert refs
+    for ref in refs:
+        assert ref.startswith("#/components/schemas/"), ref
+        assert ref.removeprefix("#/components/schemas/") in schemas, ref
+
+
+def test_response_schemas_are_closed_and_fully_required(spec: dict[str, Any]) -> None:
+    for name, schema in spec["components"]["schemas"].items():
+        assert schema["additionalProperties"] is False, name
+        assert set(schema["required"]) == set(schema["properties"]), name
+
+
+def test_contract_shapes(spec: dict[str, Any]) -> None:
+    schemas = spec["components"]["schemas"]
+    for name, keys in CONTRACT_SHAPES.items():
+        assert set(schemas[name]["properties"]) == keys, name
+
+
+def test_summary_season_is_the_invite_season(spec: dict[str, Any]) -> None:
+    season = spec["components"]["schemas"]["SummaryResult"]["properties"]["season"]
+    assert season["allOf"] == [{"$ref": "#/components/schemas/InviteSeason"}]
+
+
+def test_answer_body_is_nullable_without_examples_or_defaults(spec: dict[str, Any]) -> None:
+    body = spec["components"]["schemas"]["AnswerItem"]["properties"]["body"]
+    assert body["anyOf"] == [{"type": "string"}, {"type": "null"}]
+    # 공개 전 남의 답 본문이 예시·기본값으로 문서에 들어갈 자리가 없다.
+    keys = {key for key, _ in _walk(spec["components"])} | {
+        key for _, _, op in _operations(spec) for key, _ in _walk(op.get("responses", {}))
+    }
+    assert not keys & {"example", "examples", "default"}
+
+
+def test_request_bodies(spec: dict[str, Any]) -> None:
+    documented = {
+        (p, m): set(op["requestBody"]["content"]["application/json"]["schema"]["properties"])
+        for p, m, op in _operations(spec)
+        if "requestBody" in op
+    }
+    assert documented == REQUEST_BODIES
+
+
+def test_query_parameters(spec: dict[str, Any]) -> None:
+    def query(path: str) -> dict[str, dict[str, Any]]:
+        params = spec["paths"][path]["get"].get("parameters", [])
+        return {p["name"]: p["schema"] for p in params if p["in"] == "query"}
+
+    assert query("/seasons") == {
+        "limit": {"type": "integer", "minimum": 1, "maximum": 50, "default": 20},
+        "cursor": {"type": "string", "minLength": 1, "maxLength": 200},
+    }
+    answers_query = query("/invites/{code}/answers")
+    assert set(answers_query) == {"question_id", "limit", "cursor"}
+    assert answers_query["limit"] == {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 100,
+        "default": 50,
+    }
+
+
+def test_openapi_is_stable_across_calls(spec: dict[str, Any]) -> None:
+    app = create_app()
+    assert app.openapi() == app.openapi() == spec
+
+
+# ---------------------------------------------------------------- 실제 응답
+
+
+class _Sender:
+    def __init__(self) -> None:
+        self.texts: list[str] = []
+
+    async def send(self, to_e164: str, text: str) -> None:
+        self.texts.append(text)
+
+    def last_code(self) -> str:
+        found = re.search(r"\d{6}", self.texts[-1])
+        assert found is not None
+        return found.group(0)
+
+
+class _Clock:
+    def __init__(self) -> None:
+        self.now = T0
+
+    def __call__(self) -> datetime:
+        return self.now
+
+
+@pytest.fixture
+def unit_app_env(unit_db_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    keys = generate_plaintext_keysets()
+    monkeypatch.setenv("DATABASE_URL", unit_db_url)
+    monkeypatch.setenv("PHONE_AEAD_KEYSET", keys["phone_aead_keyset"])
+    monkeypatch.setenv("PHONE_MAC_KEYSET", keys["phone_mac_keyset"])
+    monkeypatch.delenv("KMS_KEK_URI", raising=False)
+
+
+class _Checker:
+    """응답이 문서와 맞는지 본다: 상태 코드가 문서에 있고, 본문이 그 상태의 모델에 맞다."""
+
+    def __init__(self, client: TestClient, spec: dict[str, Any]) -> None:
+        self.client = client
+        self.spec = spec
+        self.seen: set[tuple[str, str, int]] = set()
+
+    def call(
+        self,
+        method: str,
+        template: str,
+        model: type[BaseModel] | None,
+        *,
+        path: str | None = None,
+        token: str | None = None,
+        **kwargs: Any,
+    ) -> httpx.Response:
+        headers = {"Authorization": f"Bearer {token}"} if token else {}
+        response: httpx.Response = self.client.request(
+            method, path or template, headers=headers, **kwargs
+        )
+        documented = self.spec["paths"][template][method.lower()]["responses"]
+        assert str(response.status_code) in documented, (method, template, response.status_code)
+        self.seen.add((template, method.lower(), response.status_code))
+        if response.status_code == 204:
+            assert response.content == b""
+        elif response.status_code >= 400:
+            _Error.model_validate_json(response.content, strict=True)
+        else:
+            assert model is not None
+            model.model_validate_json(response.content, strict=True)
+        return response
+
+
+def _login(check: _Checker, sender: _Sender, phone: str) -> str:
+    check.call("POST", "/auth/otp/request", auth._LoginCodeSent, json={"phone": phone})
+    body = {"phone": phone, "code": sender.last_code()}
+    token: str = check.call("POST", "/auth/otp/verify", auth._LoginResult, json=body).json()[
+        "token"
+    ]
+    return token
+
+
+def test_real_responses_match_the_documented_models(
+    unit_app_env: None, sm: Any, spec: dict[str, Any]
+) -> None:
+    sender = _Sender()
+    clock = _Clock()
+    with TestClient(create_app(sms_sender=sender, clock=clock)) as client:
+        check = _Checker(client, spec)
+        check.call("GET", "/health/db", _DatabaseHealth)
+        check.call("POST", "/auth/otp/request", None, json={"phone": "x"})
+        owner = _login(check, sender, "010-1234-5678")
+        check.call("POST", "/auth/otp/request", None, json={"phone": "010-1234-5678"})
+        other = _login(check, sender, "010-2222-3333")
+        stranger = _login(check, sender, "010-4444-5555")
+        check.call("GET", "/auth/me", auth._CurrentUser, token=owner)
+        check.call("GET", "/auth/me", None)
+
+        check.call("GET", "/me/nickname", answers._MyNickname, token=owner)
+        check.call(
+            "PUT", "/me/nickname", answers._SavedNickname, token=owner, json={"nickname": "a"}
+        )
+        check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "A"})
+        check.call(
+            "PUT", "/me/nickname", answers._SavedNickname, token=other, json={"nickname": "b"}
+        )
+        check.call("GET", "/me/nickname", answers._MyNickname, token=owner)
+
+        new = {
+            "title": "올해",
+            "theme": None,
+            "questions": ["무엇", {"text": "뒤", "answer_phase": "after_reveal"}],
+            "reveal_at": (T0 + timedelta(days=1)).isoformat(),
+        }
+        created = check.call("POST", "/seasons", seasons._SeasonResult, token=owner, json=new)
+        season = created.json()["season"]
+        spare = check.call("POST", "/seasons", seasons._SeasonResult, token=owner, json=new)
+        check.call("POST", "/seasons", None, token=owner, json={})
+        page = check.call(
+            "GET", "/seasons", seasons._SeasonPage, path="/seasons?limit=1", token=owner
+        )
+        assert page.json()["next_cursor"] is not None
+        check.call("GET", "/seasons", None, path="/seasons?limit=0", token=owner)
+        detail = f"/seasons/{season['id']}"
+        check.call("GET", "/seasons/{season_id}", seasons._SeasonResult, path=detail, token=owner)
+        check.call("GET", "/seasons/{season_id}", None, path=detail, token=other)
+
+        code = season["invite_code"]
+        first, later = (q["id"] for q in season["questions"])
+        check.call("GET", "/invites/{code}", seasons._InviteResult, path=f"/invites/{code}")
+        check.call("GET", "/invites/{code}", None, path="/invites/nope")
+
+        answers_path = f"/invites/{code}/answers"
+        template = "/invites/{code}/answers"
+        mine = check.call(
+            "POST",
+            template,
+            answers._AnswerResult,
+            path=answers_path,
+            token=owner,
+            json={"question_id": first, "body": "내 답"},
+        ).json()["answer"]
+        theirs = check.call(
+            "POST",
+            template,
+            answers._AnswerResult,
+            path=answers_path,
+            token=other,
+            json={"question_id": first, "body": "남의 답"},
+        ).json()["answer"]
+        for body in ({"question_id": first, "body": "또"}, {"question_id": later, "body": "x"}):
+            check.call("POST", template, None, path=answers_path, token=other, json=body)
+        no_name = {"question_id": first, "body": "x"}
+        check.call("POST", template, None, path=answers_path, token=stranger, json=no_name)
+
+        # 공개 전: 남의 답 행은 오지 않는다(#76 C-3). 내 답 행은 문서 모양에 맞다.
+        listed = check.call("GET", template, answers._AnswerPage, path=answers_path, token=owner)
+        bodies = {a["id"]: a["body"] for a in listed.json()["answers"]}
+        assert bodies == {mine["id"]: "내 답"}
+        assert theirs["id"] not in bodies
+        check.call("GET", template, answers._AnswerPage, path=answers_path, token=stranger)
+        check.call("GET", template, None, path=f"{answers_path}?cursor=x", token=owner)
+
+        summary = check.call(
+            "GET",
+            "/invites/{code}/summary",
+            answers._SummaryResult,
+            path=f"/invites/{code}/summary",
+            token=owner,
+        ).json()
+        seasons._InviteSeason.model_validate(summary["season"], strict=False)
+        assert summary["summary"] is not None
+        hidden = check.call(
+            "GET",
+            "/invites/{code}/summary",
+            answers._SummaryResult,
+            path=f"/invites/{code}/summary",
+            token=stranger,
+        ).json()
+        assert hidden["summary"] is None
+
+        edit = f"/answers/{mine['id']}"
+        patch_ok = {"body": "고친 답"}
+        check.call(
+            "PATCH",
+            "/answers/{answer_id}",
+            answers._AnswerResult,
+            path=edit,
+            token=owner,
+            json=patch_ok,
+        )
+        check.call("PATCH", "/answers/{answer_id}", None, path=edit, token=other, json=patch_ok)
+        check.call("PATCH", "/answers/{answer_id}", None, path=edit, token=owner, json={"body": 1})
+
+        spare_code = spare.json()["season"]["invite_code"]
+        spare_first = spare.json()["season"]["questions"][0]["id"]
+        dropped = check.call(
+            "POST",
+            template,
+            answers._AnswerResult,
+            path=f"/invites/{spare_code}/answers",
+            token=owner,
+            json={"question_id": spare_first, "body": "지울 답"},
+        ).json()["answer"]
+        gone = f"/answers/{dropped['id']}"
+        check.call("DELETE", "/answers/{answer_id}", None, path=gone, token=owner)
+
+        clock.now = T0 + timedelta(days=2)
+        check.call("PATCH", "/answers/{answer_id}", None, path=edit, token=owner, json=patch_ok)
+        check.call(
+            "DELETE", "/answers/{answer_id}", None, path=f"/answers/{theirs['id']}", token=other
+        )
+        check.call(
+            "PUT", "/me/nickname", answers._SavedNickname, token=stranger, json={"nickname": "c"}
+        )
+        late = {"question_id": later, "body": "뒤"}
+        check.call("POST", template, None, path=answers_path, token=stranger, json=late)
+        check.call(
+            "POST", template, answers._AnswerResult, path=answers_path, token=other, json=late
+        )
+
+        check.call("GET", "/me/delete/preview", account_delete._DeletePreview, token=owner)
+        check.call("POST", "/me/delete/otp", account_delete._DeleteCodeSent, token=owner)
+        check.call("POST", "/me/delete/otp", None, token=owner)
+        check.call("POST", "/me/delete", None, token=owner, json={"code": "1"})
+        check.call("POST", "/me/delete", None, token=owner, json={"code": sender.last_code()})
+        check.call("DELETE", "/answers/{answer_id}", None, path="/answers/nope", token=other)
+        check.call("POST", "/auth/logout", None, token=other)
+        check.call("POST", "/auth/logout", None, token=other)
+
+    # 흐름이 실제로 거친 상태 코드(각 엔드포인트의 성공 포함).
+    statuses = {
+        (t, m): {s for t2, m2, s in check.seen if (t2, m2) == (t, m)} for t, m, _ in check.seen
+    }
+    for (path, method), seen in statuses.items():
+        assert any(200 <= s < 300 for s in seen), (path, method, seen)
+    assert {s for _, _, s in check.seen} >= {200, 201, 202, 204, 400, 401, 403, 404, 409, 429}
