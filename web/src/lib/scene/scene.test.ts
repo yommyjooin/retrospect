@@ -1,13 +1,14 @@
 // 장면 엔진 단위 테스트(frontend-dev). 인수 테스트(tests/acceptance/scene)가 보지 않는 구현 규칙을 본다.
+import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { bakeScene } from './bake';
 import { sceneCanvasGrid } from './draw/index';
-import { sceneGeom, sceneHitBoxes, waitingSeatCell, WAITING_SEATS } from './layout/index';
+import { cssX, cssY, sceneGeom, sceneHitBoxes, waitingSeatCell, WAITING_SEATS } from './layout/index';
 import { twinkleBeat } from './motion/index';
 import { TREE_COLORS } from './palette';
 import { mix } from './sprites/grid';
 import { CANVAS_H, CANVAS_W, inTree, paintYard } from './sprites/yard';
-import type { SceneInput } from './types';
+import type { CssBox, SceneInput, ScreenSize } from './types';
 
 const ten: SceneInput = {
 	colorTheme: 'night',
@@ -106,6 +107,100 @@ describe('사람 자리', () => {
 			]
 		};
 		expect(sceneHitBoxes(named, g).map((b) => b.label)).toEqual(['트리: 질문 보기', '가을', '나무', '하늘']);
+	});
+});
+
+describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () => {
+	const EPS = 1e-6;
+	const SIZES: ScreenSize[] = [
+		{ width: 320, height: 568, dpr: 2 },
+		{ width: 360, height: 740, dpr: 2.625 },
+		{ width: 390, height: 800, dpr: 3 },
+		{ width: 390, height: 844, dpr: 3 },
+		{ width: 430, height: 932, dpr: 3 }
+	];
+	const seatOf = (b: CssBox) => Number(b.id.slice('seat:'.length));
+	const front = (seat: number) => WAITING_SEATS[seat]?.[1] === 83;
+	/** 문서 예외: 폭 384px 미만에서 앞줄 이웃끼리만 (384 − W) / 7 px 겹칠 수 있다 */
+	const allowed = (a: number, b: number, width: number) =>
+		front(a) && front(b) && Math.abs(a - b) === 1 ? Math.max(0, (384 - width) / 7) : 0;
+
+	function check(seats: number[], s: ScreenSize) {
+		const g = sceneGeom(s);
+		const people = seats.map((seat) => ({ seat, isMe: seat === seats[0], state: 'waiting' as const }));
+		const boxes = sceneHitBoxes({ ...ten, people }, g).filter((b) => b.id.startsWith('seat:'));
+		expect(boxes).toHaveLength(seats.length);
+		for (const b of boxes) {
+			expect(b.width, `${b.id} 폭`).toBeGreaterThanOrEqual(48);
+			expect(b.height, `${b.id} 높이`).toBeGreaterThanOrEqual(48);
+			expect(b.left).toBeGreaterThanOrEqual(-EPS);
+			expect(b.left + b.width).toBeLessThanOrEqual(g.width + EPS);
+			// 그린 그림의 가운데가 자기 버튼 안(가장자리에서 12px 이상)이다
+			const [x, y] = waitingSeatCell(seatOf(b), g) ?? [0, 0];
+			const fx = cssX(g, x + 3.5);
+			expect(fx - b.left, `${b.id} 그림 가운데`).toBeGreaterThanOrEqual(12);
+			expect(b.left + b.width - fx, `${b.id} 그림 가운데`).toBeGreaterThanOrEqual(12);
+			const fy = cssY(g, y + 5.5);
+			expect(fy).toBeGreaterThan(b.top);
+			expect(fy).toBeLessThan(b.top + b.height);
+		}
+		for (let i = 0; i < boxes.length; i++) {
+			for (let j = i + 1; j < boxes.length; j++) {
+				const a = boxes[i] as CssBox;
+				const b = boxes[j] as CssBox;
+				const w = Math.min(a.left + a.width, b.left + b.width) - Math.max(a.left, b.left);
+				const h = Math.min(a.top + a.height, b.top + b.height) - Math.max(a.top, b.top);
+				if (w <= EPS || h <= EPS) continue;
+				expect(w, `${a.id}·${b.id} ${s.width}×${s.height} 겹침`).toBeLessThanOrEqual(
+					allowed(seatOf(a), seatOf(b), g.width) + EPS
+				);
+			}
+		}
+	}
+
+	it.each(SIZES.map((s) => [`${s.width}x${s.height}-dpr${s.dpr}`, s] as const))(
+		'every_set_of_1_to_10_people_on_%s_has_48px_buttons_that_do_not_overlap',
+		(_id, s) => {
+			for (let mask = 1; mask < 1 << 10; mask++) {
+				check(
+					WAITING_SEATS.map((_, i) => i).filter((i) => mask & (1 << i)),
+					s
+				);
+			}
+		}
+	);
+
+	it('screens_384px_or_wider_have_no_overlap_at_all', () => {
+		expect(allowed(3, 4, 384)).toBe(0);
+		for (const s of [
+			{ width: 390, height: 800, dpr: 3 },
+			{ width: 390, height: 844, dpr: 2 },
+			{ width: 384, height: 700, dpr: 1 }
+		]) {
+			const g = sceneGeom(s);
+			const fronts = sceneHitBoxes(ten, g)
+				.filter((b) => b.id.startsWith('seat:') && front(seatOf(b)))
+				.sort((a, b) => a.left - b.left);
+			for (let i = 1; i < fronts.length; i++) {
+				const prev = fronts[i - 1] as CssBox;
+				expect((fronts[i] as CssBox).left).toBeGreaterThanOrEqual(prev.left + prev.width - EPS);
+			}
+		}
+	});
+
+	it('property_any_phone_and_seats_follow_the_overlap_rule', () => {
+		fc.assert(
+			fc.property(
+				fc.subarray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], { minLength: 1 }),
+				fc.record({
+					width: fc.integer({ min: 320, max: 480 }),
+					height: fc.integer({ min: 560, max: 1000 }),
+					dpr: fc.constantFrom(1, 2, 2.625, 3)
+				}),
+				(seats, s) => check(seats, s)
+			),
+			{ numRuns: 300 }
+		);
 	});
 });
 

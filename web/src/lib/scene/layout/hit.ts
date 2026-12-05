@@ -1,7 +1,7 @@
 // 누르는 곳(web-client-scene.md 2-4, proto-yard.md "누르는 영역 규칙").
 import type { CellRect, CssBox, SceneGeom, SceneInput, ScenePerson } from '../types';
 import { cssX, cssY } from './scale';
-import { PERSON_H, PERSON_W, waitingSeatCell } from './seats';
+import { PERSON_H, WAITING_SEATS, waitingSeatCenterX } from './seats';
 
 /** 누르는 곳 하한(CSS px) */
 export const MIN_TARGET = 48;
@@ -39,17 +39,60 @@ export function personLabel(p: ScenePerson): string {
 	return p.isMe ? `${name}(나)` : name;
 }
 
-/** 기다리는 사람 버튼: 그림 가운데에 맞춘 48 × (11·칸 + 12)px */
-function waitingBox(p: ScenePerson, g: SceneGeom): CssBox | null {
-	const cell = waitingSeatCell(p.seat, g);
-	if (!cell) return null;
-	const [x, y] = cell;
-	const width = MIN_TARGET;
+type Slot = { left: number; top: number };
+
+/**
+ * 10자리 모두의 사람 버튼 자리(왼쪽 위, CSS px). 폭 48, 높이 11·칸 + 12. 누가 있는지와 상관없다.
+ * 가로(줄마다): 버튼 가운데 간격 p = min(max(그림 간격, 48), (W − 48) / (줄 자리 수 − 1)).
+ *   줄 가운데(그림 가운데들의 가운데)를 두고 p 간격으로 놓고, 줄이 장면 밖이면 줄째로 안으로 민다.
+ *   그래서 W ≥ 384면 앞줄 버튼끼리 겹치지 않는다. W < 384면 이웃끼리 (384 − W) / 7 px 겹친다(48px 하한이 먼저).
+ * 세로: 뒷줄 버튼이 앞줄 버튼과 가로로 겹치면 뒷줄 버튼을 앞줄 버튼 위끝까지 올린다.
+ * 그림 가운데는 반올림 전 값을 쓴다(그림은 반올림한 칸에 그린다. 차이는 반 칸 이하).
+ */
+function seatSlots(g: SceneGeom): Slot[] {
 	const height = PERSON_H * g.cell + 12;
-	const cx = cssX(g, x + PERSON_W / 2);
-	const cy = cssY(g, y + PERSON_H / 2);
+	const slots: Slot[] = [];
+	const rows = [...new Set(WAITING_SEATS.map((s) => s[1]))];
+	for (const y of rows) {
+		const seats = WAITING_SEATS.map((s, i) => [i, s[1]] as const)
+			.filter(([, sy]) => sy === y)
+			.map(([i]) => ({ i, cx: cssX(g, waitingSeatCenterX(i, g) ?? 0) }))
+			.sort((a, b) => a.cx - b.cx);
+		const n = seats.length;
+		const first = seats[0]?.cx ?? 0;
+		const last = seats[n - 1]?.cx ?? 0;
+		const mid = (first + last) / 2;
+		const p = n > 1 ? Math.min(Math.max((last - first) / (n - 1), MIN_TARGET), (g.width - MIN_TARGET) / (n - 1)) : 0;
+		const spanL = mid - ((n - 1) * p) / 2 - MIN_TARGET / 2;
+		const shift = Math.max(0, -spanL) - Math.max(0, spanL + (n - 1) * p + MIN_TARGET - g.width);
+		const top = cssY(g, y + PERSON_H / 2) - height / 2;
+		seats.forEach(({ i }, j) => {
+			slots[i] = { left: spanL + shift + j * p, top };
+		});
+	}
+	// 뒷줄(위에 있는 줄)을 앞줄 버튼 위끝까지 올린다
+	const frontY = Math.max(...rows);
+	const frontTop = cssY(g, frontY + PERSON_H / 2) - height / 2;
+	WAITING_SEATS.forEach((s, i) => {
+		const slot = slots[i];
+		if (!slot || s[1] === frontY) return;
+		const hitsFront = WAITING_SEATS.some((f, j) => {
+			const o = slots[j];
+			return f[1] === frontY && o && o.left < slot.left + MIN_TARGET && slot.left < o.left + MIN_TARGET;
+		});
+		if (hitsFront) slot.top = Math.min(slot.top, frontTop - height);
+	});
+	return slots;
+}
+
+/** 기다리는 사람 버튼: seatSlots 자리의 48 × (11·칸 + 12)px */
+function waitingBox(p: ScenePerson, slots: Slot[], g: SceneGeom): CssBox | null {
+	if (waitingSeatCenterX(p.seat, g) === null) return null;
+	const slot = slots[p.seat];
+	if (!slot) return null;
+	const height = PERSON_H * g.cell + 12;
 	return keepInside(
-		{ id: `seat:${p.seat}`, label: personLabel(p), left: cx - width / 2, top: cy - height / 2, width, height },
+		{ id: `seat:${p.seat}`, label: personLabel(p), left: slot.left, top: slot.top, width: MIN_TARGET, height },
 		g
 	);
 }
@@ -85,9 +128,10 @@ export function sceneHitBoxes(input: SceneInput, g: SceneGeom): CssBox[] {
 	const avoid: Edges[] = [];
 	if (input.phase === 'before_reveal') {
 		const seen = new Set<number>();
+		const slots = seatSlots(g);
 		for (const p of input.people) {
 			if (p.state !== 'waiting' || seen.has(p.seat)) continue;
-			const box = waitingBox(p, g);
+			const box = waitingBox(p, slots, g);
 			if (!box) continue;
 			seen.add(p.seat);
 			people.push(box);

@@ -22,11 +22,11 @@ export const WAITING_SEATS: readonly (readonly [number, number])[] = [
 ];
 
 /**
- * 화면 폭에 맞춘 자리(fitRows). 줄마다 가운데(65)를 두고 간격만 좁힌다(넓으면 그대로).
+ * 화면 폭에 맞춘 그림 가운데 x(칸, 반올림 전). fitRows: 줄마다 가운데(65)를 두고 간격만 좁힌다(넓으면 그대로).
  * 줄 양끝은 그 줄의 10자리 전체로 잡는다. 그래서 누가 더 들어와도 다른 사람 자리가 움직이지 않는다.
- * 칸 경계에 그리도록 x를 반올림한다. 범위 밖 자리는 null.
+ * 범위 밖 자리는 null.
  */
-export function waitingSeatCell(seat: number, g: SceneGeom): [number, number] | null {
+export function waitingSeatCenterX(seat: number, g: SceneGeom): number | null {
 	const s = WAITING_SEATS[seat];
 	if (!Number.isInteger(seat) || !s) return null;
 	const [x, y] = s;
@@ -35,5 +35,13 @@ export function waitingSeatCell(seat: number, g: SceneGeom): [number, number] | 
 	const b = Math.max(...row);
 	const m = (a + b) / 2;
 	const k = b > a ? Math.max(0, Math.min(1, (visibleCells(g) - PERSON_W - 2.4) / (b - a))) : 1;
-	return [Math.round(CENTER_X + (x + PERSON_W / 2 - m) * k - PERSON_W / 2), y];
+	return CENTER_X + (x + PERSON_W / 2 - m) * k;
+}
+
+/** 그림 왼쪽 위 칸. 칸 경계에 그리도록 x를 반올림한다. 범위 밖 자리는 null. */
+export function waitingSeatCell(seat: number, g: SceneGeom): [number, number] | null {
+	const cx = waitingSeatCenterX(seat, g);
+	const s = WAITING_SEATS[seat];
+	if (cx === null || !s) return null;
+	return [Math.round(cx - PERSON_W / 2), s[1]];
 }
