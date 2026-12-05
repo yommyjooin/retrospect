@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-05 — #87 화면 부품 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/87-ui-parts`(#84 위에 쌓음).
+
+- **한 일**: test-designer가 인수 테스트(`web/tests/acceptance/ui/`, Vitest 브라우저 모드 228개, e2e 40개)를 먼저 썼다(2d652e7). frontend-dev가 시트(settle·끌기·inert·뒤로 가기), Field·MaskedInput·caret, ScreenHead·BottomAction·TabBar, viewport(`--kb`), 남은 시간(deadline·Countdown), 번호·코드·인증번호 마스크, waitKind, 쓰던 글(draft), messages 자리, 데모 경로 `/demo/sheet`를 만들었다. #85 권고 3건 반영.
+- **결정과 이유**: 마스크·waitKind는 설계 문서 경로(features/auth, features/season). 문구는 임시, 확정은 content-writer. test-designer 모호점 해석 채택(web-client-parts.md 적용 절). 데모 경로는 `VITE_DEMO_ROUTES=1`에서만, 운영 404. 인수 테스트는 브라우저가 필요해 `npm run test:acceptance`로 분리, CI가 따로 돌고 `ci-steps.test.ts`가 누락을 잡는다. TabBar href는 `resolve(href as ...)` 단언으로 둠(인수 테스트 props가 string).
+- **검수**: qa-reviewer 통과. lint 0, check 788/0/0, vitest 68, 인수 228, e2e 48.
+- **남은 일**: (test-designer, acceptance-change) 90ms 멈춤 규칙 테스트 강화, draft 30일 0ms 경계. (frontend-dev) TabBar href 타입 좁히기, playwright 포트 환경변수(#88이 `PW_PORT` 도입 — 합칠 때 맞춤), 화면 이슈에서 watchKeyboard·draft 연결. 웹 배포 절차에 "플래그 없는 깨끗한 빌드".
+- **막힌 것**: 없음.
+- **다음 시작점**: #89(흐름 01). #87과 #88은 인수 테스트 실행 방식이 다르다(#88은 `test.include`에 acceptance). #89에서 합칠 때 하나로 맞춘다.
+
+---
+
 ## 2026-12-05 — #84 웹 뼈대 (PM, frontend-dev, qa-reviewer)
 
 브랜치 `feat/84-web-skeleton`.
