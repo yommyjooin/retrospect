@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-12-05 — #76 계약 정리: 문자 요청 제한 + 첫 덩어리(공개 전 숨기기) (PM, test-designer, backend-dev, db-reviewer, qa-reviewer, planner, designer)
+
+브랜치 `feat/76-otp-request-limits`. main bb67938(#83) 위로 다시 쌓았다(서버·계약 변경 없는 docs 커밋들이라 테스트 영향 없음). PR은 `Refs #76`(이슈는 마지막 덩어리에서 닫는다).
+
+- **한 일**
+  - 문자 요청 제한: 계약 f75e36d, 문서 숫자 faec1e6, 인수 테스트 08f1227, 구현 66402ae. **QA 통과**(수동 뮤턴트 6개, pytest 3691).
+  - 첫 덩어리(1·2·4·5·6): 계약 653d6f0·1c0abf9·99dab9c, 요구사항 4f6131d·f69a336, 인수 테스트 daf6f11·5385dfc·06bd643, 구현 04ff386·a4e4e23·093c993, 문서 ab80aa7, 단위 테스트 정리 19996f4. db-reviewer 3a·3c 거침. **QA 1차 반려(문서 동기화 4곳: overview.md 쿼리 설명, server/README, list-pagination.md, 중복 단위 테스트) → 2차 통과.** 보안 탐침 9개·수동 뮤턴트 15개 통과, pytest 3707, unit 392. `features.json` guest-answer·tree-view·reveal-hidden → `passes: true`.
+  - 이슈 #76 본문 "순서"를 7덩어리 표로 바꿈(범위 1–20). 이슈 #82(mutmut이 비ASCII 테스트 id로 멈춤) 만듦.
+- **결정 (모두 12-05 대표 승인)**
+  - 문자 요청 제한: 60초 간격 유지, 번호당 1시간 10번, 24시간 20번.
+  - 첫 덩어리 계약·`features.json` 전/후 승인. `features.json`의 `guest-answer`·`tree-view`·`reveal-hidden` 문장은 대표 승인 표대로 **PM이** 바꿨고, QA 전이라 `passes: false`로 돌림.
+  - Q0-6: 답을 모두 지운 사람은 함께한 사람에서 빠진다.
+  - 실루엣: `people_count`만. 로그인 전 뒷모습은 색 무작위·얼굴 없음이라 아이콘 불필요. 아이콘은 함께한 사람 목록에 둘째 덩어리에서 붙인다.
+  - 공개 후 읽기 문장은 "요청마다 DB 상태로 판단"으로 좁힘. 공개 뒤 처음 거는 길은 셋째 덩어리(C-32).
+  - 공개 이름 `app.services.answering.people_count` 추가.
+  - 대표 요청: 의미 없는 테스트를 늘리지 않는다. 브리핑마다 "테스트 → 잡는 변형" 표를 요구한다.
+- **설계 판단 (PM, db-reviewer 근거)**
+  - `REPEATABLE READ`는 쓰지 않는다: READ ONLY는 `logged_in`의 `FOR KEY SHARE`와 충돌, 읽기·쓰기는 직렬화 오류로 503(실측). 대신 시즌 요약의 보는 계정 사실과 함께한 사람을 SQL 한 문장(`_viewer_facts`)으로 읽는다.
+  - 정렬은 파이썬 `nickname_key` 순서(DB 콜레이션 무관).
+  - 함께한 사람은 `users.id = ANY(array(...))`로 찾는다(질문 많은 시즌에서 users Seq Scan이 나와 23ms → 0.3ms).
+- **남은 일 (순서)**
+  1. (끝남) 첫 덩어리 QA 통과.
+  2. main(#78) 위로 다시 쌓고 PR(`Closes #76`은 마지막 덩어리 PR에만, 이번은 `Refs #76`). PR "설계" 칸: 설계 메모 `/tmp/bd-76c1-design.md` 요지, db-reviewer 판정, 바뀐 기존 공개 이름(`SeasonView.answer_count` 삭제, `invite_season(view, people_count)`, `season_detail` 출력, `SummaryResult.people_count`, `seasons.open_by_invite_code` 삭제). `acceptance-change` 라벨 필요.
+  3. 둘째 덩어리(15·20·13 닉네임 짓기 화면): 계약 전/후 승인 먼저. **막힘: 사람 아이콘 부위 목록과 범위(designer)**가 필요.
+  4. 그다음 3(공개 후 쓰기·나만 보기·연출 본 기록) → 4 → 5 → 6 → 7.
+- **막힌 것 / 메모**
+  - 테스트 DB: 5432 시스템 PostgreSQL은 비밀번호 인증이라 에이전트가 못 쓴다. 임시 클러스터를 `su postgres`로 띄운다(`/usr/lib/postgresql/16/bin`, `initdb -A trust -E UTF8 --locale=C.UTF-8`, DB는 `-T template0`). `UV_NATIVE_TLS`는 unset.
+  - mutmut은 바뀐 함수만으로도 변형당 약 5분이라 세션 안에서 완주 못 함. 수동 뮤턴트로 보완 중. #82도 막고 있음.
+  - 운영 DB: `docs/ops/deploy.md`에 UTF8(가능하면 콜레이션 C)을 적자는 db-reviewer 권고. Cloud SQL 옵션 확인 뒤. `random_page_cost` 1.1 검토는 부하 테스트와 함께(대표 판단).
+  - `docs/design/flows.md`는 다른 세션(v3)이 고치는 중이라 이번에 건드리지 않음. planner 메모: 공개 전 화면에 개수·"OO님이 걸었어요" 없음, 함께한 사람 분기 셋(닉네임 목록 / 사람 수 / 닉네임 없는 주인).
+  - QA 권고(낮음): `list-pagination.md` 18·20·40줄 "트리 조회/트리"(#69 이전 이름) → "시즌 요약"·"답 목록"(planner). `features.json` `reveal-hidden` 단계 2 "트리 API"는 문장 변경이라 대표 승인 필요. 볼 수 없는 계정의 SQL 결과 행에 닉네임 없음을 계약·인수 테스트로 올릴지 대표 판단(지금은 단위 테스트만). mutmut 빠른 설정(바뀐 함수 + 단위 테스트, 약 15분)은 #82와 함께.
+- **다음 시작점**: 첫 덩어리 QA 결과 → `features.json`, PR. 그다음 둘째 덩어리 계약 초안(`docs/architecture/contracts/answers.md` 닉네임 절, 새 아이콘 필드).
+
+---
+
 ## 2026-12-05 — #84 웹 뼈대 (PM, frontend-dev, qa-reviewer)
 
 브랜치 `feat/84-web-skeleton`.

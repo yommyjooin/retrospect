@@ -2,7 +2,8 @@
 
 - 목록: 세션 계정이 주인인 시즌만, 전부. `created_at` 내림차순, 같으면 `id` 문자열 오름차순.
 - 상세: 주인이면 200. UUID 아님·없음·남의 시즌은 모두 같은 `404 not_found`.
-- `answer_count`는 그 시즌 질문들의 답 수 합. 질문은 `position` 오름차순.
+- `SeasonDetail`에 답 수(`answer_count`)는 없다(키 집합은 `assert_season_detail`).
+- 질문은 `position` 오름차순.
 - 한 번 정해진 `invite_code`는 어떤 엔드포인트로도 바뀌지 않는다.
 - 응답 어디에도 시즌 주인의 번호 원문·가린 번호가 없다.
 """
@@ -207,25 +208,6 @@ async def test_detail_questions_are_ordered_by_position(
         (3, "질문 3"),
         (10, "질문 10"),
     ]
-
-
-async def test_answer_count_is_the_number_of_answers_in_the_season(
-    api: SeasonApi, make: Factory
-) -> None:
-    token, user_id = api.login_user()
-    created = create(api, token, questions=["하나", "둘"])
-    other = create(api, token, questions=["남의 시즌 질문"])
-    q1, q2 = (SimpleNamespace(id=uuid.UUID(q["id"])) for q in created["questions"])
-    oq = SimpleNamespace(id=uuid.UUID(other["questions"][0]["id"]))
-    await make.answer(q1, nickname="가")
-    await make.answer(q1, nickname="나", user=owner_of(user_id))
-    await make.answer(q2, nickname="다")
-    await make.answer(oq, nickname="라")
-    assert detail(api, token, created["id"])["answer_count"] == 3
-    assert detail(api, token, other["id"])["answer_count"] == 1
-    by_id = {s["id"]: s for s in listed(api, token)}
-    assert by_id[created["id"]]["answer_count"] == 3
-    assert by_id[other["id"]]["answer_count"] == 1
 
 
 async def test_detail_of_an_orm_season_with_no_theme_has_theme_null(

@@ -72,8 +72,7 @@
   "reveal_at": str,
   "created_at": str,
   "invite_code": str ("XXXX-XXXX"),
-  "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...],  // position 오름차순
-  "answer_count": int   // 그 시즌 질문들의 답 수 합
+  "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...]  // position 오름차순
 }
 ```
 
@@ -89,7 +88,7 @@
   "object_type": "tree",
   "reveal_at": str,
   "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...],  // position 오름차순
-  "answer_count": int
+  "people_count": int   // 함께한 사람 수(contracts/answers.md 용어). 0 이상
 }
 ```
 
@@ -106,7 +105,7 @@
 - `reveal_at`: `YYYY-MM-DDTHH:MM:SS`, 선택적으로 `.` 뒤 1–6자리 소수 초, 그리고 `Z` 또는 `±HH:MM` 오프셋으로 끝나는 문자열이어야 한다(대문자 `T`, `Z`). 오프셋이 없거나, 날짜만 있거나, 문자열이 아니거나, 있을 수 없는 날짜·시각(윤초 `:60` 포함)이거나, 오프셋의 시가 `00`–`23`, 분이 `00`–`59`가 아니면(예: `+24:00`, `+12:60`, `+12:99`) `400 invalid_reveal_at`. 값은 `clock() < reveal_at <= clock() + 365일`이어야 한다. 아니면 `400 invalid_reveal_at`.
 - 생성 횟수: 이 계정이 만든 시즌 중 `created_at`이 `(now - 86400초, now]`에 있는 것이 이미 20개면 `429 {"error": "too_many_requests"}` + `Retry-After`(정수 초, 1 이상: 그중 가장 이른 `created_at` + 86400초까지 남은 초를 올림). 거절된 요청은 세지 않는다.
 - 성공: `201 {"season": SeasonDetail}`
-  - `owner_user_id`는 세션의 계정. `object_type`은 `"tree"`, `visibility`는 `"link"`, `created_at`은 `clock()`, `answer_count`는 0.
+  - `owner_user_id`는 세션의 계정. `object_type`은 `"tree"`, `visibility`는 `"link"`, `created_at`은 `clock()`.
   - `invite_code`: `invite_code_factory()`가 준 코드. 이미 있는 시즌의 코드와 같으면 버리고 다시 부른다. 한 요청에서 최대 5번 부른다. 5번 모두 겹치면 `503 {"error": "unavailable"}`이고 아무것도 저장하지 않는다.
   - 시즌과 질문은 한 트랜잭션으로 저장한다. 어떤 이유로든 실패한 요청(400, 401, 429, 503)은 시즌도 질문도 남기지 않는다. 시즌 행을 넣은 뒤 질문 저장이 DB 오류로 실패해도 `503`이고 시즌 행은 남지 않는다.
 - 동시성: 같은 계정으로 생성 요청이 동시에 여러 개 와도 24시간 창에서 수락은 20개를 넘지 않는다. 동시 요청의 응답은 `201` 또는 `429`뿐이다(경쟁 때문에 `503`이 나면 안 된다).

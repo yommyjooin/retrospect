@@ -352,39 +352,49 @@ def test_resend_is_accepted_if_and_only_if_at_least_60_seconds_have_passed(
     check()
 
 
-# ---------------------------------------------------------------- 시간당 5번
+# ---------------------------------------------------------------- 시간당 10번
+# 계약 f75e36d(#76): 직전 3600초 창 `(now - 3600초, now]`에 수락된 요청이 이미 10번이면 `429`.
+
+HOURLY = 10
+DAILY = 20
 
 
-def _accept_five_in_the_first_hour(auth: Auth, clock: FakeClock, phone: str) -> None:
-    """AUTH_T0 + 0, 60, 120, 180, 240초에 수락."""
-    clock.set(AUTH_T0)
-    for i in range(5):
-        if i:
-            clock.advance(60 * SEC)
+def _accept_at(auth: Auth, clock: FakeClock, phone: str, seconds: list[int]) -> None:
+    """AUTH_T0 + 각 초에 요청해 모두 202인지 확인한다."""
+    for s in seconds:
+        clock.set(AUTH_T0 + s * SEC)
         accept(auth, phone)
 
 
-def test_sixth_request_within_3600_seconds_after_five_accepted_is_429_without_sms(
+# 첫 시간 안의 수락 시각(AUTH_T0 기준 초): 0, 60, ..., 540. 다시 받기 간격에는 걸리지 않는다.
+TEN_IN_THE_FIRST_HOUR = [60 * i for i in range(HOURLY)]
+
+
+def _accept_ten_in_the_first_hour(auth: Auth, clock: FakeClock, phone: str) -> None:
+    _accept_at(auth, clock, phone, TEN_IN_THE_FIRST_HOUR)
+
+
+def test_eleventh_request_within_3600_seconds_after_ten_accepted_is_429_without_sms(
     auth: Auth, clock: FakeClock, sender: RecordingSender
 ) -> None:
     phone = new_phone()
-    _accept_five_in_the_first_hour(auth, clock, phone)
-    clock.set(AUTH_T0 + 300 * SEC)
+    _accept_ten_in_the_first_hour(auth, clock, phone)
+    clock.set(AUTH_T0 + 600 * SEC)  # 10번째 수락(540초)에서 60초: 간격은 풀렸다
     # 첫 요청(AUTH_T0)이 창에서 빠지는 AUTH_T0 + 3600초까지 남은 시간.
-    assert_429(auth.request(phone), 3300)
-    assert len(sender.sent) == 5
+    assert_429(auth.request(phone), 3000)
+    assert len(sender.sent) == HOURLY
 
 
 def test_hourly_window_stops_counting_a_request_exactly_3600_seconds_old(
     auth: Auth, clock: FakeClock, sender: RecordingSender
 ) -> None:
     phone = new_phone()
-    _accept_five_in_the_first_hour(auth, clock, phone)
+    _accept_ten_in_the_first_hour(auth, clock, phone)
     clock.set(AUTH_T0 + 3600 * SEC - US)
     assert_429(auth.request(phone), 1)
     clock.set(AUTH_T0 + 3600 * SEC)
     assert auth.request(phone).status_code == 202
-    assert len(sender.sent) == 6
+    assert len(sender.sent) == HOURLY + 1
 
 
 def test_rejected_requests_do_not_count_toward_the_hourly_limit(
@@ -396,55 +406,54 @@ def test_rejected_requests_do_not_count_toward_the_hourly_limit(
     for s in (10, 20, 30, 40):
         clock.set(AUTH_T0 + s * SEC)
         assert_429(auth.request(phone))
-    for s in (60, 120, 180, 240):  # 수락 2-5번째. 거절을 셌다면 여기서 막힌다.
+    for s in TEN_IN_THE_FIRST_HOUR[1:]:  # 수락 2-10번째. 거절을 셌다면 여기서 막힌다.
         clock.set(AUTH_T0 + s * SEC)
-        assert auth.request(phone).status_code == 202
-    assert len(sender.sent) == 5
+        assert auth.request(phone).status_code == 202, s
+    assert len(sender.sent) == HOURLY
 
 
 def test_hourly_limit_is_per_number(auth: Auth, clock: FakeClock) -> None:
-    _accept_five_in_the_first_hour(auth, clock, new_phone())
+    _accept_ten_in_the_first_hour(auth, clock, new_phone())
     clock.advance(60 * SEC)
     assert auth.request(new_phone()).status_code == 202
 
 
-# ---------------------------------------------------------------- 하루 10번
+# ---------------------------------------------------------------- 하루 20번
 
-# 수락 시각(AUTH_T0 기준 초): 첫 시간 5번, 둘째 시간 5번. 시간당 제한에는 걸리지 않는다.
-TEN_IN_A_DAY = [0, 60, 120, 180, 240, 3600, 3660, 3720, 3780, 3840]
-
-
-def _accept_ten_in_a_day(auth: Auth, clock: FakeClock, phone: str) -> None:
-    for s in TEN_IN_A_DAY:
-        clock.set(AUTH_T0 + s * SEC)
-        accept(auth, phone)
+# 수락 시각(AUTH_T0 기준 초): 첫 시간 10번(0-540), 둘째 시간 10번(3600-4140).
+# 3600초 시점 시간당 창 (0, 3600]에는 60-540의 9번뿐이라 시간당 제한에 걸리지 않는다.
+TWENTY_IN_A_DAY = TEN_IN_THE_FIRST_HOUR + [3600 + 60 * i for i in range(HOURLY)]
 
 
-def test_eleventh_request_within_86400_seconds_after_ten_accepted_is_429_without_sms(
+def _accept_twenty_in_a_day(auth: Auth, clock: FakeClock, phone: str) -> None:
+    _accept_at(auth, clock, phone, TWENTY_IN_A_DAY)
+
+
+def test_twenty_first_request_within_86400_seconds_after_twenty_accepted_is_429_without_sms(
     auth: Auth, clock: FakeClock, sender: RecordingSender
 ) -> None:
     phone = new_phone()
-    _accept_ten_in_a_day(auth, clock, phone)
-    # 7200초: 직전 3600초 창 (3600, 7200]에는 4번뿐이라 시간당 제한은 아니다. 하루 제한만 걸린다.
+    _accept_twenty_in_a_day(auth, clock, phone)
+    # 7200초: 시간당 창 (3600, 7200]에는 9번뿐이라 시간당 제한은 아니다. 하루 제한만 걸린다.
     clock.set(AUTH_T0 + 7200 * SEC)
     assert_429(auth.request(phone), 86400 - 7200)
-    assert len(sender.sent) == 10
+    assert len(sender.sent) == DAILY
 
 
 def test_daily_window_stops_counting_a_request_exactly_86400_seconds_old(
     auth: Auth, clock: FakeClock, sender: RecordingSender
 ) -> None:
     phone = new_phone()
-    _accept_ten_in_a_day(auth, clock, phone)
+    _accept_twenty_in_a_day(auth, clock, phone)
     clock.set(AUTH_T0 + 86400 * SEC - US)
     assert_429(auth.request(phone), 1)
     clock.set(AUTH_T0 + 86400 * SEC)
     assert auth.request(phone).status_code == 202
-    assert len(sender.sent) == 11
+    assert len(sender.sent) == DAILY + 1
 
 
 def test_daily_limit_is_per_number(auth: Auth, clock: FakeClock) -> None:
-    _accept_ten_in_a_day(auth, clock, new_phone())
+    _accept_twenty_in_a_day(auth, clock, new_phone())
     clock.set(AUTH_T0 + 7200 * SEC)
     assert auth.request(new_phone()).status_code == 202
 
@@ -456,19 +465,17 @@ def test_retry_after_is_the_later_of_resend_interval_and_hourly_limit_when_hourl
     auth: Auth, clock: FakeClock
 ) -> None:
     phone = new_phone()
-    _accept_five_in_the_first_hour(auth, clock, phone)  # 마지막 수락 240초
-    clock.set(AUTH_T0 + 250 * SEC)
-    # 간격은 300초에, 시간당은 3600초에 풀린다.
-    assert_429(auth.request(phone), 3600 - 250)
+    _accept_ten_in_the_first_hour(auth, clock, phone)  # 마지막 수락 540초
+    clock.set(AUTH_T0 + 550 * SEC)
+    # 간격은 600초에, 시간당은 3600초에 풀린다.
+    assert_429(auth.request(phone), 3600 - 550)
 
 
 def test_retry_after_is_the_later_of_resend_interval_and_hourly_limit_when_interval_is_later(
     auth: Auth, clock: FakeClock
 ) -> None:
     phone = new_phone()
-    for s in (0, 60, 120, 180, 3590):
-        clock.set(AUTH_T0 + s * SEC)
-        accept(auth, phone)
+    _accept_at(auth, clock, phone, [*TEN_IN_THE_FIRST_HOUR[:-1], 3590])  # 0-480초 9번, 3590초
     clock.set(AUTH_T0 + 3595 * SEC)
     # 시간당은 3600초(5초 뒤)에, 간격은 3650초(55초 뒤)에 풀린다.
     assert_429(auth.request(phone), 55)
@@ -476,10 +483,63 @@ def test_retry_after_is_the_later_of_resend_interval_and_hourly_limit_when_inter
 
 def test_retry_after_is_the_later_of_hourly_and_daily_limits(auth: Auth, clock: FakeClock) -> None:
     phone = new_phone()
-    _accept_ten_in_a_day(auth, clock, phone)  # 마지막 수락 3840초
-    clock.set(AUTH_T0 + 3900 * SEC)
-    # 시간당 창 (300, 3900]에 5번: 7200초에 풀림. 하루 창에 10번: 86400초에 풀림.
-    assert_429(auth.request(phone), 86400 - 3900)
+    _accept_twenty_in_a_day(auth, clock, phone)  # 마지막 수락 4140초
+    clock.set(AUTH_T0 + 4200 * SEC)
+    # 시간당 창 (600, 4200]에 10번: 7200초에 풀림. 하루 창에 20번: 86400초에 풀림.
+    assert_429(auth.request(phone), 86400 - 4200)
+
+
+# ---------------------------------------------------------------- 성질: 간격·시간당·하루 모형
+
+
+def _expected(accepted: list[int], t: int) -> int | None:
+    """모형. 수락이면 None, 아니면 Retry-After(초). 시각은 마이크로초 정수."""
+    frees: list[int] = []
+    if accepted and t - accepted[-1] < 60_000_000:
+        frees.append(accepted[-1] + 60_000_000)
+    for window, limit in ((3600_000_000, HOURLY), (86400_000_000, DAILY)):
+        inside = [a for a in accepted if a > t - window]
+        if len(inside) >= limit:
+            frees.append(inside[-limit] + window)
+    if not frees:
+        return None
+    return -(-(max(frees) - t) // 1_000_000)
+
+
+# 다시 받기 간격 안, 그 바로 바깥, 시간당 창을 채울 만한 간격, 창을 넘기는 간격을 섞는다.
+_gap_us = st.one_of(
+    st.integers(min_value=0, max_value=60_000_000),
+    st.integers(min_value=60_000_000, max_value=400_000_000),
+    st.sampled_from([60_000_000, 60_000_000 - 1, 3600_000_000, 3600_000_000 - 1]),
+    st.integers(min_value=1_000_000_000, max_value=20_000_000_000),
+)
+
+
+def test_requests_are_accepted_exactly_when_interval_hourly_and_daily_limits_allow(
+    auth: Auth, clock: FakeClock, sender: RecordingSender
+) -> None:
+    @given(gaps=st.lists(_gap_us, min_size=1, max_size=45))
+    @example(gaps=[0] + [60_000_000] * 10)  # 11번째: 시간당
+    @example(gaps=[0] + [60_000_000] * 9 + [3600_000_000 - 540_000_000 - 1, 1])  # 시간당 경계
+    @example(gaps=[0] + [4000_000_000] * 20)  # 21번째: 하루
+    @settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+    def check(gaps: list[int]) -> None:
+        phone = new_phone()
+        accepted: list[int] = []
+        t = 0
+        for i, gap in enumerate(gaps):
+            t += gap if i else 0
+            clock.set(AUTH_T0 + timedelta(microseconds=t))
+            r = auth.request(phone)
+            want = _expected(accepted, t)
+            if want is None:
+                assert r.status_code == 202, (i, t, r.text)
+                accepted.append(t)
+            else:
+                assert_429(r, want)
+            assert len(sender.texts_to(e164(phone))) == len(accepted), (i, t)
+
+    check()
 
 
 # ---------------------------------------------------------------- 여러 앱 인스턴스, 동시성
@@ -502,12 +562,12 @@ def test_hourly_limit_holds_across_app_instances_sharing_the_database(
     apps = [auth, auth_factory()]
     phone = new_phone()
     clock.set(AUTH_T0)
-    for i in range(5):
+    for i in range(HOURLY):
         clock.set(AUTH_T0 + 60 * i * SEC)
         accept(apps[i % 2], phone)
-    clock.set(AUTH_T0 + 300 * SEC)
-    assert_429(apps[1].request(phone), 3300)
-    assert_429(auth_factory().request(phone), 3300)  # 새로 띄운 인스턴스(재시작)도 같다
+    clock.set(AUTH_T0 + 600 * SEC)
+    assert_429(apps[1].request(phone), 3000)
+    assert_429(auth_factory().request(phone), 3000)  # 새로 띄운 인스턴스(재시작)도 같다
 
 
 ROUNDS = 5  # 경합은 타이밍에 따라 드러나므로 라운드마다 새 번호로 여러 번 확인한다
