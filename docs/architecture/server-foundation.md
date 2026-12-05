@@ -23,6 +23,7 @@
     | `DB_STATEMENT_TIMEOUT_MS` | 한 문장의 최대 실행 시간(PostgreSQL `statement_timeout`) | `10000` | 100–300000 |
 
     기본값은 임시다. 운영 값은 로드맵 7 부하 테스트와 함께 정한다. 운영에서는 Cloud Run 최대 인스턴스 × (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`)가 Cloud SQL 최대 연결 수보다 작아야 한다.
+  - `WEB_ORIGINS` — 선택. 웹 허용 출처 목록(쉼표로 나눔, 예: `https://retro.dogu.im`, 로컬 `http://localhost:5173`). CORS 자격 증명 허용과 CSRF 검사에 쓴다. 형식과 틀린 값의 처리는 `contracts/auth.md` "웹 세션" "허용 출처"(#80). 코드에 출처를 박지 않는다.
   - 테스트는 `TEST_DATABASE_URL`을 쓴다.
 - 키셋 생성: `python -m app.security.keys generate` 가 평문 AEAD·MAC 키셋 한 쌍을 JSON으로 출력한다(로컬·테스트용). 운영 키셋 생성과 KMS 암호화는 ADR 0006의 절차를 따른다.
 - 마이그레이션: `server/`에서 `alembic upgrade head`, `alembic downgrade base` 가 `DATABASE_URL` 기준으로 동작한다.
