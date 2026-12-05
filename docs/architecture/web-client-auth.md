@@ -98,7 +98,7 @@
 
 ## 4. 요청 규칙
 
-- `lib/api` 클라이언트가 모든 요청을 보낸다. 플랫폼마다 아래가 다르다. `routes/+layout.ts`가 시작할 때 `platform.session`의 값을 `api` 클라이언트에 넘긴다.
+- `lib/api` 클라이언트가 모든 요청을 보낸다. 플랫폼마다 아래가 다르다. 앱이 시작할 때 `features/auth`의 `startSession()`이 `platform.session`의 값을 `api` 클라이언트에 넘긴다(`web-client.md` 2-2). `routes/+layout.ts`는 `startSession()`만 부른다.
 
 | | 웹 | 앱 |
 |---|---|---|

@@ -115,18 +115,22 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 
 - `ui`는 기능도, API도, 플랫폼도 모른다. 키보드 액션은 웹 표준 `visualViewport`만 쓰므로 `ui`에 둔다(`web-client-ui.md` 2절).
 - `scene`은 API를 모른다. 기능이 응답을 장면 입력(사람 자리, 장식, 색 테마)으로 바꿔 넘긴다. 그래서 장면 엔진은 남의 답 본문을 받을 길이 없다.
-- `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `routes/+layout.ts`가 `platform.session`의 값(웹: 토큰 없음·`credentials: 'include'`, 앱: Bearer 읽기 함수)을 `api` 클라이언트에 넘긴다(`web-client-auth.md` 4절).
+- `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `features/auth`의 `startSession()`이 `platform.session`의 값(웹: 토큰 없음·`credentials: 'include'`, 앱: Bearer 읽기 함수)을 `api` 클라이언트에 넘긴다(`web-client-auth.md` 4절). `routes/+layout.ts`는 `startSession()`만 부른다.
+- 이유(#84): `routes/`는 표에서 `platform`을 import하지 않는다. 넘기는 자리를 `features/auth`(세션 담당, `platform`·`api`를 둘 다 import할 수 있음)로 옮겼다. 화면 코드는 플랫폼을 모른다(5절).
 
-### 2-3. 경계를 lint로 막기 (추천, 도구 이름은 첫 PR에서 Context7로 확인)
+### 2-3. 경계를 lint로 막기 (적용 #84, `web/eslint.config.js`)
 
-1. ESLint `import/no-restricted-paths`(eslint-plugin-import)의 zone으로 2-2 표를 그대로 적는다.
+1. ESLint `import-x/no-restricted-paths`(eslint-plugin-import-x)의 zone으로 2-2 표를 그대로 적는다. `routes/`의 `api`는 타입만이다: `no-restricted-imports`의 `allowTypeImports`로 값 import를 막는다. `routes/`의 `scene`은 `scene/index.ts`만이다.
 2. `no-restricted-imports`로 `@capacitor/*`를 `lib/platform/` 밖에서 막는다.
 3. `no-restricted-globals`·`no-restricted-properties`로 아래를 정해진 폴더 밖에서 막는다.
    - `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `BroadcastChannel`, `navigator.vibrate`, `navigator.share` → `lib/platform/`만.
    - `fetch` → `lib/api/`만.
 4. eslint-plugin-svelte `svelte/no-at-html-tags`를 켠다. 이유: `{@html}`은 XSS 길이다. XSS가 나면 스크립트가 로그인한 사람으로 요청을 보낸다(`web-client-auth.md` 2-5).
-5. 기능끼리는 `index.ts`만: `no-restricted-imports` 패턴 `$lib/features/*/!(index)`를 막는다.
-6. CI가 `npm run lint`를 돈다. 규칙을 끄는 주석은 이유를 같은 줄에 쓴다(workflow.md "린팅과 타입"과 같은 규칙).
+5. 기능끼리는 `index.ts`만: `no-restricted-imports` 정규식 `^#lib/features/[^/]+/(?!index\.js$)`와 기능 폴더별 zone으로 막는다.
+6. 생성 타입(`lib/api/schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(`no-restricted-imports`, `web-client-rules.md` 1-1).
+7. 화면에 `placeholder` 속성을 두지 않는다(`no-restricted-syntax` 선택자 `SvelteAttribute[key.name='placeholder']`, `web-client-ui.md` 3-1).
+8. CI가 `npm run lint`를 돈다. 규칙을 끄는 주석은 이유를 같은 줄에 쓴다(workflow.md "린팅과 타입"과 같은 규칙).
+9. 검사: `web/tests/rules/lint-boundaries.test.ts`가 금지 예시마다 lint 실패를, 허용 방향마다 통과를 확인한다.
 
 ## 3. 상태와 데이터
 
