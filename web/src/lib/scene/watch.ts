@@ -42,7 +42,8 @@ export function browserWatchEnv(win: Window & typeof globalThis): WatchEnv {
 }
 
 /**
- * 시작하면 첫 프레임에 지금 크기의 구도를 준다. 그 뒤 크기·dpr이 바뀌면 다음 프레임에 한 번 준다
+ * 시작하면 바로(프레임을 기다리지 않고) 지금 크기의 구도를 준다. 첫 화면에 누르는 곳이 함께 나오게(web-client-scene.md 2-3).
+ * 그 뒤 크기·dpr이 바뀌면 다음 프레임에 한 번 준다
  * (한 프레임 안에 여러 번 바뀌어도 마지막 크기로 한 번). 돌려준 함수가 멈춘다.
  */
 export function watchSceneSize(
@@ -79,7 +80,7 @@ export function watchSceneSize(
 	const observer = new env.ResizeObserver(schedule);
 	observer.observe(box as never);
 	listenDpr();
-	schedule();
+	compute();
 
 	return () => {
 		stopped = true;
