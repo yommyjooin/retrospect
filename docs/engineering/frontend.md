@@ -1,6 +1,6 @@
 # 프론트 규칙: 구조, API 연결, 화면
 
-> 독자: 에이전트(frontend-dev, designer, qa-reviewer, PM). 상태: 확정 (2026-11-19, ADR 0008). 2026-12-05 #35 반영(대표 D-4: 장면 엔진·플랫폼 어댑터 폴더, 48px·13px, 설계는 `docs/architecture/web-client.md`). `web/`에 코드가 생기기 전에 정한 규칙이다. 첫 구현에서 맞지 않는 점이 나오면 이 문서를 먼저 고친다.
+> 독자: 에이전트(frontend-dev, designer, qa-reviewer, PM). 상태: 확정 (2026-11-19, ADR 0008). 2026-12-05 #35 반영(대표 D-4: 장면 엔진·플랫폼 어댑터 폴더, 48px·13px. 대표 D-1: 웹 세션은 API 쿠키. 설계는 `docs/architecture/web-client.md`). `web/`에 코드가 생기기 전에 정한 규칙이다. 첫 구현에서 맞지 않는 점이 나오면 이 문서를 먼저 고친다.
 
 ## 1. 구조
 
@@ -29,7 +29,9 @@ web/src/
 
 - 서버 OpenAPI(`/openapi.json`)에서 TypeScript 타입을 생성한다(`openapi-typescript`). 생성 파일은 손으로 고치지 않는다.
 - 서버 응답 모양이 바뀌면 타입을 다시 생성하고, 깨지는 화면을 같은 PR에서 고친다. CI에서 "생성 결과가 커밋된 것과 같은가"를 검사한다.
-- 세션 토큰 보관: D-1 결정 대기, `docs/architecture/web-client.md` 4절 참고. 서버 API에는 `Authorization: Bearer`로 보낸다.
+- 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
+- 앱(Capacitor)은 `Authorization: Bearer`로 보낸다. 토큰은 Keychain/Keystore에 두고 `lib/platform`만 다룬다.
+- 근거와 세부(CORS·CSRF·XSS 줄이기)는 ADR 0009, `docs/architecture/web-client-auth.md`. 서버의 쿠키 발급은 auth 계약 변경 뒤다(예정).
 - 오류는 서버의 `{"error": "<코드>"}`를 코드별 화면 문구로 바꾼다. 문구는 `features/<기능>/messages.ts`에 모은다.
 
 ## 3. 화면 원칙
@@ -44,4 +46,4 @@ web/src/
 
 - 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 걸기 → 공개일에 열기.
 - 인수 테스트는 `web/tests/acceptance/`, test-designer가 계약과 화면 명세로 먼저 쓴다(`docs/engineering/testing.md`).
-- 원칙 검사(48px·13px·대비·본문 누출·쿠키 없음)는 `docs/architecture/web-client-rules.md` 1절.
+- 원칙 검사(48px·13px·대비·본문 누출·JS에 토큰 없음)는 `docs/architecture/web-client-rules.md` 1절.

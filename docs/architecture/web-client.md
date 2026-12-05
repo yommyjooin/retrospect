@@ -4,12 +4,13 @@
 
 - 이슈 #35, 2026-12-05 frontend-dev. `web/` 코드는 아직 없다. 이 문서는 첫 코드 전에 구조를 정하는 설계안이다.
 - 문서 목록
-  - 이 문서: 빌드·라우팅, 폴더, 상태, 인증, 플랫폼 어댑터.
+  - 이 문서: 빌드·라우팅, 폴더, 상태, 플랫폼 어댑터.
+  - [`web-client-auth.md`](web-client-auth.md): 웹 세션(쿠키)·앱 토큰, CORS·CSRF, 측정, 오류 수집, 서버 몫 표.
   - [`web-client-ui.md`](web-client-ui.md): 디자인 토큰, 글꼴, 색 테마, 키보드, 문구, 접근성.
   - [`web-client-scene.md`](web-client-scene.md): 장면 엔진, 정수 배율 그리기, 사람 아이콘.
   - [`web-client-parts.md`](web-client-parts.md): 시트 두 높이와 끌기, 쓰던 글, 입력 마스크, 남은 시간.
   - [`web-client-rules.md`](web-client-rules.md): 원칙을 테스트로, 기준 문서 부딪침, 승인되면 바꿀 문장, 대표 결정, 용어집 제안, 앱 심사 대비(7절).
-- 결정 기록: [ADR 0009](../decisions/0009-web-client-spa-capacitor.md)(상태: 제안).
+- 결정 기록: [ADR 0009](../decisions/0009-web-client-spa-capacitor.md)(상태: 결정 2026-12-05).
 - 표기: "결정"은 대표나 ADR이 정한 것이다. "추천"은 이 문서의 제안이다. "가정"은 확인하지 못한 사실이다. "예정"은 계획이다.
 - 근거 문서
   - 구조: `docs/engineering/frontend.md`, ADR 0004(호스팅), 0007(세션 토큰), 0008(기능별 폴더), `overview.md` "플랫폼 로드맵".
@@ -58,7 +59,7 @@
 - 추천: 빌드 결과에 `404.html`을 두지 않는다. Pages와 Workers 중 어느 쪽인지는 `docs/ops/deploy.md`에서 정한다(예정). 비용은 그 문서에서 따진다.
 - 추천: `static/_headers`로 두 가지를 정한다.
   1. 캐시: `/_app/immutable/*`는 1년 캐시. `index.html`은 `no-cache`(새 배포가 바로 보이게).
-  2. 보안 헤더: CSP(4-4), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
+  2. 보안 헤더: CSP(`web-client-auth.md` 2-5), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - 가정: `_headers`가 Pages와 Workers 정적 자산 둘 다에서 같은 형식으로 동작한다. 배포 문서를 쓸 때 확인한다.
 
 ### 1-4. 딥링크·유니버설 링크와 웹 fallback (예정: 스토어 앱)
@@ -113,16 +114,16 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 
 - `ui`는 기능도, API도, 플랫폼도 모른다. 키보드 액션은 웹 표준 `visualViewport`만 쓰므로 `ui`에 둔다(`web-client-ui.md` 2절).
 - `scene`은 API를 모른다. 기능이 응답을 장면 입력(사람 자리, 장식, 색 테마)으로 바꿔 넘긴다. 그래서 장면 엔진은 남의 답 본문을 받을 길이 없다.
-- `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `routes/+layout.ts`가 `platform`의 토큰 읽기 함수를 `api` 클라이언트에 넘긴다.
+- `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `routes/+layout.ts`가 `platform.session`의 값(웹: 토큰 없음·`credentials: 'include'`, 앱: Bearer 읽기 함수)을 `api` 클라이언트에 넘긴다(`web-client-auth.md` 4절).
 
 ### 2-3. 경계를 lint로 막기 (추천, 도구 이름은 첫 PR에서 Context7로 확인)
 
 1. ESLint `import/no-restricted-paths`(eslint-plugin-import)의 zone으로 2-2 표를 그대로 적는다.
 2. `no-restricted-imports`로 `@capacitor/*`를 `lib/platform/` 밖에서 막는다.
 3. `no-restricted-globals`·`no-restricted-properties`로 아래를 정해진 폴더 밖에서 막는다.
-   - `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `navigator.vibrate`, `navigator.share` → `lib/platform/`만.
+   - `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `BroadcastChannel`, `navigator.vibrate`, `navigator.share` → `lib/platform/`만.
    - `fetch` → `lib/api/`만.
-4. eslint-plugin-svelte `svelte/no-at-html-tags`를 켠다. 이유: `{@html}`은 XSS 길이고, 웹은 토큰을 JS 저장소에 둔다(4-2).
+4. eslint-plugin-svelte `svelte/no-at-html-tags`를 켠다. 이유: `{@html}`은 XSS 길이다. XSS가 나면 스크립트가 로그인한 사람으로 요청을 보낸다(`web-client-auth.md` 2-5).
 5. 기능끼리는 `index.ts`만: `no-restricted-imports` 패턴 `$lib/features/*/!(index)`를 막는다.
 6. CI가 `npm run lint`를 돈다. 규칙을 끄는 주석은 이유를 같은 줄에 쓴다(workflow.md "린팅과 타입"과 같은 규칙).
 
@@ -134,11 +135,11 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 |---|---|---|---|
 | 화면 상태 | 시트 열림, 넘겨보기 위치, 닉네임 칸 값 | 컴포넌트의 Svelte `$state`. 시트 열림은 shallow routing의 `page.state` | 화면을 떠나면 사라진다 |
 | 서버 데이터 | 시즌, 시즌 요약, 답 목록, 내 닉네임 | `lib/api`의 메모리 캐시(주소별). 바꾸는 요청이 성공하면 관련 주소를 비운다 | 메모리만. 새로고침하면 다시 받는다 |
-| 기기 저장 | 세션 토큰, 쓰던 글, 첫 진입 안내 봄 표시 | `lib/platform` 저장 어댑터(5절) | 아래 3-2 |
+| 기기 저장 | 쓰던 글, 첫 진입 안내 봄 표시, 얼굴 임시 저장(`iconDraft`), 앱만 세션 토큰. 웹 세션은 쿠키라 JS 저장소에 없다(`web-client-auth.md` 2절) | `lib/platform` 저장 어댑터(5절) | 아래 3-2 |
 
 - 추천: 서버 데이터 캐시 라이브러리(TanStack Query 등)를 처음에는 쓰지 않는다. 이유: 엔드포인트가 열 개 안팎이다. 다시 볼 조건: 같은 데이터를 세 화면 넘게 따로 고치기 시작하면.
 - 공개 전에는 답 목록(`GET /invites/{code}/answers`)에서 `is_mine: true` 행만 쓴다. 남의 행은 세지도 그리지도 않는다. 이유: #76에서 서버가 남의 행을 숨기기 전까지의 방어다(flows C-3, 12-04 Q2-5).
-- 금지: 서버 데이터(남의 닉네임, 남의 답 본문, 시즌 요약)를 기기 저장소에 쓰지 않는다. 공개 뒤의 본문도 쓰지 않는다. 이유: 열람 자격(함께한 사람, 12-05 A)이 바뀌어도 기기에 남는다. 2-3의 lint와 `web-client-rules.md` 1절의 테스트로 막는다.
+- 금지: 서버 데이터(남의 닉네임, 남의 답 본문, 시즌 요약, 연출 본 시각)를 기기 저장소에 쓰지 않는다. 공개 뒤의 본문도 쓰지 않는다. 이유: 열람 자격(함께한 사람, 12-05 A)이 바뀌어도 기기에 남는다. 2-3의 lint와 `web-client-rules.md` 1절의 테스트로 막는다.
 
 ### 3-2. 쓰던 글 (12-04 Q3-3 결정, 단위·지우기·기간은 결정 12-05 D-8)
 
@@ -158,8 +159,8 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 결정: 쓰는 건 로그인 전에도 된다. 로그인은 걸 때 한다. 단계별 저장 상태 표는 `web-client-parts.md` 2-4.
 
 1. 처음 온 사람이 종이 글쓰기에서 쓴다. 3-2 규칙으로 기기에 저장된다.
-2. "걸기"를 누른다. 토큰이 없으면 로그인 시트가 글쓰기 위에 열린다(shallow routing).
-3. 번호 → 인증번호(`POST /auth/otp/verify`) → 토큰을 저장한다(4절).
+2. "걸기"를 누른다. 로그인 전이면 로그인 시트가 글쓰기 위에 열린다(shallow routing).
+3. 번호 → 인증번호(`POST /auth/otp/verify`) → 세션을 받는다(웹: 서버가 쿠키를 준다, 앱: 토큰을 저장한다, `web-client-auth.md` 2-2·3절).
 4. `GET /me/nickname`이 `null`이면 닉네임 짓기 화면을 연다. 버튼은 "이 이름으로 걸기"다(12-05 Q4-7).
 5. 시즌 요약에서 그 질문의 `has_mine`을 본다. `summary`가 `null`(아직 볼 수 있는 계정이 아님)이면 내 답이 없다고 본다. `true`면 두 답을 보여 주고 고르게 한다(12-05 Q3-8). 고르지 않은 답의 처리는 #76 계약을 따른다(예정).
 6. `POST /invites/{code}/answers`에 기기의 글을 보낸다.
@@ -175,81 +176,26 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 화면의 남은 시간(인증번호 3:00, 다시 받기)은 서버가 준 길이를 `performance.now()`로 센다. 벽시계를 쓰지 않는다(`web-client-parts.md` 4절).
 - 마당을 연 채로 공개 시각이 지나면 다음 진입 때 공개일 연출을 보인다(12-04 Q6-3). 화면이 스스로 다시 불러오지 않는다.
 
-## 4. 인증: 토큰 보관, Bearer, CORS
+### 3-5. 공개일 연출 봄 기록 (결정 12-05 D-5)
 
-### 4-1. 부딪침: "SvelteKit 서버가 httpOnly 쿠키에 둔다"
+- 결정: "연출 봄" 기록은 서버에 둔다. 시즌 × 사람마다 "연출 본 시각" 하나다. 계약은 #76에 더한다(예정, `web-client-auth.md` 8절 10).
+- 결정: 로그인 전에는 연출을 보지 않는다. 로그인 전 사람의 공개 후 마당은 flows Q6-9가 정한다(planner 몫).
+- 순서:
+  1. 로그인한 사람이 공개 후 그 시즌 마당에 들어온다.
+  2. 웹은 서버 응답에서 그 사람의 "연출 본 시각"을 본다. 값이 있으면 공개 후 마당을 그린다.
+  3. 값이 없으면 연출을 시작한다. 시작할 때 웹이 서버에 기록 요청을 보낸다.
+  4. 추천: 기록 요청이 실패해도 연출은 이어 간다. 다시 보내지 않는다. 다음 진입에 연출을 다시 보인다.
+- 추천: 움직임 줄이기로 마지막 장면만 그릴 때도 같은 때 기록한다.
+- 결정: "연출 다시 보기"를 둔다. 기록을 바꾸지 않는다. 서버에 요청을 보내지 않는다. 몇 번이든 본다.
+  - 추천: 자리는 공개 후 마당 메뉴다. 자리와 문구는 designer·content-writer가 정한다.
+- 추천: "첫 진입 안내 봄"은 기기 저장 그대로다(`platform.storage`). 이유: 로그인 전 사람이 보는 안내다.
 
-- `docs/engineering/frontend.md` 2절: "세션 토큰은 SvelteKit 서버(`hooks.server.ts`)가 httpOnly 쿠키에 두고 … 브라우저 JS가 토큰을 읽지 않는다."
-- `docs/product/requirements/auth.md` 37행 "세션 전달": "웹은 SvelteKit 서버가 토큰을 자기 httpOnly 쿠키에 둔다."
-- 결정(overview.md 로드맵 3): 웹은 adapter-static SPA(서버 기능 없음)다. 그래서 `hooks.server.ts`가 없다. 위 두 문장은 이 결정과 함께 지킬 수 없다.
-- 계약 auth는 세션을 `Authorization: Bearer`로만 받는다. 토큰은 `POST /auth/otp/verify` 응답 본문 `token`으로 온다. 쿠키를 주는 엔드포인트는 없다.
-- 토큰은 발급 + 30일에 끝난다(절대 만료, 연장 없음, 계약 auth). 새로 받는 길은 문자 인증뿐이다. 문자는 보낼 때마다 돈이 든다(ADR 0005).
-- 이 부딪침은 대표 결정이다(`web-client-rules.md` D-1, 대기). 아래는 선택지와 추천이다. 측정 스크립트를 넣기로 해서(D-6) W1의 위험이 커진다(4-2 W1 단점).
+## 4. 인증·측정·오류 수집 (→ `web-client-auth.md`)
 
-### 4-2. 웹 토큰 보관 선택지
-
-| 선택지 | 장점 | 단점 |
-|---|---|---|
-| W1 `localStorage` | 30일 유지. 탭·새로고침·카카오톡 안 브라우저를 다시 열어도 로그인 그대로. 서버 변경 없음 | XSS가 일어나면 스크립트가 토큰을 읽어 밖으로 보낼 수 있다. 훔친 토큰은 그 사람이 로그아웃하기 전까지 최대 30일 쓰인다. 같은 페이지에서 도는 측정 스크립트(D-6)도 토큰을 읽을 수 있다 |
-| W2 `sessionStorage` | 탭을 닫으면 사라진다 | XSS에는 W1과 같이 약하다. 카카오톡에서 링크를 다시 열 때마다 새 탭이라 다시 문자 인증 → 문자 비용과 "가볍게" 원칙에 어긋난다 |
-| W3 메모리만 | XSS가 저장소를 훑어도 없다 | 새로고침하면 로그아웃. 쓸 수 없다 |
-| W4 웹 도메인 앞 작은 프록시(Cloudflare Worker 등)가 httpOnly 쿠키를 들고 API에 Bearer를 붙인다 | JS가 토큰을 못 읽는다(frontend.md 2절 취지 그대로). 같은 도메인이라 CORS가 없다 | "서버 기능 없음" 결정을 사실상 되돌린다. 모든 API 요청이 한 번 더 거친다(공개일 부하). 호출 수만큼 비용이 들 수 있다. CSRF 방어를 따로 둔다. 앱은 이 길을 쓰지 않아 인증 경로가 둘이 된다 |
-| W5 API가 직접 httpOnly 쿠키를 준다(웹 `example.kr`, API `api.example.kr`처럼 같은 사이트) | JS가 토큰을 못 읽는다. 프록시 없음 | 계약 auth 변경(쿠키 발급, CSRF). 웹과 API가 같은 등록 도메인 아래여야 한다. 지금 웹은 Cloudflare, API는 Cloud Run 기본 주소라 도메인 설정이 먼저다. overview.md "쿠키에만 의존하지 않는다"와 함께 두 경로를 유지한다 |
-
-- 추천: 12/25는 W1 + XSS 줄이기. 이유: 서버 기능 없음(결정)과 30일 로그인(계약)을 함께 지키는 길은 W1뿐이다. W4·W5는 비용이나 계약 변경이 든다.
-- W1의 XSS 줄이기(모두 코드로 확인한다, `web-client-rules.md` 1절):
-  1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' <API 주소>`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
-  2. 가정: SvelteKit `kit.csp`(mode `hash`)가 fallback `index.html`의 시작 스크립트 해시를 넣는다. 첫 빌드에서 확인한다. 안 되면 `_headers`에 해시를 손으로 넣는 빌드 단계를 둔다.
-  3. 제3자 스크립트는 측정 스크립트 하나만 둔다(결정 12-05 D-6, 도구 미정). CSP `script-src`·`connect-src`에 그 출처만 더한다. 광고·위젯은 넣지 않는다. 오류 보고 도구는 12/25에 쓰지 않는다(결정 12-05 D-9).
-  4. `{@html}` 금지(2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
-  5. 토큰은 `lib/platform/token` 한 곳만 읽고 쓴다. 로그·오류 화면·오류 보고에 넣지 않는다.
-  6. 로그아웃은 `POST /auth/logout`(서버에서 무효) 뒤 기기에서 지운다.
-- 다시 볼 조건: 웹 도메인과 API 도메인이 같은 사이트로 정해지면 W5를 다시 본다.
-- 민감한 값 규칙(계약 auth "응답·로그에 나오지 않는다"를 클라이언트로 넓힘): 번호 원문, 인증번호, 세션 토큰, 답 본문을 아래 어디에도 넣지 않는다.
-  1. 콘솔(`console.*`, 개발 빌드 포함).
-  2. URL(경로·쿼리·해시). 번호·인증번호 검사는 요청 본문으로만 보낸다.
-  3. 오류 화면과 오류 보고(D-9로 나중에 붙이면 보내기 전에 걸러낸다).
-  5. 측정 도구로 보내는 내용. 경로의 초대 코드는 가린다: `/i/7K3M-Q9TD/write/<id>` → `/i/:code/write/:id`. 쿼리·해시는 보내지 않는다.
-  4. 기기 저장소. 예외는 하나다: 쓰던 글의 내 본문(`Draft.body`, 3-2). 저장 어댑터의 `Token` 타입은 `{ token, expires_at }`뿐이고 `user.phone`(가린 번호)도 넣지 않는다.
-
-### 4-3. 앱 토큰 보관 (결정 12-05 D-2, 스토어 앱 예정)
-
-| 선택지 | 장점 | 단점 |
-|---|---|---|
-| A1 Capacitor Preferences | 공식 플러그인 | iOS `UserDefaults`, Android `SharedPreferences`에 그대로 둔다. 암호화가 아니다(https://capacitorjs.com/docs/apis/preferences) |
-| A2 Keychain/Keystore 플러그인(예: `@aparajita/capacitor-secure-storage` 8.0.0) | iOS Keychain, Android Keystore 키로 AES-GCM 암호화 | 커뮤니티 플러그인이다. 웹 구현은 암호화 없는 `localStorage`라 웹에서 쓰지 않는다 |
-| A3 웹뷰 `localStorage` | 웹과 코드 하나 | A1보다 약하다. 가정: 저장 공간이 모자라면 지워질 수 있다 |
-
-- 결정(대표 12-05, D-2): A2. 토큰 어댑터만 웹(W1)과 앱(A2)으로 나눈다(5절).
-- 확인한 사실: 위 플러그인 README는 iOS Keychain, Android Keystore + AES-GCM, 웹은 디버그용 `localStorage`라고 적는다(unpkg `@aparajita/capacitor-secure-storage@8.0.0`, 2026-12-05 확인).
-- 가정: 이 플러그인이 Swift Package Manager로 설치된다. README에는 SPM 데모만 있다. 앱 작업 첫날 확인한다. 안 되면 다른 Keychain 플러그인을 고른다.
-
-### 4-4. 요청 규칙
-
-- `lib/api` 클라이언트가 모든 요청을 보낸다. 토큰이 있으면 `Authorization: Bearer <token>`을 붙인다.
-- `fetch`에 `credentials: 'omit'`을 준다. 웹도 앱도 쿠키를 쓰지 않는다(overview.md "쿠키에만 의존하지 않는다").
-- `401 unauthorized`를 받으면 기기의 토큰을 지운다. 그 화면에서 할 일이 로그인이 필요한 일이면 로그인 시트를 연다. 쓰던 글은 그대로다.
-- 토큰과 함께 `expires_at`도 저장한다. 앱이 시작할 때 지났으면 요청 없이 지운다.
-- `fetch`에 `cache: 'no-store'`를 준다. 이유: 서버 응답에 `Cache-Control`이 없어 브라우저 HTTP 캐시(디스크)에 답 본문이 남을 수 있다.
-- 계정 삭제(`POST /me/delete` 204)가 끝나면 이 기기의 토큰과 `draft:*`를 모두 지운다.
-
-### 4-5. CORS (부딪침: 서버에 아직 없음)
-
-- 결정(ADR 0004): 웹(Cloudflare)과 API(Cloud Run)는 도메인이 다르다. ADR 0004 "결과"는 CORS와 토큰 정책을 아키텍처 문서에 적으라고 한다. 이 절이 그 자리다.
-- 사실: 서버(`server/app`)에 CORS 설정이 없다. `docs/ops/deploy.md` "출시 전에 아직 남은 것" 5번이 "웹 도메인이 정해지면 CORS"다.
-- 웹이 API에 요청하려면 서버가 아래를 해야 한다(backend-dev 몫, 계약 변경 여부는 PM이 정함):
-
-| 항목 | 값 | 이유 |
-|---|---|---|
-| 허용 출처 | 운영 웹 주소, `capacitor://localhost`(iOS 앱), `https://localhost`(Android 앱), 개발 주소는 개발 설정에서만 | Capacitor 8 기본값: `iosScheme` `capacitor`, `androidScheme` `https`, `hostname` `localhost`(https://capacitorjs.com/docs/config) |
-| 허용 메서드 | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | 계약의 엔드포인트 |
-| 허용 요청 헤더 | `Authorization`, `Content-Type` | Bearer와 JSON 때문에 사전 요청(preflight)이 생긴다 |
-| 노출 응답 헤더 | `Retry-After` | CORS 기본 공개 헤더가 아니다. 노출하지 않으면 웹 JS가 429 길이를 못 읽는다(`web-client-ui.md` 3-3) |
-| 자격 증명 | 허용하지 않음(`Access-Control-Allow-Credentials` 없음) | 쿠키를 쓰지 않는다 |
-| 캐시(CORS 밖, 같은 이슈) | 인증이 필요한 모든 응답에 `Cache-Control: no-store` | 브라우저·중간 캐시에 답 본문·닉네임이 남지 않게. 클라이언트의 `cache: 'no-store'`와 함께 둔다 |
-| 사전 요청 캐시 | `Access-Control-Max-Age` 큰 값(예: 600초 이상) | 공개일에 사전 요청이 요청 수를 늘린다. 가정: 브라우저마다 상한이 다르다 |
-
-- 추천: 웹 주소가 정해지면 backend-dev 이슈를 연다(CORS + `Cache-Control`). 정해지기 전에는 개발 주소만 허용한다.
+- 전문은 [`web-client-auth.md`](web-client-auth.md)에 있다. 서버가 할 일 목록은 그 문서 8절이다.
+- 결정(대표 12-05, D-1): 웹 세션은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키다. 브라우저 JS는 토큰을 읽지 않는다. `fetch`는 `credentials: 'include'`다.
+- 결정(D-2): 앱은 `Authorization: Bearer` + Keychain/Keystore다. 서버는 쿠키와 Bearer를 둘 다 받는다.
+- 결정(D-6): 측정은 Cloudflare Web Analytics + 서버 이벤트다. 결정(D-9): 오류는 클라이언트와 서버 모두에서 모은다. 도구는 대기다.
 
 ## 5. 플랫폼 어댑터 (`lib/platform/`)
 
@@ -261,8 +207,8 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | `push` | 없음(알림은 미룸, 12-04 Q6-2·Q13-1) | `@capacitor/push-notifications`(APNs/FCM) | 아니오 [이후] |
 | `share({ text, url, files? })` | `navigator.share`, 없으면 주소 복사 + 토스트 | `@capacitor/share` | 예(초대 링크 다시 보내기, 12-04 Q10-6) |
 | `saveImage(blob, name)` | 파일을 줄 수 있으면 `navigator.share({ files })`, 아니면 내려받기 | 가정: 커뮤니티 사진첩 플러그인(예: `@capacitor-community/media`) 또는 Filesystem + 공유. 앱 작업 때 고른다 | 단체 사진 [1/8 전], 공유 이미지 [12/25 넘김 2] |
-| `token` | `localStorage`(4-2 W1, 대표 결정 대기) | Keychain/Keystore 플러그인(4-3 A2) | 예 |
-| `storage`(비밀 아닌 값: 쓰던 글, 안내 봄 표시) | `localStorage` | `@capacitor/preferences` | 예 |
+| `session` | 토큰 없음(no-op). `credentials: 'include'`, 로그인·로그아웃을 `BroadcastChannel`로 다른 탭에 알림(`web-client-auth.md` 2-4) | Bearer. 토큰은 Keychain/Keystore 플러그인(`web-client-auth.md` 3절, D-2) | 예 |
+| `storage`(비밀 아닌 값: 쓰던 글, 첫 진입 안내 봄, `iconDraft`) | `localStorage` | `@capacitor/preferences` | 예 |
 | `deepLinks.onOpen(cb)` | 없음(주소가 곧 경로) | `@capacitor/app` `appUrlOpen` | 아니오 |
 | `backButton.onPress(cb)` | 없음(브라우저 뒤로 = 기록) | `@capacitor/app` `backButton` → 열린 시트를 닫거나 `history.back()` | 아니오 |
 | `info` | `{ native: false }` | `{ native: true, os }` | 예 |
