@@ -34,14 +34,14 @@
 
 | 무엇 | 어떻게 | 도구 |
 |---|---|---|
-| 요청 | 웹: `credentials: 'include'`, `Authorization` 없음, 사용자 정의 헤더 있음. 앱: `credentials: 'omit'` + `Authorization: Bearer`. 오류 보고 요청은 둘 다 `'omit'` | Vitest(가짜 `fetch`, 가짜 `platform.session` 둘) |
+| 요청 | 웹: `credentials: 'include'`, `Authorization` 없음, 사용자 정의 헤더 있음. 앱: `credentials: 'omit'` + `Authorization: Bearer`. 오류 보고·측정 요청은 둘 다 `'omit'` | Vitest(가짜 `fetch`, 가짜 `platform.session` 둘) |
 | JS에 토큰 없음 | 로그인 흐름 뒤 `document.cookie`에 세션 쿠키 이름이 없다. `localStorage`·`sessionStorage`·IndexedDB에 토큰 값이 없다. 로그인 응답 본문에 `token`이 없다 | Playwright + 진짜 서버 |
 | 쿠키 속성 | `context.cookies()`의 세션 쿠키가 `httpOnly: true`, `secure: true`, `sameSite`가 `Lax` 또는 `Strict`, 만료가 30일 이하 | Playwright + 진짜 서버 |
 | 로그아웃·계정 삭제 | 끝난 뒤 세션 쿠키가 없고 `GET /auth/me`가 401이다. `draft:*`·`iconDraft`가 없다 | Playwright + 진짜 서버 |
 | 401 | 웹: 메모리 로그인 상태가 꺼지고 쓰던 글은 남는다. 앱: 토큰이 지워지고 쓰던 글은 남는다 | Vitest |
 | 탭 여러 개 | 한 탭에서 로그아웃하면 다른 탭이 로그인 전 상태가 된다(`BroadcastChannel`). 알림 없이도 다음 요청 401에 로그인 전이 된다 | Playwright(한 context에 page 둘) |
 | 민감한 값이 새지 않음 | 시험 번호(`010-0000-xxxx` 표식), 받은 인증번호, 세션 토큰, 내 답 본문 표식이 로그인·걸기 흐름 동안 콘솔, URL(쿼리·해시 포함), 오류 화면 글에 없다. 기기 저장소에는 `Draft.body`의 내 본문만 있다(`web-client-auth.md` 2-6). 앱 `Token` 저장값에 `phone` 키가 없다 | Playwright, Vitest |
-| 오류 보고 | 일부러 낸 오류(메시지에 번호·인증번호·초대 코드·`Bearer` 표식)의 보고 본문에 표식이 없다. 경로는 `/i/:code` 모양이다(`web-client-auth.md` 7-1) | Vitest(거르기 함수), Playwright(요청 가로채기) |
+| 오류 보고 | 일부러 낸 오류(메시지에 번호·인증번호·초대 코드·`Bearer` 표식)의 보고 본문에 표식이 없다. 경로는 경로 틀(`/i/[code]/…`)이다(`web-client-auth.md` 2-6 5, 7-1) | Vitest(거르기 함수), Playwright(요청 가로채기) |
 | 측정 요청 | 웹이 우리 API로 보내는 측정·오류 보고 요청에 실제 초대 코드·id(경로 틀만), 번호, 인증번호, 토큰, 답 본문, 쿼리·해시가 없다. 웹이 우리 API 밖으로 측정 요청을 보내지 않는다. CSP `script-src`·`connect-src`에 외부 출처가 없다. `Referrer-Policy: same-origin` | Playwright(요청 가로채기), 빌드 결과 `_headers` 검사 |
 | XSS 줄이기 | `{@html}` 금지, CSP 헤더가 배포 결과에 있다 | eslint `svelte/no-at-html-tags`, 빌드 결과 `_headers` 검사(Vitest) |
 
