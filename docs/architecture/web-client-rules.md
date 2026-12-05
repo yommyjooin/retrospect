@@ -1,0 +1,153 @@
+> 독자: 에이전트와 사람. 상태: 초안.
+
+# 웹 클라이언트 구조 — 원칙 검사, 부딪침, 대표 결정
+
+- 이슈 #35, 2026-12-05 frontend-dev. 구조 본문은 [`web-client.md`](web-client.md), 화면 쪽은 [`web-client-ui.md`](web-client-ui.md)에 있다.
+- 표기는 `web-client.md`와 같다: "결정" / "추천" / "가정" / "예정".
+
+## 1. 원칙을 코드와 테스트로
+
+- 이 절의 검사는 frontend-dev가 만든다. 인수 테스트(`web/tests/acceptance/`)는 test-designer가 따로 쓴다(frontend.md 4절).
+- CI가 PR마다 돈다: `svelte-check`(타입), `eslint`, `vitest`, `playwright`.
+- Playwright 프로젝트: Chromium·WebKit, 폭 360×740과 390×844, 테마 남색·초록. 화면은 모의 API로 상태마다 연다(화면 목록은 flow-01-entry.md 정지 화면 번호를 따른다).
+- 가정: Playwright WebKit은 iOS Safari의 키보드 동작을 흉내 내지 못한다. 키보드는 2절의 실제 기기 확인으로 본다.
+
+### 1-1. 공개 전 남의 답 본문이 클라이언트 상태에 들어오지 않는다
+
+서버가 주지 않는 것이 먼저다(AGENTS.md). 클라이언트 검사는 "들어와도 그리거나 남기지 않는다"를 더한다.
+
+| 무엇 | 어떻게 | 도구 |
+|---|---|---|
+| 타입 | `lib/api/answers.ts`의 `toAnswerView(item)`만 `AnswerItem`을 화면 모델로 바꾼다. 결과는 `MyAnswer { isMine: true; body: string }` / `SealedAnswer { isMine: false; body: null }` / `OpenAnswer { isMine: false; body: string }` 셋 중 하나다. 남의 본문을 그리는 부품은 `OpenAnswer`만 받는다. `OpenAnswer`는 응답 `body`가 `null`이 아닐 때만 만들어진다 | `svelte-check`, Vitest `expectTypeOf` |
+| 생성 타입 직접 쓰기 금지 | `lib/api/schema.d.ts`의 `AnswerItem`을 `lib/api` 밖에서 import하지 않는다 | eslint `no-restricted-imports` |
+| 장면 엔진 | `SceneInput`에 본문 칸이 없다(`web-client-ui.md` 4-3) | `svelte-check` |
+| 개수 | `lib/api` 변환이 `answer_count`(InviteSeason, SeasonDetail, SeasonSummary)를 화면 모델에 넣지 않는다. 결정 12-04 Q2-5: 공개 전 개수를 화면과 API에서 뺀다. 계약에서 빠지기(#76) 전까지 클라이언트가 버린다 | Vitest: 변환 결과에 `count`가 든 키가 없다 |
+| 기기 저장 | 저장 어댑터는 `Token`, `Draft`, `SeenFlag` 타입만 받는다. `localStorage` 등은 `lib/platform` 밖에서 금지 | `svelte-check`, eslint(`web-client.md` 2-3) |
+| 실제 흐름 | 시험 서버에 공개 전 시즌을 만들고 다른 계정의 답 본문에 표식 글(예: `LEAK-<무작위>`)을 넣는다. 내 계정으로 마당·질문 시트·글쓰기를 돈다. ① 받은 모든 응답 본문 ② `localStorage`·`sessionStorage`·IndexedDB·Cache Storage ③ 화면 글 어디에도 표식이 없다 | Playwright + 진짜 서버(`docs/engineering/testing.md` "진짜 DB") |
+| 공개 뒤 | 같은 시즌을 공개 뒤로 돌린 뒤 ②에 표식이 없다(공개 뒤 본문도 기기에 남기지 않는다, `web-client.md` 3-1) | Playwright |
+
+### 1-2. 인증은 Bearer, 쿠키에 기대지 않는다
+
+| 무엇 | 어떻게 | 도구 |
+|---|---|---|
+| 요청 | `lib/api` 클라이언트가 `credentials: 'omit'`과 `Authorization: Bearer`를 붙인다 | Vitest(가짜 `fetch`) |
+| 쿠키 없음 | 로그인 흐름 뒤 `document.cookie === ''`이고 브라우저 쿠키 저장소가 비어 있다 | Playwright `context.cookies()` |
+| 토큰이 새지 않음 | 로그인 흐름 동안 콘솔 메시지, 화면 글, 주소(URL)에 토큰 문자열이 없다 | Playwright |
+| 401 | `401`을 받으면 토큰이 지워지고 쓰던 글은 남는다 | Vitest |
+| XSS 줄이기 | `{@html}` 금지, CSP 헤더가 배포 결과에 있다 | eslint `svelte/no-at-html-tags`, 빌드 결과 `_headers` 검사(Vitest) |
+
+### 1-3. 터치 48px · 글자 13px · 대비 AA · 움직임 줄이기
+
+`design/tools/check.py`가 시안에서 하는 검사를 웹 화면에 같은 기준으로 한다.
+
+| 검사 | 기준 | 도구 |
+|---|---|---|
+| 터치 영역 | 보이는 `button`, `a[href]`, `input`, `textarea`, `select`, `[role=button]`, `[role=tab]`, `[tabindex="0"]`의 상자가 48×48px 이상. 예외 목록은 비어 있다 | Playwright `boundingBox()` |
+| 글자 크기 | 보이는 글이 있는 모든 요소의 계산된 `font-size`가 13px 이상. 입력칸은 16px 이상 | Playwright `getComputedStyle` |
+| 대비 | axe 규칙 `color-contrast`(태그 `wcag2aa`) 위반 0. 장면 위 글처럼 axe가 판단하지 못한 항목(incomplete)은 목록으로 남겨 PR에 붙인다 | `@axe-core/playwright` |
+| 토큰 대비 | 글자·바탕 토큰 쌍(`--tx`/`--bg` 두 테마, `--tx-sub`/`--bg`, `--cta-ink`/`--cta`, `--err`/`--paper`, `--meta`/`--paper2`)이 4.5:1 이상 | Vitest(대비 계산 함수) |
+| 움직임 줄이기 | `reducedMotion: 'reduce'`로 열면 `document.getAnimations()`가 비어 있고, 공개일 연출이 마지막 장면으로 바로 간다 | Playwright |
+| 토큰 맞춤 | `tokens.css`와 `design/current/a4-base.css`의 같은 이름 변수 값이 같다 | Vitest(`web-client-ui.md` 1-1) |
+
+### 1-4. 문구와 흐름
+
+| 검사 | 기준 | 도구 |
+|---|---|---|
+| 자리표시자 없음 | 화면에 `[placeholder]` 요소가 없다 | Playwright. 가정: eslint-plugin-svelte AST로 `placeholder` 속성을 막는 `no-restricted-syntax` 선택자를 쓸 수 있다(첫 PR에서 확인) |
+| 오류 문구 빠짐 없음 | 각 `messages.ts`가 `satisfies Record<엔드포인트 오류 코드, string>` | `svelte-check` |
+| 429 고르기 | `waitKind`가 `web-client-ui.md` 3-3 표의 경계값(60/61, 3600/3601, 헤더 없음)대로 | Vitest |
+| 번호·코드 칸 | flow-01-entry.md "입력 칸 규칙"의 예(`+82 10 1234 5678`, 커서, `-` 뒤 지우기, `O`→`0`) | Vitest |
+| 3탭 | 로그인한 사람이 초대 링크에서 트리 → 질문 줄 → 걸기 3번 누름으로 답을 건다 | Playwright(인수 테스트와 겹치면 인수 테스트를 따른다) |
+
+## 2. 실제 기기 확인 (자동 검사 밖)
+
+1. 아이폰 Safari 1대: 번호·인증번호·닉네임 화면에서 주 버튼이 키보드 바로 위에 있다. 종이 글쓰기의 아래 줄이 키보드 위에 있다.
+2. Android Chrome 1대: 같은 화면.
+3. 카카오톡 안 브라우저(아이폰·Android): 초대 링크가 마당으로 열린다. 로그인 뒤 다시 열어도 로그인이 남아 있다.
+4. 공개일 연출: 중간급 Android에서 끊김(초당 30프레임 아래)이 있는지 본다(`web-client-ui.md` 4-2 다시 볼 조건).
+
+## 3. 기준 문서끼리 부딪침
+
+### 3-1. 세션 토큰 쿠키 규칙 ↔ adapter-static SPA
+
+- `web-client.md` 4-1에 원문과 선택지가 있다. 대표 결정 D-1.
+
+### 3-2. 버튼 44px ↔ 48px
+
+| 문서 | 문장 | 날짜·상태 |
+|---|---|---|
+| `docs/engineering/frontend.md` 3절 | "버튼 크기 44px 이상" | 2026-11-19 확정(ADR 0008 때). `web/`이 없을 때 쓴 규칙 |
+| `docs/design/mobile-cyworld.md` 19행 | "누르는 것: 최소 48px" | a3 폰 규칙 |
+| `docs/design/mobile-a4.md` "규칙" | "a3 폰 규칙을 그대로 지킨다: … 48px 터치" | a4 기준 |
+| `docs/design/system.md` 5절 234행 | "누르는 영역은 모든 단계에서 48×48px 이상" | 초안(5절) |
+| `.claude/agents/designer.md` 21행 | "터치 영역 48px 이상, 글자 13px 이상" | 12-04에 맞춤(progress.md 12-05 노트) |
+| `system.md` 1-5 규칙 7 | "최소 크기. 13px은 메타·탭 라벨에만" | 12-05 확정 |
+
+- 판단: 48px이 맞다. 디자인 기준 문서 모두와 시안 점검(`check.py` "48px미만 0")이 48px이다. 44px은 디자인 기준이 정해지기 전의 프론트 문서에만 있다.
+- 사실: 48px을 대표가 따로 결정한 문장은 찾지 못했다. a3·a4 규칙과 designer 원칙이 출처다. frontend.md는 13px 하한도 적지 않았다.
+- 이 문서와 테스트(1-3)는 48px·13px을 쓴다. frontend.md 3절 문장은 승인 뒤 바꾼다(4절 표).
+
+### 3-3. frontend.md 1절 폴더에 장면 엔진·플랫폼 어댑터가 없다
+
+- frontend.md 1절은 `features/`(auth, season, answer, account), `ui/`, `api/`만 둔다. 오브제는 `ui/`에서 "틀 + 시즌 정보"로 그린다고 한다.
+- 12-03 이후 장면이 마당·공개일 연출·단체 사진·지난 시즌·아지트·닉네임 짓기에 되풀이된다(`web-client-ui.md` 4-1). 장면은 자리 계산·움직임·이미지 굽기가 있어 디자인 부품(`ui/`)보다 크다.
+- 추천: `lib/scene/`, `lib/platform/`을 더한다(`web-client.md` 2절). "오브제는 `ui/`에서" 문장은 "오브제는 `scene/`에서"로 바꾼다. 기능 코드가 오브제 종류를 분기하지 않는다는 규칙은 그대로다.
+
+### 3-4. flows.md v2 ↔ 12-05 결정 (웹 구조에 닿는 것만)
+
+| flows.md v2 | 12-05 결정(mobile-a4.md) | 이 문서가 따른 것 |
+|---|---|---|
+| ❓Q0-5 로그인 전 첫 주소·아래 탭 | Q0-5: 로그인 안 한 사람의 첫 주소는 "코드로 들어가기" 칸 + "새 시즌 만들기"만 | 12-05(`web-client.md` 1-2 `/`) |
+| ❓Q0-7 눈길 닉네임 | Q0-7: 로그인 전·걸기 전에는 닉네임 없는 모습(뒷모습 A안) | 12-05(`web-client-ui.md` 4-3) |
+| 4절 오류 표 429: "다시 받을 수 있는 시각"을 보인다 | 시각을 쓰지 않는다. `Retry-After` 길이로 문구를 고른다 | 12-05(`web-client-ui.md` 3-3) |
+| ❓Q4-7 닉네임 화면 | 인증번호 다음 한 화면, 버튼 "이 이름으로 걸기"/"이 이름으로 시작하기", 실패 뒤 다시 묻지 않음 | 12-05(`web-client.md` 3-3) |
+| ❓Q3-8 로그인 뒤 같은 질문에 답이 있음 | 두 답을 보여 주고 고르게 한다 | 12-05(`web-client.md` 3-3 5단계) |
+| 1-A 오류 "네트워크 끊김: 토스트 + 다시 시도" | 처음 불러올 때 끊김은 한 화면(다시 시도 = 다시 불러오기), 링크 오류 화면과 나눈다 | 12-05. 마당을 본 뒤의 끊김은 flows가 정할 때까지 토스트(flow-01-entry.md 명세 빈 곳 6) |
+| 0-4 공개 후 본문 "로그인한 사람에게, ❓Q7-12" | A: 함께한 사람과 시즌 주인만 | 12-05. 서버가 정한다. 웹은 응답대로 그린다 |
+| system.md 9-6 종이 글쓰기 흐린 안내 미정 | "둔다"(12-05 221행) | 12-05(`web-client-ui.md` 3-1) |
+
+### 3-5. 계약과 화면 결정이 다른 곳 (#76이 고칠 것, 웹은 기다린다)
+
+- 시즌 요약(`GET /invites/{code}/summary`)은 로그인이 필요하다. 결정(12-04 B안)은 로그인 없이 마당을 본다. 뒷모습 사람 수(12-05 Q0-7)를 로그인 없이 받을 엔드포인트가 없다(flows C-35). 계약이 생길 때까지 웹은 로그인 전 눈길을 비워 그린다(추천).
+- `answer_count`가 계약에 남아 있다(flows C-2). 웹은 1-1대로 버린다.
+- 색 테마 칸이 계약에 없다(flows C-10). 웹은 남색만 쓴다(`web-client-ui.md` 1-3).
+
+## 4. 승인되면 바꿀 문장
+
+이번 작업은 아래 파일을 고치지 않는다. 대표가 D-1·D-4를 정하면 PM(공용)·주인이 고친다.
+
+| 파일 | 전 | 후 |
+|---|---|---|
+| `docs/engineering/frontend.md` 1절 구조 블록 | `ui/`, `api/`만 | `scene/   # 장면 엔진: 픽셀 그림, 자리 계산, 그리기, 이미지 굽기`, `platform/   # 플랫폼 어댑터: 웹/앱 차이(진동, 공유, 사진첩, 토큰, 딥링크)` 두 줄을 더한다 |
+| `docs/engineering/frontend.md` 1절 | "오브제(트리, 케이크 등)는 `ui/`에서 …" | "오브제(트리, 케이크 등)는 `scene/`에서 …" |
+| `docs/engineering/frontend.md` 1절 | (없음) | "의존 방향과 lint 규칙은 `docs/architecture/web-client.md` 2절을 따른다." |
+| `docs/engineering/frontend.md` 2절 | "세션 토큰은 SvelteKit 서버(`hooks.server.ts`)가 httpOnly 쿠키에 두고, 서버 API에는 `Authorization: Bearer`로 보낸다. 브라우저 JS가 토큰을 읽지 않는다(`docs/product/requirements/auth.md`)." | (D-1이 W1이면) "세션 토큰은 `lib/platform/token`만 읽고 쓴다. 웹은 `localStorage`, 앱은 Keychain/Keystore에 둔다. 서버 API에는 `Authorization: Bearer`로 보내고 쿠키를 쓰지 않는다. XSS 줄이기는 `web-client.md` 4-2를 따른다." |
+| `docs/engineering/frontend.md` 3절 | "버튼 크기 44px 이상" | "누르는 영역 48×48px 이상, 글자 13px 이상(13px은 메타·탭 라벨만), 대비 AA" |
+| `docs/engineering/frontend.md` 4절 | (없음) | "원칙 검사(48px·13px·대비·본문 누출·쿠키 없음)는 `web-client-rules.md` 1절." |
+| `docs/product/requirements/auth.md` 37행 "세션 전달" 근거 칸 | "… 웹은 SvelteKit 서버가 토큰을 자기 httpOnly 쿠키에 둔다" | (D-1이 W1이면) "… 웹은 브라우저 저장소(`localStorage`), 앱은 Keychain/Keystore에 둔다(ADR 0009)" |
+| `docs/domain/glossary.md` "초대 링크" | "주소 형식은 웹이 정한다." | (D-3 뒤) "주소는 `https://<웹 도메인>/i/XXXX-XXXX`다." |
+
+## 5. 대표 결정이 필요한 것
+
+| # | 질문 | 선택지 (장점 / 단점) | 추천과 이유 | 기한 |
+|---|---|---|---|---|
+| D-1 | 웹에서 로그인 토큰을 어디에 두나. frontend.md 2절·요구사항 auth 37행의 "httpOnly 쿠키, JS가 못 읽음"을 바꾸는 보안 규칙 변경이다 | W1 `localStorage` / 30일 유지, 서버 변경 없음, XSS면 토큰이 털릴 수 있음. W2 `sessionStorage` / 탭 닫으면 끝, 카카오톡에서 열 때마다 문자 인증(비용). W4 Cloudflare 프록시 + httpOnly 쿠키 / JS가 못 읽음, 서버 기능 없음 결정을 되돌리고 요청마다 한 번 더 거침(비용 가능). W5 API가 같은 사이트 쿠키 발급 / JS가 못 읽음, 계약 auth 변경 + 도메인 정리 먼저 | W1 + CSP·`{@html}` 금지·제3자 스크립트 없음. 서버 기능 없음과 30일 로그인을 함께 지키는 길이 이것뿐이다. 도메인이 같은 사이트로 정해지면 W5를 다시 본다 | 코드 시작 전 |
+| D-2 | 앱에서 토큰을 어디에 두나 | A1 Preferences / 공식, 암호화 아님. A2 Keychain/Keystore 커뮤니티 플러그인 / 암호화, 커뮤니티 유지·SPM 확인 필요. A3 웹뷰 `localStorage` / 코드 하나, 가장 약함 | A2. 토큰은 30일 동안 계정 전체 권한이다. 플랫폼 어댑터라 웹 코드는 바뀌지 않는다 | 앱 출시 전 |
+| D-3 | 초대 링크 주소와 웹 도메인 | 경로: `/i/XXXX-XXXX` / 짧고 앱 링크 규칙이 하나. `/s/…`·`/invite/…` / 뜻이 보이나 길다. 쿼리(`/?code=`) / 유니버설 링크 경로 규칙이 어렵다. 도메인은 비용(등록비)이 든다 | `/i/XXXX-XXXX`. 퍼진 링크는 바꿀 수 없으므로 첫 초대 전에 고정한다. 도메인 이름·비용은 대표가 고른다 | 경로: 코드 시작 전. 도메인: 첫 초대 링크를 내보내기 전(12/25 배포 전) |
+| D-4 | frontend.md를 이 설계에 맞게 고쳐도 되나(4절 표: 48px·13px, `scene/`·`platform/`, 토큰 문장) | 고친다 / frontend.md가 이 설계와 같아진다. 그대로 둔다 / 에이전트가 44px·쿠키 규칙을 읽고 따른다 | 고친다. 디자인 기준(48px·13px)과 SPA 결정에 맞춘다 | 코드 시작 전 |
+| D-5 | "첫 진입 안내 봄", "공개일 연출 봄" 기록을 어디에 두나(proto-yard.md "저장 위치는 frontend-dev·backend-dev가 정함") | 기기 저장 / 계약 변경 없음, 다른 기기에서는 연출을 다시 봄. 서버(계정별) / "사람마다 한 번"(12-04 Q6-3)을 정확히 지킴, 계약·데이터 모델 추가(#76) | 12/25는 기기 저장. 연출을 두 번 보는 것은 해가 작고, 계약 정리(#76)가 이미 크다. 사람이 여러 기기를 쓰는 일이 늘면 서버로 옮긴다 | 공개일 연출 구현 전(코드 시작 전 권장) |
+| D-6 | 웹에 제3자 스크립트(접속 분석 등)를 넣나 | 넣지 않는다 / XSS 표면·개인정보 최소, 사용 통계 없음. 넣는다 / 통계, CSP에 외부 출처를 열고 토큰과 같은 페이지에서 남의 코드가 돈다(D-1 W1의 위험이 커짐) | 넣지 않는다. 필요하면 서버 로그로 센다. 넣고 싶어지면 그때 D-1을 다시 본다 | 코드 시작 전 |
+
+- 대표가 아니라 다른 주인이 정하는 것(참고): Cloudflare Pages/Workers 고르기(PM, `docs/ops/deploy.md`), 서버 CORS(backend-dev, `web-client.md` 4-5), 카카오·Apple 로그인 계약(로드맵 9).
+
+## 6. 용어집 제안 (PM이 정한다)
+
+이 세 문서는 아래 말을 용어집에 없이 썼다. 넣을지, 다른 이름으로 바꿀지 PM이 정한다.
+
+| 말 | 뜻(제안) | 코드 이름 |
+|---|---|---|
+| 장면 엔진 | 픽셀 장면(마당, 공개일 연출, 단체 사진, 아지트 방)을 그리고 자리를 계산하는 웹 모듈 | `lib/scene` |
+| 플랫폼 어댑터 | 웹과 스토어 앱이 다르게 하는 기기 기능(진동, 공유, 사진첩, 토큰 보관, 딥링크)을 한곳에 모은 웹 모듈 | `lib/platform` |
+| 쓰던 글 | 걸기 전 기기에 저장된 답 글(12-04 Q3-3) | `Draft` |
+| 색 테마 | 시즌 화면의 바탕·강조색 묶음(남색, 초록). 용어집 "테마"(주제 글)와 다르다(flows C-10) | `theme-night`, `theme-fir` |
+| 공개일 연출, 얼굴 장식, 단체 사진, 함께한 사람 | flows.md 18절 제안과 같다 | — |

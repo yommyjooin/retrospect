@@ -12,7 +12,7 @@
   - 구조: `docs/engineering/frontend.md`, ADR 0004(호스팅), 0007(세션 토큰), 0008(기능별 폴더), `overview.md` "플랫폼 로드맵".
   - 계약: `contracts/auth.md`, `seasons.md`, `answers.md`, `accounts-delete.md`.
   - 화면: `docs/design/mobile-a4.md` "대표 결정" 절들(결정 원본), `docs/design/system.md`, `docs/design/flows.md`(v2), `design/current/flow-01-entry.md`, `proto-yard.md`, `a4-base.css`.
-- flows.md v2는 12-05 결정을 아직 반영하지 않았다. 둘이 다르면 이 문서는 mobile-a4.md를 따른다. 차이는 `web-client-rules.md` 3절에 있다.
+- flows.md v2는 12-05 결정을 아직 반영하지 않았다. 둘이 다르면 이 문서는 mobile-a4.md를 따른다. 차이는 `web-client-rules.md` 3-4에 있다.
 - 화면 이름(마당, 질문 시트, 종이 글쓰기 등)은 flows.md 0-10을 따른다. 용어집에 없는 말은 `web-client-rules.md` 6절에 모았다.
 
 ## 1. 빌드·배포·라우팅
@@ -91,7 +91,7 @@ web/static/            # _headers, .well-known/, 글꼴 파일
 web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 ```
 
-- 장면 엔진은 마당(공개 전·공개 후), 공개일 연출, 단체 사진, 지난 시즌, 아지트 방, 닉네임 짓기 장면, 공유 이미지가 함께 쓴다. 그래서 한 기능 폴더에 두지 않는다. 세부는 `web-client-ui.md` 7절.
+- 장면 엔진은 마당(공개 전·공개 후), 공개일 연출, 단체 사진, 지난 시즌, 아지트 방, 닉네임 짓기 장면, 공유 이미지가 함께 쓴다. 그래서 한 기능 폴더에 두지 않는다. 세부는 `web-client-ui.md` 4절.
 - 플랫폼 어댑터는 모든 기능이 쓰는 기기 기능이다. 그래서 `lib/platform/` 한 곳에 둔다(5절).
 - 기능 폴더 이름은 frontend.md 1절 넷을 그대로 쓴다. 공개일 연출·다이어리·아지트가 생기면 새 기능 폴더를 더한다(예정). 이름은 그때 용어집 이름으로 정한다.
 
@@ -108,7 +108,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | `api/` | `api` 안만 |
 | `platform/` | `platform` 안, `@capacitor/*` 플러그인 |
 
-- `ui`는 기능도, API도, 플랫폼도 모른다. 키보드 액션은 웹 표준 `visualViewport`만 쓰므로 `ui`에 둔다(`web-client-ui.md` 4절).
+- `ui`는 기능도, API도, 플랫폼도 모른다. 키보드 액션은 웹 표준 `visualViewport`만 쓰므로 `ui`에 둔다(`web-client-ui.md` 2절).
 - `scene`은 API를 모른다. 기능이 응답을 장면 입력(사람 자리, 장식, 테마)으로 바꿔 넘긴다. 그래서 장면 엔진은 남의 답 본문을 받을 길이 없다.
 - `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `routes/+layout.ts`가 `platform`의 토큰 읽기 함수를 `api` 클라이언트에 넘긴다.
 
@@ -231,7 +231,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | 허용 출처 | 운영 웹 주소, `capacitor://localhost`(iOS 앱), `https://localhost`(Android 앱), 개발 주소는 개발 설정에서만 | Capacitor 8 기본값: `iosScheme` `capacitor`, `androidScheme` `https`, `hostname` `localhost`(https://capacitorjs.com/docs/config) |
 | 허용 메서드 | `GET`, `POST`, `PUT`, `PATCH`, `DELETE` | 계약의 엔드포인트 |
 | 허용 요청 헤더 | `Authorization`, `Content-Type` | Bearer와 JSON 때문에 사전 요청(preflight)이 생긴다 |
-| 노출 응답 헤더 | `Retry-After` | CORS 기본 공개 헤더가 아니다. 노출하지 않으면 웹 JS가 429 길이를 못 읽는다(`web-client-ui.md` 6-3) |
+| 노출 응답 헤더 | `Retry-After` | CORS 기본 공개 헤더가 아니다. 노출하지 않으면 웹 JS가 429 길이를 못 읽는다(`web-client-ui.md` 3-3) |
 | 자격 증명 | 허용하지 않음(`Access-Control-Allow-Credentials` 없음) | 쿠키를 쓰지 않는다 |
 | 사전 요청 캐시 | `Access-Control-Max-Age` 큰 값(예: 600초 이상) | 공개일에 사전 요청이 요청 수를 늘린다. 가정: 브라우저마다 상한이 다르다 |
 
@@ -267,7 +267,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 구조로 받는 것:
   1. 앱은 웹 묶음을 앱 안에 담는다(1-1, `server.url` 없음). 연결이 없어도 화면 틀은 뜬다.
   2. 앱에서만 되는 기능은 모두 플랫폼 어댑터 뒤에 있다: 공개일 연출의 진동(11-18), 푸시, 유니버설·앱 링크, 사진첩 저장, 공유 시트(overview.md 로드맵 3).
-  3. 장면 엔진이 단체 사진·공유 이미지를 기기에서 그림으로 굽는다(`web-client-ui.md` 7절). 앱은 그것을 사진첩에 바로 넣는다.
+  3. 장면 엔진이 단체 사진·공유 이미지를 기기에서 그림으로 굽는다(`web-client-ui.md` 4절). 앱은 그것을 사진첩에 바로 넣는다.
 - 가정: 이 기능들로 4.2를 통과한다. 심사 결과는 알 수 없다.
 
 ### 6-2. 4.8 로그인 서비스
