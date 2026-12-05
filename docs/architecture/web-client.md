@@ -62,6 +62,8 @@
   1. 캐시: `/_app/immutable/*`는 1년 캐시. `index.html`은 `no-cache`(새 배포가 바로 보이게).
   2. 보안 헤더: CSP(`web-client-auth.md` 2-5), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - 가정: `_headers`가 Pages와 Workers 정적 자산 둘 다에서 같은 형식으로 동작한다. 배포 문서를 쓸 때 확인한다.
+- 적용(#84): `web/static/_headers`가 위 두 가지를 둔다. CSP 줄은 빌드가 채운다(`web-client-auth.md` 2-5). `web/tests/rules/build-output.test.ts`가 `build/_headers`를 검사한다.
+- 가정: 없는 경로(`/i/…`)로 온 요청은 `/*` 규칙만 맞는다. 그래서 `index.html`의 `no-cache`가 붙지 않는다. 배포 문서를 쓸 때 Cloudflare 동작을 확인한다.
 
 ### 1-4. 딥링크·유니버설 링크와 웹 fallback (예정: 스토어 앱)
 

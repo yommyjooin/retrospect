@@ -69,9 +69,10 @@
 - 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹에는 제3자 스크립트가 없다(6절).
 - 모두 코드로 확인한다(`web-client-rules.md` 1-2).
   1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
-  2. 가정: SvelteKit `kit.csp`(mode `hash`)가 fallback `index.html`의 시작 스크립트 해시를 넣는다. 첫 빌드에서 확인한다. 안 되면 `_headers`에 해시를 넣는 빌드 단계를 둔다.
-  3. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
-  4. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
+  2. 확인한 사실(#84, SvelteKit 3.5.0): `csp.mode: 'hash'`이면 fallback `index.html`에 시작 스크립트 해시가 든 `<meta http-equiv="content-security-policy">`가 생긴다. meta는 `frame-ancestors`를 무시한다. 그래서 빌드 단계(`web/scripts/finalize-headers.mjs`)가 같은 해시를 `build/_headers`의 CSP 줄에 넣는다. 지시어 원본은 `web/csp.config.js` 한 곳이다. 앱(Capacitor)은 `_headers`가 없어 meta CSP만 쓴다.
+  3. 적용(#84) 지시어: `default-src 'self'`, `script-src 'self'` + 해시, `style-src 'self' 'unsafe-inline'`(Svelte·Vite가 넣는 스타일, 스크립트 아님), `img-src 'self' data: blob:`(장면 굽기), `font-src 'self'`, `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`(헤더만). 빌드는 글꼴을 `data:` URL로 넣지 않는다(`font-src 'self'`). 개발 서버만 `connect-src`에 `ws:`와 로컬 API 주소를 더한다.
+  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
+  5. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
 
 ### 2-6. 민감한 값 규칙
 
