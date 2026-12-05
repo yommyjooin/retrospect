@@ -176,8 +176,10 @@ async def test_the_answer_list_takes_at_most_6_queries(
     clock.set(b.reveal if revealed else b.reveal - ONE_US)
     for name, p in viewers(b).items():
         r = assert_within(partial(aapi.answers_page, p.token, b.code), CAP_LIST, f"list {name}")
-        if name != "stranger":
-            assert len(r.json()["answers"]) == min(shape.answers, 50)
+        # 공개 전에는 보는 계정의 답만 온다(참여자 1개, 주인 0개).
+        mine = 1 if name == "participant" else 0
+        expected = {"stranger": 0}.get(name, min(shape.answers, 50) if revealed else mine)
+        assert len(r.json()["answers"]) == expected
         assert_within(partial(aapi.answers_page, p.token, b.code, limit=100), CAP_LIST, "limit=100")
         assert_within(
             partial(aapi.answers_page, p.token, b.code, question_id=b.questions[0], limit=1),
