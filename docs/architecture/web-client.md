@@ -5,7 +5,7 @@
 - 이슈 #35, 2026-12-05 frontend-dev. `web/` 코드는 아직 없다. 이 문서는 첫 코드 전에 구조를 정하는 설계안이다.
 - 문서 목록
   - 이 문서: 빌드·라우팅, 폴더, 상태, 인증, 플랫폼 어댑터, 앱 심사.
-  - [`web-client-ui.md`](web-client-ui.md): 디자인 토큰, 글꼴, 테마, 키보드, 문구, 접근성.
+  - [`web-client-ui.md`](web-client-ui.md): 디자인 토큰, 글꼴, 색 테마, 키보드, 문구, 접근성.
   - [`web-client-scene.md`](web-client-scene.md): 장면 엔진, 정수 배율 그리기, 사람 아이콘.
   - [`web-client-parts.md`](web-client-parts.md): 시트 두 높이와 끌기, 쓰던 글, 입력 마스크, 남은 시간.
   - [`web-client-rules.md`](web-client-rules.md): 원칙을 테스트로, 기준 문서 부딪침, 승인되면 바꿀 문장, 대표 결정이 필요한 것, 용어집 제안.
@@ -112,7 +112,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | `platform/` | `platform` 안, `@capacitor/*` 플러그인 |
 
 - `ui`는 기능도, API도, 플랫폼도 모른다. 키보드 액션은 웹 표준 `visualViewport`만 쓰므로 `ui`에 둔다(`web-client-ui.md` 2절).
-- `scene`은 API를 모른다. 기능이 응답을 장면 입력(사람 자리, 장식, 테마)으로 바꿔 넘긴다. 그래서 장면 엔진은 남의 답 본문을 받을 길이 없다.
+- `scene`은 API를 모른다. 기능이 응답을 장면 입력(사람 자리, 장식, 색 테마)으로 바꿔 넘긴다. 그래서 장면 엔진은 남의 답 본문을 받을 길이 없다.
 - `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `routes/+layout.ts`가 `platform`의 토큰 읽기 함수를 `api` 클라이언트에 넘긴다.
 
 ### 2-3. 경계를 lint로 막기 (추천, 도구 이름은 첫 PR에서 Context7로 확인)
@@ -137,19 +137,20 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | 기기 저장 | 세션 토큰, 쓰던 글, 첫 진입 안내 봄 표시 | `lib/platform` 저장 어댑터(5절) | 아래 3-2 |
 
 - 추천: 서버 데이터 캐시 라이브러리(TanStack Query 등)를 처음에는 쓰지 않는다. 이유: 엔드포인트가 열 개 안팎이다. 다시 볼 조건: 같은 데이터를 세 화면 넘게 따로 고치기 시작하면.
+- 공개 전에는 답 목록(`GET /invites/{code}/answers`)에서 `is_mine: true` 행만 쓴다. 남의 행은 세지도 그리지도 않는다. 이유: #76에서 서버가 남의 행을 숨기기 전까지의 방어다(flows C-3, 12-04 Q2-5).
 - 금지: 서버 데이터(남의 닉네임, 남의 답 본문, 시즌 요약)를 기기 저장소에 쓰지 않는다. 공개 뒤의 본문도 쓰지 않는다. 이유: 열람 자격(함께한 사람, 12-05 A)이 바뀌어도 기기에 남는다. 2-3의 lint와 `web-client-rules.md` 1절의 테스트로 막는다.
 
-### 3-2. 쓰던 글 (12-04 Q3-3 결정, 단위·지우기는 flows ❓Q3-9 추천을 따름)
+### 3-2. 쓰던 글 (12-04 Q3-3 결정, 단위·지우기·기간은 추천: flows ❓Q3-9가 열려 있어 `web-client-rules.md` D-8)
 
 - 결정: 쓰던 글은 기기에 저장된다. 로그인하러 다녀와도 남는다.
-- 키: `draft:{초대 코드}:{questionId}`. 값: `{ body, updatedAt }`. 시즌 × 질문마다 하나다.
+- 키: `draft:{초대 코드}:{questionId}`. 시즌 × 질문마다 하나다. 값 모양은 `web-client-parts.md` 2-2.
 - 저장 때: 글이 바뀌고 0.5초 뒤. 닫을 때 묻지 않는다.
-- 지울 때:
+- 지울 때(추천):
   1. 걸기(또는 고쳐 걸기)가 성공하면 그 키를 지운다.
-  2. 로그아웃하면 이 기기의 `draft:*`를 모두 지운다.
-  3. 앱이 시작할 때 `updatedAt`이 30일 넘은 키를 지운다(flows Q3-9 추천 "30일").
+  2. 로그아웃하거나 계정 삭제(204)가 끝나면 이 기기의 `draft:*`를 모두 지운다.
+  3. 앱이 시작할 때 `updatedAt`이 30일 넘은 키를 지운다(flows Q3-9 추천 "30일", 근거 없음).
 - 저장 시점·끊기는 경우·다른 계정 로그인 처리는 `web-client-parts.md` 2절.
-- 둘 곳: 웹 `localStorage`, 앱 Capacitor Preferences. 쓰던 글은 비밀값이 아니지만 개인 글이다. 공용 기기에 남는 위험은 flows Q3-9에 적힌 그대로 받아들인다.
+- 둘 곳: 웹 `localStorage`, 앱 Capacitor Preferences. 쓰던 글은 비밀값이 아니지만 개인 글이다. 공용 기기에 남는 위험을 받아들일지는 대표 결정 D-8이다. 추천은 받아들인다.
 - 가정: iOS 웹뷰의 `localStorage`는 저장 공간이 모자라면 지워질 수 있다. 그래서 앱은 Preferences를 쓴다.
 
 ### 3-3. 로그인 전에 쓴 답을 로그인 뒤 거는 흐름 (12-04 B안, 12-05 Q4-7·Q3-8)
@@ -160,7 +161,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 2. "걸기"를 누른다. 토큰이 없으면 로그인 시트가 글쓰기 위에 열린다(shallow routing).
 3. 번호 → 인증번호(`POST /auth/otp/verify`) → 토큰을 저장한다(4절).
 4. `GET /me/nickname`이 `null`이면 닉네임 짓기 화면을 연다. 버튼은 "이 이름으로 걸기"다(12-05 Q4-7).
-5. 시즌 요약에서 그 질문의 `has_mine`을 본다. `true`면 두 답을 보여 주고 고르게 한다(12-05 Q3-8). 고르지 않은 답의 처리는 #76 계약을 따른다(예정).
+5. 시즌 요약에서 그 질문의 `has_mine`을 본다. `summary`가 `null`(아직 볼 수 있는 계정이 아님)이면 내 답이 없다고 본다. `true`면 두 답을 보여 주고 고르게 한다(12-05 Q3-8). 고르지 않은 답의 처리는 #76 계약을 따른다(예정).
 6. `POST /invites/{code}/answers`에 기기의 글을 보낸다.
 7. 성공(201): 쓰던 글을 지운다. 마당으로 돌아가 "걸었어요" 토스트를 띄운다.
 8. 실패: 글은 그대로 둔다. 닉네임을 다시 묻지 않는다. 글쓰기에 "걸지 못했어요. 다시 걸어 주세요" 띠를 띄운다(12-05 Q4-7).
@@ -171,7 +172,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 ### 3-4. 서버 시각과 공개일
 
 - 공개 전·공개 판단은 서버가 한다(계약 answers). 화면은 응답 모양으로 그린다.
-- 화면의 시각 계산(인증번호 3:00, 다시 받기 남은 초)만 기기 시계를 쓴다.
+- 화면의 남은 시간(인증번호 3:00, 다시 받기)은 서버가 준 길이를 `performance.now()`로 센다. 벽시계를 쓰지 않는다(`web-client-parts.md` 4절).
 - 마당을 연 채로 공개 시각이 지나면 다음 진입 때 공개일 연출을 보인다(12-04 Q6-3). 화면이 스스로 다시 불러오지 않는다.
 
 ## 4. 인증: 토큰 보관, Bearer, CORS
@@ -204,6 +205,11 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   5. 토큰은 `lib/platform/token` 한 곳만 읽고 쓴다. 로그·오류 화면·오류 보고에 넣지 않는다.
   6. 로그아웃은 `POST /auth/logout`(서버에서 무효) 뒤 기기에서 지운다.
 - 다시 볼 조건: 웹 도메인과 API 도메인이 같은 사이트로 정해지면 W5를 다시 본다.
+- 민감한 값 규칙(계약 auth "응답·로그에 나오지 않는다"를 클라이언트로 넓힘): 번호 원문, 인증번호, 세션 토큰, 답 본문을 아래 어디에도 넣지 않는다.
+  1. 콘솔(`console.*`, 개발 빌드 포함).
+  2. URL(경로·쿼리·해시). 번호·코드 검사는 요청 본문으로만 보낸다.
+  3. 오류 화면과 오류 보고(D-9 도구를 쓰게 되면 보내기 전에 걸러낸다).
+  4. 기기 저장소. 예외는 하나다: 쓰던 글의 내 본문(`Draft.body`, 3-2). 저장 어댑터의 `Token` 타입은 `{ token, expires_at }`뿐이고 `user.phone`(가린 번호)도 넣지 않는다.
 
 ### 4-3. 앱 토큰 보관 선택지 (예정: 스토어 앱)
 
@@ -223,6 +229,8 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - `fetch`에 `credentials: 'omit'`을 준다. 웹도 앱도 쿠키를 쓰지 않는다(overview.md "쿠키에만 의존하지 않는다").
 - `401 unauthorized`를 받으면 기기의 토큰을 지운다. 그 화면에서 할 일이 로그인이 필요한 일이면 로그인 시트를 연다. 쓰던 글은 그대로다.
 - 토큰과 함께 `expires_at`도 저장한다. 앱이 시작할 때 지났으면 요청 없이 지운다.
+- `fetch`에 `cache: 'no-store'`를 준다. 이유: 서버 응답에 `Cache-Control`이 없어 브라우저 HTTP 캐시(디스크)에 답 본문이 남을 수 있다.
+- 계정 삭제(`POST /me/delete` 204)가 끝나면 이 기기의 토큰과 `draft:*`를 모두 지운다.
 
 ### 4-5. CORS (부딪침: 서버에 아직 없음)
 
@@ -237,9 +245,10 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | 허용 요청 헤더 | `Authorization`, `Content-Type` | Bearer와 JSON 때문에 사전 요청(preflight)이 생긴다 |
 | 노출 응답 헤더 | `Retry-After` | CORS 기본 공개 헤더가 아니다. 노출하지 않으면 웹 JS가 429 길이를 못 읽는다(`web-client-ui.md` 3-3) |
 | 자격 증명 | 허용하지 않음(`Access-Control-Allow-Credentials` 없음) | 쿠키를 쓰지 않는다 |
+| 캐시(CORS 밖, 같은 이슈) | 인증이 필요한 모든 응답에 `Cache-Control: no-store` | 브라우저·중간 캐시에 답 본문·닉네임이 남지 않게. 클라이언트의 `cache: 'no-store'`와 함께 둔다 |
 | 사전 요청 캐시 | `Access-Control-Max-Age` 큰 값(예: 600초 이상) | 공개일에 사전 요청이 요청 수를 늘린다. 가정: 브라우저마다 상한이 다르다 |
 
-- 추천: 웹 주소가 정해지면 backend-dev 이슈를 연다. 정해지기 전에는 개발 주소만 허용한다.
+- 추천: 웹 주소가 정해지면 backend-dev 이슈를 연다(CORS + `Cache-Control`). 정해지기 전에는 개발 주소만 허용한다.
 
 ## 5. 플랫폼 어댑터 (`lib/platform/`)
 

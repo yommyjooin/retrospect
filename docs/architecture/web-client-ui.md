@@ -1,6 +1,6 @@
 > 독자: 에이전트와 사람. 상태: 초안.
 
-# 웹 클라이언트 구조 — 화면 쪽 (토큰, 글꼴, 테마, 키보드, 문구, 장면 엔진, 접근성)
+# 웹 클라이언트 구조 — 화면 쪽 (토큰, 글꼴, 색 테마, 키보드, 문구, 장면 엔진, 접근성)
 
 - 이슈 #35, 2026-12-05 frontend-dev. 문서 목록은 [`web-client.md`](web-client.md) 머리에 있다.
 - 표기는 `web-client.md`와 같다: "결정" / "추천" / "가정" / "예정".
@@ -17,11 +17,11 @@
 | T3 `design/current/a4-base.css`를 웹이 직접 import | 파일 하나 | `design/`은 designer의 시안 폴더다. 시안 전용 클래스(`.phone` 390×844, `.status`, `.kb`)까지 딸려 온다 |
 
 - 추천: T1.
-- 옮기는 것: `:root`의 색·모양·글꼴·크기·줄 간격·역할(`--t-*`)·높이 토큰, `.theme-fir`·`.theme-night`의 테마 토큰, 면 글자색(`--tx*`)과 `"Title Fill"` `@font-face`.
+- 옮기는 것: `:root`의 색·모양·글꼴·크기·줄 간격·역할(`--t-*`)·높이 토큰, `.theme-fir`·`.theme-night`의 색 테마 토큰, 면 글자색(`--tx*`)과 `"Title Fill"` `@font-face`.
 - 옮기지 않는 것: `.phone`의 폭·높이, `.status`, `.kb`, `.toolbar` 같은 시안 그림 전용 규칙.
-- 면 글자색: 시안의 `.phone`(테마 바탕 위)과 `.paper`·`.card`·`.sheet`(종이 위) 규칙을 웹에서는 `.surface-theme`, `.surface-paper` 두 클래스로 옮긴다(추천 이름). 값은 system.md 1-4 그대로다.
+- 면 글자색: 시안의 `.phone`(색 테마 바탕 위)과 `.paper`·`.card`·`.sheet`(종이 위) 규칙을 웹에서는 `.surface-theme`, `.surface-paper` 두 클래스로 옮긴다(추천 이름). 값은 system.md 1-4 그대로다.
 - 맞춤 테스트(Vitest): 두 파일에서 같은 이름의 사용자 정의 속성을 읽어 값을 비교한다. 다르면 실패한다. designer가 `a4-base.css`를 고치면 frontend-dev가 같은 PR이나 다음 PR에서 `tokens.css`를 맞춘다.
-- 장면 엔진은 테마 색을 그릴 때 `getComputedStyle(장면 요소).getPropertyValue('--bg')`로 읽는다. 픽셀 그림 고유 색(나무, 눈, 하늘 #0C1230)은 `lib/scene/palette.ts`에 둔다.
+- 장면 엔진은 색 테마의 색을 그릴 때 `getComputedStyle(장면 요소).getPropertyValue('--bg')`로 읽는다. 픽셀 그림 고유 색(나무, 눈, 하늘 #0C1230)은 `lib/scene/palette.ts`에 둔다.
 - 화면 코드는 `font-size`를 따로 적지 않고 역할 토큰(`font: var(--t-body)`)을 쓴다(flow-01-entry.md "토큰과 부품").
 
 ### 1-2. 글꼴 로딩
@@ -43,13 +43,13 @@
 - `font-display`: 본문은 `swap`. 간판체도 `swap`. 글꼴이 늦게 와도 글이 먼저 보인다.
 - 장면을 이미지로 구울 때(`web-client-scene.md` 1-3 `bake.ts`)는 `document.fonts.load()`가 끝난 뒤 그린다. 이유: 캔버스는 글꼴이 오기 전 대체 글꼴로 굳어 버린다.
 
-### 1-3. 테마 전환
+### 1-3. 색 테마 전환
 
 - 결정: 색 테마는 시즌 주인이 시즌마다 고른다. 첫 시즌은 남색 고정이다(12-04 Q0-2). 기본은 남색이다(11-18).
 - 단위: 시즌 화면(마당, 글쓰기 헤더, 공개일 연출, 지난 시즌)의 맨 바깥 요소에 `theme-night` 또는 `theme-fir` 클래스를 단다. `routes/i/[code]/+layout.svelte`가 정한다.
-- 시즌 밖 화면(첫 주소, 아지트, 하늘, 더보기, 아래 탭): 남색. 결정(12-03): 아래 탭 바는 어디서나 테마색이다.
+- 시즌 밖 화면(첫 주소, 아지트, 하늘, 더보기, 아래 탭): 남색. 결정(12-03): 아래 탭 바는 어디서나 색 테마의 색이다.
 - 사실: 계약에 색 테마 칸이 없다. `Season.theme`는 용어집에서 "주제 글"이다(flows 부딪침 C-10). 그래서 웹은 `Season.theme`를 색 테마로 읽지 않는다. 색 테마 칸이 계약에 생길 때까지 모든 시즌은 남색이다.
-- 강조색은 테마를 따른다(12-04): 남색 = 주황, 초록 = 노랑. `--cta`가 테마 클래스에서 바뀌므로 부품 코드는 분기하지 않는다.
+- 강조색은 색 테마를 따른다(12-04): 남색 = 주황, 초록 = 노랑. `--cta`가 색 테마 클래스에서 바뀌므로 부품 코드는 분기하지 않는다.
 
 ## 2. 키보드와 뷰포트
 
@@ -80,11 +80,11 @@
 | `FormScroll`(폼 스크롤 영역) | 제목부터 칸·오류·제안까지 한 스크롤 영역. 키보드가 열리면 라벨부터 제안 끝까지 들어가면 라벨 위 8px을 맨 위로, 안 들어가면 칸 위 8px을 맨 위로. 닫혀 있으면 오류·제안 끝이 보이게만 | flow-01-entry.md "스크롤 규칙"(`fitNick`) |
 | `Sheet` | 최대 높이 = 보이는 높이 − 56px. 안의 입력은 키보드 위로 | system.md 6절, 8-4 |
 | `TabBar` | `--kb` > 0이면 숨긴다 | system.md 8-4 |
-| `use:autofocus` | 종이 글쓰기, 번호 칸, 인증번호 칸에만. 닉네임 칸에는 주지 않는다 | flow-01-entry.md "저절로 포커스" |
+| `use:autofocus` | 종이 글쓰기, 번호 칸, 인증번호 칸에만. 닉네임 칸에는 주지 않는다 | flow-01-entry.md 356행(system.md 8-4는 번호 칸을 넣지 않는다, `web-client-rules.md` 3-4) |
 | `PaperWriter`(종이 글쓰기) | "걸기"는 헤더 오른쪽이라 늘 보인다. 아래 줄("…로 걸어요")은 키보드 바로 위 | system.md 8-4 |
 
 - 입력칸 글자는 16px 이상이다(system.md 1-5 규칙 7). 이유: 아이폰은 16px 미만 칸에 포커스하면 화면을 확대한다.
-- 입력 속성(`type`, `inputmode`, `enterkeyhint`, `autocomplete`)은 system.md 8-2와 flow-01-entry.md "입력 칸 규칙"을 그대로 따른다. 번호·초대 코드·인증번호 마스크(커서, 붙여넣기, 한글 IME, 보낼 값)는 `web-client-parts.md` 3절.
+- 입력 속성(`type`, `inputmode`, `enterkeyhint`, `autocomplete`)은 system.md 8-2와 flow-01-entry.md "입력 칸 규칙"을 따른다. 둘이 다른 곳(번호 `autocomplete`, 저절로 포커스 범위)은 나중 문서인 flow-01을 따른다. 차이 목록은 `web-client-rules.md` 3-4. 번호·초대 코드·인증번호 마스크(커서, 붙여넣기, 한글 IME, 보낼 값)는 `web-client-parts.md` 3절.
 
 ### 2-4. 시트와 뒤로 가기
 

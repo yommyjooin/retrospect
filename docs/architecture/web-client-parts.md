@@ -33,10 +33,11 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 | 손잡이 | 버튼, 누르는 영역 96×48px, `touch-action: none`. 이름 "크게 보기" / "원래 크기로" |
 | 누르기(Enter·Space 포함) | 기본 ↔ 전체 화면 |
 | 끌기 | pointer 이벤트 + `setPointerCapture`. 위끝이 손가락을 따른다(0 위로 넘지 않음). 기본보다 아래로 끌면 가림막이 그만큼 옅어진다 |
-| 놓기 | 6px 안 움직임 = 누름. 0.5px/ms 넘게 튕기면 한 단계(아래로: 전체 → 기본, 기본 → 닫힘 / 위로: 전체). 90ms 멈췄다 놓으면 튕김이 아니다. 천천히 놓으면 기본 아래로 25% 넘게 내려가면 닫힘, 아니면 가까운 높이 |
+| 놓기 | 6px 안 움직임 = 누름. 0.5px/ms 넘게 튕기면 한 단계(아래로: 전체 → 기본, 기본 → 닫힘 / 위로: 전체). 90ms 멈췄다 놓으면 튕김이 아니다. 천천히 놓으면 기본 위끝 아래로 (시트가 놓이는 곳 높이 − 기본 위끝)의 25% 넘게 내려갔을 때 닫힘, 아니면 가까운 높이(기본 위끝의 절반보다 위면 전체 화면) |
 | 목록 스크롤과 끌기 | 첫 버전은 손잡이로만 끈다. 목록을 밀어 시트를 키우지 않는다(proto-yard.md [디자이너], 과제 6 결과로 다시 본다). 넣게 되면: 목록 `scrollTop`이 0이고 아래로 끌 때만 시트가 받는다 |
 | 키보드 | 시트 최대 높이 = 보이는 높이 − 56px. 시트 아래 끝은 `var(--kb)` 위(`web-client-ui.md` 2-2) |
 | 뒤로 가기 | 시트를 열 때 `pushState`로 기록 하나. 높이 바꾸기는 `replaceState`(기록을 늘리지 않음). 그래서 뒤로 한 번이면 닫힌다. Esc·가림막·닫기도 `history.back()`으로 닫는다 |
+| 시트를 연 채 새로고침 | 기록 항목은 남지만 `page.state`는 사라진다(SvelteKit shallow routing). 그래서 시트는 닫힌 채 열리고, 뒤로 가기 한 번이 아무 일 없이 지나간다. 처리(추천): 첫 불러오기에서 `page.state`가 비어 있는데 지난번 시트 표시가 남아 있으면 `replaceState`로 시트 없는 상태로 덮는다. 가정: 이 동작은 SvelteKit 판마다 다를 수 있어 첫 PR에서 확인한다 |
 | 움직임 줄이기 | 옮겨 가는 움직임 없이 바로 그 높이에 놓는다. 끄는 동안 손가락은 그대로 따른다 |
 | 접근성 | `role="dialog"`, `aria-modal="true"`, 제목으로 이름. 뒤 화면 `inert`. 열면 포커스는 닫기 버튼(`data-autofocus`), 닫으면 연 버튼. Tab 순서: 손잡이 → 닫기 → [질문 \| 함께한 사람] → 목록 |
 
@@ -78,7 +79,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 | 3 | 번호 → `POST /auth/otp/request` | 그대로 | 그대로 |
 | 4 | 인증번호 → `POST /auth/otp/verify` 성공 → 토큰 저장 | 그대로 | 그대로 |
 | 5 | `GET /me/nickname`이 `null` → 닉네임 짓기 → `PUT /me/nickname` | 그대로 | 그대로 |
-| 6 | 시즌 요약 `has_mine`이 `true`면 두 답 고르기(12-05 Q3-8) | 그대로 | 그대로 |
+| 6 | 시즌 요약 `has_mine`이 `true`면 두 답 고르기(12-05 Q3-8). `summary`가 `null`이면 내 답 없음으로 본다 | 그대로 | 그대로 |
 | 7 | `POST /invites/{code}/answers` 성공(201) | 지운다 | 지운다 |
 | 7' | 실패 | 그대로. 글쓰기로 돌아가 띠 "걸지 못했어요. 다시 걸어 주세요" | 지운다 |
 
@@ -90,7 +91,8 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 |---|---|
 | 3–5단계에서 탭을 닫음·새로고침 | 글은 남는다. "걸려던 것"은 메모리라 사라진다. 다음에 같은 질문 글쓰기를 열면 글이 채워진다. 토큰을 이미 받았으면 로그인한 사람으로 다시 걸면 된다 |
 | 앱이 백그라운드에서 종료됨 | `appStateChange`에서 이미 저장했다. 다시 열면 같은 처리 |
-| 로그아웃 | 이 기기의 `draft:*`를 모두 지운다(flows Q3-9 추천) |
+| 로그아웃 | 이 기기의 `draft:*`를 모두 지운다(flows Q3-9 추천, D-8) |
+| 계정 삭제(`POST /me/delete` 204) | 이 기기의 `draft:*`와 토큰을 모두 지운다 |
 | 다른 계정으로 로그인(앞 계정 토큰이 만료되어 로그아웃 없이 바뀜) | 로그인 성공 때 `ownerUserId`가 `null`도 아니고 새 계정 id와도 다른 글을 지운다. `null`인 글은 새 계정이 이어 쓴다(로그인 전에 쓴 글을 거는 흐름이 이것이다) |
 | 30일 지난 글 | 앱이 시작할 때 지운다 |
 
@@ -111,14 +113,14 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 
 | 칸 | 속성 | 화면 값 | 서버로 보낼 값 |
 |---|---|---|---|
-| 휴대폰 번호 | `type=tel inputmode=numeric autocomplete=tel enterkeyhint=go`, maxlength 없음 | 숫자만 남겨 `-`: 11자리 3-4-4, `010`이 아닌 10자리 3-3-4. 넷째 숫자부터 `-`. `+82`·`82`로 시작하는 11자리 이상이면 `82` → `0`(0이 겹치면 하나). 11자리를 넘으면 버린다 | 숫자만(`01012345678`). 계약 `normalize_phone`이 받는 형식 |
+| 휴대폰 번호 | `type=tel inputmode=numeric autocomplete=tel enterkeyhint=go`, maxlength 없음. `autocomplete`는 나중 문서 flow-01의 `tel`을 따른다(system.md 8-2는 `tel-national`, `web-client-rules.md` 3-4) | 숫자만 남겨 `-`: 11자리 3-4-4, `010`이 아닌 10자리 3-3-4. 넷째 숫자부터 `-`. `+82`·`82`로 시작하는 11자리 이상이면 `82` → `0`(0이 겹치면 하나). 11자리를 넘으면 버린다 | 숫자만(`01012345678`). 계약 `normalize_phone`이 받는 형식 |
 | 초대 코드 | `type=text autocapitalize=characters autocomplete=off autocorrect=off spellcheck=false enterkeyhint=go`, maxlength 없음 | 기호·공백 버림, 대문자, `O`→`0`, `I`·`L`→`1`, 8글자로 자름, 넷째 뒤 `-`. 글자 집합 밖(`U` 등)은 그대로 둔다 | `XXXX-XXXX`(계약 `normalize_invite_code`가 다시 정규화) |
-| 인증번호 | `<input>` 하나, `inputmode=numeric autocomplete=one-time-code pattern=[0-9]* maxlength=6` | 숫자만, 6자리. 6칸 그림은 위에 그린다 | 숫자 6자리. 6자리가 차면 저절로 확인 |
+| 인증번호 | `<input>` 하나, `type=text inputmode=numeric enterkeyhint=done autocomplete=one-time-code pattern=[0-9]* maxlength=6`(system.md 8-2 + flow-01) | 숫자만, 6자리. 6칸 그림은 위에 그린다 | 숫자 6자리. 6자리가 차면 저절로 확인 |
 
 - 지우기: 저절로 넣은 `-` 바로 뒤에서 지우면 `-` 대신 그 앞 글자를 지운다(`beforeinput`의 `deleteContentBackward`를 가로챈다).
 - 붙여넣기: `insertFromPaste`도 같은 `format`을 거친다. 공백·하이픈·괄호·`+82`가 섞여도 된다.
 - 한글 IME: `compositionstart`부터 `compositionend`까지는 고치지 않는다. 끝나면 한 번 `format`한다. 초대 코드 칸에서 한글 자모는 이때 버려진다. 이유: 조합 중에 값을 바꾸면 iOS·Android 키보드에서 글자가 겹치거나 사라진다(가정: 기기별 확인 필요).
-- 화면 검사: 번호는 `01[016789]` + 7–8자리가 아니면 `invalid_phone` 문구를 칸 아래에 보인다. 서버 응답도 같은 문구다.
+- 화면 검사: 번호는 `01[016789]` + 7–8자리가 아니면 `invalid_phone` 문구를 칸 아래에 보인다. 이 검사는 서버보다 넓다. 그래도 안전하다: 화면을 통과한 값을 서버가 `400 invalid_phone`으로 거절하면 같은 문구가 같은 자리에 보인다.
 
 ### 3-3. 테스트 (Vitest 표)
 

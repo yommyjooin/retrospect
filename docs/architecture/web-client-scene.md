@@ -48,7 +48,7 @@ lib/scene/
 ```
 
 - `layout/`은 DOM 없이 돈다. 그래서 자리 규칙(proto-yard.md "배율 S", 10자리 고정, 5배 이하 장식 간격 48px 벌리기)을 Vitest로 숫자 검사한다.
-- 입력 타입 `SceneInput`에는 사람마다 `{ seat, icon?, nickname?, isMe, state }`와 테마, 단계만 있다. 답 본문 칸이 없다. 그래서 장면 엔진은 본문을 받을 수 없다(`web-client.md` 2-2).
+- 입력 타입 `SceneInput`에는 사람마다 `{ seat, icon?, nickname?, isMe, state }`와 색 테마, 단계만 있다. 답 본문 칸이 없다. 그래서 장면 엔진은 본문을 받을 수 없다(`web-client.md` 2-2).
 - 로그인 전·걸기 전에는 `nickname`·`icon`이 없고 뒷모습을 그린다(12-05 Q0-7, 뒷모습 A안). 이 값은 서버 응답이 정한다. 엔진이 가리는 것이 아니다.
 - 장면 위 글자(시즌 이름, 공개일 칩, 말풍선)는 DOM으로 그린다. 이유: 글꼴·대비 검사·스크린리더가 DOM에서만 된다. `bake.ts`로 구울 때만 캔버스에 글자를 쓴다.
 - 누르는 곳: `layout/`이 돌려준 영역마다 DOM 버튼을 둔다. 48×48px 이상이다. 버튼끼리 겹치면 proto-yard.md "트리 버튼" 규칙으로 깎는다.
@@ -78,14 +78,14 @@ lib/scene/
 | 위 | 캔버스 위 남는 곳은 별만 있는 하늘 띠(#0C1230) | proto-yard.md "하늘" |
 | 아래 | 같은 배율 앞쪽 눈 바닥(눈길, 발자국, 눈 둔덕, 작은 나무). 아래 탭은 장면 위에 덮는다. 탭이 생겨도 장면을 다시 계산하지 않는다 | flow-01-entry.md "마당 아래 공간"(`addFore`) |
 | 세로 자리 | `T = max(56 − 8·S, min(0.45·높이 − 47·S, 높이 − 84 − 96·S))` | proto-yard.md "세로" |
-| 넓은 화면(태블릿·데스크톱) | 추천: 앱 기둥 폭을 최대 480px로 두고 가운데에 놓는다. 양옆은 테마 바탕색. 그래서 캔버스가 늘 기둥을 덮는다 | 모바일 우선(frontend-dev 정의) |
+| 넓은 화면(태블릿·데스크톱) | 추천(designer 확인 필요): 앱 기둥 폭을 최대 480px로 두고 가운데에 놓는다. 양옆은 색 테마 바탕색. 그래서 캔버스가 늘 기둥을 덮는다 | 모바일 우선(frontend-dev 정의) |
 
 ### 2-3. 크기가 바뀔 때
 
 - `ResizeObserver`가 장면 상자를 본다. 바뀌면 다음 `requestAnimationFrame`에서 S·D·T를 다시 계산하고 다시 그린다.
 - 키보드는 장면 크기를 바꾸지 않는다. 장면 상자는 `100dvh` 레이아웃 높이를 쓰고 `visualViewport`를 보지 않는다(`web-client-ui.md` 2절).
 - `devicePixelRatio`가 바뀌면(창을 다른 화면으로 옮김) `matchMedia('(resolution: …dppx)')`의 `change`로 다시 계산한다.
-- 가로 화면: 디자인이 없다. 추천: 앱은 세로 고정(Info.plist, AndroidManifest). 웹은 같은 규칙으로 그리고 잘림을 받아들인다.
+- 가로 화면: 디자인이 없다. 추천(designer 확인 필요): 앱은 세로 고정(Info.plist, AndroidManifest). 웹은 같은 규칙으로 그리고 잘림을 받아들인다.
 
 ### 2-4. DOM 덮개 맞추기
 
