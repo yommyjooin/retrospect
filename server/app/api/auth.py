@@ -6,6 +6,10 @@ Authorization 헤더(401) → DB. DB를 거치는 단계의 어떤 오류든 503
 `POST /otp/request`는 발송기가 없으면(`AuthDeps.sms_sender`가 None, #47) 모든 검사보다 먼저 503이고
 DB에 가지 않는다.
 
+OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
+`Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
+요청 본문은 직접 읽는다(`openapi_extra`로 문서에만).
+
 로그에는 예외 종류 이름만 남긴다. 번호 원문·인증번호·토큰은 넣지 않는다. 시계·트랜잭션 실패는
 `log_failure`(등급은 예외 종류로), 문자 발송 실패는 언제나 WARNING이다.
 """
@@ -15,6 +19,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -22,6 +27,7 @@ from typing import Any, Final
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import log_failure
@@ -57,6 +63,51 @@ class _Unavailable(Exception):
 
 
 router = APIRouter(prefix="/auth")
+
+# ---------------------------------------------------------------- OpenAPI 문서용 모양
+
+_CLOSED: Final = ConfigDict(extra="forbid")
+
+_PhoneRequest = create_model(
+    "PhoneRequest", phone=(str, Field(description="`normalize_phone`이 받는 형식"))
+)
+_VerifyRequest = create_model(
+    "VerifyRequest",
+    phone=(str, Field(description="`normalize_phone`이 받는 형식")),
+    code=(str, Field(description="ASCII 숫자 6자리")),
+)
+_LoginCodeSent = create_model(
+    "LoginCodeSent",
+    __config__=_CLOSED,
+    expires_in=(int, Field(description="인증번호 유효 시간(초)")),
+    resend_after=(int, Field(description="다시 받을 수 있을 때까지(초)")),
+)
+_AuthUser = create_model(
+    "AuthUser",
+    __config__=_CLOSED,
+    id=(uuid.UUID, ...),
+    phone=(str, Field(description="가린 번호(`mask_phone`)")),
+)
+_LoginResult = create_model(
+    "LoginResult",
+    __config__=_CLOSED,
+    token=(str, Field(description="세션 토큰")),
+    expires_at=(datetime, ...),
+    user=(_AuthUser, ...),
+    is_new_user=(bool, ...),
+)
+_CurrentUser = create_model("CurrentUser", __config__=_CLOSED, user=(_AuthUser, ...))
+
+
+def _body(model: type[BaseModel]) -> dict[str, Any]:
+    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다."""
+    schema = {"content": {"application/json": {"schema": model.model_json_schema()}}}
+    return {"requestBody": {"required": True, **schema}}
+
+
+_UNAVAILABLE: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
+_TOO_MANY: Final[dict[int | str, dict[str, Any]]] = {429: {"description": "`too_many_requests`"}}
+_UNAUTHORIZED: Final[dict[int | str, dict[str, Any]]] = {401: {"description": "`unauthorized`"}}
 
 
 def _error(status: int, code: str, headers: dict[str, str] | None = None) -> JSONResponse:
@@ -127,7 +178,13 @@ def _sms_text(code: str) -> str:
     return f"[Retrospect] 인증번호 {code}. 3분 안에 입력해 주세요."
 
 
-@router.post("/otp/request")
+@router.post(
+    "/otp/request",
+    status_code=202,
+    response_model=_LoginCodeSent,
+    responses={400: {"description": "`invalid_phone`"}, **_TOO_MANY, **_UNAVAILABLE},
+    openapi_extra=_body(_PhoneRequest),
+)
 async def otp_request(request: Request) -> Response:
     deps = _deps(request)
     # 발송기 없음은 준비 실패와 같다: 본문 검사(400)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
@@ -167,7 +224,16 @@ async def otp_request(request: Request) -> Response:
     )
 
 
-@router.post("/otp/verify")
+@router.post(
+    "/otp/verify",
+    response_model=_LoginResult,
+    responses={
+        400: {"description": "`invalid_phone`, `invalid_code`"},
+        **_TOO_MANY,
+        **_UNAVAILABLE,
+    },
+    openapi_extra=_body(_VerifyRequest),
+)
 async def otp_verify(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
@@ -203,7 +269,7 @@ async def otp_verify(request: Request) -> Response:
     )
 
 
-@router.get("/me")
+@router.get("/me", response_model=_CurrentUser, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
 async def me(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
@@ -224,7 +290,7 @@ async def me(request: Request) -> Response:
     return JSONResponse({"user": {"id": str(user.id), "phone": user.phone}})
 
 
-@router.post("/logout")
+@router.post("/logout", status_code=204, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
 async def logout(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
