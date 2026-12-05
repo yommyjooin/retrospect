@@ -94,5 +94,11 @@ source = ["app"]
 # 핵심 규칙 모듈만 뮤테이션한다. 테스트가 alembic을 쓰므로 마이그레이션도 복사한다.
 # 모든 테스트가 DB 하나를 공유하므로 반드시 --max-children 1 로 실행한다.
 source_paths = ["app/"]
-only_mutate = ["app/services/*", "app/security/*", "app/invite_codes.py"]
+# app/api/web_session.py: 인증 출처·CSRF·쿠키 규칙(#80). 보안 규칙이라 함께 뮤테이션한다.
+only_mutate = [
+    "app/services/*",
+    "app/security/*",
+    "app/invite_codes.py",
+    "app/api/web_session.py",
+]
 also_copy = ["migrations/", "alembic.ini"]
