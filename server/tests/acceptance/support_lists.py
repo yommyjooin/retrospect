@@ -66,6 +66,9 @@ class AnswerWorld:
     bodies: dict[str, str] = field(default_factory=dict)  # 이름 -> 본문(고유 표지)
     owners: dict[str, Person | None] = field(default_factory=dict)  # 이름 -> 쓴 계정
     ids: dict[str, str] = field(default_factory=dict)  # 이름 -> 답 id
+    created: dict[str, str] = field(default_factory=dict)  # 이름 -> 응답의 created_at 문자열
+    qids: dict[str, str] = field(default_factory=dict)  # 이름 -> 질문 id
+    order: list[str] = field(default_factory=list)  # 건 순서(이름)
 
     def person(self, kind: str) -> Person:
         return {
@@ -85,13 +88,30 @@ class AnswerWorld:
     def questions(self) -> list[str]:
         return [self.q_before, self.q_before_2, self.q_after]
 
+    def in_order(self) -> list[str]:
+        """이 시즌 답의 이름을 건 순서(= `created_at` 오름차순)로."""
+        return [n for n in self.order if n in self.in_season()]
+
+    def name_of(self, answer_id: str) -> str:
+        return next(n for n, i in self.ids.items() if i == answer_id)
+
+    def question_of(self, name: str) -> str:
+        return self.qids[name]
+
+    def record(self, name: str, p: Person, item: dict[str, Any]) -> None:
+        self.owners[name] = p
+        self.ids[name] = item["id"]
+        self.created[name] = item["created_at"]
+        self.qids[name] = item["question_id"]
+        self.order.append(name)
+
 
 async def build_world(api: AnswerApi, make: Factory) -> AnswerWorld:
     """시즌 하나(질문: 공개 전 둘, 공개 뒤 하나)와 답 넷, 다른 시즌의 답 하나.
 
     답이 걸린 순서(1초 간격): p2_a(p2, 앞 하나), p1(앞 하나), p2_b(p2, 앞 둘),
     other_season(stranger, 다른 시즌), p3(p3, 앞 둘).
-    참여자는 가장 이른 답 순서로 p2, p1, p3.
+    주인(답 없음)도 닉네임이 있어 함께한 사람은 넷이다.
     """
     clock = api.clock
     reveal = clock() + timedelta(days=2)
@@ -126,9 +146,8 @@ async def build_world(api: AnswerApi, make: Factory) -> AnswerWorld:
 
     def put(name: str, p: Person, code: str, qid: str) -> None:
         w.bodies[name] = marker(name)
-        w.owners[name] = p
         clock.advance(timedelta(seconds=1))
-        w.ids[name] = api.answer(p, code, qid, w.bodies[name])["id"]
+        w.record(name, p, api.answer(p, code, qid, w.bodies[name]))
 
     put("p2_a", p2, w.code, w.q_before)
     put("p1", p1, w.code, w.q_before)
@@ -143,13 +162,13 @@ async def prepare_viewer(api: AnswerApi, w: AnswerWorld, kind: str) -> Person:
     """kind에 맞는 보는 계정. 필요하면 상태를 만든다(공개 전에 불러야 한다)."""
     if kind == "owner_with_answer":
         w.bodies["owner"] = marker("owner")
-        w.owners["owner"] = w.owner
-        w.ids["owner"] = api.answer(w.owner, w.code, w.q_before, w.bodies["owner"])["id"]
+        w.record("owner", w.owner, api.answer(w.owner, w.code, w.q_before, w.bodies["owner"]))
         return w.owner
     if kind == "former_participant":
         for name in ("p2_a", "p2_b"):
             assert api.delete_answer(w.p2.token, w.ids[name]).status_code == 204
             del w.bodies[name], w.owners[name], w.ids[name]
+            w.order.remove(name)
         return w.p2
     return {
         "owner_without_answers": w.owner,

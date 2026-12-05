@@ -369,10 +369,8 @@ def test_without_a_sender_seasons_invites_nickname_summary_and_answers_work(
     item = bare.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
     resp = bare.summary_ok(guest, code)
     assert resp["summary"] == {
-        "questions": [
-            {"question_id": season["questions"][0]["id"], "answer_count": 1, "has_mine": True}
-        ],
-        "participants": [{"nickname": "손님", "is_me": True}],
+        "questions": [{"question_id": season["questions"][0]["id"], "has_mine": True}],
+        "participants": [{"nickname": "손님", "is_me": True}, {"nickname": "주인", "is_me": False}],
     }
     listed = bare.answers_ok(guest, code)
     assert [a["id"] for a in listed["answers"]] == [item["id"]]

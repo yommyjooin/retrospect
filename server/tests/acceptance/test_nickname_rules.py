@@ -620,7 +620,11 @@ async def test_answers_show_the_cleaned_nickname(aapi: AnswerApi, auth_db: Any) 
     answers = aapi.answers_all(me, s["invite_code"])
     assert [a["author_nickname"] for a in answers] == [f"새 이름{ZWJ}"]
     summary = aapi.summary_ok(me, s["invite_code"])["summary"]
-    assert summary["participants"] == [{"nickname": f"새 이름{ZWJ}", "is_me": True}]
+    # 함께한 사람: 나와 닉네임 있는 주인. `nickname_key` 순서로 "새 이름" < "주인".
+    assert summary["participants"] == [
+        {"nickname": f"새 이름{ZWJ}", "is_me": True},
+        {"nickname": "주인", "is_me": False},
+    ]
 
 
 def test_the_key_helper_matches_the_contract_examples() -> None:

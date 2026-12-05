@@ -8,7 +8,8 @@
 - 볼 수 있는 계정이 아니면 항상 `{"answers": [], "next_cursor": null}`
   (공개 전후, `question_id`·`cursor`와 상관없이 위 검사를 통과한 요청).
 - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순,
-  같으면 `id` 문자열 오름차순. 공개 전: 보는 계정의 답만 `body`. 공개: 모든 답의 `body`.
+  같으면 `id` 문자열 오름차순. 공개 전: 보는 계정의 답만 준다(남의 답 행은 주인에게도 없다,
+  `next_cursor`도 내 답만으로). 공개: 모든 답과 `body`.
 - 새지 않는 것: 공개 전 요청과, 볼 수 있는 계정이 아닌 요청에서 실행된 모든 SELECT를 다시 실행해도
   남의 답 본문과 파생값이 없다.
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
@@ -87,8 +88,8 @@ def by_id(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
 
 
 def a_cursor(aapi: AnswerApi, tw: AnswerWorld) -> str:
-    """이 API가 만든 유효한 커서 하나(주인이 limit 1로 받은 첫 페이지의 next_cursor)."""
-    cursor = aapi.answers_ok(tw.owner, tw.code, limit=1)["next_cursor"]
+    """이 API가 만든 유효한 커서 하나(답이 둘인 p2가 limit 1로 받은 첫 페이지의 next_cursor)."""
+    cursor = aapi.answers_ok(tw.p2, tw.code, limit=1)["next_cursor"]
     assert isinstance(cursor, str)
     return cursor
 
@@ -285,8 +286,9 @@ def test_question_id_given_twice_is_invalid_question(
     ],
 )
 def test_question_id_in_any_form_python_uuid_accepts_is_that_question(
-    aapi: AnswerApi, tw: AnswerWorld, spell: Any
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, spell: Any
 ) -> None:
+    clock.set(tw.reveal)
     got = aapi.answers_ok(tw.owner, tw.code, question_id=spell(tw.q_before_2))
     assert {a["id"] for a in got["answers"]} == {tw.ids["p2_b"], tw.ids["p3"]}
 
@@ -338,41 +340,167 @@ def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
 
 
 # ---------------------------------------------------------------- 공개 전: 볼 수 있는 계정
+#
+# 계약: 공개 전에는 보는 계정의 답만 준다. 다른 계정의 답 행(`id`, `question_id`,
+# `author_nickname`, `created_at`)은 주인에게도 주지 않는다. `next_cursor`도 내 답만으로 정한다.
+
+
+BEFORE_TIMES = [
+    pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
+    pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
+]
 
 
 @pytest.mark.parametrize("kind", ["p1", "p2", "owner"])
-@pytest.mark.parametrize(
-    "when",
-    [
-        pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
-        pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
-    ],
-)
-def test_before_reveal_a_viewer_sees_every_answer_but_only_own_bodies(
+@pytest.mark.parametrize("when", BEFORE_TIMES)
+def test_before_reveal_a_viewer_gets_only_own_answers_with_bodies(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
     clock.set(when(tw))
     viewer = tw.person(kind)
-    got = by_id(aapi.answers_all(viewer, tw.code))
-    assert set(got) == {tw.ids[n] for n in tw.in_season()}
-    mine = tw.mine(viewer)
-    for name in tw.in_season():
-        item = got[tw.ids[name]]
-        assert item["is_mine"] is (name in mine), name
-        assert item["body"] == (tw.bodies[name] if name in mine else None), name
-    r = aapi.answers_page(viewer.token, tw.code)
-    for name in tw.in_season() - mine:
-        assert tw.bodies[name] not in r.text
+    mine = tw.mine(viewer) & tw.in_season()
+    got = aapi.answers_all(viewer, tw.code)
+    assert [a["id"] for a in got] == [tw.ids[n] for n in tw.in_order() if n in mine]
+    for item in got:
+        name = tw.name_of(item["id"])
+        assert item["is_mine"] is True
+        assert item["body"] == tw.bodies[name]
 
 
-def test_before_reveal_others_answers_still_show_nickname_question_and_created_at(
-    aapi: AnswerApi, tw: AnswerWorld
+def others_row_values(tw: AnswerWorld, viewer: Person) -> dict[str, str]:
+    """보는 계정이 아닌 사람의 답 행 값(id 두 모양, 닉네임, created_at 문자열)."""
+    out: dict[str, str] = {}
+    for name in tw.in_season() - tw.mine(viewer):
+        out[f"{name}.id"] = tw.ids[name]
+        out[f"{name}.id_hex"] = uuid.UUID(tw.ids[name]).hex
+        out[f"{name}.created_at"] = tw.created[name]
+        out[f"{name}.body"] = tw.bodies[name]
+    for p in (tw.owner, tw.p1, tw.p2, tw.p3, tw.stranger):
+        if p.user_id != viewer.user_id:
+            out[f"{p.nickname}.nickname"] = str(p.nickname)
+    return out
+
+
+@pytest.mark.parametrize("kind", ["p1", "p2", "p3", "owner"])
+@pytest.mark.parametrize("when", BEFORE_TIMES)
+def test_before_reveal_no_page_or_cursor_carries_another_accounts_answer_id_nickname_or_time(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
-    item = by_id(aapi.answers_all(tw.p1, tw.code))[tw.ids["p2_b"]]
-    assert item["author_nickname"] == tw.p2.nickname
-    assert item["question_id"] == tw.q_before_2
-    assert item["body"] is None
-    assert item["is_mine"] is False
+    clock.set(when(tw))
+    viewer = tw.person(kind)
+    forbidden = others_row_values(tw, viewer)
+    for qid in (None, *tw.questions()):
+        for limit in (None, "1", "2"):
+            cursor: str | None = None
+            for _ in range(10):
+                r = aapi.answers_page(
+                    viewer.token, tw.code, limit=limit, cursor=cursor, question_id=qid
+                )
+                assert r.status_code == 200, r.text
+                leaked = sorted(k for k, v in forbidden.items() if v in r.text)
+                assert leaked == [], (qid, limit, leaked)
+                cursor = r.json()["next_cursor"]
+                if cursor is None:
+                    break
+
+
+@pytest.mark.parametrize(
+    ("kind", "question", "pages"),
+    [
+        # p1의 답 하나 뒤에 p2_b, p3(남의 답)가 남는다.
+        pytest.param("p1", None, 1, id="p1-all"),
+        # p2_a, p2_b 뒤에 p3이 남는다.
+        pytest.param("p2", None, 2, id="p2-all"),
+        # 앞 하나: p2_a 뒤에 p1이 남는다.
+        pytest.param("p2", 0, 1, id="p2-question"),
+        # 앞 둘: p3 하나뿐, 그 앞에 p2_b가 있다.
+        pytest.param("p3", 1, 1, id="p3-question"),
+        # 주인은 답이 없다: 남의 답 넷이 있어도 빈 페이지 하나.
+        pytest.param("owner", None, 1, id="owner-all"),
+    ],
+)
+def test_before_reveal_next_cursor_is_null_when_only_others_answers_remain(
+    aapi: AnswerApi,
+    tw: AnswerWorld,
+    clock: FakeClock,
+    kind: str,
+    question: int | None,
+    pages: int,
+) -> None:
+    clock.set(tw.reveal - ONE_US)
+    viewer = tw.person(kind)
+    qid = None if question is None else tw.questions()[question]
+    cursor: str | None = None
+    seen: list[str] = []
+    for page in range(1, pages + 1):
+        body = aapi.answers_ok(viewer, tw.code, limit=1, cursor=cursor, question_id=qid)
+        seen += [a["id"] for a in body["answers"]]
+        cursor = body["next_cursor"]
+        assert (cursor is None) is (page == pages), (page, cursor)
+    mine = tw.mine(viewer) & tw.in_season()
+    expected = [tw.ids[n] for n in tw.in_order() if n in mine]
+    if qid is not None:
+        expected = [i for i in expected if tw.question_of(tw.name_of(i)) == qid]
+    assert seen == expected
+
+
+def test_before_reveal_pages_are_the_same_whatever_others_answer(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
+) -> None:
+    """남의 답이 어디에 몇 개 있든 공개 전 응답(커서 포함)은 바이트까지 같다(성질)."""
+    viewer = tw.p2  # 답 둘: p2_a(1번째), p2_b(3번째)
+    base_now = clock.now  # build_world의 답은 모두 이 시각 6~10초 전에 걸렸다
+    clock.set(base_now - timedelta(seconds=20))
+    others = [aapi.person(f"딴사람{i}{secrets.token_hex(2)}") for i in range(3)]
+
+    def walk(limit: str | None, qid: str | None) -> list[bytes]:
+        out: list[bytes] = []
+        cursor: str | None = None
+        for _ in range(10):
+            r = aapi.answers_page(
+                viewer.token, tw.code, limit=limit, cursor=cursor, question_id=qid
+            )
+            assert r.status_code == 200, r.text
+            out.append(r.content)
+            cursor = r.json()["next_cursor"]
+            if cursor is None:
+                return out
+        raise AssertionError("next_cursor가 끝나지 않는다")
+
+    shapes = [(lim, qid) for lim in (None, "1", "2") for qid in (None, tw.q_before, tw.q_before_2)]
+    clock.set(tw.reveal - ONE_US)
+    baseline = {shape: walk(*shape) for shape in shapes}
+
+    @given(
+        placements=st.lists(
+            st.tuples(st.integers(0, 2), st.sampled_from([0, 1]), st.integers(-3, 30)),
+            min_size=1,
+            max_size=3,
+            unique_by=lambda t: (t[0], t[1]),
+        )
+    )
+    @settings(
+        max_examples=25,
+        deadline=None,
+        suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
+    )
+    def check(placements: list[tuple[int, int, int]]) -> None:
+        made: list[tuple[Person, str]] = []
+        try:
+            for who, q, sec in placements:
+                # 공개 전 질문에 남이 거는 시각: tw의 답들 앞, 사이, 뒤 어디든.
+                clock.set(base_now - timedelta(seconds=9) + timedelta(seconds=sec))
+                qid = [tw.q_before, tw.q_before_2][q]
+                made.append((others[who], aapi.answer(others[who], tw.code, qid, "남의 답")["id"]))
+            clock.set(tw.reveal - ONE_US)
+            for shape in shapes:
+                assert walk(*shape) == baseline[shape], (shape, placements)
+        finally:
+            clock.set(tw.reveal - timedelta(days=1))
+            for p, answer_id in made:
+                assert aapi.delete_answer(p.token, answer_id).status_code == 204
+
+    check()
 
 
 # ---------------------------------------------------------------- 공개: 볼 수 있는 계정
@@ -422,30 +550,33 @@ def test_question_id_keeps_only_that_questions_answers_with_the_same_body_rules(
 ) -> None:
     clock.set(tw.reveal + when)
     revealed = when >= timedelta(0)
+    # 공개 전에는 p1의 답만 남는다.
     expected = {
         tw.q_before: ["p2_a", "p1"],
         tw.q_before_2: ["p2_b", "p3"],
         tw.q_after: [],
     }
     for qid, names in expected.items():
+        names = [n for n in names if revealed or n == "p1"]
         got = aapi.answers_all(tw.p1, tw.code, question_id=qid)
         assert [a["id"] for a in got] == [tw.ids[n] for n in names], qid
         assert all(a["question_id"] == qid for a in got)
         for a, n in zip(got, names, strict=True):
-            visible = revealed or n == "p1"
-            assert a["body"] == (tw.bodies[n] if visible else None), n
+            assert a["body"] == tw.bodies[n], n
             assert a["is_mine"] is (n == "p1")
 
 
 def test_question_id_of_a_question_with_no_answers_is_an_empty_page(
-    aapi: AnswerApi, tw: AnswerWorld
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
+    clock.set(tw.reveal)
     assert aapi.answers_ok(tw.owner, tw.code, question_id=tw.q_after) == EMPTY
 
 
 def test_the_filtered_list_is_the_full_list_restricted_to_that_question(
-    aapi: AnswerApi, tw: AnswerWorld
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
+    clock.set(tw.reveal)
     full = aapi.answers_all(tw.owner, tw.code)
     for qid in tw.questions():
         filtered = aapi.answers_all(tw.owner, tw.code, question_id=qid)
@@ -458,14 +589,17 @@ def test_the_filtered_list_is_the_full_list_restricted_to_that_question(
 async def _season_with_many_answers(
     aapi: AnswerApi, auth_db: Any, n: int
 ) -> tuple[Person, str, list[str]]:
+    """남의 답 n개가 있는 시즌. 주인이 모두 보도록 시계를 공개 시각으로 옮긴다."""
     owner = aapi.person(f"많은답{secrets.token_hex(3)}")
-    season = aapi.new_season(owner, ["많이"])
+    reveal = aapi.clock() + timedelta(days=1)
+    season = aapi.new_season(owner, ["많이"], reveal_at=reveal)
     qid = season["questions"][0]["id"]
     base = aapi.clock() - timedelta(hours=1)
     ids = await insert_answers(
         auth_db,
         [{"question_id": qid, "created_at": base + i * ONE_US} for i in range(n)],
     )
+    aapi.clock.set(reveal)
     return owner, season["invite_code"], ids
 
 
@@ -517,6 +651,7 @@ async def test_answers_are_ordered_by_created_at_then_id_string(
         nickname="이른답",
         created_at=tw.reveal - timedelta(days=30),
     )
+    clock.set(tw.reveal)
     for viewer in (tw.p1, tw.owner):
         for limit in (None, "1", "3"):
             items = aapi.answers_all(viewer, tw.code, limit=limit)
@@ -778,26 +913,18 @@ def test_answer_list_rules_hold_for_any_viewer_time_filter_and_limit(
             assert got == []
             return
         mine = tw.mine(viewer)
-        names = [n for n in tw.in_season() if qid is None or by_name_question(tw, n) == qid]
-        assert {a["id"] for a in got} == {tw.ids[n] for n in names}
-        assert [answer_key(a) for a in got] == sorted(answer_key(a) for a in got)
-        by = by_id(got)
-        for name in names:
-            item = by[tw.ids[name]]
-            visible = now >= tw.reveal or name in mine
-            assert item["body"] == (tw.bodies[name] if visible else None), (name, now)
+        revealed = now >= tw.reveal
+        names = [
+            n
+            for n in tw.in_order()
+            if (qid is None or tw.question_of(n) == qid) and (revealed or n in mine)
+        ]
+        assert [a["id"] for a in got] == [tw.ids[n] for n in names], (kind, now, qid)
+        for item, name in zip(got, names, strict=True):
+            assert item["body"] == tw.bodies[name], (name, now)
             assert item["is_mine"] is (name in mine)
 
     check()
-
-
-def by_name_question(tw: AnswerWorld, name: str) -> str:
-    return {
-        "p2_a": tw.q_before,
-        "p1": tw.q_before,
-        "p2_b": tw.q_before_2,
-        "p3": tw.q_before_2,
-    }[name]
 
 
 # ---------------------------------------------------------- #69에서 옮김 (`list_answers` 검사)
@@ -820,9 +947,7 @@ def test_reveal_is_compared_as_an_instant_whatever_offset_the_clock_returns(
     mine = tw.mine(viewer)
     clock.set((tw.reveal - ONE_US).astimezone(offset))
     got = by_id(aapi.answers_all(viewer, tw.code))
-    for name in tw.in_season():
-        expected = tw.bodies[name] if name in mine else None
-        assert got[tw.ids[name]]["body"] == expected, (name, "1us-before")
+    assert set(got) == {tw.ids[n] for n in mine}, "1us-before"
     clock.set(tw.reveal.astimezone(offset))
     got = by_id(aapi.answers_all(viewer, tw.code))
     for name in tw.in_season():
@@ -847,41 +972,6 @@ def test_the_owner_of_a_season_without_answers_gets_an_empty_list(
     assert aapi.answers_ok(owner, season["invite_code"]) == EMPTY
     qid = season["questions"][0]["id"]
     assert aapi.answers_ok(owner, season["invite_code"], question_id=qid) == EMPTY
-
-
-@pytest.mark.parametrize("kind", ["p1", "p2", "owner"])
-@pytest.mark.parametrize(
-    "when",
-    [
-        pytest.param(lambda w: w.reveal - timedelta(days=1), id="before"),
-        pytest.param(lambda w: w.reveal - ONE_US, id="1us-before"),
-    ],
-)
-async def test_before_reveal_every_field_but_others_bodies_equals_the_stored_rows(
-    aapi: AnswerApi, auth_db: Any, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
-) -> None:
-    clock.set(when(tw))
-    viewer = tw.person(kind)
-    got = by_id(aapi.answers_all(viewer, tw.code))
-    async with auth_db.connect() as conn:
-        rows = (
-            await conn.execute(
-                text(
-                    "SELECT id, question_id, author_nickname, created_at, body, user_id "  # noqa: S608
-                    f"FROM {ANSWERS} WHERE id = ANY(:ids)"
-                ),
-                {"ids": [uuid.UUID(tw.ids[n]) for n in tw.in_season()]},
-            )
-        ).all()
-    assert len(rows) == len(got) == 4
-    for row in rows:
-        item = got[str(row[0])]
-        mine = row[5] is not None and str(row[5]) == viewer.user_id
-        assert item["question_id"] == str(row[1])
-        assert item["author_nickname"] == row[2]
-        assert instant(item["created_at"]) == row[3]
-        assert item["is_mine"] is mine
-        assert item["body"] == (row[4] if mine else None)
 
 
 class _OffsetlessTZ(tzinfo):

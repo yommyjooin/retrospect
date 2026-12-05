@@ -69,7 +69,6 @@ async def test_listing_seasons_takes_at_most_4_queries_per_page(
         )
     r = assert_within(lambda: aapi.list_seasons(me.token), CAP_SEASONS, "GET /seasons")
     assert len(r.json()["seasons"]) == min(n_seasons, 20)
-    assert all(s["answer_count"] == 6 for s in r.json()["seasons"])
     assert all(len(s["questions"]) == 3 for s in r.json()["seasons"])
     assert_within(lambda: aapi.list_seasons(me.token, limit=50), CAP_SEASONS, "limit=50")
     assert_within(lambda: aapi.list_seasons(me.token, limit=1), CAP_SEASONS, "limit=1")
@@ -164,8 +163,8 @@ async def test_the_summary_takes_at_most_7_queries(
         r = assert_within(partial(aapi.summary, p.token, b.code), CAP_SUMMARY, f"summary {name}")
         if name != "stranger":
             s = r.json()["summary"]
-            assert sum(q["answer_count"] for q in s["questions"]) == shape.answers
-            assert len(s["participants"]) == shape.participants
+            # 함께한 사람: 참여자 + 닉네임 있는 주인(답 없음).
+            assert len(s["participants"]) == shape.participants + 1
 
 
 @pytest.mark.parametrize("shape", SHAPES)
