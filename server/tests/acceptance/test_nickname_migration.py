@@ -39,6 +39,7 @@ from tests.acceptance.support_answers import (
     nickname_precis,
     nickname_result,
 )
+from tests.acceptance.support_icons import fresh_icon
 
 USERS = User.__table__.name
 SEASONS = Season.__table__.name
@@ -399,10 +400,9 @@ async def test_after_migration_0006_an_existing_capital_a_umlaut_blocks_a_new_sm
     await engine.dispose()
     api = answer_app_factory()
     p = api.person()
-    assert_error(api.put_nickname(p.token, {"nickname": "ä"}), 409, "nickname_taken")
-    assert_error(
-        api.put_nickname(p.token, {"nickname": "\uff47\uff49\uff4e\uff49"}), 409, "nickname_taken"
-    )
+    for value in ("ä", "\uff47\uff49\uff4e\uff49"):
+        r = api.post_profile(p.token, {"nickname": value, "icon": fresh_icon()})
+        assert_error(r, 409, "nickname_taken")
 
 
 # ---------------------------------------------------------------- 실패 메시지 (f54ffe5)

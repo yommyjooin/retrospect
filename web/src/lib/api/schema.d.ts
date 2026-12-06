@@ -227,6 +227,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/icon-candidates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Icon Candidates */
+        post: operations["icon_candidates_me_icon_candidates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/nickname": {
         parameters: {
             query?: never;
@@ -239,6 +256,24 @@ export interface paths {
         /** Put Nickname */
         put: operations["put_nickname_me_nickname_put"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_me_profile_get"];
+        put?: never;
+        /** Post Profile */
+        post: operations["post_profile_me_profile_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -286,6 +321,8 @@ export interface components {
     schemas: {
         /** AnswerItem */
         AnswerItem: {
+            /** @description 쓴 계정의 지금 아이콘 */
+            author_icon: components["schemas"]["Icon"];
             /** Author Nickname */
             author_nickname: string;
             /**
@@ -393,6 +430,35 @@ export interface components {
              */
             error: string;
         };
+        /** Icon */
+        Icon: {
+            /** Accessory */
+            accessory: number;
+            /** Accessory Color */
+            accessory_color: number;
+            /** Hair Color */
+            hair_color: number;
+            /** Hair Style */
+            hair_style: number;
+            /** Headwear */
+            headwear: number;
+            /** Headwear Color */
+            headwear_color: number;
+            /** Outfit Color */
+            outfit_color: number;
+            /** Scarf Color */
+            scarf_color: number;
+            /** Skin */
+            skin: number;
+        };
+        /** IconCandidates */
+        IconCandidates: {
+            /**
+             * Candidates
+             * @description 안 쓰인 아이콘 최대 8개
+             */
+            candidates: components["schemas"]["Icon"][];
+        };
         /** InviteResult */
         InviteResult: {
             season: components["schemas"]["InviteSeason"];
@@ -466,6 +532,16 @@ export interface components {
              */
             nickname: string | null;
         };
+        /** MyProfile */
+        MyProfile: {
+            /** @description 닉네임 짓기 전이면 null(닉네임과 함께) */
+            icon: components["schemas"]["Icon"] | null;
+            /**
+             * Nickname
+             * @description 닉네임 짓기 전이면 null(아이콘과 함께)
+             */
+            nickname: string | null;
+        };
         /** QuestionSummary */
         QuestionSummary: {
             /** Has Mine */
@@ -478,6 +554,12 @@ export interface components {
         };
         /** SavedNickname */
         SavedNickname: {
+            /** Nickname */
+            nickname: string;
+        };
+        /** SavedProfile */
+        SavedProfile: {
+            icon: components["schemas"]["Icon"];
             /** Nickname */
             nickname: string;
         };
@@ -563,6 +645,7 @@ export interface components {
         };
         /** SummaryParticipant */
         SummaryParticipant: {
+            icon: components["schemas"]["Icon"];
             /** Is Me */
             is_me: boolean;
             /** Nickname */
@@ -1384,6 +1467,57 @@ export interface operations {
             };
         };
     };
+    icon_candidates_me_icon_candidates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IconCandidates"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     get_nickname_me_nickname_get: {
         parameters: {
             query?: never;
@@ -1469,7 +1603,122 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `nickname_taken` */
+            /** @description `profile_required`, `nickname_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    get_profile_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyProfile"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    post_profile_me_profile_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    icon: components["schemas"]["Icon"];
+                    /** Nickname */
+                    nickname: string;
+                };
+            };
+        };
+        responses: {
+            /** @description 이미 같은 닉네임·아이콘으로 지었음(바뀌는 것 없음) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedProfile"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SavedProfile"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_nickname`, `invalid_icon` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `profile_exists`, `nickname_taken`, `icon_taken` */
             409: {
                 headers: {
                     [name: string]: unknown;

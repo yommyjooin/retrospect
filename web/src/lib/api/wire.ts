@@ -15,3 +15,8 @@ export type LoginCodeSentWire = S['LoginCodeSent'];
 export type LoginResultWire = S['LoginResult'];
 export type MyNicknameWire = S['MyNickname'];
 export type SavedNicknameWire = S['SavedNickname'];
+/** 사람 아이콘 9개 값(계약 answers.md "사람 아이콘", #76 2a). 서버가 뽑는다(12-06) */
+export type IconWire = S['Icon'];
+export type IconCandidatesWire = S['IconCandidates'];
+export type MyProfileWire = S['MyProfile'];
+export type SavedProfileWire = S['SavedProfile'];

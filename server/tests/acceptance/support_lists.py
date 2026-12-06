@@ -25,6 +25,7 @@ from tests.acceptance.support_answers import (
     Person,
     capture_app_sql,
 )
+from tests.acceptance.support_icons import fresh_icon, icon_columns
 
 __all__ = [
     "BEFORE_KINDS",
@@ -204,14 +205,21 @@ def season_key(item: dict[str, Any]) -> tuple[float, str]:
 
 
 async def insert_users(engine: Any, nicknames: list[str], at: datetime) -> list[str]:
-    """번호 없는 계정(닉네임만)을 한 번에 넣는다. id 목록을 돌려준다."""
+    """번호 없는 계정(닉네임과 아이콘)을 한 번에 넣는다. id 목록을 돌려준다."""
     from sqlalchemy import insert
 
     # isort: split
     from app.db.models import User
 
+    # 닉네임이 있는 계정은 아이콘도 있다(#76 2a DB CHECK).
     rows = [
-        {"id": uuid.uuid4(), "nickname": n, "nickname_key": n.lower(), "created_at": at}
+        {
+            "id": uuid.uuid4(),
+            "nickname": n,
+            "nickname_key": n.lower(),
+            "created_at": at,
+            **icon_columns(fresh_icon()),
+        }
         for n in nicknames
     ]
     async with engine.begin() as conn:

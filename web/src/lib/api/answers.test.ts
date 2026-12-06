@@ -13,6 +13,17 @@ const item = (over: Partial<AnswerItemWire>): AnswerItemWire => ({
 	id: 'a1',
 	question_id: 'q1',
 	author_nickname: '솔방울',
+	author_icon: {
+		skin: 0,
+		hair_style: 0,
+		hair_color: 0,
+		headwear: 0,
+		headwear_color: 0,
+		accessory: 0,
+		accessory_color: 0,
+		outfit_color: 0,
+		scarf_color: 0
+	},
 	created_at: '2026-12-05T00:00:00+00:00',
 	body: null,
 	is_mine: false,

@@ -98,8 +98,8 @@
   - 풀: 크기 `pool_size`, 추가 `max_overflow`, 대기 `pool_timeout_ms`.
   - 이 엔진이 여는 모든 연결은 세션 설정 `lock_timeout = <lock_timeout_ms>ms`, `statement_timeout = <statement_timeout_ms>ms`를 갖는다(연결에서 `SHOW lock_timeout`이 그 값, 예: `3s`, `250ms`).
   - 엔진을 만들 때 DB에 접속하지 않는다.
-- `app.db.models`: `User`, `Season`, `Question`, `Answer`. id는 UUID. 시각은 timezone-aware(`timestamptz`).
-  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`
+- `app.db.models`: `User`, `Season`, `Question`, `Answer`, `IconCandidateRequest`(#76 2a: `id`, `user_id` FK User ON DELETE CASCADE, `requested_at`). id는 UUID. 시각은 timezone-aware(`timestamptz`).
+  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`, 사람 아이콘 9개 `icon_skin` … `icon_scarf_color: int | None`과 `icon_key: str | None`(DB 생성 열, UNIQUE, 앱은 쓰지 않음)(#76 2a, `contracts/answers.md` "데이터")
   - `Season`: `id`, `owner_user_id` (FK User, `NULL` 허용 = 주인 없는 시즌, ON DELETE SET NULL — `contracts/accounts-delete.md`), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `invite_code` (NOT NULL, UNIQUE, 정규형만 CHECK, 생략하면 ORM이 채움 — `docs/architecture/contracts/seasons.md` "데이터"), `created_at`
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE), `answer_phase` (`before_reveal` | `after_reveal`, 기본값 `before_reveal`, CHECK — `contracts/answers.md`)
   - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, **NOT NULL**, #70), `body` (NOT NULL, 1–2000자), `created_at`. `(question_id, user_id)`는 UNIQUE 제약 `uq_answers_question_id_user_id`(부분 인덱스가 아닌 제약, #70). 게스트 답(`guest_token`)은 #70에서 열까지 지웠다(2026-11-18 대표 결정: 답 작성은 로그인 필수).
@@ -109,7 +109,7 @@
 
 ## `app.services.answers`
 
-- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
+- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `author_icon: app.services.profiles.Icon`(#76 2a), `created_at: datetime`, `body: str | None`, `is_mine: bool`
 - 목록 조회 함수(`list_answers`, `count_answers`, `Viewer`)는 #69에서 지웠다. 답 목록 규칙은 `contracts/answers.md` `GET /invites/{code}/answers`가 정한다.
 
 ## 마이그레이션 0008 (#70)

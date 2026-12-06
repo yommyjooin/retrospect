@@ -53,6 +53,7 @@ from tests.acceptance.support_answers import (
     json_bytes,
     run_sql,
 )
+from tests.acceptance.support_icons import fresh_icon
 
 ANSWERS = Answer.__table__.name
 COMBINING_ACUTE = "́"
@@ -453,7 +454,8 @@ async def test_an_account_without_a_nickname_gets_409_nickname_required(
     ):
         assert_error(aapi.post_answer(me.token, w.code, payload), 409, "nickname_required")
     assert await answer_count(auth_db) == 0
-    aapi.put_nickname(me.token, {"nickname": "이제있음"})
+    r = aapi.post_profile(me.token, {"nickname": "이제있음", "icon": fresh_icon()})
+    assert r.status_code == 201, r.text
     created(aapi.post_answer(me.token, w.code, body_of(w.q_before)))
 
 

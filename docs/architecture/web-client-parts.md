@@ -100,7 +100,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 | 2 | "걸기" → 로그인 전 → 로그인 시트 | 바로 저장(2-3 3) | `{ code, questionId }` |
 | 3 | 번호 → `POST /auth/otp/request` | 그대로 | 그대로 |
 | 4 | 인증번호 → `POST /auth/otp/verify` 성공 → 세션 받음(웹: 서버가 쿠키를 줌, 앱: 토큰 저장) | 그대로 | 그대로 |
-| 5 | `GET /me/nickname`이 `null` → 닉네임 짓기 → `PUT /me/nickname` | 그대로 | 그대로 |
+| 5 | `GET /me/nickname`이 `null` → 닉네임 짓기(얼굴은 서버 후보 `POST /me/icon-candidates`) → `POST /me/profile {nickname, icon}`(#76 2a, `web-client-scene.md` 3-4) | 그대로 | 그대로 |
 | 6 | 시즌 요약 `has_mine`이 `true`면 두 답 고르기(12-05 Q3-8). `summary`가 `null`이면 내 답 없음으로 본다 | 그대로 | 그대로 |
 | 7 | `POST /invites/{code}/answers` 성공(201) | 지운다 | 지운다 |
 | 7' | 실패 | 그대로. 글쓰기로 돌아가 띠 "걸지 못했어요. 다시 걸어 주세요" | 지운다 |
