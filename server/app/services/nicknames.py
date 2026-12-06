@@ -190,6 +190,9 @@ async def set_nickname(
         await session.execute(
             select(
                 exists().where(User.nickname_key == key, User.id != user_id).label("taken"),
+                # `first`가 맞으려면 호출자가 계정 행을 `FOR UPDATE`로 잡고 있어야 한다
+                # (`PUT /me/nickname`의 `account_lock="exclusive"`). 그래야 이 읽기와 아래
+                # UPDATE 사이에 값이 바뀌지 않는다.
                 select(User.nickname.is_(None))
                 .where(User.id == user_id)
                 .scalar_subquery()

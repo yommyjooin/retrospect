@@ -186,3 +186,12 @@ def test_log_failure_puts_only_strings_on_the_record(caplog: pytest.LogCaptureFi
     line = record._retro_line  # type: ignore[attr-defined]
     assert all(isinstance(v, str) for v in line.values())
     assert "hidden-value" not in repr(record.__dict__)
+
+
+def test_record_attribute_names_agree_across_modules() -> None:
+    """`app.main`·`app.api.common`이 쓰는 레코드 속성 이름이 `app.logs`가 읽는 이름과 같다."""
+    from app import main
+    from app.api import common
+
+    assert main._LINE_ATTR == common._LINE_ATTR == logs._LINE_ATTR
+    assert main._CONTEXT_ATTR == logs._CONTEXT_ATTR

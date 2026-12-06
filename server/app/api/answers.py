@@ -143,6 +143,7 @@ async def put_nickname(request: Request) -> Response:
         return nickname, first_time
 
     # 계정 행을 바꾸므로 FOR UPDATE로 잠근다(같은 계정의 답 작성·계정 삭제와 줄 선다).
+    # `set_nickname`의 첫 닉네임 판단(`nickname_set.first_time`)도 이 잠금에 기댄다. 낮추지 않는다.
     result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
     if isinstance(result, Response):
         return result

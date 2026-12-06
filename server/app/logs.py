@@ -62,6 +62,9 @@ _EVENTS: Final[dict[str, frozenset[str]]] = {
 
 # uvicorn 0.54 `websockets_sansio_impl.py`·`wsproto_impl.py`의 글 그대로(계약 "등급 규칙").
 _HANDSHAKE: Final = "ASGI callable returned without completing handshake."
+# uvicorn 0.54 WebSocket 접속 줄 서식의 앞부분(`websockets_impl.py`, `websockets_sansio_impl.py`,
+# `wsproto_impl.py`). 이 서식의 레코드는 버린다.
+_WS_CONNECTION: Final = '%s - "WebSocket %s"'
 
 _events = logging.getLogger("app.events")
 
@@ -187,15 +190,22 @@ class _StdoutHandler(logging.Handler):
         return
 
 
-class _HandshakeToDebug(logging.Filter):
-    """`uvicorn.error`의 WebSocket 핸드셰이크 줄만 DEBUG로 낮춘다(버리지 않고 등급만)."""
+class _UvicornErrorRules(logging.Filter):
+    """`uvicorn.error`에 거는 필터 하나(계약 "등급 규칙", uvicorn 0.54).
+
+    - 서식(`record.msg`)이 `%s - "WebSocket %s"`로 시작하는 접속 줄(404·403·[accepted])은 버린다.
+      인자에 접속 주소와 쿼리가 붙은 실제 경로(초대 코드)가 들어간다. 포맷한 메시지가 아니라
+      서식으로 판단한다(인자 값과 상관없이).
+    - WebSocket 핸드셰이크 줄은 버리지 않고 DEBUG로 낮춘다(표준 출력 핸들러는 INFO 이상).
+    - 그 밖의 레코드는 그대로 둔다.
+    """
 
     def filter(self, record: logging.LogRecord) -> bool:
-        if (
-            record.name == "uvicorn.error"
-            and isinstance(record.msg, str)
-            and _message(record) == _HANDSHAKE
-        ):
+        if record.name != "uvicorn.error" or not isinstance(record.msg, str):
+            return True
+        if record.msg.startswith(_WS_CONNECTION):
+            return False
+        if _message(record) == _HANDSHAKE:
             record.levelno = logging.DEBUG
             record.levelname = logging.getLevelName(logging.DEBUG)
         return True
@@ -207,7 +217,7 @@ class _DropAll(logging.Filter):
 
 
 _handler: Final = _StdoutHandler(logging.INFO)
-_handshake: Final = _HandshakeToDebug()
+_uvicorn_error_rules: Final = _UvicornErrorRules()
 _drop_all: Final = _DropAll()
 
 
@@ -229,8 +239,8 @@ def configure_logging() -> None:
             lg.handlers = [_handler]
         lg.propagate = False
     error_logger = logging.getLogger("uvicorn.error")
-    if _handshake not in error_logger.filters:
-        error_logger.addFilter(_handshake)
+    if _uvicorn_error_rules not in error_logger.filters:
+        error_logger.addFilter(_uvicorn_error_rules)
 
     # 접근 로그 줄에는 실제 경로(초대 코드)가 들어간다. 어느 핸들러에도 닿지 않게 한다.
     access = logging.getLogger("uvicorn.access")

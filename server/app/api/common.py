@@ -54,6 +54,11 @@ logger = logging.getLogger(__name__)
 
 Clock = Callable[[], datetime]
 
+# `app.logs.format_record`가 읽는 레코드 속성 이름(그 모듈의 `_LINE_ATTR`와 같다). 새 공개 이름을
+# 만들지 않으려고 import하지 않고 같은 값을 둔다. 같은지는 단위 테스트
+# `tests/unit/test_logs_internals.py`가 본다.
+_LINE_ATTR: Final = "_retro_line"
+
 # 세션 계정 행 잠금. "share" = FOR KEY SHARE(행을 지우는 것만 막는다), "exclusive" = FOR UPDATE.
 AccountLock = Literal["share", "exclusive"]
 
@@ -100,16 +105,13 @@ def log_failure(what: str, exc: BaseException) -> None:
     """
     level = logging.WARNING if isinstance(exc, SQLAlchemyError | OSError) else logging.ERROR
     # 표준 출력 줄(`app.logs.format_record`)의 `server_error` 필드.
-    # 레코드 속성 이름 `_retro_line`은 app.logs의 약속이다.
     line = {
         "log_kind": "server_error",
         "failure": what,
         "exception": type(exc).__qualname__,
         "stack": _stack(exc),
     }
-    logger.log(
-        level, "%s request failed (%s)", what, type(exc).__name__, extra={"_retro_line": line}
-    )
+    logger.log(level, "%s request failed (%s)", what, type(exc).__name__, extra={_LINE_ATTR: line})
 
 
 _STACK_HEAD: Final = "Traceback (most recent call last):\n"

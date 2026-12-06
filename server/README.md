@@ -97,6 +97,8 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 - 요청 로그 줄의 경로는 경로 틀(`/invites/{code}`)이다. 실제 경로·쿼리·IP·User-Agent는 남기지 않는다.
 - `K_REVISION`(Cloud Run이 넣음)이 서버 빌드 id(`server_build`)다. 로컬에서는 `"unknown"`.
 - uvicorn 접근 로그는 끈다(`--no-access-log`, 앱도 `uvicorn.access`를 막는다). 로컬에서도 같다.
+- uvicorn의 WebSocket 접속 줄(`uvicorn.error`, 서식 `%s - "WebSocket %s" …`)은 버린다(접속 주소와 실제
+  경로·쿼리가 들어간다). 핸드셰이크 줄은 DEBUG로 낮춰 나가지 않는다. 그 밖의 uvicorn 줄은 JSON으로 나간다.
 
 ```bash
 curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \

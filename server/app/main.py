@@ -103,6 +103,11 @@ _SERVER_BUILD: Final = re.compile(r"[A-Za-z0-9._-]{1,63}")
 _UNKNOWN_BUILD: Final = "unknown"
 _REQUEST_ID_HEADER: Final = "X-Request-Id"
 _requests_logger = logging.getLogger("app.requests")
+# `app.logs.format_record`가 읽는 레코드 속성 이름(그 모듈의 `_LINE_ATTR`, `_CONTEXT_ATTR`와 같다).
+# 새 공개 이름을 만들지 않으려고 import하지 않고 같은 값을 둔다. 같은지는 단위 테스트
+# (`tests/unit/test_logs_internals.py`)가 본다.
+_LINE_ATTR: Final = "_retro_line"
+_CONTEXT_ATTR: Final = "_retro_context"
 
 
 def _utc_now() -> datetime:
@@ -334,7 +339,7 @@ def _install_record_factory() -> None:
 
     def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
         record = previous(*args, **kwargs)
-        setattr(record, "_retro_context", _current.get() or _outside)  # noqa: B010
+        setattr(record, _CONTEXT_ATTR, _current.get() or _outside)
         return record
 
     factory._retro_context_factory = True  # type: ignore[attr-defined]
@@ -421,7 +426,7 @@ def _log_request(scope: Scope, headers: Headers, status: int, started: int) -> N
         "platform": "web" if headers.get("x-client") == "web" else "other",
     }
     level = logging.WARNING if status >= 500 else logging.INFO
-    _requests_logger.log(level, "request", extra={"_retro_line": line})
+    _requests_logger.log(level, "request", extra={_LINE_ATTR: line})
 
 
 class _CatchAll:
