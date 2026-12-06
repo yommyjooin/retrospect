@@ -33,7 +33,7 @@
 - 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 그 값을 `PUT /me/nickname`으로 보냈을 때 `400 invalid_nickname`이 될 값이면(금지 글자, 보이는 글자 없음, 길이, 빈 키) 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0006은 이 계약의 규칙을 리비전 안에 고정해 두고 앱 코드를 import하지 않는다(나중에 규칙이 바뀌어도 0006의 동작은 같다). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
 - `User`의 사람 아이콘(#76 2a, 12-06 대표): 9개 정수 열 `icon_skin`, `icon_hair_style`, `icon_hair_color`, `icon_headwear`, `icon_headwear_color`, `icon_accessory`, `icon_accessory_color`, `icon_outfit_color`, `icon_scarf_color`(각각 아래 "사람 아이콘"의 범위 CHECK)와 `User.icon_key: str | None`(UNIQUE). 9개 열과 `icon_key`는 모두 `NULL`이거나 모두 `NULL`이 아니다. `nickname`이 `NULL`이면 아이콘도 `NULL`이고, `nickname`이 있으면 아이콘도 있다(DB CHECK). `icon_key`는 늘 `icon_key_of(그 계정의 9개 값)`이고 이것을 DB가 보장한다(생성 열 또는 CHECK. 앱이 따로 계산해 넣지 않는다).
 - 마이그레이션 `0009`(리비전 id `"0009"`, `down_revision` `"0008"`, 2a): 이미 `nickname`이 있는 계정마다 아직 아무도 안 쓰는 `icon_key`의 아이콘을 하나씩 넣는다(지금 운영 데이터 없음). `downgrade`는 추가한 열·제약만 지운다.
-- (#76 2b, 12-06 대표 승인) `User.nickname_changed_at: datetime | None` — 마지막 **센 바꾸기**(아래 `PUT /me/nickname`)의 시각. 처음 짓기(`POST /me/profile`)는 세지 않으므로 그 뒤에도 `NULL`이다.
+- (#76 2b, 12-06 대표 승인) `User.nickname_changed_at: datetime | None` — 마지막 **센 바꾸기**(아래 `PUT /me/nickname`)의 시각. 처음 짓기(`POST /me/profile`)는 세지 않으므로 그 뒤에도 `NULL`이다. `nickname`이 `NULL`이면 `nickname_changed_at`도 `NULL`이다(DB CHECK).
 - (#76 2b) **잡아 둔 이름** 표 `nickname_holds`: `user_id`(FK `users.id` `ON DELETE CASCADE`), `nickname_key`(UNIQUE), `release_at`. 바꾸기로 떠난 이름의 비교 키다. `clock() < release_at`인 행만 잡아 둔 이름이다(`clock() >= release_at`이면 풀린 것으로 본다. 풀린 행을 언제 지울지는 정하지 않는다).
 - (#76 2b) 마이그레이션 `0010`(리비전 id `"0010"`, `down_revision` `"0009"`): 이미 있는 행의 `nickname_key`를 새 규칙(U+0020도 뺌)으로 다시 계산하고, 위 열과 표, 닉네임 제안 요청 기록 표를 만든다. 다시 계산한 키가 둘 이상의 계정에서 같으면 업그레이드가 실패한다(12-06 N10, 지금 운영 데이터 없음). 실패하면 0010이 바꾼 것은 하나도 남지 않는다. 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0010은 규칙을 리비전 안에 고정하고 앱 코드를 import하지 않는다. `downgrade`는 키를 0009 규칙(0006 규칙, 띄어쓰기를 빼지 않음)으로 다시 계산하고 더한 열·표를 지운다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
@@ -77,6 +77,7 @@
 - 목록에 반드시 있는 것: `impersonation_exact`에 `나`, `impersonation_contains`에 `운영자`, `관리자`, `Retrospect`, `탈퇴한 사용자`, `profanity`에 `시발`, `profanity_allow`에 `시발점`. 나머지 낱말은 정하지 않는다(content-writer 첫 판, 대표 확인).
 - `modifiers`와 `nouns`의 낱말은 그 자체로 닉네임 규칙을 통과하고 막는 이름이 아니다. 모든 `modifiers` + U+0020 + 모든 `nouns` 조합도 막는 이름이 아니고 20자 이하다.
 - 응답과 로그에 목록이나 걸린 낱말이 나오지 않는다.
+- 파일을 읽지 못하거나, 배열 6개 중 하나라도 없거나 문자열 배열이 아니거나, 위 "반드시 있는 것"이 빠졌으면 `create_app`이 예외로 끝난다(앱이 시작하지 않는다, 12-06 대표).
 
 ## 사람 아이콘 (#76 2a, 12-06 대표, 부위 표 `design/current/person-icon-parts.md`)
 
@@ -182,6 +183,7 @@
 - 성공: `200 {"suggestions": [str, ...]}` — 0–3개. 서버가 찾을 수 있으면 3개다(분포·찾는 횟수는 테스트하지 않는다). 각 제안은 정확히 다음 모양 중 하나다. B = 요청 닉네임의 정리 값에서 U+0020을 모두 뺀 값, M ∈ `modifiers`, N ∈ `nouns`(둘 다 무작위, 12-06 10차):
   - `M + " " + B` — 이 모양이 아래 조건을 만족하지 못할 때만 다음 모양을 쓴다.
   - `M + " " + N`
+  - 응답 순서: `M + " " + B` 모양을 먼저 채우고, 3개가 안 되면 `M + " " + N` 모양으로 채운다. `M + " " + N` 모양 뒤에 `M + " " + B` 모양이 오지 않는다.
 - 각 제안은: 정리해도 바뀌지 않는 값이다. 닉네임 규칙과 막는 이름을 통과한다(1–20자). 숫자 꼬리표가 없다(위 두 모양뿐). 제안끼리 비교 키가 다르고, 요청 닉네임의 비교 키와 다르다. 응답을 만들 때 다른 계정의 `nickname_key`도, 다른 계정이 잡아 둔 키도 아니다(보는 계정이 바로 `POST /me/profile`·`PUT /me/nickname`으로 보내면 `409 nickname_taken`이 되지 않는 이름). 서버는 제안을 잡아 두지 않는다.
 - 요청 제한: `POST /me/icon-candidates`와 같은 규칙과 숫자(이 계정의 수락된 요청이 `(now - 60초, now]`에 10번 또는 `(now - 3600초, now]`에 100번이면 `429 too_many_requests` + `Retry-After`). 아이콘 후보 요청과 **따로 센다**. 수락(`200`)만 센다. 기록 표는 계정 FK `ON DELETE CASCADE`이고, 요청을 수락할 때 그 계정의 1시간 지난 행을 지운다.
 - 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 `nickname`이 없고, `nickname_key`는 이 요청이 만든 후보의 키와 같은 값만 나올 수 있다(쓰이는지는 후보의 키를 조건으로 넣어 확인한다).
@@ -306,6 +308,9 @@
 - (#76 2a, 12-06 대표 승인) 새 모듈 `app.services.profiles`: `Icon`(9개 정수 필드, 키 이름은 "사람 아이콘"과 같다), `parse_icon(raw) -> Icon | None`, `get_profile(...)`, `create_profile(...)`, `icon_candidates(...)`. 모델 `app.db.models.IconCandidateRequest`. `AnswerView.author_icon: Icon`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#76 2a) 마이그레이션 `0009`는 후보 요청 기록 표 `icon_candidate_requests`(계정 FK `ON DELETE CASCADE`, 요청 시각)도 만든다. 수락한 요청마다 한 행을 남기고, 요청을 수락할 때 그 계정의 1시간 지난 행을 지운다(다시 요청하지 않는 계정의 행은 정리 작업이 지운다, `backend.md` 9절). 계정을 지우면 함께 지워진다(accounts-delete의 "남는 것" 규칙에 들어간다).
 - (#76 2a) API 밖에서 DB에 직접 쓰고 아직 커밋하지 않은 값과 `nickname_key`·`icon_key`가 같으면 `503`이다. 이미 커밋된 값과 같으면 `409 nickname_taken`·`409 icon_taken`이다(API끼리는 잠금으로 늘 `409`).
+- (#76 2b) 잡아 둔 이름(`nickname_holds`)도 같다: 커밋된 다른 계정의 잡아 둔 키와 같으면 `409 nickname_taken`. 커밋하지 않은 직접 쓰기로 생긴 잡아 둔 키는 이 계약이 보장하지 않는다(API끼리의 유일성만 보장한다).
+- (#76 2b) 지금 키(`users.nickname_key` UNIQUE)와 잡아 둔 키 사이의 유일성은 `clock()`에 따라 달라져 DB 제약으로 둘 수 없다. API가 잠금으로 지킨다(`backend.md` 3절 예외). 판정: API 요청만 있었다면 어느 때나 "다른 계정의 `nickname_key`와 같고 `clock() < release_at`인 잡아 둔 행"이 0개다.
+- (#76 2b, 12-06 대표 승인) 새 공개 이름: `app.db.models.NicknameHold`, `app.db.models.NicknameSuggestionRequest`, `app.services.nicknames.NicknameChangeTooSoon`, `app.services.nicknames.ProfileRequired`, `app.services.nicknames.suggestion_words()`, `app.services.profiles.nickname_suggestions(session, user_id, nickname, now)`. 시그니처·동작만 바뀌는 것: `set_nickname`, `parse_nickname`, `nickname_problem`(막는 이름 포함), `get_profile`, `create_profile`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
 ## seasons 계약에 더하는 것 (질문 종류)
 
