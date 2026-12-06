@@ -1,18 +1,24 @@
-// 처음 들어오기: 초대 링크 → (불러오는 중) → 마당, 링크 오류, 끊김, 첫 진입 안내, 첫 주소 코드 입구.
-// 명세: docs/design/flows.md 1-A·1-B·2절, design/current/flow-01-entry.md 1-1–1-4·2-1·2-2·7-1–7-3,
-// docs/architecture/web-client.md 1-2(경로), contracts/seasons.md GET /invites/{code}.
-import { expect, test } from '@playwright/test';
-import { commonMessages } from '../../../src/lib/ui/messages';
+// 처음 들어오기: 초대 링크 → (불러오는 중) → 마당, 링크 오류, 처음 불러오기 실패(까닭 둘), 초대 말풍선·첫 진입 안내,
+// 로그인 전 눈길 위 뒷모습, 첫 주소 코드 입구.
+// 명세: docs/design/flows.md 1-A(1-3 까닭 표)·1-B·2절, design/current/flow-01-entry.md 1-1–1-4·2-1·2-2·2-4·7-1–7-3·"문구"·"마당 아래 공간과 가린 사람",
+// docs/design/mobile-a4.md 12-06 6차(Q7-14)·8차 1·2·27·28·9차 16·10차(Q1-10 20초),
+// docs/architecture/web-client.md 1-2(경로), web-client-scene.md 3-3·4-4, contracts/seasons.md GET /invites/{code}(people_count).
+import { expect, test, type Page } from '@playwright/test';
 import { CODE, installApi } from './fake-api';
 import {
+	CLOTH_HEX,
+	HAIR_HEX,
+	SKIN_HEX,
 	YARD_PATH,
 	alertWith,
 	anyStatusText,
+	colorCounts,
 	openSheet,
 	questionSheet,
 	statusWith,
 	tree,
-	visibleText
+	visibleText,
+	waitingPeople
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -73,10 +79,9 @@ test.describe('loading', () => {
 		// 처음 1초: 글자 없음
 		expect((await visibleText(page)).trim()).toBe('');
 		await page.waitForTimeout(1_400);
-		// 1초가 넘으면 한 줄
+		// 1초가 넘으면 한 줄(12-06 8차 1)
 		const line = (await visibleText(page)).trim();
-		expect(line).not.toBe('');
-		expect(line.split('\n').filter((l) => l.trim() !== '')).toHaveLength(1);
+		expect(line).toBe('트리를 꺼내고 있어요');
 		release();
 		await expect(tree(page)).toBeVisible();
 	});
@@ -131,31 +136,112 @@ test.describe('link cannot be opened', () => {
 	});
 });
 
-test.describe('network cut', () => {
-	test('network_cut_on_first_load_shows_retry_and_retry_opens_the_yard', async ({ page }) => {
+// 처음 불러오기 실패(1-3): 화면 하나, 한 줄만 까닭에 따라 둘(flows 1-A "처음 불러오기 실패의 까닭", 12-06 8차 27·28, 10차 20초).
+const LOAD_FAILED = '트리를 불러오지 못했어요';
+const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다시 시도해 주세요.';
+const SERVER_LINE = '잠시 뒤에 다시 시도해 주세요.';
+const retryButton = (p: Page) => p.getByRole('button', { name: '다시 시도하기', exact: true });
+
+test.describe('first load fails', () => {
+	test('network_cut_on_first_load_shows_no_response_line_and_retry_opens_the_yard', async ({ page }) => {
 		const api = await installApi(page);
 		let fail = true;
 		api.on('GET /invites/{code}', () => (fail ? { status: 0, abort: true } : undefined));
 		await page.goto(YARD_PATH);
-		await expect(page.getByText(commonMessages.offlineTitle)).toBeVisible();
-		const retry = page.getByRole('button', { name: commonMessages.retry });
-		await expect(retry).toBeVisible();
+		await expect(page.getByText(LOAD_FAILED, { exact: true })).toBeVisible();
+		await expect(page.getByText(NO_RESPONSE_LINE, { exact: true })).toBeVisible();
+		await expect(page.getByText(SERVER_LINE, { exact: true })).toHaveCount(0);
+		await expect(retryButton(page)).toBeVisible();
 		await expect(tree(page)).toHaveCount(0);
 		fail = false;
-		await retry.click();
+		await retryButton(page).click();
 		await expect(tree(page)).toBeVisible();
+	});
+
+	for (const [id, status] of [
+		['unavailable_503', 503],
+		['internal_500', 500]
+	] as const) {
+		test(`server_error_${id}_on_first_load_shows_the_server_line_not_the_network_line`, async ({ page }) => {
+			const api = await installApi(page);
+			api.on('GET /invites/{code}', () => ({
+				status,
+				body: { error: 'unavailable' }
+			}));
+			await page.goto(YARD_PATH);
+			await expect(page.getByText(LOAD_FAILED, { exact: true })).toBeVisible();
+			await expect(page.getByText(SERVER_LINE, { exact: true })).toBeVisible();
+			await expect(page.getByText(NO_RESPONSE_LINE, { exact: true })).toHaveCount(0);
+			await expect(retryButton(page)).toBeVisible();
+			// 서버 오류는 링크 오류(404)가 아니다
+			await expect(page.getByRole('button', { name: '코드로 들어가기' })).toHaveCount(0);
+		});
+	}
+
+	test('retry_picks_the_reason_again_server_error_then_network_cut', async ({ page }) => {
+		const api = await installApi(page);
+		let mode: 'server' | 'cut' = 'server';
+		api.on('GET /invites/{code}', () =>
+			mode === 'server' ? { status: 503, body: { error: 'unavailable' } } : { status: 0, abort: true }
+		);
+		await page.goto(YARD_PATH);
+		await expect(page.getByText(SERVER_LINE, { exact: true })).toBeVisible();
+		mode = 'cut';
+		await retryButton(page).click();
+		await expect(page.getByText(NO_RESPONSE_LINE, { exact: true })).toBeVisible();
+		await expect(page.getByText(SERVER_LINE, { exact: true })).toHaveCount(0);
+	});
+
+	test('first_load_without_an_answer_for_20_seconds_shows_the_server_line', async ({ page }) => {
+		// 실제 시간으로 잰다(구현이 setTimeout이든 AbortSignal.timeout이든 같게 보려고). 20초 ± 여유.
+		test.setTimeout(90_000);
+		const api = await installApi(page);
+		api.on('GET /invites/{code}', () => ({ status: 0, hang: true }));
+		const requested = page.waitForRequest((r) => r.url().includes('/invites/') && r.method() === 'GET');
+		await page.goto(YARD_PATH, { waitUntil: 'commit' });
+		await requested;
+		const t0 = Date.now();
+		await page.waitForTimeout(16_000);
+		// 20초 전에는 아직 불러오는 중이다(10초 같은 짧은 시간 초과가 아니다)
+		await expect(page.getByText(LOAD_FAILED, { exact: true })).toHaveCount(0);
+		await expect(page.getByText(LOAD_FAILED, { exact: true })).toBeVisible({
+			timeout: 12_000
+		});
+		expect(Date.now() - t0).toBeLessThan(28_000);
+		await expect(page.getByText(SERVER_LINE, { exact: true })).toBeVisible();
+		await expect(page.getByText(NO_RESPONSE_LINE, { exact: true })).toHaveCount(0);
 	});
 
 	test('network_cut_is_not_shown_as_link_error', async ({ page }) => {
 		const api = await installApi(page);
 		api.on('GET /invites/{code}', () => ({ status: 0, abort: true }));
 		await page.goto(YARD_PATH);
-		await expect(page.getByRole('button', { name: commonMessages.retry })).toBeVisible();
+		await expect(retryButton(page)).toBeVisible();
 		await expect(page.getByRole('button', { name: '코드로 들어가기' })).toHaveCount(0);
+	});
+
+	test('old_offline_line_is_not_used', async ({ page }) => {
+		const api = await installApi(page);
+		api.on('GET /invites/{code}', () => ({ status: 0, abort: true }));
+		await page.goto(YARD_PATH);
+		await expect(retryButton(page)).toBeVisible();
+		// 12-06 9차 28: 옛 한 줄은 닫았다
+		expect(await visibleText(page)).not.toContain('켜져 있는지 보고');
 	});
 });
 
 test.describe('bubbles on entering the yard', () => {
+	test('invite_bubble_says_leave_one_answer_and_the_seasons_reveal_date', async ({ page }) => {
+		await installApi(page);
+		await page.goto(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		// 12-06 8차 2: "답을 하나 남겨 주세요. / {날짜}에 함께 공개돼요." 가짜 시즌의 공개일은 12월 25일(서울).
+		// 말하는 이 줄("{주인}님이 회고에 초대했어요")은 시즌 주인 닉네임 계약(#99) 뒤라 보지 않는다.
+		const bubble = statusWith(page, /답을 하나 남겨 주세요\.\s*12월 25일에 함께 공개돼요\./);
+		await expect(bubble).toBeVisible();
+		expect(await bubble.innerText()).not.toMatch(/걸어|걸기/);
+	});
+
 	test('invite_bubble_stays_until_tapped_on_first_entry', async ({ page }) => {
 		await installApi(page);
 		await page.goto(YARD_PATH);
@@ -240,6 +326,87 @@ test.describe('bubbles on entering the yard', () => {
 	});
 });
 
+// 로그인 전·남기기 전 눈길 위 사람은 뒷모습(12-05 A안, Q0-7, flows 2 "마당 구성"): 함께한 사람 수(people_count)만큼,
+// 얼굴·이름 없음, 옷·모자 색은 자리마다 무작위(flow-01-entry.md "가린 사람", web-client-scene.md 3-3).
+const FIGURE_HEX = new Set([...HAIR_HEX, ...CLOTH_HEX]);
+
+/** 사람 버튼마다 그 상자 안에 보이는 부위 색 목록(정렬한 글) */
+async function figureSignatures(page: Page): Promise<string[]> {
+	const out: string[] = [];
+	const n = await waitingPeople(page).count();
+	for (let i = 0; i < n; i += 1) {
+		const counts = await colorCounts(page, waitingPeople(page).nth(i));
+		out.push(
+			[...counts.keys()]
+				.filter((h) => FIGURE_HEX.has(h))
+				.sort()
+				.join(',')
+		);
+	}
+	return out;
+}
+
+test.describe('back figures on the snow path before leaving an answer', () => {
+	for (const count of [0, 3, 7]) {
+		test(`before_login_yard_shows_one_back_figure_per_person_count_${count}`, async ({ page }) => {
+			await installApi(page, { peopleCount: count });
+			await page.goto(YARD_PATH);
+			await expect(tree(page)).toBeVisible();
+			await expect(waitingPeople(page)).toHaveCount(count);
+		});
+	}
+
+	test('logged_in_person_new_to_the_season_also_sees_nameless_back_figures', async ({ page }) => {
+		await installApi(page, {
+			loggedIn: true,
+			nickname: '털실',
+			peopleCount: 4
+		});
+		await page.goto(YARD_PATH);
+		await expect(tree(page)).toBeVisible();
+		// 함께하지 않은 계정의 요약은 null이고 사람 수만 있다(answers 계약). 내 사람도 아직 없다.
+		await expect(waitingPeople(page)).toHaveCount(4);
+	});
+
+	test('back_figures_show_no_face_skin', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await installApi(page, { peopleCount: 5 });
+		await page.goto(YARD_PATH);
+		await expect(waitingPeople(page)).toHaveCount(5);
+		await page.waitForTimeout(500);
+		for (let i = 0; i < 5; i += 1) {
+			const counts = await colorCounts(page, waitingPeople(page).nth(i));
+			const skin = SKIN_HEX.filter((h) => (counts.get(h) ?? 0) > 0);
+			expect(skin, `${i}번째 뒷모습에 피부색`).toEqual([]);
+			const figure = [...counts.keys()].filter((h) => FIGURE_HEX.has(h));
+			expect(figure.length, `${i}번째 뒷모습에 부위 색(머리·천 색 목록)이 없다`).toBeGreaterThan(0);
+		}
+	});
+
+	test('back_figure_colors_are_picked_at_random_not_one_fixed_outfit', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await installApi(page, { peopleCount: 6 });
+		const seen = new Set<string>();
+		for (let load = 0; load < 2; load += 1) {
+			await page.goto(YARD_PATH);
+			await expect(waitingPeople(page)).toHaveCount(6);
+			await page.waitForTimeout(500);
+			for (const sig of await figureSignatures(page)) seen.add(sig);
+		}
+		// 한 벌 색으로 모두 같게 그리면 한 가지뿐이다
+		expect(seen.size).toBeGreaterThan(1);
+	});
+
+	test('tapping_a_back_figure_says_leave_one_answer_to_see_who', async ({ page }) => {
+		await installApi(page, { peopleCount: 3 });
+		await page.goto(YARD_PATH);
+		await expect(waitingPeople(page)).toHaveCount(3);
+		await waitingPeople(page).first().click({ force: true });
+		// 12-06 6차 Q7-14
+		await expect(statusWith(page, '답을 하나 남기면 누구인지 보여요')).toBeVisible();
+	});
+});
+
 test.describe('first address code entry', () => {
 	test('first_address_code_field_formats_mixed_input_and_enters_the_yard', async ({ page }) => {
 		await installApi(page);
@@ -258,7 +425,8 @@ test.describe('first address code entry', () => {
 		const field = page.getByLabel('초대 코드', { exact: true });
 		await field.pressSequentially('ZZZZZZZZ');
 		await page.getByRole('button', { name: '들어가기', exact: true }).click();
-		await expect(alertWith(page)).toBeVisible();
+		// 12-06 9차 16
+		await expect(alertWith(page)).toHaveText('초대 코드를 다시 확인해 주세요.');
 		await expect(field).toHaveValue('ZZZZ-ZZZZ');
 		await expect(field).toHaveAttribute('aria-invalid', 'true');
 		expect(new URL(page.url()).pathname).toBe('/');

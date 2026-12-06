@@ -1,16 +1,18 @@
 <!--
-  처음 불러올 때 연결이 끊김(flow-01-entry.md 1-3, 12-05 "링크 화면은 둘로"). 제목 + 한 줄 + 주 "다시 시도하기".
-  링크 오류와 다른 화면이다(끊김을 링크 오류로 보이지 않는다).
+  처음 불러오기 실패(flows 1-A 1-3, flow-01-entry.md 1-3, 12-06 8차 27·28·10차). 제목 + 한 줄 + 주 "다시 시도하기".
+  한 줄만 까닭으로 나눈다: 응답 없음(끊김) / 서버 오류·시간 초과(20초). 다시 누르면 까닭을 다시 고른다.
+  링크 오류와 다른 화면이다(끊김·서버 오류를 링크 오류로 보이지 않는다).
 -->
 <script lang="ts">
 	import { commonMessages } from '#lib/ui/messages.js';
+	import type { LoadFailure } from './invite';
 
-	let { onretry }: { onretry: () => void } = $props();
+	let { reason, onretry }: { reason: LoadFailure; onretry: () => void } = $props();
 </script>
 
 <main class="screen">
-	<h1>{commonMessages.offlineTitle}</h1>
-	<p>{commonMessages.offlineLine}</p>
+	<h1>{commonMessages.loadFailedTitle}</h1>
+	<p>{reason === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
 	<button type="button" class="btn" onclick={onretry}>{commonMessages.retry}</button>
 </main>
 

@@ -34,8 +34,10 @@ async function readProfile(): Promise<void> {
 	const api = await startSession();
 	const res = await send<MyProfileWire>(api, 'GET', '/me/profile');
 	if (res.ok) {
-		auth.nickname = res.data.nickname;
-		auth.icon = res.data.icon;
+		// 닉네임과 아이콘은 함께 있거나 함께 없다. 하나만 오면 짓기 전으로 본다
+		const both = res.data.nickname !== null && res.data.icon !== null;
+		auth.nickname = both ? res.data.nickname : null;
+		auth.icon = both ? res.data.icon : null;
 	} else if (res.status === 401) setOut();
 }
 

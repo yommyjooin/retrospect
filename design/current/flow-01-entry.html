@@ -309,6 +309,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .scn .bigfig{position:absolute;left:50%;top:100px;margin-left:-50px;width:100px;height:110px}
 .facebar{flex:none;display:flex;justify-content:center;padding:12px var(--pad) 0}
 .facebar .btn{gap:8px}
+/* 12-07 2차: "다른 얼굴" 아래 꼬리표 자리(긴 429 기다림 .errtag.wait / 첫 후보 실패 .errtag). 좌우 여백은 칸과 같다 */
+.faceslot{flex:none;padding:0 var(--pad)}
 /* 12-05 닉네임 화면: 제목·장면·"다른 얼굴"·칸이 한 스크롤 영역(.nickscroll), 주 버튼(.cta)만 아래 고정.
    키보드가 열리면 칸 라벨(넘치면 칸)이 스크롤 영역 맨 위에 오게, 닫혀 있으면 오류·제안 끝이 보이게 스크롤한다(fitNick) */
 .nickscroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;-webkit-overflow-scrolling:touch}
@@ -403,6 +405,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <div class="cgrp"><span id="lb-a">번호</span><div class="seg2" role="group" aria-labelledby="lb-a"><button type="button" data-c="acct" data-v="new" aria-pressed="true">새 번호</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">쓰던 번호(닉네임 있음)</button></div></div>
  <div class="cgrp"><span id="lb-h">남기기</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hangFail" data-v="no" aria-pressed="true">바로 남김</button><button type="button" data-c="hangFail" data-v="once" aria-pressed="false">한 번 실패</button></div></div>
  <div class="cgrp"><span id="lb-s">문자 요청(429)</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="gap" aria-pressed="false">60초 안</button><button type="button" data-c="sms" data-v="hour" aria-pressed="false">1시간 10번</button><button type="button" data-c="sms" data-v="day" aria-pressed="false">하루 20번</button><button type="button" data-c="sms" data-v="lock" aria-pressed="false">잠금</button><button type="button" data-c="sms" data-v="fail" aria-pressed="false">문자 발송 실패</button></div></div>
+ <div class="cgrp"><span id="lb-f">닉네임 얼굴</span><div class="seg2" role="group" aria-labelledby="lb-f"><button type="button" data-c="faceApi" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="faceApi" data-v="taken" aria-pressed="false">남길 때 다른 사람이 그 얼굴을 먼저 받음</button><button type="button" data-c="faceApi" data-v="gap" aria-pressed="false">다른 얼굴 429 42초</button><button type="button" data-c="faceApi" data-v="long" aria-pressed="false">다른 얼굴 429 25분</button><button type="button" data-c="faceApi" data-v="first" aria-pressed="false">처음 얼굴 못 받음</button></div></div>
  <div class="cgrp"><span id="lb-l">불러오기</span><div class="seg2" role="group" aria-labelledby="lb-l"><button type="button" data-c="load" data-v="fast" aria-pressed="true">빠름</button><button type="button" data-c="load" data-v="slow" aria-pressed="false">1초 넘음</button><button type="button" data-c="load" data-v="cut" aria-pressed="false">응답 없음</button><button type="button" data-c="load" data-v="server" aria-pressed="false">서버 오류</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
  <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
@@ -1036,17 +1039,26 @@ function App(phone,cfg){
  /* ----- 4-B. 닉네임 짓기 (final 1-1 칸 + 1-2 사람 아이콘 받기, 12-05 Q4-7 한 화면) ----- */
  /* 5-2 이미 있는 닉네임은 12-05 대표 A안(작은 칩). 장면은 5-1과 같다 */
  var KB=!!phone.querySelector(".kbd");
- function openNick(){var hang=S.pending&&S.pending.kind==="hang";S.face=S.face||(BOARD?SAMPLES[cfg.face||0]:randLook());
-  var lw=esc(lookWords(S.face));
+ /* 12-07 2차 얼굴 안내. 시안의 서버 응답: cfg.faceApi "ok" | "taken"(남길 때 icon_taken 한 번) | "gap"·"long"(다른 얼굴 429, Retry-After = cfg.fra)
+    | "first"(처음 후보를 못 받음 + 기기 임시 저장 얼굴 없음). 남은 횟수는 어디에도 보이지 않는다(서버도 주지 않음) */
+ var FA=cfg.faceApi||"ok",FRA=cfg.fra||{gap:42,long:1500}[FA]||0,FT=null;
+ function openNick(){var hang=S.pending&&S.pending.kind==="hang";
+  S.faceMiss=FA==="first"&&!S.face;
+  if(!S.faceMiss)S.face=S.face||(BOARD?SAMPLES[cfg.face||0]:randLook());
+  var lw=S.faceMiss?"":esc(lookWords(S.face));
   var L=pushScreen('<div class="top"><button class="ibtn" type="button" data-act="nick-close" aria-label="'+(hang?'남기지 않고 글쓰기로':'닫기')+'">'+ico("close",24)+'</button></div>'
    +'<div class="nickscroll"><div class="hd"><h1 class="htitle s">닉네임을 지어 주세요</h1><p class="sub" id="'+U+'nm" style="margin-top:4px">다른 사람에게는 이 이름만 보이고, 나중에 바꿀 수 있어요.</p></div>'
-   +'<div class="scn" role="img" aria-label="내 사람 아이콘: '+lw+'"><canvas aria-hidden="true"></canvas><span class="glow" aria-hidden="true"></span>'+bigFig(S.face)
-   +'</div><div class="facebar"><button class="btn line sm" type="button" data-act="reroll" aria-label="다른 얼굴 받기">'+ico("dice",20)+'다른 얼굴</button></div>'
+   +'<div class="scn" role="img" aria-label="'+(S.faceMiss?'내 사람 아이콘 없음':'내 사람 아이콘: '+lw)+'"><canvas aria-hidden="true"></canvas><span class="glow" aria-hidden="true"></span>'+(S.faceMiss?'':bigFig(S.face))
+   +'</div><div class="facebar"><button class="btn line sm" type="button" data-act="reroll" aria-label="다른 얼굴 받기" aria-describedby="'+U+'fs">'+ico("dice",20)+'다른 얼굴</button></div>'
+   +'<div class="faceslot" id="'+U+'fs"></div>'
    +'<div class="nickbody"><label class="flab" for="'+U+'nn">닉네임</label><input class="field" id="'+U+'nn" data-in="nick" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="go" aria-describedby="'+U+'nerr '+U+'nm">'
    +'<div class="errslot" id="'+U+'nerr"></div></div></div>'
    +'<div class="cta"><button class="btn primary" type="button" data-act="nick-ok">'+(hang?'이 이름으로 남기기':'이 이름으로 시작하기')+'</button></div>'
    +'<p class="sr" aria-live="polite" data-live="face"></p>',{from:"r"});
-  helloScene(L.els[0].querySelector(".scn"));if(KB)fitNick(L.els[0]);}
+  helloScene(L.els[0].querySelector(".scn"));
+  /* 11차: 처음 후보를 못 받고 임시 저장 얼굴도 없으면 얼굴 칸은 비우고 오류 꼬리표 한 문장(까닭을 나누지 않음), 주 버튼은 꺼짐 */
+  if(S.faceMiss){setErr(L.els[0],".faceslot","얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.");L.els[0].querySelector('[data-act="nick-ok"]').disabled=true;}
+  if(KB)fitNick(L.els[0]);}
  /* final 1-2: 배경은 픽셀 마당(3배) */
  function helloScene(scn){var cv=scn.querySelector("canvas"),Sx=3,w=scn.clientWidth||390,feet=210;paint(cv,0,false,0,0,null);
   /* 사람이 트리 앞 눈길에 서 있게: 발(장면 위 210px)이 눈밭 70줄에 닿는다. 별은 머리 위에 따로 보인다 */
@@ -1060,8 +1072,23 @@ function App(phone,cfg){
   if(KB){var lt=top(lab)-8;sc.scrollTop=(b-lt<=vh)?lt:top(f)-8;}
   else if(b>sc.scrollTop+vh)sc.scrollTop=b-vh;}
  function reroll(look){var scr=topLayer().els[0],scn=scr.querySelector(".scn");S.face=look||randLook();
-  var old=scn.querySelector(".bigfig"),t=document.createElement("div");t.innerHTML=bigFig(S.face);old.replaceWith(t.firstChild);
-  scn.setAttribute("aria-label","내 사람 아이콘: "+lookWords(S.face));var lv=scr.querySelector('[data-live="face"]');if(lv)lv.textContent="새 얼굴: "+lookWords(S.face);}
+  var old=scn.querySelector(".bigfig"),t=document.createElement("div");t.innerHTML=bigFig(S.face);if(old)old.replaceWith(t.firstChild);else scn.appendChild(t.firstChild);
+  scn.setAttribute("aria-label","내 사람 아이콘: "+lookWords(S.face));var lv=scr.querySelector('[data-live="face"]');if(lv)lv.textContent="새 얼굴: "+lookWords(S.face);
+  if(S.faceMiss){S.faceMiss=false;setErr(scr,".faceslot","");scr.querySelector('[data-act="nick-ok"]').disabled=false;}}
+ /* "다른 얼굴"(11차): 후보 429는 걸렸을 때만 안내. Retry-After 60초 이하 → 꺼진 버튼에 남은 시간(17번 모양),
+    61초 이상 → 버튼을 끄고(초 없음) 아래 기다림 꼬리표. 길이는 waitLen 5분 단위 올림, 60분이면 "1시간쯤"(받기 요청의 시간 단위는 쓰지 않음) */
+ function faceBtn(scr){return scr.querySelector('[data-act="reroll"]');}
+ function tickFace(){clearTimeout(FT);var L=topLayer();if(!L)return;var scr=L.els[0],b=faceBtn(scr);if(!b||!S.faceGap)return;
+  var left=Math.ceil((S.faceGap-now())/1000);
+  if(left>0){b.disabled=true;b.innerHTML=ico("dice",20)+'다른 얼굴 <span class="cd num">'+mmss(left)+'</span>';if(!BOARD)FT=setTimeout(tickFace,1000);}
+  else{S.faceGap=0;b.disabled=false;b.innerHTML=ico("dice",20)+'다른 얼굴';setErr(scr,".faceslot","");}}
+ function askFace(){var scr=topLayer().els[0],b=faceBtn(scr);if(b.disabled)return;
+  if(FA==="first"&&S.faceMiss){reroll();return;}
+  if((FA==="gap"||FA==="long")&&!S.faceLimited){S.faceLimited=true;
+   if(FRA<=60){S.faceGap=now()+FRA*1000;tickFace();return;}
+   b.disabled=true;var sl=scr.querySelector(".faceslot");sl.innerHTML='<div class="errtag wait" role="status">'+spr("sand",2)+'<span>새 얼굴은 '+waitLen(FRA,true)+' 뒤에 다시 받을 수 있어요.</span></div>';
+   if(!BOARD)later(function(){b.disabled=false;sl.innerHTML="";},FRA*1000);return;}
+  reroll();}
  function suggest(v){var base=v.replace(/\s+/g,""),out=[],i;if(base.length>15)base=NOUNS[Math.floor(Math.random()*NOUNS.length)];
   for(i=0;i<MODS.length&&out.length<3;i++){if(MODS[i]===base)continue;var c=MODS[i]+" "+base;if(c.length<=20&&TAKEN.indexOf(nkey(c))<0)out.push(c);}return out;}
  function nickOk(){var scr=topLayer().els[0],f=scr.querySelector('[data-in="nick"]'),v=f.value.trim(),k=nkey(v);
@@ -1075,6 +1102,9 @@ function App(phone,cfg){
    sl.insertAdjacentHTML("beforeend",'<div class="sugs" role="group" aria-label="닉네임 제안">'
     +sg.map(function(s){return '<button class="chip" type="button" data-act="sug" data-v="'+esc(s)+'">'+esc(s)+'</button>';}).join("")+'</div>');
    fitNick(scr);return;}
+  if(S.faceMiss)return;
+  /* 11차 icon_taken: 새 얼굴로 바꾸고 토스트. 스크린리더는 토스트 다음 "새 얼굴: …". 저절로 다시 보내지 않는다(사람이 다시 누른다) */
+  if(FA==="taken"&&!S.takenOnce){S.takenOnce=true;setErr(scr,".errslot","",f);toast("그 얼굴은 방금 다른 사람이 받아서, 새 얼굴로 바꿨어요");reroll(BOARD?SAMPLES[(cfg.face||0)+1]:null);return;}
   setErr(scr,".errslot","",f);S.nick=v;S.look=S.face;if(S.baseKind==="yard")renderYard();finishLogin();}
  function nickClose(){var p=S.pending;if(p&&p.kind==="hang"){backToEditor(false);return;}closeAll();S.pending=null;}
 
@@ -1106,7 +1136,7 @@ function App(phone,cfg){
    case "send-otp":sendOtp();break;
    case "otp-ok":verify(topLayer().els[0]);break;
    case "resend":resend();break;
-   case "reroll":reroll();break;
+   case "reroll":askFace();break;
    case "sug":{var scr=topLayer().els[0],f=scr.querySelector('[data-in="nick"]');f.value=b.dataset.v;setErr(scr,".errslot","",f);if(!BOARD)f.focus();break;}
    case "nick-ok":nickOk();break;
    case "nick-close":nickClose();break;
@@ -1127,7 +1157,7 @@ function App(phone,cfg){
   if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&t.dataset&&t.dataset.act==="rseg"){var o=t.parentNode.querySelector('[data-v="'+(t.dataset.v==="q"?"p":"q")+'"]');setReadSeg(o);o.focus();e.preventDefault();}
   if(e.key==="Escape"&&LAYERS.length){closeTop();e.preventDefault();}}
  function onDown(e){if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
- function destroy(){S.timers.forEach(clearTimeout);stopTimer();clearTimeout(tt);clearTimeout(INTRO_T);}
+ function destroy(){S.timers.forEach(clearTimeout);stopTimer();clearTimeout(tt);clearTimeout(INTRO_T);clearTimeout(FT);}
  function relayout(){if(S.baseKind==="yard"&&!LAYERS.length)renderYard();}
 
  /* 정지 화면용 손 (테스트가 사람 대신 누른다) */
@@ -1138,7 +1168,7 @@ function App(phone,cfg){
   type:function(t){var L=editorLayer(),ta=L.els[0].querySelector("textarea");ta.value=t;S.drafts[L.data.q]=t;},hang:hang,
   loginPhone:function(){openPhone();},phone:function(v){var f=topLayer().els[0].querySelector('[data-in="phone"]');f.value=v;phoneInput(f);},sendOtp:sendOtp,
   otp:function(v){var f=topLayer().els[0].querySelector('[data-in="otp"]');f.value=v;otpInput(f);},
-  nick:function(v){topLayer().els[0].querySelector('[data-in="nick"]').value=v;},nickOk:nickOk,
+  nick:function(v){topLayer().els[0].querySelector('[data-in="nick"]').value=v;},nickOk:nickOk,face:askFace,
   code:function(v){var f=base.querySelector('[data-in="code"]');f.value=v;codeInput(f);},codeGo:codeGo,
   create:function(){S.pending={kind:"create"};openLoginSheet();}};
  return api;}
@@ -1154,13 +1184,13 @@ function mkPhone(){var d=document.createElement("div");d.className="phone theme-
 
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
-var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",load:"fast",theme:"night"},MODE="link";
-var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금",fail:"503 발송 실패"},load:{fast:"빠름",slow:"1초 넘음",cut:"응답 없음",server:"서버 오류"},theme:{night:"남색",fir:"초록"}};
+var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",faceApi:"ok",load:"fast",theme:"night"},MODE="link";
+var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금",fail:"503 발송 실패"},faceApi:{ok:"얼굴 보통",taken:"얼굴 먼저 받음",gap:"얼굴 429 42초",long:"얼굴 429 25분",first:"처음 얼굴 못 받음"},load:{fast:"빠름",slow:"1초 넘음",cut:"응답 없음",server:"서버 오류"},theme:{night:"남색",fir:"초록"}};
 bindPhone(main);
 function boot(mode){MODE=mode||MODE;if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop");
  main.__app=App(main,CFG);main.__app.start(MODE);
- tbar.textContent="테스트 설정 · "+["who","acct","hangFail","sms","load","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
+ tbar.textContent="테스트 설정 · "+["who","acct","hangFail","sms","faceApi","load","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c,v=b.dataset.v;
  if(c==="go"){document.body.classList.remove("ctl-open");boot();return;}
  if(c==="start"){document.body.classList.remove("ctl-open");boot(v);return;}
@@ -1227,6 +1257,12 @@ var SHOTS=[
  {id:"5-2L",t:"이미 있는 닉네임 · 긴 닉네임 (키보드 닫힘)",n:"칩이 여러 줄이 되면 오류·제안 끝이 보이게 화면 안에서 위로 스크롤한다. 제목이 가려지는 것은 받아들임(12-05 대표).",run:function(a){toOtp(a);a.otp("123456");a.nick("크리스마스눈사람");a.nickOk();}},
  {id:"5-2S",t:"이미 있는 닉네임 · 띄어쓰기만 다름 (\"털 실\")",n:"비교는 띄어쓰기를 무시한다(12-06 8차): \"털 실\" = \"털실\" → 이미 있음. 칸에는 쓴 그대로 남고, 제안 칩은 \"포근한 털실\"처럼 띄어쓰기를 뺀 닉네임에 꾸밈말을 붙인다.",run:function(a){toOtp(a);a.otp("123456");a.nick("털 실");a.nickOk();}},
  {id:"5-2Z",t:"이미 있는 닉네임 · 제안 0개",n:"제안이 하나도 없으면(만든 제안이 모두 이미 있음) \"아래에서 고르거나\"를 뺀 문장 \"이미 있는 닉네임이라, 다른 닉네임을 지어 주세요.\"(12-06 9차 26). 칩 없음.",cfg:{noSug:true},run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
+ {id:"5-4",t:"얼굴 · 남길 때 다른 사람이 먼저 받음 (icon_taken)",n:"12-07 2차 46: 새 얼굴로 바꾸고 토스트 \"그 얼굴은 방금 다른 사람이 받아서, 새 얼굴로 바꿨어요\". 스크린리더는 이어서 \"새 얼굴: …\". 저절로 다시 보내지 않는다(닉네임은 칸에 그대로, \"이 이름으로 남기기\"를 다시 누른다).",cfg:{faceApi:"taken"},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
+ {id:"5-5",t:"다른 얼굴 · 짧은 429 (Retry-After 42초)",n:"12-07 2차 47: 60초 이하면 꺼진 버튼에 남은 시간 \"다른 얼굴 0:42\"(17번과 같은 모양, 점선·속 비움). 0이 되면 켜진다. 안내 문장·남은 횟수 없음.",cfg:{faceApi:"gap",fra:42},run:function(a){toOtp(a);a.otp("123456");a.face();}},
+ {id:"5-6",t:"다른 얼굴 · 긴 429 (Retry-After 1500초)",n:"12-07 2차 48: 61초 이상이면 버튼을 끄고(초 없음) 아래 기다림 꼬리표(먹 글 + 모래시계) \"새 얼굴은 25분쯤 뒤에 다시 받을 수 있어요.\" 길이는 waitLen 5분 단위 올림.",cfg:{faceApi:"long",fra:1500},run:function(a){toOtp(a);a.otp("123456");a.face();}},
+ {id:"5-6B",t:"다른 얼굴 · 긴 429 (Retry-After 3600초)",n:"올린 값이 60분이면 \"1시간쯤\"(11차 48, 4-7B와 같은 규칙). 시간 단위(2시간쯤 …)는 쓰지 않는다.",cfg:{faceApi:"long",fra:3600},run:function(a){toOtp(a);a.otp("123456");a.face();}},
+ {id:"5-7",t:"얼굴 · 처음 후보를 못 받음 (임시 저장 없음)",n:"12-07 2차 49: 얼굴 칸은 장면만, 사람 없음. \"다른 얼굴\" 아래 오류 꼬리표 한 문장 \"얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.\"(까닭을 나누지 않음). \"이 이름으로 남기기\"는 꺼짐. \"다른 얼굴\"로 받으면 꼬리표가 사라지고 켜진다.",cfg:{faceApi:"first"},run:function(a){toOtp(a);a.otp("123456");}},
+ {id:"5-7K",t:"얼굴 · 처음 후보를 못 받음 · 키보드 열림",n:"키보드가 열리면 fitNick이 칸 라벨을 위로 올리려 하지만 칸 아래가 짧아 스크롤 끝에서 멈춘다. 그래서 \"다른 얼굴\"·꼬리표·칸·꺼진 주 버튼이 키보드 위에 함께 보인다. 칸에 쓰는 것은 막지 않는다(주 버튼만 꺼짐).",cfg:{faceApi:"first",kb:true},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-3",t:"닉네임 짓기 (시즌 만들기에서)",n:"같은 화면, 주 버튼만 \"이 이름으로 시작하기\". 아이콘은 들어올 때마다 무작위(여기는 견본 3).",cfg:{face:2},run:function(a){a.entry();a.create();a.loginPhone();a.phone("01012345678");a.sendOtp();a.otp("123456");}},
  {g:"5 · 남긴 뒤",s:""},
  {id:"6-1",t:"남겼어요 (마당, 로그인 뒤)",n:"토스트 \"남겼어요\" 하나. 내 사람이 눈길에 서고 반짝. 이제 함께한 사람이라 앞모습·색·닉네임이 보이고 탭이 장면 위에 생긴다.",cfg:{face:1},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},

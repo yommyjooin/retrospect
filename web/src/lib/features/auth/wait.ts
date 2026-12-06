@@ -1,5 +1,5 @@
 // 429 Retry-After로 기다림 종류 고르기(web-client-ui.md 3-3, flow-01-entry.md "429를 화면에 나누는 규칙").
-// 계약을 바꾸지 않고 길이로 짐작한다(12-05 결정).
+// 계약을 바꾸지 않고 길이로 짐작한다(12-05 결정). 길이 말은 12-06 8차·9차(시안 waitLen).
 
 export type WaitKind = 'short' | 'hour' | 'day' | 'locked';
 
@@ -24,4 +24,16 @@ export function waitKind(endpoint: WaitEndpoint, retryAfterSeconds: number | nul
 	if (retryAfterSeconds <= 60) return 'short';
 	if (retryAfterSeconds <= 3600) return 'hour';
 	return 'day';
+}
+
+/**
+ * 기다림 길이 말(시안 waitLen, 12-06 8차 18·9차 19·20). 시각은 쓰지 않는다.
+ * - 잠금이 아니고 3601초 이상: 시간 단위로 올려 "{N}시간쯤"(2–24).
+ * - 그 밖(받기 61–3600초, 잠금): 5분 단위로 올려 "{N}분쯤"(5–60). 올린 값이 60분이면 "1시간쯤".
+ */
+export function waitLength(seconds: number, locked: boolean): string {
+	const sec = Math.max(1, Math.ceil(Number.isFinite(seconds) ? seconds : 0));
+	if (!locked && sec > 3600) return `${Math.min(24, Math.max(2, Math.ceil(sec / 3600)))}시간쯤`;
+	const m = Math.min(60, Math.max(5, Math.ceil(sec / 300) * 5));
+	return m === 60 ? '1시간쯤' : `${m}분쯤`;
 }

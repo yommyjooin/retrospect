@@ -83,27 +83,27 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 ```
 
 - `ownerUserId`: 쓸 때 로그인해 있었으면 그 계정 id, 아니면 `null`.
-- `baseAnswerId`: 고쳐 걸기(이미 건 답을 고침)이면 그 답 id.
+- `baseAnswerId`: 고쳐 남기기(이미 남긴 답을 고침)이면 그 답 id.
 
 ### 2-3. 저장 시점
 
 1. 글이 바뀌고 0.5초 뒤(디바운스).
 2. `lifecycle.onHide`가 오면 기다리지 않고 바로(탭 닫기, 새로고침, 다른 앱으로 감, 앱 백그라운드).
-3. 걸기를 눌러 로그인 시트를 열기 직전에 바로.
+3. 남기기를 눌러 로그인 시트를 열기 직전에 바로.
 - 저장에 실패하면(저장 공간 없음) 메모리의 글로 계속한다. 화면에 알리지 않는다(추천). 가정: 이때 새로고침하면 글을 잃는다.
 
-### 2-4. 걸 때 로그인을 다녀와도 남는 순서 (결정 12-04 B안·Q3-3, 12-05 Q4-7·Q3-8)
+### 2-4. 남길 때 로그인을 다녀와도 남는 순서 (결정 12-04 B안·Q3-3, 12-05 Q4-7·Q3-8)
 
-| 단계 | 화면 | 쓰던 글 | 메모리의 "걸려던 것" |
+| 단계 | 화면 | 쓰던 글 | 메모리의 "남기려던 것" |
 |---|---|---|---|
 | 1 | 종이 글쓰기에서 쓴다 | 2-3대로 저장, `ownerUserId: null` | — |
-| 2 | "걸기" → 로그인 전 → 로그인 시트 | 바로 저장(2-3 3) | `{ code, questionId }` |
+| 2 | "남기기" → 로그인 전 → 로그인 시트 | 바로 저장(2-3 3) | `{ code, questionId }` |
 | 3 | 번호 → `POST /auth/otp/request` | 그대로 | 그대로 |
 | 4 | 인증번호 → `POST /auth/otp/verify` 성공 → 세션 받음(웹: 서버가 쿠키를 줌, 앱: 토큰 저장) | 그대로 | 그대로 |
-| 5 | `GET /me/nickname`이 `null` → 닉네임 짓기(얼굴은 서버 후보 `POST /me/icon-candidates`) → `POST /me/profile {nickname, icon}`(#76 2a, `web-client-scene.md` 3-4) | 그대로 | 그대로 |
+| 5 | `GET /me/profile`의 닉네임이 `null` → 닉네임 짓기(얼굴은 서버 후보 `POST /me/icon-candidates`) → `POST /me/profile {nickname, icon}`(#76 2a, `web-client-scene.md` 3-4) | 그대로 | 그대로 |
 | 6 | 시즌 요약 `has_mine`이 `true`면 두 답 고르기(12-05 Q3-8). `summary`가 `null`이면 내 답 없음으로 본다 | 그대로 | 그대로 |
 | 7 | `POST /invites/{code}/answers` 성공(201) | 지운다 | 지운다 |
-| 7' | 실패 | 그대로. 글쓰기로 돌아가 띠 "걸지 못했어요. 다시 걸어 주세요" | 지운다 |
+| 7' | 실패 | 그대로. 글쓰기로 돌아가 띠 "남기지 못했어요. 다시 남겨 주세요." | 지운다 |
 
 - 로그인 시트를 닫거나 번호·인증번호에서 뒤로 가거나 닉네임 짓기에서 나가도 글쓰기로 돌아오면 글이 그대로다(flow-01-entry.md "흐름과 탭 수").
 
@@ -111,7 +111,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 
 | 경우 | 처리 |
 |---|---|
-| 3–5단계에서 탭을 닫음·새로고침 | 글은 남는다. "걸려던 것"은 메모리라 사라진다. 다음에 같은 질문 글쓰기를 열면 글이 채워진다. 세션을 이미 받았으면 로그인한 사람으로 다시 걸면 된다 |
+| 3–5단계에서 탭을 닫음·새로고침 | 글은 남는다. "남기려던 것"은 메모리라 사라진다. 다음에 같은 질문 글쓰기를 열면 글이 채워진다. 세션을 이미 받았으면 로그인한 사람으로 다시 남기면 된다 |
 | 앱이 백그라운드에서 종료됨 | `appStateChange`에서 이미 저장했다. 다시 열면 같은 처리 |
 | 로그아웃 | 이 기기의 `draft:*`와 `iconDraft`를 모두 지운다(결정 12-05 D-8, D-7) |
 | 계정 삭제(`POST /me/delete` 204) | 이 기기의 `draft:*`와 `iconDraft`를 모두 지운다. 앱은 토큰도 지운다. 웹 쿠키는 서버가 지운다(`web-client-auth.md` 2-3) |
@@ -121,7 +121,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 ### 2-6. 테스트
 
 1. Vitest(가짜 저장소·가짜 시계): 디바운스 0.5초, `onHide`에 바로 저장, 201에 지움, 실패에 남김, 로그아웃에 모두 지움, 다른 계정 로그인 때 남의 글만 지움, 30일 지난 글 지움.
-2. Playwright: 처음 온 사람이 글을 쓰고 걸기 → 번호 → 인증번호 화면에서 새로고침 → 같은 질문 글쓰기를 열면 글이 그대로다. 로그인 끝까지 가면 걸리고 저장소에 `draft:` 키가 없다.
+2. Playwright: 처음 온 사람이 글을 쓰고 남기기 → 번호 → 인증번호 화면에서 새로고침 → 같은 질문 글쓰기를 열면 글이 그대로다. 로그인 끝까지 가면 남겨지고 저장소에 `draft:` 키가 없다.
 
 ### 2-7. 적용(#87)
 
@@ -132,7 +132,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 - 30일: `updatedAt`이 지금보다 30일 넘게 앞서면 지운다. `updatedAt`을 읽을 수 없는 글도 지운다.
 - 화면 연결(시작 때 `purgeExpired`, 로그인 때 `onLogin`, 로그아웃·계정 삭제 때 `clearAll`)은 그 화면 이슈에서 한다.
 - 적용(#89): `features/answer/drafts.ts`의 `drafts()`가 저장소 하나를 앱 전체에 준다. `routes/+layout.ts`가 시작 때 부르고, 그때 `purgeExpired`를 돈다. `features/auth`의 로그인 알림(`onLogin`: 인증번호 확인 성공, 시작 때 `GET /auth/me`가 다른 계정을 알려 줌)에 `onLogin(userId)`, 로그아웃 알림(`onLogout`: `logout()`, 다른 탭의 `logout` 방송)에 `clearAll()`을 건다. 로그아웃 화면(더보기)과 계정 삭제 화면은 다음 이슈다.
-- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`). 걸기를 누르면 화면이 `flush()`한 뒤 건다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
+- 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`). 남기기를 누르면 화면이 `flush()`한 뒤 남긴다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
 
 ## 3. 번호·코드·인증번호 입력 마스크
 

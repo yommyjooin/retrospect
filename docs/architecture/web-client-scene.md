@@ -49,7 +49,7 @@ lib/scene/
 
 - `layout/`은 DOM 없이 돈다. 그래서 자리 규칙(proto-yard.md "배율 S", 10자리 고정, 5배 이하 장식 간격 48px 벌리기)을 Vitest로 숫자 검사한다.
 - 입력 타입 `SceneInput`에는 사람마다 `{ seat, icon?, nickname?, isMe, state }`와 색 테마, 단계만 있다. 답 본문 칸이 없다. 그래서 장면 엔진은 본문을 받을 수 없다(`web-client.md` 2-2).
-- 로그인 전·걸기 전에는 `nickname`·`icon`이 없고 뒷모습을 그린다(12-05 Q0-7, 뒷모습 A안). 이 값은 서버 응답이 정한다. 엔진이 가리는 것이 아니다.
+- 로그인 전·남기기 전에는 `nickname`·`icon`이 없고 뒷모습을 그린다(12-05 Q0-7, 뒷모습 A안). 이 값은 서버 응답이 정한다. 엔진이 가리는 것이 아니다.
 - 장면 위 글자(시즌 이름, 공개일 칩, 말풍선)는 DOM으로 그린다. 이유: 글꼴·대비 검사·스크린리더가 DOM에서만 된다. `bake.ts`로 구울 때만 캔버스에 글자를 쓴다.
 - 누르는 곳: `layout/`이 돌려준 영역마다 DOM 버튼을 둔다. 48×48px 이상이다. 버튼끼리 겹치면 proto-yard.md "트리 버튼" 규칙으로 깎는다. 사람 버튼끼리는 4-4 "사람 버튼 자리"를 따른다.
 
@@ -145,7 +145,7 @@ type Icon = {
 
 - 모듈: `lib/scene/sprites/person/`
   - `parts.ts`: 부위 목록과 색.
-  - `render.ts`: `renderPerson(icon, size, { scarf })`가 칸 격자(`Grid`, 둘레 테두리 1칸 포함: 20×22, 9×13, 14×14)를 돌려준다. `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`). 작은 그림·얼굴은 머리 실루엣(부위 표 4절)만 더한다. `scarf`는 옷차림 층(기본 두름).
+  - `render.ts`: `renderPerson(icon, size, { scarf })`가 칸 격자(`Grid`, 둘레 테두리 1칸 포함: 20×22, 9×13, 14×14)를 돌려준다. `personSprite(icon, size, { scarf })`는 테두리 전 글자 지도(`map`)와 글자 → 색(`colors`)이다(장면 캔버스가 눈길 사람을 그릴 때 쓴다, `sprites/people.ts`). `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`). 작은 그림·얼굴은 머리 실루엣(부위 표 4절)만 더한다. `scarf`는 옷차림 층(기본 두름).
   - `back.ts`: `renderBack(colors)`가 뒷모습 7×11칸(`FIG_BACK`)을 돌려준다.
   - `describe.ts`: `describePerson(icon)`가 스크린리더 이름을 만든다("갈색 긴 머리, 분홍 리본, 파란 옷"). 피부색은 읽지 않는다(flow-01-entry.md).
 - 결정적: 같은 `icon`은 늘 같은 격자다. `render.ts`는 무작위·시각·기기 값을 쓰지 않는다.
@@ -159,11 +159,11 @@ type Icon = {
 - 처음 후보가 0개(`candidates: []`)이거나 받지 못했으면(끊김·`503`·`429`) 기기 임시 저장(3-4)의 얼굴이 있으면 그것을 보인다. 없으면 얼굴 자리에 보조 버튼 "다시 시도하기"를 두고 "이 이름으로 남기기/시작하기"는 꺼 둔다(얼굴이 보이면 켜짐). 결정: 대표 12-06 12차(mobile-a4.md). 저장 버튼은 늘 보이고 닉네임이 빈 칸이어도 켜져 있다(얼굴이 없을 때만 꺼짐). 얼굴이 있을 때 후보 요청만 막히면 "다른 얼굴"만 꺼진다. 코드는 `features/auth/face-policy.ts` 한 곳.
 - 후보 429는 "다른 얼굴"만 `Retry-After` 초 동안 끈다(초·횟수는 보이지 않는다). 보이던 얼굴과 저장은 그대로다(#118).
 - 서버는 후보를 잡아 두지 않는다. 그래서 저장 때 다른 사람이 먼저 가져가면 `409 icon_taken`이다(3-4).
-- 뒷모습(로그인 전·걸기 전 눈길, 12-05 Q0-7 A안): 자리마다 모자·모자 띠·머리·목도리·옷 색을 무작위로 뽑는다. 그 사람의 실제 아이콘과 상관없다. 들어올 때마다 다시 뽑는다. 난수는 `Math.random`이어도 된다(보안과 상관없음). 서버는 사람 수만 준다. 이것은 아이콘이 아니라 장식이라 12-06 결정과 상관없다.
+- 뒷모습(로그인 전·남기기 전 눈길, 12-05 Q0-7 A안): 자리마다 모자·모자 띠·머리·목도리·옷 색을 무작위로 뽑는다. 그 사람의 실제 아이콘과 상관없다. 들어올 때마다 다시 뽑는다. 난수는 `Math.random`이어도 된다(보안과 상관없음). 서버는 사람 수만 준다. 이것은 아이콘이 아니라 장식이라 12-06 결정과 상관없다.
 
 ### 3-4. 저장과 기기 임시 저장 (결정 12-06, 12-05 D-7의 임시 저장 유지)
 
-- 결정: 서버 저장은 "이 이름으로 걸기/시작하기"를 누를 때 닉네임과 같은 요청 `POST /me/profile {"nickname", "icon"}`으로 한다. 그 전에는 서버에 없다. 성공은 `201`(또는 같은 값으로 이미 지었으면 `200`)이고 응답 `{nickname, icon}`이 계정의 값이다.
+- 결정: 서버 저장은 "이 이름으로 남기기/시작하기"를 누를 때 닉네임과 같은 요청 `POST /me/profile {"nickname", "icon"}`으로 한다. 그 전에는 서버에 없다. 성공은 `201`(또는 같은 값으로 이미 지었으면 `200`)이고 응답 `{nickname, icon}`이 계정의 값이다.
 - 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다. 닉네임이 없는 계정의 `PUT /me/nickname`은 `409 profile_required`다. `PUT /me/nickname`은 닉네임 바꾸기 전용이다.
 - 닉네임이 있는지는 `GET /me/profile`(또는 `GET /me/nickname`)로 본다. 둘 다 `null`이면 닉네임 짓기를 연다.
 - `POST /me/profile`의 오류: `nickname_taken`은 닉네임 칸 오류(얼굴은 그대로). `icon_taken`은 그 얼굴을 다른 사람이 먼저 가져간 것이다(닉네임도 저장되지 않았다). 결정(PM 12-06, #118): `POST /me/icon-candidates`를 새로 불러 그 첫째를 보이고(받아 둔 다음 후보를 쓰지 않는다), 이름은 그대로, 오류 글 없이 사람이 한 번 더 누른다. 자동으로 다시 보내지 않는다(`requirements/person-icon-nickname.md`, 12-06 N2. 문구는 content-writer). `profile_exists`는 다른 기기에서 이미 지은 것이다. `GET /me/profile`로 다시 읽고 짓기를 닫는다(추천). `invalid_icon`은 웹 잘못이라 임시 저장을 지우고 후보를 다시 받는다(#118: `FacePicker.replace({ forget: true })`).
@@ -173,7 +173,7 @@ type Icon = {
   3. 프로필 저장(`POST /me/profile` `201`·`200`, 또는 `409 profile_exists` 뒤 이어 남김)이 성공하면 지운다. `icon_taken`이면 새 묶음으로 덮어쓴다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5). `ownerUserId`가 지금 계정과 다르거나 모양이 틀리면 쓰지 않고 지운다.
   - 유지한 얼굴을 그사이 다른 사람이 가져갔으면 저장 때 `icon_taken` 흐름을 탄다.
   - 이유: 얼굴이 바뀌면 "내 얼굴을 받았다"는 느낌이 깨진다. 값은 개인정보가 아니다. 임시 저장한 후보는 서버가 잡아 두지 않으므로 저장 때 `icon_taken`이 날 수 있다(위 오류 처리).
-- 적용(#118): `features/auth/faces.ts`(`FacePicker`), `face-policy.ts`(처음 실패·기기 유지 두 정책), `login.ts`(`fetchIconCandidates`, `saveProfile`), `state.svelte.ts`(`GET /me/profile`, `auth.icon`), `LoginSheet.svelte`. 그림은 `lib/scene/PersonIcon.svelte`(SVG, `role="img"`, 이름 "내 사람 아이콘: …"). 단위 테스트 `faces.test.ts`(기기 유지·처음 실패), `sprites/person/person.test.ts`. 인수 테스트: `tests/acceptance/flow-01/profile.e2e.ts`(후보·저장·오류), `profile-keep.e2e.ts`(기기 유지·처음 실패).
+- 적용(#118): `features/auth/faces.ts`(`FacePicker`), `face-policy.ts`(처음 실패·기기 유지 두 정책), `login.ts`(`fetchIconCandidates`, `saveProfile`), `state.svelte.ts`(`GET /me/profile`, `auth.icon`), `LoginSheet.svelte`. 그림은 `lib/scene/PersonIcon.svelte`(SVG, `role="img"`, 이름 "내 사람 아이콘: …"). 단위 테스트 `faces.test.ts`(기기 유지·처음 실패), `sprites/person/person.test.ts`. 인수 테스트: `tests/acceptance/flow-01/profile.e2e.ts`(후보·저장·오류), `profile-keep.e2e.ts`(기기 유지·처음 실패), `nickname-face.e2e.ts`(후보 429 쉬기, 낭독 이름, 그림 크기).
 
 ### 3-5. 테스트
 
@@ -201,7 +201,8 @@ type Icon = {
 | `sprites/grid.ts` | 칸 격자. 칸마다 불투명 단색 하나 |
 | `sprites/yard.ts` | 캔버스 130×96칸 그림(시안 `Y3.paint`를 옮김). 트리 칸 판별 `inTree` |
 | `sprites/ground.ts` | 위 하늘 띠(`addBands`), 아래 앞쪽 눈 바닥(`addFore`) |
-| `sprites/placeholder-person.ts` | 사람 아이콘 전 임시 그림(4-5). 마당 사람에 `sprites/person/`을 잇는 이슈에서 지운다(#118은 모듈과 닉네임 짓기만) |
+| `sprites/person/` | 사람 그림(#118): `parts.ts` 부위 표, `render.ts` 큰·작은·목록 그림, `describe.ts` 스크린리더 이름(피부 없음), `back.ts` 뒷모습(무작위 색). 장면 밖 그리기는 `PersonIcon.svelte` |
+| `sprites/people.ts` | 눈길 위 사람(#116): 아이콘이 있으면 작은 그림, 없으면 뒷모습(색은 장면 씨앗과 자리로 정함) |
 | `draw/index.ts` | `drawScene`: 칸 격자를 기기 픽셀로 칠한다 |
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
@@ -270,8 +271,8 @@ type Icon = {
 ### 4-5. 입력 값
 
 - `ScenePerson.state` 값: `'waiting'`(공개 전 눈길에서 기다리는 사람) 하나. 연출·얼굴 장식 상태는 그 이슈에서 더한다(예정).
-- `ScenePerson.icon`: 3-1의 문자열 모양(`"1.2.0.5.3.1.6.4"`). 지금은 그리지 않는다.
-- 사람 아이콘 전 임시 그림: 뒷모습 모양(`FIG_BACK`) + 한 벌 색(시안 30명 실루엣 색). 닉네임·`icon`과 상관없이 모두 같다. 사람 아이콘 이슈가 `renderPerson`·`renderBack`으로 바꾼다(예정).
+- `ScenePerson.icon`: 계약 `Icon` 객체 모양(`PersonIcon`). 있으면 `renderPerson(icon, 'small')`로 그린다(#118).
+- 사람 그림(#118): 아이콘이 있는 사람은 `renderPerson(icon, 'small')`, 없는 사람(로그인 전·남기기 전 `people_count`만큼, 최대 10명)은 `renderBack`(얼굴 없음). 뒷모습 색은 `Scene.svelte`가 띄울 때 뽑은 씨앗(`DrawOptions.backSeed`)으로 무작위다.
 - `colorTheme` → 장면 상자 클래스: `THEME_CLASS`(`night` → `theme-night`, `fir` → `theme-fir`). `tokens.css`의 색 테마 클래스와 하나씩 맞는다(인수 테스트 `palette.test.ts`).
 
 ### 4-6. 데모 경로

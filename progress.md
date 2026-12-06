@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — #140 흐름 01 웹을 main(#136) 위로 합치기 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(PR #140).
+
+- **한 일**: #118을 두 세션이 겹쳐 만들어 #136(main d6f535e)이 먼저 머지됨. main(#136)의 #118 구현(12-06 12차 `face-policy.ts`·`faces.ts`·`PersonIcon.svelte`, `render.ts`·`parts.ts`·`describe.ts`)을 기준으로 두고 #140의 #116(남기기, 로그인 전 뒷모습 `people_count`·`back.ts`, 모의·가짜 API #93 모양)과 #123(8·9·10차 문구 `wait.ts`·`particle.ts`·`Offline.svelte`, 꾸밈말 155개 무작위)을 얹음. 겹친 부품을 하나로: PersonIcon ← PersonPicture, faces.ts ← iconDraft.ts·LoginSheet 안 후보 넘기기, refreshProfile ← rereadProfile, 모의 API main판 + #140 후보 요청 제한. 흐름 01 인수 테스트는 test-designer가 두 쪽 검사를 모두 남겨 합침(README "합치기에서 바꾼 기대" 표 11줄).
+- **QA**: 1차 반려 — 큰 얼굴 이름 앞머리 "내 사람 아이콘: "을 테스트 helper 때문에 뺐음(명세 `flow-01-entry.md` 347행 위반). → test-designer가 `accessibleName`을 ": " 든 이름도 읽게(`aria-name.ts`, 단위 테스트 12개), frontend-dev가 앞머리 복원(39f4231). 공개 전 본문 null인 남의 행 검사 추가.
+- **남은 일**: 코드 식별자 `hang`(`hang.ts`, `hangAnswer`, `onhang`) → 남기기 이름 바꾸기(별도 이슈). 번호 받기 503 → 인증번호 화면(12-06 12차, #117). `web-client-auth.md` 측정 절 `answer_hung`(#80).
+- **다음 시작점**: #117 웹 503 처리, `web/src/lib/features/auth/LoginSheet.svelte`.
+
+---
+
 ## 2026-12-07 (1) — #143 확인 단계 503 문구, ❓Q10-11 (PM, content-writer, planner, qa-reviewer)
 
 브랜치 `docs/copy-503-q10-11`.
@@ -17,6 +28,31 @@
   4. ❓Q4-15를 정하면 0:00에 다시 확인 버튼을 둘지도 함께 정해짐.
 - **막힌 것**: 없음.
 - **다음 시작점**: `docs/design/flows.md` 4절 "확인 `503` 규칙", 16-A.
+
+---
+
+## 2026-12-06 (4) — 흐름 01 웹 맞추기 #116·#118·#123 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(main 37b8406 위).
+
+- **한 일**
+  - test-designer: 흐름 01 인수 테스트·가짜 API를 #93·#119 계약과 12-06 8·9·10차 문구로(1a450f3, 631f5fa). 새 `nickname-face.e2e.ts`, `nickname-words.test.ts`. 흔들리던 429 테스트 고침(e631ce9).
+  - frontend-dev: 사람 그림 모듈 `web/src/lib/scene/sprites/person/`(시안 픽셀, 큰 20×22칸×5px, 목록 14×14칸×3px=42px, 작은 그림 머리 실루엣만·안경 없음, 스크린리더 이름에 피부 없음, 뒷모습 무작위 색)(c9f8b82). 처음 짓기 = `POST /me/icon-candidates` + `POST /me/profile`, `GET /me/profile`, `iconDraft`는 `Icon` 객체, `icon_taken`·`profile_exists`·`invalid_icon`·후보 429(28746e9). 동사 "남기기", 로그인 전 `people_count`만큼 뒷모습, 1-3 까닭 둘 + 20초, 기다림 길이, 조사 `ro()`, 꾸밈말 155개 무작위. 모의 API 세 엔드포인트·닉네임 없는 `PUT` 409 `profile_required`, CI web-e2e에 `nickname-face`(2319384, 91efed3).
+  - PM: web-client-rules 35·128·149–151·186(D-7)·200·202, web-client*.md·frontend.md "걸기" → "남기기"·`GET /me/profile`, AGENTS.md web 줄.
+  - 실제 서버 확인: main 서버(#119) + 로컬 Postgres에 프로덕션 빌드를 붙여 새 계정이 초대 링크 → 뒷모습 3 → 쓰기 → 문자 인증 → 얼굴·다른 얼굴 → 닉네임 → 남기기(`POST /me/profile` 201, 답 201)까지 됨. DB에 둘째 후보 얼굴이 저장됨.
+- **결정과 이유**
+  - 후보 429·`icon_taken`·`profile_exists`·처음 후보 받기 실패의 안내 문구는 정해진 것이 없어 동작만 넣었다(문구를 지어내지 않음). → 대표·content-writer 질문.
+  - #123 6번(닉네임 띄어쓰기 무시)은 #76 2b 계약 뒤. 초대 말풍선의 주인 닉네임은 #99 뒤.
+  - 실제 서버 확인은 로컬 장치로만 했다: 웹은 API 쿠키 세션(D-1)이라 #112(#80)가 main에 없으면 로그인이 이어지지 않는다. 그래서 레포 밖 작은 프록시(인증 토큰 → HttpOnly 쿠키 → Bearer)와 로컬 빌드 CSP에 `http://localhost:8080`만 더했다. 레포는 고치지 않음.
+- **남은 일**
+  1. PR 열기(`Closes #116 #118 #123`), `acceptance-change` 라벨(대표).
+  2. #112는 #119와 `server/app/main.py`·`pyproject.toml`·`tests/acceptance/conftest.py` 등에서 겹친다(로컬 병합 시험). E 세션이 다시 쌓을 때 처리.
+  3. (12-07 대표 승인, 끝남) features.json `web-flow-01-entry` 설명·steps "걸기" → "남기기". `account-nickname`은 "걸기" 없음.
+  4. `web-client-auth.md` 측정 절의 "답 걸기"·`answer_hung`은 #80/#122 몫이라 두었다.
+  5. 시안 픽셀과 견주는 고정 그림 테스트(QA 권고, test-designer).
+- **검수**: qa-reviewer 3차 통과(1·2차 반려는 문서 동기화·노트·흔들리는 429 테스트, 코드 결함 없음). lint·check·vitest 413·acceptance 228·chromium-360/390 424·429 테스트 15회 반복 통과. features.json `web-flow-01-entry`·`account-nickname` passes true.
+- **막힌 것**: WebKit e2e는 이 환경에 설치할 수 없어 CI에서만 본다.
+- **다음 시작점**: `web/src/lib/features/auth/LoginSheet.svelte`, `web/src/lib/scene/sprites/person/`, `web/tests/acceptance/flow-01/README.md`.
 
 ---
 
