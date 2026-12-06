@@ -173,7 +173,7 @@ type Icon = {
   3. 프로필 저장(`POST /me/profile` `201`·`200`, 또는 `409 profile_exists` 뒤 이어 남김)이 성공하면 지운다. `icon_taken`이면 새 묶음으로 덮어쓴다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5). `ownerUserId`가 지금 계정과 다르거나 모양이 틀리면 쓰지 않고 지운다.
   - 유지한 얼굴을 그사이 다른 사람이 가져갔으면 저장 때 `icon_taken` 흐름을 탄다.
   - 이유: 얼굴이 바뀌면 "내 얼굴을 받았다"는 느낌이 깨진다. 값은 개인정보가 아니다. 임시 저장한 후보는 서버가 잡아 두지 않으므로 저장 때 `icon_taken`이 날 수 있다(위 오류 처리).
-- 적용(#118): `features/auth/faces.ts`(`FacePicker`), `face-policy.ts`(처음 실패·기기 유지 두 정책), `login.ts`(`fetchIconCandidates`, `saveProfile`), `state.svelte.ts`(`GET /me/profile`, `auth.icon`), `LoginSheet.svelte`. 그림은 `lib/scene/PersonIcon.svelte`(SVG, `role="img"`, 이름은 낭독 이름 `describePerson`만. 12-05 시안의 앞머리 "내 사람 아이콘:"은 12-06 부위 표와 섞여 있어 두지 않았다). 단위 테스트 `faces.test.ts`(기기 유지·처음 실패), `sprites/person/person.test.ts`. 인수 테스트: `tests/acceptance/flow-01/profile.e2e.ts`(후보·저장·오류), `profile-keep.e2e.ts`(기기 유지·처음 실패), `nickname-face.e2e.ts`(후보 429 쉬기, 낭독 이름, 그림 크기).
+- 적용(#118): `features/auth/faces.ts`(`FacePicker`), `face-policy.ts`(처음 실패·기기 유지 두 정책), `login.ts`(`fetchIconCandidates`, `saveProfile`), `state.svelte.ts`(`GET /me/profile`, `auth.icon`), `LoginSheet.svelte`. 그림은 `lib/scene/PersonIcon.svelte`(SVG, `role="img"`, 이름 "내 사람 아이콘: …"). 단위 테스트 `faces.test.ts`(기기 유지·처음 실패), `sprites/person/person.test.ts`. 인수 테스트: `tests/acceptance/flow-01/profile.e2e.ts`(후보·저장·오류), `profile-keep.e2e.ts`(기기 유지·처음 실패), `nickname-face.e2e.ts`(후보 429 쉬기, 낭독 이름, 그림 크기).
 
 ### 3-5. 테스트
 

@@ -422,12 +422,11 @@
 			<div class="face">
 				<div class="face-box">
 					{#if faceShown}
-						<!-- 이름은 낭독 이름만(person-icon-parts.md 4절 lookWords, 피부는 말하지 않는다). 앞머리 "내 사람 아이콘:"은 문서가 정하지 않아 두지 않는다 -->
 						<PersonIcon
 							icon={faceShown.icon}
 							size="large"
 							cell={5}
-							label={describePerson(faceShown.icon)}
+							label={messages.faceLabel(describePerson(faceShown.icon))}
 						/>
 					{:else if face.kind === 'failed'}
 						<!-- 처음 후보 요청 실패(face-policy firstFailure 'retry'): 얼굴 자리에 보조 버튼 -->

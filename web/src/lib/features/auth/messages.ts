@@ -29,6 +29,8 @@ export const messages = {
 	nicknameSuggestions: '닉네임 제안',
 	/** 닉네임 짓기의 얼굴(flow-01-entry.md 5-1·"사람 아이콘"). 버튼 이름은 인수 테스트 공개 이름 */
 	otherFace: '다른 얼굴',
+	/** 큰 얼굴의 스크린리더 이름(flow-01-entry.md "사람 아이콘"·5-1, 12-05). 이름 뒤는 describePerson(person-icon-parts.md 4절) */
+	faceLabel: (words: string) => `내 사람 아이콘: ${words}`,
 	/** "다른 얼굴"을 누르면 aria-live로 읽는다(flow-01-entry.md "사람 아이콘" 스크린리더) */
 	faceNews: (words: string) => `새 얼굴: ${words}`,
 	/** 닉네임 제안 꾸밈말(12-06 8차, 시안 MODS 155개). 고르기는 무작위(10차) */
