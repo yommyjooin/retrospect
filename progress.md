@@ -25,6 +25,18 @@
 
 ---
 
+## 2026-12-06 (4) — #118 흐름 01 처음 짓기를 /me/profile·아이콘 후보로 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/118-flow01-profile`(main 6403943 위).
+
+- **한 일**: 인수 테스트(5635cb2·da1d280, 보강 0dabd14·0043a43: 얼굴 기기 유지, 처음 후보 실패), 구현(a0ed09d·4938b4a·6356bad: 사람 그림 모듈 `scene/sprites/person/`, `PersonIcon.svelte`, `FacePicker`, `face-policy.ts`, `saveProfile`·`fetchIconCandidates`, 모의 API 세 엔드포인트, 화면 동사 남기기 = #116 1번), CI 목록 11052f2. QA 1차 반려(문서 R1·R2) → a4ada40 → 2차 통과.
+- **결정**: 12-06 12차(mobile-a4.md, PR #125): 나갔다 들어오면 얼굴 기기 유지, 처음엔 서버 후보 무작위. 처음 후보 실패 → 얼굴 자리 "다시 시도하기", 저장 꺼짐. 저장 버튼은 늘 보이고 닉네임 빈 칸이어도 켜짐. 아이콘 값의 모르는 키는 무시하고 그림(QA 판정).
+- **남은 일**: webkit-390은 이 환경에서 못 돌림(내려받기 막힘) → CI. 실제 서버에 브라우저로 끝까지는 서버 쿠키 세션(#80/#112) 뒤. `web-flow-01-entry`는 false 유지. 권고: 아이콘 8개 격자 스냅샷·웹 아이콘 난수 원칙 검사(web-client-scene.md 3-5), 마당 사람 그림을 새 모듈로(`placeholder-person` 대체). 문구 맞추기 #123(#116 나머지와 함께).
+- **막힌 것**: 없음.
+- **다음 시작점**: #123 + #116(2·3·4번), `web/src/lib/**/messages.ts`.
+
+---
+
 ## 2026-12-06 (4) — #132 CI 줄이기: 트리거 나누기, 경로 필터 (PM → 서브에이전트)
 
 브랜치 `ci/132-trim-actions`, worktree `/home/claude/wt-132`.
