@@ -291,13 +291,14 @@ test.describe('nickname errors', () => {
 		await nicknameConfirm(page).click();
 		await expect(alertWith(page)).toBeVisible();
 		await expect(nicknameField(page)).toHaveAttribute('aria-invalid', 'true');
+		expect(api.callsTo('POST /me/profile')).toHaveLength(0);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 		expect(api.mine).toHaveLength(0);
 	});
 
 	test('blocked_nickname_shows_an_error_and_nothing_is_hung', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
-		api.on('PUT /me/nickname', () => ({
+		api.on('POST /me/profile', () => ({
 			status: 400,
 			body: { error: 'invalid_nickname' }
 		}));
@@ -306,18 +307,15 @@ test.describe('nickname errors', () => {
 		await nicknameConfirm(page).click();
 		await expect(alertWith(page)).toBeVisible();
 		await expect(nicknameField(page)).toBeVisible();
+		await expect(nicknameField(page)).toHaveAttribute('aria-invalid', 'true');
+		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.mine).toHaveLength(0);
 	});
 
 	test('taken_nickname_shows_suggestions_and_a_picked_one_fills_the_field_without_hanging', async ({
 		page
 	}) => {
-		const api = await installApi(page, { isNewUser: true });
-		api.on('PUT /me/nickname', (call) =>
-			(call.body as { nickname?: string }).nickname === '털실'
-				? { status: 409, body: { error: 'nickname_taken' } }
-				: undefined
-		);
+		const api = await installApi(page, { isNewUser: true, takenNicknames: ['털실'] });
 		await toNickname(page, api);
 		await nicknameField(page).fill('털실');
 		await nicknameConfirm(page).click();
@@ -330,15 +328,16 @@ test.describe('nickname errors', () => {
 		expect(n).toBeLessThanOrEqual(3);
 		const pick = (await chips.first().innerText()).trim();
 		expect(pick).not.toBe('');
-		const putsBefore = api.callsTo('PUT /me/nickname').length;
+		const savesBefore = api.callsTo('POST /me/profile').length;
 		await chips.first().click();
 		await expect(nicknameField(page)).toHaveValue(pick);
 		await page.waitForTimeout(300);
-		expect(api.callsTo('PUT /me/nickname')).toHaveLength(putsBefore);
+		expect(api.callsTo('POST /me/profile')).toHaveLength(savesBefore);
 		expect(api.mine).toHaveLength(0);
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, /^걸었어요$/)).toBeVisible();
+		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
 		expect(api.nickname).toBe(pick);
+		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 	});
 
 	test('nickname_field_is_limited_to_20_characters', async ({ page }) => {
