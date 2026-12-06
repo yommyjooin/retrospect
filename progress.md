@@ -51,13 +51,14 @@
   - 통합(frontend-dev): #87·#88 인수 테스트 실행 방식을 하나로(`npm run test` = node, 장면 인수 포함 / `npm run test:acceptance` = 브라우저, 부품 인수 / `npm run test:e2e` = Playwright, `build-demo/`). 데모 플래그는 개발 서버 `.env.development`, 빌드는 셸 변수. API 타입을 #86 스키마로 다시 만들고 `AnswerItemWire`를 생성 타입 별칭으로.
   - 인수 테스트(test-designer, 58bd20c): `web/tests/acceptance/flow-01/` Playwright 88개. API는 `page.route`로 흉내(운영 같은 빌드).
   - 구현(frontend-dev): `/`(코드 입구), `/i/[code]`(마당·불러오는 중·링크 오류·끊김·말풍선·첫 진입 안내), 질문 시트, 종이 글쓰기(쓰던 글 저장), 로그인 시트(번호 → 인증번호 → 닉네임), 걸기(POST/PATCH, 실패 띠, 두 번 눌러도 한 번), 쿠키 세션(`/auth/me`), 상태별 모의 API(개발 전용, 로그 끔).
+- **main 합치기(12-06, PM·frontend-dev·qa-reviewer)**: #90·#91·#92가 squash로 들어가 add/add 충돌 39개 → #94가 세 브랜치를 합친 52b091d 기준으로 파일별 3방향 합치기. QA 1차 반려(1ebf06f `AnswerItemWire` 생성 타입 별칭이 빠짐) → bc0c6fb로 되돌림. 모의 API를 #76 계약 모양으로(1a529d4: `people_count`, `answer_count` 없음, 공개 전 answers는 내 답만). 12-06 결정과 어긋나는 곳(남기기, 뒷모습, `fake-api.ts` 응답 모양)은 #116.
 - **결정과 이유**: 말풍선 위 트리 누름은 지나가 시트가 열림(flow-01 12-05 기준). 초대 말풍선은 주인 닉네임 없는 임시 문구(API에 없음). 공개일 질문은 공개 전 처음 온 사람에게도 숨김. ❓ 13개는 구현하지 않거나 정보를 덜 보이는 쪽(목록은 PR #89 본문). 글쓰기는 경로 대신 shallow 기록.
 - **검수**: qa-reviewer 1차 반려(smoke 저장소 검사 불안정 12/20 실패, 개발 콘솔에 MSW가 번호·인증번호·본문을 찍음) → 수정 → 2차 통과. lint 0, check 0/0, test 273, 인수(부품) 228, e2e 264/264, smoke 반복 80/80. 수동 변형 6개 모두 잡힘. 3탭 확인. `web-flow-01-entry` passes true.
 - **남은 일**
   - designer: 시트가 올라오는 220ms 동안 줄 목록 숨김을 남길지, 질문 시트 제목 고정 vs 칸 따라 바꾸기(proto-yard 222행), 실패 띠 색·토스트 자리·꺼진 "새 시즌 만들기".
   - test-designer(acceptance-change): `write.e2e.ts` 줄 순서 측정을 시트가 멈춘 뒤로, 시트 셀렉터(b 결정에 따라).
   - frontend-dev: `network.test.ts` 첫 테스트가 실제 설정으로 걷게, MSW 미처리 경고 소음, `maxlength`(UTF-16) vs 계약(코드 포인트).
-  - backend-dev: `InviteSeason`에 주인 닉네임, 공개 전 `answer_count`·공개일 질문 문장 안 주기, 쿠키 세션·CORS `Expose-Headers: Retry-After`(#80).
+  - backend-dev: `InviteSeason`에 주인 닉네임, 공개일 질문 문장 안 주기, 쿠키 세션·CORS `Expose-Headers: Retry-After`(#80). (공개 전 `answer_count` 빼기는 #76 첫 덩어리 #93으로 끝남)
   - planner: flows 2절 말풍선 분기, 1-A 끊김 줄, 4절 429 줄을 12-05 결정에 맞추기, Q0-5·Q3-8 결정.
   - content-writer: `features/*/messages.ts` 임시 문구 전부.
 - **막힌 것**: 없음. 쿠키 속성 확인은 실제 서버 쿠키(#80) 뒤.
