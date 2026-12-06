@@ -1,6 +1,7 @@
 """계약: `docs/architecture/contracts/answers.md` "데이터" 마이그레이션 `0006` (b294d39).
 
-- 이미 있는 행의 `nickname_key`를 새 규칙(`nickname_key_of`)으로 다시 계산한다.
+- 이미 있는 행의 `nickname_key`를 0006 규칙(`nickname_key_0006`, #76 2b 전의 `nickname_key_of`)으로
+  다시 계산한다.
 - 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 정리 결과와 다르면 업그레이드가 실패한다.
 - `downgrade`는 0005 규칙(ASCII `A`-`Z`만 소문자)으로 키를 되돌린다.
 - `nickname`이 `NULL`이면 `nickname_key`도 `NULL`.
@@ -35,7 +36,7 @@ from tests.acceptance.support_answers import (
     AnswerAppFactory,
     ascii_lower,
     assert_error,
-    nickname_key_of,
+    nickname_key_0006,
     nickname_precis,
     nickname_result,
 )
@@ -206,7 +207,7 @@ def test_the_seed_rows_follow_the_old_rule_and_are_already_clean() -> None:
     for nick, key in OLD_ROWS:
         assert ascii_lower(nick) == key
         assert nickname_precis(nick) == nick
-    assert len({nickname_key_of(n) for n, _ in OLD_ROWS}) == len(OLD_ROWS)
+    assert len({nickname_key_0006(n) for n, _ in OLD_ROWS}) == len(OLD_ROWS)
 
 
 async def test_migration_0006_recomputes_existing_nickname_keys_with_the_new_rule(
@@ -221,7 +222,7 @@ async def test_migration_0006_recomputes_existing_nickname_keys_with_the_new_rul
     users = await users_by_id(url)
     assert len(users) == len(OLD_ROWS) + 1
     for uid, (nick, _old_key) in zip(ids, OLD_ROWS, strict=False):
-        assert users[uid] == (nick, nickname_key_of(nick)), nick
+        assert users[uid] == (nick, nickname_key_0006(nick)), nick
     assert users[ids[-1]] == (None, None)
     author = await _rows(
         url,
@@ -262,7 +263,7 @@ async def test_migration_0006_fails_when_recomputed_keys_collide(
     run_alembic(url, "downgrade", "0005")
     run_alembic(url, "upgrade", "0006")
     users = await users_by_id(url)
-    assert users[ids[0]] == (rows[0][0], nickname_key_of(rows[0][0]))
+    assert users[ids[0]] == (rows[0][0], nickname_key_0006(rows[0][0]))
 
 
 @pytest.mark.parametrize(
@@ -302,7 +303,7 @@ async def test_migration_0006_fails_when_an_existing_nickname_is_not_in_cleaned_
     run_alembic(url, "downgrade", "0005")
     run_alembic(url, "upgrade", "0006")
     users = await users_by_id(url)
-    assert users[ids[0]] == (cleaned, nickname_key_of(cleaned))
+    assert users[ids[0]] == (cleaned, nickname_key_0006(cleaned))
 
 
 @pytest.mark.parametrize(
@@ -359,7 +360,7 @@ async def test_migration_0006_downgrade_restores_ascii_only_lowercase_keys(at_00
     ids = await seed_users(url, [*OLD_ROWS, (None, None)])
     run_alembic(url, "upgrade", "0006")
     # 0006에서 새 규칙으로 들어온 계정도 0005 규칙으로 되돌린다.
-    [late] = await seed_users(url, [("ÖL" + ZWJ, nickname_key_of("ÖL" + ZWJ))])
+    [late] = await seed_users(url, [("ÖL" + ZWJ, nickname_key_0006("ÖL" + ZWJ))])
 
     run_alembic(url, "downgrade", "0005")
 
@@ -373,15 +374,16 @@ async def test_migration_0006_downgrade_restores_ascii_only_lowercase_keys(at_00
 
 
 async def test_migration_0006_round_trip_keeps_rows_and_ends_with_new_keys(at_0005: str) -> None:
+    # `지 니`와 `지니`가 함께 있어 0010(#76 2b)은 실패한다: 0006 왕복은 0009까지만 올린다.
     url = at_0005
     ids = await seed_users(url, [*OLD_ROWS, (None, None)])
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0009")
     run_alembic(url, "downgrade", "0005")
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0009")
     users = await users_by_id(url)
     assert set(users) == set(ids)
     for uid, (nick, _old_key) in zip(ids, OLD_ROWS, strict=False):
-        assert users[uid] == (nick, nickname_key_of(nick)), nick
+        assert users[uid] == (nick, nickname_key_0006(nick)), nick
     assert users[ids[-1]] == (None, None)
 
 

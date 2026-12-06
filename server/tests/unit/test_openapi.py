@@ -48,6 +48,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/me/profile", "get"): {"200", "401", "503"},
     ("/me/profile", "post"): {"200", "201", "400", "401", "409", "503"},
     ("/me/icon-candidates", "post"): {"200", "401", "429", "503"},
+    ("/me/nickname-suggestions", "post"): {"200", "400", "401", "429", "503"},
     ("/me/delete/preview", "get"): {"200", "401", "503"},
     ("/me/delete/otp", "post"): {"202", "401", "429", "503"},
     ("/me/delete", "post"): {"204", "400", "401", "429", "503"},
@@ -63,6 +64,7 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/invites/{code}/answers", "post"): {"question_id", "body"},
     ("/me/nickname", "put"): {"nickname"},
     ("/me/profile", "post"): {"nickname", "icon"},
+    ("/me/nickname-suggestions", "post"): {"nickname"},
     ("/me/delete", "post"): {"code"},
     ("/answers/{answer_id}", "patch"): {"body"},
 }
@@ -89,7 +91,8 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "outfit_color",
         "scarf_color",
     },
-    "MyProfile": {"nickname", "icon"},
+    "MyProfile": {"nickname", "icon", "nickname_changeable_at"},
+    "NicknameSuggestions": {"suggestions"},
     "SavedProfile": {"nickname", "icon"},
     "IconCandidates": {"candidates"},
     "SummaryParticipant": {"nickname", "icon", "is_me"},
@@ -428,6 +431,22 @@ def test_real_responses_match_the_documented_models(
         )
         check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
         check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
+        # #76 2b: 센 바꾸기 뒤에는 `nickname_changeable_at`이 시각이고, 두 번째는 409다.
+        changed = check.call("GET", "/me/profile", nickname._MyProfile, token=other).json()
+        assert changed["nickname_changeable_at"] is not None
+        check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "cc"})
+        check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "나"})
+        suggestions = check.call(
+            "POST",
+            "/me/nickname-suggestions",
+            nickname._NicknameSuggestions,
+            token=owner,
+            json={"nickname": "a"},
+        ).json()["suggestions"]
+        assert len(suggestions) == 3
+        check.call("POST", "/me/nickname-suggestions", None, token=owner, json={"nickname": "나"})
+        check.call("POST", "/me/nickname-suggestions", None, token=owner, json=[])
+        check.call("POST", "/me/nickname-suggestions", None, json={"nickname": "a"})
         # 후보 요청 제한: 60초에 10번까지 수락. 앞에서 owner가 1번 썼다.
         for _ in range(9):
             check.call("POST", "/me/icon-candidates", nickname._IconCandidates, token=owner)

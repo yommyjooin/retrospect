@@ -145,4 +145,8 @@ async def test_one_account_saving_twice_while_the_first_is_uncommitted_saves_onc
     else:
         assert_error(second_r, 409, "profile_exists")
     assert await stored(auth_db, me.user_id) == ("Gini", "gini", icon_key_of(FIRST_ICON))
-    assert apps[0].get_profile(me.token).json() == {"nickname": "Gini", "icon": FIRST_ICON}
+    assert apps[0].get_profile(me.token).json() == {
+        "nickname": "Gini",
+        "icon": FIRST_ICON,
+        "nickname_changeable_at": None,
+    }
