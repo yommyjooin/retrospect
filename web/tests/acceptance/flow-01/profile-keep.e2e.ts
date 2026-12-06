@@ -195,7 +195,9 @@ test.describe('first candidate request fails', () => {
 			await expect(page.getByRole('img', { name: /머리/ })).toHaveCount(0);
 			await nicknameField(page).fill('지니');
 			await expect(nicknameConfirm(page)).toBeDisabled();
-			await nicknameConfirm(page).click({ force: true });
+			// 칸에서 Enter(폼 제출)와 버튼 누름 모두 저장 요청을 보내지 않는다
+			await nicknameField(page).press('Enter');
+			await nicknameConfirm(page).dispatchEvent('click');
 			await page.waitForTimeout(300);
 			expect(api.callsTo('POST /me/profile')).toHaveLength(0);
 			expect(api.mine).toHaveLength(0);
