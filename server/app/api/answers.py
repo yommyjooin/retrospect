@@ -80,12 +80,38 @@ _STATUS: Final = {
 
 _CLOSED: Final = ConfigDict(extra="forbid")
 
+# 계약 "사람 아이콘"의 `Icon`: 9개 정수 키와 개수(`0 ≤ 값 < 개수`). 문서용 사본이다.
+# `profiles`의 부위 표와 같아야 한다(단위 테스트가 대조한다).
+_ICON_PARTS: Final[tuple[tuple[str, int], ...]] = (
+    ("skin", 5),
+    ("hair_style", 4),
+    ("hair_color", 8),
+    ("headwear", 5),
+    ("headwear_color", 8),
+    ("accessory", 2),
+    ("accessory_color", 8),
+    ("outfit_color", 8),
+    ("scarf_color", 8),
+)
+_Icon = create_model(
+    "Icon",
+    __config__=_CLOSED,
+    **{  # type: ignore[call-overload]
+        name: (
+            Annotated[int, WithJsonSchema({"type": "integer", "minimum": 0, "maximum": count - 1})],
+            ...,
+        )
+        for name, count in _ICON_PARTS
+    },
+)
+
 _AnswerItem = create_model(
     "AnswerItem",
     __config__=_CLOSED,
     id=(uuid.UUID, ...),
     question_id=(uuid.UUID, ...),
     author_nickname=(str, ...),
+    author_icon=(_Icon, Field(description="쓴 계정의 지금 아이콘")),
     created_at=(datetime, ...),
     body=(
         str | None,
@@ -120,7 +146,11 @@ _QuestionSummary = create_model(
     has_mine=(bool, ...),
 )
 _Participant = create_model(
-    "SummaryParticipant", __config__=_CLOSED, nickname=(str, ...), is_me=(bool, ...)
+    "SummaryParticipant",
+    __config__=_CLOSED,
+    nickname=(str, ...),
+    icon=(_Icon, ...),
+    is_me=(bool, ...),
 )
 _SeasonSummary = create_model(
     "SeasonSummary",
@@ -145,14 +175,37 @@ _SummaryResult = create_model(
     ),
 )
 
+_MyProfile = create_model(
+    "MyProfile",
+    __config__=_CLOSED,
+    nickname=(str | None, Field(description="닉네임 짓기 전이면 null(아이콘과 함께)")),
+    icon=(_Icon | None, Field(description="닉네임 짓기 전이면 null(닉네임과 함께)")),
+)
+_SavedProfile = create_model(
+    "SavedProfile", __config__=_CLOSED, nickname=(str, ...), icon=(_Icon, ...)
+)
+_IconCandidates = create_model(
+    "IconCandidates",
+    __config__=_CLOSED,
+    candidates=(list[_Icon], Field(description="안 쓰인 아이콘 최대 8개")),
+)
+
 _NicknameRequest = create_model("NicknameRequest", nickname=(str, ...))
+_ProfileRequest = create_model("ProfileRequest", nickname=(str, ...), icon=(dict[str, int], ...))
 _NewAnswer = create_model("NewAnswer", question_id=(str, ...), body=(str, ...))
 _AnswerEdit = create_model("AnswerEdit", body=(str, Field(description="앞뒤 공백을 지운 1-2000자")))
 
 
-def _body(model: type[BaseModel]) -> dict[str, Any]:
-    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다."""
-    schema = {"content": {"application/json": {"schema": model.model_json_schema()}}}
+def _body(model: type[BaseModel], **refs: str) -> dict[str, Any]:
+    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다.
+
+    `refs`(속성 → 응답 문서의 스키마 이름)의 속성은 그 스키마를 가리키게 바꾼다. 따로 만든 모델
+    스키마 안에서는 `components`를 찾지 못하므로 만든 뒤에 바꾼다.
+    """
+    json_schema = model.model_json_schema()
+    for name, target in refs.items():
+        json_schema["properties"][name] = {"allOf": [{"$ref": f"#/components/schemas/{target}"}]}
+    schema = {"content": {"application/json": {"schema": json_schema}}}
     return {"requestBody": {"required": True, **schema}}
 
 
@@ -257,7 +310,7 @@ async def get_nickname(request: Request) -> Response:
     responses={
         400: {"description": "`invalid_body`, `invalid_nickname`"},
         **_UNAUTHORIZED,
-        409: {"description": "`nickname_taken`"},
+        409: {"description": "`profile_required`, `nickname_taken`"},
         **_UNAVAILABLE,
     },
     openapi_extra=_body(_NicknameRequest),
@@ -298,7 +351,7 @@ def _profile_body(nickname: str | None, icon: profiles.Icon | None) -> dict[str,
     return {"nickname": nickname, "icon": None if icon is None else _icon_body(icon)}
 
 
-@me_router.get("/profile")
+@me_router.get("/profile", response_model=_MyProfile, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
 async def get_profile(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
         profile = await profiles.get_profile(session, user_id)
@@ -312,7 +365,22 @@ async def get_profile(request: Request) -> Response:
     return JSONResponse(result)
 
 
-@me_router.post("/profile")
+@me_router.post(
+    "/profile",
+    status_code=201,
+    response_model=_SavedProfile,
+    responses={
+        200: {
+            "model": _SavedProfile,
+            "description": "이미 같은 닉네임·아이콘으로 지었음(바뀌는 것 없음)",
+        },
+        400: {"description": "`invalid_body`, `invalid_nickname`, `invalid_icon`"},
+        **_UNAUTHORIZED,
+        409: {"description": "`profile_exists`, `nickname_taken`, `icon_taken`"},
+        **_UNAVAILABLE,
+    },
+    openapi_extra=_body(_ProfileRequest, icon="Icon"),
+)
 async def post_profile(request: Request) -> Response:
     body = await json_object(request)
 
@@ -343,7 +411,15 @@ async def post_profile(request: Request) -> Response:
     return JSONResponse(payload, status_code=status)
 
 
-@me_router.post("/icon-candidates")
+@me_router.post(
+    "/icon-candidates",
+    response_model=_IconCandidates,
+    responses={
+        **_UNAUTHORIZED,
+        429: {"description": "`too_many_requests`"},
+        **_UNAVAILABLE,
+    },
+)
 async def icon_candidates(request: Request) -> Response:
     # 요청 본문은 보지 않는다.
     async def work(
