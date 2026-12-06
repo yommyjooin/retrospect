@@ -3,9 +3,14 @@
 declare global {
 	namespace App {
 		// interface Error {}
-		/** shallow routing 상태. 시트 열림(web-client-parts.md 1-2 SheetState). */
+		/**
+		 * shallow routing 상태(web-client.md 1-2: 시트는 경로가 아니라 기록 하나).
+		 * sheet: 시트 열림(web-client-parts.md 1-2 SheetState). writer: 종이 글쓰기(질문). login: 걸 때 로그인 시트(#89).
+		 */
 		interface PageState {
 			sheet?: { id: string; size: 'base' | 'full' };
+			writer?: { questionId: string };
+			login?: { start: 'intro' | 'nickname' };
 		}
 	}
 	interface ImportMetaEnv {

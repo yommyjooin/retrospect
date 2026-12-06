@@ -38,7 +38,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 
 ## 레포 구조
 
-- `web/` — SvelteKit 3 SPA 웹 클라이언트. 뼈대(#84): 폴더 경계 lint, 토큰, API 타입 생성, 모의 API(MSW), 플랫폼 어댑터, 원칙 검사. 화면은 아직. 실행은 `docs/engineering/frontend.md` 5절
+- `web/` — SvelteKit 3 SPA 웹 클라이언트. 뼈대(#84): 폴더 경계 lint, 토큰, API 타입 생성, 모의 API(MSW), 플랫폼 어댑터, 원칙 검사. 화면 부품(#87), 장면 엔진(#88), 흐름 01 화면(#89: `/`, `/i/[code]` 마당·질문 시트·글쓰기·로그인 시트·걸기). 실행은 `docs/engineering/frontend.md` 5절
 - `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 실행·테스트는 `server/README.md`
 - `docs/` — 문서
 - `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro, design-check), 설정

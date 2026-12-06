@@ -10,6 +10,9 @@ export type {
 	RequestOptions,
 	SessionTransport
 } from './client';
+export { send } from './result';
+export type { ApiResult } from './result';
+export type * from './wire';
 export { toAnswerView, toAnswerViews } from './answers';
 export type {
 	AnswerItemWire,
