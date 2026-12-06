@@ -29,6 +29,7 @@ from app.db.models import (
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
 from app.services import account_delete, answering
 from app.services import auth as auth_service
+from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -234,7 +235,7 @@ async def test_answering_a_season_deleted_after_it_was_found_is_not_found(sm: SM
     owner = await _user(sm)
     writer = uuid.uuid4()
     async with sm.begin() as s:
-        s.add(User(id=writer, nickname="쓰는이", nickname_key="쓰는이"))
+        s.add(User(id=writer, nickname="쓰는이", nickname_key="쓰는이", **icon_values()))
         season = Season(owner_user_id=owner, title="t", reveal_at=T0)
         s.add(season)
         await s.flush()

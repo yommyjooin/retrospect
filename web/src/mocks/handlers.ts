@@ -16,10 +16,22 @@ const OFFLINE_CODE = '0FF11NE0';
 const SLOW_CODE = 'S10WS10W';
 
 type Question = { id: string; position: number; text: string; answer_phase: 'before_reveal' | 'after_reveal' };
+type Icon = {
+	skin: number;
+	hair_style: number;
+	hair_color: number;
+	headwear: number;
+	headwear_color: number;
+	accessory: number;
+	accessory_color: number;
+	outfit_color: number;
+	scarf_color: number;
+};
 type Answer = {
 	id: string;
 	question_id: string;
 	author_nickname: string;
+	author_icon: Icon;
 	created_at: string;
 	body: string | null;
 	is_mine: boolean;
@@ -32,11 +44,25 @@ const QUESTIONS: Question[] = [
 	{ id: '6f0b1c4e-0000-4000-8000-000000000004', position: 4, text: '오늘 받은 선물은 무엇인가요?', answer_phase: 'after_reveal' }
 ];
 
+/** 사람 아이콘(계약 answers "사람 아이콘"). 모의 값은 고정이다(서버 후보 뽑기는 흉내 내지 않는다) */
+const icon = (skin: number, hair_style: number, outfit_color: number): Icon => ({
+	skin,
+	hair_style,
+	hair_color: outfit_color,
+	headwear: 1,
+	headwear_color: (outfit_color + 3) % 8,
+	accessory: 0,
+	accessory_color: 0,
+	outfit_color,
+	scarf_color: (outfit_color + 5) % 8
+});
+const MY_ICON = icon(1, 1, 2);
+
 /** 다른 참여자의 답. 공개 전이라 이 행은 내려주지 않고, 함께한 사람 수·참여자 목록에만 쓴다(계약 answers, #76) */
 const OTHERS: Answer[] = [
-	{ id: 'a1', question_id: QUESTIONS[0]!.id, author_nickname: '눈오리', created_at: '2026-12-01T03:00:00Z', body: null, is_mine: false },
-	{ id: 'a2', question_id: QUESTIONS[1]!.id, author_nickname: '몽글', created_at: '2026-12-02T03:00:00Z', body: null, is_mine: false },
-	{ id: 'a3', question_id: QUESTIONS[1]!.id, author_nickname: '솔방울', created_at: '2026-12-03T03:00:00Z', body: null, is_mine: false }
+	{ id: 'a1', question_id: QUESTIONS[0]!.id, author_nickname: '눈오리', author_icon: icon(0, 0, 4), created_at: '2026-12-01T03:00:00Z', body: null, is_mine: false },
+	{ id: 'a2', question_id: QUESTIONS[1]!.id, author_nickname: '몽글', author_icon: icon(2, 2, 6), created_at: '2026-12-02T03:00:00Z', body: null, is_mine: false },
+	{ id: 'a3', question_id: QUESTIONS[1]!.id, author_nickname: '솔방울', author_icon: icon(3, 3, 1), created_at: '2026-12-03T03:00:00Z', body: null, is_mine: false }
 ];
 
 const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람'];
@@ -71,12 +97,13 @@ function season() {
 }
 
 /** 함께한 사람: 답이 있는 계정. 닉네임 코드 포인트 오름차순(계약 answers SeasonSummary.participants) */
-function people(): { nickname: string; is_me: boolean }[] {
-	const byName = new Map<string, boolean>();
-	for (const a of [...OTHERS, ...state.mine]) byName.set(a.author_nickname, a.is_mine || (byName.get(a.author_nickname) ?? false));
+function people(): { nickname: string; is_me: boolean; icon: Icon }[] {
+	const byName = new Map<string, { is_me: boolean; icon: Icon }>();
+	for (const a of [...OTHERS, ...state.mine])
+		byName.set(a.author_nickname, { is_me: a.is_mine || (byName.get(a.author_nickname)?.is_me ?? false), icon: a.author_icon });
 	return [...byName]
 		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-		.map(([nickname, is_me]) => ({ nickname, is_me }));
+		.map(([nickname, p]) => ({ nickname, ...p }));
 }
 
 function normalize(raw: string): string | null {
@@ -216,6 +243,7 @@ export const handlers = [
 			id: crypto.randomUUID(),
 			question_id: q.id,
 			author_nickname: state.nickname,
+			author_icon: MY_ICON,
 			created_at: new Date().toISOString(),
 			body: text,
 			is_mine: true

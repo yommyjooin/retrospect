@@ -36,6 +36,7 @@ from tests.acceptance.support import (
 from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
+from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
 # 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
@@ -101,6 +102,8 @@ async def engine(migrated: str) -> AsyncIterator[Any]:
     from app.db.session import create_engine
 
     eng = create_engine(migrated)
+    # 계약 밖에서 행을 넣는 도우미가 `icon_key`를 직접 쓸지 정한다(생성 열이면 쓰지 않는다).
+    set_icon_key_generated(await detect_icon_key_generated(eng))
     yield eng
     await eng.dispose()
 

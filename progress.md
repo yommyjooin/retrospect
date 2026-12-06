@@ -4,6 +4,65 @@
 
 ---
 
+## 2026-12-06 — #76 2a 사람 아이콘·처음 짓기 구현 (PM, test-designer, backend-dev, db-reviewer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/76-chunk2`(main 8575902 위로 다시 쌓음, push 전 상태에서 QA 2차 대기). 이 노트가 아래 "둘째 덩어리 준비" 노트를 잇는다.
+
+- **한 일**
+  - 계약 2a: 5d6ef2c(Icon·icon_key·후보·처음 짓기·PUT은 바꾸기만·participants/AnswerItem 아이콘), dcdea3b(보충 7가지), 292bfbe(공개 이름·후보 요청 기록 표), 5b9b024(503은 커밋 전 직접 쓰기만, 기록 정리 문장). 모두 대표 승인.
+  - 인수 테스트: 71b1080, 6f4606e, 376614e, 650371e, 1a5dd4d, 851d405.
+  - 구현: bb5c39c(0009·모델), 8613be1(profiles·API·아이콘 응답), ef7fdf2(문서), 3f2cb2d, ca2f7ee, 3a51bec(라우트 이름), 5f3147f(OpenAPI 문서).
+  - 웹: d11b269(API 타입 재생성·아이콘 모델), 28d37f8·9075259(web 문서 새 계약).
+  - 문서: backend.md(RETI, 정리 작업), deploy.md(0009 잠금 3초/40만).
+  - db-reviewer 3a(F1 병렬 계획 제거, F2 샘플 512, 답 목록 페이지 먼저 자르기)·3c 승인. QA 1차 반려(CI web openapi, 후보<8 테스트, 503 경로 테스트, web 문서·기록 정리 문장·핸드오프) → 고침.
+- **결정 (12-06 대표)**
+  - `icon_key`는 DB 생성 열. 503은 API 밖 커밋 전 직접 쓰기와 겹칠 때만. 후보 요청 기록은 수락 때 그 계정 것만 정리 + 정리 작업.
+  - 공개 후 함께하지 않은 사람의 얼굴 장식은 계약 그대로(무작위 얼굴). 다른 세션 Q7-13("실제 얼굴")은 보류(대표: 실제 얼굴이어도 답은 못 보니 나중에 다시 볼 수 있음).
+  - 계정 삭제 뒤 닉네임·아이콘은 바로 풀림(6차). N7 30일은 덮임. → #76 14번 덩어리 계획 바뀜(7일 유예·30일 잡아 두기 없음, 12/25 웹에도 삭제 화면).
+  - 흐름 01 웹의 처음 짓기 맞추기는 **#118로 따로, 배포 전 필수**. #76 2a 서버만 먼저 머지 가능, #118 끝나기 전 배포 금지.
+- **남은 일**
+  1. (끝남) QA 2차 통과.  `features.json` `account-nickname`·`person-icon` passes 판정, PR(`Refs #76`, `acceptance-change` 라벨, PR 본문에 "#118 전 배포 금지").
+  2. #118(test-designer → frontend-dev → QA).
+  3. #76 2b(닉네임 보강: 띄어쓰기 무시, 막는 이름, 꾸밈말 제안, 바꾸기 30일·되돌리기) 계약 전/후 → 승인. 막는 이름·꾸밈말 목록은 content-writer 첫 판.
+  4. 3덩어리(공개 후 쓰기·나만 보기·연출 본 기록) 이후 순서는 이슈 #76 본문 표.
+- **메모**
+  - 테스트 DB: 5434 임시 클러스터(`su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg76t -o '-p 5434' -l /tmp/pg76t.log start"`). 세션이 바뀌면 꺼져 있다.
+  - mutmut은 answering의 큰 함수가 변형당 수 분이라 범위를 좁혀 돌린다(#82와 같이 다룰 것).
+  - 제안(PM): `design/tools/check.py`에 `pageerror` 세기, 후보 요청 기록 정기 정리 작업 이슈.
+- **다음 시작점**: QA 2차 결과 → PR. 그다음 `docs/architecture/contracts/answers.md` "닉네임 규칙"·`PUT /me/nickname` 2b 전/후 초안.
+
+---
+
+## 2026-12-06 — #76 둘째 덩어리 준비: 사람 아이콘·닉네임 요구사항 확정, 계약 직전 (PM, designer, planner, test-designer)
+
+브랜치 `feat/76-chunk2`(PR #93 머지 전 머리 244f0b1 위에 쌓음 → **PR 전에 main 8cd5d3e 위로 다시 쌓기**: `git rebase --onto origin/main 244f0b1`). push 전.
+
+- **한 일**
+  - PR #93(문자 제한 + 첫 덩어리) 대표 승인으로 squash 머지(8cd5d3e). `acceptance-change` 라벨은 대표 지시로 PM이 붙임.
+  - 계약: 볼 수 없는 계정의 SELECT 결과 행에도 닉네임 없음(aca8637, answers.md 2곳·seasons.md `GET /invites/{code}`), 인수 테스트 35a10f4(37개, 변형 8개 중 6개는 기존 테스트가 못 잡던 것). **구현은 이미 지킴 → QA 필요**(이 브랜치 PR에서).
+  - `features.json` `reveal-hidden` 단계 2 "트리 API" → "답 목록 API"(대표 승인).
+  - 사람 아이콘: 부위 표 `design/current/person-icon-parts.md`(키 9개), 그림판 `design/current/person-icon-board.html`, 요구사항 `docs/product/requirements/person-icon-nickname.md`(확정, N1–N16 답).
+- **결정 (12-06 대표, 원문 `docs/design/mobile-a4.md` 12-06 절)**
+  - 아이콘은 서비스 전체에서 하나(비교 키 8자리: 목도리 색 뺌, 380,160가지). 서버가 전체에서 안 쓰인 것 중 무작위로 뽑음(한 번에 후보 8개, 1분 10번·1시간 100번). 후보 잡아 두지 않음, 저장 때 겹치면 409 + 새 후보. 닉네임과 같은 요청으로 저장.
+  - 계정에 하나 + 옷차림 층(목도리는 시즌 테마가 두름, 색은 계정). 바꾸기는 아지트(1/8), 닉네임과 같게(어디서나 지금 아이콘, 전 것 30일 잡아 둠).
+  - 남의 닉네임·아이콘은 그 시즌 함께한 사람·주인에게만. 함께한 사람의 아지트에 갈 수 있음(1/8). 답에도 아이콘.
+  - 계정 삭제 뒤 닉네임·아이콘 비교 키 30일 잡아 둠(처리방침 문장 필요).
+  - 작은 그림은 머리 실루엣만 더함(안경·귀마개는 6px 이하에서 안 읽힘). 장식 42px, 목록 42px.
+  - "마당에서 가장 달라 보이게" 뽑기는 뺌.
+- **남은 일 (순서)**
+  1. designer: 그림판 "안 D(머리 실루엣만)"과 숫자(진행 중이었음, 결과는 그림판 md). 끝나면 커밋.
+  2. 브랜치를 main 위로 다시 쌓기.
+  3. **둘째 덩어리 계약 전/후 초안 → 대표 승인**: 닉네임 규칙(띄어쓰기 무시 — `nickname_key`에서 U+0020 빼기, 막는 이름 목록, 바꾼 이름 30일, 30일에 한 번, 되돌리기), 처음 짓기 = 닉네임 + 아이콘 9개 키 필수(`PUT /me/nickname` 나누기), 후보 요청 API, 꾸밈말 제안 API(제한 1분 10번·1시간 100번 추천), `participants`·`AnswerItem`에 아이콘, 409 아이콘 겹침, 볼 수 없는 계정 SQL 행에 아이콘 없음. `features.json` `account-nickname` 문장 변경 + 새 기능(사람 아이콘) 전/후 승인. 크면 2a(아이콘·처음 짓기)·2b(닉네임 보강·바꾸기)로 나눈다.
+  4. 막는 이름·꾸밈말 목록(content-writer 첫 판, 대표 확인).
+  5. 그다음 /feature: test-designer → backend-dev 설계 메모 → db-reviewer(유일 제약, 잡아 두기 표, 후보 8개를 쿼리 하나로) → 구현 → db-reviewer 3c → QA(안티패턴 표, N+1, 쿼리 수, EXPLAIN).
+- **막힌 것 / 메모**
+  - 다른 세션 몫: `docs/architecture/web-client-scene.md` 3절 "웹이 뽑는다" → 서버 후보(frontend-dev), `docs/design/flows.md` v3(Q1-6·Q1-8·Q0-7 덮임, C-2·3·33·34·35 풀림), `flow-01-entry.html` 아이콘 번호·머리색·목록 크기.
+  - 용어집 추가 제안(PM): 사람 아이콘, 꾸밈말, 잡아 둔 이름, 옷차림 층, "다른 계정"(보는 계정 자신 제외).
+  - 테스트 DB: 5434 임시 클러스터(`su postgres`, `/usr/lib/postgresql/16/bin`). 세션이 바뀌면 다시 띄운다(앞 노트 방법).
+- **다음 시작점**: `docs/product/requirements/person-icon-nickname.md` → `docs/architecture/contracts/answers.md` 닉네임 절 전/후 초안.
+
+---
+
 ## 2026-12-06 — #64 솔라피 문자 발송기 `SMS_SENDER=solapi` (PM, test-designer, backend-dev, qa-reviewer)
 
 브랜치 `feat/64-solapi-sender`(main 8575902를 merge). PR `Closes #64`, `acceptance-change` 라벨 필요.
