@@ -147,6 +147,10 @@ jobs:
       - name: mypy
         if: steps.detect.outputs.present == 'true'
         run: uv run mypy
+      # 코어·기능 폴더 경계(server-foundation "기능 폴더", pyproject.toml [tool.importlinter])
+      - name: import-linter
+        if: steps.detect.outputs.present == 'true'
+        run: uv run lint-imports
       - name: 마이그레이션 왕복 (upgrade → downgrade → upgrade)
         if: steps.detect.outputs.present == 'true'
         env:
