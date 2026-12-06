@@ -43,26 +43,34 @@ node --test infra/worker/test/
 
 ## 배포 절차
 
-`docs/ops/domain.md` 1-2단계(`dogu.im`을 Cloudflare로)와 Cloud Run 서비스가 먼저 있어야 한다. 배포·비밀 넣기는 대표 승인 뒤에 한다.
+`docs/ops/domain.md` 1-2단계(`dogu.im`을 Cloudflare로)가 먼저 끝나 있어야 한다. 배포와 비밀 넣기는 대표 승인을 받은 뒤에 한다. 이 순서는 `docs/ops/deploy.md` 8절 `ORIGIN_SECRET` 항목과 같다. 처음 배포에서는 Worker의 `UPSTREAM_URL`에 넣을 Cloud Run 주소가 먼저 있어야 하므로 이 순서로 한다.
 
-1. 비밀값을 만든다. 서버 형식(영문·숫자·`-`·`_`, 32자 이상)에 맞게 URL-safe base64에서 `=`를 뺀다(64자).
+1. Cloud Run을 `ORIGIN_SECRET` 없이 배포한다(`docs/ops/deploy.md` 8절, 이때는 검사가 꺼져 있다). 출력된 기본 주소(`https://retrospect-api-….a.run.app`)를 적어 둔다.
+2. 비밀값을 만들어 Secret Manager `origin-secret`에 넣는다. 값은 서버 형식(영문·숫자·`-`·`_`, 32자 이상)이어야 하므로 URL-safe base64에서 `=`를 뺀다(64자).
 
    ```sh
    openssl rand -base64 48 | tr '+/' '-_' | tr -d '='
    ```
 
-   값은 파일·이슈·채팅·커밋에 남기지 않는다. 터미널에서 바로 다음 두 곳에 넣는다.
-2. Cloud Run 쪽: Secret Manager에 같은 값을 넣고 서비스 환경 변수 `ORIGIN_SECRET`으로 연결한다(`docs/ops/deploy.md`). 새 리비전이 떠야 적용된다.
-3. Worker 쪽: `infra/worker/`에서
+   값은 파일·이슈·채팅·커밋에 남기지 않는다. 터미널에서 바로 Secret Manager(`gcloud secrets create origin-secret --data-file=-`)와 3번에 넣는다.
+3. Worker에 같은 값을 넣는다. `infra/worker/`에서 아래 명령을 실행한다.
 
    ```sh
    npx wrangler secret put ORIGIN_SECRET   # 프롬프트에 같은 값을 붙여 넣는다
    ```
 
-4. `wrangler.toml`의 `UPSTREAM_URL`을 Cloud Run 기본 주소(예 `https://retrospect-api-xxxx.a.run.app`, 경로 없이)로 바꾸고 커밋한다. 비밀이 아니므로 vars에 둔다.
-5. `infra/worker/`에서 `npx wrangler deploy`.
+4. `wrangler.toml`의 `UPSTREAM_URL`을 1번에서 적은 주소로 바꾸고(경로 없이) 커밋한다. 비밀이 아니므로 vars에 둔다.
+5. `infra/worker/`에서 `npx wrangler deploy`를 실행한다.
+6. Cloud Run에 비밀을 건다. 아래 명령을 실행하면 새 리비전이 뜬다.
 
-순서 메모: 2를 먼저 하면 3·5가 끝날 때까지 Worker를 거친 요청도 404다. 3·5를 먼저 하면 서버가 검사를 안 하는 동안에도 요청은 통한다. 그래서 Worker(3·4·5) → Cloud Run(2) 순서가 끊김이 없다.
+   ```sh
+   gcloud run services update retrospect-api --region=asia-northeast3 \
+     --update-secrets=ORIGIN_SECRET=origin-secret:latest
+   ```
+
+7. 확인은 아래 "배포 뒤 확인"을 따른다.
+
+순서 메모: Worker(3–5)가 먼저이고 Cloud Run 비밀(6)이 나중이다. 6을 먼저 하면 5가 끝날 때까지 Worker를 거친 요청도 404가 된다. 3–5를 먼저 하면 서버가 아직 검사하지 않으므로 요청이 그대로 통한다. 그래서 이 순서로 하면 서비스가 끊기지 않는다. 다음 배포부터는 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 함께 넣는다(`docs/ops/deploy.md` 8절).
 
 ## 배포 뒤 확인
 
