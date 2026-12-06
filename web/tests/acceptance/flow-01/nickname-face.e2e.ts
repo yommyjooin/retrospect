@@ -3,7 +3,7 @@
 // docs/product/requirements/person-icon-nickname.md A절·경계 상황, docs/architecture/web-client-scene.md 3절(3-3 후보, 3-4 저장·임시 저장),
 // design/current/person-icon-parts.md 4절(낭독 이름: 피부는 말하지 않음, 정수 배율: 큰 그림 5px·목록 42px, 작은 그림은 머리 실루엣만),
 // design/current/flow-01-entry.md 5-1·"사람 아이콘", docs/design/mobile-a4.md 12-06(#76 둘째 덩어리 준비).
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Response } from '@playwright/test';
 import {
 	ICON_KEYS,
 	SAVED_ICON,
@@ -57,6 +57,32 @@ const cand = (b: number, i: number) => defaultCandidate(b, i);
 const profileBody = (api: FakeApi, n = 0) =>
 	api.callsTo('POST /me/profile')[n]?.body as { nickname: string; icon: Record<string, unknown> } | undefined;
 
+/** POST /me/icon-candidates 429 응답을 기다린다. 클릭 전에 불러 둔다 */
+const candidates429 = (page: Page) =>
+	page.waitForResponse(
+		(r) =>
+			r.request().method() === 'POST' &&
+			new URL(r.url()).pathname === '/me/icon-candidates' &&
+			r.status() === 429
+	);
+
+/** 429 응답이 페이지에 도착한 뒤, 앱이 그것을 처리할 때까지 브라우저 작업 큐를 비운다.
+ * "다른 얼굴"은 후보를 받는 동안에도 꺼져 있어서 toBeDisabled만으로는 429를 처리했는지 알 수 없다.
+ * 처리 전에 시계를 빨리 감으면 Retry-After 기다림이 감은 뒤에 시작돼 경계 검사가 흔들린다.
+ * MessageChannel은 page.clock이 가짜로 바꾸지 않으므로 시계를 움직이지 않고 작업만 돈다. */
+async function settle429(page: Page, response: Promise<Response>): Promise<void> {
+	await (await response).finished();
+	await page.evaluate(async () => {
+		for (let i = 0; i < 20; i += 1) {
+			await new Promise<void>((resolve) => {
+				const ch = new MessageChannel();
+				ch.port1.onmessage = () => resolve();
+				ch.port2.postMessage(null);
+			});
+		}
+	});
+}
+
 test.describe('face candidates from the server', () => {
 	test('naming_screen_shows_the_first_server_candidate_face_on_arrival', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: null });
@@ -108,8 +134,10 @@ test.describe('face candidates from the server', () => {
 		await toNaming(page);
 		for (let i = 1; i < 8; i += 1) await otherFace(page).click();
 		await expectFace(page, cand(0, 7));
+		const limited = candidates429(page);
 		await otherFace(page).click();
 		await expect.poll(() => api.callsTo('POST /me/icon-candidates').length).toBe(2);
+		await settle429(page, limited);
 		// 보이던 얼굴은 그대로, "다른 얼굴"만 Retry-After 동안 쉰다(web-client-scene.md 3-3, 요구사항 경계 상황)
 		await expectFace(page, cand(0, 7));
 		await expect(otherFace(page)).toBeDisabled();
@@ -133,7 +161,11 @@ test.describe('face candidates from the server', () => {
 				: undefined
 		);
 		await toNaming(page);
-		for (let i = 1; i < 9; i += 1) await otherFace(page).click();
+		for (let i = 1; i < 8; i += 1) await otherFace(page).click();
+		await expectFace(page, cand(0, 7));
+		const limited = candidates429(page);
+		await otherFace(page).click();
+		await settle429(page, limited);
 		await expect(otherFace(page)).toBeDisabled();
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();

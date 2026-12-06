@@ -196,9 +196,9 @@ test.describe('wait after 429 on requesting a code', () => {
 		});
 	}
 
-	for (const [id, retryAfter] of [
-		['short', '42'],
-		['hour', '1800']
+	for (const [id, retryAfter, text] of [
+		['short', '42', SHORT],
+		['hour', '1800', hourText('30분쯤')]
 	] as const) {
 		test(`request_429_${id}_wait_turns_the_button_back_on_when_the_number_is_changed`, async ({ page }) => {
 			const api = await installApi(page);
@@ -210,6 +210,8 @@ test.describe('wait after 429 on requesting a code', () => {
 			await toPhoneStep(page);
 			await phoneField(page).pressSequentially(PHONE_DIGITS);
 			await requestCode(page).click();
+			// 받는 중에도 버튼은 꺼져 있으므로, 기다림 문장이 보인 뒤(429 처리 뒤)에 꺼짐을 본다
+			await expectOnlyWait(page, text);
 			await expect(requestCode(page)).toBeDisabled();
 			await phoneField(page).press('Backspace');
 			await phoneField(page).pressSequentially('9');
