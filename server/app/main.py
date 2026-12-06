@@ -47,9 +47,9 @@ from app.api.account_delete import router as account_delete_router
 from app.api.answers import AnswerDeps, answers_router, invite_answers_router, me_router
 from app.api.auth import AuthDeps
 from app.api.auth import router as auth_router
-from app.api.common import log_failure, unavailable
 from app.api.seasons import SeasonDeps, invites_router, seasons_router
 from app.config import DatabaseSettings, Settings
+from app.core.http import log_failure, unavailable
 from app.db.session import create_engine, create_sessionmaker
 from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
