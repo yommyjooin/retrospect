@@ -6,10 +6,10 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { drawScene } from './draw/index';
-	import { sceneHitBoxes } from './layout/index';
+	import { pickPersonAt, sceneHitBoxes } from './layout/index';
 	import { prefersReducedMotion, TWINKLE_MS } from './motion/index';
 	import { SKY, THEME_CLASS } from './palette';
-	import type { SceneGeom, SceneInput } from './types';
+	import type { CssBox, SceneGeom, SceneInput } from './types';
 	import { browserWatchEnv, watchSceneSize } from './watch';
 
 	type Props = {
@@ -68,6 +68,20 @@
 		return () => clearInterval(timer);
 	});
 
+	/**
+	 * 누른 버튼을 정한다. 사람 버튼끼리 겹친 곳(288px 미만)을 포인터(터치·마우스)로 누르면
+	 * 누른 점에서 가운데가 가장 가까운 사람 버튼이다(DOM 순서가 아님, proto-yard.md "좁은 화면 자리 배치" 6).
+	 * 키보드(Enter/Space, detail 0)나 좌표가 그 버튼 밖이면 받은 버튼 그대로다.
+	 */
+	function pressed(e: MouseEvent, b: CssBox): string {
+		if (e.detail === 0 || !box || !b.id.startsWith('seat:')) return b.id;
+		const r = box.getBoundingClientRect();
+		const x = e.clientX - r.left;
+		const y = e.clientY - r.top;
+		if (x < b.left || x > b.left + b.width || y < b.top || y > b.top + b.height) return b.id;
+		return pickPersonAt(boxes, x, y)?.id ?? b.id;
+	}
+
 	function press(id: string) {
 		if (id === 'tree') onTree?.();
 		else if (id.startsWith('seat:')) onPerson?.(Number(id.slice(5)));
@@ -92,7 +106,7 @@
 			style:top="{b.top}px"
 			style:width="{b.width}px"
 			style:height="{b.height}px"
-			onclick={() => press(b.id)}
+			onclick={(e) => press(pressed(e, b))}
 		>
 			{#if me.has(b.id)}<span class="me" aria-hidden="true">나</span>{/if}
 		</button>
@@ -127,7 +141,7 @@
 		outline: 3px dotted #fff1a8;
 		outline-offset: -3px;
 	}
-	/* 누르기를 받지 않는다: 표가 뒷줄 버튼 아래끝 16px과 겹친다(web-client-scene.md 4-4) */
+	/* 누르기를 받지 않는다: 표가 뒤에 선 사람 버튼 아래끝 16px과 겹친다(web-client-scene.md 4-4) */
 	.me {
 		pointer-events: none;
 		position: absolute;

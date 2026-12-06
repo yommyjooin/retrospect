@@ -65,6 +65,11 @@ export type LayoutApi = {
 	sceneGeom: (size: ScreenSize) => SceneGeom;
 	toCssBox: (rect: CellRect, geom: SceneGeom) => CssBox;
 	sceneHitBoxes: (input: SceneInput, geom: SceneGeom) => CssBox[];
+	/**
+	 * 공개 전 자리 0–9의 그림 왼쪽 위 칸 `[x, y]`(x는 칸으로 반올림, 그림 7×11칸). 0–9가 아니면 null.
+	 * 사람이 있는지와 상관없이 W(geom)로만 정한다(proto-yard.md "좁은 화면 자리 배치" 2, 8 "그림 칸", 이슈 #95).
+	 */
+	waitingSeatCell: (seat: number, geom: SceneGeom) => readonly [number, number] | null;
 };
 
 export type DrawOptions = {

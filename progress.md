@@ -157,6 +157,19 @@
 
 ---
 
+## 2026-12-06 — #95 좁은 화면 사람 버튼 겹침 없애기 (PM, designer, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/95-narrow-seats`(#88 위에 쌓음).
+
+- **결정(대표, 12-06)**: 앞줄 자리 수 = floor(W/48)(최대 8), 남는 자리는 뒷줄로. 겹치는 곳이 남으면 누른 점에서 가장 가까운 버튼. 48px 하한 유지. 근거: WCAG 2.2 SC 2.5.8, 겹침 띠 자체를 없애는 것이 오탭을 줄인다.
+- **PM 확정**: 288px 미만도 6+4(뒷줄 칸이 넷 — 5+5는 밑동·선물을 가림). 남는 겹침 (288−W)/5 px는 가장 가까운 버튼으로.
+- **한 일**: designer가 proto-yard.md·html에 "좁은 화면 자리 배치"(줄별 자리 수, B0–B3 칸, 자리→칸 고정, 버튼 밀기, 트리 아래끝 먼저 깎기, 화면별 표)를 정했다(14a8406). test-designer가 인수 테스트를 더했다(3a4eeb4, acceptance-change). frontend-dev가 seats.ts(폭으로 계산), hit.ts(뒷줄 버튼별 밀기, treeBox 순서, pickPersonAt), Scene.svelte(클릭 좌표로 가장 가까운 사람), watch.ts(첫 구도 즉시)를 고쳤다(824cc6a).
+- **검수**: qa-reviewer 통과. vitest 354(장면 인수 254), e2e 82, 반복 222/222. 변형 18개 중 17개 잡힘. 288px 이상 실제 브라우저에서 버튼 겹침 0, 키보드 11개 모두 자기 버튼.
+- **남은 일**(#98에 더함): watch.ts 첫 구도 즉시 계산을 지키는 테스트 없음(되돌려도 통과), 240px 띠 가장자리 0.5px 안 마우스 클릭 오판(좌표를 버튼 안으로 당겨 pickPersonAt). 7+3 뒷줄 한쪽 치우침, 뒷줄 안쪽이 트리 맨 아래 층 양쪽을 가림(designer #96).
+- **다음 시작점**: #98, #96.
+
+---
+
 ## 2026-12-05 — #89 흐름 01: 초대 링크로 들어와 답 쓰고 로그인해서 걸기 (PM, frontend-dev, test-designer, qa-reviewer)
 
 브랜치 `feat/89-flow-01` = `feat/87-ui-parts` + 머지(`feat/88-scene-engine`, `chore/86-openapi-schemas`). 브랜치 쌓기 한 단계 규칙을 넘는다(두 PR을 합쳐야 해서). main 병합 순서: #85 → #91·#90·#92 → 이 PR.
