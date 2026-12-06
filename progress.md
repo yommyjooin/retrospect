@@ -9,9 +9,9 @@
 브랜치 `feat/76-chunk2`(main 8575902 위로 다시 쌓음, push 전 상태에서 QA 2차 대기). 이 노트가 아래 "둘째 덩어리 준비" 노트를 잇는다.
 
 - **한 일**
-  - 계약 2a: 82a0f64(Icon·icon_key·후보·처음 짓기·PUT은 바꾸기만·participants/AnswerItem 아이콘), e1d3912(보충 7가지), 7b3ce3b(공개 이름·후보 요청 기록 표), 5b9b024(503은 커밋 전 직접 쓰기만, 기록 정리 문장). 모두 대표 승인.
-  - 인수 테스트: ae591cf, 42cc930, e791d8e, 0b6219b, f3bc707, 851d405.
-  - 구현: 4bc45c2(0009·모델), 4180c1b(profiles·API·아이콘 응답), ce49093(문서), f476665, d2b0c60, 3a51bec(라우트 이름), 5f3147f(OpenAPI 문서).
+  - 계약 2a: 5d6ef2c(Icon·icon_key·후보·처음 짓기·PUT은 바꾸기만·participants/AnswerItem 아이콘), dcdea3b(보충 7가지), 292bfbe(공개 이름·후보 요청 기록 표), 5b9b024(503은 커밋 전 직접 쓰기만, 기록 정리 문장). 모두 대표 승인.
+  - 인수 테스트: 71b1080, 6f4606e, 376614e, 650371e, 1a5dd4d, 851d405.
+  - 구현: bb5c39c(0009·모델), 8613be1(profiles·API·아이콘 응답), ef7fdf2(문서), 3f2cb2d, ca2f7ee, 3a51bec(라우트 이름), 5f3147f(OpenAPI 문서).
   - 웹: d11b269(API 타입 재생성·아이콘 모델), 28d37f8·9075259(web 문서 새 계약).
   - 문서: backend.md(RETI, 정리 작업), deploy.md(0009 잠금 3초/40만).
   - db-reviewer 3a(F1 병렬 계획 제거, F2 샘플 512, 답 목록 페이지 먼저 자르기)·3c 승인. QA 1차 반려(CI web openapi, 후보<8 테스트, 503 경로 테스트, web 문서·기록 정리 문장·핸드오프) → 고침.
@@ -21,7 +21,7 @@
   - 계정 삭제 뒤 닉네임·아이콘은 바로 풀림(6차). N7 30일은 덮임. → #76 14번 덩어리 계획 바뀜(7일 유예·30일 잡아 두기 없음, 12/25 웹에도 삭제 화면).
   - 흐름 01 웹의 처음 짓기 맞추기는 **#118로 따로, 배포 전 필수**. #76 2a 서버만 먼저 머지 가능, #118 끝나기 전 배포 금지.
 - **남은 일**
-  1. QA 2차(이 브랜치 전체). 통과하면 `features.json` `account-nickname`·`person-icon` passes 판정, PR(`Refs #76`, `acceptance-change` 라벨, PR 본문에 "#118 전 배포 금지").
+  1. (끝남) QA 2차 통과.  `features.json` `account-nickname`·`person-icon` passes 판정, PR(`Refs #76`, `acceptance-change` 라벨, PR 본문에 "#118 전 배포 금지").
   2. #118(test-designer → frontend-dev → QA).
   3. #76 2b(닉네임 보강: 띄어쓰기 무시, 막는 이름, 꾸밈말 제안, 바꾸기 30일·되돌리기) 계약 전/후 → 승인. 막는 이름·꾸밈말 목록은 content-writer 첫 판.
   4. 3덩어리(공개 후 쓰기·나만 보기·연출 본 기록) 이후 순서는 이슈 #76 본문 표.
