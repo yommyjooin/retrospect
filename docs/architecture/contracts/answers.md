@@ -182,7 +182,7 @@
   - 시즌당 답이 최대 1000개라 `participants`는 최대 1001개다(참여자 1000 + 시즌 주인). 페이지를 나누지 않는다.
   - `len(participants)`는 `season.people_count`와 같다.
 - 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고(시즌 주인의 닉네임 `season.owner_nickname`만 예외, seasons 계약 `InviteSeason`, #99), 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`(시즌 주인의 `nickname`은 예외)·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고(시즌 주인의 닉네임 `season.owner_nickname`만 예외, seasons 계약 `InviteSeason`, #99), 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`(시즌 주인의 `nickname`은 예외, 주인 `nickname_key`가 주인 `nickname`과 글자가 같을 때의 판정은 seasons 계약 `GET /invites/{code}`와 같다)·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
 - 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
 
 ### `GET /invites/{code}/answers`
