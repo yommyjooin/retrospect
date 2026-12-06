@@ -20,7 +20,12 @@
 
 from __future__ import annotations
 
+import json
 import logging
+import os
+import shutil
+import subprocess
+import sys
 import tomllib
 import uuid
 from collections.abc import Callable
@@ -296,3 +301,116 @@ def test_a_name_is_rejected_as_blocked_exactly_when_the_rule_says_so(aapi: Answe
         assert_error(r, 400, expected)
 
     check()
+
+
+# ---------------------------------------------------------------- 틀린 목록 파일
+#
+# 계약(53cb0e9): 파일을 읽지 못하거나, 배열 6개 중 하나라도 없거나 문자열 배열이 아니거나,
+# "반드시 있는 것"이 빠졌으면 `create_app`이 예외로 끝난다. 계약은 파일 위치
+# (`server/app/nickname_words.toml`)만 정하고 바꿔 끼울 방법은 정하지 않는다.
+# 그래서 `app/` 폴더를 임시 폴더에 복사해 그 사본의 파일만 바꾸고, 별도 프로세스에서
+# 그 사본의 `create_app()`을 부른다.
+
+_START_SCRIPT = """
+import sys
+sys.path.insert(0, sys.argv[1])
+import app
+assert app.__file__.startswith(sys.argv[1]), app.__file__
+try:
+    from app.main import create_app
+    create_app()
+except Exception:
+    print("RAISED")
+    sys.exit(3)
+print("STARTED")
+"""
+
+
+def _start(server_copy: Any) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if k not in {"PYTHONPATH"}}
+    return subprocess.run(  # noqa: S603
+        [sys.executable, "-c", _START_SCRIPT, str(server_copy)],
+        cwd=server_copy,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+
+
+def _toml(data: dict[str, Any]) -> str:
+    lines = []
+    for name, value in data.items():
+        if isinstance(value, list):
+            items = ", ".join(json.dumps(v, ensure_ascii=False) for v in value)
+            lines.append(f"{name} = [{items}]")
+        else:
+            lines.append(f"{name} = {json.dumps(value, ensure_ascii=False)}")
+    return "\n".join(lines) + "\n"
+
+
+@pytest.fixture
+def server_copy(tmp_path: Any) -> Any:
+    dst = tmp_path / "server"
+    shutil.copytree(
+        WORDS_FILE.parents[1] / "app",
+        dst / "app",
+        ignore=shutil.ignore_patterns("__pycache__"),
+    )
+    return dst
+
+
+def _original() -> dict[str, Any]:
+    with WORDS_FILE.open("rb") as f:
+        return dict(tomllib.load(f))
+
+
+def test_the_app_starts_with_an_unchanged_copy_of_the_word_file(server_copy: Any) -> None:
+    # 아래 실패 테스트의 대조군: 사본 자체는 시작한다.
+    r = _start(server_copy)
+    assert r.returncode == 0 and "STARTED" in r.stdout, (r.stdout, r.stderr[-2000:])
+
+
+def _broken_cases() -> list[Any]:
+    cases: list[Any] = [
+        pytest.param("missing-file", id="missing-file"),
+        pytest.param("not-toml", id="not-toml"),
+    ]
+    cases += [pytest.param(f"drop:{n}", id=f"drop-{n}") for n in WORD_LISTS]
+    cases += [pytest.param(f"number:{n}", id=f"number-in-{n}") for n in WORD_LISTS]
+    cases += [pytest.param(f"string:{n}", id=f"string-not-array-{n}") for n in WORD_LISTS]
+    i = 0
+    for name, words in REQUIRED_WORDS.items():
+        for _w in words:
+            cases.append(pytest.param(f"required:{name}:{i}", id=f"without-required-{i}"))
+            i += 1
+    return cases
+
+
+def _required_by_index(i: int) -> tuple[str, str]:
+    return [(n, w) for n, ws in REQUIRED_WORDS.items() for w in ws][i]
+
+
+@pytest.mark.parametrize("case", _broken_cases())
+def test_create_app_raises_when_the_word_file_is_broken(server_copy: Any, case: str) -> None:
+    path = server_copy / "app" / WORDS_FILE.name
+    data = _original()
+    kind, _, rest = case.partition(":")
+    if kind == "missing-file":
+        path.unlink()
+    elif kind == "not-toml":
+        path.write_text("modifiers = [\n", encoding="utf-8")
+    else:
+        if kind == "drop":
+            del data[rest]
+        elif kind == "number":
+            data[rest] = [*data[rest], 7]
+        elif kind == "string":
+            data[rest] = "낱말"
+        elif kind == "required":
+            name, word = _required_by_index(int(rest.split(":")[1]))
+            data[name] = [w for w in data[name] if word_key(w) != word_key(word)]
+        path.write_text(_toml(data), encoding="utf-8")
+    r = _start(server_copy)
+    assert r.returncode == 3 and "RAISED" in r.stdout, (case, r.stdout, r.stderr[-2000:])

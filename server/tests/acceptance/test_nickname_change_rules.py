@@ -38,8 +38,9 @@ from tests.acceptance.support_answers import (
     Person,
     assert_error,
     json_bytes,
+    temp_nickname,
 )
-from tests.acceptance.support_icons import fresh_icon
+from tests.acceptance.support_icons import fresh_icon, writable_icon_columns
 from tests.acceptance.support_nickname import (
     DAYS_30,
     active_holds,
@@ -444,3 +445,81 @@ async def test_leaving_again_a_name_whose_own_hold_was_released_renews_the_hold(
     now = api.clock()
     assert (await active_holds(auth_db, now, a.user_id))["지니"] == (a.user_id, now + DAYS_30)
     assert_error(api.put_nickname(b.token, {"nickname": "지니"}), 409, "nickname_taken")
+
+
+# ---------------------------------------------------------------- 커밋된 잡아 둔 행 (53cb0e9)
+
+
+@pytest.mark.parametrize("endpoint", ["put", "profile"])
+async def test_a_committed_hold_row_of_another_account_written_directly_is_taken(
+    tl: Timeline, auth_db: Any, endpoint: str
+) -> None:
+    api = tl.api
+    holder = tl.person("주인Qz")
+    [_, _] = await _hold_directly(auth_db, holder, ["바람결qz", "새벽qz"], api.clock() + DAY)
+    p = tl.person(temp_nickname() if endpoint == "put" else None)
+    before = await snapshot(auth_db, p)
+    for value in ("바람결Qz", "바람 결 QZ", "새벽Qz"):
+        if endpoint == "put":
+            r = api.put_nickname(p.token, {"nickname": value})
+        else:
+            r = api.post_profile(p.token, {"nickname": value, "icon": fresh_icon()})
+        assert_error(r, 409, "nickname_taken")
+    assert await snapshot(auth_db, p) == before
+
+
+async def _hold_directly(
+    engine: Any, holder: Person, keys: list[str], release_at: datetime
+) -> list[str]:
+    async with engine.begin() as conn:
+        for k in keys:
+            await conn.execute(
+                text(
+                    "INSERT INTO nickname_holds (user_id, nickname_key, release_at) "
+                    "VALUES (:u, :k, :r)"
+                ),
+                {"u": uuid.UUID(holder.user_id), "k": k, "r": release_at},
+            )
+    return keys
+
+
+# ---------------------------------------------------------------- DB CHECK (53cb0e9)
+
+
+async def test_changed_at_cannot_be_set_on_an_account_without_a_nickname(
+    tl: Timeline, auth_db: Any
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    p = tl.person()
+    with pytest.raises(IntegrityError):
+        async with auth_db.begin() as conn:
+            await conn.execute(
+                text("UPDATE users SET nickname_changed_at = :t WHERE id = :id"),
+                {"t": tl.clock(), "id": uuid.UUID(p.user_id)},
+            )
+    assert await changed_at(auth_db, p.user_id) is None
+
+
+async def test_a_nickname_cannot_be_cleared_while_changed_at_stays(
+    tl: Timeline, auth_db: Any
+) -> None:
+    from sqlalchemy.exc import IntegrityError
+
+    api = tl.api
+    p = tl.person("지니")
+    put_ok(api, p, "보리")
+    cols = ", ".join(f"{c} = NULL" for c in ("nickname", "nickname_key", *writable_icon_columns()))
+    with pytest.raises(IntegrityError):
+        async with auth_db.begin() as conn:
+            await conn.execute(
+                text(f"UPDATE users SET {cols} WHERE id = :id"),  # noqa: S608
+                {"id": uuid.UUID(p.user_id)},
+            )
+    # 대조: `nickname_changed_at`도 함께 비우면 된다(실패 원인이 이 CHECK였다).
+    async with auth_db.begin() as conn:
+        await conn.execute(
+            text(f"UPDATE users SET {cols}, nickname_changed_at = NULL WHERE id = :id"),  # noqa: S608
+            {"id": uuid.UUID(p.user_id)},
+        )
+    assert profile_now(api, p)["nickname"] is None

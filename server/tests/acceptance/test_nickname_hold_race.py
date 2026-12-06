@@ -72,7 +72,25 @@ async def run_overlapped(
     return first_r, second_r
 
 
+async def holds_on_others_current_key(engine: Any, now: Any) -> int:
+    """계약 판정(53cb0e9): 다른 계정의 `nickname_key`와 같고 `clock() < release_at`인
+    잡아 둔 행 수."""
+    async with engine.connect() as conn:
+        n = (
+            await conn.execute(
+                text(
+                    "SELECT count(*) FROM nickname_holds h JOIN users u "
+                    "ON u.nickname_key = h.nickname_key AND u.id <> h.user_id "
+                    "WHERE :now < h.release_at"
+                ),
+                {"now": now},
+            )
+        ).scalar_one()
+    return int(n)
+
+
 async def assert_one_owner_per_key(engine: Any, now: Any) -> dict[str, set[str]]:
+    assert await holds_on_others_current_key(engine, now) == 0
     owners = await key_owners(engine, now)
     shared = {k: v for k, v in owners.items() if len(v) > 1}
     assert shared == {}, shared
@@ -244,3 +262,37 @@ async def test_one_account_sending_many_changes_at_once_gets_at_most_one_counted
     assert {k for k, v in owners.items() if a.user_id in v} == (
         {"지니", nickname_key_of(winners[0])} if winners else {"지니"}
     )
+
+
+# ---------------------------------------------------------------- 불변식 (53cb0e9)
+
+POOL = ["하늘", "하 늘", "바다", "별", "구름", "달빛", "숲", "HANA", "hana"]
+
+
+async def test_after_any_mix_of_api_requests_no_hold_shares_another_accounts_current_key(
+    answer_app_factory: AnswerAppFactory, auth_db: Any
+) -> None:
+    import random
+    from datetime import timedelta
+
+    rng = random.Random(7676)  # noqa: S311 - 재현 가능한 순서
+    apps = [answer_app_factory() for _ in range(3)]
+    api = apps[0]
+    clock = api.clock
+    named = [api.person(f"임시불변{i}") for i in range(4)]
+    blank = [api.person() for _ in range(4)]
+    for step in range(12):
+        calls: list[Callable[[], httpx.Response]] = []
+        for i, p in enumerate(named):
+            calls.append(partial(apps[i % 3].put_nickname, p.token, {"nickname": rng.choice(POOL)}))
+        for i, p in enumerate(blank):
+            body = {"nickname": rng.choice(POOL), "icon": fresh_icon()}
+            calls.append(partial(apps[i % 3].post_profile, p.token, body))
+        results = run_concurrently(calls)
+        assert 503 not in [r.status_code for r in results], [r.text for r in results]
+        assert await holds_on_others_current_key(auth_db, clock()) == 0, step
+        await assert_one_owner_per_key(auth_db, clock())
+        # 하루에서 40일 사이를 건너뛴다: 잡아 둔 이름이 풀리고 센 바꾸기가 다시 열린다.
+        clock.advance(timedelta(days=rng.choice([1, 10, 29, 30, 40])))
+        for p in [*named, *blank]:
+            api.relogin(p)

@@ -230,14 +230,15 @@ async def test_suggestions_skip_names_other_accounts_use_or_hold_and_are_free_to
 async def test_a_released_hold_is_suggested_again(
     aapi: AnswerApi, auth_db: Any, clock: FakeClock
 ) -> None:
+    # 두 모양의 후보 전부를 다른 계정이 잡아 두었지만 모두 이미 풀렸다(`clock() >= release_at`).
     words = load_words()
-    mb = mb_candidates(REQUEST, words)
+    every = {nickname_key_of(s) for s in [*mb_candidates(REQUEST, words), *mn_candidates(words)]}
     [holder] = await insert_named_users(auth_db, ["잡는사람Qz"], clock())
-    await insert_holds(auth_db, holder, [nickname_key_of(s) for s in mb], clock())  # 이미 풀림
+    await insert_holds(auth_db, holder, sorted(every), clock())
     viewer = aapi.person()
     out = suggest_ok(aapi, viewer, REQUEST, words)
     assert len(out) == 3, out
-    assert {shape_of(s, REQUEST, words) for s in out} == {"MB"}, out
+    assert {nickname_key_of(s) for s in out} <= every
 
 
 async def test_suggestions_are_not_held_for_the_requester(aapi: AnswerApi, auth_db: Any) -> None:
@@ -436,3 +437,57 @@ async def test_suggestion_selects_return_no_other_accounts_nickname_or_unrelated
         assert not markers_in_rows([[r.text]], markers)
         assert not {nickname_key_of(s) for s in out} & {nickname_key_of(u) for u in candidate_users}
         clock.advance(SEC)
+
+
+# ---------------------------------------------------------------- 응답 순서 (53cb0e9)
+
+
+def assert_mb_before_mn(out: list[str], request: str, words: Words) -> list[str]:
+    shapes = [shape_of(s, request, words) for s in out]
+    if "MN" in shapes:
+        assert "MB" not in shapes[shapes.index("MN") :], out
+    return shapes
+
+
+def test_a_free_short_name_gets_modifier_plus_name_suggestions_first(aapi: AnswerApi) -> None:
+    words = load_words()
+    p = aapi.person()
+    out = suggest_ok(aapi, p, REQUEST, words)
+    shapes = assert_mb_before_mn(out, REQUEST, words)
+    assert shapes[0] == "MB", out
+
+
+async def test_when_only_one_modifier_plus_name_is_free_it_comes_first_then_modifier_noun(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock
+) -> None:
+    words = load_words()
+    mb = mb_candidates(REQUEST, words)
+    assert len(mb) >= 2, "테스트 전제"
+    free, taken = mb[0], mb[1:]
+    [holder] = await insert_named_users(auth_db, ["잡는사람Qz"], clock())
+    await insert_holds(auth_db, holder, [nickname_key_of(s) for s in taken], clock() + DAYS_30)
+    viewer = aapi.person()
+    for _ in range(3):
+        out = suggest_ok(aapi, viewer, REQUEST, words)
+        shapes = assert_mb_before_mn(out, REQUEST, words)
+        assert out[0] == free, out
+        assert shapes == ["MB", "MN", "MN"], out
+        clock.advance(SEC)
+
+
+def test_any_request_lists_every_modifier_plus_name_before_any_modifier_noun(
+    aapi: AnswerApi, clock: FakeClock
+) -> None:
+    words = load_words()
+    p = aapi.person()
+
+    @given(request=st.text(alphabet=LETTERS, min_size=1, max_size=20))
+    @PROPERTY_SETTINGS
+    def check(request: str) -> None:
+        if nickname_result(request) is None or is_blocked(request, words):
+            return
+        clock.advance(7 * SEC)
+        out = suggest_ok(aapi, p, request, words)
+        assert_mb_before_mn(out, request, words)
+
+    check()

@@ -79,7 +79,8 @@ async def test_deleting_removes_the_accounts_holds_and_request_records(
     put_ok(dapi, me, "새이름Qzv")
     put_ok(dapi, me, OLD)  # 되돌리기: 이제 `새이름Qzv`를 잡아 둔다
     other = dapi.person(temp_nickname())
-    put_ok(dapi, other, OLD_2)  # 다른 계정의 잡아 둔 이름은 남아야 한다
+    other_old = nickname_key_of(other.nickname or "")
+    put_ok(dapi, other, OLD_2)  # 다른 계정이 잡아 둔 `other_old`는 남아야 한다
     for _ in range(3):
         assert dapi.nickname_suggestions(me.token, {"nickname": "별빛Qz"}).status_code == 200
         assert dapi.icon_candidates(me.token).status_code == 200
@@ -90,7 +91,7 @@ async def test_deleting_removes_the_accounts_holds_and_request_records(
 
     assert await count_rows_with(auth_db, me.user_id) == {}
     assert await hold_rows(auth_db, me.user_id) == {}
-    assert set(await hold_rows(auth_db)) == {nickname_key_of(other.nickname or "")}
+    assert set(await hold_rows(auth_db)) == {other_old}
 
 
 async def test_after_deletion_no_held_key_is_left_anywhere(dapi: DeleteApi, auth_db: Any) -> None:
