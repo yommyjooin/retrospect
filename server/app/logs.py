@@ -16,9 +16,10 @@
   `log_failure`가 메시지 줄을 뺀 채 `_retro_line["stack"]`으로 넘긴다.
 - 줄은 ASCII만 쓴다(`ensure_ascii`). 표준 출력 인코딩과 상관없이 쓰기가 실패하지 않는다.
 
-로거 구성(`configure_logging`): 루트 로거 등급은 건드리지 않는다. 루트를 INFO로 올리면
-SQLAlchemy 엔진 로거가 `isEnabledFor(INFO)`로 SQL과 파라미터를 남긴다(sqlalchemy/log.py).
-대신 `app` 로거만 INFO로 둔다.
+로거 구성(`configure_logging`): 루트 로거 등급은 건드리지 않고 `app` 로거만 INFO로 둔다.
+라이브러리의 INFO 줄(요청 주소 등이 들어갈 수 있다)을 내보내지 않기 위해서다. SQLAlchemy는
+import 때 `sqlalchemy` 로거를 WARNING으로 두므로(sqlalchemy/log.py 2.1) 루트와 상관없이 SQL·
+파라미터를 남기지 않는다. 그 로거를 INFO 이하로 바꾸지 않는다.
 """
 
 from __future__ import annotations

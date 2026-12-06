@@ -128,7 +128,8 @@ def test_configure_logging_keeps_app_logger_at_info_and_root_level_untouched() -
     logs.configure_logging()
     assert root.level == before
     assert logging.getLogger("app").getEffectiveLevel() <= logging.INFO
-    # SQLAlchemy 엔진 로거는 루트 등급을 따른다. 우리가 INFO로 올리지 않는다.
+    # 라이브러리 INFO 줄을 내보내지 않게 루트 등급은 그대로 둔다. SQLAlchemy도 WARNING 그대로.
+    assert logging.getLogger("sqlalchemy").getEffectiveLevel() >= logging.WARNING
     assert logs._handler in root.handlers
 
 

@@ -89,7 +89,8 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 ### 로그와 요청 id (계약: `contracts/events-and-logs.md`, 운영: `docs/ops/logging.md`, #80)
 
 - 앱의 모든 로그는 표준 출력에 JSON 한 줄이다(`severity`, `message`, `log_kind`, `logger`, `time` …).
-  INFO 이상만 나간다. `app` 로거만 INFO로 둔다(루트를 INFO로 올리면 SQLAlchemy가 SQL·파라미터를 남긴다).
+  INFO 이상만 나간다. `app` 로거만 INFO로 두고 루트 등급은 그대로다(라이브러리 INFO 줄을 내보내지 않게).
+  `sqlalchemy` 로거를 INFO 이하로 바꾸지 않는다(SQL·파라미터가 남는다).
 - 모든 HTTP 응답에 `X-Request-Id`(소문자 16진수 32자)가 있다. 요청 로그 줄(`log_kind: "request"`)과
   그 요청 중의 오류 줄(`server_error`)에 같은 값이 `request_id`로 들어간다. 오류를 받은 사용자가
   이 값을 알려 주면 Logs Explorer에서 `jsonPayload.request_id="<값>"`으로 찾는다.
