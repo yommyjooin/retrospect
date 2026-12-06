@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-06 (2) — #21 계정 삭제 정책, 흐름 01·02 문구 1차(세션 A 앞부분) (PM)
+
+- **한 일**:
+  - PR #106·#107·#108 머지. #108: 계정 바로 삭제(12-05 "7일 유예"·"닉네임 30일"을 되돌림), 한마디 함께 지움, 가린 사람 말풍선 "답을 하나 남기면 누구인지 보여요", flows.md·`requirements/account-delete.md` 맞춤(C-52 풀림).
+  - 이슈 #109(내 답 내려받기, 12/25 뒤). #76에 계약 변경 요청 댓글(닉네임 띄어쓰기 무시, 보태기 마감 72시간).
+  - 세션 A: content-writer 문구 후보 46자리·꾸밈말 152개 → `docs/design/copy-a-1206.md`(아티팩트 "흐름 01·02 문구 후보"). 대표가 고른 것은 `mobile-a4.md` "12-06 대표 결정 (8차)".
+- **결정**: `docs/design/mobile-a4.md` 12-06 6·7·8차.
+- **남은 일**:
+  - 8차 미답: 19·20(긴 제한·잠금도 "{N}분쯤/시간쯤" 5분 단위 B로 갈지), 4·5·16·26·28(옛 한 줄)·33·35·36·40(추천대로 갈지). 화면 제목 넷의 상태(copy-a-1206.md 3절 9).
+  - 8차 문구를 흐름 01·02 시안(html·md 문구 표)에 반영(designer), 꾸밈말 155개(152 + 졸린·엉뚱한·배고픈)를 시안 `MODS`에, 닉네임 비교 띄어쓰기 무시·숫자 끝 조사(`ro()`)를 시안 코드에.
+  - flows.md에 8차 반영(planner): Q5-10 72시간, 닉네임 비교, 429 길이 5분 단위, 처음 불러오기 실패 문구 둘.
+  - 꾸밈말 표준어 확인(사전).
+- **막힌 것**: 없음.
+- **다음 시작점**: `docs/design/copy-a-1206.md`와 `mobile-a4.md` 8차를 읽고 미답 항목을 대표에게 먼저 묻는다. 그다음 designer·planner에게 반영을 맡긴다.
 ## 2026-12-06 — #76 2a 사람 아이콘·처음 짓기 구현 (PM, test-designer, backend-dev, db-reviewer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/76-chunk2`(main 8575902 위로 다시 쌓음, push 전 상태에서 QA 2차 대기). 이 노트가 아래 "둘째 덩어리 준비" 노트를 잇는다.
@@ -62,6 +76,27 @@
 - **다음 시작점**: `docs/product/requirements/person-icon-nickname.md` → `docs/architecture/contracts/answers.md` 닉네임 절 전/후 초안.
 
 ---
+
+## 2026-12-06 — #64 솔라피 문자 발송기 `SMS_SENDER=solapi` (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/64-solapi-sender`(main 8575902를 merge). PR `Closes #64`, `acceptance-change` 라벨 필요.
+
+- **한 일**
+  - 계약 0c7c854(server-foundation "실행 환경"·"`app.sms`", contracts/auth.md), 명확화 de14598(test-designer 모호점 8개).
+  - 인수 테스트 e1d68ca·dfd981f·4a5cfa6(`test_sms_solapi*.py`, `support_solapi.py`, `test_sms_text_length.py`, conftest가 `SOLAPI_*`를 비움). 솔라피는 127.0.0.1 가짜 서버와 `httpx.MockTransport`로만, `block_real_solapi`가 실제 이름 풀이를 막음.
+  - 구현 9a02c61(httpx 런타임 의존성), 7b23eb3(`SmsSendError`, `SolapiSender`, mutmut `only_mutate`에 `app/sms.py`), d68879f(main 선택), 문서 4ee9fc3·9468db0(deploy.md 5·6·8·10, README, .env.example, overview.md, ADR 0005), f61b4f4(단위 테스트).
+  - **QA 1차 반려**(문서: 운영 기본 uvicorn에서는 `app` INFO가 안 보이는데 deploy.md·README가 INFO `SMS sender: solapi` 확인을 적음) → 9468db0. 권고였던 90바이트 단문 테스트 4a5cfa6 추가 → **2차 통과**. pytest 4081 통과(1차), 부분 720 통과(2차), 수동 뮤턴트 10개 모두 잡힘, mutmut sms 242개 중 230 죽음·12 동등 변형.
+- **결정**
+  - 대표(12-06): 문자 본문 지금 문구 그대로(로그인 53바이트, 삭제 74바이트, cp949). 재시도는 연결을 못 맺은 경우(`ConnectError`·`ConnectTimeout`)만 1번. 시도당 5초. 계약 승인.
+  - PM: `type=SMS` 고정(90바이트 넘으면 장문 대신 `rejected`). main에 SOLAPI_* 검사를 private로 따로 두고 hypothesis로 생성자 규칙과 일치 확인(새 공개 이름 없음). connect 제한도 5초(새 상수 없음). 시도마다 새 `AsyncClient`(`trust_env=False`, 리다이렉트 안 따라감). DB 변경 없음 → db-reviewer 생략. 서명 date의 벽시계는 프로토콜 값이라 backend.md "벽시계 금지"의 예외(코드 주석).
+- **남은 일 / 대표 확인**
+  1. 대표: 솔라피 가입·발신번호 등록·충전·키 발급, Secret 세 개 등록, 재배포, 10단계 6번 첫 실제 발송 확인(비용·승인).
+  2. 대표: 솔라피 API 키 **허용 IP를 켜면 Cloud Run에서 막힌다**(나가는 IP 고정 아님). 끄거나 고정 IP NAT(비용).
+  3. 대표 판단(QA 권고): connect 제한과 시도 제한이 같은 5초라 SYN이 버려지는 경우는 `timeout`이 되고 재시도하지 않는다. 재시도는 연결 거부·DNS 실패에만 걸린다. 블랙홀도 재시도하려면 connect 제한 2–3초(최악 지연 약 7–8초, 계약 변경).
+  4. 낮음: 응답 본문 크기 상한 없음, deploy.md에 버그 경로 ERROR `SMS sender SOLAPI rejected the settings` 한 줄 추가, README 긴 줄 정리.
+  5. 운영 로그 수준(`app` INFO가 운영에서 안 보임)을 정할지 별도 이슈 검토.
+- **막힌 것**: 없음. 실제 솔라피 요청·발송·계정 설정은 하지 않음.
+- **다음 시작점**: PR 머지 뒤 대표의 솔라피 설정 → `docs/ops/deploy.md` 5·8·10단계. 코드 쪽 다음 작업은 #76 둘째 덩어리(위 노트).
 
 ## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
 

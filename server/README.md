@@ -66,7 +66,13 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 그러면 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
 `SMS_SENDER`가 없거나 모르는 값이면 발송기 없음이다. 시작할 때 WARNING 한 줄을 남기고,
 `POST /auth/otp/request`와 `POST /me/delete/otp`는 `503 {"error":"unavailable"}`이다. 다른
-엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않는다(솔라피 값은 대표 승인 뒤 추가).
+엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
+`solapi`이면 `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`(영문자·숫자 1~128자), `SOLAPI_SENDER_NUMBER`(사전등록한
+발신번호, 하이픈 허용)를 함께 읽는다. 셋이 맞으면 시작할 때 INFO `SMS sender: solapi`, 하나라도 없거나 틀리면
+발송기 없음과 WARNING 한 줄(변수 이름만)이다. 기본 uvicorn 설정에서는 `app` INFO가 보이지 않으므로, 시작 로그에
+`SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된
+것이다. 실제 동작 확인은 첫 실제 발송(대표 승인, `docs/ops/deploy.md` 10단계 6번)으로 한다. 솔라피 값은 운영 Secret Manager에만 두고 로컬 `.env`·저장소·
+로그·채팅에 넣지 않는다. 로컬·테스트는 `console`이나 가짜 솔라피(`tests/acceptance/support_solapi.py`)를 쓴다.
 인증번호를 눈으로 받으려면 `create_app(sms_sender=...)`에 직접 만든 `SmsSender`를 넘긴다. 키셋이나
 `DATABASE_URL`이 준비되지 않으면 `/auth/*`는 모두 `503 {"error":"unavailable"}`이고 `/health`는 200이다.
 
@@ -219,4 +225,4 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
 - 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/services/auth.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
-- 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.
+- 솔라피 발송기(`SolapiSender`, #64): 시도 하나는 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패는 `SmsSendError(reason)`과 `app.sms` WARNING 한 줄(reason, 상태 코드, 안전한 오류 이름만). 실제 발송 설정(계정, 발신번호, 충전, 키)은 비용이 들어 대표가 한다.

@@ -6,9 +6,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from hypothesis import given
+from hypothesis import strategies as st
 
-from app.main import _CatchAll, _sms_sender_from_env, app
-from app.sms import ConsoleSender
+from app.main import _CatchAll, _sms_sender_from_env, _solapi_value_ok, app
+from app.sms import ConsoleSender, SolapiSender, _clean_credential, _clean_sender_number
 
 
 @pytest.mark.parametrize("url", [None, "", "not a url at all"])
@@ -77,7 +79,7 @@ def test_sms_sender_from_env_accepts_ascii_console(
         None,
         "",
         " \t",
-        "solapi",
+        "solapi2",
         "con\u017fole",  # casefold()면 console이 된다
         "\u212aonsole",  # 켈빈 기호: 무관하지만 비 ASCII
         "\uff43\uff4f\uff4e\uff53\uff4f\uff4c\uff45",
@@ -100,6 +102,71 @@ def test_sms_sender_from_env_rejects_everything_else_with_one_warning_without_va
     assert [(r.name, r.levelno) for r in lines] == [("app.main", logging.WARNING)]
     if value and value.strip():
         assert value.strip() not in lines[0].getMessage()
+
+
+# ---------------------------------------------------------------- SMS_SENDER=solapi (#64)
+
+_SOLAPI_VARS = ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER")
+_PADS = st.text(alphabet=" \t\n\r", max_size=2)
+_ODD = "-_+ .\u00a0\x0b\uff10\u0663\u017fA9z"
+
+
+@given(core=st.one_of(st.text(max_size=10), st.text(alphabet="0123456789-" + _ODD, max_size=16)))
+def test_main_checks_accept_exactly_what_the_constructor_accepts(core: str) -> None:
+    value = " " + core + "\t"
+    assert _solapi_value_ok("SOLAPI_API_KEY", value) == (_clean_credential(value) is not None)
+    assert _solapi_value_ok("SOLAPI_API_SECRET", value) == (_clean_credential(value) is not None)
+    assert _solapi_value_ok("SOLAPI_SENDER_NUMBER", value) == (
+        _clean_sender_number(value) is not None
+    )
+
+
+@given(key=_PADS, secret=_PADS, number=st.text(alphabet="0123456789-", max_size=14))
+def test_values_that_pass_the_main_checks_construct_a_sender(
+    key: str, secret: str, number: str
+) -> None:
+    values = (key + "k" + key, secret + "s", number)
+    if all(_solapi_value_ok(n, v) for n, v in zip(_SOLAPI_VARS, values, strict=True)):
+        SolapiSender(*values)
+
+
+def test_solapi_with_valid_values_logs_only_the_info_line(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("SMS_SENDER", " Solapi\n")
+    for name, value in zip(_SOLAPI_VARS, ("k1", "s1", "010-1234-5678"), strict=True):
+        monkeypatch.setenv(name, value)
+    caplog.set_level(logging.DEBUG, logger="app")
+    assert isinstance(_sms_sender_from_env(), SolapiSender)
+    assert [(r.name, r.levelno, r.getMessage()) for r in caplog.records] == [
+        ("app.main", logging.INFO, "SMS sender: solapi")
+    ]
+
+
+def test_solapi_warning_names_the_bad_variables_in_a_fixed_order(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setenv("SMS_SENDER", "solapi")
+    monkeypatch.setenv("SOLAPI_API_KEY", "")
+    monkeypatch.setenv("SOLAPI_API_SECRET", "ok")
+    monkeypatch.delenv("SOLAPI_SENDER_NUMBER", raising=False)
+    caplog.set_level(logging.DEBUG, logger="app")
+    assert _sms_sender_from_env() is None
+    assert [(r.name, r.levelno, r.getMessage()) for r in caplog.records] == [
+        (
+            "app.main",
+            logging.WARNING,
+            "SMS sender SOLAPI is not ready (SOLAPI_API_KEY, SOLAPI_SENDER_NUMBER missing or "
+            "invalid); SMS endpoints are unavailable",
+        )
+    ]
+
+
+def test_solapi_values_are_not_read_for_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SMS_SENDER", "console")
+    for name in _SOLAPI_VARS:
+        monkeypatch.setenv(name, "bad value!")
+    assert isinstance(_sms_sender_from_env(), ConsoleSender)
 
 
 # ---------------------------------------------------------------- _CatchAll (#47)
