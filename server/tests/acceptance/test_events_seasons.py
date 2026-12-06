@@ -1,0 +1,273 @@
+"""계약: `contracts/events-and-logs.md` "행동 이벤트": `season_created`, `invite_opened`,
+`contracts/seasons.md`(#80 변경: `GET /invites/{code}`의 `clock`·자격 증명은 이벤트 값에만),
+`contracts/auth.md`(#80 변경: `GET /invites/{code}`는 자격 증명이 있는지만 본다).
+
+- `season_created`: `POST /seasons` `201`에서 하나, `season_id`는 응답의 시즌 id.
+- `invite_opened`: `GET /invites/{code}` `200`에서 하나. `season_id`, `season_phase`(그 요청의
+  `clock()`이 `reveal_at`보다 앞이면 `before_reveal`, 같거나 뒤면 `after_reveal`), `signed_in`
+  (`Authorization` 헤더가 있거나 `__Host-session` 쿠키가 있으면 값과 상관없이 `true`).
+  세션을 조회하지 않는다(쿼리 수가 같다). `clock()`이 naive거나 예외를 올려도 응답은 `200`.
+- 형식이 틀린·없는·`private` 코드의 `404`, DB 오류 `503`, `ORIGIN_SECRET` `404`에는 없다.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+import pytest
+
+# isort: split
+from tests.acceptance.support import (
+    CodeFactory,
+    Factory,
+    assert_invite_season,
+    instant,
+    random_invite_code,
+    season_body,
+    tables_renamed,
+)
+from tests.acceptance.support_answers import ONE_US, capture_app_sql
+from tests.acceptance.support_errors import RaisingClock
+from tests.acceptance.support_lines import (
+    EVENT_BASE_KEYS,
+    LogsAppFactory,
+    assert_no_events,
+    assert_one_event,
+    capture_lines,
+)
+from tests.acceptance.support_origin_secret import guard, new_secret
+from tests.acceptance.support_web import SESSION_COOKIE, WebApi
+
+# ---------------------------------------------------------------- season_created
+
+
+def test_season_create_201_leaves_one_season_created_with_the_new_season_id(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    w = logs_app_factory(k_revision="rev-season")
+    owner = w.person("주인")
+    w.new_season(owner)  # 다른 시즌이 있어도 새 시즌 id여야 한다
+    with capture_lines() as cap:
+        r = w.create_season(owner.token, season_body(w.clock))
+    assert r.status_code == 201, r.text
+    e = assert_one_event(cap, "season_created")
+    assert set(e) == EVENT_BASE_KEYS | {"season_id"}
+    assert e["season_id"] == r.json()["season"]["id"]
+    assert (e["platform"], e["server_build"]) == ("other", "rev-season")
+
+
+def test_season_create_by_cookie_has_platform_web(logs_app_factory: LogsAppFactory) -> None:
+    w = logs_app_factory()
+    p = w.web_login(nickname="웹주인")
+    with capture_lines() as cap:
+        r = w.send("POST", "/seasons", cookie=p.token, json=season_body(w.clock))
+    assert r.status_code == 201, r.text
+    e = assert_one_event(cap, "season_created")
+    assert (e["platform"], e["season_id"]) == ("web", r.json()["season"]["id"])
+
+
+@pytest.mark.parametrize("case", ["bad_body_400", "no_token_401", "csrf_403"])
+def test_season_create_that_is_not_201_leaves_no_event(
+    logs_app_factory: LogsAppFactory, case: str
+) -> None:
+    w = logs_app_factory()
+    p = w.web_login(nickname="주인")
+    with capture_lines() as cap:
+        if case == "bad_body_400":
+            r = w.create_raw(p.token, b"[]")
+            expected = 400
+        elif case == "no_token_401":
+            r = w.create_season(None, season_body(w.clock))
+            expected = 401
+        else:
+            r = w.send("POST", "/seasons", cookie=p.token, origin=None, json=season_body(w.clock))
+            expected = 403
+    assert r.status_code == expected, r.text
+    assert_no_events(cap)
+
+
+def test_season_create_503_from_a_failing_code_factory_leaves_no_event(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    def explode() -> str:
+        raise RuntimeError("factory broke")
+
+    w = logs_app_factory(
+        invite_code_factory=CodeFactory(then=explode), raise_server_exceptions=False
+    )
+    owner = w.person("주인")
+    with capture_lines() as cap:
+        r = w.create_season(owner.token, season_body(w.clock))
+    assert r.status_code == 503, r.text
+    assert_no_events(cap)
+
+
+# ---------------------------------------------------------------- invite_opened
+
+
+def opened(w: WebApi, path_code: str, headers: dict[str, str] | None = None) -> dict[str, Any]:
+    w.client.cookies.clear()
+    with capture_lines() as cap:
+        r = w.client.get(f"/invites/{path_code}", headers=headers or {})
+    assert r.status_code == 200, r.text
+    assert_invite_season(r.json()["season"])
+    e = assert_one_event(cap, "invite_opened")
+    assert set(e) == EVENT_BASE_KEYS | {"season_id", "season_phase", "signed_in"}
+    return e
+
+
+def test_invite_200_leaves_one_invite_opened_with_that_seasons_id(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    w = logs_app_factory(k_revision="rev-inv")
+    owner = w.person("주인")
+    first = w.new_season(owner)
+    second = w.new_season(owner)
+    for season in (first, second):
+        code = season["invite_code"]
+        for form in (code, code.lower(), code.replace("-", "")):
+            e = opened(w, form)
+            assert e["season_id"] == season["id"]
+            assert (e["platform"], e["server_build"]) == ("other", "rev-inv")
+            assert e["season_phase"] == "before_reveal"
+
+
+def test_invite_opened_by_a_web_request_has_platform_web(logs_app_factory: LogsAppFactory) -> None:
+    w = logs_app_factory()
+    code = w.new_season(w.person("주인"))["invite_code"]
+    e = opened(w, code, {"X-Client": "web"})
+    assert e["platform"] == "web"
+
+
+@pytest.mark.parametrize(
+    ("make_headers", "signed_in"),
+    [
+        ("none", False),
+        ("bearer_valid", True),
+        ("bearer_wrong", True),
+        ("authorization_other_scheme", True),
+        ("authorization_empty", True),
+        ("cookie_valid", True),
+        ("cookie_empty", True),
+        ("cookie_unknown_value", True),
+        ("other_cookie_only", False),
+    ],
+)
+def test_invite_opened_signed_in_only_looks_at_whether_credentials_are_present(
+    logs_app_factory: LogsAppFactory, make_headers: str, signed_in: bool
+) -> None:
+    w = logs_app_factory()
+    owner = w.person("주인")
+    code = w.new_season(owner)["invite_code"]
+    headers = {
+        "none": {},
+        "bearer_valid": {"Authorization": f"Bearer {owner.token}"},
+        "bearer_wrong": {"Authorization": "Bearer not-a-real-token"},
+        "authorization_other_scheme": {"Authorization": "Basic Zm9vOmJhcg=="},
+        "authorization_empty": {"Authorization": ""},
+        "cookie_valid": {"Cookie": f"{SESSION_COOKIE}={owner.token}"},
+        "cookie_empty": {"Cookie": f"{SESSION_COOKIE}="},
+        "cookie_unknown_value": {"Cookie": f"{SESSION_COOKIE}=expired-or-unknown"},
+        "other_cookie_only": {"Cookie": "theme=dark"},
+    }[make_headers]
+    e = opened(w, code, headers)
+    assert e["signed_in"] is signed_in
+
+
+def test_invite_with_credentials_runs_no_more_queries_than_without(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    w = logs_app_factory()
+    owner = w.person("주인")
+    code = w.new_season(owner)["invite_code"]
+    counts = []
+    for headers in (
+        {},
+        {"Authorization": f"Bearer {owner.token}"},
+        {"Cookie": f"{SESSION_COOKIE}={owner.token}"},
+    ):
+        w.client.cookies.clear()
+        with capture_app_sql() as captured:
+            r = w.client.get(f"/invites/{code}", headers=headers)
+        assert r.status_code == 200
+        counts.append(len(captured))
+    assert counts[1] == counts[0] and counts[2] == counts[0], counts
+
+
+def test_invite_opened_phase_is_before_reveal_one_microsecond_before_and_after_at_reveal(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    w = logs_app_factory()
+    season = w.new_season(w.person("주인"))
+    reveal = instant(season["reveal_at"])
+    code = season["invite_code"]
+    w.clock.set(reveal - ONE_US)
+    assert opened(w, code)["season_phase"] == "before_reveal"
+    w.clock.set(reveal)
+    assert opened(w, code)["season_phase"] == "after_reveal"
+    w.clock.set(reveal + ONE_US)
+    assert opened(w, code)["season_phase"] == "after_reveal"
+
+
+def test_invite_is_200_even_when_the_clock_is_naive(logs_app_factory: LogsAppFactory) -> None:
+    """이벤트 줄은 정하지 않는다(남아도 남지 않아도 된다). 응답만 본다."""
+    w = logs_app_factory()
+    code = w.new_season(w.person("주인"))["invite_code"]
+    w.clock.set(datetime(2031, 3, 20, 12, 0, 0))  # noqa: DTZ001 - 일부러 naive
+    r = w.client.get(f"/invites/{code}")
+    assert r.status_code == 200, r.text
+    assert_invite_season(r.json()["season"])
+
+
+def test_invite_is_200_even_when_the_clock_raises(logs_app_factory: LogsAppFactory) -> None:
+    clock = RaisingClock()
+    w = logs_app_factory(app_clock=clock, raise_server_exceptions=False)
+    code = w.new_season(w.person("주인"))["invite_code"]
+    clock.exc = RuntimeError("clock broke")
+    try:
+        r = w.client.get(f"/invites/{code}")
+    finally:
+        clock.exc = None
+    assert r.status_code == 200, r.text
+
+
+async def test_invite_404_for_malformed_missing_and_private_codes_leaves_no_event(
+    logs_app_factory: LogsAppFactory, make: Factory
+) -> None:
+    w = logs_app_factory()
+    w.new_season(w.person("주인"))
+    private = await make.season(visibility="private")
+    missing = random_invite_code()
+    for path in ("!!bad!!", missing, private.invite_code):
+        with capture_lines() as cap:
+            r = w.client.get(f"/invites/{path}")
+        assert r.status_code == 404, (path, r.text)
+        assert_no_events(cap)
+
+
+async def test_invite_db_error_503_leaves_no_event(
+    logs_app_factory: LogsAppFactory, auth_db: Any
+) -> None:
+    w = logs_app_factory()
+    code = w.new_season(w.person("주인"))["invite_code"]
+    async with tables_renamed(auth_db):
+        with capture_lines() as cap:
+            r = w.client.get(f"/invites/{code}")
+    assert r.status_code == 503, r.text
+    assert_no_events(cap)
+
+
+def test_invite_blocked_by_origin_secret_leaves_no_event(logs_app_factory: LogsAppFactory) -> None:
+    secret = new_secret()
+    w = logs_app_factory(origin_secret=secret)
+    g = guard(w, secret)
+    code = w.new_season(w.person("주인"))["invite_code"]
+    with capture_lines() as cap:
+        r = g.call("GET", f"/invites/{code}", secret="wrong-secret")
+    assert r.status_code == 404, r.text
+    assert_no_events(cap)
+    with capture_lines() as cap:
+        ok = g.call("GET", f"/invites/{code}", secret=secret)
+    assert ok.status_code == 200
+    assert_one_event(cap, "invite_opened")

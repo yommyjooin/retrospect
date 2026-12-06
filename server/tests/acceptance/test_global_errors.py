@@ -156,7 +156,17 @@ def make_exc(name: str) -> tuple[BaseException, str]:
 
 
 def forbidden_for(secret: str) -> list[str]:
-    return [secret, SQL_MARKER, PARAM_MARKER, "Traceback", "[SQL", "[parameters"]
+    """응답 본문·헤더와 모든 로그 기록에 없어야 하는 것.
+
+    "Traceback"은 응답에서만 본다(`assert_unavailable_without`에 따로 넣는다). 로그 기록에는
+    메시지 없는 스택이 `stack` 줄 값으로 실릴 수 있고(#80 events-and-logs.md "서버 오류 로그"),
+    트레이스백 객체(`exc_info`)가 없는지는 `assert_one_app_line`이 본다.
+    """
+    return [secret, SQL_MARKER, PARAM_MARKER, "[SQL", "[parameters"]
+
+
+def response_forbidden_for(secret: str) -> list[str]:
+    return [*forbidden_for(secret), "Traceback"]
 
 
 def level_for(exc: BaseException) -> int:
@@ -238,7 +248,7 @@ def test_an_uncaught_exception_is_503_unavailable_json_not_500_or_plain_text(
     exc, secret = make_exc(name)
     r = boom(err, exc)
     assert r.status_code != 500
-    assert_unavailable_without(r, forbidden_for(secret))
+    assert_unavailable_without(r, response_forbidden_for(secret))
     assert type(exc).__name__ not in r.text
 
 
@@ -345,7 +355,7 @@ def test_an_exception_from_the_clock_inside_an_endpoint_is_503_and_logged_by_its
             r = call()
     finally:
         err.clock.exc = None
-    assert_unavailable_without(r, forbidden_for(secret))
+    assert_unavailable_without(r, response_forbidden_for(secret))
     assert_one_app_line(
         spy, level=level_for(exc), type_names={type(exc).__name__}, forbidden=forbidden_for(secret)
     )
@@ -380,7 +390,7 @@ def test_an_exception_from_the_invite_code_factory_is_503_and_logged_by_its_type
     with spy_logs() as spy:
         r = err.api.create_season(owner.token, body)
     assert factory.calls >= 1, "검사를 통과한 요청에서 생성기를 부른다"
-    assert_unavailable_without(r, forbidden_for(secret))
+    assert_unavailable_without(r, response_forbidden_for(secret))
     assert_one_app_line(
         spy, level=level_for(exc), type_names={type(exc).__name__}, forbidden=forbidden_for(secret)
     )
@@ -439,7 +449,7 @@ def test_a_failed_sms_send_is_503_and_logged_once_as_warning_whatever_the_except
     assert len(sender.sent) == sent_before + 1, "발송은 한 번 시도된다"
     text = sender.sent[-1][1]
     forbidden = [*forbidden_for(secret), text, *phone_leak_forms(phone)]
-    assert_unavailable_without(r, forbidden)
+    assert_unavailable_without(r, [*forbidden, "Traceback"])
     assert_one_app_line(
         spy,
         level=WARNING,
@@ -554,7 +564,7 @@ async def test_a_database_error_inside_an_endpoint_is_logged_once_as_warning_wit
         spy,
         level=WARNING,
         type_names=_db_error_type_names(),
-        forbidden=[*secrets, "Traceback"],
+        forbidden=list(secrets),
         app_only=app_only,
     )
 
@@ -586,7 +596,7 @@ def test_an_uncaught_exception_does_not_escape_the_app_even_with_raise_server_ex
     exc, secret = make_exc(name)
     with spy_logs() as spy:
         r = boom(strict, exc)  # 앱 밖으로 다시 올리면 여기서 그 예외가 터진다
-    assert_unavailable_without(r, forbidden_for(secret))
+    assert_unavailable_without(r, response_forbidden_for(secret))
     tracebacks = [rec for rec in spy.records if rec.exc_info]
     assert tracebacks == [], [(rec.name, rec.getMessage()) for rec in tracebacks]
     assert_one_app_line(
@@ -607,7 +617,7 @@ def test_an_exception_inside_an_endpoint_does_not_escape_the_app_even_with_raise
             r = call()
     finally:
         strict.clock.exc = None
-    assert_unavailable_without(r, forbidden_for(secret))
+    assert_unavailable_without(r, response_forbidden_for(secret))
     tracebacks = [rec for rec in spy.records if rec.exc_info]
     assert tracebacks == [], [(rec.name, rec.getMessage()) for rec in tracebacks]
 

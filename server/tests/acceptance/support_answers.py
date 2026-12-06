@@ -114,8 +114,18 @@ def assert_unauthorized(r: httpx.Response) -> None:
 
 
 def comparable(r: httpx.Response) -> tuple[int, bytes, tuple[tuple[str, str], ...]]:
-    """응답을 구분할 수 있는지 비교하기 위한 값(상태, 본문, date를 뺀 헤더)."""
-    headers = tuple(sorted((k.lower(), v) for k, v in r.headers.items() if k.lower() != "date"))
+    """응답을 구분할 수 있는지 비교하기 위한 값(상태, 본문, 헤더).
+
+    `date`와 `x-request-id`(응답마다 새로 만드는 무작위 값, events-and-logs.md "요청 id")는 뺀다.
+    `x-request-id`도 정확히 하나 있어야 한다(없는 쪽만 다르게 보이지 않게, 이름은 비교에 남긴다).
+    """
+    headers = tuple(
+        sorted(
+            (k.lower(), "<request-id>" if k.lower() == "x-request-id" else v)
+            for k, v in r.headers.items()
+            if k.lower() != "date"
+        )
+    )
     return r.status_code, r.content, headers
 
 

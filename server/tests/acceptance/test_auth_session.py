@@ -40,8 +40,15 @@ def assert_unauthorized(r: httpx.Response) -> None:
     assert challenge == "Bearer", challenge
 
 
+def _masked(name: str, value: str) -> str:
+    """`X-Request-Id`는 응답마다 새로 만드는 무작위 값이라 비교에서 값만 가린다(#80)."""
+    return "<request-id>" if name.lower() == "x-request-id" else value
+
+
 def comparable(r: httpx.Response) -> tuple[int, bytes, list[tuple[str, str]]]:
-    headers = sorted((k.lower(), v) for k, v in r.headers.items() if k.lower() != "date")
+    headers = sorted(
+        (k.lower(), _masked(k, v)) for k, v in r.headers.items() if k.lower() != "date"
+    )
     return r.status_code, r.content, headers
 
 
