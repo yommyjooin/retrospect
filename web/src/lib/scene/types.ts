@@ -1,5 +1,6 @@
 // 장면 입력과 구도의 타입(web-client-scene.md 1-3, 2절).
 // SceneInput에는 답 본문 칸이 없다. 그래서 장면 엔진은 본문을 받을 수 없다(web-client.md 2-2).
+import type { PersonIcon } from './sprites/person/parts';
 
 /** 색 테마. 용어집의 "테마"(`Season.theme`, 주제 글)와 다르다(web-client-ui.md 1-3). */
 export type SceneColorTheme = 'night' | 'fir';
@@ -17,9 +18,9 @@ export type PersonState = 'waiting';
 export type ScenePerson = {
 	/** 사람 자리 0–9 (10자리 고정, web-client-scene.md 1-3 "사람 자리") */
 	seat: number;
-	/** 사람 아이콘 문자열 모양(web-client-scene.md 3-1, 예: "1.2.0.5.3.1.6.4"). 없으면 뒷모습. 그림은 다음 이슈 */
-	icon?: string;
-	/** 서버가 준 닉네임. 로그인 전·걸기 전에는 없다 */
+	/** 사람 아이콘(web-client-scene.md 3-1, 계약 `Icon` 9개 값). 없으면 뒷모습(로그인 전·남기기 전) */
+	icon?: PersonIcon;
+	/** 서버가 준 닉네임. 로그인 전·남기기 전에는 없다 */
 	nickname?: string;
 	isMe: boolean;
 	state: PersonState;

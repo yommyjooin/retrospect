@@ -10,3 +10,5 @@ export type {
 	ScreenSize
 } from './types';
 export { THEME_CLASS } from './palette';
+export { default as PersonPicture } from './PersonPicture.svelte';
+export { describePerson, isPersonIcon, type PersonIcon } from './sprites/person/index';
