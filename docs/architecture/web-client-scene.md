@@ -138,14 +138,14 @@ type Icon = {
 - 서버가 주는 곳: `GET /me/profile`의 `icon`, `POST /me/icon-candidates`의 `candidates[]`, `AnswerItem.author_icon`, 시즌 요약 `participants[].icon`. 화면 모델은 `AnswerView.authorIcon`, `SeasonParticipant.icon`.
 - 부위 목록 판 규칙
   1. 목록에는 뒤에만 더한다. 있던 번호의 뜻·색을 바꾸거나 지우지 않는다(12-06 대표).
-  2. 그리는 코드는 범위 밖 값이나 모르는 키를 기본 아이콘(모든 값 0)으로 그린다. 오류를 내지 않는다.
+  2. 그리는 코드는 모르는 키는 무시하고 그린다(뒤에 더한 부위를 옛 화면이 받을 때). 범위 밖 값·빠진 키는 기본 아이콘(모든 값 0)으로 그린다. 오류를 내지 않는다.
   3. 부위 목록(`lib/scene/sprites/person/parts.ts`)은 계약 표와 같아야 한다.
 
 ### 3-2. 그림
 
 - 모듈: `lib/scene/sprites/person/`
   - `parts.ts`: 부위 목록과 색.
-  - `render.ts`: `renderPerson(icon, size)`가 칸 격자(팔레트 번호 배열)를 돌려준다. `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`).
+  - `render.ts`: `renderPerson(icon, size, { scarf })`가 칸 격자(`Grid`, 둘레 테두리 1칸 포함: 20×22, 9×13, 14×14)를 돌려준다. `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`). 작은 그림·얼굴은 머리 실루엣(부위 표 4절)만 더한다. `scarf`는 옷차림 층(기본 두름).
   - `back.ts`: `renderBack(colors)`가 뒷모습 7×11칸(`FIG_BACK`)을 돌려준다.
   - `describe.ts`: `describePerson(icon)`가 스크린리더 이름을 만든다("갈색 긴 머리, 분홍 리본, 파란 옷"). 피부색은 읽지 않는다(flow-01-entry.md).
 - 결정적: 같은 `icon`은 늘 같은 격자다. `render.ts`는 무작위·시각·기기 값을 쓰지 않는다.
@@ -156,7 +156,8 @@ type Icon = {
 - 웹은 아이콘을 뽑지 않는다. 닉네임 짓기 화면을 열 때 `POST /me/icon-candidates`로 후보를 받는다(서버가 안 쓰인 비교 키에서 무작위로 최대 8개).
 - 처음 보이는 얼굴은 후보의 첫째다. "다른 얼굴"은 받은 후보의 다음 것을 보인다. 후보를 다 보면 `POST /me/icon-candidates`를 다시 부른다. 몇 번이든 누를 수 있다(flow-01-entry.md).
 - 후보 요청 제한: 계정당 60초에 10번, 1시간에 100번(넘으면 `429` + `Retry-After`). 8개씩 받으니 손으로 누르는 속도로는 닿지 않는다(추천). 닿으면 지금 보이는 얼굴을 그대로 두고 "다른 얼굴"만 `Retry-After` 동안 쉰다(추천, 문구는 designer·planner).
-- 후보가 0개(`candidates: []`)이거나 받지 못했으면(끊김·`503`) 기기 임시 저장(3-4)의 얼굴이 있으면 그것을 보이고, 없으면 "다른 얼굴"로 다시 받게 한다(추천). 이때 "이 이름으로 걸기/시작하기"는 아이콘이 없으므로 누를 수 없다.
+- 처음 후보가 0개(`candidates: []`)이거나 받지 못했으면(끊김·`503`·`429`) 기기 임시 저장(3-4)의 얼굴이 있으면 그것을 보인다. 없으면 얼굴 자리에 보조 버튼 "다시 시도하기"를 두고 "이 이름으로 남기기/시작하기"는 꺼 둔다(얼굴이 보이면 켜짐). 결정: 대표 12-06 12차(mobile-a4.md). 저장 버튼은 늘 보이고 닉네임이 빈 칸이어도 켜져 있다(얼굴이 없을 때만 꺼짐). 얼굴이 있을 때 후보 요청만 막히면 "다른 얼굴"만 꺼진다. 코드는 `features/auth/face-policy.ts` 한 곳.
+- 후보 429는 "다른 얼굴"만 `Retry-After` 초 동안 끈다(초·횟수는 보이지 않는다). 보이던 얼굴과 저장은 그대로다(#118).
 - 서버는 후보를 잡아 두지 않는다. 그래서 저장 때 다른 사람이 먼저 가져가면 `409 icon_taken`이다(3-4).
 - 뒷모습(로그인 전·걸기 전 눈길, 12-05 Q0-7 A안): 자리마다 모자·모자 띠·머리·목도리·옷 색을 무작위로 뽑는다. 그 사람의 실제 아이콘과 상관없다. 들어올 때마다 다시 뽑는다. 난수는 `Math.random`이어도 된다(보안과 상관없음). 서버는 사람 수만 준다. 이것은 아이콘이 아니라 장식이라 12-06 결정과 상관없다.
 
@@ -165,13 +166,14 @@ type Icon = {
 - 결정: 서버 저장은 "이 이름으로 걸기/시작하기"를 누를 때 닉네임과 같은 요청 `POST /me/profile {"nickname", "icon"}`으로 한다. 그 전에는 서버에 없다. 성공은 `201`(또는 같은 값으로 이미 지었으면 `200`)이고 응답 `{nickname, icon}`이 계정의 값이다.
 - 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다. 닉네임이 없는 계정의 `PUT /me/nickname`은 `409 profile_required`다. `PUT /me/nickname`은 닉네임 바꾸기 전용이다.
 - 닉네임이 있는지는 `GET /me/profile`(또는 `GET /me/nickname`)로 본다. 둘 다 `null`이면 닉네임 짓기를 연다.
-- `POST /me/profile`의 오류: `nickname_taken`은 닉네임 칸 오류(얼굴은 그대로). `icon_taken`은 그 얼굴을 다른 사람이 먼저 가져간 것이다(닉네임도 저장되지 않았다). 새 후보(받아 둔 다음 후보, 다 썼으면 다시 받음)를 보이고 사람이 한 번 더 누른다. 자동으로 다시 보내지 않는다(`requirements/person-icon-nickname.md`, 12-06 N2. 문구는 content-writer). `profile_exists`는 다른 기기에서 이미 지은 것이다. `GET /me/profile`로 다시 읽고 짓기를 닫는다(추천). `invalid_icon`은 웹 잘못이라 임시 저장을 지우고 후보를 다시 받는다.
-- 결정(대표 12-05, D-7, 12-06 맞춤): 기기에 임시 저장한다. 닉네임 짓기에서 보인 **서버 후보 하나**를 쓰던 글과 같은 저장 어댑터(`platform.storage`)에 `iconDraft` 키로 둔다. 값은 3-1 `Icon` 객체다(웹이 만든 값이 아니다).
-  1. 화면을 떠났다 돌아오거나 로그인 중 새로고침해도 같은 얼굴을 보인다(후보를 다시 받아도 임시 저장한 얼굴을 먼저 보인다).
-  2. "다른 얼굴"을 누르면 그 후보로 덮어쓴다.
-  3. 프로필 저장(`POST /me/profile` `201`·`200`)이 성공하면 지운다. `icon_taken`이면 다음 후보로 덮어쓴다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5).
+- `POST /me/profile`의 오류: `nickname_taken`은 닉네임 칸 오류(얼굴은 그대로). `icon_taken`은 그 얼굴을 다른 사람이 먼저 가져간 것이다(닉네임도 저장되지 않았다). 결정(PM 12-06, #118): `POST /me/icon-candidates`를 새로 불러 그 첫째를 보이고(받아 둔 다음 후보를 쓰지 않는다), 이름은 그대로, 오류 글 없이 사람이 한 번 더 누른다. 자동으로 다시 보내지 않는다(`requirements/person-icon-nickname.md`, 12-06 N2. 문구는 content-writer). `profile_exists`는 다른 기기에서 이미 지은 것이다. `GET /me/profile`로 다시 읽고 짓기를 닫는다(추천). `invalid_icon`은 웹 잘못이라 임시 저장을 지우고 후보를 다시 받는다(#118: `FacePicker.replace({ forget: true })`).
+- 결정(대표 12-05 D-7, 12-06 12차): 기기에 임시 저장한다. 닉네임 짓기에서 받은 **서버 후보 묶음과 지금 커서**를 쓰던 글과 같은 저장 어댑터(`platform.storage`)에 `iconDraft` 키로 둔다. 값 `IconDraft = { v: 1, candidates: Icon[], index, ownerUserId }`(`lib/platform/types.ts`). 서버 값 그대로이고 번호·토큰은 없다.
+  1. 화면을 떠났다 돌아오거나 새로고침해도 같은 얼굴(같은 묶음, 같은 커서)을 보인다. 서버 후보는 처음 들어올 때만 받는다.
+  2. "다른 얼굴"을 누르면 커서(새 묶음이면 묶음과 커서)를 덮어쓴다.
+  3. 프로필 저장(`POST /me/profile` `201`·`200`, 또는 `409 profile_exists` 뒤 이어 남김)이 성공하면 지운다. `icon_taken`이면 새 묶음으로 덮어쓴다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5). `ownerUserId`가 지금 계정과 다르거나 모양이 틀리면 쓰지 않고 지운다.
+  - 유지한 얼굴을 그사이 다른 사람이 가져갔으면 저장 때 `icon_taken` 흐름을 탄다.
   - 이유: 얼굴이 바뀌면 "내 얼굴을 받았다"는 느낌이 깨진다. 값은 개인정보가 아니다. 임시 저장한 후보는 서버가 잡아 두지 않으므로 저장 때 `icon_taken`이 날 수 있다(위 오류 처리).
-- 사실(12-06): 지금 코드의 `IconDraft` 타입(`lib/platform/types.ts`)은 옛 문자열 모양이고, 흐름 01 닉네임 짓기(#89)는 아직 `PUT /me/nickname`을 쓴다. 새 계약으로 옮기는 작업에서 `Icon` 객체로 바꾼다(예정).
+- 적용(#118): `features/auth/faces.ts`(`FacePicker`), `face-policy.ts`(처음 실패·기기 유지 두 정책), `login.ts`(`fetchIconCandidates`, `saveProfile`), `state.svelte.ts`(`GET /me/profile`, `auth.icon`), `LoginSheet.svelte`. 그림은 `lib/scene/PersonIcon.svelte`(SVG, `role="img"`, 이름 "내 사람 아이콘: …"). 단위 테스트 `faces.test.ts`(기기 유지·처음 실패), `sprites/person/person.test.ts`. 인수 테스트: `tests/acceptance/flow-01/profile.e2e.ts`(후보·저장·오류), `profile-keep.e2e.ts`(기기 유지·처음 실패).
 
 ### 3-5. 테스트
 
@@ -199,7 +201,7 @@ type Icon = {
 | `sprites/grid.ts` | 칸 격자. 칸마다 불투명 단색 하나 |
 | `sprites/yard.ts` | 캔버스 130×96칸 그림(시안 `Y3.paint`를 옮김). 트리 칸 판별 `inTree` |
 | `sprites/ground.ts` | 위 하늘 띠(`addBands`), 아래 앞쪽 눈 바닥(`addFore`) |
-| `sprites/placeholder-person.ts` | 사람 아이콘 전 임시 그림(4-5). 사람 아이콘 이슈에서 지운다 |
+| `sprites/placeholder-person.ts` | 사람 아이콘 전 임시 그림(4-5). 마당 사람에 `sprites/person/`을 잇는 이슈에서 지운다(#118은 모듈과 닉네임 짓기만) |
 | `draw/index.ts` | `drawScene`: 칸 격자를 기기 픽셀로 칠한다 |
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |

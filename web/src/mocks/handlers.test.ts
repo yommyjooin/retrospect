@@ -31,13 +31,29 @@ describe('모의 API', () => {
 		await expect(api.request('GET', '/invites/{code}', { params: { code: '0FF1-1NE0' } })).rejects.toThrow();
 	});
 
-	it('흐름 01: 새 번호 → 인증번호 → 닉네임 → 걸기 → 시즌 요약에 내가 있다', async () => {
+	it('흐름 01: 새 번호 → 인증번호 → 얼굴 후보 → 처음 짓기(POST /me/profile) → 남기기 → 시즌 요약에 내가 있다', async () => {
 		expect((await api.request('POST', '/auth/otp/request', { body: { phone: '01012345678' } })).status).toBe(202);
 		expect((await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '000000' } })).status).toBe(400);
 		const login = await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '123456' } });
 		expect(login.data).toMatchObject({ is_new_user: true });
-		expect((await api.request('PUT', '/me/nickname', { body: { nickname: '몽글' } })).status).toBe(409);
-		expect((await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } })).status).toBe(200);
+		// 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required(처음 짓기는 POST /me/profile)
+		const put = await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } });
+		expect(put.status).toBe(409);
+		expect(put.data).toEqual({ error: 'profile_required' });
+		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: null, icon: null });
+		const cands = (await api.request('POST', '/me/icon-candidates')).data as { candidates: Record<string, number>[] };
+		expect(cands.candidates).toHaveLength(8);
+		const icon = cands.candidates[0];
+		expect(Object.keys(icon ?? {})).toHaveLength(9);
+		expect((await api.request('POST', '/me/profile', { body: { nickname: '몽글', icon } })).status).toBe(409);
+		const bad = await api.request('POST', '/me/profile', { body: { nickname: '지니', icon: { ...icon, skin: 9 } } });
+		expect(bad.data).toEqual({ error: 'invalid_icon' });
+		const saved = await api.request('POST', '/me/profile', { body: { nickname: '지니', icon } });
+		expect(saved.status).toBe(201);
+		expect(saved.data).toEqual({ nickname: '지니', icon });
+		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: '지니', icon });
+		const other = await api.request('POST', '/me/profile', { body: { nickname: '다른', icon } });
+		expect(other.data).toEqual({ error: 'profile_exists' });
 		const season = (await api.request('GET', '/invites/{code}', { params: { code: '7K3M-Q9TD' } })).data as {
 			season: { questions: { id: string }[] };
 		};
@@ -58,6 +74,13 @@ describe('모의 API', () => {
 		expect(answers.answers.every((a) => a.is_mine)).toBe(true);
 		expect(JSON.stringify(summary.data)).not.toContain('answer_count');
 		expect(summary.data).toMatchObject({ season: { people_count: 4 } });
+	});
+
+	it('번호 끝 4204로 로그인하면 아이콘 후보 요청이 429다', async () => {
+		await api.request('POST', '/auth/otp/verify', { body: { phone: '01012344204', code: '123456' } });
+		const res = await api.request('POST', '/me/icon-candidates');
+		expect(res.status).toBe(429);
+		expect(res.headers.get('Retry-After')).toBe('37');
 	});
 
 	it('받기 429는 Retry-After를 준다(번호 끝 4201 → 42초)', async () => {

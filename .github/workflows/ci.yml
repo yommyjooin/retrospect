@@ -259,7 +259,7 @@ jobs:
           npx playwright test --list --project=chromium-360 --project=chromium-390 > "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/scene/scene.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/ui/sheet.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
-          for f in entry write login-hang login-errors privacy principles; do
+          for f in entry write login-hang login-errors profile profile-keep privacy principles; do
             grep -q "acceptance/flow-01/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
       - name: playwright
