@@ -814,6 +814,30 @@
         ],
         "title": "SummaryViewer",
         "type": "object"
+      },
+      "WebLoginResult": {
+        "additionalProperties": false,
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "is_new_user": {
+            "title": "Is New User",
+            "type": "boolean"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUser"
+          }
+        },
+        "required": [
+          "expires_at",
+          "user",
+          "is_new_user"
+        ],
+        "title": "WebLoginResult",
+        "type": "object"
       }
     }
   },
@@ -859,6 +883,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "404": {
             "content": {
@@ -967,6 +1001,16 @@
               }
             }
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1026,6 +1070,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "503": {
             "content": {
@@ -1133,6 +1187,16 @@
             },
             "description": "`invalid_phone`"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
           "429": {
             "content": {
               "application/json": {
@@ -1201,7 +1265,15 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResult"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LoginResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/WebLoginResult"
+                    }
+                  ],
+                  "title": "Response Otp Verify Auth Otp Verify Post"
                 }
               }
             },
@@ -1216,6 +1288,16 @@
               }
             },
             "description": "`invalid_phone`, `invalid_code`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "429": {
             "content": {
@@ -1544,7 +1626,7 @@
                 }
               }
             },
-            "description": "`not_participant`"
+            "description": "`forbidden`, `not_participant`"
           },
           "404": {
             "content": {
@@ -1705,6 +1787,16 @@
               }
             }
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
           "429": {
             "content": {
               "application/json": {
@@ -1770,6 +1862,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "429": {
             "content": {
@@ -1883,6 +1985,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "429": {
             "content": {
@@ -2024,6 +2136,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "409": {
             "content": {
@@ -2174,6 +2296,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "409": {
             "content": {
@@ -2388,6 +2520,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
           },
           "429": {
             "content": {
