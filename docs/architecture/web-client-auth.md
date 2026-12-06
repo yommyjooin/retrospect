@@ -151,25 +151,10 @@
 - 가정: GCP 무료 사용량 안이다. 볼 지표(화면별 보기 수, LCP·INP·CLS 분포)는 로그 기반 지표로 만든다. 첫 배포 때 확인한다. 유료가 되면 대표 승인이다.
 - 감수할 것: Cloudflare 무료 대시보드를 쓰지 않는다. 지표 화면을 GCP에서 따로 만든다.
 
-### 6-1. 서버 이벤트 목록 (초안, 계약은 backend-dev)
+### 6-1. 서버 행동 이벤트 (확정 12-06 → 계약 `contracts/events-and-logs.md`)
 
-- 이벤트는 서버가 이미 받는 요청에서 남긴다. 웹은 이벤트용 요청을 따로 보내지 않는다.
-- 남기지 않는 값: 번호, 인증번호, 토큰, 답 본문, 닉네임, 초대 코드, IP 원문, User-Agent 원문.
-
-| 이벤트(이름 초안) | 서버가 남기는 때 | 함께 남기는 값 |
-|---|---|---|
-| `invite_opened` | 초대 코드로 시즌을 연 요청 성공(로그인 전 열기는 #76 뒤) | 시즌 id, 로그인 여부 |
-| `otp_requested` | `POST /auth/otp/request` 202 | 없음 |
-| `login_succeeded` | `POST /auth/otp/verify` 200 | 새 계정 여부, 플랫폼(웹·앱) |
-| `nickname_set` | 닉네임 저장 200 | 처음 저장인지 |
-| `answer_hung` | 답 걸기 201 | 시즌 id, 질문 id |
-| `answer_edited` | 고쳐 걸기 성공 | 시즌 id |
-| `season_created` | 시즌 만들기 201 | 시즌 id |
-| `reveal_seen` | 연출 봄 기록 성공(D-5) | 시즌 id |
-| `account_deleted` | 계정 삭제 204 | 없음 |
-
-- 사람을 무엇으로 묶을지(계정 id 대신)는 서버 몫이다(8절 11).
-- 가정: 로그인 전 `invite_opened`는 사람과 묶을 수 없다. 그래서 "열기 → 걸기"는 시즌 단위 합계로 본다.
+- 이벤트는 서버가 이미 받는 요청의 성공 응답에서 남긴다. 웹은 이벤트용 요청을 따로 보내지 않는다.
+- 목록·필드·금지 필드·만들지 않는 지표는 계약 `contracts/events-and-logs.md`가 기준이다. 결정 배경은 `docs/product/requirements/measurement-and-errors.md`(대표 결정 12-06: 사람 묶는 값 없음, 시즌 단위 이벤트에 시즌 id, `answer_hung` → `answer_written`, `answer_deleted` 더함).
 - "연출 다시 보기"는 서버에 요청이 없어 세지 않는다.
 
 ## 7. 오류 수집 (결정 12-05 D-9: 수집함, 도구 E1 = 우리 API → GCP Cloud Logging·Error Reporting)
@@ -183,7 +168,8 @@
 ### 7-1. 웹이 하는 것 (추천, 도구와 상관없음)
 
 1. 잡는 것: `window.onerror`, `unhandledrejection`, SvelteKit `handleError`(`hooks.client.ts`), `lib/api`가 받은 5xx·네트워크 실패(경로 모양과 상태만).
-2. 보내는 값: 종류, 메시지, 스택, 경로 틀(`/i/[code]/…`, 2-6 5), 빌드 id, 플랫폼(웹·iOS·Android), 시각.
+2. 보내는 값: 종류, 메시지, 스택, 경로 틀(`/i/[code]/…`, 2-6 5), 빌드 id, 플랫폼(웹·iOS·Android), 시각. 받는 곳은 `POST /client-reports`(계약 `contracts/client-reports.md`, 형식·상한·`text/plain` 권장은 계약이 기준). 서버도 한 번 더 거른다.
+   - 결정(12-06): 웹 오류는 로그(30일)로만 남긴다. Error Reporting과 경보는 서버 오류만.
 3. 거르기(`lib/api/report.ts`): 숫자 4개 이상 이어짐 → `<n>`, 초대 코드 모양 → `<code>`, `Bearer` 뒤 값과 20자 넘는 토큰 모양 글자 → `<t>`. 메시지 500자, 스택 4KB에서 자른다.
 4. 우리 코드는 오류 메시지에 사용자가 쓴 글을 넣지 않는다. 이유: 답 본문은 모양으로 걸러낼 수 없다.
 5. 같은 오류는 페이지마다 한 번, 페이지마다 10개까지 보낸다.
