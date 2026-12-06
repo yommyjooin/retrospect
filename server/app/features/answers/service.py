@@ -9,18 +9,17 @@
 - 함께한 사람(참여자 + 닉네임 있는 시즌 주인)의 정의는 `_together` 한 곳에 있다.
 - 목록은 keyset 페이지다(`created_at`, `id` 오름차순, `after` 위치 다음). OFFSET을 쓰지 않으므로
   이어 받는 사이에 답이 생기거나 지워져도 받은 답이 다시 오거나 남은 답을 건너뛰지 않는다.
-- 답 작성은 시즌마다 `pg_advisory_xact_lock`으로 줄 세운다(검사보다 먼저 잡는다). 그래서 같은
-  계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
+- 답 작성은 시즌마다 advisory lock(`app.core.locks`)으로 줄 세운다(검사보다 먼저 잡는다). 그래서
+  같은 계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
   경쟁 없이 판단된다(201/409만). 계정 삭제와도 이 잠금으로 줄 선다.
   `(question_id, user_id)` 부분 UNIQUE는 `ON CONFLICT DO NOTHING`으로 받아 경쟁이 남아도 409다.
-- 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(`app.services.nicknames`)는 그 행을
+- 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(accounts 기능)는 그 행을
   바꾸므로 둘이 겹치면 한쪽이 기다리고, 새 답의 `author_nickname`은 항상 계정의 지금 닉네임이다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`). 답 본문과 닉네임은 로그에 남기지 않는다.
 """
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
@@ -49,18 +48,46 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import require_aware
+from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
+from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, Season, User
-from app.services.answers import AnswerView
-from app.services.auth import require_aware
-from app.services.profiles import Icon
-from app.services.seasons import AFTER_REVEAL, SeasonView, has_forbidden_chars, view_of
+from app.features.seasons import AFTER_REVEAL, SeasonView, view_of
 
-BODY_MAX: Final = 2000
-SEASON_ANSWER_LIMIT: Final = 1000
+_BODY_MAX: Final = 2000
+_SEASON_ANSWER_LIMIT: Final = 1000
 
-# pg_advisory_xact_lock(int4, int4)의 첫 키. 인증("RETR"), 시즌 생성("RETS"), 닉네임("RETN")과
-# 겹치지 않게 고정("RETA"). 둘째 키는 시즌 id에서 뽑는다.
-ANSWER_LOCK_NAMESPACE: Final = 0x52455441
+
+@dataclass(frozen=True)
+class Icon:
+    """사람 아이콘 9개 값. 필드 이름은 계약 `Icon`의 키와 같다.
+
+    값 규칙(부위 표, `parse_icon`)과 처음 짓기·후보는 accounts 기능이다. 이 기능은 답·참여자에
+    아이콘을 싣기만 하므로 모양만 여기 둔다(기능 방향 accounts → answers).
+    """
+
+    skin: int
+    hair_style: int
+    hair_color: int
+    headwear: int
+    headwear_color: int
+    accessory: int
+    accessory_color: int
+    outfit_color: int
+    scarf_color: int
+
+
+@dataclass(frozen=True)
+class AnswerView:
+    """답 하나의 보기 모양(server-foundation `app.services.answers`). `body`는 볼 수 없으면 None."""
+
+    id: uuid.UUID
+    question_id: uuid.UUID
+    author_nickname: str
+    author_icon: Icon  # 쓴 계정의 지금 아이콘(#76 2a)
+    created_at: datetime
+    body: str | None
+    is_mine: bool
 
 
 @dataclass(frozen=True)
@@ -123,23 +150,10 @@ class MyAnswer:
 
 def parse_body(raw: object) -> str | None:
     """문자열, 금지 글자 없음, 앞뒤 공백 제거 값이 1~2000자면 그 값. 아니면 None."""
-    if not isinstance(raw, str) or has_forbidden_chars(raw):
-        return None
-    value = raw.strip()
-    return value if 1 <= len(value) <= BODY_MAX else None
+    return clean_text(raw, _BODY_MAX)
 
 
-def parse_uuid(raw: object) -> uuid.UUID | None:
-    """`uuid.UUID(raw)`가 받는 문자열이면 그 UUID."""
-    if not isinstance(raw, str):
-        return None
-    try:
-        return uuid.UUID(raw)
-    except ValueError:
-        return None
-
-
-def phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refused | None:
+def _phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refused | None:
     """답 받는 기간. 공개 전 질문은 `now < reveal_at`, 공개 뒤 질문은 `now >= reveal_at`."""
     revealed = now >= reveal_at
     if answer_phase == AFTER_REVEAL:
@@ -147,7 +161,7 @@ def phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refu
     return Refused("question_closed") if revealed else None
 
 
-def is_locked(mine: MyAnswer, now: datetime) -> bool:
+def _is_locked(mine: MyAnswer, now: datetime) -> bool:
     """공개 뒤 질문의 답이거나 시즌이 공개면 고칠 수도 지울 수도 없다."""
     return mine.answer_phase == AFTER_REVEAL or now >= mine.reveal_at
 
@@ -157,7 +171,7 @@ def season_lock_key(season_id: uuid.UUID) -> int:
 
     id 앞 4바이트를 쓰지 않는다. UUIDv7은 앞부분이 시각이라 같은 시간대의 시즌이 한 키로 묶인다.
     """
-    return int.from_bytes(hashlib.sha256(season_id.bytes).digest()[:4], "big", signed=True)
+    return hashed_lock_key(season_id.bytes)
 
 
 # ---------------------------------------------------------------- DB
@@ -425,14 +439,8 @@ async def list_answer_page(
 
 
 async def lock_season_key(session: AsyncSession, key: int) -> None:
-    """`season_lock_key`로 뽑은 키의 답 잠금(트랜잭션 끝까지)."""
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                literal(ANSWER_LOCK_NAMESPACE, Integer), literal(key, Integer)
-            )
-        )
-    )
+    """`season_lock_key`로 뽑은 키의 답 잠금(트랜잭션 끝까지, 네임스페이스 "RETA")."""
+    await advisory_xact_lock(session, RETA, key)
 
 
 async def _lock_season(session: AsyncSession, season_id: uuid.UUID) -> None:
@@ -448,7 +456,7 @@ async def create_answer(
 ) -> AnswerView | Refused:
     """계약의 검사 4~10단계를 순서대로 하고 답을 건다. `body`는 JSON 객체다(3단계는 호출자).
 
-    검사 전에 시즌을 잠근다. 계정 삭제(`app.services.account_delete`)는 지울 시즌을 판단하기 전에
+    검사 전에 시즌을 잠근다. 계정 삭제(accounts 기능)는 지울 시즌을 판단하기 전에
     같은 잠금을 잡으므로, 잠근 뒤에도 시즌이 있으면 이 트랜잭션이 끝날 때까지 지워지지 않고, 이미
     지워졌으면 `not_found`다(질문을 못 찾아 `invalid_question`이 되거나 FK 위반 503이 되지 않는다).
     """
@@ -506,7 +514,7 @@ async def create_answer(
         return Refused("invalid_answer_body")
 
     # 7. 답 받는 기간.
-    closed = phase_refusal(phase, season.reveal_at, now)
+    closed = _phase_refusal(phase, season.reveal_at, now)
     if closed is not None:
         return closed
 
@@ -517,7 +525,7 @@ async def create_answer(
     # 9, 10.
     if checked.answered:
         return Refused("already_answered")
-    if int(checked.n) >= SEASON_ANSWER_LIMIT:
+    if int(checked.n) >= _SEASON_ANSWER_LIMIT:
         return Refused("season_full")
 
     answer_id = uuid.uuid4()
@@ -587,7 +595,7 @@ async def edit_answer(
 ) -> AnswerView | Refused:
     """본문만 바꾼다. `text`는 `parse_body`를 통과한 값이다. 옛 본문은 어디에도 옮기지 않는다."""
     require_aware(now)
-    if is_locked(mine, now):
+    if _is_locked(mine, now):
         return Refused("answer_locked")
     await session.execute(
         Answer.__table__.update().where(Answer.__table__.c.id == mine.id).values(body=text)
@@ -605,7 +613,7 @@ async def edit_answer(
 
 async def delete_answer(session: AsyncSession, mine: MyAnswer, now: datetime) -> Refused | None:
     require_aware(now)
-    if is_locked(mine, now):
+    if _is_locked(mine, now):
         return Refused("answer_locked")
     await session.execute(Answer.__table__.delete().where(Answer.__table__.c.id == mine.id))
     return None
