@@ -46,10 +46,11 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 | 문서 등 그 밖 | 건너뜀 | 건너뜀 | 건너뜀 | 건너뜀 |
 | `server/**` | 돈다 | 돈다 | 돈다(API 타입 비교) | 건너뜀 |
 | `web/**` | 건너뜀 | 건너뜀 | 돈다 | 돈다 |
+| `design/current/a4-base.css` | 건너뜀 | 건너뜀 | 돈다(토큰 비교) | 건너뜀 |
 | `.github/workflows/**` | 돈다 | 돈다 | 돈다 | 돈다 |
 
 - job `name:`은 브랜치 보호의 필수 검사 이름이다. 바꾸지 않는다. 워크플로 수준 `paths`는 쓰지 않는다(검사가 아예 보고되지 않아 PR이 막힌다).
-- 새 job이 다른 폴더에 의존하면(예: web이 server OpenAPI를 씀) `ci.yml`의 필터에 그 경로를 더한다.
+- 새 job이나 테스트가 다른 폴더를 읽으면(예: web이 server OpenAPI를 씀, `tests/rules/tokens-match.test.ts`가 `design/current/a4-base.css`를 읽음) `ci.yml`의 필터에 그 경로를 더한다.
 
 ## 릴리즈
 
