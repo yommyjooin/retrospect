@@ -24,6 +24,7 @@
 - **보는 계정**: 요청의 세션 계정.
 - **참여자**: 시즌 S의 답(`Answer.user_id`가 그 계정)이 하나 이상 있는 계정. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다.
 - **볼 수 있는 계정**: 시즌 S의 참여자이거나 시즌 주인(`Season.owner_user_id`)인 계정. 주인 없는 시즌(`contracts/accounts-delete.md`)에서는 참여자뿐이다.
+- **함께한 사람**: 시즌 S의 참여자, 그리고 `nickname`이 `NULL`이 아닌 시즌 주인. 주인 없는 시즌에서는 참여자뿐이다. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다. 답을 모두 지운 계정은 (시즌 주인이 아니면) 함께한 사람이 아니다(12-05 대표 결정, flows.md Q0-6).
 
 ## 데이터 (server-foundation에 추가)
 
@@ -119,19 +120,20 @@
 }
 ```
 
-- `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두).
+- `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두). 그런 계정은 `season.people_count`(함께한 사람 수)만 받는다(눈길 위 실루엣, 12-05 대표 결정 Q0-7).
 - `SeasonSummary` — 키는 정확히 이것뿐이다:
 
 ```
 {
-  "questions": [{"question_id": str (UUID), "answer_count": int, "has_mine": bool}, ...],
+  "questions": [{"question_id": str (UUID), "has_mine": bool}, ...],
   "participants": [{"nickname": str, "is_me": bool}, ...]
 }
 ```
 
-  - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `answer_count`는 그 질문의 답 수(0 포함). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`.
-  - `participants`: 그 시즌의 참여자 모두(보는 계정 포함). 순서는 참여자마다 가장 이른 답의 (`created_at`, `id` 문자열) 오름차순. `nickname`은 그 계정의 지금 `nickname`. `is_me`는 보는 계정이면 `true`. 시즌 주인이라도 답이 없으면 없다.
-  - 시즌당 답이 최대 1000개라 `participants`도 최대 1000개다. 페이지를 나누지 않는다.
+  - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`. 질문별 답 수는 공개 전후 모두 주지 않는다(12-04 대표 결정 Q2-5).
+  - `participants`: 그 시즌의 함께한 사람 모두(보는 계정 포함). 답이 없는 시즌 주인도 `nickname`이 있으면 든다. 순서는 `nickname_key`의 코드 포인트 오름차순(파이썬 문자열 비교. 한글 음절끼리는 가나다순과 같다). `nickname_key`는 계정마다 다르므로 순서는 하나로 정해진다. `nickname`은 그 계정의 지금 `nickname`. `is_me`는 보는 계정이면 `true`.
+  - 시즌당 답이 최대 1000개라 `participants`는 최대 1001개다(참여자 1000 + 시즌 주인). 페이지를 나누지 않는다.
+  - `len(participants)`는 `season.people_count`와 같다.
 - 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
 - 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
@@ -146,12 +148,13 @@
 - 성공: `200 {"answers": [AnswerItem, ...], "next_cursor": str | null}`
   - 볼 수 있는 계정이 아니면 항상 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두, `question_id`·`cursor`와 상관없이 위 검사를 통과한 요청).
   - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
-  - 공개 전: 보는 계정의 답만 `body`가 있고, 나머지는 `body: null`.
+  - 공개 전: 보는 계정의 답만 준다. 다른 계정의 답 행(`id`, `question_id`, `author_nickname`, `created_at`)은 주지 않는다. 보는 계정이 시즌 주인이어도 같다(12-04 대표 결정 Q2-5). `next_cursor`도 보는 계정의 답만으로 정한다(남은 것이 남의 답뿐이면 `null`).
   - 공개: 모든 답의 `body`가 있다.
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
 - 새지 않는 것(판정 기준): 아래 두 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
   1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
   2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
+- 공개 전 요청의 응답에는 다른 계정의 답 `id`, 닉네임, `created_at`이 나오지 않는다(`next_cursor` 포함).
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
 - 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
 
@@ -215,6 +218,7 @@
   - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
 - `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.read_summary`(#69, 예전 `read_tree`)와 그 결과 타입 `app.services.answering.SummaryResult`(API가 응답을 만들 때 타입 검사를 받도록 공개, 필드는 구현이 정한다). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
+- `app.services.answering.people_count(session, season) -> int`(#76): 함께한 사람 수. 로그인 없는 `GET /invites/{code}`와 시즌 요약이 같은 정의를 쓰도록 한 곳에 둔다. 동작은 HTTP 규칙(`people_count`)으로만 정하고 따로 테스트하지 않는다.
 
 ## seasons 계약에 더하는 것 (질문 종류)
 
@@ -233,6 +237,8 @@
 - 수정·삭제: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
 - 공개 뒤 질문 마감 없음: `reveal_at + 365일`에도 `201`.
 - 시즌 답: 1000번째 → `201`, 1001번째 → `409 season_full`. 하나를 지우면 다시 `201`.
+- 공개 후 읽기(12-05 대표 결정 Q7-12): 공개 뒤 답 본문은 볼 수 있는 계정만 읽는다. 볼 수 있는 계정인지는 요청마다 그때 DB 상태로 판단한다(답이 생기면 그다음 요청부터 읽고, 모두 지우면 그다음 요청부터 못 읽는다). 볼 수 있는 계정이 아닌 사람이 공개 뒤에 처음 답을 거는 길은 이 계약에 아직 없다(#76 "공개 후 쓰기" C-32에서 연다).
+- 함께한 사람: 답 없는 시즌 주인(닉네임 있음)은 `participants`에 들고 `people_count`에 센다. 닉네임이 없는 시즌 주인은 들지 않는다. 답을 모두 지운 참여자는 빠진다.
 - 참여자: 공개 전 질문에 답이 있는 계정은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `summary`가 `null`, 답 목록이 빈 배열).
 - 응답 본문 어디에도 계정 id, 번호 원문, 가린 번호가 나오지 않는다.
 

@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import Countdown from '#lib/ui/time/Countdown.svelte';
 import { startDeadline } from '#lib/ui/time/deadline.js';
-import { cleanupStages, paperStage, smallText } from './helpers';
+import { cleanupStages, fontLoaded, paperStage, smallText } from './helpers';
 
 const perfNow = () => 5_000 + Date.now();
 
@@ -83,6 +83,8 @@ describe('Countdown 모양과 접근성', () => {
 	it('the width does not change when seconds change (1:11 then 1:00)', async () => {
 		const { target } = await mount(71);
 		const num = target.querySelector<HTMLElement>('.num')!;
+		// 잴 때와 다시 잴 때 같은 글꼴(.num = 본문체 700)이어야 한다. 웹 글꼴이 늦게 오면 그 사이 글꼴이 바뀐다(#110).
+		expect(await fontLoaded(num, '0123456789:')).toBe(true);
 		const w1 = num.getBoundingClientRect().width;
 		await advance(11_000);
 		expect(num.textContent).toContain('1:00');

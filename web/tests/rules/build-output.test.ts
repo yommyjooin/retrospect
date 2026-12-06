@@ -11,7 +11,7 @@ let headers = '';
 let html = '';
 
 beforeAll(() => {
-	// 운영 빌드: 데모 플래그를 셸에서 물려받지 않게 지운다(frontend.md 5절 "데모 경로").
+	// 운영 빌드: 데모 플래그를 지운 환경으로 돈다(바깥 셸에 VITE_DEMO_ROUTES가 있어도). 데모 경로 /demo/*, /dev/*가 빠진 build/를 본다(frontend.md 5절).
 	const env = { ...process.env };
 	delete env.VITE_DEMO_ROUTES;
 	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe', env });

@@ -19,7 +19,8 @@ export default defineConfig({
 	testMatch: ['e2e/**/*.e2e.ts', 'acceptance/**/*.e2e.ts'],
 	forbidOnly: !!process.env.CI,
 	reporter: process.env.CI ? 'github' : 'list',
-	// 데모 경로(/demo/*, /dev/*)를 켠 빌드(VITE_DEMO_ROUTES=1, build-demo/)로 띄운다. 운영 빌드 build/는 건드리지 않는다(frontend.md 5절).
+	// 데모 경로(/demo/* 부품, /dev/* 장면)가 있는 빌드(VITE_DEMO_ROUTES=1, build-demo/)로 띄운다(frontend.md 5절).
+	// 운영 빌드 build/는 건드리지 않는다. 운영 빌드에는 데모가 없다.
 	webServer: {
 		command: `npm run build && npm run preview -- --port ${port} --strictPort`,
 		env: { VITE_DEMO_ROUTES: '1' },

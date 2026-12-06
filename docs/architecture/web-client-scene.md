@@ -257,7 +257,8 @@ type IconSpec = {
 
 ### 4-6. 데모 경로
 
-- 결정(#88, PM): 데모 경로(`/dev/*`)는 빌드 때 환경 변수 `VITE_DEMO_ROUTES=1`일 때만 켠다. 빌드에는 셸 환경 변수로만 준다. 빌드가 읽는 `.env`, `.env.production`에 두지 않는다. 이유: `scripts/finalize-headers.mjs`는 셸 값만 읽는다. 개발 서버는 `.env.development`가 켠다(#87 `/demo/*`와 같은 플래그, `docs/engineering/frontend.md` 5절).
+- 결정(#88, PM): 데모 경로(`/dev/*`, 부품 데모 `/demo/*`도 같은 플래그)는 빌드 때 환경 변수 `VITE_DEMO_ROUTES=1`일 때만 켠다. 빌드에는 셸 환경 변수로만 준다. `.env`, `.env.production`에 두지 않는다. 이유: `scripts/finalize-headers.mjs`는 셸 값만 읽는다.
+- 개발 서버(`npm run dev`)는 `.env.development`로 켠다(#87, 2026-12-06 PM). `vite build`(production 모드)와 vitest(test 모드)는 이 파일을 읽지 않으므로 운영 빌드에 들어가지 않는다.
 - 플래그가 없는 운영 빌드에서 `/dev/*`는 SvelteKit 404 화면이다(`routes/dev/+layout.ts`).
 - 데모 화면 조각(`routes/dev/scene/SceneDemo.svelte`)은 플래그가 켜진 빌드에서만 `import()`한다. 운영 빌드에는 그 조각이 없다. 검사: `tests/rules/build-output.test.ts` "데모 경로"가 `build/`의 JS·HTML에 데모 표식 문자열이 없음을 본다.
 - 데모 빌드는 `build-demo/`에 나온다. 운영 배포 폴더 `build/`에 섞이지 않는다.

@@ -15,9 +15,9 @@
   - 설정: `web/playwright.config.ts`(프로젝트 `chromium-360`, `chromium-390`, `webkit-390`). 실행: `npm run test:e2e`. 브라우저를 받을 수 없는 곳은 `PW_CHROMIUM_PATH`로 설치된 Chrome을 쓴다.
   - 검사 틀: `web/tests/e2e/principles.ts`(`findSmallTouchTargets` 48px, `findSmallText` 13px·입력칸 16px, `findSecretsInStorage`). 화면 테스트가 이 함수를 부른다.
   - 지금 도는 것: 타입(1-1 `answers.test.ts`), 기기 저장 키 제한(`platform.test.ts`), 요청 규칙(`client.test.ts`), 토큰 맞춤(`tokens-match.test.ts`), 13px 정적 검사(`min-font-size.test.ts`), lint 경계(`lint-boundaries.test.ts`), 빌드 결과 `_headers`(`build-output.test.ts`).
-  - CI가 도는 것: `eslint`, `svelte-check`, `vitest`, 장면 인수 테스트(`npm run test`에 듦, #88), 부품 인수 테스트(`npm run test:acceptance`, #87), 빌드, Playwright(`chromium-*`). WebKit은 화면이 생기면 더한다.
+  - CI가 도는 것: `eslint`, `svelte-check`, `vitest`, 인수 테스트(`npm run test:acceptance`, #87), 빌드, Playwright(`chromium-*`). WebKit은 화면이 생기면 더한다.
 - 적용(#87, 화면 부품):
-  - 인수 테스트 `web/tests/acceptance/ui/`(test-designer)는 Vitest browser mode(실제 Chromium)라 `npm run test`(Node)에 들지 않는다. 장면 인수 테스트 `web/tests/acceptance/scene/`는 Node에서 돌아 `npm run test`가 돈다(`test.include`는 `tests/acceptance/scene/**`만). CI `web` 작업이 `npx playwright install --with-deps chromium` 뒤 `npm run test:acceptance`를 따로 돈다. `sheet.e2e.ts`는 `web-e2e` 작업의 Playwright가 줍는다.
+  - 인수 테스트 `web/tests/acceptance/ui/`(test-designer)는 Vitest browser mode(실제 Chromium)라 `npm run test`(Node)에 들지 않는다. CI `web` 작업이 `npx playwright install --with-deps chromium` 뒤 `npm run test:acceptance`를 따로 돈다. `sheet.e2e.ts`는 `web-e2e` 작업의 Playwright가 줍는다.
   - CI가 이 두 단계를 빼면 `web/tests/rules/ci-steps.test.ts`가 실패한다(조용히 건너뛰지 않게).
   - 부품 48px·13px·대비(axe `color-contrast`)는 인수 테스트가 실제 렌더로 잰다. 시트 안 누르는 것은 `Sheet`가 최소 48×48px을 준다(내용 부품이 따로 정하지 않아도).
   - 기기 저장 키: `platform.test.ts`가 금지 키(`token`, `session`, `phone`, `user`)가 `StorageKey`에 없음을 `expectTypeOf`로 직접 단언한다(#85 검수 권고).

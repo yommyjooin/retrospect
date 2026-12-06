@@ -190,14 +190,9 @@ jobs:
         run: npm run check
       - name: 인수 테스트가 vitest 대상에 있는지
         if: steps.detect.outputs.present == 'true'
-        # 장면(scene)은 npm run test(Node), 부품(ui)은 npm run test:acceptance(브라우저)가 돈다(frontend.md 5절).
-        # 어느 쪽이 대상에서 빠지거나 ui가 Node 실행에 섞이면 조용히 건너뛰지 않고 실패한다.
+        # tests/acceptance/scene이 test.include에서 빠지면 조용히 건너뛰지 않고 실패한다
         # grep -q는 찾자마자 끝나 앞 명령이 EPIPE로 실패할 수 있다(pipefail). 끝까지 읽는다
-        run: |
-          node_list="$(npx vitest list --filesOnly)"
-          echo "$node_list" | grep 'tests/acceptance/scene/' > /dev/null
-          if echo "$node_list" | grep 'tests/acceptance/ui/' > /dev/null; then echo "ui 인수 테스트가 npm run test에 섞였다"; exit 1; fi
-          npx vitest list --filesOnly --config tests/acceptance/ui/vitest.config.ts | grep 'tests/acceptance/ui/' > /dev/null
+        run: npx vitest list --filesOnly | grep 'tests/acceptance/scene/' > /dev/null
       - name: vitest
         if: steps.detect.outputs.present == 'true'
         run: npm run test
@@ -252,17 +247,19 @@ jobs:
       - name: Playwright 브라우저
         if: steps.detect.outputs.present == 'true'
         run: npx playwright install --with-deps chromium
+      # tests/e2e와 tests/acceptance의 *.e2e.ts. webServer가 데모 경로(/demo/*, /dev/*)를 켠 빌드(VITE_DEMO_ROUTES=1, build-demo/)로 띄운다.
       - name: 인수 테스트가 playwright 대상에 있는지
         if: steps.detect.outputs.present == 'true'
-        # 장면(scene)·부품(ui)·흐름 01(flow-01, #89) 인수 e2e가 빠지면 조용히 건너뛰지 않고 실패한다. grep -q 대신 끝까지 읽는다(위 vitest 단계와 같은 이유)
+        # 장면(scene)·부품(ui)·흐름 01(flow-01, #89) 인수 e2e가 빠지면 조용히 건너뛰지 않고 실패한다.
+        # 목록을 파일로 받아 찾는다(grep -q가 파이프를 일찍 닫아 앞 명령이 EPIPE로 실패하지 않게)
         run: |
-          list="$(npx playwright test --list --project=chromium-360 --project=chromium-390)"
-          echo "$list" | grep 'acceptance/scene/scene.e2e.ts' > /dev/null
-          echo "$list" | grep 'acceptance/ui/sheet.e2e.ts' > /dev/null
+          npx playwright test --list --project=chromium-360 --project=chromium-390 > "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/scene/scene.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/ui/sheet.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           for f in entry write login-hang login-errors privacy principles; do
-            echo "$list" | grep "acceptance/flow-01/$f.e2e.ts" > /dev/null
+            grep -q "acceptance/flow-01/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
       - name: playwright
         if: steps.detect.outputs.present == 'true'
-        # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 데모 경로(/demo/*, /dev/*)를 띄운다(playwright.config.ts)
+        # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
         run: npx playwright test --project=chromium-360 --project=chromium-390

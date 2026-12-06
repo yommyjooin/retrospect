@@ -21,7 +21,7 @@ import pytest
 
 # isort: split
 from tests.acceptance.support import FakeClock, RecordingSender, e164, extract_code, wrong_code
-from tests.acceptance.support_answers import assert_error, assert_unauthorized
+from tests.acceptance.support_answers import Person, assert_error, assert_unauthorized
 from tests.acceptance.support_delete import (
     DELETE_SMS_WORDS,
     SEC,
@@ -171,20 +171,29 @@ def test_a_429_does_not_invalidate_the_previous_delete_code(
 
 
 # ---------------------------------------------------------------- 시간당·하루 횟수 (두 목적 함께)
+# auth 계약 f75e36d(#76): 번호당 시간당 10번, 하루 20번. 삭제용도 같은 숫자를 따르고 함께 센다.
 
 
-def test_the_hourly_limit_of_five_counts_login_and_delete_requests_together(
+def _mixed_codes(dapi: DeleteApi, me: Person, n: int) -> None:
+    """60초씩 지나며 삭제용·로그인용 인증번호를 번갈아 n번 받는다(모두 수락 확인)."""
+    for i in range(n):
+        if i % 2:
+            dapi.login_code(me.phone)
+        else:
+            dapi.delete_code(me)
+
+
+def test_the_hourly_limit_of_ten_counts_login_and_delete_requests_together(
     dapi: DeleteApi, clock: FakeClock, sender: RecordingSender
 ) -> None:
     me = dapi.person()  # 1: 로그인
-    dapi.delete_code(me)  # 2
-    dapi.login_code(me.phone)  # 3
-    dapi.delete_code(me)  # 4
-    dapi.delete_code(me)  # 5
+    first = clock.now
+    _mixed_codes(dapi, me, 9)  # 2-10
     clock.advance(60 * SEC)
+    assert clock.now == first + 600 * SEC
     before = len(sender.sent)
-    assert_429(dapi.delete_otp(me.token))
-    assert_429(dapi.request(me.phone))
+    assert_429(dapi.delete_otp(me.token), retry_after=3600 - 600)
+    assert_429(dapi.request(me.phone), retry_after=3600 - 600)
     assert len(sender.sent) == before
 
 
@@ -193,38 +202,41 @@ def test_the_hourly_window_frees_exactly_3600_seconds_after_the_first_request(
 ) -> None:
     me = dapi.person()
     first = clock.now
-    for _ in range(4):
+    for _ in range(9):
         dapi.delete_code(me)
     clock.set(first + HOUR - timedelta(microseconds=1))
-    assert_429(dapi.delete_otp(me.token))
+    assert_429(dapi.delete_otp(me.token), retry_after=1)
     clock.set(first + HOUR)
     assert dapi.delete_otp(me.token).status_code == 202
 
 
-def test_the_daily_limit_of_ten_counts_login_and_delete_requests_together(
-    dapi: DeleteApi, clock: FakeClock
+def test_the_daily_limit_of_twenty_counts_login_and_delete_requests_together(
+    dapi: DeleteApi, clock: FakeClock, sender: RecordingSender
 ) -> None:
     me = dapi.person()  # 1
-    for _ in range(4):  # 2-5
+    first = clock.now
+    for _ in range(9):  # 2-10
         dapi.delete_code(me)
+    clock.advance(HOUR)  # 시간당 창이 비도록
+    _mixed_codes(dapi, me, 10)  # 11-20
     clock.advance(HOUR)
-    for i in range(5):  # 6-10
-        if i % 2:
-            dapi.login_code(me.phone)
-        else:
-            dapi.delete_code(me)
-    clock.advance(HOUR)
-    assert_429(dapi.delete_otp(me.token))
-    assert_429(dapi.request(me.phone))
+    waited = clock.now - first
+    before = len(sender.sent)
+    retry = int((timedelta(days=1) - waited).total_seconds())
+    assert_429(dapi.delete_otp(me.token), retry_after=retry)
+    assert_429(dapi.request(me.phone), retry_after=retry)
+    assert len(sender.sent) == before
 
 
 def test_a_refused_delete_code_request_is_not_counted(dapi: DeleteApi, clock: FakeClock) -> None:
     me = dapi.person()  # 1
-    for _ in range(3):  # 2-4
+    for _ in range(8):  # 2-9
         dapi.delete_code(me)
         for _ in range(5):  # 간격 429는 세지 않는다
             assert_429(dapi.delete_otp(me.token))
-    dapi.delete_code(me)  # 5: 거절이 세졌다면 여기서 429
+    dapi.delete_code(me)  # 10: 거절이 세졌다면 여기서 429
+    clock.advance(60 * SEC)
+    assert_429(dapi.delete_otp(me.token))  # 11: 수락 10번이 찼다
 
 
 # ---------------------------------------------------------------- 잠금

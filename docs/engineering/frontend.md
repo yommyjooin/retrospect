@@ -31,7 +31,7 @@ web/src/
 - 서버 응답 모양이 바뀌면 타입을 다시 생성하고, 깨지는 화면을 같은 PR에서 고친다. CI에서 "생성 결과가 커밋된 것과 같은가"를 검사한다.
 - 생성(#84): `cd web && npm run api:types`. 이 명령은 `server/`에서 `app.main:app.openapi()`를 실행해 `web/src/lib/api/openapi.json`(스냅샷)을 쓰고, `openapi-typescript`로 `web/src/lib/api/schema.d.ts`를 만든다. 두 파일을 커밋한다. 서버 없이 스냅샷만으로 다시 만들 때는 `npm run api:types -- --no-server`.
 - CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.
-- 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
+- 사실(2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 스키마가 없다(모든 응답이 빈 `200`). 그래서 생성 타입은 경로 이름만 쓸모 있다. 응답 모양은 `lib/api`의 변환 함수(예: `answers.ts` `AnswerItemWire`)가 계약 문서를 옮겨 적는다. 서버가 응답 모델을 OpenAPI에 내면 생성 타입으로 바꾼다(서버 몫, PM이 이슈로 옮긴다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
 - 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기): 초대 코드 `7K3M-Q9TD`(공개 전 시즌), `0FF1-1NE0`(연결 끊김), `S10W-S10W`(2.5초 늦게), 그 밖은 404. 인증번호 `123456`이 맞고 `999999`는 확인 429(잠금). 번호 끝자리 `0000` 쓰던 번호(닉네임 "털실"), `1111` 쓰던 번호(닉네임 전), `4201`·`4202`·`4203` 받기 429(42·1800·86400초). 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음, 운영자는 막힘. 답 본문에 "실패"가 있으면 한 번 503. 세션은 메모리 값이라 새로고침하면 로그인 전이다. 목록은 `handlers.ts` 머리에도 있다.
@@ -64,18 +64,14 @@ web/src/
 | `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`) |
 | `npm run lint` | ESLint(경계 규칙 `web-client.md` 2-3) |
 | `npm run check` | `svelte-check`(타입). 경고도 실패다 |
-| `npm run test` | Vitest, Node 환경: `src/**/*.test.ts`, `tests/rules/`, 장면 인수 테스트 `tests/acceptance/scene/*.test.ts`. 부품 인수 테스트(`tests/acceptance/ui/`)는 넣지 않는다(브라우저가 있어야 한다). 빌드 결과 검사가 운영 빌드를 한 번 돈다(데모 플래그 없이) |
-| `npm run test:acceptance` | 부품 인수 테스트 `tests/acceptance/ui/*.test.ts`. Vitest browser mode, 실제 Chromium(`@vitest/browser-playwright`) 390×844, 설정 `tests/acceptance/ui/vitest.config.ts`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
-| `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다. 셸에 `VITE_DEMO_ROUTES=1`이 있으면 데모 경로를 넣고 `build-demo/`에 낸다. 배포는 플래그 없는 `build/`만 쓴다 |
-| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`, 흐름 01 `tests/acceptance/flow-01/`은 API를 `page.route`로 흉내 내 운영과 같은 빌드에서 돈다). 데모 경로가 있는 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)를 포트 4173에 띄운다(`reuseExistingServer: false`). 그 포트에 다른 서버가 있으면 실패한다. 다른 포트는 `PW_PORT=<포트>`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
+| `npm run test` | Vitest(`src/**/*.test.ts`, `tests/rules/`, `tests/acceptance/**/*.test.ts`). Node 환경. 브라우저 인수 테스트 `tests/acceptance/ui/`는 뺀다(`test:acceptance`가 돈다). 빌드 결과 검사가 운영 빌드를 한 번 돈다(데모 플래그 없이) |
+| `npm run test:acceptance` | 인수 테스트 `tests/acceptance/ui/*.test.ts`. Vitest browser mode, 실제 Chromium(`@vitest/browser-playwright`) 390×844. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>`. `npm run test`에 들지 않는다(브라우저가 있어야 한다). CI `web` 작업이 따로 돈다 |
+| `npm run build` | `build/`(fallback `index.html`, `_headers`). 빌드 뒤 `_headers` CSP 줄을 채운다. `VITE_DEMO_ROUTES=1`이면 데모 경로(`/demo/*`, `/dev/*`)를 넣고 `build-demo/`에 낸다(`web-client-scene.md` 4-6). 배포는 플래그 없는 `build/`만 쓴다 |
+| `npm run test:e2e` | Playwright(`tests/e2e/`, `tests/acceptance/`의 `*.e2e.ts`, 흐름 01 `tests/acceptance/flow-01/`은 API를 `page.route`로 흉내 내 운영과 같은 빌드에서 돈다). 데모 경로가 있는 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)를 포트 4173에 띄운다. 그 포트에 다른 서버가 있으면 실패한다. 다른 포트는 `PW_PORT=<포트>`. 브라우저를 받지 못하는 곳은 `PW_CHROMIUM_PATH=<chrome 경로>` |
 | `npm run api:types` | 서버 OpenAPI → `src/lib/api/openapi.json`, `schema.d.ts`(2절) |
 
-- CI(`.github/workflows/ci.yml`): `web` 작업이 `npm run test`와 `npm run test:acceptance`를 둘 다 돈다. 그 앞에서 `vitest list --filesOnly`로 장면 인수 테스트가 `npm run test` 대상에 있고, 부품 인수 테스트는 거기 없고 `test:acceptance` 대상에 있는지 본다. `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 여섯 파일(`entry`, `write`, `login-hang`, `login-errors`, `privacy`, `principles`, #89)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 단계들과 `test.include`를 지킨다.
-- 데모 경로(#87 `/demo/*`, #88 `/dev/*`): 부품·장면을 화면 없이 띄우는 e2e용 페이지다. 플래그 `VITE_DEMO_ROUTES=1`일 때만 열린다.
-  - 개발 서버(`npm run dev`): `.env.development`가 켠다.
-  - 빌드: 셸 환경 변수로만 켠다. `vite build`는 `.env.development`를 읽지 않고, `scripts/finalize-headers.mjs`는 셸 값만 읽는다. 그래서 빌드가 읽는 `.env`, `.env.production`에는 이 플래그를 두지 않는다.
-  - 플래그를 켠 빌드는 `build-demo/`에 나온다. 운영 배포 폴더 `build/`에 섞이지 않는다(`npm run test:e2e` 뒤에도 `build/`는 운영 빌드다).
-  - 플래그 없는 운영 빌드: `routes/demo/+layout.ts`, `routes/dev/+layout.ts`가 404를 낸다. 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 `build/`의 JS에 데모 글·표식이 없음을 본다.
+- 데모 경로: `src/routes/demo/*`(#87, 부품 데모, `tests/acceptance/ui/sheet.e2e.ts`가 쓴다)와 `src/routes/dev/*`(#88, 장면 데모, `web-client-scene.md` 4-6)는 화면 없이 띄우는 e2e용 페이지다. 같은 플래그 `VITE_DEMO_ROUTES=1`로 빌드·개발할 때만 열린다. 빌드에는 셸 환경 변수로만 준다(`scripts/finalize-headers.mjs`가 셸 값으로 출력 폴더를 고른다). `npm run dev`는 `.env.development`에서 켠다(개발 서버 전용, `vite build`는 이 파일을 읽지 않는다). 운영 빌드(`npm run build`, 플래그 없음)에서는 두 `+layout.ts`가 404를 내고, 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 플래그 없는 `build/`의 JS에 두 데모의 글·표식이 없음을 본다. 데모 빌드는 `build-demo/`에 나와 운영 배포 폴더 `build/`에 섞이지 않는다.
+- CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 여섯 파일(`entry`, `write`, `login-hang`, `login-errors`, `privacy`, `principles`)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
 - 화면 흐름(#89): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 걸 때 로그인 시트), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·걸기·쓰던 글), `features/auth`(로그인 상태·로그인 시트). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)".
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).

@@ -290,7 +290,7 @@ export interface components {
             author_nickname: string;
             /**
              * Body
-             * @description 보는 계정이 볼 수 없는 답(공개 전 남의 답)은 null
+             * @description 볼 수 없는 본문은 null(계약 `AnswerItem`). 공개 전에는 남의 답 행이 오지 않는다
              */
             body: string | null;
             /**
@@ -399,8 +399,6 @@ export interface components {
         };
         /** InviteSeason */
         InviteSeason: {
-            /** Answer Count */
-            answer_count: number;
             /**
              * Invite Code
              * @description 보여주는 형 `XXXX-XXXX`
@@ -411,6 +409,11 @@ export interface components {
              * @constant
              */
             object_type: "tree";
+            /**
+             * People Count
+             * @description 함께한 사람 수
+             */
+            people_count: number;
             /**
              * Questions
              * @description `position` 오름차순
@@ -465,8 +468,6 @@ export interface components {
         };
         /** QuestionSummary */
         QuestionSummary: {
-            /** Answer Count */
-            answer_count: number;
             /** Has Mine */
             has_mine: boolean;
             /**
@@ -482,11 +483,6 @@ export interface components {
         };
         /** SeasonDetail */
         SeasonDetail: {
-            /**
-             * Answer Count
-             * @description 그 시즌 질문들의 답 수 합
-             */
-            answer_count: number;
             /**
              * Created At
              * Format: date-time

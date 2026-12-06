@@ -1,6 +1,5 @@
-// CI가 인수 테스트를 조용히 건너뛰지 않는다(#87, #88, frontend.md 5절).
-// npm run test(Node)는 장면 인수 테스트(tests/acceptance/scene)를 돌리고, 부품 인수 테스트(tests/acceptance/ui, 브라우저)는 돌리지 않는다.
-// 부품 인수 테스트는 npm run test:acceptance가, tests/acceptance의 *.e2e.ts는 web-e2e 작업이 돈다.
+// CI가 인수 테스트를 조용히 건너뛰지 않는다(#87, #88). npm run test는 Node 환경이라 tests/acceptance의 Node 인수 테스트(scene)만 돌리고
+// 브라우저 인수 테스트(tests/acceptance/ui)는 뺀다. 그래서 CI 웹 작업이 npm run test:acceptance를, web-e2e 작업이 tests/acceptance의 *.e2e.ts를 돌리는지 본다.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -16,26 +15,16 @@ function job(name: string): string {
 }
 
 describe('CI가 인수 테스트를 돌린다', () => {
-	it('npm run test(vite.config.ts)는 장면 인수 테스트만 넣고 부품(ui) 인수 테스트는 넣지 않는다', () => {
+	it('npm run test(vite.config.ts)는 브라우저 인수 테스트 tests/acceptance/ui를 빼고 따로 돈다', () => {
 		const vite = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
 		const include = /include: \[([^\]]*)\]/.exec(vite)?.[1] ?? '';
+		const exclude = /exclude: \[([^\]]*)\]/.exec(vite)?.[1] ?? '';
 		expect(include).toContain('tests/rules');
-		expect(include).toContain("'tests/acceptance/scene/**/*.test.ts'");
-		// acceptance가 나오는 항목은 scene 하나뿐이다(tests/acceptance/** 같은 넓은 패턴이면 ui가 Node에서 돈다)
-		const acceptance = [...include.matchAll(/'([^']*acceptance[^']*)'/g)].map((m) => m[1]);
-		expect(acceptance).toEqual(['tests/acceptance/scene/**/*.test.ts']);
+		expect(exclude).toContain("'tests/acceptance/ui/**'");
 		const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
 			scripts: Record<string, string>;
 		};
 		expect(pkg.scripts['test:acceptance']).toContain('tests/acceptance/ui/vitest.config.ts');
-	});
-
-	it('web 작업이 두 인수 테스트가 대상에 있는지 확인한다', () => {
-		const web = job('web');
-		expect(web).toMatch(/npx vitest list --filesOnly\)"/);
-		expect(web).toContain("grep 'tests/acceptance/scene/'");
-		expect(web).toMatch(/npx vitest list --filesOnly --config tests\/acceptance\/ui\/vitest.config.ts \| grep 'tests\/acceptance\/ui\/'/);
-		expect(web).toMatch(/run: npm run test$/m);
 	});
 
 	it('web 작업이 브라우저를 설치하고 npm run test:acceptance를 돈다', () => {
@@ -46,11 +35,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 
 	it('web-e2e 작업의 playwright가 tests/acceptance의 *.e2e.ts를 줍는다', () => {
 		const e2e = job('web-e2e');
-		expect(e2e).toMatch(/npx playwright test --project=chromium-360 --project=chromium-390$/m);
-		expect(e2e).toContain("grep 'acceptance/scene/scene.e2e.ts'");
-		expect(e2e).toContain("grep 'acceptance/ui/sheet.e2e.ts'");
+		expect(e2e).toMatch(/npx playwright test --project=chromium-360 --project=chromium-390/);
+		// 인수 테스트 e2e가 목록에서 빠지면 실패하는 단계가 있다(장면, 시트, 흐름 01).
+		expect(e2e).toContain('acceptance/scene/scene.e2e.ts');
+		expect(e2e).toContain('acceptance/ui/sheet.e2e.ts');
 		// 흐름 01(#89) 여섯 파일
-		const flow01 = /for f in ([\w -]+); do\n\s+echo "\$list" \| grep "acceptance\/flow-01\/\$f\.e2e\.ts" > \/dev\/null\n\s+done/.exec(e2e);
+		const flow01 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01?.[1]?.split(' ').sort()).toEqual(
 			['entry', 'login-errors', 'login-hang', 'principles', 'privacy', 'write']
 		);

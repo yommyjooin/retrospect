@@ -158,12 +158,11 @@ def test_created_season_has_the_given_title_theme_questions_and_reveal_at(
     assert instant(season["reveal_at"]) == reveal
 
 
-def test_created_season_is_a_tree_with_link_visibility_and_no_answers(api: SeasonApi) -> None:
+def test_created_season_is_a_tree_with_link_visibility(api: SeasonApi) -> None:
     token, _ = api.login_user()
     season = create_ok(api, token)
     assert season["object_type"] == "tree"
     assert season["visibility"] == "link"
-    assert season["answer_count"] == 0
 
 
 def test_created_at_is_the_injected_clock_time_to_the_microsecond(
@@ -266,7 +265,6 @@ async def test_ignored_keys_do_not_affect_the_stored_season(
     assert season["invite_code"] == "K7MQ-XP2R"
     assert season["id"] != given_id
     assert instant(season["created_at"]) == clock.now
-    assert season["answer_count"] == 0
     row = await stored_season(auth_db, season["id"])
     assert row["owner_user_id"] == uuid.UUID(user_id)
     assert row["visibility"] == "link"

@@ -71,7 +71,6 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "created_at",
         "invite_code",
         "questions",
-        "answer_count",
     },
     "InviteSeason": {
         "invite_code",
@@ -80,7 +79,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "object_type",
         "reveal_at",
         "questions",
-        "answer_count",
+        "people_count",
     },
     "SeasonQuestion": {"id", "position", "text", "answer_phase"},
     "SeasonSummary": {"questions", "participants"},
@@ -395,10 +394,11 @@ def test_real_responses_match_the_documented_models(
         no_name = {"question_id": first, "body": "x"}
         check.call("POST", template, None, path=answers_path, token=stranger, json=no_name)
 
-        # 공개 전: 남의 답 본문은 null이고 그래도 문서 모양(`body: str | null`)에 맞다.
+        # 공개 전: 남의 답 행은 오지 않는다(#76 C-3). 내 답 행은 문서 모양에 맞다.
         listed = check.call("GET", template, answers._AnswerPage, path=answers_path, token=owner)
         bodies = {a["id"]: a["body"] for a in listed.json()["answers"]}
-        assert bodies == {mine["id"]: "내 답", theirs["id"]: None}
+        assert bodies == {mine["id"]: "내 답"}
+        assert theirs["id"] not in bodies
         check.call("GET", template, answers._AnswerPage, path=answers_path, token=stranger)
         check.call("GET", template, None, path=f"{answers_path}?cursor=x", token=owner)
 

@@ -17,7 +17,7 @@
                 "type": "null"
               }
             ],
-            "description": "보는 계정이 볼 수 없는 답(공개 전 남의 답)은 null",
+            "description": "볼 수 없는 본문은 null(계약 `AnswerItem`). 공개 전에는 남의 답 행이 오지 않는다",
             "title": "Body"
           },
           "created_at": {
@@ -249,10 +249,6 @@
       "InviteSeason": {
         "additionalProperties": false,
         "properties": {
-          "answer_count": {
-            "title": "Answer Count",
-            "type": "integer"
-          },
           "invite_code": {
             "description": "보여주는 형 `XXXX-XXXX`",
             "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
@@ -263,6 +259,12 @@
             "const": "tree",
             "title": "Object Type",
             "type": "string"
+          },
+          "people_count": {
+            "description": "함께한 사람 수",
+            "minimum": 0.0,
+            "title": "People Count",
+            "type": "integer"
           },
           "questions": {
             "description": "`position` 오름차순",
@@ -300,7 +302,7 @@
           "object_type",
           "reveal_at",
           "questions",
-          "answer_count"
+          "people_count"
         ],
         "title": "InviteSeason",
         "type": "object"
@@ -381,10 +383,6 @@
       "QuestionSummary": {
         "additionalProperties": false,
         "properties": {
-          "answer_count": {
-            "title": "Answer Count",
-            "type": "integer"
-          },
           "has_mine": {
             "title": "Has Mine",
             "type": "boolean"
@@ -397,7 +395,6 @@
         },
         "required": [
           "question_id",
-          "answer_count",
           "has_mine"
         ],
         "title": "QuestionSummary",
@@ -420,11 +417,6 @@
       "SeasonDetail": {
         "additionalProperties": false,
         "properties": {
-          "answer_count": {
-            "description": "그 시즌 질문들의 답 수 합",
-            "title": "Answer Count",
-            "type": "integer"
-          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -493,8 +485,7 @@
           "reveal_at",
           "created_at",
           "invite_code",
-          "questions",
-          "answer_count"
+          "questions"
         ],
         "title": "SeasonDetail",
         "type": "object"

@@ -2,7 +2,7 @@ import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { msw } from 'msw/vite';
 import { loadEnv } from 'vite';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { directives } from './csp.config.js';
 
 /** csp.config.js는 JS라 값이 string[]이다. SvelteKit의 지시어 타입으로 본다. */
@@ -15,7 +15,7 @@ export default defineConfig(({ command, mode }) => {
 	// 개발 서버만: 로컬 API 주소와 Vite HMR 웹소켓을 connect-src에 더한다. 빌드 CSP는 csp.config.js 그대로다.
 	const dev = command === 'serve';
 	const env = loadEnv(mode, import.meta.dirname, 'VITE_');
-	// 데모 경로(/dev/*)는 VITE_DEMO_ROUTES=1 빌드에만 들어간다(web-client-scene.md 4절). 그 빌드는 build-demo/에 낸다.
+	// 데모 경로(/demo/*, /dev/*)는 VITE_DEMO_ROUTES=1 빌드에만 들어간다(web-client-scene.md 4절). 그 빌드는 build-demo/에 낸다.
 	// 그래서 운영 배포 폴더 build/에는 데모 빌드가 섞이지 않는다.
 	const demo = env.VITE_DEMO_ROUTES === '1';
 	const devConnect = dev
@@ -52,9 +52,9 @@ export default defineConfig(({ command, mode }) => {
 		test: {
 			expect: { requireAssertions: true },
 			environment: 'node',
-			// 인수 테스트는 Node에서 도는 장면(scene)만 넣는다. 부품(ui) 인수 테스트는 브라우저 모드라
-			// npm run test:acceptance(tests/acceptance/ui/vitest.config.ts)가 돌린다(frontend.md 5절).
-			include: ['src/**/*.{test,spec}.ts', 'tests/rules/**/*.test.ts', 'tests/acceptance/scene/**/*.test.ts'],
+			include: ['src/**/*.{test,spec}.ts', 'tests/rules/**/*.test.ts', 'tests/acceptance/**/*.test.ts'],
+			// tests/acceptance/ui는 브라우저 인수 테스트(Vitest browser mode)라 Node에서 돌지 않는다. npm run test:acceptance가 돌린다.
+			exclude: [...configDefaults.exclude, 'tests/acceptance/ui/**'],
 			// Playwright(tests/e2e, tests/acceptance의 *.e2e.ts)는 npm run test:e2e가 돌린다.
 			// ESLint를 여러 번 띄우는 테스트가 있다.
 			testTimeout: 30_000
