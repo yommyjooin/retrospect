@@ -175,7 +175,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 1. 처음 온 사람이 종이 글쓰기에서 쓴다. 3-2 규칙으로 기기에 저장된다.
 2. "남기기"를 누른다. 로그인 전이면 로그인 시트가 글쓰기 위에 열린다(shallow routing).
 3. 번호 → 인증번호(`POST /auth/otp/verify`) → 세션을 받는다(웹: 서버가 쿠키를 준다, 앱: 토큰을 저장한다, `web-client-auth.md` 2-2·3절).
-4. `GET /me/profile`의 닉네임이 `null`이면 닉네임 짓기 화면을 연다. 얼굴은 서버 후보(`POST /me/icon-candidates`, 한 번에 8개)에서 보인다. 웹은 아이콘을 뽑지 않는다. 버튼은 "이 이름으로 남기기"다(12-05 Q4-7, 12-06 동사 "남기기"). 누르면 `POST /me/profile {"nickname", "icon"}`으로 닉네임과 보인 얼굴을 함께 저장한다(#76 2a, 12-06 대표). 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다(닉네임이 없는 계정이면 `409 profile_required`, 바꾸기 전용). 후보·임시 저장·오류는 `web-client-scene.md` 3-3·3-4.
+4. `GET /me/profile`의 닉네임이나 아이콘이 `null`이면 닉네임 짓기 화면을 연다. 얼굴은 서버 후보(`POST /me/icon-candidates`, 한 번에 8개)에서 보인다. 웹은 아이콘을 뽑지 않는다. 버튼은 "이 이름으로 남기기"다(12-05 Q4-7, 12-06 동사 "남기기"). 누르면 `POST /me/profile {"nickname", "icon"}`으로 닉네임과 보인 얼굴을 함께 저장한다(#76 2a, 12-06 대표). 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다(닉네임이 없는 계정이면 `409 profile_required`, 바꾸기 전용). 후보·임시 저장·오류는 `web-client-scene.md` 3-3·3-4.
 5. 시즌 요약에서 그 질문의 `has_mine`을 본다. `summary`가 `null`(아직 볼 수 있는 계정이 아님)이면 내 답이 없다고 본다. `true`면 두 답을 보여 주고 고르게 한다(12-05 Q3-8). 고르지 않은 답의 처리는 #76 계약을 따른다(예정).
 6. `POST /invites/{code}/answers`에 기기의 글을 보낸다.
 7. 성공(201): 쓰던 글을 지운다. 마당으로 돌아가 "남겼어요" 토스트를 띄운다.

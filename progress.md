@@ -23,6 +23,7 @@
   3. features.json `web-flow-01-entry`·`account-nickname` 설명 문장의 "걸기"를 "남기기"로(대표 승인 필요).
   4. `web-client-auth.md` 측정 절의 "답 걸기"·`answer_hung`은 #80/#122 몫이라 두었다.
   5. 시안 픽셀과 견주는 고정 그림 테스트(QA 권고, test-designer).
+- **검수**: qa-reviewer 3차 통과(1·2차 반려는 문서 동기화·노트·흔들리는 429 테스트, 코드 결함 없음). lint·check·vitest 413·acceptance 228·chromium-360/390 424·429 테스트 15회 반복 통과. features.json `web-flow-01-entry`·`account-nickname` passes true.
 - **막힌 것**: WebKit e2e는 이 환경에 설치할 수 없어 CI에서만 본다.
 - **다음 시작점**: `web/src/lib/features/auth/LoginSheet.svelte`, `web/src/lib/scene/sprites/person/`, `web/tests/acceptance/flow-01/README.md`.
 
