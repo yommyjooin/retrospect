@@ -36,7 +36,7 @@
 - **남은 일**
   1. PR 열기(`Closes #116 #118 #123`), `acceptance-change` 라벨(대표).
   2. #112는 #119와 `server/app/main.py`·`pyproject.toml`·`tests/acceptance/conftest.py` 등에서 겹친다(로컬 병합 시험). E 세션이 다시 쌓을 때 처리.
-  3. features.json `web-flow-01-entry`·`account-nickname` 설명 문장의 "걸기"를 "남기기"로(대표 승인 필요).
+  3. (12-07 대표 승인, 끝남) features.json `web-flow-01-entry` 설명·steps "걸기" → "남기기". `account-nickname`은 "걸기" 없음.
   4. `web-client-auth.md` 측정 절의 "답 걸기"·`answer_hung`은 #80/#122 몫이라 두었다.
   5. 시안 픽셀과 견주는 고정 그림 테스트(QA 권고, test-designer).
 - **검수**: qa-reviewer 3차 통과(1·2차 반려는 문서 동기화·노트·흔들리는 429 테스트, 코드 결함 없음). lint·check·vitest 413·acceptance 228·chromium-360/390 424·429 테스트 15회 반복 통과. features.json `web-flow-01-entry`·`account-nickname` passes true.
