@@ -20,6 +20,8 @@
   - #87 노트의 "#89에서 인수 테스트 실행 방식 통일"은 아직.
 - **다음 시작점**: PR #94(`feat/89-flow-01`)에 main 합치기.
 
+---
+
 ## 2026-12-06 — #21 확정안 흐름 02(공개 전 마당과 답 쓰기) + flows.md 명세 v3 (PM, designer, planner, content-writer)
 
 브랜치 둘: `design/21-flow-02`(시안·결정 기록·system.md), `docs/21-flows-v3`(flows.md·용어집·로드맵·AGENTS·vision·이 노트).
