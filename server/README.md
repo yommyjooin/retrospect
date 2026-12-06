@@ -83,6 +83,8 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 - ASCII 영문·숫자·`-`·`_` 32자 이상이면 비밀값이다. `/health`를 뺀 모든 요청은 헤더 값이 정확히 같아야
   하고(앞뒤 공백도 그대로), 아니면 다른 어떤 검사보다 먼저 `404 {"error":"not_found"}`다.
 - 그 밖의 값이면 앱은 뜨지만 `/health`를 뺀 모든 요청이 404다(WARNING 한 줄, 값은 남기지 않는다).
+- WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사다(`/health`도 면제 없음). 틀리면 연결을 열지 않고
+  HTTP `404`로 거절한다(uvicorn 기본 `--ws auto` = websockets-sansio에서 확인).
 
 ```bash
 curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \

@@ -241,6 +241,48 @@ def test_origin_guard_passes_non_http_scopes() -> None:
     assert seen == ["lifespan"]
 
 
+_WS_SCOPE: dict[str, Any] = {
+    "type": "websocket",
+    "path": "/health",
+    "headers": [],
+    "query_string": b"",
+    "extensions": {"websocket.http.response": {}},
+}
+
+
+def _ws_guard(scope: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
+    seen: list[str] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        seen.append(scope["type"])
+
+    sent = _Sent()
+    asyncio.run(_OriginGuard(inner, _SECRET)(scope, _receive, sent))
+    return seen, sent.messages
+
+
+def test_origin_guard_refuses_websocket_with_the_denial_extension_as_404() -> None:
+    seen, messages = _ws_guard(dict(_WS_SCOPE))
+    assert seen == []
+    start, body = messages
+    assert start["type"] == "websocket.http.response.start"
+    assert start["status"] == 404
+    assert (b"cache-control", b"no-store") in start["headers"]
+    assert body["type"] == "websocket.http.response.body"
+    assert body["body"] == b'{"error":"not_found"}'
+    # 맞는 비밀이면 안쪽 앱으로
+    ok = {**_WS_SCOPE, "headers": [(b"x-origin-secret", _SECRET)]}
+    assert _ws_guard(ok) == (["websocket"], [])
+
+
+def test_origin_guard_closes_websocket_without_the_denial_extension() -> None:
+    missing = {k: v for k, v in _WS_SCOPE.items() if k != "extensions"}
+    for scope in (missing, {**missing, "extensions": {}}, {**missing, "extensions": None}):
+        seen, messages = _ws_guard(scope)
+        assert seen == []
+        assert messages == [{"type": "websocket.close", "code": 1008}]
+
+
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [

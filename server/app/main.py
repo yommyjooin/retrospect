@@ -83,6 +83,9 @@ _CACHEABLE_PATHS: Final = frozenset({"/health", "/health/db"})
 _ORIGIN_SECRET: Final = re.compile(r"[A-Za-z0-9_-]{32,}")
 _ORIGIN_SECRET_HEADER: Final = b"x-origin-secret"
 _UNGUARDED_PATH: Final = "/health"
+# ASGI WebSocket 거절 응답 확장과, 그것이 없을 때 닫기 코드(정책 위반).
+_WS_DENIAL: Final = "websocket.http.response"
+_WS_POLICY_VIOLATION: Final = 1008
 
 
 def _utc_now() -> datetime:
@@ -171,7 +174,10 @@ class _OriginGuard:
     """`X-Origin-Secret`이 비밀값과 바이트 그대로 같지 않은 요청을 `404`로 막는 순수 ASGI 미들웨어.
 
     가장 바깥(`_WebHeaders` 바깥)이라 사전 요청·CSRF·준비 확인보다 먼저이고, 막은 응답에는 CORS
-    허용 헤더·세션 쿠키가 붙지 않는다. 캐시 금지는 여기서 직접 붙인다. `/health`만 뺀다.
+    허용 헤더·세션 쿠키가 붙지 않는다. 캐시 금지는 여기서 직접 붙인다. `/health`만 뺀다(HTTP만).
+    WebSocket 연결 요청도 같은 규칙이다. 틀리면 연결을 열지 않고 `websocket.http.response`
+    확장으로 같은 `404`를 보낸다. 서버에 그 확장이 없으면 `websocket.close`로 닫는다(열지 않음).
+    lifespan 등 다른 scope는 그대로 넘긴다.
     `secret`이 None이면 막는 쪽(어떤 값도 맞지 않음). 헤더가 여러 개면 맞지 않는 것으로 본다.
     """
 
@@ -180,9 +186,21 @@ class _OriginGuard:
         self.secret = secret
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["path"] == _UNGUARDED_PATH or self._ok(scope):
+        kind = scope["type"]
+        if kind == "http":
+            passes = scope["path"] == _UNGUARDED_PATH or self._ok(scope)
+        elif kind == "websocket":
+            passes = self._ok(scope)  # `/health` 면제는 HTTP에만
+        else:  # lifespan 등
+            passes = True
+        if passes:
             await self.app(scope, receive, send)
             return
+        if kind == "websocket" and _WS_DENIAL not in (scope.get("extensions") or {}):
+            # 서버가 거절 응답을 못 보내면 열지 않고 닫는다(ASGI: accept 전 close는 서버가 403).
+            await send({"type": "websocket.close", "code": _WS_POLICY_VIOLATION})
+            return
+        # websocket scope면 Starlette가 `websocket.http.response.*`로 바꿔 보낸다(열리지 않음).
         blocked = JSONResponse(
             {"error": "not_found"}, status_code=404, headers={"Cache-Control": "no-store"}
         )
