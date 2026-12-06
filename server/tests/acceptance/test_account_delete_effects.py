@@ -7,10 +7,10 @@
 않고 `503`: 그 인증번호는 쓰이지 않은 채로 남고(같은 `code`로 유효 기간 안에 다시 시도할 수 있다),
 연속 실패 수도 그대로다(6ffd912).
 
-삭제 뒤: 어느 테이블 어느 열에도 계정 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 세션 토큰
-해시,
-내 답 본문이 남지 않는다. 토큰은 모든 엔드포인트에서 `401`. 같은 번호로 다시 로그인하면 새 계정.
-닉네임은 바로 다른 계정이 쓸 수 있다. 다른 참여자의 시즌 요약·답 목록에서 내 답이 사라지고,
+삭제 뒤: 어느 테이블 어느 열에도 계정 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 아이콘
+비교 키(`icon_key`), 세션 토큰 해시, 내 답 본문이 남지 않는다. 토큰은 모든 엔드포인트에서 `401`.
+같은 번호로 다시 로그인하면 새 계정. 닉네임과 아이콘(같은 `icon_key`)은 바로 다른 계정이 쓸 수 있다.
+다른 참여자의 시즌 요약·답 목록에서 내 답이 사라지고,
 내가 함께한 사람이었던 시즌은 `participants`에서 빠지고 `people_count`가 1 준다.
 """
 
@@ -235,7 +235,14 @@ async def test_no_trace_of_the_account_is_left_in_any_table_or_column(
     code = dapi.delete_code(w.me, wait=False)
     # 지우기 직전 상태에서 흔적을 모은다(삭제용 인증번호 행과 번호 상태 행 포함).
     fp = await account_footprint(auth_db, w.me.user_id, my_answer_bodies=w.my_bodies)
-    assert {"계정 id", "phone_hash", "닉네임", "닉네임 키", "번호 암호문(16진)"} <= set(fp.named)
+    assert {
+        "계정 id",
+        "phone_hash",
+        "닉네임",
+        "닉네임 키",
+        "아이콘 비교 키",
+        "번호 암호문(16진)",
+    } <= set(fp.named)
     assert fp.derived, "세션 토큰 해시 같은, 계정 행에만 있는 값을 찾았어야 한다"
     r = dapi.delete_account(w.me.token, {"code": code})
     assert r.status_code == 204, r.text
@@ -393,6 +400,21 @@ def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
     r = dapi.post_profile(newcomer.token, {"nickname": w.me.nickname.upper(), "icon": fresh_icon()})
     assert r.status_code == 201, r.text
     assert nickname_key_of(r.json()["nickname"]) == nickname_key_of(w.me.nickname)
+
+
+def test_the_deleted_icon_can_be_taken_by_another_account_right_away(
+    dapi: DeleteApi, w: World
+) -> None:
+    # 계약(e1d3912): 삭제한 계정의 아이콘(같은 `icon_key`)은 바로 다른 계정이 정할 수 있다.
+    assert w.me.icon is not None
+    same_key = {**w.me.icon, "scarf_color": (w.me.icon["scarf_color"] + 1) % 8}
+    newcomer = dapi.person()
+    r = dapi.post_profile(newcomer.token, {"nickname": "새로온이", "icon": same_key})
+    assert_error(r, 409, "icon_taken")
+    dapi.delete_me(w.me)
+    r = dapi.post_profile(newcomer.token, {"nickname": "새로온이", "icon": same_key})
+    assert r.status_code == 201, r.text
+    assert r.json()["icon"] == same_key
 
 
 # ---------------------------------------------------------------- 다른 참여자의 시즌 요약

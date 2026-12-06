@@ -1,11 +1,13 @@
 """계약: `docs/architecture/contracts/answers.md` "`POST /me/icon-candidates`"(#76 2a).
 
-- 요청 본문은 보지 않는다. `200 {"candidates": [Icon x 8]}`. 8개의 `icon_key`는 서로 다르고,
+- 요청 본문은 보지 않는다. `200 {"candidates": [Icon x 8]}`(안 쓰인 비교 키가 8개보다 적으면 남은
+  것 모두, 0개면 빈 배열). 닉네임을 이미 지은 계정도 부를 수 있다. 8개의 `icon_key`는 서로 다르고,
   응답을 만들 때 어떤 계정의 `icon_key`와도 같지 않다. 서버는 후보를 잡아 두지 않는다.
   없음인 부위의 색 값도 범위 안이다.
 - 요청 제한: 이 계정의 수락된 요청이 `(now - 60초, now]`에 이미 10번이거나
   `(now - 3600초, now]`에 이미 100번이면 `429 {"error": "too_many_requests"}` + `Retry-After`
-  (가장 늦게 풀리는 제한까지 남은 초를 올림, 1 이상). 거절된 요청은 세지 않는다. 계정 단위.
+  (가장 늦게 풀리는 제한까지 남은 초를 올림, 1 이상). 수락된 요청은 `200`으로 끝난 요청이고
+  거절된 요청(`429`, `401`, `503`)은 세지 않는다. 계정 단위.
   시각은 `clock()`.
 - 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 아이콘 값·`icon_key`·닉네임이 없다.
 - 동시성: 같은 계정이 동시에 많이 요청해도 제한을 넘는 수락은 없다. 응답은 `200` 또는 `429`뿐.
@@ -14,6 +16,10 @@
 상태로 만든다. 쓰인 키를 보지 않는 구현의 후보 8개가 모두 안 쓰인 키일 확률은 0.75^8(약 10%)이고,
 요청 5번(후보 40개)을 모두 통과할 확률은 0.75^40(약 0.001%)이다. 쓰인 키를 확인하는 구현에게 4분의
 1은 무리가 없는 밀도다(후보를 넉넉히 뽑으면 된다).
+
+쓰지 않은 것(e1d3912): 안 쓰인 비교 키가 8개보다 적은 경우는 380,160개 중 380,153개 이상을 채워야
+해서 쓰지 않는다. `401`은 계정이 정해지지 않아 셀 대상이 없다. "센 뒤에 실패한 `503`"은 구현의
+쿼리 순서를 알아야 만들 수 있어 쓰지 않는다.
 """
 
 from __future__ import annotations
@@ -46,6 +52,7 @@ from tests.acceptance.support_icons import (
     all_icon_keys,
     assert_icon,
     icon_from_key,
+    icon_key_is_generated,
     icon_key_of,
     icon_tuple,
 )
@@ -83,12 +90,16 @@ def assert_too_many(r: httpx.Response, retry_after: int) -> None:
 async def fill_used_keys(engine: Any, keys: list[str], at: datetime) -> None:
     """`keys`마다 계정 하나(닉네임 `밀도Q{i}Z`, 그 비교 키의 아이콘)를 COPY로 넣는다(계약 밖)."""
     rng = random.Random(7602)  # noqa: S311 - 재현 가능한 테스트 데이터
-    columns = ["id", "nickname", "nickname_key", "created_at", *ICON_COLUMNS, "icon_key"]
+    with_key = not icon_key_is_generated()  # 생성 열이면 DB가 계산한다
+    columns = ["id", "nickname", "nickname_key", "created_at", *ICON_COLUMNS]
+    if with_key:
+        columns.append("icon_key")
     records = []
     for i, key in enumerate(keys):
         value = icon_from_key(key, scarf_color=rng.randrange(8), none_color=rng.randrange(8))
         nick = f"밀도Q{i}Z"
-        records.append((uuid.uuid4(), nick, nick.lower(), at, *icon_tuple(value), key))
+        record = (uuid.uuid4(), nick, nick.lower(), at, *icon_tuple(value))
+        records.append((*record, key) if with_key else record)
     async with engine.connect() as conn:
         raw = await conn.get_raw_connection()
         await raw.driver_connection.copy_records_to_table("users", records=records, columns=columns)
@@ -227,6 +238,14 @@ def test_candidates_ignore_the_body_and_are_not_reserved_for_the_requester(
     used = {icon_key_of(candidates[0]), icon_key_of(candidates[1])}
     fresh = aapi.person()
     assert not used & {icon_key_of(c) for c in candidates_ok(aapi, fresh)}
+
+
+def test_an_account_that_already_has_a_nickname_and_icon_can_ask_for_candidates(
+    aapi: AnswerApi,
+) -> None:
+    # 계약(e1d3912): 닉네임을 이미 지은 계정도 부를 수 있다.
+    named = aapi.person("지은계정")
+    candidates_ok(aapi, named)
 
 
 # ---------------------------------------------------------------- 요청 제한

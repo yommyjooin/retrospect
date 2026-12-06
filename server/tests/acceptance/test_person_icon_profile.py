@@ -48,6 +48,7 @@ from tests.acceptance.support_icons import (
     icon,
     icon_key_of,
     is_valid_icon,
+    writable_icon_columns,
 )
 
 USERS = User.__table__.name
@@ -85,9 +86,7 @@ def expected_row(nickname: str | None, value: dict[str, int] | None) -> tuple[An
 
 def reset_profiles(url: str, user_ids: list[str]) -> None:
     """hypothesis 예시 사이에 계정을 닉네임 짓기 전으로 되돌린다(계약 밖 정리)."""
-    nulls = ", ".join(
-        f"{c} = NULL" for c in ("nickname", "nickname_key", *ICON_COLUMNS, "icon_key")
-    )
+    nulls = ", ".join(f"{c} = NULL" for c in ("nickname", "nickname_key", *writable_icon_columns()))
     run_sql(
         url,
         f"UPDATE {USERS} SET {nulls} WHERE id = ANY(:ids)",  # noqa: S608

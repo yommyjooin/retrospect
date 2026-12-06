@@ -38,7 +38,7 @@ from tests.acceptance.support import (
     run_alembic,
     truncate_public_tables,
 )
-from tests.acceptance.support_icons import ICON_COLUMNS, fresh_icon, icon_columns
+from tests.acceptance.support_icons import fresh_icon, icon_columns, writable_icon_columns
 
 USERS = User.__table__.name
 SEASONS = Season.__table__.name
@@ -148,7 +148,7 @@ async def test_clearing_only_one_of_nickname_and_nickname_key_is_rejected(
             # #76 2a: 닉네임이 없으면 아이콘도 없다. 함께 지운다.
             text(
                 f"UPDATE {USERS} SET nickname = NULL, nickname_key = NULL, "  # noqa: S608
-                + ", ".join(f"{c} = NULL" for c in (*ICON_COLUMNS, "icon_key"))
+                + ", ".join(f"{c} = NULL" for c in writable_icon_columns())
                 + " WHERE id = :id"
             ),
             {"id": user.id},

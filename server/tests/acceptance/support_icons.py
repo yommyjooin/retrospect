@@ -18,20 +18,25 @@ from typing import Any
 
 __all__ = [
     "AUTO_OUTFIT",
+    "COUNTS",
     "ICON_COLUMNS",
     "ICON_KEYS",
     "ICON_PARTS",
     "all_icon_keys",
     "assert_icon",
+    "detect_icon_key_generated",
     "fresh_icon",
     "icon",
     "icon_columns",
     "icon_from_key",
+    "icon_key_is_generated",
     "icon_key_of",
     "icon_tuple",
     "icon_values_in_rows",
     "icons_do_not_contain_each_other",
     "is_valid_icon",
+    "set_icon_key_generated",
+    "writable_icon_columns",
 ]
 
 # 계약 표 순서. (키, 개수). 값은 0 이상 개수 미만의 정수.
@@ -117,10 +122,52 @@ def all_icon_keys() -> Iterator[str]:
                             yield f"{skin}.{hs}.{hcol}.{hw}.{hwc}.{acc}.{acc_c}.{outfit}"
 
 
+# ---------------------------------------------------------------- icon_key를 테스트가 쓸 수 있는지
+#
+# 계약(e1d3912): `icon_key`는 늘 `icon_key_of(9개 값)`이고 DB가 보장한다(생성 열 또는 CHECK).
+# 생성 열이면 INSERT·UPDATE에 `icon_key`를 넣을 수 없다. 계약 밖에서 행을 넣는 테스트는 이 차이만
+# 따른다: 생성 열이면 9개 열만 쓰고, 아니면 `icon_key`도 함께 쓴다. 어느 쪽인지는 세션의 `engine`
+# 픽스처가 head 스키마의 `information_schema`로 한 번 정한다(`set_icon_key_generated`).
+
+_generated: list[bool] = []
+
+
+def set_icon_key_generated(flag: bool) -> None:
+    _generated[:] = [flag]
+
+
+def icon_key_is_generated() -> bool:
+    assert _generated, "engine 픽스처가 icon_key가 생성 열인지 아직 정하지 않았다"
+    return _generated[0]
+
+
+async def detect_icon_key_generated(engine: Any) -> bool:
+    from sqlalchemy import text
+
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                text(
+                    "SELECT is_generated FROM information_schema.columns "
+                    "WHERE table_schema = 'public' AND table_name = 'users' "
+                    "AND column_name = 'icon_key'"
+                )
+            )
+        ).all()
+    # 열이 없으면(2a 이전 스키마) 생성 열이 아니라고 본다. 열이 있는지는 다른 테스트가 본다.
+    return bool(rows) and rows[0][0] == "ALWAYS"
+
+
+def writable_icon_columns() -> tuple[str, ...]:
+    """테스트가 계약 밖에서 직접 쓰는 아이콘 열: 9개 열과, 생성 열이 아니면 `icon_key`."""
+    return ICON_COLUMNS if icon_key_is_generated() else (*ICON_COLUMNS, "icon_key")
+
+
 def icon_columns(value: Mapping[str, int]) -> dict[str, Any]:
-    """DB 행에 넣을 값: 9개 열과 `icon_key`."""
+    """DB 행에 넣을 값: 9개 열과, 생성 열이 아니면 `icon_key`."""
     out: dict[str, Any] = {f"icon_{k}": value[k] for k in ICON_KEYS}
-    out["icon_key"] = icon_key_of(value)
+    if not icon_key_is_generated():
+        out["icon_key"] = icon_key_of(value)
     return out
 
 
