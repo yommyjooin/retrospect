@@ -1,23 +1,9 @@
-"""답 하나의 보기 모양(`AnswerView`, server-foundation.md).
+"""계약 경로 `app.services.answers` (server-foundation.md): `AnswerView`.
 
-답 목록은 `app.services.answering.list_answer_page`(`GET /invites/{code}/answers`)가 맡는다.
+#46부터 정의는 answers 기능(`app.features.answers`)에 있고 이 모듈은 다시 내보내기만 한다. 새 코드는
+이 경로를 import하지 않는다.
 """
 
-from __future__ import annotations
+from app.features.answers import AnswerView
 
-import uuid
-from dataclasses import dataclass
-from datetime import datetime
-
-from app.services.profiles import Icon
-
-
-@dataclass(frozen=True)
-class AnswerView:
-    id: uuid.UUID
-    question_id: uuid.UUID
-    author_nickname: str
-    author_icon: Icon  # 쓴 계정의 지금 아이콘(#76 2a)
-    created_at: datetime
-    body: str | None
-    is_mine: bool
+__all__ = ["AnswerView"]

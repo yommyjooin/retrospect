@@ -2,7 +2,7 @@
 // 명세: AGENTS.md 원칙, docs/design/flows.md 1-A·2절 "서버"·"없는 것", web-client-rules.md 1-1·1-2, web-client-auth.md 2-6.
 import { randomUUID } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { ANSWER_COUNT, PER_QUESTION_COUNTS, QUESTIONS, installApi, type AnswerItem } from './fake-api';
+import { ANSWER_COUNT, PER_QUESTION_COUNTS, QUESTIONS, installApi, testIcon, type AnswerItem } from './fake-api';
 import {
 	PHONE_DIGITS,
 	YARD_PATH,
@@ -33,6 +33,7 @@ function others(marker: string): AnswerItem[] {
 			id: randomUUID(),
 			question_id: first().id,
 			author_nickname: '눈오리',
+			author_icon: testIcon(601),
 			created_at: ago(30),
 			body: null,
 			is_mine: false
@@ -41,6 +42,7 @@ function others(marker: string): AnswerItem[] {
 			id: randomUUID(),
 			question_id: second().id,
 			author_nickname: '몽글',
+			author_icon: testIcon(602),
 			created_at: ago(20),
 			body: null,
 			is_mine: false
@@ -50,6 +52,7 @@ function others(marker: string): AnswerItem[] {
 			id: randomUUID(),
 			question_id: second().id,
 			author_nickname: '솔방울',
+			author_icon: testIcon(603),
 			created_at: ago(10),
 			body: marker,
 			is_mine: false
@@ -71,6 +74,7 @@ test.describe('before reveal', () => {
 			id: randomUUID(),
 			question_id: first().id,
 			author_nickname: '지니',
+			author_icon: testIcon(604),
 			created_at: new Date(Date.now() - 5 * 60_000).toISOString(),
 			body: '내가 쓴 답',
 			is_mine: true
@@ -109,6 +113,7 @@ test.describe('before reveal', () => {
 			id: randomUUID(),
 			question_id: first().id,
 			author_nickname: '지니',
+			author_icon: testIcon(605),
 			created_at: new Date().toISOString(),
 			body: '내 답',
 			is_mine: true
@@ -152,14 +157,14 @@ test.describe('before reveal', () => {
 		});
 		await page.goto(YARD_PATH);
 		await openWriter(page, QUESTIONS[2] ?? first());
-		await paper(page).pressSequentially('처음 거는 답');
+		await paper(page).pressSequentially('처음 남기는 답');
 		await goToOtp(page);
 		await typeOtp(page, api.otp);
-		await expect(statusWith(page, /^걸었어요$/)).toBeVisible();
-		expect(await wholeDom(page), '건 뒤 마당').not.toContain(marker);
+		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
+		expect(await wholeDom(page), '남긴 뒤 마당').not.toContain(marker);
 		await openSheet(page);
 		await page.waitForTimeout(500);
-		expect(await wholeDom(page), '건 뒤 질문 시트').not.toContain(marker);
+		expect(await wholeDom(page), '남긴 뒤 질문 시트').not.toContain(marker);
 		expect(await dumpDeviceStorage(page)).not.toContain(marker);
 	});
 });
@@ -183,7 +188,7 @@ test.describe('sensitive values', () => {
 		await typeOtp(page, api.otp);
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, /^걸었어요$/)).toBeVisible();
+		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
 
 		const secrets = [PHONE_DIGITS, '010-1234-5678', '1234-5678', api.otp, api.token, body];
 		const allUrls = [...urls, page.url()].join('\n');
@@ -192,7 +197,7 @@ test.describe('sensitive values', () => {
 			expect(allUrls, `주소에 ${s}`).not.toContain(s);
 			expect(allUrls, `주소에 ${s}(인코딩)`).not.toContain(encodeURIComponent(s));
 			expect(consoleLines.join('\n'), `콘솔에 ${s}`).not.toContain(s);
-			// 걸고 나면 쓰던 글도 지워져 기기에 아무것도 남지 않는다
+			// 남기고 나면 쓰던 글도 지워져 기기에 아무것도 남지 않는다
 			expect(storage, `기기 저장소에 ${s}`).not.toContain(s);
 		}
 	});

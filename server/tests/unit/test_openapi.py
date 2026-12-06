@@ -17,10 +17,14 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.api import account_delete, answers, auth, seasons
+from app.features.accounts import api as account_delete
+from app.features.accounts import api as nickname
+from app.features.accounts import service as profiles
+from app.features.answers import api as answers
+from app.features.auth import api as auth
+from app.features.seasons import api as seasons
 from app.main import _DatabaseHealth, _Error, create_app
 from app.security.keys import generate_plaintext_keysets
-from app.services import profiles
 
 T0 = datetime(2031, 3, 14, 1, 0, 0, tzinfo=UTC)
 
@@ -396,19 +400,19 @@ def test_real_responses_match_the_documented_models(
         check.call("GET", "/auth/me", auth._CurrentUser, token=owner)
         check.call("GET", "/auth/me", None)
 
-        check.call("GET", "/me/nickname", answers._MyNickname, token=owner)
-        check.call("GET", "/me/profile", answers._MyProfile, token=owner)
+        check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
+        check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
         check.call("GET", "/me/profile", None)
         # 처음 짓기 전에는 닉네임 바꾸기가 409 profile_required다.
         check.call("PUT", "/me/nickname", None, token=owner, json={"nickname": "a"})
         candidates = check.call(
-            "POST", "/me/icon-candidates", answers._IconCandidates, token=owner
+            "POST", "/me/icon-candidates", nickname._IconCandidates, token=owner
         ).json()["candidates"]
         assert len(candidates) == 8
         owner_profile = {"nickname": "a", "icon": candidates[0]}
-        check.call("POST", "/me/profile", answers._SavedProfile, token=owner, json=owner_profile)
+        check.call("POST", "/me/profile", nickname._SavedProfile, token=owner, json=owner_profile)
         repeat = check.call(
-            "POST", "/me/profile", answers._SavedProfile, token=owner, json=owner_profile
+            "POST", "/me/profile", nickname._SavedProfile, token=owner, json=owner_profile
         )
         assert repeat.status_code == 200
         check.call("POST", "/me/profile", None, token=other, json={"nickname": "A"})
@@ -418,24 +422,24 @@ def test_real_responses_match_the_documented_models(
         check.call(
             "POST",
             "/me/profile",
-            answers._SavedProfile,
+            nickname._SavedProfile,
             token=other,
             json={"nickname": "b", "icon": candidates[1]},
         )
         check.call(
-            "PUT", "/me/nickname", answers._SavedNickname, token=other, json={"nickname": "bb"}
+            "PUT", "/me/nickname", nickname._SavedNickname, token=other, json={"nickname": "bb"}
         )
-        check.call("GET", "/me/nickname", answers._MyNickname, token=owner)
-        check.call("GET", "/me/profile", answers._MyProfile, token=owner)
+        check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
+        check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
         # #76 2b: 센 바꾸기 뒤에는 `nickname_changeable_at`이 시각이고, 두 번째는 409다.
-        changed = check.call("GET", "/me/profile", answers._MyProfile, token=other).json()
+        changed = check.call("GET", "/me/profile", nickname._MyProfile, token=other).json()
         assert changed["nickname_changeable_at"] is not None
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "cc"})
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "나"})
         suggestions = check.call(
             "POST",
             "/me/nickname-suggestions",
-            answers._NicknameSuggestions,
+            nickname._NicknameSuggestions,
             token=owner,
             json={"nickname": "a"},
         ).json()["suggestions"]
@@ -445,7 +449,7 @@ def test_real_responses_match_the_documented_models(
         check.call("POST", "/me/nickname-suggestions", None, json={"nickname": "a"})
         # 후보 요청 제한: 60초에 10번까지 수락. 앞에서 owner가 1번 썼다.
         for _ in range(9):
-            check.call("POST", "/me/icon-candidates", answers._IconCandidates, token=owner)
+            check.call("POST", "/me/icon-candidates", nickname._IconCandidates, token=owner)
         limited = check.call("POST", "/me/icon-candidates", None, token=owner)
         assert limited.status_code == 429
         assert int(limited.headers["Retry-After"]) >= 1
@@ -555,12 +559,12 @@ def test_real_responses_match_the_documented_models(
             "DELETE", "/answers/{answer_id}", None, path=f"/answers/{theirs['id']}", token=other
         )
         stranger_icon = check.call(
-            "POST", "/me/icon-candidates", answers._IconCandidates, token=stranger
+            "POST", "/me/icon-candidates", nickname._IconCandidates, token=stranger
         ).json()["candidates"][0]
         check.call(
             "POST",
             "/me/profile",
-            answers._SavedProfile,
+            nickname._SavedProfile,
             token=stranger,
             json={"nickname": "c", "icon": stranger_icon},
         )

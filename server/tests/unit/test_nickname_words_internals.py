@@ -1,8 +1,8 @@
 """막는 이름 목록과 닉네임 제안 구현 세부(#76 2b).
 
-목록 파일 읽기·검사(`nicknames._load_words`), 막는 이름 판정(`_is_blocked`), 제안 후보 만들기
-(`profiles._suggestion_candidates`), 30일 상수 대조. 계약 동작(HTTP, 순서, 겹침)은 인수 테스트가
-지킨다.
+`app.features.accounts.service`의 목록 파일 읽기·검사(`_load_words`), 막는 이름 판정
+(`_is_blocked`), 제안 후보 만들기(`_suggestion_candidates`), 30일 상수 대조.
+계약 동작(HTTP, 순서, 겹침)은 인수 테스트가 지킨다.
 """
 
 from __future__ import annotations
@@ -15,9 +15,9 @@ from typing import Any
 
 import pytest
 
-from app.services import nicknames, profiles
+from app.features.accounts import service as nicknames
 
-WORDS = Path(nicknames.__file__).resolve().parents[1] / "nickname_words.toml"
+WORDS = Path(nicknames.__file__).resolve().parents[2] / "nickname_words.toml"
 
 
 def _data() -> dict[str, Any]:
@@ -108,13 +108,13 @@ def test_overlapping_profanity_spans_must_each_be_covered() -> None:
 
 
 def test_blocked_is_the_last_problem() -> None:
-    assert nicknames.nickname_problem("관리자") == "blocked"
-    assert nicknames.nickname_problem("가" * 21) == "length"
+    assert nicknames._nickname_problem("관리자") == "blocked"
+    assert nicknames._nickname_problem("가" * 21) == "length"
     assert nicknames.parse_nickname(" 운 영 자 ") is None
 
 
 def test_the_change_interval_is_the_same_in_both_modules() -> None:
-    assert profiles._CHANGE_INTERVAL == nicknames._HOLD_DAYS == timedelta(seconds=30 * 86400)
+    assert nicknames._CHANGE_INTERVAL == nicknames._HOLD_DAYS == timedelta(seconds=30 * 86400)
 
 
 def test_changeable_at_is_null_from_exactly_30_days() -> None:
@@ -134,13 +134,13 @@ class _FixedRandom(random.Random):
 def test_candidates_put_every_modifier_plus_name_first_then_noun_pairs() -> None:
     modifiers, nouns = nicknames.suggestion_words()
     rng: Any = _FixedRandom()
-    out = profiles._suggestion_candidates("Qz 별", rng)
+    out = nicknames._suggestion_candidates("Qz 별", rng)
     values = list(out.values())
     mb = [v for v in values if v.endswith(" Qz별")]
     assert len(mb) == len(modifiers)
     assert values[: len(mb)] == mb
     rest = values[len(mb) :]
-    assert 0 < len(rest) <= profiles._NOUN_PAIRS
+    assert 0 < len(rest) <= nicknames._NOUN_PAIRS
     pairs = {f"{m} {n}" for m in modifiers for n in nouns}
     assert set(rest) <= pairs
     for key, value in out.items():
@@ -151,10 +151,10 @@ def test_candidates_put_every_modifier_plus_name_first_then_noun_pairs() -> None
 
 def test_candidates_skip_modifier_plus_name_that_is_too_long_or_blocked() -> None:
     rng: Any = _FixedRandom()
-    out = profiles._suggestion_candidates("가" * 20, rng)
+    out = nicknames._suggestion_candidates("가" * 20, rng)
     modifiers, nouns = nicknames.suggestion_words()
     assert set(out.values()) <= {f"{m} {n}" for m in modifiers for n in nouns}
-    out = profiles._suggestion_candidates("영자", rng)
+    out = nicknames._suggestion_candidates("영자", rng)
     assert not any(nicknames._is_blocked(k, nicknames._words()) for k in out)
 
 

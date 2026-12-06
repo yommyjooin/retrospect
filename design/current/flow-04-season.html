@@ -1,0 +1,1555 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>흐름 04 — 시즌 만들기·관리 · 눌러 보는 시안</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== proto-yard 추가분에서 이 흐름에 쓰는 것만 그대로 옮김 (a4-base 값은 덮어쓰지 않는다) ===== */
+[hidden]{display:none!important}
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+button{font-family:inherit;cursor:pointer}
+input,textarea{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ctl{width:min(880px,100%);display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center}
+.ctl .ttl{flex-basis:100%;text-align:center;font:700 17px/1.4 var(--f-body);color:#FFFFFF}
+.ctl .ctx{flex-basis:100%;text-align:center;font-size:14px;line-height:1.5;color:#D2CEDB;margin-top:-6px}
+.ctl .ctx b{color:#FFFFFF}
+.cgrp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cgrp>span{font-size:14px;color:#D2CEDB}
+.seg2{display:flex;border:2px solid #141414;border-radius:12px;overflow:hidden;box-shadow:0 3px 0 #000}
+.seg2 button{min-height:48px;min-width:64px;padding:0 14px;border:0;background:#FFFDF6;color:#141414;font:700 15px/1.2 var(--f-body)}
+.seg2 button+button{border-left:2px solid #141414}
+.seg2 button[aria-pressed="true"]{background:#F5C842}
+.cbtn{min-height:48px;padding:0 18px;border:2px solid #141414;border-radius:12px;background:#FFFDF6;color:#141414;font:700 15px/1.2 var(--f-body);box-shadow:0 3px 0 #000}
+.cbtn:active{transform:translateY(2px);box-shadow:0 1px 0 #000}
+.cbtn.go{display:none;background:#F5C842}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none;word-break:keep-all}
+.testbar{display:none}
+.screens{flex:1;position:relative;overflow:hidden;min-height:0}
+.scr{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--on-bg);transition:transform .2s ease-out}
+.scr.paperscr{background:var(--paper);color:var(--ink)}
+.scr{isolation:isolate}
+.phone{--sb:44px}
+.phone>.status{height:var(--sb);position:relative;z-index:1}
+.phone.nighttop>.status{background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
+.scr.off-r{transform:translateX(100%)}
+.scr.off-b{transform:translateY(100%)}
+.scrim{opacity:0;transition:opacity .2s ease-out}
+.scrim.on{opacity:1}
+.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
+.ptoast.on{opacity:1;transform:none}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.htitle.sm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:2px}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);background:none;border:0;min-height:48px}
+.tabs button.on{color:var(--tab-on)}
+.phone.paper .tabs button{color:var(--meta)}
+.phone.paper .tabs button.on{color:var(--ink)}
+.theme-fir{--cta-soft:#FFF4CF}
+.theme-night{--cta-soft:#FFE9D2}
+.zmark{display:inline-flex;align-items:center;gap:6px;font:700 14px/1.4 var(--f-body);color:inherit;white-space:nowrap}
+.zmark svg{flex:none}
+.avatar svg{width:36px;height:36px}
+.label{display:block}
+.own{display:inline-block;font:var(--t-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid var(--ink);background:var(--cta);color:var(--cta-ink);vertical-align:2px;margin-left:6px}
+.ymain{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column}
+.yard{position:relative;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);overflow:hidden;flex:1 0 auto;min-height:330px;max-height:600px;background:#0C1230;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.yard canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
+.snowfx{position:absolute;inset:0;pointer-events:none;background-image:radial-gradient(#FFFFFF 1.4px,transparent 1.8px),radial-gradient(rgba(255,255,255,.8) 1px,transparent 1.5px);background-size:70px 70px,43px 43px;background-position:0 0,20px 10px;animation:snow 9s linear infinite;opacity:.8}
+@keyframes snow{to{background-position:14px 70px,6px 86px}}
+.ycap{position:absolute;left:12px;top:10px;background:#FFFFFF;color:#141414;border:1.5px solid #141414;border-radius:999px;padding:8px 12px 7px;font:var(--t-pixel);pointer-events:none}
+.dimall{position:absolute;inset:0;background:rgba(6,10,28,.45);pointer-events:none}
+.ntag{position:absolute;min-height:48px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:6px 12px 7px;font:var(--t-row);white-space:nowrap;z-index:4;text-align:left;animation:tagin .18s ease-out}
+.ntag small{display:block;font:var(--t-meta);color:var(--meta)}
+/* 꼬리 자리 변수는 --tail-x(글자색 토큰 --tx와 이름이 겹치지 않게, 12-05) */
+.ntag::after{content:"";position:absolute;left:var(--tail-x,20px);bottom:-8px;width:12px;height:12px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+@keyframes tagin{from{transform:translateY(6px);opacity:0}}
+.pp{position:absolute;width:48px;height:52px;padding:0;margin:0;background:none;border:0;border-radius:14px;cursor:pointer}
+.pp:focus{outline:none}
+.pp:focus-visible{outline:3px dashed var(--cta);outline-offset:0}
+.pp .me{position:absolute;left:50%;top:-14px;transform:translateX(-50%);font:var(--t-pixel);padding:3px 6px 2px;border-radius:5px;border:1.5px solid #141414;background:var(--cta);color:var(--cta-ink);white-space:nowrap}
+.yard .spk{position:absolute;width:16px;height:16px;margin:-8px 0 0 -8px;background:#FFF6C8;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);pointer-events:none;display:none;animation:tw 1.2s ease-in-out infinite}
+.yard .spk.b{animation-delay:-.6s}
+.yard.tw .spk:not(.tsp),.yard.intro .spk.tsp{display:block}
+@keyframes tw{50%{opacity:.35;transform:scale(.7)}}
+.chev{color:var(--meta);font-size:22px;width:20px;text-align:center;flex:none}
+.sheet{display:flex;flex-direction:column;overflow:hidden;top:max(56px,calc(100% - 620px));transform:translateY(100%);transition:transform .2s ease-out}
+.sheet.on{transform:none}
+.sh-top{display:flex;align-items:center;gap:10px;min-height:48px;flex:none}
+.sh-top h3{flex:1;font:var(--t-title)}
+.sheet .ibtn{margin-right:-12px;color:var(--ink)}
+.sheet .lead{flex:none;font:var(--t-body);color:var(--tx-sub);margin:0 0 4px}
+.sh-scroll{flex:1;overflow-y:auto;margin:0 calc(-1*var(--pad));padding:0 var(--pad) 8px;-webkit-overflow-scrolling:touch}
+.qpick{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 2px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:700 16px/1.4 var(--f-body);color:var(--ink)}
+.qpick .t{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.prow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:4px 10px 4px 14px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:var(--t-row);color:var(--ink)}
+.sh-scroll .prow{padding:4px}
+.prow .avatar{width:44px;height:44px}
+.prow .nm{flex:1}
+.prow:active{background:var(--cta-soft)}
+.prow.mine{border-bottom:2px solid #B9B3A4}
+.edbar{flex:none;height:60px;display:flex;align-items:center;gap:4px;padding:0 14px 0 8px;border-bottom:2px solid var(--ink)}
+.edbar .ibtn{color:var(--ink)}
+.edbar .mid{flex:1;text-align:center;font:var(--t-meta);color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hang{height:48px;width:auto;padding:0 22px;font-size:16px;border-radius:24px;flex:none}
+.qline{flex:none;display:flex;align-items:flex-start;gap:10px;padding:14px var(--pad);background:var(--paper2);border-bottom:1px solid var(--hair)}
+.qline .zmark{flex:none;gap:4px;font:var(--t-meta-strong);margin-top:4px}
+.qline .qt{flex:1;font:var(--t-title);color:var(--ink)}
+.edtext{flex:1;width:100%;min-height:0;border:0;resize:none;padding:14px var(--pad) 0;font:18px/32px var(--f-body);color:var(--ink);background-color:var(--paper);background-image:linear-gradient(transparent 31px,#E8E2D2 31px);background-size:100% 32px;background-position:0 14px;background-attachment:local}
+.edtext::placeholder{color:var(--meta)}
+.edtext:focus{outline:none}
+.edtext:focus-visible{box-shadow:inset 0 0 0 3px var(--cta)}
+.toolbar.bottom{height:72px;padding-bottom:20px}
+.toolbar .avatar{width:36px;height:36px}.toolbar .avatar svg{width:28px;height:28px}
+.toolbar .w{font:var(--t-body);color:var(--sub)}
+.wglow{position:absolute;width:40px;height:56px;border-radius:12px;pointer-events:none;box-shadow:0 0 0 3px rgba(255,241,168,.9),0 0 22px 6px rgba(255,225,130,.5);animation:wg 1.5s ease-out forwards}
+@keyframes wg{0%{opacity:0;transform:scale(.8)}20%{opacity:1;transform:scale(1.05)}100%{opacity:0;transform:none}}
+.ymain.full{position:relative;flex:1;min-height:0;overflow:hidden;display:block}
+.yard.full{position:absolute;inset:0;border:0;min-height:0;max-height:none}
+.yhead{position:absolute;left:0;right:0;top:0;z-index:7;display:flex;align-items:center;gap:2px;min-height:56px;padding:4px 8px;pointer-events:none}
+.yhead .ibtn{pointer-events:auto;color:#FFFFFF;filter:drop-shadow(0 1px 0 #0C1230) drop-shadow(0 0 3px #0C1230)}
+.yhead .ibtn:focus{outline:none}.yhead .ibtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px;border-radius:12px}
+.yhead .htitle{color:#FFFFFF;text-shadow:2px 2px 0 #141414,0 0 8px #0C1230,0 0 2px #0C1230}
+/* 12-06 대표 결정: 시즌 이름은 두 줄까지, 넘으면 둘째 줄 끝 "…". 머리는 늘어난 만큼 하늘을 덮고 장면(트리·눈길·사람)은 그대로, 공개일 칩과 달만 머리 아래로 내려간다 */
+.yhead .htitle.sm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;word-break:keep-all;overflow-wrap:anywhere}
+.yard.full .ycap{top:calc(var(--yhead-h,56px) + 4px)}
+.treebtn{position:absolute;padding:0;margin:0;border:0;background:none;border-radius:28px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.treebtn:focus{outline:none}.treebtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
+/* 12-05 대표 결정: 자리는 placeBubble(화면 가로 가운데, 트리 몸통 중간), 꼬리는 아래 가운데에서 트리를 가리킨다. 폭 = 화면 폭 − 좌우 20px, 280px까지 */
+.yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:var(--t-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
+.yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+.sheet.sizable{padding-top:25px;transition:transform .2s ease-out,top .25s ease-out}
+.sheet.sizable.full{top:0}
+.sheet.sizable.dragging{transition:none}
+.sheet .gripbtn{position:absolute;left:50%;top:0;z-index:1;width:96px;height:48px;margin-left:-48px;padding:0;border:0;border-radius:12px;background:none;touch-action:none;cursor:grab;-webkit-tap-highlight-color:transparent}
+.sheet .gripbtn::before{content:"";position:absolute;left:28px;top:8px;width:40px;height:5px;border-radius:3px;background:#B9B3A4}
+.sheet.dragging .gripbtn{cursor:grabbing}
+.sheet .gripbtn:focus{outline:none}.sheet .gripbtn:focus-visible{outline:3px dashed var(--link);outline-offset:-3px}
+.grpl{display:block;padding:14px 0 4px;font-size:inherit;font-weight:400}
+.qpick .wchip,.qpick .mychip{flex:none;min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;font:700 14px/1 var(--f-body);color:#141414}
+.qpick .wchip{background:var(--paper);box-shadow:0 2px 0 var(--ink)}
+.qpick .mychip{background:var(--cta);color:var(--cta-ink)}
+.qpick:active{background:var(--cta-soft)}
+.rseg{flex:none;display:flex;gap:4px;padding:4px;margin:4px 0 8px;border:2px solid var(--ink);border-radius:14px;background:var(--paper2)}
+.rseg button{flex:1;min-height:48px;border:2px solid transparent;border-radius:10px;background:none;color:var(--meta);font:700 16px/1.2 var(--f-body)}
+.rseg button[aria-selected="true"]{background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.rseg button:focus{outline:none}.rseg button:focus-visible{outline:3px dashed var(--link);outline-offset:1px}
+.rpan .lead{margin:6px 0 2px}
+.grpl.zh3{display:flex;align-items:center;gap:6px;padding:16px 0 4px;font:700 14px/1.4 var(--f-body);color:var(--ink)}
+.grpl.zh3 svg{flex:none}
+.sheet.fit{top:auto;max-height:calc(100% - 56px)}
+
+/* ===== a4-participant · final에서 옮긴 조각 (로그인 #4·#5, 불러오는 중·링크 오류 #1, final 1-1·1-2·3-3) ===== */
+/* 12-05 글자 규칙: 브랜드 한 줄은 픽셀 글자(--t-pixel) */
+.kick{display:block;font:var(--t-pixel);color:var(--on-bg-sub);margin-bottom:6px}
+.brand::after{content:var(--brand-name)}
+/* 제목 아래 한 줄(믿음·가치·상황 문구) = 본문 16 보조색 하나 (12-05 확정) */
+.lead,.hd .sub{font:var(--t-body);color:var(--tx-sub)}
+.lead b{font-weight:700}
+/* 흐름 화면 제목 = 화면 제목(간판체 26, 12-05 확정 A). 테마 바탕 위에만 먹 그림자 */
+.h2{font:var(--t-screen);letter-spacing:0;color:var(--tx);text-shadow:var(--title-shadow)}
+.hd{flex:none;padding:2px var(--pad) 8px}
+.htitle.s{font:var(--t-screen)}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center}
+.top .ttl{text-align:left}
+.flab{display:block;font:var(--t-label);color:var(--tx);margin:20px 0 8px}
+.field{height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);display:flex;align-items:center;padding:0 16px;font:var(--t-input);letter-spacing:0;box-shadow:0 0 0 3px var(--cta)}
+.otp{display:flex;gap:8px;margin-top:20px}
+.otp span{width:50px;height:60px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:var(--t-code);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
+.otp span.cur{box-shadow:0 0 0 3px var(--cta)}
+.otp.err span{background:#FFE8E6}
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:var(--err);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:var(--t-error)}
+.errtag svg{flex:none;margin-top:5px}
+/* 남은 시간: 앞말은 본문 보조색, 바뀌는 숫자는 .num(700, 폭 고정) */
+.otprow .meta{font:var(--t-body);color:var(--tx-sub)}
+.timer{color:var(--tx)}
+.linkrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--on-bg);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer;flex:none}
+.sheet h2{font:var(--t-title)}
+.sheet .sx{display:flex;justify-content:space-between;align-items:center}
+.sheet .btn{margin-top:16px}
+.sheet .btn+.btn{margin-top:10px}
+.btn svg{image-rendering:pixelated}
+.cta .btn+.btn{margin-top:10px}
+/* 말하는 이 줄: 닉네임이 들어가므로 픽셀이 아니라 본문체 라벨(700 14). 말풍선 글은 보통 굵기, 이 줄만 굵게 (12-05 확정) */
+.bubble-who,.yintro .who{display:block;font:var(--t-label);color:var(--meta);margin-bottom:2px}
+.banner{flex:none;display:flex;gap:10px;align-items:flex-start;padding:12px var(--pad);background:#FFE8E6;border-bottom:2px solid var(--ink);font:var(--t-body);color:var(--ink)}
+.banner b{font-weight:700;color:var(--err)}
+.banner svg{flex:none;margin-top:5px}
+/* final.md ② 보조 버튼 = 12-04 선택지 2-A: 흰 테두리, 속 비움, 그림자 없음. 종이·시트 위에서는 먹 테두리 + 종이색 */
+.btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none;height:52px}
+.paper .btn.line,.sheet .btn.line,.card .btn.line{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.btn.line.sm{height:48px;width:auto;padding:0 16px;font:var(--t-button-s)}
+.btn.line:active{transform:translateY(2px);box-shadow:none}
+.loadscr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
+.loadscr p{font:var(--t-title)}
+
+/* ===== flow-01 추가분 (이번에 정해진 것만) ===== */
+/* 12-04 선택지 3-C: 픽셀 글꼴은 Galmuri14 15px. 12-05부터 a4-base의 --f-pixel·--t-pixel이 같은 값이라 여기서 덮지 않는다 */
+.phone .pp .me{top:-16px}
+/* 로그인 전(Q0-5 A): 마당 머리에 ← 없음, 제목은 왼쪽 20px에서 */
+.yhead.nob{padding-left:18px}
+/* 시즌 주인의 초대 말풍선(12-04 Q1-2): 첫 진입 안내 자리, 누를 때까지 */
+.yintro.inv{text-align:left;padding:12px 16px}
+/* 입력칸: 원본 .field(종이·먹 테두리·20px)를 진짜 입력칸으로. 강조 고리는 포커스일 때만 */
+input.field{width:100%;font-family:var(--f-body);box-shadow:none;outline:none}
+input.field:focus{box-shadow:0 0 0 3px var(--cta)}
+input.field[aria-invalid="true"]{background:#FFE8E6}
+.otpw{position:relative;width:max-content;margin-top:20px}
+.otpw .otp{margin-top:0}
+.otpin{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text}
+/* 로그인 시트(원본 a4-participant #4 시트) */
+.lgt{display:flex;gap:14px;align-items:center}
+.lgt svg{flex:none;image-rendering:pixelated}
+/* 시트 손잡이(z-index 1)가 위에 올라온 글쓰기·로그인 화면을 뚫고 보이지 않게 시트마다 쌓임 맥락을 둔다 */
+.sheet{z-index:0}
+.tbd{display:inline-block;align-self:flex-start;margin-top:12px;padding:2px 8px;border:1.5px dashed var(--meta);border-radius:6px;font:var(--t-meta-strong);color:var(--meta)}
+.sheet.lgs .lead{margin-top:6px}
+/* 닉네임 짓기: final 1-2의 장면(픽셀 마당 3배) + 큰 사람 아이콘 + "다른 얼굴"(2-A 작은 보조) */
+.scn{position:relative;flex:none;height:236px;overflow:hidden;background:#0C1230;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);-webkit-user-select:none;user-select:none}
+.scn canvas{position:absolute;image-rendering:pixelated;image-rendering:crisp-edges}
+.scn .glow{position:absolute;left:50%;top:70px;width:220px;height:160px;margin-left:-110px;border-radius:50%;background:radial-gradient(closest-side,rgba(255,210,122,.5),rgba(255,210,122,0));pointer-events:none}
+.scn .bigfig{position:absolute;left:50%;top:100px;margin-left:-50px;width:100px;height:110px}
+.facebar{flex:none;display:flex;justify-content:center;padding:12px var(--pad) 0}
+.facebar .btn{gap:8px}
+/* 12-05 닉네임 화면: 제목·장면·"다른 얼굴"·칸이 한 스크롤 영역(.nickscroll), 주 버튼(.cta)만 아래 고정.
+   키보드가 열리면 칸 라벨(넘치면 칸)이 스크롤 영역 맨 위에 오게, 닫혀 있으면 오류·제안 끝이 보이게 스크롤한다(fitNick) */
+.nickscroll{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;-webkit-overflow-scrolling:touch}
+.nickbody{flex:none;padding:0 var(--pad) 8px}
+.nickbody .flab{margin-top:14px}
+.sugs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+/* 5-2 이미 있는 닉네임 = 12-05 대표 A안: 제안 칩을 작게(높이 48 그대로, 글자 700 14 · 좌우 12). 장면·사람은 그대로 */
+.sugs .chip{font:var(--t-label);padding:0 12px;cursor:pointer}
+/* 화면 목록 전용: 기기 키보드 자리(336px = 글자판 291 + 추천 줄 45, 그림만) */
+.kbd{flex:none;height:336px;background:#D1D5DB;border-top:1px solid #9CA3AF;display:flex;flex-direction:column;gap:10px;padding:0 4px 30px;position:relative;z-index:2}
+.kbd .kbs{height:45px;margin:0 -4px;background:#E5E7EB;border-bottom:1px solid #C4C8CF}
+.kbd .kr{display:flex;gap:6px;justify-content:center}
+.kbd .kr i{width:32px;height:42px;border-radius:5px;background:#FFFFFF;box-shadow:0 1px 0 #8A8F98}
+.kbd .kr i.w{width:180px}.kbd .kr i.m{width:44px;background:#AEB3BC}
+/* 그 밖 */
+.pnote{padding:12px 0}
+.ptoast.act{pointer-events:auto;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:4px 8px 4px 16px}
+.ptoast .tlink{color:var(--link)}
+.wglow.hold{animation:none;opacity:1}
+.ehd{padding-top:40px}
+
+/* ===== 12-05 대표 결정(확정안 흐름 01) 반영분 ===== */
+/* 아래 탭은 마당 위에 덮는다: 탭이 생겨도 장면은 그대로, 탭 높이만큼 아래 바닥이 덮인다 */
+.tabs.ovl{position:absolute;left:0;right:0;bottom:0;z-index:8}
+/* 오류 자리의 기다림 글(짧은 429). 12-05 정책으로 칸 아래 형식 도움말은 없다 */
+/* 기다림은 오류 크기(14/1.6) 보통 굵기 + 본색(12-05 글자 규칙) */
+.fhelp{margin-top:8px;font:400 var(--fs-2)/var(--lh-body) var(--f-body);color:var(--tx)}
+/* 꺼진 버튼: 속 비움 + 점선 테두리 + 보조 글자색. 남은 초는 본문체 .num(숫자 폭 고정, 12-05) */
+.btn[disabled]{background:none;border:2px dashed var(--on-bg-sub);color:var(--on-bg-sub);box-shadow:none;transform:none;cursor:default}
+.paper .btn[disabled],.sheet .btn[disabled]{border-color:var(--meta);color:var(--meta)}
+.cd{font-variant-numeric:tabular-nums}
+.otprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
+.otprow .btn{flex:none;margin:0}
+/* 긴 제한(1시간·하루·잠금): 오류가 아니라 기다림. 빨간 글 대신 먹 글 + 모래시계 */
+.errtag.wait{color:var(--ink);font-weight:400}
+.errtag.wait b{font-weight:700}
+/* 링크 화면 둘(연결 끊김 / 링크가 잘못됨) */
+.bad .h2{margin-top:4px}
+.cta .hint{font:var(--t-body);color:var(--tx-sub);text-align:center;margin-top:12px}
+/* 화면 목록 전용: 탭 없음/탭 있음 비교용 발끝 선 */
+.guide{position:absolute;left:0;right:0;height:0;border-top:2px dashed #FF8A1F;z-index:9;pointer-events:none}
+.guide span{position:absolute;left:8px;top:6px;font:700 13px/1.4 var(--f-body);background:#141414;color:#FFFFFF;padding:1px 6px;border-radius:4px}
+
+/* 화면 목록(정지 화면) */
+.doc{width:min(1100px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
+.doc h2{font:700 19px/1.4 var(--f-body);color:#FFFFFF;margin:24px 0 6px}
+.doc p{margin-top:4px}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1720px}
+.grp{flex-basis:100%;font:700 17px/1.4 var(--f-body);color:#FFFFFF;border-bottom:2px solid #5A5866;padding:18px 0 6px}
+.grp small{font:400 14px var(--f-body);color:#D2CEDB;margin-left:8px}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:700 15px/1.4 var(--f-body);color:#FFFFFF}
+.shot>.note{font-size:14px;line-height:1.55;color:#D2CEDB}
+.faces{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;max-width:1100px}
+.facecard{width:200px;background:#FFFDF6;color:#141414;border:2px solid #141414;border-radius:12px;box-shadow:0 4px 0 #000;padding:12px;font-size:14px;line-height:1.5}
+.facecard .fbg{height:150px;border-radius:8px;background:#0C1230;display:grid;place-items:center;margin-bottom:8px}
+.facecard svg{width:100px;height:110px}
+.facecard b{display:block;font-size:15px}
+
+/* ===== flow-02 추가분 (이번에 정해진 것만, docs: flow-02-before.md "기존 시안과 다른 점") ===== */
+/* 글쓰기 아래 줄의 글자 링크: "나만 보기로 바꾸기"(12-04), "다시 남기기"(12-05). 종이2 위 --link */
+.toolbar .w{flex:1;min-width:0}
+.toolbar .tlink{color:var(--link);margin-left:auto}
+/* 질문 시트 [질문] 목록 맨 아래: "질문 보태기"(12-04 선택지 5-2 버튼, 12-04 2-A 보조) · 30개 문장 · [함께한 사람] 맨 아래 "초대 링크 보내기"(12-04 Q10-6) */
+.sh-scroll .addq{margin:20px 0 8px}
+.qfull{margin:20px 0 4px}
+.qpick.fresh{background:var(--cta-soft)}
+/* 시트를 불러오지 못함 (flows 2 "시트 안 한 줄 + 다시 시도")
+   12-06 정함: 자리는 [질문] 칸 세로 가운데·글 가운데 정렬(2-6A), 버튼은 너비 꽉 찬 보조(2-6B 모양: 종이색, 먹 테두리, 그림자 없음) */
+.sfail{display:flex;flex-direction:column;align-items:stretch;justify-content:center;text-align:center;gap:8px;min-height:100%;box-sizing:border-box;padding:16px 0 48px}
+.sheet .sfail .btn{margin-top:8px}
+.sfail .tbd{align-self:center}
+/* 12-06 4-6: "나만 보는 답이에요 · 다시 남기기"를 한 덩어리로(가운뎃점이 혼자 떨어지지 않게). 링크는 문장 바로 뒤, 누름 영역 48px 그대로 */
+.toolbar .w.tight{flex:0 1 auto}
+.toolbar .tlink.near{margin-left:-4px}
+/* 질문 보태기 시트 = choices-1204 판 5 "5-2 시트"(.sh, .fl, .sg, .ta). 예비 질문(.alt)은 12-06에 뺐다. 선택은 1-B, 보조는 2-A, 글자는 12-05 역할 토큰 */
+.sheet.addsh{overflow-y:auto}
+.sheet .fl{display:block;font:var(--t-label);color:var(--ink);margin:16px 0 8px}
+.sheet .fl.first{margin-top:4px}
+.sg{display:flex;gap:4px;padding:4px;border:2px solid var(--ink);border-radius:16px;background:var(--paper2)}
+.sg button{flex:1;min-height:48px;border:2px solid transparent;border-radius:8px;background:none;font:400 var(--fs-3)/var(--lh-ui) var(--f-body);color:var(--meta)}
+.sg button[aria-checked="true"]{background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:0 2px 0 var(--ink);font-weight:700}
+.sg button:focus{outline:none}.sg button:focus-visible{outline:3px dashed var(--link);outline-offset:1px}
+.qta{display:block;width:100%;min-height:96px;border:3px solid var(--ink);border-radius:var(--r);background:#FFFFFF;padding:12px 16px;font:var(--t-body);color:var(--ink);resize:none;outline:none}
+.qta:focus{box-shadow:0 0 0 3px var(--cta)}
+.qta[aria-invalid="true"]{background:#FFE8E6}
+/* 시트 제목 아래 마감 한 줄(12-06 고를 것 3 B, system.md 9-2 상황 문구: --t-body 16 --tx-sub) */
+.addsh .lead.addwhen{margin:6px 0 0}
+.addsh .fl.first{margin-top:16px}
+/* 남기기 전 [함께한 사람]: 한 줄 + 초대 링크(12-06 Q2-7) */
+.rpan .pnote+.addq{margin-top:4px}
+.sheet .addgo{margin-top:20px}
+/* 화면 목록 전용: 자리 문구 표(.tbd)를 시트 안 줄 끝에 */
+.tbd.inl{margin-top:6px}
+
+
+/* ===== flow-04 추가분 (이번에 정해진 것만, docs: flow-04-season.md "기존 시안과 다른 점") ===== */
+/* 시즌 만들기 흐름 화면 = choices-1204 판 5 "맞춘 뒤"(종이 바탕, 머리 56px ← · ×, 1단계는 ← 자리 비움). 시즌 장식·진행 막대·단계 번호 없음(12-04) */
+.fh{flex:none;height:56px;display:flex;align-items:center;padding:0 8px}
+.fh .ibtn{color:var(--ink)}
+.fh .ibtn:focus{outline:none}.fh .ibtn:focus-visible{outline:3px solid var(--ink);outline-offset:-3px;border-radius:12px}
+.gap48{width:48px;flex:none}.grow{flex:1}
+.fscroll{flex:1;min-height:0;overflow-y:auto;padding:0 var(--pad) 24px;-webkit-overflow-scrolling:touch}
+/* 종이 위 큰 제목: 화면 제목(간판체 26, 먹, 그림자 없음) */
+.ft{font:var(--t-screen);letter-spacing:0;color:var(--ink);padding-top:4px}
+.fscroll>.lead{margin-top:6px}
+.cta2{flex:none;padding:12px var(--pad) 16px;background:var(--paper);box-shadow:0 -1px 0 var(--hair)}
+.cta2 .btn+.btn{margin-top:10px}
+.fscroll .flab{color:var(--ink)}
+/* 1단계 질문 세트 타일 (a4-season #13-1 → choices 1단계). 고른 타일 = 1-B: 먹 바깥선 + 눌림 + 체크 */
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+.tset{min-height:136px;padding:0;overflow:hidden;background:var(--paper);display:flex;flex-direction:column;align-items:stretch;border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);position:relative;font:inherit;text-align:left;color:var(--ink)}
+.tset .face{height:84px;display:grid;place-items:center;border-bottom:2px solid var(--ink);color:#141414}
+.tset .nm2{display:block;padding:8px 12px 10px;font:var(--t-row)}
+.tset .nm2 small{display:block;font:var(--t-meta);color:var(--meta);margin-top:2px}
+.tset[aria-checked="true"]{transform:translateY(3px);box-shadow:var(--shadow-press);outline:3px solid var(--ink);outline-offset:3px}
+.tset:focus{outline:none}.tset:focus-visible{outline:3px dashed var(--link);outline-offset:3px}
+.tset[aria-checked="true"]:focus-visible{outline:3px solid var(--ink)}
+.tset .chk{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#FFFFFF;display:none;place-items:center;border:2px solid #FFFFFF}
+.tset[aria-checked="true"] .chk{display:grid}
+/* 비활성 카드(12-06 12차 보충): 그림 면은 그대로 흐리게(빈 칸처럼 보이지 않게), 그림자 없음, 이름은 --meta(종이 위 6.6:1), 도장 "준비 중"(픽셀 15, 먹) */
+.tset.off{box-shadow:none;cursor:default;background:var(--paper2)}
+.tset.off .face{opacity:.45}
+.tset.off .nm2{color:var(--meta)}
+.tset.off .soon{position:absolute;top:10px;right:8px;transform:rotate(-6deg);background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:6px;padding:5px 8px 4px;font:var(--t-pixel);white-space:nowrap}
+.f-plaid{background-color:#D7263D;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 6px,transparent 6px 18px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 6px,transparent 6px 18px)}
+.f-gold{background:#F5C842;background-image:radial-gradient(rgba(255,255,255,.55) 1.5px,transparent 2px);background-size:14px 14px}
+.f-sky{background:#8EC5E8;background-image:radial-gradient(#FFFFFF 1.5px,transparent 2px);background-size:16px 16px}
+.f-pap{background:#F1EEE4;background-image:repeating-linear-gradient(0deg,transparent 0 13px,#D9D4C7 13px 14px)}
+/* 2단계 질문 다듬기 (choices 판 5: 구역 머리글로 묶음, a4-season #13 손맛 카드 + 오른쪽 손잡이, 끌기는 구역 안) */
+.zh{display:flex;align-items:center;gap:8px;margin:24px 0 8px;font:var(--t-label);color:var(--ink)}
+.zh svg{flex:none}
+.ql{list-style:none}
+.q13{display:flex;align-items:stretch;position:relative;margin-bottom:8px;background:#FFFFFF;color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);box-shadow:0 3px 0 var(--ink)}
+.q13 .qt{flex:1;min-width:0;display:flex;align-items:center;gap:8px;min-height:60px;padding:8px 4px 8px 12px;border:0;background:none;text-align:left;font:var(--t-body);color:var(--ink);border-radius:10px 0 0 10px}
+.q13 .qt .tx{flex:1;overflow-wrap:anywhere}
+.q13 .handle{width:56px;min-height:48px;display:grid;place-items:center;background:none;border:0;border-left:2px dashed #CFC8B6;flex:none;cursor:grab;color:#6F7480;border-radius:0 10px 10px 0}
+.q13 .handle i{display:grid;grid-template-columns:repeat(2,5px);gap:4px}
+.q13 .handle i b{width:5px;height:5px;background:currentColor;display:block}
+.q13.lift{transform:translate(6px,-8px) rotate(-1.4deg);box-shadow:0 8px 0 var(--ink);z-index:2;background:var(--cta-soft)}
+.q13.lift .handle{color:var(--ink)}
+.q13.fresh{background:var(--cta-soft)}
+.q13 .qt:focus{outline:none}.q13 .handle:focus{outline:none}
+.q13 .qt:focus-visible,.q13 .handle:focus-visible{outline:3px solid var(--ink);outline-offset:-4px}
+.drop{list-style:none;height:0;border-top:4px dashed var(--ink);margin:-2px 8px 6px;position:relative;z-index:1}
+.fscroll .chev,.sheet .chev{width:24px;font-size:22px;line-height:1;color:var(--meta)}
+.fscroll .addq{margin:24px 0 0}
+.fscroll .qfull{margin:24px 0 0;color:var(--ink)}
+/* 공개일 질문 표 (a4-season #13-2 마지막 칩 .c-open을 3단계로 옮김, 12-04 선택지. 픽셀 글자는 Galmuri14 15, 12-04 3-C) */
+.seg-chip{display:inline-block;font:var(--t-pixel);padding:5px 8px 4px;border:1.5px solid var(--ink);border-radius:6px;color:#141414;white-space:nowrap}
+.c-open{background:#F7B6C8}
+.q13.rq .qt{flex-direction:column;align-items:flex-start;gap:6px;padding:10px 12px}
+.q13.rq .qt .row1{display:flex;width:100%;align-items:center;gap:8px}
+/* 3단계: 날짜·시각 = 기기 선택기를 여는 줄(system.md 8-3) + 시각 빠른 고르기 칩. 달력 시트·"까지 38밤" 없음 */
+.irows{background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden;color:var(--ink)}
+.irw{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:0 8px 0 16px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:var(--t-body);color:var(--ink)}
+.irw:last-child{border-bottom:0}
+.irw .k{width:88px;flex:none;font:var(--t-label);color:var(--sub)}
+.irw .v{flex:1;min-width:0;font:400 var(--fs-3)/var(--lh-ui) var(--f-body)}
+.irw.ro .v{color:var(--sub)}
+.irw:focus{outline:none}.irw:focus-visible{outline:3px solid var(--ink);outline-offset:-3px}
+.irw:active:not(.ro){background:var(--cta-soft)}
+.dinps{position:relative;height:0;overflow:visible}
+.dinp{position:absolute;left:16px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
+/* 4단계 "누가" (a4-season #13-5): 선택 카드·요약 줄. 스위치 "함께한 사람도 링크를 보낼 수 있게"는 뺐다(12-04 Q10-6) */
+.choice{width:100%;min-height:76px;display:flex;align-items:center;gap:14px;padding:12px 16px;margin-bottom:12px;font:inherit;text-align:left;cursor:pointer}
+.choice b{display:block;font:var(--t-row)}
+.choice .s{display:block;font:var(--t-body);color:var(--sub)}
+.radio{width:24px;height:24px;border-radius:50%;border:2px solid var(--ink);flex:none;display:grid;place-items:center;background:#fff}
+.choice[aria-checked="true"]{background:var(--cta-soft)}
+.choice[aria-checked="true"] .radio::after{content:"";width:12px;height:12px;border-radius:50%;background:var(--ink)}
+.choice:focus{outline:none}.choice:focus-visible{outline:3px dashed var(--link);outline-offset:2px}
+.sumrows{margin-top:0}
+.sumrows .irw{cursor:default}
+/* 확인·오류 시트: 위험 확인의 마지막 버튼만 꽉 찬 빨강(system.md 5-1) */
+.btn.danger{background:var(--err);color:#FFFFFF}
+.dl{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:8px;background:none;border:0;color:var(--err);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.sheet .center{gap:10px}
+.sheet .center h2{text-align:center}
+.sheet .center .lead{text-align:center}
+.sheet .btn.ghost{margin-top:6px}
+.sheet .qquote{margin:8px 0 0;padding:12px 14px;border:2px solid var(--ink);border-radius:var(--r);background:#FFFFFF;font:var(--t-body);color:var(--ink);overflow-wrap:anywhere}
+.sheet .irows{margin-top:16px}
+.sheet .addgo{margin-top:20px}
+/* 예비 질문 줄(choices .alt, 비교안 2-4B에만) */
+.alt{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--hair)}
+.alt span{flex:1;font:var(--t-body)}
+.sheet .alt .btn{margin-top:0;flex:none}
+/* 초대 시트 (a4-season #14 링크 상자·카카오톡 버튼, final 8 "초대 링크 시트"). 카카오톡 버튼은 노란 바탕 + 자체 말풍선(로고 아님) */
+.btn.kakao{background:#FEE500;color:#141414}
+.linkbox{display:flex;align-items:center;gap:8px;min-height:64px;padding:6px 8px 6px 16px;margin-top:16px}
+.linkbox .url{flex:1;min-width:0;font:400 var(--fs-3)/var(--lh-ui) var(--f-body);color:var(--ink);overflow-wrap:anywhere}
+.sheet .linkbox .btn,.sheet .coderow .btn{margin-top:0;flex:none}
+.coderow{display:flex;align-items:center;gap:12px;min-height:56px;margin-top:16px;padding-top:12px;border-top:1px solid var(--hair)}
+.coderow .k{font:var(--t-label);color:var(--sub)}
+.coderow .code{flex:1;font:700 var(--fs-4)/var(--lh-ui) var(--f-body);font-variant-numeric:tabular-nums;color:var(--ink)}
+/* 시즌 주인 마당 머리: ← | 시즌 이름(두 줄까지) | 공유 | 관리 (12-06 4차, flow-02-before.md "디자이너가 판단한 것") */
+.yhead .tbtn{pointer-events:auto;flex:none;height:48px;padding:0 10px;background:none;border:0;color:#FFFFFF;font:var(--t-button-s);text-shadow:0 1px 0 #0C1230,0 0 3px #0C1230,0 0 6px #0C1230;border-radius:12px}
+.yhead .tbtn:focus{outline:none}.yhead .tbtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
+/* 긴 시즌 이름(11차 고를 것 5): 줄었을 때만 이름이 버튼, 누르면 전체 이름 말풍선(.ntag, 꼬리 위) */
+.yhead .tname{pointer-events:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;width:100%;min-height:48px;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-shadow:inherit;text-align:left;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;border-radius:8px}
+.yhead .tname:focus{outline:none}.yhead .tname:focus-visible{outline:3px dashed #FFF1A8;outline-offset:2px}
+.ntag.fulln{white-space:normal;max-width:calc(100% - 24px);font:var(--t-row);overflow-wrap:anywhere}
+.ntag.fulln::after{top:-8px;bottom:auto;transform:rotate(225deg)}
+/* 초대 코드 칸(12-06 12차 안 A): 실제 input 하나(투명) 위에 4칸 + 고정 "-" + 4칸을 그린다. 흐름 01과 같은 부품 */
+.codew{position:relative;width:100%}
+.codein{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text;z-index:1}
+.cbox{display:flex;align-items:center;gap:6px}
+.cbox span{flex:1;min-width:0;height:56px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;font:700 22px/1 var(--f-body);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
+.codew:focus-within .cbox span.cur{box-shadow:0 0 0 3px var(--cta)}
+.cdash{flex:none;width:18px;text-align:center;font:700 22px/1 var(--f-body);font-style:normal;color:var(--on-bg)}
+.codew [aria-invalid="true"]~.cbox span{background:#FFE8E6}
+/* 시즌 관리 (a4-season #15 → 종이 일반 헤더) */
+.gh{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.gh .ibtn{color:var(--ink)}
+.gh .htitle{flex:1;color:var(--ink);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+.mlab{display:block;font:var(--t-label);color:var(--ink);margin:20px 0 8px}
+/* 함께한 사람 얼굴 목록: 한 줄 5개(11차). 이름은 한 줄, 넘치면 "…"(화면 읽기는 전체) */
+.people{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 8px;padding:4px 0}
+.person{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;font:var(--t-meta);color:var(--ink);text-align:center}
+.person .pn{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person .own{margin:0}
+.mfoot{margin-top:24px;padding-top:8px;border-top:1px solid var(--hair)}
+.arch .q13{background:var(--paper2)}
+.arch .q13 .qt{cursor:default}
+.arch .btn.line.sm{align-self:center;margin-right:8px}
+.closedtag{display:inline-block;margin-top:8px;padding:4px 10px;border:1.5px solid var(--ink);border-radius:999px;font:var(--t-label);color:var(--ink);background:var(--paper2)}
+.placeholder{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 var(--pad);text-align:center}
+
+@media (max-width:430px){
+ .seg2{flex-wrap:wrap}
+ body{display:block;padding:0}
+ #mainPhone{width:100vw;height:100vh;height:100dvh;border-radius:0;box-shadow:none}
+ #mainPhone{--sb:env(safe-area-inset-top,0px)}
+ #mainPhone>.status>*{display:none}
+ .testbar{display:flex;flex:none;align-items:center;justify-content:center;width:100%;min-height:48px;padding:0 12px;border:0;border-bottom:1px solid rgba(0,0,0,.25);background:rgba(0,0,0,.22);color:inherit;font:600 13px/1.3 var(--f-body)}
+ .phone.paper .testbar{background:var(--paper2)}
+ .ctl{position:fixed;inset:0;z-index:100;display:none;width:auto;background:rgba(24,22,32,.97);overflow-y:auto;padding:28px 16px 40px;align-content:flex-start;justify-content:flex-start}
+ .ctl .ttl,.ctl .ctx{text-align:left}
+ .cgrp{flex-basis:100%;justify-content:space-between}
+ body.ctl-open .ctl{display:flex}
+ .cbtn.go{display:flex;align-items:center;justify-content:center;flex-basis:100%;min-height:56px;font-size:17px}
+ .doc,.board,.faces{padding:0 12px;margin-top:24px}
+}
+</style>
+</head>
+<body>
+
+<div class="ctl" id="ctl" role="region" aria-label="테스트 설정">
+ <p class="ttl">흐름 04 · 시즌 만들기·관리</p>
+ <p class="ctx">나 = <b>솔방울</b>(시즌 주인). 만들 시즌의 공개일 기본값은 12월 25일 저녁 7시. "남의 답 있음"이면 8명이 답을 남겨 두었어요(답 내용은 이 흐름에 없어요).</p>
+ <div class="cgrp"><span>시작</span><button type="button" class="cbtn" data-c="start" data-v="entry">웹 첫 주소(로그인 전)</button><button type="button" class="cbtn" data-c="start" data-v="create">새 시즌 만들기(로그인함)</button><button type="button" class="cbtn" data-c="start" data-v="yard">만든 시즌의 마당</button></div>
+ <div class="cgrp"><span id="lb-ac">로그인할 때</span><div class="seg2" role="group" aria-labelledby="lb-ac"><button type="button" data-c="acct" data-v="new" aria-pressed="true">처음(닉네임 짓기)</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">있던 계정</button></div></div>
+ <div class="cgrp"><span id="lb-pv">만든 시즌의 "누가"</span><div class="seg2" role="group" aria-labelledby="lb-pv"><button type="button" data-c="priv" data-v="" aria-pressed="true">링크가 있는 사람</button><button type="button" data-c="priv" data-v="1" aria-pressed="false">나만(혼자 시즌)</button></div></div>
+ <div class="cgrp"><span id="lb-mk">만들기</span><div class="seg2" role="group" aria-labelledby="lb-mk"><button type="button" data-c="make" data-v="ok" aria-pressed="true">바로 됨</button><button type="button" data-c="make" data-v="fail" aria-pressed="false">한 번 실패</button><button type="button" data-c="make" data-v="limit" aria-pressed="false">오늘 20개 넘음</button></div></div>
+ <div class="cgrp"><span id="lb-st">만든 시즌</span><div class="seg2" role="group" aria-labelledby="lb-st"><button type="button" data-c="stage" data-v="before" aria-pressed="true">공개 전</button><button type="button" data-c="stage" data-v="after" aria-pressed="false">공개 후</button><button type="button" data-c="stage" data-v="closed" aria-pressed="false">닫힘(공개 전)</button></div></div>
+ <div class="cgrp"><span id="lb-ot">남의 답</span><div class="seg2" role="group" aria-labelledby="lb-ot"><button type="button" data-c="others" data-v="no" aria-pressed="true">없음</button><button type="button" data-c="others" data-v="yes" aria-pressed="false">있음</button><button type="button" data-c="others" data-v="race" aria-pressed="false">지우는 사이 생김</button></div></div>
+ <div class="cgrp"><span id="lb-cu">코드 칸(웹 첫 주소)</span><div class="seg2" role="group" aria-labelledby="lb-cu"><button type="button" data-c="codeUi" data-v="A" aria-pressed="true">4칸 · 4칸(12차)</button><button type="button" data-c="codeUi" data-v="now" aria-pressed="false">고치기 전(비교)</button></div></div>
+ <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
+ <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
+</div>
+
+<div class="phone theme-night" id="mainPhone">
+ <div class="status" aria-hidden="true"><span>9:41</span><span style="display:flex;gap:6px;align-items:center"><svg width="18" height="12" viewBox="0 0 18 12"><rect x="0" y="8" width="3" height="4" fill="currentColor"/><rect x="5" y="5" width="3" height="7" fill="currentColor"/><rect x="10" y="2" width="3" height="10" fill="currentColor"/><rect x="15" y="0" width="3" height="12" fill="currentColor"/></svg><svg width="26" height="12" viewBox="0 0 26 12"><rect x=".5" y=".5" width="22" height="11" rx="3" fill="none" stroke="currentColor"/><rect x="2.5" y="2.5" width="16" height="7" rx="1.5" fill="currentColor"/><rect x="23.5" y="4" width="2" height="4" fill="currentColor"/></svg></span></div>
+ <button type="button" class="testbar" id="tbar" aria-label="테스트 설정 열기"></button>
+ <div class="screens"><div class="scr base"></div></div>
+ <div class="ptoast" role="status" aria-live="polite"></div>
+</div>
+
+<section class="doc" aria-label="화면 목록">
+ <h2>화면 목록 (위 프로토타입을 단계마다 멈춘 화면)</h2>
+ <p>각 화면도 눌러서 이어 갈 수 있다. 번호는 flow-04-season.md의 화면 번호다. 로그인 화면(번호, 인증번호, 닉네임 짓기)은 흐름 01 코드를 옮겨 프로토타입에서만 돈다. 정지 화면은 로그인 시트 하나만 그렸다.</p>
+</section>
+<main class="board" id="board"></main>
+
+<script>
+(function(){
+"use strict";
+
+/* ===== 그림 재료 (proto-yard에서 그대로) ===== */
+var PAL={K:"#141414",W:"#FFFFFF",w:"#C9CCEB",R:"#D7263D",r:"#9E1B2E",Y:"#F5C842",y:"#FFF1A8",G:"#2E7D4A",g:"#1C5A35",h:"#4FA865",
+ B:"#6B4126",P:"#F7B6C8",S:"#FFD9B8",C:"#F28CA0",E:"#1B1530",U:"#2F6FB5",u:"#A9CBF0",O:"#FF8A1F",V:"#8E5BB5",L:"#A9D6F0",b:"#5E3A1C",c:"#F2E3C6",X:"#E9E2D0"};
+var AV=[".....WW.....","....HHHH....","...HHHHHH...","..HHHHHHHH..","..hjhjhjhj..","..SSSSSSSS..","..SESSSSES..","..SESSSSES..","..SCSSSSCS..","...SSSSSS...","..FFFFFFFF..",".OOOFFOOOOO."];
+var HAND={
+ "귤껍질":{H:"#FF8A1F",h:"#FFF1A8",j:"#FF8A1F",F:"#2E7D4A",O:"#F5C842",bg:"#FFE7A8"},
+ "눈오리":{H:"#F2F4FF",h:"#2F6FB5",j:"#F2F4FF",F:"#D7263D",O:"#2F6FB5",bg:"#A9CBF0"},
+ "단팥":{H:"#9E1B2E",h:"#F7B6C8",j:"#9E1B2E",F:"#F5C842",O:"#6B4126",bg:"#F7B6C8"},
+ "도토리":{H:"#B5793A",h:"#2E7D4A",j:"#B5793A",F:"#FFF1A8",O:"#2E7D4A",bg:"#D9EBC4"},
+ "모과":{H:"#F5C842",h:"#2E7D4A",j:"#F5C842",F:"#8E5BB5",O:"#F5C842",bg:"#E8DDF6"},
+ "몽글":{H:"#F7B6C8",h:"#FFFFFF",j:"#F7B6C8",F:"#8E5BB5",O:"#F7B6C8",bg:"#FFFDF6"},
+ "붕어빵":{H:"#B5793A",h:"#F5C842",j:"#B5793A",F:"#2F6FB5",O:"#B5793A",bg:"#FFD7A8"},
+ "솔방울":{H:"#2E7D4A",h:"#D7263D",j:"#2E7D4A",F:"#F5C842",O:"#D7263D",bg:"#9ED9A8"},
+ "털실":{H:"#D7263D",h:"#FFFFFF",j:"#D7263D",F:"#2E7D4A",O:"#8E5BB5",bg:"#F1EEE4"},
+ "호빵":{H:"#FFFFFF",h:"#D7263D",j:"#FFFFFF",F:"#FF8A1F",O:"#D7263D",bg:"#FFC9B0"}
+};
+function pal(n){return HAND[n]||{H:"#2F6FB5",h:"#FFFFFF",j:"#2F6FB5",F:"#F5C842",O:"#2E7D4A",bg:"#F1EEE4"};}
+var TITLE="솔방울네 크리스마스 트리",OWNER="솔방울",LONG_TITLE="솔방울네 크리스마스 트리, 뜨개 모임 친구들과 함께 돌아보는 우리 한 해";
+/* 이 시즌에 이미 남긴 사람(proto의 10명에서 털실을 뺀 9명). 자리 순서: proto P10에서 털실 자리에 모과를 넣었다. 내가 남기면 마지막 자리(뒷줄 오른쪽)에 선다 */
+var OTHERS=["솔방울","모과","몽글","귤껍질","눈오리","붕어빵","단팥","호빵","도토리"];
+function byKo(a,b){return a.localeCompare(b,"ko");}
+function outline(map){var h=map.length,w=map[0].length,o=[];
+ for(var y=-1;y<=h;y++){var row="";for(var x=-1;x<=w;x++){var c=(map[y]&&map[y][x])||".";
+  if(c==="."){var n=[[0,1],[0,-1],[1,0],[-1,0]].some(function(d){var cc=map[y+d[1]]&&map[y+d[1]][x+d[0]];return cc&&cc!==".";});row+=n?"K":".";}else row+=c;}
+  o.push(row);}return o;}
+function artStr(map,px,p,cls){var r="";
+ for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c===".")continue;var f=(p&&p[c])||PAL[c];if(!f)continue;
+  r+='<rect x="'+(x*px)+'" y="'+(y*px)+'" width="'+px+'" height="'+px+'" fill="'+f+'"/>';}
+ return '<svg viewBox="0 0 '+(map[0].length*px)+' '+(map.length*px)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false"'+(cls?' class="'+cls+'"':'')+'>'+r+'</svg>';}
+var AVO=outline(AV);
+var ICO={
+ tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],
+ azit:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."],
+ sky:["...K....","...K....","KKKKKKK.","..KKK...","..K.K...",".K...K..","........"],
+ more:["........","........","KK.KK.KK","KK.KK.KK","........"],
+ close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"],
+ back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."],
+ hourglass:["KKKKKKK",".K...K.",".KK.KK.","..KKK..","...K...","..K.K..",".K.K.K.",".KKKKK.","KKKKKKK"],
+ sun:["....K....",".K.....K.","...KKK...","..KKKKK..","K.KKKKK.K","..KKKKK..","...KKK...",".K.....K.","....K...."],
+ star:["...K...","...K...","KKKKKKK",".KKKKK.","..KKK..",".KK.KK.","KK...KK"],
+ /* 새로: 주사위(다른 얼굴) */
+ dice:["KKKKKKK","K.....K","K.K...K","K..K..K","K...K.K","K.....K","KKKKKKK"],
+ /* 흐름 02: 더하기(choices-1204 plus 그대로) */
+ plus:["...K...","...K...","...K...","KKKKKKK","...K...","...K...","...K..."],
+ /* 흐름 02(12-06 초대 입구 C): 공유 = 위로 나가는 화살 + 받침. 같은 픽셀 규칙(9칸, 1칸 선) */
+ share:["....K....","...KKK...","..K.K.K..","....K....","....K....","K...K...K","K.......K","K.......K","KKKKKKKKK"]
+};
+function ico(name,size){var m=ICO[name],s=size||22,r="";
+ for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
+ return '<svg width="'+s+'" height="'+s+'" viewBox="-1 -1 '+(m[0].length+2)+' '+(m.length+2)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+/* a4-participant 도트 그림(그대로): 봉투, 휴대폰, 카카오 말풍선, 모래시계, 열린 편지, 경고 */
+var UIP={K:"#141414",W:"#FFFFFF",w:"#FFF6E0",R:"#D7263D",Y:"#F5C842",l:"#CFE6F5"};
+var SPR={
+ env:["KKKKKKKKKKKK","KKwwwwwwwwKK","KwKwwwwwwKwK","KwwKwwwwKwwK","KwwwKRRKwwwK","KwwwwRRwwwwK","KwwwwwwwwwwK","KKKKKKKKKKKK"],
+ phonepx:["KKKKKKK","KlllllK","KlllllK","KlllllK","KlllllK","KlllllK","KKKKKKK","KKKWKKK","KKKKKKK"],
+ kakao:["..KKKKKK..",".KKKKKKKK.","KKKKKKKKKK","KKKKKKKKKK",".KKKKKKKK.","..KKKKKK..","..KK......",".K........"],
+ hourglass:["KKKKKKKKK","KwwwwwwwK",".KYYYYYK.","..KYYYK..","...KYK...","....K....","...KwK...","..KwYwK..",".KwYYYwK.","KYYYYYYYK","KKKKKKKKK"],
+ openmail:["....KKKKKKKK....","....KwwwwwwK....","....KwRRRRwK....","KKKKKwwwwwwKKKKK","KwwKKwYYYwwKKwwK","KwwwKwwwwwwKwwwK","KwwwwKKKKKKwwwwK","KwwwwwKRRKwwwwwK","KwwwwKwRRwKwwwwK","KwwwKwwwwwwKwwwK","KwwKwwwwwwwwKwwK","KKKKKKKKKKKKKKKK"],
+ warn:["...R...","..RRR..","..RWR..",".RRWRR.",".RRRRR.","RRRWRRR","RRRRRRR"],
+ /* 새로(12-05): 끊어진 실 전화기(연결이 끊김), 작은 모래시계(긴 제한 = 기다림) */
+ cupphone:["KKKK..............KKKK","KYYK..............KYYK","KYYKK............KKYYK","KYYK.KK........KK.KYYK","KYYK...KK.Y..KK...KYYK","KYYK......Y.Y.....KYYK","KYYK.....Y........KYYK",".KK................KK."],
+ sand:["KKKKKKK",".KYYYK.","..KYK..","...K...","..KwK..",".KwYwK.","KKKKKKK"]
+};
+function spr(name,px){var m=SPR[name];return artStr(m,px,UIP).replace('<svg ','<svg width="'+(m[0].length*px)+'" height="'+(m.length*px)+'" ');}
+
+/* ===== 질문 (proto-yard 그대로) ===== */
+var ZONES=[{k:"past",n:"지난날"},{k:"now",n:"오늘"},{k:"next",n:"다가올 날"}];
+var Q=[
+ {z:"past",t:"올해 나를 신나게 한 작은 물건이나 장소는?"},
+ {z:"past",t:"올해 새로 해 본 것은?"},
+ {z:"past",t:"올해 자주 들은 노래는?"},
+ {z:"past",t:"올해 고마웠던 사람에게 한 줄"},
+ {z:"now",t:"요즘 하루 중 가장 좋아하는 시간은?"},
+ {z:"now",t:"지금의 나에게 이름을 붙인다면?"},
+ {z:"next",t:"다가올 날, 내년 이맘때쯤 문득 떠올리면 괜히 웃음이 날 것 같은 작은 장면 하나는? 누구와 어디에서 무엇을 하고 있을지, 떠오르는 만큼만 한 줄로 적어 봐도 좋아요."}
+];
+var ZICO={past:"hourglass",now:"sun",next:"star"};
+function qsOf(zk){var r=[];Q.forEach(function(q,i){if(q.z===zk)r.push(i);});return r;}
+function zoneOf(k){return ZONES.filter(function(z){return z.k===k;})[0];}
+function zoneHead(zk){return '<h4 class="grpl zh3">'+ico(ZICO[zk],18)+'<span>'+zoneOf(zk).n+'</span></h4>';}
+function zoneMark(zk,size){return '<span class="zmark">'+ico(ZICO[zk],size||18)+'<span>'+zoneOf(zk).n+'</span></span>';}
+
+/* ===== 사람 아이콘: 부위 조합 (12-05 Q1-8). 그림은 final 1-2 큰 사람(모자·머리·목도리·옷)을 18×20칸 픽셀로 ===== */
+var SKINS=[["#F7DCC4","#F2A7A0"],["#EFC29C","#E8968A"],["#D29A6C","#C46F5C"],["#A86A40","#C0604A"],["#6F4327","#A04A3C"]];
+var HAIRC=[["#231915","검은"],["#6B4126","갈색"],["#B5793A","밤빛"],["#E3C46A","금빛"],["#9A9AA6","회색"],["#C0392B","빨간"],["#2F6FB5","파란"],["#F28CA0","분홍"]];
+var HAIRS=["짧은","긴","단발","양갈래"];
+var TOPS=["털모자","귀마개","베레모","리본","안경","없음"];
+var CLOTH=[["#D7263D","빨간"],["#2F6FB5","파란"],["#2E7D4A","초록"],["#F5C842","노란"],["#8E5BB5","보라"],["#FF8A1F","주황"],["#F7B6C8","분홍"],["#F2E3C6","크림색"]];
+function randLook(rnd){rnd=rnd||Math.random;function k(n){return Math.floor(rnd()*n);}
+ return {k:k(SKINS.length),hs:k(HAIRS.length),hc:k(HAIRC.length),t:k(TOPS.length),tc:k(CLOTH.length),o:k(CLOTH.length),f:k(CLOTH.length)};}
+/* 견본 넷: 피부·머리 모양·머리색·모자·옷 색이 겹치지 않게 골랐다 */
+var SAMPLES=[{k:0,hs:0,hc:0,t:0,tc:0,o:2,f:3},{k:2,hs:1,hc:1,t:3,tc:6,o:1,f:7},{k:4,hs:3,hc:3,t:1,tc:1,o:4,f:0},{k:1,hs:2,hc:6,t:4,tc:0,o:3,f:1}];
+var OLD_NICK="털실",OLD_LOOK={k:1,hs:0,hc:1,t:0,tc:0,o:4,f:2};
+function lookPal(L){return {W:"#FFFDF6",T:CLOTH[L.tc][0],b:"#FFFDF6",A:HAIRC[L.hc][0],S:SKINS[L.k][0],C:SKINS[L.k][1],E:"#1B1530",G:"#DDEFFF",F:CLOTH[L.f][0],O:CLOTH[L.o][0],L:"#2A2F3A",K:"#141414"};}
+function lookMap(L){var W=18,H=20,g=[],y;for(y=0;y<H;y++){var r=[];for(var x=0;x<W;x++)r.push(".");g.push(r);}
+ function p(x,y,c){if(y>=0&&y<H&&x>=0&&x<W)g[y][x]=c;}
+ function hl(x0,x1,y,c){for(var x=x0;x<=x1;x++)p(x,y,c);}
+ var top=TOPS[L.t];
+ for(y=17;y<=19;y++){hl(6,7,y,"L");hl(10,11,y,"L");}
+ for(y=12;y<=16;y++)hl(4,13,y,"O");for(y=12;y<=15;y++){p(3,y,"O");p(14,y,"O");}p(3,16,"S");p(14,16,"S");
+ hl(4,13,10,"F");hl(4,13,11,"F");for(y=12;y<=14;y++)hl(10,11,y,"F");
+ if(L.hs===1){for(y=8;y<=12;y++){p(3,y,"A");p(14,y,"A");}}
+ for(y=5;y<=9;y++)hl(5,12,y,"S");
+ hl(4,13,5,"A");for(y=6;y<=7;y++){p(4,y,"A");p(13,y,"A");}
+ if(L.hs===1||L.hs===2){for(y=5;y<=9;y++){p(4,y,"A");p(13,y,"A");}}
+ if(L.hs===2){hl(5,7,6,"A");p(12,6,"A");}
+ if(L.hs===3){[[2,7],[2,8],[3,8],[1,9],[2,9],[2,10]].forEach(function(q){p(q[0],q[1],"A");p(17-q[0],q[1],"A");});}
+ p(7,7,"E");p(10,7,"E");p(6,8,"C");p(11,8,"C");
+ function dome(){hl(6,11,3,"A");hl(5,12,4,"A");}
+ if(top==="털모자"){hl(8,9,0,"W");hl(8,9,1,"W");hl(6,7,1,"T");hl(10,11,1,"T");hl(5,12,2,"T");hl(5,12,3,"T");hl(4,13,4,"b");}
+ else if(top==="귀마개"){dome();hl(6,11,2,"T");p(5,3,"T");p(12,3,"T");p(4,4,"T");p(13,4,"T");for(y=5;y<=7;y++){hl(3,4,y,"T");hl(13,14,y,"T");}}
+ else if(top==="베레모"){dome();p(9,1,"T");hl(5,12,2,"T");hl(4,13,3,"T");}
+ else if(top==="리본"){dome();p(11,2,"T");p(14,2,"T");hl(11,14,3,"T");p(11,4,"T");p(14,4,"T");}
+ else if(top==="안경"){dome();hl(6,8,6,"T");hl(9,11,6,"T");p(6,7,"G");p(8,7,"G");p(9,7,"G");p(11,7,"G");}
+ else dome();
+ return g.map(function(r){return r.join("");});}
+function bigFig(L,cls){return artStr(outline(lookMap(L)),5,lookPal(L),cls||"bigfig");}
+/* 눈길 위 작은 사람(proto FIG)·목록 얼굴(proto AV)에 같은 부위 색을 입힌다 */
+function figPalOf(L){var top=TOPS[L.t],hc=HAIRC[L.hc][0],tc=CLOTH[L.tc][0],hat=top==="털모자"||top==="베레모";
+ return {W:top==="털모자"?"#FFFDF6":hc,H:hat?tc:hc,j:hat?tc:hc,h:top==="털모자"?"#FFFDF6":((top==="귀마개"||top==="리본")?tc:hc),S:SKINS[L.k][0],C:SKINS[L.k][1],F:CLOTH[L.f][0],O:CLOTH[L.o][0],E:"#1B1530",bg:"#F1EEE4"};}
+function lookWords(L){var top=TOPS[L.t],w=HAIRC[L.hc][1]+" "+HAIRS[L.hs]+" 머리";
+ if(top!=="없음")w+=", "+CLOTH[L.tc][1]+" "+top;return w+", "+CLOTH[L.o][1]+" 옷";}
+
+/* ===== 장면 (proto-yard 그대로: sceneGeom, 캔버스, 하늘 띠, 눈, 칩, 트리 버튼, 반짝) ===== */
+var TOPH=56,ASKH=84,TABH=84;
+function sceneGeom(BW,H,HD){var S=4;HD=Math.max(TOPH,HD||0);
+ [7,6,5].some(function(s){if(62*s<=BW&&88*s+TOPH+ASKH<=H){S=s;return true;}return false;});
+ var CROP=Math.round(BW/2-65*S),T=Math.max(TOPH-8*S,Math.min(Math.round(H*.45-47*S),H-ASKH-96*S)),U1=(BW-CROP)/S;
+ var g={S:S,CROP:CROP,T:T,BW:BW,H:H,VU:BW/S,MOON:[Math.min(104,Math.floor(U1)-7),Math.max(11,Math.ceil((HD+4-T)/S)+5)],TOP:HD};
+ g.X=function(u){return CROP+u*S;};g.Y=function(v){return T+v*S;};return g;}
+function placeCanvas(k,g){k.width=130;k.height=96;k.style.left=g.CROP+"px";k.style.top=g.T+"px";k.style.width=130*g.S+"px";k.style.height=96*g.S+"px";}
+function mkCanvas(box,g){var cv=document.createElement("canvas");cv.setAttribute("aria-hidden","true");placeCanvas(cv,g);box.appendChild(cv);return cv;}
+function addBands(box,g,ref){var S=g.S,T=g.T,CROP=g.CROP;
+ if(T>0){var E=Math.ceil(T/S),sk=document.createElement("canvas"),sc=sk.getContext("2d"),sd=29,sr=function(){sd=(sd*16807)%2147483647;return sd/2147483647;};
+  sk.width=130;sk.height=E;sk.setAttribute("aria-hidden","true");sc.fillStyle="#0C1230";sc.fillRect(0,0,130,E);
+  for(var q=0,nq=Math.round(130*E*.008);q<nq;q++){var qx=Math.floor(sr()*130),qy=Math.floor(sr()*E);sc.fillStyle=sr()>.7?"#FFF6D8":"#B9C0F0";sc.fillRect(qx,qy,1,1);}
+  sk.style.left=CROP+"px";sk.style.top=(T-E*S)+"px";sk.style.width=130*S+"px";sk.style.height=E*S+"px";box.insertBefore(sk,ref);}
+ var sf=document.createElement("div");sf.setAttribute("aria-hidden","true");sf.style.cssText="position:absolute;left:0;right:0;bottom:0;top:"+(T+96*S)+"px;background:#ECEEFB";box.insertBefore(sf,ref.nextSibling);
+ addFore(box,g,sf);}
+/* 앞쪽 눈 바닥(12-05): 장면 아래 남는 자리를 같은 배율 픽셀로 채운다. 화면 아래에서 트리로 이어지는 눈길과 발자국,
+   눈 둔덕, 작은 눈 덮인 나무. 아래 탭이 생기면 이 바닥의 아래쪽이 탭에 덮인다(트리·사람 자리는 그대로) */
+function addFore(box,g,after){var S=g.S,top=g.T+96*S,E=Math.ceil(Math.max(0,g.H-top)/S)+1;if(E<2)return;
+ var cv=document.createElement("canvas");cv.width=130;cv.height=E;cv.setAttribute("aria-hidden","true");var c=cv.getContext("2d");
+ function R(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}function Px(x,y,col){R(x,y,1,1,col);}
+ function ell(cx,cy,rx,ry,col){for(var dy=-ry;dy<=ry;dy++){var w=Math.round(rx*Math.sqrt(Math.max(0,1-(dy*dy)/(ry*ry+.01))));R(cx-w,cy+dy,2*w+1,1,col);}}
+ R(0,0,130,E,"#ECEEFB");
+ /* 눈 둔덕(그늘 → 밝은 윗면) */
+ [[14,E-5,14,4],[118,E-8,12,3],[40,E+1,10,3]].forEach(function(m){ell(m[0],m[1]+1,m[2],m[3],"#D6D8F3");ell(m[0],m[1],m[2]-1,m[3]-1,"#F7F8FE");});
+ /* 눈길: 위(트리 앞 마당, 폭 ±7)에서 아래(가까운 쪽)로 넓어진다 */
+ for(var y=0;y<E;y++){var hw=Math.round(7+y*.4),l=65-hw,r=65+hw;R(l,y,r-l+1,1,"#E1E3F7");
+  if((y%2)===0){Px(l,y,"#CDD0EF");Px(r,y,"#CDD0EF");}else{Px(l-1,y,"#DADCF4");Px(r+1,y,"#DADCF4");}}
+ /* 발자국: 트리 쪽으로 걸어간 한 사람 */
+ for(var y=1,i=0;y<E-1;y+=3,i++){var fx=65+(i%2?2:-3),w=y>E/2?2:1;R(fx,y,w,2,"#BFC2E6");}
+ /* 눈 덮인 작은 나무 둘 */
+ [[22,E-14],[104,E-16]].forEach(function(t){var x=t[0],y0=t[1];R(x-1,y0+8,2,3,"#4A2C1A");
+  for(var k=0;k<8;k++){var w=Math.floor(k/2)+1;R(x-w,y0+k,2*w,1,k%3===0?"#F4F6FF":(k%2?"#1C5A35":"#2E7D4A"));}});
+ /* 반짝이는 눈 */
+ for(var y=0;y<E;y++)for(var x=0;x<130;x++){if(Math.abs(x-65)<9+y*.4)continue;if((x*7+y*13)%41===0)Px(x,y,"#FFFFFF");}
+ cv.style.left=g.CROP+"px";cv.style.top=top+"px";cv.style.width=130*S+"px";cv.style.height=E*S+"px";box.insertBefore(cv,after.nextSibling);}
+function addSnow(box){var sn=document.createElement("div");sn.className="snowfx";sn.setAttribute("aria-hidden","true");box.appendChild(sn);}
+function addCap(box,txt){var cap=document.createElement("span");cap.className="ycap";cap.textContent=txt;cap.setAttribute("aria-hidden","true");box.appendChild(cap);}
+function treeButton(box,g,avoid,onTree,hid){var L=g.X(40)-4,R=g.X(90)+4,T0=g.Y(12),B=g.Y(80),mid=g.X(65);
+ avoid.forEach(function(r){if(r.b<=T0||r.t>=B||r.r<=L||r.l>=R)return;
+  if(r.t>g.Y(76))B=Math.min(B,r.t);else if((r.l+r.r)/2<mid)L=Math.max(L,r.r);else R=Math.min(R,r.l);});
+ var b=document.createElement("button");b.type="button";b.className="treebtn";b.setAttribute("aria-label","트리: 질문 보기");if(hid)b.setAttribute("aria-describedby",hid);
+ b.style.left=Math.round(L)+"px";b.style.top=Math.round(T0)+"px";b.style.width=Math.round(R-L)+"px";b.style.height=Math.round(B-T0)+"px";
+ b.addEventListener("click",function(e){e.stopPropagation();onTree();});box.appendChild(b);return b;}
+function treeSparks(box,g){[[65,17],[58,40],[71,36],[55,52],[68,47],[77,56],[50,64],[63,61],[78,67]].forEach(function(p,i){var s=document.createElement("span");s.className="spk tsp"+(i%2?" b":"");s.setAttribute("aria-hidden","true");s.style.left=Math.round(g.X(p[0]+.5))+"px";s.style.top=Math.round(g.Y(p[1]+.5))+"px";box.appendChild(s);});}
+
+/* proto-yard Y3.paint 그대로 (a4-zones 시즌 마당 캔버스 130×96) */
+var FIG=["...W...","..HHH..",".HHHHH.",".hjhjh.",".SSSSS.",".SESES.",".CSSSC.","FFFFFF.",".OOOOF.",".OOOOO.",".E...E."];
+var ENV=["WWWWW","WwWwW","WWRWW","WWWWW"],BALL=["yXX","XXX","XXX"];
+function paint(cv,n,open,ppl,balls,ppos,moon){
+  var W=130,H=96;cv.width=W;cv.height=H;var c=cv.getContext("2d");
+  function R(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}
+  function Px(x,y,col){R(x,y,1,1,col);}
+  var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
+  function ell(cx,cy,rx,ry,col,a){c.globalAlpha=a||1;for(var dy=-ry;dy<=ry;dy++){var w=Math.round(rx*Math.sqrt(Math.max(0,1-(dy*dy)/(ry*ry+.01))));R(cx-w,cy+dy,2*w+1,1,col);}c.globalAlpha=1;}
+  function glow(cx,cy,r,col,a){[1,.66,.36].forEach(function(k){ell(cx,cy,Math.round(r*k),Math.round(r*k),col,a);});}
+  function spr(map,x,y,pal,ol){var h=map.length,w=map[0].length;
+   if(ol){for(var yy=-1;yy<=h;yy++)for(var xx=-1;xx<=w;xx++){var cc=map[yy]&&map[yy][xx];if(cc&&cc!==".")continue;
+    if([[0,1],[0,-1],[1,0],[-1,0]].some(function(d){var q=map[yy+d[1]]&&map[yy+d[1]][xx+d[0]];return q&&q!==".";}))Px(x+xx,y+yy,ol);}}
+   for(var j=0;j<h;j++)for(var i=0;i<w;i++){var ch=map[j][i];if(ch===".")continue;Px(x+i,y+j,(pal&&pal[ch])||PAL[ch]);}}
+  var sky=["#0C1230","#10173D","#141C4A","#1A2157","#222664","#2D2C70","#3B337B","#4A3A84"];
+  for(var y=0;y<64;y++){var i=Math.min(sky.length-1,Math.floor(y/8)),edge=(y%8)>=6&&i<sky.length-1;
+   for(var x=0;x<W;x++)Px(x,y,edge&&((x+y)%2===0)?sky[i+1]:sky[i]);}
+  for(var s=0;s<46;s++){var sx=Math.floor(rnd()*W),sy=Math.floor(rnd()*44);Px(sx,sy,rnd()>.7?"#FFF6D8":"#B9C0F0");}
+  [[18,8],[52,5],[88,14],[120,26]].forEach(function(p){Px(p[0],p[1],"#FFF6D8");Px(p[0]-1,p[1],"#9FA6E0");Px(p[0]+1,p[1],"#9FA6E0");Px(p[0],p[1]-1,"#9FA6E0");Px(p[0],p[1]+1,"#9FA6E0");});
+  var mx=moon?moon[0]:104,my=moon?moon[1]:11;
+  glow(mx,my,9,"#FFF1C9",.08);
+  for(var dy=-5;dy<=5;dy++)for(var dx=-5;dx<=5;dx++){if(dx*dx+dy*dy<=25&&(dx-2)*(dx-2)+(dy+1)*(dy+1)>16)Px(mx+dx,my+dy,"#FFF1C9");}
+  for(var x=0;x<W;x++){var h1=46+Math.round(3*Math.sin(x/10)+2*Math.sin(x/4.3+1));R(x,h1,1,64-h1,"#2A2660");Px(x,h1,"#7E7BC0");}
+  [[44,49],[50,48],[86,47],[92,49],[99,48],[70,45]].forEach(function(t){for(var k=0;k<8;k++){var w=Math.floor(k/2);R(t[0]-w,t[1]-8+k,2*w+1,1,"#191541");}Px(t[0],t[1]-8,"#6E6AB5");});
+  for(var x=0;x<W;x++){var h2=54+Math.round(2*Math.sin(x/7+2));R(x,h2,1,64-h2,"#211C4E");Px(x,h2,"#5F5AA5");}
+  var gr=[[60,"#AEB1DD"],[63,"#C3C6EB"],[67,"#D6D8F3"],[72,"#E3E5F8"],[80,"#ECEEFB"]];
+  for(var y=58;y<H;y++){var col="#ECEEFB",nx=null;for(var g=0;g<gr.length;g++){if(y>=gr[g][0]){col=gr[g][1];nx=gr[g+1];}}
+   if(y<60)col="#9DA0D4";for(var x=0;x<W;x++){var bump=y<62?Math.round(1.5*Math.sin(x/5)):0;if(y+bump<58)continue;Px(x,y,(nx&&y===nx[0]-1&&(x+y)%2)?nx[1]:col);}}
+  for(var y=64;y<H;y++)for(var x=0;x<W;x++){var d=Math.abs(x-65)/60+Math.abs(y-80)/17;if(d<=1&&d>.94&&(x+y)%2)Px(x,y,"#D3D5F1");else if(d<=.94&&(x*7+y*3)%23===0)Px(x,y,"#FFFFFF");}
+  R(27,39,4,8,"#7B3B30");R(27,38,4,1,"#FFFFFF");
+  c.globalAlpha=.55;[[29,35],[30,33],[29,31],[31,29],[30,27]].forEach(function(p){Px(p[0],p[1],"#A7A3D6");});c.globalAlpha=1;
+  R(7,51,25,15,"#8A5432");for(var y=53;y<66;y+=3)R(7,y,25,1,"#6E3F24");R(28,51,4,15,"#6E3F24");
+  R(6,51,1,15,"#2A1A12");R(32,51,1,15,"#2A1A12");
+  for(var k=0;k<=13;k++){var yy=38+k;R(19-k-1,yy,2*k+3,1,k<3?"#FFFFFF":(k%3===0?"#D6D8F3":"#EEF0FC"));Px(19-k-2,yy,"#3A3460");Px(19+k+2,yy,"#3A3460");}
+  R(4,52,31,1,"#3A3460");for(var x=6;x<33;x+=3)Px(x,53,"#FFFFFF");
+  glow(13,57,8,"#FFC24A",.14);
+  R(9,54,8,7,"#2A1A12");R(10,55,6,5,"#FFD27A");R(10,55,2,2,"#FFF0B8");R(12,55,1,5,"#5E3622");R(10,57,6,1,"#5E3622");
+  R(20,56,7,10,"#2A1A12");R(21,57,5,9,"#5E3622");Px(25,61,"#F5C842");
+  [[23,57],[22,58],[24,58],[22,59],[24,59],[23,60]].forEach(function(p){Px(p[0],p[1],"#2E7D4A");});Px(23,58,"#5E3622");Px(23,61,"#D7263D");
+  c.globalAlpha=.32;for(var k=0;k<6;k++)R(9-k,66+k,10+2*k,1,"#FFC870");c.globalAlpha=1;
+  var fy=function(x){return x<=65?80-(x-7)*18/58:62+(x-65)*18/58;};
+  for(var x=7;x<=123;x++){var by=Math.round(fy(x));Px(x,by-2,"#7A4A2E");Px(x,by-5,"#7A4A2E");Px(x,by-6,"#F3F4FD");}
+  for(var x=7;x<=123;x+=6){var by=Math.round(fy(x));R(x,by-7,2,7,"#8C5A35");R(x+1,by-7,1,7,"#5E3622");R(x,by-8,2,1,"#FFFFFF");R(x,by-7,2,1,"#2A1A12");}
+  var lc=["#FF4D5E","#FFD34D","#6CE08E","#7FD4FF"];
+  for(var x=9,k=0;x<=121;x+=3,k++){var by=Math.round(fy(x))-4;c.globalAlpha=.3;R(x-1,by-1,3,3,lc[k%4]);c.globalAlpha=1;Px(x,by,lc[k%4]);}
+  var sm=[[106,79,4],[106,72,3],[106,67,2]];ell(109,83,6,1,"#B4AEDF");
+  sm.forEach(function(b){for(var dy=-b[2]-1;dy<=b[2]+1;dy++)for(var dx=-b[2]-1;dx<=b[2]+1;dx++){var d=dx*dx+dy*dy;if(d<=(b[2]+1)*(b[2]+1)&&d>b[2]*b[2]+1)Px(b[0]+dx,b[1]+dy,"#3A3460");}});
+  sm.forEach(function(b){for(var dy=-b[2];dy<=b[2];dy++)for(var dx=-b[2];dx<=b[2];dx++){if(dx*dx+dy*dy<=b[2]*b[2]+1)Px(b[0]+dx,b[1]+dy,(dx+dy>b[2]-1)?"#C9CCEB":"#FFFFFF");}});
+  Px(105,66,"#1B1530");Px(107,66,"#1B1530");Px(108,67,"#FF8A1F");R(103,69,7,1,"#D7263D");R(108,70,1,2,"#D7263D");R(104,63,5,1,"#1B1530");R(105,61,3,2,"#1B1530");
+  Px(106,72,"#1B1530");Px(106,74,"#1B1530");
+  for(var k=0;k<8;k++){Px(26+k*4,70+Math.round(k*1.4),"#C3C6EB");Px(27+k*4,71+Math.round(k*1.4),"#C3C6EB");}
+  ell(82,86,24,4,"#ABA5DA");ell(78,86,14,2,"#9C95D0");
+  var cx=65,tiers=[[22,12,1,9],[31,14,4,14],[42,16,6,19],[55,20,8,25]],mask={};
+  tiers.forEach(function(t){for(var r=0;r<t[1];r++){var y=t[0]+r,hw=Math.round(t[2]+(t[3]-t[2])*r/(t[1]-1));for(var x=cx-hw;x<=cx+hw;x++)mask[x+","+y]=t;}});
+  function inT(x,y){return !!mask[x+","+y];}
+  R(62,74,7,6,"#4A2C1A");R(63,74,4,6,"#6B4126");
+  Object.keys(mask).forEach(function(k){var p=k.split(","),x=+p[0],y=+p[1],t=mask[k],hw=Math.round(t[2]+(t[3]-t[2])*(y-t[0])/(t[1]-1));
+   var col="#2E7D4A",rel=(x-cx)/Math.max(1,hw);
+   if(rel<-.55)col="#4FA865";else if(rel>.5)col="#1C5A35";else if(rel>.25&&(x+y)%2)col="#1C5A35";else if(rel<-.2&&(x+y)%2)col="#4FA865";
+   if(rel>.78)col="#24435E";
+   if((x*3+y*5)%11===0&&rel<.4)col="#7CC97F";
+   if(!inT(x-1,y)||!inT(x+1,y)||!inT(x,y+1)&&y!==t[0]+t[1]-1)col="#0B2A1B";
+   Px(x,y,col);});
+  Object.keys(mask).forEach(function(k){var p=k.split(","),x=+p[0],y=+p[1],t=mask[k];
+   if(y===t[0]+t[1]-1){Px(x,y,"#0B2A1B");if(x%3!==0&&inT(x,y-1)&&inT(x-1,y)&&inT(x+1,y))Px(x,y-1,(x-cx)>8?"#C9CCEB":"#F4F6FF");if(x%4===1)Px(x,y+1,"#0B2A1B");}});
+  tiers.forEach(function(t){var y0=t[0]+Math.round(t[1]*.3),y1=t[0]+Math.round(t[1]*.85),xl=cx-t[3],xr=cx+t[3];
+   for(var x=xl;x<=xr;x++){var y=Math.round(y0+(y1-y0)*(x-xl)/(xr-xl));if(inT(x,y)&&inT(x-1,y)&&inT(x+1,y))Px(x,y,x%4===0?"#FFF1A8":"#F5C842");}});
+  glow(65,18,open?11:7,"#FFD34D",open?.16:.12);
+  [[0,-3],[0,-2],[-1,-1],[0,-1],[1,-1],[-3,0],[-2,0],[-1,0],[0,0],[1,0],[2,0],[3,0],[-1,1],[0,1],[1,1],[-2,2],[2,2]].forEach(function(d){Px(65+d[0],18+d[1],"#FFD34D");});
+  Px(65,18,"#FFFFFF");Px(64,17,"#FFF1A8");
+  seed=5;var lights=Object.keys(mask).filter(function(){return rnd()<(open?.07:.035);});
+  lights.forEach(function(k,ii){var p=k.split(","),x=+p[0],y=+p[1];if(!inT(x-1,y)||!inT(x+1,y))return;var col=open?["#FFF4C2","#FF8FA0","#9EE6FF","#FFE07A"][ii%4]:"#FFF4C2";
+   c.globalAlpha=.35;R(x-1,y-1,3,3,col);c.globalAlpha=1;Px(x,y,col);});
+  R(58,78,15,7,"#2A1A12");R(59,79,13,5,"#C8283C");R(59,81,13,1,"#F5C842");R(59,79,13,1,"#E8505F");R(68,79,4,5,"#9E1B2E");Px(68,81,"#C9A030");
+  spr(["RRYRR","RRYRR","YYYYY","RRYRR"],49,80,{R:"#2F6FB5",Y:"#FFFFFF"},"#1B1530");
+  spr(["..Y..","PPYPP","PPYPP","PPYPP"],75,80,{P:"#F5C842",Y:"#D7263D"},"#1B1530");
+  var spots=[[65,30],[58,40],[71,39],[55,52],[66,50],[77,53],[52,64],[63,62],[75,66],[84,71],[47,72],[60,71],[71,73]];
+  if(open&&balls!==-1){var bc=["#D7263D","#F5C842","#2F6FB5","#F7B6C8","#FF8A1F","#FFFFFF","#8E5BB5"];
+   var all=spots.concat([[62,45],[80,61],[56,58],[69,57],[50,68],[79,74]]);
+   if(balls)all=[[65,30],[60,47],[57,66],[72,64],[64,72]].slice(0,balls);
+   all.forEach(function(p,ii){Px(p[0],p[1]-2,"#F5C842");spr(BALL,p[0]-1,p[1]-1,{X:bc[ii%bc.length]},"#1B1530");});}
+  for(var q=0;q<Math.min(n,spots.length);q++){var p=spots[q];Px(p[0],p[1]-3,"#F5C842");spr(ENV,p[0]-2,p[1]-2,null,"#1B1530");}
+  ell(121,90,10,2,"#FFE6A8",.55);glow(121,60,12,"#FFD36A",.12);
+  R(120,63,3,26,"#2B2840");R(121,63,1,26,"#4A4670");R(118,88,7,2,"#2B2840");
+  R(118,57,7,7,"#2B2840");R(119,58,5,5,"#FFE08A");R(119,58,2,2,"#FFF6D0");R(117,56,9,1,"#2B2840");R(118,55,7,1,"#FFFFFF");
+  if(ppos){ppos.forEach(function(p){ell(p[0]+3,p[1]+11,4,1,"#B4AEDF");spr(FIG,p[0],p[1],pal(p[2]),"#1B1530");});}
+}
+
+/* 눈길 위 사람 (proto waitCrowd·fitRows·drawCrowd). 자리 틀은 10자리로 고정해서 사람이 하나 늘어도 남의 자리가 움직이지 않는다 */
+var SLOTS=[[19,83],[31,83],[43,83],[55,83],[67,83],[79,83],[91,83],[103,83],[26,70],[93,70]];
+function waitCrowd(set){var out=[];set.forEach(function(n,i){var s=SLOTS[i];if(s)out.push({x:s[0],y:s[1],n:n});});return out.sort(function(a,b){return a.y-b.y;});}
+function fitRows(list,VU){var rows={};
+ SLOTS.forEach(function(s){var cc=s[0]+3.5,r=rows[s[1]]||(rows[s[1]]={a:1e9,b:-1e9});r.a=Math.min(r.a,cc);r.b=Math.max(r.b,cc);});
+ return list.map(function(p){var r=rows[p.y],w=7,m=(r.a+r.b)/2,k=r.b>r.a?Math.min(1,(VU-w-2.4)/(r.b-r.a)):1;return {x:65+(p.x+w/2-m)*k-w/2,y:p.y,n:p.n};});}
+/* 가린 사람(12-05, 대표 A안 뒷모습): 트리를 바라보고 선 뒷모습. 얼굴·닉네임 없음.
+   모자·머리·목도리·옷 색은 자리마다 무작위이고 그 사람의 사람 아이콘과 상관없다(같은 사람도 들어올 때마다 다르게 보인다) */
+var FIG_BACK=["...W...","..HHH..",".HHHHH.",".hjhjh.",".AAAAA.",".AAAAA.",".AAAAA.","FFFFFF.",".OFOOO.",".OOOOO.",".E...E."];
+function anonPal(rnd){function k(a){return a[Math.floor(rnd()*a.length)];}
+ var hat=k(CLOTH)[0],band=rnd()<.5?"#FFFDF6":k(CLOTH)[0];
+ return {W:"#FFFDF6",H:hat,j:hat,h:band,A:k(HAIRC)[0],F:k(CLOTH)[0],O:k(CLOTH)[0],E:"#2A2F3A"};}
+function seeded(s){return function(){s=(s*16807)%2147483647;return s/2147483647;};}
+function figDraw(c,map,x,y,p,ol){var h=map.length,w=map[0].length;function P(xx,yy,col){c.fillStyle=col;c.fillRect(x+xx,y+yy,1,1);}
+ c.globalAlpha=.7;c.fillStyle="#B4AEDF";c.fillRect(x,y+h,w,1);c.globalAlpha=1;
+ for(var yy=-1;yy<=h;yy++)for(var xx=-1;xx<=w;xx++){var cc=map[yy]&&map[yy][xx];if(cc&&cc!==".")continue;
+  if([[0,1],[0,-1],[1,0],[-1,0]].some(function(d){var q=map[yy+d[1]]&&map[yy+d[1]][xx+d[0]];return q&&q!==".";}))P(xx,yy,ol);}
+ for(var j=0;j<h;j++)for(var i=0;i<w;i++){var ch=map[j][i];if(ch===".")continue;P(i,j,(p&&p[ch])||PAL[ch]);}}
+
+/* 한국어 조사, 시각 */
+function jong(s){var c=s.charCodeAt(s.length-1);if(c<0xAC00||c>0xD7A3)return -1;return (c-0xAC00)%28;}
+/* 조사 "로/으로"(12-06 8차): 한글 끝 = 받침 없음·ㄹ 받침 → 로, 그 밖 → 으로.
+   숫자 끝 = 숫자 읽기로. 한 자리: 0 영·3 삼·6 육 → 으로, 1 일·7 칠·8 팔(ㄹ)과 2·4·5·9(받침 없음) → 로.
+   끝이 0인 여러 자리 수(10, 100 …)는 자릿수 읽기의 끝 글자로: 십·백·천·만·억·경 → 으로, 조 → 로.
+   영문·이모지 끝은 그대로 "로" */
+function ro(s){s=String(s).replace(/\s+$/,"");var j=jong(s);if(j>=0)return (j===0||j===8)?"로":"으로";
+ var m=/(\d+)$/.exec(s);if(!m)return "로";var d=m[1],last=d.charAt(d.length-1);
+ if(last!=="0")return "036".indexOf(last)>=0?"으로":"로";
+ var n=d.replace(/^0+/,"");if(!n)return "으로";/* 0, 00: 영 */
+ var k=n.length-n.replace(/0+$/,"").length;/* 끝의 0 개수 = 자릿수 */
+ var unit=k<4?["","십","백","천"][k]:(["만","억","조","경"][Math.floor(k/4)-1]||"경");
+ return jong(unit)===0?"로":"으로";}
+var REDUCED=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+/* 닉네임 겹침 비교 키(12-05 B, 12-06 8차): 띄어쓰기 무시("포근한 털실" = "포근한털실"), 영문 대소문자 무시. 화면에는 쓴 그대로 보인다 */
+function nkey(s){return s.replace(/\s+/g,"").toLowerCase();}
+var TAKEN=OTHERS.concat(["털실","가랑비","별사탕","유자차","크리스마스눈사람"]).map(nkey);
+var BLOCK=["운영자","관리자","retrospect"];
+/* 닉네임 제안 꾸밈말(12-06 8차): copy-a-1206.md 2절 152개 + "졸린", "엉뚱한", "배고픈" = 155개. 모두 4자 이하(띄어쓰기 포함) */
+var MODS=["포근한","따끈한","따스한","따뜻한","보드라운","말랑한","폭신한","촉촉한","산뜻한","상쾌한","선선한","시원한","청량한","아늑한","향긋한","달콤한","고소한","상큼한","새콤한","쫀득한","바삭한","싱그러운","맑은","은은한","잔잔한","고요한","차분한","느긋한","한가로운","한적한","여유로운","홀가분한","개운한","설레는","두근대는","궁금한","신나는","즐거운","반가운","꿈 많은","반짝이는","빛나는","사뿐한","나풀대는","살랑이는","소곤대는","볕 좋은","꿈꾸는","노래하는","춤추는","웃는","걷는","쉬는","산책하는","여행하는","헤엄치는","기다리는","돌아보는","책 읽는","글 쓰는","빵 굽는","별 보는","꽃 심는","아침의","새벽의","한낮의","오후의","저녁의","한밤의","주말의","휴일의","일요일의","달빛","별빛","햇살","햇볕","노을","노을빛","물빛","하늘빛","이슬","안개","구름","바람","솔바람","산들바람","바람결","밤바람","바닷바람","물결","파도","은하수","별자리","별똥별","초승달","보름달","낮달","달무리","반딧불","모닥불","등불","숲속의","창가의","언덕의","골목의","정원의","마당의","들판의","강가의","다락방의","바닷가의","구름 위","별 아래","숲길","오솔길","골목길","꽃길","시냇물","호숫가","나들이","소풍","들꽃","꽃잎","풀잎","나뭇잎","솔잎","조약돌","새소리","빗소리","솜사탕","휘파람","콧노래","쉼표","느낌표","물음표","우표","엽서","그림엽서","편지","일기장","책갈피","연필","필름","카세트","타자기","오르골","만화경","망원경","돋보기","나침반","종이배","풍선","졸린","엉뚱한","배고픈"],NOUNS=["눈송이","귤","양말","호떡","별빛"];
+var CODE_OK="7K3MQ9TD";
+
+
+/* ===== 흐름 04에서 더한 그림 (choices-1204 ICO 그대로) ===== */
+ICO.face=[".KKKKK.","K.....K","K.K.K.K","K.....K","K.KKK.K","K.....K",".KKKKK."];
+ICO.check=["......K",".....KK","K...KK.","KK.KK..",".KKK...","..K...."];
+/* 1단계 "연말 회고" 타일 그림: choices ART.tree 그대로 */
+var TREEART=["...Y...","..GGG..",".GgGGG.","..GGG..",".GGgGG.","GGGGGGG",".GgGGG.","GGGGgGG","...B..."],TREEPAL={Y:"#C9C3B4",G:"#2E7D4A",g:"#1C5A35",B:"#6B4126"};
+/* 429 기다림 길이(흐름 01 waitLen 그대로): 3601초 이상이면 시간 단위 올림 */
+function waitLen(sec){sec=Math.max(1,Math.ceil(+sec||0));if(sec>3600)return Math.min(24,Math.max(2,Math.ceil(sec/3600)))+"시간쯤";
+ var m=Math.min(60,Math.max(5,Math.ceil(sec/300)*5));return m===60?"1시간쯤":m+"분쯤";}
+
+/* ===== 흐름 04 데이터 ===== */
+var SETS=[{k:"year",n:"연말 회고",s:"크리스마스 트리",f:"f-plaid"},{k:"chal",n:"n일 챌린지",s:"하루 한 질문",f:"f-gold",i:"sun",off:true},{k:"rel",n:"관계 회고",s:"곁에 있는 사람",f:"f-sky",i:"face"},{k:"own",n:"직접 짓기",s:"빈 질문지에서",f:"f-pap",i:"plus"}];
+/* 연말 회고 질문: a4-season #13-2 원본 그대로(공개일 질문은 3단계로). 다른 세트의 문장은 정해지지 않아(❓Q10-8) 시안은 같은 질문을 쓴다 */
+var Q13=[["past","올해 나를 신나게 한 작은 물건이나 장소는?"],["past","올해의 나에게 이름을 붙인다면?"],["past","올해 나에게 주는 상은?"],["past","작년의 나라면 안 했을 일, 올해 해 본 것은?"],["now","요즘 하루 중 기다려지는 작은 낙은?"],["next","내년 크리스마스, 어디서 무엇을 먹고 있을까?"]];
+var EXTRA=[["past","올해 새로 해 본 것은?"],["past","올해 자주 들은 노래는?"],["past","올해 고마웠던 사람에게 한 줄"],["past","올해 처음 가 본 곳은?"],["past","올해 가장 많이 웃은 날은?"],["past","올해 손으로 만든 것은?"],["past","올해 마음에 남은 말 한마디는?"],["past","올해 자주 먹은 음식은?"],["past","올해 찍은 사진 중 하나를 고른다면?"],["past","올해 자주 걸은 길은?"],
+ ["now","요즘 자주 하는 말은?"],["now","지금 가방 속에 꼭 있는 것은?"],["now","요즘 나를 편하게 하는 것은?"],["now","지금 곁에 있는 사람에게 한 줄"],["now","요즘 궁금한 것은?"],["now","오늘 창밖은 어떤가요?"],["now","지금 듣고 싶은 노래는?"],
+ ["next","내년에 가 보고 싶은 곳은?"],["next","내년의 나에게 한 줄"],["next","해 보고 싶은 작은 일 하나는?"],["next","다음 계절에 입고 싶은 옷은?"],["next","다시 만나고 싶은 사람은?"],["next","다가올 날, 기대되는 작은 장면 하나는?"],["next","다음 크리스마스에 듣고 싶은 노래는?"]];
+var RQ0="지금 이 답들을 읽는 기분은?";/* 공개일 질문 기본 문장(12-04) */
+/* 관계 회고(12-06 13차): docs/content/questions/relationship.md 기본 6개 + 공개일 질문 7번. 2·3번은 12-06 14차 문장 */
+var QREL=[["past","누군가와 함께라서 더 맛있던 음식은?"],["past","최근 누군가의 이야기에서 배운 것은?"],["past","누군가에게 고마웠던 작은 일은?"],["now","요즘 누군가와 자주 나누는 이야기는?"],["now","사람들이 나를 떠올릴 때 같이 떠오를 물건은?"],["next","곁에 있는 사람과 같이 가 보고 싶은 곳은?"]];
+var RQ={year:RQ0,rel:"이 답들을 읽고 새로 알게 된 것은?",chal:RQ0,own:RQ0};
+/* 긴 닉네임 한 명(관리 함께한 사람 한 줄 "…" 확인용, 20자 안) */
+var QMAX=30,ME0="솔방울",OTH=["모과","몽글","귤껍질","눈오리","붕어빵","단팥","호빵","도토리","포근한 뜨개 모임 털실"];
+var INV_URL="retro.dogu.im/i/7K3M-Q9TD",INV_CODE="7K3M-Q9TD";
+var WD=["일","월","화","수","목","금","토"];
+function pad2(n){return ("0"+n).slice(-2);}
+function isoOf(d){return d.getFullYear()+"-"+pad2(d.getMonth()+1)+"-"+pad2(d.getDate());}
+function dOf(iso){var p=iso.split("-");return new Date(+p[0],+p[1]-1,+p[2]);}
+function fmtDate(iso){var d=dOf(iso);return (d.getMonth()+1)+"월 "+d.getDate()+"일 "+WD[d.getDay()]+"요일";}
+function fmtDateS(iso){var d=dOf(iso);return (d.getMonth()+1)+"월 "+d.getDate()+"일";}
+/* 시각 말: 새벽(0–5) 아침(6–11) 낮 12시 오후(13–17) 저녁(18–23). 분이 있으면 "7시 30분" */
+function fmtTime(t){var p=t.split(":"),h=+p[0],m=+p[1],w=h<6?"새벽":h<12?"아침":h===12?"낮":h<18?"오후":"저녁",hh=h===0?12:(h>12?h-12:h);return w+" "+hh+"시"+(m?" "+m+"분":"");}
+function addDays(iso,n){var d=dOf(iso);d.setDate(d.getDate()+n);return isoOf(d);}
+
+/* ================= 한 폰 = 한 앱. 위 큰 폰과 아래 정지 화면이 같은 코드로 돈다 ================= */
+var APPN=0;
+function App(phone,cfg){
+ var U="f"+(++APPN)+"-";
+ var host=phone.querySelector(".screens"),base=host.querySelector(".base"),toastEl=phone.querySelector(".ptoast");
+ var BOARD=!!cfg.board,RM=BOARD||REDUCED;
+ /* 시안 속 "오늘": 정지 화면은 2026-12-06 오후 3시로 고정 */
+ var NOW=BOARD?new Date(2026,11,6,15,0):new Date(),TODAY=isoOf(NOW);
+ var stage=cfg.stage||"before";
+ var S={logged:!!cfg.logged,acct:cfg.acct||"new",nick:cfg.logged?ME0:null,look:null,face:null,pending:null,
+  set:"year",theme:"연말 회고",qs:[],rqText:RQ0,rDate:"2026-12-25",rTime:"19:00",name:"",color:"night",who:"link",
+  dirty:false,made:false,revealed:stage==="after",closed:stage==="closed",others:cfg.others==="yes",race:cfg.others==="race",
+  tDate:null,tTime:"19:00",arch:[],editId:null,addZ:"now",failNext:cfg.make==="fail",limit:cfg.make==="limit",seenIntro:false,baseKind:null,timers:[],
+  codeUi:cfg.codeUi||"A"};
+ var NEXTID=1;
+ function mkQ(z,t,o){o=o||{};return {id:NEXTID++,z:z,t:t,ans:!!o.ans,by:o.by||"me"};}
+ function loadSet(k,n){S.qs=k==="own"?[]:(k==="rel"?QREL:Q13).map(function(q){return mkQ(q[0],q[1]);});
+  for(var i=0;n&&S.qs.length<n&&i<EXTRA.length;i++)S.qs.push(mkQ(EXTRA[i][0],EXTRA[i][1]));
+  if(n&&n<S.qs.length)S.qs=S.qs.slice(0,n);
+  S.qs.sort(function(a,b){return "past now next".indexOf(a.z)-"past now next".indexOf(b.z);});}
+ loadSet("year",+(cfg.qn||0));
+ function tDefault(){S.tDate=addDays(S.rDate,14);S.tTime=S.rTime;}/* 지난 시즌 전환 = 공개일 + 2주(12-04) */
+ tDefault();
+ /* 만든 시즌(관리 확인용): 남의 답이 있으면 질문 몇 개에 답이 있고, 모과가 질문 하나를 보탰다 */
+ function seedMade(){S.made=true;S.name=cfg.title||TITLE;S.nick=S.nick||ME0;if(cfg.priv){S.who="private";S.others=false;}
+  if(S.others){[0,2,3,4].forEach(function(i){if(S.qs[i])S.qs[i].ans=true;});var q=mkQ("now","요즘 가장 자주 웃게 하는 사람은?",{by:"모과"});
+   var at=S.qs.map(function(x){return x.z;}).lastIndexOf("now");S.qs.splice(at+1,0,q);}}
+ var LAYERS=[],YARD=null,INTRO_T=null,tt=null;
+ function later(fn,ms){var t=setTimeout(fn,ms);S.timers.push(t);return t;}
+ function qsOfZ(zk){return S.qs.filter(function(q){return q.z===zk;});}
+ function qById(id){return S.qs.filter(function(q){return q.id===id;})[0]||S.arch.filter(function(q){return q.id===id;})[0];}
+ function canEditRule(){return !S.made||(!S.revealed&&!S.closed);}
+
+ /* ----- 화면 쌓기 (흐름 02 그대로) ----- */
+ function topLayer(){return LAYERS[LAYERS.length-1]||null;}
+ function topScreen(){for(var i=LAYERS.length-1;i>=0;i--)if(LAYERS[i].kind==="screen")return LAYERS[i];return null;}
+ function syncPaper(){var s=topScreen();phone.classList.toggle("paper",!!(s?s.paper:S.baseKind==="paper"));phone.classList.toggle("nighttop",!s&&S.baseKind==="yard");}
+ function syncInert(){var all=[base];LAYERS.forEach(function(L){all=all.concat(L.els);});var on=topLayer()?topLayer().els:[base];
+  all.forEach(function(e){if(on.indexOf(e)>=0)e.removeAttribute("inert");else e.setAttribute("inert","");});}
+ function focusIn(el){if(BOARD)return;var f=el.querySelector("[data-autofocus]")||el.querySelector("button:not([disabled]),input,textarea");if(f){try{f.focus({preventScroll:true});}catch(e){}}}
+ function restore(L){if(BOARD)return;var r=L&&L.ret;if(r&&r.focus&&document.body.contains(r)){try{r.focus({preventScroll:true});}catch(e){}}}
+ function pushScreen(inner,opts){opts=opts||{};hideToast();var from=opts.from||"r";
+  var el=document.createElement("div");el.className="scr"+(opts.paper?" paperscr":"")+(RM?"":(from==="b"?" off-b":" off-r"));el.innerHTML=inner;host.appendChild(el);
+  void el.offsetWidth;el.classList.remove("off-r","off-b");
+  var L={kind:"screen",els:[el],from:from,paper:!!opts.paper,data:opts.data||{},ret:document.activeElement};LAYERS.push(L);
+  syncPaper();syncInert();focusIn(el);return L;}
+ function pushSheet(inner,label,cls,data){hideToast();var sc=document.createElement("div");sc.className="scrim";sc.dataset.act="close";sc.setAttribute("aria-hidden","true");
+  var sh=document.createElement("div");sh.className="sheet"+(cls?" "+cls:"");sh.setAttribute("role","dialog");sh.setAttribute("aria-modal","true");sh.setAttribute("aria-label",label);sh.innerHTML=inner;
+  host.appendChild(sc);host.appendChild(sh);void sh.offsetWidth;sc.classList.add("on");sh.classList.add("on");
+  var L={kind:"sheet",els:[sc,sh],data:data||{},ret:document.activeElement};LAYERS.push(L);syncPaper();syncInert();focusIn(sh);return L;}
+ function hideLayer(L,instant){if(L.kind==="screen")L.els[0].classList.add(L.from==="b"?"off-b":"off-r");else L.els.forEach(function(e){e.classList.remove("on");});
+  L.els.forEach(function(e){e.setAttribute("inert","");});
+  setTimeout(function(){L.els.forEach(function(e){e.remove();});},(instant||RM)?0:220);}
+ function closeTop(instant){var L=LAYERS.pop();if(!L)return;hideLayer(L,instant);syncPaper();syncInert();restore(L);if(L.data&&L.data.onClose)L.data.onClose();}
+ function closeAll(instant){var first=LAYERS[0];while(LAYERS.length)hideLayer(LAYERS.pop(),instant);syncPaper();syncInert();if(first)restore(first);}
+ /* 시트가 열려 있으면 토스트를 시트 위로 올린다(시트 안 버튼을 가리지 않게, 디자이너) */
+ function toast(msg){clearTimeout(tt);toastEl.className="ptoast";toastEl.textContent=msg;var L=topLayer();toastEl.style.bottom=(L&&L.kind==="sheet")?(L.els[1].offsetHeight+12)+"px":"";void toastEl.offsetWidth;toastEl.classList.add("on");if(!BOARD)tt=setTimeout(hideToast,2000);}
+ function hideToast(){clearTimeout(tt);toastEl.classList.remove("on","act");toastEl.textContent="";}
+ function setErr(scr,slotSel,html,field){var sl=scr.querySelector(slotSel);if(sl)sl.innerHTML=html?'<div class="errtag" role="alert">'+spr("warn",2)+'<span>'+html+'</span></div>':"";
+  if(field){if(html)field.setAttribute("aria-invalid","true");else field.removeAttribute("aria-invalid");}}
+ function setBase(kind,html){S.baseKind=kind;hideIntro();base.className="scr base"+(kind==="paper"?" paperscr":"");base.innerHTML=html;YARD=null;syncPaper();}
+ function setTheme(t){phone.classList.remove("theme-fir","theme-night");phone.classList.add("theme-"+t);}
+
+ /* ----- 0. 웹 첫 주소(흐름 01 7-1 그대로) + 로그인(흐름 01 4-1 시트 · 번호 · 인증번호 · 닉네임 짓기를 옮김) ----- */
+ var LAST_IT="";
+ function fieldHTML(id,key,attrs,desc){return '<input class="field" id="'+id+'" data-in="'+key+'" '+attrs+' aria-describedby="'+desc+'">';}
+ function reformat(f,fmt,isSig){var raw=f.value,pos=f.selectionStart,atEnd=pos==null||pos>=raw.length,n=0,i;
+  if(LAST_IT==="deleteContentBackward"&&pos!=null&&f.dataset.prev&&fmt(raw)===f.dataset.prev){var j=pos-1;while(j>=0&&!isSig.test(raw[j]))j--;if(j>=0){raw=raw.slice(0,j)+raw.slice(j+1);pos=j;atEnd=false;}}
+  for(i=0;i<(pos||0);i++)if(isSig.test(raw[i]))n++;
+  var v=fmt(raw);if(v!==raw)f.value=v;
+  if(!atEnd&&document.activeElement===f){var p=0,c=0;while(p<v.length&&c<n){if(isSig.test(v[p]))c++;p++;}try{f.setSelectionRange(p,p);}catch(e){}}
+  f.dataset.prev=v;}
+ function renderEntry(){setBase("entry",'<div class="hd ehd"><span class="kick brand"></span><h1 class="htitle s">코드로 들어가기</h1></div>'
+  +'<div class="body"><label class="flab" for="'+U+'code">초대 코드</label>'
+  +codeField()
+  +'<div class="errslot" id="'+U+'cerr"></div></div>'
+  +'<div class="cta"><button class="btn primary" type="button" data-act="code-go">들어가기</button><button class="btn line" type="button" data-act="create">새 시즌 만들기</button></div>');}
+ /* 초대 코드 칸(12-06 12차: 안 A 확정). A = 4칸 + 고정 "-" + 4칸(실제 input 하나 위에 그림). now = 고치기 전(흐름 01 첫 판: 칸 하나, 4글자 뒤 "-" 저절로) 비교용.
+    사용자가 친 "-"·공백은 버린다. 대소문자 무관, O→0, I·L→1, 8글자에서 자른다(계약 normalize_invite_code와 같은 규칙) */
+ var CATTR='type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"';
+ function codeField(){if(S.codeUi==="now")return fieldHTML(U+'code','code',CATTR,U+'cerr');
+  return '<div class="codew"><input class="codein" id="'+U+'code" data-in="code" '+CATTR+' aria-describedby="'+U+'cerr"><div class="cbox" aria-hidden="true">'+[0,1,2,3].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'<i class="cdash">-</i>'+[4,5,6,7].map(function(){return '<span></span>';}).join("")+'</div></div>';}
+ function normCode(v){return v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);}
+ function drawCode(f){var v=normCode(f.value);if(f.value!==v)f.value=v;var w=f.parentNode;
+  w.querySelectorAll(".cbox span").forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});}
+ function fmtCode(v){var n=v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);return n.length>4?n.slice(0,4)+"-"+n.slice(4):n;}
+ /* 흐름 01 4-1 시트의 "시즌 만들기에서" 판(12-06 8차 11) */
+ function openLoginSheet(){S.pending={kind:"create"};
+  pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><div class="lgt">'+spr("env",5)+'<h2 id="'+U+'lg-t">시즌을 만들기 전에 로그인해요</h2></div><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<p class="lead">만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.</p>'
+   +'<button class="btn primary" type="button" data-act="login-phone">'+spr("phonepx",2)+'휴대폰 번호로 로그인</button>'
+   +'<button class="btn line" type="button" data-act="login-kakao">'+spr("kakao",2)+'카카오로 로그인</button>',"로그인","fit lgs");}
+ function loginTop(){return '<div class="top"><button class="ibtn" type="button" data-act="close" aria-label="뒤로">'+ico("back",24)+'</button></div>';}
+ function openPhone(){pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">휴대폰 번호를 알려 주세요</p>'
+   +'<p class="lead" id="'+U+'phm" style="margin-top:4px">번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.</p>'
+   +'<label class="flab" for="'+U+'ph">휴대폰 번호</label>'
+   +fieldHTML(U+'ph','phone','data-autofocus type="tel" inputmode="numeric" autocomplete="tel" enterkeyhint="go"',U+'pherr '+U+'phm')
+   +'<div class="errslot" id="'+U+'pherr"></div></div>'
+   +'<div class="cta"><button class="btn primary" type="button" data-act="send-otp">인증번호 받기</button></div>',{from:"r"});}
+ function phoneDigits(v){var d=v.replace(/\D/g,"");if(/\+\s*82/.test(v)||(/^82/.test(d)&&d.length>=11)){d="0"+d.slice(2);if(/^00/.test(d))d=d.slice(1);}return d.slice(0,11);}
+ function fmtPhone(v){var d=phoneDigits(v);if(d.length<4)return d;if(d.length<8)return d.slice(0,3)+"-"+d.slice(3);
+  if(d.length===10&&!/^010/.test(d))return d.slice(0,3)+"-"+d.slice(3,6)+"-"+d.slice(6);return d.slice(0,3)+"-"+d.slice(3,7)+"-"+d.slice(7);}
+ function sendOtp(){var scr=topLayer().els[0],f=scr.querySelector('[data-in="phone"]'),d=phoneDigits(f.value);
+  if(!/^01[016789]\d{7,8}$/.test(d)){setErr(scr,".errslot","휴대폰 번호를 다시 확인해 주세요.",f);return;}
+  setErr(scr,".errslot","",f);S.digits=d;S.sentAt=Date.now();openOtp();}
+ var OTP_T=null;
+ function openOtp(){var d=S.digits||"01012345678",mask=d.slice(0,3)+"-****-"+d.slice(-4);
+  pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">문자로 온 6자리를 적어 주세요</p>'
+   +'<div class="linkrow" style="margin-top:0"><span class="lead">'+mask+'로 보냈어요</span><button class="tlink" type="button" data-act="close">번호 고치기</button></div>'
+   +'<div class="otpw"><input class="otpin" data-in="otp" data-autofocus type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" enterkeyhint="done" aria-label="인증번호 6자리" aria-describedby="'+U+'oerr '+U+'otm">'
+   +'<div class="otp" aria-hidden="true">'+[0,1,2,3,4,5].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'</div></div>'
+   +'<div class="errslot" id="'+U+'oerr"></div>'
+   +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer num">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>'
+   +'<div class="cta"><button class="btn primary" type="button" data-act="otp-ok">확인</button></div>',{from:"r",data:{otp:true}});tickOtp();}
+ function tickOtp(){clearTimeout(OTP_T);var L=topLayer();if(!L||!L.data.otp)return;var scr=L.els[0],t=Date.now(),left=Math.max(0,Math.ceil((S.sentAt+180000-t)/1000)),rl=Math.max(0,Math.ceil((S.sentAt+60000-t)/1000)),rb=scr.querySelector('[data-act="resend"]');
+  scr.querySelector(".timer").textContent=Math.floor(left/60)+":"+pad2(left%60);
+  if(rl>0){rb.disabled=true;rb.innerHTML='다시 받기 <span class="cd num">'+Math.floor(rl/60)+":"+pad2(rl%60)+'</span>';}else{rb.disabled=false;rb.innerHTML="인증번호 다시 받기";}
+  if(left===0){setErr(scr,".errslot","인증번호를 다시 받아 주세요.",scr.querySelector('[data-in="otp"]'));return;}
+  if(!BOARD)OTP_T=setTimeout(tickOtp,1000);}
+ function otpShow(scr,v,err){scr.querySelectorAll(".otp span").forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});scr.querySelector(".otp").classList.toggle("err",!!err);}
+ function otpInput(f){var scr=f.closest(".scr"),v=f.value.replace(/\D/g,"").slice(0,6);f.value=v;otpShow(scr,v,false);setErr(scr,".errslot","",f);
+  if(v.length===6)later(function(){verify(scr);},150);}
+ function verify(scr){var f=scr.querySelector('[data-in="otp"]'),v=f.value;
+  if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","문자로 온 인증번호와 같은지 다시 확인해 주세요.",f);return;}
+  if(S.logged)return;/* 6자리 자동 확인과 "확인"이 겹쳐도 한 번만 */
+  clearTimeout(OTP_T);S.logged=true;if(S.acct==="old"){S.nick=ME0;finishLogin();}else openNick();}
+ /* 닉네임 짓기: 흐름 01 5-1 그대로. 버튼은 "이 이름으로 시작하기"(12-05 Q4-7: 시즌 만들기 다음 단계로 이어짐) */
+ var KB=!!phone.querySelector(".kbd");
+ function openNick(){S.face=S.face||(BOARD?SAMPLES[0]:randLook());var lw=esc(lookWords(S.face));
+  var L=pushScreen('<div class="top"><button class="ibtn" type="button" data-act="close-all" aria-label="닫기">'+ico("close",24)+'</button></div>'
+   +'<div class="nickscroll"><div class="hd"><h1 class="htitle s">닉네임을 지어 주세요</h1><p class="sub" id="'+U+'nm" style="margin-top:4px">다른 사람에게는 이 이름만 보이고, 나중에 바꿀 수 있어요.</p></div>'
+   +'<div class="scn" role="img" aria-label="내 사람 아이콘: '+lw+'"><canvas aria-hidden="true"></canvas><span class="glow" aria-hidden="true"></span>'+bigFig(S.face)
+   +'</div><div class="facebar"><button class="btn line sm" type="button" data-act="reroll" aria-label="다른 얼굴 받기">'+ico("dice",20)+'다른 얼굴</button></div>'
+   +'<div class="nickbody"><label class="flab" for="'+U+'nn">닉네임</label><input class="field" id="'+U+'nn" data-in="nick" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="go" aria-describedby="'+U+'nerr '+U+'nm">'
+   +'<div class="errslot" id="'+U+'nerr"></div></div></div>'
+   +'<div class="cta"><button class="btn primary" type="button" data-act="nick-ok">이 이름으로 시작하기</button></div>'
+   +'<p class="sr" aria-live="polite" data-live="face"></p>',{from:"r"});
+  var scn=L.els[0].querySelector(".scn"),cv=scn.querySelector("canvas"),w=scn.clientWidth||390;paint(cv,0,false,0,0,null);
+  cv.style.width="390px";cv.style.height="288px";cv.style.left=Math.round(w/2-195)+"px";cv.style.top="0px";}
+ function reroll(){var scr=topLayer().els[0],scn=scr.querySelector(".scn");S.face=randLook();
+  var old=scn.querySelector(".bigfig"),t=document.createElement("div");t.innerHTML=bigFig(S.face);old.replaceWith(t.firstChild);
+  scn.setAttribute("aria-label","내 사람 아이콘: "+lookWords(S.face));scr.querySelector('[data-live="face"]').textContent="새 얼굴: "+lookWords(S.face);}
+ function nickOk(){var scr=topLayer().els[0],f=scr.querySelector('[data-in="nick"]'),v=f.value.trim(),k=nkey(v);
+  if(!v){setErr(scr,".errslot","닉네임을 적어 주세요.",f);return;}
+  if(BLOCK.some(function(b){return k.indexOf(b)>=0;})){setErr(scr,".errslot","쓸 수 없는 닉네임이라, 다른 닉네임을 지어 주세요.",f);return;}
+  if(TAKEN.indexOf(k)>=0){setErr(scr,".errslot","이미 있는 닉네임이라, 다른 닉네임을 지어 주세요.",f);return;}
+  S.nick=v;S.look=S.face;finishLogin();}
+ function finishLogin(){S.pending=null;closeAll(true);openStep1();}
+
+ /* ----- 1. 시즌 만들기 4단계 (12-04 Q10-1). 바탕 종이, 머리 ← · ×(1단계는 ← 자리 비움), 진행 막대·단계 번호 없음 ----- */
+ function fh(first){return '<div class="fh">'+(first?'<span class="gap48"></span>':'<button class="ibtn" type="button" data-act="close" aria-label="앞 단계로">'+ico("back")+'</button>')
+  +'<span class="grow"></span><button class="ibtn" type="button" data-act="quit" aria-label="시즌 만들기 그만두기">'+ico("close")+'</button></div>';}
+ function tileArt(st){return st.k==="year"?artStr(TREEART,6,TREEPAL).replace('<svg ','<svg width="42" height="54" '):'<span style="display:block;color:#141414">'+ico(st.i,48)+'</span>';}
+ function step1Inner(){return fh(true)+'<div class="fscroll"><h1 class="ft">무엇을 돌아볼까요?</h1>'
+  +'<p class="lead">질문 세트를 고르면, 다음에서 고칠 수 있어요.</p>'
+  +'<div class="tiles" role="radiogroup" aria-label="질문 세트">'+SETS.map(function(st){var on=st.k===S.set;
+   /* 12-06 12차 보충: n일 챌린지는 12/25에 비활성. 그림 면은 그대로 두고 흐리게, 누를 수 없음, 픽셀 도장 "준비 중". 화면 읽기 "n일 챌린지, 준비 중" */
+   if(st.off)return '<button class="tset off" type="button" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1" aria-label="'+st.n+', 준비 중"><span class="face '+st.f+'">'+tileArt(st)+'</span><span class="nm2">'+st.n+'<small>'+st.s+'</small></span><span class="soon" aria-hidden="true">준비 중</span></button>';
+   return '<button class="tset" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="set" data-v="'+st.k+'"><span class="face '+st.f+'">'+tileArt(st)+'</span><span class="nm2">'+st.n+'<small>'+st.s+'</small></span><span class="chk" aria-hidden="true">'+ico("check",16)+'</span></button>';}).join("")+'</div>'
+  +'<label class="flab" for="'+U+'th">테마</label><input class="field" id="'+U+'th" data-in="theme" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="'+esc(S.theme)+'"></div>'
+  +'<div class="cta2"><button class="btn primary" type="button" data-act="next1">다음</button></div>';}
+ function openStep1(){pushScreen(step1Inner(),{paper:true,data:{step:1}});}
+ function pickSet(b){var k=b.dataset.v;if(k===S.set)return;S.set=k;S.dirty=true;var st=SETS.filter(function(x){return x.k===k;})[0];
+  /* 공개일 질문: 손대지 않았으면 세트의 기본 문장으로 바꾼다(13차) */
+  var prev=S.set0||"year";if(S.rqText===RQ[prev])S.rqText=RQ[k];S.set0=k;
+  loadSet(k);S.theme=k==="own"?"":st.n;var scr=b.closest(".scr");
+  scr.querySelectorAll('[data-act="set"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});
+  scr.querySelector('[data-in="theme"]').value=S.theme;}
+
+ /* 2단계 질문 다듬기 (a4-season #13 + choices 5-2). 관리의 질문 다듬기도 같은 그림(머리만 다름) */
+ var DOTS='<i><b></b><b></b><b></b><b></b><b></b><b></b></i>';
+ function rowHTML(q,drag,lift){return '<li class="q13'+(lift?' lift':'')+'" data-q="'+q.id+'"><button class="qt" type="button" data-act="qedit" data-q="'+q.id+'" aria-label="'+esc(q.t)+', 고치기"><span class="tx">'+esc(q.t)+'</span><span class="chev" aria-hidden="true">›</span></button>'
+  +(drag?'<button class="handle" type="button" aria-label="순서 바꾸기: '+esc(q.t)+(lift?', 끄는 중':'')+'">'+DOTS+'</button>':'')+'</li>';}
+ function listHTML(mode){var drag=canEditRule(),h="",vis=S.qs.length;
+  ZONES.forEach(function(z){var qs=qsOfZ(z.k);if(mode==="manage"&&!qs.length)return;
+   h+='<section aria-label="'+z.n+'"><h3 class="zh">'+ico(ZICO[z.k],18)+z.n+'</h3><ul class="ql">';
+   qs.forEach(function(q,i){var lift=S.dragDemo&&z.k==="past"&&i===1;h+=rowHTML(q,drag,lift);if(S.dragDemo&&z.k==="past"&&i===2)h+='<li class="drop" aria-hidden="true"></li>';});
+   h+='</ul></section>';});
+  /* 더하기: 만들기 중과 공개 전(닫히지 않은) 관리에서만. 30개면 버튼 대신 문장(choices 5-1·30) */
+  if(canEditRule()){if(vis>=QMAX)h+='<p class="lead qfull">질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.</p>';
+   else h+='<button class="btn line addq" type="button" data-act="qadd" aria-describedby="'+U+'lerr">'+ico("plus",20)+'질문 더하기</button>';}
+  /* 질문 0개 오류(11차 고를 것 7): 고칠 동작("질문 더하기") 바로 아래 한 문장(system.md 9-4) */
+  h+='<div class="errslot" data-slot="list" id="'+U+'lerr"></div>';
+  /* 관리: 보관한 질문 묶음과 다시 보이기(❓Q5-5 추천). 30개면 다시 보이기 대신 한 문장(12-06 6차 Q5-12 B) */
+  if(mode==="manage"&&S.arch.length){h+='<section class="arch" aria-label="보관한 질문"><h3 class="zh">보관한 질문</h3>';
+   if(vis>=QMAX)h+='<p class="lead">질문이 30개라, 하나를 빼야 다시 보이게 할 수 있어요.</p>';
+   h+='<ul class="ql">'+S.arch.map(function(q){return '<li class="q13"><span class="qt"><span class="tx">'+esc(q.t)+'</span></span>'+(vis>=QMAX?'':'<button class="btn line sm" type="button" data-act="unarch" data-q="'+q.id+'">다시 보이기</button>')+'</li>';}).join("")+'</ul></section>';}
+  return h;}
+ function step2Inner(){return fh(false)+'<div class="fscroll" data-list="create"><h1 class="ft">질문 다듬기</h1><p class="lead">위에서부터 차례로 보여요.</p><div data-qlist>'+listHTML("create")+'</div></div>'
+  +'<div class="cta2"><button class="btn primary" type="button" data-act="next2">다음</button></div>';}
+ function refreshLists(){LAYERS.forEach(function(L){var box=L.els[0].querySelector("[data-qlist]");if(box&&L.data.list){var sc=box.closest(".fscroll"),st=sc.scrollTop;box.innerHTML=listHTML(L.data.list);sc.scrollTop=st;}});}
+ function next1(){var scr=topLayer().els[0];S.theme=scr.querySelector('[data-in="theme"]').value.trim();pushScreen(step2Inner(),{paper:true,data:{step:2,list:"create"}});}
+ function next2(){if(!S.qs.length){var scr=topLayer().els[0];setErr(scr,'[data-slot="list"]',"질문을 하나 이상 두어 주세요.");var ab=scr.querySelector('[data-act="qadd"]');try{ab.scrollIntoView({block:"center"});}catch(e){}return;}pushScreen(step3Inner(),{paper:true,data:{step:3}});}
+
+ /* 질문 고치기 시트 (a4-season #13-3 → choices shEdit). 만들기 중: "이대로 두기" / "이 질문 빼기"(원본).
+    관리: 고칠 수 있으면 같은 시트 + "보관하기", 빼기는 "이 질문 지우기"(확인 시트, 12-04 Q5-6). 고칠 수 없으면 한 줄로 까닭 + 보관·지우기만 */
+ function zoneSeg(id,cur,label){return '<span class="fl" id="'+id+'">'+label+'</span><div class="sg" role="radiogroup" aria-labelledby="'+id+'">'+ZONES.map(function(z){var on=z.k===cur;
+   return '<button type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="zsel" data-v="'+z.k+'">'+z.n+'</button>';}).join("")+'</div>';}
+ function openEdit(id){var q=qById(id);S.editId=id;S.addZ=q.z;var M=S.made,why="";
+  if(M){if(S.revealed)why="공개된 뒤라 고칠 수 없어요.";else if(q.by!=="me")why="다른 사람이 보탠 질문이라 고칠 수 없어요.";else if(q.ans)why="답이 달린 질문이라 고칠 수 없어요.";}
+  var h='<div class="grip" aria-hidden="true"></div><div class="sx"><h2>'+(why?'질문 보관·지우기':'질문 고치기')+'</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>';
+  if(why)h+='<p class="lead">'+why+'</p><p class="qquote">'+esc(q.t)+'</p>';
+  else h+=zoneSeg(U+'ez',q.z,"구역")+'<label class="fl" for="'+U+'eq">질문</label><textarea class="qta" id="'+U+'eq" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'eerr">'+esc(q.t)+'</textarea><div class="errslot" id="'+U+'eerr"></div>'
+   +'<button class="btn primary addgo" type="button" data-act="edit-ok">이대로 두기</button>';
+  if(M)h+='<button class="btn line" type="button" data-act="arch">보관하기</button><button class="dl" type="button" data-act="qdel">이 질문 지우기</button>';
+  else h+='<button class="dl" type="button" data-act="qdrop">이 질문 빼기</button>';
+  pushSheet(h,why?"질문 보관·지우기":"질문 고치기","fit addsh",{edit:id});}
+ function editOk(){var sh=topLayer().els[1],f=sh.querySelector('[data-in="qtext"]'),v=f.value.replace(/\s+/g," ").trim(),q=qById(S.editId);
+  if(!v){setErr(sh,".errslot","질문을 적어 주세요.",f);return;}
+  var moved=q.z!==S.addZ;q.t=v;if(moved){S.qs.splice(S.qs.indexOf(q),1);q.z=S.addZ;insertAtZoneEnd(q);}S.dirty=true;closeTop(true);refreshLists();if(S.made)toast("질문을 고쳤어요");}
+ function insertAtZoneEnd(q){var idx=-1;S.qs.forEach(function(x,i){if("past now next".indexOf(x.z)<="past now next".indexOf(q.z))idx=i;});S.qs.splice(idx+1,0,q);}
+ function qDrop(){var q=qById(S.editId);S.qs.splice(S.qs.indexOf(q),1);S.dirty=true;closeTop(true);refreshLists();}
+ /* 질문 더하기 시트 (choices 5-2 시트: 구역 기본 "오늘" + 질문 칸 + [더하기]). 예비 질문은 두지 않았다(❓Q5-18 추천 A) */
+ function openAdd(){S.addZ="now";pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>질문 더하기</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +zoneSeg(U+'az',"now","어디에 더할까요?").replace('class="fl"','class="fl first"')
+   +'<label class="fl" for="'+U+'aq">질문</label><textarea class="qta" id="'+U+'aq" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'aerr"></textarea><div class="errslot" id="'+U+'aerr"></div>'
+   +'<button class="btn primary addgo" type="button" data-act="add-ok">더하기</button>',"질문 더하기","fit addsh",{add:true});}
+ function addOk(){var sh=topLayer().els[1],f=sh.querySelector('[data-in="qtext"]'),v=f.value.replace(/\s+/g," ").trim();
+  if(!v){setErr(sh,".errslot","질문을 적어 주세요.",f);return;}
+  var q=mkQ(S.addZ,v);insertAtZoneEnd(q);S.dirty=true;closeTop(true);refreshLists();
+  var row=host.querySelector('.scr:last-of-type .q13[data-q="'+q.id+'"]')||host.querySelector('.q13[data-q="'+q.id+'"]');
+  if(row){row.classList.add("fresh");try{row.scrollIntoView({block:"center"});}catch(e){}if(!BOARD)setTimeout(function(){row.classList.remove("fresh");},1400);}
+  if(S.made)toast("질문을 더했어요");}
+ function setZoneBtn(b){var g=b.parentNode;S.addZ=b.dataset.v;g.querySelectorAll('[role="radio"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});}
+
+ /* 3단계 공개일 · 시즌 이름 · 공개일 질문 (choices "맞춘 뒤 3단계" + 12-04 Q6-1·Q10-2·공개일 질문). 날짜·시각은 기기 선택기 + 시각 칩(system.md 8-3) */
+ function dateRows(dk,tk,dv,tv,minD,maxD){return '<div class="irows">'
+  +'<button class="irw" type="button" data-act="pick" data-k="'+dk+'"><span class="k">날짜</span><span class="v" data-show="'+dk+'">'+fmtDate(dv)+'</span><span class="chev" aria-hidden="true">›</span></button>'
+  +'<button class="irw" type="button" data-act="pick" data-k="'+tk+'"><span class="k">시각</span><span class="v" data-show="'+tk+'">'+fmtTime(tv)+'</span><span class="chev" aria-hidden="true">›</span></button></div>'
+  +'<div class="dinps" aria-hidden="true"><input class="dinp" type="date" data-in="'+dk+'" tabindex="-1" value="'+dv+'" min="'+minD+'" max="'+maxD+'"><input class="dinp" type="time" data-in="'+tk+'" tabindex="-1" value="'+tv+'"></div>'
+  ;}
+ function rqCard(){return '<ul class="ql"><li class="q13 rq"><button class="qt" type="button" data-act="rq" aria-label="공개일 질문: '+esc(S.rqText)+', 고치기"><span class="seg-chip c-open">공개일에 공개돼요</span><span class="row1"><span class="tx">'+esc(S.rqText)+'</span><span class="chev" aria-hidden="true">›</span></span></button></li></ul>';}
+ function maxDate(){return addDays(TODAY,365);}
+ function step3Inner(){return fh(false)+'<div class="fscroll"><h1 class="ft">공개일 · 시즌 이름</h1><p class="lead">이날 모두의 답이 함께 공개돼요.</p>'
+  +'<span class="flab">공개일</span>'+dateRows("rDate","rTime",S.rDate,S.rTime,TODAY,maxDate())
+  +'<label class="flab" for="'+U+'nmf">시즌 이름</label>'+fieldHTML(U+'nmf','sname','type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="'+esc(S.name)+'"',U+'nmerr')+'<div class="errslot" id="'+U+'nmerr"></div>'
+  +'<span class="flab">공개일 질문</span>'+rqCard()+'</div>'
+  +'<div class="cta2"><button class="btn primary" type="button" data-act="next3">다음</button></div>';}
+ function next3(){var scr=topLayer().els[0],f=scr.querySelector('[data-in="sname"]'),v=f.value.trim();S.name=v;
+  if(!v){setErr(scr,".errslot","시즌 이름을 적어 주세요.",f);try{f.scrollIntoView({block:"center"});}catch(e){}return;}
+  setErr(scr,".errslot","",f);pushScreen(step4Inner(),{paper:true,data:{step:4}});}
+ /* 공개일 질문 고치기 시트(12-04: 기본 문장을 주고 고칠 수 있음) */
+ function openRq(){pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>공개일 질문</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<p class="lead">공개일에 처음 보이는 질문이에요.</p>'
+   +'<label class="fl" for="'+U+'rqf">질문</label><textarea class="qta" id="'+U+'rqf" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'rqerr">'+esc(S.rqText)+'</textarea><div class="errslot" id="'+U+'rqerr"></div>'
+   +'<button class="btn primary addgo" type="button" data-act="rq-ok">'+(S.made?'저장':'이대로 두기')+'</button>',"공개일 질문","fit addsh");}
+ function rqOk(){var sh=topLayer().els[1],f=sh.querySelector('[data-in="qtext"]'),v=f.value.replace(/\s+/g," ").trim();
+  if(!v){setErr(sh,".errslot","질문을 적어 주세요.",f);return;}S.rqText=v;S.dirty=true;closeTop(true);
+  LAYERS.forEach(function(L){var c=L.els[0].querySelector(".q13.rq");if(c)c.parentNode.outerHTML=rqCard();});if(S.made){refreshManage();toast("공개일 질문을 고쳤어요");}}
+
+ /* 4단계 "누가" (a4-season #13-5). ❓Q10-3: ① 설명만(늘 링크) / ② 혼자·링크 고르기 — 대표가 고를 것 */
+ function sumRows(){var st=SETS.filter(function(x){return x.k===S.set;})[0];
+  return '<div class="irows sumrows">'+[["시즌 이름",S.name],["테마",S.theme||"없음"],["질문",S.set==="own"?"직접 지은 질문":st.n+" 질문 세트"],["공개일",fmtDateS(S.rDate)+" "+fmtTime(S.rTime)]]
+   .map(function(r){return '<div class="irw ro"><span class="k">'+r[0]+'</span><span class="v">'+esc(r[1])+'</span></div>';}).join("")+'</div>';}
+ function step4Inner(){var h=fh(false)+'<div class="fscroll"><h1 class="ft">누가 들어올까요?</h1>';
+  h+='<div role="radiogroup" aria-label="누가 들어올까요?" style="margin-top:16px">'+[["link","링크가 있는 사람","링크를 받은 친구들과 함께 남겨요."],["private","나만","혼자 돌아보는 시즌이에요."]].map(function(c){var on=c[0]===S.who;
+    return '<button class="card choice" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="who" data-v="'+c[0]+'"><span class="radio"></span><span><b>'+c[1]+'</b><span class="s">'+c[2]+'</span></span></button>';}).join("")+'</div>';
+  return h+'<span class="flab">이렇게 만들어요</span>'+sumRows()+'</div><div class="cta2"><button class="btn primary" type="button" data-act="make">시즌 만들기</button></div>';}
+ function make(b){if(b.classList.contains("pressed"))return;
+  if(S.limit){openLimit();return;}
+  if(S.failNext){S.failNext=false;openFail();return;}
+  b.classList.add("pressed");b.textContent="만드는 중…";
+  if(BOARD)made();else later(made,600);}
+ function made(){S.made=true;S.dirty=false;closeAll(true);renderYard();
+  if(S.who==="private"){toast("시즌을 만들었어요");enterYard();return;}openInvite(true);}
+ /* 만들지 못했어요(a4-season #13-6 시트). 다시 시도는 한 동작만 막힌 것이라 보조 버튼(12-06 5차 system.md 5-1) */
+ function openFail(){pushSheet('<div class="grip" aria-hidden="true"></div><div class="center">'+spr("cupphone",4)+'<h2>시즌을 만들지 못했어요</h2><p class="lead">적어 둔 내용은 그대로 있어요.</p></div>'
+   +'<button class="btn line" type="button" data-act="make-retry">다시 만들기</button><button class="btn ghost" type="button" data-act="close">닫기</button>',"시즌을 만들지 못했어요","fit");}
+ /* 하루 20개(계약 seasons 429): 기다림. 시각이 아니라 길이(12-05) */
+ function openLimit(){pushSheet('<div class="grip" aria-hidden="true"></div><div class="center">'+spr("sand",6)+'<h2>오늘은 시즌을 더 만들 수 없어요</h2><p class="lead">'+waitLen(cfg.ra||30000)+' 뒤에 다시 만들 수 있어요.</p></div>'
+   +'<button class="btn line" type="button" data-act="close">닫기</button>',"오늘은 시즌을 더 만들 수 없어요","fit");}
+ /* × 그만두기: 적은 것이 있으면 확인 시트(flows 10 추천). 버리는 일이라 마지막 버튼은 꽉 찬 빨강(system.md 5-1) */
+ function quit(){if(!S.dirty&&LAYERS.length<=1){closeAll();leave();return;}
+  pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>시즌 만들기를 그만둘까요?</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<p class="lead">적어 둔 내용은 남지 않아요.</p><button class="btn danger" type="button" data-act="quit-ok">그만두기</button><button class="btn line" type="button" data-act="close">계속 만들기</button>',"시즌 만들기를 그만둘까요?","fit lgs");}
+ function leave(){if(S.baseKind==="entry"||S.baseKind==="yard")return;setBase("paper",'<div class="placeholder"><p class="h2">시즌 탭</p><p class="lead">이 시안 범위 밖이에요.</p></div>');}
+
+ /* ----- 2. 만든 뒤 · 초대 시트 (a4-season #14 + final 8). 세 입구가 같은 시트(flows 0-15 추천) ----- */
+ function openInvite(after){pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>초대 링크 보내기</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<p class="lead">링크나 코드를 받은 사람이 이 마당에 들어와요.</p>'
+   +'<div class="card linkbox"><span class="url">'+INV_URL+'</span><button class="btn line sm" type="button" data-act="copy-link" aria-label="초대 링크 복사">복사</button></div>'
+   +'<button class="btn kakao" type="button" data-act="kakao">'+spr("kakao",2)+'카카오톡으로 보내기</button>'
+   +('<div class="coderow"><span class="k">초대 코드</span><span class="code">'+INV_CODE+'</span><button class="btn line sm" type="button" data-act="copy-code" aria-label="초대 코드 복사">복사</button></div>'),
+   "초대 링크 보내기","fit",{onClose:after?function(){later(enterYard,BOARD?0:250);}:null});}
+
+ /* ----- 3. 시즌 주인의 마당 (흐름 02 renderYard + 머리 ← | 이름 | 공유 | 관리, 12-06 4차) ----- */
+ function crowdSet(){return [S.nick].concat(S.others&&S.who!=="private"?OTH:[]);}
+ function figPal(n){return (n===S.nick&&S.look)?figPalOf(S.look):pal(n);}
+ function renderYard(){var hid=U+"yhint",priv=S.who==="private";
+  var h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button><h1 class="htitle sm" id="'+U+'yt">'+esc(S.name)+'</h1>'
+   +(priv?'':'<button class="ibtn" type="button" data-act="invite" aria-label="초대 링크 보내기">'+ico("share")+'</button>')+'<button class="tbtn" type="button" data-act="manage">관리</button></div>'
+   +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
+   +'<p class="sr" id="'+hid+'">트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 다른 사람 답은 12월 25일에 함께 공개돼요</p>'
+   +'<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
+   return '<button type="button" data-act="tab" data-v="'+t[1]+'"'+(on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';
+  setBase("yard",h);YARD=drawWait(base.querySelector(".yard"),crowdSet(),false,openAskSheet,0,hid);fitTitle();}
+ /* 긴 이름(11차 고를 것 5, ❓Q10-15 A): 두 줄에서 줄었을 때만 이름이 버튼이 되고, 누르면 머리 아래 말풍선에 전체 이름(사람 말풍선 .ntag 모양, 꼬리는 위) */
+ function fitTitle(){var h=base.querySelector('#'+U+'yt');if(!h||h.scrollHeight<=h.clientHeight+1)return;
+  h.innerHTML='<button class="tname" type="button" data-act="fullname" aria-expanded="false" aria-label="'+esc(S.name)+', 시즌 이름 전체 보기">'+esc(S.name)+'</button>';}
+ function toggleName(b){var box=base.querySelector('.yard.full'),old=base.querySelector('.ntag.fulln');if(old){old.remove();b.setAttribute('aria-expanded','false');return;}
+  hideIntro();var t=document.createElement('div');t.className='ntag fulln';t.setAttribute('role','status');t.textContent=S.name;box.appendChild(t);b.setAttribute('aria-expanded','true');
+  var hd=base.querySelector('.yhead');t.style.left='12px';t.style.top=(hd.offsetHeight+8)+'px';t.style.setProperty('--tail-x',Math.max(12,Math.min(t.offsetWidth-24,b.offsetLeft+24))+'px');
+  box.addEventListener('click',function off(e){if(e.target.closest('.ntag.fulln'))return;t.remove();b.setAttribute('aria-expanded','false');box.removeEventListener('click',off);});}
+ var ANON=(function(){var r=seeded(7),a=[];for(var i=0;i<SLOTS.length;i++)a.push(anonPal(r));return a;})();
+ function drawWait(box,set,sil,onTree,extra,hid){
+  box.innerHTML="";var hd=box.parentNode&&box.parentNode.querySelector(".yhead"),HD=Math.max(TOPH,hd?hd.offsetHeight:0);box.style.setProperty("--yhead-h",HD+"px");var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra,HD),Sx=g.S,BW=g.BW;
+  var list=fitRows(waitCrowd(set),g.VU);var cv=mkCanvas(box,g);paint(cv,0,false,0,0,null,g.MOON);
+  var ctx=cv.getContext("2d");list.forEach(function(p){figDraw(ctx,FIG,Math.round(p.x),p.y,figPal(p.n),"#1B1530");});
+  addBands(box,g,cv);addSnow(box);addCap(box,S.revealed?"공개 완료":"12월 25일 공개 예정");
+  box.setAttribute("role","group");box.setAttribute("aria-label","트리 앞 눈길에 "+set.length+"명이 모여 있어요");
+  var sel=null,ov=[],pos={},BWd=48,BH=11*Sx+12;
+  var fronts=list.map(function(p){var cx=g.X(p.x+3.5),cy=g.Y(p.y+5.5),l=Math.round(cx-BWd/2),t=Math.round(cy-BH/2);return {p:p,l:l,t:t,r:l+BWd,b:t+BH,cx:cx};});
+  treeSparks(box,g);
+  treeButton(box,g,fronts.map(function(f){return {l:f.l,r:f.r,t:f.t-(f.p.n===S.nick?16:0),b:f.b};}),function(){if(sel){clear();return;}onTree();},hid);
+  fronts.forEach(function(f){pos[f.p.n]=f;});
+  fronts.slice().sort(function(a,b){return byKo(a.p.n,b.p.n);}).forEach(function(f){var p=f.p,me=p.n===S.nick,b=document.createElement("button");b.type="button";b.className="pp";
+   b.style.left=f.l+"px";b.style.top=f.t+"px";b.style.width=BWd+"px";b.style.height=BH+"px";b.setAttribute("aria-label",p.n+(me?"(나)":""));b.setAttribute("aria-describedby",hid);
+   if(me){var m=document.createElement("span");m.className="me";m.textContent="나";m.setAttribute("aria-hidden","true");b.appendChild(m);}
+   b.addEventListener("click",function(e){e.stopPropagation();if(sel===p.n)clear();else show(p.n);});box.appendChild(b);});
+  function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
+  function show(nm){clear();var t=pos[nm];if(!t)return;sel=nm;var tag=document.createElement("div");tag.className="ntag";tag.setAttribute("role","status");
+   tag.innerHTML=esc(nm)+(nm===S.nick?" (나)":"")+"<small>답은 12월 25일에 함께 공개돼요</small>";box.appendChild(tag);ov.push(tag);
+   var w=tag.offsetWidth,h=tag.offsetHeight,tl=Math.max(12,Math.min(t.cx-40,BW-12-w));
+   tag.style.left=tl+"px";tag.style.top=Math.max(g.TOP,t.t-(nm===S.nick?24:10)-h)+"px";tag.style.setProperty("--tail-x",Math.max(12,Math.min(w-24,t.cx-tl-7))+"px");}
+  box.addEventListener("click",function(e){if(e.target.closest(".pp"))return;if(sel)clear();});
+  return {g:g,clear:clear};}
+ /* 첫 진입 안내(12-02, 12-04 4-A): 시즌 주인도 답이 없으면 들어올 때마다 */
+ function enterYard(){if(S.baseKind!=="yard"||LAYERS.length)return;if(S.others&&S.seenIntro)return;S.seenIntro=true;
+  var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");if(!b||!YARD)return;
+  b.innerHTML="트리를 누르면<br>질문에 답할 수 있어요";var g=YARD.g,w=b.offsetWidth,hh=b.offsetHeight,lo=Math.max(g.Y(22),g.TOP+40),hi=g.Y(68)-8-hh,t=Math.min(Math.max(g.Y(46)-hh/2,lo),hi);
+  b.style.left=Math.round((g.BW-w)/2)+"px";b.style.top=Math.round(Math.max(t,lo))+"px";b.classList.add("on");if(!RM)box.classList.add("intro");
+  clearTimeout(INTRO_T);INTRO_T=!BOARD?setTimeout(hideIntro,2500):-1;}
+ function hideIntro(){if(INTRO_T===null)return;clearTimeout(INTRO_T);INTRO_T=null;var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");
+  if(b)b.classList.remove("on");if(box)box.classList.remove("intro");}
+ /* 질문 시트(흐름 02 그대로). 시즌 주인의 [질문] 목록 끝에는 "질문 보태기"를 두지 않았다(주인은 관리에서 "질문 더하기", 빈 곳 3) */
+ function openAskSheet(){hideIntro();var qh='<p class="lead">하나만 남겨도 괜찮아요.</p>';
+  ZONES.forEach(function(z){var qs=qsOfZ(z.k);if(!qs.length)return;qh+='<h4 class="grpl zh3">'+ico(ZICO[z.k],18)+'<span>'+z.n+'</span></h4>';
+   qs.forEach(function(q){qh+='<button class="qpick" type="button" data-act="ask-q" aria-label="'+esc(q.t)+', 쓰기"><span class="t">'+esc(q.t)+'</span><span class="wchip" aria-hidden="true">쓰기</span></button>';});});
+  var list=crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}),ph="";
+  list.forEach(function(p){var me=p===S.nick;ph+='<div class="prow'+(me?' mine':'')+'"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span><span class="nm">'+esc(p)+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span></div>';});
+  if(S.who!=="private")ph+='<button class="btn line addq" type="button" data-act="invite">초대 링크 보내기</button>';
+  var h='<button class="gripbtn" type="button" data-act="grip" aria-label="크게 보기"></button><div class="sh-top"><h3 id="'+U+'rs-t">질문에 답하기</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" id="'+U+'rt-q" aria-selected="true" aria-controls="'+U+'rp-q" data-act="rseg" data-v="q" data-title="질문에 답하기">질문</button><button type="button" role="tab" id="'+U+'rt-p" aria-selected="false" aria-controls="'+U+'rp-p" tabindex="-1" data-act="rseg" data-v="p" data-title="함께한 사람">함께한 사람</button></div>'
+   +'<div class="sh-scroll rpan" id="'+U+'rp-q" role="tabpanel" aria-labelledby="'+U+'rt-q">'+qh+'</div>'
+   +'<div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+ph+'</div>';
+  pushSheet(h,"질문과 함께한 사람","sizable");}
+ function setReadSeg(b){var sh=b.closest(".sheet"),v=b.dataset.v;sh.querySelectorAll('[data-act="rseg"]').forEach(function(x){var on=x.dataset.v===v;x.setAttribute("aria-selected",String(on));x.tabIndex=on?0:-1;});
+  sh.querySelector("#"+U+"rp-q").hidden=v!=="q";sh.querySelector("#"+U+"rp-p").hidden=v!=="p";sh.querySelector("#"+U+"rs-t").textContent=b.dataset.title;}
+
+ /* ----- 4. 시즌 관리 (a4-season #15 → 종이 일반 헤더 화면, 12-04 Q10-5 주인에게만). 단계별로 되는 것은 flows 10-B 표 ----- */
+ function mrow(k,v,act,ro){return ro?'<div class="irw ro"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>'
+  :'<button class="irw" type="button" data-act="'+act+'"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span><span class="chev" aria-hidden="true">›</span></button>';}
+ function canDelete(){return !S.others;}
+ /* "누가" 줄(12-06 13차): 공개 전에만 바꾼다(12-06 14차). 혼자 → 링크는 공개 전 언제나, 링크 → 혼자는 나 말고 아무도 남기지 않았을 때만. 못 바꾸면 › 없이 값만 */
+ function whoRow(){var v=S.who==="private"?"나만":"링크가 있는 사람";return mrow("누가",v,"m-who",S.revealed||(S.who==="link"&&S.others));}
+ function openMWho(){S.tmpW=S.who;pushSheet(sheetTop("누가 들어올까요?")+'<div role="radiogroup" aria-label="누가 들어올까요?">'+[["link","링크가 있는 사람","링크를 받은 친구들과 함께 남겨요."],["private","나만","혼자 돌아보는 시즌이에요."]].map(function(c){var on=c[0]===S.who;
+   return '<button class="card choice" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="who" data-v="'+c[0]+'"><span class="radio"></span><span><b>'+c[1]+'</b><span class="s">'+c[2]+'</span></span></button>';}).join("")+'</div>'
+   +'<button class="btn primary addgo" type="button" data-act="m-who-ok">저장</button>',"누가 들어올까요?","fit addsh");}
+ function mWhoOk(){var ch=S.tmpW!==S.who;S.who=S.tmpW;closeTop(true);refreshManage();renderYard();if(ch)toast(S.who==="private"?"이제 나만 보는 시즌이에요":"이제 링크로 들어올 수 있어요");}
+ function manageInner(){var before=!S.revealed,lockR=!before||S.closed;
+  var h='<div class="gh"><button class="ibtn" type="button" data-act="close" aria-label="마당으로">'+ico("back")+'</button><h1 class="htitle">시즌 관리</h1><span class="gap48"></span></div><div class="fscroll" style="padding-bottom:16px">'
+   +(S.closed?'<span class="closedtag">닫힌 시즌</span>':'')
+   +'<span class="mlab">시즌 정보</span><div class="irows">'
+   +mrow("시즌 이름",S.name,"m-name")+mrow("질문",S.set==="own"?"직접 지은 질문":SETS.filter(function(x){return x.k===S.set;})[0].n+" 질문 세트","m-qs")
+   +mrow("공개일",fmtDateS(S.rDate)+" "+fmtTime(S.rTime),"m-reveal",lockR)+mrow("공개일 질문",S.rqText,"rq",lockR)
+   +mrow("지난 시즌으로",fmtDateS(S.tDate)+" "+fmtTime(S.tTime),"m-trans")
+   +whoRow()+'</div>'
+   +(S.who==="private"?'':'<button class="btn line addq" type="button" data-act="invite" style="margin-top:16px">초대 링크 보내기</button>')
+   +'<span class="mlab">함께한 사람</span><div class="people" role="list" aria-label="함께한 사람">'+crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}).map(function(p){var me=p===S.nick;
+    return '<span class="person" role="listitem"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span><span class="pn">'+esc(p)+'</span>'+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span>';}).join("")+'</div>'
+   +'<p class="lead" style="margin-top:8px">닉네임만 보이고, 휴대폰 번호는 시즌 주인에게도 보이지 않아요.</p><div class="mfoot">';
+  if(S.closed&&before)h+='<button class="btn line" type="button" data-act="reopen">다시 열기</button>';
+  if(canDelete())h+='<button class="dl" type="button" data-act="sdel">시즌 지우기</button>';
+  else if(!S.closed)h+='<button class="dl" type="button" data-act="sclose">시즌 닫기</button>';
+  return h+'</div></div>';}
+ function openManage(){hideIntro();pushScreen(manageInner(),{paper:true,data:{manage:true}});}
+ function refreshManage(){LAYERS.forEach(function(L){if(L.data.manage){var sc=L.els[0].querySelector(".fscroll"),st=sc.scrollTop;L.els[0].innerHTML=manageInner();L.els[0].querySelector(".fscroll").scrollTop=st;}});}
+ function openMQs(){pushScreen('<div class="gh"><button class="ibtn" type="button" data-act="close" aria-label="시즌 관리로">'+ico("back")+'</button><span class="grow"></span></div>'
+   +'<div class="fscroll"><h1 class="ft">질문 다듬기</h1><p class="lead">위에서부터 차례로 보여요.</p><div data-qlist>'+listHTML("manage")+'</div></div>',{paper:true,data:{list:"manage"}});}
+ /* 이름·공개일·전환일·색 고치기 시트. 버튼은 "저장"(추천 문구) */
+ function sheetTop(t){return '<div class="grip" aria-hidden="true"></div><div class="sx"><h2>'+t+'</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>';}
+ function openMName(){pushSheet(sheetTop("시즌 이름")+'<label class="fl first" for="'+U+'mn">시즌 이름</label>'+fieldHTML(U+'mn','sname','type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="'+esc(S.name)+'"',U+'mnerr')+'<div class="errslot" id="'+U+'mnerr"></div>'
+   +'<button class="btn primary addgo" type="button" data-act="m-name-ok">저장</button>',"시즌 이름","fit addsh");}
+ function mNameOk(){var sh=topLayer().els[1],f=sh.querySelector('[data-in="sname"]'),v=f.value.trim();if(!v){setErr(sh,".errslot","시즌 이름을 적어 주세요.",f);return;}
+  S.name=v;closeTop(true);refreshManage();toast("시즌 이름을 고쳤어요");}
+ /* 공개일 바꾸기: 공개 전·열린 시즌만(12-04 Q6-5, 12-05 Q10-10). 지금 + 1시간부터(12-05 Q6-7). 바꾸면 보태기 마감·전환일 다시 계산 */
+ function openMReveal(){S.tmpD=S.rDate;S.tmpT=S.rTime;pushSheet(sheetTop("공개일 바꾸기")+'<p class="lead">공개일을 바꾸면 지난 시즌으로 넘어가는 날도 함께 바뀌어요.</p>'
+   +dateRows("tmpD","tmpT",S.tmpD,S.tmpT,TODAY,maxDate())+'<div class="errslot"></div>'
+   +'<button class="btn primary addgo" type="button" data-act="m-reveal-ok">저장</button>',"공개일 바꾸기","fit addsh");}
+ function mRevealOk(){var sh=topLayer().els[1],p=S.tmpT.split(":"),d=dOf(S.tmpD);d.setHours(+p[0],+p[1]);
+  if(d.getTime()<NOW.getTime()+3600000){setErr(sh,".errslot","지금부터 1시간 뒤보다 늦은 때로 골라 주세요.");return;}
+  var gap=(dOf(S.tDate)-dOf(S.rDate))/864e5;S.rDate=S.tmpD;S.rTime=S.tmpT;S.tDate=addDays(S.rDate,gap);S.tTime=S.rTime;
+  closeTop(true);refreshManage();if(S.baseKind==="yard")renderYard();toast("공개일을 바꿨어요");}
+ /* 지난 시즌 전환일: 기본 공개일 + 2주(12-04). 범위 공개일 + 1일 ~ + 90일(❓Q9-1 추천) */
+ function openMTrans(){S.tmpD=S.tDate;S.tmpT=S.tTime;pushSheet(sheetTop("지난 시즌으로 넘어가는 날")+'<p class="lead">이날부터는 답을 남길 수 없고, 지난 시즌으로 보여요.</p>'
+   +dateRows("tmpD","tmpT",S.tmpD,S.tmpT,addDays(S.rDate,1),addDays(S.rDate,90))+'<div class="errslot"></div>'
+   +'<button class="btn primary addgo" type="button" data-act="m-trans-ok">저장</button>',"지난 시즌으로 넘어가는 날","fit addsh");}
+ function mTransOk(){S.tDate=S.tmpD;S.tTime=S.tmpT;closeTop(true);refreshManage();toast("지난 시즌으로 넘어가는 날을 바꿨어요");}
+ /* 질문 보관·지우기(12-03, 12-04 Q5-6, 12-05 마지막 질문, Q5-13 추천) */
+ function lastLeft(){return S.qs.length<=1;}
+ function openLastGuide(){pushSheet(sheetTop("마지막 질문은 뺄 수 없어요")+'<p class="lead">질문이 없는 시즌은 둘 수 없어서, 이 질문을 빼려면 시즌을 지워야 해요.</p>'
+   +'<button class="btn line" type="button" data-act="to-sdel">시즌 지우기로</button><button class="btn ghost" type="button" data-act="close">그대로 두기</button>',"마지막 질문은 뺄 수 없어요","fit lgs");}
+ function arch(){if(lastLeft()){openLastGuide();return;}var q=qById(S.editId);S.qs.splice(S.qs.indexOf(q),1);S.arch.push(q);closeTop(true);refreshLists();toast("질문을 보관했어요");}
+ function unarch(id){if(S.qs.length>=QMAX)return;var q=qById(id);S.arch.splice(S.arch.indexOf(q),1);insertAtZoneEnd(q);refreshLists();toast("질문이 다시 보여요");}
+ function qDel(){if(lastLeft()){openLastGuide();return;}var q=qById(S.editId);
+  pushSheet(sheetTop("이 질문을 지울까요?")+(q.ans?'<p class="lead">이 질문에 남긴 답은 쓴 사람의 다이어리에만 남아요.</p>':'')
+   +'<button class="btn danger" type="button" data-act="qdel-ok">지우기</button><button class="btn line" type="button" data-act="close">그대로 두기</button>',"이 질문을 지울까요?","fit lgs");}
+ function qDelOk(){var q=qById(S.editId);S.qs.splice(S.qs.indexOf(q),1);closeTop(true);closeTop(true);refreshLists();toast("질문을 지웠어요");}
+ /* 시즌 닫기·지우기(12-05, flows 10-C). 남의 답이 없으면 지우기, 있으면 닫기만 */
+ function openClose(why){pushSheet(sheetTop("시즌을 닫을까요?")+'<p class="lead">'+(why||"새 답은 막히고, 남긴 답과 공개일은 그대로예요.")+'</p>'
+   +'<button class="btn primary" type="button" data-act="sclose-ok">시즌 닫기</button><button class="btn line" type="button" data-act="close">그대로 두기</button>',"시즌을 닫을까요?","fit lgs");}
+ function closeOk(){S.closed=true;S.others=true;closeAll(true);renderYard();toast("시즌을 닫았어요");}
+ function openDel(){pushSheet(sheetTop("시즌을 지울까요?")+'<p class="lead">지운 시즌은 되돌릴 수 없어요.</p>'
+   +'<button class="btn danger" type="button" data-act="sdel-ok">지우기</button><button class="btn line" type="button" data-act="close">그대로 두기</button>',"시즌을 지울까요?","fit lgs");}
+ function delOk(){if(S.race){S.race=false;S.others=true;closeTop(true);refreshManage();openClose("그사이 남긴 답이 생겨서, 지우는 대신 닫을 수 있어요.");return;}
+  closeAll(true);setBase("paper",'<div class="placeholder"><p class="h2">시즌 탭</p><p class="lead">이 시안 범위 밖이에요.</p></div>');toast("시즌을 지웠어요");}
+ function reopen(){S.closed=false;refreshManage();toast("시즌을 다시 열었어요");}
+
+ /* 날짜·시각 줄: 기기 선택기를 연다(showPicker). 고른 값은 줄과 칩에 보인다 */
+ function setDT(k,v,scope){S[k]=v;var show=scope.querySelector('[data-show="'+k+'"]');if(show)show.textContent=/Date|D$/.test(k)?fmtDate(v):fmtTime(v);
+  var sl=scope.querySelector(".errslot:not([id])");if(sl)sl.innerHTML="";S.dirty=true;}
+
+ /* ----- 누르기·입력 ----- */
+ function onClick(e){var b=e.target.closest("[data-act]");if(!b||!phone.contains(b))return;var a=b.dataset.act;
+  switch(a){
+   case "out":case "tab":if(a==="tab"&&b.dataset.v==="시즌")break;toast("이 시안 범위 밖이에요");break;
+   case "close":closeTop();break;
+   case "close-all":closeAll();break;
+   case "grip":var sh=b.closest(".sheet");if(sh)sh.classList.toggle("full");break;
+   case "rseg":setReadSeg(b);break;
+   case "ask-q":toast("글쓰기는 흐름 02 3-1과 같아요");break;
+   case "create":if(S.logged)openStep1();else openLoginSheet();break;
+   case "code-go":{var cf=base.querySelector('[data-in="code"]');if(normCode(cf.value)!==CODE_OK)setErr(base,".errslot","초대 코드를 다시 확인해 주세요.",cf);else toast("맞는 코드예요 · 마당은 흐름 01 1-1과 같아요");break;}
+   case "login-phone":openPhone();break;
+   case "login-kakao":toast("카카오 로그인은 이 시안 범위 밖이에요");break;
+   case "send-otp":sendOtp();break;
+   case "otp-ok":verify(topLayer().els[0]);break;
+   case "resend":S.sentAt=Date.now();tickOtp();toast("인증번호를 다시 보냈어요");break;
+   case "reroll":reroll();break;
+   case "nick-ok":nickOk();break;
+   case "set":pickSet(b);break;
+   case "next1":next1();break;
+   case "next2":next2();break;
+   case "next3":next3();break;
+   case "quit":quit();break;
+   case "quit-ok":closeAll(true);leave();break;
+   case "qedit":openEdit(+b.dataset.q);break;
+   case "zsel":setZoneBtn(b);break;
+   case "edit-ok":editOk();break;
+   case "qdrop":qDrop();break;
+   case "qadd":openAdd();break;
+   case "add-ok":addOk();break;
+   case "pick":{var inp=b.closest(".scr,.sheet").querySelector('input[data-in="'+b.dataset.k+'"]');try{inp.showPicker();}catch(x){toast("기기의 날짜·시각 선택기가 열려요");}break;}
+   case "rq":openRq();break;
+   case "rq-ok":rqOk();break;
+   case "who":{b.parentNode.querySelectorAll('[role="radio"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});if(b.closest(".sheet"))S.tmpW=b.dataset.v;else S.who=b.dataset.v;break;}
+   case "m-who":openMWho();break;
+   case "m-who-ok":mWhoOk();break;
+   case "fullname":toggleName(b);break;
+   case "make":make(b);break;
+   case "make-retry":closeTop(true);make(topLayer().els[0].querySelector('[data-act="make"]'));break;
+   case "invite":openInvite(false);break;
+   case "copy-link":toast("링크를 복사했어요");break;
+   case "copy-code":toast("코드를 복사했어요");break;
+   case "kakao":toast("카카오톡 공유 창이 열려요 · 시안 범위 밖");break;
+   case "manage":openManage();break;
+   case "m-name":openMName();break;
+   case "m-name-ok":mNameOk();break;
+   case "m-qs":openMQs();break;
+   case "m-reveal":openMReveal();break;
+   case "m-reveal-ok":mRevealOk();break;
+   case "m-trans":openMTrans();break;
+   case "m-trans-ok":mTransOk();break;
+   case "arch":arch();break;
+   case "unarch":unarch(+b.dataset.q);break;
+   case "qdel":qDel();break;
+   case "qdel-ok":qDelOk();break;
+   case "to-sdel":closeAll(true);openManage();if(canDelete())openDel();else openClose();break;
+   case "sclose":openClose();break;
+   case "sclose-ok":closeOk();break;
+   case "sdel":openDel();break;
+   case "sdel-ok":delOk();break;
+   case "reopen":reopen();break;
+  }}
+ function onInput(e){var f=e.target,k=f.dataset&&f.dataset.in;if(!k)return;LAST_IT=e.inputType||"";
+  if(k==="code"){if(S.codeUi==="now")reformat(f,fmtCode,/[0-9A-Za-z]/);else drawCode(f);setErr(f.closest(".scr"),".errslot","",f);}
+  else if(k==="phone"){reformat(f,fmtPhone,/\d/);setErr(f.closest(".scr"),".errslot","",f);}
+  else if(k==="otp")otpInput(f);
+  else if(k==="theme"){S.theme=f.value;S.dirty=true;}
+  else if(k==="sname"||k==="nick"||k==="qtext"){setErr(f.closest(".scr,.sheet"),".errslot","",f);S.dirty=true;}
+  else if(/Date|Time|tmp/.test(k)&&f.value)setDT(k,f.value,f.closest(".scr,.sheet"));}
+ function onKey(e){var t=e.target;
+  if(e.key==="Enter"&&t.dataset&&t.dataset.in==="nick"){e.preventDefault();nickOk();}
+  if(e.key==="Enter"&&t.dataset&&(t.dataset.in==="qtext"||t.dataset.in==="sname"||t.dataset.in==="theme")){e.preventDefault();t.blur();}
+  if((e.key==="ArrowLeft"||e.key==="ArrowRight"||e.key==="ArrowUp"||e.key==="ArrowDown")&&t.getAttribute&&t.getAttribute("role")==="radio"){var bs=[].slice.call(t.parentNode.querySelectorAll('[role="radio"]:not([aria-disabled="true"])')),i=bs.indexOf(t)+((e.key==="ArrowRight"||e.key==="ArrowDown")?1:-1);i=(i+bs.length)%bs.length;bs[i].click();bs[i].focus();e.preventDefault();}
+  if(e.key==="Escape"&&LAYERS.length){closeTop();e.preventDefault();}}
+ function onDown(e){if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
+ function destroy(){S.timers.forEach(clearTimeout);clearTimeout(tt);clearTimeout(INTRO_T);clearTimeout(OTP_T);}
+ function relayout(){if(S.baseKind==="yard"&&!LAYERS.length)renderYard();}
+ function start(mode){closeAll(true);hideToast();
+  if(mode==="entry"){S.logged=false;S.nick=null;renderEntry();return;}
+  if(mode==="create"){S.logged=true;S.nick=ME0;setBase("paper",'<div class="placeholder"><p class="h2">시즌 탭</p><p class="lead">이 시안 범위 밖이에요.</p></div>');openStep1();return;}
+  S.logged=true;S.nick=ME0;seedMade();renderYard();enterYard();}
+
+ /* 정지 화면용 손 */
+ function sheetEl(){var L=topLayer();return L&&L.kind==="sheet"?L.els[1]:null;}
+ function scrEl(){return topScreen().els[0];}
+ function press(act,sel){var T=topLayer(),root=!T?base:(T.kind==="sheet"?sheetEl():scrEl()),b=root.querySelector('[data-act="'+act+'"]'+(sel||""));if(!b)throw new Error("no "+act);onClick({target:b});}
+ return {start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,press:press,
+  entry:function(){renderEntry();},code:function(v){var f=base.querySelector('[data-in="code"]');f.value=v;onInput({target:f});},login:openLoginSheet,step1:function(){setBase("paper",'');openStep1();},
+  set:function(k){press("set",'[data-v="'+k+'"]');},next:function(n){press("next"+n);},
+  type:function(sel,v){var root=topLayer().kind==="sheet"?sheetEl():scrEl(),f=root.querySelector(sel);f.value=v;onInput({target:f});},
+  drag:function(){S.dragDemo=true;refreshLists();S.dragDemo=false;},
+  bottom:function(){var sc=scrEl().querySelector(".fscroll");sc.scrollTop=sc.scrollHeight;},
+  edit:function(i){var q=S.qs[i];openEdit(q.id);},add:openAdd,zone:function(k){setZoneBtn(sheetEl().querySelector('[data-act="zsel"][data-v="'+k+'"]'));},
+  yard:function(){seedMade();renderYard();},made:function(){S.name=S.name||TITLE;made();},
+  intro:enterYard,tree:openAskSheet,seg:function(){setReadSeg(host.querySelector('.sheet [data-v="p"]'));},
+  sheetBottom:function(){var p=host.querySelector('.sheet .rpan:not([hidden])');if(p)p.scrollTop=p.scrollHeight;},
+  manage:openManage,mqs:openMQs,dt:function(k,v){setDT(k,v,topLayer().kind==="sheet"?sheetEl():scrEl());},
+  arch:function(i){S.editId=S.qs[i].id;var q=S.qs[i];S.qs.splice(i,1);S.arch.push(q);refreshLists();},
+  S:S};}
+
+function bindPhone(phone){
+ phone.addEventListener("click",function(e){if(phone.__app)phone.__app.onClick(e);});
+ phone.addEventListener("input",function(e){if(phone.__app)phone.__app.onInput(e);});
+ phone.addEventListener("change",function(e){if(phone.__app&&e.target.classList.contains("dinp"))phone.__app.onInput(e);});
+ phone.addEventListener("keydown",function(e){if(phone.__app)phone.__app.onKey(e);});
+ phone.addEventListener("pointerdown",function(e){if(phone.__app)phone.__app.onDown(e);},true);}
+var STATUS=document.querySelector("#mainPhone .status").outerHTML;
+function mkPhone(theme){var d=document.createElement("div");d.className="phone theme-"+(theme||"night");
+ d.innerHTML=STATUS+'<div class="screens"><div class="scr base"></div></div><div class="ptoast" role="status" aria-live="polite"></div>';bindPhone(d);return d;}
+
+/* ===== 위 큰 폰 + 테스트 설정 ===== */
+var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
+var CFG={acct:"new",priv:"",make:"ok",stage:"before",others:"no",codeUi:"A",theme:"night"},START="entry";
+var NM={acct:{"new":"처음","old":"있던 계정"},priv:{"":"링크 시즌","1":"혼자 시즌"},make:{ok:"바로 됨",fail:"한 번 실패",limit:"20개 넘음"},stage:{before:"공개 전",after:"공개 후",closed:"닫힘"},others:{no:"남의 답 없음",yes:"남의 답 있음",race:"지우는 사이 생김"},codeUi:{now:"코드 칸 고치기 전",A:"코드 칸 4·4"},theme:{night:"남색",fir:"초록"}};
+var SN={entry:"웹 첫 주소",create:"새 시즌 만들기",yard:"만든 시즌의 마당"};
+bindPhone(main);
+function boot(){if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
+ var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop","theme-fir","theme-night");main.classList.add("theme-"+CFG.theme);
+ var c={};for(var k in CFG)c[k]=CFG[k];main.__app=App(main,c);main.__app.start(START);
+ tbar.textContent="테스트 설정 · "+SN[START]+" · "+["acct","priv","make","stage","others","codeUi","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
+ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c,v=b.dataset.v;
+ if(c==="go"){document.body.classList.remove("ctl-open");boot();return;}
+ if(c==="start"){START=v;document.body.classList.remove("ctl-open");boot();return;}
+ CFG[c]=v;ctl.querySelectorAll('[data-c="'+c+'"]').forEach(function(x){x.setAttribute("aria-pressed",String(x.dataset.v===v));});
+ if(c==="theme"){main.classList.remove("theme-fir","theme-night");main.classList.add("theme-"+v);document.querySelectorAll("#board .phone").forEach(function(p){p.classList.remove("theme-fir","theme-night");p.classList.add("theme-"+v);});return;}
+ if(!document.body.classList.contains("ctl-open"))boot();});
+tbar.addEventListener("click",function(){document.body.classList.add("ctl-open");var f=ctl.querySelector("button");if(f)f.focus({preventScroll:true});});
+document.addEventListener("keydown",function(e){if(e.key==="Escape"&&document.body.classList.contains("ctl-open")){document.body.classList.remove("ctl-open");boot();}});
+var rz;window.addEventListener("resize",function(){clearTimeout(rz);rz=setTimeout(function(){if(main.__app)main.__app.relayout();},200);});
+if(window.matchMedia&&window.matchMedia("(max-width:430px)").matches)document.body.classList.add("ctl-open");
+boot();
+
+/* ===== 화면 목록: 같은 앱을 단계마다 멈춘다 ===== */
+function toS2(a){a.step1();a.next(1);}
+function toS3(a){toS2(a);a.next(2);}
+function toS4(a,nm){toS3(a);a.type('[data-in="sname"]',nm||"솔방울네 크리스마스 트리");a.next(3);}
+function toM(a){a.yard();a.manage();}
+var SHOTS=[
+ {g:"0 · 들어오기",s:"시즌은 로그인한 사람만 만든다(12-04 Q10-3 보완). 번호·인증번호·닉네임 짓기는 흐름 01 코드를 옮겨 프로토타입에서만 돈다"},
+ {id:"0-1",t:"웹 첫 주소에서 \"새 시즌 만들기\" → 로그인 시트",n:"흐름 01 4-1 시트의 시즌 만들기 판. 제목 \"시즌을 만들기 전에 로그인해요\", 한 줄 \"만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.\"(12-06 8차 11). 그 뒤 번호 → 인증번호 → (처음이면) 닉네임 짓기 \"이 이름으로 시작하기\"(12-05 Q4-7) → 1단계.",run:function(a){a.entry();a.login();}},
+ {g:"1 · 시즌 만들기 4단계",s:"바탕 종이, 머리 ← · ×(1단계는 ← 자리 비움), 시즌 장식·진행 막대·단계 번호 없음(12-04)"},
+ {id:"1-1",t:"1단계 · 무엇을 돌아볼까요?",n:"choices-1204 1단계 판(a4-season #13-1 타일, 바탕 종이). 고른 타일은 1-B(먹 바깥선 + 눌림 + 체크). 테마 칸 = 주제 글(계약 theme, 0–40자, 비워도 됨). 원본 말풍선은 9-1(한 화면 문장 셋까지)로 뺐다.",run:function(a){a.step1();}},
+ {id:"1-2",t:"1단계 · \"직접 짓기\"를 고름",n:"빈 질문지에서 시작한다. 테마 칸은 비고, 2단계 목록도 비어 있다(2-8).",run:function(a){a.step1();a.set("own");}},
+ {id:"2-1",t:"2단계 · 질문 다듬기",n:"a4-season #13 손맛 카드 + choices 판 5(구역 머리글로 묶음, 카드 끝 ›, 오른쪽 손잡이). 질문은 줄이지 않는다(12-04).",run:toS2},
+ {id:"2-1R",t:"2단계 · 관계 회고를 골랐을 때",n:"질문은 docs/content/questions/relationship.md 기본 6개(12-06 13차, 2·3번은 14차 문장).",run:function(a){a.step1();a.set("rel");a.next(1);}},
+ {id:"2-2",t:"2단계 · 끄는 중 (구역 안에서만)",n:"지난날 둘째 질문이 떠오르고(--cta-soft), 놓일 자리는 먹 점선. 끌기는 구역 머리글을 넘지 않는다(12-04 5-2).",run:function(a){toS2(a);a.drag();}},
+ {id:"2-3",t:"2단계 · 목록 맨 아래",n:"\"질문 더하기\" 버튼 하나(12-04 5-2, 보조 2-A). 그 아래 고정 \"다음\".",run:function(a){toS2(a);a.bottom();}},
+ {id:"2-4",t:"질문 고치기 시트",n:"choices shEdit에서 예비 질문만 뺐다(11차 고를 것 6: DB/API에 없으면 두지 않는다). 구역을 바꾸면 새 구역 맨 끝으로(12-04).",run:function(a){toS2(a);a.edit(0);}},
+ {id:"2-5",t:"질문 더하기 시트",n:"choices 5-2 시트: \"어디에 더할까요?\"(기본 오늘, 1-B) + 질문 칸(자리표시자 없음, 100자) + [더하기].",run:function(a){toS2(a);a.bottom();a.add();}},
+ {id:"2-6",t:"더한 뒤",n:"고른 구역 맨 끝에 새 질문, 1.4초 강조(흐름 02 5-4와 같은 모양). 만들기 중에는 토스트 없음.",run:function(a){toS2(a);a.bottom();a.add();a.zone("next");a.type('[data-in="qtext"]',"내년 이맘때 어떤 옷을 입고 있을까?");a.press("add-ok");}},
+ {id:"2-7",t:"질문 30개",n:"버튼 자리에 \"질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.\"(choices 5-1·30, flows 5). 흐린 버튼을 남기지 않는다.",cfg:{qn:30},run:function(a){toS2(a);a.bottom();}},
+ {id:"2-8",t:"질문 0개로 다음",n:"막는다(11차 고를 것 7). 오류 한 문장 \"질문을 하나 이상 두어 주세요.\"는 고칠 동작인 \"질문 더하기\" 바로 아래(system.md 9-4 \"칸 바로 아래\"를 이 화면에서는 고칠 버튼 아래로 읽음). 버튼이 화면 가운데로 스크롤된다.",run:function(a){a.step1();a.set("own");a.next(1);a.next(2);}},
+ {id:"3-1",t:"3단계 · 공개일 · 시즌 이름",n:"기본 12월 25일 저녁 7시(12-04 Q6-1). 날짜·시각 줄을 누르면 기기 선택기만(오늘 앞·365일 뒤는 못 고름). 빠른 고르기 칩은 없다(11차). 달력 시트·\"까지 38밤\" 없음. 시즌 이름은 빈 칸(12-04 Q10-2). 색 칸 없음(11차: 색은 운영이 정함).",run:toS3},
+ {id:"3-1R",t:"3단계 · 관계 회고의 공개일 질문",n:"관계 회고를 고르면 공개일 질문 기본 문장이 \"이 답들을 읽고 새로 알게 된 것은?\"(13차, relationship.md 7번). 연말 회고는 \"지금 이 답들을 읽는 기분은?\" 그대로. 주인이 고친 문장은 세트를 바꿔도 그대로.",run:function(a){a.step1();a.set("rel");a.next(1);a.next(2);}},
+ {id:"3-3",t:"3단계 · 시즌 이름 빈 칸으로 다음",n:"칸 아래 오류 한 문장 \"시즌 이름을 적어 주세요.\"(계약 1–40자, system.md 9-4).",run:function(a){toS3(a);a.next(3);}},
+ {id:"3-4",t:"공개일 질문 고치기 시트",n:"한 줄 \"공개일에 처음 보이는 질문이에요.\" + 질문 칸(100자) + [이대로 두기].",run:function(a){toS3(a);a.press("rq");}},
+ {id:"4-1",t:"4단계 · 누가 들어올까요? (혼자 · 링크)",n:"11차 고를 것 3 ②: a4-season #13-5의 두 카드(링크가 있는 사람 / 나만) + \"이렇게 만들어요\" 요약. \"나만\"이면 만든 뒤 초대 시트·공유 버튼이 없다. 원본 스위치는 뺐다(12-04 Q10-6).",run:function(a){toS4(a);}},
+ {id:"4-3",t:"만들지 못했어요",n:"a4-season #13-6 시트. 한 동작만 막혀 다시 시도는 보조 버튼(12-06 5차). 적은 내용은 그대로.",cfg:{make:"fail"},run:function(a){toS4(a);a.press("make");}},
+ {id:"4-4",t:"오늘은 더 만들 수 없어요 (하루 20개)",n:"계약 seasons 429. 기다림이라 모래시계, 시각이 아니라 길이(\"{N}시간쯤\", 흐름 01 규칙).",cfg:{make:"limit"},run:function(a){toS4(a);a.press("make");}},
+ {id:"4-5",t:"× 그만두기 확인",n:"적은 내용이 있을 때만(flows 10 추천). 버리는 일이라 마지막 버튼 꽉 찬 빨강(system.md 5-1).",run:function(a){toS3(a);a.type('[data-in="sname"]',"솔방울네");a.press("quit");}},
+ {g:"5 · 만든 뒤 · 초대",s:"만든 직후 초대 시트, 마당 머리 공유 버튼, [함께한 사람] 맨 아래 — 세 입구가 같은 시트(flows 0-15 추천)"},
+ {id:"5-1",t:"만든 직후 · 마당 + 초대 시트",n:"링크 복사 1탭, 카카오톡 1탭(노란 바탕 + 자체 말풍선), 초대 코드(11차 고를 것 4: 보임, 누르면 복사). 개수·인원 없음.",run:function(a){toS4(a);a.press("make");}},
+ {id:"5-2",t:"링크를 복사했어요",n:"토스트 \"링크를 복사했어요\"(a4-season #14 그대로). 코드 복사는 \"코드를 복사했어요\".",run:function(a){toS4(a);a.press("make");a.press("copy-link");}},
+ {id:"5-3",t:"시트를 닫으면 · 시즌 주인의 마당",n:"주인 혼자 눈길에(\"나\"). 답이 없으니 첫 진입 안내(12-02). 머리 ← | 이름 | 공유 | 관리(12-06 4차).",run:function(a){toS4(a);a.press("make");a.press("close");a.intro();}},
+ {id:"5-4",t:"[함께한 사람] 맨 아래 \"초대 링크 보내기\"",n:"시즌 주인 = 함께한 사람(12-04 Q0-4). 누르면 5-1과 같은 초대 시트.",cfg:{others:"yes"},run:function(a){a.yard();a.tree();a.seg();a.sheetBottom();}},
+ {g:"D · 시즌 주인의 마당 머리",s:"← | 시즌 이름(두 줄까지, 넘으면 …) | 공유 | 관리 (12-06 4차, flow-02-before.md \"디자이너가 판단한 것\")"},
+ {id:"D-1",t:"마당 · 시즌 주인 · 남의 답 있음",n:"공유(초대) 아이콘 48px, \"관리\" 글자 버튼 48px(흰 글자 + ←와 같은 그림자). 이름 칸은 약 220px.",cfg:{others:"yes"},run:function(a){a.yard();}},
+ {id:"D-2",t:"마당 · 시즌 주인 · 이름 40자",n:"두 줄까지, 넘으면 둘째 줄 끝 \"…\". 공유·관리와 겹치지 않는다. 머리가 늘어난 만큼 공개일 칩이 내려간다(흐름 02 1-4와 같음).",cfg:{others:"yes",title:LONG_TITLE},run:function(a){a.yard();}},
+ {id:"D-3",t:"마당 · 긴 이름을 누르면 전체 이름",n:"11차 고를 것 5(❓Q10-15 A): 두 줄에서 줄었을 때만 이름이 버튼이 된다. 누르면 머리 바로 아래 말풍선(사람을 누를 때와 같은 .ntag 모양, 꼬리는 위로 이름을 가리킴)에 전체 이름. 다시 누르거나 빈 곳을 누르면 닫힌다. 줄지 않은 이름은 누를 수 없다.",cfg:{others:"yes",title:LONG_TITLE},run:function(a){a.yard();a.press("fullname");}},
+ {id:"D-4",t:"마당 · 혼자 시즌의 주인",n:"12-06 13차: 머리 ← | 이름 | 관리, 공유 버튼 없음. 눈길에 나 하나. 같은 화면을 쓰고 초대만 없다(11차).",cfg:{priv:1},run:function(a){a.yard();}},
+ {id:"D-5",t:"혼자 시즌 · [함께한 사람]",n:"나 하나, \"초대 링크 보내기\" 없음(13차).",cfg:{priv:1},run:function(a){a.yard();a.tree();a.seg();}},
+ {g:"C · 시즌 관리 (시즌 주인에게만, 12-04 Q10-5)",s:"단계별로 되는 것은 flows 10-B 표. 고칠 수 없는 줄은 › 없이 값만"},
+ {id:"C-1",t:"관리 · 공개 전 · 남의 답 없음",n:"시즌 정보 줄, 초대 링크 보내기, 함께한 사람(나만), 맨 아래 \"시즌 지우기\"(빨강 글자 링크, flows 10-C 추천).",run:toM},
+ {id:"C-2",t:"관리 · 공개 전 · 남의 답 있음",n:"남의 답이 있으면 \"시즌 닫기\"만(12-05). \"누가\" 줄은 › 없이 값만(링크 → 혼자는 남의 답이 없을 때만, 13·14차). 함께한 사람은 한 줄 5개(11차), 긴 닉네임은 한 줄 \"…\"(화면 읽기는 전체).",cfg:{others:"yes"},run:function(a){toM(a);a.bottom();}},
+ {id:"C-3",t:"관리 · 공개 후",n:"공개일·공개일 질문·\"누가\"는 › 없이 값만(12-04 Q6-5, 12-06 14차). 이름·지난 시즌 전환일은 고친다.",cfg:{stage:"after",others:"yes"},run:toM},
+ {id:"C-4",t:"관리 · 닫힌 시즌 (공개 전)",n:"\"닫힌 시즌\" 꼬리표. 공개일 바꾸기 안 됨(12-05 Q10-10). \"다시 열기\"(공개 전만). 이름 고치기는 ❓Q10-14 추천 A(됨).",cfg:{stage:"closed",others:"yes"},run:function(a){toM(a);a.bottom();}},
+ {id:"C-6",t:"시즌 이름 고치기",n:"칸 하나 + [저장]. 빈 칸이면 \"시즌 이름을 적어 주세요.\"",run:function(a){toM(a);a.press("m-name");}},
+ {id:"C-7",t:"공개일 바꾸기",n:"공개 전·열린 시즌만. 한 줄: 전환일이 함께 바뀐다(12-05 Q6-7). 보태기 마감(공개 − 72시간)도 다시 계산되지만 시즌 주인 화면에는 쓰지 않았다.",run:function(a){toM(a);a.press("m-reveal");}},
+ {id:"C-8",t:"공개일 바꾸기 · 1시간 안",n:"오늘 오후 3시에 오후 3시 30분을 고름 → \"지금부터 1시간 뒤보다 늦은 때로 골라 주세요.\"(12-05 Q6-7, 추천 문구).",run:function(a){toM(a);a.press("m-reveal");a.dt("tmpD","2026-12-06");a.dt("tmpT","15:30");a.press("m-reveal-ok");}},
+ {id:"C-9",t:"공개일 질문 고치기 (관리)",n:"공개 전까지만(12-04). 3-4와 같은 시트, 버튼 \"저장\".",run:function(a){toM(a);a.press("rq");}},
+ {id:"C-10",t:"지난 시즌으로 넘어가는 날",n:"기본 공개일 + 2주(12-04). 범위 공개일 + 1–90일(❓Q9-1 추천).",run:function(a){toM(a);a.press("m-trans");}},
+ {id:"C-11",t:"관리 · 질문 다듬기",n:"2단계와 같은 화면(머리는 ←만, 다음 없음). 모과가 보탠 질문도 주인이 정리한다.",cfg:{others:"yes"},run:function(a){toM(a);a.mqs();}},
+ {id:"C-12",t:"질문 시트 · 고칠 수 있는 질문",n:"내 질문 × 답 없음 × 공개 전: 고치기 + 보관하기 + 이 질문 지우기.",cfg:{others:"yes"},run:function(a){toM(a);a.mqs();a.edit(1);}},
+ {id:"C-13",t:"질문 시트 · 답이 달린 질문",n:"고치지 않는다(12-04 Q5-4). 한 줄로 까닭 + 보관·지우기만. 공개 후·남이 보탠 질문도 같은 모양.",cfg:{others:"yes"},run:function(a){toM(a);a.mqs();a.edit(0);}},
+ {id:"C-14",t:"질문 지우기 확인 (답 있음)",n:"12-04 Q5-6 확인 시트. 답이 있으면 한 줄 \"이 질문에 남긴 답은 쓴 사람의 다이어리에만 남아요.\"(flows 5 추천). 꽉 찬 빨강 \"지우기\".",cfg:{others:"yes"},run:function(a){toM(a);a.mqs();a.edit(0);a.press("qdel");}},
+ {id:"C-15",t:"마지막 질문은 뺄 수 없어요",n:"12-05: 마지막 질문은 지울 수 없고 시즌 지우기로 안내. 보관도 같게(❓Q5-13 추천).",cfg:{qn:1},run:function(a){toM(a);a.mqs();a.edit(0);a.press("qdel");}},
+ {id:"C-16",t:"보관한 질문",n:"목록 맨 아래 \"보관한 질문\" 묶음 + \"다시 보이기\"(❓Q5-5 추천). 보관한 질문은 30개에 세지 않는다(12-06 6차).",cfg:{others:"yes"},run:function(a){toM(a);a.mqs();a.arch(2);a.bottom();}},
+ {id:"C-17",t:"시즌 닫기 확인",n:"되돌릴 수 있는 일이라(공개 전 다시 열기) 주 버튼. 한 줄로 줄인 추천 문구.",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");}},
+ {id:"C-18",t:"시즌 지우기 확인",n:"\"지운 시즌은 되돌릴 수 없어요.\" 꽉 찬 빨강 \"지우기\"(flows 10-C 추천).",run:function(a){toM(a);a.press("sdel");}},
+ {id:"C-19",t:"지우는 사이 누가 남김 → 닫기로 안내",n:"서버가 지우기를 거절 → 닫기 확인 시트, 한 줄이 까닭(flows 10-C 추천).",cfg:{others:"race"},run:function(a){toM(a);a.press("sdel");a.press("sdel-ok");}},
+ {id:"C-20",t:"닫은 뒤",n:"마당 + 토스트 \"시즌을 닫았어요\". 마당 모양은 그대로(새 답만 막힘).",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");a.press("sclose-ok");}},
+ {id:"C-21",t:"관리 · 혼자 시즌",n:"\"누가 · 나만 ›\" 줄, 초대 링크 보내기 없음, 함께한 사람은 나 하나(13차).",cfg:{priv:1},run:toM},
+ {id:"C-22",t:"\"누가\" 바꾸기 시트",n:"4단계와 같은 두 카드 + [저장]. 공개 전에만(14차): 혼자 → 링크는 언제나, 링크 → 혼자는 남의 답이 없을 때만. 저장하면 머리에 공유 버튼이 생기고 토스트 \"이제 링크로 들어올 수 있어요\"(추천 문구).",cfg:{priv:1},run:function(a){toM(a);a.press("m-who");}},
+ {id:"C-23",t:"관리 · 혼자 시즌 · 공개 후",n:"12-06 14차: 공개일이 지난 시즌은 \"누가\"를 바꿀 수 없다. \"누가 · 나만\" 줄이 › 없이 값만.",cfg:{priv:1,stage:"after"},run:toM},
+ {g:"K · 초대 코드 칸 (12-06 12차: 4칸 + 고정 \"-\" + 4칸)",s:"웹 첫 주소 \"코드로 들어가기\"와 시즌 탭 코드 입구가 같은 부품. 흐름 01 7-1·7-2·7-3도 같은 칸으로 고쳤다"},
+ {id:"K-0",t:"고치기 전(비교) · \"7k3m-q9\"를 침",n:"흐름 01 첫 판: 칸 하나, 4글자 뒤 \"-\"가 저절로(12-05). 빈 칸에서는 형식이 보이지 않아 \"-\"를 쳐야 하나 헷갈렸다(11차). 12차로 바뀜.",cfg:{codeUi:"now"},run:function(a){a.entry();a.code("7k3m-q9");}},
+ {id:"K-A",t:"빈 칸",n:"인증번호 칸처럼 실제 input 하나 위에 여덟 칸을 그린다. \"-\"는 칸 사이 그림이라 칠 자리가 없다. 다음 칸에 강조 고리(포커스일 때).",run:function(a){a.entry();}},
+ {id:"K-A2",t:"\"7k3m-q9td\"를 붙여 넣음",n:"\"-\"·공백은 버리고 대문자로, 여덟 칸이 찬다. \"7K3M Q9TD\"·\"7K3MQ9TD\"도 같다(붙여넣기 형식 무관, 12차).",run:function(a){a.entry();a.code("7k3m-q9td");}},
+ {id:"K-A3",t:"틀린 코드",n:"여덟 칸 분홍 + 칸 아래 \"초대 코드를 다시 확인해 주세요.\"(12-06 9차 16, 흐름 01 7-2와 같음). 칸 내용은 그대로.",run:function(a){a.entry();a.code("7K3MQ9TX");a.press("code-go");}}
+];var board=document.getElementById("board");
+SHOTS.forEach(function(sp){
+ if(sp.g){var gd=document.createElement("div");gd.className="grp";gd.innerHTML=esc(sp.g)+(sp.s?'<small>'+esc(sp.s)+'</small>':'');board.appendChild(gd);return;}
+ var sec=document.createElement("section");sec.className="shot";sec.setAttribute("aria-label",sp.id+" "+sp.t);
+ sec.innerHTML='<h3>'+sp.id+' · '+esc(sp.t)+'</h3>';var ph=mkPhone();sec.appendChild(ph);
+ var note=document.createElement("p");note.className="note";note.textContent=sp.n;sec.appendChild(note);board.appendChild(sec);
+ var c={board:true,logged:true};for(var k in (sp.cfg||{}))c[k]=sp.cfg[k];ph.__app=App(ph,c);
+ try{sp.run(ph.__app);}catch(err){console.error("shot "+sp.id+": "+err.message);}});
+})();
+</script>
+</body>
+</html>

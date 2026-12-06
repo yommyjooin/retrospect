@@ -2,12 +2,14 @@
 
 - 모든 상태(인증번호, 횟수 제한, 연속 실패 잠금, 세션)는 DB에 있다. 앱 메모리에 두지 않는다.
 - 시간 판단은 모두 호출자가 넘긴 `now`(앱의 `clock()`)로 한다. DB `now()`를 쓰지 않는다.
-- 한 번호에 대한 요청·확인은 트랜잭션 안의 `pg_advisory_xact_lock`으로 줄 세운다. 그래서 여러 앱
-  인스턴스가 동시에 같은 번호를 다뤄도 제한을 넘는 수락이나 중복 성공이 없다.
+- 한 번호에 대한 요청·확인은 트랜잭션 안의 advisory lock(`app.core.locks`)으로 줄 세운다. 그래서
+  여러 앱 인스턴스가 동시에 같은 번호를 다뤄도 제한을 넘는 수락이나 중복 성공이 없다.
 - 잠금 순서는 다른 경로와 같다: 계정 행 → 번호 advisory lock("RETR") → 데이터 행. 로그인 확인
   (`verify_otp`)은 세션이 없으므로 번호의 계정 행을 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다.
   그래서 같은 번호 계정의 삭제(계정 행 `FOR UPDATE` → 번호 잠금)와 겹쳐도 교착이 없다(#39).
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`). 문자 발송은 커밋 뒤에 호출자가 한다.
+- 로그인이 필요한 엔드포인트는 세션을 찾은 뒤(`session_user_id`) 계정 행을 잠근다(`lock_account`,
+  기본 `FOR KEY SHARE`, 계정 행을 바꾸거나 지우는 요청은 `FOR UPDATE`).
 - 쿼리에는 번호 원문·인증번호·세션 토큰을 넘기지 않는다. `phone_hash`, `code_tag`(MAC),
   `token_hash`(SHA-256)만 넘긴다. SQL 로그를 DEBUG로 켜도 원문이 나오지 않는다.
 """
@@ -17,12 +19,15 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Final
+from typing import Final, Literal
 
-from sqlalchemy import Integer, delete, func, literal, select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import require_aware, seconds_until
+from app.core.limits import Limited
+from app.core.locks import RETR, advisory_xact_lock
 from app.db.models import (
     OTP_MAX_WRONG_ATTEMPTS,
     OTP_PURPOSE_LOGIN,
@@ -35,27 +40,19 @@ from app.security.keys import PhoneCrypto
 from app.security.phone import mask_phone
 from app.security.tokens import new_otp_code, new_session_token, token_digest
 
+# 세션 계정 행 잠금. "share" = FOR KEY SHARE(행을 지우는 것만 막는다), "exclusive" = FOR UPDATE.
+AccountLock = Literal["share", "exclusive"]
+
 OTP_TTL: Final = timedelta(seconds=180)
 RESEND_INTERVAL: Final = timedelta(seconds=60)
 # (창 길이, 그 창 안에서 이미 수락된 요청이 이만큼 있으면 거절)
-REQUEST_WINDOWS: Final = ((timedelta(seconds=3600), 10), (timedelta(seconds=86400), 20))
-LOCK_AFTER_FAILURES: Final = 10
-LOCK_DURATION: Final = timedelta(seconds=3600)
-SESSION_TTL: Final = timedelta(days=30)
+_REQUEST_WINDOWS: Final = ((timedelta(seconds=3600), 10), (timedelta(seconds=86400), 20))
+_LOCK_AFTER_FAILURES: Final = 10
+_LOCK_DURATION: Final = timedelta(seconds=3600)
+_SESSION_TTL: Final = timedelta(days=30)
 
 # 인증번호 행은 하루 창을 지나면 어떤 규칙에도 쓰이지 않는다.
-_OTP_RETENTION: Final = max(window for window, _ in REQUEST_WINDOWS)
-
-# pg_advisory_xact_lock(int4, int4)의 첫 키. 다른 용도의 advisory lock과 겹치지 않게 고정("RETR").
-ADVISORY_LOCK_NAMESPACE: Final = 0x52455452
-_US: Final = timedelta(microseconds=1)
-
-
-@dataclass(frozen=True)
-class Limited:
-    """429. `retry_after`는 모든 제한이 풀릴 때까지 남은 초(올림, 1 이상)."""
-
-    retry_after: int
+_OTP_RETENTION: Final = max(window for window, _ in _REQUEST_WINDOWS)
 
 
 @dataclass(frozen=True)
@@ -85,33 +82,14 @@ class CurrentUser:
     phone: str | None  # mask_phone 결과. 번호 없는 계정(예정: 카카오)은 None
 
 
-def require_aware(now: datetime) -> datetime:
-    if now.tzinfo is None or now.utcoffset() is None:
-        raise ValueError("now must be timezone-aware")
-    return now
-
-
-def seconds_until(release: datetime, now: datetime) -> int:
-    """`release`까지 남은 시간을 초 단위로 올림. 최소 1 (Retry-After)."""
-    remaining_us = (release - now) // _US
-    return max(1, -(-remaining_us // 1_000_000))
-
-
-def advisory_lock_key(phone_hash: str) -> int:
+def _phone_lock_key(phone_hash: str) -> int:
     """`phone_hash`(Tink MAC hex)에서 뽑은 int4. 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다."""
     tag = bytes.fromhex(phone_hash)[5:9]  # Tink prefix 5바이트 뒤 태그의 앞 4바이트
     return int.from_bytes(tag, "big", signed=True)
 
 
 async def _lock_phone(session: AsyncSession, phone_hash: str) -> None:
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                literal(ADVISORY_LOCK_NAMESPACE, Integer),
-                literal(advisory_lock_key(phone_hash), Integer),
-            )
-        )
-    )
+    await advisory_xact_lock(session, RETR, _phone_lock_key(phone_hash))
 
 
 def _active_lock(state: AuthPhoneState | None, now: datetime) -> datetime | None:
@@ -151,7 +129,7 @@ async def request_otp(
     if latest is not None:
         releases.append(latest.issued_at + RESEND_INTERVAL)
 
-    for window, limit in REQUEST_WINDOWS:
+    for window, limit in _REQUEST_WINDOWS:
         # 창은 (now - 창, now]. 정확히 창 길이만큼 지난 요청은 세지 않는다.
         times = list(
             (
@@ -296,8 +274,8 @@ async def check_code(
     # 잠금이 풀린 뒤라면 연속 실패 수는 잠글 때 0으로 되돌려 두었다. 지난 잠금 시각만 지운다.
     state.locked_until = None
     state.consecutive_failures += 1
-    if state.consecutive_failures >= LOCK_AFTER_FAILURES:
-        state.locked_until = now + LOCK_DURATION
+    if state.consecutive_failures >= _LOCK_AFTER_FAILURES:
+        state.locked_until = now + _LOCK_DURATION
         state.consecutive_failures = 0
     await session.flush()
     return Rejected()
@@ -320,7 +298,7 @@ async def verify_otp(
         session, crypto, e164, checked.phone_hash, now, locked
     )
     token = new_session_token()
-    expires_at = now + SESSION_TTL
+    expires_at = now + _SESSION_TTL
     session.add(
         AuthSession(
             user_id=user_id,
@@ -376,3 +354,13 @@ async def end_session(session: AsyncSession, token: str, now: datetime) -> bool:
         .returning(AuthSession.expires_at)
     )
     return expires_at is not None and now < expires_at
+
+
+async def lock_account(session: AsyncSession, user_id: uuid.UUID, mode: AccountLock) -> bool:
+    """계정 행을 트랜잭션 끝까지 잠근다. 행이 없으면(그사이 삭제됨) False."""
+    stmt = select(User.id).where(User.id == user_id)
+    if mode == "exclusive":
+        stmt = stmt.with_for_update()
+    else:
+        stmt = stmt.with_for_update(read=True, key_share=True)
+    return await session.scalar(stmt) is not None

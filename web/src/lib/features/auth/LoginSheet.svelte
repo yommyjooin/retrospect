@@ -1,6 +1,8 @@
 <!--
   걸 때 로그인(flows 4절, design/current/flow-01-entry.md 4-1–5-2, web-client.md 3-3).
-  단계: 로그인 시트 → 번호 → 인증번호(6자리면 저절로 확인) → 닉네임이 없으면 닉네임 짓기 → ondone.
+  단계: 로그인 시트 → 번호 → 인증번호(6자리면 저절로 확인) → 닉네임이 없으면 닉네임 짓기(얼굴 + 닉네임) → ondone.
+  - 닉네임 짓기(#118, 계약 answers #76 2a): 서버 후보 얼굴을 보이고 "다른 얼굴"로 다음 후보(faces.ts).
+    "이 이름으로 남기기"는 POST /me/profile 한 요청(닉네임 + 보던 얼굴). PUT /me/nickname은 쓰지 않는다.
   - 시트 하나가 기록 하나다(여는 쪽이 pushState, 닫기는 onclose → 여는 쪽이 history.back()). 단계는 기록을 쌓지 않는다.
   - 번호·인증번호는 요청 본문으로만 보낸다. 화면의 번호는 인증번호 단계 상황 문구에서 가린 모양(010-****-5678)뿐이다.
   - 429는 기다림(role="status", 빨간 오류 아님). 시각은 쓰지 않는다(12-05).
@@ -13,12 +15,15 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
-	import { maskPhone, requestCode, saveNickname, verifyCode, type Wait } from './login';
+	import { getPlatform } from '#lib/platform/index.js';
+	import { PersonIcon, describePerson } from '#lib/scene/index.js';
+	import { FacePicker, type FaceView } from './faces';
+	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
 	import { otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
-	import { auth, markLoggedIn, markLoggedOut, markNickname } from './state.svelte';
+	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
 
 	type Step = 'intro' | 'phone' | 'otp' | 'nickname';
 
@@ -213,10 +218,56 @@
 		await go('phone');
 	}
 
+	// --- 얼굴(사람 아이콘) ---
+	let face = $state<FaceView>({ kind: 'loading' });
+	let faces: FacePicker | null = null;
+	/** "다른 얼굴"을 누른 뒤 새 얼굴을 읽어 줄 글(aria-live) */
+	let faceNews = $state('');
+
+	let facesStarted = false;
+
+	async function startFaces() {
+		if (facesStarted || auth.userId === null) return;
+		facesStarted = true;
+		const platform = await getPlatform();
+		const picker = new FacePicker({
+			fetchCandidates: fetchIconCandidates,
+			userId: auth.userId,
+			store: {
+				get: () => platform.storage.get('iconDraft'),
+				set: (v) => platform.storage.set('iconDraft', v),
+				remove: () => platform.storage.remove('iconDraft')
+			},
+			onchange: (v) => (face = v),
+			onunauthorized: () => {
+				markLoggedOut();
+				void go('intro');
+			}
+		});
+		faces = picker;
+		await picker.start();
+	}
+
+	async function otherFace() {
+		if (!faces) return;
+		const before = faces.icon;
+		await faces.next();
+		const now = faces.icon;
+		if (now && now !== before) faceNews = messages.faceNews(describePerson(now));
+	}
+
+	$effect(() => () => faces?.dispose());
+
+	// 로그인한 사람이 닉네임 짓기부터 시작하면 열 때 얼굴을 받는다
+	$effect(() => {
+		if (step === 'nickname') untrack(() => void startFaces());
+	});
+
 	// --- 닉네임 ---
 	let nickname = $state('');
 	let nicknameError = $state('');
 	let suggestions = $state<string[]>([]);
+	const faceShown = $derived(face.kind === 'shown' ? face : null);
 
 	function pick(s: string) {
 		nickname = s;
@@ -229,21 +280,38 @@
 		if (busy) return;
 		const value = clampNickname(nickname).trim();
 		if (value === '') {
-			nicknameError = messages.errors['PUT /me/nickname empty'];
+			nicknameError = messages.errors['POST /me/profile empty'];
 			suggestions = [];
 			return;
 		}
+		const icon = faces?.icon ?? null;
+		if (!faces || icon === null) return;
 		busy = true;
-		const res = await saveNickname(value);
+		const res = await saveProfile(value, icon);
 		busy = false;
 		if (res.kind === 'ok') {
-			markNickname(res.nickname);
+			markProfile(res.nickname, res.icon);
+			await faces.saved();
 			ondone();
+		} else if (res.kind === 'exists') {
+			// 다른 기기에서 이미 지었다: 저장된 이름으로 이어 남긴다(web-client-scene.md 3-4)
+			await refreshProfile();
+			if (auth.status !== 'in') await go('intro');
+			else if (auth.nickname === null) nicknameError = commonMessages.unavailable;
+			else {
+				await faces.saved();
+				ondone();
+			}
+		} else if (res.kind === 'icon_taken' || res.kind === 'invalid_icon') {
+			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(오류 글 없음, PM 12-06).
+			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지운다(web-client-scene.md 3-4)
+			nicknameError = '';
+			await faces.replace({ forget: res.kind === 'invalid_icon' });
 		} else if (res.kind === 'taken') {
-			nicknameError = messages.errors['PUT /me/nickname nickname_taken'];
+			nicknameError = messages.errors['POST /me/profile nickname_taken'];
 			suggestions = nicknameSuggestions(value);
 		} else if (res.kind === 'invalid') {
-			nicknameError = messages.errors['PUT /me/nickname invalid_nickname'];
+			nicknameError = messages.errors['POST /me/profile invalid_nickname'];
 			suggestions = [];
 		} else if (res.kind === 'unauthorized') {
 			markLoggedOut();
@@ -321,6 +389,20 @@
 			</button>
 		{:else}
 			<p class="lead">{messages.nicknameLine}</p>
+			<div class="face">
+				{#if faceShown}
+					<PersonIcon icon={faceShown.icon} label={messages.faceLabel(describePerson(faceShown.icon))} />
+					<button
+						type="button"
+						class="btn line sm"
+						disabled={faceShown.resting || faceShown.busy || busy}
+						onclick={otherFace}>{messages.otherFace}</button
+					>
+				{:else if face.kind === 'failed'}
+					<button type="button" class="btn line sm" onclick={() => faces?.retry()}>{commonMessages.retry}</button>
+				{/if}
+				<p class="sr-only" aria-live="polite">{faceNews}</p>
+			</div>
 			<form class="form" onsubmit={submitNickname} novalidate>
 				<Field
 					label={messages.nicknameLabel}
@@ -337,7 +419,9 @@
 						{/each}
 					</div>
 				{/if}
-				<button type="submit" class="btn primary" disabled={busy}>{messages.nicknameConfirm}</button>
+				<button type="submit" class="btn primary" disabled={busy || faceShown === null}
+					>{messages.nicknameConfirm}</button
+				>
 			</form>
 		{/if}
 	</div>
@@ -397,6 +481,27 @@
 		color: var(--sub);
 		box-shadow: none;
 		cursor: default;
+	}
+	.btn.line.sm {
+		width: auto;
+		min-width: 48px;
+	}
+	.face {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+		padding: 16px 0 4px;
+		border-radius: var(--r);
+		background: var(--paper2);
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.tlink {
 		border: 0;

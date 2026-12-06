@@ -54,7 +54,7 @@ _ICON_PARTS: tuple[tuple[str, int], ...] = (
 _ICON_NULLS = ", ".join(f"icon_{k}" for k, _ in _ICON_PARTS)
 # 비교 키 `icon_key_of`의 DB 식(생성 열). 숫자·ASCII뿐이라 locale과 상관없고 IMMUTABLE이다.
 # 없음(0)인 부위의 색 자리는 `-`, `scarf_color`는 들지 않는다. 파이썬 사본은
-# `app.services.profiles._icon_key_of`이고, 단위 테스트가 380,160개 키 전부로 둘을 대조한다.
+# `app.features.accounts.service._icon_key_of`이고, 단위 테스트가 380,160개 키 전부로 둘을 대조한다.
 # 마이그레이션 0009가 같은 식을 고정해 가진다. 식을 바꾸면 새 리비전이 열을 다시 만든다.
 _ICON_KEY_SQL = (
     "icon_skin::text || '.' || icon_hair_style::text || '.' || icon_hair_color::text || '.' || "
@@ -88,7 +88,7 @@ class User(Base):
         CheckConstraint(
             f"char_length(nickname) BETWEEN 1 AND {NICKNAME_MAX}", name="nickname_length"
         ),
-        # `nickname_key`(`app.services.nicknames.nickname_key_of`)는 파이썬에서만 계산한다.
+        # `nickname_key`(`app.features.accounts.nickname_key_of`)는 파이썬에서만 계산한다.
         # DB의 `lower()`는 정렬 규칙(locale)에 따라 달라질 수 있어 CHECK로 묶지 않는다(0006).
         # 둘 다 NULL이거나 둘 다 NULL이 아니다(0006).
         CheckConstraint("(nickname IS NULL) = (nickname_key IS NULL)", name="nickname_key_pair"),

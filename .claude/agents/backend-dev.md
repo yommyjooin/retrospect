@@ -13,7 +13,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash, mcp__context7__resolve-library-id, m
 - 새 쿼리나 바뀐 쿼리는 테스트 DB에서 `EXPLAIN` 결과를 보고에 붙인다.
 - 공개일(`reveal_at`) 전에는 다른 사람의 답 본문을 어떤 API로도 내려주지 않는다. 이걸 깨는 변경은 하지 않는다.
 - 휴대폰 번호는 암호화 저장. 로그에 번호, 인증번호, 답 본문을 남기지 않는다.
-- 데이터 모델이나 API가 바뀌면 `docs/architecture/overview.md`를 같은 커밋에서 고친다. 되돌리기 어려운 선택은 `docs/decisions/`에 ADR 초안을 쓴다.
+- 데이터 모델이나 API가 바뀌면 `docs/architecture/overview.md`를 같은 커밋에서 고친다. 보고 전에 바꾼 이름(엔드포인트, 필드, 환경 변수, 명령, 로그 문구)을 `git grep -n '<이름>' -- docs server/README.md`로 찾아 남은 옛 서술을 고치고, 보고에 "문서 점검"(고친 문서 / 안 고친 곳과 이유)을 적는다. 되돌리기 어려운 선택은 `docs/decisions/`에 ADR 초안을 쓴다.
 - 비용이 드는 외부 서비스(문자 발송 등)는 설정 초안까지만 만들고 대표 승인을 요청한다.
 - **`server/tests/acceptance/`는 절대 수정하지 않는다.** 인수 테스트가 틀렸다고 생각하면 고치지 말고 근거와 함께 보고한다. 테스트를 통과시키려고 특수 처리(테스트 환경 감지, 하드코딩된 값)를 넣지 않는다.
 - 구현 세부는 `server/tests/unit/`에 단위 테스트로 남긴다.
