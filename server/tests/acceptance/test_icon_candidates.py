@@ -17,8 +17,12 @@
 요청 5번(후보 40개)을 모두 통과할 확률은 0.75^40(약 0.001%)이다. 쓰인 키를 확인하는 구현에게 4분의
 1은 무리가 없는 밀도다(후보를 넉넉히 뽑으면 된다).
 
-쓰지 않은 것(e1d3912): 안 쓰인 비교 키가 8개보다 적은 경우는 380,160개 중 380,153개 이상을 채워야
-해서 쓰지 않는다. `401`은 계정이 정해지지 않아 셀 대상이 없다. "센 뒤에 실패한 `503`"은 구현의
+안 쓰인 비교 키가 거의 없는 DB(#76 2a QA 반려 뒤): 비교 키 전체를 COPY로 채우고 몇 개만 남긴다
+(한 테스트에 몇 초). 남은 것이 8개보다 적으면 정확히 그것 전부, 0개면 빈 배열이다. 남은 것이 8개
+이상이지만 드물면(전체의 약 0.5%) 무작위로 몇 개 뽑아 보는 방식은 8개보다 적게 찾기 쉽다. 그래도
+정확히 8개여야 한다.
+
+쓰지 않은 것(e1d3912): `401`은 계정이 정해지지 않아 셀 대상이 없다. "센 뒤에 실패한 `503`"은 구현의
 쿼리 순서를 알아야 만들 수 있어 쓰지 않는다.
 """
 
@@ -172,6 +176,66 @@ async def test_candidate_selects_return_no_other_accounts_icon_key_values_or_nic
         assert leaked_nicks == set(), f"SELECT 결과 행에 닉네임: {sorted(leaked_nicks)[:5]}"
         assert leaked_values == set(), f"SELECT 결과 행에 아이콘 값: {statements}"
         assert not DENSE_NICK.search(r.text)
+        clock.advance(SEC)
+
+
+# ---------------------------------------------------------------- 안 쓰인 키가 거의 없는 DB
+
+
+SPARSE_LEFT = 2000  # 8개 이상이지만 전체의 약 0.5%
+SPARSE_REQUESTS = 5
+
+
+def candidate_keys(api: AnswerApi, p: Person) -> list[str]:
+    """`200 {"candidates": [...]}`의 비교 키들(개수는 보지 않는다). 모두 유효하고 서로 다르다."""
+    r = api.icon_candidates(p.token)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert set(body) == {"candidates"}, body
+    assert isinstance(body["candidates"], list), body
+    keys = [icon_key_of(assert_icon(c)) for c in body["candidates"]]
+    assert len(set(keys)) == len(keys), f"후보의 비교 키가 겹친다: {keys}"
+    return keys
+
+
+async def leave_only(aapi: AnswerApi, engine: Any, left: set[str]) -> None:
+    """`left`를 뺀 모든 비교 키를 다른 계정들이 쓰는 상태로 만든다."""
+    used = [k for k in all_icon_keys() if k not in left]
+    await fill_used_keys(engine, used, aapi.clock() - timedelta(days=1))
+    assert len(await used_keys_in_db(engine)) == 380_160 - len(left)
+
+
+@pytest.mark.parametrize("left_count", [1, 7, 8], ids=["left-1", "left-7", "left-8"])
+async def test_when_8_or_fewer_keys_are_unused_the_candidates_are_exactly_all_of_them(
+    aapi: AnswerApi, auth_db: Any, left_count: int
+) -> None:
+    me = aapi.person()  # 아이콘이 없는 계정
+    left = set(random.Random(7607 + left_count).sample(list(all_icon_keys()), left_count))  # noqa: S311
+    await leave_only(aapi, auth_db, left)
+    keys = candidate_keys(aapi, me)
+    assert set(keys) == left, f"남은 {sorted(left)} 대신 {sorted(keys)}"
+
+
+async def test_when_no_key_is_unused_the_candidates_are_an_empty_list(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    me = aapi.person()
+    await leave_only(aapi, auth_db, set())
+    r = aapi.icon_candidates(me.token)
+    assert r.status_code == 200, r.text
+    assert r.json() == {"candidates": []}
+
+
+async def test_when_unused_keys_are_rare_but_at_least_8_the_candidates_are_8_unused_keys(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock
+) -> None:
+    me = aapi.person()
+    left = set(random.Random(7620).sample(list(all_icon_keys()), SPARSE_LEFT))  # noqa: S311
+    await leave_only(aapi, auth_db, left)
+    for i in range(SPARSE_REQUESTS):
+        keys = candidate_keys(aapi, me)
+        assert len(keys) == 8, (i, keys)
+        assert set(keys) <= left, f"쓰인 비교 키가 후보로 왔다: {sorted(set(keys) - left)}"
         clock.advance(SEC)
 
 
