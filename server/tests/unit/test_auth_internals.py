@@ -14,14 +14,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.auth import _BEARER
 from app.config import Settings
 from app.core import clock, locks
 from app.db.models import AuthPhoneState, AuthSession, Otp
+from app.features.auth import service
+from app.features.auth.api import _TOKEN68_BEARER as _BEARER
 from app.main import create_app
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
 from app.security.tokens import is_otp_format, new_otp_code, new_session_token, token_digest
-from app.services import auth as service
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)

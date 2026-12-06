@@ -2,14 +2,14 @@
 
 - 미리 보기(`preview`), 삭제용 인증번호(`request_delete_otp`), 삭제(`delete_account`).
 - 시간 판단은 모두 호출자가 넘긴 `now`(앱의 `clock()`)로 한다. 커밋은 호출자가 한다.
-- 삭제는 한 트랜잭션이다: 인증번호 확인(`app.services.auth.check_code`, 목적 `account_delete`)과
+- 삭제는 한 트랜잭션이다: 인증번호 확인(`app.features.auth.check_code`, 목적 `account_delete`)과
   삭제 1-6. 어느 문장이든 실패하면 호출자가 롤백하므로 인증번호도 쓰이지 않은 채로 남는다.
 - 잠금 순서(교착을 피하려고 모든 경로가 같은 순서로 잡는다):
-  1. 계정 행 `FOR UPDATE` — 호출자(`app.api.common.logged_in`, `account_lock="exclusive"`).
+  1. 계정 행 `FOR UPDATE` — 호출자(`app.features.auth.logged_in`, `account_lock="exclusive"`).
      같은 계정의 다른 로그인 요청은 계정 행을 `FOR KEY SHARE` 이상으로 잡으므로 서로 기다린다.
-     같은 번호의 로그인 확인(`app.services.auth.verify_otp`)도 번호 잠금 전에 그 계정 행을
+     같은 번호의 로그인 확인(auth 기능의 `verify_otp`)도 번호 잠금 전에 그 계정 행을
      `FOR KEY SHARE`로 잡으므로 삭제와 교착하지 않고 기다린다(#39).
-  2. 번호 advisory lock(`app.services.auth`, "RETR") — 인증번호 요청·확인과 줄 선다.
+  2. 번호 advisory lock(auth 기능, "RETR") — 인증번호 요청·확인과 줄 선다.
   3. 내가 주인인 시즌마다 답 advisory lock(`app.services.answering`, "RETA"), 키 오름차순.
      남이 그 시즌에 답을 쓰는 것과 줄 선다. 그 뒤에 "지울 시즌"·"남길 시즌"을 판단한다.
   4. 데이터 행(DELETE/UPDATE).
@@ -39,9 +39,9 @@ from app.db.models import (
     Season,
     User,
 )
+from app.features.auth import Accepted, Issued, Rejected, check_code, request_otp
 from app.security.keys import PhoneCrypto
 from app.services import answering
-from app.services.auth import Accepted, Issued, Rejected, check_code, request_otp
 
 
 @dataclass(frozen=True)

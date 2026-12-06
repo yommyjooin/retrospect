@@ -18,7 +18,6 @@ import pytest
 from sqlalchemy import event, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.api.common import lock_account
 from app.config import Settings
 from app.db.models import (
     OTP_PURPOSE_ACCOUNT_DELETE,
@@ -27,9 +26,10 @@ from app.db.models import (
     AuthSession,
     User,
 )
+from app.features.auth import service
+from app.features.auth.service import lock_account
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
 from app.services import account_delete
-from app.services import auth as service
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)

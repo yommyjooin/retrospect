@@ -2,8 +2,8 @@
 엔드포인트 (docs/architecture/contracts/answers.md).
 
 모두 로그인이 필요하다. 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
-먼저다(`app.api.common.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는 SELECT 없이
-404다.
+먼저다(`app.features.auth.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는
+SELECT 없이 404다.
 
 `GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
 
@@ -27,17 +27,17 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.common import (
+from app.api.seasons import invite_season
+from app.core.clock import Clock
+from app.core.http import (
     encode_cursor,
     error,
     json_object,
-    logged_in,
     not_found,
     read_page,
 )
-from app.api.seasons import invite_season
-from app.core.clock import Clock
 from app.core.text import parse_uuid
+from app.features.auth import logged_in
 from app.invite_codes import normalize_invite_code
 from app.services import answering as service
 from app.services import nicknames

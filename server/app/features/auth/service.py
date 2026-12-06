@@ -8,6 +8,8 @@
   (`verify_otp`)은 세션이 없으므로 번호의 계정 행을 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다.
   그래서 같은 번호 계정의 삭제(계정 행 `FOR UPDATE` → 번호 잠금)와 겹쳐도 교착이 없다(#39).
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`). 문자 발송은 커밋 뒤에 호출자가 한다.
+- 로그인이 필요한 엔드포인트는 세션을 찾은 뒤(`session_user_id`) 계정 행을 잠근다(`lock_account`,
+  기본 `FOR KEY SHARE`, 계정 행을 바꾸거나 지우는 요청은 `FOR UPDATE`).
 - 쿼리에는 번호 원문·인증번호·세션 토큰을 넘기지 않는다. `phone_hash`, `code_tag`(MAC),
   `token_hash`(SHA-256)만 넘긴다. SQL 로그를 DEBUG로 켜도 원문이 나오지 않는다.
 """
@@ -17,7 +19,7 @@ from __future__ import annotations
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Final
+from typing import Final, Literal
 
 from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -37,6 +39,9 @@ from app.db.models import (
 from app.security.keys import PhoneCrypto
 from app.security.phone import mask_phone
 from app.security.tokens import new_otp_code, new_session_token, token_digest
+
+# 세션 계정 행 잠금. "share" = FOR KEY SHARE(행을 지우는 것만 막는다), "exclusive" = FOR UPDATE.
+AccountLock = Literal["share", "exclusive"]
 
 OTP_TTL: Final = timedelta(seconds=180)
 RESEND_INTERVAL: Final = timedelta(seconds=60)
@@ -349,3 +354,13 @@ async def end_session(session: AsyncSession, token: str, now: datetime) -> bool:
         .returning(AuthSession.expires_at)
     )
     return expires_at is not None and now < expires_at
+
+
+async def lock_account(session: AsyncSession, user_id: uuid.UUID, mode: AccountLock) -> bool:
+    """계정 행을 트랜잭션 끝까지 잠근다. 행이 없으면(그사이 삭제됨) False."""
+    stmt = select(User.id).where(User.id == user_id)
+    if mode == "exclusive":
+        stmt = stmt.with_for_update()
+    else:
+        stmt = stmt.with_for_update(read=True, key_share=True)
+    return await session.scalar(stmt) is not None

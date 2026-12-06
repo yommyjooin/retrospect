@@ -17,7 +17,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.api import account_delete, answers, auth, seasons
+from app.api import account_delete, answers, seasons
+from app.features.auth import api as auth
 from app.main import _DatabaseHealth, _Error, create_app
 from app.security.keys import generate_plaintext_keysets
 

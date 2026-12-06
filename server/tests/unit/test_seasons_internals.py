@@ -15,16 +15,16 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.api.auth import _BEARER as AUTH_BEARER
-from app.api.common import bearer_token
 from app.api.seasons import invite_season, season_detail
 from app.core import locks, text
 from app.core.limits import Limited
 from app.db.models import Answer, AuthSession, Season, User
+from app.features.auth.api import _TOKEN68_BEARER as AUTH_BEARER
+from app.features.auth.api import bearer_token
+from app.features.auth.service import session_user_id
 from app.invite_codes import is_normal_form
 from app.security.tokens import token_digest
 from app.services import seasons as service
-from app.services.auth import session_user_id
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)

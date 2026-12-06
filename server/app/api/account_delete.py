@@ -1,7 +1,7 @@
 """`/me/delete/preview`, `/me/delete/otp`, `/me/delete` 엔드포인트
 (docs/architecture/contracts/accounts-delete.md).
 
-모두 로그인이 필요하다(`app.api.common.logged_in`). `POST /me/delete`는 계정 행을 `FOR UPDATE`로
+모두 로그인이 필요하다(`app.features.auth.logged_in`). `POST /me/delete`는 계정 행을 `FOR UPDATE`로
 잠근 뒤 검사한다: 본문(400 invalid_body) → `code` 형식(400 invalid_code) → 잠금(429) → 인증번호
 (400 invalid_code) → 삭제. 인증번호 확인과 삭제는 한 트랜잭션이고, 어느 단계든 DB 오류면 전부
 롤백되고 503이다.
@@ -29,13 +29,13 @@ from fastapi.responses import JSONResponse
 from pydantic import ConfigDict, Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.common import error, json_object, logged_in, unavailable
 from app.core.clock import Clock
+from app.core.http import error, json_object, unavailable
 from app.core.limits import Limited
+from app.features.auth import OTP_TTL, RESEND_INTERVAL, Rejected, logged_in
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
 from app.services import account_delete as service
-from app.services.auth import OTP_TTL, RESEND_INTERVAL, Rejected
 from app.sms import SmsSender
 
 logger = logging.getLogger(__name__)
