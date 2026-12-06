@@ -24,6 +24,8 @@ from app.db.models import Answer, Question, Season, User
 from app.services import answering, nicknames
 from app.services import seasons as seasons_service
 from app.services.answers import AnswerView
+from app.services.profiles import Icon
+from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -131,6 +133,7 @@ async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
         user = User(
             nickname=nickname,
             nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            **({} if nickname is None else icon_values()),
         )
         s.add(user)
         await s.flush()
@@ -432,11 +435,12 @@ async def test_summary_for_a_stranger_reads_no_nickname_and_has_no_summary(
 
 
 # 정렬 (DB 없음): `nickname_key` 코드 포인트 오름차순. 닉네임 그대로가 아니라 키로 정렬한다.
+_ICON = Icon(0, 0, 0, 0, 0, 0, 0, 0, 0)
 _NAMES = ["🎄트리", "하늘", "Zeta", "가나다", "❤b", "alpha", "9lives", "❤\ufe0fa", "Éclair", "éa"]
 
 
 def test_people_are_sorted_by_nickname_key_code_points() -> None:
-    people = [(n, nicknames.nickname_key_of(n), n == "하늘") for n in _NAMES]
+    people = [(n, nicknames.nickname_key_of(n), _ICON, n == "하늘") for n in _NAMES]
     got = answering._by_nickname_key(people)
     assert [p.nickname for p in got] == [
         "9lives",
@@ -455,12 +459,21 @@ def test_people_are_sorted_by_nickname_key_code_points() -> None:
 
 def test_people_are_sorted_by_the_given_key_not_by_the_nickname() -> None:
     # 닉네임 순서와 키 순서가 반대인 입력: 키를 따른다.
-    got = answering._by_nickname_key([("가", "b", False), ("나", "a", True)])
+    got = answering._by_nickname_key([("가", "b", _ICON, False), ("나", "a", _ICON, True)])
     assert [(p.nickname, p.is_me) for p in got] == [("나", True), ("가", False)]
     assert answering._by_nickname_key([]) == ()
 
 
 # ---------------------------------------------------------------- list_answer_page
+
+
+def _plain(page: Any) -> tuple[list[tuple[Any, ...]], bool]:
+    """페이지의 답을 아이콘 없는 튜플로(아이콘 값은 `_user`가 정한다)."""
+    assert not isinstance(page, answering.Refused)
+    views, more = page
+    return [
+        (v.id, v.question_id, v.author_nickname, v.created_at, v.body, v.is_mine) for v in views
+    ], more
 
 
 async def test_answer_page_before_reveal_has_only_my_rows_and_pages_among_them(sm: SM) -> None:
@@ -477,17 +490,17 @@ async def test_answer_page_before_reveal_has_only_my_rows_and_pages_among_them(s
         page = await answering.list_answer_page(
             s, season, me, before, question_id=None, limit=1, after=None
         )
-        assert page == ([AnswerView(mine, q1, "n", T0 + SEC, "내 본문", True)], True)
+        assert _plain(page) == ([(mine, q1, "n", T0 + SEC, "내 본문", True)], True)
         # 남은 것이 남의 답뿐이면 더 없다.
         page = await answering.list_answer_page(
             s, season, me, before, question_id=None, limit=1, after=(T0 + SEC, mine)
         )
-        assert page == ([AnswerView(mine2, q3, "n", T0 + 3 * SEC, "내 둘째", True)], False)
+        assert _plain(page) == ([(mine2, q3, "n", T0 + 3 * SEC, "내 둘째", True)], False)
         # 주인도 공개 전에는 자기 답만.
         page = await answering.list_answer_page(
             s, season, owner, before, question_id=None, limit=5, after=None
         )
-        assert page == ([AnswerView(later, q2, "n", T0 + 2 * SEC, "주인 본문", True)], False)
+        assert _plain(page) == ([(later, q2, "n", T0 + 2 * SEC, "주인 본문", True)], False)
         # 공개 시각부터는 모든 답과 본문.
         page = await answering.list_answer_page(
             s, season, me, season.reveal_at, question_id=None, limit=10, after=None

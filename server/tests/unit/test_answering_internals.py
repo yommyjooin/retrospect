@@ -29,6 +29,8 @@ from app.services import answering, nicknames
 from app.services import auth as auth_service
 from app.services import seasons as seasons_service
 from app.services.answers import AnswerView
+from app.services.profiles import Icon
+from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -315,8 +317,11 @@ def test_phase_refusal_switches_exactly_at_reveal() -> None:
     assert answering.phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
 
 
+_ICON = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
+
+
 def _mine(phase: str) -> answering.MyAnswer:
-    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", T0 - US, phase, T0)
+    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0)
 
 
 def test_is_locked() -> None:
@@ -373,6 +378,10 @@ def test_every_refusal_code_has_a_status() -> None:
         "invalid_nickname",
         "nickname_taken",
         "nickname_required",
+        "invalid_icon",
+        "icon_taken",
+        "profile_exists",
+        "profile_required",
         "invalid_question",
         "invalid_answer_body",
         "question_closed",
@@ -391,11 +400,18 @@ def test_every_refusal_code_has_a_status() -> None:
 def test_answer_item_has_exactly_the_contract_keys_and_utc_time() -> None:
     from datetime import timezone
 
-    view = AnswerView(
-        uuid.uuid4(), uuid.uuid4(), "n", T0.astimezone(timezone(timedelta(hours=9))), None, False
-    )
+    at = T0.astimezone(timezone(timedelta(hours=9)))
+    view = AnswerView(uuid.uuid4(), uuid.uuid4(), "n", _ICON, at, None, False)
     item = answer_item(view)
-    assert set(item) == {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"}
+    assert set(item) == {
+        "id",
+        "question_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+    }
     assert item["created_at"] == "2031-03-14T01:00:00+00:00"
 
 
@@ -407,6 +423,7 @@ async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
         user = User(
             nickname=nickname,
             nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            **({} if nickname is None else icon_values()),
         )
         s.add(user)
         await s.flush()
@@ -430,8 +447,8 @@ async def _season(sm: SM, owner: uuid.UUID, *phases: str) -> tuple[Season, list[
 async def test_the_database_has_no_check_tying_the_key_to_the_nickname(sm: SM) -> None:
     # 0006이 0005의 ASCII 키 CHECK를 지웠다. 키는 파이썬에서만 계산한다.
     async with sm.begin() as s:
-        s.add(User(nickname="Ä", nickname_key=nicknames.nickname_key_of("Ä")))
-        s.add(User(nickname="Gi\u200dni", nickname_key="gini"))
+        s.add(User(nickname="Ä", nickname_key=nicknames.nickname_key_of("Ä"), **icon_values()))
+        s.add(User(nickname="Gi\u200dni", nickname_key="gini", **icon_values()))
     async with sm() as s:
         keys = set((await s.execute(select(User.nickname_key))).scalars())
     assert {"ä", "gini"} <= keys

@@ -1,5 +1,6 @@
-"""`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{answer_id}`
-엔드포인트 (docs/architecture/contracts/answers.md).
+"""`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/invites/{code}/summary`,
+`/invites/{code}/answers`, `/answers/{answer_id}` 엔드포인트
+(docs/architecture/contracts/answers.md).
 
 모두 로그인이 필요하다. 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
 먼저다(`app.api.common.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는 SELECT 없이
@@ -17,6 +18,7 @@ OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 �
 
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -39,8 +41,9 @@ from app.api.common import (
 from app.api.seasons import invite_season
 from app.invite_codes import normalize_invite_code
 from app.services import answering as service
-from app.services import nicknames
+from app.services import nicknames, profiles
 from app.services.answers import AnswerView
+from app.services.auth import Limited
 from app.services.seasons import find_by_invite_code
 
 _WHAT = "answer"
@@ -55,10 +58,14 @@ _STATUS: Final = {
     "invalid_nickname": 400,
     "invalid_question": 400,
     "invalid_answer_body": 400,
+    "invalid_icon": 400,
     "not_participant": 403,
     "not_found": 404,
     "nickname_taken": 409,
     "nickname_required": 409,
+    "icon_taken": 409,
+    "profile_exists": 409,
+    "profile_required": 409,
     "question_closed": 409,
     "question_not_open": 409,
     "already_answered": 409,
@@ -203,12 +210,18 @@ def _iso(value: datetime) -> str:
     return value.astimezone(UTC).isoformat()
 
 
+def _icon_body(icon: profiles.Icon) -> dict[str, int]:
+    """계약 `Icon`: 9개 키와 저장한 값 그대로."""
+    return dataclasses.asdict(icon)
+
+
 def answer_item(view: AnswerView) -> dict[str, Any]:
     """계약 `AnswerItem`. 키는 정확히 이것뿐이다."""
     return {
         "id": str(view.id),
         "question_id": str(view.question_id),
         "author_nickname": view.author_nickname,
+        "author_icon": _icon_body(view.author_icon),
         "created_at": _iso(view.created_at),
         "body": view.body,
         "is_mine": view.is_mine,
@@ -253,6 +266,10 @@ async def put_nickname(request: Request) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
     ) -> str | service.Refused:
+        # 닉네임 바꾸기 전용(#76 2a): 처음 짓기 전이면 본문보다 먼저 409. 계정 행을 FOR UPDATE로
+        # 잠갔으므로 처음 짓기(`POST /me/profile`)와 겹쳐도 이 판단과 쓰기 사이에 바뀌지 않는다.
+        if await nicknames.get_nickname(session, user_id) is None:
+            return service.Refused("profile_required")
         if body is None:
             return service.Refused("invalid_body")
         nickname = nicknames.parse_nickname(body.get("nickname"))
@@ -270,6 +287,75 @@ async def put_nickname(request: Request) -> Response:
     if isinstance(result, service.Refused):
         return _refused(result)
     return JSONResponse({"nickname": result})
+
+
+# ---------------------------------------------------------------- /me/profile, /me/icon-candidates
+
+
+def _profile_body(nickname: str | None, icon: profiles.Icon | None) -> dict[str, Any]:
+    return {"nickname": nickname, "icon": None if icon is None else _icon_body(icon)}
+
+
+@me_router.get("/profile")
+async def _get_profile(request: Request) -> Response:
+    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
+        profile = await profiles.get_profile(session, user_id)
+        if profile is None:
+            return _profile_body(None, None)
+        return _profile_body(profile.nickname, profile.icon)
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    return JSONResponse(result)
+
+
+@me_router.post("/profile")
+async def _post_profile(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> tuple[int, dict[str, Any]] | service.Refused:
+        # 검사 ①~③은 DB가 필요 없다. 인증 뒤에 계약 순서대로 알린다.
+        if body is None:
+            return service.Refused("invalid_body")
+        nickname = nicknames.parse_nickname(body.get("nickname"))
+        if nickname is None:
+            return service.Refused("invalid_nickname")
+        icon = profiles.parse_icon(body.get("icon"))
+        if icon is None:
+            return service.Refused("invalid_icon")
+        saved = await profiles.create_profile(session, user_id, nickname, icon)
+        if isinstance(saved, str):
+            return service.Refused(saved)
+        return (201 if saved.created else 200), _profile_body(saved.nickname, saved.icon)
+
+    # 계정 행을 바꾸므로 FOR UPDATE(같은 계정의 동시 요청은 줄 선다).
+    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    status, payload = result
+    return JSONResponse(payload, status_code=status)
+
+
+@me_router.post("/icon-candidates")
+async def _icon_candidates(request: Request) -> Response:
+    # 요청 본문은 보지 않는다.
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> list[profiles.Icon] | Limited:
+        return await profiles.icon_candidates(session, user_id, now)
+
+    # FOR UPDATE: 같은 계정의 후보 요청을 줄 세워 요청 제한을 넘는 수락이 없게 한다.
+    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, Limited):
+        return error(429, "too_many_requests", {"Retry-After": str(result.retry_after)})
+    return JSONResponse({"candidates": [_icon_body(c) for c in result]})
 
 
 # ---------------------------------------------------------------- /invites/{code}/*
@@ -311,7 +397,8 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
                 for q in result.summary.questions
             ],
             "participants": [
-                {"nickname": p.nickname, "is_me": p.is_me} for p in result.summary.participants
+                {"nickname": p.nickname, "icon": _icon_body(p.icon), "is_me": p.is_me}
+                for p in result.summary.participants
             ],
         }
     return {

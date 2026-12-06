@@ -21,9 +21,10 @@ from app.config import DatabaseSettings
 from app.db.models import Question, Season, User
 from app.db.session import create_engine, create_sessionmaker
 from app.invite_codes import generate_invite_code
-from app.services import answering, nicknames
+from app.services import answering, nicknames, profiles
 from app.services import seasons as seasons_service
 from app.services.answers import AnswerView
+from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -111,6 +112,7 @@ async def _user(sm: SM, nickname: str | None) -> uuid.UUID:
         user = User(
             nickname=nickname,
             nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            **({} if nickname is None else icon_values()),
         )
         s.add(user)
         await s.flush()
@@ -129,7 +131,7 @@ async def _season(sm: SM, owner: uuid.UUID) -> tuple[Season, uuid.UUID]:
 
 
 async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impatient: SM) -> None:
-    me = await _user(sm, None)
+    me = await _user(sm, "처음")  # 바꾸기 전용(#76 2a): 닉네임이 있는 계정
 
     def change(value: str) -> Callable[[], Awaitable[object]]:
         async def run() -> object:
@@ -147,6 +149,49 @@ async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impat
     assert _lock_not_available(info.value)
     async with sm() as s:
         assert await nicknames.get_nickname(s, me) == "Tree"
+
+
+async def test_create_profile_waits_for_its_nickname_key_lock_and_its_icon_key_lock(
+    sm: SM, impatient: SM
+) -> None:
+    me = await _user(sm, None)
+    icon = profiles.Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
+    same_key = profiles.Icon(1, 2, 3, 0, 0, 1, 5, 6, 0)  # 없음인 모자 색·목도리 색만 다르다
+    other = profiles.Icon(0, 2, 3, 0, 4, 1, 5, 6, 7)
+
+    async def create() -> object:
+        async with impatient.begin() as s:
+            return await profiles.create_profile(s, me, "Gini", icon)
+
+    rn, ri = nicknames.NICKNAME_LOCK_NAMESPACE, profiles._ICON_LOCK_NAMESPACE
+    for namespace, key in [
+        (rn, nicknames._lock_key("gini")),  # PUT /me/nickname과 같은 닉네임 잠금
+        (ri, profiles._key_number(icon)),
+        (ri, profiles._key_number(same_key)),  # 비교 키가 같으면 같은 잠금
+    ]:
+        with pytest.raises(DBAPIError) as info:
+            await _while_holding(sm, namespace, key, create)
+        assert _lock_not_available(info.value)
+    # 다른 닉네임 키, 다른 비교 키, 다른 네임스페이스의 같은 숫자는 기다리지 않는다.
+    for namespace, key in [
+        (rn, nicknames._lock_key("tree")),
+        (ri, profiles._key_number(other)),
+        (rn, profiles._key_number(icon)),
+    ]:
+        async with sm() as s:
+            assert await profiles.get_profile(s, me) is None
+        got = await _while_holding(sm, namespace, key, create)
+        assert not isinstance(got, str), got
+        async with sm.begin() as s:
+            await s.execute(
+                User.__table__.update()
+                .where(User.__table__.c.id == me)
+                .values(
+                    nickname=None,
+                    nickname_key=None,
+                    **dict.fromkeys(profiles._icon_values(icon), None),
+                )
+            )
 
 
 async def test_create_answer_waits_only_for_its_own_season_lock(sm: SM, impatient: SM) -> None:
