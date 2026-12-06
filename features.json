@@ -110,7 +110,7 @@
         "이벤트 줄이 정확히 한 번 남고 실패 응답에는 남지 않는다",
         "어떤 줄에도 번호·본문·닉네임·초대 코드가 없다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "server-structured-logs",
@@ -121,7 +121,7 @@
         "응답에 X-Request-Id가 있고 요청 로그 줄의 값과 같다",
         "서버 오류를 일으키면 메시지 없는 스택 줄이 남고 응답은 503이다"
       ],
-      "passes": false
+      "passes": true
     },
     {
       "id": "client-reports",

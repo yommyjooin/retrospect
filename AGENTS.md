@@ -39,7 +39,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 ## 레포 구조
 
 - `web/` — SvelteKit 웹 클라이언트 (예정)
-- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 실행·테스트는 `server/README.md`
+- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 웹 세션 쿠키·CSRF·CORS(`contracts/auth.md` "웹 세션"), 기본 주소 직접 접근 막기(`ORIGIN_SECRET`), JSON 한 줄 로그·`X-Request-Id`·행동 이벤트(`app/logs.py`, 계약 `contracts/events-and-logs.md`) 구현됨. 실행·테스트는 `server/README.md`
 - `infra/worker/` — Cloudflare Worker `retro-api`(`api.retro.dogu.im` → Cloud Run 기본 주소, 공유 비밀 헤더). 의존성 없음, 테스트 `node --test infra/worker/test/`. 주인 backend-dev
 - `docs/` — 문서
 - `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro, design-check), 설정
