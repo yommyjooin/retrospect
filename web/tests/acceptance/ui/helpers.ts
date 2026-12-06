@@ -88,5 +88,25 @@ export function isShown(el: Element | null): boolean {
 	return r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0;
 }
 
+/**
+ * el이 쓰는 웹 글꼴을 el의 글자(와 extra)에 대해 실제로 내려받을 때까지 기다린다(#110).
+ * 글꼴이 늦게 올라오면 잰 뒤에 대체 글꼴에서 웹 글꼴로 바뀌어 폭이 달라진다.
+ * 기다린 뒤, 첫 글꼴 이름(예: Gothic A1)의 같은 굵기 face가 실제로 loaded인지 돌려준다.
+ * fake timers와 함께 써도 된다(글꼴 로딩은 타이머가 아니라 네트워크·Promise로 끝난다).
+ */
+export async function fontLoaded(el: Element, extra = ''): Promise<boolean> {
+	const cs = getComputedStyle(el);
+	const text = (el.textContent ?? '') + extra;
+	// cs.font(축약형)는 font-variant-numeric 같은 값이 섞이면 빈 문자열이라 직접 만든다.
+	const font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+	await document.fonts.load(font, text);
+	const family = (cs.fontFamily.split(',')[0] ?? '').trim().replace(/^["']|["']$/g, '');
+	const weight = cs.fontWeight;
+	const faces = [...document.fonts].filter(
+		(f) => f.family.replace(/^["']|["']$/g, '') === family && f.weight === weight
+	);
+	return faces.some((f) => f.status === 'loaded') && document.fonts.check(font, text);
+}
+
 export const nextFrame = () =>
 	new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
