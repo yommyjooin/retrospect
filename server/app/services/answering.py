@@ -50,9 +50,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.clock import require_aware
 from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
+from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, Season, User
 from app.services.answers import AnswerView
-from app.services.seasons import AFTER_REVEAL, SeasonView, has_forbidden_chars, view_of
+from app.services.seasons import AFTER_REVEAL, SeasonView, view_of
 
 BODY_MAX: Final = 2000
 SEASON_ANSWER_LIMIT: Final = 1000
@@ -116,20 +117,7 @@ class MyAnswer:
 
 def parse_body(raw: object) -> str | None:
     """문자열, 금지 글자 없음, 앞뒤 공백 제거 값이 1~2000자면 그 값. 아니면 None."""
-    if not isinstance(raw, str) or has_forbidden_chars(raw):
-        return None
-    value = raw.strip()
-    return value if 1 <= len(value) <= BODY_MAX else None
-
-
-def parse_uuid(raw: object) -> uuid.UUID | None:
-    """`uuid.UUID(raw)`가 받는 문자열이면 그 UUID."""
-    if not isinstance(raw, str):
-        return None
-    try:
-        return uuid.UUID(raw)
-    except ValueError:
-        return None
+    return clean_text(raw, BODY_MAX)
 
 
 def phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refused | None:

@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.api.answers import _STATUS, answer_item
 from app.core import locks
+from app.core import text as core_text
 from app.db.models import Answer, Question, Season, User
 from app.services import answering, nicknames
 from app.services import seasons as seasons_service
@@ -299,11 +300,11 @@ def test_parse_body(raw: object, expected: str | None) -> None:
 
 def test_parse_uuid_accepts_what_python_accepts_and_nothing_else() -> None:
     u = uuid.uuid4()
-    assert answering.parse_uuid(str(u).upper()) == u
-    assert answering.parse_uuid("{" + str(u) + "}") == u
-    assert answering.parse_uuid(str(u) + "0") is None
-    assert answering.parse_uuid(u.int) is None
-    assert answering.parse_uuid(None) is None
+    assert core_text.parse_uuid(str(u).upper()) == u
+    assert core_text.parse_uuid("{" + str(u) + "}") == u
+    assert core_text.parse_uuid(str(u) + "0") is None
+    assert core_text.parse_uuid(u.int) is None
+    assert core_text.parse_uuid(None) is None
 
 
 def test_phase_refusal_switches_exactly_at_reveal() -> None:

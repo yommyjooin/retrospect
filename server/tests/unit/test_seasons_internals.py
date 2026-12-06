@@ -18,7 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.api.auth import _BEARER as AUTH_BEARER
 from app.api.common import bearer_token
 from app.api.seasons import invite_season, season_detail
-from app.core import locks
+from app.core import locks, text
 from app.core.limits import Limited
 from app.db.models import Answer, AuthSession, Season, User
 from app.invite_codes import is_normal_form
@@ -335,5 +335,5 @@ async def test_questions_get_positions_in_array_order(sm: SM) -> None:
     ],
 )
 def test_forbidden_chars_are_nul_and_lone_surrogates(value: str, bad: bool) -> None:
-    assert service.has_forbidden_chars(value) is bad
+    assert text.has_forbidden_chars(value) is bad
     assert (service.parse_title(value) is None) is bad

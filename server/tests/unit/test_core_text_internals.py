@@ -1,0 +1,43 @@
+"""`app.core.text` (#46): 시즌 글 검사와 답 본문 검사가 같은 규칙(`clean_text`)을 쓴다."""
+
+from __future__ import annotations
+
+import pytest
+
+from app.core import text
+from app.services import answering
+from app.services import seasons as seasons_service
+
+
+@pytest.mark.parametrize(
+    ("raw", "max_len", "expected"),
+    [
+        ("  가  ", 1, "가"),
+        ("a" * 40, 40, "a" * 40),
+        ("a" * 41, 40, None),
+        (" " + "a" * 40 + "\n", 40, "a" * 40),  # 길이는 앞뒤 공백을 지운 뒤에 센다
+        ("", 40, None),
+        ("   \t\n", 40, None),
+        ("가\x00나", 40, None),  # 금지 글자는 공백을 지우기 전에 본다
+        (" \x00", 40, None),
+        ("가" + chr(0xDC00), 40, None),
+        (None, 40, None),
+        (3, 40, None),
+        (["a"], 40, None),
+    ],
+)
+def test_clean_text(raw: object, max_len: int, expected: str | None) -> None:
+    assert text.clean_text(raw, max_len) == expected
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["", " t ", "a" * 40, "a" * 41, "a" * 200, "a" * 201, "a" * 2000, "a" * 2001, "\x00", None, 1],
+)
+def test_feature_parsers_are_clean_text_with_their_limits(raw: object) -> None:
+    assert seasons_service.parse_title(raw) == text.clean_text(raw, 40)
+    assert answering.parse_body(raw) == text.clean_text(raw, 2000)
+    question = seasons_service.parse_question(raw)
+    cleaned = text.clean_text(raw, 200)
+    assert (question is None) == (cleaned is None)
+    assert question is None or question.text == cleaned

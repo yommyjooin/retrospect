@@ -41,6 +41,7 @@ from app.api.common import (
 )
 from app.core.clock import Clock
 from app.core.limits import Limited
+from app.core.text import parse_uuid
 from app.invite_codes import normalize_invite_code
 from app.services import answering
 from app.services import seasons as service
@@ -320,9 +321,8 @@ async def detail(request: Request, season_id: str) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
     ) -> service.SeasonView | None:
-        try:
-            wanted = uuid.UUID(season_id)
-        except ValueError:
+        wanted = parse_uuid(season_id)
+        if wanted is None:
             return None
         return await service.get_season(session, user_id, wanted)
 

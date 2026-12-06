@@ -25,6 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import require_aware, seconds_until
 from app.core.limits import Limited
 from app.core.locks import RETS, advisory_xact_lock, hashed_lock_key
+from app.core.text import clean_text, has_forbidden_chars
 from app.db.models import Question, Season
 from app.invite_codes import format_invite_code
 
@@ -49,11 +50,6 @@ _REVEAL_AT: Final = re.compile(
     r"(?:\.([0-9]{1,6}))?"
     r"(?:Z|([+-])([0-9]{2}):([0-9]{2}))"
 )
-
-# 글 필드에 들어 있으면 안 되는 글자: U+0000과 짝 없는 서로게이트(U+D800-U+DFFF).
-# `json.loads`는 이스케이프된 정상 서로게이트 쌍을 코드 포인트 하나로 합치므로, 남은 서로게이트는
-# 모두 짝이 없다. UTF-8로 인코딩할 수 없어 DB까지 가면 503이 되므로 여기서 400으로 막는다.
-_FORBIDDEN_CHARS: Final = re.compile("[\x00\ud800-\udfff]")
 
 CodeFactory = Callable[[], str]
 
@@ -118,21 +114,8 @@ class SeasonView:
 # ---------------------------------------------------------------- 요청 검사 (DB 없음)
 
 
-def _clean_text(raw: object, max_len: int) -> str | None:
-    """문자열, 금지 글자 없음, 앞뒤 공백 제거 값이 1자 이상 max_len자 이하면 그 값. 아니면 None."""
-    if not isinstance(raw, str) or has_forbidden_chars(raw):
-        return None
-    value = raw.strip()
-    return value if 1 <= len(value) <= max_len else None
-
-
-def has_forbidden_chars(value: str) -> bool:
-    """U+0000 또는 짝 없는 서로게이트가 있으면 True."""
-    return _FORBIDDEN_CHARS.search(value) is not None
-
-
 def parse_title(raw: object) -> str | None:
-    return _clean_text(raw, TITLE_MAX)
+    return clean_text(raw, TITLE_MAX)
 
 
 def parse_theme(raw: object) -> tuple[bool, str | None]:
@@ -150,11 +133,11 @@ def parse_theme(raw: object) -> tuple[bool, str | None]:
 def parse_question(item: object) -> NewQuestion | None:
     """문자열(공개 전 질문) 또는 `{"text": str, "answer_phase": ...}` 객체. 다른 키는 무시한다."""
     if isinstance(item, str):
-        text = _clean_text(item, QUESTION_MAX)
+        text = clean_text(item, QUESTION_MAX)
         return None if text is None else NewQuestion(text)
     if not isinstance(item, dict):
         return None
-    text = _clean_text(item.get("text"), QUESTION_MAX)
+    text = clean_text(item.get("text"), QUESTION_MAX)
     phase = item.get("answer_phase", BEFORE_REVEAL)
     # `in` 비교는 `True == 1` 같은 타입 섞임이 없도록 문자열인지 먼저 본다.
     if text is None or not isinstance(phase, str) or phase not in ANSWER_PHASES:

@@ -37,6 +37,7 @@ from app.api.common import (
 )
 from app.api.seasons import invite_season
 from app.core.clock import Clock
+from app.core.text import parse_uuid
 from app.invite_codes import normalize_invite_code
 from app.services import answering as service
 from app.services import nicknames
@@ -329,7 +330,7 @@ def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
     values = request.query_params.getlist("question_id")
     if not values:
         return True, None
-    wanted = service.parse_uuid(values[0]) if len(values) == 1 else None
+    wanted = parse_uuid(values[0]) if len(values) == 1 else None
     return wanted is not None, wanted
 
 
@@ -426,7 +427,7 @@ async def create(request: Request, code: str) -> Response:
 async def _mine(
     session: AsyncSession, answer_id: str, user_id: uuid.UUID
 ) -> service.MyAnswer | None:
-    wanted = service.parse_uuid(answer_id)
+    wanted = parse_uuid(answer_id)
     if wanted is None:
         return None
     return await service.find_my_answer(session, wanted, user_id)
