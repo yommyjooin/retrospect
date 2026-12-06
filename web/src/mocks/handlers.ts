@@ -6,8 +6,11 @@
 // - 초대 코드: 7K3M-Q9TD 공개 전 시즌 · 0FF1-1NE0 연결 끊김 · S10W-S10W 2.5초 늦게 열림 · 그 밖은 404.
 // - 인증번호: 123456이 맞다. 999999는 확인 429(잠금).
 // - 번호 끝자리: 0000 쓰던 번호(닉네임 "털실") · 1111 쓰던 번호(닉네임 전) · 4201 받기 429 42초 · 4202 1800초 · 4203 86400초.
+// - 처음 짓기(#118, 계약 answers #76 2a): POST /me/icon-candidates는 후보 8개(정해진 차례로 만든 값, 서버 뽑기는 흉내 내지 않는다).
+//   12번째 후보 요청부터는 429(Retry-After 30초). POST /me/profile은 닉네임 + 아이콘 한 요청. 닉네임 끝이 "!"면 409 icon_taken(한 번).
+//   GET /me/profile은 닉네임·아이콘. 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required.
 // - 닉네임: 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409), 운영자는 막힘(400).
-// - 답 본문에 "실패"가 있으면 503(한 번만, 다시 걸면 걸린다).
+// - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다).
 // 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다.
 import { delay, http, HttpResponse } from 'msw';
 
@@ -65,6 +68,44 @@ const OTHERS: Answer[] = [
 	{ id: 'a3', question_id: QUESTIONS[1]!.id, author_nickname: '솔방울', author_icon: icon(3, 3, 1), created_at: '2026-12-03T03:00:00Z', body: null, is_mine: false }
 ];
 
+const ICON_SIZES: Record<keyof Icon, number> = {
+	skin: 5,
+	hair_style: 4,
+	hair_color: 8,
+	headwear: 5,
+	headwear_color: 8,
+	accessory: 2,
+	accessory_color: 8,
+	outfit_color: 8,
+	scarf_color: 8
+};
+const ICON_KEYS = Object.keys(ICON_SIZES) as (keyof Icon)[];
+
+function isIcon(v: unknown): v is Icon {
+	if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
+	const o = v as Record<string, unknown>;
+	return (
+		Object.keys(o).length === ICON_KEYS.length &&
+		ICON_KEYS.every((k) => Number.isInteger(o[k]) && (o[k] as number) >= 0 && (o[k] as number) < ICON_SIZES[k])
+	);
+}
+
+/** 모의 후보: 요청 차례 b의 i번째. 정해진 값이라 새로고침해도 같은 차례면 같다 */
+function candidate(b: number, i: number): Icon {
+	const n = b * 8 + i;
+	return {
+		skin: n % 5,
+		hair_style: (n * 3) % 4,
+		hair_color: (n * 5 + 1) % 8,
+		headwear: (n * 2) % 5,
+		headwear_color: (n * 7 + 2) % 8,
+		accessory: n % 3 === 0 ? 1 : 0,
+		accessory_color: (n + 4) % 8,
+		outfit_color: (n * 3 + 5) % 8,
+		scarf_color: (n + 6) % 8
+	};
+}
+
 const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람'];
 const BLOCKED = ['운영자'];
 
@@ -72,8 +113,11 @@ const state = {
 	loggedIn: false,
 	userId: '0b7d2c1e-0000-4000-8000-0000000000aa',
 	nickname: null as string | null,
+	icon: null as Icon | null,
 	mine: [] as Answer[],
-	failedOnce: false
+	failedOnce: false,
+	candidateRequests: 0,
+	iconTakenOnce: false
 };
 
 function revealAt(): string {
@@ -174,6 +218,7 @@ export const handlers = [
 		const tail = d.slice(-4);
 		state.loggedIn = true;
 		state.nickname = tail === '0000' ? '털실' : null;
+		state.icon = tail === '0000' ? MY_ICON : null;
 		state.mine = [];
 		return HttpResponse.json({
 			token: 'mock-token-not-for-web',
@@ -183,10 +228,43 @@ export const handlers = [
 		});
 	}),
 
-	// --- 닉네임(계약 answers) ---
+	// --- 닉네임·사람 아이콘(계약 answers) ---
 	http.get('*/me/nickname', () => (state.loggedIn ? HttpResponse.json({ nickname: state.nickname }) : unauthorized())),
+	http.get('*/me/profile', () =>
+		state.loggedIn ? HttpResponse.json({ nickname: state.nickname, icon: state.icon }) : unauthorized()
+	),
+	http.post('*/me/icon-candidates', () => {
+		if (!state.loggedIn) return unauthorized();
+		if (state.candidateRequests >= 11) return err(429, 'too_many_requests', { 'Retry-After': '30' });
+		const b = state.candidateRequests;
+		state.candidateRequests += 1;
+		return HttpResponse.json({ candidates: Array.from({ length: 8 }, (_v, i) => candidate(b, i)) });
+	}),
+	http.post('*/me/profile', async ({ request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const b = await body(request);
+		const n = b.nickname;
+		const v = typeof n === 'string' ? n.trim().replace(/\s+/g, ' ') : '';
+		if (v === '' || [...v].length > 20 || BLOCKED.includes(v)) return err(400, 'invalid_nickname');
+		if (!isIcon(b.icon)) return err(400, 'invalid_icon');
+		const icon = b.icon;
+		if (state.nickname !== null && state.icon !== null) {
+			const same = state.nickname === v && ICON_KEYS.every((k) => state.icon?.[k] === icon[k]);
+			return same ? HttpResponse.json({ nickname: state.nickname, icon: state.icon }) : err(409, 'profile_exists');
+		}
+		if (TAKEN.includes(v)) return err(409, 'nickname_taken');
+		if (v.endsWith('!') && !state.iconTakenOnce) {
+			state.iconTakenOnce = true;
+			return err(409, 'icon_taken');
+		}
+		state.nickname = v;
+		state.icon = { ...icon };
+		return HttpResponse.json({ nickname: v, icon: state.icon }, { status: 201 });
+	}),
 	http.put('*/me/nickname', async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
+		// #76 2a: 닉네임 바꾸기 전용. 닉네임 없는 계정은 본문 검사보다 먼저 409
+		if (state.nickname === null) return err(409, 'profile_required');
 		const n = (await body(request)).nickname;
 		const v = typeof n === 'string' ? n.trim().replace(/\s+/g, ' ') : '';
 		if (v === '' || [...v].length > 20 || BLOCKED.includes(v)) return err(400, 'invalid_nickname');
@@ -243,7 +321,7 @@ export const handlers = [
 			id: crypto.randomUUID(),
 			question_id: q.id,
 			author_nickname: state.nickname,
-			author_icon: MY_ICON,
+			author_icon: state.icon ?? MY_ICON,
 			created_at: new Date().toISOString(),
 			body: text,
 			is_mine: true

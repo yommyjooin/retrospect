@@ -39,10 +39,10 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 인수 테스트 e2e가 목록에서 빠지면 실패하는 단계가 있다(장면, 시트, 흐름 01).
 		expect(e2e).toContain('acceptance/scene/scene.e2e.ts');
 		expect(e2e).toContain('acceptance/ui/sheet.e2e.ts');
-		// 흐름 01(#89) 여섯 파일
+		// 흐름 01(#89) 여섯 파일 + 처음 짓기(#118 nickname-face)
 		const flow01 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01?.[1]?.split(' ').sort()).toEqual(
-			['entry', 'login-errors', 'login-hang', 'principles', 'privacy', 'write']
+			['entry', 'login-errors', 'login-hang', 'nickname-face', 'principles', 'privacy', 'write']
 		);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");

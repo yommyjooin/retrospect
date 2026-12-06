@@ -31,13 +31,23 @@ describe('모의 API', () => {
 		await expect(api.request('GET', '/invites/{code}', { params: { code: '0FF1-1NE0' } })).rejects.toThrow();
 	});
 
-	it('흐름 01: 새 번호 → 인증번호 → 닉네임 → 걸기 → 시즌 요약에 내가 있다', async () => {
+	it('흐름 01: 새 번호 → 인증번호 → 닉네임 → 남기기 → 시즌 요약에 내가 있다', async () => {
 		expect((await api.request('POST', '/auth/otp/request', { body: { phone: '01012345678' } })).status).toBe(202);
 		expect((await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '000000' } })).status).toBe(400);
 		const login = await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '123456' } });
 		expect(login.data).toMatchObject({ is_new_user: true });
-		expect((await api.request('PUT', '/me/nickname', { body: { nickname: '몽글' } })).status).toBe(409);
-		expect((await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } })).status).toBe(200);
+		// 처음 짓기는 POST /me/profile(#118). 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required
+		const put = await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } });
+		expect(put.status).toBe(409);
+		expect(put.data).toEqual({ error: 'profile_required' });
+		const cands = (await api.request('POST', '/me/icon-candidates')).data as { candidates: unknown[] };
+		expect(cands.candidates).toHaveLength(8);
+		const icon = cands.candidates[0];
+		expect((await api.request('POST', '/me/profile', { body: { nickname: '몽글', icon } })).status).toBe(409);
+		const saved = await api.request('POST', '/me/profile', { body: { nickname: '지니', icon } });
+		expect(saved.status).toBe(201);
+		expect(saved.data).toEqual({ nickname: '지니', icon });
+		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: '지니', icon });
 		const season = (await api.request('GET', '/invites/{code}', { params: { code: '7K3M-Q9TD' } })).data as {
 			season: { questions: { id: string }[] };
 		};
