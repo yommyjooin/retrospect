@@ -11,6 +11,8 @@ from app.main import (
     _CatchAll,
     _origin_secret_from_env,
     _OriginGuard,
+    _RequestIds,
+    _RequestLog,
     _sms_sender_from_env,
     _WebHeaders,
     app,
@@ -312,7 +314,9 @@ def test_origin_secret_from_env(
         assert raw.strip() not in caplog.text
 
 
-def test_origin_guard_is_outermost_and_only_when_checking(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_request_ids_is_outermost_then_origin_guard_only_when_checking(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     from starlette.middleware.errors import ServerErrorMiddleware
 
     def layers() -> list[type]:
@@ -327,7 +331,9 @@ def test_origin_guard_is_outermost_and_only_when_checking(monkeypatch: pytest.Mo
     found = layers()
     # FastAPI 자체 층(예외 원격 측정, 본문 크기 제한: max_body_size 없음)은 그대로 넘긴다.
     ours = [layer for layer in found if layer.__module__ == "app.main"]
-    assert ours == [_OriginGuard, _WebHeaders, _CatchAll]
-    assert found.index(ServerErrorMiddleware) < found.index(_OriginGuard)
+    # 요청 id는 막힌 404에도 붙고, 요청 로그는 막힌 요청을 남기지 않는다(#80).
+    assert ours == [_RequestIds, _OriginGuard, _RequestLog, _WebHeaders, _CatchAll]
+    assert found.index(ServerErrorMiddleware) < found.index(_RequestIds)
     monkeypatch.delenv("ORIGIN_SECRET")
-    assert _OriginGuard not in layers()
+    unguarded = [layer for layer in layers() if layer.__module__ == "app.main"]
+    assert unguarded == [_RequestIds, _RequestLog, _WebHeaders, _CatchAll]

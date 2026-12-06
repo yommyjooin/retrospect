@@ -38,7 +38,7 @@ createdb -h localhost -U postgres retrospect_test
 ```bash
 set -a; source .env; set +a
 uv run alembic upgrade head
-uv run uvicorn app.main:app --reload --port 8080
+uv run uvicorn app.main:app --reload --port 8080 --no-access-log
 curl localhost:8080/health      # {"status":"ok"}
 curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unavailable"}
 ```
@@ -68,7 +68,7 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 박지 않는다.
 
 - 허용 출처의 요청: 응답에 `Access-Control-Allow-Origin: <그 출처>`, `Access-Control-Allow-Credentials: true`,
-  `Access-Control-Expose-Headers: Retry-After`. 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은
+  `Access-Control-Expose-Headers: Retry-After, X-Request-Id`. 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은
   메서드 `GET, POST, PUT, PATCH, DELETE`, 헤더 `Authorization, Content-Type, X-Client`이면 200(`Max-Age: 600`),
   아니면 400. 허용되지 않은 출처에는 CORS 헤더가 없다(요청 자체는 그대로 처리한다).
 - `/health`, `/health/db`와 사전 요청을 뺀 모든 응답에 `Cache-Control: no-store`.
@@ -85,6 +85,17 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
 - 그 밖의 값이면 앱은 뜨지만 `/health`를 뺀 모든 요청이 404다(WARNING 한 줄, 값은 남기지 않는다).
 - WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사다(`/health`도 면제 없음). 틀리면 연결을 열지 않고
   HTTP `404`로 거절한다(uvicorn 기본 `--ws auto` = websockets-sansio에서 확인).
+
+### 로그와 요청 id (계약: `contracts/events-and-logs.md`, 운영: `docs/ops/logging.md`, #80)
+
+- 앱의 모든 로그는 표준 출력에 JSON 한 줄이다(`severity`, `message`, `log_kind`, `logger`, `time` …).
+  INFO 이상만 나간다. `app` 로거만 INFO로 둔다(루트를 INFO로 올리면 SQLAlchemy가 SQL·파라미터를 남긴다).
+- 모든 HTTP 응답에 `X-Request-Id`(소문자 16진수 32자)가 있다. 요청 로그 줄(`log_kind: "request"`)과
+  그 요청 중의 오류 줄(`server_error`)에 같은 값이 `request_id`로 들어간다. 오류를 받은 사용자가
+  이 값을 알려 주면 Logs Explorer에서 `jsonPayload.request_id="<값>"`으로 찾는다.
+- 요청 로그 줄의 경로는 경로 틀(`/invites/{code}`)이다. 실제 경로·쿼리·IP·User-Agent는 남기지 않는다.
+- `K_REVISION`(Cloud Run이 넣음)이 서버 빌드 id(`server_build`)다. 로컬에서는 `"unknown"`.
+- uvicorn 접근 로그는 끈다(`--no-access-log`, 앱도 `uvicorn.access`를 막는다). 로컬에서도 같다.
 
 ```bash
 curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
@@ -228,7 +239,8 @@ docker build -t retrospect-server .
 docker run --rm -p 8080:8080 --env-file .env retrospect-server
 ```
 
-비루트 사용자로 `uvicorn app.main:app --port ${PORT:-8080}`을 실행한다. 이미지 시작 시
+비루트 사용자로 `uvicorn app.main:app --port ${PORT:-8080} --no-access-log`을 실행한다(접근 로그 줄에는
+초대 코드가 든 실제 경로가 남으므로 끈다). 이미지 시작 시
 마이그레이션은 돌리지 않는다(운영은 Cloud Run Job, [`docs/ops/deploy.md`](../docs/ops/deploy.md)).
 `HEALTHCHECK`는 `/health`를 본다. CI `image` job이 빌드·비루트·`/health`를 확인한다.
 
@@ -240,7 +252,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 ## 규칙 (요약)
 
 - 공개일 전에는 남의 답 행 자체가 SQL 조회에서 빠진다(WHERE `answers.user_id = 보는 계정`, `app/services/answering.py` `list_answer_page`). 시즌·초대 코드 조회의 `app/services/seasons.py`는 답을 읽지 않고, 초대 코드 조회는 함께한 사람 수(`answering.people_count`)만 센다. 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
-- 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
+- 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만. 닉네임·초대 코드·IP·id·실제 경로·예외 메시지도 로그 줄에 넣지 않는다(`contracts/events-and-logs.md` "넣지 않는 값").
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
 - 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/services/auth.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.

@@ -17,7 +17,13 @@
 
 웹(#80): `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`(CSRF,
 `app.api.web_session`)와 `_WebHeaders`(CORS, 캐시 금지)에 같은 집합을 준다.
-같은 때 `ORIGIN_SECRET`을 한 번 읽어 `_OriginGuard`(기본 주소 직접 접근 막기, 가장 바깥)를 건다.
+같은 때 `ORIGIN_SECRET`을 한 번 읽어 `_OriginGuard`(기본 주소 직접 접근 막기)를 건다.
+
+로그(#80, contracts/events-and-logs.md): `create_app()`은 먼저 `configure_logging()`을 부르고
+`K_REVISION`을 한 번 읽는다(서버 빌드 id). `_RequestIds`(가장 바깥)가 모든 HTTP 응답에
+`X-Request-Id`를 붙이고 요청 컨텍스트(요청 id, 빌드 id)를 컨텍스트 변수에 둔다. 레코드 공장이
+그 컨텍스트를 레코드 속성 `_retro_context`로 붙여 `app.logs.format_record`가 읽는다.
+`_RequestLog`(`_OriginGuard` 안쪽)가 요청 로그 줄을 남긴다.
 
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 """
@@ -25,14 +31,17 @@
 from __future__ import annotations
 
 import asyncio
+import contextvars
 import hmac
 import logging
 import os
 import re
+import time
+import uuid
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
@@ -53,6 +62,7 @@ from app.api.seasons import SeasonDeps, invites_router, seasons_router
 from app.config import DatabaseSettings, Settings
 from app.db.session import create_engine, create_sessionmaker
 from app.invite_codes import generate_invite_code
+from app.logs import configure_logging
 from app.security.keys import PhoneCrypto, load_phone_crypto
 from app.sms import ConsoleSender, SmsSender
 
@@ -86,6 +96,13 @@ _UNGUARDED_PATH: Final = "/health"
 # ASGI WebSocket 거절 응답 확장과, 그것이 없을 때 닫기 코드(정책 위반).
 _WS_DENIAL: Final = "websocket.http.response"
 _WS_POLICY_VIOLATION: Final = 1008
+
+
+# 서버 빌드 id(contracts/events-and-logs.md "실행 환경"). `[A-Za-z0-9]`는 ASCII만이다.
+_SERVER_BUILD: Final = re.compile(r"[A-Za-z0-9._-]{1,63}")
+_UNKNOWN_BUILD: Final = "unknown"
+_REQUEST_ID_HEADER: Final = "X-Request-Id"
+_requests_logger = logging.getLogger("app.requests")
 
 
 def _utc_now() -> datetime:
@@ -252,7 +269,7 @@ class _WebHeaders:
                 if allowed and origin is not None:
                     headers["Access-Control-Allow-Origin"] = origin
                     headers["Access-Control-Allow-Credentials"] = "true"
-                    headers["Access-Control-Expose-Headers"] = "Retry-After"
+                    headers["Access-Control-Expose-Headers"] = "Retry-After, X-Request-Id"
                 if "origin" not in _tokens(headers.getlist("vary")):
                     headers.add_vary_header("Origin")
                 if no_store:
@@ -280,6 +297,131 @@ class _WebHeaders:
 def _tokens(values: list[str]) -> set[str]:
     """쉼표로 나뉜 헤더 값들(여러 줄)의 소문자 토큰. 빈 토큰은 버린다."""
     return {t.strip().lower() for value in values for t in value.split(",") if t.strip()}
+
+
+# ---------------------------------------------------------------- 요청 id·요청 로그 (#80)
+
+
+class _LogContext:
+    """레코드 속성 `_retro_context`(app.logs의 약속): 요청 id(요청 밖이면 None)와 서버 빌드 id."""
+
+    __slots__ = ("request_id", "server_build")
+
+    def __init__(self, request_id: str | None, server_build: str) -> None:
+        self.request_id = request_id
+        self.server_build = server_build
+
+
+_current: contextvars.ContextVar[_LogContext | None] = contextvars.ContextVar(
+    "retro_log_context", default=None
+)
+# 요청 밖에서 만든 레코드의 컨텍스트. 마지막으로 만든 앱의 빌드 id.
+_outside = _LogContext(None, _UNKNOWN_BUILD)
+
+
+def _server_build_from_env() -> str:
+    value = os.environ.get("K_REVISION")
+    if value is not None and _SERVER_BUILD.fullmatch(value):
+        return value
+    return _UNKNOWN_BUILD
+
+
+def _install_record_factory() -> None:
+    """레코드를 만들 때 지금의 요청 컨텍스트를 붙이는 공장. 한 번만 감싼다."""
+    previous = logging.getLogRecordFactory()
+    if getattr(previous, "_retro_context_factory", False):
+        return
+
+    def factory(*args: Any, **kwargs: Any) -> logging.LogRecord:
+        record = previous(*args, **kwargs)
+        setattr(record, "_retro_context", _current.get() or _outside)  # noqa: B010
+        return record
+
+    factory._retro_context_factory = True  # type: ignore[attr-defined]
+    logging.setLogRecordFactory(factory)
+
+
+class _RequestIds:
+    """모든 HTTP 응답에 새 `X-Request-Id`(소문자 16진수 32자)를 하나 붙이는 순수 ASGI 미들웨어.
+
+    가장 바깥이라 `ORIGIN_SECRET` 404, 사전 요청, 없는 경로 404, 405, 전역 503에도 붙는다.
+    요청의 `X-Request-Id`는 쓰지 않는다. 요청 처리 동안 `_current`에 컨텍스트를 둔다.
+    """
+
+    def __init__(self, app: ASGIApp, server_build: str) -> None:
+        self.app = app
+        self.server_build = server_build
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request_id = uuid.uuid4().hex
+
+        async def with_id(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                del headers[_REQUEST_ID_HEADER]
+                headers.append(_REQUEST_ID_HEADER, request_id)
+            await send(message)
+
+        token = _current.set(_LogContext(request_id, self.server_build))
+        try:
+            await self.app(scope, receive, with_id)
+        finally:
+            _current.reset(token)
+
+
+def _is_preflight(scope: Scope, headers: Headers) -> bool:
+    return scope["method"] == "OPTIONS" and "access-control-request-method" in headers
+
+
+class _RequestLog:
+    """요청 하나가 끝나면 요청 로그 줄 하나(`log_kind: "request"`)를 남기는 순수 ASGI 미들웨어.
+
+    `_OriginGuard` 안쪽이라 막힌 요청은 남지 않는다. `/health`와 사전 요청도 남기지 않는다.
+    경로는 라우트의 경로 틀만(맞는 라우트가 없으면 None). 응답을 시작하지 못한 요청은 남기지 않는다.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        if scope["path"] == _UNGUARDED_PATH or _is_preflight(scope, headers):
+            await self.app(scope, receive, send)
+            return
+        started = time.monotonic_ns()
+        status: int | None = None
+
+        async def watch(message: Message) -> None:
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = int(message["status"])
+            await send(message)
+
+        try:
+            await self.app(scope, receive, watch)
+        finally:
+            if status is not None:
+                _log_request(scope, headers, status, started)
+
+
+def _log_request(scope: Scope, headers: Headers, status: int, started: int) -> None:
+    route = getattr(scope.get("route"), "path", None)
+    line = {
+        "log_kind": "request",
+        "method": str(scope["method"]).upper(),
+        "route": route if isinstance(route, str) else None,
+        "status": status,
+        "duration_ms": max(0, (time.monotonic_ns() - started) // 1_000_000),
+        "platform": "web" if headers.get("x-client") == "web" else "other",
+    }
+    level = logging.WARNING if status >= 500 else logging.INFO
+    _requests_logger.log(level, "request", extra={"_retro_line": line})
 
 
 class _CatchAll:
@@ -324,6 +466,11 @@ def create_app(
     clock: Callable[[], datetime] | None = None,
     invite_code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
+    global _outside
+    configure_logging()
+    _install_record_factory()
+    server_build = _server_build_from_env()
+    _outside = _LogContext(None, server_build)
     now: Callable[[], datetime] = clock if clock is not None else _utc_now
     new_code: Callable[[], str] = (
         invite_code_factory if invite_code_factory is not None else generate_invite_code
@@ -363,11 +510,13 @@ def create_app(
     app = FastAPI(title="Retrospect API", lifespan=lifespan)
     app.state.web_origins = web_origins
     app.add_middleware(_CatchAll)
-    # 나중에 넣은 미들웨어가 바깥이다: ServerErrorMiddleware → _WebHeaders → _CatchAll → 라우터.
+    # 나중에 넣은 미들웨어가 바깥이다. 바깥부터: ServerErrorMiddleware → _RequestIds →
+    # (_OriginGuard) → _RequestLog → _WebHeaders → _CatchAll → 라우터.
     app.add_middleware(_WebHeaders, origins=web_origins)
+    app.add_middleware(_RequestLog)
     if guarding:
-        # 가장 바깥: ServerErrorMiddleware → _OriginGuard → _WebHeaders → _CatchAll → 라우터.
         app.add_middleware(_OriginGuard, secret=origin_secret)
+    app.add_middleware(_RequestIds, server_build=server_build)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
