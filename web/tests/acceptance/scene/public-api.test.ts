@@ -60,10 +60,13 @@ describe('공개 이름: 구현 export가 테스트가 쓰는 모양과 맞다',
 		expectTypeOf<typeof Layout.sceneGeom>().toExtend<C.LayoutApi['sceneGeom']>();
 		expectTypeOf<typeof Layout.toCssBox>().toExtend<C.LayoutApi['toCssBox']>();
 		expectTypeOf<typeof Layout.sceneHitBoxes>().toExtend<C.LayoutApi['sceneHitBoxes']>();
+		expectTypeOf<typeof Layout.waitingSeatCell>().toExtend<C.LayoutApi['waitingSeatCell']>();
 		const m = await loadLayout();
-		expect([m.pickScale, m.sceneGeom, m.toCssBox, m.sceneHitBoxes].map((f) => typeof f)).toEqual(
-			Array(4).fill('function')
-		);
+		expect(
+			[m.pickScale, m.sceneGeom, m.toCssBox, m.sceneHitBoxes, m.waitingSeatCell].map(
+				(f) => typeof f
+			)
+		).toEqual(Array(5).fill('function'));
 	});
 
 	it('draw_motion_watch_and_palette_exports_match_the_contract', async () => {

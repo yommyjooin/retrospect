@@ -12,6 +12,7 @@
 - 결과 스키마에서 `alembic check`가 비어 있다.
 
 리비전 id는 `"0008"`, `down_revision`은 `"0007"`(같은 번호 규칙, db-reviewer 권고 #70).
+#76 2a부터 head는 0008 뒤다. 0007에서 시작하는 테스트는 `0008`까지만 올린다.
 0007 스키마(`guest_token` 열과 CHECK가 있음)에 SQL로 행을 넣는다.
 """
 
@@ -299,13 +300,14 @@ async def at_head(migrated: str, engine: Any) -> Any:
 # ---------------------------------------------------------------- 리비전 id
 
 
-async def test_head_is_revision_0008_and_one_step_down_is_0007(at_head: str) -> None:
+async def test_revision_0008_comes_right_after_0007_and_there_is_one_head(at_head: str) -> None:
+    # #76 2a가 0008 뒤에 마이그레이션을 더한다(리비전 id는 계약에 없음). 0008로 내려 확인한다.
     url = at_head
-    assert await alembic_version(url) == ["0008"], '리비전 id는 "0008"'
     heads = alembic_result(url, "heads")
     assert heads.returncode == 0, heads.stderr
-    assert heads.stdout.split() and heads.stdout.split()[0] == "0008", heads.stdout
     assert len(heads.stdout.strip().splitlines()) == 1, "head는 하나"
+    run_alembic(url, "downgrade", "0008")
+    assert await alembic_version(url) == ["0008"], '리비전 id는 "0008"'
     run_alembic(url, "downgrade", "-1")
     assert await alembic_version(url) == ["0007"], 'down_revision은 "0007"'
     run_alembic(url, "upgrade", "+1")
@@ -449,7 +451,7 @@ async def test_upgrade_with_leftover_guest_rows_fails_and_changes_nothing(
     tokens = [a["guest_token"] for a in before["answers"] if a["guest_token"] is not None]
     assert len(tokens) == counts["token"]
 
-    result = alembic_result(url, "upgrade", "head")
+    result = alembic_result(url, "upgrade", "0008")
 
     assert result.returncode != 0, "남은 게스트 행이 있으면 올리기가 실패한다"
     after = await snapshot(url)
@@ -465,7 +467,7 @@ async def test_upgrade_failure_output_has_only_row_counts(
 ) -> None:
     url = at_0007
     seeded = await seed_0007(url, accounts=3, **bad)
-    result = alembic_result(url, "upgrade", "head")
+    result = alembic_result(url, "upgrade", "0008")
     assert result.returncode != 0
     output = result.stdout + result.stderr
     for value in seeded.secrets_:
@@ -482,17 +484,17 @@ async def test_upgrade_succeeds_once_a_person_cleans_up_the_leftover_rows(
 ) -> None:
     url = at_0007
     seeded = await seed_0007(url, accounts=3, **bad)
-    assert alembic_result(url, "upgrade", "head").returncode != 0
+    assert alembic_result(url, "upgrade", "0008").returncode != 0
     if seeded.null_user_answers and seeded.both_answers:
         # 한 가지만 정리하면 아직 실패한다.
         await _execute(url, f"DELETE FROM {ANSWERS} WHERE user_id IS NULL")  # noqa: S608
-        assert alembic_result(url, "upgrade", "head").returncode != 0
+        assert alembic_result(url, "upgrade", "0008").returncode != 0
         assert await alembic_version(url) == ["0007"]
     await _execute(url, f"DELETE FROM {ANSWERS} WHERE user_id IS NULL")  # noqa: S608
     await _execute(url, f"UPDATE {ANSWERS} SET guest_token = NULL")  # noqa: S608
     kept = await table_rows(url, ANSWERS)
 
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
 
     assert await alembic_version(url) == ["0008"]
     after = await table_rows(url, ANSWERS)
@@ -511,7 +513,7 @@ async def test_upgrade_with_only_account_answers_keeps_every_row_value(at_0007: 
     seeded = await seed_0007(url, accounts=6)
     before = await snapshot(url)
 
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
 
     assert await alembic_version(url) == ["0008"]
     after = await table_rows(url, ANSWERS)
@@ -524,11 +526,11 @@ async def test_upgrade_with_only_account_answers_keeps_every_row_value(at_0007: 
 
 async def test_upgrade_and_downgrade_work_on_empty_tables(at_0007: str) -> None:
     url = at_0007
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
     assert await alembic_version(url) == ["0008"]
     run_alembic(url, "downgrade", "0007")
     assert await alembic_version(url) == ["0007"]
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
     assert await alembic_version(url) == ["0008"]
 
 
@@ -541,12 +543,12 @@ async def test_downgrade_restores_the_0007_schema_exactly(at_0007: str) -> None:
     run_alembic(url, "downgrade", "0006")
     run_alembic(url, "upgrade", "0007")
     original = await schema_state(url)
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
     head = await schema_state(url)
     assert head != original
     run_alembic(url, "downgrade", "0007")
     assert await schema_state(url) == original
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
     assert await schema_state(url) == head
 
 
@@ -555,7 +557,7 @@ async def test_downgrade_brings_back_a_nullable_guest_token_and_the_0007_indexes
 ) -> None:
     url = at_0007
     seeded = await seed_0007(url, accounts=4)
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
     at_head = await table_rows(url, ANSWERS)
 
     run_alembic(url, "downgrade", "0007")
@@ -585,7 +587,7 @@ async def test_downgrade_brings_back_a_nullable_guest_token_and_the_0007_indexes
 async def test_after_downgrade_the_0007_answer_rules_hold_again(at_0007: str) -> None:
     url = at_0007
     seeded = await seed_0007(url, accounts=1)
-    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "upgrade", "0008")
     run_alembic(url, "downgrade", "0007")
     qid = seeded.questions[0]
     insert = (

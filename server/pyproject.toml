@@ -13,6 +13,7 @@ dependencies = [
     "alembic>=1.14",
     "phonenumbers>=8.13",
     "tink[gcpkms]>=1.16.1",
+    "httpx>=0.28",
 ]
 
 [dependency-groups]
@@ -20,7 +21,6 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "pytest-cov>=6.0",
-    "httpx>=0.28",
     "hypothesis>=6.118",
     "ruff>=0.8",
     "mypy>=1.13",
@@ -94,5 +94,5 @@ source = ["app"]
 # 핵심 규칙 모듈만 뮤테이션한다. 테스트가 alembic을 쓰므로 마이그레이션도 복사한다.
 # 모든 테스트가 DB 하나를 공유하므로 반드시 --max-children 1 로 실행한다.
 source_paths = ["app/"]
-only_mutate = ["app/services/*", "app/security/*", "app/invite_codes.py"]
+only_mutate = ["app/services/*", "app/security/*", "app/invite_codes.py", "app/sms.py"]
 also_copy = ["migrations/", "alembic.ini"]

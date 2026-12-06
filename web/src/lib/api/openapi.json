@@ -4,6 +4,10 @@
       "AnswerItem": {
         "additionalProperties": false,
         "properties": {
+          "author_icon": {
+            "$ref": "#/components/schemas/Icon",
+            "description": "쓴 계정의 지금 아이콘"
+          },
           "author_nickname": {
             "title": "Author Nickname",
             "type": "string"
@@ -44,6 +48,7 @@
           "id",
           "question_id",
           "author_nickname",
+          "author_icon",
           "created_at",
           "body",
           "is_mine"
@@ -233,6 +238,96 @@
         "title": "Error",
         "type": "object"
       },
+      "Icon": {
+        "additionalProperties": false,
+        "properties": {
+          "accessory": {
+            "maximum": 1.0,
+            "minimum": 0.0,
+            "title": "Accessory",
+            "type": "integer"
+          },
+          "accessory_color": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Accessory Color",
+            "type": "integer"
+          },
+          "hair_color": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Hair Color",
+            "type": "integer"
+          },
+          "hair_style": {
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Hair Style",
+            "type": "integer"
+          },
+          "headwear": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Headwear",
+            "type": "integer"
+          },
+          "headwear_color": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Headwear Color",
+            "type": "integer"
+          },
+          "outfit_color": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Outfit Color",
+            "type": "integer"
+          },
+          "scarf_color": {
+            "maximum": 7.0,
+            "minimum": 0.0,
+            "title": "Scarf Color",
+            "type": "integer"
+          },
+          "skin": {
+            "maximum": 4.0,
+            "minimum": 0.0,
+            "title": "Skin",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "skin",
+          "hair_style",
+          "hair_color",
+          "headwear",
+          "headwear_color",
+          "accessory",
+          "accessory_color",
+          "outfit_color",
+          "scarf_color"
+        ],
+        "title": "Icon",
+        "type": "object"
+      },
+      "IconCandidates": {
+        "additionalProperties": false,
+        "properties": {
+          "candidates": {
+            "description": "안 쓰인 아이콘 최대 8개",
+            "items": {
+              "$ref": "#/components/schemas/Icon"
+            },
+            "title": "Candidates",
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates"
+        ],
+        "title": "IconCandidates",
+        "type": "object"
+      },
       "InviteResult": {
         "additionalProperties": false,
         "properties": {
@@ -380,6 +475,40 @@
         "title": "MyNickname",
         "type": "object"
       },
+      "MyProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Icon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "닉네임 짓기 전이면 null(닉네임과 함께)"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "닉네임 짓기 전이면 null(아이콘과 함께)",
+            "title": "Nickname"
+          }
+        },
+        "required": [
+          "nickname",
+          "icon"
+        ],
+        "title": "MyProfile",
+        "type": "object"
+      },
       "QuestionSummary": {
         "additionalProperties": false,
         "properties": {
@@ -412,6 +541,24 @@
           "nickname"
         ],
         "title": "SavedNickname",
+        "type": "object"
+      },
+      "SavedProfile": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          }
+        },
+        "required": [
+          "nickname",
+          "icon"
+        ],
+        "title": "SavedProfile",
         "type": "object"
       },
       "SeasonDetail": {
@@ -595,6 +742,9 @@
       "SummaryParticipant": {
         "additionalProperties": false,
         "properties": {
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
           "is_me": {
             "title": "Is Me",
             "type": "boolean"
@@ -606,6 +756,7 @@
         },
         "required": [
           "nickname",
+          "icon",
           "is_me"
         ],
         "title": "SummaryParticipant",
@@ -1700,6 +1851,72 @@
         "summary": "Preview"
       }
     },
+    "/me/icon-candidates": {
+      "post": {
+        "operationId": "icon_candidates_me_icon_candidates_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IconCandidates"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`too_many_requests`",
+            "headers": {
+              "Retry-After": {
+                "description": "제한이 풀릴 때까지 남은 초(올림)",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Icon Candidates"
+      }
+    },
     "/me/nickname": {
       "get": {
         "operationId": "get_nickname_me_nickname_get",
@@ -1816,7 +2033,7 @@
                 }
               }
             },
-            "description": "`nickname_taken`"
+            "description": "`profile_required`, `nickname_taken`"
           },
           "503": {
             "content": {
@@ -1830,6 +2047,156 @@
           }
         },
         "summary": "Put Nickname"
+      }
+    },
+    "/me/profile": {
+      "get": {
+        "operationId": "get_profile_me_profile_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Get Profile"
+      },
+      "post": {
+        "operationId": "post_profile_me_profile_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "icon": {
+                    "allOf": [
+                      {
+                        "$ref": "#/components/schemas/Icon"
+                      }
+                    ]
+                  },
+                  "nickname": {
+                    "title": "Nickname",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nickname",
+                  "icon"
+                ],
+                "title": "ProfileRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProfile"
+                }
+              }
+            },
+            "description": "이미 같은 닉네임·아이콘으로 지었음(바뀌는 것 없음)"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedProfile"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_nickname`, `invalid_icon`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`profile_exists`, `nickname_taken`, `icon_taken`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Post Profile"
       }
     },
     "/seasons": {

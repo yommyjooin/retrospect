@@ -9,12 +9,15 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
+from app.services.profiles import Icon
+
 
 @dataclass(frozen=True)
 class AnswerView:
     id: uuid.UUID
     question_id: uuid.UUID
     author_nickname: str
+    author_icon: Icon  # 쓴 계정의 지금 아이콘(#76 2a)
     created_at: datetime
     body: str | None
     is_mine: bool

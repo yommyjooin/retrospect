@@ -2,6 +2,7 @@
 // 서버가 공개 전 남의 본문을 주지 않는 것이 먼저다(AGENTS.md). 이 변환은 "들어와도 그리지 않는다"를 더한다.
 
 import type { components } from './schema';
+import type { IconWire } from './wire';
 
 /**
  * 답 한 행의 응답 모양(계약 answers.md "답 (AnswerItem)").
@@ -14,6 +15,8 @@ interface AnswerBase {
 	readonly id: string;
 	readonly questionId: string;
 	readonly authorNickname: string;
+	/** 쓴 계정의 지금 아이콘(계약 answers.md AnswerItem.author_icon) */
+	readonly authorIcon: IconWire;
 	readonly createdAt: string;
 }
 export interface MyAnswer extends AnswerBase {
@@ -46,6 +49,7 @@ export function toAnswerView(item: AnswerItemWire, { revealed }: AnswerViewOptio
 		id: item.id,
 		questionId: item.question_id,
 		authorNickname: item.author_nickname,
+		authorIcon: item.author_icon,
 		createdAt: item.created_at
 	};
 	if (item.is_mine) {

@@ -66,7 +66,13 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 그러면 `ConsoleSender`를 써서 문자를 실제로 보내지 않는다(로그에는 마스킹한 번호와 글자 수만).
 `SMS_SENDER`가 없거나 모르는 값이면 발송기 없음이다. 시작할 때 WARNING 한 줄을 남기고,
 `POST /auth/otp/request`와 `POST /me/delete/otp`는 `503 {"error":"unavailable"}`이다. 다른
-엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않는다(솔라피 값은 대표 승인 뒤 추가).
+엔드포인트는 그대로 동작한다. 운영에서는 `console`을 쓰지 않고 `SMS_SENDER=solapi`를 쓴다(#64).
+`solapi`이면 `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`(영문자·숫자 1~128자), `SOLAPI_SENDER_NUMBER`(사전등록한
+발신번호, 하이픈 허용)를 함께 읽는다. 셋이 맞으면 시작할 때 INFO `SMS sender: solapi`, 하나라도 없거나 틀리면
+발송기 없음과 WARNING 한 줄(변수 이름만)이다. 기본 uvicorn 설정에서는 `app` INFO가 보이지 않으므로, 시작 로그에
+`SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된
+것이다. 실제 동작 확인은 첫 실제 발송(대표 승인, `docs/ops/deploy.md` 10단계 6번)으로 한다. 솔라피 값은 운영 Secret Manager에만 두고 로컬 `.env`·저장소·
+로그·채팅에 넣지 않는다. 로컬·테스트는 `console`이나 가짜 솔라피(`tests/acceptance/support_solapi.py`)를 쓴다.
 인증번호를 눈으로 받으려면 `create_app(sms_sender=...)`에 직접 만든 `SmsSender`를 넘긴다. 키셋이나
 `DATABASE_URL`이 준비되지 않으면 `/auth/*`는 모두 `503 {"error":"unavailable"}`이고 `/health`는 200이다.
 
@@ -106,13 +112,19 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자를
 무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자는 받지 않는다. 계약 "닉네임 규칙").
-마이그레이션 `0008` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
+처음에는 `POST /me/profile`로 닉네임과 사람 아이콘을 함께 짓고(후보는 `POST /me/icon-candidates`), `PUT /me/nickname`은
+바꾸기만 한다. 마이그레이션 `0009` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
 Unicode 15.0.0)로 고정한다. venv가 다른 버전이면 `uv venv --python 3.12`로 다시 만든다.
 
 ```bash
 curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken
+  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required
 curl localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN"            # 200 {"nickname": ... | null}
+curl -X POST localhost:8080/me/icon-candidates -H "Authorization: Bearer $TOKEN"  # 200 {"candidates":[Icon x 8]}, 1분 10·1시간 100 넘으면 429
+curl -X POST localhost:8080/me/profile -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nickname":"지니","icon":{"skin":0,"hair_style":1,"hair_color":2,"headwear":0,"headwear_color":0,"accessory":1,"accessory_color":3,"outfit_color":4,"scarf_color":5}}'
+                                                     # 201 처음 짓기, 같은 것을 다시 보내면 200, 겹치면 409
+curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon"} (둘 다 null 가능)
 curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
                                          # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}
@@ -213,4 +225,4 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
 - 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/services/auth.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
-- 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.
+- 솔라피 발송기(`SolapiSender`, #64): 시도 하나는 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패는 `SmsSendError(reason)`과 `app.sms` WARNING 한 줄(reason, 상태 코드, 안전한 오류 이름만). 실제 발송 설정(계정, 발신번호, 충전, 키)은 비용이 들어 대표가 한다.

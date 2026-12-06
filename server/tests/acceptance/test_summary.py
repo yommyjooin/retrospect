@@ -8,7 +8,8 @@
   응답에 `answers` 키는 없다(답은 `GET /invites/{code}/answers`, `test_answers_list.py`).
 - `summary`는 볼 수 있는 계정이 아니면 `null`(공개 전후 모두).
 - `SeasonSummary = {"questions": [{"question_id", "has_mine"}], "participants":
-  [{"nickname", "is_me"}]}`. 질문은 `position` 오름차순. 질문별 답 수는 주지 않는다.
+  [{"nickname", "icon", "is_me"}]}`(`icon`은 #76 2a, 그 계정의 지금 아이콘 9개 값 그대로).
+  질문은 `position` 오름차순. 질문별 답 수는 주지 않는다.
 - `participants`는 함께한 사람 모두(참여자 + `nickname`이 있는 시즌 주인, 주인 없는 시즌은
   참여자만). 순서는 `nickname_key` 코드 포인트 오름차순, 지금 닉네임.
   `len(participants) == season.people_count`(`summary_ok`가 매번 확인한다).
@@ -103,7 +104,10 @@ def names(summary: dict[str, Any]) -> list[str]:
 def people(viewer: Person, *members: Person) -> list[dict[str, Any]]:
     """계약의 `participants`: 함께한 사람을 `nickname_key` 코드 포인트 오름차순으로."""
     ordered = sorted(members, key=lambda m: nickname_key_of(str(m.nickname)))
-    return [{"nickname": m.nickname, "is_me": m.user_id == viewer.user_id} for m in ordered]
+    return [
+        {"nickname": m.nickname, "icon": m.icon, "is_me": m.user_id == viewer.user_id}
+        for m in ordered
+    ]
 
 
 def world_people(tw: AnswerWorld, viewer: Person) -> list[dict[str, Any]]:
@@ -424,7 +428,7 @@ async def test_summary_questions_follow_position_not_creation_order(
         str(third.id),
     ]
     assert has_mine(summary) == [False, False, False]
-    assert summary["participants"] == [{"nickname": "자리순", "is_me": True}]
+    assert summary["participants"] == [{"nickname": "자리순", "icon": owner.icon, "is_me": True}]
 
 
 @pytest.mark.parametrize(
