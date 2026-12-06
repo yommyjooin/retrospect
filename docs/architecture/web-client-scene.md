@@ -164,7 +164,7 @@ type Icon = {
 - 결정: 서버 저장은 "이 이름으로 걸기/시작하기"를 누를 때 닉네임과 같은 요청 `POST /me/profile {"nickname", "icon"}`으로 한다. 그 전에는 서버에 없다. 성공은 `201`(또는 같은 값으로 이미 지었으면 `200`)이고 응답 `{nickname, icon}`이 계정의 값이다.
 - 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다. 닉네임이 없는 계정의 `PUT /me/nickname`은 `409 profile_required`다. `PUT /me/nickname`은 닉네임 바꾸기 전용이다.
 - 닉네임이 있는지는 `GET /me/profile`(또는 `GET /me/nickname`)로 본다. 둘 다 `null`이면 닉네임 짓기를 연다.
-- `POST /me/profile`의 오류: `nickname_taken`은 닉네임 칸 오류(얼굴은 그대로). `icon_taken`은 그 얼굴을 다른 사람이 먼저 가져간 것이다. 후보의 다음 얼굴로 바꾸고 다시 누르게 한다(추천, 자동으로 다시 보내지 않는다. 문구는 designer·planner). `profile_exists`는 다른 기기에서 이미 지은 것이다. `GET /me/profile`로 다시 읽고 짓기를 닫는다(추천). `invalid_icon`은 웹 잘못이라 임시 저장을 지우고 후보를 다시 받는다.
+- `POST /me/profile`의 오류: `nickname_taken`은 닉네임 칸 오류(얼굴은 그대로). `icon_taken`은 그 얼굴을 다른 사람이 먼저 가져간 것이다(닉네임도 저장되지 않았다). 새 후보(받아 둔 다음 후보, 다 썼으면 다시 받음)를 보이고 사람이 한 번 더 누른다. 자동으로 다시 보내지 않는다(`requirements/person-icon-nickname.md`, 12-06 N2. 문구는 content-writer). `profile_exists`는 다른 기기에서 이미 지은 것이다. `GET /me/profile`로 다시 읽고 짓기를 닫는다(추천). `invalid_icon`은 웹 잘못이라 임시 저장을 지우고 후보를 다시 받는다.
 - 결정(대표 12-05, D-7, 12-06 맞춤): 기기에 임시 저장한다. 닉네임 짓기에서 보인 **서버 후보 하나**를 쓰던 글과 같은 저장 어댑터(`platform.storage`)에 `iconDraft` 키로 둔다. 값은 3-1 `Icon` 객체다(웹이 만든 값이 아니다).
   1. 화면을 떠났다 돌아오거나 로그인 중 새로고침해도 같은 얼굴을 보인다(후보를 다시 받아도 임시 저장한 얼굴을 먼저 보인다).
   2. "다른 얼굴"을 누르면 그 후보로 덮어쓴다.
