@@ -52,7 +52,7 @@ web/src/
 
 ## 4. 테스트
 
-- 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 걸기 → 공개일에 열기.
+- 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 남기기 → 공개일에 열기.
 - 인수 테스트는 `web/tests/acceptance/`, test-designer가 계약과 화면 명세로 먼저 쓴다(`docs/engineering/testing.md`).
 - 원칙 검사(48px·13px·대비·본문 누출·JS에 토큰 없음)는 `docs/architecture/web-client-rules.md` 1절.
 
@@ -73,6 +73,6 @@ web/src/
 - 데모 경로: `src/routes/demo/*`(#87, 부품 데모, `tests/acceptance/ui/sheet.e2e.ts`가 쓴다)와 `src/routes/dev/*`(#88, 장면 데모, `web-client-scene.md` 4-6)는 화면 없이 띄우는 e2e용 페이지다. 같은 플래그 `VITE_DEMO_ROUTES=1`로 빌드·개발할 때만 열린다. 빌드에는 셸 환경 변수로만 준다(`scripts/finalize-headers.mjs`가 셸 값으로 출력 폴더를 고른다). `npm run dev`는 `.env.development`에서 켠다(개발 서버 전용, `vite build`는 이 파일을 읽지 않는다). 운영 빌드(`npm run build`, 플래그 없음)에서는 두 `+layout.ts`가 404를 내고, 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 플래그 없는 `build/`의 JS에 두 데모의 글·표식이 없음을 본다. 데모 빌드는 `build-demo/`에 나와 운영 배포 폴더 `build/`에 섞이지 않는다.
 - CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 여덟 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `privacy`, `principles`)이 대상인지 본 뒤 돈다(`profile`·`profile-keep`은 #118). `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
-- 화면 흐름(#89, #118): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·걸기·쓰던 글), `features/auth`(로그인 상태·로그인 시트). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)".
+- 화면 흐름(#89, #118): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·남기기(코드 `hang.ts`)·쓰던 글), `features/auth`(로그인 상태·로그인 시트). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)".
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
 - 버전은 `package.json`에 정확한 값으로 고정한다(`.npmrc` `save-exact`). `openapi-typescript` 7.13.0은 peer로 TypeScript 5를 적지만 `overrides`로 TypeScript 6을 쓴다. 이유: SvelteKit 3는 TypeScript 6 이상, `svelte-check`·`typescript-eslint`는 6.0까지다.
