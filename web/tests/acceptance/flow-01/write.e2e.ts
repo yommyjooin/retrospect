@@ -37,7 +37,7 @@ test.describe('question sheet', () => {
 			'true'
 		);
 		await expect(sheet.getByRole('tab', { name: '함께한 사람', exact: true })).toBeVisible();
-		await expect(sheet.getByText('하나만 걸어도 괜찮아요.')).toBeVisible();
+		await expect(sheet.getByText('하나만 남겨도 괜찮아요.')).toBeVisible();
 	});
 
 	test('question_rows_follow_position_order_and_offer_write', async ({ page }) => {
@@ -90,7 +90,7 @@ test.describe('paper writer', () => {
 		await page.goto(YARD_PATH);
 		await openWriter(page);
 		await hangButton(page).click();
-		await expect(statusWith(page, '한 줄만 적어도 걸 수 있어요')).toBeVisible();
+		await expect(statusWith(page, '한 줄만 적어도 남길 수 있어요')).toBeVisible();
 		await expect(phoneLogin(page)).toHaveCount(0);
 		await expect(paper(page)).toBeVisible();
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
