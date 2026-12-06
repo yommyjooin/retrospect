@@ -101,6 +101,8 @@ class GuardedApi(WebApi):
             h["X-Client"] = x_client
         if headers:
             h.update(headers)
+        if secret is not None:
+            h[SECRET_HEADER] = secret  # 클라이언트 기본 헤더를 덮는다(바이트는 그대로 보낸다)
         kwargs: dict[str, Any] = {"headers": h}
         if content is not None:
             kwargs["content"] = content
@@ -110,11 +112,8 @@ class GuardedApi(WebApi):
         self.client.cookies.clear()
         try:
             req = self.client.build_request(method, path, **kwargs)
-            if secret is None:
-                if SECRET_HEADER in req.headers:
-                    del req.headers[SECRET_HEADER]
-            else:
-                req.headers[SECRET_HEADER] = secret
+            if secret is None and SECRET_HEADER in req.headers:
+                del req.headers[SECRET_HEADER]
             return self._keep(self.client.send(req))
         finally:
             self.client.cookies.clear()
