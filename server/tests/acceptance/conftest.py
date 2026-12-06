@@ -13,6 +13,7 @@ from __future__ import annotations
 import os
 from collections.abc import AsyncIterator, Iterator
 from contextlib import ExitStack
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -34,6 +35,12 @@ from tests.acceptance.support import (
     truncate_public_tables,
 )
 from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
+from tests.acceptance.support_client_reports import (
+    CONNECTION_IP,
+    ReportsApp,
+    ReportsFactory,
+    SwitchClock,
+)
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
@@ -457,3 +464,57 @@ def logs_app_factory(
             return WebApi(client, c, s)
 
         yield make_app
+
+
+# ---------------------------------------------- 클라이언트 보고 (#80, contracts/client-reports.md)
+
+REPORTS_T0 = datetime(2031, 3, 14, 1, 0, 10, tzinfo=UTC)
+
+
+@pytest.fixture
+def reports_factory(monkeypatch: pytest.MonkeyPatch) -> Iterator[ReportsFactory]:
+    """`WEB_ORIGINS`, `ORIGIN_SECRET`을 정하고 `create_app(clock=...)`을 띄운다(lifespan 포함).
+
+    DB를 쓰지 않는 엔드포인트라 DB 픽스처에 기대지 않는다. `unready=True`면 `DATABASE_URL`을
+    지운 채 띄운다(= 준비 안 됨). 테스트 클라이언트의 연결 주소는 `CONNECTION_IP`다.
+    기본 시계는 `SwitchClock(REPORTS_T0)`(앱마다 새것).
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as outer:
+
+        def make_app(
+            *,
+            origins: str | None = ORIGIN,
+            origin_secret: str | None = None,
+            app_clock: SwitchClock | None = None,
+            unready: bool = False,
+            raise_server_exceptions: bool = True,
+        ) -> ReportsApp:
+            for name, value in (("WEB_ORIGINS", origins), ("ORIGIN_SECRET", origin_secret)):
+                if value is None:
+                    monkeypatch.delenv(name, raising=False)
+                else:
+                    monkeypatch.setenv(name, value)
+            if unready:
+                monkeypatch.delenv("DATABASE_URL", raising=False)
+            c = app_clock if app_clock is not None else SwitchClock(REPORTS_T0)
+            app = create_auth_app(clock=c)
+            stack = ExitStack()
+            outer.callback(stack.close)
+            client = stack.enter_context(
+                TestClient(
+                    app,
+                    raise_server_exceptions=raise_server_exceptions,
+                    client=(CONNECTION_IP, 50000),
+                )
+            )
+            return ReportsApp(app, client, c, stack)
+
+        yield make_app
+
+
+@pytest.fixture
+def reports(reports_factory: ReportsFactory) -> ReportsApp:
+    """`WEB_ORIGINS=ORIGIN`, `ORIGIN_SECRET` 없음, `create_app(clock=SwitchClock(REPORTS_T0))`."""
+    return reports_factory()
