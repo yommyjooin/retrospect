@@ -452,7 +452,8 @@ def test_cookie_session_works_for_seasons_nickname_and_answers(web: WebApi) -> N
 
 
 def test_a_cookie_session_reads_and_changes_its_own_nickname(web: WebApi) -> None:
-    p = web.web_login()
+    # 준비 단계: 바꾸기(PUT)는 처음 짓기(POST /me/profile) 뒤에만 된다(#76 2a).
+    p = web.web_login(nickname="처음이름")
     put = web.send("PUT", "/me/nickname", cookie=p.token, json={"nickname": "지니"})
     assert put.status_code == 200, put.text
     got = web.send("GET", "/me/nickname", cookie=p.token)
