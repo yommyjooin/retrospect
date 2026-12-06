@@ -3,7 +3,17 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { bakeScene } from './bake';
 import { sceneCanvasGrid } from './draw/index';
-import { cssX, cssY, sceneGeom, sceneHitBoxes, waitingSeatCell, WAITING_SEATS } from './layout/index';
+import {
+	cssX,
+	cssY,
+	frontCount,
+	pickPersonAt,
+	sceneGeom,
+	sceneHitBoxes,
+	SEAT_COUNT,
+	waitingSeatCell,
+	waitingSeatCenterX
+} from './layout/index';
 import { twinkleBeat } from './motion/index';
 import { TREE_COLORS } from './palette';
 import { mix } from './sprites/grid';
@@ -13,7 +23,7 @@ import type { CssBox, SceneInput, ScreenSize } from './types';
 const ten: SceneInput = {
 	colorTheme: 'night',
 	phase: 'before_reveal',
-	people: WAITING_SEATS.map((_, seat) => ({ seat, isMe: seat === 2, state: 'waiting' as const }))
+	people: Array.from({ length: SEAT_COUNT }, (_, seat) => ({ seat, isMe: seat === 2, state: 'waiting' as const }))
 };
 
 describe('트리 칸의 색', () => {
@@ -113,6 +123,8 @@ describe('사람 자리', () => {
 describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () => {
 	const EPS = 1e-6;
 	const SIZES: ScreenSize[] = [
+		{ width: 240, height: 600, dpr: 2 },
+		{ width: 264, height: 640, dpr: 3 },
 		{ width: 320, height: 568, dpr: 2 },
 		{ width: 360, height: 740, dpr: 2.625 },
 		{ width: 390, height: 800, dpr: 3 },
@@ -120,10 +132,10 @@ describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () =>
 		{ width: 430, height: 932, dpr: 3 }
 	];
 	const seatOf = (b: CssBox) => Number(b.id.slice('seat:'.length));
-	const front = (seat: number) => WAITING_SEATS[seat]?.[1] === 83;
-	/** 문서 예외: 폭 384px 미만에서 앞줄 이웃끼리만 (384 − W) / 7 px 겹칠 수 있다 */
+	const front = (seat: number, width: number) => seat < frontCount(width);
+	/** 문서 예외: 폭 288px 미만에서 앞줄 이웃끼리만 (288 − W) / 5 px 겹칠 수 있다. 288px 이상은 0 */
 	const allowed = (a: number, b: number, width: number) =>
-		front(a) && front(b) && Math.abs(a - b) === 1 ? Math.max(0, (384 - width) / 7) : 0;
+		front(a, width) && front(b, width) && Math.abs(a - b) === 1 ? Math.max(0, (288 - width) / 5) : 0;
 
 	function check(seats: number[], s: ScreenSize) {
 		const g = sceneGeom(s);
@@ -135,11 +147,12 @@ describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () =>
 			expect(b.height, `${b.id} 높이`).toBeGreaterThanOrEqual(48);
 			expect(b.left).toBeGreaterThanOrEqual(-EPS);
 			expect(b.left + b.width).toBeLessThanOrEqual(g.width + EPS);
-			// 그린 그림의 가운데가 자기 버튼 안(가장자리에서 12px 이상)이다
+			// 그린 그림의 가운데가 자기 버튼 안이다. 288px 이상은 가장자리에서 12px 이상 안쪽
 			const [x, y] = waitingSeatCell(seatOf(b), g) ?? [0, 0];
 			const fx = cssX(g, x + 3.5);
-			expect(fx - b.left, `${b.id} 그림 가운데`).toBeGreaterThanOrEqual(12);
-			expect(b.left + b.width - fx, `${b.id} 그림 가운데`).toBeGreaterThanOrEqual(12);
+			const inset = s.width >= 288 ? 12 : 1;
+			expect(fx - b.left, `${b.id} 그림 가운데`).toBeGreaterThanOrEqual(inset);
+			expect(b.left + b.width - fx, `${b.id} 그림 가운데`).toBeGreaterThanOrEqual(inset);
 			const fy = cssY(g, y + 5.5);
 			expect(fy).toBeGreaterThan(b.top);
 			expect(fy).toBeLessThan(b.top + b.height);
@@ -163,62 +176,85 @@ describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () =>
 		(_id, s) => {
 			for (let mask = 1; mask < 1 << 10; mask++) {
 				check(
-					WAITING_SEATS.map((_, i) => i).filter((i) => mask & (1 << i)),
+					Array.from({ length: SEAT_COUNT }, (_, i) => i).filter((i) => mask & (1 << i)),
 					s
 				);
 			}
 		}
 	);
 
-	// 문서 4-3 표: 버튼 가운데가 그린 그림 가운데에서 벗어나는 최대 거리(px)
+	/**
+	 * 버튼 가운데가 그림 가운데에서 벗어나는 최대 거리(px), 줄마다.
+	 * raw = 반올림 전 그림 가운데(명세 proto-yard.md "좁은 화면 자리 배치" 4의 값), drawn = 그린(칸으로 반올림한) 그림 가운데.
+	 */
 	const driftOf = (s: ScreenSize) => {
 		const g = sceneGeom(s);
-		let max = 0;
+		const out = { rawFront: 0, rawBack: 0, drawn: 0 };
 		for (const b of sceneHitBoxes(ten, g).filter((x) => x.id.startsWith('seat:'))) {
-			const [x] = waitingSeatCell(seatOf(b), g) ?? [0, 0];
-			max = Math.max(max, Math.abs(cssX(g, x + 3.5) - (b.left + b.width / 2)));
+			const seat = seatOf(b);
+			const bc = b.left + b.width / 2;
+			const raw = Math.abs(cssX(g, waitingSeatCenterX(seat, g) ?? NaN) - bc);
+			const [x] = waitingSeatCell(seat, g) ?? [NaN];
+			out.drawn = Math.max(out.drawn, Math.abs(cssX(g, x + 3.5) - bc));
+			if (front(seat, s.width)) out.rawFront = Math.max(out.rawFront, raw);
+			else out.rawBack = Math.max(out.rawBack, raw);
 		}
-		return max;
+		return out;
 	};
 
+	// 문서 4-3 표 (raw 앞줄, raw 뒷줄, 그린 그림)
 	it.each([
-		[{ width: 320, height: 568, dpr: 2 }, 6.0],
-		[{ width: 360, height: 740, dpr: 2.625 }, 0.2],
-		[{ width: 375, height: 812, dpr: 3 }, 6.0],
-		[{ width: 390, height: 800, dpr: 3 }, 3.0],
-		[{ width: 390, height: 844, dpr: 3 }, 3.0],
-		[{ width: 430, height: 932, dpr: 3 }, 2.2]
-	] as const)('button_center_stays_near_the_drawn_figure_on_%j_up_to_%s_px', (s, max) => {
-		expect(driftOf(s)).toBeLessThanOrEqual(max + 0.05);
-	});
+		[{ width: 320, height: 568, dpr: 2 }, 0, 0, 2.0],
+		[{ width: 360, height: 740, dpr: 2.625 }, 0.92, 0.92, 2.67],
+		[{ width: 375, height: 812, dpr: 3 }, 0, 0, 3.0],
+		[{ width: 390, height: 800, dpr: 3 }, 1.2, 0, 3.0],
+		[{ width: 390, height: 844, dpr: 3 }, 1.2, 0, 3.0],
+		[{ width: 430, height: 932, dpr: 3 }, 0, 0, 2.2],
+		[{ width: 384, height: 668, dpr: 2.625 }, 4.65, 0, 6.48],
+		[{ width: 291, height: 560, dpr: 1 }, 0, 5.7, 5.0]
+	] as const)(
+		'button_center_stays_near_the_figure_on_%j_front_%s_back_%s_drawn_%s_px',
+		(s, rawFront, rawBack, drawn) => {
+			const d = driftOf(s);
+			expect(d.rawFront).toBeLessThanOrEqual(rawFront + 0.05);
+			expect(d.rawBack).toBeLessThanOrEqual(rawBack + 0.05);
+			expect(d.drawn).toBeLessThanOrEqual(drawn + 0.05);
+		}
+	);
 
-	it('property_button_center_is_at_most_8px_from_the_drawn_figure_on_any_phone', () => {
+	it('property_button_center_drift_stays_within_the_spec_on_any_phone_288_to_480', () => {
 		fc.assert(
 			fc.property(
 				fc.record({
-					width: fc.integer({ min: 320, max: 480 }),
+					width: fc.integer({ min: 288, max: 480 }),
 					height: fc.integer({ min: 560, max: 1000 }),
-					dpr: fc.constantFrom(1, 2, 2.625, 3)
+					dpr: fc.constantFrom(1, 1.5, 2, 2.625, 3, 3.5)
 				}),
 				(s) => {
-					// 폭 320–480 전체 최대 7.62px(374×668 dpr 2.625, 문서 4-3)
-					expect(driftOf(s)).toBeLessThanOrEqual(8);
+					// 명세 최대: 앞줄 4.65px(384×668 dpr 2.625), 뒷줄 5.70px(291×560 dpr 1). 그린 그림은 반 칸 더(최대 7.34px)
+					const d = driftOf(s);
+					expect(d.rawFront).toBeLessThanOrEqual(4.65 + 0.05);
+					expect(d.rawBack).toBeLessThanOrEqual(5.7 + 0.05);
+					expect(d.drawn).toBeLessThanOrEqual(Math.max(d.rawFront, d.rawBack) + sceneGeom(s).cell / 2 + 1e-9);
 				}
 			),
 			{ numRuns: 300 }
 		);
 	});
 
-	it('screens_384px_or_wider_have_no_overlap_at_all', () => {
-		expect(allowed(3, 4, 384)).toBe(0);
+	it('screens_288px_or_wider_have_no_overlap_at_all', () => {
+		expect(allowed(3, 4, 288)).toBe(0);
+		expect(allowed(3, 4, 287)).toBeCloseTo(0.2, 9);
 		for (const s of [
+			{ width: 288, height: 640, dpr: 2 },
+			{ width: 336, height: 700, dpr: 3 },
 			{ width: 390, height: 800, dpr: 3 },
 			{ width: 390, height: 844, dpr: 2 },
 			{ width: 384, height: 700, dpr: 1 }
 		]) {
 			const g = sceneGeom(s);
 			const fronts = sceneHitBoxes(ten, g)
-				.filter((b) => b.id.startsWith('seat:') && front(seatOf(b)))
+				.filter((b) => b.id.startsWith('seat:') && front(seatOf(b), s.width))
 				.sort((a, b) => a.left - b.left);
 			for (let i = 1; i < fronts.length; i++) {
 				const prev = fronts[i - 1] as CssBox;
@@ -232,7 +268,7 @@ describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () =>
 			fc.property(
 				fc.subarray([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], { minLength: 1 }),
 				fc.record({
-					width: fc.integer({ min: 320, max: 480 }),
+					width: fc.integer({ min: 240, max: 480 }),
 					height: fc.integer({ min: 560, max: 1000 }),
 					dpr: fc.constantFrom(1, 2, 2.625, 3)
 				}),
@@ -240,6 +276,49 @@ describe('사람 버튼끼리 겹치지 않음 (web-client-scene.md 4-4)', () =>
 			),
 			{ numRuns: 300 }
 		);
+	});
+});
+
+describe('겹친 곳 누르기: 가장 가까운 버튼 가운데 (proto-yard.md "좁은 화면 자리 배치" 6)', () => {
+	const box = (id: string, left: number): CssBox => ({ id, label: id, left, top: 100, width: 48, height: 60 });
+
+	it('picks_the_nearer_center_on_both_sides_of_the_band_whatever_the_list_order', () => {
+		// 두 버튼이 40–48px에서 겹친다. 가운데 24·64, 띠 가운데 44
+		const a = box('seat:0', 0);
+		const b = box('seat:1', 40);
+		for (const list of [
+			[a, b],
+			[b, a]
+		]) {
+			expect(pickPersonAt(list, 41, 130)?.id).toBe('seat:0');
+			expect(pickPersonAt(list, 47, 130)?.id).toBe('seat:1');
+		}
+	});
+
+	it('only_buttons_under_the_point_count_and_the_tree_is_ignored', () => {
+		const a = box('seat:0', 0);
+		const far = box('seat:5', 200);
+		const tree: CssBox = { id: 'tree', label: 't', left: 0, top: 0, width: 300, height: 400 };
+		// 버튼 a의 끝(왼쪽 위 모서리)도 a다. 더 가까운 가운데가 있어도 그 버튼이 점 밖이면 고르지 않는다
+		expect(pickPersonAt([tree, far, a], 1, 101)?.id).toBe('seat:0');
+		expect(pickPersonAt([tree, far, a], 100, 130)).toBeNull();
+	});
+
+	it('on_240px_every_point_of_every_front_band_goes_to_the_nearer_center', () => {
+		const g = sceneGeom({ width: 240, height: 600, dpr: 2 });
+		const boxes = sceneHitBoxes(ten, g);
+		const seat = (n: number) => boxes.find((b) => b.id === `seat:${n}`) as CssBox;
+		for (let j = 0; j < 5; j++) {
+			const l = seat(j);
+			const r = seat(j + 1);
+			const y = l.top + l.height / 2;
+			const mid = (l.left + l.width / 2 + r.left + r.width / 2) / 2;
+			expect(r.left).toBeLessThan(l.left + l.width);
+			for (let x = r.left + 0.1; x < l.left + l.width; x += 0.5) {
+				if (Math.abs(x - mid) < 1e-6) continue;
+				expect(pickPersonAt(boxes, x, y)?.id, `x ${x}`).toBe(x < mid ? l.id : r.id);
+			}
+		}
 	});
 });
 

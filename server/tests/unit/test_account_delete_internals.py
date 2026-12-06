@@ -14,8 +14,6 @@ import pytest
 from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.account_delete import sms_text
-from app.api.common import lock_account
 from app.config import Settings
 from app.db.models import (
     OTP_PURPOSE_ACCOUNT_DELETE,
@@ -26,9 +24,12 @@ from app.db.models import (
     Season,
     User,
 )
+from app.features.accounts import service as account_delete
+from app.features.accounts.api import _sms_text as sms_text
+from app.features.answers import service as answering
+from app.features.auth import service as auth_service
+from app.features.auth.service import lock_account
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
-from app.services import account_delete, answering
-from app.services import auth as auth_service
 from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
@@ -59,7 +60,7 @@ def test_newest_first_breaks_ties_by_id_string() -> None:
         account_delete.SeasonItem(c, "c", T0 + timedelta(seconds=1)),
         account_delete.SeasonItem(a, "a", T0),
     ]
-    assert [s.title for s in account_delete.newest_first(items)] == ["c", "a", "b"]
+    assert [s.title for s in account_delete._newest_first(items)] == ["c", "a", "b"]
 
 
 # ---------------------------------------------------------------- 인증번호 목적

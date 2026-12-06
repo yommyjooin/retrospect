@@ -1,6 +1,6 @@
 # 프론트 규칙: 구조, API 연결, 화면
 
-> 독자: 에이전트(frontend-dev, designer, qa-reviewer, PM). 상태: 확정 (2026-11-19, ADR 0008). 2026-12-05 #89 반영(첫 화면 흐름, 모의 API 상태, 요청 결과 `send`). 2026-12-05 #35 반영(대표 D-4: 장면 엔진·플랫폼 어댑터 폴더, 48px·13px. 대표 D-1: 웹 세션은 API 쿠키. 설계는 `docs/architecture/web-client.md`). `web/`에 코드가 생기기 전에 정한 규칙이다. 첫 구현에서 맞지 않는 점이 나오면 이 문서를 먼저 고친다.
+> 독자: 에이전트(frontend-dev, designer, qa-reviewer, PM). 상태: 확정 (2026-11-19, ADR 0008). 2026-12-06 #118 반영(처음 짓기 `POST /me/profile`, 모의 API 상태). 2026-12-05 #89 반영(첫 화면 흐름, 모의 API 상태, 요청 결과 `send`). 2026-12-05 #35 반영(대표 D-4: 장면 엔진·플랫폼 어댑터 폴더, 48px·13px. 대표 D-1: 웹 세션은 API 쿠키. 설계는 `docs/architecture/web-client.md`). `web/`에 코드가 생기기 전에 정한 규칙이다. 첫 구현에서 맞지 않는 점이 나오면 이 문서를 먼저 고친다.
 
 ## 1. 구조
 
@@ -34,7 +34,7 @@ web/src/
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
 - 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
-- 모의 API 상태(#89, 흐름 01을 손으로 돌기): 초대 코드 `7K3M-Q9TD`(공개 전 시즌), `0FF1-1NE0`(연결 끊김), `S10W-S10W`(2.5초 늦게), 그 밖은 404. 인증번호 `123456`이 맞고 `999999`는 확인 429(잠금). 번호 끝자리 `0000` 쓰던 번호(닉네임 "털실"), `1111` 쓰던 번호(닉네임 전), `4201`·`4202`·`4203` 받기 429(42·1800·86400초). 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음, 운영자는 막힘. 답 본문에 "실패"가 있으면 한 번 503. 응답 모양은 #76 계약을 따른다: 시즌에 `owner_nickname`(모의 주인 솔방울, #99)과 `people_count`(답 개수 없음), 공개 전이라 답 목록은 내 답만(남의 답 행 없음). 세션은 메모리 값이라 새로고침하면 로그인 전이다. 목록은 `handlers.ts` 머리에도 있다.
+- 모의 API 상태(#89, 흐름 01을 손으로 돌기): 초대 코드 `7K3M-Q9TD`(공개 전 시즌), `0FF1-1NE0`(연결 끊김), `S10W-S10W`(2.5초 늦게), 그 밖은 404. 인증번호 `123456`이 맞고 `999999`는 확인 429(잠금). 번호 끝자리 `0000` 쓰던 번호(닉네임 "털실"), `1111` 쓰던 번호(닉네임 전), `4201`·`4202`·`4203` 받기 429(42·1800·86400초), `4204` 아이콘 후보 요청이 늘 429(37초, 닉네임 짓기의 "다시 시도하기"·"다른 얼굴" 꺼짐을 볼 때). 처음 짓기(#118)는 `POST /me/profile`(닉네임 + 아이콘), 후보는 `POST /me/icon-candidates`(8개씩, 고정 목록을 돌림), `GET /me/profile`. 닉네임 없는 계정의 `PUT /me/nickname`은 409 `profile_required`. 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(`nickname_taken`), 운영자는 막힘, "얼굴겹침"은 한 번 `icon_taken`. 답 본문에 "실패"가 있으면 한 번 503. 응답 모양은 #76 계약을 따른다: 시즌에 `owner_nickname`(모의 주인 솔방울, #99)과 `people_count`(답 개수 없음), 공개 전이라 답 목록은 내 답만(남의 답 행 없음). 세션은 메모리 값이라 새로고침하면 로그인 전이다. 목록은 `handlers.ts` 머리에도 있다.
 - 모의 API 콘솔(#89 QA): `hooks.client.ts`는 `src/mocks/network.ts`의 `mockNetworkOptions(handlers)`로 켠다. MSW 3의 `context: { quiet: true }`(MSW 2의 `quiet: true`)라 가로챈 요청·응답 본문을 콘솔에 찍지 않는다(번호·인증번호·답 본문, `web-client-auth.md` 2-6 1). `src/mocks/network.test.ts`가 같은 설정으로 흐름 요청을 보내 콘솔에 값이 없음을 본다(이를 위해 `@mswjs/interceptors`를 devDependency로 고정했다).
 - 요청 결과(#89): 기능 폴더는 `lib/api`의 `send(client, method, path, options)`로 부른다. 던지지 않고 `{ ok: true, data }` 또는 `{ ok: false, status, error, retryAfter }`(끊김은 `status: 0`)를 돌려준다. 응답 모양은 `lib/api/wire.ts`의 별칭(`InviteResultWire` 등, 생성 타입에서 가져옴)으로 정한다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
@@ -52,7 +52,7 @@ web/src/
 
 ## 4. 테스트
 
-- 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 걸기 → 공개일에 열기.
+- 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 남기기 → 공개일에 열기.
 - 인수 테스트는 `web/tests/acceptance/`, test-designer가 계약과 화면 명세로 먼저 쓴다(`docs/engineering/testing.md`).
 - 원칙 검사(48px·13px·대비·본문 누출·JS에 토큰 없음)는 `docs/architecture/web-client-rules.md` 1절.
 
@@ -71,8 +71,8 @@ web/src/
 | `npm run api:types` | 서버 OpenAPI → `src/lib/api/openapi.json`, `schema.d.ts`(2절) |
 
 - 데모 경로: `src/routes/demo/*`(#87, 부품 데모, `tests/acceptance/ui/sheet.e2e.ts`가 쓴다)와 `src/routes/dev/*`(#88, 장면 데모, `web-client-scene.md` 4-6)는 화면 없이 띄우는 e2e용 페이지다. 같은 플래그 `VITE_DEMO_ROUTES=1`로 빌드·개발할 때만 열린다. 빌드에는 셸 환경 변수로만 준다(`scripts/finalize-headers.mjs`가 셸 값으로 출력 폴더를 고른다). `npm run dev`는 `.env.development`에서 켠다(개발 서버 전용, `vite build`는 이 파일을 읽지 않는다). 운영 빌드(`npm run build`, 플래그 없음)에서는 두 `+layout.ts`가 404를 내고, 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 플래그 없는 `build/`의 JS에 두 데모의 글·표식이 없음을 본다. 데모 빌드는 `build-demo/`에 나와 운영 배포 폴더 `build/`에 섞이지 않는다.
-- CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 여섯 파일(`entry`, `write`, `login-hang`, `login-errors`, `privacy`, `principles`)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
+- CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 여덟 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `privacy`, `principles`)이 대상인지 본 뒤 돈다(`profile`·`profile-keep`은 #118). `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
-- 화면 흐름(#89): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 걸 때 로그인 시트), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·걸기·쓰던 글), `features/auth`(로그인 상태·로그인 시트). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)".
+- 화면 흐름(#89, #118): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·남기기(코드 `hang.ts`)·쓰던 글), `features/auth`(로그인 상태·로그인 시트). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)".
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
 - 버전은 `package.json`에 정확한 값으로 고정한다(`.npmrc` `save-exact`). `openapi-typescript` 7.13.0은 peer로 TypeScript 5를 적지만 `overrides`로 TypeScript 6을 쓴다. 이유: SvelteKit 3는 TypeScript 6 이상, `svelte-check`·`typescript-eslint`는 6.0까지다.

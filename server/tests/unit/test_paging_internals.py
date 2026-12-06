@@ -19,12 +19,12 @@ from sqlalchemy import event, insert, select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.datastructures import QueryParams
 
-from app.api import common
+from app.core import http as common
 from app.db.models import Answer, Question, Season, User
-from app.services import answering, nicknames
-from app.services import seasons as seasons_service
-from app.services.answers import AnswerView
-from app.services.profiles import Icon
+from app.features.accounts import service as nicknames
+from app.features.answers import service as answering
+from app.features.answers.service import AnswerView, Icon
+from app.features.seasons import service as seasons_service
 from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
@@ -578,7 +578,7 @@ async def test_create_answer_sees_the_season_limit_and_my_earlier_answer(sm: SM)
     owner = await _user(sm, "주인")
     me = await _user(sm, "나")
     season, (q1, q2) = await _season(sm, owner, "before_reveal", "before_reveal")
-    others = [uuid.uuid4() for _ in range(answering.SEASON_ANSWER_LIMIT - 1)]
+    others = [uuid.uuid4() for _ in range(answering._SEASON_ANSWER_LIMIT - 1)]
     async with sm.begin() as s:
         await s.execute(insert(User), [{"id": u} for u in others])
         await s.execute(

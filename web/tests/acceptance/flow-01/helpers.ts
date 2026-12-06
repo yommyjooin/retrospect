@@ -1,6 +1,6 @@
 // 흐름 01 화면을 따라가는 손잡이. 셀렉터는 역할·이름·명세의 입력 속성만 쓴다(README "구현이 맞춰야 할 공개 이름").
 import { expect, type Locator, type Page } from '@playwright/test';
-import { CODE, QUESTIONS, routeKey, type FakeApi, type Question } from './fake-api';
+import { CODE, QUESTIONS, routeKey, type FakeApi, type Icon, type Question } from './fake-api';
 
 export const YARD_PATH = `/i/${CODE}`;
 export const PHONE_INPUT = '010-1234-5678';
@@ -20,7 +20,8 @@ export const myAnswerRow = (p: Page, q: Question) =>
 		exact: true
 	});
 export const paper = (p: Page) => p.locator('textarea');
-export const hangButton = (p: Page) => p.getByRole('button', { name: '걸기', exact: true });
+/** 글쓰기 머리의 "남기기"(12-06 3차 동사 "남기기", flow-01-entry.md "문구") */
+export const hangButton = (p: Page) => p.getByRole('button', { name: '남기기', exact: true });
 export const closeWriter = (p: Page) => p.getByRole('button', { name: '쓰지 않고 닫기', exact: true });
 /** 글이 있는 role=status(토스트·말풍선). 빈 알림 자리는 세지 않는다. */
 export const statusWith = (p: Page, text: string | RegExp) => p.getByRole('status').filter({ hasText: text });
@@ -41,8 +42,43 @@ export const fixNumber = (p: Page) =>
 		.getByRole('button', { name: '번호 고치기', exact: true })
 		.or(p.getByRole('link', { name: '번호 고치기', exact: true }));
 export const nicknameField = (p: Page) => p.getByLabel('닉네임', { exact: true });
-export const nicknameConfirm = (p: Page) => p.getByRole('button', { name: '이 이름으로 걸기', exact: true });
+export const nicknameConfirm = (p: Page) => p.getByRole('button', { name: '이 이름으로 남기기', exact: true });
+/** 닉네임 짓기의 "다른 얼굴"(flows 4-B, flow-01-entry.md 5-1) */
+export const otherFace = (p: Page) => p.getByRole('button', { name: '다른 얼굴', exact: true });
 export const alertWith = (p: Page) => p.getByRole('alert').filter({ hasText: /\S/ });
+
+// --- 사람 아이콘(닉네임 짓기 화면의 얼굴) ---
+// 화면 낭독 이름: flow-01-entry.md "사람 아이콘"(장면 role="img", "내 사람 아이콘: …"),
+// person-icon-parts.md 4절 lookWords("머리색 머리 모양 머리, 모자 색 모자, 장신구 색 장신구, 옷 색 옷, 목도리 색 목도리", 피부는 말하지 않음).
+// 이름 전체는 단정하지 않는다. 그 아이콘의 "머리색 머리 모양 머리"와 "옷 색 옷"이 순서대로 들어 있는지만 본다.
+export const HAIR_COLOR_WORDS = ['검은', '갈색', '밤빛', '금빛', '회색', '빨간', '파란', '분홍'] as const;
+export const HAIR_STYLE_WORDS = ['짧은', '긴', '단발', '양갈래'] as const;
+export const CLOTH_WORDS = ['빨간', '파란', '초록', '노란', '보라', '주황', '분홍', '크림색'] as const;
+export const HEADWEAR_WORDS = ['', '털모자', '귀마개', '베레모', '리본'] as const;
+
+const esc = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 이 아이콘의 낭독 이름에 들어갈 말 두 개 */
+export function faceWords(icon: Icon): { hair: string; outfit: string } {
+	return {
+		hair: `${HAIR_COLOR_WORDS[icon.hair_color] ?? '?'} ${HAIR_STYLE_WORDS[icon.hair_style] ?? '?'} 머리`,
+		outfit: `${CLOTH_WORDS[icon.outfit_color] ?? '?'} 옷`
+	};
+}
+
+/** 이 아이콘을 그린 얼굴(role="img", 이름에 그 아이콘의 머리·옷 말) */
+export function faceOf(p: Page, icon: Icon): Locator {
+	const w = faceWords(icon);
+	return p.getByRole('img', { name: new RegExp(`${esc(w.hair)}.*${esc(w.outfit)}`) });
+}
+
+/** 닉네임 짓기 화면이 받은 첫 후보 묶음의 첫 아이콘(후보 요청이 올 때까지 기다린다) */
+export async function firstCandidate(api: FakeApi): Promise<Icon> {
+	await expect.poll(() => api.servedBatches.length, 'POST /me/icon-candidates 200').toBeGreaterThan(0);
+	const icon = api.servedBatches[0]?.[0];
+	if (!icon) throw new Error('후보가 비었다');
+	return icon;
+}
 
 /** 초대 링크를 열고 마당(트리 버튼)이 보일 때까지 */
 export async function openYard(page: Page, path = YARD_PATH): Promise<void> {

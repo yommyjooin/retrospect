@@ -31,9 +31,9 @@ from sqlalchemy.engine import make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.db.models import Answer, AuthSession, Question, Season, User
+from app.features.accounts import nickname_key_of
 from app.invite_codes import format_invite_code, generate_invite_code
 from app.security.tokens import new_session_token, token_digest
-from app.services.nicknames import nickname_key_of
 
 _RUN_DIR = Path(__file__).parent / ".run"  # .gitignore 대상
 _LOCAL_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})

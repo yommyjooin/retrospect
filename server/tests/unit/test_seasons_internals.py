@@ -15,15 +15,17 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.api.auth import _BEARER as AUTH_BEARER
-from app.api.common import bearer_token
-from app.api.seasons import invite_season, season_detail
+from app.core import locks, text
+from app.core.limits import Limited
 from app.db.models import Answer, AuthSession, Season, User
+from app.features.auth.api import _TOKEN68_BEARER as AUTH_BEARER
+from app.features.auth.api import _session_token as bearer_token
+from app.features.auth.service import session_user_id
+from app.features.seasons import service
+from app.features.seasons.api import _season_detail as season_detail
+from app.features.seasons.api import invite_season
 from app.invite_codes import is_normal_form
 from app.security.tokens import token_digest
-from app.services import auth as auth_service
-from app.services import seasons as service
-from app.services.auth import Limited, session_user_id
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -76,7 +78,7 @@ def test_seasons_bearer_grammar_is_wider_than_the_auth_router_without_changing_i
     ],
 )
 def test_parse_reveal_at_reads_fraction_and_offsets(raw: str, expected: datetime) -> None:
-    parsed = service.parse_reveal_at(raw)
+    parsed = service._parse_reveal_at(raw)
     assert parsed == expected
     assert parsed is not None and parsed.utcoffset() == expected.utcoffset()
 
@@ -86,15 +88,15 @@ def test_parse_reveal_at_reads_fraction_and_offsets(raw: str, expected: datetime
     ["0000-01-01T00:00:00Z", "2031-04-01T00:00:00+24:00", "2031-04-01T00:00:60Z", None, 1],
 )
 def test_parse_reveal_at_rejects_impossible_values(raw: object) -> None:
-    assert service.parse_reveal_at(raw) is None
+    assert service._parse_reveal_at(raw) is None
 
 
 def test_parse_theme_distinguishes_missing_from_invalid() -> None:
-    assert service.parse_theme(None) == (True, None)
-    assert service.parse_theme(" \t ") == (True, None)
-    assert service.parse_theme(" 나 ") == (True, "나")
-    assert service.parse_theme(0) == (False, None)
-    assert service.parse_theme("\x00") == (False, None)
+    assert service._parse_theme(None) == (True, None)
+    assert service._parse_theme(" \t ") == (True, None)
+    assert service._parse_theme(" 나 ") == (True, "나")
+    assert service._parse_theme(0) == (False, None)
+    assert service._parse_theme("\x00") == (False, None)
 
 
 # ---------------------------------------------------------------- 생성 횟수, 정렬, 잠금 키
@@ -103,26 +105,17 @@ def test_parse_theme_distinguishes_missing_from_invalid() -> None:
 def test_creation_limit_waits_for_the_earliest_creation_in_the_window() -> None:
     now = T0 + timedelta(hours=5)
     times = [T0 + i * SEC for i in range(25)]  # 한도보다 많아도(직접 넣은 행) 가장 이른 것 기준
-    assert service.creation_limit(times, now) == Limited(19 * 3600)
-    assert service.creation_limit(times[:19], now) is None
-
-
-def test_newest_first_breaks_ties_by_id_string() -> None:
-    def view(created: datetime, sid: uuid.UUID) -> service.SeasonView:
-        return service.SeasonView(sid, "t", None, "tree", "link", T0, created, "AAAAAAAA", ())
-
-    ids = sorted((uuid.uuid4() for _ in range(5)), key=str)
-    views = [view(T0, ids[3]), view(T0 + SEC, ids[4]), view(T0, ids[0]), view(T0, ids[2])]
-    assert [v.id for v in service.newest_first(views)] == [ids[4], ids[0], ids[2], ids[3]]
+    assert service._creation_limit(times, now) == Limited(19 * 3600)
+    assert service._creation_limit(times[:19], now) is None
 
 
 def test_lock_key_is_a_stable_int4() -> None:
     uid = uuid.uuid4()
-    key = service.lock_key(uid)
-    assert key == service.lock_key(uid)
+    key = service._lock_key(uid)
+    assert key == service._lock_key(uid)
     assert -(2**31) <= key < 2**31
     # 인증의 번호 잠금과 다른 네임스페이스(둘 다 Final 상수라 값으로 비교한다)
-    assert int(service.SEASON_LOCK_NAMESPACE) != int(auth_service.ADVISORY_LOCK_NAMESPACE)
+    assert int(locks.RETS) != int(locks.RETR)
 
 
 # ---------------------------------------------------------------- 응답 모양
@@ -164,14 +157,14 @@ async def _user(sm: SM) -> uuid.UUID:
         return user.id
 
 
-def _new(**kw: Any) -> service.NewSeason:
+def _new(**kw: Any) -> service._NewSeason:
     base: dict[str, Any] = {
         "title": "t",
         "theme": None,
-        "questions": (service.NewQuestion("q1"), service.NewQuestion("q2")),
+        "questions": (service._NewQuestion("q1"), service._NewQuestion("q2")),
         "reveal_at": T0 + timedelta(days=1),
     }
-    return service.NewSeason(**{**base, **kw})
+    return service._NewSeason(**{**base, **kw})
 
 
 async def test_a_code_taken_earlier_in_the_same_transaction_is_retried(sm: SM) -> None:
@@ -198,7 +191,7 @@ async def test_exhausted_codes_insert_nothing_and_stop_after_five_calls(sm: SM) 
     async with sm.begin() as s:
         result = await service.create_season(s, owner, _new(), T0, same)
         assert isinstance(result, service.CodesExhausted)
-        assert len(calls) == service.INVITE_CODE_ATTEMPTS
+        assert len(calls) == service._INVITE_CODE_ATTEMPTS
         views, more = await service.list_seasons(s, owner, limit=50, after=None)
         assert (len(views), more) == (1, False)
 
@@ -257,7 +250,7 @@ async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> No
 
 async def test_views_keep_questions_per_season_and_empty_ones(sm: SM) -> None:
     owner = await _user(sm)
-    three = (service.NewQuestion("a"), service.NewQuestion("b"), service.NewQuestion("c"))
+    three = (service._NewQuestion("a"), service._NewQuestion("b"), service._NewQuestion("c"))
     async with sm.begin() as s:
         busy = await service.create_season(s, owner, _new(questions=three), T0, lambda: "FFFFFFFF")
         quiet = await service.create_season(s, owner, _new(), T0 + SEC, lambda: "GGGGGGGG")
@@ -377,7 +370,7 @@ async def test_questions_get_positions_in_array_order(sm: SM) -> None:
         view = await service.create_season(
             s,
             owner,
-            _new(questions=tuple(service.NewQuestion(t) for t in ("다", "가", "나"))),
+            _new(questions=tuple(service._NewQuestion(t) for t in ("다", "가", "나"))),
             T0,
             lambda: "FFFFFFFF",
         )
@@ -402,5 +395,5 @@ async def test_questions_get_positions_in_array_order(sm: SM) -> None:
     ],
 )
 def test_forbidden_chars_are_nul_and_lone_surrogates(value: str, bad: bool) -> None:
-    assert service.has_forbidden_chars(value) is bad
-    assert (service.parse_title(value) is None) is bad
+    assert text.has_forbidden_chars(value) is bad
+    assert (service._parse_title(value) is None) is bad
