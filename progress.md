@@ -23,7 +23,7 @@
   - (12-07 대표 승인, 반영 끝) 계약 "반드시 있는 것"에 `rape`/`grape`(fd6bc9b, 테스트 81b8313, 구현 3c4badc, QA 3차 통과: skip 0, 뮤턴트 D·G 잡힘). 낱자 띄어 쓰기 우회는 로드맵 14번(2e60f1a). mutmut은 주간 mutation.yml에서 nicknames 모듈.
   - 정리 작업(풀린 잡아 둔 이름·제안 기록)은 backend.md 9절에 문장만 있고 구현 전.
 - **막힌 것**: 없음. (이 세션에서 Playwright 브라우저 내려받기가 프록시로 막혀 설치된 Chromium으로 돌림. web-e2e는 돌리지 않음 → PR CI에서 확인.)
-- **다음 시작점**: PR CI 결과 확인 → 대표 리뷰·머지 → #76 다음 덩어리(제안·바꾸기 화면, `docs/design/flows.md` 4-B, `web/src/lib/api/schema.d.ts`).
+- **다음 시작점**: PR #142 CI 결과 확인 → 대표 리뷰·머지 → #76 셋째 덩어리(공개 후 쓰기·연출: 이슈 #76 본문 표 3번 = 항목 3 공개 후 걸기·고쳐 걸기, 9 나만 보기, 19 연출 본 기록·다시 보기). 근거 `docs/design/flows.md` 흐름 02·공개일 연출, `docs/design/mobile-a4.md`, 계약 `contracts/answers.md`. 2b의 제안·바꾸기 화면은 #76이 아니라 웹 이슈(#118 또는 새 이슈)에서.
 
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
