@@ -1,0 +1,62 @@
+name: PR checks
+
+# 가벼운 PR 검사. 제목 수정(edited)·라벨 변경(labeled, unlabeled)에도 다시 돈다.
+# acceptance-guard는 'acceptance-change' 라벨을 보므로 라벨 이벤트가 필요하다.
+# job 이름(name)은 브랜치 보호의 필수 검사 이름이므로 바꾸지 않는다. (ci.yml에서 옮겨 옴, #132)
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+# ci.yml(ci-…)과 그룹 이름이 달라 서로를 취소하지 않는다.
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr-title:
+    name: PR 제목 (Conventional Commits)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: amannn/action-semantic-pull-request@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          types: |
+            feat
+            fix
+            docs
+            test
+            refactor
+            perf
+            build
+            ci
+            chore
+          requireScope: false
+
+  acceptance-guard:
+    name: 인수 테스트 보호
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: acceptance 변경 시 라벨 확인
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'acceptance-change') }}
+        run: |
+          changed=$(git diff --name-only "$BASE" "$HEAD" -- server/tests/acceptance/ || true)
+          if [ -n "$changed" ] && [ "$HAS_LABEL" != "true" ]; then
+            echo "server/tests/acceptance/ 가 바뀌었습니다:"
+            echo "$changed"
+            echo "인수 테스트 변경은 대표가 'acceptance-change' 라벨을 붙여야 합니다."
+            exit 1
+          fi
+          echo "OK"
