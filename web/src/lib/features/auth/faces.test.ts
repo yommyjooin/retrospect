@@ -167,6 +167,22 @@ describe('기기 유지(대표 12-06 12차)', () => {
 		}
 	});
 
+	it('invalid_icon(replace forget): 새 후보를 받지 못해도 임시 저장이 지워져 있다', async () => {
+		const t = setup({ replies: [{ kind: 'ok', candidates: batch(0) }, { kind: 'offline' }] });
+		await t.picker.start();
+		expect(t.store.value).not.toBeNull();
+		await t.picker.replace({ forget: true });
+		expect(t.store.value).toBeNull();
+		expect(t.picker.icon).toEqual(icon(0));
+	});
+
+	it('icon_taken(replace): 새 묶음으로 덮어쓴다', async () => {
+		const t = setup();
+		await t.picker.start();
+		await t.picker.replace();
+		expect(t.store.value).toMatchObject({ index: 0, candidates: batch(1) });
+	});
+
 	it('유지를 끄면 기기에 쓰지 않는다', async () => {
 		const t = setup({ keep: false });
 		await t.picker.start();

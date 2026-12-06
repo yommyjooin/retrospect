@@ -303,9 +303,10 @@
 				ondone();
 			}
 		} else if (res.kind === 'icon_taken' || res.kind === 'invalid_icon') {
-			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(오류 글 없음, PM 12-06)
+			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(오류 글 없음, PM 12-06).
+			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지운다(web-client-scene.md 3-4)
 			nicknameError = '';
-			await faces.replace();
+			await faces.replace({ forget: res.kind === 'invalid_icon' });
 		} else if (res.kind === 'taken') {
 			nicknameError = messages.errors['POST /me/profile nickname_taken'];
 			suggestions = nicknameSuggestions(value);

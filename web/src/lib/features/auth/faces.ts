@@ -119,9 +119,13 @@ export class FacePicker {
 		await this.load();
 	}
 
-	/** 저장이 icon_taken·invalid_icon으로 거절됐다: 새 후보의 첫째를 보인다(쉬는 중이어도 요청한다) */
-	async replace(): Promise<void> {
+	/**
+	 * 저장이 icon_taken·invalid_icon으로 거절됐다: 새 후보의 첫째를 보인다(쉬는 중이어도 요청한다).
+	 * forget: 기기 임시 저장을 먼저 지운다(invalid_icon, web-client-scene.md 3-4). 새 후보를 받지 못해도 다시 쓰지 않게.
+	 */
+	async replace(options: { forget?: boolean } = {}): Promise<void> {
 		if (this.busy) return;
+		if (options.forget) await this.deps.store.remove().catch(() => undefined);
 		await this.load(true);
 	}
 
