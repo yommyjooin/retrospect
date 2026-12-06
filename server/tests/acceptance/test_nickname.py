@@ -50,6 +50,7 @@ from tests.acceptance.support_answers import (
     nickname_key_of,
     nickname_precis,
     nickname_result,
+    run_sql,
     temp_nickname,
 )
 from tests.acceptance.support_nickname import is_blocked, load_words
@@ -781,14 +782,16 @@ BASE_NICK = st.text(
 
 
 def test_a_value_with_another_accounts_key_is_409_and_any_other_key_is_saved(
-    aapi: AnswerApi,
+    aapi: AnswerApi, migrated: str
 ) -> None:
     # #76 2b: 예시마다 처음 짓기만 한 새 계정 둘을 쓴다(센 바꾸기는 30일에 한 번).
+    # 앞 예시의 계정이 남긴 이름과 잡아 둔 이름이 겹치지 않게 예시마다 계정을 모두 지운다.
     words = load_words()
 
     @given(data=st.data())
     @settings(PROPERTY_SETTINGS, max_examples=80)
     def check(data: st.DataObject) -> None:
+        run_sql(migrated, f"TRUNCATE {User.__table__.name} CASCADE")
         a = aapi.person(temp_nickname())
         b = aapi.person(temp_nickname())
         base = data.draw(BASE_NICK.filter(lambda v: not is_blocked(v, words)))
