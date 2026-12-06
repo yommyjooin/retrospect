@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — #140 흐름 01 웹을 main(#136) 위로 합치기 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(PR #140).
+
+- **한 일**: #118을 두 세션이 겹쳐 만들어 #136(main d6f535e)이 먼저 머지됨. main(#136)의 #118 구현(12-06 12차 `face-policy.ts`·`faces.ts`·`PersonIcon.svelte`, `render.ts`·`parts.ts`·`describe.ts`)을 기준으로 두고 #140의 #116(남기기, 로그인 전 뒷모습 `people_count`·`back.ts`, 모의·가짜 API #93 모양)과 #123(8·9·10차 문구 `wait.ts`·`particle.ts`·`Offline.svelte`, 꾸밈말 155개 무작위)을 얹음. 겹친 부품을 하나로: PersonIcon ← PersonPicture, faces.ts ← iconDraft.ts·LoginSheet 안 후보 넘기기, refreshProfile ← rereadProfile, 모의 API main판 + #140 후보 요청 제한. 흐름 01 인수 테스트는 test-designer가 두 쪽 검사를 모두 남겨 합침(README "합치기에서 바꾼 기대" 표 11줄).
+- **QA**: 1차 반려 — 큰 얼굴 이름 앞머리 "내 사람 아이콘: "을 테스트 helper 때문에 뺐음(명세 `flow-01-entry.md` 347행 위반). → test-designer가 `accessibleName`을 ": " 든 이름도 읽게(`aria-name.ts`, 단위 테스트 12개), frontend-dev가 앞머리 복원(39f4231). 공개 전 본문 null인 남의 행 검사 추가.
+- **남은 일**: 코드 식별자 `hang`(`hang.ts`, `hangAnswer`, `onhang`) → 남기기 이름 바꾸기(별도 이슈). 번호 받기 503 → 인증번호 화면(12-06 12차, #117). `web-client-auth.md` 측정 절 `answer_hung`(#80).
+- **다음 시작점**: #117 웹 503 처리, `web/src/lib/features/auth/LoginSheet.svelte`.
+
+---
+
 ## 2026-12-07 (1) — #143 확인 단계 503 문구, ❓Q10-11 (PM, content-writer, planner, qa-reviewer)
 
 브랜치 `docs/copy-503-q10-11`.
