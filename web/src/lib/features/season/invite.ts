@@ -1,7 +1,8 @@
 // 초대 코드로 시즌 열기(계약 seasons GET /invites/{code}, answers GET /invites/{code}/summary).
-// 화면 모델에는 개수(answer_count)를 두지 않는다(flows 2 "없는 것", 12-04 Q2-5). 남의 닉네임은 서버가 볼 수 있는 계정에만 준다.
+// 답 개수는 계약에 없다(#93). 사람 수(people_count)는 뒷모습 수로만 쓴다. 남의 닉네임은 서버가 볼 수 있는 계정에만 준다.
 import {
 	send,
+	type ApiResult,
 	type IconWire,
 	type InviteResultWire,
 	type InviteSeasonWire,
@@ -27,6 +28,11 @@ export interface InviteSeason {
 	readonly revealAt: string;
 	/** position 오름차순 */
 	readonly questions: readonly SeasonQuestion[];
+	/**
+	 * 함께한 사람 수(계약 seasons InviteSeason.people_count). 로그인 전·남기기 전 눈길 위 뒷모습 수에만 쓴다.
+	 * 화면에 숫자로 보이지 않는다(flows 2 "없는 것").
+	 */
+	readonly peopleCount: number;
 }
 
 export interface SeasonParticipant {
@@ -46,7 +52,20 @@ export interface SeasonViewer {
 	readonly answered: ReadonlySet<string>;
 }
 
-export type LoadResult<T> = { kind: 'ok'; value: T } | { kind: 'not_found' } | { kind: 'offline' };
+/**
+ * 처음 불러오기 실패의 까닭(flows 1-A 1-3, 12-06 8차 27·28·10차):
+ * - `no_response`: 응답이 없음(연결 끊김, fetch가 던짐).
+ * - `server`: 서버 오류(5xx, 그 밖의 4xx)와 시간 초과(20초).
+ */
+export type LoadFailure = 'no_response' | 'server';
+
+export type LoadResult<T> =
+	| { kind: 'ok'; value: T }
+	| { kind: 'not_found' }
+	| { kind: 'failed'; reason: LoadFailure };
+
+/** 처음 불러오기 시간 초과(12-06 10차, ❓Q1-10): 이 안에 응답이 없으면 요청을 끊고 서버 오류 줄로 */
+export const FIRST_LOAD_TIMEOUT_MS = 20_000;
 
 const CODE_CHARS = /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
 
@@ -68,22 +87,40 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 		code: w.invite_code,
 		title: w.title,
 		revealAt: w.reveal_at,
+		peopleCount: Math.max(0, Math.floor(w.people_count)),
 		questions: [...w.questions]
 			.sort((a, b) => a.position - b.position)
 			.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.answer_phase }))
 	};
 }
 
-/** GET /invites/{code}. code는 normalizeInviteCode를 거친 값 */
-export async function loadInvite(code: string): Promise<LoadResult<InviteSeason>> {
+/** GET /invites/{code}. code는 normalizeInviteCode를 거친 값. 20초 안에 응답이 없으면 끊고 `server`로 */
+export async function loadInvite(
+	code: string,
+	timeoutMs: number = FIRST_LOAD_TIMEOUT_MS
+): Promise<LoadResult<InviteSeason>> {
 	const api = await startSession();
-	const res = await send<InviteResultWire>(api, 'GET', '/invites/{code}', { params: { code } });
+	const ctrl = new AbortController();
+	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+	let res: ApiResult<InviteResultWire>;
+	try {
+		res = await send<InviteResultWire>(api, 'GET', '/invites/{code}', { params: { code }, signal: ctrl.signal });
+	} catch {
+		// 시간 초과로 끊었다(send는 취소만 던진다)
+		return { kind: 'failed', reason: 'server' };
+	} finally {
+		clearTimeout(timer);
+	}
 	if (res.ok) return { kind: 'ok', value: toSeason(res.data.season) };
 	if (res.status === 404) return { kind: 'not_found' };
-	return { kind: 'offline' };
+	return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
 }
 
-export type ViewerResult = LoadResult<SeasonViewer> | { kind: 'unauthorized' };
+export type ViewerResult =
+	| { kind: 'ok'; value: SeasonViewer }
+	| { kind: 'not_found' }
+	| { kind: 'offline' }
+	| { kind: 'unauthorized' };
 
 /** GET /invites/{code}/summary(로그인한 사람만). 질문별 개수는 화면 모델에 넣지 않는다 */
 export async function loadViewer(code: string): Promise<ViewerResult> {

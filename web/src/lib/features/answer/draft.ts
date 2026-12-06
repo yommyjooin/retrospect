@@ -1,5 +1,5 @@
 // 쓰던 글(web-client-parts.md 2절). 기기 저장은 platform.storage를 거친다(localStorage를 직접 쓰지 않는다).
-// 저장 시점: 바뀌고 0.5초 뒤, 화면이 숨을 때 바로(lifecycle.onHide), 걸기 직전 바로(flush).
+// 저장 시점: 바뀌고 0.5초 뒤, 화면이 숨을 때 바로(lifecycle.onHide), 남기기 직전 바로(flush).
 // 저장에 실패하면(저장 공간 없음) 메모리의 글로 계속한다. 화면에 알리지 않는다(2-3 추천).
 import type { Draft, DraftKey, LifecycleAdapter, StorageAdapter } from '#lib/platform/index.js';
 
@@ -16,11 +16,11 @@ export type DraftEdit = DraftAt & {
 export interface DraftStore {
 	/** 글이 바뀔 때마다 부른다. 0.5초 뒤 저장한다. */
 	edit(e: DraftEdit): void;
-	/** 기다리는 저장을 바로 한다(걸기를 눌러 로그인 시트를 열기 직전). 실패해도 던지지 않는다. */
+	/** 기다리는 저장을 바로 한다(남기기를 눌러 로그인 시트를 열기 직전). 실패해도 던지지 않는다. */
 	flush(): Promise<void>;
 	/** 메모리(저장 전 글 포함) → 기기 저장 순으로 찾는다. */
 	load(at: DraftAt): Promise<Draft | null>;
-	/** 걸기 성공(201) 뒤 그 글만 지운다. */
+	/** 남기기 성공(201) 뒤 그 글만 지운다. */
 	discard(at: DraftAt): Promise<void>;
 	/** 로그아웃·계정 삭제: draft:*와 iconDraft를 모두 지운다. seen:*는 남긴다. */
 	clearAll(): Promise<void>;

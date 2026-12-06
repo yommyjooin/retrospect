@@ -24,8 +24,21 @@ export interface Draft {
 	readonly ownerUserId: string | null;
 	readonly baseAnswerId: string | null;
 }
-/** 닉네임 짓기 중 얼굴(web-client-scene.md 3-4, D-7). 값은 3-1 문자열이다. */
-export type IconDraft = string;
+/**
+ * 닉네임 짓기에서 보인 얼굴(web-client-scene.md 3-4, D-7 12-06 맞춤). 값은 서버가 준 후보 하나, 계약 `Icon` 9개 값 그대로다.
+ * platform은 api를 import하지 않으므로 같은 키로 적는다. 개인정보가 아니다.
+ */
+export interface IconDraft {
+	readonly skin: number;
+	readonly hair_style: number;
+	readonly hair_color: number;
+	readonly headwear: number;
+	readonly headwear_color: number;
+	readonly accessory: number;
+	readonly accessory_color: number;
+	readonly outfit_color: number;
+	readonly scarf_color: number;
+}
 /** 첫 진입 안내 봄 같은 표시(web-client.md 3-5). */
 export interface SeenFlag {
 	readonly v: 1;

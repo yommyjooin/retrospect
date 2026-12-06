@@ -1,7 +1,9 @@
 <!--
   마당 공개 전(flows 2절, proto-yard.md "화면 구조", flow-01-entry.md 2-1·2-2·6-1).
   장면(트리 + 눈길 위 사람) 위에 시즌 이름, 공개일 칩, 들어올 때 말풍선 하나를 얹는다.
-  - 눈길 사람: 서버가 준 함께한 사람(시즌 요약 participants)만. 로그인 전·함께하기 전에는 서버가 주지 않으므로 그리지 않는다(❓Q0-7).
+  - 눈길 사람: 함께한 사람(시즌 요약 participants)이 있으면 그 사람들(닉네임 + 아이콘 작은 그림).
+    없으면(로그인 전·남기기 전) 시즌의 사람 수(people_count)만큼 뒷모습(얼굴·닉네임 없음, 색은 자리마다 무작위, 12-05 Q0-7 A안).
+    뒷모습을 누르면 말풍선 "답을 하나 남기면 누구인지 보여요"(12-06 6차).
   - 말풍선은 누름을 통과시킨다(pointer-events: none). 어디를 눌러도 닫히고 눌린 곳의 동작이 일어난다(proto "닫기").
   - 없는 것: 인원수, 답 개수, ← 와 아래 탭(로그인 전 ❓Q0-5).
 -->
@@ -28,15 +30,43 @@
 
 	const day = $derived(revealDay(season.revealAt));
 
-	/** 함께한 사람 → 자리 0–9. 서버 순서(가장 이른 답) 그대로, 10명이 넘으면 나를 마지막 자리에 둔다 */
+	/**
+	 * 함께한 사람 → 자리 0–9. 서버 순서 그대로, 10명이 넘으면 나를 마지막 자리에 둔다.
+	 * 함께한 사람을 받지 못한 사람(로그인 전·남기기 전)에게는 사람 수만큼 뒷모습(10자리까지).
+	 */
 	const input: SceneInput = $derived.by(() => {
+		if (participants.length === 0) {
+			const n = Math.min(SEATS, season.peopleCount);
+			return {
+				colorTheme: 'night',
+				phase: 'before_reveal',
+				people: Array.from({ length: n }, (_v, seat) => ({ seat, isMe: false, state: 'waiting' }))
+			};
+		}
 		const list = participants.slice(0, SEATS);
 		const me = participants.find((p) => p.isMe);
 		if (me && !list.includes(me)) list[SEATS - 1] = me;
 		return {
 			colorTheme: 'night',
 			phase: 'before_reveal',
-			people: list.map((p, seat) => ({ seat, nickname: p.nickname, isMe: p.isMe, state: 'waiting' }))
+			people: list.map((p, seat) => ({ seat, nickname: p.nickname, icon: p.icon, isMe: p.isMe, state: 'waiting' }))
+		};
+	});
+
+	/** 뒷모습을 눌렀다: 누구인지 묻는 말풍선(다음 누름·키에 닫힌다) */
+	let askedWho = $state(false);
+	function onPerson(seat: number) {
+		const p = input.people.find((x) => x.seat === seat);
+		if (p && p.nickname === undefined) askedWho = true;
+	}
+	$effect(() => {
+		if (!askedWho) return;
+		const close = () => (askedWho = false);
+		window.addEventListener('pointerdown', close, true);
+		window.addEventListener('keydown', close, true);
+		return () => {
+			window.removeEventListener('pointerdown', close, true);
+			window.removeEventListener('keydown', close, true);
 		};
 	});
 
@@ -67,7 +97,7 @@
 </script>
 
 <div class="yard theme-night surface-theme">
-	<Scene {input} {onTree}>
+	<Scene {input} {onTree} {onPerson}>
 		{#snippet overlay(g: SceneGeom)}
 			{#if bubble !== null}
 				<div
@@ -77,10 +107,19 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>{messages.inviteBubble(day)}</p>
+						<p>{#each messages.inviteBubble(day) as line (line)}<span class="line">{line}</span>{/each}</p>
 					{:else}
 						<p>{#each messages.entryHint as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
+				</div>
+			{:else if askedWho}
+				<div
+					class="bubble surface-paper"
+					role="status"
+					bind:clientHeight={bubbleHeight}
+					style:top="{bubbleTop(g, bubbleHeight)}px"
+				>
+					<p>{messages.waitingPersonBubble}</p>
 				</div>
 			{/if}
 		{/snippet}
