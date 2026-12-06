@@ -20,7 +20,7 @@
   - PR 올리기(`Refs #76`, `acceptance-change` 라벨). 설계 메모 `/tmp/2b-design-memo.keep.md`를 PR "설계" 칸에.
   - planner: 요구사항 `person-icon-nickname.md` F절(7일 유예·30일)을 12-06 6차로, 사칭 맞춤을 "같음/들어 있음"으로.
   - 다음 덩어리(화면): 제안·바꾸기 화면, MSW에 `/me/profile`·`/me/nickname-suggestions` 핸들러.
-  - 권고(대표 승인 사항): 맞닿은 허용 낱말 쌍이 목록에서 모두 빠지면 끝 위치 테스트가 skip됨 → 계약 "반드시 있는 것"에 쌍 하나(예 `grape`/`rape`) 넣기. 한글 낱자 띄어 쓰기(`ㅅ ㅣ발`) 우회 → 로드맵 닮은 글자 항목. mutmut은 주간 mutation.yml에서 nicknames 모듈.
+  - (12-07 대표 승인, 반영 끝) 계약 "반드시 있는 것"에 `rape`/`grape`(fd6bc9b, 테스트 81b8313, 구현 3c4badc, QA 3차 통과: skip 0, 뮤턴트 D·G 잡힘). 낱자 띄어 쓰기 우회는 로드맵 14번(2e60f1a). mutmut은 주간 mutation.yml에서 nicknames 모듈.
   - 정리 작업(풀린 잡아 둔 이름·제안 기록)은 backend.md 9절에 문장만 있고 구현 전.
 - **막힌 것**: 없음. (이 세션에서 Playwright 브라우저 내려받기가 프록시로 막혀 설치된 Chromium으로 돌림. web-e2e는 돌리지 않음 → PR CI에서 확인.)
 - **다음 시작점**: PR CI 결과 확인 → 대표 리뷰·머지 → #76 다음 덩어리(제안·바꾸기 화면, `docs/design/flows.md` 4-B, `web/src/lib/api/schema.d.ts`).
