@@ -52,7 +52,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.config import DatabaseSettings, Settings
 from app.core.http import log_failure, unavailable
 from app.db.session import create_engine, create_sessionmaker
-from app.features.accounts import AccountDeps, delete_router, nickname_router
+from app.features.accounts import AccountDeps, delete_router, nickname_router, suggestion_words
 from app.features.answers import AnswerDeps, answers_router, invite_answers_router, people_count
 from app.features.auth import AuthDeps
 from app.features.auth import router as auth_router
@@ -394,6 +394,9 @@ def create_app(
     clock: Callable[[], datetime] | None = None,
     invite_code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
+    # 막는 이름 목록(`app/nickname_words.toml`)을 지금 읽는다. 파일이 없거나 틀리면 여기서
+    # 예외로 끝나 앱이 시작하지 않는다(answers 계약 "막는 이름"). 읽은 목록은 프로세스에 한 번 둔다.
+    suggestion_words()
     now: Callable[[], datetime] = clock if clock is not None else _utc_now
     new_code: Callable[[], str] = (
         invite_code_factory if invite_code_factory is not None else generate_invite_code

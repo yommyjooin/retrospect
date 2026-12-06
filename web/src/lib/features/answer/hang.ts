@@ -1,4 +1,4 @@
-// 답 걸기와 내 답 읽기(계약 answers POST /invites/{code}/answers, PATCH /answers/{id}, GET /invites/{code}/answers).
+// 답 남기기와 내 답 읽기(계약 answers POST /invites/{code}/answers, PATCH /answers/{id}, GET /invites/{code}/answers).
 // 공개 전 남의 답은 화면 모델에 두지 않는다: 답 목록은 toAnswerViews(revealed: false)로 내 답만 남긴다(web-client.md 3-1).
 import {
 	send,
@@ -17,7 +17,7 @@ export function clampAnswer(raw: string): string {
 	return chars.length > ANSWER_MAX ? chars.slice(0, ANSWER_MAX).join('') : raw;
 }
 
-/** 빈 채로 걸기(공백만 포함)인가. 계약은 앞뒤 공백을 뺀 1자 이상이다 */
+/** 빈 채로 남기기(공백만 포함)인가. 계약은 앞뒤 공백을 뺀 1자 이상이다 */
 export function isBlankAnswer(body: string): boolean {
 	return body.trim() === '';
 }
@@ -28,7 +28,7 @@ export type HangResult =
 	| { kind: 'login' }
 	/** 닉네임을 지어야 한다(409 nickname_required) */
 	| { kind: 'nickname' }
-	/** 걸지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다 */
+	/** 남기지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다 */
 	| { kind: 'failed'; error: string };
 
 function mine(item: AnswerResultWire['answer']): MyAnswer | null {

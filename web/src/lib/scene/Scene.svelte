@@ -31,6 +31,8 @@
 	let geom = $state<SceneGeom | null>(null);
 	let reducedMotion = $state(true);
 	const started = typeof performance === 'undefined' ? 0 : performance.now();
+	/** 뒷모습 색 씨앗: 장면을 띄울 때마다 새로 뽑는다(web-client-scene.md 3-3, 보안과 상관없어 Math.random) */
+	const backSeed = Math.floor(Math.random() * 2_147_483_000) + 1;
 
 	const boxes = $derived(geom ? sceneHitBoxes(input, geom) : []);
 	const me = $derived(new Set(input.people.filter((p) => p.isMe).map((p) => `seat:${p.seat}`)));
@@ -40,7 +42,7 @@
 		if (!canvas || !ctx) return;
 		if (canvas.width !== g.pixelWidth) canvas.width = g.pixelWidth;
 		if (canvas.height !== g.pixelHeight) canvas.height = g.pixelHeight;
-		drawScene(ctx, scene, g, { reducedMotion, time: performance.now() - started });
+		drawScene(ctx, scene, g, { reducedMotion, time: performance.now() - started, backSeed });
 	}
 
 	// 크기·dpr 바뀜을 본다. 움직임 줄이기 설정도 바뀌면 따라간다.

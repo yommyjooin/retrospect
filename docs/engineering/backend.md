@@ -58,6 +58,7 @@ server/app/
 ## 3. DB 설계
 
 - 규칙은 DB 제약으로도 막는다: NOT NULL, CHECK, UNIQUE, FK. 앱 검사만 믿지 않는다.
+  - 예외(#76 2b): 시각에 따라 달라지는 유일성(지금 닉네임 키 ↔ 아직 안 풀린 잡아 둔 키)은 제약으로 둘 수 없다. 키별 advisory lock(RETN) + 한 문장 확인으로 지키고, 인수 테스트에 불변식 검사 쿼리를 둔다(계약 `answers.md` 공개 이름 절).
 - 외래 키 열에는 인덱스를 둔다. 자주 거르는 열 조합에는 복합 인덱스를 둔다(예: `ix_otps_phone_hash_id`).
 - 제약과 인덱스에는 이름을 붙인다. 마이그레이션에서 이름으로 지우고 고치기 위해서다.
 - ORM `relationship()`을 쓰지 않는다. 필요한 열을 `select()`로 직접 가져온다. 쓰게 되면 `lazy="raise"`로 둔다.
@@ -143,4 +144,5 @@ server/app/
 - Cloud SQL 로그: `log_error_verbosity=terse`, 쿼리 파라미터 기록 끄기(제약 위반 로그에 답 본문이 남지 않게).
 - 만료된 세션·인증번호 행 정리 작업.
 - 후보 요청 기록(`icon_candidate_requests`) 정리 작업. 그 계정이 다시 수락될 때만 1시간 지난 행을 지우므로, 그 뒤 요청이 없는 계정의 행(계정당 최대 100행)은 남는다.
+- 풀린 잡아 둔 이름(`nickname_holds`, `release_at <= now()`)과 닉네임 제안 요청 기록(`nickname_suggestion_requests`) 정리 작업. 정확성에는 필요 없지만(PUT이 넘겨받음) 지난 이름 키를 오래 두지 않기 위해(#76 2b). RETN은 잡지 않는다. PUT의 잡아 둔 행 문장과 교착하지 않게 1000행씩 키 순서로 잠근다: `DELETE FROM nickname_holds WHERE nickname_key IN (SELECT nickname_key FROM nickname_holds WHERE release_at <= now() ORDER BY nickname_key LIMIT 1000 FOR UPDATE SKIP LOCKED)`(db-reviewer 3c).
 - 자동 백업과 복구 연습 한 번.

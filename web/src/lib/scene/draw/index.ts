@@ -6,7 +6,7 @@ import { twinkleBeat } from '../motion/index';
 import { SKY, SKY_RAMP } from '../palette';
 import { paintForeground, paintSkyBand, type Star } from '../sprites/ground';
 import type { Grid } from '../sprites/grid';
-import { paintPlaceholderPerson } from '../sprites/placeholder-person';
+import { backColorsFor, paintWaitingPerson } from '../sprites/people';
 import { CANVAS_H, CANVAS_W, paintYard } from '../sprites/yard';
 import type { SceneGeom, SceneInput } from '../types';
 
@@ -15,6 +15,11 @@ export type DrawOptions = {
 	reducedMotion: boolean;
 	/** 장면을 띄운 뒤 지난 ms */
 	time: number;
+	/**
+	 * 뒷모습 색 씨앗(web-client-scene.md 3-3). 장면을 띄울 때 한 번 무작위로 뽑는다(Scene.svelte).
+	 * 같은 씨앗이면 같은 그림이다. 없으면 1.
+	 */
+	backSeed?: number;
 };
 
 /** 작은 캐시: 같은 입력이면 같은 격자를 다시 쓴다 */
@@ -37,19 +42,28 @@ const yardGrid = memo((key: string) => {
 const bandGrid = memo((rows: number) => paintSkyBand(rows));
 const foreGrid = memo((rows: number) => paintForeground(rows));
 
-/** 이 구도·입력의 캔버스(130×96칸) 그림. 공개 전이면 기다리는 사람을 자리에 올린다 */
-export function sceneCanvasGrid(input: SceneInput, g: SceneGeom): Grid {
+/**
+ * 이 구도·입력의 캔버스(130×96칸) 그림. 공개 전이면 기다리는 사람을 자리에 올린다.
+ * 아이콘이 있는 사람은 작은 그림, 없는 사람은 뒷모습(색은 backSeed와 자리로 정한다).
+ */
+export function sceneCanvasGrid(input: SceneInput, g: SceneGeom, backSeed = 1): Grid {
 	const open = input.phase === 'after_reveal';
 	const [mx, my] = moonCell(g);
 	const base = yardGrid(`${open ? 1 : 0}:${mx}:${my}`);
 	if (open || input.people.length === 0) return base;
 	const grid = base.clone();
-	const cells = input.people
+	const seen = new Set<number>();
+	const placed = input.people
 		.filter((p) => p.state === 'waiting')
-		.map((p) => waitingSeatCell(p.seat, g))
-		.filter((c): c is [number, number] => c !== null)
-		.sort((a, b) => a[1] - b[1] || a[0] - b[0]);
-	for (const [x, y] of cells) paintPlaceholderPerson(grid, x, y);
+		.flatMap((p) => {
+			const cell = waitingSeatCell(p.seat, g);
+			// 0–9가 아닌 자리, 같은 자리의 두 번째 사람은 그리지 않는다(4-3)
+			if (cell === null || seen.has(p.seat)) return [];
+			seen.add(p.seat);
+			return [{ p, x: cell[0], y: cell[1] }];
+		})
+		.sort((a, b) => a.y - b.y || a.x - b.x);
+	for (const { p, x, y } of placed) paintWaitingPerson(grid, x, y, p.icon, backColorsFor(backSeed, p.seat));
 	return grid;
 }
 
@@ -82,7 +96,7 @@ export function drawScene(
 	const r0 = Math.min(0, Math.floor(-Y0 / D));
 	const r1 = Math.max(CANVAS_H, Math.ceil((geom.pixelHeight - Y0) / D));
 
-	const yard = sceneCanvasGrid(input, geom);
+	const yard = sceneCanvasGrid(input, geom, opts.backSeed);
 	const bandRows = -r0;
 	const band = bandRows > 0 ? bandGrid(bandRows) : null;
 	const bandPainted =

@@ -10,7 +10,7 @@ import {
 	first,
 	firstCandidate,
 	goToOtp,
-	hangButton,
+	leaveButton,
 	nicknameConfirm,
 	nicknameField,
 	openWriter,
@@ -35,7 +35,7 @@ async function toNamingLoggedIn(page: Page, api: FakeApi): Promise<void> {
 	await page.goto(YARD_PATH);
 	await openWriter(page, first());
 	await paper(page).fill(BODY);
-	await hangButton(page).click();
+	await leaveButton(page).click();
 	await expect(nicknameField(page)).toBeVisible();
 	await firstCandidate(api);
 }
@@ -45,7 +45,7 @@ async function leaveAndComeBack(page: Page): Promise<void> {
 	await sheetClose(page).click();
 	await expect(nicknameField(page)).toHaveCount(0);
 	await expect(paper(page)).toBeVisible();
-	await hangButton(page).click();
+	await leaveButton(page).click();
 	await expect(nicknameField(page)).toBeVisible();
 }
 
@@ -84,11 +84,19 @@ test.describe('face is kept on this device', () => {
 		await expect(tree(page)).toBeVisible();
 		await openWriter(page, first());
 		await paper(page).fill(BODY);
-		await hangButton(page).click();
+		await leaveButton(page).click();
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(faceOf(page, testIcon(2))).toBeVisible();
 		await page.waitForTimeout(300);
 		expect(candidateCalls(api)).toBe(1);
+
+		await nicknameField(page).fill('지니');
+		await nicknameConfirm(page).click();
+		await expect(statusWith(page, SAVED)).toBeVisible();
+		expect(api.callsTo('POST /me/profile')[0]?.body).toMatchObject({ nickname: '지니', icon: testIcon(2) });
+		// 저장이 성공하면 기기의 얼굴 임시 저장(iconDraft)을 지운다(web-client-scene.md 3-4 3)
+		const keys = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
+		expect(keys.filter((k) => k.includes('iconDraft'))).toEqual([]);
 	});
 
 	test('kept_face_taken_by_someone_meanwhile_goes_through_icon_taken_to_a_new_candidate', async ({ page }) => {
@@ -101,7 +109,7 @@ test.describe('face is kept on this device', () => {
 		await expect(paper(page)).toBeVisible();
 		// 그사이 다른 사람이 그 얼굴을 저장했다
 		api.takenIconKeys.add(iconKey(testIcon(2)));
-		await hangButton(page).click();
+		await leaveButton(page).click();
 		await expect(faceOf(page, testIcon(2))).toBeVisible();
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
@@ -188,7 +196,7 @@ test.describe('first candidate request fails', () => {
 			await page.goto(YARD_PATH);
 			await openWriter(page, first());
 			await paper(page).fill(BODY);
-			await hangButton(page).click();
+			await leaveButton(page).click();
 			await expect(nicknameField(page)).toBeVisible();
 
 			await expect(retryFaces(page)).toBeVisible();

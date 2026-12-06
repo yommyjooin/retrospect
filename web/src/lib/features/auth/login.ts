@@ -10,6 +10,7 @@ import {
 	type SavedProfileWire,
 	type WebLoginResultWire
 } from '#lib/api/index.js';
+import { isPersonIcon } from '#lib/scene/index.js';
 import { startSession } from './session';
 import { FALLBACK_WAIT_SEC, waitKind, type WaitKind } from './wait';
 
@@ -19,6 +20,8 @@ export type RequestCodeResult =
 	| { kind: 'sent'; expiresIn: number; resendAfter: number }
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
+	/** 503 unavailable: 문자를 보내지 못했다(12-06 8차 21, 화면 흐름은 #117) */
+	| { kind: 'unavailable' }
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
@@ -67,6 +70,7 @@ export async function requestCode(phone: string): Promise<RequestCodeResult> {
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 429) return { kind: 'wait', wait: waitOf('POST /auth/otp/request', res.retryAfter) };
 	if (res.error === 'invalid_phone') return { kind: 'invalid_phone' };
+	if (res.status === 503) return { kind: 'unavailable' };
 	return { kind: 'failed' };
 }
 
@@ -90,7 +94,11 @@ export async function verifyCode(phone: string, code: string): Promise<VerifyCod
 export async function fetchIconCandidates(): Promise<IconCandidatesResult> {
 	const api = await startSession();
 	const res = await send<IconCandidatesWire>(api, 'POST', '/me/icon-candidates');
-	if (res.ok) return { kind: 'ok', candidates: res.data.candidates };
+	if (res.ok) {
+		// 계약 밖 값(9개 키·범위)은 버린다. 남는 것이 없으면 빈 목록(처음 실패와 같다)
+		const list: unknown[] = Array.isArray(res.data.candidates) ? res.data.candidates : [];
+		return { kind: 'ok', candidates: list.filter(isPersonIcon).map((c) => ({ ...c })) };
+	}
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.status === 429) return { kind: 'wait', seconds: res.retryAfter ?? FALLBACK_WAIT_SEC };

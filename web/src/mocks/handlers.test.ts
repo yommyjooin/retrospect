@@ -1,6 +1,6 @@
 // 모의 API가 api 클라이언트와 맞물린다(서버 없이 npm run dev가 쓰는 handlers).
 import { setupServer } from 'msw/node';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createApiClient } from '#lib/api/index.js';
 import { handlers } from './handlers';
 
@@ -89,6 +89,62 @@ describe('모의 API', () => {
 		const res = await api.request('POST', '/auth/otp/request', { body: { phone: '01012344201' } });
 		expect(res.status).toBe(429);
 		expect(res.headers.get('Retry-After')).toBe('42');
+	});
+
+	describe('POST /me/icon-candidates 요청 제한(계약 answers: 60초 10번, 3600초 100번)', () => {
+		// 시각만 가짜로 둔다(MSW의 타이머는 그대로). 앞선 테스트의 수락은 하루 뒤로 옮겨 창 밖으로 뺀다
+		let now = Date.now() + 86_400_000;
+		const cands = () => api.request('POST', '/me/icon-candidates');
+		const advance = (ms: number) => {
+			now += ms;
+			vi.setSystemTime(now);
+		};
+
+		beforeAll(async () => {
+			vi.useFakeTimers({ toFake: ['Date'] });
+			vi.setSystemTime(now);
+			const login = await api.request('POST', '/auth/otp/verify', { body: { phone: '01012341111', code: '123456' } });
+			expect(login.status).toBe(200);
+		});
+		afterAll(() => {
+			vi.useRealTimers();
+		});
+
+		it('60초 안 10번째는 200, 11번째는 429 + Retry-After, 거절은 세지 않는다', async () => {
+			for (let i = 1; i <= 10; i += 1) {
+				advance(1000);
+				expect((await cands()).status, `${i}번째`).toBe(200);
+			}
+			// 첫 수락이 now-9초. 창 (now-60, now]에서 풀리는 데 51초
+			const eleventh = await cands();
+			expect(eleventh.status).toBe(429);
+			expect(eleventh.data).toEqual({ error: 'too_many_requests' });
+			expect(eleventh.headers.get('Retry-After')).toBe('51');
+			advance(50_500);
+			const still = await cands();
+			expect(still.status).toBe(429);
+			expect(still.headers.get('Retry-After')).toBe('1');
+			// 첫 수락이 창을 벗어나는 순간(정확히 60초 뒤) 다시 수락된다
+			advance(500);
+			expect((await cands()).status).toBe(200);
+			expect((await cands()).status).toBe(429);
+		});
+
+		it('3600초 안 100번째는 200, 101번째는 429 + 시간 제한의 Retry-After', async () => {
+			advance(3_600_000);
+			const start = now;
+			for (let i = 1; i <= 100; i += 1) {
+				if (i > 1 && (i - 1) % 10 === 0) advance(60_000);
+				expect((await cands()).status, `${i}번째`).toBe(200);
+			}
+			// 100번째가 start+540초. 1분 제한은 풀렸지만 시간 제한이 남았다
+			advance(60_000);
+			const res = await cands();
+			expect(res.status).toBe(429);
+			expect(res.headers.get('Retry-After')).toBe(String((start + 3_600_000 - now) / 1000));
+			advance(start + 3_600_000 - now);
+			expect((await cands()).status).toBe(200);
+		});
 	});
 });
 

@@ -1,7 +1,15 @@
 // 사람 아이콘 모듈(web-client-scene.md 3-5). 픽셀은 design/current/person-icon-parts.html을 옮긴 것이다.
+// 작은 그림·얼굴은 머리 실루엣만(안경 없음), 뒷모습에 피부색 없음.
 import { describe, expect, it } from 'vitest';
+import { seeded } from '../grid';
 import {
+	CLOTH,
 	DEFAULT_ICON,
+	FIG_BACK,
+	HAIR,
+	SKIN,
+	randomBackColors,
+	renderBack,
 	ICON_COUNTS,
 	ICON_KEYS,
 	PERSON_SIZES,
@@ -172,5 +180,49 @@ describe('스크린리더 이름', () => {
 		);
 		expect(describePerson(DOC, { scarf: false })).toBe('갈색 긴 머리, 초록 베레모, 파란 옷');
 		for (let n = 0; n < 50; n++) expect(describePerson(sample(n))).not.toMatch(/피부|없음/);
+	});
+});
+
+/** 그림에 쓰인 색(테두리 전) */
+const colorsOf = (icon: PersonIcon, size: PersonSize) => {
+	const { map, colors } = personSprite(icon, size);
+	const used = new Set<string>();
+	for (const row of map) for (const ch of row) if (ch !== '.') used.add(colors[ch] ?? '?');
+	return used;
+};
+
+describe('색', () => {
+	it('모든 칸에 색이 있다', () => {
+		for (let n = 0; n < 300; n++) for (const size of SIZES) expect(colorsOf(sample(n), size).has('?')).toBe(false);
+	});
+
+	it('작은 그림·얼굴은 안경을 그리지 않고 머리는 양옆 실루엣으로만 보인다', () => {
+		const pinkGlasses = CLOTH[6]?.[0] ?? '';
+		const knit = { ...DOC, headwear: 1, headwear_color: 3, hair_color: 7, accessory: 1, accessory_color: 6 };
+		expect(colorsOf(knit, 'large').has(pinkGlasses)).toBe(true);
+		for (const size of ['small', 'face'] as const) {
+			expect(colorsOf(knit, size).has(pinkGlasses)).toBe(false);
+			// 털모자 + 짧은 머리: 머리색이 보이지 않는다. 긴 머리: 양옆 실루엣으로 보인다
+			expect(colorsOf({ ...knit, hair_style: 0 }, size).has(HAIR[7]?.[0] ?? '')).toBe(false);
+			expect(colorsOf({ ...knit, hair_style: 1 }, size).has(HAIR[7]?.[0] ?? '')).toBe(true);
+		}
+	});
+});
+
+describe('뒷모습', () => {
+	it('피부색이 없고 색은 머리·천 색 목록에서 무작위로 고른다', () => {
+		const skins = new Set(SKIN.flat());
+		const lists = new Set([...HAIR, ...CLOTH].map((c) => c[0]));
+		const rnd = seeded(7);
+		const seen = new Set<string>();
+		for (let i = 0; i < 20; i++) {
+			const art = renderBack(randomBackColors(rnd));
+			expect(art.map).toEqual(FIG_BACK);
+			const used = Object.values(art.colors);
+			expect(used.some((c) => skins.has(c))).toBe(false);
+			expect(used.some((c) => lists.has(c))).toBe(true);
+			seen.add(JSON.stringify(art.colors));
+		}
+		expect(seen.size).toBeGreaterThan(1);
 	});
 });

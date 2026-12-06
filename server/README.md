@@ -150,21 +150,33 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 ### 닉네임, 답, 트리 (계약: `docs/architecture/contracts/answers.md`)
 
-모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자를
-무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자는 받지 않는다. 계약 "닉네임 규칙").
+모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자·
+띄어쓰기를 무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자·막는 이름은 받지 않는다. 계약
+"닉네임 규칙", "막는 이름").
 처음에는 `POST /me/profile`로 닉네임과 사람 아이콘을 함께 짓고(후보는 `POST /me/icon-candidates`), `PUT /me/nickname`은
-바꾸기만 한다. 마이그레이션 `0009` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
+바꾸기만 한다(센 바꾸기는 30일에 한 번, 떠난 이름은 30일 잡아 둔다, 되돌리기는 언제든). 겹치면 화면이
+`POST /me/nickname-suggestions`로 제안을 받는다. 마이그레이션 `0010` 이상이 필요하다.
+
+막는 이름과 제안 낱말 목록은 `app/nickname_words.toml` 하나다(배열 6개: `impersonation_exact`,
+`impersonation_contains`, `profanity`, `profanity_allow`, `modifiers`, `nouns`). 바꾸기는 PR로만 한다. 앱은
+시작할 때(`create_app`) 이 파일을 읽고, 파일이 없거나 배열이 빠졌거나 문자열 배열이 아니거나 계약의 "반드시 있는
+낱말"이 빠졌으면 예외로 시작하지 않는다(오류 문구에는 배열 이름만). 이미지(`Dockerfile`)는 `app/`을 통째로
+복사하므로 따로 할 일은 없다. 목록을 바꾼 뒤에는 `uv run pytest tests/acceptance/test_nickname_blocked.py`로
+꾸밈말·명사 조합이 막히지 않는지 확인한다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
 Unicode 15.0.0)로 고정한다. venv가 다른 버전이면 `uv venv --python 3.12`로 다시 만든다.
 
 ```bash
 curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required
+  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required,
+                                                     # 30일 안 두 번째 센 바꾸기면 409 nickname_change_too_soon
 curl localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN"            # 200 {"nickname": ... | null}
 curl -X POST localhost:8080/me/icon-candidates -H "Authorization: Bearer $TOKEN"  # 200 {"candidates":[Icon x 8]}, 1분 10·1시간 100 넘으면 429
 curl -X POST localhost:8080/me/profile -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"nickname":"지니","icon":{"skin":0,"hair_style":1,"hair_color":2,"headwear":0,"headwear_color":0,"accessory":1,"accessory_color":3,"outfit_color":4,"scarf_color":5}}'
                                                      # 201 처음 짓기, 같은 것을 다시 보내면 200, 겹치면 409
-curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon"} (둘 다 null 가능)
+curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon", "nickname_changeable_at"} (null 가능)
+curl -X POST localhost:8080/me/nickname-suggestions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nickname":"지니"}'                              # 200 {"suggestions":[str x 0-3]}, 1분 10·1시간 100 넘으면 429
 curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
                                          # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}

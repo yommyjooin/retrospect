@@ -17,11 +17,12 @@ import {
 	CLOTH_WORDS,
 	HAIR_COLOR_WORDS,
 	YARD_PATH,
+	faceImg,
 	faceOf,
-	faceWords,
 	first,
 	firstCandidate,
 	goToOtp,
+	lookWordsUpToOutfit,
 	meButton,
 	nicknameConfirm,
 	nicknameField,
@@ -82,10 +83,12 @@ test.describe('face on the naming screen', () => {
 			candidateBatches: [[DOC_ICON, ...candidateBatch(1).slice(0, 7)]]
 		});
 		await toNaming(page, api);
-		// 들어오면 서버에 후보를 받는다(클라이언트는 뽑지 않는다)
-		expect(api.callsTo('POST /me/icon-candidates').length).toBeGreaterThanOrEqual(1);
+		// 들어오면 서버에 후보를 한 번 받는다(클라이언트는 뽑지 않는다)
+		expect(api.callsTo('POST /me/icon-candidates')).toHaveLength(1);
 		const face = faceOf(page, DOC_ICON);
 		await expect(face).toBeVisible();
+		// 고르는 단계는 없다: 얼굴은 하나만 보인다(여러 얼굴을 늘어놓지 않는다, 11-18)
+		await expect(faceImg(page)).toHaveCount(1);
 		// 낭독 이름: 머리·모자·옷을 말한다. 없음인 장신구(안경)와 피부는 말하지 않는다
 		await expect(face).toHaveAccessibleName(/갈색 긴 머리/);
 		await expect(face).toHaveAccessibleName(/초록 베레모/);
@@ -192,9 +195,11 @@ test.describe('saving nickname and face together', () => {
 test.describe('saving errors', () => {
 	test('icon_taken_swaps_to_a_new_candidate_face_keeps_the_name_and_a_second_press_saves', async ({ page }) => {
 		const taken = testIcon(0);
-		const api = await installApi(page, { isNewUser: true, takenIconKeys: [iconKey(taken)] });
+		const api = await installApi(page, { isNewUser: true });
 		await toNaming(page, api);
 		await expect(faceOf(page, taken)).toBeVisible();
+		// 후보를 받은 뒤 그사이 다른 계정이 그 얼굴을 저장했다(서버는 후보를 잡아 두지 않는다)
+		api.takenIconKeys.add(iconKey(taken));
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
 
@@ -205,10 +210,11 @@ test.describe('saving errors', () => {
 		await expect(faceOf(page, taken)).toHaveCount(0);
 		expect(api.nickname).toBeNull();
 		expect(api.mine).toHaveLength(0);
-		// 닉네임은 그대로, 사람이 한 번 더 누른다(저절로 다시 저장하지 않는다)
+		// 닉네임은 그대로, 사람이 한 번 더 누른다(저절로 다시 저장하지 않는다, 답도 보내지 않는다)
 		await expect(nicknameField(page)).toHaveValue('지니');
-		await page.waitForTimeout(300);
+		await page.waitForTimeout(800);
 		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
+		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
 
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, SAVED)).toBeVisible();
@@ -235,7 +241,13 @@ test.describe('saving errors', () => {
 		expect(api.mine[0]?.body).toBe(BODY);
 		await expect(meButton(page, '먼저 지은 이름')).toBeVisible();
 		await expect(nicknameField(page)).toHaveCount(0);
-		// 바꾸기로 처리하지 않는다
+		expect(api.mine[0]?.author_nickname).toBe('먼저 지은 이름');
+		// 409 뒤 GET /me/profile로 다시 읽는다(web-client-scene.md 3-4, 요구사항 경계 상황)
+		const postAt = api.calls.findIndex((c) => c.method === 'POST' && c.path === '/me/profile');
+		const rereadAt = api.calls.findIndex((c, i) => i > postAt && c.method === 'GET' && c.path === '/me/profile');
+		expect(rereadAt).toBeGreaterThan(postAt);
+		// 다시 저장하지 않고, 바꾸기로 처리하지 않는다
+		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 	});
 
@@ -347,15 +359,31 @@ test.describe('fake api follows the contract', () => {
 		expect(cands.candidates).toHaveLength(8);
 		expect(new Set(cands.candidates.map(iconKey)).size).toBe(8);
 		// 시험 후보의 낭독 말은 서로 다르다(어느 후보가 보이는지 이름으로 가린다)
-		const words = new Set(
-			Array.from({ length: 128 }, (_v, n) => {
-				const w = faceWords(testIcon(n));
-				return `${w.hair}|${w.outfit}`;
-			})
-		);
+		const words = new Set(Array.from({ length: 128 }, (_v, n) => lookWordsUpToOutfit(testIcon(n))));
 		expect(words.size).toBe(128);
 		expect(HAIR_COLOR_WORDS).toHaveLength(8);
 		expect(CLOTH_WORDS).toHaveLength(8);
+		// 이미 쓰인 비교 키는 후보에 나오지 않는다(계약: 안 쓰인 조합에서 뽑는다)
+		fake.takenIconKeys.add(iconKey(testIcon(9)));
+		const next = fake.defaultReply(callOf('POST', '/me/icon-candidates', null)).body as { candidates: Icon[] };
+		expect(next.candidates.map(iconKey)).not.toContain(iconKey(testIcon(9)));
+	});
+
+	test('fake_season_summary_and_answers_follow_the_93_contract_shape', () => {
+		// #93: 시즌은 people_count(답 개수 없음), 요약 questions는 has_mine만, participants에 icon, 공개 전 답 목록은 내 답만
+		const fake = new FakeApi({ loggedIn: true, nickname: '지니', participant: true, otherNicknames: ['눈오리'] });
+		const season = (fake.defaultReply(callOf('GET', '/invites/7K3MQ9TD', null)).body as { season: object }).season;
+		expect(season).toHaveProperty('people_count');
+		expect(JSON.stringify(season)).not.toContain('answer_count');
+		const summary = fake.defaultReply(callOf('GET', '/invites/7K3MQ9TD/summary', null)).body as {
+			summary: { questions: object[]; participants: { icon: unknown }[] };
+		};
+		for (const q of summary.summary.questions) expect(Object.keys(q).sort()).toEqual(['has_mine', 'question_id']);
+		for (const p of summary.summary.participants) expect(p.icon).not.toBeNull();
+		const list = fake.defaultReply(callOf('GET', '/invites/7K3MQ9TD/answers', null)).body as {
+			answers: { is_mine: boolean }[];
+		};
+		expect(list.answers.every((a) => a.is_mine)).toBe(true);
 	});
 });
 

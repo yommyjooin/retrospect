@@ -1,12 +1,13 @@
 <!--
   공개 전 질문 시트 "질문에 답하기"(flows 2절 "질문 시트", proto-yard.md "공개 전 질문 시트", "[질문 | 함께한 사람] 전환").
-  - [질문] 먼저. 첫 줄 "하나만 걸어도 괜찮아요." 질문 줄은 시즌 주인이 정한 순서(position) 그대로, 두 줄까지.
+  - [질문] 먼저. 첫 줄 "하나만 남겨도 괜찮아요." 질문 줄은 시즌 주인이 정한 순서(position) 그대로, 두 줄까지.
   - 공개일 질문(answer_phase after_reveal)은 공개 전에 없다(flows 2, #89 PM 결정: 처음 온 사람에게도 숨김).
   - 없는 것: 개수, n/m, 진행 막대, 남의 답 본문·개수, 구역 머리글(계약에 구역 칸이 없다).
   - 시트 제목은 칸을 바꿔도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀜, #89 보고).
 -->
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
+	import { PersonIcon } from '#lib/scene/index.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { messages } from './messages';
@@ -106,13 +107,14 @@
 			<ul class="people">
 				{#each people as p (p.nickname)}
 					<li class:me={p.isMe}>
+						<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
 						<span class="name">{p.nickname}</span>
 						{#if p.isMe}<span class="me-tag">{messages.me}</span>{/if}
 					</li>
 				{/each}
 			</ul>
 		{:else}
-			<p class="lead">{messages.peopleBeforeHang}</p>
+			<p class="lead">{messages.peopleBeforeLeave}</p>
 		{/if}
 	</div>
 </Sheet>
@@ -201,6 +203,19 @@
 	}
 	.people li.me {
 		border-bottom: 2px solid #b9b3a4;
+	}
+	/* 목록 얼굴: 그림 14×14칸 × 3px = 42px, 동그라미 48px(person-icon-parts.md 4절, 12-06 대표) */
+	.avatar {
+		width: 48px;
+		height: 48px;
+		flex: none;
+		display: grid;
+		place-items: center;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		background: var(--paper2);
+		overflow: hidden;
+		box-sizing: border-box;
 	}
 	.name {
 		font: var(--t-row);

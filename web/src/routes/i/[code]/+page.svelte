@@ -1,8 +1,8 @@
 <!--
   초대 링크 → 마당(flows 1-A·2·3·4절, design/current/flow-01-entry.md "흐름과 탭 수", web-client.md 3-3).
-  이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·말풍선, answer: 시트·글쓰기·걸기, auth: 로그인)에 있다.
+  이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·말풍선, answer: 시트·글쓰기·남기기, auth: 로그인)에 있다.
   기록(shallow routing, App.PageState): 마당 {} → 질문 시트 {sheet} → 글쓰기 {sheet, writer} → 로그인 시트 {sheet, writer, login}.
-  닫기는 history.back(). 걸리면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
+  닫기는 history.back(). 남기면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
 -->
 <script lang="ts">
 	import { pushState, replaceState } from '$app/navigation';
@@ -31,15 +31,17 @@
 		Yard,
 		type EntryBubble,
 		type InviteSeason,
+		type LoadFailure,
 		type SeasonQuestion,
 		type SeasonViewer
 	} from '#lib/features/season/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
 
-	type View = 'loading' | 'link_error' | 'offline' | 'yard';
+	type View = 'loading' | 'link_error' | 'load_failed' | 'yard';
 	const SHEET_ID = 'questions';
 
 	let view = $state<View>('loading');
+	let failure = $state<LoadFailure>('server');
 	let season = $state<InviteSeason | null>(null);
 	let viewer = $state<SeasonViewer | null>(null);
 	let myAnswers = $state<MyAnswer[]>([]);
@@ -84,8 +86,9 @@
 			view = 'link_error';
 			return;
 		}
-		if (res.kind === 'offline') {
-			view = 'offline';
+		if (res.kind === 'failed') {
+			failure = res.reason;
+			view = 'load_failed';
 			return;
 		}
 		season = res.value;
@@ -161,7 +164,7 @@
 		page.state.writer !== undefined && writer !== null && writer.question.id === page.state.writer.questionId
 	);
 
-	// --- 걸기 ---
+	// --- 남기기 ---
 	let pendingBody = '';
 
 	function openLogin(start: 'intro' | 'nickname') {
@@ -176,9 +179,9 @@
 
 	async function hang(body: string) {
 		if (busy || !writer) return;
-		busy = true; // 두 번 눌러도 한 번만 건다(flows 3 "거는 중")
+		busy = true; // 두 번 눌러도 한 번만 남긴다(flows 3 "남기는 중")
 		pendingBody = body;
-		// 걸기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 걸지 못해도 글이 남는다
+		// 남기기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 남기지 못해도 글이 남는다
 		await (await drafts()).flush();
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
@@ -203,12 +206,12 @@
 		if (res.kind === 'hung') {
 			await (await drafts()).discard({ code: season.code, questionId: w.question.id });
 			backToYard();
-			notice(res.edited ? answerMessages.rehung : answerMessages.hung);
+			notice(res.edited ? answerMessages.releft : answerMessages.left);
 			await refreshViewer(season.code);
 			return;
 		}
 		if (page.state.login) {
-			// 로그인 시트에서 이어 건 것이 실패: 글쓰기로 돌아가 띠를 띄운다. 이름·로그인을 다시 묻지 않는다(12-05 Q4-7)
+			// 로그인 시트에서 이어 남긴 것이 실패: 글쓰기로 돌아가 띠를 띄운다. 이름·로그인을 다시 묻지 않는다(12-05 Q4-7)
 			history.back();
 			hangFailed = true;
 			return;
@@ -223,7 +226,7 @@
 		} else hangFailed = true;
 	}
 
-	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 걸기를 마저 한다 */
+	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 남기기를 마저 한다 */
 	function afterLogin() {
 		void send();
 	}
@@ -233,8 +236,8 @@
 	<Loading />
 {:else if view === 'link_error'}
 	<LinkError />
-{:else if view === 'offline'}
-	<Offline onretry={() => void enter(page.params.code ?? '')} />
+{:else if view === 'load_failed'}
+	<Offline reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
 	<Yard {season} participants={viewer?.participants ?? []} {bubble} onbubbleclose={closeBubble} onTree={openSheet} />
 	{#if sheetOpen}

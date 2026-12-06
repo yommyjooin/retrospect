@@ -1,9 +1,9 @@
 <!--
   종이 글쓰기(flows 3절, proto-yard.md "종이 글쓰기", flow-01-entry.md 3-3·6-2, web-client-ui.md 2-3 PaperWriter).
-  - 머리: 왼쪽 닫기("쓰지 않고 닫기" / 고치기면 "고치지 않고 닫기"), 가운데 시즌 이름, 오른쪽 "걸기". 닫을 때 묻지 않는다.
+  - 머리: 왼쪽 닫기("쓰지 않고 닫기" / 고치기면 "고치지 않고 닫기"), 가운데 시즌 이름, 오른쪽 "남기기". 닫을 때 묻지 않는다.
   - 입력칸에 저절로 포커스. 자리표시자 속성은 없다. 빈 종이 위 흐린 글(web-client-ui.md 3-1 예외)은 입력칸 밖 글이다.
   - 2000자에서 더 써지지 않는다. 남은 글자 수는 보이지 않는다(12-04 Q3-1).
-  - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 걸기·로그인은 여는 쪽이 한다(onhang).
+  - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 남기기·로그인은 여는 쪽이 한다(onhang).
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -22,13 +22,13 @@
 		initialBody: string;
 		/** 내 답 고치기면 그 답 id */
 		baseAnswerId: string | null;
-		/** 걸기 실패 띠 */
+		/** 남기기 실패 띠 */
 		failed: boolean;
-		/** 거는 중: 걸기 버튼이 눌린 모양을 지키고 두 번 걸지 않는다 */
+		/** 남기는 중: 남기기 버튼이 눌린 모양을 지키고 두 번 남기지 않는다 */
 		busy: boolean;
 		onclose: () => void;
 		onhang: (body: string) => void;
-		/** 토스트로 알릴 글(빈 채로 걸기) */
+		/** 토스트로 알릴 글(빈 채로 남기기) */
 		onnotice: (text: string) => void;
 	};
 
@@ -77,7 +77,7 @@
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
-		<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}>{messages.hang}</button>
+		<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}>{messages.leave}</button>
 	</header>
 	{#if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
 	<p class="question">{question.text}</p>
