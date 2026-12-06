@@ -2,12 +2,13 @@
 // 명세: AGENTS.md 원칙, docs/design/flows.md 1-A·2절 "서버"·"없는 것", web-client-rules.md 1-1·1-2, web-client-auth.md 2-6.
 // 계약(#93): 공개 전 답 목록은 내 답만, 시즌에는 개수 대신 people_count. 남의 행을 주는 서버는 계약 위반(contractBreakingOthers)으로만 흉내 낸다.
 import { randomUUID } from 'node:crypto';
-import { expect, test } from '@playwright/test';
-import { MANY_PEOPLE, QUESTIONS, SAVED_ICON, installApi, otherIcon, type AnswerItem } from './fake-api';
+import { expect, test, type Page } from '@playwright/test';
+import { MANY_PEOPLE, QUESTIONS, SAVED_ICON, installApi, otherIcon, testIcon, type AnswerItem } from './fake-api';
 import {
 	PHONE_DIGITS,
 	YARD_PATH,
 	dumpDeviceStorage,
+	faceOf,
 	first,
 	goToOtp,
 	myAnswerRow,
@@ -27,7 +28,19 @@ import {
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-/** 계약을 어긴 서버(공개 전인데 남의 답 행과 본문을 줌). 웹은 들어와도 그리거나 남기지 않는다(web-client-rules.md 1-1). */
+/** 계약을 어긴 서버가 준, 함께한 사람 목록(participants)에 없는 사람의 공개 전 행(본문 null). 닉네임·얼굴이 공개 전에 그려지면 안 된다 */
+const HIDDEN_NICK = `숨은별${randomUUID().slice(0, 4)}`;
+/** 낭독 이름이 다른 사람(otherIcon·SAVED_ICON은 모자가 있다)과 겹치지 않는 얼굴 */
+const HIDDEN_ICON = testIcon(77);
+
+/** 숨은 사람의 닉네임·얼굴이 DOM에 없다. 얼굴은 낭독 이름(faceOf)으로 본다 */
+async function expectNoHiddenPerson(page: Page, where: string): Promise<void> {
+	expect(await wholeDom(page), `${where}: 숨은 사람 닉네임`).not.toContain(HIDDEN_NICK);
+	await expect(faceOf(page, HIDDEN_ICON), `${where}: 숨은 사람 얼굴`).toHaveCount(0);
+}
+
+/** 계약을 어긴 서버(공개 전인데 남의 답 행과 본문을 줌). 웹은 들어와도 그리거나 남기지 않는다(web-client-rules.md 1-1).
+ * #93 계약은 공개 전 남의 행을 주지 않는다. 본문이 null인 행(옛 계약 모양)도 넣어, 그 닉네임·얼굴을 그리지 않는지 본다. */
 function leakedOthers(marker: string): AnswerItem[] {
 	const ago = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
 	return [
@@ -47,6 +60,15 @@ function leakedOthers(marker: string): AnswerItem[] {
 			author_icon: otherIcon(2),
 			created_at: ago(10),
 			body: marker,
+			is_mine: false
+		},
+		{
+			id: randomUUID(),
+			question_id: second().id,
+			author_nickname: HIDDEN_NICK,
+			author_icon: HIDDEN_ICON,
+			created_at: ago(20),
+			body: null,
 			is_mine: false
 		}
 	];
@@ -84,18 +106,23 @@ test.describe('before reveal', () => {
 		await expect(tree(page)).toBeVisible();
 		await page.waitForTimeout(500);
 		expect(await wholeDom(page), '마당').not.toContain(marker);
+		await expectNoHiddenPerson(page, '마당');
 		await openSheet(page);
 		await expect(myAnswerRow(page, first())).toBeVisible();
 		await page.waitForTimeout(500);
 		expect(await wholeDom(page), '질문 시트').not.toContain(marker);
+		await expectNoHiddenPerson(page, '질문 시트');
 		await questionSheet(page).getByRole('tab', { name: '함께한 사람', exact: true }).click();
 		expect(await wholeDom(page), '함께한 사람').not.toContain(marker);
+		await expectNoHiddenPerson(page, '함께한 사람');
 		await questionSheet(page).getByRole('tab', { name: '질문', exact: true }).click();
 		// 남이 답한 질문(둘째)도 나에게는 "쓰기"다. 쓰기를 열어도 남의 본문이 채워지지 않는다.
 		await openWriter(page, second());
 		await expect(paper(page)).toHaveValue('');
 		expect(await wholeDom(page), '글쓰기').not.toContain(marker);
+		await expectNoHiddenPerson(page, '글쓰기');
 		expect(await dumpDeviceStorage(page)).not.toContain(marker);
+		expect(await dumpDeviceStorage(page)).not.toContain(HIDDEN_NICK);
 		expect(consoleLines.join('\n')).not.toContain(marker);
 	});
 
@@ -159,10 +186,13 @@ test.describe('before reveal', () => {
 		await typeOtp(page, api.otp);
 		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
 		expect(await wholeDom(page), '남긴 뒤 마당').not.toContain(marker);
+		await expectNoHiddenPerson(page, '남긴 뒤 마당');
 		await openSheet(page);
 		await page.waitForTimeout(500);
 		expect(await wholeDom(page), '남긴 뒤 질문 시트').not.toContain(marker);
+		await expectNoHiddenPerson(page, '남긴 뒤 질문 시트');
 		expect(await dumpDeviceStorage(page)).not.toContain(marker);
+		expect(await dumpDeviceStorage(page)).not.toContain(HIDDEN_NICK);
 	});
 });
 

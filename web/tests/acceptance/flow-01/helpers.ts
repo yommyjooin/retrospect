@@ -1,5 +1,6 @@
 // 흐름 01 화면을 따라가는 손잡이. 셀렉터는 역할·이름·명세의 입력 속성만 쓴다(README "구현이 맞춰야 할 공개 이름").
 import { expect, type Locator, type Page } from '@playwright/test';
+import { nameFromAriaSnapshot } from './aria-name';
 import { CODE, QUESTIONS, routeKey, type FakeApi, type Icon, type Question } from './fake-api';
 
 export const YARD_PATH = `/i/${CODE}`;
@@ -282,9 +283,7 @@ export async function colorCounts(page: Page, target: Locator): Promise<Map<stri
 	return new Map(counts);
 }
 
-/** 요소의 접근 가능한 이름(aria 스냅샷의 첫 줄에서) */
+/** 요소의 접근 가능한 이름(aria 스냅샷의 첫 줄에서). 콜론·따옴표가 든 이름도 읽는다(aria-name.ts). 형식을 모르면 던진다 */
 export async function accessibleName(target: Locator): Promise<string> {
-	const snap = await target.ariaSnapshot();
-	const m = /^- \w+ "((?:[^"\\]|\\.)*)"/.exec(snap.trim());
-	return m?.[1] ?? '';
+	return nameFromAriaSnapshot(await target.ariaSnapshot());
 }

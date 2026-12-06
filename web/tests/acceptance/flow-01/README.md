@@ -17,7 +17,7 @@
 - 브라우저를 받지 못하는 곳: `PW_CHROMIUM_PATH=<chrome 경로>`. 다른 작업 폴더와 같이 돌리면 `PW_PORT=<포트>`.
 - `playwright.config.ts`의 `testMatch`(`acceptance/**/*.e2e.ts`)가 이 폴더를 이미 줍는다. 설정 파일은 고치지 않았다.
 - CI: `web-e2e` 작업의 `playwright test --list` 검사 목록(`tests/rules/ci-steps.test.ts`, ci.yml)에 이 폴더 e2e 파일 아홉 개가 모두 있어야 한다: `entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `nickname-face`, `privacy`, `principles`. 빠지면 조용히 건너뛰게 된다(PM·frontend-dev). 파일 이름 `login-hang`은 CI 목록 때문에 그대로 둔다.
-- Vitest: `nickname-words.test.ts` 하나(꾸밈말 목록과 제안 고르기). `npm run test`의 `tests/acceptance/**/*.test.ts`가 줍는다. 기다림 길이·조사·1-3 까닭은 함수 이름을 강요하지 않으려고 화면(e2e)으로 본다. 429 종류 고르기(`waitKind`), 쓰던 글 저장, 마스크는 부품 인수 테스트(`../ui/`)가 본다.
+- Vitest: `nickname-words.test.ts`(꾸밈말 목록과 제안 고르기), `aria-name.test.ts`(이름 읽기 도우미). `npm run test`의 `tests/acceptance/**/*.test.ts`가 줍는다. 기다림 길이·조사·1-3 까닭은 함수 이름을 강요하지 않으려고 화면(e2e)으로 본다. 429 종류 고르기(`waitKind`), 쓰던 글 저장, 마스크는 부품 인수 테스트(`../ui/`)가 본다.
 - 실패할 때 시간이 걸린다: 화면이 없으면 테스트마다 기다림 한도까지 기다린다(chromium-390 한 프로젝트 약 170개, 실패하면 30분 넘게 걸릴 수 있다). 통과할 때는 빠르다.
 
 ## 테스트 방식
@@ -97,6 +97,7 @@
 | `fake-api.ts` | 계약 모양 가짜 API(#93·#119), CORS, `fetch` 기록, 응답하지 않기(`hang`), 계정 바꾸기(`switchAccount`), 시험 아이콘(`testIcon`, `candidateBatch`, `otherIcon`, `SAVED_ICON`) |
 | `helpers.ts` | 셀렉터, 흐름 따라가기, 기기 저장소 전체 덤프(localStorage·sessionStorage·쿠키·IndexedDB·Cache Storage), 탭 세기, 낭독 이름(`lookWordsUpToOutfit`, `faceOf`, `expectFace`, `firstCandidate`), 색값 세기(`colorCounts`) |
 | `modifiers.ts` | 시안 `MODS` 155개·`NOUNS`(테스트가 기대하는 값) |
+| `aria-name.ts`, `aria-name.test.ts` | ariaSnapshot 첫 줄에서 접근 가능한 이름 읽기(콜론·따옴표·역슬래시·속성), (Vitest) 실제 스냅샷 고정 + 왕복 성질 |
 | `nickname-words.test.ts` | (Vitest) `messages.nicknameModifiers` = 155개, "몽실한" 없음 / `nicknameSuggestions(taken, random)`: 꾸밈말 + 띄어쓰기 + 닉네임(띄어쓰기 뺌), 15자 넘으면 NOUNS, 같은 낱말 건너뜀, 20자 안, 무작위 |
 | `entry.e2e.ts` | 초대 링크 → 마당(랜딩 없음), 주소 정리, 불러오는 중(1초 전 글자 없음, 뒤 "트리를 꺼내고 있어요"), 링크 오류(404 이유·모르는 경로 모두 같은 화면), 처음 불러오기 실패 까닭 둘(끊김 / 5xx·20초 시간 초과, 다시 누르면 다시 고름), 로그인 전 뒷모습(`people_count`만큼, 피부색 없음, 색 무작위, 누르면 말풍선), 초대 말풍선 본문 문구, 코드 틀림 문구, 초대 말풍선(누를 때까지, 처음 한 번, 누름이 트리로 지나감), 첫 진입 안내(답 없으면 매번, 약 2.5초, 누르면 닫히고 그 동작도 됨, 시트에서 돌아옴은 진입 아님), 첫 주소 코드 입구 |
 | `write.e2e.ts` | 질문 시트([질문] 먼저, 첫 줄, 순서, 공개일 질문 없음, n/m 없음), 글쓰기(포커스, 자리표시자 없음, 빈 채로 남기기 토스트, 2000자에서 멈춤·남은 글자 수 없음), 쓰던 글(바로 떠나도·새로고침해도·닫아도 남음, 묻지 않음, 질문마다, `draft:{코드}:{questionId}` `v:1` `ownerUserId:null`), [함께한 사람] 남기기 전 한 줄, 글쓰기 아래 줄(로그인 전·닉네임 전·조사 로/으로 19가지) |
@@ -143,6 +144,8 @@
 | 공개 전 남의 행 | #136: `othersAnswers`(본문 null 행 포함) | 공개 전에는 행 없음. 새는 서버는 `contractBreakingOthers` | answers 계약 #93 |
 | `PUT /me/nickname` 겹침 | #140: 지금 닉네임과 같아도 `nickname_taken` 가능 | 본문 검사 `invalid_body` 먼저, 내 닉네임과 같은 키면 겹침 아님(#136) | answers 계약 |
 | 셀렉터 이름 | `hangButton`(#136) / `leaveButton`(#140) | `leaveButton` 하나 | 12-06 3차 "남기기" |
+| 접근 가능한 이름 읽기(`accessibleName`) | ariaSnapshot 줄을 `- 역할 "이름"`으로만 읽음. 이름에 ": "가 있으면 Playwright가 줄 전체를 작은따옴표로 감싸 빈 문자열이 나왔고, 빈 이름끼리 같다고 통과할 수 있었다 | `aria-name.ts` `nameFromAriaSnapshot`이 작은따옴표 줄(`''` 이스케이프)·JSON 이스케이프·뒤 속성을 읽고, 모르는 형식이면 던진다. 단위 테스트 `aria-name.test.ts`(실제 Chrome 스냅샷 9개 + fast-check 왕복). 얼굴 이름 검사는 모두 "포함"이라 앞머리 "내 사람 아이콘: "가 있어도 통과한다 | flow-01-entry.md 347행, QA #140 반려 1 |
+| 공개 전 남의 null 행 | `contractBreakingOthers`에 본문 있는 남의 행만 | 함께한 사람 목록에 없는 사람의 본문 null 행을 더해, 그 닉네임이 마당·시트·함께한 사람·글쓰기 DOM과 기기 저장소에 없고 그 얼굴(낭독 이름)이 그려지지 않음을 본다(남긴 뒤에도) | answers 계약 #93, 12-06 N1, QA #140 권고 3 |
 | 같은 검사 | `nickname-face`의 첫 얼굴·다음 얼굴·8개 뒤·저장 한 요청·`icon_taken`·`nickname_taken`·`profile_exists`·429 저장 됨 | `profile.e2e.ts` 한 곳으로 합침(더 엄한 쪽 기대를 더함) | — |
 
 ## 자체 검증(2026-12-05, 사본 `/tmp/89t-impl`에서만)

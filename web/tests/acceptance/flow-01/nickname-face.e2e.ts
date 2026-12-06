@@ -133,6 +133,8 @@ test.describe('how the face is drawn and read', () => {
 		expect(pixDark.get(SKIN_HEX[0] ?? '') ?? 0).toBe(0);
 		await expectFace(page, dark);
 		const nameDark = await accessibleName(faceImg(page));
+		// 이름은 비지 않았다(앞머리 "내 사람 아이콘: "가 있어도 읽힌다, aria-name.ts)
+		expect(nameLight).not.toBe('');
 		expect(nameLight).toContain(lookWordsUpToOutfit(light));
 		expect(nameDark).toBe(nameLight);
 		expect(nameDark).not.toMatch(/피부|살색|밝은|짙은|어두운/);
