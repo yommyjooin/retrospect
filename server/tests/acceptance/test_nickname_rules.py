@@ -5,7 +5,8 @@
 - 금지 글자(정리한 값에 하나라도 있으면 `400 invalid_nickname`): U+0000, 짝 없는 서로게이트,
   `Cc`, `Cf`(U+200D는 허용), `Co`, `Zl`, `Zp`, 한글 채움 문자 U+115F·U+1160·U+3164·U+FFA0.
 - 길이: 정리한 값이 1-20 코드 포인트.
-- 키 `nickname_key_of`: 정리한 값의 `str.lower()`에서 U+200D를 모두 지운 값. 다른 계정의 키와 같으면
+- 키 `nickname_key_of`: 정리한 값의 `str.lower()`에서 "키에서 지우는 글자"와 U+0020(#76 2b)을
+  지운 값. 다른 계정의 키와 같으면
   `409 nickname_taken`.
 - 계약의 "결과 예"는 하나씩 테스트 하나로 옮겼다.
 """
@@ -78,9 +79,9 @@ def assert_collides(api: AnswerApi, first: str, second: str) -> None:
     a = api.person(temp_nickname())
     b = api.person(temp_nickname())
     saved_a = put_ok(api, a, first)
-    put_ok(api, b, "원래값")
+    original = b.nickname  # 처음 짓기만 한 계정: 센 바꾸기를 아직 할 수 있다(#76 2b)
     assert_error(api.put_nickname(b.token, {"nickname": second}), 409, "nickname_taken")
-    assert get_value(api, b) == "원래값"
+    assert get_value(api, b) == original
     assert get_value(api, a) == saved_a
 
 
@@ -146,13 +147,11 @@ def test_gini_with_zwj_collides_with_gini(aapi: AnswerApi, first: str, second: s
 
 
 @pytest.mark.parametrize(("first", "second"), [("지 니", "지니"), ("지니", "지 니")])
-def test_ji_ni_with_a_space_and_without_are_different_nicknames(
+def test_ji_ni_with_a_space_and_without_are_the_same_nickname(
     aapi: AnswerApi, first: str, second: str
 ) -> None:
-    a = aapi.person(temp_nickname())
-    b = aapi.person(temp_nickname())
-    assert put_ok(aapi, a, first) == first
-    assert put_ok(aapi, b, second) == second
+    # 계약 0f09585(#76 2b): 띄어쓰기는 비교에서 뺀다. 저장은 각자 쓴 모양.
+    assert_collides(aapi, first, second)
 
 
 @pytest.mark.parametrize(
@@ -638,7 +637,8 @@ def test_the_key_helper_matches_the_contract_examples() -> None:
     assert nickname_key_of("Ä") == nickname_key_of("ä")
     assert nickname_key_of(nickname_precis("Gini" + ZWJ)) == "gini"
     assert nickname_precis("지  니") == "지 니"
-    assert nickname_key_of("지 니") != nickname_key_of("지니")
+    assert nickname_key_of("지 니") == nickname_key_of("지니")  # 0f09585
+    assert nickname_key_of("포근한 털실") == nickname_key_of("포근한털실") == "포근한털실"
     for bad in ("Gini\u200b", "Gi\u202eni", "\u3164", "지\t니", ZWJ):
         assert nickname_result(bad) is None
     for bad in ("\u034f", "\ufe00", "\ufdd0", "\u0378"):
