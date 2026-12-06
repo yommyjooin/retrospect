@@ -94,15 +94,15 @@ def test_the_stack_is_cut_at_4096_code_points(
 
 
 def test_filtering_happens_before_cutting_for_the_message(reports: ReportsApp) -> None:
-    # 거르기 먼저: "x"*498 + "123456789" → "x"*498 + "<n>"(501글자) → 500글자로 자름.
-    # 자르기 먼저였다면 "x"*498 + "12"가 남는다.
-    line = one_error(reports, message="x" * 498 + "123456789")
-    assert line["error_message"] == "x" * 498 + "<n"
+    # 거르기 먼저: "x"*497 + " 123456789" → "x"*497 + " <n>"(501글자) → 500글자로 자름.
+    # 자르기 먼저였다면 "x"*497 + " 12"가 남는다. (공백: 영숫자 21글자 이상 토큰 규칙을 피한다.)
+    line = one_error(reports, message="x" * 497 + " 123456789")
+    assert line["error_message"] == "x" * 497 + " <n"
 
 
 def test_filtering_happens_before_cutting_for_the_stack(reports: ReportsApp) -> None:
-    line = one_error(reports, stack="y" * 4094 + "98765")
-    assert line["stack"] == "y" * 4094 + "<n"
+    line = one_error(reports, stack="y" * 4093 + " 98765")
+    assert line["stack"] == "y" * 4093 + " <n"
 
 
 def test_a_long_message_is_filtered_over_its_whole_length_before_cutting(

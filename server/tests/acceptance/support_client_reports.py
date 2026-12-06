@@ -117,10 +117,14 @@ def web_routes() -> frozenset[str]:
 
 
 def app_api_routes(app: Any) -> list[str]:
-    """이 앱의 HTTP 라우트 경로 문자열(FastAPI 공개 API `app.routes`의 `APIRoute.path`)."""
-    from fastapi.routing import APIRoute
+    """이 앱의 HTTP 라우트 경로 문자열(FastAPI 공개 API `app.openapi()`의 `paths`).
 
-    return sorted({r.path for r in app.routes if isinstance(r, APIRoute)})
+    포함된 라우터의 라우트는 `app.routes`에 평평하게 나오지 않을 수 있어(FastAPI 0.16x)
+    스키마를 쓴다.
+    스키마에서 뺀 라우트가 있다면 그 경로는 여기 없다(검사가 느슨해질 뿐 틀리지 않는다).
+    """
+    paths: dict[str, Any] = app.openapi()["paths"]
+    return sorted(paths)
 
 
 # ---------------------------------------------------------------- 본문 만들기
