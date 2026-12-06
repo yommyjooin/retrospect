@@ -47,6 +47,8 @@ from app.services.auth import Limited
 from app.services.seasons import find_by_invite_code
 
 _WHAT = "answer"
+_WHAT_PROFILE = "profile"
+_WHAT_ICON_CANDIDATES = "icon candidates"
 
 # `GET /invites/{code}/answers` 페이지 크기 (contracts/answers.md).
 _PAGE_DEFAULT = 50
@@ -297,21 +299,21 @@ def _profile_body(nickname: str | None, icon: profiles.Icon | None) -> dict[str,
 
 
 @me_router.get("/profile")
-async def _get_profile(request: Request) -> Response:
+async def get_profile(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
         profile = await profiles.get_profile(session, user_id)
         if profile is None:
             return _profile_body(None, None)
         return _profile_body(profile.nickname, profile.icon)
 
-    result = await logged_in(request, _deps(request), work, _WHAT)
+    result = await logged_in(request, _deps(request), work, _WHAT_PROFILE)
     if isinstance(result, Response):
         return result
     return JSONResponse(result)
 
 
 @me_router.post("/profile")
-async def _post_profile(request: Request) -> Response:
+async def post_profile(request: Request) -> Response:
     body = await json_object(request)
 
     async def work(
@@ -332,7 +334,7 @@ async def _post_profile(request: Request) -> Response:
         return (201 if saved.created else 200), _profile_body(saved.nickname, saved.icon)
 
     # 계정 행을 바꾸므로 FOR UPDATE(같은 계정의 동시 요청은 줄 선다).
-    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
+    result = await logged_in(request, _deps(request), work, _WHAT_PROFILE, account_lock="exclusive")
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
@@ -342,7 +344,7 @@ async def _post_profile(request: Request) -> Response:
 
 
 @me_router.post("/icon-candidates")
-async def _icon_candidates(request: Request) -> Response:
+async def icon_candidates(request: Request) -> Response:
     # 요청 본문은 보지 않는다.
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
@@ -350,7 +352,9 @@ async def _icon_candidates(request: Request) -> Response:
         return await profiles.icon_candidates(session, user_id, now)
 
     # FOR UPDATE: 같은 계정의 후보 요청을 줄 세워 요청 제한을 넘는 수락이 없게 한다.
-    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
+    result = await logged_in(
+        request, _deps(request), work, _WHAT_ICON_CANDIDATES, account_lock="exclusive"
+    )
     if isinstance(result, Response):
         return result
     if isinstance(result, Limited):
