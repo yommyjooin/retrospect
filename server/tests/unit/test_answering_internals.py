@@ -15,6 +15,7 @@ import sys
 import unicodedata
 import uuid
 from collections.abc import Iterator
+from dataclasses import fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -551,3 +552,25 @@ async def test_after_reveal_questions_need_owner_or_participant(sm: SM) -> None:
         assert refused == answering.Refused("not_participant")
         assert isinstance(await answering.create_answer(s, season, owner, payload, T0), AnswerView)
     assert q_before != q_after
+
+
+async def test_my_answer_and_its_edit_carry_my_icon_not_another_accounts(sm: SM) -> None:
+    # 답 수정 응답의 `author_icon`은 쓴 계정(나)의 아이콘이다. 다른 계정이 여럿 있어도 그렇다.
+    owner = await _user(sm, "주인")
+    me = await _user(sm, "나")
+    await _user(sm, "남")
+    _, (q,) = await _season(sm, owner)
+    async with sm.begin() as s:
+        answer = Answer(question_id=q, author_nickname="나", user_id=me, body="b")
+        s.add(answer)
+        await s.flush()
+        answer_id = answer.id
+    async with sm() as s:
+        row = (await s.execute(select(User).where(User.id == me))).scalar_one()
+        expected = Icon(*(getattr(row, f"icon_{f.name}") for f in fields(Icon)))
+        mine = await answering.find_my_answer(s, answer_id, me)
+        assert mine is not None
+        assert mine.author_icon == expected
+        edited = await answering.edit_answer(s, mine, "고친 본문", T0 - timedelta(days=1))
+        assert isinstance(edited, AnswerView)
+        assert edited.author_icon == expected
