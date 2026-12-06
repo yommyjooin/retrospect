@@ -1,7 +1,9 @@
 // 닉네임 짓기의 얼굴 고르기(web-client-scene.md 3-3·3-4, requirements/person-icon-nickname.md A절, 이슈 #118).
 // - 웹은 아이콘을 뽑지 않는다. 서버 후보(POST /me/icon-candidates, 최대 8개)의 첫째를 보이고, "다른 얼굴"은 다음 후보.
 //   8개를 다 보인 뒤에만 새로 요청한다(미리 받지 않는다).
-// - 후보 429: 보이던 얼굴 그대로, "다른 얼굴"만 Retry-After 동안 쉰다. 초·횟수는 보이지 않는다.
+// - 후보 429: 보이던 얼굴 그대로, "다른 얼굴"만 Retry-After 동안 쉰다. 쉬는 길이(rest.seconds)는 화면이 47·48 안내에 쓴다.
+//   남은 횟수는 보이지 않는다(12-07 2차).
+// - 처음 후보를 받지 못했고 기기 얼굴도 없으면 'missing'. "다른 얼굴"(next)로 다시 받는다(face-policy firstFailure).
 // - icon_taken·invalid_icon: 새 후보를 요청해 그 첫째를 보인다. 저절로 다시 저장하지 않는다.
 // - 기기 유지·처음 실패 정책은 face-policy.ts 한 곳.
 // 화면(Svelte)을 모르는 순수 로직이다. 바뀔 때마다 onchange로 FaceView를 넘긴다.
@@ -11,13 +13,16 @@ import { isPersonIcon } from '#lib/scene/index.js';
 import { facePolicy } from './face-policy';
 import type { IconCandidatesResult } from './login';
 
+/** "다른 얼굴"이 쉬는 중(429). seconds는 Retry-After(쉼을 시작할 때의 길이). 새 쉼마다 새 객체 */
+export type FaceRest = { readonly seconds: number };
+
 export type FaceView =
 	/** 처음 후보를 받는 중 */
 	| { kind: 'loading' }
-	/** 처음 후보를 받지 못했다(face-policy firstFailure) */
-	| { kind: 'failed' }
-	/** resting: "다른 얼굴"이 쉬는 중(429). busy: 새 후보를 받는 중 */
-	| { kind: 'shown'; icon: IconWire; resting: boolean; busy: boolean };
+	/** 보일 얼굴이 없다: 처음 후보를 받지 못했고 기기 얼굴도 없다(face-policy firstFailure). busy: 다시 받는 중 */
+	| { kind: 'missing'; rest: FaceRest | null; busy: boolean }
+	/** rest: "다른 얼굴"이 쉬는 중(429). busy: 새 후보를 받는 중 */
+	| { kind: 'shown'; icon: IconWire; rest: FaceRest | null; busy: boolean };
 
 /** 얼굴 임시 저장(iconDraft 키 하나). platform.storage를 감싼다 */
 export interface FaceStore {
@@ -63,7 +68,7 @@ function validDraft(d: unknown, userId: string): d is IconDraft {
 export class FacePicker {
 	private candidates: IconWire[] = [];
 	private index = 0;
-	private resting = false;
+	private rest: FaceRest | null = null;
 	private busy = false;
 	private failed = false;
 	private stopRest: (() => void) | null = null;
@@ -83,8 +88,8 @@ export class FacePicker {
 
 	get view(): FaceView {
 		const icon = this.icon;
-		if (icon) return { kind: 'shown', icon, resting: this.resting, busy: this.busy };
-		return this.failed && !this.busy ? { kind: 'failed' } : { kind: 'loading' };
+		if (icon) return { kind: 'shown', icon, rest: this.rest, busy: this.busy };
+		return this.failed ? { kind: 'missing', rest: this.rest, busy: this.busy } : { kind: 'loading' };
 	}
 
 	/** 화면에 들어올 때. 유지한 얼굴이 있으면 그것, 없으면 서버 후보 */
@@ -102,15 +107,10 @@ export class FacePicker {
 		await this.load();
 	}
 
-	/** 처음 실패 뒤 "다시 시도하기"(쉬는 중이어도 요청한다. 다시 429면 그대로 실패) */
-	retry(): Promise<void> {
-		return this.load(true);
-	}
-
-	/** "다른 얼굴": 다음 후보. 다 보였으면 새로 요청 */
+	/** "다른 얼굴": 다음 후보. 다 보였거나 보일 얼굴이 없으면 새로 요청(쉬는 중이면 하지 않는다) */
 	async next(): Promise<void> {
-		if (this.busy || this.resting || this.icon === null) return;
-		if (this.index + 1 < this.candidates.length) {
+		if (this.busy || this.rest !== null) return;
+		if (this.icon !== null && this.index + 1 < this.candidates.length) {
 			this.index += 1;
 			this.emit();
 			await this.persist();
@@ -141,7 +141,7 @@ export class FacePicker {
 	}
 
 	private async load(force = false): Promise<void> {
-		if (this.busy || (this.resting && !force)) return;
+		if (this.busy || (this.rest !== null && !force)) return;
 		this.busy = true;
 		this.emit();
 		const res = await this.deps.fetchCandidates();
@@ -156,22 +156,24 @@ export class FacePicker {
 			return;
 		}
 		if (res.kind === 'unauthorized') this.deps.onunauthorized?.();
-		if (res.kind === 'wait') this.rest(res.seconds);
+		if (res.kind === 'wait') this.startRest(res.seconds);
 		// 받지 못함: 보이던 얼굴이 있으면 그대로, 없으면 처음 실패(face-policy firstFailure)
 		if (this.icon === null) this.failed = true;
 		this.emit();
 	}
 
-	private rest(seconds: number): void {
+	private startRest(seconds: number): void {
 		this.stopRest?.();
-		this.resting = true;
+		const rest: FaceRest = { seconds: Math.max(1, Math.ceil(seconds)) };
+		this.rest = rest;
 		this.stopRest = this.timer(
 			() => {
-				this.resting = false;
+				if (this.rest !== rest) return;
+				this.rest = null;
 				this.stopRest = null;
 				if (!this.disposed) this.emit();
 			},
-			Math.max(1, seconds) * 1000
+			rest.seconds * 1000
 		);
 	}
 

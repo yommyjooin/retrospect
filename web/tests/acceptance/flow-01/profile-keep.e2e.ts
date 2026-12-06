@@ -1,11 +1,17 @@
-// 닉네임 짓기 얼굴의 기기 유지와 첫 후보 요청 실패(12-06 대표 결정 12차, 이슈 #118).
+// 닉네임 짓기 얼굴의 기기 유지(12-06 대표 결정 12차, 이슈 #118)와 첫 후보 요청 실패(12-07 2차 49가 12차 "다시 시도하기"를 덮음).
 // 명세: docs/design/mobile-a4.md "12-06 대표 결정 (12차: 닉네임 짓기 얼굴, #118)"(브랜치 docs/flows-10th-c58),
 // requirements/person-icon-nickname.md A절("새로고침해도 보던 얼굴이 그대로")·경계 상황("로그아웃·계정 삭제: 얼굴 임시 저장분을 지운다"),
-// contracts/answers.md `POST /me/icon-candidates`·`POST /me/profile`, docs/design/system.md 5-1(다시 시도 버튼, 5차 규칙).
+// contracts/answers.md `POST /me/icon-candidates`·`POST /me/profile`, docs/design/mobile-a4.md "12-07 대표 결정 (2차)",
+// design/current/flow-01-entry.md 5-7·5-7K·"얼굴 안내"·"문구" 49.
 import { expect, test, type Page } from '@playwright/test';
 import { candidateBatch, iconKey, installApi, testIcon, type FakeApi, type Reply } from './fake-api';
 import {
+	NO_RESPONSE_LINE,
+	OLD_CUT_LINE,
+	SERVER_LINE,
 	YARD_PATH,
+	accessibleName,
+	alertExactly,
 	faceOf,
 	first,
 	firstCandidate,
@@ -20,7 +26,8 @@ import {
 	sheetClose,
 	statusWith,
 	tree,
-	typeOtp
+	typeOtp,
+	visibleText
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -173,52 +180,126 @@ test.describe('face is kept on this device', () => {
 	});
 });
 
-const FIRST_FAILURES: { id: string; reply: Reply }[] = [
+// 처음 후보 요청 실패 + 기기 임시 저장 얼굴 없음(12-07 2차 49, flow-01-entry.md 5-7·5-7K·"얼굴 안내").
+// 12-06 12차 face-policy의 임시 "다시 시도하기"는 2차가 덮었다: 얼굴 자리에 다시 시도 버튼을 두지 않고 "다른 얼굴"로 다시 받는다.
+const FACE_MISS = "얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.";
+
+/** 로그인했고 닉네임이 없는 사람이 글을 쓰고 남기기 → 닉네임 짓기(얼굴이 없을 수도 있다) */
+async function toNamingMaybeNoFace(page: Page): Promise<void> {
+	await page.goto(YARD_PATH);
+	await openWriter(page, first());
+	await paper(page).fill(BODY);
+	await leaveButton(page).click();
+	await expect(nicknameField(page)).toBeVisible();
+}
+
+/** 저장이 꺼졌다: 칸에서 Enter(폼 제출)와 버튼 누름 모두 저장 요청을 보내지 않는다 */
+async function expectSavingOff(page: Page, api: FakeApi): Promise<void> {
+	await expect(nicknameConfirm(page)).toBeDisabled();
+	await nicknameField(page).press('Enter');
+	await nicknameConfirm(page).dispatchEvent('click');
+	await page.waitForTimeout(300);
+	expect(api.callsTo('POST /me/profile')).toHaveLength(0);
+	expect(api.mine).toHaveLength(0);
+}
+
+/** "다른 얼굴"로 후보를 받으면 얼굴이 보이고 저장이 켜지고, 칸의 닉네임과 그 얼굴로 저장된다 */
+async function recoverWithOtherFace(page: Page, api: FakeApi): Promise<void> {
+	await expect(otherFace(page)).toBeEnabled({ timeout: 5000 });
+	await otherFace(page).click();
+	await expect(faceOf(page, testIcon(0))).toBeVisible();
+	await expect(page.getByText(FACE_MISS)).toHaveCount(0);
+	await expect(nicknameConfirm(page)).toBeEnabled();
+	await expect(nicknameField(page)).toHaveValue('지니');
+	await nicknameConfirm(page).click();
+	await expect(statusWith(page, SAVED)).toBeVisible();
+	expect(api.callsTo('POST /me/profile')[0]?.body).toMatchObject({ nickname: '지니', icon: testIcon(0) });
+}
+
+const FIRST_FAILURES_49: { id: string; reply: Reply }[] = [
+	{ id: 'network_cut', reply: { status: 0, abort: true } },
+	{ id: 'unavailable_503', reply: { status: 503, body: { error: 'unavailable' } } },
+	{ id: 'internal_500', reply: { status: 500, body: { error: 'internal' } } }
+];
+
+/** 49번 말고 다른 까닭은 아직 결정이 없다(README 모호한 점): 문장은 보지 않고 꺼짐·회복만 본다 */
+const FIRST_FAILURES_OTHER: { id: string; reply: Reply }[] = [
 	{
 		id: 'rate_limited_429',
 		reply: { status: 429, body: { error: 'too_many_requests' }, headers: { 'retry-after': '1' } }
 	},
-	{ id: 'network_cut', reply: { status: 0, abort: true } },
-	{ id: 'server_error_503', reply: { status: 503, body: { error: 'unavailable' } } },
 	{ id: 'empty_list', reply: { status: 200, body: { candidates: [] } } }
 ];
 
-test.describe('first candidate request fails', () => {
-	for (const { id, reply } of FIRST_FAILURES) {
-		test(`first_candidate_failure_shows_retry_in_the_face_spot_and_keeps_save_off_${id}`, async ({ page }) => {
+/** 첫 후보 요청만 이 응답, 그 뒤는 기본 후보 */
+function failFirstCandidates(api: FakeApi, reply: Reply): void {
+	let failOnce = true;
+	api.on('POST /me/icon-candidates', () => {
+		if (!failOnce) return undefined;
+		failOnce = false;
+		return reply;
+	});
+}
+
+test.describe('first candidate request fails without a kept face', () => {
+	for (const { id, reply } of FIRST_FAILURES_49) {
+		test(`first_candidates_${id}_shows_the_49_line_keeps_saving_off_and_other_face_brings_a_face`, async ({
+			page
+		}) => {
 			const api = await installApi(page, { loggedIn: true, nickname: null });
-			let failOnce = true;
-			api.on('POST /me/icon-candidates', () => {
-				if (!failOnce) return undefined;
-				failOnce = false;
-				return reply;
-			});
-			await page.goto(YARD_PATH);
-			await openWriter(page, first());
-			await paper(page).fill(BODY);
-			await leaveButton(page).click();
-			await expect(nicknameField(page)).toBeVisible();
+			failFirstCandidates(api, reply);
+			await toNamingMaybeNoFace(page);
+			await expect.poll(() => candidateCalls(api)).toBe(1);
 
-			await expect(retryFaces(page)).toBeVisible();
-			await expect(page.getByRole('img', { name: /머리/ })).toHaveCount(0);
-			await nicknameField(page).fill('지니');
-			await expect(nicknameConfirm(page)).toBeDisabled();
-			// 칸에서 Enter(폼 제출)와 버튼 누름 모두 저장 요청을 보내지 않는다
-			await nicknameField(page).press('Enter');
-			await nicknameConfirm(page).dispatchEvent('click');
-			await page.waitForTimeout(300);
-			expect(api.callsTo('POST /me/profile')).toHaveLength(0);
-			expect(api.mine).toHaveLength(0);
-
-			// 다시 시도해 후보를 받으면 얼굴이 보이고 저장이 켜진다
-			await expect(retryFaces(page)).toBeEnabled({ timeout: 5000 });
-			await retryFaces(page).click();
-			await expect(faceOf(page, testIcon(0))).toBeVisible();
+			// 49번 한 문장(까닭을 나누지 않는다), role=alert
+			await expect(alertExactly(page, FACE_MISS)).toBeVisible();
+			const shown = await visibleText(page);
+			expect(shown).not.toContain(NO_RESPONSE_LINE);
+			expect(shown).not.toContain(SERVER_LINE);
+			expect(shown).not.toContain(OLD_CUT_LINE);
+			// 12-06 12차의 임시 "다시 시도하기"는 없다. 얼굴도 없다
 			await expect(retryFaces(page)).toHaveCount(0);
-			await expect(nicknameConfirm(page)).toBeEnabled();
-			await nicknameConfirm(page).click();
-			await expect(statusWith(page, SAVED)).toBeVisible();
-			expect(api.callsTo('POST /me/profile')[0]?.body).toMatchObject({ nickname: '지니', icon: testIcon(0) });
+			await expect(page.getByRole('img', { name: /머리/ })).toHaveCount(0);
+			// 닉네임 칸은 막지 않는다
+			await expect(nicknameField(page)).toBeEditable();
+			await nicknameField(page).fill('지니');
+			await expect(nicknameField(page)).toHaveValue('지니');
+			// 닉네임 칸 오류가 아니다
+			await expect(nicknameField(page)).not.toHaveAttribute('aria-invalid', 'true');
+			await expectSavingOff(page, api);
+			// 저절로 다시 받지 않는다
+			expect(candidateCalls(api)).toBe(1);
+
+			await recoverWithOtherFace(page, api);
+			expect(candidateCalls(api)).toBe(2);
 		});
 	}
+
+	for (const { id, reply } of FIRST_FAILURES_OTHER) {
+		test(`first_candidates_${id}_keeps_saving_off_without_a_retry_button_and_other_face_brings_a_face`, async ({
+			page
+		}) => {
+			const api = await installApi(page, { loggedIn: true, nickname: null });
+			failFirstCandidates(api, reply);
+			await toNamingMaybeNoFace(page);
+			await expect.poll(() => candidateCalls(api)).toBe(1);
+			await expect(retryFaces(page)).toHaveCount(0);
+			await expect(page.getByRole('img', { name: /머리/ })).toHaveCount(0);
+			await nicknameField(page).fill('지니');
+			await expectSavingOff(page, api);
+			await recoverWithOtherFace(page, api);
+		});
+	}
+
+	test('empty_face_spot_gets_no_new_screen_reader_name_and_the_alert_tells_instead', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true, nickname: null });
+		api.on('POST /me/icon-candidates', () => ({ status: 0, abort: true }));
+		await toNamingMaybeNoFace(page);
+		await expect(alertExactly(page, FACE_MISS)).toBeVisible();
+		// 빈 그림은 숨거나 이름이 없다("내 사람 아이콘 없음" 같은 새 이름을 만들지 않는다, PM 12-07)
+		const imgs = page.getByRole('img');
+		const names: string[] = [];
+		for (let i = 0; i < (await imgs.count()); i += 1) names.push(await accessibleName(imgs.nth(i)));
+		expect(names.filter((n) => /아이콘|얼굴|없음/.test(n))).toEqual([]);
+	});
 });

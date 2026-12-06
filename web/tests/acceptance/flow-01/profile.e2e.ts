@@ -16,7 +16,13 @@ import {
 import {
 	CLOTH_WORDS,
 	HAIR_COLOR_WORDS,
+	NO_RESPONSE_LINE,
+	OLD_CUT_LINE,
+	SERVER_LINE,
 	YARD_PATH,
+	alertExactly,
+	alertWith,
+	exactly,
 	faceImg,
 	faceOf,
 	first,
@@ -29,14 +35,20 @@ import {
 	openWriter,
 	otherFace,
 	paper,
+	recordAnnouncements,
 	statusWith,
-	typeOtp
+	typeOtp,
+	visibleText
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const BODY = '창가에서 마신 첫 커피';
 const SAVED = /^남겼어요$/;
+// 12-07 2차 46(flow-01-entry.md "문구"). 글자 그대로 본다
+const TAKEN_TOAST = '그 얼굴은 방금 다른 사람이 받아서, 새 얼굴로 바꿨어요';
+/** 남은 횟수 표시("1/10", "3번 남음")가 없다(12-07 2차) */
+const COUNT_LEFT = /\d+\s*\/\s*\d+|\d+\s*(번|회)\s*남/;
 
 /** person-icon-parts.md 4절의 낭독 이름 예 "갈색 긴 머리, 초록 베레모, 파란 옷, 보라 목도리"와 같은 아이콘 */
 const DOC_ICON: Icon = {
@@ -98,6 +110,8 @@ test.describe('face on the naming screen', () => {
 		await expect(nicknameField(page)).toHaveValue('');
 		await expect(otherFace(page)).toBeVisible();
 		await expect(otherFace(page)).toBeEnabled();
+		// 평소 이름은 정확히 "다른 얼굴"(남은 시간은 짧은 429 동안만 붙는다, 12-07 2차 47)
+		await expect(otherFace(page)).toHaveAccessibleName('다른 얼굴');
 	});
 
 	test('other_face_shows_the_next_candidate_each_time_without_asking_the_server_again', async ({ page }) => {
@@ -193,7 +207,9 @@ test.describe('saving nickname and face together', () => {
 });
 
 test.describe('saving errors', () => {
-	test('icon_taken_swaps_to_a_new_candidate_face_keeps_the_name_and_a_second_press_saves', async ({ page }) => {
+	test('icon_taken_shows_the_46_toast_then_a_new_face_announcement_keeps_the_name_and_a_second_press_saves', async ({
+		page
+	}) => {
 		const taken = testIcon(0);
 		const api = await installApi(page, { isNewUser: true });
 		await toNaming(page, api);
@@ -201,8 +217,14 @@ test.describe('saving errors', () => {
 		// 후보를 받은 뒤 그사이 다른 계정이 그 얼굴을 저장했다(서버는 후보를 잡아 두지 않는다)
 		api.takenIconKeys.add(iconKey(taken));
 		await nicknameField(page).fill('지니');
+		const announced = await recordAnnouncements(page);
 		await nicknameConfirm(page).click();
 
+		// 토스트 46 글자 그대로(12-07 2차). 닉네임 칸 오류(alert)가 아니고 "남겼어요"도 아니다
+		await expect(statusWith(page, exactly(TAKEN_TOAST))).toBeVisible();
+		await expect(alertWith(page)).toHaveCount(0);
+		await expect(nicknameField(page)).not.toHaveAttribute('aria-invalid', 'true');
+		await expect(statusWith(page, SAVED)).toHaveCount(0);
 		// 서버는 아무것도 저장하지 않았다. 화면은 새 후보를 받아 그 얼굴로 바꾼다(requirements A, 12-06 답 N2)
 		await expect.poll(() => api.callsTo('POST /me/icon-candidates').length).toBe(2);
 		const fresh = at(batch(api, 1), 0);
@@ -215,6 +237,20 @@ test.describe('saving errors', () => {
 		await page.waitForTimeout(800);
 		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
+		// 스크린리더: 토스트를 먼저, 이어서 "새 얼굴: {바뀐 얼굴의 낭독 이름}"(flow-01-entry.md "얼굴 안내")
+		const said = await announced();
+		const toastAt = said.findIndex((t) => t.includes(TAKEN_TOAST));
+		const faceLine = `새 얼굴: ${lookWordsUpToOutfit(fresh)}`;
+		const faceAt = said.findIndex((t) => t.includes(faceLine));
+		expect(toastAt, said.join(' | ')).toBeGreaterThan(-1);
+		expect(faceAt, said.join(' | ')).toBeGreaterThan(-1);
+		expect(toastAt, said.join(' | ')).toBeLessThanOrEqual(faceAt);
+		if (toastAt === faceAt) {
+			const t = said[toastAt] ?? '';
+			expect(t.indexOf(TAKEN_TOAST)).toBeLessThan(t.indexOf(faceLine));
+		}
+		// 가져간 얼굴을 "새 얼굴"로 읽지 않는다
+		expect(said.some((t) => t.includes(`새 얼굴: ${lookWordsUpToOutfit(taken)}`))).toBe(false);
 
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, SAVED)).toBeVisible();
@@ -225,7 +261,9 @@ test.describe('saving errors', () => {
 		expect(api.mine[0]?.body).toBe(BODY);
 	});
 
-	test('profile_exists_carries_on_with_the_name_already_saved_and_leaves_the_answer', async ({ page }) => {
+	test('profile_exists_carries_on_with_the_name_already_saved_leaves_the_answer_and_only_says_left', async ({
+		page
+	}) => {
 		// 다른 기기에서 먼저 지었다(requirements 경계 상황 "두 기기에서 동시에 처음 짓기")
 		const api = await installApi(page, { isNewUser: true });
 		api.on('POST /me/profile', (_call, self) => {
@@ -235,6 +273,7 @@ test.describe('saving errors', () => {
 		});
 		await toNaming(page, api);
 		await nicknameField(page).fill('지니');
+		const announced = await recordAnnouncements(page);
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, SAVED)).toBeVisible();
 		expect(api.mine).toHaveLength(1);
@@ -249,6 +288,10 @@ test.describe('saving errors', () => {
 		// 다시 저장하지 않고, 바꾸기로 처리하지 않는다
 		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
+		// 안내 없음(12-07 2차): 토스트·스크린리더 알림은 "남겼어요" 하나
+		await page.waitForTimeout(800);
+		expect(await announced()).toEqual(['남겼어요']);
+		await expect(alertWith(page)).toHaveCount(0);
 	});
 
 	test('taken_nickname_from_profile_save_shows_an_error_and_keeps_the_same_face', async ({ page }) => {
@@ -271,7 +314,9 @@ test.describe('saving errors', () => {
 		expect(api.callsTo('POST /me/profile').at(-1)?.body).toMatchObject({ nickname: '지니', icon: shown });
 	});
 
-	test('network_cut_while_saving_stays_on_naming_with_name_and_face_and_retry_saves', async ({ page }) => {
+	test('network_cut_while_saving_shows_the_27_line_under_the_field_keeps_name_and_face_and_retry_saves', async ({
+		page
+	}) => {
 		const api = await installApi(page, { isNewUser: true });
 		let cutOnce = true;
 		api.on('POST /me/profile', () => {
@@ -283,7 +328,11 @@ test.describe('saving errors', () => {
 		const shown = at(batch(api, 0), 0);
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
-		await page.waitForTimeout(500);
+		// 끊김은 27번 한 줄(12-07 2차). 옛 "연결이 잠깐 끊겼어요"·28번은 없다
+		await expect(alertExactly(page, NO_RESPONSE_LINE)).toBeVisible();
+		const shownText = await visibleText(page);
+		expect(shownText).not.toContain(OLD_CUT_LINE);
+		expect(shownText).not.toContain(SERVER_LINE);
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(nicknameField(page)).toHaveValue('지니');
 		await expect(faceOf(page, shown)).toBeVisible();
@@ -292,6 +341,34 @@ test.describe('saving errors', () => {
 		await expect(statusWith(page, SAVED)).toBeVisible();
 		expect(api.callsTo('POST /me/profile').at(-1)?.body).toMatchObject({ nickname: '지니', icon: shown });
 	});
+
+	for (const { id, status, error } of [
+		{ id: 'unavailable_503', status: 503, error: 'unavailable' },
+		{ id: 'internal_500', status: 500, error: 'internal' }
+	]) {
+		test(`saving_${id}_shows_the_28_line_under_the_field_and_keeps_name_and_face`, async ({ page }) => {
+			const api = await installApi(page, { isNewUser: true });
+			api.on('POST /me/profile', () => ({ status, body: { error } }));
+			await toNaming(page, api);
+			await otherFace(page).click();
+			const shown = at(batch(api, 0), 1);
+			await expect(faceOf(page, shown)).toBeVisible();
+			await nicknameField(page).fill('지니');
+			await nicknameConfirm(page).click();
+			// 그 밖은 28번 한 줄(12-07 2차)
+			await expect(alertExactly(page, SERVER_LINE)).toBeVisible();
+			const shownText = await visibleText(page);
+			expect(shownText).not.toContain(OLD_CUT_LINE);
+			expect(shownText).not.toContain(NO_RESPONSE_LINE);
+			await expect(nicknameField(page)).toHaveValue('지니');
+			await expect(faceOf(page, shown)).toBeVisible();
+			expect(api.mine).toHaveLength(0);
+			await expect(statusWith(page, SAVED)).toHaveCount(0);
+			// 저절로 다시 보내지 않는다
+			await page.waitForTimeout(800);
+			expect(api.callsTo('POST /me/profile')).toHaveLength(1);
+		});
+	}
 });
 
 test.describe('candidate request limit', () => {
@@ -314,8 +391,9 @@ test.describe('candidate request limit', () => {
 		// 보이던 얼굴은 그대로, "다른 얼굴"만 잠깐 꺼진다(requirements A·경계 상황)
 		await expect(faceOf(page, at(b0, 7))).toBeVisible();
 		await expect(otherFace(page)).toBeDisabled();
-		// 남은 횟수·초를 보이지 않는다(원칙: 횟수 표시 없음)
-		await expect(page.getByText(/37/)).toHaveCount(0);
+		// 남은 횟수를 보이지 않는다(12-07 2차: "1/10" 없음). 남은 시간은 버튼 안에만(47, nickname-face.e2e.ts)
+		expect(await visibleText(page)).not.toMatch(COUNT_LEFT);
+		await expect(page.getByText(/37\s*초/)).toHaveCount(0);
 		// 저장은 된다
 		await nicknameField(page).fill('지니');
 		await expect(nicknameConfirm(page)).toBeEnabled();
