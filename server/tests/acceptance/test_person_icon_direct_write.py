@@ -177,7 +177,11 @@ async def test_a_profile_that_matches_an_uncommitted_direct_write_is_503_and_sav
     assert_error(r, 503, "unavailable")
     # 실패한 요청은 아무것도 바꾸지 않는다.
     assert await stored(auth_db, me.user_id) == EMPTY
-    assert aapi.get_profile(me.token).json() == {"nickname": None, "icon": None}
+    assert aapi.get_profile(me.token).json() == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+    }
     # 직접 쓰기가 되돌려졌으니 같은 요청은 받아진다(503이 그 겹침 때문이었고 남은 잠금이 없다).
     again = aapi.post_profile(me.token, body)
     assert again.status_code == 201, again.text
@@ -202,6 +206,10 @@ async def test_a_profile_that_matches_a_committed_direct_write_is_409_and_saves_
     r = aapi.post_profile(me.token, body)
     assert_error(r, 409, code)
     assert await stored(auth_db, me.user_id) == EMPTY
-    assert aapi.get_profile(me.token).json() == {"nickname": None, "icon": None}
+    assert aapi.get_profile(me.token).json() == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+    }
     # 이미 덮인 값은 새로 쓰지 않는다: 직접 쓴 행도 그대로다.
     assert await stored(auth_db, row_id) == expected_row(*after)

@@ -392,7 +392,11 @@ def test_a_first_profile_with_a_forbidden_character_is_400_and_the_account_stays
     p = aapi.person()
     r = aapi.post_profile(p.token, {"nickname": f"Gi{char}ni", "icon": fresh_icon()})
     assert_error(r, 400, "invalid_nickname")
-    assert aapi.get_profile(p.token).json() == {"nickname": None, "icon": None}
+    assert aapi.get_profile(p.token).json() == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+    }
 
 
 @pytest.mark.parametrize(

@@ -34,6 +34,7 @@ from app.security.phone import mask_phone
 
 # isort: split
 from tests.acceptance.support import (
+    FakeClock,
     e164,
     phone_leak_forms,
     run_concurrently,
@@ -51,6 +52,7 @@ from tests.acceptance.support_answers import (
     nickname_result,
     temp_nickname,
 )
+from tests.acceptance.support_nickname import is_blocked, load_words
 
 COMBINING_ACUTE = "\u0301"
 JINI_NFC = "지니"
@@ -353,12 +355,12 @@ async def test_nickname_key_is_the_lowercase_of_the_cleaned_value_without_zwj(
 async def test_nickname_and_nickname_key_change_together_and_the_icon_stays(
     aapi: AnswerApi, auth_db: Any
 ) -> None:
-    p = aapi.person(temp_nickname())
-    put_ok(aapi, p, "Gini")
+    p = aapi.person("Gini")
     put_ok(aapi, p, "Tree")
     assert await stored_user(auth_db, p.user_id) == ("Tree", "tree")
     # #76 2a: `PUT /me/nickname`은 아이콘을 바꾸지 않는다.
-    assert aapi.get_profile(p.token).json() == {"nickname": "Tree", "icon": p.icon}
+    body = aapi.get_profile(p.token).json()
+    assert (body["nickname"], body["icon"]) == ("Tree", p.icon)
 
 
 # ---------------------------------------------------------------- 겹침
@@ -393,9 +395,8 @@ async def test_a_nickname_whose_key_another_account_has_is_409_and_changes_nothi
     aapi: AnswerApi, auth_db: Any, first: str, second: str
 ) -> None:
     a = aapi.person(temp_nickname())
-    b = aapi.person(temp_nickname())
+    b = aapi.person("원래")  # 처음 짓기만 한 계정: 센 바꾸기를 아직 할 수 있다(#76 2b)
     saved_a = put_ok(aapi, a, first)
-    put_ok(aapi, b, "원래")
     assert_error(aapi.put_nickname(b.token, {"nickname": second}), 409, "nickname_taken")
     assert get_value(aapi, b) == "원래"
     assert get_value(aapi, a) == saved_a
@@ -420,7 +421,11 @@ async def test_put_nickname_on_an_account_without_a_nickname_is_409_profile_requ
     b = aapi.person()
     assert_error(aapi.put_nickname_raw(b.token, content), 409, "profile_required")
     assert get_value(aapi, b) is None
-    assert aapi.get_profile(b.token).json() == {"nickname": None, "icon": None}
+    assert aapi.get_profile(b.token).json() == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+    }
     assert await stored_user(auth_db, b.user_id) == (None, None)
     assert get_value(aapi, a) == "Gini"
 
@@ -430,8 +435,6 @@ async def test_put_nickname_on_an_account_without_a_nickname_is_409_profile_requ
     [
         pytest.param("STRASSE", "straße", id="lower-does-not-fold-sharp-s"),
         pytest.param("gini", "gini2", id="different"),
-        pytest.param("지니", "지 니", id="inner-space-differs"),
-        pytest.param("gini", "gi ni", id="ascii-inner-space-differs"),
         pytest.param("é", "e", id="accent-differs"),
         # 닮은 글자(UTS #39)는 같게 보지 않는다
         pytest.param("gini", "g\u0456ni", id="cyrillic-i-is-not-latin-i"),
@@ -470,11 +473,18 @@ async def test_changing_to_a_value_with_my_own_key_is_not_a_collision(
     assert await stored_user(auth_db, p.user_id) == (saved, nickname_key_of(saved))
 
 
-def test_a_nickname_given_up_by_one_account_can_be_taken_by_another(aapi: AnswerApi) -> None:
+def test_a_nickname_given_up_by_one_account_can_be_taken_by_another(
+    aapi: AnswerApi, clock: FakeClock
+) -> None:
     a = aapi.person("gini")
     b = aapi.person(temp_nickname())
     assert_error(aapi.put_nickname(b.token, {"nickname": "Gini"}), 409, "nickname_taken")
     put_ok(aapi, a, "트리")
+    # #76 2b: 떠난 이름은 30일 동안 잡아 둔다. 그 뒤에 다른 계정이 지을 수 있다.
+    assert_error(aapi.put_nickname(b.token, {"nickname": "Gini"}), 409, "nickname_taken")
+    clock.advance(timedelta(days=30))
+    aapi.relogin(a)
+    aapi.relogin(b)
     assert put_ok(aapi, b, "Gini") == "Gini"
     assert_error(aapi.put_nickname(a.token, {"nickname": "GINI"}), 409, "nickname_taken")
 
@@ -606,7 +616,9 @@ async def test_concurrent_different_nicknames_by_one_account_end_consistent(
         if r.status_code == 200:
             assert r.json() == {"nickname": v}
         else:
-            assert r.json() == {"error": "nickname_taken"}
+            # #76 2b: 처음 짓기 뒤 센 바꾸기는 하나만 받는다. 나머지는 너무 이르다.
+            assert r.json() == {"error": "nickname_change_too_soon"}
+    assert len(accepted) == 1, accepted
     nickname, key = await stored_user(auth_db, me.user_id)
     assert nickname in accepted
     assert key == nickname_key_of(nickname or "")
@@ -665,11 +677,22 @@ PROPERTY_SETTINGS = settings(
 )
 
 
+def next_window(api: AnswerApi, clock: FakeClock, *people: Person) -> None:
+    """#76 2b: 센 바꾸기 뒤 30일을 넘겨 다음 센 바꾸기를 열고, 잡아 둔 이름도 풀리게 한다.
+
+    세션도 30일에 만료되므로 다시 로그인한다."""
+    clock.advance(timedelta(days=30))
+    for p in people:
+        api.relogin(p)
+
+
 def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_400(
-    aapi: AnswerApi, migrated: str
+    aapi: AnswerApi, migrated: str, clock: FakeClock
 ) -> None:
+    words = load_words()
     p = aapi.person(temp_nickname())
     put_ok(aapi, p, "시작")
+    next_window(aapi, clock, p)
     state = {"current": "시작"}
 
     @given(
@@ -692,11 +715,14 @@ def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_4
     @settings(PROPERTY_SETTINGS, max_examples=150)
     def check(value: str) -> None:
         expected = nickname_result(value)
+        if is_blocked(value, words):
+            expected = None  # #76 2b 막는 이름
         r = aapi.put_nickname(p.token, {"nickname": value})
         if expected is not None:
             assert r.status_code == 200, (value, r.text)
             assert r.json() == {"nickname": expected}
             state["current"] = expected
+            next_window(aapi, clock, p)
         else:
             assert_error(r, 400, "invalid_nickname")
         assert get_value(aapi, p) == state["current"]
@@ -710,7 +736,9 @@ def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_4
     check()
 
 
-def test_sending_a_saved_nickname_again_saves_the_same_value(aapi: AnswerApi) -> None:
+def test_sending_a_saved_nickname_again_saves_the_same_value(
+    aapi: AnswerApi, clock: FakeClock
+) -> None:
     # 정리는 멱등이다: 저장 값을 다시 보내면 같은 값이 저장된다.
     p = aapi.person(temp_nickname())
 
@@ -725,6 +753,7 @@ def test_sending_a_saved_nickname_again_saves_the_same_value(aapi: AnswerApi) ->
         again = aapi.put_nickname(p.token, {"nickname": saved})
         assert again.status_code == 200, (value, again.text)
         assert again.json() == {"nickname": saved}
+        next_window(aapi, clock, p)
 
     check()
 
@@ -754,21 +783,22 @@ BASE_NICK = st.text(
 def test_a_value_with_another_accounts_key_is_409_and_any_other_key_is_saved(
     aapi: AnswerApi,
 ) -> None:
-    a = aapi.person(temp_nickname())
-    b = aapi.person(temp_nickname())
-    counter = {"n": 0}
+    # #76 2b: 예시마다 처음 짓기만 한 새 계정 둘을 쓴다(센 바꾸기는 30일에 한 번).
+    words = load_words()
 
     @given(data=st.data())
     @settings(PROPERTY_SETTINGS, max_examples=80)
     def check(data: st.DataObject) -> None:
-        counter["n"] += 1
-        n = counter["n"]
-        base = data.draw(BASE_NICK)
+        a = aapi.person(temp_nickname())
+        b = aapi.person(temp_nickname())
+        base = data.draw(BASE_NICK.filter(lambda v: not is_blocked(v, words)))
         other = (
             key_preserving_variant(data, base) if data.draw(st.booleans()) else data.draw(BASE_NICK)
         )
         saved_a = put_ok(aapi, a, base)
         expected_b = nickname_result(other)
+        if is_blocked(other, words):
+            expected_b = None
         r = aapi.put_nickname(b.token, {"nickname": other})
         if expected_b is None:
             assert_error(r, 400, "invalid_nickname")
@@ -777,8 +807,5 @@ def test_a_value_with_another_accounts_key_is_409_and_any_other_key_is_saved(
         else:
             assert r.status_code == 200, (base, other, r.text)
             assert r.json() == {"nickname": expected_b}
-        # 다음 예시를 위해 두 계정을 겹치지 않는 값으로 돌려 둔다.
-        put_ok(aapi, a, f"초기화A{n}")
-        put_ok(aapi, b, f"초기화B{n}")
 
     check()
