@@ -1365,7 +1365,7 @@ function App(phone,cfg){
     +(np?'<button class="btn primary" type="button" data-act="endnext">다음 사람, '+esc(np)+'</button>'+homeBtn("line"):homeBtn("primary"))+'</article>';
   }else{var zn=zoneOfK(F.zone).n;
    leaf='<article class="leaf cur endleaf" aria-label="'+zn+' 끝"><h4>'+zn+' 답을 끝까지 넘겼어요</h4>'
-    +(nz?'<p>한 번 더 넘기면 '+nz.n+'의 답이 이어져요.</p><button class="btn primary" type="button" data-act="endnext">다음 구역, '+nz.n+'</button>'+homeBtn("line")
+    +(nz?'<p>한 번 더 넘기면 '+nz.n+'의 답이 이어져요.</p><button class="btn primary" type="button" data-act="endnext">다음 구역, '+nz.n+'로</button>'+homeBtn("line")
         :'<p>'+(fromList?'목록으로 돌아가':'트리로 돌아가')+' 다른 사람의 답도 읽어 봐요.</p>'+homeBtn("primary"))+'</article>';}
   var hasR=!end||!!nz;
   root.querySelector(".stage").innerHTML=(F.i>0?'<div class="leaf peek l" aria-hidden="true"></div>':'')+leaf+(hasR?'<div class="leaf peek r" aria-hidden="true"></div>':'');
