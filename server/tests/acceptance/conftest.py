@@ -50,6 +50,10 @@ for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
 # `SMS_SENDER`(#47)는 개발자 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 발송기 없음).
 # 기본 발송기가 필요한 테스트는 monkeypatch로 직접 정한다. 하위 프로세스도 이 환경을 물려받는다.
 os.environ.pop("SMS_SENDER", None)
+# `SOLAPI_*`(#64)도 비운다. 개발자 셸에 실제 솔라피 값이 있으면 `SMS_SENDER=solapi`를 쓰는 테스트가
+# 실제 문자를 보낼 수 있다. 솔라피 테스트는 가짜 솔라피만 쓴다(`support_solapi`).
+for _solapi in ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER"):
+    os.environ.pop(_solapi, None)
 _TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if _TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
