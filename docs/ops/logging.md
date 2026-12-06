@@ -220,7 +220,7 @@ gcloud logging metrics create retro_report_drops --config-from-file=/tmp/retro_r
 
 ## 평소 보기 (경보 없는 것)
 
-- 웹 오류: 오류 버킷에서 `jsonPayload.log_kind="client_error"`로 검색한다. 묶음은 `jsonPayload.route`, `jsonPayload.source`, `jsonPayload.browser`, `jsonPayload.os`로 본다. 보는 주기는 대표가 정한다(결정 문서 5-4는 날마다 한 번).
+- 웹 오류: 오류 버킷에서 `jsonPayload.log_kind="client_error"`로 검색한다. 묶음은 `jsonPayload.route`, `jsonPayload.source`, `jsonPayload.browser`, `jsonPayload.os`로 본다. 보는 주기(대표 결정 12-06): 서비스 출시 전에는 주 1회, 출시 뒤에는 날마다 한 번.
 - API 실패를 보고한 웹 오류는 `jsonPayload.api_request_id`로 같은 요청의 서버 줄(`jsonPayload.request_id`)을 찾는다.
 
 ## 배포 뒤 확인 (한 번)
