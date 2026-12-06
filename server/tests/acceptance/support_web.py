@@ -232,7 +232,9 @@ class WebApi(DeleteApi):
 WebAppFactory = Callable[..., WebApi]
 """`web_app_factory` 픽스처의 타입.
 
-`(*, origins=ORIGIN, app_clock=None, sms_sender=None, raise_server_exceptions=True) -> WebApi`.
+`(*, origins=ORIGIN, app_clock=None, sms_sender=None, raise_server_exceptions=True,
+origin_secret=None) -> WebApi`.
 
-`origins`가 `None`이면 `WEB_ORIGINS`를 지운 채로 `create_app()`을 부른다.
+`origins`가 `None`이면 `WEB_ORIGINS`를 지운 채로 `create_app()`을 부른다. `origin_secret`도 같다
+(`None`이면 `ORIGIN_SECRET`을 지운다).
 """
