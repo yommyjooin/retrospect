@@ -23,6 +23,40 @@
 - **막힌 것**: 없음.
 - **다음 시작점**: PR #135의 새 ❓ 표를 대표에게 → 답을 mobile-a4 14차로. 그다음 `design/current/flow-03-reveal.md` "문구" 표로 content-writer.
 
+---
+
+## 2026-12-06 (4) — #132 CI 줄이기: 트리거 나누기, 경로 필터 (PM → 서브에이전트)
+
+브랜치 `ci/132-trim-actions`, worktree `/home/claude/wt-132`.
+
+- **한 일**: "PR 제목"·"인수 테스트 보호"를 `.github/workflows/pr-checks.yml`로 옮김(모든 PR 이벤트). `ci.yml`은 `opened, synchronize, reopened`와 `main` push만. "변경 경로 감지" job(`dorny/paths-filter@v4`) + job 수준 `if`로 image·server(← server)·web(← web, server, `design/current/a4-base.css`)·e2e(← web) 건너뜀, `.github/workflows/**`는 모두. `workflow.md`에 "CI가 도는 때".
+- **결정과 이유**: job 수준 `if`만으로 한 파일에 두면 `edited` 실행이 같은 concurrency 그룹의 무거운 실행을 취소하고 "건너뜀"(=통과)으로 덮을 수 있어 파일을 나눔(그룹 `pr-checks-…`/`ci-…`). 감지 job이 실패하거나 push면 출력이 비어 무거운 job이 모두 돈다(`!= 'false'`, 실패 시 열림). job `name:`은 그대로.
+- **남은 일**: 머지 뒤 실제 PR에서 건너뜀이 필수 검사를 통과시키는지 확인. 결제 한도(12-06 초과)가 풀려야 Actions가 돈다.
+- **막힌 것**: Actions 결제 한도. 검증은 actionlint와 이벤트×경로 표로만 함.
+- **다음 시작점**: `.github/workflows/ci.yml`, `.github/workflows/pr-checks.yml`.
+
+---
+
+## 2026-12-06 (4) — #101·#117 flows 동기화: 문자 발송 실패 503, 남은 ❓, 12차 (PM, content-writer, planner, qa-reviewer)
+
+브랜치 `docs/101-117-flows-sync`.
+
+- **한 일**
+  - #101 1–4 상태 확인: 1·2는 v3에 이미 반영(해결됨), 3은 ❓마다 해결됨/바뀜/남음으로 나눔, 4(write 경로)는 남음 → 대표 결정.
+  - content-writer: 503 문구 후보 A·B·C → 대표 B.
+  - 대표 답을 `mobile-a4.md` "12-06 대표 결정 (12차)"에 적음(main의 11차 Q7-15 뒤, 끝 두 줄은 같은 날 뒤).
+  - planner: flows.md에 503 로그인·계정 삭제(인증번호 입력 화면으로), Q0-8·Q2-6·Q4-6·Q3-8 문구·Q4-16, 새로고침 반영. 10차·C-58은 main #125가 먼저 반영해, main 위로 다시 쌓으며 우리 몫만 얹음(e9f4c7c, 앞 판은 브랜치 backup/101-117-v1). requirements auth·account-delete 수용 기준 한 줄씩.
+  - PM: `web-client.md` 1-2 write 경로 줄을 "경로 아님, shallow 기록"으로. 이슈 #126(새로고침해도 시트·글쓰기·로그인 상태 보존, 인증번호 단계 제외).
+- **결정**: mobile-a4 12차. 503이면 인증번호 입력 화면, 상황 문구 줄 B, 남은 시간 3:00, 자동 재시도 없음. Q0-8 차례로 모두 + 초대 진입엔 첫 진입 안내 미룸. Q2-6 고쳐 남긴 답도 셈, 다시 남기기 안 셈. 글쓰기 경로 안 만들고 상태 보존(#126), 인증번호 단계 제외.
+- **남은 일**
+  1. designer: `system.md` 9-5를 Q0-8 차례 규칙에 맞춤(C-60 일부 남음), 흐름 01 시안 4-2F(503)를 인증번호 화면 상황 문구 줄로, 삭제 인증번호 503 상태.
+  2. content-writer: verify 503·삭제 확인 503 문장, 주인 없는 시즌 초대 말하는 이 줄(Q10-11).
+  3. frontend-dev #126. web 문구(#123)에 503 문장 B 포함되는지 확인.
+  4. ❓Q4-12 우선순위를 "막음 낮음"으로 올릴지(planner 권함, 새로고침 뒤 받은 문자를 쓰는 유일한 길).
+  5. 계약 확인(#76): 새 답 반짝임이 고쳐 남김과 다시 남기기·"저장"을 구분할 수 있어야 함.
+- **막힌 것**: 없음.
+- **다음 시작점**: flows.md 16-A(남은 ❓ 52개), 17절 C-60.
+
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
 브랜치 `design/flow-01-02-copy-8th`.
