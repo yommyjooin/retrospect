@@ -31,8 +31,8 @@
 - `User.nickname: str | None` — 1–20자 CHECK(`char_length`), 처음에는 `NULL`.
 - `User.nickname_key: str | None` — UNIQUE. `nickname`과 `nickname_key`는 둘 다 `NULL`이거나 둘 다 `NULL`이 아니다(DB CHECK). `nickname_key_of(nickname)`(아래 "닉네임 규칙"). `nickname`이 `NULL`이면 `NULL`. 두 열은 함께 바뀐다.
 - 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 그 값을 `PUT /me/nickname`으로 보냈을 때 `400 invalid_nickname`이 될 값이면(금지 글자, 보이는 글자 없음, 길이, 빈 키) 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0006은 이 계약의 규칙을 리비전 안에 고정해 두고 앱 코드를 import하지 않는다(나중에 규칙이 바뀌어도 0006의 동작은 같다). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
-- `User`의 사람 아이콘(#76 2a, 12-06 대표): 9개 정수 열 `icon_skin`, `icon_hair_style`, `icon_hair_color`, `icon_headwear`, `icon_headwear_color`, `icon_accessory`, `icon_accessory_color`, `icon_outfit_color`, `icon_scarf_color`(각각 아래 "사람 아이콘"의 범위 CHECK)와 `User.icon_key: str | None`(UNIQUE). 9개 열과 `icon_key`는 모두 `NULL`이거나 모두 `NULL`이 아니다. `nickname`이 `NULL`이면 아이콘도 `NULL`이고, `nickname`이 있으면 아이콘도 있다(DB CHECK). `icon_key`는 늘 `icon_key_of(그 계정의 9개 값)`이다.
-- 마이그레이션(2a): 이미 `nickname`이 있는 계정마다 아직 아무도 안 쓰는 `icon_key`의 아이콘을 하나씩 넣는다(지금 운영 데이터 없음). `downgrade`는 추가한 열·제약만 지운다.
+- `User`의 사람 아이콘(#76 2a, 12-06 대표): 9개 정수 열 `icon_skin`, `icon_hair_style`, `icon_hair_color`, `icon_headwear`, `icon_headwear_color`, `icon_accessory`, `icon_accessory_color`, `icon_outfit_color`, `icon_scarf_color`(각각 아래 "사람 아이콘"의 범위 CHECK)와 `User.icon_key: str | None`(UNIQUE). 9개 열과 `icon_key`는 모두 `NULL`이거나 모두 `NULL`이 아니다. `nickname`이 `NULL`이면 아이콘도 `NULL`이고, `nickname`이 있으면 아이콘도 있다(DB CHECK). `icon_key`는 늘 `icon_key_of(그 계정의 9개 값)`이고 이것을 DB가 보장한다(생성 열 또는 CHECK. 앱이 따로 계산해 넣지 않는다).
+- 마이그레이션 `0009`(리비전 id `"0009"`, `down_revision` `"0008"`, 2a): 이미 `nickname`이 있는 계정마다 아직 아무도 안 쓰는 `icon_key`의 아이콘을 하나씩 넣는다(지금 운영 데이터 없음). `downgrade`는 추가한 열·제약만 지운다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나.
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
@@ -125,8 +125,8 @@
 ### `POST /me/icon-candidates` (#76 2a)
 
 - 요청 본문은 보지 않는다.
-- 성공: `200 {"candidates": [Icon, ...]}` — 정확히 8개. 8개의 `icon_key`는 서로 다르고, 응답을 만들 때 어떤 계정의 `icon_key`와도 같지 않다. 서버는 후보를 잡아 두지 않는다(같은 후보가 다른 계정에게도 갈 수 있다). 후보는 안 쓰인 비교 키 중에서 무작위로 고른다(분포는 테스트하지 않는다). `headwear`·`accessory`가 0인 후보의 색 값도 범위 안이다.
-- 요청 제한: 이 계정의 수락된 요청이 `(now - 60초, now]`에 이미 10번이면, 또는 `(now - 3600초, now]`에 이미 100번이면 `429 {"error": "too_many_requests"}` + `Retry-After`(auth 계약의 `Retry-After` 규칙과 같다: 가장 늦게 풀리는 제한까지 남은 초를 올림, 1 이상). 거절된 요청은 세지 않는다. 계정 단위이고 다른 계정에 영향이 없다. 시각은 `clock()`.
+- 성공: `200 {"candidates": [Icon, ...]}` — 정확히 8개(안 쓰인 비교 키가 8개보다 적으면 남은 것 모두, 0개면 빈 배열). 닉네임을 이미 지은 계정도 부를 수 있다. 8개의 `icon_key`는 서로 다르고, 응답을 만들 때 어떤 계정의 `icon_key`와도 같지 않다. 서버는 후보를 잡아 두지 않는다(같은 후보가 다른 계정에게도 갈 수 있다). 후보는 안 쓰인 비교 키 중에서 무작위로 고른다(분포는 테스트하지 않는다). `headwear`·`accessory`가 0인 후보의 색 값도 범위 안이다.
+- 요청 제한: 이 계정의 수락된 요청이 `(now - 60초, now]`에 이미 10번이면, 또는 `(now - 3600초, now]`에 이미 100번이면 `429 {"error": "too_many_requests"}` + `Retry-After`(auth 계약의 `Retry-After` 규칙과 같다: 가장 늦게 풀리는 제한까지 남은 초를 올림, 1 이상). "수락된 요청"은 `200`으로 끝난 요청이다. 거절된 요청(`429`, `401`, `503`)은 세지 않는다. 계정 단위이고 다른 계정에 영향이 없다. 시각은 `clock()`.
 - 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 아이콘 값·`icon_key`·닉네임이 없다(안 쓰였는지는 후보의 비교 키를 조건으로 넣어 확인한다).
 - 동시성: 같은 계정이 동시에 많이 요청해도 제한을 넘는 수락은 없다. 응답은 `200` 또는 `429`뿐이다.
 
@@ -136,7 +136,7 @@
 - 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다: ① `400 invalid_body` ② `nickname`(`PUT /me/nickname`과 같은 규칙) `400 invalid_nickname` ③ `icon` `400 invalid_icon` ④ 이미 닉네임이 있는 계정이면: 저장된 `nickname_key`와 요청 닉네임의 키가 같고 저장된 아이콘 9개 값이 요청과 모두 같으면 `200 {"nickname", "icon"}`(저장된 값, 바뀌는 것 없음), 아니면 `409 profile_exists` ⑤ 다른 계정의 `nickname_key`와 같으면 `409 nickname_taken` ⑥ 다른 계정의 `icon_key`와 같으면 `409 icon_taken`.
 - 성공: `201 {"nickname": str, "icon": Icon}`. `nickname`·`nickname_key`·아이콘 9개 값·`icon_key`를 한 트랜잭션으로 저장한다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 서버가 준 후보인지는 따지지 않는다(범위 안이고 아무도 안 쓰면 받는다, 12-06 N3).
-- 동시성: 서로 다른 계정이 같은 `icon_key`(또는 같은 `nickname_key`)로 동시에 요청하면 정확히 하나만 `201`이고 나머지는 `409 icon_taken`(또는 `409 nickname_taken`)이다. 같은 계정이 동시에 여러 번 요청하면 저장은 한 번이고 응답은 `201`·`200`·`409 profile_exists`뿐이다. 어느 경우도 `503`이 아니다.
+- 동시성: 서로 다른 계정이 같은 `icon_key`(또는 같은 `nickname_key`)로 동시에 요청하면 정확히 하나만 `201`이고 나머지는 `409 icon_taken`(또는 `409 nickname_taken`)이다. 같은 계정이 동시에 여러 번 요청하면 저장은 한 번이고, 먼저 저장한 요청이 `201`, 나머지는 ④의 규칙대로 `200` 또는 `409 profile_exists`다. 어느 경우도 `503`이 아니다.
 
 ### `PUT /me/nickname`
 
@@ -182,7 +182,7 @@
   - 시즌당 답이 최대 1000개라 `participants`는 최대 1001개다(참여자 1000 + 시즌 주인). 페이지를 나누지 않는다.
   - `len(participants)`는 `season.people_count`와 같다.
 - 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·아이콘 값(9개 열)·`icon_key`가 없다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
 - 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
 
 ### `GET /invites/{code}/answers`
@@ -202,7 +202,7 @@
   1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
   2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
 - 공개 전 요청의 응답에는 다른 계정의 답 `id`, 닉네임, `created_at`이 나오지 않는다(`next_cursor` 포함).
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·아이콘 값(9개 열)·`icon_key`가 없다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
 - 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
 
 ### 페이지 나누기 (공통, #44)
