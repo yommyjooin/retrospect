@@ -1,5 +1,5 @@
-// CI가 인수 테스트를 조용히 건너뛰지 않는다(#87). npm run test는 Node 환경이라 tests/acceptance(브라우저)를 돌리지 않는다.
-// 그래서 CI 웹 작업이 npm run test:acceptance를, web-e2e 작업이 tests/acceptance의 *.e2e.ts를 돌리는지 본다.
+// CI가 인수 테스트를 조용히 건너뛰지 않는다(#87, #88). npm run test는 Node 환경이라 tests/acceptance의 Node 인수 테스트(scene)만 돌리고
+// 브라우저 인수 테스트(tests/acceptance/ui)는 뺀다. 그래서 CI 웹 작업이 npm run test:acceptance를, web-e2e 작업이 tests/acceptance의 *.e2e.ts를 돌리는지 본다.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
@@ -15,11 +15,12 @@ function job(name: string): string {
 }
 
 describe('CI가 인수 테스트를 돌린다', () => {
-	it('npm run test(vite.config.ts)는 tests/acceptance를 포함하지 않는다: 따로 돌아야 한다', () => {
+	it('npm run test(vite.config.ts)는 브라우저 인수 테스트 tests/acceptance/ui를 빼고 따로 돈다', () => {
 		const vite = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8');
 		const include = /include: \[([^\]]*)\]/.exec(vite)?.[1] ?? '';
+		const exclude = /exclude: \[([^\]]*)\]/.exec(vite)?.[1] ?? '';
 		expect(include).toContain('tests/rules');
-		expect(include).not.toContain('acceptance');
+		expect(exclude).toContain("'tests/acceptance/ui/**'");
 		const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')) as {
 			scripts: Record<string, string>;
 		};
@@ -33,7 +34,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 	});
 
 	it('web-e2e 작업의 playwright가 tests/acceptance의 *.e2e.ts를 줍는다', () => {
-		expect(job('web-e2e')).toMatch(/npx playwright test --project=chromium-360 --project=chromium-390/);
+		const e2e = job('web-e2e');
+		expect(e2e).toMatch(/npx playwright test --project=chromium-360 --project=chromium-390/);
+		// 인수 테스트 e2e가 목록에서 빠지면 실패하는 단계가 있다(장면, 시트).
+		expect(e2e).toContain('acceptance/scene/scene.e2e.ts');
+		expect(e2e).toContain('acceptance/ui/sheet.e2e.ts');
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);

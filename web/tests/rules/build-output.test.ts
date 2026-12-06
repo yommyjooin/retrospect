@@ -11,7 +11,7 @@ let headers = '';
 let html = '';
 
 beforeAll(() => {
-	// 운영 빌드: 데모 플래그를 셸에서 물려받지 않게 지운다(frontend.md 5절 "데모 경로").
+	// 운영 빌드: 데모 플래그를 지운 환경으로 돈다(바깥 셸에 VITE_DEMO_ROUTES가 있어도). 데모 경로 /demo/*, /dev/*가 빠진 build/를 본다(frontend.md 5절).
 	const env = { ...process.env };
 	delete env.VITE_DEMO_ROUTES;
 	execFileSync('npm', ['run', '--silent', 'build'], { cwd: web, stdio: 'pipe', env });
@@ -91,6 +91,16 @@ describe('빌드 결과', () => {
 			expect(text, f).not.toMatch(/url\((["']?)(https?:)?\/\//);
 			// font-src 'self'라 data: 글꼴은 막힌다. 빌드가 글꼴을 파일로 두어야 한다.
 			expect(text, f).not.toMatch(/url\((["']?)data:font/);
+		}
+	});
+
+	it('데모 경로(/dev/*)의 화면 조각이 운영 빌드에 없다(web-client-scene.md 4절)', () => {
+		// routes/dev/scene/SceneDemo.svelte의 표식. 데모 빌드(VITE_DEMO_ROUTES=1)에만 들어간다.
+		const mark = 'retrospect-demo-route';
+		const src = readFileSync(join(web, 'src/routes/dev/scene/SceneDemo.svelte'), 'utf8');
+		expect(src, '표식이 데모 화면에 있어야 이 검사가 뜻을 가진다').toContain(mark);
+		for (const f of allFiles(build).filter((n) => /\.(js|html)$/.test(n))) {
+			expect(readFileSync(f, 'utf8'), f).not.toContain(mark);
 		}
 	});
 });
