@@ -132,13 +132,14 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 | `database-url` | `postgresql+asyncpg://retrospect:<비밀번호>@/retrospect?host=/cloudsql/<연결 이름>` |
 | `phone-aead-keyset` | 4단계 3번이 넣는다 |
 | `phone-mac-keyset` | 4단계 3번이 넣는다 |
+| `origin-secret` | 기본 주소 직접 접근 막기 비밀(#80). 만들기 `openssl rand -base64 48 \| tr '+/' '-_' \| tr -d '='`, `gcloud secrets create origin-secret --data-file=-`로 넣는다. 값은 파일·채팅에 남기지 않는다 |
 
 - `database-url`의 유닉스 소켓 형식(`?host=/cloudsql/...`)은 2026-11-20 로컬 asyncpg로 확인했다(소켓 디렉터리를 `host`로 넘김).
 - `KMS_KEK_URI`는 비밀이 아니다. 서비스의 일반 환경 변수로 넣는다.
 
 ## 6. 서비스 계정과 권한 (대표)
 
-1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 세 비밀에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
+1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 네 비밀(`database-url`, `phone-aead-keyset`, `phone-mac-keyset`, `origin-secret`)에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
 2. 배포용 `retrospect-deploy@`: `roles/run.developer`, Artifact Registry 저장소에 `roles/artifactregistry.writer`, 실행용 계정에 `roles/iam.serviceAccountUser`.
 3. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다. 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
 4. 키 파일(JSON)은 만들지 않는다.
@@ -179,7 +180,12 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
 - `SMS_SENDER`는 넣지 않는다. 솔라피 발송기가 들어오기 전까지 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)은 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
 - `WEB_ORIGINS=https://retro.dogu.im`을 `--set-env-vars`에 넣는다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retro.dogu.im/seasons -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retro.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
-- `ORIGIN_SECRET`(#80, 기본 주소 직접 접근 막기): Secret Manager `origin-secret`에 두고 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 더한다. 같은 값을 Worker에 `wrangler secret put ORIGIN_SECRET`으로 넣는다. 순서는 Worker 먼저, Cloud Run 나중(`infra/worker/README.md` "배포 절차"). 배포 뒤 `curl -i https://<run.app 주소>/health/db`가 404, `https://api.retro.dogu.im/health/db`가 200인지 본다.
+- `ORIGIN_SECRET`(#80, 기본 주소 직접 접근 막기). 처음 배포는 Worker의 `UPSTREAM_URL`에 Cloud Run 주소가 필요해서 이 순서다:
+  1. 위 명령으로 `ORIGIN_SECRET` 없이 배포한다(검사 꺼짐). 출력된 기본 주소(`https://retrospect-api-….a.run.app`)를 적는다.
+  2. Worker: `infra/worker/README.md` "배포 절차"대로 같은 비밀값을 `wrangler secret put ORIGIN_SECRET`, `UPSTREAM_URL`에 1의 주소, `wrangler deploy`.
+  3. Cloud Run에 비밀을 건다: `gcloud run services update retrospect-api --region=asia-northeast3 --update-secrets=ORIGIN_SECRET=origin-secret:latest`. 새 리비전이 뜬다.
+  4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retro.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
+  - 다음 배포부터는 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 함께 넣는다(빠뜨리면 그 리비전은 검사가 꺼진다).
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산
