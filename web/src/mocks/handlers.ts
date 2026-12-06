@@ -32,7 +32,7 @@ const QUESTIONS: Question[] = [
 	{ id: '6f0b1c4e-0000-4000-8000-000000000004', position: 4, text: '오늘 받은 선물은 무엇인가요?', answer_phase: 'after_reveal' }
 ];
 
-/** 다른 참여자(공개 전이라 본문은 null이다) */
+/** 다른 참여자의 답. 공개 전이라 이 행은 내려주지 않고, 함께한 사람 수·참여자 목록에만 쓴다(계약 answers, #76) */
 const OTHERS: Answer[] = [
 	{ id: 'a1', question_id: QUESTIONS[0]!.id, author_nickname: '눈오리', created_at: '2026-12-01T03:00:00Z', body: null, is_mine: false },
 	{ id: 'a2', question_id: QUESTIONS[1]!.id, author_nickname: '몽글', created_at: '2026-12-02T03:00:00Z', body: null, is_mine: false },
@@ -66,8 +66,17 @@ function season() {
 		object_type: 'tree' as const,
 		reveal_at: revealAt(),
 		questions: QUESTIONS,
-		answer_count: OTHERS.length + state.mine.length
+		people_count: people().length
 	};
+}
+
+/** 함께한 사람: 답이 있는 계정. 닉네임 코드 포인트 오름차순(계약 answers SeasonSummary.participants) */
+function people(): { nickname: string; is_me: boolean }[] {
+	const byName = new Map<string, boolean>();
+	for (const a of [...OTHERS, ...state.mine]) byName.set(a.author_nickname, a.is_mine || (byName.get(a.author_nickname) ?? false));
+	return [...byName]
+		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+		.map(([nickname, is_me]) => ({ nickname, is_me }));
 }
 
 function normalize(raw: string): string | null {
@@ -168,21 +177,13 @@ export const handlers = [
 		if (!state.loggedIn) return unauthorized();
 		const gate = await seasonGate(String(params.code));
 		if (gate) return gate;
-		const all = [...OTHERS, ...state.mine];
 		const summary = participant()
 			? {
 					questions: QUESTIONS.map((q) => ({
 						question_id: q.id,
-						answer_count: all.filter((a) => a.question_id === q.id).length,
 						has_mine: state.mine.some((a) => a.question_id === q.id)
 					})),
-					participants: [
-						...new Map(
-							[...all]
-								.sort((a, b) => a.created_at.localeCompare(b.created_at))
-								.map((a) => [a.author_nickname, { nickname: a.author_nickname, is_me: a.is_mine }])
-						).values()
-					]
+					participants: people()
 				}
 			: null;
 		return HttpResponse.json({ season: season(), viewer: { is_owner: false, is_participant: participant() }, summary });
@@ -191,7 +192,8 @@ export const handlers = [
 		if (!state.loggedIn) return unauthorized();
 		const gate = await seasonGate(String(params.code));
 		if (gate) return gate;
-		const answers = participant() ? [...OTHERS, ...state.mine] : [];
+		// 모의 시즌은 공개 전이다: 보는 계정의 답만 준다(남의 답 행은 주지 않는다, 계약 answers #76)
+		const answers = participant() ? [...state.mine] : [];
 		return HttpResponse.json({ answers, next_cursor: null });
 	}),
 	http.post('*/invites/:code/answers', async ({ params, request }) => {

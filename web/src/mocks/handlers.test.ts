@@ -50,11 +50,14 @@ describe('모의 API', () => {
 		const summary = await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } });
 		expect(summary.data).toMatchObject({ viewer: { is_participant: true } });
 		expect(JSON.stringify(summary.data)).toContain('"is_me":true');
-		// 남의 답 본문은 null이다(공개 전)
+		// 공개 전에는 남의 답 행이 오지 않는다(계약 answers, #76). 함께한 사람 수는 온다
 		const answers = (await api.request('GET', '/invites/{code}/answers', { params: { code: '7K3M-Q9TD' } })).data as {
 			answers: { is_mine: boolean; body: string | null }[];
 		};
-		expect(answers.answers.filter((a) => !a.is_mine).every((a) => a.body === null)).toBe(true);
+		expect(answers.answers.length).toBeGreaterThan(0);
+		expect(answers.answers.every((a) => a.is_mine)).toBe(true);
+		expect(JSON.stringify(summary.data)).not.toContain('answer_count');
+		expect(summary.data).toMatchObject({ season: { people_count: 4 } });
 	});
 
 	it('받기 429는 Retry-After를 준다(번호 끝 4201 → 42초)', async () => {
