@@ -237,6 +237,7 @@ gcloud logging metrics create retro_report_drops --config-from-file=/tmp/retro_r
 8. Cloud Run 기본 지표: Metrics Explorer에서 `run.googleapis.com/request_count`의 레이블에 주소가 없는지, `response_code_class`가 있는지 본다(경보 2의 가정).
 9. 경보: 각 정책 "미리 보기". 경보 1은 시험 리비전에서 `ERROR` 5건으로 한 번 울려 메일이 오는지 본다. 경보 5는 미리 보기 값이 버린 수의 합인지 줄 수인지 본다.
 10. 비용: 한 달 뒤 결제 보고서에서 Cloud Logging 받기(월 50GiB 무료 안인지)와 Monitoring 경보 요금을 본다(가격은 PM 12-06 조사, 이 문서에서 확인하지 않음).
+11. WebSocket 접속 줄: 요청 버킷에서 `"WebSocket "`을 검색해 줄이 없는지 본다(접속 주소·경로가 남으면 안 된다, 계약 "등급 규칙").
 
 ## 되돌리기
 

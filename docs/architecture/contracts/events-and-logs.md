@@ -73,10 +73,13 @@
 
 ## 등급 규칙
 
+- 로거 이름(명확화 12-06): 요청 로그는 `app.requests`, 행동 이벤트는 `app.events`, 서버 오류는 지금처럼 `app.api.common`(`log_failure`).
+
 - 요청 로그: 응답 상태가 `500` 이상이면 `WARNING`, 그 밖(`2xx`·`3xx`·`4xx`)은 `INFO`. `4xx`는 `ERROR`가 아니다.
 - `log_failure`: 지금 규칙 그대로(server-foundation "예외 로그"): DB 오류(`SQLAlchemyError`·`OSError`)는 `WARNING`, 그 밖(프로그래밍 오류, naive 시계)은 `ERROR`, 문자 발송 실패는 `WARNING`.
 - 이벤트 줄, `page_view`, `web_vital`: `INFO`. `client_error`: `ERROR`(`client-reports.md`).
 - uvicorn WebSocket 줄: 로거 `uvicorn.error`의 메시지가 정확히 `ASGI callable returned without completing handshake.`인 레코드는 핸들러에 닿기 전에 등급이 `DEBUG`가 된다(`levelno == logging.DEBUG`, `levelname == "DEBUG"`). 그래서 표준 출력에 나가지 않는다(아래 "표준 출력 등급"). 같은 로거의 다른 메시지와 다른 로거의 같은 메시지는 바꾸지 않는다. (결정 12-06, uvicorn 0.54 `websockets_sansio_impl.py`·`wsproto_impl.py`의 글 그대로.)
+- uvicorn WebSocket 접속 줄: 로거 `uvicorn.error`의 레코드 중 서식(`record.msg`)이 `%s - "WebSocket %s"`로 시작하는 것(`404`·`403`·`[accepted]` 모두)은 어느 핸들러에도 닿지 않는다(버린다). 이유: 접속 주소와 실제 경로·쿼리(초대 코드)가 들어간다. 그 밖의 `uvicorn.error` 메시지는 위 handshake 줄 말고는 바꾸지 않는다. WebSocket 연결 요청이 요청 로그 줄을 남기는지는 정하지 않는다. (QA 반려 뒤 대표 승인 12-06.)
 - 표준 출력 등급: `INFO` 이상만 나간다. `DEBUG`는 나가지 않는다.
 - `uvicorn.access` 로거는 아무것도 내보내지 않는다(어느 핸들러에도 닿지 않는다). 이유: 요청 줄에 실제 경로(초대 코드)가 들어간다. 요청 로그(아래)가 대신한다.
 
@@ -99,7 +102,7 @@
 | `message` | `"request"` |
 | `request_id` | 응답 `X-Request-Id` 값 |
 | `method` | 요청 메서드(대문자) |
-| `route` | 경로 틀. 맞는 라우트가 없으면(없는 경로 `404`) `null` |
+| `route` | 경로 틀. API 엔드포인트에 맞을 때만 값이 있다. 없는 경로 `404`와 FastAPI 문서 경로(`/docs`, `/redoc`, `/openapi.json`)는 `null`. `405`의 값은 정하지 않는다(명확화 12-06) |
 | `status` | 응답 상태 코드(정수) |
 | `duration_ms` | 0 이상 정수. 요청을 받아 응답을 끝낼 때까지(단조 시계) |
 | `platform` | 웹 요청(auth.md "웹 요청")이면 `"web"`, 아니면 `"other"` |

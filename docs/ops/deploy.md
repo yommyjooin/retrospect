@@ -308,7 +308,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 1. 문자 발송기: 솔라피 발송기 구현과 `SMS_SENDER` 값(#64, 대표 승인, 비용). 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
-3. 요청 크기 상한, IP별 제한, 요청 ID. 요청 ID와 클라이언트 보고의 IP별 횟수는 계약 확정(`contracts/events-and-logs.md`, `contracts/client-reports.md`, #80), 구현 예정.
+3. 요청 크기 상한, IP별 제한, 요청 ID. 요청 ID는 구현됨(`contracts/events-and-logs.md`, #80 PR ①). 클라이언트 보고의 IP별 횟수는 계약 확정(`contracts/client-reports.md`), 구현 예정(#80 PR ②).
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
 5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retro.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
