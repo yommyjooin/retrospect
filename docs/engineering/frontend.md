@@ -52,7 +52,7 @@ web/src/
 
 ## 4. 테스트
 
-- 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 걸기 → 공개일에 열기.
+- 기능별 컴포넌트 테스트(Vitest)와 주요 흐름 E2E(Playwright): 인증 → 닉네임 → 답 남기기 → 공개일에 열기.
 - 인수 테스트는 `web/tests/acceptance/`, test-designer가 계약과 화면 명세로 먼저 쓴다(`docs/engineering/testing.md`).
 - 원칙 검사(48px·13px·대비·본문 누출·JS에 토큰 없음)는 `docs/architecture/web-client-rules.md` 1절.
 

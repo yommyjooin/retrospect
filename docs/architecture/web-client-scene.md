@@ -145,7 +145,7 @@ type Icon = {
 
 - 모듈: `lib/scene/sprites/person/`
   - `parts.ts`: 부위 목록과 색.
-  - `render.ts`: `renderPerson(icon, size)`가 칸 격자(팔레트 번호 배열)를 돌려준다. `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`).
+  - `render.ts`: `renderPerson(icon, size)`가 글자 지도(`map`)와 글자 → 색(`colors`)을 돌려준다(테두리는 `withOutline`으로 1칸씩 붙어 큰 그림 20×22칸, 목록 14×14칸). `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`).
   - `back.ts`: `renderBack(colors)`가 뒷모습 7×11칸(`FIG_BACK`)을 돌려준다.
   - `describe.ts`: `describePerson(icon)`가 스크린리더 이름을 만든다("갈색 긴 머리, 분홍 리본, 파란 옷"). 피부색은 읽지 않는다(flow-01-entry.md).
 - 결정적: 같은 `icon`은 늘 같은 격자다. `render.ts`는 무작위·시각·기기 값을 쓰지 않는다.
@@ -171,7 +171,7 @@ type Icon = {
   2. "다른 얼굴"을 누르면 그 후보로 덮어쓴다.
   3. 프로필 저장(`POST /me/profile` `201`·`200`)이 성공하면 지운다. `icon_taken`이면 다음 후보로 덮어쓴다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5).
   - 이유: 얼굴이 바뀌면 "내 얼굴을 받았다"는 느낌이 깨진다. 값은 개인정보가 아니다. 임시 저장한 후보는 서버가 잡아 두지 않으므로 저장 때 `icon_taken`이 날 수 있다(위 오류 처리).
-- 사실(12-06): 지금 코드의 `IconDraft` 타입(`lib/platform/types.ts`)은 옛 문자열 모양이고, 흐름 01 닉네임 짓기(#89)는 아직 `PUT /me/nickname`을 쓴다. 새 계약으로 옮기는 작업에서 `Icon` 객체로 바꾼다(예정).
+- 적용(#118): `IconDraft` 타입(`lib/platform/types.ts`)은 `Icon` 객체 모양이다(platform은 api를 import하지 못해 같은 키로 따로 적는다). 흐름 01 닉네임 짓기는 `POST /me/icon-candidates` + `POST /me/profile`을 쓴다.
 
 ### 3-5. 테스트
 
@@ -199,7 +199,7 @@ type Icon = {
 | `sprites/grid.ts` | 칸 격자. 칸마다 불투명 단색 하나 |
 | `sprites/yard.ts` | 캔버스 130×96칸 그림(시안 `Y3.paint`를 옮김). 트리 칸 판별 `inTree` |
 | `sprites/ground.ts` | 위 하늘 띠(`addBands`), 아래 앞쪽 눈 바닥(`addFore`) |
-| `sprites/placeholder-person.ts` | 사람 아이콘 전 임시 그림(4-5). 사람 아이콘 이슈에서 지운다 |
+| `sprites/person/` | 사람 그림(#118): `parts.ts` 부위 표, `render.ts` 큰·작은·목록 그림, `describe.ts` 스크린리더 이름(피부 없음), `back.ts` 뒷모습(무작위 색) |
 | `draw/index.ts` | `drawScene`: 칸 격자를 기기 픽셀로 칠한다 |
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
@@ -269,7 +269,7 @@ type Icon = {
 
 - `ScenePerson.state` 값: `'waiting'`(공개 전 눈길에서 기다리는 사람) 하나. 연출·얼굴 장식 상태는 그 이슈에서 더한다(예정).
 - `ScenePerson.icon`: 3-1의 문자열 모양(`"1.2.0.5.3.1.6.4"`). 지금은 그리지 않는다.
-- 사람 아이콘 전 임시 그림: 뒷모습 모양(`FIG_BACK`) + 한 벌 색(시안 30명 실루엣 색). 닉네임·`icon`과 상관없이 모두 같다. 사람 아이콘 이슈가 `renderPerson`·`renderBack`으로 바꾼다(예정).
+- 사람 그림(#118): 아이콘이 있는 사람은 `renderPerson(icon, 'small')`, 없는 사람(로그인 전·남기기 전 `people_count`만큼, 최대 10명)은 `renderBack`(얼굴 없음). 뒷모습 색은 `Scene.svelte`가 띄울 때 뽑은 씨앗(`DrawOptions.backSeed`)으로 무작위다.
 - `colorTheme` → 장면 상자 클래스: `THEME_CLASS`(`night` → `theme-night`, `fir` → `theme-fir`). `tokens.css`의 색 테마 클래스와 하나씩 맞는다(인수 테스트 `palette.test.ts`).
 
 ### 4-6. 데모 경로
