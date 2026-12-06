@@ -1,6 +1,6 @@
 // 흐름 01 화면을 따라가는 손잡이. 셀렉터는 역할·이름·명세의 입력 속성만 쓴다(README "구현이 맞춰야 할 공개 이름").
 import { expect, type Locator, type Page } from '@playwright/test';
-import { CODE, QUESTIONS, routeKey, type FakeApi, type Question } from './fake-api';
+import { CODE, QUESTIONS, routeKey, type FakeApi, type Icon, type Question } from './fake-api';
 
 export const YARD_PATH = `/i/${CODE}`;
 export const PHONE_INPUT = '010-1234-5678';
@@ -20,7 +20,8 @@ export const myAnswerRow = (p: Page, q: Question) =>
 		exact: true
 	});
 export const paper = (p: Page) => p.locator('textarea');
-export const hangButton = (p: Page) => p.getByRole('button', { name: '걸기', exact: true });
+/** 글쓰기 머리의 주 버튼. 동사는 "남기기"(12-06 3차) */
+export const leaveButton = (p: Page) => p.getByRole('button', { name: '남기기', exact: true });
 export const closeWriter = (p: Page) => p.getByRole('button', { name: '쓰지 않고 닫기', exact: true });
 /** 글이 있는 role=status(토스트·말풍선). 빈 알림 자리는 세지 않는다. */
 export const statusWith = (p: Page, text: string | RegExp) => p.getByRole('status').filter({ hasText: text });
@@ -41,7 +42,14 @@ export const fixNumber = (p: Page) =>
 		.getByRole('button', { name: '번호 고치기', exact: true })
 		.or(p.getByRole('link', { name: '번호 고치기', exact: true }));
 export const nicknameField = (p: Page) => p.getByLabel('닉네임', { exact: true });
-export const nicknameConfirm = (p: Page) => p.getByRole('button', { name: '이 이름으로 걸기', exact: true });
+export const nicknameConfirm = (p: Page) =>
+	p.getByRole('button', { name: '이 이름으로 남기기', exact: true });
+/** 닉네임 짓기의 "다른 얼굴"(flow-01-entry.md 5-1, web-client-scene.md 3-3) */
+export const otherFace = (p: Page) => p.getByRole('button', { name: '다른 얼굴', exact: true });
+/** 닉네임 짓기의 큰 사람 그림: role="img", 이름에 부위 말(… 머리, … 옷)이 든다(person-icon-parts.md 4절 낭독 이름) */
+export const faceImg = (p: Page) => p.getByRole('img', { name: /머리.*옷/ });
+/** 로그인 전·남기기 전 눈길 위 뒷모습 사람 버튼(flow-01-entry.md "가린 사람", web-client-scene.md 4-4) */
+export const waitingPeople = (p: Page) => p.getByRole('button', { name: '기다리는 사람', exact: true });
 export const alertWith = (p: Page) => p.getByRole('alert').filter({ hasText: /\S/ });
 
 /** 초대 링크를 열고 마당(트리 버튼)이 보일 때까지 */
@@ -63,9 +71,9 @@ export async function openWriter(page: Page, q: Question = first()): Promise<voi
 	await expect(paper(page)).toBeVisible();
 }
 
-/** 걸기 → 로그인 시트 → 번호 → 인증번호까지(인증번호 칸이 보이는 데까지) */
+/** 남기기 → 로그인 시트 → 번호 → 인증번호까지(인증번호 칸이 보이는 데까지) */
 export async function goToOtp(page: Page): Promise<void> {
-	await hangButton(page).click();
+	await leaveButton(page).click();
 	await phoneLogin(page).click();
 	await expect(phoneField(page)).toBeVisible();
 	await phoneField(page).pressSequentially(PHONE_DIGITS);
@@ -168,7 +176,7 @@ export async function placeholderCount(page: Page): Promise<number> {
 	return page.locator('[placeholder]').count();
 }
 
-/** 탭 수 세기(명세 flows 1-A "탭 수": 트리(1) → 질문 줄(2) → 걸기(3), 글 입력·로그인 입력은 세지 않는다) */
+/** 탭 수 세기(명세 flows 1-A "탭 수": 트리(1) → 질문 줄(2) → 남기기(3), 글 입력·로그인 입력은 세지 않는다) */
 export class TapCounter {
 	count = 0;
 	async tap(target: Locator): Promise<void> {
@@ -184,4 +192,82 @@ export class TapCounter {
 /** 계약 경로 틀 key("METHOD /path")의 첫 호출 순번. 없으면 -1 */
 export function firstCallIndex(api: FakeApi, key: string): number {
 	return api.calls.findIndex((c) => routeKey(c.method, c.path) === key);
+}
+
+// --- 사람 아이콘(person-icon-parts.md 1·4·5절) ---
+const HAIR_NAMES = ['검은', '갈색', '밤빛', '금빛', '회색', '빨간', '파란', '분홍'];
+const STYLE_NAMES = ['짧은', '긴', '단발', '양갈래'];
+const HEADWEAR_NAMES = ['', '털모자', '귀마개', '베레모', '리본'];
+const CLOTH_NAMES = ['빨간', '파란', '초록', '노란', '보라', '주황', '분홍', '크림색'];
+
+/** 낭독 이름의 앞부분(머리 → 모자 → 장신구 → 옷). 목도리는 테마가 정해 여기서는 보지 않는다. 피부는 말하지 않는다. */
+export function lookWordsUpToOutfit(i: Icon): string {
+	const parts = [`${HAIR_NAMES[i.hair_color]} ${STYLE_NAMES[i.hair_style]} 머리`];
+	if (i.headwear !== 0) parts.push(`${CLOTH_NAMES[i.headwear_color]} ${HEADWEAR_NAMES[i.headwear]}`);
+	if (i.accessory !== 0) parts.push(`${CLOTH_NAMES[i.accessory_color]} 안경`);
+	parts.push(`${CLOTH_NAMES[i.outfit_color]} 옷`);
+	return parts.join(', ');
+}
+
+export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** 지금 보이는 큰 얼굴이 이 아이콘인가(낭독 이름으로) */
+export async function expectFace(page: Page, icon: Icon): Promise<void> {
+	await expect(faceImg(page)).toHaveAccessibleName(new RegExp(escapeRe(lookWordsUpToOutfit(icon))));
+}
+
+/** 색 목록(person-icon-parts.md 5절). 대문자 #RRGGBB */
+export const SKIN_HEX = ['#F7DCC4', '#EFC29C', '#D29A6C', '#A86A40', '#6F4327'];
+export const HAIR_HEX = [
+	'#231915',
+	'#5A2A2A',
+	'#C47A2C',
+	'#E3C46A',
+	'#9A9AA6',
+	'#A8302A',
+	'#3B4BA8',
+	'#EE7A96'
+];
+export const CLOTH_HEX = [
+	'#D7263D',
+	'#2F6FB5',
+	'#2E7D4A',
+	'#F5C842',
+	'#8E5BB5',
+	'#FF8A1F',
+	'#F7B6C8',
+	'#F2E3C6'
+];
+
+/** 요소를 찍어 색값(#RRGGBB)마다 픽셀 수를 센다. 정수 배율 그림은 칸 색이 그대로 나온다. */
+export async function colorCounts(page: Page, target: Locator): Promise<Map<string, number>> {
+	const png = await target.screenshot({ animations: 'disabled' });
+	const counts = await page.evaluate(async (b64) => {
+		const img = new Image();
+		img.src = `data:image/png;base64,${b64}`;
+		await img.decode();
+		const c = document.createElement('canvas');
+		c.width = img.width;
+		c.height = img.height;
+		const ctx = c.getContext('2d');
+		if (!ctx) return [] as [string, number][];
+		ctx.drawImage(img, 0, 0);
+		const d = ctx.getImageData(0, 0, c.width, c.height).data;
+		const m = new Map<string, number>();
+		for (let k = 0; k < d.length; k += 4) {
+			if ((d[k + 3] ?? 0) < 255) continue;
+			const hex =
+				`#${[d[k], d[k + 1], d[k + 2]].map((x) => (x ?? 0).toString(16).padStart(2, '0')).join('')}`.toUpperCase();
+			m.set(hex, (m.get(hex) ?? 0) + 1);
+		}
+		return [...m.entries()];
+	}, png.toString('base64'));
+	return new Map(counts);
+}
+
+/** 요소의 접근 가능한 이름(aria 스냅샷의 첫 줄에서) */
+export async function accessibleName(target: Locator): Promise<string> {
+	const snap = await target.ariaSnapshot();
+	const m = /^- \w+ "((?:[^"\\]|\\.)*)"/.exec(snap.trim());
+	return m?.[1] ?? '';
 }

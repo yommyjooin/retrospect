@@ -1,8 +1,8 @@
-// 걸기 → 로그인 시트(번호 → 인증번호 → 처음이면 닉네임) → 쓰던 글 그대로 걸림 → 마당.
+// 남기기 → 로그인 시트(번호 → 인증번호 → 처음이면 닉네임·얼굴) → 쓰던 글 그대로 남음 → 마당.
 // 명세: docs/design/flows.md 1-A 화면 순서·탭 수, 3절 분기표·로딩, 4절 화면 순서·분기표, 4-B 닉네임 짓기,
 // web-client-parts.md 2-4·2-5·2-6 2, web-client-auth.md 2-2·2-6·4절, flow-01-entry.md 4-1–6-2.
 import { expect, test } from '@playwright/test';
-import { API_ORIGIN, CODE, fetchLog, installApi } from './fake-api';
+import { API_ORIGIN, CODE, ICON_KEYS, fetchLog, installApi } from './fake-api';
 import {
 	PHONE_DIGITS,
 	TapCounter,
@@ -13,7 +13,7 @@ import {
 	first,
 	firstCallIndex,
 	goToOtp,
-	hangButton,
+	leaveButton,
 	meButton,
 	myAnswerRow,
 	nicknameConfirm,
@@ -36,10 +36,10 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const BODY = '바다 앞 작은 카페';
-const HUNG = /^걸었어요$/;
+const LEFT = /^남겼어요$/;
 
-test.describe('first hang with login', () => {
-	test('first_timer_hangs_after_phone_code_and_nickname_and_lands_on_yard_with_my_answer', async ({
+test.describe('first leave with login', () => {
+	test('first_timer_leaves_after_phone_code_and_nickname_and_lands_on_yard_with_my_answer', async ({
 		page
 	}) => {
 		const api = await installApi(page, { isNewUser: true });
@@ -54,7 +54,7 @@ test.describe('first hang with login', () => {
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
 
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${CODE}`);
 		await expect(paper(page)).toBeHidden();
 		await expect(questionSheet(page)).toBeHidden();
@@ -68,44 +68,54 @@ test.describe('first hang with login', () => {
 		expect(api.callsTo('POST /auth/otp/verify')[0]?.body).toMatchObject({
 			code: api.otp
 		});
-		expect(api.callsTo('PUT /me/nickname')[0]?.body).toMatchObject({
-			nickname: '지니'
-		});
+		// 처음 짓기는 POST /me/profile 한 요청(닉네임 + 보인 얼굴 = 첫 후보, 아이콘 키 9개). PUT /me/nickname은 부르지 않는다(#118).
+		const profiles = api.callsTo('POST /me/profile');
+		expect(profiles).toHaveLength(1);
+		const sent = profiles[0]?.body as {
+			nickname: string;
+			icon: Record<string, unknown>;
+		};
+		expect(sent.nickname).toBe('지니');
+		expect(Object.keys(sent.icon).sort()).toEqual([...ICON_KEYS].sort());
+		expect(sent.icon).toEqual(api.candidateBatches[0]?.[0]);
+		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 		const posts = api.callsTo('POST /invites/{code}/answers');
 		expect(posts).toHaveLength(1);
 		expect(posts[0]?.body).toMatchObject({
 			question_id: first().id,
 			body: BODY
 		});
-		// 순서: 인증 → 닉네임 → 걸기
+		// 순서: 인증 → 프로필(닉네임+아이콘) → 남기기
 		const verify = firstCallIndex(api, 'POST /auth/otp/verify');
-		const nick = firstCallIndex(api, 'PUT /me/nickname');
+		const nick = firstCallIndex(api, 'POST /me/profile');
 		const post = firstCallIndex(api, 'POST /invites/{code}/answers');
 		expect(verify).toBeLessThan(nick);
 		expect(nick).toBeLessThan(post);
 
-		// 걸기가 성공하면 그 글의 저장분을 지운다(parts 2-4 7, 2-6 2)
+		// 남기기가 성공하면 그 글의 저장분을 지운다(parts 2-4 7, 2-6 2)
 		await expect.poll(() => draftKeys(page)).toEqual([]);
 		// 시트를 다시 열면 그 질문은 "내 답"
 		await openSheet(page);
 		await expect(myAnswerRow(page, first())).toBeVisible();
 	});
 
-	test('returning_number_with_nickname_hangs_right_after_code_without_nickname_step', async ({ page }) => {
+	test('returning_number_with_nickname_leaves_right_after_code_without_nickname_step', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false, nickname: '털실' });
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
 		await goToOtp(page);
 		await typeOtp(page, api.otp);
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect(nicknameField(page)).toHaveCount(0);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
+		expect(api.callsTo('POST /me/profile')).toHaveLength(0);
+		expect(api.callsTo('POST /me/icon-candidates')).toHaveLength(0);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(1);
 		await expect(meButton(page, '털실')).toBeVisible();
 	});
 
-	test('returning_number_without_nickname_is_asked_for_a_nickname_before_hanging', async ({ page }) => {
+	test('returning_number_without_nickname_is_asked_for_a_nickname_before_leaving', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false, nickname: null });
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
@@ -113,56 +123,89 @@ test.describe('first hang with login', () => {
 		await goToOtp(page);
 		await typeOtp(page, api.otp);
 		await expect(nicknameField(page)).toBeVisible();
-		// 닉네임을 짓기 전에는 걸리지 않았다
+		// 닉네임을 짓기 전에는 남지 않았다
 		expect(api.mine).toHaveLength(0);
 		await nicknameField(page).fill('솔방울');
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(api.mine).toHaveLength(1);
 		expect(api.mine[0]?.body).toBe(BODY);
 	});
 
-	test('logged_in_person_with_nickname_hangs_without_login_sheet', async ({ page }) => {
+	test('logged_in_person_with_nickname_leaves_without_login_sheet', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: '털실' });
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
-		await hangButton(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await leaveButton(page).click();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect(phoneLogin(page)).toHaveCount(0);
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(0);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(1);
 	});
 
-	test('logged_in_person_without_nickname_names_first_then_hangs', async ({ page }) => {
+	test('logged_in_person_without_nickname_names_first_then_leaves', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: null });
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
-		await hangButton(page).click();
+		await leaveButton(page).click();
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(phoneLogin(page)).toHaveCount(0);
 		await nicknameField(page).fill('눈오리');
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(api.mine[0]?.body).toBe(BODY);
 	});
 });
 
+// 로그인 단계의 정한 문구(flow-01-entry.md "문구" 8–12·화면 제목 넷·닉네임 설명, 12-06 8차·9차).
+test.describe('login steps say the decided words', () => {
+	test('login_sheet_phone_code_and_nickname_steps_show_decided_titles_and_lines', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		await page.goto(YARD_PATH);
+		await openWriter(page, first());
+		await paper(page).pressSequentially(BODY);
+		await leaveButton(page).click();
+		await expect(page.getByText('남기기 전에 로그인해요', { exact: true })).toBeVisible();
+		await expect(
+			page.getByText('쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.', {
+				exact: true
+			})
+		).toBeVisible();
+		await phoneLogin(page).click();
+		await expect(page.getByText('휴대폰 번호를 알려 주세요', { exact: true })).toBeVisible();
+		await expect(
+			page.getByText('번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.', { exact: true })
+		).toBeVisible();
+		await phoneField(page).pressSequentially(PHONE_DIGITS);
+		await requestCode(page).click();
+		await expect(page.getByText('문자로 온 6자리를 적어 주세요', { exact: true })).toBeVisible();
+		await typeOtp(page, api.otp);
+		await expect(page.getByText('닉네임을 지어 주세요', { exact: true })).toBeVisible();
+		await expect(
+			page.getByText('다른 사람에게는 이 이름만 보이고, 나중에 바꿀 수 있어요.', { exact: true })
+		).toBeVisible();
+		await expect(nicknameConfirm(page)).toBeVisible();
+		// 동사 "걸기" 계열은 어느 단계에도 없다(12-06 3차)
+		expect(await page.locator('body').innerText()).not.toMatch(/걸기|걸어|걸었|걸 수/);
+	});
+});
+
 test.describe('draft survives the login detour', () => {
-	test('closing_login_sheet_returns_to_writer_with_text_and_nothing_hung', async ({ page }) => {
+	test('closing_login_sheet_returns_to_writer_with_text_and_nothing_left', async ({ page }) => {
 		const api = await installApi(page);
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
-		await hangButton(page).click();
+		await leaveButton(page).click();
 		await expect(phoneLogin(page)).toBeVisible();
 		await sheetClose(page).click();
 		await expect(phoneLogin(page)).toBeHidden();
 		await expect(paper(page)).toHaveValue(BODY);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
-		// 다시 걸기 → 로그인 시트
-		await hangButton(page).click();
+		// 다시 남기기 → 로그인 시트
+		await leaveButton(page).click();
 		await expect(phoneLogin(page)).toBeVisible();
 	});
 
@@ -171,7 +214,7 @@ test.describe('draft survives the login detour', () => {
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
-		await hangButton(page).click();
+		await leaveButton(page).click();
 		await phoneLogin(page).click();
 		await expect(phoneField(page)).toBeVisible();
 		// 브라우저 뒤로 가기로 로그인 단계를 빠져나온다(시트·단계는 기록을 쌓는다, web-client.md 1-2)
@@ -183,7 +226,7 @@ test.describe('draft survives the login detour', () => {
 		await expect(paper(page)).toHaveValue(BODY);
 	});
 
-	test('reload_at_code_step_keeps_the_draft_and_logging_in_later_hangs_it_and_clears_it', async ({
+	test('reload_at_code_step_keeps_the_draft_and_logging_in_later_leaves_it_and_clears_it', async ({
 		page
 	}) => {
 		const api = await installApi(page, { isNewUser: false, nickname: '털실' });
@@ -197,12 +240,14 @@ test.describe('draft survives the login detour', () => {
 		await expect(paper(page)).toHaveValue(BODY);
 		await goToOtp(page);
 		await typeOtp(page, api.otp);
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(api.mine[0]?.body).toBe(BODY);
 		await expect.poll(() => draftKeys(page)).toEqual([]);
 	});
 
-	test('hang_failure_after_naming_keeps_text_shows_banner_and_retry_does_not_ask_again', async ({ page }) => {
+	test('leave_failure_after_naming_keeps_text_shows_banner_and_retry_does_not_ask_again', async ({
+		page
+	}) => {
 		const api = await installApi(page, { isNewUser: true });
 		let failOnce = true;
 		api.on('POST /invites/{code}/answers', () => {
@@ -218,35 +263,35 @@ test.describe('draft survives the login detour', () => {
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
 
-		await expect(page.getByText('걸지 못했어요. 다시 걸어 주세요.')).toBeVisible();
+		await expect(page.getByText('남기지 못했어요. 다시 남겨 주세요.')).toBeVisible();
 		await expect(paper(page)).toHaveValue(BODY);
 		expect(await draftKeys(page)).toHaveLength(1);
 
-		await hangButton(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await leaveButton(page).click();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect(nicknameField(page)).toHaveCount(0);
 		await expect(phoneField(page)).toHaveCount(0);
-		expect(api.callsTo('PUT /me/nickname')).toHaveLength(1);
+		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
 		expect(api.mine[0]?.body).toBe(BODY);
 	});
 
-	test('network_cut_while_hanging_keeps_text_on_the_writer', async ({ page }) => {
+	test('network_cut_while_leaving_keeps_text_on_the_writer', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: '털실' });
 		api.on('POST /invites/{code}/answers', () => ({ status: 0, abort: true }));
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
-		await hangButton(page).click();
-		await expect(page.getByText(/걸지 못했어요/).first()).toBeVisible();
+		await leaveButton(page).click();
+		await expect(page.getByText(/남기지 못했어요/).first()).toBeVisible();
 		await expect(paper(page)).toHaveValue(BODY);
 		expect(await draftKeys(page)).toHaveLength(1);
-		await expect(statusWith(page, HUNG)).toHaveCount(0);
+		await expect(statusWith(page, LEFT)).toHaveCount(0);
 	});
 });
 
-test.describe('hanging once', () => {
-	test('double_tapping_hang_sends_one_request', async ({ page }) => {
+test.describe('leaving once', () => {
+	test('double_tapping_leave_sends_one_request', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: '털실' });
 		api.on('POST /invites/{code}/answers', async (call, self) => {
 			await new Promise((r) => setTimeout(r, 800));
@@ -255,15 +300,15 @@ test.describe('hanging once', () => {
 		await page.goto(YARD_PATH);
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
-		await hangButton(page).dblclick();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await leaveButton(page).dblclick();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		await page.waitForTimeout(300);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(1);
 	});
 });
 
 test.describe('three taps', () => {
-	test('logged_in_person_new_to_season_hangs_within_three_taps', async ({ page }) => {
+	test('logged_in_person_new_to_season_leaves_within_three_taps', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: '털실' });
 		await page.goto(YARD_PATH);
 		await expect(tree(page)).toBeVisible();
@@ -271,8 +316,8 @@ test.describe('three taps', () => {
 		await taps.tap(tree(page)); // 1. 트리 (안내 말풍선이 있어도 누름이 지나간다)
 		await taps.tap(writeRow(page, first())); // 2. 질문 줄
 		await page.keyboard.type(BODY); // 글쓰기는 입력칸에 저절로 포커스: 탭이 아니다
-		await taps.tap(hangButton(page)); // 3. 걸기
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await taps.tap(leaveButton(page)); // 3. 남기기
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(taps.count).toBeLessThanOrEqual(3);
 		expect(api.mine[0]?.body).toBe(BODY);
 	});
@@ -290,7 +335,7 @@ test.describe('three taps', () => {
 		await expect(questionSheet(page)).toBeVisible();
 		await taps.tap(writeRow(page, first())); // 2
 		await page.keyboard.type(BODY);
-		await taps.tap(hangButton(page)); // 3
+		await taps.tap(leaveButton(page)); // 3
 		await expect(phoneLogin(page)).toBeVisible();
 		expect(taps.count).toBeLessThanOrEqual(3);
 		// 로그인 입력은 세지 않는다
@@ -298,7 +343,7 @@ test.describe('three taps', () => {
 		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();
 		await otpField(page).pressSequentially(api.otp);
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 	});
 });
 
@@ -312,7 +357,7 @@ test.describe('web session is a cookie', () => {
 		await typeOtp(page, api.otp);
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 
 		const stored = await dumpDeviceStorage(page);
 		expect(stored).not.toContain(api.token);
@@ -333,7 +378,7 @@ test.describe('web session is a cookie', () => {
 		await typeOtp(page, api.otp);
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		const log = (await fetchLog(page)).filter((e) => e.url.startsWith(API_ORIGIN));
 		expect(log.length).toBeGreaterThan(0);
 		for (const e of log) {

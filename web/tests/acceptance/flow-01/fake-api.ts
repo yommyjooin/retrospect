@@ -1,5 +1,7 @@
-// 흐름 01 인수 테스트의 가짜 API(이슈 #89). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
-// 계약: docs/architecture/contracts/auth.md, seasons.md, answers.md. 웹 세션: web-client-auth.md(W5 쿠키).
+// 흐름 01 인수 테스트의 가짜 API(이슈 #89, #116·#118 새 계약). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
+// 계약: docs/architecture/contracts/auth.md, seasons.md(InviteSeason.people_count), answers.md(#76 첫 덩어리 #93,
+// 2a #119: 사람 아이콘, GET/POST /me/profile, POST /me/icon-candidates, PUT /me/nickname 409 profile_required).
+// 웹 세션: web-client-auth.md(W5 쿠키).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
@@ -20,11 +22,100 @@ export interface Question {
 	answer_phase: Phase;
 }
 
+/** 사람 아이콘(answers 계약 "사람 아이콘"): 키는 정확히 이 9개, 값은 0 ≤ 값 < 개수인 정수. */
+export interface Icon {
+	skin: number;
+	hair_style: number;
+	hair_color: number;
+	headwear: number;
+	headwear_color: number;
+	accessory: number;
+	accessory_color: number;
+	outfit_color: number;
+	scarf_color: number;
+}
+
+/** 키별 개수(계약 표) */
+export const ICON_SIZES: Readonly<Record<keyof Icon, number>> = {
+	skin: 5,
+	hair_style: 4,
+	hair_color: 8,
+	headwear: 5,
+	headwear_color: 8,
+	accessory: 2,
+	accessory_color: 8,
+	outfit_color: 8,
+	scarf_color: 8
+};
+export const ICON_KEYS = Object.keys(ICON_SIZES) as (keyof Icon)[];
+
+/** 계약 icon_key_of */
+export function iconKey(i: Icon): string {
+	const hc = i.headwear === 0 ? '-' : String(i.headwear_color);
+	const ac = i.accessory === 0 ? '-' : String(i.accessory_color);
+	return `${i.skin}.${i.hair_style}.${i.hair_color}.${i.headwear}.${hc}.${i.accessory}.${ac}.${i.outfit_color}`;
+}
+
+export function isIcon(v: unknown): v is Icon {
+	if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
+	const o = v as Record<string, unknown>;
+	const keys = Object.keys(o);
+	if (keys.length !== ICON_KEYS.length) return false;
+	return ICON_KEYS.every((k) => {
+		const x = o[k];
+		return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < ICON_SIZES[k];
+	});
+}
+
+/** 가짜 서버가 뽑는 후보: b번째 요청의 i번째. 한 묶음 안과 앞뒤 묶음끼리 머리색·머리 모양이 달라 스크린리더 이름이 다르다. */
+export function defaultCandidate(b: number, i: number): Icon {
+	return {
+		skin: i % 5,
+		hair_style: i % 4,
+		hair_color: (i + 3 * b) % 8,
+		headwear: i % 5,
+		headwear_color: (i + b) % 8,
+		accessory: i % 2,
+		accessory_color: (i * 3) % 8,
+		outfit_color: (7 - i + b + 8) % 8,
+		scarf_color: (i + 2) % 8
+	};
+}
+
+/** 닉네임이 이미 있는 계정의 아이콘(가짜 값) */
+export const SAVED_ICON: Icon = {
+	skin: 1,
+	hair_style: 0,
+	hair_color: 1,
+	headwear: 3,
+	headwear_color: 2,
+	accessory: 0,
+	accessory_color: 0,
+	outfit_color: 1,
+	scarf_color: 4
+};
+
+/** 다른 사람의 아이콘(가짜 값, 사람마다 다르게) */
+export function otherIcon(n: number): Icon {
+	return {
+		skin: n % 5,
+		hair_style: (n + 1) % 4,
+		hair_color: n % 6,
+		headwear: (n % 4) + 1,
+		headwear_color: (n + 2) % 6,
+		accessory: 0,
+		accessory_color: 0,
+		outfit_color: (n + 3) % 6,
+		scarf_color: (n + 1) % 6
+	};
+}
+
 /** AnswerItem(answers 계약): 키는 정확히 이것뿐이다. */
 export interface AnswerItem {
 	id: string;
 	question_id: string;
 	author_nickname: string;
+	author_icon: Icon;
 	created_at: string;
 	body: string | null;
 	is_mine: boolean;
@@ -46,6 +137,8 @@ export interface Reply {
 	delayMs?: number;
 	/** 응답 대신 연결을 끊는다(네트워크 끊김) */
 	abort?: boolean;
+	/** 응답하지 않는다. 브라우저가 요청을 끊을 때까지(앱의 시간 초과) 기다린다 */
+	hang?: boolean;
 }
 
 /** 경로별 덮어쓰기. undefined를 돌려주면 기본 동작. */
@@ -88,23 +181,35 @@ export const QUESTIONS: Question[] = [
 	}
 ];
 
-/** 시즌 응답의 개수 값. 화면 어디에도 나오면 안 되는 눈에 띄는 숫자(flows 2 "없는 것", 12-04 Q2-5). */
-export const ANSWER_COUNT = 37;
-export const PER_QUESTION_COUNTS = [13, 24, 0, 0] as const;
+/** 화면 어디에도 나오면 안 되는 눈에 띄는 함께한 사람 수(flows 2 "없는 것": 인원수 숫자). */
+export const MANY_PEOPLE = 37;
+
+export interface Person {
+	nickname: string;
+	icon: Icon;
+}
 
 export interface FakeApiOptions {
 	/** 시작할 때 세션이 있다(GET /auth/me 200) */
 	loggedIn?: boolean;
 	/** 로그인한 계정의 닉네임(null이면 닉네임 짓기 전) */
 	nickname?: string | null;
+	/** 닉네임이 있는 계정의 아이콘(기본 SAVED_ICON) */
+	icon?: Icon;
 	/** POST /auth/otp/verify의 is_new_user */
 	isNewUser?: boolean;
 	/** 이 시즌의 참여자인가(답이 있는가) */
 	participant?: boolean;
-	/** 다른 계정의 답(공개 전이면 body는 null이 계약이다) */
-	othersAnswers?: AnswerItem[];
-	/** 다른 참여자 닉네임(시즌 요약 participants) */
+	/** 계약을 어긴 서버: 공개 전인데 답 목록에 남의 답 행을 준다(#93 계약은 공개 전 남의 행을 주지 않는다). 비밀 지킴 검사에만 쓴다 */
+	contractBreakingOthers?: AnswerItem[];
+	/** 다른 함께한 사람 닉네임(시즌 요약 participants, 아이콘은 otherIcon) */
 	otherNicknames?: string[];
+	/** InviteSeason.people_count를 덮는다(기본: 함께한 사람 수) */
+	peopleCount?: number;
+	/** 다른 계정이 이미 쓰는 닉네임(POST /me/profile 409 nickname_taken) */
+	takenNicknames?: string[];
+	/** n번째(0부터) POST /me/icon-candidates의 후보. 기본 defaultCandidate */
+	candidates?: (n: number) => Icon[];
 	/** 맞는 인증번호 */
 	otp?: string;
 	revealAt?: string;
@@ -126,19 +231,44 @@ export class FakeApi {
 	readonly revealAt: string;
 	readonly questions: Question[];
 	readonly mine: AnswerItem[] = [];
-	readonly others: AnswerItem[];
+	readonly leaked: AnswerItem[];
 	readonly otherNicknames: string[];
+	icon: Icon | null;
+	peopleCountOverride: number | undefined;
+	readonly takenNicknames: Set<string>;
+	/** 다른 계정이 이미 쓰는 아이콘 비교 키(POST /me/profile 409 icon_taken). 테스트가 더한다 */
+	readonly takenIconKeys = new Set<string>();
+	readonly candidateBatches: Icon[][] = [];
+	private readonly makeCandidates: (n: number) => Icon[];
 
 	constructor(o: FakeApiOptions = {}) {
 		this.loggedIn = o.loggedIn ?? false;
 		this.nickname = o.nickname === undefined ? (this.loggedIn ? '털실' : null) : o.nickname;
+		this.icon = this.nickname === null ? null : (o.icon ?? SAVED_ICON);
 		this.isNewUser = o.isNewUser ?? true;
 		this.participant = o.participant ?? false;
 		this.otp = o.otp ?? '123456';
 		this.revealAt = o.revealAt ?? nextChristmas();
 		this.questions = o.questions ?? QUESTIONS;
-		this.others = o.othersAnswers ?? [];
+		this.leaked = o.contractBreakingOthers ?? [];
 		this.otherNicknames = o.otherNicknames ?? [];
+		this.peopleCountOverride = o.peopleCount;
+		this.takenNicknames = new Set((o.takenNicknames ?? []).map(nicknameKey));
+		this.makeCandidates =
+			o.candidates ?? ((n) => Array.from({ length: 8 }, (_v, i) => defaultCandidate(n, i)));
+	}
+
+	/** 함께한 사람(answers 계약 용어): 답이 있는 나 + 다른 함께한 사람 */
+	participants(): { nickname: string; icon: Icon; is_me: boolean }[] {
+		const out = this.otherNicknames.map((nickname, n) => ({
+			nickname,
+			icon: otherIcon(n),
+			is_me: false
+		}));
+		if (this.mine.length > 0 && this.nickname !== null && this.icon !== null) {
+			out.push({ nickname: this.nickname, icon: this.icon, is_me: true });
+		}
+		return out.sort((a, b) => (nicknameKey(a.nickname) < nicknameKey(b.nickname) ? -1 : 1));
 	}
 
 	/** "METHOD /path" 하나를 덮어쓴다. path는 계약의 경로 틀(예: 'POST /auth/otp/request', 'GET /invites/{code}'). */
@@ -159,7 +289,7 @@ export class FakeApi {
 			object_type: 'tree',
 			reveal_at: this.revealAt,
 			questions: this.questions,
-			answer_count: ANSWER_COUNT
+			people_count: this.peopleCountOverride ?? this.participants().length
 		};
 	}
 
@@ -173,19 +303,11 @@ export class FakeApi {
 			viewer: { is_owner: false, is_participant: this.participant },
 			summary: this.isViewer()
 				? {
-						questions: this.questions.map((q, i) => ({
+						questions: this.questions.map((q) => ({
 							question_id: q.id,
-							answer_count:
-								(PER_QUESTION_COUNTS[i] ?? 0) + this.mine.filter((a) => a.question_id === q.id).length,
 							has_mine: this.mine.some((a) => a.question_id === q.id)
 						})),
-						participants: [
-							...(this.mine.length > 0 && this.nickname ? [{ nickname: this.nickname, is_me: true }] : []),
-							...this.otherNicknames.map((nickname) => ({
-								nickname,
-								is_me: false
-							}))
-						]
+						participants: this.participants()
 					}
 				: null
 		};
@@ -247,13 +369,63 @@ export class FakeApi {
 			}
 			case 'GET /me/nickname':
 				return this.loggedIn ? { status: 200, body: { nickname: this.nickname } } : this.unauthorized();
+			case 'GET /me/profile':
+				return this.loggedIn
+					? { status: 200, body: { nickname: this.nickname, icon: this.icon } }
+					: this.unauthorized();
+			case 'POST /me/icon-candidates': {
+				if (!this.loggedIn) return this.unauthorized();
+				const batch = this.makeCandidates(this.candidateBatches.length).filter(
+					(c) => !this.takenIconKeys.has(iconKey(c))
+				);
+				this.candidateBatches.push(batch);
+				return { status: 200, body: { candidates: batch } };
+			}
+			case 'POST /me/profile': {
+				if (!this.loggedIn) return this.unauthorized();
+				const b = call.body;
+				if (b === null || typeof b !== 'object' || Array.isArray(b)) {
+					return { status: 400, body: { error: 'invalid_body' } };
+				}
+				const { nickname: n, icon } = b as {
+					nickname?: unknown;
+					icon?: unknown;
+				};
+				const clean = cleanNickname(n);
+				if (clean === null) return { status: 400, body: { error: 'invalid_nickname' } };
+				if (!isIcon(icon)) return { status: 400, body: { error: 'invalid_icon' } };
+				if (this.nickname !== null && this.icon !== null) {
+					const same =
+						nicknameKey(this.nickname) === nicknameKey(clean) &&
+						ICON_KEYS.every((k) => this.icon?.[k] === icon[k]);
+					return same
+						? {
+								status: 200,
+								body: { nickname: this.nickname, icon: this.icon }
+							}
+						: { status: 409, body: { error: 'profile_exists' } };
+				}
+				if (this.takenNicknames.has(nicknameKey(clean))) {
+					return { status: 409, body: { error: 'nickname_taken' } };
+				}
+				if (this.takenIconKeys.has(iconKey(icon))) return { status: 409, body: { error: 'icon_taken' } };
+				this.nickname = clean;
+				this.icon = { ...icon };
+				return {
+					status: 201,
+					body: { nickname: this.nickname, icon: this.icon }
+				};
+			}
 			case 'PUT /me/nickname': {
 				if (!this.loggedIn) return this.unauthorized();
-				const n = (call.body as { nickname?: unknown } | null)?.nickname;
-				if (typeof n !== 'string' || n.trim() === '' || n.trim().length > 20) {
-					return { status: 400, body: { error: 'invalid_nickname' } };
+				// #76 2a: 닉네임 바꾸기 전용. 닉네임 없는 계정은 본문 검사보다 먼저 409 profile_required.
+				if (this.nickname === null) return { status: 409, body: { error: 'profile_required' } };
+				const clean = cleanNickname((call.body as { nickname?: unknown } | null)?.nickname);
+				if (clean === null) return { status: 400, body: { error: 'invalid_nickname' } };
+				if (this.takenNicknames.has(nicknameKey(clean))) {
+					return { status: 409, body: { error: 'nickname_taken' } };
 				}
-				this.nickname = n.trim().replace(/ +/g, ' ');
+				this.nickname = clean;
 				return { status: 200, body: { nickname: this.nickname } };
 			}
 			case 'GET /invites/{code}':
@@ -270,7 +442,8 @@ export class FakeApi {
 				if (code !== CODE_NORMAL) return { status: 404, body: { error: 'not_found' } };
 				if (!this.isViewer()) return { status: 200, body: { answers: [], next_cursor: null } };
 				const qid = new URL(call.url).searchParams.get('question_id');
-				const all = [...this.mine, ...this.others]
+				// 공개 전: 보는 계정의 답만(#93). leaked는 계약을 어긴 서버를 흉내 낼 때만 있다.
+				const all = [...this.mine, ...this.leaked]
 					.filter((a) => qid === null || a.question_id === qid)
 					.sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id));
 				return { status: 200, body: { answers: all, next_cursor: null } };
@@ -280,7 +453,9 @@ export class FakeApi {
 				if (code !== CODE_NORMAL) return { status: 404, body: { error: 'not_found' } };
 				const b = call.body as { question_id?: unknown; body?: unknown } | null;
 				if (b === null || typeof b !== 'object') return { status: 400, body: { error: 'invalid_body' } };
-				if (this.nickname === null) return { status: 409, body: { error: 'nickname_required' } };
+				if (this.nickname === null || this.icon === null) {
+					return { status: 409, body: { error: 'nickname_required' } };
+				}
 				const q = this.questions.find((x) => x.id === b.question_id);
 				if (!q) return { status: 400, body: { error: 'invalid_question' } };
 				const text = typeof b.body === 'string' ? b.body.trim() : '';
@@ -295,6 +470,7 @@ export class FakeApi {
 					id: randomUUID(),
 					question_id: q.id,
 					author_nickname: this.nickname,
+					author_icon: this.icon,
 					created_at: new Date().toISOString(),
 					body: text,
 					is_mine: true
@@ -318,6 +494,18 @@ export function routeKey(method: string, path: string): string {
 		)
 		.replace(/^\/answers\/[^/]+$/, '/answers/{answer_id}');
 	return `${method} ${tpl}`;
+}
+
+/** 닉네임 정리(계약 "닉네임 규칙"의 줄인 판: 앞뒤 공백, 연속 공백, 1–20자). 틀리면 null */
+export function cleanNickname(v: unknown): string | null {
+	if (typeof v !== 'string') return null;
+	const s = v.normalize('NFKC').trim().replace(/ +/g, ' ');
+	return s.length >= 1 && [...s].length <= 20 ? s : null;
+}
+
+/** 계약 nickname_key_of의 줄인 판(소문자). 띄어쓰기는 빼지 않는다(#76 2b 전) */
+export function nicknameKey(s: string): string {
+	return s.toLowerCase().replace(/\u200d|\ufe0e|\ufe0f/g, '');
 }
 
 /** seasons 계약 normalize_invite_code. 형식이 틀리면 null. */
@@ -429,6 +617,16 @@ export async function installApi(page: Page, options: FakeApiOptions = {}): Prom
 		api.calls.push(call);
 		const override = api.overrides.get(routeKey(call.method, call.path));
 		const reply = (override ? await override(call, api) : undefined) ?? api.defaultReply(call);
+		if (reply.hang) {
+			// 앱이 끊을 때까지 답하지 않는다. 끊기면(또는 2분이 지나면) 아무것도 하지 않고 끝낸다.
+			await page
+				.waitForEvent('requestfailed', {
+					predicate: (r) => r === req,
+					timeout: 120_000
+				})
+				.catch(() => undefined);
+			return;
+		}
 		if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
 		if (reply.abort) {
 			await route.abort('internetdisconnected');
