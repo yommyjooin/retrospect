@@ -31,7 +31,8 @@ async function walkFlow(options: { quiet: boolean }): Promise<string> {
 	try {
 		await api.request('POST', '/auth/otp/request', { body: { phone: PHONE } });
 		await api.request('POST', '/auth/otp/verify', { body: { phone: PHONE, code: OTP } });
-		await api.request('PUT', '/me/nickname', { body: { nickname: '콘솔지니' } });
+		const cands = (await api.request('POST', '/me/icon-candidates')).data as { candidates: unknown[] };
+		await api.request('POST', '/me/profile', { body: { nickname: '콘솔지니', icon: cands.candidates[0] } });
 		const season = (await api.request('GET', '/invites/{code}', { params: code })).data as {
 			season: { questions: { id: string }[] };
 		};
