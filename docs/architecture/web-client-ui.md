@@ -88,7 +88,7 @@
 | `Sheet` | 최대 높이 = 보이는 높이 − 56px. 안의 입력은 키보드 위로 | system.md 6절, 8-4 |
 | `TabBar` | `--kb` > 0이면 숨긴다 | system.md 8-4 |
 | `use:autofocus` | 종이 글쓰기, 번호 칸, 인증번호 칸에만. 닉네임 칸에는 주지 않는다 | flow-01-entry.md 356행(system.md 8-4는 번호 칸을 넣지 않는다, `web-client-rules.md` 3-4) |
-| `PaperWriter`(종이 글쓰기) | "걸기"는 헤더 오른쪽이라 늘 보인다. 아래 줄("…로 걸어요")은 키보드 바로 위 | system.md 8-4 |
+| `PaperWriter`(종이 글쓰기) | "남기기"는 헤더 오른쪽이라 늘 보인다. 아래 줄("…로 남겨요")은 키보드 바로 위 | system.md 8-4 |
 
 - 적용(#89): `PaperWriter`는 `features/answer/PaperWriter.svelte`다(화면 전체 종이, 머리의 "걸기", 아래 줄은 `--kb` 위). 저절로 포커스는 `use:autofocus` 액션 대신 그 화면이 마운트 때 `focus()`한다: 글쓰기 입력칸, 번호 칸, 인증번호 칸. 닉네임 칸은 주지 않는다. 토스트는 `lib/ui/Toast.svelte`(`role="status"` 자리는 늘 있고 글이 있을 때만 보인다, 2초). `FormScroll`(닉네임 짓기 스크롤 규칙 `fitNick`)은 아직 없다: 닉네임 짓기는 로그인 시트 안 한 스크롤 영역이다(남은 것).
 - 적용(#87): `BottomAction`은 `bottom: calc(max(var(--kb), env(safe-area-inset-bottom)) + 12px)`다. 키보드가 있으면 안전 영역은 키보드 뒤라 `--kb`가 더 크다. `TabBar`(props `items: { href, label }[]`, `current`)는 `html[data-kb]`에서 `display: none`이다. 지금 탭은 `aria-current="page"`와 밑줄(색만으로 알리지 않음). `href`는 앱 경로이고 `TabBar`가 SvelteKit `resolve()`로 기본 경로를 붙인다(lint `svelte/no-navigation-without-resolve`). 경로가 경로 표에 있는지는 쓰는 쪽이 맞춘다. `FormScroll`, `use:autofocus`, `PaperWriter`는 그 화면 이슈에서 만든다.

@@ -268,7 +268,7 @@ type Icon = {
 ### 4-5. 입력 값
 
 - `ScenePerson.state` 값: `'waiting'`(공개 전 눈길에서 기다리는 사람) 하나. 연출·얼굴 장식 상태는 그 이슈에서 더한다(예정).
-- `ScenePerson.icon`: 3-1의 문자열 모양(`"1.2.0.5.3.1.6.4"`). 지금은 그리지 않는다.
+- `ScenePerson.icon`: 계약 `Icon` 객체 모양(`PersonIcon`). 있으면 `renderPerson(icon, 'small')`로 그린다(#118).
 - 사람 그림(#118): 아이콘이 있는 사람은 `renderPerson(icon, 'small')`, 없는 사람(로그인 전·남기기 전 `people_count`만큼, 최대 10명)은 `renderBack`(얼굴 없음). 뒷모습 색은 `Scene.svelte`가 띄울 때 뽑은 씨앗(`DrawOptions.backSeed`)으로 무작위다.
 - `colorTheme` → 장면 상자 클래스: `THEME_CLASS`(`night` → `theme-night`, `fir` → `theme-fir`). `tokens.css`의 색 테마 클래스와 하나씩 맞는다(인수 테스트 `palette.test.ts`).
 
