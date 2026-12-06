@@ -133,5 +133,5 @@ server/app/
 - Cloud SQL 로그: `log_error_verbosity=terse`, 쿼리 파라미터 기록 끄기(제약 위반 로그에 답 본문이 남지 않게).
 - 만료된 세션·인증번호 행 정리 작업.
 - 후보 요청 기록(`icon_candidate_requests`) 정리 작업. 그 계정이 다시 수락될 때만 1시간 지난 행을 지우므로, 그 뒤 요청이 없는 계정의 행(계정당 최대 100행)은 남는다.
-- 풀린 잡아 둔 이름(`nickname_holds`, `release_at <= now()`)과 닉네임 제안 요청 기록(`nickname_suggestion_requests`) 정리 작업. 정확성에는 필요 없지만(PUT이 넘겨받음) 지난 이름 키를 오래 두지 않기 위해(#76 2b). RETN은 잡지 않는다.
+- 풀린 잡아 둔 이름(`nickname_holds`, `release_at <= now()`)과 닉네임 제안 요청 기록(`nickname_suggestion_requests`) 정리 작업. 정확성에는 필요 없지만(PUT이 넘겨받음) 지난 이름 키를 오래 두지 않기 위해(#76 2b). RETN은 잡지 않는다. PUT의 잡아 둔 행 문장과 교착하지 않게 1000행씩 키 순서로 잠근다: `DELETE FROM nickname_holds WHERE nickname_key IN (SELECT nickname_key FROM nickname_holds WHERE release_at <= now() ORDER BY nickname_key LIMIT 1000 FOR UPDATE SKIP LOCKED)`(db-reviewer 3c).
 - 자동 백업과 복구 연습 한 번.
