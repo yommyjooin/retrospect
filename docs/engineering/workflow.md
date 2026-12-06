@@ -63,6 +63,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 ## 린팅과 타입
 
 - Python: `ruff check`(린트), `ruff format`(포맷), `mypy --strict`(타입). 설정은 `server/pyproject.toml`.
+- Python 폴더 경계: `lint-imports`(import-linter). 코어는 기능을 import하지 않고, 기능은 다른 기능의 패키지만 import한다. 설정은 `server/pyproject.toml` `[tool.importlinter]`.
 - 로컬: `pre-commit install` 후 커밋마다 자동 실행. CI에서도 같은 검사를 한다.
 - 규칙을 끄는 `# noqa`, `# type: ignore`는 이유를 같은 줄에 쓴다.
 

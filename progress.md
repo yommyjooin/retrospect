@@ -96,6 +96,40 @@
   - 남은 것: flows 0-3 "닫힌 혼자 시즌이 있다" ↔ 10-C "혼자 시즌은 지우기만" 어긋남(낮음, planner). 10차 C-56·C-57·C-59·꾸밈말 무작위, C-58 미반영(planner). 흐름 01 웹 코드 칸 바뀜을 F 세션(#123)에 알리기 — 대표가 댓글을 요청하면 PM이 올림. #76 넷째 덩어리에 계약 일(visibility, 시즌 고치기·닫기·지우기, 공개일 질문, 세트별 기본 문장, 질문 구역·보관). `design/tools/check.py`에 pageerror 세기.
 - **다음 시작점**: PR #127 대표 승인·머지. 그다음 흐름 05+06 또는 #76 넷째 덩어리 계약.
 
+---
+
+## 2026-12-06 — #46 서버 구조 정리: 코어와 기능 폴더 (PM, backend-dev, db-reviewer, qa-reviewer)
+
+브랜치 `refactor/46-core-features`. 기준 8575902. 동작 변경 없음.
+
+- **한 일**:
+  - 코어 `app/core/{locks,clock,limits,text,http,openapi}.py`를 만들었다. 잠금 4벌, 429·오류 응답·본문 읽기·OpenAPI 도우미, 글자 검사(`_clean_text`와 `parse_body`)를 각각 하나로 합쳤다.
+  - 기능 코드를 `app/features/{auth,seasons,answers,accounts}/{api,service,__init__}.py`로 옮겼다. 닉네임과 계정 삭제는 accounts다.
+  - 공개 이름은 각 기능의 `__init__.py`가 내보낸다. 모듈 밖에서 쓰지 않는 이름에는 `_`를 붙였다.
+  - 경계는 `uv run lint-imports`(계약 7개, CI 단계)가 검사한다.
+  - 계약: `server-foundation.md` "`app.core` (#46)"와 "기능 폴더", `contracts/answers.md`의 공개 이름 경로.
+- **결정과 이유**:
+  - 기능 사이 방향은 accounts → answers → seasons → auth 한쪽이다. `GET /invites/{code}`의 `people_count`는 `app.main`이 주입한다. seasons와 answers가 서로 import하는 순환을 없애려고.
+  - Bearer 정규식 둘(`/auth/*`는 token68만, 세션 확인은 넓게)은 합치지 않았다. 받는 범위가 달라서 합치면 동작이 바뀐다.
+  - 계약 경로는 다시 내보내기로 남겼다: `app.api.common`(로거 이름 `app.api.common` 고정), `app.services.answers`.
+  - 사가·도메인 이벤트는 들이지 않는다. 단일 DB에서 요청 하나가 트랜잭션 하나다. 외부 발송과 DB 변경을 반드시 함께 해야 하는 일이 생기면 아웃박스를 먼저 본다(대표 질문에 대한 PM 답).
+  - mutmut 완료 조건은 부분 비교와 순수 이동 증거로 대신했다. 전체 비교는 #129로 넘겼다(CPU 2개에서 수 시간 걸림).
+- **바뀐 것 중 알아 둘 것**:
+  - WARNING 로거 이름: `app.api.auth`, `app.api.seasons`, `app.api.account_delete` → `app.features.{auth,seasons,accounts}.api`. 운영 로그 필터를 만들 때 이 이름을 쓴다.
+  - `app.state.account_delete` → `app.state.accounts`(`AccountDeps`, 닉네임과 삭제가 함께 쓴다).
+  - `loadtest/seed.py`의 import를 `app.features.accounts.nickname_key_of`로 바꿨다.
+  - 죽은 코드 `services/seasons.newest_first`를 그 단위 테스트와 함께 지웠다.
+- **검수**: db-reviewer 승인(잠금 키·순서·SQL이 같다). qa-reviewer는 코드 문제 없이 절차 두 가지(mutmut, 이 노트)로 반려했고, 둘 다 처리했다. pytest 3756 passed. OpenAPI 바이트 동일. 인수 테스트 diff 없음.
+- **남은 일**:
+  - #129: mutmut 전체 비교를 CI에서, 이름 필터 실행의 종료 코드 4(#82와 같은 증상).
+  - #130: 번호 잠금 배선 테스트, `answering` 별칭, answers·accounts service 나누기.
+  - 열린 서버 PR #112, #115를 이 PR 머지 뒤 새 구조 위로 다시 쌓는다(#113은 먼저 main에 머지돼 아래 합치기로 들어옴).
+- **main 합치기(12-06 저녁, PM·backend-dev·db-reviewer·qa-reviewer)**: #119·#113이 먼저 머지돼 90c0539·922b858로 합침. #119 처음 짓기·후보(`services/profiles.py`, `/me/profile`, `/me/icon-candidates`)는 닉네임과 같은 accounts로(`features/accounts/{service,api}.py`, answers에 두면 answers→accounts 방향 위반), `Icon`과 문서 모델 `IconDoc`은 answers(답·참여자 응답에 실림). 새 공개 이름 넷(`app.features.answers.IconDoc`, `app.core.locks.advisory_xact_locks`, `RETI`, `request_body(**refs)`)은 `server-foundation.md`에 적음(PM 승인). #113 `app/sms.py`는 자리 그대로, mutmut `only_mutate`에 추가. OpenAPI 바이트 동일, pytest 4265 passed, db-reviewer 승인(잠금 문장 12개 동일), QA 1차 반려(overview `SMS_SENDER` 문장 빠짐) → 고침. 후속: `icon_candidates`의 `Retry-After`가 행 순서에 기대는 것을 잡는 테스트(QA 뮤턴트 `order_by(None)` 생존, main부터 있던 빈틈).
+  - QA와 리뷰어가 같은 테스트 DB(`retrospect_test`)를 동시에 쓰면 테스트가 깨진다. 병렬 검수 때는 DB 이름을 나눠 브리핑한다.
+- **다음 시작점**: #46 PR 머지(대표) → #112 rebase(`server/app/features/auth/api.py`, `server/app/core/http.py`).
+
+---
+
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
 브랜치 `design/flow-01-02-copy-8th`.
@@ -116,6 +150,8 @@
 - **막힌 것**: 사전 조회(위).
 - **다음 시작점**: flows.md 17절 C-56–C-59, 이슈 #123.
 
+---
+
 ## 2026-12-06 (2) — #21 계정 삭제 정책, 흐름 01·02 문구 1차(세션 A 앞부분) (PM)
 
 - **한 일**:
@@ -130,6 +166,9 @@
   - 꾸밈말 표준어 확인(사전).
 - **막힌 것**: 없음.
 - **다음 시작점**: `docs/design/copy-a-1206.md`와 `mobile-a4.md` 8차를 읽고 미답 항목을 대표에게 먼저 묻는다. 그다음 designer·planner에게 반영을 맡긴다.
+
+---
+
 ## 2026-12-06 — #76 2a 사람 아이콘·처음 짓기 구현 (PM, test-designer, backend-dev, db-reviewer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/76-chunk2`(main 8575902 위로 다시 쌓음, push 전 상태에서 QA 2차 대기). 이 노트가 아래 "둘째 덩어리 준비" 노트를 잇는다.
@@ -209,6 +248,8 @@
   5. 운영 로그 수준(`app` INFO가 운영에서 안 보임)을 정할지 별도 이슈 검토.
 - **막힌 것**: 없음. 실제 솔라피 요청·발송·계정 설정은 하지 않음.
 - **다음 시작점**: PR 머지 뒤 대표의 솔라피 설정 → `docs/ops/deploy.md` 5·8·10단계. 코드 쪽 다음 작업은 #76 둘째 덩어리(위 노트).
+
+---
 
 ## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
 
