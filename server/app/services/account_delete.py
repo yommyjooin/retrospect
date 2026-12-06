@@ -10,7 +10,7 @@
      같은 번호의 로그인 확인(auth 기능의 `verify_otp`)도 번호 잠금 전에 그 계정 행을
      `FOR KEY SHARE`로 잡으므로 삭제와 교착하지 않고 기다린다(#39).
   2. 번호 advisory lock(auth 기능, "RETR") — 인증번호 요청·확인과 줄 선다.
-  3. 내가 주인인 시즌마다 답 advisory lock(`app.services.answering`, "RETA"), 키 오름차순.
+  3. 내가 주인인 시즌마다 답 advisory lock(answers 기능, "RETA"), 키 오름차순.
      남이 그 시즌에 답을 쓰는 것과 줄 선다. 그 뒤에 "지울 시즌"·"남길 시즌"을 판단한다.
   4. 데이터 행(DELETE/UPDATE).
 - 쿼리에는 계정 id, 시즌 id, `phone_hash`, `code_tag`만 넘긴다. 답 본문 열은 읽지 않는다.
@@ -39,9 +39,9 @@ from app.db.models import (
     Season,
     User,
 )
+from app.features import answers as answering
 from app.features.auth import Accepted, Issued, Rejected, check_code, request_otp
 from app.security.keys import PhoneCrypto
-from app.services import answering
 
 
 @dataclass(frozen=True)

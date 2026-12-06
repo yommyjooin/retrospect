@@ -25,10 +25,11 @@ from app.db.models import (
     Season,
     User,
 )
+from app.features.answers import service as answering
 from app.features.auth import service as auth_service
 from app.features.auth.service import lock_account
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
-from app.services import account_delete, answering
+from app.services import account_delete
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)

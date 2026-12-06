@@ -13,7 +13,7 @@
   같은 계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
   경쟁 없이 판단된다(201/409만). 계정 삭제와도 이 잠금으로 줄 선다.
   `(question_id, user_id)` 부분 UNIQUE는 `ON CONFLICT DO NOTHING`으로 받아 경쟁이 남아도 409다.
-- 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(`app.services.nicknames`)는 그 행을
+- 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(accounts 기능)는 그 행을
   바꾸므로 둘이 겹치면 한쪽이 기다리고, 새 답의 `author_nickname`은 항상 계정의 지금 닉네임이다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`). 답 본문과 닉네임은 로그에 남기지 않는다.
 """
@@ -53,10 +53,21 @@ from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, Season, User
 from app.features.seasons import AFTER_REVEAL, SeasonView, view_of
-from app.services.answers import AnswerView
 
 BODY_MAX: Final = 2000
 SEASON_ANSWER_LIMIT: Final = 1000
+
+
+@dataclass(frozen=True)
+class AnswerView:
+    """답 하나의 보기 모양(server-foundation `app.services.answers`). `body`는 볼 수 없으면 None."""
+
+    id: uuid.UUID
+    question_id: uuid.UUID
+    author_nickname: str
+    created_at: datetime
+    body: str | None
+    is_mine: bool
 
 
 @dataclass(frozen=True)
@@ -380,7 +391,7 @@ async def create_answer(
 ) -> AnswerView | Refused:
     """계약의 검사 4~10단계를 순서대로 하고 답을 건다. `body`는 JSON 객체다(3단계는 호출자).
 
-    검사 전에 시즌을 잠근다. 계정 삭제(`app.services.account_delete`)는 지울 시즌을 판단하기 전에
+    검사 전에 시즌을 잠근다. 계정 삭제(accounts 기능)는 지울 시즌을 판단하기 전에
     같은 잠금을 잡으므로, 잠근 뒤에도 시즌이 있으면 이 트랜잭션이 끝날 때까지 지워지지 않고, 이미
     지워졌으면 `not_found`다(질문을 못 찾아 `invalid_question`이 되거나 FK 위반 503이 되지 않는다).
     """

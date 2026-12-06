@@ -17,7 +17,9 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.api import account_delete, answers
+from app.api import account_delete
+from app.api import answers as nickname
+from app.features.answers import api as answers
 from app.features.auth import api as auth
 from app.features.seasons import api as seasons
 from app.main import _DatabaseHealth, _Error, create_app
@@ -339,15 +341,15 @@ def test_real_responses_match_the_documented_models(
         check.call("GET", "/auth/me", auth._CurrentUser, token=owner)
         check.call("GET", "/auth/me", None)
 
-        check.call("GET", "/me/nickname", answers._MyNickname, token=owner)
+        check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
         check.call(
-            "PUT", "/me/nickname", answers._SavedNickname, token=owner, json={"nickname": "a"}
+            "PUT", "/me/nickname", nickname._SavedNickname, token=owner, json={"nickname": "a"}
         )
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "A"})
         check.call(
-            "PUT", "/me/nickname", answers._SavedNickname, token=other, json={"nickname": "b"}
+            "PUT", "/me/nickname", nickname._SavedNickname, token=other, json={"nickname": "b"}
         )
-        check.call("GET", "/me/nickname", answers._MyNickname, token=owner)
+        check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
 
         new = {
             "title": "올해",
@@ -454,7 +456,7 @@ def test_real_responses_match_the_documented_models(
             "DELETE", "/answers/{answer_id}", None, path=f"/answers/{theirs['id']}", token=other
         )
         check.call(
-            "PUT", "/me/nickname", answers._SavedNickname, token=stranger, json={"nickname": "c"}
+            "PUT", "/me/nickname", nickname._SavedNickname, token=stranger, json={"nickname": "c"}
         )
         late = {"question_id": later, "body": "뒤"}
         check.call("POST", template, None, path=answers_path, token=stranger, json=late)

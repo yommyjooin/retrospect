@@ -5,8 +5,8 @@ from __future__ import annotations
 import pytest
 
 from app.core import text
+from app.features.answers import service as answering
 from app.features.seasons import service as seasons_service
-from app.services import answering
 
 
 @pytest.mark.parametrize(

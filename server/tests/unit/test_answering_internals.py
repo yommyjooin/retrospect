@@ -23,13 +23,15 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.api.answers import _STATUS, answer_item
+from app.api.answers import _STATUS as NICKNAME_STATUS
 from app.core import locks
 from app.core import text as core_text
 from app.db.models import Answer, Question, Season, User
+from app.features.answers import service as answering
+from app.features.answers.api import _STATUS, answer_item
+from app.features.answers.service import AnswerView
 from app.features.seasons import service as seasons_service
-from app.services import answering, nicknames
-from app.services.answers import AnswerView
+from app.services import nicknames
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -369,10 +371,11 @@ def test_parse_questions_needs_a_before_reveal_question() -> None:
 
 
 def test_every_refusal_code_has_a_status() -> None:
+    # 닉네임 코드는 accounts 기능의 표에 있다(#46). 두 표를 합치면 옮기기 전 표와 같다.
+    nickname_codes = {"invalid_body": 400, "invalid_nickname": 400, "nickname_taken": 409}
+    assert dict(NICKNAME_STATUS) == nickname_codes
     codes = {
         "invalid_body",
-        "invalid_nickname",
-        "nickname_taken",
         "nickname_required",
         "invalid_question",
         "invalid_answer_body",

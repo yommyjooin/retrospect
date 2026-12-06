@@ -21,9 +21,10 @@ from starlette.datastructures import QueryParams
 
 from app.core import http as common
 from app.db.models import Answer, Question, Season, User
+from app.features.answers import service as answering
+from app.features.answers.service import AnswerView
 from app.features.seasons import service as seasons_service
-from app.services import answering, nicknames
-from app.services.answers import AnswerView
+from app.services import nicknames
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
