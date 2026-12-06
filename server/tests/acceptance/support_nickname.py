@@ -67,8 +67,8 @@ WORD_LISTS = (
 REQUIRED_WORDS: dict[str, tuple[str, ...]] = {
     "impersonation_exact": ("나",),
     "impersonation_contains": ("운영자", "관리자", "Retrospect", "탈퇴한 사용자"),
-    "profanity": ("시발",),
-    "profanity_allow": ("시발점",),
+    "profanity": ("시발", "rape"),
+    "profanity_allow": ("시발점", "grape"),
 }
 
 
