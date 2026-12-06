@@ -753,11 +753,11 @@ function addCap(box,txt){var cap=document.createElement("span");cap.className="y
 function fitRows(src,VU){var rows={};
  src.forEach(function(p){var w=p.small?5:7,cc=p.x+w/2,r=rows[p.y]||(rows[p.y]={a:1e9,b:-1e9});r.a=Math.min(r.a,cc);r.b=Math.max(r.b,cc);});
  return src.map(function(p){var r=rows[p.y],w=p.small?5:7,m=(r.a+r.b)/2,k=r.b>r.a?Math.min(1,(VU-w-2.4)/(r.b-r.a)):1;
-  return {x:65+(p.x+w/2-m)*k-w/2,y:p.y,small:p.small,n:p.n,front:p.front};});}
+  return {x:65+(p.x+w/2-m)*k-w/2,y:p.y,small:p.small,n:p.n,front:p.front,slot:p.slot};});}
 /* 트리 누르는 자리: 트리 전체(캔버스 x 40–90, y 12–80)를 덮는 투명 버튼 하나. 사람 버튼과 겹치면 그만큼 줄인다 */
 function treeButton(box,g,avoid,onTree){var L=g.X(40)-4,R=g.X(90)+4,T0=g.Y(12),B=g.Y(80),mid=g.X(65);
  avoid.forEach(function(r){if(r.b<=T0||r.t>=B||r.r<=L||r.l>=R)return;
-  if(r.t>g.Y(76))B=Math.min(B,r.t);else if((r.l+r.r)/2<mid)L=Math.max(L,r.r);else R=Math.min(R,r.l);});
+  if(r.t>g.Y(76)||r.cut==="b")B=Math.min(B,r.t);else if((r.l+r.r)/2<mid)L=Math.max(L,r.r);else R=Math.min(R,r.l);});
  var b=document.createElement("button");b.type="button";b.className="treebtn";b.setAttribute("aria-label","트리: 질문 보기");b.setAttribute("aria-describedby","yhint");
  b.style.left=Math.round(L)+"px";b.style.top=Math.round(T0)+"px";b.style.width=Math.round(R-L)+"px";b.style.height=Math.round(B-T0)+"px";
  b.addEventListener("click",function(e){e.stopPropagation();onTree();});box.appendChild(b);return b;}
@@ -1017,10 +1017,17 @@ function shuf(a,seed){a=a.slice();function r(){seed=(seed*16807)%2147483647;retu
 
 /* ===== 공개 전: 눈길 위에 모여 기다리는 사람들 (공개일 연출의 시작 자리와 같다) =====
    앞줄 8명은 48px 간격(누르는 자리). 10명이면 뒷줄 양옆에 2명 더. 30명이면 앞줄 8명만 색이 있고 나머지 22명은 실루엣 */
-function waitCrowd(count){var set=count===30?P30:P10,FX=[19,31,43,55,67,79,91,103],out=[];
- FX.forEach(function(x,i){out.push({x:x,y:83,small:false,n:set[i],front:true});});
- if(count===30)crowd(30).forEach(function(p){if(!p.front)out.push({x:p.x,y:p.y,small:p.small,n:p.n,front:false});});
- else{out.push({x:26,y:70,small:false,n:set[8],front:true});out.push({x:93,y:70,small:false,n:set[9],front:true});}
+/* 좁은 화면 자리 배치(이슈 #95, proto-yard.md "좁은 화면 자리 배치"): 10명이면 앞줄 자리 수 nF = floor(장면 폭/48)(6–8).
+   앞줄 = 자리 0…nF−1(12칸 간격, 가운데 65). 뒷줄 자리 B0–B3(그림 왼쪽 위 x 26, 40, 79, 93 / y 70)은 늘 같은 곳이고
+   자리 8 → B0, 6 → B1, 7 → B2, 9 → B3. 넓은 화면(8+2)은 B0·B3만 쓴다(예전 값 그대로). 30명은 예전 그대로 */
+var BACK_X=[26,40,79,93];
+function frontCount(BW){return Math.max(6,Math.min(8,Math.floor((BW||390)/48)));}
+function waitCrowd(count,BW){var set=count===30?P30:P10,out=[];
+ if(count===30){[19,31,43,55,67,79,91,103].forEach(function(x,i){out.push({x:x,y:83,small:false,n:set[i],front:true,slot:"F"+i});});
+  crowd(30).forEach(function(p){if(!p.front)out.push({x:p.x,y:p.y,small:p.small,n:p.n,front:false});});}
+ else{var nF=frontCount(BW),back={8:0,9:3};if(nF<=7)back[7]=2;if(nF<=6)back[6]=1;
+  for(var i=0;i<nF;i++)out.push({x:65+(i-(nF-1)/2)*12-3.5,y:83,small:false,n:set[i],front:true,slot:"F"+i});
+  Object.keys(back).forEach(function(s){var b=back[s];out.push({x:BACK_X[b],y:70,small:false,n:set[+s],front:true,slot:"B"+b});});}
  return out.sort(function(a,b){return a.y-b.y;});}
 /* 그림은 공개일 연출 시작 장면과 같다: 같은 배율·같은 자리(fitRows)의 불 꺼진 트리와 눈길 위 사람.
    트리 = 질문 시트. 사람(색 있는 앞줄) = 닉네임 말풍선만. 트리 버튼은 사람 버튼과 겹치지 않게 줄인다 */
@@ -1028,17 +1035,23 @@ var Y0=(function(){
  function draw(box,count,total,onTree){
   box.innerHTML="";box.classList.remove("tw","big","intro","many");
   var g=yardGeom(box),S=g.S,BW=g.BW;box.style.setProperty("--k",String(S/4));
-  var list=fitRows(waitCrowd(count),g.VU);
+  var list=fitRows(waitCrowd(count,BW),g.VU);
   var cv=mkCanvas(box,g);Y3.paint(cv,0,false,0,0,null,g.MOON);drawCrowd(cv.getContext("2d"),list,null,null,true);
   addBands(box,g,cv);addSnow(box);
   addCap(box,"12월 25일 공개 예정");
   box.setAttribute("role","group");box.setAttribute("aria-label","불이 꺼진 트리 앞 눈길에 "+total+"명이 모여 기다려요. 답은 12월 25일에 함께 공개돼요");
   var sel=null,ov=[],pos={},sparks=[],tm,BWd=48,BH=11*S+12;
   /* 사람 버튼 자리: 그림 가운데에 맞춘 48 × (11·S+12)px. 앞줄 간격은 fitRows가 48px 안팎으로 맞춘다 */
-  var fronts=list.filter(function(p){return p.front;}).map(function(p){var cx=g.X(p.x+3.5),cy=g.Y(p.y+5.5),l=Math.round(cx-BWd/2),t=Math.round(cy-BH/2);
+  /* 좁은 화면(#95): 버튼은 장면 안으로 하나씩 민다, 뒷줄 안쪽(B1·B2)은 바깥(B0·B3)에서 48px 이상, 뒷줄 아래끝 ≤ 앞줄 위끝 */
+  var fronts=list.filter(function(p){return p.front;}).map(function(p){var cx=g.X(p.x+3.5),cy=g.Y(p.y+5.5),l=Math.round(Math.max(0,Math.min(BW-BWd,cx-BWd/2))),t=Math.round(cy-BH/2);
    return {p:p,l:l,t:t,r:l+BWd,b:t+BH,cx:cx};});
+  if(count===10){var bySlot={},fTop=Infinity;fronts.forEach(function(f){bySlot[f.p.slot]=f;if(f.p.y===83)fTop=Math.min(fTop,f.t);});
+   var mv=function(f,l){f.l=l;f.r=l+BWd;};
+   if(bySlot.B1)mv(bySlot.B1,Math.max(bySlot.B1.l,bySlot.B0.l+BWd));if(bySlot.B2)mv(bySlot.B2,Math.min(bySlot.B2.l,bySlot.B3.l-BWd));
+   fronts.forEach(function(f){if(f.p.y===70){f.t=Math.min(f.t,fTop-BH);f.b=f.t+BH;}});}
   treeSparks(box,g);
-  treeButton(box,g,fronts.map(function(f){return {l:f.l,r:f.r,t:f.t-(f.p.n===ME?16:0),b:f.b};}),function(){if(sel){clear();return;}onTree();});
+  /* 트리 버튼은 앞줄·뒷줄 안쪽(B1·B2) 사람 버튼에서 아래끝을, 뒷줄 바깥(B0·B3)에서 옆을 깎는다 */
+  treeButton(box,g,fronts.map(function(f){return {l:f.l,r:f.r,t:f.t-(f.p.n===ME?16:0),b:f.b,cut:(f.p.slot==="B1"||f.p.slot==="B2")?"b":""};}),function(){if(sel){clear();return;}onTree();});
   fronts.slice().sort(function(a,b){return byKo(a.p.n,b.p.n);}).forEach(function(f){var p=f.p,b=document.createElement("button");b.type="button";b.className="pp";
    b.style.left=f.l+"px";b.style.top=f.t+"px";b.style.width=BWd+"px";b.style.height=BH+"px";b.setAttribute("aria-label",p.n+(p.n===ME?"(나)":""));b.setAttribute("aria-describedby","yhint");
    if(p.n===ME){var m=document.createElement("span");m.className="me";m.textContent="나";m.setAttribute("aria-hidden","true");b.appendChild(m);}
@@ -1302,7 +1315,7 @@ function openReveal(){
  /* 눈길의 사람: 공개 전 마당과 같은 줄·같은 순서·같은 자리(fitRows) */
  /* 트리 얼굴 장식이 되는 사람 = 공개일 전에 건 사람만(12-04 대표). 자리(fitRows)는 공개 전 마당과 같게 먼저 정하고 그다음 고른다.
     털실이 공개 전에 건 답이 없으면 털실은 연출에 나오지 않는다(내 불빛 단계 없음) [디자이너, 확인 필요] */
- var set=currentSet(),list=fitRows(waitCrowd(ST.count),VU).filter(function(p){return hungBefore(p.n);}),many=set.length>15,SM=many?Y1.smallSeats(set.length):null;
+ var set=currentSet(),list=fitRows(waitCrowd(ST.count,BW),VU).filter(function(p){return hungBefore(p.n);}),many=set.length>15,SM=many?Y1.smallSeats(set.length):null;
  if(many)box.classList.add("many");
  /* 얼굴 장식 자리는 공개 후 1안 마당과 같다 (사람마다 같은 자리) */
  function seatOf(nm){return seatPos(S,set,nm,SM);}

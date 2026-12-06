@@ -76,8 +76,8 @@ server/app/
 ## 5. 동시성
 
 - 같은 자원에 대한 "읽고 → 판단하고 → 쓰기"는 잠근다. 지금 방식은 트랜잭션 안의 `pg_advisory_xact_lock(네임스페이스, 키)`다.
-  - 잠금 실행은 `app.core.locks.advisory_xact_lock` 하나로만 한다(`pg_advisory_xact_lock`을 직접 쓰지 않는다).
-  - 네임스페이스는 기능마다 고정 4글자이고 `app/core/locks.py`에 상수로 모여 있다: 인증 `RETR`, 시즌 생성 `RETS`, 닉네임 `RETN`, 답 쓰기 `RETA`. 새로 쓰면 그 파일과 이 목록에 추가한다.
+  - 잠금 실행은 `app.core.locks.advisory_xact_lock`(여러 잠금을 한 문장으로 잡을 때는 `advisory_xact_locks`)으로만 한다(`pg_advisory_xact_lock`을 직접 쓰지 않는다).
+  - 네임스페이스는 기능마다 고정 4글자이고 `app/core/locks.py`에 상수로 모여 있다: 인증 `RETR`, 시즌 생성 `RETS`, 닉네임 `RETN`, 답 쓰기 `RETA`, 사람 아이콘 `RETI`(처음 짓기. 둘째 키는 비교 키 번호 0–380,159라 겹치지 않는다. 같은 문장에서 `RETN` 뒤에만 잡는다). 새로 쓰면 그 파일과 이 목록에 추가한다.
   - 키는 UUID 앞 4바이트가 아니라 해시에서 만든다(`hashed_lock_key`, UUIDv7은 앞부분이 시각이라 겹친다).
   - 잠금 대기에는 상한이 있어야 한다(`lock_timeout`). 시간 초과는 `503 unavailable`.
   - 한 트랜잭션에서 잠금은 하나만 잡는다. 둘이 필요하면 항상 같은 순서로 잡고 이유를 적는다.
@@ -142,4 +142,5 @@ server/app/
 - 문자 발송기는 설정으로 명시한다. 운영에서 `ConsoleSender`가 기본으로 쓰이지 않는다.
 - Cloud SQL 로그: `log_error_verbosity=terse`, 쿼리 파라미터 기록 끄기(제약 위반 로그에 답 본문이 남지 않게).
 - 만료된 세션·인증번호 행 정리 작업.
+- 후보 요청 기록(`icon_candidate_requests`) 정리 작업. 그 계정이 다시 수락될 때만 1시간 지난 행을 지우므로, 그 뒤 요청이 없는 계정의 행(계정당 최대 100행)은 남는다.
 - 자동 백업과 복구 연습 한 번.

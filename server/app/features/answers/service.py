@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from datetime import datetime
 from typing import Any, Final
 
@@ -59,12 +59,32 @@ _SEASON_ANSWER_LIMIT: Final = 1000
 
 
 @dataclass(frozen=True)
+class Icon:
+    """사람 아이콘 9개 값. 필드 이름은 계약 `Icon`의 키와 같다.
+
+    값 규칙(부위 표, `parse_icon`)과 처음 짓기·후보는 accounts 기능이다. 이 기능은 답·참여자에
+    아이콘을 싣기만 하므로 모양만 여기 둔다(기능 방향 accounts → answers).
+    """
+
+    skin: int
+    hair_style: int
+    hair_color: int
+    headwear: int
+    headwear_color: int
+    accessory: int
+    accessory_color: int
+    outfit_color: int
+    scarf_color: int
+
+
+@dataclass(frozen=True)
 class AnswerView:
     """답 하나의 보기 모양(server-foundation `app.services.answers`). `body`는 볼 수 없으면 None."""
 
     id: uuid.UUID
     question_id: uuid.UUID
     author_nickname: str
+    author_icon: Icon  # 쓴 계정의 지금 아이콘(#76 2a)
     created_at: datetime
     body: str | None
     is_mine: bool
@@ -88,6 +108,7 @@ class _QuestionTally:
 @dataclass(frozen=True)
 class _Participant:
     nickname: str
+    icon: Icon
     is_me: bool
 
 
@@ -118,6 +139,7 @@ class MyAnswer:
     id: uuid.UUID
     question_id: uuid.UUID
     author_nickname: str
+    author_icon: Icon
     created_at: datetime
     answer_phase: str
     reveal_at: datetime
@@ -154,6 +176,19 @@ def season_lock_key(season_id: uuid.UUID) -> int:
 
 # ---------------------------------------------------------------- DB
 
+# `User`의 아이콘 9개 열 이름(`Icon` 필드 순서). 결과 행에서 같은 이름으로 읽는다.
+_ICON_FIELDS: Final = tuple(f.name for f in fields(Icon))
+
+
+def _icon_columns(table: Any = User) -> list[ColumnElement[int]]:
+    """`table`(users 또는 그 별칭·서브쿼리 열 모음)의 아이콘 9개 열. 이름표는 `Icon` 필드 이름."""
+    return [getattr(table, f"icon_{name}").label(name) for name in _ICON_FIELDS]
+
+
+def _icon_of(row: Any) -> Icon:
+    """결과 행의 아이콘 9개 열(`_icon_columns` 이름표) → `Icon`."""
+    return Icon(**{name: int(getattr(row, name)) for name in _ICON_FIELDS})
+
 
 def _in_season(season_id: uuid.UUID) -> Select[uuid.UUID]:
     return select(Question.id).where(Question.season_id == season_id)
@@ -173,10 +208,9 @@ def _season_answers(season_id: uuid.UUID) -> Select[uuid.UUID, uuid.UUID]:
     )
 
 
-def _together(
-    season: Season, answer_user_id: ColumnElement[uuid.UUID]
-) -> Select[uuid.UUID, str | None, str | None]:
-    """함께한 사람의 (`id`, `nickname`, `nickname_key`). `answer_user_id`는 시즌 답의 `user_id` 열.
+def _together(season: Season, answer_user_id: ColumnElement[uuid.UUID]) -> Select[*tuple[Any, ...]]:
+    """함께한 사람의 (`id`, `nickname`, `nickname_key`, 아이콘 9개 열). `answer_user_id`는 시즌 답의
+    `user_id` 열.
 
     계정 id 집합(답한 계정 UNION 시즌 주인)을 먼저 배열로 만들고 `users` PK로 찾는다.
     `id IN (...) OR id = 주인`으로 쓰면 OR 때문에 `users` 전체를 읽을 수 있다.
@@ -191,7 +225,7 @@ def _together(
     )
     # `id = ANY(array(...))`: id 집합을 먼저 배열로 만들어 users PK로만 찾는다. 조인으로 쓰면
     # users가 10만 행 근처일 때 플래너가 Hash Join + users 전체 읽기를 고른다(#76 db-reviewer 3c).
-    return select(User.id, User.nickname, User.nickname_key).where(
+    return select(User.id, User.nickname, User.nickname_key, *_icon_columns()).where(
         User.id == any_(func.array(ids.scalar_subquery())),
         User.nickname.is_not(None),
     )
@@ -205,16 +239,19 @@ async def people_count(session: AsyncSession, season: Season) -> int:
     return int(n or 0)
 
 
-def _by_nickname_key(people: Iterable[tuple[str, str, bool]]) -> tuple[_Participant, ...]:
-    """(`nickname`, `nickname_key`, 보는 계정인지)를 `nickname_key` 코드 포인트 오름차순으로.
+def _by_nickname_key(people: Iterable[tuple[str, str, Icon, bool]]) -> tuple[_Participant, ...]:
+    """(`nickname`, `nickname_key`, 아이콘, 보는 계정인지)를 `nickname_key` 코드 포인트
+    오름차순으로.
 
     SQL `ORDER BY`를 쓰지 않는다. 계약이 파이썬 문자열 비교로 정하므로 DB 콜레이션과 상관없게 같은
     연산을 쓴다. `nickname_key`는 UNIQUE라 순서가 하나로 정해진다. 최대 1001명이다.
     """
-    return tuple(_Participant(nickname, is_me) for nickname, _, is_me in sorted(people, key=_key))
+    return tuple(
+        _Participant(nickname, icon, is_me) for nickname, _, icon, is_me in sorted(people, key=_key)
+    )
 
 
-def _key(person: tuple[str, str, bool]) -> str:
+def _key(person: tuple[str, str, Icon, bool]) -> str:
     return person[1]
 
 
@@ -229,8 +266,8 @@ def _viewer_facts(
     """보는 계정과 함께한 사람에 관한 사실을 한 문장으로. 태그(`kind`)를 단 행들:
 
     - `mine`: 보는 계정이 답한 질문 id(질문마다 한 행). 행이 있으면 참여자다.
-    - `person`: 볼 수 있는 계정(주인 또는 참여자)일 때만, 함께한 사람마다 한 행.
-    - `count`: 볼 수 있는 계정이 아닐 때만 한 행, 함께한 사람 수. 닉네임은 나오지 않는다.
+    - `person`: 볼 수 있는 계정(주인 또는 참여자)일 때만, 함께한 사람마다 한 행(닉네임·아이콘).
+    - `count`: 볼 수 있는 계정이 아닐 때만 한 행, 함께한 사람 수. 닉네임·아이콘은 나오지 않는다.
 
     격리 수준은 READ COMMITTED 그대로다. 문장 하나는 스냅샷 하나를 보므로 `has_mine`,
     `is_participant`, 볼 수 있는지, `participants`·`people_count`가 서로 어긋나지 않는다.
@@ -245,12 +282,14 @@ def _viewer_facts(
     people = _together(season, sa.c.user_id).cte("people")
     no_id = null().cast(Uuid)
     no_text = null().cast(Text)
+    no_icon = [null().cast(Integer).label(name) for name in _ICON_FIELDS]
     return union_all(
         select(
             literal(_MINE, Text).label("kind"),
             mine.c.question_id,
             no_text.label("nickname"),
             no_text.label("nickname_key"),
+            *no_icon,
             null().cast(Boolean).label("is_me"),
             null().cast(Integer).label("n"),
         ),
@@ -259,10 +298,19 @@ def _viewer_facts(
             no_id,
             people.c.nickname,
             people.c.nickname_key,
+            *(people.c[name] for name in _ICON_FIELDS),
             people.c.id == user_id,
             null().cast(Integer),
         ).where(viewable),
-        select(literal(_COUNT, Text), no_id, no_text, no_text, null().cast(Boolean), func.count())
+        select(
+            literal(_COUNT, Text),
+            no_id,
+            no_text,
+            no_text,
+            *no_icon,
+            null().cast(Boolean),
+            func.count(),
+        )
         .select_from(people)
         .having(~viewable),
     )
@@ -288,7 +336,7 @@ async def read_summary(
         (n,) = (int(r.n) for r in rows if r.kind == _COUNT)
         return SummaryResult(view, n, is_owner, participant, None)
     people = _by_nickname_key(
-        (r.nickname, r.nickname_key, bool(r.is_me)) for r in rows if r.kind == _PERSON
+        (r.nickname, r.nickname_key, _icon_of(r), bool(r.is_me)) for r in rows if r.kind == _PERSON
     )
     questions = tuple(_QuestionTally(q.id, q.id in mine) for q in view.questions)
     summary = _SeasonSummary(questions, people)
@@ -335,12 +383,13 @@ async def list_answer_page(
 
     # `user_id`는 NOT NULL이고 INNER JOIN이라 NULL이 나오지 않는다.
     is_mine = Answer.user_id == user_id
-    stmt = (
+    page = (
         select(
             Answer.id,
             Answer.question_id,
             Answer.author_nickname,
             Answer.created_at,
+            Answer.user_id,
             is_mine.label("is_mine"),
             Answer.body,
         )
@@ -348,22 +397,38 @@ async def list_answer_page(
         .where(Question.season_id == season.id)
     )
     if now < season.reveal_at:
-        stmt = stmt.where(is_mine)
+        page = page.where(is_mine)
     if question_id is not None:
-        stmt = stmt.where(Answer.question_id == question_id)
+        page = page.where(Answer.question_id == question_id)
     if after is not None:
         at, after_id = after
-        stmt = stmt.where(
+        page = page.where(
             tuple_(Answer.created_at, Answer.id)
             > tuple_(literal(at, Answer.created_at.type), literal(after_id, Answer.id.type))
         )
-    stmt = stmt.order_by(Answer.created_at, Answer.id).limit(limit + 1)
+    # 페이지(`limit + 1`행)를 먼저 자른 뒤 작성자 행을 PK로 찾는다(작성자 아이콘). 조인을 자르기
+    # 전에 하면 시즌의 답마다 users를 찾을 수 있다(#76 2a db-reviewer).
+    p = page.order_by(Answer.created_at, Answer.id).limit(limit + 1).subquery("p")
+    stmt = (
+        select(
+            p.c.id,
+            p.c.question_id,
+            p.c.author_nickname,
+            p.c.created_at,
+            p.c.is_mine,
+            p.c.body,
+            *_icon_columns(User),
+        )
+        .join(User, User.id == p.c.user_id)
+        .order_by(p.c.created_at, p.c.id)
+    )
     rows = (await session.execute(stmt)).all()
     views = [
         AnswerView(
             id=r.id,
             question_id=r.question_id,
             author_nickname=r.author_nickname,
+            author_icon=_icon_of(r),
             created_at=r.created_at,
             body=r.body,
             is_mine=bool(r.is_mine),
@@ -398,10 +463,16 @@ async def create_answer(
     require_aware(now)
     await _lock_season(session, season.id)
 
-    # 4. 닉네임. FOR SHARE: 이 트랜잭션이 끝날 때까지 닉네임이 바뀌지 않는다.
-    nickname = await session.scalar(
-        select(User.nickname).where(User.id == user_id).with_for_update(read=True)
-    )
+    # 4. 닉네임. FOR SHARE: 이 트랜잭션이 끝날 때까지 닉네임이 바뀌지 않는다. 아이콘도 같은 행에서
+    # 읽는다(응답의 `author_icon`). 닉네임이 있으면 아이콘도 있다(DB CHECK).
+    me = (
+        await session.execute(
+            select(User.nickname, *_icon_columns())
+            .where(User.id == user_id)
+            .with_for_update(read=True)
+        )
+    ).one()
+    nickname: str | None = me.nickname
 
     # 잠근 뒤의 검사 값을 한 문장(스냅샷 하나)으로 읽는다. 이 문장은 잠금을 잡은 뒤 시작하므로
     # 앞서 같은 잠금을 잡았던 요청이 커밋한 답과 계정 삭제(시즌 삭제)가 모두 보인다(READ COMMITTED).
@@ -477,6 +548,7 @@ async def create_answer(
         id=answer_id,
         question_id=question_id,
         author_nickname=nickname,
+        author_icon=_icon_of(me),
         created_at=now,
         body=text,
         is_mine=True,
@@ -496,9 +568,11 @@ async def find_my_answer(
                 Answer.created_at,
                 Question.answer_phase,
                 Season.reveal_at,
+                *_icon_columns(),
             )
             .join(Question, Question.id == Answer.question_id)
             .join(Season, Season.id == Question.season_id)
+            .join(User, User.id == Answer.user_id)
             .where(Answer.id == answer_id, Answer.user_id == user_id)
             .with_for_update(of=Answer)
         )
@@ -509,6 +583,7 @@ async def find_my_answer(
         id=row.id,
         question_id=row.question_id,
         author_nickname=row.author_nickname,
+        author_icon=_icon_of(row),
         created_at=row.created_at,
         answer_phase=row.answer_phase,
         reveal_at=row.reveal_at,
@@ -529,6 +604,7 @@ async def edit_answer(
         id=mine.id,
         question_id=mine.question_id,
         author_nickname=mine.author_nickname,
+        author_icon=mine.author_icon,
         created_at=mine.created_at,
         body=text,
         is_mine=True,

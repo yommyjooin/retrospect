@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from sqlalchemy import (
     BigInteger,
     CheckConstraint,
+    Computed,
     DateTime,
     ForeignKey,
     Identity,
@@ -37,6 +38,32 @@ BODY_MAX = 2000
 
 # 답 계약(contracts/answers.md "데이터"). 이 모듈은 계약 모듈이라 새 이름은 밑줄로 둔다.
 _ANSWER_PHASES = ("before_reveal", "after_reveal")
+
+# 사람 아이콘(contracts/answers.md "사람 아이콘", #76 2a). (부위 키, 개수). 열 이름은 `icon_<키>`.
+_ICON_PARTS: tuple[tuple[str, int], ...] = (
+    ("skin", 5),
+    ("hair_style", 4),
+    ("hair_color", 8),
+    ("headwear", 5),
+    ("headwear_color", 8),
+    ("accessory", 2),
+    ("accessory_color", 8),
+    ("outfit_color", 8),
+    ("scarf_color", 8),
+)
+_ICON_NULLS = ", ".join(f"icon_{k}" for k, _ in _ICON_PARTS)
+# 비교 키 `icon_key_of`의 DB 식(생성 열). 숫자·ASCII뿐이라 locale과 상관없고 IMMUTABLE이다.
+# 없음(0)인 부위의 색 자리는 `-`, `scarf_color`는 들지 않는다. 파이썬 사본은
+# `app.services.profiles._icon_key_of`이고, 단위 테스트가 380,160개 키 전부로 둘을 대조한다.
+# 마이그레이션 0009가 같은 식을 고정해 가진다. 식을 바꾸면 새 리비전이 열을 다시 만든다.
+_ICON_KEY_SQL = (
+    "icon_skin::text || '.' || icon_hair_style::text || '.' || icon_hair_color::text || '.' || "
+    "icon_headwear::text || '.' || "
+    "CASE WHEN icon_headwear = 0 THEN '-' ELSE icon_headwear_color::text END || '.' || "
+    "icon_accessory::text || '.' || "
+    "CASE WHEN icon_accessory = 0 THEN '-' ELSE icon_accessory_color::text END || '.' || "
+    "icon_outfit_color::text"
+)
 
 
 def _now() -> datetime:
@@ -65,6 +92,14 @@ class User(Base):
         # DB의 `lower()`는 정렬 규칙(locale)에 따라 달라질 수 있어 CHECK로 묶지 않는다(0006).
         # 둘 다 NULL이거나 둘 다 NULL이 아니다(0006).
         CheckConstraint("(nickname IS NULL) = (nickname_key IS NULL)", name="nickname_key_pair"),
+        # 사람 아이콘(0009): 부위마다 범위, 9개 열은 함께 NULL이거나 함께 값, 닉네임과 함께 있다.
+        # `icon_key`는 9개 열의 생성 열이라 9개가 모두 있을 때만 NULL이 아니다.
+        *(
+            CheckConstraint(f"icon_{key} BETWEEN 0 AND {count - 1}", name=f"icon_{key}_range")
+            for key, count in _ICON_PARTS
+        ),
+        CheckConstraint(f"num_nulls({_ICON_NULLS}) IN (0, 9)", name="icon_all_or_none"),
+        CheckConstraint("(nickname IS NULL) = (icon_skin IS NULL)", name="icon_with_nickname"),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -74,6 +109,19 @@ class User(Base):
     nickname: Mapped[str | None] = mapped_column(Text)
     nickname_key: Mapped[str | None] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = _created_at()
+    icon_skin: Mapped[int | None] = mapped_column(Integer)
+    icon_hair_style: Mapped[int | None] = mapped_column(Integer)
+    icon_hair_color: Mapped[int | None] = mapped_column(Integer)
+    icon_headwear: Mapped[int | None] = mapped_column(Integer)
+    icon_headwear_color: Mapped[int | None] = mapped_column(Integer)
+    icon_accessory: Mapped[int | None] = mapped_column(Integer)
+    icon_accessory_color: Mapped[int | None] = mapped_column(Integer)
+    icon_outfit_color: Mapped[int | None] = mapped_column(Integer)
+    icon_scarf_color: Mapped[int | None] = mapped_column(Integer)
+    # 앱은 이 열을 쓰지 않는다(DB가 계산한다). UNIQUE `uq_users_icon_key`.
+    icon_key: Mapped[str | None] = mapped_column(
+        Text, Computed(_ICON_KEY_SQL, persisted=True), unique=True
+    )
 
 
 class Season(Base):
@@ -240,3 +288,21 @@ class AuthSession(Base):
     token_hash: Mapped[bytes] = mapped_column(LargeBinary, nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class IconCandidateRequest(Base):
+    """수락된 `POST /me/icon-candidates` 하나(#76 2a). 요청 제한(1분 10번, 1시간 100번)을 센다.
+
+    수락할 때 1시간이 지난 행을 지우므로 계정마다 100행 이하다. 계정을 지우면 함께 지워진다.
+    """
+
+    __tablename__ = "icon_candidate_requests"
+    __table_args__ = (
+        Index("ix_icon_candidate_requests_user_id_requested_at", "user_id", "requested_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

@@ -3,6 +3,11 @@
 `/me/nickname` (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`"):
 로그인이 필요하다. 실패 로그의 what은 `"answer"`다(옮기기 전 이름을 그대로 둔다).
 
+`/me/profile`, `/me/icon-candidates` (contracts/answers.md "`GET /me/profile`",
+"`POST /me/profile`", "`POST /me/icon-candidates`", #76 2a): 로그인이 필요하다.
+실패 로그의 what은 `"profile"`, `"icon candidates"`다. 문서 모델 `Icon`은 answers 기능의
+것(`IconDoc`)을 함께 쓴다.
+
 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`
 (docs/architecture/contracts/accounts-delete.md): 모두 로그인이 필요하다
 (`app.features.auth.logged_in`). `POST /me/delete`는 계정 행을 `FOR UPDATE`로 잠근 뒤 검사한다:
@@ -21,6 +26,7 @@ OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 �
 
 from __future__ import annotations
 
+import dataclasses
 import logging
 import uuid
 from dataclasses import dataclass
@@ -43,6 +49,7 @@ from app.core.openapi import (
     request_body,
 )
 from app.features.accounts import service
+from app.features.answers import Icon, IconDoc
 from app.features.auth import OTP_TTL, RESEND_INTERVAL, Rejected, logged_in
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
@@ -53,12 +60,18 @@ _logger = logging.getLogger(__name__)
 _WHAT = "account delete"
 # 닉네임 실패 로그의 what. 옮기기 전(답 엔드포인트와 같은 파일)의 이름을 그대로 둔다.
 _NICKNAME_WHAT = "answer"
+_WHAT_PROFILE = "profile"
+_WHAT_ICON_CANDIDATES = "icon candidates"
 
-# 닉네임 오류 코드 → 상태 코드(contracts/answers.md).
+# 닉네임·처음 짓기 오류 코드 → 상태 코드(contracts/answers.md).
 _NICKNAME_STATUS: Final = {
     "invalid_body": 400,
     "invalid_nickname": 400,
+    "invalid_icon": 400,
     "nickname_taken": 409,
+    "icon_taken": 409,
+    "profile_exists": 409,
+    "profile_required": 409,
 }
 
 
@@ -85,7 +98,22 @@ _MyNickname = create_model(
     nickname=(str | None, Field(description="정한 적 없으면 null")),
 )
 _SavedNickname = create_model("SavedNickname", __config__=CLOSED, nickname=(str, ...))
+_MyProfile = create_model(
+    "MyProfile",
+    __config__=CLOSED,
+    nickname=(str | None, Field(description="닉네임 짓기 전이면 null(아이콘과 함께)")),
+    icon=(IconDoc | None, Field(description="닉네임 짓기 전이면 null(닉네임과 함께)")),
+)
+_SavedProfile = create_model(
+    "SavedProfile", __config__=CLOSED, nickname=(str, ...), icon=(IconDoc, ...)
+)
+_IconCandidates = create_model(
+    "IconCandidates",
+    __config__=CLOSED,
+    candidates=(list[IconDoc], Field(description="안 쓰인 아이콘 최대 8개")),
+)
 _NicknameRequest = create_model("NicknameRequest", nickname=(str, ...))
+_ProfileRequest = create_model("ProfileRequest", nickname=(str, ...), icon=(dict[str, int], ...))
 _SeasonItem = create_model(
     "DeleteSeasonItem", __config__=CLOSED, id=(uuid.UUID, ...), title=(str, ...)
 )
@@ -151,7 +179,7 @@ async def get_nickname(request: Request) -> Response:
     responses={
         400: {"description": "`invalid_body`, `invalid_nickname`"},
         **UNAUTHORIZED_DOC,
-        409: {"description": "`nickname_taken`"},
+        409: {"description": "`profile_required`, `nickname_taken`"},
         **UNAVAILABLE_DOC,
     },
     openapi_extra=request_body(_NicknameRequest),
@@ -160,6 +188,10 @@ async def put_nickname(request: Request) -> Response:
     body = await json_object(request)
 
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | _Refused:
+        # 닉네임 바꾸기 전용(#76 2a): 처음 짓기 전이면 본문보다 먼저 409. 계정 행을 FOR UPDATE로
+        # 잠갔으므로 처음 짓기(`POST /me/profile`)와 겹쳐도 이 판단과 쓰기 사이에 바뀌지 않는다.
+        if await service.get_nickname(session, user_id) is None:
+            return _nickname_refused("profile_required")
         if body is None:
             return _nickname_refused("invalid_body")
         nickname = service.parse_nickname(body.get("nickname"))
@@ -179,6 +211,107 @@ async def put_nickname(request: Request) -> Response:
     if isinstance(result, _Refused):
         return error(result.status, result.code)
     return JSONResponse({"nickname": result})
+
+
+# ---------------------------------------------------------------- /me/profile, /me/icon-candidates
+
+
+def _icon_body(icon: Icon) -> dict[str, int]:
+    """계약 `Icon`: 9개 키와 저장한 값 그대로."""
+    return dataclasses.asdict(icon)
+
+
+def _profile_body(nickname: str | None, icon: Icon | None) -> dict[str, Any]:
+    return {"nickname": nickname, "icon": None if icon is None else _icon_body(icon)}
+
+
+@nickname_router.get(
+    "/profile", response_model=_MyProfile, responses={**UNAUTHORIZED_DOC, **UNAVAILABLE_DOC}
+)
+async def get_profile(request: Request) -> Response:
+    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
+        profile = await service.get_profile(session, user_id)
+        if profile is None:
+            return _profile_body(None, None)
+        return _profile_body(profile.nickname, profile.icon)
+
+    result = await logged_in(request, _deps(request), work, _WHAT_PROFILE)
+    if isinstance(result, Response):
+        return result
+    return JSONResponse(result)
+
+
+@nickname_router.post(
+    "/profile",
+    status_code=201,
+    response_model=_SavedProfile,
+    responses={
+        200: {
+            "model": _SavedProfile,
+            "description": "이미 같은 닉네임·아이콘으로 지었음(바뀌는 것 없음)",
+        },
+        400: {"description": "`invalid_body`, `invalid_nickname`, `invalid_icon`"},
+        **UNAUTHORIZED_DOC,
+        409: {"description": "`profile_exists`, `nickname_taken`, `icon_taken`"},
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_ProfileRequest, icon="Icon"),
+)
+async def post_profile(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> tuple[int, dict[str, Any]] | _Refused:
+        # 검사 ①~③은 DB가 필요 없다. 인증 뒤에 계약 순서대로 알린다.
+        if body is None:
+            return _nickname_refused("invalid_body")
+        nickname = service.parse_nickname(body.get("nickname"))
+        if nickname is None:
+            return _nickname_refused("invalid_nickname")
+        icon = service.parse_icon(body.get("icon"))
+        if icon is None:
+            return _nickname_refused("invalid_icon")
+        saved = await service.create_profile(session, user_id, nickname, icon)
+        if isinstance(saved, str):
+            return _nickname_refused(saved)
+        return (201 if saved.created else 200), _profile_body(saved.nickname, saved.icon)
+
+    # 계정 행을 바꾸므로 FOR UPDATE(같은 계정의 동시 요청은 줄 선다).
+    result = await logged_in(request, _deps(request), work, _WHAT_PROFILE, account_lock="exclusive")
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, _Refused):
+        return error(result.status, result.code)
+    status, payload = result
+    return JSONResponse(payload, status_code=status)
+
+
+@nickname_router.post(
+    "/icon-candidates",
+    response_model=_IconCandidates,
+    responses={
+        **UNAUTHORIZED_DOC,
+        **TOO_MANY_DOC,
+        **UNAVAILABLE_DOC,
+    },
+)
+async def icon_candidates(request: Request) -> Response:
+    # 요청 본문은 보지 않는다.
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> list[Icon] | Limited:
+        return await service.icon_candidates(session, user_id, now)
+
+    # FOR UPDATE: 같은 계정의 후보 요청을 줄 세워 요청 제한을 넘는 수락이 없게 한다.
+    result = await logged_in(
+        request, _deps(request), work, _WHAT_ICON_CANDIDATES, account_lock="exclusive"
+    )
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, Limited):
+        return too_many_requests(result.retry_after)
+    return JSONResponse({"candidates": [_icon_body(c) for c in result]})
 
 
 # ---------------------------------------------------------------- /me/delete*

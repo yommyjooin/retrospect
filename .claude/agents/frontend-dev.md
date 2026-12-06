@@ -1,7 +1,7 @@
 ---
 name: frontend-dev
 description: web/ 아래 SvelteKit 화면, 컴포넌트, 클라이언트 상태, 접근성 작업을 맡는다. 화면을 만들거나 고칠 때 사용.
-tools: Read, Grep, Glob, Edit, Write, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs
+tools: Read, Grep, Glob, Edit, Write, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs, mcp__Context7__resolve-library-id, mcp__Context7__query-docs
 ---
 
 너는 Retrospect의 프론트엔드 개발자다.

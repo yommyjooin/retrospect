@@ -19,6 +19,7 @@ from pydantic import BaseModel
 
 from app.features.accounts import api as account_delete
 from app.features.accounts import api as nickname
+from app.features.accounts import service as profiles
 from app.features.answers import api as answers
 from app.features.auth import api as auth
 from app.features.seasons import api as seasons
@@ -44,6 +45,9 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/invites/{code}/answers", "post"): {"201", "400", "401", "403", "404", "409", "503"},
     ("/me/nickname", "get"): {"200", "401", "503"},
     ("/me/nickname", "put"): {"200", "400", "401", "409", "503"},
+    ("/me/profile", "get"): {"200", "401", "503"},
+    ("/me/profile", "post"): {"200", "201", "400", "401", "409", "503"},
+    ("/me/icon-candidates", "post"): {"200", "401", "429", "503"},
     ("/me/delete/preview", "get"): {"200", "401", "503"},
     ("/me/delete/otp", "post"): {"202", "401", "429", "503"},
     ("/me/delete", "post"): {"204", "400", "401", "429", "503"},
@@ -58,13 +62,37 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/seasons", "post"): {"title", "theme", "questions", "reveal_at"},
     ("/invites/{code}/answers", "post"): {"question_id", "body"},
     ("/me/nickname", "put"): {"nickname"},
+    ("/me/profile", "post"): {"nickname", "icon"},
     ("/me/delete", "post"): {"code"},
     ("/answers/{answer_id}", "patch"): {"body"},
 }
 
 # 계약 문서의 "키는 정확히 이것뿐이다" 모양.
 CONTRACT_SHAPES: dict[str, set[str]] = {
-    "AnswerItem": {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"},
+    "AnswerItem": {
+        "id",
+        "question_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+    },
+    "Icon": {
+        "skin",
+        "hair_style",
+        "hair_color",
+        "headwear",
+        "headwear_color",
+        "accessory",
+        "accessory_color",
+        "outfit_color",
+        "scarf_color",
+    },
+    "MyProfile": {"nickname", "icon"},
+    "SavedProfile": {"nickname", "icon"},
+    "IconCandidates": {"candidates"},
+    "SummaryParticipant": {"nickname", "icon", "is_me"},
     "SeasonDetail": {
         "id",
         "title",
@@ -125,15 +153,43 @@ def test_documented_status_codes_match_the_snapshot(spec: dict[str, Any]) -> Non
     assert documented == EXPECTED
 
 
+# 성공 상태 코드가 둘인 엔드포인트. 나머지는 하나다.
+TWO_SUCCESSES: dict[tuple[str, str], set[str]] = {
+    # 처음 지음 201, 같은 것으로 다시 보냄 200(contracts/answers.md).
+    ("/me/profile", "post"): {"200", "201"},
+}
+
+
 def test_every_operation_has_a_success_schema(spec: dict[str, Any]) -> None:
     for path, method, operation in _operations(spec):
-        success = [s for s in operation["responses"] if s.startswith("2")]
-        assert len(success) == 1, (path, method)
-        response = operation["responses"][success[0]]
-        if success[0] == "204":
-            assert "content" not in response, (path, method)
+        success = {s for s in operation["responses"] if s.startswith("2")}
+        if (path, method) in TWO_SUCCESSES:
+            assert success == TWO_SUCCESSES[path, method], (path, method)
         else:
-            assert response["content"]["application/json"]["schema"], (path, method)
+            assert len(success) == 1, (path, method)
+        for status in success:
+            response = operation["responses"][status]
+            if status == "204":
+                assert "content" not in response, (path, method)
+            else:
+                assert response["content"]["application/json"]["schema"], (path, method, status)
+
+
+def test_icon_schema_matches_the_parts_table(spec: dict[str, Any]) -> None:
+    # 문서용 사본 `answers._ICON_PARTS`가 서비스의 부위 표와 같다(계약 "사람 아이콘").
+    assert answers._ICON_PARTS == profiles._PARTS
+    icon = spec["components"]["schemas"]["Icon"]
+    assert list(icon["properties"]) == [name for name, _ in profiles._PARTS]
+    for name, count in profiles._PARTS:
+        assert icon["properties"][name]["type"] == "integer", name
+        assert icon["properties"][name]["minimum"] == 0, name
+        assert icon["properties"][name]["maximum"] == count - 1, name
+
+
+def test_profile_request_icon_points_to_the_icon_schema(spec: dict[str, Any]) -> None:
+    body = spec["paths"]["/me/profile"]["post"]["requestBody"]["content"]["application/json"]
+    icon = body["schema"]["properties"]["icon"]
+    assert icon == {"allOf": [{"$ref": "#/components/schemas/Icon"}]}
 
 
 def test_every_error_response_points_to_the_error_schema(spec: dict[str, Any]) -> None:
@@ -342,14 +398,42 @@ def test_real_responses_match_the_documented_models(
         check.call("GET", "/auth/me", None)
 
         check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
-        check.call(
-            "PUT", "/me/nickname", nickname._SavedNickname, token=owner, json={"nickname": "a"}
+        check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
+        check.call("GET", "/me/profile", None)
+        # 처음 짓기 전에는 닉네임 바꾸기가 409 profile_required다.
+        check.call("PUT", "/me/nickname", None, token=owner, json={"nickname": "a"})
+        candidates = check.call(
+            "POST", "/me/icon-candidates", nickname._IconCandidates, token=owner
+        ).json()["candidates"]
+        assert len(candidates) == 8
+        owner_profile = {"nickname": "a", "icon": candidates[0]}
+        check.call("POST", "/me/profile", nickname._SavedProfile, token=owner, json=owner_profile)
+        repeat = check.call(
+            "POST", "/me/profile", nickname._SavedProfile, token=owner, json=owner_profile
         )
-        check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "A"})
+        assert repeat.status_code == 200
+        check.call("POST", "/me/profile", None, token=other, json={"nickname": "A"})
         check.call(
-            "PUT", "/me/nickname", nickname._SavedNickname, token=other, json={"nickname": "b"}
+            "POST", "/me/profile", None, token=other, json={"nickname": "A", "icon": candidates[1]}
+        )
+        check.call(
+            "POST",
+            "/me/profile",
+            nickname._SavedProfile,
+            token=other,
+            json={"nickname": "b", "icon": candidates[1]},
+        )
+        check.call(
+            "PUT", "/me/nickname", nickname._SavedNickname, token=other, json={"nickname": "bb"}
         )
         check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
+        check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
+        # 후보 요청 제한: 60초에 10번까지 수락. 앞에서 owner가 1번 썼다.
+        for _ in range(9):
+            check.call("POST", "/me/icon-candidates", nickname._IconCandidates, token=owner)
+        limited = check.call("POST", "/me/icon-candidates", None, token=owner)
+        assert limited.status_code == 429
+        assert int(limited.headers["Retry-After"]) >= 1
 
         new = {
             "title": "올해",
@@ -455,8 +539,15 @@ def test_real_responses_match_the_documented_models(
         check.call(
             "DELETE", "/answers/{answer_id}", None, path=f"/answers/{theirs['id']}", token=other
         )
+        stranger_icon = check.call(
+            "POST", "/me/icon-candidates", nickname._IconCandidates, token=stranger
+        ).json()["candidates"][0]
         check.call(
-            "PUT", "/me/nickname", nickname._SavedNickname, token=stranger, json={"nickname": "c"}
+            "POST",
+            "/me/profile",
+            nickname._SavedProfile,
+            token=stranger,
+            json={"nickname": "c", "icon": stranger_icon},
         )
         late = {"question_id": later, "body": "뒤"}
         check.call("POST", template, None, path=answers_path, token=stranger, json=late)

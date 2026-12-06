@@ -23,9 +23,10 @@ from app.db.models import Question, Season, User
 from app.db.session import create_engine, create_sessionmaker
 from app.features.accounts import service as nicknames
 from app.features.answers import service as answering
-from app.features.answers.service import AnswerView
+from app.features.answers.service import AnswerView, Icon
 from app.features.seasons import service as seasons_service
 from app.invite_codes import generate_invite_code
+from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -93,8 +94,14 @@ def test_feature_lock_keys_are_hashed_lock_key_of_the_same_bytes() -> None:
 
 
 def test_namespaces_are_the_fixed_ascii_tags() -> None:
-    tags = {locks.RETR: b"RETR", locks.RETS: b"RETS", locks.RETN: b"RETN", locks.RETA: b"RETA"}
-    assert len(tags) == 4
+    tags = {
+        locks.RETR: b"RETR",
+        locks.RETS: b"RETS",
+        locks.RETN: b"RETN",
+        locks.RETA: b"RETA",
+        locks.RETI: b"RETI",
+    }
+    assert len(tags) == 5
     for value, tag in tags.items():
         assert value == int.from_bytes(tag, "big", signed=True)
         assert 0 < value < 2**31
@@ -133,6 +140,20 @@ async def test_advisory_xact_lock_sends_the_same_statement_as_before() -> None:
     )
     assert list(params.values()) == [0x52455441, -5]
     assert set(types) == {"Integer"}
+
+
+async def test_advisory_xact_locks_sends_the_same_statement_as_before() -> None:
+    # #76 2a 처음 짓기가 직접 만들던 두 잠금 한 문장(RETN → RETI)과 컴파일 결과가 같다.
+    rec = _Recorder()
+    await locks.advisory_xact_locks(rec, (locks.RETN, 7), (locks.RETI, -3))  # type: ignore[arg-type]  # 기록용 가짜 세션
+    before = select(
+        func.pg_advisory_xact_lock(literal(0x5245544E, Integer), literal(7, Integer)),
+        func.pg_advisory_xact_lock(literal(0x52455449, Integer), literal(-3, Integer)),
+    )
+    (sent,) = rec.statements
+    assert _compiled(sent) == _compiled(before)
+    _, params, _ = _compiled(sent)
+    assert list(params.values()) == [0x5245544E, 7, 0x52455449, -3]
 
 
 def test_nickname_lock_key_follows_the_nickname_key() -> None:
@@ -174,6 +195,7 @@ async def _user(sm: SM, nickname: str | None) -> uuid.UUID:
         user = User(
             nickname=nickname,
             nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            **({} if nickname is None else icon_values()),
         )
         s.add(user)
         await s.flush()
@@ -192,7 +214,7 @@ async def _season(sm: SM, owner: uuid.UUID) -> tuple[Season, uuid.UUID]:
 
 
 async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impatient: SM) -> None:
-    me = await _user(sm, None)
+    me = await _user(sm, "처음")  # 바꾸기 전용(#76 2a): 닉네임이 있는 계정
 
     def change(value: str) -> Callable[[], Awaitable[object]]:
         async def run() -> object:
@@ -210,6 +232,49 @@ async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impat
     assert _lock_not_available(info.value)
     async with sm() as s:
         assert await nicknames.get_nickname(s, me) == "Tree"
+
+
+async def test_create_profile_waits_for_its_nickname_key_lock_and_its_icon_key_lock(
+    sm: SM, impatient: SM
+) -> None:
+    me = await _user(sm, None)
+    icon = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
+    same_key = Icon(1, 2, 3, 0, 0, 1, 5, 6, 0)  # 없음인 모자 색·목도리 색만 다르다
+    other = Icon(0, 2, 3, 0, 4, 1, 5, 6, 7)
+
+    async def create() -> object:
+        async with impatient.begin() as s:
+            return await nicknames.create_profile(s, me, "Gini", icon)
+
+    rn, ri = locks.RETN, locks.RETI
+    for namespace, key in [
+        (rn, nicknames._lock_key("gini")),  # PUT /me/nickname과 같은 닉네임 잠금
+        (ri, nicknames._key_number(icon)),
+        (ri, nicknames._key_number(same_key)),  # 비교 키가 같으면 같은 잠금
+    ]:
+        with pytest.raises(DBAPIError) as info:
+            await _while_holding(sm, namespace, key, create)
+        assert _lock_not_available(info.value)
+    # 다른 닉네임 키, 다른 비교 키, 다른 네임스페이스의 같은 숫자는 기다리지 않는다.
+    for namespace, key in [
+        (rn, nicknames._lock_key("tree")),
+        (ri, nicknames._key_number(other)),
+        (rn, nicknames._key_number(icon)),
+    ]:
+        async with sm() as s:
+            assert await nicknames.get_profile(s, me) is None
+        got = await _while_holding(sm, namespace, key, create)
+        assert not isinstance(got, str), got
+        async with sm.begin() as s:
+            await s.execute(
+                User.__table__.update()
+                .where(User.__table__.c.id == me)
+                .values(
+                    nickname=None,
+                    nickname_key=None,
+                    **dict.fromkeys(nicknames._icon_values(icon), None),
+                )
+            )
 
 
 async def test_create_answer_waits_only_for_its_own_season_lock(sm: SM, impatient: SM) -> None:

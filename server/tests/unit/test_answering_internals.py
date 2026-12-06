@@ -15,6 +15,7 @@ import sys
 import unicodedata
 import uuid
 from collections.abc import Iterator
+from dataclasses import fields
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -31,8 +32,9 @@ from app.features.accounts.api import _NICKNAME_STATUS as NICKNAME_STATUS
 from app.features.answers import service as answering
 from app.features.answers.api import _STATUS
 from app.features.answers.api import _answer_item as answer_item
-from app.features.answers.service import AnswerView
+from app.features.answers.service import AnswerView, Icon
 from app.features.seasons import service as seasons_service
+from tests.unit.icons import icon_values
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -319,8 +321,11 @@ def test_phase_refusal_switches_exactly_at_reveal() -> None:
     assert answering._phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
 
 
+_ICON = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
+
+
 def _mine(phase: str) -> answering.MyAnswer:
-    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", T0 - US, phase, T0)
+    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0)
 
 
 def test_is_locked() -> None:
@@ -372,8 +377,16 @@ def test_parse_questions_needs_a_before_reveal_question() -> None:
 
 
 def test_every_refusal_code_has_a_status() -> None:
-    # 닉네임 코드는 accounts 기능의 표에 있다(#46). 두 표를 합치면 옮기기 전 표와 같다.
-    nickname_codes = {"invalid_body": 400, "invalid_nickname": 400, "nickname_taken": 409}
+    # 닉네임·처음 짓기 코드는 accounts 기능의 표에 있다(#46). 두 표를 합치면 옮기기 전 표와 같다.
+    nickname_codes = {
+        "invalid_body": 400,
+        "invalid_nickname": 400,
+        "invalid_icon": 400,
+        "nickname_taken": 409,
+        "icon_taken": 409,
+        "profile_exists": 409,
+        "profile_required": 409,
+    }
     assert dict(NICKNAME_STATUS) == nickname_codes
     codes = {
         "invalid_body",
@@ -396,11 +409,18 @@ def test_every_refusal_code_has_a_status() -> None:
 def test_answer_item_has_exactly_the_contract_keys_and_utc_time() -> None:
     from datetime import timezone
 
-    view = AnswerView(
-        uuid.uuid4(), uuid.uuid4(), "n", T0.astimezone(timezone(timedelta(hours=9))), None, False
-    )
+    at = T0.astimezone(timezone(timedelta(hours=9)))
+    view = AnswerView(uuid.uuid4(), uuid.uuid4(), "n", _ICON, at, None, False)
     item = answer_item(view)
-    assert set(item) == {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"}
+    assert set(item) == {
+        "id",
+        "question_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+    }
     assert item["created_at"] == "2031-03-14T01:00:00+00:00"
 
 
@@ -412,6 +432,7 @@ async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
         user = User(
             nickname=nickname,
             nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            **({} if nickname is None else icon_values()),
         )
         s.add(user)
         await s.flush()
@@ -435,8 +456,8 @@ async def _season(sm: SM, owner: uuid.UUID, *phases: str) -> tuple[Season, list[
 async def test_the_database_has_no_check_tying_the_key_to_the_nickname(sm: SM) -> None:
     # 0006이 0005의 ASCII 키 CHECK를 지웠다. 키는 파이썬에서만 계산한다.
     async with sm.begin() as s:
-        s.add(User(nickname="Ä", nickname_key=nicknames.nickname_key_of("Ä")))
-        s.add(User(nickname="Gi\u200dni", nickname_key="gini"))
+        s.add(User(nickname="Ä", nickname_key=nicknames.nickname_key_of("Ä"), **icon_values()))
+        s.add(User(nickname="Gi\u200dni", nickname_key="gini", **icon_values()))
     async with sm() as s:
         keys = set((await s.execute(select(User.nickname_key))).scalars())
     assert {"ä", "gini"} <= keys
@@ -539,3 +560,25 @@ async def test_after_reveal_questions_need_owner_or_participant(sm: SM) -> None:
         assert refused == answering.Refused("not_participant")
         assert isinstance(await answering.create_answer(s, season, owner, payload, T0), AnswerView)
     assert q_before != q_after
+
+
+async def test_my_answer_and_its_edit_carry_my_icon_not_another_accounts(sm: SM) -> None:
+    # 답 수정 응답의 `author_icon`은 쓴 계정(나)의 아이콘이다. 다른 계정이 여럿 있어도 그렇다.
+    owner = await _user(sm, "주인")
+    me = await _user(sm, "나")
+    await _user(sm, "남")
+    _, (q,) = await _season(sm, owner)
+    async with sm.begin() as s:
+        answer = Answer(question_id=q, author_nickname="나", user_id=me, body="b")
+        s.add(answer)
+        await s.flush()
+        answer_id = answer.id
+    async with sm() as s:
+        row = (await s.execute(select(User).where(User.id == me))).scalar_one()
+        expected = Icon(*(getattr(row, f"icon_{f.name}") for f in fields(Icon)))
+        mine = await answering.find_my_answer(s, answer_id, me)
+        assert mine is not None
+        assert mine.author_icon == expected
+        edited = await answering.edit_answer(s, mine, "고친 본문", T0 - timedelta(days=1))
+        assert isinstance(edited, AnswerView)
+        assert edited.author_icon == expected

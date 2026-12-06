@@ -8,7 +8,8 @@
 
 문자 발송기(#47): `sms_sender`를 주면 그것을 쓴다. 주지 않으면 lifespan에서(시작할 때마다)
 `SMS_SENDER`를 한 번 읽는다. `console`(앞뒤 ASCII 공백류 제거, ASCII 대소문자 무시)이면
-`ConsoleSender()`, 그 밖이면 발송기 없음이다. 그때 `POST /auth/otp/request`와
+`ConsoleSender()`, `solapi`이고 `SOLAPI_*` 세 값이 맞으면 `SolapiSender`(#64, INFO 한 줄), 그 밖이면
+발송기 없음이다(WARNING 한 줄, 값 없이). 그때 `POST /auth/otp/request`와
 `POST /me/delete/otp`는 503이다.
 
 전역 오류 처리(#47): 잡히지 않은 예외는 `_CatchAll`이 `503 {"error": "unavailable"}`으로 바꾸고
@@ -30,6 +31,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
@@ -52,7 +54,7 @@ from app.features.auth import router as auth_router
 from app.features.seasons import SeasonDeps, invites_router, seasons_router
 from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
-from app.sms import ConsoleSender, SmsSender
+from app.sms import ConsoleSender, SmsSender, SolapiSender
 
 logger = logging.getLogger(__name__)
 
@@ -117,6 +119,13 @@ class _Api(FastAPI):
         return _document_errors(super().openapi())
 
 
+# `SOLAPI_*` 규칙(server-foundation, #64). `SolapiSender` 생성자도 같은 규칙으로 검사한다.
+# 문제 있는 변수 이름을 모두 WARNING에 적으려고 여기서 값마다 따로 검사한다(app.sms의 `_` 이름은
+# 모듈 밖에서 쓰지 않는다, backend.md 2절). 두 구현이 같은지는 단위 테스트가 hypothesis로 맞춰 본다.
+_SOLAPI_CREDENTIAL: Final = re.compile(r"[A-Za-z0-9]{1,128}")
+_SOLAPI_SENDER_NUMBER: Final = re.compile(r"[0-9]{8,12}")
+
+
 def _utc_now() -> datetime:
     return datetime.now(UTC)
 
@@ -163,12 +172,49 @@ def _phone_crypto_from_env() -> PhoneCrypto | None:
     return None
 
 
+def _solapi_value_ok(name: str, value: str | None) -> bool:
+    if value is None:
+        return False
+    core = value.strip(_SMS_SENDER_BLANKS)
+    if name == "SOLAPI_SENDER_NUMBER":
+        # 공백류를 지운 **다음** 하이픈을 지운다(de14598).
+        return _SOLAPI_SENDER_NUMBER.fullmatch(core.replace("-", "")) is not None
+    return _SOLAPI_CREDENTIAL.fullmatch(core) is not None
+
+
+def _solapi_sender_from_env() -> SmsSender | None:
+    """`SOLAPI_*` 세 값으로 `SolapiSender`. 하나라도 없거나 틀리면 WARNING 한 줄(이름만)과 None."""
+    names = ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER")
+    values = {name: os.environ.get(name) for name in names}
+    bad = [name for name in names if not _solapi_value_ok(name, values[name])]
+    if bad:
+        logger.warning(
+            "SMS sender SOLAPI is not ready (%s missing or invalid); SMS endpoints are unavailable",
+            ", ".join(bad),
+        )
+        return None
+    key, secret, number = (str(values[name]) for name in names)
+    failed = False
+    try:
+        sender = SolapiSender(key, secret, number)
+    except ValueError:  # 위 검사와 생성자 규칙이 어긋난 경우(버그). 앱은 뜨고 발송기 없음
+        failed = True
+    if failed:
+        logger.error("SMS sender SOLAPI rejected the settings; SMS endpoints are unavailable")
+        return None
+    logger.info("SMS sender: solapi")
+    return sender
+
+
 def _sms_sender_from_env() -> SmsSender | None:
     """`SMS_SENDER`로 기본 발송기를 고른다. 모르는 값이면 None(발송기 없음). 값은 남기지 않는다."""
     value = os.environ.get("SMS_SENDER", "").strip(_SMS_SENDER_BLANKS)
     # ASCII만 비교한다. casefold()는 U+017F를 s로 바꾼다. 전각 글자는 ASCII가 아니라 모르는 값.
-    if value.isascii() and value.lower() == "console":
+    name = value.lower() if value.isascii() else ""
+    if name == "console":
         return ConsoleSender()
+    if name == "solapi":
+        return _solapi_sender_from_env()
     logger.warning("SMS_SENDER is missing or unknown; SMS endpoints are unavailable")
     return None
 

@@ -19,9 +19,16 @@ TOO_MANY_DOC: Final[dict[int | str, dict[str, Any]]] = {429: {"description": "`t
 UNAVAILABLE_DOC: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
 
 
-def request_body(model: type[BaseModel]) -> dict[str, Any]:
-    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다."""
-    schema = {"content": {"application/json": {"schema": model.model_json_schema()}}}
+def request_body(model: type[BaseModel], **refs: str) -> dict[str, Any]:
+    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다.
+
+    `refs`(속성 → 응답 문서의 스키마 이름)의 속성은 그 스키마를 가리키게 바꾼다. 따로 만든 모델
+    스키마 안에서는 `components`를 찾지 못하므로 만든 뒤에 바꾼다.
+    """
+    json_schema = model.model_json_schema()
+    for name, target in refs.items():
+        json_schema["properties"][name] = {"allOf": [{"$ref": f"#/components/schemas/{target}"}]}
+    schema = {"content": {"application/json": {"schema": json_schema}}}
     return {"requestBody": {"required": True, **schema}}
 
 

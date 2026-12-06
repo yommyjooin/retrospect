@@ -17,6 +17,7 @@ OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 �
 
 from __future__ import annotations
 
+import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
@@ -46,7 +47,7 @@ from app.core.openapi import (
 )
 from app.core.text import parse_uuid
 from app.features.answers import service
-from app.features.answers.service import AnswerView
+from app.features.answers.service import AnswerView, Icon
 from app.features.auth import logged_in
 from app.features.seasons import find_by_invite_code, invite_season
 from app.invite_codes import normalize_invite_code
@@ -57,8 +58,8 @@ _WHAT = "answer"
 _PAGE_DEFAULT = 50
 _PAGE_MAX = 100
 
-# 계약의 오류 코드 → 상태 코드. 닉네임 코드(`invalid_nickname`, `nickname_taken`)는 accounts
-# 기능이다.
+# 계약의 오류 코드 → 상태 코드. 닉네임·처음 짓기 코드(`invalid_nickname`, `nickname_taken`,
+# `invalid_icon`, `icon_taken`, `profile_exists`, `profile_required`)는 accounts 기능이다.
 _STATUS: Final = {
     "invalid_body": 400,
     "invalid_question": 400,
@@ -76,12 +77,40 @@ _STATUS: Final = {
 
 # ---------------------------------------------------------------- OpenAPI 문서용 모양
 
+# 계약 "사람 아이콘"의 `Icon`: 9개 정수 키와 개수(`0 ≤ 값 < 개수`). 문서용 사본이다.
+# accounts 기능의 부위 표와 같아야 한다(단위 테스트가 대조한다).
+_ICON_PARTS: Final[tuple[tuple[str, int], ...]] = (
+    ("skin", 5),
+    ("hair_style", 4),
+    ("hair_color", 8),
+    ("headwear", 5),
+    ("headwear_color", 8),
+    ("accessory", 2),
+    ("accessory_color", 8),
+    ("outfit_color", 8),
+    ("scarf_color", 8),
+)
+# 문서 모델 `Icon`. 답·참여자(여기)와 프로필·후보(accounts 기능)가 같은 스키마 하나를 가리키도록
+# 공개한다(`IconDoc`).
+IconDoc = create_model(
+    "Icon",
+    __config__=CLOSED,
+    **{  # type: ignore[call-overload]
+        name: (
+            Annotated[int, WithJsonSchema({"type": "integer", "minimum": 0, "maximum": count - 1})],
+            ...,
+        )
+        for name, count in _ICON_PARTS
+    },
+)
+
 _AnswerItem = create_model(
     "AnswerItem",
     __config__=CLOSED,
     id=(uuid.UUID, ...),
     question_id=(uuid.UUID, ...),
     author_nickname=(str, ...),
+    author_icon=(IconDoc, Field(description="쓴 계정의 지금 아이콘")),
     created_at=(datetime, ...),
     body=(
         str | None,
@@ -110,7 +139,11 @@ _QuestionSummary = create_model(
     has_mine=(bool, ...),
 )
 _Participant = create_model(
-    "SummaryParticipant", __config__=CLOSED, nickname=(str, ...), is_me=(bool, ...)
+    "SummaryParticipant",
+    __config__=CLOSED,
+    nickname=(str, ...),
+    icon=(IconDoc, ...),
+    is_me=(bool, ...),
 )
 _SeasonSummary = create_model(
     "SeasonSummary",
@@ -176,12 +209,18 @@ def _refused(refusal: service.Refused) -> JSONResponse:
     return error(_STATUS[refusal.code], refusal.code)
 
 
+def _icon_body(icon: Icon) -> dict[str, int]:
+    """계약 `Icon`: 9개 키와 저장한 값 그대로."""
+    return dataclasses.asdict(icon)
+
+
 def _answer_item(view: AnswerView) -> dict[str, Any]:
     """계약 `AnswerItem`. 키는 정확히 이것뿐이다."""
     return {
         "id": str(view.id),
         "question_id": str(view.question_id),
         "author_nickname": view.author_nickname,
+        "author_icon": _icon_body(view.author_icon),
         "created_at": iso(view.created_at),
         "body": view.body,
         "is_mine": view.is_mine,
@@ -234,7 +273,8 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
                 for q in result.summary.questions
             ],
             "participants": [
-                {"nickname": p.nickname, "is_me": p.is_me} for p in result.summary.participants
+                {"nickname": p.nickname, "icon": _icon_body(p.icon), "is_me": p.is_me}
+                for p in result.summary.participants
             ],
         }
     return {
