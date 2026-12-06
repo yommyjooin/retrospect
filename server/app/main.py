@@ -17,6 +17,13 @@
 `exception_handler(Exception)`는 `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올리므로 쓰지 않는다.
 
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
+
+OpenAPI(#86): 라우터가 엔드포인트마다 성공 모델과 오류 상태 코드를 적는다.
+엔드포인트는 모든 분기에서 `Response`를 직접 돌려주므로 FastAPI는 `response_model`로
+응답을 거르거나 바꾸지 않는다(문서에만 쓴다). `_Api.openapi`가 공통 오류 본문 `Error`
+(`{"error": str}`)를 한 번 넣고, 내용이 없는 4xx·5xx 응답에 그 스키마와 헤더
+(401 `WWW-Authenticate`, 429 `Retry-After`)를 단다. 경로 파라미터가 모두 `str`이라
+실제로 나지 않는 FastAPI 자동 `422`는 지운다.
 """
 
 from __future__ import annotations
@@ -28,11 +35,11 @@ import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
+from pydantic import ConfigDict, Field, ValidationError, create_model
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -57,6 +64,61 @@ DB_CHECK_TIMEOUT_SECONDS = 5.0
 # `SMS_SENDER` 앞뒤에서 지우는 글자(server-foundation).
 # 기본 `str.strip()`은 U+00A0 등도 지우므로 쓰지 않는다.
 _SMS_SENDER_BLANKS: Final = " \t\n\r"
+
+_HealthState = Literal["ok", "unavailable"]
+
+
+# 오류 본문. 모든 엔드포인트의 4xx·5xx가 이 모양이다(`/health/db`의 503만 예외, server-foundation).
+_Error = create_model(
+    "Error",
+    __config__=ConfigDict(extra="forbid"),
+    error=(str, Field(description="오류 코드. 엔드포인트별 코드는 응답 설명에 있다.")),
+)
+_ERROR_REF: Final = {"$ref": "#/components/schemas/Error"}
+_ERROR_HEADERS: Final[dict[str, dict[str, Any]]] = {
+    "401": {
+        "WWW-Authenticate": {
+            "description": "항상 `Bearer`",
+            "schema": {"type": "string", "const": "Bearer"},
+        }
+    },
+    "429": {
+        "Retry-After": {
+            "description": "제한이 풀릴 때까지 남은 초(올림)",
+            "schema": {"type": "integer", "minimum": 1},
+        }
+    },
+}
+# FastAPI가 파라미터 있는 경로에 저절로 붙이는 검증 오류 응답과 그 스키마.
+_AUTO_422: Final = "422"
+_AUTO_422_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
+
+
+def _document_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    """FastAPI가 만든 OpenAPI에 공통 오류 본문을 단다. 여러 번 불러도 결과가 같다."""
+    components = schema.setdefault("components", {}).setdefault("schemas", {})
+    components["Error"] = _Error.model_json_schema()
+    for operations in schema.get("paths", {}).values():
+        for operation in operations.values():
+            responses: dict[str, Any] = operation.get("responses", {})
+            auto = responses.get(_AUTO_422)
+            if auto is not None and auto.get("description") == "Validation Error":
+                del responses[_AUTO_422]
+            for status, response in responses.items():
+                if int(status) < 400:
+                    continue
+                response.setdefault("content", {"application/json": {"schema": dict(_ERROR_REF)}})
+                if status in _ERROR_HEADERS:
+                    response.setdefault("headers", _ERROR_HEADERS[status])
+    for name in _AUTO_422_SCHEMAS:
+        components.pop(name, None)
+    return schema
+
+
+class _Api(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        return _document_errors(super().openapi())
+
 
 # `SOLAPI_*` 규칙(server-foundation, #64). `SolapiSender` 생성자도 같은 규칙으로 검사한다.
 # 문제 있는 변수 이름을 모두 WARNING에 적으려고 여기서 값마다 따로 검사한다(app.sms의 `_` 이름은
@@ -158,6 +220,14 @@ def _sms_sender_from_env() -> SmsSender | None:
     return None
 
 
+# `/health/db`의 본문. 200은 "ok", 503은 "unavailable"(server-foundation).
+_DatabaseHealth = create_model(
+    "DatabaseHealth",
+    __config__=ConfigDict(extra="forbid"),
+    database=(_HealthState, ...),
+)
+
+
 class _CatchAll:
     """잡히지 않은 예외를 `503 {"error": "unavailable"}`으로 바꾸는 순수 ASGI 미들웨어.
 
@@ -233,14 +303,18 @@ def create_app(
             if engine is not None:
                 await engine.dispose()
 
-    app = FastAPI(title="Retrospect API", lifespan=lifespan)
+    app = _Api(title="Retrospect API", lifespan=lifespan)
     app.add_middleware(_CatchAll)
 
     @app.get("/health")
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/health/db")
+    @app.get(
+        "/health/db",
+        response_model=_DatabaseHealth,
+        responses={503: {"model": _DatabaseHealth, "description": "DB에 닿지 않음"}},
+    )
     async def health_db(request: Request) -> JSONResponse:
         engine: AsyncEngine | None = getattr(request.app.state, "engine", None)
         if engine is not None:

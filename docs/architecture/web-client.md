@@ -29,6 +29,7 @@
   1. `src/routes/+layout.ts`에 `export const ssr = false`를 둔다.
   2. `prerender`를 켜지 않는다(모든 화면이 fallback 한 장으로 열린다).
   3. `adapter-static({ fallback: 'index.html' })`로 둔다. 이유: Capacitor는 `webDir`의 `index.html`을 연다. Cloudflare도 없는 경로에 `index.html`을 준다(1-3).
+- 적용(#84): SvelteKit 3는 `svelte.config.js`를 읽지 않는다. 위 설정은 `web/vite.config.ts`의 `sveltekit({ adapter })`에 있다. `$lib` 대신 `package.json` `imports`의 `#lib`을 쓴다(확장자 `.js` 필수, https://svelte.dev/docs/kit/migrating-to-sveltekit-3, 2026-12-05 확인).
 - 확인한 사실: SvelteKit 문서는 SPA에 `ssr = false`와 `fallback`을 쓰라고 한다. `index.html`이라는 이름은 prerender와 부딪칠 수 있다고 경고한다. 우리는 prerender를 쓰지 않으므로 부딪치지 않는다(https://svelte.dev/docs/kit/single-page-apps, 2026-12-05 확인).
 - 확인한 사실: SPA는 첫 화면에 네트워크 왕복이 하나 더 든다. 초대 링크 첫 화면은 "불러오는 중"(flows 1-A)으로 받는다.
 - 앱은 빌드 결과를 앱 안에 묶는다. 추천: `capacitor.config`의 `server.url`(원격 주소 열기)을 쓰지 않는다. 이유: 원격 웹을 여는 앱은 App Store 4.2(`web-client-rules.md` 7-1)에서 약하다.
@@ -51,6 +52,12 @@
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
+- 적용(#89):
+  1. `/`(`routes/+page.svelte` → `features/season` `CodeEntry`): 로그인 여부와 상관없이 코드 입구다. 로그인 뒤 시즌 목록은 다음 이슈다. "새 시즌 만들기"는 시즌 만들기 화면이 없어 꺼 둔 버튼이다.
+  2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.
+  3. 모르는 경로: `routes/+error.svelte`가 초대 코드 404와 같은 `LinkError`를 그린다. 데모 경로(`/demo/*`, `/dev/*`)의 운영 빌드 404도 이 화면이다.
+  4. `/i/{code}/write/{questionId}` 경로는 만들지 않았다. 종이 글쓰기는 shallow routing 기록이다(`App.PageState.writer`). 이유: 로그인 시트를 닫거나 뒤로 가면 같은 글쓰기로 돌아와야 하고(flows 3 분기표), 걸리면 시트·글쓰기·로그인 기록을 한 번에 돌아가 마당으로 온다(`history.go(-n)`).
+  5. 기록 순서: 마당 `{}` → 질문 시트 `{sheet}` → 글쓰기 `{sheet, writer}` → 로그인 시트 `{sheet, writer, login}`. 로그인 단계(번호·인증번호·닉네임)는 기록을 쌓지 않는다. 뒤로 한 번이면 로그인 시트가 닫히고 글쓰기로 돌아온다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
 
@@ -61,6 +68,8 @@
   1. 캐시: `/_app/immutable/*`는 1년 캐시. `index.html`은 `no-cache`(새 배포가 바로 보이게).
   2. 보안 헤더: CSP(`web-client-auth.md` 2-5), `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
 - 가정: `_headers`가 Pages와 Workers 정적 자산 둘 다에서 같은 형식으로 동작한다. 배포 문서를 쓸 때 확인한다.
+- 적용(#84): `web/static/_headers`가 위 두 가지를 둔다. CSP 줄은 빌드가 채운다(`web-client-auth.md` 2-5). `web/tests/rules/build-output.test.ts`가 `build/_headers`를 검사한다.
+- 가정: 없는 경로(`/i/…`)로 온 요청은 `/*` 규칙만 맞는다. 그래서 `index.html`의 `no-cache`가 붙지 않는다. 배포 문서를 쓸 때 Cloudflare 동작을 확인한다.
 
 ### 1-4. 딥링크·유니버설 링크와 웹 fallback (예정: 스토어 앱)
 
@@ -114,18 +123,23 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 
 - `ui`는 기능도, API도, 플랫폼도 모른다. 키보드 액션은 웹 표준 `visualViewport`만 쓰므로 `ui`에 둔다(`web-client-ui.md` 2절).
 - `scene`은 API를 모른다. 기능이 응답을 장면 입력(사람 자리, 장식, 색 테마)으로 바꿔 넘긴다. 그래서 장면 엔진은 남의 답 본문을 받을 길이 없다.
-- `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `routes/+layout.ts`가 `platform.session`의 값(웹: 토큰 없음·`credentials: 'include'`, 앱: Bearer 읽기 함수)을 `api` 클라이언트에 넘긴다(`web-client-auth.md` 4절).
+- `api`는 토큰을 직접 읽지 않는다. 앱이 시작할 때 `features/auth`의 `startSession()`이 `platform.session`의 값(웹: 토큰 없음·`credentials: 'include'`, 앱: Bearer 읽기 함수)을 `api` 클라이언트에 넘긴다(`web-client-auth.md` 4절). `routes/+layout.ts`는 `startSession()`만 부른다.
+- 이유(#84): `routes/`는 표에서 `platform`을 import하지 않는다. 넘기는 자리를 `features/auth`(세션 담당, `platform`·`api`를 둘 다 import할 수 있음)로 옮겼다. 화면 코드는 플랫폼을 모른다(5절).
 
-### 2-3. 경계를 lint로 막기 (추천, 도구 이름은 첫 PR에서 Context7로 확인)
+### 2-3. 경계를 lint로 막기 (적용 #84, `web/eslint.config.js`)
 
-1. ESLint `import/no-restricted-paths`(eslint-plugin-import)의 zone으로 2-2 표를 그대로 적는다.
+1. ESLint `import-x/no-restricted-paths`(eslint-plugin-import-x)의 zone으로 2-2 표를 그대로 적는다. `routes/`의 `api`는 타입만이다: `no-restricted-imports`의 `allowTypeImports`로 값 import를 막는다. `routes/`의 `scene`은 `scene/index.ts`만이다.
 2. `no-restricted-imports`로 `@capacitor/*`를 `lib/platform/` 밖에서 막는다.
 3. `no-restricted-globals`·`no-restricted-properties`로 아래를 정해진 폴더 밖에서 막는다.
    - `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `BroadcastChannel`, `navigator.vibrate`, `navigator.share` → `lib/platform/`만.
    - `fetch` → `lib/api/`만.
+   - 한계: 이름으로만 막는다. `const w = window; w.localStorage` 같은 별칭은 잡지 못한다(`web-client-rules.md` 1절 "한계").
 4. eslint-plugin-svelte `svelte/no-at-html-tags`를 켠다. 이유: `{@html}`은 XSS 길이다. XSS가 나면 스크립트가 로그인한 사람으로 요청을 보낸다(`web-client-auth.md` 2-5).
-5. 기능끼리는 `index.ts`만: `no-restricted-imports` 패턴 `$lib/features/*/!(index)`를 막는다.
-6. CI가 `npm run lint`를 돈다. 규칙을 끄는 주석은 이유를 같은 줄에 쓴다(workflow.md "린팅과 타입"과 같은 규칙).
+5. 기능끼리는 `index.ts`만: `no-restricted-imports` 정규식 `^#lib/features/[^/]+/(?!index\.js$)`와 기능 폴더별 zone으로 막는다.
+6. 생성 타입(`lib/api/schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(`no-restricted-imports`, `web-client-rules.md` 1-1).
+7. 화면에 `placeholder` 속성을 두지 않는다(`no-restricted-syntax` 선택자 `SvelteAttribute[key.name='placeholder']`, `web-client-ui.md` 3-1).
+8. CI가 `npm run lint`를 돈다. 규칙을 끄는 주석은 이유를 같은 줄에 쓴다(workflow.md "린팅과 타입"과 같은 규칙).
+9. 검사: `web/tests/rules/lint-boundaries.test.ts`가 금지 예시마다 lint 실패를, 허용 방향마다 통과를 확인한다.
 
 ## 3. 상태와 데이터
 
@@ -168,6 +182,12 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 8. 실패: 글은 그대로 둔다. 닉네임을 다시 묻지 않는다. 글쓰기에 "걸지 못했어요. 다시 걸어 주세요" 띠를 띄운다(12-05 Q4-7).
 
 - "걸려던 것"(초대 코드, 질문)은 메모리에 둔다. 문자 인증은 화면을 떠나지 않기 때문이다.
+- 적용(#89, `routes/i/[code]/+page.svelte`가 조립, 규칙은 `features/answer` `hang.ts`·`features/auth` `LoginSheet.svelte`):
+  1. 걸기를 누르면 먼저 쓰던 글을 바로 저장한다(로그인한 사람도. 끊겨도 글이 남는다). 거는 중에는 다시 눌러도 요청이 하나다.
+  2. 로그인 전이면 로그인 시트(처음 단계), 로그인했는데 닉네임이 없으면 닉네임 짓기부터 연다. 인증번호 확인 뒤에는 늘 `GET /me/nickname`으로 닉네임을 본다(`is_new_user`만 믿지 않는다).
+  3. 5단계(`has_mine` 확인과 두 답 고르기, ❓Q3-8)는 하지 않았다. 계정에 이미 답이 있으면 서버가 `409 already_answered`를 주고 화면은 8단계(걸지 못했어요 띠, 글 그대로)다.
+  4. 내 답 고치기(질문 줄 "내 답")는 `PATCH /answers/{id}`, 토스트 "고쳐 걸었어요"다.
+  5. 걸린 뒤 시즌 요약과 내 답을 다시 받는다. 눈길에 내 사람(`닉네임(나)`)이 선다. 1.5초 반짝은 장면 엔진에 반짝 상태가 생기면 더한다(예정).
 - 예정: 카카오 로그인은 다른 화면으로 다녀온다. 그때는 "걸려던 것"을 `sessionStorage`에 두고 돌아온 뒤 6단계부터 잇는다.
 
 ### 3-4. 서버 시각과 공개일
@@ -189,6 +209,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 결정: "연출 다시 보기"를 둔다. 기록을 바꾸지 않는다. 서버에 요청을 보내지 않는다. 몇 번이든 본다.
   - 추천: 자리는 공개 후 마당 메뉴다. 자리와 문구는 designer·content-writer가 정한다.
 - 추천: "첫 진입 안내 봄"은 기기 저장 그대로다(`platform.storage`). 이유: 로그인 전 사람이 보는 안내다.
+- 적용(#89, `features/season/bubbles.ts`): 키 `seen:invite-{코드}`(초대 말풍선을 눌러 닫음), `seen:hint-{코드}`(공개 전 첫 진입 안내를 띄움). 한 진입에 말풍선 하나다. 초대 말풍선은 함께한 사람(참여자·시즌 주인)이 아니고 이 기기에서 닫은 적이 없을 때, 그 밖의 진입은 첫 진입 안내 규칙(답이 없으면 매번, 있으면 처음 한 번)이다. 로그인한 사람의 "안내 봄"도 기기에 둔다(서버 칸이 없다).
 
 ## 4. 인증·측정·오류 수집 (→ `web-client-auth.md`)
 
@@ -217,3 +238,9 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 가정: 위 공식 플러그인(`@capacitor/haptics`, `share`, `preferences`, `app`, `push-notifications`, `keyboard`)에 Capacitor 8용 판이 있다. 앱 작업 첫날 버전을 확인한다.
 - 확인한 사실(Capacitor 8): 새 iOS 프로젝트는 Swift Package Manager가 기본이다. iOS 최소 15.0, Android minSdk 24·targetSdk 36, Node 22 이상이다(https://ionic.io/blog/announcing-capacitor-8, https://capawesome.io/blog/how-to-upgrade-your-capacitor-app-to-capacitor-8/).
 - 각 어댑터는 같은 TypeScript 인터페이스를 웹·앱 두 구현이 만족한다. 화면 테스트(Vitest)는 가짜 구현을 넣는다.
+- 적용(#84):
+  1. 인터페이스: `web/src/lib/platform/types.ts`. 웹 구현: `platform/web/`. 앱 구현 자리: `platform/app.ts`(비어 있다, 부르면 거절). 진입: `platform/index.ts`의 `getPlatform()`.
+  2. 고르는 법: 웹 묶음이 `@capacitor/core`를 import하지 않도록 앱 웹뷰의 전역 `Capacitor.isNativePlatform()`을 읽는다. 앱이면 `import('./app')`으로 불러온다.
+  3. 표에 더한 어댑터: `lifecycle.onHide`(`web-client-parts.md` 2-1). `push`는 이후라 아직 없다.
+  4. 저장 키: `draft:{초대 코드}:{questionId}`, `iconDraft`, `seen:{이름}`(첫 진입 안내 봄 등). 키 모양이 값 타입(`Draft`, `IconDraft`, `SeenFlag`)을 정한다. 웹 구현은 실행 중에도 다른 키를 거절한다.
+  5. `session`은 `lib/api`의 `SessionTransport`와 같은 모양이다. `features/auth`의 `startSession()`이 넘긴다(2-2).

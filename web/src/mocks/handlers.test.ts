@@ -1,0 +1,69 @@
+// 모의 API가 api 클라이언트와 맞물린다(서버 없이 npm run dev가 쓰는 handlers).
+import { setupServer } from 'msw/node';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApiClient } from '#lib/api/index.js';
+import { handlers } from './handlers';
+
+const server = setupServer(...handlers);
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterAll(() => server.close());
+
+describe('모의 API', () => {
+	const api = createApiClient({
+		baseUrl: 'http://localhost:8080',
+		transport: { credentials: 'include', authorization: () => Promise.resolve(null) }
+	});
+
+	it('GET /auth/me는 로그인 전(401 unauthorized)이다', async () => {
+		const res = await api.request('GET', '/auth/me');
+		expect(res.status).toBe(401);
+		expect(res.data).toEqual({ error: 'unauthorized' });
+	});
+
+	it('GET /health는 200이다', async () => {
+		expect((await api.request('GET', '/health')).data).toEqual({ status: 'ok' });
+	});
+
+	it('초대 코드: 7K3M-Q9TD는 시즌, 모르는 코드는 404, 0FF1-1NE0은 끊김이다', async () => {
+		const ok = await api.request('GET', '/invites/{code}', { params: { code: '7k3m-q9td' } });
+		expect(ok.status).toBe(200);
+		expect((await api.request('GET', '/invites/{code}', { params: { code: 'ZZZZ-ZZZZ' } })).status).toBe(404);
+		await expect(api.request('GET', '/invites/{code}', { params: { code: '0FF1-1NE0' } })).rejects.toThrow();
+	});
+
+	it('흐름 01: 새 번호 → 인증번호 → 닉네임 → 걸기 → 시즌 요약에 내가 있다', async () => {
+		expect((await api.request('POST', '/auth/otp/request', { body: { phone: '01012345678' } })).status).toBe(202);
+		expect((await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '000000' } })).status).toBe(400);
+		const login = await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '123456' } });
+		expect(login.data).toMatchObject({ is_new_user: true });
+		expect((await api.request('PUT', '/me/nickname', { body: { nickname: '몽글' } })).status).toBe(409);
+		expect((await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } })).status).toBe(200);
+		const season = (await api.request('GET', '/invites/{code}', { params: { code: '7K3M-Q9TD' } })).data as {
+			season: { questions: { id: string }[] };
+		};
+		const qid = season.season.questions[0]?.id ?? '';
+		const hung = await api.request('POST', '/invites/{code}/answers', {
+			params: { code: '7K3M-Q9TD' },
+			body: { question_id: qid, body: '바다 앞 작은 카페' }
+		});
+		expect(hung.status).toBe(201);
+		const summary = await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } });
+		expect(summary.data).toMatchObject({ viewer: { is_participant: true } });
+		expect(JSON.stringify(summary.data)).toContain('"is_me":true');
+		// 공개 전에는 남의 답 행이 오지 않는다(계약 answers, #76). 함께한 사람 수는 온다
+		const answers = (await api.request('GET', '/invites/{code}/answers', { params: { code: '7K3M-Q9TD' } })).data as {
+			answers: { is_mine: boolean; body: string | null }[];
+		};
+		expect(answers.answers.length).toBeGreaterThan(0);
+		expect(answers.answers.every((a) => a.is_mine)).toBe(true);
+		expect(JSON.stringify(summary.data)).not.toContain('answer_count');
+		expect(summary.data).toMatchObject({ season: { people_count: 4 } });
+	});
+
+	it('받기 429는 Retry-After를 준다(번호 끝 4201 → 42초)', async () => {
+		const res = await api.request('POST', '/auth/otp/request', { body: { phone: '01012344201' } });
+		expect(res.status).toBe(429);
+		expect(res.headers.get('Retry-After')).toBe('42');
+	});
+});
+

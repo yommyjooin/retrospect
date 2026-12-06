@@ -6,7 +6,7 @@
 
 ## 2026-12-06 — #64 솔라피 문자 발송기 `SMS_SENDER=solapi` (PM, test-designer, backend-dev, qa-reviewer)
 
-브랜치 `feat/64-solapi-sender`(main 8cd5d3e 위). PR `Closes #64`, `acceptance-change` 라벨 필요.
+브랜치 `feat/64-solapi-sender`(main 8575902를 merge). PR `Closes #64`, `acceptance-change` 라벨 필요.
 
 - **한 일**
   - 계약 0c7c854(server-foundation "실행 환경"·"`app.sms`", contracts/auth.md), 명확화 de14598(test-designer 모호점 8개).
@@ -24,6 +24,66 @@
   5. 운영 로그 수준(`app` INFO가 운영에서 안 보임)을 정할지 별도 이슈 검토.
 - **막힌 것**: 없음. 실제 솔라피 요청·발송·계정 설정은 하지 않음.
 - **다음 시작점**: PR 머지 뒤 대표의 솔라피 설정 → `docs/ops/deploy.md` 5·8·10단계. 코드 쪽 다음 작업은 #76 둘째 덩어리(위 노트).
+
+## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
+
+브랜치 `feat/87-ui-parts`(PR #90).
+
+- **한 일**:
+  - main(#92 장면 엔진)을 합침(ea70bfd). #90 `/demo/*`(부품)와 #92 `/dev/*`(장면)가 같은 플래그 `VITE_DEMO_ROUTES=1`을 씀 → 빌드 출력 `build-demo/`, `PW_PORT`, `reuseExistingServer: false`는 main 쪽으로, 두 데모 경로 모두 데모 빌드에만. node vitest는 `tests/acceptance/ui/**`를 exclude(브라우저 전용). CI "인수 테스트가 playwright 대상에 있는지"가 `sheet.e2e.ts`도 확인.
+  - #110(dd9c530): 폭을 처음 잴 때 Gothic A1 700이 아직 안 올라와 대체 글꼴로 잼(35.328 → 34.047px). `tests/acceptance/ui/helpers.ts`의 `fontLoaded`로 재기 전에 글꼴 로딩을 기다림. 기준 0.5px 그대로, 20/20 통과.
+  - `web-client-scene.md` 4-6: 빌드는 셸 변수로만, 개발 서버는 `.env.development`(QA 반려 사유, PM이 고침).
+- **결정과 이유**:
+  - tabular-nums는 폭 테스트가 아니라 같은 파일의 style 검사가 지킨다. Gothic A1 700은 숫자 폭이 원래 같아서 폭으로는 잡을 수 없다(PM, (a)안).
+- **남은 일**:
+  - CI `acceptance-guard`는 `server/tests/acceptance/`만 본다. 웹 인수 테스트 변경도 보게 넓힐 것(후속 이슈).
+  - `fontLoaded`를 다른 실제 렌더 크기 검사에도 쓸지 test-designer가 볼 것.
+  - #87 노트의 "#89에서 인수 테스트 실행 방식 통일"은 아직.
+- **다음 시작점**: PR #94(`feat/89-flow-01`)에 main 합치기.
+
+---
+
+## 2026-12-06 — #21 확정안 흐름 02(공개 전 마당과 답 쓰기) + flows.md 명세 v3 (PM, designer, planner, content-writer)
+
+브랜치 둘: `design/21-flow-02`(시안·결정 기록·system.md), `docs/21-flows-v3`(flows.md·용어집·로드맵·AGENTS·vision·이 노트).
+
+- **한 일**:
+  - 흐름 02 확정안 `design/current/flow-02-before.html·md`. 원본(proto-yard, final 2장, choices-1204 판 5) 복사 → 정해진 것만 바꿈, "기존 시안과 다른 점" 표(결정 날짜). 정지 화면 32장. PM이 `check.py` 직접 실행: 흐름 01·02 두 테마 문제 0. 아티팩트 "흐름 02 — 공개 전 마당과 답 쓰기"(claude.ai/artifact/1fUQeiuE4jQJfmZV3HDBof).
+  - 흐름 01 시안·`system.md`: 동사 "남기기" 통일, 마당 머리 시즌 이름 두 줄, 보조 버튼 기준을 12-04 2-A로, 다시 시도 버튼 세기 규칙(5-1).
+  - `docs/design/flows.md` 명세 v3: 12-05·12-06 결정 반영, 부록 결정 대조표(mobile-a4 대표 결정 전부 + 로드맵 18–21 + #76 댓글). 읽기 아티팩트 v3(claude.ai/artifact/A6DbbZmMMvCjShM6W8g5R9)는 12-06 반영 전 판이다.
+  - 용어집: 걸다 → 남기다, 한마디 동작 쓰기, 새 말 넷(함께하지 않은 사람, 뒷모습, 다른 얼굴, 웹 첫 주소 화면), 닉네임 "이름" 예외. AGENTS·vision "답을 적어 남기기". 로드맵: 계정 삭제 화면을 12/25 "반드시"로.
+- **결정**: `docs/design/mobile-a4.md` "12-06 대표 결정" 1–5차(흐름 02 고를 것, 초대 입구 C, 동사 남기기, 계정 삭제 화면 12/25, 다시 시도 자리·세기, 시즌 이름 두 줄, flows v3 ❓ 다수).
+- **남은 일**:
+  - flows.md ❓ 61개(막음 20). 급한 것: Q7-14(함께하지 않은 사람이 공개 후 얼굴 장식을 누르면), Q12-4(삭제 유예 7일 동안 보이는 것, 개인정보 → 대표 승인), Q5-12(보관 질문을 30개에 세나, 추천 B로 바뀜).
+  - C-52: `docs/product/requirements/account-delete.md`(11-18 "바로 삭제, 웹 화면 범위 밖")가 12-05 E·12-06 결정과 다름 → planner가 요구사항을 고친다. `features.json`에 계정 삭제 화면 작업 추가(PM 제안, 대표 확인).
+  - 자리 문구 전부(흐름 02 md "문구" 표: 마감 한 줄, 저장했어요, 다시 남겼어요, 나만 보기 설명, "로그인하면 바로 남아요" 등) → 세션 A(content-writer).
+  - `a4-base.css`에 `.btn.line` 옮기기(system.md 12절 순서). flows.md는 2400줄을 넘어 절별로 나누기 제안.
+  - 흐름 02 md "PM 확인"의 계약에 없는 것(질문 30개·100자, 구역·보탠 사람, 나만 보는 채로 본문 고치기, 보태기 마감 시각) → #76 다음 덩어리.
+- **막힌 것**: 없음.
+- **다음 시작점**: 두 PR 머지(대표 승인) 뒤 claude.ai 프로젝트 문서 `session-prompts.md`의 "흐름 02가 확정된 뒤 연다" 줄: A(문구), 흐름 03, 흐름 04. 흐름 03은 `design/current/proto-yard.html`과 `docs/design/flows.md` 6·7절부터.
+
+---
+
+## 2026-12-05 — #89 흐름 01: 초대 링크로 들어와 답 쓰고 로그인해서 걸기 (PM, frontend-dev, test-designer, qa-reviewer)
+
+브랜치 `feat/89-flow-01` = `feat/87-ui-parts` + 머지(`feat/88-scene-engine`, `chore/86-openapi-schemas`). 브랜치 쌓기 한 단계 규칙을 넘는다(두 PR을 합쳐야 해서). main 병합 순서: #85 → #91·#90·#92 → 이 PR.
+
+- **한 일**
+  - 통합(frontend-dev): #87·#88 인수 테스트 실행 방식을 하나로(`npm run test` = node, 장면 인수 포함 / `npm run test:acceptance` = 브라우저, 부품 인수 / `npm run test:e2e` = Playwright, `build-demo/`). 데모 플래그는 개발 서버 `.env.development`, 빌드는 셸 변수. API 타입을 #86 스키마로 다시 만들고 `AnswerItemWire`를 생성 타입 별칭으로.
+  - 인수 테스트(test-designer, 58bd20c): `web/tests/acceptance/flow-01/` Playwright 88개. API는 `page.route`로 흉내(운영 같은 빌드).
+  - 구현(frontend-dev): `/`(코드 입구), `/i/[code]`(마당·불러오는 중·링크 오류·끊김·말풍선·첫 진입 안내), 질문 시트, 종이 글쓰기(쓰던 글 저장), 로그인 시트(번호 → 인증번호 → 닉네임), 걸기(POST/PATCH, 실패 띠, 두 번 눌러도 한 번), 쿠키 세션(`/auth/me`), 상태별 모의 API(개발 전용, 로그 끔).
+- **main 합치기(12-06, PM·frontend-dev·qa-reviewer)**: #90·#91·#92가 squash로 들어가 add/add 충돌 39개 → #94가 세 브랜치를 합친 52b091d 기준으로 파일별 3방향 합치기. QA 1차 반려(1ebf06f `AnswerItemWire` 생성 타입 별칭이 빠짐) → bc0c6fb로 되돌림. 모의 API를 #76 계약 모양으로(1a529d4: `people_count`, `answer_count` 없음, 공개 전 answers는 내 답만). 12-06 결정과 어긋나는 곳(남기기, 뒷모습, `fake-api.ts` 응답 모양)은 #116.
+- **결정과 이유**: 말풍선 위 트리 누름은 지나가 시트가 열림(flow-01 12-05 기준). 초대 말풍선은 주인 닉네임 없는 임시 문구(API에 없음). 공개일 질문은 공개 전 처음 온 사람에게도 숨김. ❓ 13개는 구현하지 않거나 정보를 덜 보이는 쪽(목록은 PR #89 본문). 글쓰기는 경로 대신 shallow 기록.
+- **검수**: qa-reviewer 1차 반려(smoke 저장소 검사 불안정 12/20 실패, 개발 콘솔에 MSW가 번호·인증번호·본문을 찍음) → 수정 → 2차 통과. lint 0, check 0/0, test 273, 인수(부품) 228, e2e 264/264, smoke 반복 80/80. 수동 변형 6개 모두 잡힘. 3탭 확인. `web-flow-01-entry` passes true.
+- **남은 일**
+  - designer: 시트가 올라오는 220ms 동안 줄 목록 숨김을 남길지, 질문 시트 제목 고정 vs 칸 따라 바꾸기(proto-yard 222행), 실패 띠 색·토스트 자리·꺼진 "새 시즌 만들기".
+  - test-designer(acceptance-change): `write.e2e.ts` 줄 순서 측정을 시트가 멈춘 뒤로, 시트 셀렉터(b 결정에 따라).
+  - frontend-dev: `network.test.ts` 첫 테스트가 실제 설정으로 걷게, MSW 미처리 경고 소음, `maxlength`(UTF-16) vs 계약(코드 포인트).
+  - backend-dev: `InviteSeason`에 주인 닉네임, 공개일 질문 문장 안 주기, 쿠키 세션·CORS `Expose-Headers: Retry-After`(#80). (공개 전 `answer_count` 빼기는 #76 첫 덩어리 #93으로 끝남)
+  - planner: flows 2절 말풍선 분기, 1-A 끊김 줄, 4절 429 줄을 12-05 결정에 맞추기, Q0-5·Q3-8 결정.
+  - content-writer: `features/*/messages.ts` 임시 문구 전부.
+- **막힌 것**: 없음. 쿠키 속성 확인은 실제 서버 쿠키(#80) 뒤.
+- **다음 시작점**: 로그인 뒤 `/`(내 시즌 목록), 시즌 만들기 화면, 사람 아이콘. 파일: `web/src/routes/i/[code]/+page.svelte`, `web/src/lib/features/season/Yard.svelte`, `web/src/lib/features/auth/LoginSheet.svelte`.
 
 ---
 
@@ -59,6 +119,71 @@
   - `docs/design/flows.md`는 다른 세션(v3)이 고치는 중이라 이번에 건드리지 않음. planner 메모: 공개 전 화면에 개수·"OO님이 걸었어요" 없음, 함께한 사람 분기 셋(닉네임 목록 / 사람 수 / 닉네임 없는 주인).
   - QA 권고(낮음): `list-pagination.md` 18·20·40줄 "트리 조회/트리"(#69 이전 이름) → "시즌 요약"·"답 목록"(planner). `features.json` `reveal-hidden` 단계 2 "트리 API"는 문장 변경이라 대표 승인 필요. 볼 수 없는 계정의 SQL 결과 행에 닉네임 없음을 계약·인수 테스트로 올릴지 대표 판단(지금은 단위 테스트만). mutmut 빠른 설정(바뀐 함수 + 단위 테스트, 약 15분)은 #82와 함께.
 - **다음 시작점**: 첫 덩어리 QA 결과 → `features.json`, PR. 그다음 둘째 덩어리 계약 초안(`docs/architecture/contracts/answers.md` 닉네임 절, 새 아이콘 필드).
+
+---
+
+## 2026-12-05 — #88 장면 엔진 첫 단계 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/88-scene-engine`(#84 위에 쌓음).
+
+- **한 일**: test-designer가 인수 테스트(`web/tests/acceptance/scene/`, 단위 168개, e2e 36개)를 먼저 썼다(4bf8dfb). frontend-dev가 `lib/scene`(SceneInput·ScenePerson, pickScale·sceneGeom, 사람 자리 10칸, 누르는 곳, 그리기, 팔레트, 움직임 줄이기, 크기 바뀜 감시, bake, Scene.svelte)과 데모 `/dev/scene`을 만들었다.
+- **결정과 이유**(web-client-scene.md 2절·4절): sceneGeom height는 마당 전체 높이. 소수 DPR의 T는 CSS 칸(D/dpr). left·top은 기기 픽셀로 반올림. 사람 자리는 시안 값. state는 'waiting'만. 트리 위 투명 겹침은 생략(덮개 검사가 실제 픽셀 색으로 확인). 사람 버튼은 반올림 전 그림 가운데 기준, 48px 하한 우선. "나" 표는 누르기를 받지 않는다. 데모는 `VITE_DEMO_ROUTES=1` 빌드에서만.
+- **검수**: qa-reviewer 1차 통과(권고) → 버튼 겹침·CI grep 수정 → 2차 반려("나" 표가 뒷줄 버튼 누르기를 가로챔, 처음부터 있던 문제) → 수정 → 3차 통과. vitest 261, e2e 48, check 0/0.
+- **남은 일**: (대표·designer) 장면 폭 384px 미만에서 앞줄 이웃 버튼이 (384−W)/7 px 겹친다(360: 3.43px, 320: 9.14px). 앞줄 인원 줄이기·두 줄·사람 버튼 48px 예외 중 결정 필요. 시안과 다른 점(트리 위 별빛·불빛 번짐 생략, 임시 사람 그림) 확인. (test-designer) 인수 테스트 README의 틀린 문장, 기기 픽셀 반올림·그림 밀림·"나" 표 피하기 테스트 보강. 사람 아이콘·연출은 다음 이슈.
+- **막힌 것**: 없음.
+- **다음 시작점**: #89(흐름 01). #87과 인수 테스트 실행 방식을 #89 통합에서 맞춘다.
+
+---
+
+## 2026-12-05 — #86 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마 (PM, backend-dev, qa-reviewer)
+
+브랜치 `chore/86-openapi-schemas`(main 위).
+
+- **한 일**: 엔드포인트 20개에 `response_model`·`status_code`(201·202·204)·`responses`(실제 오류 코드)·`openapi_extra`(요청 본문·쿼리)를 달았다. `Error`(`{"error": str}`) 컴포넌트, 401 `WWW-Authenticate`·429 `Retry-After` 헤더, 자동 422 제거. `tests/unit/test_openapi.py` 15개(상태 코드 스냅샷, 계약 키, 실제 응답을 문서 모델로 strict 검증).
+- **결정과 이유**: 모든 분기가 `Response`를 직접 반환하므로 FastAPI가 `response_model` 직렬화를 건너뛴다. 응답은 바이트 단위로 같다(85개 요청 비교, QA가 별도 worktree로 재현). 본문·쿼리는 지금처럼 직접 읽고 문서에만 적었다(선언하면 422와 검사 순서가 바뀜). 문서 모델은 모듈 안 `_` 이름, 컴포넌트 이름은 `create_model` 첫 인자. 요청 단계 3a는 DB 변경 없음이라 db-reviewer 생략.
+- **검수**: qa-reviewer 통과. ruff·format·mypy 통과, pytest 3705 passed, acceptance diff 0, 수동 변형 9/9 잡힘. mutmut·마이그레이션 왕복은 services·security·migrations 변경 없음이라 해당 없음.
+- **남은 일**: 계약에 없는 컴포넌트 이름 20개(`LoginResult` 등)가 웹 생성 타입에 드러난다. 계약 쪽에 "OpenAPI 스키마 이름" 목록을 올리고 용어집과 대조할지 대표 판단. 503 경로 실제 응답 검사 한 줄, `/health/db` 503 Literal 분리(권고). 엔드포인트별 오류 코드 enum은 후속.
+- **다음 시작점**: #89가 `web/src/lib/api/openapi.json`을 이 스키마로 다시 만들고 `AnswerItemWire`를 `components['schemas']['AnswerItem']`로 바꾼다.
+
+---
+
+## 2026-12-05 — #87 화면 부품 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/87-ui-parts`(#84 위에 쌓음).
+
+- **한 일**: test-designer가 인수 테스트(`web/tests/acceptance/ui/`, Vitest 브라우저 모드 228개, e2e 40개)를 먼저 썼다(2d652e7). frontend-dev가 시트(settle·끌기·inert·뒤로 가기), Field·MaskedInput·caret, ScreenHead·BottomAction·TabBar, viewport(`--kb`), 남은 시간(deadline·Countdown), 번호·코드·인증번호 마스크, waitKind, 쓰던 글(draft), messages 자리, 데모 경로 `/demo/sheet`를 만들었다. #85 권고 3건 반영.
+- **결정과 이유**: 마스크·waitKind는 설계 문서 경로(features/auth, features/season). 문구는 임시, 확정은 content-writer. test-designer 모호점 해석 채택(web-client-parts.md 적용 절). 데모 경로는 `VITE_DEMO_ROUTES=1`에서만, 운영 404. 인수 테스트는 브라우저가 필요해 `npm run test:acceptance`로 분리, CI가 따로 돌고 `ci-steps.test.ts`가 누락을 잡는다. TabBar href는 `resolve(href as ...)` 단언으로 둠(인수 테스트 props가 string).
+- **검수**: qa-reviewer 통과. lint 0, check 788/0/0, vitest 68, 인수 228, e2e 48.
+- **남은 일**: (test-designer, acceptance-change) 90ms 멈춤 규칙 테스트 강화, draft 30일 0ms 경계. (frontend-dev) TabBar href 타입 좁히기, playwright 포트 환경변수(#88이 `PW_PORT` 도입 — 합칠 때 맞춤), 화면 이슈에서 watchKeyboard·draft 연결. 웹 배포 절차에 "플래그 없는 깨끗한 빌드".
+- **막힌 것**: 없음.
+- **다음 시작점**: #89(흐름 01). #87과 #88은 인수 테스트 실행 방식이 다르다(#88은 `test.include`에 acceptance). #89에서 합칠 때 하나로 맞춘다.
+
+---
+
+## 2026-12-05 — #84 웹 뼈대 (PM, frontend-dev, qa-reviewer)
+
+브랜치 `feat/84-web-skeleton`.
+
+- **한 일**: frontend-dev가 `web/`에 SvelteKit 3 SPA 뼈대를 세웠다(단계별 커밋 7개). 화면·장면 엔진·부품은 없다.
+  - adapter-static, `ssr=false`, fallback `index.html`. 폴더 경계 ESLint(import-x `no-restricted-paths`, `fetch`·`localStorage`·`@capacitor/*` 자리 제한, `{@html}`·placeholder 금지)와 금지 18건·허용 6건 테스트.
+  - `lib/ui/tokens.css`와 a4-base.css 일치 테스트, 자체 호스팅 글꼴, `.theme-night`·`.theme-fir`.
+  - `lib/api`: OpenAPI 스냅샷 + `openapi-typescript` 생성 타입(커밋, CI가 `git diff`로 최신 확인), `credentials:'include'`·`cache:'no-store'`, MSW 3 모의 API(개발 + `VITE_MOCK_API=1`만, 운영 빌드에 없음).
+  - `lib/platform` 인터페이스와 웹 구현(앱은 빈 자리). 원칙 검사(13px, 48px 틀, 공개 전 본문 타입, 저장소 금지 키). Playwright 설정·스모크.
+  - `static/_headers` + 빌드 뒤 CSP 해시 채우기, CI 작업 `web`·`web-e2e`.
+- **결정과 이유**
+  - TypeScript 6.0.3: svelte-check·typescript-eslint가 7을 아직 받지 않는다.
+  - SvelteKit 3: 설정은 `vite.config.ts`, `$lib` 대신 `#lib`.
+  - `+layout.ts` → `platform.session` 어긋남: 의존 표는 두고 넘기는 자리를 `features/auth`의 `startSession()`으로 옮겼다(web-client.md 2-2·2-3, -auth 4절 고침).
+  - CSP에 `style-src 'unsafe-inline'`, `img-src data: blob:`을 더했다(근거 web-client-auth.md 2-5).
+  - Context7은 이 세션에서 닿지 않아(MCP 없음, 프록시 차단) node_modules 타입 정의·공식 문서로 확인했다.
+- **남은 일**
+  1. backend-dev 이슈: OpenAPI에 요청·응답 모델, 실제 상태 코드, `{"error"}` 스키마. 지금은 모든 응답이 빈 200이라 생성 타입이 경로 이름만 쓸모 있다. 답 응답 모양은 계약 문서를 손으로 옮겼다.
+  2. 웹: `lib/api/errors.ts`, `report.ts`, axe 대비 검사, stylelint 13px, WebKit 실행, 파비콘(designer).
+  3. CI에서 `web-e2e`(Playwright 브라우저 설치)를 실제로 확인.
+  4. 정책 제안: `acceptance-guard`가 `web/tests/acceptance/`도 보게.
+  5. 용어집 후보: 모의 API, 보안 헤더, 기기 저장.
+- **막힌 것**: 이 환경에서 Playwright 브라우저 다운로드 실패(시스템 Chrome으로 대신 통과), brotli 없음(Galmuri는 woff).
+- **다음 시작점**: 다음 이슈 후보 — 부품(`lib/ui`), 장면 엔진(`lib/scene`), 흐름 01 화면(`/i/[code]`). 파일: `web/src/lib/api/answers.ts`, `web/src/lib/platform/types.ts`, `web/eslint.config.js`.
 
 ---
 

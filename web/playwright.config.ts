@@ -1,0 +1,39 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// web-client-rules.md 1절: Chromium·WebKit, 폭 360×740과 390×844.
+// 로컬에서 Playwright 브라우저를 받을 수 없으면 PW_CHROMIUM_PATH로 설치된 Chrome을 쓴다.
+const chromiumPath = process.env.PW_CHROMIUM_PATH;
+// devices['Desktop Chrome']는 hasTouch: false라 아래 use의 hasTouch를 덮는다. 터치 흉내(touchscreen.tap)를 쓰는 테스트가 있어 다시 켠다(#89).
+const chromium = {
+	...devices['Desktop Chrome'],
+	hasTouch: true,
+	...(chromiumPath ? { launchOptions: { executablePath: chromiumPath } } : {})
+};
+
+// 이 설정이 띄운 서버만 쓴다(reuseExistingServer: false). 포트에 다른 서버(다른 작업 폴더의 preview 등)가 있으면
+// 그 서버로 검사하지 않고 실패한다. 동시에 돌리려면 PW_PORT로 다른 포트를 준다.
+const port = Number(process.env.PW_PORT ?? 4173);
+
+export default defineConfig({
+	testDir: 'tests',
+	testMatch: ['e2e/**/*.e2e.ts', 'acceptance/**/*.e2e.ts'],
+	forbidOnly: !!process.env.CI,
+	reporter: process.env.CI ? 'github' : 'list',
+	// 데모 경로(/demo/* 부품, /dev/* 장면)가 있는 빌드(VITE_DEMO_ROUTES=1, build-demo/)로 띄운다(frontend.md 5절).
+	// 운영 빌드 build/는 건드리지 않는다. 운영 빌드에는 데모가 없다.
+	webServer: {
+		command: `npm run build && npm run preview -- --port ${port} --strictPort`,
+		env: { VITE_DEMO_ROUTES: '1' },
+		url: `http://localhost:${port}/`,
+		reuseExistingServer: false
+	},
+	use: { baseURL: `http://localhost:${port}`, hasTouch: true },
+	projects: [
+		{ name: 'chromium-360', use: { ...chromium, viewport: { width: 360, height: 740 } } },
+		{ name: 'chromium-390', use: { ...chromium, viewport: { width: 390, height: 844 } } },
+		{
+			name: 'webkit-390',
+			use: { ...devices['Desktop Safari'], viewport: { width: 390, height: 844 }, hasTouch: true }
+		}
+	]
+});

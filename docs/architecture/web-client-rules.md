@@ -11,6 +11,17 @@
 - CI가 PR마다 돈다: `svelte-check`(타입), `eslint`, `vitest`, `playwright`.
 - Playwright 프로젝트: Chromium·WebKit, 폭 360×740과 390×844, 색 테마 남색·초록. 화면은 모의 API로 상태마다 연다(화면 목록은 flow-01-entry.md 정지 화면 번호를 따른다).
 - 가정: Playwright WebKit은 iOS Safari의 키보드 동작을 흉내 내지 못한다. 키보드는 2절의 실제 기기 확인으로 본다.
+- 적용(#84, 화면 전 뼈대):
+  - 설정: `web/playwright.config.ts`(프로젝트 `chromium-360`, `chromium-390`, `webkit-390`). 실행: `npm run test:e2e`. 브라우저를 받을 수 없는 곳은 `PW_CHROMIUM_PATH`로 설치된 Chrome을 쓴다.
+  - 검사 틀: `web/tests/e2e/principles.ts`(`findSmallTouchTargets` 48px, `findSmallText` 13px·입력칸 16px, `findSecretsInStorage`). 화면 테스트가 이 함수를 부른다.
+  - 지금 도는 것: 타입(1-1 `answers.test.ts`), 기기 저장 키 제한(`platform.test.ts`), 요청 규칙(`client.test.ts`), 토큰 맞춤(`tokens-match.test.ts`), 13px 정적 검사(`min-font-size.test.ts`), lint 경계(`lint-boundaries.test.ts`), 빌드 결과 `_headers`(`build-output.test.ts`).
+  - CI가 도는 것: `eslint`, `svelte-check`, `vitest`, 인수 테스트(`npm run test:acceptance`, #87), 빌드, Playwright(`chromium-*`). WebKit은 화면이 생기면 더한다.
+- 적용(#87, 화면 부품):
+  - 인수 테스트 `web/tests/acceptance/ui/`(test-designer)는 Vitest browser mode(실제 Chromium)라 `npm run test`(Node)에 들지 않는다. CI `web` 작업이 `npx playwright install --with-deps chromium` 뒤 `npm run test:acceptance`를 따로 돈다. `sheet.e2e.ts`는 `web-e2e` 작업의 Playwright가 줍는다.
+  - CI가 이 두 단계를 빼면 `web/tests/rules/ci-steps.test.ts`가 실패한다(조용히 건너뛰지 않게).
+  - 부품 48px·13px·대비(axe `color-contrast`)는 인수 테스트가 실제 렌더로 잰다. 시트 안 누르는 것은 `Sheet`가 최소 48×48px을 준다(내용 부품이 따로 정하지 않아도).
+  - 기기 저장 키: `platform.test.ts`가 금지 키(`token`, `session`, `phone`, `user`)가 `StorageKey`에 없음을 `expectTypeOf`로 직접 단언한다(#85 검수 권고).
+- 한계(#85 검수 권고): `no-restricted-globals`·`no-restricted-properties`는 이름으로만 막는다. `const w = window; w.localStorage`처럼 별칭을 거치면 lint가 잡지 못한다(`globalThis`·`self`도 같다). 막는 것은 두 겹이다: 기기 저장은 `lib/platform`의 저장 어댑터 타입(`StorageKey`)과 실행 중 키 거절, 기기 저장에 비밀값이 없는지는 e2e `findSecretsInStorage`. 코드 리뷰(qa-reviewer)가 별칭 우회를 본다.
 
 ### 1-1. 공개 전 남의 답 본문이 클라이언트 상태에 들어오지 않는다
 
