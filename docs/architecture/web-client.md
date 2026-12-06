@@ -127,6 +127,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 3. `no-restricted-globals`·`no-restricted-properties`로 아래를 정해진 폴더 밖에서 막는다.
    - `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `BroadcastChannel`, `navigator.vibrate`, `navigator.share` → `lib/platform/`만.
    - `fetch` → `lib/api/`만.
+   - 한계: 이름으로만 막는다. `const w = window; w.localStorage` 같은 별칭은 잡지 못한다(`web-client-rules.md` 1절 "한계").
 4. eslint-plugin-svelte `svelte/no-at-html-tags`를 켠다. 이유: `{@html}`은 XSS 길이다. XSS가 나면 스크립트가 로그인한 사람으로 요청을 보낸다(`web-client-auth.md` 2-5).
 5. 기능끼리는 `index.ts`만: `no-restricted-imports` 정규식 `^#lib/features/[^/]+/(?!index\.js$)`와 기능 폴더별 zone으로 막는다.
 6. 생성 타입(`lib/api/schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(`no-restricted-imports`, `web-client-rules.md` 1-1).

@@ -1,6 +1,6 @@
 // 기기 저장에 토큰·번호가 들어가지 않는다(web-client-rules.md 1-1 "기기 저장", 1-2 "JS에 토큰 없음").
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StorageAdapter } from './types';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
+import type { StorageAdapter, StorageKey } from './types';
 import { createWebPlatform } from './web';
 import { createWebSession } from './web/session';
 import { createWebStorage } from './web/storage';
@@ -20,6 +20,20 @@ class MemoryStorage implements Storage {
 afterEach(() => vi.unstubAllGlobals());
 
 describe('저장 어댑터는 정해진 키와 값만 받는다', () => {
+	it('타입: 금지 키(토큰·세션·번호·사용자)는 StorageKey에 없다', () => {
+		// #85 검수 권고: set() 호출 오류에 기대지 않고 키 타입 자체를 직접 단언한다.
+		expectTypeOf<'token'>().not.toExtend<StorageKey>();
+		expectTypeOf<'session'>().not.toExtend<StorageKey>();
+		expectTypeOf<'phone'>().not.toExtend<StorageKey>();
+		expectTypeOf<'user'>().not.toExtend<StorageKey>();
+		expectTypeOf<'draft:only-one-part'>().not.toExtend<StorageKey>();
+		expectTypeOf<Extract<StorageKey, 'token' | 'session' | 'phone' | 'user'>>().toBeNever();
+		// 허용 키는 그대로 들어간다(단언이 늘 통과하는 빈 검사가 아님을 보인다).
+		expectTypeOf<'draft:ABCD-EFGH:q1'>().toExtend<StorageKey>();
+		expectTypeOf<'iconDraft'>().toExtend<StorageKey>();
+		expect(true).toBe(true);
+	});
+
 	it('타입: 토큰·번호 키나 값은 컴파일되지 않는다', async () => {
 		const s: StorageAdapter = createWebStorage(new MemoryStorage());
 		// 아래 줄은 타입 오류여야 한다. 오류가 없어지면 npm run check가 실패한다.

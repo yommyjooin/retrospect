@@ -2,7 +2,7 @@
 
 # 웹 클라이언트 구조 — 부품: 시트, 쓰던 글, 입력 마스크, 남은 시간
 
-- 이슈 #35, 2026-12-05 frontend-dev. 문서 목록은 [`web-client.md`](web-client.md) 머리에 있다.
+- 이슈 #35, 2026-12-05 frontend-dev. 적용 #87(부품 구현, 2026-12-05): 각 절 끝 "적용(#87)". 문서 목록은 [`web-client.md`](web-client.md) 머리에 있다.
 - 표기는 `web-client.md`와 같다: "결정" / "추천" / "가정" / "예정".
 - 각 절은 같은 순서로 쓴다: 폴더와 이름 → 데이터 모양 → 동작 → 테스트.
 
@@ -46,12 +46,31 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 1. Vitest `settle` 표: 6px 누름 → `tap`, 위로 0.6px/ms → `full`, 기본에서 아래로 0.6px/ms → `closed`, 전체에서 아래로 0.6px/ms → `base`, 천천히 기본 아래 26% → `closed`, 24% → `base`, 기본 위끝 절반보다 위에서 놓음 → `full`.
 2. Playwright(터치 흉내): 손잡이를 빠르게 위로 끌면 위끝 0, 손잡이 누르기로 오간다, 뒤로 가기·Esc로 닫힌다, `reducedMotion: 'reduce'`에서 전환 애니메이션이 없다.
 
+### 1-5. 적용(#87)
+
+- 파일: `web/src/lib/ui/sheet/settle.ts`(`settle`, 타입 `SheetSize`·`SheetState`·`SettleInput`·`SettleResult`), `web/src/lib/ui/sheet/Sheet.svelte`.
+- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `children`.
+- 결정(PM, test-designer 해석 채택, 2026-12-05):
+  1. 시트가 놓이는 곳은 뷰포트 전체다(`position: fixed`). `hostHeightPx` = `window.innerHeight`.
+  2. `velocityPxPerMs`는 화면 아래쪽(+y)이 양수다. `movedPx`는 누른 곳에서 움직인 거리의 절댓값이다.
+  3. 6px은 누름에 든다(`movedPx <= 6`이면 `tap`). 0.5px/ms는 튕김이 아니다(넘어야 튕김). 25% 정확히는 닫히지 않는다(넘어야 닫힘).
+  4. "90ms 멈췄다 놓으면 튕김이 아님"은 `Sheet`가 속도를 셀 때 맞춘다: 놓은 순간부터 90ms 안의 pointer 기록으로만 속도를 잰다. 그 안에 움직임이 없으면 속도 0.
+  5. `Sheet`는 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)를 `onclose`로 알리기만 한다. `pushState`·`replaceState`·`history.back()`은 쓰는 쪽(기능 화면, 데모 페이지)이 한다.
+  6. 열면 닫기 버튼에 포커스, 사라지면 열 때 포커스가 있던 요소로 돌려준다. 열린 동안 시트 바깥은 `inert`다: 시트 뿌리에서 `body`까지 올라가며 형제 요소에 `inert`를 달고, 사라질 때 뗀다(모달 `<dialog>`를 쓰지 않은 이유: `role="dialog"` 요소가 시트 판 자체여야 위끝을 잴 수 있고, 가림막을 따로 둔다).
+  7. 키보드가 있으면(`--kb` > 0) 56px 제한이 먼저다: 위끝 = max(높이별 위끝, 56px). CSS `max(위끝, min(56px, var(--kb) × 1000))`로 `--kb`가 0이면 0, 0보다 크면 56px이 된다. 아래 끝은 `var(--kb, 0px)`.
+- 기본 위끝은 CSS(`max(56px, calc(100dvh − 620px))`, `tall`은 `15dvh`)가 정한다. 끌기 계산은 같은 식을 JS(`innerHeight`)로 한 번 더 쓴다(`Sheet.svelte` `baseTopPx`). 두 식을 함께 고친다.
+- 손잡이 누르기는 `click`(Enter·Space 포함)으로만 높이를 바꾼다. 끌기로 끝난(누름이 아닌) 놓기 뒤에 따라오는 `click`은 무시한다.
+- 움직임: 높이 바꾸기는 `top` 전환 220ms, 열 때 아래에서 올라오는 애니메이션 220ms. 움직임 줄이기는 전역 CSS(`global.css`)가 둘 다 끈다. 끄는 동안은 전환이 없다.
+- 시트 안 누르는 것(`button`, `a[href]`, `[role=button]`)은 최소 48×48px을 `Sheet`가 준다.
+- 데모 페이지 `/demo/sheet`(e2e용, `web/src/routes/demo/sheet/`): 열 때 `pushState('', { sheet: { id, size: 'base' } })`, 높이가 바뀌면 `replaceState`, `onclose`는 `history.back()`. 데모 경로는 `VITE_DEMO_ROUTES=1`일 때만 열린다(`docs/engineering/frontend.md` 5절).
+- 확인한 사실(1-3 "시트를 연 채 새로고침"의 가정): SvelteKit 3.5.0 `pushState`·`replaceState`는 `App.PageState`(`web/src/app.d.ts`의 `sheet?`)를 받는다. 새로고침 뒤 `page.state` 동작은 화면이 생기면 e2e로 본다(이번에는 확인하지 않았다).
+
 ## 2. 쓰던 글 (기기 저장)
 
 ### 2-1. 폴더와 이름
 
 - `lib/features/answer/draft.ts`: 저장·불러오기·지우기. 저장소는 `platform.storage`(웹 `localStorage`, 앱 Preferences, `web-client.md` 5절).
-- `lib/platform/lifecycle.ts`: `onHide(cb)`. 웹 `visibilitychange`(hidden)·`pagehide`, 앱 `@capacitor/app` `appStateChange`(`isActive: false`).
+- `platform.lifecycle.onHide(cb)`: 인터페이스는 `lib/platform/types.ts`의 `LifecycleAdapter`, 웹 구현은 `lib/platform/web/index.ts`의 `lifecycle`(`visibilitychange`(hidden)·`pagehide`). 앱 구현(`@capacitor/app` `appStateChange`, `isActive: false`)은 `lib/platform/app.ts`에 둔다(예정). 따로 `lifecycle.ts` 파일은 두지 않는다(#85 검수 권고로 구현과 맞춤).
 
 ### 2-2. 데이터 모양
 
@@ -101,6 +120,15 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 1. Vitest(가짜 저장소·가짜 시계): 디바운스 0.5초, `onHide`에 바로 저장, 201에 지움, 실패에 남김, 로그아웃에 모두 지움, 다른 계정 로그인 때 남의 글만 지움, 30일 지난 글 지움.
 2. Playwright: 처음 온 사람이 글을 쓰고 걸기 → 번호 → 인증번호 화면에서 새로고침 → 같은 질문 글쓰기를 열면 글이 그대로다. 로그인 끝까지 가면 걸리고 저장소에 `draft:` 키가 없다.
 
+### 2-7. 적용(#87)
+
+- `web/src/lib/features/answer/draft.ts`: `createDraftStore({ storage, lifecycle })`(`platform.storage`·`platform.lifecycle`을 넘긴다). 돌려주는 것: `edit({ code, questionId, body, ownerUserId, baseAnswerId })`, `flush()`, `load({ code, questionId })`, `discard(...)`, `clearAll()`, `onLogin(userId)`, `purgeExpired()`, `dispose()`.
+- 디바운스는 키(질문)마다 따로다. `updatedAt`은 글이 바뀐 시각(`edit` 때)이다.
+- `load`는 이 탭 메모리의 글(저장 전·저장 실패 글 포함)을 먼저 본다.
+- `discard`·`clearAll`은 기다리던 저장도 취소한다(지운 글이 0.5초 뒤 되살아나지 않는다).
+- 30일: `updatedAt`이 지금보다 30일 넘게 앞서면 지운다. `updatedAt`을 읽을 수 없는 글도 지운다.
+- 화면 연결(시작 때 `purgeExpired`, 로그인 때 `onLogin`, 로그아웃·계정 삭제 때 `clearAll`)은 그 화면 이슈에서 한다.
+
 ## 3. 번호·코드·인증번호 입력 마스크
 
 ### 3-1. 폴더와 이름
@@ -148,6 +176,15 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 - 커서 예 2: `010-1234`에서 커서가 `-` 바로 뒤일 때 지우기를 누르면 `-` 대신 셋째 숫자 `0`이 지워진다. 화면 값 `011-234`, 커서는 숫자 2개 뒤(`01` 뒤).
 - Playwright: 실제 칸에 붙여넣기·지우기를 하고 위 표와 같은 화면 값인지 본다(Chromium, WebKit).
 
+### 3-4. 적용(#87)
+
+- 파일: `web/src/lib/features/auth/phone.ts`, `otp.ts`, `web/src/lib/features/season/inviteCode.ts`, `web/src/lib/ui/caret.ts`(`caretAfter`, `countBefore`), `web/src/lib/ui/MaskedInput.svelte`.
+- `MaskedInput` props: `format`, `isCounted`(세는 글자인지), `value`(`$bindable`). 나머지 속성은 `<input>`으로 넘긴다. `placeholder`는 타입에서 빼고 실행 중에도 버린다.
+- `Field`에 `format`·`isCounted`를 주면 안의 칸이 `MaskedInput`이 된다(라벨·오류 자리는 같다).
+- 결정(PM, test-designer 해석 채택): `isMobilePhone`은 숫자만 받는다(`phoneToSend`의 결과를 넘긴다). `-`가 든 화면 값은 `false`다.
+- 번호 3-3-4는 `010`이 아닌 10자리일 때만이다. `010` 10자리는 3-4-3(`010-1234-567`), 다른 번호 4–9자리는 3-4-나머지다(칠 때 10자리가 되면 3-3-4로 바뀐다).
+- 인증번호 칸 부품(6칸 그림)은 인증번호 화면 이슈에서 만든다. 이번에는 순수 함수 `otpDigits`만.
+
 ## 4. 남은 시간
 
 ### 4-1. 폴더와 이름
@@ -186,3 +223,10 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 1. Vitest(가짜 `performance.now`): 180초 시작 → `3:00`, 0.5초 뒤 `3:00`, 179.5초 뒤 `0:01`, 180초 뒤 `0:00`과 `onExpire` 한 번. 벽시계를 1시간 앞당겨도 값이 같다.
 2. Vitest: 숨김 → 200초 뒤 보임 → 바로 만료, `onExpire` 한 번.
 3. Playwright: 인증번호 화면에서 남은 시간 글자의 폭이 초가 바뀌어도 같다(`tabular-nums`). `aria-live` 영역 안에 남은 시간이 없다.
+
+### 4-6. 적용(#87)
+
+- `web/src/lib/ui/time/deadline.ts`: `startDeadline(durationSec)` → `{ remainingSec(), remainingMs(), expired(), onExpire(cb), stop() }`. `remainingMs`·`stop`은 4-1에 더한 것이다(다시 그릴 때 맞추기, 화면을 떠날 때 멈추기).
+- `performance.now()`는 부를 때마다 전역에서 읽는다. 끝 시각에 맞춘 `setTimeout` 하나와 `document`의 `visibilitychange`(visible) 때 다시 계산한다. `onExpire`는 한 번만 부르고, 이미 끝났으면 바로 부른다.
+- `web/src/lib/ui/time/Countdown.svelte`: props `deadline`. 초가 바뀌는 경계(남은 ms를 1000으로 나눈 나머지)에 맞춰 다시 그린다. `.num`은 `--t-body-strong`(700 16px) + `tabular-nums`.
+- 429 기다림: `web/src/lib/features/auth/wait.ts`의 `waitKind(endpoint, retryAfterSeconds)`(`web-client-ui.md` 3-3). 문구 자리는 `web/src/lib/ui/messages.ts`의 `waitMessages`(임시, content-writer가 확정).
