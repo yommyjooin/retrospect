@@ -904,8 +904,8 @@ var EXTRA=[["past","올해 새로 해 본 것은?"],["past","올해 자주 들�
  ["now","요즘 자주 하는 말은?"],["now","지금 가방 속에 꼭 있는 것은?"],["now","요즘 나를 편하게 하는 것은?"],["now","지금 곁에 있는 사람에게 한 줄"],["now","요즘 궁금한 것은?"],["now","오늘 창밖은 어떤가요?"],["now","지금 듣고 싶은 노래는?"],
  ["next","내년에 가 보고 싶은 곳은?"],["next","내년의 나에게 한 줄"],["next","해 보고 싶은 작은 일 하나는?"],["next","다음 계절에 입고 싶은 옷은?"],["next","다시 만나고 싶은 사람은?"],["next","다가올 날, 기대되는 작은 장면 하나는?"],["next","다음 크리스마스에 듣고 싶은 노래는?"]];
 var RQ0="지금 이 답들을 읽는 기분은?";/* 공개일 질문 기본 문장(12-04) */
-/* 관계 회고(12-06 13차): docs/content/questions/relationship.md 기본 6개 + 공개일 질문 7번. 2번은 content-writer가 바꾸는 중이라 지금 문장 그대로 */
-var QREL=[["past","누군가와 함께라서 더 맛있던 음식은?"],["past","누군가에게 배워서 지금도 하는 것은?"],["past","누군가에게 듣고 힘이 난 말은?"],["now","요즘 누군가와 자주 나누는 이야기는?"],["now","사람들이 나를 떠올릴 때 같이 떠오를 물건은?"],["next","곁에 있는 사람과 같이 가 보고 싶은 곳은?"]];
+/* 관계 회고(12-06 13차): docs/content/questions/relationship.md 기본 6개 + 공개일 질문 7번. 2·3번은 12-06 14차 문장 */
+var QREL=[["past","누군가와 함께라서 더 맛있던 음식은?"],["past","최근 누군가의 이야기에서 배운 것은?"],["past","누군가에게 고마웠던 작은 일은?"],["now","요즘 누군가와 자주 나누는 이야기는?"],["now","사람들이 나를 떠올릴 때 같이 떠오를 물건은?"],["next","곁에 있는 사람과 같이 가 보고 싶은 곳은?"]];
 var RQ={year:RQ0,rel:"이 답들을 읽고 새로 알게 된 것은?",chal:RQ0,own:RQ0};
 /* 긴 닉네임 한 명(관리 함께한 사람 한 줄 "…" 확인용, 20자 안) */
 var QMAX=30,ME0="솔방울",OTH=["모과","몽글","귤껍질","눈오리","붕어빵","단팥","호빵","도토리","포근한 뜨개 모임 털실"];
@@ -1273,8 +1273,8 @@ function App(phone,cfg){
  function mrow(k,v,act,ro){return ro?'<div class="irw ro"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>'
   :'<button class="irw" type="button" data-act="'+act+'"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span><span class="chev" aria-hidden="true">›</span></button>';}
  function canDelete(){return !S.others;}
- /* "누가" 줄(12-06 13차): 혼자 → 링크는 언제나, 링크 → 혼자는 나 말고 아무도 남기지 않았을 때만. 못 바꾸면 › 없이 값만 */
- function whoRow(){var v=S.who==="private"?"나만":"링크가 있는 사람";return mrow("누가",v,"m-who",S.who==="link"&&S.others);}
+ /* "누가" 줄(12-06 13차): 공개 전에만 바꾼다(12-06 14차). 혼자 → 링크는 공개 전 언제나, 링크 → 혼자는 나 말고 아무도 남기지 않았을 때만. 못 바꾸면 › 없이 값만 */
+ function whoRow(){var v=S.who==="private"?"나만":"링크가 있는 사람";return mrow("누가",v,"m-who",S.revealed||(S.who==="link"&&S.others));}
  function openMWho(){S.tmpW=S.who;pushSheet(sheetTop("누가 들어올까요?")+'<div role="radiogroup" aria-label="누가 들어올까요?">'+[["link","링크가 있는 사람","링크를 받은 친구들과 함께 남겨요."],["private","나만","혼자 돌아보는 시즌이에요."]].map(function(c){var on=c[0]===S.who;
    return '<button class="card choice" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="who" data-v="'+c[0]+'"><span class="radio"></span><span><b>'+c[1]+'</b><span class="s">'+c[2]+'</span></span></button>';}).join("")+'</div>'
    +'<button class="btn primary addgo" type="button" data-act="m-who-ok">저장</button>',"누가 들어올까요?","fit addsh");}
@@ -1486,7 +1486,7 @@ var SHOTS=[
  {id:"1-1",t:"1단계 · 무엇을 돌아볼까요?",n:"choices-1204 1단계 판(a4-season #13-1 타일, 바탕 종이). 고른 타일은 1-B(먹 바깥선 + 눌림 + 체크). 테마 칸 = 주제 글(계약 theme, 0–40자, 비워도 됨). 원본 말풍선은 9-1(한 화면 문장 셋까지)로 뺐다.",run:function(a){a.step1();}},
  {id:"1-2",t:"1단계 · \"직접 짓기\"를 고름",n:"빈 질문지에서 시작한다. 테마 칸은 비고, 2단계 목록도 비어 있다(2-8).",run:function(a){a.step1();a.set("own");}},
  {id:"2-1",t:"2단계 · 질문 다듬기",n:"a4-season #13 손맛 카드 + choices 판 5(구역 머리글로 묶음, 카드 끝 ›, 오른쪽 손잡이). 질문은 줄이지 않는다(12-04).",run:toS2},
- {id:"2-1R",t:"2단계 · 관계 회고를 골랐을 때",n:"질문은 docs/content/questions/relationship.md 기본 6개(12-06 13차). 2번은 content-writer가 바꾸는 중이라 지금 문장 그대로.",run:function(a){a.step1();a.set("rel");a.next(1);}},
+ {id:"2-1R",t:"2단계 · 관계 회고를 골랐을 때",n:"질문은 docs/content/questions/relationship.md 기본 6개(12-06 13차, 2·3번은 14차 문장).",run:function(a){a.step1();a.set("rel");a.next(1);}},
  {id:"2-2",t:"2단계 · 끄는 중 (구역 안에서만)",n:"지난날 둘째 질문이 떠오르고(--cta-soft), 놓일 자리는 먹 점선. 끌기는 구역 머리글을 넘지 않는다(12-04 5-2).",run:function(a){toS2(a);a.drag();}},
  {id:"2-3",t:"2단계 · 목록 맨 아래",n:"\"질문 더하기\" 버튼 하나(12-04 5-2, 보조 2-A). 그 아래 고정 \"다음\".",run:function(a){toS2(a);a.bottom();}},
  {id:"2-4",t:"질문 고치기 시트",n:"choices shEdit에서 예비 질문만 뺐다(11차 고를 것 6: DB/API에 없으면 두지 않는다). 구역을 바꾸면 새 구역 맨 끝으로(12-04).",run:function(a){toS2(a);a.edit(0);}},
@@ -1515,8 +1515,8 @@ var SHOTS=[
  {id:"D-5",t:"혼자 시즌 · [함께한 사람]",n:"나 하나, \"초대 링크 보내기\" 없음(13차).",cfg:{priv:1},run:function(a){a.yard();a.tree();a.seg();}},
  {g:"C · 시즌 관리 (시즌 주인에게만, 12-04 Q10-5)",s:"단계별로 되는 것은 flows 10-B 표. 고칠 수 없는 줄은 › 없이 값만"},
  {id:"C-1",t:"관리 · 공개 전 · 남의 답 없음",n:"시즌 정보 줄, 초대 링크 보내기, 함께한 사람(나만), 맨 아래 \"시즌 지우기\"(빨강 글자 링크, flows 10-C 추천).",run:toM},
- {id:"C-2",t:"관리 · 공개 전 · 남의 답 있음",n:"남의 답이 있으면 \"시즌 닫기\"만(12-05). \"누가\" 줄은 › 없이 값만(링크 → 혼자는 남의 답이 없을 때만, 13차). 함께한 사람은 한 줄 5개(11차), 긴 닉네임은 한 줄 \"…\"(화면 읽기는 전체).",cfg:{others:"yes"},run:function(a){toM(a);a.bottom();}},
- {id:"C-3",t:"관리 · 공개 후",n:"공개일·공개일 질문은 › 없이 값만(12-04 Q6-5). 이름·지난 시즌 전환일은 고친다.",cfg:{stage:"after",others:"yes"},run:toM},
+ {id:"C-2",t:"관리 · 공개 전 · 남의 답 있음",n:"남의 답이 있으면 \"시즌 닫기\"만(12-05). \"누가\" 줄은 › 없이 값만(링크 → 혼자는 남의 답이 없을 때만, 13·14차). 함께한 사람은 한 줄 5개(11차), 긴 닉네임은 한 줄 \"…\"(화면 읽기는 전체).",cfg:{others:"yes"},run:function(a){toM(a);a.bottom();}},
+ {id:"C-3",t:"관리 · 공개 후",n:"공개일·공개일 질문·\"누가\"는 › 없이 값만(12-04 Q6-5, 12-06 14차). 이름·지난 시즌 전환일은 고친다.",cfg:{stage:"after",others:"yes"},run:toM},
  {id:"C-4",t:"관리 · 닫힌 시즌 (공개 전)",n:"\"닫힌 시즌\" 꼬리표. 공개일 바꾸기 안 됨(12-05 Q10-10). \"다시 열기\"(공개 전만). 이름 고치기는 ❓Q10-14 추천 A(됨).",cfg:{stage:"closed",others:"yes"},run:function(a){toM(a);a.bottom();}},
  {id:"C-6",t:"시즌 이름 고치기",n:"칸 하나 + [저장]. 빈 칸이면 \"시즌 이름을 적어 주세요.\"",run:function(a){toM(a);a.press("m-name");}},
  {id:"C-7",t:"공개일 바꾸기",n:"공개 전·열린 시즌만. 한 줄: 전환일이 함께 바뀐다(12-05 Q6-7). 보태기 마감(공개 − 72시간)도 다시 계산되지만 시즌 주인 화면에는 쓰지 않았다.",run:function(a){toM(a);a.press("m-reveal");}},
@@ -1534,7 +1534,8 @@ var SHOTS=[
  {id:"C-19",t:"지우는 사이 누가 남김 → 닫기로 안내",n:"서버가 지우기를 거절 → 닫기 확인 시트, 한 줄이 까닭(flows 10-C 추천).",cfg:{others:"race"},run:function(a){toM(a);a.press("sdel");a.press("sdel-ok");}},
  {id:"C-20",t:"닫은 뒤",n:"마당 + 토스트 \"시즌을 닫았어요\". 마당 모양은 그대로(새 답만 막힘).",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");a.press("sclose-ok");}},
  {id:"C-21",t:"관리 · 혼자 시즌",n:"\"누가 · 나만 ›\" 줄, 초대 링크 보내기 없음, 함께한 사람은 나 하나(13차).",cfg:{priv:1},run:toM},
- {id:"C-22",t:"\"누가\" 바꾸기 시트",n:"4단계와 같은 두 카드 + [저장]. 혼자 → 링크는 언제나. 저장하면 머리에 공유 버튼이 생기고 토스트 \"이제 링크로 들어올 수 있어요\"(추천 문구).",cfg:{priv:1},run:function(a){toM(a);a.press("m-who");}},
+ {id:"C-22",t:"\"누가\" 바꾸기 시트",n:"4단계와 같은 두 카드 + [저장]. 공개 전에만(14차): 혼자 → 링크는 언제나, 링크 → 혼자는 남의 답이 없을 때만. 저장하면 머리에 공유 버튼이 생기고 토스트 \"이제 링크로 들어올 수 있어요\"(추천 문구).",cfg:{priv:1},run:function(a){toM(a);a.press("m-who");}},
+ {id:"C-23",t:"관리 · 혼자 시즌 · 공개 후",n:"12-06 14차: 공개일이 지난 시즌은 \"누가\"를 바꿀 수 없다. \"누가 · 나만\" 줄이 › 없이 값만.",cfg:{priv:1,stage:"after"},run:toM},
  {g:"K · 초대 코드 칸 (12-06 12차: 4칸 + 고정 \"-\" + 4칸)",s:"웹 첫 주소 \"코드로 들어가기\"와 시즌 탭 코드 입구가 같은 부품. 흐름 01 7-1·7-2·7-3도 같은 칸으로 고쳤다"},
  {id:"K-0",t:"고치기 전(비교) · \"7k3m-q9\"를 침",n:"흐름 01 첫 판: 칸 하나, 4글자 뒤 \"-\"가 저절로(12-05). 빈 칸에서는 형식이 보이지 않아 \"-\"를 쳐야 하나 헷갈렸다(11차). 12차로 바뀜.",cfg:{codeUi:"now"},run:function(a){a.entry();a.code("7k3m-q9");}},
  {id:"K-A",t:"빈 칸",n:"인증번호 칸처럼 실제 input 하나 위에 여덟 칸을 그린다. \"-\"는 칸 사이 그림이라 칠 자리가 없다. 다음 칸에 강조 고리(포커스일 때).",run:function(a){a.entry();}},
