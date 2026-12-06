@@ -42,12 +42,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from starlette.datastructures import QueryParams
 
+from app.core.clock import Clock, require_aware
 from app.db.models import User
-from app.services.auth import require_aware, session_user_id
+from app.services.auth import session_user_id
 
 logger = logging.getLogger(__name__)
-
-Clock = Callable[[], datetime]
 
 # 세션 계정 행 잠금. "share" = FOR KEY SHARE(행을 지우는 것만 막는다), "exclusive" = FOR UPDATE.
 AccountLock = Literal["share", "exclusive"]

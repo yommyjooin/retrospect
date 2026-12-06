@@ -48,10 +48,10 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import require_aware
 from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.db.models import Answer, Question, Season, User
 from app.services.answers import AnswerView
-from app.services.auth import require_aware
 from app.services.seasons import AFTER_REVEAL, SeasonView, has_forbidden_chars, view_of
 
 BODY_MAX: Final = 2000

@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.auth import _BEARER
 from app.config import Settings
-from app.core import locks
+from app.core import clock, locks
 from app.db.models import AuthPhoneState, AuthSession, Otp
 from app.main import create_app
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
@@ -79,13 +79,13 @@ def test_session_token_and_digest() -> None:
     ],
 )
 def test_seconds_until_rounds_up_with_a_minimum_of_one(delta: timedelta, expected: int) -> None:
-    assert service.seconds_until(T0 + delta, T0) == expected
+    assert clock.seconds_until(T0 + delta, T0) == expected
 
 
 def test_require_aware_rejects_naive_datetimes() -> None:
     with pytest.raises(ValueError):
-        service.require_aware(datetime(2031, 1, 1))  # noqa: DTZ001 - naive가 입력이다
-    assert service.require_aware(T0) is T0
+        clock.require_aware(datetime(2031, 1, 1))  # noqa: DTZ001 - naive가 입력이다
+    assert clock.require_aware(T0) is T0
 
 
 def test_advisory_lock_key_is_a_stable_int4(crypto: PhoneCrypto) -> None:

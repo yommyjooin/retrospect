@@ -29,11 +29,13 @@ from fastapi.responses import JSONResponse
 from pydantic import ConfigDict, Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.common import Clock, error, json_object, logged_in, unavailable
+from app.api.common import error, json_object, logged_in, unavailable
+from app.core.clock import Clock
+from app.core.limits import Limited
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
 from app.services import account_delete as service
-from app.services.auth import OTP_TTL, RESEND_INTERVAL, Limited, Rejected
+from app.services.auth import OTP_TTL, RESEND_INTERVAL, Rejected
 from app.sms import SmsSender
 
 logger = logging.getLogger(__name__)

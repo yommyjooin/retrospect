@@ -22,10 +22,11 @@ from sqlalchemy import Select, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import require_aware, seconds_until
+from app.core.limits import Limited
 from app.core.locks import RETS, advisory_xact_lock, hashed_lock_key
 from app.db.models import Question, Season
 from app.invite_codes import format_invite_code
-from app.services.auth import Limited, require_aware, seconds_until
 
 TITLE_MAX: Final = 40
 THEME_MAX: Final = 40

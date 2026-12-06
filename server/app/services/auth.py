@@ -23,6 +23,8 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import require_aware, seconds_until
+from app.core.limits import Limited
 from app.core.locks import RETR, advisory_xact_lock
 from app.db.models import (
     OTP_MAX_WRONG_ATTEMPTS,
@@ -46,15 +48,6 @@ SESSION_TTL: Final = timedelta(days=30)
 
 # 인증번호 행은 하루 창을 지나면 어떤 규칙에도 쓰이지 않는다.
 _OTP_RETENTION: Final = max(window for window, _ in REQUEST_WINDOWS)
-
-_US: Final = timedelta(microseconds=1)
-
-
-@dataclass(frozen=True)
-class Limited:
-    """429. `retry_after`는 모든 제한이 풀릴 때까지 남은 초(올림, 1 이상)."""
-
-    retry_after: int
 
 
 @dataclass(frozen=True)
@@ -82,18 +75,6 @@ class LoggedIn:
 class CurrentUser:
     id: uuid.UUID
     phone: str | None  # mask_phone 결과. 번호 없는 계정(예정: 카카오)은 None
-
-
-def require_aware(now: datetime) -> datetime:
-    if now.tzinfo is None or now.utcoffset() is None:
-        raise ValueError("now must be timezone-aware")
-    return now
-
-
-def seconds_until(release: datetime, now: datetime) -> int:
-    """`release`까지 남은 시간을 초 단위로 올림. 최소 1 (Retry-After)."""
-    remaining_us = (release - now) // _US
-    return max(1, -(-remaining_us // 1_000_000))
 
 
 def advisory_lock_key(phone_hash: str) -> int:

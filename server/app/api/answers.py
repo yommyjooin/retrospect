@@ -28,7 +28,6 @@ from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import (
-    Clock,
     encode_cursor,
     error,
     json_object,
@@ -37,6 +36,7 @@ from app.api.common import (
     read_page,
 )
 from app.api.seasons import invite_season
+from app.core.clock import Clock
 from app.invite_codes import normalize_invite_code
 from app.services import answering as service
 from app.services import nicknames

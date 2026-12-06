@@ -31,6 +31,8 @@ from pydantic import BaseModel, ConfigDict, Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import log_failure
+from app.core.clock import Clock, require_aware
+from app.core.limits import Limited
 from app.security.keys import PhoneCrypto
 from app.security.phone import normalize_phone
 from app.security.tokens import is_otp_format
@@ -38,8 +40,6 @@ from app.services import auth as service
 from app.sms import SmsSender
 
 logger = logging.getLogger(__name__)
-
-Clock = Callable[[], datetime]
 
 # RFC 7235: 스킴 이름은 대소문자 무관, 스킴과 토큰 사이는 공백 1개 이상. 토큰은 token68 문법.
 _BEARER: Final = re.compile(r"[Bb][Ee][Aa][Rr][Ee][Rr] +([A-Za-z0-9\-._~+/]+=*)")
@@ -118,7 +118,7 @@ def _unavailable() -> JSONResponse:
     return _error(503, "unavailable")
 
 
-def _too_many(limited: service.Limited) -> JSONResponse:
+def _too_many(limited: Limited) -> JSONResponse:
     return _error(429, "too_many_requests", {"Retry-After": str(limited.retry_after)})
 
 
@@ -164,7 +164,7 @@ async def _in_transaction[T](
     """`work`를 한 트랜잭션에서 실행하고 커밋한다. 어떤 실패든 `_Unavailable`."""
     failure: Exception
     try:
-        now = service.require_aware(deps.clock())
+        now = require_aware(deps.clock())
         async with deps.sessionmaker.begin() as session:
             return await work(session, now)
     except Exception as exc:  # 시계 오류, naive 값, DB 접속 실패, SQL 오류, 커밋 실패는 모두 503
@@ -196,14 +196,14 @@ async def otp_request(request: Request) -> Response:
     if e164 is None:
         return _error(400, "invalid_phone")
 
-    async def work(session: AsyncSession, now: datetime) -> service.Issued | service.Limited:
+    async def work(session: AsyncSession, now: datetime) -> service.Issued | Limited:
         return await service.request_otp(session, deps.crypto, e164, now)
 
     try:
         result = await _in_transaction(deps, work)
     except _Unavailable:
         return _unavailable()
-    if isinstance(result, service.Limited):
+    if isinstance(result, Limited):
         return _too_many(result)
 
     # 커밋한 뒤에 보낸다. DB 오류가 난 요청은 문자를 보내지 않는다.
@@ -248,14 +248,14 @@ async def otp_verify(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, now: datetime
-    ) -> service.LoggedIn | service.Limited | service.Rejected:
+    ) -> service.LoggedIn | Limited | service.Rejected:
         return await service.verify_otp(session, deps.crypto, e164, code, now)
 
     try:
         result = await _in_transaction(deps, work)
     except _Unavailable:
         return _unavailable()
-    if isinstance(result, service.Limited):
+    if isinstance(result, Limited):
         return _too_many(result)
     if isinstance(result, service.Rejected):
         return _error(400, "invalid_code")

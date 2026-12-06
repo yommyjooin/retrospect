@@ -27,6 +27,8 @@ from datetime import datetime
 from sqlalchemy import Exists, SQLColumnExpression, delete, exists, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.clock import require_aware
+from app.core.limits import Limited
 from app.db.models import (
     OTP_PURPOSE_ACCOUNT_DELETE,
     Answer,
@@ -39,15 +41,7 @@ from app.db.models import (
 )
 from app.security.keys import PhoneCrypto
 from app.services import answering
-from app.services.auth import (
-    Accepted,
-    Issued,
-    Limited,
-    Rejected,
-    check_code,
-    request_otp,
-    require_aware,
-)
+from app.services.auth import Accepted, Issued, Rejected, check_code, request_otp
 
 
 @dataclass(frozen=True)
