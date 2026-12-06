@@ -23,7 +23,9 @@
 - **11차(같은 날)**: 대표가 1–8에 답함(`mobile-a4.md` 11차: 시각 칩 없음, 색은 운영이 정하고 안 보임, 누가 = 혼자·링크, 코드 보임, 긴 이름 둘 다, 예비 질문 없음, 0개 오류, 닫기 주 버튼, 주인은 답 있음·없음을 안다, 코드 칸 고침, 함께한 사람 5×n). designer 시안·system.md 8-3, planner flows.md 반영(❓Q1-11 코드 칸, Q10-17, C-62·C-63). 아티팩트 버전 `1796548322-56a8`.
   - 남은 고를 것: 코드 칸 A/B(추천 B), 혼자 시즌 세부 PM 추천 확인, n일 챌린지 타일(추천 12/25에 뺌). 고른 뒤 흐름 01 시안 코드 칸·로드맵 21 색 줄(PM) 고침.
   - 제안: `design/tools/check.py`가 pageerror를 세지 않아 스크립트 문법 오류를 놓친다(designer가 겪음) → 세기 추가.
-- **다음 시작점**: `design/current/flow-04-season.md` "대표가 고를 것", `docs/design/flows.md` 16-A.
+- **12차(같은 날)**: 코드 칸 A(4칸 + "-" + 4칸, 흐름 01·04, system.md 8-1·8-2·9-3), n일 챌린지 카드는 12/25 "준비 중" 비활성(하루 한 질문 열림·문장은 12/25 뒤, 로드맵 22), 관계 회고 질문 초안 `docs/content/questions/relationship.md`(content-writer). 로드맵 21 색 테마 줄 고침.
+  - 남은 것: 혼자 시즌 세부 PM 추천 확인, 관계 회고 대표 확인(공개일 기본 문장, 2번 질문, 카드 설명 "곁에 있는 사람"), flows.md 12차 반영(planner: ❓Q1-11·Q10-8 닫기), flow-04 md "n일 챌린지 질문 문장 작업 중" 줄 → 12/25 뒤로(designer), 흐름 01 웹 코드 칸을 F 세션(#116·#118·#123)에 알리기(대표 확인 뒤 이슈 댓글).
+- **다음 시작점**: `design/current/flow-04-season.md` "대표가 고를 것", `docs/content/questions/relationship.md` "대표가 정할 것", `docs/design/flows.md` 16-A.
 
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
