@@ -286,6 +286,8 @@ input,textarea{font-family:inherit}
 .yhead.nob{padding-left:18px}
 /* 시즌 주인의 초대 말풍선(12-04 Q1-2): 첫 진입 안내 자리, 누를 때까지 */
 .yintro.inv{text-align:left;padding:12px 16px}
+/* 12-06 9차: 말하는 이 줄("{주인}님이 회고에 초대했어요")은 긴 닉네임이면 두 줄까지, 넘으면 "…" */
+.yintro.inv .who{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 /* 입력칸: 원본 .field(종이·먹 테두리·20px)를 진짜 입력칸으로. 강조 고리는 포커스일 때만 */
 input.field{width:100%;font-family:var(--f-body);box-shadow:none;outline:none}
 input.field:focus{box-shadow:0 0 0 3px var(--cta)}
@@ -392,8 +394,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <div class="cgrp"><span id="lb-w">들어오는 사람</span><div class="seg2" role="group" aria-labelledby="lb-w"><button type="button" data-c="who" data-v="new" aria-pressed="true">처음 온 사람</button><button type="button" data-c="who" data-v="member" aria-pressed="false">로그인한 사람</button></div></div>
  <div class="cgrp"><span id="lb-a">번호</span><div class="seg2" role="group" aria-labelledby="lb-a"><button type="button" data-c="acct" data-v="new" aria-pressed="true">새 번호</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">쓰던 번호(닉네임 있음)</button></div></div>
  <div class="cgrp"><span id="lb-h">남기기</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hangFail" data-v="no" aria-pressed="true">바로 남김</button><button type="button" data-c="hangFail" data-v="once" aria-pressed="false">한 번 실패</button></div></div>
- <div class="cgrp"><span id="lb-s">문자 요청(429)</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="gap" aria-pressed="false">60초 안</button><button type="button" data-c="sms" data-v="hour" aria-pressed="false">1시간 10번</button><button type="button" data-c="sms" data-v="day" aria-pressed="false">하루 20번</button><button type="button" data-c="sms" data-v="lock" aria-pressed="false">잠금</button></div></div>
- <div class="cgrp"><span id="lb-l">불러오기</span><div class="seg2" role="group" aria-labelledby="lb-l"><button type="button" data-c="load" data-v="fast" aria-pressed="true">빠름</button><button type="button" data-c="load" data-v="slow" aria-pressed="false">1초 넘음</button><button type="button" data-c="load" data-v="cut" aria-pressed="false">연결 끊김</button></div></div>
+ <div class="cgrp"><span id="lb-s">문자 요청(429)</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="gap" aria-pressed="false">60초 안</button><button type="button" data-c="sms" data-v="hour" aria-pressed="false">1시간 10번</button><button type="button" data-c="sms" data-v="day" aria-pressed="false">하루 20번</button><button type="button" data-c="sms" data-v="lock" aria-pressed="false">잠금</button><button type="button" data-c="sms" data-v="fail" aria-pressed="false">문자 발송 실패</button></div></div>
+ <div class="cgrp"><span id="lb-l">불러오기</span><div class="seg2" role="group" aria-labelledby="lb-l"><button type="button" data-c="load" data-v="fast" aria-pressed="true">빠름</button><button type="button" data-c="load" data-v="slow" aria-pressed="false">1초 넘음</button><button type="button" data-c="load" data-v="cut" aria-pressed="false">응답 없음</button><button type="button" data-c="load" data-v="server" aria-pressed="false">서버 오류</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
  <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
 </div>
@@ -703,25 +705,48 @@ function figDraw(c,map,x,y,p,ol){var h=map.length,w=map[0].length;function P(xx,
 
 /* 한국어 조사, 시각 */
 function jong(s){var c=s.charCodeAt(s.length-1);if(c<0xAC00||c>0xD7A3)return -1;return (c-0xAC00)%28;}
-function ro(s){var j=jong(s);return (j>0&&j!==8)?"으로":"로";}
+/* 조사 "로/으로"(12-06 8차): 한글 끝 = 받침 없음·ㄹ 받침 → 로, 그 밖 → 으로.
+   숫자 끝 = 숫자 읽기로. 한 자리: 0 영·3 삼·6 육 → 으로, 1 일·7 칠·8 팔(ㄹ)과 2·4·5·9(받침 없음) → 로.
+   끝이 0인 여러 자리 수(10, 100 …)는 자릿수 읽기의 끝 글자로: 십·백·천·만·억·경 → 으로, 조 → 로.
+   영문·이모지 끝은 그대로 "로" */
+function ro(s){s=String(s).replace(/\s+$/,"");var j=jong(s);if(j>=0)return (j===0||j===8)?"로":"으로";
+ var m=/(\d+)$/.exec(s);if(!m)return "로";var d=m[1],last=d.charAt(d.length-1);
+ if(last!=="0")return "036".indexOf(last)>=0?"으로":"로";
+ var n=d.replace(/^0+/,"");if(!n)return "으로";/* 0, 00: 영 */
+ var k=n.length-n.replace(/0+$/,"").length;/* 끝의 0 개수 = 자릿수 */
+ var unit=k<4?["","십","백","천"][k]:(["만","억","조","경"][Math.floor(k/4)-1]||"경");
+ return jong(unit)===0?"로":"으로";}
 var REDUCED=!!(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+/* 닉네임 겹침 비교 키(12-05 B, 12-06 8차): 띄어쓰기 무시("포근한 털실" = "포근한털실"), 영문 대소문자 무시. 화면에는 쓴 그대로 보인다 */
 function nkey(s){return s.replace(/\s+/g,"").toLowerCase();}
 var TAKEN=OTHERS.concat(["털실","가랑비","별사탕","유자차","크리스마스눈사람"]).map(nkey);
 var BLOCK=["운영자","관리자","retrospect"];
-var MODS=["포근한","반짝이는","느긋한","따끈한","몽실한"],NOUNS=["눈송이","귤","양말","호떡","별빛"];
+/* 닉네임 제안 꾸밈말(12-06 8차): copy-a-1206.md 2절 152개 + "졸린", "엉뚱한", "배고픈" = 155개. 모두 4자 이하(띄어쓰기 포함) */
+var MODS=["포근한","따끈한","따스한","따뜻한","보드라운","말랑한","폭신한","촉촉한","산뜻한","상쾌한","선선한","시원한","청량한","아늑한","향긋한","달콤한","고소한","상큼한","새콤한","쫀득한","바삭한","싱그러운","맑은","은은한","잔잔한","고요한","차분한","느긋한","한가로운","한적한","여유로운","홀가분한","개운한","설레는","두근대는","궁금한","신나는","즐거운","반가운","꿈 많은","반짝이는","빛나는","사뿐한","나풀대는","살랑이는","소곤대는","볕 좋은","꿈꾸는","노래하는","춤추는","웃는","걷는","쉬는","산책하는","여행하는","헤엄치는","기다리는","돌아보는","책 읽는","글 쓰는","빵 굽는","별 보는","꽃 심는","아침의","새벽의","한낮의","오후의","저녁의","한밤의","주말의","휴일의","일요일의","달빛","별빛","햇살","햇볕","노을","노을빛","물빛","하늘빛","이슬","안개","구름","바람","솔바람","산들바람","바람결","밤바람","바닷바람","물결","파도","은하수","별자리","별똥별","초승달","보름달","낮달","달무리","반딧불","모닥불","등불","숲속의","창가의","언덕의","골목의","정원의","마당의","들판의","강가의","다락방의","바닷가의","구름 위","별 아래","숲길","오솔길","골목길","꽃길","시냇물","호숫가","나들이","소풍","들꽃","꽃잎","풀잎","나뭇잎","솔잎","조약돌","새소리","빗소리","솜사탕","휘파람","콧노래","쉼표","느낌표","물음표","우표","엽서","그림엽서","편지","일기장","책갈피","연필","필름","카세트","타자기","오르골","만화경","망원경","돋보기","나침반","종이배","풍선","졸린","엉뚱한","배고픈"],NOUNS=["눈송이","귤","양말","호떡","별빛"];
+/* 429·잠금 기다림 길이(12-06 8차·9차). Retry-After(초)를 길이 말로. 시각은 쓰지 않는다.
+   받기 요청 61–3600초 → 5분 단위 올림 "{N}분쯤"(5–60) / 3601초 이상 → 시간 단위 올림 "{N}시간쯤"(2–24).
+   잠금(확인 요청) → 5분 단위 올림 "{N}분쯤". 올린 값이 60분이면 "1시간쯤" */
+function waitLen(sec,lock){sec=Math.max(1,Math.ceil(+sec||0));
+ if(!lock&&sec>3600)return Math.min(24,Math.max(2,Math.ceil(sec/3600)))+"시간쯤";
+ var m=Math.min(60,Math.max(5,Math.ceil(sec/300)*5));return m===60?"1시간쯤":m+"분쯤";}
+function limitText(kind,sec){
+ if(kind==="lock")return "인증번호가 여러 번 맞지 않아서, 이 번호로는 "+waitLen(sec,true)+" 뒤에 다시 해 주세요.";
+ if(sec>3600)return "하루에 받을 수 있는 만큼 받아서, "+waitLen(sec)+" 뒤에 다시 해 주세요.";
+ return "인증번호를 여러 번 받아서, "+waitLen(sec)+" 뒤에 다시 해 주세요.";}
 var CODE_OK="7K3MQ9TD";
 
 /* ================= 한 폰 = 한 앱. 위 큰 폰과 아래 정지 화면이 같은 코드로 돈다 ================= */
 var APPN=0;
 function App(phone,cfg){
  var TTL=cfg.title||TITLE;/* 시즌 이름(긴 이름 확인용 cfg.title) */
+ var OWN=cfg.owner||OWNER;/* 시즌 주인 닉네임(긴 닉네임 확인용 cfg.owner) */
  var U="f"+(++APPN)+"-";
  var host=phone.querySelector(".screens"),base=host.querySelector(".base"),toastEl=phone.querySelector(".ptoast");
  var BOARD=!!cfg.board,RM=BOARD||REDUCED;
  var S={acct:cfg.acct||"new",failNext:cfg.hangFail==="once",sms:cfg.sms||"ok",load:cfg.load||"fast",
   loggedIn:false,nick:null,look:null,hung:false,mine:{},drafts:{},seenInvite:false,seenIntro:false,pending:null,
   baseKind:null,mode:"link",sentAt:0,digits:"",face:null,timers:[]};
- if(cfg.who==="member"){S.loggedIn=true;S.nick=OLD_NICK;S.look=OLD_LOOK;}
+ if(cfg.who==="member"){S.loggedIn=true;S.nick=cfg.nick||OLD_NICK;S.look=OLD_LOOK;}
  var LAYERS=[],YARD=null,INTRO_T=null,tt=null,OTP_T=null;
  function later(fn,ms){var t=setTimeout(fn,ms);S.timers.push(t);return t;}
 
@@ -762,9 +787,10 @@ function App(phone,cfg){
  function renderBad(){setBase("bad",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
   +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>트리를 찾지 못했어요</p><p class="lead">링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.</p></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="to-entry">코드로 들어가기</button></div>');}
- /* ② 연결이 끊김: 링크는 맞을 수 있으니 "다시 시도하기"(다시 불러오기) 하나. 그림은 끊어진 실 전화기 */
- function renderCut(){setBase("cut",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
-  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">연결이 잠깐 끊겼어요</p><p class="lead">와이파이나 데이터가 켜져 있는지 보고<br>다시 시도해 주세요.</p></div>'
+ /* ② 처음 불러오기 실패: 링크는 맞을 수 있으니 "다시 시도하기"(다시 불러오기) 하나. 그림은 끊어진 실 전화기.
+    문구 12-06 8차 27·28: 제목 하나, 한 줄은 까닭 둘. why "net" = 응답 없음(인터넷 끊김), "server" = 서버 오류(5xx)·시간 초과 */
+ function renderCut(why){setBase("cut",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">트리를 불러오지 못했어요</p><p class="lead">'+(why==="server"?'잠시 뒤에 다시 시도해 주세요.':'와이파이나 데이터를 확인하고<br>다시 시도해 주세요.')+'</p></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="retry">다시 시도하기</button></div>');}
  /* 웹 첫 주소, 로그인하지 않은 사람 (12-05 Q0-5): "코드로 들어가기" 칸 + "새 시즌 만들기"만 */
  function renderEntry(){setBase("entry",'<div class="hd ehd"><span class="kick brand"></span><h1 class="htitle s">코드로 들어가기</h1></div>'
@@ -776,7 +802,7 @@ function App(phone,cfg){
   if(mode==="entry"){renderEntry();return;}
   renderLoading(false);if(BOARD)return;
   later(function(){if(S.baseKind==="loading")renderLoading(true);},1000);
-  if(S.load==="cut"){later(function(){renderCut();},1300);return;}
+  if(S.load==="cut"||S.load==="server"){later(function(){renderCut(S.load==="server"?"server":"net");},1300);return;}
   later(function(){if(mode==="badlink")renderBad();else{renderYard();enterYard();}},S.load==="slow"?2300:600);}
 
  /* ----- 2. 마당 공개 전 (proto-yard 그대로 + 로그인 전 규칙) ----- */
@@ -831,7 +857,7 @@ function App(phone,cfg){
   if(!S.hung&&!S.seenInvite){S.seenInvite=true;showBubble("invite");return;}
   if(S.seenIntro&&S.hung)return;S.seenIntro=true;showBubble("intro");}
  function showBubble(kind){var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");if(!b||!box)return;
-  if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+OWNER+'님의 초대</span>트리에 답을 하나 남겨 줘요.<br>12월 25일에 함께 공개돼요.';}
+  if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+esc(OWN)+'님이 회고에 초대했어요</span>답을 하나 남겨 주세요.<br>12월 25일에 함께 공개돼요.';}
   else{b.classList.remove("inv");b.innerHTML="트리를 누르면<br>질문에 답할 수 있어요";}/* 가운데 280px 폭에서 "수 / 있어요"로 끊기지 않게 줄을 정해 둔다 */
   placeBubble(b);b.classList.add("on");if(!RM)box.classList.add("intro");
   clearTimeout(INTRO_T);INTRO_T=kind==="intro"&&!BOARD?setTimeout(hideIntro,2500):-1;}
@@ -857,7 +883,7 @@ function App(phone,cfg){
   ZONES.forEach(function(z){h+=zoneHead(z.k);qsOf(z.k).forEach(function(qi){var m=S.mine[qi]!=null;
    h+='<button class="qpick" type="button" data-act="pickq" data-q="'+qi+'" aria-label="'+esc(Q[qi].t)+(m?', 내 답 고치기':', 쓰기')+'"><span class="t">'+esc(Q[qi].t)+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
   /* [함께한 사람]: 남기기 전(로그인 전 포함)에는 닉네임을 내려받지 않는다(12-05 Q0-7). 무엇을 보일지는 흐름 명세에 없다 → 임시 한 줄 */
-  h+='</div><div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+(S.hung?prowsHTML():'<p class="lead pnote">남기고 나면 함께한 사람의 닉네임이 보여요.</p>')+'</div>';
+  h+='</div><div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+(S.hung?prowsHTML():'<p class="lead pnote">답을 하나 남기면 함께한 사람이 보여요.</p>')+'</div>';
   bindGrip(pushSheet(h,"질문과 함께한 사람","sizable"));}
  function setReadSeg(b){var sh=b.closest(".sheet"),v=b.dataset.v;if(!sh)return;
   sh.querySelectorAll('[data-act="rseg"]').forEach(function(x){var on=x.dataset.v===v;x.setAttribute("aria-selected",String(on));x.tabIndex=on?0:-1;});
@@ -881,7 +907,7 @@ function App(phone,cfg){
 
  /* ----- 3. 종이 글쓰기 (proto openEditor) ----- */
  function footHTML(){if(S.loggedIn&&S.nick)return '<span class="avatar">'+myAv()+'</span><span class="w">'+esc(S.nick)+ro(S.nick)+' 남겨요</span>';
-  if(S.loggedIn)return '<span class="w">남길 때 닉네임을 지어요</span>';return '<span class="w">남길 때 휴대폰 번호로 로그인해요</span>';}
+  if(S.loggedIn)return '<span class="w">남길 때 닉네임을 지어요</span>';return '<span class="w">남길 때 로그인해요</span>';}
  function openEditor(qi){var m=S.mine[qi],d=S.drafts[qi],val=d!=null?d:(m||"");
   pushScreen('<div class="edbar"><button class="ibtn" type="button" data-act="close" aria-label="'+(m!=null?'고치지 않고 닫기':'쓰지 않고 닫기')+'">'+ico("close")+'</button><span class="mid">'+TITLE+'</span><button class="btn primary hang" type="button" data-act="hang">남기기</button></div>'
    +'<div class="qline">'+zoneMark(Q[qi].z,16)+'<span class="qt" id="'+U+'edq">'+esc(Q[qi].t)+'</span></div><div class="bslot"></div>'
@@ -908,8 +934,7 @@ function App(phone,cfg){
  /* ----- 4. 로그인 (a4-participant #4 시트 모양 + #5 번호·인증번호) ----- */
  function openLoginSheet(){var hang=S.pending&&S.pending.kind==="hang";
   pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><div class="lgt">'+spr("env",5)+'<h2 id="'+U+'lg-t">'+(hang?'남기기 전에 로그인해요':'시즌을 만들기 전에 로그인해요')+'</h2></div><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
-   +'<p class="tbd">자리 문구 · 문구 미정</p>'
-   +'<p class="lead">'+(hang?'쓴 글은 그대로 있고, 로그인하면 바로 남아요.':'시즌은 로그인한 사람만 만들 수 있어요.')+'</p>'
+   +'<p class="lead">'+(hang?'쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.':'만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.')+'</p>'
    +'<button class="btn primary" type="button" data-act="login-phone">'+spr("phonepx",2)+'휴대폰 번호로 로그인</button>'
    +'<button class="btn line" type="button" data-act="login-kakao">'+spr("kakao",2)+'카카오로 로그인</button>',"로그인","fit lgs");}
  /* 흐름 화면은 머리 제목을 비운다(system.md 4절, 12-05 글자 규칙). 본문 첫 줄(.h2)이 하나뿐인 제목 */
@@ -928,12 +953,14 @@ function App(phone,cfg){
   f.dataset.prev=v;}
  function now(){return BOARD?(cfg.el||18)*1000:Date.now();}
  function mmss(s){return Math.floor(s/60)+":"+("0"+s%60).slice(-2);}
- /* 긴 제한(Retry-After > 60초, 또는 확인 요청의 429). 시각은 보이지 않는다(12-05). 문구는 자리 문구 */
- var LIMIT={hour:"인증번호를 여러 번 받아서, 1시간쯤 뒤에 다시 해 주세요.",day:"오늘 받을 수 있는 만큼 받아서, 내일 다시 해 주세요.",lock:"인증번호가 여러 번 맞지 않아서, 이 번호로는 1시간쯤 뒤에 다시 해 주세요."};
+ /* 긴 제한(Retry-After > 60초, 또는 확인 요청의 429). 시각은 보이지 않는다(12-05). 문구는 12-06 8차·9차(18·19·20), 길이는 waitLen.
+    시안의 Retry-After: 설정마다 기본값, 정지 화면은 cfg.ra */
+ var RA=cfg.ra||{hour:1500,day:30000,lock:3600}[S.sms]||0;
+ function limitMsg(kind){return limitText(kind,RA);}
  function setWait(scr,html,field){var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML='<div class="errtag wait" role="status">'+spr("sand",2)+'<span>'+html+'</span></div>';if(field)field.removeAttribute("aria-invalid");}
  /* 12-05 입력·안내 문구 정책: 제목, 한 줄(믿음), 라벨, 칸, 오류 자리. 자리표시자·형식 도움말 없음 */
  function openPhone(){pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">휴대폰 번호를 알려 주세요</p>'
-   +'<p class="lead" id="'+U+'phm" style="margin-top:4px">번호는 암호화해 저장하고, 다른 사람에게는 닉네임만 보여요.</p>'
+   +'<p class="lead" id="'+U+'phm" style="margin-top:4px">번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.</p>'
    +'<label class="flab" for="'+U+'ph">휴대폰 번호</label>'
    +fieldHTML(U+'ph','phone','data-autofocus type="tel" inputmode="numeric" autocomplete="tel" enterkeyhint="go"',U+'pherr '+U+'phm')
    +'<div class="errslot" id="'+U+'pherr"></div></div>'
@@ -950,12 +977,14 @@ function App(phone,cfg){
   if(left>0){btn.disabled=true;btn.innerHTML='인증번호 받기 <span class="cd num">'+mmss(left)+'</span>';if(!BOARD)PHT=setTimeout(tickPhone,1000);}
   else{btn.innerHTML='인증번호 받기';btn.disabled=S.blocked===d;if(S.gap&&S.gap.d===d){S.gap=null;var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML="";}}}
  function phoneInput(f){reformat(f,fmtPhone,/\d/);var scr=f.closest(".scr"),d=phoneDigits(f.value);
-  if(S.blocked===d)setWait(scr,LIMIT[S.sms],f);else if(S.gap&&S.gap.d===d){}else setErr(scr,".errslot","",f);tickPhone();}
+  if(S.blocked===d)setWait(scr,limitMsg(S.sms),f);else if(S.gap&&S.gap.d===d){}else setErr(scr,".errslot","",f);tickPhone();}
  function sendOtp(){var L=topLayer(),scr=L.els[0],f=scr.querySelector('[data-in="phone"]'),d=phoneDigits(f.value),btn=scr.querySelector('[data-act="send-otp"]');
   if(btn.disabled)return;
   if(!/^01[016789]\d{7,8}$/.test(d)){setErr(scr,".errslot","휴대폰 번호를 다시 확인해 주세요.",f);return;}
-  if(S.sms==="gap"){setErr(scr,".errslot","",f);S.gap={d:d,until:now()+42000};scr.querySelector(".errslot").innerHTML='<p class="fhelp" role="status">같은 번호로는 1분 뒤에 다시 받아 주세요.</p>';tickPhone();return;}
-  if(S.sms==="hour"||S.sms==="day"){S.blocked=d;setWait(scr,LIMIT[S.sms],f);tickPhone();return;}
+  if(S.sms==="gap"){setErr(scr,".errslot","",f);S.gap={d:d,until:now()+42000};scr.querySelector(".errslot").innerHTML='<p class="fhelp" role="status">같은 번호로는 잠시 후에 다시 받아 주세요.</p>';tickPhone();return;}
+  /* 503 unavailable(문자 발송 실패, 12-06 8차 21): 칸 아래 오류 한 문장, 버튼은 켜진 채(다시 누르면 다시 보낸다) */
+  if(S.sms==="fail"){setErr(scr,".errslot","문자를 보내지 못해서, 잠시 뒤에 다시 시도해 주세요.",f);return;}
+  if(S.sms==="hour"||S.sms==="day"){S.blocked=d;setWait(scr,limitMsg(S.sms),f);tickPhone();return;}
   setErr(scr,".errslot","",f);S.digits=d;S.sentAt=BOARD?0:now();S.resendAt=S.sentAt+60000;openOtp();}
  function openOtp(){var d=S.digits||"01012345678",mask=d.slice(0,3)+"-****-"+d.slice(-4);
   pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">문자로 온 6자리를 적어 주세요</p>'
@@ -974,7 +1003,7 @@ function App(phone,cfg){
   if(S.otpState==="limit"||S.otpState==="lock"){rb.disabled=true;rb.innerHTML="인증번호 다시 받기";return;}
   if(rl>0){rb.disabled=true;rb.innerHTML='다시 받기 <span class="cd num">'+mmss(rl)+'</span>';}
   else{rb.disabled=false;rb.innerHTML="인증번호 다시 받기";}
-  if(left===0){if(S.otpState!=="expired"){S.otpState="expired";setErr(scr,".errslot","시간이 지났으니 인증번호를 다시 받아 주세요.",scr.querySelector('[data-in="otp"]'));}return;}
+  if(left===0){if(S.otpState!=="expired"){S.otpState="expired";setErr(scr,".errslot","인증번호를 다시 받아 주세요.",scr.querySelector('[data-in="otp"]'));}return;}
   if(!BOARD)OTP_T=setTimeout(tickOtp,1000);}
  function stopTimer(){if(OTP_T){clearTimeout(OTP_T);OTP_T=null;}clearTimeout(PHT);}
  function otpShow(scr,v,err){var sp=scr.querySelectorAll(".otp span");sp.forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});
@@ -984,14 +1013,14 @@ function App(phone,cfg){
   if(v.length===6){if(BOARD)verify(scr,v);else later(function(){verify(scr,v);},150);}}
  function verify(scr,v){var f=scr.querySelector('[data-in="otp"]');if(!v)v=f.value;
   /* 확인 요청의 429는 잠금뿐(계약 auth) → 잠금 문구 */
-  if(S.sms==="lock"){S.otpState="lock";otpShow(scr,v,false);setWait(scr,LIMIT.lock,f);scr.querySelector('[data-act="otp-ok"]').disabled=true;tickOtp();return;}
+  if(S.sms==="lock"){S.otpState="lock";otpShow(scr,v,false);setWait(scr,limitMsg("lock"),f);scr.querySelector('[data-act="otp-ok"]').disabled=true;tickOtp();return;}
   if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","문자로 온 인증번호와 같은지 다시 확인해 주세요.",f);return;}
   stopTimer();S.loggedIn=true;
   if(S.acct==="old"){S.nick=OLD_NICK;S.look=OLD_LOOK;if(S.baseKind==="yard")renderYard();finishLogin();}
   else{if(S.baseKind==="yard")renderYard();openNick();}}
  function resend(){var L=topLayer(),scr=L.els[0],f=scr.querySelector('[data-in="otp"]');
   if(now()<S.resendAt||S.otpState==="lock")return;
-  if(S.sms==="hour"||S.sms==="day"){S.otpState="limit";setWait(scr,LIMIT[S.sms],f);tickOtp();return;}
+  if(S.sms==="hour"||S.sms==="day"){S.otpState="limit";setWait(scr,limitMsg(S.sms),f);tickOtp();return;}
   S.sentAt=now();S.resendAt=S.sentAt+60000;S.otpState=null;f.value="";otpShow(scr,"",false);setErr(scr,".errslot","",f);tickOtp();toast("인증번호를 다시 보냈어요");}
  function finishLogin(){var p=S.pending;if(p&&p.kind==="hang"){doHang();return;}
   closeAll(true);S.pending=null;toast("시즌 만들기 1단계로 가요 · 이 시안 범위 밖");}
@@ -1026,14 +1055,17 @@ function App(phone,cfg){
   var old=scn.querySelector(".bigfig"),t=document.createElement("div");t.innerHTML=bigFig(S.face);old.replaceWith(t.firstChild);
   scn.setAttribute("aria-label","내 사람 아이콘: "+lookWords(S.face));var lv=scr.querySelector('[data-live="face"]');if(lv)lv.textContent="새 얼굴: "+lookWords(S.face);}
  function suggest(v){var base=v.replace(/\s+/g,""),out=[],i;if(base.length>15)base=NOUNS[Math.floor(Math.random()*NOUNS.length)];
-  for(i=0;i<MODS.length&&out.length<3;i++){var c=MODS[i]+" "+base;if(c.length<=20&&TAKEN.indexOf(nkey(c))<0)out.push(c);}return out;}
+  for(i=0;i<MODS.length&&out.length<3;i++){if(MODS[i]===base)continue;var c=MODS[i]+" "+base;if(c.length<=20&&TAKEN.indexOf(nkey(c))<0)out.push(c);}return out;}
  function nickOk(){var scr=topLayer().els[0],f=scr.querySelector('[data-in="nick"]'),v=f.value.trim(),k=nkey(v);
   if(!v){setErr(scr,".errslot","닉네임을 적어 주세요.",f);return;}
   if(BLOCK.some(function(b){return k.indexOf(b)>=0;})){setErr(scr,".errslot","쓸 수 없는 닉네임이라, 다른 닉네임을 지어 주세요.",f);return;}
-  if(TAKEN.indexOf(k)>=0){setErr(scr,".errslot","이미 있는 닉네임이라, 아래에서 고르거나 다른 닉네임을 지어 주세요.",f);
+  if(TAKEN.indexOf(k)>=0){var sg=cfg.noSug?[]:suggest(v);
+   /* 제안이 0개면 "아래에서 고르거나"가 틀린 말이 된다 → 26번 문장(12-06 9차) */
+   if(!sg.length){setErr(scr,".errslot","이미 있는 닉네임이라, 다른 닉네임을 지어 주세요.",f);fitNick(scr);return;}
+   setErr(scr,".errslot","이미 있는 닉네임이라, 아래에서 고르거나 다른 닉네임을 지어 주세요.",f);
    var sl=scr.querySelector(".errslot");
    sl.insertAdjacentHTML("beforeend",'<div class="sugs" role="group" aria-label="닉네임 제안">'
-    +suggest(v).map(function(s){return '<button class="chip" type="button" data-act="sug" data-v="'+esc(s)+'">'+esc(s)+'</button>';}).join("")+'</div>');
+    +sg.map(function(s){return '<button class="chip" type="button" data-act="sug" data-v="'+esc(s)+'">'+esc(s)+'</button>';}).join("")+'</div>');
    fitNick(scr);return;}
   setErr(scr,".errslot","",f);S.nick=v;S.look=S.face;if(S.baseKind==="yard")renderYard();finishLogin();}
  function nickClose(){var p=S.pending;if(p&&p.kind==="hang"){backToEditor(false);return;}closeAll();S.pending=null;}
@@ -1044,7 +1076,7 @@ function App(phone,cfg){
  function fmtCode(v){var n=v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);return n.length>4?n.slice(0,4)+"-"+n.slice(4):n;}
  function codeInput(f){reformat(f,fmtCode,/[0-9A-Za-z]/);setErr(base,".errslot","",f);}
  function codeGo(){var f=base.querySelector('[data-in="code"]'),n=fmtCode(f.value).replace("-","");
-  if(n!==CODE_OK){setErr(base,".errslot","코드를 다시 확인해 주세요.",f);return;}start("link");}
+  if(n!==CODE_OK){setErr(base,".errslot","초대 코드를 다시 확인해 주세요.",f);return;}start("link");}
 
  /* ----- 누르기·입력 ----- */
  function onClick(e){var b=e.target.closest("[data-act]");if(!b||!phone.contains(b))return;var a=b.dataset.act;
@@ -1087,7 +1119,7 @@ function App(phone,cfg){
 
  /* 정지 화면용 손 (테스트가 사람 대신 누른다) */
  var api={start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
-  loading:function(t){renderLoading(t);},cut:function(){renderCut();},anon:function(i){hideIntro();if(YARD)YARD.anonTap(i);},
+  loading:function(t){renderLoading(t);},cut:function(why){renderCut(why);},anon:function(i){hideIntro();if(YARD)YARD.anonTap(i);},
   bad:function(){renderBad();},yard:function(){renderYard();enterYard();},reenter:function(){renderYard();enterYard();},entry:function(){renderEntry();},
   tree:function(){openAskSheet();},seg:function(){var b=host.querySelector('.sheet [data-v="p"]');if(b)setReadSeg(b);},pick:function(q){openEditor(q);},
   type:function(t){var L=editorLayer(),ta=L.els[0].querySelector("textarea");ta.value=t;S.drafts[L.data.q]=t;},hang:hang,
@@ -1110,7 +1142,7 @@ function mkPhone(){var d=document.createElement("div");d.className="phone theme-
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
 var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",load:"fast",theme:"night"},MODE="link";
-var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금"},load:{fast:"빠름",slow:"1초 넘음",cut:"연결 끊김"},theme:{night:"남색",fir:"초록"}};
+var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금",fail:"503 발송 실패"},load:{fast:"빠름",slow:"1초 넘음",cut:"응답 없음",server:"서버 오류"},theme:{night:"남색",fir:"초록"}};
 bindPhone(main);
 function boot(mode){MODE=mode||MODE;if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop");
@@ -1143,35 +1175,45 @@ function toOtp(a){toPhone(a);a.sendOtp();}
 var SHOTS=[
  {g:"1 · 초대 링크로 들어오기",s:"랜딩 화면 없이 바로 마당(12-04). 열지 못하면 화면이 둘로 나뉜다(12-05)"},
  {id:"1-1",t:"불러오는 중 (처음 1초)",n:"장면 자리에 밤하늘 바탕만, 글자 없음(flows 1-A).",run:function(a){a.loading(false);}},
- {id:"1-2",t:"불러오는 중 (1초 넘음)",n:"모래시계 + 한 줄. 문구 미정(content-writer).",run:function(a){a.loading(true);}},
- {id:"1-3",t:"연결이 끊김",n:"12-05: 토스트 대신 한 화면. 링크는 맞을 수 있으니 \"다시 시도하기\"(다시 불러오기) 하나. 그림은 끊어진 실 전화기.",run:function(a){a.cut();}},
+ {id:"1-2",t:"불러오는 중 (1초 넘음)",n:"모래시계 + 한 줄 \"트리를 꺼내고 있어요\"(12-06 9차까지 그대로 = 정함).",run:function(a){a.loading(true);}},
+ {id:"1-3",t:"처음 불러오기 실패 · 응답 없음",n:"12-06 8차 27·28: 제목 \"트리를 불러오지 못했어요\", 응답이 없을 때(인터넷 끊김) 한 줄 \"와이파이나 데이터를 확인하고 다시 시도해 주세요.\" 화면 전체가 막혀 주 버튼 \"다시 시도하기\"(다시 불러오기, 12-06 5차). 그림은 끊어진 실 전화기.",run:function(a){a.cut("net");}},
+ {id:"1-3S",t:"처음 불러오기 실패 · 서버 오류·시간 초과",n:"같은 화면, 한 줄만 \"잠시 뒤에 다시 시도해 주세요.\"(5xx·시간 초과). 버튼·그림은 1-3과 같다.",run:function(a){a.cut("server");}},
  {id:"1-4",t:"링크가 잘못됨 · 없는 시즌",n:"12-05: 다시 불러와도 같으니 \"코드로 들어가기\"(웹 첫 주소의 코드 칸으로) + 새 링크를 받아 보라는 한 줄(12-05 문구 정책: 제목 아래 한 줄만, 까닭 줄은 뺌). 404 하나라 경우를 구분하지 않는다.",run:function(a){a.bad();}},
  {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},
- {id:"2-1",t:"마당 · 처음 들어옴 (탭 없음)",n:"초대 말풍선(누를 때까지). 눈길 위 사람은 트리를 바라보는 뒷모습, 색은 무작위. 아래는 눈 바닥과 트리로 가는 발자국 길. 주황 점선 = 발끝 높이(화면 목록 전용).",cfg:{guide:true},run:function(a){a.yard();}},
+ {id:"2-1",t:"마당 · 처음 들어옴 (탭 없음)",n:"초대 말풍선(누를 때까지): 말하는 이 줄 \"솔방울님이 회고에 초대했어요\", 본문 \"답을 하나 남겨 주세요. / 12월 25일에 함께 공개돼요.\"(12-06 8차·9차 2). 눈길 위 사람은 트리를 바라보는 뒷모습, 색은 무작위. 아래는 눈 바닥과 트리로 가는 발자국 길. 주황 점선 = 발끝 높이(화면 목록 전용).",cfg:{guide:true},run:function(a){a.yard();}},
+ {id:"2-1L",t:"마당 · 초대 말풍선 · 긴 주인 닉네임",n:"주인 닉네임이 길면 말하는 이 줄은 두 줄까지(12-06 9차), 넘으면 \"…\". 18자 견본.",cfg:{owner:"뜨개질하는솔방울과눈사람과겨울밤산책"},run:function(a){a.yard();}},
  {id:"2-3",t:"마당 · 로그인한 사람이 이 시즌에 처음 (탭 있음)",n:"탭이 눈 바닥 아래쪽을 덮을 뿐 트리·사람 자리는 2-1과 같다(발끝 선이 같은 높이).",cfg:{who:"member",guide:true},run:function(a){a.yard();}},
  {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"답을 하나 남기면 누구인지 보여요\"(문구 정함 12-06). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
  {id:"2-2",t:"마당 · 다시 들어옴 (첫 진입 안내)",n:"아직 남긴 답이 없으면 들어올 때마다 2.5초(4-A). 초대 말풍선은 처음 한 번.",run:function(a){a.yard();a.reenter();}},
  {g:"3 · 질문 고르고 쓰기",s:"트리(1) → 질문 줄(2) → 남기기(3), proto-yard 그대로"},
  {id:"3-1",t:"질문 시트 [질문]",n:"proto-yard 그대로. 개수·진행 표시 없음.",run:function(a){a.yard();a.tree();}},
- {id:"3-2",t:"질문 시트 [함께한 사람] · 남기기 전",n:"닉네임을 내려받지 않는 동안 보일 것은 흐름 명세에 없다 → 임시 한 줄.",run:function(a){a.yard();a.tree();a.seg();}},
- {id:"3-3",t:"글쓰기 · 로그인 전",n:"아래 줄 \"남길 때 휴대폰 번호로 로그인해요\"(flows 3, 문구 미정). 쓰던 글은 기기에 저장.",run:function(a){toEditor(a);}},
+ {id:"3-2",t:"질문 시트 [함께한 사람] · 남기기 전",n:"한 줄 \"답을 하나 남기면 함께한 사람이 보여요.\"(12-06 9차 4). 닉네임은 내려받지 않는다.",run:function(a){a.yard();a.tree();a.seg();}},
+ {id:"3-3",t:"글쓰기 · 로그인 전",n:"아래 줄 \"남길 때 로그인해요\"(12-06 9차 5). 쓰던 글은 기기에 저장.",run:function(a){toEditor(a);}},
+ {id:"3-4",t:"글쓰기 · 닉네임이 숫자로 끝남 (털실3)",n:"조사는 숫자 읽기로(12-06 8차): 3 = 삼 → \"털실3으로 남겨요\". 으로가 붙는 숫자는 0(영)·3(삼)·6(육)뿐.",cfg:{who:"member",nick:"털실3"},run:function(a){toEditor(a);}},
+ {id:"3-5",t:"글쓰기 · 닉네임이 숫자로 끝남 (털실7)",n:"7 = 칠(ㄹ 받침) → \"털실7로 남겨요\". 1 일·8 팔도 로, 2·4·5·9는 받침이 없어 로.",cfg:{who:"member",nick:"털실7"},run:function(a){toEditor(a);}},
+ {id:"3-6",t:"글쓰기 · 닉네임이 숫자로 끝남 (털실10)",n:"끝이 0인 여러 자리 수는 마지막 자리가 아니라 자릿수 읽기의 끝 글자로: 10 = 십 → \"털실10으로 남겨요\"(백·천·만도 으로).",cfg:{who:"member",nick:"털실10"},run:function(a){toEditor(a);}},
  {g:"3 · 남길 때 로그인",s:"처음 남길 때만. 쓰던 글은 그대로"},
- {id:"4-1",t:"로그인 시트",n:"제목·한 줄은 자리 문구(content-writer 전). 한 줄은 \"쓴 글이 없어질까\"에만(12-05 문구 정책). \"나중에\" 없음, 닫기는 글쓰기로.",run:function(a){toEditor(a);a.hang();}},
+ {id:"4-1",t:"로그인 시트",n:"제목 \"남기기 전에 로그인해요\", 한 줄 \"쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.\"(12-06 8차 10). \"나중에\" 없음, 닫기는 글쓰기로. 시즌 만들기에서는 한 줄 \"만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.\"(8차 11).",run:function(a){toEditor(a);a.hang();}},
  {id:"4-2",t:"번호 입력 · 빈 칸",n:"12-05 문구 정책: 제목, 믿음 한 줄, 라벨, 칸. 자리표시자·형식 도움말 없음(\"-\"는 칸이 넣는다). 칸 아래는 오류 자리.",run:function(a){toEditor(a);a.hang();a.loginPhone();}},
  {id:"4-2P",t:"번호 · 붙여넣은 \"+82 10 1234 5678\"",n:"자동 채우기·연락처 복사로 들어온 +82, 공백, \"-\"를 숫자로 바꿔 010-1234-5678로 보인다.",run:function(a){toEditor(a);a.hang();a.loginPhone();a.phone("+82 10 1234 5678");}},
- {id:"4-3",t:"번호 · 같은 번호 60초 안 (짧은 429)",n:"Retry-After ≤ 60: 버튼을 끄고 남은 초를 센다. 0이 되면 켜진다. 번호를 고치면 바로 켜진다. 시각 표시 없음.",cfg:{sms:"gap"},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-3",t:"번호 · 같은 번호 60초 안 (짧은 429)",n:"Retry-After ≤ 60: 버튼을 끄고 남은 초를 센다. 칸 아래 \"같은 번호로는 잠시 후에 다시 받아 주세요.\"(12-06 8차 17). 0이 되거나 번호를 고치면 켜진다. 시각 표시 없음.",cfg:{sms:"gap"},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-2F",t:"번호 · 문자 발송 실패 (503)",n:"503 unavailable: 칸 아래 오류 \"문자를 보내지 못해서, 잠시 뒤에 다시 시도해 주세요.\"(12-06 8차 21). 한 동작만 막혀 원래 버튼을 다시 누른다(12-06 5차).",cfg:{sms:"fail"},run:function(a){toPhone(a);a.sendOtp();}},
  {id:"4-4",t:"인증번호 입력 (보낸 지 18초)",n:"남은 시간 2:42(3:00 → 0:00). \"다시 받기 0:42\"는 꺼진 모양(점선·속 비움), 60초가 지나면 켜진다.",run:function(a){toOtp(a);a.otp("481");}},
  {id:"4-5",t:"인증번호 · 맞지 않음 (보낸 지 63초)",n:"invalid_code 한 문구. 60초가 지나 \"인증번호 다시 받기\"가 켜졌다.",cfg:{el:63},run:function(a){toOtp(a);a.otp("481209");}},
- {id:"4-6",t:"인증번호 · 시간이 지남 (0:00)",n:"남은 시간 0:00이면 칸 아래 \"시간이 지났으니 인증번호를 다시 받아 주세요.\" 다시 받기는 켜져 있다.",cfg:{el:180},run:function(a){toOtp(a);}},
- {id:"4-7",t:"긴 제한 · 1시간에 10번",n:"Retry-After 61–3600초. 카운트다운·시각 대신 한 문장(까닭 + 할 일). 오류가 아니라 기다림이라 먹 글 + 모래시계. 번호를 고치면 버튼이 켜진다.",cfg:{sms:"hour"},run:function(a){toPhone(a);a.sendOtp();}},
- {id:"4-8",t:"긴 제한 · 하루 20번",n:"Retry-After 3600초 넘음. \"내일\"은 24시간 창이라 맞지 않을 수 있다(md PM 확인).",cfg:{sms:"day"},run:function(a){toPhone(a);a.sendOtp();}},
- {id:"4-9",t:"긴 제한 · 연속 10번 틀려 잠김",n:"인증번호 확인의 429는 잠금뿐(계약 auth). 확인·다시 받기를 끄고 \"번호 고치기\"만 남는다.",cfg:{sms:"lock",el:40},run:function(a){toOtp(a);a.otp("481209");}},
+ {id:"4-6",t:"인증번호 · 시간이 지남 (0:00)",n:"남은 시간 0:00이면 칸 아래 \"인증번호를 다시 받아 주세요.\"(12-06 8차 15). 다시 받기는 켜져 있다.",cfg:{el:180},run:function(a){toOtp(a);}},
+ {id:"4-7",t:"긴 제한 · 1시간에 10번 (Retry-After 1500초)",n:"61–3600초: 5분 단위로 올려 \"25분쯤\"(12-06 8차 18, waitLen). 카운트다운·시각 대신 한 문장. 기다림이라 먹 글 + 모래시계. 번호를 고치면 버튼이 켜진다.",cfg:{sms:"hour",ra:1500},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-7B",t:"긴 제한 · 1시간에 10번 (Retry-After 3540초)",n:"5분 단위로 올리면 60분 → \"60분쯤\" 대신 \"1시간쯤\"(12-06 9차).",cfg:{sms:"hour",ra:3540},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-8",t:"긴 제한 · 하루 20번 (Retry-After 30000초)",n:"3601초 이상: 시간 단위로 올려 2–24. 30000초 → \"9시간쯤\"(12-06 9차 19). 한도는 지난 24시간이라 \"내일\"은 쓰지 않는다.",cfg:{sms:"day",ra:30000},run:function(a){toPhone(a);a.sendOtp();}},
+ {id:"4-9",t:"긴 제한 · 연속 10번 틀려 잠김 (Retry-After 3600초)",n:"확인 요청의 429는 잠금뿐(계약 auth). 처음 잠길 때 3600초 → \"1시간쯤\"(12-06 9차 20). 확인·다시 받기를 끄고 \"번호 고치기\"만 남는다.",cfg:{sms:"lock",el:40,ra:3600},run:function(a){toOtp(a);a.otp("481209");}},
+ {id:"4-9B",t:"긴 제한 · 잠금 중에 다시 들어옴 (Retry-After 700초)",n:"남은 길이를 5분 단위로 올려 \"15분쯤\"(12-06 9차 20).",cfg:{sms:"lock",el:40,ra:700},run:function(a){toOtp(a);a.otp("481209");}},
  {g:"4 · 닉네임 짓기와 아이콘 받기",s:"인증번호 다음 한 화면, 처음 한 번(12-05 Q4-7)"},
  {id:"5-1",t:"닉네임 짓기 (남기기에서)",n:"무작위 아이콘 + \"다른 얼굴\". 주 버튼 \"이 이름으로 남기기\". 설명 한 문장(12-05 대표 결정).",run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-1K",t:"닉네임 짓기 · 키보드 열림",n:"12-05: 제목·장면·칸이 한 스크롤 영역, 주 버튼만 키보드 위에 고정. 키보드가 열리면 칸 라벨이 맨 위로 온다. 회색 = 기기 키보드 자리 336px.",cfg:{kb:true},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-2",t:"이미 있는 닉네임",n:"12-05 대표 A안: 제안 칩을 작게(높이 48 그대로, 글자 700 14·좌우 12). 짧은 닉네임이면 세 칩이 한 줄. 장면·사람은 5-1 그대로.",run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
  {id:"5-2K",t:"이미 있는 닉네임 · 키보드 열림",n:"칸 라벨이 맨 위로 스크롤. 한 줄 칩이라 오류·제안까지 키보드 위에 들어간다.",cfg:{kb:true},run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
  {id:"5-2L",t:"이미 있는 닉네임 · 긴 닉네임 (키보드 닫힘)",n:"칩이 여러 줄이 되면 오류·제안 끝이 보이게 화면 안에서 위로 스크롤한다. 제목이 가려지는 것은 받아들임(12-05 대표).",run:function(a){toOtp(a);a.otp("123456");a.nick("크리스마스눈사람");a.nickOk();}},
+ {id:"5-2S",t:"이미 있는 닉네임 · 띄어쓰기만 다름 (\"털 실\")",n:"비교는 띄어쓰기를 무시한다(12-06 8차): \"털 실\" = \"털실\" → 이미 있음. 칸에는 쓴 그대로 남고, 제안 칩은 \"포근한 털실\"처럼 띄어쓰기를 뺀 닉네임에 꾸밈말을 붙인다.",run:function(a){toOtp(a);a.otp("123456");a.nick("털 실");a.nickOk();}},
+ {id:"5-2Z",t:"이미 있는 닉네임 · 제안 0개",n:"제안이 하나도 없으면(만든 제안이 모두 이미 있음) \"아래에서 고르거나\"를 뺀 문장 \"이미 있는 닉네임이라, 다른 닉네임을 지어 주세요.\"(12-06 9차 26). 칩 없음.",cfg:{noSug:true},run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
  {id:"5-3",t:"닉네임 짓기 (시즌 만들기에서)",n:"같은 화면, 주 버튼만 \"이 이름으로 시작하기\". 아이콘은 들어올 때마다 무작위(여기는 견본 3).",cfg:{face:2},run:function(a){a.entry();a.create();a.loginPhone();a.phone("01012345678");a.sendOtp();a.otp("123456");}},
  {g:"5 · 남긴 뒤",s:""},
  {id:"6-1",t:"남겼어요 (마당, 로그인 뒤)",n:"토스트 \"남겼어요\" 하나. 내 사람이 눈길에 서고 반짝. 이제 함께한 사람이라 앞모습·색·닉네임이 보이고 탭이 장면 위에 생긴다.",cfg:{face:1},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
@@ -1179,7 +1221,7 @@ var SHOTS=[
  {g:"6 · 웹 첫 주소 (로그인하지 않은 사람)",s:"\"코드로 들어가기\" 칸과 \"새 시즌 만들기\"만(12-05 Q0-5). 코드는 8글자(대표 결정)"},
  {id:"7-1",t:"코드로 들어가기 · 빈 칸",n:"12-05 문구 정책: 제목, 라벨, 칸. 설명·도움말 없음. 칸이 대문자로 바꾸고 4글자 뒤 \"-\"를 넣는다.",run:function(a){a.entry();}},
  {id:"7-3",t:"코드 · 소문자·공백·O를 섞어 쳤을 때",n:"\"7k3m q9td\"·\"7K3M-Q9TD\"·\"7k3mq9td\" 모두 7K3M-Q9TD. O→0, I·L→1은 계약이 받아 주므로 칸에서도 바꿔 보인다.",run:function(a){a.entry();a.code("7k3m q9td");}},
- {id:"7-2",t:"코드가 틀렸을 때",n:"형식 틀림·없는 코드·지운 시즌을 구분하지 않는다. 칸 내용은 그대로.",run:function(a){a.entry();a.code("7K3MQ9TB");a.codeGo();}}
+ {id:"7-2",t:"코드가 틀렸을 때",n:"\"초대 코드를 다시 확인해 주세요.\"(12-06 9차 16). 형식 틀림·없는 코드·지운 시즌을 구분하지 않는다. 칸 내용은 그대로.",run:function(a){a.entry();a.code("7K3MQ9TB");a.codeGo();}}
 ];
 /* 기기 키보드 그림(화면 목록 전용, 읽지 않음) */
 var KBD='<div class="kbd" aria-hidden="true"><div class="kbs"></div>'+[10,9,9].map(function(n,r){var h="";for(var i=0;i<n;i++)h+='<i'+(r===2&&(i===0||i===n-1)?' class="m"':'')+'></i>';return '<div class="kr">'+h+'</div>';}).join("")
