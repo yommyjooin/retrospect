@@ -7,7 +7,7 @@
 // - 인증번호: 123456이 맞다. 999999는 확인 429(잠금).
 // - 번호 끝자리: 0000 쓰던 번호(닉네임 "털실") · 1111 쓰던 번호(닉네임 전) · 4201 받기 429 42초 · 4202 1800초 · 4203 86400초.
 // - 처음 짓기(#118, 계약 answers #76 2a): POST /me/icon-candidates는 후보 8개(정해진 차례로 만든 값, 서버 뽑기는 흉내 내지 않는다).
-//   12번째 후보 요청부터는 429(Retry-After 30초). POST /me/profile은 닉네임 + 아이콘 한 요청. 닉네임 끝이 "!"면 409 icon_taken(한 번).
+//   후보 요청 제한은 계약대로 수락된 요청이 60초 안 10번이면, 또는 3600초 안 100번이면 429(Retry-After는 가장 늦게 풀리는 제한까지 올림 초). POST /me/profile은 닉네임 + 아이콘 한 요청. 닉네임 끝이 "!"면 409 icon_taken(한 번).
 //   GET /me/profile은 닉네임·아이콘. 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required.
 // - 닉네임: 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409), 운영자는 막힘(400).
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다).
@@ -117,8 +117,31 @@ const state = {
 	mine: [] as Answer[],
 	failedOnce: false,
 	candidateRequests: 0,
+	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
+	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false
 };
+
+/** 후보 요청 제한(계약 answers): 수락된 요청이 (now - 창, now]에 이미 max번이면 막힌다. [창 ms, max] */
+const CANDIDATE_LIMITS: [number, number][] = [
+	[60_000, 10],
+	[3_600_000, 100]
+];
+
+/** 막히면 Retry-After 초(가장 늦게 풀리는 제한까지 올림, 1 이상), 아니면 null. 거절된 요청은 세지 않는다 */
+function candidateRetryAfter(now: number): number | null {
+	const longest = Math.max(...CANDIDATE_LIMITS.map(([w]) => w));
+	state.candidateAcceptedAt = state.candidateAcceptedAt.filter((t) => t > now - longest);
+	let releaseAt: number | null = null;
+	for (const [w, max] of CANDIDATE_LIMITS) {
+		const inWindow = state.candidateAcceptedAt.filter((t) => t > now - w);
+		if (inWindow.length < max) continue;
+		// 창 안 max번째로 늦은 요청이 창을 벗어나는 시각에 풀린다
+		const at = inWindow[inWindow.length - max]! + w;
+		releaseAt = releaseAt === null ? at : Math.max(releaseAt, at);
+	}
+	return releaseAt === null ? null : Math.max(1, Math.ceil((releaseAt - now) / 1000));
+}
 
 function revealAt(): string {
 	const now = new Date();
@@ -235,7 +258,10 @@ export const handlers = [
 	),
 	http.post('*/me/icon-candidates', () => {
 		if (!state.loggedIn) return unauthorized();
-		if (state.candidateRequests >= 11) return err(429, 'too_many_requests', { 'Retry-After': '30' });
+		const now = Date.now();
+		const retryAfter = candidateRetryAfter(now);
+		if (retryAfter !== null) return err(429, 'too_many_requests', { 'Retry-After': String(retryAfter) });
+		state.candidateAcceptedAt.push(now);
 		const b = state.candidateRequests;
 		state.candidateRequests += 1;
 		return HttpResponse.json({ candidates: Array.from({ length: 8 }, (_v, i) => candidate(b, i)) });
