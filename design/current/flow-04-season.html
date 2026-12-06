@@ -466,15 +466,6 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .irw:active:not(.ro){background:var(--cta-soft)}
 .dinps{position:relative;height:0;overflow:visible}
 .dinp{position:absolute;left:16px;top:0;width:1px;height:1px;opacity:0;pointer-events:none;border:0;padding:0}
-.tchips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
-.tchips .chip{font:var(--t-button-s);padding:0 14px;cursor:pointer}
-/* 선택 = 1-B(종이 + 먹 테두리 + 굵게). 칩은 원래 종이·먹 테두리라 고른 칩은 먹 바탕 대신 두꺼운 그림자로 눌린 모양 */
-.tchips .chip{font-weight:400;box-shadow:0 3px 0 var(--ink)}
-.tchips .chip[aria-checked="true"]{font-weight:700;box-shadow:none;transform:translateY(3px);outline:2px solid var(--ink);outline-offset:-4px}
-.tchips .chip:focus{outline:none}.tchips .chip:focus-visible{outline:3px dashed var(--link);outline-offset:2px}
-/* 색 고르기 (대표가 고를 것 1·2). 고른 칸 1-B */
-.sg .sw{display:inline-block;width:18px;height:18px;border:2px solid var(--ink);border-radius:4px;margin-right:8px;vertical-align:-3px}
-.sw.night{background:#16224A}.sw.fir{background:#1E4D36}
 /* 4단계 "누가" (a4-season #13-5): 선택 카드·요약 줄. 스위치 "함께한 사람도 링크를 보낼 수 있게"는 뺐다(12-04 Q10-6) */
 .choice{width:100%;min-height:76px;display:flex;align-items:center;gap:14px;padding:12px 16px;margin-bottom:12px;font:inherit;text-align:left;cursor:pointer}
 .choice b{display:block;font:var(--t-row)}
@@ -510,13 +501,32 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 /* 시즌 주인 마당 머리: ← | 시즌 이름(두 줄까지) | 공유 | 관리 (12-06 4차, flow-02-before.md "디자이너가 판단한 것") */
 .yhead .tbtn{pointer-events:auto;flex:none;height:48px;padding:0 10px;background:none;border:0;color:#FFFFFF;font:var(--t-button-s);text-shadow:0 1px 0 #0C1230,0 0 3px #0C1230,0 0 6px #0C1230;border-radius:12px}
 .yhead .tbtn:focus{outline:none}.yhead .tbtn:focus-visible{outline:3px dashed #FFF1A8;outline-offset:-3px}
+/* 긴 시즌 이름(11차 고를 것 5): 줄었을 때만 이름이 버튼, 누르면 전체 이름 말풍선(.ntag, 꼬리 위) */
+.yhead .tname{pointer-events:auto;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;width:100%;min-height:48px;padding:0;margin:0;border:0;background:none;color:inherit;font:inherit;text-shadow:inherit;text-align:left;word-break:keep-all;overflow-wrap:anywhere;cursor:pointer;border-radius:8px}
+.yhead .tname:focus{outline:none}.yhead .tname:focus-visible{outline:3px dashed #FFF1A8;outline-offset:2px}
+.ntag.fulln{white-space:normal;max-width:calc(100% - 24px);font:var(--t-row);overflow-wrap:anywhere}
+.ntag.fulln::after{top:-8px;bottom:auto;transform:rotate(225deg)}
+/* 초대 코드 칸 안 A·B(비교): 실제 input 하나(투명) 위에 그린다 */
+.codew{position:relative;width:100%}
+.codein{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text;z-index:1}
+.cbox{display:flex;align-items:center;gap:6px}
+.cbox span{flex:1;min-width:0;height:56px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;font:700 22px/1 var(--f-body);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
+.codew:focus-within .cbox span.cur{box-shadow:0 0 0 3px var(--cta)}
+.cdash{flex:none;width:18px;text-align:center;font:700 22px/1 var(--f-body);font-style:normal;color:var(--on-bg)}
+.cone{display:flex;align-items:center;height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);padding:0 16px}
+.codew:focus-within .cone{box-shadow:0 0 0 3px var(--cta)}
+.cone .half{flex:1;text-align:center;font:700 22px/1 var(--f-body);letter-spacing:.18em;font-variant-numeric:tabular-nums;min-height:22px}
+.cone .cdash{color:var(--meta)}
+.codew [aria-invalid="true"]~.cone,.codew [aria-invalid="true"]~.cbox span{background:#FFE8E6}
 /* 시즌 관리 (a4-season #15 → 종이 일반 헤더) */
 .gh{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
 .gh .ibtn{color:var(--ink)}
 .gh .htitle{flex:1;color:var(--ink);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
 .mlab{display:block;font:var(--t-label);color:var(--ink);margin:20px 0 8px}
-.people{display:flex;flex-wrap:wrap;gap:12px 10px;padding:4px 0}
-.person{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;font:var(--t-meta);color:var(--ink);text-align:center;overflow-wrap:anywhere}
+/* 함께한 사람 얼굴 목록: 한 줄 5개(11차). 이름은 한 줄, 넘치면 "…"(화면 읽기는 전체) */
+.people{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px 8px;padding:4px 0}
+.person{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;font:var(--t-meta);color:var(--ink);text-align:center}
+.person .pn{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .person .own{margin:0}
 .mfoot{margin-top:24px;padding-top:8px;border-top:1px solid var(--hair)}
 .arch .q13{background:var(--paper2)}
@@ -549,12 +559,11 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <p class="ctx">나 = <b>솔방울</b>(시즌 주인). 만들 시즌의 공개일 기본값은 12월 25일 저녁 7시. "남의 답 있음"이면 8명이 답을 남겨 두었어요(답 내용은 이 흐름에 없어요).</p>
  <div class="cgrp"><span>시작</span><button type="button" class="cbtn" data-c="start" data-v="entry">웹 첫 주소(로그인 전)</button><button type="button" class="cbtn" data-c="start" data-v="create">새 시즌 만들기(로그인함)</button><button type="button" class="cbtn" data-c="start" data-v="yard">만든 시즌의 마당</button></div>
  <div class="cgrp"><span id="lb-ac">로그인할 때</span><div class="seg2" role="group" aria-labelledby="lb-ac"><button type="button" data-c="acct" data-v="new" aria-pressed="true">처음(닉네임 짓기)</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">있던 계정</button></div></div>
- <div class="cgrp"><span id="lb-wh">"누가" 단계</span><div class="seg2" role="group" aria-labelledby="lb-wh"><button type="button" data-c="who" data-v="A" aria-pressed="true">① 설명만</button><button type="button" data-c="who" data-v="B" aria-pressed="false">② 혼자·링크 고르기</button></div></div>
- <div class="cgrp"><span id="lb-co">색 고르기</span><div class="seg2" role="group" aria-labelledby="lb-co"><button type="button" data-c="color" data-v="hide" aria-pressed="true">숨김(남색 고정)</button><button type="button" data-c="color" data-v="step3" aria-pressed="false">3단계에</button><button type="button" data-c="color" data-v="manage" aria-pressed="false">관리에서만</button></div></div>
+ <div class="cgrp"><span id="lb-pv">만든 시즌의 "누가"</span><div class="seg2" role="group" aria-labelledby="lb-pv"><button type="button" data-c="priv" data-v="" aria-pressed="true">링크가 있는 사람</button><button type="button" data-c="priv" data-v="1" aria-pressed="false">나만(혼자 시즌)</button></div></div>
  <div class="cgrp"><span id="lb-mk">만들기</span><div class="seg2" role="group" aria-labelledby="lb-mk"><button type="button" data-c="make" data-v="ok" aria-pressed="true">바로 됨</button><button type="button" data-c="make" data-v="fail" aria-pressed="false">한 번 실패</button><button type="button" data-c="make" data-v="limit" aria-pressed="false">오늘 20개 넘음</button></div></div>
  <div class="cgrp"><span id="lb-st">만든 시즌</span><div class="seg2" role="group" aria-labelledby="lb-st"><button type="button" data-c="stage" data-v="before" aria-pressed="true">공개 전</button><button type="button" data-c="stage" data-v="after" aria-pressed="false">공개 후</button><button type="button" data-c="stage" data-v="closed" aria-pressed="false">닫힘(공개 전)</button></div></div>
  <div class="cgrp"><span id="lb-ot">남의 답</span><div class="seg2" role="group" aria-labelledby="lb-ot"><button type="button" data-c="others" data-v="no" aria-pressed="true">없음</button><button type="button" data-c="others" data-v="yes" aria-pressed="false">있음</button><button type="button" data-c="others" data-v="race" aria-pressed="false">지우는 사이 생김</button></div></div>
- <div class="cgrp"><span id="lb-cd">초대 시트의 코드</span><div class="seg2" role="group" aria-labelledby="lb-cd"><button type="button" data-c="code" data-v="show" aria-pressed="true">보임(추천)</button><button type="button" data-c="code" data-v="hide" aria-pressed="false">없음</button></div></div>
+ <div class="cgrp"><span id="lb-cu">코드 칸(웹 첫 주소)</span><div class="seg2" role="group" aria-labelledby="lb-cu"><button type="button" data-c="codeUi" data-v="now" aria-pressed="true">지금(흐름 01)</button><button type="button" data-c="codeUi" data-v="A" aria-pressed="false">안 A 4칸·4칸</button><button type="button" data-c="codeUi" data-v="B" aria-pressed="false">안 B 칸 하나 + 그린 "-"</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
  <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
 </div>
@@ -894,7 +903,8 @@ var EXTRA=[["past","올해 새로 해 본 것은?"],["past","올해 자주 들�
  ["now","요즘 자주 하는 말은?"],["now","지금 가방 속에 꼭 있는 것은?"],["now","요즘 나를 편하게 하는 것은?"],["now","지금 곁에 있는 사람에게 한 줄"],["now","요즘 궁금한 것은?"],["now","오늘 창밖은 어떤가요?"],["now","지금 듣고 싶은 노래는?"],
  ["next","내년에 가 보고 싶은 곳은?"],["next","내년의 나에게 한 줄"],["next","해 보고 싶은 작은 일 하나는?"],["next","다음 계절에 입고 싶은 옷은?"],["next","다시 만나고 싶은 사람은?"],["next","다가올 날, 기대되는 작은 장면 하나는?"],["next","다음 크리스마스에 듣고 싶은 노래는?"]];
 var RQ0="지금 이 답들을 읽는 기분은?";/* 공개일 질문 기본 문장(12-04) */
-var QMAX=30,ME0="솔방울",OTH=["모과","몽글","귤껍질","눈오리","붕어빵","단팥","호빵","도토리"];
+/* 긴 닉네임 한 명(관리 함께한 사람 한 줄 "…" 확인용, 20자 안) */
+var QMAX=30,ME0="솔방울",OTH=["모과","몽글","귤껍질","눈오리","붕어빵","단팥","호빵","도토리","포근한 뜨개 모임 털실"];
 var INV_URL="retro.dogu.im/i/7K3M-Q9TD",INV_CODE="7K3M-Q9TD";
 var WD=["일","월","화","수","목","금","토"];
 function pad2(n){return ("0"+n).slice(-2);}
@@ -919,7 +929,7 @@ function App(phone,cfg){
   set:"year",theme:"연말 회고",qs:[],rqText:RQ0,rDate:"2026-12-25",rTime:"19:00",name:"",color:"night",who:"link",
   dirty:false,made:false,revealed:stage==="after",closed:stage==="closed",others:cfg.others==="yes",race:cfg.others==="race",
   tDate:null,tTime:"19:00",arch:[],editId:null,addZ:"now",failNext:cfg.make==="fail",limit:cfg.make==="limit",seenIntro:false,baseKind:null,timers:[],
-  colorMode:cfg.color||"hide",whoMode:cfg.who||"A",showCode:cfg.code!=="hide"};
+  codeUi:cfg.codeUi||"now"};
  var NEXTID=1;
  function mkQ(z,t,o){o=o||{};return {id:NEXTID++,z:z,t:t,ans:!!o.ans,by:o.by||"me"};}
  function loadSet(k,n){S.qs=k==="own"?[]:Q13.map(function(q){return mkQ(q[0],q[1]);});
@@ -930,7 +940,7 @@ function App(phone,cfg){
  function tDefault(){S.tDate=addDays(S.rDate,14);S.tTime=S.rTime;}/* 지난 시즌 전환 = 공개일 + 2주(12-04) */
  tDefault();
  /* 만든 시즌(관리 확인용): 남의 답이 있으면 질문 몇 개에 답이 있고, 모과가 질문 하나를 보탰다 */
- function seedMade(){S.made=true;S.name=cfg.title||TITLE;S.nick=S.nick||ME0;
+ function seedMade(){S.made=true;S.name=cfg.title||TITLE;S.nick=S.nick||ME0;if(cfg.priv){S.who="private";S.others=false;}
   if(S.others){[0,2,3,4].forEach(function(i){if(S.qs[i])S.qs[i].ans=true;});var q=mkQ("now","요즘 가장 자주 웃게 하는 사람은?",{by:"모과"});
    var at=S.qs.map(function(x){return x.z;}).lastIndexOf("now");S.qs.splice(at+1,0,q);}}
  var LAYERS=[],YARD=null,INTRO_T=null,tt=null;
@@ -980,9 +990,21 @@ function App(phone,cfg){
   f.dataset.prev=v;}
  function renderEntry(){setBase("entry",'<div class="hd ehd"><span class="kick brand"></span><h1 class="htitle s">코드로 들어가기</h1></div>'
   +'<div class="body"><label class="flab" for="'+U+'code">초대 코드</label>'
-  +fieldHTML(U+'code','code','type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"',U+'cerr')
+  +codeField()
   +'<div class="errslot" id="'+U+'cerr"></div></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="code-go">들어가기</button><button class="btn line" type="button" data-act="create">새 시즌 만들기</button></div>');}
+ /* 초대 코드 칸 세 안(11차 "-"가 헷갈림 → designer 비교). now = 흐름 01 7-1(칸 하나, 4글자 뒤 "-" 저절로),
+    A = 4칸 + 고정 "-" + 4칸(인증번호 칸처럼 실제 input 하나 위에 그림), B = 칸 하나 + 가운데 늘 그려 둔 "-"(입력한 글자가 아님).
+    A·B 모두 사용자가 친 "-"·공백은 버린다. 대소문자 무관, O→0, I·L→1, 8글자에서 자른다(계약 normalize_invite_code와 같은 규칙) */
+ var CATTR='type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"';
+ function codeField(){if(S.codeUi==="now")return fieldHTML(U+'code','code',CATTR,U+'cerr');
+  var inp='<input class="codein" id="'+U+'code" data-in="code" '+CATTR+' aria-describedby="'+U+'cerr">';
+  if(S.codeUi==="A")return '<div class="codew">'+inp+'<div class="cbox" aria-hidden="true">'+[0,1,2,3].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'<i class="cdash">-</i>'+[4,5,6,7].map(function(){return '<span></span>';}).join("")+'</div></div>';
+  return '<div class="codew">'+inp+'<div class="cone" aria-hidden="true"><span class="half"></span><i class="cdash">-</i><span class="half"></span></div></div>';}
+ function normCode(v){return v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);}
+ function drawCode(f){var v=normCode(f.value);if(f.value!==v)f.value=v;var w=f.parentNode;
+  if(S.codeUi==="A")w.querySelectorAll(".cbox span").forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});
+  else{var h=w.querySelectorAll(".cone .half");h[0].textContent=v.slice(0,4);h[1].textContent=v.slice(4);}}
  function fmtCode(v){var n=v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);return n.length>4?n.slice(0,4)+"-"+n.slice(4):n;}
  /* 흐름 01 4-1 시트의 "시즌 만들기에서" 판(12-06 8차 11) */
  function openLoginSheet(){S.pending={kind:"create"};
@@ -1072,10 +1094,11 @@ function App(phone,cfg){
    h+='<section aria-label="'+z.n+'"><h3 class="zh">'+ico(ZICO[z.k],18)+z.n+'</h3><ul class="ql">';
    qs.forEach(function(q,i){var lift=S.dragDemo&&z.k==="past"&&i===1;h+=rowHTML(q,drag,lift);if(S.dragDemo&&z.k==="past"&&i===2)h+='<li class="drop" aria-hidden="true"></li>';});
    h+='</ul></section>';});
-  h+='<div class="errslot" data-slot="list"></div>';
   /* 더하기: 만들기 중과 공개 전(닫히지 않은) 관리에서만. 30개면 버튼 대신 문장(choices 5-1·30) */
   if(canEditRule()){if(vis>=QMAX)h+='<p class="lead qfull">질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.</p>';
-   else h+='<button class="btn line addq" type="button" data-act="qadd">'+ico("plus",20)+'질문 더하기</button>';}
+   else h+='<button class="btn line addq" type="button" data-act="qadd" aria-describedby="'+U+'lerr">'+ico("plus",20)+'질문 더하기</button>';}
+  /* 질문 0개 오류(11차 고를 것 7): 고칠 동작("질문 더하기") 바로 아래 한 문장(system.md 9-4) */
+  h+='<div class="errslot" data-slot="list" id="'+U+'lerr"></div>';
   /* 관리: 보관한 질문 묶음과 다시 보이기(❓Q5-5 추천). 30개면 다시 보이기 대신 한 문장(12-06 6차 Q5-12 B) */
   if(mode==="manage"&&S.arch.length){h+='<section class="arch" aria-label="보관한 질문"><h3 class="zh">보관한 질문</h3>';
    if(vis>=QMAX)h+='<p class="lead">질문이 30개라, 하나를 빼야 다시 보이게 할 수 있어요.</p>';
@@ -1085,18 +1108,17 @@ function App(phone,cfg){
   +'<div class="cta2"><button class="btn primary" type="button" data-act="next2">다음</button></div>';}
  function refreshLists(){LAYERS.forEach(function(L){var box=L.els[0].querySelector("[data-qlist]");if(box&&L.data.list){var sc=box.closest(".fscroll"),st=sc.scrollTop;box.innerHTML=listHTML(L.data.list);sc.scrollTop=st;}});}
  function next1(){var scr=topLayer().els[0];S.theme=scr.querySelector('[data-in="theme"]').value.trim();pushScreen(step2Inner(),{paper:true,data:{step:2,list:"create"}});}
- function next2(){if(!S.qs.length){var scr=topLayer().els[0];setErr(scr,'[data-slot="list"]',"질문을 하나 이상 두어 주세요.");return;}pushScreen(step3Inner(),{paper:true,data:{step:3}});}
+ function next2(){if(!S.qs.length){var scr=topLayer().els[0];setErr(scr,'[data-slot="list"]',"질문을 하나 이상 두어 주세요.");var ab=scr.querySelector('[data-act="qadd"]');try{ab.scrollIntoView({block:"center"});}catch(e){}return;}pushScreen(step3Inner(),{paper:true,data:{step:3}});}
 
  /* 질문 고치기 시트 (a4-season #13-3 → choices shEdit). 만들기 중: "이대로 두기" / "이 질문 빼기"(원본).
     관리: 고칠 수 있으면 같은 시트 + "보관하기", 빼기는 "이 질문 지우기"(확인 시트, 12-04 Q5-6). 고칠 수 없으면 한 줄로 까닭 + 보관·지우기만 */
  function zoneSeg(id,cur,label){return '<span class="fl" id="'+id+'">'+label+'</span><div class="sg" role="radiogroup" aria-labelledby="'+id+'">'+ZONES.map(function(z){var on=z.k===cur;
    return '<button type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="zsel" data-v="'+z.k+'">'+z.n+'</button>';}).join("")+'</div>';}
- function spareHTML(){return cfg.spare?'<span class="fl">같은 구역 예비 질문</span><div class="alt"><span>올해 가장 많이 들은 노래는?</span><button class="btn line sm" type="button" data-act="spare">이걸로</button></div><div class="alt"><span>올해 처음 가 본 곳은?</span><button class="btn line sm" type="button" data-act="spare">이걸로</button></div>':'';}
  function openEdit(id){var q=qById(id);S.editId=id;S.addZ=q.z;var M=S.made,why="";
   if(M){if(S.revealed)why="공개된 뒤라 고칠 수 없어요.";else if(q.by!=="me")why="다른 사람이 보탠 질문이라 고칠 수 없어요.";else if(q.ans)why="답이 달린 질문이라 고칠 수 없어요.";}
   var h='<div class="grip" aria-hidden="true"></div><div class="sx"><h2>'+(why?'질문 보관·지우기':'질문 고치기')+'</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>';
   if(why)h+='<p class="lead">'+why+'</p><p class="qquote">'+esc(q.t)+'</p>';
-  else h+=zoneSeg(U+'ez',q.z,"구역")+'<label class="fl" for="'+U+'eq">질문</label><textarea class="qta" id="'+U+'eq" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'eerr">'+esc(q.t)+'</textarea><div class="errslot" id="'+U+'eerr"></div>'+spareHTML()
+  else h+=zoneSeg(U+'ez',q.z,"구역")+'<label class="fl" for="'+U+'eq">질문</label><textarea class="qta" id="'+U+'eq" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'eerr">'+esc(q.t)+'</textarea><div class="errslot" id="'+U+'eerr"></div>'
    +'<button class="btn primary addgo" type="button" data-act="edit-ok">이대로 두기</button>';
   if(M)h+='<button class="btn line" type="button" data-act="arch">보관하기</button><button class="dl" type="button" data-act="qdel">이 질문 지우기</button>';
   else h+='<button class="dl" type="button" data-act="qdrop">이 질문 빼기</button>';
@@ -1109,7 +1131,7 @@ function App(phone,cfg){
  /* 질문 더하기 시트 (choices 5-2 시트: 구역 기본 "오늘" + 질문 칸 + [더하기]). 예비 질문은 두지 않았다(❓Q5-18 추천 A) */
  function openAdd(){S.addZ="now";pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>질문 더하기</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
    +zoneSeg(U+'az',"now","어디에 더할까요?").replace('class="fl"','class="fl first"')
-   +'<label class="fl" for="'+U+'aq">질문</label><textarea class="qta" id="'+U+'aq" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'aerr"></textarea><div class="errslot" id="'+U+'aerr"></div>'+spareHTML().replace("같은 구역 예비 질문","이런 질문도 있어요")
+   +'<label class="fl" for="'+U+'aq">질문</label><textarea class="qta" id="'+U+'aq" data-in="qtext" rows="3" maxlength="100" enterkeyhint="done" aria-describedby="'+U+'aerr"></textarea><div class="errslot" id="'+U+'aerr"></div>'
    +'<button class="btn primary addgo" type="button" data-act="add-ok">더하기</button>',"질문 더하기","fit addsh",{add:true});}
  function addOk(){var sh=topLayer().els[1],f=sh.querySelector('[data-in="qtext"]'),v=f.value.replace(/\s+/g," ").trim();
   if(!v){setErr(sh,".errslot","질문을 적어 주세요.",f);return;}
@@ -1124,16 +1146,12 @@ function App(phone,cfg){
   +'<button class="irw" type="button" data-act="pick" data-k="'+dk+'"><span class="k">날짜</span><span class="v" data-show="'+dk+'">'+fmtDate(dv)+'</span><span class="chev" aria-hidden="true">›</span></button>'
   +'<button class="irw" type="button" data-act="pick" data-k="'+tk+'"><span class="k">시각</span><span class="v" data-show="'+tk+'">'+fmtTime(tv)+'</span><span class="chev" aria-hidden="true">›</span></button></div>'
   +'<div class="dinps" aria-hidden="true"><input class="dinp" type="date" data-in="'+dk+'" tabindex="-1" value="'+dv+'" min="'+minD+'" max="'+maxD+'"><input class="dinp" type="time" data-in="'+tk+'" tabindex="-1" value="'+tv+'"></div>'
-  +'<div class="tchips" role="radiogroup" aria-label="시각 빠르게 고르기">'+[["09:00","아침 9시"],["12:00","낮 12시"],["19:00","저녁 7시"]].map(function(c){var on=c[0]===tv;
-   return '<button class="chip" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="tchip" data-k="'+tk+'" data-v="'+c[0]+'">'+c[1]+'</button>';}).join("")+'</div>';}
- function colorHTML(cur){return '<span class="fl" id="'+U+'co" style="font:var(--t-label);display:block;margin:20px 0 8px">색</span><div class="sg" role="radiogroup" aria-labelledby="'+U+'co">'
-  +[["night","남색"],["fir","초록"]].map(function(c){var on=c[0]===cur;return '<button type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="color" data-v="'+c[0]+'"><span class="sw '+c[0]+'" aria-hidden="true"></span>'+c[1]+'</button>';}).join("")+'</div>';}
+  ;}
  function rqCard(){return '<ul class="ql"><li class="q13 rq"><button class="qt" type="button" data-act="rq" aria-label="공개일 질문: '+esc(S.rqText)+', 고치기"><span class="seg-chip c-open">공개일에 공개돼요</span><span class="row1"><span class="tx">'+esc(S.rqText)+'</span><span class="chev" aria-hidden="true">›</span></span></button></li></ul>';}
  function maxDate(){return addDays(TODAY,365);}
  function step3Inner(){return fh(false)+'<div class="fscroll"><h1 class="ft">공개일 · 시즌 이름</h1><p class="lead">이날 모두의 답이 함께 공개돼요.</p>'
   +'<span class="flab">공개일</span>'+dateRows("rDate","rTime",S.rDate,S.rTime,TODAY,maxDate())
   +'<label class="flab" for="'+U+'nmf">시즌 이름</label>'+fieldHTML(U+'nmf','sname','type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="'+esc(S.name)+'"',U+'nmerr')+'<div class="errslot" id="'+U+'nmerr"></div>'
-  +(S.colorMode==="step3"?colorHTML(S.color):'')
   +'<span class="flab">공개일 질문</span>'+rqCard()+'</div>'
   +'<div class="cta2"><button class="btn primary" type="button" data-act="next3">다음</button></div>';}
  function next3(){var scr=topLayer().els[0],f=scr.querySelector('[data-in="sname"]'),v=f.value.trim();S.name=v;
@@ -1151,18 +1169,17 @@ function App(phone,cfg){
  /* 4단계 "누가" (a4-season #13-5). ❓Q10-3: ① 설명만(늘 링크) / ② 혼자·링크 고르기 — 대표가 고를 것 */
  function sumRows(){var st=SETS.filter(function(x){return x.k===S.set;})[0];
   return '<div class="irows sumrows">'+[["시즌 이름",S.name],["테마",S.theme||"없음"],["질문",S.set==="own"?"직접 지은 질문":st.n+" 질문 세트"],["공개일",fmtDateS(S.rDate)+" "+fmtTime(S.rTime)]]
-   .concat(S.colorMode==="step3"?[["색",S.color==="fir"?"초록":"남색"]]:[]).map(function(r){return '<div class="irw ro"><span class="k">'+r[0]+'</span><span class="v">'+esc(r[1])+'</span></div>';}).join("")+'</div>';}
+   .map(function(r){return '<div class="irw ro"><span class="k">'+r[0]+'</span><span class="v">'+esc(r[1])+'</span></div>';}).join("")+'</div>';}
  function step4Inner(){var h=fh(false)+'<div class="fscroll"><h1 class="ft">누가 들어올까요?</h1>';
-  if(S.whoMode==="B")h+='<div role="radiogroup" aria-label="누가 들어올까요?" style="margin-top:16px">'+[["link","링크가 있는 사람","링크를 받은 친구들과 함께 남겨요."],["private","나만","혼자 돌아보는 시즌이에요."]].map(function(c){var on=c[0]===S.who;
+  h+='<div role="radiogroup" aria-label="누가 들어올까요?" style="margin-top:16px">'+[["link","링크가 있는 사람","링크를 받은 친구들과 함께 남겨요."],["private","나만","혼자 돌아보는 시즌이에요."]].map(function(c){var on=c[0]===S.who;
     return '<button class="card choice" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="who" data-v="'+c[0]+'"><span class="radio"></span><span><b>'+c[1]+'</b><span class="s">'+c[2]+'</span></span></button>';}).join("")+'</div>';
-  else h+='<p class="lead">초대 링크나 코드를 받은 사람이 들어와요.</p>';
   return h+'<span class="flab">이렇게 만들어요</span>'+sumRows()+'</div><div class="cta2"><button class="btn primary" type="button" data-act="make">시즌 만들기</button></div>';}
  function make(b){if(b.classList.contains("pressed"))return;
   if(S.limit){openLimit();return;}
   if(S.failNext){S.failNext=false;openFail();return;}
   b.classList.add("pressed");b.textContent="만드는 중…";
   if(BOARD)made();else later(made,600);}
- function made(){S.made=true;S.dirty=false;closeAll(true);if(S.colorMode==="step3")setTheme(S.color);renderYard();
+ function made(){S.made=true;S.dirty=false;closeAll(true);renderYard();
   if(S.who==="private"){toast("시즌을 만들었어요");enterYard();return;}openInvite(true);}
  /* 만들지 못했어요(a4-season #13-6 시트). 다시 시도는 한 동작만 막힌 것이라 보조 버튼(12-06 5차 system.md 5-1) */
  function openFail(){pushSheet('<div class="grip" aria-hidden="true"></div><div class="center">'+spr("cupphone",4)+'<h2>시즌을 만들지 못했어요</h2><p class="lead">적어 둔 내용은 그대로 있어요.</p></div>'
@@ -1181,20 +1198,27 @@ function App(phone,cfg){
    +'<p class="lead">링크나 코드를 받은 사람이 이 마당에 들어와요.</p>'
    +'<div class="card linkbox"><span class="url">'+INV_URL+'</span><button class="btn line sm" type="button" data-act="copy-link" aria-label="초대 링크 복사">복사</button></div>'
    +'<button class="btn kakao" type="button" data-act="kakao">'+spr("kakao",2)+'카카오톡으로 보내기</button>'
-   +(S.showCode?'<div class="coderow"><span class="k">초대 코드</span><span class="code">'+INV_CODE+'</span><button class="btn line sm" type="button" data-act="copy-code" aria-label="초대 코드 복사">복사</button></div>':''),
+   +('<div class="coderow"><span class="k">초대 코드</span><span class="code">'+INV_CODE+'</span><button class="btn line sm" type="button" data-act="copy-code" aria-label="초대 코드 복사">복사</button></div>'),
    "초대 링크 보내기","fit",{onClose:after?function(){later(enterYard,BOARD?0:250);}:null});}
 
  /* ----- 3. 시즌 주인의 마당 (흐름 02 renderYard + 머리 ← | 이름 | 공유 | 관리, 12-06 4차) ----- */
- function crowdSet(){return [S.nick].concat(S.others?OTH:[]);}
+ function crowdSet(){return [S.nick].concat(S.others&&S.who!=="private"?OTH:[]);}
  function figPal(n){return (n===S.nick&&S.look)?figPalOf(S.look):pal(n);}
  function renderYard(){var hid=U+"yhint",priv=S.who==="private";
-  var h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button><h1 class="htitle sm">'+esc(S.name)+'</h1>'
+  var h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button><h1 class="htitle sm" id="'+U+'yt">'+esc(S.name)+'</h1>'
    +(priv?'':'<button class="ibtn" type="button" data-act="invite" aria-label="초대 링크 보내기">'+ico("share")+'</button>')+'<button class="tbtn" type="button" data-act="manage">관리</button></div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
    +'<p class="sr" id="'+hid+'">트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 다른 사람 답은 12월 25일에 함께 공개돼요</p>'
    +'<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
    return '<button type="button" data-act="tab" data-v="'+t[1]+'"'+(on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';
-  setBase("yard",h);YARD=drawWait(base.querySelector(".yard"),crowdSet(),false,openAskSheet,0,hid);}
+  setBase("yard",h);YARD=drawWait(base.querySelector(".yard"),crowdSet(),false,openAskSheet,0,hid);fitTitle();}
+ /* 긴 이름(11차 고를 것 5, ❓Q10-15 A): 두 줄에서 줄었을 때만 이름이 버튼이 되고, 누르면 머리 아래 말풍선에 전체 이름(사람 말풍선 .ntag 모양, 꼬리는 위) */
+ function fitTitle(){var h=base.querySelector('#'+U+'yt');if(!h||h.scrollHeight<=h.clientHeight+1)return;
+  h.innerHTML='<button class="tname" type="button" data-act="fullname" aria-expanded="false" aria-label="'+esc(S.name)+', 시즌 이름 전체 보기">'+esc(S.name)+'</button>';}
+ function toggleName(b){var box=base.querySelector('.yard.full'),old=base.querySelector('.ntag.fulln');if(old){old.remove();b.setAttribute('aria-expanded','false');return;}
+  hideIntro();var t=document.createElement('div');t.className='ntag fulln';t.setAttribute('role','status');t.textContent=S.name;box.appendChild(t);b.setAttribute('aria-expanded','true');
+  var hd=base.querySelector('.yhead');t.style.left='12px';t.style.top=(hd.offsetHeight+8)+'px';t.style.setProperty('--tail-x',Math.max(12,Math.min(t.offsetWidth-24,b.offsetLeft+24))+'px');
+  box.addEventListener('click',function off(e){if(e.target.closest('.ntag.fulln'))return;t.remove();b.setAttribute('aria-expanded','false');box.removeEventListener('click',off);});}
  var ANON=(function(){var r=seeded(7),a=[];for(var i=0;i<SLOTS.length;i++)a.push(anonPal(r));return a;})();
  function drawWait(box,set,sil,onTree,extra,hid){
   box.innerHTML="";var hd=box.parentNode&&box.parentNode.querySelector(".yhead"),HD=Math.max(TOPH,hd?hd.offsetHeight:0);box.style.setProperty("--yhead-h",HD+"px");var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800)+extra,HD),Sx=g.S,BW=g.BW;
@@ -1245,6 +1269,12 @@ function App(phone,cfg){
  function mrow(k,v,act,ro){return ro?'<div class="irw ro"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>'
   :'<button class="irw" type="button" data-act="'+act+'"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span><span class="chev" aria-hidden="true">›</span></button>';}
  function canDelete(){return !S.others;}
+ /* "누가" 줄(PM 추천, 대표 확인 대기): 혼자 → 링크는 언제나, 링크 → 혼자는 나 말고 아무도 남기지 않았을 때만. 못 바꾸면 › 없이 값만 */
+ function whoRow(){var v=S.who==="private"?"나만":"링크가 있는 사람";return mrow("누가",v,"m-who",S.who==="link"&&S.others);}
+ function openMWho(){S.tmpW=S.who;pushSheet(sheetTop("누가 들어올까요?")+'<div role="radiogroup" aria-label="누가 들어올까요?">'+[["link","링크가 있는 사람","링크를 받은 친구들과 함께 남겨요."],["private","나만","혼자 돌아보는 시즌이에요."]].map(function(c){var on=c[0]===S.who;
+   return '<button class="card choice" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="who" data-v="'+c[0]+'"><span class="radio"></span><span><b>'+c[1]+'</b><span class="s">'+c[2]+'</span></span></button>';}).join("")+'</div>'
+   +'<button class="btn primary addgo" type="button" data-act="m-who-ok">저장</button>',"누가 들어올까요?","fit addsh");}
+ function mWhoOk(){var ch=S.tmpW!==S.who;S.who=S.tmpW;closeTop(true);refreshManage();renderYard();if(ch)toast(S.who==="private"?"이제 나만 보는 시즌이에요":"이제 링크로 들어올 수 있어요");}
  function manageInner(){var before=!S.revealed,lockR=!before||S.closed;
   var h='<div class="gh"><button class="ibtn" type="button" data-act="close" aria-label="마당으로">'+ico("back")+'</button><h1 class="htitle">시즌 관리</h1><span class="gap48"></span></div><div class="fscroll" style="padding-bottom:16px">'
    +(S.closed?'<span class="closedtag">닫힌 시즌</span>':'')
@@ -1252,10 +1282,10 @@ function App(phone,cfg){
    +mrow("시즌 이름",S.name,"m-name")+mrow("질문",S.set==="own"?"직접 지은 질문":"연말 회고 질문 세트","m-qs")
    +mrow("공개일",fmtDateS(S.rDate)+" "+fmtTime(S.rTime),"m-reveal",lockR)+mrow("공개일 질문",S.rqText,"rq",lockR)
    +mrow("지난 시즌으로",fmtDateS(S.tDate)+" "+fmtTime(S.tTime),"m-trans")
-   +(S.colorMode==="manage"?mrow("색",S.color==="fir"?"초록":"남색","m-color"):'')+'</div>'
+   +whoRow()+'</div>'
    +(S.who==="private"?'':'<button class="btn line addq" type="button" data-act="invite" style="margin-top:16px">초대 링크 보내기</button>')
-   +'<span class="mlab">함께한 사람</span><div class="people">'+crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}).map(function(p){var me=p===S.nick;
-    return '<span class="person"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span>'+esc(p)+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span>';}).join("")+'</div>'
+   +'<span class="mlab">함께한 사람</span><div class="people" role="list" aria-label="함께한 사람">'+crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}).map(function(p){var me=p===S.nick;
+    return '<span class="person" role="listitem"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span><span class="pn">'+esc(p)+'</span>'+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span>';}).join("")+'</div>'
    +'<p class="lead" style="margin-top:8px">닉네임만 보이고, 휴대폰 번호는 시즌 주인에게도 보이지 않아요.</p><div class="mfoot">';
   if(S.closed&&before)h+='<button class="btn line" type="button" data-act="reopen">다시 열기</button>';
   if(canDelete())h+='<button class="dl" type="button" data-act="sdel">시즌 지우기</button>';
@@ -1284,8 +1314,6 @@ function App(phone,cfg){
    +dateRows("tmpD","tmpT",S.tmpD,S.tmpT,addDays(S.rDate,1),addDays(S.rDate,90))+'<div class="errslot"></div>'
    +'<button class="btn primary addgo" type="button" data-act="m-trans-ok">저장</button>',"지난 시즌으로 넘어가는 날","fit addsh");}
  function mTransOk(){S.tDate=S.tmpD;S.tTime=S.tmpT;closeTop(true);refreshManage();toast("지난 시즌으로 넘어가는 날을 바꿨어요");}
- function openMColor(){S.tmpC=S.color;pushSheet(sheetTop("색")+colorHTML(S.color).replace('margin:20px 0 8px','margin:4px 0 8px')+'<button class="btn primary addgo" type="button" data-act="m-color-ok">저장</button>',"색","fit addsh");}
- function mColorOk(){S.color=S.tmpC;closeTop(true);setTheme(S.color);refreshManage();if(S.baseKind==="yard")renderYard();toast("색을 바꿨어요");}
  /* 질문 보관·지우기(12-03, 12-04 Q5-6, 12-05 마지막 질문, Q5-13 추천) */
  function lastLeft(){return S.qs.length<=1;}
  function openLastGuide(){pushSheet(sheetTop("마지막 질문은 뺄 수 없어요")+'<p class="lead">질문이 없는 시즌은 둘 수 없어서, 이 질문을 빼려면 시즌을 지워야 해요.</p>'
@@ -1308,7 +1336,6 @@ function App(phone,cfg){
 
  /* 날짜·시각 줄: 기기 선택기를 연다(showPicker). 고른 값은 줄과 칩에 보인다 */
  function setDT(k,v,scope){S[k]=v;var show=scope.querySelector('[data-show="'+k+'"]');if(show)show.textContent=/Date|D$/.test(k)?fmtDate(v):fmtTime(v);
-  scope.querySelectorAll('[data-act="tchip"][data-k="'+k+'"]').forEach(function(c){var on=c.dataset.v===v;c.setAttribute("aria-checked",String(on));c.tabIndex=on?0:-1;});
   var sl=scope.querySelector(".errslot:not([id])");if(sl)sl.innerHTML="";S.dirty=true;}
 
  /* ----- 누르기·입력 ----- */
@@ -1321,7 +1348,7 @@ function App(phone,cfg){
    case "rseg":setReadSeg(b);break;
    case "ask-q":toast("글쓰기는 흐름 02 3-1과 같아요");break;
    case "create":if(S.logged)openStep1();else openLoginSheet();break;
-   case "code-go":toast("코드로 들어가기는 흐름 01 7-1과 같아요");break;
+   case "code-go":{var cf=base.querySelector('[data-in="code"]');if(normCode(cf.value)!==CODE_OK)setErr(base,".errslot","초대 코드를 다시 확인해 주세요.",cf);else toast("맞는 코드예요 · 마당은 흐름 01 1-1과 같아요");break;}
    case "login-phone":openPhone();break;
    case "login-kakao":toast("카카오 로그인은 이 시안 범위 밖이에요");break;
    case "send-otp":sendOtp();break;
@@ -1339,15 +1366,15 @@ function App(phone,cfg){
    case "zsel":setZoneBtn(b);break;
    case "edit-ok":editOk();break;
    case "qdrop":qDrop();break;
-   case "spare":{var ta=b.closest(".sheet").querySelector('[data-in="qtext"]');ta.value=b.previousElementSibling.textContent;break;}
    case "qadd":openAdd();break;
    case "add-ok":addOk();break;
    case "pick":{var inp=b.closest(".scr,.sheet").querySelector('input[data-in="'+b.dataset.k+'"]');try{inp.showPicker();}catch(x){toast("기기의 날짜·시각 선택기가 열려요");}break;}
-   case "tchip":setDT(b.dataset.k,b.dataset.v,b.closest(".scr,.sheet"));break;
-   case "color":{var g=b.parentNode;g.querySelectorAll('[role="radio"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});if(b.closest(".sheet"))S.tmpC=b.dataset.v;else S.color=b.dataset.v;S.dirty=true;break;}
    case "rq":openRq();break;
    case "rq-ok":rqOk();break;
-   case "who":{b.parentNode.querySelectorAll('[role="radio"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});S.who=b.dataset.v;break;}
+   case "who":{b.parentNode.querySelectorAll('[role="radio"]').forEach(function(x){var on=x===b;x.setAttribute("aria-checked",String(on));x.tabIndex=on?0:-1;});if(b.closest(".sheet"))S.tmpW=b.dataset.v;else S.who=b.dataset.v;break;}
+   case "m-who":openMWho();break;
+   case "m-who-ok":mWhoOk();break;
+   case "fullname":toggleName(b);break;
    case "make":make(b);break;
    case "make-retry":closeTop(true);make(topLayer().els[0].querySelector('[data-act="make"]'));break;
    case "invite":openInvite(false);break;
@@ -1362,8 +1389,6 @@ function App(phone,cfg){
    case "m-reveal-ok":mRevealOk();break;
    case "m-trans":openMTrans();break;
    case "m-trans-ok":mTransOk();break;
-   case "m-color":openMColor();break;
-   case "m-color-ok":mColorOk();break;
    case "arch":arch();break;
    case "unarch":unarch(+b.dataset.q);break;
    case "qdel":qDel();break;
@@ -1376,7 +1401,7 @@ function App(phone,cfg){
    case "reopen":reopen();break;
   }}
  function onInput(e){var f=e.target,k=f.dataset&&f.dataset.in;if(!k)return;LAST_IT=e.inputType||"";
-  if(k==="code")reformat(f,fmtCode,/[0-9A-Za-z]/);
+  if(k==="code"){if(S.codeUi==="now")reformat(f,fmtCode,/[0-9A-Za-z]/);else drawCode(f);setErr(f.closest(".scr"),".errslot","",f);}
   else if(k==="phone"){reformat(f,fmtPhone,/\d/);setErr(f.closest(".scr"),".errslot","",f);}
   else if(k==="otp")otpInput(f);
   else if(k==="theme"){S.theme=f.value;S.dirty=true;}
@@ -1398,9 +1423,9 @@ function App(phone,cfg){
  /* 정지 화면용 손 */
  function sheetEl(){var L=topLayer();return L&&L.kind==="sheet"?L.els[1]:null;}
  function scrEl(){return topScreen().els[0];}
- function press(act,sel){var root=topLayer().kind==="sheet"?sheetEl():scrEl(),b=root.querySelector('[data-act="'+act+'"]'+(sel||""));if(!b)throw new Error("no "+act);onClick({target:b});}
+ function press(act,sel){var T=topLayer(),root=!T?base:(T.kind==="sheet"?sheetEl():scrEl()),b=root.querySelector('[data-act="'+act+'"]'+(sel||""));if(!b)throw new Error("no "+act);onClick({target:b});}
  return {start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,press:press,
-  entry:function(){renderEntry();},login:openLoginSheet,step1:function(){setBase("paper",'');openStep1();},
+  entry:function(){renderEntry();},code:function(v){var f=base.querySelector('[data-in="code"]');f.value=v;onInput({target:f});},login:openLoginSheet,step1:function(){setBase("paper",'');openStep1();},
   set:function(k){press("set",'[data-v="'+k+'"]');},next:function(n){press("next"+n);},
   type:function(sel,v){var root=topLayer().kind==="sheet"?sheetEl():scrEl(),f=root.querySelector(sel);f.value=v;onInput({target:f});},
   drag:function(){S.dragDemo=true;refreshLists();S.dragDemo=false;},
@@ -1425,14 +1450,14 @@ function mkPhone(theme){var d=document.createElement("div");d.className="phone t
 
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
-var CFG={acct:"new",who:"A",color:"hide",make:"ok",stage:"before",others:"no",code:"show",theme:"night"},START="entry";
-var NM={acct:{"new":"처음","old":"있던 계정"},who:{A:"누가 ①",B:"누가 ②"},color:{hide:"색 숨김",step3:"색 3단계",manage:"색 관리"},make:{ok:"바로 됨",fail:"한 번 실패",limit:"20개 넘음"},stage:{before:"공개 전",after:"공개 후",closed:"닫힘"},others:{no:"남의 답 없음",yes:"남의 답 있음",race:"지우는 사이 생김"},code:{show:"코드 보임",hide:"코드 없음"},theme:{night:"남색",fir:"초록"}};
+var CFG={acct:"new",priv:"",make:"ok",stage:"before",others:"no",codeUi:"now",theme:"night"},START="entry";
+var NM={acct:{"new":"처음","old":"있던 계정"},priv:{"":"링크 시즌","1":"혼자 시즌"},make:{ok:"바로 됨",fail:"한 번 실패",limit:"20개 넘음"},stage:{before:"공개 전",after:"공개 후",closed:"닫힘"},others:{no:"남의 답 없음",yes:"남의 답 있음",race:"지우는 사이 생김"},codeUi:{now:"코드 칸 지금",A:"코드 칸 A",B:"코드 칸 B"},theme:{night:"남색",fir:"초록"}};
 var SN={entry:"웹 첫 주소",create:"새 시즌 만들기",yard:"만든 시즌의 마당"};
 bindPhone(main);
 function boot(){if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop","theme-fir","theme-night");main.classList.add("theme-"+CFG.theme);
  var c={};for(var k in CFG)c[k]=CFG[k];main.__app=App(main,c);main.__app.start(START);
- tbar.textContent="테스트 설정 · "+SN[START]+" · "+["acct","who","color","make","stage","others","code","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
+ tbar.textContent="테스트 설정 · "+SN[START]+" · "+["acct","priv","make","stage","others","codeUi","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c,v=b.dataset.v;
  if(c==="go"){document.body.classList.remove("ctl-open");boot();return;}
  if(c==="start"){START=v;document.body.classList.remove("ctl-open");boot();return;}
@@ -1459,37 +1484,34 @@ var SHOTS=[
  {id:"2-1",t:"2단계 · 질문 다듬기",n:"a4-season #13 손맛 카드 + choices 판 5(구역 머리글로 묶음, 카드 끝 ›, 오른쪽 손잡이). 질문은 줄이지 않는다(12-04).",run:toS2},
  {id:"2-2",t:"2단계 · 끄는 중 (구역 안에서만)",n:"지난날 둘째 질문이 떠오르고(--cta-soft), 놓일 자리는 먹 점선. 끌기는 구역 머리글을 넘지 않는다(12-04 5-2).",run:function(a){toS2(a);a.drag();}},
  {id:"2-3",t:"2단계 · 목록 맨 아래",n:"\"질문 더하기\" 버튼 하나(12-04 5-2, 보조 2-A). 그 아래 고정 \"다음\".",run:function(a){toS2(a);a.bottom();}},
- {id:"2-4",t:"질문 고치기 시트 (예비 질문 없음 · 추천)",n:"choices shEdit에서 예비 질문만 뺐다(12-06 고를 것 5와 같은 원칙, ❓Q5-18 추천 A → 고를 것 6). 구역을 바꾸면 새 구역 맨 끝으로(12-04).",run:function(a){toS2(a);a.edit(0);}},
- {id:"2-4B",t:"질문 고치기 시트 · 예비 질문 있는 안 (비교)",n:"원본 그대로 \"같은 구역 예비 질문\" + \"이걸로\". 서버가 예비 질문을 주면 이 모양(고를 것 6).",cfg:{spare:true},run:function(a){toS2(a);a.edit(0);}},
+ {id:"2-4",t:"질문 고치기 시트",n:"choices shEdit에서 예비 질문만 뺐다(11차 고를 것 6: DB/API에 없으면 두지 않는다). 구역을 바꾸면 새 구역 맨 끝으로(12-04).",run:function(a){toS2(a);a.edit(0);}},
  {id:"2-5",t:"질문 더하기 시트",n:"choices 5-2 시트: \"어디에 더할까요?\"(기본 오늘, 1-B) + 질문 칸(자리표시자 없음, 100자) + [더하기].",run:function(a){toS2(a);a.bottom();a.add();}},
  {id:"2-6",t:"더한 뒤",n:"고른 구역 맨 끝에 새 질문, 1.4초 강조(흐름 02 5-4와 같은 모양). 만들기 중에는 토스트 없음.",run:function(a){toS2(a);a.bottom();a.add();a.zone("next");a.type('[data-in="qtext"]',"내년 이맘때 어떤 옷을 입고 있을까?");a.press("add-ok");}},
  {id:"2-7",t:"질문 30개",n:"버튼 자리에 \"질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.\"(choices 5-1·30, flows 5). 흐린 버튼을 남기지 않는다.",cfg:{qn:30},run:function(a){toS2(a);a.bottom();}},
- {id:"2-8",t:"질문 0개로 다음",n:"막는다. 목록 아래 오류 한 문장 \"질문을 하나 이상 두어 주세요.\"(flows 10 분기표 추천 문구).",run:function(a){a.step1();a.set("own");a.next(1);a.next(2);}},
- {id:"3-1",t:"3단계 · 공개일 · 시즌 이름",n:"기본 12월 25일 저녁 7시(12-04 Q6-1). 줄을 누르면 기기 날짜·시각 선택기(오늘 앞·365일 뒤는 못 고름), 아래 시각 칩. 달력 시트·\"까지 38밤\" 없음(system.md 8-3). 시즌 이름은 빈 칸(자동 규칙 없음, 12-04 Q10-2).",run:toS3},
- {id:"3-2",t:"3단계 · 시각 칩을 고름",n:"\"아침 9시\"를 누르면 시각 줄이 바로 바뀐다. 고른 칩은 1-B(먹 테두리 + 굵게 + 눌림). 다른 시각은 줄을 눌러 기기 선택기에서.",run:function(a){toS3(a);a.press("tchip",'[data-v="09:00"]');}},
+ {id:"2-8",t:"질문 0개로 다음",n:"막는다(11차 고를 것 7). 오류 한 문장 \"질문을 하나 이상 두어 주세요.\"는 고칠 동작인 \"질문 더하기\" 바로 아래(system.md 9-4 \"칸 바로 아래\"를 이 화면에서는 고칠 버튼 아래로 읽음). 버튼이 화면 가운데로 스크롤된다.",run:function(a){a.step1();a.set("own");a.next(1);a.next(2);}},
+ {id:"3-1",t:"3단계 · 공개일 · 시즌 이름",n:"기본 12월 25일 저녁 7시(12-04 Q6-1). 날짜·시각 줄을 누르면 기기 선택기만(오늘 앞·365일 뒤는 못 고름). 빠른 고르기 칩은 없다(11차). 달력 시트·\"까지 38밤\" 없음. 시즌 이름은 빈 칸(12-04 Q10-2). 색 칸 없음(11차: 색은 운영이 정함).",run:toS3},
  {id:"3-3",t:"3단계 · 시즌 이름 빈 칸으로 다음",n:"칸 아래 오류 한 문장 \"시즌 이름을 적어 주세요.\"(계약 1–40자, system.md 9-4).",run:function(a){toS3(a);a.next(3);}},
  {id:"3-4",t:"공개일 질문 고치기 시트",n:"한 줄 \"공개일에 처음 보이는 질문이에요.\" + 질문 칸(100자) + [이대로 두기].",run:function(a){toS3(a);a.press("rq");}},
- {id:"3-5",t:"3단계 · 색 칸 (고를 것 1 안 A)",n:"색 테마를 이 단계에서 고르는 안. 고른 칸 1-B. 12/25 첫 시즌에는 남색 고정이라 숨기는 것이 기본(고를 것 2).",cfg:{color:"step3"},run:function(a){toS3(a);a.type('[data-in="sname"]',"솔방울네 크리스마스 트리");a.bottom();}},
- {id:"4-1",t:"4단계 · 누가 들어올까요? ① 설명만",n:"❓Q10-3 안 ①(planner 추천): 링크·코드로만 들어온다는 한 줄 + \"이렇게 만들어요\" 요약. 원본의 \"함께한 사람도 링크를 보낼 수 있게\" 스위치는 뺐다(12-04 Q10-6).",run:function(a){toS4(a);}},
- {id:"4-2",t:"4단계 · ② 혼자 · 링크 고르기",n:"❓Q10-3 안 ②: a4-season #13-5의 두 카드(링크가 있는 사람 / 나만). \"나만\"이면 만든 뒤 초대 시트·공유 버튼이 없다.",cfg:{who:"B"},run:function(a){toS4(a);}},
+ {id:"4-1",t:"4단계 · 누가 들어올까요? (혼자 · 링크)",n:"11차 고를 것 3 ②: a4-season #13-5의 두 카드(링크가 있는 사람 / 나만) + \"이렇게 만들어요\" 요약. \"나만\"이면 만든 뒤 초대 시트·공유 버튼이 없다. 원본 스위치는 뺐다(12-04 Q10-6).",run:function(a){toS4(a);}},
  {id:"4-3",t:"만들지 못했어요",n:"a4-season #13-6 시트. 한 동작만 막혀 다시 시도는 보조 버튼(12-06 5차). 적은 내용은 그대로.",cfg:{make:"fail"},run:function(a){toS4(a);a.press("make");}},
  {id:"4-4",t:"오늘은 더 만들 수 없어요 (하루 20개)",n:"계약 seasons 429. 기다림이라 모래시계, 시각이 아니라 길이(\"{N}시간쯤\", 흐름 01 규칙).",cfg:{make:"limit"},run:function(a){toS4(a);a.press("make");}},
  {id:"4-5",t:"× 그만두기 확인",n:"적은 내용이 있을 때만(flows 10 추천). 버리는 일이라 마지막 버튼 꽉 찬 빨강(system.md 5-1).",run:function(a){toS3(a);a.type('[data-in="sname"]',"솔방울네");a.press("quit");}},
  {g:"5 · 만든 뒤 · 초대",s:"만든 직후 초대 시트, 마당 머리 공유 버튼, [함께한 사람] 맨 아래 — 세 입구가 같은 시트(flows 0-15 추천)"},
- {id:"5-1",t:"만든 직후 · 마당 + 초대 시트",n:"링크 복사 1탭, 카카오톡 1탭(노란 바탕 + 자체 말풍선), 코드(❓Q1-9 추천: 보임, 누르면 복사). 개수·인원 없음.",run:function(a){toS4(a);a.press("make");}},
- {id:"5-1B",t:"초대 시트 · 코드 없는 안 (비교)",n:"❓Q1-9 반대안. 링크 복사와 카카오톡만(고를 것 4).",cfg:{code:"hide"},run:function(a){toS4(a);a.press("make");}},
+ {id:"5-1",t:"만든 직후 · 마당 + 초대 시트",n:"링크 복사 1탭, 카카오톡 1탭(노란 바탕 + 자체 말풍선), 초대 코드(11차 고를 것 4: 보임, 누르면 복사). 개수·인원 없음.",run:function(a){toS4(a);a.press("make");}},
  {id:"5-2",t:"링크를 복사했어요",n:"토스트 \"링크를 복사했어요\"(a4-season #14 그대로). 코드 복사는 \"코드를 복사했어요\".",run:function(a){toS4(a);a.press("make");a.press("copy-link");}},
  {id:"5-3",t:"시트를 닫으면 · 시즌 주인의 마당",n:"주인 혼자 눈길에(\"나\"). 답이 없으니 첫 진입 안내(12-02). 머리 ← | 이름 | 공유 | 관리(12-06 4차).",run:function(a){toS4(a);a.press("make");a.press("close");a.intro();}},
  {id:"5-4",t:"[함께한 사람] 맨 아래 \"초대 링크 보내기\"",n:"시즌 주인 = 함께한 사람(12-04 Q0-4). 누르면 5-1과 같은 초대 시트.",cfg:{others:"yes"},run:function(a){a.yard();a.tree();a.seg();a.sheetBottom();}},
  {g:"D · 시즌 주인의 마당 머리",s:"← | 시즌 이름(두 줄까지, 넘으면 …) | 공유 | 관리 (12-06 4차, flow-02-before.md \"디자이너가 판단한 것\")"},
  {id:"D-1",t:"마당 · 시즌 주인 · 남의 답 있음",n:"공유(초대) 아이콘 48px, \"관리\" 글자 버튼 48px(흰 글자 + ←와 같은 그림자). 이름 칸은 약 220px.",cfg:{others:"yes"},run:function(a){a.yard();}},
  {id:"D-2",t:"마당 · 시즌 주인 · 이름 40자",n:"두 줄까지, 넘으면 둘째 줄 끝 \"…\". 공유·관리와 겹치지 않는다. 머리가 늘어난 만큼 공개일 칩이 내려간다(흐름 02 1-4와 같음).",cfg:{others:"yes",title:LONG_TITLE},run:function(a){a.yard();}},
+ {id:"D-3",t:"마당 · 긴 이름을 누르면 전체 이름",n:"11차 고를 것 5(❓Q10-15 A): 두 줄에서 줄었을 때만 이름이 버튼이 된다. 누르면 머리 바로 아래 말풍선(사람을 누를 때와 같은 .ntag 모양, 꼬리는 위로 이름을 가리킴)에 전체 이름. 다시 누르거나 빈 곳을 누르면 닫힌다. 줄지 않은 이름은 누를 수 없다.",cfg:{others:"yes",title:LONG_TITLE},run:function(a){a.yard();a.press("fullname");}},
+ {id:"D-4",t:"마당 · 혼자 시즌의 주인",n:"PM 추천(대표 확인 대기): 머리 ← | 이름 | 관리, 공유 버튼 없음. 눈길에 나 하나. 같은 화면을 쓰고 초대만 없다(11차).",cfg:{priv:1},run:function(a){a.yard();}},
+ {id:"D-5",t:"혼자 시즌 · [함께한 사람]",n:"나 하나, \"초대 링크 보내기\" 없음(PM 추천).",cfg:{priv:1},run:function(a){a.yard();a.tree();a.seg();}},
  {g:"C · 시즌 관리 (시즌 주인에게만, 12-04 Q10-5)",s:"단계별로 되는 것은 flows 10-B 표. 고칠 수 없는 줄은 › 없이 값만"},
  {id:"C-1",t:"관리 · 공개 전 · 남의 답 없음",n:"시즌 정보 줄, 초대 링크 보내기, 함께한 사람(나만), 맨 아래 \"시즌 지우기\"(빨강 글자 링크, flows 10-C 추천).",run:toM},
- {id:"C-2",t:"관리 · 공개 전 · 남의 답 있음",n:"남의 답이 하나라도 있으면 \"시즌 닫기\"만(12-05). 함께한 사람은 나 맨 위 + 가나다순, 닉네임만.",cfg:{others:"yes"},run:function(a){toM(a);a.bottom();}},
+ {id:"C-2",t:"관리 · 공개 전 · 남의 답 있음",n:"남의 답이 있으면 \"시즌 닫기\"만(12-05). \"누가\" 줄은 › 없이 값만(링크 → 혼자는 남의 답이 없을 때만, PM 추천). 함께한 사람은 한 줄 5개(11차), 긴 닉네임은 한 줄 \"…\"(화면 읽기는 전체).",cfg:{others:"yes"},run:function(a){toM(a);a.bottom();}},
  {id:"C-3",t:"관리 · 공개 후",n:"공개일·공개일 질문은 › 없이 값만(12-04 Q6-5). 이름·지난 시즌 전환일은 고친다.",cfg:{stage:"after",others:"yes"},run:toM},
  {id:"C-4",t:"관리 · 닫힌 시즌 (공개 전)",n:"\"닫힌 시즌\" 꼬리표. 공개일 바꾸기 안 됨(12-05 Q10-10). \"다시 열기\"(공개 전만). 이름 고치기는 ❓Q10-14 추천 A(됨).",cfg:{stage:"closed",others:"yes"},run:function(a){toM(a);a.bottom();}},
- {id:"C-5",t:"관리 · 색 줄 (고를 것 1 안 B)",n:"색을 만들기 단계에 두지 않고 관리에서만 바꾸는 안.",cfg:{color:"manage"},run:toM},
  {id:"C-6",t:"시즌 이름 고치기",n:"칸 하나 + [저장]. 빈 칸이면 \"시즌 이름을 적어 주세요.\"",run:function(a){toM(a);a.press("m-name");}},
  {id:"C-7",t:"공개일 바꾸기",n:"공개 전·열린 시즌만. 한 줄: 전환일이 함께 바뀐다(12-05 Q6-7). 보태기 마감(공개 − 72시간)도 다시 계산되지만 시즌 주인 화면에는 쓰지 않았다.",run:function(a){toM(a);a.press("m-reveal");}},
  {id:"C-8",t:"공개일 바꾸기 · 1시간 안",n:"오늘 오후 3시에 오후 3시 30분을 고름 → \"지금부터 1시간 뒤보다 늦은 때로 골라 주세요.\"(12-05 Q6-7, 추천 문구).",run:function(a){toM(a);a.press("m-reveal");a.dt("tmpD","2026-12-06");a.dt("tmpT","15:30");a.press("m-reveal-ok");}},
@@ -1504,9 +1526,17 @@ var SHOTS=[
  {id:"C-17",t:"시즌 닫기 확인",n:"되돌릴 수 있는 일이라(공개 전 다시 열기) 주 버튼. 한 줄로 줄인 추천 문구.",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");}},
  {id:"C-18",t:"시즌 지우기 확인",n:"\"지운 시즌은 되돌릴 수 없어요.\" 꽉 찬 빨강 \"지우기\"(flows 10-C 추천).",run:function(a){toM(a);a.press("sdel");}},
  {id:"C-19",t:"지우는 사이 누가 남김 → 닫기로 안내",n:"서버가 지우기를 거절 → 닫기 확인 시트, 한 줄이 까닭(flows 10-C 추천).",cfg:{others:"race"},run:function(a){toM(a);a.press("sdel");a.press("sdel-ok");}},
- {id:"C-20",t:"닫은 뒤",n:"마당 + 토스트 \"시즌을 닫았어요\". 마당 모양은 그대로(새 답만 막힘).",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");a.press("sclose-ok");}}
-];
-var board=document.getElementById("board");
+ {id:"C-20",t:"닫은 뒤",n:"마당 + 토스트 \"시즌을 닫았어요\". 마당 모양은 그대로(새 답만 막힘).",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");a.press("sclose-ok");}},
+ {id:"C-21",t:"관리 · 혼자 시즌",n:"\"누가 · 나만 ›\" 줄, 초대 링크 보내기 없음, 함께한 사람은 나 하나(PM 추천).",cfg:{priv:1},run:toM},
+ {id:"C-22",t:"\"누가\" 바꾸기 시트",n:"4단계와 같은 두 카드 + [저장]. 혼자 → 링크는 언제나. 저장하면 머리에 공유 버튼이 생기고 토스트 \"이제 링크로 들어올 수 있어요\"(추천 문구).",cfg:{priv:1},run:function(a){toM(a);a.press("m-who");}},
+ {g:"K · 초대 코드 칸 비교 (11차: \"-\"를 넣어야 하는지 헷갈림)",s:"웹 첫 주소 \"코드로 들어가기\"와 시즌 탭 코드 입구가 같은 부품. 흐름 01 시안은 고른 뒤 고친다"},
+ {id:"K-0",t:"지금(흐름 01 7-1) · \"7k3m-q9\"를 침",n:"칸 하나, 4글자 뒤 \"-\"가 저절로 들어간다(12-05). 빈 칸에서는 형식이 보이지 않아 \"-\"를 쳐야 하나 헷갈린다(11차).",cfg:{codeUi:"now"},run:function(a){a.entry();a.code("7k3m-q9");}},
+ {id:"K-A",t:"안 A · 4칸 + 고정 \"-\" + 4칸 · 빈 칸",n:"인증번호 칸처럼 실제 input 하나 위에 여덟 칸을 그린다. \"-\"는 칸 사이 그림이라 칠 자리가 없다. 다음 칸에 강조 고리.",cfg:{codeUi:"A"},run:function(a){a.entry();}},
+ {id:"K-A2",t:"안 A · \"7k3m-q9td\"를 붙여 넣음",n:"\"-\"·공백은 버리고 대문자로, 여덟 칸이 찬다. \"7K3M Q9TD\"·\"7K3MQ9TD\"도 같다.",cfg:{codeUi:"A"},run:function(a){a.entry();a.code("7k3m-q9td");}},
+ {id:"K-B",t:"안 B · 칸 하나 + 가운데 그린 \"-\" · 빈 칸",n:"보통 입력칸 모양 그대로, 가운데 \"-\"를 늘 그려 둔다(입력한 글자가 아님). 사용자가 \"-\"를 쳐도 무시.",cfg:{codeUi:"B"},run:function(a){a.entry();}},
+ {id:"K-B2",t:"안 B · \"7K3M Q9TD\"를 붙여 넣음",n:"앞 네 글자는 \"-\" 왼쪽, 뒤 네 글자는 오른쪽에 선다.",cfg:{codeUi:"B"},run:function(a){a.entry();a.code("7K3M Q9TD");}},
+ {id:"K-B3",t:"안 B · 틀린 코드",n:"칸 분홍 + 칸 아래 \"초대 코드를 다시 확인해 주세요.\"(12-06 9차 16, 흐름 01과 같음). 안 A도 같은 자리.",cfg:{codeUi:"B"},run:function(a){a.entry();a.code("7K3MQ9TX");a.press("code-go");}}
+];var board=document.getElementById("board");
 SHOTS.forEach(function(sp){
  if(sp.g){var gd=document.createElement("div");gd.className="grp";gd.innerHTML=esc(sp.g)+(sp.s?'<small>'+esc(sp.s)+'</small>':'');board.appendChild(gd);return;}
  var sec=document.createElement("section");sec.className="shot";sec.setAttribute("aria-label",sp.id+" "+sp.t);
