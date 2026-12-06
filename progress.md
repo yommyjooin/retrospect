@@ -4,6 +4,22 @@
 
 ---
 
+## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
+
+브랜치 `feat/87-ui-parts`(PR #90).
+
+- **한 일**:
+  - main(#92 장면 엔진)을 합침(ea70bfd). #90 `/demo/*`(부품)와 #92 `/dev/*`(장면)가 같은 플래그 `VITE_DEMO_ROUTES=1`을 씀 → 빌드 출력 `build-demo/`, `PW_PORT`, `reuseExistingServer: false`는 main 쪽으로, 두 데모 경로 모두 데모 빌드에만. node vitest는 `tests/acceptance/ui/**`를 exclude(브라우저 전용). CI "인수 테스트가 playwright 대상에 있는지"가 `sheet.e2e.ts`도 확인.
+  - #110(dd9c530): 폭을 처음 잴 때 Gothic A1 700이 아직 안 올라와 대체 글꼴로 잼(35.328 → 34.047px). `tests/acceptance/ui/helpers.ts`의 `fontLoaded`로 재기 전에 글꼴 로딩을 기다림. 기준 0.5px 그대로, 20/20 통과.
+  - `web-client-scene.md` 4-6: 빌드는 셸 변수로만, 개발 서버는 `.env.development`(QA 반려 사유, PM이 고침).
+- **결정과 이유**:
+  - tabular-nums는 폭 테스트가 아니라 같은 파일의 style 검사가 지킨다. Gothic A1 700은 숫자 폭이 원래 같아서 폭으로는 잡을 수 없다(PM, (a)안).
+- **남은 일**:
+  - CI `acceptance-guard`는 `server/tests/acceptance/`만 본다. 웹 인수 테스트 변경도 보게 넓힐 것(후속 이슈).
+  - `fontLoaded`를 다른 실제 렌더 크기 검사에도 쓸지 test-designer가 볼 것.
+  - #87 노트의 "#89에서 인수 테스트 실행 방식 통일"은 아직.
+- **다음 시작점**: PR #94(`feat/89-flow-01`)에 main 합치기.
+
 ## 2026-12-06 — #21 확정안 흐름 02(공개 전 마당과 답 쓰기) + flows.md 명세 v3 (PM, designer, planner, content-writer)
 
 브랜치 둘: `design/21-flow-02`(시안·결정 기록·system.md), `docs/21-flows-v3`(flows.md·용어집·로드맵·AGENTS·vision·이 노트).
