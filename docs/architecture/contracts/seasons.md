@@ -6,7 +6,7 @@
 - 상태: 확정
 - 관련 기능(features.json id): `season-create`
 - 관련 요구사항: `docs/product/requirements/season-create.md`
-- 관련 이슈: #19
+- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임)
 - 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
 
 ## 범위
@@ -78,7 +78,7 @@
 
 ### 초대 화면 시즌 (`InviteSeason`)
 
-키는 정확히 이것뿐이다. 시즌 id, 시즌 주인 정보(계정 id, 번호, 가린 번호), 열람 범위, 답 본문, 닉네임은 없다:
+키는 정확히 이것뿐이다. 시즌 id, 시즌 주인의 계정 id·번호·가린 번호·`nickname_key`·사람 아이콘, 열람 범위, 답 본문, 시즌 주인이 아닌 계정의 닉네임은 없다:
 
 ```
 {
@@ -88,9 +88,13 @@
   "object_type": "tree",
   "reveal_at": str,
   "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...],  // position 오름차순
-  "people_count": int   // 함께한 사람 수(contracts/answers.md 용어). 0 이상
+  "people_count": int,  // 함께한 사람 수(contracts/answers.md 용어). 0 이상
+  "owner_nickname": str | null  // 시즌 주인의 지금 nickname(#99, 12-06 10차). 주인이 없거나(owner_user_id NULL) 주인의 nickname이 NULL이면 null
 }
 ```
+
+- `owner_nickname`은 응답 시점의 `User.nickname` 값 그대로다(저장된 정리 값). 주인이 닉네임을 바꾸면 그 뒤 요청부터 새 값이 나온다.
+- 시즌 주인 닉네임은 N1(남의 닉네임은 그 시즌 함께한 사람·시즌 주인에게만)의 유일한 예외다. 초대 말풍선("{주인}님이 회고에 초대했어요")에 쓴다. 로그인 전·함께하지 않은 사람에게도 준다(12-06 10차 대표 결정).
 
 ## 인터페이스
 
@@ -133,7 +137,7 @@
 - 오류: 형식이 틀림(`ValueError`), 없는 코드, `visibility`가 `"private"` → 모두 `404 {"error": "not_found"}`. 어느 경우인지 구분할 수 없다.
 - 형식이 틀린 코드는 DB를 거치지 않고 `404`다(준비된 앱에서 DB 오류 중이어도 `404`). 형식이 맞는 코드는 DB 오류면 `503`.
 - 공개일 전이든 후든 응답 모양은 같다. 이 엔드포인트는 답 본문을 어떤 경우에도 내려주지 않는다.
-- 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 어떤 계정의 `nickname`·`nickname_key`·`icon_key`도 없고, 한 행에 어떤 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(#76, 12-06 대표).
+- 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 시즌 주인이 아닌 계정의 `nickname`이 없고, 어떤 계정(주인 포함)의 `nickname_key`·`icon_key`도 없고, 한 행에 어떤 계정(주인 포함)의 아이콘 9개 값이 모두 함께 나오지 않는다(#76, 12-06 대표. 주인 `nickname`만 예외, #99 12-06 10차).
 
 ## 경계와 오류
 
