@@ -10,6 +10,7 @@
 //   운영자는 막힘(400). 닉네임 "얼굴겹침"이면 한 번 409 icon_taken. 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required.
 // - 아이콘 후보: POST /me/icon-candidates가 8개씩 준다(고정 목록을 돌림). 번호 끝자리 4204로 로그인하면 후보 요청이 늘 429(37초).
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다).
+// - 로그인(POST /auth/otp/verify): X-Client: web이면 본문에 token 없음(웹 세션), 없으면 token 있음(앱 모양).
 // 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다.
 import { delay, http, HttpResponse } from 'msw';
 
@@ -217,12 +218,14 @@ export const handlers = [
 		state.batches = 0;
 		state.candidatesLimited = tail === '4204';
 		state.iconTakenOnce = false;
-		return HttpResponse.json({
-			token: 'mock-token-not-for-web',
+		// 계약 auth "웹 세션": 웹 요청(X-Client: web)은 본문에 token이 없다(세션은 쿠키). 그 밖은 앱 모양(token 있음).
+		const login = {
 			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
 			user: { id: state.userId, phone: `010-****-${tail}` },
 			is_new_user: tail !== '0000' && tail !== '1111'
-		});
+		};
+		const web = request.headers.get('X-Client') === 'web';
+		return HttpResponse.json(web ? login : { token: 'mock-token-not-for-web', ...login });
 	}),
 
 	// --- 닉네임·사람 아이콘(계약 answers #76 2a) ---

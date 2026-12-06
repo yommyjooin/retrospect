@@ -7,8 +7,8 @@ import {
 	type IconCandidatesWire,
 	type IconWire,
 	type LoginCodeSentWire,
-	type LoginResultWire,
-	type SavedProfileWire
+	type SavedProfileWire,
+	type WebLoginResultWire
 } from '#lib/api/index.js';
 import { startSession } from './session';
 import { FALLBACK_WAIT_SEC, waitKind, type WaitKind } from './wait';
@@ -70,10 +70,14 @@ export async function requestCode(phone: string): Promise<RequestCodeResult> {
 	return { kind: 'failed' };
 }
 
-/** POST /auth/otp/verify. 성공하면 서버가 세션 쿠키를 준다. 본문의 token은 읽지 않는다 */
+/**
+ * POST /auth/otp/verify. 웹 요청(X-Client: web)이라 서버는 본문에 token 없이(WebLoginResult) __Host-session 쿠키를 준다
+ * (계약 auth "웹 세션"). 웹은 token을 기대하지도 읽지도 저장하지도 않는다. 본문에서 user.id·is_new_user만 쓴다.
+ * 예정: 앱(Bearer, LoginResult의 token을 platform.session에 넣기)은 앱 플랫폼 작업(로드맵 9)이 더한다.
+ */
 export async function verifyCode(phone: string, code: string): Promise<VerifyCodeResult> {
 	const api = await startSession();
-	const res = await send<LoginResultWire>(api, 'POST', '/auth/otp/verify', { body: { phone, code } });
+	const res = await send<WebLoginResultWire>(api, 'POST', '/auth/otp/verify', { body: { phone, code } });
 	if (res.ok) return { kind: 'ok', userId: res.data.user.id, isNewUser: res.data.is_new_user };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 429) return { kind: 'wait', wait: waitOf('POST /auth/otp/verify', res.retryAfter) };

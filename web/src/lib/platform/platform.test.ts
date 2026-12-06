@@ -69,9 +69,10 @@ describe('저장 어댑터는 정해진 키와 값만 받는다', () => {
 });
 
 describe('웹 세션은 토큰을 다루지 않는다(D-1)', () => {
-	it('credentials include, Authorization 없음', async () => {
+	it('credentials include, X-Client web, Authorization 없음', async () => {
 		const s = createWebSession();
 		expect(s.credentials).toBe('include');
+		expect(s.client).toBe('web');
 		expect(await s.authorization()).toBeNull();
 	});
 

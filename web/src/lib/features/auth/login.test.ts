@@ -18,7 +18,7 @@ const client: ApiClient = {
 
 vi.mock('./session', () => ({ startSession: () => Promise.resolve(client) }));
 
-const { fetchIconCandidates, saveProfile } = await import('./login');
+const { fetchIconCandidates, saveProfile, verifyCode } = await import('./login');
 
 const ICON: IconWire = {
 	skin: 1,
@@ -34,6 +34,43 @@ const ICON: IconWire = {
 
 beforeEach(() => {
 	calls.length = 0;
+});
+
+describe('verifyCode', () => {
+	// 계약 auth "웹 세션": 웹 verify 200(WebLoginResult)은 본문에 token이 없다. 세션은 쿠키다.
+	const WEB_LOGIN = {
+		expires_at: '2027-01-05T00:00:00Z',
+		user: { id: 'u-1', phone: '010-****-5678' },
+		is_new_user: true
+	};
+
+	it('token 없는 웹 응답으로 성공한다', async () => {
+		reply = () => res(200, WEB_LOGIN);
+		expect(await verifyCode('01012345678', '123456')).toEqual({ kind: 'ok', userId: 'u-1', isNewUser: true });
+		expect(calls).toEqual([
+			{ method: 'POST', path: '/auth/otp/verify', body: { phone: '01012345678', code: '123456' } }
+		]);
+	});
+
+	it('본문에 token이 와도 결과에 싣지 않는다', async () => {
+		reply = () => res(200, { ...WEB_LOGIN, is_new_user: false, token: 'should-not-leak' });
+		const out = await verifyCode('01012345678', '123456');
+		expect(out).toEqual({ kind: 'ok', userId: 'u-1', isNewUser: false });
+		expect(JSON.stringify(out)).not.toContain('should-not-leak');
+	});
+
+	const cases: [number, string, string][] = [
+		[400, 'invalid_code', 'invalid_code'],
+		[400, 'invalid_phone', 'invalid_phone'],
+		[403, 'forbidden', 'failed'],
+		[503, 'unavailable', 'failed']
+	];
+	for (const [status, error, kind] of cases) {
+		it(`${status} ${error} → ${kind}`, async () => {
+			reply = () => res(status, { error });
+			expect(await verifyCode('01012345678', '123456')).toEqual({ kind });
+		});
+	}
 });
 
 describe('saveProfile', () => {

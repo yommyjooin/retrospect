@@ -11,7 +11,7 @@ afterAll(() => server.close());
 describe('모의 API', () => {
 	const api = createApiClient({
 		baseUrl: 'http://localhost:8080',
-		transport: { credentials: 'include', authorization: () => Promise.resolve(null) }
+		transport: { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) }
 	});
 
 	it('GET /auth/me는 로그인 전(401 unauthorized)이다', async () => {
@@ -36,6 +36,8 @@ describe('모의 API', () => {
 		expect((await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '000000' } })).status).toBe(400);
 		const login = await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '123456' } });
 		expect(login.data).toMatchObject({ is_new_user: true });
+		// 웹 요청(X-Client: web)의 로그인 결과에는 token이 없다(계약 auth "웹 세션")
+		expect(login.data).not.toHaveProperty('token');
 		// 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required(처음 짓기는 POST /me/profile)
 		const put = await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } });
 		expect(put.status).toBe(409);

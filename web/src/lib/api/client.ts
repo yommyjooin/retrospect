@@ -1,6 +1,8 @@
 // 서버 API 클라이언트(web-client-auth.md 4절). 모든 요청은 여기서 나간다. fetch는 lib/api에서만 쓴다.
 // - 모든 요청: cache: 'no-store'(브라우저 HTTP 캐시에 답 본문이 남지 않게).
 // - 웹: credentials: 'include'(세션은 API 쿠키, D-1). Authorization을 붙이지 않는다.
+//   모든 요청에 X-Client: web(계약 auth "웹 세션", web-client-auth.md 5-2 4). 서버는 이 헤더로 웹 요청을 알아
+//   로그인 때 쿠키를 주고 본문 token을 빼며, 쿠키로 하는 쓰기 요청에 이 헤더가 없으면 403 forbidden이다.
 // - 앱: credentials: 'omit' + Authorization: Bearer(D-2). 토큰 읽기 함수는 features/auth가 platform.session에서 넘긴다.
 // 이 파일은 토큰을 저장하지 않는다. 응답 본문의 token도 읽지 않는다.
 import type { paths } from './schema';
@@ -8,6 +10,8 @@ import type { paths } from './schema';
 /** 플랫폼마다 다른 요청 방식. platform.session의 값을 features/auth.startSession()이 넘긴다. */
 export interface SessionTransport {
 	readonly credentials: 'include' | 'omit';
+	/** `X-Client` 헤더 값. 웹은 'web'(값 정확히), 앱은 null(웹 요청이 아니다, 헤더를 붙이지 않는다). */
+	readonly client: 'web' | null;
 	/** 앱만: `Bearer <token>`을 돌려준다. 웹은 늘 null이다. */
 	authorization(): Promise<string | null>;
 }
@@ -62,6 +66,7 @@ export function createApiClient({ baseUrl, transport, fetch: f }: ApiClientOptio
 		async request(method, path, options = {}) {
 			const headers = new Headers({ Accept: 'application/json' });
 			if (options.body !== undefined) headers.set('Content-Type', 'application/json');
+			if (transport.client !== null) headers.set('X-Client', transport.client);
 			const auth = await transport.authorization();
 			if (auth !== null) headers.set('Authorization', auth);
 			const res = await doFetch(buildUrl(baseUrl, path.replace(/^\//, ''), options), {

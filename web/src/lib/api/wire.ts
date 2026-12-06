@@ -12,7 +12,10 @@ export type AnswerPageWire = S['AnswerPage'];
 export type AnswerResultWire = S['AnswerResult'];
 export type CurrentUserWire = S['CurrentUser'];
 export type LoginCodeSentWire = S['LoginCodeSent'];
+/** 앱(Bearer) 로그인 결과: 본문에 token이 있다. 웹은 받지 않는다 */
 export type LoginResultWire = S['LoginResult'];
+/** 웹(X-Client: web) 로그인 결과: token 없음, 세션은 __Host-session 쿠키(계약 auth "웹 세션") */
+export type WebLoginResultWire = S['WebLoginResult'];
 export type MyNicknameWire = S['MyNickname'];
 export type SavedNicknameWire = S['SavedNickname'];
 /** 사람 아이콘 9개 값(계약 answers.md "사람 아이콘", #76 2a). 서버가 뽑는다(12-06) */
