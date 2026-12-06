@@ -303,6 +303,95 @@ def test_a_name_is_rejected_as_blocked_exactly_when_the_rule_says_so(aapi: Answe
     check()
 
 
+# ---------------------------------------------------------------- 규칙 3의 자리 경계
+#
+# "완전히 덮인다" = 욕설 자리 (s, e)와 허용 낱말 자리 (a, b)에서 a <= s 이고 e <= b.
+# 반드시 있는 낱말(`시발`/`시발점`)은 시작만 맞닿는다. 끝이 맞닿은 예는 계약이 낱말을 정하지
+# 않으므로 파일의 `profanity`·`profanity_allow`에서 그 성질을 가진 쌍을 골라 쓴다.
+
+
+def _touching_allow_words(where: str) -> list[str]:
+    """`profanity` 낱말이 시작(`"start"`)이나 끝(`"end"`)에 맞닿아 들어 있는 허용 낱말 중
+    규칙상 막는 이름이 아니고 닉네임 규칙을 통과하는 것."""
+    words = load_words()
+    profanity = words.keys("profanity")
+    out = []
+    for a in sorted(words.keys("profanity_allow")):
+        touching = [
+            p
+            for p in profanity
+            if p != a and (a.startswith(p) if where == "start" else a.endswith(p))
+        ]
+        if touching and nickname_result(a) == a and not is_blocked(a, words):
+            out.append(a)
+    return out
+
+
+@pytest.mark.parametrize("where", ["start", "end"], ids=["start-touch", "end-touch"])
+def test_a_profanity_word_touching_the_edge_of_an_allow_word_is_covered(
+    aapi: AnswerApi, where: str
+) -> None:
+    allow = _touching_allow_words(where)
+    if not allow:
+        pytest.skip(f"목록 파일에 {where}이 맞닿은 profanity·profanity_allow 쌍이 없다")
+    words = load_words()
+    p = aapi.person(temp_nickname())
+    for a in allow:
+        # 낱말 그대로, 그리고 앞뒤에 다른 글자를 붙여 K 안의 자리를 옮긴 이름.
+        for name in (a, f"별{a}", f"{a}별", f"별{a}별"):
+            if nickname_result(name) is None or is_blocked(name, words):
+                continue
+            r = aapi.post_profile(p.token, {"nickname": name, "icon": {}})
+            assert_error(r, 400, "invalid_icon")
+    # 대조: 맞닿지 않은 쪽 글자를 하나 자르면 허용 낱말이 사라지고 욕설 자리는 남아 막힌다.
+    for a in allow:
+        cut = a[1:] if where == "end" else a[:-1]
+        if nickname_result(cut) is None or not is_blocked(cut, words):
+            continue
+        r = aapi.post_profile(p.token, {"nickname": cut, "icon": {}})
+        assert_error(r, 400, "invalid_nickname")
+
+
+def test_a_touching_allow_word_is_accepted_by_put_nickname_too(aapi: AnswerApi) -> None:
+    allow = _touching_allow_words("end")
+    if not allow:
+        pytest.skip("목록 파일에 끝이 맞닿은 profanity·profanity_allow 쌍이 없다")
+    p = aapi.person(temp_nickname())
+    r = aapi.put_nickname(p.token, {"nickname": allow[0]})
+    assert r.status_code == 200, (allow[0], r.text)
+    assert profile_now(aapi, p)["nickname"] == allow[0]
+
+
+def _file_fragments() -> list[str]:
+    """파일의 욕설·허용 낱말과 그 앞·뒤 조각(자리 경계를 만드는 재료)."""
+    words = load_words()
+    frags: set[str] = {"별", "Qz"}
+    for w in (*words.keys("profanity"), *words.keys("profanity_allow")):
+        frags.add(w)
+        for i in range(1, len(w)):
+            frags.update((w[:i], w[i:]))
+    return sorted(f for f in frags if f)
+
+
+def test_names_made_of_listed_words_are_blocked_exactly_when_rule_3_says_so(
+    aapi: AnswerApi,
+) -> None:
+    words = load_words()
+    p = aapi.person(temp_nickname())
+
+    @given(parts=st.lists(st.sampled_from(_file_fragments()), min_size=1, max_size=4))
+    @PROPERTY_SETTINGS
+    def check(parts: list[str]) -> None:
+        value = "".join(parts)
+        if nickname_result(value) is None:
+            return
+        r = aapi.post_profile(p.token, {"nickname": value, "icon": {}})
+        expected = "invalid_nickname" if is_blocked(value, words) else "invalid_icon"
+        assert_error(r, 400, expected)
+
+    check()
+
+
 # ---------------------------------------------------------------- 틀린 목록 파일
 #
 # 계약(53cb0e9): 파일을 읽지 못하거나, 배열 6개 중 하나라도 없거나 문자열 배열이 아니거나,

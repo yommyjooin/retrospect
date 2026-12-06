@@ -19,6 +19,8 @@
 
 from __future__ import annotations
 
+import json
+import re
 from datetime import timedelta
 from functools import partial
 from typing import Any
@@ -411,6 +413,39 @@ def test_concurrent_requests_never_accept_more_than_the_limit(
 # ---------------------------------------------------------------- SELECT 결과 행
 
 
+def whole_markers_in_rows(rows: list[list[Any]], markers: set[str]) -> set[str]:
+    """`markers_in_rows`와 같되 표식 앞뒤가 글자(`\\w`)가 아닐 때만 찾은 것으로 친다.
+
+    표식 `엽서 Qz별`은 이 요청의 정당한 후보 `그림엽서 Qz별` 안에 부분 문자열로 들어 있다.
+    값 통째로, 또는 JSON·배열 안의 한 값으로 나온 표식은 그대로 잡는다.
+    """
+    found = markers_in_rows(rows, markers)
+    return {
+        m
+        for m in found
+        if any(re.search(rf"(?<!\w){re.escape(m)}(?!\w)", s) for s in _row_strings(rows))
+    }
+
+
+def _row_strings(rows: list[list[Any]]) -> list[str]:
+    return [s for row in rows for v in row for s in _texts(v)]
+
+
+def _texts(v: Any) -> list[str]:
+    """한 값 안의 문자열들. 배열·복합 타입은 원소마다, 사전은 JSON 한 덩어리로."""
+    if v is None:
+        return []
+    if isinstance(v, bytes | bytearray | memoryview):
+        return [bytes(v).decode("utf-8", errors="replace")]
+    if isinstance(v, dict):
+        return [json.dumps(v, ensure_ascii=False, default=str)]
+    if isinstance(v, list | tuple | set | frozenset):
+        return [s for x in v for s in _texts(x)]
+    if hasattr(v, "values") and callable(v.values):  # asyncpg Record (복합 타입)
+        return [s for x in v.values() for s in _texts(x)]
+    return [str(v)]
+
+
 async def test_suggestion_selects_return_no_other_accounts_nickname_or_unrelated_key(
     aapi: AnswerApi, auth_db: Any, clock: FakeClock
 ) -> None:
@@ -432,9 +467,9 @@ async def test_suggestion_selects_return_no_other_accounts_nickname_or_unrelated
         out = assert_suggestions(r)
         selects: list[Captured] = [c for c in captured if is_select(c.statement)]
         rows = await rerun_selects(auth_db, selects)
-        leaked = markers_in_rows(rows, markers)
+        leaked = whole_markers_in_rows(rows, markers)
         assert leaked == set(), sorted(leaked)[:5]
-        assert not markers_in_rows([[r.text]], markers)
+        assert not whole_markers_in_rows([[r.text], out], markers)
         assert not {nickname_key_of(s) for s in out} & {nickname_key_of(u) for u in candidate_users}
         clock.advance(SEC)
 
