@@ -74,7 +74,7 @@
   2. K가 `impersonation_contains`의 한 낱말을 품는다(부분 문자열).
   3. `profanity`의 한 낱말이 K에 나타나는 자리(시작·끝 위치) 중, `profanity_allow`의 어떤 낱말이 K에 나타나는 자리에 완전히 덮이지 않는 것이 하나라도 있다. 예: `시발점` → 막지 않음(`시발`이 `시발점`에 덮임), `시발점시발` → 막음.
 - 막는 이름은 `400 invalid_nickname`이다(금지 글자와 같은 오류, 어느 이유인지 구분하지 않는다). `POST /me/profile`, `PUT /me/nickname`, `POST /me/nickname-suggestions`의 입력과 제안에 적용한다. 이미 저장된 닉네임은 그대로 둔다(12-06 N16).
-- 목록에 반드시 있는 것: `impersonation_exact`에 `나`, `impersonation_contains`에 `운영자`, `관리자`, `Retrospect`, `탈퇴한 사용자`, `profanity`에 `시발`, `profanity_allow`에 `시발점`. 나머지 낱말은 정하지 않는다(content-writer 첫 판, 대표 확인).
+- 목록에 반드시 있는 것: `impersonation_exact`에 `나`, `impersonation_contains`에 `운영자`, `관리자`, `Retrospect`, `탈퇴한 사용자`, `profanity`에 `시발`, `rape`, `profanity_allow`에 `시발점`, `grape`(`rape`가 `grape`의 끝에 맞닿은 쌍, 12-07 대표). 나머지 낱말은 정하지 않는다(content-writer 첫 판, 대표 확인).
 - `modifiers`와 `nouns`의 낱말은 그 자체로 닉네임 규칙을 통과하고 막는 이름이 아니다. 모든 `modifiers` + U+0020 + 모든 `nouns` 조합도 막는 이름이 아니고 20자 이하다.
 - 응답과 로그에 목록이나 걸린 낱말이 나오지 않는다.
 - 파일을 읽지 못하거나, 배열 6개 중 하나라도 없거나 문자열 배열이 아니거나, 위 "반드시 있는 것"이 빠졌으면 `create_app`이 예외로 끝난다(앱이 시작하지 않는다, 12-06 대표).
