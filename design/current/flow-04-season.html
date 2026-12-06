@@ -427,6 +427,11 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .tset[aria-checked="true"]:focus-visible{outline:3px solid var(--ink)}
 .tset .chk{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:#FFFFFF;display:none;place-items:center;border:2px solid #FFFFFF}
 .tset[aria-checked="true"] .chk{display:grid}
+/* 비활성 카드(12-06 12차 보충): 그림 면은 그대로 흐리게(빈 칸처럼 보이지 않게), 그림자 없음, 이름은 --meta(종이 위 6.6:1), 도장 "준비 중"(픽셀 15, 먹) */
+.tset.off{box-shadow:none;cursor:default;background:var(--paper2)}
+.tset.off .face{opacity:.45}
+.tset.off .nm2{color:var(--meta)}
+.tset.off .soon{position:absolute;top:10px;right:8px;transform:rotate(-6deg);background:var(--paper);color:var(--ink);border:1.5px solid var(--ink);border-radius:6px;padding:5px 8px 4px;font:var(--t-pixel);white-space:nowrap}
 .f-plaid{background-color:#D7263D;background-image:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 6px,transparent 6px 18px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 6px,transparent 6px 18px)}
 .f-gold{background:#F5C842;background-image:radial-gradient(rgba(255,255,255,.55) 1.5px,transparent 2px);background-size:14px 14px}
 .f-sky{background:#8EC5E8;background-image:radial-gradient(#FFFFFF 1.5px,transparent 2px);background-size:16px 16px}
@@ -506,18 +511,14 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .yhead .tname:focus{outline:none}.yhead .tname:focus-visible{outline:3px dashed #FFF1A8;outline-offset:2px}
 .ntag.fulln{white-space:normal;max-width:calc(100% - 24px);font:var(--t-row);overflow-wrap:anywhere}
 .ntag.fulln::after{top:-8px;bottom:auto;transform:rotate(225deg)}
-/* 초대 코드 칸 안 A·B(비교): 실제 input 하나(투명) 위에 그린다 */
+/* 초대 코드 칸(12-06 12차 안 A): 실제 input 하나(투명) 위에 4칸 + 고정 "-" + 4칸을 그린다. 흐름 01과 같은 부품 */
 .codew{position:relative;width:100%}
 .codein{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text;z-index:1}
 .cbox{display:flex;align-items:center;gap:6px}
 .cbox span{flex:1;min-width:0;height:56px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;font:700 22px/1 var(--f-body);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
 .codew:focus-within .cbox span.cur{box-shadow:0 0 0 3px var(--cta)}
 .cdash{flex:none;width:18px;text-align:center;font:700 22px/1 var(--f-body);font-style:normal;color:var(--on-bg)}
-.cone{display:flex;align-items:center;height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);padding:0 16px}
-.codew:focus-within .cone{box-shadow:0 0 0 3px var(--cta)}
-.cone .half{flex:1;text-align:center;font:700 22px/1 var(--f-body);letter-spacing:.18em;font-variant-numeric:tabular-nums;min-height:22px}
-.cone .cdash{color:var(--meta)}
-.codew [aria-invalid="true"]~.cone,.codew [aria-invalid="true"]~.cbox span{background:#FFE8E6}
+.codew [aria-invalid="true"]~.cbox span{background:#FFE8E6}
 /* 시즌 관리 (a4-season #15 → 종이 일반 헤더) */
 .gh{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
 .gh .ibtn{color:var(--ink)}
@@ -563,7 +564,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <div class="cgrp"><span id="lb-mk">만들기</span><div class="seg2" role="group" aria-labelledby="lb-mk"><button type="button" data-c="make" data-v="ok" aria-pressed="true">바로 됨</button><button type="button" data-c="make" data-v="fail" aria-pressed="false">한 번 실패</button><button type="button" data-c="make" data-v="limit" aria-pressed="false">오늘 20개 넘음</button></div></div>
  <div class="cgrp"><span id="lb-st">만든 시즌</span><div class="seg2" role="group" aria-labelledby="lb-st"><button type="button" data-c="stage" data-v="before" aria-pressed="true">공개 전</button><button type="button" data-c="stage" data-v="after" aria-pressed="false">공개 후</button><button type="button" data-c="stage" data-v="closed" aria-pressed="false">닫힘(공개 전)</button></div></div>
  <div class="cgrp"><span id="lb-ot">남의 답</span><div class="seg2" role="group" aria-labelledby="lb-ot"><button type="button" data-c="others" data-v="no" aria-pressed="true">없음</button><button type="button" data-c="others" data-v="yes" aria-pressed="false">있음</button><button type="button" data-c="others" data-v="race" aria-pressed="false">지우는 사이 생김</button></div></div>
- <div class="cgrp"><span id="lb-cu">코드 칸(웹 첫 주소)</span><div class="seg2" role="group" aria-labelledby="lb-cu"><button type="button" data-c="codeUi" data-v="now" aria-pressed="true">지금(흐름 01)</button><button type="button" data-c="codeUi" data-v="A" aria-pressed="false">안 A 4칸·4칸</button><button type="button" data-c="codeUi" data-v="B" aria-pressed="false">안 B 칸 하나 + 그린 "-"</button></div></div>
+ <div class="cgrp"><span id="lb-cu">코드 칸(웹 첫 주소)</span><div class="seg2" role="group" aria-labelledby="lb-cu"><button type="button" data-c="codeUi" data-v="A" aria-pressed="true">4칸 · 4칸(12차)</button><button type="button" data-c="codeUi" data-v="now" aria-pressed="false">고치기 전(비교)</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
  <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
 </div>
@@ -896,7 +897,7 @@ function waitLen(sec){sec=Math.max(1,Math.ceil(+sec||0));if(sec>3600)return Math
  var m=Math.min(60,Math.max(5,Math.ceil(sec/300)*5));return m===60?"1시간쯤":m+"분쯤";}
 
 /* ===== 흐름 04 데이터 ===== */
-var SETS=[{k:"year",n:"연말 회고",s:"크리스마스 트리",f:"f-plaid"},{k:"chal",n:"n일 챌린지",s:"하루 한 질문",f:"f-gold",i:"sun"},{k:"rel",n:"관계 회고",s:"곁에 있던 사람",f:"f-sky",i:"face"},{k:"own",n:"직접 짓기",s:"빈 질문지에서",f:"f-pap",i:"plus"}];
+var SETS=[{k:"year",n:"연말 회고",s:"크리스마스 트리",f:"f-plaid"},{k:"chal",n:"n일 챌린지",s:"하루 한 질문",f:"f-gold",i:"sun",off:true},{k:"rel",n:"관계 회고",s:"곁에 있던 사람",f:"f-sky",i:"face"},{k:"own",n:"직접 짓기",s:"빈 질문지에서",f:"f-pap",i:"plus"}];
 /* 연말 회고 질문: a4-season #13-2 원본 그대로(공개일 질문은 3단계로). 다른 세트의 문장은 정해지지 않아(❓Q10-8) 시안은 같은 질문을 쓴다 */
 var Q13=[["past","올해 나를 신나게 한 작은 물건이나 장소는?"],["past","올해의 나에게 이름을 붙인다면?"],["past","올해 나에게 주는 상은?"],["past","작년의 나라면 안 했을 일, 올해 해 본 것은?"],["now","요즘 하루 중 기다려지는 작은 낙은?"],["next","내년 크리스마스, 어디서 무엇을 먹고 있을까?"]];
 var EXTRA=[["past","올해 새로 해 본 것은?"],["past","올해 자주 들은 노래는?"],["past","올해 고마웠던 사람에게 한 줄"],["past","올해 처음 가 본 곳은?"],["past","올해 가장 많이 웃은 날은?"],["past","올해 손으로 만든 것은?"],["past","올해 마음에 남은 말 한마디는?"],["past","올해 자주 먹은 음식은?"],["past","올해 찍은 사진 중 하나를 고른다면?"],["past","올해 자주 걸은 길은?"],
@@ -929,7 +930,7 @@ function App(phone,cfg){
   set:"year",theme:"연말 회고",qs:[],rqText:RQ0,rDate:"2026-12-25",rTime:"19:00",name:"",color:"night",who:"link",
   dirty:false,made:false,revealed:stage==="after",closed:stage==="closed",others:cfg.others==="yes",race:cfg.others==="race",
   tDate:null,tTime:"19:00",arch:[],editId:null,addZ:"now",failNext:cfg.make==="fail",limit:cfg.make==="limit",seenIntro:false,baseKind:null,timers:[],
-  codeUi:cfg.codeUi||"now"};
+  codeUi:cfg.codeUi||"A"};
  var NEXTID=1;
  function mkQ(z,t,o){o=o||{};return {id:NEXTID++,z:z,t:t,ans:!!o.ans,by:o.by||"me"};}
  function loadSet(k,n){S.qs=k==="own"?[]:Q13.map(function(q){return mkQ(q[0],q[1]);});
@@ -993,18 +994,14 @@ function App(phone,cfg){
   +codeField()
   +'<div class="errslot" id="'+U+'cerr"></div></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="code-go">들어가기</button><button class="btn line" type="button" data-act="create">새 시즌 만들기</button></div>');}
- /* 초대 코드 칸 세 안(11차 "-"가 헷갈림 → designer 비교). now = 흐름 01 7-1(칸 하나, 4글자 뒤 "-" 저절로),
-    A = 4칸 + 고정 "-" + 4칸(인증번호 칸처럼 실제 input 하나 위에 그림), B = 칸 하나 + 가운데 늘 그려 둔 "-"(입력한 글자가 아님).
-    A·B 모두 사용자가 친 "-"·공백은 버린다. 대소문자 무관, O→0, I·L→1, 8글자에서 자른다(계약 normalize_invite_code와 같은 규칙) */
+ /* 초대 코드 칸(12-06 12차: 안 A 확정). A = 4칸 + 고정 "-" + 4칸(실제 input 하나 위에 그림). now = 고치기 전(흐름 01 첫 판: 칸 하나, 4글자 뒤 "-" 저절로) 비교용.
+    사용자가 친 "-"·공백은 버린다. 대소문자 무관, O→0, I·L→1, 8글자에서 자른다(계약 normalize_invite_code와 같은 규칙) */
  var CATTR='type="text" inputmode="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go"';
  function codeField(){if(S.codeUi==="now")return fieldHTML(U+'code','code',CATTR,U+'cerr');
-  var inp='<input class="codein" id="'+U+'code" data-in="code" '+CATTR+' aria-describedby="'+U+'cerr">';
-  if(S.codeUi==="A")return '<div class="codew">'+inp+'<div class="cbox" aria-hidden="true">'+[0,1,2,3].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'<i class="cdash">-</i>'+[4,5,6,7].map(function(){return '<span></span>';}).join("")+'</div></div>';
-  return '<div class="codew">'+inp+'<div class="cone" aria-hidden="true"><span class="half"></span><i class="cdash">-</i><span class="half"></span></div></div>';}
+  return '<div class="codew"><input class="codein" id="'+U+'code" data-in="code" '+CATTR+' aria-describedby="'+U+'cerr"><div class="cbox" aria-hidden="true">'+[0,1,2,3].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'<i class="cdash">-</i>'+[4,5,6,7].map(function(){return '<span></span>';}).join("")+'</div></div>';}
  function normCode(v){return v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);}
  function drawCode(f){var v=normCode(f.value);if(f.value!==v)f.value=v;var w=f.parentNode;
-  if(S.codeUi==="A")w.querySelectorAll(".cbox span").forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});
-  else{var h=w.querySelectorAll(".cone .half");h[0].textContent=v.slice(0,4);h[1].textContent=v.slice(4);}}
+  w.querySelectorAll(".cbox span").forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});}
  function fmtCode(v){var n=v.toUpperCase().replace(/[^0-9A-Z]/g,"").replace(/O/g,"0").replace(/[IL]/g,"1").slice(0,8);return n.length>4?n.slice(0,4)+"-"+n.slice(4):n;}
  /* 흐름 01 4-1 시트의 "시즌 만들기에서" 판(12-06 8차 11) */
  function openLoginSheet(){S.pending={kind:"create"};
@@ -1076,6 +1073,8 @@ function App(phone,cfg){
  function step1Inner(){return fh(true)+'<div class="fscroll"><h1 class="ft">무엇을 돌아볼까요?</h1>'
   +'<p class="lead">질문 세트를 고르면, 다음에서 고칠 수 있어요.</p>'
   +'<div class="tiles" role="radiogroup" aria-label="질문 세트">'+SETS.map(function(st){var on=st.k===S.set;
+   /* 12-06 12차 보충: n일 챌린지는 12/25에 비활성. 그림 면은 그대로 두고 흐리게, 누를 수 없음, 픽셀 도장 "준비 중". 화면 읽기 "n일 챌린지, 준비 중" */
+   if(st.off)return '<button class="tset off" type="button" role="radio" aria-checked="false" aria-disabled="true" tabindex="-1" aria-label="'+st.n+', 준비 중"><span class="face '+st.f+'">'+tileArt(st)+'</span><span class="nm2">'+st.n+'<small>'+st.s+'</small></span><span class="soon" aria-hidden="true">준비 중</span></button>';
    return '<button class="tset" type="button" role="radio" aria-checked="'+on+'" tabindex="'+(on?0:-1)+'" data-act="set" data-v="'+st.k+'"><span class="face '+st.f+'">'+tileArt(st)+'</span><span class="nm2">'+st.n+'<small>'+st.s+'</small></span><span class="chk" aria-hidden="true">'+ico("check",16)+'</span></button>';}).join("")+'</div>'
   +'<label class="flab" for="'+U+'th">테마</label><input class="field" id="'+U+'th" data-in="theme" type="text" maxlength="40" autocomplete="off" enterkeyhint="done" value="'+esc(S.theme)+'"></div>'
   +'<div class="cta2"><button class="btn primary" type="button" data-act="next1">다음</button></div>';}
@@ -1410,7 +1409,7 @@ function App(phone,cfg){
  function onKey(e){var t=e.target;
   if(e.key==="Enter"&&t.dataset&&t.dataset.in==="nick"){e.preventDefault();nickOk();}
   if(e.key==="Enter"&&t.dataset&&(t.dataset.in==="qtext"||t.dataset.in==="sname"||t.dataset.in==="theme")){e.preventDefault();t.blur();}
-  if((e.key==="ArrowLeft"||e.key==="ArrowRight"||e.key==="ArrowUp"||e.key==="ArrowDown")&&t.getAttribute&&t.getAttribute("role")==="radio"){var bs=[].slice.call(t.parentNode.querySelectorAll('[role="radio"]')),i=bs.indexOf(t)+((e.key==="ArrowRight"||e.key==="ArrowDown")?1:-1);i=(i+bs.length)%bs.length;bs[i].click();bs[i].focus();e.preventDefault();}
+  if((e.key==="ArrowLeft"||e.key==="ArrowRight"||e.key==="ArrowUp"||e.key==="ArrowDown")&&t.getAttribute&&t.getAttribute("role")==="radio"){var bs=[].slice.call(t.parentNode.querySelectorAll('[role="radio"]:not([aria-disabled="true"])')),i=bs.indexOf(t)+((e.key==="ArrowRight"||e.key==="ArrowDown")?1:-1);i=(i+bs.length)%bs.length;bs[i].click();bs[i].focus();e.preventDefault();}
   if(e.key==="Escape"&&LAYERS.length){closeTop();e.preventDefault();}}
  function onDown(e){if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
  function destroy(){S.timers.forEach(clearTimeout);clearTimeout(tt);clearTimeout(INTRO_T);clearTimeout(OTP_T);}
@@ -1450,8 +1449,8 @@ function mkPhone(theme){var d=document.createElement("div");d.className="phone t
 
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
-var CFG={acct:"new",priv:"",make:"ok",stage:"before",others:"no",codeUi:"now",theme:"night"},START="entry";
-var NM={acct:{"new":"처음","old":"있던 계정"},priv:{"":"링크 시즌","1":"혼자 시즌"},make:{ok:"바로 됨",fail:"한 번 실패",limit:"20개 넘음"},stage:{before:"공개 전",after:"공개 후",closed:"닫힘"},others:{no:"남의 답 없음",yes:"남의 답 있음",race:"지우는 사이 생김"},codeUi:{now:"코드 칸 지금",A:"코드 칸 A",B:"코드 칸 B"},theme:{night:"남색",fir:"초록"}};
+var CFG={acct:"new",priv:"",make:"ok",stage:"before",others:"no",codeUi:"A",theme:"night"},START="entry";
+var NM={acct:{"new":"처음","old":"있던 계정"},priv:{"":"링크 시즌","1":"혼자 시즌"},make:{ok:"바로 됨",fail:"한 번 실패",limit:"20개 넘음"},stage:{before:"공개 전",after:"공개 후",closed:"닫힘"},others:{no:"남의 답 없음",yes:"남의 답 있음",race:"지우는 사이 생김"},codeUi:{now:"코드 칸 고치기 전",A:"코드 칸 4·4"},theme:{night:"남색",fir:"초록"}};
 var SN={entry:"웹 첫 주소",create:"새 시즌 만들기",yard:"만든 시즌의 마당"};
 bindPhone(main);
 function boot(){if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
@@ -1529,13 +1528,11 @@ var SHOTS=[
  {id:"C-20",t:"닫은 뒤",n:"마당 + 토스트 \"시즌을 닫았어요\". 마당 모양은 그대로(새 답만 막힘).",cfg:{others:"yes"},run:function(a){toM(a);a.press("sclose");a.press("sclose-ok");}},
  {id:"C-21",t:"관리 · 혼자 시즌",n:"\"누가 · 나만 ›\" 줄, 초대 링크 보내기 없음, 함께한 사람은 나 하나(PM 추천).",cfg:{priv:1},run:toM},
  {id:"C-22",t:"\"누가\" 바꾸기 시트",n:"4단계와 같은 두 카드 + [저장]. 혼자 → 링크는 언제나. 저장하면 머리에 공유 버튼이 생기고 토스트 \"이제 링크로 들어올 수 있어요\"(추천 문구).",cfg:{priv:1},run:function(a){toM(a);a.press("m-who");}},
- {g:"K · 초대 코드 칸 비교 (11차: \"-\"를 넣어야 하는지 헷갈림)",s:"웹 첫 주소 \"코드로 들어가기\"와 시즌 탭 코드 입구가 같은 부품. 흐름 01 시안은 고른 뒤 고친다"},
- {id:"K-0",t:"지금(흐름 01 7-1) · \"7k3m-q9\"를 침",n:"칸 하나, 4글자 뒤 \"-\"가 저절로 들어간다(12-05). 빈 칸에서는 형식이 보이지 않아 \"-\"를 쳐야 하나 헷갈린다(11차).",cfg:{codeUi:"now"},run:function(a){a.entry();a.code("7k3m-q9");}},
- {id:"K-A",t:"안 A · 4칸 + 고정 \"-\" + 4칸 · 빈 칸",n:"인증번호 칸처럼 실제 input 하나 위에 여덟 칸을 그린다. \"-\"는 칸 사이 그림이라 칠 자리가 없다. 다음 칸에 강조 고리.",cfg:{codeUi:"A"},run:function(a){a.entry();}},
- {id:"K-A2",t:"안 A · \"7k3m-q9td\"를 붙여 넣음",n:"\"-\"·공백은 버리고 대문자로, 여덟 칸이 찬다. \"7K3M Q9TD\"·\"7K3MQ9TD\"도 같다.",cfg:{codeUi:"A"},run:function(a){a.entry();a.code("7k3m-q9td");}},
- {id:"K-B",t:"안 B · 칸 하나 + 가운데 그린 \"-\" · 빈 칸",n:"보통 입력칸 모양 그대로, 가운데 \"-\"를 늘 그려 둔다(입력한 글자가 아님). 사용자가 \"-\"를 쳐도 무시.",cfg:{codeUi:"B"},run:function(a){a.entry();}},
- {id:"K-B2",t:"안 B · \"7K3M Q9TD\"를 붙여 넣음",n:"앞 네 글자는 \"-\" 왼쪽, 뒤 네 글자는 오른쪽에 선다.",cfg:{codeUi:"B"},run:function(a){a.entry();a.code("7K3M Q9TD");}},
- {id:"K-B3",t:"안 B · 틀린 코드",n:"칸 분홍 + 칸 아래 \"초대 코드를 다시 확인해 주세요.\"(12-06 9차 16, 흐름 01과 같음). 안 A도 같은 자리.",cfg:{codeUi:"B"},run:function(a){a.entry();a.code("7K3MQ9TX");a.press("code-go");}}
+ {g:"K · 초대 코드 칸 (12-06 12차: 4칸 + 고정 \"-\" + 4칸)",s:"웹 첫 주소 \"코드로 들어가기\"와 시즌 탭 코드 입구가 같은 부품. 흐름 01 7-1·7-2·7-3도 같은 칸으로 고쳤다"},
+ {id:"K-0",t:"고치기 전(비교) · \"7k3m-q9\"를 침",n:"흐름 01 첫 판: 칸 하나, 4글자 뒤 \"-\"가 저절로(12-05). 빈 칸에서는 형식이 보이지 않아 \"-\"를 쳐야 하나 헷갈렸다(11차). 12차로 바뀜.",cfg:{codeUi:"now"},run:function(a){a.entry();a.code("7k3m-q9");}},
+ {id:"K-A",t:"빈 칸",n:"인증번호 칸처럼 실제 input 하나 위에 여덟 칸을 그린다. \"-\"는 칸 사이 그림이라 칠 자리가 없다. 다음 칸에 강조 고리(포커스일 때).",run:function(a){a.entry();}},
+ {id:"K-A2",t:"\"7k3m-q9td\"를 붙여 넣음",n:"\"-\"·공백은 버리고 대문자로, 여덟 칸이 찬다. \"7K3M Q9TD\"·\"7K3MQ9TD\"도 같다(붙여넣기 형식 무관, 12차).",run:function(a){a.entry();a.code("7k3m-q9td");}},
+ {id:"K-A3",t:"틀린 코드",n:"여덟 칸 분홍 + 칸 아래 \"초대 코드를 다시 확인해 주세요.\"(12-06 9차 16, 흐름 01 7-2와 같음). 칸 내용은 그대로.",run:function(a){a.entry();a.code("7K3MQ9TX");a.press("code-go");}}
 ];var board=document.getElementById("board");
 SHOTS.forEach(function(sp){
  if(sp.g){var gd=document.createElement("div");gd.className="grp";gd.innerHTML=esc(sp.g)+(sp.s?'<small>'+esc(sp.s)+'</small>':'');board.appendChild(gd);return;}
