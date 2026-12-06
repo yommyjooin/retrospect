@@ -11,7 +11,11 @@
   - `PHONE_AEAD_KEYSET` — 번호 암호화용 Tink AEAD 키셋(JSON). 키 타입은 AES-256-GCM.
   - `PHONE_MAC_KEYSET` — 번호 조회 해시용 Tink MAC 키셋(JSON). 키 타입은 HMAC-SHA256 256비트 태그.
   - `KMS_KEK_URI` — 선택. 있으면 위 두 키셋은 이 KMS 키(KEK)로 암호화된 키셋이다(운영). 없으면 평문 키셋이다(로컬·테스트). 예: `gcp-kms://projects/.../cryptoKeys/...`
-  - `SMS_SENDER` — 선택. 기본 앱이 쓸 문자 발송기 이름(#47). 지금 받는 값은 `console` 하나다(`ConsoleSender`, 실제로 보내지 않음, 로컬·개발 전용). 앞뒤의 ASCII 공백류(U+0020, 탭 U+0009, 줄바꿈 U+000A·U+000D)를 지우고 ASCII 대소문자를 구분하지 않는다(그 밖의 글자는 변환하지 않는다. 예: 전각 `ｃｏｎｓｏｌｅ`, 앞뒤 U+00A0는 모르는 값). 없거나, 비었거나, 모르는 값이면 "발송기 없음"이다. 운영 발송기(솔라피) 값은 대표 승인 뒤 이 목록에 추가한다.
+  - `SMS_SENDER` — 선택. 기본 앱이 쓸 문자 발송기 이름(#47). 받는 값은 `console`(`ConsoleSender`, 실제로 보내지 않음, 로컬·개발 전용)과 `solapi`(`SolapiSender`, 운영, #64) 둘이다. 앞뒤의 ASCII 공백류(U+0020, 탭 U+0009, 줄바꿈 U+000A·U+000D)를 지우고 ASCII 대소문자를 구분하지 않는다(그 밖의 글자는 변환하지 않는다. 예: 전각 `ｃｏｎｓｏｌｅ`, 앞뒤 U+00A0는 모르는 값). 없거나, 비었거나, 모르는 값이면 "발송기 없음"이다.
+  - `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`, `SOLAPI_SENDER_NUMBER` — `SMS_SENDER`가 `solapi`일 때만 읽는다(#64). 운영에서는 Secret Manager로 넣는다. 각 값의 앞뒤 ASCII 공백류(위와 같은 네 글자)를 지운 뒤 판단한다.
+    - `SOLAPI_API_KEY`, `SOLAPI_API_SECRET`: ASCII 영문자·숫자(`A`–`Z`, `a`–`z`, `0`–`9`)만으로 된 1–128자.
+    - `SOLAPI_SENDER_NUMBER`(솔라피에 사전등록한 발신번호): 앞뒤 공백류를 지운 **다음** 하이픈 `-`을 모두 지우고, 남은 값이 ASCII 숫자만으로 된 8–12자여야 한다(예: `"-\t01012345678"`은 하이픈을 지우면 탭이 남으므로 틀림). 보낼 때는 하이픈을 지운 값을 쓴다.
+    - 셋 중 하나라도 없거나 규칙에 맞지 않으면 발송기 없음이다. 시작할 때 `WARNING` 한 줄을 남긴다. 줄에는 문제 있는(없거나 틀린) 변수의 **이름이 모두** 있고, 문제없는 `SOLAPI_*` 변수의 이름은 없으며, 어느 변수의 값도 없다.
   - DB 연결 풀·시간 제한(#45). 모두 선택이다. 값의 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운 뒤 판단한다. 없거나, 비었거나, 공백류뿐이면 기본값이다. 남은 값은 ASCII 숫자 `0`–`9`만으로 된 10진수여야 한다(부호 `+`·`-`, `_`, 소수점, 지수 `e`, 단위는 정수가 아니다). 정수가 아니거나 범위 밖이면 "DB 준비 안 됨"이다(아래 `app.main`). 표의 이름만 읽는다(접두어 없는 `POOL_SIZE` 등은 읽지 않는다).
 
     | 환경 변수 | 뜻 | 기본값 | 범위 |
@@ -82,7 +86,7 @@
   - `clock()`이 시간대 없는(naive) 값을 돌려줘서 `503`이 되는 경우는 프로그래밍 오류로 보고 `ERROR`다(주입한 시계의 버그).
   - `GET /health/db` 실패도 이 규칙을 따른다(응답은 그대로 `503 {"database": "unavailable"}`).
   - 시작할 때의 준비 실패(DB 엔진·키셋·`SMS_SENDER`)와 예외가 아닌 이유로 내는 `503`(초대 코드 소진, 번호 없는 계정 등)은 이 규칙 밖이고 `WARNING`이다.
-- `app.api.common.log_failure(what: str, exc: BaseException) -> None` (#47, 공개 이름): 위 규칙대로 기록 한 줄을 남긴다. 로거 `app.api.common`, 등급은 `exc` 종류로(DB 오류 `WARNING`, 그 밖 `ERROR`), 메시지에는 `what`과 `type(exc).__name__`만 있고 예외 메시지·`exc_info`·`stack_info`가 없다. 예외를 올리지 않는다. `what`은 코드에 박힌 짧은 이름(요청 내용·개인정보를 넣지 않는다).
+- `app.api.common.log_failure(what: str, exc: BaseException) -> None` (#47, 공개 이름. #46부터 정의는 `app.core.http`에 있고 이 경로는 같은 함수를 다시 내보낸다): 위 규칙대로 기록 한 줄을 남긴다. 로거 `app.api.common`, 등급은 `exc` 종류로(DB 오류 `WARNING`, 그 밖 `ERROR`), 메시지에는 `what`과 `type(exc).__name__`만 있고 예외 메시지·`exc_info`·`stack_info`가 없다. 예외를 올리지 않는다. `what`은 코드에 박힌 짧은 이름(요청 내용·개인정보를 넣지 않는다).
 - `python -m app.security.keys generate` — 평문 키셋 한 쌍을 `{"phone_aead_keyset": "...", "phone_mac_keyset": "..."}` JSON으로 stdout에 출력. DB나 키셋 환경 변수가 하나도 없어도 동작한다.
 - 테스트에서 키 교체 키셋은 tink가 공개한 `tink.proto` 모듈과 `tink.proto_keyset_format`으로 만들어도 된다(tink-py에 공개 키셋 편집 API가 없으므로).
 
@@ -90,6 +94,29 @@
 
 - `SmsSender` (typing.Protocol): `async def send(self, to_e164: str, text: str) -> None`
 - `ConsoleSender()` — 개발·테스트 전용. 인자 없이 생성. 실제로 보내지 않는다. 기본 앱은 `SMS_SENDER=console`일 때만 이것을 쓴다(#47). `sent: list[tuple[str, str]]`에 `(to_e164, text)`를 쌓는다. 로그나 stdout/stderr에 무언가 남긴다면 번호는 `mask_phone`으로만, 본문은 절대 남기지 않는다.
+- `SmsSendError(Exception)` (#64) — 발송 실패. 속성 `reason: str`은 아래 표의 값 중 하나이고 `str(err) == err.reason`이다. `__cause__`와 `__context__`는 `None`이다(HTTP 라이브러리 예외를 연결하지 않는다).
+
+  | `reason` | 언제 |
+  |---|---|
+  | `invalid_recipient` | `to_e164`가 `+82` 뒤에 ASCII 숫자 9–10자가 아님. HTTP 요청을 보내지 않는다 |
+  | `connect` | 두 번 모두 연결을 맺지 못함(아래 재시도) |
+  | `timeout` | 연결은 맺었지만 시간 제한 안에 응답을 다 받지 못함 |
+  | `http_status` | 응답 상태가 200이 아님 |
+  | `bad_response` | 상태 200인데 본문이 JSON 객체가 아님 |
+  | `rejected` | 상태 200, JSON 객체인데 `failedMessageList`가 비어 있지 않은 배열이거나 배열·`null`이 아닌 값 |
+  | `transport` | 그 밖에 `transport`나 HTTP 라이브러리가 올린 모든 예외(`httpx.PoolTimeout`, `httpx.ProxyError`, 응답 없이 끊김, httpx 예외가 아닌 예외 포함). 다시 시도하지 않는다 |
+
+- `SolapiSender(api_key: str, api_secret: str, sender_number: str, *, base_url: str = "https://api.solapi.com", timeout_seconds: float = 5.0, transport: httpx.AsyncBaseTransport | None = None)` (#64, ADR 0005) — 운영 발송기. `SmsSender`를 만족한다.
+  - 생성자는 세 값을 위 환경 변수와 같은 규칙(앞뒤 공백류 지움, 글자·길이, 발신번호 하이픈 지움)으로 검사하고, 어긋나면 `ValueError`. 메시지에 값이 없다. 생성할 때 네트워크에 접속하지 않는다.
+  - `base_url`과 `transport`는 테스트용이다(가짜 솔라피 서버, `httpx.MockTransport`). 기본 앱은 둘 다 기본값으로 만든다. `transport`를 주면 모든 요청이 그것을 지난다.
+  - `send(to_e164, text)`는 한 번 시도마다 HTTP 요청을 정확히 하나 보낸다: `POST {base_url}/messages/v4/send-many/detail`(`base_url` 끝의 `/`는 모두 지운 뒤 붙인다. `base_url`의 경로 접두어는 그대로 둔다), 헤더 `Content-Type`의 미디어 타입 `application/json`(`charset` 매개변수는 있어도 된다), 본문 JSON `{"messages": [{"to": <국내 번호>, "from": <발신번호>, "text": <text>, "type": "SMS"}]}`. 그 밖의 키는 넣지 않는다. 국내 번호는 `to_e164`의 `+82`를 `0`으로 바꾼 숫자열이다(`"+821012345678"` → `"01012345678"`). `text`는 바꾸지 않고 그대로 보낸다.
+  - 인증 헤더(솔라피 API Key 인증): `Authorization: HMAC-SHA256 apiKey=<api_key>, date=<date>, salt=<salt>, signature=<signature>`. `date`는 보내는 순간의 UTC 시각을 초 단위로 쓴 `YYYY-MM-DDTHH:MM:SSZ`. `salt`는 시도마다 새로 뽑은 무작위 32자 소문자 hex. `signature`는 `api_secret`(UTF-8)을 키로 `date + salt`(UTF-8)에 HMAC-SHA256을 계산한 소문자 hex 64자. 시크릿 자체는 요청 어디에도(헤더, 본문, URL) 들어가지 않는다.
+  - 성공: 응답 상태 200이고, 본문이 JSON 객체이고, `failedMessageList`가 없거나 `null`이거나 빈 배열이면 `None`을 돌려준다. 나머지는 모두 `SmsSendError`(위 표).
+  - 시간 제한: 한 번의 시도(연결, 보내기, 응답 받기 전부)는 `timeout_seconds`(기본 5초) 안에 끝난다. 넘으면 그 시도는 실패다.
+  - 재시도(2026-12-06 대표 결정): 첫 시도가 **연결을 맺지 못해서** 실패했을 때만 한 번 더 시도한다. "연결을 맺지 못함"은 그 시도에서 `httpx.ConnectError` 또는 `httpx.ConnectTimeout`이 올라온 경우다(연결 거부, 이름 풀이 실패 포함). 시도 전체 시간 제한(`timeout_seconds`)이 끝나서 끊긴 시도는 어느 단계에서 끊겼든 `timeout`이고 다시 시도하지 않는다. 두 번째 시도는 새 `date`·`salt`·`signature`를 쓴다. 시도는 최대 두 번이다. 응답을 받았거나(상태와 무관), 연결 뒤 시간 초과, 그 밖의 오류는 다시 시도하지 않는다. 그래서 솔라피에 닿았을 수 있는 요청은 다시 보내지 않는다(같은 문자가 두 번 가지 않게).
+  - 기록: 실패하면 `app.sms` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 `reason`, 상태 코드(`http_status`일 때), 솔라피 오류 이름만 있다. 오류 이름은 `http_status`이면 응답 본문 JSON 객체의 `errorCode`, `rejected`이면 `failedMessageList[0].statusCode`이고, 그 값이 문자열이며 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다(숫자 값, 그 밖의 값, 다른 reason이면 남기지 않는다). 성공하면 남기지 않거나, 남긴다면 번호는 `mask_phone`으로만 쓴다.
+  - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것 제외), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
+  - 문자 본문은 호출하는 쪽이 정한다(`contracts/auth.md`, `contracts/accounts-delete.md`). 2026-12-06 대표 결정: 지금 문구를 그대로 쓴다. 둘 다 단문(SMS) 90바이트 안이다. `type`을 `SMS`로 고정하므로 더 긴 본문은 장문으로 바뀌지 않고 솔라피가 거절한다(`rejected`).
 
 ## `app.db`
 
@@ -99,8 +126,8 @@
   - 풀: 크기 `pool_size`, 추가 `max_overflow`, 대기 `pool_timeout_ms`.
   - 이 엔진이 여는 모든 연결은 세션 설정 `lock_timeout = <lock_timeout_ms>ms`, `statement_timeout = <statement_timeout_ms>ms`를 갖는다(연결에서 `SHOW lock_timeout`이 그 값, 예: `3s`, `250ms`).
   - 엔진을 만들 때 DB에 접속하지 않는다.
-- `app.db.models`: `User`, `Season`, `Question`, `Answer`. id는 UUID. 시각은 timezone-aware(`timestamptz`).
-  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`
+- `app.db.models`: `User`, `Season`, `Question`, `Answer`, `IconCandidateRequest`(#76 2a: `id`, `user_id` FK User ON DELETE CASCADE, `requested_at`). id는 UUID. 시각은 timezone-aware(`timestamptz`).
+  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`, 사람 아이콘 9개 `icon_skin` … `icon_scarf_color: int | None`과 `icon_key: str | None`(DB 생성 열, UNIQUE, 앱은 쓰지 않음)(#76 2a, `contracts/answers.md` "데이터")
   - `Season`: `id`, `owner_user_id` (FK User, `NULL` 허용 = 주인 없는 시즌, ON DELETE SET NULL — `contracts/accounts-delete.md`), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `invite_code` (NOT NULL, UNIQUE, 정규형만 CHECK, 생략하면 ORM이 채움 — `docs/architecture/contracts/seasons.md` "데이터"), `created_at`
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE), `answer_phase` (`before_reveal` | `after_reveal`, 기본값 `before_reveal`, CHECK — `contracts/answers.md`)
   - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, **NOT NULL**, #70), `body` (NOT NULL, 1–2000자), `created_at`. `(question_id, user_id)`는 UNIQUE 제약 `uq_answers_question_id_user_id`(부분 인덱스가 아닌 제약, #70). 게스트 답(`guest_token`)은 #70에서 열까지 지웠다(2026-11-18 대표 결정: 답 작성은 로그인 필수).
@@ -108,9 +135,71 @@
 - 길이 규칙(닉네임 1–20자, 본문 1–2000자, 빈 문자열 금지)은 `CHECK (char_length(...) BETWEEN ...)` 제약으로 둔다. varchar 길이 제한(`String(20)`)으로 구현하지 않는다.
 - DB 제약 위반(UNIQUE, FK, NOT NULL, CHECK)은 모두 `sqlalchemy.exc.IntegrityError`로 드러난다.
 
+## `app.core` (#46)
+
+코어는 기능(`app.features.*`)을 모르는 공통 부품이다. 코어는 `app.features`, `app.api`, `app.services`를 import하지 않는다. 계약이 경로를 정한 기존 모듈(`app.config`, `app.db`, `app.security`, `app.sms`, `app.invite_codes`)도 코어로 본다. 아래 이름의 동작은 옮기기 전 코드와 같고, 옮겨 온 단위 테스트가 확인한다.
+
+### `app.core.locks`
+
+- 네임스페이스 상수(int4): `RETR = 0x52455452`(인증: 번호), `RETS = 0x52455453`(시즌 만들기: 계정), `RETN = 0x5245544E`(닉네임), `RETA = 0x52455441`(답 쓰기: 시즌), `RETI = 0x52455449`(처음 짓기: 아이콘 비교 키 번호, #76 2a). 새 네임스페이스는 여기에만 추가한다.
+- `async def advisory_xact_lock(session: AsyncSession, namespace: int, key: int) -> None`: `pg_advisory_xact_lock(namespace, key)`를 실행한다. 잠금은 트랜잭션 끝까지 간다. `server/app`에서 `pg_advisory_xact_lock`을 부르는 곳은 이 함수와 아래 `advisory_xact_locks`뿐이다(둘 다 이 모듈).
+- `async def advisory_xact_locks(session: AsyncSession, *locks: tuple[int, int]) -> None`: `(namespace, key)` 잠금 여럿을 SELECT 한 문장의 대상 목록에 두고 잡는다. PostgreSQL이 대상 목록을 왼쪽부터 평가하므로 `locks` 순서대로 잡힌다(#76 2a 처음 짓기의 RETN → RETI).
+- `def hashed_lock_key(data: bytes) -> int`: `data`의 SHA-256 앞 4바이트를 big-endian signed int4로 읽은 값.
+
+### `app.core.clock`
+
+- `Clock = Callable[[], datetime]`
+- `def require_aware(now: datetime) -> datetime`: 시간대가 있으면 그대로, 없으면(naive) `ValueError`.
+- `def seconds_until(release: datetime, now: datetime) -> int`: 남은 시간을 초로 올림한 값. 최소 1.
+
+### `app.core.limits`
+
+- `Limited` — frozen dataclass: `retry_after: int`(초, `Retry-After` 헤더 값).
+
+### `app.core.text`
+
+- `def has_forbidden_chars(value: str) -> bool`: U+0000 또는 짝 없는 서로게이트가 있으면 True.
+- `def clean_text(raw: object, max_len: int) -> str | None`: 문자열이고 금지 글자가 없고, 앞뒤 공백을 지운 값이 1자 이상 `max_len`자 이하면 그 값. 아니면 None.
+- `def parse_uuid(raw: object) -> uuid.UUID | None`: `uuid.UUID(raw)`가 받는 문자열이면 그 UUID. 아니면 None.
+
+### `app.core.http`
+
+- `Deps` (Protocol): `sessionmaker: async_sessionmaker[AsyncSession]`, `clock: Clock`.
+- `Unavailable` (Exception): 응답 503으로 바뀌는 실패.
+- `log_failure(what, exc)`: 위 "예외 로그". 로거 이름은 `app.api.common`이다(정의가 옮겨 가도 바꾸지 않는다).
+- `error(status, code, headers=None)`, `unavailable()`, `unauthorized()`(헤더 `WWW-Authenticate: Bearer`), `not_found()`, `too_many_requests(retry_after: int)`(헤더 `Retry-After`) → `JSONResponse` `{"error": <코드>}`.
+- `current_time(clock: Clock, what: str) -> datetime`: `require_aware(clock())`. 실패하면 `log_failure(what, 예외)` 뒤 `Unavailable`.
+- `in_transaction(deps, work, what)`: `work(session)`을 한 트랜잭션에서 실행하고 커밋한다. 어떤 실패든 `log_failure(what, 예외)` 뒤 `Unavailable`(원래 예외를 연결하지 않는다).
+- `json_object(request) -> dict | None`: 본문이 JSON 객체면 그 dict, 아니면 None.
+- `read_page`, `encode_cursor`: `contracts/answers.md` "페이지 나누기".
+- `iso(value: datetime) -> str`: `value.astimezone(UTC).isoformat()`.
+
+### `app.core.openapi`
+
+문서에만 쓰는 도우미다. 응답 바이트와 검사 순서에 영향을 주지 않는다.
+
+- `CLOSED = ConfigDict(extra="forbid")`
+- `request_body(model, **refs: str) -> dict`: `openapi_extra`에 넣을 필수 JSON 요청 본문 문서. `refs`(속성 → 스키마 이름)의 속성은 `{"allOf": [{"$ref": "#/components/schemas/<이름>"}]}`로 바꾼다(#76 2a `ProfileRequest.icon` → `Icon`).
+- `page_params(default: int, maximum: int) -> list[dict]`: `limit`·`cursor` 쿼리 문서.
+- 오류 응답 문서 `UNAUTHORIZED_DOC`(401), `NOT_FOUND_DOC`(404), `TOO_MANY_DOC`(429), `UNAVAILABLE_DOC`(503).
+
+## 기능 폴더 (#46, ADR 0008)
+
+- 기능 코드는 `app/features/{auth,seasons,answers,accounts}/`에 있다. 각 폴더는 `api.py`(라우터), `service.py`(규칙·쿼리·잠금), `__init__.py`(공개 이름)다. auth에는 내부 모듈 `web_session.py`(웹 세션 쿠키·인증 출처·CSRF, #80)가 더 있다. 닉네임, 사람 아이콘의 처음 짓기·후보(`/me/profile`, `/me/icon-candidates`), 계정 삭제는 `accounts`다. 아이콘 모양 `Icon`과 문서 모델 `IconDoc`은 답·참여자에 실리므로 `answers`에 두고 `accounts`가 가져다 쓴다(방향 accounts → answers).
+- 기능 밖에서는 `app.features.<기능>`(패키지)만 import한다. 내부 모듈(`app.features.<기능>.api`, `.service`)은 같은 기능 안에서만 import한다. `import-linter`(`uv run lint-imports`)가 검사한다.
+- 기능 사이 방향은 한쪽이다: `accounts` → `answers` → `seasons` → `auth`. 거꾸로 쓰는 값(로그인 없는 `GET /invites/{code}`의 `people_count`)은 `app.main`이 주입한다.
+- 라우트 처리 함수 이름은 밑줄 규칙의 예외다. OpenAPI `operationId`가 이 이름에서 나오고 웹 타입(`web/src/lib/api/openapi.json`)이 그것을 쓴다. `app.main`의 라우터 등록 순서도 바꾸지 않는다.
+- 기능별 공개 이름(`__init__.py`가 내보내는 것, 이 밖의 이름은 기능 밖에서 쓰지 않는다):
+  - `app.features.auth`: `router`, `AuthDeps`, `logged_in`, `request_otp`, `check_code`, `Accepted`, `Issued`, `Rejected`, `OTP_TTL`, `RESEND_INTERVAL`, `clear_session_cookie`(웹 세션 쿠키 지우기, contracts/auth.md "웹 세션", #80)
+  - `app.features.seasons`: `seasons_router`, `invites_router`, `SeasonDeps`, `invite_season`, `find_by_invite_code`, `view_of`, `SeasonView`, `AFTER_REVEAL`
+  - `app.features.answers`: `invite_answers_router`, `answers_router`, `AnswerDeps`, `AnswerView`, `Icon`(사람 아이콘 9개 값, frozen dataclass), `IconDoc`(OpenAPI 문서 모델 `Icon`, 응답에 영향 없음), `people_count`, `season_lock_key`, `lock_season_key`
+  - `app.features.accounts`: `nickname_router`(`/me/nickname`, `/me/profile`, `/me/icon-candidates`), `delete_router`, `AccountDeps`, `nickname_key_of`(부하 테스트 `loadtest/seed.py`도 쓴다)
+- `app.api`와 `app.services`에는 계약 경로를 위한 다시 내보내기만 남는다: `app.api.common`(`log_failure`, `read_page`, `encode_cursor`), `app.services.answers`(`AnswerView`). 새 코드는 이 경로를 import하지 않는다.
+
 ## `app.services.answers`
 
-- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `created_at: datetime`, `body: str | None`, `is_mine: bool`
+- #46부터 다시 내보내기다. 정의는 `app.features.answers`에 있다.
+- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `author_icon: app.features.answers.Icon`(#76 2a), `created_at: datetime`, `body: str | None`, `is_mine: bool`
 - 목록 조회 함수(`list_answers`, `count_answers`, `Viewer`)는 #69에서 지웠다. 답 목록 규칙은 `contracts/answers.md` `GET /invites/{code}/answers`가 정한다.
 
 ## 마이그레이션 0008 (#70)

@@ -204,3 +204,65 @@
 - 가는 선·여백으로 나눈 장면 번호("장면 3"), 마지막 "끝".
 
 피할 것: 실존 영화 타이틀·포스터 모방, 필름 그레인 과다, 자동 재생 의존(휴대폰에서 탭으로 넘긴다).
+
+---
+
+# 사람 아이콘 부위 표 (2026-12-06, designer)
+
+`design/current/person-icon-parts.md`에 쓴다. 글로 본 문서(그림 파일 없음).
+
+- **DiceBear pixel-art** (같은 구조: 씨앗으로 부위를 뽑는 아바타) — https://www.dicebear.com/styles/pixel-art/ , 조합 수 세는 법 https://www.dicebear.com/understand/how-many-unique-avatars/
+  - 가져올 점: 부위마다 "모양 목록 + 색 목록 + 나올 확률"을 따로 두고, 조합 수는 "안 그려진 부위의 색은 세지 않는다"로 센다.
+  - 피할 점: 모양 수십 개·표정(웃음/슬픔) 목록. 표정은 기분 평가처럼 읽히고, 부위가 많을수록 "레어 조합" 수집·비교가 생긴다.
+- **Habitica 아바타** (같은 화면: 픽셀 사람을 부위 층으로 쌓는 앱) — https://habitica.fandom.com/wiki/Guidance_for_Pixelists
+  - 가져올 점: 부위 파일 번호는 1부터, 0은 "없음". 층 순서(몸 → 머리 → 모자 → 안경)로 겹침을 정한다.
+  - 피할 점: 레벨·장비 등급·보상으로 부위를 여는 구조(달성·점수). 우리는 모든 부위가 처음부터 열려 있다.
+- **Unicode 이모지 피부색 바꿈** (원칙: 피부색을 고르는 방식) — https://www.emojipedia.org/emoji-modifier-sequence
+  - 가져올 점: 피부색은 다섯 단계로, 다른 모양과 떨어진 독립 값이다.
+  - 피할 점: 피부색을 사람 구분·이름 대신 쓰기. 우리는 화면 낭독 이름에서도 피부를 말하지 않는다.
+
+# 사람 아이콘 그림판 (2026-12-06, designer)
+
+`design/current/person-icon-board.md`에 쓴다. 글로 본 문서(그림 파일 없음). 그림판은 기존 그림을 늘어놓은 것이라 새 그림은 없다.
+
+- **스프라이트 실루엣 시험** (같은 화면: 작은 픽셀 사람을 여럿 세우는 게임) — https://freegamesprites.com/es/news/sprite-silhouette-test-character-readability
+  - 가져올 점: "줄 세우기 시험" — 3–4명을 나란히 세워 헷갈리는 두 명이 있는지 본다. 작아져도 남는 것은 머리 위 모양(모자)과 몸 밖으로 튀어나온 것이다.
+  - 피할 점: 주인공·보스처럼 크기로 등급을 나누기. 우리는 답 개수·역할로 그림 크기를 바꾸지 않는다(크기는 인원과 화면만 정한다).
+- **Red Hat 디자인 시스템 Avatar** (같은 구조: 한 사람 그림을 여러 크기로 쓰는 디자인 시스템) — https://ux.redhat.com/elements/avatar/guidelines
+  - 가져올 점: 크기를 디자인 토큰 이름으로 정해 두고, 같은 그림을 한 장에 크기별로 늘어놓아 본다.
+  - 피할 점: 아홉 단계처럼 크기를 많이 두기. 우리는 화면이 정한 크기만 쓴다.
+- **DiceBear 조합 수 세는 법** (원칙) — https://www.dicebear.com/understand/how-many-unique-avatars/
+  - 가져올 점: "눈에 다른 것"만 센다. 그림판에서 크기마다 몇 가지로 보이는지 센다.
+  - 피할 점: 조합 수를 화면에 내세우기("40가지 중 하나!" 같은 수집 문구).
+
+# 흐름 03 공개일 연출과 공개 후 읽기 (2026-12-06, designer)
+
+`design/current/flow-03-reveal.md`에 쓴다. 글로 본 문서(그림 파일 없음).
+
+- **Spotify Wrapped** (같은 구조: 한 해를 돌아보는 것이 정해진 날 한꺼번에 열린다) — https://newsroom.spotify.com/2025-12-03/how-your-wrapped-is-made/
+  - 가져올 점: 모두에게 같은 날 열리고, 한 화면에 카드 한 장씩 넘겨 본다. 그래서 연출 끝의 "한 통씩 넘겨 읽기"는 한 장에 답 하나다.
+  - 피할 점: 첫 카드가 "들은 시간", 그 뒤 Top 5·순위·"Fan Leaderboard"(랭킹, 개수 경쟁). 우리 카드에는 숫자·순위가 없고 순서는 섞인 순서다.
+- **Instagram 스토리 보기** (같은 화면: 남의 글을 한 장씩 넘겨 보기) — https://help.instagram.com/1212825798758222
+  - 가져올 점: 앞으로·뒤로 넘기고 멈춰 읽을 수 있다. 넘겨보기의 ←/→ 버튼, 좌우 쓸기, 키보드가 같은 원리다.
+  - 피할 점: 저절로 넘어가는 시간 막대(읽기를 재촉함), 본 사람 목록·조회 수(개수). 우리 넘겨보기는 누를 때만 넘어가고 본 사람을 남기지 않는다.
+- **Day One 공유 일기** (같은 구조: 몇 사람이 함께 쓰는 일기에 댓글) — https://dayoneapp.com/guides/shared-journals/shared-journals/
+  - 가져올 점: 함께 쓰는 사람만 글에 댓글을 단다. 그래서 한마디는 함께한 사람만 쓴다(12-05 A).
+  - 피할 점: 반응(이모지)과 목록의 댓글 수 표시(개수). 한마디에는 좋아요·개수를 두지 않는다.
+- **Stardew Valley "Feast of the Winter Star"** (시각 질감: 픽셀 마을이 25일에 한자리에 모이는 축제) — https://wiki.stardewvalley.net/Christmas
+  - 가져올 점: 몰래 정해진 상대가 축제 날에야 드러난다. 기다린 것이 그날 한꺼번에 열린다는 원리를 연출의 "모여서 → 함께 불을 켠다"에 쓴다.
+  - 피할 점: 선물 값어치에 따른 호감도 점수(점수). 우리 연출에는 점수·보상이 없다.
+
+# 흐름 04 시즌 만들기·관리 (2026-12-06, designer)
+
+`design/current/flow-04-season.md`에 쓴다. 글로 본 문서(그림 파일 없음).
+
+- **Partiful 이벤트 만들기** (같은 구조: 모임을 만들고 링크로 부르는 서비스) — https://help.partiful.com/hc/en-us/articles/26559398129435-Creating-your-first-Partiful-event
+  - 가져올 점: 만들기를 마치면 곧바로 링크 보내기가 열린다(만든 직후 초대 시트).
+  - 피할 점: 참석 인원·응답 수가 보이는 손님 목록(개수 경쟁, 공개 전 노출).
+- **Apple Invites 손님 초대** (같은 화면: 초대 보내기 시트) — https://support.apple.com/guide/apple-invites/DEV851DD16DB
+  - 가져올 점: 메시지 보내기·링크 복사를 한 시트에 모으고, 어디서 열어도 같은 시트다.
+  - 피할 점: 시트 안 "n명 응답" 숫자.
+- **GitHub 저장소 보관** (같은 화면: 닫기·지우기 관리) — https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories
+  - 가져올 점: 되돌릴 수 있는 "읽기 전용으로 닫기"와 되돌릴 수 없는 "지우기"를 나누고 맨 아래에 둔다.
+  - 피할 점: 이름을 다시 쳐야 지워지는 확인(가볍게 원칙에 무겁다), 빨간 "Danger zone" 구역 강조.
+- 질감·색: a4 그대로(새 레퍼런스 없음).

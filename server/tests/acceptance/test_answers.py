@@ -35,7 +35,15 @@ from tests.acceptance.support_answers import (
 def test_answer_view_has_contract_fields() -> None:
     assert dataclasses.is_dataclass(AnswerView)
     names = {f.name for f in dataclasses.fields(AnswerView)}
-    assert names == {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"}
+    assert names == {
+        "id",
+        "question_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+    }
 
 
 # ---------------------------------------------------------------- 판정 도구의 대조 검사

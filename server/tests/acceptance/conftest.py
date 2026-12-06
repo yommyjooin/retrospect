@@ -36,6 +36,7 @@ from tests.acceptance.support import (
 from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
+from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
@@ -52,6 +53,10 @@ for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
 os.environ.pop("SMS_SENDER", None)
 # `WEB_ORIGINS`(#80)도 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 빈 목록). 필요한 테스트가 정한다.
 os.environ.pop("WEB_ORIGINS", None)
+# `SOLAPI_*`(#64)도 비운다. 개발자 셸에 실제 솔라피 값이 있으면 `SMS_SENDER=solapi`를 쓰는 테스트가
+# 실제 문자를 보낼 수 있다. 솔라피 테스트는 가짜 솔라피만 쓴다(`support_solapi`).
+for _solapi in ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER"):
+    os.environ.pop(_solapi, None)
 _TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if _TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
@@ -100,6 +105,8 @@ async def engine(migrated: str) -> AsyncIterator[Any]:
     from app.db.session import create_engine
 
     eng = create_engine(migrated)
+    # 계약 밖에서 행을 넣는 도우미가 `icon_key`를 직접 쓸지 정한다(생성 열이면 쓰지 않는다).
+    set_icon_key_generated(await detect_icon_key_generated(eng))
     yield eng
     await eng.dispose()
 

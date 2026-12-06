@@ -47,6 +47,7 @@
 - 앱이 시작할 때 웹은 `GET /auth/me`를 보낸다. 200이면 로그인, 401이면 로그인 전이다.
 - 로그인(`POST /auth/otp/verify` 200)에 성공하면 메모리 상태를 켠다. 서버가 같은 응답으로 쿠키를 준다.
 - 추천: 웹 로그인 응답 본문에 `token`이 없다(8절 서버 몫 1). 웹은 본문에 `token`이 와도 읽거나 저장하지 않는다.
+- 적용(#89): `features/auth/state.svelte.ts`. `routes/+layout.ts`가 시작 때 `checkSession()`(`GET /auth/me`, 200이면 이어서 `GET /me/nickname`)을 부르고 화면을 막지 않는다. 마당은 시즌 요청과 함께 이 확인을 기다린다. 상태는 `auth.status`(`unknown`·`out`·`in`), `auth.userId`, `auth.nickname`(메모리)뿐이다. 인증번호 확인 200이면 `markLoggedIn(user.id)`가 닉네임을 다시 읽고 다른 탭에 `login`을 알린다. 요청이 401이면 `markLoggedOut()`(쓰던 글은 남는다). 다른 탭의 `login`은 `GET /auth/me`를 다시, `logout`은 상태를 끄고 쓰던 글을 지운다. 인수 테스트(`tests/acceptance/flow-01/login-hang.e2e.ts` "web session is a cookie")가 토큰이 기기 저장소·요청 헤더·주소에 없음, 모든 API `fetch`의 `credentials: 'include'`·`cache: 'no-store'`를 본다.
 
 ### 2-3. 끝나는 경우
 
@@ -69,9 +70,10 @@
 - 이유: 쿠키라 XSS가 토큰을 훔치지는 못한다. 그래도 페이지가 열린 동안 스크립트가 그 사람으로 요청을 보낸다. 웹에는 제3자 스크립트가 없다(6절).
 - 모두 코드로 확인한다(`web-client-rules.md` 1-2).
   1. CSP: `script-src 'self'`(+ SvelteKit 시작 스크립트 해시), `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `frame-ancestors 'none'`.
-  2. 가정: SvelteKit `kit.csp`(mode `hash`)가 fallback `index.html`의 시작 스크립트 해시를 넣는다. 첫 빌드에서 확인한다. 안 되면 `_headers`에 해시를 넣는 빌드 단계를 둔다.
-  3. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
-  4. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
+  2. 확인한 사실(#84, SvelteKit 3.5.0): `csp.mode: 'hash'`이면 fallback `index.html`에 시작 스크립트 해시가 든 `<meta http-equiv="content-security-policy">`가 생긴다. meta는 `frame-ancestors`를 무시한다. 그래서 빌드 단계(`web/scripts/finalize-headers.mjs`)가 같은 해시를 `build/_headers`의 CSP 줄에 넣는다. 지시어 원본은 `web/csp.config.js` 한 곳이다. 앱(Capacitor)은 `_headers`가 없어 meta CSP만 쓴다.
+  3. 적용(#84) 지시어: `default-src 'self'`, `script-src 'self'` + 해시, `style-src 'self' 'unsafe-inline'`(Svelte·Vite가 넣는 스타일, 스크립트 아님), `img-src 'self' data: blob:`(장면 굽기), `font-src 'self'`, `connect-src 'self' https://api.retro.dogu.im`, `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`(헤더만). 빌드는 글꼴을 `data:` URL로 넣지 않는다(`font-src 'self'`). 개발 서버만 `connect-src`에 `ws:`와 로컬 API 주소를 더한다.
+  4. 제3자 스크립트를 싣지 않는다(측정·오류 보고 모두 우리 API, 6·7절). 광고·위젯도 넣지 않는다.
+  5. `{@html}` 금지(`web-client.md` 2-3 lint). 사용자가 쓴 글(답, 닉네임, 한마디)은 글자로만 그린다.
 
 ### 2-6. 민감한 값 규칙
 
@@ -98,7 +100,7 @@
 
 ## 4. 요청 규칙
 
-- `lib/api` 클라이언트가 모든 요청을 보낸다. 플랫폼마다 아래가 다르다. `routes/+layout.ts`가 시작할 때 `platform.session`의 값을 `api` 클라이언트에 넘긴다.
+- `lib/api` 클라이언트가 모든 요청을 보낸다. 플랫폼마다 아래가 다르다. 앱이 시작할 때 `features/auth`의 `startSession()`이 `platform.session`의 값을 `api` 클라이언트에 넘긴다(`web-client.md` 2-2). `routes/+layout.ts`는 `startSession()`만 부른다.
 
 | | 웹 | 앱 |
 |---|---|---|

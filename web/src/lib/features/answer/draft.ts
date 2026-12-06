@@ -1,0 +1,147 @@
+// 쓰던 글(web-client-parts.md 2절). 기기 저장은 platform.storage를 거친다(localStorage를 직접 쓰지 않는다).
+// 저장 시점: 바뀌고 0.5초 뒤, 화면이 숨을 때 바로(lifecycle.onHide), 걸기 직전 바로(flush).
+// 저장에 실패하면(저장 공간 없음) 메모리의 글로 계속한다. 화면에 알리지 않는다(2-3 추천).
+import type { Draft, DraftKey, LifecycleAdapter, StorageAdapter } from '#lib/platform/index.js';
+
+export const DRAFT_DEBOUNCE_MS = 500;
+export const DRAFT_MAX_AGE_MS = 30 * 86_400_000;
+
+export type DraftAt = { code: string; questionId: string };
+export type DraftEdit = DraftAt & {
+	body: string;
+	ownerUserId: string | null;
+	baseAnswerId: string | null;
+};
+
+export interface DraftStore {
+	/** 글이 바뀔 때마다 부른다. 0.5초 뒤 저장한다. */
+	edit(e: DraftEdit): void;
+	/** 기다리는 저장을 바로 한다(걸기를 눌러 로그인 시트를 열기 직전). 실패해도 던지지 않는다. */
+	flush(): Promise<void>;
+	/** 메모리(저장 전 글 포함) → 기기 저장 순으로 찾는다. */
+	load(at: DraftAt): Promise<Draft | null>;
+	/** 걸기 성공(201) 뒤 그 글만 지운다. */
+	discard(at: DraftAt): Promise<void>;
+	/** 로그아웃·계정 삭제: draft:*와 iconDraft를 모두 지운다. seen:*는 남긴다. */
+	clearAll(): Promise<void>;
+	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. */
+	onLogin(userId: string): Promise<void>;
+	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
+	purgeExpired(): Promise<void>;
+	/** lifecycle 듣기와 타이머를 멈춘다. */
+	dispose(): void;
+}
+
+const keyOf = (at: DraftAt): DraftKey => `draft:${at.code}:${at.questionId}`;
+
+export function createDraftStore(deps: {
+	storage: StorageAdapter;
+	lifecycle: LifecycleAdapter;
+}): DraftStore {
+	const { storage, lifecycle } = deps;
+	/** 이 탭에서 쓴 글. 저장에 실패해도 여기 남는다. */
+	const memory = new Map<DraftKey, Draft>();
+	const timers = new Map<DraftKey, ReturnType<typeof setTimeout>>();
+
+	async function save(key: DraftKey): Promise<void> {
+		const t = timers.get(key);
+		if (t !== undefined) clearTimeout(t);
+		timers.delete(key);
+		const draft = memory.get(key);
+		if (!draft) return;
+		try {
+			await storage.set(key, draft);
+		} catch {
+			// 저장 공간 없음 등. 메모리의 글로 계속한다.
+		}
+	}
+
+	async function flush(): Promise<void> {
+		await Promise.all([...timers.keys()].map((k) => save(k)));
+	}
+
+	function forget(key: DraftKey): void {
+		const t = timers.get(key);
+		if (t !== undefined) clearTimeout(t);
+		timers.delete(key);
+		memory.delete(key);
+	}
+
+	async function removeQuietly(key: DraftKey | 'iconDraft'): Promise<void> {
+		try {
+			await storage.remove(key);
+		} catch {
+			// 지우지 못해도 다음 시작 때 purgeExpired·onLogin이 다시 본다.
+		}
+	}
+
+	async function storedDrafts(): Promise<[DraftKey, Draft | null][]> {
+		const keys = (await storage.keys('draft:')) as DraftKey[];
+		return Promise.all(
+			keys.map(async (k): Promise<[DraftKey, Draft | null]> => [k, await storage.get(k).catch(() => null)])
+		);
+	}
+
+	const stopHide = lifecycle.onHide(() => void flush());
+
+	return {
+		edit(e) {
+			const key = keyOf(e);
+			memory.set(key, {
+				v: 1,
+				body: e.body,
+				updatedAt: new Date().toISOString(),
+				ownerUserId: e.ownerUserId,
+				baseAnswerId: e.baseAnswerId
+			});
+			const t = timers.get(key);
+			if (t !== undefined) clearTimeout(t);
+			timers.set(
+				key,
+				setTimeout(() => void save(key), DRAFT_DEBOUNCE_MS)
+			);
+		},
+		flush,
+		async load(at) {
+			const key = keyOf(at);
+			const mem = memory.get(key);
+			if (mem) return mem;
+			try {
+				return await storage.get(key);
+			} catch {
+				return null;
+			}
+		},
+		async discard(at) {
+			const key = keyOf(at);
+			forget(key);
+			await removeQuietly(key);
+		},
+		async clearAll() {
+			for (const k of [...memory.keys()]) forget(k);
+			const keys = (await storage.keys('draft:')) as DraftKey[];
+			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);
+		},
+		async onLogin(userId) {
+			const foreign = (d: Draft | null) => d !== null && d.ownerUserId !== null && d.ownerUserId !== userId;
+			for (const [k, d] of [...memory]) if (foreign(d)) forget(k);
+			for (const [k, d] of await storedDrafts()) if (foreign(d)) await removeQuietly(k);
+		},
+		async purgeExpired() {
+			const now = Date.now();
+			const old = (d: Draft | null) => {
+				if (d === null) return false;
+				const at = Date.parse(d.updatedAt);
+				return Number.isNaN(at) || now - at > DRAFT_MAX_AGE_MS;
+			};
+			for (const [k, d] of await storedDrafts()) {
+				if (old(d) && !memory.has(k)) await removeQuietly(k);
+			}
+		},
+		dispose() {
+			stopHide();
+			for (const t of timers.values()) clearTimeout(t);
+			timers.clear();
+		}
+	};
+}

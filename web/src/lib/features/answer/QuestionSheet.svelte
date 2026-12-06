@@ -1,0 +1,215 @@
+<!--
+  공개 전 질문 시트 "질문에 답하기"(flows 2절 "질문 시트", proto-yard.md "공개 전 질문 시트", "[질문 | 함께한 사람] 전환").
+  - [질문] 먼저. 첫 줄 "하나만 걸어도 괜찮아요." 질문 줄은 시즌 주인이 정한 순서(position) 그대로, 두 줄까지.
+  - 공개일 질문(answer_phase after_reveal)은 공개 전에 없다(flows 2, #89 PM 결정: 처음 온 사람에게도 숨김).
+  - 없는 것: 개수, n/m, 진행 막대, 남의 답 본문·개수, 구역 머리글(계약에 구역 칸이 없다).
+  - 시트 제목은 칸을 바꿔도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀜, #89 보고).
+-->
+<script lang="ts">
+	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import type { SheetSize } from '#lib/ui/sheet/settle.js';
+	import { messages } from './messages';
+
+	type Props = {
+		questions: readonly SeasonQuestion[];
+		/** 내 답이 있는 질문 id */
+		answered: ReadonlySet<string>;
+		/** 서버가 준 함께한 사람(볼 수 있는 계정일 때만 있다) */
+		participants: readonly SeasonParticipant[];
+		size?: SheetSize;
+		onclose: () => void;
+		onpick: (question: SeasonQuestion) => void;
+	};
+
+	let { questions, answered, participants, size = $bindable('base'), onclose, onpick }: Props = $props();
+
+	const shown = $derived(
+		[...questions].filter((q) => q.phase === 'before_reveal').sort((a, b) => a.position - b.position)
+	);
+
+	/** 나 맨 위 → 나머지 가나다순(proto "정렬 규칙") */
+	const people = $derived([
+		...participants.filter((p) => p.isMe),
+		...participants.filter((p) => !p.isMe).sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'))
+	]);
+
+	type Tab = 'questions' | 'people';
+	let tab = $state<Tab>('questions');
+	const uid = $props.id();
+	const TABS: { id: Tab; label: string }[] = [
+		{ id: 'questions', label: messages.tabQuestions },
+		{ id: 'people', label: messages.tabPeople }
+	];
+
+	// 시트가 아래에서 올라오는 동안(220ms) 질문 줄을 숨긴다. 움직이는 줄을 누르거나 재지 않게(줄 자리는 시트가 멈춘 뒤 정해진다).
+	let list = $state<HTMLElement>();
+	let settled = $state(false);
+	$effect(() => {
+		const sheet = list?.closest<HTMLElement>('[role="dialog"]');
+		if (!sheet) return;
+		let live = true;
+		void Promise.all(sheet.getAnimations().map((a) => a.finished))
+			.catch(() => undefined)
+			.then(() => {
+				if (live) settled = true;
+			});
+		return () => {
+			live = false;
+		};
+	});
+
+	function onTabKey(e: KeyboardEvent) {
+		if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+		e.preventDefault();
+		tab = tab === 'questions' ? 'people' : 'questions';
+		document.getElementById(`${uid}-tab-${tab}`)?.focus();
+	}
+</script>
+
+<Sheet title={messages.sheetTitle} sizable bind:size {onclose}>
+	<div class="tabs" role="tablist">
+		{#each TABS as t (t.id)}
+			<button
+				type="button"
+				role="tab"
+				id="{uid}-tab-{t.id}"
+				aria-selected={tab === t.id}
+				aria-controls="{uid}-panel"
+				tabindex={tab === t.id ? 0 : -1}
+				class:on={tab === t.id}
+				onkeydown={onTabKey}
+				onclick={() => (tab = t.id)}>{t.label}</button
+			>
+		{/each}
+	</div>
+	<div id="{uid}-panel" role="tabpanel" aria-labelledby="{uid}-tab-{tab}">
+		{#if tab === 'questions'}
+			<p class="lead">{messages.sheetLead}</p>
+			<ul class="rows" class:settling={!settled} bind:this={list}>
+				{#each shown as q (q.id)}
+					{@const has = answered.has(q.id)}
+					<li>
+						<button
+							type="button"
+							class="row"
+							aria-label={has ? messages.rowMine(q.text) : messages.rowWrite(q.text)}
+							onclick={() => onpick(q)}
+						>
+							<span class="q">{q.text}</span>
+							<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{:else if people.length > 0}
+			<ul class="people">
+				{#each people as p (p.nickname)}
+					<li class:me={p.isMe}>
+						<span class="name">{p.nickname}</span>
+						{#if p.isMe}<span class="me-tag">{messages.me}</span>{/if}
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="lead">{messages.peopleBeforeHang}</p>
+		{/if}
+	</div>
+</Sheet>
+
+<style>
+	.tabs {
+		display: flex;
+		gap: 4px;
+		padding: 4px;
+		margin-bottom: 12px;
+		border-radius: var(--r);
+		background: var(--paper2);
+	}
+	.tabs button {
+		flex: 1;
+		min-height: 48px;
+		border: 2px solid transparent;
+		border-radius: calc(var(--r) - 4px);
+		background: transparent;
+		color: var(--meta);
+		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.tabs button.on {
+		border-color: var(--line);
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: var(--shadow-press);
+	}
+	.lead {
+		font: var(--t-body);
+		color: var(--tx-sub);
+		margin-bottom: 8px;
+	}
+	.rows,
+	.people {
+		list-style: none;
+		padding-bottom: 24px;
+	}
+	.rows.settling {
+		visibility: hidden;
+	}
+	.row {
+		width: 100%;
+		min-height: var(--row-h);
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 0;
+		border: 0;
+		border-bottom: 1px solid var(--hair);
+		background: none;
+		color: var(--tx);
+		text-align: left;
+		cursor: pointer;
+	}
+	.q {
+		flex: 1;
+		font: var(--t-row);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.chip {
+		flex: none;
+		padding: 4px 12px;
+		border: 2px solid var(--line);
+		border-radius: 999px;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-label);
+		box-shadow: var(--shadow-press);
+	}
+	.chip.mine {
+		background: var(--cta);
+		color: var(--cta-ink);
+	}
+	.people li {
+		min-height: var(--row-h);
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		border-bottom: 1px solid var(--hair);
+	}
+	.people li.me {
+		border-bottom: 2px solid #b9b3a4;
+	}
+	.name {
+		font: var(--t-row);
+		color: var(--tx);
+	}
+	.me-tag {
+		padding: 0 6px;
+		background: var(--cta);
+		color: var(--cta-ink);
+		font: var(--t-meta-strong);
+	}
+</style>

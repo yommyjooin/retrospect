@@ -1,0 +1,102 @@
+/* 디자인 토큰. 원본: design/current/a4-base.css(designer). 이 파일은 그 토큰 부분을 옮긴 것이다(web-client-ui.md 1-1 T1).
+   같은 이름의 값이 원본과 다르면 tests/rules/tokens-match.test.ts가 실패한다. 원본이 바뀌면 이 파일을 맞춘다.
+   옮기지 않는 것: .phone 폭·높이, .status, .kb, .toolbar 같은 시안 그림 전용 규칙.
+   시안 .phone(테마 바탕 위) → .surface-theme, .paper·.card·.sheet(종이 위) → .surface-paper. */
+:root {
+	--brand-name: "Retrospect(가칭)";
+	--reveal-name: "도착하는 날";
+	--paper: #FFFDF6;
+	--paper2: #F1EEE4;
+	--ink: #141414;
+	--sub: #4A4F57;
+	--meta: #565C66;
+	--line: #141414;
+	--hair: #D9D4C7;
+	--gold: #F5C842;
+	--red: #D7263D;
+	--orange: #FF8A1F;
+	--link: #1F5FA8;
+	--err: #A81B2E;
+	--danger: var(--err);
+	--r: 12px;
+	--r-sheet: 20px;
+	--shadow: 0 4px 0 var(--ink);
+	--shadow-press: 0 1px 0 var(--ink);
+	--f-body: "Gothic A1", "Noto Sans KR", system-ui, sans-serif;
+	--f-title: "Black Han Sans", "Title Fill", "Gothic A1", sans-serif;
+	--f-pixel: "Galmuri14", "Galmuri11", monospace;
+	--fs-1: 13px;
+	--fs-2: 14px;
+	--fs-3: 16px;
+	--fs-4: 18px;
+	--fs-5: 22px;
+	--fs-6: 26px;
+	--fs-px: 15px;
+	--lh-one: 1;
+	--lh-title: 1.25;
+	--lh-ui: 1.4;
+	--lh-body: 1.6;
+	--lh-read: 1.7;
+	--t-screen: 400 var(--fs-6) / var(--lh-title) var(--f-title);
+	--t-scene: 400 var(--fs-5) / var(--lh-title) var(--f-title);
+	--t-title: 700 var(--fs-4) / var(--lh-ui) var(--f-body);
+	--t-row: 700 var(--fs-3) / var(--lh-ui) var(--f-body);
+	--t-body: 400 var(--fs-3) / var(--lh-body) var(--f-body);
+	--t-body-strong: 700 var(--fs-3) / var(--lh-body) var(--f-body);
+	--t-read: 400 var(--fs-4) / var(--lh-read) var(--f-body);
+	--t-input: 400 var(--fs-4) / var(--lh-ui) var(--f-body);
+	--t-label: 700 var(--fs-2) / var(--lh-ui) var(--f-body);
+	--t-button: 700 var(--fs-4) / var(--lh-ui) var(--f-body);
+	--t-button-s: 700 var(--fs-3) / var(--lh-ui) var(--f-body);
+	--t-error: 700 var(--fs-2) / var(--lh-body) var(--f-body);
+	--t-meta: 400 var(--fs-1) / var(--lh-ui) var(--f-body);
+	--t-meta-strong: 700 var(--fs-1) / var(--lh-ui) var(--f-body);
+	--t-pixel: 400 var(--fs-px) / var(--lh-one) var(--f-pixel);
+	--t-code: 700 var(--fs-6) / var(--lh-one) var(--f-body);
+	--pad: 20px;
+	--tab-h: 64px;
+	--btn-h: 56px;
+	--row-h: 56px;
+}
+
+/* 색 테마(web-client-ui.md 1-3). 기본은 남색(app.html의 <html class="theme-night">). 시즌 화면 맨 바깥이 바꾼다. */
+.theme-fir {
+	--bg: #1E4D36;
+	--bg2: #163B29;
+	--on-bg: #FFFFFF;
+	--on-bg-sub: #CFE3D6;
+	--cta: #F5C842;
+	--cta-ink: #141414;
+	--accent: #D7263D;
+	--tab-bg: #122F21;
+	--tab-on: #F5C842;
+	--tab-ink: #CFE3D6;
+}
+.theme-night {
+	--bg: #16224A;
+	--bg2: #0F1836;
+	--on-bg: #FFFFFF;
+	--on-bg-sub: #C9D3EE;
+	--cta: #FF8A1F;
+	--cta-ink: #141414;
+	--accent: #F5C842;
+	--tab-bg: #0D1530;
+	--tab-on: #FF8A1F;
+	--tab-ink: #C9D3EE;
+}
+
+/* 면 글자색(system.md 1-4): 테마 바탕 위 / 종이 위 */
+.surface-theme {
+	--tx: var(--on-bg);
+	--tx-sub: var(--on-bg-sub);
+	--tx-meta: var(--on-bg-sub);
+	--tx-link: var(--on-bg);
+	--title-shadow: 2px 2px 0 var(--ink);
+}
+.surface-paper {
+	--tx: var(--ink);
+	--tx-sub: var(--sub);
+	--tx-meta: var(--meta);
+	--tx-link: var(--link);
+	--title-shadow: none;
+}

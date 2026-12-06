@@ -1,0 +1,24 @@
+// lib/api 진입점. 생성 타입(schema.d.ts)은 여기서 내보내지 않는다(web-client-rules.md 1-1).
+export { API_BASE_URL } from './config';
+export { buildUrl, createApiClient } from './client';
+export type {
+	ApiClient,
+	ApiClientOptions,
+	ApiMethod,
+	ApiPath,
+	ApiResponse,
+	RequestOptions,
+	SessionTransport
+} from './client';
+export { send } from './result';
+export type { ApiResult } from './result';
+export type * from './wire';
+export { toAnswerView, toAnswerViews } from './answers';
+export type {
+	AnswerItemWire,
+	AnswerView,
+	AnswerViewOptions,
+	MyAnswer,
+	OpenAnswer,
+	SealedAnswer
+} from './answers';
