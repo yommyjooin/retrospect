@@ -27,8 +27,8 @@ from app.api.answers import _STATUS, answer_item
 from app.core import locks
 from app.core import text as core_text
 from app.db.models import Answer, Question, Season, User
+from app.features.seasons import service as seasons_service
 from app.services import answering, nicknames
-from app.services import seasons as seasons_service
 from app.services.answers import AnswerView
 
 SM = async_sessionmaker[AsyncSession]

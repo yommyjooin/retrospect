@@ -15,16 +15,16 @@ import pytest
 from sqlalchemy import event
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.api.seasons import invite_season, season_detail
 from app.core import locks, text
 from app.core.limits import Limited
 from app.db.models import Answer, AuthSession, Season, User
 from app.features.auth.api import _TOKEN68_BEARER as AUTH_BEARER
 from app.features.auth.api import bearer_token
 from app.features.auth.service import session_user_id
+from app.features.seasons import service
+from app.features.seasons.api import invite_season, season_detail
 from app.invite_codes import is_normal_form
 from app.security.tokens import token_digest
-from app.services import seasons as service
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
@@ -106,15 +106,6 @@ def test_creation_limit_waits_for_the_earliest_creation_in_the_window() -> None:
     times = [T0 + i * SEC for i in range(25)]  # 한도보다 많아도(직접 넣은 행) 가장 이른 것 기준
     assert service.creation_limit(times, now) == Limited(19 * 3600)
     assert service.creation_limit(times[:19], now) is None
-
-
-def test_newest_first_breaks_ties_by_id_string() -> None:
-    def view(created: datetime, sid: uuid.UUID) -> service.SeasonView:
-        return service.SeasonView(sid, "t", None, "tree", "link", T0, created, "AAAAAAAA", ())
-
-    ids = sorted((uuid.uuid4() for _ in range(5)), key=str)
-    views = [view(T0, ids[3]), view(T0 + SEC, ids[4]), view(T0, ids[0]), view(T0, ids[2])]
-    assert [v.id for v in service.newest_first(views)] == [ids[4], ids[0], ids[2], ids[3]]
 
 
 def test_lock_key_is_a_stable_int4() -> None:

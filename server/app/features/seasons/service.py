@@ -354,12 +354,6 @@ async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[Seaso
     ]
 
 
-def newest_first(views: Iterable[SeasonView]) -> list[SeasonView]:
-    """`created_at` 내림차순, 같으면 `id` 문자열 오름차순."""
-    by_id = sorted(views, key=lambda v: str(v.id))
-    return sorted(by_id, key=lambda v: v.created_at, reverse=True)
-
-
 async def list_seasons(
     session: AsyncSession,
     owner_id: uuid.UUID,

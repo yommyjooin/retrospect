@@ -27,7 +27,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.seasons import invite_season
 from app.core.clock import Clock
 from app.core.http import (
     encode_cursor,
@@ -38,11 +37,11 @@ from app.core.http import (
 )
 from app.core.text import parse_uuid
 from app.features.auth import logged_in
+from app.features.seasons import find_by_invite_code, invite_season
 from app.invite_codes import normalize_invite_code
 from app.services import answering as service
 from app.services import nicknames
 from app.services.answers import AnswerView
-from app.services.seasons import find_by_invite_code
 
 _WHAT = "answer"
 

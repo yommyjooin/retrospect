@@ -45,14 +45,15 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from app.api.account_delete import AccountDeleteDeps
 from app.api.account_delete import router as account_delete_router
 from app.api.answers import AnswerDeps, answers_router, invite_answers_router, me_router
-from app.api.seasons import SeasonDeps, invites_router, seasons_router
 from app.config import DatabaseSettings, Settings
 from app.core.http import log_failure, unavailable
 from app.db.session import create_engine, create_sessionmaker
 from app.features.auth import AuthDeps
 from app.features.auth import router as auth_router
+from app.features.seasons import SeasonDeps, invites_router, seasons_router
 from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
+from app.services.answering import people_count
 from app.sms import ConsoleSender, SmsSender
 
 logger = logging.getLogger(__name__)
@@ -243,7 +244,7 @@ def create_app(
         if engine is not None and crypto is not None:
             sessionmaker = create_sessionmaker(engine)
             app.state.auth = AuthDeps(sessionmaker, crypto, sender, now)
-            app.state.seasons = SeasonDeps(sessionmaker, now, new_code)
+            app.state.seasons = SeasonDeps(sessionmaker, now, new_code, people_count)
             app.state.answers = AnswerDeps(sessionmaker, now)
             app.state.account_delete = AccountDeleteDeps(sessionmaker, crypto, sender, now)
         try:
