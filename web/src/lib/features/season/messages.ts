@@ -18,7 +18,7 @@ export const messages = {
 	 * 초대 말풍선(2-1, 미정). 시즌 주인 닉네임은 InviteSeason에 없어 말하는 이 줄("솔방울님의 초대")을 두지 않는다.
 	 * 닉네임 없이 쓸 수 있는 임시 문구다(#89 PM 결정).
 	 */
-	inviteBubble: (day: string) => `트리에 답을 하나 걸어 줘요. ${day}에 함께 공개돼요.`,
+	inviteBubble: (day: string) => `트리에 답을 하나 남겨 줘요. ${day}에 함께 공개돼요.`,
 	/** 첫 진입 안내(proto 그대로). 두 줄로 정해 둔다(12-05) */
 	entryHint: ['트리를 누르면', '질문에 답할 수 있어요'],
 	errors: {

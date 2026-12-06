@@ -1,7 +1,8 @@
 // 로그인 상태(web-client-auth.md 2-2). 메모리에만 둔다. 기기 저장소에 쓰지 않는다.
-// 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전. 로그인했으면 GET /me/nickname으로 닉네임을 안다.
+// 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전. 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
+// (둘 다 null이면 닉네임 짓기 전, 계약 answers #76 2a).
 // 웹은 토큰을 읽지도 저장하지도 않는다(세션은 API 쿠키). 로그인 응답 본문의 token도 읽지 않는다.
-import { send, type CurrentUserWire, type MyNicknameWire } from '#lib/api/index.js';
+import { send, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
 import { emitLogin, emitLogout } from './events';
 import { startSession } from './session';
@@ -14,6 +15,8 @@ class AuthState {
 	userId = $state<string | null>(null);
 	/** 내 닉네임. null이면 닉네임 짓기 전(또는 로그인 전) */
 	nickname = $state<string | null>(null);
+	/** 내 사람 아이콘(서버 값). 닉네임과 함께 있거나 함께 없다 */
+	icon = $state<IconWire | null>(null);
 }
 
 /** 화면이 읽는 로그인 상태 */
@@ -24,13 +27,21 @@ function setOut(): void {
 	auth.status = 'out';
 	auth.userId = null;
 	auth.nickname = null;
+	auth.icon = null;
 }
 
-async function readNickname(): Promise<void> {
+async function readProfile(): Promise<void> {
 	const api = await startSession();
-	const res = await send<MyNicknameWire>(api, 'GET', '/me/nickname');
-	if (res.ok) auth.nickname = res.data.nickname;
-	else if (res.status === 401) setOut();
+	const res = await send<MyProfileWire>(api, 'GET', '/me/profile');
+	if (res.ok) {
+		auth.nickname = res.data.nickname;
+		auth.icon = res.data.icon;
+	} else if (res.status === 401) setOut();
+}
+
+/** 닉네임·아이콘을 서버에서 다시 읽는다(409 profile_exists 뒤: 다른 기기에서 이미 지었다) */
+export async function refreshProfile(): Promise<void> {
+	await readProfile();
 }
 
 let checking: Promise<void> | null = null;
@@ -45,7 +56,7 @@ async function check(): Promise<void> {
 	}
 	const before = auth.userId;
 	auth.userId = res.data.user.id;
-	await readNickname();
+	await readProfile();
 	if (auth.userId !== null) auth.status = 'in';
 	if (before !== auth.userId && auth.userId !== null) emitLogin(auth.userId);
 }
@@ -62,12 +73,13 @@ export function recheckSession(): Promise<void> {
 	return checking;
 }
 
-/** 인증번호 확인 성공 뒤(서버가 쿠키를 줬다). 닉네임을 다시 읽는다 */
+/** 인증번호 확인 성공 뒤(서버가 쿠키를 줬다). 닉네임·아이콘을 다시 읽는다 */
 export async function markLoggedIn(userId: string): Promise<void> {
 	auth.userId = userId;
 	auth.nickname = null;
+	auth.icon = null;
 	checking = Promise.resolve();
-	await readNickname();
+	await readProfile();
 	if (auth.userId === null) return;
 	auth.status = 'in';
 	emitLogin(userId);
@@ -80,9 +92,10 @@ export function markLoggedOut(): void {
 	checking = Promise.resolve();
 }
 
-/** 닉네임을 저장했다 */
-export function markNickname(nickname: string): void {
+/** 처음 짓기를 저장했다(POST /me/profile 201·200) */
+export function markProfile(nickname: string, icon: IconWire): void {
 	auth.nickname = nickname;
+	auth.icon = icon;
 }
 
 /** 로그아웃: 서버 세션을 끝내고 이 기기의 쓰던 글을 지운다(D-8). 화면(더보기)은 다음 이슈 */
