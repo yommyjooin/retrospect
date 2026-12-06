@@ -14,6 +14,18 @@
 - **막힌 것**: 없음.
 - **다음 시작점**: #123 + #116(2·3·4번), `web/src/lib/**/messages.ts`.
 
+---
+
+## 2026-12-06 (4) — #132 CI 줄이기: 트리거 나누기, 경로 필터 (PM → 서브에이전트)
+
+브랜치 `ci/132-trim-actions`, worktree `/home/claude/wt-132`.
+
+- **한 일**: "PR 제목"·"인수 테스트 보호"를 `.github/workflows/pr-checks.yml`로 옮김(모든 PR 이벤트). `ci.yml`은 `opened, synchronize, reopened`와 `main` push만. "변경 경로 감지" job(`dorny/paths-filter@v4`) + job 수준 `if`로 image·server(← server)·web(← web, server, `design/current/a4-base.css`)·e2e(← web) 건너뜀, `.github/workflows/**`는 모두. `workflow.md`에 "CI가 도는 때".
+- **결정과 이유**: job 수준 `if`만으로 한 파일에 두면 `edited` 실행이 같은 concurrency 그룹의 무거운 실행을 취소하고 "건너뜀"(=통과)으로 덮을 수 있어 파일을 나눔(그룹 `pr-checks-…`/`ci-…`). 감지 job이 실패하거나 push면 출력이 비어 무거운 job이 모두 돈다(`!= 'false'`, 실패 시 열림). job `name:`은 그대로.
+- **남은 일**: 머지 뒤 실제 PR에서 건너뜀이 필수 검사를 통과시키는지 확인. 결제 한도(12-06 초과)가 풀려야 Actions가 돈다.
+- **막힌 것**: Actions 결제 한도. 검증은 actionlint와 이벤트×경로 표로만 함.
+- **다음 시작점**: `.github/workflows/ci.yml`, `.github/workflows/pr-checks.yml`.
+
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
 브랜치 `design/flow-01-02-copy-8th`.
@@ -164,6 +176,19 @@
   - 흐름 02 md "PM 확인"의 계약에 없는 것(질문 30개·100자, 구역·보탠 사람, 나만 보는 채로 본문 고치기, 보태기 마감 시각) → #76 다음 덩어리.
 - **막힌 것**: 없음.
 - **다음 시작점**: 두 PR 머지(대표 승인) 뒤 claude.ai 프로젝트 문서 `session-prompts.md`의 "흐름 02가 확정된 뒤 연다" 줄: A(문구), 흐름 03, 흐름 04. 흐름 03은 `design/current/proto-yard.html`과 `docs/design/flows.md` 6·7절부터.
+
+---
+
+## 2026-12-06 — #95 좁은 화면 사람 버튼 겹침 없애기 (PM, designer, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/95-narrow-seats`(#88 위에 쌓음).
+
+- **결정(대표, 12-06)**: 앞줄 자리 수 = floor(W/48)(최대 8), 남는 자리는 뒷줄로. 겹치는 곳이 남으면 누른 점에서 가장 가까운 버튼. 48px 하한 유지. 근거: WCAG 2.2 SC 2.5.8, 겹침 띠 자체를 없애는 것이 오탭을 줄인다.
+- **PM 확정**: 288px 미만도 6+4(뒷줄 칸이 넷 — 5+5는 밑동·선물을 가림). 남는 겹침 (288−W)/5 px는 가장 가까운 버튼으로.
+- **한 일**: designer가 proto-yard.md·html에 "좁은 화면 자리 배치"(줄별 자리 수, B0–B3 칸, 자리→칸 고정, 버튼 밀기, 트리 아래끝 먼저 깎기, 화면별 표)를 정했다(14a8406). test-designer가 인수 테스트를 더했다(3a4eeb4, acceptance-change). frontend-dev가 seats.ts(폭으로 계산), hit.ts(뒷줄 버튼별 밀기, treeBox 순서, pickPersonAt), Scene.svelte(클릭 좌표로 가장 가까운 사람), watch.ts(첫 구도 즉시)를 고쳤다(824cc6a).
+- **검수**: qa-reviewer 통과. vitest 354(장면 인수 254), e2e 82, 반복 222/222. 변형 18개 중 17개 잡힘. 288px 이상 실제 브라우저에서 버튼 겹침 0, 키보드 11개 모두 자기 버튼.
+- **남은 일**(#98에 더함): watch.ts 첫 구도 즉시 계산을 지키는 테스트 없음(되돌려도 통과), 240px 띠 가장자리 0.5px 안 마우스 클릭 오판(좌표를 버튼 안으로 당겨 pickPersonAt). 7+3 뒷줄 한쪽 치우침, 뒷줄 안쪽이 트리 맨 아래 층 양쪽을 가림(designer #96).
+- **다음 시작점**: #98, #96.
 
 ---
 
