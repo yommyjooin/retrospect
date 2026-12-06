@@ -309,7 +309,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .scn .bigfig{position:absolute;left:50%;top:100px;margin-left:-50px;width:100px;height:110px}
 .facebar{flex:none;display:flex;justify-content:center;padding:12px var(--pad) 0}
 .facebar .btn{gap:8px}
-/* 12-07 11차: "다른 얼굴" 아래 꼬리표 자리(긴 429 기다림 .errtag.wait / 첫 후보 실패 .errtag). 좌우 여백은 칸과 같다 */
+/* 12-07 2차: "다른 얼굴" 아래 꼬리표 자리(긴 429 기다림 .errtag.wait / 첫 후보 실패 .errtag). 좌우 여백은 칸과 같다 */
 .faceslot{flex:none;padding:0 var(--pad)}
 /* 12-05 닉네임 화면: 제목·장면·"다른 얼굴"·칸이 한 스크롤 영역(.nickscroll), 주 버튼(.cta)만 아래 고정.
    키보드가 열리면 칸 라벨(넘치면 칸)이 스크롤 영역 맨 위에 오게, 닫혀 있으면 오류·제안 끝이 보이게 스크롤한다(fitNick) */
@@ -1039,7 +1039,7 @@ function App(phone,cfg){
  /* ----- 4-B. 닉네임 짓기 (final 1-1 칸 + 1-2 사람 아이콘 받기, 12-05 Q4-7 한 화면) ----- */
  /* 5-2 이미 있는 닉네임은 12-05 대표 A안(작은 칩). 장면은 5-1과 같다 */
  var KB=!!phone.querySelector(".kbd");
- /* 12-07 11차 얼굴 안내. 시안의 서버 응답: cfg.faceApi "ok" | "taken"(남길 때 icon_taken 한 번) | "gap"·"long"(다른 얼굴 429, Retry-After = cfg.fra)
+ /* 12-07 2차 얼굴 안내. 시안의 서버 응답: cfg.faceApi "ok" | "taken"(남길 때 icon_taken 한 번) | "gap"·"long"(다른 얼굴 429, Retry-After = cfg.fra)
     | "first"(처음 후보를 못 받음 + 기기 임시 저장 얼굴 없음). 남은 횟수는 어디에도 보이지 않는다(서버도 주지 않음) */
  var FA=cfg.faceApi||"ok",FRA=cfg.fra||{gap:42,long:1500}[FA]||0,FT=null;
  function openNick(){var hang=S.pending&&S.pending.kind==="hang";
@@ -1257,11 +1257,11 @@ var SHOTS=[
  {id:"5-2L",t:"이미 있는 닉네임 · 긴 닉네임 (키보드 닫힘)",n:"칩이 여러 줄이 되면 오류·제안 끝이 보이게 화면 안에서 위로 스크롤한다. 제목이 가려지는 것은 받아들임(12-05 대표).",run:function(a){toOtp(a);a.otp("123456");a.nick("크리스마스눈사람");a.nickOk();}},
  {id:"5-2S",t:"이미 있는 닉네임 · 띄어쓰기만 다름 (\"털 실\")",n:"비교는 띄어쓰기를 무시한다(12-06 8차): \"털 실\" = \"털실\" → 이미 있음. 칸에는 쓴 그대로 남고, 제안 칩은 \"포근한 털실\"처럼 띄어쓰기를 뺀 닉네임에 꾸밈말을 붙인다.",run:function(a){toOtp(a);a.otp("123456");a.nick("털 실");a.nickOk();}},
  {id:"5-2Z",t:"이미 있는 닉네임 · 제안 0개",n:"제안이 하나도 없으면(만든 제안이 모두 이미 있음) \"아래에서 고르거나\"를 뺀 문장 \"이미 있는 닉네임이라, 다른 닉네임을 지어 주세요.\"(12-06 9차 26). 칩 없음.",cfg:{noSug:true},run:function(a){toOtp(a);a.otp("123456");a.nick("털실");a.nickOk();}},
- {id:"5-4",t:"얼굴 · 남길 때 다른 사람이 먼저 받음 (icon_taken)",n:"12-07 11차 46: 새 얼굴로 바꾸고 토스트 \"그 얼굴은 방금 다른 사람이 받아서, 새 얼굴로 바꿨어요\". 스크린리더는 이어서 \"새 얼굴: …\". 저절로 다시 보내지 않는다(닉네임은 칸에 그대로, \"이 이름으로 남기기\"를 다시 누른다).",cfg:{faceApi:"taken"},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
- {id:"5-5",t:"다른 얼굴 · 짧은 429 (Retry-After 42초)",n:"12-07 11차 47: 60초 이하면 꺼진 버튼에 남은 시간 \"다른 얼굴 0:42\"(17번과 같은 모양, 점선·속 비움). 0이 되면 켜진다. 안내 문장·남은 횟수 없음.",cfg:{faceApi:"gap",fra:42},run:function(a){toOtp(a);a.otp("123456");a.face();}},
- {id:"5-6",t:"다른 얼굴 · 긴 429 (Retry-After 1500초)",n:"12-07 11차 48: 61초 이상이면 버튼을 끄고(초 없음) 아래 기다림 꼬리표(먹 글 + 모래시계) \"새 얼굴은 25분쯤 뒤에 다시 받을 수 있어요.\" 길이는 waitLen 5분 단위 올림.",cfg:{faceApi:"long",fra:1500},run:function(a){toOtp(a);a.otp("123456");a.face();}},
+ {id:"5-4",t:"얼굴 · 남길 때 다른 사람이 먼저 받음 (icon_taken)",n:"12-07 2차 46: 새 얼굴로 바꾸고 토스트 \"그 얼굴은 방금 다른 사람이 받아서, 새 얼굴로 바꿨어요\". 스크린리더는 이어서 \"새 얼굴: …\". 저절로 다시 보내지 않는다(닉네임은 칸에 그대로, \"이 이름으로 남기기\"를 다시 누른다).",cfg:{faceApi:"taken"},run:function(a){toOtp(a);a.otp("123456");a.nick("포근한 털실");a.nickOk();}},
+ {id:"5-5",t:"다른 얼굴 · 짧은 429 (Retry-After 42초)",n:"12-07 2차 47: 60초 이하면 꺼진 버튼에 남은 시간 \"다른 얼굴 0:42\"(17번과 같은 모양, 점선·속 비움). 0이 되면 켜진다. 안내 문장·남은 횟수 없음.",cfg:{faceApi:"gap",fra:42},run:function(a){toOtp(a);a.otp("123456");a.face();}},
+ {id:"5-6",t:"다른 얼굴 · 긴 429 (Retry-After 1500초)",n:"12-07 2차 48: 61초 이상이면 버튼을 끄고(초 없음) 아래 기다림 꼬리표(먹 글 + 모래시계) \"새 얼굴은 25분쯤 뒤에 다시 받을 수 있어요.\" 길이는 waitLen 5분 단위 올림.",cfg:{faceApi:"long",fra:1500},run:function(a){toOtp(a);a.otp("123456");a.face();}},
  {id:"5-6B",t:"다른 얼굴 · 긴 429 (Retry-After 3600초)",n:"올린 값이 60분이면 \"1시간쯤\"(11차 48, 4-7B와 같은 규칙). 시간 단위(2시간쯤 …)는 쓰지 않는다.",cfg:{faceApi:"long",fra:3600},run:function(a){toOtp(a);a.otp("123456");a.face();}},
- {id:"5-7",t:"얼굴 · 처음 후보를 못 받음 (임시 저장 없음)",n:"12-07 11차 49: 얼굴 칸은 장면만, 사람 없음. \"다른 얼굴\" 아래 오류 꼬리표 한 문장 \"얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.\"(까닭을 나누지 않음). \"이 이름으로 남기기\"는 꺼짐. \"다른 얼굴\"로 받으면 꼬리표가 사라지고 켜진다.",cfg:{faceApi:"first"},run:function(a){toOtp(a);a.otp("123456");}},
+ {id:"5-7",t:"얼굴 · 처음 후보를 못 받음 (임시 저장 없음)",n:"12-07 2차 49: 얼굴 칸은 장면만, 사람 없음. \"다른 얼굴\" 아래 오류 꼬리표 한 문장 \"얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.\"(까닭을 나누지 않음). \"이 이름으로 남기기\"는 꺼짐. \"다른 얼굴\"로 받으면 꼬리표가 사라지고 켜진다.",cfg:{faceApi:"first"},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-7K",t:"얼굴 · 처음 후보를 못 받음 · 키보드 열림",n:"키보드가 열리면 fitNick이 칸 라벨을 위로 올리려 하지만 칸 아래가 짧아 스크롤 끝에서 멈춘다. 그래서 \"다른 얼굴\"·꼬리표·칸·꺼진 주 버튼이 키보드 위에 함께 보인다. 칸에 쓰는 것은 막지 않는다(주 버튼만 꺼짐).",cfg:{faceApi:"first",kb:true},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-3",t:"닉네임 짓기 (시즌 만들기에서)",n:"같은 화면, 주 버튼만 \"이 이름으로 시작하기\". 아이콘은 들어올 때마다 무작위(여기는 견본 3).",cfg:{face:2},run:function(a){a.entry();a.create();a.loginPhone();a.phone("01012345678");a.sendOtp();a.otp("123456");}},
  {g:"5 · 남긴 뒤",s:""},
