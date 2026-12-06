@@ -355,6 +355,18 @@
             "title": "Object Type",
             "type": "string"
           },
+          "owner_nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "시즌 주인의 지금 닉네임. 주인이 없거나 닉네임이 없으면 null",
+            "title": "Owner Nickname"
+          },
           "people_count": {
             "description": "함께한 사람 수",
             "minimum": 0.0,
@@ -397,7 +409,8 @@
           "object_type",
           "reveal_at",
           "questions",
-          "people_count"
+          "people_count",
+          "owner_nickname"
         ],
         "title": "InviteSeason",
         "type": "object"

@@ -8,6 +8,7 @@
 // - 번호 끝자리: 0000 쓰던 번호(닉네임 "털실") · 1111 쓰던 번호(닉네임 전) · 4201 받기 429 42초 · 4202 1800초 · 4203 86400초.
 // - 닉네임: 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409), 운영자는 막힘(400).
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 걸면 걸린다).
+// - 시즌 주인 닉네임(owner_nickname): 솔방울.
 // 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다.
 import { delay, http, HttpResponse } from 'msw';
 
@@ -92,7 +93,9 @@ function season() {
 		object_type: 'tree' as const,
 		reveal_at: revealAt(),
 		questions: QUESTIONS,
-		people_count: people().length
+		people_count: people().length,
+		// 시즌 주인의 지금 닉네임, 없으면 null(계약 seasons InviteSeason, #99). 모의 주인은 솔방울이다.
+		owner_nickname: '솔방울'
 	};
 }
 
