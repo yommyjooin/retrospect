@@ -68,7 +68,8 @@ describe('부위 목록', () => {
 	it('범위 밖 값·빠진 키는 기본 아이콘으로 그린다(던지지 않는다), 더 있는 키는 버린다', () => {
 		expect(toPersonIcon({ ...DOC, skin: 5 })).toEqual(DEFAULT_ICON);
 		expect(toPersonIcon({ ...DOC, hair_color: 1.5 })).toEqual(DEFAULT_ICON);
-		const { scarf_color: _drop, ...missing } = DOC;
+		const missing: Record<string, number> = { ...DOC };
+		delete missing.scarf_color;
 		expect(toPersonIcon(missing)).toEqual(DEFAULT_ICON);
 		expect(toPersonIcon(null)).toEqual(DEFAULT_ICON);
 		expect(toPersonIcon({ ...DOC, later_part: 3 })).toEqual(DOC);
