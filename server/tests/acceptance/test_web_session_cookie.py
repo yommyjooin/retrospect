@@ -30,6 +30,7 @@ from tests.acceptance.support import (
     wrong_code,
 )
 from tests.acceptance.support_answers import Person
+from tests.acceptance.support_icons import assert_icon, fresh_icon
 from tests.acceptance.support_web import (
     SESSION_COOKIE,
     WebApi,
@@ -298,6 +299,7 @@ def test_cookie_401_is_the_same_on_seasons_answers_and_account_delete_endpoints(
     for method, path in [
         ("GET", "/seasons"),
         ("GET", "/me/nickname"),
+        ("GET", "/me/profile"),
         ("GET", "/me/delete/preview"),
         ("GET", "/invites/K7MQXP2R/summary"),
     ]:
@@ -306,6 +308,8 @@ def test_cookie_401_is_the_same_on_seasons_answers_and_account_delete_endpoints(
     for method, path, body in [
         ("POST", "/seasons", {"title": "t", "questions": ["q"]}),
         ("PUT", "/me/nickname", {"nickname": "지니"}),
+        ("POST", "/me/profile", {"nickname": "지니", "icon": fresh_icon()}),
+        ("POST", "/me/icon-candidates", None),
         ("POST", "/me/delete/otp", None),
         ("POST", "/me/delete", {"code": "123456"}),
         ("POST", "/auth/logout", None),
@@ -460,6 +464,31 @@ def test_a_cookie_session_reads_and_changes_its_own_nickname(web: WebApi) -> Non
     assert got.status_code == 200, got.text
     assert got.json()["nickname"] == "지니"
     assert web.get_nickname(p.token).json()["nickname"] == "지니"
+
+
+def test_a_cookie_session_reads_its_profile_gets_icon_candidates_and_makes_its_profile(
+    web: WebApi,
+) -> None:
+    p = web.web_login()
+    before = web.send("GET", "/me/profile", cookie=p.token)
+    assert before.status_code == 200, before.text
+    assert before.json() == {"nickname": None, "icon": None}
+    cands = web.send("POST", "/me/icon-candidates", cookie=p.token)
+    assert cands.status_code == 200, cands.text
+    candidates = cands.json()["candidates"]
+    assert len(candidates) == 8
+    chosen = assert_icon(candidates[0])
+    made = web.send(
+        "POST", "/me/profile", cookie=p.token, json={"nickname": "지니", "icon": chosen}
+    )
+    assert made.status_code == 201, made.text
+    assert made.json() == {"nickname": "지니", "icon": chosen}
+    after = web.send("GET", "/me/profile", cookie=p.token)
+    assert after.status_code == 200, after.text
+    assert after.json() == {"nickname": "지니", "icon": chosen}
+    assert web.get_profile(p.token).json() == {"nickname": "지니", "icon": chosen}
+    for resp in (before, cands, made, after):
+        assert_no_session_cookie(resp)
 
 
 def test_endpoints_without_login_ignore_an_unknown_session_cookie(web: WebApi) -> None:
