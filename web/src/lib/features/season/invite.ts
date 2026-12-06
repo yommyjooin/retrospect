@@ -2,6 +2,7 @@
 // 화면 모델에는 개수(answer_count)를 두지 않는다(flows 2 "없는 것", 12-04 Q2-5). 남의 닉네임은 서버가 볼 수 있는 계정에만 준다.
 import {
 	send,
+	type IconWire,
 	type InviteResultWire,
 	type InviteSeasonWire,
 	type SummaryResultWire
@@ -31,6 +32,8 @@ export interface InviteSeason {
 export interface SeasonParticipant {
 	readonly nickname: string;
 	readonly isMe: boolean;
+	/** 그 계정의 지금 아이콘(계약 answers.md SeasonSummary.participants[].icon, #76 2a) */
+	readonly icon: IconWire;
 }
 
 /** 로그인한 사람에게 더 보이는 것(시즌 요약). 개수는 버린다 */
@@ -97,7 +100,7 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 		value: {
 			isParticipant: res.data.viewer.is_participant,
 			isOwner: res.data.viewer.is_owner,
-			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me })) : [],
+			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
 			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : [])
 		}
 	};
