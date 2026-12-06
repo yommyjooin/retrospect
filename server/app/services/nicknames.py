@@ -9,8 +9,8 @@
 - 키는 파이썬에서만 계산한다. DB의 `lower()`는 정렬 규칙(locale)과 서버 버전에 따라 달라질 수 있어
   키를 DB CHECK로 묶지 않는다. 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
   import하지 않는다).
-- 닉네임 바꾸기는 새 `nickname_key`마다 트랜잭션 안의 `pg_advisory_xact_lock`(키의 SHA-256 앞
-  4바이트)으로 줄 세운다. 어떤 키를 쓰는(UPDATE) 트랜잭션은 그 키의 잠금을 쥔 하나뿐이다
+- 닉네임 바꾸기는 새 `nickname_key`마다 트랜잭션 안의 advisory lock(`app.core.locks`, 키의 SHA-256
+  앞 4바이트)으로 줄 세운다. 어떤 키를 쓰는(UPDATE) 트랜잭션은 그 키의 잠금을 쥔 하나뿐이다
   (`nickname_key`를 쓰는 곳은 `set_nickname`뿐). 그래서 같은 키를 동시에 요청하면 하나만 200이고
   나머지는 409다. 다른 계정이 그 키를 떠나는 중이면(커밋 전) READ COMMITTED 스냅샷에 옛 값이 보여
   409다. 두 계정이 서로의 닉네임으로 맞바꾸려 하면 둘 다 409다. 어느 경우든 UNIQUE 위반에 닿지
@@ -28,23 +28,19 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import unicodedata
 import uuid
 from dataclasses import dataclass
 from typing import Final
 
-from sqlalchemy import Integer, func, literal, select, update
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locks import RETN, advisory_xact_lock, hashed_lock_key
 from app.db.models import Answer, User
 
 NICKNAME_MAX: Final = 20
-
-# pg_advisory_xact_lock(int4, int4)의 첫 키. 인증("RETR"), 시즌 생성("RETS")과 겹치지 않게
-# 고정("RETN"). 둘째 키는 새 `nickname_key`에서 뽑는다(`_lock_key`).
-NICKNAME_LOCK_NAMESPACE: Final = 0x5245544E
 
 ZWJ: Final = "\u200d"
 VS15: Final = "\ufe0e"
@@ -163,7 +159,7 @@ async def get_nickname(session: AsyncSession, user_id: uuid.UUID) -> str | None:
 
 def _lock_key(key: str) -> int:
     """`nickname_key`의 SHA-256 앞 4바이트(signed int4). 겹쳐도 줄을 더 세울 뿐이다."""
-    return int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest()[:4], "big", signed=True)
+    return hashed_lock_key(key.encode("utf-8"))
 
 
 async def set_nickname(
@@ -171,13 +167,8 @@ async def set_nickname(
 ) -> str | NicknameTaken:
     """`nickname`은 `parse_nickname`을 통과한 값이다. 바꾼 값 또는 `NicknameTaken`."""
     key = nickname_key_of(nickname)
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                literal(NICKNAME_LOCK_NAMESPACE, Integer), literal(_lock_key(key), Integer)
-            )
-        )
-    )
+    # 네임스페이스 "RETN", 둘째 키는 새 `nickname_key`에서 뽑는다(`_lock_key`).
+    await advisory_xact_lock(session, RETN, _lock_key(key))
     # 잠근 뒤의 문장은 READ COMMITTED 새 스냅샷이라, 앞서 잠갔던 요청이 커밋한 값을 본다.
     taken = await session.scalar(
         select(User.id).where(User.nickname_key == key, User.id != user_id).limit(1)

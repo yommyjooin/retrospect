@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.auth import _BEARER
 from app.config import Settings
+from app.core import locks
 from app.db.models import AuthPhoneState, AuthSession, Otp
 from app.main import create_app
 from app.security.keys import PhoneCrypto, generate_plaintext_keysets, load_phone_crypto
@@ -92,7 +93,7 @@ def test_advisory_lock_key_is_a_stable_int4(crypto: PhoneCrypto) -> None:
     key = service.advisory_lock_key(h)
     assert key == service.advisory_lock_key(h)
     assert -(2**31) <= key < 2**31
-    assert -(2**31) <= service.ADVISORY_LOCK_NAMESPACE < 2**31
+    assert -(2**31) <= locks.RETR < 2**31
 
 
 @pytest.mark.parametrize(

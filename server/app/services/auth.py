@@ -2,8 +2,8 @@
 
 - 모든 상태(인증번호, 횟수 제한, 연속 실패 잠금, 세션)는 DB에 있다. 앱 메모리에 두지 않는다.
 - 시간 판단은 모두 호출자가 넘긴 `now`(앱의 `clock()`)로 한다. DB `now()`를 쓰지 않는다.
-- 한 번호에 대한 요청·확인은 트랜잭션 안의 `pg_advisory_xact_lock`으로 줄 세운다. 그래서 여러 앱
-  인스턴스가 동시에 같은 번호를 다뤄도 제한을 넘는 수락이나 중복 성공이 없다.
+- 한 번호에 대한 요청·확인은 트랜잭션 안의 advisory lock(`app.core.locks`)으로 줄 세운다. 그래서
+  여러 앱 인스턴스가 동시에 같은 번호를 다뤄도 제한을 넘는 수락이나 중복 성공이 없다.
 - 잠금 순서는 다른 경로와 같다: 계정 행 → 번호 advisory lock("RETR") → 데이터 행. 로그인 확인
   (`verify_otp`)은 세션이 없으므로 번호의 계정 행을 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다.
   그래서 같은 번호 계정의 삭제(계정 행 `FOR UPDATE` → 번호 잠금)와 겹쳐도 교착이 없다(#39).
@@ -19,10 +19,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Final
 
-from sqlalchemy import Integer, delete, func, literal, select
+from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locks import RETR, advisory_xact_lock
 from app.db.models import (
     OTP_MAX_WRONG_ATTEMPTS,
     OTP_PURPOSE_LOGIN,
@@ -46,8 +47,6 @@ SESSION_TTL: Final = timedelta(days=30)
 # 인증번호 행은 하루 창을 지나면 어떤 규칙에도 쓰이지 않는다.
 _OTP_RETENTION: Final = max(window for window, _ in REQUEST_WINDOWS)
 
-# pg_advisory_xact_lock(int4, int4)의 첫 키. 다른 용도의 advisory lock과 겹치지 않게 고정("RETR").
-ADVISORY_LOCK_NAMESPACE: Final = 0x52455452
 _US: Final = timedelta(microseconds=1)
 
 
@@ -104,14 +103,7 @@ def advisory_lock_key(phone_hash: str) -> int:
 
 
 async def _lock_phone(session: AsyncSession, phone_hash: str) -> None:
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                literal(ADVISORY_LOCK_NAMESPACE, Integer),
-                literal(advisory_lock_key(phone_hash), Integer),
-            )
-        )
-    )
+    await advisory_xact_lock(session, RETR, advisory_lock_key(phone_hash))
 
 
 def _active_lock(state: AuthPhoneState | None, now: datetime) -> datetime | None:

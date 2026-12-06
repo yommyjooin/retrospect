@@ -24,9 +24,9 @@ from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.api.answers import _STATUS, answer_item
+from app.core import locks
 from app.db.models import Answer, Question, Season, User
 from app.services import answering, nicknames
-from app.services import auth as auth_service
 from app.services import seasons as seasons_service
 from app.services.answers import AnswerView
 
@@ -331,10 +331,10 @@ def test_lock_keys_are_int4_and_namespaces_differ() -> None:
     assert key == answering.season_lock_key(sid)
     assert -(2**31) <= key < 2**31
     namespaces = {
-        int(answering.ANSWER_LOCK_NAMESPACE),
-        int(nicknames.NICKNAME_LOCK_NAMESPACE),
-        int(seasons_service.SEASON_LOCK_NAMESPACE),
-        int(auth_service.ADVISORY_LOCK_NAMESPACE),
+        int(locks.RETA),
+        int(locks.RETN),
+        int(locks.RETS),
+        int(locks.RETR),
     }
     assert len(namespaces) == 4
 

@@ -9,8 +9,8 @@
 - 함께한 사람(참여자 + 닉네임 있는 시즌 주인)의 정의는 `_together` 한 곳에 있다.
 - 목록은 keyset 페이지다(`created_at`, `id` 오름차순, `after` 위치 다음). OFFSET을 쓰지 않으므로
   이어 받는 사이에 답이 생기거나 지워져도 받은 답이 다시 오거나 남은 답을 건너뛰지 않는다.
-- 답 작성은 시즌마다 `pg_advisory_xact_lock`으로 줄 세운다(검사보다 먼저 잡는다). 그래서 같은
-  계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
+- 답 작성은 시즌마다 advisory lock(`app.core.locks`)으로 줄 세운다(검사보다 먼저 잡는다). 그래서
+  같은 계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
   경쟁 없이 판단된다(201/409만). 계정 삭제와도 이 잠금으로 줄 선다.
   `(question_id, user_id)` 부분 UNIQUE는 `ON CONFLICT DO NOTHING`으로 받아 경쟁이 남아도 409다.
 - 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(`app.services.nicknames`)는 그 행을
@@ -20,7 +20,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
@@ -49,6 +48,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.db.models import Answer, Question, Season, User
 from app.services.answers import AnswerView
 from app.services.auth import require_aware
@@ -56,10 +56,6 @@ from app.services.seasons import AFTER_REVEAL, SeasonView, has_forbidden_chars, 
 
 BODY_MAX: Final = 2000
 SEASON_ANSWER_LIMIT: Final = 1000
-
-# pg_advisory_xact_lock(int4, int4)의 첫 키. 인증("RETR"), 시즌 생성("RETS"), 닉네임("RETN")과
-# 겹치지 않게 고정("RETA"). 둘째 키는 시즌 id에서 뽑는다.
-ANSWER_LOCK_NAMESPACE: Final = 0x52455441
 
 
 @dataclass(frozen=True)
@@ -154,7 +150,7 @@ def season_lock_key(season_id: uuid.UUID) -> int:
 
     id 앞 4바이트를 쓰지 않는다. UUIDv7은 앞부분이 시각이라 같은 시간대의 시즌이 한 키로 묶인다.
     """
-    return int.from_bytes(hashlib.sha256(season_id.bytes).digest()[:4], "big", signed=True)
+    return hashed_lock_key(season_id.bytes)
 
 
 # ---------------------------------------------------------------- DB
@@ -379,14 +375,8 @@ async def list_answer_page(
 
 
 async def lock_season_key(session: AsyncSession, key: int) -> None:
-    """`season_lock_key`로 뽑은 키의 답 잠금(트랜잭션 끝까지)."""
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                literal(ANSWER_LOCK_NAMESPACE, Integer), literal(key, Integer)
-            )
-        )
-    )
+    """`season_lock_key`로 뽑은 키의 답 잠금(트랜잭션 끝까지, 네임스페이스 "RETA")."""
+    await advisory_xact_lock(session, RETA, key)
 
 
 async def _lock_season(session: AsyncSession, season_id: uuid.UUID) -> None:

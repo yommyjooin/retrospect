@@ -1,7 +1,7 @@
 """시즌 만들기, 내 시즌 조회, 초대 코드로 열기 (docs/architecture/contracts/seasons.md).
 
 - 시간 판단은 모두 호출자가 넘긴 `now`(앱의 `clock()`)로 한다. DB `now()`를 쓰지 않는다.
-- 한 계정의 시즌 생성은 트랜잭션 안의 `pg_advisory_xact_lock`으로 줄 세운다. 그래서 여러 앱
+- 한 계정의 시즌 생성은 트랜잭션 안의 advisory lock(`app.core.locks`)으로 줄 세운다. 그래서 여러 앱
   인스턴스가 동시에 받아도 24시간 창의 수락이 제한을 넘지 않고, 경쟁 때문에 실패하지 않는다.
 - 초대 코드 충돌은 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 확인한다. 동시에 같은
   코드를 고른 요청이 있어도 트랜잭션이 깨지지 않고 다음 코드를 시도한다.
@@ -11,7 +11,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
@@ -19,10 +18,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from sqlalchemy import Integer, Select, func, literal, or_, select
+from sqlalchemy import Select, or_, select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.locks import RETS, advisory_xact_lock, hashed_lock_key
 from app.db.models import Question, Season
 from app.invite_codes import format_invite_code
 from app.services.auth import Limited, require_aware, seconds_until
@@ -42,9 +42,6 @@ OPEN_BY_INVITE: Final = ("link", "public")
 BEFORE_REVEAL: Final = "before_reveal"
 AFTER_REVEAL: Final = "after_reveal"
 ANSWER_PHASES: Final = (BEFORE_REVEAL, AFTER_REVEAL)
-
-# pg_advisory_xact_lock(int4, int4)의 첫 키. 인증의 번호 잠금("RETR")과 겹치지 않게 고정("RETS").
-SEASON_LOCK_NAMESPACE: Final = 0x52455453
 
 _REVEAL_AT: Final = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})"
@@ -229,18 +226,11 @@ def lock_key(user_id: uuid.UUID) -> int:
 
     id 앞 4바이트를 쓰지 않는다. UUIDv7은 앞부분이 시각이라 같은 시간대의 계정이 한 키로 묶인다.
     """
-    return int.from_bytes(hashlib.sha256(user_id.bytes).digest()[:4], "big", signed=True)
+    return hashed_lock_key(user_id.bytes)
 
 
 async def _lock_owner(session: AsyncSession, user_id: uuid.UUID) -> None:
-    await session.execute(
-        select(
-            func.pg_advisory_xact_lock(
-                literal(SEASON_LOCK_NAMESPACE, Integer),
-                literal(lock_key(user_id), Integer),
-            )
-        )
-    )
+    await advisory_xact_lock(session, RETS, lock_key(user_id))
 
 
 def creation_limit(created: Sequence[datetime], now: datetime) -> Limited | None:

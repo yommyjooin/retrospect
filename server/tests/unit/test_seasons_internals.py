@@ -18,10 +18,10 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.api.auth import _BEARER as AUTH_BEARER
 from app.api.common import bearer_token
 from app.api.seasons import invite_season, season_detail
+from app.core import locks
 from app.db.models import Answer, AuthSession, Season, User
 from app.invite_codes import is_normal_form
 from app.security.tokens import token_digest
-from app.services import auth as auth_service
 from app.services import seasons as service
 from app.services.auth import Limited, session_user_id
 
@@ -122,7 +122,7 @@ def test_lock_key_is_a_stable_int4() -> None:
     assert key == service.lock_key(uid)
     assert -(2**31) <= key < 2**31
     # 인증의 번호 잠금과 다른 네임스페이스(둘 다 Final 상수라 값으로 비교한다)
-    assert int(service.SEASON_LOCK_NAMESPACE) != int(auth_service.ADVISORY_LOCK_NAMESPACE)
+    assert int(locks.RETS) != int(locks.RETR)
 
 
 # ---------------------------------------------------------------- 응답 모양

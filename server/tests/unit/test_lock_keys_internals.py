@@ -18,6 +18,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import DatabaseSettings
+from app.core import locks
 from app.db.models import Question, Season, User
 from app.db.session import create_engine, create_sessionmaker
 from app.invite_codes import generate_invite_code
@@ -70,6 +71,67 @@ def test_known_vectors_fix_byte_order_and_sign() -> None:
     assert answering.season_lock_key(uuid.UUID(int=3)) == 0x8B1AE42F - 2**32
     assert seasons_service.lock_key(uuid.UUID(int=3)) == 0x8B1AE42F - 2**32
     assert nicknames._lock_key("gini") == 0x8C059D0B - 2**32
+
+
+def test_hashed_lock_key_known_vectors() -> None:
+    # 기능별 키 함수와 같은 벡터(SHA-256 앞 4바이트, big-endian, signed).
+    assert locks.hashed_lock_key(bytes(16)) == 0x374708FF
+    assert locks.hashed_lock_key(uuid.UUID(int=3).bytes) == 0x8B1AE42F - 2**32
+    assert locks.hashed_lock_key(b"gini") == 0x8C059D0B - 2**32
+    for data in (b"", b"\x00", "지니".encode(), uuid.uuid4().bytes):
+        assert locks.hashed_lock_key(data) == _sha256_int4(data)
+
+
+def test_feature_lock_keys_are_hashed_lock_key_of_the_same_bytes() -> None:
+    for _ in range(64):
+        sid = uuid.uuid4()
+        assert answering.season_lock_key(sid) == locks.hashed_lock_key(sid.bytes)
+        assert seasons_service.lock_key(sid) == locks.hashed_lock_key(sid.bytes)
+    for key in ("gini", "지니", "a\u200db", ""):
+        assert nicknames._lock_key(key) == locks.hashed_lock_key(key.encode("utf-8"))
+
+
+def test_namespaces_are_the_fixed_ascii_tags() -> None:
+    tags = {locks.RETR: b"RETR", locks.RETS: b"RETS", locks.RETN: b"RETN", locks.RETA: b"RETA"}
+    assert len(tags) == 4
+    for value, tag in tags.items():
+        assert value == int.from_bytes(tag, "big", signed=True)
+        assert 0 < value < 2**31
+
+
+class _Recorder:
+    """`session.execute`에 넘긴 문장을 모은다(DB 없이)."""
+
+    def __init__(self) -> None:
+        self.statements: list[object] = []
+
+    async def execute(self, stmt: object) -> None:
+        self.statements.append(stmt)
+
+
+def _compiled(stmt: object) -> tuple[str, dict[str, object], list[str]]:
+    from sqlalchemy.dialects import postgresql
+    from sqlalchemy.sql import Select
+
+    assert isinstance(stmt, Select)
+    c = stmt.compile(dialect=postgresql.dialect())  # type: ignore[no-untyped-call]  # 방언 생성자에 타입 없음
+    types = [type(b.type).__name__ for b in c.binds.values()]
+    return str(c), dict(c.params), types
+
+
+async def test_advisory_xact_lock_sends_the_same_statement_as_before() -> None:
+    # #46 전 4개 서비스가 직접 만들던 식과 컴파일 결과(SQL, 파라미터, 타입)가 같다.
+    rec = _Recorder()
+    await locks.advisory_xact_lock(rec, locks.RETA, -5)  # type: ignore[arg-type]  # 기록용 가짜 세션
+    before = select(func.pg_advisory_xact_lock(literal(locks.RETA, Integer), literal(-5, Integer)))
+    (sent,) = rec.statements
+    assert _compiled(sent) == _compiled(before)
+    sql, params, types = _compiled(sent)
+    assert sql.startswith(
+        "SELECT pg_advisory_xact_lock(%(param_1)s::INTEGER, %(param_2)s::INTEGER)"
+    )
+    assert list(params.values()) == [0x52455441, -5]
+    assert set(types) == {"Integer"}
 
 
 def test_nickname_lock_key_follows_the_nickname_key() -> None:
@@ -138,7 +200,7 @@ async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impat
 
         return run
 
-    ns = nicknames.NICKNAME_LOCK_NAMESPACE
+    ns = locks.RETN
     # 다른 키("gini")의 잠금은 상관없다.
     assert await _while_holding(sm, ns, nicknames._lock_key("gini"), change("Tree")) == "Tree"
     # 새 키("leaf")의 잠금을 쥐고 있으면 기다리다 lock_timeout.
@@ -161,7 +223,7 @@ async def test_create_answer_waits_only_for_its_own_season_lock(sm: SM, impatien
                 s, season, me, {"question_id": str(q), "body": "hi"}, NOW
             )
 
-    ns = answering.ANSWER_LOCK_NAMESPACE
+    ns = locks.RETA
     with pytest.raises(DBAPIError) as info:
         await _while_holding(sm, ns, answering.season_lock_key(season.id), create)
     assert _lock_not_available(info.value)
@@ -178,7 +240,7 @@ async def test_create_season_waits_only_for_its_owner_lock(sm: SM, impatient: SM
         async with impatient.begin() as s:
             return await seasons_service.create_season(s, me, new, NOW, generate_invite_code)
 
-    ns = seasons_service.SEASON_LOCK_NAMESPACE
+    ns = locks.RETS
     with pytest.raises(DBAPIError) as info:
         await _while_holding(sm, ns, seasons_service.lock_key(me), create)
     assert _lock_not_available(info.value)
