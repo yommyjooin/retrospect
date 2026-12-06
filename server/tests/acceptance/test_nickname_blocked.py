@@ -9,7 +9,8 @@
 - 막는 이름은 `400 invalid_nickname`. `POST /me/profile`, `PUT /me/nickname`,
   `POST /me/nickname-suggestions`의 입력에 적용한다. 이미 저장된 닉네임은 그대로 둔다(N16).
 - 반드시 있는 것: `impersonation_exact`에 `나`, `impersonation_contains`에 `운영자`, `관리자`,
-  `Retrospect`, `탈퇴한 사용자`, `profanity`에 `시발`, `profanity_allow`에 `시발점`.
+  `Retrospect`, `탈퇴한 사용자`, `profanity`에 `시발`, `rape`, `profanity_allow`에 `시발점`,
+  `grape`(`rape`가 `grape`의 끝에 맞닿은 쌍, 12-07 대표, fd6bc9b).
 - `modifiers`·`nouns`의 낱말은 그 자체로 닉네임 규칙을 통과하고 막는 이름이 아니다. 모든
   `modifiers` + U+0020 + 모든 `nouns` 조합도 막는 이름이 아니고 20자 이하다.
 - 응답과 로그에 목록이나 걸린 낱말이 나오지 않는다.
@@ -116,7 +117,9 @@ def test_the_word_file_is_toml_with_exactly_the_six_string_arrays() -> None:
         "contains-retrospect",
         "contains-withdrawn",
         "profanity",
+        "profanity-rape",
         "profanity-allow",
+        "profanity-allow-grape",
     ],
 )
 def test_the_word_file_has_every_word_the_contract_requires(list_name: str, word: str) -> None:
@@ -306,17 +309,22 @@ def test_a_name_is_rejected_as_blocked_exactly_when_the_rule_says_so(aapi: Answe
 # ---------------------------------------------------------------- 규칙 3의 자리 경계
 #
 # "완전히 덮인다" = 욕설 자리 (s, e)와 허용 낱말 자리 (a, b)에서 a <= s 이고 e <= b.
-# 반드시 있는 낱말(`시발`/`시발점`)은 시작만 맞닿는다. 끝이 맞닿은 예는 계약이 낱말을 정하지
-# 않으므로 파일의 `profanity`·`profanity_allow`에서 그 성질을 가진 쌍을 골라 쓴다.
+# 반드시 있는 쌍 중 `시발`/`시발점`은 시작이, `rape`/`grape`는 끝이 맞닿는다(fd6bc9b).
+# 이 두 쌍은 늘 쓰고(skip 없음), 파일에서 같은 성질을 가진 쌍을 더 찾으면 그것도 쓴다.
+
+_REQUIRED_TOUCHING = {"start": ("시발점", "시발"), "end": ("grape", "rape")}
 
 
 def _touching_allow_words(where: str) -> list[str]:
     """`profanity` 낱말이 시작(`"start"`)이나 끝(`"end"`)에 맞닿아 들어 있는 허용 낱말 중
-    규칙상 막는 이름이 아니고 닉네임 규칙을 통과하는 것."""
+    규칙상 막는 이름이 아니고 닉네임 규칙을 통과하는 것(반드시 있는 쌍은 빼고)."""
     words = load_words()
     profanity = words.keys("profanity")
+    required = word_key(_REQUIRED_TOUCHING[where][0])
     out = []
     for a in sorted(words.keys("profanity_allow")):
+        if a == required:
+            continue
         touching = [
             p
             for p in profanity
@@ -327,16 +335,59 @@ def _touching_allow_words(where: str) -> list[str]:
     return out
 
 
+@pytest.mark.parametrize(
+    "name",
+    ["grape", "별grape", "grape별", "별grape별", "grapegrape"],
+    ids=["grape", "star-grape", "grape-star", "star-grape-star", "grape-twice"],
+)
+def test_rape_at_the_end_of_grape_is_covered_so_the_name_is_accepted(
+    aapi: AnswerApi, name: str
+) -> None:
+    # 욕설 `rape`의 끝 e와 허용 `grape`의 끝 b가 같다(e == b): 덮인다.
+    p = aapi.person(temp_nickname())
+    r = aapi.post_profile(p.token, {"nickname": name, "icon": {}})
+    assert_error(r, 400, "invalid_icon")
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["rape", "별rape", "rape별", "graperape", "rapegrape", "rape grape"],
+    ids=["rape", "star-rape", "rape-star", "grape-rape", "rape-grape", "rape-sp-grape"],
+)
+def test_rape_not_covered_by_grape_is_blocked(aapi: AnswerApi, name: str) -> None:
+    # `grape`의 맞닿지 않은 쪽(`g`)을 자르면 허용 낱말이 사라지고 욕설 자리는 남는다.
+    # 허용 낱말 바깥에 `rape`가 한 번 더 나오면 그 자리는 덮이지 않는다.
+    p = aapi.person(temp_nickname())
+    r = aapi.post_profile(p.token, {"nickname": name, "icon": {}})
+    assert_error(r, 400, "invalid_nickname")
+
+
 @pytest.mark.parametrize("where", ["start", "end"], ids=["start-touch", "end-touch"])
 def test_a_profanity_word_touching_the_edge_of_an_allow_word_is_covered(
     aapi: AnswerApi, where: str
 ) -> None:
-    allow = _touching_allow_words(where)
-    if not allow:
-        pytest.skip(f"목록 파일에 {where}이 맞닿은 profanity·profanity_allow 쌍이 없다")
     words = load_words()
+    required_allow, required_profanity = _REQUIRED_TOUCHING[where]
+    # 반드시 있는 쌍: 조건 없이 단언한다.
+    assert is_blocked(required_profanity, words)
+    assert not is_blocked(required_allow, words)
     p = aapi.person(temp_nickname())
-    for a in allow:
+    for name in (
+        required_allow,
+        f"별{required_allow}",
+        f"{required_allow}별",
+        f"별{required_allow}별",
+    ):
+        r = aapi.post_profile(p.token, {"nickname": name, "icon": {}})
+        assert_error(r, 400, "invalid_icon")
+    cut = required_allow[1:] if where == "end" else required_allow[:-1]
+    assert cut == required_profanity
+    r = aapi.post_profile(p.token, {"nickname": cut, "icon": {}})
+    assert_error(r, 400, "invalid_nickname")
+
+    # 파일에서 더 찾은 쌍(있으면).
+    extra = _touching_allow_words(where)
+    for a in extra:
         # 낱말 그대로, 그리고 앞뒤에 다른 글자를 붙여 K 안의 자리를 옮긴 이름.
         for name in (a, f"별{a}", f"{a}별", f"별{a}별"):
             if nickname_result(name) is None or is_blocked(name, words):
@@ -344,7 +395,7 @@ def test_a_profanity_word_touching_the_edge_of_an_allow_word_is_covered(
             r = aapi.post_profile(p.token, {"nickname": name, "icon": {}})
             assert_error(r, 400, "invalid_icon")
     # 대조: 맞닿지 않은 쪽 글자를 하나 자르면 허용 낱말이 사라지고 욕설 자리는 남아 막힌다.
-    for a in allow:
+    for a in extra:
         cut = a[1:] if where == "end" else a[:-1]
         if nickname_result(cut) is None or not is_blocked(cut, words):
             continue
@@ -353,13 +404,13 @@ def test_a_profanity_word_touching_the_edge_of_an_allow_word_is_covered(
 
 
 def test_a_touching_allow_word_is_accepted_by_put_nickname_too(aapi: AnswerApi) -> None:
-    allow = _touching_allow_words("end")
-    if not allow:
-        pytest.skip("목록 파일에 끝이 맞닿은 profanity·profanity_allow 쌍이 없다")
     p = aapi.person(temp_nickname())
-    r = aapi.put_nickname(p.token, {"nickname": allow[0]})
-    assert r.status_code == 200, (allow[0], r.text)
-    assert profile_now(aapi, p)["nickname"] == allow[0]
+    r = aapi.put_nickname(p.token, {"nickname": "grape"})
+    assert r.status_code == 200, r.text
+    assert profile_now(aapi, p)["nickname"] == "grape"
+    r = aapi.put_nickname(p.token, {"nickname": "rape"})
+    assert_error(r, 400, "invalid_nickname")
+    assert profile_now(aapi, p)["nickname"] == "grape"
 
 
 def _file_fragments() -> list[str]:
