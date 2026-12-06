@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-06 (4) — #132 CI 줄이기: 트리거 나누기, 경로 필터 (PM → 서브에이전트)
+
+브랜치 `ci/132-trim-actions`, worktree `/home/claude/wt-132`.
+
+- **한 일**: "PR 제목"·"인수 테스트 보호"를 `.github/workflows/pr-checks.yml`로 옮김(모든 PR 이벤트). `ci.yml`은 `opened, synchronize, reopened`와 `main` push만. "변경 경로 감지" job(`dorny/paths-filter@v4`) + job 수준 `if`로 image·server(← server)·web(← web, server)·e2e(← web) 건너뜀, `.github/workflows/**`는 모두. `workflow.md`에 "CI가 도는 때".
+- **결정과 이유**: job 수준 `if`만으로 한 파일에 두면 `edited` 실행이 같은 concurrency 그룹의 무거운 실행을 취소하고 "건너뜀"(=통과)으로 덮을 수 있어 파일을 나눔(그룹 `pr-checks-…`/`ci-…`). 감지 job이 실패하거나 push면 출력이 비어 무거운 job이 모두 돈다(`!= 'false'`, 실패 시 열림). job `name:`은 그대로.
+- **남은 일**: 머지 뒤 실제 PR에서 건너뜀이 필수 검사를 통과시키는지 확인. 결제 한도(12-06 초과)가 풀려야 Actions가 돈다.
+- **막힌 것**: Actions 결제 한도. 검증은 actionlint와 이벤트×경로 표로만 함.
+- **다음 시작점**: `.github/workflows/ci.yml`, `.github/workflows/pr-checks.yml`.
+
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
 브랜치 `design/flow-01-02-copy-8th`.
