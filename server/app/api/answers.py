@@ -8,6 +8,10 @@
 `GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
 
 응답의 답(`AnswerItem`)에는 계정 id, 번호가 없다. 로그에는 예외 종류 이름만 남긴다.
+
+행동 이벤트(`nickname_set`, `answer_written`, `answer_edited`, `answer_deleted`,
+contracts/events-and-logs.md)는 커밋이 끝난 뒤 성공 응답을 만들기 직전에 남긴다. 이벤트 값은 이미
+실행하는 문장에서 읽은 것만 쓴다.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from app.api.common import (
 )
 from app.api.seasons import invite_season
 from app.invite_codes import normalize_invite_code
+from app.logs import log_event
 from app.services import answering as service
 from app.services import nicknames
 from app.services.answers import AnswerView
@@ -126,16 +131,16 @@ async def put_nickname(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> str | service.Refused:
+    ) -> tuple[str, bool] | service.Refused:
         if body is None:
             return service.Refused("invalid_body")
         nickname = nicknames.parse_nickname(body.get("nickname"))
         if nickname is None:
             return service.Refused("invalid_nickname")
-        saved = await nicknames.set_nickname(session, user_id, nickname)
-        if isinstance(saved, nicknames.NicknameTaken):
+        first_time = await nicknames.set_nickname(session, user_id, nickname)
+        if isinstance(first_time, nicknames.NicknameTaken):
             return service.Refused("nickname_taken")
-        return saved
+        return nickname, first_time
 
     # 계정 행을 바꾸므로 FOR UPDATE로 잠근다(같은 계정의 답 작성·계정 삭제와 줄 선다).
     result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
@@ -143,7 +148,10 @@ async def put_nickname(request: Request) -> Response:
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"nickname": result})
+    nickname, first_time = result
+    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트").
+    log_event(request, "nickname_set", first_time=first_time)
+    return JSONResponse({"nickname": nickname})
 
 
 # ---------------------------------------------------------------- /invites/{code}/*
@@ -246,7 +254,7 @@ async def create(request: Request, code: str) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> AnswerView | service.Refused:
+    ) -> tuple[AnswerView, uuid.UUID, str] | service.Refused:
         if normal is None:
             return service.Refused("not_found")
         season = await find_by_invite_code(session, normal)
@@ -254,14 +262,20 @@ async def create(request: Request, code: str) -> Response:
             return service.Refused("not_found")
         if body is None:
             return service.Refused("invalid_body")
-        return await service.create_answer(session, season, user_id, body, now)
+        made = await service.create_answer(session, season, user_id, body, now)
+        if isinstance(made, service.Refused):
+            return made
+        written, phase = made
+        return written, season.id, phase
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": answer_item(result)}, status_code=201)
+    written, season_id, phase = result
+    log_event(request, "answer_written", season_id=str(season_id), question_phase=phase)
+    return JSONResponse({"answer": answer_item(written)}, status_code=201)
 
 
 # ---------------------------------------------------------------- /answers/{answer_id}
@@ -282,7 +296,7 @@ async def edit(request: Request, answer_id: str) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> AnswerView | service.Refused:
+    ) -> tuple[AnswerView, uuid.UUID] | service.Refused:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
@@ -291,29 +305,34 @@ async def edit(request: Request, answer_id: str) -> Response:
         text = service.parse_body(body.get("body"))
         if text is None:
             return service.Refused("invalid_answer_body")
-        return await service.edit_answer(session, mine, text, now)
+        edited = await service.edit_answer(session, mine, text, now)
+        return edited if isinstance(edited, service.Refused) else (edited, mine.season_id)
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": answer_item(result)})
+    edited, season_id = result
+    log_event(request, "answer_edited", season_id=str(season_id))
+    return JSONResponse({"answer": answer_item(edited)})
 
 
 @answers_router.delete("/{answer_id}")
 async def delete(request: Request, answer_id: str) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> service.Refused | None:
+    ) -> service.Refused | uuid.UUID:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
-        return await service.delete_answer(session, mine, now)
+        refused = await service.delete_answer(session, mine, now)
+        return refused if refused is not None else mine.season_id
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
+    log_event(request, "answer_deleted", season_id=str(result))
     return Response(status_code=204)

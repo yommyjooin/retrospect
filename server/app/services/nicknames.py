@@ -35,7 +35,7 @@ import uuid
 from dataclasses import dataclass
 from typing import Final
 
-from sqlalchemy import Integer, func, literal, select, update
+from sqlalchemy import Integer, exists, func, literal, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import Answer, User
@@ -168,8 +168,15 @@ def _lock_key(key: str) -> int:
 
 async def set_nickname(
     session: AsyncSession, user_id: uuid.UUID, nickname: str
-) -> str | NicknameTaken:
-    """`nickname`은 `parse_nickname`을 통과한 값이다. 바꾼 값 또는 `NicknameTaken`."""
+) -> bool | NicknameTaken:
+    """`nickname`은 `parse_nickname`을 통과한 값이다.
+
+    저장했으면 첫 닉네임인지(bool), 겹치면 `NicknameTaken`.
+
+    첫 닉네임 = 이 요청 전에 그 계정의 `nickname`이 null(`nickname_set` 이벤트의 `first_time`,
+    contracts/events-and-logs.md). 겹침 검사 문장에서 함께 읽는다(문장 수는 그대로). 호출자가 계정
+    행을 `FOR UPDATE`로 잡고 있으므로 읽은 뒤 바뀌지 않는다.
+    """
     key = nickname_key_of(nickname)
     await session.execute(
         select(
@@ -179,10 +186,18 @@ async def set_nickname(
         )
     )
     # 잠근 뒤의 문장은 READ COMMITTED 새 스냅샷이라, 앞서 잠갔던 요청이 커밋한 값을 본다.
-    taken = await session.scalar(
-        select(User.id).where(User.nickname_key == key, User.id != user_id).limit(1)
-    )
-    if taken is not None:
+    checked = (
+        await session.execute(
+            select(
+                exists().where(User.nickname_key == key, User.id != user_id).label("taken"),
+                select(User.nickname.is_(None))
+                .where(User.id == user_id)
+                .scalar_subquery()
+                .label("first"),
+            )
+        )
+    ).one()
+    if checked.taken:
         return NicknameTaken()
     await session.execute(
         update(User)
@@ -196,4 +211,4 @@ async def set_nickname(
         .values(author_nickname=nickname)
         .execution_options(synchronize_session=False)
     )
-    return nickname
+    return bool(checked.first)

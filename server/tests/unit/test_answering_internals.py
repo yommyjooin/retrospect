@@ -316,7 +316,7 @@ def test_phase_refusal_switches_exactly_at_reveal() -> None:
 
 
 def _mine(phase: str) -> answering.MyAnswer:
-    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", T0 - US, phase, T0)
+    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", T0 - US, phase, T0, uuid.uuid4())
 
 
 def test_is_locked() -> None:
@@ -441,7 +441,7 @@ async def test_swapping_nicknames_concurrently_never_errors(sm: SM) -> None:
     a = await _user(sm, "gini")
     b = await _user(sm, "tree")
 
-    async def change(user_id: uuid.UUID, value: str) -> str | nicknames.NicknameTaken:
+    async def change(user_id: uuid.UUID, value: str) -> bool | nicknames.NicknameTaken:
         async with sm.begin() as s:
             result = await nicknames.set_nickname(s, user_id, value)
             await asyncio.sleep(0.05)  # 다른 쪽이 잠금을 기다리게 잡고 있는다
@@ -462,7 +462,7 @@ async def test_set_nickname_rewrites_only_my_answers(sm: SM) -> None:
         s.add(Answer(question_id=q, author_nickname="old", user_id=me, body="b"))
         s.add(Answer(question_id=q, author_nickname="other", user_id=other, body="b"))
     async with sm.begin() as s:
-        assert await nicknames.set_nickname(s, me, "New") == "New"
+        assert await nicknames.set_nickname(s, me, "New") is False  # 이미 "old"가 있었다
     async with sm() as s:
         names = sorted((await s.execute(select(Answer.author_nickname))).scalars())
         assert await nicknames.get_nickname(s, me) == "New"
@@ -509,7 +509,7 @@ async def test_a_conflicting_insert_is_already_answered_not_an_error(sm: SM) -> 
         outside.add(Answer(question_id=q, author_nickname="owner", user_id=owner, body="밖"))
         await outside.flush()
 
-        async def create() -> AnswerView | answering.Refused:
+        async def create() -> tuple[AnswerView, str] | answering.Refused:
             async with sm.begin() as s:
                 return await answering.create_answer(
                     s, season, owner, {"question_id": str(q), "body": "안"}, T0 - US
@@ -532,5 +532,19 @@ async def test_after_reveal_questions_need_owner_or_participant(sm: SM) -> None:
     async with sm.begin() as s:
         refused = await answering.create_answer(s, season, stranger, payload, T0)
         assert refused == answering.Refused("not_participant")
-        assert isinstance(await answering.create_answer(s, season, owner, payload, T0), AnswerView)
+        made = await answering.create_answer(s, season, owner, payload, T0)
+        assert isinstance(made, tuple) and made[1] == "after_reveal"
     assert q_before != q_after
+
+
+async def test_set_nickname_reports_first_time_only_when_there_was_none(
+    sm: SM, statements: list[str]
+) -> None:
+    me = await _user(sm, None)
+    statements.clear()
+    async with sm.begin() as s:
+        assert await nicknames.set_nickname(s, me, "First") is True
+    # 잠금, 겹침·첫 닉네임 한 문장, 계정 UPDATE, 답 UPDATE (#80에서 문장을 더하지 않는다).
+    assert len(statements) == 4, statements
+    async with sm.begin() as s:
+        assert await nicknames.set_nickname(s, me, "First") is False

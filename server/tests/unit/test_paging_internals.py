@@ -556,7 +556,8 @@ async def test_create_answer_sends_seven_or_fewer_statements_after_login(
         got = await answering.create_answer(
             s, season, owner, {"question_id": str(q), "body": "답"}, T0
         )
-    assert isinstance(got, AnswerView)
+    assert isinstance(got, tuple) and isinstance(got[0], AnswerView)
+    assert got[1] == "before_reveal"  # 검사 문장에서 읽은 질문 종류(answer_written 이벤트 값)
     # 잠금, 닉네임, 검사 한 문장, INSERT.
     assert len(statements) == 4, statements
 
@@ -586,7 +587,7 @@ async def test_create_answer_sees_the_season_limit_and_my_earlier_answer(sm: SM)
         got = await answering.create_answer(
             s, season, me, {"question_id": str(q1), "body": "a"}, T0
         )
-        assert isinstance(got, AnswerView)
+        assert isinstance(got, tuple) and isinstance(got[0], AnswerView)
     async with sm.begin() as s:
         got = await answering.create_answer(
             s, season, me, {"question_id": str(q1), "body": "a"}, T0

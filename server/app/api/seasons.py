@@ -5,8 +5,9 @@
 `GET /seasons`는 세션 조회 뒤 `limit`(400 invalid_limit) → `cursor`(400 invalid_cursor) →
 keyset 페이지.
 
-`/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회. 시계도 인증도 쓰지
-않는다. 응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다(함께한 사람은 수만).
+`/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회. 응답에는 시계도
+인증도 쓰지 않는다(시계와 자격 증명 유무는 `invite_opened` 이벤트 값에만, #80). 응답에는 시즌 id,
+주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다(함께한 사람은 수만).
 
 로그에는 예외 종류 이름만 남긴다. 세션 토큰·번호·답 본문은 넣지 않는다.
 """
@@ -36,13 +37,17 @@ from app.api.common import (
     unavailable,
 )
 from app.invite_codes import normalize_invite_code
+from app.logs import log_event
 from app.services import answering
 from app.services import seasons as service
-from app.services.auth import Limited
+from app.services.auth import Limited, require_aware
 
 logger = logging.getLogger(__name__)
 
 _WHAT = "season"
+
+# 웹 세션 쿠키 이름(contracts/auth.md "웹 세션"). `invite_opened.signed_in`에서 있는지만 본다.
+_SESSION_COOKIE = "__Host-session"
 
 # `GET /seasons` 페이지 크기 (contracts/seasons.md).
 _PAGE_DEFAULT = 20
@@ -138,6 +143,7 @@ async def create(request: Request) -> Response:
     if isinstance(result, service.CodesExhausted):
         logger.warning("season request failed (invite codes exhausted)")
         return unavailable()
+    log_event(request, "season_created", season_id=str(result.id))
     return JSONResponse({"season": season_detail(result)}, status_code=201)
 
 
@@ -193,18 +199,38 @@ async def open_invite(request: Request, code: str) -> Response:
     except ValueError:
         return not_found()
 
-    async def work(session: AsyncSession) -> dict[str, Any] | None:
+    async def work(session: AsyncSession) -> tuple[dict[str, Any], uuid.UUID, datetime] | None:
         # 문장 셋: 시즌, 질문, 함께한 사람 수.
         season = await service.find_by_invite_code(session, normal)
         if season is None:
             return None
         view = await service.view_of(session, season)
-        return invite_season(view, await answering.people_count(session, season))
+        shown = invite_season(view, await answering.people_count(session, season))
+        return shown, season.id, season.reveal_at
 
     try:
-        shown = await in_transaction(deps, work, _WHAT)
+        found = await in_transaction(deps, work, _WHAT)
     except Unavailable:
         return unavailable()
-    if shown is None:
+    if found is None:
         return not_found()
+    shown, season_id, reveal_at = found
+    _invite_opened(request, deps.clock, season_id, reveal_at)
     return JSONResponse({"season": shown})
+
+
+def _invite_opened(
+    request: Request, clock: Clock, season_id: uuid.UUID, reveal_at: datetime
+) -> None:
+    """`invite_opened` 이벤트. 시계는 이벤트 값에만 쓴다: 시계가 실패하거나 naive면 이벤트만 빼고
+    응답은 그대로 200이다(contracts/seasons.md, events-and-logs.md). 자격 증명은 있는지만 본다.
+    """
+    try:
+        now = require_aware(clock())
+    except Exception:  # 응답에 영향을 주지 않는다. 이벤트 줄은 계약이 정하지 않는다
+        return
+    phase = "after_reveal" if now >= reveal_at else "before_reveal"
+    signed_in = "authorization" in request.headers or _SESSION_COOKIE in request.cookies
+    log_event(
+        request, "invite_opened", season_id=str(season_id), season_phase=phase, signed_in=signed_in
+    )

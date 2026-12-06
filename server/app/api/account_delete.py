@@ -26,6 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.common import Clock, error, json_object, logged_in, unavailable
 from app.api.web_session import clear_session_cookie
+from app.logs import log_event
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
 from app.services import account_delete as service
@@ -161,6 +162,7 @@ async def delete(request: Request) -> Response:
         return _too_many(result)
     if isinstance(result, Rejected | service.NoPhone):
         return error(400, "invalid_code")
+    log_event(request, "account_deleted")  # 커밋 뒤(contracts/accounts-delete.md, #80)
     # 인증 출처와 상관없이 쿠키 지우기를 준다(contracts/accounts-delete.md).
     response = Response(status_code=204)
     clear_session_cookie(response)

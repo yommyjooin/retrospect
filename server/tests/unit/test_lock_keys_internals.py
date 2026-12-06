@@ -140,7 +140,7 @@ async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impat
 
     ns = nicknames.NICKNAME_LOCK_NAMESPACE
     # 다른 키("gini")의 잠금은 상관없다.
-    assert await _while_holding(sm, ns, nicknames._lock_key("gini"), change("Tree")) == "Tree"
+    assert await _while_holding(sm, ns, nicknames._lock_key("gini"), change("Tree")) is True
     # 새 키("leaf")의 잠금을 쥐고 있으면 기다리다 lock_timeout.
     with pytest.raises(DBAPIError) as info:
         await _while_holding(sm, ns, nicknames._lock_key("leaf"), change("Leaf"))
@@ -166,7 +166,8 @@ async def test_create_answer_waits_only_for_its_own_season_lock(sm: SM, impatien
         await _while_holding(sm, ns, answering.season_lock_key(season.id), create)
     assert _lock_not_available(info.value)
     other = answering.season_lock_key(other_season.id)
-    assert isinstance(await _while_holding(sm, ns, other, create), AnswerView)
+    made = await _while_holding(sm, ns, other, create)
+    assert isinstance(made, tuple) and isinstance(made[0], AnswerView)
 
 
 async def test_create_season_waits_only_for_its_owner_lock(sm: SM, impatient: SM) -> None:

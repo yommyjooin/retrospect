@@ -34,6 +34,7 @@ from app.api.web_session import (
     session_gate,
     set_session_cookie,
 )
+from app.logs import log_event
 from app.security.keys import PhoneCrypto
 from app.security.phone import normalize_phone
 from app.security.tokens import is_otp_format
@@ -166,6 +167,7 @@ async def otp_request(request: Request) -> Response:
     if failure is not None:
         logger.warning("sms send failed (%s)", failure)
         return _unavailable()
+    log_event(request, "otp_requested")
     return JSONResponse(
         {
             "expires_in": int(service.OTP_TTL.total_seconds()),
@@ -209,6 +211,7 @@ async def otp_verify(request: Request) -> Response:
         "user": {"id": str(result.user_id), "phone": result.phone},
         "is_new_user": result.is_new_user,
     }
+    log_event(request, "login_succeeded", is_new_user=result.is_new_user)
     if not web:
         return JSONResponse({"token": result.token, **shown})
     # 웹 요청: 토큰은 본문이 아니라 HttpOnly 세션 쿠키로만 준다.
