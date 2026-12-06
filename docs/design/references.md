@@ -251,3 +251,18 @@
 - **Stardew Valley "Feast of the Winter Star"** (시각 질감: 픽셀 마을이 25일에 한자리에 모이는 축제) — https://wiki.stardewvalley.net/Christmas
   - 가져올 점: 몰래 정해진 상대가 축제 날에야 드러난다. 기다린 것이 그날 한꺼번에 열린다는 원리를 연출의 "모여서 → 함께 불을 켠다"에 쓴다.
   - 피할 점: 선물 값어치에 따른 호감도 점수(점수). 우리 연출에는 점수·보상이 없다.
+
+# 흐름 04 시즌 만들기·관리 (2026-12-06, designer)
+
+`design/current/flow-04-season.md`에 쓴다. 글로 본 문서(그림 파일 없음).
+
+- **Partiful 이벤트 만들기** (같은 구조: 모임을 만들고 링크로 부르는 서비스) — https://help.partiful.com/hc/en-us/articles/26559398129435-Creating-your-first-Partiful-event
+  - 가져올 점: 만들기를 마치면 곧바로 링크 보내기가 열린다(만든 직후 초대 시트).
+  - 피할 점: 참석 인원·응답 수가 보이는 손님 목록(개수 경쟁, 공개 전 노출).
+- **Apple Invites 손님 초대** (같은 화면: 초대 보내기 시트) — https://support.apple.com/guide/apple-invites/DEV851DD16DB
+  - 가져올 점: 메시지 보내기·링크 복사를 한 시트에 모으고, 어디서 열어도 같은 시트다.
+  - 피할 점: 시트 안 "n명 응답" 숫자.
+- **GitHub 저장소 보관** (같은 화면: 닫기·지우기 관리) — https://docs.github.com/en/repositories/archiving-a-github-repository/archiving-repositories
+  - 가져올 점: 되돌릴 수 있는 "읽기 전용으로 닫기"와 되돌릴 수 없는 "지우기"를 나누고 맨 아래에 둔다.
+  - 피할 점: 이름을 다시 쳐야 지워지는 확인(가볍게 원칙에 무겁다), 빨간 "Danger zone" 구역 강조.
+- 질감·색: a4 그대로(새 레퍼런스 없음).
