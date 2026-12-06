@@ -4,6 +4,28 @@
 
 ---
 
+## 2026-12-06 — #80 Worker: Cloudflare Worker + 기본 주소 직접 접근 막기(ORIGIN_SECRET) (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/80-worker-origin-secret`, #112(`feat/80-web-cookie-session`) 위에 쌓음. PR은 `Refs #80`, base는 #112 브랜치(머지되면 main 위로 옮긴다, `workflow.md` "브랜치 쌓기").
+
+- **한 일**
+  - 계약 eb6a0c7(대표 승인): `ORIGIN_SECRET`이 있으면 `/health` 빼고 `X-Origin-Secret`이 맞지 않는 모든 요청은 가장 먼저 `404 not_found`, 없으면 검사 끔, 형식 틀리면 막는 쪽 + WARNING.
+  - 인수 테스트 6a4c59d·4a4f27b(86개, 틀린 구현 12개 잡힘). 구현 2a2c75c(`app/main.py` `_OriginGuard`, 가장 바깥 우리 미들웨어, DB 변경 없음, 헤더 둘 이상이면 막음 — 계약 밖, 단위 테스트만).
+  - Worker 20932e0·f13d77c·63ec356(`infra/worker/`, 의존성 없음, `node --test` 15개). PM이 Context7로 `redirect: "manual"`, `custom_domain`, `workers_dev = false` 확인.
+  - PM 문서 11c06c5(domain·deploy·AGENTS), 1e1646c(QA 지적: `origin-secret` 권한, 처음 배포 순서 Cloud Run(검사 끔) → Worker → Cloud Run에 비밀).
+  - **QA 통과**: pytest 4025, Worker 15/15, 수동 뮤턴트 서버 7·Worker 9(동등 2 빼고 잡힘), 보안 탐침(우회 없음).
+  - `features.json` `web-session` 항목 추가(#112, 대표 결정).
+- **결정 (대표 12-06)**: Worker 계약 승인. backend-dev가 넓힌 Worker 503(비밀 형식 틀림·`UPSTREAM_URL` 틀림·upstream 실패)은 대표에게 보고, 반대 없음.
+- **남은 일**
+  1. #112 → 이 PR 순서로 리뷰·머지(대표). 배포·비밀 생성은 대표(`deploy.md` 8절, `infra/worker/README.md`).
+  2. 대표 판단 대기(QA 권고, 계약 변경): WebSocket Upgrade가 비밀 없이 403(404 아님, 실행되는 처리기 없음) — 막을지. 파서가 헤더 앞뒤 공백을 지우는 것을 계약 문장에 명확히 적을지.
+  3. 권고(낮음): CI에 `node --test infra/worker/test/`, Worker가 `X-Real-IP`·`Forwarded`·`True-Client-IP`도 지우기(서버가 IP를 쓸 때).
+  4. #80 다음 덩어리 7·8번(대표 결정 먼저).
+- **막힌 것**: 실제 run.app 주소가 없어 `wrangler.toml` `UPSTREAM_URL`은 자리표시자.
+- **다음 시작점**: #80 7·8번 — `docs/architecture/web-client-auth.md` 6-1·7절, 대표에게 사람 묶는 값·보관 기간 질문.
+
+---
+
 ## 2026-12-06 — #80 첫 덩어리: 웹 세션 쿠키·CSRF·CORS·no-store (PM, test-designer, backend-dev, qa-reviewer)
 
 브랜치 `feat/80-web-cookie-session`(main 8cd5d3e 위). PR은 `Refs #80`(7·8번과 Worker가 남아 이슈는 열어 둔다).
