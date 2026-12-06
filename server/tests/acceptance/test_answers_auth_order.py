@@ -157,7 +157,7 @@ def test_a_malformed_code_is_404_without_a_select_that_looks_up_the_season(
     aapi: AnswerApi, code: str, endpoint: str
 ) -> None:
     me = aapi.person(f"형식{endpoint}")
-    owner = aapi.person("시즌주인")
+    owner = aapi.person("시즌만든이")
     aapi.new_season(owner)  # 시즌이 있어도 형식이 틀린 코드로는 찾지 않는다
     with capture_app_sql() as captured:
         if endpoint == "summary":
