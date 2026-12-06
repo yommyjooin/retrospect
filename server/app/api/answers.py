@@ -44,7 +44,7 @@ from app.services import answering as service
 from app.services import nicknames, profiles
 from app.services.answers import AnswerView
 from app.services.auth import Limited
-from app.services.seasons import find_by_invite_code
+from app.services.seasons import find_by_invite_code, find_invite_with_owner_nickname
 
 _WHAT = "answer"
 _WHAT_PROFILE = "profile"
@@ -454,10 +454,12 @@ async def summary(request: Request, code: str) -> Response:
     ) -> dict[str, Any] | None:
         if normal is None:
             return None  # 형식이 틀린 코드: 시즌을 찾지 않는다
-        season = await find_by_invite_code(session, normal)
-        if season is None:
+        found = await find_invite_with_owner_nickname(session, normal)
+        if found is None:
             return None
-        return _summary_body(await service.read_summary(session, season, user_id, now))
+        season, owner_nickname = found
+        result = await service.read_summary(session, season, user_id, now)
+        return _summary_body(result, owner_nickname)
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
@@ -467,8 +469,8 @@ async def summary(request: Request, code: str) -> Response:
     return JSONResponse(result)
 
 
-def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
-    """`read_summary` 결과 → 응답 본문."""
+def _summary_body(result: service.SummaryResult, owner_nickname: str | None) -> dict[str, Any]:
+    """`read_summary` 결과와 주인의 지금 닉네임(#99) → 응답 본문."""
     summary = None
     if result.summary is not None:
         summary = {
@@ -482,7 +484,7 @@ def _summary_body(result: service.SummaryResult) -> dict[str, Any]:
             ],
         }
     return {
-        "season": invite_season(result.season, result.people_count),
+        "season": invite_season(result.season, result.people_count, owner_nickname),
         "viewer": {"is_owner": result.is_owner, "is_participant": result.participant},
         "summary": summary,
     }

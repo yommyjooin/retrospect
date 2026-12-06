@@ -130,9 +130,11 @@ def test_lock_key_is_a_stable_int4() -> None:
 
 def test_invite_season_has_no_id_owner_visibility_or_created_at() -> None:
     v = service.SeasonView(uuid.uuid4(), "t", None, "tree", "private", T0, T0, "K7MQXP2R", ())
-    shown = invite_season(v, 3)
+    shown = invite_season(v, 3, "주인")
     assert shown["invite_code"] == "K7MQ-XP2R"
     assert shown["people_count"] == 3
+    assert shown["owner_nickname"] == "주인"
+    assert invite_season(v, 0, None)["owner_nickname"] is None
     assert {"id", "visibility", "created_at"} & set(shown) == set()
     assert season_detail(v)["visibility"] == "private"
     assert "people_count" not in season_detail(v)
@@ -284,6 +286,72 @@ async def test_find_by_invite_code_skips_private_seasons(sm: SM) -> None:
         )
     async with sm.begin() as s:
         assert await service.find_by_invite_code(s, "EEEEEEEE") is None
+
+
+async def test_invite_with_owner_nickname_reads_only_the_nickname_column_of_users(
+    unit_engine: AsyncEngine,
+) -> None:
+    stmt = service._invite_with_owner_nickname("K7MQXP2R")
+    flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
+    assert "LEFT OUTER JOIN users ON users.id = seasons.owner_user_id" in flat, flat
+    head = flat.split(" FROM ")[0]
+    assert [c for c in head.split(", ") if c.startswith("users.")] == ["users.nickname"], flat
+    assert "nickname_key" not in flat and "icon_" not in flat, flat
+    assert "answers" not in flat, flat
+
+
+_ICON_COLUMNS = (
+    "icon_skin",
+    "icon_hair_style",
+    "icon_hair_color",
+    "icon_headwear",
+    "icon_headwear_color",
+    "icon_accessory",
+    "icon_accessory_color",
+    "icon_outfit_color",
+    "icon_scarf_color",
+)
+
+
+async def _owned_season(sm: SM, owner: uuid.UUID | None, code: str, **kw: Any) -> uuid.UUID:
+    async with sm.begin() as s:
+        season = Season(owner_user_id=owner, title="t", reveal_at=T0, invite_code=code, **kw)
+        s.add(season)
+        await s.flush()
+        return season.id
+
+
+async def test_find_invite_with_owner_nickname_gives_the_owners_current_nickname(
+    sm: SM, statements: list[str]
+) -> None:
+    owner = await _user(sm)
+    sid = await _owned_season(sm, owner, "JJJJJJJJ")
+    async with sm.begin() as s:
+        found = await service.find_invite_with_owner_nickname(s, "JJJJJJJJ")
+    assert found is not None and found[0].id == sid and found[1] is None  # 닉네임 NULL
+    async with sm.begin() as s:
+        user = await s.get(User, owner)
+        assert user is not None
+        user.nickname, user.nickname_key = "Ab", "ab"
+        for column in _ICON_COLUMNS:
+            setattr(user, column, 0)
+    statements.clear()
+    async with sm.begin() as s:
+        found = await service.find_invite_with_owner_nickname(s, "JJJJJJJJ")
+    assert found is not None and found[0].id == sid and found[1] == "Ab"
+    selects = [st for st in statements if st.lstrip().upper().startswith("SELECT")]
+    assert len(selects) == 1, selects
+
+
+async def test_find_invite_with_owner_nickname_handles_ownerless_and_private(sm: SM) -> None:
+    owner = await _user(sm)
+    ownerless = await _owned_season(sm, None, "KKKKKKKK")
+    await _owned_season(sm, owner, "MMMMMMMM", visibility="private")
+    async with sm.begin() as s:
+        found = await service.find_invite_with_owner_nickname(s, "KKKKKKKK")
+        assert found is not None and found[0].id == ownerless and found[1] is None
+        assert await service.find_invite_with_owner_nickname(s, "MMMMMMMM") is None
+        assert await service.find_invite_with_owner_nickname(s, "NNNNNNNN") is None
 
 
 async def test_session_user_id_honours_expiry(sm: SM) -> None:
