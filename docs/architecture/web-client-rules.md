@@ -32,7 +32,7 @@
 | 타입 | `lib/api/answers.ts`의 `toAnswerView(item)`만 `AnswerItem`을 화면 모델로 바꾼다. 결과는 `MyAnswer { isMine: true; body: string }` / `SealedAnswer { isMine: false; body: null }` / `OpenAnswer { isMine: false; body: string }` 셋 중 하나다. 남의 본문을 그리는 부품은 `OpenAnswer`만 받는다. `OpenAnswer`는 응답 `body`가 `null`이 아닐 때만 만들어진다 | `svelte-check`, Vitest `expectTypeOf` |
 | 생성 타입 직접 쓰기 금지 | `lib/api/schema.d.ts`의 `AnswerItem`을 `lib/api` 밖에서 import하지 않는다 | eslint `no-restricted-imports` |
 | 장면 엔진 | `SceneInput`에 본문 칸이 없다(`web-client-scene.md` 1-3) | `svelte-check` |
-| 개수 | `lib/api` 변환이 `answer_count`(InviteSeason, SeasonDetail, SeasonSummary)를 화면 모델에 넣지 않는다. 결정 12-04 Q2-5: 공개 전 개수를 화면과 API에서 뺀다. 계약에서 빠지기(#76) 전까지 클라이언트가 버린다 | Vitest: 변환 결과에 `count`가 든 키가 없다 |
+| 개수 | 화면 모델에 답 개수가 없다. 결정 12-04 Q2-5: 공개 전 개수를 화면과 API에서 뺀다. `answer_count`는 #93(#76 첫 덩어리)으로 계약에서 빠졌다. `lib/api` 변환은 응답에 남은 개수 키가 있어도 화면 모델에 넣지 않는다 | Vitest: 변환 결과에 `count`가 든 키가 없다 |
 | 기기 저장 | 저장 어댑터는 `Draft`, `SeenFlag`, `IconDraft` 타입만 받는다. `Token`은 앱 토큰 어댑터만 받는다. `localStorage` 등은 `lib/platform` 밖에서 금지 | `svelte-check`, eslint(`web-client.md` 2-3) |
 | 실제 흐름 | 시험 서버에 공개 전 시즌을 만들고 다른 계정의 답 본문에 표식 글(예: `LEAK-<무작위>`)을 넣는다. 내 계정으로 마당·질문 시트·글쓰기를 돈다. ① 받은 모든 응답 본문 ② `localStorage`·`sessionStorage`·IndexedDB·Cache Storage ③ 화면 글 ④ 콘솔 메시지 어디에도 표식이 없다 | Playwright + 진짜 서버(`docs/engineering/testing.md` "진짜 DB") |
 | 내 답만 | 공개 전 답 목록 응답에 남의 행이 있어도(#76 전) 화면 모델에는 `is_mine: true` 행만 남는다. 남의 행 수가 화면 어디에도 나오지 않는다 | Vitest(모의 응답) |
@@ -145,8 +145,8 @@
 
 | 웹이 필요로 하는 것 | 지금 계약 | 맡는 곳 | 그때까지 웹 |
 |---|---|---|---|
-| 로그인 없이 마당 보기 + 뒷모습 사람 수(12-04 B안, 12-05 Q0-7) | 시즌 요약은 로그인이 필요하다(flows C-35) | 로드맵 15, #76 | 로그인 전 눈길을 비워 그린다(추천) |
-| 공개 전 개수 없음(12-04 Q2-5) | `answer_count`가 있다(flows C-2) | 로드맵 15, #76 | 1-1대로 버린다 |
+| 로그인 없이 마당 보기 + 뒷모습 사람 수(12-04 B안, 12-05 Q0-7) | 맞춤(#93: 로그인 없는 `GET /invites/{code}`의 `season.people_count`) | — | 로그인 전 눈길에 `people_count`만큼 뒷모습(얼굴 없음, 색 무작위)을 그린다(#116) |
+| 공개 전 개수 없음(12-04 Q2-5) | 맞춤(#93에서 `answer_count` 뺌) | — | 1-1 검사는 그대로 둔다 |
 | 사람 아이콘 부위 조합 저장·처음 받기·다른 얼굴(12-05 Q1-8) | 없음 | 로드맵 18, #76 15 | `web-client-scene.md` 3절 모양으로 만들고 서버 저장 없이 시안처럼 그린다. 누가 뽑나는 D-7 |
 | 닉네임 규칙 보강·바꾸기, 겹칠 때 제안 칩(12-04, 12-05 5-2) | RFC 8266 규칙, 띄어쓰기 비교 안 함(flows C-30) | 로드맵 19, #76 | `409 nickname_taken` 문구만. 제안 칩 자리는 비워 둔다 |
 | 문자 요청 제한 숫자(12-05) | 1시간 5번·하루 10번 | 로드맵 20(대표 승인) | 영향 없음. 429는 `Retry-After` 길이로 고른다(`web-client-ui.md` 3-3) |
