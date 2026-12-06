@@ -4,6 +4,37 @@
 
 ---
 
+## 2026-12-06 — #46 서버 구조 정리: 코어와 기능 폴더 (PM, backend-dev, db-reviewer, qa-reviewer)
+
+브랜치 `refactor/46-core-features`. 기준 8575902. 동작 변경 없음.
+
+- **한 일**:
+  - 코어 `app/core/{locks,clock,limits,text,http,openapi}.py`를 만들었다. 잠금 4벌, 429·오류 응답·본문 읽기·OpenAPI 도우미, 글자 검사(`_clean_text`와 `parse_body`)를 각각 하나로 합쳤다.
+  - 기능 코드를 `app/features/{auth,seasons,answers,accounts}/{api,service,__init__}.py`로 옮겼다. 닉네임과 계정 삭제는 accounts다.
+  - 공개 이름은 각 기능의 `__init__.py`가 내보낸다. 모듈 밖에서 쓰지 않는 이름에는 `_`를 붙였다.
+  - 경계는 `uv run lint-imports`(계약 7개, CI 단계)가 검사한다.
+  - 계약: `server-foundation.md` "`app.core` (#46)"와 "기능 폴더", `contracts/answers.md`의 공개 이름 경로.
+- **결정과 이유**:
+  - 기능 사이 방향은 accounts → answers → seasons → auth 한쪽이다. `GET /invites/{code}`의 `people_count`는 `app.main`이 주입한다. seasons와 answers가 서로 import하는 순환을 없애려고.
+  - Bearer 정규식 둘(`/auth/*`는 token68만, 세션 확인은 넓게)은 합치지 않았다. 받는 범위가 달라서 합치면 동작이 바뀐다.
+  - 계약 경로는 다시 내보내기로 남겼다: `app.api.common`(로거 이름 `app.api.common` 고정), `app.services.answers`.
+  - 사가·도메인 이벤트는 들이지 않는다. 단일 DB에서 요청 하나가 트랜잭션 하나다. 외부 발송과 DB 변경을 반드시 함께 해야 하는 일이 생기면 아웃박스를 먼저 본다(대표 질문에 대한 PM 답).
+  - mutmut 완료 조건은 부분 비교와 순수 이동 증거로 대신했다. 전체 비교는 #129로 넘겼다(CPU 2개에서 수 시간 걸림).
+- **바뀐 것 중 알아 둘 것**:
+  - WARNING 로거 이름: `app.api.auth`, `app.api.seasons`, `app.api.account_delete` → `app.features.{auth,seasons,accounts}.api`. 운영 로그 필터를 만들 때 이 이름을 쓴다.
+  - `app.state.account_delete` → `app.state.accounts`(`AccountDeps`, 닉네임과 삭제가 함께 쓴다).
+  - `loadtest/seed.py`의 import를 `app.features.accounts.nickname_key_of`로 바꿨다.
+  - 죽은 코드 `services/seasons.newest_first`를 그 단위 테스트와 함께 지웠다.
+- **검수**: db-reviewer 승인(잠금 키·순서·SQL이 같다). qa-reviewer는 코드 문제 없이 절차 두 가지(mutmut, 이 노트)로 반려했고, 둘 다 처리했다. pytest 3756 passed. OpenAPI 바이트 동일. 인수 테스트 diff 없음.
+- **남은 일**:
+  - #129: mutmut 전체 비교를 CI에서, 이름 필터 실행의 종료 코드 4(#82와 같은 증상).
+  - #130: 번호 잠금 배선 테스트, `answering` 별칭, answers·accounts service 나누기.
+  - 열린 서버 PR #112, #113, #115를 이 PR 머지 뒤 새 구조 위로 rebase한다.
+  - QA와 리뷰어가 같은 테스트 DB(`retrospect_test`)를 동시에 쓰면 테스트가 깨진다. 병렬 검수 때는 DB 이름을 나눠 브리핑한다.
+- **다음 시작점**: #46 PR 머지(대표) → #112 rebase(`server/app/features/auth/api.py`, `server/app/core/http.py`).
+
+---
+
 ## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
 
 브랜치 `feat/87-ui-parts`(PR #90).
