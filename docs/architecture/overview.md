@@ -128,6 +128,7 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 인증을 쿠키에만 의존하지 않는다 (앱 웹뷰 대비). 웹은 HttpOnly 세션 쿠키를 쓰고 스크립트가 토큰을 보지 못한다. 쿠키로 상태를 바꾸는 요청은 `Origin` 허용 목록 + `X-Client: web` CSRF 검사를 받는다(위 "인증").
 - CORS(#80, 계약 `contracts/auth.md` "웹 세션"): 허용 출처는 환경 변수 `WEB_ORIGINS`뿐이다(코드에 박지 않는다, 틀린 항목이 있으면 목록 전체가 빈다). 허용 출처에만 `Access-Control-Allow-Origin`(그 값, `*` 없음)과 `Allow-Credentials`를 준다. Starlette `CORSMiddleware`는 허용되지 않은 출처에도 `Allow-Credentials`를 붙여 쓰지 않는다. CORS는 인증이 아니다(허용되지 않은 출처의 요청도 그대로 처리하고, 쿠키 상태 변경은 CSRF가 막는다).
 - 캐시 금지: `/health`, `/health/db`와 사전 요청을 뺀 모든 응답(오류·404·전역 503 포함)에 `Cache-Control: no-store`.
+- 기본 주소 직접 접근 막기(#80 Worker, 계약 `contracts/auth.md` "기본 주소 직접 접근 막기"): `create_app()`이 `ORIGIN_SECRET`을 한 번 읽어 값이 있으면 가장 바깥 미들웨어 `_OriginGuard`를 건다. `/health`만 빼고 `X-Origin-Secret`이 비밀값과 바이트 그대로 같지 않은(`hmac.compare_digest`) 요청은 CORS·CSRF·준비 확인보다 먼저 `404 {"error": "not_found"}`(`no-store`, CORS 헤더·쿠키 없음, DB·문자 없음). 값이 없으면 검사하지 않고(로컬·테스트), 형식이 틀리면 모두 막는다(WARNING 한 줄, 값 없음).
 
 ## 플랫폼 로드맵
 
