@@ -57,7 +57,7 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 - 인수 테스트 수정 금지, 테스트 환경 감지·하드코딩 금지
 - 완료 기준: ruff, format, mypy, 마이그레이션 왕복, `alembic check`, pytest 전체, acceptance diff 비어 있음. 새 모듈이 생겼거나 `[tool.mutmut]` 설정을 바꿨으면 레포 설정 그대로 mutmut 실행이 통과
 - 문서 갱신(`overview.md` 등)과 `progress.md` 핸드오프
-- 문서 점검: 바꾼 이름(엔드포인트, 필드, 환경 변수, 명령, 로그 문구)을 `git grep -n '<이름>' -- docs server/README.md web/README.md`로 찾는다. 보고에 "문서 점검" 줄을 둔다: 고친 문서 / 찾았지만 안 고친 곳과 이유.
+- 문서 점검: 바꾼 이름(엔드포인트, 필드, 환경 변수, 명령, 로그 문구)을 `git grep -n '<이름>' -- docs server/README.md`로 찾는다. 보고에 "문서 점검" 줄을 둔다: 고친 문서 / 찾았지만 안 고친 곳과 이유.
 
 ### 3c. DB 검토 (db-reviewer, DB가 바뀐 경우만)
 
