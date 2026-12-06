@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-06 (4) — #76 2b 닉네임 보강 (진행 중) (PM, content-writer, test-designer, backend-dev, db-reviewer)
+
+브랜치 `feat/76-chunk2b`(main 37b8406에서). 2a는 PR #119로 머지됨.
+
+- **한 일**: 계약 0f09585·53cb0e9(대표 승인, 전/후 두 번), 목록 첫 판 2128693 → 대표 확인 1d75b3a(`docs/content/nickname-words-draft.md`), 인수 테스트 bf3c02b·7004e91·55100a6·c500c80(변형 a–l 모두 잡힘, 레포 327 실패 = 새 계약 쪽). 설계 메모 `/tmp/2b-design-memo.md`(PR "설계" 칸에 붙일 것), db-reviewer 3a 승인 + 고칠 것 1(changed_at CHECK, 계약 반영됨), 권고: downgrade에도 lock_timeout + LOCK.
+- **결정(12-06 대표)**: `나`는 같음 맞춤, 처음 짓기는 30일에 세지 않음, 되돌리기는 30일과 상관없고 세지 않음·떠나는 이름 잡아 둠, 제안 API 별도 제한 10/100, 목록 파일 실패 시 앱 시작 안 함, admin 같음·보지/자지 맨 꼴 뺌·자해 낱말 막음·명사 별빛 뺌, 유일성은 backend.md 3절 예외.
+- **남은 일**: 구현(backend-dev, acceptance 기준 c500c80) → db-reviewer 3c → QA → PR(`Refs #76`, `acceptance-change`). 요구사항 `person-icon-nickname.md` F절(7일 유예·30일)·사칭 맞춤은 planner가 12-06 6차·이번 결정으로 고칠 것. 용어집: 잡아 둔 이름, 꾸밈말, 닉네임(띄어쓰기 무시).
+- **테스트 모호점(남김)**: 제안 요청 `nickname`이 없거나 문자열이 아닐 때 테스트는 `invalid_body`/`invalid_nickname` 둘 다 받음(계약은 `invalid_nickname`으로 읽힘).
+- **다음 시작점**: `git log`에서 구현 커밋 확인 → 없으면 backend-dev에 설계 메모 + db 권고로 구현 브리핑.
+
 ## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
 
 브랜치 `design/flow-01-02-copy-8th`.
