@@ -176,7 +176,7 @@ def _refused(refusal: service.Refused) -> JSONResponse:
     return error(_STATUS[refusal.code], refusal.code)
 
 
-def answer_item(view: AnswerView) -> dict[str, Any]:
+def _answer_item(view: AnswerView) -> dict[str, Any]:
     """계약 `AnswerItem`. 키는 정확히 이것뿐이다."""
     return {
         "id": str(view.id),
@@ -299,7 +299,7 @@ async def list_page(request: Request, code: str) -> Response:
         return _refused(result)
     views, more = result
     cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
-    return JSONResponse({"answers": [answer_item(v) for v in views], "next_cursor": cursor})
+    return JSONResponse({"answers": [_answer_item(v) for v in views], "next_cursor": cursor})
 
 
 @invite_answers_router.post(
@@ -340,7 +340,7 @@ async def create(request: Request, code: str) -> Response:
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": answer_item(result)}, status_code=201)
+    return JSONResponse({"answer": _answer_item(result)}, status_code=201)
 
 
 # ---------------------------------------------------------------- /answers/{answer_id}
@@ -388,7 +388,7 @@ async def edit(request: Request, answer_id: str) -> Response:
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": answer_item(result)})
+    return JSONResponse({"answer": _answer_item(result)})
 
 
 @answers_router.delete(

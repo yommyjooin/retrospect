@@ -29,7 +29,8 @@ from app.db.models import Answer, Question, Season, User
 from app.features.accounts import service as nicknames
 from app.features.accounts.api import _NICKNAME_STATUS as NICKNAME_STATUS
 from app.features.answers import service as answering
-from app.features.answers.api import _STATUS, answer_item
+from app.features.answers.api import _STATUS
+from app.features.answers.api import _answer_item as answer_item
 from app.features.answers.service import AnswerView
 from app.features.seasons import service as seasons_service
 
@@ -98,8 +99,8 @@ def test_spaces_are_collapsed_before_the_length_check() -> None:
     ],
 )
 def test_clean_nickname(value: str, cleaned: str) -> None:
-    assert nicknames.clean_nickname(value) == cleaned
-    assert nicknames.clean_nickname(cleaned) == cleaned
+    assert nicknames._clean_nickname(value) == cleaned
+    assert nicknames._clean_nickname(cleaned) == cleaned
 
 
 @pytest.mark.parametrize(
@@ -140,7 +141,7 @@ def test_clean_nickname(value: str, cleaned: str) -> None:
     ],
 )
 def test_nickname_problem(nickname: str, problem: str | None) -> None:
-    assert nicknames.nickname_problem(nickname) == problem
+    assert nicknames._nickname_problem(nickname) == problem
 
 
 def test_the_rules_follow_unicode_15_0_0() -> None:
@@ -205,7 +206,7 @@ def _all_code_points() -> Iterator[str]:
 def test_migration_0006_fixed_char_rules_match_the_service_for_every_code_point() -> None:
     m = _migration_0006()
     for c in _all_code_points():
-        assert m._forbidden(c) == nicknames.is_forbidden_nickname_char(c), hex(ord(c))
+        assert m._forbidden(c) == nicknames._is_forbidden_nickname_char(c), hex(ord(c))
 
 
 NICKNAME_SAMPLES = [
@@ -237,8 +238,8 @@ NICKNAME_SAMPLES = [
 @pytest.mark.parametrize("value", NICKNAME_SAMPLES)
 def test_migration_0006_fixed_rules_match_the_service(value: str) -> None:
     m = _migration_0006()
-    assert m._clean(value) == nicknames.clean_nickname(value)
-    cleaned = nicknames.clean_nickname(value)
+    assert m._clean(value) == nicknames._clean_nickname(value)
+    cleaned = nicknames._clean_nickname(value)
     assert m._key(cleaned) == nicknames.nickname_key_of(cleaned)
     assert (m._problem(cleaned) is None) == (nicknames.parse_nickname(cleaned) is not None)
     if cleaned != value:
@@ -310,12 +311,12 @@ def test_parse_uuid_accepts_what_python_accepts_and_nothing_else() -> None:
 
 
 def test_phase_refusal_switches_exactly_at_reveal() -> None:
-    before, after = seasons_service.BEFORE_REVEAL, seasons_service.AFTER_REVEAL
-    assert answering.phase_refusal(before, T0, T0 - US) is None
-    assert answering.phase_refusal(before, T0, T0) == answering.Refused("question_closed")
-    assert answering.phase_refusal(after, T0, T0 - US) == answering.Refused("question_not_open")
-    assert answering.phase_refusal(after, T0, T0) is None
-    assert answering.phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
+    before, after = seasons_service._BEFORE_REVEAL, seasons_service.AFTER_REVEAL
+    assert answering._phase_refusal(before, T0, T0 - US) is None
+    assert answering._phase_refusal(before, T0, T0) == answering.Refused("question_closed")
+    assert answering._phase_refusal(after, T0, T0 - US) == answering.Refused("question_not_open")
+    assert answering._phase_refusal(after, T0, T0) is None
+    assert answering._phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
 
 
 def _mine(phase: str) -> answering.MyAnswer:
@@ -323,9 +324,9 @@ def _mine(phase: str) -> answering.MyAnswer:
 
 
 def test_is_locked() -> None:
-    assert not answering.is_locked(_mine(seasons_service.BEFORE_REVEAL), T0 - US)
-    assert answering.is_locked(_mine(seasons_service.BEFORE_REVEAL), T0)
-    assert answering.is_locked(_mine(seasons_service.AFTER_REVEAL), T0 - timedelta(days=1))
+    assert not answering._is_locked(_mine(seasons_service._BEFORE_REVEAL), T0 - US)
+    assert answering._is_locked(_mine(seasons_service._BEFORE_REVEAL), T0)
+    assert answering._is_locked(_mine(seasons_service.AFTER_REVEAL), T0 - timedelta(days=1))
 
 
 def test_lock_keys_are_int4_and_namespaces_differ() -> None:
@@ -345,11 +346,11 @@ def test_lock_keys_are_int4_and_namespaces_differ() -> None:
 @pytest.mark.parametrize(
     ("item", "expected"),
     [
-        ("  질문 ", seasons_service.NewQuestion("질문")),
-        ({"text": "질문"}, seasons_service.NewQuestion("질문")),
+        ("  질문 ", seasons_service._NewQuestion("질문")),
+        ({"text": "질문"}, seasons_service._NewQuestion("질문")),
         (
             {"text": "질문", "answer_phase": "after_reveal", "x": 1},
-            seasons_service.NewQuestion("질문", "after_reveal"),
+            seasons_service._NewQuestion("질문", "after_reveal"),
         ),
         ({"text": "질문", "answer_phase": None}, None),
         ({"text": "질문", "answer_phase": True}, None),
@@ -358,14 +359,14 @@ def test_lock_keys_are_int4_and_namespaces_differ() -> None:
         (1, None),
     ],
 )
-def test_parse_question(item: object, expected: seasons_service.NewQuestion | None) -> None:
-    assert seasons_service.parse_question(item) == expected
+def test_parse_question(item: object, expected: seasons_service._NewQuestion | None) -> None:
+    assert seasons_service._parse_question(item) == expected
 
 
 def test_parse_questions_needs_a_before_reveal_question() -> None:
     after = {"text": "뒤", "answer_phase": "after_reveal"}
-    assert seasons_service.parse_questions([after]) is None
-    parsed = seasons_service.parse_questions([after, "앞"])
+    assert seasons_service._parse_questions([after]) is None
+    parsed = seasons_service._parse_questions([after, "앞"])
     assert parsed is not None
     assert [q.answer_phase for q in parsed] == ["after_reveal", "before_reveal"]
 

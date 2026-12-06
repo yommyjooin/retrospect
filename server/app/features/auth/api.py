@@ -69,7 +69,7 @@ from app.security.phone import normalize_phone
 from app.security.tokens import is_otp_format
 from app.sms import SmsSender
 
-logger = logging.getLogger(__name__)
+_logger = logging.getLogger(__name__)
 
 _WHAT = "auth"
 
@@ -213,7 +213,7 @@ async def otp_request(request: Request) -> Response:
     except Exception as exc:  # 발송 실패의 원인은 종류 이름만 남긴다
         failure = type(exc).__name__
     if failure is not None:
-        logger.warning("sms send failed (%s)", failure)
+        _logger.warning("sms send failed (%s)", failure)
         return unavailable()
     return JSONResponse(
         {
@@ -314,7 +314,7 @@ async def logout(request: Request) -> Response:
 # ---------------------------------------------------------------- 로그인이 필요한 엔드포인트
 
 
-def bearer_token(header: str | None) -> str | None:
+def _session_token(header: str | None) -> str | None:
     if header is None:
         return None
     match = _SESSION_BEARER.fullmatch(header)
@@ -331,7 +331,7 @@ async def logged_in[T](
     """준비·헤더·시계를 확인하고, 한 트랜잭션에서 세션 계정을 찾아 잠근 뒤 `work`를 부른다."""
     if deps is None:
         return unavailable()
-    token = bearer_token(request.headers.get("authorization"))
+    token = _session_token(request.headers.get("authorization"))
     if token is None:
         return unauthorized()
     try:

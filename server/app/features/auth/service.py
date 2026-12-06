@@ -46,13 +46,13 @@ AccountLock = Literal["share", "exclusive"]
 OTP_TTL: Final = timedelta(seconds=180)
 RESEND_INTERVAL: Final = timedelta(seconds=60)
 # (창 길이, 그 창 안에서 이미 수락된 요청이 이만큼 있으면 거절)
-REQUEST_WINDOWS: Final = ((timedelta(seconds=3600), 10), (timedelta(seconds=86400), 20))
-LOCK_AFTER_FAILURES: Final = 10
-LOCK_DURATION: Final = timedelta(seconds=3600)
-SESSION_TTL: Final = timedelta(days=30)
+_REQUEST_WINDOWS: Final = ((timedelta(seconds=3600), 10), (timedelta(seconds=86400), 20))
+_LOCK_AFTER_FAILURES: Final = 10
+_LOCK_DURATION: Final = timedelta(seconds=3600)
+_SESSION_TTL: Final = timedelta(days=30)
 
 # 인증번호 행은 하루 창을 지나면 어떤 규칙에도 쓰이지 않는다.
-_OTP_RETENTION: Final = max(window for window, _ in REQUEST_WINDOWS)
+_OTP_RETENTION: Final = max(window for window, _ in _REQUEST_WINDOWS)
 
 
 @dataclass(frozen=True)
@@ -82,14 +82,14 @@ class CurrentUser:
     phone: str | None  # mask_phone 결과. 번호 없는 계정(예정: 카카오)은 None
 
 
-def advisory_lock_key(phone_hash: str) -> int:
+def _phone_lock_key(phone_hash: str) -> int:
     """`phone_hash`(Tink MAC hex)에서 뽑은 int4. 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다."""
     tag = bytes.fromhex(phone_hash)[5:9]  # Tink prefix 5바이트 뒤 태그의 앞 4바이트
     return int.from_bytes(tag, "big", signed=True)
 
 
 async def _lock_phone(session: AsyncSession, phone_hash: str) -> None:
-    await advisory_xact_lock(session, RETR, advisory_lock_key(phone_hash))
+    await advisory_xact_lock(session, RETR, _phone_lock_key(phone_hash))
 
 
 def _active_lock(state: AuthPhoneState | None, now: datetime) -> datetime | None:
@@ -129,7 +129,7 @@ async def request_otp(
     if latest is not None:
         releases.append(latest.issued_at + RESEND_INTERVAL)
 
-    for window, limit in REQUEST_WINDOWS:
+    for window, limit in _REQUEST_WINDOWS:
         # 창은 (now - 창, now]. 정확히 창 길이만큼 지난 요청은 세지 않는다.
         times = list(
             (
@@ -274,8 +274,8 @@ async def check_code(
     # 잠금이 풀린 뒤라면 연속 실패 수는 잠글 때 0으로 되돌려 두었다. 지난 잠금 시각만 지운다.
     state.locked_until = None
     state.consecutive_failures += 1
-    if state.consecutive_failures >= LOCK_AFTER_FAILURES:
-        state.locked_until = now + LOCK_DURATION
+    if state.consecutive_failures >= _LOCK_AFTER_FAILURES:
+        state.locked_until = now + _LOCK_DURATION
         state.consecutive_failures = 0
     await session.flush()
     return Rejected()
@@ -298,7 +298,7 @@ async def verify_otp(
         session, crypto, e164, checked.phone_hash, now, locked
     )
     token = new_session_token()
-    expires_at = now + SESSION_TTL
+    expires_at = now + _SESSION_TTL
     session.add(
         AuthSession(
             user_id=user_id,

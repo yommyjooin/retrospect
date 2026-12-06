@@ -54,8 +54,8 @@ from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, Season, User
 from app.features.seasons import AFTER_REVEAL, SeasonView, view_of
 
-BODY_MAX: Final = 2000
-SEASON_ANSWER_LIMIT: Final = 1000
+_BODY_MAX: Final = 2000
+_SEASON_ANSWER_LIMIT: Final = 1000
 
 
 @dataclass(frozen=True)
@@ -128,10 +128,10 @@ class MyAnswer:
 
 def parse_body(raw: object) -> str | None:
     """문자열, 금지 글자 없음, 앞뒤 공백 제거 값이 1~2000자면 그 값. 아니면 None."""
-    return clean_text(raw, BODY_MAX)
+    return clean_text(raw, _BODY_MAX)
 
 
-def phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refused | None:
+def _phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refused | None:
     """답 받는 기간. 공개 전 질문은 `now < reveal_at`, 공개 뒤 질문은 `now >= reveal_at`."""
     revealed = now >= reveal_at
     if answer_phase == AFTER_REVEAL:
@@ -139,7 +139,7 @@ def phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refu
     return Refused("question_closed") if revealed else None
 
 
-def is_locked(mine: MyAnswer, now: datetime) -> bool:
+def _is_locked(mine: MyAnswer, now: datetime) -> bool:
     """공개 뒤 질문의 답이거나 시즌이 공개면 고칠 수도 지울 수도 없다."""
     return mine.answer_phase == AFTER_REVEAL or now >= mine.reveal_at
 
@@ -443,7 +443,7 @@ async def create_answer(
         return Refused("invalid_answer_body")
 
     # 7. 답 받는 기간.
-    closed = phase_refusal(phase, season.reveal_at, now)
+    closed = _phase_refusal(phase, season.reveal_at, now)
     if closed is not None:
         return closed
 
@@ -454,7 +454,7 @@ async def create_answer(
     # 9, 10.
     if checked.answered:
         return Refused("already_answered")
-    if int(checked.n) >= SEASON_ANSWER_LIMIT:
+    if int(checked.n) >= _SEASON_ANSWER_LIMIT:
         return Refused("season_full")
 
     answer_id = uuid.uuid4()
@@ -520,7 +520,7 @@ async def edit_answer(
 ) -> AnswerView | Refused:
     """본문만 바꾼다. `text`는 `parse_body`를 통과한 값이다. 옛 본문은 어디에도 옮기지 않는다."""
     require_aware(now)
-    if is_locked(mine, now):
+    if _is_locked(mine, now):
         return Refused("answer_locked")
     await session.execute(
         Answer.__table__.update().where(Answer.__table__.c.id == mine.id).values(body=text)
@@ -537,7 +537,7 @@ async def edit_answer(
 
 async def delete_answer(session: AsyncSession, mine: MyAnswer, now: datetime) -> Refused | None:
     require_aware(now)
-    if is_locked(mine, now):
+    if _is_locked(mine, now):
         return Refused("answer_locked")
     await session.execute(Answer.__table__.delete().where(Answer.__table__.c.id == mine.id))
     return None

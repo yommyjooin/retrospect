@@ -90,8 +90,8 @@ def test_require_aware_rejects_naive_datetimes() -> None:
 
 def test_advisory_lock_key_is_a_stable_int4(crypto: PhoneCrypto) -> None:
     h = crypto.hash(E164)
-    key = service.advisory_lock_key(h)
-    assert key == service.advisory_lock_key(h)
+    key = service._phone_lock_key(h)
+    assert key == service._phone_lock_key(h)
     assert -(2**31) <= key < 2**31
     assert -(2**31) <= locks.RETR < 2**31
 
@@ -161,7 +161,7 @@ async def test_tenth_failure_locks_and_resets_the_counter(sm: SM, crypto: PhoneC
         state = await s.get(AuthPhoneState, crypto.hash(E164))
     assert state is not None
     assert state.consecutive_failures == 0
-    assert state.locked_until == T0 + service.LOCK_DURATION
+    assert state.locked_until == T0 + service._LOCK_DURATION
 
 
 async def test_accepted_request_deletes_codes_older_than_the_daily_window(
@@ -186,7 +186,7 @@ async def test_logout_of_an_expired_session_is_false_and_removes_the_row(
         login = await service.verify_otp(s, crypto, E164, issued.code, T0)
     assert isinstance(login, service.LoggedIn)
     async with sm.begin() as s:
-        assert await service.end_session(s, login.token, T0 + service.SESSION_TTL) is False
+        assert await service.end_session(s, login.token, T0 + service._SESSION_TTL) is False
     assert await _count(sm, AuthSession) == 0
 
 
@@ -200,7 +200,7 @@ async def test_session_row_stores_only_the_token_digest(sm: SM, crypto: PhoneCry
     async with sm() as s:
         row = (await s.scalars(select(AuthSession))).one()
     assert row.token_hash == token_digest(login.token)
-    assert row.expires_at == T0 + service.SESSION_TTL
+    assert row.expires_at == T0 + service._SESSION_TTL
 
 
 # ---------------------------------------------------------------- API: 발송 실패, 잘못된 시계

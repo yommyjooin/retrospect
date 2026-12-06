@@ -59,7 +59,7 @@ from app.features.auth import logged_in
 from app.features.seasons import service
 from app.invite_codes import normalize_invite_code
 
-logger = logging.getLogger(__name__)
+_logger = logging.getLogger(__name__)
 
 _WHAT = "season"
 
@@ -184,7 +184,7 @@ def _questions(view: service.SeasonView) -> list[dict[str, Any]]:
     ]
 
 
-def season_detail(view: service.SeasonView) -> dict[str, Any]:
+def _season_detail(view: service.SeasonView) -> dict[str, Any]:
     """계약 `SeasonDetail`. 키는 정확히 이것뿐이다."""
     return {
         "id": str(view.id),
@@ -261,9 +261,9 @@ async def create(request: Request) -> Response:
     if isinstance(result, Limited):
         return too_many_requests(result.retry_after)
     if isinstance(result, service.CodesExhausted):
-        logger.warning("season request failed (invite codes exhausted)")
+        _logger.warning("season request failed (invite codes exhausted)")
         return unavailable()
-    return JSONResponse({"season": season_detail(result)}, status_code=201)
+    return JSONResponse({"season": _season_detail(result)}, status_code=201)
 
 
 @seasons_router.get(
@@ -295,7 +295,7 @@ async def list_mine(request: Request) -> Response:
         return error(400, result)
     views, more = result
     cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
-    return JSONResponse({"seasons": [season_detail(v) for v in views], "next_cursor": cursor})
+    return JSONResponse({"seasons": [_season_detail(v) for v in views], "next_cursor": cursor})
 
 
 @seasons_router.get(
@@ -317,7 +317,7 @@ async def detail(request: Request, season_id: str) -> Response:
         return result
     if result is None:
         return not_found()
-    return JSONResponse({"season": season_detail(result)})
+    return JSONResponse({"season": _season_detail(result)})
 
 
 @invites_router.get(

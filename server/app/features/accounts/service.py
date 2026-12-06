@@ -2,9 +2,9 @@
 
 ## 닉네임 (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`")
 
-- 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리(`clean_nickname`):
+- 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리(`_clean_nickname`):
   NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로. 정리한 값이 1~20자이고,
-  금지 글자(`is_forbidden_nickname_char`)가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 하나 이상이고,
+  금지 글자(`_is_forbidden_nickname_char`)가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 하나 이상이고,
   키가 빈 문자열이 아니어야 한다. 겹침은 `nickname_key_of`(정리한 값의 `str.lower()`에서 "키에서
   지우는 글자" U+200D·U+FE0E·U+FE0F를 지운 값)로 판단한다.
 - 미할당 글자(`Cn`)·NFKC·`lower()`는 파이썬 `unicodedata`(3.12 = Unicode 15.0.0)를 따른다.
@@ -78,17 +78,17 @@ from app.security.keys import PhoneCrypto
 
 # ---------------------------------------------------------------- 닉네임
 
-NICKNAME_MAX: Final = 20
+_NICKNAME_MAX: Final = 20
 
-ZWJ: Final = "\u200d"
-VS15: Final = "\ufe0e"
-VS16: Final = "\ufe0f"
+_ZWJ: Final = "\u200d"
+_VS15: Final = "\ufe0e"
+_VS16: Final = "\ufe0f"
 # 저장 값에는 남고 금지도 아니지만 비교 키에서는 지우는 글자.
-KEY_REMOVED: Final = frozenset({ZWJ, VS15, VS16})
+_KEY_REMOVED: Final = frozenset({_ZWJ, _VS15, _VS16})
 # `Cs`(짝 없는 서로게이트)·`Cn`(미할당)도 여기서 막는다. U+0000은 `Cc`다.
-FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
+_FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
 # 계약의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함). 한글 채움 문자 4개도 여기 들어 있다.
-DEFAULT_IGNORABLE_RANGES: Final[tuple[tuple[int, int], ...]] = (
+_DEFAULT_IGNORABLE_RANGES: Final[tuple[tuple[int, int], ...]] = (
     (0x00AD, 0x00AD),
     (0x034F, 0x034F),
     (0x061C, 0x061C),
@@ -107,9 +107,9 @@ DEFAULT_IGNORABLE_RANGES: Final[tuple[tuple[int, int], ...]] = (
     (0x1D173, 0x1D17A),
     (0xE0000, 0xE0FFF),
 )
-BRAILLE_BLANK: Final = "\u2800"
+_BRAILLE_BLANK: Final = "\u2800"
 # 보이는 글자: 일반 범주의 첫 글자가 L, N, P, S.
-VISIBLE_CATEGORY_GROUPS: Final = frozenset("LNPS")
+_VISIBLE_CATEGORY_GROUPS: Final = frozenset("LNPS")
 
 _SPACE_RUN: Final = re.compile(" {2,}")
 
@@ -119,7 +119,7 @@ class NicknameTaken:
     """다른 계정이 같은 `nickname_key`를 쓰고 있다. 응답은 409."""
 
 
-def clean_nickname(value: str) -> str:
+def _clean_nickname(value: str) -> str:
     """정리: ① NFKC ② `Zs`를 모두 U+0020으로 ③ 앞뒤 U+0020 제거 ④ 연속 U+0020을 하나로.
 
     U+0020만 지운다. 탭·줄바꿈 같은 다른 보이지 않는 글자는 남겨 금지 글자 검사가 막게 한다.
@@ -129,53 +129,53 @@ def clean_nickname(value: str) -> str:
     return _SPACE_RUN.sub(" ", value.strip(" "))
 
 
-def is_noncharacter(c: str) -> bool:
+def _is_noncharacter(c: str) -> bool:
     """U+FDD0~U+FDEF와 모든 평면의 마지막 두 글자(U+xxFFFE, U+xxFFFF)."""
     o = ord(c)
     return 0xFDD0 <= o <= 0xFDEF or o & 0xFFFE == 0xFFFE
 
 
-def is_default_ignorable(c: str) -> bool:
+def _is_default_ignorable(c: str) -> bool:
     o = ord(c)
-    return any(lo <= o <= hi for lo, hi in DEFAULT_IGNORABLE_RANGES)
+    return any(lo <= o <= hi for lo, hi in _DEFAULT_IGNORABLE_RANGES)
 
 
-def is_forbidden_nickname_char(c: str) -> bool:
+def _is_forbidden_nickname_char(c: str) -> bool:
     """금지 글자 한 글자 판정. "키에서 지우는 글자" 3개는 허용한다."""
-    if c in KEY_REMOVED:
+    if c in _KEY_REMOVED:
         return False
     return (
-        unicodedata.category(c) in FORBIDDEN_CATEGORIES
-        or is_default_ignorable(c)
-        or is_noncharacter(c)
-        or c == BRAILLE_BLANK
+        unicodedata.category(c) in _FORBIDDEN_CATEGORIES
+        or _is_default_ignorable(c)
+        or _is_noncharacter(c)
+        or c == _BRAILLE_BLANK
     )
 
 
-def has_forbidden_nickname_chars(value: str) -> bool:
-    return any(is_forbidden_nickname_char(c) for c in value)
+def _has_forbidden_nickname_chars(value: str) -> bool:
+    return any(_is_forbidden_nickname_char(c) for c in value)
 
 
-def has_visible_char(value: str) -> bool:
+def _has_visible_char(value: str) -> bool:
     """일반 범주가 `L*`·`N*`·`P*`·`S*`인 글자가 하나 이상이면 True."""
-    return any(unicodedata.category(c)[0] in VISIBLE_CATEGORY_GROUPS for c in value)
+    return any(unicodedata.category(c)[0] in _VISIBLE_CATEGORY_GROUPS for c in value)
 
 
 def nickname_key_of(nickname: str) -> str:
     """비교 키: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 모두 지운 값."""
-    return "".join(c for c in nickname.lower() if c not in KEY_REMOVED)
+    return "".join(c for c in nickname.lower() if c not in _KEY_REMOVED)
 
 
-def nickname_problem(nickname: str) -> str | None:
+def _nickname_problem(nickname: str) -> str | None:
     """정리한 값으로 저장할 수 없는 이유. 저장할 수 있으면 None.
 
     이유는 고정된 짧은 말이고 닉네임 글자를 담지 않는다(로그에 남지 않게).
     """
-    if not 1 <= len(nickname) <= NICKNAME_MAX:
+    if not 1 <= len(nickname) <= _NICKNAME_MAX:
         return "length"
-    if has_forbidden_nickname_chars(nickname):
+    if _has_forbidden_nickname_chars(nickname):
         return "forbidden_char"
-    if not has_visible_char(nickname):
+    if not _has_visible_char(nickname):
         return "no_visible_char"
     if not nickname_key_of(nickname):
         return "empty_key"
@@ -183,11 +183,11 @@ def nickname_problem(nickname: str) -> str | None:
 
 
 def parse_nickname(raw: object) -> str | None:
-    """문자열이고, 정리한 값을 저장할 수 있으면(`nickname_problem`이 None) 그 값. 아니면 None."""
+    """문자열이고, 정리한 값을 저장할 수 있으면(`_nickname_problem`이 None) 그 값. 아니면 None."""
     if not isinstance(raw, str):
         return None
-    value = clean_nickname(raw)
-    return None if nickname_problem(value) is not None else value
+    value = _clean_nickname(raw)
+    return None if _nickname_problem(value) is not None else value
 
 
 async def get_nickname(session: AsyncSession, user_id: uuid.UUID) -> str | None:
@@ -255,7 +255,7 @@ class Deleted:
     """삭제 1-6을 마쳤다. 커밋은 호출자가 한다."""
 
 
-def newest_first(items: Sequence[SeasonItem]) -> tuple[SeasonItem, ...]:
+def _newest_first(items: Sequence[SeasonItem]) -> tuple[SeasonItem, ...]:
     """`created_at` 내림차순, 같으면 `id` 문자열 오름차순."""
     by_id = sorted(items, key=lambda s: str(s.id))
     return tuple(sorted(by_id, key=lambda s: s.created_at, reverse=True))
@@ -290,7 +290,7 @@ async def _classify(
 async def preview(session: AsyncSession, user_id: uuid.UUID) -> Preview:
     count = await session.scalar(select(func.count(Answer.id)).where(Answer.user_id == user_id))
     to_delete, to_keep = await _classify(session, user_id)
-    return Preview(int(count or 0), newest_first(to_delete), newest_first(to_keep))
+    return Preview(int(count or 0), _newest_first(to_delete), _newest_first(to_keep))
 
 
 async def _account_phone(

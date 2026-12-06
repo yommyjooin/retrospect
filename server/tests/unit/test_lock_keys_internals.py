@@ -52,13 +52,13 @@ def test_season_lock_key_is_sha256_prefix_not_id_prefix() -> None:
     assert a.bytes[:4] == b.bytes[:4]
     assert answering.season_lock_key(a) != answering.season_lock_key(b)
     assert answering.season_lock_key(a) == _sha256_int4(a.bytes)
-    assert seasons_service.lock_key(a) != seasons_service.lock_key(b)
-    assert seasons_service.lock_key(a) == _sha256_int4(a.bytes)
+    assert seasons_service._lock_key(a) != seasons_service._lock_key(b)
+    assert seasons_service._lock_key(a) == _sha256_int4(a.bytes)
 
 
 def test_lock_keys_are_signed_int4() -> None:
     keys = [answering.season_lock_key(uuid.uuid4()) for _ in range(256)]
-    keys += [seasons_service.lock_key(uuid.uuid4()) for _ in range(256)]
+    keys += [seasons_service._lock_key(uuid.uuid4()) for _ in range(256)]
     assert all(-(2**31) <= k < 2**31 for k in keys)
     assert any(k < 0 for k in keys)
     assert any(k > 0 for k in keys)
@@ -68,9 +68,9 @@ def test_known_vectors_fix_byte_order_and_sign() -> None:
     # SHA-256 앞 4바이트: 16 x 0x00 -> 374708ff(양수), UUID(int=3) -> 8b1ae42f(음수),
     # "gini" -> 8c059d0b(음수).
     assert answering.season_lock_key(uuid.UUID(int=0)) == 0x374708FF
-    assert seasons_service.lock_key(uuid.UUID(int=0)) == 0x374708FF
+    assert seasons_service._lock_key(uuid.UUID(int=0)) == 0x374708FF
     assert answering.season_lock_key(uuid.UUID(int=3)) == 0x8B1AE42F - 2**32
-    assert seasons_service.lock_key(uuid.UUID(int=3)) == 0x8B1AE42F - 2**32
+    assert seasons_service._lock_key(uuid.UUID(int=3)) == 0x8B1AE42F - 2**32
     assert nicknames._lock_key("gini") == 0x8C059D0B - 2**32
 
 
@@ -87,7 +87,7 @@ def test_feature_lock_keys_are_hashed_lock_key_of_the_same_bytes() -> None:
     for _ in range(64):
         sid = uuid.uuid4()
         assert answering.season_lock_key(sid) == locks.hashed_lock_key(sid.bytes)
-        assert seasons_service.lock_key(sid) == locks.hashed_lock_key(sid.bytes)
+        assert seasons_service._lock_key(sid) == locks.hashed_lock_key(sid.bytes)
     for key in ("gini", "지니", "a\u200db", ""):
         assert nicknames._lock_key(key) == locks.hashed_lock_key(key.encode("utf-8"))
 
@@ -235,7 +235,7 @@ async def test_create_answer_waits_only_for_its_own_season_lock(sm: SM, impatien
 async def test_create_season_waits_only_for_its_owner_lock(sm: SM, impatient: SM) -> None:
     me = await _user(sm, None)
     someone = await _user(sm, None)
-    new = seasons_service.NewSeason("t", None, (seasons_service.NewQuestion("q"),), T0)
+    new = seasons_service._NewSeason("t", None, (seasons_service._NewQuestion("q"),), T0)
 
     async def create() -> object:
         async with impatient.begin() as s:
@@ -243,7 +243,7 @@ async def test_create_season_waits_only_for_its_owner_lock(sm: SM, impatient: SM
 
     ns = locks.RETS
     with pytest.raises(DBAPIError) as info:
-        await _while_holding(sm, ns, seasons_service.lock_key(me), create)
+        await _while_holding(sm, ns, seasons_service._lock_key(me), create)
     assert _lock_not_available(info.value)
-    created = await _while_holding(sm, ns, seasons_service.lock_key(someone), create)
+    created = await _while_holding(sm, ns, seasons_service._lock_key(someone), create)
     assert isinstance(created, seasons_service.SeasonView)

@@ -35,9 +35,9 @@ def test_clean_text(raw: object, max_len: int, expected: str | None) -> None:
     ["", " t ", "a" * 40, "a" * 41, "a" * 200, "a" * 201, "a" * 2000, "a" * 2001, "\x00", None, 1],
 )
 def test_feature_parsers_are_clean_text_with_their_limits(raw: object) -> None:
-    assert seasons_service.parse_title(raw) == text.clean_text(raw, 40)
+    assert seasons_service._parse_title(raw) == text.clean_text(raw, 40)
     assert answering.parse_body(raw) == text.clean_text(raw, 2000)
-    question = seasons_service.parse_question(raw)
+    question = seasons_service._parse_question(raw)
     cleaned = text.clean_text(raw, 200)
     assert (question is None) == (cleaned is None)
     assert question is None or question.text == cleaned

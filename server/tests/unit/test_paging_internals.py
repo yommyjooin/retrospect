@@ -566,7 +566,7 @@ async def test_create_answer_sees_the_season_limit_and_my_earlier_answer(sm: SM)
     owner = await _user(sm, "주인")
     me = await _user(sm, "나")
     season, (q1, q2) = await _season(sm, owner, "before_reveal", "before_reveal")
-    others = [uuid.uuid4() for _ in range(answering.SEASON_ANSWER_LIMIT - 1)]
+    others = [uuid.uuid4() for _ in range(answering._SEASON_ANSWER_LIMIT - 1)]
     async with sm.begin() as s:
         await s.execute(insert(User), [{"id": u} for u in others])
         await s.execute(

@@ -48,7 +48,7 @@ from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
 from app.sms import SmsSender
 
-logger = logging.getLogger(__name__)
+_logger = logging.getLogger(__name__)
 
 _WHAT = "account delete"
 # 닉네임 실패 로그의 what. 옮기기 전(답 엔드포인트와 같은 파일)의 이름을 그대로 둔다.
@@ -120,7 +120,7 @@ def _season_items(items: tuple[service.SeasonItem, ...]) -> list[dict[str, Any]]
     return [{"id": str(s.id), "title": s.title} for s in items]
 
 
-def sms_text(code: str) -> str:
+def _sms_text(code: str) -> str:
     """삭제용 인증번호 문자. 로그인 문자와 구분되게 "계정 삭제"를 넣는다."""
     return f"[Retrospect] 계정 삭제 인증번호 {code}. 요청하지 않았다면 입력하지 마세요."
 
@@ -230,17 +230,17 @@ async def request_code(request: Request) -> Response:
     if isinstance(result, Limited):
         return too_many_requests(result.retry_after)
     if isinstance(result, service.NoPhone):
-        logger.warning("account delete code requested for an account without a phone")
+        _logger.warning("account delete code requested for an account without a phone")
         return unavailable()
 
     # 커밋한 뒤에 보낸다. DB 오류가 난 요청은 문자를 보내지 않는다.
     failure: str | None = None
     try:
-        await sender.send(result.e164, sms_text(result.code))
+        await sender.send(result.e164, _sms_text(result.code))
     except Exception as exc:  # 발송 실패의 원인은 종류 이름만 남긴다
         failure = type(exc).__name__
     if failure is not None:
-        logger.warning("account delete sms send failed (%s)", failure)
+        _logger.warning("account delete sms send failed (%s)", failure)
         return unavailable()
     return JSONResponse(
         {

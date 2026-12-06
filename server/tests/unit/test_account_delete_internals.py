@@ -25,7 +25,7 @@ from app.db.models import (
     User,
 )
 from app.features.accounts import service as account_delete
-from app.features.accounts.api import sms_text
+from app.features.accounts.api import _sms_text as sms_text
 from app.features.answers import service as answering
 from app.features.auth import service as auth_service
 from app.features.auth.service import lock_account
@@ -59,7 +59,7 @@ def test_newest_first_breaks_ties_by_id_string() -> None:
         account_delete.SeasonItem(c, "c", T0 + timedelta(seconds=1)),
         account_delete.SeasonItem(a, "a", T0),
     ]
-    assert [s.title for s in account_delete.newest_first(items)] == ["c", "a", "b"]
+    assert [s.title for s in account_delete._newest_first(items)] == ["c", "a", "b"]
 
 
 # ---------------------------------------------------------------- 인증번호 목적
