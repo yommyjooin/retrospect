@@ -5,7 +5,7 @@
   `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 성공(2xx)하는 요청에 적용하고 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
 - 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6,
-  `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 6,
+  `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 7(#76 2b),
   `GET /me/profile` 3(#76 2a).
 
 데이터 수를 바꿔(시즌 1·30개, 답 1·200개, 참여자 1·30명, 질문 1·10개) 같은 상한을 확인한다.
@@ -35,7 +35,7 @@ CAP_SUMMARY = 7
 CAP_LIST = 6
 CAP_POST = 9
 CAP_CANDIDATES = 5
-CAP_PROFILE = 6
+CAP_PROFILE = 7
 CAP_GET_PROFILE = 3
 
 

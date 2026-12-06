@@ -5,6 +5,12 @@
 """
 
 from app.features.accounts.api import AccountDeps, delete_router, nickname_router
-from app.features.accounts.service import nickname_key_of
+from app.features.accounts.service import nickname_key_of, suggestion_words
 
-__all__ = ["AccountDeps", "delete_router", "nickname_key_of", "nickname_router"]
+__all__ = [
+    "AccountDeps",
+    "delete_router",
+    "nickname_key_of",
+    "nickname_router",
+    "suggestion_words",
+]

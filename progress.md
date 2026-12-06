@@ -18,6 +18,31 @@
 - **막힌 것**: 없음.
 - **다음 시작점**: `docs/design/flows.md` 4절 "확인 `503` 규칙", 16-A.
 
+---
+
+## 2026-12-06 (4) — #76 2b 닉네임 보강 (PM, content-writer, test-designer, backend-dev, db-reviewer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/76-chunk2b`(main 37b8406에서). 2a는 PR #119로 머지됨.
+
+- **한 일**:
+  - 계약(대표 승인 두 번, 전/후): 0f09585(비교 키 띄어쓰기 뺌, 0010 겹치면 실패, 막는 이름, `PUT /me/nickname` 센 바꾸기·되돌리기·잡아 둔 이름, `POST /me/nickname-suggestions`, `nickname_changeable_at`, 삭제 시 바로 풀림, features.json 문장), 53cb0e9(changed_at CHECK, 목록 파일 실패 시 앱 시작 안 함, 제안 순서, 잡아 둔 키 유일성 예외, 새 공개 이름 6개).
+  - 목록: content-writer 첫 판 → 대표 확인 `docs/content/nickname-words-draft.md` → `server/app/nickname_words.toml`.
+  - 인수 테스트: bf3c02b·7004e91·55100a6·c500c80, 픽스처 3645d66(`시즌주인`이 사칭 같음 목록에 걸림), QA 반려 수정 30022db. 변형 a–l, 뮤턴트 D·L 잡힘.
+  - 구현: c665b5f(0010·모델), 681d3dc(서비스·API·목록), ce39678(문서), c22ab76. web API 타입 5f42f5e.
+  - db-reviewer 3a 승인(고칠 것 1: changed_at CHECK), 3c 승인(users 20만 규모 EXPLAIN Seq Scan 0, 0010 잠금 약 2초). 권고 반영 4b7227d(backend.md 9절 정리 작업 문장).
+  - QA 1차 반려(web API 타입, 누설 테스트 흔들림, 규칙 3 끝 위치 빈틈, 이 노트) → 2차 통과. `account-nickname` passes true(QA 제안).
+- **결정(12-06 대표)**: `나`는 같음 맞춤, admin 같음, 처음 짓기는 30일에 세지 않음, 되돌리기는 30일 제한과 상관없고 세지 않음(떠나는 이름은 다시 30일), 제안 제한 10/분·100/시간 따로 셈, 목록 파일 실패 시 앱 시작 안 함, 보지/자지 맨 꼴 뺌, 짧은 욕설 뺌, 자해 낱말 막음, 명사 별빛 뺌. 유일성(지금 키↔잡아 둔 키)은 backend.md 3절 예외(advisory lock + 한 문장 확인, 불변식 테스트). 제안 후보: M+B 155개 전부 + M+N 64쌍 한 문장(메모의 16+16에서 바꿈, 순서를 확률이 아니라 확정으로).
+- **남은 일**:
+  - PR 올리기(`Refs #76`, `acceptance-change` 라벨). 설계 메모 `/tmp/2b-design-memo.keep.md`를 PR "설계" 칸에.
+  - planner: 요구사항 `person-icon-nickname.md` F절(7일 유예·30일)을 12-06 6차로, 사칭 맞춤을 "같음/들어 있음"으로.
+  - 다음 덩어리(화면): 제안·바꾸기 화면, MSW에 `/me/profile`·`/me/nickname-suggestions` 핸들러.
+  - (12-07 대표 승인, 반영 끝) 계약 "반드시 있는 것"에 `rape`/`grape`(fd6bc9b, 테스트 81b8313, 구현 3c4badc, QA 3차 통과: skip 0, 뮤턴트 D·G 잡힘). 낱자 띄어 쓰기 우회는 로드맵 14번(2e60f1a). mutmut은 주간 mutation.yml에서 nicknames 모듈.
+  - 정리 작업(풀린 잡아 둔 이름·제안 기록)은 backend.md 9절에 문장만 있고 구현 전.
+- **막힌 것**: 없음. (이 세션에서 Playwright 브라우저 내려받기가 프록시로 막혀 설치된 Chromium으로 돌림. web-e2e는 돌리지 않음 → PR CI에서 확인.)
+- **다음 시작점**: PR #142 CI 결과 확인 → 대표 리뷰·머지 → #76 셋째 덩어리(공개 후 쓰기·연출: 이슈 #76 본문 표 3번 = 항목 3 공개 후 걸기·고쳐 걸기, 9 나만 보기, 19 연출 본 기록·다시 보기). 근거 `docs/design/flows.md` 흐름 02·공개일 연출, `docs/design/mobile-a4.md`, 계약 `contracts/answers.md`. 2b의 제안·바꾸기 화면은 #76이 아니라 웹 이슈(#118 또는 새 이슈)에서.
+
+---
+
 ## 2026-12-06 (4) — #21 흐름 03 확정안: 공개일 연출과 공개 후 읽기 (PM, designer, planner)
 
 브랜치 둘: `design/flow-03-reveal`(PR #134: 시안·mobile-a4 11–13차·references), `docs/21-flows-03`(PR #135: flows.md, worktree `/home/claude/retro-flows`).

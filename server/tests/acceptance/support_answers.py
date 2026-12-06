@@ -59,6 +59,7 @@ __all__ = [
     "nickname_char_is_forbidden",
     "nickname_has_forbidden",
     "nickname_has_visible",
+    "nickname_key_0006",
     "nickname_key_of",
     "nickname_precis",
     "nickname_result",
@@ -223,7 +224,16 @@ def nickname_result(value: str) -> str | None:
 
 
 def nickname_key_of(nickname: str) -> str:
-    """계약 `nickname_key_of`: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 지운 값."""
+    """계약 `nickname_key_of`(#76 2b, 0f09585): 정리한 값에 `str.lower()`, 그다음 "키에서 지우는
+    글자"와 U+0020을 지운 값."""
+    return "".join(c for c in nickname.lower() if c not in KEY_REMOVED and c != " ")
+
+
+def nickname_key_0006(nickname: str) -> str:
+    """마이그레이션 0006·0009 규칙의 `nickname_key`: `str.lower()`, "키에서 지우는 글자"만 지운 값.
+
+    U+0020은 지우지 않는다. 0010 `downgrade`가 키를 이 규칙으로 되돌린다.
+    """
     return "".join(c for c in nickname.lower() if c not in KEY_REMOVED)
 
 
@@ -340,6 +350,24 @@ class AnswerApi(SeasonApi):
     ) -> httpx.Response:
         return self._keep(
             self.client.post("/me/icon-candidates", headers=_auth_headers(token, authorization))
+        )
+
+    def nickname_suggestions(
+        self, token: str | None, body: object, *, authorization: str | None = None
+    ) -> httpx.Response:
+        """`POST /me/nickname-suggestions`(#76 2b)."""
+        return self._keep(
+            self.client.post(
+                "/me/nickname-suggestions", json=body, headers=_auth_headers(token, authorization)
+            )
+        )
+
+    def nickname_suggestions_raw(
+        self, token: str | None, content: bytes, *, authorization: str | None = None
+    ) -> httpx.Response:
+        headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
+        return self._keep(
+            self.client.post("/me/nickname-suggestions", content=content, headers=headers)
         )
 
     # ---------------------------------------------------------------- 시즌

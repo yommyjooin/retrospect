@@ -500,13 +500,45 @@
             ],
             "description": "닉네임 짓기 전이면 null(아이콘과 함께)",
             "title": "Nickname"
+          },
+          "nickname_changeable_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null",
+            "title": "Nickname Changeable At"
           }
         },
         "required": [
           "nickname",
-          "icon"
+          "icon",
+          "nickname_changeable_at"
         ],
         "title": "MyProfile",
+        "type": "object"
+      },
+      "NicknameSuggestions": {
+        "additionalProperties": false,
+        "properties": {
+          "suggestions": {
+            "description": "다른 계정이 쓰지 않는 닉네임 0-3개",
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggestions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "suggestions"
+        ],
+        "title": "NicknameSuggestions",
         "type": "object"
       },
       "QuestionSummary": {
@@ -2033,7 +2065,7 @@
                 }
               }
             },
-            "description": "`profile_required`, `nickname_taken`"
+            "description": "`profile_required`, `nickname_change_too_soon`, `nickname_taken`"
           },
           "503": {
             "content": {
@@ -2047,6 +2079,102 @@
           }
         },
         "summary": "Put Nickname"
+      }
+    },
+    "/me/nickname-suggestions": {
+      "post": {
+        "operationId": "nickname_suggestions_me_nickname_suggestions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "nickname": {
+                    "title": "Nickname",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "nickname"
+                ],
+                "title": "NicknameRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NicknameSuggestions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_nickname`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`too_many_requests`",
+            "headers": {
+              "Retry-After": {
+                "description": "제한이 풀릴 때까지 남은 초(올림)",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Nickname Suggestions"
       }
     },
     "/me/profile": {
