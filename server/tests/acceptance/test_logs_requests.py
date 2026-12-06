@@ -6,7 +6,11 @@
   요청의 `X-Request-Id`는 쓰지 않는다.
 - 허용 출처 요청의 응답(사전 요청 아님)의 `Access-Control-Expose-Headers`에 `X-Request-Id`.
 - 요청 처리 중인 HTTP 요청 하나가 끝나면 요청 로그 줄 하나(키 여덟 개 + 공통 키).
-  `/health`, 사전 요청, `ORIGIN_SECRET` `404`는 남기지 않는다.
+  `/health`, 사전 요청, `ORIGIN_SECRET` `404`는 남기지 않는다. 그 밖(`/health/db`, 사전 요청이
+  아닌 `OPTIONS`)은 남긴다.
+- `route`: API 엔드포인트에 맞을 때만 경로 틀. 없는 경로 `404`와 문서 경로(`/docs`, `/redoc`,
+  `/openapi.json`)는 `null`(12-06 명확화).
+- "줄 형식" `request_id`: 요청 처리 중에 만든 `app` 줄에도 있고, 값은 그 요청의 응답 `X-Request-Id`.
 - 등급: 응답 `500` 이상 `WARNING`, 그 밖 `INFO`.
 - `trace_id` 등 Cloud Run 추적 값은 없다. 요청의 `X-Cloud-Trace-Context`는 어느 줄에도
   나오지 않는다.
@@ -16,6 +20,9 @@
 
 from __future__ import annotations
 
+import asyncio
+import logging
+import threading
 from typing import Any
 
 import pytest
@@ -322,6 +329,154 @@ def test_each_of_several_requests_has_its_own_request_line(
         rs = [w.client.get("/auth/me") for _ in range(5)]
     lines = cap.requests()
     assert sorted(d["request_id"] for d in lines) == sorted(request_id_of(r) for r in rs)
+
+
+@pytest.mark.parametrize("path", ["/health/db"], ids=["health_db"])
+def test_health_db_is_not_exempt_and_leaves_one_request_line(
+    logs_app_factory: LogsAppFactory, path: str
+) -> None:
+    w = logs_app_factory()
+    with capture_lines() as cap:
+        r = w.client.get(path)
+    assert r.status_code == 200, r.text
+    line = request_line_for(cap, r)
+    assert (line["method"], line["route"], line["status"]) == ("GET", path, 200)
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [{}, {"Origin": ORIGIN}],
+    ids=["no_cors_headers", "origin_only"],
+)
+def test_an_options_request_that_is_not_a_preflight_leaves_one_request_line(
+    logs_app_factory: LogsAppFactory, headers: dict[str, str]
+) -> None:
+    # 사전 요청 = `OPTIONS` + `Access-Control-Request-Method`. 그 헤더가 없으면 보통 요청이다.
+    w = logs_app_factory()
+    with capture_lines() as cap:
+        r = w.client.options("/seasons", headers=headers)
+    line = request_line_for(cap, r)
+    assert (line["method"], line["status"]) == ("OPTIONS", r.status_code)
+
+
+@pytest.mark.parametrize(
+    "path", ["/openapi.json", "/docs", "/redoc"], ids=["openapi", "docs", "redoc"]
+)
+def test_fastapi_document_paths_have_null_route(
+    logs_app_factory: LogsAppFactory, path: str
+) -> None:
+    w = logs_app_factory()
+    with capture_lines() as cap:
+        r = w.client.get(path)
+    line = request_line_for(cap, r)
+    assert line["route"] is None, line
+    assert (line["method"], line["status"]) == ("GET", r.status_code)
+
+
+def test_openapi_json_200_request_line_has_null_route(logs_app_factory: LogsAppFactory) -> None:
+    w = logs_app_factory()
+    with capture_lines() as cap:
+        r = w.client.get("/openapi.json")
+    assert r.status_code == 200
+    line = request_line_for(cap, r)
+    assert (line["route"], line["status"], line["severity"]) == (None, 200, "INFO")
+
+
+# ---------------------------------------------------------------- 요청 처리 중의 app 줄
+
+PROBE_PATH = "/td80-probe-log"
+
+
+def _attach_logging_route(app: Any, logger: str, mark: str, *, sync: bool) -> None:
+    """`GET PROBE_PATH`: 처리 중에 `logger`로 표식 줄 하나를 남기는 라우트(FastAPI 공개 API)."""
+
+    def sync_probe() -> dict[str, str]:
+        logging.getLogger(logger).warning("probe %s", mark)
+        return {"ok": "yes"}
+
+    async def async_probe() -> dict[str, str]:
+        logging.getLogger(logger).warning("probe %s", mark)
+        return {"ok": "yes"}
+
+    app.add_api_route(PROBE_PATH, sync_probe if sync else async_probe, methods=["GET"])
+
+
+def _probe_lines(cap: LineCapture, mark: str) -> list[dict[str, Any]]:
+    return [ln.data for ln in cap.lines() if ln.message == f"probe {mark}"]
+
+
+@pytest.mark.parametrize("sync", [False, True], ids=["async_route", "sync_route"])
+@pytest.mark.parametrize(
+    "logger", ["app.probe", "acceptance.probe"], ids=["app_logger", "other_logger"]
+)
+def test_an_app_line_made_during_a_request_carries_that_requests_id(
+    logs_app_factory: LogsAppFactory, logger: str, sync: bool
+) -> None:
+    mark = token("probe")
+    w = logs_app_factory(setup=lambda app: _attach_logging_route(app, logger, mark, sync=sync))
+    with capture_lines() as cap:
+        r = w.client.get(PROBE_PATH)
+    assert r.status_code == 200, r.text
+    rid = request_id_of(r)
+    lines = _probe_lines(cap, mark)
+    assert len(lines) == 1, lines
+    assert lines[0]["log_kind"] == "app", lines[0]
+    assert lines[0]["request_id"] == rid, (lines[0], rid)
+    assert request_line_for(cap, r)["request_id"] == rid
+
+
+def test_an_app_line_after_the_request_has_ended_has_no_request_id(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    mark = token("probe")
+    w = logs_app_factory(
+        setup=lambda app: _attach_logging_route(app, "app.probe", mark, sync=False)
+    )
+    with capture_lines() as cap:
+        assert w.client.get(PROBE_PATH).status_code == 200
+        logging.getLogger("app.probe").warning("probe %s", mark)
+    lines = _probe_lines(cap, mark)
+    assert len(lines) == 2, lines
+    assert "request_id" in lines[0]
+    assert "request_id" not in lines[1], lines[1]
+
+
+def test_app_lines_of_two_overlapping_requests_each_carry_their_own_request_id(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    marks = [token("probe-a"), token("probe-b")]
+    barrier = threading.Barrier(2, timeout=20)
+
+    def setup(app: Any) -> None:
+        async def overlap(which: int) -> dict[str, str]:
+            # 두 요청이 모두 처리 중일 때 각자 줄을 남긴다(요청 id가 섞이지 않는지).
+            await asyncio.to_thread(barrier.wait)
+            logging.getLogger("app.probe").warning("probe %s", marks[which])
+            await asyncio.to_thread(barrier.wait)
+            return {"ok": "yes"}
+
+        app.add_api_route(PROBE_PATH + "/{which}", overlap, methods=["GET"])
+
+    w = logs_app_factory(setup=setup)
+    responses: dict[int, Any] = {}
+
+    def call(which: int) -> None:
+        responses[which] = w.client.get(f"{PROBE_PATH}/{which}")
+
+    with capture_lines() as cap:
+        threads = [threading.Thread(target=call, args=(i,)) for i in (0, 1)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=60)
+    assert sorted(responses) == [0, 1]
+    rids = [request_id_of(responses[i]) for i in (0, 1)]
+    assert rids[0] != rids[1]
+    for i in (0, 1):
+        assert responses[i].status_code == 200, responses[i].text
+        lines = _probe_lines(cap, marks[i])
+        assert len(lines) == 1, lines
+        assert lines[0]["request_id"] == rids[i], (i, lines[0], rids)
 
 
 # ---------------------------------------------------------------- 서버 빌드 id (K_REVISION)

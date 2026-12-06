@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import secrets
 from typing import Any
@@ -30,6 +31,7 @@ from tests.acceptance.support import (
     wrong_code,
 )
 from tests.acceptance.support_lines import Line, LogsAppFactory, capture_lines, token
+from tests.acceptance.support_log_leaks import int_code_leaks
 from tests.acceptance.support_origin_secret import guard, new_secret
 
 RANDOM_KEYS = ("time", "request_id", "duration_ms", "season_id")
@@ -185,3 +187,25 @@ def _season_id_leaks(ln: Line, season_id: str) -> list[str]:
     else:
         outside = ln.text + "\n" + ln.message
     return [f"{ln.data['logger']}: season_id outside event"] if season_id in outside else []
+
+
+def test_request_line_status_and_duration_are_not_taken_for_an_int_code(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    """검사 도구 확인(#80): 요청 로그의 `status`·`duration_ms`(계약상 정수)가 인증번호와 같은
+    수여도 정수 누출 검사(`support_log_leaks`)가 오탐하지 않는다. 예: 인증번호 `000200`과
+    `200` 응답.
+    """
+    w = logs_app_factory()
+    with capture_lines() as cap:
+        rs = [w.client.get("/auth/me"), w.client.get("/health/db"), w.client.get("/no-such")]
+    request_lines = [ln for ln in cap.lines() if ln.kind == "request"]
+    assert len(request_lines) == len(rs)
+    for ln in request_lines:
+        codes = [f"{ln.data['status']:06d}", f"{ln.data['duration_ms']:06d}"]
+        assert int_code_leaks([ln.record], codes) == [], (ln.text, codes)
+    # 같은 정수를 다른 키로 남긴 레코드는 여전히 잡는다.
+    first = request_lines[0]
+    probe = logging.LogRecord("app.requests", logging.INFO, "p.py", 1, "request", None, None)
+    probe.zz_leak = {"otp": first.data["status"]}
+    assert int_code_leaks([probe], [f"{first.data['status']:06d}"]) != []
