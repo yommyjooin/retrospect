@@ -4,6 +4,11 @@ Python 3.12 + FastAPI + SQLAlchemy 2 (async) + PostgreSQL 16. 모듈 계약은
 [`docs/architecture/server-foundation.md`](../docs/architecture/server-foundation.md), 구조는
 [`docs/architecture/overview.md`](../docs/architecture/overview.md).
 
+코드는 코어(`app/core/` + `config.py`, `db/`, `security/`, `sms.py`, `invite_codes.py`)와 기능
+(`app/features/{auth,seasons,answers,accounts}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
+코어는 기능을 import하지 않고, 기능은 다른 기능의 패키지(`__init__.py`가 내보낸 이름)만 쓴다. 방향은
+accounts → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
+
 ## 준비
 
 ```bash
@@ -152,7 +157,8 @@ curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
 (200·201·202·204)와 응답 모델, 오류 상태 코드가 있다. 오류 응답은 모두 `Error`(`{"error": str}`)를 가리키고,
 그 엔드포인트가 내는 오류 코드는 응답 설명에 적는다. 예외는 `/health/db`의 503(`DatabaseHealth`).
 
-- 문서 모델은 라우터 모듈 안의 `_` 이름(`create_model("AnswerItem", ...)`)이다. 엔드포인트는 모든 분기에서
+- 문서 모델은 라우터 모듈(`app/features/<기능>/api.py`) 안의 `_` 이름(`create_model("AnswerItem", ...)`)이다.
+  공통 문서 도우미(`request_body`, `page_params`, 오류 응답 문서)는 `app/core/openapi.py`에 있다. 엔드포인트는 모든 분기에서
   `Response`를 직접 돌려주므로 `response_model`은 응답을 바꾸지 않는다. 응답을 만드는 코드와 문서 모델을 함께 고친다.
 - 본문·쿼리는 직접 읽고(검사 순서와 오류 코드가 계약대로) `openapi_extra`로 문서에만 적는다. 그래서 FastAPI의
   422는 나지 않고, `app.main._Api.openapi`가 자동 422를 지운다.
@@ -169,6 +175,7 @@ uv run python -c "import json; from app.main import app; print(json.dumps(app.op
 uv run ruff check .
 uv run ruff format --check .
 uv run mypy
+uv run lint-imports              # 코어·기능 폴더 경계 (pyproject.toml [tool.importlinter])
 
 export TEST_DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect_test
 uv run pytest                     # 인수 + 단위 (실제 DB, mock 없음)
@@ -208,9 +215,9 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 ## 규칙 (요약)
 
-- 공개일 전에는 남의 답 행 자체가 SQL 조회에서 빠진다(WHERE `answers.user_id = 보는 계정`, `app/services/answering.py` `list_answer_page`). 시즌·초대 코드 조회의 `app/services/seasons.py`는 답을 읽지 않고, 초대 코드 조회는 함께한 사람 수(`answering.people_count`)만 센다. 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
+- 공개일 전에는 남의 답 행 자체가 SQL 조회에서 빠진다(WHERE `answers.user_id = 보는 계정`, `app/features/answers/service.py` `list_answer_page`). 시즌·초대 코드 조회의 `app/features/seasons/service.py`는 답을 읽지 않고, 초대 코드 조회는 함께한 사람 수(answers의 `people_count`, `app.main`이 주입)만 센다. 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/features/answers/service.py`).
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
-- 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
-- 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/services/auth.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).
+- 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/features/auth/service.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
+- 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답. 실행과 네임스페이스는 `app/core/locks.py`) → 데이터 행 (`app/features/auth/api.py` `logged_in`, `app/features/accounts/service.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/features/auth/service.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).
 - 번호 암호화·해시는 `load_phone_crypto(Settings())`로 얻은 `PhoneCrypto`로만 (`app/security/keys.py`). 키셋 내용은 로그·예외에 넣지 않는다.
 - 실제 문자 발송 구현(솔라피)은 비용이 드는 설정이라 대표 승인 후 추가한다.
