@@ -203,7 +203,7 @@ export class FakeApi {
 	icon: Icon | null;
 	isNewUser: boolean;
 	participant: boolean;
-	readonly userId = randomUUID();
+	userId = randomUUID();
 	readonly token = `TOKEN-${randomUUID().replaceAll('-', '')}`;
 	readonly otp: string;
 	readonly revealAt: string;
@@ -211,7 +211,7 @@ export class FakeApi {
 	readonly mine: AnswerItem[] = [];
 	readonly others: AnswerItem[];
 	readonly otherNicknames: string[];
-	readonly candidateBatches: Icon[][];
+	candidateBatches: Icon[][];
 	/** POST /me/icon-candidates가 200으로 준 묶음(준 차례대로) */
 	readonly servedBatches: Icon[][] = [];
 	readonly takenIconKeys: Set<string>;
@@ -239,6 +239,22 @@ export class FakeApi {
 		const batch = this.candidateBatches[n] ?? candidateBatch(n);
 		this.servedBatches.push(batch);
 		return batch;
+	}
+
+	/**
+	 * 같은 기기에서 다른 계정으로 바꾼다: 로그아웃 상태, 새 계정 id, 닉네임·아이콘 없음, 남긴 답 없음.
+	 * 다음 인증번호 확인은 새 계정(is_new_user true)으로 로그인한다. 후보 묶음은 batches로 바꿀 수 있다.
+	 */
+	switchAccount(batches?: Icon[][]): void {
+		this.loggedIn = false;
+		this.userId = randomUUID();
+		this.nickname = null;
+		this.icon = null;
+		this.isNewUser = true;
+		this.participant = false;
+		this.mine.splice(0, this.mine.length);
+		if (batches) this.candidateBatches = batches.map((b) => [...b]);
+		this.servedBatches.splice(0, this.servedBatches.length);
 	}
 
 	/** 마지막으로 준 후보 묶음 */
