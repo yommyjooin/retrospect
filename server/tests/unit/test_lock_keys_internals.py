@@ -136,7 +136,7 @@ async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impat
     def change(value: str) -> Callable[[], Awaitable[object]]:
         async def run() -> object:
             async with impatient.begin() as s:
-                return await nicknames.set_nickname(s, me, value)
+                return await nicknames.set_nickname(s, me, value, T0)
 
         return run
 
@@ -161,7 +161,7 @@ async def test_create_profile_waits_for_its_nickname_key_lock_and_its_icon_key_l
 
     async def create() -> object:
         async with impatient.begin() as s:
-            return await profiles.create_profile(s, me, "Gini", icon)
+            return await profiles.create_profile(s, me, "Gini", icon, T0)
 
     rn, ri = nicknames.NICKNAME_LOCK_NAMESPACE, profiles._ICON_LOCK_NAMESPACE
     for namespace, key in [
@@ -179,7 +179,7 @@ async def test_create_profile_waits_for_its_nickname_key_lock_and_its_icon_key_l
         (rn, profiles._key_number(icon)),
     ]:
         async with sm() as s:
-            assert await profiles.get_profile(s, me) is None
+            assert await profiles.get_profile(s, me, T0) is None
         got = await _while_holding(sm, namespace, key, create)
         assert not isinstance(got, str), got
         async with sm.begin() as s:

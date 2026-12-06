@@ -1,4 +1,5 @@
-"""`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/invites/{code}/summary`,
+"""`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions`,
+`/invites/{code}/summary`,
 `/invites/{code}/answers`, `/answers/{answer_id}` 엔드포인트
 (docs/architecture/contracts/answers.md).
 
@@ -49,6 +50,7 @@ from app.services.seasons import find_by_invite_code
 _WHAT = "answer"
 _WHAT_PROFILE = "profile"
 _WHAT_ICON_CANDIDATES = "icon candidates"
+_WHAT_SUGGESTIONS = "nickname suggestions"
 
 # `GET /invites/{code}/answers` 페이지 크기 (contracts/answers.md).
 _PAGE_DEFAULT = 50
@@ -64,6 +66,7 @@ _STATUS: Final = {
     "not_participant": 403,
     "not_found": 404,
     "nickname_taken": 409,
+    "nickname_change_too_soon": 409,
     "nickname_required": 409,
     "icon_taken": 409,
     "profile_exists": 409,
@@ -180,6 +183,10 @@ _MyProfile = create_model(
     __config__=_CLOSED,
     nickname=(str | None, Field(description="닉네임 짓기 전이면 null(아이콘과 함께)")),
     icon=(_Icon | None, Field(description="닉네임 짓기 전이면 null(닉네임과 함께)")),
+    nickname_changeable_at=(
+        datetime | None,
+        Field(description="센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null"),
+    ),
 )
 _SavedProfile = create_model(
     "SavedProfile", __config__=_CLOSED, nickname=(str, ...), icon=(_Icon, ...)
@@ -188,6 +195,12 @@ _IconCandidates = create_model(
     "IconCandidates",
     __config__=_CLOSED,
     candidates=(list[_Icon], Field(description="안 쓰인 아이콘 최대 8개")),
+)
+
+_NicknameSuggestions = create_model(
+    "NicknameSuggestions",
+    __config__=_CLOSED,
+    suggestions=(list[str], Field(description="다른 계정이 쓰지 않는 닉네임 0-3개")),
 )
 
 _NicknameRequest = create_model("NicknameRequest", nickname=(str, ...))
@@ -310,27 +323,30 @@ async def get_nickname(request: Request) -> Response:
     responses={
         400: {"description": "`invalid_body`, `invalid_nickname`"},
         **_UNAUTHORIZED,
-        409: {"description": "`profile_required`, `nickname_taken`"},
+        409: {"description": ("`profile_required`, `nickname_change_too_soon`, `nickname_taken`")},
         **_UNAVAILABLE,
     },
     openapi_extra=_body(_NicknameRequest),
 )
 async def put_nickname(request: Request) -> Response:
     body = await json_object(request)
+    nickname = None if body is None else nicknames.parse_nickname(body.get("nickname"))
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
     ) -> str | service.Refused:
         # 닉네임 바꾸기 전용(#76 2a): 처음 짓기 전이면 본문보다 먼저 409. 계정 행을 FOR UPDATE로
         # 잠갔으므로 처음 짓기(`POST /me/profile`)와 겹쳐도 이 판단과 쓰기 사이에 바뀌지 않는다.
-        if await nicknames.get_nickname(session, user_id) is None:
-            return service.Refused("profile_required")
-        if body is None:
-            return service.Refused("invalid_body")
-        nickname = nicknames.parse_nickname(body.get("nickname"))
+        # 본문이 맞으면 `set_nickname`이 확인 문장 하나로 함께 판단한다(쿼리 하나를 아낀다).
         if nickname is None:
-            return service.Refused("invalid_nickname")
-        saved = await nicknames.set_nickname(session, user_id, nickname)
+            if await nicknames.get_nickname(session, user_id) is None:
+                return service.Refused("profile_required")
+            return service.Refused("invalid_body" if body is None else "invalid_nickname")
+        saved = await nicknames.set_nickname(session, user_id, nickname, now)
+        if isinstance(saved, nicknames.ProfileRequired):
+            return service.Refused("profile_required")
+        if isinstance(saved, nicknames.NicknameChangeTooSoon):
+            return service.Refused("nickname_change_too_soon")
         if isinstance(saved, nicknames.NicknameTaken):
             return service.Refused("nickname_taken")
         return saved
@@ -354,10 +370,14 @@ def _profile_body(nickname: str | None, icon: profiles.Icon | None) -> dict[str,
 @me_router.get("/profile", response_model=_MyProfile, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
 async def get_profile(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
-        profile = await profiles.get_profile(session, user_id)
+        profile = await profiles.get_profile(session, user_id, now)
         if profile is None:
-            return _profile_body(None, None)
-        return _profile_body(profile.nickname, profile.icon)
+            return {**_profile_body(None, None), "nickname_changeable_at": None}
+        at = profile.changeable_at
+        return {
+            **_profile_body(profile.nickname, profile.icon),
+            "nickname_changeable_at": None if at is None else _iso(at),
+        }
 
     result = await logged_in(request, _deps(request), work, _WHAT_PROFILE)
     if isinstance(result, Response):
@@ -396,7 +416,7 @@ async def post_profile(request: Request) -> Response:
         icon = profiles.parse_icon(body.get("icon"))
         if icon is None:
             return service.Refused("invalid_icon")
-        saved = await profiles.create_profile(session, user_id, nickname, icon)
+        saved = await profiles.create_profile(session, user_id, nickname, icon, now)
         if isinstance(saved, str):
             return service.Refused(saved)
         return (201 if saved.created else 200), _profile_body(saved.nickname, saved.icon)
@@ -436,6 +456,44 @@ async def icon_candidates(request: Request) -> Response:
     if isinstance(result, Limited):
         return error(429, "too_many_requests", {"Retry-After": str(result.retry_after)})
     return JSONResponse({"candidates": [_icon_body(c) for c in result]})
+
+
+@me_router.post(
+    "/nickname-suggestions",
+    response_model=_NicknameSuggestions,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_nickname`"},
+        **_UNAUTHORIZED,
+        429: {"description": "`too_many_requests`"},
+        **_UNAVAILABLE,
+    },
+    openapi_extra=_body(_NicknameRequest),
+)
+async def nickname_suggestions(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> list[str] | Limited | service.Refused:
+        # 검사 ①② 는 DB가 필요 없다. 인증 뒤에 계약 순서대로 알린다.
+        if body is None:
+            return service.Refused("invalid_body")
+        nickname = nicknames.parse_nickname(body.get("nickname"))
+        if nickname is None:
+            return service.Refused("invalid_nickname")
+        return await profiles.nickname_suggestions(session, user_id, nickname, now)
+
+    # FOR UPDATE: 같은 계정의 제안 요청을 줄 세워 요청 제한을 넘는 수락이 없게 한다.
+    result = await logged_in(
+        request, _deps(request), work, _WHAT_SUGGESTIONS, account_lock="exclusive"
+    )
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    if isinstance(result, Limited):
+        return error(429, "too_many_requests", {"Retry-After": str(result.retry_after)})
+    return JSONResponse({"suggestions": result})
 
 
 # ---------------------------------------------------------------- /invites/{code}/*

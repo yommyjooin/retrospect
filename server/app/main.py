@@ -55,6 +55,7 @@ from app.config import DatabaseSettings, Settings
 from app.db.session import create_engine, create_sessionmaker
 from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
+from app.services.nicknames import suggestion_words
 from app.sms import ConsoleSender, SmsSender, SolapiSender
 
 logger = logging.getLogger(__name__)
@@ -270,6 +271,9 @@ def create_app(
     clock: Callable[[], datetime] | None = None,
     invite_code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
+    # 막는 이름 목록(`app/nickname_words.toml`)을 지금 읽는다. 파일이 없거나 틀리면 여기서
+    # 예외로 끝나 앱이 시작하지 않는다(answers 계약 "막는 이름"). 읽은 목록은 프로세스에 한 번 둔다.
+    suggestion_words()
     now: Callable[[], datetime] = clock if clock is not None else _utc_now
     new_code: Callable[[], str] = (
         invite_code_factory if invite_code_factory is not None else generate_invite_code

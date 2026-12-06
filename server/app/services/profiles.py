@@ -22,6 +22,16 @@
   8개가 안 될 때만(키 공간이 거의 찼을 때) 같은 문장의 둘째 가지가 키 공간 전체에서 고른다.
 - 요청 제한은 계정 행 FOR UPDATE(호출자)로 같은 계정의 요청을 줄 세우고, `icon_candidate_requests`의
   수락 기록으로 센다(auth의 인증번호 요청 제한과 같은 창 규칙). 기록은 200으로 끝날 요청만 남긴다.
+- 처음 짓기의 닉네임 겹침은 다른 계정의 지금 키와 아직 안 풀린 잡아 둔 키(`nickname_holds`, #76
+  2b)를 같은 문장에서 본다. 처음 짓기는 잡아 둔 행을 쓰지 않는다(떠나는 이름이 없다. 남의 풀린 행은
+  그 키를 나중에 떠날 때 `nicknames.set_nickname`이 넘겨받는다).
+- 닉네임 제안(`nickname_suggestions`, #76 2b): 후보는 `M + " " + B`(B = 요청 정리 값에서 U+0020을 뺀
+  값)를 꾸밈말 전부로, 그 뒤 `M + " " + N`을 무작위 64쌍으로 만든다. 각 후보는 `parse_nickname`을
+  그대로 통과해야 하고(정리해도 그대로, 규칙, 막는 이름), 비교 키가 요청 키·앞 후보 키와 달라야
+  한다. 후보 키를 한 문장으로 보내 다른 계정의 지금 키도 안 풀린 잡아 둔 키도 아닌 것만 순서대로
+  돌려받는다(`NOT EXISTS`, 쓰인 키를 읽어 오지 않는다). 앞에서 3개. `M + B`가 모두 앞이라 응답에서도
+  앞이다(계약 순서). 쿼리 상한(5) 때문에 다시 뽑지 않는다. 제안은 잡아 두지 않는다. 요청 제한은
+  아이콘 후보와 같은 규칙, 다른 기록 표(`nickname_suggestion_requests`)다.
 - 시각은 호출자가 넘긴 `now`(`clock()`)만 쓴다. 커밋은 호출자가 한다. 닉네임은 로그에 남기지 않는다.
 """
 
@@ -36,23 +46,31 @@ from typing import Final
 
 from sqlalchemy import (
     ARRAY,
+    DateTime,
     Integer,
     Text,
+    Uuid,
     bindparam,
     delete,
     exists,
     func,
     insert,
     literal,
+    or_,
     select,
 )
 from sqlalchemy import text as sql_text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import InstrumentedAttribute, aliased
 
-from app.db.models import IconCandidateRequest, User
+from app.db.models import IconCandidateRequest, NicknameHold, NicknameSuggestionRequest, User
 from app.services.auth import Limited, require_aware, seconds_until
-from app.services.nicknames import NICKNAME_LOCK_NAMESPACE, nickname_key_of
+from app.services.nicknames import (
+    NICKNAME_LOCK_NAMESPACE,
+    nickname_key_of,
+    parse_nickname,
+    suggestion_words,
+)
 
 # (부위 키, 개수). `Icon`의 필드 순서와 같다.
 _PARTS: Final[tuple[tuple[str, int], ...]] = (
@@ -81,6 +99,14 @@ _SAMPLE: Final = 512
 
 _RNG: Final = secrets.SystemRandom()
 
+# 센 바꾸기 간격(계약: 정확히 30 x 86400초). `nicknames._HOLD_DAYS`와 같아야 한다
+# (단위 테스트가 대조).
+_CHANGE_INTERVAL: Final = timedelta(days=30)
+_SUGGESTIONS: Final = 3
+_NOUN_PAIRS: Final = 64
+
+_RequestTable = type[IconCandidateRequest] | type[NicknameSuggestionRequest]
+
 
 @dataclass(frozen=True)
 class Icon:
@@ -102,6 +128,8 @@ class _Profile:
     nickname: str
     icon: Icon
     created: bool = False
+    # 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각(#76 2b). `get_profile`만 채운다.
+    changeable_at: datetime | None = None
 
 
 def parse_icon(raw: object) -> Icon | None:
@@ -201,32 +229,39 @@ def _stored_icon(values: tuple[int | None, ...]) -> Icon | None:
 # ---------------------------------------------------------------- 조회
 
 
-async def get_profile(session: AsyncSession, user_id: uuid.UUID) -> _Profile | None:
-    """보는 계정의 닉네임과 아이콘. 닉네임 짓기 전이면 None.
+async def get_profile(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> _Profile | None:
+    """보는 계정의 닉네임, 아이콘, 센 바꾸기를 할 수 있게 되는 시각. 닉네임 짓기 전이면 None.
 
-    둘은 함께 있거나 함께 없다(DB CHECK).
+    닉네임과 아이콘은 함께 있거나 함께 없다(DB CHECK).
     """
+    require_aware(now)
     row = (
-        await session.execute(select(User.nickname, *_icon_columns()).where(User.id == user_id))
+        await session.execute(
+            select(User.nickname, User.nickname_changed_at, *_icon_columns()).where(
+                User.id == user_id
+            )
+        )
     ).one()
-    nickname, *values = tuple(row)
+    nickname, changed_at, *values = tuple(row)
     icon = _stored_icon(tuple(values))
     if nickname is None or icon is None:
         return None
-    return _Profile(nickname, icon)
+    at = None if changed_at is None else changed_at + _CHANGE_INTERVAL
+    return _Profile(nickname, icon, changeable_at=at if at is not None and now < at else None)
 
 
 # ---------------------------------------------------------------- 처음 짓기
 
 
 async def create_profile(
-    session: AsyncSession, user_id: uuid.UUID, nickname: str, icon: Icon
+    session: AsyncSession, user_id: uuid.UUID, nickname: str, icon: Icon, now: datetime
 ) -> _Profile | str:
     """계약 검사 ④~⑥ 뒤 저장. `nickname`은 `nicknames.parse_nickname`, `icon`은 `parse_icon`을
     통과한 값이다. 호출자가 계정 행을 FOR UPDATE로 잠갔다. 거절이면 오류 코드 문자열.
 
     저장했으면 `created=True`, 같은 것이 이미 저장돼 있으면(다시 보낸 요청) `created=False`.
     """
+    require_aware(now)
     key = nickname_key_of(nickname)
     icon_key = _icon_key_of(icon)
     # 왼쪽부터 평가: RETN → RETI (모듈 설명 참고).
@@ -248,9 +283,14 @@ async def create_profile(
                 User.nickname,
                 User.nickname_key,
                 *_icon_columns(),
-                exists()
-                .where(other.nickname_key == key, other.id != user_id)
-                .label("nickname_taken"),
+                or_(
+                    exists().where(other.nickname_key == key, other.id != user_id),
+                    exists().where(
+                        NicknameHold.nickname_key == key,
+                        NicknameHold.user_id != user_id,
+                        NicknameHold.release_at > now,
+                    ),
+                ).label("nickname_taken"),
                 exists().where(other.icon_key == icon_key, other.id != user_id).label("icon_taken"),
             ).where(User.id == user_id)
         )
@@ -316,41 +356,116 @@ def _limit_release(times: list[datetime], now: datetime) -> datetime | None:
     return max(releases) if releases else None
 
 
+async def _limited(
+    session: AsyncSession, table: _RequestTable, user_id: uuid.UUID, now: datetime
+) -> Limited | None:
+    """`table`의 수락 기록으로 요청 제한을 센다(쿼리 1개). 걸렸으면 `Limited`."""
+    times = list(
+        (
+            await session.scalars(
+                select(table.requested_at)
+                .where(
+                    table.user_id == user_id,
+                    table.requested_at > now - _RETENTION,
+                    table.requested_at <= now,
+                )
+                .order_by(table.requested_at)
+            )
+        ).all()
+    )
+    release = _limit_release(times, now)
+    return None if release is None else Limited(seconds_until(release, now))
+
+
+async def _record(
+    session: AsyncSession, table: _RequestTable, user_id: uuid.UUID, now: datetime
+) -> None:
+    """수락 기록 한 행을 남기고 그 계정의 1시간 지난 행을 지운다(한 문장)."""
+    gone = (
+        delete(table)
+        .where(table.user_id == user_id, table.requested_at <= now - _RETENTION)
+        .cte("gone")
+    )
+    await session.execute(insert(table).values(user_id=user_id, requested_at=now).add_cte(gone))
+
+
 async def icon_candidates(
     session: AsyncSession, user_id: uuid.UUID, now: datetime
 ) -> list[Icon] | Limited:
     """안 쓰인 비교 키의 아이콘 8개(남은 키가 적으면 남은 것 모두). 호출자가 계정 행을 FOR UPDATE로
     잠갔다. 제한에 걸리면 `Limited`이고 아무것도 쓰지 않는다."""
     require_aware(now)
-    times = list(
-        (
-            await session.scalars(
-                select(IconCandidateRequest.requested_at)
-                .where(
-                    IconCandidateRequest.user_id == user_id,
-                    IconCandidateRequest.requested_at > now - _RETENTION,
-                    IconCandidateRequest.requested_at <= now,
-                )
-                .order_by(IconCandidateRequest.requested_at)
-            )
-        ).all()
-    )
-    release = _limit_release(times, now)
-    if release is not None:
-        return Limited(seconds_until(release, now))
+    limited = await _limited(session, IconCandidateRequest, user_id, now)
+    if limited is not None:
+        return limited
 
     keys = [_key_of_number(n) for n in _RNG.sample(range(_KEY_SPACE), _SAMPLE)]
     free = list((await session.scalars(_CANDIDATE_SQL, {"keys": keys})).all())
 
-    gone = (
-        delete(IconCandidateRequest)
-        .where(
-            IconCandidateRequest.user_id == user_id,
-            IconCandidateRequest.requested_at <= now - _RETENTION,
-        )
-        .cte("gone")
-    )
-    await session.execute(
-        insert(IconCandidateRequest).values(user_id=user_id, requested_at=now).add_cte(gone)
-    )
+    await _record(session, IconCandidateRequest, user_id, now)
     return [_icon_of_key(k) for k in free[:_CANDIDATES]]
+
+
+# ---------------------------------------------------------------- 닉네임 제안
+
+# 후보 키 중 다른 계정의 지금 키도, 다른 계정의 안 풀린 잡아 둔 키도 아닌 것을 보낸 순서대로
+# 앞에서 3개(`_SUGGESTIONS`).
+_SUGGESTION_SQL: Final = sql_text(
+    """
+SELECT c.k FROM unnest(:keys) WITH ORDINALITY AS c(k, o)
+WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.nickname_key = c.k AND u.id <> :me)
+  AND NOT EXISTS (SELECT 1 FROM nickname_holds h
+                  WHERE h.nickname_key = c.k AND h.user_id <> :me AND h.release_at > :now)
+ORDER BY c.o
+LIMIT 3
+"""
+).bindparams(
+    bindparam("keys", type_=ARRAY(Text)),
+    bindparam("me", type_=Uuid()),
+    bindparam("now", type_=DateTime(timezone=True)),
+)
+
+
+def _suggestion_candidates(nickname: str, rng: secrets.SystemRandom) -> dict[str, str]:
+    """비교 키 → 후보. `M + B`(꾸밈말 전부, 무작위 순서)가 먼저, 그 뒤 `M + N` 무작위 쌍.
+
+    `nickname`은 `parse_nickname`을 통과한 값이다. 사전은 넣은 순서를 지킨다.
+    """
+    modifiers, nouns = suggestion_words()
+    b = nickname.replace(" ", "")
+    pairs = len(modifiers) * len(nouns)
+    shapes = [f"{m} {b}" for m in rng.sample(modifiers, len(modifiers))] + [
+        f"{modifiers[i // len(nouns)]} {nouns[i % len(nouns)]}"
+        for i in rng.sample(range(pairs), min(_NOUN_PAIRS, pairs))
+    ]
+    out: dict[str, str] = {}
+    seen = {nickname_key_of(nickname)}
+    for candidate in shapes:
+        if parse_nickname(candidate) != candidate:
+            continue
+        key = nickname_key_of(candidate)
+        if key not in seen:
+            seen.add(key)
+            out[key] = candidate
+    return out
+
+
+async def nickname_suggestions(
+    session: AsyncSession, user_id: uuid.UUID, nickname: str, now: datetime
+) -> list[str] | Limited:
+    """닉네임 제안 0-3개. `nickname`은 `parse_nickname`을 통과한 값이다. 호출자가 계정 행을
+    FOR UPDATE로 잠갔다. 제한에 걸리면 `Limited`이고 아무것도 쓰지 않는다."""
+    require_aware(now)
+    limited = await _limited(session, NicknameSuggestionRequest, user_id, now)
+    if limited is not None:
+        return limited
+
+    candidates = _suggestion_candidates(nickname, _RNG)
+    free = (
+        await session.scalars(
+            _SUGGESTION_SQL, {"keys": list(candidates), "me": user_id, "now": now}
+        )
+    ).all()
+
+    await _record(session, NicknameSuggestionRequest, user_id, now)
+    return [candidates[k] for k in free[:_SUGGESTIONS]]
