@@ -1415,13 +1415,19 @@ function App(phone,cfg){
  function editorLayer(){for(var i=LAYERS.length-1;i>=0;i--)if(LAYERS[i].data&&LAYERS[i].data.editor)return LAYERS[i];return null;}
  function hang(){var L=editorLayer();if(!L)return;var ta=L.els[0].querySelector("textarea"),txt=ta.value.trim(),q=L.data.q;
   if(!txt){toast("한 줄만 적어도 남길 수 있어요");if(!BOARD)ta.focus();return;}
-  if(!S.loggedIn){toast("흐름 01 로그인 시트로 이어져요 · 이 시안 범위 밖");return;}
+  if(!S.loggedIn){openLoginStub();return;}
   var first=!canRead(),edit=S.mine[q]!=null,re=!!S.priv[q];
   S.mine[q]=txt;if(!edit)S.dates[q]=25;delete S.priv[q];delete S.drafts[q];
   closeAll(true);renderYard();
-  /* ❓Q7-8 추천 B: 함께하지 않은 사람이 처음 남기면 읽기 시트가 답과 함께 열린다 */
-  if(first){openReadSheet({open:q});toast("남겼어요");return;}
+  /* 12-06 11차 1: 함께하지 않은 사람이 공개 후 처음 남기면 바로 공개일 연출(공개 후 참여라 내 사람·내 불빛 단계 없음, 12-04 Q6-4).
+     끝 → "한 통씩 넘겨 읽기" / "나중에 …" = 마당 + 토스트 "남겼어요"(디자이너) */
+  if(first){S.justHung=true;S.seenIntro=true;openReveal(BOARD?cfg.rvStop:null);return;}
   if(YARD&&S.before)YARD.flash(ME);toast(re?"다시 남겼어요":(edit?"고쳐 남겼어요":"남겼어요"));}
+ /* 시안 전용: 로그인 전 사람의 남기기 → 흐름 01 로그인 시트·인증번호·닉네임 짓기(4-1·5-1). 이 파일은 그 화면을 다시 그리지 않고 한 장으로 건너뛴다 */
+ function openLoginStub(){pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>흐름 01 로그인 자리</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
+   +'<p class="lead">실제로는 흐름 01의 로그인 시트 → 번호 → 인증번호 → 닉네임 짓기("이 이름으로 남기기")가 이어져요. 쓴 글은 그대로 남아요. 시안은 이 단계를 건너뛰어요.</p>'
+   +'<button class="btn primary" type="button" data-act="login-stub">로그인했다고 치고 남기기</button>',"흐름 01 로그인 자리","fit lgs");}
+ function loginStub(){closeTop(true);S.loggedIn=true;hang();}
  function save(){var L=editorLayer();if(!L)return;var ta=L.els[0].querySelector("textarea"),txt=ta.value.trim();
   if(!txt){toast("한 줄만 적어도 저장할 수 있어요");return;}S.mine[L.data.q]=txt;delete S.drafts[L.data.q];closeAll(true);renderYard();toast("나만 보기로 저장했어요");}
  function openPrivate(){pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>이 답을 나만 볼까요?</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
@@ -1454,8 +1460,9 @@ function App(phone,cfg){
    case "private":openPrivate();break;
    case "priv-ok":privOk();break;
    case "rvskip":if(L&&L.data&&L.data.finish)L.data.finish();break;
-   case "rvlater":closeAll();break;
-   case "mixread":{closeAll(true);openFlip("m",null,null,"reveal");break;}
+   case "rvlater":{var jh=S.justHung;S.justHung=false;closeAll();if(jh)toast("남겼어요");break;}
+   case "login-stub":loginStub();break;
+   case "mixread":{S.justHung=false;closeAll(true);openFlip("m",null,null,"reveal");break;}
    case "cm-del":openDelC(b.dataset.c);break;
    case "cm-del-ok":delC(b.dataset.c);break;
    case "cm-hide":hideC(b.dataset.c,true);break;
@@ -1496,7 +1503,7 @@ function App(phone,cfg){
   cmHide:function(){var b=topLayer().els[0].querySelector('[data-act="cm-hide"]');if(b)hideC(b.dataset.c,true);},
   hidList:function(){S.hiddenOpen=true;renderFlip(flipLayer(),null);},
   pick:function(q){openEditor(q);},type:function(t){var L=editorLayer(),ta=L.els[0].querySelector("textarea");ta.value=t;S.drafts[L.data.q]=t;},
-  hang:hang,priv:openPrivate,privOk:privOk};}
+  hang:hang,priv:openPrivate,privOk:privOk,loginOk:loginStub,later:function(){S.justHung=false;closeAll(true);toast("남겼어요");}};}
 
 
 function bindPhone(phone){
@@ -1544,12 +1551,12 @@ var SHOTS=[
  {g:"2 · 공개 후 마당",s:"불 켜진 트리 + 공개 전 참여자의 얼굴 장식. 칩 \"공개 완료\"(12-02)"},
  {id:"2-1",t:"마당 · 공개 전에 남긴 사람 (연출 뒤 첫 진입)",n:"첫 진입 안내 \"트리를 누르면 / 모두의 답을 볼 수 있어요\"(flows 7, 공개 후 처음 한 번). 내 장식에 강조색 테두리 + \"나\".",cfg:{},run:function(a){a.yard();}},
  {id:"2-2",t:"마당 · 얼굴 장식을 누르면 (함께한 사람)",n:"한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답 넘겨보기(proto). 나머지 장식은 어둡게.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
- {id:"2-3",t:"마당 · 함께하지 않은 사람 (로그인)",n:"연출 없이 마당(❓Q6-9 추천 B). 얼굴 장식은 무작위 얼굴(지금 계약, 12-06 #76 2a 뒤. Q7-13 \"실제 얼굴\"은 보류). 안내 \"트리를 누르면 / 답을 읽고 남길 수 있어요\"(내 답 없음 → 들어올 때마다).",cfg:{who:"outsider"},run:function(a){a.yard();}},
+ {id:"2-3",t:"마당 · 함께하지 않은 사람 (로그인)",n:"남기기 전 공개 후 첫 진입은 연출 없이 마당(12-06 11차 1). 얼굴 장식은 무작위 얼굴(지금 계약, 12-06 #76 2a 뒤. Q7-13 \"실제 얼굴\"은 보류). 안내 \"트리를 누르면 / 답을 읽고 남길 수 있어요\"(내 답 없음 → 들어올 때마다).",cfg:{who:"outsider"},run:function(a){a.yard();}},
  {id:"2-4",t:"마당 · 함께하지 않은 사람이 장식을 누름",n:"이름표 없이 그 장식 위 말풍선 \"답을 하나 남기면 누구인지 보여요\"(12-06 6차 Q7-14). 다시 누르거나 빈 곳을 누르면 닫힌다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tapName("눈오리");}},
  {id:"2-5",t:"마당 · 처음 온 사람 (로그인 전)",n:"←·공유 버튼·아래 탭 없음(12-06 Q0-9, 12-06 2차 C, 12-05). 장식은 무작위 얼굴. 트리를 누르면 2-4와 같은 질문 목록(3-7).",cfg:{who:"guest"},run:function(a){a.quiet();}},
  {id:"2-6",t:"마당 · 시즌 주인",n:"머리 ← | 이름 | 공유 | \"관리\"(12-04 Q10-5, 흐름 02 \"디자이너가 판단한 것\"). 답이 없어 트리에 내 장식은 없다.",cfg:{who:"owner",seen:"yes"},run:function(a){a.quiet();}},
  {id:"2-7",t:"마당 · 20명 (16명 이상)",n:"얼굴 장식이 작고 누르지 않는다(11-18). 트리 어디를 눌러도 읽기 시트. 사람 찾기는 [함께한 사람].",cfg:{ppl:"20",seen:"yes"},run:function(a){a.quiet();}},
- {id:"2-8",t:"마당 · 공개일 질문 말풍선",n:"공개 후 처음 읽기 시트를 닫을 때 한 번(12-04), 화면 가운데(12-06). 문구는 자리 문구(❓Q7-2 content-writer).",cfg:{seen:"yes",rqb:true},run:function(a){a.quiet();a.tree();a.closeSheet();}},
+ {id:"2-8",t:"마당 · 공개일 질문 말풍선",n:"공개 후 처음 읽기 시트를 닫을 때 한 번(12-04), 화면 가운데(12-06), 함께한 사람에게만(12-06 11차 6). 문구는 자리 문구(❓Q7-2 content-writer).",cfg:{seen:"yes",rqb:true},run:function(a){a.quiet();a.tree();a.closeSheet();}},
  {g:"3 · 읽기 시트 \"질문별로 읽기\"",s:"트리를 누르면. 기본 높이 85%, 손잡이 = 전체 화면(12-04). [질문 | 함께한 사람] 늘(12-02)"},
  {id:"3-1",t:"읽기 시트 · 처음 (모두 접힘)",n:"질문 줄은 두 줄 뒤 \"…\". 오른쪽 \"내 답\"(강조색) / \"쓰기\". 안내 문구·개수 없음(12-02).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();}},
  {id:"3-2",t:"읽기 시트 · 질문을 펼침",n:"내 답 맨 위(\"나\") → 가나다순(11-18). 카드 = 얼굴 42px + 닉네임 + 두 줄 + 날짜(❓Q7-11 추천 \"12월 24일\").",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:0});}},
@@ -1557,7 +1564,7 @@ var SHOTS=[
  {id:"3-4",t:"읽기 시트 · 맨 아래 공개일 질문 카드",n:"시즌마다 하나, 공개일에 처음 보인다(12-04, 12-05 F). 시트 맨 아래 따로 놓인 카드. 기본 문장 \"지금 이 답들을 읽는 기분은?\".",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:"rq"});a.bottom();}},
  {id:"3-5",t:"읽기 시트 · [함께한 사람]",n:"나 맨 위 → 가나다순(12-02). 누르면 사람별 넘겨보기. 맨 아래 \"초대 링크 보내기\"(12-04 Q10-6, 12-06 2차).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.seg();}},
  {id:"3-6",t:"읽기 시트 · 전체 화면",n:"끌어올리거나 손잡이를 누르면 전체 화면(12-04). 손잡이 aria-label \"원래 크기로\".",cfg:{seen:"yes",qn:"30"},run:function(a){a.quiet();a.tree();a.full();}},
- {id:"3-7",t:"함께하지 않은 사람이 트리를 누름",n:"❓Q7-8 추천 B: 질문만(답 카드 없음), 맨 위 한 줄, 줄 오른쪽 \"쓰기\". 공개일 질문 카드는 보이되 \"쓰기\"가 없다(Q7-10).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();}},
+ {id:"3-7",t:"함께하지 않은 사람이 트리를 누름",n:"12-06 11차 2(B): 질문만(답 카드 없음), 맨 위 한 줄, 줄 오른쪽 \"쓰기\". 공개일 질문 카드는 보이되 \"쓰기\"가 없다(Q7-10).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();}},
  {id:"3-8",t:"함께하지 않은 사람 · [함께한 사람]",n:"남기기 전과 같은 한 줄 + \"초대 링크 보내기\"(흐름 02 2-3과 같음). 닉네임은 내려받지 않는다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.seg();}},
  {g:"4 · 넘겨보기",s:"질문별(답 카드) · 사람별(장식·함께한 사람) · 섞인 순서(연출 끝). ← = 들어온 곳(11-18)"},
  {id:"4-1",t:"질문별 넘겨보기",n:"머리 질문은 두 줄까지, 누르면 펼침(12-04). 옆으로 넘기면 같은 질문의 다음 사람.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:6});a.flipQ("몽글|6");}},
@@ -1569,17 +1576,21 @@ var SHOTS=[
  {id:"4-7",t:"사람별 · 내 답이 없는 시즌 주인",n:"[함께한 사람] 내 줄 → \"아직 남겨 둔 답이 없어요\" / \"질문을 골라 지금 남겨도 바로 함께 읽어요.\" / [질문 보고 쓰기](proto 문구, 동사만 12-06).",cfg:{who:"owner",seen:"yes"},run:function(a){a.quiet();a.tree();a.seg();a.flipP("털실","people");}},
  {g:"5 · 한마디 [12/25 넘김 5]",s:"쓰기(동작 말 12-06 3차) · 지우기(내가 쓴 것) · 숨기기(내 답에 달린 남의 것). 고치기·좋아요·개수 없음(12-05). 200자"},
  {id:"5-1",t:"한마디를 썼어요",n:"토스트 \"한마디를 썼어요\"(flows 7). 내 한마디 오른쪽에 \"지우기\"만.",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmType("강릉 편의점 어디예요? 저도 가 보고 싶어요");a.cmSend();}},
- {id:"5-2",t:"내 한마디 지우기 확인",n:"디자이너: 나만 보기 확인과 같은 시트(\"대표가 고를 것\" 3). 고치기는 없다 — 지우고 다시 쓰기(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmDel();}},
+ {id:"5-2",t:"내 한마디 지우기 확인",n:"12-06 11차 3(A): 나만 보기 확인과 같은 시트. 고치기는 없다 — 지우고 다시 쓰기(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmDel();}},
  {id:"5-3",t:"내 답 카드 · 남의 한마디 숨기기",n:"내 답 카드에는 입력 줄이 없다. 남의 한마디 오른쪽에 \"숨기기\"(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("털실","yard");}},
- {id:"5-4",t:"숨긴 뒤 · 숨긴 한마디 보기",n:"❓Q7-9 추천: 숨긴 한마디는 내 답 카드 맨 아래 \"숨긴 한마디 보기\" 묶음, \"다시 보이기\". 개수를 쓰지 않는다. 쓴 사람에게는 그대로 보인다.",cfg:{seen:"yes",hidOne:true},run:function(a){a.quiet();a.flipP("털실","yard");a.hidList();}},
+ {id:"5-4",t:"숨긴 뒤 · 숨긴 한마디 보기",n:"12-06 11차 4(A): 숨긴 한마디는 내 답 카드 맨 아래 \"숨긴 한마디 보기\" 묶음, \"다시 보이기\". 개수를 쓰지 않는다. 쓴 사람에게는 그대로 보인다.",cfg:{seen:"yes",hidOne:true},run:function(a){a.quiet();a.flipP("털실","yard");a.hidList();}},
  {id:"5-5",t:"한마디를 쓸 수 없게 됨",n:"쓰는 중 그 답이 나만 보기가 됐다(flows 7 경계, 추천). 쓴 글은 입력 줄에 남는다. 문구는 자리 문구.",cfg:{seen:"yes",cmFail:true},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmType("저도 강릉 좋아해요");a.cmSend();}},
  {g:"6 · 공개 후에 남기기 · 나만 보기",s:"공개 후에도 남기기·고쳐 남기기·나만 보기(12-05 D). 남기면 바로 함께 읽는다(12-02)"},
  {id:"6-1",t:"글쓰기 · 공개 후 새 답",n:"흐름 02 글쓰기 그대로. 아래 줄 \"털실로 남겨요 · 바로 함께 읽어요\"(뒤 반은 자리 문구, proto \"걸면 바로 모두에게 보여요\"를 고침).",cfg:{who:"late",seen:"yes"},run:function(a){a.quiet();a.tree();a.pick(0);a.type("작은 실 가게 창가. 겨울엔 거기서만 뜨개질이 잘 된다.");}},
- {id:"6-2",t:"함께하지 않은 사람이 처음 남김",n:"❓Q7-8 추천 B: 남기면 읽기 시트가 그 질문을 펼친 채 열린다. 트리에 내 장식은 생기지 않는다(12-04, 공개 후 참여).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();}},
+ {id:"6-2A",t:"함께하지 않은 사람이 처음 남김 → 바로 연출",n:"12-06 11차 1: 공개 후 답을 하나 남기면 바로 공개일 연출. 공개 후 참여라 눈길에서 걸어오지 않고 내 불빛·탭 단계가 없다(12-04 Q6-4). 모두의 불빛만 트리로.",cfg:{who:"outsider",rvStop:{ph:"fly",f:.6}},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();}},
+ {id:"6-2B",t:"연출 끝 장면 (함께하지 않던 사람)",n:"1-5와 같은 끝 장면. 트리에 내 장식은 없다. \"한 통씩 넘겨 읽기\" → 섞인 순서(첫 장 = 방금 남긴 내 답).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();}},
+ {id:"6-2C",t:"\"나중에 트리에서 골라 읽을게요\" → 마당",n:"디자이너: 마당 + 토스트 \"남겼어요\". 첫 진입 안내는 띄우지 않는다(말풍선 하나만). 이제 트리를 누르면 모두의 답을 읽는다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();a.later();}},
  {id:"6-3",t:"공개일 질문 · 글쓰기",n:"질문 줄에 구역 대신 \"공개일 질문\". 남기면 바로 함께 읽는다. 얼굴 장식·단체 사진과 상관없다(12-04).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:"rq"});a.pick("rq");a.type("다들 비슷한 데서 숨을 쉬고 있었구나 싶다.");}},
  {id:"6-4",t:"나만 보기 확인 · 공개 후 문장",n:"12-06 9차 40 공개 후 설명. 제목·버튼은 12-04 그대로(흐름 02 4-3P와 같다).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.pick(0);a.priv();}},
  {id:"6-5",t:"이제 나만 봐요 · 장식은 남음",n:"글쓰기와 시트가 닫히고 마당 + 토스트(12-06 고를 것 1 A). 공개 전에 남겼으니 얼굴 장식은 그대로(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.pick(0);a.priv();a.privOk();}},
- {id:"6-6",t:"글쓰기 · 로그인 전",n:"아래 줄 \"남길 때 로그인해요\"(12-06 9차 5). 남기기 → 흐름 01 로그인 시트(그리지 않음).",cfg:{who:"guest"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);}}
+ {id:"6-6",t:"글쓰기 · 로그인 전",n:"아래 줄 \"남길 때 로그인해요\"(12-06 9차 5). 쓰기는 로그인 없이(12-06 11차 2).",cfg:{who:"guest"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);}},
+ {id:"6-7",t:"로그인 전 · 남기기 (시안 전용 자리)",n:"실제로는 흐름 01 로그인 → 인증번호 → 닉네임 짓기 → \"이 이름으로 남기기\"(쓴 글은 그대로). 시안은 한 장으로 건너뛴다. 그 뒤는 6-2A·6-2B와 같다(남기면 바로 연출, 12-06 11차 1).",cfg:{who:"guest"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();}},
+ {id:"6-8",t:"로그인 전 사람이 남긴 뒤 연출 끝",n:"로그인하면 ←·공유·아래 탭이 생긴다(12-05). 연출 끝 장면은 6-2B와 같다.",cfg:{who:"guest"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();a.loginOk();}}
 ];
 var board=document.getElementById("board");
 SHOTS.forEach(function(sp){
