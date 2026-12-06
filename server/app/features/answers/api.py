@@ -1,10 +1,9 @@
-"""`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/invites/{code}/summary`,
-`/invites/{code}/answers`, `/answers/{answer_id}` 엔드포인트
-(docs/architecture/contracts/answers.md).
+"""`/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{answer_id}` 엔드포인트
+(docs/architecture/contracts/answers.md). `/me/nickname`은 accounts 기능이다.
 
 모두 로그인이 필요하다. 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
-먼저다(`app.api.common.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는 SELECT 없이
-404다.
+먼저다(`app.features.auth.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는
+SELECT 없이 404다.
 
 `GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
 
@@ -21,53 +20,53 @@ from __future__ import annotations
 import dataclasses
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Annotated, Any, Final
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, WithJsonSchema, create_model
+from pydantic import Field, WithJsonSchema, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.api.common import (
-    Clock,
+from app.core.clock import Clock
+from app.core.http import (
     encode_cursor,
     error,
+    iso,
     json_object,
-    logged_in,
     not_found,
     read_page,
 )
-from app.api.seasons import invite_season
+from app.core.openapi import (
+    CLOSED,
+    NOT_FOUND_DOC,
+    UNAUTHORIZED_DOC,
+    UNAVAILABLE_DOC,
+    page_params,
+    request_body,
+)
+from app.core.text import parse_uuid
+from app.features.answers import service
+from app.features.answers.service import AnswerView, Icon
+from app.features.auth import logged_in
+from app.features.seasons import find_by_invite_code, invite_season
 from app.invite_codes import normalize_invite_code
-from app.services import answering as service
-from app.services import nicknames, profiles
-from app.services.answers import AnswerView
-from app.services.auth import Limited
-from app.services.seasons import find_by_invite_code
 
 _WHAT = "answer"
-_WHAT_PROFILE = "profile"
-_WHAT_ICON_CANDIDATES = "icon candidates"
 
 # `GET /invites/{code}/answers` 페이지 크기 (contracts/answers.md).
 _PAGE_DEFAULT = 50
 _PAGE_MAX = 100
 
-# 계약의 오류 코드 → 상태 코드.
+# 계약의 오류 코드 → 상태 코드. 닉네임·처음 짓기 코드(`invalid_nickname`, `nickname_taken`,
+# `invalid_icon`, `icon_taken`, `profile_exists`, `profile_required`)는 accounts 기능이다.
 _STATUS: Final = {
     "invalid_body": 400,
-    "invalid_nickname": 400,
     "invalid_question": 400,
     "invalid_answer_body": 400,
-    "invalid_icon": 400,
     "not_participant": 403,
     "not_found": 404,
-    "nickname_taken": 409,
     "nickname_required": 409,
-    "icon_taken": 409,
-    "profile_exists": 409,
-    "profile_required": 409,
     "question_closed": 409,
     "question_not_open": 409,
     "already_answered": 409,
@@ -78,10 +77,8 @@ _STATUS: Final = {
 
 # ---------------------------------------------------------------- OpenAPI 문서용 모양
 
-_CLOSED: Final = ConfigDict(extra="forbid")
-
 # 계약 "사람 아이콘"의 `Icon`: 9개 정수 키와 개수(`0 ≤ 값 < 개수`). 문서용 사본이다.
-# `profiles`의 부위 표와 같아야 한다(단위 테스트가 대조한다).
+# accounts 기능의 부위 표와 같아야 한다(단위 테스트가 대조한다).
 _ICON_PARTS: Final[tuple[tuple[str, int], ...]] = (
     ("skin", 5),
     ("hair_style", 4),
@@ -93,9 +90,11 @@ _ICON_PARTS: Final[tuple[tuple[str, int], ...]] = (
     ("outfit_color", 8),
     ("scarf_color", 8),
 )
-_Icon = create_model(
+# 문서 모델 `Icon`. 답·참여자(여기)와 프로필·후보(accounts 기능)가 같은 스키마 하나를 가리키도록
+# 공개한다(`IconDoc`).
+IconDoc = create_model(
     "Icon",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     **{  # type: ignore[call-overload]
         name: (
             Annotated[int, WithJsonSchema({"type": "integer", "minimum": 0, "maximum": count - 1})],
@@ -107,11 +106,11 @@ _Icon = create_model(
 
 _AnswerItem = create_model(
     "AnswerItem",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     id=(uuid.UUID, ...),
     question_id=(uuid.UUID, ...),
     author_nickname=(str, ...),
-    author_icon=(_Icon, Field(description="쓴 계정의 지금 아이콘")),
+    author_icon=(IconDoc, Field(description="쓴 계정의 지금 아이콘")),
     created_at=(datetime, ...),
     body=(
         str | None,
@@ -123,38 +122,32 @@ _AnswerItem = create_model(
     ),
     is_mine=(bool, ...),
 )
-_AnswerResult = create_model("AnswerResult", __config__=_CLOSED, answer=(_AnswerItem, ...))
+_AnswerResult = create_model("AnswerResult", __config__=CLOSED, answer=(_AnswerItem, ...))
 _AnswerPage = create_model(
     "AnswerPage",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     answers=(list[_AnswerItem], ...),
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
 )
-_MyNickname = create_model(
-    "MyNickname",
-    __config__=_CLOSED,
-    nickname=(str | None, Field(description="정한 적 없으면 null")),
-)
-_SavedNickname = create_model("SavedNickname", __config__=_CLOSED, nickname=(str, ...))
 _Viewer = create_model(
-    "SummaryViewer", __config__=_CLOSED, is_owner=(bool, ...), is_participant=(bool, ...)
+    "SummaryViewer", __config__=CLOSED, is_owner=(bool, ...), is_participant=(bool, ...)
 )
 _QuestionSummary = create_model(
     "QuestionSummary",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     question_id=(uuid.UUID, ...),
     has_mine=(bool, ...),
 )
 _Participant = create_model(
     "SummaryParticipant",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     nickname=(str, ...),
-    icon=(_Icon, ...),
+    icon=(IconDoc, ...),
     is_me=(bool, ...),
 )
 _SeasonSummary = create_model(
     "SeasonSummary",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     questions=(list[_QuestionSummary], ...),
     participants=(list[_Participant], ...),
 )
@@ -166,7 +159,7 @@ _InviteSeasonRef = Annotated[
 ]
 _SummaryResult = create_model(
     "SummaryResult",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     season=(_InviteSeasonRef, ...),
     viewer=(_Viewer, ...),
     summary=(
@@ -175,46 +168,14 @@ _SummaryResult = create_model(
     ),
 )
 
-_MyProfile = create_model(
-    "MyProfile",
-    __config__=_CLOSED,
-    nickname=(str | None, Field(description="닉네임 짓기 전이면 null(아이콘과 함께)")),
-    icon=(_Icon | None, Field(description="닉네임 짓기 전이면 null(닉네임과 함께)")),
-)
-_SavedProfile = create_model(
-    "SavedProfile", __config__=_CLOSED, nickname=(str, ...), icon=(_Icon, ...)
-)
-_IconCandidates = create_model(
-    "IconCandidates",
-    __config__=_CLOSED,
-    candidates=(list[_Icon], Field(description="안 쓰인 아이콘 최대 8개")),
-)
-
-_NicknameRequest = create_model("NicknameRequest", nickname=(str, ...))
-_ProfileRequest = create_model("ProfileRequest", nickname=(str, ...), icon=(dict[str, int], ...))
 _NewAnswer = create_model("NewAnswer", question_id=(str, ...), body=(str, ...))
 _AnswerEdit = create_model("AnswerEdit", body=(str, Field(description="앞뒤 공백을 지운 1-2000자")))
 
 
-def _body(model: type[BaseModel], **refs: str) -> dict[str, Any]:
-    """요청 본문 문서. 본문은 직접 읽으므로(검사 순서와 오류 코드가 계약대로) 문서에만 적는다.
-
-    `refs`(속성 → 응답 문서의 스키마 이름)의 속성은 그 스키마를 가리키게 바꾼다. 따로 만든 모델
-    스키마 안에서는 `components`를 찾지 못하므로 만든 뒤에 바꾼다.
-    """
-    json_schema = model.model_json_schema()
-    for name, target in refs.items():
-        json_schema["properties"][name] = {"allOf": [{"$ref": f"#/components/schemas/{target}"}]}
-    schema = {"content": {"application/json": {"schema": json_schema}}}
-    return {"requestBody": {"required": True, **schema}}
-
-
-_UNAVAILABLE: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
-_UNAUTHORIZED: Final[dict[int | str, dict[str, Any]]] = {401: {"description": "`unauthorized`"}}
-_NOT_FOUND: Final[dict[int | str, dict[str, Any]]] = {404: {"description": "`not_found`"}}
 _LOCKED: Final[dict[int | str, dict[str, Any]]] = {409: {"description": "`answer_locked`"}}
 
 # `GET /invites/{code}/answers` 쿼리 문서. 값은 `read_page`·`_question_filter`가 직접 읽는다.
+# 문서 순서: question_id → limit → cursor.
 _PAGE_PARAMS: Final[list[dict[str, Any]]] = [
     {
         "name": "question_id",
@@ -223,19 +184,7 @@ _PAGE_PARAMS: Final[list[dict[str, Any]]] = [
         "description": "이 시즌의 질문 하나만",
         "schema": {"type": "string", "format": "uuid"},
     },
-    {
-        "name": "limit",
-        "in": "query",
-        "required": False,
-        "schema": {"type": "integer", "minimum": 1, "maximum": _PAGE_MAX, "default": _PAGE_DEFAULT},
-    },
-    {
-        "name": "cursor",
-        "in": "query",
-        "required": False,
-        "description": "앞 응답의 `next_cursor`",
-        "schema": {"type": "string", "minLength": 1, "maxLength": 200},
-    },
+    *page_params(_PAGE_DEFAULT, _PAGE_MAX),
 ]
 
 
@@ -247,7 +196,6 @@ class AnswerDeps:
     clock: Clock
 
 
-me_router = APIRouter(prefix="/me")
 invite_answers_router = APIRouter(prefix="/invites")
 answers_router = APIRouter(prefix="/answers")
 
@@ -261,23 +209,19 @@ def _refused(refusal: service.Refused) -> JSONResponse:
     return error(_STATUS[refusal.code], refusal.code)
 
 
-def _iso(value: datetime) -> str:
-    return value.astimezone(UTC).isoformat()
-
-
-def _icon_body(icon: profiles.Icon) -> dict[str, int]:
+def _icon_body(icon: Icon) -> dict[str, int]:
     """계약 `Icon`: 9개 키와 저장한 값 그대로."""
     return dataclasses.asdict(icon)
 
 
-def answer_item(view: AnswerView) -> dict[str, Any]:
+def _answer_item(view: AnswerView) -> dict[str, Any]:
     """계약 `AnswerItem`. 키는 정확히 이것뿐이다."""
     return {
         "id": str(view.id),
         "question_id": str(view.question_id),
         "author_nickname": view.author_nickname,
         "author_icon": _icon_body(view.author_icon),
-        "created_at": _iso(view.created_at),
+        "created_at": iso(view.created_at),
         "body": view.body,
         "is_mine": view.is_mine,
     }
@@ -290,161 +234,13 @@ def _invite_code(code: str) -> str | None:
         return None
 
 
-# ---------------------------------------------------------------- /me/nickname
-
-
-@me_router.get("/nickname", response_model=_MyNickname, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
-async def get_nickname(request: Request) -> Response:
-    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | None:
-        return await nicknames.get_nickname(session, user_id)
-
-    result = await logged_in(request, _deps(request), work, _WHAT)
-    if isinstance(result, Response):
-        return result
-    return JSONResponse({"nickname": result})
-
-
-@me_router.put(
-    "/nickname",
-    response_model=_SavedNickname,
-    responses={
-        400: {"description": "`invalid_body`, `invalid_nickname`"},
-        **_UNAUTHORIZED,
-        409: {"description": "`profile_required`, `nickname_taken`"},
-        **_UNAVAILABLE,
-    },
-    openapi_extra=_body(_NicknameRequest),
-)
-async def put_nickname(request: Request) -> Response:
-    body = await json_object(request)
-
-    async def work(
-        session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> str | service.Refused:
-        # 닉네임 바꾸기 전용(#76 2a): 처음 짓기 전이면 본문보다 먼저 409. 계정 행을 FOR UPDATE로
-        # 잠갔으므로 처음 짓기(`POST /me/profile`)와 겹쳐도 이 판단과 쓰기 사이에 바뀌지 않는다.
-        if await nicknames.get_nickname(session, user_id) is None:
-            return service.Refused("profile_required")
-        if body is None:
-            return service.Refused("invalid_body")
-        nickname = nicknames.parse_nickname(body.get("nickname"))
-        if nickname is None:
-            return service.Refused("invalid_nickname")
-        saved = await nicknames.set_nickname(session, user_id, nickname)
-        if isinstance(saved, nicknames.NicknameTaken):
-            return service.Refused("nickname_taken")
-        return saved
-
-    # 계정 행을 바꾸므로 FOR UPDATE로 잠근다(같은 계정의 답 작성·계정 삭제와 줄 선다).
-    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
-    if isinstance(result, Response):
-        return result
-    if isinstance(result, service.Refused):
-        return _refused(result)
-    return JSONResponse({"nickname": result})
-
-
-# ---------------------------------------------------------------- /me/profile, /me/icon-candidates
-
-
-def _profile_body(nickname: str | None, icon: profiles.Icon | None) -> dict[str, Any]:
-    return {"nickname": nickname, "icon": None if icon is None else _icon_body(icon)}
-
-
-@me_router.get("/profile", response_model=_MyProfile, responses={**_UNAUTHORIZED, **_UNAVAILABLE})
-async def get_profile(request: Request) -> Response:
-    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
-        profile = await profiles.get_profile(session, user_id)
-        if profile is None:
-            return _profile_body(None, None)
-        return _profile_body(profile.nickname, profile.icon)
-
-    result = await logged_in(request, _deps(request), work, _WHAT_PROFILE)
-    if isinstance(result, Response):
-        return result
-    return JSONResponse(result)
-
-
-@me_router.post(
-    "/profile",
-    status_code=201,
-    response_model=_SavedProfile,
-    responses={
-        200: {
-            "model": _SavedProfile,
-            "description": "이미 같은 닉네임·아이콘으로 지었음(바뀌는 것 없음)",
-        },
-        400: {"description": "`invalid_body`, `invalid_nickname`, `invalid_icon`"},
-        **_UNAUTHORIZED,
-        409: {"description": "`profile_exists`, `nickname_taken`, `icon_taken`"},
-        **_UNAVAILABLE,
-    },
-    openapi_extra=_body(_ProfileRequest, icon="Icon"),
-)
-async def post_profile(request: Request) -> Response:
-    body = await json_object(request)
-
-    async def work(
-        session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> tuple[int, dict[str, Any]] | service.Refused:
-        # 검사 ①~③은 DB가 필요 없다. 인증 뒤에 계약 순서대로 알린다.
-        if body is None:
-            return service.Refused("invalid_body")
-        nickname = nicknames.parse_nickname(body.get("nickname"))
-        if nickname is None:
-            return service.Refused("invalid_nickname")
-        icon = profiles.parse_icon(body.get("icon"))
-        if icon is None:
-            return service.Refused("invalid_icon")
-        saved = await profiles.create_profile(session, user_id, nickname, icon)
-        if isinstance(saved, str):
-            return service.Refused(saved)
-        return (201 if saved.created else 200), _profile_body(saved.nickname, saved.icon)
-
-    # 계정 행을 바꾸므로 FOR UPDATE(같은 계정의 동시 요청은 줄 선다).
-    result = await logged_in(request, _deps(request), work, _WHAT_PROFILE, account_lock="exclusive")
-    if isinstance(result, Response):
-        return result
-    if isinstance(result, service.Refused):
-        return _refused(result)
-    status, payload = result
-    return JSONResponse(payload, status_code=status)
-
-
-@me_router.post(
-    "/icon-candidates",
-    response_model=_IconCandidates,
-    responses={
-        **_UNAUTHORIZED,
-        429: {"description": "`too_many_requests`"},
-        **_UNAVAILABLE,
-    },
-)
-async def icon_candidates(request: Request) -> Response:
-    # 요청 본문은 보지 않는다.
-    async def work(
-        session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> list[profiles.Icon] | Limited:
-        return await profiles.icon_candidates(session, user_id, now)
-
-    # FOR UPDATE: 같은 계정의 후보 요청을 줄 세워 요청 제한을 넘는 수락이 없게 한다.
-    result = await logged_in(
-        request, _deps(request), work, _WHAT_ICON_CANDIDATES, account_lock="exclusive"
-    )
-    if isinstance(result, Response):
-        return result
-    if isinstance(result, Limited):
-        return error(429, "too_many_requests", {"Retry-After": str(result.retry_after)})
-    return JSONResponse({"candidates": [_icon_body(c) for c in result]})
-
-
 # ---------------------------------------------------------------- /invites/{code}/*
 
 
 @invite_answers_router.get(
     "/{code}/summary",
     response_model=_SummaryResult,
-    responses={**_UNAUTHORIZED, **_NOT_FOUND, **_UNAVAILABLE},
+    responses={**UNAUTHORIZED_DOC, **NOT_FOUND_DOC, **UNAVAILABLE_DOC},
 )
 async def summary(request: Request, code: str) -> Response:
     normal = _invite_code(code)
@@ -496,7 +292,7 @@ def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
     values = request.query_params.getlist("question_id")
     if not values:
         return True, None
-    wanted = service.parse_uuid(values[0]) if len(values) == 1 else None
+    wanted = parse_uuid(values[0]) if len(values) == 1 else None
     return wanted is not None, wanted
 
 
@@ -505,9 +301,9 @@ def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
     response_model=_AnswerPage,
     responses={
         400: {"description": "`invalid_limit`, `invalid_cursor`, `invalid_question`"},
-        **_UNAUTHORIZED,
-        **_NOT_FOUND,
-        **_UNAVAILABLE,
+        **UNAUTHORIZED_DOC,
+        **NOT_FOUND_DOC,
+        **UNAVAILABLE_DOC,
     },
     openapi_extra={"parameters": _PAGE_PARAMS},
 )
@@ -543,7 +339,7 @@ async def list_page(request: Request, code: str) -> Response:
         return _refused(result)
     views, more = result
     cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
-    return JSONResponse({"answers": [answer_item(v) for v in views], "next_cursor": cursor})
+    return JSONResponse({"answers": [_answer_item(v) for v in views], "next_cursor": cursor})
 
 
 @invite_answers_router.post(
@@ -552,16 +348,16 @@ async def list_page(request: Request, code: str) -> Response:
     response_model=_AnswerResult,
     responses={
         400: {"description": "`invalid_body`, `invalid_question`, `invalid_answer_body`"},
-        **_UNAUTHORIZED,
+        **UNAUTHORIZED_DOC,
         403: {"description": "`not_participant`"},
-        **_NOT_FOUND,
+        **NOT_FOUND_DOC,
         409: {
             "description": "`nickname_required`, `question_closed`, `question_not_open`, "
             "`already_answered`, `season_full`"
         },
-        **_UNAVAILABLE,
+        **UNAVAILABLE_DOC,
     },
-    openapi_extra=_body(_NewAnswer),
+    openapi_extra=request_body(_NewAnswer),
 )
 async def create(request: Request, code: str) -> Response:
     normal = _invite_code(code)
@@ -584,7 +380,7 @@ async def create(request: Request, code: str) -> Response:
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": answer_item(result)}, status_code=201)
+    return JSONResponse({"answer": _answer_item(result)}, status_code=201)
 
 
 # ---------------------------------------------------------------- /answers/{answer_id}
@@ -593,7 +389,7 @@ async def create(request: Request, code: str) -> Response:
 async def _mine(
     session: AsyncSession, answer_id: str, user_id: uuid.UUID
 ) -> service.MyAnswer | None:
-    wanted = service.parse_uuid(answer_id)
+    wanted = parse_uuid(answer_id)
     if wanted is None:
         return None
     return await service.find_my_answer(session, wanted, user_id)
@@ -604,12 +400,12 @@ async def _mine(
     response_model=_AnswerResult,
     responses={
         400: {"description": "`invalid_body`, `invalid_answer_body`"},
-        **_UNAUTHORIZED,
-        **_NOT_FOUND,
+        **UNAUTHORIZED_DOC,
+        **NOT_FOUND_DOC,
         **_LOCKED,
-        **_UNAVAILABLE,
+        **UNAVAILABLE_DOC,
     },
-    openapi_extra=_body(_AnswerEdit),
+    openapi_extra=request_body(_AnswerEdit),
 )
 async def edit(request: Request, answer_id: str) -> Response:
     body = await json_object(request)
@@ -632,13 +428,13 @@ async def edit(request: Request, answer_id: str) -> Response:
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": answer_item(result)})
+    return JSONResponse({"answer": _answer_item(result)})
 
 
 @answers_router.delete(
     "/{answer_id}",
     status_code=204,
-    responses={**_UNAUTHORIZED, **_NOT_FOUND, **_LOCKED, **_UNAVAILABLE},
+    responses={**UNAUTHORIZED_DOC, **NOT_FOUND_DOC, **_LOCKED, **UNAVAILABLE_DOC},
 )
 async def delete(request: Request, answer_id: str) -> Response:
     async def work(

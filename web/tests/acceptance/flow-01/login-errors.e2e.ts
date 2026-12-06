@@ -328,6 +328,8 @@ test.describe('nickname errors', () => {
 	test('empty_nickname_shows_an_error_and_sends_nothing', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await toNickname(page, api);
+		// 저장 버튼은 닉네임이 빈 칸이어도 켜져 있다(얼굴이 있을 때, 12-06 12차 face-policy). 누르면 칸 오류
+		await expect(nicknameConfirm(page)).toBeEnabled();
 		await nicknameConfirm(page).click();
 		await expect(alertWith(page)).toHaveText('닉네임을 적어 주세요.');
 		await expect(nicknameField(page)).toHaveAttribute('aria-invalid', 'true');
@@ -347,16 +349,15 @@ test.describe('nickname errors', () => {
 		await nicknameConfirm(page).click();
 		await expect(alertWith(page)).toHaveText('쓸 수 없는 닉네임이라, 다른 닉네임을 지어 주세요.');
 		await expect(nicknameField(page)).toBeVisible();
+		await expect(nicknameField(page)).toHaveAttribute('aria-invalid', 'true');
+		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.mine).toHaveLength(0);
 	});
 
 	test('taken_nickname_shows_suggestions_and_a_picked_one_fills_the_field_without_leaving', async ({
 		page
 	}) => {
-		const api = await installApi(page, {
-			isNewUser: true,
-			takenNicknames: ['털실']
-		});
+		const api = await installApi(page, { isNewUser: true, takenNicknames: ['털실'] });
 		await toNickname(page, api);
 		await nicknameField(page).fill('털실');
 		await nicknameConfirm(page).click();
@@ -380,6 +381,7 @@ test.describe('nickname errors', () => {
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
 		expect(api.nickname).toBe(pick);
+		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 		// 제안 = 꾸밈말(시안 MODS 155개) + 띄어쓰기 + 닉네임(flow-01-entry.md "꾸밈말")
 		expect(pick.endsWith(' 털실'), pick).toBe(true);
 		expect(MODS).toContain(pick.slice(0, -' 털실'.length));

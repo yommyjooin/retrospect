@@ -30,7 +30,7 @@ export const messages = {
 	/** 닉네임 짓기의 얼굴(flow-01-entry.md 5-1·"사람 아이콘"). 버튼 이름은 인수 테스트 공개 이름 */
 	otherFace: '다른 얼굴',
 	/** "다른 얼굴"을 누르면 aria-live로 읽는다(flow-01-entry.md "사람 아이콘" 스크린리더) */
-	newFace: (look: string) => `새 얼굴: ${look}`,
+	faceNews: (words: string) => `새 얼굴: ${words}`,
 	/** 닉네임 제안 꾸밈말(12-06 8차, 시안 MODS 155개). 고르기는 무작위(10차) */
 	nicknameModifiers: [
 		'포근한', '따끈한', '따스한', '따뜻한', '보드라운', '말랑한', '폭신한', '촉촉한', '산뜻한', '상쾌한',

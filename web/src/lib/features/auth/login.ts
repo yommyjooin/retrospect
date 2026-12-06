@@ -1,5 +1,6 @@
-// 문자 인증번호 로그인과 처음 짓기 요청(계약 auth, answers "사람 아이콘"·POST /me/icon-candidates·POST /me/profile).
-// 화면이 고르기 쉬운 결과로 바꾼다. 처음 짓기에 PUT /me/nickname을 쓰지 않는다(닉네임 없는 계정에는 409 profile_required).
+// 문자 인증번호 로그인과 처음 닉네임 짓기 요청(계약 auth, answers "사람 아이콘"·`/me/profile`·`/me/icon-candidates`, #76 2a).
+// 화면이 고르기 쉬운 결과로 바꾼다. 처음 짓기는 POST /me/profile(닉네임 + 아이콘 한 요청)이다. PUT /me/nickname은 쓰지 않는다
+// (닉네임 없는 계정에는 409 profile_required, 바꾸기 전용).
 // 번호·인증번호는 요청 본문으로만 보낸다. 주소·콘솔·기기 저장소에 남기지 않는다(web-client-auth.md 2-6).
 import {
 	send,
@@ -32,28 +33,26 @@ export type VerifyCodeResult =
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
-export type IconCandidatesResult =
-	/** 서버가 뽑은 후보(최대 8개, 0개일 수 있다) */
-	| { kind: 'ok'; candidates: IconWire[] }
-	/** 429: Retry-After 초 동안 쉰다(헤더가 없으면 60초) */
-	| { kind: 'wait'; seconds: number }
+export type SaveProfileResult =
+	| { kind: 'ok'; nickname: string; icon: IconWire }
+	/** 닉네임 칸 오류: 빈 값·막힌 이름(400 invalid_nickname·invalid_body) */
+	| { kind: 'invalid' }
+	/** 409 nickname_taken: 닉네임 칸 오류, 얼굴은 그대로 */
+	| { kind: 'taken' }
+	/** 409 icon_taken: 그 얼굴을 다른 사람이 먼저 가져감. 아무것도 저장되지 않았다 */
+	| { kind: 'icon_taken' }
+	/** 400 invalid_icon: 웹이 보낸 아이콘이 계약 밖(후보를 다시 받는다) */
+	| { kind: 'invalid_icon' }
+	/** 409 profile_exists: 다른 기기에서 이미 지었다 */
+	| { kind: 'exists' }
 	| { kind: 'unauthorized' }
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
-export type SaveProfileResult =
-	/** 201(처음 지음) 또는 200(같은 값으로 이미 지음). 응답 값이 계정의 값이다 */
-	| { kind: 'ok'; nickname: string; icon: IconWire }
-	/** 400 invalid_nickname·invalid_body */
-	| { kind: 'invalid' }
-	/** 409 nickname_taken: 얼굴은 그대로 */
-	| { kind: 'taken' }
-	/** 409 icon_taken: 그 얼굴을 다른 사람이 먼저 가져갔다. 닉네임도 저장되지 않았다 */
-	| { kind: 'icon_taken' }
-	/** 400 invalid_icon: 웹 잘못. 임시 저장을 지우고 후보를 다시 받는다 */
-	| { kind: 'invalid_icon' }
-	/** 409 profile_exists: 다른 기기에서 이미 지었다 */
-	| { kind: 'exists' }
+export type IconCandidatesResult =
+	| { kind: 'ok'; candidates: IconWire[] }
+	/** 429: 다른 얼굴을 쉰다. seconds는 Retry-After(없으면 기본값) */
+	| { kind: 'wait'; seconds: number }
 	| { kind: 'unauthorized' }
 	| { kind: 'offline' }
 	| { kind: 'failed' };
@@ -87,39 +86,54 @@ export async function verifyCode(phone: string, code: string): Promise<VerifyCod
 	return { kind: 'failed' };
 }
 
-/** POST /me/icon-candidates: 서버가 안 쓰인 얼굴에서 뽑은 후보. 웹은 아이콘을 뽑지 않는다(web-client-scene.md 3-3) */
+/** POST /me/icon-candidates: 서버가 안 쓰인 아이콘 최대 8개를 준다(웹은 뽑지 않는다, 12-06) */
 export async function fetchIconCandidates(): Promise<IconCandidatesResult> {
 	const api = await startSession();
 	const res = await send<IconCandidatesWire>(api, 'POST', '/me/icon-candidates');
 	if (res.ok) {
+		// 계약 밖 값(9개 키·범위)은 버린다. 남는 것이 없으면 빈 목록(처음 실패와 같다)
 		const list: unknown[] = Array.isArray(res.data.candidates) ? res.data.candidates : [];
 		return { kind: 'ok', candidates: list.filter(isPersonIcon).map((c) => ({ ...c })) };
 	}
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
-	if (res.status === 429) return { kind: 'wait', seconds: Math.max(1, Math.ceil(res.retryAfter ?? FALLBACK_WAIT_SEC)) };
+	if (res.status === 429) return { kind: 'wait', seconds: res.retryAfter ?? FALLBACK_WAIT_SEC };
 	return { kind: 'failed' };
 }
 
-/** POST /me/profile: 처음 짓기. 닉네임과 보인 얼굴(서버가 준 9개 값 그대로)을 한 요청으로 */
+/** POST /me/profile: 처음 짓기. 닉네임과 보던 얼굴(9개 키 그대로)을 한 요청으로. 201·200이 성공 */
 export async function saveProfile(nickname: string, icon: IconWire): Promise<SaveProfileResult> {
 	const api = await startSession();
-	const res = await send<SavedProfileWire>(api, 'POST', '/me/profile', { body: { nickname, icon } });
+	const body = {
+		nickname,
+		icon: {
+			skin: icon.skin,
+			hair_style: icon.hair_style,
+			hair_color: icon.hair_color,
+			headwear: icon.headwear,
+			headwear_color: icon.headwear_color,
+			accessory: icon.accessory,
+			accessory_color: icon.accessory_color,
+			outfit_color: icon.outfit_color,
+			scarf_color: icon.scarf_color
+		}
+	};
+	const res = await send<SavedProfileWire>(api, 'POST', '/me/profile', { body });
 	if (res.ok) return { kind: 'ok', nickname: res.data.nickname, icon: res.data.icon };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	switch (res.error) {
 		case 'nickname_taken':
 			return { kind: 'taken' };
+		case 'invalid_nickname':
+		case 'invalid_body':
+			return { kind: 'invalid' };
 		case 'icon_taken':
 			return { kind: 'icon_taken' };
 		case 'invalid_icon':
 			return { kind: 'invalid_icon' };
 		case 'profile_exists':
 			return { kind: 'exists' };
-		case 'invalid_nickname':
-		case 'invalid_body':
-			return { kind: 'invalid' };
 		default:
 			return { kind: 'failed' };
 	}

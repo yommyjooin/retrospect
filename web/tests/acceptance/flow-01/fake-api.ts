@@ -1,6 +1,7 @@
-// 흐름 01 인수 테스트의 가짜 API(이슈 #89, #116·#118 새 계약). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
-// 계약: docs/architecture/contracts/auth.md, seasons.md(InviteSeason.people_count), answers.md(#76 첫 덩어리 #93,
-// 2a #119: 사람 아이콘, GET/POST /me/profile, POST /me/icon-candidates, PUT /me/nickname 409 profile_required).
+// 흐름 01 인수 테스트의 가짜 API(이슈 #89, #116·#118·#123). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
+// 계약: docs/architecture/contracts/auth.md, seasons.md(InviteSeason.people_count, 답 개수 없음), answers.md(#76 첫 덩어리 #93:
+// 공개 전 답 목록은 내 답만, 요약 questions는 has_mine만 / 2a #119: 사람 아이콘, GET/POST /me/profile, POST /me/icon-candidates(8개),
+// 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required).
 // 웹 세션: web-client-auth.md(W5 쿠키).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from 'node:crypto';
@@ -35,8 +36,8 @@ export interface Icon {
 	scarf_color: number;
 }
 
-/** 키별 개수(계약 표) */
-export const ICON_SIZES: Readonly<Record<keyof Icon, number>> = {
+/** 키별 개수(answers 계약 "사람 아이콘" 표) */
+export const ICON_COUNTS: Readonly<Record<keyof Icon, number>> = {
 	skin: 5,
 	hair_style: 4,
 	hair_color: 8,
@@ -47,39 +48,50 @@ export const ICON_SIZES: Readonly<Record<keyof Icon, number>> = {
 	outfit_color: 8,
 	scarf_color: 8
 };
-export const ICON_KEYS = Object.keys(ICON_SIZES) as (keyof Icon)[];
 
-/** 계약 icon_key_of */
+export const ICON_KEYS = Object.keys(ICON_COUNTS) as (keyof Icon)[];
+
+/** answers 계약 icon_key_of: 없음(0)인 모자·장신구의 색과 목도리 색은 들지 않는다. */
 export function iconKey(i: Icon): string {
 	const hc = i.headwear === 0 ? '-' : String(i.headwear_color);
 	const ac = i.accessory === 0 ? '-' : String(i.accessory_color);
 	return `${i.skin}.${i.hair_style}.${i.hair_color}.${i.headwear}.${hc}.${i.accessory}.${ac}.${i.outfit_color}`;
 }
 
-export function isIcon(v: unknown): v is Icon {
-	if (v === null || typeof v !== 'object' || Array.isArray(v)) return false;
-	const o = v as Record<string, unknown>;
-	const keys = Object.keys(o);
-	if (keys.length !== ICON_KEYS.length) return false;
-	return ICON_KEYS.every((k) => {
-		const x = o[k];
-		return typeof x === 'number' && Number.isInteger(x) && x >= 0 && x < ICON_SIZES[k];
-	});
+/**
+ * 시험용 아이콘 n번. n < 128이면 화면 낭독 이름의 "머리색 머리 모양 머리"와 "옷 색 옷"의 짝이 n마다 다르다
+ * (머리 모양은 0 짧은·1 긴만 쓴다. 모자·장신구는 없음). 그래서 이름으로 어느 후보가 보이는지 가린다.
+ */
+export function testIcon(n: number): Icon {
+	return {
+		skin: n % 5,
+		hair_style: Math.floor(n / 8) % 2,
+		hair_color: n % 8,
+		headwear: 0,
+		headwear_color: (n * 3) % 8,
+		accessory: 0,
+		accessory_color: (n * 5) % 8,
+		outfit_color: Math.floor(n / 16) % 8,
+		scarf_color: (n * 7) % 8
+	};
 }
 
-/** 가짜 서버가 뽑는 후보: b번째 요청의 i번째. 한 묶음 안과 앞뒤 묶음끼리 머리색·머리 모양이 달라 스크린리더 이름이 다르다. */
-export function defaultCandidate(b: number, i: number): Icon {
-	return {
-		skin: i % 5,
-		hair_style: i % 4,
-		hair_color: (i + 3 * b) % 8,
-		headwear: i % 5,
-		headwear_color: (i + b) % 8,
-		accessory: i % 2,
-		accessory_color: (i * 3) % 8,
-		outfit_color: (7 - i + b + 8) % 8,
-		scarf_color: (i + 2) % 8
-	};
+/** 후보 묶음 k번(8개): testIcon(8k) … testIcon(8k + 7). 비교 키가 서로 다르다. 가짜 서버의 기본 후보다. */
+export function candidateBatch(k: number): Icon[] {
+	return Array.from({ length: 8 }, (_v, j) => testIcon(k * 8 + j));
+}
+
+/** answers 계약의 Icon 검사. 맞으면 Icon, 아니면 null. */
+export function parseIcon(raw: unknown): Icon | null {
+	if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const o = raw as Record<string, unknown>;
+	const keys = Object.keys(o);
+	if (keys.length !== ICON_KEYS.length || !ICON_KEYS.every((k) => keys.includes(k))) return null;
+	for (const k of ICON_KEYS) {
+		const v = o[k];
+		if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v >= ICON_COUNTS[k]) return null;
+	}
+	return o as unknown as Icon;
 }
 
 /** 닉네임이 이미 있는 계정의 아이콘(가짜 값) */
@@ -194,8 +206,8 @@ export interface FakeApiOptions {
 	loggedIn?: boolean;
 	/** 로그인한 계정의 닉네임(null이면 닉네임 짓기 전) */
 	nickname?: string | null;
-	/** 닉네임이 있는 계정의 아이콘(기본 SAVED_ICON) */
-	icon?: Icon;
+	/** 로그인한 계정의 아이콘. 기본: 닉네임이 있으면 SAVED_ICON, 없으면 null(계약: 둘 다 있거나 둘 다 없다) */
+	icon?: Icon | null;
 	/** POST /auth/otp/verify의 is_new_user */
 	isNewUser?: boolean;
 	/** 이 시즌의 참여자인가(답이 있는가) */
@@ -206,10 +218,12 @@ export interface FakeApiOptions {
 	otherNicknames?: string[];
 	/** InviteSeason.people_count를 덮는다(기본: 함께한 사람 수) */
 	peopleCount?: number;
-	/** 다른 계정이 이미 쓰는 닉네임(POST /me/profile 409 nickname_taken) */
+	/** 다른 계정이 이미 쓰는 닉네임(POST /me/profile·PUT /me/nickname → 409 nickname_taken) */
 	takenNicknames?: string[];
-	/** n번째(0부터) POST /me/icon-candidates의 후보. 기본 defaultCandidate */
-	candidates?: (n: number) => Icon[];
+	/** POST /me/icon-candidates가 차례로 줄 묶음. 다 쓰면 candidateBatch(받은 횟수)를 준다. 이미 쓰인 비교 키(takenIconKeys)는 빼고 준다 */
+	candidateBatches?: Icon[][];
+	/** 다른 계정이 이미 쓰는 아이콘 비교 키(POST /me/profile → 409 icon_taken, 후보에서도 빠짐) */
+	takenIconKeys?: string[];
 	/** 맞는 인증번호 */
 	otp?: string;
 	revealAt?: string;
@@ -225,7 +239,7 @@ export class FakeApi {
 	nickname: string | null;
 	isNewUser: boolean;
 	participant: boolean;
-	readonly userId = randomUUID();
+	userId = randomUUID();
 	readonly token = `TOKEN-${randomUUID().replaceAll('-', '')}`;
 	readonly otp: string;
 	readonly revealAt: string;
@@ -236,15 +250,17 @@ export class FakeApi {
 	icon: Icon | null;
 	peopleCountOverride: number | undefined;
 	readonly takenNicknames: Set<string>;
-	/** 다른 계정이 이미 쓰는 아이콘 비교 키(POST /me/profile 409 icon_taken). 테스트가 더한다 */
-	readonly takenIconKeys = new Set<string>();
-	readonly candidateBatches: Icon[][] = [];
-	private readonly makeCandidates: (n: number) => Icon[];
+	/** 다른 계정이 이미 쓰는 아이콘 비교 키(POST /me/profile 409 icon_taken). 테스트가 도중에 더해도 된다("그사이 가져감") */
+	readonly takenIconKeys: Set<string>;
+	/** 앞으로 줄 후보 묶음(차례대로) */
+	candidateBatches: Icon[][];
+	/** POST /me/icon-candidates가 200으로 준 묶음(준 차례대로) */
+	readonly servedBatches: Icon[][] = [];
 
 	constructor(o: FakeApiOptions = {}) {
 		this.loggedIn = o.loggedIn ?? false;
 		this.nickname = o.nickname === undefined ? (this.loggedIn ? '털실' : null) : o.nickname;
-		this.icon = this.nickname === null ? null : (o.icon ?? SAVED_ICON);
+		this.icon = o.icon === undefined ? (this.nickname === null ? null : SAVED_ICON) : o.icon;
 		this.isNewUser = o.isNewUser ?? true;
 		this.participant = o.participant ?? false;
 		this.otp = o.otp ?? '123456';
@@ -254,8 +270,39 @@ export class FakeApi {
 		this.otherNicknames = o.otherNicknames ?? [];
 		this.peopleCountOverride = o.peopleCount;
 		this.takenNicknames = new Set((o.takenNicknames ?? []).map(nicknameKey));
-		this.makeCandidates =
-			o.candidates ?? ((n) => Array.from({ length: 8 }, (_v, i) => defaultCandidate(n, i)));
+		this.candidateBatches = (o.candidateBatches ?? []).map((b) => [...b]);
+		this.takenIconKeys = new Set(o.takenIconKeys ?? []);
+	}
+
+	/** 다음 후보 묶음(받은 횟수 n번째: candidateBatches[n] 또는 candidateBatch(n)). 이미 쓰인 비교 키는 뺀다(계약: 안 쓰인 조합에서) */
+	nextBatch(): Icon[] {
+		const n = this.servedBatches.length;
+		const batch = (this.candidateBatches[n] ?? candidateBatch(n)).filter((c) => !this.takenIconKeys.has(iconKey(c)));
+		this.servedBatches.push(batch);
+		return batch;
+	}
+
+	/** 마지막으로 준 후보 묶음 */
+	lastBatch(): Icon[] {
+		const b = this.servedBatches.at(-1);
+		if (!b) throw new Error('후보를 준 적이 없다');
+		return b;
+	}
+
+	/**
+	 * 같은 기기에서 다른 계정으로 바꾼다: 로그아웃 상태, 새 계정 id, 닉네임·아이콘 없음, 남긴 답 없음.
+	 * 다음 인증번호 확인은 새 계정(is_new_user true)으로 로그인한다. 후보 묶음은 batches로 바꿀 수 있다.
+	 */
+	switchAccount(batches?: Icon[][]): void {
+		this.loggedIn = false;
+		this.userId = randomUUID();
+		this.nickname = null;
+		this.icon = null;
+		this.isNewUser = true;
+		this.participant = false;
+		this.mine.splice(0, this.mine.length);
+		if (batches) this.candidateBatches = batches.map((b) => [...b]);
+		this.servedBatches.splice(0, this.servedBatches.length);
 	}
 
 	/** 함께한 사람(answers 계약 용어): 답이 있는 나 + 다른 함께한 사람 */
@@ -375,25 +422,19 @@ export class FakeApi {
 					: this.unauthorized();
 			case 'POST /me/icon-candidates': {
 				if (!this.loggedIn) return this.unauthorized();
-				const batch = this.makeCandidates(this.candidateBatches.length).filter(
-					(c) => !this.takenIconKeys.has(iconKey(c))
-				);
-				this.candidateBatches.push(batch);
-				return { status: 200, body: { candidates: batch } };
+				return { status: 200, body: { candidates: this.nextBatch() } };
 			}
 			case 'POST /me/profile': {
 				if (!this.loggedIn) return this.unauthorized();
+				// 검사 순서(answers 계약): invalid_body → invalid_nickname → invalid_icon → profile_exists/200 → nickname_taken → icon_taken
 				const b = call.body;
 				if (b === null || typeof b !== 'object' || Array.isArray(b)) {
 					return { status: 400, body: { error: 'invalid_body' } };
 				}
-				const { nickname: n, icon } = b as {
-					nickname?: unknown;
-					icon?: unknown;
-				};
-				const clean = cleanNickname(n);
+				const clean = cleanNickname((b as { nickname?: unknown }).nickname);
 				if (clean === null) return { status: 400, body: { error: 'invalid_nickname' } };
-				if (!isIcon(icon)) return { status: 400, body: { error: 'invalid_icon' } };
+				const icon = parseIcon((b as { icon?: unknown }).icon);
+				if (icon === null) return { status: 400, body: { error: 'invalid_icon' } };
 				if (this.nickname !== null && this.icon !== null) {
 					const same =
 						nicknameKey(this.nickname) === nicknameKey(clean) &&
@@ -420,9 +461,13 @@ export class FakeApi {
 				if (!this.loggedIn) return this.unauthorized();
 				// #76 2a: 닉네임 바꾸기 전용. 닉네임 없는 계정은 본문 검사보다 먼저 409 profile_required.
 				if (this.nickname === null) return { status: 409, body: { error: 'profile_required' } };
-				const clean = cleanNickname((call.body as { nickname?: unknown } | null)?.nickname);
+				const b = call.body;
+				if (b === null || typeof b !== 'object' || Array.isArray(b)) {
+					return { status: 400, body: { error: 'invalid_body' } };
+				}
+				const clean = cleanNickname((b as { nickname?: unknown }).nickname);
 				if (clean === null) return { status: 400, body: { error: 'invalid_nickname' } };
-				if (this.takenNicknames.has(nicknameKey(clean))) {
+				if (nicknameKey(clean) !== nicknameKey(this.nickname) && this.takenNicknames.has(nicknameKey(clean))) {
 					return { status: 409, body: { error: 'nickname_taken' } };
 				}
 				this.nickname = clean;

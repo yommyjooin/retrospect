@@ -52,6 +52,14 @@ export const faceImg = (p: Page) => p.getByRole('img', { name: /머리.*옷/ });
 export const waitingPeople = (p: Page) => p.getByRole('button', { name: '기다리는 사람', exact: true });
 export const alertWith = (p: Page) => p.getByRole('alert').filter({ hasText: /\S/ });
 
+/** 닉네임 짓기 화면이 받은 첫 후보 묶음의 첫 아이콘(후보 요청이 올 때까지 기다린다) */
+export async function firstCandidate(api: FakeApi): Promise<Icon> {
+	await expect.poll(() => api.servedBatches.length, 'POST /me/icon-candidates 200').toBeGreaterThan(0);
+	const icon = api.servedBatches[0]?.[0];
+	if (!icon) throw new Error('후보가 비었다');
+	return icon;
+}
+
 /** 초대 링크를 열고 마당(트리 버튼)이 보일 때까지 */
 export async function openYard(page: Page, path = YARD_PATH): Promise<void> {
 	await page.goto(path);
@@ -195,23 +203,32 @@ export function firstCallIndex(api: FakeApi, key: string): number {
 }
 
 // --- 사람 아이콘(person-icon-parts.md 1·4·5절) ---
-const HAIR_NAMES = ['검은', '갈색', '밤빛', '금빛', '회색', '빨간', '파란', '분홍'];
-const STYLE_NAMES = ['짧은', '긴', '단발', '양갈래'];
-const HEADWEAR_NAMES = ['', '털모자', '귀마개', '베레모', '리본'];
-const CLOTH_NAMES = ['빨간', '파란', '초록', '노란', '보라', '주황', '분홍', '크림색'];
+// 화면 낭독 이름: person-icon-parts.md 4절 lookWords("머리색 머리 모양 머리, 모자 색 모자, 장신구 색 장신구, 옷 색 옷, 목도리 색 목도리").
+// 없음인 부위는 말하지 않고 피부는 말하지 않는다. 앞머리("내 사람 아이콘:" 등)와 목도리는 단정하지 않는다
+// (목도리를 두를지는 시즌 테마, 닉네임 짓기 화면의 테마 기본값이 문서에 없다). 그래서 "머리 → 모자 → 장신구 → 옷"까지를 본다.
+export const HAIR_COLOR_WORDS = ['검은', '갈색', '밤빛', '금빛', '회색', '빨간', '파란', '분홍'] as const;
+export const HAIR_STYLE_WORDS = ['짧은', '긴', '단발', '양갈래'] as const;
+export const HEADWEAR_WORDS = ['', '털모자', '귀마개', '베레모', '리본'] as const;
+export const ACCESSORY_WORDS = ['', '안경'] as const;
+export const CLOTH_WORDS = ['빨간', '파란', '초록', '노란', '보라', '주황', '분홍', '크림색'] as const;
 
-/** 낭독 이름의 앞부분(머리 → 모자 → 장신구 → 옷). 목도리는 테마가 정해 여기서는 보지 않는다. 피부는 말하지 않는다. */
+/** 낭독 이름의 앞부분(머리 → 모자 → 장신구 → 옷) */
 export function lookWordsUpToOutfit(i: Icon): string {
-	const parts = [`${HAIR_NAMES[i.hair_color]} ${STYLE_NAMES[i.hair_style]} 머리`];
-	if (i.headwear !== 0) parts.push(`${CLOTH_NAMES[i.headwear_color]} ${HEADWEAR_NAMES[i.headwear]}`);
-	if (i.accessory !== 0) parts.push(`${CLOTH_NAMES[i.accessory_color]} 안경`);
-	parts.push(`${CLOTH_NAMES[i.outfit_color]} 옷`);
+	const parts = [`${HAIR_COLOR_WORDS[i.hair_color] ?? '?'} ${HAIR_STYLE_WORDS[i.hair_style] ?? '?'} 머리`];
+	if (i.headwear !== 0) parts.push(`${CLOTH_WORDS[i.headwear_color] ?? '?'} ${HEADWEAR_WORDS[i.headwear] ?? '?'}`);
+	if (i.accessory !== 0) parts.push(`${CLOTH_WORDS[i.accessory_color] ?? '?'} ${ACCESSORY_WORDS[i.accessory] ?? '?'}`);
+	parts.push(`${CLOTH_WORDS[i.outfit_color] ?? '?'} 옷`);
 	return parts.join(', ');
 }
 
 export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-/** 지금 보이는 큰 얼굴이 이 아이콘인가(낭독 이름으로) */
+/** 이 아이콘을 그린 얼굴(role="img", 이름에 그 아이콘의 낭독 이름 앞부분이 든다) */
+export function faceOf(p: Page, icon: Icon): Locator {
+	return p.getByRole('img', { name: new RegExp(escapeRe(lookWordsUpToOutfit(icon))) });
+}
+
+/** 지금 보이는 큰 얼굴(하나)이 이 아이콘인가(낭독 이름으로) */
 export async function expectFace(page: Page, icon: Icon): Promise<void> {
 	await expect(faceImg(page)).toHaveAccessibleName(new RegExp(escapeRe(lookWordsUpToOutfit(icon))));
 }

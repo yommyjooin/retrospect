@@ -154,14 +154,14 @@ test.describe('before reveal', () => {
 		});
 		await page.goto(YARD_PATH);
 		await openWriter(page, QUESTIONS[2] ?? first());
-		await paper(page).pressSequentially('처음 거는 답');
+		await paper(page).pressSequentially('처음 남기는 답');
 		await goToOtp(page);
 		await typeOtp(page, api.otp);
 		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
-		expect(await wholeDom(page), '건 뒤 마당').not.toContain(marker);
+		expect(await wholeDom(page), '남긴 뒤 마당').not.toContain(marker);
 		await openSheet(page);
 		await page.waitForTimeout(500);
-		expect(await wholeDom(page), '건 뒤 질문 시트').not.toContain(marker);
+		expect(await wholeDom(page), '남긴 뒤 질문 시트').not.toContain(marker);
 		expect(await dumpDeviceStorage(page)).not.toContain(marker);
 	});
 });

@@ -1,10 +1,12 @@
 <!--
   남길 때 로그인(flows 4절, design/current/flow-01-entry.md 4-1–5-2, web-client.md 3-3).
   단계: 로그인 시트 → 번호 → 인증번호(6자리면 저절로 확인) → 닉네임이 없으면 닉네임 짓기(얼굴 + 닉네임) → ondone.
-  - 닉네임 짓기(#118, web-client-scene.md 3-3·3-4): 서버 얼굴 후보(POST /me/icon-candidates) 첫째를 보인다(기기에 둔 얼굴이 있으면 그것).
+  - 닉네임 짓기(#118, web-client-scene.md 3-3·3-4, 정책 face-policy.ts 12-06 12차): 얼굴 고르기는 faces.ts(FacePicker).
+    처음 들어올 때만 서버 후보(POST /me/icon-candidates) 첫째, 나갔다 들어옴·새로고침은 기기에 둔 묶음과 커서(iconDraft).
     "다른 얼굴"은 받은 후보의 다음 것, 다 보면 다시 받는다. 후보 429면 얼굴은 그대로 두고 "다른 얼굴"만 Retry-After 동안 끈다.
-    저장은 POST /me/profile 한 요청(닉네임 + 보인 얼굴). icon_taken이면 다음 얼굴을 보이고 저절로 다시 보내지 않는다.
-    profile_exists면 GET /me/profile로 다시 읽고 짓기를 닫는다. invalid_icon이면 임시 저장을 지우고 후보를 다시 받는다.
+    처음 후보 요청이 실패하면 얼굴 자리에 "다시 시도하기", 그동안 저장 버튼은 꺼진다.
+    저장은 POST /me/profile 한 요청(닉네임 + 보인 얼굴). icon_taken·invalid_icon이면 새 후보의 첫째를 보이고 저절로 다시 보내지 않는다.
+    profile_exists면 GET /me/profile로 다시 읽고 짓기를 닫는다. PUT /me/nickname은 쓰지 않는다.
   - 시트 하나가 기록 하나다(여는 쪽이 pushState, 닫기는 onclose → 여는 쪽이 history.back()). 단계는 기록을 쌓지 않는다.
   - 번호·인증번호는 요청 본문으로만 보낸다. 화면의 번호는 인증번호 단계 상황 문구에서 가린 모양(010-****-5678)뿐이다.
   - 429는 기다림(role="status", 빨간 오류 아님). 시각은 쓰지 않는다(12-05).
@@ -12,21 +14,21 @@
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
-	import type { IconWire } from '#lib/api/index.js';
-	import { describePerson, PersonPicture } from '#lib/scene/index.js';
+	import { getPlatform } from '#lib/platform/index.js';
+	import { PersonIcon, describePerson } from '#lib/scene/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { clearIconDraft, loadIconDraft, saveIconDraft } from './iconDraft';
+	import { FacePicker, type FaceView } from './faces';
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
 	import { otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
-	import { auth, markLoggedIn, markLoggedOut, markProfile, rereadProfile } from './state.svelte';
+	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
 	import { waitLength } from './wait';
 
 	type Step = 'intro' | 'phone' | 'otp' | 'nickname';
@@ -237,90 +239,50 @@
 		await go('phone');
 	}
 
-	// --- 얼굴(서버 후보, web-client-scene.md 3-3·3-4) ---
-	/** 지금 보이는 얼굴. 없으면(후보를 못 받았고 임시 저장도 없음) 저장 버튼을 누를 수 없다 */
-	let face = $state<IconWire | null>(null);
-	/** 받은 후보와 지금 보인 자리(-1: 아직 후보를 보이지 않음, 임시 저장한 얼굴을 보이는 중) */
-	let candidates: IconWire[] = [];
-	let cursor = -1;
-	let faceLoading = $state(false);
-	/** 후보 429: Retry-After 동안 "다른 얼굴"만 쉰다 */
-	let faceRest = $state<Deadline | null>(null);
-	/** "다른 얼굴" 뒤 스크린리더가 읽을 글 */
+	// --- 얼굴(서버 후보, web-client-scene.md 3-3·3-4, faces.ts) ---
+	let face = $state<FaceView>({ kind: 'loading' });
+	let faces: FacePicker | null = null;
+	/** "다른 얼굴" 뒤 스크린리더가 읽을 글(aria-live) */
 	let faceSaid = $state('');
-	let faceStarted = false;
-	const faceName = $derived(face ? describePerson(face) : '');
+	let facesStarted = false;
+	const faceShown = $derived(face.kind === 'shown' ? face : null);
 
-	$effect(() => {
-		const d = faceRest;
-		if (!d) return;
-		return d.onExpire(() => {
-			if (faceRest === d) faceRest = null;
-		});
-	});
-
-	const sameIcon = (a: IconWire, b: IconWire) =>
-		(Object.keys(a) as (keyof IconWire)[]).every((k) => a[k] === b[k]);
-
-	function show(icon: IconWire, announce: boolean) {
-		face = icon;
-		void saveIconDraft(icon);
-		if (announce) faceSaid = messages.newFace(describePerson(icon));
-	}
-
-	/** 후보를 받는다. 받았으면 true(0개여도) */
-	async function loadCandidates(): Promise<boolean> {
-		faceLoading = true;
-		const res = await fetchIconCandidates();
-		faceLoading = false;
-		if (res.kind === 'ok') {
-			candidates = res.candidates;
-			cursor = -1;
-			return true;
-		}
-		if (res.kind === 'wait') {
-			faceRest?.stop();
-			faceRest = startDeadline(res.seconds);
-		} else if (res.kind === 'unauthorized') {
-			markLoggedOut();
-			await go('intro');
-		}
-		return false;
-	}
-
-	/** 받아 둔 다음 후보(지금 얼굴과 다른 것). 다 썼으면 다시 받는다. 못 받으면 얼굴을 그대로 둔다 */
-	async function nextFace(announce: boolean): Promise<void> {
-		for (let round = 0; round < 2; round += 1) {
-			while (cursor + 1 < candidates.length) {
-				cursor += 1;
-				const c = candidates[cursor];
-				if (c && !(face && sameIcon(c, face))) {
-					show(c, announce);
-					return;
-				}
+	async function startFaces() {
+		if (facesStarted || auth.userId === null) return;
+		facesStarted = true;
+		const platform = await getPlatform();
+		const picker = new FacePicker({
+			fetchCandidates: fetchIconCandidates,
+			userId: auth.userId,
+			store: {
+				get: () => platform.storage.get('iconDraft'),
+				set: (v) => platform.storage.set('iconDraft', v),
+				remove: () => platform.storage.remove('iconDraft')
+			},
+			onchange: (v) => (face = v),
+			onunauthorized: () => {
+				markLoggedOut();
+				void go('intro');
 			}
-			if (!(await loadCandidates()) || candidates.length === 0) return;
-		}
+		});
+		faces = picker;
+		await picker.start();
 	}
 
-	/** 닉네임 짓기에 들어왔다: 기기에 둔 얼굴이 있으면 그것, 없으면 첫 후보 */
-	async function startFace(): Promise<void> {
-		const draft = await loadIconDraft();
-		if (draft) face = draft;
-		const got = await loadCandidates();
-		if (face === null && got) await nextFace(false);
+	async function otherFace() {
+		if (!faces) return;
+		const before = faces.icon;
+		await faces.next();
+		const now = faces.icon;
+		if (now && now !== before) faceSaid = messages.faceNews(describePerson(now));
 	}
 
+	$effect(() => () => faces?.dispose());
+
+	// 닉네임 짓기에 들어오면(로그인한 사람이 여기서 시작해도) 얼굴을 받는다
 	$effect(() => {
-		if (step !== 'nickname' || faceStarted) return;
-		faceStarted = true;
-		void startFace();
+		if (step === 'nickname') untrack(() => void startFaces());
 	});
-
-	function otherFace() {
-		if (faceLoading || faceRest !== null) return;
-		void nextFace(true);
-	}
 
 	// --- 닉네임 ---
 	let nickname = $state('');
@@ -342,14 +304,14 @@
 			suggestions = [];
 			return;
 		}
-		const icon = face;
-		if (icon === null) return;
+		const icon = faces?.icon ?? null;
+		if (!faces || icon === null) return;
 		busy = true;
 		const res = await saveProfile(value, icon);
 		busy = false;
 		if (res.kind === 'ok') {
-			await clearIconDraft();
 			markProfile(res.nickname, res.icon);
+			await faces.saved();
 			ondone();
 		} else if (res.kind === 'taken') {
 			// 얼굴은 그대로(web-client-scene.md 3-4)
@@ -358,27 +320,26 @@
 				suggestions.length > 0
 					? messages.errors['POST /me/profile nickname_taken']
 					: messages.errors['POST /me/profile nickname_taken no suggestion'];
-		} else if (res.kind === 'icon_taken') {
-			// 그 얼굴을 다른 사람이 먼저 가져갔다. 다음 얼굴을 보이고 사람이 한 번 더 누른다(저절로 다시 보내지 않는다).
-			// 안내 문구는 정해지지 않았다(content-writer). 새 얼굴은 "새 얼굴: …"로 읽는다.
+		} else if (res.kind === 'icon_taken' || res.kind === 'invalid_icon') {
+			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(저절로 다시 보내지 않음, 오류 글 없음, PM 12-06).
+			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지운다(web-client-scene.md 3-4). 안내 문구는 정해지지 않았다(content-writer)
 			nicknameError = '';
 			suggestions = [];
-			await nextFace(true);
-		} else if (res.kind === 'invalid_icon') {
-			// 웹 잘못: 임시 저장을 지우고 후보를 다시 받는다
-			await clearIconDraft();
-			face = null;
-			if (await loadCandidates()) await nextFace(true);
+			const before = faces.icon;
+			await faces.replace({ forget: res.kind === 'invalid_icon' });
+			const now = faces.icon;
+			if (now && now !== before) faceSaid = messages.faceNews(describePerson(now));
 		} else if (res.kind === 'exists') {
-			// 다른 기기에서 이미 지었다: 다시 읽고 짓기를 닫고 하던 일을 잇는다(안내 문구는 정해지지 않았다)
+			// 다른 기기에서 이미 지었다: 다시 읽고 짓기를 닫고 그 이름으로 하던 일(남기기)을 잇는다(안내 문구는 정해지지 않았다)
 			busy = true;
-			const read = await rereadProfile();
+			await refreshProfile();
 			busy = false;
-			if (read && auth.status === 'in' && auth.nickname !== null) {
-				await clearIconDraft();
+			if (auth.status !== 'in') await go('intro');
+			else if (auth.nickname === null) nicknameError = commonMessages.unavailable;
+			else {
+				await faces.saved();
 				ondone();
-			} else if (auth.status !== 'in') await go('intro');
-			else nicknameError = commonMessages.unavailable;
+			}
 		} else if (res.kind === 'invalid') {
 			nicknameError = messages.errors['POST /me/profile invalid_nickname'];
 			suggestions = [];
@@ -389,10 +350,7 @@
 		else nicknameError = commonMessages.unavailable;
 	}
 
-	$effect(() => () => {
-		stopTimers();
-		faceRest?.stop();
-	});
+	$effect(() => stopTimers);
 </script>
 
 <Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose}>
@@ -463,16 +421,27 @@
 			<p class="lead">{messages.nicknameLine}</p>
 			<div class="face">
 				<div class="face-box">
-					{#if face}
-						<PersonPicture icon={face} size="large" cell={5} label={faceName} />
+					{#if faceShown}
+						<!-- 이름은 낭독 이름만(person-icon-parts.md 4절 lookWords, 피부는 말하지 않는다). 앞머리 "내 사람 아이콘:"은 문서가 정하지 않아 두지 않는다 -->
+						<PersonIcon
+							icon={faceShown.icon}
+							size="large"
+							cell={5}
+							label={describePerson(faceShown.icon)}
+						/>
+					{:else if face.kind === 'failed'}
+						<!-- 처음 후보 요청 실패(face-policy firstFailure 'retry'): 얼굴 자리에 보조 버튼 -->
+						<button type="button" class="btn line" onclick={() => faces?.retry()}>{commonMessages.retry}</button>
 					{/if}
 				</div>
-				<button
-					type="button"
-					class="btn line"
-					disabled={faceLoading || faceRest !== null}
-					onclick={otherFace}>{messages.otherFace}</button
-				>
+				{#if face.kind !== 'failed'}
+					<button
+						type="button"
+						class="btn line"
+						disabled={faceShown === null || faceShown.resting || faceShown.busy || busy}
+						onclick={otherFace}>{messages.otherFace}</button
+					>
+				{/if}
 				<p class="sr-only" aria-live="polite">{faceSaid}</p>
 			</div>
 			<form class="form" onsubmit={submitNickname} novalidate>
@@ -491,7 +460,9 @@
 						{/each}
 					</div>
 				{/if}
-				<button type="submit" class="btn primary" disabled={busy || face === null}>{messages.nicknameConfirm}</button>
+				<button type="submit" class="btn primary" disabled={busy || faceShown === null}
+					>{messages.nicknameConfirm}</button
+				>
 			</form>
 		{/if}
 	</div>
@@ -573,9 +544,11 @@
 	}
 	/* 큰 그림 20×22칸 × 5px. 자리를 먼저 잡아 얼굴이 들어와도 아래가 밀리지 않는다 */
 	.face-box {
-		width: 100px;
+		min-width: 100px;
 		height: 110px;
 		display: flex;
+		align-items: center;
+		justify-content: center;
 	}
 	.face .btn.line {
 		width: auto;

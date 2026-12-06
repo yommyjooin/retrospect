@@ -3,7 +3,7 @@
 // - 아이콘이 없는 사람(로그인 전·남기기 전에 보이는 뒷모습): FIG_BACK + 자리마다 무작위 색(backColors).
 import { OUTLINE, PERSON_SHADOW } from '../palette';
 import { seeded, type Grid } from './grid';
-import { randomBackColors, renderBack, renderPerson, type BackColors, type PersonIcon } from './person/index';
+import { personSprite, randomBackColors, renderBack, type BackColors, type PersonIcon } from './person/index';
 
 export const FIG_W = 7;
 export const FIG_H = 11;
@@ -20,7 +20,7 @@ export function backColorsFor(seed: number, seat: number): BackColors {
 export function paintWaitingPerson(g: Grid, x: number, y: number, icon: PersonIcon | undefined, back: BackColors): void {
 	g.rect(x, y + FIG_H, FIG_W, 1, PERSON_SHADOW, 0.7);
 	if (icon) {
-		const art = renderPerson(icon, 'small');
+		const art = personSprite(icon, 'small');
 		g.sprite(art.map, x, y, art.colors, OUTLINE);
 		return;
 	}

@@ -1,4 +1,5 @@
 // 남기기 → 로그인 시트(번호 → 인증번호 → 처음이면 닉네임·얼굴) → 쓰던 글 그대로 남음 → 마당.
+// 처음 닉네임 짓기는 POST /me/profile(닉네임 + 아이콘 한 요청, answers 계약 #76 2a, 이슈 #118).
 // 명세: docs/design/flows.md 1-A 화면 순서·탭 수, 3절 분기표·로딩, 4절 화면 순서·분기표, 4-B 닉네임 짓기,
 // web-client-parts.md 2-4·2-5·2-6 2, web-client-auth.md 2-2·2-6·4절, flow-01-entry.md 4-1–6-2.
 import { expect, test } from '@playwright/test';
@@ -10,6 +11,8 @@ import {
 	anyStatusText,
 	draftKeys,
 	dumpDeviceStorage,
+	faceOf,
+	firstCandidate,
 	first,
 	firstCallIndex,
 	goToOtp,
@@ -51,6 +54,8 @@ test.describe('first leave with login', () => {
 		await expect(nicknameField(page)).toBeVisible();
 		// 닉네임 칸은 저절로 포커스하지 않는다(키보드가 아이콘을 가린다)
 		await expect(nicknameField(page)).not.toBeFocused();
+		// 얼굴은 서버 후보의 첫 번째(고르는 단계 없음)
+		await expect(faceOf(page, await firstCandidate(api))).toBeVisible();
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
 
@@ -77,19 +82,23 @@ test.describe('first leave with login', () => {
 		};
 		expect(sent.nickname).toBe('지니');
 		expect(Object.keys(sent.icon).sort()).toEqual([...ICON_KEYS].sort());
-		expect(sent.icon).toEqual(api.candidateBatches[0]?.[0]);
+		expect(sent.icon).toEqual(api.servedBatches[0]?.[0]);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
+		expect(api.nickname).toBe('지니');
+		expect(api.icon).toEqual(api.servedBatches[0]?.[0]);
 		const posts = api.callsTo('POST /invites/{code}/answers');
 		expect(posts).toHaveLength(1);
 		expect(posts[0]?.body).toMatchObject({
 			question_id: first().id,
 			body: BODY
 		});
-		// 순서: 인증 → 프로필(닉네임+아이콘) → 남기기
+		// 순서: 인증 → 아이콘 후보 → 처음 짓기 → 남기기
 		const verify = firstCallIndex(api, 'POST /auth/otp/verify');
+		const candidates = firstCallIndex(api, 'POST /me/icon-candidates');
 		const nick = firstCallIndex(api, 'POST /me/profile');
 		const post = firstCallIndex(api, 'POST /invites/{code}/answers');
-		expect(verify).toBeLessThan(nick);
+		expect(verify).toBeLessThan(candidates);
+		expect(candidates).toBeLessThan(nick);
 		expect(nick).toBeLessThan(post);
 
 		// 남기기가 성공하면 그 글의 저장분을 지운다(parts 2-4 7, 2-6 2)
@@ -108,6 +117,7 @@ test.describe('first leave with login', () => {
 		await typeOtp(page, api.otp);
 		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect(nicknameField(page)).toHaveCount(0);
+		expect(api.callsTo('POST /me/profile')).toHaveLength(0);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 		expect(api.callsTo('POST /me/profile')).toHaveLength(0);
 		expect(api.callsTo('POST /me/icon-candidates')).toHaveLength(0);
@@ -125,11 +135,14 @@ test.describe('first leave with login', () => {
 		await expect(nicknameField(page)).toBeVisible();
 		// 닉네임을 짓기 전에는 남지 않았다
 		expect(api.mine).toHaveLength(0);
+		await expect(faceOf(page, await firstCandidate(api))).toBeVisible();
 		await nicknameField(page).fill('솔방울');
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(api.mine).toHaveLength(1);
 		expect(api.mine[0]?.body).toBe(BODY);
+		expect(api.callsTo('POST /me/profile')[0]?.body).toMatchObject({ nickname: '솔방울' });
+		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 	});
 
 	test('logged_in_person_with_nickname_leaves_without_login_sheet', async ({ page }) => {
@@ -152,10 +165,16 @@ test.describe('first leave with login', () => {
 		await leaveButton(page).click();
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(phoneLogin(page)).toHaveCount(0);
+		await expect(faceOf(page, await firstCandidate(api))).toBeVisible();
 		await nicknameField(page).fill('눈오리');
 		await nicknameConfirm(page).click();
 		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(api.mine[0]?.body).toBe(BODY);
+		expect(api.callsTo('POST /me/profile')[0]?.body).toMatchObject({
+			nickname: '눈오리',
+			icon: api.servedBatches[0]?.[0]
+		});
+		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 	});
 });
 
@@ -271,7 +290,9 @@ test.describe('draft survives the login detour', () => {
 		await expect(statusWith(page, LEFT)).toBeVisible();
 		await expect(nicknameField(page)).toHaveCount(0);
 		await expect(phoneField(page)).toHaveCount(0);
+		// 이름은 다시 묻지 않는다: 처음 짓기는 한 번
 		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
+		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
 		expect(api.mine[0]?.body).toBe(BODY);
 	});

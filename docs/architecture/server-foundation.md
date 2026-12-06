@@ -85,7 +85,7 @@
   - `clock()`이 시간대 없는(naive) 값을 돌려줘서 `503`이 되는 경우는 프로그래밍 오류로 보고 `ERROR`다(주입한 시계의 버그).
   - `GET /health/db` 실패도 이 규칙을 따른다(응답은 그대로 `503 {"database": "unavailable"}`).
   - 시작할 때의 준비 실패(DB 엔진·키셋·`SMS_SENDER`)와 예외가 아닌 이유로 내는 `503`(초대 코드 소진, 번호 없는 계정 등)은 이 규칙 밖이고 `WARNING`이다.
-- `app.api.common.log_failure(what: str, exc: BaseException) -> None` (#47, 공개 이름): 위 규칙대로 기록 한 줄을 남긴다. 로거 `app.api.common`, 등급은 `exc` 종류로(DB 오류 `WARNING`, 그 밖 `ERROR`), 메시지에는 `what`과 `type(exc).__name__`만 있고 예외 메시지·`exc_info`·`stack_info`가 없다. 예외를 올리지 않는다. `what`은 코드에 박힌 짧은 이름(요청 내용·개인정보를 넣지 않는다).
+- `app.api.common.log_failure(what: str, exc: BaseException) -> None` (#47, 공개 이름. #46부터 정의는 `app.core.http`에 있고 이 경로는 같은 함수를 다시 내보낸다): 위 규칙대로 기록 한 줄을 남긴다. 로거 `app.api.common`, 등급은 `exc` 종류로(DB 오류 `WARNING`, 그 밖 `ERROR`), 메시지에는 `what`과 `type(exc).__name__`만 있고 예외 메시지·`exc_info`·`stack_info`가 없다. 예외를 올리지 않는다. `what`은 코드에 박힌 짧은 이름(요청 내용·개인정보를 넣지 않는다).
 - `python -m app.security.keys generate` — 평문 키셋 한 쌍을 `{"phone_aead_keyset": "...", "phone_mac_keyset": "..."}` JSON으로 stdout에 출력. DB나 키셋 환경 변수가 하나도 없어도 동작한다.
 - 테스트에서 키 교체 키셋은 tink가 공개한 `tink.proto` 모듈과 `tink.proto_keyset_format`으로 만들어도 된다(tink-py에 공개 키셋 편집 API가 없으므로).
 
@@ -134,9 +134,71 @@
 - 길이 규칙(닉네임 1–20자, 본문 1–2000자, 빈 문자열 금지)은 `CHECK (char_length(...) BETWEEN ...)` 제약으로 둔다. varchar 길이 제한(`String(20)`)으로 구현하지 않는다.
 - DB 제약 위반(UNIQUE, FK, NOT NULL, CHECK)은 모두 `sqlalchemy.exc.IntegrityError`로 드러난다.
 
+## `app.core` (#46)
+
+코어는 기능(`app.features.*`)을 모르는 공통 부품이다. 코어는 `app.features`, `app.api`, `app.services`를 import하지 않는다. 계약이 경로를 정한 기존 모듈(`app.config`, `app.db`, `app.security`, `app.sms`, `app.invite_codes`)도 코어로 본다. 아래 이름의 동작은 옮기기 전 코드와 같고, 옮겨 온 단위 테스트가 확인한다.
+
+### `app.core.locks`
+
+- 네임스페이스 상수(int4): `RETR = 0x52455452`(인증: 번호), `RETS = 0x52455453`(시즌 만들기: 계정), `RETN = 0x5245544E`(닉네임), `RETA = 0x52455441`(답 쓰기: 시즌), `RETI = 0x52455449`(처음 짓기: 아이콘 비교 키 번호, #76 2a). 새 네임스페이스는 여기에만 추가한다.
+- `async def advisory_xact_lock(session: AsyncSession, namespace: int, key: int) -> None`: `pg_advisory_xact_lock(namespace, key)`를 실행한다. 잠금은 트랜잭션 끝까지 간다. `server/app`에서 `pg_advisory_xact_lock`을 부르는 곳은 이 함수와 아래 `advisory_xact_locks`뿐이다(둘 다 이 모듈).
+- `async def advisory_xact_locks(session: AsyncSession, *locks: tuple[int, int]) -> None`: `(namespace, key)` 잠금 여럿을 SELECT 한 문장의 대상 목록에 두고 잡는다. PostgreSQL이 대상 목록을 왼쪽부터 평가하므로 `locks` 순서대로 잡힌다(#76 2a 처음 짓기의 RETN → RETI).
+- `def hashed_lock_key(data: bytes) -> int`: `data`의 SHA-256 앞 4바이트를 big-endian signed int4로 읽은 값.
+
+### `app.core.clock`
+
+- `Clock = Callable[[], datetime]`
+- `def require_aware(now: datetime) -> datetime`: 시간대가 있으면 그대로, 없으면(naive) `ValueError`.
+- `def seconds_until(release: datetime, now: datetime) -> int`: 남은 시간을 초로 올림한 값. 최소 1.
+
+### `app.core.limits`
+
+- `Limited` — frozen dataclass: `retry_after: int`(초, `Retry-After` 헤더 값).
+
+### `app.core.text`
+
+- `def has_forbidden_chars(value: str) -> bool`: U+0000 또는 짝 없는 서로게이트가 있으면 True.
+- `def clean_text(raw: object, max_len: int) -> str | None`: 문자열이고 금지 글자가 없고, 앞뒤 공백을 지운 값이 1자 이상 `max_len`자 이하면 그 값. 아니면 None.
+- `def parse_uuid(raw: object) -> uuid.UUID | None`: `uuid.UUID(raw)`가 받는 문자열이면 그 UUID. 아니면 None.
+
+### `app.core.http`
+
+- `Deps` (Protocol): `sessionmaker: async_sessionmaker[AsyncSession]`, `clock: Clock`.
+- `Unavailable` (Exception): 응답 503으로 바뀌는 실패.
+- `log_failure(what, exc)`: 위 "예외 로그". 로거 이름은 `app.api.common`이다(정의가 옮겨 가도 바꾸지 않는다).
+- `error(status, code, headers=None)`, `unavailable()`, `unauthorized()`(헤더 `WWW-Authenticate: Bearer`), `not_found()`, `too_many_requests(retry_after: int)`(헤더 `Retry-After`) → `JSONResponse` `{"error": <코드>}`.
+- `current_time(clock: Clock, what: str) -> datetime`: `require_aware(clock())`. 실패하면 `log_failure(what, 예외)` 뒤 `Unavailable`.
+- `in_transaction(deps, work, what)`: `work(session)`을 한 트랜잭션에서 실행하고 커밋한다. 어떤 실패든 `log_failure(what, 예외)` 뒤 `Unavailable`(원래 예외를 연결하지 않는다).
+- `json_object(request) -> dict | None`: 본문이 JSON 객체면 그 dict, 아니면 None.
+- `read_page`, `encode_cursor`: `contracts/answers.md` "페이지 나누기".
+- `iso(value: datetime) -> str`: `value.astimezone(UTC).isoformat()`.
+
+### `app.core.openapi`
+
+문서에만 쓰는 도우미다. 응답 바이트와 검사 순서에 영향을 주지 않는다.
+
+- `CLOSED = ConfigDict(extra="forbid")`
+- `request_body(model, **refs: str) -> dict`: `openapi_extra`에 넣을 필수 JSON 요청 본문 문서. `refs`(속성 → 스키마 이름)의 속성은 `{"allOf": [{"$ref": "#/components/schemas/<이름>"}]}`로 바꾼다(#76 2a `ProfileRequest.icon` → `Icon`).
+- `page_params(default: int, maximum: int) -> list[dict]`: `limit`·`cursor` 쿼리 문서.
+- 오류 응답 문서 `UNAUTHORIZED_DOC`(401), `NOT_FOUND_DOC`(404), `TOO_MANY_DOC`(429), `UNAVAILABLE_DOC`(503).
+
+## 기능 폴더 (#46, ADR 0008)
+
+- 기능 코드는 `app/features/{auth,seasons,answers,accounts}/`에 있다. 각 폴더는 `api.py`(라우터), `service.py`(규칙·쿼리·잠금), `__init__.py`(공개 이름)다. 닉네임, 사람 아이콘의 처음 짓기·후보(`/me/profile`, `/me/icon-candidates`), 계정 삭제는 `accounts`다. 아이콘 모양 `Icon`과 문서 모델 `IconDoc`은 답·참여자에 실리므로 `answers`에 두고 `accounts`가 가져다 쓴다(방향 accounts → answers).
+- 기능 밖에서는 `app.features.<기능>`(패키지)만 import한다. 내부 모듈(`app.features.<기능>.api`, `.service`)은 같은 기능 안에서만 import한다. `import-linter`(`uv run lint-imports`)가 검사한다.
+- 기능 사이 방향은 한쪽이다: `accounts` → `answers` → `seasons` → `auth`. 거꾸로 쓰는 값(로그인 없는 `GET /invites/{code}`의 `people_count`)은 `app.main`이 주입한다.
+- 라우트 처리 함수 이름은 밑줄 규칙의 예외다. OpenAPI `operationId`가 이 이름에서 나오고 웹 타입(`web/src/lib/api/openapi.json`)이 그것을 쓴다. `app.main`의 라우터 등록 순서도 바꾸지 않는다.
+- 기능별 공개 이름(`__init__.py`가 내보내는 것, 이 밖의 이름은 기능 밖에서 쓰지 않는다):
+  - `app.features.auth`: `router`, `AuthDeps`, `logged_in`, `request_otp`, `check_code`, `Accepted`, `Issued`, `Rejected`, `OTP_TTL`, `RESEND_INTERVAL`
+  - `app.features.seasons`: `seasons_router`, `invites_router`, `SeasonDeps`, `invite_season`, `find_by_invite_code`, `view_of`, `SeasonView`, `AFTER_REVEAL`
+  - `app.features.answers`: `invite_answers_router`, `answers_router`, `AnswerDeps`, `AnswerView`, `Icon`(사람 아이콘 9개 값, frozen dataclass), `IconDoc`(OpenAPI 문서 모델 `Icon`, 응답에 영향 없음), `people_count`, `season_lock_key`, `lock_season_key`
+  - `app.features.accounts`: `nickname_router`(`/me/nickname`, `/me/profile`, `/me/icon-candidates`), `delete_router`, `AccountDeps`, `nickname_key_of`(부하 테스트 `loadtest/seed.py`도 쓴다)
+- `app.api`와 `app.services`에는 계약 경로를 위한 다시 내보내기만 남는다: `app.api.common`(`log_failure`, `read_page`, `encode_cursor`), `app.services.answers`(`AnswerView`). 새 코드는 이 경로를 import하지 않는다.
+
 ## `app.services.answers`
 
-- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `author_icon: app.services.profiles.Icon`(#76 2a), `created_at: datetime`, `body: str | None`, `is_mine: bool`
+- #46부터 다시 내보내기다. 정의는 `app.features.answers`에 있다.
+- `AnswerView` — dataclass: `id: UUID`, `question_id: UUID`, `author_nickname: str`, `author_icon: app.features.answers.Icon`(#76 2a), `created_at: datetime`, `body: str | None`, `is_mine: bool`
 - 목록 조회 함수(`list_answers`, `count_answers`, `Viewer`)는 #69에서 지웠다. 답 목록 규칙은 `contracts/answers.md` `GET /invites/{code}/answers`가 정한다.
 
 ## 마이그레이션 0008 (#70)

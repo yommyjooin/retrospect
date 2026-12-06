@@ -6,10 +6,11 @@
 // - 초대 코드: 7K3M-Q9TD 공개 전 시즌 · 0FF1-1NE0 연결 끊김 · S10W-S10W 2.5초 늦게 열림 · 그 밖은 404.
 // - 인증번호: 123456이 맞다. 999999는 확인 429(잠금).
 // - 번호 끝자리: 0000 쓰던 번호(닉네임 "털실") · 1111 쓰던 번호(닉네임 전) · 4201 받기 429 42초 · 4202 1800초 · 4203 86400초.
-// - 처음 짓기(#118, 계약 answers #76 2a): POST /me/icon-candidates는 후보 8개(정해진 차례로 만든 값, 서버 뽑기는 흉내 내지 않는다).
-//   후보 요청 제한은 계약대로 수락된 요청이 60초 안 10번이면, 또는 3600초 안 100번이면 429(Retry-After는 가장 늦게 풀리는 제한까지 올림 초). POST /me/profile은 닉네임 + 아이콘 한 요청. 닉네임 끝이 "!"면 409 icon_taken(한 번).
-//   GET /me/profile은 닉네임·아이콘. 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required.
-// - 닉네임: 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409), 운영자는 막힘(400).
+// - 처음 짓기(#118): POST /me/profile(닉네임 + 아이콘). 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409 nickname_taken),
+//   운영자는 막힘(400). 닉네임 "얼굴겹침"이면 한 번 409 icon_taken. 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required.
+// - 아이콘 후보: POST /me/icon-candidates가 8개씩 준다(고정 목록을 돌림, 서버 뽑기는 흉내 내지 않는다). 번호 끝자리 4204로 로그인하면
+//   후보 요청이 늘 429(37초). 그 밖에는 계약의 요청 제한대로 수락된 요청이 60초 안 10번이면, 또는 3600초 안 100번이면 429
+//   (Retry-After는 가장 늦게 풀리는 제한까지 올림 초).
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다).
 // 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다.
 import { delay, http, HttpResponse } from 'msw';
@@ -59,7 +60,22 @@ const icon = (skin: number, hair_style: number, outfit_color: number): Icon => (
 	outfit_color,
 	scarf_color: (outfit_color + 5) % 8
 });
-const MY_ICON = icon(1, 1, 2);
+/** 후보 묶음 n번: 64가지를 차례로 8개씩(모의 값, 서버 뽑기를 흉내 내지 않는다) */
+const candidateBatch = (n: number): Icon[] =>
+	Array.from({ length: 8 }, (_v, j) => {
+		const k = (n * 8 + j) % 64;
+		return {
+			skin: k % 5,
+			hair_style: Math.floor(k / 8) % 4,
+			hair_color: k % 8,
+			headwear: k % 5,
+			headwear_color: (k * 3) % 8,
+			accessory: k % 3 === 0 ? 1 : 0,
+			accessory_color: (k * 5) % 8,
+			outfit_color: Math.floor(k / 8) % 8,
+			scarf_color: (k * 7) % 8
+		};
+	});
 
 /** 다른 참여자의 답. 공개 전이라 이 행은 내려주지 않고, 함께한 사람 수·참여자 목록에만 쓴다(계약 answers, #76) */
 const OTHERS: Answer[] = [
@@ -67,44 +83,6 @@ const OTHERS: Answer[] = [
 	{ id: 'a2', question_id: QUESTIONS[1]!.id, author_nickname: '몽글', author_icon: icon(2, 2, 6), created_at: '2026-12-02T03:00:00Z', body: null, is_mine: false },
 	{ id: 'a3', question_id: QUESTIONS[1]!.id, author_nickname: '솔방울', author_icon: icon(3, 3, 1), created_at: '2026-12-03T03:00:00Z', body: null, is_mine: false }
 ];
-
-const ICON_SIZES: Record<keyof Icon, number> = {
-	skin: 5,
-	hair_style: 4,
-	hair_color: 8,
-	headwear: 5,
-	headwear_color: 8,
-	accessory: 2,
-	accessory_color: 8,
-	outfit_color: 8,
-	scarf_color: 8
-};
-const ICON_KEYS = Object.keys(ICON_SIZES) as (keyof Icon)[];
-
-function isIcon(v: unknown): v is Icon {
-	if (typeof v !== 'object' || v === null || Array.isArray(v)) return false;
-	const o = v as Record<string, unknown>;
-	return (
-		Object.keys(o).length === ICON_KEYS.length &&
-		ICON_KEYS.every((k) => Number.isInteger(o[k]) && (o[k] as number) >= 0 && (o[k] as number) < ICON_SIZES[k])
-	);
-}
-
-/** 모의 후보: 요청 차례 b의 i번째. 정해진 값이라 새로고침해도 같은 차례면 같다 */
-function candidate(b: number, i: number): Icon {
-	const n = b * 8 + i;
-	return {
-		skin: n % 5,
-		hair_style: (n * 3) % 4,
-		hair_color: (n * 5 + 1) % 8,
-		headwear: (n * 2) % 5,
-		headwear_color: (n * 7 + 2) % 8,
-		accessory: n % 3 === 0 ? 1 : 0,
-		accessory_color: (n + 4) % 8,
-		outfit_color: (n * 3 + 5) % 8,
-		scarf_color: (n + 6) % 8
-	};
-}
 
 const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람'];
 const BLOCKED = ['운영자'];
@@ -116,7 +94,8 @@ const state = {
 	icon: null as Icon | null,
 	mine: [] as Answer[],
 	failedOnce: false,
-	candidateRequests: 0,
+	batches: 0,
+	candidatesLimited: false,
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false
@@ -142,6 +121,23 @@ function candidateRetryAfter(now: number): number | null {
 	}
 	return releaseAt === null ? null : Math.max(1, Math.ceil((releaseAt - now) / 1000));
 }
+
+const ICON_KEYS = ['skin', 'hair_style', 'hair_color', 'headwear', 'headwear_color', 'accessory', 'accessory_color', 'outfit_color', 'scarf_color'] as const;
+const ICON_COUNTS = [5, 4, 8, 5, 8, 2, 8, 8, 8] as const;
+
+function parseIcon(raw: unknown): Icon | null {
+	if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+	const o = raw as Record<string, unknown>;
+	if (Object.keys(o).length !== ICON_KEYS.length) return null;
+	const ok = ICON_KEYS.every((k, i) => {
+		const v = o[k];
+		return typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < ICON_COUNTS[i]!;
+	});
+	return ok ? (o as unknown as Icon) : null;
+}
+
+const cleanNickname = (n: unknown) => (typeof n === 'string' ? n.trim().replace(/\s+/g, ' ') : '');
+const nickKey = (n: string) => n.replace(/\s+/g, '').toLowerCase();
 
 function revealAt(): string {
 	const now = new Date();
@@ -241,8 +237,11 @@ export const handlers = [
 		const tail = d.slice(-4);
 		state.loggedIn = true;
 		state.nickname = tail === '0000' ? '털실' : null;
-		state.icon = tail === '0000' ? MY_ICON : null;
+		state.icon = tail === '0000' ? icon(1, 1, 2) : null;
 		state.mine = [];
+		state.batches = 0;
+		state.candidatesLimited = tail === '4204';
+		state.iconTakenOnce = false;
 		return HttpResponse.json({
 			token: 'mock-token-not-for-web',
 			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
@@ -251,50 +250,58 @@ export const handlers = [
 		});
 	}),
 
-	// --- 닉네임·사람 아이콘(계약 answers) ---
+	// --- 닉네임·사람 아이콘(계약 answers #76 2a) ---
 	http.get('*/me/nickname', () => (state.loggedIn ? HttpResponse.json({ nickname: state.nickname }) : unauthorized())),
 	http.get('*/me/profile', () =>
 		state.loggedIn ? HttpResponse.json({ nickname: state.nickname, icon: state.icon }) : unauthorized()
 	),
 	http.post('*/me/icon-candidates', () => {
 		if (!state.loggedIn) return unauthorized();
+		if (state.candidatesLimited) return err(429, 'too_many_requests', { 'Retry-After': '37' });
 		const now = Date.now();
 		const retryAfter = candidateRetryAfter(now);
 		if (retryAfter !== null) return err(429, 'too_many_requests', { 'Retry-After': String(retryAfter) });
 		state.candidateAcceptedAt.push(now);
-		const b = state.candidateRequests;
-		state.candidateRequests += 1;
-		return HttpResponse.json({ candidates: Array.from({ length: 8 }, (_v, i) => candidate(b, i)) });
+		const candidates = candidateBatch(state.batches);
+		state.batches += 1;
+		return HttpResponse.json({ candidates });
 	}),
 	http.post('*/me/profile', async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
-		const b = await body(request);
-		const n = b.nickname;
-		const v = typeof n === 'string' ? n.trim().replace(/\s+/g, ' ') : '';
+		let raw: unknown;
+		try {
+			raw = await request.json();
+		} catch {
+			raw = null;
+		}
+		if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return err(400, 'invalid_body');
+		const b = raw as Record<string, unknown>;
+		const v = cleanNickname(b.nickname);
 		if (v === '' || [...v].length > 20 || BLOCKED.includes(v)) return err(400, 'invalid_nickname');
-		if (!isIcon(b.icon)) return err(400, 'invalid_icon');
-		const icon = b.icon;
-		if (state.nickname !== null && state.icon !== null) {
-			const same = state.nickname === v && ICON_KEYS.every((k) => state.icon?.[k] === icon[k]);
+		const ic = parseIcon(b.icon);
+		if (ic === null) return err(400, 'invalid_icon');
+		if (state.nickname !== null) {
+			const same = nickKey(state.nickname) === nickKey(v) && JSON.stringify(state.icon) === JSON.stringify(ic);
 			return same ? HttpResponse.json({ nickname: state.nickname, icon: state.icon }) : err(409, 'profile_exists');
 		}
-		if (TAKEN.includes(v)) return err(409, 'nickname_taken');
-		if (v.endsWith('!') && !state.iconTakenOnce) {
+		if (TAKEN.some((t) => nickKey(t) === nickKey(v))) return err(409, 'nickname_taken');
+		if (v === '얼굴겹침' && !state.iconTakenOnce) {
 			state.iconTakenOnce = true;
 			return err(409, 'icon_taken');
 		}
 		state.nickname = v;
-		state.icon = { ...icon };
+		state.icon = { ...ic };
 		return HttpResponse.json({ nickname: v, icon: state.icon }, { status: 201 });
 	}),
 	http.put('*/me/nickname', async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
-		// #76 2a: 닉네임 바꾸기 전용. 닉네임 없는 계정은 본문 검사보다 먼저 409
+		// 바꾸기 전용. 닉네임 없는 계정은 409 profile_required(처음 짓기는 POST /me/profile)
 		if (state.nickname === null) return err(409, 'profile_required');
-		const n = (await body(request)).nickname;
-		const v = typeof n === 'string' ? n.trim().replace(/\s+/g, ' ') : '';
+		const v = cleanNickname((await body(request)).nickname);
 		if (v === '' || [...v].length > 20 || BLOCKED.includes(v)) return err(400, 'invalid_nickname');
-		if (TAKEN.includes(v)) return err(409, 'nickname_taken');
+		if (nickKey(v) !== nickKey(state.nickname) && TAKEN.some((t) => nickKey(t) === nickKey(v))) {
+			return err(409, 'nickname_taken');
+		}
 		state.nickname = v;
 		return HttpResponse.json({ nickname: v });
 	}),
@@ -347,7 +354,7 @@ export const handlers = [
 			id: crypto.randomUUID(),
 			question_id: q.id,
 			author_nickname: state.nickname,
-			author_icon: state.icon ?? MY_ICON,
+			author_icon: state.icon ?? icon(1, 1, 2),
 			created_at: new Date().toISOString(),
 			body: text,
 			is_mine: true

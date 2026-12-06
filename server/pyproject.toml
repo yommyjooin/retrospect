@@ -25,6 +25,7 @@ dev = [
     "ruff>=0.8",
     "mypy>=1.13",
     "mutmut>=3.2",
+    "import-linter>=2.17",
 ]
 
 [tool.uv]
@@ -77,6 +78,64 @@ ignore_missing_imports = true
 module = ["tink.integration", "tink.integration.*"]
 ignore_missing_imports = true
 
+# ---------- import boundaries (#46, server-foundation "기능 폴더") ----------
+[tool.importlinter]
+root_package = "app"
+
+[[tool.importlinter.contracts]]
+name = "코어는 기능·계약 경로 모듈·main을 import하지 않는다"
+type = "forbidden"
+source_modules = [
+    "app.core",
+    "app.config",
+    "app.db",
+    "app.security",
+    "app.sms",
+    "app.invite_codes",
+]
+forbidden_modules = ["app.features", "app.api", "app.services", "app.main"]
+
+[[tool.importlinter.contracts]]
+name = "app.api, app.services는 계약 경로용 다시 내보내기만: 새 코드는 import하지 않는다"
+type = "forbidden"
+source_modules = ["app.core", "app.features", "app.main"]
+forbidden_modules = ["app.api", "app.services"]
+
+[[tool.importlinter.contracts]]
+name = "기능 의존 방향: accounts -> answers -> seasons -> auth"
+type = "layers"
+layers = [
+    "app.features.accounts",
+    "app.features.answers",
+    "app.features.seasons",
+    "app.features.auth",
+]
+
+# 기능 밖에서는 기능 패키지(__init__)만 import한다. 내부 모듈은 같은 기능 안에서만.
+[[tool.importlinter.contracts]]
+name = "auth 내부 모듈은 auth 안에서만"
+type = "protected"
+protected_modules = ["app.features.auth.api", "app.features.auth.service"]
+allowed_importers = ["app.features.auth"]
+
+[[tool.importlinter.contracts]]
+name = "seasons 내부 모듈은 seasons 안에서만"
+type = "protected"
+protected_modules = ["app.features.seasons.api", "app.features.seasons.service"]
+allowed_importers = ["app.features.seasons"]
+
+[[tool.importlinter.contracts]]
+name = "answers 내부 모듈은 answers 안에서만"
+type = "protected"
+protected_modules = ["app.features.answers.api", "app.features.answers.service"]
+allowed_importers = ["app.features.answers"]
+
+[[tool.importlinter.contracts]]
+name = "accounts 내부 모듈은 accounts 안에서만"
+type = "protected"
+protected_modules = ["app.features.accounts.api", "app.features.accounts.service"]
+allowed_importers = ["app.features.accounts"]
+
 # ---------- tests ----------
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -94,5 +153,16 @@ source = ["app"]
 # 핵심 규칙 모듈만 뮤테이션한다. 테스트가 alembic을 쓰므로 마이그레이션도 복사한다.
 # 모든 테스트가 DB 하나를 공유하므로 반드시 --max-children 1 로 실행한다.
 source_paths = ["app/"]
-only_mutate = ["app/services/*", "app/security/*", "app/invite_codes.py", "app/sms.py"]
+# #46: 규칙 모듈은 코어(locks, clock, limits, text)와 기능별 service.py다. app/core/http.py와
+# app/core/openapi.py는 옮기기 전(app/api/*)처럼 대상 밖이다.
+only_mutate = [
+    "app/core/locks.py",
+    "app/core/clock.py",
+    "app/core/limits.py",
+    "app/core/text.py",
+    "app/features/*/service.py",
+    "app/security/*",
+    "app/invite_codes.py",
+    "app/sms.py",
+]
 also_copy = ["migrations/", "alembic.ini"]

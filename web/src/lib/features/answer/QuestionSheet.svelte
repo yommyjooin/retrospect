@@ -7,7 +7,7 @@
 -->
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
-	import { PersonPicture } from '#lib/scene/index.js';
+	import { PersonIcon } from '#lib/scene/index.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { messages } from './messages';
@@ -107,7 +107,7 @@
 			<ul class="people">
 				{#each people as p (p.nickname)}
 					<li class:me={p.isMe}>
-						<span class="avatar"><PersonPicture icon={p.icon} size="face" cell={3} /></span>
+						<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
 						<span class="name">{p.nickname}</span>
 						{#if p.isMe}<span class="me-tag">{messages.me}</span>{/if}
 					</li>

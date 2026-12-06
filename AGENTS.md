@@ -38,8 +38,8 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 
 ## 레포 구조
 
-- `web/` — SvelteKit 3 SPA 웹 클라이언트. 뼈대(#84): 폴더 경계 lint, 토큰, API 타입 생성, 모의 API(MSW), 플랫폼 어댑터, 원칙 검사. 화면 부품(#87), 장면 엔진(#88), 흐름 01 화면(#89: `/`, `/i/[code]` 마당·질문 시트·글쓰기·로그인 시트·남기기, #116·#118·#123: 처음 짓기는 서버 얼굴 후보 + `POST /me/profile`). 실행은 `docs/engineering/frontend.md` 5절
-- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 문자 발송기(`SMS_SENDER`: `console` 로컬, `solapi` 운영, 계약 `server-foundation.md` "`app.sms`") 구현됨. 실행·테스트는 `server/README.md`
+- `web/` — SvelteKit 3 SPA 웹 클라이언트. 뼈대(#84): 폴더 경계 lint, 토큰, API 타입 생성, 모의 API(MSW), 플랫폼 어댑터, 원칙 검사. 화면 부품(#87), 장면 엔진(#88), 흐름 01 화면(#89: `/`, `/i/[code]` 마당·질문 시트·글쓰기·로그인 시트·남기기), 좁은 화면 사람 버튼(#111), #116·#118·#123: 처음 짓기는 서버 얼굴 후보 + `POST /me/profile`, 동사 "남기기", 로그인 전 뒷모습. 실행은 `docs/engineering/frontend.md` 5절
+- `server/` — FastAPI 백엔드. 코어(`app/core/` + 기반 모듈)와 기능(`app/features/{auth,seasons,answers,accounts}/`) 두 층으로 나뉘고, 경계는 `uv run lint-imports`가 검사한다(#46, `server-foundation.md` "기능 폴더"). 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 사람 아이콘·처음 짓기(`/me/profile`, `/me/icon-candidates`, #76 2a) 구현됨. 문자 발송기(`SMS_SENDER`: `console` 로컬, `solapi` 운영, 계약 `server-foundation.md` "`app.sms`") 구현됨. 실행·테스트는 `server/README.md`
 - `docs/` — 문서
 - `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro, design-check), 설정
 - `.mcp.json` — 프로젝트 MCP 서버 (Context7)
