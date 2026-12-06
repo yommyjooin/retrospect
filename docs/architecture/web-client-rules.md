@@ -51,7 +51,7 @@
 | 로그아웃·계정 삭제 | 끝난 뒤 세션 쿠키가 없고 `GET /auth/me`가 401이다. `draft:*`·`iconDraft`가 없다 | Playwright + 진짜 서버 |
 | 401 | 웹: 메모리 로그인 상태가 꺼지고 쓰던 글은 남는다. 앱: 토큰이 지워지고 쓰던 글은 남는다 | Vitest |
 | 탭 여러 개 | 한 탭에서 로그아웃하면 다른 탭이 로그인 전 상태가 된다(`BroadcastChannel`). 알림 없이도 다음 요청 401에 로그인 전이 된다 | Playwright(한 context에 page 둘) |
-| 민감한 값이 새지 않음 | 시험 번호(`010-0000-xxxx` 표식), 받은 인증번호, 세션 토큰, 내 답 본문 표식이 로그인·걸기 흐름 동안 콘솔, URL(쿼리·해시 포함), 오류 화면 글에 없다. 기기 저장소에는 `Draft.body`의 내 본문만 있다(`web-client-auth.md` 2-6). 앱 `Token` 저장값에 `phone` 키가 없다 | Playwright, Vitest |
+| 민감한 값이 새지 않음 | 시험 번호(`010-0000-xxxx` 표식), 받은 인증번호, 세션 토큰, 내 답 본문 표식이 로그인·남기기 흐름 동안 콘솔, URL(쿼리·해시 포함), 오류 화면 글에 없다. 기기 저장소에는 `Draft.body`의 내 본문만 있다(`web-client-auth.md` 2-6). 앱 `Token` 저장값에 `phone` 키가 없다 | Playwright, Vitest |
 | 오류 보고 | 일부러 낸 오류(메시지에 번호·인증번호·초대 코드·`Bearer` 표식)의 보고 본문에 표식이 없다. 경로는 경로 틀(`/i/[code]/…`)이다(`web-client-auth.md` 2-6 5, 7-1) | Vitest(거르기 함수), Playwright(요청 가로채기) |
 | 측정 요청 | 웹이 우리 API로 보내는 측정·오류 보고 요청에 실제 초대 코드·id(경로 틀만), 번호, 인증번호, 토큰, 답 본문, 쿼리·해시가 없다. 웹이 우리 API 밖으로 측정 요청을 보내지 않는다. CSP `script-src`·`connect-src`에 외부 출처가 없다. `Referrer-Policy: same-origin` | Playwright(요청 가로채기), 빌드 결과 `_headers` 검사 |
 | XSS 줄이기 | `{@html}` 금지, CSP 헤더가 배포 결과에 있다 | eslint `svelte/no-at-html-tags`, 빌드 결과 `_headers` 검사(Vitest) |
@@ -82,7 +82,7 @@
 | 시트 | `web-client-parts.md` 1-4(`settle` 표, 끌기·누르기·뒤로 가기) | Vitest, Playwright |
 | 쓰던 글 | `web-client-parts.md` 2-6(로그인 다녀오기, 새로고침, 로그아웃, 다른 계정) | Vitest, Playwright |
 | 장면 배율·아이콘 | `web-client-scene.md` 2-5, 3-5(배율 표, 스냅샷, 판 호환) | Vitest, Playwright |
-| 3탭 | 로그인한 사람이 초대 링크에서 트리 → 질문 줄 → 걸기 3번 누름으로 답을 건다 | Playwright(인수 테스트와 겹치면 인수 테스트를 따른다) |
+| 3탭 | 로그인한 사람이 초대 링크에서 트리 → 질문 줄 → 남기기 3번 누름으로 답을 남긴다 | Playwright(인수 테스트와 겹치면 인수 테스트를 따른다) |
 
 ## 2. 실제 기기 확인 (자동 검사 밖)
 
