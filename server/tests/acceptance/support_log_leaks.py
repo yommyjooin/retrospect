@@ -24,13 +24,27 @@
 남기면 잡지 못한다. 그런 숫자는 무관한 숫자와 구분할 수 없다. 이 범위도 `args`/`extra=`의
 정수로 남기면 구조 검사가 잡는다.
 
-일부러 두는 오탐: 테스트 클라이언트(httpx) 로그 `args`의 응답 상태 코드 정수(200, 429 등) 때문에
-코드 `000200` 같은 몇 개 값은 우연히 걸릴 수 있다(코드당 약 6e-6). httpx 로거를 빼면 그 로거의
-다른 위치도 못 보게 되고, 상태 코드 위치만 빼려면 httpx 내부 로그 형식에 기대야 해서 두었다.
+계약이 정한 정수는 구조 검사에서 뺀다(#80, 우연한 일치로 생기던 불안정성):
+
+- 요청 로그 레코드(로거 `app.requests`, `contracts/events-and-logs.md` "등급 규칙")의 `status`·
+  `duration_ms`. 계약상 이 두 키는 응답 상태 코드와 지속 시간(정수)뿐이다. 뺄 때는 그 레코드의
+  `format_record` 줄이 `log_kind: "request"`이고 그 줄의 같은 키 값과 같은 정수만 뺀다(키 이름이
+  `status`라도 줄 값과 다르면 여전히 누출이다). 다른 로거·다른 키는 그대로 본다.
+- 테스트 클라이언트(`httpx`, `httpcore`) 로거 기록의 HTTP 상태 범위(100-599) 정수. 테스트 쪽이
+  받은 응답 상태다(앱 프로세스의 로그가 아니다, `support_lines.CLIENT_LOGGERS`). 그 범위 밖의 정수와
+  다른 로거는 그대로 본다. 전에는 코드 `000200` 같은 값이 우연히 걸렸다.
+
+문자열 검색의 무작위 값(`mask_random_log_values`): 표준 출력 JSON 줄과 응답 헤더에는 요청 id(16진수
+32자)와 시각(`time`)이 들어간다. 6자리 인증번호가 이 무작위 숫자 속에 우연히 들어가면 문자열 검색이
+오탐한다. 그래서 검색 전에 계약이 정한 자리(`request_id`/`X-Request-Id` 값, RFC 3339 시각,
+`duration_ms` 값)만 표식으로 바꾼다. 16진수 32자 전체를 지우지 않고 그 키 바로 뒤의 값만 바꾼다
+(세션 토큰처럼 비슷한 모양의 다른 값은 그대로 검색된다).
 """
 
 from __future__ import annotations
 
+import importlib
+import json
 import logging
 import re
 from collections.abc import Iterable, Iterator
@@ -40,6 +54,7 @@ __all__ = [
     "STANDARD_RECORD_ATTRS",
     "assert_no_int_codes",
     "int_code_leaks",
+    "mask_random_log_values",
     "message_code_leaks",
 ]
 
@@ -87,6 +102,44 @@ def _record_ints(record: logging.LogRecord) -> Iterator[tuple[str, int]]:
         yield from _ints_in(value, f"extra[{key!r}]", seen)
 
 
+# 계약이 정수로 정한 키(로거 이름 → 줄의 `log_kind`와 키). `contracts/events-and-logs.md`.
+_CONTRACT_INT_KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "app.requests": ("request", ("status", "duration_ms")),
+}
+# 테스트 클라이언트 로거(`support_lines.CLIENT_LOGGERS`와 같다)와 그 기록에서 빼는 HTTP 상태 범위.
+_CLIENT_LOGGERS = ("httpx", "httpcore")
+_HTTP_STATUS = range(100, 600)
+
+
+def _contract_ints(record: logging.LogRecord) -> dict[str, int]:
+    """이 레코드의 줄이 계약상 정수로 가진 키와 값(요청 로그의 `status`·`duration_ms`).
+
+    줄을 만들 수 없거나 종류가 다르면 빈 dict(아무것도 빼지 않는다).
+    """
+    spec = _CONTRACT_INT_KEYS.get(record.name)
+    if spec is None:
+        return {}
+    kind, keys = spec
+    try:
+        data = json.loads(importlib.import_module("app.logs").format_record(record))
+    except Exception:
+        return {}
+    if not isinstance(data, dict) or data.get("log_kind") != kind:
+        return {}
+    return {k: data[k] for k in keys if type(data.get(k)) is int}
+
+
+def _is_client_logger(name: str) -> bool:
+    return any(name == n or name.startswith(n + ".") for n in _CLIENT_LOGGERS)
+
+
+def _allowed(record: logging.LogRecord, path: str, number: int, known: dict[str, int]) -> bool:
+    """계약이 정한 정수 자리인가(위 모듈 설명)."""
+    if any(path.endswith(f"[{k!r}]") and number == v for k, v in known.items()):
+        return True
+    return _is_client_logger(record.name) and number in _HTTP_STATUS
+
+
 def _code_ints(codes: Iterable[str]) -> set[int]:
     return {int(c) for c in codes}
 
@@ -99,8 +152,13 @@ def int_code_leaks(records: Iterable[logging.LogRecord], codes: Iterable[str]) -
     wanted = _code_ints(codes)
     found: list[str] = []
     for record in records:
+        known: dict[str, int] | None = None
         for path, number in _record_ints(record):
-            if number in wanted:
+            if number not in wanted:
+                continue
+            if known is None:
+                known = _contract_ints(record)
+            if not _allowed(record, path, number, known):
                 found.append(f"{record.name}: {path}")
     return found
 
@@ -137,3 +195,23 @@ def assert_no_int_codes(records: Iterable[logging.LogRecord], codes: Iterable[st
     assert codes, "검사할 인증번호가 있어야 한다"
     leaks = int_code_leaks(records, codes) + message_code_leaks(records, codes)
     assert leaks == [], f"인증번호가 정수로 로그에 나옴: {leaks}"
+
+
+# ---------------------------------------------------------------- 문자열 검색 전 무작위 값 가리기
+
+# `request_id`(줄·레코드)와 `x-request-id`(응답 헤더) 바로 뒤의 16진수 32자 값.
+# JSON(`"request_id": "…"`), repr(`'request_id': '…'`), 헤더 목록(`('x-request-id', '…')`) 모양.
+_REQUEST_ID_VALUE = re.compile(
+    r"""((?i:x-request-id|request_id)['"]?\s*[:,]\s*['"])[0-9a-f]{32}(?=['"])"""
+)
+# RFC 3339 시각(줄의 `time`).
+_RFC3339 = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
+# 요청 로그의 `duration_ms` 값.
+_DURATION_VALUE = re.compile(r"""(duration_ms['"]?\s*:\s*)\d+""")
+
+
+def mask_random_log_values(text: str) -> str:
+    """요청 id·시각·지속 시간 값만 표식으로 바꾼 글(위 모듈 설명). 다른 글은 그대로다."""
+    text = _REQUEST_ID_VALUE.sub(r"\1<request-id>", text)
+    text = _RFC3339.sub("<time>", text)
+    return _DURATION_VALUE.sub(r"\1<ms>", text)

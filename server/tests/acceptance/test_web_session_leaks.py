@@ -13,7 +13,7 @@ import pytest
 # isort: split
 from tests.acceptance.support import new_phone, phone_leak_forms, season_body, wrong_code
 from tests.acceptance.support_errors import marker
-from tests.acceptance.support_log_leaks import assert_no_int_codes
+from tests.acceptance.support_log_leaks import assert_no_int_codes, mask_random_log_values
 from tests.acceptance.support_web import SESSION_COOKIE, WebApi, assert_issued_cookie
 from tests.acceptance.test_auth_leaks import capture_every_logger, record_text
 
@@ -41,7 +41,9 @@ def test_web_session_tokens_and_request_cookie_values_never_appear_in_logs(
         web.send("POST", "/auth/logout", cookie=token)
         web.send("GET", "/auth/me", cookie=token)  # 401(로그아웃 뒤)
     out, err = capfd.readouterr()
-    logged = "\n".join(record_text(r) for r in handler.records) + "\n" + out + "\n" + err
+    # 표준 출력 줄의 요청 id·시각(무작위 숫자)은 가린다(#80, 6자리 인증번호와 우연히 겹친다).
+    output = mask_random_log_values(out + "\n" + err)
+    logged = "\n".join(record_text(r) for r in handler.records) + "\n" + output
     for secret in (token, bogus, code, *phone_leak_forms(phone)):
         assert secret not in logged, "세션 토큰·쿠키 값·인증번호·번호가 로그에 나옴"
     assert_no_int_codes(handler.records, [code])
