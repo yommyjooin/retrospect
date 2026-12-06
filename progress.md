@@ -96,7 +96,8 @@
 - **남은 일**:
   - #129: mutmut 전체 비교를 CI에서, 이름 필터 실행의 종료 코드 4(#82와 같은 증상).
   - #130: 번호 잠금 배선 테스트, `answering` 별칭, answers·accounts service 나누기.
-  - 열린 서버 PR #112, #113, #115를 이 PR 머지 뒤 새 구조 위로 rebase한다.
+  - 열린 서버 PR #112, #115를 이 PR 머지 뒤 새 구조 위로 다시 쌓는다(#113은 먼저 main에 머지돼 아래 합치기로 들어옴).
+- **main 합치기(12-06 저녁, PM·backend-dev·db-reviewer·qa-reviewer)**: #119·#113이 먼저 머지돼 90c0539·922b858로 합침. #119 처음 짓기·후보(`services/profiles.py`, `/me/profile`, `/me/icon-candidates`)는 닉네임과 같은 accounts로(`features/accounts/{service,api}.py`, answers에 두면 answers→accounts 방향 위반), `Icon`과 문서 모델 `IconDoc`은 answers(답·참여자 응답에 실림). 새 공개 이름 넷(`app.features.answers.IconDoc`, `app.core.locks.advisory_xact_locks`, `RETI`, `request_body(**refs)`)은 `server-foundation.md`에 적음(PM 승인). #113 `app/sms.py`는 자리 그대로, mutmut `only_mutate`에 추가. OpenAPI 바이트 동일, pytest 4265 passed, db-reviewer 승인(잠금 문장 12개 동일), QA 1차 반려(overview `SMS_SENDER` 문장 빠짐) → 고침. 후속: `icon_candidates`의 `Retry-After`가 행 순서에 기대는 것을 잡는 테스트(QA 뮤턴트 `order_by(None)` 생존, main부터 있던 빈틈).
   - QA와 리뷰어가 같은 테스트 DB(`retrospect_test`)를 동시에 쓰면 테스트가 깨진다. 병렬 검수 때는 DB 이름을 나눠 브리핑한다.
 - **다음 시작점**: #46 PR 머지(대표) → #112 rebase(`server/app/features/auth/api.py`, `server/app/core/http.py`).
 
