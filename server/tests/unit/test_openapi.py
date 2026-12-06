@@ -17,8 +17,8 @@ import pytest
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
 
-from app.api import account_delete
-from app.api import answers as nickname
+from app.features.accounts import api as account_delete
+from app.features.accounts import api as nickname
 from app.features.answers import api as answers
 from app.features.auth import api as auth
 from app.features.seasons import api as seasons

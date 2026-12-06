@@ -21,11 +21,11 @@ from app.config import DatabaseSettings
 from app.core import locks
 from app.db.models import Question, Season, User
 from app.db.session import create_engine, create_sessionmaker
+from app.features.accounts import service as nicknames
 from app.features.answers import service as answering
 from app.features.answers.service import AnswerView
 from app.features.seasons import service as seasons_service
 from app.invite_codes import generate_invite_code
-from app.services import nicknames
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)

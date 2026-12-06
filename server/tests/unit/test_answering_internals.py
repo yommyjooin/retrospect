@@ -23,15 +23,15 @@ import pytest
 from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
-from app.api.answers import _STATUS as NICKNAME_STATUS
 from app.core import locks
 from app.core import text as core_text
 from app.db.models import Answer, Question, Season, User
+from app.features.accounts import service as nicknames
+from app.features.accounts.api import _NICKNAME_STATUS as NICKNAME_STATUS
 from app.features.answers import service as answering
 from app.features.answers.api import _STATUS, answer_item
 from app.features.answers.service import AnswerView
 from app.features.seasons import service as seasons_service
-from app.services import nicknames
 
 SM = async_sessionmaker[AsyncSession]
 T0 = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)

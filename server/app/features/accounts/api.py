@@ -1,13 +1,16 @@
-"""`/me/delete/preview`, `/me/delete/otp`, `/me/delete` 엔드포인트
-(docs/architecture/contracts/accounts-delete.md).
+"""accounts 기능의 엔드포인트: 닉네임과 계정 삭제.
 
-모두 로그인이 필요하다(`app.features.auth.logged_in`). `POST /me/delete`는 계정 행을 `FOR UPDATE`로
-잠근 뒤 검사한다: 본문(400 invalid_body) → `code` 형식(400 invalid_code) → 잠금(429) → 인증번호
-(400 invalid_code) → 삭제. 인증번호 확인과 삭제는 한 트랜잭션이고, 어느 단계든 DB 오류면 전부
-롤백되고 503이다.
+`/me/nickname` (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`"):
+로그인이 필요하다. 실패 로그의 what은 `"answer"`다(옮기기 전 이름을 그대로 둔다).
+
+`/me/delete/preview`, `/me/delete/otp`, `/me/delete`
+(docs/architecture/contracts/accounts-delete.md): 모두 로그인이 필요하다
+(`app.features.auth.logged_in`). `POST /me/delete`는 계정 행을 `FOR UPDATE`로 잠근 뒤 검사한다:
+본문(400 invalid_body) → `code` 형식(400 invalid_code) → 잠금(429) → 인증번호(400 invalid_code)
+→ 삭제. 인증번호 확인과 삭제는 한 트랜잭션이고, 어느 단계든 DB 오류면 전부 롤백되고 503이다.
 
 삭제용 인증번호 문자는 커밋 뒤에 보낸다(auth 계약 `POST /auth/otp/request`와 같다).
-발송기가 없으면(`AccountDeleteDeps.sms_sender`가 None, #47) `POST /me/delete/otp`는
+발송기가 없으면(`AccountDeps.sms_sender`가 None, #47) `POST /me/delete/otp`는
 인증 검사를 포함한 모든 검사보다 먼저 503이고 DB에 가지 않는다. 응답과 로그에는
 번호 원문·인증번호·세션 토큰·답 본문을 넣지 않는다. 실패 로그에는 예외 종류 이름만 남긴다.
 
@@ -26,27 +29,43 @@ from typing import Any, Final
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
-from pydantic import ConfigDict, Field, create_model
+from pydantic import Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.clock import Clock
-from app.core.http import error, json_object, unavailable
+from app.core.http import error, json_object, too_many_requests, unavailable
 from app.core.limits import Limited
+from app.core.openapi import (
+    CLOSED,
+    TOO_MANY_DOC,
+    UNAUTHORIZED_DOC,
+    UNAVAILABLE_DOC,
+    request_body,
+)
+from app.features.accounts import service
 from app.features.auth import OTP_TTL, RESEND_INTERVAL, Rejected, logged_in
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
-from app.services import account_delete as service
 from app.sms import SmsSender
 
 logger = logging.getLogger(__name__)
 
 _WHAT = "account delete"
+# 닉네임 실패 로그의 what. 옮기기 전(답 엔드포인트와 같은 파일)의 이름을 그대로 둔다.
+_NICKNAME_WHAT = "answer"
+
+# 닉네임 오류 코드 → 상태 코드(contracts/answers.md).
+_NICKNAME_STATUS: Final = {
+    "invalid_body": 400,
+    "invalid_nickname": 400,
+    "nickname_taken": 409,
+}
 
 
 @dataclass(frozen=True)
-class AccountDeleteDeps:
-    """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.account_delete`는
-    None이다. `sms_sender`가 None이면 발송기 없음(#47)이다."""
+class AccountDeps:
+    """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.accounts`는
+    None이다. `sms_sender`가 None이면 발송기 없음(#47)이다(문자를 보내는 `/me/delete/otp`만 503)."""
 
     sessionmaker: async_sessionmaker[AsyncSession]
     crypto: PhoneCrypto
@@ -54,34 +73,36 @@ class AccountDeleteDeps:
     clock: Clock
 
 
-router = APIRouter(prefix="/me")
+nickname_router = APIRouter(prefix="/me")
+delete_router = APIRouter(prefix="/me")
 
 
 # ---------------------------------------------------------------- OpenAPI 문서용 모양
 
-_CLOSED: Final = ConfigDict(extra="forbid")
-
+_MyNickname = create_model(
+    "MyNickname",
+    __config__=CLOSED,
+    nickname=(str | None, Field(description="정한 적 없으면 null")),
+)
+_SavedNickname = create_model("SavedNickname", __config__=CLOSED, nickname=(str, ...))
+_NicknameRequest = create_model("NicknameRequest", nickname=(str, ...))
 _SeasonItem = create_model(
-    "DeleteSeasonItem", __config__=_CLOSED, id=(uuid.UUID, ...), title=(str, ...)
+    "DeleteSeasonItem", __config__=CLOSED, id=(uuid.UUID, ...), title=(str, ...)
 )
 _DeletePreview = create_model(
     "DeletePreview",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     answer_count=(int, Field(description="내 답 개수(모든 시즌)")),
     seasons_to_delete=(list[_SeasonItem], ...),
     seasons_to_keep=(list[_SeasonItem], ...),
 )
 _DeleteCodeSent = create_model(
     "DeleteCodeSent",
-    __config__=_CLOSED,
+    __config__=CLOSED,
     expires_in=(int, Field(description="인증번호 유효 시간(초)")),
     resend_after=(int, Field(description="다시 받을 수 있을 때까지(초)")),
 )
 _DeleteRequest = create_model("DeleteRequest", code=(str, Field(description="ASCII 숫자 6자리")))
-
-_UNAVAILABLE: Final[dict[int | str, dict[str, Any]]] = {503: {"description": "`unavailable`"}}
-_UNAUTHORIZED: Final[dict[int | str, dict[str, Any]]] = {401: {"description": "`unauthorized`"}}
-_TOO_MANY: Final[dict[int | str, dict[str, Any]]] = {429: {"description": "`too_many_requests`"}}
 
 
 @dataclass(frozen=True)
@@ -90,13 +111,9 @@ class _Refused:
     code: str
 
 
-def _deps(request: Request) -> AccountDeleteDeps | None:
-    deps: AccountDeleteDeps | None = getattr(request.app.state, "account_delete", None)
+def _deps(request: Request) -> AccountDeps | None:
+    deps: AccountDeps | None = getattr(request.app.state, "accounts", None)
     return deps
-
-
-def _too_many(limited: Limited) -> JSONResponse:
-    return error(429, "too_many_requests", {"Retry-After": str(limited.retry_after)})
 
 
 def _season_items(items: tuple[service.SeasonItem, ...]) -> list[dict[str, Any]]:
@@ -108,10 +125,69 @@ def sms_text(code: str) -> str:
     return f"[Retrospect] 계정 삭제 인증번호 {code}. 요청하지 않았다면 입력하지 마세요."
 
 
-@router.get(
+def _nickname_refused(code: str) -> _Refused:
+    return _Refused(_NICKNAME_STATUS[code], code)
+
+
+# ---------------------------------------------------------------- /me/nickname
+
+
+@nickname_router.get(
+    "/nickname", response_model=_MyNickname, responses={**UNAUTHORIZED_DOC, **UNAVAILABLE_DOC}
+)
+async def get_nickname(request: Request) -> Response:
+    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | None:
+        return await service.get_nickname(session, user_id)
+
+    result = await logged_in(request, _deps(request), work, _NICKNAME_WHAT)
+    if isinstance(result, Response):
+        return result
+    return JSONResponse({"nickname": result})
+
+
+@nickname_router.put(
+    "/nickname",
+    response_model=_SavedNickname,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_nickname`"},
+        **UNAUTHORIZED_DOC,
+        409: {"description": "`nickname_taken`"},
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_NicknameRequest),
+)
+async def put_nickname(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | _Refused:
+        if body is None:
+            return _nickname_refused("invalid_body")
+        nickname = service.parse_nickname(body.get("nickname"))
+        if nickname is None:
+            return _nickname_refused("invalid_nickname")
+        saved = await service.set_nickname(session, user_id, nickname)
+        if isinstance(saved, service.NicknameTaken):
+            return _nickname_refused("nickname_taken")
+        return saved
+
+    # 계정 행을 바꾸므로 FOR UPDATE로 잠근다(같은 계정의 답 작성·계정 삭제와 줄 선다).
+    result = await logged_in(
+        request, _deps(request), work, _NICKNAME_WHAT, account_lock="exclusive"
+    )
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, _Refused):
+        return error(result.status, result.code)
+    return JSONResponse({"nickname": result})
+
+
+# ---------------------------------------------------------------- /me/delete*
+
+
+@delete_router.get(
     "/delete/preview",
     response_model=_DeletePreview,
-    responses={**_UNAUTHORIZED, **_UNAVAILABLE},
+    responses={**UNAUTHORIZED_DOC, **UNAVAILABLE_DOC},
 )
 async def preview(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> service.Preview:
@@ -129,11 +205,11 @@ async def preview(request: Request) -> Response:
     )
 
 
-@router.post(
+@delete_router.post(
     "/delete/otp",
     status_code=202,
     response_model=_DeleteCodeSent,
-    responses={**_UNAUTHORIZED, **_TOO_MANY, **_UNAVAILABLE},
+    responses={**UNAUTHORIZED_DOC, **TOO_MANY_DOC, **UNAVAILABLE_DOC},
 )
 async def request_code(request: Request) -> Response:
     deps = _deps(request)
@@ -152,7 +228,7 @@ async def request_code(request: Request) -> Response:
     if isinstance(result, Response):
         return result
     if isinstance(result, Limited):
-        return _too_many(result)
+        return too_many_requests(result.retry_after)
     if isinstance(result, service.NoPhone):
         logger.warning("account delete code requested for an account without a phone")
         return unavailable()
@@ -175,21 +251,16 @@ async def request_code(request: Request) -> Response:
     )
 
 
-@router.post(
+@delete_router.post(
     "/delete",
     status_code=204,
     responses={
         400: {"description": "`invalid_body`, `invalid_code`"},
-        **_UNAUTHORIZED,
-        **_TOO_MANY,
-        **_UNAVAILABLE,
+        **UNAUTHORIZED_DOC,
+        **TOO_MANY_DOC,
+        **UNAVAILABLE_DOC,
     },
-    openapi_extra={
-        "requestBody": {
-            "required": True,
-            "content": {"application/json": {"schema": _DeleteRequest.model_json_schema()}},
-        }
-    },
+    openapi_extra=request_body(_DeleteRequest),
 )
 async def delete(request: Request) -> Response:
     deps = _deps(request)
@@ -215,7 +286,7 @@ async def delete(request: Request) -> Response:
     if isinstance(result, _Refused):
         return error(result.status, result.code)
     if isinstance(result, Limited):
-        return _too_many(result)
+        return too_many_requests(result.retry_after)
     if isinstance(result, Rejected | service.NoPhone):
         return error(400, "invalid_code")
     return Response(status_code=204)
