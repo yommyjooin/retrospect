@@ -307,13 +307,13 @@ def _limit_release(times: list[datetime], now: datetime) -> datetime | None:
     """창마다 제한에 걸렸으면 풀리는 시각. 가장 늦은 것. 걸린 제한이 없으면 None."""
     releases: list[datetime] = []
     for window, limit in _WINDOWS:
-        # 창은 (now - 창, now]. 정확히 창 길이만큼 지난 요청은 세지 않는다.
+        # 창은 (now - 창, now]. 정확히 창 길이만큼 지난 요청은 세지 않는다. 창 안의 요청은
+        # `now - 창`보다 늦으므로 풀리는 시각은 늘 `now`보다 늦다.
         inside = [t for t in times if now - window < t <= now]
         if len(inside) >= limit:
             # 창 안의 수가 limit - 1로 줄어드는 시각: 오래된 것부터 len - limit + 1개가 빠질 때.
             releases.append(inside[len(inside) - limit] + window)
-    pending = [r for r in releases if r > now]
-    return max(pending) if pending else None
+    return max(releases) if releases else None
 
 
 async def icon_candidates(
