@@ -6,6 +6,7 @@ conftest가 아닌 일반 모듈이라 테스트에서 import 해도 conftest가
 from __future__ import annotations
 
 import asyncio
+import itertools
 import json
 import re
 import threading
@@ -29,6 +30,7 @@ from tests.acceptance.support import (
     new_phone,
     query_string,
 )
+from tests.acceptance.support_icons import assert_icon, fresh_icon
 
 __all__ = [
     "AFTER",
@@ -65,23 +67,24 @@ __all__ = [
     "rerun_selects",
     "rerun_selects_per_statement",
     "run_sql",
+    "temp_nickname",
 ]
 
 ONE_US = timedelta(microseconds=1)
 BEFORE = "before_reveal"
 AFTER = "after_reveal"
 
-# 계약 "답 (`AnswerItem`)": 키는 정확히 이것뿐이다.
+# 계약 "답 (`AnswerItem`)": 키는 정확히 이것뿐이다. `author_icon`은 #76 2a.
 ANSWER_ITEM_KEYS = frozenset(
-    {"id", "question_id", "author_nickname", "created_at", "body", "is_mine"}
+    {"id", "question_id", "author_nickname", "author_icon", "created_at", "body", "is_mine"}
 )
 
 
 # 계약 #44 "`GET /invites/{code}/summary`": 응답 키와 `SeasonSummary` 키는 정확히 이것뿐이다.
 SUMMARY_RESPONSE_KEYS = frozenset({"season", "viewer", "summary"})
 SUMMARY_KEYS = frozenset({"questions", "participants"})
-SUMMARY_QUESTION_KEYS = frozenset({"question_id", "answer_count", "has_mine"})
-PARTICIPANT_KEYS = frozenset({"nickname", "is_me"})
+SUMMARY_QUESTION_KEYS = frozenset({"question_id", "has_mine"})
+PARTICIPANT_KEYS = frozenset({"nickname", "icon", "is_me"})  # `icon`은 #76 2a
 
 
 def assert_season_summary(summary: object) -> dict[str, Any] | None:
@@ -94,12 +97,12 @@ def assert_season_summary(summary: object) -> dict[str, Any] | None:
     for q in summary["questions"]:
         assert isinstance(q, dict) and set(q) == SUMMARY_QUESTION_KEYS, q
         assert str(uuid.UUID(q["question_id"])) == q["question_id"], q
-        assert type(q["answer_count"]) is int and q["answer_count"] >= 0, q
         assert type(q["has_mine"]) is bool, q
     assert isinstance(summary["participants"], list)
     for p in summary["participants"]:
         assert isinstance(p, dict) and set(p) == PARTICIPANT_KEYS, p
         assert isinstance(p["nickname"], str), p
+        assert_icon(p["icon"])
         assert type(p["is_me"]) is bool, p
     return summary
 
@@ -126,6 +129,7 @@ def assert_answer_item(item: object) -> dict[str, Any]:
     assert str(uuid.UUID(item["id"])) == item["id"], item["id"]
     assert str(uuid.UUID(item["question_id"])) == item["question_id"], item["question_id"]
     assert isinstance(item["author_nickname"], str), item
+    assert_icon(item["author_icon"])
     instant(item["created_at"])
     assert item["body"] is None or isinstance(item["body"], str), item
     assert type(item["is_mine"]) is bool, item
@@ -234,6 +238,14 @@ def ascii_lower(value: str) -> str:
     return value.translate(_ASCII_UPPER)
 
 
+_temp_names = itertools.count()
+
+
+def temp_nickname() -> str:
+    """처음 짓기용 임시 닉네임. 테스트가 쓰는 다른 이름과 겹치지 않는다(`임시` + 번호)."""
+    return f"임시{next(_temp_names)}"
+
+
 @dataclass
 class Person:
     """로그인한 계정 하나. 같은 번호로 다시 로그인하면 같은 계정이다."""
@@ -243,22 +255,35 @@ class Person:
     user_id: str
     nickname: str | None = None
     extra_tokens: list[str] = field(default_factory=list)
+    icon: dict[str, int] | None = None
 
 
 class AnswerApi(SeasonApi):
-    """`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`."""
+    """`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/invites/{code}/summary`,
+    `/invites/{code}/answers`, `/answers/{id}`."""
 
     # ---------------------------------------------------------------- 계정
 
-    def person(self, nickname: str | None = None, *, phone: str | None = None) -> Person:
-        """새 번호로 로그인하고, `nickname`이 있으면 정한다(200 확인)."""
+    def person(
+        self,
+        nickname: str | None = None,
+        *,
+        phone: str | None = None,
+        icon: dict[str, int] | None = None,
+    ) -> Person:
+        """새 번호로 로그인하고, `nickname`이 있으면 `POST /me/profile`로 처음 짓는다(201 확인).
+
+        아이콘을 주지 않으면 아직 아무도 안 쓰는 아이콘(`fresh_icon`)을 쓴다(#76 2a).
+        """
         phone = phone or new_phone()
         token, user_id = self.login_user(phone)
         p = Person(phone=phone, token=token, user_id=user_id)
         if nickname is not None:
-            r = self.put_nickname(token, {"nickname": nickname})
-            assert r.status_code == 200, r.text
+            chosen = icon if icon is not None else fresh_icon()
+            r = self.post_profile(token, {"nickname": nickname, "icon": chosen})
+            assert r.status_code == 201, r.text
             p.nickname = r.json()["nickname"]
+            p.icon = r.json()["icon"]
         return p
 
     def relogin(self, p: Person) -> Person:
@@ -289,6 +314,33 @@ class AnswerApi(SeasonApi):
     ) -> httpx.Response:
         headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
         return self._keep(self.client.put("/me/nickname", content=content, headers=headers))
+
+    # ---------------------------------------------------------------- /me/profile (#76 2a)
+
+    def get_profile(self, token: str | None, *, authorization: str | None = None) -> httpx.Response:
+        return self._keep(
+            self.client.get("/me/profile", headers=_auth_headers(token, authorization))
+        )
+
+    def post_profile(
+        self, token: str | None, body: object, *, authorization: str | None = None
+    ) -> httpx.Response:
+        return self._keep(
+            self.client.post("/me/profile", json=body, headers=_auth_headers(token, authorization))
+        )
+
+    def post_profile_raw(
+        self, token: str | None, content: bytes, *, authorization: str | None = None
+    ) -> httpx.Response:
+        headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
+        return self._keep(self.client.post("/me/profile", content=content, headers=headers))
+
+    def icon_candidates(
+        self, token: str | None, *, authorization: str | None = None
+    ) -> httpx.Response:
+        return self._keep(
+            self.client.post("/me/icon-candidates", headers=_auth_headers(token, authorization))
+        )
 
     # ---------------------------------------------------------------- 시즌
 
@@ -333,6 +385,9 @@ class AnswerApi(SeasonApi):
         assert type(body["viewer"]["is_owner"]) is bool
         assert type(body["viewer"]["is_participant"]) is bool
         assert_season_summary(body["summary"])
+        if body["summary"] is not None:
+            # 계약: `len(participants)`는 `season.people_count`와 같다.
+            assert len(body["summary"]["participants"]) == body["season"]["people_count"], body
         return body
 
     # ---------------------------------------------------------------- 답 목록 (#44)

@@ -2,6 +2,8 @@
 "공통", "경계와 오류"(닉네임).
 
 - 로그인 필요. 401 + `WWW-Authenticate: Bearer`.
+- (#76 2a) `PUT /me/nickname`은 바꾸기 전용. 닉네임이 `NULL`이면 본문 검사보다 먼저
+  `409 profile_required`. 그래서 이 파일의 계정은 `POST /me/profile`로 임시 닉네임을 먼저 짓는다.
 - PUT 검사 순서: ① 본문 JSON 객체 → `400 invalid_body` ② `nickname`.
 - `nickname`: 문자열. "닉네임 규칙"(NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을
   하나로)으로 정리한 값이 1~20자이고 금지 글자가 없어야 한다. 아니면 `400 invalid_nickname`.
@@ -47,6 +49,7 @@ from tests.acceptance.support_answers import (
     nickname_key_of,
     nickname_precis,
     nickname_result,
+    temp_nickname,
 )
 
 COMBINING_ACUTE = "\u0301"
@@ -103,7 +106,7 @@ def test_a_new_account_has_no_nickname(aapi: AnswerApi) -> None:
 
 
 def test_get_returns_the_nickname_that_was_set(aapi: AnswerApi) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     put_ok(aapi, p, "지니")
     assert get_value(aapi, p) == "지니"
 
@@ -206,13 +209,13 @@ async def test_with_a_naive_clock_a_well_formed_token_is_503_before_the_body_che
 async def test_a_body_that_is_not_a_json_object_is_400_invalid_body(
     aapi: AnswerApi, auth_db: Any, content: bytes
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert_error(aapi.put_nickname_raw(p.token, content), 400, "invalid_body")
-    assert await stored_user(auth_db, p.user_id) == (None, None)
+    assert await stored_user(auth_db, p.user_id) == (p.nickname, p.nickname)
 
 
 def test_other_keys_in_the_body_are_ignored(aapi: AnswerApi) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     other = aapi.person()
     r = aapi.put_nickname(
         p.token, {"nickname": "지니", "user_id": other.user_id, "nickname_key": "zzz", "x": 1}
@@ -242,7 +245,7 @@ def test_other_keys_in_the_body_are_ignored(aapi: AnswerApi) -> None:
 def test_a_nickname_that_is_1_to_20_characters_after_cleaning_is_saved_as_the_cleaned_value(
     aapi: AnswerApi, value: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     expected = nickname_precis(value)
     assert nickname_result(value) == expected
     assert 1 <= len(expected) <= 20
@@ -251,7 +254,7 @@ def test_a_nickname_that_is_1_to_20_characters_after_cleaning_is_saved_as_the_cl
 
 
 async def test_an_nfd_nickname_is_stored_as_nfkc(aapi: AnswerApi, auth_db: Any) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert JINI_NFD != JINI_NFC
     assert put_ok(aapi, p, JINI_NFD) == JINI_NFC
     assert await stored_user(auth_db, p.user_id) == (JINI_NFC, JINI_NFC)
@@ -287,7 +290,7 @@ MISSING = object()
 async def test_an_invalid_nickname_is_400_invalid_nickname_and_changes_nothing(
     aapi: AnswerApi, auth_db: Any, value: object
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     put_ok(aapi, p, "원래")
     body: dict[str, Any] = {} if value is MISSING else {"nickname": value}
     assert_error(aapi.put_nickname(p.token, body), 400, "invalid_nickname")
@@ -299,14 +302,14 @@ async def test_an_invalid_nickname_is_400_invalid_nickname_and_changes_nothing(
 async def test_a_nickname_with_an_unpaired_surrogate_is_400_invalid_nickname(
     aapi: AnswerApi, auth_db: Any, escape: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     r = aapi.put_nickname_raw(p.token, json_bytes({"nickname": escape}))
     assert_error(r, 400, "invalid_nickname")
-    assert await stored_user(auth_db, p.user_id) == (None, None)
+    assert await stored_user(auth_db, p.user_id) == (p.nickname, p.nickname)
 
 
 def test_a_paired_surrogate_escape_is_a_normal_character(aapi: AnswerApi) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     r = aapi.put_nickname_raw(p.token, json_bytes({"nickname": "트리🎄"}))
     assert r.status_code == 200, r.text
     assert r.json() == {"nickname": "트리🎄"}
@@ -340,18 +343,22 @@ def test_a_paired_surrogate_escape_is_a_normal_character(aapi: AnswerApi) -> Non
 async def test_nickname_key_is_the_lowercase_of_the_cleaned_value_without_zwj(
     aapi: AnswerApi, auth_db: Any, value: str, saved: str, key: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert nickname_result(value) == saved
     assert nickname_key_of(saved) == key
     assert put_ok(aapi, p, value) == saved
     assert await stored_user(auth_db, p.user_id) == (saved, key)
 
 
-async def test_nickname_and_nickname_key_change_together(aapi: AnswerApi, auth_db: Any) -> None:
-    p = aapi.person()
+async def test_nickname_and_nickname_key_change_together_and_the_icon_stays(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    p = aapi.person(temp_nickname())
     put_ok(aapi, p, "Gini")
     put_ok(aapi, p, "Tree")
     assert await stored_user(auth_db, p.user_id) == ("Tree", "tree")
+    # #76 2a: `PUT /me/nickname`은 아이콘을 바꾸지 않는다.
+    assert aapi.get_profile(p.token).json() == {"nickname": "Tree", "icon": p.icon}
 
 
 # ---------------------------------------------------------------- 겹침
@@ -385,8 +392,8 @@ async def test_nickname_and_nickname_key_change_together(aapi: AnswerApi, auth_d
 async def test_a_nickname_whose_key_another_account_has_is_409_and_changes_nothing(
     aapi: AnswerApi, auth_db: Any, first: str, second: str
 ) -> None:
-    a = aapi.person()
-    b = aapi.person()
+    a = aapi.person(temp_nickname())
+    b = aapi.person(temp_nickname())
     saved_a = put_ok(aapi, a, first)
     put_ok(aapi, b, "원래")
     assert_error(aapi.put_nickname(b.token, {"nickname": second}), 409, "nickname_taken")
@@ -395,13 +402,26 @@ async def test_a_nickname_whose_key_another_account_has_is_409_and_changes_nothi
     assert await stored_user(auth_db, b.user_id) == ("원래", "원래")
 
 
-def test_an_account_without_a_nickname_gets_409_for_a_taken_one_and_stays_null(
-    aapi: AnswerApi,
+@pytest.mark.parametrize(
+    "content",
+    [
+        pytest.param('{"nickname": "새이름"}'.encode(), id="valid-new"),
+        pytest.param(b'{"nickname": "gini"}', id="taken-by-another"),
+        pytest.param(b'{"nickname": ""}', id="invalid-nickname"),
+        pytest.param(b"{", id="broken-json"),
+        pytest.param(b"[]", id="not-an-object"),
+    ],
+)
+async def test_put_nickname_on_an_account_without_a_nickname_is_409_profile_required_first(
+    aapi: AnswerApi, auth_db: Any, content: bytes
 ) -> None:
+    # #76 2a: 처음 짓기는 `POST /me/profile`. 닉네임이 `NULL`이면 본문 검사보다 먼저 409.
     a = aapi.person("Gini")
     b = aapi.person()
-    assert_error(aapi.put_nickname(b.token, {"nickname": "gini"}), 409, "nickname_taken")
+    assert_error(aapi.put_nickname_raw(b.token, content), 409, "profile_required")
     assert get_value(aapi, b) is None
+    assert aapi.get_profile(b.token).json() == {"nickname": None, "icon": None}
+    assert await stored_user(auth_db, b.user_id) == (None, None)
     assert get_value(aapi, a) == "Gini"
 
 
@@ -422,8 +442,8 @@ def test_nicknames_whose_keys_differ_do_not_collide(
     aapi: AnswerApi, first: str, second: str
 ) -> None:
     assert nickname_key_of(nickname_precis(first)) != nickname_key_of(nickname_precis(second))
-    a = aapi.person()
-    b = aapi.person()
+    a = aapi.person(temp_nickname())
+    b = aapi.person(temp_nickname())
     put_ok(aapi, a, first)
     assert put_ok(aapi, b, second) == nickname_precis(second)
 
@@ -443,7 +463,7 @@ def test_nicknames_whose_keys_differ_do_not_collide(
 async def test_changing_to_a_value_with_my_own_key_is_not_a_collision(
     aapi: AnswerApi, auth_db: Any, first: str, second: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     put_ok(aapi, p, first)
     saved = put_ok(aapi, p, second)
     assert saved == nickname_precis(second)
@@ -452,7 +472,7 @@ async def test_changing_to_a_value_with_my_own_key_is_not_a_collision(
 
 def test_a_nickname_given_up_by_one_account_can_be_taken_by_another(aapi: AnswerApi) -> None:
     a = aapi.person("gini")
-    b = aapi.person()
+    b = aapi.person(temp_nickname())
     assert_error(aapi.put_nickname(b.token, {"nickname": "Gini"}), 409, "nickname_taken")
     put_ok(aapi, a, "트리")
     assert put_ok(aapi, b, "Gini") == "Gini"
@@ -508,7 +528,7 @@ async def test_a_rejected_nickname_change_leaves_my_answers_alone(
 
 
 def test_nickname_responses_contain_no_account_id_or_phone(aapi: AnswerApi) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     responses = [
         aapi.get_nickname(p.token),
         aapi.put_nickname(p.token, {"nickname": "지니"}),
@@ -529,7 +549,7 @@ def test_nickname_responses_contain_no_account_id_or_phone(aapi: AnswerApi) -> N
 async def test_concurrent_requests_for_the_same_key_give_exactly_one_200_and_the_rest_409(
     aapi: AnswerApi, auth_db: Any
 ) -> None:
-    people = [aapi.person() for _ in range(12)]
+    people = [aapi.person(temp_nickname()) for _ in range(12)]
     spellings = ["Gini", "gini", "GINI", FULLWIDTH_GINI, "Gini" + ZWJ, " gini\u3000"] * 2
     results = run_concurrently(
         [
@@ -544,9 +564,19 @@ async def test_concurrent_requests_for_the_same_key_give_exactly_one_200_and_the
             assert r.json() == {"error": "nickname_taken"}
     async with auth_db.connect() as conn:
         keys = (
-            await conn.execute(select(User.nickname_key).where(User.nickname_key.is_not(None)))
+            await conn.execute(
+                select(User.nickname_key).where(User.id.in_([uuid.UUID(p.user_id) for p in people]))
+            )
         ).all()
-    assert [k[0] for k in keys] == ["gini"]
+    # 이긴 하나만 "gini"이고 나머지는 처음 지은 임시 닉네임 그대로다.
+    assert sorted(k[0] for k in keys) == sorted(
+        ["gini"]
+        + [
+            nickname_key_of(p.nickname or "")
+            for p, r in zip(people, results, strict=True)
+            if r.status_code == 409
+        ]
+    )
     winners = [p for p, r in zip(people, results, strict=True) if r.status_code == 200]
     assert nickname_key_of(get_value(aapi, winners[0]) or "") == "gini"
 
@@ -638,7 +668,7 @@ PROPERTY_SETTINGS = settings(
 def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_400(
     aapi: AnswerApi, migrated: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     put_ok(aapi, p, "시작")
     state = {"current": "시작"}
 
@@ -682,7 +712,7 @@ def test_any_string_is_saved_as_its_cleaned_form_with_its_key_or_rejected_with_4
 
 def test_sending_a_saved_nickname_again_saves_the_same_value(aapi: AnswerApi) -> None:
     # 정리는 멱등이다: 저장 값을 다시 보내면 같은 값이 저장된다.
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
 
     @given(value=st.one_of(NICKNAME_TEXT, st.sampled_from([ZWJ, ZWJ * 2, f" {ZWJ} "])))
     @settings(PROPERTY_SETTINGS, max_examples=120)
@@ -724,8 +754,8 @@ BASE_NICK = st.text(
 def test_a_value_with_another_accounts_key_is_409_and_any_other_key_is_saved(
     aapi: AnswerApi,
 ) -> None:
-    a = aapi.person()
-    b = aapi.person()
+    a = aapi.person(temp_nickname())
+    b = aapi.person(temp_nickname())
     counter = {"n": 0}
 
     @given(data=st.data())

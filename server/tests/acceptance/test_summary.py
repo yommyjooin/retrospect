@@ -7,10 +7,12 @@
   "summary": SeasonSummary | null}`.
   응답에 `answers` 키는 없다(답은 `GET /invites/{code}/answers`, `test_answers_list.py`).
 - `summary`는 볼 수 있는 계정이 아니면 `null`(공개 전후 모두).
-- `SeasonSummary = {"questions": [{"question_id", "answer_count", "has_mine"}], "participants":
-  [{"nickname", "is_me"}]}`. 질문은 `position` 오름차순, 답 수는 0 포함.
-  참여자는 각자 가장 이른 답의 (`created_at`, `id` 문자열) 오름차순, 지금 닉네임,
-  시즌 주인이라도 답이 없으면 없다.
+- `SeasonSummary = {"questions": [{"question_id", "has_mine"}], "participants":
+  [{"nickname", "icon", "is_me"}]}`(`icon`은 #76 2a, 그 계정의 지금 아이콘 9개 값 그대로).
+  질문은 `position` 오름차순. 질문별 답 수는 주지 않는다.
+- `participants`는 함께한 사람 모두(참여자 + `nickname`이 있는 시즌 주인, 주인 없는 시즌은
+  참여자만). 순서는 `nickname_key` 코드 포인트 오름차순, 지금 닉네임.
+  `len(participants) == season.people_count`(`summary_ok`가 매번 확인한다).
 - 새지 않는 것: 이 요청의 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행 어디에도 답 본문과
   파생값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
@@ -54,6 +56,7 @@ from tests.acceptance.support_answers import (
     comparable,
     is_select,
     markers_in_rows,
+    nickname_key_of,
     replace_bodies,
     rerun_selects,
     rerun_selects_per_statement,
@@ -63,6 +66,7 @@ from tests.acceptance.support_lists import (
     AnswerWorld,
     build_world,
     insert_answers,
+    insert_users,
     prepare_viewer,
 )
 
@@ -89,16 +93,30 @@ def summary_of(aapi: AnswerApi, p: Person, code: str) -> dict[str, Any]:
     return summary
 
 
-def counts(summary: dict[str, Any]) -> list[int]:
-    return [q["answer_count"] for q in summary["questions"]]
-
-
 def has_mine(summary: dict[str, Any]) -> list[bool]:
     return [q["has_mine"] for q in summary["questions"]]
 
 
 def names(summary: dict[str, Any]) -> list[str]:
     return [p["nickname"] for p in summary["participants"]]
+
+
+def people(viewer: Person, *members: Person) -> list[dict[str, Any]]:
+    """계약의 `participants`: 함께한 사람을 `nickname_key` 코드 포인트 오름차순으로."""
+    ordered = sorted(members, key=lambda m: nickname_key_of(str(m.nickname)))
+    return [
+        {"nickname": m.nickname, "icon": m.icon, "is_me": m.user_id == viewer.user_id}
+        for m in ordered
+    ]
+
+
+def world_people(tw: AnswerWorld, viewer: Person) -> list[dict[str, Any]]:
+    """`build_world`의 함께한 사람: 닉네임 있는 주인(답 없음)과 참여자 p1, p2, p3.
+
+    닉네임 앞글자 주인·하나·둘·셋의 코드 포인트 순서는 둘, 셋, 주인, 하나다.
+    가장 이른 답 순서(p2, p1, p3)와도, 계정을 만든 순서와도 다르다.
+    """
+    return people(viewer, tw.owner, tw.p1, tw.p2, tw.p3)
 
 
 # ---------------------------------------------------------------- 모양
@@ -109,7 +127,8 @@ def test_the_summary_has_the_same_season_as_the_invite_endpoint(
 ) -> None:
     resp = aapi.summary_ok(tw.p1, tw.code)
     assert resp["season"] == aapi.invite(tw.code).json()["season"]
-    assert resp["season"]["answer_count"] == 4
+    # 함께한 사람: 닉네임 있는 주인(답 없음) + 참여자 셋.
+    assert resp["season"]["people_count"] == 4
 
 
 @pytest.mark.parametrize("kind", ["owner", "participant"])
@@ -380,7 +399,7 @@ def test_the_old_tree_path_with_a_trailing_slash_does_not_lead_to_the_summary(
 
 @pytest.mark.parametrize("kind", ["owner", "p1", "p2"])
 @pytest.mark.parametrize("when", ALL_TIMES)
-def test_summary_lists_every_question_in_position_order_with_its_answer_count(
+def test_summary_lists_every_question_in_position_order(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
     clock.set(when(tw))
@@ -391,8 +410,6 @@ def test_summary_lists_every_question_in_position_order_with_its_answer_count(
         q["id"] for q in resp["season"]["questions"]
     ]
     assert [q["question_id"] for q in summary["questions"]] == tw.questions()
-    # 앞 하나: p2_a, p1 / 앞 둘: p2_b, p3 / 뒤: 0개(0도 나온다)
-    assert counts(summary) == [2, 2, 0]
 
 
 async def test_summary_questions_follow_position_not_creation_order(
@@ -410,16 +427,8 @@ async def test_summary_questions_follow_position_not_creation_order(
         str(second.id),
         str(third.id),
     ]
-    assert counts(summary) == [0, 0, 0]
     assert has_mine(summary) == [False, False, False]
-    assert summary["participants"] == []
-
-
-def test_summary_answer_counts_add_up_to_the_season_answer_count(
-    aapi: AnswerApi, tw: AnswerWorld
-) -> None:
-    resp = aapi.summary_ok(tw.owner, tw.code)
-    assert sum(counts(resp["summary"])) == resp["season"]["answer_count"] == 4
+    assert summary["participants"] == [{"nickname": "자리순", "icon": owner.icon, "is_me": True}]
 
 
 @pytest.mark.parametrize(
@@ -436,172 +445,159 @@ def test_has_mine_is_true_only_for_questions_the_viewer_answered(
     assert has_mine(summary_of(aapi, tw.person(kind), tw.code)) == expected
 
 
-def test_counts_and_has_mine_follow_a_new_and_a_deleted_answer(
-    aapi: AnswerApi, tw: AnswerWorld
-) -> None:
+def test_has_mine_follows_a_new_and_a_deleted_answer(aapi: AnswerApi, tw: AnswerWorld) -> None:
     item = aapi.answer(tw.p1, tw.code, tw.q_before_2, "하나 더")
-    s = summary_of(aapi, tw.p1, tw.code)
-    assert counts(s) == [2, 3, 0]
-    assert has_mine(s) == [True, True, False]
+    assert has_mine(summary_of(aapi, tw.p1, tw.code)) == [True, True, False]
     assert has_mine(summary_of(aapi, tw.p2, tw.code)) == [True, True, False]
     assert aapi.delete_answer(tw.p1.token, item["id"]).status_code == 204
-    assert aapi.delete_answer(tw.p1.token, tw.ids["p1"]).status_code == 204
-    # p1은 이제 참여자가 아니다(답 없음): 요약은 null. 남은 참여자에게 보이는 수는 준다.
-    assert aapi.summary_ok(tw.p1, tw.code)["summary"] is None
-    s2 = summary_of(aapi, tw.p2, tw.code)
-    assert counts(s2) == [1, 2, 0]
+    assert has_mine(summary_of(aapi, tw.p1, tw.code)) == [True, False, False]
 
 
-def test_after_reveal_answers_are_counted_under_the_after_reveal_question(
+def test_has_mine_marks_an_after_reveal_answer_under_the_after_reveal_question(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     clock.set(tw.reveal + timedelta(hours=1))
     aapi.answer(tw.p1, tw.code, tw.q_after, "읽고 나니")
     s = summary_of(aapi, tw.p1, tw.code)
-    assert counts(s) == [2, 2, 1]
     assert has_mine(s) == [True, False, True]
     assert has_mine(summary_of(aapi, tw.p2, tw.code)) == [True, True, False]
 
 
-def test_answers_of_other_seasons_are_not_counted_and_their_authors_are_not_listed(
+def test_authors_of_other_seasons_answers_are_not_listed(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     clock.set(tw.reveal)
     s = summary_of(aapi, tw.owner, tw.code)
-    assert counts(s) == [2, 2, 0]
+    assert s["participants"] == world_people(tw, tw.owner)
     assert tw.stranger.nickname not in names(s)
     assert tw.stranger.user_id not in str(s)
 
 
-# ---------------------------------------------------------------- 요약: 참여자
+# ---------------------------------------------------------------- 요약: 함께한 사람
 
 
 @pytest.mark.parametrize("kind", ["owner", "p1", "p2"])
-def test_participants_are_ordered_by_each_ones_earliest_answer(
-    aapi: AnswerApi, tw: AnswerWorld, kind: str
+@pytest.mark.parametrize("when", ALL_TIMES)
+def test_participants_are_everyone_who_took_part_including_the_owner_in_nickname_key_order(
+    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
-    # p2의 답은 1·3번째, p1은 2번째, p3은 5번째: 가장 이른 답 기준이면 p2, p1, p3
-    # (계정을 만든 순서는 p1, p2, p3).
+    # 답 없는 주인(닉네임 있음)도 든다. 순서는 둘, 셋, 주인, 하나
+    # (가장 이른 답 순서 p2, p1, p3와 다름).
+    clock.set(when(tw))
     viewer = tw.person(kind)
-    s = summary_of(aapi, viewer, tw.code)
-    assert s["participants"] == [
-        {"nickname": tw.p2.nickname, "is_me": kind == "p2"},
-        {"nickname": tw.p1.nickname, "is_me": kind == "p1"},
-        {"nickname": tw.p3.nickname, "is_me": kind == "p3"},
-    ]
+    resp = aapi.summary_ok(viewer, tw.code)
+    assert resp["summary"]["participants"] == world_people(tw, viewer)
+    assert resp["season"]["people_count"] == 4
+
+
+# 거는 순서(= 가장 이른 답 순서). 닉네임 그대로 비교하면 "Zeta" < "alpha", "Éclair" < "éa",
+# "❤b" < "❤️a"(U+FE0F > "b")이지만 `nickname_key`(소문자, U+FE0F 지움)로는 반대다.
+MIXED = ["🎄트리", "하늘", "Zeta", "가나다", "❤b", "alpha", "9lives", "❤\ufe0fa", "Éclair", "éa"]
+# 계약 순서: `nickname_key` 코드 포인트 오름차순. 주인 "Mango"(답 없음)가 사이에 든다.
+MIXED_ORDER = [
+    "9lives",
+    "alpha",
+    "Mango",
+    "Zeta",
+    "éa",
+    "Éclair",
+    "❤\ufe0fa",
+    "❤b",
+    "가나다",
+    "하늘",
+    "🎄트리",
+]
+
+
+def test_participants_with_mixed_script_nicknames_are_ordered_by_nickname_key_code_points(
+    aapi: AnswerApi, clock: FakeClock
+) -> None:
+    owner = aapi.person("Mango")
+    season = aapi.new_season(owner, ["무엇이 남았나요?"])
+    code, qid = season["invite_code"], season["questions"][0]["id"]
+    members = [aapi.person(n) for n in MIXED]
+    for i, p in enumerate(members):
+        clock.advance(timedelta(seconds=1))
+        aapi.answer(p, code, qid, f"답{i}")
+    assert sorted(MIXED_ORDER, key=nickname_key_of) == MIXED_ORDER  # 기대값 자체 확인
+    for viewer in (owner, members[0]):
+        got = summary_of(aapi, viewer, code)["participants"]
+        assert [p["nickname"] for p in got] == MIXED_ORDER
+        assert [p["is_me"] for p in got] == [n == viewer.nickname for n in MIXED_ORDER]
 
 
 def test_a_participant_with_several_answers_appears_once(aapi: AnswerApi, tw: AnswerWorld) -> None:
     s = summary_of(aapi, tw.p1, tw.code)
     assert tw.p2.nickname is not None
     assert names(s).count(tw.p2.nickname) == 1
-    assert len(s["participants"]) == 3
+    assert len(s["participants"]) == 4
 
 
-def test_participant_order_uses_the_earliest_remaining_answer_after_a_delete(
+def test_an_owner_who_also_answered_appears_once(aapi: AnswerApi, tw: AnswerWorld) -> None:
+    aapi.answer(tw.owner, tw.code, tw.q_before_2, "주인도 답")
+    resp = aapi.summary_ok(tw.p1, tw.code)
+    assert resp["summary"]["participants"] == world_people(tw, tw.p1)
+    assert resp["season"]["people_count"] == 4
+
+
+def test_an_owner_without_a_nickname_is_not_among_the_people_who_took_part(
+    aapi: AnswerApi,
+) -> None:
+    owner = aapi.person()  # 닉네임을 정하지 않은 주인
+    guest = aapi.person(f"손님{secrets.token_hex(3)}")
+    season = aapi.new_season(owner, ["무엇이 고마웠나요?"])
+    code, qid = season["invite_code"], season["questions"][0]["id"]
+    resp = aapi.summary_ok(owner, code)
+    assert resp["viewer"] == {"is_owner": True, "is_participant": False}
+    assert resp["summary"]["participants"] == []
+    assert resp["season"]["people_count"] == 0
+    aapi.answer(guest, code, qid, "따뜻한 저녁")
+    assert aapi.summary_ok(owner, code)["summary"]["participants"] == people(owner, guest)
+    assert aapi.invite(code).json()["season"]["people_count"] == 1
+
+
+async def test_a_full_season_lists_all_1001_people_on_one_response(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # 계약: 답 1000개 시즌의 `participants`는 참여자 1000 + 답 없는 주인 = 최대 1001, 페이지 없음.
+    owner = aapi.person("주인")
+    season = aapi.new_season(owner, ["하나"])
+    at = aapi.clock() - timedelta(hours=1)
+    nicknames = [f"{secrets.token_hex(4)}참" for _ in range(1000)]
+    user_ids = await insert_users(auth_db, nicknames, at)
+    qid = season["questions"][0]["id"]
+    await insert_answers(
+        auth_db,
+        [
+            {"question_id": qid, "user_id": u, "author_nickname": n, "created_at": at}
+            for u, n in zip(user_ids, nicknames, strict=True)
+        ],
+    )
+    resp = aapi.summary_ok(owner, season["invite_code"])
+    assert resp["season"]["people_count"] == 1001
+    expected = sorted([*nicknames, "주인"], key=nickname_key_of)
+    assert names(resp["summary"]) == expected
+
+
+def test_a_participant_who_deletes_every_answer_leaves_the_people_who_took_part(
     aapi: AnswerApi, tw: AnswerWorld
 ) -> None:
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_a"]).status_code == 204
-    s = summary_of(aapi, tw.p2, tw.code)
-    assert s["participants"] == [
-        {"nickname": tw.p1.nickname, "is_me": False},
-        {"nickname": tw.p2.nickname, "is_me": True},
-        {"nickname": tw.p3.nickname, "is_me": False},
-    ]
-
-
-def test_participants_with_the_same_earliest_created_at_are_ordered_by_answer_id_string(
-    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
-) -> None:
-    same = clock.advance(timedelta(seconds=1))
-    first_ids: dict[str, str] = {}
-    people = [aapi.person(f"같은때{i}{secrets.token_hex(2)}") for i in range(6)]
-    for p in people:
-        clock.set(same)
-        assert p.nickname is not None
-        first_ids[p.nickname] = aapi.answer(p, tw.code, tw.q_before, "같은 시각")["id"]
-    # 같은 사람의 더 늦은 답은 순서에 영향이 없다.
-    clock.set(same + timedelta(seconds=1))
-    for p in people[:3]:
-        aapi.answer(p, tw.code, tw.q_before_2, "나중 답")
-    tied = sorted(first_ids, key=lambda n: first_ids[n])
-    s = summary_of(aapi, tw.owner, tw.code)
-    assert names(s) == [tw.p2.nickname, tw.p1.nickname, tw.p3.nickname, *tied]
-
-
-def _uuid_with_prefix(prefix: str) -> str:
-    """id 문자열 순서를 정하기 위해 앞 8자리를 고른 UUID."""
-    return str(uuid.UUID(prefix + uuid.uuid4().hex[8:]))
-
-
-@pytest.mark.parametrize("insert_order", ["low-id-first", "low-id-last"])
-async def test_a_participants_earliest_answer_among_same_created_at_answers_is_the_lowest_id(
-    aapi: AnswerApi, tw: AnswerWorld, engine: Any, insert_order: str
-) -> None:
-    # 계약: 참여자 순서는 각자 "가장 이른 답"의 (`created_at`, `id` 문자열) 오름차순.
-    # A의 답 셋이 모두 같은 `created_at`이면 A의 가장 이른 답은 id가 가장 작은 것(a_low)이다.
-    # B의 유일한 답도 같은 `created_at`이고 id가 a_low와 A의 나머지 답 사이에 온다.
-    # 그래서 A가 B보다 앞이다. A의 답을 id 없이 고르면(나머지 둘 중 하나) B가 앞이 된다.
-    a = aapi.person(f"에이{secrets.token_hex(3)}")
-    b = aapi.person(f"비{secrets.token_hex(3)}")
-    same = aapi.clock() + timedelta(seconds=1)
-    a_low = _uuid_with_prefix("10000000")
-    b_id = _uuid_with_prefix("80000000")
-    a_high = [_uuid_with_prefix("c0000000"), _uuid_with_prefix("f0000000")]
-    a_rows = [
-        {"id": i, "question_id": q, "user_id": a.user_id, "author_nickname": a.nickname}
-        for i, q in zip([a_low, *a_high], [tw.q_before, tw.q_before_2, tw.q_after], strict=True)
-    ]
-    if insert_order == "low-id-last":
-        a_rows.reverse()
-    b_row = {
-        "id": b_id,
-        "question_id": tw.q_before,
-        "user_id": b.user_id,
-        "author_nickname": b.nickname,
-    }
-    rows = [{**r, "created_at": same} for r in [*a_rows, b_row]]
-    await insert_answers(engine, rows)
-    assert a_low < b_id < min(a_high)
-    aapi.clock.advance(timedelta(seconds=5))
-    s = summary_of(aapi, tw.owner, tw.code)
-    assert s["participants"] == [
-        {"nickname": tw.p2.nickname, "is_me": False},
-        {"nickname": tw.p1.nickname, "is_me": False},
-        {"nickname": tw.p3.nickname, "is_me": False},
-        {"nickname": a.nickname, "is_me": False},
-        {"nickname": b.nickname, "is_me": False},
-    ]
-    s_b = summary_of(aapi, b, tw.code)
-    assert names(s_b) == [tw.p2.nickname, tw.p1.nickname, tw.p3.nickname, a.nickname, b.nickname]
-
-
-def test_the_owner_without_answers_is_not_a_participant_but_gets_a_summary(
-    aapi: AnswerApi, tw: AnswerWorld
-) -> None:
-    s = summary_of(aapi, tw.owner, tw.code)
-    assert tw.owner.nickname not in names(s)
-    assert not any(p["is_me"] for p in s["participants"])
-
-
-def test_the_owner_appears_last_after_answering(aapi: AnswerApi, tw: AnswerWorld) -> None:
-    aapi.answer(tw.owner, tw.code, tw.q_before_2, "주인도 답")
-    s = summary_of(aapi, tw.owner, tw.code)
-    assert s["participants"] == [
-        {"nickname": tw.p2.nickname, "is_me": False},
-        {"nickname": tw.p1.nickname, "is_me": False},
-        {"nickname": tw.p3.nickname, "is_me": False},
-        {"nickname": tw.owner.nickname, "is_me": True},
-    ]
+    assert aapi.summary_ok(tw.p1, tw.code)["summary"]["participants"] == world_people(tw, tw.p1)
+    assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
+    resp = aapi.summary_ok(tw.p1, tw.code)
+    assert resp["summary"]["participants"] == people(tw.p1, tw.owner, tw.p1, tw.p3)
+    assert resp["season"]["people_count"] == 3
 
 
 def test_participant_nickname_is_the_current_nickname(aapi: AnswerApi, tw: AnswerWorld) -> None:
     new = f"바뀐{secrets.token_hex(3)}"
     r = aapi.put_nickname(tw.p1.token, {"nickname": new})
     assert r.status_code == 200, r.text
+    tw.p1.nickname = new
     s = summary_of(aapi, tw.p2, tw.code)
-    assert names(s) == [tw.p2.nickname, new, tw.p3.nickname]
-    assert tw.p1.nickname not in names(s)
+    assert s["participants"] == world_people(tw, tw.p2)
+    assert new in names(s)
 
 
 @pytest.mark.parametrize("kind", ["owner", "p1", "p2"])
@@ -625,7 +621,7 @@ def test_an_account_that_cannot_view_gets_summary_null_and_no_nicknames(
     r = aapi.summary(tw.stranger.token, tw.code)
     resp = aapi.summary_ok(tw.stranger, tw.code)
     assert resp["summary"] is None
-    assert resp["season"]["answer_count"] == 4
+    assert resp["season"]["people_count"] == 4
     for p in (tw.owner, tw.p1, tw.p2, tw.p3):
         assert p.nickname and p.nickname not in r.text
     for body in tw.bodies.values():
@@ -805,12 +801,7 @@ def test_summary_rules_hold_for_any_viewer_at_any_time(
                 assert p.nickname and p.nickname not in r.text
             return
         s = resp["summary"]
-        assert counts(s) == [2, 2, 0]
         assert has_mine(s) == expected_has_mine[kind]
-        assert s["participants"] == [
-            {"nickname": tw.p2.nickname, "is_me": kind == "p2"},
-            {"nickname": tw.p1.nickname, "is_me": kind == "p1"},
-            {"nickname": tw.p3.nickname, "is_me": False},
-        ]
+        assert s["participants"] == world_people(tw, viewer)
 
     check()

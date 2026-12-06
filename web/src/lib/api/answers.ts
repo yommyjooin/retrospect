@@ -1,24 +1,22 @@
 // 답 응답 → 화면 모델(web-client-rules.md 1-1). 남의 본문을 그리는 부품은 OpenAnswer만 받는다.
 // 서버가 공개 전 남의 본문을 주지 않는 것이 먼저다(AGENTS.md). 이 변환은 "들어와도 그리지 않는다"를 더한다.
 
+import type { components } from './schema';
+import type { IconWire } from './wire';
+
 /**
- * 계약 answers.md "답 (AnswerItem)"을 옮긴 응답 모양.
- * 가정: 서버 OpenAPI에 응답 스키마가 없어서(2026-12-05 스냅샷) 생성 타입으로 쓸 수 없다.
- * 서버가 응답 모델을 OpenAPI에 내면 schema.d.ts의 타입으로 바꾸고 이 선언을 지운다.
+ * 답 한 행의 응답 모양(계약 answers.md "답 (AnswerItem)").
+ * 서버 OpenAPI의 `AnswerItem` 스키마에서 생성한 타입이다(#86). 손으로 고치지 않는다.
+ * 생성 타입은 lib/api 밖에서 import하지 않으므로(lint) 밖에는 이 이름으로 내보낸다.
  */
-export interface AnswerItemWire {
-	id: string;
-	question_id: string;
-	author_nickname: string;
-	created_at: string;
-	body: string | null;
-	is_mine: boolean;
-}
+export type AnswerItemWire = components['schemas']['AnswerItem'];
 
 interface AnswerBase {
 	readonly id: string;
 	readonly questionId: string;
 	readonly authorNickname: string;
+	/** 쓴 계정의 지금 아이콘(계약 answers.md AnswerItem.author_icon) */
+	readonly authorIcon: IconWire;
 	readonly createdAt: string;
 }
 export interface MyAnswer extends AnswerBase {
@@ -51,6 +49,7 @@ export function toAnswerView(item: AnswerItemWire, { revealed }: AnswerViewOptio
 		id: item.id,
 		questionId: item.question_id,
 		authorNickname: item.author_nickname,
+		authorIcon: item.author_icon,
 		createdAt: item.created_at
 	};
 	if (item.is_mine) {

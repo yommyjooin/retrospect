@@ -79,6 +79,7 @@ curl localhost:8080/auth/me -H "Authorization: Bearer $TOKEN"
 curl -X POST localhost:8080/auth/logout -H "Authorization: Bearer $TOKEN"   # 204
 ```
 
+요청 제한은 번호당 60초 간격, 1시간 10번, 24시간 20번이다(로그인과 계정 삭제 인증번호를 함께 센다).
 제한·잠금·세션 상태는 모두 DB에 있다(앱 재시작, 서버 여러 대에서도 같다). 마이그레이션 `0003` 이상이 필요하다.
 
 ### 시즌과 초대 코드 (계약: `docs/architecture/contracts/seasons.md`)
@@ -105,13 +106,19 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자를
 무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자는 받지 않는다. 계약 "닉네임 규칙").
-마이그레이션 `0008` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
+처음에는 `POST /me/profile`로 닉네임과 사람 아이콘을 함께 짓고(후보는 `POST /me/icon-candidates`), `PUT /me/nickname`은
+바꾸기만 한다. 마이그레이션 `0009` 이상이 필요하다. 유니코드 기준이 파이썬 `unicodedata`라 파이썬은 3.12(`.python-version`,
 Unicode 15.0.0)로 고정한다. venv가 다른 버전이면 `uv venv --python 3.12`로 다시 만든다.
 
 ```bash
 curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken
+  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required
 curl localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN"            # 200 {"nickname": ... | null}
+curl -X POST localhost:8080/me/icon-candidates -H "Authorization: Bearer $TOKEN"  # 200 {"candidates":[Icon x 8]}, 1분 10·1시간 100 넘으면 429
+curl -X POST localhost:8080/me/profile -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"nickname":"지니","icon":{"skin":0,"hair_style":1,"hair_color":2,"headwear":0,"headwear_color":0,"accessory":1,"accessory_color":3,"outfit_color":4,"scarf_color":5}}'
+                                                     # 201 처음 짓기, 같은 것을 다시 보내면 200, 겹치면 409
+curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon"} (둘 다 null 가능)
 curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
                                          # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}
@@ -144,6 +151,23 @@ curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
 삭제는 한 트랜잭션이다: 내 답, 남의 답이 없는 내 시즌(질문·답 포함), 세션, 이 번호의 인증번호·번호 상태,
 계정 행을 지우고, 남의 답이 있는 내 시즌은 주인만 비운다(주인 없는 시즌: 초대 코드로는 열리고 `/seasons`에는
 나오지 않는다). DB 오류면 전부 롤백되고 503이며 인증번호는 쓰이지 않은 채로 남는다.
+
+### OpenAPI (`/openapi.json`, #86)
+
+웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
+(200·201·202·204)와 응답 모델, 오류 상태 코드가 있다. 오류 응답은 모두 `Error`(`{"error": str}`)를 가리키고,
+그 엔드포인트가 내는 오류 코드는 응답 설명에 적는다. 예외는 `/health/db`의 503(`DatabaseHealth`).
+
+- 문서 모델은 라우터 모듈 안의 `_` 이름(`create_model("AnswerItem", ...)`)이다. 엔드포인트는 모든 분기에서
+  `Response`를 직접 돌려주므로 `response_model`은 응답을 바꾸지 않는다. 응답을 만드는 코드와 문서 모델을 함께 고친다.
+- 본문·쿼리는 직접 읽고(검사 순서와 오류 코드가 계약대로) `openapi_extra`로 문서에만 적는다. 그래서 FastAPI의
+  422는 나지 않고, `app.main._Api.openapi`가 자동 422를 지운다.
+- `tests/unit/test_openapi.py`가 엔드포인트별 상태 코드 스냅샷과 실제 응답이 문서 모델에 맞는지 본다.
+  상태 코드나 응답 키를 바꾸면 이 테스트도 같이 고친다.
+
+```bash
+uv run python -c "import json; from app.main import app; print(json.dumps(app.openapi(), ensure_ascii=False, indent=2))" > openapi.json
+```
 
 ## 검사와 테스트
 
@@ -190,7 +214,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 ## 규칙 (요약)
 
-- 공개일 전 남의 답 본문은 SQL 조회 단계에서부터 빠진다 (`app/services/answering.py` `list_answer_page`). 시즌·초대 코드 조회는 답 개수만 센다 (`app/services/seasons.py`). 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
+- 공개일 전에는 남의 답 행 자체가 SQL 조회에서 빠진다(WHERE `answers.user_id = 보는 계정`, `app/services/answering.py` `list_answer_page`). 시즌·초대 코드 조회의 `app/services/seasons.py`는 답을 읽지 않고, 초대 코드 조회는 함께한 사람 수(`answering.people_count`)만 센다. 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 답 행을 읽지 않는다 (`app/services/answering.py`).
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만.
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/services/auth.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
 - 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답) → 데이터 행 (`app/api/common.py`, `app/services/account_delete.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/services/auth.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).

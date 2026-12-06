@@ -1,0 +1,114 @@
+// 초대 코드로 시즌 열기(계약 seasons GET /invites/{code}, answers GET /invites/{code}/summary).
+// 화면 모델에는 개수(answer_count)를 두지 않는다(flows 2 "없는 것", 12-04 Q2-5). 남의 닉네임은 서버가 볼 수 있는 계정에만 준다.
+import {
+	send,
+	type IconWire,
+	type InviteResultWire,
+	type InviteSeasonWire,
+	type SummaryResultWire
+} from '#lib/api/index.js';
+import { startSession } from '#lib/features/auth/index.js';
+
+export type QuestionPhase = 'before_reveal' | 'after_reveal';
+
+export interface SeasonQuestion {
+	readonly id: string;
+	readonly position: number;
+	readonly text: string;
+	readonly phase: QuestionPhase;
+}
+
+/** 초대 코드로 연 시즌(로그인 없이 받는 값). 개수는 버린다 */
+export interface InviteSeason {
+	/** 보여주는 형 XXXX-XXXX */
+	readonly code: string;
+	readonly title: string;
+	/** 서버가 준 UTC 시각(ISO) */
+	readonly revealAt: string;
+	/** position 오름차순 */
+	readonly questions: readonly SeasonQuestion[];
+}
+
+export interface SeasonParticipant {
+	readonly nickname: string;
+	readonly isMe: boolean;
+	/** 그 계정의 지금 아이콘(계약 answers.md SeasonSummary.participants[].icon, #76 2a) */
+	readonly icon: IconWire;
+}
+
+/** 로그인한 사람에게 더 보이는 것(시즌 요약). 개수는 버린다 */
+export interface SeasonViewer {
+	readonly isParticipant: boolean;
+	readonly isOwner: boolean;
+	/** 볼 수 있는 계정이 아니면 빈 목록 */
+	readonly participants: readonly SeasonParticipant[];
+	/** 내 답이 있는 질문 id */
+	readonly answered: ReadonlySet<string>;
+}
+
+export type LoadResult<T> = { kind: 'ok'; value: T } | { kind: 'not_found' } | { kind: 'offline' };
+
+const CODE_CHARS = /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/;
+
+/**
+ * 계약 seasons normalize_invite_code와 같은 규칙: `-`·공백·탭을 빼고, 대문자로, O→0, I·L→1.
+ * Crockford Base32 8글자가 아니면 null(서버도 404). 돌려주는 값은 보여주는 형 XXXX-XXXX.
+ */
+export function normalizeInviteCode(raw: string): string | null {
+	const s = raw
+		.replace(/[- \t]/g, '')
+		.replace(/[a-z]/g, (c) => c.toUpperCase())
+		.replace(/O/g, '0')
+		.replace(/[IL]/g, '1');
+	return CODE_CHARS.test(s) ? `${s.slice(0, 4)}-${s.slice(4)}` : null;
+}
+
+function toSeason(w: InviteSeasonWire): InviteSeason {
+	return {
+		code: w.invite_code,
+		title: w.title,
+		revealAt: w.reveal_at,
+		questions: [...w.questions]
+			.sort((a, b) => a.position - b.position)
+			.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.answer_phase }))
+	};
+}
+
+/** GET /invites/{code}. code는 normalizeInviteCode를 거친 값 */
+export async function loadInvite(code: string): Promise<LoadResult<InviteSeason>> {
+	const api = await startSession();
+	const res = await send<InviteResultWire>(api, 'GET', '/invites/{code}', { params: { code } });
+	if (res.ok) return { kind: 'ok', value: toSeason(res.data.season) };
+	if (res.status === 404) return { kind: 'not_found' };
+	return { kind: 'offline' };
+}
+
+export type ViewerResult = LoadResult<SeasonViewer> | { kind: 'unauthorized' };
+
+/** GET /invites/{code}/summary(로그인한 사람만). 질문별 개수는 화면 모델에 넣지 않는다 */
+export async function loadViewer(code: string): Promise<ViewerResult> {
+	const api = await startSession();
+	const res = await send<SummaryResultWire>(api, 'GET', '/invites/{code}/summary', { params: { code } });
+	if (!res.ok) {
+		if (res.status === 401) return { kind: 'unauthorized' };
+		if (res.status === 404) return { kind: 'not_found' };
+		return { kind: 'offline' };
+	}
+	const s = res.data.summary;
+	return {
+		kind: 'ok',
+		value: {
+			isParticipant: res.data.viewer.is_participant,
+			isOwner: res.data.viewer.is_owner,
+			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
+			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : [])
+		}
+	};
+}
+
+const chipFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
+
+/** 공개일 칩의 날짜: 한국 시간 "12월 25일"(frontend.md 3절: 서버 UTC → 화면 한국 시간) */
+export function revealDay(revealAt: string): string {
+	return chipFormat.format(new Date(revealAt));
+}

@@ -76,6 +76,8 @@
 5. 레이아웃이 함께 줄어드는 환경(Android Chrome, Capacitor)에서는 `--kb`가 0이 된다. iOS Safari에서만 키보드 높이가 된다. 그래서 코드 길이 하나다.
 - 가정: iOS Safari에서 입력칸에 포커스하면 페이지가 스크롤되어 `offsetTop`이 생긴다. 4단계 식이 그것을 뺀다. 실제 기기로 확인한다(아이폰 1대 이상).
 - 키보드 높이를 숫자로 고정하지 않는다. 시안의 336px는 그림 값이다(flow-01-entry.md "키보드가 열렸을 때").
+- 적용(#87): `web/src/lib/ui/viewport.ts`의 `watchKeyboard()`(액션이 아니라 함수다. 멈추는 함수를 돌려준다). 시작할 때 한 번 적고 `visualViewport`의 `resize`·`scroll`, `window`의 `resize`에 다시 적는다. `<html>`에 `--kb: NNpx`를 적고, 키보드가 있을 때(`--kb` > 0)만 `data-kb` 속성을 단다. CSS는 `var(--kb, 0px)`로 읽는다. 앱 시작 때 한 번 부르는 자리는 첫 화면 이슈에서 정한다.
+- 적용(#89): `routes/+layout.svelte`의 `$effect`가 `watchKeyboard()`를 한 번 부른다.
 
 ### 2-3. 부품과 액션 (추천 이름)
 
@@ -88,6 +90,8 @@
 | `use:autofocus` | 종이 글쓰기, 번호 칸, 인증번호 칸에만. 닉네임 칸에는 주지 않는다 | flow-01-entry.md 356행(system.md 8-4는 번호 칸을 넣지 않는다, `web-client-rules.md` 3-4) |
 | `PaperWriter`(종이 글쓰기) | "걸기"는 헤더 오른쪽이라 늘 보인다. 아래 줄("…로 걸어요")은 키보드 바로 위 | system.md 8-4 |
 
+- 적용(#89): `PaperWriter`는 `features/answer/PaperWriter.svelte`다(화면 전체 종이, 머리의 "걸기", 아래 줄은 `--kb` 위). 저절로 포커스는 `use:autofocus` 액션 대신 그 화면이 마운트 때 `focus()`한다: 글쓰기 입력칸, 번호 칸, 인증번호 칸. 닉네임 칸은 주지 않는다. 토스트는 `lib/ui/Toast.svelte`(`role="status"` 자리는 늘 있고 글이 있을 때만 보인다, 2초). `FormScroll`(닉네임 짓기 스크롤 규칙 `fitNick`)은 아직 없다: 닉네임 짓기는 로그인 시트 안 한 스크롤 영역이다(남은 것).
+- 적용(#87): `BottomAction`은 `bottom: calc(max(var(--kb), env(safe-area-inset-bottom)) + 12px)`다. 키보드가 있으면 안전 영역은 키보드 뒤라 `--kb`가 더 크다. `TabBar`(props `items: { href, label }[]`, `current`)는 `html[data-kb]`에서 `display: none`이다. 지금 탭은 `aria-current="page"`와 밑줄(색만으로 알리지 않음). `href`는 앱 경로이고 `TabBar`가 SvelteKit `resolve()`로 기본 경로를 붙인다(lint `svelte/no-navigation-without-resolve`). 경로가 경로 표에 있는지는 쓰는 쪽이 맞춘다. `FormScroll`, `use:autofocus`, `PaperWriter`는 그 화면 이슈에서 만든다.
 - 입력칸 글자는 16px 이상이다(system.md 1-5 규칙 7). 이유: 아이폰은 16px 미만 칸에 포커스하면 화면을 확대한다.
 - 입력 속성(`type`, `inputmode`, `enterkeyhint`, `autocomplete`)은 system.md 8-2와 flow-01-entry.md "입력 칸 규칙"을 따른다. 둘이 다른 곳(번호 `autocomplete`, 저절로 포커스 범위)은 나중 문서인 flow-01을 따른다. 차이 목록은 `web-client-rules.md` 3-4. 번호·초대 코드·인증번호 마스크(커서, 붙여넣기, 한글 IME, 보낼 값)는 `web-client-parts.md` 3절.
 
@@ -102,15 +106,18 @@
 - 입력 부품 `Field`는 `label`과 `error` 두 글 자리만 받는다. `placeholder` 속성을 받지 않는다(9-3 자리표시자 없음).
 - 칸 아래는 오류 자리다. 오류가 없으면 비어 있다. 오류 글은 `aria-describedby`로 칸에 잇고 칸에 `aria-invalid="true"`를 단다(system.md 8-1).
 - 화면 머리 부품 `ScreenHead`는 `title`과 `line`(0개 또는 1개)만 받는다(9-1 "제목, 한 줄, 오류").
+- 적용(#87): `web/src/lib/ui/Field.svelte`(props `label`, `error`, `value`, 나머지 input 속성. `placeholder`는 props 타입에 없고 실행 중에도 버린다). id는 `$props.id()`로 만들어 한 화면의 칸끼리 겹치지 않는다. 오류 자리 `<p role="alert">`는 늘 있고 오류가 없으면 비어 있다. 오류가 있을 때만 `aria-invalid="true"`와 `aria-describedby`를 단다. 바탕은 종이(`.surface-paper`) 위를 기준으로 대비를 맞춘다(PM 결정: test-designer 해석 채택). `web/src/lib/ui/ScreenHead.svelte`(props `title`, `line?`. 제목은 `<h1>` `--t-screen`, 한 줄은 `--t-body` `--tx-sub`).
 - 예외(결정 12-05, mobile-a4.md 221행): 종이 글쓰기의 흐린 안내 "떠오르는 대로 한 줄이면 충분해요"는 둔다. system.md 9-6과 flow-01-entry.md "PM 확인 4"는 아직 미정으로 적혀 있다(문서 차이, `web-client-rules.md` 3-4). `PaperWriter`만 이 글을 그린다. 입력칸 `placeholder`가 아니라 빈 종이 위 글로 그린다(대비 4.5:1을 지킬 수 있게).
 
 ### 3-2. 오류 코드 → 문구
 
 - 결정(frontend.md 2절): 문구는 `features/<기능>/messages.ts`에 모은다. 문구 자체는 content-writer가 쓴다.
 - 기능과 상관없는 문구(연결 끊김, `unavailable`, 모르는 오류)는 `lib/ui/messages.ts`에 둔다(추천).
+- 적용(#87): `web/src/lib/ui/messages.ts`에 자리(키)와 임시 문구만 둔다: `commonMessages`(`offlineTitle`, `offlineLine`, `retry`, `unavailable`, `unknown`), `waitMessages`(`short`, `hour`, `day`, `locked`). 임시 문구는 flow-01-entry.md 339·342행을 그대로 옮겼다. `unavailable`·`unknown`은 문서에 문구가 없어 "임시"로 표시했다. 문구 확정은 content-writer 몫이다.
 - 같은 오류 코드도 엔드포인트마다 뜻이 다르다(예: `invalid_code`는 로그인 확인과 계정 삭제 확인). 그래서 표의 키는 "엔드포인트 + 코드"다.
 - 타입: 생성된 OpenAPI 타입에는 오류 코드 목록이 없다(가정: 서버가 오류 본문 스키마를 문자열로만 낸다). 그래서 `lib/api/errors.ts`에 계약 문서의 오류 코드를 엔드포인트별 문자열 유니언으로 적는다. 각 `messages.ts`는 `satisfies Record<그 엔드포인트의 코드, string>`으로 빠진 코드가 없게 한다.
 - 모르는 코드가 오면 `lib/ui/messages.ts`의 일반 문구를 보인다. 응답 본문을 화면에 그대로 보이지 않는다.
+- 적용(#89): 문구는 `features/auth/messages.ts`(로그인·닉네임), `features/season/messages.ts`(마당·링크 오류·첫 주소), `features/answer/messages.ts`(질문 시트·글쓰기·토스트)에 임시 문구로 모았다(flow-01-entry.md "문구" 표의 자리 문구). 오류 키는 "엔드포인트 + 코드" 문자열이다. `lib/api/errors.ts`의 코드 유니언과 `satisfies` 검사는 아직 없다(남은 것). 요청 결과는 `lib/api/result.ts`의 `send()`가 `{ ok, status, error, retryAfter }`로 바꾼다(끊김은 `status: 0`, `error: 'network'`). 연결 끊김은 `commonMessages.offlineTitle`, 그 밖의 실패는 `commonMessages.unavailable`을 칸 아래에 보인다.
 
 ### 3-3. 429 `Retry-After`로 문구 고르기 (12-05 결정: 계약을 바꾸지 않고 길이로 짐작)
 
@@ -127,6 +134,7 @@
 - 헤더를 못 읽으면(없음, 숫자 아님): 추천은 `short` 60초다. 이유: 다시 받기 간격과 같아 가장 흔한 경우다. 틀리면 다음 요청이 다시 429를 받아 바로잡힌다.
 - 기다림은 빨간 오류가 아니라 기다림 꼬리표(`role="status"`, 먹 글)다. 남은 초를 스크린리더 실시간 알림으로 읽지 않는다(flow-01-entry.md).
 - 시각("오후 5시 41분부터")은 쓰지 않는다(12-05).
+- 적용(#87): `web/src/lib/features/auth/wait.ts`. `endpoint`는 `'POST /auth/otp/request'` 같은 "메서드 경로" 문자열(타입 `WaitEndpoint`)이다. 헤더가 없거나 숫자가 아니면(`null`, `NaN`) 받기 요청은 `short`, 확인 요청은 `locked`다. 고르기는 이 함수, 문구는 `lib/ui/messages.ts`의 `waitMessages`다.
 
 ## 4. 장면 엔진
 

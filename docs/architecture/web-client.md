@@ -52,6 +52,12 @@
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
+- 적용(#89):
+  1. `/`(`routes/+page.svelte` → `features/season` `CodeEntry`): 로그인 여부와 상관없이 코드 입구다. 로그인 뒤 시즌 목록은 다음 이슈다. "새 시즌 만들기"는 시즌 만들기 화면이 없어 꺼 둔 버튼이다.
+  2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.
+  3. 모르는 경로: `routes/+error.svelte`가 초대 코드 404와 같은 `LinkError`를 그린다. 데모 경로(`/demo/*`, `/dev/*`)의 운영 빌드 404도 이 화면이다.
+  4. `/i/{code}/write/{questionId}` 경로는 만들지 않았다. 종이 글쓰기는 shallow routing 기록이다(`App.PageState.writer`). 이유: 로그인 시트를 닫거나 뒤로 가면 같은 글쓰기로 돌아와야 하고(flows 3 분기표), 걸리면 시트·글쓰기·로그인 기록을 한 번에 돌아가 마당으로 온다(`history.go(-n)`).
+  5. 기록 순서: 마당 `{}` → 질문 시트 `{sheet}` → 글쓰기 `{sheet, writer}` → 로그인 시트 `{sheet, writer, login}`. 로그인 단계(번호·인증번호·닉네임)는 기록을 쌓지 않는다. 뒤로 한 번이면 로그인 시트가 닫히고 글쓰기로 돌아온다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
 
@@ -127,6 +133,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 3. `no-restricted-globals`·`no-restricted-properties`로 아래를 정해진 폴더 밖에서 막는다.
    - `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie`, `BroadcastChannel`, `navigator.vibrate`, `navigator.share` → `lib/platform/`만.
    - `fetch` → `lib/api/`만.
+   - 한계: 이름으로만 막는다. `const w = window; w.localStorage` 같은 별칭은 잡지 못한다(`web-client-rules.md` 1절 "한계").
 4. eslint-plugin-svelte `svelte/no-at-html-tags`를 켠다. 이유: `{@html}`은 XSS 길이다. XSS가 나면 스크립트가 로그인한 사람으로 요청을 보낸다(`web-client-auth.md` 2-5).
 5. 기능끼리는 `index.ts`만: `no-restricted-imports` 정규식 `^#lib/features/[^/]+/(?!index\.js$)`와 기능 폴더별 zone으로 막는다.
 6. 생성 타입(`lib/api/schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(`no-restricted-imports`, `web-client-rules.md` 1-1).
@@ -168,13 +175,19 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 1. 처음 온 사람이 종이 글쓰기에서 쓴다. 3-2 규칙으로 기기에 저장된다.
 2. "걸기"를 누른다. 로그인 전이면 로그인 시트가 글쓰기 위에 열린다(shallow routing).
 3. 번호 → 인증번호(`POST /auth/otp/verify`) → 세션을 받는다(웹: 서버가 쿠키를 준다, 앱: 토큰을 저장한다, `web-client-auth.md` 2-2·3절).
-4. `GET /me/nickname`이 `null`이면 닉네임 짓기 화면을 연다. 버튼은 "이 이름으로 걸기"다(12-05 Q4-7).
+4. `GET /me/nickname`(또는 `GET /me/profile`)이 `null`이면 닉네임 짓기 화면을 연다. 얼굴은 서버 후보(`POST /me/icon-candidates`, 한 번에 8개)에서 보인다. 웹은 아이콘을 뽑지 않는다. 버튼은 "이 이름으로 걸기"다(12-05 Q4-7). 누르면 `POST /me/profile {"nickname", "icon"}`으로 닉네임과 보인 얼굴을 함께 저장한다(#76 2a, 12-06 대표). 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다(닉네임이 없는 계정이면 `409 profile_required`, 바꾸기 전용). 후보·임시 저장·오류는 `web-client-scene.md` 3-3·3-4.
 5. 시즌 요약에서 그 질문의 `has_mine`을 본다. `summary`가 `null`(아직 볼 수 있는 계정이 아님)이면 내 답이 없다고 본다. `true`면 두 답을 보여 주고 고르게 한다(12-05 Q3-8). 고르지 않은 답의 처리는 #76 계약을 따른다(예정).
 6. `POST /invites/{code}/answers`에 기기의 글을 보낸다.
 7. 성공(201): 쓰던 글을 지운다. 마당으로 돌아가 "걸었어요" 토스트를 띄운다.
 8. 실패: 글은 그대로 둔다. 닉네임을 다시 묻지 않는다. 글쓰기에 "걸지 못했어요. 다시 걸어 주세요" 띠를 띄운다(12-05 Q4-7).
 
 - "걸려던 것"(초대 코드, 질문)은 메모리에 둔다. 문자 인증은 화면을 떠나지 않기 때문이다.
+- 적용(#89, `routes/i/[code]/+page.svelte`가 조립, 규칙은 `features/answer` `hang.ts`·`features/auth` `LoginSheet.svelte`):
+  1. 걸기를 누르면 먼저 쓰던 글을 바로 저장한다(로그인한 사람도. 끊겨도 글이 남는다). 거는 중에는 다시 눌러도 요청이 하나다.
+  2. 로그인 전이면 로그인 시트(처음 단계), 로그인했는데 닉네임이 없으면 닉네임 짓기부터 연다. 인증번호 확인 뒤에는 늘 `GET /me/nickname`으로 닉네임을 본다(`is_new_user`만 믿지 않는다). 사실(12-06): #89 코드의 닉네임 짓기는 아직 웹이 얼굴을 정하고 `PUT /me/nickname`으로 저장한다. 위 4단계로 옮기는 것은 예정이다(그 전까지 실제 서버에서는 처음 짓기가 `409 profile_required`로 막힌다).
+  3. 5단계(`has_mine` 확인과 두 답 고르기, ❓Q3-8)는 하지 않았다. 계정에 이미 답이 있으면 서버가 `409 already_answered`를 주고 화면은 8단계(걸지 못했어요 띠, 글 그대로)다.
+  4. 내 답 고치기(질문 줄 "내 답")는 `PATCH /answers/{id}`, 토스트 "고쳐 걸었어요"다.
+  5. 걸린 뒤 시즌 요약과 내 답을 다시 받는다. 눈길에 내 사람(`닉네임(나)`)이 선다. 1.5초 반짝은 장면 엔진에 반짝 상태가 생기면 더한다(예정).
 - 예정: 카카오 로그인은 다른 화면으로 다녀온다. 그때는 "걸려던 것"을 `sessionStorage`에 두고 돌아온 뒤 6단계부터 잇는다.
 
 ### 3-4. 서버 시각과 공개일
@@ -196,6 +209,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 결정: "연출 다시 보기"를 둔다. 기록을 바꾸지 않는다. 서버에 요청을 보내지 않는다. 몇 번이든 본다.
   - 추천: 자리는 공개 후 마당 메뉴다. 자리와 문구는 designer·content-writer가 정한다.
 - 추천: "첫 진입 안내 봄"은 기기 저장 그대로다(`platform.storage`). 이유: 로그인 전 사람이 보는 안내다.
+- 적용(#89, `features/season/bubbles.ts`): 키 `seen:invite-{코드}`(초대 말풍선을 눌러 닫음), `seen:hint-{코드}`(공개 전 첫 진입 안내를 띄움). 한 진입에 말풍선 하나다. 초대 말풍선은 함께한 사람(참여자·시즌 주인)이 아니고 이 기기에서 닫은 적이 없을 때, 그 밖의 진입은 첫 진입 안내 규칙(답이 없으면 매번, 있으면 처음 한 번)이다. 로그인한 사람의 "안내 봄"도 기기에 둔다(서버 칸이 없다).
 
 ## 4. 인증·측정·오류 수집 (→ `web-client-auth.md`)
 

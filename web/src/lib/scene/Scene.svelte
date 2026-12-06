@@ -4,6 +4,7 @@
 	글자(시즌 이름, 공개일 칩, 말풍선)는 이 부품 밖 DOM이 그 위에 얹는다.
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { drawScene } from './draw/index';
 	import { pickPersonAt, sceneHitBoxes } from './layout/index';
 	import { prefersReducedMotion, TWINKLE_MS } from './motion/index';
@@ -19,9 +20,11 @@
 		onPerson?: (seat: number) => void;
 		/** 누르는 곳이 함께 읽힐 안내 요소 id(proto-yard.md `yhint`) */
 		describedBy?: string;
+		/** 장면 위에 얹는 글(말풍선 등). 구도를 받아 장면 칸으로 자리를 잡는다. 누름을 막지 않게 쓰는 쪽이 pointer-events를 정한다 */
+		overlay?: Snippet<[SceneGeom]>;
 	};
 
-	let { input, onTree, onPerson, describedBy }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -108,6 +111,7 @@
 			{#if me.has(b.id)}<span class="me" aria-hidden="true">나</span>{/if}
 		</button>
 	{/each}
+	{#if geom && overlay}{@render overlay(geom)}{/if}
 </div>
 
 <style>

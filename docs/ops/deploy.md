@@ -158,6 +158,7 @@ gcloud run jobs create retrospect-migrate --region=asia-northeast3 --image=<IMAG
 
 - 마이그레이션은 `DATABASE_URL`만 쓴다(`migrations/env.py`).
 - 재시도는 0이다. 실패하면 사람이 원인을 본다.
+- 리비전 `0009`(사람 아이콘, #76)는 `users`를 ACCESS EXCLUSIVE로 잡고 테이블을 다시 쓴다. 시간은 `users` 행 수에 비례한다(40만 행에서 약 3초). 앱 `lock_timeout`이 3초라 그동안 로그인 요청이 `503`일 수 있으니 사용이 적은 시간에 올린다. 배포 순서는 0009 먼저, 새 코드 나중(리비전 주석).
 
 ## 8. Cloud Run 서비스 (대표, 처음 한 번)
 

@@ -7,11 +7,11 @@
 않고 `503`: 그 인증번호는 쓰이지 않은 채로 남고(같은 `code`로 유효 기간 안에 다시 시도할 수 있다),
 연속 실패 수도 그대로다(6ffd912).
 
-삭제 뒤: 어느 테이블 어느 열에도 계정 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 세션 토큰
-해시,
-내 답 본문이 남지 않는다. 토큰은 모든 엔드포인트에서 `401`. 같은 번호로 다시 로그인하면 새 계정.
-닉네임은 바로 다른 계정이 쓸 수 있다. 다른 참여자의 시즌 요약에서 내 답이 사라지고
-`answer_count`가 준다.
+삭제 뒤: 어느 테이블 어느 열에도 계정 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 아이콘
+비교 키(`icon_key`), 세션 토큰 해시, 내 답 본문이 남지 않는다. 토큰은 모든 엔드포인트에서 `401`.
+같은 번호로 다시 로그인하면 새 계정. 닉네임과 아이콘(같은 `icon_key`)은 바로 다른 계정이 쓸 수 있다.
+다른 참여자의 시즌 요약·답 목록에서 내 답이 사라지고,
+내가 함께한 사람이었던 시즌은 `participants`에서 빠지고 `people_count`가 1 준다.
 """
 
 from __future__ import annotations
@@ -31,7 +31,7 @@ from sqlalchemy import text
 from app.db.models import Answer, Question, Season, User
 
 # isort: split
-from tests.acceptance.support import FakeClock, RecordingSender, e164, new_phone
+from tests.acceptance.support import FakeClock, RecordingSender, e164, instant, new_phone
 from tests.acceptance.support_answers import (
     AFTER,
     Person,
@@ -50,6 +50,7 @@ from tests.acceptance.support_delete import (
     user_row,
     uuid_rows,
 )
+from tests.acceptance.support_icons import fresh_icon
 
 USERS = User.__table__.name
 SEASONS = Season.__table__.name
@@ -234,7 +235,14 @@ async def test_no_trace_of_the_account_is_left_in_any_table_or_column(
     code = dapi.delete_code(w.me, wait=False)
     # 지우기 직전 상태에서 흔적을 모은다(삭제용 인증번호 행과 번호 상태 행 포함).
     fp = await account_footprint(auth_db, w.me.user_id, my_answer_bodies=w.my_bodies)
-    assert {"계정 id", "phone_hash", "닉네임", "닉네임 키", "번호 암호문(16진)"} <= set(fp.named)
+    assert {
+        "계정 id",
+        "phone_hash",
+        "닉네임",
+        "닉네임 키",
+        "아이콘 비교 키",
+        "번호 암호문(16진)",
+    } <= set(fp.named)
     assert fp.derived, "세션 토큰 해시 같은, 계정 행에만 있는 값을 찾았어야 한다"
     r = dapi.delete_account(w.me.token, {"code": code})
     assert r.status_code == 204, r.text
@@ -372,12 +380,13 @@ def test_the_otp_request_limits_start_over_for_the_same_number(
     # 지우기 전 한 시간 안에 이 번호로 수락된 요청: 로그인 둘(build) + 삭제용 하나 = 3
     dapi.delete_me(w.me)
     # 계약(6ffd912): "60초 다시 받기 간격 포함: 삭제 직후 `POST /auth/otp/request`는 `202`".
-    for i in range(5):
+    # 시간당 10번(계약 f75e36d, #76). 이전 3번을 그대로 셌다면 늦어도 여덟 번째에서 429다.
+    for i in range(10):
         r = dapi.request(w.me.phone)
         assert r.status_code == 202, (i, r.text)
         clock.advance(60 * SEC)
-    assert dapi.request(w.me.phone).status_code == 429  # 새로 센 다섯 번
-    assert len(sender.texts_to(e164(w.me.phone))) >= 5
+    assert dapi.request(w.me.phone).status_code == 429  # 새로 센 열 번
+    assert len(sender.texts_to(e164(w.me.phone))) >= 10
 
 
 def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
@@ -385,13 +394,27 @@ def test_the_deleted_nickname_can_be_taken_by_another_account_right_away(
 ) -> None:
     assert w.me.nickname is not None
     newcomer = dapi.person()
-    assert_error(
-        dapi.put_nickname(newcomer.token, {"nickname": w.me.nickname}), 409, "nickname_taken"
-    )
+    r = dapi.post_profile(newcomer.token, {"nickname": w.me.nickname, "icon": fresh_icon()})
+    assert_error(r, 409, "nickname_taken")
     dapi.delete_me(w.me)
-    r = dapi.put_nickname(newcomer.token, {"nickname": w.me.nickname.upper()})
-    assert r.status_code == 200, r.text
+    r = dapi.post_profile(newcomer.token, {"nickname": w.me.nickname.upper(), "icon": fresh_icon()})
+    assert r.status_code == 201, r.text
     assert nickname_key_of(r.json()["nickname"]) == nickname_key_of(w.me.nickname)
+
+
+def test_the_deleted_icon_can_be_taken_by_another_account_right_away(
+    dapi: DeleteApi, w: World
+) -> None:
+    # 계약(e1d3912): 삭제한 계정의 아이콘(같은 `icon_key`)은 바로 다른 계정이 정할 수 있다.
+    assert w.me.icon is not None
+    same_key = {**w.me.icon, "scarf_color": (w.me.icon["scarf_color"] + 1) % 8}
+    newcomer = dapi.person()
+    r = dapi.post_profile(newcomer.token, {"nickname": "새로온이", "icon": same_key})
+    assert_error(r, 409, "icon_taken")
+    dapi.delete_me(w.me)
+    r = dapi.post_profile(newcomer.token, {"nickname": "새로온이", "icon": same_key})
+    assert r.status_code == 201, r.text
+    assert r.json()["icon"] == same_key
 
 
 # ---------------------------------------------------------------- 다른 참여자의 시즌 요약
@@ -405,13 +428,11 @@ def _participant_names(resp: dict[str, Any]) -> list[str]:
     return [p["nickname"] for p in resp["summary"]["participants"]]
 
 
-def _summary_total(resp: dict[str, Any]) -> int:
-    return sum(q["answer_count"] for q in resp["summary"]["questions"])
-
-
-def test_my_answers_disappear_from_other_participants_summaries_and_counts_drop(
+def test_my_answers_disappear_from_other_participants_summaries_and_people_count_drops(
     dapi: DeleteApi, w: World
 ) -> None:
+    # 답 목록에서 남의 답은 공개 뒤에만 보이므로 공개 시각에서 비교한다.
+    dapi.clock.set(max(instant(w.s_theirs["reveal_at"]), instant(w.s_keep["reveal_at"])))
     before_theirs = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
     before_keep = dapi.summary_ok(w.third, w.s_keep["invite_code"])
     list_theirs = dapi.answers_all(w.other, w.s_theirs["invite_code"])
@@ -420,26 +441,24 @@ def test_my_answers_disappear_from_other_participants_summaries_and_counts_drop(
     assert len(_my_items(list_keep, w.me.nickname)) == 1
     assert w.me.nickname in _participant_names(before_theirs)
     assert w.me.nickname in _participant_names(before_keep)
-    detail_before = dapi.get_season(w.other.token, w.s_theirs["id"]).json()["season"]
     dapi.delete_me(w.me)
     after_theirs = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
     after_keep = dapi.summary_ok(w.third, w.s_keep["invite_code"])
     after_list_theirs = dapi.answers_all(w.other, w.s_theirs["invite_code"])
     after_list_keep = dapi.answers_all(w.third, w.s_keep["invite_code"])
-    assert _my_items(after_list_theirs, w.me.nickname) == []
-    assert _my_items(after_list_keep, w.me.nickname) == []
-    assert len(after_list_theirs) == len(list_theirs) - 1
-    assert len(after_list_keep) == len(list_keep) - 1
+    assert after_list_theirs == [a for a in list_theirs if a["author_nickname"] != w.me.nickname]
+    assert after_list_keep == [a for a in list_keep if a["author_nickname"] != w.me.nickname]
     assert w.me.nickname not in _participant_names(after_theirs)
     assert w.me.nickname not in _participant_names(after_keep)
-    assert _summary_total(after_theirs) == _summary_total(before_theirs) - 1
-    assert _summary_total(after_keep) == _summary_total(before_keep) - 1
-    assert after_theirs["season"]["answer_count"] == before_theirs["season"]["answer_count"] - 1
-    assert after_keep["season"]["answer_count"] == before_keep["season"]["answer_count"] - 1
-    invite = dapi.invite(w.s_theirs["invite_code"]).json()["season"]
-    assert invite["answer_count"] == before_theirs["season"]["answer_count"] - 1
-    detail = dapi.get_season(w.other.token, w.s_theirs["id"]).json()["season"]
-    assert detail["answer_count"] == detail_before["answer_count"] - 1
+    # s_theirs: other(주인·참여자), 나, third 3명 → 2명.
+    # s_keep: 나(주인·참여자), other, third, 옛손님 4명 → 3명.
+    assert (before_theirs["season"]["people_count"], after_theirs["season"]["people_count"]) == (
+        3,
+        2,
+    )
+    assert (before_keep["season"]["people_count"], after_keep["season"]["people_count"]) == (4, 3)
+    assert dapi.invite(w.s_theirs["invite_code"]).json()["season"]["people_count"] == 2
+    assert dapi.invite(w.s_keep["invite_code"]).json()["season"]["people_count"] == 3
 
 
 def test_a_season_where_i_only_participated_stays_the_same_for_its_owner_and_participants(
@@ -548,7 +567,7 @@ async def test_if_any_step_fails_the_delete_is_503_and_nothing_is_changed(
     assert _unchanged(before, after) == [], "503이면 인증번호·번호 상태까지 아무것도 바뀌지 않는다"
     assert dapi.me(w.me.token).status_code == 200
     assert dapi.me(w.me_second_token).status_code == 200
-    assert dapi.summary_ok(w.other, w.s_theirs["invite_code"])["season"]["answer_count"] == 3
+    assert dapi.summary_ok(w.other, w.s_theirs["invite_code"])["season"]["people_count"] == 3
 
 
 @pytest.mark.parametrize(("table", "event"), BLOCKS, ids=[f"{t}-{e}" for t, e in BLOCKS])

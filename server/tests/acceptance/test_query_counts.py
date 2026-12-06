@@ -5,7 +5,8 @@
   `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 성공(2xx)하는 요청에 적용하고 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
 - 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6,
-  `POST /invites/{code}/answers` 9.
+  `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 6,
+  `GET /me/profile` 3(#76 2a).
 
 데이터 수를 바꿔(시즌 1·30개, 답 1·200개, 참여자 1·30명, 질문 1·10개) 같은 상한을 확인한다.
 """
@@ -33,6 +34,9 @@ CAP_SEASONS = 4
 CAP_SUMMARY = 7
 CAP_LIST = 6
 CAP_POST = 9
+CAP_CANDIDATES = 5
+CAP_PROFILE = 6
+CAP_GET_PROFILE = 3
 
 
 def counted(call: Callable[[], httpx.Response]) -> tuple[httpx.Response, int, list[str]]:
@@ -69,7 +73,6 @@ async def test_listing_seasons_takes_at_most_4_queries_per_page(
         )
     r = assert_within(lambda: aapi.list_seasons(me.token), CAP_SEASONS, "GET /seasons")
     assert len(r.json()["seasons"]) == min(n_seasons, 20)
-    assert all(s["answer_count"] == 6 for s in r.json()["seasons"])
     assert all(len(s["questions"]) == 3 for s in r.json()["seasons"])
     assert_within(lambda: aapi.list_seasons(me.token, limit=50), CAP_SEASONS, "limit=50")
     assert_within(lambda: aapi.list_seasons(me.token, limit=1), CAP_SEASONS, "limit=1")
@@ -164,8 +167,8 @@ async def test_the_summary_takes_at_most_7_queries(
         r = assert_within(partial(aapi.summary, p.token, b.code), CAP_SUMMARY, f"summary {name}")
         if name != "stranger":
             s = r.json()["summary"]
-            assert sum(q["answer_count"] for q in s["questions"]) == shape.answers
-            assert len(s["participants"]) == shape.participants
+            # 함께한 사람: 참여자 + 닉네임 있는 주인(답 없음).
+            assert len(s["participants"]) == shape.participants + 1
 
 
 @pytest.mark.parametrize("shape", SHAPES)
@@ -177,8 +180,10 @@ async def test_the_answer_list_takes_at_most_6_queries(
     clock.set(b.reveal if revealed else b.reveal - ONE_US)
     for name, p in viewers(b).items():
         r = assert_within(partial(aapi.answers_page, p.token, b.code), CAP_LIST, f"list {name}")
-        if name != "stranger":
-            assert len(r.json()["answers"]) == min(shape.answers, 50)
+        # 공개 전에는 보는 계정의 답만 온다(참여자 1개, 주인 0개).
+        mine = 1 if name == "participant" else 0
+        expected = {"stranger": 0}.get(name, min(shape.answers, 50) if revealed else mine)
+        assert len(r.json()["answers"]) == expected
         assert_within(partial(aapi.answers_page, p.token, b.code, limit=100), CAP_LIST, "limit=100")
         assert_within(
             partial(aapi.answers_page, p.token, b.code, question_id=b.questions[0], limit=1),
@@ -223,3 +228,27 @@ async def test_posting_an_answer_takes_at_most_9_queries(
         "POST after-reveal question (participant)",
         status=201,
     )
+
+
+# ---------------------------------------------------------------- /me/profile, 후보 (#76 2a)
+
+
+@pytest.mark.parametrize("others", [0, 2000], ids=["no-other-accounts", "2000-accounts"])
+async def test_profile_endpoints_take_at_most_their_query_caps(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, others: int
+) -> None:
+    # 후보마다 따로 쓰였는지 묻는 구현은 8번 이상 묻게 되어 상한 5를 넘는다.
+    if others:
+        await insert_users(
+            auth_db, [f"쿼리{i}{secrets.token_hex(3)}" for i in range(others)], clock()
+        )
+    me = aapi.person()
+    assert_within(lambda: aapi.get_profile(me.token), CAP_GET_PROFILE, "GET /me/profile (null)")
+    r = assert_within(lambda: aapi.icon_candidates(me.token), CAP_CANDIDATES, "candidates")
+    for _ in range(3):
+        r = assert_within(lambda: aapi.icon_candidates(me.token), CAP_CANDIDATES, "again")
+    chosen = r.json()["candidates"][0]
+    body = {"nickname": f"쿼리나{secrets.token_hex(3)}", "icon": chosen}
+    assert_within(lambda: aapi.post_profile(me.token, body), CAP_PROFILE, "POST 201", status=201)
+    assert_within(lambda: aapi.post_profile(me.token, body), CAP_PROFILE, "POST retry 200")
+    assert_within(lambda: aapi.get_profile(me.token), CAP_GET_PROFILE, "GET /me/profile")

@@ -39,7 +39,7 @@ from hypothesis import strategies as st
 from app.security.phone import mask_phone
 
 # isort: split
-from tests.acceptance.support import Factory, e164, phone_leak_forms
+from tests.acceptance.support import Factory, e164, instant, phone_leak_forms
 from tests.acceptance.support_answers import (
     AnswerApi,
     Person,
@@ -192,6 +192,10 @@ async def build_listing(kind: str, api: AnswerApi, make: Factory, engine: Any) -
     listing.base = base
     for i in range(N_ITEMS):
         await listing.add(tie_time(base, i))
+    if kind == "answers":
+        # 답은 모두 남의 답이다. 공개 전에는 주인에게도 남의 답 행이 오지 않으므로(#76)
+        # 페이지 나누기는 공개 시각에서 본다. 공개 전 내 답 페이지는 `test_answers_list.py`.
+        api.clock.set(instant(season["reveal_at"]))
     return listing
 
 
@@ -601,6 +605,7 @@ async def test_a_cursor_from_another_season_gives_this_seasons_answers_after_tha
 ) -> None:
     s1 = await build_listing("answers", aapi, make, auth_db)
     season2 = aapi.new_season(s1.me, ["다른 시즌 질문"])
+    aapi.clock.set(instant(season2["reveal_at"]))
     s2 = Listing(
         "answers",
         aapi,
@@ -685,14 +690,10 @@ async def test_a_cursor_from_the_other_endpoint_is_invalid_or_gives_a_slice_of_m
 # ---------------------------------------------------------------- 새지 않는 것
 
 
-def test_pages_and_cursors_contain_no_account_id_phone_or_answer_body(listing: Listing) -> None:
+def test_pages_and_cursors_contain_no_account_id_or_phone(listing: Listing) -> None:
     me = listing.me
     forbidden = [me.user_id, me.user_id.replace("-", ""), mask_phone(e164(me.phone))]
     forbidden += phone_leak_forms(me.phone)
-    if listing.kind == "answers":
-        # 공개 전 남의 답 본문: 응답에도 커서에도 없어야 한다.
-        forbidden += listing.bodies
-        forbidden += [b.split("-")[-1] for b in listing.bodies]
     for limit in (1, 3, listing.max_limit):
         cursor: str | None = None
         while True:

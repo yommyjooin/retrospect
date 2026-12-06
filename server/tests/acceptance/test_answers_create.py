@@ -53,6 +53,7 @@ from tests.acceptance.support_answers import (
     json_bytes,
     run_sql,
 )
+from tests.acceptance.support_icons import fresh_icon
 
 ANSWERS = Answer.__table__.name
 COMBINING_ACUTE = "́"
@@ -147,11 +148,17 @@ async def test_a_logged_in_account_with_a_nickname_answers_a_question(
     assert row["created_at"] == aapi.clock()
 
 
-def test_the_answer_count_of_the_season_grows_by_one(aapi: AnswerApi, w: World) -> None:
+def test_people_count_grows_with_a_new_person_but_not_with_their_second_answer(
+    aapi: AnswerApi, w: World
+) -> None:
+    # 함께한 사람: 닉네임 있는 주인(답 없음) 1 → 답을 건 나까지 2.
+    # 내 두 번째 답은 사람 수를 바꾸지 않는다.
     me = aapi.person("셈")
-    assert aapi.invite(w.code).json()["season"]["answer_count"] == 0
+    assert aapi.invite(w.code).json()["season"]["people_count"] == 1
     created(aapi.post_answer(me.token, w.code, body_of(w.q_before)))
-    assert aapi.invite(w.code).json()["season"]["answer_count"] == 1
+    assert aapi.invite(w.code).json()["season"]["people_count"] == 2
+    created(aapi.post_answer(me.token, w.code, body_of(w.q_before_2)))
+    assert aapi.invite(w.code).json()["season"]["people_count"] == 2
 
 
 def test_created_at_is_the_injected_clock_to_the_microsecond(
@@ -447,7 +454,8 @@ async def test_an_account_without_a_nickname_gets_409_nickname_required(
     ):
         assert_error(aapi.post_answer(me.token, w.code, payload), 409, "nickname_required")
     assert await answer_count(auth_db) == 0
-    aapi.put_nickname(me.token, {"nickname": "이제있음"})
+    r = aapi.post_profile(me.token, {"nickname": "이제있음", "icon": fresh_icon()})
+    assert r.status_code == 201, r.text
     created(aapi.post_answer(me.token, w.code, body_of(w.q_before)))
 
 

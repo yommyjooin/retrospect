@@ -2,7 +2,7 @@
 
 # 웹 클라이언트 구조 — 장면 엔진, 정수 배율, 사람 아이콘
 
-- 이슈 #35, 2026-12-05 frontend-dev. 문서 목록은 [`web-client.md`](web-client.md) 머리에 있다.
+- 이슈 #35, 2026-12-05 frontend-dev. 2026-12-06 #76 2a 반영(3절: 서버가 뽑는 아이콘, 후보 8개, `POST /me/profile`). 문서 목록은 [`web-client.md`](web-client.md) 머리에 있다.
 - 표기는 `web-client.md`와 같다: "결정" / "추천" / "가정" / "예정".
 - 기준: `design/current/proto-yard.md`("공개일 연출 구도", "배율 S", `sceneGeom`), `design/current/flow-01-entry.md`("마당 아래 공간과 가린 사람", "사람 아이콘"), 12-05 Q1-8·Q0-7.
 
@@ -115,65 +115,72 @@ lib/scene/
 
 ## 3. 사람 아이콘 (부위 조합)
 
-결정(12-05 Q1-8, D-7): 부위 조합, 1만 가지 이상, 처음엔 무작위로 받고 "다른 얼굴"로 다시 뽑는다. 겹쳐도 된다. 꾸미기는 아지트와 함께다. 로드맵 18(`docs/21-sms-limit-note` 브랜치)과 #76 15항목이 계약을 맡는다.
+결정(12-05 Q1-8, 12-06 대표): 부위 조합 아이콘이다. **서버가 뽑는다**(12-05 D-7 "클라이언트가 뽑는다"를 덮음). 아이콘은 서비스 전체에서 하나만이다(비교 키, 380,160가지). 꾸미기는 아지트와 함께다. 계약은 `contracts/answers.md` "사람 아이콘"·`GET/POST /me/profile`·`POST /me/icon-candidates`(#76 2a), 부위 표는 `design/current/person-icon-parts.md`.
 
-### 3-1. 데이터 모양 (추천)
+### 3-1. 데이터 모양 (결정, 계약 `Icon`)
 
 ```ts
-type IconSpec = {
-  v: 1;            // 부위 목록 판
-  skin: number;    // 0–4
-  hair: number;    // 0–3  짧은, 긴, 단발, 양갈래
-  hairColor: number; // 0–7
-  acc: number;     // 0–5  털모자, 귀마개, 베레모, 리본, 안경, 없음
-  accColor: number;  // 0–7
-  outfit: number;  // 0–7
-  scarf: number;   // 0–7
+// lib/api/wire.ts IconWire = 생성 타입 components['schemas']['Icon']. 손으로 옮겨 적지 않는다.
+type Icon = {
+  skin: number;            // 0–4
+  hair_style: number;      // 0–3  짧은, 긴, 단발, 양갈래
+  hair_color: number;      // 0–7
+  headwear: number;        // 0–4  0 없음, 털모자, 귀마개, 베레모, 리본
+  headwear_color: number;  // 0–7
+  accessory: number;       // 0–1  0 없음, 안경
+  accessory_color: number; // 0–7
+  outfit_color: number;    // 0–7
+  scarf_color: number;     // 0–7
 };
 ```
 
-- 값과 색은 flow-01-entry.md "사람 아이콘" 표 그대로다(5 × 4 × 8 × 6 × 8 × 8 × 8 = 491,520가지).
-- 문자열 모양(저장·전송): `"1.2.0.5.3.1.6.4"`(판, 그 뒤 위 순서). 짧고, 판이 맨 앞이라 읽는 쪽이 먼저 판을 안다.
+- 값과 뜻은 계약 "사람 아이콘" 표와 `person-icon-parts.md` 1절 그대로다. 서버는 받은 9개 값을 그대로 저장하고 돌려준다. 응답에 비교 키(`icon_key`)는 없다. 웹은 비교 키를 만들지 않는다(겹침 판단은 서버 몫).
+- 서버가 주는 곳: `GET /me/profile`의 `icon`, `POST /me/icon-candidates`의 `candidates[]`, `AnswerItem.author_icon`, 시즌 요약 `participants[].icon`. 화면 모델은 `AnswerView.authorIcon`, `SeasonParticipant.icon`.
 - 부위 목록 판 규칙
-  1. 목록에는 뒤에만 더한다. 있던 번호의 뜻·색을 바꾸거나 지우지 않는다.
-  2. 부위 종류가 늘면 `v`를 올린다. 새 부위가 없는 옛 판은 그 부위를 "없음"(또는 판 1의 모양)으로 그린다.
-  3. 그리는 코드는 모든 판을 읽는다. 모르는 판이나 범위 밖 값은 기본 아이콘(모든 값 0)으로 그린다. 오류를 내지 않는다.
-  4. 부위 목록(`lib/scene/sprites/person/parts.ts`)은 서버 검사와 같아야 한다. 그래서 판별 범위를 계약에 적는다(#76 15항목, 예정).
+  1. 목록에는 뒤에만 더한다. 있던 번호의 뜻·색을 바꾸거나 지우지 않는다(12-06 대표).
+  2. 그리는 코드는 범위 밖 값이나 모르는 키를 기본 아이콘(모든 값 0)으로 그린다. 오류를 내지 않는다.
+  3. 부위 목록(`lib/scene/sprites/person/parts.ts`)은 계약 표와 같아야 한다.
 
 ### 3-2. 그림
 
 - 모듈: `lib/scene/sprites/person/`
-  - `parts.ts`: 판별 부위 목록과 색.
-  - `render.ts`: `renderPerson(spec, size)`가 칸 격자(팔레트 번호 배열)를 돌려준다. `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`).
+  - `parts.ts`: 부위 목록과 색.
+  - `render.ts`: `renderPerson(icon, size)`가 칸 격자(팔레트 번호 배열)를 돌려준다. `size`는 `large`(18×20칸, 닉네임 짓기·아지트), `small`(7×11칸, 눈길 `FIG`), `face`(12×12칸, 목록 `AV`).
   - `back.ts`: `renderBack(colors)`가 뒷모습 7×11칸(`FIG_BACK`)을 돌려준다.
-  - `describe.ts`: `describePerson(spec)`가 스크린리더 이름을 만든다("갈색 긴 머리, 분홍 리본, 파란 옷"). 피부색은 읽지 않는다(flow-01-entry.md).
-- 결정적: 같은 `spec`은 늘 같은 격자다. `render.ts`는 무작위·시각·기기 값을 쓰지 않는다.
+  - `describe.ts`: `describePerson(icon)`가 스크린리더 이름을 만든다("갈색 긴 머리, 분홍 리본, 파란 옷"). 피부색은 읽지 않는다(flow-01-entry.md).
+- 결정적: 같은 `icon`은 늘 같은 격자다. `render.ts`는 무작위·시각·기기 값을 쓰지 않는다.
 - 몸 구조(모자 → 머리 → 얼굴 → 목도리 → 옷 → 다리)는 하나다. 부위만 칸 마스크를 갈아 끼우고 색 자리를 채운다.
 
-### 3-3. 무작위와 "다른 얼굴"
+### 3-3. 후보와 "다른 얼굴" (결정 12-06)
 
-- `randomIcon()`: 부위마다 고르게 뽑는다. 난수는 `crypto.getRandomValues`.
-- "다른 얼굴": `randomIcon()`을 다시 부른다. 바로 전 조합과 같으면 한 번 더 뽑는다. 몇 번이든 누를 수 있다(flow-01-entry.md).
-- 뒷모습(로그인 전·걸기 전 눈길, 12-05 Q0-7 A안): 자리마다 모자·모자 띠·머리·목도리·옷 색을 무작위로 뽑는다. 그 사람의 실제 아이콘과 상관없다. 들어올 때마다 다시 뽑는다. 난수는 `Math.random`이어도 된다(보안과 상관없음). 서버는 사람 수만 준다.
+- 웹은 아이콘을 뽑지 않는다. 닉네임 짓기 화면을 열 때 `POST /me/icon-candidates`로 후보를 받는다(서버가 안 쓰인 비교 키에서 무작위로 최대 8개).
+- 처음 보이는 얼굴은 후보의 첫째다. "다른 얼굴"은 받은 후보의 다음 것을 보인다. 후보를 다 보면 `POST /me/icon-candidates`를 다시 부른다. 몇 번이든 누를 수 있다(flow-01-entry.md).
+- 후보 요청 제한: 계정당 60초에 10번, 1시간에 100번(넘으면 `429` + `Retry-After`). 8개씩 받으니 손으로 누르는 속도로는 닿지 않는다(추천). 닿으면 지금 보이는 얼굴을 그대로 두고 "다른 얼굴"만 `Retry-After` 동안 쉰다(추천, 문구는 designer·planner).
+- 후보가 0개(`candidates: []`)이거나 받지 못했으면(끊김·`503`) 기기 임시 저장(3-4)의 얼굴이 있으면 그것을 보이고, 없으면 "다른 얼굴"로 다시 받게 한다(추천). 이때 "이 이름으로 걸기/시작하기"는 아이콘이 없으므로 누를 수 없다.
+- 서버는 후보를 잡아 두지 않는다. 그래서 저장 때 다른 사람이 먼저 가져가면 `409 icon_taken`이다(3-4).
+- 뒷모습(로그인 전·걸기 전 눈길, 12-05 Q0-7 A안): 자리마다 모자·모자 띠·머리·목도리·옷 색을 무작위로 뽑는다. 그 사람의 실제 아이콘과 상관없다. 들어올 때마다 다시 뽑는다. 난수는 `Math.random`이어도 된다(보안과 상관없음). 서버는 사람 수만 준다. 이것은 아이콘이 아니라 장식이라 12-06 결정과 상관없다.
 
-### 3-4. 누가 뽑고 어디에 저장하나 (결정 12-05 D-7)
+### 3-4. 저장과 기기 임시 저장 (결정 12-06, 12-05 D-7의 임시 저장 유지)
 
-- 결정: 클라이언트가 뽑는다. 닉네임 짓기 화면에 처음 뽑힌 얼굴을 보인다. "다른 얼굴"마다 새로 뽑는다(바로 전과 다름, 3-3).
-- 결정: 서버 저장은 "이 이름으로 걸기/시작하기"를 누를 때 닉네임과 같은 요청으로 한다. 그 전에는 서버에 없다. 서버는 판별 범위만 검사해 계정에 저장한다. 요청 모양은 계약(#76 15항목, 로드맵 18)이 정한다(예정).
-- 결정(대표 12-05, D-7): 기기에 임시 저장한다. 닉네임 짓기에서 보인 얼굴을 쓰던 글과 같은 저장 어댑터(`platform.storage`)에 `iconDraft` 키로 둔다. 값은 3-1 문자열이다.
-  1. 화면을 떠났다 돌아오거나 로그인 중 새로고침해도 같은 얼굴을 보인다.
-  2. "다른 얼굴"을 누르면 덮어쓴다.
-  3. 닉네임 저장(`PUT /me/nickname` 200)이 성공하면 지운다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5).
-  - 이유: 얼굴이 바뀌면 "내 얼굴을 받았다"는 느낌이 깨진다. 값은 개인정보가 아니다.
+- 결정: 서버 저장은 "이 이름으로 걸기/시작하기"를 누를 때 닉네임과 같은 요청 `POST /me/profile {"nickname", "icon"}`으로 한다. 그 전에는 서버에 없다. 성공은 `201`(또는 같은 값으로 이미 지었으면 `200`)이고 응답 `{nickname, icon}`이 계정의 값이다.
+- 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다. 닉네임이 없는 계정의 `PUT /me/nickname`은 `409 profile_required`다. `PUT /me/nickname`은 닉네임 바꾸기 전용이다.
+- 닉네임이 있는지는 `GET /me/profile`(또는 `GET /me/nickname`)로 본다. 둘 다 `null`이면 닉네임 짓기를 연다.
+- `POST /me/profile`의 오류: `nickname_taken`은 닉네임 칸 오류(얼굴은 그대로). `icon_taken`은 그 얼굴을 다른 사람이 먼저 가져간 것이다(닉네임도 저장되지 않았다). 새 후보(받아 둔 다음 후보, 다 썼으면 다시 받음)를 보이고 사람이 한 번 더 누른다. 자동으로 다시 보내지 않는다(`requirements/person-icon-nickname.md`, 12-06 N2. 문구는 content-writer). `profile_exists`는 다른 기기에서 이미 지은 것이다. `GET /me/profile`로 다시 읽고 짓기를 닫는다(추천). `invalid_icon`은 웹 잘못이라 임시 저장을 지우고 후보를 다시 받는다.
+- 결정(대표 12-05, D-7, 12-06 맞춤): 기기에 임시 저장한다. 닉네임 짓기에서 보인 **서버 후보 하나**를 쓰던 글과 같은 저장 어댑터(`platform.storage`)에 `iconDraft` 키로 둔다. 값은 3-1 `Icon` 객체다(웹이 만든 값이 아니다).
+  1. 화면을 떠났다 돌아오거나 로그인 중 새로고침해도 같은 얼굴을 보인다(후보를 다시 받아도 임시 저장한 얼굴을 먼저 보인다).
+  2. "다른 얼굴"을 누르면 그 후보로 덮어쓴다.
+  3. 프로필 저장(`POST /me/profile` `201`·`200`)이 성공하면 지운다. `icon_taken`이면 다음 후보로 덮어쓴다. 로그아웃·계정 삭제 때도 지운다(쓰던 글과 같은 규칙, `web-client-parts.md` 2-5).
+  - 이유: 얼굴이 바뀌면 "내 얼굴을 받았다"는 느낌이 깨진다. 값은 개인정보가 아니다. 임시 저장한 후보는 서버가 잡아 두지 않으므로 저장 때 `icon_taken`이 날 수 있다(위 오류 처리).
+- 사실(12-06): 지금 코드의 `IconDraft` 타입(`lib/platform/types.ts`)은 옛 문자열 모양이고, 흐름 01 닉네임 짓기(#89)는 아직 `PUT /me/nickname`을 쓴다. 새 계약으로 옮기는 작업에서 `Icon` 객체로 바꾼다(예정).
 
 ### 3-5. 테스트
 
-1. 스냅샷(Vitest): 고정 `spec` 여덟 개(부위마다 끝값 포함)의 `renderPerson` 격자를 글자 그림으로 저장해 비교한다. 같은 `spec`을 두 번 그리면 같다.
-2. 전수 검사(Vitest): 판 1의 491,520 조합을 모두 그려 예외가 없고 격자 크기가 맞다. 가정: 몇 초 안에 끝난다. 느리면 부위별 끝값 조합만 돈다.
-3. 판 호환(Vitest): 판 1 문자열이 나중 판의 코드에서도 같은 격자로 그려진다(판을 올릴 때 이 테스트를 지우지 않는다).
-4. 범위 밖(Vitest): `"9.9.9.9.9.9.9.9"`, 빈 문자열, 칸 수가 모자란 문자열 → 기본 아이콘, 예외 없음.
-5. `randomIcon`(Vitest): 가짜 난수로 값이 모두 범위 안이다. "다른 얼굴"이 바로 전과 같은 조합을 돌려주지 않는다.
-6. 임시 저장(Vitest·Playwright): 닉네임 짓기에서 새로고침해도 같은 얼굴, 닉네임 저장 200 뒤 `iconDraft` 키 없음.
+1. 스냅샷(Vitest): 고정 `icon` 여덟 개(부위마다 끝값 포함)의 `renderPerson` 격자를 글자 그림으로 저장해 비교한다. 같은 `icon`을 두 번 그리면 같다.
+2. 전수 검사(Vitest): 9개 값의 모든 조합(5 × 4 × 8 × 5 × 8 × 2 × 8 × 8 × 8)을 다 돌기엔 많으므로 부위별 끝값 조합과 무작위 표본을 그려 예외가 없고 격자 크기가 맞다(추천).
+3. 범위 밖(Vitest): 범위 밖 값, 빠진 키 → 기본 아이콘, 예외 없음.
+4. 후보(Vitest·Playwright, 모의 API): 화면이 후보 첫째를 보이고, "다른 얼굴"이 다음 후보를 보이며, 다 보면 `POST /me/icon-candidates`를 다시 부른다. 웹 코드에 아이콘 난수가 없다(원칙 검사 추천).
+5. 저장(Vitest·Playwright): 처음 짓기는 `POST /me/profile` 한 번에 닉네임과 보인 얼굴을 보내고 `PUT /me/nickname`을 부르지 않는다. `icon_taken`이면 다음 후보로 바뀐다.
+6. 임시 저장(Vitest·Playwright): 닉네임 짓기에서 새로고침해도 같은 얼굴, `POST /me/profile` 성공 뒤 `iconDraft` 키 없음.
 
 ## 4. 적용 (#88, 장면 엔진 첫 단계)
 
@@ -197,7 +204,7 @@ type IconSpec = {
 | `motion/index.ts` | `prefersReducedMotion`, 반짝임 박자 |
 | `watch.ts` | `watchSceneSize`: 2-3 그대로. 브라우저 API는 `env`로 받는다 |
 | `bake.ts` | `bakeScene`: 정지 장면을 PNG Blob으로. `OffscreenCanvas`가 없으면 `null`. 캡션 글자는 단체 사진 이슈에서 더한다(예정) |
-| `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다 |
+| `Scene.svelte` | canvas 하나(`aria-hidden="true"`) + 누르는 곳 DOM 버튼. 장면 상자에 `THEME_CLASS` 클래스를 단다. #89: 선택 props `overlay`(Snippet, 구도 `SceneGeom`을 받는다)로 장면 위 글(마당 말풍선)을 장면 칸 좌표로 얹는다 |
 
 ### 4-2. 그리기
 
@@ -267,7 +274,8 @@ type IconSpec = {
 
 ### 4-6. 데모 경로
 
-- 결정(#88, PM): 데모 경로(`/dev/*`)는 빌드 때 환경 변수 `VITE_DEMO_ROUTES=1`일 때만 켠다. 셸 환경 변수로만 준다. `.env` 파일에 두지 않는다. 이유: `scripts/finalize-headers.mjs`는 셸 값만 읽는다.
+- 결정(#88, PM): 데모 경로(`/dev/*`, 부품 데모 `/demo/*`도 같은 플래그)는 빌드 때 환경 변수 `VITE_DEMO_ROUTES=1`일 때만 켠다. 빌드에는 셸 환경 변수로만 준다. `.env`, `.env.production`에 두지 않는다. 이유: `scripts/finalize-headers.mjs`는 셸 값만 읽는다.
+- 개발 서버(`npm run dev`)는 `.env.development`로 켠다(#87, 2026-12-06 PM). `vite build`(production 모드)와 vitest(test 모드)는 이 파일을 읽지 않으므로 운영 빌드에 들어가지 않는다.
 - 플래그가 없는 운영 빌드에서 `/dev/*`는 SvelteKit 404 화면이다(`routes/dev/+layout.ts`).
 - 데모 화면 조각(`routes/dev/scene/SceneDemo.svelte`)은 플래그가 켜진 빌드에서만 `import()`한다. 운영 빌드에는 그 조각이 없다. 검사: `tests/rules/build-output.test.ts` "데모 경로"가 `build/`의 JS·HTML에 데모 표식 문자열이 없음을 본다.
 - 데모 빌드는 `build-demo/`에 나온다. 운영 배포 폴더 `build/`에 섞이지 않는다.

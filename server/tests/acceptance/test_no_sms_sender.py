@@ -31,6 +31,7 @@ from tests.acceptance.support import (
 from tests.acceptance.support_answers import assert_error, assert_unauthorized
 from tests.acceptance.support_delete import DeleteApi
 from tests.acceptance.support_errors import UNAVAILABLE, ConsoleSends
+from tests.acceptance.support_icons import fresh_icon
 
 SEC = timedelta(seconds=1)
 
@@ -105,10 +106,10 @@ def test_otp_request_without_a_sender_is_503_even_when_the_hourly_limit_is_reach
     bare: DeleteApi, dapi: DeleteApi, clock: FakeClock
 ) -> None:
     phone = new_phone()
-    for i in range(5):
+    for i in range(10):  # 시간당 10번(계약 f75e36d, #76)
         clock.set(AUTH_T0 + 60 * i * SEC)
         assert dapi.request(phone).status_code == 202
-    clock.set(AUTH_T0 + 300 * SEC)
+    clock.set(AUTH_T0 + 600 * SEC)
     assert dapi.request(phone).status_code == 429
     assert_no_sender_503(bare.request(phone))
 
@@ -150,14 +151,14 @@ def test_refused_otp_requests_without_a_sender_do_not_count_toward_the_hourly_li
     bare: DeleteApi, dapi: DeleteApi, clock: FakeClock
 ) -> None:
     phone = new_phone()
-    for i in range(4):
+    for i in range(9):
         clock.set(AUTH_T0 + 60 * i * SEC)
         assert dapi.request(phone).status_code == 202
         for _ in range(3):
             assert_no_sender_503(bare.request(phone))
-    clock.set(AUTH_T0 + 240 * SEC)
-    assert dapi.request(phone).status_code == 202  # 다섯 번째 수락
-    clock.set(AUTH_T0 + 300 * SEC)
+    clock.set(AUTH_T0 + 540 * SEC)
+    assert dapi.request(phone).status_code == 202  # 열 번째 수락(시간당 10번, 계약 f75e36d)
+    clock.set(AUTH_T0 + 600 * SEC)
     assert dapi.request(phone).status_code == 429
 
 
@@ -236,8 +237,8 @@ def test_delete_otp_without_a_sender_is_503_even_when_the_hourly_limit_is_reache
     bare: DeleteApi, dapi: DeleteApi, clock: FakeClock
 ) -> None:
     me = dapi.person()  # 로그인 인증번호 1번
-    for _ in range(4):
-        dapi.delete_code(me)  # 60초씩 지나 4번 더 = 시간당 5번
+    for _ in range(9):
+        dapi.delete_code(me)  # 60초씩 지나 9번 더 = 시간당 10번(계약 f75e36d, #76)
     clock.advance(60 * SEC)
     assert dapi.delete_otp(me.token).status_code == 429
     assert_no_sender_503(bare.delete_otp(me.token))
@@ -356,10 +357,11 @@ def test_without_a_sender_seasons_invites_nickname_summary_and_answers_work(
     owner = dapi.person()
     guest = dapi.person()
     # 아래는 모두 발송기 없음 앱에서
-    r = bare.put_nickname(owner.token, {"nickname": "주인"})
-    assert r.status_code == 200, r.text
-    r = bare.put_nickname(guest.token, {"nickname": "손님"})
-    assert r.status_code == 200, r.text
+    owner_icon, guest_icon = fresh_icon(), fresh_icon()
+    r = bare.post_profile(owner.token, {"nickname": "주인", "icon": owner_icon})
+    assert r.status_code == 201, r.text
+    r = bare.post_profile(guest.token, {"nickname": "손님", "icon": guest_icon})
+    assert r.status_code == 201, r.text
     season = bare.new_season(owner, ["올해 고마웠던 순간은?"])
     code = season["invite_code"]
     assert bare.list_seasons(owner.token).status_code == 200
@@ -369,10 +371,11 @@ def test_without_a_sender_seasons_invites_nickname_summary_and_answers_work(
     item = bare.answer(guest, code, season["questions"][0]["id"], "따뜻한 저녁")
     resp = bare.summary_ok(guest, code)
     assert resp["summary"] == {
-        "questions": [
-            {"question_id": season["questions"][0]["id"], "answer_count": 1, "has_mine": True}
+        "questions": [{"question_id": season["questions"][0]["id"], "has_mine": True}],
+        "participants": [
+            {"nickname": "손님", "icon": guest_icon, "is_me": True},
+            {"nickname": "주인", "icon": owner_icon, "is_me": False},
         ],
-        "participants": [{"nickname": "손님", "is_me": True}],
     }
     listed = bare.answers_ok(guest, code)
     assert [a["id"] for a in listed["answers"]] == [item["id"]]
