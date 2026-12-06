@@ -186,6 +186,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   3. Cloud Run에 비밀을 건다: `gcloud run services update retrospect-api --region=asia-northeast3 --update-secrets=ORIGIN_SECRET=origin-secret:latest`. 새 리비전이 뜬다.
   4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retro.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
   - 다음 배포부터는 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 함께 넣는다(빠뜨리면 그 리비전은 검사가 꺼진다).
+  - 알려진 로그: 비밀 없이 WebSocket 연결을 시도하는 요청(주로 run.app 스캐너)을 404로 막을 때마다 `ERROR: ASGI callable returned without completing handshake.`가 한 줄 남는다. uvicorn 0.54 websockets-sansio 구현의 문제이고 무해하다(클라이언트는 404만 받음). 경보 규칙에서 뺀다(대표 결정 12-06).
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산

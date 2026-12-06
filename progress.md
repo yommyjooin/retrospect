@@ -18,11 +18,13 @@
 - **결정 (대표 12-06)**: Worker 계약 승인. backend-dev가 넓힌 Worker 503(비밀 형식 틀림·`UPSTREAM_URL` 틀림·upstream 실패)은 대표에게 보고, 반대 없음.
 - **남은 일**
   1. #112 → 이 PR 순서로 리뷰·머지(대표). 배포·비밀 생성은 대표(`deploy.md` 8절, `infra/worker/README.md`).
-  2. 대표 판단 대기(QA 권고, 계약 변경): WebSocket Upgrade가 비밀 없이 403(404 아님, 실행되는 처리기 없음) — 막을지. 파서가 헤더 앞뒤 공백을 지우는 것을 계약 문장에 명확히 적을지.
+  2. (해결 12-06) 대표 결정: WebSocket도 404로 막음, 헤더 앞뒤 공백 문장 명확화. 계약 cf3edd9, 테스트 80b2c3d, 구현 c29b819, QA 2차 통과(pytest 4036, 실제 uvicorn 탐침 WS 404·HTTP `/health` 200). uvicorn 0.54 sansio 버그로 WS 거절마다 `ERROR: ASGI callable returned without completing handshake.` 한 줄 — 대표 결정: 그대로 둠(운영 명령 안 바꿈), 7·8번 오류 수집 때 경보에서 빼고 uvicorn 고친 판이 나오면 올림.
+  - 후속(낮음): 로그 누출 테스트에 WS 요청 넣기(test-designer), `ws_connect` 멈춤 시 pytest 정리 — CI 시간 제한·`pytest-timeout` 확인, `server/README.md` "앞뒤 공백도 그대로" 문구를 계약에 맞추기(backend-dev).
   3. 권고(낮음): CI에 `node --test infra/worker/test/`, Worker가 `X-Real-IP`·`Forwarded`·`True-Client-IP`도 지우기(서버가 IP를 쓸 때).
   4. #80 다음 덩어리 7·8번(대표 결정 먼저).
 - **막힌 것**: 실제 run.app 주소가 없어 `wrangler.toml` `UPSTREAM_URL`은 자리표시자.
-- **다음 시작점**: #80 7·8번 — `docs/architecture/web-client-auth.md` 6-1·7절, 대표에게 사람 묶는 값·보관 기간 질문.
+- **다음 시작점**: #80 7·8번 — planner가 `docs/architecture/web-client-auth.md` 6-1·7절로 선택지·추천 문서를 만들고 대표가 결정(대표 12-06 합의). 그 뒤 backend-dev 계약 초안.
+- 메모: 세션 서버가 재시작되면 임시 PG(5433)가 꺼진다. 긴 테스트 전에 `pg_isready -h /tmp/pg -p 5433`.
 
 ---
 
