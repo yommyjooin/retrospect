@@ -483,13 +483,9 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .rvglow{position:absolute;width:calc(320px*var(--k,1));height:calc(320px*var(--k,1));margin:calc(-160px*var(--k,1)) 0 0 calc(-160px*var(--k,1));border-radius:50%;background:radial-gradient(circle,rgba(255,240,180,.85) 0,rgba(255,214,110,.35) 35%,transparent 68%);opacity:0;pointer-events:none}
 .rvlayer{position:absolute;inset:0;pointer-events:none}
 .rvl{position:absolute;width:calc(10px*var(--k,1));height:calc(10px*var(--k,1));margin:calc(-5px*var(--k,1)) 0 0 calc(-5px*var(--k,1));border-radius:50%;background:#FFF6C8;box-shadow:0 0 6px 3px rgba(255,220,120,.85),0 0 16px 6px rgba(255,190,80,.35);opacity:0}
-.rvscene.many .rvl{width:calc(7px*var(--k,1));height:calc(7px*var(--k,1));margin:calc(-3.5px*var(--k,1)) 0 0 calc(-3.5px*var(--k,1))}
 .rvf{position:absolute;width:calc(30px*var(--k,1));height:calc(30px*var(--k,1));margin:calc(-15px*var(--k,1)) 0 0 calc(-15px*var(--k,1));border-radius:50%;border:2px solid #1B1530;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75) 0 9%,transparent 10%),var(--oc);box-shadow:0 2px 0 #1B1530;display:grid;place-items:center;opacity:0}
 .rvf svg{width:calc(22px*var(--k,1));height:calc(22px*var(--k,1));border-radius:50%}
 .rvf::before{content:"";position:absolute;left:50%;top:calc(-6px*var(--k,1));width:calc(8px*var(--k,1));height:calc(5px*var(--k,1));margin-left:calc(-4px*var(--k,1));background:#F5C842;border:1.5px solid #1B1530;border-radius:2px 2px 0 0}
-.many .rvf{width:calc(16px*var(--k,1));height:calc(16px*var(--k,1));margin:calc(-8px*var(--k,1)) 0 0 calc(-8px*var(--k,1));border-width:1.5px;box-shadow:none}
-.many .rvf svg{width:calc(12px*var(--k,1));height:calc(12px*var(--k,1))}
-.many .rvf::before{top:calc(-4px*var(--k,1));width:calc(6px*var(--k,1));height:calc(3px*var(--k,1));margin-left:calc(-3px*var(--k,1));border-width:1px}
 .rvf.lit{box-shadow:0 0 0 3px rgba(255,241,168,.6),0 0 16px 6px rgba(255,220,120,.55)}
 .rvf.mine{outline:3px solid var(--cta);outline-offset:1px}
 .rvask{position:absolute;left:16px;right:16px;top:auto;z-index:5;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 14px;text-align:center;opacity:0;transform:translateY(6px);transition:opacity .25s,transform .25s;pointer-events:none}
@@ -546,9 +542,6 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .rvf{width:48px;height:48px;margin:-24px 0 0 -24px;box-sizing:border-box;border:2px solid #1B1530}
 .rvf svg{width:42px;height:42px;border-radius:50%}
 .rvf::before{top:-7px;width:12px;height:6px;margin-left:-6px}
-.many .rvf{width:18px;height:18px;margin:-9px 0 0 -9px;border-width:1.5px}
-.many .rvf svg{width:14px;height:14px}
-.many .rvf::before{top:-4px;width:6px;height:3px;margin-left:-3px;border-width:1px}
 .orn2 .metag{top:calc(50% + 27px)}
 .orn2:focus-visible{outline-offset:4px}
 /* 목록 얼굴(12-06 대표): 그림 42px(칸 3) + 동그라미 48px */
@@ -594,11 +587,11 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .rvscene .rvl{transition:none}
 /* 12-06 12차: 공개일 연출 다시 보기(읽기 시트 맨 아래 글자 버튼) */
 .sheet .btn.ghost.replay{margin:12px 0 4px}
-/* 12-06 12차 16명 이상 C안: 16–30명 중간 크기 장식(그림 28px 칸 2 + 장식 32px). 자리 간격 36px라 48px 누름이 안 돼 누르지 않는다 */
+/* 12-06 13차 16–30명(C): 중간 크기 장식(그림 28px 칸 2 + 장식 32px). 자리 간격 36px라 48px 누름이 안 돼 누르지 않는다 */
 .mid .rvf{width:32px;height:32px;margin:-16px 0 0 -16px;border-width:2px}
 .mid .rvf svg{width:28px;height:28px}
 .mid .rvf::before{top:-6px;width:10px;height:5px;margin-left:-5px;border-width:1.5px}
-/* 12-06 12차 16명 이상 D안: proto 3안 "외 n명" 팻말(그대로) */
+/* 12-06 13차 31명 이상(D, proto 3안): "외 n명" 팻말(그대로) */
 .psign{position:absolute;width:84px;height:48px;padding:0;background:none;border:0;display:flex;align-items:flex-end;justify-content:center;cursor:pointer;z-index:2}
 .psign span{height:34px;padding:0 10px;display:flex;align-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;box-shadow:0 2px 0 var(--ink);font:var(--t-button-s);white-space:nowrap}
 .psign:focus{outline:none}
@@ -632,8 +625,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <div class="cgrp"><span id="lb-w">들어오는 사람</span><div class="seg2" role="group" aria-labelledby="lb-w"><button type="button" data-c="who" data-v="before" aria-pressed="true">공개 전에 남긴 사람</button><button type="button" data-c="who" data-v="privonly" aria-pressed="false">나만 보기만 남은 사람</button><button type="button" data-c="who" data-v="late" aria-pressed="false">공개 후에 남긴 사람</button><button type="button" data-c="who" data-v="outsider" aria-pressed="false">함께하지 않은 사람(로그인)</button><button type="button" data-c="who" data-v="owner" aria-pressed="false">시즌 주인(답 없음)</button><button type="button" data-c="who" data-v="guest" aria-pressed="false">처음 온 사람(로그인 전)</button></div></div>
  <div class="cgrp"><span id="lb-s">공개일 연출</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="seen" data-v="no" aria-pressed="true">아직 안 봄</button><button type="button" data-c="seen" data-v="yes" aria-pressed="false">이미 봄</button></div></div>
  <div class="cgrp"><span id="lb-q">질문 수</span><div class="seg2" role="group" aria-labelledby="lb-q"><button type="button" data-c="qn" data-v="7" aria-pressed="true">7개</button><button type="button" data-c="qn" data-v="30" aria-pressed="false">30개</button></div></div>
- <div class="cgrp"><span id="lb-p">얼굴 장식</span><div class="seg2" role="group" aria-labelledby="lb-p"><button type="button" data-c="ppl" data-v="10" aria-pressed="true">10명</button><button type="button" data-c="ppl" data-v="20" aria-pressed="false">20명</button><button type="button" data-c="ppl" data-v="30" aria-pressed="false">30명</button><button type="button" data-c="ppl" data-v="40" aria-pressed="false">40명</button></div></div>
- <div class="cgrp"><span id="lb-b">16명 이상 안</span><div class="seg2" role="group" aria-labelledby="lb-b"><button type="button" data-c="big" data-v="now" aria-pressed="true">지금(14px)</button><button type="button" data-c="big" data-v="C" aria-pressed="false">C 중간 크기</button><button type="button" data-c="big" data-v="D" aria-pressed="false">D 눈 위에 남기기</button></div></div>
+ <div class="cgrp"><span id="lb-p">얼굴 장식</span><div class="seg2" role="group" aria-labelledby="lb-p"><button type="button" data-c="ppl" data-v="10" aria-pressed="true">10명</button><button type="button" data-c="ppl" data-v="20" aria-pressed="false">20명(16–30명 중간 장식)</button><button type="button" data-c="ppl" data-v="30" aria-pressed="false">30명</button><button type="button" data-c="ppl" data-v="40" aria-pressed="false">40명(31명 이상 눈 위)</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
  <button type="button" class="cbtn go" data-c="go">테스트 시작</button>
 </div>
@@ -1039,7 +1031,7 @@ function App(phone,cfg){
     outsider = 로그인한 함께하지 않은 사람 / owner = 시즌 주인(답 없음) / guest = 처음 온 사람(로그인 전) */
  var S={who:WHO,loggedIn:WHO!=="guest",owner:WHO==="owner",mine:{},priv:{},dates:{},before:false,
   seen:cfg.seen==="yes",seenIntro:false,rqBubble:false,drafts:{},comments:{},hiddenOpen:false,cmFail:cfg.cmFail||false,
-  ppl:+(cfg.ppl||10),big:cfg.big||"now",baseKind:null,timers:[]};
+  ppl:+(cfg.ppl||10),baseKind:null,timers:[]};
  if(WHO==="before"||WHO==="privonly"){S.before=true;MINE0.forEach(function(m){S.mine[m[0]]=m[1];S.dates[m[0]]=m[2];if(WHO==="privonly")S.priv[m[0]]=true;});}
  if(WHO==="late")MINE_LATE.forEach(function(m){S.mine[m[0]]=m[1];S.dates[m[0]]=m[2];});
  if(cfg.onePriv){S.priv[2]=true;}
@@ -1074,8 +1066,9 @@ function App(phone,cfg){
  var RAND=(function(){var r=seeded(BOARD?11:(Date.now()%2147483646)+1),a=[];for(var i=0;i<40;i++)a.push(randLook(r));return a;})();
  function lookOf(n,k){return canRead()?LOOKS[n]:RAND[k%RAND.length];}
  function face(n,px){return faceOf(LOOKS[n],px);}
- /* 얼굴 장식 모양: big = 15명 이하(42/48) / mid = C안 16–30명(28/32) / small = 지금 16명 이상(14/18) / stand = D안(트리엔 불빛, 사람은 눈 위) */
- function ornMode(n,S0){if(n<=15)return {m:"big"};if(S.big==="D")return {m:"stand"};if(S.big==="C"&&n<=30){var cs=cSeats(n,S0);if(cs)return {m:"mid",seats:cs};}return {m:"small",seats:smallSeats(n)};}
+ /* 얼굴 장식 모양(12-06 13차 C+D, 기준 = 공개 시각 명단 수): big = 15명 이하(42/48) / mid = 16–30명(28/32, 누르지 않음) / stand = 31명 이상(proto 3안: 트리엔 불빛, 사람 여덟은 눈 위 + "외 n명").
+    낮은 화면(배율 5)에서 16–30명 자리가 모자라면 stand(디자이너: 14px 안은 13차에서 덮였다) */
+ function ornMode(n,S0){if(n<=15)return {m:"big"};if(n<=30){var cs=cSeats(n,S0);if(cs)return {m:"mid",seats:cs};}return {m:"stand"};}
  function zoneOfK(k){if(k==="rq")return {k:"rq",n:"공개일 질문"};return zoneOf(k);}
  function zMark(zk,size){return zk==="rq"?'<span class="rqmark">공개일 질문</span>':zoneMark(zk,size);}
  function nextZone(k){if(k==="rq")return null;var i=ZONES.map(function(z){return z.k;}).indexOf(k);return ZONES[i+1]||null;}
@@ -1127,7 +1120,7 @@ function App(phone,cfg){
   var g=sceneGeom(box.clientWidth||390,(box.clientHeight||800),HD),Sx=g.S,BW=g.BW,set=roster(),OM=ornMode(set.length,Sx);
   if(OM.m==="stand")return drawStand(box,hid,g,set);
   var small=OM.m!=="big";
-  box.style.setProperty("--k",String(Sx/4));box.classList.toggle("many",OM.m==="small");box.classList.toggle("mid",OM.m==="mid");
+  box.style.setProperty("--k",String(Sx/4));box.classList.toggle("mid",OM.m==="mid");
   var cv=mkCanvas(box,g);paint(cv,0,true,0,-1,null,g.MOON);addBands(box,g,cv);addSnow(box);addCap(box,"공개 완료");
   var rd=canRead();
   box.setAttribute("role","group");box.setAttribute("aria-label","불이 켜진 트리에 "+set.length+"명의 얼굴 장식"+(small?". 얼굴이 작아서 트리를 누르면 질문, 함께한 사람으로 골라 읽어요":""));
@@ -1139,9 +1132,9 @@ function App(phone,cfg){
   var items=set.map(function(n,k){var s=seatPos(Sx,set,n,SM);return {n:n,k:k,x:Math.round(g.X(s[0]+.5)),y:Math.round(g.Y(s[1]+.5))};});
   /* 스크린리더·Tab 순서: 함께한 사람에게는 가나다순, 함께하지 않은 사람에게는 그림 자리 순서(이름을 모르므로) */
   items.slice().sort(rd?function(a,b){return byKo(a.n,b.n);}:function(a,b){return a.y-b.y||a.x-b.x;}).forEach(function(it){var me=rd&&it.n===ME,L=lookOf(it.n,it.k),oc=rd?ocOf(it.n):OCS[it.k%OCS.length];
-   var fhtml='<span class="rvf on'+(me?' mine':'')+'" style="--oc:'+oc+'">'+faceOf(L,OM.m==="big"?3:(OM.m==="mid"?2:1))+'</span>';
+   var fhtml='<span class="rvf on'+(me?' mine':'')+'" style="--oc:'+oc+'">'+faceOf(L,OM.m==="big"?3:2)+'</span>';
    if(small){var f=document.createElement("span");f.innerHTML=fhtml;f=f.firstChild;f.style.left=it.x+"px";f.style.top=it.y+"px";wrap.appendChild(f);
-    if(me){var t=document.createElement("span");t.className="metag";t.textContent="나";t.style.left=it.x+"px";t.style.top=(it.y+(OM.m==="mid"?19:11))+"px";wrap.appendChild(t);}return;}
+    if(me){var t=document.createElement("span");t.className="metag";t.textContent="나";t.style.left=it.x+"px";t.style.top=(it.y+19)+"px";wrap.appendChild(t);}return;}
    var b=document.createElement("button");b.type="button";b.className="orn2";b.dataset.n=it.n;
    b.style.left=it.x+"px";b.style.top=it.y+"px";b.style.width=BB+"px";b.style.height=BB+"px";
    b.innerHTML=fhtml+(me?'<span class="metag" aria-hidden="true">나</span>':'');
@@ -1168,7 +1161,7 @@ function App(phone,cfg){
     함께한 사람: 누르면 이름표 → 한 번 더 = 사람별 넘겨보기. 함께하지 않은 사람: 무작위 얼굴, 누르면 말풍선 */
  function standList(g,set){var st=(S.before?[ME]:[]).concat(set.filter(function(n){return n!==ME;})).slice(0,DSLOT.length);
   return fitRows(st.map(function(n,i){var sl=SLOTS[DSLOT[i]];return {x:sl[0],y:sl[1],n:n};}).sort(function(a,b){return a.y-b.y;}),g.VU);}
- function drawStand(box,hid,g,set){var Sx=g.S,BW=g.BW,rd=canRead();box.style.setProperty("--k",String(Sx/4));box.classList.remove("many","mid");
+ function drawStand(box,hid,g,set){var Sx=g.S,BW=g.BW,rd=canRead();box.style.setProperty("--k",String(Sx/4));box.classList.remove("mid");
   var list=standList(g,set),others=set.length-list.length;
   var cv=mkCanvas(box,g);paint(cv,0,true,0,-1,null,g.MOON);
   var ctx=cv.getContext("2d");list.forEach(function(p){var L=lookOf(p.n,set.indexOf(p.n));figDraw(ctx,figSide(L),Math.round(p.x),p.y,sidePal(L),"#1B1530");});
@@ -1234,8 +1227,9 @@ function App(phone,cfg){
   var c=cv.getContext("2d"),fx=fxc.getContext("2d");
   /* 걸어오는 사람 = 공개 전 참여자(얼굴 장식 명단). 눈길 자리는 흐름 02 공개 전 마당과 같다(SLOTS·fitRows).
      20명이면 앞 10명만 눈길에 서 있고, 나머지는 화면 아래에서 빛으로 올라온다(proto 30명의 "빛줄기 묶음") */
-  var set=roster(),OM=ornMode(set.length,Sx),many=OM.m!=="big",STAND=OM.m==="stand",SM=many?(STAND?smallSeats(set.length):OM.seats):null;if(OM.m==="small")box.classList.add("many");if(OM.m==="mid")box.classList.add("mid");
-  /* D안: 16명 이상이면 사람들은 눈길에 남고 불빛만 트리로(장식 없음). 눈길에 서는 사람 = 마당 D안과 같은 여덟, 나머지는 화면 아래에서 빛만(11차 7) */
+  var set=roster(),OM=ornMode(set.length,Sx),many=OM.m!=="big",STAND=OM.m==="stand",SM=many?(STAND?smallSeats(set.length):OM.seats):null;if(OM.m==="mid")box.classList.add("mid");
+  /* 31명 이상(13차 D): 사람들은 눈길에 남고 불빛만 트리로(장식 없음). 눈길에 서는 사람 = 마당과 같은 여덟, 나머지는 화면 아래에서 빛만(11차 7).
+     16–30명(13차 C): 눈길 열 명은 걸어와 장식이 되고, 나머지는 화면 아래에서 빛으로 올라와 장식이 된다(11차 7) */
   var list=STAND?standList(G,set):fitRows(waitCrowd(OTHERS.concat(S.before?[ME]:[])),G.VU);
   var P=set.map(function(n,k){var p=list.filter(function(q){return q.n===n;})[0],s=seatPos(Sx,set,n,SM),seat=[s[0]+.5,s[1]+.5];
    if(!p){var bx=10+((k*37)%110);p={x:bx,y:104,n:n,off:true};}
@@ -1250,7 +1244,7 @@ function App(phone,cfg){
   ind.forEach(function(i,k){F[i]={ph:"fly",st:k*(many?.17:.2),du:.75,ak:.92};});
   bun.forEach(function(i,k){F[i]={ph:"fly",st:1.3+((k*7)%10)/50,du:.9,ak:.92};});
   var onAt=[];shuf(P.map(function(o,i){return i;}),23).forEach(function(i,k){onAt[i]=k*(1.6/P.length);});
-  var faces=P.map(function(o){var f=document.createElement("span");f.className="rvf"+(o.me?" mine":"");f.style.setProperty("--oc",ocOf(o.p.n));f.innerHTML=faceOf(o.L,OM.m==="big"?3:(OM.m==="mid"?2:1));if(STAND)f.hidden=true;f.style.left=X(o.seat[0])+"px";f.style.top=Yp(o.seat[1])+"px";layer.appendChild(f);return f;});
+  var faces=P.map(function(o){var f=document.createElement("span");f.className="rvf"+(o.me?" mine":"");f.style.setProperty("--oc",ocOf(o.p.n));f.innerHTML=faceOf(o.L,OM.m==="big"?3:2);if(STAND)f.hidden=true;f.style.left=X(o.seat[0])+"px";f.style.top=Yp(o.seat[1])+"px";layer.appendChild(f);return f;});
   var lights=P.map(function(){var l=document.createElement("span");l.className="rvl";layer.appendChild(l);return l;});
   glowEl.style.left=X(65.5)+"px";glowEl.style.top=Yp(45)+"px";
   var MW=Math.max(48,7*Sx+20),MH=Math.max(60,11*Sx+16),MTOP=me?Math.round(Yp(me.p.y+5.5)-MH/2):0;
@@ -1289,7 +1283,7 @@ function App(phone,cfg){
    act.hidden=!inAsk;ask.classList.toggle("on",inAsk);
    if(me&&inAsk){metag.hidden=false;metag.style.left=X(me.p.x+3.5)+"px";metag.style.top=(MTOP-16)+"px";}
    else if(done&&me&&STAND){metag.hidden=false;metag.style.left=X(me.p.x+3.5)+"px";metag.style.top=(MTOP-16)+"px";}
-   else if(done&&me){metag.hidden=false;metag.style.left=X(me.seat[0])+"px";metag.style.top=(Yp(me.seat[1])+(OM.m==="big"?27:(OM.m==="mid"?19:11)))+"px";}
+   else if(done&&me){metag.hidden=false;metag.style.left=X(me.seat[0])+"px";metag.style.top=(Yp(me.seat[1])+(OM.m==="big"?27:19))+"px";}
    else metag.hidden=true;}
   function go(i){if(done)return;var wasAsk=PH[pi][0]==="ask";if(i>=PH.length){finish();return;}
    pi=i;pt=null;curE=0;var nm=PH[i][0];
@@ -1578,13 +1572,13 @@ function mkPhone(){var d=document.createElement("div");d.className="phone theme-
 
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
-var CFG={who:"before",seen:"no",qn:"7",ppl:"10",big:"now",theme:"night"};
-var NM={who:{before:"공개 전에 남긴 사람",privonly:"나만 보기만 남은 사람",late:"공개 후에 남긴 사람",outsider:"함께하지 않은 사람",owner:"시즌 주인",guest:"처음 온 사람"},seen:{no:"연출 안 봄",yes:"연출 봄"},qn:{"7":"질문 7개","30":"질문 30개"},ppl:{"10":"10명","20":"20명","30":"30명","40":"40명"},big:{now:"16명 이상 지금",C:"16명 이상 C",D:"16명 이상 D"},theme:{night:"남색",fir:"초록"}};
+var CFG={who:"before",seen:"no",qn:"7",ppl:"10",theme:"night"};
+var NM={who:{before:"공개 전에 남긴 사람",privonly:"나만 보기만 남은 사람",late:"공개 후에 남긴 사람",outsider:"함께하지 않은 사람",owner:"시즌 주인",guest:"처음 온 사람"},seen:{no:"연출 안 봄",yes:"연출 봄"},qn:{"7":"질문 7개","30":"질문 30개"},ppl:{"10":"10명","20":"20명","30":"30명","40":"40명"},theme:{night:"남색",fir:"초록"}};
 bindPhone(main);
 function boot(){if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop");
  main.__app=App(main,CFG);main.__app.start();
- tbar.textContent="테스트 설정 · "+["who","seen","qn","ppl","big","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
+ tbar.textContent="테스트 설정 · "+["who","seen","qn","ppl","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c,v=b.dataset.v;
  if(c==="go"||c==="start"){document.body.classList.remove("ctl-open");boot();return;}
  if(c==="reenter"){document.body.classList.remove("ctl-open");if(main.__app)main.__app.reenter();return;}
@@ -1608,8 +1602,7 @@ var SHOTS=[
  {id:"1-4",t:"연출 · 모두의 불빛이 트리로",n:"순서는 무작위(순번 없음). 장식이 달릴 때 한 번 반짝. 장식 = 그림 42px(칸 3) + 48px(12-06).",run:function(a){a.reveal({ph:"fly",f:.6});}},
  {id:"1-5",t:"연출 · 끝 장면",n:"\"12월 25일, 공개됐어요\" + \"한 통씩 넘겨 읽기\"(주) + \"나중에 트리에서 골라 읽을게요\"(proto 그대로). 움직임 줄이기면 처음부터 이 장면.",run:function(a){a.reveal({ph:"end"});}},
  {id:"1-6",t:"연출 · 내가 걸어오지 않는 사람 (시즌 주인)",n:"공개 전 답이 없는 함께한 사람(시즌 주인 포함)은 연출에 나오지 않고 내 불빛 단계가 없다(12-04 Q6-4). 공개 후에 남긴 사람도 같다.",cfg:{who:"owner"},run:function(a){a.reveal({ph:"lights",f:.9});}},
- {id:"1-7",t:"연출 · 20명 (16명 이상, 지금 안)",n:"16명 이상 안은 7절에서 비교(12-06 12차). 지금 안: 얼굴 장식이 작다(그림 14px 칸 1 + 18px, 12-06). 앞 10명은 눈길에서, 나머지는 빛줄기로 함께 올라온다(proto 30명 규칙).",cfg:{ppl:"20"},run:function(a){a.reveal({ph:"end"});}},
- {id:"1-8",t:"연출 다시 보기 · 시작",n:"12-06 12차: 읽기 시트 맨 아래 \"공개일 연출 다시 보기\"(3-9)를 누르면 시트가 닫히고 같은 연출. 건너뛰기 있음, 탭 안내 단계도 그대로(디자이너). 끝 장면 두 버튼도 같다. \"본 기록\"은 바뀌지 않는다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.replay({ph:"walk",f:.55});}},
+ {id:"1-7",t:"연출 다시 보기 · 시작",n:"12-06 12차: 읽기 시트 맨 아래 \"공개일 연출 다시 보기\"(3-9)를 누르면 시트가 닫히고 같은 연출. 건너뛰기 있음, 탭 안내 단계도 그대로(디자이너). 끝 장면 두 버튼도 같다. \"본 기록\"은 바뀌지 않는다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.replay({ph:"walk",f:.55});}},
  {g:"2 · 공개 후 마당",s:"불 켜진 트리 + 공개 전 참여자의 얼굴 장식. 칩 \"공개 완료\"(12-02)"},
  {id:"2-1",t:"마당 · 공개 전에 남긴 사람 (연출 뒤 첫 진입)",n:"첫 진입 안내 \"트리를 누르면 / 모두의 답을 볼 수 있어요\"(flows 7, 공개 후 처음 한 번). 내 장식에 강조색 테두리 + \"나\".",cfg:{},run:function(a){a.yard();}},
  {id:"2-2",t:"마당 · 얼굴 장식을 누르면 (함께한 사람)",n:"한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답 넘겨보기(proto). 나머지 장식은 어둡게.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
@@ -1617,8 +1610,7 @@ var SHOTS=[
  {id:"2-4",t:"마당 · 함께하지 않은 사람이 장식을 누름",n:"이름표 없이 그 장식 위 말풍선 \"답을 하나 남기면 누구인지 보여요\"(12-06 6차 Q7-14). 다시 누르거나 빈 곳을 누르면 닫힌다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tapName("눈오리");}},
  {id:"2-5",t:"마당 · 처음 온 사람 (로그인 전)",n:"←·공유 버튼·아래 탭 없음(12-06 Q0-9, 12-06 2차 C, 12-05). 장식은 무작위 얼굴. 트리를 누르면 2-4와 같은 질문 목록(3-7).",cfg:{who:"guest"},run:function(a){a.quiet();}},
  {id:"2-6",t:"마당 · 시즌 주인",n:"머리 ← | 이름 | 공유 | \"관리\"(12-04 Q10-5, 흐름 02 \"디자이너가 판단한 것\"). 답이 없어 트리에 내 장식은 없다.",cfg:{who:"owner",seen:"yes"},run:function(a){a.quiet();}},
- {id:"2-7",t:"마당 · 20명 (16명 이상)",n:"얼굴 장식이 작고 누르지 않는다(11-18). 트리 어디를 눌러도 읽기 시트. 사람 찾기는 [함께한 사람].",cfg:{ppl:"20",seen:"yes"},run:function(a){a.quiet();}},
- {id:"2-8",t:"마당 · 공개일 질문 말풍선",n:"공개 후 처음 읽기 시트를 닫을 때 한 번(12-04), 화면 가운데(12-06), 함께한 사람에게만(12-06 11차 6). 문구는 자리 문구(❓Q7-2 content-writer).",cfg:{seen:"yes",rqb:true},run:function(a){a.quiet();a.tree();a.closeSheet();}},
+ {id:"2-7",t:"마당 · 공개일 질문 말풍선",n:"공개 후 처음 읽기 시트를 닫을 때 한 번(12-04), 화면 가운데(12-06), 함께한 사람에게만(12-06 11차 6). 문구는 자리 문구(❓Q7-2 content-writer).",cfg:{seen:"yes",rqb:true},run:function(a){a.quiet();a.tree();a.closeSheet();}},
  {g:"3 · 읽기 시트 \"질문별로 읽기\"",s:"트리를 누르면. 기본 높이 85%, 손잡이 = 전체 화면(12-04). [질문 | 함께한 사람] 늘(12-02)"},
  {id:"3-1",t:"읽기 시트 · 처음 (모두 접힘)",n:"질문 줄은 두 줄 뒤 \"…\". 오른쪽 \"내 답\"(강조색) / \"쓰기\". 안내 문구·개수 없음(12-02).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();}},
  {id:"3-2",t:"읽기 시트 · 질문을 펼침",n:"내 답 맨 위(\"나\") → 가나다순(11-18). 카드 = 얼굴 42px + 닉네임 + 두 줄 + 날짜(❓Q7-11 추천 \"12월 24일\").",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:0});}},
@@ -1628,7 +1620,7 @@ var SHOTS=[
  {id:"3-6",t:"읽기 시트 · 전체 화면",n:"끌어올리거나 손잡이를 누르면 전체 화면(12-04). 손잡이 aria-label \"원래 크기로\".",cfg:{seen:"yes",qn:"30"},run:function(a){a.quiet();a.tree();a.full();}},
  {id:"3-7",t:"함께하지 않은 사람이 트리를 누름",n:"12-06 11차 2(B): 질문만(답 카드 없음), 맨 위 한 줄, 줄 오른쪽 \"쓰기\". 공개일 질문 카드는 보이되 \"쓰기\"가 없다(Q7-10).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();}},
  {id:"3-8",t:"함께하지 않은 사람 · [함께한 사람]",n:"남기기 전과 같은 한 줄 + \"초대 링크 보내기\"(흐름 02 2-3과 같음). 닉네임은 내려받지 않는다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.seg();}},
- {id:"3-9",t:"읽기 시트 맨 아래 · 연출 다시 보기",n:"12-06 12차 B: 공개일 질문 카드 아래 글자 버튼(48px, 자리 문구). 읽기 시트가 열리는 함께한 사람·시즌 주인에게만. 함께하지 않은 사람의 질문만 시트(3-7)에는 두지 않는다(추천, 대표가 고를 것 8).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:"rq"});a.bottom();}},
+ {id:"3-9",t:"읽기 시트 맨 아래 · 연출 다시 보기",n:"12-06 12차 B: 공개일 질문 카드 아래 글자 버튼(48px, 자리 문구). 함께한 사람·시즌 주인에게만(13차 8 A). 함께하지 않은 사람의 질문만 시트(3-7)에는 없다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:"rq"});a.bottom();}},
  {g:"4 · 넘겨보기",s:"질문별(답 카드) · 사람별(장식·함께한 사람) · 섞인 순서(연출 끝). ← = 들어온 곳(11-18)"},
  {id:"4-1",t:"질문별 넘겨보기",n:"머리 질문은 두 줄까지, 누르면 펼침(12-04). 옆으로 넘기면 같은 질문의 다음 사람.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:6});a.flipQ("몽글|6");}},
  {id:"4-2",t:"질문별 넘겨보기 · 질문을 펼침",n:"머리 질문을 누르면 끝까지(12-04). 다시 누르면 두 줄.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:6});a.flipQ("몽글|6");a.fqOpen();}},
@@ -1637,21 +1629,17 @@ var SHOTS=[
  {id:"4-5",t:"한 통씩 넘겨 읽기 · 끝 장",n:"\"모두 넘겨 읽었어요\" + [트리로 가기](proto).",cfg:{},run:function(a){a.quiet();a.mixed();a.toEnd();}},
  {id:"4-6",t:"사람별 · 공개된 답이 없는 사람",n:"호빵은 공개 전에 남겼고 지금 모두 나만 보는 답. 장식은 남고(12-05), 누르면 \"아직 남겨 둔 답이 없어요\".",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("호빵","yard");}},
  {id:"4-7",t:"사람별 · 내 답이 없는 시즌 주인",n:"[함께한 사람] 내 줄 → \"아직 남겨 둔 답이 없어요\" / \"질문을 골라 지금 남겨도 바로 함께 읽어요.\" / [질문 보고 쓰기](proto 문구, 동사만 12-06).",cfg:{who:"owner",seen:"yes"},run:function(a){a.quiet();a.tree();a.seg();a.flipP("털실","people");}},
- {g:"7 · 16명 이상 얼굴 장식 비교 (12-06 12차, 미정)",s:"지금 = 14px 작은 장식 · C = 16–30명 중간 크기(28px), 31명 이상 지금 크기 · D = proto 3안: 트리엔 불빛만, 사람 여덟은 눈길에, \"외 n명\" → 함께한 사람"},
- {id:"7-1",t:"지금 · 20명 마당",n:"지금 안(그림 14px 칸 1 + 18px, 누르지 않음). 비교 기준.",cfg:{ppl:"20",seen:"yes"},run:function(a){a.quiet();}},
- {id:"7-2",t:"C · 20명 마당",n:"그림 28px(칸 2) + 장식 32px, 자리 간격 36px(390px 폰). 48px 누름 자리가 나오지 않아 장식은 누르지 않는다(트리 = 읽기 시트, 사람 찾기는 [함께한 사람]).",cfg:{ppl:"20",big:"C",seen:"yes"},run:function(a){a.quiet();}},
- {id:"7-3",t:"C · 30명 마당",n:"30명도 36px 간격에 들어간다(390×844에서 자리 31개). 화면이 낮아 배율이 5가 되면 34 → 32px 간격, 그래도 모자라면 지금 크기.",cfg:{ppl:"30",big:"C",seen:"yes"},run:function(a){a.quiet();}},
- {id:"7-4",t:"C · 20명 연출 끝",n:"연출도 같은 크기·자리로 달린다.",cfg:{ppl:"20",big:"C"},run:function(a){a.reveal({ph:"end"});}},
- {id:"7-5",t:"C · 30명 연출 끝",n:"",cfg:{ppl:"30",big:"C"},run:function(a){a.reveal({ph:"end"});}},
- {id:"7-6",t:"C · 40명 마당 (31명 이상)",n:"31명 이상은 지금 크기(14/18px).",cfg:{ppl:"40",big:"C",seen:"yes"},run:function(a){a.quiet();}},
- {id:"7-7",t:"D · 20명 마당",n:"proto 3안을 지금 결정으로: 트리엔 장식 없이 불빛만, 눈길에 여덟(흐름 02 눈길 자리, 머리 실루엣 그림, 나 포함), 가운데 \"외 12명\" 팻말 → [함께한 사람]. 사람을 누르면 이름표 → 한 번 더 = 사람별 넘겨보기.",cfg:{ppl:"20",big:"D",seen:"yes"},run:function(a){a.quiet();}},
- {id:"7-8",t:"D · 30명 마당",n:"서 있는 사람은 늘 여덟, 팻말 숫자만 바뀐다.",cfg:{ppl:"30",big:"D",seen:"yes"},run:function(a){a.quiet();}},
- {id:"7-9",t:"D · 20명 연출 중 (불빛만 트리로)",n:"사람들은 눈길에 남고 불빛만 트리로 올라간다. 눈길 밖 사람은 화면 아래에서 빛만(11차 7과 같음).",cfg:{ppl:"20",big:"D"},run:function(a){a.reveal({ph:"fly",f:.6});}},
- {id:"7-10",t:"D · 20명 연출 끝",n:"트리에 장식이 없다. 끝 글·버튼은 같다.",cfg:{ppl:"20",big:"D"},run:function(a){a.reveal({ph:"end"});}},
- {id:"7-11",t:"D · 30명 연출 끝",n:"",cfg:{ppl:"30",big:"D"},run:function(a){a.reveal({ph:"end"});}},
- {id:"7-12",t:"D · 사람을 누름",n:"이름표 → 한 번 더 = 사람별 넘겨보기(proto 3안 그대로).",cfg:{ppl:"20",big:"D",seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
- {id:"7-13",t:"D · 함께하지 않은 사람",n:"눈길 사람은 무작위 얼굴(계약 그대로), 누르면 말풍선 \"답을 하나 남기면 누구인지 보여요\". 팻말 → [함께한 사람] 한 줄.",cfg:{ppl:"20",big:"D",who:"outsider"},run:function(a){a.quiet();a.tapName("몽글");}},
- {id:"7-14",t:"D · \"외 n명\" → [함께한 사람]",n:"팻말을 누르면 읽기 시트가 [함께한 사람] 칸으로 열린다(proto는 따로 시트, 지금 읽기 시트 칸으로 맞춤).",cfg:{ppl:"20",big:"D",seen:"yes"},run:function(a){a.quiet();a.sign();}},
+ {g:"7 · 16명 이상 얼굴 장식 (12-06 13차 C+D)",s:"기준 = 공개 시각의 얼굴 장식 명단 수(12-04 Q7-5). 16–30명 = 트리에 모두, 그림 28px + 32px(누르지 않음). 31명 이상 = proto 3안: 트리엔 불빛만, 눈길에 여덟 + \"외 n명\" → [함께한 사람]"},
+ {id:"7-1",t:"20명 · 마당",n:"그림 28px(칸 2) + 장식 32px, 트리 안 육각 배열(간격 36px). 48px 누름 자리가 나오지 않아 누르지 않는다. 트리 = 읽기 시트, 사람 찾기는 [함께한 사람].",cfg:{ppl:"20",seen:"yes"},run:function(a){a.quiet();}},
+ {id:"7-2",t:"30명 · 마당",n:"390×844에서 간격 36px 자리 31개. 화면이 낮아 배율이 5면 34 → 32px, 그래도 모자라면 31명 이상 모양(디자이너).",cfg:{ppl:"30",seen:"yes"},run:function(a){a.quiet();}},
+ {id:"7-3",t:"20명 · 연출 끝",n:"눈길 열 명은 걸어와 장식이 되고, 나머지는 화면 아래에서 빛으로 올라와 장식이 된다(11차 7).",cfg:{ppl:"20"},run:function(a){a.reveal({ph:"end"});}},
+ {id:"7-4",t:"30명 · 연출 끝",n:"",cfg:{ppl:"30"},run:function(a){a.reveal({ph:"end"});}},
+ {id:"7-5",t:"40명 · 마당 (31명 이상)",n:"proto 3안을 지금 결정으로: 트리엔 장식 없이 불빛만, 눈길에 여덟(흐름 02 눈길 자리, 머리 실루엣 그림, 나는 뒷줄 왼쪽), 앞줄 가운데 \"외 n명\" 팻말 → [함께한 사람].",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();}},
+ {id:"7-6",t:"40명 · 연출 중 (불빛만 트리로)",n:"눈길 여덟은 걸어와 남고 불빛만 트리로. 여덟 밖 사람은 화면 아래에서 빛만(11차 7).",cfg:{ppl:"40"},run:function(a){a.reveal({ph:"fly",f:.6});}},
+ {id:"7-7",t:"40명 · 연출 끝",n:"트리에 장식이 없다. 끝 글·버튼은 같다. 눈길 사람은 끝 글 뒤로 가려진다.",cfg:{ppl:"40"},run:function(a){a.reveal({ph:"end"});}},
+ {id:"7-8",t:"40명 · 사람을 누름",n:"이름표 → 한 번 더 = 사람별 넘겨보기(proto 3안 그대로, 48px 누름).",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
+ {id:"7-9",t:"40명 · 함께하지 않은 사람",n:"눈길 사람은 무작위 얼굴(계약 그대로), 누르면 말풍선 \"답을 하나 남기면 누구인지 보여요\". 팻말 → [함께한 사람] 한 줄.",cfg:{ppl:"40",who:"outsider"},run:function(a){a.quiet();a.tapName("몽글");}},
+ {id:"7-10",t:"40명 · \"외 n명\" → [함께한 사람]",n:"팻말을 누르면 읽기 시트가 [함께한 사람] 칸으로 열린다.",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();a.sign();}},
  {g:"5 · 한마디 [12/25 넘김 5]",s:"쓰기(동작 말 12-06 3차) · 지우기(내가 쓴 것) · 숨기기(내 답에 달린 남의 것). 고치기·좋아요·개수 없음(12-05). 200자"},
  {id:"5-1",t:"한마디를 썼어요",n:"토스트 \"한마디를 썼어요\"(flows 7). 내 한마디 오른쪽에 \"지우기\"만.",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmType("강릉 편의점 어디예요? 저도 가 보고 싶어요");a.cmSend();}},
  {id:"5-2",t:"내 한마디 지우기 확인",n:"12-06 11차 3(A): 나만 보기 확인과 같은 시트. 고치기는 없다 — 지우고 다시 쓰기(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmDel();}},
@@ -1663,6 +1651,7 @@ var SHOTS=[
  {id:"6-2A",t:"함께하지 않은 사람이 처음 남김 → 바로 연출",n:"12-06 11차 1: 공개 후 답을 하나 남기면 바로 공개일 연출. 공개 후 참여라 눈길에서 걸어오지 않고 내 불빛·탭 단계가 없다(12-04 Q6-4). 모두의 불빛만 트리로.",cfg:{who:"outsider",rvStop:{ph:"fly",f:.6}},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();}},
  {id:"6-2B",t:"연출 끝 장면 (함께하지 않던 사람)",n:"1-5와 같은 끝 장면. 트리에 내 장식은 없다. \"한 통씩 넘겨 읽기\" → 섞인 순서(첫 장 = 방금 남긴 내 답).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();}},
  {id:"6-2C",t:"\"나중에 트리에서 골라 읽을게요\" → 마당",n:"디자이너: 마당 + 토스트 \"남겼어요\". 첫 진입 안내는 띄우지 않는다(말풍선 하나만). 이제 트리를 누르면 모두의 답을 읽는다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();a.later();}},
+ {id:"6-2D",t:"남긴 뒤 읽기 시트 · 다시 보기 생김",n:"12-06 13차 8: 함께하지 않은 사람은 남긴 뒤에야 다시 볼 수 있다. 처음 남기고 연출을 본 뒤 읽기 시트 맨 아래에 \"공개일 연출 다시 보기\"가 생긴다(3-7에는 없음).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.pick(1);a.type(TXT);a.hang();a.later();a.tree({open:"rq"});a.bottom();}},
  {id:"6-3",t:"공개일 질문 · 글쓰기",n:"질문 줄에 구역 대신 \"공개일 질문\". 남기면 바로 함께 읽는다. 얼굴 장식·단체 사진과 상관없다(12-04).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:"rq"});a.pick("rq");a.type("다들 비슷한 데서 숨을 쉬고 있었구나 싶다.");}},
  {id:"6-4",t:"나만 보기 확인 · 공개 후 문장",n:"12-06 9차 40 공개 후 설명. 제목·버튼은 12-04 그대로(흐름 02 4-3P와 같다).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.pick(0);a.priv();}},
  {id:"6-5",t:"이제 나만 봐요 · 장식은 남음",n:"글쓰기와 시트가 닫히고 마당 + 토스트(12-06 고를 것 1 A). 공개 전에 남겼으니 얼굴 장식은 그대로(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.pick(0);a.priv();a.privOk();}},
