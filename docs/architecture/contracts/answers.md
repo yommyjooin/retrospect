@@ -266,6 +266,9 @@
 - `app.services.answering.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.services.seasons.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.services.answering.read_summary`(#69, 예전 `read_tree`)와 그 결과 타입 `app.services.answering.SummaryResult`(API가 응답을 만들 때 타입 검사를 받도록 공개, 필드는 구현이 정한다). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
 - `app.services.answering.people_count(session, season) -> int`(#76): 함께한 사람 수. 로그인 없는 `GET /invites/{code}`와 시즌 요약이 같은 정의를 쓰도록 한 곳에 둔다. 동작은 HTTP 규칙(`people_count`)으로만 정하고 따로 테스트하지 않는다.
+- (#76 2a, 12-06 대표 승인) 새 모듈 `app.services.profiles`: `Icon`(9개 정수 필드, 키 이름은 "사람 아이콘"과 같다), `parse_icon(raw) -> Icon | None`, `get_profile(...)`, `create_profile(...)`, `icon_candidates(...)`. 모델 `app.db.models.IconCandidateRequest`. `AnswerView.author_icon: Icon`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- (#76 2a) 마이그레이션 `0009`는 후보 요청 기록 표 `icon_candidate_requests`(계정 FK `ON DELETE CASCADE`, 요청 시각)도 만든다. 수락한 요청마다 한 행을 남기고, 1시간이 지난 행은 지운다. 계정을 지우면 함께 지워진다(accounts-delete의 "남는 것" 규칙에 들어간다).
+- (#76 2a) API 밖에서 DB에 직접 넣은 값과 `nickname_key`·`icon_key`가 부딪치면 `503`이다(API끼리는 잠금으로 늘 `409`).
 
 ## seasons 계약에 더하는 것 (질문 종류)
 
