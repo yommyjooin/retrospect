@@ -52,10 +52,12 @@ from tests.acceptance.support_origin_secret import (
     ALLOWED_CHARS,
     NOT_FOUND,
     GuardedApi,
+    WsOutcome,
     assert_blocked,
     guard,
     new_secret,
     warnings_in,
+    ws_connect,
 )
 from tests.acceptance.support_web import (
     ORIGIN,
@@ -422,6 +424,77 @@ def test_health_is_200_without_the_header_even_when_blocking(
     api = guard(web_app_factory(origin_secret="too-short"), None)
     health_ok(api, header)
     assert_blocked(api.call("GET", "/health/db", secret=header))
+
+
+# ================================================================ WebSocket 연결 요청
+# 계약: WebSocket 연결 요청도 같은 검사를 받는다. 비밀이 맞지 않으면 연결을 열지 않고 HTTP `404`로
+# 거절한다(본문은 정하지 않음). `/health` 면제는 HTTP 요청에만. WebSocket 엔드포인트는 없다.
+
+WS_PATHS = {"auth-me": "/auth/me", "health": "/health", "missing-path": "/no/such/path"}
+
+WS_WRONG_HEADERS: dict[str, Callable[[str], str | None]] = {
+    "no-header": lambda s: None,
+    "empty": lambda s: "",
+    "trailing-space": lambda s: s + " ",
+    "prefix-only": lambda s: s[:-1],
+    "other-secret": lambda s: new_secret(len(s)),
+}
+
+
+@pytest.fixture
+def ws_guarded(web_app_factory: WebAppFactory, secret: str) -> GuardedApi:
+    """`ORIGIN_SECRET=secret`인 앱. 기본 `X-Origin-Secret`을 붙이지 않는다."""
+    return guard(web_app_factory(origin_secret=secret), None)
+
+
+def assert_ws_refused_with_404(outcome: WsOutcome, why: object, *leaked: str) -> None:
+    assert outcome.refused_with_http_404, (why, outcome)
+    for value in leaked:
+        if value:
+            assert value.encode() not in outcome.body, "헤더 값·비밀값이 응답에 나옴"
+            assert value not in outcome.headers, "헤더 값·비밀값이 응답 헤더에 나옴"
+
+
+@pytest.mark.parametrize("path", list(WS_PATHS.values()), ids=list(WS_PATHS))
+def test_a_websocket_request_without_the_right_header_is_refused_with_http_404(
+    ws_guarded: GuardedApi, secret: str, path: str
+) -> None:
+    for name, make in WS_WRONG_HEADERS.items():
+        header = make(secret)
+        outcome = ws_connect(ws_guarded.client, path, secret=header)
+        assert_ws_refused_with_404(outcome, name, secret, header or "")
+
+
+@pytest.mark.parametrize("path", list(WS_PATHS.values()), ids=list(WS_PATHS))
+def test_a_websocket_request_with_the_right_header_is_not_refused_with_404(
+    ws_guarded: GuardedApi, secret: str, path: str
+) -> None:
+    # 엔드포인트가 없으므로 그 뒤 결과(닫기, 403 …)는 정하지 않는다
+    outcome = ws_connect(ws_guarded.client, path, secret=secret)
+    assert not outcome.refused_with_http_404, outcome
+
+
+@pytest.mark.parametrize("header", [None, "anything"], ids=["no-header", "any-header"])
+def test_without_an_origin_secret_websocket_requests_are_not_refused_with_404(
+    web_app_factory: WebAppFactory, header: str | None
+) -> None:
+    api = guard(web_app_factory(origin_secret=None), None)
+    for path in WS_PATHS.values():
+        outcome = ws_connect(api.client, path, secret=header)
+        assert not outcome.refused_with_http_404, (path, outcome)
+
+
+def test_when_blocking_a_websocket_request_to_health_is_also_refused_with_404(
+    web_app_factory: WebAppFactory,
+) -> None:
+    value = "too-short"
+    api = guard(web_app_factory(origin_secret=value), None)
+    for path in WS_PATHS.values():
+        for header in (None, value, new_secret()):
+            outcome = ws_connect(api.client, path, secret=header)
+            assert_ws_refused_with_404(outcome, (path, header is None), value, header or "")
+    # HTTP `/health`는 여전히 면제
+    health_ok(api, None)
 
 
 # ================================================================ 세션 쿠키

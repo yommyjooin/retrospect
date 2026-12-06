@@ -16,9 +16,13 @@ from __future__ import annotations
 import logging
 import secrets
 import string
+import threading
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from starlette.testclient import TestClient, WebSocketDenialResponse
+from starlette.websockets import WebSocketDisconnect
 
 from tests.acceptance.support import _auth_headers
 from tests.acceptance.support_web import ORIGIN, WebApi, cookie_header
@@ -28,10 +32,12 @@ __all__ = [
     "NOT_FOUND",
     "SECRET_HEADER",
     "GuardedApi",
+    "WsOutcome",
     "assert_blocked",
     "guard",
     "new_secret",
     "warnings_in",
+    "ws_connect",
 ]
 
 SECRET_HEADER = "X-Origin-Secret"
@@ -141,3 +147,68 @@ def guard(api: WebApi, secret: str | None) -> GuardedApi:
     if secret is not None:
         api.client.headers[SECRET_HEADER] = secret
     return g
+
+
+@dataclass(frozen=True)
+class WsOutcome:
+    """WebSocket 연결 요청의 결과.
+
+    - `kind == "http"`: 연결을 열지 않고 HTTP 응답으로 거절함(`status`, `body`, `headers`).
+    - `kind == "close"`: 연결을 열지 않고 WebSocket 닫기로 끝냄(`status`는 닫기 코드).
+    - `kind == "open"`: 연결이 열림.
+    """
+
+    kind: str
+    status: int | None = None
+    body: bytes = b""
+    headers: str = ""
+
+    @property
+    def refused_with_http_404(self) -> bool:
+        return self.kind == "http" and self.status == 404
+
+
+WS_TIMEOUT_SECONDS = 10.0
+
+
+def ws_connect(client: TestClient, path: str, *, secret: str | bytes | None) -> WsOutcome:
+    """`path`로 WebSocket 연결을 요청하고 첫 응답을 본다. `secret`이 `None`이면 헤더를 뺀다.
+
+    `client`에는 기본 `X-Origin-Secret`이 없어야 한다(`guard(..., None)`).
+    앱이 아무 응답도 하지 않으면(예: 예외) 멈추지 않도록 시간 제한을 둔다.
+    """
+    assert SECRET_HEADER not in client.headers, "기본 헤더가 없는 클라이언트를 쓴다"
+    headers: dict[str, Any] = {}
+    if secret is not None:
+        headers[SECRET_HEADER] = secret
+    result: list[WsOutcome | BaseException] = []
+
+    def run() -> None:
+        try:
+            session = client.websocket_connect(path, headers=headers)
+            session.__enter__()
+        except WebSocketDenialResponse as denied:  # WebSocketDisconnect의 하위 클래스: 먼저
+            result.append(
+                WsOutcome(
+                    "http",
+                    denied.status_code,
+                    denied.content,
+                    repr(sorted(denied.headers.multi_items())),
+                )
+            )
+        except WebSocketDisconnect as closed:
+            result.append(WsOutcome("close", closed.code))
+        except BaseException as exc:  # 테스트 스레드에서 다시 던진다
+            result.append(exc)
+        else:
+            result.append(WsOutcome("open"))
+            session.__exit__(None, None, None)
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    worker.join(WS_TIMEOUT_SECONDS)
+    assert result, f"WebSocket 연결 요청 {path}에 {WS_TIMEOUT_SECONDS}초 안에 응답이 없음"
+    got = result[0]
+    if isinstance(got, BaseException):
+        raise got
+    return got
