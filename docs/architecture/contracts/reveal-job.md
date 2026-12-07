@@ -45,7 +45,7 @@
   - `POST /invites/{code}/answers`가 `201`이고 그 답이 고정 전에 `204`로 지워지지 않았으며 `created_at < reveal_at`이면, 그 계정은 명단에 있다.
   - 공개 전에 그 시즌의 자기 답을 모두 `204`로 지운 계정(그 뒤 공개 전 답을 다시 남기지 않음)은 명단에 없다.
   - 고정 뒤에는 공개 전 질문에 답이 생기거나 지워지지 않는다(아래 "다른 계약에 더하는 것").
-- 계정 삭제·시즌 삭제와 동시에 돌 때(판정): `run_reveal`은 예외 없이 끝난다. 잠금 충돌로 고정하지 못한 시즌은 그 실행 안에서 다시 시도하거나 `roster_fixed_at` `NULL`로 남겨 다음 실행으로 넘긴다(넘긴 시즌은 `seasons_fixed`에 세지 않는다). 계정 삭제의 응답은 `503`이 아니다(`contracts/accounts-delete.md`). 끝난 뒤 지워진 계정·시즌의 `ornament_rosters` 행은 없다. 잠금 순서와 재시도 방법은 구현 설계(db-reviewer)가 정한다.
+- 계정 삭제·시즌 삭제와 동시에 돌 때(판정): `run_reveal`은 예외 없이 끝난다. 계정·시즌 삭제와 겹쳐 실패한 시즌(잠금 충돌, FK 위반 포함)은 그 실행 안에서 다시 시도하거나 `roster_fixed_at` `NULL`로 남겨 다음 실행으로 넘긴다(넘긴 시즌은 `seasons_fixed`에 세지 않는다). 계정 삭제의 응답은 `503`이 아니다(`contracts/accounts-delete.md`). 끝난 뒤 지워진 계정·시즌의 `ornament_rosters` 행은 없다. 잠금 순서와 재시도 방법은 구현 설계(db-reviewer)가 정한다.
 
 ### `python -m app.jobs.reveal`
 
@@ -62,6 +62,7 @@
 - `contracts/answers.md` `PATCH`·`DELETE /answers/{answer_id}` ⑤·③: 고정된 시즌의 답은 `409 answer_locked`. 이 판단도 같은 시즌 잠금 아래에서 한다.
 - `contracts/answers.md` `GET /invites/{code}/answers`·`/summary`: 고정된 시즌은 공개로 본다.
 - `contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3: 고정된 시즌은 `409 season_revealed`. `InviteSeason`의 공개일 질문 문장 숨기기(#137)도 고정된 시즌은 공개로 본다.
+- 등급: 동작 변경(answers·seasons의 출력이 시계 차이만큼의 틈에서 바뀐다). 대표 승인은 이 PR의 머지, 인수 테스트는 `acceptance-change` 라벨.
 - 정상 운영에서는 작업이 `reveal_at` 뒤에 돌므로 이 규칙이 응답을 바꾸는 일은 시계 차이 정도의 짧은 틈뿐이다.
 
 ## 코드 자리 (`app.jobs`)

@@ -17,7 +17,7 @@
 ## 실행 환경
 
 - `create_app`, `clock`, 준비 실패 `503`, 처리 중 DB 오류 `503`은 seasons 계약과 같다. 이 계약의 모든 시간 규칙(공개 전·공개, `created_at`)은 `clock()`으로 판단한다. DB의 `now()`를 쓰지 않는다.
-- 공개 전 = `clock() < reveal_at`. 공개 = `clock() >= reveal_at`. 공개일과 정확히 같은 시각은 공개다.
+- 공개 전 = `clock() < reveal_at`. 공개 = `clock() >= reveal_at`. 공개일과 정확히 같은 시각은 공개다. 고정된 시즌(`roster_fixed_at` 있음)은 `clock()`과 상관없이 공개로 본다(#173, `contracts/reveal-job.md`).
 
 ## 용어 (이 계약 안에서)
 
@@ -235,7 +235,7 @@
   - 볼 수 있는 계정이 아니면 항상 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두, `question_id`·`cursor`와 상관없이 위 검사를 통과한 요청).
   - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
   - 공개 전: 보는 계정의 답만 준다. 다른 계정의 답 행(`id`, `question_id`, `author_nickname`, `created_at`)은 주지 않는다. 보는 계정이 시즌 주인이어도 같다(12-04 대표 결정 Q2-5). `next_cursor`도 보는 계정의 답만으로 정한다(남은 것이 남의 답뿐이면 `null`).
-  - 공개: 모든 답의 `body`가 있다.
+  - 공개: 모든 답의 `body`가 있다. 고정된 시즌은 공개다. 목록·요약은 잠금 없이 읽은 `roster_fixed_at`도 쓸 수 있다(공개 전으로 잘못 보는 쪽은 덜 보여 줄 뿐이다)(#173).
   - 공개 전·공개 판단(#172, seasons 계약 `PUT /seasons/{season_id}/reveal-at`): 잠금 없이 읽은 `reveal_at`으로 공개 전이면 그대로 공개 전이다(바꾼 공개일은 늘 지금 + 1시간 이후라 이 판단이 뒤집히지 않는다). 공개로 보이면 그 시즌의 공개일 바꾸기와 같은 잠금 아래에서 `reveal_at`·열람 범위·주인을 다시 읽어 다시 판단한다(공개 전으로 돌아갔으면 공개 전, `private`이고 주인이 아니면 `404`). 공개 직전 목록 요청이 잠금을 잡지 않아 공개일 바꾸기를 막지 않는다(db-reviewer 12-07: 늘 잠그면 공개일 부하에서 바꾸기가 `statement_timeout`에 걸린다). 판정: 공개 직전에 받아들여진 공개일 바꾸기가 커밋되기를 기다리는 동안 들어온 목록 요청은 새 `reveal_at`으로 판단한다(바꾼 값이 아직 공개 전이면 남의 답 본문을 주지 않는다).
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
 - 새지 않는 것(판정 기준): 아래 두 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
@@ -273,7 +273,7 @@
   4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
   5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
   6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
-  7. 답 받는 기간: 공개 전 질문인데 공개면 `409 question_closed`. 공개 뒤 질문인데 공개 전이면 `409 question_not_open`.
+  7. 답 받는 기간: 공개 전 질문인데 공개면 `409 question_closed`. 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 고정된 시즌은 공개로 보고, 이 판단은 시즌 잠금 아래에서 한다(#173).
   8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`.
   9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`.
   10. 이 시즌의 답이 이미 1000개면 `409 season_full`.
@@ -287,13 +287,13 @@
 ### `PATCH /answers/{answer_id}`
 
 - 요청: `{"body": str}`.
-- 검사 순서: ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body` ④ `body` 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 질문이 공개 뒤 질문이거나, 시즌이 공개면 `409 answer_locked`.
+- 검사 순서: ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body` ④ `body` 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 질문이 공개 뒤 질문이거나, 시즌이 공개면 `409 answer_locked`. 고정된 시즌의 답도 `409 answer_locked`이고, 이 판단은 답 작성과 같은 시즌 잠금 아래에서 한다(#173).
 - 성공: `200 {"answer": AnswerItem}`. `body`만 바뀐다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다.
 - 고치기 전 본문은 어디에도 남지 않는다(다른 테이블·열에 복사하지 않는다).
 
 ### `DELETE /answers/{answer_id}`
 
-- 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙).
+- 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙). 고정된 시즌도 같다(#173).
 - 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다.
 
 ## 공개 이름 (#44에서 추가·변경한 것)
