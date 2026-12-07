@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — #153 테스트 세계를 파일마다 한 번 만들고 되돌리기 (PM, test-designer) — 검수 대기
+
+브랜치 `test/153-world-snapshot`(#156 브랜치 위). `acceptance-change` 라벨 필요(대표). 대표 결정: 설계 메모 10절 추천대로(이슈 #153 코멘트).
+
+- **한 일**: `tests/acceptance/support_snapshot.py`(사진 찍기·되돌리기·지문 검사·남은 `snap_` 스키마 정리, `save_world`/`SavedWorld.load`). 대상 6개 파일(test_summary, test_answers_list, test_list_pagination, test_nickname_select_leaks, test_account_delete_effects, test_answers_edit)의 세계 픽스처를 모듈 픽스처 + 함수 픽스처로 나눔. 스위치 `RETROSPECT_WORLD_FRESH=1`. 단정 변화 0. `.test_durations` 갱신. `testing.md` 4절.
+- **결과**: 대상 6개 파일 182초 → 95초(로컬 -n 2). 정순·역순·새로 만들기 모드 모두 통과. 전체 4868 passed 513초(이전 582초).
+- **남은 것(선택)**: alembic 도우미를 `tests/support_alembic.py`로 옮기기, 되돌리기 도우미 자체 검사 테스트, 후보 `test_icon_candidates.py` `dense`·`test_answers_create.py` `w`. `server/README.md`에 스위치 한 줄(backend-dev).
+- **다음 시작점**: #156 머지 뒤 main을 이 브랜치에 merge, PR base를 main으로.
+
+---
+
 ## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 검수 대기
 
 브랜치 `test/152-alembic-inprocess`. `acceptance-change` 라벨 필요(대표).
