@@ -305,7 +305,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 | Cloud SQL `db-g1-small` 서울 (결정 2026-12-01) | 약 $33 + 저장소·백업 $2–4 | 인스턴스 시간 요금(가격 비교 사이트의 MySQL 서울 값, PostgreSQL도 같다고 가정), SSD 10GB |
 | 참고: Cloud SQL `db-f1-micro` 서울 | 약 $10 + 저장소·백업 $2–4 | 쓰지 않음 |
 | Cloud Run | $0 근처 | 요청 기반 과금, 월 무료 한도(요청 200만, vCPU 180,000초) 안 |
-| Secret Manager | $0 근처 | 비밀 버전 6개 무료, 3개 사용 |
+| Secret Manager | 월 약 $0.06 | 활성 비밀 버전 6개까지 무료, 넘는 것은 버전·위치마다 월 $0.06(가격표 12-07 확인). 지금 7개(`database-url`, `phone-aead-keyset`, `phone-mac-keyset`, 솔라피 3개, `origin-secret`) — 각 비밀의 옛 버전은 비활성화가 아니라 destroy해야 무료 |
 | Cloud KMS | 약 $0.06 + 사용량 | 키 버전 1개. 시작 때 한 번 푼다 |
 | Artifact Registry | $0–1 (가정) | 이미지 정리 정책으로 10개만 |
 | Cloudflare Workers | $0 → 공개일 전 $5 | 무료 하루 10만 요청. 공개일 전 유료 월 $5(월 1,000만 요청 포함, 대표 승인 12-05). Pages·DNS는 무료 |

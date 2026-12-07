@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — #115를 main(#112 squash 포함) 새 구조로 옮김 (PM, backend-dev)
+
+브랜치 `feat/80-worker-origin-secret`(PR #115). #112는 main에 squash로 머지됨(9564acd, 트리 = #112 브랜치 끝 820fdb5).
+
+- **한 일**: merge 두 번 — f02f0a8(820fdb5, #112 새 구조판), cbd06e7(origin/main; squash add/add 충돌은 트리가 같아 HEAD로). `_OriginGuard`·`ORIGIN_SECRET` 읽기는 `main.py` 밑줄 이름 그대로(`_WebHeaders`와 같은 방식, 공개 이름 0). main과 다른 파일은 #115 자신의 21개뿐. #115 인수 테스트 단정 그대로.
+- **결과**: pytest 4868 passed, lint-imports 7/7, ruff·mypy, alembic 왕복, Worker 15/15, OpenAPI·웹 타입 diff 없음, 실제 uvicorn 스모크(비밀 없음 `/health/db`·사전 요청·WebSocket 404, `/health` 200, 맞는 비밀 정상).
+- **비용 메모**: Secret Manager 비밀이 7개가 되어 무료 6개를 넘음 → 월 약 $0.06(deploy.md 비용 표 고침).
+- **남은 일**: QA → 대표 머지 → #141(이벤트·로그)을 main 위로 옮김 → PR ②.
+
+---
+
 ## 2026-12-07 — #112를 main #131 새 구조로 옮김 + 웹 X-Client (PM, backend-dev, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/80-web-cookie-session`(PR #112). 대표 지시(12-07): 최신 main 합치고 새 구조로, 동작·인수 테스트 그대로, 웹 `X-Client: web`은 frontend-dev 몫으로 같이.
