@@ -13,7 +13,7 @@ import logging
 import re
 import time
 from collections.abc import Callable, Iterator, MutableMapping, Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -614,3 +614,125 @@ def test_route_ids_drop_group_folders(tmp_path: Path) -> None:
     (tmp_path / "nopage").mkdir()
     (tmp_path / "nopage" / "+layout.svelte").write_text("")
     assert _web_route_ids(tmp_path) == {"/", "/i/[code]", "/a/b"}
+
+
+# ---------------------------------------------------------------- 뮤테이션 보강 (mutmut 생존 변이)
+
+
+@pytest.mark.parametrize(
+    ("item", "reason"),
+    [
+        (5, "invalid_item"),
+        ({"type": "nope", "route": "/"}, "invalid_item"),
+        ({"type": "web_vital", "route": "/", "name": "FID", "value": 1}, "invalid_item"),
+        ({"type": "web_vital", "route": "/", "name": "LCP"}, "invalid_item"),
+        ({"type": "web_vital", "route": "/", "name": "LCP", "value": -1}, "invalid_item"),
+        ({"type": "error", "route": "/", "source": "console"}, "invalid_item"),
+        ({"type": "error", "route": "/", "source": "onerror", "message": None}, "invalid_item"),
+        ({"type": "error", "route": "/", "source": "onerror", "stack": 1}, "invalid_item"),
+        (
+            {"type": "error", "route": "/", "source": "onerror", "stack": "moz-extension://x"},
+            "extension",
+        ),
+    ],
+)
+def test_each_dropped_item_counts_its_reason(
+    started: tuple[FastAPI, _Clock, TestClient],
+    caplog: pytest.LogCaptureFixture,
+    item: object,
+    reason: str,
+) -> None:
+    app, _, _ = started
+    caplog.set_level(logging.INFO)
+    body = json.dumps({"items": [{"type": "page_view", "route": "/"}, item]}).encode()
+    assert _call(app, _body(body)).status == 204
+    counts = _state(app).drops.counts
+    assert counts == {**dict.fromkeys(cr._REASONS, 0), reason: 1}
+    assert _lines(caplog, "server_error") == []
+    assert len(_lines(caplog, "page_view")) == 1
+
+
+@pytest.mark.parametrize(
+    ("raw", "reason"),
+    [
+        (b"[]", "malformed"),
+        (b"{", "malformed"),
+        (b"\xff", "malformed"),
+        (b'{"items": {}}', "malformed"),
+        (b'{"items": []}', "malformed"),
+        (json.dumps({"items": [1] * 21}).encode(), "too_many_items"),
+    ],
+)
+def test_parse_reasons(raw: bytes, reason: str) -> None:
+    with pytest.raises(cr._Dropped) as caught:
+        cr._parse(raw)
+    assert caught.value.reason == reason
+    assert str(caught.value) == reason
+
+
+def test_an_app_used_without_its_lifespan_builds_its_state_on_first_use(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("WEB_ORIGINS", SITE)
+    caplog.set_level(logging.INFO)
+    clock = _Clock()
+    app = create_app(clock=clock)
+    assert getattr(app.state, "client_reports", None) is None
+    assert _call(app, _body(ONE)).status == 204
+    state = _state(app)
+    assert state.clock is clock and state.origins == ORIGINS
+    assert "/client-reports" in state.api_routes
+    assert _call(app, _body(ONE)).status == 204
+    assert _state(app) is state  # 두 번째 요청은 같은 상태
+    assert len(_lines(caplog, "page_view")) == 2
+    assert _lines(caplog, "server_error") == []
+
+
+def test_instant_is_exact_integer_microseconds_and_the_utc_minute() -> None:
+    us, minute = cr._instant(datetime(2031, 3, 14, 10, 0, 59, 999999, tzinfo=UTC))
+    assert type(us) is int and us % 1_000_000 == 999_999
+    assert minute == datetime(2031, 3, 14, 10, 0, tzinfo=UTC)
+    kst = timezone(timedelta(hours=9))
+    us2, minute2 = cr._instant(datetime(2031, 3, 14, 19, 0, 1, tzinfo=kst))
+    assert minute2 == datetime(2031, 3, 14, 10, 0, tzinfo=UTC) and minute2.tzinfo is UTC
+    assert us2 - us == -58 * 1_000_000 - 999_999
+
+
+@pytest.mark.parametrize(
+    ("address", "expected"),
+    [
+        (f"{SITE}/_app/a.js?next=https://x/y", f"{SITE}/_app/a.js"),
+        (f"{SITE}X/_app/a.js", "<other>"),
+        (f"{SITE}/_app/aXb.js?q", f"{SITE}/_app/aXb.js"),
+    ],
+)
+def test_rewrite_address_cuts_only_at_its_own_delimiters(address: str, expected: str) -> None:
+    assert cr._rewrite_address(address, ORIGINS) == expected
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (b"203.0.113.7, 198.51.100.1, 192.0.2.99", "4:203.0.113.7"),
+        (b"203.0.113.7\x0b", "4:192.0.2.10"),  # ASCII 공백(스페이스·탭)만 지운다
+    ],
+)
+def test_ip_key_first_value_edges(value: bytes, expected: str) -> None:
+    assert cr._ip_key(_xff(value)) == expected
+
+
+def test_a_content_length_with_other_whitespace_is_not_trusted(
+    started: tuple[FastAPI, _Clock, TestClient],
+) -> None:
+    app, _, _ = started
+    rec = _call(app, _body(ONE), headers=[(b"content-length", b"99999\x0b")])
+    assert rec.receives_before_response == 1
+    assert sum(_state(app).drops.counts.values()) == 0
+
+
+def test_an_idle_key_whose_last_hit_is_exactly_at_the_cutoff_is_forgotten() -> None:
+    w = cr._Window()
+    w.admit("a", 0)
+    w.admit("b", 60 * SEC)  # cutoff = 0: a의 마지막 기록(0)은 창 밖
+    assert list(w.keys) == ["b"]
