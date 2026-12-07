@@ -1,0 +1,127 @@
+// 흐름 02 화면을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·시안 문구만 쓴다(README "구현이 맞춰야 할 공개 이름").
+// 흐름 01과 같은 이름(트리, 질문 시트, 질문 줄, 글쓰기, 토스트)은 flow-01/helpers.ts에서 가져온다.
+import { expect, type Locator, type Page } from '@playwright/test';
+import { exactly, paper, questionSheet, tree } from '../flow-01/helpers';
+import { CODE, type Question } from './fake-api';
+
+export {
+	anyStatusText,
+	closeWriter,
+	escapeRe,
+	exactly,
+	leaveButton,
+	meButton,
+	myAnswerRow,
+	nicknameField,
+	paper,
+	placeholderCount,
+	questionSheet,
+	statusWith,
+	tree,
+	visibleText,
+	waitingPeople,
+	wholeDom,
+	writeRow
+} from '../flow-01/helpers';
+
+export const YARD_PATH = `/i/${CODE}`;
+
+/** 첫 진입 안내(flow-02-before.md "문구" 3, 줄바꿈 허용) */
+export const HINT = /트리를 누르면\s*질문에 답할 수 있어요/;
+
+/** 글이 정확히 이것인 role=status(토스트). "남겼어요"가 "고쳐 남겼어요"·"다시 남겼어요"에 걸리지 않게 정확히 비교한다 */
+export const toast = (p: Page, text: string) => p.getByRole('status').filter({ hasText: exactly(text) });
+
+/** 나만 보는 답의 질문 줄(4-5): 칩은 "내 답", 이름은 "{질문}, 나만 보는 내 답 열기" */
+export const privateRow = (p: Page, x: Question) =>
+	questionSheet(p).getByRole('button', {
+		name: `${x.text}, 나만 보는 내 답 열기`,
+		exact: true
+	});
+
+/** 마당 머리 ←(flows 2 "마당 구성") */
+export const backButton = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
+/** 초대 링크 보내기: 마당 머리 공유 버튼(aria-label)과 [함께한 사람] 맨 아래 버튼이 같은 이름이다 */
+export const inviteButtons = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+/** 고치기 글쓰기의 닫기(4-1) */
+export const closeWithoutEditing = (p: Page) =>
+	p.getByRole('button', { name: '고치지 않고 닫기', exact: true });
+/** 나만 보는 답 글쓰기의 머리 버튼(4-6) */
+export const saveButton = (p: Page) => p.getByRole('button', { name: '저장', exact: true });
+
+const buttonOrLink = (p: Page, name: string) =>
+	p.getByRole('button', { name, exact: true }).or(p.getByRole('link', { name, exact: true }));
+/** 고치기 글쓰기 아래 글자 링크(4-1) */
+export const toPrivateLink = (p: Page) => buttonOrLink(p, '나만 보기로 바꾸기');
+/** 나만 보는 답 글쓰기 아래 줄 글자 링크(4-6) */
+export const leaveAgainLink = (p: Page) => buttonOrLink(p, '다시 남기기');
+
+/** 나만 보기 확인 시트(4-3) */
+export const privateSheet = (p: Page) => p.getByRole('dialog', { name: '이 답을 나만 볼까요?' });
+export const PRIVATE_DESC_BEFORE = '다른 사람에게는 보이지 않고, 나에게는 그대로 남아요.';
+export const PRIVATE_DESC_AFTER = '이 답에 남은 한마디도 다른 사람에게 보이지 않고, 나에게는 그대로 남아요.';
+
+/** 질문 시트의 칸 */
+export const questionsTab = (p: Page) => questionSheet(p).getByRole('tab', { name: '질문', exact: true });
+export const peopleTab = (p: Page) => questionSheet(p).getByRole('tab', { name: '함께한 사람', exact: true });
+/** [함께한 사람]의 사람 줄(flow-01 README: 닉네임 글이 든 role=listitem) */
+export const personRow = (p: Page, nickname: string) =>
+	questionSheet(p).getByRole('listitem').filter({ hasText: nickname });
+
+/** 글쓰기 띠 "남기지 못했어요. 다시 남겨 주세요."(3-4) */
+export const LEAVE_FAILED = /남기지 못했어요\.\s*다시 남겨 주세요\./;
+
+/** 마당 말풍선(1-2, 2-5): 닉네임 + "답은 12월 25일에 함께 공개돼요"만 든 요소 */
+export const personBubble = (p: Page, nickname: string) =>
+	p
+		.locator('*')
+		.filter({
+			hasText: new RegExp(`^\\s*${nickname}\\s*(\\(나\\))?\\s*답은 12월 25일에 함께 공개돼요\\.?\\s*$`)
+		})
+		.last();
+
+/** 초대 링크를 열고 마당(트리 버튼)이 보일 때까지 */
+export async function openYard(page: Page): Promise<void> {
+	await page.goto(YARD_PATH);
+	await expect(tree(page)).toBeVisible();
+}
+
+/** 트리를 눌러 질문 시트를 연다. 말풍선이 있어도 누름이 트리로 지나간다(flows 2 분기표). */
+export async function openSheet(page: Page): Promise<void> {
+	await tree(page).click({ force: true });
+	await expect(questionSheet(page)).toBeVisible();
+}
+
+/** 질문 시트에서 줄을 눌러 글쓰기를 연다 */
+export async function openRow(page: Page, row: (p: Page) => Locator): Promise<void> {
+	if (!(await questionSheet(page).isVisible())) await openSheet(page);
+	await row(page).click();
+	await expect(paper(page)).toBeVisible();
+}
+
+/** 글쓰기와 시트가 모두 닫혀 마당에 있다 */
+export async function expectBackInYard(page: Page): Promise<void> {
+	await expect(paper(page)).toBeHidden();
+	await expect(questionSheet(page)).toBeHidden();
+	await expect(tree(page)).toBeVisible();
+}
+
+/** 입력칸 글을 모두 지우고 새 글을 친다 */
+export async function replaceText(page: Page, text: string): Promise<void> {
+	await paper(page).fill('');
+	await paper(page).pressSequentially(text);
+}
+
+/** 화면의 모든 aria-label·aria-description·title 값과 보이는 글 */
+export async function allTextAndLabels(page: Page): Promise<string> {
+	return page.evaluate(() => {
+		const attrs: string[] = [];
+		for (const el of Array.from(document.querySelectorAll('[aria-label],[aria-description],[title],[alt]'))) {
+			for (const a of ['aria-label', 'aria-description', 'title', 'alt']) {
+				const v = el.getAttribute(a);
+				if (v) attrs.push(v);
+			}
+		}
+		return `${document.body.innerText}\n${attrs.join('\n')}`;
+	});
+}
