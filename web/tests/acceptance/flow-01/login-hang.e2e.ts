@@ -411,7 +411,7 @@ test.describe('web session is a cookie', () => {
 		expectWebOnly();
 		await nicknameField(page).fill('지니');
 		await nicknameConfirm(page).click();
-		await expect(statusWith(page, HUNG)).toBeVisible();
+		await expect(statusWith(page, LEFT)).toBeVisible();
 		expect(api.mine[0]?.body).toBe(BODY);
 
 		for (const key of [
