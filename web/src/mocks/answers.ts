@@ -1,0 +1,58 @@
+// 모의 API: 답 남기기·목록·고치기(계약 answers).
+//
+// 모의 상태(docs/engineering/frontend.md 5절 "모의 API 상태" 답). 항목 하나에 한 줄로 쓴다:
+// - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다). (#89)
+// - 모의 시즌은 공개 전이라 답 목록은 내 답만 준다(남의 답 행 없음). (#76)
+// - 답에 작성자 아이콘(author_icon)이 있다. (#76)
+import { http, HttpResponse } from 'msw';
+import { participant, seasonGate } from './seasons';
+import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
+
+export const answerHandlers = [
+	http.get('*/invites/:code/answers', async ({ params }) => {
+		if (!state.loggedIn) return unauthorized();
+		const gate = await seasonGate(String(params.code));
+		if (gate) return gate;
+		// 모의 시즌은 공개 전이다: 보는 계정의 답만 준다(남의 답 행은 주지 않는다, 계약 answers #76)
+		const answers = participant() ? [...state.mine] : [];
+		return HttpResponse.json({ answers, next_cursor: null });
+	}),
+	http.post('*/invites/:code/answers', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const gate = await seasonGate(String(params.code));
+		if (gate) return gate;
+		if (state.nickname === null) return err(409, 'nickname_required');
+		const b = await body(request);
+		const q = QUESTIONS.find((x) => x.id === b.question_id);
+		if (!q) return err(400, 'invalid_question');
+		const text = typeof b.body === 'string' ? b.body.trim() : '';
+		if (text === '' || [...text].length > 2000) return err(400, 'invalid_answer_body');
+		if (text.includes('실패') && !state.failedOnce) {
+			state.failedOnce = true;
+			return err(503, 'unavailable');
+		}
+		if (q.answer_phase === 'after_reveal') return err(409, 'question_not_open');
+		if (state.mine.some((a) => a.question_id === q.id)) return err(409, 'already_answered');
+		const answer: Answer = {
+			id: crypto.randomUUID(),
+			question_id: q.id,
+			author_nickname: state.nickname,
+			author_icon: state.icon ?? icon(1, 1, 2),
+			created_at: new Date().toISOString(),
+			body: text,
+			is_mine: true
+		};
+		state.mine.push(answer);
+		return HttpResponse.json({ answer }, { status: 201 });
+	}),
+	http.patch('*/answers/:id', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const mine = state.mine.find((a) => a.id === params.id);
+		if (!mine) return err(404, 'not_found');
+		const raw = (await body(request)).body;
+		const text = typeof raw === 'string' ? raw.trim() : '';
+		if (text === '' || [...text].length > 2000) return err(400, 'invalid_answer_body');
+		mine.body = text;
+		return HttpResponse.json({ answer: mine });
+	})
+];
