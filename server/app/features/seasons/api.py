@@ -124,6 +124,10 @@ _InviteSeason = create_model(
     reveal_at=(datetime, ...),
     questions=(list[_Question], Field(description="`position` 오름차순")),
     people_count=(int, Field(ge=0, description="함께한 사람 수")),
+    owner_nickname=(
+        str | None,
+        Field(description="시즌 주인의 지금 닉네임. 주인이 없거나 닉네임이 없으면 null"),
+    ),
 )
 _SeasonResult = create_model("SeasonResult", __config__=CLOSED, season=(_SeasonDetail, ...))
 _SeasonPage = create_model(
@@ -199,10 +203,13 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
     }
 
 
-def invite_season(view: service.SeasonView, people_count: int) -> dict[str, Any]:
-    """계약 `InviteSeason`. 시즌 id, 주인, 열람 범위, 생성 시각은 넣지 않는다.
+def invite_season(
+    view: service.SeasonView, people_count: int, owner_nickname: str | None
+) -> dict[str, Any]:
+    """계약 `InviteSeason`. 시즌 id, 주인 계정 정보, 열람 범위, 생성 시각은 넣지 않는다.
 
-    `people_count`는 함께한 사람 수(answers 기능의 `people_count`)다.
+    `people_count`는 함께한 사람 수(answers 기능의 `people_count`)다. `owner_nickname`은 주인의
+    지금 `nickname`(`find_invite_with_owner_nickname`, #99)이다.
     """
     return {
         "invite_code": view.shown_invite_code,
@@ -212,6 +219,7 @@ def invite_season(view: service.SeasonView, people_count: int) -> dict[str, Any]
         "reveal_at": iso(view.reveal_at),
         "questions": _questions(view),
         "people_count": people_count,
+        "owner_nickname": owner_nickname,
     }
 
 
@@ -333,12 +341,13 @@ async def open_invite(request: Request, code: str) -> Response:
         return not_found()
 
     async def work(session: AsyncSession) -> dict[str, Any] | None:
-        # 문장 셋: 시즌, 질문, 함께한 사람 수.
-        season = await service.find_by_invite_code(session, normal)
-        if season is None:
+        # 문장 셋: 시즌(주인 닉네임과 함께), 질문, 함께한 사람 수.
+        found = await service.find_invite_with_owner_nickname(session, normal)
+        if found is None:
             return None
+        season, owner_nickname = found
         view = await service.view_of(session, season)
-        return invite_season(view, await deps.people_count(session, season))
+        return invite_season(view, await deps.people_count(session, season), owner_nickname)
 
     try:
         shown = await in_transaction(deps, work, _WHAT)

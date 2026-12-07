@@ -980,8 +980,18 @@ SEASON_DETAIL_KEYS = frozenset(
         "questions",
     }
 )
+# 계약 seasons "초대 화면 시즌 (`InviteSeason`)": 키는 정확히 이것뿐이다. `owner_nickname`은 #99.
 INVITE_SEASON_KEYS = frozenset(
-    {"invite_code", "title", "theme", "object_type", "reveal_at", "questions", "people_count"}
+    {
+        "invite_code",
+        "title",
+        "theme",
+        "object_type",
+        "reveal_at",
+        "questions",
+        "people_count",
+        "owner_nickname",
+    }
 )
 # 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
 # 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase"}.
@@ -1041,6 +1051,9 @@ def assert_invite_season(season: object) -> dict[str, Any]:
     instant(season["reveal_at"])
     assert_questions_shape(season["questions"])
     assert type(season["people_count"]) is int and season["people_count"] >= 0, season
+    # #99: 주인의 지금 닉네임 또는 null. 빈 문자열은 계약상 닉네임이 될 수 없다.
+    owner_nickname = season["owner_nickname"]
+    assert owner_nickname is None or (isinstance(owner_nickname, str) and owner_nickname), season
     return season
 
 

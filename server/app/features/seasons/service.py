@@ -26,7 +26,7 @@ from app.core.clock import require_aware, seconds_until
 from app.core.limits import Limited
 from app.core.locks import RETS, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, has_forbidden_chars
-from app.db.models import Question, Season
+from app.db.models import Question, Season, User
 from app.invite_codes import format_invite_code
 
 _TITLE_MAX: Final = 40
@@ -398,6 +398,36 @@ async def find_by_invite_code(session: AsyncSession, code: str) -> Season | None
         select(Season).where(Season.invite_code == code, Season.visibility.in_(_OPEN_BY_INVITE))
     )
     return season
+
+
+def _invite_with_owner_nickname(code: str) -> Select[Season, str | None]:
+    """초대 코드로 연 시즌 행과 주인의 지금 `nickname` 한 문장(#99).
+
+    `users`에서는 `nickname` 한 열만 읽는다(`nickname_key`·아이콘은 읽지 않는다). 주인이 없으면
+    (`owner_user_id` NULL) LEFT JOIN이라 NULL이다. `uq_seasons_invite_code`로 시즌 하나를 찾고
+    `pk_users`로 주인을 찾는다.
+    """
+    return (
+        select(Season, User.nickname)
+        .outerjoin(User, User.id == Season.owner_user_id)
+        .where(Season.invite_code == code, Season.visibility.in_(_OPEN_BY_INVITE))
+    )
+
+
+async def find_invite_with_owner_nickname(
+    session: AsyncSession, code: str
+) -> tuple[Season, str | None] | None:
+    """정규형 `code`의 시즌 행과 주인의 지금 `nickname`(없으면 None). 열람 범위가 `link`나
+    `public`이 아니면 None.
+
+    `GET /invites/{code}`와 시즌 요약만 쓴다. 답 목록·답 작성은 주인 닉네임을 읽으면 안 되므로
+    `find_by_invite_code`를 쓴다(계약 answers.md "공개 이름" #99).
+    """
+    row = (await session.execute(_invite_with_owner_nickname(code))).one_or_none()
+    if row is None:
+        return None
+    season, nickname = row
+    return season, nickname
 
 
 async def view_of(session: AsyncSession, season: Season) -> SeasonView:
