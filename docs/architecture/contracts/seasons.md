@@ -21,7 +21,7 @@
 - 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET` (auth 계약과 같다).
 - `app.main.create_app(*, sms_sender=None, clock=None, invite_code_factory: Callable[[], str] | None = None) -> FastAPI`
   - `sms_sender`, `clock`은 auth 계약과 같다. 이 계약의 모든 시간 규칙(공개일 범위, `created_at`, 생성 횟수 창)은 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
-  - `clock`이 시간대 없는(naive) 값을 돌려주면: `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}` 모두에서 `Authorization` 헤더가 없거나 형식이 맞지 않으면 `401`이다. 형식이 맞다 = 스킴 이름이 대소문자 구분 없이 `Bearer`이고, 공백 하나 이상 뒤에 공백 아닌 글자가 1자 이상 있다(auth 계약 `GET /auth/me`와 같은 규칙). 형식이 맞는 토큰이 있으면 세션 만료 판단에 시각이 필요하므로 토큰이 맞든 틀리든 본문 검사보다 먼저 `503 {"error": "unavailable"}`이다. `GET /invites/{code}`는 `clock`을 쓰지 않으므로 영향이 없다.
+  - `clock`이 시간대 없는(naive) 값을 돌려주면: `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}` 모두에서 `Authorization` 헤더가 없거나 형식이 맞지 않으면 `401`이다. 형식이 맞다 = 스킴 이름이 대소문자 구분 없이 `Bearer`이고, 공백 하나 이상 뒤에 공백 아닌 글자가 1자 이상 있다(auth 계약 `GET /auth/me`와 같은 규칙). 형식이 맞는 토큰이 있으면 세션 만료 판단에 시각이 필요하므로 토큰이 맞든 틀리든 본문 검사보다 먼저 `503 {"error": "unavailable"}`이다. `GET /invites/{code}`의 응답은 `clock`을 쓰지 않으므로 영향이 없다(`clock`은 `events-and-logs.md` `invite_opened`의 `season_phase` 값에만 쓰고, naive여도 응답은 그대로다).
   - `invite_code_factory`는 정규형 초대 코드(아래 "초대 코드") 하나를 돌려주는 함수다. `None`이면 `app.invite_codes.generate_invite_code`를 쓴다. 테스트에서 코드 충돌을 만들 때 쓴다. 검사(400)와 생성 횟수(429)를 통과한 요청에서만 부른다. 정규형이 아닌 값을 돌려주는 경우는 정하지 않는다(믿는 입력).
 - 준비 실패와 DB 오류는 auth 계약과 같다: 시작할 때 DB 엔진이나 `PhoneCrypto`가 준비되지 않으면 아래 엔드포인트는 모두 `503 {"error": "unavailable"}`이고 이 `503`이 400/401/404보다 먼저다. 그다음이 쿠키 출처의 CSRF `403`(auth 계약 "웹 세션")이고, 그 뒤 400/401/404다. 처리 중 DB 오류는 `503`이다.
 
@@ -131,13 +131,14 @@
 
 ### `GET /invites/{code}`
 
-- 인증: 필요 없음. `Authorization` 헤더가 있어도 무시한다(틀린 토큰이어도 401이 아니다).
+- 인증: 필요 없음. `Authorization` 헤더가 있어도 무시한다(틀린 토큰이어도 401이 아니다). 헤더·`__Host-session` 쿠키가 있는지는 `events-and-logs.md` `invite_opened`의 `signed_in` 값에만 쓴다(세션 조회 없음).
 - `code`는 URL 경로 한 조각. `normalize_invite_code`로 정규형을 만들어 찾는다(예: `/invites/k7mq-xp2r`, `/invites/K7MQXP2R`, `/invites/K7MQ%20XP2R`는 같은 시즌).
 - 성공: 정규형이 같은 시즌이 있고 그 `visibility`가 `"link"` 또는 `"public"`이면 `200 {"season": InviteSeason}`.
 - 오류: 형식이 틀림(`ValueError`), 없는 코드, `visibility`가 `"private"` → 모두 `404 {"error": "not_found"}`. 어느 경우인지 구분할 수 없다.
 - 형식이 틀린 코드는 DB를 거치지 않고 `404`다(준비된 앱에서 DB 오류 중이어도 `404`). 형식이 맞는 코드는 DB 오류면 `503`.
 - 공개일 전이든 후든 응답 모양은 같다. 이 엔드포인트는 답 본문을 어떤 경우에도 내려주지 않는다.
 - 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 시즌 주인이 아닌 계정의 `nickname`이 없고, 어떤 계정(주인 포함)의 `nickname_key`·`icon_key`도 없고, 한 행에 어떤 계정(주인 포함)의 아이콘 9개 값이 모두 함께 나오지 않는다(#76, 12-06 대표. 주인 `nickname`만 예외, #99 12-06 10차). 주인의 `nickname_key`가 주인의 `nickname`과 글자가 같으면(예: 소문자 영문·한글만인 닉네임) 그 글자는 주인 `nickname`으로 보고 판정에서 뺀다. 이때도 결과 행에 주인 `nickname_key` 열의 값을 싣는 SELECT는 없어야 한다(하위 질의 안에서만 쓰고 결과 행에 나오지 않으면 괜찮다. 판정은 그 열 값만 다른 표지로 바꿔 다시 실행했을 때 결과 행에 표지가 나오는지로 한다).
+- `200`이면 `events-and-logs.md`의 `invite_opened` 이벤트 줄이 하나 남는다. 시즌 id는 이벤트 줄에만 있고 응답(`InviteSeason`)에는 그대로 없다.
 
 ## 경계와 오류
 

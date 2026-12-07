@@ -22,6 +22,7 @@
 - 레포는 하나다. 계약·서버·화면을 PR 하나로 함께 바꾼다.
 - DDD에서 공통 언어(용어집), 경계(계약 단위), 불변 규칙(서비스 + DB 제약)만 쓴다. 정형 구성은 필요해질 때 그 부분만 들인다.
 - 서버: 기반 모듈은 계약이 정한 경로에 그대로 둔다(`app/config.py`, `app/db/`, `app/security/`, `app/sms.py`, `app/invite_codes.py`, `server-foundation.md`의 서비스 경로). 기능 코드는 `app/features/<기능>/`로 모은다. 기능끼리는 상대 기능의 `__init__.py`가 내보낸 이름만 쓴다. `import-linter`로 CI에서 검사한다.
+- 규칙 판정(2026-12-07 보충, 대표): "누가, 언제, 무엇을 보고 쓸 수 있나" 같은 판정은 DB 없는 순수 함수로 기능의 `rules.py`에 둔다. `service.py`는 데이터를 읽어 이 함수에 묻기만 한다. #76의 남은 덩어리부터 적용하고, 이미 있는 판정은 고칠 때 옮긴다. 리포지토리·애그리거트·도메인 이벤트는 여전히 들이지 않는다.
 - 웹: `src/routes/`는 얇게, 기능 코드는 `src/lib/features/<기능>/`, 디자인 시스템은 `src/lib/ui/`, API 타입은 서버 OpenAPI에서 자동 생성(`src/lib/api/`).
 - 규칙: `docs/engineering/backend.md` 1절, `docs/engineering/frontend.md`.
 

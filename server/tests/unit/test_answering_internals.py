@@ -371,7 +371,9 @@ _ICON = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
 
 
 def _mine(phase: str) -> answering.MyAnswer:
-    return answering.MyAnswer(uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0)
+    return answering.MyAnswer(
+        uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0, uuid.uuid4()
+    )
 
 
 def test_is_locked() -> None:
@@ -582,7 +584,7 @@ async def test_a_conflicting_insert_is_already_answered_not_an_error(sm: SM) -> 
         outside.add(Answer(question_id=q, author_nickname="owner", user_id=owner, body="밖"))
         await outside.flush()
 
-        async def create() -> AnswerView | answering.Refused:
+        async def create() -> tuple[AnswerView, str] | answering.Refused:
             async with sm.begin() as s:
                 return await answering.create_answer(
                     s, season, owner, {"question_id": str(q), "body": "안"}, T0 - US
@@ -605,7 +607,8 @@ async def test_after_reveal_questions_need_owner_or_participant(sm: SM) -> None:
     async with sm.begin() as s:
         refused = await answering.create_answer(s, season, stranger, payload, T0)
         assert refused == answering.Refused("not_participant")
-        assert isinstance(await answering.create_answer(s, season, owner, payload, T0), AnswerView)
+        made = await answering.create_answer(s, season, owner, payload, T0)
+        assert isinstance(made, tuple) and made[1] == "after_reveal"
     assert q_before != q_after
 
 

@@ -143,6 +143,7 @@ class MyAnswer:
     created_at: datetime
     answer_phase: str
     reveal_at: datetime
+    season_id: uuid.UUID
 
 
 # ---------------------------------------------------------------- 요청 검사 (DB 없음)
@@ -453,8 +454,11 @@ async def create_answer(
     user_id: uuid.UUID,
     body: Mapping[str, Any],
     now: datetime,
-) -> AnswerView | Refused:
+) -> tuple[AnswerView, str] | Refused:
     """계약의 검사 4~10단계를 순서대로 하고 답을 건다. `body`는 JSON 객체다(3단계는 호출자).
+
+    성공이면 (건 답, 그 질문의 `answer_phase`). `answer_phase`는 `answer_written` 이벤트 값이고
+    검사 문장에서 이미 읽은 값이다(contracts/events-and-logs.md, 문장을 더하지 않는다).
 
     검사 전에 시즌을 잠근다. 계정 삭제(accounts 기능)는 지울 시즌을 판단하기 전에
     같은 잠금을 잡으므로, 잠근 뒤에도 시즌이 있으면 이 트랜잭션이 끝날 때까지 지워지지 않고, 이미
@@ -544,7 +548,7 @@ async def create_answer(
     )
     if inserted is None:
         return Refused("already_answered")
-    return AnswerView(
+    written = AnswerView(
         id=answer_id,
         question_id=question_id,
         author_nickname=nickname,
@@ -553,6 +557,7 @@ async def create_answer(
         body=text,
         is_mine=True,
     )
+    return written, phase
 
 
 async def find_my_answer(
@@ -569,6 +574,7 @@ async def find_my_answer(
                 Question.answer_phase,
                 Season.reveal_at,
                 *_icon_columns(),
+                Question.season_id,
             )
             .join(Question, Question.id == Answer.question_id)
             .join(Season, Season.id == Question.season_id)
@@ -587,6 +593,7 @@ async def find_my_answer(
         created_at=row.created_at,
         answer_phase=row.answer_phase,
         reveal_at=row.reveal_at,
+        season_id=row.season_id,
     )
 
 

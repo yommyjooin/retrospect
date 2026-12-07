@@ -58,6 +58,7 @@ from app.features.auth import (
     clear_session_cookie,
     logged_in,
 )
+from app.logs import log_event
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
 from app.sms import SmsSender
@@ -231,6 +232,10 @@ async def put_nickname(request: Request) -> Response:
         return result
     if isinstance(result, _Refused):
         return error(result.status, result.code)
+    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트"). `first_time`은 이 요청 전에 닉네임이
+    # null이었는지다. null이면 `set_nickname`이 같은 잠금 안에서 `profile_required`로 거절하므로
+    # (#76 2a) `200`이면 언제나 false다. 확인 문장을 더하지 않는다.
+    log_event(request, "nickname_set", first_time=False)
     return JSONResponse({"nickname": result})
 
 
@@ -309,6 +314,11 @@ async def post_profile(request: Request) -> Response:
     if isinstance(result, _Refused):
         return error(result.status, result.code)
     status, payload = result
+    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트"). 처음 지은 `201`만 남긴다. 같은
+    # 프로필을 다시 보내 받은 `200`은 바뀐 것이 없으므로 남기지 않는다. `201`이면 이 요청 전에
+    # 닉네임이 null이었으므로(`create_profile`이 같은 잠금 안에서 판단) `first_time`은 true다.
+    if status == 201:
+        log_event(request, "nickname_set", first_time=True)
     return JSONResponse(payload, status_code=status)
 
 
@@ -485,6 +495,7 @@ async def delete(request: Request) -> Response:
         return too_many_requests(result.retry_after)
     if isinstance(result, Rejected | service.NoPhone):
         return error(400, "invalid_code")
+    log_event(request, "account_deleted")  # 커밋 뒤(contracts/accounts-delete.md, #80)
     # 인증 출처와 상관없이 쿠키 지우기를 준다(contracts/accounts-delete.md, auth.md "웹 세션").
     response = Response(status_code=204)
     clear_session_cookie(response)

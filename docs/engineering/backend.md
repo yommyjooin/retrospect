@@ -21,7 +21,8 @@ server/app/
     accounts/          # 닉네임, 계정 삭제
       __init__.py      # 이 기능의 공개 이름만 내보낸다
       api.py           # 라우터
-      service.py       # 규칙, 쿼리, 잠금
+      service.py       # 쿼리, 잠금, 규칙 적용
+      rules.py         # (있으면) 보고 쓸 수 있나 같은 판정. DB 없는 순수 함수
   main.py              # create_app: 기능 라우터 등록
 ```
 
@@ -29,6 +30,7 @@ server/app/
 - 기능끼리는 상대 기능의 `__init__.py`가 내보낸 이름만 쓴다. 내부 모듈(`api.py`, `service.py`)은 같은 기능 안에서만 import한다. 다른 기능의 API 파일을 직접 import하지 않는다.
 - 기능 사이 방향은 한쪽이다: accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
 - 위 규칙은 CI의 `import-linter`(`uv run lint-imports`, 설정은 `server/pyproject.toml` `[tool.importlinter]`)가 검사한다.
+- 판정 규칙(누가, 언제, 무엇을 보고 쓸 수 있나)은 `rules.py`의 순수 함수로 둔다. 인자는 이미 읽은 값과 `now`뿐이다. DB, 세션, 시계 호출, HTTP 객체를 쓰지 않는다. `service.py`는 데이터를 읽어 이 함수에 묻고, 같은 판정을 다른 곳에서 다시 쓰지 않는다. 테스트는 DB 없이 경우의 수를 표로 돌린다(ADR 0008 12-07 보충, #76의 남은 덩어리부터. 이미 머지된 코드는 그 판정을 고칠 때 옮긴다).
 - 테이블 정의는 `app/db/models.py` 한 곳에 둔다(마이그레이션과 기반 계약이 쓰는 경로).
 - 같은 일을 하는 코드는 한 벌만 둔다(잠금, 오류 응답, 본문 읽기, OpenAPI 도우미). #46에서 옮겼다.
 
@@ -37,7 +39,8 @@ server/app/
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
 |---|---|---|---|
 | API | `app/features/<기능>/api.py` | 요청 검사, 인증 헤더, 응답 모양, 오류 코드 | SQL 작성, 업무 규칙 판단 |
-| 서비스 | `app/features/<기능>/service.py` | 업무 규칙, 쿼리, 잠금 | HTTP 객체(`Request`, `JSONResponse`) 사용 |
+| 서비스 | `app/features/<기능>/service.py` | 업무 규칙 적용(판정은 `rules.py`에 묻는다), 쿼리, 잠금 | HTTP 객체(`Request`, `JSONResponse`) 사용 |
+| 규칙 | `app/features/<기능>/rules.py` | 보고 쓸 수 있나 판정(순수 함수) | DB·세션 접근, 시계 호출, 쿼리 |
 | 코어 | `app/core/` | 기능을 모르는 공통 부품(잠금 실행, 시계, 글자 검사, HTTP 도우미) | 기능 import, 업무 규칙 판단 |
 | 모델 | `app/db/models.py` | 테이블, 제약, 인덱스 | 업무 로직 |
 | 보안 | `app/security/` | 암호화, 해시, 토큰 | DB 접근 |
@@ -104,6 +107,7 @@ server/app/
 - 로그에는 번호, 인증번호, 토큰, 답 본문, 초대 코드 원문을 남기지 않는다. 예외는 종류 이름만 남긴다.
 - DB 오류는 `503 unavailable`로 바꾼다. 500이 밖으로 새지 않는다. 전역 예외 처리기로 마지막을 막는다.
 - DB 오류와 프로그래밍 오류는 로그 등급을 나눈다. 둘 다 503으로 덮어 버그가 묻히지 않게 한다.
+- 로그는 JSON 한 줄이고 `log_kind`로 버킷이 나뉜다. 넣지 않는 값과 등급 규칙은 계약 `contracts/events-and-logs.md`, 운영은 `docs/ops/logging.md`(#80). 스택은 예외 메시지 줄을 뺀다. uvicorn 접근 로그는 끈다(경로에 초대 코드가 남는다).
 
 ## 7.1 OpenAPI (#86)
 
@@ -139,7 +143,7 @@ server/app/
 - 공개일 부하: 공개 시각에 동시 200명이 같은 시즌을 여는 부하 테스트를 한 번 돌린다.
 - 시간대: 공개일 입력·표시는 한국 시간, 저장은 UTC(계약에 명시).
 - 요청 크기 상한, IP별 제한(초대 코드 조회, 인증 요청).
-- 요청 ID와 오류 모아 보기(개인정보 없이).
+- 요청 ID와 오류 모아 보기(개인정보 없이). → 계약 `events-and-logs.md`·`client-reports.md`(#80, 구현 중).
 - 문자 발송기는 설정으로 명시한다. 운영에서 `ConsoleSender`가 기본으로 쓰이지 않는다.
 - Cloud SQL 로그: `log_error_verbosity=terse`, 쿼리 파라미터 기록 끄기(제약 위반 로그에 답 본문이 남지 않게).
 - 만료된 세션·인증번호 행 정리 작업.

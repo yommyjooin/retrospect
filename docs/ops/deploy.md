@@ -20,6 +20,7 @@
 | 9. GitHub Variables·환경 | 한다 | — |
 | 10. 첫 배포와 확인 | 릴리즈 PR 머지 | 확인 명령 실행, 결과 보고 |
 | 11. 도메인과 Cloudflare | 네임서버 변경, Cloudflare 계정·Workers 유료 전환 | Worker 코드(#80), Pages 도메인 연결 안내 |
+| 12. 로그 버킷·싱크·경보 | 한다(버킷은 첫 배포 전) | 명령 제공(`docs/ops/logging.md`) |
 
 에이전트는 GCP 자원을 만들지 않는다. 비용이 드는 설정은 대표가 한다(`AGENTS.md`).
 
@@ -203,7 +204,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   3. Cloud Run에 비밀을 건다: `gcloud run services update retrospect-api --region=asia-northeast3 --update-secrets=ORIGIN_SECRET=origin-secret:latest`. 새 리비전이 뜬다.
   4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retro.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
   - 다음 배포부터는 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 함께 넣는다(빠뜨리면 그 리비전은 검사가 꺼진다).
-  - 알려진 로그: 비밀 없이 WebSocket 연결을 시도하는 요청(주로 run.app 스캐너)을 404로 막을 때마다 `ERROR: ASGI callable returned without completing handshake.`가 한 줄 남는다. uvicorn 0.54 websockets-sansio 구현의 문제이고 무해하다(클라이언트는 404만 받음). 경보 규칙에서 뺀다(대표 결정 12-06).
+  - 알려진 로그: 비밀 없이 WebSocket 연결을 시도하는 요청(주로 run.app 스캐너)을 404로 막을 때마다 `ERROR: ASGI callable returned without completing handshake.`가 한 줄 남는다. uvicorn 0.54 websockets-sansio 구현의 문제이고 무해하다(클라이언트는 404만 받음). 경보 규칙에서 뺀다(대표 결정 12-06). `contracts/events-and-logs.md` 구현 뒤에는 앱이 이 줄을 DEBUG로 낮춰 표준 출력에 나오지 않는다.
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산
@@ -281,6 +282,10 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 웹 `retro.dogu.im`(Cloudflare Pages), API `api.retro.dogu.im`(Cloudflare Worker → Cloud Run). 절차는 `docs/ops/domain.md`.
 
+## 12. 로그 버킷·싱크·경보 (대표, 버킷은 첫 배포 전, 결정 12-06)
+
+서울 로그 버킷 셋(90/30/14일), 싱크, Cloud Run 기본 요청 로그 제외, 서버 쪽 경보, 배포 뒤 확인. 절차는 `docs/ops/logging.md`(ADR 0010).
+
 ## 되돌리기
 
 - 앱: 이전 리비전으로 트래픽을 옮긴다.
@@ -313,6 +318,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 | **합계** | **약 $36–40, 공개일 전부터 약 $41–45** | |
 
 - 문자 발송(솔라피) 비용은 따로다(ADR 0005).
+- 로그·경보 비용은 따로다: `docs/ops/logging.md` "비용"(경보 대략 월 $2, 로그 받기는 무료 한도 안, 가정).
 - 새 결제 계정의 무료 크레딧이 있으면 그 안에서 시작할 수 있다.
 
 ## 출시 전에 아직 남은 것 (이 절차서 밖)
@@ -321,7 +327,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 
 1. 문자 발송기: 코드는 들어왔다(#64, `SMS_SENDER=solapi`). 남은 것은 대표 몫이다(비용, 승인): 솔라피 계정, 발신번호 사전등록, 충전, API 키 발급, 5단계 비밀 등록, 8단계 재배포, 10단계 6번 첫 실제 발송 확인. 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
-3. 요청 크기 상한, IP별 제한, 요청 ID.
+3. 요청 크기 상한, IP별 제한, 요청 ID. 요청 ID는 구현됨(`contracts/events-and-logs.md`, #80 PR ①). 클라이언트 보고의 IP별 횟수는 계약 확정(`contracts/client-reports.md`), 구현 예정(#80 PR ②).
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
 5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retro.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").

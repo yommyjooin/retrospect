@@ -95,6 +95,7 @@ source_modules = [
     "app.security",
     "app.sms",
     "app.invite_codes",
+    "app.logs",
 ]
 forbidden_modules = ["app.features", "app.api", "app.services", "app.main"]
 
