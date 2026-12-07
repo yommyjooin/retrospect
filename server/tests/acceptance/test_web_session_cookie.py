@@ -472,7 +472,7 @@ def test_a_cookie_session_reads_its_profile_gets_icon_candidates_and_makes_its_p
     p = web.web_login()
     before = web.send("GET", "/me/profile", cookie=p.token)
     assert before.status_code == 200, before.text
-    assert before.json() == {"nickname": None, "icon": None}
+    assert before.json() == {"nickname": None, "icon": None, "nickname_changeable_at": None}
     cands = web.send("POST", "/me/icon-candidates", cookie=p.token)
     assert cands.status_code == 200, cands.text
     candidates = cands.json()["candidates"]
@@ -485,8 +485,10 @@ def test_a_cookie_session_reads_its_profile_gets_icon_candidates_and_makes_its_p
     assert made.json() == {"nickname": "지니", "icon": chosen}
     after = web.send("GET", "/me/profile", cookie=p.token)
     assert after.status_code == 200, after.text
-    assert after.json() == {"nickname": "지니", "icon": chosen}
-    assert web.get_profile(p.token).json() == {"nickname": "지니", "icon": chosen}
+    # 처음 짓기는 센 바꾸기가 아니다: 지은 바로 뒤 `nickname_changeable_at`은 null(#76 2b).
+    profile = {"nickname": "지니", "icon": chosen, "nickname_changeable_at": None}
+    assert after.json() == profile
+    assert web.get_profile(p.token).json() == profile
     for resp in (before, cands, made, after):
         assert_no_session_cookie(resp)
 
