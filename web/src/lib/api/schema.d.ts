@@ -14,11 +14,17 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete */
+        /**
+         * Delete
+         * @description 내 답 지우기. 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다.
+         */
         delete: operations["delete_answers__answer_id__delete"];
         options?: never;
         head?: never;
-        /** Edit */
+        /**
+         * Edit
+         * @description 고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
+         */
         patch: operations["edit_answers__answer_id__patch"];
         trace?: never;
     };
@@ -153,6 +159,26 @@ export interface paths {
         put?: never;
         /** Create */
         post: operations["create_invites__code__answers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invites/{code}/reveal-seen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reveal Seen
+         * @description 연출 본 기록. 요청 본문은 보지 않는다.
+         */
+        post: operations["reveal_seen_invites__code__reveal_seen_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -359,6 +385,11 @@ export interface components {
             id: string;
             /** Is Mine */
             is_mine: boolean;
+            /**
+             * Is Private
+             * @description 나만 보는 답인지. 남의 나만 보는 답은 오지 않으므로 남의 답은 늘 false
+             */
+            is_private: boolean;
             /**
              * Question Id
              * Format: uuid
@@ -587,6 +618,15 @@ export interface components {
              */
             question_id: string;
         };
+        /** RevealSeenResult */
+        RevealSeenResult: {
+            /**
+             * Reveal Seen At
+             * Format: date-time
+             * @description 처음 기록한 시각
+             */
+            reveal_seen_at: string;
+        };
         /** SavedNickname */
         SavedNickname: {
             /** Nickname */
@@ -700,6 +740,11 @@ export interface components {
             is_owner: boolean;
             /** Is Participant */
             is_participant: boolean;
+            /**
+             * Reveal Seen
+             * @description 이 시즌의 연출 본 기록이 있는지(답을 모두 지워도 남음)
+             */
+            reveal_seen: boolean;
         };
         /** WebLoginResult */
         WebLoginResult: {
@@ -768,15 +813,6 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `answer_locked` */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
             /** @description `unavailable` */
             503: {
                 headers: {
@@ -800,11 +836,10 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /**
-                     * Body
-                     * @description 앞뒤 공백을 지운 1-2000자
-                     */
-                    body: string;
+                    /** @description 앞뒤 공백을 지운 1-2000자 */
+                    body?: string;
+                    /** @description true 나만 보기, false 다시 남기기 */
+                    is_private?: boolean;
                 };
             };
         };
@@ -849,15 +884,6 @@ export interface operations {
             };
             /** @description `not_found` */
             404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Error"];
-                };
-            };
-            /** @description `answer_locked` */
-            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1328,7 +1354,85 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `nickname_required`, `question_closed`, `question_not_open`, `already_answered`, `season_full` */
+            /** @description `nickname_required`, `question_not_open`, `already_answered`, `season_full` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reveal_seen_invites__code__reveal_seen_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이미 기록됨(처음 값) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevealSeenResult"];
+                };
+            };
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevealSeenResult"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden`, `not_participant` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_revealed` */
             409: {
                 headers: {
                     [name: string]: unknown;

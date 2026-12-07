@@ -89,6 +89,6 @@ export const seasonHandlers = [
 					participants: people()
 				}
 			: null;
-		return HttpResponse.json({ season: season(), viewer: { is_owner: false, is_participant: participant() }, summary });
+		return HttpResponse.json({ season: season(), viewer: { is_owner: false, is_participant: participant(), reveal_seen: false }, summary });
 	})
 ];

@@ -40,7 +40,8 @@ export const answerHandlers = [
 			author_icon: state.icon ?? icon(1, 1, 2),
 			created_at: new Date().toISOString(),
 			body: text,
-			is_mine: true
+			is_mine: true,
+			is_private: false
 		};
 		state.mine.push(answer);
 		return HttpResponse.json({ answer }, { status: 201 });
@@ -49,10 +50,14 @@ export const answerHandlers = [
 		if (!state.loggedIn) return unauthorized();
 		const mine = state.mine.find((a) => a.id === params.id);
 		if (!mine) return err(404, 'not_found');
-		const raw = (await body(request)).body;
-		const text = typeof raw === 'string' ? raw.trim() : '';
-		if (text === '' || [...text].length > 2000) return err(400, 'invalid_answer_body');
-		mine.body = text;
+		const b = await body(request);
+		const hasBody = 'body' in b;
+		const hasPrivate = 'is_private' in b;
+		if ((!hasBody && !hasPrivate) || (hasPrivate && typeof b.is_private !== 'boolean')) return err(400, 'invalid_body');
+		const text = typeof b.body === 'string' ? b.body.trim() : '';
+		if (hasBody && (text === '' || [...text].length > 2000)) return err(400, 'invalid_answer_body');
+		if (hasBody) mine.body = text;
+		if (hasPrivate) mine.is_private = b.is_private === true;
 		return HttpResponse.json({ answer: mine });
 	})
 ];
