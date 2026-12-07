@@ -201,6 +201,7 @@ def test_an_owner_with_an_answer_is_owner_and_participant(aapi: AnswerApi, tw: A
     assert aapi.summary_ok(tw.owner, tw.code)["viewer"] == {
         "is_owner": True,
         "is_participant": True,
+        "reveal_seen": False,
     }
 
 
