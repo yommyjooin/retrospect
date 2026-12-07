@@ -195,7 +195,7 @@
 
 시즌 화면(트리 등 오브제) 그림에 필요한 요약만 준다. 답 본문과 답 목록은 없다(#44, 답은 `GET /invites/{code}/answers`).
 
-- `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다.
+- `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다. 단 `private` 시즌(혼자 시즌)의 주인에게는 `404`가 아니다(#172, seasons 계약 "혼자 시즌의 초대 코드 경로"). `GET /invites/{code}/answers`, `POST /invites/{code}/answers`도 같다.
 - 성공: `200`
 
 ```
