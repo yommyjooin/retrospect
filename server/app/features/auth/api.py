@@ -1,7 +1,9 @@
 """`/auth/*` 엔드포인트 (docs/architecture/contracts/auth.md)와 세션 확인(`logged_in`).
 
-검사 순서: 준비 안 됨(503) → 본문/`phone`(400 invalid_phone) → `code`(400 invalid_code) 또는
-Authorization 헤더(401) → DB. DB를 거치는 단계의 어떤 오류든 503이고 문자를 보내지 않는다.
+검사 순서: 준비 안 됨(503) → CSRF(403, 웹 요청인 `/otp/*`와 쿠키 출처의 로그아웃) →
+본문/`phone`(400 invalid_phone) → `code`(400 invalid_code) 또는 Authorization 헤더·세션 쿠키(401)
+→ DB. 웹 세션(쿠키 발급·지우기, 인증 출처, CSRF)은 `app.features.auth.web_session`
+(contracts/auth.md "웹 세션", #80). DB를 거치는 단계의 어떤 오류든 503이고 문자를 보내지 않는다.
 
 `POST /otp/request`는 발송기가 없으면(`AuthDeps.sms_sender`가 None, #47) 모든 검사보다 먼저 503이고
 DB에 가지 않는다.
@@ -15,8 +17,10 @@ OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 �
 
 `logged_in`은 로그인이 필요한 JSON 엔드포인트(`/seasons*`, `/me/*`, `/invites/{code}/*`,
 `/answers/*`)가 쓴다. 인증 순서(contracts/seasons.md "실행 환경", contracts/answers.md "공통"):
-준비 안 됨(503) → Authorization 형식(401) → 시계가 naive면 503 → 세션 조회(DB 오류 503,
-모르는·만료된 토큰 401) → 엔드포인트별 검사. 세션 조회와 엔드포인트의 처리는 한 트랜잭션이다.
+준비 안 됨(503) → 쿠키 출처의 상태 변경 요청이면 CSRF(403) → Authorization 형식·세션 쿠키(401) →
+시계가 naive면 503 → 세션 조회(DB 오류 503, 모르는·만료된 토큰 401) → 엔드포인트별 검사. 세션
+조회와 엔드포인트의 처리는 한 트랜잭션이다. 인증 출처(Bearer 또는 `__Host-session` 쿠키)와 CSRF는
+`web_session.session_gate`가 판단한다. 쿠키 출처의 401은 쿠키 지우기를 붙인다.
 
 세션을 찾은 뒤 그 계정 행을 잠근다(기본 `FOR KEY SHARE`, 계정 행을 바꾸거나 지우는 요청은
 `FOR UPDATE`). 계정 삭제(accounts 기능)는 계정 행을 `FOR UPDATE`로 잠그므로, 같은 계정의 다른
@@ -51,7 +55,6 @@ from app.core.http import (
     iso,
     json_object,
     too_many_requests,
-    unauthorized,
     unavailable,
 )
 from app.core.limits import Limited
@@ -64,6 +67,13 @@ from app.core.openapi import (
 )
 from app.features.auth import service
 from app.features.auth.service import AccountLock
+from app.features.auth.web_session import (
+    clear_session_cookie,
+    csrf_ok,
+    is_web_request,
+    session_gate,
+    set_session_cookie,
+)
 from app.security.keys import PhoneCrypto
 from app.security.phone import normalize_phone
 from app.security.tokens import is_otp_format
@@ -132,7 +142,16 @@ _LoginResult = create_model(
     user=(_AuthUser, ...),
     is_new_user=(bool, ...),
 )
+# 웹 요청(`X-Client: web`)의 로그인 결과: `token` 키가 없고 토큰은 세션 쿠키로만 간다(#80).
+_WebLoginResult = create_model(
+    "WebLoginResult",
+    __config__=CLOSED,
+    expires_at=(datetime, ...),
+    user=(_AuthUser, ...),
+    is_new_user=(bool, ...),
+)
 _CurrentUser = create_model("CurrentUser", __config__=CLOSED, user=(_AuthUser, ...))
+_FORBIDDEN_DOC: Final[dict[int | str, dict[str, Any]]] = {403: {"description": "`forbidden`"}}
 
 
 def _deps(request: Request) -> AuthDeps | None:
@@ -150,10 +169,11 @@ def _phone(body: dict[str, Any]) -> str | None:
         return None
 
 
-def _bearer_token(request: Request) -> str | None:
-    header = request.headers.get("authorization")
-    if header is None:
-        return None
+def _forbidden() -> JSONResponse:
+    return error(403, "forbidden")
+
+
+def _bearer_token(header: str) -> str | None:
     match = _TOKEN68_BEARER.fullmatch(header)
     return match.group(1) if match else None
 
@@ -182,7 +202,12 @@ def _sms_text(code: str) -> str:
     "/otp/request",
     status_code=202,
     response_model=_LoginCodeSent,
-    responses={400: {"description": "`invalid_phone`"}, **TOO_MANY_DOC, **UNAVAILABLE_DOC},
+    responses={
+        400: {"description": "`invalid_phone`"},
+        **_FORBIDDEN_DOC,
+        **TOO_MANY_DOC,
+        **UNAVAILABLE_DOC,
+    },
     openapi_extra=request_body(_PhoneRequest),
 )
 async def otp_request(request: Request) -> Response:
@@ -190,6 +215,8 @@ async def otp_request(request: Request) -> Response:
     # 발송기 없음은 준비 실패와 같다: 본문 검사(400)·간격·횟수·잠금(429)보다 먼저, DB에 가지 않는다.
     if deps is None or deps.sms_sender is None:
         return unavailable()
+    if is_web_request(request) and not csrf_ok(request):
+        return _forbidden()
     sender = deps.sms_sender
     body = await json_object(request)
     e164 = None if body is None else _phone(body)
@@ -226,9 +253,10 @@ async def otp_request(request: Request) -> Response:
 
 @router.post(
     "/otp/verify",
-    response_model=_LoginResult,
+    response_model=_LoginResult | _WebLoginResult,
     responses={
         400: {"description": "`invalid_phone`, `invalid_code`"},
+        **_FORBIDDEN_DOC,
         **TOO_MANY_DOC,
         **UNAVAILABLE_DOC,
     },
@@ -238,6 +266,9 @@ async def otp_verify(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
         return unavailable()
+    web = is_web_request(request)
+    if web and not csrf_ok(request):
+        return _forbidden()
     body = await json_object(request)
     e164 = None if body is None else _phone(body)
     if body is None or e164 is None:
@@ -248,25 +279,30 @@ async def otp_verify(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, now: datetime
-    ) -> service.LoggedIn | Limited | service.Rejected:
-        return await service.verify_otp(session, deps.crypto, e164, code, now)
+    ) -> tuple[datetime, service.LoggedIn | Limited | service.Rejected]:
+        return now, await service.verify_otp(session, deps.crypto, e164, code, now)
 
     try:
-        result = await _in_transaction(deps, work)
+        issued_at, result = await _in_transaction(deps, work)
     except Unavailable:
         return unavailable()
     if isinstance(result, Limited):
         return too_many_requests(result.retry_after)
     if isinstance(result, service.Rejected):
         return error(400, "invalid_code")
-    return JSONResponse(
-        {
-            "token": result.token,
-            "expires_at": iso(result.expires_at),
-            "user": {"id": str(result.user_id), "phone": result.phone},
-            "is_new_user": result.is_new_user,
-        }
-    )
+    shown: dict[str, Any] = {
+        "expires_at": iso(result.expires_at),
+        "user": {"id": str(result.user_id), "phone": result.phone},
+        "is_new_user": result.is_new_user,
+    }
+    if not web:
+        return JSONResponse({"token": result.token, **shown})
+    # 웹 요청: 토큰은 본문이 아니라 HttpOnly 세션 쿠키로만 준다. Max-Age는 발급 시각부터
+    # `expires_at`까지의 초다(계약: 30일 = 2592000).
+    response = JSONResponse(shown)
+    max_age = int((result.expires_at - issued_at).total_seconds())
+    set_session_cookie(response, result.token, max_age)
+    return response
 
 
 @router.get("/me", response_model=_CurrentUser, responses={**UNAUTHORIZED_DOC, **UNAVAILABLE_DOC})
@@ -274,9 +310,10 @@ async def me(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
         return unavailable()
-    token = _bearer_token(request)
-    if token is None:
-        return unauthorized()
+    gate = session_gate(request, _bearer_token)
+    if isinstance(gate, Response):
+        return gate
+    token = gate.token
 
     async def work(session: AsyncSession, now: datetime) -> service.CurrentUser | None:
         return await service.current_user(session, deps.crypto, token, now)
@@ -286,7 +323,7 @@ async def me(request: Request) -> Response:
     except Unavailable:
         return unavailable()
     if user is None:
-        return unauthorized()
+        return gate.unauthorized()
     return JSONResponse({"user": {"id": str(user.id), "phone": user.phone}})
 
 
@@ -295,9 +332,10 @@ async def logout(request: Request) -> Response:
     deps = _deps(request)
     if deps is None:
         return unavailable()
-    token = _bearer_token(request)
-    if token is None:
-        return unauthorized()
+    gate = session_gate(request, _bearer_token)
+    if isinstance(gate, Response):
+        return gate
+    token = gate.token
 
     async def work(session: AsyncSession, now: datetime) -> bool:
         return await service.end_session(session, token, now)
@@ -307,8 +345,11 @@ async def logout(request: Request) -> Response:
     except Unavailable:
         return unavailable()
     if not ended:
-        return unauthorized()
-    return Response(status_code=204)
+        return gate.unauthorized()
+    # 인증 출처와 상관없이 쿠키 지우기를 준다(Bearer 로그아웃이어도).
+    response = Response(status_code=204)
+    clear_session_cookie(response)
+    return response
 
 
 # ---------------------------------------------------------------- 로그인이 필요한 엔드포인트
@@ -331,9 +372,10 @@ async def logged_in[T](
     """준비·헤더·시계를 확인하고, 한 트랜잭션에서 세션 계정을 찾아 잠근 뒤 `work`를 부른다."""
     if deps is None:
         return unavailable()
-    token = _session_token(request.headers.get("authorization"))
-    if token is None:
-        return unauthorized()
+    gate = session_gate(request, _session_token)
+    if isinstance(gate, Response):
+        return gate
+    token = gate.token
     try:
         now = current_time(deps.clock, what)
     except Unavailable:
@@ -350,5 +392,5 @@ async def logged_in[T](
     except Unavailable:
         return unavailable()
     if isinstance(result, _Unauthorized):
-        return unauthorized()
+        return gate.unauthorized()
     return result

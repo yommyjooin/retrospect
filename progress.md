@@ -4,6 +4,126 @@
 
 ---
 
+## 2026-12-07 — #150 아이콘 후보 쿼리 느림 판단 (PM, db-reviewer) — 고칠 것 없음
+
+브랜치 `chore/150-icon-candidates-perf`.
+
+- **한 일**: PR #149 CI 로그와 로컬 PG16에서 `_CANDIDATE_SQL`을 `EXPLAIN (ANALYZE, BUFFERS)`로 봄(채움 25%·98%·99%·1개·0개, 통계 없음/ANALYZE 뒤, 기본/`enable_seqscan = off`). 판정과 원본 수치는 이슈 #150 댓글.
+- **결과**: 첫째 가지(512개 표본, `uq_users_icon_key`)는 98%에서도 2–5ms. 둘째 가지(키 공간 전체)는 채움과 상관없이 0.4–0.7초이고, 키가 약 97% 넘게(계정 약 369,000개) 차야 돈다. CI 10초는 테스트 환경 탓: 같은 실행 샤드 3에서는 픽스처 `COPY users`가 시간 제한에 걸렸다(로컬 2.5초). 테스트 하나 약 9.5초도 대부분 픽스처다.
+- **결정과 이유**: 쿼리·인덱스·인수 테스트 그대로. 계약(8개 이하면 정확히 전부)상 둘째 가지는 키 공간 전체를 봐야 하고, 정수 `generate_series` 변형도 빠르지 않았다. `SERIAL_TESTS` 직렬 러너는 유지(병렬에서는 픽스처도 시간 제한을 넘는다). ci.yml 주석을 고치고, 대표 결정(12-07)으로 CI 테스트 DB에 느린 쿼리 기록(`log_min_duration_statement`·`auto_explain` 1초, 계획만)을 켬.
+- **남은 일**: 픽스처 속도 #158(test-designer, `acceptance-change`, 12/25 뒤). 키 사용률 지표·기준선 50% #159(측정 #122에 넣기).
+- **다음 시작점**: 없음(이 PR 머지로 #150 닫힘).
+## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 검수 대기
+
+브랜치 `test/152-alembic-inprocess`. `acceptance-change` 라벨 필요(대표).
+
+- **한 일**: `tests/acceptance/support.py`에 `alembic_command`(같은 프로세스, `CompletedProcess` 꼴 결과). `run_alembic`, 테스트 파일 5개의 `alembic_result`, `tests/unit/conftest.py` `_alembic`이 이것을 쓴다. 단정(assert) 변화 0. `.test_durations` 다시 만듦.
+- **결정과 이유**: `migrations/env.py`가 `asyncio.run`을 부르므로 새 스레드에서 실행. ini 파일 없이 Config를 만들어 env.py의 `fileConfig`가 pytest 로그 수집을 갈아 끼우지 않게. `DATABASE_URL`은 실행 동안만 바꾸고 잠금으로 하나씩.
+- **결과**: 마이그레이션 테스트 8개 파일 181개 260초 → 44초(로컬 -n 2). 전체 4868 passed, `-n 2` 9분 42초(로컬 2코어, fsync off).
+- **남은 것**: 단위 테스트가 `tests.acceptance.support`를 import한다. 공용 모듈로 뺄지는 #153 2단계 때 함께 판단.
+- **다음 시작점**: 머지 뒤 #153 2단계(대표가 설계 메모 10절 추천대로 승인, 구현은 이 브랜치 위 `test/153-world-snapshot`에서 진행 중).
+
+---
+
+## 2026-12-07 — #154 로컬 개발용 pytest-testmon (PM, backend-dev, qa-reviewer) — 검수 통과, 대표 머지 대기
+
+브랜치 `build/154-testmon`(PR #155).
+
+- **한 일**: dev 의존성 `pytest-testmon`, `.gitignore`에 `.testmondata*`, `server/README.md` 사용법, `testing.md` 한 줄. `--testmon`을 줄 때만 동작하고 CI·mutmut은 그대로 전체를 돈다.
+- **결정과 이유**: testmon은 pytest-cov와 같이 쓰지 않는다. 우리 `[tool.coverage.run] branch = true`에서 고를 테스트가 있으면 INTERNALERROR(재현함). CI 커버리지가 분기 기준이라 branch는 유지.
+- **결과**: 수집 4868 그대로, 기본 실행은 기록 파일도 안 건드림. `app/core/text.py` 한 줄 변경 시 unit 571개 중 44~50개만 선택.
+- **다음 시작점**: 없음(머지만). 관련 작업 #152(마이그레이션 테스트), #153(테스트 데이터 재사용), #150(아이콘 후보 쿼리).
+
+---
+
+## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 머지됨(#149)
+
+브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).
+
+- **한 일**: `ci.yml` server를 검사 job + 테스트 샤드 3개(`pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`) + 직렬 러너 + 집계 job으로, web e2e를 샤드 3개(`--fully-parallel --shard=N/3`) + 집계 job으로 나눔. 필수 검사 이름 유지, 집계 job은 `always()`. 테스트 DB fsync·synchronous_commit·full_page_writes 끔. `server/tests/conftest.py`(xdist 워커별 DB), `pytest-xdist`·`pytest-split`, `server/.test_durations`. 무거운 파일은 `SERIAL_TESTS`(지금 `test_icon_candidates.py`)로 병렬 샤드에서 빼고(`--ignore`) "server 테스트 (직렬)"에서 `-n` 없이 돈다(308ca35). 인수 테스트 conftest의 `engine` 픽스처가 `DatabaseSettings()`로 DB_* 환경 변수를 읽게 됨(f839aa8, 대표, `acceptance-change` 라벨). 문서: `workflow.md` "CI가 도는 때", `testing.md` 4절, `server/README.md`.
+- **결과**: CI 약 7분(run 47748877001: server 샤드 304~378초, 직렬 104초, e2e 샤드 209~278초). main 기준 26분 42초. 커버리지 TOTAL 95%(4개 합침). 취소된 실행에서 집계 job이 실패로 보고되는 것 확인(run 47748697611).
+- **결정과 이유**: statement timeout 늘리기 대신 직렬 러너. 인수 테스트를 바꾸지 않고, 쿼리 느림(#150)을 가리지 않는다.
+- **막힌 것**: 없음. icon_candidates는 직렬에서도 한도 10초 근처(8~11초)라 근본 해결은 #150.
+- **다음 시작점**: 대표가 PR #149를 리뷰·머지. #150이 해결되면 `SERIAL_TESTS`에서 빼고 `.test_durations`를 다시 만든다(`server/README.md`). 느린 테스트 줄이기·바뀐 부분만 테스트는 대표 결정 대기(측정: 마이그레이션 테스트 약 20%, alembic 별도 프로세스 0.77초 vs 같은 프로세스 0.06초).
+
+---
+
+## 2026-12-07 — #115를 main(#112 squash 포함) 새 구조로 옮김 (PM, backend-dev)
+
+브랜치 `feat/80-worker-origin-secret`(PR #115). #112는 main에 squash로 머지됨(9564acd, 트리 = #112 브랜치 끝 820fdb5).
+
+- **한 일**: merge 두 번 — f02f0a8(820fdb5, #112 새 구조판), cbd06e7(origin/main; squash add/add 충돌은 트리가 같아 HEAD로). `_OriginGuard`·`ORIGIN_SECRET` 읽기는 `main.py` 밑줄 이름 그대로(`_WebHeaders`와 같은 방식, 공개 이름 0). main과 다른 파일은 #115 자신의 21개뿐. #115 인수 테스트 단정 그대로.
+- **결과**: pytest 4868 passed, lint-imports 7/7, ruff·mypy, alembic 왕복, Worker 15/15, OpenAPI·웹 타입 diff 없음, 실제 uvicorn 스모크(비밀 없음 `/health/db`·사전 요청·WebSocket 404, `/health` 200, 맞는 비밀 정상).
+- **비용 메모**: Secret Manager 비밀이 7개가 되어 무료 6개를 넘음 → 월 약 $0.06(deploy.md 비용 표 고침).
+- **남은 일**: QA → 대표 머지 → #141(이벤트·로그)을 main 위로 옮김 → PR ②.
+
+---
+
+## 2026-12-07 — #112를 main #131 새 구조로 옮김 + 웹 X-Client (PM, backend-dev, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/80-web-cookie-session`(PR #112). 대표 지시(12-07): 최신 main 합치고 새 구조로, 동작·인수 테스트 그대로, 웹 `X-Client: web`은 frontend-dev 몫으로 같이.
+
+- **한 일**
+  - 9c781b8 merge origin/main(#131): 웹 세션 → `app/features/auth/web_session.py`(import-linter protected), auth `api.py`(otp CSRF·쿠키 발급·logout·`logged_in` 인증 출처), accounts `api.py`(삭제 204 쿠키 지우기, `app.features.auth.clear_session_cookie`), `main.py` `_WebHeaders`·`WEB_ORIGINS` 그대로. 계약 `auth.md` 구현 경로 문장·server-foundation 공개 이름 갱신(동작 그대로). OpenAPI `WebLoginResult`·`403 forbidden` 문서.
+  - 1d421a3·465880c(test-designer): 인수 테스트 준비 단계만 처음 짓기(`POST /me/profile`, main #76 규칙)로, `/me/profile`·`/me/icon-candidates` 웹 세션 규칙 테스트 추가. 웹 세션 단정 변경 없음(QA 확인).
+  - 06051fd·ba471cf(frontend-dev): API 타입 재생성, 세션 API 요청마다 `X-Client: web`(platform `session.client`), 웹 verify는 `WebLoginResult`. 9089edc(test-designer): 흐름 01 가짜 API를 계약대로, X-Client 단정.
+  - **QA 통과**: pytest 4491, lint-imports 7/7, 웹 단위 424·인수 228·e2e chromium 342, OpenAPI diff 없음, 실제 브라우저(진짜 로그인→쿠키→처음 짓기·답 걸기→공격 차단→로그아웃) 22/22, 뮤턴트 서버 10·웹 4 모두 잡힘.
+- **남은 일**: 대표 머지 → #115를 같은 방식으로 → #141(이벤트·로그) → PR ②. webkit e2e는 CI에서 확인.
+- **메모**: 이번엔 웹 인수 테스트(9089edc)가 구현(ba471cf) 뒤에 커밋됨 — 다음부터 계약 → 인수 테스트 → 구현 순서. `X-Client`로 GET에도 사전 요청이 생김(URL마다 10분 캐시) → 공개일 부하 테스트 시나리오에 넣기(`docs/ops/loadtest.md`). `POST /me/icon-candidates` 횟수 제한이 CSRF 403을 세지 않는다는 것은 계약에 아직 없음(구현은 세지 않음). 웹 인수·e2e는 이 환경에서 `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` 필요, `alembic check`는 head인 새 DB에서.
+
+---
+
+## 2026-12-06 — #80 Worker: Cloudflare Worker + 기본 주소 직접 접근 막기(ORIGIN_SECRET) (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/80-worker-origin-secret`, #112(`feat/80-web-cookie-session`) 위에 쌓음. PR은 `Refs #80`, base는 #112 브랜치(머지되면 main 위로 옮긴다, `workflow.md` "브랜치 쌓기").
+
+- **한 일**
+  - 계약 eb6a0c7(대표 승인): `ORIGIN_SECRET`이 있으면 `/health` 빼고 `X-Origin-Secret`이 맞지 않는 모든 요청은 가장 먼저 `404 not_found`, 없으면 검사 끔, 형식 틀리면 막는 쪽 + WARNING.
+  - 인수 테스트 6a4c59d·4a4f27b(86개, 틀린 구현 12개 잡힘). 구현 2a2c75c(`app/main.py` `_OriginGuard`, 가장 바깥 우리 미들웨어, DB 변경 없음, 헤더 둘 이상이면 막음 — 계약 밖, 단위 테스트만).
+  - Worker 20932e0·f13d77c·63ec356(`infra/worker/`, 의존성 없음, `node --test` 15개). PM이 Context7로 `redirect: "manual"`, `custom_domain`, `workers_dev = false` 확인.
+  - PM 문서 11c06c5(domain·deploy·AGENTS), 1e1646c(QA 지적: `origin-secret` 권한, 처음 배포 순서 Cloud Run(검사 끔) → Worker → Cloud Run에 비밀).
+  - **QA 통과**: pytest 4025, Worker 15/15, 수동 뮤턴트 서버 7·Worker 9(동등 2 빼고 잡힘), 보안 탐침(우회 없음).
+  - `features.json` `web-session` 항목 추가(#112, 대표 결정).
+- **결정 (대표 12-06)**: Worker 계약 승인. backend-dev가 넓힌 Worker 503(비밀 형식 틀림·`UPSTREAM_URL` 틀림·upstream 실패)은 대표에게 보고, 반대 없음.
+- **남은 일**
+  1. #112 → 이 PR 순서로 리뷰·머지(대표). 배포·비밀 생성은 대표(`deploy.md` 8절, `infra/worker/README.md`).
+  2. (해결 12-06) 대표 결정: WebSocket도 404로 막음, 헤더 앞뒤 공백 문장 명확화. 계약 cf3edd9, 테스트 80b2c3d, 구현 c29b819, QA 2차 통과(pytest 4036, 실제 uvicorn 탐침 WS 404·HTTP `/health` 200). uvicorn 0.54 sansio 버그로 WS 거절마다 `ERROR: ASGI callable returned without completing handshake.` 한 줄 — 대표 결정: 그대로 둠(운영 명령 안 바꿈), 7·8번 오류 수집 때 경보에서 빼고 uvicorn 고친 판이 나오면 올림.
+  - 후속(낮음): 로그 누출 테스트에 WS 요청 넣기(test-designer), `ws_connect` 멈춤 시 pytest 정리 — CI 시간 제한·`pytest-timeout` 확인, `server/README.md` "앞뒤 공백도 그대로" 문구를 계약에 맞추기(backend-dev).
+  3. 권고(낮음): CI에 `node --test infra/worker/test/`, Worker가 `X-Real-IP`·`Forwarded`·`True-Client-IP`도 지우기(서버가 IP를 쓸 때).
+  4. #80 다음 덩어리 7·8번(대표 결정 먼저).
+- **막힌 것**: 실제 run.app 주소가 없어 `wrangler.toml` `UPSTREAM_URL`은 자리표시자.
+- **다음 시작점**: #80 7·8번 — planner가 `docs/architecture/web-client-auth.md` 6-1·7절로 선택지·추천 문서를 만들고 대표가 결정(대표 12-06 합의). 그 뒤 backend-dev 계약 초안.
+- 메모: 세션 서버가 재시작되면 임시 PG(5433)가 꺼진다. 긴 테스트 전에 `pg_isready -h /tmp/pg -p 5433`.
+
+---
+
+## 2026-12-06 — #80 첫 덩어리: 웹 세션 쿠키·CSRF·CORS·no-store (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/80-web-cookie-session`(main 8cd5d3e 위). PR은 `Refs #80`(7·8번과 Worker가 남아 이슈는 열어 둔다).
+
+- **한 일**
+  - 계약 f6836be(대표 승인), 명확화 09f8273(대표 확인), 순서 문장 명확화 ebfea0c. `contracts/auth.md` "웹 세션" 절.
+  - 인수 테스트 c18c055·a0898fa·5c21140·4572b90·b00b5ab(6파일, 사본에서 틀린 구현 14개 잡힘).
+  - 구현 caa6c83(CORS·no-store·`WEB_ORIGINS`, `app/main.py` `_WebHeaders`), 2017b9b(쿠키·CSRF, `app/api/web_session.py`), 34b69b0(mutmut 대상). DB 변경 없음(db-reviewer 건너뜀).
+  - **QA 1차 통과**: pytest 3928, 수동 뮤턴트 11개 중 10개 잡힘(q2 `/healthz` 접두어는 권고), mutmut `web_session.py` 99개 중 85 잡힘·14 동등 뮤턴트, 보안 탐침 17개 통과.
+  - 로컬 끝까지 테스트(Chrome headless, 웹 `http://localhost:5173`, API `localhost:8080`, 공격 페이지 같은 사이트·다른 사이트): 16/16 통과. 스크립트 `/tmp/e2e80/run_e2e.py`, 결과 `/tmp/e2e80/report.md`(PR 본문에 옮김).
+  - PM 문서: 용어집(세션 쿠키·웹 요청·허용 출처·CSRF 검사), `deploy.md` 8절 `WEB_ORIGINS`, `web-client-auth.md` SameSite Strict·CORS 구현됨·8절 상태.
+- **결정 (대표 12-06)**
+  - 계약 전/후 승인. `X-Client: web` 로그인은 본문 `token` 대신 `__Host-session` 쿠키(HttpOnly·Secure·SameSite=Strict·Max-Age 30일). Bearer 우선. 로그아웃·삭제 204와 쿠키 401은 쿠키 지우기. 쿠키 쓰기·웹 otp는 `Origin` 허용 + `X-Client: web` 아니면 `403 forbidden`. `WEB_ORIGINS` 틀린 항목 하나면 전체 빈 목록. `/health*` 빼고 `Cache-Control: no-store`.
+  - 7(행동 이벤트)·8(오류·측정 수집)은 다음 덩어리(사람 묶는 값·보관 기간 대표 결정 필요).
+  - Worker PR에 기본 주소 직접 접근 막기(Worker 비밀 헤더 ↔ 서버 `ORIGIN_SECRET`, 다르면 404) 넣음.
+- **남은 일 (순서)**
+  1. 이 PR 리뷰·머지(대표).
+  2. Worker PR: `ORIGIN_SECRET` 계약 문장 → 인수 테스트 → 구현, Worker 코드(Host를 run.app으로, Origin·Set-Cookie 그대로, 비밀 헤더 붙임). 이 브랜치 위에 쌓는다.
+  3. #80 다음 덩어리: 7·8번(대표 결정 먼저).
+- **막힌 것 / 메모**
+  - QA 권고(낮음): 캐시 금지 테스트에 `/healthz` 같은 접두어 경로 추가(test-designer). 따옴표로 감싼 쿠키 값을 Starlette가 벗겨 인증됨 — 계약에 "정하지 않음"으로 적을지 PM 판단. 웹은 `X-Client` 값을 정확히 `web`으로(frontend 규칙).
+  - `features.json`: `session`·`auth-otp`·`account-delete` 회귀 없음, true 유지. 웹 세션 항목 새로 만들지 대표 결정.
+  - 로컬 웹 개발: `__Host-` 쿠키는 Secure라 `http://localhost`에서만 예외로 저장된다. 웹과 API 모두 `localhost`로(`127.0.0.1`과 섞으면 다른 사이트).
+- **다음 시작점**: Worker PR — `docs/ops/domain.md` 4·5, `docs/architecture/contracts/auth.md` "웹 세션"(또는 server-foundation)에 `ORIGIN_SECRET` 문장 초안.
+
+---
+
 ## 2026-12-07 (2) — 흐름 01 웹 #118 얼굴 안내 12-07 2차, #136과 합친 기준 (PM, designer, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/flow-01-web-116-118-123`(PR #140).

@@ -2,9 +2,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import { buildUrl, createApiClient, type SessionTransport } from './client';
 
-const web: SessionTransport = { credentials: 'include', authorization: () => Promise.resolve(null) };
+const web: SessionTransport = {
+	credentials: 'include',
+	client: 'web',
+	authorization: () => Promise.resolve(null)
+};
 const app: SessionTransport = {
 	credentials: 'omit',
+	client: null,
 	authorization: () => Promise.resolve('Bearer t0k3n')
 };
 
@@ -38,6 +43,31 @@ describe('createApiClient', () => {
 		expect(init.cache).toBe('no-store');
 		expect(new Headers(init.headers).get('Authorization')).toBe('Bearer t0k3n');
 	});
+
+	// 계약 auth "웹 세션": 웹은 모든 요청에 X-Client: web(값 정확히). 앱은 웹 요청이 아니므로 붙이지 않는다.
+	const requests: [string, Parameters<ReturnType<typeof createApiClient>['request']>][] = [
+		['GET', ['GET', '/auth/me']],
+		['POST 본문 있음', ['POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '123456' } }]],
+		['POST 본문 없음', ['POST', '/auth/logout']],
+		['PUT', ['PUT', '/me/nickname', { body: { nickname: '지니' } }]],
+		['PATCH', ['PATCH', '/answers/{answer_id}', { params: { answer_id: 'a1' }, body: { body: '글' } }]],
+		['DELETE', ['DELETE', '/answers/{answer_id}', { params: { answer_id: 'a1' } }]]
+	];
+	for (const [name, args] of requests) {
+		it(`웹 ${name}: X-Client는 정확히 web`, async () => {
+			const f = fakeFetch();
+			const api = createApiClient({ baseUrl: 'https://api.example', transport: web, fetch: f });
+			await api.request(...args);
+			expect(new Headers(lastInit(f).headers).get('X-Client')).toBe('web');
+		});
+
+		it(`앱 ${name}: X-Client 없음`, async () => {
+			const f = fakeFetch();
+			const api = createApiClient({ baseUrl: 'https://api.example', transport: app, fetch: f });
+			await api.request(...args);
+			expect(new Headers(lastInit(f).headers).has('X-Client')).toBe(false);
+		});
+	}
 
 	it('본문은 JSON으로 보내고 응답 JSON을 data로 준다', async () => {
 		const f = fakeFetch(202, '{"expires_in":180}');

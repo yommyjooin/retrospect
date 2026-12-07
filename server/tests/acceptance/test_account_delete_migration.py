@@ -14,9 +14,7 @@ head는 0008(#70) 이후일 수 있다. 0007 자체를 보는 테스트는 먼�
 
 from __future__ import annotations
 
-import os
 import subprocess
-import sys
 import uuid
 from datetime import datetime
 from typing import Any
@@ -31,8 +29,8 @@ from app.db.session import create_engine
 
 # isort: split
 from tests.acceptance.support import (
-    SERVER_DIR,
     UTC,
+    alembic_command,
     new_phone,
     random_invite_code,
     run_alembic,
@@ -48,16 +46,7 @@ BASE = datetime(2031, 1, 1, tzinfo=UTC)
 
 
 def alembic_result(url: str, *args: str) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "DATABASE_URL": url}
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "alembic", *args],
-        cwd=SERVER_DIR,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    return alembic_command(url, *args)
 
 
 async def _execute(url: str, sql: str, params: dict[str, Any] | None = None) -> None:

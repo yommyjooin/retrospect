@@ -14,9 +14,7 @@ head로 올린다(0008 안전 검사).
 
 from __future__ import annotations
 
-import os
 import subprocess
-import sys
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -31,9 +29,9 @@ from app.db.session import create_engine
 
 # isort: split
 from tests.acceptance.support import (
-    SERVER_DIR,
     UTC,
     Factory,
+    alembic_command,
     random_invite_code,
     run_alembic,
     truncate_public_tables,
@@ -247,16 +245,7 @@ async def test_different_accounts_can_answer_the_same_question(make: Factory) ->
 
 def alembic_result(url: str, *args: str) -> subprocess.CompletedProcess[str]:
     """실패해도 테스트를 멈추지 않는 `alembic <args>`."""
-    env = {**os.environ, "DATABASE_URL": url}
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "alembic", *args],
-        cwd=SERVER_DIR,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    return alembic_command(url, *args)
 
 
 async def _columns(url: str, table: str) -> set[str]:

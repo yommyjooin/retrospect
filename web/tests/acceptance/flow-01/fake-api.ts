@@ -1,5 +1,5 @@
 // 흐름 01 인수 테스트의 가짜 API(이슈 #89, #116·#118·#123). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
-// 계약: docs/architecture/contracts/auth.md, seasons.md(InviteSeason.people_count, 답 개수 없음), answers.md(#76 첫 덩어리 #93:
+// 계약: docs/architecture/contracts/auth.md("웹 세션": X-Client: web, 쿠키, CSRF), seasons.md(InviteSeason.people_count, 답 개수 없음), answers.md(#76 첫 덩어리 #93:
 // 공개 전 답 목록은 내 답만, 요약 questions는 has_mine만 / 2a #119: 사람 아이콘, GET/POST /me/profile, POST /me/icon-candidates(8개),
 // 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required).
 // 웹 세션: web-client-auth.md(W5 쿠키).
@@ -372,6 +372,17 @@ export class FakeApi {
 	defaultReply(call: Call): Reply {
 		const key = routeKey(call.method, call.path);
 		const code = inviteCodeOf(call.path);
+		// CSRF(auth 계약 "웹 세션"): 쿠키로 인증하는 상태 바꾸는 요청은 Origin과 X-Client: web이 있어야 한다.
+		// 이 가짜 API에서 로그인 상태는 곧 쿠키 세션이다(Authorization이 없을 때).
+		if (
+			this.loggedIn &&
+			STATE_CHANGING.has(call.method) &&
+			!PUBLIC_ROUTES.has(key) &&
+			call.headers['authorization'] === undefined &&
+			(!isWebRequest(call) || !call.headers['origin'] || call.headers['origin'] === 'null')
+		) {
+			return { status: 403, body: { error: 'forbidden' } };
+		}
 		switch (key) {
 			case 'GET /auth/me':
 				return this.loggedIn
@@ -383,7 +394,7 @@ export class FakeApi {
 			case 'POST /auth/logout':
 				if (!this.loggedIn) return this.unauthorized();
 				this.loggedIn = false;
-				return { status: 204 };
+				return { status: 204, headers: { 'set-cookie': CLEAR_COOKIE } };
 			case 'POST /auth/otp/request': {
 				const phone = (call.body as { phone?: unknown } | null)?.phone;
 				if (typeof phone !== 'string' || !isMobile(phone)) {
@@ -397,20 +408,22 @@ export class FakeApi {
 					return { status: 400, body: { error: 'invalid_phone' } };
 				}
 				if (b.code !== this.otp) return { status: 400, body: { error: 'invalid_code' } };
-				this.loggedIn = true;
 				const expires = new Date(Date.now() + 30 * 86_400_000).toISOString();
+				const user = { id: this.userId, phone: '010-****-5678' };
+				if (!isWebRequest(call)) {
+					// 웹 요청이 아니면(auth 계약) 본문 token, 쿠키 없음. 쿠키가 없으니 브라우저 세션은 생기지 않는다.
+					return {
+						status: 200,
+						body: { token: this.token, expires_at: expires, user, is_new_user: this.isNewUser }
+					};
+				}
+				// 웹 요청(auth 계약 "웹 세션"): 본문에 token 키가 없고, 세션 쿠키 Set-Cookie 하나.
+				this.loggedIn = true;
 				return {
 					status: 200,
-					// 지금 계약 auth는 본문에 token을 준다. 웹은 읽지도 저장하지도 않는다(web-client-auth.md 2-2).
-					body: {
-						token: this.token,
-						expires_at: expires,
-						user: { id: this.userId, phone: '010-****-5678' },
-						is_new_user: this.isNewUser
-					},
-					// 서버 몫 1(web-client-auth.md 8절): 웹 요청에는 세션 쿠키를 준다.
+					body: { expires_at: expires, user, is_new_user: this.isNewUser },
 					headers: {
-						'set-cookie': `__Host-session=${this.token}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=2592000`
+						'set-cookie': `__Host-session=${this.token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=2592000`
 					}
 				};
 			}
@@ -529,6 +542,17 @@ export class FakeApi {
 		}
 	}
 }
+
+/** auth 계약 "웹 요청": X-Client 값이 정확히 web(대소문자 구분, 앞뒤 공백 없음) */
+export function isWebRequest(call: Call): boolean {
+	return call.headers['x-client'] === 'web';
+}
+
+const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+/** 로그인이 필요 없는 상태 바꾸는 경로(웹 요청인 /auth/otp/*의 CSRF는 이 가짜가 흉내 내지 않는다) */
+const PUBLIC_ROUTES = new Set(['POST /auth/otp/request', 'POST /auth/otp/verify']);
+/** auth 계약 "쿠키 지우기" */
+const CLEAR_COOKIE = '__Host-session=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0';
 
 /** 계약 경로 틀로 바꾼 "METHOD /path" */
 export function routeKey(method: string, path: string): string {

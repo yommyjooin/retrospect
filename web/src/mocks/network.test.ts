@@ -25,7 +25,7 @@ async function walkFlow(options: { quiet: boolean }): Promise<string> {
 	network.enable();
 	const api = createApiClient({
 		baseUrl: BASE,
-		transport: { credentials: 'include', authorization: () => Promise.resolve(null) }
+		transport: { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) }
 	});
 	const code = { code: '7K3M-Q9TD' };
 	try {

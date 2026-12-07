@@ -132,6 +132,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 | `database-url` | `postgresql+asyncpg://retrospect:<비밀번호>@/retrospect?host=/cloudsql/<연결 이름>` |
 | `phone-aead-keyset` | 4단계 3번이 넣는다 |
 | `phone-mac-keyset` | 4단계 3번이 넣는다 |
+| `origin-secret` | 기본 주소 직접 접근 막기 비밀(#80). 만들기 `openssl rand -base64 48 \| tr '+/' '-_' \| tr -d '='`, `gcloud secrets create origin-secret --data-file=-`로 넣는다. 값은 파일·채팅에 남기지 않는다 |
 | `solapi-api-key` | 솔라피 API 키(대표, 아래) |
 | `solapi-api-secret` | 솔라피 API 시크릿(대표, 아래) |
 | `solapi-sender-number` | 솔라피에 사전등록한 발신번호. 하이픈은 있어도 된다(대표, 아래) |
@@ -151,7 +152,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 
 ## 6. 서비스 계정과 권한 (대표)
 
-1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 5단계의 여섯 비밀에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
+1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 5단계의 일곱 비밀(`origin-secret` 포함)에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
 2. 배포용 `retrospect-deploy@`: `roles/run.developer`, Artifact Registry 저장소에 `roles/artifactregistry.writer`, 실행용 계정에 `roles/iam.serviceAccountUser`.
 3. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다. 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
 4. 키 파일(JSON)은 만들지 않는다.
@@ -194,6 +195,14 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
 - `SMS_SENDER=solapi`(#64). 기본 uvicorn 설정에서는 `app` 로거의 INFO가 로그에 보이지 않는다(`SMS sender: solapi` 줄은 나오지 않는 것이 정상이다). 시작 로그에 `SMS sender SOLAPI is not ready (<변수 이름>, ...)`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된 것이다. `SMS sender SOLAPI is not ready` WARNING이 있으면 그 비밀이 없거나 형식이 틀린 것이다(로그에 값은 없다). 실제 동작 확인은 10단계 6번의 첫 실제 발송(대표 승인)으로 한다. 그때와 솔라피 비밀을 아직 넣지 않았을 때는 `SMS_SENDER`와 `SOLAPI_*`를 빼고 배포한다. 그러면 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)이 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
 - 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패하면 `solapi send failed: reason=<이유>` WARNING이 남고 그 요청은 503이다.
+- `WEB_ORIGINS=https://retro.dogu.im`을 `--set-env-vars`에 넣는다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retro.dogu.im/seasons -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retro.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
+- `ORIGIN_SECRET`(#80, 기본 주소 직접 접근 막기). 처음 배포는 Worker의 `UPSTREAM_URL`에 Cloud Run 주소가 필요해서 이 순서다:
+  1. 위 명령으로 `ORIGIN_SECRET` 없이 배포한다(검사 꺼짐). 출력된 기본 주소(`https://retrospect-api-….a.run.app`)를 적는다.
+  2. Worker: `infra/worker/README.md` "배포 절차"대로 같은 비밀값을 `wrangler secret put ORIGIN_SECRET`, `UPSTREAM_URL`에 1의 주소, `wrangler deploy`.
+  3. Cloud Run에 비밀을 건다: `gcloud run services update retrospect-api --region=asia-northeast3 --update-secrets=ORIGIN_SECRET=origin-secret:latest`. 새 리비전이 뜬다.
+  4. 확인: `curl -i https://<run.app 주소>/health/db`는 404, `curl -i https://api.retro.dogu.im/health/db`는 200. `/health`는 프로브용이라 검사하지 않으므로 확인에 쓰지 않는다.
+  - 다음 배포부터는 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 함께 넣는다(빠뜨리면 그 리비전은 검사가 꺼진다).
+  - 알려진 로그: 비밀 없이 WebSocket 연결을 시도하는 요청(주로 run.app 스캐너)을 404로 막을 때마다 `ERROR: ASGI callable returned without completing handshake.`가 한 줄 남는다. uvicorn 0.54 websockets-sansio 구현의 문제이고 무해하다(클라이언트는 404만 받음). 경보 규칙에서 뺀다(대표 결정 12-06).
 - 공개일 당일 선택: `--min-instances=1`로 첫 요청의 콜드 스타트를 없앤다(유휴 비용이 든다). 공개일이 지나면 0으로 되돌린다.
 
 ## 연결 풀 계산
@@ -296,7 +305,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 | Cloud SQL `db-g1-small` 서울 (결정 2026-12-01) | 약 $33 + 저장소·백업 $2–4 | 인스턴스 시간 요금(가격 비교 사이트의 MySQL 서울 값, PostgreSQL도 같다고 가정), SSD 10GB |
 | 참고: Cloud SQL `db-f1-micro` 서울 | 약 $10 + 저장소·백업 $2–4 | 쓰지 않음 |
 | Cloud Run | $0 근처 | 요청 기반 과금, 월 무료 한도(요청 200만, vCPU 180,000초) 안 |
-| Secret Manager | $0 근처 | 비밀 버전 6개 무료, 3개 사용 |
+| Secret Manager | 월 약 $0.06 | 활성 비밀 버전 6개까지 무료, 넘는 것은 버전·위치마다 월 $0.06(가격표 12-07 확인). 지금 7개(`database-url`, `phone-aead-keyset`, `phone-mac-keyset`, 솔라피 3개, `origin-secret`) — 각 비밀의 옛 버전은 비활성화가 아니라 destroy해야 무료 |
 | Cloud KMS | 약 $0.06 + 사용량 | 키 버전 1개. 시작 때 한 번 푼다 |
 | Artifact Registry | $0–1 (가정) | 이미지 정리 정책으로 10개만 |
 | Cloudflare Workers | $0 → 공개일 전 $5 | 무료 하루 10만 요청. 공개일 전 유료 월 $5(월 1,000만 요청 포함, 대표 승인 12-05). Pages·DNS는 무료 |
@@ -313,6 +322,6 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID.
 4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
-5. CORS: 웹 출처 `https://retro.dogu.im`(대표 12-05). API 주소 `api.retro.dogu.im`. 연결은 `docs/ops/domain.md`(Cloudflare Worker).
+5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retro.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).

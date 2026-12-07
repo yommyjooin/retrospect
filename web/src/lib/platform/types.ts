@@ -5,6 +5,8 @@
 export interface SessionAdapter {
 	/** 웹 'include'(API 쿠키, D-1), 앱 'omit'(Bearer, D-2). */
 	readonly credentials: 'include' | 'omit';
+	/** `X-Client` 헤더 값. 웹 'web'(모든 요청, 계약 auth "웹 세션"), 앱 null(붙이지 않는다). */
+	readonly client: 'web' | null;
 	/** 앱만 `Bearer <token>`. 웹은 늘 null이다. 웹은 토큰을 읽지도 저장하지도 않는다. */
 	authorization(): Promise<string | null>;
 	/** 로그인·로그아웃을 다른 탭에 알린다(웹 BroadcastChannel, web-client-auth.md 2-4). */
