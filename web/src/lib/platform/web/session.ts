@@ -10,6 +10,7 @@ export function createWebSession(): SessionAdapter {
 	const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
 	return {
 		credentials: 'include',
+		client: 'web',
 		authorization: () => Promise.resolve(null),
 		notify(change) {
 			channel?.postMessage(change);

@@ -65,6 +65,37 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 담긴 WARNING이 한 줄 남는다(값은 남기지 않는다). 요청 중 잠금 대기·문장·빈 연결 대기 시간이 넘으면
 `503 {"error":"unavailable"}`이고 그 요청은 아무것도 남기지 않는다.
 
+### 웹 허용 출처, CORS, 캐시 금지 (계약: `contracts/auth.md` "웹 세션", #80)
+
+`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retro.dogu.im`).
+`create_app()`이 불릴 때 한 번 읽는다. 항목은 `https://<호스트>[:<포트>]`, `http://localhost[:<포트>]`,
+`http://127.0.0.1[:<포트>]`만 받는다(전부 소문자, 경로·끝 `/`·`*` 없음). 하나라도 틀리면 목록 전체를 비우고
+WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 박지 않는다.
+
+- 허용 출처의 요청: 응답에 `Access-Control-Allow-Origin: <그 출처>`, `Access-Control-Allow-Credentials: true`,
+  `Access-Control-Expose-Headers: Retry-After`. 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은
+  메서드 `GET, POST, PUT, PATCH, DELETE`, 헤더 `Authorization, Content-Type, X-Client`이면 200(`Max-Age: 600`),
+  아니면 400. 허용되지 않은 출처에는 CORS 헤더가 없다(요청 자체는 그대로 처리한다).
+- `/health`, `/health/db`와 사전 요청을 뺀 모든 응답에 `Cache-Control: no-store`.
+
+### 기본 주소 직접 접근 막기 (`ORIGIN_SECRET`, 계약: `contracts/auth.md` "기본 주소 직접 접근 막기", #80)
+
+운영에서 API는 Cloudflare Worker(`infra/worker/`)를 거쳐서만 받는다. Worker가 붙이는 `X-Origin-Secret`
+헤더 값과 같은 값을 `ORIGIN_SECRET`(Secret Manager)에 둔다. `create_app()`이 불릴 때 한 번 읽고 앞뒤
+공백·탭·줄바꿈만 지운다.
+
+- **로컬·테스트는 비워 둔다**(없음·빈 값이면 검사하지 않는다).
+- ASCII 영문·숫자·`-`·`_` 32자 이상이면 비밀값이다. `/health`를 뺀 모든 요청은 헤더 값이 정확히 같아야
+  하고(앞뒤 공백도 그대로), 아니면 다른 어떤 검사보다 먼저 `404 {"error":"not_found"}`다.
+- 그 밖의 값이면 앱은 뜨지만 `/health`를 뺀 모든 요청이 404다(WARNING 한 줄, 값은 남기지 않는다).
+- WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사다(`/health`도 면제 없음). 틀리면 연결을 열지 않고
+  HTTP `404`로 거절한다(uvicorn 기본 `--ws auto` = websockets-sansio에서 확인).
+
+```bash
+curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
+  -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type, x-client'  # 200
+```
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.
@@ -88,6 +119,23 @@ curl -X POST localhost:8080/auth/otp/verify -H 'Content-Type: application/json' 
   -d '{"phone":"010-1234-5678","code":"<6자리>"}'      # 200 {"token":..., "expires_at":..., ...}
 curl localhost:8080/auth/me -H "Authorization: Bearer $TOKEN"
 curl -X POST localhost:8080/auth/logout -H "Authorization: Bearer $TOKEN"   # 204
+```
+
+웹(`X-Client: web`)으로 로그인하면 본문에 `token`이 없고 `__Host-session` 세션 쿠키(HttpOnly, Secure,
+SameSite=Strict, Path=/, Max-Age 30일)를 받는다. `Authorization` 헤더가 없으면 이 쿠키로 인증한다(헤더가
+있으면 헤더가 이긴다). 쿠키로 보내는 `POST`/`PUT`/`PATCH`/`DELETE`와 웹 `/auth/otp/*`는 `Origin`이
+`WEB_ORIGINS` 중 하나와 정확히 같고 `X-Client: web`이어야 한다. 아니면 `403 {"error":"forbidden"}`.
+로그아웃·계정 삭제 204와 쿠키로 보낸 요청의 401은 쿠키 지우기(`Max-Age=0`)를 준다. `__Host-` 쿠키는
+`Secure`라 브라우저는 `http://`로 다시 보내지 않는다. curl로는 쿠키를 헤더로 직접 넣는다.
+
+```bash
+W=(-H 'X-Client: web' -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json')
+curl -i -X POST localhost:8080/auth/otp/request "${W[@]}" -d '{"phone":"010-1234-5678"}'   # 202
+curl -i -X POST localhost:8080/auth/otp/verify "${W[@]}" \
+  -d '{"phone":"010-1234-5678","code":"<6자리>"}'   # 200 + Set-Cookie: __Host-session=<토큰>; ...
+curl localhost:8080/auth/me -H "Cookie: __Host-session=$COOKIE"                 # 200 (GET은 CSRF 검사 없음)
+curl -i -X POST localhost:8080/auth/logout "${W[@]}" -H "Cookie: __Host-session=$COOKIE"   # 204 + 쿠키 지우기
+curl -i -X POST localhost:8080/auth/logout -H "Cookie: __Host-session=$COOKIE"  # 403 forbidden (Origin·X-Client 없음)
 ```
 
 요청 제한은 번호당 60초 간격, 1시간 10번, 24시간 20번이다(로그인과 계정 삭제 인증번호를 함께 센다).
@@ -211,6 +259,44 @@ DATABASE_URL=$TEST_DATABASE_URL uv run alembic downgrade base
 ```
 
 pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade base`로 내린다. 개발 DB를 쓰지 않는다.
+
+### 병렬 실행과 나눠 돌리기 (#148)
+
+```bash
+uv run pytest -n 2                # pytest-xdist 워커 2개. 워커마다 DB를 따로 쓴다
+uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   # 3묶음 중 1번 (CI 샤드)
+```
+
+- `-n`을 주면 `tests/conftest.py`가 워커마다 `<TEST_DATABASE_URL의 DB 이름>_gw0`, `_gw1`… DB를
+  지우고 새로 만든다. 접속 계정은 `postgres` DB에 붙어 `CREATE DATABASE`를 할 수 있어야 한다. `-n` 없이
+  돌리면 지금처럼 `TEST_DATABASE_URL` DB 하나만 쓴다.
+- 묶음 나누기(pytest-split)는 `.test_durations`(테스트별 걸린 시간, 레포에 커밋)를 보고 시간이 비슷하게
+  나눈다. 파일에 없는 테스트는 평균 시간으로 친다. 테스트가 많이 늘거나 묶음 시간이 크게 어긋나면 전체를 한 번
+  돌려 다시 저장하고 커밋한다: `uv run pytest -n 2 --store-durations` (`-n`과 같이 써도 전체가 저장된다).
+- 커버리지는 `-n`과 같이 써도 `.coverage` 하나로 합쳐진다(`--cov=app`).
+- 로컬에서 오래 걸리면 테스트용 Postgres의 내구성 설정을 끈다(테스트 DB 전용, 운영 DB에 하지 않는다):
+  `ALTER SYSTEM SET fsync=off; ALTER SYSTEM SET synchronous_commit=off; ALTER SYSTEM SET full_page_writes=off; SELECT pg_reload_conf();`
+  되돌리기는 `ALTER SYSTEM RESET ALL; SELECT pg_reload_conf();`.
+
+### 바뀐 코드에 걸린 테스트만 돌리기 (로컬 전용, #154)
+
+```bash
+uv run pytest --testmon tests/unit     # 첫 실행은 전체를 돌며 기록한다. 다음부터는 바뀐 코드를 지나간 테스트만
+uv run pytest --testmon -n 2           # -n과 같이 써도 된다. 고르기는 본 프로세스가 하고 워커는 받은 목록만 돈다
+```
+
+- pytest-testmon은 `--testmon`을 줄 때만 켜진다(`addopts`에 넣지 않는다). CI는 지금처럼 전체를 돈다.
+- 기록은 `server/.testmondata`(SQLite)에 남는다. `.gitignore`에 있어 커밋되지 않는다. 기록이 꼬였다 싶으면 지우고
+  다시 돌린다. 파일 이름은 환경 변수 `TESTMON_DATAFILE`로 바꿀 수 있다.
+- 바뀐 것이 없으면 맨 위에 `testmon: changed files: 0, ...`이 찍히고 `no tests ran`으로 끝난다.
+- **놓칠 수 있는 것**: testmon은 테스트가 실행될 때 지나간 Python 코드로 고른다. 별도 프로세스로 띄운
+  alembic(마이그레이션 왕복 테스트), `.toml`·`.txt` 같은 데이터 파일, 환경 변수 변경은 보지 못한다.
+  그래서 **커밋·PR 전에는 `--testmon` 없이 전체를 돌린다**(`uv run pytest -n 2`).
+- 고르기가 꺼지는 경우: `-k`, `-m`, `--lf`, `파일.py::테스트` 처럼 직접 고르면 testmon은 고르지 않고 지정한
+  것을 모두 돈다(헤더에 `selection automatically deactivated because ...`). 디버거 아래에서는 기록이 꺼진다.
+- **pytest-cov와 같이 쓰지 않는다**: 이 레포는 분기 커버리지(`[tool.coverage.run] branch = true`)를 켜 두어서,
+  `--testmon --cov=app`은 고를 테스트가 있을 때 `TestmonException: testmon doesn't support simultaneous run with
+  pytest-cov when branch coverage is on`으로 멈춘다. 커버리지는 전체 실행에서 본다.
 
 ## 마이그레이션 만들기
 

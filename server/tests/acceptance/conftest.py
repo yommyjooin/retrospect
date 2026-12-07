@@ -37,6 +37,7 @@ from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
+from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
 # 평문 키셋이므로 KMS_KEK_URI는 비운다 (ADR 0006: 로컬·테스트 경로).
@@ -50,6 +51,10 @@ for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
 # `SMS_SENDER`(#47)는 개발자 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 발송기 없음).
 # 기본 발송기가 필요한 테스트는 monkeypatch로 직접 정한다. 하위 프로세스도 이 환경을 물려받는다.
 os.environ.pop("SMS_SENDER", None)
+# `WEB_ORIGINS`(#80)도 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 빈 목록). 필요한 테스트가 정한다.
+os.environ.pop("WEB_ORIGINS", None)
+# `ORIGIN_SECRET`(#80 Worker)도 같다(= 검사 안 함). 값이 남아 있으면 기존 테스트가 모두 404가 된다.
+os.environ.pop("ORIGIN_SECRET", None)
 # `SOLAPI_*`(#64)도 비운다. 개발자 셸에 실제 솔라피 값이 있으면 `SMS_SENDER=solapi`를 쓰는 테스트가
 # 실제 문자를 보낼 수 있다. 솔라피 테스트는 가짜 솔라피만 쓴다(`support_solapi`).
 for _solapi in ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER"):
@@ -99,9 +104,10 @@ def migrated(database_url: str) -> Iterator[str]:
 
 @pytest_asyncio.fixture(scope="session")
 async def engine(migrated: str) -> AsyncIterator[Any]:
+    from app.config import DatabaseSettings
     from app.db.session import create_engine
 
-    eng = create_engine(migrated)
+    eng = create_engine(migrated, DatabaseSettings())
     # 계약 밖에서 행을 넣는 도우미가 `icon_key`를 직접 쓸지 정한다(생성 열이면 쓰지 않는다).
     set_icon_key_generated(await detect_icon_key_generated(eng))
     yield eng
@@ -344,3 +350,52 @@ def no_sender_factory(
 def bare(no_sender_factory: DeleteAppFactory) -> DeleteApi:
     """발송기 없음 앱 하나(`SMS_SENDER` 없음, `sms_sender` 안 줌). 공용 `clock`과 DB를 쓴다."""
     return no_sender_factory()
+
+
+# ---------------------------------------------------- 웹 세션 (#80, contracts/auth.md "웹 세션")
+
+
+@pytest.fixture
+def web_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[WebAppFactory]:
+    """`WEB_ORIGINS=origins`로 `create_app()`을 부르고 띄워 `WebApi`로 감싼다(lifespan 포함).
+
+    `origins`가 `None`이면 `WEB_ORIGINS`를 지운다. `origin_secret`이 `None`이면 `ORIGIN_SECRET`을
+    지우고(= 검사 안 함), 문자열이면 그 값으로 둔다. 같은 DB, 기본은 공용 시계와 공용 문자 흉내.
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *,
+            origins: str | None = ORIGIN,
+            app_clock: Any = None,
+            sms_sender: Any = None,
+            raise_server_exceptions: bool = True,
+            origin_secret: str | None = None,
+        ) -> WebApi:
+            if origins is None:
+                monkeypatch.delenv("WEB_ORIGINS", raising=False)
+            else:
+                monkeypatch.setenv("WEB_ORIGINS", origins)
+            if origin_secret is None:
+                monkeypatch.delenv("ORIGIN_SECRET", raising=False)
+            else:
+                monkeypatch.setenv("ORIGIN_SECRET", origin_secret)
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            app = create_auth_app(sms_sender=s, clock=c)
+            client = stack.enter_context(
+                TestClient(app, raise_server_exceptions=raise_server_exceptions)
+            )
+            return WebApi(client, c, s)
+
+        yield make_app
+
+
+@pytest.fixture
+def web(web_app_factory: WebAppFactory) -> WebApi:
+    """`WEB_ORIGINS=ORIGIN`, `create_app(sms_sender=sender, clock=clock)` 앱 하나."""
+    return web_app_factory()

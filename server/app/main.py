@@ -16,6 +16,10 @@
 `log_failure`로 한 줄 남긴다. 예외를 ASGI 서버로 다시 올리지 않는다. Starlette의
 `exception_handler(Exception)`는 `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올리므로 쓰지 않는다.
 
+웹(#80): `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`(CSRF,
+`app.features.auth`의 웹 세션)와 `_WebHeaders`(CORS, 캐시 금지)에 같은 집합을 준다.
+같은 때 `ORIGIN_SECRET`을 한 번 읽어 `_OriginGuard`(기본 주소 직접 접근 막기, 가장 바깥)를 건다.
+
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 
 OpenAPI(#86): 라우터가 엔드포인트마다 성공 모델과 오류 상태 코드를 적는다.
@@ -29,6 +33,7 @@ OpenAPI(#86): 라우터가 엔드포인트마다 성공 모델과 오류 상태 
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import os
 import re
@@ -42,6 +47,8 @@ from fastapi.responses import JSONResponse
 from pydantic import ConfigDict, Field, ValidationError, create_model
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
+from starlette.datastructures import Headers, MutableHeaders
+from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import DatabaseSettings, Settings
@@ -63,6 +70,29 @@ DB_CHECK_TIMEOUT_SECONDS = 5.0
 # `SMS_SENDER` 앞뒤에서 지우는 글자(server-foundation).
 # 기본 `str.strip()`은 U+00A0 등도 지우므로 쓰지 않는다.
 _SMS_SENDER_BLANKS: Final = " \t\n\r"
+
+# `WEB_ORIGINS` 항목 형식(contracts/auth.md "허용 출처"). 앞뒤 공백류는 `SMS_SENDER`와 같다.
+# `[a-z0-9]`는 ASCII만이다. `fullmatch`라 끝 줄바꿈도 틀린 항목이다.
+_WEB_ORIGIN: Final = re.compile(
+    r"https://[a-z0-9.-]+(?::[0-9]{1,5})?|http://(?:localhost|127\.0\.0\.1)(?::[0-9]{1,5})?"
+)
+
+# CORS(contracts/auth.md "CORS"). 사전 요청은 이 메서드·헤더(소문자 비교)만 허락한다.
+_CORS_METHODS: Final = ("GET", "POST", "PUT", "PATCH", "DELETE")
+_CORS_HEADERS: Final = ("Authorization", "Content-Type", "X-Client")
+_CORS_HEADERS_LOWER: Final = frozenset(h.lower() for h in _CORS_HEADERS)
+_CORS_MAX_AGE: Final = "600"
+_PREFLIGHT_VARY: Final = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
+# 캐시 금지에서 빼는 경로(contracts/auth.md "캐시 금지").
+_CACHEABLE_PATHS: Final = frozenset({"/health", "/health/db"})
+
+# 기본 주소 직접 접근 막기(contracts/auth.md, #80 Worker). `[A-Za-z0-9]`는 ASCII만이다.
+_ORIGIN_SECRET: Final = re.compile(r"[A-Za-z0-9_-]{32,}")
+_ORIGIN_SECRET_HEADER: Final = b"x-origin-secret"
+_UNGUARDED_PATH: Final = "/health"
+# ASGI WebSocket 거절 응답 확장과, 그것이 없을 때 닫기 코드(정책 위반).
+_WS_DENIAL: Final = "websocket.http.response"
+_WS_POLICY_VIOLATION: Final = 1008
 
 _HealthState = Literal["ok", "unavailable"]
 
@@ -88,6 +118,11 @@ _ERROR_HEADERS: Final[dict[str, dict[str, Any]]] = {
         }
     },
 }
+# 쿠키 출처의 상태 바꾸는 요청은 로그인이 필요한 모든 엔드포인트에서 CSRF `403 forbidden`을 받는다
+# (contracts/auth.md "웹 세션", #80). 검사가 `logged_in` 한 곳에 있으므로 문서도 여기서 한 번 단다:
+# 401을 적은 상태 변경 메서드에 403 `forbidden`을 더한다(이미 403이 있으면 설명 앞에 붙인다).
+_CSRF_METHODS: Final = frozenset({"post", "put", "patch", "delete"})
+_FORBIDDEN: Final = "`forbidden`"
 # FastAPI가 파라미터 있는 경로에 저절로 붙이는 검증 오류 응답과 그 스키마.
 _AUTO_422: Final = "422"
 _AUTO_422_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
@@ -98,11 +133,13 @@ def _document_errors(schema: dict[str, Any]) -> dict[str, Any]:
     components = schema.setdefault("components", {}).setdefault("schemas", {})
     components["Error"] = _Error.model_json_schema()
     for operations in schema.get("paths", {}).values():
-        for operation in operations.values():
+        for method, operation in operations.items():
             responses: dict[str, Any] = operation.get("responses", {})
             auto = responses.get(_AUTO_422)
             if auto is not None and auto.get("description") == "Validation Error":
                 del responses[_AUTO_422]
+            if method in _CSRF_METHODS and "401" in responses:
+                responses = _document_csrf(operation)
             for status, response in responses.items():
                 if int(status) < 400:
                     continue
@@ -112,6 +149,20 @@ def _document_errors(schema: dict[str, Any]) -> dict[str, Any]:
     for name in _AUTO_422_SCHEMAS:
         components.pop(name, None)
     return schema
+
+
+def _document_csrf(operation: dict[str, Any]) -> dict[str, Any]:
+    """`operation`의 응답에 403 `forbidden`을 더하고 응답 dict를 돌려준다. 여러 번 불러도 같다."""
+    responses: dict[str, Any] = operation["responses"]
+    forbidden = responses.get("403")
+    if forbidden is None:
+        responses["403"] = {"description": _FORBIDDEN}
+        # 상태 코드 순서를 지킨다(문서·생성 타입이 호출마다 같게).
+        responses = dict(sorted(responses.items()))
+        operation["responses"] = responses
+    elif _FORBIDDEN not in forbidden.get("description", ""):
+        forbidden["description"] = f"{_FORBIDDEN}, {forbidden['description']}"
+    return responses
 
 
 class _Api(FastAPI):
@@ -227,6 +278,144 @@ _DatabaseHealth = create_model(
 )
 
 
+def _web_origins_from_env() -> frozenset[str]:
+    """`WEB_ORIGINS`의 허용 출처. 틀린 항목이 하나라도 있으면 빈 집합과 WARNING 한 줄(값 없이).
+
+    없거나 비었거나 공백류뿐이면 빈 집합이고 경고하지 않는다.
+    """
+    raw = os.environ.get("WEB_ORIGINS", "")
+    if raw.strip(_SMS_SENDER_BLANKS) == "":
+        return frozenset()
+    entries = [entry.strip(_SMS_SENDER_BLANKS) for entry in raw.split(",")]
+    if all(_WEB_ORIGIN.fullmatch(entry) for entry in entries):
+        return frozenset(entries)
+    logger.warning("WEB_ORIGINS is invalid; web origins are disabled")
+    return frozenset()
+
+
+def _origin_secret_from_env() -> tuple[bool, bytes | None]:
+    """`ORIGIN_SECRET`: (검사하는가, 비밀값). 막는 쪽이면 (True, None)과 WARNING 한 줄(값 없이)."""
+    value = os.environ.get("ORIGIN_SECRET", "").strip(_SMS_SENDER_BLANKS)
+    if value == "":
+        return False, None
+    if _ORIGIN_SECRET.fullmatch(value):
+        return True, value.encode("ascii")
+    logger.warning("ORIGIN_SECRET is invalid; every request except /health is rejected")
+    return True, None
+
+
+class _OriginGuard:
+    """`X-Origin-Secret`이 비밀값과 바이트 그대로 같지 않은 요청을 `404`로 막는 순수 ASGI 미들웨어.
+
+    가장 바깥(`_WebHeaders` 바깥)이라 사전 요청·CSRF·준비 확인보다 먼저이고, 막은 응답에는 CORS
+    허용 헤더·세션 쿠키가 붙지 않는다. 캐시 금지는 여기서 직접 붙인다. `/health`만 뺀다(HTTP만).
+    WebSocket 연결 요청도 같은 규칙이다. 틀리면 연결을 열지 않고 `websocket.http.response`
+    확장으로 같은 `404`를 보낸다. 서버에 그 확장이 없으면 `websocket.close`로 닫는다(열지 않음).
+    lifespan 등 다른 scope는 그대로 넘긴다.
+    `secret`이 None이면 막는 쪽(어떤 값도 맞지 않음). 헤더가 여러 개면 맞지 않는 것으로 본다.
+    """
+
+    def __init__(self, app: ASGIApp, secret: bytes | None) -> None:
+        self.app = app
+        self.secret = secret
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        kind = scope["type"]
+        if kind == "http":
+            passes = scope["path"] == _UNGUARDED_PATH or self._ok(scope)
+        elif kind == "websocket":
+            passes = self._ok(scope)  # `/health` 면제는 HTTP에만
+        else:  # lifespan 등
+            passes = True
+        if passes:
+            await self.app(scope, receive, send)
+            return
+        if kind == "websocket" and _WS_DENIAL not in (scope.get("extensions") or {}):
+            # 서버가 거절 응답을 못 보내면 열지 않고 닫는다(ASGI: accept 전 close는 서버가 403).
+            await send({"type": "websocket.close", "code": _WS_POLICY_VIOLATION})
+            return
+        # websocket scope면 Starlette가 `websocket.http.response.*`로 바꿔 보낸다(열리지 않음).
+        blocked = JSONResponse(
+            {"error": "not_found"}, status_code=404, headers={"Cache-Control": "no-store"}
+        )
+        await blocked(scope, receive, send)
+
+    def _ok(self, scope: Scope) -> bool:
+        values = [v for k, v in scope["headers"] if k.lower() == _ORIGIN_SECRET_HEADER]
+        if self.secret is None or len(values) != 1:
+            return False
+        return hmac.compare_digest(values[0], self.secret)
+
+
+class _WebHeaders:
+    """CORS와 캐시 금지 헤더를 붙이는 순수 ASGI 미들웨어(contracts/auth.md "CORS", "캐시 금지").
+
+    Starlette `CORSMiddleware`는 허용되지 않은 출처에도 `Access-Control-Allow-Credentials`를
+    붙이므로 쓰지 않는다. `_CatchAll` 바깥에 놓여 404·405·검증 오류·전역 503에도 헤더가 붙는다.
+
+    - 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은 앱으로 넘기지 않고 여기서 답한다.
+      허용 출처이고 메서드·헤더가 목록 안이면 200, 아니면 400(본문 없음, 계약이 정하지 않음).
+    - 그 밖의 응답: 허용 출처면 Allow-Origin(그 값), Allow-Credentials, Expose-Headers. 모든
+      응답의 `Vary`에 `Origin`(계약보다 넓게 허용됨). `/health`, `/health/db` 밖은
+      `Cache-Control: no-store`.
+
+    요청 헤더 값은 로그에 남기지 않는다.
+    """
+
+    def __init__(self, app: ASGIApp, origins: frozenset[str]) -> None:
+        self.app = app
+        self.origins = origins
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        request_headers = Headers(scope=scope)
+        origin = request_headers.get("origin")
+        allowed = origin is not None and origin in self.origins
+        if scope["method"] == "OPTIONS" and "access-control-request-method" in request_headers:
+            await self._preflight(request_headers, origin if allowed else None)(
+                scope, receive, send
+            )
+            return
+        no_store = scope["path"] not in _CACHEABLE_PATHS
+
+        async def send_with_headers(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                headers = MutableHeaders(scope=message)
+                if allowed and origin is not None:
+                    headers["Access-Control-Allow-Origin"] = origin
+                    headers["Access-Control-Allow-Credentials"] = "true"
+                    headers["Access-Control-Expose-Headers"] = "Retry-After"
+                if "origin" not in _tokens(headers.getlist("vary")):
+                    headers.add_vary_header("Origin")
+                if no_store:
+                    headers["Cache-Control"] = "no-store"
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+    def _preflight(self, request_headers: Headers, origin: str | None) -> Response:
+        headers = {"Vary": _PREFLIGHT_VARY}
+        if origin is None:
+            return Response(status_code=400, headers=headers)
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Access-Control-Allow-Credentials"] = "true"
+        method = request_headers["access-control-request-method"]
+        asked = _tokens(request_headers.getlist("access-control-request-headers"))
+        if method not in _CORS_METHODS or not asked <= _CORS_HEADERS_LOWER:
+            return Response(status_code=400, headers=headers)
+        headers["Access-Control-Allow-Methods"] = ", ".join(_CORS_METHODS)
+        headers["Access-Control-Allow-Headers"] = ", ".join(_CORS_HEADERS)
+        headers["Access-Control-Max-Age"] = _CORS_MAX_AGE
+        return Response(status_code=200, headers=headers)
+
+
+def _tokens(values: list[str]) -> set[str]:
+    """쉼표로 나뉜 헤더 값들(여러 줄)의 소문자 토큰. 빈 토큰은 버린다."""
+    return {t.strip().lower() for value in values for t in value.split(",") if t.strip()}
+
+
 class _CatchAll:
     """잡히지 않은 예외를 `503 {"error": "unavailable"}`으로 바꾸는 순수 ASGI 미들웨어.
 
@@ -305,8 +494,17 @@ def create_app(
             if engine is not None:
                 await engine.dispose()
 
+    # `create_app()`이 불릴 때 한 번 읽는다(lifespan이 아니다). CSRF와 CORS가 같은 집합을 쓴다.
+    web_origins = _web_origins_from_env()
+    guarding, origin_secret = _origin_secret_from_env()
     app = _Api(title="Retrospect API", lifespan=lifespan)
+    app.state.web_origins = web_origins
     app.add_middleware(_CatchAll)
+    # 나중에 넣은 미들웨어가 바깥이다: ServerErrorMiddleware → _WebHeaders → _CatchAll → 라우터.
+    app.add_middleware(_WebHeaders, origins=web_origins)
+    if guarding:
+        # 가장 바깥: ServerErrorMiddleware → _OriginGuard → _WebHeaders → _CatchAll → 라우터.
+        app.add_middleware(_OriginGuard, secret=origin_secret)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

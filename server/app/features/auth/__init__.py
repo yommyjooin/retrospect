@@ -13,6 +13,7 @@ from app.features.auth.service import (
     check_code,
     request_otp,
 )
+from app.features.auth.web_session import clear_session_cookie
 
 __all__ = [
     "OTP_TTL",
@@ -22,6 +23,7 @@ __all__ = [
     "Issued",
     "Rejected",
     "check_code",
+    "clear_session_cookie",
     "logged_in",
     "request_otp",
     "router",

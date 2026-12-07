@@ -51,7 +51,13 @@ from app.core.openapi import (
 )
 from app.features.accounts import service
 from app.features.answers import Icon, IconDoc
-from app.features.auth import OTP_TTL, RESEND_INTERVAL, Rejected, logged_in
+from app.features.auth import (
+    OTP_TTL,
+    RESEND_INTERVAL,
+    Rejected,
+    clear_session_cookie,
+    logged_in,
+)
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
 from app.sms import SmsSender
@@ -479,4 +485,7 @@ async def delete(request: Request) -> Response:
         return too_many_requests(result.retry_after)
     if isinstance(result, Rejected | service.NoPhone):
         return error(400, "invalid_code")
-    return Response(status_code=204)
+    # 인증 출처와 상관없이 쿠키 지우기를 준다(contracts/accounts-delete.md, auth.md "웹 세션").
+    response = Response(status_code=204)
+    clear_session_cookie(response)
+    return response

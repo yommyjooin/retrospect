@@ -32,11 +32,11 @@ T0 = datetime(2031, 3, 14, 1, 0, 0, tzinfo=UTC)
 EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/health", "get"): {"200"},
     ("/health/db", "get"): {"200", "503"},
-    ("/auth/otp/request", "post"): {"202", "400", "429", "503"},
-    ("/auth/otp/verify", "post"): {"200", "400", "429", "503"},
+    ("/auth/otp/request", "post"): {"202", "400", "403", "429", "503"},
+    ("/auth/otp/verify", "post"): {"200", "400", "403", "429", "503"},
     ("/auth/me", "get"): {"200", "401", "503"},
-    ("/auth/logout", "post"): {"204", "401", "503"},
-    ("/seasons", "post"): {"201", "400", "401", "429", "503"},
+    ("/auth/logout", "post"): {"204", "401", "403", "503"},
+    ("/seasons", "post"): {"201", "400", "401", "403", "429", "503"},
     ("/seasons", "get"): {"200", "400", "401", "503"},
     ("/seasons/{season_id}", "get"): {"200", "401", "404", "503"},
     ("/invites/{code}", "get"): {"200", "404", "503"},
@@ -44,16 +44,16 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/invites/{code}/answers", "get"): {"200", "400", "401", "404", "503"},
     ("/invites/{code}/answers", "post"): {"201", "400", "401", "403", "404", "409", "503"},
     ("/me/nickname", "get"): {"200", "401", "503"},
-    ("/me/nickname", "put"): {"200", "400", "401", "409", "503"},
+    ("/me/nickname", "put"): {"200", "400", "401", "403", "409", "503"},
     ("/me/profile", "get"): {"200", "401", "503"},
-    ("/me/profile", "post"): {"200", "201", "400", "401", "409", "503"},
-    ("/me/icon-candidates", "post"): {"200", "401", "429", "503"},
-    ("/me/nickname-suggestions", "post"): {"200", "400", "401", "429", "503"},
+    ("/me/profile", "post"): {"200", "201", "400", "401", "403", "409", "503"},
+    ("/me/icon-candidates", "post"): {"200", "401", "403", "429", "503"},
+    ("/me/nickname-suggestions", "post"): {"200", "400", "401", "403", "429", "503"},
     ("/me/delete/preview", "get"): {"200", "401", "503"},
-    ("/me/delete/otp", "post"): {"202", "401", "429", "503"},
-    ("/me/delete", "post"): {"204", "400", "401", "429", "503"},
-    ("/answers/{answer_id}", "patch"): {"200", "400", "401", "404", "409", "503"},
-    ("/answers/{answer_id}", "delete"): {"204", "401", "404", "409", "503"},
+    ("/me/delete/otp", "post"): {"202", "401", "403", "429", "503"},
+    ("/me/delete", "post"): {"204", "400", "401", "403", "429", "503"},
+    ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
+    ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
 }
 
 # 요청 본문을 문서에 적은 엔드포인트와 그 속성.
@@ -122,6 +122,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
     "SummaryResult": {"season", "viewer", "summary"},
     "DeletePreview": {"answer_count", "seasons_to_delete", "seasons_to_keep"},
     "LoginResult": {"token", "expires_at", "user", "is_new_user"},
+    "WebLoginResult": {"expires_at", "user", "is_new_user"},
     "Error": {"error"},
 }
 
@@ -591,3 +592,39 @@ def test_real_responses_match_the_documented_models(
     for (path, method), seen in statuses.items():
         assert any(200 <= s < 300 for s in seen), (path, method, seen)
     assert {s for _, _, s in check.seen} >= {200, 201, 202, 204, 400, 401, 403, 404, 409, 429}
+
+
+def test_web_session_responses_match_the_documented_models(
+    unit_app_env: None, sm: Any, spec: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # 웹 요청(#80): 로그인 결과는 `WebLoginResult`(token 없음), CSRF 실패는 `Error`(403).
+    origin = "https://web.example"
+    monkeypatch.setenv("WEB_ORIGINS", origin)
+    sender = _Sender()
+    with TestClient(create_app(sms_sender=sender, clock=_Clock())) as client:
+        web = {"X-Client": "web", "Origin": origin}
+        bad = {"X-Client": "web", "Origin": "https://evil.example"}
+        phone = {"phone": "010-1234-5678"}
+        forbidden = client.post("/auth/otp/request", headers=bad, json=phone)
+        assert forbidden.status_code == 403
+        assert "403" in spec["paths"]["/auth/otp/request"]["post"]["responses"]
+        _Error.model_validate_json(forbidden.content, strict=True)
+        assert client.post("/auth/otp/request", headers=web, json=phone).status_code == 202
+        login = client.post(
+            "/auth/otp/verify", headers=web, json={**phone, "code": sender.last_code()}
+        )
+        assert login.status_code == 200
+        auth._WebLoginResult.model_validate_json(login.content, strict=True)
+        cookie = login.headers["set-cookie"].split(";", 1)[0]
+        refused = client.post("/auth/logout", headers={"Cookie": cookie, **bad})
+        assert refused.status_code == 403
+        assert "403" in spec["paths"]["/auth/logout"]["post"]["responses"]
+        _Error.model_validate_json(refused.content, strict=True)
+
+
+def test_csrf_forbidden_is_added_once_to_existing_403(spec: dict[str, Any]) -> None:
+    described = spec["paths"]["/invites/{code}/answers"]["post"]["responses"]["403"]
+    assert described["description"] == "`forbidden`, `not_participant`"
+    # 쿠키 출처의 GET은 CSRF 검사를 받지 않는다.
+    assert "403" not in spec["paths"]["/seasons"]["get"]["responses"]
+    assert "403" not in spec["paths"]["/auth/me"]["get"]["responses"]
