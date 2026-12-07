@@ -96,11 +96,13 @@ jobs:
         if: always() && steps.detect.outputs.present == 'true'
         run: docker logs api 2>&1 | tail -50 || true
 
-  server:
-    name: server (lint, type, test)
+  # 빠른 정적 검사와 마이그레이션 왕복. 테스트 샤드와 동시에 돈다.
+  server-checks:
+    name: server 검사 (lint, type, 마이그레이션)
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: server
@@ -155,9 +157,100 @@ jobs:
           uv run alembic downgrade base
           uv run alembic upgrade head
           uv run alembic downgrade base
-      - name: pytest
-        if: steps.detect.outputs.present == 'true'
-        run: uv run pytest --cov=app --cov-report=term-missing
+
+  # pytest를 러너 3개로 나눈다(pytest-split, server/.test_durations 기준). 러너 안에서는 xdist 워커 2개.
+  # 워커마다 DB를 따로 쓴다(server/tests/conftest.py가 retrospect_test_gw0 등을 만든다). #148
+  server-test:
+    name: server 테스트 (${{ matrix.group }}/3)
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [1, 2, 3]
+    defaults:
+      run:
+        working-directory: server
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: retrospect_test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/retrospect_test
+    steps:
+      - uses: actions/checkout@v7
+      # 테스트용 DB라 커밋마다 디스크 기록을 기다릴 필요가 없다(로컬 측정: 약 30% 단축).
+      # 세 설정 모두 재시작 없이 reload로 바뀐다. 운영 DB에는 절대 쓰지 않는다.
+      - name: 테스트 DB 내구성 끄기 (fsync, synchronous_commit, full_page_writes)
+        working-directory: .
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U postgres \
+            -c "ALTER SYSTEM SET fsync = off" \
+            -c "ALTER SYSTEM SET synchronous_commit = off" \
+            -c "ALTER SYSTEM SET full_page_writes = off" \
+            -c "SELECT pg_reload_conf()"
+          test "$(docker exec ${{ job.services.postgres.id }} psql -U postgres -Atc 'SHOW fsync')" = "off"
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: 의존성 설치
+        run: uv sync --locked
+      - name: pytest (${{ matrix.group }}/3)
+        run: uv run pytest -n 2 --splits 3 --group ${{ matrix.group }} --cov=app --cov-report=
+      # .coverage는 숨김 파일이라 include-hidden-files가 있어야 올라간다
+      - uses: actions/upload-artifact@v5
+        with:
+          name: coverage-server-${{ matrix.group }}
+          path: server/.coverage
+          include-hidden-files: true
+          retention-days: 1
+
+  # 필수 검사 이름("server (lint, type, test)")을 지키는 집계 job. 검사·샤드가 하나라도 실패하면 실패한다.
+  # 경로 필터로 건너뛰면 이 job도 건너뛰고, 건너뜀은 통과로 보고된다.
+  server:
+    name: server (lint, type, test)
+    needs: [changes, server-checks, server-test]
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: 검사·샤드 결과
+        working-directory: .
+        env:
+          CHECKS: ${{ needs.server-checks.result }}
+          TESTS: ${{ needs.server-test.result }}
+        run: |
+          echo "server-checks=$CHECKS server-test=$TESTS"
+          test "$CHECKS" = "success"
+          test "$TESTS" = "success"
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: 의존성 설치
+        run: uv sync --locked
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: coverage-server-*
+          path: server/coverage-parts
+      - name: 커버리지 합치기
+        run: |
+          uv run coverage combine coverage-parts/*/.coverage
+          uv run coverage report --show-missing
 
   web:
     name: web (lint, type, test, build, API 타입)
@@ -223,11 +316,18 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
 
-  web-e2e:
-    name: web e2e (Playwright Chromium)
+  # Playwright를 러너 3개로 나눈다. --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
+  # 비공개 레포 러너는 vCPU 2개라 워커가 1개뿐이다. 러너를 늘리는 것이 워커를 늘리는 것보다 확실하다.
+  web-e2e-shard:
+    name: web e2e (${{ matrix.shard }}/3)
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     defaults:
       run:
         working-directory: web
@@ -265,4 +365,19 @@ jobs:
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
-        run: npx playwright test --project=chromium-360 --project=chromium-390
+        run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/3
+
+  # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
+  web-e2e:
+    name: web e2e (Playwright Chromium)
+    needs: [changes, web-e2e-shard]
+    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 샤드 결과
+        env:
+          SHARDS: ${{ needs.web-e2e-shard.result }}
+        run: |
+          echo "web-e2e-shard=$SHARDS"
+          test "$SHARDS" = "success"
