@@ -19,7 +19,7 @@ from __future__ import annotations
 import json
 import secrets
 import uuid
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -31,7 +31,7 @@ from sqlalchemy import text
 from app.db.models import Answer, Question, Season, User
 
 # isort: split
-from tests.acceptance.support import FakeClock, RecordingSender, e164, instant, new_phone
+from tests.acceptance.support import Factory, FakeClock, RecordingSender, e164, instant, new_phone
 from tests.acceptance.support_answers import (
     AFTER,
     Person,
@@ -51,6 +51,7 @@ from tests.acceptance.support_delete import (
     uuid_rows,
 )
 from tests.acceptance.support_icons import fresh_icon
+from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 
 USERS = User.__table__.name
 SEASONS = Season.__table__.name
@@ -122,9 +123,26 @@ async def build(dapi: DeleteApi, auth_db: Any) -> World:
     return w
 
 
+@pytest.fixture(scope="module")
+async def w_saved(engine: Any, sessionmaker: Any) -> AsyncIterator[SavedWorld[World]]:
+    """`build`를 이 파일에서 한 번만 만들고 사진을 찍는다(#153)."""
+    async with save_world(
+        engine, sessionmaker, DeleteApi, lambda kit: build(kit.api, kit.engine)
+    ) as saved:
+        yield saved
+
+
 @pytest.fixture
-async def w(dapi: DeleteApi, auth_db: Any) -> World:
-    return await build(dapi, auth_db)
+async def w(
+    w_saved: SavedWorld[World],
+    dapi: DeleteApi,
+    make: Factory,
+    auth_db: Any,
+    clock: FakeClock,
+    sender: RecordingSender,
+) -> World:
+    """테스트마다 사진으로 되돌린 세계. `make`·`dapi`에 의존해 DB 비우기가 먼저 돈다."""
+    return await w_saved.load(WorldKit(dapi, make, auth_db, clock, sender))
 
 
 # ---------------------------------------------------------------- 지우는 것

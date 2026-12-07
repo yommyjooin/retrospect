@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from types import SimpleNamespace
@@ -32,6 +33,7 @@ from app.db.models import Answer
 from tests.acceptance.support import (
     Factory,
     FakeClock,
+    RecordingSender,
     dump_database,
     instant,
 )
@@ -47,6 +49,7 @@ from tests.acceptance.support_answers import (
     comparable,
     json_bytes,
 )
+from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 
 ANSWERS = Answer.__table__.name
 COMBINING_ACUTE = "́"
@@ -66,8 +69,7 @@ class EditWorld:
     others: dict[str, Any]  # 남의 답
 
 
-@pytest.fixture
-def ew(aapi: AnswerApi) -> EditWorld:
+def build_edit_world(aapi: AnswerApi) -> EditWorld:
     owner = aapi.person(f"주인{secrets.token_hex(3)}")
     me = aapi.person(f"나{secrets.token_hex(3)}")
     other = aapi.person(f"남{secrets.token_hex(3)}")
@@ -80,6 +82,30 @@ def ew(aapi: AnswerApi) -> EditWorld:
     mine = aapi.answer(me, code, qs[0], f"고치기 전 본문 {uuid.uuid4().hex}")
     others = aapi.answer(other, code, qs[0], f"남의 본문 {uuid.uuid4().hex}")
     return EditWorld(owner, me, other, code, reveal, qs[0], qs[1], qs[2], mine, others)
+
+
+async def _build_edit_world(kit: WorldKit) -> EditWorld:
+    return build_edit_world(kit.api)
+
+
+@pytest.fixture(scope="module")
+async def ew_saved(engine: Any, sessionmaker: Any) -> AsyncIterator[SavedWorld[EditWorld]]:
+    """`build_edit_world`를 이 파일에서 한 번만 만들고 사진을 찍는다(#153)."""
+    async with save_world(engine, sessionmaker, AnswerApi, _build_edit_world) as saved:
+        yield saved
+
+
+@pytest.fixture
+async def ew(
+    ew_saved: SavedWorld[EditWorld],
+    aapi: AnswerApi,
+    make: Factory,
+    engine: Any,
+    clock: FakeClock,
+    sender: RecordingSender,
+) -> EditWorld:
+    """테스트마다 사진으로 되돌린 세계. `make`·`aapi`에 의존해 DB 비우기가 먼저 돈다."""
+    return await ew_saved.load(WorldKit(aapi, make, engine, clock, sender))
 
 
 async def row_of(engine: Any, answer_id: str) -> dict[str, Any] | None:
