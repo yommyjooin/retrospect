@@ -199,7 +199,7 @@ flows.md 6절 "공개일 바꾸기"(12-04 Q6-5, 12-05 Q6-7·Q10-10).
   5. `reveal_at`: 형식은 `POST /seasons`와 같다. 값은 `clock() + 1시간 <= reveal_at <= clock() + 365일`. 아니면 `400 invalid_reveal_at`.
 - 성공: `200 {"season": SeasonDetail}`. `reveal_at`만 바뀐다(저장은 받은 시각 그대로, 응답의 오프셋은 달라도 된다). `contribute_closes_at`, `past_season_at`은 새 `reveal_at`에서 다시 계산된 값이다. `id`, `title`, `theme`, `visibility`, `question_set`, `created_at`, `invite_code`, 질문은 그대로다.
 - 지금과 같은 값을 보내도 위 규칙대로다(범위 안이면 `200`, 바뀌는 것 없음).
-- 이 요청은 시즌 행을 잠근 뒤 `clock()`을 한 번 읽고, 그 값으로 3·5를 판단한다. 답 작성(`contracts/answers.md` `POST /invites/{code}/answers`)도 같은 시즌의 잠금 아래에서 `reveal_at`을 읽고 공개 전·공개를 판단한다. 그래서 바꾸기와 답 작성은 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
+- 이 요청은 시즌 행을 잠근 뒤 `clock()`을 한 번 읽고, 그 값으로 3·5를 판단한다(인증의 세션 만료 판단이 그 전에 `clock()`을 따로 읽는 것은 상관없다. 3·5에는 잠근 뒤의 값만 쓴다). `PUT /seasons/{season_id}/visibility`의 3도 같다. 답 작성(`contracts/answers.md` `POST /invites/{code}/answers`)도 같은 시즌의 잠금 아래에서 `reveal_at`을 읽고 공개 전·공개를 판단한다. 그래서 바꾸기와 답 작성은 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
 - 실패한 요청은 아무것도 바꾸지 않는다.
 - 쿼리 수: 성공 요청 하나에 4개 이하(답 계약 "쿼리 수"의 셈). 인증(세션 조회·계정)에 드는 문장을 포함한다. 그래서 시즌 잠금과 시즌·질문 읽기를 한 문장으로 해야 한다.
 - 공개일 변경 알림은 문자를 보내지 않는다(12-04 Q2-3). 마당 말풍선은 화면이 `reveal_at`을 비교해 정한다.
@@ -230,6 +230,15 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 - `contracts/answers.md`의 `GET /invites/{code}/summary`, `GET /invites/{code}/answers`, `POST /invites/{code}/answers`는 시즌이 `"private"`이면 보는 계정이 그 시즌 주인일 때만 `"link"` 시즌과 같게 동작한다. 그 밖의 계정은 지금처럼 `404 not_found`다(형식이 틀린 코드·없는 코드와 구분할 수 없다). 검사 순서의 자리는 지금 `404`가 나는 자리 그대로다.
 - 혼자 시즌의 주인이 답을 남기면 그 시즌의 참여자다(답 계약의 용어 그대로). 혼자 시즌에는 주인 말고 참여자가 생기지 않는다.
+
+## 공개 이름 (#172)
+
+`server-foundation.md` "기능 폴더"의 `app.features.seasons` 목록에 더한다(이 밖의 새 이름은 밑줄로 시작한다).
+
+- `find_by_invite_code(session, code, *, viewer_id=None)`, `find_invite_with_owner_nickname(session, code, *, viewer_id=None)`: 시그니처만 바뀐다. `viewer_id`가 그 시즌 주인이면 `private` 시즌도 찾는다("혼자 시즌의 초대 코드 경로"). `None`이면 지금처럼 `link`·`public`만.
+- `change_reveal_at`, `change_visibility`: 두 `PUT`의 서비스 진입점(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`(`409`·`404` 오류 코드)로 돌려준다.
+- `SeasonView.question_set`.
+- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now) -> bool`(`now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`.
 
 ## 경계와 오류
 
