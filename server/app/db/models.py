@@ -39,6 +39,11 @@ BODY_MAX = 2000
 # 답 계약(contracts/answers.md "데이터"). 이 모듈은 계약 모듈이라 새 이름은 밑줄로 둔다.
 _ANSWER_PHASES = ("before_reveal", "after_reveal")
 
+# 시즌을 만들 때 고른 질문 세트(contracts/seasons.md "데이터" `Season.question_set`, #172).
+# 마이그레이션 0011이 같은 값을 고정해 가진다.
+_QUESTION_SETS = ("year_end", "n_day_challenge", "relationship", "custom")
+_QUESTION_SET_DEFAULT = "custom"
+
 # 사람 아이콘(contracts/answers.md "사람 아이콘", #76 2a). (부위 키, 개수). 열 이름은 `icon_<키>`.
 _ICON_PARTS: tuple[tuple[str, int], ...] = (
     ("skin", 5),
@@ -144,6 +149,10 @@ class Season(Base):
             f"invite_code ~ '^[{INVITE_ALPHABET}]{{{INVITE_CODE_LENGTH}}}$'",
             name="invite_code_normal_form",
         ),
+        CheckConstraint(
+            "question_set IN ({})".format(", ".join(f"'{v}'" for v in _QUESTION_SETS)),
+            name="question_set_allowed",
+        ),
         # 내 시즌 목록(`GET /seasons`, created_at DESC, id keyset)과 주인별 조회,
         # FK `ON DELETE SET NULL`이 쓴다(0008).
         Index(
@@ -171,13 +180,22 @@ class Season(Base):
     # 생략하면 `_fill_invite_code`가 채운다. `default=`는 None을 명시해도 채워 버리므로 쓰지 않는다.
     invite_code: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     created_at: Mapped[datetime] = _created_at()
+    # #172. `evaluates_none()`: `None`을 명시하면 INSERT에 NULL을 그대로 보낸다(NOT NULL 위반). 이게
+    # 없으면 ORM이 `None`을 "값 없음"으로 보고 열을 빼서 `server_default`가 채운다. 생략하면
+    # `_fill_invite_code`가 'custom'을 넣는다(`invite_code`와 같은 방식).
+    question_set: Mapped[str] = mapped_column(
+        Text().evaluates_none(), nullable=False, server_default=_QUESTION_SET_DEFAULT
+    )
 
 
 @event.listens_for(Season, "init")
 def _fill_invite_code(target: Season, args: tuple[object, ...], kwargs: dict[str, object]) -> None:
-    """`Season(...)`에 `invite_code` 키가 없을 때만 새 코드를 넣는다. `None` 명시는 그대로 둔다."""
+    """`Season(...)`에 `invite_code`·`question_set` 키가 없을 때만 채운다. `None` 명시는 그대로
+    둔다(NOT NULL 위반)."""
     if "invite_code" not in kwargs:
         kwargs["invite_code"] = generate_invite_code()
+    if "question_set" not in kwargs:
+        kwargs["question_set"] = _QUESTION_SET_DEFAULT
 
 
 class Question(Base):
