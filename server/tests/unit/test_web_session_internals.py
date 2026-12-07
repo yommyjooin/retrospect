@@ -5,14 +5,14 @@ from __future__ import annotations
 from fastapi import FastAPI, Response
 from fastapi.testclient import TestClient
 
-from app.api.web_session import clear_session_cookie, set_session_cookie
+from app.features.auth.web_session import clear_session_cookie, set_session_cookie
 from app.main import _tokens, _WebHeaders
 
 
 def test_cookie_headers_are_written_exactly_as_decided() -> None:
     # 인수 테스트는 SameSite 값을 대소문자 무시로 보고 따옴표 빈 값도 받는다. 결정은 글자 그대로다.
     issued = Response()
-    set_session_cookie(issued, "tok_en-1")
+    set_session_cookie(issued, "tok_en-1", 2592000)
     cleared = Response()
     clear_session_cookie(cleared)
     assert issued.headers.getlist("set-cookie") == [

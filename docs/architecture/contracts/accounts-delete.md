@@ -91,15 +91,15 @@
   3. 남길 시즌의 `owner_user_id`를 `NULL`로 둔다. 시즌의 다른 열(`title`, `theme`, `reveal_at`, `invite_code`, `created_at` 등)과 질문, 남의 답은 그대로다.
   4. 삭제하는 계정의 세션을 모두 지운다(다른 기기의 세션 포함).
   5. 이 번호의 `phone_hash`로 저장된 인증번호(`otps`)와 번호 상태(`auth_phone_states`) 행을 모두 지운다.
-  6. 계정 행(`users`: `phone_enc`, `phone_hash`, `nickname`, `nickname_key` 포함)을 지운다.
-- 삭제 뒤 남는 것: 어느 테이블의 어느 열에도 삭제한 계정의 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키, 세션 토큰 해시, 내 답의 본문이 남지 않는다(비활성화 표시가 아니라 행 삭제).
+  6. 계정 행(`users`: `phone_enc`, `phone_hash`, `nickname`, `nickname_key`, 아이콘 9개 열, `icon_key` 포함)을 지운다. 그 계정이 잡아 둔 이름(`nickname_holds`)과 아이콘 후보·닉네임 제안 요청 기록도 함께 지워진다(#76 2b).
+- 삭제 뒤 남는 것: 어느 테이블의 어느 열에도 삭제한 계정의 id, `phone_hash`, 번호 암호문, 닉네임, 닉네임 키(잡아 둔 이름 포함), 아이콘 비교 키(`icon_key`), 세션 토큰 해시, 내 답의 본문이 남지 않는다(비활성화 표시가 아니라 행 삭제).
 - "지울 시즌"과 "남길 시즌"은 이 트랜잭션 안에서 판단한다(미리 보기 결과가 아니다).
 
 ## 삭제 뒤의 동작
 
 - 삭제한 계정의 토큰은 모든 엔드포인트에서 `401`이다.
 - 같은 번호로 다시 로그인하면 `is_new_user: true`인 새 계정이다. 이전 계정과 `user.id`가 다르고, 닉네임은 `null`, 내 시즌·내 답은 없다. 인증번호 요청 제한도 처음부터 다시 센다(60초 다시 받기 간격 포함: 삭제 직후 `POST /auth/otp/request`는 `202`).
-- 삭제한 계정의 닉네임(같은 `nickname_key`)은 바로 다른 계정이 정할 수 있다.
+- 삭제한 계정의 닉네임(같은 `nickname_key`)과 아이콘(같은 `icon_key`)은 바로 다른 계정이 정할 수 있다. 그 계정이 바꾸기로 잡아 둔 예전 이름도 바로 다른 계정이 정할 수 있다(12-06 6차, 요구사항 N7의 30일을 덮음). 한마디는 아직 계약에 없다(#76 3덩어리 이후, 생기면 이 트랜잭션에 넣는다).
 - 다른 참여자의 시즌 요약(`GET /invites/{code}/summary`)과 답 목록(`GET /invites/{code}/answers`)에서 내 답은 사라진다. 내가 그 시즌의 함께한 사람이었으면 빠지고 `people_count`(`InviteSeason`)도 1 줄어든다.
 - 주인 없는 시즌:
   - `GET /invites/{code}`, `GET /invites/{code}/summary`는 그대로 동작한다. 요약의 `viewer.is_owner`는 누구에게나 `false`.

@@ -1,0 +1,16 @@
+"""accounts 기능: 닉네임(contracts/answers.md "`/me/nickname`")과 계정 삭제
+(contracts/accounts-delete.md).
+
+기능 밖에서는 여기서 내보내는 이름만 쓴다(server-foundation "기능 폴더").
+"""
+
+from app.features.accounts.api import AccountDeps, delete_router, nickname_router
+from app.features.accounts.service import nickname_key_of, suggestion_words
+
+__all__ = [
+    "AccountDeps",
+    "delete_router",
+    "nickname_key_of",
+    "nickname_router",
+    "suggestion_words",
+]

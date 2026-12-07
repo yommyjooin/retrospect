@@ -4,6 +4,20 @@
 
 ---
 
+## 2026-12-07 — #112를 main #131 새 구조로 옮김 + 웹 X-Client (PM, backend-dev, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/80-web-cookie-session`(PR #112). 대표 지시(12-07): 최신 main 합치고 새 구조로, 동작·인수 테스트 그대로, 웹 `X-Client: web`은 frontend-dev 몫으로 같이.
+
+- **한 일**
+  - 9c781b8 merge origin/main(#131): 웹 세션 → `app/features/auth/web_session.py`(import-linter protected), auth `api.py`(otp CSRF·쿠키 발급·logout·`logged_in` 인증 출처), accounts `api.py`(삭제 204 쿠키 지우기, `app.features.auth.clear_session_cookie`), `main.py` `_WebHeaders`·`WEB_ORIGINS` 그대로. 계약 `auth.md` 구현 경로 문장·server-foundation 공개 이름 갱신(동작 그대로). OpenAPI `WebLoginResult`·`403 forbidden` 문서.
+  - 1d421a3·465880c(test-designer): 인수 테스트 준비 단계만 처음 짓기(`POST /me/profile`, main #76 규칙)로, `/me/profile`·`/me/icon-candidates` 웹 세션 규칙 테스트 추가. 웹 세션 단정 변경 없음(QA 확인).
+  - 06051fd·ba471cf(frontend-dev): API 타입 재생성, 세션 API 요청마다 `X-Client: web`(platform `session.client`), 웹 verify는 `WebLoginResult`. 9089edc(test-designer): 흐름 01 가짜 API를 계약대로, X-Client 단정.
+  - **QA 통과**: pytest 4491, lint-imports 7/7, 웹 단위 424·인수 228·e2e chromium 342, OpenAPI diff 없음, 실제 브라우저(진짜 로그인→쿠키→처음 짓기·답 걸기→공격 차단→로그아웃) 22/22, 뮤턴트 서버 10·웹 4 모두 잡힘.
+- **남은 일**: 대표 머지 → #115를 같은 방식으로 → #141(이벤트·로그) → PR ②. webkit e2e는 CI에서 확인.
+- **메모**: 이번엔 웹 인수 테스트(9089edc)가 구현(ba471cf) 뒤에 커밋됨 — 다음부터 계약 → 인수 테스트 → 구현 순서. `X-Client`로 GET에도 사전 요청이 생김(URL마다 10분 캐시) → 공개일 부하 테스트 시나리오에 넣기(`docs/ops/loadtest.md`). `POST /me/icon-candidates` 횟수 제한이 CSRF 403을 세지 않는다는 것은 계약에 아직 없음(구현은 세지 않음). 웹 인수·e2e는 이 환경에서 `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` 필요, `alembic check`는 head인 새 DB에서.
+
+---
+
 ## 2026-12-06 — #80 Worker: Cloudflare Worker + 기본 주소 직접 접근 막기(ORIGIN_SECRET) (PM, test-designer, backend-dev, qa-reviewer)
 
 브랜치 `feat/80-worker-origin-secret`, #112(`feat/80-web-cookie-session`) 위에 쌓음. PR은 `Refs #80`, base는 #112 브랜치(머지되면 main 위로 옮긴다, `workflow.md` "브랜치 쌓기").
@@ -55,6 +69,403 @@
 
 ---
 
+## 2026-12-07 — #140 흐름 01 웹을 main(#136) 위로 합치기 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(PR #140).
+
+- **한 일**: #118을 두 세션이 겹쳐 만들어 #136(main d6f535e)이 먼저 머지됨. main(#136)의 #118 구현(12-06 12차 `face-policy.ts`·`faces.ts`·`PersonIcon.svelte`, `render.ts`·`parts.ts`·`describe.ts`)을 기준으로 두고 #140의 #116(남기기, 로그인 전 뒷모습 `people_count`·`back.ts`, 모의·가짜 API #93 모양)과 #123(8·9·10차 문구 `wait.ts`·`particle.ts`·`Offline.svelte`, 꾸밈말 155개 무작위)을 얹음. 겹친 부품을 하나로: PersonIcon ← PersonPicture, faces.ts ← iconDraft.ts·LoginSheet 안 후보 넘기기, refreshProfile ← rereadProfile, 모의 API main판 + #140 후보 요청 제한. 흐름 01 인수 테스트는 test-designer가 두 쪽 검사를 모두 남겨 합침(README "합치기에서 바꾼 기대" 표 11줄).
+- **QA**: 1차 반려 — 큰 얼굴 이름 앞머리 "내 사람 아이콘: "을 테스트 helper 때문에 뺐음(명세 `flow-01-entry.md` 347행 위반). → test-designer가 `accessibleName`을 ": " 든 이름도 읽게(`aria-name.ts`, 단위 테스트 12개), frontend-dev가 앞머리 복원(39f4231). 공개 전 본문 null인 남의 행 검사 추가.
+- **남은 일**: 코드 식별자 `hang`(`hang.ts`, `hangAnswer`, `onhang`) → 남기기 이름 바꾸기(별도 이슈). 번호 받기 503 → 인증번호 화면(12-06 12차, #117). `web-client-auth.md` 측정 절 `answer_hung`(#80).
+- **다음 시작점**: #117 웹 503 처리, `web/src/lib/features/auth/LoginSheet.svelte`.
+
+---
+
+## 2026-12-07 (1) — #143 확인 단계 503 문구, ❓Q10-11 (PM, content-writer, planner, qa-reviewer)
+
+브랜치 `docs/copy-503-q10-11`.
+
+- **한 일**: content-writer 후보(확인 `503` 두 곳, Q10-11 말하는 이 줄) → 대표가 고름 → `mobile-a4.md` "12-07 대표 결정 (1차)" → planner가 flows.md 4절 "확인 `503` 규칙", 12절, 10-D, 15, 16, 부록에 반영. 남은 ❓ 51개.
+- **결정**: 로그인 확인 `503` "인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요." 계정 삭제 확인 `503` "아직 아무것도 지워지지 않았어요." 둘 다 칸 값을 두고 "다시 확인" 버튼(누를 때만). Q10-11 "회고에 초대받았어요", 공개일 질문·보관한 질문 그대로.
+- **남은 일**
+  1. backend-dev(계약, `/feature`): `auth.md` verify 오류 절에 "DB 오류 `503`이면 인증번호 사용·틀린 시도 수·연속 실패 수가 바뀌지 않는다" 확인·보강. flows 4절은 그렇게 읽고 적음.
+  2. designer: "다시 확인" 버튼 모양·자리를 흐름 01·계정 삭제 시안에.
+  3. frontend-dev: 4절 "확인 `503` 규칙"을 로그인·계정 삭제 공용 부품으로.
+  4. ❓Q4-15를 정하면 0:00에 다시 확인 버튼을 둘지도 함께 정해짐.
+- **막힌 것**: 없음.
+- **다음 시작점**: `docs/design/flows.md` 4절 "확인 `503` 규칙", 16-A.
+
+---
+
+## 2026-12-06 (4) — 흐름 01 웹 맞추기 #116·#118·#123 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(main 37b8406 위).
+
+- **한 일**
+  - test-designer: 흐름 01 인수 테스트·가짜 API를 #93·#119 계약과 12-06 8·9·10차 문구로(1a450f3, 631f5fa). 새 `nickname-face.e2e.ts`, `nickname-words.test.ts`. 흔들리던 429 테스트 고침(e631ce9).
+  - frontend-dev: 사람 그림 모듈 `web/src/lib/scene/sprites/person/`(시안 픽셀, 큰 20×22칸×5px, 목록 14×14칸×3px=42px, 작은 그림 머리 실루엣만·안경 없음, 스크린리더 이름에 피부 없음, 뒷모습 무작위 색)(c9f8b82). 처음 짓기 = `POST /me/icon-candidates` + `POST /me/profile`, `GET /me/profile`, `iconDraft`는 `Icon` 객체, `icon_taken`·`profile_exists`·`invalid_icon`·후보 429(28746e9). 동사 "남기기", 로그인 전 `people_count`만큼 뒷모습, 1-3 까닭 둘 + 20초, 기다림 길이, 조사 `ro()`, 꾸밈말 155개 무작위. 모의 API 세 엔드포인트·닉네임 없는 `PUT` 409 `profile_required`, CI web-e2e에 `nickname-face`(2319384, 91efed3).
+  - PM: web-client-rules 35·128·149–151·186(D-7)·200·202, web-client*.md·frontend.md "걸기" → "남기기"·`GET /me/profile`, AGENTS.md web 줄.
+  - 실제 서버 확인: main 서버(#119) + 로컬 Postgres에 프로덕션 빌드를 붙여 새 계정이 초대 링크 → 뒷모습 3 → 쓰기 → 문자 인증 → 얼굴·다른 얼굴 → 닉네임 → 남기기(`POST /me/profile` 201, 답 201)까지 됨. DB에 둘째 후보 얼굴이 저장됨.
+- **결정과 이유**
+  - 후보 429·`icon_taken`·`profile_exists`·처음 후보 받기 실패의 안내 문구는 정해진 것이 없어 동작만 넣었다(문구를 지어내지 않음). → 대표·content-writer 질문.
+  - #123 6번(닉네임 띄어쓰기 무시)은 #76 2b 계약 뒤. 초대 말풍선의 주인 닉네임은 #99 뒤.
+  - 실제 서버 확인은 로컬 장치로만 했다: 웹은 API 쿠키 세션(D-1)이라 #112(#80)가 main에 없으면 로그인이 이어지지 않는다. 그래서 레포 밖 작은 프록시(인증 토큰 → HttpOnly 쿠키 → Bearer)와 로컬 빌드 CSP에 `http://localhost:8080`만 더했다. 레포는 고치지 않음.
+- **남은 일**
+  1. PR 열기(`Closes #116 #118 #123`), `acceptance-change` 라벨(대표).
+  2. #112는 #119와 `server/app/main.py`·`pyproject.toml`·`tests/acceptance/conftest.py` 등에서 겹친다(로컬 병합 시험). E 세션이 다시 쌓을 때 처리.
+  3. (12-07 대표 승인, 끝남) features.json `web-flow-01-entry` 설명·steps "걸기" → "남기기". `account-nickname`은 "걸기" 없음.
+  4. `web-client-auth.md` 측정 절의 "답 걸기"·`answer_hung`은 #80/#122 몫이라 두었다.
+  5. 시안 픽셀과 견주는 고정 그림 테스트(QA 권고, test-designer).
+- **검수**: qa-reviewer 3차 통과(1·2차 반려는 문서 동기화·노트·흔들리는 429 테스트, 코드 결함 없음). lint·check·vitest 413·acceptance 228·chromium-360/390 424·429 테스트 15회 반복 통과. features.json `web-flow-01-entry`·`account-nickname` passes true.
+- **막힌 것**: WebKit e2e는 이 환경에 설치할 수 없어 CI에서만 본다.
+- **다음 시작점**: `web/src/lib/features/auth/LoginSheet.svelte`, `web/src/lib/scene/sprites/person/`, `web/tests/acceptance/flow-01/README.md`.
+
+---
+
+## 2026-12-06 (4) — #76 2b 닉네임 보강 (PM, content-writer, test-designer, backend-dev, db-reviewer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/76-chunk2b`(main 37b8406에서). 2a는 PR #119로 머지됨.
+
+- **한 일**:
+  - 계약(대표 승인 두 번, 전/후): 0f09585(비교 키 띄어쓰기 뺌, 0010 겹치면 실패, 막는 이름, `PUT /me/nickname` 센 바꾸기·되돌리기·잡아 둔 이름, `POST /me/nickname-suggestions`, `nickname_changeable_at`, 삭제 시 바로 풀림, features.json 문장), 53cb0e9(changed_at CHECK, 목록 파일 실패 시 앱 시작 안 함, 제안 순서, 잡아 둔 키 유일성 예외, 새 공개 이름 6개).
+  - 목록: content-writer 첫 판 → 대표 확인 `docs/content/nickname-words-draft.md` → `server/app/nickname_words.toml`.
+  - 인수 테스트: bf3c02b·7004e91·55100a6·c500c80, 픽스처 3645d66(`시즌주인`이 사칭 같음 목록에 걸림), QA 반려 수정 30022db. 변형 a–l, 뮤턴트 D·L 잡힘.
+  - 구현: c665b5f(0010·모델), 681d3dc(서비스·API·목록), ce39678(문서), c22ab76. web API 타입 5f42f5e.
+  - db-reviewer 3a 승인(고칠 것 1: changed_at CHECK), 3c 승인(users 20만 규모 EXPLAIN Seq Scan 0, 0010 잠금 약 2초). 권고 반영 4b7227d(backend.md 9절 정리 작업 문장).
+  - QA 1차 반려(web API 타입, 누설 테스트 흔들림, 규칙 3 끝 위치 빈틈, 이 노트) → 2차 통과. `account-nickname` passes true(QA 제안).
+- **결정(12-06 대표)**: `나`는 같음 맞춤, admin 같음, 처음 짓기는 30일에 세지 않음, 되돌리기는 30일 제한과 상관없고 세지 않음(떠나는 이름은 다시 30일), 제안 제한 10/분·100/시간 따로 셈, 목록 파일 실패 시 앱 시작 안 함, 보지/자지 맨 꼴 뺌, 짧은 욕설 뺌, 자해 낱말 막음, 명사 별빛 뺌. 유일성(지금 키↔잡아 둔 키)은 backend.md 3절 예외(advisory lock + 한 문장 확인, 불변식 테스트). 제안 후보: M+B 155개 전부 + M+N 64쌍 한 문장(메모의 16+16에서 바꿈, 순서를 확률이 아니라 확정으로).
+- **남은 일**:
+  - PR 올리기(`Refs #76`, `acceptance-change` 라벨). 설계 메모 `/tmp/2b-design-memo.keep.md`를 PR "설계" 칸에.
+  - planner: 요구사항 `person-icon-nickname.md` F절(7일 유예·30일)을 12-06 6차로, 사칭 맞춤을 "같음/들어 있음"으로.
+  - 다음 덩어리(화면): 제안·바꾸기 화면, MSW에 `/me/profile`·`/me/nickname-suggestions` 핸들러.
+  - (12-07 대표 승인, 반영 끝) 계약 "반드시 있는 것"에 `rape`/`grape`(fd6bc9b, 테스트 81b8313, 구현 3c4badc, QA 3차 통과: skip 0, 뮤턴트 D·G 잡힘). 낱자 띄어 쓰기 우회는 로드맵 14번(2e60f1a). mutmut은 주간 mutation.yml에서 nicknames 모듈.
+  - 정리 작업(풀린 잡아 둔 이름·제안 기록)은 backend.md 9절에 문장만 있고 구현 전.
+- **막힌 것**: 없음. (이 세션에서 Playwright 브라우저 내려받기가 프록시로 막혀 설치된 Chromium으로 돌림. web-e2e는 돌리지 않음 → PR CI에서 확인.)
+- **다음 시작점**: PR #142 CI 결과 확인 → 대표 리뷰·머지 → #76 셋째 덩어리(공개 후 쓰기·연출: 이슈 #76 본문 표 3번 = 항목 3 공개 후 걸기·고쳐 걸기, 9 나만 보기, 19 연출 본 기록·다시 보기). 근거 `docs/design/flows.md` 흐름 02·공개일 연출, `docs/design/mobile-a4.md`, 계약 `contracts/answers.md`. 2b의 제안·바꾸기 화면은 #76이 아니라 웹 이슈(#118 또는 새 이슈)에서.
+
+---
+
+## 2026-12-06 (4) — #21 흐름 03 확정안: 공개일 연출과 공개 후 읽기 (PM, designer, planner)
+
+브랜치 둘: `design/flow-03-reveal`(PR #134: 시안·mobile-a4 11–13차·references), `docs/21-flows-03`(PR #135: flows.md, worktree `/home/claude/retro-flows`).
+
+- **한 일**
+  - designer: `design/current/flow-03-reveal.html·md`(proto-yard 복사 → 정해진 것만 바꿈, "기존 시안과 다른 점" 표, 결정 대조표). 정지 화면 57장. 연출(불 켜기·탭), 공개 후 마당, 읽기 시트(질문별·사람별, 전체 화면), 넘겨보기, 한마디, 공개일 질문, 공개 후 남기기, 나만 보는 답, 얼굴 장식(함께하지 않은 사람은 무작위 얼굴 + 말풍선), 연출 다시 보기, 인원 15/30명 세 칸.
+  - PM: check.py 두 테마 0건(매 판 직접 실행), 스크린샷 확인. 아티팩트 "흐름 03 — 공개일 연출과 공개 후 읽기"(claude.ai/artifact/UiPgD9x21cqisTQrf9c1Qz, 4판).
+  - planner: flows.md 10–13차, C-58(Q7-13 보류 → 무작위 얼굴). planner 에이전트에 Bash가 없어 PM이 커밋(9796e5c, PR #135).
+- **결정**: `docs/design/mobile-a4.md` 12-06 11·12·13차. 핵심: 함께하지 않은 사람은 공개 후 처음 남긴 직후 연출, 트리를 누르면 질문만 시트(Q7-8 B), 한마디 지우기 확인·숨기기 되돌리기, 날짜 "12월 24일", 공개일 질문 말풍선 함께한 사람만, 연출 다시 보기(읽기 시트 맨 아래, 함께한 사람·주인만), 16–30명 28px(누르지 않음)·31명 이상 3안(C+D, 11-18 14px 덮음).
+- **남은 일**
+  1. PR #134·#135 대표 승인·머지.
+  2. flows 새 ❓ 9개 대표에게(Q6-12 연출 중 네트워크, Q7-18 함께하지 않은 사람 안내 문장, Q7-19 실패 규칙, Q6-13 참여 0명 연출, Q7-20, Q7-16 낮은 화면, Q7-15 눈길 여덟, Q6-11, Q7-17). planner 추천은 PR #135 본문·flows 각 ❓.
+  3. 계약(#76 3덩어리): C-60 장식 수·명단(`people_count`는 장식 수 아님), C-61 연출 본 기록, C-62 한마디, C-32, C-36.
+  4. 흐름 03 md "문구" 표의 자리 문구 → content-writer.
+  5. 그리지 않은 상태(닫힌 시즌·주인 없는 시즌 공개 후, 서버 실패) → designer 다음 판.
+  6. 용어집 제안(PM): 무작위 얼굴, 공개일 연출·다시 보기·연출 봄, 한 통씩 넘겨 읽기, 한마디 숨기기·다시 보이기, 얼굴 장식 인원 기준.
+- **막힌 것**: 없음.
+- **다음 시작점**: PR #135의 새 ❓ 표를 대표에게 → 답을 mobile-a4 14차로. 그다음 `design/current/flow-03-reveal.md` "문구" 표로 content-writer.
+
+---
+
+## 2026-12-06 (4) — #118 흐름 01 처음 짓기를 /me/profile·아이콘 후보로 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/118-flow01-profile`(main 6403943 위).
+
+- **한 일**: 인수 테스트(5635cb2·da1d280, 보강 0dabd14·0043a43: 얼굴 기기 유지, 처음 후보 실패), 구현(a0ed09d·4938b4a·6356bad: 사람 그림 모듈 `scene/sprites/person/`, `PersonIcon.svelte`, `FacePicker`, `face-policy.ts`, `saveProfile`·`fetchIconCandidates`, 모의 API 세 엔드포인트, 화면 동사 남기기 = #116 1번), CI 목록 11052f2. QA 1차 반려(문서 R1·R2) → a4ada40 → 2차 통과.
+- **결정**: 12-06 12차(mobile-a4.md, PR #125): 나갔다 들어오면 얼굴 기기 유지, 처음엔 서버 후보 무작위. 처음 후보 실패 → 얼굴 자리 "다시 시도하기", 저장 꺼짐. 저장 버튼은 늘 보이고 닉네임 빈 칸이어도 켜짐. 아이콘 값의 모르는 키는 무시하고 그림(QA 판정).
+- **남은 일**: webkit-390은 이 환경에서 못 돌림(내려받기 막힘) → CI. 실제 서버에 브라우저로 끝까지는 서버 쿠키 세션(#80/#112) 뒤. `web-flow-01-entry`는 false 유지. 권고: 아이콘 8개 격자 스냅샷·웹 아이콘 난수 원칙 검사(web-client-scene.md 3-5), 마당 사람 그림을 새 모듈로(`placeholder-person` 대체). 문구 맞추기 #123(#116 나머지와 함께).
+- **막힌 것**: 없음.
+- **다음 시작점**: #123 + #116(2·3·4번), `web/src/lib/**/messages.ts`.
+
+---
+
+## 2026-12-06 (4) — #132 CI 줄이기: 트리거 나누기, 경로 필터 (PM → 서브에이전트)
+
+브랜치 `ci/132-trim-actions`, worktree `/home/claude/wt-132`.
+
+- **한 일**: "PR 제목"·"인수 테스트 보호"를 `.github/workflows/pr-checks.yml`로 옮김(모든 PR 이벤트). `ci.yml`은 `opened, synchronize, reopened`와 `main` push만. "변경 경로 감지" job(`dorny/paths-filter@v4`) + job 수준 `if`로 image·server(← server)·web(← web, server, `design/current/a4-base.css`)·e2e(← web) 건너뜀, `.github/workflows/**`는 모두. `workflow.md`에 "CI가 도는 때".
+- **결정과 이유**: job 수준 `if`만으로 한 파일에 두면 `edited` 실행이 같은 concurrency 그룹의 무거운 실행을 취소하고 "건너뜀"(=통과)으로 덮을 수 있어 파일을 나눔(그룹 `pr-checks-…`/`ci-…`). 감지 job이 실패하거나 push면 출력이 비어 무거운 job이 모두 돈다(`!= 'false'`, 실패 시 열림). job `name:`은 그대로.
+- **남은 일**: 머지 뒤 실제 PR에서 건너뜀이 필수 검사를 통과시키는지 확인. 결제 한도(12-06 초과)가 풀려야 Actions가 돈다.
+- **막힌 것**: Actions 결제 한도. 검증은 actionlint와 이벤트×경로 표로만 함.
+- **다음 시작점**: `.github/workflows/ci.yml`, `.github/workflows/pr-checks.yml`.
+
+---
+
+## 2026-12-06 (4) — #101·#117 flows 동기화: 문자 발송 실패 503, 남은 ❓, 12차 (PM, content-writer, planner, qa-reviewer)
+
+브랜치 `docs/101-117-flows-sync`.
+
+- **한 일**
+  - #101 1–4 상태 확인: 1·2는 v3에 이미 반영(해결됨), 3은 ❓마다 해결됨/바뀜/남음으로 나눔, 4(write 경로)는 남음 → 대표 결정.
+  - content-writer: 503 문구 후보 A·B·C → 대표 B.
+  - 대표 답을 `mobile-a4.md` "12-06 대표 결정 (12차)"에 적음(main의 11차 Q7-15 뒤, 끝 두 줄은 같은 날 뒤).
+  - planner: flows.md에 503 로그인·계정 삭제(인증번호 입력 화면으로), Q0-8·Q2-6·Q4-6·Q3-8 문구·Q4-16, 새로고침 반영. 10차·C-58은 main #125가 먼저 반영해, main 위로 다시 쌓으며 우리 몫만 얹음(e9f4c7c, 앞 판은 브랜치 backup/101-117-v1). requirements auth·account-delete 수용 기준 한 줄씩.
+  - PM: `web-client.md` 1-2 write 경로 줄을 "경로 아님, shallow 기록"으로. 이슈 #126(새로고침해도 시트·글쓰기·로그인 상태 보존, 인증번호 단계 제외).
+- **결정**: mobile-a4 12차. 503이면 인증번호 입력 화면, 상황 문구 줄 B, 남은 시간 3:00, 자동 재시도 없음. Q0-8 차례로 모두 + 초대 진입엔 첫 진입 안내 미룸. Q2-6 고쳐 남긴 답도 셈, 다시 남기기 안 셈. 글쓰기 경로 안 만들고 상태 보존(#126), 인증번호 단계 제외.
+- **남은 일**
+  1. designer: `system.md` 9-5를 Q0-8 차례 규칙에 맞춤(C-60 일부 남음), 흐름 01 시안 4-2F(503)를 인증번호 화면 상황 문구 줄로, 삭제 인증번호 503 상태.
+  2. content-writer: verify 503·삭제 확인 503 문장, 주인 없는 시즌 초대 말하는 이 줄(Q10-11).
+  3. frontend-dev #126. web 문구(#123)에 503 문장 B 포함되는지 확인.
+  4. ❓Q4-12 우선순위를 "막음 낮음"으로 올릴지(planner 권함, 새로고침 뒤 받은 문자를 쓰는 유일한 길).
+  5. 계약 확인(#76): 새 답 반짝임이 고쳐 남김과 다시 남기기·"저장"을 구분할 수 있어야 함.
+- **막힌 것**: 없음.
+- **다음 시작점**: flows.md 16-A(남은 ❓ 52개), 17절 C-60.
+
+---
+
+## 2026-12-06 (4) — #21 확정안 흐름 04(시즌 만들기·관리) + flows.md 흐름 04 정리 (PM, designer, planner)
+
+브랜치 `flow-04-season`(main 37b8406 위). planner 브랜치 `docs/21-flows-04`를 합침.
+
+- **한 일**
+  - designer: `design/current/flow-04-season.html·md`. 만들기 4단계(로그인 시트 → 무엇 → 질문 다듬기·더하기 → 공개일·이름·공개일 질문 → 누가), 만들기 실패·하루 20개·그만두기, 초대 시트(세 입구 같은 시트, 코드 있음/없음), 주인 머리(40자 두 줄), 시즌 관리(이름·공개일·공개일 질문·전환일·색·질문 정리·보관·지우기·마지막 질문·닫기·다시 열기·지우기·지우는 사이 거절). 정지 화면 49장. 원본: a4-season #13–#15, choices 1-B·5-2, final 8장, 공통 코드 flow-02·flow-01. references.md에 흐름 04 절.
+  - planner: flows.md 0-7·0-9·0-11·0-14·0-15·5·6·9·10·15·16-A(16-A-1 흐름 04 ❓ 19개)·17(C-60·C-61)·부록. "색 테마 단계는 없다"를 12-04 Q0-2 원문으로, 새 ❓Q10-16(색 자리·12/25 노출).
+  - PM: check.py 두 테마 0건 직접 실행, 정지 화면 전부 봄. 아티팩트 "흐름 04 — 시즌 만들기·관리"(https://claude.ai/artifact/V94QgptD86NCg8tNp7xvJ8, slug `e3dfeee1-eeca-44b6-bcfd-01bb6c3dfd6d`, 버전 `1796546258-6273`).
+- **결정**: 이번 세션에 새 대표 결정 없음. 대표에게 고를 것 8개 + 추가 2개를 올림(아래).
+- **남은 일**
+  1. 대표 답: 흐름 04 md "대표가 고를 것" 1–8, 그리고 PM 추가 두 가지(질문 세트 "n일 챌린지" 타일 유지 여부 — ❓Q10-8, 연속 기록 위험 / 주인에게 "답이 달린 질문"이 드러나는 것 — C-13·C-14·C-2, 12-04 Q2-5와 함께 보기). "첫 시즌 남색"을 출시 첫 트리 시즌 전부로 읽을지(planner Q10-16 메모).
+  2. 답이 오면 designer가 시안·md에 반영, planner가 flows ❓ 닫기, 로드맵 21 색 테마 줄(C-60)은 PM.
+  3. 계약에 없는 것(md "PM 확인 항목"): 색 테마 저장 칸, 공개일 질문, 시즌 고치기·닫기·다시 열기·지우기, 전환일, 질문 구역·순서·보관 → #76 4·5덩어리.
+  4. 용어집 제안: "테마"(주제 글 vs 색, C-10), 시즌 관리, 시즌 닫기·다시 열기, 전환일, 초대 시트.
+  5. flows 10차 미반영분(C-56·57·59, Q1-10, Q3-13, 꾸밈말 무작위), C-61(flow-02-before.md 261·263행 "한 줄" → 두 줄).
+- **막힌 것**: 이 세션에서 레포 에이전트가 처음엔 타입으로 등록되지 않아 일반 에이전트에 역할 파일을 읽혀 돌렸다(나중에 등록됨).
+- **11차(같은 날)**: 대표가 1–8에 답함(`mobile-a4.md` 11차: 시각 칩 없음, 색은 운영이 정하고 안 보임, 누가 = 혼자·링크, 코드 보임, 긴 이름 둘 다, 예비 질문 없음, 0개 오류, 닫기 주 버튼, 주인은 답 있음·없음을 안다, 코드 칸 고침, 함께한 사람 5×n). designer 시안·system.md 8-3, planner flows.md 반영(❓Q1-11 코드 칸, Q10-17, C-62·C-63). 아티팩트 버전 `1796548322-56a8`.
+  - 남은 고를 것: 코드 칸 A/B(추천 B), 혼자 시즌 세부 PM 추천 확인, n일 챌린지 타일(추천 12/25에 뺌). 고른 뒤 흐름 01 시안 코드 칸·로드맵 21 색 줄(PM) 고침.
+  - 제안: `design/tools/check.py`가 pageerror를 세지 않아 스크립트 문법 오류를 놓친다(designer가 겪음) → 세기 추가.
+- **12차(같은 날)**: 코드 칸 A(4칸 + "-" + 4칸, 흐름 01·04, system.md 8-1·8-2·9-3), n일 챌린지 카드는 12/25 "준비 중" 비활성(하루 한 질문 열림·문장은 12/25 뒤, 로드맵 22), 관계 회고 질문 초안 `docs/content/questions/relationship.md`(content-writer). 로드맵 21 색 테마 줄 고침.
+  - 남은 것: 혼자 시즌 세부 PM 추천 확인, 관계 회고 대표 확인(공개일 기본 문장, 2번 질문, 카드 설명 "곁에 있는 사람"), flows.md 12차 반영(planner: ❓Q1-11·Q10-8 닫기), flow-04 md "n일 챌린지 질문 문장 작업 중" 줄 → 12/25 뒤로(designer), 흐름 01 웹 코드 칸을 F 세션(#116·#118·#123)에 알리기(대표 확인 뒤 이슈 댓글).
+- **13·14차(같은 날)**: 관계 회고 카드 설명 "곁에 있는 사람", 공개일 질문 기본 문장은 세트마다(관계: "이 답들을 읽고 새로 알게 된 것은?"), 2번 "최근 누군가의 이야기에서 배운 것은?"(도움말 택시 문장), 3번 "누군가에게 고마웠던 작은 일은?", 혼자 시즌 세부 정함, "누가" 바꾸기는 공개 전에만, "준비 중" 카드는 흐린 버튼 규칙의 예외. 흐름 04 고를 것 모두 정함. flows ❓ 50개. 아티팩트는 이 노트 뒤 최신판.
+  - 남은 것: flows 0-3 "닫힌 혼자 시즌이 있다" ↔ 10-C "혼자 시즌은 지우기만" 어긋남(낮음, planner). 10차 C-56·C-57·C-59·꾸밈말 무작위, C-58 미반영(planner). 흐름 01 웹 코드 칸 바뀜을 F 세션(#123)에 알리기 — 대표가 댓글을 요청하면 PM이 올림. #76 넷째 덩어리에 계약 일(visibility, 시즌 고치기·닫기·지우기, 공개일 질문, 세트별 기본 문장, 질문 구역·보관). `design/tools/check.py`에 pageerror 세기.
+- **다음 시작점**: PR #127 대표 승인·머지. 그다음 흐름 05+06 또는 #76 넷째 덩어리 계약.
+
+---
+
+## 2026-12-06 — #46 서버 구조 정리: 코어와 기능 폴더 (PM, backend-dev, db-reviewer, qa-reviewer)
+
+브랜치 `refactor/46-core-features`. 기준 8575902. 동작 변경 없음.
+
+- **한 일**:
+  - 코어 `app/core/{locks,clock,limits,text,http,openapi}.py`를 만들었다. 잠금 4벌, 429·오류 응답·본문 읽기·OpenAPI 도우미, 글자 검사(`_clean_text`와 `parse_body`)를 각각 하나로 합쳤다.
+  - 기능 코드를 `app/features/{auth,seasons,answers,accounts}/{api,service,__init__}.py`로 옮겼다. 닉네임과 계정 삭제는 accounts다.
+  - 공개 이름은 각 기능의 `__init__.py`가 내보낸다. 모듈 밖에서 쓰지 않는 이름에는 `_`를 붙였다.
+  - 경계는 `uv run lint-imports`(계약 7개, CI 단계)가 검사한다.
+  - 계약: `server-foundation.md` "`app.core` (#46)"와 "기능 폴더", `contracts/answers.md`의 공개 이름 경로.
+- **결정과 이유**:
+  - 기능 사이 방향은 accounts → answers → seasons → auth 한쪽이다. `GET /invites/{code}`의 `people_count`는 `app.main`이 주입한다. seasons와 answers가 서로 import하는 순환을 없애려고.
+  - Bearer 정규식 둘(`/auth/*`는 token68만, 세션 확인은 넓게)은 합치지 않았다. 받는 범위가 달라서 합치면 동작이 바뀐다.
+  - 계약 경로는 다시 내보내기로 남겼다: `app.api.common`(로거 이름 `app.api.common` 고정), `app.services.answers`.
+  - 사가·도메인 이벤트는 들이지 않는다. 단일 DB에서 요청 하나가 트랜잭션 하나다. 외부 발송과 DB 변경을 반드시 함께 해야 하는 일이 생기면 아웃박스를 먼저 본다(대표 질문에 대한 PM 답).
+  - mutmut 완료 조건은 부분 비교와 순수 이동 증거로 대신했다. 전체 비교는 #129로 넘겼다(CPU 2개에서 수 시간 걸림).
+- **바뀐 것 중 알아 둘 것**:
+  - WARNING 로거 이름: `app.api.auth`, `app.api.seasons`, `app.api.account_delete` → `app.features.{auth,seasons,accounts}.api`. 운영 로그 필터를 만들 때 이 이름을 쓴다.
+  - `app.state.account_delete` → `app.state.accounts`(`AccountDeps`, 닉네임과 삭제가 함께 쓴다).
+  - `loadtest/seed.py`의 import를 `app.features.accounts.nickname_key_of`로 바꿨다.
+  - 죽은 코드 `services/seasons.newest_first`를 그 단위 테스트와 함께 지웠다.
+- **검수**: db-reviewer 승인(잠금 키·순서·SQL이 같다). qa-reviewer는 코드 문제 없이 절차 두 가지(mutmut, 이 노트)로 반려했고, 둘 다 처리했다. pytest 3756 passed. OpenAPI 바이트 동일. 인수 테스트 diff 없음.
+- **남은 일**:
+  - #129: mutmut 전체 비교를 CI에서, 이름 필터 실행의 종료 코드 4(#82와 같은 증상).
+  - #130: 번호 잠금 배선 테스트, `answering` 별칭, answers·accounts service 나누기.
+  - 열린 서버 PR #112, #115를 이 PR 머지 뒤 새 구조 위로 다시 쌓는다(#113은 먼저 main에 머지돼 아래 합치기로 들어옴).
+- **main 합치기(12-06 저녁, PM·backend-dev·db-reviewer·qa-reviewer)**: #119·#113이 먼저 머지돼 90c0539·922b858로 합침. #119 처음 짓기·후보(`services/profiles.py`, `/me/profile`, `/me/icon-candidates`)는 닉네임과 같은 accounts로(`features/accounts/{service,api}.py`, answers에 두면 answers→accounts 방향 위반), `Icon`과 문서 모델 `IconDoc`은 answers(답·참여자 응답에 실림). 새 공개 이름 넷(`app.features.answers.IconDoc`, `app.core.locks.advisory_xact_locks`, `RETI`, `request_body(**refs)`)은 `server-foundation.md`에 적음(PM 승인). #113 `app/sms.py`는 자리 그대로, mutmut `only_mutate`에 추가. OpenAPI 바이트 동일, pytest 4265 passed, db-reviewer 승인(잠금 문장 12개 동일), QA 1차 반려(overview `SMS_SENDER` 문장 빠짐) → 고침. 후속: `icon_candidates`의 `Retry-After`가 행 순서에 기대는 것을 잡는 테스트(QA 뮤턴트 `order_by(None)` 생존, main부터 있던 빈틈).
+  - QA와 리뷰어가 같은 테스트 DB(`retrospect_test`)를 동시에 쓰면 테스트가 깨진다. 병렬 검수 때는 DB 이름을 나눠 브리핑한다.
+- **다음 시작점**: #46 PR 머지(대표) → #112 rebase(`server/app/features/auth/api.py`, `server/app/core/http.py`).
+
+---
+
+## 2026-12-06 (3) — #21 흐름 01·02 문구 마무리: 9차 결정, 시안·flows 반영 (PM, designer, planner)
+
+브랜치 `design/flow-01-02-copy-8th`.
+
+- **한 일**
+  - 8차 미답을 대표에게 표로 올림 → 9차 "모두 추천대로"(`docs/design/mobile-a4.md` 9차). ba9e16a.
+  - designer: 흐름 01·02 시안 html·md "문구" 표를 8·9차로(87ce243, b7195f2, 236a328). 1-3/1-3S 까닭 둘, 4-2F(503), 4-7·4-7B·4-8·4-9·4-9B(길이 계산 `waitLen`·`limitText`), 5-2S(띄어쓰기만 다름), 5-2Z(제안 0개), 3-4·3-5·3-6(숫자 끝 조사 `ro()`), 2-1L(긴 주인 닉네임), 4-3P(공개 후 나만 보기 설명). `MODS` 155개(두 시안 같음, 모두 4자 이하, 중복 없음).
+  - planner: flows.md 8·9차(abb98b9). Q5-10·Q4-13 정함, 새 ❓Q1-10(시간 초과 길이, 추천 20초)·Q3-13(한글·숫자 아닌 끝의 조사, 추천 "로"), 부딪침 C-56–C-59.
+  - PM: check.py 두 시안 × 두 테마 모두 0건. 이슈 #123(web 문구, test-designer → frontend-dev, #116과 함께), #102에 댓글. `copy-a-1206.md` 지움.
+- **결정**: mobile-a4 9차. 40번 추천 이유("다이어리 1/8")는 PM 착오 → 정정 문장을 9차에 적음(다이어리는 12/25 범위).
+- **남은 일**
+  1. 10차로 답함(mobile-a4 10차): C-56 보여 줌(#99 댓글), C-59 B 유지·다이어리 뒤 고침, C-57 그대로, Q3-13 "로", 꾸밈말 무작위(#123 댓글), 표준어 확인 생략. Q1-10 20초. flows.md에 10차 반영은 planner 다음 작업(C-56·C-57·C-59·Q3-13 닫기, 무작위).
+  2. 꾸밈말 표준어 확인은 하지 않기로(10차).
+  3. C-58: flows가 아직 Q7-13 "실제 얼굴"을 적음 → 보류 쪽으로(planner).
+  4. 제안 꾸밈말 고르는 방식(시안은 목록 앞에서 차례로 → 늘 같은 셋). 무작위로 할지(#76 2b 꾸밈말 제안 API와 함께).
+  5. 용어집 제안(PM): "닉네임" 정의에 띄어쓰기 무시, "보태기 마감".
+  6. 아직 "지금" 그대로인 문구 번호(1·3·6·8·9·13·14·23–25·30–32·46)는 시안 md에서 정함으로 표시됨. 검증·로그인 503 문구는 없음(flows).
+- **막힌 것**: 사전 조회(위).
+- **다음 시작점**: flows.md 17절 C-56–C-59, 이슈 #123.
+
+---
+
+## 2026-12-06 (2) — #21 계정 삭제 정책, 흐름 01·02 문구 1차(세션 A 앞부분) (PM)
+
+- **한 일**:
+  - PR #106·#107·#108 머지. #108: 계정 바로 삭제(12-05 "7일 유예"·"닉네임 30일"을 되돌림), 한마디 함께 지움, 가린 사람 말풍선 "답을 하나 남기면 누구인지 보여요", flows.md·`requirements/account-delete.md` 맞춤(C-52 풀림).
+  - 이슈 #109(내 답 내려받기, 12/25 뒤). #76에 계약 변경 요청 댓글(닉네임 띄어쓰기 무시, 보태기 마감 72시간).
+  - 세션 A: content-writer 문구 후보 46자리·꾸밈말 152개 → `docs/design/copy-a-1206.md`(아티팩트 "흐름 01·02 문구 후보"). 대표가 고른 것은 `mobile-a4.md` "12-06 대표 결정 (8차)".
+- **결정**: `docs/design/mobile-a4.md` 12-06 6·7·8차.
+- **남은 일**:
+  - 8차 미답: 19·20(긴 제한·잠금도 "{N}분쯤/시간쯤" 5분 단위 B로 갈지), 4·5·16·26·28(옛 한 줄)·33·35·36·40(추천대로 갈지). 화면 제목 넷의 상태(copy-a-1206.md 3절 9).
+  - 8차 문구를 흐름 01·02 시안(html·md 문구 표)에 반영(designer), 꾸밈말 155개(152 + 졸린·엉뚱한·배고픈)를 시안 `MODS`에, 닉네임 비교 띄어쓰기 무시·숫자 끝 조사(`ro()`)를 시안 코드에.
+  - flows.md에 8차 반영(planner): Q5-10 72시간, 닉네임 비교, 429 길이 5분 단위, 처음 불러오기 실패 문구 둘.
+  - 꾸밈말 표준어 확인(사전).
+- **막힌 것**: 없음.
+- **다음 시작점**: `docs/design/copy-a-1206.md`와 `mobile-a4.md` 8차를 읽고 미답 항목을 대표에게 먼저 묻는다. 그다음 designer·planner에게 반영을 맡긴다.
+
+---
+
+## 2026-12-06 — #76 2a 사람 아이콘·처음 짓기 구현 (PM, test-designer, backend-dev, db-reviewer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/76-chunk2`(main 8575902 위로 다시 쌓음, push 전 상태에서 QA 2차 대기). 이 노트가 아래 "둘째 덩어리 준비" 노트를 잇는다.
+
+- **한 일**
+  - 계약 2a: 5d6ef2c(Icon·icon_key·후보·처음 짓기·PUT은 바꾸기만·participants/AnswerItem 아이콘), dcdea3b(보충 7가지), 292bfbe(공개 이름·후보 요청 기록 표), 5b9b024(503은 커밋 전 직접 쓰기만, 기록 정리 문장). 모두 대표 승인.
+  - 인수 테스트: 71b1080, 6f4606e, 376614e, 650371e, 1a5dd4d, 851d405.
+  - 구현: bb5c39c(0009·모델), 8613be1(profiles·API·아이콘 응답), ef7fdf2(문서), 3f2cb2d, ca2f7ee, 3a51bec(라우트 이름), 5f3147f(OpenAPI 문서).
+  - 웹: d11b269(API 타입 재생성·아이콘 모델), 28d37f8·9075259(web 문서 새 계약).
+  - 문서: backend.md(RETI, 정리 작업), deploy.md(0009 잠금 3초/40만).
+  - db-reviewer 3a(F1 병렬 계획 제거, F2 샘플 512, 답 목록 페이지 먼저 자르기)·3c 승인. QA 1차 반려(CI web openapi, 후보<8 테스트, 503 경로 테스트, web 문서·기록 정리 문장·핸드오프) → 고침.
+- **결정 (12-06 대표)**
+  - `icon_key`는 DB 생성 열. 503은 API 밖 커밋 전 직접 쓰기와 겹칠 때만. 후보 요청 기록은 수락 때 그 계정 것만 정리 + 정리 작업.
+  - 공개 후 함께하지 않은 사람의 얼굴 장식은 계약 그대로(무작위 얼굴). 다른 세션 Q7-13("실제 얼굴")은 보류(대표: 실제 얼굴이어도 답은 못 보니 나중에 다시 볼 수 있음).
+  - 계정 삭제 뒤 닉네임·아이콘은 바로 풀림(6차). N7 30일은 덮임. → #76 14번 덩어리 계획 바뀜(7일 유예·30일 잡아 두기 없음, 12/25 웹에도 삭제 화면).
+  - 흐름 01 웹의 처음 짓기 맞추기는 **#118로 따로, 배포 전 필수**. #76 2a 서버만 먼저 머지 가능, #118 끝나기 전 배포 금지.
+- **남은 일**
+  1. (끝남) QA 2차 통과.  `features.json` `account-nickname`·`person-icon` passes 판정, PR(`Refs #76`, `acceptance-change` 라벨, PR 본문에 "#118 전 배포 금지").
+  2. #118(test-designer → frontend-dev → QA).
+  3. #76 2b(닉네임 보강: 띄어쓰기 무시, 막는 이름, 꾸밈말 제안, 바꾸기 30일·되돌리기) 계약 전/후 → 승인. 막는 이름·꾸밈말 목록은 content-writer 첫 판.
+  4. 3덩어리(공개 후 쓰기·나만 보기·연출 본 기록) 이후 순서는 이슈 #76 본문 표.
+- **메모**
+  - 테스트 DB: 5434 임시 클러스터(`su postgres -c "/usr/lib/postgresql/16/bin/pg_ctl -D /tmp/pg76t -o '-p 5434' -l /tmp/pg76t.log start"`). 세션이 바뀌면 꺼져 있다.
+  - mutmut은 answering의 큰 함수가 변형당 수 분이라 범위를 좁혀 돌린다(#82와 같이 다룰 것).
+  - 제안(PM): `design/tools/check.py`에 `pageerror` 세기, 후보 요청 기록 정기 정리 작업 이슈.
+- **다음 시작점**: QA 2차 결과 → PR. 그다음 `docs/architecture/contracts/answers.md` "닉네임 규칙"·`PUT /me/nickname` 2b 전/후 초안.
+
+---
+
+## 2026-12-06 — #76 둘째 덩어리 준비: 사람 아이콘·닉네임 요구사항 확정, 계약 직전 (PM, designer, planner, test-designer)
+
+브랜치 `feat/76-chunk2`(PR #93 머지 전 머리 244f0b1 위에 쌓음 → **PR 전에 main 8cd5d3e 위로 다시 쌓기**: `git rebase --onto origin/main 244f0b1`). push 전.
+
+- **한 일**
+  - PR #93(문자 제한 + 첫 덩어리) 대표 승인으로 squash 머지(8cd5d3e). `acceptance-change` 라벨은 대표 지시로 PM이 붙임.
+  - 계약: 볼 수 없는 계정의 SELECT 결과 행에도 닉네임 없음(aca8637, answers.md 2곳·seasons.md `GET /invites/{code}`), 인수 테스트 35a10f4(37개, 변형 8개 중 6개는 기존 테스트가 못 잡던 것). **구현은 이미 지킴 → QA 필요**(이 브랜치 PR에서).
+  - `features.json` `reveal-hidden` 단계 2 "트리 API" → "답 목록 API"(대표 승인).
+  - 사람 아이콘: 부위 표 `design/current/person-icon-parts.md`(키 9개), 그림판 `design/current/person-icon-board.html`, 요구사항 `docs/product/requirements/person-icon-nickname.md`(확정, N1–N16 답).
+- **결정 (12-06 대표, 원문 `docs/design/mobile-a4.md` 12-06 절)**
+  - 아이콘은 서비스 전체에서 하나(비교 키 8자리: 목도리 색 뺌, 380,160가지). 서버가 전체에서 안 쓰인 것 중 무작위로 뽑음(한 번에 후보 8개, 1분 10번·1시간 100번). 후보 잡아 두지 않음, 저장 때 겹치면 409 + 새 후보. 닉네임과 같은 요청으로 저장.
+  - 계정에 하나 + 옷차림 층(목도리는 시즌 테마가 두름, 색은 계정). 바꾸기는 아지트(1/8), 닉네임과 같게(어디서나 지금 아이콘, 전 것 30일 잡아 둠).
+  - 남의 닉네임·아이콘은 그 시즌 함께한 사람·주인에게만. 함께한 사람의 아지트에 갈 수 있음(1/8). 답에도 아이콘.
+  - 계정 삭제 뒤 닉네임·아이콘 비교 키 30일 잡아 둠(처리방침 문장 필요).
+  - 작은 그림은 머리 실루엣만 더함(안경·귀마개는 6px 이하에서 안 읽힘). 장식 42px, 목록 42px.
+  - "마당에서 가장 달라 보이게" 뽑기는 뺌.
+- **남은 일 (순서)**
+  1. designer: 그림판 "안 D(머리 실루엣만)"과 숫자(진행 중이었음, 결과는 그림판 md). 끝나면 커밋.
+  2. 브랜치를 main 위로 다시 쌓기.
+  3. **둘째 덩어리 계약 전/후 초안 → 대표 승인**: 닉네임 규칙(띄어쓰기 무시 — `nickname_key`에서 U+0020 빼기, 막는 이름 목록, 바꾼 이름 30일, 30일에 한 번, 되돌리기), 처음 짓기 = 닉네임 + 아이콘 9개 키 필수(`PUT /me/nickname` 나누기), 후보 요청 API, 꾸밈말 제안 API(제한 1분 10번·1시간 100번 추천), `participants`·`AnswerItem`에 아이콘, 409 아이콘 겹침, 볼 수 없는 계정 SQL 행에 아이콘 없음. `features.json` `account-nickname` 문장 변경 + 새 기능(사람 아이콘) 전/후 승인. 크면 2a(아이콘·처음 짓기)·2b(닉네임 보강·바꾸기)로 나눈다.
+  4. 막는 이름·꾸밈말 목록(content-writer 첫 판, 대표 확인).
+  5. 그다음 /feature: test-designer → backend-dev 설계 메모 → db-reviewer(유일 제약, 잡아 두기 표, 후보 8개를 쿼리 하나로) → 구현 → db-reviewer 3c → QA(안티패턴 표, N+1, 쿼리 수, EXPLAIN).
+- **막힌 것 / 메모**
+  - 다른 세션 몫: `docs/architecture/web-client-scene.md` 3절 "웹이 뽑는다" → 서버 후보(frontend-dev), `docs/design/flows.md` v3(Q1-6·Q1-8·Q0-7 덮임, C-2·3·33·34·35 풀림), `flow-01-entry.html` 아이콘 번호·머리색·목록 크기.
+  - 용어집 추가 제안(PM): 사람 아이콘, 꾸밈말, 잡아 둔 이름, 옷차림 층, "다른 계정"(보는 계정 자신 제외).
+  - 테스트 DB: 5434 임시 클러스터(`su postgres`, `/usr/lib/postgresql/16/bin`). 세션이 바뀌면 다시 띄운다(앞 노트 방법).
+- **다음 시작점**: `docs/product/requirements/person-icon-nickname.md` → `docs/architecture/contracts/answers.md` 닉네임 절 전/후 초안.
+
+---
+
+## 2026-12-06 — #64 솔라피 문자 발송기 `SMS_SENDER=solapi` (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/64-solapi-sender`(main 8575902를 merge). PR `Closes #64`, `acceptance-change` 라벨 필요.
+
+- **한 일**
+  - 계약 0c7c854(server-foundation "실행 환경"·"`app.sms`", contracts/auth.md), 명확화 de14598(test-designer 모호점 8개).
+  - 인수 테스트 e1d68ca·dfd981f·4a5cfa6(`test_sms_solapi*.py`, `support_solapi.py`, `test_sms_text_length.py`, conftest가 `SOLAPI_*`를 비움). 솔라피는 127.0.0.1 가짜 서버와 `httpx.MockTransport`로만, `block_real_solapi`가 실제 이름 풀이를 막음.
+  - 구현 9a02c61(httpx 런타임 의존성), 7b23eb3(`SmsSendError`, `SolapiSender`, mutmut `only_mutate`에 `app/sms.py`), d68879f(main 선택), 문서 4ee9fc3·9468db0(deploy.md 5·6·8·10, README, .env.example, overview.md, ADR 0005), f61b4f4(단위 테스트).
+  - **QA 1차 반려**(문서: 운영 기본 uvicorn에서는 `app` INFO가 안 보이는데 deploy.md·README가 INFO `SMS sender: solapi` 확인을 적음) → 9468db0. 권고였던 90바이트 단문 테스트 4a5cfa6 추가 → **2차 통과**. pytest 4081 통과(1차), 부분 720 통과(2차), 수동 뮤턴트 10개 모두 잡힘, mutmut sms 242개 중 230 죽음·12 동등 변형.
+- **결정**
+  - 대표(12-06): 문자 본문 지금 문구 그대로(로그인 53바이트, 삭제 74바이트, cp949). 재시도는 연결을 못 맺은 경우(`ConnectError`·`ConnectTimeout`)만 1번. 시도당 5초. 계약 승인.
+  - PM: `type=SMS` 고정(90바이트 넘으면 장문 대신 `rejected`). main에 SOLAPI_* 검사를 private로 따로 두고 hypothesis로 생성자 규칙과 일치 확인(새 공개 이름 없음). connect 제한도 5초(새 상수 없음). 시도마다 새 `AsyncClient`(`trust_env=False`, 리다이렉트 안 따라감). DB 변경 없음 → db-reviewer 생략. 서명 date의 벽시계는 프로토콜 값이라 backend.md "벽시계 금지"의 예외(코드 주석).
+- **남은 일 / 대표 확인**
+  1. 대표: 솔라피 가입·발신번호 등록·충전·키 발급, Secret 세 개 등록, 재배포, 10단계 6번 첫 실제 발송 확인(비용·승인).
+  2. 대표: 솔라피 API 키 **허용 IP를 켜면 Cloud Run에서 막힌다**(나가는 IP 고정 아님). 끄거나 고정 IP NAT(비용).
+  3. 대표 판단(QA 권고): connect 제한과 시도 제한이 같은 5초라 SYN이 버려지는 경우는 `timeout`이 되고 재시도하지 않는다. 재시도는 연결 거부·DNS 실패에만 걸린다. 블랙홀도 재시도하려면 connect 제한 2–3초(최악 지연 약 7–8초, 계약 변경).
+  4. 낮음: 응답 본문 크기 상한 없음, deploy.md에 버그 경로 ERROR `SMS sender SOLAPI rejected the settings` 한 줄 추가, README 긴 줄 정리.
+  5. 운영 로그 수준(`app` INFO가 운영에서 안 보임)을 정할지 별도 이슈 검토.
+- **막힌 것**: 없음. 실제 솔라피 요청·발송·계정 설정은 하지 않음.
+- **다음 시작점**: PR 머지 뒤 대표의 솔라피 설정 → `docs/ops/deploy.md` 5·8·10단계. 코드 쪽 다음 작업은 #76 둘째 덩어리(위 노트).
+
+---
+
+## 2026-12-06 — #90 main 합치기 + #110 남은 시간 폭 테스트 (PM, frontend-dev, test-designer, qa-reviewer)
+
+브랜치 `feat/87-ui-parts`(PR #90).
+
+- **한 일**:
+  - main(#92 장면 엔진)을 합침(ea70bfd). #90 `/demo/*`(부품)와 #92 `/dev/*`(장면)가 같은 플래그 `VITE_DEMO_ROUTES=1`을 씀 → 빌드 출력 `build-demo/`, `PW_PORT`, `reuseExistingServer: false`는 main 쪽으로, 두 데모 경로 모두 데모 빌드에만. node vitest는 `tests/acceptance/ui/**`를 exclude(브라우저 전용). CI "인수 테스트가 playwright 대상에 있는지"가 `sheet.e2e.ts`도 확인.
+  - #110(dd9c530): 폭을 처음 잴 때 Gothic A1 700이 아직 안 올라와 대체 글꼴로 잼(35.328 → 34.047px). `tests/acceptance/ui/helpers.ts`의 `fontLoaded`로 재기 전에 글꼴 로딩을 기다림. 기준 0.5px 그대로, 20/20 통과.
+  - `web-client-scene.md` 4-6: 빌드는 셸 변수로만, 개발 서버는 `.env.development`(QA 반려 사유, PM이 고침).
+- **결정과 이유**:
+  - tabular-nums는 폭 테스트가 아니라 같은 파일의 style 검사가 지킨다. Gothic A1 700은 숫자 폭이 원래 같아서 폭으로는 잡을 수 없다(PM, (a)안).
+- **남은 일**:
+  - CI `acceptance-guard`는 `server/tests/acceptance/`만 본다. 웹 인수 테스트 변경도 보게 넓힐 것(후속 이슈).
+  - `fontLoaded`를 다른 실제 렌더 크기 검사에도 쓸지 test-designer가 볼 것.
+  - #87 노트의 "#89에서 인수 테스트 실행 방식 통일"은 아직.
+- **다음 시작점**: PR #94(`feat/89-flow-01`)에 main 합치기.
+
+---
+
+## 2026-12-06 — #21 확정안 흐름 02(공개 전 마당과 답 쓰기) + flows.md 명세 v3 (PM, designer, planner, content-writer)
+
+브랜치 둘: `design/21-flow-02`(시안·결정 기록·system.md), `docs/21-flows-v3`(flows.md·용어집·로드맵·AGENTS·vision·이 노트).
+
+- **한 일**:
+  - 흐름 02 확정안 `design/current/flow-02-before.html·md`. 원본(proto-yard, final 2장, choices-1204 판 5) 복사 → 정해진 것만 바꿈, "기존 시안과 다른 점" 표(결정 날짜). 정지 화면 32장. PM이 `check.py` 직접 실행: 흐름 01·02 두 테마 문제 0. 아티팩트 "흐름 02 — 공개 전 마당과 답 쓰기"(claude.ai/artifact/1fUQeiuE4jQJfmZV3HDBof).
+  - 흐름 01 시안·`system.md`: 동사 "남기기" 통일, 마당 머리 시즌 이름 두 줄, 보조 버튼 기준을 12-04 2-A로, 다시 시도 버튼 세기 규칙(5-1).
+  - `docs/design/flows.md` 명세 v3: 12-05·12-06 결정 반영, 부록 결정 대조표(mobile-a4 대표 결정 전부 + 로드맵 18–21 + #76 댓글). 읽기 아티팩트 v3(claude.ai/artifact/A6DbbZmMMvCjShM6W8g5R9)는 12-06 반영 전 판이다.
+  - 용어집: 걸다 → 남기다, 한마디 동작 쓰기, 새 말 넷(함께하지 않은 사람, 뒷모습, 다른 얼굴, 웹 첫 주소 화면), 닉네임 "이름" 예외. AGENTS·vision "답을 적어 남기기". 로드맵: 계정 삭제 화면을 12/25 "반드시"로.
+- **결정**: `docs/design/mobile-a4.md` "12-06 대표 결정" 1–5차(흐름 02 고를 것, 초대 입구 C, 동사 남기기, 계정 삭제 화면 12/25, 다시 시도 자리·세기, 시즌 이름 두 줄, flows v3 ❓ 다수).
+- **남은 일**:
+  - flows.md ❓ 61개(막음 20). 급한 것: Q7-14(함께하지 않은 사람이 공개 후 얼굴 장식을 누르면), Q12-4(삭제 유예 7일 동안 보이는 것, 개인정보 → 대표 승인), Q5-12(보관 질문을 30개에 세나, 추천 B로 바뀜).
+  - C-52: `docs/product/requirements/account-delete.md`(11-18 "바로 삭제, 웹 화면 범위 밖")가 12-05 E·12-06 결정과 다름 → planner가 요구사항을 고친다. `features.json`에 계정 삭제 화면 작업 추가(PM 제안, 대표 확인).
+  - 자리 문구 전부(흐름 02 md "문구" 표: 마감 한 줄, 저장했어요, 다시 남겼어요, 나만 보기 설명, "로그인하면 바로 남아요" 등) → 세션 A(content-writer).
+  - `a4-base.css`에 `.btn.line` 옮기기(system.md 12절 순서). flows.md는 2400줄을 넘어 절별로 나누기 제안.
+  - 흐름 02 md "PM 확인"의 계약에 없는 것(질문 30개·100자, 구역·보탠 사람, 나만 보는 채로 본문 고치기, 보태기 마감 시각) → #76 다음 덩어리.
+- **막힌 것**: 없음.
+- **다음 시작점**: 두 PR 머지(대표 승인) 뒤 claude.ai 프로젝트 문서 `session-prompts.md`의 "흐름 02가 확정된 뒤 연다" 줄: A(문구), 흐름 03, 흐름 04. 흐름 03은 `design/current/proto-yard.html`과 `docs/design/flows.md` 6·7절부터.
+
+---
+
+## 2026-12-06 — #95 좁은 화면 사람 버튼 겹침 없애기 (PM, designer, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/95-narrow-seats`(#88 위에 쌓음).
+
+- **결정(대표, 12-06)**: 앞줄 자리 수 = floor(W/48)(최대 8), 남는 자리는 뒷줄로. 겹치는 곳이 남으면 누른 점에서 가장 가까운 버튼. 48px 하한 유지. 근거: WCAG 2.2 SC 2.5.8, 겹침 띠 자체를 없애는 것이 오탭을 줄인다.
+- **PM 확정**: 288px 미만도 6+4(뒷줄 칸이 넷 — 5+5는 밑동·선물을 가림). 남는 겹침 (288−W)/5 px는 가장 가까운 버튼으로.
+- **한 일**: designer가 proto-yard.md·html에 "좁은 화면 자리 배치"(줄별 자리 수, B0–B3 칸, 자리→칸 고정, 버튼 밀기, 트리 아래끝 먼저 깎기, 화면별 표)를 정했다(14a8406). test-designer가 인수 테스트를 더했다(3a4eeb4, acceptance-change). frontend-dev가 seats.ts(폭으로 계산), hit.ts(뒷줄 버튼별 밀기, treeBox 순서, pickPersonAt), Scene.svelte(클릭 좌표로 가장 가까운 사람), watch.ts(첫 구도 즉시)를 고쳤다(824cc6a).
+- **검수**: qa-reviewer 통과. vitest 354(장면 인수 254), e2e 82, 반복 222/222. 변형 18개 중 17개 잡힘. 288px 이상 실제 브라우저에서 버튼 겹침 0, 키보드 11개 모두 자기 버튼.
+- **남은 일**(#98에 더함): watch.ts 첫 구도 즉시 계산을 지키는 테스트 없음(되돌려도 통과), 240px 띠 가장자리 0.5px 안 마우스 클릭 오판(좌표를 버튼 안으로 당겨 pickPersonAt). 7+3 뒷줄 한쪽 치우침, 뒷줄 안쪽이 트리 맨 아래 층 양쪽을 가림(designer #96).
+- **다음 시작점**: #98, #96.
+
+---
+
+## 2026-12-05 — #89 흐름 01: 초대 링크로 들어와 답 쓰고 로그인해서 걸기 (PM, frontend-dev, test-designer, qa-reviewer)
+
+브랜치 `feat/89-flow-01` = `feat/87-ui-parts` + 머지(`feat/88-scene-engine`, `chore/86-openapi-schemas`). 브랜치 쌓기 한 단계 규칙을 넘는다(두 PR을 합쳐야 해서). main 병합 순서: #85 → #91·#90·#92 → 이 PR.
+
+- **한 일**
+  - 통합(frontend-dev): #87·#88 인수 테스트 실행 방식을 하나로(`npm run test` = node, 장면 인수 포함 / `npm run test:acceptance` = 브라우저, 부품 인수 / `npm run test:e2e` = Playwright, `build-demo/`). 데모 플래그는 개발 서버 `.env.development`, 빌드는 셸 변수. API 타입을 #86 스키마로 다시 만들고 `AnswerItemWire`를 생성 타입 별칭으로.
+  - 인수 테스트(test-designer, 58bd20c): `web/tests/acceptance/flow-01/` Playwright 88개. API는 `page.route`로 흉내(운영 같은 빌드).
+  - 구현(frontend-dev): `/`(코드 입구), `/i/[code]`(마당·불러오는 중·링크 오류·끊김·말풍선·첫 진입 안내), 질문 시트, 종이 글쓰기(쓰던 글 저장), 로그인 시트(번호 → 인증번호 → 닉네임), 걸기(POST/PATCH, 실패 띠, 두 번 눌러도 한 번), 쿠키 세션(`/auth/me`), 상태별 모의 API(개발 전용, 로그 끔).
+- **main 합치기(12-06, PM·frontend-dev·qa-reviewer)**: #90·#91·#92가 squash로 들어가 add/add 충돌 39개 → #94가 세 브랜치를 합친 52b091d 기준으로 파일별 3방향 합치기. QA 1차 반려(1ebf06f `AnswerItemWire` 생성 타입 별칭이 빠짐) → bc0c6fb로 되돌림. 모의 API를 #76 계약 모양으로(1a529d4: `people_count`, `answer_count` 없음, 공개 전 answers는 내 답만). 12-06 결정과 어긋나는 곳(남기기, 뒷모습, `fake-api.ts` 응답 모양)은 #116.
+- **결정과 이유**: 말풍선 위 트리 누름은 지나가 시트가 열림(flow-01 12-05 기준). 초대 말풍선은 주인 닉네임 없는 임시 문구(API에 없음). 공개일 질문은 공개 전 처음 온 사람에게도 숨김. ❓ 13개는 구현하지 않거나 정보를 덜 보이는 쪽(목록은 PR #89 본문). 글쓰기는 경로 대신 shallow 기록.
+- **검수**: qa-reviewer 1차 반려(smoke 저장소 검사 불안정 12/20 실패, 개발 콘솔에 MSW가 번호·인증번호·본문을 찍음) → 수정 → 2차 통과. lint 0, check 0/0, test 273, 인수(부품) 228, e2e 264/264, smoke 반복 80/80. 수동 변형 6개 모두 잡힘. 3탭 확인. `web-flow-01-entry` passes true.
+- **남은 일**
+  - designer: 시트가 올라오는 220ms 동안 줄 목록 숨김을 남길지, 질문 시트 제목 고정 vs 칸 따라 바꾸기(proto-yard 222행), 실패 띠 색·토스트 자리·꺼진 "새 시즌 만들기".
+  - test-designer(acceptance-change): `write.e2e.ts` 줄 순서 측정을 시트가 멈춘 뒤로, 시트 셀렉터(b 결정에 따라).
+  - frontend-dev: `network.test.ts` 첫 테스트가 실제 설정으로 걷게, MSW 미처리 경고 소음, `maxlength`(UTF-16) vs 계약(코드 포인트).
+  - backend-dev: `InviteSeason`에 주인 닉네임, 공개일 질문 문장 안 주기, 쿠키 세션·CORS `Expose-Headers: Retry-After`(#80). (공개 전 `answer_count` 빼기는 #76 첫 덩어리 #93으로 끝남)
+  - planner: flows 2절 말풍선 분기, 1-A 끊김 줄, 4절 429 줄을 12-05 결정에 맞추기, Q0-5·Q3-8 결정.
+  - content-writer: `features/*/messages.ts` 임시 문구 전부.
+- **막힌 것**: 없음. 쿠키 속성 확인은 실제 서버 쿠키(#80) 뒤.
+- **다음 시작점**: 로그인 뒤 `/`(내 시즌 목록), 시즌 만들기 화면, 사람 아이콘. 파일: `web/src/routes/i/[code]/+page.svelte`, `web/src/lib/features/season/Yard.svelte`, `web/src/lib/features/auth/LoginSheet.svelte`.
+
+---
+
 ## 2026-12-05 — #76 계약 정리: 문자 요청 제한 + 첫 덩어리(공개 전 숨기기) (PM, test-designer, backend-dev, db-reviewer, qa-reviewer, planner, designer)
 
 브랜치 `feat/76-otp-request-limits`. main bb67938(#83) 위로 다시 쌓았다(서버·계약 변경 없는 docs 커밋들이라 테스트 영향 없음). PR은 `Refs #76`(이슈는 마지막 덩어리에서 닫는다).
@@ -87,6 +498,71 @@
   - `docs/design/flows.md`는 다른 세션(v3)이 고치는 중이라 이번에 건드리지 않음. planner 메모: 공개 전 화면에 개수·"OO님이 걸었어요" 없음, 함께한 사람 분기 셋(닉네임 목록 / 사람 수 / 닉네임 없는 주인).
   - QA 권고(낮음): `list-pagination.md` 18·20·40줄 "트리 조회/트리"(#69 이전 이름) → "시즌 요약"·"답 목록"(planner). `features.json` `reveal-hidden` 단계 2 "트리 API"는 문장 변경이라 대표 승인 필요. 볼 수 없는 계정의 SQL 결과 행에 닉네임 없음을 계약·인수 테스트로 올릴지 대표 판단(지금은 단위 테스트만). mutmut 빠른 설정(바뀐 함수 + 단위 테스트, 약 15분)은 #82와 함께.
 - **다음 시작점**: 첫 덩어리 QA 결과 → `features.json`, PR. 그다음 둘째 덩어리 계약 초안(`docs/architecture/contracts/answers.md` 닉네임 절, 새 아이콘 필드).
+
+---
+
+## 2026-12-05 — #88 장면 엔진 첫 단계 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/88-scene-engine`(#84 위에 쌓음).
+
+- **한 일**: test-designer가 인수 테스트(`web/tests/acceptance/scene/`, 단위 168개, e2e 36개)를 먼저 썼다(4bf8dfb). frontend-dev가 `lib/scene`(SceneInput·ScenePerson, pickScale·sceneGeom, 사람 자리 10칸, 누르는 곳, 그리기, 팔레트, 움직임 줄이기, 크기 바뀜 감시, bake, Scene.svelte)과 데모 `/dev/scene`을 만들었다.
+- **결정과 이유**(web-client-scene.md 2절·4절): sceneGeom height는 마당 전체 높이. 소수 DPR의 T는 CSS 칸(D/dpr). left·top은 기기 픽셀로 반올림. 사람 자리는 시안 값. state는 'waiting'만. 트리 위 투명 겹침은 생략(덮개 검사가 실제 픽셀 색으로 확인). 사람 버튼은 반올림 전 그림 가운데 기준, 48px 하한 우선. "나" 표는 누르기를 받지 않는다. 데모는 `VITE_DEMO_ROUTES=1` 빌드에서만.
+- **검수**: qa-reviewer 1차 통과(권고) → 버튼 겹침·CI grep 수정 → 2차 반려("나" 표가 뒷줄 버튼 누르기를 가로챔, 처음부터 있던 문제) → 수정 → 3차 통과. vitest 261, e2e 48, check 0/0.
+- **남은 일**: (대표·designer) 장면 폭 384px 미만에서 앞줄 이웃 버튼이 (384−W)/7 px 겹친다(360: 3.43px, 320: 9.14px). 앞줄 인원 줄이기·두 줄·사람 버튼 48px 예외 중 결정 필요. 시안과 다른 점(트리 위 별빛·불빛 번짐 생략, 임시 사람 그림) 확인. (test-designer) 인수 테스트 README의 틀린 문장, 기기 픽셀 반올림·그림 밀림·"나" 표 피하기 테스트 보강. 사람 아이콘·연출은 다음 이슈.
+- **막힌 것**: 없음.
+- **다음 시작점**: #89(흐름 01). #87과 인수 테스트 실행 방식을 #89 통합에서 맞춘다.
+
+---
+
+## 2026-12-05 — #86 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마 (PM, backend-dev, qa-reviewer)
+
+브랜치 `chore/86-openapi-schemas`(main 위).
+
+- **한 일**: 엔드포인트 20개에 `response_model`·`status_code`(201·202·204)·`responses`(실제 오류 코드)·`openapi_extra`(요청 본문·쿼리)를 달았다. `Error`(`{"error": str}`) 컴포넌트, 401 `WWW-Authenticate`·429 `Retry-After` 헤더, 자동 422 제거. `tests/unit/test_openapi.py` 15개(상태 코드 스냅샷, 계약 키, 실제 응답을 문서 모델로 strict 검증).
+- **결정과 이유**: 모든 분기가 `Response`를 직접 반환하므로 FastAPI가 `response_model` 직렬화를 건너뛴다. 응답은 바이트 단위로 같다(85개 요청 비교, QA가 별도 worktree로 재현). 본문·쿼리는 지금처럼 직접 읽고 문서에만 적었다(선언하면 422와 검사 순서가 바뀜). 문서 모델은 모듈 안 `_` 이름, 컴포넌트 이름은 `create_model` 첫 인자. 요청 단계 3a는 DB 변경 없음이라 db-reviewer 생략.
+- **검수**: qa-reviewer 통과. ruff·format·mypy 통과, pytest 3705 passed, acceptance diff 0, 수동 변형 9/9 잡힘. mutmut·마이그레이션 왕복은 services·security·migrations 변경 없음이라 해당 없음.
+- **남은 일**: 계약에 없는 컴포넌트 이름 20개(`LoginResult` 등)가 웹 생성 타입에 드러난다. 계약 쪽에 "OpenAPI 스키마 이름" 목록을 올리고 용어집과 대조할지 대표 판단. 503 경로 실제 응답 검사 한 줄, `/health/db` 503 Literal 분리(권고). 엔드포인트별 오류 코드 enum은 후속.
+- **다음 시작점**: #89가 `web/src/lib/api/openapi.json`을 이 스키마로 다시 만들고 `AnswerItemWire`를 `components['schemas']['AnswerItem']`로 바꾼다.
+
+---
+
+## 2026-12-05 — #87 화면 부품 (PM, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/87-ui-parts`(#84 위에 쌓음).
+
+- **한 일**: test-designer가 인수 테스트(`web/tests/acceptance/ui/`, Vitest 브라우저 모드 228개, e2e 40개)를 먼저 썼다(2d652e7). frontend-dev가 시트(settle·끌기·inert·뒤로 가기), Field·MaskedInput·caret, ScreenHead·BottomAction·TabBar, viewport(`--kb`), 남은 시간(deadline·Countdown), 번호·코드·인증번호 마스크, waitKind, 쓰던 글(draft), messages 자리, 데모 경로 `/demo/sheet`를 만들었다. #85 권고 3건 반영.
+- **결정과 이유**: 마스크·waitKind는 설계 문서 경로(features/auth, features/season). 문구는 임시, 확정은 content-writer. test-designer 모호점 해석 채택(web-client-parts.md 적용 절). 데모 경로는 `VITE_DEMO_ROUTES=1`에서만, 운영 404. 인수 테스트는 브라우저가 필요해 `npm run test:acceptance`로 분리, CI가 따로 돌고 `ci-steps.test.ts`가 누락을 잡는다. TabBar href는 `resolve(href as ...)` 단언으로 둠(인수 테스트 props가 string).
+- **검수**: qa-reviewer 통과. lint 0, check 788/0/0, vitest 68, 인수 228, e2e 48.
+- **남은 일**: (test-designer, acceptance-change) 90ms 멈춤 규칙 테스트 강화, draft 30일 0ms 경계. (frontend-dev) TabBar href 타입 좁히기, playwright 포트 환경변수(#88이 `PW_PORT` 도입 — 합칠 때 맞춤), 화면 이슈에서 watchKeyboard·draft 연결. 웹 배포 절차에 "플래그 없는 깨끗한 빌드".
+- **막힌 것**: 없음.
+- **다음 시작점**: #89(흐름 01). #87과 #88은 인수 테스트 실행 방식이 다르다(#88은 `test.include`에 acceptance). #89에서 합칠 때 하나로 맞춘다.
+
+---
+
+## 2026-12-05 — #84 웹 뼈대 (PM, frontend-dev, qa-reviewer)
+
+브랜치 `feat/84-web-skeleton`.
+
+- **한 일**: frontend-dev가 `web/`에 SvelteKit 3 SPA 뼈대를 세웠다(단계별 커밋 7개). 화면·장면 엔진·부품은 없다.
+  - adapter-static, `ssr=false`, fallback `index.html`. 폴더 경계 ESLint(import-x `no-restricted-paths`, `fetch`·`localStorage`·`@capacitor/*` 자리 제한, `{@html}`·placeholder 금지)와 금지 18건·허용 6건 테스트.
+  - `lib/ui/tokens.css`와 a4-base.css 일치 테스트, 자체 호스팅 글꼴, `.theme-night`·`.theme-fir`.
+  - `lib/api`: OpenAPI 스냅샷 + `openapi-typescript` 생성 타입(커밋, CI가 `git diff`로 최신 확인), `credentials:'include'`·`cache:'no-store'`, MSW 3 모의 API(개발 + `VITE_MOCK_API=1`만, 운영 빌드에 없음).
+  - `lib/platform` 인터페이스와 웹 구현(앱은 빈 자리). 원칙 검사(13px, 48px 틀, 공개 전 본문 타입, 저장소 금지 키). Playwright 설정·스모크.
+  - `static/_headers` + 빌드 뒤 CSP 해시 채우기, CI 작업 `web`·`web-e2e`.
+- **결정과 이유**
+  - TypeScript 6.0.3: svelte-check·typescript-eslint가 7을 아직 받지 않는다.
+  - SvelteKit 3: 설정은 `vite.config.ts`, `$lib` 대신 `#lib`.
+  - `+layout.ts` → `platform.session` 어긋남: 의존 표는 두고 넘기는 자리를 `features/auth`의 `startSession()`으로 옮겼다(web-client.md 2-2·2-3, -auth 4절 고침).
+  - CSP에 `style-src 'unsafe-inline'`, `img-src data: blob:`을 더했다(근거 web-client-auth.md 2-5).
+  - Context7은 이 세션에서 닿지 않아(MCP 없음, 프록시 차단) node_modules 타입 정의·공식 문서로 확인했다.
+- **남은 일**
+  1. backend-dev 이슈: OpenAPI에 요청·응답 모델, 실제 상태 코드, `{"error"}` 스키마. 지금은 모든 응답이 빈 200이라 생성 타입이 경로 이름만 쓸모 있다. 답 응답 모양은 계약 문서를 손으로 옮겼다.
+  2. 웹: `lib/api/errors.ts`, `report.ts`, axe 대비 검사, stylelint 13px, WebKit 실행, 파비콘(designer).
+  3. CI에서 `web-e2e`(Playwright 브라우저 설치)를 실제로 확인.
+  4. 정책 제안: `acceptance-guard`가 `web/tests/acceptance/`도 보게.
+  5. 용어집 후보: 모의 API, 보안 헤더, 기기 저장.
+- **막힌 것**: 이 환경에서 Playwright 브라우저 다운로드 실패(시스템 Chrome으로 대신 통과), brotli 없음(Galmuri는 woff).
+- **다음 시작점**: 다음 이슈 후보 — 부품(`lib/ui`), 장면 엔진(`lib/scene`), 흐름 01 화면(`/i/[code]`). 파일: `web/src/lib/api/answers.ts`, `web/src/lib/platform/types.ts`, `web/eslint.config.js`.
 
 ---
 

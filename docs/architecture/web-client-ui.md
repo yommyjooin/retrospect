@@ -21,6 +21,7 @@
 - 옮기지 않는 것: `.phone`의 폭·높이, `.status`, `.kb`, `.toolbar` 같은 시안 그림 전용 규칙.
 - 면 글자색: 시안의 `.phone`(색 테마 바탕 위)과 `.paper`·`.card`·`.sheet`(종이 위) 규칙을 웹에서는 `.surface-theme`, `.surface-paper` 두 클래스로 옮긴다(추천 이름). 값은 system.md 1-4 그대로다.
 - 맞춤 테스트(Vitest): 두 파일에서 같은 이름의 사용자 정의 속성을 읽어 값을 비교한다. 다르면 실패한다. designer가 `a4-base.css`를 고치면 frontend-dev가 같은 PR이나 다음 PR에서 `tokens.css`를 맞춘다.
+- 적용(#84): `web/src/lib/ui/tokens.css`. 시안 `.phone` → `.surface-theme`, `.paper`(·`.card`·`.sheet`) → `.surface-paper`. 맞춤 테스트는 `web/tests/rules/tokens-match.test.ts`다. 값은 공백과 16진 대소문자만 무시하고 비교한다. `tokens.css`에 시안에 없는 선택자를 두지 않는다.
 - 장면 엔진은 색 테마의 색을 그릴 때 `getComputedStyle(장면 요소).getPropertyValue('--bg')`로 읽는다. 픽셀 그림 고유 색(나무, 눈, 하늘 #0C1230)은 `lib/scene/palette.ts`에 둔다.
 - 화면 코드는 `font-size`를 따로 적지 않고 역할 토큰(`font: var(--t-body)`)을 쓴다(flow-01-entry.md "토큰과 부품").
 
@@ -38,8 +39,12 @@
 | F1 직접 올리기(`web/static/fonts/`, 같은 출처) | CSP `font-src 'self'`. 제3자 요청 없음. 앱은 오프라인에서도 글꼴이 있다 | 하위 집합 만드는 빌드 단계가 하나 는다 |
 | F2 Google Fonts CSS | 조각 나누기가 이미 되어 있다 | 제3자 요청(접속 IP가 나간다). CSP에 외부 출처를 연다. 앱이 오프라인이면 글꼴이 없다. Galmuri는 Google Fonts에 없다(가정) |
 
-- 추천: F1. 하위 집합은 `pyftsubset`(design/tools와 같은 도구)으로 만든다.
-- 가정: 세 글꼴의 라이선스가 웹 글꼴로 올리기를 허락한다(SIL OFL로 알고 있다). 첫 PR에서 각 저장소의 라이선스 파일을 확인한다.
+- 결정(#84): F1. 모든 글꼴 파일을 웹과 같은 출처에서 준다. 외부 글꼴 CDN을 쓰지 않는다.
+- 적용(#84, `web/src/lib/ui/fonts.css`):
+  1. Gothic A1 400·700, Black Han Sans: npm `@fontsource/gothic-a1`·`@fontsource/black-han-sans`(5.3.0)의 CSS를 import한다. 이 패키지는 `unicode-range`로 나눈 woff2 조각과 `font-display: swap`을 이미 갖고 있다. Vite가 조각을 `_app/immutable/assets/`로 묶는다. 그래서 `pyftsubset` 단계가 없다.
+  2. `"Title Fill"`: `web/scripts/gen-title-fill.mjs`가 Gothic A1 800 조각 CSS의 글꼴 이름을 바꾸고 굵기 서술자를 뺀 `fonts/title-fill.css`를 만든다. 테스트(`web/tests/rules/fonts.test.ts`)가 파일이 최신인지 본다.
+  3. Galmuri14: `web/scripts/subset-galmuri.sh`가 `pyftsubset`으로 ASCII + `scripts/galmuri-chars.txt`의 글자만 남긴 `static/fonts/galmuri14-stamp.woff`(약 9KB)를 만든다. 결과 파일을 커밋한다. 도장 글자를 더하는 화면 작업은 글자 목록을 고치고 스크립트를 다시 돌린다. woff2가 아니라 woff다. 이유: 이 환경에 brotli가 없다.
+- 확인한 사실(#84): 세 글꼴 모두 SIL OFL 1.1이다(각 패키지 `LICENSE`, `package.json` `license`). Reserved Font Name은 없다. Galmuri 하위 집합 옆에 라이선스(`static/fonts/Galmuri-OFL.txt`)를 둔다.
 - `font-display`: 본문은 `swap`. 간판체도 `swap`. 글꼴이 늦게 와도 글이 먼저 보인다.
 - 장면을 이미지로 구울 때(`web-client-scene.md` 1-3 `bake.ts`)는 `document.fonts.load()`가 끝난 뒤 그린다. 이유: 캔버스는 글꼴이 오기 전 대체 글꼴로 굳어 버린다.
 
@@ -47,7 +52,7 @@
 
 - 결정: 색 테마는 시즌 주인이 시즌마다 고른다. 첫 시즌은 남색 고정이다(12-04 Q0-2). 기본은 남색이다(11-18).
 - 단위: 시즌 화면(마당, 글쓰기 헤더, 공개일 연출, 지난 시즌)의 맨 바깥 요소에 `theme-night` 또는 `theme-fir` 클래스를 단다. `routes/i/[code]/+layout.svelte`가 정한다.
-- 시즌 밖 화면(첫 주소, 아지트, 하늘, 더보기, 아래 탭): 남색. 결정(12-03): 아래 탭 바는 어디서나 색 테마의 색이다.
+- 시즌 밖 화면(첫 주소, 아지트, 하늘, 더보기, 아래 탭): 남색. 적용(#84): `web/src/app.html`의 `<html class="theme-night surface-theme">`이 기본이다. 결정(12-03): 아래 탭 바는 어디서나 색 테마의 색이다.
 - 사실: 계약에 색 테마 칸이 없다. `Season.theme`는 용어집에서 "주제 글"이다(flows 부딪침 C-10). 그래서 웹은 `Season.theme`를 색 테마로 읽지 않는다. 색 테마 칸이 계약에 생길 때까지 모든 시즌은 남색이다.
 - 강조색은 색 테마를 따른다(12-04): 남색 = 주황, 초록 = 노랑. `--cta`가 색 테마 클래스에서 바뀌므로 부품 코드는 분기하지 않는다.
 
@@ -71,6 +76,8 @@
 5. 레이아웃이 함께 줄어드는 환경(Android Chrome, Capacitor)에서는 `--kb`가 0이 된다. iOS Safari에서만 키보드 높이가 된다. 그래서 코드 길이 하나다.
 - 가정: iOS Safari에서 입력칸에 포커스하면 페이지가 스크롤되어 `offsetTop`이 생긴다. 4단계 식이 그것을 뺀다. 실제 기기로 확인한다(아이폰 1대 이상).
 - 키보드 높이를 숫자로 고정하지 않는다. 시안의 336px는 그림 값이다(flow-01-entry.md "키보드가 열렸을 때").
+- 적용(#87): `web/src/lib/ui/viewport.ts`의 `watchKeyboard()`(액션이 아니라 함수다. 멈추는 함수를 돌려준다). 시작할 때 한 번 적고 `visualViewport`의 `resize`·`scroll`, `window`의 `resize`에 다시 적는다. `<html>`에 `--kb: NNpx`를 적고, 키보드가 있을 때(`--kb` > 0)만 `data-kb` 속성을 단다. CSS는 `var(--kb, 0px)`로 읽는다. 앱 시작 때 한 번 부르는 자리는 첫 화면 이슈에서 정한다.
+- 적용(#89): `routes/+layout.svelte`의 `$effect`가 `watchKeyboard()`를 한 번 부른다.
 
 ### 2-3. 부품과 액션 (추천 이름)
 
@@ -81,8 +88,10 @@
 | `Sheet` | 최대 높이 = 보이는 높이 − 56px. 안의 입력은 키보드 위로 | system.md 6절, 8-4 |
 | `TabBar` | `--kb` > 0이면 숨긴다 | system.md 8-4 |
 | `use:autofocus` | 종이 글쓰기, 번호 칸, 인증번호 칸에만. 닉네임 칸에는 주지 않는다 | flow-01-entry.md 356행(system.md 8-4는 번호 칸을 넣지 않는다, `web-client-rules.md` 3-4) |
-| `PaperWriter`(종이 글쓰기) | "걸기"는 헤더 오른쪽이라 늘 보인다. 아래 줄("…로 걸어요")은 키보드 바로 위 | system.md 8-4 |
+| `PaperWriter`(종이 글쓰기) | "남기기"는 헤더 오른쪽이라 늘 보인다. 아래 줄("…로 남겨요")은 키보드 바로 위 | system.md 8-4 |
 
+- 적용(#89): `PaperWriter`는 `features/answer/PaperWriter.svelte`다(화면 전체 종이, 머리의 "남기기", 아래 줄은 `--kb` 위). 저절로 포커스는 `use:autofocus` 액션 대신 그 화면이 마운트 때 `focus()`한다: 글쓰기 입력칸, 번호 칸, 인증번호 칸. 닉네임 칸은 주지 않는다. 토스트는 `lib/ui/Toast.svelte`(`role="status"` 자리는 늘 있고 글이 있을 때만 보인다, 2초). `FormScroll`(닉네임 짓기 스크롤 규칙 `fitNick`)은 아직 없다: 닉네임 짓기는 로그인 시트 안 한 스크롤 영역이다(남은 것).
+- 적용(#87): `BottomAction`은 `bottom: calc(max(var(--kb), env(safe-area-inset-bottom)) + 12px)`다. 키보드가 있으면 안전 영역은 키보드 뒤라 `--kb`가 더 크다. `TabBar`(props `items: { href, label }[]`, `current`)는 `html[data-kb]`에서 `display: none`이다. 지금 탭은 `aria-current="page"`와 밑줄(색만으로 알리지 않음). `href`는 앱 경로이고 `TabBar`가 SvelteKit `resolve()`로 기본 경로를 붙인다(lint `svelte/no-navigation-without-resolve`). 경로가 경로 표에 있는지는 쓰는 쪽이 맞춘다. `FormScroll`, `use:autofocus`, `PaperWriter`는 그 화면 이슈에서 만든다.
 - 입력칸 글자는 16px 이상이다(system.md 1-5 규칙 7). 이유: 아이폰은 16px 미만 칸에 포커스하면 화면을 확대한다.
 - 입력 속성(`type`, `inputmode`, `enterkeyhint`, `autocomplete`)은 system.md 8-2와 flow-01-entry.md "입력 칸 규칙"을 따른다. 둘이 다른 곳(번호 `autocomplete`, 저절로 포커스 범위)은 나중 문서인 flow-01을 따른다. 차이 목록은 `web-client-rules.md` 3-4. 번호·초대 코드·인증번호 마스크(커서, 붙여넣기, 한글 IME, 보낼 값)는 `web-client-parts.md` 3절.
 
@@ -97,15 +106,18 @@
 - 입력 부품 `Field`는 `label`과 `error` 두 글 자리만 받는다. `placeholder` 속성을 받지 않는다(9-3 자리표시자 없음).
 - 칸 아래는 오류 자리다. 오류가 없으면 비어 있다. 오류 글은 `aria-describedby`로 칸에 잇고 칸에 `aria-invalid="true"`를 단다(system.md 8-1).
 - 화면 머리 부품 `ScreenHead`는 `title`과 `line`(0개 또는 1개)만 받는다(9-1 "제목, 한 줄, 오류").
+- 적용(#87): `web/src/lib/ui/Field.svelte`(props `label`, `error`, `value`, 나머지 input 속성. `placeholder`는 props 타입에 없고 실행 중에도 버린다). id는 `$props.id()`로 만들어 한 화면의 칸끼리 겹치지 않는다. 오류 자리 `<p role="alert">`는 늘 있고 오류가 없으면 비어 있다. 오류가 있을 때만 `aria-invalid="true"`와 `aria-describedby`를 단다. 바탕은 종이(`.surface-paper`) 위를 기준으로 대비를 맞춘다(PM 결정: test-designer 해석 채택). `web/src/lib/ui/ScreenHead.svelte`(props `title`, `line?`. 제목은 `<h1>` `--t-screen`, 한 줄은 `--t-body` `--tx-sub`).
 - 예외(결정 12-05, mobile-a4.md 221행): 종이 글쓰기의 흐린 안내 "떠오르는 대로 한 줄이면 충분해요"는 둔다. system.md 9-6과 flow-01-entry.md "PM 확인 4"는 아직 미정으로 적혀 있다(문서 차이, `web-client-rules.md` 3-4). `PaperWriter`만 이 글을 그린다. 입력칸 `placeholder`가 아니라 빈 종이 위 글로 그린다(대비 4.5:1을 지킬 수 있게).
 
 ### 3-2. 오류 코드 → 문구
 
 - 결정(frontend.md 2절): 문구는 `features/<기능>/messages.ts`에 모은다. 문구 자체는 content-writer가 쓴다.
 - 기능과 상관없는 문구(연결 끊김, `unavailable`, 모르는 오류)는 `lib/ui/messages.ts`에 둔다(추천).
+- 적용(#87): `web/src/lib/ui/messages.ts`에 자리(키)와 임시 문구만 둔다: `commonMessages`(`offlineTitle`, `offlineLine`, `retry`, `unavailable`, `unknown`), `waitMessages`(`short`, `hour`, `day`, `locked`). 임시 문구는 flow-01-entry.md 339·342행을 그대로 옮겼다. `unavailable`·`unknown`은 문서에 문구가 없어 "임시"로 표시했다. 문구 확정은 content-writer 몫이다.
 - 같은 오류 코드도 엔드포인트마다 뜻이 다르다(예: `invalid_code`는 로그인 확인과 계정 삭제 확인). 그래서 표의 키는 "엔드포인트 + 코드"다.
 - 타입: 생성된 OpenAPI 타입에는 오류 코드 목록이 없다(가정: 서버가 오류 본문 스키마를 문자열로만 낸다). 그래서 `lib/api/errors.ts`에 계약 문서의 오류 코드를 엔드포인트별 문자열 유니언으로 적는다. 각 `messages.ts`는 `satisfies Record<그 엔드포인트의 코드, string>`으로 빠진 코드가 없게 한다.
 - 모르는 코드가 오면 `lib/ui/messages.ts`의 일반 문구를 보인다. 응답 본문을 화면에 그대로 보이지 않는다.
+- 적용(#89): 문구는 `features/auth/messages.ts`(로그인·닉네임), `features/season/messages.ts`(마당·링크 오류·첫 주소), `features/answer/messages.ts`(질문 시트·글쓰기·토스트)에 임시 문구로 모았다(flow-01-entry.md "문구" 표의 자리 문구). 오류 키는 "엔드포인트 + 코드" 문자열이다. `lib/api/errors.ts`의 코드 유니언과 `satisfies` 검사는 아직 없다(남은 것). 요청 결과는 `lib/api/result.ts`의 `send()`가 `{ ok, status, error, retryAfter }`로 바꾼다(끊김은 `status: 0`, `error: 'network'`). 연결 끊김은 `commonMessages.offlineTitle`, 그 밖의 실패는 `commonMessages.unavailable`을 칸 아래에 보인다.
 
 ### 3-3. 429 `Retry-After`로 문구 고르기 (12-05 결정: 계약을 바꾸지 않고 길이로 짐작)
 
@@ -122,6 +134,7 @@
 - 헤더를 못 읽으면(없음, 숫자 아님): 추천은 `short` 60초다. 이유: 다시 받기 간격과 같아 가장 흔한 경우다. 틀리면 다음 요청이 다시 429를 받아 바로잡힌다.
 - 기다림은 빨간 오류가 아니라 기다림 꼬리표(`role="status"`, 먹 글)다. 남은 초를 스크린리더 실시간 알림으로 읽지 않는다(flow-01-entry.md).
 - 시각("오후 5시 41분부터")은 쓰지 않는다(12-05).
+- 적용(#87): `web/src/lib/features/auth/wait.ts`. `endpoint`는 `'POST /auth/otp/request'` 같은 "메서드 경로" 문자열(타입 `WaitEndpoint`)이다. 헤더가 없거나 숫자가 아니면(`null`, `NaN`) 받기 요청은 `short`, 확인 요청은 `locked`다. 고르기는 이 함수, 문구는 `lib/ui/messages.ts`의 `waitMessages`다.
 
 ## 4. 장면 엔진
 

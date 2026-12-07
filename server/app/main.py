@@ -8,7 +8,8 @@
 
 문자 발송기(#47): `sms_sender`를 주면 그것을 쓴다. 주지 않으면 lifespan에서(시작할 때마다)
 `SMS_SENDER`를 한 번 읽는다. `console`(앞뒤 ASCII 공백류 제거, ASCII 대소문자 무시)이면
-`ConsoleSender()`, 그 밖이면 발송기 없음이다. 그때 `POST /auth/otp/request`와
+`ConsoleSender()`, `solapi`이고 `SOLAPI_*` 세 값이 맞으면 `SolapiSender`(#64, INFO 한 줄), 그 밖이면
+발송기 없음이다(WARNING 한 줄, 값 없이). 그때 `POST /auth/otp/request`와
 `POST /me/delete/otp`는 503이다.
 
 전역 오류 처리(#47): 잡히지 않은 예외는 `_CatchAll`이 `503 {"error": "unavailable"}`으로 바꾸고
@@ -16,10 +17,17 @@
 `exception_handler(Exception)`는 `ServerErrorMiddleware`가 응답 뒤 예외를 다시 올리므로 쓰지 않는다.
 
 웹(#80): `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`(CSRF,
-`app.api.web_session`)와 `_WebHeaders`(CORS, 캐시 금지)에 같은 집합을 준다.
+`app.features.auth`의 웹 세션)와 `_WebHeaders`(CORS, 캐시 금지)에 같은 집합을 준다.
 같은 때 `ORIGIN_SECRET`을 한 번 읽어 `_OriginGuard`(기본 주소 직접 접근 막기, 가장 바깥)를 건다.
 
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
+
+OpenAPI(#86): 라우터가 엔드포인트마다 성공 모델과 오류 상태 코드를 적는다.
+엔드포인트는 모든 분기에서 `Response`를 직접 돌려주므로 FastAPI는 `response_model`로
+응답을 거르거나 바꾸지 않는다(문서에만 쓴다). `_Api.openapi`가 공통 오류 본문 `Error`
+(`{"error": str}`)를 한 번 넣고, 내용이 없는 4xx·5xx 응답에 그 스키마와 헤더
+(401 `WWW-Authenticate`, 429 `Retry-After`)를 단다. 경로 파라미터가 모두 `str`이라
+실제로 나지 않는 FastAPI 자동 `422`는 지운다.
 """
 
 from __future__ import annotations
@@ -32,29 +40,28 @@ import re
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
-from typing import Final
+from typing import Any, Final, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
-from pydantic import ValidationError
+from pydantic import ConfigDict, Field, ValidationError, create_model
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from app.api.account_delete import AccountDeleteDeps
-from app.api.account_delete import router as account_delete_router
-from app.api.answers import AnswerDeps, answers_router, invite_answers_router, me_router
-from app.api.auth import AuthDeps
-from app.api.auth import router as auth_router
-from app.api.common import log_failure, unavailable
-from app.api.seasons import SeasonDeps, invites_router, seasons_router
 from app.config import DatabaseSettings, Settings
+from app.core.http import log_failure, unavailable
 from app.db.session import create_engine, create_sessionmaker
+from app.features.accounts import AccountDeps, delete_router, nickname_router, suggestion_words
+from app.features.answers import AnswerDeps, answers_router, invite_answers_router, people_count
+from app.features.auth import AuthDeps
+from app.features.auth import router as auth_router
+from app.features.seasons import SeasonDeps, invites_router, seasons_router
 from app.invite_codes import generate_invite_code
 from app.security.keys import PhoneCrypto, load_phone_crypto
-from app.sms import ConsoleSender, SmsSender
+from app.sms import ConsoleSender, SmsSender, SolapiSender
 
 logger = logging.getLogger(__name__)
 
@@ -86,6 +93,88 @@ _UNGUARDED_PATH: Final = "/health"
 # ASGI WebSocket 거절 응답 확장과, 그것이 없을 때 닫기 코드(정책 위반).
 _WS_DENIAL: Final = "websocket.http.response"
 _WS_POLICY_VIOLATION: Final = 1008
+
+_HealthState = Literal["ok", "unavailable"]
+
+
+# 오류 본문. 모든 엔드포인트의 4xx·5xx가 이 모양이다(`/health/db`의 503만 예외, server-foundation).
+_Error = create_model(
+    "Error",
+    __config__=ConfigDict(extra="forbid"),
+    error=(str, Field(description="오류 코드. 엔드포인트별 코드는 응답 설명에 있다.")),
+)
+_ERROR_REF: Final = {"$ref": "#/components/schemas/Error"}
+_ERROR_HEADERS: Final[dict[str, dict[str, Any]]] = {
+    "401": {
+        "WWW-Authenticate": {
+            "description": "항상 `Bearer`",
+            "schema": {"type": "string", "const": "Bearer"},
+        }
+    },
+    "429": {
+        "Retry-After": {
+            "description": "제한이 풀릴 때까지 남은 초(올림)",
+            "schema": {"type": "integer", "minimum": 1},
+        }
+    },
+}
+# 쿠키 출처의 상태 바꾸는 요청은 로그인이 필요한 모든 엔드포인트에서 CSRF `403 forbidden`을 받는다
+# (contracts/auth.md "웹 세션", #80). 검사가 `logged_in` 한 곳에 있으므로 문서도 여기서 한 번 단다:
+# 401을 적은 상태 변경 메서드에 403 `forbidden`을 더한다(이미 403이 있으면 설명 앞에 붙인다).
+_CSRF_METHODS: Final = frozenset({"post", "put", "patch", "delete"})
+_FORBIDDEN: Final = "`forbidden`"
+# FastAPI가 파라미터 있는 경로에 저절로 붙이는 검증 오류 응답과 그 스키마.
+_AUTO_422: Final = "422"
+_AUTO_422_SCHEMAS: Final = ("HTTPValidationError", "ValidationError")
+
+
+def _document_errors(schema: dict[str, Any]) -> dict[str, Any]:
+    """FastAPI가 만든 OpenAPI에 공통 오류 본문을 단다. 여러 번 불러도 결과가 같다."""
+    components = schema.setdefault("components", {}).setdefault("schemas", {})
+    components["Error"] = _Error.model_json_schema()
+    for operations in schema.get("paths", {}).values():
+        for method, operation in operations.items():
+            responses: dict[str, Any] = operation.get("responses", {})
+            auto = responses.get(_AUTO_422)
+            if auto is not None and auto.get("description") == "Validation Error":
+                del responses[_AUTO_422]
+            if method in _CSRF_METHODS and "401" in responses:
+                responses = _document_csrf(operation)
+            for status, response in responses.items():
+                if int(status) < 400:
+                    continue
+                response.setdefault("content", {"application/json": {"schema": dict(_ERROR_REF)}})
+                if status in _ERROR_HEADERS:
+                    response.setdefault("headers", _ERROR_HEADERS[status])
+    for name in _AUTO_422_SCHEMAS:
+        components.pop(name, None)
+    return schema
+
+
+def _document_csrf(operation: dict[str, Any]) -> dict[str, Any]:
+    """`operation`의 응답에 403 `forbidden`을 더하고 응답 dict를 돌려준다. 여러 번 불러도 같다."""
+    responses: dict[str, Any] = operation["responses"]
+    forbidden = responses.get("403")
+    if forbidden is None:
+        responses["403"] = {"description": _FORBIDDEN}
+        # 상태 코드 순서를 지킨다(문서·생성 타입이 호출마다 같게).
+        responses = dict(sorted(responses.items()))
+        operation["responses"] = responses
+    elif _FORBIDDEN not in forbidden.get("description", ""):
+        forbidden["description"] = f"{_FORBIDDEN}, {forbidden['description']}"
+    return responses
+
+
+class _Api(FastAPI):
+    def openapi(self) -> dict[str, Any]:
+        return _document_errors(super().openapi())
+
+
+# `SOLAPI_*` 규칙(server-foundation, #64). `SolapiSender` 생성자도 같은 규칙으로 검사한다.
+# 문제 있는 변수 이름을 모두 WARNING에 적으려고 여기서 값마다 따로 검사한다(app.sms의 `_` 이름은
+# 모듈 밖에서 쓰지 않는다, backend.md 2절). 두 구현이 같은지는 단위 테스트가 hypothesis로 맞춰 본다.
+_SOLAPI_CREDENTIAL: Final = re.compile(r"[A-Za-z0-9]{1,128}")
+_SOLAPI_SENDER_NUMBER: Final = re.compile(r"[0-9]{8,12}")
 
 
 def _utc_now() -> datetime:
@@ -134,14 +223,59 @@ def _phone_crypto_from_env() -> PhoneCrypto | None:
     return None
 
 
+def _solapi_value_ok(name: str, value: str | None) -> bool:
+    if value is None:
+        return False
+    core = value.strip(_SMS_SENDER_BLANKS)
+    if name == "SOLAPI_SENDER_NUMBER":
+        # 공백류를 지운 **다음** 하이픈을 지운다(de14598).
+        return _SOLAPI_SENDER_NUMBER.fullmatch(core.replace("-", "")) is not None
+    return _SOLAPI_CREDENTIAL.fullmatch(core) is not None
+
+
+def _solapi_sender_from_env() -> SmsSender | None:
+    """`SOLAPI_*` 세 값으로 `SolapiSender`. 하나라도 없거나 틀리면 WARNING 한 줄(이름만)과 None."""
+    names = ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER")
+    values = {name: os.environ.get(name) for name in names}
+    bad = [name for name in names if not _solapi_value_ok(name, values[name])]
+    if bad:
+        logger.warning(
+            "SMS sender SOLAPI is not ready (%s missing or invalid); SMS endpoints are unavailable",
+            ", ".join(bad),
+        )
+        return None
+    key, secret, number = (str(values[name]) for name in names)
+    failed = False
+    try:
+        sender = SolapiSender(key, secret, number)
+    except ValueError:  # 위 검사와 생성자 규칙이 어긋난 경우(버그). 앱은 뜨고 발송기 없음
+        failed = True
+    if failed:
+        logger.error("SMS sender SOLAPI rejected the settings; SMS endpoints are unavailable")
+        return None
+    logger.info("SMS sender: solapi")
+    return sender
+
+
 def _sms_sender_from_env() -> SmsSender | None:
     """`SMS_SENDER`로 기본 발송기를 고른다. 모르는 값이면 None(발송기 없음). 값은 남기지 않는다."""
     value = os.environ.get("SMS_SENDER", "").strip(_SMS_SENDER_BLANKS)
     # ASCII만 비교한다. casefold()는 U+017F를 s로 바꾼다. 전각 글자는 ASCII가 아니라 모르는 값.
-    if value.isascii() and value.lower() == "console":
+    name = value.lower() if value.isascii() else ""
+    if name == "console":
         return ConsoleSender()
+    if name == "solapi":
+        return _solapi_sender_from_env()
     logger.warning("SMS_SENDER is missing or unknown; SMS endpoints are unavailable")
     return None
+
+
+# `/health/db`의 본문. 200은 "ok", 503은 "unavailable"(server-foundation).
+_DatabaseHealth = create_model(
+    "DatabaseHealth",
+    __config__=ConfigDict(extra="forbid"),
+    database=(_HealthState, ...),
+)
 
 
 def _web_origins_from_env() -> frozenset[str]:
@@ -324,6 +458,9 @@ def create_app(
     clock: Callable[[], datetime] | None = None,
     invite_code_factory: Callable[[], str] | None = None,
 ) -> FastAPI:
+    # 막는 이름 목록(`app/nickname_words.toml`)을 지금 읽는다. 파일이 없거나 틀리면 여기서
+    # 예외로 끝나 앱이 시작하지 않는다(answers 계약 "막는 이름"). 읽은 목록은 프로세스에 한 번 둔다.
+    suggestion_words()
     now: Callable[[], datetime] = clock if clock is not None else _utc_now
     new_code: Callable[[], str] = (
         invite_code_factory if invite_code_factory is not None else generate_invite_code
@@ -339,20 +476,20 @@ def create_app(
         app.state.auth = None
         app.state.seasons = None
         app.state.answers = None
-        app.state.account_delete = None
+        app.state.accounts = None
         if engine is not None and crypto is not None:
             sessionmaker = create_sessionmaker(engine)
             app.state.auth = AuthDeps(sessionmaker, crypto, sender, now)
-            app.state.seasons = SeasonDeps(sessionmaker, now, new_code)
+            app.state.seasons = SeasonDeps(sessionmaker, now, new_code, people_count)
             app.state.answers = AnswerDeps(sessionmaker, now)
-            app.state.account_delete = AccountDeleteDeps(sessionmaker, crypto, sender, now)
+            app.state.accounts = AccountDeps(sessionmaker, crypto, sender, now)
         try:
             yield
         finally:
             app.state.auth = None
             app.state.seasons = None
             app.state.answers = None
-            app.state.account_delete = None
+            app.state.accounts = None
             app.state.engine = None
             if engine is not None:
                 await engine.dispose()
@@ -360,7 +497,7 @@ def create_app(
     # `create_app()`이 불릴 때 한 번 읽는다(lifespan이 아니다). CSRF와 CORS가 같은 집합을 쓴다.
     web_origins = _web_origins_from_env()
     guarding, origin_secret = _origin_secret_from_env()
-    app = FastAPI(title="Retrospect API", lifespan=lifespan)
+    app = _Api(title="Retrospect API", lifespan=lifespan)
     app.state.web_origins = web_origins
     app.add_middleware(_CatchAll)
     # 나중에 넣은 미들웨어가 바깥이다: ServerErrorMiddleware → _WebHeaders → _CatchAll → 라우터.
@@ -373,7 +510,11 @@ def create_app(
     async def health() -> dict[str, str]:
         return {"status": "ok"}
 
-    @app.get("/health/db")
+    @app.get(
+        "/health/db",
+        response_model=_DatabaseHealth,
+        responses={503: {"model": _DatabaseHealth, "description": "DB에 닿지 않음"}},
+    )
     async def health_db(request: Request) -> JSONResponse:
         engine: AsyncEngine | None = getattr(request.app.state, "engine", None)
         if engine is not None:
@@ -392,8 +533,8 @@ def create_app(
     app.include_router(seasons_router)
     app.include_router(invites_router)
     app.include_router(invite_answers_router)
-    app.include_router(me_router)
-    app.include_router(account_delete_router)
+    app.include_router(nickname_router)
+    app.include_router(delete_router)
     app.include_router(answers_router)
     return app
 

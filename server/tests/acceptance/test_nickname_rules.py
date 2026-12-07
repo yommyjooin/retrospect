@@ -5,7 +5,8 @@
 - 금지 글자(정리한 값에 하나라도 있으면 `400 invalid_nickname`): U+0000, 짝 없는 서로게이트,
   `Cc`, `Cf`(U+200D는 허용), `Co`, `Zl`, `Zp`, 한글 채움 문자 U+115F·U+1160·U+3164·U+FFA0.
 - 길이: 정리한 값이 1-20 코드 포인트.
-- 키 `nickname_key_of`: 정리한 값의 `str.lower()`에서 U+200D를 모두 지운 값. 다른 계정의 키와 같으면
+- 키 `nickname_key_of`: 정리한 값의 `str.lower()`에서 "키에서 지우는 글자"와 U+0020(#76 2b)을
+  지운 값. 다른 계정의 키와 같으면
   `409 nickname_taken`.
 - 계약의 "결과 예"는 하나씩 테스트 하나로 옮겼다.
 """
@@ -31,7 +32,9 @@ from tests.acceptance.support_answers import (
     nickname_key_of,
     nickname_precis,
     nickname_result,
+    temp_nickname,
 )
+from tests.acceptance.support_icons import fresh_icon
 
 ZWJ = "\u200d"
 VS15 = "\ufe0e"  # 텍스트 모양 선택자
@@ -73,12 +76,12 @@ async def stored_user(engine: Any, user_id: str) -> tuple[str | None, str | None
 
 def assert_collides(api: AnswerApi, first: str, second: str) -> None:
     """다른 계정이 `first`를 가진 뒤 `second`를 요청하면 409이고 아무것도 바뀌지 않는다."""
-    a = api.person()
-    b = api.person()
+    a = api.person(temp_nickname())
+    b = api.person(temp_nickname())
     saved_a = put_ok(api, a, first)
-    put_ok(api, b, "원래값")
+    original = b.nickname  # 처음 짓기만 한 계정: 센 바꾸기를 아직 할 수 있다(#76 2b)
     assert_error(api.put_nickname(b.token, {"nickname": second}), 409, "nickname_taken")
-    assert get_value(api, b) == "원래값"
+    assert get_value(api, b) == original
     assert get_value(api, a) == saved_a
 
 
@@ -96,7 +99,7 @@ def test_gini_gini_upper_gini_and_fullwidth_gini_all_collide(
 
 
 def test_fullwidth_gini_is_saved_as_halfwidth_gini(aapi: AnswerApi, auth_db: Any) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, FULLWIDTH_GINI) == "Gini"
     assert get_value(aapi, p) == "Gini"
 
@@ -133,7 +136,7 @@ async def test_contract_examples_that_are_400_invalid_nickname(
 async def test_gini_with_zwj_is_saved_with_the_zwj_and_key_gini(
     aapi: AnswerApi, auth_db: Any
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, "Gini" + ZWJ) == "Gini" + ZWJ
     assert await stored_user(auth_db, p.user_id) == ("Gini" + ZWJ, "gini")
 
@@ -144,13 +147,11 @@ def test_gini_with_zwj_collides_with_gini(aapi: AnswerApi, first: str, second: s
 
 
 @pytest.mark.parametrize(("first", "second"), [("지 니", "지니"), ("지니", "지 니")])
-def test_ji_ni_with_a_space_and_without_are_different_nicknames(
+def test_ji_ni_with_a_space_and_without_are_the_same_nickname(
     aapi: AnswerApi, first: str, second: str
 ) -> None:
-    a = aapi.person()
-    b = aapi.person()
-    assert put_ok(aapi, a, first) == first
-    assert put_ok(aapi, b, second) == second
+    # 계약 0f09585(#76 2b): 띄어쓰기는 비교에서 뺀다. 저장은 각자 쓴 모양.
+    assert_collides(aapi, first, second)
 
 
 @pytest.mark.parametrize(
@@ -164,8 +165,8 @@ def test_ji_ni_with_a_space_and_without_are_different_nicknames(
 def test_lookalike_letters_from_other_scripts_are_not_the_same_nickname(
     aapi: AnswerApi, first: str, second: str
 ) -> None:
-    a = aapi.person()
-    b = aapi.person()
+    a = aapi.person(temp_nickname())
+    b = aapi.person(temp_nickname())
     put_ok(aapi, a, first)
     assert put_ok(aapi, b, second) == second
 
@@ -189,7 +190,7 @@ def test_lookalike_letters_from_other_scripts_are_not_the_same_nickname(
 )
 def test_nfkc_is_applied_before_saving(aapi: AnswerApi, value: str, saved: str) -> None:
     assert unicodedata.normalize("NFKC", value) == saved
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, value) == saved
     assert get_value(aapi, p) == saved
 
@@ -229,13 +230,13 @@ ZS_SAMPLES = [
 @pytest.mark.parametrize("space", ZS_SAMPLES, ids=[f"U+{ord(c):04X}" for c in ZS_SAMPLES])
 def test_every_zs_space_inside_becomes_one_ascii_space(aapi: AnswerApi, space: str) -> None:
     assert unicodedata.category(space) == "Zs"
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, f"지{space}니") == "지 니"
 
 
 @pytest.mark.parametrize("space", ZS_SAMPLES, ids=[f"U+{ord(c):04X}" for c in ZS_SAMPLES])
 def test_zs_spaces_at_both_ends_are_removed(aapi: AnswerApi, space: str) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, f"{space}{space}지니{space}") == "지니"
 
 
@@ -250,7 +251,7 @@ def test_zs_spaces_at_both_ends_are_removed(aapi: AnswerApi, space: str) -> None
     ],
 )
 def test_runs_of_spaces_are_saved_as_one_space(aapi: AnswerApi, value: str, saved: str) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, value) == saved
 
 
@@ -384,12 +385,18 @@ async def test_a_forbidden_character_anywhere_is_400_and_changes_nothing(
 
 
 @pytest.mark.parametrize("char", FORBIDDEN)
-def test_an_account_without_a_nickname_stays_null_after_a_forbidden_character(
+def test_a_first_profile_with_a_forbidden_character_is_400_and_the_account_stays_null(
     aapi: AnswerApi, char: str
 ) -> None:
+    # #76 2a: 처음 짓기(`POST /me/profile`)의 닉네임도 같은 규칙(검사 ②).
     p = aapi.person()
-    assert_error(aapi.put_nickname(p.token, {"nickname": f"Gi{char}ni"}), 400, "invalid_nickname")
-    assert get_value(aapi, p) is None
+    r = aapi.post_profile(p.token, {"nickname": f"Gi{char}ni", "icon": fresh_icon()})
+    assert_error(r, 400, "invalid_nickname")
+    assert aapi.get_profile(p.token).json() == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+    }
 
 
 @pytest.mark.parametrize(
@@ -405,7 +412,7 @@ def test_an_account_without_a_nickname_stays_null_after_a_forbidden_character(
 async def test_zwj_is_allowed_and_kept_in_the_saved_value(
     aapi: AnswerApi, auth_db: Any, value: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, value) == value
     assert await stored_user(auth_db, p.user_id) == (value, nickname_key_of(value))
 
@@ -416,7 +423,7 @@ async def test_zwj_is_allowed_and_kept_in_the_saved_value(
 async def test_red_heart_with_vs16_is_saved_as_sent_and_its_key_is_the_bare_heart(
     aapi: AnswerApi, auth_db: Any
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, HEART + VS16) == HEART + VS16
     assert await stored_user(auth_db, p.user_id) == (HEART + VS16, HEART)
 
@@ -451,7 +458,7 @@ def test_values_that_differ_only_by_key_removed_characters_collide(
 async def test_vs15_and_vs16_are_allowed_kept_and_removed_from_the_key(
     aapi: AnswerApi, auth_db: Any, value: str, key: str
 ) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, value) == value
     assert await stored_user(auth_db, p.user_id) == (value, key)
 
@@ -496,7 +503,7 @@ async def test_a_value_without_a_letter_number_punctuation_or_symbol_is_400(
 def test_one_visible_character_is_enough(aapi: AnswerApi, value: str) -> None:
     expected = nickname_precis(value)
     assert nickname_result(value) == expected
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, value) == expected
 
 
@@ -521,12 +528,13 @@ async def test_a_value_whose_key_is_empty_is_400_and_changes_nothing(
     assert_error(aapi.put_nickname(p.token, {"nickname": value}), 400, "invalid_nickname")
     assert await stored_user(auth_db, p.user_id) == ("원래값", "원래값")
     q = aapi.person()
-    assert_error(aapi.put_nickname(q.token, {"nickname": value}), 400, "invalid_nickname")
+    r = aapi.post_profile(q.token, {"nickname": value, "icon": fresh_icon()})
+    assert_error(r, 400, "invalid_nickname")
     assert get_value(aapi, q) is None
 
 
 def test_a_zwj_next_to_a_visible_character_still_has_a_nonempty_key(aapi: AnswerApi) -> None:
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, ZWJ + "a" + ZWJ) == ZWJ + "a" + ZWJ
 
 
@@ -575,7 +583,7 @@ def test_a_value_of_20_code_points_after_cleaning_is_saved(
 ) -> None:
     assert len(saved) == 20
     assert nickname_result(value) == saved
-    p = aapi.person()
+    p = aapi.person(temp_nickname())
     assert put_ok(aapi, p, value) == saved
 
 
@@ -622,8 +630,8 @@ async def test_answers_show_the_cleaned_nickname(aapi: AnswerApi, auth_db: Any) 
     summary = aapi.summary_ok(me, s["invite_code"])["summary"]
     # 함께한 사람: 나와 닉네임 있는 주인. `nickname_key` 순서로 "새 이름" < "주인".
     assert summary["participants"] == [
-        {"nickname": f"새 이름{ZWJ}", "is_me": True},
-        {"nickname": "주인", "is_me": False},
+        {"nickname": f"새 이름{ZWJ}", "icon": me.icon, "is_me": True},
+        {"nickname": "주인", "icon": owner.icon, "is_me": False},
     ]
 
 
@@ -633,7 +641,8 @@ def test_the_key_helper_matches_the_contract_examples() -> None:
     assert nickname_key_of("Ä") == nickname_key_of("ä")
     assert nickname_key_of(nickname_precis("Gini" + ZWJ)) == "gini"
     assert nickname_precis("지  니") == "지 니"
-    assert nickname_key_of("지 니") != nickname_key_of("지니")
+    assert nickname_key_of("지 니") == nickname_key_of("지니")  # 0f09585
+    assert nickname_key_of("포근한 털실") == nickname_key_of("포근한털실") == "포근한털실"
     for bad in ("Gini\u200b", "Gi\u202eni", "\u3164", "지\t니", ZWJ):
         assert nickname_result(bad) is None
     for bad in ("\u034f", "\ufe00", "\ufdd0", "\u0378"):

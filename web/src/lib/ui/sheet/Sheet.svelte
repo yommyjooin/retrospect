@@ -1,0 +1,327 @@
+<!--
+  시트 틀(web-client-parts.md 1절, proto-yard.md "질문 시트 두 높이", system.md 6절). 기능을 모른다.
+  - 두 높이: 기본(공개 전 위끝 max(56px, 100% − 620px), tall이면 15%)과 전체 화면(위끝 0). sizable일 때만 손잡이가 있다.
+  - 손잡이: 누르기(Enter·Space 포함)로 오가고, 끌면 위끝이 손가락을 따른다. 놓으면 settle()이 고른다.
+  - 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)는 onclose로 알리기만 한다. history는 쓰는 쪽이 다룬다
+    (열 때 pushState, 높이 바꾸기 replaceState, 닫기 history.back(), web-client-parts.md 1-3 "뒤로 가기").
+  - 시트가 놓이는 곳은 뷰포트다. 아래 끝은 키보드(--kb) 위, 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px).
+  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스, 사라지면 연 요소로 돌려준다.
+-->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { settle, type SheetSize } from './settle';
+
+	type Props = {
+		title: string;
+		size?: SheetSize;
+		/** 두 높이(손잡이). 한 높이 시트는 false. */
+		sizable?: boolean;
+		/** 공개 후 기본 높이(위끝 15%). */
+		tall?: boolean;
+		onclose: () => void;
+		children: Snippet;
+	};
+
+	let {
+		title,
+		size = $bindable('base'),
+		sizable = false,
+		tall = false,
+		onclose,
+		children
+	}: Props = $props();
+
+	const uid = $props.id();
+	const titleId = `${uid}-title`;
+
+	let root: HTMLElement;
+	let closeButton: HTMLButtonElement;
+
+	/** 끄는 동안 위끝(px). null이면 높이(size)대로 놓인다. */
+	let dragTop = $state<number | null>(null);
+	/** 끄는 동안 가림막 짙기(0–1). */
+	let backdropOpacity = $state(1);
+
+	/** CSS의 기본 위끝과 같은 식(아래 style의 --base-top). 끌기 계산에만 쓴다. */
+	function baseTopPx(hostHeight: number): number {
+		return tall ? hostHeight * 0.15 : Math.max(56, hostHeight - 620);
+	}
+
+	// --- 열기·닫기: 포커스와 inert ---
+	$effect(() => {
+		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const inerted: HTMLElement[] = [];
+		for (let node: HTMLElement | null = root; node && node !== document.body; node = node.parentElement) {
+			const parent: HTMLElement | null = node.parentElement;
+			if (!parent) break;
+			for (const sibling of parent.children) {
+				if (sibling !== node && sibling instanceof HTMLElement && !sibling.inert) {
+					sibling.inert = true;
+					inerted.push(sibling);
+				}
+			}
+		}
+		closeButton.focus();
+		return () => {
+			for (const el of inerted) el.inert = false;
+			if (opener?.isConnected) opener.focus();
+		};
+	});
+
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && !e.defaultPrevented) {
+			e.preventDefault();
+			onclose();
+		}
+	}
+
+	// --- 손잡이: 누르기와 끌기 ---
+	type Drag = {
+		pointerId: number;
+		startY: number;
+		startTop: number;
+		start: SheetSize;
+		hostHeight: number;
+		baseTop: number;
+		samples: { t: number; y: number }[];
+	};
+	let drag: Drag | null = null;
+	/** 끌기로 끝난 뒤 따라오는 click을 누르기로 세지 않는다. */
+	let suppressClick = false;
+	/** 이 시간 안의 움직임으로만 속도를 잰다. 멈췄다 놓으면 0이다(1-3 "90ms 멈췄다 놓으면 튕김이 아니다"). */
+	const VELOCITY_WINDOW_MS = 90;
+
+	function toggle() {
+		size = size === 'full' ? 'base' : 'full';
+	}
+
+	function onHandleClick() {
+		if (suppressClick) {
+			suppressClick = false;
+			return;
+		}
+		toggle();
+	}
+
+	function onpointerdown(e: PointerEvent & { currentTarget: HTMLButtonElement }) {
+		if (e.button !== 0) return;
+		suppressClick = false;
+		const hostHeight = window.innerHeight;
+		const startTop = e.currentTarget.closest('[role=dialog]')!.getBoundingClientRect().top;
+		e.currentTarget.setPointerCapture(e.pointerId);
+		drag = {
+			pointerId: e.pointerId,
+			startY: e.clientY,
+			startTop,
+			start: size,
+			hostHeight,
+			baseTop: baseTopPx(hostHeight),
+			samples: [{ t: e.timeStamp, y: e.clientY }]
+		};
+	}
+
+	function topFor(d: Drag, y: number): number {
+		return Math.min(d.hostHeight, Math.max(0, d.startTop + (y - d.startY)));
+	}
+
+	function onpointermove(e: PointerEvent) {
+		const d = drag;
+		if (!d || e.pointerId !== d.pointerId) return;
+		d.samples.push({ t: e.timeStamp, y: e.clientY });
+		if (d.samples.length > 20) d.samples.shift();
+		const top = topFor(d, e.clientY);
+		dragTop = top;
+		const below = Math.max(0, top - d.baseTop);
+		backdropOpacity = Math.max(0, 1 - below / Math.max(1, d.hostHeight - d.baseTop));
+	}
+
+	function velocity(d: Drag, t: number, y: number): number {
+		const recent = d.samples.filter((s) => t - s.t <= VELOCITY_WINDOW_MS);
+		const first = recent[0];
+		if (!first) return 0;
+		const dt = t - first.t;
+		if (dt <= 0) return 0;
+		return (y - first.y) / dt;
+	}
+
+	function onpointerup(e: PointerEvent) {
+		const d = drag;
+		if (!d || e.pointerId !== d.pointerId) return;
+		drag = null;
+		const result = settle({
+			start: d.start,
+			topPx: topFor(d, e.clientY),
+			baseTopPx: d.baseTop,
+			hostHeightPx: d.hostHeight,
+			velocityPxPerMs: velocity(d, e.timeStamp, e.clientY),
+			movedPx: Math.abs(e.clientY - d.startY)
+		});
+		backdropOpacity = 1;
+		dragTop = null;
+		if (result === 'tap') return; // 뒤따르는 click이 높이를 바꾼다.
+		suppressClick = true;
+		if (result === 'closed') onclose();
+		else size = result;
+	}
+
+	function onpointercancel(e: PointerEvent) {
+		if (drag && e.pointerId === drag.pointerId) {
+			drag = null;
+			dragTop = null;
+			backdropOpacity = 1;
+		}
+	}
+</script>
+
+<svelte:window {onkeydown} />
+
+<div class="sheet-root" bind:this={root}>
+	<!-- 가림막: 누르면 닫기. 키보드 사용자는 Esc·닫기 버튼으로 닫는다. -->
+	<div
+		class="backdrop"
+		aria-hidden="true"
+		style:opacity={backdropOpacity}
+		onclick={onclose}
+	></div>
+	<div
+		class="sheet surface-paper"
+		class:full={size === 'full'}
+		class:tall
+		class:dragging={dragTop !== null}
+		style:--drag-top={dragTop === null ? undefined : `${dragTop}px`}
+		role="dialog"
+		aria-modal="true"
+		aria-labelledby={titleId}
+	>
+		{#if sizable}
+			<button
+				type="button"
+				class="handle"
+				aria-label={size === 'full' ? '원래 크기로' : '크게 보기'}
+				onclick={onHandleClick}
+				{onpointerdown}
+				{onpointermove}
+				{onpointerup}
+				{onpointercancel}
+			>
+				<span class="grip" aria-hidden="true"></span>
+			</button>
+		{:else}
+			<div class="grip-space" aria-hidden="true"></div>
+		{/if}
+		<div class="head">
+			<h2 id={titleId}>{title}</h2>
+			<button type="button" class="close" bind:this={closeButton} onclick={onclose}>닫기</button>
+		</div>
+		<div class="body">
+			{@render children()}
+		</div>
+	</div>
+</div>
+
+<style>
+	.sheet-root {
+		position: fixed;
+		inset: 0;
+		z-index: 20;
+	}
+	.backdrop {
+		position: fixed;
+		inset: 0;
+		background: rgb(0 0 0 / 0.45);
+		animation: fade-in 200ms ease-out;
+	}
+	.sheet {
+		/* 기본 위끝. baseTopPx()와 같은 식이다. */
+		--base-top: max(56px, calc(100dvh - 620px));
+		--size-top: var(--base-top);
+		position: fixed;
+		left: 0;
+		right: 0;
+		/* 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px). --kb가 0이면 min(...)이 0이다. */
+		top: max(var(--drag-top, var(--size-top)), min(56px, calc(var(--kb, 0px) * 1000)));
+		bottom: var(--kb, 0px);
+		display: flex;
+		flex-direction: column;
+		background: var(--paper);
+		color: var(--tx);
+		border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+		transition: top 220ms ease-out;
+		animation: slide-in 220ms ease-out;
+	}
+	.sheet.tall {
+		--base-top: 15dvh;
+	}
+	.sheet.full {
+		--size-top: 0px;
+	}
+	.sheet.dragging {
+		transition: none;
+	}
+	.handle {
+		align-self: center;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		width: 96px;
+		height: 48px;
+		flex: none;
+		border: 0;
+		background: none;
+		cursor: grab;
+		touch-action: none;
+	}
+	.grip {
+		width: 40px;
+		height: 5px;
+		border-radius: 3px;
+		background: var(--meta);
+	}
+	.grip-space {
+		height: 16px;
+		flex: none;
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 8px 8px var(--pad);
+	}
+	h2 {
+		flex: 1;
+		font: var(--t-title);
+		color: var(--tx);
+	}
+	.close {
+		min-width: 48px;
+		min-height: 48px;
+		padding: 0 12px;
+		border: 0;
+		background: none;
+		color: var(--tx);
+		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.body {
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		overscroll-behavior: contain;
+		padding: 0 var(--pad) env(safe-area-inset-bottom, 0px);
+	}
+	/* 시트 안 누르는 것은 48px 이상(rules 1-3). 내용 부품이 따로 정하지 않아도 지킨다. */
+	.body :global(:is(button, a[href], [role='button'])) {
+		min-width: 48px;
+		min-height: 48px;
+	}
+	@keyframes slide-in {
+		from {
+			transform: translateY(100%);
+		}
+	}
+	@keyframes fade-in {
+		from {
+			opacity: 0;
+		}
+	}
+</style>

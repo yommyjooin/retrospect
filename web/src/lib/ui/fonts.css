@@ -1,0 +1,16 @@
+/* 글꼴(web-client-ui.md 1-2 F1). 모두 같은 출처 파일이다. 외부 글꼴 CDN을 쓰지 않는다(D-6, CSP font-src 'self').
+   - Gothic A1 400·700, Black Han Sans: @fontsource 패키지(OFL-1.1)의 unicode-range woff2 조각. 빌드가 _app/immutable/assets로 묶는다.
+   - Title Fill: Gothic A1 800 조각을 다른 이름으로 가리킨다(fonts/title-fill.css, scripts/gen-title-fill.mjs).
+   - Galmuri14: 도장 글자만 남긴 하위 집합(static/fonts/galmuri14-stamp.woff, scripts/subset-galmuri.sh). */
+@import '@fontsource/gothic-a1/400.css';
+@import '@fontsource/gothic-a1/700.css';
+@import '@fontsource/black-han-sans/400.css';
+@import './fonts/title-fill.css';
+
+@font-face {
+	font-family: 'Galmuri14';
+	font-style: normal;
+	font-weight: 400;
+	font-display: swap;
+	src: url('/fonts/galmuri14-stamp.woff') format('woff');
+}
