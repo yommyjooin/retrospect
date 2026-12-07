@@ -24,7 +24,7 @@
 - **결정과 이유**: 쿼리·인덱스·인수 테스트 그대로. 계약(8개 이하면 정확히 전부)상 둘째 가지는 키 공간 전체를 봐야 하고, 정수 `generate_series` 변형도 빠르지 않았다. `SERIAL_TESTS` 직렬 러너는 유지(병렬에서는 픽스처도 시간 제한을 넘는다). ci.yml 주석을 고치고, 대표 결정(12-07)으로 CI 테스트 DB에 느린 쿼리 기록(`log_min_duration_statement`·`auto_explain` 1초, 계획만)을 켬.
 - **남은 일**: 픽스처 속도 #158(test-designer, `acceptance-change`, 12/25 뒤). 키 사용률 지표·기준선 50% #159(측정 #122에 넣기).
 - **다음 시작점**: 없음(이 PR 머지로 #150 닫힘).
-## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 검수 대기
+## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 머지됨(#156)
 
 브랜치 `test/152-alembic-inprocess`. `acceptance-change` 라벨 필요(대표).
 
