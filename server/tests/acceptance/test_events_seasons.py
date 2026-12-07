@@ -6,7 +6,9 @@
 - `invite_opened`: `GET /invites/{code}` `200`에서 하나. `season_id`, `season_phase`(그 요청의
   `clock()`이 `reveal_at`보다 앞이면 `before_reveal`, 같거나 뒤면 `after_reveal`), `signed_in`
   (`Authorization` 헤더가 있거나 `__Host-session` 쿠키가 있으면 값과 상관없이 `true`).
-  세션을 조회하지 않는다(쿼리 수가 같다). `clock()`이 naive거나 예외를 올려도 응답은 `200`.
+  세션을 조회하지 않는다(쿼리 수가 같다).
+- (#137) 형식이 맞는 코드로 시즌을 찾은 뒤 `clock()`이 naive거나 예외를 올리면 응답은
+  `503 {"error": "unavailable"}`이고 `invite_opened` 줄은 남지 않는다.
 - 형식이 틀린·없는·`private` 코드의 `404`, DB 오류 `503`, `ORIGIN_SECRET` `404`에는 없다.
 """
 
@@ -210,26 +212,40 @@ def test_invite_opened_phase_is_before_reveal_one_microsecond_before_and_after_a
     assert opened(w, code)["season_phase"] == "after_reveal"
 
 
-def test_invite_is_200_even_when_the_clock_is_naive(logs_app_factory: LogsAppFactory) -> None:
-    """이벤트 줄은 정하지 않는다(남아도 남지 않아도 된다). 응답만 본다."""
+def test_invite_with_a_naive_clock_is_503_and_leaves_no_invite_opened(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    """#137: 공개 전 공개일 질문 숨기기에 시각이 필요하다. naive면 `503`이고 줄이 없다."""
     w = logs_app_factory()
     code = w.new_season(w.person("주인"))["invite_code"]
     w.clock.set(datetime(2031, 3, 20, 12, 0, 0))  # noqa: DTZ001 - 일부러 naive
-    r = w.client.get(f"/invites/{code}")
-    assert r.status_code == 200, r.text
-    assert_invite_season(r.json()["season"])
+    with capture_lines() as cap:
+        r = w.client.get(f"/invites/{code}")
+    assert r.status_code == 503, r.text
+    assert r.json() == {"error": "unavailable"}
+    assert_no_events(cap)
 
 
-def test_invite_is_200_even_when_the_clock_raises(logs_app_factory: LogsAppFactory) -> None:
+def test_invite_with_a_raising_clock_is_503_and_leaves_no_invite_opened(
+    logs_app_factory: LogsAppFactory,
+) -> None:
     clock = RaisingClock()
     w = logs_app_factory(app_clock=clock, raise_server_exceptions=False)
     code = w.new_season(w.person("주인"))["invite_code"]
     clock.exc = RuntimeError("clock broke")
     try:
-        r = w.client.get(f"/invites/{code}")
+        with capture_lines() as cap:
+            r = w.client.get(f"/invites/{code}")
     finally:
         clock.exc = None
-    assert r.status_code == 200, r.text
+    assert r.status_code == 503, r.text
+    assert r.json() == {"error": "unavailable"}
+    assert_no_events(cap)
+    with capture_lines() as cap:
+        ok = w.client.get(f"/invites/{code}")
+    assert ok.status_code == 200, ok.text
+    assert_invite_season(ok.json()["season"])
+    assert_one_event(cap, "invite_opened")
 
 
 async def test_invite_404_for_malformed_missing_and_private_codes_leaves_no_event(
