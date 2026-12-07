@@ -619,3 +619,26 @@ async def test_season_question_set_is_not_null(make: Factory, db: Any) -> None:
                 },
             )
         await s.rollback()
+
+
+async def test_an_orm_season_without_question_set_is_custom(make: Factory) -> None:
+    owner = await make.user()
+    season = await make.season(owner)
+    assert season.question_set == "custom"
+
+
+async def test_an_orm_season_with_question_set_none_is_an_integrity_error(
+    make: Factory, session: Any
+) -> None:
+    # 계약: `question_set=None`을 명시하면 채우지 않는다(NOT NULL 위반, invite_code와 같다).
+    owner = await make.user()
+    session.add(
+        Season(
+            owner_user_id=owner.id,
+            title="t",
+            reveal_at=datetime(2031, 12, 25, tzinfo=KST),
+            question_set=None,
+        )
+    )
+    with pytest.raises(IntegrityError):
+        await session.flush()
