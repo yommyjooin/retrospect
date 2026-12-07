@@ -14,7 +14,7 @@ tools: Read, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7_
    - 번호·인증번호·답 본문이 로그에 남지 않는가
    - 달성 여부, 점수, 랭킹 같은 요소가 생기지 않았는가
 4. 문서 동기화: 동작이 바뀌었는데 `docs/`가 그대로면 반려한다.
-5. `progress.md`에 핸드오프 노트가 있는가.
+5. `progress/`에 이 작업의 노트 파일이 있는가. `progress.md`를 고쳤으면 반려한다.
 6. 확증편향 점검 (`docs/engineering/testing.md`):
    - 계약 문서의 각 문장마다 그것을 확인하는 테스트가 있는가. 없는 것을 목록으로.
    - 인수 테스트(`server/tests/acceptance/`)가 구현 브랜치에서 바뀌지 않았는가 (`git diff`로 확인).
