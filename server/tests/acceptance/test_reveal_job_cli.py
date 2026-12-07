@@ -1,8 +1,9 @@
 """계약: `docs/architecture/contracts/reveal-job.md` (#173) "`python -m app.jobs.reveal`".
 
 - `DATABASE_URL`로 엔진을 만들고 시스템 시각으로 `run_reveal`을 한 번 돌린다.
-- 성공: 종료 코드 `0`, 표준 출력에 JSON 한 줄 `{"job": "reveal", "seasons_fixed": int,
-  "roster_rows": int}`.
+- 성공: 종료 코드 `0`, 표준 출력의 마지막 줄이 JSON `{"job": "reveal", "seasons_fixed": int,
+  "roster_rows": int}`. 그 앞에 `app.logs`의 JSON 한 줄 로그가 있을 수 있다. 어느 줄에도 금지
+  값이 없다.
 - `DATABASE_URL`이 없거나, DB에 닿지 못하거나, `run_reveal`이 예외를 올리면 종료 코드 `1`.
   출력·로그에 접속 문자열(비밀번호 포함)이 없다.
 - 출력·로그 어디에도 계정 id, 번호, 닉네임, 답 본문, 시즌 id가 없다(개수만).
@@ -56,6 +57,19 @@ def run_cli(env_overrides: dict[str, str | None]) -> subprocess.CompletedProcess
     )
 
 
+def result_line(result: subprocess.CompletedProcess[str]) -> dict[str, Any]:
+    """표준 출력의 마지막 줄(결과 JSON). 그 앞 줄은 모두 `app.logs`의 JSON 한 줄 로그다."""
+    lines = result.stdout.splitlines()
+    assert lines, (result.stdout, result.stderr)
+    for line in lines[:-1]:
+        log = json.loads(line)
+        assert isinstance(log, dict), line
+        assert log.get("job") != "reveal" or "seasons_fixed" not in log, "결과 줄은 마지막 하나"
+    payload = json.loads(lines[-1])
+    assert isinstance(payload, dict), lines[-1]
+    return payload
+
+
 def _leaks(result: subprocess.CompletedProcess[str], secrets: dict[str, str]) -> list[str]:
     out = result.stdout + result.stderr
     return [name for name, value in secrets.items() if value and value in out]
@@ -89,7 +103,7 @@ async def _seed(dapi: DeleteApi, engine: Any) -> tuple[dict[str, str], list[uuid
     return secrets, [s.id for s in past], 2
 
 
-async def test_cli_fixes_due_seasons_and_prints_one_json_line(
+async def test_cli_fixes_due_seasons_and_prints_the_result_json_as_the_last_line(
     dapi: DeleteApi, auth_db: Any, migrated: str
 ) -> None:
     secrets, past, rows = await _seed(dapi, auth_db)
@@ -97,9 +111,7 @@ async def test_cli_fixes_due_seasons_and_prints_one_json_line(
     result = run_cli({"DATABASE_URL": migrated})
     ended = datetime.now(UTC)
     assert result.returncode == 0, result.stderr
-    lines = result.stdout.splitlines()
-    assert len(lines) == 1, result.stdout
-    payload = json.loads(lines[0])
+    payload = result_line(result)
     assert payload == {"job": "reveal", "seasons_fixed": 2, "roster_rows": rows}
     assert all(type(payload[k]) is int for k in ("seasons_fixed", "roster_rows"))
     fixed = await fixed_at(auth_db)
@@ -118,9 +130,7 @@ async def test_cli_second_run_prints_zero_counts(
     assert run_cli({"DATABASE_URL": migrated}).returncode == 0
     result = run_cli({"DATABASE_URL": migrated})
     assert result.returncode == 0, result.stderr
-    assert [json.loads(x) for x in result.stdout.splitlines()] == [
-        {"job": "reveal", "seasons_fixed": 0, "roster_rows": 0}
-    ]
+    assert result_line(result) == {"job": "reveal", "seasons_fixed": 0, "roster_rows": 0}
     assert _leaks(result, secrets) == []
 
 

@@ -25,6 +25,7 @@ from functools import partial
 from typing import Any
 
 import httpx
+from sqlalchemy import text
 
 # isort: split
 from tests.acceptance.support import instant, run_concurrently
@@ -46,6 +47,17 @@ from tests.acceptance.support_reveal import (
 
 HOUR = timedelta(hours=1)
 ROUNDS = 5
+
+
+async def owner_of(engine: Any, season_id: uuid.UUID) -> uuid.UUID | None:
+    async with engine.connect() as conn:
+        row = (
+            await conn.execute(
+                text("SELECT owner_user_id FROM seasons WHERE id = :s"), {"s": season_id}
+            )
+        ).one()
+        owner: uuid.UUID | None = row[0]
+        return owner
 
 
 def _codes(results: list[Any]) -> list[tuple[int, str]]:
@@ -216,7 +228,10 @@ async def test_account_and_season_deletion_while_the_job_runs_leaves_no_roster_r
     rng = random.Random(1733)  # noqa: S311
     for round_no in range(ROUNDS):
         tag = f"{round_no}{uuid.uuid4().hex[:4]}"
-        # s_alone: 주인만 답한 시즌 → 주인 삭제로 시즌이 지워진다.
+        # s_alone: 주인과 leaver만 답한 시즌. 두 계정 삭제가 끝나는 순서에 따라 정당한 결과가
+        # 둘이다(accounts-delete.md "지울 시즌"·"남길 시즌"은 그 삭제 트랜잭션 안에서 판단):
+        # leaver가 먼저면 주인 삭제 때 남의 답이 없어 지울 시즌, 주인이 먼저면 leaver의 답이
+        # 남아 있어 남길 시즌(주인 없음). 어느 쪽이든 두 참여자가 모두 지워졌으니 명단 행은 없다.
         s_alone, alone_owner, qa, _, reveal = _world(dapi, f"혼{tag}")
         dapi.answer(alone_owner, s_alone["invite_code"], qa, "혼자 답")
         # s_kept: 주인과 남의 답 → 주인 삭제 뒤에도 남는다(주인 없는 시즌).
@@ -241,14 +256,19 @@ async def test_account_and_season_deletion_while_the_job_runs_leaves_no_roster_r
         responses: list[httpx.Response] = results[:-1]
         assert [r.status_code for r in responses] == [204, 204, 204], _codes(responses)
         gone_users = {uuid.UUID(p.user_id) for p in deleting}
-        gone_season = uuid.UUID(s_alone["id"])
+        alone = uuid.UUID(s_alone["id"])
         rows = await roster(auth_db)
-        assert not [r for r in rows if r[1] in gone_users or r[0] == gone_season]
+        assert not [r for r in rows if r[1] in gone_users or r[0] == alone]
         # 넘긴 시즌은 다음 실행이 고정한다.
         run_reveal_blocking(migrated, fixed_clock(job_now))
         kept = uuid.UUID(s_kept["id"])
         fixed = await fixed_at(auth_db)
-        assert gone_season not in fixed
+        if alone in fixed:
+            # 주인이 먼저 지워져 남길 시즌이 된 경우: 주인 없는 시즌으로 남고, 고정되며,
+            # 남은 공개 전 참여자가 없으니 명단은 비어 있다.
+            assert await owner_of(auth_db, alone) is None
+            assert fixed[alone] is not None
+            assert await roster_users(auth_db, alone) == set()
         assert fixed[kept] is not None
         assert await roster_users(auth_db, kept) == {uuid.UUID(stay.user_id)}
         dapi.clock.set(job_now + HOUR)
