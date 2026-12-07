@@ -105,8 +105,9 @@ def migrated(database_url: str) -> Iterator[str]:
 @pytest_asyncio.fixture(scope="session")
 async def engine(migrated: str) -> AsyncIterator[Any]:
     from app.db.session import create_engine
+    from app.config import DatabaseSettings
 
-    eng = create_engine(migrated)
+    eng = create_engine(migrated, DatabaseSettings())
     # 계약 밖에서 행을 넣는 도우미가 `icon_key`를 직접 쓸지 정한다(생성 열이면 쓰지 않는다).
     set_icon_key_generated(await detect_icon_key_generated(eng))
     yield eng
