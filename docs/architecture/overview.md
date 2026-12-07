@@ -108,6 +108,18 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 시즌 요약(`GET /invites/{code}/summary`, 서비스 `app.features.answers.service.read_summary`): 문장 둘. (1) 질문(질문만 읽는다, 질문별 답 수 없음). (2) 보는 계정·함께한 사람에 관한 사실을 한 문장(CTE `sa` → `mine`, `viewable`, `people`, 태그 행 `UNION ALL`): 내가 답한 질문(`has_mine`, 참여 여부), 볼 수 있는 계정이면 함께한 사람 행(닉네임, `nickname_key`, 아이콘 9개 값, 나인지), 아니면 함께한 사람 수 한 행(닉네임 없음). 격리 수준은 READ COMMITTED 그대로이고, 한 문장이라 `has_mine`·`is_participant`·`participants`·`people_count`가 서로 어긋나지 않는다(REPEATABLE READ는 `FOR KEY SHARE`와 충돌하거나 직렬화 오류 503이 나서 쓰지 않는다). `participants` 순서는 SQL이 아니라 파이썬에서 `nickname_key` 문자열 비교로 정한다(DB 콜레이션과 상관없음). 볼 수 있는 계정이 아니면 `summary: null`이고 SELECT 결과 행에 닉네임·아이콘이 없다. 어떤 SELECT에도 답 본문이나 본문에서 나온 값이 없다. 시즌 `reveal_at`은 초대 코드로 찾은 행에서 한 번만 읽는다. 시즌은 `find_invite_with_owner_nickname`(seasons 기능)으로 읽어 같은 문장에서 주인의 `nickname`(`season.owner_nickname`, #99)도 가져온다. 이것이 볼 수 있는 계정이 아닐 때 결과 행에 나오는 유일한 닉네임이다(주인 `nickname_key`·아이콘은 읽지 않는다).
 - 답 목록(`GET /invites/{code}/answers`): 검사 순서 401 → 404 → `invalid_limit` → `invalid_cursor` → `invalid_question`(볼 수 있는 계정인지보다 먼저). 질문 확인과 참여 여부는 한 문장. 찾은 시즌 행(잠금 없음)으로 공개로 보이면 이 문장을 시즌 행 `FOR KEY SHARE`(`FROM seasons ... FOR KEY SHARE OF seasons`)로 바꿔 `reveal_at`·열람 범위·주인을 다시 읽고 다시 판단한다(#172: 공개 직전 받아들여진 공개일 바꾸기가 커밋되기를 기다린 목록은 새 값으로 판단. 지워졌거나 혼자 시즌이고 주인이 아니면 404). 공개 전으로 보이면 잠그지 않는다(바꾼 공개일은 늘 지금 + 1시간 뒤라 뒤집히지 않고, 공개 직전 목록이 바꾸기를 막지 않는다). 볼 수 있는 계정이 아니면 답 행을 읽지 않고 빈 페이지다. 볼 수 있으면 페이지 한 문장: 공개 전에는 WHERE에 `answers.user_id = 나`를 걸어 남의 답 행(id, 닉네임, 시각, 본문)이 SELECT 결과에 없고, `limit + 1`도 그 안에서 세므로 `next_cursor`도 내 답만으로 정해진다(#76). 공개 뒤에는 모든 답과 본문. 페이지(`limit + 1`행)를 서브쿼리로 먼저 자른 뒤 `users`를 PK로 조인해 쓴 계정의 지금 아이콘(`author_icon`)을 붙인다. 순서는 `created_at`, 같으면 `id`(PostgreSQL UUID 순서 = 소문자 문자열 순서).
 
+## 공개일 예약 작업 (#173)
+
+계약은 [`contracts/reveal-job.md`](contracts/reveal-job.md). 코드는 `server/app/jobs/reveal.py`(층 `app.jobs`: 기능 위, `app.sms`·`app.api`·`app.services`·`app.main`을 import하지 않고 코어·기능·main은 이 층을 import하지 않는다. import-linter 계약 둘).
+
+- 실행: `python -m app.jobs.reveal`이 `DATABASE_URL`·`DatabaseSettings()`로 엔진을 만들고 `datetime.now(UTC)`로 `run_reveal`을 한 번 돌린다. 성공이면 표준 출력 마지막 줄이 `{"job": "reveal", "seasons_fixed", "roster_rows"}`이고 종료 코드 0, 실패는 예외 종류만 로그(`app.jobs.reveal`)에 남기고 1. 운영 실행 주기(Cloud Run Jobs + Cloud Scheduler)는 배포 절차서 몫, 대표 승인.
+- 대상: `reveal_at <= now AND roster_fixed_at IS NULL`, 잠금 없이 `(reveal_at, id)` keyset으로 `batch_size`개씩(부분 인덱스 `ix_seasons_reveal_at_unfixed`). 다음 실행으로 넘긴 시즌을 같은 실행에서 다시 집지 않는다.
+- 시즌마다 한 트랜잭션: (a) 시즌 행 `FOR UPDATE`, 대기 상한 1.5초(`SET LOCAL statement_timeout`, 다른 경로의 `lock_timeout` 3초보다 짧게) → 없거나 고정됐거나 `reveal_at > now`면 건너뜀 (b) 공개 전 참여자 계정 행 `FOR KEY SHARE NOWAIT` (c) 잠근 계정만 `ornament_rosters`에 `INSERT … SELECT min(created_at) … GROUP BY user_id` (d) `roster_fixed_at = now`. 답 본문 열은 어떤 문장에도 없다.
+- 교착: b가 없으면 c의 FK 검사가 시즌 행을 쥔 채 계정 행을 기다려 계정 삭제(계정 행 → RETR → RETA → 시즌 행)와 고리가 생긴다. NOWAIT라 작업은 시즌 행을 쥔 채 기다리지 않고, 부딪히면 작업이 물러난다(계정 삭제는 503이 아니다).
+- 다시 시도: 55P03·40P01·23503·40001과 (a)의 57014는 롤백한 뒤 쉬고 다시(모두 3번), 그래도 안 되면 `NULL`로 두고 다음 실행으로 넘긴다(개수·SQLSTATE만 경고 로그). 그 밖의 DB 오류는 그 시즌을 롤백하고 예외.
+- 작업끼리는 (a)에서 줄 서고 뒤 작업이 고정된 것을 보고 건너뛴다. SKIP LOCKED는 쓰지 않는다(답 작성의 `FOR KEY SHARE`를 건너뛰어 아무도 고정하지 않는 시즌이 생긴다).
+- 쿼리 수: 대상 조회 ⌈N/b⌉+1, 시즌마다 SET 2 + 4문장(참여자 0명이면 3).
+
 ## 목록 페이지 나누기 (#44)
 
 계약은 `contracts/answers.md` "페이지 나누기", "쿼리 수".
