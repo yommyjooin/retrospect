@@ -18,6 +18,7 @@
 
 웹(#80): `create_app()`이 불릴 때 `WEB_ORIGINS`를 한 번 읽어 `app.state.web_origins`(CSRF,
 `app.features.auth`의 웹 세션)와 `_WebHeaders`(CORS, 캐시 금지)에 같은 집합을 준다.
+같은 때 `ORIGIN_SECRET`을 한 번 읽어 `_OriginGuard`(기본 주소 직접 접근 막기, 가장 바깥)를 건다.
 
 실패 응답과 로그에는 접속 문자열이나 예외 메시지를 넣지 않는다 (예외 종류 이름만).
 
@@ -32,6 +33,7 @@ OpenAPI(#86): 라우터가 엔드포인트마다 성공 모델과 오류 상태 
 from __future__ import annotations
 
 import asyncio
+import hmac
 import logging
 import os
 import re
@@ -83,6 +85,14 @@ _CORS_MAX_AGE: Final = "600"
 _PREFLIGHT_VARY: Final = "Origin, Access-Control-Request-Method, Access-Control-Request-Headers"
 # 캐시 금지에서 빼는 경로(contracts/auth.md "캐시 금지").
 _CACHEABLE_PATHS: Final = frozenset({"/health", "/health/db"})
+
+# 기본 주소 직접 접근 막기(contracts/auth.md, #80 Worker). `[A-Za-z0-9]`는 ASCII만이다.
+_ORIGIN_SECRET: Final = re.compile(r"[A-Za-z0-9_-]{32,}")
+_ORIGIN_SECRET_HEADER: Final = b"x-origin-secret"
+_UNGUARDED_PATH: Final = "/health"
+# ASGI WebSocket 거절 응답 확장과, 그것이 없을 때 닫기 코드(정책 위반).
+_WS_DENIAL: Final = "websocket.http.response"
+_WS_POLICY_VIOLATION: Final = 1008
 
 _HealthState = Literal["ok", "unavailable"]
 
@@ -283,6 +293,60 @@ def _web_origins_from_env() -> frozenset[str]:
     return frozenset()
 
 
+def _origin_secret_from_env() -> tuple[bool, bytes | None]:
+    """`ORIGIN_SECRET`: (검사하는가, 비밀값). 막는 쪽이면 (True, None)과 WARNING 한 줄(값 없이)."""
+    value = os.environ.get("ORIGIN_SECRET", "").strip(_SMS_SENDER_BLANKS)
+    if value == "":
+        return False, None
+    if _ORIGIN_SECRET.fullmatch(value):
+        return True, value.encode("ascii")
+    logger.warning("ORIGIN_SECRET is invalid; every request except /health is rejected")
+    return True, None
+
+
+class _OriginGuard:
+    """`X-Origin-Secret`이 비밀값과 바이트 그대로 같지 않은 요청을 `404`로 막는 순수 ASGI 미들웨어.
+
+    가장 바깥(`_WebHeaders` 바깥)이라 사전 요청·CSRF·준비 확인보다 먼저이고, 막은 응답에는 CORS
+    허용 헤더·세션 쿠키가 붙지 않는다. 캐시 금지는 여기서 직접 붙인다. `/health`만 뺀다(HTTP만).
+    WebSocket 연결 요청도 같은 규칙이다. 틀리면 연결을 열지 않고 `websocket.http.response`
+    확장으로 같은 `404`를 보낸다. 서버에 그 확장이 없으면 `websocket.close`로 닫는다(열지 않음).
+    lifespan 등 다른 scope는 그대로 넘긴다.
+    `secret`이 None이면 막는 쪽(어떤 값도 맞지 않음). 헤더가 여러 개면 맞지 않는 것으로 본다.
+    """
+
+    def __init__(self, app: ASGIApp, secret: bytes | None) -> None:
+        self.app = app
+        self.secret = secret
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        kind = scope["type"]
+        if kind == "http":
+            passes = scope["path"] == _UNGUARDED_PATH or self._ok(scope)
+        elif kind == "websocket":
+            passes = self._ok(scope)  # `/health` 면제는 HTTP에만
+        else:  # lifespan 등
+            passes = True
+        if passes:
+            await self.app(scope, receive, send)
+            return
+        if kind == "websocket" and _WS_DENIAL not in (scope.get("extensions") or {}):
+            # 서버가 거절 응답을 못 보내면 열지 않고 닫는다(ASGI: accept 전 close는 서버가 403).
+            await send({"type": "websocket.close", "code": _WS_POLICY_VIOLATION})
+            return
+        # websocket scope면 Starlette가 `websocket.http.response.*`로 바꿔 보낸다(열리지 않음).
+        blocked = JSONResponse(
+            {"error": "not_found"}, status_code=404, headers={"Cache-Control": "no-store"}
+        )
+        await blocked(scope, receive, send)
+
+    def _ok(self, scope: Scope) -> bool:
+        values = [v for k, v in scope["headers"] if k.lower() == _ORIGIN_SECRET_HEADER]
+        if self.secret is None or len(values) != 1:
+            return False
+        return hmac.compare_digest(values[0], self.secret)
+
+
 class _WebHeaders:
     """CORS와 캐시 금지 헤더를 붙이는 순수 ASGI 미들웨어(contracts/auth.md "CORS", "캐시 금지").
 
@@ -432,11 +496,15 @@ def create_app(
 
     # `create_app()`이 불릴 때 한 번 읽는다(lifespan이 아니다). CSRF와 CORS가 같은 집합을 쓴다.
     web_origins = _web_origins_from_env()
+    guarding, origin_secret = _origin_secret_from_env()
     app = _Api(title="Retrospect API", lifespan=lifespan)
     app.state.web_origins = web_origins
     app.add_middleware(_CatchAll)
     # 나중에 넣은 미들웨어가 바깥이다: ServerErrorMiddleware → _WebHeaders → _CatchAll → 라우터.
     app.add_middleware(_WebHeaders, origins=web_origins)
+    if guarding:
+        # 가장 바깥: ServerErrorMiddleware → _OriginGuard → _WebHeaders → _CatchAll → 라우터.
+        app.add_middleware(_OriginGuard, secret=origin_secret)
 
     @app.get("/health")
     async def health() -> dict[str, str]:

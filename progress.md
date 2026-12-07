@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — #115를 main(#112 squash 포함) 새 구조로 옮김 (PM, backend-dev)
+
+브랜치 `feat/80-worker-origin-secret`(PR #115). #112는 main에 squash로 머지됨(9564acd, 트리 = #112 브랜치 끝 820fdb5).
+
+- **한 일**: merge 두 번 — f02f0a8(820fdb5, #112 새 구조판), cbd06e7(origin/main; squash add/add 충돌은 트리가 같아 HEAD로). `_OriginGuard`·`ORIGIN_SECRET` 읽기는 `main.py` 밑줄 이름 그대로(`_WebHeaders`와 같은 방식, 공개 이름 0). main과 다른 파일은 #115 자신의 21개뿐. #115 인수 테스트 단정 그대로.
+- **결과**: pytest 4868 passed, lint-imports 7/7, ruff·mypy, alembic 왕복, Worker 15/15, OpenAPI·웹 타입 diff 없음, 실제 uvicorn 스모크(비밀 없음 `/health/db`·사전 요청·WebSocket 404, `/health` 200, 맞는 비밀 정상).
+- **비용 메모**: Secret Manager 비밀이 7개가 되어 무료 6개를 넘음 → 월 약 $0.06(deploy.md 비용 표 고침).
+- **남은 일**: QA → 대표 머지 → #141(이벤트·로그)을 main 위로 옮김 → PR ②.
+
+---
+
 ## 2026-12-07 — #112를 main #131 새 구조로 옮김 + 웹 X-Client (PM, backend-dev, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/80-web-cookie-session`(PR #112). 대표 지시(12-07): 최신 main 합치고 새 구조로, 동작·인수 테스트 그대로, 웹 `X-Client: web`은 frontend-dev 몫으로 같이.
@@ -15,6 +26,30 @@
   - **QA 통과**: pytest 4491, lint-imports 7/7, 웹 단위 424·인수 228·e2e chromium 342, OpenAPI diff 없음, 실제 브라우저(진짜 로그인→쿠키→처음 짓기·답 걸기→공격 차단→로그아웃) 22/22, 뮤턴트 서버 10·웹 4 모두 잡힘.
 - **남은 일**: 대표 머지 → #115를 같은 방식으로 → #141(이벤트·로그) → PR ②. webkit e2e는 CI에서 확인.
 - **메모**: 이번엔 웹 인수 테스트(9089edc)가 구현(ba471cf) 뒤에 커밋됨 — 다음부터 계약 → 인수 테스트 → 구현 순서. `X-Client`로 GET에도 사전 요청이 생김(URL마다 10분 캐시) → 공개일 부하 테스트 시나리오에 넣기(`docs/ops/loadtest.md`). `POST /me/icon-candidates` 횟수 제한이 CSRF 403을 세지 않는다는 것은 계약에 아직 없음(구현은 세지 않음). 웹 인수·e2e는 이 환경에서 `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` 필요, `alembic check`는 head인 새 DB에서.
+
+---
+
+## 2026-12-06 — #80 Worker: Cloudflare Worker + 기본 주소 직접 접근 막기(ORIGIN_SECRET) (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/80-worker-origin-secret`, #112(`feat/80-web-cookie-session`) 위에 쌓음. PR은 `Refs #80`, base는 #112 브랜치(머지되면 main 위로 옮긴다, `workflow.md` "브랜치 쌓기").
+
+- **한 일**
+  - 계약 eb6a0c7(대표 승인): `ORIGIN_SECRET`이 있으면 `/health` 빼고 `X-Origin-Secret`이 맞지 않는 모든 요청은 가장 먼저 `404 not_found`, 없으면 검사 끔, 형식 틀리면 막는 쪽 + WARNING.
+  - 인수 테스트 6a4c59d·4a4f27b(86개, 틀린 구현 12개 잡힘). 구현 2a2c75c(`app/main.py` `_OriginGuard`, 가장 바깥 우리 미들웨어, DB 변경 없음, 헤더 둘 이상이면 막음 — 계약 밖, 단위 테스트만).
+  - Worker 20932e0·f13d77c·63ec356(`infra/worker/`, 의존성 없음, `node --test` 15개). PM이 Context7로 `redirect: "manual"`, `custom_domain`, `workers_dev = false` 확인.
+  - PM 문서 11c06c5(domain·deploy·AGENTS), 1e1646c(QA 지적: `origin-secret` 권한, 처음 배포 순서 Cloud Run(검사 끔) → Worker → Cloud Run에 비밀).
+  - **QA 통과**: pytest 4025, Worker 15/15, 수동 뮤턴트 서버 7·Worker 9(동등 2 빼고 잡힘), 보안 탐침(우회 없음).
+  - `features.json` `web-session` 항목 추가(#112, 대표 결정).
+- **결정 (대표 12-06)**: Worker 계약 승인. backend-dev가 넓힌 Worker 503(비밀 형식 틀림·`UPSTREAM_URL` 틀림·upstream 실패)은 대표에게 보고, 반대 없음.
+- **남은 일**
+  1. #112 → 이 PR 순서로 리뷰·머지(대표). 배포·비밀 생성은 대표(`deploy.md` 8절, `infra/worker/README.md`).
+  2. (해결 12-06) 대표 결정: WebSocket도 404로 막음, 헤더 앞뒤 공백 문장 명확화. 계약 cf3edd9, 테스트 80b2c3d, 구현 c29b819, QA 2차 통과(pytest 4036, 실제 uvicorn 탐침 WS 404·HTTP `/health` 200). uvicorn 0.54 sansio 버그로 WS 거절마다 `ERROR: ASGI callable returned without completing handshake.` 한 줄 — 대표 결정: 그대로 둠(운영 명령 안 바꿈), 7·8번 오류 수집 때 경보에서 빼고 uvicorn 고친 판이 나오면 올림.
+  - 후속(낮음): 로그 누출 테스트에 WS 요청 넣기(test-designer), `ws_connect` 멈춤 시 pytest 정리 — CI 시간 제한·`pytest-timeout` 확인, `server/README.md` "앞뒤 공백도 그대로" 문구를 계약에 맞추기(backend-dev).
+  3. 권고(낮음): CI에 `node --test infra/worker/test/`, Worker가 `X-Real-IP`·`Forwarded`·`True-Client-IP`도 지우기(서버가 IP를 쓸 때).
+  4. #80 다음 덩어리 7·8번(대표 결정 먼저).
+- **막힌 것**: 실제 run.app 주소가 없어 `wrangler.toml` `UPSTREAM_URL`은 자리표시자.
+- **다음 시작점**: #80 7·8번 — planner가 `docs/architecture/web-client-auth.md` 6-1·7절로 선택지·추천 문서를 만들고 대표가 결정(대표 12-06 합의). 그 뒤 backend-dev 계약 초안.
+- 메모: 세션 서버가 재시작되면 임시 PG(5433)가 꺼진다. 긴 테스트 전에 `pg_isready -h /tmp/pg -p 5433`.
 
 ---
 

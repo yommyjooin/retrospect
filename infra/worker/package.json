@@ -1,0 +1,9 @@
+{
+  "name": "retro-api-worker",
+  "private": true,
+  "type": "module",
+  "description": "api.retro.dogu.im -> Cloud Run 기본 주소로 넘기는 Cloudflare Worker (#80). 의존성 없음.",
+  "scripts": {
+    "test": "node --test test/"
+  }
+}

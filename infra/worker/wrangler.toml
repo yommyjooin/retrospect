@@ -1,0 +1,21 @@
+# Cloudflare Worker retro-api: api.retro.dogu.im -> Cloud Run 기본 주소(*.run.app). 절차는 README.md.
+name = "retro-api"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+# *.workers.dev 주소와 미리보기 주소를 끈다. 들어오는 길은 사용자 지정 도메인 하나다.
+workers_dev = false
+preview_urls = false
+
+# 사용자 지정 도메인(Custom Domain). DNS 레코드와 인증서는 Cloudflare가 만든다.
+# dogu.im 영역이 Cloudflare에 올라간 뒤에만 배포된다(docs/ops/domain.md 1-2단계).
+routes = [
+  { pattern = "api.retro.dogu.im", custom_domain = true },
+]
+
+[vars]
+# 자리표시자. Cloud Run 서비스를 만든 뒤 기본 주소(경로 없는 https 출처)로 바꾼다.
+# 형식이 틀리면(경로·쿼리 포함, http 등) Worker는 모든 요청에 503을 돌려준다.
+UPSTREAM_URL = "https://REPLACE-WITH-CLOUD-RUN-URL.a.run.app"
+
+# ORIGIN_SECRET은 여기에 쓰지 않는다. `wrangler secret put ORIGIN_SECRET`으로만 넣는다.

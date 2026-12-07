@@ -53,6 +53,8 @@ for _old in ("PHONE_ENC_KEY", "PHONE_HASH_KEY"):
 os.environ.pop("SMS_SENDER", None)
 # `WEB_ORIGINS`(#80)도 셸 값에 따라 결과가 바뀌지 않도록 비운다(= 빈 목록). 필요한 테스트가 정한다.
 os.environ.pop("WEB_ORIGINS", None)
+# `ORIGIN_SECRET`(#80 Worker)도 같다(= 검사 안 함). 값이 남아 있으면 기존 테스트가 모두 404가 된다.
+os.environ.pop("ORIGIN_SECRET", None)
 # `SOLAPI_*`(#64)도 비운다. 개발자 셸에 실제 솔라피 값이 있으면 `SMS_SENDER=solapi`를 쓰는 테스트가
 # 실제 문자를 보낼 수 있다. 솔라피 테스트는 가짜 솔라피만 쓴다(`support_solapi`).
 for _solapi in ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER"):
@@ -358,7 +360,8 @@ def web_app_factory(
 ) -> Iterator[WebAppFactory]:
     """`WEB_ORIGINS=origins`로 `create_app()`을 부르고 띄워 `WebApi`로 감싼다(lifespan 포함).
 
-    `origins`가 `None`이면 `WEB_ORIGINS`를 지운다. 같은 DB, 기본은 공용 시계와 공용 문자 흉내.
+    `origins`가 `None`이면 `WEB_ORIGINS`를 지운다. `origin_secret`이 `None`이면 `ORIGIN_SECRET`을
+    지우고(= 검사 안 함), 문자열이면 그 값으로 둔다. 같은 DB, 기본은 공용 시계와 공용 문자 흉내.
     """
     from fastapi.testclient import TestClient
 
@@ -370,11 +373,16 @@ def web_app_factory(
             app_clock: Any = None,
             sms_sender: Any = None,
             raise_server_exceptions: bool = True,
+            origin_secret: str | None = None,
         ) -> WebApi:
             if origins is None:
                 monkeypatch.delenv("WEB_ORIGINS", raising=False)
             else:
                 monkeypatch.setenv("WEB_ORIGINS", origins)
+            if origin_secret is None:
+                monkeypatch.delenv("ORIGIN_SECRET", raising=False)
+            else:
+                monkeypatch.setenv("ORIGIN_SECRET", origin_secret)
             s = sms_sender if sms_sender is not None else sender
             c = app_clock if app_clock is not None else clock
             app = create_auth_app(sms_sender=s, clock=c)

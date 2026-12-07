@@ -78,6 +78,19 @@ WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 �
   아니면 400. 허용되지 않은 출처에는 CORS 헤더가 없다(요청 자체는 그대로 처리한다).
 - `/health`, `/health/db`와 사전 요청을 뺀 모든 응답에 `Cache-Control: no-store`.
 
+### 기본 주소 직접 접근 막기 (`ORIGIN_SECRET`, 계약: `contracts/auth.md` "기본 주소 직접 접근 막기", #80)
+
+운영에서 API는 Cloudflare Worker(`infra/worker/`)를 거쳐서만 받는다. Worker가 붙이는 `X-Origin-Secret`
+헤더 값과 같은 값을 `ORIGIN_SECRET`(Secret Manager)에 둔다. `create_app()`이 불릴 때 한 번 읽고 앞뒤
+공백·탭·줄바꿈만 지운다.
+
+- **로컬·테스트는 비워 둔다**(없음·빈 값이면 검사하지 않는다).
+- ASCII 영문·숫자·`-`·`_` 32자 이상이면 비밀값이다. `/health`를 뺀 모든 요청은 헤더 값이 정확히 같아야
+  하고(앞뒤 공백도 그대로), 아니면 다른 어떤 검사보다 먼저 `404 {"error":"not_found"}`다.
+- 그 밖의 값이면 앱은 뜨지만 `/health`를 뺀 모든 요청이 404다(WARNING 한 줄, 값은 남기지 않는다).
+- WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사다(`/health`도 면제 없음). 틀리면 연결을 열지 않고
+  HTTP `404`로 거절한다(uvicorn 기본 `--ws auto` = websockets-sansio에서 확인).
+
 ```bash
 curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
   -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type, x-client'  # 200

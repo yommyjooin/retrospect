@@ -9,7 +9,16 @@ from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
 
-from app.main import _CatchAll, _sms_sender_from_env, _solapi_value_ok, app
+from app.main import (
+    _CatchAll,
+    _origin_secret_from_env,
+    _OriginGuard,
+    _sms_sender_from_env,
+    _solapi_value_ok,
+    _WebHeaders,
+    app,
+    create_app,
+)
 from app.sms import ConsoleSender, SolapiSender, _clean_credential, _clean_sender_number
 
 
@@ -245,3 +254,148 @@ def test_catch_all_sits_between_server_errors_and_exception_middleware() -> None
         node = node.app
     assert layers.index(ServerErrorMiddleware) < layers.index(_CatchAll)
     assert layers.index(_CatchAll) < layers.index(ExceptionMiddleware)
+
+
+# ---------------------------------------------------------------- _OriginGuard (#80 Worker)
+
+_SECRET = b"A" * 16 + b"b" * 16
+
+
+async def _ok_app(scope: Any, receive: Any, send: Any) -> None:
+    await send({"type": "http.response.start", "status": 200, "headers": []})
+    await send({"type": "http.response.body", "body": b"ok"})
+
+
+def _guard_status(secret: bytes | None, path: str, headers: list[tuple[bytes, bytes]]) -> int:
+    sent = _Sent()
+    scope = {**_HTTP_SCOPE, "path": path, "headers": headers}
+    asyncio.run(_OriginGuard(_ok_app, secret)(scope, _receive, sent))
+    return int(sent.messages[0]["status"])
+
+
+def test_origin_guard_exempts_exactly_health() -> None:
+    assert _guard_status(_SECRET, "/health", []) == 200
+    for path in ("/health/db", "/healthz", "/health/", "/HEALTH", "/x/health"):
+        assert _guard_status(_SECRET, path, []) == 404, path
+    assert _guard_status(None, "/health", []) == 200
+
+
+def test_origin_guard_compares_raw_bytes_and_needs_exactly_one_header() -> None:
+    h = b"x-origin-secret"
+    assert _guard_status(_SECRET, "/x", [(h, _SECRET)]) == 200
+    assert _guard_status(_SECRET, "/x", [(h, _SECRET + b" ")]) == 404
+    assert _guard_status(_SECRET, "/x", [(h, b" " + _SECRET)]) == 404
+    assert _guard_status(_SECRET, "/x", [(h, _SECRET), (h, _SECRET)]) == 404
+    assert _guard_status(_SECRET, "/x", [(b"x-origin-secret2", _SECRET)]) == 404
+    assert _guard_status(None, "/x", [(h, _SECRET)]) == 404
+
+
+def test_origin_guard_404_body_and_headers() -> None:
+    sent = _Sent()
+    asyncio.run(_OriginGuard(_ok_app, _SECRET)(dict(_HTTP_SCOPE), _receive, sent))
+    start, body = sent.messages
+    assert start["status"] == 404
+    assert (b"cache-control", b"no-store") in start["headers"]
+    assert body["body"] == b'{"error":"not_found"}'
+
+
+def test_origin_guard_passes_non_http_scopes() -> None:
+    seen: list[str] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        seen.append(scope["type"])
+
+    asyncio.run(_OriginGuard(inner, _SECRET)({"type": "lifespan"}, _receive, _Sent()))
+    assert seen == ["lifespan"]
+
+
+_WS_SCOPE: dict[str, Any] = {
+    "type": "websocket",
+    "path": "/health",
+    "headers": [],
+    "query_string": b"",
+    "extensions": {"websocket.http.response": {}},
+}
+
+
+def _ws_guard(scope: dict[str, Any]) -> tuple[list[str], list[dict[str, Any]]]:
+    seen: list[str] = []
+
+    async def inner(scope: Any, receive: Any, send: Any) -> None:
+        seen.append(scope["type"])
+
+    sent = _Sent()
+    asyncio.run(_OriginGuard(inner, _SECRET)(scope, _receive, sent))
+    return seen, sent.messages
+
+
+def test_origin_guard_refuses_websocket_with_the_denial_extension_as_404() -> None:
+    seen, messages = _ws_guard(dict(_WS_SCOPE))
+    assert seen == []
+    start, body = messages
+    assert start["type"] == "websocket.http.response.start"
+    assert start["status"] == 404
+    assert (b"cache-control", b"no-store") in start["headers"]
+    assert body["type"] == "websocket.http.response.body"
+    assert body["body"] == b'{"error":"not_found"}'
+    # 맞는 비밀이면 안쪽 앱으로
+    ok = {**_WS_SCOPE, "headers": [(b"x-origin-secret", _SECRET)]}
+    assert _ws_guard(ok) == (["websocket"], [])
+
+
+def test_origin_guard_closes_websocket_without_the_denial_extension() -> None:
+    missing = {k: v for k, v in _WS_SCOPE.items() if k != "extensions"}
+    for scope in (missing, {**missing, "extensions": {}}, {**missing, "extensions": None}):
+        seen, messages = _ws_guard(scope)
+        assert seen == []
+        assert messages == [{"type": "websocket.close", "code": 1008}]
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        (None, (False, None)),
+        (" \t\r\n", (False, None)),
+        ("\n" + _SECRET.decode() + " ", (True, _SECRET)),
+        (_SECRET.decode()[:31], (True, None)),
+        (_SECRET.decode() + "\u00a0", (True, None)),
+        ("\uff21" * 32, (True, None)),
+    ],
+)
+def test_origin_secret_from_env(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    raw: str | None,
+    expected: tuple[bool, bytes | None],
+) -> None:
+    if raw is None:
+        monkeypatch.delenv("ORIGIN_SECRET", raising=False)
+    else:
+        monkeypatch.setenv("ORIGIN_SECRET", raw)
+    caplog.set_level(logging.DEBUG, logger="app")
+    assert _origin_secret_from_env() == expected
+    warned = [r for r in caplog.records if r.levelno >= logging.WARNING]
+    assert len(warned) == (1 if expected == (True, None) else 0)
+    if raw and raw.strip():
+        assert raw.strip() not in caplog.text
+
+
+def test_origin_guard_is_outermost_and_only_when_checking(monkeypatch: pytest.MonkeyPatch) -> None:
+    from starlette.middleware.errors import ServerErrorMiddleware
+
+    def layers() -> list[type]:
+        found: list[type] = []
+        node: Any = create_app().build_middleware_stack()
+        while hasattr(node, "app"):
+            found.append(type(node))
+            node = node.app
+        return found
+
+    monkeypatch.setenv("ORIGIN_SECRET", _SECRET.decode())
+    found = layers()
+    # FastAPI 자체 층(예외 원격 측정, 본문 크기 제한: max_body_size 없음)은 그대로 넘긴다.
+    ours = [layer for layer in found if layer.__module__ == "app.main"]
+    assert ours == [_OriginGuard, _WebHeaders, _CatchAll]
+    assert found.index(ServerErrorMiddleware) < found.index(_OriginGuard)
+    monkeypatch.delenv("ORIGIN_SECRET")
+    assert _OriginGuard not in layers()
