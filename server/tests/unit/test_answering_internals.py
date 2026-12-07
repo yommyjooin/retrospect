@@ -360,19 +360,21 @@ def test_parse_uuid_accepts_what_python_accepts_and_nothing_else() -> None:
 
 def test_phase_refusal_switches_exactly_at_reveal() -> None:
     before, after = seasons_service._BEFORE_REVEAL, seasons_service.AFTER_REVEAL
-    assert answering._phase_refusal(before, T0, T0 - US) is None
-    assert answering._phase_refusal(before, T0, T0) == answering.Refused("question_closed")
-    assert answering._phase_refusal(after, T0, T0 - US) == answering.Refused("question_not_open")
-    assert answering._phase_refusal(after, T0, T0) is None
-    assert answering._phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
+    assert answering._phase_refusal(before, T0, T0 - US, None) is None
+    assert answering._phase_refusal(before, T0, T0, None) == answering.Refused("question_closed")
+    assert answering._phase_refusal(after, T0, T0 - US, None) == answering.Refused(
+        "question_not_open"
+    )
+    assert answering._phase_refusal(after, T0, T0, None) is None
+    assert answering._phase_refusal(after, T0, T0 + timedelta(days=3650), None) is None
 
 
 _ICON = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
 
 
-def _mine(phase: str) -> answering.MyAnswer:
+def _mine(phase: str, fixed: datetime | None = None) -> answering.MyAnswer:
     return answering.MyAnswer(
-        uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0, uuid.uuid4()
+        uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0, uuid.uuid4(), fixed
     )
 
 
@@ -380,6 +382,20 @@ def test_is_locked() -> None:
     assert not answering._is_locked(_mine(seasons_service._BEFORE_REVEAL), T0 - US)
     assert answering._is_locked(_mine(seasons_service._BEFORE_REVEAL), T0)
     assert answering._is_locked(_mine(seasons_service.AFTER_REVEAL), T0 - timedelta(days=1))
+
+
+def test_an_answer_of_a_fixed_season_is_locked_before_reveal_at() -> None:
+    # #173: 고정된 시즌은 clock()과 상관없이 공개다(작업의 시계가 앞선 경우).
+    before = seasons_service._BEFORE_REVEAL
+    assert answering._is_locked(_mine(before, fixed=T0), T0 - timedelta(days=1))
+    assert answering._is_locked(_mine(before, fixed=T0 + US), T0 - US)
+
+
+def test_phase_refusal_treats_a_fixed_season_as_revealed() -> None:
+    before, after = seasons_service._BEFORE_REVEAL, seasons_service.AFTER_REVEAL
+    closed = answering.Refused("question_closed")
+    assert answering._phase_refusal(before, T0, T0 - US, T0) == closed
+    assert answering._phase_refusal(after, T0, T0 - timedelta(days=1), T0) is None
 
 
 def test_lock_keys_are_int4_and_namespaces_differ() -> None:

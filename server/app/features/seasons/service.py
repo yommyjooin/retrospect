@@ -537,12 +537,13 @@ def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[*tuple[A
 
 async def _lock_and_read(
     session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
-) -> SeasonView | None:
+) -> tuple[SeasonView, datetime | None] | None:
+    """잠근 시즌의 응답 내용과 `roster_fixed_at`(#173, 고정된 시즌이면 `season_revealed`)."""
     rows = (await session.execute(_locked_season(season_id, owner_id))).all()
     if not rows:
         return None
     season: Season = rows[0][0]
-    return SeasonView(
+    view = SeasonView(
         id=season.id,
         title=season.title,
         theme=season.theme,
@@ -556,6 +557,7 @@ async def _lock_and_read(
         ),
         question_set=season.question_set,
     )
+    return view, season.roster_fixed_at
 
 
 async def _set(session: AsyncSession, season_id: uuid.UUID, **values: Any) -> None:
@@ -582,11 +584,12 @@ async def change_reveal_at(
     """
     if season_id is None:
         return Refused("not_found")
-    view = await _lock_and_read(session, owner_id, season_id)
-    if view is None:
+    locked = await _lock_and_read(session, owner_id, season_id)
+    if locked is None:
         return Refused("not_found")
+    view, fixed_at = locked
     now = require_aware(clock())
-    if rules.is_revealed(view.reveal_at, now):
+    if rules.is_revealed(view.reveal_at, now, roster_fixed_at=fixed_at):
         return Refused("season_revealed")
     if body is None:
         return Refused("invalid_body")
@@ -621,11 +624,12 @@ async def change_visibility(
     """
     if season_id is None:
         return Refused("not_found")
-    view = await _lock_and_read(session, owner_id, season_id)
-    if view is None:
+    locked = await _lock_and_read(session, owner_id, season_id)
+    if locked is None:
         return Refused("not_found")
+    view, fixed_at = locked
     now = require_aware(clock())
-    if rules.is_revealed(view.reveal_at, now):
+    if rules.is_revealed(view.reveal_at, now, roster_fixed_at=fixed_at):
         return Refused("season_revealed")
     if body is None:
         return Refused("invalid_body")

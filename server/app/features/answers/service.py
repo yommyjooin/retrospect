@@ -19,6 +19,11 @@
   답 작성은 늘 이렇게 읽는다. 답 목록은 잠금 없이 읽은 값으로 공개로 보일 때만 다시 읽는다(바꾼
   공개일은 늘 지금 + 1시간 뒤라 공개 전 판단은 뒤집히지 않는다. 공개 직전 목록이 바꾸기를 막지
   않게). 잠금 순서: 계정 행 → RETA(답 작성만) → 계정 행 FOR SHARE(답 작성만) → 시즌 행.
+- 고정된 시즌(#173, contracts/reveal-job.md): `roster_fixed_at`이 있으면 `clock()`과 상관없이 공개다
+  (`is_revealed(..., roster_fixed_at=)`). 답 작성 7과 수정·삭제의 "잠겼나"는 시즌 행 `FOR KEY SHARE`
+  아래에서 읽은 값으로 판단한다. 공개일 예약 작업은 같은 행을 `FOR UPDATE`로 잡고 고정하므로 둘은
+  서로의 앞이나 뒤에 일어난 것처럼 끝난다. 수정·삭제의 잠금 순서: 계정 행 → 시즌 행(KEY SHARE) →
+  답 행(FOR UPDATE).
 - 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(accounts 기능)는 그 행을
   바꾸므로 둘이 겹치면 한쪽이 기다리고, 새 답의 `author_nickname`은 항상 계정의 지금 닉네임이다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`). 답 본문과 닉네임은 로그에 남기지 않는다.
@@ -150,6 +155,8 @@ class MyAnswer:
     answer_phase: str
     reveal_at: datetime
     season_id: uuid.UUID
+    # #173: 시즌 행 `FOR KEY SHARE` 아래에서 읽은 값(`find_my_answer`). 있으면 고정된 시즌이다.
+    roster_fixed_at: datetime | None
 
 
 # ---------------------------------------------------------------- 요청 검사 (DB 없음)
@@ -160,17 +167,24 @@ def parse_body(raw: object) -> str | None:
     return clean_text(raw, _BODY_MAX)
 
 
-def _phase_refusal(answer_phase: str, reveal_at: datetime, now: datetime) -> Refused | None:
-    """답 받는 기간. 공개 전 질문은 `now < reveal_at`, 공개 뒤 질문은 `now >= reveal_at`."""
-    revealed = is_revealed(reveal_at, now)
+def _phase_refusal(
+    answer_phase: str, reveal_at: datetime, now: datetime, roster_fixed_at: datetime | None
+) -> Refused | None:
+    """답 받는 기간. 공개 전 질문은 공개 전에만, 공개 뒤 질문은 공개에만.
+
+    고정된 시즌(`roster_fixed_at` 있음)은 공개다(#173).
+    """
+    revealed = is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
     if answer_phase == AFTER_REVEAL:
         return None if revealed else Refused("question_not_open")
     return Refused("question_closed") if revealed else None
 
 
 def _is_locked(mine: MyAnswer, now: datetime) -> bool:
-    """공개 뒤 질문의 답이거나 시즌이 공개면 고칠 수도 지울 수도 없다."""
-    return mine.answer_phase == AFTER_REVEAL or now >= mine.reveal_at
+    """공개 뒤 질문의 답이거나 시즌이 공개면(고정된 시즌 포함, #173) 고칠 수도 지울 수도 없다."""
+    return mine.answer_phase == AFTER_REVEAL or is_revealed(
+        mine.reveal_at, now, roster_fixed_at=mine.roster_fixed_at
+    )
 
 
 def season_lock_key(season_id: uuid.UUID) -> int:
@@ -210,14 +224,23 @@ _PRIVATE: Final = "private"
 
 
 def _locked_season(season_id: uuid.UUID, *columns: Any) -> Select[*tuple[Any, ...]]:
-    """시즌 행을 `FOR KEY SHARE`로 잠그고 `reveal_at`·`visibility`·`owner_user_id`와 `columns`를
-    한 문장으로 읽는다. 시즌이 없으면 행이 없다.
+    """시즌 행을 `FOR KEY SHARE`로 잠그고 `reveal_at`·`visibility`·`owner_user_id`·
+    `roster_fixed_at`(#173)과 `columns`를 한 문장으로 읽는다. 시즌이 없으면 행이 없다.
+
+    공개일 예약 작업은 같은 행을 `FOR UPDATE`로 잠그고 명단을 고정하므로, 고정이 커밋 전이면
+    기다렸다가 고정된 값을 읽는다(contracts/reveal-job.md).
 
     `columns`(하위 질의)는 이 문장의 스냅샷을 본다. 잠금을 기다린 동안 바뀐 것은 잠근 시즌 행뿐이고
     (READ COMMITTED의 재확인으로 최신 값), 답·질문은 바꾸기가 고치지 않는다.
     """
     return (
-        select(Season.reveal_at, Season.visibility, Season.owner_user_id, *columns)
+        select(
+            Season.reveal_at,
+            Season.visibility,
+            Season.owner_user_id,
+            Season.roster_fixed_at,
+            *columns,
+        )
         .where(Season.id == season_id)
         .with_for_update(of=Season, read=True, key_share=True)
     )
@@ -393,6 +416,8 @@ async def list_answer_page(
     - 공개 전·공개(#172): 이미 읽은 `season.reveal_at`으로 공개 전이면 그대로 공개 전이다. 공개로
       보이면 검사 문장을 시즌 행 `FOR KEY SHARE`로 바꿔 `reveal_at`·열람 범위·주인을 다시 읽고 그
       값으로 다시 판단한다(지워졌거나 혼자 시즌이고 주인이 아니면 `not_found`). 문장 수는 같다.
+    - 고정된 시즌(#173): 이미 읽은 `season.roster_fixed_at`이 있으면 공개이고 다시 읽지 않는다.
+      잠금 없이 읽어 고정 전으로 보였으면 위 규칙대로다(공개 전으로 잘못 보는 쪽은 덜 보여 줄 뿐).
     """
     require_aware(now)
     question_ok: ColumnElement[bool] = (
@@ -405,12 +430,16 @@ async def list_answer_page(
         _mine_in_season(season.id, user_id).label("participant"),
     )
     reveal_at, owner_user_id = season.reveal_at, season.owner_user_id
-    if is_revealed(reveal_at, now):
+    fixed_at = season.roster_fixed_at
+    # 잠금 없이 읽은 값으로 이미 고정된 시즌이면 공개로 정해졌다(고정은 되돌릴 수 없고, 고정된
+    # 시즌은 두 PUT이 거절하므로 열람 범위도 바뀌지 않는다). 다시 읽지 않는다(db-reviewer #173).
+    if fixed_at is None and is_revealed(reveal_at, now, roster_fixed_at=None):
         locked = (await session.execute(_locked_season(season.id, *facts))).one_or_none()
         if locked is None or _hidden_from(locked, user_id):
             return Refused("not_found")
         checked = locked
         reveal_at, owner_user_id = locked.reveal_at, locked.owner_user_id
+        fixed_at = locked.roster_fixed_at
     else:
         checked = (await session.execute(select(*facts))).one()
     if not checked.question_ok:
@@ -433,7 +462,7 @@ async def list_answer_page(
         .join(Question, Question.id == Answer.question_id)
         .where(Question.season_id == season.id)
     )
-    if not is_revealed(reveal_at, now):
+    if not is_revealed(reveal_at, now, roster_fixed_at=fixed_at):
         page = page.where(is_mine)
     if question_id is not None:
         page = page.where(Answer.question_id == question_id)
@@ -554,8 +583,8 @@ async def create_answer(
     if text is None:
         return Refused("invalid_answer_body")
 
-    # 7. 답 받는 기간. 잠금 아래 다시 읽은 `reveal_at`으로.
-    closed = _phase_refusal(phase, checked.reveal_at, now)
+    # 7. 답 받는 기간. 잠금 아래 다시 읽은 `reveal_at`·`roster_fixed_at`으로(#173).
+    closed = _phase_refusal(phase, checked.reveal_at, now, checked.roster_fixed_at)
     if closed is not None:
         return closed
 
@@ -600,7 +629,29 @@ async def create_answer(
 async def find_my_answer(
     session: AsyncSession, answer_id: uuid.UUID, user_id: uuid.UUID
 ) -> MyAnswer | None:
-    """보는 계정의 답이면 그 행(잠금, 본문 없이). 없거나 남의 답이면 None(구분하지 않는다)."""
+    """보는 계정의 답이면 그 행(잠금, 본문 없이). 없거나 남의 답이면 None(구분하지 않는다).
+
+    문장 둘(#173). (1) 그 답의 시즌 행을 `FOR KEY SHARE`로 잠그고 `reveal_at`·`roster_fixed_at`을
+    읽는다. 공개일 예약 작업(`FOR UPDATE`)이 고정 중이면 기다렸다가 고정된 값을 읽고, 이 요청이
+    먼저면 작업이 이 트랜잭션 끝까지 기다린다. 그래서 "잠겼나" 판단과 명단 고정이 어긋나지 않는다.
+    (2) 답 행을 `FOR UPDATE`로 잠그고 읽는다. 순서는 시즌 → 답이다: 답 → 시즌이면 주인 계정
+    삭제(시즌 행 DELETE → CASCADE로 이 답 행)와 고리가 생긴다.
+    """
+    of_mine = (
+        select(Question.season_id)
+        .join(Answer, Answer.question_id == Question.id)
+        .where(Answer.id == answer_id, Answer.user_id == user_id)
+        .scalar_subquery()
+    )
+    season = (
+        await session.execute(
+            select(Season.reveal_at, Season.roster_fixed_at)
+            .where(Season.id == of_mine)
+            .with_for_update(of=Season, read=True, key_share=True)
+        )
+    ).first()
+    if season is None:
+        return None
     row = (
         await session.execute(
             select(
@@ -609,12 +660,10 @@ async def find_my_answer(
                 Answer.author_nickname,
                 Answer.created_at,
                 Question.answer_phase,
-                Season.reveal_at,
                 *_icon_columns(),
                 Question.season_id,
             )
             .join(Question, Question.id == Answer.question_id)
-            .join(Season, Season.id == Question.season_id)
             .join(User, User.id == Answer.user_id)
             .where(Answer.id == answer_id, Answer.user_id == user_id)
             .with_for_update(of=Answer)
@@ -629,8 +678,9 @@ async def find_my_answer(
         author_icon=_icon_of(row),
         created_at=row.created_at,
         answer_phase=row.answer_phase,
-        reveal_at=row.reveal_at,
+        reveal_at=season.reveal_at,
         season_id=row.season_id,
+        roster_fixed_at=season.roster_fixed_at,
     )
 
 
