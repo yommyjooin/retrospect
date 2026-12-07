@@ -56,7 +56,7 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 - 계약 경로와 바뀐 커밋, 인수 테스트 커밋 해시(`git diff <해시> -- server/tests/acceptance/`가 비어야 함)
 - 인수 테스트 수정 금지, 테스트 환경 감지·하드코딩 금지
 - 완료 기준: ruff, format, mypy, 마이그레이션 왕복, `alembic check`, pytest 전체, acceptance diff 비어 있음. 새 모듈이 생겼거나 `[tool.mutmut]` 설정을 바꿨으면 레포 설정 그대로 mutmut 실행이 통과
-- 문서 갱신(`overview.md` 등)과 `progress.md` 핸드오프
+- 문서 갱신(`overview.md` 등)과 `progress/` 노트 파일
 - 문서 점검: 바꾼 이름(엔드포인트, 필드, 환경 변수, 명령, 로그 문구)을 `git grep -n '<이름>' -- docs server/README.md`로 찾는다. 보고에 "문서 점검" 줄을 둔다: 고친 문서 / 찾았지만 안 고친 곳과 이유.
 
 ### 3c. DB 검토 (db-reviewer, DB가 바뀐 경우만)
@@ -69,10 +69,12 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 
 - **QA가 도는 동안 같은 작업 폴더에서 커밋·브랜치 전환을 하지 않는다.** 다른 일은 git worktree에서.
 - 브리핑: 범위(커밋 구간), 지난 반려 사유(있으면), 수동 뮤테이션 대상 3–5개, mutmut, 보안 공격 관점
-- 반려되면: 사유를 `progress.md`에 기록 → 담당(test-designer/backend-dev)에게 고칠 것만 브리핑 → 다시 4단계
+- 반려되면: 사유를 이 작업의 `progress/` 노트에 기록 → 담당(test-designer/backend-dev)에게 고칠 것만 브리핑 → 다시 4단계
 
 ## 5. 마무리 (PM)
 
-1. `progress.md` 핸드오프 노트 (QA 결과, 결정, 남은 일, 다음 시작점)
-2. push(로컬 검증을 마친 뒤 한 번), PR은 초안(draft)으로 열고 본문은 `.github/pull_request_template.md`를 채운다. QA 통과를 확인한 뒤 "Ready for review"로 바꿔 CI를 한 번 돌린다(`workflow.md` "Actions 사용량 아끼기"). 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다).
-3. 대표에게 보고: 판정, 대표 결정이 필요한 것, PR 링크.
+1. `progress/` 노트 파일 (QA 결과, 결정, 남은 일, 다음 시작점)
+2. push(로컬 검증을 마친 뒤 한 번), PR은 초안(draft)으로 열고 본문은 `.github/pull_request_template.md`를 채운다. 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다). 초안에서는 CI가 돌지 않는다(`workflow.md` "Actions 사용량 아끼기").
+3. QA 통과를 확인한 뒤 "Ready for review"로 바꿔 CI를 한 번 돌린다(`gh api -X POST repos/yommyjooin/retrospect/pulls/<번호>/ccr/ready_for_review`).
+4. CI가 통과하면 auto-merge를 켠다(`gh api -X PUT repos/yommyjooin/retrospect/pulls/<번호>/ccr/auto_merge`). 대표 승인이 필요한 PR(배포, 인수 테스트 라벨 등)은 켜지 않는다.
+5. 대표에게 보고: 판정, 대표 결정이 필요한 것, PR 링크.

@@ -9,7 +9,7 @@
 | 지금 유효한 계획과 순서는? | `docs/product/roadmap.md` | PM (대표 승인) |
 | 다음에 무엇을 하나? | GitHub Issues + Projects 보드 | PM이 만들고, 에이전트는 상태만 바꾼다 |
 | 무엇이 동작해야 하나? | `features.json` | PM(목록), qa-reviewer(통과 권고) |
-| 어디까지 했나? | `progress.md` | 작업을 끝낸 에이전트 |
+| 어디까지 했나? | `progress/` (PR마다 새 파일) | 작업을 끝낸 에이전트 |
 | 왜 그렇게 정했나? | `docs/decisions/` (ADR) | 결정한 사람 |
 
 같은 내용을 두 곳에 쓰지 않는다. 다른 곳은 링크로 가리킨다.

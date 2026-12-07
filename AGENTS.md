@@ -33,7 +33,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/engineering/testing.md` — 테스트 전략 (작성자 분리, 뮤테이션, 진짜 DB)
 - `docs/engineering/tasks.md` — 태스크 관리 (이슈 = 브리핑, 라벨, 보드)
 - `docs/engineering/writing.md` — 에이전트용 문서 작성 규칙
-- `progress.md` — 진행 로그와 핸드오프 노트 (최신이 위)
+- `progress/` — 진행 로그와 핸드오프 노트, PR마다 새 파일 (`progress/README.md`). 2026-12-07 이전은 `progress.md`
 - `features.json` — 기능 목록과 통과 여부
 
 ## 레포 구조
@@ -47,14 +47,14 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 
 ## 세션 시작 루틴
 
-1. 이 파일 → `progress.md` 맨 위 핸드오프 → `git log --oneline -20` 순으로 읽는다.
+1. 이 파일 → `progress/`의 최근 노트(`ls progress/ | sort -r | head`) → `git log --oneline -20` 순으로 읽는다. 작업은 `origin/main` 최신에서 시작한다.
 2. `docs/product/roadmap.md`와 GitHub Issues(`needs-owner`, `blocked`가 아닌 것)에서 가장 우선순위 높은 미완료 작업 **하나**를 고른다.
 3. 코드 작업이면 앱을 띄워 기본 동작부터 확인한다. 깨진 상태 위에 쌓지 않는다.
 
 ## 세션 종료 루틴 (핸드오프)
 
 1. 작은 단위로 커밋한다. 항상 되돌릴 수 있는 깨끗한 상태로 끝낸다.
-2. `progress.md` 맨 위에 핸드오프 노트를 쓴다: 한 일 / 결정과 이유 / 남은 일 / 막힌 것 / 다음 시작점(파일 경로).
+2. `progress/`에 이 작업의 노트 파일을 새로 쓴다(`progress/README.md` 양식): 한 일 / 결정과 이유 / 남은 일 / 막힌 것 / 다음 시작점(파일 경로). `progress.md`에는 보태지 않는다.
 3. 바뀐 동작이 있으면 관련 문서를 **같은 커밋에서** 고친다. (`docs/README.md`의 규칙)
 
 ## 작업 규칙
@@ -65,11 +65,12 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
-- 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `progress.md`, `AGENTS.md`, `docs/product/roadmap.md`)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
+- 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 - Actions는 분 단위로 과금된다. PR은 초안(draft)으로 열고, push는 로컬 검증을 마친 뒤에만 한다. CI를 재시도 도구로 쓰지 않는다. QA 통과 뒤 PM이 ready로 바꾼다(`workflow.md` "Actions 사용량 아끼기").
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
+- 병렬 PR끼리 같은 줄을 고치지 않게 한다: 핸드오프는 `progress/` 새 파일, 보태는 목록은 한 줄에 하나, 새 ❓·C 번호에는 이슈 번호(`workflow.md` "머지 충돌 줄이기").
 - QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").
 - 라이브러리 API는 추측하지 말고 Context7로 확인한다(로컬 CLI는 `.mcp.json`, 클라우드 세션은 claude.ai Context7 커넥터. 도구 이름이 `mcp__context7__*`/`mcp__Context7__*`로 다르다). 한 질문당 3번까지, 결과는 참고 자료로만.
 - 작업은 GitHub 이슈 하나에서 시작한다. 이슈 본문이 브리핑이다. PR에 `Closes #<번호>`를 쓴다(`docs/engineering/tasks.md`).

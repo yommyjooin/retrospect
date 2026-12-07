@@ -33,7 +33,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
 - PR은 **초안(draft)으로 연다.** 초안에서는 `ci.yml`의 무거운 job이 돌지 않는다(아래 "Actions 사용량 아끼기").
-- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress.md`) → PM이 "Ready for review"로 바꿈 → CI 통과 → 대표 승인 → squash 머지.
+- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트) → PM이 "Ready for review"로 바꿈 → CI 통과 → 대표 승인 → squash 머지.
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
 ## CI가 도는 때 (#132)
@@ -102,7 +102,18 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - **QA가 도는 동안 같은 폴더에서 커밋, 브랜치 전환, 파일 수정을 하지 않는다.** QA는 `HEAD`와 `git status` 기준으로 판정한다.
 - 그동안 다른 일이 필요하면 `git worktree add ../wt-<이름> <브랜치>`로 별도 폴더에서 한다. 끝나면 `git worktree remove`.
 - 테스트 DB를 공유하므로 pytest·mutmut를 두 곳에서 동시에 돌리지 않는다. 동시에 돌려야 하면 별도 DB(`retrospect_<이름>`)를 만들고 끝나면 지운다.
-- 병렬 브랜치는 모두 `progress.md` 맨 위에 핸드오프 노트를 더하므로 거기서 충돌한다. 나중에 머지하는 PR이 `main` 위로 rebase하면서 **두 노트를 모두 남기고** 날짜가 늦은 것을 위에 둔다. 남의 노트를 지우거나 합치지 않는다. 충돌이 `progress.md`뿐이면 PR 본문 "남은 일"에 적을 필요는 없다.
+- 충돌을 줄이는 규칙은 아래 "머지 충돌 줄이기".
+
+## 머지 충돌 줄이기 (2026-12-07)
+
+12-06~07에 병렬 PR 10여 개가 머지될 때마다 같은 곳에서 충돌했다: `progress.md` 맨 위, `docs/engineering/frontend.md` 모의 API 문단, `web/src/mocks/handlers.ts` 머리 주석, `docs/architecture/server-foundation.md` 내보내기 줄, flows.md의 ❓·C 번호. 모두 "여러 PR이 같은 줄에 보태는" 곳이다.
+
+- **핸드오프는 PR마다 새 파일**: `progress/` (`progress/README.md`). `progress.md`는 보관용, 더 보태지 않는다.
+- **보태는 목록은 한 줄에 항목 하나.** 문단에 이어 붙이지 않는다(`docs/README.md` 규칙 10).
+- **새 번호에는 이슈 번호를 붙인다**: `❓Q6-143a`, `C-143a`, 결정 묶음 "12-07 #143". 다음 순서 번호를 새로 매기지 않는다.
+- **공용 파일은 PR 본문에 제안만**: `AGENTS.md`, `docs/product/roadmap.md`, `docs/domain/glossary.md`, `features.json` 목록. PM이 머지 뒤 모아서 고친다.
+- **오래 열어 두지 않는다.** 작업은 `origin/main` 최신에서 시작하고, 반나절 넘게 열린 브랜치는 시작할 때 `origin/main`을 합친다. CI가 통과하면 auto-merge를 켠다(대표 승인이 필요한 PR은 빼고).
+- 그래도 충돌하면: 나중에 머지하는 PR이 `main`을 합치면서 **양쪽 내용을 모두 남긴다.** 남의 내용을 지우거나 합치지 않는다.
 
 ## 브랜치 쌓기
 
