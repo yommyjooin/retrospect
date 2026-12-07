@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 검수 대기
+
+브랜치 `test/152-alembic-inprocess`. `acceptance-change` 라벨 필요(대표).
+
+- **한 일**: `tests/acceptance/support.py`에 `alembic_command`(같은 프로세스, `CompletedProcess` 꼴 결과). `run_alembic`, 테스트 파일 5개의 `alembic_result`, `tests/unit/conftest.py` `_alembic`이 이것을 쓴다. 단정(assert) 변화 0. `.test_durations` 다시 만듦.
+- **결정과 이유**: `migrations/env.py`가 `asyncio.run`을 부르므로 새 스레드에서 실행. ini 파일 없이 Config를 만들어 env.py의 `fileConfig`가 pytest 로그 수집을 갈아 끼우지 않게. `DATABASE_URL`은 실행 동안만 바꾸고 잠금으로 하나씩.
+- **결과**: 마이그레이션 테스트 8개 파일 181개 260초 → 44초(로컬 -n 2). 전체 4868 passed, `-n 2` 9분 42초(로컬 2코어, fsync off).
+- **남은 것**: 단위 테스트가 `tests.acceptance.support`를 import한다. 공용 모듈로 뺄지는 #153 2단계 때 함께 판단.
+- **다음 시작점**: 머지 뒤 #153 2단계(대표가 설계 메모 10절을 고른 다음).
+
+---
+
 ## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 대표 결정 대기
 
 브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).
