@@ -1,7 +1,8 @@
 name: CI
 
 # PR 제목·인수 테스트 보호(본문 수정·라벨 변경에도 도는 가벼운 검사)는 pr-checks.yml.
-# 여기 무거운 job은 코드가 바뀔 때(opened, synchronize, reopened)와 main push에만 돈다.
+# 여기 무거운 job은 코드가 바뀔 때(opened, synchronize, reopened), 초안에서 검토 준비로 바꿀 때(ready_for_review), main push에 돈다.
+# 초안(draft) PR에서는 모든 job이 건너뜀(=통과)으로 보고된다(#163). Actions는 분 단위 과금이라 작업 중 push로 CI를 돌리지 않는다.
 on:
   pull_request:
     # ready_for_review: 초안(draft)에서는 무거운 job을 건너뛰고, 검토 준비로 바꿀 때 돈다(#163).
@@ -97,7 +98,6 @@ jobs:
         if: always() && steps.detect.outputs.present == 'true'
         run: docker logs api 2>&1 | tail -50 || true
 
-  # 빠른 정적 검사와 마이그레이션 왕복. 테스트 샤드와 동시에 돈다.
   # pytest를 러너 3개로 나눈다(pytest-split, server/.test_durations 기준). 러너 안에서는 xdist 워커 2개.
   # 워커마다 DB를 따로 쓴다(server/tests/conftest.py가 retrospect_test_gw0 등을 만든다). #148
   # SERIAL_TESTS의 파일은 병렬에서 CPU를 나눠 쓰면 DB 시간 제한을 넘으므로 "직렬" 러너에서 따로 돈다.

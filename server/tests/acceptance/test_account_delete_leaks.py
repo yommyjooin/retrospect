@@ -27,7 +27,7 @@ import pytest
 from tests.acceptance.support import FakeClock, RecordingSender, phone_leak_forms, wrong_code
 from tests.acceptance.support_answers import AFTER, Person
 from tests.acceptance.support_delete import SEC, DeleteApi, DeleteAppFactory
-from tests.acceptance.support_log_leaks import assert_no_int_codes
+from tests.acceptance.support_log_leaks import assert_no_int_codes, mask_random_log_values
 from tests.acceptance.test_auth_leaks import capture_every_logger, record_text
 from tests.acceptance.test_auth_sms_failure import FlakySender
 
@@ -137,7 +137,8 @@ def secrets_of(flow: Flow) -> dict[str, str]:
 
 def response_text(r: httpx.Response) -> str:
     headers = json.dumps(sorted(r.headers.multi_items()))
-    return f"{r.status_code} {r.request.url.path}\n{headers}\n{r.text}"
+    # 응답 헤더의 `X-Request-Id`(무작위 16진수)는 가린다(#80, 6자리 인증번호와 우연히 겹친다).
+    return mask_random_log_values(f"{r.status_code} {r.request.url.path}\n{headers}\n{r.text}")
 
 
 def test_delete_responses_contain_no_phone_number_code_token_or_answer_body(
@@ -178,7 +179,8 @@ def test_delete_flow_logs_of_every_logger_and_level_contain_none_of_them(
     outputs: list[str] = []
     flow = run_flow(delete_app_factory, clock, sender, phase)
     assert records, "삭제 단계의 로그를 잡았어야 한다(DEBUG)"
-    texts = [record_text(r) for r in records] + outputs
+    # 표준 출력 줄의 요청 id·시각(무작위 숫자)은 가린다(#80, 6자리 인증번호와 우연히 겹친다).
+    texts = [record_text(r) for r in records] + [mask_random_log_values(o) for o in outputs]
     joined = "\n".join(texts)
     for secret, kind in secrets_of(flow).items():
         assert secret not in joined, f"{kind}가 로그/출력에 나옴"

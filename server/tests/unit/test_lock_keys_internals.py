@@ -294,7 +294,8 @@ async def test_create_answer_waits_only_for_its_own_season_lock(sm: SM, impatien
         await _while_holding(sm, ns, answering.season_lock_key(season.id), create)
     assert _lock_not_available(info.value)
     other = answering.season_lock_key(other_season.id)
-    assert isinstance(await _while_holding(sm, ns, other, create), AnswerView)
+    made = await _while_holding(sm, ns, other, create)
+    assert isinstance(made, tuple) and isinstance(made[0], AnswerView)
 
 
 async def test_create_season_waits_only_for_its_owner_lock(sm: SM, impatient: SM) -> None:

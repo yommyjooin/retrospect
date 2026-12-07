@@ -12,7 +12,7 @@
 ## 범위
 
 - 다루는 것: 인증번호 요청, 인증번호 확인(로그인·계정 생성), 세션 토큰 발급·조회·로그아웃, 횟수·시간 제한, 웹 세션 쿠키·CSRF·CORS·캐시 금지(#80, 아래 "웹 세션").
-- 다루지 않는 것: 카카오 로그인, IP별 제한, 실제 문자 발송 구현, 앱 출처의 CORS(로드맵 9), 행동 이벤트·오류 수집(#80 다음 덩어리).
+- 다루지 않는 것: 카카오 로그인, IP별 제한(인증 엔드포인트), 실제 문자 발송 구현, 앱 출처의 CORS(로드맵 9). 행동 이벤트·로그·요청 id는 `contracts/events-and-logs.md`, 클라이언트 보고(IP별 제한 포함)는 `contracts/client-reports.md`(#80, 2026-12-06 대표 승인).
 - 인증번호 목적(`"login"` | `"account_delete"`)과 삭제 확인용 인증번호: `contracts/accounts-delete.md` "인증번호 목적". `POST /auth/otp/verify`는 가장 최근 인증번호가 `"login"`일 때만 유효하다고 본다.
 
 ## 실행 환경
@@ -24,7 +24,7 @@
   - 발송기가 `SmsSendError`를 포함해 어떤 예외를 올려도, 문자를 보내는 엔드포인트의 응답은 지금처럼 `503 {"error": "unavailable"}`이다(발급한 인증번호와 횟수는 그대로 남는다, 이 계약의 기존 규칙). 이때 `app` 로거 아래 `WARNING`은 발송기의 줄과 엔드포인트의 줄, 두 줄이어도 된다.
   - 발송기 없음이면 문자를 보내는 엔드포인트(`POST /auth/otp/request`, accounts 계약 `POST /me/delete/otp`)는 `503 {"error": "unavailable"}`이다. 이 `503`은 준비 실패와 같아서 그 엔드포인트의 모든 검사(400, 401, 429 다시 받기 간격·횟수·잠금)보다 먼저이고, DB에 아무것도 쓰지 않는다(인증번호 발급·횟수에 들어가지 않는다). 문자를 보내지 않는 엔드포인트(`/auth/otp/verify`, `/auth/me`, `/auth/logout`, 시즌·답·미리 보기·계정 삭제 확인 등)는 발송기와 상관없이 그대로 동작한다.
   - `clock`은 시간대가 있는(aware) 현재 시각을 돌려주는 함수다. 시간대가 없는(naive: `tzinfo is None` 또는 `utcoffset()`이 `None`) 값을 돌려주면, 요청 검사(400)와 인증 헤더 검사(401)를 통과해 시간 규칙을 판단해야 하는 요청은 `503 {"error": "unavailable"}`이다. 그 전에 400/401로 끝나는 요청은 그대로 400/401이다. `None`이면 UTC 현재 시각. 이 계약의 모든 시간 규칙(만료, 간격, 잠금, 세션 만료)은 이 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
-  - 앱마다 상태를 메모리에 두지 않는다. 제한·인증번호·세션 상태는 모두 DB에 있다. 같은 DB를 쓰는 다른 `create_app()` 인스턴스에서도 같은 제한이 적용된다(서버 여러 대, 재시작 대비).
+  - 이 계약의 제한·인증번호·세션 상태는 앱 메모리에 두지 않고 모두 DB에 있다. 같은 DB를 쓰는 다른 `create_app()` 인스턴스에서도 같은 제한이 적용된다(서버 여러 대, 재시작 대비). (예외: `client-reports.md`의 IP별 횟수는 인스턴스 메모리다. 이 계약의 제한이 아니다.)
 - `app.main.app`은 `create_app()`으로 만든 기본 앱이다. 기존 `/health`, `/health/db` 동작은 그대로다.
 - 시작할 때(lifespan) DB 엔진과 `load_phone_crypto(Settings())`를 준비한다. 둘 중 하나라도 준비되지 않으면 아래 `/auth/*` 엔드포인트는 모두 `503 {"error": "unavailable"}`. 이때도 앱은 뜨고 `/health`는 200이다.
 - 엔진은 있지만 요청 처리 중 DB에 접속할 수 없거나 DB 오류가 나면 그 요청은 `503 {"error": "unavailable"}`. 문자를 보내지 않는다.
@@ -120,7 +120,7 @@
 2. `Authorization` 헤더가 없고 요청 쿠키에 `__Host-session`이 있으면 출처는 **쿠키**다. 그 값을 세션 토큰으로 본다. 값이 비었거나 모르는·만료된·로그아웃한 토큰이면 `401`(Bearer와 같은 본문과 `WWW-Authenticate: Bearer`, 그리고 쿠키 지우기).
 3. 둘 다 없으면 지금처럼 `401`(쿠키 지우기 없음).
 - 쿠키 출처에서도 인증 순서(준비 안 됨 `503` → 헤더·쿠키 `401` → naive 시계 `503` → 세션 조회)는 Bearer와 같다. 단 아래 CSRF `403`이 준비 안 됨 `503` 바로 뒤에 온다.
-- 로그인이 필요 없는 엔드포인트(`GET /invites/{code}` 등)는 쿠키를 보지 않는다.
+- 로그인이 필요 없는 엔드포인트(`GET /invites/{code}` 등)는 쿠키를 인증에 쓰지 않는다. 예외: `GET /invites/{code}`는 `events-and-logs.md` `invite_opened`의 `signed_in` 값을 위해 `Authorization` 헤더나 `__Host-session` 쿠키가 **있는지만** 본다(세션 조회 없음, 응답에 영향 없음, 대표 선택 12-06).
 - 요청에 `__Host-session` 쿠키가 둘 이상인 경우는 정하지 않는다.
 - 구현용 이름 `app.features.auth.web_session`(인증 출처 판단, CSRF 검사, 쿠키 발급·지우기 헬퍼, #46 구조)은 auth 기능 안에서 쓰고, 기능 밖(accounts의 계정 삭제)은 `app.features.auth`가 내보내는 `clear_session_cookie`만 쓴다. 동작은 이 절의 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
@@ -146,7 +146,7 @@
 
 ### CORS
 
-- 요청의 `Origin`이 허용 출처면, 응답에 `Access-Control-Allow-Origin: <그 Origin 값>`, `Access-Control-Allow-Credentials: true`가 있다. 사전 요청이 아닌 응답의 `Access-Control-Expose-Headers`에는 `Retry-After`가 들어 있다.
+- 요청의 `Origin`이 허용 출처면, 응답에 `Access-Control-Allow-Origin: <그 Origin 값>`, `Access-Control-Allow-Credentials: true`가 있다. 사전 요청이 아닌 응답의 `Access-Control-Expose-Headers`에는 `Retry-After`와 `X-Request-Id`가 들어 있다(`events-and-logs.md` "요청 id").
 - 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)이고 `Origin`이 허용 출처이며 요청한 메서드·헤더가 아래 목록 안이면: 상태 `200`, `Access-Control-Allow-Methods`에 `GET`, `POST`, `PUT`, `PATCH`, `DELETE`가, `Access-Control-Allow-Headers`에 `Authorization`, `Content-Type`, `X-Client`가 모두 들어 있다(대소문자 구분 없이 비교). `Access-Control-Max-Age`는 `600`.
 - `Origin`이 허용 출처가 아니면(사전 요청 포함) 응답에 `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials` 헤더가 없다. 사전 요청이 아닌 요청은 CORS와 상관없이 그 엔드포인트 규칙대로 처리한다(CORS는 인증이 아니다. 상태를 바꾸는 쿠키 요청은 CSRF가 막는다).
 - `Access-Control-Allow-Origin` 값이 `*`인 응답은 없다.
@@ -163,7 +163,7 @@ API는 Cloudflare Worker(`api.retro.dogu.im`, `docs/ops/domain.md`)를 거쳐서
   - 그 밖(31자 이하, 다른 글자)이면 **막는 쪽**이다: 아래 검사에서 어떤 헤더 값도 맞지 않는 것으로 본다. 이때 `WARNING` 한 줄을 남기고 값은 남기지 않는다. 앱은 뜬다.
 - 검사하는 경우, `/health`를 뺀 모든 요청(사전 요청, `/health/db`, 없는 경로 포함)은 HTTP 서버(uvicorn)가 앱에 넘긴 헤더 `X-Origin-Secret` 값이 비밀값과 정확히 같아야 한다. 앱은 앞뒤 공백을 지우지 않고 비교한다. HTTP 서버가 값의 앞뒤 공백을 먼저 지울 수 있는데(HTTP 규칙), 이것은 우회가 아니다: 통과하려면 비밀값 자체를 알아야 한다. 없거나 다르면 `404 {"error": "not_found"}`이다.
   - 이 `404`는 모든 검사(준비 안 됨·발송기 없음 `503`, CSRF `403`, `400`, `401` …)보다 먼저다. 요청을 처리하지 않는다: DB에 쓰지 않고 문자를 보내지 않는다.
-  - 이 `404` 응답에는 `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials`, 세션 쿠키 `Set-Cookie`가 없다.
+  - 이 `404` 응답에는 `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials`, 세션 쿠키 `Set-Cookie`가 없다. `X-Request-Id`는 있다(`events-and-logs.md`). 요청 로그 줄은 남지 않는다.
   - 비교는 값에 따라 시간이 달라지지 않는 방식(`hmac.compare_digest`)으로 한다(테스트하지 않음).
 - `/health`는 언제나 검사하지 않는다(Cloud Run 프로브는 헤더 없이 컨테이너로 바로 온다).
 - WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사를 받는다. 비밀이 맞지 않으면 연결을 열지 않고 HTTP `404`로 거절한다(본문은 정하지 않는다). `/health` 면제는 HTTP 요청에만 적용한다. 우리 API에는 WebSocket 엔드포인트가 없다(2026-12-06 대표 결정).
@@ -192,5 +192,5 @@ API는 Cloudflare Worker(`api.retro.dogu.im`, `docs/ops/domain.md`)를 거쳐서
 
 - 실제 문자 발송(솔라피): 대표 승인 후 별도 작업. 테스트는 `SmsSender`를 흉내 낸 객체로 확인한다.
 - KMS KEK 운영 경로: server-foundation과 같다.
-- IP 제한·봇 차단: 운영 인프라 몫.
+- 인증 엔드포인트의 IP 제한·봇 차단: 운영 인프라 몫. (클라이언트 보고의 IP별 횟수는 `client-reports.md`가 정하고 테스트한다.)
 - 브라우저가 쿠키·CORS를 실제로 다루는 동작(`SameSite`, `__Host-` 강제, 사전 요청 캐시): 인수 테스트는 HTTP 헤더만 확인한다. 브라우저 확인은 로컬 끝까지 테스트(#80 PR 본문)로 한다.

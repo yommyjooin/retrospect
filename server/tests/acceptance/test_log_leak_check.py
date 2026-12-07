@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
@@ -25,6 +26,7 @@ from tests.acceptance.support_log_leaks import (
     STANDARD_RECORD_ATTRS,
     assert_no_int_codes,
     int_code_leaks,
+    mask_random_log_values,
     message_code_leaks,
 )
 
@@ -337,3 +339,102 @@ def test_a_five_digit_number_glued_to_letters_is_not_taken_for_the_code(
     records = _records(lambda lg: lg.debug(f"<Connection object at {word}>"))
     assert message_code_leaks(records, [code]) == []
     assert not _caught(records, code)
+
+
+# ------------------------------------------------ 계약이 정한 정수와 무작위 값 (#80)
+
+
+def _named_record(name: str, msg: str, args: Any = None, **extra: Any) -> logging.LogRecord:
+    record = logging.LogRecord(name, logging.INFO, "p.py", 1, msg, args, None)
+    for k, v in extra.items():
+        setattr(record, k, v)
+    return record
+
+
+@settings(max_examples=200, deadline=None)
+@given(code=codes, key=st.sampled_from(["status", "duration_ms"]))
+@_edge_examples(key="status")
+def test_a_status_or_duration_key_in_a_record_whose_line_does_not_say_so_is_still_a_leak(
+    code: str, key: str
+) -> None:
+    # 요청 로그 로거라도 줄(format_record)의 같은 키 값과 같지 않은 정수는 뺄 근거가 없다.
+    # 표준 속성이 아닌 이름으로만 붙인다(구현이 읽는 속성 이름을 가정하지 않는다).
+    n = int(code)
+    record = _named_record("app.requests", "request", extra_leak={key: n})
+    assert int_code_leaks([record], [code]) == ["app.requests: extra['extra_leak']['" + key + "']"]
+    for other in ("app.events", "app.api.common", "acceptance.leak_check"):
+        rec = _named_record(other, "request", extra_leak={key: n})
+        assert int_code_leaks([rec], [code]), other
+
+
+@settings(max_examples=200, deadline=None)
+@given(status=st.integers(min_value=100, max_value=599))
+def test_http_status_ints_in_test_client_records_are_not_taken_for_the_code(status: int) -> None:
+    code = f"{status:06d}"
+    for name in ("httpx", "httpcore.http11"):
+        record = _named_record(
+            name, 'HTTP Request: %s %s "%s %d %s"', ("GET", "u", "1.1", status, "OK")
+        )
+        assert int_code_leaks([record], [code]) == [], name
+    # 앱 로거의 같은 정수는 그대로 누출이다.
+    app_record = _named_record("app.probe", "status %d", (status,))
+    assert int_code_leaks([app_record], [code]) == ["app.probe: args[0]"]
+
+
+@settings(max_examples=200, deadline=None)
+@given(n=st.one_of(st.integers(min_value=0, max_value=99), st.integers(600, 999_999)))
+@example(n=99)
+@example(n=600)
+@example(n=123456)
+def test_other_ints_in_test_client_records_are_still_taken_for_the_code(n: int) -> None:
+    code = f"{n:06d}"
+    record = _named_record("httpx", "sent %d", (n,), extra_leak={"v": n})
+    assert sorted(int_code_leaks([record], [code])) == [
+        "httpx: args[0]",
+        "httpx: extra['extra_leak']['v']",
+    ]
+
+
+hex32 = st.text(alphabet="0123456789abcdef", min_size=32, max_size=32)
+rfc3339 = st.datetimes().map(lambda d: d.isoformat() + "Z")
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    code=codes,
+    rid=hex32,
+    at=st.integers(min_value=0, max_value=26),
+    when=rfc3339,
+    ms=st.integers(0, 10**9),
+)
+@_edge_examples(rid="a" * 32, at=0, when="2026-12-06T09:52:13.000200Z", ms=200)
+def test_masking_hides_codes_only_inside_request_ids_times_and_durations(
+    code: str, rid: str, at: int, when: str, ms: int
+) -> None:
+    rid = rid[:at] + code + rid[at + 6 :]
+    line = json.dumps({"time": when, "request_id": rid, "duration_ms": ms, "message": "request"})
+    headers = repr(sorted([("x-request-id", rid), ("X-Request-Id", rid)]))
+    record_repr = repr({"request_id": rid})
+    for text in (line, headers, record_repr):
+        masked = mask_random_log_values(text)
+        assert rid not in masked and when not in masked, masked
+        assert f'"duration_ms": {ms}' not in masked, masked
+    # 같은 글에 따로 남긴 인증번호는 그대로 보인다.
+    leaked = json.dumps({"time": when, "request_id": rid, "message": f"otp {code}"})
+    assert code in mask_random_log_values(leaked).split("otp ", 1)[1]
+
+
+@settings(max_examples=200, deadline=None)
+@given(code=codes, rid=hex32)
+@_edge_examples(rid="0" * 32)
+def test_masking_keeps_hex_values_that_are_not_after_a_request_id_key(code: str, rid: str) -> None:
+    # 세션 토큰처럼 비슷한 모양의 다른 값은 가리지 않는다.
+    value = rid[:6] + code + rid[12:]
+    for text in (
+        json.dumps({"token": value}),
+        repr({"session": value}),
+        f"Bearer {value}",
+        json.dumps({"request_id_extra": "x", "other": value}),
+        f"request_id {value}",
+    ):
+        assert value in mask_random_log_values(text), text

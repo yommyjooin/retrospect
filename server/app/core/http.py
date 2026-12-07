@@ -18,6 +18,7 @@ import binascii
 import json
 import logging
 import re
+import traceback
 import uuid
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
@@ -34,6 +35,11 @@ from app.core.clock import Clock, require_aware
 # 로거 이름은 계약이 정한다(server-foundation "예외 로그": 로거 `app.api.common`). 정의가 이 모듈로
 # 옮겨 왔어도 바꾸지 않는다. 이 로거는 `log_failure`만 쓴다.
 _logger = logging.getLogger("app.api.common")
+
+# `app.logs.format_record`가 읽는 레코드 속성 이름(그 모듈의 `_LINE_ATTR`와 같다). 새 공개 이름을
+# 만들지 않으려고 import하지 않고 같은 값을 둔다. 같은지는 단위 테스트
+# `tests/unit/test_logs_internals.py`가 본다.
+_LINE_ATTR: Final = "_retro_line"
 
 # 페이지 나누기. `[0-9]`는 ASCII 숫자만이다(`str.isdigit`, `int()`는 유니코드 숫자와 `_`도 받는다).
 _ASCII_DIGITS: Final = re.compile(r"[0-9]+")
@@ -64,11 +70,37 @@ def log_failure(what: str, exc: BaseException) -> None:
 
     등급: DB 오류(`SQLAlchemyError` 또는 `OSError` 인스턴스)는 WARNING, 그 밖은 ERROR.
     메시지에는 `what`(코드에 박힌 이름)과 예외 종류 이름만 넣는다. 예외 메시지(`str(exc)`)와
-    트레이스백(`exc_info`)은 넣지 않는다.
+    트레이스백(`exc_info`)은 넣지 않는다. 표준 출력 줄(#80)에는 메시지 줄을 뺀 스택이 `stack`으로
+    들어간다(예외 객체가 아니라 문자열만 레코드에 싣는다).
     드라이버 예외를 SQLAlchemy가 감싸지 않은 채 받으면 ERROR다.
     """
     level = logging.WARNING if isinstance(exc, SQLAlchemyError | OSError) else logging.ERROR
-    _logger.log(level, "%s request failed (%s)", what, type(exc).__name__)
+    # 표준 출력 줄(`app.logs.format_record`)의 `server_error` 필드.
+    line = {
+        "log_kind": "server_error",
+        "failure": what,
+        "exception": type(exc).__qualname__,
+        "stack": _stack(exc),
+    }
+    _logger.log(level, "%s request failed (%s)", what, type(exc).__name__, extra={_LINE_ATTR: line})
+
+
+_STACK_HEAD: Final = "Traceback (most recent call last):\n"
+
+
+def _stack(exc: BaseException) -> str:
+    """`exc` 자신의 프레임만 담은 트레이스백. 마지막 줄은 예외 종류 이름 하나(메시지 없음).
+
+    연결된 예외(`__cause__`, `__context__`)·노트·지역 변수 값은 넣지 않는다
+    (contracts/events-and-logs.md "스택"). 프레임을 읽지 못하면 첫 줄과 마지막 줄만.
+    """
+    try:
+        frames = traceback.StackSummary.extract(
+            traceback.walk_tb(exc.__traceback__), capture_locals=False
+        ).format()
+    except Exception:  # 소스 줄을 읽지 못하는 등: 프레임 없이
+        frames = []
+    return _STACK_HEAD + "".join(frames) + type(exc).__qualname__
 
 
 def error(status: int, code: str, headers: dict[str, str] | None = None) -> JSONResponse:

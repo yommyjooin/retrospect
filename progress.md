@@ -14,6 +14,26 @@
 
 ---
 
+## 2026-12-07 — #153 테스트 세계를 파일마다 한 번 만들고 되돌리기 (PM, test-designer) — 검수 통과, 대표 머지 대기
+
+브랜치 `test/153-world-snapshot`(#156 브랜치 위). `acceptance-change` 라벨 필요(대표). 대표 결정: 설계 메모 10절 추천대로(이슈 #153 코멘트).
+
+- **한 일**: `tests/acceptance/support_snapshot.py`(사진 찍기·되돌리기·지문 검사·남은 `snap_` 스키마 정리, `save_world`/`SavedWorld.load`). 대상 6개 파일(test_summary, test_answers_list, test_list_pagination, test_nickname_select_leaks, test_account_delete_effects, test_answers_edit)의 세계 픽스처를 모듈 픽스처 + 함수 픽스처로 나눔. 스위치 `RETROSPECT_WORLD_FRESH=1`. 단정 변화 0. `.test_durations` 갱신. `testing.md` 4절.
+- **결과**: 대상 6개 파일 182초 → 95초(로컬 -n 2). 정순·역순·새로 만들기 모드 모두 통과. 전체 4868 passed 513초(이전 582초).
+- **남은 것(선택)**: alembic 도우미를 `tests/support_alembic.py`로 옮기기, 되돌리기 도우미 자체 검사 테스트, 후보 `test_icon_candidates.py` `dense`·`test_answers_create.py` `w`. `server/README.md`에 스위치 한 줄(backend-dev).
+- **다음 시작점**: 머지만(main 반영 완료). 남은 선택 작업은 위 목록. #158(아이콘 후보 픽스처 한 번만 만들기)은 `support_snapshot.py`를 쓴다.
+
+---
+## 2026-12-07 — #141(이벤트·구조화 로그)을 main(#112·#115 squash) 새 구조로 옮김 (PM, backend-dev, test-designer)
+
+브랜치 `feat/80-events-logs`(PR #141). #115는 main에 squash로 머지됨(e98d188, 트리 = cd87b4f).
+
+- **한 일**: merge 두 번 — 0b3fa49(cd87b4f, 이벤트·로그를 `app/features/*`·`app/core/http.py`로 옮김), 6fa7b51(origin/main, 트리 같아 HEAD로). `app/logs.py`는 제자리, import-linter 코어 계약 `source_modules`에 더함. 미들웨어 바깥부터 `_RequestIds` → `_OriginGuard` → `_RequestLog` → `_WebHeaders` → `_CatchAll`(막힌 404에도 `X-Request-Id`, 요청 로그 줄은 없음).
+- **결정(12-07 대표)**: main #142(#76 2a)부터 처음 짓기는 `POST /me/profile`이라 `nickname_set.first_time: true`가 나올 곳이 없었다 → 계약 12d9e00: `POST /me/profile` `201`이면 `first_time: true`, `PUT /me/nickname` `200`이면 `false`. 같은 프로필을 다시 보낸 `200`은 이벤트 없음(표에 201만 있음). 테스트 0fd6cc1, 구현 4212aa6.
+- **결과**: pytest 5077 passed, lint-imports 7/7, ruff·mypy, alembic 왕복, OpenAPI·웹 타입 diff 없음, 실제 uvicorn 스모크(JSON 한 줄, 초대 코드·번호·WS 줄 0건, 막힌 404에 `X-Request-Id`).
+- **남은 일**: QA → 대표 머지. 그다음 `feat/80-client-reports`(PR ② 테스트 133357a·1db956a·577e367)를 #141 위로 옮겨 이어감.
+- **다음 시작점**: `server/app/main.py`, `server/app/features/accounts/api.py`, `docs/architecture/contracts/events-and-logs.md`.
+
 ## 2026-12-07 — #150 아이콘 후보 쿼리 느림 판단 (PM, db-reviewer) — 고칠 것 없음
 
 브랜치 `chore/150-icon-candidates-perf`.
@@ -23,7 +43,7 @@
 - **결정과 이유**: 쿼리·인덱스·인수 테스트 그대로. 계약(8개 이하면 정확히 전부)상 둘째 가지는 키 공간 전체를 봐야 하고, 정수 `generate_series` 변형도 빠르지 않았다. `SERIAL_TESTS` 직렬 러너는 유지(병렬에서는 픽스처도 시간 제한을 넘는다). ci.yml 주석을 고치고, 대표 결정(12-07)으로 CI 테스트 DB에 느린 쿼리 기록(`log_min_duration_statement`·`auto_explain` 1초, 계획만)을 켬.
 - **남은 일**: 픽스처 속도 #158(test-designer, `acceptance-change`, 12/25 뒤). 키 사용률 지표·기준선 50% #159(측정 #122에 넣기).
 - **다음 시작점**: 없음(이 PR 머지로 #150 닫힘).
-## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 검수 대기
+## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 머지됨(#156)
 
 브랜치 `test/152-alembic-inprocess`. `acceptance-change` 라벨 필요(대표).
 
@@ -80,6 +100,29 @@
   - **QA 통과**: pytest 4491, lint-imports 7/7, 웹 단위 424·인수 228·e2e chromium 342, OpenAPI diff 없음, 실제 브라우저(진짜 로그인→쿠키→처음 짓기·답 걸기→공격 차단→로그아웃) 22/22, 뮤턴트 서버 10·웹 4 모두 잡힘.
 - **남은 일**: 대표 머지 → #115를 같은 방식으로 → #141(이벤트·로그) → PR ②. webkit e2e는 CI에서 확인.
 - **메모**: 이번엔 웹 인수 테스트(9089edc)가 구현(ba471cf) 뒤에 커밋됨 — 다음부터 계약 → 인수 테스트 → 구현 순서. `X-Client`로 GET에도 사전 요청이 생김(URL마다 10분 캐시) → 공개일 부하 테스트 시나리오에 넣기(`docs/ops/loadtest.md`). `POST /me/icon-candidates` 횟수 제한이 CSRF 403을 세지 않는다는 것은 계약에 아직 없음(구현은 세지 않음). 웹 인수·e2e는 이 환경에서 `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` 필요, `alembic check`는 head인 새 DB에서.
+
+---
+
+## 2026-12-06 — #80 PR ①: 행동 이벤트·구조화 로그·요청 id (PM, planner, test-designer, backend-dev, db-reviewer, qa-reviewer)
+
+브랜치 `feat/80-events-logs`, #115(`feat/80-worker-origin-secret`) 위에 쌓음. PR은 `Refs #80`. 결정 문서는 PR #122로 main에 머지됨.
+
+- **한 일**
+  - 결정(대표 12-06): planner 결정 문서 `docs/product/requirements/measurement-and-errors.md` — 사람 묶는 값 없음, 시즌 단위 이벤트에 시즌 id, 보관 이벤트 90일·오류 30일·서버 로그 14일(서울 버킷, 가장 싼 기본), 웹 오류는 로그만(Error Reporting·경보는 서버 오류만), 웹 오류는 출시 전 주 1회·출시 뒤 매일. PM 법 조사(6-1): 이벤트 로그도 개인정보로 다룸, 처리방침 이슈 #120.
+  - 계약 f3a1dc9(대표 승인): `contracts/events-and-logs.md`, `contracts/client-reports.md`(PR ②), 기존 계약 변경. 운영 `docs/ops/logging.md`, ADR 0010. 문서 f259a3c·6a5ee06.
+  - 인수 테스트 51690ad·75f5f4a·3ec1017(test-designer). 구현 880dd44·8a1a174·23d73c7·470b492(backend-dev). DB 변경 없음, 쿼리 수 그대로(db-reviewer 승인, 닉네임 동시성 확인).
+  - QA 1차 반려: uvicorn이 WebSocket 접속마다 `uvicorn.error`로 주소·실제 경로를 INFO로 남김 → 계약 9904313(대표 승인: 그 줄은 버림, route·로거 이름 명확화) → 테스트 보강·구현 → **QA 2차 통과**(pytest 4234, 실제 uvicorn에서 WebSocket·초대 코드·주소 0건).
+  - 누출 테스트 우연 실패(약 2500번에 1번, 상태 코드·요청 id가 인증번호와 겹침) 해결.
+  - Dockerfile `--no-access-log`: 지금까지 uvicorn 접근 로그에 초대 코드가 남던 문제도 함께 사라짐(기존 `_Default` 로그는 기간이 지나 사라지게 둠, 대표 결정).
+  - `features.json` `server-events`·`server-structured-logs` passes: true, `client-reports`는 false(PR ②).
+- **남은 일**
+  1. #112 → #115 → 이 PR 순서로 리뷰·머지(대표), 모두 `acceptance-change` 라벨.
+  2. #80 PR ②: `POST /client-reports`(계약 `client-reports.md` 확정) — test-designer → backend-dev → QA.
+  3. GCP 로그 버킷·싱크·경보 설정은 대표가 `docs/ops/logging.md`대로(버킷은 첫 배포 전).
+  4. #120 처리방침 초안(content-writer).
+  - 후속(낮음): `support_log_leaks._RFC3339`를 `time` 키 뒤 값으로 좁히기(test-designer), 전역 `_outside`(create_app 여러 번), 라이브러리 app 줄 `getMessage()`의 예외 repr 위험.
+- **메모**: 임시 PG 5433은 세션이 쉬면 꺼진다. 서브에이전트가 5시간 사용량 한도로 멈추면 SendMessage로 이어서 재개한다.
+- **다음 시작점**: #80 PR ② — `docs/architecture/contracts/client-reports.md`, `feat/80-events-logs` 위에 새 브랜치.
 
 ---
 

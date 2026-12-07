@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta, timezone, tzinfo
 from types import SimpleNamespace
 from typing import Any
@@ -43,6 +44,7 @@ from tests.acceptance.support import (
     INVITE_ALPHABET,
     Factory,
     FakeClock,
+    RecordingSender,
     e164,
     instant,
     phone_leak_forms,
@@ -73,14 +75,32 @@ from tests.acceptance.support_lists import (
     insert_answers,
     prepare_viewer,
 )
+from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 
 ANSWERS = Answer.__table__.name
 EMPTY: dict[str, Any] = {"answers": [], "next_cursor": None}
 
 
+@pytest.fixture(scope="module")
+async def tw_saved(engine: Any, sessionmaker: Any) -> AsyncIterator[SavedWorld[AnswerWorld]]:
+    """`build_world`를 이 파일에서 한 번만 공개 API로 만들고 사진을 찍는다(#153)."""
+    async with save_world(
+        engine, sessionmaker, AnswerApi, lambda kit: build_world(kit.api, kit.make)
+    ) as saved:
+        yield saved
+
+
 @pytest.fixture
-async def tw(aapi: AnswerApi, make: Factory) -> AnswerWorld:
-    return await build_world(aapi, make)
+async def tw(
+    tw_saved: SavedWorld[AnswerWorld],
+    aapi: AnswerApi,
+    make: Factory,
+    engine: Any,
+    clock: FakeClock,
+    sender: RecordingSender,
+) -> AnswerWorld:
+    """테스트마다 사진으로 되돌린 세계. `make`·`aapi`에 의존해 DB 비우기가 먼저 돈다."""
+    return await tw_saved.load(WorldKit(aapi, make, engine, clock, sender))
 
 
 def by_id(items: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:

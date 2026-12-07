@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -39,7 +40,14 @@ from hypothesis import strategies as st
 from app.security.phone import mask_phone
 
 # isort: split
-from tests.acceptance.support import Factory, e164, instant, phone_leak_forms
+from tests.acceptance.support import (
+    Factory,
+    FakeClock,
+    RecordingSender,
+    e164,
+    instant,
+    phone_leak_forms,
+)
 from tests.acceptance.support_answers import (
     AnswerApi,
     Person,
@@ -51,6 +59,7 @@ from tests.acceptance.support_lists import (
     insert_answers,
     marker,
 )
+from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 
 SEC = timedelta(seconds=1)
 N_ITEMS = 25  # 3개씩 같은 created_at 묶음(마지막 묶음은 1개)
@@ -199,11 +208,32 @@ async def build_listing(kind: str, api: AnswerApi, make: Factory, engine: Any) -
     return listing
 
 
-@pytest.fixture(params=["seasons", "answers"])
+@pytest.fixture(scope="module", params=["seasons", "answers"])
+async def listing_saved(
+    request: pytest.FixtureRequest, engine: Any, sessionmaker: Any
+) -> AsyncIterator[SavedWorld[Listing]]:
+    """목록 하나를 이 파일에서 종류마다 한 번만 만들고 사진을 찍는다(#153)."""
+    kind = request.param
+    async with save_world(
+        engine,
+        sessionmaker,
+        AnswerApi,
+        lambda kit: build_listing(kind, kit.api, kit.make, kit.engine),
+    ) as saved:
+        yield saved
+
+
+@pytest.fixture
 async def listing(
-    request: pytest.FixtureRequest, aapi: AnswerApi, make: Factory, auth_db: Any
+    listing_saved: SavedWorld[Listing],
+    aapi: AnswerApi,
+    make: Factory,
+    auth_db: Any,
+    clock: FakeClock,
+    sender: RecordingSender,
 ) -> Listing:
-    return await build_listing(request.param, aapi, make, auth_db)
+    """테스트마다 사진으로 되돌린 목록. `make`·`aapi`에 의존해 DB 비우기가 먼저 돈다."""
+    return await listing_saved.load(WorldKit(aapi, make, auth_db, clock, sender))
 
 
 # ---------------------------------------------------------------- limit 형식

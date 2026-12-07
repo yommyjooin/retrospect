@@ -83,7 +83,8 @@ def assert_single_line(
     text = record_text(rec)
     assert secret not in text, "예외 메시지가 기록에 나옴"
     assert "context-message" not in text, "문맥 예외의 메시지가 기록에 나옴"
-    assert "Traceback" not in text
+    # 트레이스백은 레코드 메시지에 없다. 메시지 없는 스택은 줄의 `stack` 키로만 나간다(#80).
+    assert "Traceback" not in msg
 
 
 # ================================================================ log_failure
@@ -240,8 +241,10 @@ def test_a_naive_clock_503_is_logged_once_under_app_as_error(
     assert lines[0].levelno == ERROR, shown
     assert lines[0].exc_info is None and lines[0].stack_info is None
     text = spy.text()
-    for secret in (phone, code, token, "2031-03-14", "Traceback"):
+    for secret in (phone, code, token, "2031-03-14"):
         assert secret not in text, secret
+    assert [x for x in spy.records if x.exc_info is not None] == []
+    assert all("Traceback" not in x.getMessage() for x in spy.records)
 
 
 # ================================================================ GET /health/db
