@@ -12,6 +12,7 @@
 //   후보 요청이 늘 429(37초). 그 밖에는 계약의 요청 제한대로 수락된 요청이 60초 안 10번이면, 또는 3600초 안 100번이면 429
 //   (Retry-After는 가장 늦게 풀리는 제한까지 올림 초).
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다).
+// - 시즌 주인 닉네임(owner_nickname): 솔방울.
 // - 로그인(POST /auth/otp/verify): X-Client: web이면 본문에 token 없음(웹 세션), 없으면 token 있음(앱 모양).
 // 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다.
 import { delay, http, HttpResponse } from 'msw';
@@ -156,7 +157,9 @@ function season() {
 		object_type: 'tree' as const,
 		reveal_at: revealAt(),
 		questions: QUESTIONS,
-		people_count: people().length
+		people_count: people().length,
+		// 시즌 주인의 지금 닉네임, 없으면 null(계약 seasons InviteSeason, #99). 모의 주인은 솔방울이다.
+		owner_nickname: '솔방울'
 	};
 }
 

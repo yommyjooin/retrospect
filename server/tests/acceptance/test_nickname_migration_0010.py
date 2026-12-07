@@ -11,9 +11,7 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
-import sys
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
@@ -26,7 +24,7 @@ from sqlalchemy import text
 from app.db.session import create_engine
 
 # isort: split
-from tests.acceptance.support import SERVER_DIR, UTC, run_alembic, truncate_public_tables
+from tests.acceptance.support import UTC, alembic_command, run_alembic, truncate_public_tables
 from tests.acceptance.support_answers import (
     AnswerAppFactory,
     assert_error,
@@ -39,16 +37,7 @@ BASE = datetime(2031, 1, 1, tzinfo=UTC)
 
 
 def alembic_result(url: str, *args: str) -> subprocess.CompletedProcess[str]:
-    env = {**os.environ, "DATABASE_URL": url}
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "alembic", *args],
-        cwd=SERVER_DIR,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    return alembic_command(url, *args)
 
 
 async def _rows(url: str, sql: str, params: dict[str, Any] | None = None) -> list[tuple[Any, ...]]:

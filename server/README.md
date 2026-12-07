@@ -292,6 +292,26 @@ uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   #
   `ALTER SYSTEM SET fsync=off; ALTER SYSTEM SET synchronous_commit=off; ALTER SYSTEM SET full_page_writes=off; SELECT pg_reload_conf();`
   되돌리기는 `ALTER SYSTEM RESET ALL; SELECT pg_reload_conf();`.
 
+### 바뀐 코드에 걸린 테스트만 돌리기 (로컬 전용, #154)
+
+```bash
+uv run pytest --testmon tests/unit     # 첫 실행은 전체를 돌며 기록한다. 다음부터는 바뀐 코드를 지나간 테스트만
+uv run pytest --testmon -n 2           # -n과 같이 써도 된다. 고르기는 본 프로세스가 하고 워커는 받은 목록만 돈다
+```
+
+- pytest-testmon은 `--testmon`을 줄 때만 켜진다(`addopts`에 넣지 않는다). CI는 지금처럼 전체를 돈다.
+- 기록은 `server/.testmondata`(SQLite)에 남는다. `.gitignore`에 있어 커밋되지 않는다. 기록이 꼬였다 싶으면 지우고
+  다시 돌린다. 파일 이름은 환경 변수 `TESTMON_DATAFILE`로 바꿀 수 있다.
+- 바뀐 것이 없으면 맨 위에 `testmon: changed files: 0, ...`이 찍히고 `no tests ran`으로 끝난다.
+- **놓칠 수 있는 것**: testmon은 테스트가 실행될 때 지나간 Python 코드로 고른다. 별도 프로세스로 띄운
+  alembic(마이그레이션 왕복 테스트), `.toml`·`.txt` 같은 데이터 파일, 환경 변수 변경은 보지 못한다.
+  그래서 **커밋·PR 전에는 `--testmon` 없이 전체를 돌린다**(`uv run pytest -n 2`).
+- 고르기가 꺼지는 경우: `-k`, `-m`, `--lf`, `파일.py::테스트` 처럼 직접 고르면 testmon은 고르지 않고 지정한
+  것을 모두 돈다(헤더에 `selection automatically deactivated because ...`). 디버거 아래에서는 기록이 꺼진다.
+- **pytest-cov와 같이 쓰지 않는다**: 이 레포는 분기 커버리지(`[tool.coverage.run] branch = true`)를 켜 두어서,
+  `--testmon --cov=app`은 고를 테스트가 있을 때 `TestmonException: testmon doesn't support simultaneous run with
+  pytest-cov when branch coverage is on`으로 멈춘다. 커버리지는 전체 실행에서 본다.
+
 ## 마이그레이션 만들기
 
 ```bash

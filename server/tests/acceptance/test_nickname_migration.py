@@ -9,9 +9,7 @@
 
 from __future__ import annotations
 
-import os
 import subprocess
-import sys
 import uuid
 from collections.abc import Sequence
 from datetime import datetime
@@ -26,8 +24,8 @@ from app.db.session import create_engine
 
 # isort: split
 from tests.acceptance.support import (
-    SERVER_DIR,
     UTC,
+    alembic_command,
     random_invite_code,
     run_alembic,
     truncate_public_tables,
@@ -52,16 +50,7 @@ BASE = datetime(2031, 1, 1, tzinfo=UTC)
 
 def alembic_result(url: str, *args: str) -> subprocess.CompletedProcess[str]:
     """실패해도 테스트를 멈추지 않는 `alembic <args>`."""
-    env = {**os.environ, "DATABASE_URL": url}
-    return subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "alembic", *args],
-        cwd=SERVER_DIR,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    return alembic_command(url, *args)
 
 
 async def _execute(url: str, sql: str, params: dict[str, Any] | None = None) -> None:

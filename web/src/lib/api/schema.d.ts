@@ -493,6 +493,11 @@ export interface components {
              */
             object_type: "tree";
             /**
+             * Owner Nickname
+             * @description 시즌 주인의 지금 닉네임. 주인이 없거나 닉네임이 없으면 null
+             */
+            owner_nickname: string | null;
+            /**
              * People Count
              * @description 함께한 사람 수
              */

@@ -15,13 +15,16 @@ const CONFIRM: readonly WaitEndpoint[] = ['POST /auth/otp/verify', 'POST /me/del
 /** 헤더를 못 읽었을 때 짧은 기다림으로 보는 길이(다시 받기 간격과 같다, web-client-ui.md 3-3 추천). */
 export const FALLBACK_WAIT_SEC = 60;
 
+/** 짧은 기다림의 끝(이 초 이하면 남은 시간을 버튼에 세고, 넘으면 길이 말 문장). 받기 17/18, 얼굴 후보 47/48 */
+export const SHORT_WAIT_MAX_SEC = 60;
+
 /**
  * @param retryAfterSeconds `Retry-After` 초. 헤더가 없거나 숫자가 아니면 null·NaN.
  */
 export function waitKind(endpoint: WaitEndpoint, retryAfterSeconds: number | null): WaitKind {
 	if (CONFIRM.includes(endpoint)) return 'locked';
 	if (retryAfterSeconds === null || !Number.isFinite(retryAfterSeconds)) return 'short';
-	if (retryAfterSeconds <= 60) return 'short';
+	if (retryAfterSeconds <= SHORT_WAIT_MAX_SEC) return 'short';
 	if (retryAfterSeconds <= 3600) return 'hour';
 	return 'day';
 }
