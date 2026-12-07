@@ -31,6 +31,7 @@
 - DB를 흉내 내는 mock은 쓰지 않는다. 테스트는 실제 PostgreSQL 16에 마이그레이션을 적용한 뒤 실행한다. (CI는 서비스 컨테이너, 로컬은 Docker 또는 로컬 Postgres)
 - 마이그레이션은 `upgrade head` → `downgrade base` → `upgrade head`가 모두 성공해야 한다.
 - 테스트는 병렬로 돌 수 있어야 한다(`pytest -n 2`, #148). 병렬 워커는 DB를 각자 따로 쓴다(`server/tests/conftest.py`가 `retrospect_test_gw0` 같은 DB를 만든다). 그래서 테스트끼리 순서나 DB 상태를 공유하지 않는다. 예외: 병렬에서 DB 시간 제한을 넘는 파일은 CI `SERIAL_TESTS`에 적고 직렬로 돈다(지금 `test_icon_candidates.py`, #150). 로컬에서 `-n 2`로 전체를 돌리면 이 파일이 간헐적으로 실패할 수 있다.
+- 로컬에서는 `uv run pytest --testmon`으로 바뀐 코드에 걸린 테스트만 먼저 돌릴 수 있다(#154). 따로 띄운 alembic 프로세스, 데이터 파일, 환경 변수 변경은 놓칠 수 있으므로 커밋·PR 전에는 전체를 돌린다. CI는 testmon을 쓰지 않고 전체를 돈다. 사용법은 `server/README.md`.
 - 뮤테이션 테스트(`mutmut`)는 DB 하나를 쓰므로 병렬 없이 돈다(`--max-children 1`).
 
 ### 5. 검수자는 만든 사람이 아니다
