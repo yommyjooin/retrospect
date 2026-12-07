@@ -231,7 +231,8 @@ async def test_others_answered_counts_only_this_seasons_answers_by_other_account
 def test_answer_lock_statement_is_for_key_share_of_the_season_row() -> None:
     sql = _sql(answering._locked_season(SID))
     assert sql.startswith(
-        "SELECT seasons.reveal_at, seasons.visibility, seasons.owner_user_id FROM seasons"
+        "SELECT seasons.reveal_at, seasons.visibility, seasons.owner_user_id, "
+        "seasons.roster_fixed_at FROM seasons"
     ), sql
     assert sql.endswith("FOR KEY SHARE OF seasons"), sql
 
