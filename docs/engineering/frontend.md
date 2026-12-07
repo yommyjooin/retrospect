@@ -33,7 +33,7 @@ web/src/
 - CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
-- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌, `answers.ts` 답)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
+- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `account.ts` 계정 삭제)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
   - 로그인(`auth.ts`)
     - 인증번호 `123456`이 맞다. (#89)
@@ -62,10 +62,24 @@ web/src/
     - 시즌에 `owner_nickname`이 있다(모의 주인 솔방울). (#99)
     - 시즌에 `people_count`가 있다(답 개수 없음). (#76)
     - 함께한 사람에 아이콘이 있다. (#76)
+    - 시즌 만들기·관리는 #171 모의 이름(`features/season/manage-wire.ts`, 서버 계약 전)이다. 로그인한 누구나 아래 내 시즌의 주인이다. (#171)
+    - 내 시즌 `M1NE-AAAA`: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
+    - 내 시즌 `M1NE-BBBB`: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
+    - 내 시즌 `M1NE-CCCC`: 공개 후(공개일·공개일 질문·"누가" 값만). (#171)
+    - 내 시즌 `M1NE-DDDD`: 닫힌 시즌, 공개 전(다시 열기). (#171)
+    - 내 시즌 `M1NE-EEEE`: 혼자 시즌(초대 코드는 404, 마당은 `GET /seasons`로 찾음). (#171)
+    - 내 시즌 `M1NE-FFFF`: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 `others_answered`). (#171)
+    - 시즌 만들기: 시즌 이름 "하루끝"이면 429(7200초), "실패"면 한 번 503. 새 코드는 `N3W0-0001`부터. (#171)
   - 답(`answers.ts`)
     - 답 본문에 "실패"가 있으면 한 번 503. (#89)
     - 공개 전이라 답 목록은 내 답만(남의 답 행 없음). (#76)
     - 답에 아이콘이 있다. (#76)
+  - 계정 삭제(`account.ts`)
+    - 미리 보기: 모의 내 시즌 중 남의 답이 없는 시즌은 함께 지워지는 시즌, 있는 시즌은 주인 없이 남는 시즌. (#171)
+    - 삭제 인증번호 `123456`이 맞다(204, 로그아웃). (#171)
+    - 삭제 인증번호 `503503`은 확인 503("다시 확인"). (#171)
+    - 삭제 인증번호 `999999`는 확인 429(잠금, 700초). (#171)
+    - 두 번째 "인증번호 받기"(다시 받기)는 503. (#171)
 - 모의 API 콘솔(#89 QA): `hooks.client.ts`는 `src/mocks/network.ts`의 `mockNetworkOptions(handlers)`로 켠다. MSW 3의 `context: { quiet: true }`(MSW 2의 `quiet: true`)라 가로챈 요청·응답 본문을 콘솔에 찍지 않는다(번호·인증번호·답 본문, `web-client-auth.md` 2-6 1). `src/mocks/network.test.ts`가 같은 설정으로 흐름 요청을 보내 콘솔에 값이 없음을 본다(이를 위해 `@mswjs/interceptors`를 devDependency로 고정했다).
 - 요청 결과(#89): 기능 폴더는 `lib/api`의 `send(client, method, path, options)`로 부른다. 던지지 않고 `{ ok: true, data }` 또는 `{ ok: false, status, error, retryAfter }`(끊김은 `status: 0`)를 돌려준다. 응답 모양은 `lib/api/wire.ts`의 별칭(`InviteResultWire` 등, 생성 타입에서 가져옴)으로 정한다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
@@ -105,5 +119,6 @@ web/src/
 - CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89, #118): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 아홉 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `nickname-face`, `privacy`, `principles`)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
 - 화면 흐름(#89, #116·#118·#123): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기: 서버 얼굴 후보 + `POST /me/profile`), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 처음 불러오기 실패는 한 화면에 한 줄만 까닭(응답 없음 / 서버 오류·20초 시간 초과)으로 나눈다. 로그인 전·남기기 전 마당은 `people_count`만큼 뒷모습. 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·남기기(코드 `hang.ts`)·쓰던 글), `features/auth`(로그인 상태·로그인 시트·처음 짓기 얼굴 고르기 `faces.ts`와 정책 `face-policy.ts`, 얼굴 임시 저장 `iconDraft`. 얼굴 안내 46–49(대표 12-07 2차): `icon_taken`은 토스트 46 뒤 "새 얼굴: …", 후보 429는 60초 이하 "다른 얼굴" 안 남은 시간(47)·61초 이상 버튼 아래 `.faceslot` 기다림 꼬리표(48), 처음 후보 실패 + 기기 얼굴 없음은 같은 `.faceslot`에 49(`role="alert"`, 저장 꺼짐). `profile_exists`는 안내 없음. 로그인·닉네임 단계 칸 아래 오류는 끊김 27, 그 밖 28), 사람 그림은 `scene/sprites/person/`(그리기 `PersonIcon.svelte`, 뒷모습 `back.ts`). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)", `web-client-scene.md` 3절.
+- 화면 흐름(#171, 흐름 04·계정 삭제): 첫 주소 "새 시즌 만들기" → (로그인 전이면 만들기용 로그인 시트) → `/seasons/new` 4단계(진행 막대·단계 번호 없음, 기기 날짜·시각 선택기만) → 마당 + 초대 시트(혼자 시즌은 마당만). 시즌 주인 마당 머리 `OwnerHead`, `/i/[code]/manage` 시즌 관리(닫기·다시 열기·지우기), `/more/delete` 계정 삭제(마지막 지우기 버튼 없음, 6자리면 저절로 확인). 서버 계약 전 요청·응답 이름은 `features/season/manage-wire.ts` 한 파일. 화면을 옮긴 뒤 토스트는 `lib/ui/notice`. 세부는 `docs/architecture/web-client.md` 1-2 "적용(#171)".
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
 - 버전은 `package.json`에 정확한 값으로 고정한다(`.npmrc` `save-exact`). `openapi-typescript` 7.13.0은 peer로 TypeScript 5를 적지만 `overrides`로 TypeScript 6을 쓴다. 이유: SvelteKit 3는 TypeScript 6 이상, `svelte-check`·`typescript-eslint`는 6.0까지다.

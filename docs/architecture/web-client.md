@@ -53,11 +53,18 @@
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
 - 적용(#89):
-  1. `/`(`routes/+page.svelte` → `features/season` `CodeEntry`): 로그인 여부와 상관없이 코드 입구다. 로그인 뒤 시즌 목록은 다음 이슈다. "새 시즌 만들기"는 시즌 만들기 화면이 없어 꺼 둔 버튼이다.
+  1. `/`(`routes/+page.svelte` → `features/season` `CodeEntry`): 로그인 여부와 상관없이 코드 입구다. 로그인 뒤 시즌 목록은 다음 이슈다. "새 시즌 만들기"는 #171에서 켰다(아래 적용(#171) 1).
   2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.
   3. 모르는 경로: `routes/+error.svelte`가 초대 코드 404와 같은 `LinkError`를 그린다. 데모 경로(`/demo/*`, `/dev/*`)의 운영 빌드 404도 이 화면이다.
   4. `/i/{code}/write/{questionId}` 경로는 만들지 않았다. 종이 글쓰기는 shallow routing 기록이다(`App.PageState.writer`). 이유: 로그인 시트를 닫거나 뒤로 가면 같은 글쓰기로 돌아와야 하고(flows 3 분기표), 남기면 시트·글쓰기·로그인 기록을 한 번에 돌아가 마당으로 온다(`history.go(-n)`).
   5. 기록 순서: 마당 `{}` → 질문 시트 `{sheet}` → 글쓰기 `{sheet, writer}` → 로그인 시트 `{sheet, writer, login}`. 로그인 단계(번호·인증번호·닉네임)는 기록을 쌓지 않는다. 뒤로 한 번이면 로그인 시트가 닫히고 글쓰기로 돌아온다.
+- 적용(#171, 흐름 04·계정 삭제):
+  1. `/` "새 시즌 만들기": 로그인했고 닉네임이 있으면 `/seasons/new`. 아니면 만들기용 로그인 시트(`LoginSheet` `purpose="create"`, 기록 `{login: {start, purpose: 'create'}}`, 한 줄 12-06 8차 11, 닉네임 버튼 "이 이름으로 시작하기")를 열고 끝나면 `/seasons/new`로 바꾼다(replaceState).
+  2. `/seasons/new`(`features/season` `CreateSeason`): 로그인 전(닉네임 짓기 전 포함)이면 `/`로 보내고 만들기용 로그인 시트를 연다(PM 12-07). 4단계와 그 안의 시트는 화면 안 상태다(기록을 쌓지 않는다). 만들면 주소를 `/i/{새 코드}`로 바꾸고(replaceState), 링크 시즌이면 초대 시트 기록 `{sheet: {id: 'invite'}}`을 쌓는다. 혼자 시즌은 마당만.
+  3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다.
+  4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/` + 토스트 "시즌을 지웠어요"(웹에 시즌 탭이 없다, PM 12-07). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`(`+layout.svelte`의 `NoticeToast`).
+  5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트.
+  6. 시즌 관리 요청과 만들기의 더한 칸은 서버 계약 전 모의 이름이다(`features/season/manage-wire.ts`, #171·#76). 서버 계약이 나오면 그 파일을 생성 타입으로 바꾼다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
 
