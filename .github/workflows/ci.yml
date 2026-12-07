@@ -209,6 +209,19 @@ jobs:
             -c "ALTER SYSTEM SET full_page_writes = off" \
             -c "SELECT pg_reload_conf()"
           test "$(docker exec ${{ job.services.postgres.id }} psql -U postgres -Atc 'SHOW fsync')" = "off"
+      # 1초 넘는 문장과 그 실행 계획을 Postgres 로그에 남긴다(실패한 job 로그 끝에 찍힌다). #150
+      # auto_explain은 계획만 남긴다: log_analyze를 켜면 모든 문장의 단계별 시간을 재서 테스트가 느려진다.
+      # auto_explain.* 는 같은 세션에서 LOAD한 뒤에야 ALTER SYSTEM이 받는다. 새 연결부터 적용된다.
+      - name: 테스트 DB 느린 쿼리 기록 (1초 넘는 문장·계획)
+        working-directory: .
+        run: |
+          docker exec ${{ job.services.postgres.id }} psql -U postgres \
+            -c "ALTER SYSTEM SET log_min_duration_statement = 1000" \
+            -c "ALTER SYSTEM SET session_preload_libraries = 'auto_explain'" \
+            -c "LOAD 'auto_explain'" \
+            -c "ALTER SYSTEM SET auto_explain.log_min_duration = 1000" \
+            -c "SELECT pg_reload_conf()"
+          test "$(docker exec ${{ job.services.postgres.id }} psql -U postgres -Atc 'SHOW auto_explain.log_min_duration')" = "1s"
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
