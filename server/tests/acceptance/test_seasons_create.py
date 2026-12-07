@@ -1,7 +1,9 @@
 """계약: `docs/architecture/contracts/seasons.md` "`POST /seasons`", "경계와 오류".
 
-- 인증(401)이 먼저, 그다음 ① 본문 ② title ③ theme ④ questions ⑤ reveal_at ⑥ 생성 횟수.
-- 성공: `201 {"season": SeasonDetail}`. owner는 세션 계정, tree, link, created_at = clock(), 답 0개.
+- 인증(401)이 먼저, 그다음 ① 본문 ② title ③ theme ④ questions ⑤ reveal_at ⑥ visibility
+  ⑦ question_set ⑧ 생성 횟수(#172: ⑥⑦은 `test_seasons_create_settings.py`).
+- 성공: `201 {"season": SeasonDetail}`. owner는 세션 계정, tree, created_at = clock(), 답 0개.
+  `visibility`를 주지 않으면 link(#172).
 - 초대 코드: `invite_code_factory()`가 준 코드. 이미 있는 코드면 다시 부른다.
   최대 5번, 모두 겹치면 503.
 - 실패한 요청(400, 401, 429, 503)은 시즌도 질문도 남기지 않는다.
@@ -70,7 +72,7 @@ def assert_created(r: httpx.Response) -> dict[str, Any]:
     body = r.json()
     assert set(body) == {"season"}, body
     season = assert_season_detail(body["season"])
-    assert season["visibility"] == "link", "이 API로 만든 시즌은 항상 link"
+    assert season["visibility"] == "link", "visibility를 주지 않으면 link(#172)"
     return season
 
 
@@ -248,9 +250,10 @@ async def test_ignored_keys_do_not_affect_the_stored_season(
     token, user_id = api.login_user()
     _, other_id = api.login_user()
     given_id = str(uuid.uuid4())
+    reveal = clock.now + timedelta(days=30)
     body = season_body(
         clock,
-        visibility="private",
+        reveal_at=reveal.isoformat(),
         object_type="star",
         owner_user_id=other_id,
         invite_code="ZZZZ-ZZZZ",
@@ -258,9 +261,14 @@ async def test_ignored_keys_do_not_affect_the_stored_season(
         created_at=(clock.now - timedelta(days=3)).isoformat(),
         answer_count=99,
         questions=["하나"],
+        contribute_closes_at=(clock.now + timedelta(days=1)).isoformat(),
+        past_season_at=(clock.now + timedelta(days=2)).isoformat(),
     )
     season = assert_created(api.create_season(token, body))
     assert season["visibility"] == "link"
+    assert season["question_set"] == "custom"
+    assert instant(season["contribute_closes_at"]) == reveal - timedelta(seconds=259_200)
+    assert instant(season["past_season_at"]) == reveal + timedelta(seconds=1_209_600)
     assert season["object_type"] == "tree"
     assert season["invite_code"] == "K7MQ-XP2R"
     assert season["id"] != given_id
@@ -268,6 +276,7 @@ async def test_ignored_keys_do_not_affect_the_stored_season(
     row = await stored_season(auth_db, season["id"])
     assert row["owner_user_id"] == uuid.UUID(user_id)
     assert row["visibility"] == "link"
+    assert row["question_set"] == "custom"
     assert row["object_type"] == "tree"
     assert row["invite_code"] == "K7MQXP2R"
     assert row["created_at"] == clock.now

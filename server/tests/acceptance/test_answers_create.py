@@ -374,7 +374,7 @@ async def test_with_a_naive_clock_answering_is_401_without_bearer_and_503_with_a
 # ---------------------------------------------------------------- 2 초대 코드
 
 
-async def test_a_missing_malformed_or_private_code_is_the_same_404(
+async def test_a_missing_malformed_or_others_private_code_is_the_same_404(
     aapi: AnswerApi, auth_db: Any, make: Factory, w: World
 ) -> None:
     me = aapi.person("코드")
@@ -390,12 +390,12 @@ async def test_a_missing_malformed_or_private_code_is_the_same_404(
         "short": ("ZZZ", body_of(w.q_before)),
         "season-uuid": (w.season["id"], body_of(w.q_before)),
         "private": (private.invite_code, body_of(str(pq.id))),
-        "private-by-owner": (private.invite_code, body_of(str(pq.id))),
     }
+    # 혼자 시즌의 주인은 404가 아니다(#172, seasons 계약 "혼자 시즌의 초대 코드 경로").
+    # 주인 경우는 `test_private_season_owner.py`가 확인한다.
     responses = {}
     for name, (code, payload) in cases.items():
-        token = w.owner.token if name == "private-by-owner" else me.token
-        responses[name] = aapi.post_answer(token, code, payload)
+        responses[name] = aapi.post_answer(me.token, code, payload)
     for name, r in responses.items():
         assert r.status_code == 404, (name, r.text)
         assert r.json() == {"error": "not_found"}, name
