@@ -6,10 +6,7 @@
 from __future__ import annotations
 
 import os
-import subprocess
-import sys
 from collections.abc import AsyncIterator, Iterator
-from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -19,18 +16,13 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from app.db.base import Base
 from app.db.session import create_engine, create_sessionmaker
 
-SERVER_DIR = Path(__file__).resolve().parents[2]
+# isort: split
+from tests.acceptance.support import alembic_command
 
 
 def _alembic(url: str, *args: str) -> None:
-    subprocess.run(  # noqa: S603 - 고정된 인자로 alembic 실행
-        [sys.executable, "-m", "alembic", *args],
-        cwd=SERVER_DIR,
-        env={**os.environ, "DATABASE_URL": url},
-        check=True,
-        capture_output=True,
-        timeout=120,
-    )
+    # 같은 프로세스에서 실행한다(#152). 실패하면 별도 프로세스 때(check=True)처럼 멈춘다.
+    alembic_command(url, *args).check_returncode()
 
 
 @pytest.fixture(scope="session")
