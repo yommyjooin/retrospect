@@ -92,9 +92,8 @@ class AnswerView:
     created_at: datetime
     body: str | None
     is_mine: bool
-    is_private: (
-        bool  # `Answer.is_private`(#76 3덩어리). 남의 답은 늘 거짓(남의 나만 보는 답은 안 줌)
-    )
+    # `Answer.is_private`(#76 3덩어리). 남의 답은 늘 거짓(남의 나만 보는 답은 내려주지 않는다).
+    is_private: bool
 
 
 @dataclass(frozen=True)
@@ -273,7 +272,8 @@ def _viewer_facts(
     - `person`: 볼 수 있는 계정(주인 또는 참여자)일 때만, 함께한 사람마다 한 행(닉네임·아이콘).
     - `count`: 볼 수 있는 계정이 아닐 때만 한 행, 함께한 사람 수. 닉네임·아이콘은 나오지 않는다.
     - `seen`: 이 시즌과 보는 계정의 연출 본 기록(`reveal_seen`)이 있으면 한 행. 볼 수 있는지와
-      상관없다(계약 `viewer.reveal_seen`). 기본 키로 찾는다.
+      상관없다(계약 `viewer.reveal_seen`). 기본 키 두 열로 찾는다(계정당 행이 적어 플래너는
+      `ix_reveal_seen_user_id`를 고르기도 한다).
 
     격리 수준은 READ COMMITTED 그대로다. 문장 하나는 스냅샷 하나를 보므로 `has_mine`,
     `is_participant`, 볼 수 있는지, `participants`·`people_count`가 서로 어긋나지 않는다.
