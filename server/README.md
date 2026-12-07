@@ -247,6 +247,24 @@ DATABASE_URL=$TEST_DATABASE_URL uv run alembic downgrade base
 
 pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade base`로 내린다. 개발 DB를 쓰지 않는다.
 
+### 병렬 실행과 나눠 돌리기 (#148)
+
+```bash
+uv run pytest -n 2                # pytest-xdist 워커 2개. 워커마다 DB를 따로 쓴다
+uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   # 3묶음 중 1번 (CI 샤드)
+```
+
+- `-n`을 주면 `tests/conftest.py`가 워커마다 `<TEST_DATABASE_URL의 DB 이름>_gw0`, `_gw1`… DB를
+  지우고 새로 만든다. 접속 계정은 `postgres` DB에 붙어 `CREATE DATABASE`를 할 수 있어야 한다. `-n` 없이
+  돌리면 지금처럼 `TEST_DATABASE_URL` DB 하나만 쓴다.
+- 묶음 나누기(pytest-split)는 `.test_durations`(테스트별 걸린 시간, 레포에 커밋)를 보고 시간이 비슷하게
+  나눈다. 파일에 없는 테스트는 평균 시간으로 친다. 테스트가 많이 늘거나 묶음 시간이 크게 어긋나면 전체를 한 번
+  돌려 다시 저장하고 커밋한다: `uv run pytest -n 2 --store-durations` (`-n`과 같이 써도 전체가 저장된다).
+- 커버리지는 `-n`과 같이 써도 `.coverage` 하나로 합쳐진다(`--cov=app`).
+- 로컬에서 오래 걸리면 테스트용 Postgres의 내구성 설정을 끈다(테스트 DB 전용, 운영 DB에 하지 않는다):
+  `ALTER SYSTEM SET fsync=off; ALTER SYSTEM SET synchronous_commit=off; ALTER SYSTEM SET full_page_writes=off; SELECT pg_reload_conf();`
+  되돌리기는 `ALTER SYSTEM RESET ALL; SELECT pg_reload_conf();`.
+
 ## 마이그레이션 만들기
 
 ```bash
