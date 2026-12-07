@@ -16,6 +16,7 @@ import pytest
 
 # isort: split
 from tests.acceptance.support import new_phone, season_body
+from tests.acceptance.support_icons import fresh_icon
 from tests.acceptance.support_lines import (
     LogsAppFactory,
     assert_no_events,
@@ -39,8 +40,13 @@ def _login(w: WebApi) -> Act:
 
 
 def _nickname(w: WebApi) -> Act:
-    p = w.person()
+    p = w.person("원래닉")
     return lambda: w.put_nickname(p.token, {"nickname": "커밋닉"})
+
+
+def _profile(w: WebApi) -> Act:
+    p = w.person()
+    return lambda: w.post_profile(p.token, {"nickname": "커밋닉", "icon": fresh_icon()})
 
 
 def _season(w: WebApi) -> Act:
@@ -82,6 +88,7 @@ CASES: dict[str, Callable[[WebApi], Act]] = {
     "otp_requested": _otp_request,
     "login_succeeded": _login,
     "nickname_set": _nickname,
+    "nickname_set_by_profile": _profile,
     "season_created": _season,
     "answer_written": _answer_write,
     "answer_edited": _answer_edit,

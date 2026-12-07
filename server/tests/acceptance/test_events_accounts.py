@@ -1,6 +1,7 @@
 """계약: `contracts/events-and-logs.md` "행동 이벤트": `otp_requested`, `login_succeeded`,
-`nickname_set`, `account_deleted`. `contracts/accounts-delete.md`(#80 변경: `204`면 커밋 뒤
-`account_deleted` 하나, 계정 id 없음).
+`nickname_set`(12-07 변경: `POST /me/profile` `201`이면 `first_time: true`,
+`PUT /me/nickname` `200`이면 `false`), `account_deleted`.
+`contracts/accounts-delete.md`(#80 변경: `204`면 커밋 뒤 `account_deleted` 하나, 계정 id 없음).
 
 - 표의 성공 응답에서 정확히 한 번, 그 밖의 응답(4xx, 5xx, CSRF 403, 429, 준비 안 됨 503)에서는 없다.
 - 이벤트 줄의 키는 공통 키(`event`, `platform`, `server_build`)와 그 행의 키뿐(`check_line`).
@@ -18,6 +19,7 @@ import pytest
 from tests.acceptance.support import new_phone, wrong_code
 from tests.acceptance.support_answers import Person
 from tests.acceptance.support_delete import DeleteApi
+from tests.acceptance.support_icons import COUNTS, fresh_icon
 from tests.acceptance.support_lines import (
     EVENT_BASE_KEYS,
     LogsAppFactory,
@@ -162,55 +164,170 @@ def test_login_that_is_not_200_leaves_no_event(logs_app_factory: LogsAppFactory,
 # ---------------------------------------------------------------- nickname_set
 
 
-def test_nickname_set_first_time_is_true_only_when_the_nickname_was_null(
+def test_nickname_set_first_time_is_true_on_profile_201_and_false_on_every_nickname_200(
     logs_app_factory: LogsAppFactory,
 ) -> None:
-    w = logs_app_factory()
+    """처음 짓기(`POST /me/profile` 201)는 `true`, 바꾸기(`PUT /me/nickname` 200)는 어느 단계든
+    `false`: 저장 모양만 바꾸기(3), 같은 값 다시 저장, 센 바꾸기(5), 되돌리기(4)."""
+    w = logs_app_factory(k_revision="rev-nick")
     p = w.person()
+    with capture_lines() as cap:
+        r = w.post_profile(p.token, {"nickname": "gini", "icon": fresh_icon()})
+    assert r.status_code == 201, r.text
+    e = assert_one_event(cap, "nickname_set")
+    assert set(e) == EVENT_BASE_KEYS | {"first_time"}
+    assert (e["first_time"], e["platform"], e["server_build"]) == (True, "other", "rev-nick")
+
     got = []
-    for name in ("처음닉", "바꾼닉", "바꾼닉"):
+    for name in ("Gini", "Gini", "보리", "gini"):
         with capture_lines() as cap:
             r = w.put_nickname(p.token, {"nickname": name})
-        assert r.status_code == 200, r.text
+        assert r.status_code == 200, (name, r.text)
         e = assert_one_event(cap, "nickname_set")
         assert set(e) == EVENT_BASE_KEYS | {"first_time"}
+        assert (e["platform"], e["server_build"]) == ("other", "rev-nick")
         got.append(e["first_time"])
-    assert got == [True, False, False], "같은 값으로 다시 저장한 200도 이벤트가 남고 false"
+    assert got == [False, False, False, False], "같은 값으로 다시 저장한 200도 이벤트가 남고 false"
 
 
 def test_nickname_set_by_cookie_has_platform_web(logs_app_factory: LogsAppFactory) -> None:
     w = logs_app_factory()
     p = w.web_login()
     with capture_lines() as cap:
-        r = w.send("PUT", "/me/nickname", cookie=p.token, json={"nickname": "웹닉"})
-    assert r.status_code == 200, r.text
+        r = w.send(
+            "POST", "/me/profile", cookie=p.token, json={"nickname": "웹닉", "icon": fresh_icon()}
+        )
+    assert r.status_code == 201, r.text
     e = assert_one_event(cap, "nickname_set")
     assert (e["platform"], e["first_time"]) == ("web", True)
 
+    with capture_lines() as cap:
+        r = w.send("PUT", "/me/nickname", cookie=p.token, json={"nickname": "바꾼웹닉"})
+    assert r.status_code == 200, r.text
+    e = assert_one_event(cap, "nickname_set")
+    assert (e["platform"], e["first_time"]) == ("web", False)
 
-@pytest.mark.parametrize("case", ["taken_409", "invalid_400", "no_token_401", "csrf_403"])
+
+def test_same_profile_sent_again_is_200_and_leaves_no_second_event(
+    logs_app_factory: LogsAppFactory,
+) -> None:
+    """`POST /me/profile` ④: 같은 닉네임 키와 같은 아이콘이면 `200`(바뀌는 것 없음). 표의 상태는
+    `201`뿐이므로 `200`에서는 이벤트가 없다."""
+    w = logs_app_factory()
+    p = w.person()
+    body = {"nickname": "다시닉", "icon": fresh_icon()}
+    with capture_lines() as cap:
+        first = w.post_profile(p.token, body)
+        again = w.post_profile(p.token, body)
+    assert (first.status_code, again.status_code) == (201, 200), (first.text, again.text)
+    assert [e["event"] for e in cap.events()] == ["nickname_set"]
+    assert cap.events()[0]["first_time"] is True
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "taken_409",
+        "too_soon_409",
+        "profile_required_409",
+        "invalid_400",
+        "no_token_401",
+        "csrf_403",
+    ],
+)
 def test_nickname_that_is_not_200_leaves_no_event(
     logs_app_factory: LogsAppFactory, case: str
 ) -> None:
     w = logs_app_factory()
     w.person("가진닉")
-    p: Person = w.web_login()
+    p: Person = w.web_login(nickname="내닉")
+    nameless = w.person()
+    if case == "too_soon_409":
+        first = w.send("PUT", "/me/nickname", cookie=p.token, json={"nickname": "한번바꾼닉"})
+        assert first.status_code == 200, first.text
     with capture_lines() as cap:
         if case == "taken_409":
             r = w.put_nickname(p.token, {"nickname": "가진닉"})
-            expected = 409
+            expected, error = 409, "nickname_taken"
+        elif case == "too_soon_409":
+            r = w.put_nickname(p.token, {"nickname": "또바꾼닉"})
+            expected, error = 409, "nickname_change_too_soon"
+        elif case == "profile_required_409":
+            r = w.put_nickname(nameless.token, {"nickname": "새닉"})
+            expected, error = 409, "profile_required"
         elif case == "invalid_400":
             r = w.put_nickname(p.token, {"nickname": "   "})
-            expected = 400
+            expected, error = 400, "invalid_nickname"
         elif case == "no_token_401":
             r = w.put_nickname(None, {"nickname": "새닉"})
-            expected = 401
+            expected, error = 401, None
         else:
             r = w.send(
                 "PUT", "/me/nickname", cookie=p.token, origin=None, json={"nickname": "새닉"}
             )
-            expected = 403
+            expected, error = 403, None
     assert r.status_code == expected, r.text
+    if error is not None:
+        assert r.json() == {"error": error}, r.text
+    assert_no_events(cap)
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        "invalid_body_400",
+        "invalid_nickname_400",
+        "invalid_icon_400",
+        "profile_exists_409",
+        "nickname_taken_409",
+        "icon_taken_409",
+        "no_token_401",
+        "csrf_403",
+    ],
+)
+def test_profile_that_is_not_201_leaves_no_event(
+    logs_app_factory: LogsAppFactory, case: str
+) -> None:
+    w = logs_app_factory()
+    other = w.person("남의닉")
+    named = w.person("지은닉")
+    p: Person = w.web_login()
+    assert other.icon is not None
+    with capture_lines() as cap:
+        if case == "invalid_body_400":
+            r = w.post_profile_raw(p.token, b"{not json")
+            expected, error = 400, "invalid_body"
+        elif case == "invalid_nickname_400":
+            r = w.post_profile(p.token, {"nickname": "   ", "icon": fresh_icon()})
+            expected, error = 400, "invalid_nickname"
+        elif case == "invalid_icon_400":
+            bad = {**fresh_icon(), "skin": COUNTS["skin"]}
+            r = w.post_profile(p.token, {"nickname": "새닉", "icon": bad})
+            expected, error = 400, "invalid_icon"
+        elif case == "profile_exists_409":
+            r = w.post_profile(named.token, {"nickname": "다른닉", "icon": fresh_icon()})
+            expected, error = 409, "profile_exists"
+        elif case == "nickname_taken_409":
+            r = w.post_profile(p.token, {"nickname": "남의닉", "icon": fresh_icon()})
+            expected, error = 409, "nickname_taken"
+        elif case == "icon_taken_409":
+            r = w.post_profile(p.token, {"nickname": "새닉", "icon": other.icon})
+            expected, error = 409, "icon_taken"
+        elif case == "no_token_401":
+            r = w.post_profile(None, {"nickname": "새닉", "icon": fresh_icon()})
+            expected, error = 401, None
+        else:
+            r = w.send(
+                "POST",
+                "/me/profile",
+                cookie=p.token,
+                origin=None,
+                json={"nickname": "새닉", "icon": fresh_icon()},
+            )
+            expected, error = 403, None
+    assert r.status_code == expected, r.text
+    if error is not None:
+        assert r.json() == {"error": error}, r.text
     assert_no_events(cap)
 
 

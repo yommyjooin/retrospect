@@ -4,7 +4,8 @@
 `record.getMessage()`에서 표식을 찾는다.
 
 1. 번호 원문(모든 형식), 인증번호, 세션 토큰(Bearer·쿠키), `X-Origin-Secret` 값
-2. 답 본문, 닉네임, 시즌 제목·테마·질문 글
+2. 답 본문, 닉네임(처음 짓기 `POST /me/profile`, 바꾸기 `PUT /me/nickname` 200 모두),
+   시즌 제목·테마·질문 글
 3. 초대 코드(정규형, 보여주는 형, 경로에 넣은 형)
 4. `X-Forwarded-For` 값, 연결 주소(테스트 클라이언트의 `testclient`), `User-Agent`
 5. 계정 id, 답 id, 질문 id (세션 id는 응답에 나오지 않아 테스트가 알 수 없다)
@@ -81,6 +82,7 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
     w.client.headers["X-Real-IP"] = forwarded.split(",")[0]
 
     nick_owner, nick_member = "닉" + secrets.token_hex(4), "넥" + secrets.token_hex(4)
+    nick_renamed = "낙" + secrets.token_hex(4)
     title, theme = token("title-"), token("theme-")
     q1, q2 = token("q1-") + "?", token("q2-") + "?"
     bodies = [token("body-") for _ in range(4)]
@@ -97,6 +99,8 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
         assert season["invite_code"] == display
         qid1, qid2 = (q["id"] for q in season["questions"])
         member = w.web_login(nickname=nick_member)
+        renamed = w.put_nickname(owner.token, {"nickname": nick_renamed})
+        assert renamed.status_code == 200, renamed.text
 
         assert w.send("GET", f"/invites/{path_code}").status_code == 200
         invited = w.invite(display, headers={"Authorization": f"Bearer {owner.token}"})
@@ -131,6 +135,8 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
     lines = cap.lines()
     seen_events = {ln.data["event"] for ln in lines if ln.kind == "event"}
     assert seen_events >= EXPECTED_EVENTS, sorted(EXPECTED_EVENTS - seen_events)
+    first_times = sorted(e["first_time"] for e in cap.events("nickname_set"))
+    assert first_times == [False, True, True], "처음 짓기 201 두 번과 바꾸기 200 한 번"
 
     plain = [
         *phone_leak_forms(owner.phone),
@@ -142,6 +148,7 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
         *bodies,
         nick_owner,
         nick_member,
+        nick_renamed,
         title,
         theme,
         q1.rstrip("?"),
