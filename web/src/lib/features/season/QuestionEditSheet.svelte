@@ -2,6 +2,8 @@
   질문 더하기·고치기 시트(flow-04-season.md 2-4·2-5·3-4·C-9·C-12·C-13, flows 5).
   구역 고르기(있으면) + 질문 칸(textarea, 100자, 자리표시자 없음, Enter는 키보드 닫기) + 주 버튼 + 아래 동작(빼기·보관·지우기).
   글을 고칠 수 없으면 칸 대신 한 줄 까닭 + 질문 상자(C-13). 빈 칸으로 누르면 칸 아래 "질문을 적어 주세요."
+  시트가 아래에서 올라오는 동안(220ms) 구역 고르기는 자리만 두고 멈춘 뒤에 놓는다. 움직이는 고르기를 누르지 않게
+  (질문 시트 #89 결정과 같은 방식, web-client-parts.md 1절 "결정").
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
@@ -53,6 +55,22 @@
 	let value = $state((() => text)());
 	let picked = $state<ZoneWire>((() => zone ?? 'present')());
 	let empty = $state(false);
+
+	let root = $state<HTMLElement>();
+	let settled = $state(false);
+	$effect(() => {
+		const sheet = root?.closest<HTMLElement>('[role="dialog"]');
+		if (!sheet) return;
+		let live = true;
+		void Promise.all(sheet.getAnimations().map((a) => a.finished))
+			.catch(() => undefined)
+			.then(() => {
+				if (live) settled = true;
+			});
+		return () => {
+			live = false;
+		};
+	});
 	const shownError = $derived(empty ? m.emptyQuestion : error);
 
 	function oninput(e: Event & { currentTarget: HTMLTextAreaElement }) {
@@ -81,10 +99,14 @@
 </script>
 
 <Sheet {title} {onclose}>
-	<div class="qsheet">
+	<div class="qsheet" bind:this={root}>
 		{#if line}<p class="lead">{line}</p>{/if}
 		{#if zone !== null}
-			<ZonePicker bind:value={picked} label={zoneLabel} />
+			{#if settled}
+				<ZonePicker bind:value={picked} label={zoneLabel} />
+			{:else}
+				<div class="zone-space" aria-hidden="true"></div>
+			{/if}
 		{/if}
 		{#if editable}
 			<div class="field">
@@ -119,6 +141,10 @@
 		flex-direction: column;
 		gap: 16px;
 		padding-bottom: 24px;
+	}
+	/* 구역 고르기 자리(라벨 + 48px 줄) */
+	.zone-space {
+		height: calc(var(--fs-2) * var(--lh-ui) + 8px + 48px);
 	}
 	.lead {
 		font: var(--t-body);
