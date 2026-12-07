@@ -14,13 +14,19 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import uuid
 from collections.abc import AsyncIterator
+from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
 
+import httpx
 import pytest
+from sqlalchemy import text
 
 # isort: split
 from tests.acceptance.support import (
@@ -40,6 +46,7 @@ from tests.acceptance.support_answers import (
     comparable,
 )
 from tests.acceptance.support_delete import DeleteApi
+from tests.acceptance.support_holds import LOCK_K1, LOCK_K2, Hold
 from tests.acceptance.support_private import (
     PrivateWorld,
     build_private_world,
@@ -440,3 +447,180 @@ def test_a_bearer_record_is_not_csrf_checked(web: WebApi) -> None:
         x_client=None,
     )
     seen_at(r, 201)
+
+
+# ================================================================ 계정과 시즌
+
+
+def _season_with(aapi: AnswerApi, owner: Person, answerers: list[Person], reveal: datetime) -> str:
+    """`owner`가 만든 시즌에 `answerers`가 답을 하나씩 남긴다. 초대 코드를 돌려준다."""
+    return _season_ids_with(aapi, owner, answerers, reveal)[1]
+
+
+def _season_ids_with(
+    aapi: AnswerApi, owner: Person, answerers: list[Person], reveal: datetime
+) -> tuple[str, str]:
+    """`_season_with`와 같고 `(시즌 id, 초대 코드)`를 돌려준다."""
+    season = aapi.new_season(owner, ["앞"], reveal_at=reveal)
+    code: str = season["invite_code"]
+    qid = season["questions"][0]["id"]
+    for p in answerers:
+        aapi.answer(p, code, qid, f"{p.nickname}의 답")
+    return season["id"], code
+
+
+async def test_one_accounts_records_are_kept_per_season(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock
+) -> None:
+    reveal = clock() + timedelta(days=2)
+    tag = uuid.uuid4().hex[:6]
+    a = aapi.person(f"여럿{tag}")
+    codes = [_season_with(aapi, aapi.person(f"주{i}{tag}"), [a], reveal) for i in range(1, 4)]
+    s1, s2, s3 = codes
+
+    t1 = clock.set(reveal + timedelta(seconds=5, microseconds=3))
+    aapi.relogin(a)
+    assert seen_at(aapi.reveal_seen(a.token, s1), 201) == t1
+    t2 = clock.set(t1 + timedelta(minutes=2, microseconds=11))
+    assert t2 != t1
+    # S1에 기록이 있어도 S2는 처음이다.
+    assert seen_at(aapi.reveal_seen(a.token, s2), 201) == t2
+    clock.advance(timedelta(minutes=1))
+    assert seen_at(aapi.reveal_seen(a.token, s2), 200) == t2
+    assert seen_at(aapi.reveal_seen(a.token, s1), 200) == t1
+
+    assert aapi.summary_ok(a, s1)["viewer"]["reveal_seen"] is True
+    assert aapi.summary_ok(a, s2)["viewer"]["reveal_seen"] is True
+    assert aapi.summary_ok(a, s3)["viewer"]["reveal_seen"] is False
+
+    rows = await rows_of(auth_db, a.user_id)
+    assert sorted(r["seen_at"] for r in rows) == [t1, t2]
+    assert len({r["season_id"] for r in rows}) == 2
+
+
+async def test_concurrent_records_in_one_season_ignore_other_accounts_and_other_seasons(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock
+) -> None:
+    reveal = clock() + timedelta(days=2)
+    tag = uuid.uuid4().hex[:6]
+    a = aapi.person(f"동시{tag}")
+    b = aapi.person(f"주인둘{tag}")
+    s1 = _season_with(aapi, aapi.person(f"주인하나{tag}"), [a], reveal)
+    s2 = _season_with(aapi, b, [a], reveal)
+
+    t_b = clock.set(reveal + timedelta(seconds=1))
+    aapi.relogin(a)
+    aapi.relogin(b)
+    # S2에는 다른 계정 B의 기록, A에게는 S1 기록이 이미 있다.
+    assert seen_at(aapi.reveal_seen(b.token, s2), 201) == t_b
+    t1 = clock.set(reveal + timedelta(seconds=7, microseconds=5))
+    assert seen_at(aapi.reveal_seen(a.token, s1), 201) == t1
+
+    t2 = clock.set(reveal + timedelta(seconds=40, microseconds=9))
+    rs = run_concurrently([partial(aapi.reveal_seen, a.token, s2) for _ in range(8)])
+    statuses = sorted(r.status_code for r in rs)
+    assert statuses == [200] * 7 + [201], [r.text for r in rs]
+    assert {seen_at(r, r.status_code) for r in rs} == {t2}
+
+    rows = await rows_of(auth_db)
+    assert sorted((str(r["user_id"]), r["seen_at"]) for r in rows) == sorted(
+        [(b.user_id, t_b), (a.user_id, t1), (a.user_id, t2)]
+    )
+    assert aapi.summary_ok(a, s2)["viewer"]["reveal_seen"] is True
+
+
+# 경쟁을 결정적으로 만든다(`support_holds`와 같은 방법, 표만 계약의 `reveal_seen`):
+# 먼저 보낸 요청이 (시즌, 계정) 행을 넣은 뒤 커밋 전에 붙잡혀 있는 동안 같은 계정·같은 시즌의
+# 나중 요청을 보낸다. 나중 요청은 먼저 요청의 행을 아직 볼 수 없다.
+HOLD_TRIGGER = "zz_test76_hold_reveal_seen_insert"
+HOLD_FUNCTION = "zz_test76_hold_reveal_seen_insert_fn"
+
+
+async def _drop_reveal_hold(engine: Any) -> None:
+    async with engine.begin() as conn:
+        await conn.execute(text("SET LOCAL lock_timeout = '15s'"))
+        await conn.execute(text(f"DROP TRIGGER IF EXISTS {HOLD_TRIGGER} ON reveal_seen"))
+        await conn.execute(text(f"DROP FUNCTION IF EXISTS {HOLD_FUNCTION}()"))
+
+
+@asynccontextmanager
+async def hold_reveal_seen_insert(engine: Any, season_id: str, user_id: str) -> AsyncIterator[Hold]:
+    """`(season_id, user_id)` 행을 넣는 트랜잭션을 커밋 전에 붙잡는다."""
+    sid, uid = str(uuid.UUID(season_id)), str(uuid.UUID(user_id))  # DDL 리터럴, 형식 확인
+    await _drop_reveal_hold(engine)
+    async with engine.begin() as conn:
+        await conn.execute(
+            text(
+                f"CREATE FUNCTION {HOLD_FUNCTION}() RETURNS trigger LANGUAGE plpgsql AS $$ "
+                f"BEGIN PERFORM pg_advisory_xact_lock({LOCK_K1}, {LOCK_K2}); RETURN NEW; END $$"
+            )
+        )
+        await conn.execute(
+            text(
+                f"CREATE TRIGGER {HOLD_TRIGGER} AFTER INSERT ON reveal_seen FOR EACH ROW "
+                f"WHEN (NEW.season_id = '{sid}'::uuid AND NEW.user_id = '{uid}'::uuid) "
+                f"EXECUTE FUNCTION {HOLD_FUNCTION}()"
+            )
+        )
+    holder = await engine.connect()
+    hold: Hold | None = None
+    try:
+        await holder.execute(
+            text("SELECT pg_advisory_lock(:k1, :k2)"), {"k1": LOCK_K1, "k2": LOCK_K2}
+        )
+        pid = int((await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+        hold = Hold(engine, holder, pid)
+        yield hold
+    finally:
+        if hold is None or not hold.released:
+            await holder.execute(text("SELECT pg_advisory_unlock_all()"))
+        await holder.close()
+        await _drop_reveal_hold(engine)
+
+
+async def test_a_record_that_loses_the_race_gets_200_with_the_winners_time_for_that_season(
+    aapi: AnswerApi, answer_app_factory: AnswerAppFactory, auth_db: Any, clock: FakeClock
+) -> None:
+    reveal = clock() + timedelta(days=2)
+    tag = uuid.uuid4().hex[:6]
+    a = aapi.person(f"경쟁{tag}")
+    b = aapi.person(f"경주인{tag}")
+    s1 = _season_with(aapi, aapi.person(f"경하나{tag}"), [a], reveal)
+    s2_id, s2 = _season_ids_with(aapi, b, [a], reveal)
+
+    clock.set(reveal + timedelta(seconds=1))
+    aapi.relogin(a)
+    aapi.relogin(b)
+    # 나중 요청이 재조회할 때 헷갈릴 수 있는 행: S2의 다른 계정 B, 같은 계정 A의 S1.
+    t_b = seen_at(aapi.reveal_seen(b.token, s2), 201)
+    t1 = clock.set(reveal + timedelta(seconds=7, microseconds=5))
+    assert seen_at(aapi.reveal_seen(a.token, s1), 201) == t1
+    t2 = clock.set(reveal + timedelta(seconds=40, microseconds=9))
+
+    other = answer_app_factory()  # 앱마다 이벤트 루프가 따로 돈다
+    pool = ThreadPoolExecutor(max_workers=2)
+    futures: list[Future[httpx.Response]] = []
+    try:
+        async with hold_reveal_seen_insert(auth_db, s2_id, a.user_id) as hold:
+            first_f = pool.submit(aapi.reveal_seen, a.token, s2)
+            futures.append(first_f)
+            first_pid = await hold.wait_until_held(first_f)
+            second_f = pool.submit(other.reveal_seen, a.token, s2)
+            futures.append(second_f)
+            await hold.wait_until_overlapped(first_pid, second_f)
+            assert not first_f.done(), "먼저 요청은 잠금을 놓기 전에 끝나면 안 된다"
+            await hold.release()
+            first_r = await asyncio.wrap_future(first_f)
+            second_r = await asyncio.wrap_future(second_f)
+    finally:
+        for f in futures:
+            with contextlib.suppress(Exception):  # 정리 단계: 원래 실패를 가리지 않는다
+                f.result(timeout=60)
+        pool.shutdown(wait=True)
+
+    assert seen_at(first_r, 201) == t2
+    assert seen_at(second_r, 200) == t2
+    rows = await rows_of(auth_db)
+    assert sorted((str(r["user_id"]), r["seen_at"]) for r in rows) == sorted(
+        [(b.user_id, t_b), (a.user_id, t1), (a.user_id, t2)]
+    )
