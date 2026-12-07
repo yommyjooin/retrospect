@@ -16,7 +16,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.db import models
-from app.db.models import Season
+from app.db.models import Answer, Question, Season, User
 from app.features.answers import service as answering
 from app.features.seasons import api as seasons_api
 from app.features.seasons import rules, service
@@ -183,6 +183,49 @@ def test_others_answered_reads_no_answer_body() -> None:
     assert "EXISTS" in sql
     assert "answers.user_id != " in sql
     assert "answers.body" not in sql
+
+
+async def _season_with_question(sm: SM, owner: uuid.UUID, code: str) -> tuple[uuid.UUID, uuid.UUID]:
+    async with sm.begin() as s:
+        season = Season(owner_user_id=owner, title="t", reveal_at=T0, invite_code=code)
+        s.add(season)
+        await s.flush()
+        question = Question(season_id=season.id, text="q", position=1)
+        s.add(question)
+        await s.flush()
+        return season.id, question.id
+
+
+async def _user(sm: SM) -> uuid.UUID:
+    async with sm.begin() as s:
+        user = User()
+        s.add(user)
+        await s.flush()
+        return user.id
+
+
+async def _answer(sm: SM, question_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    async with sm.begin() as s:
+        s.add(Answer(question_id=question_id, user_id=user_id, author_nickname="n", body="b"))
+
+
+async def test_others_answered_counts_only_this_seasons_answers_by_other_accounts(sm: SM) -> None:
+    # 다른 시즌의 남의 답, 이 시즌의 주인 답은 세지 않는다(시즌 조건·조인 조건, 뮤턴트 #172).
+    owner, other = await _user(sm), await _user(sm)
+    mine, q_mine = await _season_with_question(sm, owner, "AAAAAAAA")
+    theirs, q_theirs = await _season_with_question(sm, other, "BBBBBBBB")
+    await _answer(sm, q_mine, owner)
+    await _answer(sm, q_theirs, other)
+
+    async def others(season_id: uuid.UUID, owner_id: uuid.UUID) -> bool:
+        async with sm() as s:
+            return bool(await s.scalar(service._others_answered(season_id, owner_id)))
+
+    assert await others(mine, owner) is False
+    assert await others(theirs, other) is False
+    await _answer(sm, q_mine, other)
+    assert await others(mine, owner) is True
+    assert await others(theirs, other) is False
 
 
 def test_answer_lock_statement_is_for_key_share_of_the_season_row() -> None:
