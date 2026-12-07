@@ -44,7 +44,7 @@
 - (#76 3덩어리) `Answer.is_private: bool` — NOT NULL, ORM 기본값과 DB `server_default` 모두 `false`. 답 작성은 늘 `false`로 만든다(처음부터 나만 보는 답으로 쓰는 길은 없다, flows ❓Q3-6 추천).
 - (#76 3덩어리) `Answer.created_at`은 처음 남긴 시각이다. 본문 고치기, 나만 보기, 다시 남기기, 저장 어느 것도 바꾸지 않는다(flows C-63, Q7-11).
 - (#76 3덩어리) **연출 본 기록** 표 `reveal_seen`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `seen_at`(시간대 있는 시각, NOT NULL). 기본 키 `(season_id, user_id)`. 행은 `POST /invites/{code}/reveal-seen`만 만들고, 이 계약의 어느 엔드포인트도 고치거나 지우지 않는다(답을 모두 지워도 남는다). 계정·시즌이 지워지면 함께 지워진다.
-- (#76 3덩어리) 마이그레이션 `0011`(리비전 id `"0011"`, `down_revision` `"0010"`): `answers.is_private`(기존 답은 `false`)와 `reveal_seen` 표를 만든다. `downgrade`는 더한 열·표만 지운다(그때 나만 보는 답은 남긴 답이 된다. 지금 운영 데이터 없음).
+- (#76 3덩어리) 마이그레이션 `0011`(리비전 id `"0011"`, `down_revision` `"0010"`): `answers.is_private`(기존 답은 `false`)와 `reveal_seen` 표를 만든다. `downgrade`는 더한 열·표만 지운다. 나만 보는 답(`is_private = true`)이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(나만 보는 답이 남에게 보이는 답으로 바뀌지 않게. 실패 메시지와 로그에 본문이 나오지 않는다).
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
 - 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `author_nickname`이 그 계정의 지금 `nickname`이다.
 - 같은 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같게 유지한다(닉네임을 바꾸면 같은 트랜잭션에서 모두 바꾼다). 이 계약 밖에서 넣은 행은 정하지 않는다.
