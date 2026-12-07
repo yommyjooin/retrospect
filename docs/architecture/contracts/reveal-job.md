@@ -17,11 +17,12 @@
 ## 용어 (이 계약 안에서)
 
 - **공개 전 참여자**: 시즌 S에서, `created_at < S.reveal_at`인 답 행이 작업이 그 시즌을 고정하는 순간에 하나 이상 있는 계정. 답 본문은 보지 않는다(행의 `user_id`, `created_at`만).
+- **고정된 시즌**: `roster_fixed_at`이 `NULL`이 아닌 시즌. 고정은 되돌릴 수 없는 공개 표시다. 고정된 시즌은 `clock()`과 상관없이 공개로 본다(아래 "다른 계약에 더하는 것").
 - **얼굴 장식 명단**: 시즌 S의 공개 전 참여자 집합을 고정해 둔 것.
 
 ## 데이터
 
-- 표 `ornament_rosters`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `first_answered_at`(`timestamptz`, NOT NULL: 그 계정의 그 시즌 답 중 `created_at < reveal_at`인 것의 가장 이른 `created_at`). 기본 키 `(season_id, user_id)`.
+- 표 `ornament_rosters`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `first_answered_at`(`timestamptz`, NOT NULL: 고정하는 순간 남아 있는 그 계정의 그 시즌 답 중 `created_at < reveal_at`인 것의 가장 이른 `created_at`. 지웠다가 다시 쓴 사람은 처음 남긴 시각이 아니라 남아 있는 답의 시각이다. flows.md C-63의 "처음 남긴 시각"과 다르다). 기본 키 `(season_id, user_id)`.
 - `Season.roster_fixed_at: datetime | None` — 그 시즌의 명단을 고정한 작업의 `clock()` 값. 처음에는 `NULL`. 한 번 정해지면 이 계약의 어떤 동작으로도 바뀌지 않는다.
 - 계정 삭제는 `ornament_rosters`의 그 계정 행을 지운다(FK CASCADE). 계정을 지운 사람은 명단에서 빠진다(flows.md 10-D "단체 사진·얼굴 장식의 주인: 빠진다", 12-05 Q6-8). 시즌이 지워지면 그 시즌의 행도 지워진다.
 - 마이그레이션 `0012`(리비전 id `"0012"`, `down_revision` `"0011"`, #172 다음): 위 표와 열을 만든다. 이미 있는 시즌의 `roster_fixed_at`은 `NULL`이다(다음 작업 실행이 고정한다). `downgrade`는 더한 표·열만 지운다.
@@ -34,13 +35,17 @@
 - `async def run_reveal(sessionmaker: async_sessionmaker[AsyncSession], clock: Clock, *, batch_size: int = 100) -> RevealRunResult`
   - `now = clock()`을 실행 시작에 한 번 읽는다. naive면 `ValueError`이고 아무것도 바꾸지 않는다.
   - 대상 시즌: `reveal_at <= now`이고 `roster_fixed_at`이 `NULL`인 모든 시즌(주인 없는 시즌, 열람 범위 `private` 포함). `reveal_at > now`인 시즌은 건드리지 않는다.
-  - 시즌마다 한 트랜잭션: 그 시즌의 공개 전 참여자마다 `ornament_rosters` 행 하나(`first_answered_at` 위 정의)를 넣고 `roster_fixed_at = now`로 정한다. 공개 전 참여자가 0명이어도 `roster_fixed_at`은 정한다.
+  - 시즌마다 한 트랜잭션. 답 작성·답 수정·답 지우기·공개일 바꾸기·"누가" 바꾸기와 같은 시즌 잠금을 잡은 뒤 그 시즌이 아직 고정되지 않았는지 다시 본다(이미 고정됐으면 건드리지 않는다). 그 시즌의 공개 전 참여자마다 `ornament_rosters` 행 하나(`first_answered_at` 위 정의)를 넣고 `roster_fixed_at = now`로 정한다. 공개 전 참여자가 0명이어도 `roster_fixed_at`은 정한다.
   - `batch_size`는 한 번에 가져오는 대상 시즌 수다(1 이상, 아니면 `ValueError`). 결과는 `batch_size`와 상관없이 같다. 한 실행은 대상 시즌이 남지 않을 때까지 돈다.
   - 공개 전 참여자는 그 시즌을 고정하는 트랜잭션의 DB 상태로 판단한다. 그래서 공개 시각 뒤, 고정 전에 계정·답이 지워졌으면 그 계정은 명단에 없다. 공개 시각 뒤에 생긴 답(`created_at >= reveal_at`)은 명단에 넣지 않는다.
   - 한 시즌의 트랜잭션이 DB 오류로 실패하면 그 시즌은 아무것도 바뀌지 않고(`roster_fixed_at` `NULL` 그대로), 예외를 올린다. 이미 끝난 시즌은 그대로 남는다.
 - 멱등: 같은 `clock` 값이든 나중 값이든 다시 실행하면 이미 고정한 시즌은 건드리지 않는다(`ornament_rosters` 행, `roster_fixed_at` 그대로). 두 번째 실행의 `seasons_fixed`는 그사이 새로 공개 시각이 지난 시즌 수다.
 - 동시성: `run_reveal`이 동시에 여러 번 돌아도(Cloud Scheduler 재시도, 겹친 실행) 시즌마다 `roster_fixed_at`은 한 번만 정해지고 명단 행이 겹치거나 빠지지 않는다. 동시에 돈 실행들의 `seasons_fixed` 합은 대상 시즌 수와 같다. 동시 실행 때문에 예외가 나지 않는다.
-- 답 작성·수정·삭제, 계정 삭제가 같은 시즌에 동시에 와도 각 요청은 자기 계약대로 끝난다. 끝난 뒤 명단은 "공개 전 참여자" 정의를 그 시즌의 고정 트랜잭션 시점에 적용한 것과 같다.
+- 답 작성·수정·삭제와 같은 시즌에 동시에 돌 때(판정, 모두 끝난 뒤):
+  - `POST /invites/{code}/answers`가 `201`이고 그 답이 고정 전에 `204`로 지워지지 않았으며 `created_at < reveal_at`이면, 그 계정은 명단에 있다.
+  - 공개 전에 그 시즌의 자기 답을 모두 `204`로 지운 계정(그 뒤 공개 전 답을 다시 남기지 않음)은 명단에 없다.
+  - 고정 뒤에는 공개 전 질문에 답이 생기거나 지워지지 않는다(아래 "다른 계약에 더하는 것").
+- 계정 삭제·시즌 삭제와 동시에 돌 때(판정): `run_reveal`은 예외 없이 끝난다. 잠금 충돌로 고정하지 못한 시즌은 그 실행 안에서 다시 시도하거나 `roster_fixed_at` `NULL`로 남겨 다음 실행으로 넘긴다(넘긴 시즌은 `seasons_fixed`에 세지 않는다). 계정 삭제의 응답은 `503`이 아니다(`contracts/accounts-delete.md`). 끝난 뒤 지워진 계정·시즌의 `ornament_rosters` 행은 없다. 잠금 순서와 재시도 방법은 구현 설계(db-reviewer)가 정한다.
 
 ### `python -m app.jobs.reveal`
 
@@ -49,9 +54,26 @@
 - `DATABASE_URL`이 없거나 DB에 닿지 못하거나 `run_reveal`이 예외를 올리면 종료 코드 `1`이다. 출력·로그에는 예외 종류만 남기고 접속 문자열(비밀번호 포함)은 남기지 않는다.
 - 출력·로그 어디에도 계정 id, 번호, 닉네임, 답 본문, 시즌 id가 나오지 않는다(개수만).
 
+## 다른 계약에 더하는 것 (#173)
+
+고정된 시즌(`roster_fixed_at` 있음)은 `clock() < reveal_at`이어도 공개로 본다. 판단은 시즌 잠금 아래에서 한다(작업과 API 서버의 시계가 조금 달라도 명단과 답이 어긋나지 않게).
+
+- `contracts/answers.md` `POST /invites/{code}/answers` 7: 고정된 시즌의 공개 전 질문은 `409 question_closed`, 공개 뒤 질문은 공개로 본다.
+- `contracts/answers.md` `PATCH`·`DELETE /answers/{answer_id}` ⑤·③: 고정된 시즌의 답은 `409 answer_locked`. 이 판단도 같은 시즌 잠금 아래에서 한다.
+- `contracts/answers.md` `GET /invites/{code}/answers`·`/summary`: 고정된 시즌은 공개로 본다.
+- `contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3: 고정된 시즌은 `409 season_revealed`. `InviteSeason`의 공개일 질문 문장 숨기기(#137)도 고정된 시즌은 공개로 본다.
+- 정상 운영에서는 작업이 `reveal_at` 뒤에 돌므로 이 규칙이 응답을 바꾸는 일은 시계 차이 정도의 짧은 틈뿐이다.
+
+## 코드 자리 (`app.jobs`)
+
+- `app.jobs`는 기능(`app.features.*`) 위의 층이다. `app.core`, 기반 모듈(`app.config`, `app.db`, `app.security`), 기능 패키지의 공개 이름(`__init__.py`가 내보내는 것)만 import한다. 기능의 `service`·`api` 모듈을 직접 import하지 않는다.
+- `app.core`, `app.features.*`, `app.main`, `app.api`는 `app.jobs`를 import하지 않는다.
+- `server/pyproject.toml`의 `[tool.importlinter]`에 이 두 규칙을 계약으로 더한다(`uv run lint-imports`가 확인).
+- 시스템 시각(`datetime.now(UTC)`)은 진입점(`python -m app.jobs.reveal`)에서만 읽고 `run_reveal`에는 `clock`으로 넘긴다.
+
 ## 절대 일어나면 안 되는 것
 
-- 작업이 답 본문(`answers.body`)을 읽는다: 작업이 실행한 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 그 파생값(길이, 해시, 일부분)이 없다.
+- 작업이 답 본문(`answers.body`)을 읽는다: 작업이 실행한 SQL 문장 어디에도 `answers.body` 열이 나오지 않고, 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 그 파생값(길이, 해시, 일부분)이 없다.
 - 작업이 문자를 보낸다(12-04 Q6-2).
 - 작업이 시즌·질문·답·계정 행을 바꾸거나 지운다(`seasons.roster_fixed_at` 말고).
 
@@ -62,6 +84,7 @@
 - 공개 전에 답을 남겼다가 공개 전에 모두 지운 계정 → 들지 않음(12-05 Q6-8).
 - 공개 뒤 질문에만 답한 계정, 답 없는 시즌 주인 → 들지 않음(0-5 "공개 후 참여", "답 없음").
 - 공개 전 참여자 0명인 시즌 → 행 0개, `roster_fixed_at` 정해짐.
+- 명단 행을 지우는 길은 계정 삭제·시즌 삭제(FK CASCADE)뿐이다. 나중에 공개 뒤 답 지우기가 생기면(flows.md 0-5 "공개 시각 뒤에 모두 지운 경우도 빠진다") 그 계약에서 명단 행을 함께 지운다(C-63).
 
 ## 테스트하지 않는 것
 
