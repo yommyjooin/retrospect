@@ -1,6 +1,5 @@
 <script lang="ts">
 	import '#lib/ui/global.css';
-	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 	import { watchKeyboard } from '#lib/ui/viewport.js';
 	import type { LayoutProps } from './$types';
 
@@ -11,4 +10,3 @@
 </script>
 
 {@render children()}
-<NoticeToast />

@@ -9,6 +9,7 @@
 	import { page } from '$app/state';
 	import { auth, checkSession, LoginSheet } from '#lib/features/auth/index.js';
 	import { CodeEntry } from '#lib/features/season/index.js';
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let pushed = false;
 
@@ -36,6 +37,8 @@
 </script>
 
 <CodeEntry oncreate={newSeason} />
+<!-- 시즌을 지운 뒤·계정을 지운 뒤 토스트(#171) -->
+<NoticeToast />
 {#if page.state.login?.purpose === 'create'}
 	<LoginSheet start={page.state.login.start} purpose="create" onclose={close} ondone={done} />
 {/if}

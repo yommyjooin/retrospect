@@ -17,6 +17,7 @@
 		type LoadFailure,
 		type OwnedSeason
 	} from '#lib/features/season/index.js';
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let season = $state<OwnedSeason | null>(null);
 	let failed = $state<LoadFailure | null>(null);
@@ -66,3 +67,5 @@
 {:else}
 	<Loading />
 {/if}
+<!-- 저장 토스트(시트가 닫힌 뒤) -->
+<NoticeToast />

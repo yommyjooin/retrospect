@@ -42,6 +42,7 @@
 		type SeasonQuestion,
 		type SeasonViewer
 	} from '#lib/features/season/index.js';
+	import { notice as pending, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Toast from '#lib/ui/Toast.svelte';
 
 	type View = 'loading' | 'link_error' | 'load_failed' | 'yard';
@@ -61,6 +62,13 @@
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
 	}
+
+	// 다른 화면이 남긴 토스트(시즌 관리에서 닫은 뒤 "시즌을 닫았어요", #171)
+	$effect(() => {
+		if (pending.text === null) return;
+		const t = takeNotice();
+		if (t) notice(t);
+	});
 
 	const answered = $derived(new Set([...(viewer?.answered ?? []), ...myAnswers.map((a) => a.questionId)]));
 
