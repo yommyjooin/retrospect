@@ -30,7 +30,7 @@ from tests.acceptance.support import (
     new_phone,
     phone_leak_forms,
 )
-from tests.acceptance.support_log_leaks import assert_no_int_codes
+from tests.acceptance.support_log_leaks import assert_no_int_codes, mask_random_log_values
 from tests.acceptance.test_auth_leaks import capture_every_logger, record_text
 
 SEC = timedelta(seconds=1)
@@ -188,10 +188,16 @@ def test_a_failed_send_leaks_no_number_code_text_or_exception_message(
     forbidden[flaky.marker] = "예외 메시지"
     forbidden["gateway rejected"] = "예외 메시지"
 
-    exposed_responses = "\n".join(
-        f"{r.status_code}\n{sorted(r.headers.multi_items())}\n{r.text}" for r in app.history
+    # 응답 헤더·표준 출력 줄의 요청 id·시각(무작위 숫자)은 가린다(#80).
+    exposed_responses = mask_random_log_values(
+        "\n".join(
+            f"{r.status_code}\n{sorted(r.headers.multi_items())}\n{r.text}" for r in app.history
+        )
     )
-    logs = "\n".join([record_text(r) for r in [*caplog.records, *spy.records]] + [out, err])
+    logs = "\n".join(
+        [record_text(r) for r in [*caplog.records, *spy.records]]
+        + [mask_random_log_values(out), mask_random_log_values(err)]
+    )
     for secret, kind in forbidden.items():
         assert secret not in exposed_responses, f"{kind}가 응답에 나옴"
         assert secret not in logs, f"{kind}가 로그/출력에 나옴"

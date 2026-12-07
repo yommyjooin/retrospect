@@ -9,6 +9,9 @@ SELECT 없이 404다.
 
 응답의 답(`AnswerItem`)에는 계정 id, 번호가 없다. 로그에는 예외 종류 이름만 남긴다.
 
+행동 이벤트(`answer_written`, `answer_edited`, `answer_deleted`, contracts/events-and-logs.md)는
+커밋이 끝난 뒤 성공 응답을 만들기 직전에 남긴다. 이벤트 값은 이미 실행하는 문장에서 읽은 것만 쓴다.
+
 OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
 `Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
 본문·쿼리는 직접 읽는다(`openapi_extra`로 문서에만).
@@ -55,6 +58,7 @@ from app.features.seasons import (
     invite_season,
 )
 from app.invite_codes import normalize_invite_code
+from app.logs import log_event
 
 _WHAT = "answer"
 
@@ -371,7 +375,7 @@ async def create(request: Request, code: str) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> AnswerView | service.Refused:
+    ) -> tuple[AnswerView, uuid.UUID, str] | service.Refused:
         if normal is None:
             return service.Refused("not_found")
         season = await find_by_invite_code(session, normal)
@@ -379,14 +383,21 @@ async def create(request: Request, code: str) -> Response:
             return service.Refused("not_found")
         if body is None:
             return service.Refused("invalid_body")
-        return await service.create_answer(session, season, user_id, body, now)
+        made = await service.create_answer(session, season, user_id, body, now)
+        if isinstance(made, service.Refused):
+            return made
+        written, phase = made
+        return written, season.id, phase
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": _answer_item(result)}, status_code=201)
+    written, season_id, phase = result
+    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트").
+    log_event(request, "answer_written", season_id=str(season_id), question_phase=phase)
+    return JSONResponse({"answer": _answer_item(written)}, status_code=201)
 
 
 # ---------------------------------------------------------------- /answers/{answer_id}
@@ -418,7 +429,7 @@ async def edit(request: Request, answer_id: str) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> AnswerView | service.Refused:
+    ) -> tuple[AnswerView, uuid.UUID] | service.Refused:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
@@ -427,14 +438,17 @@ async def edit(request: Request, answer_id: str) -> Response:
         text = service.parse_body(body.get("body"))
         if text is None:
             return service.Refused("invalid_answer_body")
-        return await service.edit_answer(session, mine, text, now)
+        edited = await service.edit_answer(session, mine, text, now)
+        return edited if isinstance(edited, service.Refused) else (edited, mine.season_id)
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
-    return JSONResponse({"answer": _answer_item(result)})
+    edited, season_id = result
+    log_event(request, "answer_edited", season_id=str(season_id))
+    return JSONResponse({"answer": _answer_item(edited)})
 
 
 @answers_router.delete(
@@ -445,15 +459,17 @@ async def edit(request: Request, answer_id: str) -> Response:
 async def delete(request: Request, answer_id: str) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> service.Refused | None:
+    ) -> service.Refused | uuid.UUID:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
-        return await service.delete_answer(session, mine, now)
+        refused = await service.delete_answer(session, mine, now)
+        return refused if refused is not None else mine.season_id
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
         return _refused(result)
+    log_event(request, "answer_deleted", season_id=str(result))
     return Response(status_code=204)

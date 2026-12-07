@@ -9,6 +9,8 @@ FastAPI 공개 API(`app.add_api_route`), 표준 `logging`.
 
 from __future__ import annotations
 
+import importlib
+import json
 import logging
 import secrets
 import threading
@@ -37,6 +39,7 @@ __all__ = [
     "assert_unavailable_without",
     "attach_boom_route",
     "is_db_error",
+    "is_request_log",
     "marker",
     "patch_console_sender",
     "spy_logs",
@@ -148,7 +151,8 @@ class LogSpy:
         return app_records(self.records)
 
     def app_at_least_warning(self) -> list[logging.LogRecord]:
-        return [r for r in self.app() if r.levelno >= logging.WARNING]
+        """`app` 아래 WARNING 이상 기록. 요청 로그 줄(#80)은 뺀다(아래 `is_request_log`)."""
+        return [r for r in self.app() if r.levelno >= logging.WARNING and not is_request_log(r)]
 
     def text(self) -> str:
         return "\n".join(record_text(r) for r in self.records)
@@ -160,6 +164,21 @@ def spy_logs() -> Iterator[LogSpy]:
     with capture_every_logger() as handler:
         spy = LogSpy(handler.records)
         yield spy
+
+
+def is_request_log(record: logging.LogRecord) -> bool:
+    """`contracts/events-and-logs.md`의 요청 로그 줄(`log_kind: "request"`)인가.
+
+    요청 로그는 `500` 이상이면 `WARNING`이라 "예외 로그 한 줄"(server-foundation)과 따로 센다.
+    요청 로그인지는 `app.logs.format_record`의 줄로만 정해진다. 그 모듈이 없으면(#80 이전 구현)
+    요청 로그도 없다.
+    """
+    try:
+        logs = importlib.import_module("app.logs")
+    except ModuleNotFoundError:
+        return False
+    line = json.loads(logs.format_record(record))
+    return isinstance(line, dict) and line.get("log_kind") == "request"
 
 
 def app_records(records: list[logging.LogRecord]) -> list[logging.LogRecord]:
@@ -180,7 +199,8 @@ def assert_one_app_line(
 
     - 등급이 `level`.
     - 메시지(`getMessage()`)에 `type_names` 중 하나(예외 종류 이름)가 들어 있다.
-    - `exc_info`, `exc_text`, `stack_info`가 없다(트레이스백 없음).
+    - `exc_info`, `exc_text`, `stack_info`가 없다(트레이스백 없음). 표준 출력 줄의 `stack`
+      (메시지 없는 스택, events-and-logs.md "서버 오류 로그")은 이 검사 밖이다.
     - `forbidden`(예외 메시지 등)이 모든 로거의 어떤 기록에도(인자·추가 필드 포함) 없다.
     - `app_only`(SQL, 파라미터 등)가 `app` 아래 기록에 없다. 모든 로거를 DEBUG로 낮추면
       SQLAlchemy 엔진 로거가 SQL과 파라미터를 남기므로(테스트가 켠 것) 그 로거는 보지 않는다.

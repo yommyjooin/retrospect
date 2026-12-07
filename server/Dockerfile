@@ -40,4 +40,6 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f\"http://127.0.0.1:{os.environ.get('PORT', '8080')}/health\", timeout=2)"]
 
 # Cloud Run이 PORT를 넣어준다. 마이그레이션은 이미지 시작 때 돌리지 않는다(별도 Job으로).
-CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080}"]
+# 접근 로그는 끈다: 줄에 실제 경로(초대 코드)가 들어간다. 요청 로그는 앱이 JSON 한 줄로 남긴다
+# (contracts/events-and-logs.md, docs/ops/logging.md). 앱도 uvicorn.access를 막는다(이중 안전).
+CMD ["sh", "-c", "exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8080} --no-access-log"]

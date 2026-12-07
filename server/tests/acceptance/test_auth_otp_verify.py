@@ -52,9 +52,16 @@ def assert_invalid_code(r: httpx.Response) -> None:
     assert r.json() == INVALID_CODE
 
 
+def _masked(name: str, value: str) -> str:
+    """`X-Request-Id`는 응답마다 새로 만드는 무작위 값이라 비교에서 값만 가린다(#80)."""
+    return "<request-id>" if name.lower() == "x-request-id" else value
+
+
 def comparable(r: httpx.Response) -> tuple[int, bytes, list[tuple[str, str]]]:
     """응답을 구분할 수 있는 모든 것: 상태, 본문 바이트, 헤더(시각이 들어가는 date 제외)."""
-    headers = sorted((k.lower(), v) for k, v in r.headers.items() if k.lower() != "date")
+    headers = sorted(
+        (k.lower(), _masked(k, v)) for k, v in r.headers.items() if k.lower() != "date"
+    )
     return r.status_code, r.content, headers
 
 

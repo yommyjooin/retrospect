@@ -37,6 +37,7 @@ from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
+from tests.acceptance.support_lines import LogsAppFactory
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
@@ -399,3 +400,57 @@ def web_app_factory(
 def web(web_app_factory: WebAppFactory) -> WebApi:
     """`WEB_ORIGINS=ORIGIN`, `create_app(sms_sender=sender, clock=clock)` 앱 하나."""
     return web_app_factory()
+
+
+# ---------------------------------------------- 로그·이벤트 (#80, contracts/events-and-logs.md)
+
+
+@pytest.fixture
+def logs_app_factory(
+    auth_db: Any, clock: FakeClock, sender: RecordingSender, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[LogsAppFactory]:
+    """환경 변수(`K_REVISION`, `WEB_ORIGINS`, `ORIGIN_SECRET`)를 정하고 `create_app()`을 띄운다.
+
+    `k_revision`이 `None`이면 `K_REVISION`을 지운다(셸 값에 따라 결과가 바뀌지 않게).
+    `setup(app)`은 `TestClient`를 열기 전에 부른다(테스트 전용 라우트 붙이기 등).
+    돌려주는 것은 `WebApi`(로그인·시즌·답·삭제 도우미와 `send`).
+    같은 DB, 기본은 공용 시계·문자 흉내.
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *,
+            k_revision: str | None = None,
+            origins: str | None = ORIGIN,
+            origin_secret: str | None = None,
+            app_clock: Any = None,
+            sms_sender: Any = None,
+            invite_code_factory: Any = None,
+            setup: Any = None,
+            raise_server_exceptions: bool = True,
+        ) -> WebApi:
+            for name, value in (
+                ("K_REVISION", k_revision),
+                ("WEB_ORIGINS", origins),
+                ("ORIGIN_SECRET", origin_secret),
+            ):
+                if value is None:
+                    monkeypatch.delenv(name, raising=False)
+                else:
+                    monkeypatch.setenv(name, value)
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            kwargs: dict[str, Any] = {"sms_sender": s, "clock": c}
+            if invite_code_factory is not None:
+                kwargs["invite_code_factory"] = invite_code_factory
+            app = create_auth_app(**kwargs)
+            if setup is not None:
+                setup(app)
+            client = stack.enter_context(
+                TestClient(app, raise_server_exceptions=raise_server_exceptions)
+            )
+            return WebApi(client, c, s)
+
+        yield make_app

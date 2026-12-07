@@ -40,7 +40,7 @@ from tests.acceptance.support import (
     phone_leak_forms,
     wrong_code,
 )
-from tests.acceptance.support_log_leaks import assert_no_int_codes
+from tests.acceptance.support_log_leaks import assert_no_int_codes, mask_random_log_values
 
 SEC = timedelta(seconds=1)
 
@@ -89,11 +89,12 @@ def record_text(record: logging.LogRecord) -> str:
     """레코드에서 검색할 텍스트: 포맷한 메시지(예외·스택 포함)와 숫자 시각·식별 메타를 뺀 모든 속성.
 
     `msg`, `args`, `exc_info`, `exc_text`, `stack_info`, `extra=`로 붙은 필드(문자열·숫자·중첩
-    객체 모두)는 그대로 남는다.
+    객체 모두)는 그대로 남는다. 계약이 정한 무작위 값(요청 id, 시각, `duration_ms`)만 가린다
+    (`support_log_leaks.mask_random_log_values`, #80).
     """
     formatted = logging.Formatter("%(name)s %(levelname)s %(message)s").format(record)
     fields = {k: v for k, v in record.__dict__.items() if k not in LOGGING_NUMERIC_METADATA}
-    return formatted + "\n" + repr(fields)
+    return mask_random_log_values(formatted + "\n" + repr(fields))
 
 
 @dataclass
@@ -160,7 +161,8 @@ def response_text(r: httpx.Response) -> str:
         data = r.json()
         data.pop("token", None)  # 발급 응답의 token 필드만 예외
         body = json.dumps(data, ensure_ascii=False)
-    return f"{r.status_code} {r.request.url.path}\n{headers}\n{body}"
+    # 응답 헤더의 `X-Request-Id`(무작위 16진수)는 가린다(#80, 6자리 인증번호와 우연히 겹친다).
+    return mask_random_log_values(f"{r.status_code} {r.request.url.path}\n{headers}\n{body}")
 
 
 def token_raw_bytes(token: str) -> list[bytes]:
@@ -201,7 +203,9 @@ def test_logs_of_every_logger_and_level_contain_no_phone_number_code_or_token(
     with capture_every_logger() as spy:
         flow = run_flow(auth, clock)
     out, err = capfd.readouterr()
-    texts = [record_text(r) for r in [*caplog.records, *spy.records]] + [out, err]
+    # 표준 출력 줄의 요청 id·시각(무작위 숫자)은 가린다(#80). 다른 글은 그대로 검색한다.
+    texts = [record_text(r) for r in [*caplog.records, *spy.records]]
+    texts += [mask_random_log_values(out), mask_random_log_values(err)]
     joined = "\n".join(texts)
     forbidden = secrets_of(flow, sender)
     for secret, kind in forbidden.items():
