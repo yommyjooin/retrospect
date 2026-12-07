@@ -48,7 +48,7 @@
 - ORM으로 `Season`을 만들 때 `invite_code`를 생략하면 `generate_invite_code()` 값으로 채워진다. `invite_code=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`).
 - 마이그레이션 `0004`는 이미 있는 시즌 행마다 서로 다른 정규형 코드를 채운 뒤 제약을 건다. `downgrade`는 열과 제약을 지운다.
 - 한 번 정해진 `invite_code`는 이 계약의 어떤 엔드포인트로도 바뀌지 않는다.
-- `Season.question_set: str` (#172) — NOT NULL, CHECK로 `"year_end"`, `"n_day_challenge"`, `"relationship"`, `"custom"` 중 하나. ORM 기본값과 DB `server_default`는 `"custom"`. `"n_day_challenge"`는 지금 API로는 생기지 않지만 로드맵 22를 위해 CHECK에 둔다. 마이그레이션은 이미 있는 행을 `"custom"`으로 채운다. `downgrade`는 열과 제약만 지운다.
+- `Season.question_set: str` (#172) — NOT NULL, CHECK로 `"year_end"`, `"n_day_challenge"`, `"relationship"`, `"custom"` 중 하나. ORM 기본값과 DB `server_default`는 `"custom"`. ORM으로 `Season`을 만들 때 `question_set`을 생략하면 `"custom"`이고, `question_set=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`, `invite_code`와 같다). `"n_day_challenge"`는 지금 API로는 생기지 않지만 로드맵 22를 위해 CHECK에 둔다. 마이그레이션 `0011`(리비전 id `"0011"`, `down_revision` `"0010"`)은 이미 있는 행을 `"custom"`으로 채운다. `downgrade`는 열과 제약만 지운다(`0010` 상태로 돌아가고 다른 행·열은 그대로).
 - `question_set`을 저장하는 까닭: 시즌 관리·다이어리에서 이 시즌이 어느 세트로 시작했는지 보이고, n일 챌린지(로드맵 22, 하루에 한 질문씩 열림)가 시즌마다 세트를 알아야 하며, 질문 세트별 사용을 셀 수 있다. 지금 이 값을 읽는 화면 규칙은 없다.
 - 질문 보태기 마감·지난 시즌 전환 시각은 저장하지 않는다(`SeasonDetail`에서 `reveal_at`으로 계산).
 
@@ -201,7 +201,7 @@ flows.md 6절 "공개일 바꾸기"(12-04 Q6-5, 12-05 Q6-7·Q10-10).
 - 지금과 같은 값을 보내도 위 규칙대로다(범위 안이면 `200`, 바뀌는 것 없음).
 - 이 요청은 시즌 행을 잠근 뒤 `clock()`을 한 번 읽고, 그 값으로 3·5를 판단한다. 답 작성(`contracts/answers.md` `POST /invites/{code}/answers`)도 같은 시즌의 잠금 아래에서 `reveal_at`을 읽고 공개 전·공개를 판단한다. 그래서 바꾸기와 답 작성은 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
 - 실패한 요청은 아무것도 바꾸지 않는다.
-- 쿼리 수: 성공 요청 하나에 4개 이하(답 계약 "쿼리 수"의 셈).
+- 쿼리 수: 성공 요청 하나에 4개 이하(답 계약 "쿼리 수"의 셈). 인증(세션 조회·계정)에 드는 문장을 포함한다. 그래서 시즌 잠금과 시즌·질문 읽기를 한 문장으로 해야 한다.
 - 공개일 변경 알림은 문자를 보내지 않는다(12-04 Q2-3). 마당 말풍선은 화면이 `reveal_at`을 비교해 정한다.
 - 동시성: 같은 시즌에 바꾸기 요청이 동시에 여러 개 와도 응답은 `200`·`400`·`409`뿐이고(`503`이 아니다), 끝난 뒤 저장된 `reveal_at`은 `200`을 받은 요청 중 하나의 값이다. 판정: 바꾸기가 `200`이면, 모든 요청이 끝난 뒤 그 시즌에 공개 뒤 질문(`after_reveal`)의 답 행이 없고, 공개 전 질문의 답 행은 모두 `created_at < reveal_at`(저장된 새 값)이다. 공개된 시즌이 다시 공개 전으로 돌아가는 일은 없다.
 
