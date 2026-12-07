@@ -33,7 +33,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
 - PR은 **초안(draft)으로 연다.** 초안에서는 `ci.yml`의 무거운 job이 돌지 않는다(아래 "Actions 사용량 아끼기").
-- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트) → PM이 "Ready for review"로 바꿈 → CI 통과 → 대표 승인 → squash 머지.
+- 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트) → PM이 "Ready for review"로 바꿈 → 대표 승인(PR에서 "Enable auto-merge") → CI 통과 → 저절로 squash 머지. 에이전트는 auto-merge를 켜지 않는다(2026-12-07 대표).
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
 ## CI가 도는 때 (#132)
@@ -112,7 +112,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - **보태는 목록은 한 줄에 항목 하나.** 문단에 이어 붙이지 않는다(`docs/README.md` 규칙 10).
 - **새 번호에는 이슈 번호를 붙인다**: `❓Q6-143a`, `C-143a`, 결정 묶음 "12-07 #143". 다음 순서 번호를 새로 매기지 않는다.
 - **공용 파일은 PR 본문에 제안만**: `AGENTS.md`, `docs/product/roadmap.md`, `docs/domain/glossary.md`, `features.json` 목록. PM이 머지 뒤 모아서 고친다.
-- **오래 열어 두지 않는다.** 작업은 `origin/main` 최신에서 시작하고, 반나절 넘게 열린 브랜치는 시작할 때 `origin/main`을 합친다. CI가 통과하면 auto-merge를 켠다(대표 승인이 필요한 PR은 빼고).
+- **오래 열어 두지 않는다.** 작업은 `origin/main` 최신에서 시작하고, 반나절 넘게 열린 브랜치는 시작할 때 `origin/main`을 합친다. PR을 열면 바로 대표에게 알려 auto-merge 승인을 받는다(대표가 켜면 CI 통과 순간 머지된다).
 - 그래도 충돌하면: 나중에 머지하는 PR이 `main`을 합치면서 **양쪽 내용을 모두 남긴다.** 남의 내용을 지우거나 합치지 않는다.
 
 ## 브랜치 쌓기
