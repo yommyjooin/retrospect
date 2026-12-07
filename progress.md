@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-07 — #154 로컬 개발용 pytest-testmon (PM, backend-dev, qa-reviewer) — 검수 통과, 대표 머지 대기
+
+브랜치 `build/154-testmon`(PR #155).
+
+- **한 일**: dev 의존성 `pytest-testmon`, `.gitignore`에 `.testmondata*`, `server/README.md` 사용법, `testing.md` 한 줄. `--testmon`을 줄 때만 동작하고 CI·mutmut은 그대로 전체를 돈다.
+- **결정과 이유**: testmon은 pytest-cov와 같이 쓰지 않는다. 우리 `[tool.coverage.run] branch = true`에서 고를 테스트가 있으면 INTERNALERROR(재현함). CI 커버리지가 분기 기준이라 branch는 유지.
+- **결과**: 수집 4868 그대로, 기본 실행은 기록 파일도 안 건드림. `app/core/text.py` 한 줄 변경 시 unit 571개 중 44~50개만 선택.
+- **다음 시작점**: 없음(머지만). 관련 작업 #152(마이그레이션 테스트), #153(테스트 데이터 재사용), #150(아이콘 후보 쿼리).
+
+---
+
 ## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 대표 결정 대기
 
 브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).
