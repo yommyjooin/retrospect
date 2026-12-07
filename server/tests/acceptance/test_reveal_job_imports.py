@@ -1,8 +1,8 @@
 """계약: `docs/architecture/contracts/reveal-job.md` (#173) "코드 자리 (`app.jobs`)".
 
-- `app.jobs`는 `app.core`, 기반 모듈(`app.config`, `app.db`, `app.security`), 기능 패키지의 공개
-  이름(`app.features.<기능>` 패키지)만 import한다.
-  기능의 `service`·`api` 모듈을 직접 import하지 않는다.
+- `app.jobs`는 `app.core`, 기반 모듈(`app.config`, `app.db`, `app.security`, `app.logs`), 기능
+  패키지의 공개 이름(`app.features.<기능>` 패키지)만 import한다.
+  기능의 `service`·`api` 모듈을 직접 import하지 않는다. `app.sms`는 import하지 않는다.
 - `app.core`, `app.features.*`, `app.main`, `app.api`는 `app.jobs`를 import하지 않는다(간접 포함).
 - `server/pyproject.toml`의 `[tool.importlinter]`에 이 규칙이 있고 `lint-imports`가 통과한다.
 
@@ -21,7 +21,7 @@ import pytest
 # isort: split
 from tests.acceptance.support import SERVER_DIR
 
-FOUNDATION = ("app.core", "app.config", "app.db", "app.security", "app.jobs")
+FOUNDATION = ("app.core", "app.config", "app.db", "app.security", "app.logs", "app.jobs")
 FEATURES = ("auth", "seasons", "answers", "accounts")
 
 
@@ -50,6 +50,18 @@ def test_app_jobs_imports_only_core_foundation_and_feature_packages(graph: Any) 
             if any(_under(imported, p) for p in FOUNDATION) or imported in allowed_features:
                 continue
             bad.append((m, imported))
+    assert bad == []
+
+
+def test_app_jobs_does_not_import_app_sms(graph: Any) -> None:
+    jobs = sorted(m for m in graph.modules if _under(m, "app.jobs"))
+    assert jobs
+    bad = [
+        (m, imported)
+        for m in jobs
+        for imported in graph.find_modules_directly_imported_by(m)
+        if _under(imported, "app.sms")
+    ]
     assert bad == []
 
 
