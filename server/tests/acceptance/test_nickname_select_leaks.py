@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import secrets
 import uuid
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
@@ -32,7 +33,7 @@ from typing import Any
 import pytest
 
 # isort: split
-from tests.acceptance.support import FakeClock
+from tests.acceptance.support import Factory, FakeClock, RecordingSender
 from tests.acceptance.support_answers import (
     ONE_US,
     AnswerApi,
@@ -50,6 +51,7 @@ from tests.acceptance.support_icons import (
     icon_values_in_rows,
     icons_do_not_contain_each_other,
 )
+from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 
 # 역할별 아이콘. 모두 모자·장신구가 있고(색이 비교 키에 든다) `outfit_color`는 7이 아니다.
 WORLD_ICONS = {
@@ -183,9 +185,26 @@ async def build_nick_world(api: AnswerApi, engine: Any) -> NickWorld:
     return w
 
 
+@pytest.fixture(scope="module")
+async def nw_saved(engine: Any, sessionmaker: Any) -> AsyncIterator[SavedWorld[NickWorld]]:
+    """`build_nick_world`를 이 파일에서 한 번만 만들고 사진을 찍는다(#153)."""
+    async with save_world(
+        engine, sessionmaker, AnswerApi, lambda kit: build_nick_world(kit.api, kit.engine)
+    ) as saved:
+        yield saved
+
+
 @pytest.fixture
-async def nw(aapi: AnswerApi, engine: Any) -> NickWorld:
-    return await build_nick_world(aapi, engine)
+async def nw(
+    nw_saved: SavedWorld[NickWorld],
+    aapi: AnswerApi,
+    make: Factory,
+    engine: Any,
+    clock: FakeClock,
+    sender: RecordingSender,
+) -> NickWorld:
+    """테스트마다 사진으로 되돌린 세계. `make`·`aapi`에 의존해 DB 비우기가 먼저 돈다."""
+    return await nw_saved.load(WorldKit(aapi, make, engine, clock, sender))
 
 
 NOT_VIEWABLE = ["stranger", "former_participant"]

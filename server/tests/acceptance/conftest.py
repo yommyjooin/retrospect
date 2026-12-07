@@ -37,6 +37,7 @@ from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
+from tests.acceptance.support_snapshot import drop_leftover_snapshots
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
@@ -110,6 +111,8 @@ async def engine(migrated: str) -> AsyncIterator[Any]:
     eng = create_engine(migrated, DatabaseSettings())
     # 계약 밖에서 행을 넣는 도우미가 `icon_key`를 직접 쓸지 정한다(생성 열이면 쓰지 않는다).
     set_icon_key_generated(await detect_icon_key_generated(eng))
+    # 지난 실행이 남긴 세계 사진 스키마를 지운다(#153, `support_snapshot`).
+    await drop_leftover_snapshots(eng)
     yield eng
     await eng.dispose()
 
