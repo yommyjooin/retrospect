@@ -207,7 +207,7 @@ jobs:
       - name: 의존성 설치
         run: uv sync --locked
       - name: pytest (${{ matrix.group }}/3)
-        run: uv run pytest -n 2 --splits 3 --group ${{ matrix.group }} --cov=app --cov-report=
+        run: uv run pytest -n 2 --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration --cov=app --cov-report=
       # .coverage는 숨김 파일이라 include-hidden-files가 있어야 올라간다
       - uses: actions/upload-artifact@v5
         with:
@@ -318,7 +318,7 @@ jobs:
 
   # Playwright를 러너 3개로 나눈다. --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
   # 비공개 레포 러너는 vCPU 2개라 워커가 1개뿐이다. 러너를 늘리는 것이 워커를 늘리는 것보다 확실하다.
-  web-e2e-shard:
+  web-e2e:
     name: web e2e (${{ matrix.shard }}/3)
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
@@ -368,16 +368,16 @@ jobs:
         run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/3
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
-  web-e2e:
+  web-e2e-status:
     name: web e2e (Playwright Chromium)
-    needs: [changes, web-e2e-shard]
+    needs: [changes, web-e2e]
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: 샤드 결과
         env:
-          SHARDS: ${{ needs.web-e2e-shard.result }}
+          SHARDS: ${{ needs.web-e2e.result }}
         run: |
-          echo "web-e2e-shard=$SHARDS"
+          echo "web-e2e=$SHARDS"
           test "$SHARDS" = "success"
