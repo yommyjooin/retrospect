@@ -200,6 +200,39 @@ def test_a_whole_browser_stack(app: ReportsApp) -> None:
     assert stack_of(app, stack) == expected
 
 
+@pytest.mark.parametrize(
+    ("stack", "expected"),
+    [
+        (
+            f"12345 K7MQ-XP2R {SITE}/_app/x.js:1:2 Bearer abc /i/zz9 {SITE}/_app/y.js:3:4 9876",
+            f"<n> <code> {SITE}/_app/x.js:1:2 Bearer <t> /i/<code> {SITE}/_app/y.js:3:4 <n>",
+        ),
+        (f"{SITE}/_app/x.js:1:2 01012345678", f"{SITE}/_app/x.js:1:2 <n>"),
+        (f"k7mqxp2r({SITE}/_app/x.js:1:2)k7mqxp2r", f"<code>({SITE}/_app/x.js:1:2)<code>"),
+        (
+            f"at ({SITE}/_app/a.js:10:20)\nat ({SITE}/_app/b.js:30:40) id=aB3dEfGhIjKlMnOpQrStU",
+            f"at ({SITE}/_app/a.js:10:20)\nat ({SITE}/_app/b.js:30:40) id=<t>",
+        ),
+        (
+            f"1234 {SITE}/_app/x.js:1:2 https://evil.example/a:5:6 /invites/K7MQ-XP2R 5678",
+            f"<n> {SITE}/_app/x.js:1:2 <other>:5:6 /invites/<code> <n>",
+        ),
+    ],
+    ids=[
+        "before_between_and_after",
+        "number_right_after",
+        "codes_glued_by_parens",
+        "token_after_two_kept",
+        "mixed_with_other_address",
+    ],
+)
+def test_text_around_and_between_kept_build_addresses_is_still_filtered(
+    app: ReportsApp, stack: str, expected: str
+) -> None:
+    # C-80g: 남긴 `_app` 주소·위치는 그대로, 그 사이 조각마다 3-6을 한다.
+    assert stack_of(app, stack) == expected
+
+
 def test_without_web_origins_every_address_is_other(reports_factory: ReportsFactory) -> None:
     bare = reports_factory(origins=None)
     assert stack_of(bare, f"{SITE}/_app/x.js:1:2") == "<other>:1:2"

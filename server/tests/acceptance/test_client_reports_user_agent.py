@@ -3,6 +3,8 @@
 `User-Agent`에서 `browser`, `browser_major`, `os`만 뽑고 원문은 버린다. 헤더가 없거나 512바이트를
 넘으면 `"other"`, `null`, `"other"`. `browser`는 처음 맞는 규칙(KAKAOTALK → SamsungBrowser →
 Edg/OPR/Whale/NAVER( → CriOS/Chrome → Safari+Version → other).
+`browser_major`는 0-9999, 9999보다 크면 `browser`는 그대로 두고 `null`(C-80b).
+`KAKAOTALK`만 대소문자를 구분하지 않고 그 밖의 조각은 구분한다(C-80c).
 """
 
 from __future__ import annotations
@@ -93,6 +95,40 @@ CASES: list[tuple[str, str, tuple[str, int | None, str]]] = [
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0",
         ("other", None, "other"),
     ),
+    # C-80b: 9999 경계, 넘으면 browser 그대로 major null
+    ("chrome_major_9999", f"{ANDROID} Chrome/9999.0 Mobile", ("chrome", 9999, "android")),
+    ("chrome_major_10000", f"{ANDROID} Chrome/10000.0 Mobile", ("chrome", None, "android")),
+    ("chrome_major_99999", f"{WINDOWS} Chrome/99999.0.0.0", ("chrome", None, "other")),
+    ("chrome_major_zero", f"{WINDOWS} Chrome/0.1", ("chrome", 0, "other")),
+    ("crios_major_huge", f"{IPHONE} CriOS/123456789 Mobile", ("chrome", None, "ios")),
+    (
+        "samsung_major_10000",
+        f"{ANDROID} SamsungBrowser/10000.0 Chrome/115.0.0.0 Mobile Safari/537.36",
+        ("samsung", None, "android"),
+    ),
+    ("safari_major_10000", f"{MAC} Version/10000.1 Safari/605.1.15", ("safari", None, "other")),
+    ("kakao_major_10000", f"{IPHONE} KAKAOTALK 10000.1", ("kakaotalk", None, "ios")),
+    # C-80c: KAKAOTALK 밖의 조각은 대소문자를 구분한다
+    ("kakao_mixed_case", f"{IPHONE} KakaoTalk/10.2", ("kakaotalk", 10, "ios")),
+    ("chrome_lowercase", "Mozilla/5.0 (X11) chrome/120.0", ("other", None, "other")),
+    ("crios_lowercase", f"{IPHONE} crios/120.0", ("other", None, "ios")),
+    (
+        "samsung_lowercase_falls_to_chrome",
+        f"{ANDROID} samsungbrowser/23.0 Chrome/115.0.0.0",
+        ("chrome", 115, "android"),
+    ),
+    ("edge_lowercase_is_not_other", f"{WINDOWS} Chrome/120.0 edg/120.0", ("chrome", 120, "other")),
+    ("naver_lowercase_is_not_other", f"{IPHONE} CriOS/120.0 naver(inapp)", ("chrome", 120, "ios")),
+    ("safari_lowercase", f"{MAC} version/18.1 safari/605.1.15", ("other", None, "other")),
+    ("safari_version_lowercase", f"{MAC} version/18.1 Safari/605.1.15", ("other", None, "other")),
+    ("iphone_lowercase", "Mozilla/5.0 (iphone) Chrome/120.0", ("chrome", 120, "other")),
+    ("ipad_upper", "Mozilla/5.0 (IPAD) Chrome/120.0", ("chrome", 120, "other")),
+    ("android_upper", "Mozilla/5.0 (Linux; ANDROID 14) Chrome/120.0", ("chrome", 120, "other")),
+    (
+        "android_lowercase_with_iphone_case_wrong",
+        "Mozilla/5.0 (iPHONE; android) Chrome/120.0",
+        ("chrome", 120, "other"),
+    ),
     ("empty", "", ("other", None, "other")),
     ("test_client", "testclient", ("other", None, "other")),
 ]
@@ -166,6 +202,12 @@ UA_PIECES = st.sampled_from(
         "iPad",
         "iPod",
         "Android",
+        "iphone",
+        "IPAD",
+        "android",
+        "ANDROID",
+        "chrome/",
+        "CHROME/",
         "Mozilla/5.0",
         "99999",
         "12345678901234567890",
@@ -181,15 +223,12 @@ UA_PIECES = st.sampled_from(
 UA_TEXT = st.text(alphabet=st.characters(min_codepoint=0x20, max_codepoint=0x7E), max_size=40)
 
 
-def expected_os(ua: str) -> str | None:
-    """계약의 `os` 규칙. 대소문자만 다른 조각이 있으면 계약이 정하지 않았으므로 `None`(안 봄)."""
-    lowered = ua.lower()
-    for words in (("iPhone", "iPad", "iPod"), ("Android",)):
-        exact = any(w in ua for w in words)
-        if exact:
-            return "ios" if "iPhone" in words else "android"
-        if any(w.lower() in lowered for w in words):
-            return None
+def expected_os(ua: str) -> str:
+    """계약의 `os` 규칙(대소문자 구분, C-80c)."""
+    if any(w in ua for w in ("iPhone", "iPad", "iPod")):
+        return "ios"
+    if "Android" in ua:
+        return "android"
     return "other"
 
 
@@ -212,8 +251,6 @@ def test_any_user_agent_gives_coarse_values_from_the_contract_sets_and_never_the
         if len(ua.encode()) > 512:
             assert (d["browser"], d["browser_major"], d["os"]) == ("other", None, "other"), d
         else:
-            want = expected_os(ua)
-            if want is not None:
-                assert d["os"] == want, (ua, d)
+            assert d["os"] == expected_os(ua), (ua, d)
     for ln in cap.lines():
         assert mark not in ln.text and mark not in ln.message

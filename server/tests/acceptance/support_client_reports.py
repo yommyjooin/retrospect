@@ -15,6 +15,7 @@ conftest가 아닌 일반 모듈이라 테스트에서 import 해도 conftest가
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import itertools
 import json
@@ -42,6 +43,7 @@ __all__ = [
     "ReportsFactory",
     "SwitchClock",
     "app_api_routes",
+    "asgi_post",
     "assert_204",
     "body_of_size",
     "check_drop_line",
@@ -111,18 +113,14 @@ def fresh_ip() -> str:
 
 
 def web_routes() -> frozenset[str]:
-    """계약 이름 `app.client_reports.WEB_ROUTES`. 구현 전에는 없으므로 `importlib`로 가져온다."""
-    value: frozenset[str] = importlib.import_module("app.client_reports").WEB_ROUTES
+    """계약 이름 `app.features.client_reports.WEB_ROUTES`(C-80a). 구현 전에는 없으므로
+    `importlib`로 가져온다."""
+    value: frozenset[str] = importlib.import_module("app.features.client_reports").WEB_ROUTES
     return value
 
 
 def app_api_routes(app: Any) -> list[str]:
-    """이 앱의 HTTP 라우트 경로 문자열(FastAPI 공개 API `app.openapi()`의 `paths`).
-
-    포함된 라우터의 라우트는 `app.routes`에 평평하게 나오지 않을 수 있어(FastAPI 0.16x)
-    스키마를 쓴다.
-    스키마에서 뺀 라우트가 있다면 그 경로는 여기 없다(검사가 느슨해질 뿐 틀리지 않는다).
-    """
+    """서버 경로 틀 목록: 이 앱의 OpenAPI `paths` 키(`app.openapi()["paths"]`, 계약 C-80f)."""
     paths: dict[str, Any] = app.openapi()["paths"]
     return sorted(paths)
 
@@ -270,6 +268,63 @@ class ReportsApp:
 
 
 ReportsFactory = Callable[..., ReportsApp]
+
+
+async def asgi_post(
+    app: Any,
+    body: bytes,
+    *,
+    client_host: str = CONNECTION_IP,
+    headers: Iterable[tuple[str, str]] = (),
+    on_end: Callable[[], None] | None = None,
+) -> int:
+    """ASGI로 직접 `POST /client-reports` 하나를 보내고 응답 상태를 돌려준다.
+
+    lifespan은 이미 테스트 클라이언트가 열어 둔 앱에 쓴다. `client_host`는 `scope["client"]`의
+    호스트다. `on_end`는 마지막 응답 본문 메시지(`more_body` 거짓)를 받은 그 순간에 부른다.
+    본문을 다 넘긴 뒤의 `receive`는 응답이 끝날 때까지 기다렸다가 `http.disconnect`를 준다.
+    """
+    done = asyncio.Event()
+    given = False
+    status = 0
+
+    async def receive() -> dict[str, Any]:
+        nonlocal given
+        if not given:
+            given = True
+            return {"type": "http.request", "body": body, "more_body": False}
+        await done.wait()
+        return {"type": "http.disconnect"}
+
+    async def send(message: dict[str, Any]) -> None:
+        nonlocal status
+        if message["type"] == "http.response.start":
+            status = int(message["status"])
+        elif message["type"] == "http.response.body" and not message.get("more_body", False):
+            if on_end is not None:
+                on_end()
+            done.set()
+
+    raw_headers = [(b"host", b"testserver"), (b"content-length", str(len(body)).encode())]
+    raw_headers += [(k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in headers]
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0"},
+        "http_version": "1.1",
+        "method": "POST",
+        "scheme": "http",
+        "path": PATH,
+        "raw_path": PATH.encode(),
+        "query_string": b"",
+        "root_path": "",
+        "headers": raw_headers,
+        "client": (client_host, 50001),
+        "server": ("testserver", 80),
+        "state": {},
+    }
+    await app(scope, receive, send)
+    done.set()
+    return status
 
 
 # ---------------------------------------------------------------- 응답·줄 검사

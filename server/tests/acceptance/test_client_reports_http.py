@@ -8,11 +8,14 @@
 - `Content-Type`을 보지 않는다(`text/plain`으로 보내도 된다).
 - DB를 쓰지 않는다: 준비 안 됨(`DATABASE_URL` 없음) 앱에서도 `204`, 받은 항목은 줄로 남는다.
 - 시계: `clock()`이 naive이거나 예외를 올리면 그 요청의 보고는 모두 버린다(`204`, 세지 않음).
+  이때 `server_error` 줄을 하나 남긴다(C-80i).
+- 보고 줄은 `204` 응답을 마치기 전에 다 쓴다(C-80e).
 - 요청 로그 줄은 events-and-logs 규칙대로 하나(`route: "/client-reports"`, `status: 204`).
 """
 
 from __future__ import annotations
 
+import asyncio
 import json
 from datetime import timedelta
 from typing import Any
@@ -24,8 +27,10 @@ from hypothesis import strategies as st
 # isort: split
 from tests.acceptance.support_client_reports import (
     PATH,
+    TEXT_PLAIN,
     ReportsApp,
     ReportsFactory,
+    asgi_post,
     assert_204,
     client_lines,
     drop_lines,
@@ -314,6 +319,41 @@ def test_a_naive_or_failing_clock_drops_the_whole_report_with_204_and_is_not_cou
     assert_204(after)
     assert len(client_lines(cap)) == 1  # 시계가 고쳐진 뒤의 보고만
     assert drop_lines(cap) == []  # 버린 수에 들어가지 않는다
+    # C-80i: 시계가 틀린 요청 하나에 server_error 줄 하나(줄 형식은 capture_lines가 본다).
+    errors = [ln.data for ln in cap.server_errors()]
+    assert len(errors) == 1, errors
+    assert errors[0].get("request_id") == request_id_of(r), errors
+    if mode == "raise":
+        assert errors[0]["exception"] == "RuntimeError", errors
+
+
+def test_a_working_clock_leaves_no_server_error_line(reports: ReportsApp) -> None:
+    with capture_lines() as cap:
+        assert_204(reports.post(GOOD))
+        assert_204(reports.post(raw=b"{"))
+    assert cap.server_errors() == []
+
+
+# ---------------------------------------------------------------- 줄은 응답 전에 (C-80e)
+
+
+def test_report_lines_are_all_written_before_the_204_response_ends(reports: ReportsApp) -> None:
+    body = json.dumps(GOOD).encode()
+    headers = [("Content-Type", TEXT_PLAIN), ("X-Forwarded-For", "203.0.113.60")]
+    at_end: list[int] = []
+    with capture_lines() as cap:
+        status = asyncio.run(
+            asgi_post(
+                reports.app,
+                body,
+                headers=headers,
+                on_end=lambda: at_end.append(len(client_lines(cap))),
+            )
+        )
+        total = len(client_lines(cap))
+    assert status == 204
+    assert at_end == [3], at_end  # 응답 본문이 끝나는 순간 이미 세 줄
+    assert total == 3
 
 
 # ---------------------------------------------------------------- 요청 로그, X-Request-Id

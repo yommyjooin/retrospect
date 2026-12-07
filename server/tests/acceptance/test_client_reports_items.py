@@ -239,6 +239,9 @@ def test_unknown_top_level_and_item_keys_are_ignored(reports: ReportsApp) -> Non
         {"type": "error", "route": "/", "source": "onerror", "message": 1},
         {"type": "error", "route": "/", "source": "onerror", "stack": ["a"]},
         {"type": "error", "route": "/", "source": "api", "message": {"a": 1}},
+        {"type": "error", "route": "/", "source": "onerror", "message": None},
+        {"type": "error", "route": "/", "source": "onerror", "stack": None},
+        {"type": "error", "route": "/", "source": "api", "message": "x", "stack": None},
     ],
     ids=[
         "string",
@@ -262,6 +265,9 @@ def test_unknown_top_level_and_item_keys_are_ignored(reports: ReportsApp) -> Non
         "err_message_number",
         "err_stack_array",
         "err_api_message_object",
+        "err_message_null",
+        "err_stack_null",
+        "err_api_stack_null",
     ],
 )
 def test_an_invalid_item_alone_is_dropped(reports: ReportsApp, item: object) -> None:

@@ -5,6 +5,7 @@
 - 모든 요청을 센다(형식이 틀린 요청 포함). `rate_limited`로 버린 요청은 세지 않는다.
 - IP 키: `X-Forwarded-For`의 첫 값(헤더 줄이 여럿이면 첫 줄, 쉼표 앞 첫 조각의 앞뒤 공백을 지움).
   읽지 못하면(포트·괄호) 연결 주소. IPv4는 그대로, IPv6는 앞 64비트, `::ffff:a.b.c.d`는 그 IPv4.
+- 연결 호스트가 IP 모양이 아니면(TestClient `"testclient"`) 그 문자열이 키다(C-80h). 로그에 없다.
 - 같은 앱 안에서는 하나의 창. 같은 앱에 같은 IP 키로 요청이 동시에 여러 개 와도 받는 수는 창마다
   30을 넘지 않는다("성능과 동시성").
 """
@@ -24,6 +25,8 @@ from tests.acceptance.support_client_reports import (
     PATH,
     TEXT_PLAIN,
     ReportsApp,
+    ReportsFactory,
+    asgi_post,
     assert_204,
     client_lines,
     page_view,
@@ -215,3 +218,27 @@ def test_different_keys_have_separate_windows(reports: ReportsApp) -> None:
     assert taken(reports, "203.0.113.31")
     assert taken(reports, "2001:db8:9:9::1")
     assert taken(reports, None)
+
+
+def test_a_connection_host_that_is_not_an_ip_is_itself_the_key(
+    reports_factory: ReportsFactory,
+) -> None:
+    app = reports_factory(client_host="testclient")
+    body = json.dumps(ONE).encode()
+
+    def taken_from(host: str) -> bool:
+        with capture_lines() as cap:
+            assert asyncio.run(asgi_post(app.app, body, client_host=host)) == 204
+        return len(client_lines(cap, "page_view")) == 1
+
+    with capture_lines() as cap:
+        for _ in range(30):
+            assert_204(app.post(ONE, ip=None, user_agent=None))
+        assert not taken(app, None, user_agent=None)  # 같은 호스트는 한 창
+        assert taken_from("otherhost")  # 다른 호스트 문자열은 다른 키
+        assert taken_from("unknown")  # 호스트 문자열과 "없음"의 키를 섞지 않는다
+        assert taken(app, "203.0.113.50", user_agent=None)  # 헤더의 IP는 다른 키
+        assert not taken_from("testclient")
+        texts = [t for ln in cap.lines() for t in (ln.text, ln.message)]
+    for text in texts:
+        assert "testclient" not in text and "otherhost" not in text, text

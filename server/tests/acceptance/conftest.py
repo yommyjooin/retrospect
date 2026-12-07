@@ -476,7 +476,8 @@ def reports_factory(monkeypatch: pytest.MonkeyPatch) -> Iterator[ReportsFactory]
     """`WEB_ORIGINS`, `ORIGIN_SECRET`을 정하고 `create_app(clock=...)`을 띄운다(lifespan 포함).
 
     DB를 쓰지 않는 엔드포인트라 DB 픽스처에 기대지 않는다. `unready=True`면 `DATABASE_URL`을
-    지운 채 띄운다(= 준비 안 됨). 테스트 클라이언트의 연결 주소는 `CONNECTION_IP`다.
+    지운 채 띄운다(= 준비 안 됨). 테스트 클라이언트의 연결 주소는 기본 `CONNECTION_IP`이고,
+    `client_host`로 바꾼다(예: TestClient 기본값 `"testclient"`, 계약 C-80h).
     기본 시계는 `SwitchClock(REPORTS_T0)`(앱마다 새것).
     """
     from fastapi.testclient import TestClient
@@ -490,6 +491,7 @@ def reports_factory(monkeypatch: pytest.MonkeyPatch) -> Iterator[ReportsFactory]
             app_clock: SwitchClock | None = None,
             unready: bool = False,
             raise_server_exceptions: bool = True,
+            client_host: str = CONNECTION_IP,
         ) -> ReportsApp:
             for name, value in (("WEB_ORIGINS", origins), ("ORIGIN_SECRET", origin_secret)):
                 if value is None:
@@ -506,7 +508,7 @@ def reports_factory(monkeypatch: pytest.MonkeyPatch) -> Iterator[ReportsFactory]
                 TestClient(
                     app,
                     raise_server_exceptions=raise_server_exceptions,
-                    client=(CONNECTION_IP, 50000),
+                    client=(client_host, 50000),
                 )
             )
             return ReportsApp(app, client, c, stack)
