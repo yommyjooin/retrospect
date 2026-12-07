@@ -235,10 +235,10 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 `server-foundation.md` "기능 폴더"의 `app.features.seasons` 목록에 더한다(이 밖의 새 이름은 밑줄로 시작한다).
 
-- `find_by_invite_code(session, code, *, viewer_id=None)`, `find_invite_with_owner_nickname(session, code, *, viewer_id=None)`: 시그니처만 바뀐다. `viewer_id`가 그 시즌 주인이면 `private` 시즌도 찾는다("혼자 시즌의 초대 코드 경로"). `None`이면 지금처럼 `link`·`public`만.
+- `async def find_by_invite_code(session, code, *, viewer_id: uuid.UUID | None = None) -> Season | None`, `async def find_invite_with_owner_nickname(session, code, *, viewer_id: uuid.UUID | None = None) -> tuple[Season, str | None] | None`: 시그니처만 바뀐다(반환은 지금 그대로). `viewer_id`가 그 시즌 주인이면 `private` 시즌도 찾는다("혼자 시즌의 초대 코드 경로"). `None`이면 지금처럼 `link`·`public`만.
 - `change_reveal_at`, `change_visibility`: 두 `PUT`의 서비스 진입점(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`(`409`·`404` 오류 코드)로 돌려준다.
 - `SeasonView.question_set`.
-- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now) -> bool`(`now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`.
+- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now) -> bool`(`now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`. 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다.
 
 ## 경계와 오류
 
