@@ -264,7 +264,7 @@ async def test_account_and_season_deletion_while_the_job_runs_leaves_no_roster_r
         rows = await roster(auth_db)
         assert not [r for r in rows if r[1] in gone_users or r[0] == alone]
         # 넘긴 시즌은 다음 실행이 고정한다.
-        run_reveal_blocking(migrated, fixed_clock(job_now))
+        await asyncio.to_thread(run_reveal_blocking, migrated, fixed_clock(job_now))
         kept = uuid.UUID(s_kept["id"])
         fixed = await fixed_at(auth_db)
         if alone in fixed:
@@ -316,7 +316,7 @@ async def test_a_season_row_held_for_update_is_skipped_without_error_and_others_
 
     # 놓은 뒤 다음 실행이 넘긴 시즌을 고정한다.
     later = JOB_T0 + HOUR
-    again = run_reveal_blocking(migrated, fixed_clock(later))
+    again = await asyncio.to_thread(run_reveal_blocking, migrated, fixed_clock(later))
     assert again.seasons_fixed == 1
     assert again.roster_rows == 1
     fixed = await fixed_at(auth_db)
