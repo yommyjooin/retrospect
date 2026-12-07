@@ -47,7 +47,7 @@
 - 앱이 시작할 때 웹은 `GET /auth/me`를 보낸다. 200이면 로그인, 401이면 로그인 전이다.
 - 로그인(`POST /auth/otp/verify` 200)에 성공하면 메모리 상태를 켠다. 서버가 같은 응답으로 쿠키를 준다.
 - 추천: 웹 로그인 응답 본문에 `token`이 없다(8절 서버 몫 1). 웹은 본문에 `token`이 와도 읽거나 저장하지 않는다.
-- 적용(#89): `features/auth/state.svelte.ts`. `routes/+layout.ts`가 시작 때 `checkSession()`(`GET /auth/me`, 200이면 이어서 `GET /me/nickname`)을 부르고 화면을 막지 않는다. 마당은 시즌 요청과 함께 이 확인을 기다린다. 상태는 `auth.status`(`unknown`·`out`·`in`), `auth.userId`, `auth.nickname`(메모리)뿐이다. 인증번호 확인 200이면 `markLoggedIn(user.id)`가 닉네임을 다시 읽고 다른 탭에 `login`을 알린다. 요청이 401이면 `markLoggedOut()`(쓰던 글은 남는다). 다른 탭의 `login`은 `GET /auth/me`를 다시, `logout`은 상태를 끄고 쓰던 글을 지운다. 인수 테스트(`tests/acceptance/flow-01/login-hang.e2e.ts` "web session is a cookie")가 토큰이 기기 저장소·요청 헤더·주소에 없음, 모든 API `fetch`의 `credentials: 'include'`·`cache: 'no-store'`를 본다.
+- 적용(#89): `features/auth/state.svelte.ts`. `routes/+layout.ts`가 시작 때 `checkSession()`(`GET /auth/me`, 200이면 이어서 `GET /me/profile`)을 부르고 화면을 막지 않는다. 마당은 시즌 요청과 함께 이 확인을 기다린다. 상태는 `auth.status`(`unknown`·`out`·`in`), `auth.userId`, `auth.nickname`, `auth.icon`(메모리)뿐이다(#118). 인증번호 확인 200이면 `markLoggedIn(user.id)`가 닉네임을 다시 읽고 다른 탭에 `login`을 알린다. 요청이 401이면 `markLoggedOut()`(쓰던 글은 남는다). 다른 탭의 `login`은 `GET /auth/me`를 다시, `logout`은 상태를 끄고 쓰던 글을 지운다. 인수 테스트(`tests/acceptance/flow-01/login-hang.e2e.ts` "web session is a cookie")가 토큰이 기기 저장소·요청 헤더·주소에 없음, 모든 API `fetch`의 `credentials: 'include'`·`cache: 'no-store'`를 본다.
 
 ### 2-3. 끝나는 경우
 

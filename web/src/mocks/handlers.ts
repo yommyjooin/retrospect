@@ -8,7 +8,9 @@
 // - 번호 끝자리: 0000 쓰던 번호(닉네임 "털실") · 1111 쓰던 번호(닉네임 전) · 4201 받기 429 42초 · 4202 1800초 · 4203 86400초.
 // - 처음 짓기(#118): POST /me/profile(닉네임 + 아이콘). 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409 nickname_taken),
 //   운영자는 막힘(400). 닉네임 "얼굴겹침"이면 한 번 409 icon_taken. 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required.
-// - 아이콘 후보: POST /me/icon-candidates가 8개씩 준다(고정 목록을 돌림). 번호 끝자리 4204로 로그인하면 후보 요청이 늘 429(37초).
+// - 아이콘 후보: POST /me/icon-candidates가 8개씩 준다(고정 목록을 돌림, 서버 뽑기는 흉내 내지 않는다). 번호 끝자리 4204로 로그인하면
+//   후보 요청이 늘 429(37초). 그 밖에는 계약의 요청 제한대로 수락된 요청이 60초 안 10번이면, 또는 3600초 안 100번이면 429
+//   (Retry-After는 가장 늦게 풀리는 제한까지 올림 초).
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다).
 // - 시즌 주인 닉네임(owner_nickname): 솔방울.
 // 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다.
@@ -95,8 +97,31 @@ const state = {
 	failedOnce: false,
 	batches: 0,
 	candidatesLimited: false,
+	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
+	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false
 };
+
+/** 후보 요청 제한(계약 answers): 수락된 요청이 (now - 창, now]에 이미 max번이면 막힌다. [창 ms, max] */
+const CANDIDATE_LIMITS: [number, number][] = [
+	[60_000, 10],
+	[3_600_000, 100]
+];
+
+/** 막히면 Retry-After 초(가장 늦게 풀리는 제한까지 올림, 1 이상), 아니면 null. 거절된 요청은 세지 않는다 */
+function candidateRetryAfter(now: number): number | null {
+	const longest = Math.max(...CANDIDATE_LIMITS.map(([w]) => w));
+	state.candidateAcceptedAt = state.candidateAcceptedAt.filter((t) => t > now - longest);
+	let releaseAt: number | null = null;
+	for (const [w, max] of CANDIDATE_LIMITS) {
+		const inWindow = state.candidateAcceptedAt.filter((t) => t > now - w);
+		if (inWindow.length < max) continue;
+		// 창 안 max번째로 늦은 요청이 창을 벗어나는 시각에 풀린다
+		const at = inWindow[inWindow.length - max]! + w;
+		releaseAt = releaseAt === null ? at : Math.max(releaseAt, at);
+	}
+	return releaseAt === null ? null : Math.max(1, Math.ceil((releaseAt - now) / 1000));
+}
 
 const ICON_KEYS = ['skin', 'hair_style', 'hair_color', 'headwear', 'headwear_color', 'accessory', 'accessory_color', 'outfit_color', 'scarf_color'] as const;
 const ICON_COUNTS = [5, 4, 8, 5, 8, 2, 8, 8, 8] as const;
@@ -236,6 +261,10 @@ export const handlers = [
 	http.post('*/me/icon-candidates', () => {
 		if (!state.loggedIn) return unauthorized();
 		if (state.candidatesLimited) return err(429, 'too_many_requests', { 'Retry-After': '37' });
+		const now = Date.now();
+		const retryAfter = candidateRetryAfter(now);
+		if (retryAfter !== null) return err(429, 'too_many_requests', { 'Retry-After': String(retryAfter) });
+		state.candidateAcceptedAt.push(now);
 		const candidates = candidateBatch(state.batches);
 		state.batches += 1;
 		return HttpResponse.json({ candidates });

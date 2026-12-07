@@ -1,5 +1,5 @@
 // 픽셀 그림 고유 색(web-client-ui.md 1-1). 색 테마 색(--bg 등)은 tokens.css가 갖는다.
-// 값은 design/current/proto-yard.html의 장면 그림(Y3.paint), flow-01-entry.html(addFore, FIG_BACK)과 같다.
+// 값은 design/current/proto-yard.html의 장면 그림(Y3.paint), flow-01-entry.html(addFore)과 같다. 사람 그림 색은 sprites/person/parts.ts.
 import type { SceneColorTheme } from './types';
 
 /** 하늘 띠(캔버스 위 남는 곳, web-client-scene.md 2-2) */
@@ -58,20 +58,7 @@ export const TREE_COLORS: readonly string[] = [
 /** 장면 선(사람·소품 테두리) */
 export const OUTLINE = '#1B1530';
 
-/**
- * 기다리는 사람 자리 표시(사람 아이콘이 들어오기 전 임시 그림, 뒷모습 FIG_BACK 모양 + 한 벌 색).
- * 사람 아이콘(web-client-scene.md 3절)이 들어오면 이 색 대신 부위 색·뒷모습 무작위 색을 쓴다.
- */
-export const PLACEHOLDER_PERSON: Readonly<Record<string, string>> = {
-	W: '#3A3470',
-	H: '#2B2550',
-	h: '#2B2550',
-	j: '#2B2550',
-	A: '#2B2550',
-	F: '#241F48',
-	O: '#241F48',
-	E: OUTLINE
-};
+/** 눈길 위 사람 발밑 그림자(시안 figDraw, 70% 겹침) */
 export const PERSON_SHADOW = '#B4AEDF';
 
 /** 색 테마 → tokens.css 클래스 이름(web-client-ui.md 1-3) */

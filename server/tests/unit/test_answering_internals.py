@@ -163,7 +163,8 @@ def test_the_rules_follow_unicode_15_0_0() -> None:
         ("Gini\ufe0f", "gini"),
         ("Gini\ufe0e", "gini"),
         ("\u2764\ufe0f", "\u2764"),
-        ("지 니", "지 니"),
+        ("지 니", "지니"),  # #76 2b: U+0020도 뺀다
+        ("A b C", "abc"),
     ],
 )
 def test_nickname_key_of_is_python_lower_without_key_removed_chars(nickname: str, key: str) -> None:
@@ -242,10 +243,55 @@ def test_migration_0006_fixed_rules_match_the_service(value: str) -> None:
     m = _migration_0006()
     assert m._clean(value) == nicknames._clean_nickname(value)
     cleaned = nicknames._clean_nickname(value)
-    assert m._key(cleaned) == nicknames.nickname_key_of(cleaned)
+    # 0006 키는 띄어쓰기를 남긴다. 지금 키(#76 2b)는 그것에서 U+0020만 더 뺀 값이다.
+    assert m._key(cleaned).replace(" ", "") == nicknames.nickname_key_of(cleaned)
     assert (m._problem(cleaned) is None) == (nicknames.parse_nickname(cleaned) is not None)
     if cleaned != value:
         assert m._problem(value) == "not_cleaned"
+    m10 = _migration_0010()
+    assert m10._key(cleaned) == nicknames.nickname_key_of(cleaned)
+    assert m10._key_0006(cleaned) == m._key(cleaned)
+
+
+# ---------------------------------------------------------------- 마이그레이션 0010 (DB 없음)
+
+_MIGRATION_0010 = Path(__file__).resolve().parents[2] / "migrations/versions/0010_nickname_holds.py"
+
+
+def _migration_0010() -> Any:
+    spec = importlib.util.spec_from_file_location("_migration_0010", _MIGRATION_0010)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_loading_migration_0010_imports_no_app_module() -> None:
+    code = (
+        "import importlib.util, sys\n"
+        f"spec = importlib.util.spec_from_file_location('m0010', {str(_MIGRATION_0010)!r})\n"
+        "m = importlib.util.module_from_spec(spec)\n"
+        "spec.loader.exec_module(m)\n"
+        "print(sorted(n for n in sys.modules if n == 'app' or n.startswith('app.')))\n"
+    )
+    out = subprocess.run(  # noqa: S603 - 고정된 인자로 이 파이썬 실행
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True, timeout=60
+    )
+    assert out.stdout.strip() == "[]"
+
+
+def test_migration_0010_changes_only_keys_that_differ_and_refuses_collisions_by_id() -> None:
+    m = _migration_0010()
+    a, b, c = (uuid.UUID(int=i) for i in (1, 2, 3))
+    rows = [(a, "지 니", "지 니"), (b, "Gini", "gini"), (c, "A b", "a b")]
+    assert m._changed_keys(rows) == {a: "지니", c: "ab"}
+    assert m._old_keys([(a, "지 니", "지니"), (b, "Gini", "gini")]) == {a: "지 니"}
+    with pytest.raises(RuntimeError) as info:
+        m._changed_keys([(a, "뷁 쀍", "뷁 쀍"), (b, "뷁쀍", "뷁쀍")])
+    message = str(info.value)
+    assert f"{b}: key_collides_with {a}" in message
+    assert "뷁" not in message and "쀍" not in message
 
 
 def test_migration_0006_computes_keys() -> None:
@@ -383,6 +429,7 @@ def test_every_refusal_code_has_a_status() -> None:
         "invalid_nickname": 400,
         "invalid_icon": 400,
         "nickname_taken": 409,
+        "nickname_change_too_soon": 409,
         "icon_taken": 409,
         "profile_exists": 409,
         "profile_required": 409,
@@ -467,9 +514,9 @@ async def test_swapping_nicknames_concurrently_never_errors(sm: SM) -> None:
     a = await _user(sm, "gini")
     b = await _user(sm, "tree")
 
-    async def change(user_id: uuid.UUID, value: str) -> str | nicknames.NicknameTaken:
+    async def change(user_id: uuid.UUID, value: str) -> object:
         async with sm.begin() as s:
-            result = await nicknames.set_nickname(s, user_id, value)
+            result = await nicknames.set_nickname(s, user_id, value, T0)
             await asyncio.sleep(0.05)  # 다른 쪽이 잠금을 기다리게 잡고 있는다
             return result
 
@@ -488,7 +535,7 @@ async def test_set_nickname_rewrites_only_my_answers(sm: SM) -> None:
         s.add(Answer(question_id=q, author_nickname="old", user_id=me, body="b"))
         s.add(Answer(question_id=q, author_nickname="other", user_id=other, body="b"))
     async with sm.begin() as s:
-        assert await nicknames.set_nickname(s, me, "New") == "New"
+        assert await nicknames.set_nickname(s, me, "New", T0) == "New"
     async with sm() as s:
         names = sorted((await s.execute(select(Answer.author_nickname))).scalars())
         assert await nicknames.get_nickname(s, me) == "New"

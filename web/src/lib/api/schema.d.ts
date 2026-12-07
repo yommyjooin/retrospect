@@ -262,6 +262,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/nickname-suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Nickname Suggestions */
+        post: operations["nickname_suggestions_me_nickname_suggestions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/profile": {
         parameters: {
             query?: never;
@@ -546,6 +563,19 @@ export interface components {
              * @description 닉네임 짓기 전이면 null(아이콘과 함께)
              */
             nickname: string | null;
+            /**
+             * Nickname Changeable At
+             * @description 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null
+             */
+            nickname_changeable_at: string | null;
+        };
+        /** NicknameSuggestions */
+        NicknameSuggestions: {
+            /**
+             * Suggestions
+             * @description 다른 계정이 쓰지 않는 닉네임 0-3개
+             */
+            suggestions: string[];
         };
         /** QuestionSummary */
         QuestionSummary: {
@@ -1608,9 +1638,76 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `profile_required`, `nickname_taken` */
+            /** @description `profile_required`, `nickname_change_too_soon`, `nickname_taken` */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    nickname_suggestions_me_nickname_suggestions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Nickname */
+                    nickname: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NicknameSuggestions"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_nickname` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {

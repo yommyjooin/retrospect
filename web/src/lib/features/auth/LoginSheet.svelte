@@ -1,8 +1,12 @@
 <!--
-  걸 때 로그인(flows 4절, design/current/flow-01-entry.md 4-1–5-2, web-client.md 3-3).
+  남길 때 로그인(flows 4절, design/current/flow-01-entry.md 4-1–5-2, web-client.md 3-3).
   단계: 로그인 시트 → 번호 → 인증번호(6자리면 저절로 확인) → 닉네임이 없으면 닉네임 짓기(얼굴 + 닉네임) → ondone.
-  - 닉네임 짓기(#118, 계약 answers #76 2a): 서버 후보 얼굴을 보이고 "다른 얼굴"로 다음 후보(faces.ts).
-    "이 이름으로 남기기"는 POST /me/profile 한 요청(닉네임 + 보던 얼굴). PUT /me/nickname은 쓰지 않는다.
+  - 닉네임 짓기(#118, web-client-scene.md 3-3·3-4, 정책 face-policy.ts 12-06 12차): 얼굴 고르기는 faces.ts(FacePicker).
+    처음 들어올 때만 서버 후보(POST /me/icon-candidates) 첫째, 나갔다 들어옴·새로고침은 기기에 둔 묶음과 커서(iconDraft).
+    "다른 얼굴"은 받은 후보의 다음 것, 다 보면 다시 받는다. 후보 429면 얼굴은 그대로 두고 "다른 얼굴"만 Retry-After 동안 끈다.
+    처음 후보 요청이 실패하면 얼굴 자리에 "다시 시도하기", 그동안 저장 버튼은 꺼진다.
+    저장은 POST /me/profile 한 요청(닉네임 + 보인 얼굴). icon_taken·invalid_icon이면 새 후보의 첫째를 보이고 저절로 다시 보내지 않는다.
+    profile_exists면 GET /me/profile로 다시 읽고 짓기를 닫는다. PUT /me/nickname은 쓰지 않는다.
   - 시트 하나가 기록 하나다(여는 쪽이 pushState, 닫기는 onclose → 여는 쪽이 history.back()). 단계는 기록을 쌓지 않는다.
   - 번호·인증번호는 요청 본문으로만 보낸다. 화면의 번호는 인증번호 단계 상황 문구에서 가린 모양(010-****-5678)뿐이다.
   - 429는 기다림(role="status", 빨간 오류 아님). 시각은 쓰지 않는다(12-05).
@@ -10,13 +14,14 @@
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
+	import { getPlatform } from '#lib/platform/index.js';
+	import { PersonIcon, describePerson } from '#lib/scene/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
-	import { getPlatform } from '#lib/platform/index.js';
-	import { PersonIcon, describePerson } from '#lib/scene/index.js';
+	import Toast from '#lib/ui/Toast.svelte';
 	import { FacePicker, type FaceView } from './faces';
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
@@ -24,6 +29,7 @@
 	import { otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
 	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
+	import { waitLength } from './wait';
 
 	type Step = 'intro' | 'phone' | 'otp' | 'nickname';
 
@@ -32,7 +38,7 @@
 		start?: 'intro' | 'nickname';
 		/** 닫기(로그인 시트 ×, Esc, 가림막). 여는 쪽이 history.back() */
 		onclose: () => void;
-		/** 로그인했고 닉네임이 있다. 여는 쪽이 하던 동작(걸기)을 마저 한다 */
+		/** 로그인했고 닉네임이 있다. 여는 쪽이 하던 동작(남기기)을 마저 한다 */
 		ondone: () => void;
 	};
 
@@ -56,6 +62,18 @@
 		step = next;
 		await tick();
 		if (next === 'phone' || next === 'otp') body?.querySelector<HTMLInputElement>('input')?.focus();
+	}
+
+	/** 기다림 문장(종류 + 길이, 12-06 8차·9차) */
+	function waitText(w: Wait): string {
+		if (w.kind === 'short') return waitMessages.short();
+		return waitMessages[w.kind](waitLength(w.seconds, w.kind === 'locked'));
+	}
+
+	/** 시트 안 토스트(다시 받기 뒤). 시트 밖 알림은 시트가 열린 동안 가려진다 */
+	let toast = $state<{ text: string; key: number } | null>(null);
+	function notice(text: string) {
+		toast = { text, key: (toast?.key ?? 0) + 1 };
 	}
 
 	// --- 번호 ---
@@ -96,7 +114,8 @@
 			await go('otp');
 		} else if (res.kind === 'invalid_phone') phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 		else if (res.kind === 'wait') startWait(res.wait, digits);
-		else if (res.kind === 'offline') phoneError = commonMessages.offlineTitle;
+		else if (res.kind === 'unavailable') phoneError = messages.errors['POST /auth/otp/request unavailable'];
+		else if (res.kind === 'offline') phoneError = commonMessages.offline;
 		else phoneError = commonMessages.unavailable;
 	}
 
@@ -186,7 +205,7 @@
 		} else if (res.kind === 'invalid_phone') {
 			phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 			await go('phone');
-		} else if (res.kind === 'offline') otpError = commonMessages.offlineTitle;
+		} else if (res.kind === 'offline') otpError = commonMessages.offline;
 		else otpError = commonMessages.unavailable;
 	}
 
@@ -197,6 +216,7 @@
 		busy = false;
 		if (res.kind === 'sent') {
 			sent(sentDigits, res.expiresIn, res.resendAfter);
+			notice(messages.resent);
 			await tick();
 			body?.querySelector<HTMLInputElement>('input')?.focus();
 		} else if (res.kind === 'wait') {
@@ -204,7 +224,8 @@
 				wait: res.wait,
 				deadline: res.wait.kind === 'short' ? startDeadline(res.wait.seconds) : null
 			};
-		} else if (res.kind === 'offline') otpError = commonMessages.offlineTitle;
+		} else if (res.kind === 'unavailable') otpError = messages.errors['POST /auth/otp/request unavailable'];
+		else if (res.kind === 'offline') otpError = commonMessages.offline;
 		else otpError = commonMessages.unavailable;
 	}
 
@@ -218,13 +239,13 @@
 		await go('phone');
 	}
 
-	// --- 얼굴(사람 아이콘) ---
+	// --- 얼굴(서버 후보, web-client-scene.md 3-3·3-4, faces.ts) ---
 	let face = $state<FaceView>({ kind: 'loading' });
 	let faces: FacePicker | null = null;
-	/** "다른 얼굴"을 누른 뒤 새 얼굴을 읽어 줄 글(aria-live) */
-	let faceNews = $state('');
-
+	/** "다른 얼굴" 뒤 스크린리더가 읽을 글(aria-live) */
+	let faceSaid = $state('');
 	let facesStarted = false;
+	const faceShown = $derived(face.kind === 'shown' ? face : null);
 
 	async function startFaces() {
 		if (facesStarted || auth.userId === null) return;
@@ -253,12 +274,12 @@
 		const before = faces.icon;
 		await faces.next();
 		const now = faces.icon;
-		if (now && now !== before) faceNews = messages.faceNews(describePerson(now));
+		if (now && now !== before) faceSaid = messages.faceNews(describePerson(now));
 	}
 
 	$effect(() => () => faces?.dispose());
 
-	// 로그인한 사람이 닉네임 짓기부터 시작하면 열 때 얼굴을 받는다
+	// 닉네임 짓기에 들어오면(로그인한 사람이 여기서 시작해도) 얼굴을 받는다
 	$effect(() => {
 		if (step === 'nickname') untrack(() => void startFaces());
 	});
@@ -267,7 +288,6 @@
 	let nickname = $state('');
 	let nicknameError = $state('');
 	let suggestions = $state<string[]>([]);
-	const faceShown = $derived(face.kind === 'shown' ? face : null);
 
 	function pick(s: string) {
 		nickname = s;
@@ -293,30 +313,40 @@
 			markProfile(res.nickname, res.icon);
 			await faces.saved();
 			ondone();
+		} else if (res.kind === 'taken') {
+			// 얼굴은 그대로(web-client-scene.md 3-4)
+			suggestions = nicknameSuggestions(value);
+			nicknameError =
+				suggestions.length > 0
+					? messages.errors['POST /me/profile nickname_taken']
+					: messages.errors['POST /me/profile nickname_taken no suggestion'];
+		} else if (res.kind === 'icon_taken' || res.kind === 'invalid_icon') {
+			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(저절로 다시 보내지 않음, 오류 글 없음, PM 12-06).
+			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지운다(web-client-scene.md 3-4). 안내 문구는 정해지지 않았다(content-writer)
+			nicknameError = '';
+			suggestions = [];
+			const before = faces.icon;
+			await faces.replace({ forget: res.kind === 'invalid_icon' });
+			const now = faces.icon;
+			if (now && now !== before) faceSaid = messages.faceNews(describePerson(now));
 		} else if (res.kind === 'exists') {
-			// 다른 기기에서 이미 지었다: 저장된 이름으로 이어 남긴다(web-client-scene.md 3-4)
+			// 다른 기기에서 이미 지었다: 다시 읽고 짓기를 닫고 그 이름으로 하던 일(남기기)을 잇는다(안내 문구는 정해지지 않았다)
+			busy = true;
 			await refreshProfile();
+			busy = false;
 			if (auth.status !== 'in') await go('intro');
 			else if (auth.nickname === null) nicknameError = commonMessages.unavailable;
 			else {
 				await faces.saved();
 				ondone();
 			}
-		} else if (res.kind === 'icon_taken' || res.kind === 'invalid_icon') {
-			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(오류 글 없음, PM 12-06).
-			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지운다(web-client-scene.md 3-4)
-			nicknameError = '';
-			await faces.replace({ forget: res.kind === 'invalid_icon' });
-		} else if (res.kind === 'taken') {
-			nicknameError = messages.errors['POST /me/profile nickname_taken'];
-			suggestions = nicknameSuggestions(value);
 		} else if (res.kind === 'invalid') {
 			nicknameError = messages.errors['POST /me/profile invalid_nickname'];
 			suggestions = [];
 		} else if (res.kind === 'unauthorized') {
 			markLoggedOut();
 			await go('intro');
-		} else if (res.kind === 'offline') nicknameError = commonMessages.offlineTitle;
+		} else if (res.kind === 'offline') nicknameError = commonMessages.offline;
 		else nicknameError = commonMessages.unavailable;
 	}
 
@@ -343,7 +373,7 @@
 					error={phoneError}
 				/>
 				{#if phoneWait && phoneBlocked}
-					<p class="wait" role="status">{waitMessages[phoneWait.wait.kind]}</p>
+					<p class="wait" role="status">{waitText(phoneWait.wait)}</p>
 				{/if}
 				<button type="submit" class="btn primary" disabled={phoneBlocked || busy}>
 					{messages.requestCode}
@@ -372,7 +402,7 @@
 				<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
 			{/if}
 			{#if otpWait}
-				<p class="wait" role="status">{waitMessages[otpWait.wait.kind]}</p>
+				<p class="wait" role="status">{waitText(otpWait.wait)}</p>
 			{/if}
 			<button
 				type="button"
@@ -390,18 +420,28 @@
 		{:else}
 			<p class="lead">{messages.nicknameLine}</p>
 			<div class="face">
-				{#if faceShown}
-					<PersonIcon icon={faceShown.icon} label={messages.faceLabel(describePerson(faceShown.icon))} />
+				<div class="face-box">
+					{#if faceShown}
+						<PersonIcon
+							icon={faceShown.icon}
+							size="large"
+							cell={5}
+							label={messages.faceLabel(describePerson(faceShown.icon))}
+						/>
+					{:else if face.kind === 'failed'}
+						<!-- 처음 후보 요청 실패(face-policy firstFailure 'retry'): 얼굴 자리에 보조 버튼 -->
+						<button type="button" class="btn line" onclick={() => faces?.retry()}>{commonMessages.retry}</button>
+					{/if}
+				</div>
+				{#if face.kind !== 'failed'}
 					<button
 						type="button"
-						class="btn line sm"
-						disabled={faceShown.resting || faceShown.busy || busy}
+						class="btn line"
+						disabled={faceShown === null || faceShown.resting || faceShown.busy || busy}
 						onclick={otherFace}>{messages.otherFace}</button
 					>
-				{:else if face.kind === 'failed'}
-					<button type="button" class="btn line sm" onclick={() => faces?.retry()}>{commonMessages.retry}</button>
 				{/if}
-				<p class="sr-only" aria-live="polite">{faceNews}</p>
+				<p class="sr-only" aria-live="polite">{faceSaid}</p>
 			</div>
 			<form class="form" onsubmit={submitNickname} novalidate>
 				<Field
@@ -425,6 +465,7 @@
 			</form>
 		{/if}
 	</div>
+	<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 </Sheet>
 
 <style>
@@ -482,27 +523,6 @@
 		box-shadow: none;
 		cursor: default;
 	}
-	.btn.line.sm {
-		width: auto;
-		min-width: 48px;
-	}
-	.face {
-		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 12px;
-		padding: 16px 0 4px;
-		border-radius: var(--r);
-		background: var(--paper2);
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
-	}
 	.tlink {
 		border: 0;
 		background: none;
@@ -514,6 +534,35 @@
 	.steps :global(input[autocomplete='one-time-code']) {
 		font: var(--t-code);
 		letter-spacing: 0.3em;
+	}
+	.face {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 12px;
+	}
+	/* 큰 그림 20×22칸 × 5px. 자리를 먼저 잡아 얼굴이 들어와도 아래가 밀리지 않는다 */
+	.face-box {
+		min-width: 100px;
+		height: 110px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+	}
+	.face .btn.line {
+		width: auto;
+		min-width: 160px;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+		border: 0;
 	}
 	.chips {
 		display: flex;

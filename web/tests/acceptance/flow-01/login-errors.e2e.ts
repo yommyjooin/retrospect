@@ -1,9 +1,9 @@
-// 로그인 단계의 오류와 기다림: 인증번호 6자리 저절로 확인, 틀림·만료, 다시 받기 60초, 429 문구 고르기, 번호 오류, 닉네임 오류.
+// 로그인 단계의 오류와 기다림: 인증번호 6자리 저절로 확인, 틀림·만료, 다시 받기 60초, 429 문구와 기다림 길이, 번호 오류, 닉네임 오류.
 // 명세: docs/design/flows.md 4절 "오류", 4-B 닉네임 짓기 분기표, contracts/auth.md, web-client-ui.md 3-3,
-// flow-01-entry.md "인증번호 시간과 429", 4-3–4-9, 5-1·5-2.
+// flow-01-entry.md "인증번호 시간과 429"·"429·잠금 길이"(12-06 8차 17·18, 9차 19·20, 시안 waitLen·limitText), 4-3–4-9, 5-1·5-2.
 import { expect, test, type Page } from '@playwright/test';
-import { waitMessages } from '../../../src/lib/ui/messages';
 import { installApi, type FakeApi } from './fake-api';
+import { MODS } from './modifiers';
 import {
 	PHONE_DIGITS,
 	YARD_PATH,
@@ -11,7 +11,7 @@ import {
 	first,
 	fixNumber,
 	goToOtp,
-	hangButton,
+	leaveButton,
 	nicknameConfirm,
 	nicknameField,
 	openWriter,
@@ -29,27 +29,45 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const BODY = '눈 오는 날 산책';
-type WaitKind = keyof typeof waitMessages;
 const retryHeader = (v: string | null): Record<string, string> => (v === null ? {} : { 'retry-after': v });
-const KINDS = Object.keys(waitMessages) as WaitKind[];
+
+// 정한 문구(12-06 8차 17·18, 9차 19·20). {N}은 Retry-After 길이: 61–3600초와 잠금은 5분 단위 올림(5–60, 60분이면 "1시간쯤"),
+// 받기 요청 3601초 이상은 시간 단위 올림(2–24).
+const SHORT = '같은 번호로는 잠시 후에 다시 받아 주세요.';
+const hourText = (len: string) => `인증번호를 여러 번 받아서, ${len} 뒤에 다시 해 주세요.`;
+const dayText = (len: string) => `하루에 받을 수 있는 만큼 받아서, ${len} 뒤에 다시 해 주세요.`;
+const lockText = (len: string) => `인증번호가 여러 번 맞지 않아서, 이 번호로는 ${len} 뒤에 다시 해 주세요.`;
+/** 네 종류 문장의 머리. 보여야 하는 것 말고는 화면에 없어야 한다 */
+const WAIT_HEADS = [
+	'같은 번호로는 잠시 후에',
+	'인증번호를 여러 번 받아서',
+	'하루에 받을 수 있는 만큼',
+	'인증번호가 여러 번 맞지 않아서'
+];
 
 async function toPhoneStep(page: Page): Promise<void> {
 	await page.goto(YARD_PATH);
 	await openWriter(page, first());
 	await paper(page).pressSequentially(BODY);
-	await hangButton(page).click();
+	await leaveButton(page).click();
 	await phoneLogin(page).click();
 	await expect(phoneField(page)).toBeVisible();
 }
 
-/** 이 종류의 기다림 문구만 보이고 다른 종류는 없다 */
-async function expectOnlyWait(page: Page, kind: WaitKind): Promise<void> {
-	await expect(page.getByText(waitMessages[kind])).toBeVisible();
-	for (const other of KINDS) {
-		if (other !== kind) await expect(page.getByText(waitMessages[other])).toHaveCount(0);
+/** 이 기다림 문장만 보이고 다른 종류는 없다. 문장은 정확히 같아야 한다(글자 하나 다르면 실패) */
+async function expectOnlyWait(page: Page, text: string | RegExp): Promise<void> {
+	await expect(page.getByText(text, { exact: true })).toBeVisible();
+	const shown = await visibleText(page);
+	const expected = typeof text === 'string' ? text : '';
+	for (const head of WAIT_HEADS) {
+		if (typeof text === 'string' ? !expected.startsWith(head) : !text.source.includes(head)) {
+			expect(shown, `다른 기다림 문장 "${head}…"`).not.toContain(head);
+		}
 	}
+	// "60분쯤"은 쓰지 않는다(60분이면 "1시간쯤", 9차 18·20)
+	expect(shown).not.toContain('60분쯤');
 	// 시각("오후 5시 41분부터")은 어디에도 쓰지 않는다(12-05)
-	expect(await visibleText(page)).not.toMatch(/오전|오후|\d{1,2}\s*시\s*\d{1,2}\s*분/);
+	expect(shown).not.toMatch(/오전|오후|\d{1,2}\s*시\s*\d{1,2}\s*분/);
 }
 
 test.describe('code entry', () => {
@@ -84,7 +102,7 @@ test.describe('code entry', () => {
 		await paper(page).pressSequentially(BODY);
 		await goToOtp(page);
 		await typeOtp(page, '000000');
-		await expect(alertWith(page)).toBeVisible();
+		await expect(alertWith(page)).toHaveText('문자로 온 인증번호와 같은지 다시 확인해 주세요.');
 		await expect(otpField(page)).toHaveAttribute('aria-invalid', 'true');
 		await otpField(page).fill('');
 		await typeOtp(page, api.otp);
@@ -107,7 +125,8 @@ test.describe('code entry', () => {
 		await expect(alertWith(page).first()).toHaveText(wrong);
 		await page.clock.fastForward(2_000);
 		await expect(alertWith(page).first()).not.toHaveText(wrong);
-		await expect(alertWith(page).first()).toHaveText(/\S/);
+		// 12-06 8차 15
+		await expect(alertWith(page).first()).toHaveText('인증번호를 다시 받아 주세요.');
 	});
 
 	test('resend_is_off_for_60_seconds_then_requests_a_new_code', async ({ page }) => {
@@ -125,6 +144,8 @@ test.describe('code entry', () => {
 		await expect(resend(page).first()).toBeEnabled();
 		await resend(page).first().click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		// 12-06 8차 22
+		await expect(statusWith(page, '인증번호를 다시 보냈어요')).toBeVisible();
 	});
 
 	test('fix_number_returns_to_the_phone_step', async ({ page }) => {
@@ -139,17 +160,26 @@ test.describe('code entry', () => {
 });
 
 test.describe('wait after 429 on requesting a code', () => {
-	const cases: [string, string | null, WaitKind][] = [
-		['ra_1', '1', 'short'],
-		['ra_42', '42', 'short'],
-		['ra_60', '60', 'short'],
-		['ra_61', '61', 'hour'],
-		['ra_3600', '3600', 'hour'],
-		['ra_3601', '3601', 'day'],
-		['ra_86400', '86400', 'day'],
-		['no_header', null, 'short']
+	const cases: [string, string | null, string, string][] = [
+		['ra_1', '1', 'short', SHORT],
+		['ra_42', '42', 'short', SHORT],
+		['ra_60', '60', 'short', SHORT],
+		['ra_61', '61', 'five_minutes', hourText('5분쯤')],
+		['ra_300', '300', 'five_minutes', hourText('5분쯤')],
+		['ra_301', '301', 'ten_minutes', hourText('10분쯤')],
+		['ra_1500', '1500', 'twenty_five_minutes', hourText('25분쯤')],
+		['ra_3299', '3299', 'fifty_five_minutes', hourText('55분쯤')],
+		['ra_3301', '3301', 'one_hour', hourText('1시간쯤')],
+		['ra_3600', '3600', 'one_hour', hourText('1시간쯤')],
+		['ra_3601', '3601', 'two_hours_daily', dayText('2시간쯤')],
+		['ra_7200', '7200', 'two_hours_daily', dayText('2시간쯤')],
+		['ra_7201', '7201', 'three_hours_daily', dayText('3시간쯤')],
+		['ra_30000', '30000', 'nine_hours_daily', dayText('9시간쯤')],
+		['ra_86400', '86400', 'twenty_four_hours_daily', dayText('24시간쯤')],
+		['ra_90000', '90000', 'twenty_four_hours_daily', dayText('24시간쯤')],
+		['no_header', null, 'short', SHORT]
 	];
-	for (const [id, retryAfter, kind] of cases) {
+	for (const [id, retryAfter, kind, text] of cases) {
 		test(`request_429_${id}_shows_${kind}_wait_and_turns_the_button_off`, async ({ page }) => {
 			const api = await installApi(page);
 			api.on('POST /auth/otp/request', () => ({
@@ -160,15 +190,15 @@ test.describe('wait after 429 on requesting a code', () => {
 			await toPhoneStep(page);
 			await phoneField(page).pressSequentially(PHONE_DIGITS);
 			await requestCode(page).click();
-			await expectOnlyWait(page, kind);
+			await expectOnlyWait(page, text);
 			await expect(requestCode(page)).toBeDisabled();
 			await expect(otpField(page)).toHaveCount(0);
 		});
 	}
 
-	for (const [id, retryAfter] of [
-		['short', '42'],
-		['hour', '1800']
+	for (const [id, retryAfter, text] of [
+		['short', '42', SHORT],
+		['hour', '1800', hourText('30분쯤')]
 	] as const) {
 		test(`request_429_${id}_wait_turns_the_button_back_on_when_the_number_is_changed`, async ({ page }) => {
 			const api = await installApi(page);
@@ -180,6 +210,8 @@ test.describe('wait after 429 on requesting a code', () => {
 			await toPhoneStep(page);
 			await phoneField(page).pressSequentially(PHONE_DIGITS);
 			await requestCode(page).click();
+			// 받는 중에도 버튼은 꺼져 있으므로, 기다림 문장이 보인 뒤(429 처리 뒤)에 꺼짐을 본다
+			await expectOnlyWait(page, text);
 			await expect(requestCode(page)).toBeDisabled();
 			await phoneField(page).press('Backspace');
 			await phoneField(page).pressSequentially('9');
@@ -210,16 +242,24 @@ test.describe('wait after 429 on requesting a code', () => {
 		await toPhoneStep(page);
 		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();
-		await expect(statusWith(page, waitMessages.hour)).toBeVisible();
-		await expect(page.getByRole('alert').filter({ hasText: waitMessages.hour })).toHaveCount(0);
+		// 3000초 → 5분 단위 올림 50분
+		await expect(statusWith(page, hourText('50분쯤'))).toBeVisible();
+		await expect(page.getByRole('alert').filter({ hasText: hourText('50분쯤') })).toHaveCount(0);
 	});
 });
 
 test.describe('lock after 429 on verifying a code', () => {
-	for (const [id, retryAfter] of [
-		['ra_30', '30'],
-		['ra_3600', '3600'],
-		['no_header', null]
+	for (const [id, retryAfter, text] of [
+		['ra_30', '30', lockText('5분쯤')],
+		['ra_700', '700', lockText('15분쯤')],
+		['ra_3000', '3000', lockText('50분쯤')],
+		['ra_3600', '3600', lockText('1시간쯤')],
+		['ra_7200', '7200', lockText('1시간쯤')],
+		[
+			'no_header',
+			null,
+			/^인증번호가 여러 번 맞지 않아서, 이 번호로는 (\d+분쯤|1시간쯤) 뒤에 다시 해 주세요\.$/
+		]
 	] as const) {
 		test(`verify_429_${id}_shows_locked_wait_and_leaves_only_fix_number`, async ({ page }) => {
 			const api = await installApi(page);
@@ -233,7 +273,7 @@ test.describe('lock after 429 on verifying a code', () => {
 			await paper(page).pressSequentially(BODY);
 			await goToOtp(page);
 			await typeOtp(page, api.otp);
-			await expectOnlyWait(page, 'locked');
+			await expectOnlyWait(page, text);
 			await expect(resend(page).first()).toBeDisabled();
 			await expect(fixNumber(page).first()).toBeVisible();
 			await expect(fixNumber(page).first()).toBeEnabled();
@@ -251,7 +291,7 @@ test.describe('phone errors', () => {
 		await toPhoneStep(page);
 		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();
-		await expect(alertWith(page)).toBeVisible();
+		await expect(alertWith(page)).toHaveText('휴대폰 번호를 다시 확인해 주세요.');
 		await expect(phoneField(page)).toHaveAttribute('aria-invalid', 'true');
 		await expect(otpField(page)).toHaveCount(0);
 	});
@@ -288,15 +328,17 @@ test.describe('nickname errors', () => {
 	test('empty_nickname_shows_an_error_and_sends_nothing', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await toNickname(page, api);
+		// 저장 버튼은 닉네임이 빈 칸이어도 켜져 있다(얼굴이 있을 때, 12-06 12차 face-policy). 누르면 칸 오류
+		await expect(nicknameConfirm(page)).toBeEnabled();
 		await nicknameConfirm(page).click();
-		await expect(alertWith(page)).toBeVisible();
+		await expect(alertWith(page)).toHaveText('닉네임을 적어 주세요.');
 		await expect(nicknameField(page)).toHaveAttribute('aria-invalid', 'true');
 		expect(api.callsTo('POST /me/profile')).toHaveLength(0);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
 		expect(api.mine).toHaveLength(0);
 	});
 
-	test('blocked_nickname_shows_an_error_and_nothing_is_hung', async ({ page }) => {
+	test('blocked_nickname_shows_an_error_and_nothing_is_left', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		api.on('POST /me/profile', () => ({
 			status: 400,
@@ -305,21 +347,23 @@ test.describe('nickname errors', () => {
 		await toNickname(page, api);
 		await nicknameField(page).fill('운영자');
 		await nicknameConfirm(page).click();
-		await expect(alertWith(page)).toBeVisible();
+		await expect(alertWith(page)).toHaveText('쓸 수 없는 닉네임이라, 다른 닉네임을 지어 주세요.');
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(nicknameField(page)).toHaveAttribute('aria-invalid', 'true');
 		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
 		expect(api.mine).toHaveLength(0);
 	});
 
-	test('taken_nickname_shows_suggestions_and_a_picked_one_fills_the_field_without_hanging', async ({
+	test('taken_nickname_shows_suggestions_and_a_picked_one_fills_the_field_without_leaving', async ({
 		page
 	}) => {
 		const api = await installApi(page, { isNewUser: true, takenNicknames: ['털실'] });
 		await toNickname(page, api);
 		await nicknameField(page).fill('털실');
 		await nicknameConfirm(page).click();
-		await expect(alertWith(page)).toBeVisible();
+		await expect(alertWith(page)).toHaveText(
+			'이미 있는 닉네임이라, 아래에서 고르거나 다른 닉네임을 지어 주세요.'
+		);
 		const group = page.getByRole('group', { name: '닉네임 제안' });
 		await expect(group).toBeVisible();
 		const chips = group.getByRole('button');
@@ -338,6 +382,9 @@ test.describe('nickname errors', () => {
 		await expect(statusWith(page, /^남겼어요$/)).toBeVisible();
 		expect(api.nickname).toBe(pick);
 		expect(api.callsTo('PUT /me/nickname')).toHaveLength(0);
+		// 제안 = 꾸밈말(시안 MODS 155개) + 띄어쓰기 + 닉네임(flow-01-entry.md "꾸밈말")
+		expect(pick.endsWith(' 털실'), pick).toBe(true);
+		expect(MODS).toContain(pick.slice(0, -' 털실'.length));
 	});
 
 	test('nickname_field_is_limited_to_20_characters', async ({ page }) => {

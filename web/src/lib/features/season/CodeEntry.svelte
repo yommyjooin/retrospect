@@ -35,7 +35,7 @@
 			error = '';
 			await goto(resolve('/i/[code]', { code: res.value.code }));
 		} else if (res.kind === 'not_found') error = messages.errors['GET /invites/{code} not_found'];
-		else error = commonMessages.offlineTitle;
+		else error = res.reason === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine;
 	}
 </script>
 

@@ -5,7 +5,8 @@
   `0 <= 값 < 개수`. 어긋나면 `400 invalid_icon`.
 - 비교 키 `icon_key_of`: 8자리, 없음(0)인 부위의 색은 `-`, `scarf_color`는 들지 않는다.
   같은 비교 키는 서비스 전체에서 한 계정만. 없음인 부위의 색 값도 받은 그대로 저장하고 돌려준다.
-- `GET /me/profile`: `200 {"nickname", "icon"}`. 둘 다 있거나 둘 다 `null`.
+- `GET /me/profile`: `200 {"nickname", "icon", "nickname_changeable_at"}`(#76 2b). 앞 둘은 둘 다
+  있거나 둘 다 `null`.
 - `POST /me/profile` 검사 순서: ① `invalid_body`
   ② `invalid_nickname`(PUT과 같은 규칙) ③ `invalid_icon` ④ 이미 닉네임이 있으면: 닉네임 키와
   아이콘 9개 값이 모두 같으면 `200`(저장된 값), 아니면 `409 profile_exists`
@@ -98,7 +99,9 @@ def profile_of(api: AnswerApi, p: Person) -> dict[str, Any]:
     r = api.get_profile(p.token)
     assert r.status_code == 200, r.text
     body: dict[str, Any] = r.json()
-    assert set(body) == {"nickname", "icon"}, body
+    # #76 2b: `nickname_changeable_at`도 있다. 이 파일의 계정은 센 바꾸기를 하지 않아 늘 null이다.
+    assert set(body) == {"nickname", "icon", "nickname_changeable_at"}, body
+    assert body.pop("nickname_changeable_at") is None, body
     return body
 
 

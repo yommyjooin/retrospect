@@ -54,7 +54,7 @@ _ICON_PARTS: tuple[tuple[str, int], ...] = (
 _ICON_NULLS = ", ".join(f"icon_{k}" for k, _ in _ICON_PARTS)
 # 비교 키 `icon_key_of`의 DB 식(생성 열). 숫자·ASCII뿐이라 locale과 상관없고 IMMUTABLE이다.
 # 없음(0)인 부위의 색 자리는 `-`, `scarf_color`는 들지 않는다. 파이썬 사본은
-# `app.services.profiles._icon_key_of`이고, 단위 테스트가 380,160개 키 전부로 둘을 대조한다.
+# `app.features.accounts.service._icon_key_of`이고, 단위 테스트가 380,160개 키 전부로 둘을 대조한다.
 # 마이그레이션 0009가 같은 식을 고정해 가진다. 식을 바꾸면 새 리비전이 열을 다시 만든다.
 _ICON_KEY_SQL = (
     "icon_skin::text || '.' || icon_hair_style::text || '.' || icon_hair_color::text || '.' || "
@@ -100,6 +100,11 @@ class User(Base):
         ),
         CheckConstraint(f"num_nulls({_ICON_NULLS}) IN (0, 9)", name="icon_all_or_none"),
         CheckConstraint("(nickname IS NULL) = (icon_skin IS NULL)", name="icon_with_nickname"),
+        # 센 바꾸기 시각은 닉네임이 있는 계정에만 있다(0010, #76 2b).
+        CheckConstraint(
+            "nickname IS NOT NULL OR nickname_changed_at IS NULL",
+            name="nickname_changed_at_requires_nickname",
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -122,6 +127,8 @@ class User(Base):
     icon_key: Mapped[str | None] = mapped_column(
         Text, Computed(_ICON_KEY_SQL, persisted=True), unique=True
     )
+    # 마지막 센 바꾸기(`PUT /me/nickname`) 시각(#76 2b). 처음 짓기는 세지 않아 NULL 그대로다.
+    nickname_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class Season(Base):
@@ -299,6 +306,43 @@ class IconCandidateRequest(Base):
     __tablename__ = "icon_candidate_requests"
     __table_args__ = (
         Index("ix_icon_candidate_requests_user_id_requested_at", "user_id", "requested_at"),
+    )
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NicknameHold(Base):
+    """잡아 둔 이름 하나(#76 2b): 바꾸기로 떠난 닉네임의 비교 키.
+
+    `clock() < release_at`인 행만 잡아 둔 이름이다. 풀린 행은 그 키를 얻거나 떠나는
+    `PUT /me/nickname`이 지우거나 넘겨받는다(키마다 한 행, PK). 지금 키(`users.nickname_key`)와
+    잡아 둔 키 사이의 유일성은 시각에 따라 달라 제약으로 둘 수 없고 API가 잠금(RETN)으로 지킨다
+    (backend.md 3절 예외). 계정을 지우면 함께 지워진다.
+    """
+
+    __tablename__ = "nickname_holds"
+    __table_args__ = (CheckConstraint("nickname_key <> ''", name="nickname_key_nonempty"),)
+
+    nickname_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    release_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class NicknameSuggestionRequest(Base):
+    """수락된 `POST /me/nickname-suggestions` 하나(#76 2b). 아이콘 후보와 따로 요청 제한을 센다.
+
+    수락할 때 1시간이 지난 행을 지우므로 계정마다 100행 이하다. 계정을 지우면 함께 지워진다.
+    """
+
+    __tablename__ = "nickname_suggestion_requests"
+    __table_args__ = (
+        Index("ix_nickname_suggestion_requests_user_id_requested_at", "user_id", "requested_at"),
     )
 
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)

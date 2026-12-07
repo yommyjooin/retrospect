@@ -1,17 +1,19 @@
 // 흐름 01의 모든 화면: 누르는 것 48×48px 이상, 글자 13px 이상(입력칸 16px 이상), 자리표시자 없음.
+// 닉네임 짓기 화면은 얼굴과 "다른 얼굴"이 보인 뒤에 잰다(#118).
 // 명세: web-client-ui.md 5절, web-client-rules.md 1-3·1-4, docs/design/system.md 9-3(자리표시자 없음).
 import { expect, test, type Page } from '@playwright/test';
-import { commonMessages } from '../../../src/lib/ui/messages';
 import { findSmallText, findSmallTouchTargets } from '../../e2e/principles';
 import { installApi } from './fake-api';
 import {
 	PHONE_DIGITS,
 	YARD_PATH,
+	faceImg,
 	first,
-	hangButton,
+	leaveButton,
 	nicknameField,
 	openSheet,
 	openWriter,
+	otherFace,
 	otpField,
 	paper,
 	phoneField,
@@ -31,7 +33,7 @@ async function check(page: Page, screen: string): Promise<void> {
 	expect(await placeholderCount(page), `${screen}: 자리표시자`).toBe(0);
 }
 
-test('every_screen_of_the_first_hang_meets_touch_text_and_no_placeholder_rules', async ({ page }) => {
+test('every_screen_of_the_first_leave_meets_touch_text_and_no_placeholder_rules', async ({ page }) => {
 	const api = await installApi(page, { isNewUser: true });
 	await page.goto(YARD_PATH);
 	await expect(tree(page)).toBeVisible();
@@ -43,7 +45,7 @@ test('every_screen_of_the_first_hang_meets_touch_text_and_no_placeholder_rules',
 	await openWriter(page, first());
 	await check(page, '종이 글쓰기');
 	await paper(page).pressSequentially('답');
-	await hangButton(page).click();
+	await leaveButton(page).click();
 	await expect(phoneLogin(page)).toBeVisible();
 	await page.waitForTimeout(400);
 	await check(page, '로그인 시트');
@@ -56,6 +58,8 @@ test('every_screen_of_the_first_hang_meets_touch_text_and_no_placeholder_rules',
 	await check(page, '인증번호 입력');
 	await typeOtp(page, api.otp);
 	await expect(nicknameField(page)).toBeVisible();
+	await expect(faceImg(page)).toBeVisible();
+	await expect(otherFace(page)).toBeVisible();
 	await check(page, '닉네임 짓기');
 });
 
@@ -73,7 +77,7 @@ test('link_error_offline_and_first_address_screens_meet_touch_text_and_no_placeh
 
 	api.on('GET /invites/{code}', () => ({ status: 0, abort: true }));
 	await page.goto(YARD_PATH);
-	await expect(page.getByRole('button', { name: commonMessages.retry })).toBeVisible();
+	await expect(page.getByRole('button', { name: '다시 시도하기', exact: true })).toBeVisible();
 	await check(page, '연결 끊김');
 
 	await page.goto('/');

@@ -1,31 +1,49 @@
 """accounts 기능의 규칙·쿼리·잠금: 닉네임과 계정 삭제.
 
-## 닉네임 (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`")
+## 닉네임 (docs/architecture/contracts/answers.md "닉네임 규칙", "막는 이름", "`GET /me/nickname`",
+"`PUT /me/nickname`")
 
 - 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리(`_clean_nickname`):
   NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로. 정리한 값이 1~20자이고,
   금지 글자(`_is_forbidden_nickname_char`)가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 하나 이상이고,
-  키가 빈 문자열이 아니어야 한다. 겹침은 `nickname_key_of`(정리한 값의 `str.lower()`에서 "키에서
-  지우는 글자" U+200D·U+FE0E·U+FE0F를 지운 값)로 판단한다.
+  키가 빈 문자열이 아니고, 막는 이름이 아니어야 한다. 겹침은 `nickname_key_of`(정리한 값의
+  `str.lower()`에서 U+200D·U+FE0E·U+FE0F와 U+0020을 지운 값, #76 2b)로 판단한다.
 - 미할당 글자(`Cn`)·NFKC·`lower()`는 파이썬 `unicodedata`(3.12 = Unicode 15.0.0)를 따른다.
 - 키는 파이썬에서만 계산한다. DB의 `lower()`는 정렬 규칙(locale)과 서버 버전에 따라 달라질 수 있어
-  키를 DB CHECK로 묶지 않는다. 마이그레이션 0006은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
+  키를 DB CHECK로 묶지 않는다. 마이그레이션 0006·0010은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
   import하지 않는다).
-- 닉네임 바꾸기는 새 `nickname_key`마다 트랜잭션 안의 advisory lock(`app.core.locks`, 키의 SHA-256
-  앞 4바이트)으로 줄 세운다. 어떤 키를 쓰는(UPDATE) 트랜잭션은 그 키의 잠금을 쥔 하나뿐이다
-  (`nickname_key`를 쓰는 곳은 `set_nickname`뿐). 그래서 같은 키를 동시에 요청하면 하나만 200이고
-  나머지는 409다. 다른 계정이 그 키를 떠나는 중이면(커밋 전) READ COMMITTED 스냅샷에 옛 값이 보여
-  409다. 두 계정이 서로의 닉네임으로 맞바꾸려 하면 둘 다 409다. 어느 경우든 UNIQUE 위반에 닿지
-  않는다. 서로 다른 키끼리는 줄을 서지 않는다.
-- 잠금 순서: 계정 행 `FOR UPDATE`(호출자) → 이 잠금 하나 → 내 계정 행·내 답 행. 이 잠금을 쥔 채
-  기다릴 수 있는 것은 내 답 행뿐이고(계정 삭제의 CASCADE), 계정 삭제는 이 잠금을 잡지 않으므로
-  교착이 생기지 않는다.
+- 막는 이름 목록은 `app/nickname_words.toml`(배열 6개)이다. 처음 쓸 때 한 번 읽어 둔다(`_words`).
+  `create_app`이 `suggestion_words()`로 미리 읽으므로 파일이 틀리면 앱이 시작하지 않는다(계약).
+  오류 문구에는 배열 이름만 담고 낱말은 담지 않는다. 막는 이름에 걸렸는지와 걸린 낱말은 로그에
+  남기지 않는다.
+
+닉네임 바꾸기(`set_nickname`, #76 2b):
+
+- 검사 순서(계약 3-6): 같은 키 → 내가 잡아 둔 키(되돌리기) → 센 바꾸기 30일 → 다른 계정의 지금 키나
+  아직 안 풀린 잡아 둔 키(409). 판단에 쓰는 값은 잠근 뒤 한 문장(`_CHECK_SQL`)으로 읽는다.
+- 키를 **얻는** 요청은 새 키마다 트랜잭션 안의 advisory lock(`app.core.locks` "RETN", 둘째 키 =
+  키의 SHA-256 앞 4바이트)으로 줄 세운다. 키를 얻는 곳은 여기와 `create_profile`뿐이고 둘 다 이
+  잠금을 쥔 채 확인·쓰기를 하고 커밋까지 놓지 않는다. 잠근 뒤의 확인은 READ COMMITTED 새 스냅샷이라
+  앞서 같은 키를 얻은 요청의 커밋을 본다.
+- **떠나는** 키는 잠그지 않는다. 떠나는 키는 한 커밋 안에서 내 `users` 행에서 내 잡아 둔 행으로 옮겨
+  가므로, 그 키를 노리는 다른 요청의 확인 문장은 커밋 전 스냅샷(지금 키로 보임)이든 뒤
+  스냅샷(잡아 둔 키로 보임)이든 늘 "쓰임"을 본다. 그래서 지금 키와 잡아 둔 키를 통틀어 한 키는 한
+  계정의 것이다(backend.md 3절 예외: 시각에 따라 달라 DB 제약으로 둘 수 없다).
+- 같은 계정의 동시 요청은 호출자가 잡은 계정 행 `FOR UPDATE`로 줄 선다. 뒤 요청의 확인 문장은 앞
+  요청이 커밋한 `nickname_changed_at`을 보므로 센 바꾸기는 하나만 된다.
+- 잡아 둔 행 문장(`_HOLD_SQL`)은 얻는 키의 내 행(되돌리기)이나 풀린 남의 행을 지우고, 떠나는 키를 내
+  잡아 둔 행으로 둔다(내 행이면 `release_at`만 새로, 풀린 남의 행이면 넘겨받음). 아직 안 풀린 남의
+  행과 부딪치면(API 밖 직접 쓰기) 0행이라 예외로 끝난다(503).
+- 잠금 순서(교착 방지): 계정 행 `FOR UPDATE`(호출자) → RETN → 내 `users` 행 → 내 `answers` 행 →
+  `nickname_holds` 행(마지막). 잡아 둔 행을 맨 끝에 두는 이유: 남의 풀린 행을 지우거나 넘겨받을 때
+  그 계정이 삭제 중이면 삭제는 (시즌 CASCADE로 내 답 행을 먼저 잠근 뒤) 계정 행 CASCADE로 그 잡아 둔
+  행을 잠근다. 잡아 둔 행을 답보다 먼저 잡으면 서로 기다린다. 계정 삭제는 RETN을 잡지 않는다.
 - 이 UNIQUE 위반을 savepoint로 받는 방식(잠금 없이 UPDATE)은 쓰지 않는다. 맞바꾸기를 동시에
   하면 서로의 진행 중인 행을 기다리다 교착(503)이 난다.
 - 계정 행을 바꾼 뒤 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`을 바꾼다. 답 작성은
   계정 행을 `FOR SHARE`로 읽으므로(answers 기능) 바꾸는 중에 옛 닉네임으로 답이
   생기지 않는다.
-- 커밋은 호출자가 한다. 닉네임은 로그에 남기지 않는다.
+- 시각은 호출자가 넘긴 `now`(`clock()`)만 쓴다. 커밋은 호출자가 한다. 닉네임은 로그에 남기지 않는다.
 
 ## 사람 아이콘과 처음 짓기 (#76 2a, contracts/answers.md "사람 아이콘", "`GET /me/profile`",
 "`POST /me/icon-candidates`", "`POST /me/profile`")
@@ -52,6 +70,16 @@
   8개가 안 될 때만(키 공간이 거의 찼을 때) 같은 문장의 둘째 가지가 키 공간 전체에서 고른다.
 - 요청 제한은 계정 행 FOR UPDATE(호출자)로 같은 계정의 요청을 줄 세우고, `icon_candidate_requests`의
   수락 기록으로 센다(auth의 인증번호 요청 제한과 같은 창 규칙). 기록은 200으로 끝날 요청만 남긴다.
+- 처음 짓기의 닉네임 겹침은 다른 계정의 지금 키와 아직 안 풀린 잡아 둔 키(`nickname_holds`, #76
+  2b)를 같은 문장에서 본다. 처음 짓기는 잡아 둔 행을 쓰지 않는다(떠나는 이름이 없다. 남의 풀린 행은
+  그 키를 나중에 떠날 때 `set_nickname`이 넘겨받는다).
+- 닉네임 제안(`nickname_suggestions`, #76 2b): 후보는 `M + " " + B`(B = 요청 정리 값에서 U+0020을 뺀
+  값)를 꾸밈말 전부로, 그 뒤 `M + " " + N`을 무작위 64쌍으로 만든다. 각 후보는 `parse_nickname`을
+  그대로 통과해야 하고(정리해도 그대로, 규칙, 막는 이름), 비교 키가 요청 키·앞 후보 키와 달라야
+  한다. 후보 키를 한 문장으로 보내 다른 계정의 지금 키도 안 풀린 잡아 둔 키도 아닌 것만 순서대로
+  돌려받는다(`NOT EXISTS`, 쓰인 키를 읽어 오지 않는다). 앞에서 3개. `M + B`가 모두 앞이라 응답에서도
+  앞이다(계약 순서). 쿼리 상한(5) 때문에 다시 뽑지 않는다. 제안은 잡아 두지 않는다. 요청 제한은
+  아이콘 후보와 같은 규칙, 다른 기록 표(`nickname_suggestion_requests`)다.
 - 시각은 호출자가 넘긴 `now`(`clock()`)만 쓴다. 커밋은 호출자가 한다. 닉네임은 로그에 남기지 않는다.
 
 ## 계정 삭제 (docs/architecture/contracts/accounts-delete.md)
@@ -75,25 +103,32 @@
 
 from __future__ import annotations
 
+import functools
 import re
 import secrets
+import tomllib
 import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from importlib.resources import files
+from importlib.resources.abc import Traversable
 from typing import Final
 
 from sqlalchemy import (
     ARRAY,
+    DateTime,
     Exists,
     SQLColumnExpression,
     Text,
+    Uuid,
     bindparam,
     delete,
     exists,
     func,
     insert,
+    or_,
     select,
     update,
 )
@@ -110,6 +145,8 @@ from app.db.models import (
     AuthPhoneState,
     AuthSession,
     IconCandidateRequest,
+    NicknameHold,
+    NicknameSuggestionRequest,
     Otp,
     Question,
     Season,
@@ -129,6 +166,8 @@ _VS15: Final = "\ufe0e"
 _VS16: Final = "\ufe0f"
 # 저장 값에는 남고 금지도 아니지만 비교 키에서는 지우는 글자.
 _KEY_REMOVED: Final = frozenset({_ZWJ, _VS15, _VS16})
+# 비교 키에서 지우는 글자 전부: 위 3개와 U+0020(#76 2b, 띄어쓰기는 비교에서 뺀다).
+_KEY_DROPPED: Final = _KEY_REMOVED | {" "}
 # `Cs`(짝 없는 서로게이트)·`Cn`(미할당)도 여기서 막는다. U+0000은 `Cc`다.
 _FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
 # 계약의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함). 한글 채움 문자 4개도 여기 들어 있다.
@@ -160,7 +199,131 @@ _SPACE_RUN: Final = re.compile(" {2,}")
 
 @dataclass(frozen=True)
 class NicknameTaken:
-    """다른 계정이 같은 `nickname_key`를 쓰고 있다. 응답은 409."""
+    """다른 계정이 같은 `nickname_key`를 쓰거나 아직 안 풀린 잡아 둔 이름으로 가졌다. 응답은 409."""
+
+
+@dataclass(frozen=True)
+class NicknameChangeTooSoon:
+    """센 바꾸기인데 마지막 센 바꾸기 + 30일 전이다. 응답은 `409 nickname_change_too_soon`."""
+
+
+@dataclass(frozen=True)
+class ProfileRequired:
+    """보는 계정에 닉네임이 없다(처음 짓기 전). 응답은 `409 profile_required`."""
+
+
+# ---------------------------------------------------------------- 막는 이름 목록
+
+_WORDS_FILE: Final = "nickname_words.toml"
+_WORD_LISTS: Final = (
+    "impersonation_exact",
+    "impersonation_contains",
+    "profanity",
+    "profanity_allow",
+    "modifiers",
+    "nouns",
+)
+# 계약 "막는 이름": 목록에 반드시 있는 것(비교 키로 맞춘다).
+_REQUIRED_WORDS: Final[dict[str, tuple[str, ...]]] = {
+    "impersonation_exact": ("나",),
+    "impersonation_contains": ("운영자", "관리자", "Retrospect", "탈퇴한 사용자"),
+    "profanity": ("시발", "rape"),
+    "profanity_allow": ("시발점", "grape"),
+}
+
+
+@dataclass(frozen=True)
+class _Words:
+    """목록 파일. 막는 데 쓰는 네 배열은 비교 키로, 꾸밈말·명사는 쓴 그대로 둔다."""
+
+    exact: frozenset[str]
+    contains: tuple[str, ...]
+    profanity: tuple[str, ...]
+    allow: tuple[str, ...]
+    modifiers: tuple[str, ...]
+    nouns: tuple[str, ...]
+
+
+def _word_key(word: str) -> str:
+    return nickname_key_of(_clean_nickname(word))
+
+
+def _load_words(source: Traversable) -> _Words:
+    """목록 파일을 읽고 검사한다. 틀리면 RuntimeError(배열 이름과 이유만, 낱말은 담지 않는다)."""
+    try:
+        with source.open("rb") as f:
+            data = tomllib.load(f)
+    except (OSError, tomllib.TOMLDecodeError) as exc:
+        raise RuntimeError(f"{_WORDS_FILE}: cannot read ({type(exc).__name__})") from None
+    if set(data) != set(_WORD_LISTS):
+        raise RuntimeError(f"{_WORDS_FILE}: arrays must be exactly {', '.join(_WORD_LISTS)}")
+    lists: dict[str, tuple[str, ...]] = {}
+    for name in _WORD_LISTS:
+        value = data[name]
+        if not isinstance(value, list) or not all(isinstance(w, str) for w in value):
+            raise RuntimeError(f"{_WORDS_FILE}: {name} is not an array of strings")
+        for i, word in enumerate(value):
+            if not _word_key(word):
+                raise RuntimeError(f"{_WORDS_FILE}: {name}[{i}] has an empty key")
+        lists[name] = tuple(value)
+    for name, required in _REQUIRED_WORDS.items():
+        keys = {_word_key(w) for w in lists[name]}
+        for i, word in enumerate(required):
+            if _word_key(word) not in keys:
+                raise RuntimeError(f"{_WORDS_FILE}: {name} misses required word #{i}")
+    return _Words(
+        exact=frozenset(_word_key(w) for w in lists["impersonation_exact"]),
+        contains=tuple(_word_key(w) for w in lists["impersonation_contains"]),
+        profanity=tuple(_word_key(w) for w in lists["profanity"]),
+        allow=tuple(_word_key(w) for w in lists["profanity_allow"]),
+        modifiers=lists["modifiers"],
+        nouns=lists["nouns"],
+    )
+
+
+@functools.cache
+def _words() -> _Words:
+    """`app/nickname_words.toml`. 한 번 읽어 둔다.
+
+    실패는 저장하지 않으므로 다음 호출이 다시 읽는다.
+    """
+    return _load_words(files("app").joinpath(_WORDS_FILE))
+
+
+def suggestion_words() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """제안 낱말 (꾸밈말, 명사). 목록 파일을 처음 읽는 호출이면 파일이 틀릴 때 RuntimeError.
+
+    `app.main.create_app`이 시작할 때 불러 목록 파일을 미리 읽는다(틀리면 앱이 시작하지 않는다).
+    """
+    words = _words()
+    return words.modifiers, words.nouns
+
+
+def _spans(key: str, word: str) -> list[tuple[int, int]]:
+    """`word`가 `key`에 나타나는 모든 자리(겹치는 자리 포함). (시작, 끝)."""
+    out: list[tuple[int, int]] = []
+    start = key.find(word)
+    while start != -1:
+        out.append((start, start + len(word)))
+        start = key.find(word, start + 1)
+    return out
+
+
+def _is_blocked(key: str, words: _Words) -> bool:
+    """계약 "막는 이름" 1-3. `key`는 정리한 닉네임의 비교 키."""
+    if key in words.exact:
+        return True
+    if any(w in key for w in words.contains):
+        return True
+    allowed = [span for w in words.allow for span in _spans(key, w)]
+    return any(
+        not any(a <= s and e <= b for a, b in allowed)
+        for p in words.profanity
+        for s, e in _spans(key, p)
+    )
+
+
+# ---------------------------------------------------------------- 규칙
 
 
 def _clean_nickname(value: str) -> str:
@@ -206,14 +369,14 @@ def _has_visible_char(value: str) -> bool:
 
 
 def nickname_key_of(nickname: str) -> str:
-    """비교 키: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"를 모두 지운 값."""
-    return "".join(c for c in nickname.lower() if c not in _KEY_REMOVED)
+    """비교 키: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"와 U+0020을 모두 지운 값."""
+    return "".join(c for c in nickname.lower() if c not in _KEY_DROPPED)
 
 
 def _nickname_problem(nickname: str) -> str | None:
     """정리한 값으로 저장할 수 없는 이유. 저장할 수 있으면 None.
 
-    이유는 고정된 짧은 말이고 닉네임 글자를 담지 않는다(로그에 남지 않게).
+    이유는 고정된 짧은 말이고 닉네임 글자나 걸린 낱말을 담지 않는다(로그에 남지 않게).
     """
     if not 1 <= len(nickname) <= _NICKNAME_MAX:
         return "length"
@@ -221,8 +384,11 @@ def _nickname_problem(nickname: str) -> str | None:
         return "forbidden_char"
     if not _has_visible_char(nickname):
         return "no_visible_char"
-    if not nickname_key_of(nickname):
+    key = nickname_key_of(nickname)
+    if not key:
         return "empty_key"
+    if _is_blocked(key, _words()):
+        return "blocked"
     return None
 
 
@@ -244,23 +410,97 @@ def _lock_key(key: str) -> int:
     return hashed_lock_key(key.encode("utf-8"))
 
 
+# ---------------------------------------------------------------- 바꾸기
+
+# 센 바꾸기 간격과 잡아 두는 기간. 계약: 정확히 30 x 86400초.
+_HOLD_DAYS: Final = timedelta(days=30)
+
+_BINDS: Final = (
+    bindparam("me", type_=Uuid()),
+    bindparam("k", type_=Text()),
+    bindparam("now", type_=DateTime(timezone=True)),
+)
+
+# 잠근 뒤의 한 문장(새 스냅샷). 결과는 내 값과 참·거짓뿐이다(다른 계정의 닉네임·키가 나오지 않는다).
+# `old_key`는 내 지금 키다.
+_CHECK_SQL: Final = sql_text(
+    """
+SELECT u.nickname IS NULL AS no_profile,
+       u.nickname_key = :k AS same_key,
+       u.nickname_key AS old_key,
+       u.nickname_changed_at AS changed_at,
+       EXISTS (SELECT 1 FROM nickname_holds h
+               WHERE h.nickname_key = :k AND h.user_id = :me AND h.release_at > :now) AS my_hold,
+       EXISTS (SELECT 1 FROM users o WHERE o.nickname_key = :k AND o.id <> :me)
+       OR EXISTS (SELECT 1 FROM nickname_holds h
+                  WHERE h.nickname_key = :k AND h.user_id <> :me AND h.release_at > :now) AS taken
+FROM users u WHERE u.id = :me
+"""
+).bindparams(*_BINDS)
+
+# 얻는 키 `k`: 내 행(되돌리기)이나 풀린 남의 행을 지운다. 떠나는 키 `old`: 내 잡아 둔 행으로 둔다.
+# 이미 있으면 내 행이면 `release_at`만 새로, 풀린 남의 행이면 넘겨받는다. 안 풀린 남의 행이면 0행.
+# `k`와 `old`는 다른 키라 두 부분은 서로 다른 행을 다룬다.
+_HOLD_SQL: Final = sql_text(
+    """
+WITH gone AS (
+    DELETE FROM nickname_holds
+    WHERE nickname_key = :k AND (user_id = :me OR release_at <= :now)
+)
+INSERT INTO nickname_holds (nickname_key, user_id, release_at) VALUES (:old, :me, :release)
+ON CONFLICT (nickname_key) DO UPDATE
+    SET user_id = EXCLUDED.user_id, release_at = EXCLUDED.release_at
+    WHERE nickname_holds.user_id = EXCLUDED.user_id OR nickname_holds.release_at <= :now
+RETURNING 1
+"""
+).bindparams(
+    *_BINDS,
+    bindparam("old", type_=Text()),
+    bindparam("release", type_=DateTime(timezone=True)),
+)
+
+
+class _HeldByAnother(RuntimeError):
+    """떠나는 키를 다른 계정이 아직 안 풀린 채 잡아 두었다(API 밖 직접 쓰기). 503으로 끝난다."""
+
+
+def _changeable_at(changed_at: datetime | None, now: datetime) -> datetime | None:
+    """센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 할 수 있으면 None."""
+    if changed_at is None:
+        return None
+    at = changed_at + _HOLD_DAYS
+    return at if now < at else None
+
+
 async def set_nickname(
-    session: AsyncSession, user_id: uuid.UUID, nickname: str
-) -> str | NicknameTaken:
-    """`nickname`은 `parse_nickname`을 통과한 값이다. 바꾼 값 또는 `NicknameTaken`."""
+    session: AsyncSession, user_id: uuid.UUID, nickname: str, now: datetime
+) -> str | NicknameTaken | NicknameChangeTooSoon | ProfileRequired:
+    """계약 검사 3-6 뒤 바꾼 값. `nickname`은 `parse_nickname`을 통과한 값이다. 호출자가 계정 행을
+    FOR UPDATE로 잠갔다. 거절이면 아무것도 쓰지 않는다."""
+    require_aware(now)
     key = nickname_key_of(nickname)
     # 네임스페이스 "RETN", 둘째 키는 새 `nickname_key`에서 뽑는다(`_lock_key`).
     await advisory_xact_lock(session, RETN, _lock_key(key))
-    # 잠근 뒤의 문장은 READ COMMITTED 새 스냅샷이라, 앞서 잠갔던 요청이 커밋한 값을 본다.
-    taken = await session.scalar(
-        select(User.id).where(User.nickname_key == key, User.id != user_id).limit(1)
-    )
-    if taken is not None:
-        return NicknameTaken()
+    row = (await session.execute(_CHECK_SQL, {"me": user_id, "k": key, "now": now})).one()
+    if row.no_profile:
+        return ProfileRequired()
+    counted = False
+    hold = True
+    if row.same_key:
+        hold = False  # 3: 모양만 바꾼다
+    elif not row.my_hold:  # 4가 아니면 5·6: 센 바꾸기
+        if _changeable_at(row.changed_at, now) is not None:
+            return NicknameChangeTooSoon()
+        if row.taken:
+            return NicknameTaken()
+        counted = True
+    values: dict[str, object] = {"nickname": nickname, "nickname_key": key}
+    if counted:
+        values["nickname_changed_at"] = now
     await session.execute(
         update(User)
         .where(User.id == user_id)
-        .values(nickname=nickname, nickname_key=key)
+        .values(values)
         .execution_options(synchronize_session=False)
     )
     await session.execute(
@@ -269,6 +509,16 @@ async def set_nickname(
         .values(author_nickname=nickname)
         .execution_options(synchronize_session=False)
     )
+    if hold:
+        params = {
+            "me": user_id,
+            "k": key,
+            "now": now,
+            "old": row.old_key,
+            "release": now + _HOLD_DAYS,
+        }
+        if (await session.execute(_HOLD_SQL, params)).first() is None:
+            raise _HeldByAnother
     return nickname
 
 
@@ -297,12 +547,22 @@ _SAMPLE: Final = 512
 
 _RNG: Final = secrets.SystemRandom()
 
+# 센 바꾸기 간격(계약: 정확히 30 x 86400초). `_HOLD_DAYS`와 같아야 한다
+# (단위 테스트가 대조).
+_CHANGE_INTERVAL: Final = timedelta(days=30)
+_SUGGESTIONS: Final = 3
+_NOUN_PAIRS: Final = 64
+
+_RequestTable = type[IconCandidateRequest] | type[NicknameSuggestionRequest]
+
 
 @dataclass(frozen=True)
 class _Profile:
     nickname: str
     icon: Icon
     created: bool = False
+    # 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각(#76 2b). `get_profile`만 채운다.
+    changeable_at: datetime | None = None
 
 
 def parse_icon(raw: object) -> Icon | None:
@@ -396,32 +656,39 @@ def _stored_icon(values: tuple[int | None, ...]) -> Icon | None:
 # ---------------------------------------------------------------- 프로필 조회
 
 
-async def get_profile(session: AsyncSession, user_id: uuid.UUID) -> _Profile | None:
-    """보는 계정의 닉네임과 아이콘. 닉네임 짓기 전이면 None.
+async def get_profile(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> _Profile | None:
+    """보는 계정의 닉네임, 아이콘, 센 바꾸기를 할 수 있게 되는 시각. 닉네임 짓기 전이면 None.
 
-    둘은 함께 있거나 함께 없다(DB CHECK).
+    닉네임과 아이콘은 함께 있거나 함께 없다(DB CHECK).
     """
+    require_aware(now)
     row = (
-        await session.execute(select(User.nickname, *_icon_columns()).where(User.id == user_id))
+        await session.execute(
+            select(User.nickname, User.nickname_changed_at, *_icon_columns()).where(
+                User.id == user_id
+            )
+        )
     ).one()
-    nickname, *values = tuple(row)
+    nickname, changed_at, *values = tuple(row)
     icon = _stored_icon(tuple(values))
     if nickname is None or icon is None:
         return None
-    return _Profile(nickname, icon)
+    at = None if changed_at is None else changed_at + _CHANGE_INTERVAL
+    return _Profile(nickname, icon, changeable_at=at if at is not None and now < at else None)
 
 
 # ---------------------------------------------------------------- 처음 짓기
 
 
 async def create_profile(
-    session: AsyncSession, user_id: uuid.UUID, nickname: str, icon: Icon
+    session: AsyncSession, user_id: uuid.UUID, nickname: str, icon: Icon, now: datetime
 ) -> _Profile | str:
     """계약 검사 ④~⑥ 뒤 저장. `nickname`은 `parse_nickname`, `icon`은 `parse_icon`을
     통과한 값이다. 호출자가 계정 행을 FOR UPDATE로 잠갔다. 거절이면 오류 코드 문자열.
 
     저장했으면 `created=True`, 같은 것이 이미 저장돼 있으면(다시 보낸 요청) `created=False`.
     """
+    require_aware(now)
     key = nickname_key_of(nickname)
     icon_key = _icon_key_of(icon)
     # 왼쪽부터 평가: RETN → RETI (모듈 설명 참고).
@@ -434,9 +701,14 @@ async def create_profile(
                 User.nickname,
                 User.nickname_key,
                 *_icon_columns(),
-                exists()
-                .where(other.nickname_key == key, other.id != user_id)
-                .label("nickname_taken"),
+                or_(
+                    exists().where(other.nickname_key == key, other.id != user_id),
+                    exists().where(
+                        NicknameHold.nickname_key == key,
+                        NicknameHold.user_id != user_id,
+                        NicknameHold.release_at > now,
+                    ),
+                ).label("nickname_taken"),
                 exists().where(other.icon_key == icon_key, other.id != user_id).label("icon_taken"),
             ).where(User.id == user_id)
         )
@@ -502,44 +774,119 @@ def _limit_release(times: list[datetime], now: datetime) -> datetime | None:
     return max(releases) if releases else None
 
 
+async def _limited(
+    session: AsyncSession, table: _RequestTable, user_id: uuid.UUID, now: datetime
+) -> Limited | None:
+    """`table`의 수락 기록으로 요청 제한을 센다(쿼리 1개). 걸렸으면 `Limited`."""
+    times = list(
+        (
+            await session.scalars(
+                select(table.requested_at)
+                .where(
+                    table.user_id == user_id,
+                    table.requested_at > now - _RETENTION,
+                    table.requested_at <= now,
+                )
+                .order_by(table.requested_at)
+            )
+        ).all()
+    )
+    release = _limit_release(times, now)
+    return None if release is None else Limited(seconds_until(release, now))
+
+
+async def _record(
+    session: AsyncSession, table: _RequestTable, user_id: uuid.UUID, now: datetime
+) -> None:
+    """수락 기록 한 행을 남기고 그 계정의 1시간 지난 행을 지운다(한 문장)."""
+    gone = (
+        delete(table)
+        .where(table.user_id == user_id, table.requested_at <= now - _RETENTION)
+        .cte("gone")
+    )
+    await session.execute(insert(table).values(user_id=user_id, requested_at=now).add_cte(gone))
+
+
 async def icon_candidates(
     session: AsyncSession, user_id: uuid.UUID, now: datetime
 ) -> list[Icon] | Limited:
     """안 쓰인 비교 키의 아이콘 8개(남은 키가 적으면 남은 것 모두). 호출자가 계정 행을 FOR UPDATE로
     잠갔다. 제한에 걸리면 `Limited`이고 아무것도 쓰지 않는다."""
     require_aware(now)
-    times = list(
-        (
-            await session.scalars(
-                select(IconCandidateRequest.requested_at)
-                .where(
-                    IconCandidateRequest.user_id == user_id,
-                    IconCandidateRequest.requested_at > now - _RETENTION,
-                    IconCandidateRequest.requested_at <= now,
-                )
-                .order_by(IconCandidateRequest.requested_at)
-            )
-        ).all()
-    )
-    release = _limit_release(times, now)
-    if release is not None:
-        return Limited(seconds_until(release, now))
+    limited = await _limited(session, IconCandidateRequest, user_id, now)
+    if limited is not None:
+        return limited
 
     keys = [_key_of_number(n) for n in _RNG.sample(range(_KEY_SPACE), _SAMPLE)]
     free = list((await session.scalars(_CANDIDATE_SQL, {"keys": keys})).all())
 
-    gone = (
-        delete(IconCandidateRequest)
-        .where(
-            IconCandidateRequest.user_id == user_id,
-            IconCandidateRequest.requested_at <= now - _RETENTION,
-        )
-        .cte("gone")
-    )
-    await session.execute(
-        insert(IconCandidateRequest).values(user_id=user_id, requested_at=now).add_cte(gone)
-    )
+    await _record(session, IconCandidateRequest, user_id, now)
     return [_icon_of_key(k) for k in free[:_CANDIDATES]]
+
+
+# ---------------------------------------------------------------- 닉네임 제안
+
+# 후보 키 중 다른 계정의 지금 키도, 다른 계정의 안 풀린 잡아 둔 키도 아닌 것을 보낸 순서대로
+# 앞에서 3개(`_SUGGESTIONS`).
+_SUGGESTION_SQL: Final = sql_text(
+    """
+SELECT c.k FROM unnest(:keys) WITH ORDINALITY AS c(k, o)
+WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.nickname_key = c.k AND u.id <> :me)
+  AND NOT EXISTS (SELECT 1 FROM nickname_holds h
+                  WHERE h.nickname_key = c.k AND h.user_id <> :me AND h.release_at > :now)
+ORDER BY c.o
+LIMIT 3
+"""
+).bindparams(
+    bindparam("keys", type_=ARRAY(Text)),
+    bindparam("me", type_=Uuid()),
+    bindparam("now", type_=DateTime(timezone=True)),
+)
+
+
+def _suggestion_candidates(nickname: str, rng: secrets.SystemRandom) -> dict[str, str]:
+    """비교 키 → 후보. `M + B`(꾸밈말 전부, 무작위 순서)가 먼저, 그 뒤 `M + N` 무작위 쌍.
+
+    `nickname`은 `parse_nickname`을 통과한 값이다. 사전은 넣은 순서를 지킨다.
+    """
+    modifiers, nouns = suggestion_words()
+    b = nickname.replace(" ", "")
+    pairs = len(modifiers) * len(nouns)
+    shapes = [f"{m} {b}" for m in rng.sample(modifiers, len(modifiers))] + [
+        f"{modifiers[i // len(nouns)]} {nouns[i % len(nouns)]}"
+        for i in rng.sample(range(pairs), min(_NOUN_PAIRS, pairs))
+    ]
+    out: dict[str, str] = {}
+    seen = {nickname_key_of(nickname)}
+    for candidate in shapes:
+        if parse_nickname(candidate) != candidate:
+            continue
+        key = nickname_key_of(candidate)
+        if key not in seen:
+            seen.add(key)
+            out[key] = candidate
+    return out
+
+
+async def nickname_suggestions(
+    session: AsyncSession, user_id: uuid.UUID, nickname: str, now: datetime
+) -> list[str] | Limited:
+    """닉네임 제안 0-3개. `nickname`은 `parse_nickname`을 통과한 값이다. 호출자가 계정 행을
+    FOR UPDATE로 잠갔다. 제한에 걸리면 `Limited`이고 아무것도 쓰지 않는다."""
+    require_aware(now)
+    limited = await _limited(session, NicknameSuggestionRequest, user_id, now)
+    if limited is not None:
+        return limited
+
+    candidates = _suggestion_candidates(nickname, _RNG)
+    free = (
+        await session.scalars(
+            _SUGGESTION_SQL, {"keys": list(candidates), "me": user_id, "now": now}
+        )
+    ).all()
+
+    await _record(session, NicknameSuggestionRequest, user_id, now)
+    return [candidates[k] for k in free[:_SUGGESTIONS]]
 
 
 # ---------------------------------------------------------------- 계정 삭제
