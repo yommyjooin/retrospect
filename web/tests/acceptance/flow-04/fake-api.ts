@@ -405,7 +405,7 @@ export class FakeApi {
 				if (!s) return { status: 404, body: { error: 'not_found' } };
 				if (this.visibleBefore(s).length >= 30) return { status: 409, body: { error: 'too_many_questions' } };
 				const zone = (body['zone'] as Zone | undefined) ?? 'present';
-				const nq = { ...q(String(body['text'] ?? ''), zone), position: 0 };
+				const nq = { ...q(typeof body['text'] === 'string' ? body['text'] : '', zone), position: 0 };
 				// 고른 구역 맨 끝(flows 5 "보탠 뒤", 시안 2-6)
 				const lastIdx = s.questions.reduce(
 					(acc, x, i) => (x.answer_phase === 'before_reveal' && zoneRank(x.zone) <= zoneRank(zone) ? i : acc),
@@ -507,8 +507,8 @@ export class FakeApi {
 				visibility,
 				revealAt: new Date(reveal).toISOString(),
 				questionSet: (b['question_set'] as QuestionSet | undefined) ?? 'custom',
-				questions: before.map((x) => q(String(x['text']).trim(), (x['zone'] as Zone | undefined) ?? null)),
-				revealQuestion: String(items.find((x) => x['answer_phase'] === 'after_reveal')?.['text'] ?? '')
+				questions: before.map((x) => q(textOf(x['text']).trim(), (x['zone'] as Zone | undefined) ?? null)),
+				revealQuestion: textOf(items.find((x) => x['answer_phase'] === 'after_reveal')?.['text'])
 			},
 			this.nickname ?? OWNER_NICKNAME
 		);
@@ -546,6 +546,8 @@ export class FakeApi {
 		return { status: 200, body: { season: s } };
 	}
 }
+
+const textOf = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 function zoneRank(z: Zone | null): number {
 	return z === 'past' ? 0 : z === 'present' ? 1 : z === 'future' ? 2 : 3;

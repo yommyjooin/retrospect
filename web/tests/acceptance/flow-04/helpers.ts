@@ -134,8 +134,7 @@ export async function setDateTime(scope: Page | Locator, date: string, time: str
 			.first()
 			.evaluate((el, v) => {
 				const input = el as HTMLInputElement;
-				const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-				setter?.call(input, v);
+				input.value = v;
 				input.dispatchEvent(new Event('input', { bubbles: true }));
 				input.dispatchEvent(new Event('change', { bubbles: true }));
 			}, value);
