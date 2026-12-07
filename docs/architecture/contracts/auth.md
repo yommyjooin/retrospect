@@ -153,6 +153,22 @@
 - 정하지 않는 것: 허용 출처가 목록 밖의 메서드·헤더를 묻는 사전 요청, `Origin` 없는 `OPTIONS`의 상태 코드와 헤더(브라우저가 막는다). `Vary`에 `Origin`이 더 있는 것(`Origin` 없는 요청의 응답 포함)은 허용한다.
 - `Origin` 헤더가 있는 요청의 응답(사전 요청 포함)은 `Vary` 헤더 값에 `Origin`이 들어 있다.
 
+### 기본 주소 직접 접근 막기 (`ORIGIN_SECRET`, #80 Worker, 2026-12-06 대표 승인)
+
+API는 Cloudflare Worker(`api.retro.dogu.im`, `docs/ops/domain.md`)를 거쳐서만 받는다. Worker는 요청에 헤더 `X-Origin-Secret`을 붙인다.
+
+- `create_app()`이 불릴 때 환경 변수 `ORIGIN_SECRET`을 한 번 읽는다. 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운다.
+  - 없거나, 비었거나, 공백류뿐이면 **검사하지 않는다**(로컬·테스트).
+  - 남은 값이 ASCII 영문·숫자·`-`·`_`만으로 된 32자 이상이면 그 값이 **비밀값**이다.
+  - 그 밖(31자 이하, 다른 글자)이면 **막는 쪽**이다: 아래 검사에서 어떤 헤더 값도 맞지 않는 것으로 본다. 이때 `WARNING` 한 줄을 남기고 값은 남기지 않는다. 앱은 뜬다.
+- 검사하는 경우, `/health`를 뺀 모든 요청(사전 요청, `/health/db`, 없는 경로 포함)은 HTTP 서버(uvicorn)가 앱에 넘긴 헤더 `X-Origin-Secret` 값이 비밀값과 정확히 같아야 한다. 앱은 앞뒤 공백을 지우지 않고 비교한다. HTTP 서버가 값의 앞뒤 공백을 먼저 지울 수 있는데(HTTP 규칙), 이것은 우회가 아니다: 통과하려면 비밀값 자체를 알아야 한다. 없거나 다르면 `404 {"error": "not_found"}`이다.
+  - 이 `404`는 모든 검사(준비 안 됨·발송기 없음 `503`, CSRF `403`, `400`, `401` …)보다 먼저다. 요청을 처리하지 않는다: DB에 쓰지 않고 문자를 보내지 않는다.
+  - 이 `404` 응답에는 `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials`, 세션 쿠키 `Set-Cookie`가 없다.
+  - 비교는 값에 따라 시간이 달라지지 않는 방식(`hmac.compare_digest`)으로 한다(테스트하지 않음).
+- `/health`는 언제나 검사하지 않는다(Cloud Run 프로브는 헤더 없이 컨테이너로 바로 온다).
+- WebSocket 연결 요청(`Upgrade: websocket`)도 같은 검사를 받는다. 비밀이 맞지 않으면 연결을 열지 않고 HTTP `404`로 거절한다(본문은 정하지 않는다). `/health` 면제는 HTTP 요청에만 적용한다. 우리 API에는 WebSocket 엔드포인트가 없다(2026-12-06 대표 결정).
+- 헤더 `X-Origin-Secret` 값과 `ORIGIN_SECRET` 값은 응답 본문·헤더와 로그(모든 로거, 모든 레벨) 어디에도 나오지 않는다.
+
 ### 캐시 금지
 
 - `/health`, `/health/db`와 사전 요청을 뺀 모든 응답(성공, `4xx`, `5xx`, 없는 경로의 `404` 포함)에 `Cache-Control: no-store`가 있다.
