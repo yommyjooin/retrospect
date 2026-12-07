@@ -161,6 +161,14 @@ class Season(Base):
             text("created_at DESC"),
             "id",
         ),
+        # 공개일 예약 작업의 대상 조회(`reveal_at <= now`, 아직 고정 전, `(reveal_at, id)` keyset,
+        # #173 0012). 고정된 시즌은 빠지므로 작게 남는다.
+        Index(
+            "ix_seasons_reveal_at_unfixed",
+            "reveal_at",
+            "id",
+            postgresql_where=text("roster_fixed_at IS NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -186,6 +194,9 @@ class Season(Base):
     question_set: Mapped[str] = mapped_column(
         Text().evaluates_none(), nullable=False, server_default=_QUESTION_SET_DEFAULT
     )
+    # #173: 얼굴 장식 명단을 고정한 작업의 `clock()` 값. NULL = 아직 고정 전. 한 번 정해지면 바뀌지
+    # 않고, 정해진 시즌은 `clock()`과 상관없이 공개로 본다(contracts/reveal-job.md, 0012).
+    roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 @event.listens_for(Season, "init")
@@ -242,6 +253,25 @@ class Answer(Base):
     )
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
+
+
+class OrnamentRoster(Base):
+    """얼굴 장식 명단 한 줄(#173, contracts/reveal-job.md "데이터"): 시즌의 공개 전 참여자 한 명.
+
+    공개일 예약 작업(`app.jobs.reveal`)만 넣는다. `first_answered_at`은 고정하는 순간 남아 있던 그
+    계정의 그 시즌 공개 전 답 중 가장 이른 `created_at`이다. 계정·시즌을 지우면 함께 지워진다(FK
+    CASCADE). 시즌 FK 인덱스는 기본 키 앞부분이 겸한다.
+    """
+
+    __tablename__ = "ornament_rosters"
+
+    season_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    first_answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 # ---------------------------------------------------------------- 인증 (contracts/auth.md)
