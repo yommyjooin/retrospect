@@ -8,6 +8,7 @@
 // - 시즌 주인 닉네임(owner_nickname): 솔방울. (#99)
 // - 시즌에 people_count가 있다(답 개수 없음). (#76)
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
+// - 참여자의 첫 시즌 요약은 has_new_answers: true, 그 뒤는 false(다녀간 때를 기록한 것처럼, 숫자 없음). (#168)
 import { delay, http, HttpResponse } from 'msw';
 import { err, OTHERS, QUESTIONS, state, unauthorized, type Icon } from './state';
 
@@ -86,9 +87,12 @@ export const seasonHandlers = [
 						question_id: q.id,
 						has_mine: state.mine.some((a) => a.question_id === q.id)
 					})),
-					participants: people()
+					participants: people(),
+					// #168 임시 이름(features/answer pending-wire.ts). 새로고침하면 메모리 상태가 처음으로 돌아간다
+					has_new_answers: !state.newAnswersShown
 				}
 			: null;
+		if (summary) state.newAnswersShown = true;
 		return HttpResponse.json({ season: season(), viewer: { is_owner: false, is_participant: participant() }, summary });
 	})
 ];

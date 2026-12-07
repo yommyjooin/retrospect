@@ -10,9 +10,6 @@ export type {
 	LoadFailure,
 	ViewerResult
 } from './invite';
-export { entryBubble, inviteBubbleSeen } from './bubbles';
-export type { EntryBubble } from './bubbles';
-export { default as Yard } from './Yard.svelte';
 export { default as LinkError } from './LinkError.svelte';
 export { default as Offline } from './Offline.svelte';
 export { default as Loading } from './Loading.svelte';
