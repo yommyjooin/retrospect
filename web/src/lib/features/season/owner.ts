@@ -1,0 +1,236 @@
+// 시즌 주인의 시즌(계약 seasons GET /seasons, GET /seasons/{season_id} + #171 모의 키·관리 요청, manage-wire.ts).
+// 시즌 주인의 시즌 찾기: GET /seasons(내 시즌)에서 invite_code로 찾는다. 혼자 시즌은 GET /invites/{code}가 404라 이 길만 된다(#171).
+// 화면 모델에는 개수를 넣지 않는다(질문별 "답 있음" 여부만, 12-06 11차).
+import { send, type ApiPath, type IconWire } from '#lib/api/index.js';
+import { startSession } from '#lib/features/auth/index.js';
+import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
+import {
+	MANAGE_PATHS,
+	type AddQuestionBodyWire,
+	type OwnedSeasonPageWire,
+	type OwnedSeasonResultWire,
+	type OwnedSeasonWire,
+	type PatchQuestionBodyWire,
+	type PatchSeasonBodyWire,
+	type QuestionSetWire,
+	type VisibilityWire,
+	type ZoneWire
+} from './manage-wire';
+import { DAY_MS } from './when';
+
+export interface OwnedQuestion {
+	readonly id: string;
+	readonly position: number;
+	readonly text: string;
+	readonly phase: 'before_reveal' | 'after_reveal';
+	/** 공개일 질문은 null */
+	readonly zone: ZoneWire | null;
+	readonly archived: boolean;
+	/** 답이 하나 이상 있다(개수 아님) */
+	readonly hasAnswers: boolean;
+}
+
+export interface OwnedPerson {
+	readonly nickname: string;
+	readonly icon: IconWire;
+	readonly isMe: boolean;
+}
+
+export interface OwnedSeason {
+	readonly id: string;
+	readonly code: string;
+	readonly title: string;
+	readonly theme: string | null;
+	readonly revealAt: string;
+	readonly transitionAt: string;
+	readonly visibility: VisibilityWire;
+	readonly questionSet: QuestionSetWire | null;
+	readonly closed: boolean;
+	/** 나 말고 남긴 답 행이 있다(개수 아님) */
+	readonly othersAnswered: boolean;
+	/** position 오름차순 */
+	readonly questions: readonly OwnedQuestion[];
+	/** 나 먼저 → 가나다순 */
+	readonly people: readonly OwnedPerson[];
+}
+
+const collator = new Intl.Collator('ko');
+
+export function toOwned(w: OwnedSeasonWire): OwnedSeason {
+	const people = (w.people ?? []).map((p) => ({ nickname: p.nickname, icon: p.icon, isMe: p.is_me }));
+	people.sort((a, b) => (a.isMe !== b.isMe ? (a.isMe ? -1 : 1) : collator.compare(a.nickname, b.nickname)));
+	return {
+		id: w.id,
+		code: w.invite_code,
+		title: w.title,
+		theme: w.theme,
+		revealAt: w.reveal_at,
+		transitionAt: w.transition_at ?? new Date(Date.parse(w.reveal_at) + 14 * DAY_MS).toISOString(),
+		visibility: w.visibility === 'private' ? 'private' : 'link',
+		questionSet: w.question_set ?? null,
+		closed: w.closed ?? false,
+		othersAnswered: w.others_answered ?? false,
+		questions: [...w.questions]
+			.sort((a, b) => a.position - b.position)
+			.map((q) => ({
+				id: q.id,
+				position: q.position,
+				text: q.text,
+				phase: q.answer_phase,
+				zone: q.answer_phase === 'after_reveal' ? null : (q.zone ?? null),
+				archived: q.archived ?? false,
+				hasAnswers: q.has_answers ?? false
+			})),
+		people
+	};
+}
+
+export type OwnedResult =
+	| { kind: 'ok'; season: OwnedSeason }
+	| { kind: 'not_found' }
+	| { kind: 'unauthorized' }
+	| { kind: 'failed'; reason: 'no_response' | 'server' };
+
+const PAGE_LIMIT = 50;
+
+/** 내 시즌에서 초대 코드(보여주는 형 XXXX-XXXX)로 찾는다. 없으면 not_found(남의 시즌·지운 시즌·주인 없는 시즌) */
+export async function findOwnedSeason(code: string): Promise<OwnedResult> {
+	const api = await startSession();
+	let cursor: string | undefined;
+	for (let page = 0; page < 40; page += 1) {
+		const res = await send<OwnedSeasonPageWire>(api, 'GET', '/seasons', {
+			query: { limit: PAGE_LIMIT, cursor }
+		});
+		if (!res.ok) {
+			if (res.status === 401) return { kind: 'unauthorized' };
+			return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
+		}
+		const hit = res.data.seasons.find((s) => s.invite_code === code);
+		if (hit) return { kind: 'ok', season: toOwned(hit) };
+		if (res.data.next_cursor === null) return { kind: 'not_found' };
+		cursor = res.data.next_cursor;
+	}
+	return { kind: 'not_found' };
+}
+
+/** 시즌 주인 마당(혼자 시즌 포함)에 쓰는 모양. 보관한 질문은 마당에 없다 */
+export function ownerYard(s: OwnedSeason): { season: InviteSeason; viewer: SeasonViewer } {
+	const participants: SeasonParticipant[] = s.people.map((p) => ({ nickname: p.nickname, isMe: p.isMe, icon: p.icon }));
+	return {
+		season: {
+			code: s.code,
+			title: s.title,
+			revealAt: s.revealAt,
+			questions: s.questions
+				.filter((q) => !q.archived)
+				.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.phase })),
+			peopleCount: 0
+		},
+		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set() }
+	};
+}
+
+// --- 관리 상태(flows 10-B 표, 10-C) ---
+
+export function isRevealed(s: OwnedSeason, nowMs: number): boolean {
+	return nowMs >= Date.parse(s.revealAt);
+}
+
+export interface ManageRules {
+	readonly title: boolean;
+	readonly revealAt: boolean;
+	readonly revealQuestion: boolean;
+	readonly transitionAt: boolean;
+	readonly visibility: boolean;
+	readonly invite: boolean;
+	/** 질문 더하기·고치기·순서(공개 전·열린 시즌) */
+	readonly addQuestions: boolean;
+	readonly bottom: 'delete' | 'close' | 'reopen' | null;
+}
+
+export function manageRules(s: OwnedSeason, nowMs: number): ManageRules {
+	const revealed = isRevealed(s, nowMs);
+	const passed = nowMs >= Date.parse(s.transitionAt);
+	return {
+		// 공개 후·닫힌 시즌도 된다(추천, ❓Q10-14 추천 A)
+		title: true,
+		revealAt: !revealed && !s.closed,
+		revealQuestion: !revealed && !s.closed,
+		transitionAt: !passed,
+		// 공개 전에만. 링크 → 혼자는 남의 답이 없을 때만(12-06 13·14차)
+		visibility: !revealed && (s.visibility === 'private' || !s.othersAnswered),
+		invite: s.visibility === 'link',
+		addQuestions: !revealed && !s.closed,
+		bottom: s.closed ? (revealed ? null : 'reopen') : s.othersAnswered ? 'close' : 'delete'
+	};
+}
+
+/** 질문 글을 고칠 수 있나: 공개 전, 열린 시즌, 답이 없는 공개 전 질문(12-04 Q5-4·Q5-7) */
+export function questionEditable(s: OwnedSeason, q: OwnedQuestion, nowMs: number): boolean {
+	return !isRevealed(s, nowMs) && !s.closed && !q.hasAnswers;
+}
+
+/** 보이는 공개 전 질문(30개 셈: 보관한 질문·공개일 질문은 세지 않는다, Q5-12 B) */
+export function visibleBefore(s: OwnedSeason): OwnedQuestion[] {
+	return s.questions.filter((q) => q.phase === 'before_reveal' && !q.archived);
+}
+
+// --- 관리 요청(#171 모의 이름) ---
+
+/** refused.code는 ManageErrorWire(manage-wire.ts) 중 하나이거나 계약 밖 코드 */
+export type ManageResult =
+	| { kind: 'ok'; season: OwnedSeason }
+	| { kind: 'refused'; code: string }
+	| { kind: 'unauthorized' }
+	| { kind: 'offline' }
+	| { kind: 'failed' };
+
+async function manage(
+	method: 'POST' | 'PATCH' | 'DELETE',
+	path: ApiPath,
+	params: Record<string, string>,
+	body?: unknown
+): Promise<ManageResult> {
+	const api = await startSession();
+	const res = await send<OwnedSeasonResultWire>(api, method, path, { params, body });
+	if (res.ok) return { kind: 'ok', season: toOwned(res.data.season) };
+	if (res.status === 0) return { kind: 'offline' };
+	if (res.status === 401) return { kind: 'unauthorized' };
+	if (res.status === 400 || res.status === 409) return { kind: 'refused', code: res.error };
+	return { kind: 'failed' };
+}
+
+export const patchSeason = (id: string, body: PatchSeasonBodyWire) =>
+	manage('PATCH', MANAGE_PATHS.season, { season_id: id }, body);
+
+export const addQuestion = (id: string, body: AddQuestionBodyWire) =>
+	manage('POST', MANAGE_PATHS.questions, { season_id: id }, body);
+
+export const patchQuestion = (id: string, questionId: string, body: PatchQuestionBodyWire) =>
+	manage('PATCH', MANAGE_PATHS.question, { season_id: id, question_id: questionId }, body);
+
+export const deleteQuestion = (id: string, questionId: string) =>
+	manage('DELETE', MANAGE_PATHS.question, { season_id: id, question_id: questionId });
+
+export const closeSeason = (id: string) => manage('POST', MANAGE_PATHS.close, { season_id: id });
+
+export const reopenSeason = (id: string) => manage('POST', MANAGE_PATHS.reopen, { season_id: id });
+
+export type DeleteSeasonResult =
+	| { kind: 'deleted' }
+	/** 409 others_answered: 지우는 사이 누가 남겼다 → 닫기 확인(C-19) */
+	| { kind: 'others_answered' }
+	| { kind: 'unauthorized' }
+	| { kind: 'offline' }
+	| { kind: 'failed' };
+
+/** DELETE /seasons/{id}(#171 모의). 204 */
+export async function deleteSeason(id: string): Promise<DeleteSeasonResult> {
+	const api = await startSession();
+	const res = await send(api, 'DELETE', MANAGE_PATHS.season, { params: { season_id: id } });
+	if (res.ok) return { kind: 'deleted' };
+	if (res.status === 0) return { kind: 'offline' };
+	if (res.status === 401) return { kind: 'unauthorized' };
+	if (res.error === 'others_answered') return { kind: 'others_answered' };
+	return { kind: 'failed' };
+}

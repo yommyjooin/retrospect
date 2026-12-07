@@ -8,6 +8,7 @@
   - 없는 것: 인원수, 답 개수, ← 와 아래 탭(로그인 전 ❓Q0-5).
 -->
 <script lang="ts">
+	import type { Snippet } from 'svelte';
 	import { cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { EntryBubble } from './bubbles';
@@ -21,9 +22,11 @@
 		/** 말풍선이 닫혔다(눌림, 키, 2.5초) */
 		onbubbleclose: (kind: 'invite' | 'hint') => void;
 		onTree: () => void;
+		/** 머리를 바꿔 끼운다(시즌 주인 머리 OwnerHead, #171). 없으면 시즌 이름만 */
+		head?: Snippet;
 	};
 
-	let { season, participants, bubble, onbubbleclose, onTree }: Props = $props();
+	let { season, participants, bubble, onbubbleclose, onTree, head }: Props = $props();
 
 	const SEATS = 10;
 	const HINT_MS = 2500;
@@ -124,9 +127,13 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<header class="head">
-		<h1>{season.title}</h1>
-	</header>
+	{#if head}
+		{@render head()}
+	{:else}
+		<header class="head">
+			<h1>{season.title}</h1>
+		</header>
+	{/if}
 	<p class="chip">{messages.revealChip(day)}</p>
 </div>
 

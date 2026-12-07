@@ -3,9 +3,11 @@
   이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·말풍선, answer: 시트·글쓰기·남기기, auth: 로그인)에 있다.
   기록(shallow routing, App.PageState): 마당 {} → 질문 시트 {sheet} → 글쓰기 {sheet, writer} → 로그인 시트 {sheet, writer, login}.
   닫기는 history.back(). 남기면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
+  시즌 주인(#171): 머리를 OwnerHead로 바꿔 끼운다(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음). 공유는 초대 시트 {sheet: invite}.
+  혼자 시즌은 GET /invites/{code}가 404라 로그인했으면 내 시즌(GET /seasons)에서 찾는다.
 -->
 <script lang="ts">
-	import { pushState, replaceState } from '$app/navigation';
+	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import type { MyAnswer } from '#lib/api/index.js';
@@ -21,7 +23,12 @@
 	import { auth, checkSession, LoginSheet, markLoggedOut } from '#lib/features/auth/index.js';
 	import {
 		entryBubble,
+		findOwnedSeason,
+		InviteSheet,
 		inviteBubbleSeen,
+		OwnerHead,
+		ownerYard,
+		type SeasonVisibility,
 		LinkError,
 		Loading,
 		loadInvite,
@@ -47,6 +54,8 @@
 	let myAnswers = $state<MyAnswer[]>([]);
 	let bubble = $state<EntryBubble>(null);
 	let entered: string | null = null;
+	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
+	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -82,8 +91,22 @@
 			return;
 		}
 		const [res] = await Promise.all([loadInvite(code), checkSession()]);
+		owner = null;
 		if (res.kind === 'not_found') {
-			view = 'link_error';
+			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
+			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
+			if (own?.kind !== 'ok') {
+				view = 'link_error';
+				return;
+			}
+			const y = ownerYard(own.season);
+			season = y.season;
+			viewer = y.viewer;
+			myAnswers = [];
+			entered = y.season.code;
+			owner = { visibility: own.season.visibility };
+			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: false });
+			view = 'yard';
 			return;
 		}
 		if (res.kind === 'failed') {
@@ -95,6 +118,7 @@
 		entered = res.value.code;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
+		owner = viewer?.isOwner ? { visibility: 'link' } : null;
 		bubble = await entryBubble(res.value.code, {
 			isParticipant: (viewer?.isParticipant ?? false) || (viewer?.isOwner ?? false),
 			hasAnswer: answered.size > 0
@@ -107,6 +131,17 @@
 		if (entered !== null && normalizeInviteCode(raw) === entered) return;
 		void enter(raw);
 	});
+
+	// --- 시즌 주인 머리·초대 시트(#171) ---
+	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && owner?.visibility === 'link');
+
+	function openInvite() {
+		void pushState('', { sheet: { id: 'invite', size: 'base' } });
+	}
+
+	function openManage() {
+		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }));
+	}
 
 	function closeBubble(kind: 'invite' | 'hint') {
 		bubble = null;
@@ -239,7 +274,26 @@
 {:else if view === 'load_failed'}
 	<Offline reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
-	<Yard {season} participants={viewer?.participants ?? []} {bubble} onbubbleclose={closeBubble} onTree={openSheet} />
+	<Yard
+		{season}
+		participants={viewer?.participants ?? []}
+		{bubble}
+		onbubbleclose={closeBubble}
+		onTree={openSheet}
+		head={owner ? ownerHead : undefined}
+	/>
+	{#snippet ownerHead()}
+		<OwnerHead
+			title={season?.title ?? ''}
+			canShare={owner?.visibility === 'link'}
+			onback={() => void goto(resolve('/'))}
+			onshare={openInvite}
+			onmanage={openManage}
+		/>
+	{/snippet}
+	{#if inviteOpen}
+		<InviteSheet code={season.code} onclose={() => history.back()} />
+	{/if}
 	{#if sheetOpen}
 		<QuestionSheet
 			questions={season.questions}
