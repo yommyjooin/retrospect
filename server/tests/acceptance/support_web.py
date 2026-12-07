@@ -22,6 +22,7 @@ import httpx
 from tests.acceptance.support import _auth_headers, new_phone
 from tests.acceptance.support_answers import Person
 from tests.acceptance.support_delete import DeleteApi
+from tests.acceptance.support_icons import fresh_icon
 
 __all__ = [
     "FORBIDDEN",
@@ -215,7 +216,12 @@ class WebApi(DeleteApi):
         )
 
     def web_login(self, phone: str | None = None, nickname: str | None = None) -> Person:
-        """웹 요청으로 로그인한다(200·쿠키 발급 확인). `Person.token`은 쿠키 값이다."""
+        """웹 요청으로 로그인한다(200·쿠키 발급 확인). `Person.token`은 쿠키 값이다.
+
+        `nickname`이 있으면 준비 단계로 쿠키 세션의 `POST /me/profile`로 처음 짓는다(201 확인,
+        아이콘은 `fresh_icon`). `PUT /me/nickname`은 처음 짓기 전이면 `409 profile_required`다
+        (`contracts/answers.md`, #76 2a).
+        """
         phone = phone or new_phone()
         code = self.issue(phone)
         r = self.web_verify(phone, code)
@@ -223,9 +229,15 @@ class WebApi(DeleteApi):
         token = assert_issued_cookie(r)
         p = Person(phone=phone, token=token, user_id=r.json()["user"]["id"])
         if nickname is not None:
-            put = self.send("PUT", "/me/nickname", cookie=token, json={"nickname": nickname})
-            assert put.status_code == 200, put.text
-            p.nickname = put.json()["nickname"]
+            made = self.send(
+                "POST",
+                "/me/profile",
+                cookie=token,
+                json={"nickname": nickname, "icon": fresh_icon()},
+            )
+            assert made.status_code == 201, made.text
+            p.nickname = made.json()["nickname"]
+            p.icon = made.json()["icon"]
         return p
 
 

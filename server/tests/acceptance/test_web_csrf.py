@@ -34,6 +34,7 @@ from tests.acceptance.support import (
 )
 from tests.acceptance.support_answers import Person
 from tests.acceptance.support_delete import DeleteApi
+from tests.acceptance.support_icons import fresh_icon
 from tests.acceptance.support_web import (
     FORBIDDEN,
     ORIGIN,
@@ -141,6 +142,8 @@ def test_every_state_changing_method_from_a_cookie_is_csrf_checked(web: WebApi) 
     answer = web.answer(guest, code, qid, "처음 답")
     calls: list[tuple[str, str, object]] = [
         ("PUT", "/me/nickname", {"nickname": "바뀐이름"}),
+        ("POST", "/me/profile", {"nickname": "바뀐이름", "icon": fresh_icon()}),
+        ("POST", "/me/icon-candidates", None),
         ("POST", f"/invites/{code}/answers", {"question_id": qid, "body": "또"}),
         ("PATCH", f"/answers/{answer['id']}", {"body": "고친 답"}),
         ("DELETE", f"/answers/{answer['id']}", None),
@@ -158,9 +161,33 @@ def test_every_state_changing_method_from_a_cookie_is_csrf_checked(web: WebApi) 
         assert r.status_code == 403, (method, path, "no X-Client", r.status_code, r.text)
     assert len(web.sender.sent) == sent_before, "403 요청은 문자를 보내지 않는다"
     assert web.get_nickname(guest.token).json()["nickname"] == "손님"
+    # 처음 짓기만 했고 403인 PUT은 센 바꾸기가 아니므로 `nickname_changeable_at`은 null이다
+    # (`contracts/answers.md` `GET /me/profile`, #76 2b).
+    assert web.get_profile(guest.token).json() == {
+        "nickname": "손님",
+        "icon": guest.icon,
+        "nickname_changeable_at": None,
+    }
     items = web.answers_all(guest, code)
     assert [(a["id"], a["body"]) for a in items] == [(answer["id"], "처음 답")]
     assert web.me(guest.token).status_code == 200
+
+
+def test_a_cookie_first_profile_without_csrf_pass_is_403_and_saves_nothing(web: WebApi) -> None:
+    p = web.web_login()
+    body = {"nickname": "처음", "icon": fresh_icon()}
+    assert_forbidden(
+        web.send("POST", "/me/profile", cookie=p.token, json=body, origin="https://evil.example")
+    )
+    assert_forbidden(web.send("POST", "/me/profile", cookie=p.token, json=body, origin=None))
+    assert_forbidden(web.send("POST", "/me/profile", cookie=p.token, json=body, x_client=None))
+    assert web.get_profile(p.token).json() == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+    }
+    ok = web.send("POST", "/me/profile", cookie=p.token, json=body)
+    assert ok.status_code == 201, ok.text
 
 
 def test_get_requests_with_a_cookie_and_a_bad_origin_are_not_403(web: WebApi) -> None:
@@ -172,6 +199,7 @@ def test_get_requests_with_a_cookie_and_a_bad_origin_are_not_403(web: WebApi) ->
         "/seasons",
         f"/seasons/{season['id']}",
         "/me/nickname",
+        "/me/profile",
         "/me/delete/preview",
         f"/invites/{code}/summary",
         f"/invites/{code}/answers",

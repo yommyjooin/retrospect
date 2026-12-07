@@ -44,6 +44,7 @@ from tests.acceptance.support import (
     season_body,
     tables_renamed,
 )
+from tests.acceptance.support_icons import fresh_icon, icon_columns
 
 SEC = timedelta(seconds=1)
 NOT_FOUND = {"error": "not_found"}
@@ -290,7 +291,9 @@ async def add_answers(make: Factory, season: dict[str, Any]) -> tuple[list[str],
     (본문 목록, 닉네임 목록)을 돌려준다.
     """
     nicknames = [f"닉{secrets.token_hex(4)}" for _ in range(len(season["questions"]) + 1)]
-    users = [await make.user(nickname=n, nickname_key=n) for n in nicknames]
+    users = [
+        await make.user(nickname=n, nickname_key=n, **icon_columns(fresh_icon())) for n in nicknames
+    ]
     bodies: list[str] = []
     for k, q in enumerate(season["questions"]):
         question = SimpleNamespace(id=uuid.UUID(q["id"]))

@@ -16,7 +16,7 @@ import pytest
 from starlette.requests import Request
 
 from app import logs
-from app.api.common import _stack, log_failure
+from app.core.http import _stack, log_failure
 from app.main import _install_record_factory, _LogContext, _server_build_from_env
 
 
@@ -189,9 +189,9 @@ def test_log_failure_puts_only_strings_on_the_record(caplog: pytest.LogCaptureFi
 
 
 def test_record_attribute_names_agree_across_modules() -> None:
-    """`app.main`·`app.api.common`이 쓰는 레코드 속성 이름이 `app.logs`가 읽는 이름과 같다."""
+    """`app.main`·`app.core.http`가 쓰는 레코드 속성 이름이 `app.logs`가 읽는 이름과 같다."""
     from app import main
-    from app.api import common
+    from app.core import http
 
-    assert main._LINE_ATTR == common._LINE_ATTR == logs._LINE_ATTR
+    assert main._LINE_ATTR == http._LINE_ATTR == logs._LINE_ATTR
     assert main._CONTEXT_ATTR == logs._CONTEXT_ATTR

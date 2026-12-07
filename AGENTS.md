@@ -7,10 +7,10 @@
 
 Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이 정한 타이밍에 멈춰서 돌아보는 회고 커뮤니티와 앱.
 돌아보는 목적은 지금에 충실하기 위해서다. 쌓인 답은 사용자의 것으로 남아 나중에 점이 이어진다.
-질문 → 답을 적어 걸기 → 정해진 날 함께 공개. 첫 시즌은 크리스마스 트리.
+질문 → 답을 적어 남기기 → 정해진 날 함께 공개. 첫 시즌은 크리스마스 트리.
 
 **지켜야 할 원칙**
-- 가볍게: 초대 링크로 들어온 사람은 가입 없이 마당을 보고 답을 쓴다. 걸 때 문자 인증 한 번과 닉네임만 있으면 된다. (2026-11-18 대표 결정: 게스트 답 대신 로그인 필수, 2026-12-04: 쓰는 건 로그인 전에도, 로그인은 걸 때)
+- 가볍게: 초대 링크로 들어온 사람은 가입 없이 마당을 보고 답을 쓴다. 남길 때 문자 인증 한 번과 닉네임만 있으면 된다. (2026-11-18 대표 결정: 게스트 답 대신 로그인 필수, 2026-12-04: 쓰는 건 로그인 전에도, 로그인은 남길 때)
 - 달성하지 못해도 괜찮다: 달성 여부 표시, 점수, 연속 기록, 랭킹을 만들지 않는다.
 - 돌아보기는 호기심으로: 질문은 "왜" 대신 "무엇"을 묻고, 자책을 부르는 질문을 기본으로 두지 않는다(`docs/product/vision.md`).
 - 공개일 전의 답은 서버가 내려주지 않는다. 화면에서 가리는 것으로 끝내지 않는다. 공개 뒤에도 답 본문은 그 시즌 참여자와 시즌 주인에게만 내려준다.
@@ -38,8 +38,8 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 
 ## 레포 구조
 
-- `web/` — SvelteKit 웹 클라이언트 (예정)
-- `server/` — FastAPI 백엔드. 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 웹 세션 쿠키·CSRF·CORS(`contracts/auth.md` "웹 세션"), 기본 주소 직접 접근 막기(`ORIGIN_SECRET`), JSON 한 줄 로그·`X-Request-Id`·행동 이벤트(`app/logs.py`, 계약 `contracts/events-and-logs.md`) 구현됨. 실행·테스트는 `server/README.md`
+- `web/` — SvelteKit 3 SPA 웹 클라이언트. 뼈대(#84): 폴더 경계 lint, 토큰, API 타입 생성, 모의 API(MSW), 플랫폼 어댑터, 원칙 검사. 화면 부품(#87), 장면 엔진(#88), 흐름 01 화면(#89: `/`, `/i/[code]` 마당·질문 시트·글쓰기·로그인 시트·남기기), 좁은 화면 사람 버튼(#111), #116·#118·#123: 처음 짓기는 서버 얼굴 후보 + `POST /me/profile`, 동사 "남기기", 로그인 전 뒷모습. 실행은 `docs/engineering/frontend.md` 5절
+- `server/` — FastAPI 백엔드. 코어(`app/core/` + 기반 모듈)와 기능(`app/features/{auth,seasons,answers,accounts}/`) 두 층으로 나뉘고, 경계는 `uv run lint-imports`가 검사한다(#46, `server-foundation.md` "기능 폴더"). 기반 모듈(설정, DB, 번호 암호화, 공개일 규칙), `/health`, 인증(문자 인증번호 로그인, Bearer 세션, `/auth/*`), 시즌(만들기·내 시즌 조회 `/seasons*`, 초대 코드로 열기 `/invites/{code}`) 구현됨. 닉네임·답·시즌 요약(`/me/nickname`, `/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{id}`, 계약 `contracts/answers.md`), 계정 삭제(`/me/delete/preview`, `/me/delete/otp`, `/me/delete`, 계약 `contracts/accounts-delete.md`) 구현됨. 사람 아이콘·처음 짓기(`/me/profile`, `/me/icon-candidates`, #76 2a) 구현됨. 문자 발송기(`SMS_SENDER`: `console` 로컬, `solapi` 운영, 계약 `server-foundation.md` "`app.sms`") 구현됨. 웹 세션 쿠키·CSRF·CORS(`contracts/auth.md` "웹 세션"), 기본 주소 직접 접근 막기(`ORIGIN_SECRET`), JSON 한 줄 로그·`X-Request-Id`·행동 이벤트(`app/logs.py`, 계약 `contracts/events-and-logs.md`) 구현됨. 실행·테스트는 `server/README.md`
 - `infra/worker/` — Cloudflare Worker `retro-api`(`api.retro.dogu.im` → Cloud Run 기본 주소, 공유 비밀 헤더). 의존성 없음, 테스트 `node --test infra/worker/test/`. 주인 backend-dev
 - `docs/` — 문서
 - `.claude/` — 에이전트 정의(`agents/`), 스킬(`skills/`: session-start, handoff, feature, weekly-retro, design-check), 설정
@@ -70,7 +70,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
 - QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").
-- 라이브러리 API는 추측하지 말고 Context7(`.mcp.json`)로 확인한다. 한 질문당 3번까지, 결과는 참고 자료로만.
+- 라이브러리 API는 추측하지 말고 Context7로 확인한다(로컬 CLI는 `.mcp.json`, 클라우드 세션은 claude.ai Context7 커넥터. 도구 이름이 `mcp__context7__*`/`mcp__Context7__*`로 다르다). 한 질문당 3번까지, 결과는 참고 자료로만.
 - 작업은 GitHub 이슈 하나에서 시작한다. 이슈 본문이 브리핑이다. PR에 `Closes #<번호>`를 쓴다(`docs/engineering/tasks.md`).
 - 멈추고 물어볼 조건(계약이 모호함, 금지를 건드려야 함, 비용·개인정보·원칙 영향)에 걸리면 추측하지 않는다. 이슈에 질문을 남기고 `needs-owner` 라벨을 붙인다.
 - 용어는 `docs/domain/glossary.md`의 이름만 쓴다. 에이전트용 문서는 `docs/engineering/writing.md` 규칙으로 쓴다.

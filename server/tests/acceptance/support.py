@@ -186,12 +186,17 @@ class Factory:
     ) -> Any:
         """답 행. `user`를 주지 않으면 새 계정을 만들어 그 계정의 답으로 넣는다.
 
-        `Answer.user_id`는 NOT NULL이다(server-foundation, #70).
+        `Answer.user_id`는 NOT NULL이다(server-foundation, #70). 답이 있는 계정은 닉네임과 아이콘이
+        있다(answers 계약 #76 2a): 새 계정은 겹치지 않는 닉네임과 아이콘을 가진다.
         """
         from app.db.models import Answer
 
+        # isort: split
+        from tests.acceptance.support_icons import fresh_icon, icon_columns
+
         if user is None:
-            user = await self.user()
+            nick = f"답{uuid.uuid4().hex[:12]}"
+            user = await self.user(nickname=nick, nickname_key=nick, **icon_columns(fresh_icon()))
         kw: dict[str, Any] = {}
         if created_at is not None:
             kw["created_at"] = created_at

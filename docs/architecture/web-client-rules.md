@@ -11,6 +11,17 @@
 - CI가 PR마다 돈다: `svelte-check`(타입), `eslint`, `vitest`, `playwright`.
 - Playwright 프로젝트: Chromium·WebKit, 폭 360×740과 390×844, 색 테마 남색·초록. 화면은 모의 API로 상태마다 연다(화면 목록은 flow-01-entry.md 정지 화면 번호를 따른다).
 - 가정: Playwright WebKit은 iOS Safari의 키보드 동작을 흉내 내지 못한다. 키보드는 2절의 실제 기기 확인으로 본다.
+- 적용(#84, 화면 전 뼈대):
+  - 설정: `web/playwright.config.ts`(프로젝트 `chromium-360`, `chromium-390`, `webkit-390`). 실행: `npm run test:e2e`. 브라우저를 받을 수 없는 곳은 `PW_CHROMIUM_PATH`로 설치된 Chrome을 쓴다.
+  - 검사 틀: `web/tests/e2e/principles.ts`(`findSmallTouchTargets` 48px, `findSmallText` 13px·입력칸 16px, `findSecretsInStorage`). 화면 테스트가 이 함수를 부른다.
+  - 지금 도는 것: 타입(1-1 `answers.test.ts`), 기기 저장 키 제한(`platform.test.ts`), 요청 규칙(`client.test.ts`), 토큰 맞춤(`tokens-match.test.ts`), 13px 정적 검사(`min-font-size.test.ts`), lint 경계(`lint-boundaries.test.ts`), 빌드 결과 `_headers`(`build-output.test.ts`).
+  - CI가 도는 것: `eslint`, `svelte-check`, `vitest`, 인수 테스트(`npm run test:acceptance`, #87), 빌드, Playwright(`chromium-*`). WebKit은 화면이 생기면 더한다.
+- 적용(#87, 화면 부품):
+  - 인수 테스트 `web/tests/acceptance/ui/`(test-designer)는 Vitest browser mode(실제 Chromium)라 `npm run test`(Node)에 들지 않는다. CI `web` 작업이 `npx playwright install --with-deps chromium` 뒤 `npm run test:acceptance`를 따로 돈다. `sheet.e2e.ts`는 `web-e2e` 작업의 Playwright가 줍는다.
+  - CI가 이 두 단계를 빼면 `web/tests/rules/ci-steps.test.ts`가 실패한다(조용히 건너뛰지 않게).
+  - 부품 48px·13px·대비(axe `color-contrast`)는 인수 테스트가 실제 렌더로 잰다. 시트 안 누르는 것은 `Sheet`가 최소 48×48px을 준다(내용 부품이 따로 정하지 않아도).
+  - 기기 저장 키: `platform.test.ts`가 금지 키(`token`, `session`, `phone`, `user`)가 `StorageKey`에 없음을 `expectTypeOf`로 직접 단언한다(#85 검수 권고).
+- 한계(#85 검수 권고): `no-restricted-globals`·`no-restricted-properties`는 이름으로만 막는다. `const w = window; w.localStorage`처럼 별칭을 거치면 lint가 잡지 못한다(`globalThis`·`self`도 같다). 막는 것은 두 겹이다: 기기 저장은 `lib/platform`의 저장 어댑터 타입(`StorageKey`)과 실행 중 키 거절, 기기 저장에 비밀값이 없는지는 e2e `findSecretsInStorage`. 코드 리뷰(qa-reviewer)가 별칭 우회를 본다.
 
 ### 1-1. 공개 전 남의 답 본문이 클라이언트 상태에 들어오지 않는다
 
@@ -21,7 +32,7 @@
 | 타입 | `lib/api/answers.ts`의 `toAnswerView(item)`만 `AnswerItem`을 화면 모델로 바꾼다. 결과는 `MyAnswer { isMine: true; body: string }` / `SealedAnswer { isMine: false; body: null }` / `OpenAnswer { isMine: false; body: string }` 셋 중 하나다. 남의 본문을 그리는 부품은 `OpenAnswer`만 받는다. `OpenAnswer`는 응답 `body`가 `null`이 아닐 때만 만들어진다 | `svelte-check`, Vitest `expectTypeOf` |
 | 생성 타입 직접 쓰기 금지 | `lib/api/schema.d.ts`의 `AnswerItem`을 `lib/api` 밖에서 import하지 않는다 | eslint `no-restricted-imports` |
 | 장면 엔진 | `SceneInput`에 본문 칸이 없다(`web-client-scene.md` 1-3) | `svelte-check` |
-| 개수 | `lib/api` 변환이 `answer_count`(InviteSeason, SeasonDetail, SeasonSummary)를 화면 모델에 넣지 않는다. 결정 12-04 Q2-5: 공개 전 개수를 화면과 API에서 뺀다. 계약에서 빠지기(#76) 전까지 클라이언트가 버린다 | Vitest: 변환 결과에 `count`가 든 키가 없다 |
+| 개수 | 화면 모델에 답 개수가 없다. 결정 12-04 Q2-5: 공개 전 개수를 화면과 API에서 뺀다. `answer_count`는 #93(#76 첫 덩어리)으로 계약에서 빠졌다. `lib/api` 변환은 응답에 남은 개수 키가 있어도 화면 모델에 넣지 않는다 | Vitest: 변환 결과에 `count`가 든 키가 없다 |
 | 기기 저장 | 저장 어댑터는 `Draft`, `SeenFlag`, `IconDraft` 타입만 받는다. `Token`은 앱 토큰 어댑터만 받는다. `localStorage` 등은 `lib/platform` 밖에서 금지 | `svelte-check`, eslint(`web-client.md` 2-3) |
 | 실제 흐름 | 시험 서버에 공개 전 시즌을 만들고 다른 계정의 답 본문에 표식 글(예: `LEAK-<무작위>`)을 넣는다. 내 계정으로 마당·질문 시트·글쓰기를 돈다. ① 받은 모든 응답 본문 ② `localStorage`·`sessionStorage`·IndexedDB·Cache Storage ③ 화면 글 ④ 콘솔 메시지 어디에도 표식이 없다 | Playwright + 진짜 서버(`docs/engineering/testing.md` "진짜 DB") |
 | 내 답만 | 공개 전 답 목록 응답에 남의 행이 있어도(#76 전) 화면 모델에는 `is_mine: true` 행만 남는다. 남의 행 수가 화면 어디에도 나오지 않는다 | Vitest(모의 응답) |
@@ -40,7 +51,7 @@
 | 로그아웃·계정 삭제 | 끝난 뒤 세션 쿠키가 없고 `GET /auth/me`가 401이다. `draft:*`·`iconDraft`가 없다 | Playwright + 진짜 서버 |
 | 401 | 웹: 메모리 로그인 상태가 꺼지고 쓰던 글은 남는다. 앱: 토큰이 지워지고 쓰던 글은 남는다 | Vitest |
 | 탭 여러 개 | 한 탭에서 로그아웃하면 다른 탭이 로그인 전 상태가 된다(`BroadcastChannel`). 알림 없이도 다음 요청 401에 로그인 전이 된다 | Playwright(한 context에 page 둘) |
-| 민감한 값이 새지 않음 | 시험 번호(`010-0000-xxxx` 표식), 받은 인증번호, 세션 토큰, 내 답 본문 표식이 로그인·걸기 흐름 동안 콘솔, URL(쿼리·해시 포함), 오류 화면 글에 없다. 기기 저장소에는 `Draft.body`의 내 본문만 있다(`web-client-auth.md` 2-6). 앱 `Token` 저장값에 `phone` 키가 없다 | Playwright, Vitest |
+| 민감한 값이 새지 않음 | 시험 번호(`010-0000-xxxx` 표식), 받은 인증번호, 세션 토큰, 내 답 본문 표식이 로그인·남기기 흐름 동안 콘솔, URL(쿼리·해시 포함), 오류 화면 글에 없다. 기기 저장소에는 `Draft.body`의 내 본문만 있다(`web-client-auth.md` 2-6). 앱 `Token` 저장값에 `phone` 키가 없다 | Playwright, Vitest |
 | 오류 보고 | 일부러 낸 오류(메시지에 번호·인증번호·초대 코드·`Bearer` 표식)의 보고 본문에 표식이 없다. 경로는 경로 틀(`/i/[code]/…`)이다(`web-client-auth.md` 2-6 5, 7-1) | Vitest(거르기 함수), Playwright(요청 가로채기) |
 | 측정 요청 | 웹이 우리 API로 보내는 측정·오류 보고 요청에 실제 초대 코드·id(경로 틀만), 번호, 인증번호, 토큰, 답 본문, 쿼리·해시가 없다. 웹이 우리 API 밖으로 측정 요청을 보내지 않는다. CSP `script-src`·`connect-src`에 외부 출처가 없다. `Referrer-Policy: same-origin` | Playwright(요청 가로채기), 빌드 결과 `_headers` 검사 |
 | XSS 줄이기 | `{@html}` 금지, CSP 헤더가 배포 결과에 있다 | eslint `svelte/no-at-html-tags`, 빌드 결과 `_headers` 검사(Vitest) |
@@ -71,7 +82,7 @@
 | 시트 | `web-client-parts.md` 1-4(`settle` 표, 끌기·누르기·뒤로 가기) | Vitest, Playwright |
 | 쓰던 글 | `web-client-parts.md` 2-6(로그인 다녀오기, 새로고침, 로그아웃, 다른 계정) | Vitest, Playwright |
 | 장면 배율·아이콘 | `web-client-scene.md` 2-5, 3-5(배율 표, 스냅샷, 판 호환) | Vitest, Playwright |
-| 3탭 | 로그인한 사람이 초대 링크에서 트리 → 질문 줄 → 걸기 3번 누름으로 답을 건다 | Playwright(인수 테스트와 겹치면 인수 테스트를 따른다) |
+| 3탭 | 로그인한 사람이 초대 링크에서 트리 → 질문 줄 → 남기기 3번 누름으로 답을 남긴다 | Playwright(인수 테스트와 겹치면 인수 테스트를 따른다) |
 
 ## 2. 실제 기기 확인 (자동 검사 밖)
 
@@ -112,9 +123,9 @@
 | flows.md v2 | 12-05 결정(mobile-a4.md) | 이 문서가 따른 것 |
 |---|---|---|
 | ❓Q0-5 로그인 전 첫 주소·아래 탭 | Q0-5: 로그인 안 한 사람의 첫 주소는 "코드로 들어가기" 칸 + "새 시즌 만들기"만 | 12-05(`web-client.md` 1-2 `/`) |
-| ❓Q0-7 눈길 닉네임 | Q0-7: 로그인 전·걸기 전에는 닉네임 없는 모습(뒷모습 A안) | 12-05(`web-client-scene.md` 1-3) |
+| ❓Q0-7 눈길 닉네임 | Q0-7: 로그인 전·남기기 전에는 닉네임 없는 모습(뒷모습 A안) | 12-05(`web-client-scene.md` 1-3) |
 | 4절 오류 표 429: "다시 받을 수 있는 시각"을 보인다 | 시각을 쓰지 않는다. `Retry-After` 길이로 문구를 고른다 | 12-05(`web-client-ui.md` 3-3) |
-| ❓Q4-7 닉네임 화면 | 인증번호 다음 한 화면, 버튼 "이 이름으로 걸기"/"이 이름으로 시작하기", 실패 뒤 다시 묻지 않음 | 12-05(`web-client.md` 3-3) |
+| ❓Q4-7 닉네임 화면 | 인증번호 다음 한 화면, 버튼 "이 이름으로 남기기"/"이 이름으로 시작하기"(12-06 동사), 실패 뒤 다시 묻지 않음 | 12-05(`web-client.md` 3-3) |
 | ❓Q3-8 로그인 뒤 같은 질문에 답이 있음 | 두 답을 보여 주고 고르게 한다 | 12-05(`web-client.md` 3-3 5단계) |
 | 1-A 오류 "네트워크 끊김: 토스트 + 다시 시도" | 처음 불러올 때 끊김은 한 화면(다시 시도 = 다시 불러오기), 링크 오류 화면과 나눈다 | 12-05. 마당을 본 뒤의 끊김은 flows가 정할 때까지 토스트(flow-01-entry.md 명세 빈 곳 6) |
 | 0-4 공개 후 본문 "로그인한 사람에게, ❓Q7-12" | A: 함께한 사람과 시즌 주인만 | 12-05. 서버가 정한다. 웹은 응답대로 그린다 |
@@ -134,14 +145,14 @@
 
 | 웹이 필요로 하는 것 | 지금 계약 | 맡는 곳 | 그때까지 웹 |
 |---|---|---|---|
-| 로그인 없이 마당 보기 + 뒷모습 사람 수(12-04 B안, 12-05 Q0-7) | 시즌 요약은 로그인이 필요하다(flows C-35) | 로드맵 15, #76 | 로그인 전 눈길을 비워 그린다(추천) |
-| 공개 전 개수 없음(12-04 Q2-5) | `answer_count`가 있다(flows C-2) | 로드맵 15, #76 | 1-1대로 버린다 |
-| 사람 아이콘 부위 조합 저장·처음 받기·다른 얼굴(12-05 Q1-8) | 없음 | 로드맵 18, #76 15 | `web-client-scene.md` 3절 모양으로 만들고 서버 저장 없이 시안처럼 그린다. 누가 뽑나는 D-7 |
-| 닉네임 규칙 보강·바꾸기, 겹칠 때 제안 칩(12-04, 12-05 5-2) | RFC 8266 규칙, 띄어쓰기 비교 안 함(flows C-30) | 로드맵 19, #76 | `409 nickname_taken` 문구만. 제안 칩 자리는 비워 둔다 |
+| 로그인 없이 마당 보기 + 뒷모습 사람 수(12-04 B안, 12-05 Q0-7) | 맞춤(#93: 로그인 없는 `GET /invites/{code}`의 `season.people_count`) | — | 로그인 전 눈길에 `people_count`만큼 뒷모습(얼굴 없음, 색 무작위)을 그린다(#116) |
+| 공개 전 개수 없음(12-04 Q2-5) | 맞춤(#93에서 `answer_count` 뺌) | — | 1-1 검사는 그대로 둔다 |
+| 사람 아이콘 부위 조합 저장·처음 받기·다른 얼굴(12-05 Q1-8) | 맞춤(#119: `POST /me/icon-candidates`, `POST /me/profile`, `GET /me/profile`) | — | 서버 후보를 그린다(D-7, #118) |
+| 닉네임 규칙 보강·바꾸기, 겹칠 때 제안 칩(12-04, 12-05 5-2) | RFC 8266 규칙, 띄어쓰기 비교 안 함(flows C-30) | 로드맵 19, #76 | `409 nickname_taken` 문구와 제안 칩(꾸밈말 155개 무작위, 클라이언트가 만듦, 12-06 10차). 띄어쓰기 무시 비교는 #76 2b 뒤 |
 | 문자 요청 제한 숫자(12-05) | 1시간 5번·하루 10번 | 로드맵 20(대표 승인) | 영향 없음. 429는 `Retry-After` 길이로 고른다(`web-client-ui.md` 3-3) |
 | 색 테마, 19:00 기본, 공개일 바꾸기, 지난 시즌 전환(12-04, 12-05 Q6-7) | 색 테마 칸 없음(flows C-10), 수정 API 없음(C-42) | 로드맵 21, #76 16 | 남색만(`web-client-ui.md` 1-3). 시즌 만들기에서 시각 기본값 19:00을 화면이 채운다 |
 | 질문 보태기(참여자), 공개 3일 전 마감, 30개(12-04 Q5-2) | 없음, 질문 1–10개(flows C-31) | 로드맵 16, #76 17 | 화면을 만들지 않는다([12/25 넘김 1]) |
-| 공개 후 걸기·나만 보기·시즌 닫기·공개일 질문(12-02·12-04·12-05) | `question_closed`, `answer_locked`(flows C-32·C-36·C-42) | 로드맵 15, #76 | 계약 뒤에 만든다 |
+| 공개 후 남기기·나만 보기·시즌 닫기·공개일 질문(12-02·12-04·12-05) | `question_closed`, `answer_locked`(flows C-32·C-36·C-42) | 로드맵 15, #76 | 계약 뒤에 만든다 |
 
 ## 4. 승인되면 바꿀 문장
 
@@ -172,7 +183,7 @@ frontend.md 줄은 D-4 결정(대표 12-05)으로 적용했다. 2절 토큰 문�
 | D-4 | 결정 12-05: 고친다(이번 커밋에서 적용) | frontend.md를 이 설계에 맞게 고쳐도 되나(4절 표: 48px·13px, `scene/`·`platform/`, 토큰 문장) | 고친다 / frontend.md가 이 설계와 같아진다. 그대로 둔다 / 에이전트가 44px·쿠키 규칙을 읽고 따른다 | 고친다. 디자인 기준(48px·13px)과 SPA 결정에 맞춘다 | 코드 시작 전 |
 | D-5 | 결정 12-05: 서버에 둔다 | "첫 진입 안내 봄", "공개일 연출 봄" 기록을 어디에 두나(proto-yard.md "저장 위치는 frontend-dev·backend-dev가 정함") | 기기 저장 / 계약 변경 없음, 다른 기기에서는 연출을 다시 봄. 서버(계정별) / "사람마다 한 번"(12-04 Q6-3)을 정확히 지킴, 계약·데이터 모델 추가(#76) | 결정: "연출 봄"은 서버에 둔다(시즌 × 사람 "연출 본 시각"). 로그인한 사람이 공개 후 그 시즌 마당에 처음 들어와 연출이 시작될 때 웹이 기록 요청을 보낸다. 추천: 실패하면 다음 진입에 다시 연출한다. 결정: 로그인 전에는 연출을 보지 않는다(flows Q6-9 반영은 planner). 결정: "연출 다시 보기"를 둔다. 기록을 바꾸지 않고 몇 번이든 본다. 추천: 자리는 공개 후 마당 메뉴(자리·문구는 designer·content-writer). 추천: "첫 진입 안내 봄"은 기기 저장 그대로(로그인 전 사람이 본다). 계약은 #76에 더한다. 세부 `web-client.md` 3-5 | 공개일 연출 구현 전 |
 | D-6 | 결정 12-05: 넣는다. 도구: 우리 API → GCP(제3자 스크립트 없음) + 서버 이벤트(대표 12-05, Cloudflare Web Analytics에서 바꿈) | 웹에 측정 스크립트(접속 분석)를 넣나, 무엇으로 재나 | 넣지 않는다 / XSS 표면·개인정보 최소, 사용 통계 없음. 넣는다 / 통계, CSP에 외부 출처를 열고 같은 페이지에서 남의 코드가 돈다 | 결정: 화면 보기·Web Vitals는 웹이 우리 API로 보내 GCP에 남긴다(오류 보고와 같은 길). 이유: 초대 링크는 능력 URL이고 W3C Capability URLs 권고는 그런 페이지에 제3자 스크립트를 두지 말라고 한다. Cloudflare는 경로를 보내고 가리는 설정이 없다(PM 확인 12-05). 행동 지표는 서버 이벤트(`web-client-auth.md` 6-1). 보호 규칙: ① 경로 틀만 보냄 ② `Referrer-Policy: same-origin` ③ CSP에 외부 출처 없음 ④ 1-2 "측정 요청" 검사 | 코드 시작 전 |
-| D-7 | 결정 12-05: 클라이언트가 뽑는다. 기기 임시 저장(`iconDraft`)도 결정 | 사람 아이콘을 누가 뽑고 어디에 저장하나(#76 15항목, 로드맵 18) | 클라이언트가 뽑아 닉네임과 함께 보냄, 서버는 범위 검사 후 저장 / "다른 얼굴"이 즉시·오프라인으로 되고 요청이 하나, API로 아무 조합이나 고를 수 있다(꾸미기가 어차피 허용할 일). 서버가 뽑음 / 서버가 값을 정한다, "다른 얼굴"마다 요청이 하나씩 늘고 닉네임 저장 전 아이콘을 따로 받아야 한다. 저장 없이 계정 id로 계산 / 저장이 없다, "다른 얼굴"과 꾸미기를 할 수 없다 | 결정: 클라이언트가 뽑는다. 닉네임 짓기 화면에 처음 뽑힌 얼굴을 보이고, "다른 얼굴"마다 새로 뽑는다(바로 전과 다름). 서버에는 "이 이름으로 걸기/시작하기"를 누를 때 닉네임과 같은 요청으로 저장한다(계약 #76 15항목). 결정(12-05): 닉네임 짓기 중 얼굴은 기기에 임시 저장한다(`iconDraft`, `web-client-scene.md` 3-4) | 코드 시작 전(#76 15항목 계약 전) |
+| D-7 | 결정 12-06(대표): **서버가 뽑는다**(12-05 "클라이언트가 뽑는다"를 덮음). 기기 임시 저장(`iconDraft`) 유지(12-06 12차) | 사람 아이콘을 누가 뽑고 어디에 저장하나(#76, 로드맵 18) | 12-05 선택지(클라이언트가 뽑음 / 서버가 뽑음 / 계정 id로 계산)는 기록으로 남긴다. 아이콘이 서비스 전체에서 하나만이 되면서(12-06) 겹침을 서버만 알 수 있어 서버가 뽑는다 | 결정: 웹은 뽑지 않는다. 닉네임 짓기에 들어오면 `POST /me/icon-candidates`(후보 최대 8개)의 첫째를 보이고, "다른 얼굴"은 다음 후보, 8개를 다 보인 뒤에만 다시 요청한다. "이 이름으로 남기기"는 `POST /me/profile {nickname, icon}` 한 요청이다. 처음 짓기에 `PUT /me/nickname`을 쓰지 않는다(닉네임 없는 계정에는 `409 profile_required`). 결정(12-06 12차): 나갔다 다시 들어오면 받은 후보 묶음과 커서를 기기에 유지한다(`iconDraft`, 값 모양 `web-client-scene.md` 3-4). 적용 #118(`features/auth/faces.ts`, 정책은 `face-policy.ts`) | 적용됨(#118) |
 | D-8 | 결정 12-05: 추천안 그대로 | 쓰던 글(로그인 전에 쓴 답 포함)을 기기에 어떻게 두나. flows ❓Q3-9(막음)가 열려 있다 | 기기에 둔다, 로그아웃·계정 삭제 때 지움, 30일 뒤 지움 / 로그인하러 다녀와도·탭을 닫아도 남는다(12-04 Q3-3), 공용 기기에 남은 글을 다음 사람이 볼 수 있다. 기기에 두되 로그인하지 않고 떠난 글은 탭을 닫으면 지움(`sessionStorage`) / 공용 기기 위험이 줄어든다, 새로고침은 버티지만 탭을 닫거나 카카오톡에서 다시 열면 글을 잃는다. 기간을 7일로 줄임 / 남는 기간이 짧다, 30일과 마찬가지로 근거가 없다 | 기기에 두고, 로그아웃·계정 삭제 때 모두 지우고, 30일 뒤 지운다. 로그인하지 않고 떠난 글도 남긴다. 이유: 12-04 Q3-3("로그인하러 다녀와도 남음")을 지키는 길이고, 글은 본인이 쓴 것이며 남의 본문은 저장하지 않는다. 30일은 세션 기간과 같게 맞춘 값이고 다른 근거는 없다 | 글쓰기 구현 전 |
 | D-9 | 결정 12-05: 수집함, 도구 E1(GCP Cloud Logging·Error Reporting, 대표 "우선 GCP") | 오류를 모으나, 무엇으로 모으나. 처음 결정("나중에 붙인다", 12-05)을 대표가 취소했다 | E1 제3자 스크립트 없이 웹·앱이 걸러낸 오류 보고를 우리 API의 수집 엔드포인트로 보낸다. 서버는 구조화 로그로 Cloud Logging에 남기고 GCP Error Reporting이 묶는다(ADR 0004: Cloud Run). 서버 자체 오류도 같은 곳 / 제3자 코드 없음(D-1 W5·CSP와 맞음), 개인정보가 우리 인프라 밖으로 안 나감, CSP에 출처 추가 없음. 엔드포인트·거르기·소스맵 처리를 우리가 만든다. E2 Sentry(웹·Capacitor·FastAPI SDK, 소스맵 올리기) / 묶기·소스맵·알림이 이미 있다. 제3자 스크립트가 같은 페이지에서 돈다, CSP에 출처 추가, 보내기 전 걸러내기 필수, 무료 요금제 한도를 넘으면 유료 | 결정: 클라이언트와 서버 모두에서 모은다(12/25부터). 도구는 E1이다(대표 12-05, "우선"이라 나중에 다시 볼 수 있다). 이유: 제3자 코드가 없고 개인정보가 밖으로 나가지 않는다. 가정: 비용은 GCP 무료 사용량 안이다(확인 필요, 비용 설정이면 대표 승인). 가정: Error Reporting이 우리 구조화 로그를 묶는다(구현 때 GCP 문서로 확인). 어느 쪽이든 조건: `web-client-auth.md` 2-6 민감한 값 규칙(번호·인증번호·토큰·답 본문 걸러내기)과 1-2 "오류 보고" 검사. 범위(가정): 소스맵은 배포하지 않고 볼 때 바꾼다. 앱(Capacitor) 네이티브 충돌은 JS 오류 수집 밖이다. 웹 쪽 세부 `web-client-auth.md` 7절 | 도구: 12/25 배포 전 |
 
@@ -186,9 +197,9 @@ frontend.md 줄은 D-4 결정(대표 12-05)으로 적용했다. 2절 토큰 문�
 |---|---|---|
 | 장면 엔진 | 픽셀 장면(마당, 공개일 연출, 단체 사진, 아지트 방)을 그리고 자리를 계산하는 웹 모듈 | `lib/scene` |
 | 플랫폼 어댑터 | 웹과 스토어 앱이 다르게 하는 기기 기능(진동, 공유, 사진첩, 토큰 보관, 딥링크)을 한곳에 모은 웹 모듈 | `lib/platform` |
-| 쓰던 글 | 걸기 전 기기에 저장된 답 글(12-04 Q3-3) | `Draft` |
+| 쓰던 글 | 남기기 전 기기에 저장된 답 글(12-04 Q3-3) | `Draft` |
 | 색 테마 | 시즌 화면의 바탕·강조색 묶음(남색, 초록). 용어집 "테마"(주제 글)와 다르다(flows C-10). flows 18절의 후보 이름 "빛깔"과 함께 PM이 고른다 | `theme-night`, `theme-fir` |
-| 사람 아이콘 | 계정마다 하나인 부위 조합 그림(12-05 Q1-8). 뒷모습은 로그인 전·걸기 전 눈길에 그리는 무작위 그림이다 | `IconSpec`, `renderBack` |
+| 사람 아이콘 | 계정마다 하나인 부위 조합 그림(12-05 Q1-8). 서비스 전체에서 하나만, 서버가 뽑는다(12-06). 뒷모습은 로그인 전·남기기 전 눈길에 그리는 무작위 그림이다 | `Icon`(계약, 웹 `IconWire`·장면 `PersonIcon`), `renderPerson`, `describePerson`, `renderBack`(`lib/scene/sprites/person/`), 그리기 `PersonIcon.svelte` |
 | 공개일 연출 | 공개 후 사람마다 한 번 보는 불 켜기 장면(flows 0-2). flows 18절 제안에는 없다 | — |
 | 단체 사진, 함께한 사람 | flows 18절 제안과 같다. "얼굴 장식"은 용어집 "마당" 정의 안에 이미 쓰인다(따로 행은 없다) | — |
 
@@ -208,7 +219,7 @@ frontend.md 줄은 D-4 결정(대표 12-05)으로 적용했다. 2절 토큰 문�
 
 - 결정(11-18): 카카오 로그인을 넣으면 Apple 로그인도 함께 넣는다.
 - 구조로 받는 것: `features/auth`가 로그인 수단을 목록으로 다룬다. 로그인 시트는 `platform.info`와 설정으로 받은 수단만 그린다. 수단을 더할 때 화면 흐름(`web-client.md` 3-3)은 바뀌지 않는다.
-- 사실: 카카오·Apple 로그인 계약이 아직 없다. `web-client.md` 3-3의 "걸려던 것" 보관(`sessionStorage`)은 다른 화면으로 다녀오는 로그인에 필요하다.
+- 사실: 카카오·Apple 로그인 계약이 아직 없다. `web-client.md` 3-3의 "남기려던 것" 보관(`sessionStorage`)은 다른 화면으로 다녀오는 로그인에 필요하다.
 
 ### 7-3. 5.1.1(v) 앱 안 계정 삭제
 

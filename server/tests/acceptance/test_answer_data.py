@@ -38,6 +38,7 @@ from tests.acceptance.support import (
     run_alembic,
     truncate_public_tables,
 )
+from tests.acceptance.support_icons import fresh_icon, icon_columns, writable_icon_columns
 
 USERS = User.__table__.name
 SEASONS = Season.__table__.name
@@ -83,7 +84,7 @@ async def test_a_new_user_has_null_nickname_and_null_nickname_key(make: Factory,
 async def test_a_nickname_of_1_to_20_code_points_is_allowed_by_the_database(
     make: Factory, nickname: str
 ) -> None:
-    user = await make.user(nickname=nickname, nickname_key=nickname)
+    user = await make.user(nickname=nickname, nickname_key=nickname, **icon_columns(fresh_icon()))
     assert user.nickname == nickname
 
 
@@ -98,12 +99,17 @@ async def test_a_nickname_of_1_to_20_code_points_is_allowed_by_the_database(
 async def test_a_nickname_outside_1_to_20_code_points_is_rejected_by_a_check(
     session: Any, nickname: str
 ) -> None:
-    await expect_integrity_error(session, User(nickname=nickname, nickname_key=f"k{uuid.uuid4()}"))
+    await expect_integrity_error(
+        session,
+        User(nickname=nickname, nickname_key=f"k{uuid.uuid4()}", **icon_columns(fresh_icon())),
+    )
 
 
 async def test_nickname_key_is_unique(make: Factory, session: Any) -> None:
-    await make.user(nickname="Gini", nickname_key="gini")
-    await expect_integrity_error(session, User(nickname="gini", nickname_key="gini"))
+    await make.user(nickname="Gini", nickname_key="gini", **icon_columns(fresh_icon()))
+    await expect_integrity_error(
+        session, User(nickname="gini", nickname_key="gini", **icon_columns(fresh_icon()))
+    )
 
 
 async def test_many_users_with_null_nickname_key_are_allowed(make: Factory) -> None:
@@ -122,13 +128,15 @@ async def test_nickname_and_nickname_key_are_both_null_or_both_set(
     session: Any, nickname: str | None, key: str | None
 ) -> None:
     # 계약 f54ffe5: 둘 다 NULL이거나 둘 다 NULL이 아니다(DB CHECK).
-    await expect_integrity_error(session, User(nickname=nickname, nickname_key=key))
+    # #76 2a: 닉네임이 있으면 아이콘도 있어야 하므로 그 경우에만 아이콘을 넣어 원인을 하나로 둔다.
+    icon_kw = icon_columns(fresh_icon()) if nickname is not None else {}
+    await expect_integrity_error(session, User(nickname=nickname, nickname_key=key, **icon_kw))
 
 
 async def test_clearing_only_one_of_nickname_and_nickname_key_is_rejected(
     make: Factory, engine: Any
 ) -> None:
-    user = await make.user(nickname="Gini", nickname_key="gini")
+    user = await make.user(nickname="Gini", nickname_key="gini", **icon_columns(fresh_icon()))
     for column in ("nickname", "nickname_key"):
         await sql_fails(
             engine,
@@ -137,7 +145,12 @@ async def test_clearing_only_one_of_nickname_and_nickname_key_is_rejected(
         )
     async with engine.begin() as conn:
         await conn.execute(
-            text(f"UPDATE {USERS} SET nickname = NULL, nickname_key = NULL WHERE id = :id"),  # noqa: S608
+            # #76 2a: 닉네임이 없으면 아이콘도 없다. 함께 지운다.
+            text(
+                f"UPDATE {USERS} SET nickname = NULL, nickname_key = NULL, "  # noqa: S608
+                + ", ".join(f"{c} = NULL" for c in writable_icon_columns())
+                + " WHERE id = :id"
+            ),
             {"id": user.id},
         )
 

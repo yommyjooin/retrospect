@@ -1,0 +1,31 @@
+// 키보드 높이 --kb(web-client-ui.md 2-2). 기능을 모른다.
+// --kb = max(0, innerHeight − (visualViewport.height + visualViewport.offsetTop)).
+// 레이아웃이 키보드와 함께 줄어드는 곳(Android Chrome + interactive-widget, Capacitor)에서는 0이다.
+// <html>에 --kb와 data-kb(키보드가 있을 때만)를 적는다. CSS는 var(--kb, 0px), 숨김은 html[data-kb].
+
+function write(px: number): void {
+	const html = document.documentElement;
+	html.style.setProperty('--kb', `${px}px`);
+	if (px > 0) html.dataset.kb = '';
+	else delete html.dataset.kb;
+}
+
+/** 키보드 높이를 따라 적기 시작한다. 돌려준 함수를 부르면 멈춘다. 앱 시작 때 한 번 부른다. */
+export function watchKeyboard(): () => void {
+	const vv = window.visualViewport;
+	const update = () => {
+		const v = window.visualViewport;
+		if (!v) return write(0);
+		write(Math.max(0, Math.round(window.innerHeight - (v.height + v.offsetTop))));
+	};
+	update();
+	if (!vv) return () => {};
+	vv.addEventListener('resize', update);
+	vv.addEventListener('scroll', update);
+	window.addEventListener('resize', update);
+	return () => {
+		vv.removeEventListener('resize', update);
+		vv.removeEventListener('scroll', update);
+		window.removeEventListener('resize', update);
+	};
+}
