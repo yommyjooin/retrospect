@@ -265,9 +265,18 @@
 		margin-left: -4px;
 		padding: 0;
 	}
+	/* 아래에서 올라오는 모양을 자르기(clip-path)로 낸다. 글자·버튼 자리는 처음부터 제자리라 여는 동안 재거나 눌러도 같다(#168) */
 	@keyframes up {
 		from {
-			transform: translateY(100%);
+			clip-path: inset(100% 0 0 0);
+		}
+		to {
+			clip-path: inset(0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.writer {
+			animation: none;
 		}
 	}
 </style>
