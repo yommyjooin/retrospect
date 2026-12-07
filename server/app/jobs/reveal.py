@@ -43,11 +43,13 @@ from datetime import UTC, datetime
 from typing import Final
 
 from sqlalchemy import (
+    ARRAY,
     ColumnElement,
     Row,
     Select,
     Uuid,
     any_,
+    bindparam,
     func,
     insert,
     literal,
@@ -163,7 +165,11 @@ async def _write_roster(
         first = (
             select(literal(season_id, Uuid), Answer.user_id, func.min(Answer.created_at))
             .join(Question, Question.id == Answer.question_id)
-            .where(*_pre_reveal(season_id, reveal_at), Answer.user_id.in_(locked))
+            .where(
+                *_pre_reveal(season_id, reveal_at),
+                # 배열 파라미터 하나: 참여자 수와 상관없이 같은 문장(IN 목록은 수만큼 파라미터).
+                Answer.user_id == any_(bindparam("locked", locked, type_=ARRAY(Uuid))),
+            )
             .group_by(Answer.user_id)
         )
         inserted = await session.scalars(
