@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-07 — #141(이벤트·구조화 로그)을 main(#112·#115 squash) 새 구조로 옮김 (PM, backend-dev, test-designer)
+
+브랜치 `feat/80-events-logs`(PR #141). #115는 main에 squash로 머지됨(e98d188, 트리 = cd87b4f).
+
+- **한 일**: merge 두 번 — 0b3fa49(cd87b4f, 이벤트·로그를 `app/features/*`·`app/core/http.py`로 옮김), 6fa7b51(origin/main, 트리 같아 HEAD로). `app/logs.py`는 제자리, import-linter 코어 계약 `source_modules`에 더함. 미들웨어 바깥부터 `_RequestIds` → `_OriginGuard` → `_RequestLog` → `_WebHeaders` → `_CatchAll`(막힌 404에도 `X-Request-Id`, 요청 로그 줄은 없음).
+- **결정(12-07 대표)**: main #142(#76 2a)부터 처음 짓기는 `POST /me/profile`이라 `nickname_set.first_time: true`가 나올 곳이 없었다 → 계약 12d9e00: `POST /me/profile` `201`이면 `first_time: true`, `PUT /me/nickname` `200`이면 `false`. 같은 프로필을 다시 보낸 `200`은 이벤트 없음(표에 201만 있음). 테스트 0fd6cc1, 구현 4212aa6.
+- **결과**: pytest 5077 passed, lint-imports 7/7, ruff·mypy, alembic 왕복, OpenAPI·웹 타입 diff 없음, 실제 uvicorn 스모크(JSON 한 줄, 초대 코드·번호·WS 줄 0건, 막힌 404에 `X-Request-Id`).
+- **남은 일**: QA → 대표 머지. 그다음 `feat/80-client-reports`(PR ② 테스트 133357a·1db956a·577e367)를 #141 위로 옮겨 이어감.
+- **다음 시작점**: `server/app/main.py`, `server/app/features/accounts/api.py`, `docs/architecture/contracts/events-and-logs.md`.
+
 ## 2026-12-07 — #115를 main(#112 squash 포함) 새 구조로 옮김 (PM, backend-dev)
 
 브랜치 `feat/80-worker-origin-secret`(PR #115). #112는 main에 squash로 머지됨(9564acd, 트리 = #112 브랜치 끝 820fdb5).
