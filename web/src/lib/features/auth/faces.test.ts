@@ -62,8 +62,8 @@ function setup(o: { replies?: IconCandidatesResult[]; store?: MemoryStore; userI
 }
 
 describe('정책', () => {
-	it('기기 유지는 켜져 있고(대표 12-06 12차), 처음 실패는 다시 시도하기다', () => {
-		expect(facePolicy).toEqual({ firstFailure: 'retry', keepOnReturn: true });
+	it('기기 유지는 켜져 있고(대표 12-06 12차), 처음 실패는 "다른 얼굴"로 다시 받는다(12-07 2차)', () => {
+		expect(facePolicy).toEqual({ firstFailure: 'other-face', keepOnReturn: true });
 	});
 });
 
@@ -87,11 +87,11 @@ describe('후보와 다른 얼굴', () => {
 		await t.picker.start();
 		await t.picker.next();
 		expect(t.picker.icon).toEqual(icon(3));
-		expect(t.picker.view).toMatchObject({ kind: 'shown', resting: true });
+		expect(t.picker.view).toMatchObject({ kind: 'shown', rest: { seconds: 37 } });
 		await t.picker.next();
 		expect(t.fetchCandidates).toHaveBeenCalledTimes(2);
 		t.fireTimer();
-		expect(t.picker.view).toMatchObject({ kind: 'shown', resting: false });
+		expect(t.picker.view).toMatchObject({ kind: 'shown', rest: null });
 		await t.picker.next();
 		expect(t.picker.icon).toEqual(icon(0));
 	});
@@ -110,18 +110,30 @@ describe('처음 실패(face-policy firstFailure)', () => {
 	for (const r of [
 		{ kind: 'offline' },
 		{ kind: 'failed' },
-		{ kind: 'wait', seconds: 30 },
 		{ kind: 'ok', candidates: [] }
 	] as IconCandidatesResult[]) {
-		it(`${r.kind}${r.kind === 'ok' ? '(빈 목록)' : ''} → failed, 다시 시도하면 얼굴`, async () => {
+		it(`${r.kind}${r.kind === 'ok' ? '(빈 목록)' : ''} → missing(쉼 없음), 다른 얼굴이면 얼굴`, async () => {
 			const t = setup({ replies: [r] });
 			await t.picker.start();
-			expect(t.picker.view).toEqual({ kind: 'failed' });
+			expect(t.picker.view).toEqual({ kind: 'missing', rest: null, busy: false });
 			expect(t.picker.icon).toBeNull();
-			await t.picker.retry();
+			expect(t.fetchCandidates).toHaveBeenCalledTimes(1);
+			await t.picker.next();
 			expect(t.picker.icon).toEqual(icon(0));
 		});
 	}
+
+	it('wait → missing + 쉼, 쉬는 동안 다른 얼굴은 요청하지 않고 끝나면 받는다', async () => {
+		const t = setup({ replies: [{ kind: 'wait', seconds: 30 }] });
+		await t.picker.start();
+		expect(t.picker.view).toEqual({ kind: 'missing', rest: { seconds: 30 }, busy: false });
+		await t.picker.next();
+		expect(t.fetchCandidates).toHaveBeenCalledTimes(1);
+		t.fireTimer();
+		expect(t.picker.view).toEqual({ kind: 'missing', rest: null, busy: false });
+		await t.picker.next();
+		expect(t.picker.icon).toEqual(icon(0));
+	});
 });
 
 describe('기기 유지(대표 12-06 12차)', () => {

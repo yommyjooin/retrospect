@@ -4,9 +4,12 @@
   - 닉네임 짓기(#118, web-client-scene.md 3-3·3-4, 정책 face-policy.ts 12-06 12차): 얼굴 고르기는 faces.ts(FacePicker).
     처음 들어올 때만 서버 후보(POST /me/icon-candidates) 첫째, 나갔다 들어옴·새로고침은 기기에 둔 묶음과 커서(iconDraft).
     "다른 얼굴"은 받은 후보의 다음 것, 다 보면 다시 받는다. 후보 429면 얼굴은 그대로 두고 "다른 얼굴"만 Retry-After 동안 끈다.
-    처음 후보 요청이 실패하면 얼굴 자리에 "다시 시도하기", 그동안 저장 버튼은 꺼진다.
-    저장은 POST /me/profile 한 요청(닉네임 + 보인 얼굴). icon_taken·invalid_icon이면 새 후보의 첫째를 보이고 저절로 다시 보내지 않는다.
-    profile_exists면 GET /me/profile로 다시 읽고 짓기를 닫는다. PUT /me/nickname은 쓰지 않는다.
+    얼굴 안내(12-07 2차, flow-01-entry.md "얼굴 안내" 46–49): 후보 429가 60초 이하면 꺼진 "다른 얼굴" 안 남은 시간(47),
+    61초 이상이면 버튼 아래 .faceslot 기다림 꼬리표(48, role=status, 버튼 aria-describedby). 처음 후보를 못 받았고 기기 얼굴도 없으면
+    같은 자리에 49(role=alert), 얼굴 자리는 비우고 저장 버튼은 꺼진다. "다른 얼굴"로 다시 받는다(자동 재시도 없음).
+    저장은 POST /me/profile 한 요청(닉네임 + 보인 얼굴). icon_taken이면 토스트 46 뒤 새 후보의 첫째를 보이고("새 얼굴: …") 저절로 다시 보내지 않는다.
+    invalid_icon은 안내 없이 같은 교체. profile_exists면 GET /me/profile로 다시 읽고 짓기를 닫는다(안내 없음). PUT /me/nickname은 쓰지 않는다.
+  - 칸 아래 오류(번호·인증번호·닉네임 단계): 끊김 27, 그 밖 28(12-07 2차). 문자 발송 실패 503(21)은 따로.
   - 시트 하나가 기록 하나다(여는 쪽이 pushState, 닫기는 onclose → 여는 쪽이 history.back()). 단계는 기록을 쌓지 않는다.
   - 번호·인증번호는 요청 본문으로만 보낸다. 화면의 번호는 인증번호 단계 상황 문구에서 가린 모양(010-****-5678)뿐이다.
   - 429는 기다림(role="status", 빨간 오류 아님). 시각은 쓰지 않는다(12-05).
@@ -29,7 +32,7 @@
 	import { otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
 	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
-	import { waitLength } from './wait';
+	import { SHORT_WAIT_MAX_SEC, waitLength } from './wait';
 
 	type Step = 'intro' | 'phone' | 'otp' | 'nickname';
 
@@ -68,6 +71,11 @@
 	function waitText(w: Wait): string {
 		if (w.kind === 'short') return waitMessages.short();
 		return waitMessages[w.kind](waitLength(w.seconds, w.kind === 'locked'));
+	}
+
+	/** 칸 아래 한 줄: 끊김은 27, 그 밖(5xx·모르는 오류)은 28(12-07 2차) */
+	function failLine(offline: boolean): string {
+		return offline ? commonMessages.noResponseLine : commonMessages.serverLine;
 	}
 
 	/** 시트 안 토스트(다시 받기 뒤). 시트 밖 알림은 시트가 열린 동안 가려진다 */
@@ -115,8 +123,7 @@
 		} else if (res.kind === 'invalid_phone') phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 		else if (res.kind === 'wait') startWait(res.wait, digits);
 		else if (res.kind === 'unavailable') phoneError = messages.errors['POST /auth/otp/request unavailable'];
-		else if (res.kind === 'offline') phoneError = commonMessages.offline;
-		else phoneError = commonMessages.unavailable;
+		else phoneError = failLine(res.kind === 'offline');
 	}
 
 	// --- 인증번호 ---
@@ -193,7 +200,7 @@
 			stopTimers();
 			await markLoggedIn(res.userId);
 			if (auth.status !== 'in') {
-				otpError = commonMessages.unavailable;
+				otpError = commonMessages.serverLine;
 				return;
 			}
 			if (auth.nickname === null) await go('nickname');
@@ -205,8 +212,7 @@
 		} else if (res.kind === 'invalid_phone') {
 			phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 			await go('phone');
-		} else if (res.kind === 'offline') otpError = commonMessages.offline;
-		else otpError = commonMessages.unavailable;
+		} else otpError = failLine(res.kind === 'offline');
 	}
 
 	async function resend() {
@@ -225,8 +231,7 @@
 				deadline: res.wait.kind === 'short' ? startDeadline(res.wait.seconds) : null
 			};
 		} else if (res.kind === 'unavailable') otpError = messages.errors['POST /auth/otp/request unavailable'];
-		else if (res.kind === 'offline') otpError = commonMessages.offline;
-		else otpError = commonMessages.unavailable;
+		else otpError = failLine(res.kind === 'offline');
 	}
 
 	async function fixNumber() {
@@ -246,6 +251,26 @@
 	let faceSaid = $state('');
 	let facesStarted = false;
 	const faceShown = $derived(face.kind === 'shown' ? face : null);
+	/** "다른 얼굴"이 쉬는 중(429)이면 그 쉼 */
+	const faceRest = $derived(face.kind === 'loading' ? null : face.rest);
+	const faceRestLong = $derived(faceRest !== null && faceRest.seconds > SHORT_WAIT_MAX_SEC);
+	/** 49: 보일 얼굴이 없고 쉬는 중도, 받는 중도 아니다 */
+	const faceMiss = $derived(face.kind === 'missing' && face.rest === null && !face.busy);
+	const faceBusy = $derived(face.kind === 'loading' || face.busy);
+	/** 짧은 쉼(47)의 남은 시간. 쉼마다 새로 센다 */
+	let faceRestDeadline = $state<Deadline | null>(null);
+	$effect(() => {
+		const r = faceRest;
+		if (r === null || r.seconds > SHORT_WAIT_MAX_SEC) return;
+		const d = startDeadline(r.seconds);
+		faceRestDeadline = d;
+		return () => {
+			d.stop();
+			if (faceRestDeadline === d) faceRestDeadline = null;
+		};
+	});
+	const uid = $props.id();
+	const faceSlotId = `${uid}-faceslot`;
 
 	async function startFaces() {
 		if (facesStarted || auth.userId === null) return;
@@ -321,21 +346,26 @@
 					? messages.errors['POST /me/profile nickname_taken']
 					: messages.errors['POST /me/profile nickname_taken no suggestion'];
 		} else if (res.kind === 'icon_taken' || res.kind === 'invalid_icon') {
-			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(저절로 다시 보내지 않음, 오류 글 없음, PM 12-06).
-			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지운다(web-client-scene.md 3-4). 안내 문구는 정해지지 않았다(content-writer)
+			// 새 후보의 첫 얼굴로 바꾼다. 이름은 그대로, 사람이 한 번 더 누른다(저절로 다시 보내지 않음, 칸 오류 없음, PM 12-06).
+			// icon_taken은 토스트 46을 먼저 띄우고, 그 뒤 "새 얼굴: …"을 읽는다(12-07 2차).
+			// invalid_icon은 웹 잘못이라 기기 임시 저장부터 지우고 안내 없이 바꾼다(web-client-scene.md 3-4).
 			nicknameError = '';
 			suggestions = [];
+			if (res.kind === 'icon_taken') {
+				notice(messages.faceTaken);
+				await tick();
+			}
 			const before = faces.icon;
 			await faces.replace({ forget: res.kind === 'invalid_icon' });
 			const now = faces.icon;
 			if (now && now !== before) faceSaid = messages.faceNews(describePerson(now));
 		} else if (res.kind === 'exists') {
-			// 다른 기기에서 이미 지었다: 다시 읽고 짓기를 닫고 그 이름으로 하던 일(남기기)을 잇는다(안내 문구는 정해지지 않았다)
+			// 다른 기기에서 이미 지었다: 다시 읽고 짓기를 닫고 그 이름으로 하던 일(남기기)을 잇는다. 안내 없음(토스트는 "남겼어요" 하나, 12-07 2차)
 			busy = true;
 			await refreshProfile();
 			busy = false;
 			if (auth.status !== 'in') await go('intro');
-			else if (auth.nickname === null) nicknameError = commonMessages.unavailable;
+			else if (auth.nickname === null) nicknameError = commonMessages.serverLine;
 			else {
 				await faces.saved();
 				ondone();
@@ -346,8 +376,7 @@
 		} else if (res.kind === 'unauthorized') {
 			markLoggedOut();
 			await go('intro');
-		} else if (res.kind === 'offline') nicknameError = commonMessages.offline;
-		else nicknameError = commonMessages.unavailable;
+		} else nicknameError = failLine(res.kind === 'offline');
 	}
 
 	$effect(() => stopTimers);
@@ -428,19 +457,27 @@
 							cell={5}
 							label={messages.faceLabel(describePerson(faceShown.icon))}
 						/>
-					{:else if face.kind === 'failed'}
-						<!-- 처음 후보 요청 실패(face-policy firstFailure 'retry'): 얼굴 자리에 보조 버튼 -->
-						<button type="button" class="btn line" onclick={() => faces?.retry()}>{commonMessages.retry}</button>
+					{/if}
+					<!-- 얼굴이 없으면 빈 자리(이름 없음). 알리는 것은 아래 49(PM 12-07) -->
+				</div>
+				<button
+					type="button"
+					class="btn line"
+					disabled={faceBusy || faceRest !== null || busy}
+					aria-describedby={faceSlotId}
+					onclick={otherFace}
+				>
+					{messages.otherFace}
+					{#if faceRest && !faceRestLong && faceRestDeadline}<Countdown deadline={faceRestDeadline} />{/if}
+				</button>
+				<!-- 얼굴 안내 자리(.faceslot, 12-07 2차): 긴 429 기다림(48, role=status) 또는 첫 후보 실패(49, role=alert) -->
+				<div class="faceslot" id={faceSlotId}>
+					{#if faceRest && faceRestLong}
+						<p class="errtag wait" role="status">{messages.faceWait(waitLength(faceRest.seconds, false))}</p>
+					{:else if faceMiss}
+						<p class="errtag" role="alert">{messages.faceMiss}</p>
 					{/if}
 				</div>
-				{#if face.kind !== 'failed'}
-					<button
-						type="button"
-						class="btn line"
-						disabled={faceShown === null || faceShown.resting || faceShown.busy || busy}
-						onclick={otherFace}>{messages.otherFace}</button
-					>
-				{/if}
 				<p class="sr-only" aria-live="polite">{faceSaid}</p>
 			</div>
 			<form class="form" onsubmit={submitNickname} novalidate>
@@ -552,6 +589,25 @@
 	.face .btn.line {
 		width: auto;
 		min-width: 160px;
+	}
+	.faceslot {
+		align-self: stretch;
+	}
+	.faceslot:empty {
+		display: none;
+	}
+	/* 시안 flow-01-entry.html .errtag·.errtag.wait */
+	.errtag {
+		padding: 10px 12px;
+		border: 2px solid var(--ink);
+		border-radius: var(--r);
+		background: var(--paper);
+		color: var(--err);
+		font: var(--t-error);
+	}
+	.errtag.wait {
+		color: var(--ink);
+		font-weight: 400;
 	}
 	.sr-only {
 		position: absolute;

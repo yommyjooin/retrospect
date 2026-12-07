@@ -1,12 +1,17 @@
 // 로그인 단계의 오류와 기다림: 인증번호 6자리 저절로 확인, 틀림·만료, 다시 받기 60초, 429 문구와 기다림 길이, 번호 오류, 닉네임 오류.
 // 명세: docs/design/flows.md 4절 "오류", 4-B 닉네임 짓기 분기표, contracts/auth.md, web-client-ui.md 3-3,
-// flow-01-entry.md "인증번호 시간과 429"·"429·잠금 길이"(12-06 8차 17·18, 9차 19·20, 시안 waitLen·limitText), 4-3–4-9, 5-1·5-2.
+// flow-01-entry.md "인증번호 시간과 429"·"429·잠금 길이"(12-06 8차 17·18, 9차 19·20, 시안 waitLen·limitText), 4-3–4-9, 5-1·5-2,
+// 로그인 단계 끊김 27·그 밖 28(12-07 2차, flow-01-entry.md "문구" 번호 없는 줄).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type FakeApi } from './fake-api';
 import { MODS } from './modifiers';
 import {
+	NO_RESPONSE_LINE,
+	OLD_CUT_LINE,
 	PHONE_DIGITS,
+	SERVER_LINE,
 	YARD_PATH,
+	alertExactly,
 	alertWith,
 	first,
 	fixNumber,
@@ -392,5 +397,79 @@ test.describe('nickname errors', () => {
 		await toNickname(page, api);
 		await nicknameField(page).pressSequentially('가'.repeat(21));
 		expect([...(await nicknameField(page).inputValue())]).toHaveLength(20);
+	});
+});
+
+// 로그인 단계 요청이 끊기거나(27) 그 밖 오류(28): 칸 아래 한 문장 그대로(12-07 2차, flow-01-entry.md "문구").
+// 옛 임시 문구 "연결이 잠깐 끊겼어요"는 쓰지 않는다. 닉네임 단계(POST /me/profile)는 profile.e2e.ts "saving errors"가 본다.
+// 받기 요청 503은 인증번호 화면으로 넘어가고(12-06 12차), 확인 요청 503은 12-07 1차 문장이 우선이라 여기서 보지 않는다.
+const VERIFY_503_LINE = '인증번호를 확인하지 못해서';
+
+test.describe('connection errors on login steps', () => {
+	async function expectOnlyLine(page: Page, line: string): Promise<void> {
+		await expect(alertExactly(page, line)).toBeVisible();
+		const shown = await visibleText(page);
+		expect(shown).not.toContain(OLD_CUT_LINE);
+		expect(shown).not.toContain(line === SERVER_LINE ? NO_RESPONSE_LINE : SERVER_LINE);
+		// 문자 발송 실패(21)·확인 503(12-07 1차)·틀림(14) 문장이 아니다
+		expect(shown).not.toContain('문자를 보내지 못해서');
+		expect(shown).not.toContain(VERIFY_503_LINE);
+		expect(shown).not.toContain('문자로 온 인증번호와 같은지');
+	}
+
+	for (const [id, reply, line] of [
+		['network_cut', { status: 0, abort: true }, NO_RESPONSE_LINE],
+		['internal_500', { status: 500, body: { error: 'internal' } }, SERVER_LINE]
+	] as const) {
+		test(`request_code_${id}_shows_the_${line === SERVER_LINE ? '28' : '27'}_line_under_the_phone_field`, async ({
+			page
+		}) => {
+			const api = await installApi(page);
+			api.on('POST /auth/otp/request', () => reply);
+			await toPhoneStep(page);
+			await phoneField(page).pressSequentially(PHONE_DIGITS);
+			await requestCode(page).click();
+			await expectOnlyLine(page, line);
+			// 번호 화면에 머문다(503과 달리 인증번호 화면으로 넘어가지 않는다)
+			await expect(otpField(page)).toHaveCount(0);
+			await expect(phoneField(page)).toBeVisible();
+			await expect(requestCode(page)).toBeEnabled();
+		});
+	}
+
+	for (const [id, reply, line] of [
+		['network_cut', { status: 0, abort: true }, NO_RESPONSE_LINE],
+		['internal_500', { status: 500, body: { error: 'internal' } }, SERVER_LINE]
+	] as const) {
+		test(`verify_code_${id}_shows_the_${line === SERVER_LINE ? '28' : '27'}_line_under_the_code_field`, async ({
+			page
+		}) => {
+			const api = await installApi(page, { isNewUser: true });
+			api.on('POST /auth/otp/verify', () => reply);
+			await page.goto(YARD_PATH);
+			await openWriter(page, first());
+			await paper(page).pressSequentially(BODY);
+			await goToOtp(page);
+			await typeOtp(page, api.otp);
+			await expectOnlyLine(page, line);
+			await expect(otpField(page)).toBeVisible();
+			await expect(nicknameField(page)).toHaveCount(0);
+		});
+	}
+
+	test('resend_network_cut_shows_the_27_line_on_the_code_step', async ({ page }) => {
+		await page.clock.install();
+		const api = await installApi(page);
+		await page.goto(YARD_PATH);
+		await openWriter(page, first());
+		await paper(page).pressSequentially(BODY);
+		await goToOtp(page);
+		await page.clock.fastForward(61_000);
+		await expect(resend(page).first()).toBeEnabled();
+		api.on('POST /auth/otp/request', () => ({ status: 0, abort: true }));
+		await resend(page).first().click();
+		await expectOnlyLine(page, NO_RESPONSE_LINE);
+		await expect(statusWith(page, '인증번호를 다시 보냈어요')).toHaveCount(0);
+		await expect(otpField(page)).toBeVisible();
 	});
 });

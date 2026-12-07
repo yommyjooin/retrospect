@@ -33,6 +33,13 @@ export const messages = {
 	faceLabel: (words: string) => `내 사람 아이콘: ${words}`,
 	/** "다른 얼굴"을 누르면 aria-live로 읽는다(flow-01-entry.md "사람 아이콘" 스크린리더) */
 	faceNews: (words: string) => `새 얼굴: ${words}`,
+	/** 얼굴 안내(12-07 2차, flow-01-entry.md "얼굴 안내"). 47(짧은 429)은 문장 없이 버튼 안 남은 시간 */
+	/** 46: icon_taken 토스트. 스크린리더는 이어서 faceNews */
+	faceTaken: '그 얼굴은 방금 다른 사람이 받아서, 새 얼굴로 바꿨어요',
+	/** 48: 후보 429 61초 이상. len은 wait.ts waitLength(5분 올림, 60분은 "1시간쯤") */
+	faceWait: (len: string) => `새 얼굴은 ${len} 뒤에 다시 받을 수 있어요.`,
+	/** 49: 첫 후보를 못 받았고 기기 임시 저장 얼굴도 없다(까닭을 나누지 않는다) */
+	faceMiss: "얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.",
 	/** 닉네임 제안 꾸밈말(12-06 8차, 시안 MODS 155개). 고르기는 무작위(10차) */
 	nicknameModifiers: [
 		'포근한', '따끈한', '따스한', '따뜻한', '보드라운', '말랑한', '폭신한', '촉촉한', '산뜻한', '상쾌한',
