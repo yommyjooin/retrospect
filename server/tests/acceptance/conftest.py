@@ -37,8 +37,8 @@ from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
-from tests.acceptance.support_snapshot import drop_leftover_snapshots
 from tests.acceptance.support_lines import LogsAppFactory
+from tests.acceptance.support_snapshot import drop_leftover_snapshots
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
 
 # 앱 모듈을 import 하기 전에 환경 변수를 채운다. 키셋은 테스트 세션마다 tink로 새로 만든다.
