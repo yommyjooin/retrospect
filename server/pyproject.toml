@@ -115,7 +115,11 @@ layers = [
 [[tool.importlinter.contracts]]
 name = "auth 내부 모듈은 auth 안에서만"
 type = "protected"
-protected_modules = ["app.features.auth.api", "app.features.auth.service"]
+protected_modules = [
+    "app.features.auth.api",
+    "app.features.auth.service",
+    "app.features.auth.web_session",
+]
 allowed_importers = ["app.features.auth"]
 
 [[tool.importlinter.contracts]]
@@ -155,12 +159,14 @@ source = ["app"]
 source_paths = ["app/"]
 # #46: 규칙 모듈은 코어(locks, clock, limits, text)와 기능별 service.py다. app/core/http.py와
 # app/core/openapi.py는 옮기기 전(app/api/*)처럼 대상 밖이다.
+# app/features/auth/web_session.py: 인증 출처·CSRF·쿠키 규칙(#80). 보안 규칙이라 함께 뮤테이션한다.
 only_mutate = [
     "app/core/locks.py",
     "app/core/clock.py",
     "app/core/limits.py",
     "app/core/text.py",
     "app/features/*/service.py",
+    "app/features/auth/web_session.py",
     "app/security/*",
     "app/invite_codes.py",
     "app/sms.py",

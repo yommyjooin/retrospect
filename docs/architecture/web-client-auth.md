@@ -17,7 +17,7 @@
 
 ### 1-2. 결정
 
-- 결정(대표 12-05, D-1): W5. 웹 세션은 API가 주는 쿠키다. 쿠키는 `HttpOnly`, `Secure`, `SameSite`(Lax 이상)다.
+- 결정(대표 12-05, D-1): W5. 웹 세션은 API가 주는 쿠키다. 쿠키는 `HttpOnly`, `Secure`, `SameSite=Strict`다(대표 12-06, #80 계약 `contracts/auth.md` "웹 세션").
 - 결정: 브라우저 JS는 세션 토큰을 읽지 않는다. 웹은 토큰을 저장하지 않는다.
 - 결정: 앱(Capacitor)은 `Authorization: Bearer` + Keychain/Keystore다(D-2, 3절).
 - 결정: 서버는 쿠키와 Bearer를 둘 다 받는다(8절 서버 몫).
@@ -36,7 +36,7 @@
 |---|---|---|
 | `HttpOnly` | 켬 | JS가 읽지 못한다 |
 | `Secure` | 켬 | HTTPS로만 보낸다 |
-| `SameSite` | `Lax` 이상 | CSRF 줄이기(5절) |
+| `SameSite` | `Strict`(결정 12-06) | CSRF 줄이기(5절). 웹과 API가 같은 사이트라 `fetch`에는 실린다 |
 | 만료 | 세션 `expires_at`과 같다. 최대 30일. 늘어나지 않는다 | 계약 auth 절대 만료 |
 | `Domain` | 추천: 두지 않는다(API 호스트 전용) | 웹 정적 출처(Cloudflare)로는 쿠키가 가지 않는다 |
 | `Path`, 이름 | 추천: `Path=/`, 이름 앞에 `__Host-` | `__Host-`는 `Secure`·`Path=/`·`Domain` 없음을 브라우저가 강제한다 |
@@ -113,10 +113,12 @@
 
 ## 5. CORS·CSRF
 
-### 5-1. CORS (사실: 서버에 아직 없다)
+### 5-1. CORS (서버 구현됨, #80)
 
 - 결정(ADR 0004): 웹(Cloudflare)과 API(Cloud Run)는 출처가 다르다. 같은 사이트여도 출처가 다르므로 CORS가 필요하다.
-- 사실: `server/app`에 CORS 설정이 없다. `docs/ops/deploy.md` "출시 전에 아직 남은 것" 5번에 웹 출처 `https://retro.dogu.im`을 적었다.
+- 사실(#80): 서버가 CORS·CSRF·캐시 금지를 한다. 허용 출처는 환경 변수 `WEB_ORIGINS`다(운영 `https://retro.dogu.im`, `docs/ops/deploy.md` 8절). 정확한 규칙은 `contracts/auth.md` "웹 세션"이 기준이고 이 표는 설계 배경이다.
+- 예정: 앱 출처(`capacitor://localhost` 등)는 앱 작업(로드맵 9) 때 계약에 더한다. 지금 `WEB_ORIGINS` 형식은 `https://`와 로컬 `http://`만 받는다(다른 스킴을 넣으면 목록 전체가 빈다).
+- 결정(#80): 사용자 정의 헤더는 `X-Client: web`이다. 웹은 값을 정확히 `web`으로 보낸다(앞뒤 공백·대소문자가 다르면 `403`).
 
 | 항목 | 값 | 이유 |
 |---|---|---|
@@ -131,10 +133,10 @@
 
 ### 5-2. CSRF
 
-1. 쿠키는 `SameSite=Lax` 이상이다(2-1).
+1. 쿠키는 `SameSite=Strict`다(2-1).
 2. 서버는 쿠키로 인증한 상태 바꾸는 요청(`POST`, `PUT`, `PATCH`, `DELETE`)의 `Origin`을 허용 목록(운영 웹 주소, 개발 설정의 개발 주소)과 맞춘다. 없거나 다르면 거절한다.
-3. 서버는 `GET`으로 상태를 바꾸지 않는다. 이유: `Lax`는 다른 사이트에서 연 `GET` 이동에 쿠키를 보낸다.
-4. 선택(추천: 쓴다): 웹은 모든 요청에 사용자 정의 헤더 하나를 붙인다(이름은 서버 계약, 예: `X-Client: web`). 이유 둘: 다른 사이트의 폼은 이 헤더를 붙이지 못한다. 서버가 이 헤더로 웹 로그인을 알아 쿠키를 주고 본문 `token`을 뺀다(2-2).
+3. 서버는 `GET`으로 상태를 바꾸지 않는다. 이유: 같은 사이트의 다른 출처(하위 도메인 등)에서 연 `GET`에는 `Strict`여도 쿠키가 실린다.
+4. 결정(#80 구현): 웹은 세션 API 요청(`lib/api` 클라이언트)마다 사용자 정의 헤더 `X-Client: web`을 붙인다. 오류·측정 보고(`POST /client-reports`, 예정 — #80 다음 덩어리)는 빼고 `credentials: 'omit'`·`text/plain`으로 보내 사전 요청을 피한다. 처음 문장: 웹은 모든 요청에 사용자 정의 헤더 하나를 붙인다(이름은 서버 계약, 예: `X-Client: web`). 이유 둘: 다른 사이트의 폼은 이 헤더를 붙이지 못한다. 서버가 이 헤더로 웹 로그인을 알아 쿠키를 주고 본문 `token`을 뺀다(2-2).
 
 ## 6. 측정 (결정 12-05 D-6, 도구 바뀜: 우리 API → GCP)
 
@@ -195,6 +197,8 @@
 - 앱(Capacitor) 네이티브 충돌은 JS 오류 수집 밖이다. 앱 작업 때 다시 본다.
 
 ## 8. 서버 몫 (backend-dev, PM이 이슈로 옮긴다)
+
+- 상태(12-06): 1–8은 #80 첫 덩어리로 구현됨(계약 `contracts/auth.md` "웹 세션"). 단 5는 "401 쿠키 지우기 함, `WWW-Authenticate: Bearer` 그대로", 11·12는 #80 다음 덩어리, 9는 #80 Worker PR.
 
 계약 변경은 `/feature` 순서를 따른다(계약 → 인수 테스트 → 구현 → 검수). 웹은 그때까지 모의 API로 만든다.
 

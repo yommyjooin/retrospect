@@ -15,7 +15,7 @@ server/app/
     openapi.py         # 문서 도우미
   api/common.py, services/answers.py   # 계약 경로용 다시 내보내기만. 새 코드는 import하지 않는다
   features/
-    auth/              # contracts/auth.md
+    auth/              # contracts/auth.md (+ web_session.py: 웹 세션 쿠키·인증 출처·CSRF, #80)
     seasons/           # contracts/seasons.md
     answers/           # contracts/answers.md
     accounts/          # 닉네임, 계정 삭제

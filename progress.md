@@ -4,6 +4,47 @@
 
 ---
 
+## 2026-12-07 — #112를 main #131 새 구조로 옮김 + 웹 X-Client (PM, backend-dev, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/80-web-cookie-session`(PR #112). 대표 지시(12-07): 최신 main 합치고 새 구조로, 동작·인수 테스트 그대로, 웹 `X-Client: web`은 frontend-dev 몫으로 같이.
+
+- **한 일**
+  - 9c781b8 merge origin/main(#131): 웹 세션 → `app/features/auth/web_session.py`(import-linter protected), auth `api.py`(otp CSRF·쿠키 발급·logout·`logged_in` 인증 출처), accounts `api.py`(삭제 204 쿠키 지우기, `app.features.auth.clear_session_cookie`), `main.py` `_WebHeaders`·`WEB_ORIGINS` 그대로. 계약 `auth.md` 구현 경로 문장·server-foundation 공개 이름 갱신(동작 그대로). OpenAPI `WebLoginResult`·`403 forbidden` 문서.
+  - 1d421a3·465880c(test-designer): 인수 테스트 준비 단계만 처음 짓기(`POST /me/profile`, main #76 규칙)로, `/me/profile`·`/me/icon-candidates` 웹 세션 규칙 테스트 추가. 웹 세션 단정 변경 없음(QA 확인).
+  - 06051fd·ba471cf(frontend-dev): API 타입 재생성, 세션 API 요청마다 `X-Client: web`(platform `session.client`), 웹 verify는 `WebLoginResult`. 9089edc(test-designer): 흐름 01 가짜 API를 계약대로, X-Client 단정.
+  - **QA 통과**: pytest 4491, lint-imports 7/7, 웹 단위 424·인수 228·e2e chromium 342, OpenAPI diff 없음, 실제 브라우저(진짜 로그인→쿠키→처음 짓기·답 걸기→공격 차단→로그아웃) 22/22, 뮤턴트 서버 10·웹 4 모두 잡힘.
+- **남은 일**: 대표 머지 → #115를 같은 방식으로 → #141(이벤트·로그) → PR ②. webkit e2e는 CI에서 확인.
+- **메모**: 이번엔 웹 인수 테스트(9089edc)가 구현(ba471cf) 뒤에 커밋됨 — 다음부터 계약 → 인수 테스트 → 구현 순서. `X-Client`로 GET에도 사전 요청이 생김(URL마다 10분 캐시) → 공개일 부하 테스트 시나리오에 넣기(`docs/ops/loadtest.md`). `POST /me/icon-candidates` 횟수 제한이 CSRF 403을 세지 않는다는 것은 계약에 아직 없음(구현은 세지 않음). 웹 인수·e2e는 이 환경에서 `PW_CHROMIUM_PATH=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome` 필요, `alembic check`는 head인 새 DB에서.
+
+---
+
+## 2026-12-06 — #80 첫 덩어리: 웹 세션 쿠키·CSRF·CORS·no-store (PM, test-designer, backend-dev, qa-reviewer)
+
+브랜치 `feat/80-web-cookie-session`(main 8cd5d3e 위). PR은 `Refs #80`(7·8번과 Worker가 남아 이슈는 열어 둔다).
+
+- **한 일**
+  - 계약 f6836be(대표 승인), 명확화 09f8273(대표 확인), 순서 문장 명확화 ebfea0c. `contracts/auth.md` "웹 세션" 절.
+  - 인수 테스트 c18c055·a0898fa·5c21140·4572b90·b00b5ab(6파일, 사본에서 틀린 구현 14개 잡힘).
+  - 구현 caa6c83(CORS·no-store·`WEB_ORIGINS`, `app/main.py` `_WebHeaders`), 2017b9b(쿠키·CSRF, `app/api/web_session.py`), 34b69b0(mutmut 대상). DB 변경 없음(db-reviewer 건너뜀).
+  - **QA 1차 통과**: pytest 3928, 수동 뮤턴트 11개 중 10개 잡힘(q2 `/healthz` 접두어는 권고), mutmut `web_session.py` 99개 중 85 잡힘·14 동등 뮤턴트, 보안 탐침 17개 통과.
+  - 로컬 끝까지 테스트(Chrome headless, 웹 `http://localhost:5173`, API `localhost:8080`, 공격 페이지 같은 사이트·다른 사이트): 16/16 통과. 스크립트 `/tmp/e2e80/run_e2e.py`, 결과 `/tmp/e2e80/report.md`(PR 본문에 옮김).
+  - PM 문서: 용어집(세션 쿠키·웹 요청·허용 출처·CSRF 검사), `deploy.md` 8절 `WEB_ORIGINS`, `web-client-auth.md` SameSite Strict·CORS 구현됨·8절 상태.
+- **결정 (대표 12-06)**
+  - 계약 전/후 승인. `X-Client: web` 로그인은 본문 `token` 대신 `__Host-session` 쿠키(HttpOnly·Secure·SameSite=Strict·Max-Age 30일). Bearer 우선. 로그아웃·삭제 204와 쿠키 401은 쿠키 지우기. 쿠키 쓰기·웹 otp는 `Origin` 허용 + `X-Client: web` 아니면 `403 forbidden`. `WEB_ORIGINS` 틀린 항목 하나면 전체 빈 목록. `/health*` 빼고 `Cache-Control: no-store`.
+  - 7(행동 이벤트)·8(오류·측정 수집)은 다음 덩어리(사람 묶는 값·보관 기간 대표 결정 필요).
+  - Worker PR에 기본 주소 직접 접근 막기(Worker 비밀 헤더 ↔ 서버 `ORIGIN_SECRET`, 다르면 404) 넣음.
+- **남은 일 (순서)**
+  1. 이 PR 리뷰·머지(대표).
+  2. Worker PR: `ORIGIN_SECRET` 계약 문장 → 인수 테스트 → 구현, Worker 코드(Host를 run.app으로, Origin·Set-Cookie 그대로, 비밀 헤더 붙임). 이 브랜치 위에 쌓는다.
+  3. #80 다음 덩어리: 7·8번(대표 결정 먼저).
+- **막힌 것 / 메모**
+  - QA 권고(낮음): 캐시 금지 테스트에 `/healthz` 같은 접두어 경로 추가(test-designer). 따옴표로 감싼 쿠키 값을 Starlette가 벗겨 인증됨 — 계약에 "정하지 않음"으로 적을지 PM 판단. 웹은 `X-Client` 값을 정확히 `web`으로(frontend 규칙).
+  - `features.json`: `session`·`auth-otp`·`account-delete` 회귀 없음, true 유지. 웹 세션 항목 새로 만들지 대표 결정.
+  - 로컬 웹 개발: `__Host-` 쿠키는 Secure라 `http://localhost`에서만 예외로 저장된다. 웹과 API 모두 `localhost`로(`127.0.0.1`과 섞으면 다른 사이트).
+- **다음 시작점**: Worker PR — `docs/ops/domain.md` 4·5, `docs/architecture/contracts/auth.md` "웹 세션"(또는 server-foundation)에 `ORIGIN_SECRET` 문장 초안.
+
+---
+
 ## 2026-12-07 — #140 흐름 01 웹을 main(#136) 위로 합치기 (PM, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/flow-01-web-116-118-123`(PR #140).

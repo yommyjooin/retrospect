@@ -65,6 +65,24 @@ curl localhost:8080/health/db   # {"database":"ok"} 또는 503 {"database":"unav
 담긴 WARNING이 한 줄 남는다(값은 남기지 않는다). 요청 중 잠금 대기·문장·빈 연결 대기 시간이 넘으면
 `503 {"error":"unavailable"}`이고 그 요청은 아무것도 남기지 않는다.
 
+### 웹 허용 출처, CORS, 캐시 금지 (계약: `contracts/auth.md` "웹 세션", #80)
+
+`WEB_ORIGINS`에 웹 출처를 쉼표로 넣는다(로컬 `http://localhost:5173`, 운영 `https://retro.dogu.im`).
+`create_app()`이 불릴 때 한 번 읽는다. 항목은 `https://<호스트>[:<포트>]`, `http://localhost[:<포트>]`,
+`http://127.0.0.1[:<포트>]`만 받는다(전부 소문자, 경로·끝 `/`·`*` 없음). 하나라도 틀리면 목록 전체를 비우고
+WARNING 한 줄을 남긴다(값은 남기지 않는다). 코드에 출처를 박지 않는다.
+
+- 허용 출처의 요청: 응답에 `Access-Control-Allow-Origin: <그 출처>`, `Access-Control-Allow-Credentials: true`,
+  `Access-Control-Expose-Headers: Retry-After`. 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)은
+  메서드 `GET, POST, PUT, PATCH, DELETE`, 헤더 `Authorization, Content-Type, X-Client`이면 200(`Max-Age: 600`),
+  아니면 400. 허용되지 않은 출처에는 CORS 헤더가 없다(요청 자체는 그대로 처리한다).
+- `/health`, `/health/db`와 사전 요청을 뺀 모든 응답에 `Cache-Control: no-store`.
+
+```bash
+curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
+  -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type, x-client'  # 200
+```
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.
@@ -88,6 +106,23 @@ curl -X POST localhost:8080/auth/otp/verify -H 'Content-Type: application/json' 
   -d '{"phone":"010-1234-5678","code":"<6자리>"}'      # 200 {"token":..., "expires_at":..., ...}
 curl localhost:8080/auth/me -H "Authorization: Bearer $TOKEN"
 curl -X POST localhost:8080/auth/logout -H "Authorization: Bearer $TOKEN"   # 204
+```
+
+웹(`X-Client: web`)으로 로그인하면 본문에 `token`이 없고 `__Host-session` 세션 쿠키(HttpOnly, Secure,
+SameSite=Strict, Path=/, Max-Age 30일)를 받는다. `Authorization` 헤더가 없으면 이 쿠키로 인증한다(헤더가
+있으면 헤더가 이긴다). 쿠키로 보내는 `POST`/`PUT`/`PATCH`/`DELETE`와 웹 `/auth/otp/*`는 `Origin`이
+`WEB_ORIGINS` 중 하나와 정확히 같고 `X-Client: web`이어야 한다. 아니면 `403 {"error":"forbidden"}`.
+로그아웃·계정 삭제 204와 쿠키로 보낸 요청의 401은 쿠키 지우기(`Max-Age=0`)를 준다. `__Host-` 쿠키는
+`Secure`라 브라우저는 `http://`로 다시 보내지 않는다. curl로는 쿠키를 헤더로 직접 넣는다.
+
+```bash
+W=(-H 'X-Client: web' -H 'Origin: http://localhost:5173' -H 'Content-Type: application/json')
+curl -i -X POST localhost:8080/auth/otp/request "${W[@]}" -d '{"phone":"010-1234-5678"}'   # 202
+curl -i -X POST localhost:8080/auth/otp/verify "${W[@]}" \
+  -d '{"phone":"010-1234-5678","code":"<6자리>"}'   # 200 + Set-Cookie: __Host-session=<토큰>; ...
+curl localhost:8080/auth/me -H "Cookie: __Host-session=$COOKIE"                 # 200 (GET은 CSRF 검사 없음)
+curl -i -X POST localhost:8080/auth/logout "${W[@]}" -H "Cookie: __Host-session=$COOKIE"   # 204 + 쿠키 지우기
+curl -i -X POST localhost:8080/auth/logout -H "Cookie: __Host-session=$COOKIE"  # 403 forbidden (Origin·X-Client 없음)
 ```
 
 요청 제한은 번호당 60초 간격, 1시간 10번, 24시간 20번이다(로그인과 계정 삭제 인증번호를 함께 센다).

@@ -388,6 +388,8 @@ test.describe('fake api follows the contract', () => {
 });
 
 function callOf(method: string, path: string, body: unknown): Call {
-	return { method, path, url: `https://api.example${path}`, body, headers: {} };
+	// 웹이 보내는 요청처럼(auth 계약 "웹 세션": X-Client: web, Origin)
+	const headers = { 'x-client': 'web', origin: 'http://localhost' };
+	return { method, path, url: `https://api.example${path}`, body, headers };
 }
 

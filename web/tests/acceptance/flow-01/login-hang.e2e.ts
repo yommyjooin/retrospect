@@ -390,6 +390,43 @@ test.describe('web session is a cookie', () => {
 		}
 	});
 
+	// auth 계약 "웹 세션": 웹 요청은 X-Client: web. 웹 verify 응답에는 token 키가 없다(가짜 API도 주지 않는다).
+	// 오류·측정 보고(POST /client-reports)는 이 규칙 밖이다(web-client-auth.md 5절 4).
+	test('session_api_requests_carry_x_client_web_and_login_works_without_a_body_token', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		const expectWebOnly = () => {
+			for (const call of api.calls.filter((c) => c.path !== '/client-reports')) {
+				const what = `${call.method} ${call.path}`;
+				expect(call.headers['x-client'], what).toBe('web');
+				expect(call.headers['authorization'], what).toBeUndefined();
+			}
+		};
+		await page.goto(YARD_PATH);
+		await openWriter(page, first());
+		await paper(page).pressSequentially(BODY);
+		await goToOtp(page);
+		await typeOtp(page, api.otp);
+		// 로그인까지의 요청(GET /auth/me, 인증번호 받기·확인)부터 웹 요청이다
+		await expect.poll(() => api.callsTo('POST /auth/otp/verify').length).toBe(1);
+		expectWebOnly();
+		await nicknameField(page).fill('지니');
+		await nicknameConfirm(page).click();
+		await expect(statusWith(page, LEFT)).toBeVisible();
+		expect(api.mine[0]?.body).toBe(BODY);
+
+		for (const key of [
+			'GET /auth/me',
+			'POST /auth/otp/request',
+			'POST /auth/otp/verify',
+			'POST /me/icon-candidates',
+			'POST /me/profile',
+			'POST /invites/{code}/answers'
+		]) {
+			expect(api.callsTo(key).length, key).toBeGreaterThan(0);
+		}
+		expectWebOnly();
+	});
+
 	test('every_api_fetch_uses_credentials_include_and_no_store', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto(YARD_PATH);

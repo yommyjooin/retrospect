@@ -11,13 +11,13 @@
 
 ## 범위
 
-- 다루는 것: 인증번호 요청, 인증번호 확인(로그인·계정 생성), 세션 토큰 발급·조회·로그아웃, 횟수·시간 제한.
-- 다루지 않는 것: 카카오 로그인, IP별 제한, 실제 문자 발송 구현.
+- 다루는 것: 인증번호 요청, 인증번호 확인(로그인·계정 생성), 세션 토큰 발급·조회·로그아웃, 횟수·시간 제한, 웹 세션 쿠키·CSRF·CORS·캐시 금지(#80, 아래 "웹 세션").
+- 다루지 않는 것: 카카오 로그인, IP별 제한, 실제 문자 발송 구현, 앱 출처의 CORS(로드맵 9), 행동 이벤트·오류 수집(#80 다음 덩어리).
 - 인증번호 목적(`"login"` | `"account_delete"`)과 삭제 확인용 인증번호: `contracts/accounts-delete.md` "인증번호 목적". `POST /auth/otp/verify`는 가장 최근 인증번호가 `"login"`일 때만 유효하다고 본다.
 
 ## 실행 환경
 
-- 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET` (server-foundation과 같다).
+- 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET`, `WEB_ORIGINS` (server-foundation과 같다).
 - `app.main.create_app(*, sms_sender: SmsSender | None = None, clock: Callable[[], datetime] | None = None) -> FastAPI`
   - `sms_sender`를 주면 그것을 쓰고 환경 변수 `SMS_SENDER`는 보지 않는다.
   - `sms_sender`가 `None`이면 시작할 때(lifespan, 시작할 때마다) `SMS_SENDER`(server-foundation)를 한 번 읽는다. `console`이면 `ConsoleSender()`를 쓴다. `solapi`이고 `SOLAPI_*` 세 값이 규칙에 맞으면 `SolapiSender(<키>, <시크릿>, <발신번호>)`(나머지 인자는 기본값)를 쓰고, 시작할 때 `app` 로거 아래로 `INFO` 한 줄 `SMS sender: solapi`를 남긴다(값은 남기지 않는다, #64). 그 밖(없음, 빈 값, 모르는 값, `solapi`인데 세 값 중 하나라도 없거나 틀림)이면 발송기 없음이다(#47). 이때 `WARNING` 한 줄을 남기고 값의 내용은 남기지 않는다.
@@ -33,10 +33,10 @@
 ## 공통
 
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_phone`, `invalid_code`, `too_many_requests`, `unauthorized`, `unavailable`.
+- 오류 코드: `invalid_phone`, `invalid_code`, `too_many_requests`, `unauthorized`, `forbidden`, `unavailable`.
 - 요청 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_phone` ② `phone` 문제면 `400 invalid_phone` ③ (verify만) `code` 문제면 `400 invalid_code`. 앞 단계에서 걸리면 뒤는 보지 않는다. `phone`과 `code`가 둘 다 틀리면 `invalid_phone`이다.
 - `429` 응답은 `Retry-After` 헤더(정수 초, 1 이상)를 가진다. 값은 그 제한이 풀리는 시각까지 남은 초를 올림한 값이다. 제한이 여러 개 동시에 걸리면 그중 가장 늦게 풀리는 시각을 기준으로 한다(모든 제한이 풀려야 수락되므로).
-- 응답 본문·헤더·로그(모든 로거, 모든 레벨)에 다음이 나오지 않는다: 번호 원문(E.164, 입력 형식 모두), 인증번호, 세션 토큰. 예외는 하나: `/auth/otp/verify` 성공 응답의 `token` 필드에는 그때 발급한 세션 토큰이 들어간다. 번호가 필요하면 `mask_phone` 결과만 쓴다.
+- 응답 본문·헤더·로그(모든 로거, 모든 레벨)에 다음이 나오지 않는다: 번호 원문(E.164, 입력 형식 모두), 인증번호, 세션 토큰. 예외는 둘: 웹 요청이 아닌 `/auth/otp/verify` 성공 응답의 `token` 필드, 웹 요청인 `/auth/otp/verify` 성공 응답의 세션 쿠키 `Set-Cookie`(아래 "웹 세션"). 둘 다 그때 발급한 세션 토큰이다. 로그에는 어느 경우에도 없다(요청 쿠키 값 포함). 번호가 필요하면 `mask_phone` 결과만 쓴다.
 - DB 어느 테이블의 어느 열에도 인증번호 원문과 세션 토큰 원문이 저장되지 않는다(둘 다 해시로만 저장). 번호 원문도 저장되지 않는다(`users.phone_enc` 암호문과 `phone_hash`만).
 
 ## 인터페이스
@@ -70,6 +70,7 @@
   - `token`: 새 세션 토큰. URL-safe 문자열, 32바이트 이상 암호학적 난수에서 만든다(무작위성 256비트 이상). 매번 다르다.
   - `expires_at`: 발급 시각 + 30일. ISO 8601, UTC 오프셋 포함. 초 미만 자리는 있어도 없어도 된다(있으면 정확해야 하고, 없으면 내림한 값이다). 실제 만료 판단은 발급 시각 + 30일 정확한 값으로 한다.
   - `user.id`: 계정 UUID 문자열. `user.phone`: `mask_phone(e164)`.
+  - 웹 요청(아래 "웹 세션")이면 본문은 `200 {"expires_at": str, "user": {...}, "is_new_user": bool}`이다. **`token` 키가 없다.** 대신 응답에 세션 쿠키 `Set-Cookie`가 하나 있다(값 = 그때 발급한 세션 토큰). 그 밖은 위와 같다. 웹 요청이 아니면 `Set-Cookie`가 없다.
 - 오류
   - `phone`이 `normalize_phone`에서 `ValueError` → `400 invalid_phone`. 시도 횟수에 세지 않는다.
   - `code`가 정확히 ASCII 숫자 6자리가 아니면 → `400 invalid_code`. 시도 횟수에 세지 않는다.
@@ -87,16 +88,74 @@
 
 ### `GET /auth/me`
 
-- 인증: `Authorization: Bearer <token>`. 스킴 이름은 대소문자를 가리지 않는다(`bearer`, `BEARER`도 된다, RFC 7235). 스킴과 토큰 사이는 공백 하나 이상.
+- 인증: `Authorization: Bearer <token>`. 스킴 이름은 대소문자를 가리지 않는다(`bearer`, `BEARER`도 된다, RFC 7235). 스킴과 토큰 사이는 공백 하나 이상. 또는 세션 쿠키(아래 "웹 세션" 인증 출처 규칙).
 - 성공: `200 {"user": {"id": str, "phone": str}}` (`phone`은 `mask_phone` 결과)
-- 오류: 헤더가 없음, 형식이 다름, 모르는 토큰, 만료된 토큰, 로그아웃한 토큰 → `401 {"error": "unauthorized"}` + `WWW-Authenticate` 헤더(값은 정확히 `Bearer`). 어느 경우인지 응답으로 구분할 수 없다.
+- 오류: 헤더도 쿠키도 없음, 헤더 형식이 다름, 모르는 토큰, 만료된 토큰, 로그아웃한 토큰 → `401 {"error": "unauthorized"}` + `WWW-Authenticate` 헤더(값은 정확히 `Bearer`). 어느 경우인지 응답으로 구분할 수 없다.
 - 세션 만료: `clock()`이 `expires_at` 이상이면 만료. 쓰는 동안 만료 시각이 늘어나지 않는다(비활동 만료 없음, 절대 만료만).
 
 ### `POST /auth/logout`
 
-- 인증: `Authorization: Bearer <token>`
-- 성공: `204` (본문 없음). 그 토큰은 즉시 무효가 된다. 같은 계정의 다른 세션은 그대로다.
-- 오류: `/auth/me`와 같은 `401`.
+- 인증: `/auth/me`와 같다(Bearer 또는 세션 쿠키).
+- 성공: `204` (본문 없음). 그 토큰은 즉시 무효가 된다. 같은 계정의 다른 세션은 그대로다. 응답에 쿠키 지우기 `Set-Cookie`(아래 "웹 세션")가 있다. Bearer로 보낸 요청에도 있다.
+- 오류: `/auth/me`와 같은 `401`. 쿠키로 보낸 상태 바꾸는 요청이라 CSRF 검사(`403`)를 받는다.
+
+## 웹 세션 (쿠키, CSRF, CORS, 캐시 — #80, 2026-12-06 대표 승인)
+
+설계: `docs/architecture/web-client-auth.md` 2·5절. 웹은 API와 같은 사이트(`retro.dogu.im` / `api.retro.dogu.im`)다.
+
+### 웹 요청
+
+- 요청에 `X-Client` 헤더가 있고 값이 정확히 `web`이면(대소문자 구분, 앞뒤 공백 없음) **웹 요청**이다. 그 밖의 값이나 헤더가 없으면 웹 요청이 아니다.
+
+### 세션 쿠키
+
+- 이름은 정확히 `__Host-session`이다.
+- 발급(`POST /auth/otp/verify` 웹 요청 성공): `Set-Cookie` 한 개. 속성은 `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age=2592000`(발급 시각부터 `expires_at`까지의 초, 30일)이다. `Domain` 속성은 없다. 값은 세션 토큰 그대로다.
+- 지우기: 같은 이름, 빈 값, `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/`, `Max-Age=0`, `Domain` 없음. 이것을 "쿠키 지우기"라고 부른다.
+- 쿠키 지우기를 주는 때: `POST /auth/logout` `204`, accounts-delete `POST /me/delete` `204`(어느 쪽이든 인증 출처와 상관없이), 그리고 인증 출처가 쿠키인 요청이 `401`일 때. `403`과 그 밖의 응답에는 세션 쿠키 `Set-Cookie`가 없다.
+
+### 인증 출처 (로그인이 필요한 모든 엔드포인트: 이 계약, seasons, answers, accounts-delete)
+
+1. `Authorization` 헤더가 있으면 출처는 **Bearer**다. 지금까지의 규칙 그대로이고 쿠키는 보지 않는다(헤더 형식이 틀리면 쿠키가 맞아도 `401`).
+2. `Authorization` 헤더가 없고 요청 쿠키에 `__Host-session`이 있으면 출처는 **쿠키**다. 그 값을 세션 토큰으로 본다. 값이 비었거나 모르는·만료된·로그아웃한 토큰이면 `401`(Bearer와 같은 본문과 `WWW-Authenticate: Bearer`, 그리고 쿠키 지우기).
+3. 둘 다 없으면 지금처럼 `401`(쿠키 지우기 없음).
+- 쿠키 출처에서도 인증 순서(준비 안 됨 `503` → 헤더·쿠키 `401` → naive 시계 `503` → 세션 조회)는 Bearer와 같다. 단 아래 CSRF `403`이 준비 안 됨 `503` 바로 뒤에 온다.
+- 로그인이 필요 없는 엔드포인트(`GET /invites/{code}` 등)는 쿠키를 보지 않는다.
+- 요청에 `__Host-session` 쿠키가 둘 이상인 경우는 정하지 않는다.
+- 구현용 이름 `app.features.auth.web_session`(인증 출처 판단, CSRF 검사, 쿠키 발급·지우기 헬퍼, #46 구조)은 auth 기능 안에서 쓰고, 기능 밖(accounts의 계정 삭제)은 `app.features.auth`가 내보내는 `clear_session_cookie`만 쓴다. 동작은 이 절의 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+
+### CSRF
+
+- 다음 요청은 **CSRF 검사**를 받는다.
+  1. 인증 출처가 쿠키이고 메서드가 `POST`, `PUT`, `PATCH`, `DELETE`인 요청(로그인이 필요한 모든 엔드포인트).
+  2. 웹 요청인 `POST /auth/otp/request`, `POST /auth/otp/verify`.
+- 통과 조건: `Origin` 헤더 값이 허용 출처(아래 "허용 출처") 중 하나와 정확히 같고(대소문자 구분), 웹 요청이다. `Origin`이 없거나 `null`이거나 목록에 없거나, `X-Client: web`이 없으면 `403 {"error": "forbidden"}`.
+- `403`이면 DB에 아무것도 쓰지 않고 문자를 보내지 않는다. 인증번호 요청·시도 횟수, 연속 실패 수에도 들어가지 않는다. 세션도 그대로다.
+- 순서: 준비 안 됨 `503`(발송기 없음 `503` 포함) → CSRF `403` → 그 뒤 그 엔드포인트의 지금 순서(`400`, `401`, naive 시계 `503`, 세션 조회, `429` …).
+- Bearer 출처 요청과 웹 요청이 아닌 `/auth/otp/*`는 CSRF 검사를 받지 않는다(지금과 같다).
+- `GET` 요청은 어느 엔드포인트에서도 상태를 바꾸지 않는다.
+
+### 허용 출처 (`WEB_ORIGINS`, server-foundation "실행 환경")
+
+- `create_app()`이 불릴 때 환경 변수 `WEB_ORIGINS`를 한 번 읽는다. 쉼표(`,`)로 나누고 각 항목의 앞뒤 ASCII 공백류(U+0020, 탭 U+0009, U+000A, U+000D — `SMS_SENDER`와 같다)를 지운다.
+- 항목마다 아래 중 하나와 정확히 맞아야 한다(전부 소문자):
+  - `https://<호스트>` 또는 `https://<호스트>:<포트>`. 호스트는 `a`–`z`, `0`–`9`, `-`, `.`만.
+  - `http://localhost`, `http://127.0.0.1`(각각 `:<포트>`를 붙여도 된다). 포트는 ASCII 숫자 1–5자리.
+- 하나라도 맞지 않는 항목(빈 항목, `*`, 경로·끝 `/`, 대문자, 다른 스킴 포함)이 있으면 **목록 전체를 빈 목록으로 본다**. 이때 `WARNING` 한 줄을 남기고 값은 남기지 않는다. 앱은 뜬다.
+- 없거나, 비었거나, 공백류뿐이면 빈 목록이다(경고 없음). 빈 목록이면 CSRF 검사를 받는 요청은 모두 `403`이다.
+
+### CORS
+
+- 요청의 `Origin`이 허용 출처면, 응답에 `Access-Control-Allow-Origin: <그 Origin 값>`, `Access-Control-Allow-Credentials: true`가 있다. 사전 요청이 아닌 응답의 `Access-Control-Expose-Headers`에는 `Retry-After`가 들어 있다.
+- 사전 요청(`OPTIONS` + `Access-Control-Request-Method`)이고 `Origin`이 허용 출처이며 요청한 메서드·헤더가 아래 목록 안이면: 상태 `200`, `Access-Control-Allow-Methods`에 `GET`, `POST`, `PUT`, `PATCH`, `DELETE`가, `Access-Control-Allow-Headers`에 `Authorization`, `Content-Type`, `X-Client`가 모두 들어 있다(대소문자 구분 없이 비교). `Access-Control-Max-Age`는 `600`.
+- `Origin`이 허용 출처가 아니면(사전 요청 포함) 응답에 `Access-Control-Allow-Origin`, `Access-Control-Allow-Credentials` 헤더가 없다. 사전 요청이 아닌 요청은 CORS와 상관없이 그 엔드포인트 규칙대로 처리한다(CORS는 인증이 아니다. 상태를 바꾸는 쿠키 요청은 CSRF가 막는다).
+- `Access-Control-Allow-Origin` 값이 `*`인 응답은 없다.
+- 정하지 않는 것: 허용 출처가 목록 밖의 메서드·헤더를 묻는 사전 요청, `Origin` 없는 `OPTIONS`의 상태 코드와 헤더(브라우저가 막는다). `Vary`에 `Origin`이 더 있는 것(`Origin` 없는 요청의 응답 포함)은 허용한다.
+- `Origin` 헤더가 있는 요청의 응답(사전 요청 포함)은 `Vary` 헤더 값에 `Origin`이 들어 있다.
+
+### 캐시 금지
+
+- `/health`, `/health/db`와 사전 요청을 뺀 모든 응답(성공, `4xx`, `5xx`, 없는 경로의 `404` 포함)에 `Cache-Control: no-store`가 있다.
 
 ## 경계와 오류
 
@@ -109,9 +168,13 @@
 - 세션: 발급 후 30일 − 1초 → 유효, 정확히 30일 → `401`.
 - 동시성: 같은 번호·같은 맞는 `code`로 확인 요청이 동시에 여러 개 오면 정확히 하나만 `200`이다. 그 결과 그 번호의 계정은 하나다.
 - 동시성: 같은 번호로 인증번호 요청이 동시에 여러 개 오면 다시 받기 간격과 횟수 제한을 넘는 수락은 없다(문자 발송 수 = 수락 수).
+- 웹 세션: 웹 로그인으로 받은 쿠키 값과 Bearer 토큰은 같은 세션 저장소를 쓴다. 쿠키 값을 `Authorization: Bearer`로 보내도 같은 세션이다. 쿠키로 로그아웃하면 그 값은 Bearer로도 `401`이다.
+- 웹 세션: 쿠키 세션도 발급 후 30일 − 1초 → 유효, 정확히 30일 → `401` + 쿠키 지우기.
+- CSRF: 허용 출처 `Origin` + `X-Client: web` → 통과. 둘 중 하나만 → `403`. `Origin`이 허용 출처와 대소문자만 다름, 끝에 `/`, 포트만 다름 → `403`.
 
 ## 테스트하지 않는 것
 
 - 실제 문자 발송(솔라피): 대표 승인 후 별도 작업. 테스트는 `SmsSender`를 흉내 낸 객체로 확인한다.
 - KMS KEK 운영 경로: server-foundation과 같다.
 - IP 제한·봇 차단: 운영 인프라 몫.
+- 브라우저가 쿠키·CORS를 실제로 다루는 동작(`SameSite`, `__Host-` 강제, 사전 요청 캐시): 인수 테스트는 HTTP 헤더만 확인한다. 브라우저 확인은 로컬 끝까지 테스트(#80 PR 본문)로 한다.
