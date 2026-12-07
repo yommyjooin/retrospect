@@ -1,0 +1,350 @@
+"""계약: `docs/architecture/contracts/reveal-job.md` (#173) "데이터", 마이그레이션 `0012`,
+`contracts/accounts-delete.md` `POST /me/delete` 6단계(얼굴 장식 명단 행도 지워진다).
+
+- 리비전 id `"0012"`, `down_revision` `"0011"`.
+- 표 `ornament_rosters`: `season_id`(FK seasons ON DELETE CASCADE), `user_id`(FK users ON DELETE
+  CASCADE), `first_answered_at`(timestamptz NOT NULL), 기본 키 `(season_id, user_id)`.
+- `seasons.roster_fixed_at`(timestamptz, NULL 허용). 이미 있는 시즌은 `NULL`.
+- `downgrade`는 더한 표·열만 지운다.
+- 계정 삭제는 그 계정의 명단 행을 지운다. 시즌이 지워지면 그 시즌의 명단 행도 지워진다.
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import datetime, timedelta
+from typing import Any
+
+import pytest
+from sqlalchemy import text
+from sqlalchemy.exc import IntegrityError
+
+# isort: split
+from app.db.session import create_engine
+
+# isort: split
+from tests.acceptance.support import (
+    KST,
+    UTC,
+    alembic_command,
+    instant,
+    random_invite_code,
+    run_alembic,
+    truncate_public_tables,
+)
+from tests.acceptance.support_delete import (
+    DeleteApi,
+    account_footprint,
+    footprint_left,
+)
+from tests.acceptance.support_reveal import (
+    JOB_T0,
+    fixed_at,
+    reveal_module,
+    roster,
+    roster_users,
+    seed_answer,
+    seed_season,
+    seed_user,
+)
+
+BASE = datetime(2031, 1, 1, tzinfo=UTC)
+HOUR = timedelta(hours=1)
+DAY = timedelta(days=1)
+
+
+async def _rows(url: str, sql: str, params: dict[str, Any] | None = None) -> list[tuple[Any, ...]]:
+    eng = create_engine(url)
+    try:
+        async with eng.connect() as conn:
+            return [tuple(r) for r in await conn.execute(text(sql), params or {})]
+    finally:
+        await eng.dispose()
+
+
+async def _execute(url: str, sql: str, params: dict[str, Any] | None = None) -> None:
+    eng = create_engine(url)
+    try:
+        async with eng.begin() as conn:
+            await conn.execute(text(sql), params or {})
+    finally:
+        await eng.dispose()
+
+
+async def version(url: str) -> list[str]:
+    return [r[0] for r in await _rows(url, "SELECT version_num FROM alembic_version")]
+
+
+async def tables(url: str) -> set[str]:
+    rows = await _rows(url, "SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+    return {r[0] for r in rows}
+
+
+async def columns(url: str, table: str) -> dict[str, tuple[Any, ...]]:
+    rows = await _rows(
+        url,
+        "SELECT column_name, data_type, is_nullable, column_default "
+        "FROM information_schema.columns WHERE table_schema = 'public' AND table_name = :t",
+        {"t": table},
+    )
+    return {r[0]: tuple(r[1:]) for r in rows}
+
+
+async def constraints(url: str, table: str) -> set[tuple[str, str]]:
+    rows = await _rows(
+        url,
+        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = to_regclass(:t)",
+        {"t": f"public.{table}"},
+    )
+    return {(r[0], r[1]) for r in rows}
+
+
+async def every_row(url: str) -> dict[str, list[tuple[Any, ...]]]:
+    out: dict[str, list[tuple[Any, ...]]] = {}
+    for table in sorted(await tables(url) - {"alembic_version"}):
+        rows = await _rows(url, f"SELECT CAST(t AS text) FROM {table} AS t")  # noqa: S608
+        out[table] = sorted(rows)
+    return out
+
+
+async def seed_0011(url: str, n: int = 3) -> list[uuid.UUID]:
+    """0011 스키마에 계정, 시즌 n개(질문·답 하나씩), 주인 없는 시즌 하나를 SQL로 넣는다."""
+    owner = uuid.uuid4()
+    await _execute(
+        url, "INSERT INTO users (id, created_at) VALUES (:id, :at)", {"id": owner, "at": BASE}
+    )
+    ids: list[uuid.UUID] = []
+    for i in range(n + 1):
+        sid, qid = uuid.uuid4(), uuid.uuid4()
+        ids.append(sid)
+        await _execute(
+            url,
+            "INSERT INTO seasons (id, owner_user_id, title, theme, object_type, reveal_at,"
+            " visibility, invite_code, created_at) "
+            "VALUES (:id, :owner, :title, NULL, 'tree', :reveal, :vis, :code, :at)",
+            {
+                "id": sid,
+                "owner": owner if i < n else None,
+                "title": f"시즌 {i}",
+                "reveal": datetime(2030, 12, 25, 19, tzinfo=KST) + timedelta(days=i),
+                "vis": ("link", "private", "public")[i % 3],
+                "code": random_invite_code(),
+                "at": BASE + timedelta(seconds=i),
+            },
+        )
+        await _execute(
+            url,
+            "INSERT INTO questions (id, season_id, text, position, answer_phase)"
+            " VALUES (:id, :sid, :t, 1, 'before_reveal')",
+            {"id": qid, "sid": sid, "t": f"질문 {i}"},
+        )
+        await _execute(
+            url,
+            "INSERT INTO answers (id, question_id, author_nickname, user_id, body, created_at)"
+            " VALUES (:id, :q, '닉', :u, :b, :at)",
+            {"id": uuid.uuid4(), "q": qid, "u": owner, "b": f"답 {i}", "at": BASE},
+        )
+    return ids
+
+
+@pytest.fixture
+async def at_0011(migrated: str, engine: Any) -> Any:
+    url = migrated
+    await truncate_public_tables(engine)
+    await engine.dispose()
+    run_alembic(url, "downgrade", "0011")
+    try:
+        yield url
+    finally:
+        eng = create_engine(url)
+        try:
+            await truncate_public_tables(eng)
+        finally:
+            await eng.dispose()
+        run_alembic(url, "downgrade", "0011")
+        run_alembic(url, "upgrade", "head")
+        await engine.dispose()
+        await truncate_public_tables(engine)
+
+
+# ---------------------------------------------------------------- 마이그레이션
+
+
+async def test_revision_0012_comes_right_after_0011_and_adds_the_roster_table_and_column(
+    at_0011: str,
+) -> None:
+    url = at_0011
+    assert await version(url) == ["0011"]
+    assert "ornament_rosters" not in await tables(url)
+    assert "roster_fixed_at" not in await columns(url, "seasons")
+    run_alembic(url, "upgrade", "0012")
+    assert await version(url) == ["0012"]
+    assert "ornament_rosters" in await tables(url)
+    assert "roster_fixed_at" in await columns(url, "seasons")
+    run_alembic(url, "downgrade", "-1")
+    assert await version(url) == ["0011"]
+
+
+async def test_migration_0012_leaves_existing_seasons_unfixed_and_keeps_every_other_row(
+    at_0011: str,
+) -> None:
+    url = at_0011
+    ids = await seed_0011(url)
+    before = await every_row(url)
+    run_alembic(url, "upgrade", "0012")
+    got = dict(await _rows(url, "SELECT id, roster_fixed_at FROM seasons"))
+    assert got == dict.fromkeys(ids)
+    assert await _rows(url, "SELECT count(*) FROM ornament_rosters") == [(0,)]
+    after = await every_row(url)
+    for table in ("users", "questions", "answers"):
+        assert after[table] == before[table], table
+    run_alembic(url, "downgrade", "0011")
+    assert await every_row(url) == before
+
+
+async def test_after_0012_the_roster_table_has_the_contract_columns_and_keys(
+    at_0011: str,
+) -> None:
+    url = at_0011
+    run_alembic(url, "upgrade", "0012")
+    cols = await columns(url, "ornament_rosters")
+    assert set(cols) == {"season_id", "user_id", "first_answered_at"}
+    assert cols["season_id"][:2] == ("uuid", "NO")
+    assert cols["user_id"][:2] == ("uuid", "NO")
+    assert cols["first_answered_at"][:2] == ("timestamp with time zone", "NO")
+    fixed = (await columns(url, "seasons"))["roster_fixed_at"]
+    assert fixed[:2] == ("timestamp with time zone", "YES")
+    assert fixed[2] is None, "기본값 없음(처음에는 NULL)"
+    defs = {d for _, d in await constraints(url, "ornament_rosters")}
+    assert "PRIMARY KEY (season_id, user_id)" in defs
+    assert "FOREIGN KEY (season_id) REFERENCES seasons(id) ON DELETE CASCADE" in defs
+    assert "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE" in defs
+
+
+async def test_after_0012_a_roster_row_is_unique_per_season_and_account(at_0011: str) -> None:
+    url = at_0011
+    [sid, *_] = await seed_0011(url, 1)
+    run_alembic(url, "upgrade", "0012")
+    [(uid,)] = await _rows(url, "SELECT id FROM users")
+    insert = (
+        "INSERT INTO ornament_rosters (season_id, user_id, first_answered_at) VALUES (:s, :u, :at)"
+    )
+    await _execute(url, insert, {"s": sid, "u": uid, "at": BASE})
+    with pytest.raises(IntegrityError):
+        await _execute(url, insert, {"s": sid, "u": uid, "at": BASE + HOUR})
+    with pytest.raises(IntegrityError):
+        await _execute(url, insert, {"s": sid, "u": uuid.uuid4(), "at": BASE})
+
+
+async def test_migration_0012_downgrade_drops_only_the_roster_table_and_column(
+    at_0011: str,
+) -> None:
+    url = at_0011
+    await seed_0011(url)
+    season_cols = await columns(url, "seasons")
+    season_cons = await constraints(url, "seasons")
+    table_names = await tables(url)
+    before = await every_row(url)
+    run_alembic(url, "upgrade", "0012")
+    await _execute(url, "UPDATE seasons SET roster_fixed_at = :at", {"at": BASE})
+    [(uid,)] = await _rows(url, "SELECT id FROM users")
+    [(sid,), *_] = await _rows(url, "SELECT id FROM seasons")
+    await _execute(
+        url,
+        "INSERT INTO ornament_rosters (season_id, user_id, first_answered_at) VALUES (:s, :u, :a)",
+        {"s": sid, "u": uid, "a": BASE},
+    )
+    run_alembic(url, "downgrade", "0011")
+    assert await version(url) == ["0011"]
+    assert await tables(url) == table_names
+    assert await columns(url, "seasons") == season_cols
+    assert await constraints(url, "seasons") == season_cons
+    assert await every_row(url) == before
+
+
+async def test_migration_0012_round_trip_ends_with_unfixed_seasons(at_0011: str) -> None:
+    url = at_0011
+    ids = await seed_0011(url)
+    run_alembic(url, "upgrade", "head")
+    run_alembic(url, "downgrade", "0011")
+    result = alembic_command(url, "upgrade", "head")
+    assert result.returncode == 0, result.stdout + result.stderr
+    got = dict(await _rows(url, "SELECT id, roster_fixed_at FROM seasons"))
+    assert got == dict.fromkeys(ids)
+
+
+# ---------------------------------------------------------------- FK CASCADE
+
+
+async def test_deleting_a_season_row_deletes_its_roster_rows(
+    auth_db: Any, sessionmaker: Any
+) -> None:
+    owner = await seed_user(auth_db)
+    a = await seed_user(auth_db)
+    s1 = await seed_season(auth_db, reveal_at=JOB_T0 - HOUR, owner=owner)
+    s2 = await seed_season(auth_db, reveal_at=JOB_T0 - HOUR, owner=owner)
+    for s in (s1, s2):
+        await seed_answer(auth_db, s.q_before, a, s.reveal_at - DAY)
+    await reveal_module().run_reveal(sessionmaker, lambda: JOB_T0)
+    async with auth_db.begin() as conn:
+        await conn.execute(text("DELETE FROM seasons WHERE id = :id"), {"id": s1.id})
+    assert {r[0] for r in await roster(auth_db)} == {s2.id}
+
+
+async def test_deleting_a_user_row_deletes_its_roster_rows(auth_db: Any, sessionmaker: Any) -> None:
+    owner = await seed_user(auth_db)
+    a = await seed_user(auth_db)
+    b = await seed_user(auth_db)
+    s = await seed_season(auth_db, reveal_at=JOB_T0 - HOUR, owner=owner)
+    await seed_answer(auth_db, s.q_before, a, s.reveal_at - DAY)
+    await seed_answer(auth_db, s.q_before2, b, s.reveal_at - DAY)
+    await reveal_module().run_reveal(sessionmaker, lambda: JOB_T0)
+    async with auth_db.begin() as conn:
+        await conn.execute(text("DELETE FROM answers WHERE user_id = :u"), {"u": a})
+        await conn.execute(text("DELETE FROM users WHERE id = :u"), {"u": a})
+    assert await roster_users(auth_db, s.id) == {b}
+
+
+# ---------------------------------------------------------------- 계정 삭제 (accounts-delete 6)
+
+
+async def test_account_deletion_removes_the_accounts_roster_rows_and_leaves_no_trace(
+    dapi: DeleteApi, auth_db: Any, sessionmaker: Any
+) -> None:
+    tag = uuid.uuid4().hex[:5]
+    owner = dapi.person(f"명주{tag}")
+    stays = dapi.person(f"명남{tag}")
+    leaver = dapi.person(f"명떠{tag}")
+    season = dapi.new_season(owner, ["공개 전 질문"])
+    code = season["invite_code"]
+    qid = season["questions"][0]["id"]
+    dapi.answer(stays, code, qid, f"남는 답 {tag}")
+    mine = dapi.answer(leaver, code, qid, f"떠나는 사람 본문 {tag}")
+    reveal = instant(season["reveal_at"])
+    await reveal_module().run_reveal(sessionmaker, lambda: reveal)
+    sid = uuid.UUID(season["id"])
+    assert await roster_users(auth_db, sid) == {uuid.UUID(stays.user_id), uuid.UUID(leaver.user_id)}
+    fixed = (await fixed_at(auth_db))[sid]
+    fp = await account_footprint(auth_db, leaver.user_id, my_answer_bodies=[mine["body"]])
+    dapi.clock.set(reveal + HOUR)
+    dapi.delete_me(leaver)
+    assert await roster_users(auth_db, sid) == {uuid.UUID(stays.user_id)}
+    assert (await fixed_at(auth_db))[sid] == fixed, "남은 시즌의 고정 시각은 그대로"
+    # 삭제한 계정의 값은 어느 표에도(`ornament_rosters` 포함, 표는 카탈로그로 훑는다) 남지 않는다.
+    assert await footprint_left(auth_db, fp) == []
+
+
+async def test_deleting_a_season_owner_removes_the_roster_rows_of_seasons_deleted_with_it(
+    dapi: DeleteApi, auth_db: Any, sessionmaker: Any
+) -> None:
+    tag = uuid.uuid4().hex[:5]
+    owner = dapi.person(f"혼주{tag}")
+    season = dapi.new_season(owner, ["공개 전 질문"])
+    dapi.answer(owner, season["invite_code"], season["questions"][0]["id"], "혼자 답")
+    reveal = instant(season["reveal_at"])
+    await reveal_module().run_reveal(sessionmaker, lambda: reveal)
+    assert len(await roster(auth_db)) == 1
+    dapi.clock.set(reveal + HOUR)
+    dapi.delete_me(owner)
+    assert await roster(auth_db) == set()
