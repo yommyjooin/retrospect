@@ -16,6 +16,9 @@
 
 - `FakeClock`: 만든 직후 시각으로 `set`.
 - `RecordingSender`: 만들 때 보낸 문자를 테스트의 `sender`에 복사(같은 sender로 만들던 때와 같게).
+- `Auth.history`(받은 응답 목록)는 되돌리지 않는다. 사진 모드에서는 세계를 만들 때 받은 응답이
+  테스트 api의 `history`에 없다. 대상 파일에서 `history`로 누출 검사를 하려면 새로 만들기 모드를
+  쓰거나, 테스트 안에서 받은 응답만 보도록 쓴다.
 - 세계 객체: 테스트마다 `copy.deepcopy`. 만들 때 쓴 api·`Factory`·시계·sender를 가리키는 참조는
   그 테스트의 것으로 바꾼다. 엔진은 복사하지 않는다.
 
@@ -150,7 +153,7 @@ def _fingerprint_sql(tables: list[str]) -> str:
 
 @dataclass
 class DbSnapshot:
-    """사진 하나. `restore_sql`은 트랜잭션 하나로 되돌리는 문장들이다."""
+    """사진 하나. `restore_sql`은 되돌리는 문장들이다(트랜잭션은 `restore_snapshot`이 연다)."""
 
     schema: str
     tables: list[str]
@@ -179,7 +182,7 @@ async def take_snapshot(engine: Any, schema: str) -> DbSnapshot:
         sequences = [(r[0], r[1], r[2]) for r in await raw.fetch(_SEQUENCES)]
 
         copy_sql = [f"DROP SCHEMA IF EXISTS {_q(schema)} CASCADE", f"CREATE SCHEMA {_q(schema)}"]
-        restore = ["BEGIN"]
+        restore: list[str] = []
         if tables:
             listed = ", ".join(f"public.{_q(t)}" for t in tables)
             restore.append(f"TRUNCATE {listed} RESTART IDENTITY CASCADE")
@@ -197,7 +200,6 @@ async def take_snapshot(engine: Any, schema: str) -> DbSnapshot:
         for name, start, last in sequences:
             value, called = (start, "false") if last is None else (last, "true")
             restore.append(f"SELECT setval('public.{_q(name)}', {int(value)}, {called})")
-        restore.append("COMMIT")
 
         await raw.execute(";\n".join(copy_sql))
         fp_sql = _fingerprint_sql(tables)
@@ -214,7 +216,10 @@ async def restore_snapshot(engine: Any, snap: DbSnapshot) -> None:
     """사진 상태로 되돌리고, 지문이 사진과 같은지 검사한다."""
     async with engine.connect() as conn:
         raw = await _driver(conn)
-        await raw.execute(snap.restore_sql)
+        # 트랜잭션은 asyncpg가 연다. 중간에 실패하면 롤백하고 오류를 다시 올리므로, 연결이 실패한
+        # 트랜잭션 상태로 풀에 돌아가지 않는다.
+        async with raw.transaction():
+            await raw.execute(snap.restore_sql)
         got = await raw.fetchval(snap.fingerprint_sql)
     if got != snap.fingerprint:
         raise AssertionError(
