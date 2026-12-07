@@ -25,10 +25,21 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 const OTHERS = ['몽글', '눈오리', '가람'];
 const ANON_LINE = '답을 하나 남기면 누구인지 보여요';
 
-/** 들어와서 떠 있는 말풍선(초대 말풍선 등)이 있으면 다시 들어와 다음 진입으로 만든다 */
+/** 다시 들어온다(새로고침) */
 async function reenter(page: Page): Promise<void> {
 	await page.reload();
 	await expect(tree(page)).toBeVisible();
+}
+
+/** 이 기기 첫 진입(초대 말풍선이 뜰 수 있다)을 지나 두 번째 진입에 선다. 흐름 01 entry.e2e.ts와 같이 첫 진입에서 트리를 눌러
+ * 시트를 열고(말풍선 누름이 트리로 지나간다) 닫은 뒤 다시 들어온다 */
+async function toSecondEntry(page: Page): Promise<void> {
+	await openYard(page);
+	await tree(page).click({ force: true });
+	await expect(questionSheet(page)).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(questionSheet(page)).toBeHidden();
+	await reenter(page);
 }
 
 test.describe('yard of a person who left answers (1-1, 1-2)', () => {
@@ -133,9 +144,8 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 
 	test('entry_hint_appears_on_every_entry_while_i_have_no_answer_for_about_2_5s', async ({ page }) => {
 		await installApi(page, { others: OTHERS });
-		await openYard(page);
 		// 첫 진입은 초대 말풍선이 뜰 수 있어 안내가 다음 진입으로 미뤄진다(flows Q0-8)
-		await reenter(page);
+		await toSecondEntry(page);
 		const hint = statusWith(page, HINT);
 		await expect(hint).toBeVisible();
 		await page.waitForTimeout(1_500);
@@ -147,8 +157,7 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 
 	test('tapping_a_back_figure_closes_the_hint_and_says_leave_one_answer_to_see_who', async ({ page }) => {
 		await installApi(page, { others: OTHERS });
-		await openYard(page);
-		await reenter(page);
+		await toSecondEntry(page);
 		await expect(statusWith(page, HINT)).toBeVisible();
 		await waitingPeople(page).first().click({ force: true });
 		await expect(statusWith(page, ANON_LINE)).toBeVisible();
@@ -158,8 +167,7 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 
 	test('tapping_the_same_back_figure_again_closes_its_bubble', async ({ page }) => {
 		await installApi(page, { others: OTHERS });
-		await openYard(page);
-		await reenter(page);
+		await toSecondEntry(page);
 		await waitingPeople(page).first().click({ force: true });
 		await expect(statusWith(page, ANON_LINE)).toBeVisible();
 		await waitingPeople(page).first().click({ force: true });
@@ -168,8 +176,7 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 
 	test('tapping_an_empty_spot_closes_the_back_figure_bubble', async ({ page }) => {
 		await installApi(page, { others: OTHERS });
-		await openYard(page);
-		await reenter(page);
+		await toSecondEntry(page);
 		await waitingPeople(page).first().click({ force: true });
 		await expect(statusWith(page, ANON_LINE)).toBeVisible();
 		// 공개일 칩은 누르지 않는 장면 위 글이다(flows 2 "장면 왼쪽 위 칩")
