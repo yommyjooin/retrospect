@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-07 — #150 아이콘 후보 쿼리 느림 판단 (PM, db-reviewer) — 고칠 것 없음
+
+브랜치 `chore/150-icon-candidates-perf`.
+
+- **한 일**: PR #149 CI 로그와 로컬 PG16에서 `_CANDIDATE_SQL`을 `EXPLAIN (ANALYZE, BUFFERS)`로 봄(채움 25%·98%·99%·1개·0개, 통계 없음/ANALYZE 뒤, 기본/`enable_seqscan = off`). 판정과 원본 수치는 이슈 #150 댓글.
+- **결과**: 첫째 가지(512개 표본, `uq_users_icon_key`)는 98%에서도 2–5ms. 둘째 가지(키 공간 전체)는 채움과 상관없이 0.4–0.7초이고, 키가 약 97% 넘게(계정 약 369,000개) 차야 돈다. CI 10초는 테스트 환경 탓: 같은 실행 샤드 3에서는 픽스처 `COPY users`가 시간 제한에 걸렸다(로컬 2.5초). 테스트 하나 약 9.5초도 대부분 픽스처다.
+- **결정과 이유**: 쿼리·인덱스·인수 테스트 그대로. 계약(8개 이하면 정확히 전부)상 둘째 가지는 키 공간 전체를 봐야 하고, 정수 `generate_series` 변형도 빠르지 않았다. `SERIAL_TESTS` 직렬 러너는 유지(병렬에서는 픽스처도 시간 제한을 넘는다). ci.yml 주석만 고침.
+- **남은 일(대표 결정)**: CI postgres에 `log_min_duration_statement = 1000`·`auto_explain`을 걸지. 픽스처 속도(레코드 생성·COPY)를 줄이는 건 인수 테스트 변경이라 test-designer + `acceptance-change`. 키가 95%를 넘기 전 키 공간 넓히기(제품).
+- **다음 시작점**: 없음(이 PR 머지로 #150 닫힘).
+
 ## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 재검수 통과, 대표 머지 대기
 
 브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).

@@ -193,7 +193,8 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/retrospect_test
-      # 공백으로 나눈 경로 목록. 아이콘 키가 거의 다 찬 DB를 만드는 테스트(#148, 쿼리 느림은 #150)
+      # 공백으로 나눈 경로 목록. 아이콘 키가 거의 다 찬 DB를 만드는 테스트(#148). 병렬에서는 픽스처 COPY와
+      # 후보 쿼리가 CPU 경쟁으로 시간 제한을 넘는다. 쿼리 자체는 0.4–0.7초라 고칠 것 없음(#150 db-reviewer)
       SERIAL_TESTS: tests/acceptance/test_icon_candidates.py
     steps:
       - uses: actions/checkout@v7
