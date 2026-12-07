@@ -68,6 +68,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
+- Actions는 분 단위로 과금된다. PR은 초안(draft)으로 열고, push는 로컬 검증을 마친 뒤에만 한다. CI를 재시도 도구로 쓰지 않는다. QA 통과 뒤 PM이 ready로 바꾼다(`workflow.md` "Actions 사용량 아끼기").
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
 - 병렬 PR끼리 같은 줄을 고치지 않게 한다: 핸드오프는 `progress/` 새 파일, 보태는 목록은 한 줄에 하나, 새 ❓·C 번호에는 이슈 번호(`workflow.md` "머지 충돌 줄이기").
 - QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").

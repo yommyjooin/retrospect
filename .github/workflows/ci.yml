@@ -1,10 +1,12 @@
 name: CI
 
 # PR 제목·인수 테스트 보호(본문 수정·라벨 변경에도 도는 가벼운 검사)는 pr-checks.yml.
-# 여기 무거운 job은 코드가 바뀔 때(opened, synchronize, reopened)와 main push에만 돈다.
+# 여기 무거운 job은 코드가 바뀔 때(opened, synchronize, reopened), 초안에서 검토 준비로 바꿀 때(ready_for_review), main push에 돈다.
+# 초안(draft) PR에서는 모든 job이 건너뜀(=통과)으로 보고된다(#163). Actions는 분 단위 과금이라 작업 중 push로 CI를 돌리지 않는다.
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    # ready_for_review: 초안(draft)에서는 무거운 job을 건너뛰고, 검토 준비로 바꿀 때 돈다(#163).
+    types: [opened, synchronize, reopened, ready_for_review]
   push:
     branches: [main]
 
@@ -23,7 +25,7 @@ jobs:
   # design/current/a4-base.css도 web에 걸린다(토큰 비교 테스트). 시안 html은 넣지 않는다.
   changes:
     name: 변경 경로 감지
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     outputs:
       server: ${{ steps.filter.outputs.server }}
@@ -53,7 +55,7 @@ jobs:
   image:
     name: server 이미지 (hadolint, build, /health)
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,75 +98,13 @@ jobs:
         if: always() && steps.detect.outputs.present == 'true'
         run: docker logs api 2>&1 | tail -50 || true
 
-  # 빠른 정적 검사와 마이그레이션 왕복. 테스트 샤드와 동시에 돈다.
-  server-checks:
-    name: server 검사 (lint, type, 마이그레이션)
-    needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: server
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: retrospect_test
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/retrospect_test
-    steps:
-      - uses: actions/checkout@v7
-      - name: 서버 코드 유무 확인
-        id: detect
-        working-directory: .
-        run: |
-          if [ -f server/uv.lock ]; then echo "present=true" >> "$GITHUB_OUTPUT"; else echo "present=false" >> "$GITHUB_OUTPUT"; echo "server/uv.lock 없음: 서버 검사를 건너뜁니다"; fi
-      - uses: astral-sh/setup-uv@v7
-        if: steps.detect.outputs.present == 'true'
-        with:
-          enable-cache: true
-      - name: 의존성 설치
-        if: steps.detect.outputs.present == 'true'
-        run: uv sync --locked
-      - name: ruff (lint)
-        if: steps.detect.outputs.present == 'true'
-        run: uv run ruff check .
-      - name: ruff (format)
-        if: steps.detect.outputs.present == 'true'
-        run: uv run ruff format --check .
-      - name: mypy
-        if: steps.detect.outputs.present == 'true'
-        run: uv run mypy
-      # 코어·기능 폴더 경계(server-foundation "기능 폴더", pyproject.toml [tool.importlinter])
-      - name: import-linter
-        if: steps.detect.outputs.present == 'true'
-        run: uv run lint-imports
-      - name: 마이그레이션 왕복 (upgrade → downgrade → upgrade)
-        if: steps.detect.outputs.present == 'true'
-        env:
-          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
-        run: |
-          uv run alembic upgrade head
-          uv run alembic downgrade base
-          uv run alembic upgrade head
-          uv run alembic downgrade base
-
   # pytest를 러너 3개로 나눈다(pytest-split, server/.test_durations 기준). 러너 안에서는 xdist 워커 2개.
   # 워커마다 DB를 따로 쓴다(server/tests/conftest.py가 retrospect_test_gw0 등을 만든다). #148
   # SERIAL_TESTS의 파일은 병렬에서 CPU를 나눠 쓰면 DB 시간 제한을 넘으므로 "직렬" 러너에서 따로 돈다.
   server-test:
     name: server 테스트 (${{ matrix.label }})
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -227,6 +167,16 @@ jobs:
           enable-cache: true
       - name: 의존성 설치
         run: uv sync --locked
+      # 명령줄 alembic으로 왕복한다(테스트는 같은 프로세스로 부르므로 명령줄 경로는 여기서만 본다). 직렬 러너에서만.
+      - name: 마이그레이션 왕복 (upgrade → downgrade → upgrade)
+        if: matrix.group == 'serial'
+        env:
+          DATABASE_URL: ${{ env.TEST_DATABASE_URL }}
+        run: |
+          uv run alembic upgrade head
+          uv run alembic downgrade base
+          uv run alembic upgrade head
+          uv run alembic downgrade base
       - name: pytest (${{ matrix.label }})
         env:
           GROUP: ${{ matrix.group }}
@@ -252,30 +202,38 @@ jobs:
   # 경로 필터로 건너뛰면 이 job도 건너뛰고, 건너뜀은 통과로 보고된다.
   server:
     name: server (lint, type, test)
-    needs: [changes, server-checks, server-test]
+    needs: [changes, server-test]
     # 실행이 취소돼도 이 job은 돌아서 실패로 보고한다(!cancelled()면 건너뜀=통과가 될 수 있다).
-    if: ${{ always() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
+    if: ${{ always() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     defaults:
       run:
         working-directory: server
+    # 정적 검사(lint, type, import-linter)도 여기서 한다. 따로 job을 두면 몇십 초에도 1분이 과금된다(#163).
     steps:
-      - name: 검사·샤드 결과
-        working-directory: .
-        env:
-          CHECKS: ${{ needs.server-checks.result }}
-          TESTS: ${{ needs.server-test.result }}
-        run: |
-          echo "server-checks=$CHECKS server-test=$TESTS"
-          test "$CHECKS" = "success"
-          test "$TESTS" = "success"
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
       - name: 의존성 설치
         run: uv sync --locked
+      - name: ruff (lint)
+        run: uv run ruff check .
+      - name: ruff (format)
+        run: uv run ruff format --check .
+      - name: mypy
+        run: uv run mypy
+      # 코어·기능 폴더 경계(server-foundation "기능 폴더", pyproject.toml [tool.importlinter])
+      - name: import-linter
+        run: uv run lint-imports
+      - name: 샤드 결과
+        working-directory: .
+        env:
+          TESTS: ${{ needs.server-test.result }}
+        run: |
+          echo "server-test=$TESTS"
+          test "$TESTS" = "success"
       - uses: actions/download-artifact@v5
         with:
           pattern: coverage-server-*
@@ -288,7 +246,7 @@ jobs:
   web:
     name: web (lint, type, test, build, API 타입)
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.web != 'false') }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.web != 'false') }}
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -354,7 +312,7 @@ jobs:
   web-e2e:
     name: web e2e (${{ matrix.shard }}/3)
     needs: changes
-    if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
+    if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
@@ -405,7 +363,7 @@ jobs:
     name: web e2e (Playwright Chromium)
     needs: [changes, web-e2e]
     # 실행이 취소돼도 이 job은 돌아서 실패로 보고한다(!cancelled()면 건너뜀=통과가 될 수 있다).
-    if: ${{ always() && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
+    if: ${{ always() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

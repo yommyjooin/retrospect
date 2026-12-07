@@ -16,7 +16,7 @@ description: 매주 팀(에이전트 하네스)을 회고한다. 한 주의 진�
 ## 2. 지난 7일 모으기 (읽기만)
 
 - `progress/`의 지난 7일 노트 파일, `git log --since="7 days ago" --oneline --all`
-- 지난 7일간 PR: 제목, 상태, CI 결과, qa-reviewer 판정과 **반려 사유**
+- 지난 7일간 PR: 제목, 상태, CI 결과(ready 뒤 결과만 센다. 초안 PR은 CI가 건너뜀=통과로 보인다, #163), qa-reviewer 판정과 **반려 사유**
 - `features.json`의 `passes` 변화
 - 주간 뮤테이션 워크플로 결과(살아남은 뮤턴트 중 명세상 중요한 것)
 - Dependabot PR 목록

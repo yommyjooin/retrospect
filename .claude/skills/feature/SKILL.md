@@ -74,6 +74,7 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 ## 5. 마무리 (PM)
 
 1. `progress/` 노트 파일 (QA 결과, 결정, 남은 일, 다음 시작점)
-2. push, PR 본문은 `.github/pull_request_template.md`를 채운다. 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다).
-3. CI가 통과하면 auto-merge를 켠다(`gh api -X PUT repos/yommyjooin/retrospect/pulls/<번호>/ccr/auto_merge`). 대표 승인이 필요한 PR(배포, 인수 테스트 라벨 등)은 켜지 않는다.
-4. 대표에게 보고: 판정, 대표 결정이 필요한 것, PR 링크.
+2. push(로컬 검증을 마친 뒤 한 번), PR은 초안(draft)으로 열고 본문은 `.github/pull_request_template.md`를 채운다. 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다). 초안에서는 CI가 돌지 않는다(`workflow.md` "Actions 사용량 아끼기").
+3. QA 통과를 확인한 뒤 "Ready for review"로 바꿔 CI를 한 번 돌린다(`gh api -X POST repos/yommyjooin/retrospect/pulls/<번호>/ccr/ready_for_review`).
+4. CI가 통과하면 auto-merge를 켠다(`gh api -X PUT repos/yommyjooin/retrospect/pulls/<번호>/ccr/auto_merge`). 대표 승인이 필요한 PR(배포, 인수 테스트 라벨 등)은 켜지 않는다.
+5. 대표에게 보고: 판정, 대표 결정이 필요한 것, PR 링크.
