@@ -4,6 +4,16 @@
 
 ---
 
+## 2026-12-07 — #163 Actions 사용량 줄이기 (PM) — 검수 대기
+
+브랜치 `ci/163-actions-usage`. 12월 첫 주 과금 약 4,140분으로 포함 분량 초과 → 대표가 예산을 올림.
+
+- **한 일**: `ci.yml` — 초안 PR에서는 모든 job 건너뜀(`ready_for_review`에 돈다), "server 검사" job을 없애고 정적 검사는 집계 job `server`로, 명령줄 마이그레이션 왕복은 "server 테스트 (직렬)"로. 규칙: `AGENTS.md` 한 줄, `workflow.md` "Actions 사용량 아끼기"·리뷰 순서, `/feature` 스킬 마무리 단계.
+- **결정과 이유**: 비용의 대부분은 횟수(작업 중 push마다 약 35분)라 초안 건너뛰기와 push 규칙이 핵심. job 합치기는 한 번에 약 1분. 대가: lint 실패를 샤드가 끝난 뒤(약 5분 뒤)에 본다 — 로컬 pre-commit으로 먼저 잡는다.
+- **다음 시작점**: 검수 뒤 ready → CI 한 번으로 전 job이 도는지 확인 → 대표 머지.
+
+---
+
 ## 2026-12-07 — #150 아이콘 후보 쿼리 느림 판단 (PM, db-reviewer) — 고칠 것 없음
 
 브랜치 `chore/150-icon-candidates-perf`.

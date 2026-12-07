@@ -74,5 +74,5 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 ## 5. 마무리 (PM)
 
 1. `progress.md` 핸드오프 노트 (QA 결과, 결정, 남은 일, 다음 시작점)
-2. push, PR 본문은 `.github/pull_request_template.md`를 채운다. 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다).
+2. push(로컬 검증을 마친 뒤 한 번), PR은 초안(draft)으로 열고 본문은 `.github/pull_request_template.md`를 채운다. QA 통과를 확인한 뒤 "Ready for review"로 바꿔 CI를 한 번 돌린다(`workflow.md` "Actions 사용량 아끼기"). 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다).
 3. 대표에게 보고: 판정, 대표 결정이 필요한 것, PR 링크.
