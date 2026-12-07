@@ -8,6 +8,8 @@
   - 공개 전에 그 시즌의 자기 답을 모두 `204`로 지운 계정은 명단에 없다.
   - 고정 뒤에는 공개 전 질문에 답이 생기거나 지워지지 않는다(`409 question_closed`,
     `409 answer_locked`).
+- 시즌 잠금 대기 상한(1.5초): 다른 연결이 그 시즌 행을 `FOR UPDATE`로 계속 쥐고 있어도
+  `run_reveal`은 예외 없이 끝나고, 그 시즌은 고정되지 않으며, 다른 대상 시즌은 고정된다.
 - 계정 삭제·시즌 삭제와 동시에 돌 때: `run_reveal`은 예외 없이 끝나고, 삭제 응답은 `503`이
   아니다. 끝난 뒤 지워진 계정·시즌의 명단 행은 없다. 넘긴 시즌은 다음 실행이 고정한다.
 
@@ -17,7 +19,9 @@
 
 from __future__ import annotations
 
+import asyncio
 import random
+import time
 import uuid
 from collections.abc import Callable
 from datetime import datetime, timedelta
@@ -272,3 +276,51 @@ async def test_account_and_season_deletion_while_the_job_runs_leaves_no_roster_r
         assert fixed[kept] is not None
         assert await roster_users(auth_db, kept) == {uuid.UUID(stay.user_id)}
         dapi.clock.set(job_now + HOUR)
+
+
+# ---------------------------------------------------------------- 잠금 대기 상한
+
+
+# 계약은 한 시즌의 잠금 대기를 1.5초로 묶고 실행 안의 재시도는 허용한다. 재시도 횟수는 정하지
+# 않으므로 상한은 넉넉히 잡되, 문장 시간 제한(10초)까지 기다리는 구현은 걸러낸다.
+HELD_RUN_LIMIT_SECONDS = 8.0
+
+
+async def test_a_season_row_held_for_update_is_skipped_without_error_and_others_are_fixed(
+    auth_db: Any, migrated: str
+) -> None:
+    held_user = await seed_user(auth_db, nickname=f"쥔{uuid.uuid4().hex[:6]}")
+    free_user = await seed_user(auth_db, nickname=f"풀{uuid.uuid4().hex[:6]}")
+    held = await seed_season(auth_db, reveal_at=JOB_T0 - HOUR, owner=held_user)
+    free = await seed_season(auth_db, reveal_at=JOB_T0 - 2 * HOUR, owner=free_user)
+    await seed_answer(auth_db, held.q_before, held_user, held.reveal_at - HOUR)
+    await seed_answer(auth_db, free.q_before, free_user, free.reveal_at - HOUR)
+
+    async with auth_db.connect() as conn:
+        tx = await conn.begin()
+        await conn.execute(text("SELECT id FROM seasons WHERE id = :s FOR UPDATE"), {"s": held.id})
+        started = time.monotonic()
+        result = await asyncio.to_thread(run_reveal_blocking, migrated, fixed_clock(JOB_T0))
+        elapsed = time.monotonic() - started
+        # 쥔 채로 상태를 본다(다른 연결로 읽기는 막히지 않는다).
+        fixed = await fixed_at(auth_db)
+        rows = await roster(auth_db)
+        await tx.rollback()
+
+    assert elapsed < HELD_RUN_LIMIT_SECONDS, elapsed
+    assert result.seasons_fixed == 1
+    assert result.roster_rows == 1
+    assert fixed[held.id] is None
+    assert fixed[free.id] == JOB_T0
+    assert {(r[0], r[1]) for r in rows} == {(free.id, free_user)}
+
+    # 놓은 뒤 다음 실행이 넘긴 시즌을 고정한다.
+    later = JOB_T0 + HOUR
+    again = run_reveal_blocking(migrated, fixed_clock(later))
+    assert again.seasons_fixed == 1
+    assert again.roster_rows == 1
+    fixed = await fixed_at(auth_db)
+    assert fixed[held.id] == later
+    assert fixed[free.id] == JOB_T0
+    assert await roster_users(auth_db, held.id) == {held_user}
+    assert await roster_users(auth_db, free.id) == {free_user}
