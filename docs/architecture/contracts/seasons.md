@@ -238,7 +238,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - `async def find_by_invite_code(session, code, *, viewer_id: uuid.UUID | None = None) -> Season | None`, `async def find_invite_with_owner_nickname(session, code, *, viewer_id: uuid.UUID | None = None) -> tuple[Season, str | None] | None`: 시그니처만 바뀐다(반환은 지금 그대로). `code`는 정규형이나 보여주는 형(`normalize_invite_code`가 받는 것)이고, 형식이 틀리면 DB를 거치지 않고 `None`. `viewer_id`가 그 시즌 주인이면 `private` 시즌도 찾는다("혼자 시즌의 초대 코드 경로"). `None`이면 지금처럼 `link`·`public`만.
 - `change_reveal_at`, `change_visibility`: 두 `PUT`의 서비스 진입점(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`(`409`·`404` 오류 코드)로 돌려준다.
 - `SeasonView.question_set`.
-- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now) -> bool`(`now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`. 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
+- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173: `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`. 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
 
 ## 경계와 오류
 

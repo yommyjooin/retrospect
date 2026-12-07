@@ -50,11 +50,13 @@
 ### `python -m app.jobs.reveal`
 
 - 환경 변수 `DATABASE_URL`(앱과 같다)로 엔진을 만들고 시스템 시각(`datetime.now(UTC)`)으로 `run_reveal`을 한 번 돌린다.
-- 성공하면 종료 코드 `0`이고 표준 출력에 JSON 한 줄 `{"job": "reveal", "seasons_fixed": int, "roster_rows": int}`를 쓴다.
+- 성공하면 종료 코드 `0`이고 표준 출력의 마지막 줄이 JSON `{"job": "reveal", "seasons_fixed": int, "roster_rows": int}`다. 그 앞에 `app.logs`의 JSON 한 줄 로그(예: 다음 실행으로 넘긴 시즌 수)가 있을 수 있다. 어느 줄에도 아래 금지 값이 없다.
 - `DATABASE_URL`이 없거나 DB에 닿지 못하거나 `run_reveal`이 예외를 올리면 종료 코드 `1`이다. 출력·로그에는 예외 종류만 남기고 접속 문자열(비밀번호 포함)은 남기지 않는다.
 - 출력·로그 어디에도 계정 id, 번호, 닉네임, 답 본문, 시즌 id가 나오지 않는다(개수만).
 
 ## 다른 계약에 더하는 것 (#173)
+
+- 공개 이름: `app.features.seasons.rules.is_revealed(reveal_at, now, *, roster_fixed_at)` — `roster_fixed_at`은 필수 키워드 인자(`datetime | None`). `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`. `app.db.models.OrnamentRoster`(`ornament_rosters` 표의 ORM 클래스).
 
 고정된 시즌(`roster_fixed_at` 있음)은 `clock() < reveal_at`이어도 공개로 본다. 판단은 시즌 잠금 아래에서 한다(작업과 API 서버의 시계가 조금 달라도 명단과 답이 어긋나지 않게).
 
