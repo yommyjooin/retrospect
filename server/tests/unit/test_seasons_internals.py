@@ -284,7 +284,7 @@ async def test_find_by_invite_code_skips_private_seasons(sm: SM) -> None:
 async def test_invite_with_owner_nickname_reads_only_the_nickname_column_of_users(
     unit_engine: AsyncEngine,
 ) -> None:
-    stmt = service._invite_with_owner_nickname("K7MQXP2R")
+    stmt = service._invite_with_owner_nickname("K7MQXP2R", None)
     flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
     assert "LEFT OUTER JOIN users ON users.id = seasons.owner_user_id" in flat, flat
     head = flat.split(" FROM ")[0]

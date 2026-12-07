@@ -1,7 +1,9 @@
 """`/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{answer_id}` 엔드포인트
 (docs/architecture/contracts/answers.md). `/me/nickname`은 accounts 기능이다.
 
-모두 로그인이 필요하다. 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
+모두 로그인이 필요하다. `/invites/{code}/*`는 혼자 시즌(`private`)도 그 주인에게는 찾아 준다
+(`viewer_id`, #172). 주인이 아니면 형식이 틀린 코드·없는 코드와 같은 404다.
+인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다
 먼저다(`app.features.auth.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는
 SELECT 없이 404다.
 
@@ -258,7 +260,7 @@ async def summary(request: Request, code: str) -> Response:
     ) -> dict[str, Any] | None:
         if normal is None:
             return None  # 형식이 틀린 코드: 시즌을 찾지 않는다
-        found = await find_invite_with_owner_nickname(session, normal)
+        found = await find_invite_with_owner_nickname(session, normal, viewer_id=user_id)
         if found is None:
             return None
         season, owner_nickname = found
@@ -328,7 +330,7 @@ async def list_page(request: Request, code: str) -> Response:
     ) -> tuple[list[AnswerView], bool] | service.Refused | str:
         if normal is None:
             return service.Refused("not_found")
-        season = await find_by_invite_code(session, normal)
+        season = await find_by_invite_code(session, normal, viewer_id=user_id)
         if season is None:
             return service.Refused("not_found")
         if isinstance(page, str):
@@ -378,7 +380,7 @@ async def create(request: Request, code: str) -> Response:
     ) -> tuple[AnswerView, uuid.UUID, str] | service.Refused:
         if normal is None:
             return service.Refused("not_found")
-        season = await find_by_invite_code(session, normal)
+        season = await find_by_invite_code(session, normal, viewer_id=user_id)
         if season is None:
             return service.Refused("not_found")
         if body is None:

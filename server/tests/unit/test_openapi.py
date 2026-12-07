@@ -39,6 +39,9 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/seasons", "post"): {"201", "400", "401", "403", "429", "503"},
     ("/seasons", "get"): {"200", "400", "401", "503"},
     ("/seasons/{season_id}", "get"): {"200", "401", "404", "503"},
+    ("/seasons/{season_id}/reveal-at", "put"): {"200", "400", "401", "403", "404", "409", "503"},
+    ("/seasons/{season_id}/visibility", "put"): {"200", "400", "401", "403", "404", "409", "503"},
+    ("/season-options", "get"): {"200"},
     ("/invites/{code}", "get"): {"200", "404", "503"},
     ("/invites/{code}/summary", "get"): {"200", "401", "404", "503"},
     ("/invites/{code}/answers", "get"): {"200", "400", "401", "404", "503"},
@@ -60,7 +63,16 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
 REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/auth/otp/request", "post"): {"phone"},
     ("/auth/otp/verify", "post"): {"phone", "code"},
-    ("/seasons", "post"): {"title", "theme", "questions", "reveal_at"},
+    ("/seasons", "post"): {
+        "title",
+        "theme",
+        "questions",
+        "reveal_at",
+        "visibility",
+        "question_set",
+    },
+    ("/seasons/{season_id}/reveal-at", "put"): {"reveal_at"},
+    ("/seasons/{season_id}/visibility", "put"): {"visibility"},
     ("/invites/{code}/answers", "post"): {"question_id", "body"},
     ("/me/nickname", "put"): {"nickname"},
     ("/me/profile", "post"): {"nickname", "icon"},
@@ -102,11 +114,16 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "theme",
         "object_type",
         "visibility",
+        "question_set",
         "reveal_at",
+        "contribute_closes_at",
+        "past_season_at",
         "created_at",
         "invite_code",
         "questions",
     },
+    "SeasonOptions": {"question_sets", "default_reveal_time", "time_zone"},
+    "QuestionSetOption": {"key", "available", "questions", "reveal_question"},
     "InviteSeason": {
         "invite_code",
         "title",
@@ -474,6 +491,35 @@ def test_real_responses_match_the_documented_models(
         detail = f"/seasons/{season['id']}"
         check.call("GET", "/seasons/{season_id}", seasons._SeasonResult, path=detail, token=owner)
         check.call("GET", "/seasons/{season_id}", None, path=detail, token=other)
+        check.call("GET", "/season-options", seasons._SeasonOptions)
+
+        # #172: 공개일·"누가" 바꾸기(성공, 400, 404).
+        spare_id = spare.json()["season"]["id"]
+        reveal_tpl = "/seasons/{season_id}/reveal-at"
+        reveal_path = f"/seasons/{spare_id}/reveal-at"
+        later_reveal = {"reveal_at": (T0 + timedelta(days=3)).isoformat()}
+        check.call(
+            "PUT",
+            reveal_tpl,
+            seasons._SeasonResult,
+            path=reveal_path,
+            token=owner,
+            json=later_reveal,
+        )
+        check.call("PUT", reveal_tpl, None, path=reveal_path, token=owner, json={"reveal_at": 1})
+        check.call("PUT", reveal_tpl, None, path=reveal_path, token=other, json=later_reveal)
+        vis_tpl = "/seasons/{season_id}/visibility"
+        vis_path = f"/seasons/{spare_id}/visibility"
+        for value in ("private", "link"):
+            check.call(
+                "PUT",
+                vis_tpl,
+                seasons._SeasonResult,
+                path=vis_path,
+                token=owner,
+                json={"visibility": value},
+            )
+        check.call("PUT", vis_tpl, None, path=vis_path, token=owner, json={"visibility": "public"})
 
         code = season["invite_code"]
         first, later = (q["id"] for q in season["questions"])

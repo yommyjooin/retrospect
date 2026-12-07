@@ -175,6 +175,20 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 질문 항목은 문자열(공개 전 질문) 또는 `{"text": "...", "answer_phase": "after_reveal"}` 객체다. 공개 전 질문이
 하나는 있어야 한다.
 
+시즌 설정(#172, 마이그레이션 `0011` 이상): 만들 때 `"visibility": "link" | "private"`(없으면 `link`, `private`는
+혼자 시즌이라 초대 열기가 404이고 주인만 `/invites/{code}/*`로 연다)와 `"question_set"`(기록, 없으면 `custom`)을
+고른다. 응답에는 `question_set`과 계산 시각 `contribute_closes_at`(공개 72시간 전)·`past_season_at`(14일 뒤)이 있다.
+
+```bash
+curl localhost:8080/season-options        # 200 질문 세트 문장·기본 공개 시각(로그인·DB 없이)
+curl -X PUT localhost:8080/seasons/$SEASON_ID/reveal-at -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"reveal_at":"2026-12-26T19:00:00+09:00"}'
+                                         # 200, 공개 뒤 409 season_revealed, 지금+1시간~365일 밖은 400
+curl -X PUT localhost:8080/seasons/$SEASON_ID/visibility -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"visibility":"private"}'
+                                         # 200, 남의 답이 있으면 409 others_answered
+```
+
 ### 닉네임, 답, 트리 (계약: `docs/architecture/contracts/answers.md`)
 
 모두 로그인(Bearer)이 필요하다. 답을 걸기 전에 닉네임을 정한다(RFC 8266 방식으로 정리하고, 전각·대소문자·
