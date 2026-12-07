@@ -115,6 +115,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "reveal_at",
         "questions",
         "people_count",
+        "owner_nickname",
     },
     "SeasonQuestion": {"id", "position", "text", "answer_phase"},
     "SeasonSummary": {"questions", "participants"},

@@ -6,15 +6,19 @@
   같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·아이콘
   값(9개 열)·`icon_key`가 없다.
 - `docs/architecture/contracts/seasons.md` "`GET /invites/{code}`": 이 요청에서 실행된 모든
-  SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 어떤 계정의
-  `nickname`·`nickname_key`·아이콘 값·`icon_key`도 없다.
+  SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 시즌 주인이 아닌 계정의 `nickname`이
+  없고, 어떤 계정(주인 포함)의 `nickname_key`·아이콘 값·`icon_key`도 없다.
+- 예외는 시즌 주인의 `nickname` 하나뿐이다(#99 `InviteSeason.owner_nickname`). 시즌 요약에서도
+  볼 수 있는 계정이 아닌 사람에게 주인의 `nickname`만 예외이고, 주인의 `nickname_key`·아이콘은
+  여전히 안 된다. 답 목록(`/answers`)에는 예외가 없다.
 
 응답에 닉네임이 나오지 않는 것은 `test_summary.py`, `test_answers_list.py`, `test_invites.py`가
 이미 본다. 여기서는 SELECT 결과 행만 본다(판정 도우미는 `support_answers`의 `capture_app_sql`,
 `rerun_selects`, `markers_in_rows`).
 
 닉네임은 ASCII 대문자를 넣어 `nickname`과 `nickname_key`(소문자)가 서로의 일부분이 아니게 한다.
-그래서 `nickname_key`만 읽는 SELECT도 따로 보인다.
+그래서 `nickname_key`만 읽는 SELECT도 따로 보인다. 주인의 `nickname`이 결과 행에 있어도(허용)
+주인의 `nickname_key` 표지는 그 안에서 찾아지지 않으므로, 주인 키를 읽는 SELECT만 걸린다.
 
 아이콘의 표지(`support_icons`): `icon_key` 문자열, 그리고 한 행의 정수 칸이 그 계정의 9개 값을 모두
 품는지. 계정마다 9개 값의 묶음이 서로를 품지 않게 고른 아이콘(`WORLD_ICONS`)을 준다. 9개 중 일부
@@ -38,6 +42,7 @@ from tests.acceptance.support_answers import (
     AnswerApi,
     Captured,
     Person,
+    _param_sets,
     capture_app_sql,
     is_select,
     markers_in_rows,
@@ -72,6 +77,7 @@ def unique_nickname(role: str) -> str:
     nick = f"{role}Q{secrets.token_hex(5).upper()}Z"
     assert len(nick) <= 20
     assert nickname_key_of(nick) != nick
+    assert nickname_key_of(nick) not in nick, "주인 닉네임 예외가 키 표지를 가리지 않게"
     return nick
 
 
@@ -96,13 +102,23 @@ class NickWorld:
             "former_participant": self.former,
         }[kind]
 
-    def markers(self, *, except_for: Person | None = None) -> dict[str, str]:
-        """표지 -> 설명. 각 계정의 `nickname`, `nickname_key`, `icon_key`(보는 계정 것은 뺀다)."""
+    def markers(
+        self, *, except_for: Person | None = None, owner_nickname_allowed: bool = False
+    ) -> dict[str, str]:
+        """표지 -> 설명. 각 계정의 `nickname`, `nickname_key`, `icon_key`(보는 계정 것은 뺀다).
+
+        `owner_nickname_allowed`이면 이 시즌 주인의 `nickname` 하나만 뺀다(#99). 주인의
+        `nickname_key`·`icon_key`, 다른 시즌 주인(`other_owner`)의 `nickname`은 남는다.
+        """
         out: dict[str, str] = {}
         for p in self.others(except_for):
             assert p.nickname is not None and p.icon is not None
-            out[p.nickname] = f"nickname of {p.user_id}"
-            out[nickname_key_of(p.nickname)] = f"nickname_key of {p.user_id}"
+            exempt = owner_nickname_allowed and p.user_id == self.owner.user_id
+            if not exempt:
+                out[p.nickname] = f"nickname of {p.user_id}"
+            # 596d011: 주인 키가 주인 닉네임과 글자가 같으면 그 글자는 주인 닉네임으로 보고 뺀다.
+            if not (exempt and nickname_key_of(p.nickname) == p.nickname):
+                out[nickname_key_of(p.nickname)] = f"nickname_key of {p.user_id}"
             out[icon_key_of(p.icon)] = f"icon_key of {p.user_id}"
         return out
 
@@ -120,7 +136,9 @@ class NickWorld:
         return [p for p in self.people if p.user_id != except_for.user_id]
 
 
-async def build_nick_world(api: AnswerApi, engine: Any) -> NickWorld:
+async def build_nick_world(
+    api: AnswerApi, engine: Any, *, owner_nickname: str | None = None
+) -> NickWorld:
     from sqlalchemy import text
 
     # isort: split
@@ -128,7 +146,7 @@ async def build_nick_world(api: AnswerApi, engine: Any) -> NickWorld:
 
     clock = api.clock
     reveal = clock() + timedelta(days=2)
-    owner = api.person(unique_nickname("주인"), icon=WORLD_ICONS["owner"])
+    owner = api.person(owner_nickname or unique_nickname("주인"), icon=WORLD_ICONS["owner"])
     p1 = api.person(unique_nickname("하나"), icon=WORLD_ICONS["p1"])
     p2 = api.person(unique_nickname("둘"), icon=WORLD_ICONS["p2"])
     former = api.person(unique_nickname("지움"), icon=WORLD_ICONS["former"])
@@ -204,11 +222,25 @@ def selects_of(captured: list[Captured]) -> list[Captured]:
 
 
 async def leaked_values(
-    engine: Any, selects: list[Captured], w: NickWorld, viewer: Person | None
+    engine: Any,
+    selects: list[Captured],
+    w: NickWorld,
+    viewer: Person | None,
+    *,
+    owner_nickname_allowed: bool = False,
 ) -> list[str]:
-    """다시 실행한 SELECT 결과 행에서 찾은 다른 계정의 닉네임·닉네임 키·아이콘 키·아이콘 값."""
+    """다시 실행한 SELECT 결과 행에서 찾은 다른 계정의 닉네임·닉네임 키·아이콘 키·아이콘 값.
+
+    `owner_nickname_allowed`이면 시즌 주인의 `nickname`만 허용한다(#99).
+    """
     rows = await rerun_selects(engine, selects)
-    markers = w.markers(except_for=viewer)
+    markers = w.markers(except_for=viewer, owner_nickname_allowed=owner_nickname_allowed)
+    if owner_nickname_allowed:
+        assert w.owner.nickname not in markers
+        owner_key = nickname_key_of(str(w.owner.nickname))
+        if owner_key != w.owner.nickname:
+            assert owner_key in markers, "주인 키는 여전히 표지다"
+        assert w.other_owner.nickname in markers, "다른 시즌 주인의 닉네임은 예외가 아니다"
     found = [markers[m] for m in markers_in_rows(rows, set(markers))]
     found += icon_values_in_rows(rows, w.icons(except_for=viewer))
     return sorted(found)
@@ -224,7 +256,7 @@ def leak_message(what: str, leaked: list[str], selects: list[Captured]) -> str:
 
 @pytest.mark.parametrize("kind", NOT_VIEWABLE)
 @pytest.mark.parametrize("when", TIMES)
-async def test_summary_selects_for_an_account_that_cannot_view_return_no_other_nickname_or_icon(
+async def test_summary_selects_for_a_non_viewer_return_no_nickname_but_the_owners_and_no_icon(
     aapi: AnswerApi, engine: Any, nw: NickWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
     viewer = nw.person(kind)
@@ -234,8 +266,9 @@ async def test_summary_selects_for_an_account_that_cannot_view_return_no_other_n
     assert r.status_code == 200, r.text
     assert r.json()["summary"] is None
     assert r.json()["season"]["people_count"] == 3
+    assert r.json()["season"]["owner_nickname"] == nw.owner.nickname
     selects = selects_of(captured)
-    leaked = await leaked_values(engine, selects, nw, viewer)
+    leaked = await leaked_values(engine, selects, nw, viewer, owner_nickname_allowed=True)
     assert leaked == [], leak_message(f"{kind} 시즌 요약", leaked, selects)
 
 
@@ -289,10 +322,11 @@ async def test_answer_list_selects_for_an_account_that_cannot_view_return_no_oth
 @pytest.mark.parametrize(
     "auth", ["none", "owner_token", "participant_token"], ids=["none", "owner", "participant"]
 )
-async def test_invite_open_selects_return_no_nickname_or_icon_of_any_account(
+async def test_invite_open_selects_return_only_the_owners_nickname_and_no_other_nickname_or_icon(
     aapi: AnswerApi, engine: Any, nw: NickWorld, clock: FakeClock, when: Any, auth: str
 ) -> None:
-    # `Authorization` 헤더는 무시한다(계약). 헤더가 있어도 판정은 같다: 어떤 계정의 것도 없다.
+    # `Authorization` 헤더는 무시한다(계약). 헤더가 있어도 판정은 같다: 주인의 `nickname` 말고는
+    # 어떤 계정(주인 포함)의 닉네임·닉네임 키·아이콘도 없다(#99).
     clock.set(when(nw))
     token = {"none": None, "owner_token": nw.owner.token, "participant_token": nw.p1.token}[auth]
     headers = {"Authorization": f"Bearer {token}"} if token else None
@@ -300,6 +334,136 @@ async def test_invite_open_selects_return_no_nickname_or_icon_of_any_account(
         r = aapi.invite(nw.code, headers=headers)
     assert r.status_code == 200, r.text
     assert r.json()["season"]["people_count"] == 3
+    assert r.json()["season"]["owner_nickname"] == nw.owner.nickname
     selects = selects_of(captured)
-    leaked = await leaked_values(engine, selects, nw, None)
+    leaked = await leaked_values(engine, selects, nw, None, owner_nickname_allowed=True)
     assert leaked == [], leak_message("초대 열기", leaked, selects)
+
+
+# ---------------------------------------------------------------- 주인 키 = 주인 닉네임 (596d011)
+#
+# 계약 seasons "`GET /invites/{code}`"(answers 시즌 요약도 같다): 주인의 `nickname_key`가 주인의
+# `nickname`과 글자가 같으면 그 글자는 주인 `nickname`으로 보고 판정에서 뺀다. 이때도
+# `nickname_key` 열을 읽는 SELECT는 없어야 한다.
+#
+# 열 판정: 잡은 SELECT를 다시 실행하기 전에, 같은 트랜잭션 안에서 주인 행의 `nickname_key`만
+# 아무 데도 없는 표지 값으로 바꾼다(실행 뒤 되돌린다). 결과 행에 그 표지가 나오면 그 SELECT는
+# `nickname_key` 열 값을 읽어 내려준 것이다. 열 이름을 다른 이름으로 바꿔 불러도 잡힌다.
+# 문장 텍스트에 열 이름이 나오는지로는 보지 않는다: 결과 행에 그 값이 실리지 않는 하위 질의
+# (예: 함께한 사람 수 `count(*)`의 안쪽)는 "결과 행" 기준에서 읽은 것이 아니다.
+
+HANGUL = "가나다라마바사아자차카타파하고노"
+
+
+def same_key_nickname(kind: str) -> str:
+    """`nickname_key_of(닉네임) == 닉네임`인 고유 닉네임."""
+    raw = secrets.token_hex(6)
+    nick = f"gini{raw}" if kind == "lower_ascii" else "".join(HANGUL[int(c, 16)] for c in raw)
+    assert nickname_key_of(nick) == nick and len(nick) <= 20
+    return nick
+
+
+SAME_KEY_KINDS = ["lower_ascii", "hangul_only"]
+
+
+async def key_column_reads(engine: Any, selects: list[Captured], owner: Person) -> list[str]:
+    """주인 `nickname_key`를 표지로 바꾼 상태에서 SELECT를 다시 실행해, 표지가 나온 문장들."""
+    from app.db.models import User
+
+    probe = f"keyprobe{uuid.uuid4().hex}"
+    table = User.__table__.name
+    hits: list[str] = []
+    async with engine.connect() as conn:
+        raw = await conn.get_raw_connection()
+        driver = raw.driver_connection
+        tr = driver.transaction()
+        await tr.start()
+        try:
+            done = await driver.execute(
+                f"UPDATE {table} SET nickname_key = $1 WHERE id = $2",  # noqa: S608
+                probe,
+                uuid.UUID(owner.user_id),
+            )
+            assert done == "UPDATE 1", done
+            for c in selects:
+                rows: list[list[Any]] = []
+                for params in _param_sets(c):
+                    rows += [list(r.values()) for r in await driver.fetch(c.statement, *params)]
+                if markers_in_rows(rows, {probe}):
+                    hits.append(c.statement)
+        finally:
+            await tr.rollback()  # 표지는 DB에 남지 않는다
+        await conn.rollback()
+    return hits
+
+
+@pytest.mark.parametrize("kind", SAME_KEY_KINDS)
+@pytest.mark.parametrize("when", TIMES)
+async def test_invite_open_with_an_owner_whose_key_equals_nickname_passes_and_reads_no_key_column(
+    aapi: AnswerApi, engine: Any, clock: FakeClock, kind: str, when: Any
+) -> None:
+    w = await build_nick_world(aapi, engine, owner_nickname=same_key_nickname(kind))
+    clock.set(when(w))
+    with capture_app_sql() as captured:
+        r = aapi.invite(w.code)
+    assert r.status_code == 200, r.text
+    assert r.json()["season"]["owner_nickname"] == w.owner.nickname
+    selects = selects_of(captured)
+    leaked = await leaked_values(engine, selects, w, None, owner_nickname_allowed=True)
+    assert leaked == [], leak_message("초대 열기(주인 키 = 닉네임)", leaked, selects)
+    reading = await key_column_reads(engine, selects, w.owner)
+    assert reading == [], f"주인 nickname_key 열 값을 결과 행에 싣는 SELECT: {reading}"
+
+
+@pytest.mark.parametrize("kind", SAME_KEY_KINDS)
+@pytest.mark.parametrize("viewer_kind", NOT_VIEWABLE)
+async def test_summary_for_a_non_viewer_with_an_owner_whose_key_equals_nickname_reads_no_key_column(
+    aapi: AnswerApi, engine: Any, clock: FakeClock, kind: str, viewer_kind: str
+) -> None:
+    w = await build_nick_world(aapi, engine, owner_nickname=same_key_nickname(kind))
+    viewer = w.person(viewer_kind)
+    clock.set(w.reveal - ONE_US)
+    with capture_app_sql() as captured:
+        r = aapi.summary(viewer.token, w.code)
+    assert r.status_code == 200, r.text
+    assert r.json()["summary"] is None
+    assert r.json()["season"]["owner_nickname"] == w.owner.nickname
+    selects = selects_of(captured)
+    leaked = await leaked_values(engine, selects, w, viewer, owner_nickname_allowed=True)
+    assert leaked == [], leak_message(f"{viewer_kind} 시즌 요약(주인 키 = 닉네임)", leaked, selects)
+    reading = await key_column_reads(engine, selects, w.owner)
+    assert reading == [], f"주인 nickname_key 열 값을 결과 행에 싣는 SELECT: {reading}"
+
+
+async def test_the_key_column_probe_sees_a_select_that_returns_nickname_key_under_any_alias(
+    aapi: AnswerApi, engine: Any
+) -> None:
+    # 대조군: 열 판정이 헛돌지 않는다. 별칭을 붙여도, 다른 열과 이어 붙여도 잡고,
+    # 결과 행에 실리지 않는 하위 질의(count)는 잡지 않는다. 표지는 되돌려진다.
+    from app.db.models import User
+
+    w = await build_nick_world(aapi, engine, owner_nickname=same_key_nickname("lower_ascii"))
+    assert User.__table__.name == "users"  # 아래 문장의 테이블 이름
+    oid = (uuid.UUID(w.owner.user_id),)
+    reads = [
+        Captured("SELECT nickname, nickname_key FROM users WHERE id = $1", oid, False),
+        Captured("SELECT nickname_key AS k FROM users WHERE id = $1", oid, False),
+        Captured("SELECT nickname || '/' || nickname_key FROM users WHERE id = $1", oid, False),
+    ]
+    not_reads = [
+        Captured("SELECT nickname FROM users WHERE id = $1", oid, False),
+        Captured(
+            "SELECT count(*) FROM (SELECT id, nickname_key FROM users WHERE id = $1) AS s",
+            oid,
+            False,
+        ),
+    ]
+    assert await key_column_reads(engine, reads, w.owner) == [c.statement for c in reads]
+    assert await key_column_reads(engine, not_reads, w.owner) == []
+    async with engine.connect() as conn:
+        from sqlalchemy import text
+
+        stored = (
+            await conn.execute(text("SELECT nickname_key FROM users WHERE id = :i"), {"i": oid[0]})
+        ).scalar()
+    assert stored == w.owner.nickname

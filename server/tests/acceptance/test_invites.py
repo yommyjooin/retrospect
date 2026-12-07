@@ -5,7 +5,9 @@
 - 경로 조각을 `normalize_invite_code`로 정규형으로 바꿔 찾는다.
 - `visibility`가 `link` 또는 `public`이면 `200 {"season": InviteSeason}`.
 - 형식이 틀림, 없는 코드, `private`은 모두 같은 `404 not_found`.
-- 키는 정확히 InviteSeason의 것뿐이다. 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임이 없다.
+- 키는 정확히 InviteSeason의 것뿐이다. 시즌 id, 주인의 계정 id·번호·가린 번호·`nickname_key`·
+  사람 아이콘, 열람 범위, 답 본문, 주인이 아닌 계정의 닉네임이 없다. 주인 닉네임은
+  `owner_nickname`(#99, 자세한 것은 `test_invite_owner_nickname.py`).
 - 공개일 전이든 후든 응답 모양은 같고, 답 본문은 어떤 경우에도 내려주지 않는다.
 - `people_count`: 함께한 사람 수(답이 있는 계정 + 닉네임 있는 주인). 답 수가 아니다.
 """
@@ -107,6 +109,7 @@ def test_anyone_can_open_a_season_by_its_invite_code_without_login(coded: Season
         "reveal_at": got["reveal_at"],
         "questions": season["questions"],
         "people_count": 0,  # 주인은 닉네임이 없고 답도 없다
+        "owner_nickname": None,  # 주인의 nickname이 NULL이면 null (#99)
     }
     assert instant(got["reveal_at"]) == instant(season["reveal_at"])
 

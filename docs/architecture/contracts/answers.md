@@ -221,7 +221,7 @@
   - 시즌당 답이 최대 1000개라 `participants`는 최대 1001개다(참여자 1000 + 시즌 주인). 페이지를 나누지 않는다.
   - `len(participants)`는 `season.people_count`와 같다.
 - 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고(시즌 주인의 닉네임 `season.owner_nickname`만 예외, seasons 계약 `InviteSeason`, #99), 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`(시즌 주인의 `nickname`은 예외, 주인 `nickname_key`가 주인 `nickname`과 글자가 같을 때의 판정은 seasons 계약 `GET /invites/{code}`와 같다)·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
 - 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
 
 ### `GET /invites/{code}/answers`
@@ -309,6 +309,7 @@
 - `app.features.answers.people_count(session, season) -> int`(#76, #46에서 경로 변경): 함께한 사람 수. 로그인 없는 `GET /invites/{code}`와 시즌 요약이 같은 정의를 쓰도록 한 곳에 둔다. `GET /invites/{code}`(seasons 기능)에는 `app.main`이 이 함수를 주입한다. 동작은 HTTP 규칙(`people_count`)으로만 정하고 따로 테스트하지 않는다.
 - (#76 2a, 12-06 대표 승인, #46에서 경로 변경) 사람 아이콘 모듈: `Icon`(9개 정수 필드, 키 이름은 "사람 아이콘"과 같다)은 `app.features.answers.Icon`(답·참여자에 실리므로 answers 기능). `parse_icon(raw) -> Icon | None`, `get_profile(...)`, `create_profile(...)`, `icon_candidates(...)`는 `app.features.accounts.service`(닉네임과 같은 accounts 기능, 같은 기능의 `api.py`만 쓴다). 모델 `app.db.models.IconCandidateRequest`. `AnswerView.author_icon: Icon`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#76 2a) 마이그레이션 `0009`는 후보 요청 기록 표 `icon_candidate_requests`(계정 FK `ON DELETE CASCADE`, 요청 시각)도 만든다. 수락한 요청마다 한 행을 남기고, 요청을 수락할 때 그 계정의 1시간 지난 행을 지운다(다시 요청하지 않는 계정의 행은 정리 작업이 지운다, `backend.md` 9절). 계정을 지우면 함께 지워진다(accounts-delete의 "남는 것" 규칙에 들어간다).
+- (#99, 12-06) `app.features.seasons.find_invite_with_owner_nickname(session, code: str) -> tuple[Season, str | None] | None`(정의 `app.features.seasons.service`, #46 구조로 옮김): `GET /invites/{code}`와 시즌 요약이 시즌과 주인의 지금 `nickname`(`owner_nickname`)을 한 문장으로 읽는 진입점. `app.features.seasons.invite_season(view, people_count, owner_nickname)`(시그니처 변경). `find_by_invite_code`는 그대로이고 답 목록·답 작성이 쓴다(주인 닉네임을 읽지 않는다). 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#76 2a) API 밖에서 DB에 직접 쓰고 아직 커밋하지 않은 값과 `nickname_key`·`icon_key`가 같으면 `503`이다. 이미 커밋된 값과 같으면 `409 nickname_taken`·`409 icon_taken`이다(API끼리는 잠금으로 늘 `409`).
 - (#76 2b) 잡아 둔 이름(`nickname_holds`)도 같다: 커밋된 다른 계정의 잡아 둔 키와 같으면 `409 nickname_taken`. 커밋하지 않은 직접 쓰기로 생긴 잡아 둔 키는 이 계약이 보장하지 않는다(API끼리의 유일성만 보장한다).
 - (#76 2b) 지금 키(`users.nickname_key` UNIQUE)와 잡아 둔 키 사이의 유일성은 `clock()`에 따라 달라져 DB 제약으로 둘 수 없다. API가 잠금으로 지킨다(`backend.md` 3절 예외). 판정: API 요청만 있었다면 어느 때나 "다른 계정의 `nickname_key`와 같고 `clock() < release_at`인 잡아 둔 행"이 0개다.

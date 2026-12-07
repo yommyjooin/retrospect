@@ -4,13 +4,20 @@
 """
 
 from app.features.seasons.api import SeasonDeps, invite_season, invites_router, seasons_router
-from app.features.seasons.service import AFTER_REVEAL, SeasonView, find_by_invite_code, view_of
+from app.features.seasons.service import (
+    AFTER_REVEAL,
+    SeasonView,
+    find_by_invite_code,
+    find_invite_with_owner_nickname,
+    view_of,
+)
 
 __all__ = [
     "AFTER_REVEAL",
     "SeasonDeps",
     "SeasonView",
     "find_by_invite_code",
+    "find_invite_with_owner_nickname",
     "invite_season",
     "invites_router",
     "seasons_router",

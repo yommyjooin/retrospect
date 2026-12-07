@@ -208,6 +208,18 @@
 
 ---
 
+## 2026-12-06 (5) — #99 초대 시즌에 시즌 주인 닉네임 owner_nickname (PM, test-designer, backend-dev, frontend-dev, db-reviewer, qa-reviewer)
+
+브랜치 `feat/99-invite-owner-nickname`(main 6403943 위).
+
+- **한 일**: 계약 0ac2d30(대표 승인, `InviteSeason.owner_nickname`, N1의 유일한 예외), 명확화 596d011·eb09201(주인 nickname_key = nickname일 때 결과 행 기준 판정), 공개 이름 017d762. 인수 테스트 0ea309a·aba3424. 구현 bf2dffe(`find_invite_with_owner_nickname`, LEFT JOIN users.nickname 한 열, 쿼리 수 그대로). web 타입 재생성 6c753e3. db-reviewer 3c 승인, QA 1차 통과(pytest 4318, 수동 뮤턴트 5/5, mutmut 18/20 — 살아남은 2개는 결과가 같은 뮤턴트).
+- **결정**: 12-06 10차(C-56). 답 목록·답 작성은 주인 닉네임을 읽지 않는다(`find_by_invite_code` 그대로).
+- **남은 일**: 이슈 #99 할 일 3(공개 전 공개일 질문 문장, C-36)은 새 이슈로 나눔. 화면에서 말하는 이 줄에 쓰기는 #123. `users` 마이그레이션은 공개일을 피함(deploy.md).
+- **막힌 것**: 없음.
+- **다음 시작점**: #123 + #116 남은 것.
+
+---
+
 ## 2026-12-06 (4) — #21 흐름 03 확정안: 공개일 연출과 공개 후 읽기 (PM, designer, planner)
 
 브랜치 둘: `design/flow-03-reveal`(PR #134: 시안·mobile-a4 11–13차·references), `docs/21-flows-03`(PR #135: flows.md, worktree `/home/claude/retro-flows`).

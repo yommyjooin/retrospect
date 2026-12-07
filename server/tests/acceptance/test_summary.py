@@ -15,13 +15,15 @@
   `len(participants) == season.people_count`(`summary_ok`가 매번 확인한다).
 - 새지 않는 것: 이 요청의 모든 SELECT를 같은 파라미터로 다시 실행해도 결과 행 어디에도 답 본문과
   파생값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
-- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다.
+- 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않는다. 시즌 주인의 닉네임은
+  `season.owner_nickname`에서만 예외다(#99). 그 밖의 자리에는 주인 닉네임도 나오지 않는다.
 - 시즌의 `reveal_at`은 한 번만 읽는다.
 - #69: `/tree`에서 이름을 바꿨다. 옛 경로 `GET /invites/{code}/tree`는 없다(404).
 """
 
 from __future__ import annotations
 
+import json
 import secrets
 import uuid
 from datetime import datetime, timedelta
@@ -95,6 +97,14 @@ def summary_of(aapi: AnswerApi, p: Person, code: str) -> dict[str, Any]:
 
 def has_mine(summary: dict[str, Any]) -> list[bool]:
     return [q["has_mine"] for q in summary["questions"]]
+
+
+def text_outside_owner_nickname(r: Any) -> str:
+    """응답 JSON에서 `season.owner_nickname` 값만 뺀 텍스트(#99: 주인 닉네임은 그 자리만 예외)."""
+    body = r.json()
+    if isinstance(body, dict) and isinstance(body.get("season"), dict):
+        body = {**body, "season": {**body["season"], "owner_nickname": None}}
+    return json.dumps(body, ensure_ascii=False)
 
 
 def names(summary: dict[str, Any]) -> list[str]:
@@ -614,7 +624,7 @@ def test_the_summary_is_the_same_before_and_after_reveal(
 
 
 @pytest.mark.parametrize("when", ALL_TIMES)
-def test_an_account_that_cannot_view_gets_summary_null_and_no_nicknames(
+def test_an_account_that_cannot_view_gets_summary_null_and_no_nickname_but_the_owners(
     aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock, when: Any
 ) -> None:
     clock.set(when(tw))
@@ -622,7 +632,11 @@ def test_an_account_that_cannot_view_gets_summary_null_and_no_nicknames(
     resp = aapi.summary_ok(tw.stranger, tw.code)
     assert resp["summary"] is None
     assert resp["season"]["people_count"] == 4
+    assert resp["season"]["owner_nickname"] == tw.owner.nickname  # #99 유일한 예외
+    rest = text_outside_owner_nickname(r)
     for p in (tw.owner, tw.p1, tw.p2, tw.p3):
+        assert p.nickname and p.nickname not in rest
+    for p in (tw.p1, tw.p2, tw.p3):
         assert p.nickname and p.nickname not in r.text
     for body in tw.bodies.values():
         assert body not in r.text
@@ -640,7 +654,8 @@ def test_an_account_that_deleted_all_its_answers_gets_summary_null(
     assert resp["viewer"] == {"is_owner": False, "is_participant": False}
     assert resp["summary"] is None
     assert tw.p1.nickname and tw.p1.nickname not in r.text
-    assert tw.owner.nickname and tw.owner.nickname not in r.text
+    assert r.json()["season"]["owner_nickname"] == tw.owner.nickname  # #99 유일한 예외
+    assert tw.owner.nickname and tw.owner.nickname not in text_outside_owner_nickname(r)
 
 
 # ---------------------------------------------------------------- 응답에 나오지 않는 것
@@ -797,8 +812,10 @@ def test_summary_rules_hold_for_any_viewer_at_any_time(
             assert body not in r.text
         if kind == "stranger":
             assert resp["summary"] is None
+            assert resp["season"]["owner_nickname"] == tw.owner.nickname
+            rest = text_outside_owner_nickname(r)
             for p in (tw.owner, tw.p1, tw.p2, tw.p3):
-                assert p.nickname and p.nickname not in r.text
+                assert p.nickname and p.nickname not in rest
             return
         s = resp["summary"]
         assert has_mine(s) == expected_has_mine[kind]
