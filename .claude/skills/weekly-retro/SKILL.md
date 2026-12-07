@@ -15,7 +15,7 @@ description: 매주 팀(에이전트 하네스)을 회고한다. 한 주의 진�
 
 ## 2. 지난 7일 모으기 (읽기만)
 
-- `progress.md` 상단 노트들, `git log --since="7 days ago" --oneline --all`
+- `progress/`의 지난 7일 노트 파일, `git log --since="7 days ago" --oneline --all`
 - 지난 7일간 PR: 제목, 상태, CI 결과, qa-reviewer 판정과 **반려 사유**
 - `features.json`의 `passes` 변화
 - 주간 뮤테이션 워크플로 결과(살아남은 뮤턴트 중 명세상 중요한 것)
@@ -28,7 +28,7 @@ description: 매주 팀(에이전트 하네스)을 회고한다. 한 주의 진�
 - 에이전트가 자주 묻거나 추측한 것 → 문서·계약 템플릿에 넣을 것
 - 도구 변화 중 우리 하네스에 바로 쓸 수 있는 것
 - 오래된 문서: 실제 레포 구조와 다른 서술(`AGENTS.md` 레포 구조, `docs/README.md` 문서 지도 등)
-- 계획 어긋남: `docs/product/roadmap.md`의 순서·상태가 열린 이슈, `progress.md`, `features.json`과 다른 곳
+- 계획 어긋남: `docs/product/roadmap.md`의 순서·상태가 열린 이슈, `progress/`, `features.json`과 다른 곳
 - 용어 어긋남: 지난 7일 변경에서 `docs/domain/glossary.md`의 "쓰지 않을 말"이 쓰인 곳, 용어집에 없는 새 이름
 - 오래 멈춘 이슈: `needs-owner`나 `blocked`가 7일 넘게 붙은 이슈 → "대표 결정 필요"에 올린다
 - 대체됐는데 `archive/`로 옮기지 않은 문서
@@ -36,7 +36,7 @@ description: 매주 팀(에이전트 하네스)을 회고한다. 한 주의 진�
 ## 4. 바꾸기 (PR로만)
 
 - 고칠 것이 있으면 `AGENTS.md`, `.claude/agents/*`, `.claude/skills/*`, `docs/engineering/*` 수정안을 커밋한다. 각 변경에 "왜(어떤 사건 때문에)"를 커밋 본문에 쓴다.
-- `progress.md` 정리: 30일이 지난 노트는 `docs/archive/progress-YYYY-MM.md`로 옮기고 상단에는 한 줄 요약만 남긴다.
+- `progress/` 정리: 30일이 지난 노트 파일은 `docs/archive/progress-YYYY-MM.md`에 모으고 파일은 지운다. `progress.md`(12-07 이전 보관)는 30일이 지난 절을 같은 방식으로 옮긴다.
 - **하지 않는 것**: 머지, 인수 테스트 수정, 원칙(`docs/product/vision.md`) 변경, 비용이 드는 설정. 필요하면 보고의 "대표 결정 필요"에 적는다.
 - 바꿀 것이 없으면 PR을 만들지 않는다.
 - PR 제목: `chore: weekly harness retro YYYY-MM-DD`
@@ -53,7 +53,7 @@ Notion의 "에이전트 운영 체계 (Retrospect 팀)" 페이지 아래에 `주
 ## 하네스 변경 제안
 - (PR 링크, 무엇을 왜)
 ## 다음 주
-- progress.md의 다음 시작점 기준 3개 이내
+- `progress/` 노트의 다음 시작점 기준 3개 이내
 ## 대표 결정 필요
 - (없으면 "없음")
 ```

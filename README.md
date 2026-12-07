@@ -5,7 +5,7 @@
 - 무엇을 왜 만드는가: [`docs/product/vision.md`](docs/product/vision.md)
 - 지금 만드는 범위: [`docs/product/mvp.md`](docs/product/mvp.md)
 - 시스템 구조: [`docs/architecture/overview.md`](docs/architecture/overview.md)
-- 진행 상황: [`progress.md`](progress.md)
+- 진행 상황: [`progress/`](progress/) (2026-12-07 이전은 [`progress.md`](progress.md))
 
 ## 에이전트와 함께 일하는 방식
 
