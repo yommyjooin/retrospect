@@ -9,6 +9,7 @@
   세션을 조회하지 않는다(쿼리 수가 같다).
 - (#137) 형식이 맞는 코드로 시즌을 찾은 뒤 `clock()`이 naive거나 예외를 올리면 응답은
   `503 {"error": "unavailable"}`이고 `invite_opened` 줄은 남지 않는다.
+- (#137) 공개 전 공개일 질문 문장 가리기와 `season_phase`는 같은 `clock()` 값을 쓴다.
 - 형식이 틀린·없는·`private` 코드의 `404`, DB 오류 `503`, `ORIGIN_SECRET` `404`에는 없다.
 """
 
@@ -23,6 +24,7 @@ import pytest
 from tests.acceptance.support import (
     CodeFactory,
     Factory,
+    FakeClock,
     assert_invite_season,
     instant,
     random_invite_code,
@@ -210,6 +212,66 @@ def test_invite_opened_phase_is_before_reveal_one_microsecond_before_and_after_a
     assert opened(w, code)["season_phase"] == "after_reveal"
     w.clock.set(reveal + ONE_US)
     assert opened(w, code)["season_phase"] == "after_reveal"
+
+
+class SteppingClock(FakeClock):
+    """`steps`가 있으면 부를 때마다 앞에서 하나씩 꺼내 준다. 마지막 값은 남겨 두고 계속 준다.
+
+    `steps`가 비어 있으면 `now`를 준다(시즌 만들기 등 준비용).
+    """
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.steps: list[datetime] = []
+
+    def __call__(self) -> datetime:
+        if not self.steps:
+            return self.now
+        if len(self.steps) == 1:
+            return self.steps[0]
+        return self.steps.pop(0)
+
+
+@pytest.mark.parametrize(
+    "order",
+    ["1us_before_then_reveal", "reveal_then_1us_before"],
+)
+def test_invite_hides_after_reveal_question_text_with_the_same_clock_value_as_season_phase(
+    logs_app_factory: LogsAppFactory, order: str
+) -> None:
+    """#137: `GET /invites/{code}`는 `invite_opened`의 `season_phase`와 같은 `clock()` 값으로
+    공개 전 공개일 질문 문장을 가린다. 부를 때마다 값이 바뀌는 시계에서도 두 판정이 엇갈리지 않는다.
+    """
+    clock = SteppingClock()
+    w = logs_app_factory(app_clock=clock)
+    after_q = "공개일에 열릴 질문은?"
+    before_q = "지금 쓰는 질문은?"
+    season = w.new_season(
+        w.person("주인"),
+        [{"text": after_q, "answer_phase": "after_reveal"}, before_q],
+    )
+    reveal = instant(season["reveal_at"])
+    code = season["invite_code"]
+    first, then = reveal - ONE_US, reveal
+    if order == "reveal_then_1us_before":
+        first, then = then, first
+    clock.steps = [first, then]
+    try:
+        w.client.cookies.clear()
+        with capture_lines() as cap:
+            r = w.client.get(f"/invites/{code}")
+    finally:
+        clock.steps = []
+    assert r.status_code == 200, r.text
+    got = r.json()["season"]
+    assert_invite_season(got)
+    texts = {q["answer_phase"]: q["text"] for q in got["questions"]}
+    assert texts["before_reveal"] == before_q
+    assert texts["after_reveal"] in (None, after_q), texts
+    e = assert_one_event(cap, "invite_opened")
+    assert e["season_id"] == season["id"]
+    expected_phase = "before_reveal" if texts["after_reveal"] is None else "after_reveal"
+    assert e["season_phase"] == expected_phase, (order, texts, e)
 
 
 def test_invite_with_a_naive_clock_is_503_and_leaves_no_invite_opened(
