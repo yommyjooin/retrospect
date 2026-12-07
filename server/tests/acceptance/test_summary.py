@@ -3,7 +3,7 @@
 
 - 로그인 필요. 인증(401)이 404보다 먼저. 코드 규칙(정규화, 형식 틀림·없음·private → 같은 404)은
   `GET /invites/{code}`와 같다.
-- `200 {"season": InviteSeason, "viewer": {"is_owner", "is_participant"},
+- `200 {"season": InviteSeason, "viewer": {"is_owner", "is_participant", "reveal_seen"},
   "summary": SeasonSummary | null}`.
   응답에 `answers` 키는 없다(답은 `GET /invites/{code}/answers`, `test_answers_list.py`).
 - `summary`는 볼 수 있는 계정이 아니면 `null`(공개 전후 모두).
@@ -184,10 +184,10 @@ def test_the_summary_season_carries_the_theme_like_the_invite_endpoint(
 @pytest.mark.parametrize(
     ("kind", "flags"),
     [
-        ("owner", {"is_owner": True, "is_participant": False}),
-        ("p1", {"is_owner": False, "is_participant": True}),
-        ("p2", {"is_owner": False, "is_participant": True}),
-        ("stranger", {"is_owner": False, "is_participant": False}),
+        ("owner", {"is_owner": True, "is_participant": False, "reveal_seen": False}),
+        ("p1", {"is_owner": False, "is_participant": True, "reveal_seen": False}),
+        ("p2", {"is_owner": False, "is_participant": True, "reveal_seen": False}),
+        ("stranger", {"is_owner": False, "is_participant": False, "reveal_seen": False}),
     ],
 )
 def test_viewer_flags_tell_owner_and_participant(
@@ -578,7 +578,7 @@ def test_an_owner_without_a_nickname_is_not_among_the_people_who_took_part(
     season = aapi.new_season(owner, ["무엇이 고마웠나요?"])
     code, qid = season["invite_code"], season["questions"][0]["id"]
     resp = aapi.summary_ok(owner, code)
-    assert resp["viewer"] == {"is_owner": True, "is_participant": False}
+    assert resp["viewer"] == {"is_owner": True, "is_participant": False, "reveal_seen": False}
     assert resp["summary"]["participants"] == []
     assert resp["season"]["people_count"] == 0
     aapi.answer(guest, code, qid, "따뜻한 저녁")
@@ -671,7 +671,7 @@ def test_an_account_that_deleted_all_its_answers_gets_summary_null(
     clock.set(tw.reveal + timedelta(days=1))
     r = aapi.summary(tw.p2.token, tw.code)
     resp = aapi.summary_ok(tw.p2, tw.code)
-    assert resp["viewer"] == {"is_owner": False, "is_participant": False}
+    assert resp["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
     assert resp["summary"] is None
     assert tw.p1.nickname and tw.p1.nickname not in r.text
     assert r.json()["season"]["owner_nickname"] == tw.owner.nickname  # #99 유일한 예외
