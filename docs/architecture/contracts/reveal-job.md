@@ -60,14 +60,14 @@
 
 - `contracts/answers.md` `POST /invites/{code}/answers` 7: 고정된 시즌의 공개 전 질문은 `409 question_closed`, 공개 뒤 질문은 공개로 본다.
 - `contracts/answers.md` `PATCH`·`DELETE /answers/{answer_id}` ⑤·③: 고정된 시즌의 답은 `409 answer_locked`. 이 판단도 같은 시즌 잠금 아래에서 한다.
-- `contracts/answers.md` `GET /invites/{code}/answers`·`/summary`: 고정된 시즌은 공개로 본다.
+- `contracts/answers.md` `GET /invites/{code}/answers`: 고정된 시즌은 공개로 본다. (`/summary`는 공개 전후 출력이 같아 이 규칙으로 바뀌는 것이 없다. #137 공개일 질문 문장 숨기기가 머지되면 그 숨김도 고정된 시즌은 공개로 본다 — 그때 테스트를 더한다.)
 - `contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3: 고정된 시즌은 `409 season_revealed`. `InviteSeason`의 공개일 질문 문장 숨기기(#137)도 고정된 시즌은 공개로 본다.
 - 등급: 동작 변경(answers·seasons의 출력이 시계 차이만큼의 틈에서 바뀐다). 대표 승인은 이 PR의 머지, 인수 테스트는 `acceptance-change` 라벨.
 - 정상 운영에서는 작업이 `reveal_at` 뒤에 돌므로 이 규칙이 응답을 바꾸는 일은 시계 차이 정도의 짧은 틈뿐이다.
 
 ## 코드 자리 (`app.jobs`)
 
-- `app.jobs`는 기능(`app.features.*`) 위의 층이다. `app.core`, 기반 모듈(`app.config`, `app.db`, `app.security`), 기능 패키지의 공개 이름(`__init__.py`가 내보내는 것)만 import한다. 기능의 `service`·`api` 모듈을 직접 import하지 않는다.
+- `app.jobs`는 기능(`app.features.*`) 위의 층이다. `app.core`, 기반 모듈(`app.config`, `app.db`, `app.security`, `app.logs`), 기능 패키지의 공개 이름(`__init__.py`가 내보내는 것)만 import한다. 기능의 `service`·`api` 모듈을 직접 import하지 않는다. `app.sms`는 import하지 않는다(문자를 보내지 않는다).
 - `app.core`, `app.features.*`, `app.main`, `app.api`는 `app.jobs`를 import하지 않는다.
 - `server/pyproject.toml`의 `[tool.importlinter]`에 이 두 규칙을 계약으로 더한다(`uv run lint-imports`가 확인).
 - 시스템 시각(`datetime.now(UTC)`)은 진입점(`python -m app.jobs.reveal`)에서만 읽고 `run_reveal`에는 `clock`으로 넘긴다.
