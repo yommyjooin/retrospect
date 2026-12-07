@@ -4,17 +4,26 @@
 
 ---
 
-## 2026-12-07 — #153 테스트 세계를 파일마다 한 번 만들고 되돌리기 (PM, test-designer) — 검수 대기
+## 2026-12-07 — #153 테스트 세계를 파일마다 한 번 만들고 되돌리기 (PM, test-designer) — 검수 통과, 대표 머지 대기
 
 브랜치 `test/153-world-snapshot`(#156 브랜치 위). `acceptance-change` 라벨 필요(대표). 대표 결정: 설계 메모 10절 추천대로(이슈 #153 코멘트).
 
 - **한 일**: `tests/acceptance/support_snapshot.py`(사진 찍기·되돌리기·지문 검사·남은 `snap_` 스키마 정리, `save_world`/`SavedWorld.load`). 대상 6개 파일(test_summary, test_answers_list, test_list_pagination, test_nickname_select_leaks, test_account_delete_effects, test_answers_edit)의 세계 픽스처를 모듈 픽스처 + 함수 픽스처로 나눔. 스위치 `RETROSPECT_WORLD_FRESH=1`. 단정 변화 0. `.test_durations` 갱신. `testing.md` 4절.
 - **결과**: 대상 6개 파일 182초 → 95초(로컬 -n 2). 정순·역순·새로 만들기 모드 모두 통과. 전체 4868 passed 513초(이전 582초).
 - **남은 것(선택)**: alembic 도우미를 `tests/support_alembic.py`로 옮기기, 되돌리기 도우미 자체 검사 테스트, 후보 `test_icon_candidates.py` `dense`·`test_answers_create.py` `w`. `server/README.md`에 스위치 한 줄(backend-dev).
-- **다음 시작점**: #156 머지 뒤 main을 이 브랜치에 merge, PR base를 main으로.
+- **다음 시작점**: 머지만(main 반영 완료). 남은 선택 작업은 위 목록. #158(아이콘 후보 픽스처 한 번만 만들기)은 `support_snapshot.py`를 쓴다.
 
 ---
 
+## 2026-12-07 — #150 아이콘 후보 쿼리 느림 판단 (PM, db-reviewer) — 고칠 것 없음
+
+브랜치 `chore/150-icon-candidates-perf`.
+
+- **한 일**: PR #149 CI 로그와 로컬 PG16에서 `_CANDIDATE_SQL`을 `EXPLAIN (ANALYZE, BUFFERS)`로 봄(채움 25%·98%·99%·1개·0개, 통계 없음/ANALYZE 뒤, 기본/`enable_seqscan = off`). 판정과 원본 수치는 이슈 #150 댓글.
+- **결과**: 첫째 가지(512개 표본, `uq_users_icon_key`)는 98%에서도 2–5ms. 둘째 가지(키 공간 전체)는 채움과 상관없이 0.4–0.7초이고, 키가 약 97% 넘게(계정 약 369,000개) 차야 돈다. CI 10초는 테스트 환경 탓: 같은 실행 샤드 3에서는 픽스처 `COPY users`가 시간 제한에 걸렸다(로컬 2.5초). 테스트 하나 약 9.5초도 대부분 픽스처다.
+- **결정과 이유**: 쿼리·인덱스·인수 테스트 그대로. 계약(8개 이하면 정확히 전부)상 둘째 가지는 키 공간 전체를 봐야 하고, 정수 `generate_series` 변형도 빠르지 않았다. `SERIAL_TESTS` 직렬 러너는 유지(병렬에서는 픽스처도 시간 제한을 넘는다). ci.yml 주석을 고치고, 대표 결정(12-07)으로 CI 테스트 DB에 느린 쿼리 기록(`log_min_duration_statement`·`auto_explain` 1초, 계획만)을 켬.
+- **남은 일**: 픽스처 속도 #158(test-designer, `acceptance-change`, 12/25 뒤). 키 사용률 지표·기준선 50% #159(측정 #122에 넣기).
+- **다음 시작점**: 없음(이 PR 머지로 #150 닫힘).
 ## 2026-12-07 — #152 마이그레이션 테스트가 alembic을 같은 프로세스에서 (PM, test-designer) — 검수 대기
 
 브랜치 `test/152-alembic-inprocess`. `acceptance-change` 라벨 필요(대표).
@@ -23,18 +32,30 @@
 - **결정과 이유**: `migrations/env.py`가 `asyncio.run`을 부르므로 새 스레드에서 실행. ini 파일 없이 Config를 만들어 env.py의 `fileConfig`가 pytest 로그 수집을 갈아 끼우지 않게. `DATABASE_URL`은 실행 동안만 바꾸고 잠금으로 하나씩.
 - **결과**: 마이그레이션 테스트 8개 파일 181개 260초 → 44초(로컬 -n 2). 전체 4868 passed, `-n 2` 9분 42초(로컬 2코어, fsync off).
 - **남은 것**: 단위 테스트가 `tests.acceptance.support`를 import한다. 공용 모듈로 뺄지는 #153 2단계 때 함께 판단.
-- **다음 시작점**: 머지 뒤 #153 2단계(대표가 설계 메모 10절을 고른 다음).
+- **다음 시작점**: 머지 뒤 #153 2단계(대표가 설계 메모 10절 추천대로 승인, 구현은 이 브랜치 위 `test/153-world-snapshot`에서 진행 중).
 
 ---
 
-## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 대표 결정 대기
+## 2026-12-07 — #154 로컬 개발용 pytest-testmon (PM, backend-dev, qa-reviewer) — 검수 통과, 대표 머지 대기
+
+브랜치 `build/154-testmon`(PR #155).
+
+- **한 일**: dev 의존성 `pytest-testmon`, `.gitignore`에 `.testmondata*`, `server/README.md` 사용법, `testing.md` 한 줄. `--testmon`을 줄 때만 동작하고 CI·mutmut은 그대로 전체를 돈다.
+- **결정과 이유**: testmon은 pytest-cov와 같이 쓰지 않는다. 우리 `[tool.coverage.run] branch = true`에서 고를 테스트가 있으면 INTERNALERROR(재현함). CI 커버리지가 분기 기준이라 branch는 유지.
+- **결과**: 수집 4868 그대로, 기본 실행은 기록 파일도 안 건드림. `app/core/text.py` 한 줄 변경 시 unit 571개 중 44~50개만 선택.
+- **다음 시작점**: 없음(머지만). 관련 작업 #152(마이그레이션 테스트), #153(테스트 데이터 재사용), #150(아이콘 후보 쿼리).
+
+---
+
+## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 머지됨(#149)
 
 브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).
 
-- **한 일**: `ci.yml` server를 검사 job + 테스트 샤드 3개(`pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`) + 집계 job으로, web e2e를 샤드 3개(`--fully-parallel --shard=N/3`) + 집계 job으로 나눔. 필수 검사 이름 유지, 집계 job은 `always()`. 테스트 DB fsync·synchronous_commit·full_page_writes 끔. `server/tests/conftest.py`(xdist 워커별 DB), `pytest-xdist`·`pytest-split`, `server/.test_durations`. 문서: `workflow.md` "CI가 도는 때", `testing.md` 4절, `server/README.md`.
-- **결과**: CI 전체 약 6분 30초~7분(main 기준 26분 42초, 이전 PR들 15~19분). 커버리지 합치기 동작(TOTAL 95%, Miss가 main과 같음).
-- **막힌 것**: `tests/acceptance/test_icon_candidates.py`의 `[left-1]`/`[left-7]`(아이콘 키가 거의 다 찬 DB)가 병렬에서 statement timeout으로 간헐 실패. 직렬로도 8~11초(한도 10초 근처). 준비 단계 COPY 38만 행이 30초 한도로도 넘은 적이 있어 timeout 늘리기는 되돌림. qa-reviewer 판정: 반려(이 건). 선택지는 #148 코멘트, 쿼리 느림은 #150.
-- **다음 시작점**: 대표 결정에 따라 (a) test-designer가 `acceptance-change`로 준비 단계를 가볍게, 또는 (b) `server/tests/conftest.py`에서 이 파일을 병렬 밖 단계로 빼기(backend-dev). 그 뒤 CI 통과 확인 → qa-reviewer 재검수.
+- **한 일**: `ci.yml` server를 검사 job + 테스트 샤드 3개(`pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`) + 직렬 러너 + 집계 job으로, web e2e를 샤드 3개(`--fully-parallel --shard=N/3`) + 집계 job으로 나눔. 필수 검사 이름 유지, 집계 job은 `always()`. 테스트 DB fsync·synchronous_commit·full_page_writes 끔. `server/tests/conftest.py`(xdist 워커별 DB), `pytest-xdist`·`pytest-split`, `server/.test_durations`. 무거운 파일은 `SERIAL_TESTS`(지금 `test_icon_candidates.py`)로 병렬 샤드에서 빼고(`--ignore`) "server 테스트 (직렬)"에서 `-n` 없이 돈다(308ca35). 인수 테스트 conftest의 `engine` 픽스처가 `DatabaseSettings()`로 DB_* 환경 변수를 읽게 됨(f839aa8, 대표, `acceptance-change` 라벨). 문서: `workflow.md` "CI가 도는 때", `testing.md` 4절, `server/README.md`.
+- **결과**: CI 약 7분(run 47748877001: server 샤드 304~378초, 직렬 104초, e2e 샤드 209~278초). main 기준 26분 42초. 커버리지 TOTAL 95%(4개 합침). 취소된 실행에서 집계 job이 실패로 보고되는 것 확인(run 47748697611).
+- **결정과 이유**: statement timeout 늘리기 대신 직렬 러너. 인수 테스트를 바꾸지 않고, 쿼리 느림(#150)을 가리지 않는다.
+- **막힌 것**: 없음. icon_candidates는 직렬에서도 한도 10초 근처(8~11초)라 근본 해결은 #150.
+- **다음 시작점**: 대표가 PR #149를 리뷰·머지. #150이 해결되면 `SERIAL_TESTS`에서 빼고 `.test_durations`를 다시 만든다(`server/README.md`). 느린 테스트 줄이기·바뀐 부분만 테스트는 대표 결정 대기(측정: 마이그레이션 테스트 약 20%, alembic 별도 프로세스 0.77초 vs 같은 프로세스 0.06초).
 
 ---
 
@@ -114,6 +135,15 @@
 
 ---
 
+## 2026-12-07 (2) — 흐름 01 웹 #118 얼굴 안내 12-07 2차, #136과 합친 기준 (PM, designer, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(PR #140).
+
+- **한 일**: 다른 세션이 #118을 #136으로 main에 먼저 넣고 이 브랜치에 main을 합쳤다(#118은 #136 구현 FacePicker·faces.ts·face-policy 기준, #116·#123은 이 브랜치). 그 뒤 대표가 빈 안내 문구를 정함(`mobile-a4.md` "12-07 대표 결정 (2차)": 46 icon_taken 토스트, 47·48 후보 429 — 남은 횟수 표시 없음, 49 첫 후보 실패 한 문장(12-06 12차 임시 "다시 시도하기"를 덮음), profile_exists 안내 없음, 27·28 재사용). designer 시안(0506adb) → test-designer(9b1a5eb) → frontend-dev(fde4197). 옛 기준 위에 먼저 만든 같은 작업은 태그 `pm/11th-on-old-base`(push 안 함). features.json `web-flow-01-entry` 설명·steps "남기기"(대표 승인).
+  - 정할 것: 첫 후보 429 뒤 쉼이 끝나도 얼굴이 없으면 49(frontend-dev가 정함, flows.md 4절에 넣을지 planner). 얼굴이 보이는 중 "다른 얼굴" 요청 실패 안내. `.errtag` 모서리·그림, 시안 aria 이름(designer). 확인 503 문구·"다시 확인" 버튼(#143)은 이 브랜치에 없음 — 지금 확인 503은 28번.
+- **검수**: qa-reviewer 통과(문서 한 줄 고친 뒤). vitest 449, acceptance 228, chromium-360·390 486, 새 테스트 10회 반복 250 통과. 실제 서버(main 서버 + 로컬 프록시)에서 46·47·48·49 화면 확인.
+- **남은 일**: 확인 503 문구·"다시 확인"(12-07 1차)은 #143 쪽 frontend-dev 몫(지금 28번). `icon_taken` 뒤 새 얼굴 받기도 실패하면 토스트와 화면이 어긋남(planner·content-writer). 48 꼬리표 3600초 초과 시간 단위(닿지 않음, frontend-dev).
+- **다음 시작점**: `web/src/lib/features/auth/LoginSheet.svelte`, `faces.ts`, `design/current/flow-01-entry.md` "얼굴 안내".
 ## 2026-12-07 — #140 흐름 01 웹을 main(#136) 위로 합치기 (PM, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/flow-01-web-116-118-123`(PR #140).
