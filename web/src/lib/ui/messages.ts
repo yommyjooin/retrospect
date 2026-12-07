@@ -18,18 +18,13 @@ export const waitMessages = {
 } as const satisfies Record<WaitMessageKey, (len: string) => string>;
 
 export const commonMessages = {
-	/** 27·28: 처음 불러오기 실패(flows 1-A 1-3). 한 줄은 까닭으로 나눈다 */
+	/** 27·28: 처음 불러오기 실패(flows 1-A 1-3). 한 줄은 까닭으로 나눈다.
+	 * 12-07 2차: 로그인·닉네임 단계 칸 아래 오류도 이 두 문장(끊김 27, 그 밖 28) */
 	loadFailedTitle: '트리를 불러오지 못했어요',
 	/** 응답 없음(연결 끊김) */
 	noResponseLine: '와이파이나 데이터를 확인하고 다시 시도해 주세요.',
 	/** 서버 오류(5xx 등)·시간 초과(20초) */
 	serverLine: '잠시 뒤에 다시 시도해 주세요.',
 	/** 29 */
-	retry: '다시 시도하기',
-	/** 임시(정한 문구 없음): 로그인 단계 요청이 끊겼을 때 칸 아래 한 줄 */
-	offline: '연결이 잠깐 끊겼어요',
-	/** 임시(문서에 문구 없음): 503 unavailable(문자 발송 실패 말고). */
-	unavailable: '잠깐 문제가 생겼어요. 조금 뒤에 다시 해 주세요.',
-	/** 임시(문서에 문구 없음): 모르는 오류 코드. 응답 본문을 그대로 보이지 않는다. */
-	unknown: '알 수 없는 문제가 생겼어요. 다시 해 주세요.'
+	retry: '다시 시도하기'
 } as const;

@@ -45,8 +45,47 @@ export const fixNumber = (p: Page) =>
 export const nicknameField = (p: Page) => p.getByLabel('닉네임', { exact: true });
 export const nicknameConfirm = (p: Page) =>
 	p.getByRole('button', { name: '이 이름으로 남기기', exact: true });
-/** 닉네임 짓기의 "다른 얼굴"(flow-01-entry.md 5-1, web-client-scene.md 3-3) */
-export const otherFace = (p: Page) => p.getByRole('button', { name: '다른 얼굴', exact: true });
+/** 닉네임 짓기의 "다른 얼굴"(flow-01-entry.md 5-1, web-client-scene.md 3-3).
+ * 짧은 후보 429 동안은 버튼 안에 남은 시간이 붙는다("다른 얼굴 0:42", 12-07 2차 47). 평소 이름이 정확히 "다른 얼굴"인지는
+ * profile.e2e.ts 첫 테스트와 nickname-face.e2e.ts 짧은 429 테스트가 따로 본다. */
+export const otherFace = (p: Page) => p.getByRole('button', { name: /^다른 얼굴(\s*\d{1,2}:\d{2})?$/ });
+
+// --- 정한 한 줄(12-06 8차 27·28). 12-07 2차로 로그인·닉네임 단계 칸 아래 오류에도 쓴다 ---
+/** 27번: 요청이 응답을 받지 못함(끊김) */
+export const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다시 시도해 주세요.';
+/** 28번: 그 밖(5xx 등) */
+export const SERVER_LINE = '잠시 뒤에 다시 시도해 주세요.';
+/** 12-07 2차가 없앤 옛 임시 문구 */
+export const OLD_CUT_LINE = '연결이 잠깐 끊겼어요';
+/** 앞뒤 공백 말고는 글이 정확히 이것 */
+export const exactly = (t: string) => new RegExp(`^\\s*${escapeRe(t)}\\s*$`);
+/** 글이 정확히 이것인 role=alert(칸 아래 오류) */
+export const alertExactly = (p: Page, text: string) => p.getByRole('alert').filter({ hasText: exactly(text) });
+
+/** 이 뒤에 role=status·role=alert·aria-live 요소에 새로 나타난 글을 나타난 차례대로 모은다(토스트·스크린리더 알림).
+ * 부르기 전에 이미 있던 글은 세지 않는다. 돌려준 함수가 지금까지 모은 글을 준다. */
+export async function recordAnnouncements(page: Page): Promise<() => Promise<string[]>> {
+	await page.evaluate(() => {
+		const sel = '[role="status"], [role="alert"], [aria-live]';
+		const norm = (el: Element) => (el.textContent ?? '').replace(/\s+/g, ' ').trim();
+		const before = new Set(Array.from(document.querySelectorAll(sel)).map(norm));
+		const seen: string[] = [];
+		(window as unknown as { __flow01Announced: string[] }).__flow01Announced = seen;
+		const grab = () => {
+			for (const el of Array.from(document.querySelectorAll(sel))) {
+				const t = norm(el);
+				if (t !== '' && !before.has(t) && !seen.includes(t)) seen.push(t);
+			}
+		};
+		new MutationObserver(grab).observe(document.body, {
+			subtree: true,
+			childList: true,
+			characterData: true,
+			attributes: true
+		});
+	});
+	return () => page.evaluate(() => (window as unknown as { __flow01Announced: string[] }).__flow01Announced.slice());
+}
 /** 닉네임 짓기의 큰 사람 그림: role="img", 이름에 부위 말(… 머리, … 옷)이 든다(person-icon-parts.md 4절 낭독 이름) */
 export const faceImg = (p: Page) => p.getByRole('img', { name: /머리.*옷/ });
 /** 로그인 전·남기기 전 눈길 위 뒷모습 사람 버튼(flow-01-entry.md "가린 사람", web-client-scene.md 4-4) */

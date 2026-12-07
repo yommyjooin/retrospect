@@ -124,6 +124,15 @@
 
 ---
 
+## 2026-12-07 (2) — 흐름 01 웹 #118 얼굴 안내 12-07 2차, #136과 합친 기준 (PM, designer, test-designer, frontend-dev, qa-reviewer)
+
+브랜치 `feat/flow-01-web-116-118-123`(PR #140).
+
+- **한 일**: 다른 세션이 #118을 #136으로 main에 먼저 넣고 이 브랜치에 main을 합쳤다(#118은 #136 구현 FacePicker·faces.ts·face-policy 기준, #116·#123은 이 브랜치). 그 뒤 대표가 빈 안내 문구를 정함(`mobile-a4.md` "12-07 대표 결정 (2차)": 46 icon_taken 토스트, 47·48 후보 429 — 남은 횟수 표시 없음, 49 첫 후보 실패 한 문장(12-06 12차 임시 "다시 시도하기"를 덮음), profile_exists 안내 없음, 27·28 재사용). designer 시안(0506adb) → test-designer(9b1a5eb) → frontend-dev(fde4197). 옛 기준 위에 먼저 만든 같은 작업은 태그 `pm/11th-on-old-base`(push 안 함). features.json `web-flow-01-entry` 설명·steps "남기기"(대표 승인).
+  - 정할 것: 첫 후보 429 뒤 쉼이 끝나도 얼굴이 없으면 49(frontend-dev가 정함, flows.md 4절에 넣을지 planner). 얼굴이 보이는 중 "다른 얼굴" 요청 실패 안내. `.errtag` 모서리·그림, 시안 aria 이름(designer). 확인 503 문구·"다시 확인" 버튼(#143)은 이 브랜치에 없음 — 지금 확인 503은 28번.
+- **검수**: qa-reviewer 통과(문서 한 줄 고친 뒤). vitest 449, acceptance 228, chromium-360·390 486, 새 테스트 10회 반복 250 통과. 실제 서버(main 서버 + 로컬 프록시)에서 46·47·48·49 화면 확인.
+- **남은 일**: 확인 503 문구·"다시 확인"(12-07 1차)은 #143 쪽 frontend-dev 몫(지금 28번). `icon_taken` 뒤 새 얼굴 받기도 실패하면 토스트와 화면이 어긋남(planner·content-writer). 48 꼬리표 3600초 초과 시간 단위(닿지 않음, frontend-dev).
+- **다음 시작점**: `web/src/lib/features/auth/LoginSheet.svelte`, `faces.ts`, `design/current/flow-01-entry.md` "얼굴 안내".
 ## 2026-12-07 — #140 흐름 01 웹을 main(#136) 위로 합치기 (PM, test-designer, frontend-dev, qa-reviewer)
 
 브랜치 `feat/flow-01-web-116-118-123`(PR #140).
