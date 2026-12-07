@@ -162,7 +162,8 @@ async def test_reveal_seen_has_the_contract_columns_key_and_cascading_foreign_ke
     assert {r[0] for r in pk} == {"season_id", "user_id"}
     fks = await _rows(
         url,
-        "SELECT a.attname, c.confrelid::regclass::text, c.confdeltype FROM pg_constraint c "
+        # confdeltype은 "char"라 드라이버가 bytes로 줄 수 있다. text로 바꿔 'c'(CASCADE)와 비교한다.
+        "SELECT a.attname, c.confrelid::regclass::text, c.confdeltype::text FROM pg_constraint c "
         "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY(c.conkey) "
         "WHERE c.conrelid = 'reveal_seen'::regclass AND c.contype = 'f'",
     )

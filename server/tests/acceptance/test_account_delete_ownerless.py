@@ -221,7 +221,9 @@ def test_after_reveal_a_stranger_can_answer_a_before_reveal_question_and_then_re
     # 그다음 요청부터 참여자다: 요약과 남의 본문을 받는다.
     assert dapi.summary_ok(ow.stranger, ow.code)["summary"] is not None
     bodies = {a["body"] for a in dapi.answers_all(ow.stranger, ow.code)}
-    assert set(ow.bodies.values()) <= bodies
+    # 남아 있는 계정의 답은 모두 읽고, 지운 주인의 답은 계정 삭제와 함께 지워져 없다.
+    assert bodies == {ow.bodies["p1"], ow.bodies["p2"], "늦었다"}
+    assert ow.bodies["owner"] not in bodies
 
 
 def test_after_reveal_only_participants_can_answer_the_after_reveal_question(
