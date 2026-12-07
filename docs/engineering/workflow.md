@@ -55,7 +55,6 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
   - "web e2e (Playwright Chromium)" = "web e2e (1/3~3/3)". 샤드는 `--fully-parallel --shard=N/3`이다. 샤드 job 키는 `web-e2e`, 집계 job 키는 `web-e2e-status`다(`web/tests/rules/ci-steps.test.ts`가 `web-e2e` 키 안의 명령을 본다).
 - 샤드 수를 바꾸면 matrix 값과 명령의 분모(`/3`, `--splits 3`)를 같이 바꾼다.
 - CI 테스트 DB는 `fsync`, `synchronous_commit`, `full_page_writes`를 끈 채로 돈다. 테스트용 DB에만 쓴다.
-- CI 테스트 샤드는 `DB_STATEMENT_TIMEOUT_MS=30000`으로 돈다. 병렬 워커가 CPU를 나눠 쓰면 무거운 테스트가 기본 10초를 넘기 때문이다. 쿼리의 느림은 #150에서 본다.
 - 테스트를 많이 더하거나 지워서 샤드 시간이 크게 어긋나면 `server/.test_durations`를 다시 만든다(`server/README.md`).
 - 새 job이나 테스트가 다른 폴더를 읽으면(예: web이 server OpenAPI를 씀, `tests/rules/tokens-match.test.ts`가 `design/current/a4-base.css`를 읽음) `ci.yml`의 필터에 그 경로를 더한다.
 
