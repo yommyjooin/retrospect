@@ -160,8 +160,9 @@ jobs:
 
   # pytest를 러너 3개로 나눈다(pytest-split, server/.test_durations 기준). 러너 안에서는 xdist 워커 2개.
   # 워커마다 DB를 따로 쓴다(server/tests/conftest.py가 retrospect_test_gw0 등을 만든다). #148
+  # SERIAL_TESTS의 파일은 병렬에서 CPU를 나눠 쓰면 DB 시간 제한을 넘으므로 "직렬" 러너에서 따로 돈다.
   server-test:
-    name: server 테스트 (${{ matrix.group }}/3)
+    name: server 테스트 (${{ matrix.label }})
     needs: changes
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.changes.outputs.server != 'false') }}
     runs-on: ubuntu-latest
@@ -169,7 +170,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [1, 2, 3]
+        include:
+          - { group: "1", label: "1/3" }
+          - { group: "2", label: "2/3" }
+          - { group: "3", label: "3/3" }
+          - { group: "serial", label: "직렬" }
     defaults:
       run:
         working-directory: server
@@ -188,6 +193,8 @@ jobs:
           --health-retries 10
     env:
       TEST_DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/retrospect_test
+      # 공백으로 나눈 경로 목록. 아이콘 키가 거의 다 찬 DB를 만드는 테스트(#148, 쿼리 느림은 #150)
+      SERIAL_TESTS: tests/acceptance/test_icon_candidates.py
     steps:
       - uses: actions/checkout@v7
       # 테스트용 DB라 커밋마다 디스크 기록을 기다릴 필요가 없다(로컬 측정: 약 30% 단축).
@@ -206,8 +213,19 @@ jobs:
           enable-cache: true
       - name: 의존성 설치
         run: uv sync --locked
-      - name: pytest (${{ matrix.group }}/3)
-        run: uv run pytest -n 2 --splits 3 --group ${{ matrix.group }} --splitting-algorithm least_duration --cov=app --cov-report=
+      - name: pytest (${{ matrix.label }})
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          if [ "$GROUP" = "serial" ]; then
+            # shellcheck disable=SC2086 # SERIAL_TESTS는 경로 목록이라 나눠야 한다
+            uv run pytest $SERIAL_TESTS --cov=app --cov-report=
+          else
+            ignore=""
+            for f in $SERIAL_TESTS; do ignore="$ignore --ignore=$f"; done
+            # shellcheck disable=SC2086
+            uv run pytest -n 2 --splits 3 --group "$GROUP" --splitting-algorithm least_duration $ignore --cov=app --cov-report=
+          fi
       # .coverage는 숨김 파일이라 include-hidden-files가 있어야 올라간다
       - uses: actions/upload-artifact@v5
         with:
