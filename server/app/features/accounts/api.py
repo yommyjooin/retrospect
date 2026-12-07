@@ -314,6 +314,11 @@ async def post_profile(request: Request) -> Response:
     if isinstance(result, _Refused):
         return error(result.status, result.code)
     status, payload = result
+    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트"). 처음 지은 `201`만 남긴다. 같은
+    # 프로필을 다시 보내 받은 `200`은 바뀐 것이 없으므로 남기지 않는다. `201`이면 이 요청 전에
+    # 닉네임이 null이었으므로(`create_profile`이 같은 잠금 안에서 판단) `first_time`은 true다.
+    if status == 201:
+        log_event(request, "nickname_set", first_time=True)
     return JSONResponse(payload, status_code=status)
 
 
