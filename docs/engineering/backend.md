@@ -21,7 +21,8 @@ server/app/
     accounts/          # 닉네임, 계정 삭제
       __init__.py      # 이 기능의 공개 이름만 내보낸다
       api.py           # 라우터
-      service.py       # 규칙, 쿼리, 잠금
+      service.py       # 쿼리, 잠금, 규칙 적용
+      rules.py         # (있으면) 보고 쓸 수 있나 같은 판정. DB 없는 순수 함수
   main.py              # create_app: 기능 라우터 등록
 ```
 
@@ -29,6 +30,7 @@ server/app/
 - 기능끼리는 상대 기능의 `__init__.py`가 내보낸 이름만 쓴다. 내부 모듈(`api.py`, `service.py`)은 같은 기능 안에서만 import한다. 다른 기능의 API 파일을 직접 import하지 않는다.
 - 기능 사이 방향은 한쪽이다: accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
 - 위 규칙은 CI의 `import-linter`(`uv run lint-imports`, 설정은 `server/pyproject.toml` `[tool.importlinter]`)가 검사한다.
+- 판정 규칙(누가, 언제, 무엇을 보고 쓸 수 있나)은 `rules.py`의 순수 함수로 둔다. 인자는 이미 읽은 값과 `now`뿐이다. DB, 세션, 시계 호출, HTTP 객체를 쓰지 않는다. `service.py`는 데이터를 읽어 이 함수에 묻고, 같은 판정을 다른 곳에서 다시 쓰지 않는다. 테스트는 DB 없이 경우의 수를 표로 돌린다(ADR 0008 12-07 보충, #76의 남은 덩어리부터. 이미 머지된 코드는 그 판정을 고칠 때 옮긴다).
 - 테이블 정의는 `app/db/models.py` 한 곳에 둔다(마이그레이션과 기반 계약이 쓰는 경로).
 - 같은 일을 하는 코드는 한 벌만 둔다(잠금, 오류 응답, 본문 읽기, OpenAPI 도우미). #46에서 옮겼다.
 
@@ -37,7 +39,8 @@ server/app/
 | 계층 | 위치 | 하는 일 | 하지 않는 일 |
 |---|---|---|---|
 | API | `app/features/<기능>/api.py` | 요청 검사, 인증 헤더, 응답 모양, 오류 코드 | SQL 작성, 업무 규칙 판단 |
-| 서비스 | `app/features/<기능>/service.py` | 업무 규칙, 쿼리, 잠금 | HTTP 객체(`Request`, `JSONResponse`) 사용 |
+| 서비스 | `app/features/<기능>/service.py` | 업무 규칙 적용(판정은 `rules.py`에 묻는다), 쿼리, 잠금 | HTTP 객체(`Request`, `JSONResponse`) 사용 |
+| 규칙 | `app/features/<기능>/rules.py` | 보고 쓸 수 있나 판정(순수 함수) | DB·세션 접근, 시계 호출, 쿼리 |
 | 코어 | `app/core/` | 기능을 모르는 공통 부품(잠금 실행, 시계, 글자 검사, HTTP 도우미) | 기능 import, 업무 규칙 판단 |
 | 모델 | `app/db/models.py` | 테이블, 제약, 인덱스 | 업무 로직 |
 | 보안 | `app/security/` | 암호화, 해시, 토큰 | DB 접근 |
