@@ -4,14 +4,15 @@
 
 ---
 
-## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 대표 결정 대기
+## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 재검수 통과, 대표 머지 대기
 
 브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).
 
-- **한 일**: `ci.yml` server를 검사 job + 테스트 샤드 3개(`pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`) + 집계 job으로, web e2e를 샤드 3개(`--fully-parallel --shard=N/3`) + 집계 job으로 나눔. 필수 검사 이름 유지, 집계 job은 `always()`. 테스트 DB fsync·synchronous_commit·full_page_writes 끔. `server/tests/conftest.py`(xdist 워커별 DB), `pytest-xdist`·`pytest-split`, `server/.test_durations`. 문서: `workflow.md` "CI가 도는 때", `testing.md` 4절, `server/README.md`.
-- **결과**: CI 전체 약 6분 30초~7분(main 기준 26분 42초, 이전 PR들 15~19분). 커버리지 합치기 동작(TOTAL 95%, Miss가 main과 같음).
-- **막힌 것**: `tests/acceptance/test_icon_candidates.py`의 `[left-1]`/`[left-7]`(아이콘 키가 거의 다 찬 DB)가 병렬에서 statement timeout으로 간헐 실패. 직렬로도 8~11초(한도 10초 근처). 준비 단계 COPY 38만 행이 30초 한도로도 넘은 적이 있어 timeout 늘리기는 되돌림. qa-reviewer 판정: 반려(이 건). 선택지는 #148 코멘트, 쿼리 느림은 #150.
-- **다음 시작점**: 대표 결정에 따라 (a) test-designer가 `acceptance-change`로 준비 단계를 가볍게, 또는 (b) `server/tests/conftest.py`에서 이 파일을 병렬 밖 단계로 빼기(backend-dev). 그 뒤 CI 통과 확인 → qa-reviewer 재검수.
+- **한 일**: `ci.yml` server를 검사 job + 테스트 샤드 3개(`pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`) + 직렬 러너 + 집계 job으로, web e2e를 샤드 3개(`--fully-parallel --shard=N/3`) + 집계 job으로 나눔. 필수 검사 이름 유지, 집계 job은 `always()`. 테스트 DB fsync·synchronous_commit·full_page_writes 끔. `server/tests/conftest.py`(xdist 워커별 DB), `pytest-xdist`·`pytest-split`, `server/.test_durations`. 무거운 파일은 `SERIAL_TESTS`(지금 `test_icon_candidates.py`)로 병렬 샤드에서 빼고(`--ignore`) "server 테스트 (직렬)"에서 `-n` 없이 돈다(308ca35). 인수 테스트 conftest의 `engine` 픽스처가 `DatabaseSettings()`로 DB_* 환경 변수를 읽게 됨(f839aa8, 대표, `acceptance-change` 라벨). 문서: `workflow.md` "CI가 도는 때", `testing.md` 4절, `server/README.md`.
+- **결과**: CI 약 7분(run 47748877001: server 샤드 304~378초, 직렬 104초, e2e 샤드 209~278초). main 기준 26분 42초. 커버리지 TOTAL 95%(4개 합침). 취소된 실행에서 집계 job이 실패로 보고되는 것 확인(run 47748697611).
+- **결정과 이유**: statement timeout 늘리기 대신 직렬 러너. 인수 테스트를 바꾸지 않고, 쿼리 느림(#150)을 가리지 않는다.
+- **막힌 것**: 없음. icon_candidates는 직렬에서도 한도 10초 근처(8~11초)라 근본 해결은 #150.
+- **다음 시작점**: 대표가 PR #149를 리뷰·머지. #150이 해결되면 `SERIAL_TESTS`에서 빼고 `.test_durations`를 다시 만든다(`server/README.md`). 느린 테스트 줄이기·바뀐 부분만 테스트는 대표 결정 대기(측정: 마이그레이션 테스트 약 20%, alembic 별도 프로세스 0.77초 vs 같은 프로세스 0.06초).
 
 ---
 
