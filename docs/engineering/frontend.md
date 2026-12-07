@@ -33,8 +33,39 @@ web/src/
 - CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
-- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
-- 모의 API 상태(#89, 흐름 01을 손으로 돌기): 초대 코드 `7K3M-Q9TD`(공개 전 시즌), `0FF1-1NE0`(연결 끊김), `S10W-S10W`(2.5초 늦게), 그 밖은 404. 인증번호 `123456`이 맞고 `999999`는 확인 429(잠금). 번호 끝자리 `0000` 쓰던 번호(닉네임 "털실"과 아이콘), `1111` 쓰던 번호(닉네임 전), `4201`·`4202`·`4203` 받기 429(42·1800·86400초), `4204` 아이콘 후보 요청이 늘 429(37초, 닉네임 짓기의 "다른 얼굴" 꺼짐과 남은 시간을 볼 때). 처음 짓기(#118): `POST /me/icon-candidates`는 후보 8개씩(고정 목록을 돌림, 서버 뽑기는 흉내 내지 않음), 수락된 요청이 60초 안 10번 또는 3600초 안 100번이면 429(`Retry-After`는 풀릴 때까지 올림 초). `POST /me/profile`은 닉네임 + 아이콘 한 요청(201, 같은 값이면 200, 다른 값이면 409 `profile_exists`), 닉네임 "얼굴겹침"은 한 번 409 `icon_taken`. `GET /me/profile`은 닉네임·아이콘. 닉네임 없는 계정의 `PUT /me/nickname`은 409 `profile_required`. 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(`nickname_taken`), 운영자는 막힘. 답 본문에 "실패"가 있으면 한 번 503. 응답 모양은 #76 계약(#93·#119)을 따른다: 시즌에 `owner_nickname`(모의 주인 솔방울, #99)과 `people_count`(답 개수 없음), 공개 전이라 답 목록은 내 답만(남의 답 행 없음), 답·함께한 사람에 아이콘. 세션은 메모리 값이라 새로고침하면 로그인 전이다. 목록은 `handlers.ts` 머리에도 있다. `X-Client: web` 로그인 응답에는 token이 없다(#80).
+- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌, `answers.ts` 답)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
+- 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
+  - 로그인(`auth.ts`)
+    - 인증번호 `123456`이 맞다. (#89)
+    - 인증번호 `999999`는 확인 429(잠금). (#89)
+    - 번호 끝자리 `0000`: 쓰던 번호(닉네임 "털실"과 아이콘). (#89)
+    - 번호 끝자리 `1111`: 쓰던 번호(닉네임 전). (#89)
+    - 번호 끝자리 `4201`·`4202`·`4203`: 받기 429(42·1800·86400초). (#89)
+    - `X-Client: web` 로그인 응답에는 token이 없다. (#80)
+    - 세션은 메모리 값이라 새로고침하면 로그인 전이다(`state.ts`). (#89)
+  - 닉네임·아이콘(`profile.ts`)
+    - 번호 끝자리 `4204`: 아이콘 후보 요청이 늘 429(37초, 닉네임 짓기의 "다른 얼굴" 꺼짐과 남은 시간을 볼 때). (#118)
+    - `POST /me/icon-candidates`는 후보 8개씩(고정 목록을 돌림, 서버 뽑기는 흉내 내지 않음). (#118)
+    - 후보 요청은 수락된 요청이 60초 안 10번 또는 3600초 안 100번이면 429(`Retry-After`는 풀릴 때까지 올림 초). (#118)
+    - `POST /me/profile`은 닉네임 + 아이콘 한 요청(201, 같은 값이면 200, 다른 값이면 409 `profile_exists`). (#118)
+    - 닉네임 "얼굴겹침"은 한 번 409 `icon_taken`. (#118)
+    - `GET /me/profile`은 닉네임·아이콘. (#118)
+    - 닉네임 없는 계정의 `PUT /me/nickname`은 409 `profile_required`. (#118)
+    - 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(`nickname_taken`). (#89)
+    - 닉네임 운영자는 막힘. (#89)
+  - 시즌(`seasons.ts`)
+    - 초대 코드 `7K3M-Q9TD`: 공개 전 시즌. (#89)
+    - 초대 코드 `0FF1-1NE0`: 연결 끊김. (#89)
+    - 초대 코드 `S10W-S10W`: 2.5초 늦게 열림. (#89)
+    - 그 밖의 초대 코드: 404. (#89)
+    - 응답 모양은 #76 계약(#93·#119)을 따른다. (#76)
+    - 시즌에 `owner_nickname`이 있다(모의 주인 솔방울). (#99)
+    - 시즌에 `people_count`가 있다(답 개수 없음). (#76)
+    - 함께한 사람에 아이콘이 있다. (#76)
+  - 답(`answers.ts`)
+    - 답 본문에 "실패"가 있으면 한 번 503. (#89)
+    - 공개 전이라 답 목록은 내 답만(남의 답 행 없음). (#76)
+    - 답에 아이콘이 있다. (#76)
 - 모의 API 콘솔(#89 QA): `hooks.client.ts`는 `src/mocks/network.ts`의 `mockNetworkOptions(handlers)`로 켠다. MSW 3의 `context: { quiet: true }`(MSW 2의 `quiet: true`)라 가로챈 요청·응답 본문을 콘솔에 찍지 않는다(번호·인증번호·답 본문, `web-client-auth.md` 2-6 1). `src/mocks/network.test.ts`가 같은 설정으로 흐름 요청을 보내 콘솔에 값이 없음을 본다(이를 위해 `@mswjs/interceptors`를 devDependency로 고정했다).
 - 요청 결과(#89): 기능 폴더는 `lib/api`의 `send(client, method, path, options)`로 부른다. 던지지 않고 `{ ok: true, data }` 또는 `{ ok: false, status, error, retryAfter }`(끊김은 `status: 0`)를 돌려준다. 응답 모양은 `lib/api/wire.ts`의 별칭(`InviteResultWire` 등, 생성 타입에서 가져옴)으로 정한다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
