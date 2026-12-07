@@ -6,13 +6,15 @@ conftest가 아닌 일반 모듈이라 테스트에서 import 해도 conftest가
 from __future__ import annotations
 
 import importlib
+import io
 import json
+import logging
 import os
 import re
 import secrets
 import subprocess
-import sys
 import threading
+import traceback
 import uuid
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
@@ -24,6 +26,8 @@ from urllib.parse import quote
 import httpx
 import pytest
 import tink
+from alembic.config import CommandLine, Config
+from alembic.util import CommandError
 from tink import aead, mac, secret_key_access
 from tink.proto import common_pb2, hmac_pb2, tink_pb2
 
@@ -49,6 +53,7 @@ __all__ = [
     "RecordingSender",
     "SeasonApi",
     "SeasonAppFactory",
+    "alembic_command",
     "assert_invite_season",
     "assert_page_cursor",
     "assert_questions_shape",
@@ -100,21 +105,94 @@ SERVER_DIR = Path(__file__).resolve().parents[2]
 KST = timezone(timedelta(hours=9))
 
 
+# `migrations/env.py`는 접속 문자열을 os.environ["DATABASE_URL"]에서 읽는다. 같은 프로세스에서
+# 부르는 동안 환경 변수를 바꿨다가 되돌리므로 한 번에 하나만 돌린다.
+_ALEMBIC_LOCK = threading.Lock()
+
+
+def _alembic_config(stdout: io.StringIO) -> Config:
+    """`alembic.ini`의 [alembic] 설정만 옮긴 파일 없는 Config.
+
+    파일 이름이 있으면 env.py가 `logging.config.fileConfig`를 불러 루트 로거의 핸들러
+    (pytest의 로그 수집 포함)를 갈아 끼운다. 파일 없는 Config면 env.py가 그 줄을 건너뛴다.
+    """
+    ini = Config(str(SERVER_DIR / "alembic.ini"))
+    cfg = Config(stdout=stdout)
+    for key in ("script_location", "prepend_sys_path", "path_separator"):
+        value = ini.get_main_option(key)
+        if value is not None:
+            cfg.set_main_option(key, value)
+    return cfg
+
+
+def _alembic_in_thread(database_url: str, args: tuple[str, ...]) -> tuple[int, str, str]:
+    """alembic 명령줄과 같은 해석으로 `args`를 실행하고 (종료 코드, stdout, stderr)를 돌려준다.
+
+    별도 프로세스의 `python -m alembic`과 같은 판정을 낸다.
+    - 성공: 0. 명령이 찍는 출력(`heads` 등)은 stdout.
+    - `CommandError`: 1, stderr에 `FAILED: <메시지>` (alembic CLI와 같은 꼴).
+    - 그 밖의 예외(마이그레이션이 올린 오류 등): 1, stderr에 traceback 전체.
+    - alembic 로거(INFO)의 출력은 stderr. `alembic.ini`의 로깅 설정과 같은 형식.
+    """
+    stdout, stderr = io.StringIO(), io.StringIO()
+    cli = CommandLine(prog="alembic")
+    try:
+        options = cli.parser.parse_args(list(args))
+    except SystemExit:  # argparse 오류. alembic CLI도 종료 코드 2로 끝난다.
+        return 2, "", f"alembic: bad arguments {args}\n"
+    cfg = _alembic_config(stdout)
+    cfg.cmd_opts = options
+    fn, positional, kwarg = options.cmd
+
+    handler = logging.StreamHandler(stderr)
+    handler.setFormatter(logging.Formatter("%(levelname)-5.5s [%(name)s] %(message)s"))
+    alembic_logger = logging.getLogger("alembic")
+    old_level = alembic_logger.level
+    alembic_logger.addHandler(handler)
+    alembic_logger.setLevel(logging.INFO)
+    old_url = os.environ.get("DATABASE_URL")
+    os.environ["DATABASE_URL"] = database_url
+    code = 0
+    try:
+        fn(
+            cfg,
+            *[getattr(options, k, None) for k in positional],
+            **{k: getattr(options, k, None) for k in kwarg},
+        )
+    except CommandError as exc:
+        code = 1
+        stderr.write(f"FAILED: {exc}\n")
+    except Exception:
+        code = 1
+        stderr.write(traceback.format_exc())
+    finally:
+        if old_url is None:
+            os.environ.pop("DATABASE_URL", None)
+        else:
+            os.environ["DATABASE_URL"] = old_url
+        alembic_logger.removeHandler(handler)
+        alembic_logger.setLevel(old_level)
+    return code, stdout.getvalue(), stderr.getvalue()
+
+
+def alembic_command(database_url: str, *args: str) -> subprocess.CompletedProcess[str]:
+    """`alembic <args>`를 DATABASE_URL=database_url 로 **같은 프로세스에서** 실행한다(#152).
+
+    실패해도 테스트를 멈추지 않는다. 결과는 별도 프로세스 실행과 같은 꼴(종료 코드, stdout,
+    stderr)이다. env.py가 `asyncio.run`을 부르므로, 이벤트 루프가 도는 테스트 안에서도 부를 수
+    있게 새 스레드에서 실행하고 끝날 때까지 기다린다.
+    """
+    with _ALEMBIC_LOCK, ThreadPoolExecutor(max_workers=1) as pool:
+        code, out, err = pool.submit(_alembic_in_thread, database_url, args).result(timeout=120)
+    return subprocess.CompletedProcess(["alembic", *args], code, out, err)
+
+
 def run_alembic(database_url: str, *args: str) -> subprocess.CompletedProcess[str]:
     """`server/`에서 `alembic <args>`를 DATABASE_URL=database_url 로 실행한다.
 
     실패하면 테스트를 실패시킨다.
     """
-    env = {**os.environ, "DATABASE_URL": database_url}
-    result = subprocess.run(  # noqa: S603
-        [sys.executable, "-m", "alembic", *args],
-        cwd=SERVER_DIR,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=120,
-        check=False,
-    )
+    result = alembic_command(database_url, *args)
     if result.returncode != 0:
         pytest.fail(
             f"alembic {' '.join(args)} 실패 (exit {result.returncode})\n"
