@@ -161,7 +161,7 @@
 | `invite_opened` | `GET /invites/{code}` `200` | `season_id`(시즌 UUID 문자열), `season_phase`(`"before_reveal"` 또는 `"after_reveal"`), `signed_in`(bool) |
 | `otp_requested` | `POST /auth/otp/request` `202` | 없음 |
 | `login_succeeded` | `POST /auth/otp/verify` `200` | `is_new_user`(bool, 응답 본문 값과 같음) |
-| `nickname_set` | `PUT /me/nickname` `200` | `first_time`(bool) |
+| `nickname_set` | `POST /me/profile` `201`, `PUT /me/nickname` `200` | `first_time`(bool) |
 | `season_created` | `POST /seasons` `201` | `season_id` |
 | `answer_written` | `POST /invites/{code}/answers` `201` | `season_id`, `question_phase`(그 질문의 `answer_phase`: `"before_reveal"` 또는 `"after_reveal"`) |
 | `answer_edited` | `PATCH /answers/{answer_id}` `200` | `season_id`(그 답의 질문이 속한 시즌) |
@@ -173,7 +173,7 @@
   - `season_id`: 그 시즌의 UUID 문자열(소문자, 하이픈 있는 36자). 응답·DB의 시즌 id와 같다.
   - `season_phase`: 그 요청의 `clock()`이 시즌 `reveal_at`보다 앞이면 `"before_reveal"`, 같거나 뒤면 `"after_reveal"`(answers.md "공개 = `clock() >= reveal_at`"). 이 `clock()`은 이벤트 값에만 쓴다. `GET /invites/{code}`의 응답은 seasons.md 그대로 `clock`과 상관없다: `clock()`이 naive 값이거나 예외를 올려도 응답은 `200`이고 `503`이 아니다. 그때 `invite_opened` 줄은 정하지 않는다(남아도 남지 않아도 된다).
   - `signed_in`(대표 선택 ②): 요청에 `Authorization` 헤더가 있거나(값·형식과 상관없이) 요청 쿠키에 `__Host-session`이 있으면(값이 비어도) `true`, 둘 다 없으면 `false`. 세션이 맞는지 확인하지 않는다: 세션 조회 쿼리가 없고(쿼리 수는 seasons.md 그대로), 틀린 토큰·만료된 쿠키도 `true`다. 인증에는 쓰지 않는다(`GET /invites/{code}`는 지금처럼 로그인이 필요 없고 틀린 토큰이어도 `200`이다).
-  - `first_time`: 이 요청 전에 그 계정의 `nickname`이 `null`이었으면 `true`, 아니면 `false`. 같은 값으로 다시 저장한 `200`도 이벤트가 남고 `first_time: false`다.
+  - `first_time`: `POST /me/profile` `201`(처음 짓기)이면 `true`, `PUT /me/nickname` `200`(바꾸기)이면 `false`. 같은 값으로 다시 저장한 `PUT` `200`도 이벤트가 남고 `first_time: false`다. (12-07 대표 승인, #76 2a의 `profile_required`에 맞춤)
   - `is_new_user`: 그 응답 본문의 `is_new_user`와 같다(웹 요청도 본문에 있다).
 - 같은 계정이 같은 엔드포인트를 두 번 성공하면 이벤트도 두 번이다(사람 단위로 줄이지 않는다).
 
@@ -192,7 +192,7 @@
 
 - `configure_logging() -> None`: 위 "줄 형식", "등급 규칙"을 건다. 루트 로거에 표준 출력 핸들러(형식 `format_record`, 등급 `INFO`)를 하나 더하고, `uvicorn`·`uvicorn.error` 로거의 핸들러를 그 핸들러로 바꾸고, `uvicorn.access`를 끄고, `uvicorn.error`에 WebSocket 줄 등급 필터를 건다. 여러 번 불러도 핸들러·필터는 하나다. 다른 핸들러(테스트의 `caplog` 등)는 지우지 않는다. `create_app()`이 처음에 부른다.
 - `format_record(record: logging.LogRecord) -> str`: 레코드 하나의 줄. 예외를 올리지 않는다(형식을 만들 수 없는 값은 문자열 `"<unformattable>"`).
-- `log_event(request: starlette.requests.Request, event: str, **fields: str | bool) -> None`: 이벤트 줄 하나를 남긴다. API 모듈끼리 쓰려고 공개한다. 동작은 이 계약의 HTTP 규칙으로만 정하고 따로 테스트하지 않는다(auth.md `app.api.web_session`과 같은 방식). 표에 없는 `event`나 키는 프로그래밍 오류다(`ValueError`).
+- `log_event(request: starlette.requests.Request, event: str, **fields: str | bool) -> None`: 이벤트 줄 하나를 남긴다. API 모듈끼리 쓰려고 공개한다. 동작은 이 계약의 HTTP 규칙으로만 정하고 따로 테스트하지 않는다(auth.md `app.features.auth.web_session`과 같은 방식). 표에 없는 `event`나 키는 프로그래밍 오류다(`ValueError`).
 
 바뀌는 공개 이름:
 
@@ -200,7 +200,7 @@
 
 ## 성능과 동시성
 
-- 이벤트·로그는 DB를 쓰지 않는다. 쿼리 수 상한은 각 계약 그대로다. `first_time`, `answer_edited`·`answer_deleted`의 `season_id`는 이미 실행하는 문장에서 함께 읽는다(새 문장을 더하지 않는다).
+- 이벤트·로그는 DB를 쓰지 않는다. 쿼리 수 상한은 각 계약 그대로다. `answer_edited`·`answer_deleted`의 `season_id`는 이미 실행하는 문장에서 함께 읽는다(새 문장을 더하지 않는다).
 - 로그 쓰기는 응답을 막지 않을 만큼 짧다(표준 출력 한 줄). 공개일 부하 테스트(`docs/ops/loadtest.md`)에서 응답 시간 차이를 한 번 잰다.
 - 동시에 같은 계정·같은 질문으로 답 작성이 여러 번 오면 `201`이 하나이므로 `answer_written`도 하나다.
 
