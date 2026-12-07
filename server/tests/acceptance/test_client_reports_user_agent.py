@@ -8,9 +8,13 @@ Edg/OPR/Whale/NAVER( → CriOS/Chrome → Safari+Version → other).
 from __future__ import annotations
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 
 # isort: split
 from tests.acceptance.support_client_reports import (
+    BROWSERS,
+    OSES,
     ReportsApp,
     assert_204,
     client_lines,
@@ -142,3 +146,74 @@ def test_the_raw_user_agent_never_reaches_a_line(reports: ReportsApp) -> None:
     for ln in lines:
         assert mark not in ln.text and mark not in ln.message
         assert "SM-S918N" not in ln.text
+
+
+# UA 조각: 규칙의 글자들과 그 비슷한 것(대소문자, 버전 숫자, 구분 글자)을 섞는다.
+UA_PIECES = st.sampled_from(
+    [
+        "KAKAOTALK",
+        "kakaotalk",
+        "SamsungBrowser/",
+        "Edg/",
+        "OPR/",
+        "Whale/",
+        "NAVER(",
+        "CriOS/",
+        "Chrome/",
+        "Safari/",
+        "Version/",
+        "iPhone",
+        "iPad",
+        "iPod",
+        "Android",
+        "Mozilla/5.0",
+        "99999",
+        "12345678901234567890",
+        "0",
+        "17.1",
+        "/",
+        " ",
+        ";",
+        "(",
+        ")",
+    ]
+)
+UA_TEXT = st.text(alphabet=st.characters(min_codepoint=0x20, max_codepoint=0x7E), max_size=40)
+
+
+def expected_os(ua: str) -> str | None:
+    """계약의 `os` 규칙. 대소문자만 다른 조각이 있으면 계약이 정하지 않았으므로 `None`(안 봄)."""
+    lowered = ua.lower()
+    for words in (("iPhone", "iPad", "iPod"), ("Android",)):
+        exact = any(w in ua for w in words)
+        if exact:
+            return "ios" if "iPhone" in words else "android"
+        if any(w.lower() in lowered for w in words):
+            return None
+    return "other"
+
+
+@settings(
+    max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
+)
+@given(parts=st.lists(UA_PIECES | UA_TEXT, max_size=30), pad=st.integers(0, 600))
+def test_any_user_agent_gives_coarse_values_from_the_contract_sets_and_never_the_raw_text(
+    reports: ReportsApp, parts: list[str], pad: int
+) -> None:
+    mark = token("uaprop")
+    # 앞뒤 공백은 HTTP가 지울 수 있어 바이트 수가 바뀌므로 글자로 시작하고 끝낸다.
+    ua = "M" + "".join(parts) + f" {mark} " + "x" * pad
+    with capture_lines() as cap:
+        assert_204(reports.post(report(page_view(), error_item()), user_agent=ua))
+    lines = client_lines(cap)  # browser_major 범위, other → null도 여기서 본다
+    assert len(lines) == 2
+    for d in lines:
+        assert d["browser"] in BROWSERS and d["os"] in OSES, d
+        if len(ua.encode()) > 512:
+            assert (d["browser"], d["browser_major"], d["os"]) == ("other", None, "other"), d
+        else:
+            want = expected_os(ua)
+            if want is not None:
+                assert d["os"] == want, (ua, d)
+    for ln in cap.lines():
+        assert mark not in ln.text and mark not in ln.message

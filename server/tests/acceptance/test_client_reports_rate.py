@@ -5,18 +5,24 @@
 - 모든 요청을 센다(형식이 틀린 요청 포함). `rate_limited`로 버린 요청은 세지 않는다.
 - IP 키: `X-Forwarded-For`의 첫 값(헤더 줄이 여럿이면 첫 줄, 쉼표 앞 첫 조각의 앞뒤 공백을 지움).
   읽지 못하면(포트·괄호) 연결 주소. IPv4는 그대로, IPv6는 앞 64비트, `::ffff:a.b.c.d`는 그 IPv4.
-- 같은 앱 안에서는 하나의 창.
+- 같은 앱 안에서는 하나의 창. 같은 앱에 같은 IP 키로 요청이 동시에 여러 개 와도 받는 수는 창마다
+  30을 넘지 않는다("성능과 동시성").
 """
 
 from __future__ import annotations
 
+import asyncio
+import json
 from datetime import timedelta
 
+import httpx
 import pytest
 
 # isort: split
 from tests.acceptance.support_client_reports import (
     CONNECTION_IP,
+    PATH,
+    TEXT_PLAIN,
     ReportsApp,
     assert_204,
     client_lines,
@@ -24,6 +30,7 @@ from tests.acceptance.support_client_reports import (
     report,
 )
 from tests.acceptance.support_lines import capture_lines
+from tests.acceptance.support_web import ORIGIN
 
 ONE = report(page_view())
 SEC = timedelta(seconds=1)
@@ -113,6 +120,29 @@ def test_a_rate_limited_request_drops_all_of_its_items(reports: ReportsApp) -> N
     with capture_lines() as cap:
         assert_204(reports.post(report(page_view(), page_view("/"), page_view()), ip=ip))
     assert client_lines(cap) == []
+
+
+def test_concurrent_requests_from_one_key_take_at_most_30_in_the_window(
+    reports: ReportsApp,
+) -> None:
+    # 같은 앱(lifespan은 테스트 클라이언트가 이미 열었다)에 한 이벤트 루프에서 80개를 동시에 보낸다.
+    ip = "203.0.113.14"
+    body = json.dumps(ONE).encode()
+    headers = {"X-Forwarded-For": ip, "Content-Type": TEXT_PLAIN, "Origin": ORIGIN}
+
+    async def burst() -> list[httpx.Response]:
+        transport = httpx.ASGITransport(app=reports.app, client=(CONNECTION_IP, 50001))
+        async with httpx.AsyncClient(transport=transport, base_url="http://testserver") as c:
+            return await asyncio.gather(
+                *(c.post(PATH, content=body, headers=headers) for _ in range(80))
+            )
+
+    with capture_lines() as cap:
+        responses = asyncio.run(burst())
+    for r in responses:
+        assert_204(r)
+    assert len(client_lines(cap, "page_view")) == 30
+    assert not taken(reports, ip)
 
 
 # ---------------------------------------------------------------- IP 키
