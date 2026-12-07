@@ -14,6 +14,17 @@
 - **남은 일**: QA → 대표 머지. 그다음 `feat/80-client-reports`(PR ② 테스트 133357a·1db956a·577e367)를 #141 위로 옮겨 이어감.
 - **다음 시작점**: `server/app/main.py`, `server/app/features/accounts/api.py`, `docs/architecture/contracts/events-and-logs.md`.
 
+## 2026-12-07 — #148 CI 테스트 병렬화·샤딩 (PM, backend-dev, qa-reviewer) — 대표 결정 대기
+
+브랜치 `ci/148-parallel-tests`(PR #149, 초안). 대표 승인: 1~4 전부 진행(샤딩 비용 포함).
+
+- **한 일**: `ci.yml` server를 검사 job + 테스트 샤드 3개(`pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`) + 집계 job으로, web e2e를 샤드 3개(`--fully-parallel --shard=N/3`) + 집계 job으로 나눔. 필수 검사 이름 유지, 집계 job은 `always()`. 테스트 DB fsync·synchronous_commit·full_page_writes 끔. `server/tests/conftest.py`(xdist 워커별 DB), `pytest-xdist`·`pytest-split`, `server/.test_durations`. 문서: `workflow.md` "CI가 도는 때", `testing.md` 4절, `server/README.md`.
+- **결과**: CI 전체 약 6분 30초~7분(main 기준 26분 42초, 이전 PR들 15~19분). 커버리지 합치기 동작(TOTAL 95%, Miss가 main과 같음).
+- **막힌 것**: `tests/acceptance/test_icon_candidates.py`의 `[left-1]`/`[left-7]`(아이콘 키가 거의 다 찬 DB)가 병렬에서 statement timeout으로 간헐 실패. 직렬로도 8~11초(한도 10초 근처). 준비 단계 COPY 38만 행이 30초 한도로도 넘은 적이 있어 timeout 늘리기는 되돌림. qa-reviewer 판정: 반려(이 건). 선택지는 #148 코멘트, 쿼리 느림은 #150.
+- **다음 시작점**: 대표 결정에 따라 (a) test-designer가 `acceptance-change`로 준비 단계를 가볍게, 또는 (b) `server/tests/conftest.py`에서 이 파일을 병렬 밖 단계로 빼기(backend-dev). 그 뒤 CI 통과 확인 → qa-reviewer 재검수.
+
+---
+
 ## 2026-12-07 — #115를 main(#112 squash 포함) 새 구조로 옮김 (PM, backend-dev)
 
 브랜치 `feat/80-worker-origin-secret`(PR #115). #112는 main에 squash로 머지됨(9564acd, 트리 = #112 브랜치 끝 820fdb5).
