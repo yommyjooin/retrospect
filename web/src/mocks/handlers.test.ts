@@ -156,5 +156,26 @@ describe('모의 API', () => {
 			expect((await cands()).status).toBe(200);
 		});
 	});
-});
 
+	it('카카오(#30): start → 같은 출처 가짜 화면, login은 state 대조, 삭제는 같은 회원만 204·다르면 kakao_mismatch', async () => {
+		const start = async (purpose: string) => {
+			const r = await api.request('POST', '/auth/kakao/start', { body: { purpose } });
+			return new URL((r.data as { authorize_url: string }).authorize_url).searchParams.get('state') ?? '';
+		};
+		await start('login');
+		expect((await api.request('POST', '/auth/kakao/login', { body: { code: 'mock-known', state: 'wrong' } })).data).toEqual({ error: 'invalid_state' });
+		let st = await start('login');
+		const ok = await api.request('POST', '/auth/kakao/login', { body: { code: 'mock-known', state: st } });
+		expect(ok.status).toBe(200);
+		expect((ok.data as { user: unknown }).user).toEqual({ id: expect.any(String) as string, phone: null, login_method: 'kakao' });
+		expect((await api.request('GET', '/auth/me')).data).toMatchObject({ user: { login_method: 'kakao', phone: null } });
+		expect((await api.request('POST', '/me/delete/otp')).data).toEqual({ error: 'wrong_login_method' });
+		st = await start('login');
+		expect((await api.request('POST', '/me/delete/kakao', { body: { code: 'mock-known', state: st } })).data).toEqual({ error: 'invalid_state' });
+		st = await start('account_delete');
+		expect((await api.request('POST', '/me/delete/kakao', { body: { code: 'mock-other', state: st } })).data).toEqual({ error: 'kakao_mismatch' });
+		st = await start('account_delete');
+		expect((await api.request('POST', '/me/delete/kakao', { body: { code: 'mock-known', state: st } })).status).toBe(204);
+		expect((await api.request('GET', '/auth/me')).status).toBe(401);
+	});
+});

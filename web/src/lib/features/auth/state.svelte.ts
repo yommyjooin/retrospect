@@ -2,7 +2,7 @@
 // 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전. 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
 // (둘 다 null이면 닉네임 짓기 전, 계약 answers #76 2a).
 // 웹은 토큰을 읽지도 저장하지도 않는다(세션은 API 쿠키). 로그인 응답 본문의 token도 읽지 않는다.
-import { send, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
+import { send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
 import { getPlatform } from '#lib/platform/index.js';
 import { emitLogin, emitLogout } from './events';
 import { startSession } from './session';
@@ -17,7 +17,13 @@ class AuthState {
 	nickname = $state<string | null>(null);
 	/** 내 사람 아이콘(서버 값). 닉네임과 함께 있거나 함께 없다 */
 	icon = $state<IconWire | null>(null);
+	/** 로그인 방법(#30, 계약 auth "계정 모양"). 계정 삭제 다시 확인과 더보기 "연결된 로그인"이 쓴다. 메모리만 */
+	loginMethod = $state<LoginMethod | null>(null);
+	/** 서버가 준 가린 번호(번호 계정만, 카카오 계정은 null). 더보기 "연결된 로그인"에만. 메모리만 */
+	maskedPhone = $state<string | null>(null);
 }
+
+export type LoginMethod = AuthUserWire['login_method'];
 
 /** 화면이 읽는 로그인 상태 */
 export const auth = new AuthState();
@@ -28,6 +34,14 @@ function setOut(): void {
 	auth.userId = null;
 	auth.nickname = null;
 	auth.icon = null;
+	auth.loginMethod = null;
+	auth.maskedPhone = null;
+}
+
+function setUser(user: AuthUserWire): void {
+	auth.userId = user.id;
+	auth.loginMethod = user.login_method;
+	auth.maskedPhone = user.login_method === 'phone' ? user.phone : null;
 }
 
 async function readProfile(): Promise<void> {
@@ -57,7 +71,7 @@ async function check(): Promise<void> {
 		return;
 	}
 	const before = auth.userId;
-	auth.userId = res.data.user.id;
+	setUser(res.data.user);
 	await readProfile();
 	if (auth.userId !== null) auth.status = 'in';
 	if (before !== auth.userId && auth.userId !== null) emitLogin(auth.userId);
@@ -75,9 +89,10 @@ export function recheckSession(): Promise<void> {
 	return checking;
 }
 
-/** 인증번호 확인 성공 뒤(서버가 쿠키를 줬다). 닉네임·아이콘을 다시 읽는다 */
-export async function markLoggedIn(userId: string): Promise<void> {
-	auth.userId = userId;
+/** 로그인 성공 뒤(인증번호 확인·카카오, 서버가 쿠키를 줬다). 닉네임·아이콘을 다시 읽는다 */
+export async function markLoggedIn(user: AuthUserWire): Promise<void> {
+	const userId = user.id;
+	setUser(user);
 	auth.nickname = null;
 	auth.icon = null;
 	checking = Promise.resolve();
@@ -92,6 +107,13 @@ export async function markLoggedIn(userId: string): Promise<void> {
 export function markLoggedOut(): void {
 	setOut();
 	checking = Promise.resolve();
+}
+
+/** 계정을 지웠다(204): 메모리 상태를 끄고, 이 기기의 쓰던 글을 지우고(D-8), 다른 탭에 알린다 */
+export async function markAccountDeleted(): Promise<void> {
+	markLoggedOut();
+	emitLogout();
+	(await getPlatform()).session.notify('logout');
 }
 
 /** 처음 짓기를 저장했다(POST /me/profile 201·200) */

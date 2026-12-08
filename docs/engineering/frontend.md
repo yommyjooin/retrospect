@@ -33,7 +33,7 @@ web/src/
 - CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
-- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌, `answers.ts` 답)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
+- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호·카카오, `account.ts` 계정 삭제, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌, `answers.ts` 답)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
   - 로그인(`auth.ts`)
     - 인증번호 `123456`이 맞다. (#89)
@@ -43,6 +43,14 @@ web/src/
     - 번호 끝자리 `4201`·`4202`·`4203`: 받기 429(42·1800·86400초). (#89)
     - `X-Client: web` 로그인 응답에는 token이 없다. (#80)
     - 세션은 메모리 값이라 새로고침하면 로그인 전이다(`state.ts`). (#89)
+    - 카카오에 다녀오는 한 번만 모의 세션·state를 탭 저장소(`mock:kakao`)로 넘긴다(전체 페이지 이동). (#30)
+    - 카카오 start의 `authorize_url`은 가짜 카카오 화면 `/dev/kakao`(데모 플래그). 결과를 골라 돌아온 주소 `/auth/kakao`로 간다. (#30)
+    - 카카오 code `mock-new` 새 계정, `mock-known` 쓰던 계정(닉네임 "귤빛"), `mock-other` 다른 계정. (#30)
+    - 카카오 code `mock-expired` 400 `invalid_code`, `mock-down` 503, state가 다르거나 목적이 다르면 400 `invalid_state`. (#30)
+  - 계정 삭제(`account.ts`)
+    - `GET /me/delete/preview`는 답 0개, 시즌 없음. (#30)
+    - `POST /me/delete/kakao`: 같은 카카오 회원이면 204(로그아웃), 다르면 400 `kakao_mismatch`, 번호 계정이면 409. (#30)
+    - 카카오 계정의 `POST /me/delete/otp`·`POST /me/delete`는 409 `wrong_login_method`. (#30)
   - 닉네임·아이콘(`profile.ts`)
     - 번호 끝자리 `4204`: 아이콘 후보 요청이 늘 429(37초, 닉네임 짓기의 "다른 얼굴" 꺼짐과 남은 시간을 볼 때). (#118)
     - `POST /me/icon-candidates`는 후보 8개씩(고정 목록을 돌림, 서버 뽑기는 흉내 내지 않음). (#118)
@@ -93,7 +101,7 @@ web/src/
 | 명령 | 하는 일 |
 |---|---|
 | `npm ci` | 의존성 설치. Node 22.17 이상. `prepare`가 `svelte-kit sync`를 돈다 |
-| `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`) |
+| `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`). 카카오 로그인은 가짜 카카오 화면 `/dev/kakao`로 다녀온다(#30) |
 | `npm run lint` | ESLint(경계 규칙 `web-client.md` 2-3) |
 | `npm run check` | `svelte-check`(타입). 경고도 실패다 |
 | `npm run test` | Vitest(`src/**/*.test.ts`, `tests/rules/`, `tests/acceptance/**/*.test.ts`). Node 환경. 브라우저 인수 테스트 `tests/acceptance/ui/`는 뺀다(`test:acceptance`가 돈다). 빌드 결과 검사가 운영 빌드를 한 번 돈다(데모 플래그 없이) |
@@ -105,6 +113,7 @@ web/src/
 - 데모 경로: `src/routes/demo/*`(#87, 부품 데모, `tests/acceptance/ui/sheet.e2e.ts`가 쓴다)와 `src/routes/dev/*`(#88, 장면 데모, `web-client-scene.md` 4-6)는 화면 없이 띄우는 e2e용 페이지다. 같은 플래그 `VITE_DEMO_ROUTES=1`로 빌드·개발할 때만 열린다. 빌드에는 셸 환경 변수로만 준다(`scripts/finalize-headers.mjs`가 셸 값으로 출력 폴더를 고른다). `npm run dev`는 `.env.development`에서 켠다(개발 서버 전용, `vite build`는 이 파일을 읽지 않는다). 운영 빌드(`npm run build`, 플래그 없음)에서는 두 `+layout.ts`가 404를 내고, 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 플래그 없는 `build/`의 JS에 두 데모의 글·표식이 없음을 본다. 데모 빌드는 `build-demo/`에 나와 운영 배포 폴더 `build/`에 섞이지 않는다.
 - CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89, #118): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 아홉 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `nickname-face`, `privacy`, `principles`)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
+- 카카오 로그인(#30): 로그인 시트 처음 단계에 카카오 버튼(카카오 디자인 가이드 모양)과 두 계정 안내 한 줄. 돌아온 주소 `/auth/kakao`(운영 `KAKAO_REDIRECT_URI` = `https://retro.dogu.im/auth/kakao`). 돌아갈 곳은 `platform.tab`(`sessionStorage`). 개발에서는 `npm run dev`의 가짜 카카오 화면 `/dev/kakao`가 결과를 고르게 한다. 세부는 `docs/architecture/web-client.md` 3-3 "카카오". 테스트: `src/lib/features/auth/kakao.test.ts`, `src/lib/features/account/kakaoDelete.test.ts`, `tests/e2e/kakao.e2e.ts`.
 - 화면 흐름(#89, #116·#118·#123): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기: 서버 얼굴 후보 + `POST /me/profile`), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 처음 불러오기 실패는 한 화면에 한 줄만 까닭(응답 없음 / 서버 오류·20초 시간 초과)으로 나눈다. 로그인 전·남기기 전 마당은 `people_count`만큼 뒷모습. 조립은 routes, 규칙은 `features/season`(시즌·말풍선·마당), `features/answer`(질문 시트·글쓰기·남기기(코드 `hang.ts`)·쓰던 글), `features/auth`(로그인 상태·로그인 시트·처음 짓기 얼굴 고르기 `faces.ts`와 정책 `face-policy.ts`, 얼굴 임시 저장 `iconDraft`. 얼굴 안내 46–49(대표 12-07 2차): `icon_taken`은 토스트 46 뒤 "새 얼굴: …", 후보 429는 60초 이하 "다른 얼굴" 안 남은 시간(47)·61초 이상 버튼 아래 `.faceslot` 기다림 꼬리표(48), 처음 후보 실패 + 기기 얼굴 없음은 같은 `.faceslot`에 49(`role="alert"`, 저장 꺼짐). `profile_exists`는 안내 없음. 로그인·닉네임 단계 칸 아래 오류는 끊김 27, 그 밖 28), 사람 그림은 `scene/sprites/person/`(그리기 `PersonIcon.svelte`, 뒷모습 `back.ts`). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)", `web-client-scene.md` 3절.
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
 - 버전은 `package.json`에 정확한 값으로 고정한다(`.npmrc` `save-exact`). `openapi-typescript` 7.13.0은 peer로 TypeScript 5를 적지만 `overrides`로 TypeScript 6을 쓴다. 이유: SvelteKit 3는 TypeScript 6 이상, `svelte-check`·`typescript-eslint`는 6.0까지다.

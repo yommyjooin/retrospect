@@ -1,0 +1,90 @@
+// 카카오 계정의 계정 삭제 다시 확인(#30). 계약 accounts-delete "POST /me/delete/kakao", 화면 flows 12절 "카카오 계정의 다시 확인".
+// 떠나기: features/auth goKakao({kind:'account_delete'}) → POST /auth/kakao/start {"purpose":"account_delete"} → 카카오.
+// 돌아오기: 돌아온 주소(features/auth KAKAO_RETURN_PATH)에서 finishKakaoDelete가 POST /me/delete/kakao를 한 번 보낸다.
+// 웹은 state를 저장하거나 비교하지 않는다. 카카오 토큰은 웹에 오지 않는다.
+import { send, type KakaoDeleteRequestWire } from '#lib/api/index.js';
+import {
+	auth,
+	checkSession,
+	clearKakaoReturn,
+	kakaoParamsVerdict,
+	markAccountDeleted,
+	markKakaoSent,
+	markLoggedOut,
+	startSession,
+	type KakaoParams,
+	type KakaoReturnInfo
+} from '#lib/features/auth/index.js';
+
+export type KakaoDeleteResult = { kind: 'deleted' } | { kind: 'mismatch' } | { kind: 'unauthorized' } | { kind: 'failed' };
+
+/** POST /me/delete/kakao. 응답이 10초쯤 걸릴 수 있다(카카오 확인 + 삭제 + 연결 끊기). 화면은 기다림을 보인다 */
+export async function deleteWithKakao(body: KakaoDeleteRequestWire): Promise<KakaoDeleteResult> {
+	const api = await startSession();
+	const res = await send(api, 'POST', '/me/delete/kakao', { body });
+	if (res.ok) return { kind: 'deleted' };
+	if (res.status === 401) return { kind: 'unauthorized' };
+	if (res.error === 'kakao_mismatch') return { kind: 'mismatch' };
+	return { kind: 'failed' };
+}
+
+/** 돌아온 주소 처리(계정 삭제)의 결과. to는 시작한 곳(미리 보기) */
+export type KakaoDeleteOutcome =
+	/** 204: 지워졌다. 로그아웃 상태로 웹 첫 주소 + 끝 토스트(기존 삭제 완료 흐름) */
+	| { kind: 'deleted'; to: '/' }
+	/** 401: 이미 지워졌거나 세션이 끝났다 → 웹 첫 주소 */
+	| { kind: 'gone'; to: '/' }
+	/** 미리 보기로 돌아간다. line: 보일 한 문장(없으면 문장 없음: 취소, 새로고침) */
+	| { kind: 'back'; to: string; line: 'mismatch' | 'failed' | null };
+
+/**
+ * 돌아온 주소 처리(동작이 계정 삭제 다시 확인, flows 4절 화면 순서 5-1 → 12절 화면 순서 4).
+ * - error=access_denied: 미리 보기, 문장 없음. 그 밖의 error·값이 빠짐: 미리 보기 + "아직 아무것도 지워지지 않았어요."
+ * - 이미 한 번 보냈다(새로고침·다시 열기): 다시 보내지 않는다. 세션이 있으면 미리 보기(문장 없음), 없으면 웹 첫 주소.
+ * - 보내기 직전 탭 저장소에 "보냄"을 둔다.
+ */
+export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnInfo): Promise<KakaoDeleteOutcome> {
+	const from = info.from;
+	if (info.sent) {
+		await checkSession();
+		await clearKakaoReturn();
+		return auth.status === 'in' ? { kind: 'back', to: from, line: null } : { kind: 'gone', to: '/' };
+	}
+	const verdict = kakaoParamsVerdict(params);
+	if (verdict !== 'send' || !params.code || !params.state) {
+		await clearKakaoReturn();
+		return { kind: 'back', to: from, line: verdict === 'cancel' ? null : 'failed' };
+	}
+	await markKakaoSent();
+	const res = await deleteWithKakao({ code: params.code, state: params.state });
+	await clearKakaoReturn();
+	if (res.kind === 'deleted') {
+		await markAccountDeleted();
+		return { kind: 'deleted', to: '/' };
+	}
+	if (res.kind === 'unauthorized') {
+		markLoggedOut();
+		return { kind: 'gone', to: '/' };
+	}
+	return { kind: 'back', to: from, line: res.kind === 'mismatch' ? 'mismatch' : 'failed' };
+}
+
+// --- 미리 보기로 넘기기(같은 탭 메모리). 미리 보기 화면이 한 번 꺼내 쓴다 ---
+let handoff: KakaoDeleteOutcome | null = null;
+
+export function setDeleteHandoff(o: KakaoDeleteOutcome): void {
+	handoff = o;
+}
+
+export function takeDeleteHandoff(): KakaoDeleteOutcome | null {
+	const o = handoff;
+	handoff = null;
+	return o;
+}
+
+/** 더보기 "연결된 로그인" 줄 값(flows 12절): 번호 계정은 서버가 준 가린 번호, 카카오 계정은 "카카오 계정". 회원번호는 보이지 않는다 */
+export function linkedLoginLabel(user: { loginMethod: 'phone' | 'kakao' | null; maskedPhone: string | null }, kakaoLabel: string): string | null {
+	if (user.loginMethod === 'kakao') return kakaoLabel;
+	if (user.loginMethod === 'phone') return user.maskedPhone;
+	return null;
+}
