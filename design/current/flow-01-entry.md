@@ -471,6 +471,8 @@
 | 용어 | "보관" 없음, "내리기" 없음. "이름"은 결정 문구에만(아래 "제안") |
 | 원칙 문구 | 탓하는 말 없음. "하나만 남겨도 괜찮아요." 그대로 |
 
+점검(12-08 #184 반영 뒤): `python design/tools/check.py design/current/flow-01-entry.html --shots /tmp/shots` → fir·night 모두 콘솔 0 · 48px미만 0 · 13px미만 0 · 대비미달 0. 정지 화면 51장(큰 폰 + 50). 4-2F를 남색·초록에서, 2-1N·4-6V를 남색에서 열어 보았다. 점수·횟수·진행 표시 없음, 칸·버튼이 잘리지 않는다. 4-2F의 상황 문구 줄은 "번호 고치기" 옆에서 두 줄로 접힌다.
+
 점검(12-07 2차 얼굴 안내 반영 뒤): `python design/tools/check.py design/current/flow-01-entry.html --shots /tmp/shots` → fir·night 모두 콘솔 0 · 48px미만 0 · 13px미만 0 · 대비미달 0. 정지 화면 49장(큰 폰 + 48). 5-4·5-5·5-6·5-7을 남색에서, 5-6B·5-7K를 초록에서 열어 보았다. 점수·횟수·진행 표시 없음, 칸·주 버튼이 잘리지 않는다.
 
 점검(12-05 5-2 A로 정한 뒤): `python design/tools/check.py design/current/flow-01-entry.html design/current/proto-yard.html` → 두 파일 fir·night 모두 콘솔 0 · 48px미만 0 · 13px미만 0 · 대비미달 0. `--shots /tmp/shots`로 정지 화면 33장(큰 폰 + 32). 5-2·5-2K·5-2L을 남색에서, 5-2L을 초록에서 열어 보았다. 제안 칩·칸·주 버튼이 잘리지 않는다(5-2L은 제목·설명이 스크롤로 가려짐, 받아들임).
