@@ -245,7 +245,10 @@ def test_every_season_response_shows_answer_phase_with_exactly_four_question_key
     for got in (season, listed[0], detail, invite):
         assert [set(q) for q in got["questions"]] == [QUESTION_KEYS, QUESTION_KEYS]
         assert [q["answer_phase"] for q in got["questions"]] == [BEFORE, AFTER]
-    assert season["questions"] == detail["questions"] == invite["questions"]
+    assert season["questions"] == detail["questions"] == listed[0]["questions"]
+    # #137: 공개 전 InviteSeason은 공개일 질문의 text만 null이다(나머지는 SeasonDetail과 같다).
+    hidden = [{**q, "text": None} if q["answer_phase"] == AFTER else q for q in season["questions"]]
+    assert invite["questions"] == hidden
 
 
 async def test_a_question_made_without_answer_phase_is_shown_as_before_reveal(

@@ -1,2 +1,41 @@
-// 오류 코드 → 화면 문구(frontend.md 2절). 문구는 content-writer가 쓴다. 다음 이슈에서 채운다.
-export const messages = {} as const;
+// 계정 화면 문구(frontend.md 2절). 정한 문구는 docs/design/flows.md 12절 "계정 삭제 흐름"(12-06 6차·12차, 12-07),
+// 4절 오류 표(흐름 01과 같은 문장). 나머지(제목·목록·끝 토스트)는 추천, content-writer가 다듬는다.
+export const messages = {
+	/** 미리 보기 */
+	previewTitle: '계정을 지우기 전에 확인해 주세요',
+	previewLine: '인증번호를 적으면 바로 지워지고, 되돌릴 수 없어요.',
+	goneLabel: '지워지는 것',
+	gone: [
+		'휴대폰 번호(로그인 정보)',
+		'닉네임과 사람 아이콘',
+		'내가 남긴 답 모두(나만 보는 답 포함)',
+		'내가 남의 답에 쓴 한마디'
+	],
+	deletedSeasonsLabel: '함께 지워지는 시즌',
+	deletedSeasonsLine: '나 말고 아무도 답을 남기지 않은 내 시즌이에요.',
+	keptSeasonsLabel: '주인 없이 남는 시즌',
+	keptSeasonsLine: '다른 사람의 답이 있어 남고, 공개일은 그대로 와요. 관리는 멈춰요.',
+	/** 정함(flows 12) */
+	getCode: '인증번호 받기',
+	giveUp: '그만두기',
+	back: '뒤로',
+	loading: '지울 것을 확인하고 있어요',
+	/** 인증번호 */
+	codeTitle: '문자로 온 6자리를 적어 주세요',
+	sentTo: (masked: string) => `${masked}로 보냈어요`,
+	/** 정함(12-06 12차): 받기 503 */
+	notSent: (masked: string) => `${masked}로 문자를 보내지 못했을 수 있어요`,
+	codeLabel: '인증번호',
+	remaining: '남은 시간',
+	resendWaiting: '다시 받기',
+	resend: '인증번호 다시 받기',
+	resent: '인증번호를 다시 보냈어요',
+	/** 정함(12-07): 확인 503 */
+	notDeleted: '아직 아무것도 지워지지 않았어요.',
+	confirmAgain: '다시 확인',
+	/** 4절 오류 표(흐름 01과 같은 문장) */
+	wrongCode: '문자로 온 인증번호와 같은지 다시 확인해 주세요.',
+	expired: '인증번호를 다시 받아 주세요.',
+	/** 끝 토스트 */
+	done: '계정을 지웠어요'
+} as const;

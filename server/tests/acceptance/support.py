@@ -1065,15 +1065,25 @@ def instant(value: object) -> datetime:
     return parsed
 
 
-def assert_questions_shape(questions: object) -> list[dict[str, Any]]:
+def assert_questions_shape(
+    questions: object, *, after_reveal_text_may_be_null: bool = False
+) -> list[dict[str, Any]]:
+    """질문 항목 모양. `SeasonDetail`의 `text`는 늘 글이다.
+
+    `InviteSeason`(#137)은 공개 전에 `"after_reveal"` 질문의 `text`가 `null`이다.
+    `"before_reveal"` 질문의 `text`는 언제나 글이다. 언제 `null`인지는 시각을 아는 테스트가 본다.
+    """
     assert isinstance(questions, list), questions
     for q in questions:
         assert isinstance(q, dict), q
         assert set(q) == QUESTION_KEYS, q
         uuid.UUID(q["id"])
         assert type(q["position"]) is int, q
-        assert isinstance(q["text"], str), q
         assert q["answer_phase"] in ANSWER_PHASES, q
+        if after_reveal_text_may_be_null and q["answer_phase"] == "after_reveal":
+            assert q["text"] is None or isinstance(q["text"], str), q
+        else:
+            assert isinstance(q["text"], str), q
     positions = [q["position"] for q in questions]
     assert positions == sorted(positions), "질문은 position 오름차순"
     return questions
@@ -1111,7 +1121,7 @@ def assert_invite_season(season: object) -> dict[str, Any]:
     assert season["theme"] is None or isinstance(season["theme"], str)
     assert season["object_type"] == "tree"
     instant(season["reveal_at"])
-    assert_questions_shape(season["questions"])
+    assert_questions_shape(season["questions"], after_reveal_text_may_be_null=True)
     assert type(season["people_count"]) is int and season["people_count"] >= 0, season
     # #99: 주인의 지금 닉네임 또는 null. 빈 문자열은 계약상 닉네임이 될 수 없다.
     owner_nickname = season["owner_nickname"]

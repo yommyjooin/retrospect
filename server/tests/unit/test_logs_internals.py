@@ -90,9 +90,28 @@ def test_context_attribute_gives_request_id_only_to_app_request_and_server_error
 
 
 def test_unknown_line_kind_is_an_app_line() -> None:
-    data = json.loads(logs.format_record(_record(_retro_line={"log_kind": "client_error"})))
+    data = json.loads(logs.format_record(_record(_retro_line={"log_kind": "client_errors"})))
     assert data["log_kind"] == "app"
     assert set(data) == {"severity", "message", "log_kind", "logger", "time"}
+
+
+@pytest.mark.parametrize("kind", ["page_view", "web_vital", "client_error", "report_drop"])
+def test_client_report_kinds_carry_their_fields_and_the_kind_as_message(kind: str) -> None:
+    """contracts/client-reports.md "남기는 값": `server_build`·`request_id`·ER 키가 없다."""
+    from app.main import _LogContext
+
+    context = _LogContext("0" * 32, "build-1")  # 요청 처리 중이어도
+    record = _record(_retro_line={"log_kind": kind, "route": "/", "n": 1}, _retro_context=context)
+    data = json.loads(logs.format_record(record))
+    assert data == {
+        "severity": data["severity"],
+        "message": kind,
+        "log_kind": kind,
+        "logger": data["logger"],
+        "time": data["time"],
+        "route": "/",
+        "n": 1,
+    }
 
 
 def test_format_record_falls_back_to_common_keys_when_a_field_cannot_be_written() -> None:
@@ -192,6 +211,7 @@ def test_record_attribute_names_agree_across_modules() -> None:
     """`app.main`·`app.core.http`가 쓰는 레코드 속성 이름이 `app.logs`가 읽는 이름과 같다."""
     from app import main
     from app.core import http
+    from app.features.client_reports import api as client_reports
 
-    assert main._LINE_ATTR == http._LINE_ATTR == logs._LINE_ATTR
+    assert main._LINE_ATTR == http._LINE_ATTR == logs._LINE_ATTR == client_reports._LINE_ATTR
     assert main._CONTEXT_ATTR == logs._CONTEXT_ATTR

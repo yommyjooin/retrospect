@@ -2,7 +2,7 @@
   웹 첫 주소의 코드 입구(flow-01-entry.md 7-1–7-3, flows 1-B, 12-05 Q0-5 A안 입구).
   칸은 계약 normalize_invite_code와 같은 규칙으로 바로 고쳐 보인다(web-client-parts.md 3-2).
   틀린 코드는 칸 아래 오류 한 줄, 칸 내용은 그대로. 맞으면 그 시즌 마당(/i/XXXX-XXXX).
-  "새 시즌 만들기"는 시즌 만들기 화면이 생기기 전이라 꺼 둔다(#89 남은 것).
+  "새 시즌 만들기"는 oncreate를 부른다(로그인·만들기 흐름은 routes/+page.svelte, #171).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
@@ -13,6 +13,8 @@
 	import { formatInviteCode } from './inviteCode';
 	import { loadInvite, normalizeInviteCode } from './invite';
 	import { messages } from './messages';
+
+	let { oncreate }: { oncreate: () => void } = $props();
 
 	let value = $state('');
 	let error = $state('');
@@ -56,7 +58,7 @@
 			{error}
 		/>
 		<button type="submit" class="btn primary" disabled={busy}>{messages.enter}</button>
-		<button type="button" class="btn line" disabled>{messages.newSeason}</button>
+		<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
 	</form>
 </main>
 

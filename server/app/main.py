@@ -22,6 +22,10 @@
 `_OriginGuard`는 `_RequestIds` 바로 안쪽이다: 막힌 `404`에도 `X-Request-Id`가 붙고(auth.md
 "기본 주소 직접 접근 막기"), 그 밖의 모든 처리(요청 로그, CORS, 라우터)보다 먼저 막는다.
 
+클라이언트 보고(#80, contracts/client-reports.md): `POST /client-reports`는 DB 없이 동작하고 언제나
+`204`다. 라우터 lifespan이 앱 lifespan 안쪽에 합쳐져 앱마다 메모리 상태(IP 키 창, 버린 수)를
+만들고 끝날 때 남은 버린 수를 남긴다. 시계는 `app.state.clock`으로 넘긴다.
+
 로그(#80, contracts/events-and-logs.md): `create_app()`은 먼저 `configure_logging()`을 부르고
 `K_REVISION`을 한 번 읽는다(서버 빌드 id). `_RequestIds`(가장 바깥)가 모든 HTTP 응답에
 `X-Request-Id`를 붙이고 요청 컨텍스트(요청 id, 빌드 id)를 컨텍스트 변수에 둔다. 레코드 공장이
@@ -69,6 +73,7 @@ from app.features.accounts import AccountDeps, delete_router, nickname_router, s
 from app.features.answers import AnswerDeps, answers_router, invite_answers_router, people_count
 from app.features.auth import AuthDeps
 from app.features.auth import router as auth_router
+from app.features.client_reports import router as client_reports_router
 from app.features.seasons import SeasonDeps, invites_router, seasons_router
 from app.invite_codes import generate_invite_code
 from app.logs import configure_logging
@@ -654,6 +659,8 @@ def create_app(
     guarding, origin_secret = _origin_secret_from_env()
     app = _Api(title="Retrospect API", lifespan=lifespan)
     app.state.web_origins = web_origins
+    # 클라이언트 보고(#80)가 횟수 창과 분을 이 시계로 판단한다(contracts/client-reports.md).
+    app.state.clock = now
     app.add_middleware(_CatchAll)
     # 나중에 넣은 미들웨어가 바깥이다. 바깥부터: ServerErrorMiddleware → _RequestIds →
     # (_OriginGuard) → _RequestLog → _WebHeaders → _CatchAll → 라우터.
@@ -693,6 +700,8 @@ def create_app(
     app.include_router(nickname_router)
     app.include_router(delete_router)
     app.include_router(answers_router)
+    # 마지막에 넣는다: 라우터 lifespan이 시작할 때 모든 경로가 든 OpenAPI 경로 목록을 만든다.
+    app.include_router(client_reports_router)
     return app
 
 

@@ -3,8 +3,11 @@
 검사 순서(앞 단계에서 걸리면 뒤는 보지 않는다):
 1 인증 401 → 2 초대 코드 404 → 3 본문 JSON 객체 400 invalid_body → 4 닉네임 없음 409
 nickname_required → 5 question_id 400 invalid_question → 6 body 400 invalid_answer_body →
-7 답 받는 기간 409 question_closed / question_not_open → 8 공개 뒤 질문인데 볼 수 있는 계정이 아님
-403 not_participant → 9 이미 답함 409 already_answered → 10 시즌 답 1000개 409 season_full.
+7 답 받는 기간 409 question_not_open(공개 뒤 질문인데 공개 전)
+→ 8 공개 뒤 질문인데 볼 수 있는 계정이 아님 403 not_participant
+→ 9 이미 답함 409 already_answered → 10 시즌 답 1000개 409 season_full.
+공개 전 질문은 공개 후에도 받는다(#76 3덩어리, `question_closed` 없음).
+공개 후 쓰기·나만 보는 답과의 관계는 `test_answers_after_reveal_write.py`.
 
 공개 전 = `clock() < reveal_at`, 공개 = `clock() >= reveal_at`. 시각은 모두 주입한 `clock`.
 """
@@ -516,18 +519,28 @@ def test_a_before_reveal_question_is_open_one_microsecond_before_reveal(
     assert instant(item["created_at"]) == w.reveal - ONE_US
 
 
-async def test_a_before_reveal_question_is_closed_exactly_at_reveal(
-    aapi: AnswerApi, auth_db: Any, w: World, clock: FakeClock
+@pytest.mark.parametrize(
+    "when",
+    [
+        pytest.param(timedelta(0), id="at-reveal"),
+        pytest.param(timedelta(days=20), id="20-days-after"),
+        pytest.param(timedelta(days=365), id="365-days-after"),
+    ],
+)
+async def test_a_before_reveal_question_stays_open_at_and_after_reveal(
+    aapi: AnswerApi, auth_db: Any, w: World, clock: FakeClock, when: timedelta
 ) -> None:
+    # #76 3덩어리: 공개 전 질문은 공개 후에도 받는다(전에는 `409 question_closed`).
+    clock.set(w.reveal + when)
     me = aapi.person("경계")
-    clock.set(w.reveal)
-    assert_error(aapi.post_answer(me.token, w.code, body_of(w.q_before)), 409, "question_closed")
-    assert_error(
-        aapi.post_answer(w.owner.token, w.code, body_of(w.q_before)), 409, "question_closed"
-    )
-    clock.set(w.reveal + timedelta(days=20))
-    assert_error(aapi.post_answer(me.token, w.code, body_of(w.q_before)), 409, "question_closed")
-    assert await answer_count(auth_db) == 0
+    owner = aapi.relogin(w.owner)
+    r = aapi.post_answer(me.token, w.code, body_of(w.q_before, "늦은 답"))
+    assert "question_closed" not in r.text
+    item = created(r)
+    assert instant(item["created_at"]) == w.reveal + when
+    assert item["is_private"] is False
+    created(aapi.post_answer(owner.token, w.code, body_of(w.q_before, "주인 늦은 답")))
+    assert await answer_count(auth_db) == 2
 
 
 async def test_an_after_reveal_question_is_not_open_one_microsecond_before_reveal(
@@ -777,9 +790,9 @@ async def test_check_order_between_later_steps(
         400,
         "invalid_question",
     )
-    # 7 기간 > 9 이미 답함: 이미 답한 공개 전 질문에 공개 뒤 다시 → question_closed
+    # 공개 뒤 이미 답한 공개 전 질문에 다시 → 기간 문제 없음, 9 already_answered(#76 3덩어리)
     assert_error(
-        aapi.post_answer(participant.token, w.code, body_of(w.q_before)), 409, "question_closed"
+        aapi.post_answer(participant.token, w.code, body_of(w.q_before)), 409, "already_answered"
     )
 
     # 7 기간 > 8 참여자: 공개 전에 모르는 사람이 공개 뒤 질문 → question_not_open
@@ -796,9 +809,9 @@ async def test_check_order_between_later_steps(
     assert_error(
         aapi.post_answer(stranger.token, w.code, body_of(w.q_after)), 403, "not_participant"
     )
-    # 7 > 10: 공개 전 질문 → question_closed
+    # 공개 뒤 공개 전 질문은 기간 문제가 없으므로 가득이 걸린다: 10 season_full(#76 3덩어리)
     assert_error(
-        aapi.post_answer(stranger.token, w.code, body_of(w.q_before_2)), 409, "question_closed"
+        aapi.post_answer(stranger.token, w.code, body_of(w.q_before_2)), 409, "season_full"
     )
     # 9 이미 답함 > 10 가득
     clock.set(w.reveal - ONE_US)
@@ -931,7 +944,7 @@ def test_any_body_is_stored_stripped_or_rejected_with_400(
     check()
 
 
-def test_at_any_time_before_reveal_questions_accept_and_after_reveal_questions_refuse(
+def test_at_any_time_before_reveal_questions_accept_and_after_reveal_questions_open_at_reveal(
     aapi: AnswerApi, migrated: str, w: World, clock: FakeClock
 ) -> None:
     start = clock.now
@@ -954,11 +967,10 @@ def test_at_any_time_before_reveal_questions_accept_and_after_reveal_questions_r
         now = clock.set(start + offset * ONE_US)
         rb = aapi.post_answer(w.owner.token, w.code, body_of(w.q_before))
         ra = aapi.post_answer(w.owner.token, w.code, body_of(w.q_after))
+        created(rb)  # 공개 전 질문은 언제나 받는다(#76 3덩어리)
         if now < w.reveal:
-            created(rb)
             assert_error(ra, 409, "question_not_open")
         else:
-            assert_error(rb, 409, "question_closed")
             created(ra)
 
     check()

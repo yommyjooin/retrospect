@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, Select, exists, or_, select, update
+from sqlalchemy import ColumnElement, Select, case, exists, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -113,7 +113,7 @@ class CodesExhausted:
 class _QuestionView:
     id: uuid.UUID
     position: int
-    text: str
+    text: str | None  # `view_of`에서 공개 전 공개일 질문이면 None(#137)
     answer_phase: str = _BEFORE_REVEAL
 
 
@@ -352,20 +352,39 @@ async def create_season(
     )
 
 
+def _hides_reveal_question_text(
+    reveal_at: datetime, now: datetime, *, roster_fixed_at: datetime | None
+) -> bool:
+    """`InviteSeason`에서 공개일(`"after_reveal"`) 질문의 문장을 숨기나.
+
+    공개 전이면 숨긴다(#137, contracts/seasons.md `InviteSeason`). 고정된 시즌(#173)은 공개라
+    숨기지 않는다(contracts/reveal-job.md). 보는 사람과 상관없다. DB 없는 순수 판정.
+    """
+    return not rules.is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
+
+
 def _question_rows(
-    season_ids: Sequence[uuid.UUID],
-) -> Select[uuid.UUID, uuid.UUID, int, str, str]:
+    season_ids: Sequence[uuid.UUID], *, hide_reveal_text: bool = False
+) -> Select[uuid.UUID, uuid.UUID, int, str | None, str]:
     """시즌들의 질문, 시즌 id와 `position` 순서. `questions`만 읽는다.
+
+    `hide_reveal_text`면 `"after_reveal"` 질문의 문장 자리에 `NULL`을 고른다(#137). 글을 읽어 와서
+    나중에 지우지 않고, 결과 행에 그 글이 나오지 않게 SELECT 목록에서 뺀다. 조건·순서는 같다.
 
     `questions`의 UNIQUE `(season_id, position)`(`uq_questions_season_id_position`)이 시즌 id로
     찾고 순서도 준다.
     """
+    text: ColumnElement[Any] = (
+        case((Question.answer_phase == AFTER_REVEAL, null()), else_=Question.text)
+        if hide_reveal_text
+        else Question.text.expression
+    )
     return (
         select(
             Question.season_id,
             Question.id,
             Question.position,
-            Question.text,
+            text.label("text"),
             Question.answer_phase,
         )
         .where(Question.season_id.in_(season_ids))
@@ -373,13 +392,16 @@ def _question_rows(
     )
 
 
-async def _views(session: AsyncSession, seasons: Iterable[Season]) -> list[SeasonView]:
+async def _views(
+    session: AsyncSession, seasons: Iterable[Season], *, hide_reveal_text: bool = False
+) -> list[SeasonView]:
     rows = list(seasons)
     if not rows:
         return []
     ids = [s.id for s in rows]
     questions: dict[uuid.UUID, list[_QuestionView]] = {i: [] for i in ids}
-    for q in (await session.execute(_question_rows(ids))).all():
+    stmt = _question_rows(ids, hide_reveal_text=hide_reveal_text)
+    for q in (await session.execute(stmt)).all():
         questions[q.season_id].append(_QuestionView(q.id, q.position, q.text, q.answer_phase))
     return [
         SeasonView(
@@ -504,9 +526,17 @@ async def find_invite_with_owner_nickname(
     return season, nickname
 
 
-async def view_of(session: AsyncSession, season: Season) -> SeasonView:
-    """시즌 행 하나의 응답 내용(질문). 답은 읽지 않는다."""
-    return (await _views(session, [season]))[0]
+async def view_of(session: AsyncSession, season: Season, now: datetime) -> SeasonView:
+    """초대로 연 시즌 행 하나의 응답 내용(질문, `InviteSeason`용). 답은 읽지 않는다.
+
+    공개 전(`now < reveal_at`이고 고정 전, #173)이면 `"after_reveal"` 질문의 `text`가 None이다
+    (#137). 문장은 SELECT 결과 행에도 나오지 않는다. 시즌 주인용 `SeasonDetail`은 이 함수를
+    쓰지 않는다(늘 글).
+    """
+    hide = _hides_reveal_question_text(
+        season.reveal_at, require_aware(now), roster_fixed_at=season.roster_fixed_at
+    )
+    return (await _views(session, [season], hide_reveal_text=hide))[0]
 
 
 # ---------------------------------------------------------------- 공개일·"누가" 바꾸기 (#172)

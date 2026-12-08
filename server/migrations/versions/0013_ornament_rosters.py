@@ -14,11 +14,11 @@
   roster_fixed_at IS NULL`, `(reveal_at, id)` keyset). 고정된 시즌은 빠지므로 인덱스는 아직 고정 안 된
   시즌만큼만 크다. 출시 전이라 일반 `CREATE INDEX`(db-reviewer 12-07). 운영 뒤 같은 변경이면
   `CONCURRENTLY`.
-- 배포 순서: 0012 먼저 → 새 코드(옛 코드는 이 열·표를 모른다). 되돌릴 때는 코드 먼저 →
-  `downgrade 0011`.
+- 배포 순서: 0013 먼저 → 새 코드(옛 코드는 이 열·표를 모른다). 되돌릴 때는 코드 먼저 →
+  `downgrade 0012`.
 
-Revision ID: 0012
-Revises: 0011
+Revision ID: 0013
+Revises: 0012
 Create Date: 2026-12-07 00:00:00
 """
 
@@ -27,8 +27,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0012"
-down_revision: str | None = "0011"
+revision: str = "0013"
+down_revision: str | None = "0012"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

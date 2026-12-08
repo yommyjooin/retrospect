@@ -1,0 +1,247 @@
+// 나만 보기: 확인 시트(4-3, 공개 전 문장), 이제 나만 봐요(4-4), 질문 줄 이름(4-5), 나만 보는 답 글쓰기(4-6: 머리 "저장", 아래 줄 "다시 남기기",
+// 빈 채로 저장), 나만 보기로 저장했어요(4-6B), 다시 남겼어요(4-7).
+// 명세: design/current/flow-02-before.md 4-3–4-7·"문구" 40–43, docs/design/flows.md 3절 분기표·"나만 보기와 다시 남기기",
+// 이슈 #168 결정 댓글(임시 이름: AnswerItem.is_private, PATCH /answers/{answer_id} {"body"?, "private"?}).
+import { expect, test, type Page } from '@playwright/test';
+import { installApi, q, type FakeApi } from './fake-api';
+import {
+	PRIVATE_DESC_AFTER,
+	PRIVATE_DESC_BEFORE,
+	closeWithoutEditing,
+	expectBackInYard,
+	leaveAgainLink,
+	leaveButton,
+	meButton,
+	myAnswerRow,
+	openRow,
+	openSheet,
+	openYard,
+	paper,
+	privateRow,
+	privateSheet,
+	replaceText,
+	saveButton,
+	toPrivateLink,
+	toast
+} from './helpers';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+const OLD = '뜨개 가게 2층 작업대';
+const NEW = '실 고르는 데만 한 시간';
+
+function patchBodies(api: FakeApi): Record<string, unknown>[] {
+	return api.callsTo('PATCH /answers/{answer_id}').map((c) => c.body as Record<string, unknown>);
+}
+
+async function openPrivateSheet(page: Page): Promise<void> {
+	await openYard(page);
+	await openRow(page, (p) => myAnswerRow(p, q(0)));
+	await toPrivateLink(page).click();
+	await expect(privateSheet(page)).toBeVisible();
+}
+
+test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
+	test('confirm_sheet_asks_with_the_before_reveal_sentence_and_two_buttons', async ({ page }) => {
+		await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		await openPrivateSheet(page);
+		const sheet = privateSheet(page);
+		await expect(sheet.getByText('이 답을 나만 볼까요?', { exact: true })).toBeVisible();
+		await expect(sheet.getByText(PRIVATE_DESC_BEFORE, { exact: true })).toBeVisible();
+		await expect(sheet.getByText(PRIVATE_DESC_AFTER)).toHaveCount(0);
+		await expect(sheet.getByRole('button', { name: '나만 보기', exact: true })).toBeVisible();
+		await expect(sheet.getByRole('button', { name: '그대로 두기', exact: true })).toBeVisible();
+		await expect(sheet.getByRole('button', { name: '닫기', exact: true })).toBeVisible();
+		// "내리기"·"보관"은 쓰지 않는다(12-04)
+		expect(await sheet.innerText()).not.toMatch(/내리기|보관/);
+	});
+
+	for (const [id, name] of [
+		['keep_as_is', '그대로 두기'],
+		['close', '닫기']
+	] as const) {
+		test(`confirm_sheet_${id}_changes_nothing_and_returns_to_the_writer`, async ({ page }) => {
+			const api = await installApi(page, {
+				mine: [{ question: 0, body: OLD }]
+			});
+			await openPrivateSheet(page);
+			await privateSheet(page).getByRole('button', { name, exact: true }).click();
+			await expect(privateSheet(page)).toBeHidden();
+			await expect(paper(page)).toBeVisible();
+			await expect(paper(page)).toHaveValue(OLD);
+			expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
+			expect(api.mine[0]?.is_private).toBe(false);
+		});
+	}
+
+	test('choosing_private_sends_private_true_and_returns_to_the_yard_with_now_only_me', async ({ page }) => {
+		const api = await installApi(page, {
+			mine: [{ question: 0, body: OLD }],
+			others: ['몽글']
+		});
+		const id = api.mine[0]?.id;
+		await openPrivateSheet(page);
+		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
+		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
+		await expectBackInYard(page);
+		await expect(privateSheet(page)).toHaveCount(0);
+		const patches = api.callsTo('PATCH /answers/{answer_id}');
+		expect(patches).toHaveLength(1);
+		expect(patches[0]?.path).toBe(`/answers/${id}`);
+		expect(patchBodies(api)[0]?.['private']).toBe(true);
+		expect(api.mine[0]?.is_private).toBe(true);
+		// 4-4: 내 사람은 눈길에 남는다
+		await expect(meButton(page, '털실')).toHaveCount(1);
+	});
+
+	test('after_making_it_private_the_row_keeps_the_my_answer_chip_with_the_private_name', async ({ page }) => {
+		await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		await openPrivateSheet(page);
+		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
+		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
+		await openSheet(page);
+		await expect(privateRow(page, q(0))).toBeVisible();
+		await expect(privateRow(page, q(0))).toContainText('내 답');
+		await expect(myAnswerRow(page, q(0))).toHaveCount(0);
+	});
+
+	test('double_tapping_private_sends_one_request', async ({ page }) => {
+		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		api.on('PATCH /answers/{answer_id}', async (call, self) => {
+			await new Promise((r) => setTimeout(r, 800));
+			return self.defaultReply(call);
+		});
+		await openPrivateSheet(page);
+		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).dblclick();
+		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
+		await page.waitForTimeout(300);
+		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(1);
+	});
+});
+
+test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
+	const PRIVATE = [{ question: 0, body: OLD, private: true }];
+
+	test('private_answer_opens_filled_with_save_in_the_head_and_leave_again_in_one_line', async ({ page }) => {
+		await installApi(page, { mine: PRIVATE });
+		await openYard(page);
+		await openRow(page, (p) => privateRow(p, q(0)));
+		await expect(paper(page)).toHaveValue(OLD);
+		await expect(saveButton(page)).toBeVisible();
+		await expect(leaveButton(page)).toHaveCount(0);
+		await expect(closeWithoutEditing(page)).toBeVisible();
+		await expect(page.getByText(/나만 보는 답이에요\s*·/)).toBeVisible();
+		await expect(leaveAgainLink(page)).toBeVisible();
+		await expect(toPrivateLink(page)).toHaveCount(0);
+	});
+
+	test('leave_again_link_sits_right_after_the_private_line_on_the_same_line', async ({ page }) => {
+		await installApi(page, { mine: PRIVATE });
+		await openYard(page);
+		await openRow(page, (p) => privateRow(p, q(0)));
+		const link = await leaveAgainLink(page).boundingBox();
+		if (!link) throw new Error('다시 남기기 링크가 없다');
+		// "나만 보는 답이에요 ·" 글의 마지막 줄 상자(글 노드의 Range)
+		const text = await page.evaluate(() => {
+			const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+			for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+				const v = n.textContent ?? '';
+				if (!v.includes('나만 보는 답이에요')) continue;
+				const r = document.createRange();
+				r.selectNodeContents(n);
+				const rects = Array.from(r.getClientRects()).filter((x) => x.width > 0);
+				const last = rects.at(-1);
+				if (last) return { right: last.right, top: last.top, bottom: last.bottom };
+			}
+			return null;
+		});
+		if (!text) throw new Error('"나만 보는 답이에요" 글이 없다');
+		// 한 덩어리(12-06 2차): 링크는 글 바로 뒤(줄 오른쪽 끝이 아님), 같은 줄
+		expect(link.x - text.right, '글과 링크 사이').toBeLessThanOrEqual(16);
+		expect(link.x - text.right).toBeGreaterThanOrEqual(-1);
+		expect(link.y).toBeLessThan(text.bottom);
+		expect(link.y + link.height).toBeGreaterThan(text.top);
+		// 링크 누름 영역 48px(시안 "원칙 점검")
+		expect(link.height).toBeGreaterThanOrEqual(48);
+	});
+
+	test('save_keeps_it_private_with_the_new_text_and_says_saved_as_private', async ({ page }) => {
+		const api = await installApi(page, { mine: PRIVATE });
+		const id = api.mine[0]?.id;
+		await openYard(page);
+		await openRow(page, (p) => privateRow(p, q(0)));
+		await replaceText(page, NEW);
+		await saveButton(page).click();
+		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
+		await expectBackInYard(page);
+		const patches = api.callsTo('PATCH /answers/{answer_id}');
+		expect(patches).toHaveLength(1);
+		expect(patches[0]?.path).toBe(`/answers/${id}`);
+		const body = patchBodies(api)[0] ?? {};
+		expect(body['body']).toBe(NEW);
+		// 나만 보는 채로(#168): private: false를 보내면 다시 남기기다
+		expect(body['private']).not.toBe(false);
+		expect(api.mine[0]?.is_private).toBe(true);
+		await openSheet(page);
+		await expect(privateRow(page, q(0))).toBeVisible();
+	});
+
+	test('saving_empty_shows_the_save_toast_stays_and_sends_nothing', async ({ page }) => {
+		const api = await installApi(page, { mine: PRIVATE });
+		await openYard(page);
+		await openRow(page, (p) => privateRow(p, q(0)));
+		await paper(page).fill('');
+		await saveButton(page).click();
+		await expect(toast(page, '한 줄만 적어도 저장할 수 있어요')).toBeVisible();
+		await expect(paper(page)).toBeVisible();
+		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
+	});
+
+	test('double_tapping_save_sends_one_request', async ({ page }) => {
+		const api = await installApi(page, { mine: PRIVATE });
+		api.on('PATCH /answers/{answer_id}', async (call, self) => {
+			await new Promise((r) => setTimeout(r, 800));
+			return self.defaultReply(call);
+		});
+		await openYard(page);
+		await openRow(page, (p) => privateRow(p, q(0)));
+		await replaceText(page, NEW);
+		await saveButton(page).dblclick();
+		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
+		await page.waitForTimeout(300);
+		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(1);
+	});
+
+	test('leave_again_sends_the_text_with_private_false_and_says_left_again', async ({ page }) => {
+		const api = await installApi(page, { mine: PRIVATE, others: ['몽글'] });
+		await openYard(page);
+		await openRow(page, (p) => privateRow(p, q(0)));
+		await replaceText(page, NEW);
+		await leaveAgainLink(page).click();
+		await expect(toast(page, '다시 남겼어요')).toBeVisible();
+		await expectBackInYard(page);
+		const patches = patchBodies(api);
+		expect(patches).toHaveLength(1);
+		expect(patches[0]).toMatchObject({ body: NEW, private: false });
+		expect(api.mine[0]?.is_private).toBe(false);
+		await expect(meButton(page, '털실')).toHaveCount(1);
+		await openSheet(page);
+		await expect(myAnswerRow(page, q(0))).toBeVisible();
+		await expect(privateRow(page, q(0))).toHaveCount(0);
+	});
+
+	test('private_then_leave_again_round_trip_ends_as_a_shown_answer', async ({ page }) => {
+		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		await openPrivateSheet(page);
+		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
+		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
+		await openRow(page, (p) => privateRow(p, q(0)));
+		await expect(saveButton(page)).toBeVisible();
+		await leaveAgainLink(page).click();
+		await expect(toast(page, '다시 남겼어요')).toBeVisible();
+		const bodies = patchBodies(api);
+		expect(bodies[0]?.['private']).toBe(true);
+		expect(bodies.at(-1)?.['private']).toBe(false);
+		expect(api.mine[0]?.is_private).toBe(false);
+	});
+});

@@ -302,3 +302,29 @@ def test_season_detail_uses_the_rules_for_computed_times() -> None:
         "invite_code",
         "questions",
     ]
+
+
+# ---------------------------------------------------------------- 혼자 시즌과 연출 본 기록
+
+
+async def test_reveal_seen_in_a_private_season_is_only_for_its_owner(sm: SM) -> None:
+    # 연출 본 기록도 잠금 아래 다시 읽은 열람 범위로 혼자 시즌을 판단한다(`_hidden_from`).
+    owner, other = await _user(sm), await _user(sm)
+    season_id, _ = await _season_with_question(sm, owner, "CCCCCCCC")
+    async with sm.begin() as s:
+        season = await s.get(Season, season_id)
+        assert season is not None
+        season.visibility = "private"
+    after = T0 + timedelta(seconds=1)
+
+    async with sm.begin() as s:
+        season = await s.get(Season, season_id)
+        assert season is not None
+        refused = await answering.record_reveal_seen(s, season, other, after)
+    assert refused == answering.Refused("not_found")
+
+    async with sm.begin() as s:
+        season = await s.get(Season, season_id)
+        assert season is not None
+        recorded = await answering.record_reveal_seen(s, season, owner, after)
+    assert recorded == (after, True)

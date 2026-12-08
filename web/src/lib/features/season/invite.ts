@@ -5,9 +5,11 @@ import {
 	type ApiResult,
 	type IconWire,
 	type InviteResultWire,
+	type InviteSeasonQuestionWire,
 	type InviteSeasonWire,
 	type SummaryResultWire
 } from '#lib/api/index.js';
+import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
@@ -50,6 +52,8 @@ export interface SeasonViewer {
 	readonly participants: readonly SeasonParticipant[];
 	/** 내 답이 있는 질문 id */
 	readonly answered: ReadonlySet<string>;
+	/** 마지막으로 다녀간 뒤 새 답이 있음(숫자 없음, #168 임시 이름 `summary.has_new_answers`, features/answer pending-wire) */
+	readonly hasNewAnswers: boolean;
 }
 
 /**
@@ -82,13 +86,23 @@ export function normalizeInviteCode(raw: string): string | null {
 	return CODE_CHARS.test(s) ? `${s.slice(0, 4)}-${s.slice(4)}` : null;
 }
 
+/** 문장이 있는 질문인가. 공개 전 공개일 질문은 서버가 문장을 주지 않는다(계약 seasons InviteSeason, #137) */
+function hasText(q: InviteSeasonQuestionWire): q is InviteSeasonQuestionWire & { text: string } {
+	return q.text !== null;
+}
+
+/**
+ * 문장 없는 질문(공개 전 공개일 질문)은 화면 모델에 넣지 않는다. 질문 시트도 공개 전에는 공개일 질문을 보이지 않는다(flows 2).
+ * 그래서 화면은 질문 문장이 늘 있다고 보고 그린다("null"을 그리지 않는다).
+ */
 function toSeason(w: InviteSeasonWire): InviteSeason {
 	return {
 		code: w.invite_code,
 		title: w.title,
 		revealAt: w.reveal_at,
 		peopleCount: Math.max(0, Math.floor(w.people_count)),
-		questions: [...w.questions]
+		questions: w.questions
+			.filter(hasText)
 			.sort((a, b) => a.position - b.position)
 			.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.answer_phase }))
 	};
@@ -138,7 +152,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			isParticipant: res.data.viewer.is_participant,
 			isOwner: res.data.viewer.is_owner,
 			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
-			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : [])
+			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : []),
+			hasNewAnswers: summaryHasNewAnswers(s)
 		}
 	};
 }

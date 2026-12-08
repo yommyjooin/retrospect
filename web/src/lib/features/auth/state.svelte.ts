@@ -109,6 +109,16 @@ export async function logout(): Promise<void> {
 	(await getPlatform()).session.notify('logout');
 }
 
+/**
+ * 서버가 세션을 끝냈다(계정 삭제 204, #171): 로그아웃과 같게 메모리 상태를 끄고 쓰던 글을 지우고 다른 탭에 알린다.
+ * POST /auth/logout은 보내지 않는다(세션이 이미 없다).
+ */
+export async function markSessionEnded(): Promise<void> {
+	markLoggedOut();
+	emitLogout();
+	(await getPlatform()).session.notify('logout');
+}
+
 let watching = false;
 
 /** 다른 탭의 로그인·로그아웃을 따라간다. 앱 시작 때 한 번 */

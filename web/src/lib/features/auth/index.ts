@@ -5,9 +5,13 @@ export {
 	checkSession,
 	recheckSession,
 	markLoggedOut,
+	markSessionEnded,
 	logout,
 	watchSessionChanges
 } from './state.svelte';
 export type { AuthStatus } from './state.svelte';
 export { onLogin, onLogout } from './events';
 export { default as LoginSheet } from './LoginSheet.svelte';
+export { waitKind, waitLength, FALLBACK_WAIT_SEC, SHORT_WAIT_MAX_SEC } from './wait';
+export type { WaitKind } from './wait';
+export { otpDigits, OTP_LENGTH } from './otp';
