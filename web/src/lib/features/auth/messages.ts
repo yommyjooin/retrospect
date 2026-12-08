@@ -6,6 +6,12 @@ export const messages = {
 	loginTitle: '남기기 전에 로그인해요',
 	loginLine: '쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.',
 	loginPhone: '휴대폰 번호로 로그인',
+	/** 카카오 버튼 글자(docs/content/kakao-login-copy.md 최종 추천 표 loginKakao 2-A). 카카오 디자인 가이드 완성형 레이블 "카카오 로그인"을 쓴다(Q4-11) */
+	loginKakao: '카카오 로그인',
+	/** 두 계정 안내 한 줄(kakao-login-copy.md loginOneMethod 1-B, C-30a 자리는 designer) */
+	loginOneMethod: '처음 로그인한 방법으로 들어오면 내 답이 보여요.',
+	/** 카카오 실패 문장(kakao-login-copy.md kakaoLoginFailed 3-B). 취소(access_denied)에는 쓰지 않는다 */
+	kakaoLoginFailed: '카카오로 로그인하지 못해서, 다시 해 주세요.',
 	/** 번호 입력(4-2). 12: 믿음 한 줄 */
 	phoneTitle: '휴대폰 번호를 알려 주세요',
 	phoneTrust: '번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.',

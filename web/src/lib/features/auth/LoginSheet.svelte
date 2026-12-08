@@ -14,6 +14,9 @@
   - 번호·인증번호는 요청 본문으로만 보낸다. 화면의 번호는 인증번호 단계 상황 문구에서 가린 모양(010-****-5678)뿐이다.
   - 429는 기다림(role="status", 빨간 오류 아님). 시각은 쓰지 않는다(12-05).
   - 저절로 포커스: 번호 칸, 인증번호 칸. 닉네임 칸은 주지 않는다(키보드가 가린다).
+  - 카카오(#30, flows 4절 "카카오 로그인"): 처음 단계에 카카오 버튼(카카오 디자인 가이드 모양, Q4-11, web-client.md 3-3 "카카오")과
+    두 계정 안내 한 줄(C-30a, 자리는 designer 몫이라 지금은 상황 문구 아래 작은 글씨). 누르면 kakao.ts goKakao가 돌아갈 곳만 탭 저장소에 두고
+    전체 페이지 이동한다. start가 실패하면 옮기지 않고 시트 오류 자리에 카카오 실패 문장. 돌아와서 실패면 여는 쪽이 kakaoFailed로 같은 문장을 띄운다.
 -->
 <script lang="ts">
 	import { tick, untrack } from 'svelte';
@@ -26,6 +29,7 @@
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { FacePicker, type FaceView } from './faces';
+	import { goKakao, type KakaoAction } from './kakao';
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
@@ -43,9 +47,13 @@
 		onclose: () => void;
 		/** 로그인했고 닉네임이 있다. 여는 쪽이 하던 동작(남기기)을 마저 한다 */
 		ondone: () => void;
+		/** 카카오 버튼: 돌아온 뒤 이을 동작과 시작한 곳 경로. 없으면 카카오 버튼을 그리지 않는다 */
+		kakao?: { action: KakaoAction; from: string } | null;
+		/** 카카오에서 돌아왔는데 실패(flows 4절 분기표): 처음 단계 오류 자리에 카카오 실패 문장 */
+		kakaoFailed?: boolean;
 	};
 
-	let { start = 'intro', onclose, ondone }: Props = $props();
+	let { start = 'intro', onclose, ondone, kakao = null, kakaoFailed = false }: Props = $props();
 
 	// 처음 단계만 props에서 받는다. 그 뒤 단계는 이 시트 안에서 바뀐다.
 	let step = $state<Step>(untrack(() => start));
@@ -82,6 +90,22 @@
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
+	}
+
+	// --- 카카오 ---
+	let kakaoError = $state(untrack(() => kakaoFailed));
+	/** 카카오로 떠나는 중(start 요청 ~ 페이지 이동). 두 번 눌러도 한 번 */
+	let leaving = $state(false);
+
+	async function startKakao() {
+		if (!kakao || leaving || busy) return;
+		kakaoError = false;
+		leaving = true;
+		const res = await goKakao(kakao.action, kakao.from);
+		if (res === 'failed') {
+			leaving = false;
+			kakaoError = true;
+		}
 	}
 
 	// --- 번호 ---
@@ -198,7 +222,7 @@
 		busy = false;
 		if (res.kind === 'ok') {
 			stopTimers();
-			await markLoggedIn(res.userId);
+			await markLoggedIn(res.user);
 			if (auth.status !== 'in') {
 				otpError = commonMessages.serverLine;
 				return;
@@ -386,7 +410,28 @@
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{messages.loginLine}</p>
-			<button type="button" class="btn primary" onclick={() => go('phone')}>{messages.loginPhone}</button>
+			{#if kakao}
+				<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
+				<p class="note">{messages.loginOneMethod}</p>
+			{/if}
+			<button type="button" class="btn primary" disabled={leaving} onclick={() => go('phone')}
+				>{messages.loginPhone}</button
+			>
+			{#if kakao}
+				<!-- 카카오 로그인 버튼(Kakao Developers 디자인 가이드: #FEE500 바탕, 검은 말풍선 심볼, 레이블 "카카오 로그인", 모서리 12px) -->
+				<button type="button" class="kakao" disabled={leaving} aria-busy={leaving} onclick={startKakao}>
+					<svg class="kakao-symbol" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+						<path
+							fill="#000000"
+							d="M9 1.5C4.58 1.5 1 4.32 1 7.8c0 2.24 1.49 4.2 3.73 5.32l-.95 3.48c-.08.3.26.54.52.37l4.15-2.74c.18.02.36.02.55.02 4.42 0 8-2.82 8-6.3S13.42 1.5 9 1.5z"
+						/>
+					</svg>
+					<span>{messages.loginKakao}</span>
+				</button>
+				{#if kakaoError}
+					<p class="errtag" role="alert">{messages.kakaoLoginFailed}</p>
+				{/if}
+			{/if}
 		{:else if step === 'phone'}
 			<p class="lead">{messages.phoneTrust}</p>
 			<form class="form" onsubmit={submitPhone} novalidate>
@@ -520,6 +565,35 @@
 	.lead {
 		font: var(--t-body);
 		color: var(--tx-sub);
+	}
+	.note {
+		font: var(--t-meta);
+		color: var(--tx-meta);
+	}
+	/* 카카오 로그인 버튼: 카카오 디자인 가이드 색(컨테이너 #FEE500, 심볼 #000000, 레이블 #000000 85%)과 모서리 12px.
+	   우리 주 버튼(.btn.primary: 56px, 먹 테두리, 그림자)과 다르게 테두리·그림자 없이 52px(보조 높이)로 둔다(system.md 5-1 주 버튼 하나) */
+	.kakao {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 52px;
+		padding: 0 16px;
+		border: 0;
+		border-radius: 12px;
+		background: #fee500;
+		color: rgb(0 0 0 / 85%);
+		font: 600 var(--fs-3) / var(--lh-ui) system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+		cursor: pointer;
+	}
+	.kakao:disabled {
+		cursor: default;
+	}
+	.kakao-symbol {
+		width: 18px;
+		height: 18px;
+		flex: none;
 	}
 	.meta {
 		font: var(--t-body);

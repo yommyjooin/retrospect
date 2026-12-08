@@ -76,6 +76,34 @@ export interface StorageAdapter {
 	keys(prefix: 'draft:' | 'seen:'): Promise<StorageKey[]>;
 }
 
+// --- 탭 저장(이 탭에서만, 탭을 닫으면 사라짐). 카카오에 다녀오는 동안의 돌아갈 곳만 둔다 ---
+
+/**
+ * 카카오에 다녀오는 동안의 돌아갈 곳(flows 4절 카카오 "떠나기 전 저장", 12절 "카카오 계정의 다시 확인").
+ * 로그인을 연 동작·대상(초대 코드·질문 id)과 시작한 곳 경로만 둔다.
+ * state·인가 코드·카카오 토큰·휴대폰 번호·글 본문은 넣지 않는다(state는 서버가 쿠키로 묶는다, 쓰던 글은 기기 저장에 이미 있다).
+ */
+export interface KakaoReturn {
+	readonly v: 1;
+	/** hang: 글쓰기 "남기기", login: 그냥 로그인, account_delete: 계정 삭제 다시 확인 */
+	readonly action: 'hang' | 'login' | 'account_delete';
+	/** 시작한 곳 경로(같은 출처, '/'로 시작, 쿼리·조각 없음) */
+	readonly from: string;
+	/** hang만: 초대 코드(XXXX-XXXX) */
+	readonly code?: string;
+	/** hang만: 질문 id */
+	readonly questionId?: string;
+	/** account_delete만: 서버에 보내기 직전 true. 새로고침·다시 열기에 다시 보내지 않는다(flows 12절) */
+	readonly sent?: boolean;
+}
+export type TabStorageKey = 'kakaoReturn';
+
+export interface TabStorageAdapter {
+	get(key: TabStorageKey): Promise<KakaoReturn | null>;
+	set(key: TabStorageKey, value: KakaoReturn): Promise<void>;
+	remove(key: TabStorageKey): Promise<void>;
+}
+
 export interface ShareInput {
 	readonly text?: string;
 	readonly url: string;
@@ -117,6 +145,8 @@ export interface Platform {
 	readonly info: PlatformInfo;
 	readonly session: SessionAdapter;
 	readonly storage: StorageAdapter;
+	/** 이 탭에서만(웹 sessionStorage). 키는 kakaoReturn 하나 */
+	readonly tab: TabStorageAdapter;
 	readonly share: ShareAdapter;
 	readonly haptics: HapticsAdapter;
 	readonly deepLinks: DeepLinkAdapter;

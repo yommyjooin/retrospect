@@ -3,6 +3,8 @@
   이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·말풍선, answer: 시트·글쓰기·남기기, auth: 로그인)에 있다.
   기록(shallow routing, App.PageState): 마당 {} → 질문 시트 {sheet} → 글쓰기 {sheet, writer} → 로그인 시트 {sheet, writer, login}.
   닫기는 history.back(). 남기면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
+  카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
+  다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 바로 남긴다.
 -->
 <script lang="ts">
 	import { pushState, replaceState } from '$app/navigation';
@@ -18,7 +20,8 @@
 		QuestionSheet,
 		type HangResult
 	} from '#lib/features/answer/index.js';
-	import { auth, checkSession, LoginSheet, markLoggedOut } from '#lib/features/auth/index.js';
+	import { auth, checkSession, LoginSheet, markLoggedOut, takeKakaoHandoff } from '#lib/features/auth/index.js';
+	import { tick } from 'svelte';
 	import {
 		entryBubble,
 		inviteBubbleSeen,
@@ -100,6 +103,7 @@
 			hasAnswer: answered.size > 0
 		});
 		view = 'yard';
+		await resumeKakao(res.value.code);
 	}
 
 	$effect(() => {
@@ -226,6 +230,38 @@
 		} else hangFailed = true;
 	}
 
+	// --- 카카오에서 돌아옴 ---
+	let kakaoFailed = $state(false);
+	const kakaoFor = $derived(
+		season && writer
+			? {
+					action: { kind: 'hang' as const, code: season.code, questionId: writer.question.id },
+					from: resolve('/i/[code]', { code: season.code })
+				}
+			: null
+	);
+
+	async function resumeKakao(code: string) {
+		const o = takeKakaoHandoff(code);
+		if (!o || o.action.kind !== 'hang') return;
+		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
+		if (!q) return; // 그 사이 질문이 없어졌다: 마당만
+		openSheet();
+		await tick();
+		await openWriter(q);
+		await tick();
+		if (!writer) return;
+		if (o.kind === 'cancelled' || o.kind === 'failed') {
+			kakaoFailed = o.kind === 'failed';
+			openLogin('intro');
+		} else if (!o.nickname) openLogin('nickname');
+		else if (writer.body.trim() !== '') {
+			// 쓰던 글(기기 저장)로 남긴다. 실패면 글쓰기 + 띠(send의 실패 처리)
+			pendingBody = writer.body;
+			await send();
+		}
+	}
+
 	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 남기기를 마저 한다 */
 	function afterLogin() {
 		void send();
@@ -267,7 +303,16 @@
 		{/key}
 	{/if}
 	{#if page.state.login && writerOpen}
-		<LoginSheet start={page.state.login.start} onclose={() => history.back()} ondone={afterLogin} />
+		<LoginSheet
+			start={page.state.login.start}
+			kakao={kakaoFor}
+			{kakaoFailed}
+			onclose={() => {
+				kakaoFailed = false;
+				history.back();
+			}}
+			ondone={afterLogin}
+		/>
 	{/if}
 {/if}
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />

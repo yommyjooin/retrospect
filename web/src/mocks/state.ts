@@ -3,6 +3,7 @@
 //
 // 모의 상태(#89, docs/engineering/frontend.md 5절 "모의 API 상태"). 항목 하나에 한 줄로 쓴다:
 // - 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다. (#89)
+// - 카카오에 다녀오는 한 번만 세션·state를 이 탭의 sessionStorage(mock:kakao)로 넘긴다(전체 페이지 이동이라 메모리가 사라진다). 돌아온 페이지가 한 번 읽고 지운다. (#30)
 import { HttpResponse } from 'msw';
 
 export type Question = { id: string; position: number; text: string; answer_phase: 'before_reveal' | 'after_reveal' };
@@ -65,8 +66,42 @@ export const state = {
 	candidatesLimited: false,
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
-	iconTakenOnce: false
+	iconTakenOnce: false,
+	/** 로그인 방법(#30). 카카오 계정이면 kakaoMember가 회원번호 자리(모의 이름) */
+	loginMethod: 'phone' as 'phone' | 'kakao',
+	maskedPhone: '010-****-0000' as string | null,
+	kakaoMember: null as string | null,
+	/** __Host-kakao_state 쿠키 흉내: 마지막 start의 state와 목적. 카카오 엔드포인트 응답마다 지운다 */
+	kakaoState: null as { state: string; purpose: 'login' | 'account_delete' } | null
 };
+
+const CARRY_KEY = 'mock:kakao';
+const CARRIED = ['loggedIn', 'userId', 'nickname', 'icon', 'loginMethod', 'maskedPhone', 'kakaoMember', 'kakaoState'] as const;
+
+/** 탭 저장소(모의 API 전용). Node 테스트에는 없다 */
+function tabStore(): Storage | null {
+	// eslint-disable-next-line no-restricted-globals -- 모의 API 전용: 전체 페이지 이동 너머로 모의 세션을 넘긴다(개발 서버만, 운영 빌드에 없음)
+	return typeof sessionStorage === 'undefined' ? null : sessionStorage;
+}
+
+/** 카카오로 떠나기 직전(start): 세션과 state를 탭에 둔다 */
+export function carryForKakao(): void {
+	const snap = Object.fromEntries(CARRIED.map((k) => [k, state[k]]));
+	tabStore()?.setItem(CARRY_KEY, JSON.stringify(snap));
+}
+
+/** 모의 API가 켜질 때 한 번: 넘겨 둔 것이 있으면 되살리고 지운다 */
+export function restoreCarried(): void {
+	const store = tabStore();
+	const raw = store?.getItem(CARRY_KEY) ?? null;
+	if (raw === null) return;
+	store?.removeItem(CARRY_KEY);
+	try {
+		Object.assign(state, JSON.parse(raw) as Partial<typeof state>);
+	} catch {
+		// 깨진 값은 버린다
+	}
+}
 
 export const err = (status: number, error: string, headers?: Record<string, string>) =>
 	HttpResponse.json({ error }, { status, headers });
