@@ -343,6 +343,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .paper .btn[disabled],.sheet .btn[disabled]{border-color:var(--meta);color:var(--meta)}
 .cd{font-variant-numeric:tabular-nums}
 .otprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
+/* 12-07 1차: 확인 503 뒤 "다시 확인" = 보조 버튼(.btn.line 52px, 너비 꽉 참). 오류 꼬리표 바로 아래 10px. 한 동작만 막혀 보조(system.md 5-1) */
+.btn.reverify{margin-top:10px}
 .otprow .btn{flex:none;margin:0}
 /* 긴 제한(1시간·하루·잠금): 오류가 아니라 기다림. 빨간 글 대신 먹 글 + 모래시계 */
 .errtag.wait{color:var(--ink);font-weight:400}
@@ -401,10 +403,12 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
  <p class="ttl">흐름 01 · 처음 들어오기 → 첫 답 남기기 (남길 때 로그인)</p>
  <p class="ctx">시즌 "솔방울네 크리스마스 트리"(시즌 주인 솔방울, 12월 25일 공개 예정). 인증번호는 <b>123456</b>이면 맞아요. 이미 있는 닉네임: <b>털실</b>, 눈오리, 몽글 등. "운영자"는 쓸 수 없어요. 맞는 초대 코드: <b>7K3M-Q9TD</b>.</p>
  <div class="cgrp"><span>시작</span><button type="button" class="cbtn" data-c="start" data-v="link">초대 링크로 열기</button><button type="button" class="cbtn" data-c="start" data-v="entry">웹 첫 주소로 열기</button><button type="button" class="cbtn" data-c="start" data-v="badlink">깨진 링크로 열기</button><button type="button" class="cbtn" data-c="reenter">마당에 다시 들어오기</button></div>
+ <div class="cgrp"><span id="lb-o">시즌 주인</span><div class="seg2" role="group" aria-labelledby="lb-o"><button type="button" data-c="ownerGone" data-v="no" aria-pressed="true">솔방울</button><button type="button" data-c="ownerGone" data-v="yes" aria-pressed="false">계정을 지움(주인 없는 시즌)</button></div></div>
  <div class="cgrp"><span id="lb-w">들어오는 사람</span><div class="seg2" role="group" aria-labelledby="lb-w"><button type="button" data-c="who" data-v="new" aria-pressed="true">처음 온 사람</button><button type="button" data-c="who" data-v="member" aria-pressed="false">로그인한 사람</button></div></div>
  <div class="cgrp"><span id="lb-a">번호</span><div class="seg2" role="group" aria-labelledby="lb-a"><button type="button" data-c="acct" data-v="new" aria-pressed="true">새 번호</button><button type="button" data-c="acct" data-v="old" aria-pressed="false">쓰던 번호(닉네임 있음)</button></div></div>
  <div class="cgrp"><span id="lb-h">남기기</span><div class="seg2" role="group" aria-labelledby="lb-h"><button type="button" data-c="hangFail" data-v="no" aria-pressed="true">바로 남김</button><button type="button" data-c="hangFail" data-v="once" aria-pressed="false">한 번 실패</button></div></div>
  <div class="cgrp"><span id="lb-s">문자 요청(429)</span><div class="seg2" role="group" aria-labelledby="lb-s"><button type="button" data-c="sms" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="sms" data-v="gap" aria-pressed="false">60초 안</button><button type="button" data-c="sms" data-v="hour" aria-pressed="false">1시간 10번</button><button type="button" data-c="sms" data-v="day" aria-pressed="false">하루 20번</button><button type="button" data-c="sms" data-v="lock" aria-pressed="false">잠금</button><button type="button" data-c="sms" data-v="fail" aria-pressed="false">문자 발송 실패</button></div></div>
+ <div class="cgrp"><span id="lb-v">인증번호 확인</span><div class="seg2" role="group" aria-labelledby="lb-v"><button type="button" data-c="verify" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="verify" data-v="fail" aria-pressed="false">확인 실패(503) 한 번</button></div></div>
  <div class="cgrp"><span id="lb-f">닉네임 얼굴</span><div class="seg2" role="group" aria-labelledby="lb-f"><button type="button" data-c="faceApi" data-v="ok" aria-pressed="true">보통</button><button type="button" data-c="faceApi" data-v="taken" aria-pressed="false">남길 때 다른 사람이 그 얼굴을 먼저 받음</button><button type="button" data-c="faceApi" data-v="gap" aria-pressed="false">다른 얼굴 429 42초</button><button type="button" data-c="faceApi" data-v="long" aria-pressed="false">다른 얼굴 429 25분</button><button type="button" data-c="faceApi" data-v="first" aria-pressed="false">처음 얼굴 못 받음</button></div></div>
  <div class="cgrp"><span id="lb-l">불러오기</span><div class="seg2" role="group" aria-labelledby="lb-l"><button type="button" data-c="load" data-v="fast" aria-pressed="true">빠름</button><button type="button" data-c="load" data-v="slow" aria-pressed="false">1초 넘음</button><button type="button" data-c="load" data-v="cut" aria-pressed="false">응답 없음</button><button type="button" data-c="load" data-v="server" aria-pressed="false">서버 오류</button></div></div>
  <div class="cgrp"><span id="lb-t">테마</span><div class="seg2" role="group" aria-labelledby="lb-t"><button type="button" data-c="theme" data-v="night" aria-pressed="true">남색(첫 시즌)</button><button type="button" data-c="theme" data-v="fir" aria-pressed="false">초록</button></div></div>
@@ -750,11 +754,11 @@ var CODE_OK="7K3MQ9TD";
 var APPN=0;
 function App(phone,cfg){
  var TTL=cfg.title||TITLE;/* 시즌 이름(긴 이름 확인용 cfg.title) */
- var OWN=cfg.owner||OWNER;/* 시즌 주인 닉네임(긴 닉네임 확인용 cfg.owner) */
+ var OWN=cfg.ownerGone==="yes"?"":(cfg.owner!=null?cfg.owner:OWNER);/* 시즌 주인 닉네임(긴 닉네임 확인용 cfg.owner). 빈 값 = 주인이 계정을 지운 시즌(12-07 1차 Q10-11) */
  var U="f"+(++APPN)+"-";
  var host=phone.querySelector(".screens"),base=host.querySelector(".base"),toastEl=phone.querySelector(".ptoast");
  var BOARD=!!cfg.board,RM=BOARD||REDUCED;
- var S={acct:cfg.acct||"new",failNext:cfg.hangFail==="once",sms:cfg.sms||"ok",load:cfg.load||"fast",
+ var S={acct:cfg.acct||"new",failNext:cfg.hangFail==="once",sms:cfg.sms||"ok",vfail:cfg.verify==="fail",load:cfg.load||"fast",
   loggedIn:false,nick:null,look:null,hung:false,mine:{},drafts:{},seenInvite:false,seenIntro:false,pending:null,
   baseKind:null,mode:"link",sentAt:0,digits:"",face:null,timers:[]};
  if(cfg.who==="member"){S.loggedIn=true;S.nick=cfg.nick||OLD_NICK;S.look=OLD_LOOK;}
@@ -869,7 +873,7 @@ function App(phone,cfg){
   if(!S.hung&&!S.seenInvite){S.seenInvite=true;showBubble("invite");return;}
   if(S.seenIntro&&S.hung)return;S.seenIntro=true;showBubble("intro");}
  function showBubble(kind){var b=base.querySelector(".yintro"),box=base.querySelector(".yard.full");if(!b||!box)return;
-  if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+esc(OWN)+'님이 회고에 초대했어요</span>답을 하나 남겨 주세요.<br>12월 25일에 함께 공개돼요.';}
+  if(kind==="invite"){b.classList.add("inv");b.innerHTML='<span class="who">'+(OWN?esc(OWN)+'님이 회고에 초대했어요':'회고에 초대받았어요')+'</span>답을 하나 남겨 주세요.<br>12월 25일에 함께 공개돼요.';}
   else{b.classList.remove("inv");b.innerHTML="트리를 누르면<br>질문에 답할 수 있어요";}/* 가운데 280px 폭에서 "수 / 있어요"로 끊기지 않게 줄을 정해 둔다 */
   placeBubble(b);b.classList.add("on");if(!RM)box.classList.add("intro");
   clearTimeout(INTRO_T);INTRO_T=kind==="intro"&&!BOARD?setTimeout(hideIntro,2500):-1;}
@@ -1027,6 +1031,11 @@ function App(phone,cfg){
  function verify(scr,v){var f=scr.querySelector('[data-in="otp"]');if(!v)v=f.value;
   /* 확인 요청의 429는 잠금뿐(계약 auth) → 잠금 문구 */
   if(S.sms==="lock"){S.otpState="lock";otpShow(scr,v,false);setWait(scr,limitMsg("lock"),f);scr.querySelector('[data-act="otp-ok"]').disabled=true;tickOtp();return;}
+  /* 12-07 1차: 확인 POST /auth/otp/verify 503. 화면에 머물고 칸에 적은 인증번호를 그대로 둔다(분홍 아님, aria-invalid 없음: 번호가 틀린 게 아니다).
+     칸 아래 오류 꼬리표 한 문장 + 그 아래 보조 버튼 "다시 확인"(.btn.line, 52px, 너비 꽉 참). 누를 때만 다시 보낸다(자동 재시도 없음).
+     칸을 고치거나 다시 받기를 누르면 errslot이 비워져 문장·버튼이 함께 사라진다. 시안: "다시 확인"을 누르면 성공으로 본다 */
+  if(S.vfail){otpShow(scr,v,false);setErr(scr,".errslot","인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.",null);
+   scr.querySelector(".errslot").insertAdjacentHTML("beforeend",'<button class="btn line reverify" type="button" data-act="reverify">다시 확인</button>');return;}
   if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","문자로 온 인증번호와 같은지 다시 확인해 주세요.",f);return;}
   stopTimer();S.loggedIn=true;
   if(S.acct==="old"){S.nick=OLD_NICK;S.look=OLD_LOOK;if(S.baseKind==="yard")renderYard();finishLogin();}
@@ -1139,6 +1148,7 @@ function App(phone,cfg){
    case "login-kakao":toast("카카오 로그인은 이 시안 범위 밖이에요");break;
    case "send-otp":sendOtp();break;
    case "otp-ok":verify(topLayer().els[0]);break;
+   case "reverify":S.vfail=false;verify(topLayer().els[0]);break;
    case "resend":resend();break;
    case "reroll":askFace();break;
    case "sug":{var scr=topLayer().els[0],f=scr.querySelector('[data-in="nick"]');f.value=b.dataset.v;setErr(scr,".errslot","",f);if(!BOARD)f.focus();break;}
@@ -1188,13 +1198,13 @@ function mkPhone(){var d=document.createElement("div");d.className="phone theme-
 
 /* ===== 위 큰 폰 + 테스트 설정 ===== */
 var main=document.getElementById("mainPhone"),ctl=document.getElementById("ctl"),tbar=document.getElementById("tbar");
-var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",faceApi:"ok",load:"fast",theme:"night"},MODE="link";
-var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금",fail:"503 발송 실패"},faceApi:{ok:"얼굴 보통",taken:"얼굴 먼저 받음",gap:"얼굴 429 42초",long:"얼굴 429 25분",first:"처음 얼굴 못 받음"},load:{fast:"빠름",slow:"1초 넘음",cut:"응답 없음",server:"서버 오류"},theme:{night:"남색",fir:"초록"}};
+var CFG={who:"new",acct:"new",hangFail:"no",sms:"ok",verify:"ok",ownerGone:"no",faceApi:"ok",load:"fast",theme:"night"},MODE="link";
+var NM={who:{new:"처음 온 사람",member:"로그인한 사람"},acct:{new:"새 번호",old:"쓰던 번호"},hangFail:{no:"바로 남김",once:"한 번 실패"},sms:{ok:"문자 보통",gap:"429 60초",hour:"429 1시간",day:"429 하루",lock:"429 잠금",fail:"503 발송 실패"},verify:{ok:"확인 보통",fail:"확인 503"},ownerGone:{no:"주인 있음",yes:"주인 없는 시즌"},faceApi:{ok:"얼굴 보통",taken:"얼굴 먼저 받음",gap:"얼굴 429 42초",long:"얼굴 429 25분",first:"처음 얼굴 못 받음"},load:{fast:"빠름",slow:"1초 넘음",cut:"응답 없음",server:"서버 오류"},theme:{night:"남색",fir:"초록"}};
 bindPhone(main);
 function boot(mode){MODE=mode||MODE;if(main.__app)main.__app.destroy();var sc=main.querySelector(".screens");sc.innerHTML='<div class="scr base"></div>';
  var t=main.querySelector(".ptoast");t.className="ptoast";t.textContent="";main.classList.remove("paper","nighttop");
  main.__app=App(main,CFG);main.__app.start(MODE);
- tbar.textContent="테스트 설정 · "+["who","acct","hangFail","sms","faceApi","load","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
+ tbar.textContent="테스트 설정 · "+["ownerGone","who","acct","hangFail","sms","verify","faceApi","load","theme"].map(function(k){return NM[k][CFG[k]];}).join(" · ");}
 ctl.addEventListener("click",function(e){var b=e.target.closest("[data-c]");if(!b)return;var c=b.dataset.c,v=b.dataset.v;
  if(c==="go"){document.body.classList.remove("ctl-open");boot();return;}
  if(c==="start"){document.body.classList.remove("ctl-open");boot(v);return;}
@@ -1229,6 +1239,7 @@ var SHOTS=[
  {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},
  {id:"2-1",t:"마당 · 처음 들어옴 (탭 없음)",n:"초대 말풍선(누를 때까지): 말하는 이 줄 \"솔방울님이 회고에 초대했어요\", 본문 \"답을 하나 남겨 주세요. / 12월 25일에 함께 공개돼요.\"(12-06 8차·9차 2). 눈길 위 사람은 트리를 바라보는 뒷모습, 색은 무작위. 아래는 눈 바닥과 트리로 가는 발자국 길. 주황 점선 = 발끝 높이(화면 목록 전용).",cfg:{guide:true},run:function(a){a.yard();}},
  {id:"2-1L",t:"마당 · 초대 말풍선 · 긴 주인 닉네임",n:"주인 닉네임이 길면 말하는 이 줄은 두 줄까지(12-06 9차), 넘으면 \"…\". 18자 견본.",cfg:{owner:"뜨개질하는솔방울과눈사람과겨울밤산책"},run:function(a){a.yard();}},
+ {id:"2-1N",t:"마당 · 초대 말풍선 · 주인 없는 시즌",n:"12-07 1차 Q10-11: 시즌 주인이 계정을 지워 주인 닉네임이 빈 값이면(빌 때마다) 말하는 이 줄은 \"회고에 초대받았어요\". 본문·자리·모양은 2-1 그대로. 공개일 질문은 그대로 공개일에 열린다.",cfg:{ownerGone:"yes"},run:function(a){a.yard();}},
  {id:"2-3",t:"마당 · 로그인한 사람이 이 시즌에 처음 (탭 있음)",n:"탭이 눈 바닥 아래쪽을 덮을 뿐 트리·사람 자리는 2-1과 같다(발끝 선이 같은 높이).",cfg:{who:"member",guide:true},run:function(a){a.yard();}},
  {id:"2-4",t:"마당 · 가린 사람을 눌렀을 때",n:"12-05: 말풍선 \"답을 하나 남기면 누구인지 보여요\"(문구 정함 12-06). 누르는 영역은 사람마다 48×78px.",run:function(a){a.yard();a.anon(3);}},
  {id:"2-2",t:"마당 · 다시 들어옴 (첫 진입 안내)",n:"아직 남긴 답이 없으면 들어올 때마다 2.5초(4-A). 초대 말풍선은 처음 한 번.",run:function(a){a.yard();a.reenter();}},
@@ -1248,6 +1259,7 @@ var SHOTS=[
  {id:"4-4",t:"인증번호 입력 (보낸 지 18초)",n:"남은 시간 2:42(3:00 → 0:00). \"다시 받기 0:42\"는 꺼진 모양(점선·속 비움), 60초가 지나면 켜진다.",run:function(a){toOtp(a);a.otp("481");}},
  {id:"4-5",t:"인증번호 · 맞지 않음 (보낸 지 63초)",n:"invalid_code 한 문구. 60초가 지나 \"인증번호 다시 받기\"가 켜졌다.",cfg:{el:63},run:function(a){toOtp(a);a.otp("481209");}},
  {id:"4-6",t:"인증번호 · 시간이 지남 (0:00)",n:"남은 시간 0:00이면 칸 아래 \"인증번호를 다시 받아 주세요.\"(12-06 8차 15). 다시 받기는 켜져 있다.",cfg:{el:180},run:function(a){toOtp(a);}},
+ {id:"4-6V",t:"인증번호 · 확인 실패 (503)",n:"12-07 1차: POST /auth/otp/verify 503. 칸에 적은 6자리 그대로(분홍 아님), 칸 아래 오류 꼬리표 \"인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.\" + 그 아래 보조 버튼 \"다시 확인\"(52px, 너비 꽉 참). 누를 때만 다시 보낸다. 남은 시간·다시 받기는 그대로 센다.",cfg:{verify:"fail"},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"4-7",t:"긴 제한 · 1시간에 10번 (Retry-After 1500초)",n:"61–3600초: 5분 단위로 올려 \"25분쯤\"(12-06 8차 18, waitLen). 카운트다운·시각 대신 한 문장. 기다림이라 먹 글 + 모래시계. 번호를 고치면 버튼이 켜진다.",cfg:{sms:"hour",ra:1500},run:function(a){toPhone(a);a.sendOtp();}},
  {id:"4-7B",t:"긴 제한 · 1시간에 10번 (Retry-After 3540초)",n:"5분 단위로 올리면 60분 → \"60분쯤\" 대신 \"1시간쯤\"(12-06 9차).",cfg:{sms:"hour",ra:3540},run:function(a){toPhone(a);a.sendOtp();}},
  {id:"4-8",t:"긴 제한 · 하루 20번 (Retry-After 30000초)",n:"3601초 이상: 시간 단위로 올려 2–24. 30000초 → \"9시간쯤\"(12-06 9차 19). 한도는 지난 24시간이라 \"내일\"은 쓰지 않는다.",cfg:{sms:"day",ra:30000},run:function(a){toPhone(a);a.sendOtp();}},
