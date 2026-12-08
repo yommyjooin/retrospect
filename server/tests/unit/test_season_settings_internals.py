@@ -303,7 +303,7 @@ def test_season_detail_uses_the_rules_for_computed_times() -> None:
     ]
 
 
-# ---------------------------------------------------------------- 혼자 시즌과 연출 본 기록 (#172 × #76 3덩어리)
+# ---------------------------------------------------------------- 혼자 시즌과 연출 본 기록
 
 
 async def test_reveal_seen_in_a_private_season_is_only_for_its_owner(sm: SM) -> None:
