@@ -1010,7 +1010,8 @@ function App(phone,cfg){
    +'<div class="otp" aria-hidden="true">'+[0,1,2,3,4,5].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'</div></div>'
    +'<div class="errslot" id="'+U+'oerr"></div>'
    +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer num">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>'
-   +'<div class="cta"><button class="btn primary" type="button" data-act="otp-ok">확인</button></div>',{from:"r",data:{otp:true}});
+   /* 12-09 대표 결정(Q4-184a C): 아래 주 버튼 "확인"을 두지 않는다. 6자리가 차면 저절로 확인. 확인 503 뒤 "다시 확인"(보조)만 확인 버튼 */
+   ,{from:"r",data:{otp:true}});
   S.otpState=null;tickOtp();}
  /* 유효 시간 3:00 → 0:00, "다시 받기"는 꺼진 채 남은 초를 세다가 켜진다. 0:00이면 오류 + 다시 받기 켜짐(12-05) */
  function tickOtp(){clearTimeout(OTP_T);OTP_T=null;var L=topLayer();if(!L||!L.data||!L.data.otp)return;var scr=L.els[0],t=now(),
@@ -1030,7 +1031,7 @@ function App(phone,cfg){
   if(v.length===6){if(BOARD)verify(scr,v);else later(function(){verify(scr,v);},150);}}
  function verify(scr,v){var f=scr.querySelector('[data-in="otp"]');if(!v)v=f.value;
   /* 확인 요청의 429는 잠금뿐(계약 auth) → 잠금 문구 */
-  if(S.sms==="lock"){S.otpState="lock";otpShow(scr,v,false);setWait(scr,limitMsg("lock"),f);scr.querySelector('[data-act="otp-ok"]').disabled=true;tickOtp();return;}
+  if(S.sms==="lock"){S.otpState="lock";otpShow(scr,v,false);setWait(scr,limitMsg("lock"),f);tickOtp();return;}
   /* 12-07 1차: 확인 POST /auth/otp/verify 503. 화면에 머물고 칸에 적은 인증번호를 그대로 둔다(분홍 아님, aria-invalid 없음: 번호가 틀린 게 아니다).
      칸 아래 오류 꼬리표 한 문장 + 그 아래 보조 버튼 "다시 확인"(.btn.line, 52px, 너비 꽉 참). 누를 때만 다시 보낸다(자동 재시도 없음).
      칸을 고치거나 다시 받기를 누르면 errslot이 비워져 문장·버튼이 함께 사라진다. 시안: "다시 확인"을 누르면 성공으로 본다 */
@@ -1147,7 +1148,6 @@ function App(phone,cfg){
    case "login-phone":openPhone();break;
    case "login-kakao":toast("카카오 로그인은 이 시안 범위 밖이에요");break;
    case "send-otp":sendOtp();break;
-   case "otp-ok":verify(topLayer().els[0]);break;
    case "reverify":S.vfail=false;verify(topLayer().els[0]);break;
    case "resend":resend();break;
    case "reroll":askFace();break;
