@@ -104,6 +104,7 @@
 from __future__ import annotations
 
 import functools
+import hmac
 import re
 import secrets
 import tomllib
@@ -908,7 +909,18 @@ class Preview:
 
 @dataclass(frozen=True)
 class NoPhone:
-    """계정에 번호가 없다(예정: 카카오 계정). 이 계약은 번호 계정만 다룬다."""
+    """번호도 카카오도 없는 계정(API로는 생기지 않는다, contracts/auth.md "계정 모양")."""
+
+
+@dataclass(frozen=True)
+class WrongLoginMethod:
+    """이 엔드포인트와 다른 로그인 방법의 계정이다(`409 wrong_login_method`, #30). 쓴 것 없음."""
+
+
+@dataclass(frozen=True)
+class KakaoMismatch:
+    """다시 확인한 카카오 회원번호가 이 계정의 것이 아니다(`400 kakao_mismatch`, #30). 쓴 것
+    없음."""
 
 
 @dataclass(frozen=True)
@@ -956,12 +968,20 @@ async def preview(session: AsyncSession, user_id: uuid.UUID) -> Preview:
 
 async def _account_phone(
     session: AsyncSession, crypto: PhoneCrypto, user_id: uuid.UUID
-) -> str | None:
-    """계정 번호(E.164). 번호 없는 계정이면 None. 원문은 반환값으로만 쓰고 저장·기록하지 않는다."""
-    phone_enc = await session.scalar(select(User.phone_enc).where(User.id == user_id))
-    if phone_enc is None:
-        return None
-    return crypto.decrypt(phone_enc, user_id)
+) -> str | WrongLoginMethod | NoPhone:
+    """번호 계정의 번호(E.164). 원문은 반환값으로만 쓰고 저장·기록하지 않는다.
+
+    로그인 방법은 `kakao_hash`만으로 판정한다(contracts/auth.md "계정 모양": 있으면 카카오 계정).
+    한 문장으로 두 열을 읽는다(#30 전과 문장 수가 같다).
+    """
+    row = (
+        await session.execute(select(User.phone_enc, User.kakao_hash).where(User.id == user_id))
+    ).first()
+    if row is not None and row.kakao_hash is not None:
+        return WrongLoginMethod()
+    if row is None or row.phone_enc is None:
+        return NoPhone()
+    return crypto.decrypt(row.phone_enc, user_id)
 
 
 @dataclass(frozen=True)
@@ -974,11 +994,11 @@ class DeleteCodeIssued:
 
 async def request_delete_otp(
     session: AsyncSession, crypto: PhoneCrypto, user_id: uuid.UUID, now: datetime
-) -> DeleteCodeIssued | Limited | NoPhone:
+) -> DeleteCodeIssued | Limited | NoPhone | WrongLoginMethod:
     require_aware(now)
     e164 = await _account_phone(session, crypto, user_id)
-    if e164 is None:
-        return NoPhone()
+    if not isinstance(e164, str):
+        return e164
     issued = await request_otp(session, crypto, e164, now, OTP_PURPOSE_ACCOUNT_DELETE)
     if isinstance(issued, Issued):
         return DeleteCodeIssued(e164, issued.code)
@@ -994,19 +1014,68 @@ async def _lock_seasons(session: AsyncSession, user_id: uuid.UUID) -> None:
         await answering.lock_season_key(session, key)
 
 
+async def account_phone_for_delete(
+    session: AsyncSession, crypto: PhoneCrypto, user_id: uuid.UUID
+) -> str | WrongLoginMethod | NoPhone:
+    """`POST /me/delete` 1a(409)를 본문 검사보다 먼저 보려고 API가 먼저 부른다."""
+    return await _account_phone(session, crypto, user_id)
+
+
 async def delete_account(
-    session: AsyncSession, crypto: PhoneCrypto, user_id: uuid.UUID, code: str, now: datetime
-) -> Deleted | Limited | Rejected | NoPhone:
-    """`code`는 이미 ASCII 숫자 6자리로 검사된 값이다. 계정 행은 호출자가 `FOR UPDATE`로 잠갔다."""
+    session: AsyncSession,
+    crypto: PhoneCrypto,
+    user_id: uuid.UUID,
+    e164: str,
+    code: str,
+    now: datetime,
+) -> Deleted | Limited | Rejected:
+    """`code`는 이미 ASCII 숫자 6자리로 검사된 값이다. 계정 행은 호출자가 `FOR UPDATE`로 잠갔고,
+    `e164`는 같은 트랜잭션에서 `account_phone_for_delete`로 읽은 번호다."""
     require_aware(now)
-    e164 = await _account_phone(session, crypto, user_id)
-    if e164 is None:
-        return NoPhone()
     checked = await check_code(session, crypto, e164, code, now, OTP_PURPOSE_ACCOUNT_DELETE)
     if not isinstance(checked, Accepted):
         return checked
-    phone_hash = checked.phone_hash
+    await _erase_account(session, user_id, checked.phone_hash)
+    return Deleted()
 
+
+async def kakao_account_exists(session: AsyncSession, user_id: uuid.UUID) -> bool | None:
+    """`POST /me/delete/kakao`의 카카오 호출 전 단계(#30): 카카오 계정이면 True, 번호 계정이면
+    False.
+
+    계정 행이 없으면(세션 조회 뒤 그사이 삭제됨) None. 잠그지 않는다(읽기만, 삭제 트랜잭션이 다시
+    본다).
+    """
+    row = (await session.execute(select(User.kakao_hash).where(User.id == user_id))).first()
+    if row is None:
+        return None
+    return row.kakao_hash is not None
+
+
+async def delete_kakao_account(
+    session: AsyncSession, crypto: PhoneCrypto, user_id: uuid.UUID, kakao_user_id: int
+) -> Deleted | KakaoMismatch:
+    """카카오 계정 삭제(contracts/accounts-delete.md `POST /me/delete/kakao` 삭제 트랜잭션).
+
+    계정 행은 호출자가 `FOR UPDATE`로 잠갔다. 다시 확인한 회원번호의 해시가 이 계정의 `kakao_hash`와
+    다르면 아무것도 쓰지 않는다. 같으면 `POST /me/delete`와 같은 잠금 순서(계정 행 → 시즌 RETA →
+    데이터 행)로 지운다. 번호가 없으므로 번호 잠금(RETR)과 인증 기록 지우기는 없다.
+    """
+    stored = await session.scalar(select(User.kakao_hash).where(User.id == user_id))
+    given = crypto.kakao_hash(kakao_user_id)
+    # 저장 값이 없으면(번호 계정) 비교하지 않고 다르다고 본다(db-reviewer 3a ③).
+    if stored is None or not hmac.compare_digest(stored.encode("ascii"), given.encode("ascii")):
+        return KakaoMismatch()
+    await _erase_account(session, user_id, None)
+    return Deleted()
+
+
+async def _erase_account(session: AsyncSession, user_id: uuid.UUID, phone_hash: str | None) -> None:
+    """삭제 1-6(contracts/accounts-delete.md `POST /me/delete` 성공). 계정 행은 호출자가 잠갔다.
+
+    `phone_hash`가 None(카카오 계정)이면 5(`otps`, `auth_phone_states`)는 지울 행이 없어 문장을
+    보내지 않는다.
+    """
     # 계정 행을 잠갔으니 새 시즌은 생기지 않는다. 남이 답을 쓰는 것과는 시즌 잠금으로 줄 선다.
     await _lock_seasons(session, user_id)
     to_delete, to_keep = await _classify(session, user_id)
@@ -1037,16 +1106,18 @@ async def delete_account(
         .execution_options(synchronize_session=False)
     )
     # 5. 이 번호의 인증번호와 번호 상태
-    await session.execute(
-        delete(Otp).where(Otp.phone_hash == phone_hash).execution_options(synchronize_session=False)
-    )
-    await session.execute(
-        delete(AuthPhoneState)
-        .where(AuthPhoneState.phone_hash == phone_hash)
-        .execution_options(synchronize_session=False)
-    )
+    if phone_hash is not None:
+        await session.execute(
+            delete(Otp)
+            .where(Otp.phone_hash == phone_hash)
+            .execution_options(synchronize_session=False)
+        )
+        await session.execute(
+            delete(AuthPhoneState)
+            .where(AuthPhoneState.phone_hash == phone_hash)
+            .execution_options(synchronize_session=False)
+        )
     # 6. 계정 행
     await session.execute(
         delete(User).where(User.id == user_id).execution_options(synchronize_session=False)
     )
-    return Deleted()

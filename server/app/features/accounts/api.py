@@ -52,12 +52,17 @@ from app.core.openapi import (
 from app.features.accounts import service
 from app.features.answers import Icon, IconDoc
 from app.features.auth import (
+    KAKAO_PURPOSE_ACCOUNT_DELETE,
     OTP_TTL,
     RESEND_INTERVAL,
     Rejected,
+    call_kakao_login,
+    clear_kakao_state_cookie,
     clear_session_cookie,
+    kakao_state_ok,
     logged_in,
 )
+from app.kakao import KakaoClient, KakaoError, KakaoLogin
 from app.logs import log_event
 from app.security.keys import PhoneCrypto
 from app.security.tokens import is_otp_format
@@ -66,6 +71,7 @@ from app.sms import SmsSender
 _logger = logging.getLogger(__name__)
 
 _WHAT = "account delete"
+_WHAT_KAKAO = "kakao account delete"
 # 닉네임 실패 로그의 what. 옮기기 전(답 엔드포인트와 같은 파일)의 이름을 그대로 둔다.
 _NICKNAME_WHAT = "answer"
 _WHAT_PROFILE = "profile"
@@ -88,12 +94,14 @@ _NICKNAME_STATUS: Final = {
 @dataclass(frozen=True)
 class AccountDeps:
     """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.accounts`는
-    None이다. `sms_sender`가 None이면 발송기 없음(#47)이다(문자를 보내는 `/me/delete/otp`만 503)."""
+    None이다. `sms_sender`가 None이면 발송기 없음(#47)이다(문자를 보내는 `/me/delete/otp`만 503).
+    `kakao`가 None이면 카카오 꺼짐(#30)이다(`/me/delete/kakao`만 503)."""
 
     sessionmaker: async_sessionmaker[AsyncSession]
     crypto: PhoneCrypto
     sms_sender: SmsSender | None
     clock: Clock
+    kakao: KakaoClient | None
 
 
 nickname_router = APIRouter(prefix="/me")
@@ -150,6 +158,15 @@ _DeleteCodeSent = create_model(
     resend_after=(int, Field(description="다시 받을 수 있을 때까지(초)")),
 )
 _DeleteRequest = create_model("DeleteRequest", code=(str, Field(description="ASCII 숫자 6자리")))
+_KakaoDeleteRequest = create_model(
+    "KakaoDeleteRequest",
+    code=(str, Field(description="카카오가 돌려준 인가 코드")),
+    state=(str, Field(description="카카오가 돌려준 state")),
+)
+_WRONG_METHOD_DOC: Final[dict[int | str, dict[str, Any]]] = {
+    409: {"description": "`wrong_login_method`"}
+}
+_FORBIDDEN_DOC: Final[dict[int | str, dict[str, Any]]] = {403: {"description": "`forbidden`"}}
 
 
 @dataclass(frozen=True)
@@ -415,7 +432,7 @@ async def preview(request: Request) -> Response:
     "/delete/otp",
     status_code=202,
     response_model=_DeleteCodeSent,
-    responses={**UNAUTHORIZED_DOC, **TOO_MANY_DOC, **UNAVAILABLE_DOC},
+    responses={**UNAUTHORIZED_DOC, **_WRONG_METHOD_DOC, **TOO_MANY_DOC, **UNAVAILABLE_DOC},
 )
 async def request_code(request: Request) -> Response:
     deps = _deps(request)
@@ -427,12 +444,14 @@ async def request_code(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> service.DeleteCodeIssued | Limited | service.NoPhone:
+    ) -> service.DeleteCodeIssued | Limited | service.NoPhone | service.WrongLoginMethod:
         return await service.request_delete_otp(session, crypto, user_id, now)
 
     result = await logged_in(request, deps, work, _WHAT)
     if isinstance(result, Response):
         return result
+    if isinstance(result, service.WrongLoginMethod):
+        return error(409, "wrong_login_method")
     if isinstance(result, Limited):
         return too_many_requests(result.retry_after)
     if isinstance(result, service.NoPhone):
@@ -463,6 +482,7 @@ async def request_code(request: Request) -> Response:
     responses={
         400: {"description": "`invalid_body`, `invalid_code`"},
         **UNAUTHORIZED_DOC,
+        **_WRONG_METHOD_DOC,
         **TOO_MANY_DOC,
         **UNAVAILABLE_DOC,
     },
@@ -478,12 +498,18 @@ async def delete(request: Request) -> Response:
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
     ) -> service.Deleted | Limited | Rejected | service.NoPhone | _Refused:
+        # 1a. 카카오 계정이면 409(본문 검사보다 먼저, #30). 번호도 이 문장으로 읽는다.
+        e164 = await service.account_phone_for_delete(session, crypto, user_id)
+        if isinstance(e164, service.WrongLoginMethod):
+            return _Refused(409, "wrong_login_method")
         if body is None:
             return _Refused(400, "invalid_body")
         code = body.get("code")
         if not (isinstance(code, str) and is_otp_format(code)):
             return _Refused(400, "invalid_code")
-        return await service.delete_account(session, crypto, user_id, code, now)
+        if isinstance(e164, service.NoPhone):
+            return e164
+        return await service.delete_account(session, crypto, user_id, e164, code, now)
 
     # 계정 행을 지우므로 FOR UPDATE로 잠근다. 같은 계정의 다른 요청은 끝날 때까지 기다리거나 401.
     result = await logged_in(request, deps, work, _WHAT, account_lock="exclusive")
@@ -497,6 +523,101 @@ async def delete(request: Request) -> Response:
         return error(400, "invalid_code")
     log_event(request, "account_deleted")  # 커밋 뒤(contracts/accounts-delete.md, #80)
     # 인증 출처와 상관없이 쿠키 지우기를 준다(contracts/accounts-delete.md, auth.md "웹 세션").
+    response = Response(status_code=204)
+    clear_session_cookie(response)
+    return response
+
+
+# ---------------------------------------------------------------- /me/delete/kakao (#30)
+
+
+@delete_router.post(
+    "/delete/kakao",
+    status_code=204,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_state`, `invalid_code`, `kakao_mismatch`"},
+        **_FORBIDDEN_DOC,
+        **UNAUTHORIZED_DOC,
+        **_WRONG_METHOD_DOC,
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_KakaoDeleteRequest),
+)
+async def delete_kakao(request: Request) -> Response:
+    """카카오 계정의 다시 확인과 삭제(contracts/accounts-delete.md `POST /me/delete/kakao`).
+
+    준비 안 됨·카카오 꺼짐 503 → CSRF 403(인증 출처와 상관없이) → 그 뒤 모든 응답에 state 쿠키
+    지우기.
+    """
+    deps = _deps(request)
+    if deps is None or deps.kakao is None:
+        return unavailable()
+    kakao = deps.kakao
+    # CSRF는 `logged_in(csrf="always")`가 401보다 먼저 본다. 그 403에는 state 쿠키 지우기를 붙이지
+    # 않는다.
+    response = await _delete_kakao(request, deps, kakao)
+    if response.status_code != 403:
+        clear_kakao_state_cookie(response)
+    return response
+
+
+async def _delete_kakao(request: Request, deps: AccountDeps, kakao: KakaoClient) -> Response:
+    crypto = deps.crypto
+    body = await json_object(request)
+
+    # 3-7: 카카오를 부르기 전의 트랜잭션(세션 조회 + 로그인 방법 읽기, SQL 2문장 이하). 잠그지
+    # 않는다.
+    async def check(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> _Refused | None:
+        # None(세션 조회 뒤 그사이 계정이 지워짐)이면 계속 간다. 삭제 트랜잭션이 세션을 다시 보고
+        # 401.
+        is_kakao = await service.kakao_account_exists(session, user_id)
+        if is_kakao is False:
+            return _Refused(409, "wrong_login_method")
+        if body is None:
+            return _Refused(400, "invalid_body")
+        if not kakao_state_ok(request, body.get("state"), KAKAO_PURPOSE_ACCOUNT_DELETE):
+            return _Refused(400, "invalid_state")
+        return None
+
+    checked = await logged_in(request, deps, check, _WHAT_KAKAO, account_lock="none", csrf="always")
+    if isinstance(checked, Response):
+        return checked
+    if isinstance(checked, _Refused):
+        return error(checked.status, checked.code)
+    if body is None:  # pragma: no cover - 위 check가 400 invalid_body를 냈다
+        return error(400, "invalid_body")
+
+    # 7-8: 인가 코드 형식과 카카오 호출(트랜잭션 밖).
+    found = await call_kakao_login(kakao, body.get("code"))
+    if isinstance(found, Response):
+        return found
+    confirmed: KakaoLogin = found
+
+    # 9: 삭제 트랜잭션. 세션을 다시 확인하고 계정 행을 FOR UPDATE로 잠근다(`POST /me/delete`와
+    # 같다).
+    async def erase(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> service.Deleted | service.KakaoMismatch:
+        return await service.delete_kakao_account(session, crypto, user_id, confirmed.user_id)
+
+    result = await logged_in(request, deps, erase, _WHAT_KAKAO, account_lock="exclusive")
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.KakaoMismatch):
+        return error(400, "kakao_mismatch")
+
+    # 커밋 뒤, 응답 전에 연결 끊기(대표 결정 12-09 A). 실패해도 204, 다시 시도하지 않는다.
+    failure: str | None = None
+    try:
+        await kakao.unlink(confirmed.access_token)
+    except Exception as exc:  # 원인은 종류 이름과 reason만 남긴다
+        failure = type(exc).__name__
+        if isinstance(exc, KakaoError):
+            failure = f"{failure}, {exc.reason}"
+    if failure is not None:
+        _logger.warning("kakao unlink after account delete failed (%s)", failure)
+    log_event(request, "account_deleted")
+    # 인증 출처와 상관없이 세션 쿠키 지우기를 준다(state 쿠키 지우기는 호출자가 붙인다).
     response = Response(status_code=204)
     clear_session_cookie(response)
     return response

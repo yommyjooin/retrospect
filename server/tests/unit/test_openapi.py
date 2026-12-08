@@ -36,6 +36,8 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/auth/otp/verify", "post"): {"200", "400", "403", "429", "503"},
     ("/auth/me", "get"): {"200", "401", "503"},
     ("/auth/logout", "post"): {"204", "401", "403", "503"},
+    ("/auth/kakao/start", "post"): {"200", "400", "403", "503"},
+    ("/auth/kakao/login", "post"): {"200", "400", "403", "503"},
     ("/seasons", "post"): {"201", "400", "401", "403", "429", "503"},
     ("/seasons", "get"): {"200", "400", "401", "503"},
     ("/seasons/{season_id}", "get"): {"200", "401", "404", "503"},
@@ -50,8 +52,9 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/me/icon-candidates", "post"): {"200", "401", "403", "429", "503"},
     ("/me/nickname-suggestions", "post"): {"200", "400", "401", "403", "429", "503"},
     ("/me/delete/preview", "get"): {"200", "401", "503"},
-    ("/me/delete/otp", "post"): {"202", "401", "403", "429", "503"},
-    ("/me/delete", "post"): {"204", "400", "401", "403", "429", "503"},
+    ("/me/delete/otp", "post"): {"202", "401", "403", "409", "429", "503"},
+    ("/me/delete", "post"): {"204", "400", "401", "403", "409", "429", "503"},
+    ("/me/delete/kakao", "post"): {"204", "400", "401", "403", "409", "503"},
     ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
     ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
 }
@@ -66,11 +69,16 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/me/profile", "post"): {"nickname", "icon"},
     ("/me/nickname-suggestions", "post"): {"nickname"},
     ("/me/delete", "post"): {"code"},
+    ("/auth/kakao/start", "post"): {"purpose"},
+    ("/auth/kakao/login", "post"): {"code", "state"},
+    ("/me/delete/kakao", "post"): {"code", "state"},
     ("/answers/{answer_id}", "patch"): {"body"},
 }
 
 # 계약 문서의 "키는 정확히 이것뿐이다" 모양.
 CONTRACT_SHAPES: dict[str, set[str]] = {
+    "AuthUser": {"id", "phone", "login_method"},  # contracts/auth.md "계정 모양"(#30)
+    "KakaoStarted": {"authorize_url"},
     "AnswerItem": {
         "id",
         "question_id",
