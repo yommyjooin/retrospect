@@ -10,10 +10,11 @@
   - 말풍선은 누름을 통과시킨다(pointer-events: none). 어디를 눌러도 닫히고 눌린 곳의 동작이 일어난다(proto "닫기").
   - 반짝임(sparkle.ts가 판정): 새 답(들어올 때 트리 아래 한 번), 내 사람(남김·고쳐 남김·다시 남김), [함께한 사람]에서 고른 사람(1.5초).
     그림만이다(aria-hidden). 숫자를 붙이지 않는다.
+  - 시즌 주인(#171): head 자리에 머리를 바꿔 끼운다(features/season OwnerHead: ← | 이름 | 공유 | 관리). 칩은 그 아래에 그대로 둔다.
   - 없는 것: 인원수, 답 개수.
 -->
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { onMount, untrack, type Snippet } from 'svelte';
 	import { cssY, sceneHitBoxes, ME_TAG } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
@@ -38,6 +39,8 @@
 		meSparkle?: number;
 		/** 들어올 때 새 답 반짝임 한 번(sparkle.ts showsNewAnswerSparkle) */
 		newAnswers?: boolean;
+		/** 머리를 바꿔 끼운다(시즌 주인 머리 OwnerHead, #171). 없으면 기본 머리 */
+		head?: Snippet;
 	};
 
 	let {
@@ -51,7 +54,8 @@
 		oninvite,
 		focus = null,
 		meSparkle = 0,
-		newAnswers = false
+		newAnswers = false,
+		head
 	}: Props = $props();
 
 	const SEATS = 10;
@@ -243,26 +247,30 @@
 		{/snippet}
 	</Scene>
 	<div class="top">
-		<header class="head" class:signed={loggedIn}>
-			{#if loggedIn}
-				<button type="button" class="ibtn" aria-label={messages.back} onclick={onback}>
-					<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
-						<path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor" />
-					</svg>
-				</button>
-			{/if}
-			<h1>{season.title}</h1>
-			{#if loggedIn}
-				<button type="button" class="ibtn" aria-label={messages.invite} onclick={oninvite}>
-					<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
-						<path
-							d="M4 1h1v5H4zM3 2h1v1H3zM2 3h1v1H2zM5 2h1v1H5zM6 3h1v1H6zM1 5h1v3H1zM7 5h1v3H7zM2 7h5v1H2z"
-							fill="currentColor"
-						/>
-					</svg>
-				</button>
-			{/if}
-		</header>
+		{#if head}
+			{@render head()}
+		{:else}
+			<header class="head" class:signed={loggedIn}>
+				{#if loggedIn}
+					<button type="button" class="ibtn" aria-label={messages.back} onclick={onback}>
+						<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
+							<path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor" />
+						</svg>
+					</button>
+				{/if}
+				<h1>{season.title}</h1>
+				{#if loggedIn}
+					<button type="button" class="ibtn" aria-label={messages.invite} onclick={oninvite}>
+						<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
+							<path
+								d="M4 1h1v5H4zM3 2h1v1H3zM2 3h1v1H2zM5 2h1v1H5zM6 3h1v1H6zM1 5h1v3H1zM7 5h1v3H7zM2 7h5v1H2z"
+								fill="currentColor"
+							/>
+						</svg>
+					</button>
+				{/if}
+			</header>
+		{/if}
 		<p class="chip">{messages.revealChip(day)}</p>
 	</div>
 </div>

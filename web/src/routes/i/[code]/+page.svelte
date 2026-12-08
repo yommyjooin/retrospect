@@ -1,9 +1,11 @@
 <!--
   초대 링크 → 마당(flows 1-A·2·3·4절, design/current/flow-01-entry.md·flow-02-before.md "흐름과 탭 수", web-client.md 3-3).
-  이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌, yard: 마당·말풍선·반짝임·초대, answer: 시트·글쓰기·남기기·나만 보기,
+  이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·시즌 주인, yard: 마당·말풍선·반짝임·초대, answer: 시트·글쓰기·남기기·나만 보기,
   auth: 로그인)에 있다.
   기록(shallow routing, App.PageState): 마당 {} → 질문 시트 {sheet} → 글쓰기 {sheet, writer} → 로그인 시트 {sheet, writer, login}
   또는 나만 보기 확인 {sheet, writer, confirm}. 닫기는 history.back(). 해내면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
+  시즌 주인(#171): Yard의 head 자리에 OwnerHead를 끼운다(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음). 공유는 초대 시트 {sheet: invite}.
+  혼자 시즌은 GET /invites/{code}가 404라 로그인했으면 내 시즌(GET /seasons)에서 찾는다.
 -->
 <script lang="ts">
 	import { goto, pushState, replaceState } from '$app/navigation';
@@ -25,6 +27,11 @@
 	} from '#lib/features/answer/index.js';
 	import { auth, checkSession, LoginSheet, markLoggedOut } from '#lib/features/auth/index.js';
 	import {
+		findOwnedSeason,
+		InviteSheet,
+		OwnerHead,
+		ownerYard,
+		type SeasonVisibility,
 		LinkError,
 		Loading,
 		loadInvite,
@@ -36,6 +43,7 @@
 		type SeasonQuestion,
 		type SeasonViewer
 	} from '#lib/features/season/index.js';
+	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
 		entryBubble,
 		inviteBubbleSeen,
@@ -60,11 +68,20 @@
 	let answersState = $state<'ready' | 'loading' | 'failed'>('ready');
 	let bubble = $state<EntryBubble>(null);
 	let entered: string | null = null;
+	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
+	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
 	}
+
+	// 다른 화면이 남긴 토스트(시즌 관리에서 닫은 뒤 "시즌을 닫았어요", #171)
+	$effect(() => {
+		if (carried.text === null) return;
+		const t = takeNotice();
+		if (t) notice(t);
+	});
 
 	/** 내 답이 있는 질문 id → 나만 보는 답인가 */
 	const mine: ReadonlyMap<string, boolean> = $derived(
@@ -117,8 +134,22 @@
 			return;
 		}
 		const [res] = await Promise.all([loadInvite(code), checkSession()]);
+		owner = null;
 		if (res.kind === 'not_found') {
-			view = 'link_error';
+			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
+			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
+			if (own?.kind !== 'ok') {
+				view = 'link_error';
+				return;
+			}
+			const y = ownerYard(own.season);
+			season = y.season;
+			viewer = y.viewer;
+			myAnswers = [];
+			entered = y.season.code;
+			owner = { visibility: own.season.visibility };
+			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: false });
+			view = 'yard';
 			return;
 		}
 		if (res.kind === 'failed') {
@@ -130,6 +161,7 @@
 		entered = res.value.code;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
+		owner = viewer?.isOwner ? { visibility: 'link' } : null;
 		bubble = await entryBubble(res.value.code, {
 			isParticipant: (viewer?.isParticipant ?? false) || (viewer?.isOwner ?? false),
 			hasAnswer: mine.size > 0
@@ -143,6 +175,17 @@
 		void enter(raw);
 	});
 
+	// --- 시즌 주인 머리·초대 시트(#171) ---
+	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && owner?.visibility === 'link');
+
+	function openInvite() {
+		void pushState('', { sheet: { id: 'invite', size: 'base' } });
+	}
+
+	function openManage() {
+		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }));
+	}
+
 	function closeBubble(kind: 'invite' | 'hint') {
 		bubble = null;
 		if (kind === 'invite' && season) void inviteBubbleSeen(season.code);
@@ -154,6 +197,8 @@
 
 	async function invite() {
 		if (!season) return;
+		// 시즌 주인은 초대 시트(#171). 질문 시트 위에서 눌러도 시트를 바꿔 연다
+		if (owner?.visibility === 'link') return openInvite();
 		if ((await shareInvite(season.code, season.title)) === 'copied') notice(yardMessages.copied);
 	}
 
@@ -319,18 +364,31 @@
 		onbubbleclose={closeBubble}
 		onTree={openSheet}
 		onback={() => void goto(resolve('/'))}
+		head={owner ? ownerHead : undefined}
 		oninvite={() => void invite()}
 		{focus}
 		{meSparkle}
 		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
 	/>
+	{#snippet ownerHead()}
+		<OwnerHead
+			title={season?.title ?? ''}
+			canShare={owner?.visibility === 'link'}
+			onback={() => void goto(resolve('/'))}
+			onshare={openInvite}
+			onmanage={openManage}
+		/>
+	{/snippet}
+	{#if inviteOpen}
+		<InviteSheet code={season.code} onclose={() => history.back()} />
+	{/if}
 	{#if sheetOpen}
 		<QuestionSheet
 			questions={season.questions}
 			{mine}
 			questionsState={answersState}
 			participants={viewer?.participants ?? []}
-			canInvite={auth.status === 'in'}
+			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
 			bind:size={sheetSize}
 			onclose={() => history.back()}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}

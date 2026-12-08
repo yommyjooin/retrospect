@@ -26,3 +26,10 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
+/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail). 모의 키는 features/season/manage-wire.ts(#171) */
+export type SeasonDetailWire = S['SeasonDetail'];
+export type SeasonPageWire = S['SeasonPage'];
+export type SeasonResultWire = S['SeasonResult'];
+/** 계정 삭제(계약 accounts-delete) */
+export type DeletePreviewWire = S['DeletePreview'];
+export type DeleteCodeSentWire = S['DeleteCodeSent'];
