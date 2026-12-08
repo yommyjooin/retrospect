@@ -37,8 +37,9 @@
 문자열 검색의 무작위 값(`mask_random_log_values`): 표준 출력 JSON 줄과 응답 헤더에는 요청 id(16진수
 32자)와 시각(`time`)이 들어간다. 6자리 인증번호가 이 무작위 숫자 속에 우연히 들어가면 문자열 검색이
 오탐한다. 그래서 검색 전에 계약이 정한 자리(`request_id`/`X-Request-Id` 값, RFC 3339 시각,
-`duration_ms` 값)만 표식으로 바꾼다. 16진수 32자 전체를 지우지 않고 그 키 바로 뒤의 값만 바꾼다
-(세션 토큰처럼 비슷한 모양의 다른 값은 그대로 검색된다).
+`duration_ms` 값)만 표식으로 바꾼다. 16진수 32자·RFC 3339 시각 전체를 지우지 않고
+그 키(`request_id`, `x-request-id`, `time`, `duration_ms`) 바로 뒤의 값만 바꾼다.
+세션 토큰처럼 비슷한 모양의 다른 값, 다른 키나 글 속의 시각은 그대로 검색된다.
 """
 
 from __future__ import annotations
@@ -204,8 +205,12 @@ def assert_no_int_codes(records: Iterable[logging.LogRecord], codes: Iterable[st
 _REQUEST_ID_VALUE = re.compile(
     r"""((?i:x-request-id|request_id)['"]?\s*[:,]\s*['"])[0-9a-f]{32}(?=['"])"""
 )
-# RFC 3339 시각(줄의 `time`).
-_RFC3339 = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})")
+# `time` 키(줄의 `time`, JSON·repr 모양) 바로 뒤의 RFC 3339 시각 값. 다른 키의 시각이나 글 속의
+# 시각은 가리지 않는다(그 안의 인증번호는 그대로 검색된다).
+_TIME_VALUE = re.compile(
+    r"""(['"]time['"]\s*:\s*['"])"""
+    r"""\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})(?=['"])"""
+)
 # 요청 로그의 `duration_ms` 값.
 _DURATION_VALUE = re.compile(r"""(duration_ms['"]?\s*:\s*)\d+""")
 
@@ -213,5 +218,5 @@ _DURATION_VALUE = re.compile(r"""(duration_ms['"]?\s*:\s*)\d+""")
 def mask_random_log_values(text: str) -> str:
     """요청 id·시각·지속 시간 값만 표식으로 바꾼 글(위 모듈 설명). 다른 글은 그대로다."""
     text = _REQUEST_ID_VALUE.sub(r"\1<request-id>", text)
-    text = _RFC3339.sub("<time>", text)
+    text = _TIME_VALUE.sub(r"\1<time>", text)
     return _DURATION_VALUE.sub(r"\1<ms>", text)

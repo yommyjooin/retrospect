@@ -1,0 +1,854 @@
+<!--
+  시즌 관리(flows 10-B·10-C, flow-04-season.md C-1–C-23). 마당 "관리"에서 여는 종이 화면, 아래 탭 없음.
+  - 시즌 정보 줄: 시즌 이름 / 질문 / 공개일 / 공개일 질문 / 지난 시즌으로 / 누가. 고칠 수 없는 줄은 버튼이 아니고 값만 보인다(흐린 버튼 없음).
+  - 초대 링크 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
+  - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "시즌 닫기" / 닫힌 공개 전 "다시 열기".
+  - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
+  - 요청 이름은 계약 전 모의(manage-wire.ts, #171·#76). 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
+-->
+<script lang="ts">
+	import { PersonIcon } from '#lib/scene/index.js';
+	import Field from '#lib/ui/Field.svelte';
+	import { commonMessages } from '#lib/ui/messages.js';
+	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import { QUESTION_MAX, TITLE_MAX } from './create';
+	import DateTimeRows from './DateTimeRows.svelte';
+	import InviteSheet from './InviteSheet.svelte';
+	import type { VisibilityWire, ZoneWire } from './manage-wire';
+	import {
+		addQuestion,
+		closeSeason,
+		deleteQuestion,
+		deleteSeason,
+		findOwnedSeason,
+		isRevealed,
+		manageRules,
+		patchQuestion,
+		patchSeason,
+		questionEditable,
+		reopenSeason,
+		visibleBefore,
+		type ManageResult,
+		type OwnedQuestion,
+		type OwnedSeason
+	} from './owner';
+	import { createMessages as cm, manageMessages as m, visibilityNames, zoneNames } from './owner-messages';
+	import QuestionEditSheet from './QuestionEditSheet.svelte';
+	import { ZONES } from './question-sets';
+	import { DAY_MS, HOUR_MS, dateRange, dayLabel, seoulDate, timeLabel, toIso } from './when';
+	import WhoCards from './WhoCards.svelte';
+
+	type Props = {
+		season: OwnedSeason;
+		/** ← 마당으로 */
+		onback: () => void;
+		/** 닫았다 → 마당 + 토스트(10-C 화면 순서 3) */
+		onclosed: () => void;
+		/** 지웠다 → 시즌 탭(웹은 첫 주소) + 토스트 */
+		ondeleted: () => void;
+		onunauthorized: () => void;
+	};
+
+	let { season, onback, onclosed, ondeleted, onunauthorized }: Props = $props();
+
+	// 처음 값만 props에서 받는다. 그 뒤는 서버 응답으로 바뀐다
+	let s = $state<OwnedSeason>((() => season)());
+	let nowMs = $state(Date.now());
+	const rules = $derived(manageRules(s, nowMs));
+	const revealed = $derived(isRevealed(s, nowMs));
+	const revealQ = $derived(s.questions.find((q) => q.phase === 'after_reveal') ?? null);
+	const visible = $derived(visibleBefore(s));
+	const archived = $derived(s.questions.filter((q) => q.phase === 'before_reveal' && q.archived));
+	const grouped = $derived(
+		ZONES.map((z) => ({ zone: z, list: visible.filter((q) => (q.zone ?? 'present') === z) })).filter(
+			(g) => g.list.length > 0
+		)
+	);
+
+	let view = $state<'main' | 'questions'>('main');
+
+	type SheetState =
+		| { kind: 'title' }
+		| { kind: 'reveal' }
+		| { kind: 'transition' }
+		| { kind: 'revealQuestion' }
+		| { kind: 'who' }
+		| { kind: 'invite' }
+		| { kind: 'question'; q: OwnedQuestion }
+		| { kind: 'add' }
+		| { kind: 'deleteQuestion'; q: OwnedQuestion }
+		| { kind: 'last' }
+		| { kind: 'close'; instead: boolean }
+		| { kind: 'delete' }
+		| null;
+	let sheet = $state<SheetState>(null);
+	let busy = $state(false);
+	let error = $state('');
+
+	function open(next: SheetState) {
+		error = '';
+		nowMs = Date.now();
+		sheet = next;
+		if (next?.kind === 'title') titleValue = s.title;
+		if (next?.kind === 'reveal') whenValue = Date.parse(s.revealAt);
+		if (next?.kind === 'transition') whenValue = Date.parse(s.transitionAt);
+		if (next?.kind === 'who') whoValue = s.visibility;
+	}
+	const close = () => {
+		sheet = null;
+		error = '';
+	};
+
+	function failLine(res: ManageResult): string {
+		return res.kind === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine;
+	}
+
+	async function reload() {
+		const res = await findOwnedSeason(s.code);
+		if (res.kind === 'ok') s = res.season;
+		else if (res.kind === 'unauthorized') onunauthorized();
+		nowMs = Date.now();
+	}
+
+	/** 요청 하나: 성공이면 시즌을 바꾸고 true. 거절이면 시트 안 한 줄 */
+	async function run(req: () => Promise<ManageResult>, refused: (code: string) => string): Promise<boolean> {
+		if (busy) return false;
+		busy = true;
+		error = '';
+		const res = await req();
+		busy = false;
+		nowMs = Date.now();
+		if (res.kind === 'ok') {
+			s = res.season;
+			return true;
+		}
+		if (res.kind === 'unauthorized') {
+			onunauthorized();
+			return false;
+		}
+		if (res.kind === 'refused') {
+			error = refused(res.code);
+			if (['season_revealed', 'season_closed', 'others_answered'].includes(res.code)) void reload();
+			return false;
+		}
+		error = failLine(res);
+		return false;
+	}
+
+	// --- 시즌 이름 ---
+	let titleValue = $state('');
+	async function saveTitle() {
+		if (titleValue.trim() === '') {
+			error = cm.emptyTitle;
+			return;
+		}
+		if (await run(() => patchSeason(s.id, { title: titleValue.trim() }), () => cm.emptyTitle)) {
+			close();
+			showNotice(m.savedTitle);
+		}
+	}
+
+	// --- 공개일·전환일 ---
+	let whenValue = $state(0);
+	const revealRange = $derived(dateRange(nowMs));
+	const transitionRange = $derived({
+		min: seoulDate(Date.parse(s.revealAt) + DAY_MS),
+		max: seoulDate(Date.parse(s.revealAt) + 90 * DAY_MS)
+	});
+
+	async function saveReveal() {
+		// 지금 + 1시간 이후(12-05 Q6-7). 서버도 400 invalid_reveal_at
+		nowMs = Date.now();
+		if (!(whenValue >= nowMs + HOUR_MS)) {
+			error = m.withinHour;
+			return;
+		}
+		const ok = await run(
+			() => patchSeason(s.id, { reveal_at: toIso(whenValue) }),
+			(code) => (code === 'invalid_reveal_at' ? m.withinHour : m.refused)
+		);
+		if (ok) {
+			close();
+			showNotice(m.savedReveal);
+		}
+	}
+
+	async function saveTransition() {
+		const reveal = Date.parse(s.revealAt);
+		nowMs = Date.now();
+		if (!(whenValue > reveal && whenValue <= reveal + 90 * DAY_MS && whenValue > nowMs)) {
+			error = m.transitionRange;
+			return;
+		}
+		const ok = await run(
+			() => patchSeason(s.id, { transition_at: toIso(whenValue) }),
+			() => m.transitionRange
+		);
+		if (ok) {
+			close();
+			showNotice(m.savedTransition);
+		}
+	}
+
+	// --- 누가 ---
+	let whoValue = $state<VisibilityWire>('link');
+	async function saveWho() {
+		if (whoValue === s.visibility) {
+			close();
+			return;
+		}
+		const to = whoValue;
+		const ok = await run(
+			() => patchSeason(s.id, { visibility: to }),
+			(code) => (code === 'others_answered' ? m.whoRefused : m.refused)
+		);
+		if (!ok) return;
+		if (to === 'link') {
+			// 혼자 → 링크로 바꾸면 초대 시트를 띄운다(만든 직후와 같게, flows 10-B)
+			sheet = { kind: 'invite' };
+			showNotice(m.toLink);
+		} else {
+			close();
+			showNotice(m.toPrivate);
+		}
+	}
+
+	// --- 질문 ---
+	async function saveRevealQuestion(text: string) {
+		if (!revealQ) return;
+		const id = revealQ.id;
+		if (await run(() => patchQuestion(s.id, id, { text }), () => m.refused)) {
+			close();
+			showNotice(m.savedRevealQuestion);
+		}
+	}
+
+	async function saveQuestion(q: OwnedQuestion, text: string, zone: ZoneWire | null) {
+		const body: { text?: string; zone?: ZoneWire } = {};
+		if (text !== q.text) body.text = text;
+		if (zone !== null && zone !== q.zone) body.zone = zone;
+		if (!body.text && !body.zone) {
+			close();
+			return;
+		}
+		const ok = await run(
+			() => patchQuestion(s.id, q.id, body),
+			(code) => (code === 'question_locked' ? m.lockedAnswered : m.refused)
+		);
+		if (ok) {
+			close();
+			showNotice(m.savedQuestion);
+		}
+	}
+
+	async function addOne(text: string, zone: ZoneWire | null) {
+		const ok = await run(
+			() => addQuestion(s.id, { text, zone: zone ?? 'present' }),
+			(code) => (code === 'too_many_questions' ? cm.thirty : m.refused)
+		);
+		if (ok) {
+			close();
+			showNotice(m.addedQuestion);
+		}
+	}
+
+	async function archive(q: OwnedQuestion) {
+		if (visible.length <= 1) {
+			// 마지막 질문은 보관도 안내 시트로(❓Q5-13 추천)
+			open({ kind: 'last' });
+			return;
+		}
+		if (await run(() => patchQuestion(s.id, q.id, { archived: true }), () => m.refused)) {
+			close();
+			showNotice(m.archived);
+		}
+	}
+
+	async function unarchive(q: OwnedQuestion) {
+		error = '';
+		const ok = await run(
+			() => patchQuestion(s.id, q.id, { archived: false }),
+			(code) => (code === 'too_many_questions' ? m.archiveThirty : m.refused)
+		);
+		showNotice(ok ? m.unarchived : error || commonMessages.serverLine);
+	}
+
+	function askDelete(q: OwnedQuestion) {
+		if (q.phase === 'before_reveal' && visible.length <= 1 && !q.archived) open({ kind: 'last' });
+		else open({ kind: 'deleteQuestion', q });
+	}
+
+	async function confirmDeleteQuestion(q: OwnedQuestion) {
+		if (busy) return;
+		busy = true;
+		const res = await deleteQuestion(s.id, q.id);
+		busy = false;
+		if (res.kind === 'ok') {
+			s = res.season;
+			close();
+			showNotice(m.deletedQuestion);
+		} else if (res.kind === 'unauthorized') onunauthorized();
+		else if (res.kind === 'refused' && res.code === 'last_question') open({ kind: 'last' });
+		else error = res.kind === 'refused' ? m.refused : failLine(res);
+	}
+
+	// --- 닫기·다시 열기·지우기(10-C) ---
+	async function confirmClose() {
+		if (busy) return;
+		busy = true;
+		const res = await closeSeason(s.id);
+		busy = false;
+		if (res.kind === 'ok') {
+			sheet = null;
+			showNotice(m.closed);
+			onclosed();
+		} else if (res.kind === 'unauthorized') onunauthorized();
+		else error = res.kind === 'refused' ? m.refused : failLine(res);
+	}
+
+	async function reopen() {
+		if (busy) return;
+		busy = true;
+		const res = await reopenSeason(s.id);
+		busy = false;
+		nowMs = Date.now();
+		if (res.kind === 'ok') {
+			s = res.season;
+			showNotice(m.reopened);
+		} else if (res.kind === 'unauthorized') onunauthorized();
+		else {
+			showNotice(res.kind === 'refused' ? m.refused : failLine(res));
+			void reload();
+		}
+	}
+
+	async function confirmDelete() {
+		if (busy) return;
+		busy = true;
+		const res = await deleteSeason(s.id);
+		busy = false;
+		if (res.kind === 'deleted') {
+			sheet = null;
+			showNotice(m.deleted);
+			ondeleted();
+		} else if (res.kind === 'others_answered') {
+			// 지우는 사이 누가 남겼다: 닫기 확인 시트로(C-19)
+			open({ kind: 'close', instead: true });
+			void reload();
+		} else if (res.kind === 'unauthorized') onunauthorized();
+		else error = res.kind === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine;
+	}
+
+	function toDeleteSeason() {
+		view = 'main';
+		open(rules.bottom === 'delete' ? { kind: 'delete' } : { kind: 'close', instead: false });
+	}
+
+	const whenText = (iso: string) => `${dayLabel(Date.parse(iso), nowMs)} ${timeLabel(Date.parse(iso))}`;
+	const firstQuestion = $derived(visible[0]?.text ?? '');
+</script>
+
+{#snippet row(label: string, value: string, editable: boolean, onclick: () => void)}
+	{#if editable}
+		<button type="button" class="row" {onclick}>
+			<span class="key">{label}</span>
+			<span class="val">{value}</span>
+			<span class="arr" aria-hidden="true">›</span>
+		</button>
+	{:else}
+		<div class="row locked">
+			<span class="key">{label}</span>
+			<span class="val">{value}</span>
+		</div>
+	{/if}
+{/snippet}
+
+<div class="manage surface-paper">
+	{#if view === 'main'}
+		<header class="gh">
+			<button type="button" class="icon" aria-label={m.back} onclick={onback}>
+				<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
+					><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
+				>
+			</button>
+			<h1>{m.title}</h1>
+		</header>
+		<main class="body">
+			<section class="block" aria-labelledby="info-h">
+				<div class="bh">
+					<h2 class="label" id="info-h">{m.info}</h2>
+					{#if s.closed}<span class="tag">{m.closedTag}</span>{/if}
+				</div>
+				<div class="rows">
+					{@render row(m.rowTitle, s.title, rules.title, () => open({ kind: 'title' }))}
+					{@render row(m.rowQuestions, firstQuestion, true, () => (view = 'questions'))}
+					{@render row(m.rowReveal, whenText(s.revealAt), rules.revealAt, () => open({ kind: 'reveal' }))}
+					{@render row(m.rowRevealQuestion, revealQ?.text ?? '', rules.revealQuestion && revealQ !== null, () =>
+						open({ kind: 'revealQuestion' })
+					)}
+					{@render row(m.rowTransition, whenText(s.transitionAt), rules.transitionAt, () =>
+						open({ kind: 'transition' })
+					)}
+					{@render row(m.rowWho, visibilityNames[s.visibility].name, rules.visibility, () => open({ kind: 'who' }))}
+				</div>
+			</section>
+			{#if rules.invite}
+				<button type="button" class="btn line" onclick={() => open({ kind: 'invite' })}>{m.invite}</button>
+			{/if}
+			<section class="block" aria-labelledby="people-h">
+				<h2 class="label" id="people-h">{m.people}</h2>
+				<ul class="people" role="list">
+					{#each s.people as p (p.nickname)}
+						<li>
+							<span class="face"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
+							<span class="pn" title={p.nickname}>{p.nickname}</span>
+							{#if p.isMe}<span class="me">{m.me}</span>{/if}
+						</li>
+					{/each}
+				</ul>
+				<p class="note">{m.peopleLine}</p>
+			</section>
+			<div class="bottom">
+				{#if rules.bottom === 'delete'}
+					<button type="button" class="dl" onclick={() => open({ kind: 'delete' })}>{m.delete}</button>
+				{:else if rules.bottom === 'close'}
+					<button type="button" class="dl" onclick={() => open({ kind: 'close', instead: false })}>{m.close}</button>
+				{:else if rules.bottom === 'reopen'}
+					<button type="button" class="btn line" onclick={reopen}>{m.reopen}</button>
+				{/if}
+			</div>
+		</main>
+	{:else}
+		<header class="gh">
+			<button type="button" class="icon" aria-label={m.info} onclick={() => (view = 'main')}>
+				<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
+					><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
+				>
+			</button>
+			<h1>{m.questionsTitle}</h1>
+		</header>
+		<main class="body">
+			{#each grouped as g (g.zone)}
+				<section class="zone" aria-labelledby="mz-{g.zone}">
+					<h2 class="label" id="mz-{g.zone}">{zoneNames[g.zone]}</h2>
+					<ul class="qs">
+						{#each g.list as q (q.id)}
+							<li>
+								<button type="button" class="qcard" onclick={() => open({ kind: 'question', q })}>
+									<span class="qt">{q.text}</span>
+									<span class="arr" aria-hidden="true">›</span>
+								</button>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/each}
+			{#if rules.addQuestions}
+				{#if visible.length < QUESTION_MAX}
+					<button type="button" class="btn line" onclick={() => open({ kind: 'add' })}>{cm.addQuestion}</button>
+				{:else}
+					<p class="note strong">{cm.thirty}</p>
+				{/if}
+			{/if}
+			{#if archived.length > 0}
+				<section class="zone" aria-labelledby="mz-archived">
+					<h2 class="label" id="mz-archived">{m.archivedLabel}</h2>
+					<ul class="qs">
+						{#each archived as q (q.id)}
+							<li class="arch">
+								<span class="qt">{q.text}</span>
+								{#if visible.length < QUESTION_MAX}
+									<button type="button" class="btn line sm" disabled={busy} onclick={() => unarchive(q)}
+										>{m.unarchive}</button
+									>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+					{#if visible.length >= QUESTION_MAX}<p class="note">{m.archiveThirty}</p>{/if}
+				</section>
+			{/if}
+		</main>
+	{/if}
+</div>
+
+{#if sheet?.kind === 'title'}
+	<Sheet title={m.titleSheet} onclose={close}>
+		<div class="sb">
+			<Field label={m.rowTitle} maxlength={TITLE_MAX} autocomplete="off" bind:value={titleValue} {error} />
+			<button type="button" class="btn primary" disabled={busy} onclick={saveTitle}>{m.save}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'reveal'}
+	<Sheet title={m.revealSheet} onclose={close}>
+		<div class="sb">
+			<p class="lead">{m.revealSheetLine}</p>
+			<DateTimeRows
+				bind:value={whenValue}
+				{nowMs}
+				min={revealRange.min}
+				max={revealRange.max}
+				{error}
+				onchange={() => (error = '')}
+			/>
+			<button type="button" class="btn primary" disabled={busy} onclick={saveReveal}>{m.save}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'transition'}
+	<Sheet title={m.transitionSheet} onclose={close}>
+		<div class="sb">
+			<p class="lead">{m.transitionSheetLine}</p>
+			<DateTimeRows
+				bind:value={whenValue}
+				{nowMs}
+				min={transitionRange.min}
+				max={transitionRange.max}
+				{error}
+				onchange={() => (error = '')}
+			/>
+			<button type="button" class="btn primary" disabled={busy} onclick={saveTransition}>{m.save}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'revealQuestion' && revealQ}
+	<QuestionEditSheet
+		title={m.revealQuestionSheet}
+		line={cm.revealQuestionLine}
+		text={revealQ.text}
+		zone={null}
+		submit={m.save}
+		{busy}
+		{error}
+		onsubmit={(text: string) => saveRevealQuestion(text)}
+		onclose={close}
+	/>
+{:else if sheet?.kind === 'who'}
+	<Sheet title={m.whoSheet} onclose={close}>
+		<div class="sb">
+			<WhoCards bind:value={whoValue} label={m.whoSheet} />
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button type="button" class="btn primary" disabled={busy} onclick={saveWho}>{m.save}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'invite'}
+	<InviteSheet code={s.code} onclose={close} />
+{:else if sheet?.kind === 'add'}
+	<QuestionEditSheet
+		title={cm.addTitle}
+		text=""
+		zone="present"
+		zoneLabel={cm.addZoneLabel}
+		submit={cm.add}
+		{busy}
+		{error}
+		onsubmit={addOne}
+		onclose={close}
+	/>
+{:else if sheet?.kind === 'question'}
+	{@const q = sheet.q}
+	{@const editable = questionEditable(s, q, nowMs)}
+	<QuestionEditSheet
+		title={editable ? cm.editTitle : m.lockedTitle}
+		text={q.text}
+		zone={editable ? (q.zone ?? 'present') : null}
+		{editable}
+		lockedLine={revealed ? m.lockedRevealed : s.closed ? m.lockedClosed : m.lockedAnswered}
+		submit={editable ? m.save : undefined}
+		{busy}
+		{error}
+		onsubmit={(text: string, zone: ZoneWire | null) => saveQuestion(q, text, zone)}
+		onclose={close}
+	>
+		{#snippet actions()}
+			<button type="button" class="btn line" disabled={busy} onclick={() => archive(q)}>{m.archive}</button>
+			<button type="button" class="btn dl" onclick={() => askDelete(q)}>{m.deleteQuestion}</button>
+		{/snippet}
+	</QuestionEditSheet>
+{:else if sheet?.kind === 'deleteQuestion'}
+	{@const q = sheet.q}
+	<Sheet title={m.deleteQuestionTitle} onclose={close}>
+		<div class="sb">
+			{#if q.hasAnswers}<p class="lead">{m.deleteQuestionLine}</p>{/if}
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button type="button" class="btn danger" disabled={busy} onclick={() => confirmDeleteQuestion(q)}
+				>{m.deleteConfirm}</button
+			>
+			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'last'}
+	<Sheet title={m.lastTitle} onclose={close}>
+		<div class="sb">
+			<p class="lead">{m.lastLine}</p>
+			<button type="button" class="btn line" onclick={toDeleteSeason}>{m.toDeleteSeason}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'close'}
+	<Sheet title={m.closeTitle} onclose={close}>
+		<div class="sb">
+			<p class="lead">{sheet.instead ? m.closeInstead : m.closeLine}</p>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button type="button" class="btn primary" disabled={busy} onclick={confirmClose}>{m.close}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+		</div>
+	</Sheet>
+{:else if sheet?.kind === 'delete'}
+	<Sheet title={m.deleteTitle} onclose={close}>
+		<div class="sb">
+			<p class="lead">{m.deleteLine}</p>
+			{#if error}<p class="error" role="alert">{error}</p>{/if}
+			<button type="button" class="btn danger" disabled={busy} onclick={confirmDelete}>{m.deleteConfirm}</button>
+			<button type="button" class="btn line" onclick={close}>{m.keep}</button>
+		</div>
+	</Sheet>
+{/if}
+
+<style>
+	.manage {
+		min-height: 100dvh;
+		background: var(--paper);
+		color: var(--tx);
+	}
+	.gh {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		min-height: 56px;
+		padding: 0 8px;
+		background: var(--paper);
+	}
+	.gh h1 {
+		font: 400 var(--fs-5) / var(--lh-title) var(--f-title);
+		color: var(--tx);
+	}
+	.icon {
+		width: 48px;
+		height: 48px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		cursor: pointer;
+	}
+	.body {
+		display: flex;
+		flex-direction: column;
+		gap: 24px;
+		padding: 8px var(--pad) 48px;
+	}
+	.block,
+	.zone {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.bh {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.label {
+		font: var(--t-label);
+		color: var(--tx);
+	}
+	.tag {
+		padding: 2px 8px;
+		border: 1.5px solid var(--ink);
+		border-radius: 999px;
+		font: var(--t-meta-strong);
+		color: var(--ink);
+	}
+	.rows {
+		display: flex;
+		flex-direction: column;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: #fff;
+		overflow: hidden;
+	}
+	.row {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		min-height: var(--row-h);
+		padding: 10px 14px;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		text-align: left;
+		font: inherit;
+	}
+	button.row {
+		cursor: pointer;
+	}
+	.row + .row {
+		border-top: 1px solid var(--hair);
+	}
+	.key {
+		flex: none;
+		width: 96px;
+		font: var(--t-label);
+		color: var(--sub);
+	}
+	.val {
+		flex: 1;
+		min-width: 0;
+		font: var(--t-body);
+		color: var(--ink);
+		overflow-wrap: anywhere;
+	}
+	.locked .val {
+		color: var(--sub);
+	}
+	.arr {
+		font: var(--t-row);
+		color: var(--sub);
+	}
+	.people {
+		list-style: none;
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 12px 8px;
+	}
+	.people li {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 4px;
+		min-width: 0;
+	}
+	.face {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		height: 48px;
+	}
+	.pn {
+		max-width: 100%;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+		font: var(--t-meta);
+		color: var(--ink);
+	}
+	.me {
+		font: var(--t-pixel);
+		font-size: var(--fs-1);
+		color: var(--ink);
+	}
+	.note {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.note.strong {
+		color: var(--tx);
+	}
+	.bottom {
+		display: flex;
+		justify-content: center;
+		padding-top: 8px;
+	}
+	.qs {
+		list-style: none;
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.qcard {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		min-height: 56px;
+		padding: 10px 12px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: #fff;
+		color: var(--ink);
+		text-align: left;
+		box-shadow: 0 3px 0 var(--ink);
+		cursor: pointer;
+	}
+	.qt {
+		flex: 1;
+		min-width: 0;
+		font: var(--t-body);
+		color: var(--ink);
+	}
+	.arch {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 8px 8px 8px 12px;
+		border: 2px dashed var(--line);
+		border-radius: var(--r);
+	}
+	.lead {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.error {
+		font: var(--t-error);
+		color: var(--err);
+	}
+	.sb {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding-bottom: 24px;
+	}
+	.btn,
+	.dl {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 48px;
+		padding: 0 16px;
+		cursor: pointer;
+	}
+	.btn {
+		width: 100%;
+		min-height: var(--btn-h);
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button);
+	}
+	.btn.primary {
+		background: var(--cta);
+		color: var(--cta-ink);
+		box-shadow: var(--shadow);
+	}
+	.btn.line {
+		min-height: 48px;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-button-s);
+	}
+	.btn.sm {
+		width: auto;
+		flex: none;
+	}
+	.btn.danger {
+		background: var(--err);
+		color: #fff;
+	}
+	.dl {
+		border: 0;
+		background: none;
+		color: var(--err);
+		font: var(--t-button-s);
+		text-decoration: underline;
+	}
+	.btn:disabled {
+		border-style: dashed;
+		color: var(--sub);
+		box-shadow: none;
+		cursor: default;
+	}
+</style>

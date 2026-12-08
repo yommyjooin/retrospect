@@ -148,6 +148,40 @@ type = "protected"
 protected_modules = ["app.features.accounts.api", "app.features.accounts.service"]
 allowed_importers = ["app.features.accounts"]
 
+[[tool.importlinter.contracts]]
+name = "client_reports 내부 모듈은 client_reports 안에서만"
+type = "protected"
+protected_modules = ["app.features.client_reports.api"]
+allowed_importers = ["app.features.client_reports"]
+
+# 클라이언트 보고(contracts/client-reports.md)는 DB·키셋·문자 발송기를 쓰지 않고 다른 기능과 엮이지
+# 않는다(준비 안 됨에서도 동작). 간접 import까지 기계로 막는다.
+[[tool.importlinter.contracts]]
+name = "client_reports는 DB·키셋·문자·설정·다른 기능을 import하지 않는다"
+type = "forbidden"
+source_modules = ["app.features.client_reports"]
+forbidden_modules = [
+    "app.features.auth",
+    "app.features.seasons",
+    "app.features.answers",
+    "app.features.accounts",
+    "app.db",
+    "app.security",
+    "app.sms",
+    "app.config",
+]
+
+[[tool.importlinter.contracts]]
+name = "다른 기능은 client_reports를 import하지 않는다"
+type = "forbidden"
+source_modules = [
+    "app.features.auth",
+    "app.features.seasons",
+    "app.features.answers",
+    "app.features.accounts",
+]
+forbidden_modules = ["app.features.client_reports"]
+
 # ---------- tests ----------
 [tool.pytest.ini_options]
 pythonpath = ["."]
@@ -168,6 +202,7 @@ source_paths = ["app/"]
 # #46: 규칙 모듈은 코어(locks, clock, limits, text)와 기능별 service.py·rules.py(#172)다. app/core/http.py와
 # app/core/openapi.py는 옮기기 전(app/api/*)처럼 대상 밖이다.
 # app/features/auth/web_session.py: 인증 출처·CSRF·쿠키 규칙(#80). 보안 규칙이라 함께 뮤테이션한다.
+# app/features/client_reports/api.py: 보고 거르기·횟수 창·UA 규칙(#80 항목 8). 개인정보 거르기라 함께.
 only_mutate = [
     "app/core/locks.py",
     "app/core/clock.py",
@@ -176,6 +211,7 @@ only_mutate = [
     "app/features/*/service.py",
     "app/features/*/rules.py",
     "app/features/auth/web_session.py",
+    "app/features/client_reports/api.py",
     "app/security/*",
     "app/invite_codes.py",
     "app/sms.py",

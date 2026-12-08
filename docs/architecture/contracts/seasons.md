@@ -6,7 +6,7 @@
 - 상태: 확정
 - 관련 기능(features.json id): `season-create`
 - 관련 요구사항: `docs/product/requirements/season-create.md`
-- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21)
+- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21)
 - 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
 
 ## 범위
@@ -21,7 +21,7 @@
 - 환경 변수: `DATABASE_URL`, `PHONE_AEAD_KEYSET`, `PHONE_MAC_KEYSET` (auth 계약과 같다).
 - `app.main.create_app(*, sms_sender=None, clock=None, invite_code_factory: Callable[[], str] | None = None) -> FastAPI`
   - `sms_sender`, `clock`은 auth 계약과 같다. 이 계약의 모든 시간 규칙(공개일 범위, `created_at`, 생성 횟수 창)은 `clock`으로 판단한다. DB의 `now()`를 쓰지 않는다.
-  - `clock`이 시간대 없는(naive) 값을 돌려주면: `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}`, `PUT /seasons/{season_id}/reveal-at`, `PUT /seasons/{season_id}/visibility` 모두에서 `Authorization` 헤더가 없거나 형식이 맞지 않으면 `401`이다. 형식이 맞다 = 스킴 이름이 대소문자 구분 없이 `Bearer`이고, 공백 하나 이상 뒤에 공백 아닌 글자가 1자 이상 있다(auth 계약 `GET /auth/me`와 같은 규칙). 형식이 맞는 토큰이 있으면 세션 만료 판단에 시각이 필요하므로 토큰이 맞든 틀리든 본문 검사보다 먼저 `503 {"error": "unavailable"}`이다. `GET /invites/{code}`의 응답은 `clock`을 쓰지 않으므로 영향이 없다(`clock`은 `events-and-logs.md` `invite_opened`의 `season_phase` 값에만 쓰고, naive여도 응답은 그대로다).
+  - `clock`이 시간대 없는(naive) 값을 돌려주면: `POST /seasons`, `GET /seasons`, `GET /seasons/{season_id}`, `PUT /seasons/{season_id}/reveal-at`, `PUT /seasons/{season_id}/visibility` 모두에서 `Authorization` 헤더가 없거나 형식이 맞지 않으면 `401`이다. 형식이 맞다 = 스킴 이름이 대소문자 구분 없이 `Bearer`이고, 공백 하나 이상 뒤에 공백 아닌 글자가 1자 이상 있다(auth 계약 `GET /auth/me`와 같은 규칙). 형식이 맞는 토큰이 있으면 세션 만료 판단에 시각이 필요하므로 토큰이 맞든 틀리든 본문 검사보다 먼저 `503 {"error": "unavailable"}`이다. `GET /invites/{code}`는 형식이 맞는 코드로 시즌을 찾은 뒤 `clock`이 naive이거나 예외를 올리면 `503 {"error": "unavailable"}`이다(#137: 공개 전 공개일 질문 숨기기에 시각이 필요하다). 형식이 틀린 코드의 `404`, 없는 코드·`private` 시즌의 `404`는 `clock`과 상관없이 그대로다.
   - `invite_code_factory`는 정규형 초대 코드(아래 "초대 코드") 하나를 돌려주는 함수다. `None`이면 `app.invite_codes.generate_invite_code`를 쓴다. 테스트에서 코드 충돌을 만들 때 쓴다. 검사(400)와 생성 횟수(429)를 통과한 요청에서만 부른다. 정규형이 아닌 값을 돌려주는 경우는 정하지 않는다(믿는 입력).
 - 준비 실패와 DB 오류는 auth 계약과 같다: 시작할 때 DB 엔진이나 `PhoneCrypto`가 준비되지 않으면 아래 엔드포인트는 모두 `503 {"error": "unavailable"}`이고 이 `503`이 400/401/404보다 먼저다. 그다음이 쿠키 출처의 CSRF `403`(auth 계약 "웹 세션")이고, 그 뒤 400/401/404다. 처리 중 DB 오류는 `503`이다.
 
@@ -93,12 +93,14 @@
   "theme": str | null,
   "object_type": "tree",
   "reveal_at": str,
-  "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...],  // position 오름차순
+  "questions": [{"id": str (UUID), "position": int, "text": str | null, "answer_phase": "before_reveal" | "after_reveal"}, ...],  // position 오름차순. text가 null인 때는 아래
   "people_count": int,  // 함께한 사람 수(contracts/answers.md 용어). 0 이상
   "owner_nickname": str | null  // 시즌 주인의 지금 nickname(#99, 12-06 10차). 주인이 없거나(owner_user_id NULL) 주인의 nickname이 NULL이면 null
 }
 ```
 
+- 공개 전 공개일 질문 숨기기(#137, 12-05 대표 결정 F, flows.md C-36): 공개 전(`clock() < reveal_at`)에는 `answer_phase`가 `"after_reveal"`인 질문의 `text`가 `null`이다. 그 질문의 `id`, `position`, `answer_phase`는 그대로 준다. 공개(`clock() >= reveal_at`)부터는 `text`가 저장된 글이다. `"before_reveal"` 질문의 `text`는 공개 전후 모두 저장된 글이다. 보는 사람(로그인 여부, 시즌 주인·참여자 여부)과 상관없이 같다. 시즌 주인은 `SeasonDetail`(`GET /seasons`, `GET /seasons/{season_id}`, `POST /seasons` 응답)로 문장을 받는다. `SeasonDetail`의 `text`는 늘 저장된 글이다.
+- `InviteSeason`을 주는 요청(`GET /invites/{code}`, `contracts/answers.md` `GET /invites/{code}/summary`)이 공개 전이면, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 `"after_reveal"` 질문의 `text` 값이 없다(#137). 같은 글의 `"before_reveal"` 질문이 같은 시즌에 있으면 그 행의 글은 판정에서 뺀다.
 - `SeasonDetail`의 `contribute_closes_at`, `past_season_at`은 응답 시점의 `reveal_at`에서 계산한다. 공개일을 바꾸면(`PUT /seasons/{season_id}/reveal-at`) 두 값도 함께 바뀐다(12-05 Q6-7). 주인이 지난 시즌 전환 시각을 따로 정하는 기능이 생기면 `past_season_at`의 규칙은 그 계약에서 바꾼다(flows.md ❓Q6-10). 시즌 주인이 바꾸는 기능이 없는 지금은 늘 `reveal_at + 14일`이다.
 - `owner_nickname`은 응답 시점의 `User.nickname` 값 그대로다(저장된 정리 값). 주인이 닉네임을 바꾸면 그 뒤 요청부터 새 값이 나온다.
 - 시즌 주인 닉네임은 N1(남의 닉네임은 그 시즌 함께한 사람·시즌 주인에게만)의 유일한 예외다. 초대 말풍선("{주인}님이 회고에 초대했어요")에 쓴다. 로그인 전·함께하지 않은 사람에게도 준다(12-06 10차 대표 결정).
@@ -146,7 +148,7 @@
 - 혼자 시즌(`"private"`)은 이 엔드포인트에서 시즌 주인에게도 `404`다(이 엔드포인트는 보는 사람을 모른다). 혼자 시즌의 주인은 `contracts/answers.md`의 `/invites/{code}/summary`·`/invites/{code}/answers`(로그인)로 시즌을 연다. 그 규칙은 아래 "혼자 시즌의 초대 코드 경로".
 - 오류: 형식이 틀림(`ValueError`), 없는 코드, `visibility`가 `"private"` → 모두 `404 {"error": "not_found"}`. 어느 경우인지 구분할 수 없다.
 - 형식이 틀린 코드는 DB를 거치지 않고 `404`다(준비된 앱에서 DB 오류 중이어도 `404`). 형식이 맞는 코드는 DB 오류면 `503`.
-- 공개일 전이든 후든 응답 모양은 같다. 이 엔드포인트는 답 본문을 어떤 경우에도 내려주지 않는다.
+- 공개일 전이든 후든 응답 모양(키)은 같다. 공개 전에는 `"after_reveal"` 질문의 `text`가 `null`이다(`InviteSeason`). 이 엔드포인트는 답 본문을 어떤 경우에도 내려주지 않는다.
 - 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 시즌 주인이 아닌 계정의 `nickname`이 없고, 어떤 계정(주인 포함)의 `nickname_key`·`icon_key`도 없고, 한 행에 어떤 계정(주인 포함)의 아이콘 9개 값이 모두 함께 나오지 않는다(#76, 12-06 대표. 주인 `nickname`만 예외, #99 12-06 10차). 주인의 `nickname_key`가 주인의 `nickname`과 글자가 같으면(예: 소문자 영문·한글만인 닉네임) 그 글자는 주인 `nickname`으로 보고 판정에서 뺀다. 이때도 결과 행에 주인 `nickname_key` 열의 값을 싣는 SELECT는 없어야 한다(하위 질의 안에서만 쓰고 결과 행에 나오지 않으면 괜찮다. 판정은 그 열 값만 다른 표지로 바꿔 다시 실행했을 때 결과 행에 표지가 나오는지로 한다).
 - `200`이면 `events-and-logs.md`의 `invite_opened` 이벤트 줄이 하나 남는다. 시즌 id는 이벤트 줄에만 있고 응답(`InviteSeason`)에는 그대로 없다.
 
@@ -248,6 +250,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 공개일: `clock()`과 같음 → `400`. `clock()` + 1마이크로초 → 성공. `clock()` + 365일 → 성공. `clock()` + 365일 + 1마이크로초 → `400`.
 - 생성 횟수: 20번째 → 성공, 21번째 → `429`. 첫 시즌의 `created_at`에서 정확히 86400초 지나면 다시 성공.
 - 응답 본문 어디에도 시즌 주인의 번호 원문·가린 번호가 나오지 않는다(`SeasonDetail`, `InviteSeason` 모두).
+- 공개일 질문 문장(#137): `InviteSeason`에서 `"after_reveal"` 질문의 `text`는 `reveal_at - 1마이크로초`에 `null`, `reveal_at`에 저장된 글. 같은 시즌의 `SeasonDetail`은 두 시각 모두 저장된 글.
 - 닫힌 시즌이 생기면(flows.md 10-C) 두 `PUT`에 닫힌 시즌 규칙(공개일 바꾸기 `409`)을 그 계약에서 더한다.
 - 공개일 바꾸기(#172): 새 값 `clock() + 1시간` → 성공, `clock() + 1시간 - 1마이크로초` → `400`. `clock() + 365일` → 성공, `+ 1마이크로초` → `400`. 지금 `reveal_at - 1마이크로초`에 바꾸기 → 범위 안이면 성공, 지금 `reveal_at`에 → `409 season_revealed`.
 - `contribute_closes_at`은 정확히 `reveal_at` − 259,200초, `past_season_at`은 정확히 `reveal_at` + 1,209,600초다(마이크로초까지 같은 시각). 만든 직후와 공개일을 바꾼 뒤 모두 같다.

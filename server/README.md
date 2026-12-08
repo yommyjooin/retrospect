@@ -110,6 +110,22 @@ curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
   -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type, x-client'  # 200
 ```
 
+### 클라이언트 보고 (`POST /client-reports`, 계약: `contracts/client-reports.md`, #80)
+
+- 웹이 화면 보기·Web Vitals·클라이언트 오류를 보낸다. 인증·쿠키·CSRF를 보지 않고 DB 없이(준비 안 됨이어도)
+  동작한다. 응답은 언제나 `204`(본문 없음)이고 무엇을 버렸는지 알려 주지 않는다.
+- 받은 항목마다 `page_view`·`web_vital`·`client_error` 줄 하나(로거 `app.client_reports`). 오류 메시지·스택은
+  서버에서 다시 거른다. IP·User-Agent 원문은 어느 줄에도 없다.
+- 상한: 본문 16384바이트, 항목 20개, 같은 IP 키(`X-Forwarded-For` 첫 값)에서 60초에 30번. 횟수 창과 버린 수는
+  앱마다 메모리이고, 버린 수는 분이 바뀔 때·앱이 끝날 때 `report_drop` 줄로 남는다.
+- 웹 라우트를 더하면 `app/features/client_reports/api.py`의 `WEB_ROUTES`도 같은 PR에서 바꾼다
+  (`tests/unit/test_client_reports_internals.py`가 `web/src/routes`와 같은지 본다).
+
+```bash
+curl -i -X POST localhost:8080/client-reports -H 'Content-Type: text/plain;charset=UTF-8' \
+  -d '{"platform":"web","build":"dev","signed_in":false,"items":[{"type":"page_view","route":"/"}]}'  # 204
+```
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.

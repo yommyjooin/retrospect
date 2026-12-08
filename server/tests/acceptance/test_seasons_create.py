@@ -1371,7 +1371,7 @@ def test_the_invite_code_factory_is_called_once_for_an_accepted_request_without_
 
 
 # naive clock: 헤더 없음·Bearer 형식이 아님 → 401. 형식이 맞는 토큰이면 맞든 틀리든 503이
-# 본문 검사보다 먼저다. `/invites`는 영향이 없다.
+# 본문 검사보다 먼저다. `/invites`는 찾은 시즌이 있으면 503(#137, 위 테스트).
 
 NOT_BEARER = [
     pytest.param(None, id="no-header"),
@@ -1433,18 +1433,17 @@ async def test_with_a_naive_clock_an_unknown_well_formed_token_is_503_not_401(
     assert await season_and_question_counts(auth_db) == (0, 0)
 
 
-def test_a_naive_clock_does_not_affect_opening_a_season_by_invite_code(
+def test_a_naive_clock_makes_opening_an_existing_season_by_invite_code_503_but_404s_stay(
     api: SeasonApi, season_app_factory: SeasonAppFactory
 ) -> None:
+    # #137: 형식이 맞는 코드로 시즌을 찾은 뒤 clock이 naive면 503. 형식이 틀린·없는 코드는 404.
     token, _ = api.login_user()
     season = create_ok(api, token)
     naive = season_app_factory(app_clock=NaiveClock())
-    expected = api.invite(season["invite_code"])
-    assert expected.status_code == 200
     for headers in (None, {"Authorization": f"Bearer {token}"}):
         r = naive.invite(season["invite_code"], headers=headers)
-        assert r.status_code == 200, r.text
-        assert r.json() == expected.json()
+        assert r.status_code == 503, r.text
+        assert r.json() == {"error": "unavailable"}
         missing = naive.invite("ZZZZ-ZZZZ" if season["invite_code"] != "ZZZZ-ZZZZ" else "YYYY-YYYY")
         assert missing.status_code == 404
         assert missing.json() == {"error": "not_found"}

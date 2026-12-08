@@ -4,6 +4,10 @@
   - 공개일 질문(answer_phase after_reveal)은 공개 전에 없다(flows 2, #89 PM 결정: 처음 온 사람에게도 숨김).
   - 없는 것: 개수, n/m, 진행 막대, 남의 답 본문·개수, 구역 머리글(계약에 구역 칸이 없다).
   - 시트 제목은 칸을 바꿔도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀜, #89 보고).
+  - 흐름 02(#168): 나만 보는 답은 칩 "내 답" 그대로, 줄 이름만 "…, 나만 보는 내 답 열기"(4-5).
+    [질문] 칸은 내 답 목록(나만 보기 상태)이 있어야 그린다. 못 받으면 칸 안 한 줄 + "다시 시도하기"(2-6), 틀린 칩을 그리지 않는다.
+    [함께한 사람]은 시즌 요약으로 따로 그린다: 남기기 전 한 줄 + "초대 링크 보내기"(2-3), 남긴 뒤 나 → 가나다순 + 맨 아래 초대 링크(2-4).
+    사람 줄을 누르면 onperson(2-5: 시트가 닫히고 마당에 그 사람 말풍선). 초대 링크는 로그인한 사람에게만(flows 0-15).
 -->
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
@@ -14,16 +18,43 @@
 
 	type Props = {
 		questions: readonly SeasonQuestion[];
-		/** 내 답이 있는 질문 id */
-		answered: ReadonlySet<string>;
+		/** 내 답이 있는 질문 id → 나만 보는 답인가 */
+		mine: ReadonlyMap<string, boolean>;
+		/** [질문] 칸 불러오기 상태(내 답 목록). failed면 2-6 */
+		questionsState: 'ready' | 'loading' | 'failed';
 		/** 서버가 준 함께한 사람(볼 수 있는 계정일 때만 있다) */
 		participants: readonly SeasonParticipant[];
+		/** 초대 링크 보내기를 둔다(로그인한 사람) */
+		canInvite: boolean;
 		size?: SheetSize;
 		onclose: () => void;
 		onpick: (question: SeasonQuestion) => void;
+		/** 2-6 다시 시도하기 */
+		onretry: () => void;
+		/** [함께한 사람] 줄을 눌렀다 */
+		onperson: (nickname: string) => void;
+		oninvite: () => void;
 	};
 
-	let { questions, answered, participants, size = $bindable('base'), onclose, onpick }: Props = $props();
+	let {
+		questions,
+		mine,
+		questionsState,
+		participants,
+		canInvite,
+		size = $bindable('base'),
+		onclose,
+		onpick,
+		onretry,
+		onperson,
+		oninvite
+	}: Props = $props();
+
+	function rowLabel(q: SeasonQuestion): string {
+		const p = mine.get(q.id);
+		if (p === undefined) return messages.rowWrite(q.text);
+		return p ? messages.rowPrivate(q.text) : messages.rowMine(q.text);
+	}
 
 	const shown = $derived(
 		[...questions].filter((q) => q.phase === 'before_reveal').sort((a, b) => a.position - b.position)
@@ -86,35 +117,41 @@
 	</div>
 	<div id="{uid}-panel" role="tabpanel" aria-labelledby="{uid}-tab-{tab}">
 		{#if tab === 'questions'}
-			<p class="lead">{messages.sheetLead}</p>
-			<ul class="rows" class:settling={!settled} bind:this={list}>
-				{#each shown as q (q.id)}
-					{@const has = answered.has(q.id)}
-					<li>
-						<button
-							type="button"
-							class="row"
-							aria-label={has ? messages.rowMine(q.text) : messages.rowWrite(q.text)}
-							onclick={() => onpick(q)}
-						>
-							<span class="q">{q.text}</span>
-							<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
-						</button>
-					</li>
-				{/each}
-			</ul>
+			{#if questionsState === 'failed'}
+				<div class="fail">
+					<p role="alert">{messages.questionsFailed}</p>
+					<button type="button" class="btn line" onclick={onretry}>{messages.retry}</button>
+				</div>
+			{:else}
+				<p class="lead">{messages.sheetLead}</p>
+				<ul class="rows" class:settling={!settled || questionsState === 'loading'} bind:this={list}>
+					{#each shown as q (q.id)}
+						{@const has = mine.has(q.id)}
+						<li>
+							<button type="button" class="row" aria-label={rowLabel(q)} onclick={() => onpick(q)}>
+								<span class="q">{q.text}</span>
+								<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
+							</button>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 		{:else if people.length > 0}
 			<ul class="people">
 				{#each people as p (p.nickname)}
 					<li class:me={p.isMe}>
-						<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-						<span class="name">{p.nickname}</span>
-						{#if p.isMe}<span class="me-tag">{messages.me}</span>{/if}
+						<button type="button" class="person" onclick={() => onperson(p.nickname)}>
+							<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
+							<span class="name">{p.nickname}</span>
+							{#if p.isMe}<span class="me-tag">{messages.me}</span>{/if}
+						</button>
 					</li>
 				{/each}
 			</ul>
+			{#if canInvite}<button type="button" class="btn line invite" onclick={oninvite}>{messages.invite}</button>{/if}
 		{:else}
 			<p class="lead">{messages.peopleBeforeLeave}</p>
+			{#if canInvite}<button type="button" class="btn line invite" onclick={oninvite}>{messages.invite}</button>{/if}
 		{/if}
 	</div>
 </Sheet>
@@ -195,11 +232,55 @@
 		color: var(--cta-ink);
 	}
 	.people li {
+		border-bottom: 1px solid var(--hair);
+	}
+	.person {
+		width: 100%;
 		min-height: var(--row-h);
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		border-bottom: 1px solid var(--hair);
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--tx);
+		text-align: left;
+		cursor: pointer;
+	}
+	.people {
+		padding-bottom: 0;
+	}
+	/* 보조 버튼(12-04 선택지 2-A): 종이색, 먹 테두리, 그림자 없음, 52px */
+	.btn.line {
+		width: 100%;
+		min-height: 52px;
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.invite {
+		margin: 20px 0 24px;
+	}
+	.lead + .invite {
+		margin-top: 4px;
+	}
+	/* 2-6: [질문] 칸 세로 가운데 한 줄(가운데 정렬) + 너비 꽉 찬 보조 버튼, 사이 16px */
+	.fail {
+		min-height: 240px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 16px;
+		padding-bottom: 24px;
+		text-align: center;
+	}
+	.fail p {
+		font: var(--t-body);
+		color: var(--tx-sub);
 	}
 	.people li.me {
 		border-bottom: 2px solid #b9b3a4;

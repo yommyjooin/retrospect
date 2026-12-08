@@ -171,7 +171,7 @@
 
 - 값 규칙
   - `season_id`: 그 시즌의 UUID 문자열(소문자, 하이픈 있는 36자). 응답·DB의 시즌 id와 같다.
-  - `season_phase`: 그 요청의 `clock()`이 시즌 `reveal_at`보다 앞이면 `"before_reveal"`, 같거나 뒤면 `"after_reveal"`(answers.md "공개 = `clock() >= reveal_at`"). 이 `clock()`은 이벤트 값에만 쓴다. `GET /invites/{code}`의 응답은 seasons.md 그대로 `clock`과 상관없다: `clock()`이 naive 값이거나 예외를 올려도 응답은 `200`이고 `503`이 아니다. 그때 `invite_opened` 줄은 정하지 않는다(남아도 남지 않아도 된다).
+  - `season_phase`: 그 요청의 `clock()`이 시즌 `reveal_at`보다 앞이면 `"before_reveal"`, 같거나 뒤면 `"after_reveal"`(answers.md "공개 = `clock() >= reveal_at`"). `GET /invites/{code}`는 같은 `clock()` 값으로 공개 전 공개일 질문 문장을 가린다(#137, seasons.md `InviteSeason`). `clock()`이 naive 값이거나 예외를 올리면 응답은 seasons.md대로 `503 {"error": "unavailable"}`이고 `invite_opened` 줄은 남지 않는다(`200`이 아니므로).
   - `signed_in`(대표 선택 ②): 요청에 `Authorization` 헤더가 있거나(값·형식과 상관없이) 요청 쿠키에 `__Host-session`이 있으면(값이 비어도) `true`, 둘 다 없으면 `false`. 세션이 맞는지 확인하지 않는다: 세션 조회 쿼리가 없고(쿼리 수는 seasons.md 그대로), 틀린 토큰·만료된 쿠키도 `true`다. 인증에는 쓰지 않는다(`GET /invites/{code}`는 지금처럼 로그인이 필요 없고 틀린 토큰이어도 `200`이다).
   - `first_time`: `POST /me/profile` `201`(처음 짓기)이면 `true`, `PUT /me/nickname` `200`(바꾸기)이면 `false`. 같은 값으로 다시 저장한 `PUT` `200`도 이벤트가 남고 `first_time: false`다. (12-07 대표 승인, #76 2a의 `profile_required`에 맞춤)
   - `is_new_user`: 그 응답 본문의 `is_new_user`와 같다(웹 요청도 본문에 있다).

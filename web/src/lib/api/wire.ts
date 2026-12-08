@@ -6,7 +6,10 @@ type S = components['schemas'];
 
 export type InviteResultWire = S['InviteResult'];
 export type InviteSeasonWire = S['InviteSeason'];
+/** 시즌 상세(GET /seasons/{id})의 질문: text가 늘 있다 */
 export type SeasonQuestionWire = S['SeasonQuestion'];
+/** 초대로 연 시즌의 질문: 공개 전 공개일 질문(after_reveal)은 text가 null(계약 seasons InviteSeason, #137) */
+export type InviteSeasonQuestionWire = S['InviteSeasonQuestion'];
 export type SummaryResultWire = S['SummaryResult'];
 export type AnswerPageWire = S['AnswerPage'];
 export type AnswerResultWire = S['AnswerResult'];
@@ -23,3 +26,10 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
+/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail). 모의 키는 features/season/manage-wire.ts(#171) */
+export type SeasonDetailWire = S['SeasonDetail'];
+export type SeasonPageWire = S['SeasonPage'];
+export type SeasonResultWire = S['SeasonResult'];
+/** 계정 삭제(계약 accounts-delete) */
+export type DeletePreviewWire = S['DeletePreview'];
+export type DeleteCodeSentWire = S['DeleteCodeSent'];

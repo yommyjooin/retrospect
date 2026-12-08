@@ -1,0 +1,28 @@
+# 2026-12-08 — 클라이언트 보고 `POST /client-reports` (#80 항목 8, PR ②)
+
+- **한 일**: 브랜치 `feat/80-client-reports-2`(origin/main f8f064b에서 땀).
+  - 옛 구조 브랜치의 인수 테스트 3커밋을 옮기고 동시 요청·User-Agent 성질 테스트를 더함(44436b3·e9aa7ed·3e5e65b·4c8d176).
+  - 계약 명확화 C-80a~j(9e04926, 12-07 대표 승인)와 그 테스트(9498271).
+  - 구현 528bd11(로그 줄 종류 넷), 7fc91ae(`app/features/client_reports/`, import-linter 계약 3개, 웹 API 타입), f58d0f4(mutmut 생존 변형 잡는 단위 테스트).
+  - main e1f898e 머지(3f15fd8, 문서만).
+- **결정**:
+  - C-80a~j: 이슈 #80 댓글 참고. 모듈은 `app.features.client_reports`, 줄은 `204` 전에 모두 씀, 시계 실패·예외 때 `server_error` 줄과 `204`.
+  - 시계가 실패한 요청은 분 넘김(`report_drop`)을 일으키지 않는다(분을 모르므로, 단위 테스트).
+  - C-80l: naive 시계의 `server_error` 줄 `exception`은 계약으로 정하지 않음(구현은 `ValueError`).
+  - DB 변경 없음(쿼리 0개).
+- **결과(QA 통과)**:
+  - 전체 pytest 5648 passed. 1 failed는 `test_icon_candidates` `[left-1]` 문장 시간 초과(#150, QA의 병렬 뮤테이션 부하)이고, 다시 돌리면 통과.
+  - 인수 테스트 diff 없음, ruff·mypy·lint-imports 10/10, alembic check.
+  - 실제 uvicorn 스모크: chunked·거짓 Content-Length·비 UTF-8·로그 주입·IPv6 /64.
+  - ReDoS 336 입력 최대 6.4ms(선형).
+  - 수동 뮤테이션 14/15. mutmut 753개 중 남은 24개는 21개 동치, 3개는 시계 역행 방어선.
+- **남은 일**:
+  - `features.json` `client-reports`는 `passes: false` 그대로다. 첫 step "웹에서 오류 보고를 보낸다"는 웹 전송(frontend-dev, PR ③) 뒤에 확인한다.
+  - QA 후속(낮음):
+    - `rate_limited` 요청이 본문을 읽지 않음을 보는 단위 테스트(M14 생존).
+    - 16KB 시간 테스트가 부하에 흔들림.
+    - `_MAX_HITS` 상한 테스트.
+    - 계약 권고: `build` 값과 남기는 `/_app/` 경로 글자 집합 좁히기(planner·대표 판단).
+  - 웹은 `message`·`stack`에 `null`을 보내지 않게 한다(C-80d).
+- **막힌 것**: 없음.
+- **다음 시작점**: `web/`에서 보고 보내기(PR ③). 계약 `docs/architecture/contracts/client-reports.md` "요청", `docs/architecture/web-client-auth.md` 6·7절. 서버 쪽은 `server/app/features/client_reports/api.py`.

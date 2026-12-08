@@ -13,9 +13,10 @@ keyset 페이지.
 `GET /season-options`(#172): 인증·DB·시계를 쓰지 않는다. 준비가 안 됐어도 200이다. 본문은 모듈
 상수(`_SEASON_OPTIONS`, 계약 표)에서 시작할 때 한 번 만든다.
 
-`/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회. 응답에는 시계도
-인증도 쓰지 않는다(시계와 자격 증명 유무는 `invite_opened` 이벤트 값에만, #80). 응답에는 시즌 id,
-주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다(함께한 사람은 수만).
+`/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회(없거나 private면
+404) → 시계(naive·예외면 503, #137). 시계는 공개 전 공개일 질문 문장 숨기기와 `invite_opened`의
+`season_phase`에 같은 값으로 쓴다. 인증은 쓰지 않는다(자격 증명 유무는 이벤트 값에만, #80).
+응답에는 시즌 id, 주인 정보, 열람 범위, 답 본문, 닉네임을 넣지 않는다(함께한 사람은 수만).
 함께한 사람 수는 answers 기능의 정의(`people_count`)를 쓰고, 기능 방향(accounts → answers →
 seasons → auth)을 지키려고 `app.main`이 `SeasonDeps.people_count`로 넣어 준다.
 
@@ -117,6 +118,18 @@ _Question = create_model(
     text=(str, ...),
     answer_phase=(_Phase, ...),
 )
+# `InviteSeason`의 질문. 공개 전 공개일(`after_reveal`) 질문은 `text`가 null이다(#137).
+_InviteQuestion = create_model(
+    "InviteSeasonQuestion",
+    __config__=CLOSED,
+    id=(uuid.UUID, ...),
+    position=(int, ...),
+    text=(
+        str | None,
+        Field(description="공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null"),
+    ),
+    answer_phase=(_Phase, ...),
+)
 _SeasonDetail = create_model(
     "SeasonDetail",
     __config__=CLOSED,
@@ -141,7 +154,7 @@ _InviteSeason = create_model(
     theme=(str | None, ...),
     object_type=(_ObjectType, ...),
     reveal_at=(datetime, ...),
-    questions=(list[_Question], Field(description="`position` 오름차순")),
+    questions=(list[_InviteQuestion], Field(description="`position` 오름차순")),
     people_count=(int, Field(ge=0, description="함께한 사람 수")),
     owner_nickname=(
         str | None,
@@ -532,15 +545,19 @@ async def open_invite(request: Request, code: str) -> Response:
     except ValueError:
         return not_found()
 
-    async def work(session: AsyncSession) -> tuple[dict[str, Any], uuid.UUID, datetime] | None:
+    async def work(session: AsyncSession) -> tuple[dict[str, Any], uuid.UUID, str] | None:
         # 문장 셋: 시즌(주인 닉네임과 함께), 질문, 함께한 사람 수.
         found = await service.find_invite_with_owner_nickname(session, normal)
         if found is None:
             return None
         season, owner_nickname = found
-        view = await service.view_of(session, season)
+        # 시즌을 찾은 뒤에만 시계를 읽는다: 없는 코드·private의 404는 시계와 상관없다. naive이거나
+        # 예외면 여기서 올라가 503이다(#137). 같은 값을 공개일 질문 숨기기와 이벤트에 쓴다.
+        now = require_aware(deps.clock())
+        view = await service.view_of(session, season, now)
         shown = invite_season(view, await deps.people_count(session, season), owner_nickname)
-        return shown, season.id, season.reveal_at
+        phase = "after_reveal" if now >= season.reveal_at else "before_reveal"
+        return shown, season.id, phase
 
     try:
         found = await in_transaction(deps, work, _WHAT)
@@ -548,22 +565,15 @@ async def open_invite(request: Request, code: str) -> Response:
         return unavailable()
     if found is None:
         return not_found()
-    shown, season_id, reveal_at = found
-    _invite_opened(request, deps.clock, season_id, reveal_at)
+    shown, season_id, phase = found
+    _invite_opened(request, season_id, phase)
     return JSONResponse({"season": shown})
 
 
-def _invite_opened(
-    request: Request, clock: Clock, season_id: uuid.UUID, reveal_at: datetime
-) -> None:
-    """`invite_opened` 이벤트. 시계는 이벤트 값에만 쓴다: 시계가 실패하거나 naive면 이벤트만 빼고
-    응답은 그대로 200이다(contracts/seasons.md, events-and-logs.md). 자격 증명은 있는지만 본다.
+def _invite_opened(request: Request, season_id: uuid.UUID, phase: str) -> None:
+    """`invite_opened` 이벤트(`200`에서만). `phase`는 응답을 만든 것과 같은 `clock()` 값으로 정했다
+    (events-and-logs.md). 자격 증명은 있는지만 본다.
     """
-    try:
-        now = require_aware(clock())
-    except Exception:  # 응답에 영향을 주지 않는다. 이벤트 줄은 계약이 정하지 않는다
-        return
-    phase = "after_reveal" if now >= reveal_at else "before_reveal"
     signed_in = "authorization" in request.headers or _SESSION_COOKIE in request.cookies
     log_event(
         request, "invite_opened", season_id=str(season_id), season_phase=phase, signed_in=signed_in
