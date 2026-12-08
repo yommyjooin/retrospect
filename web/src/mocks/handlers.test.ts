@@ -162,9 +162,9 @@ describe('모의 API', () => {
 			const r = await api.request('POST', '/auth/kakao/start', { body: { purpose } });
 			return new URL((r.data as { authorize_url: string }).authorize_url).searchParams.get('state') ?? '';
 		};
-		let st = await start('login');
+		await start('login');
 		expect((await api.request('POST', '/auth/kakao/login', { body: { code: 'mock-known', state: 'wrong' } })).data).toEqual({ error: 'invalid_state' });
-		st = await start('login');
+		let st = await start('login');
 		const ok = await api.request('POST', '/auth/kakao/login', { body: { code: 'mock-known', state: st } });
 		expect(ok.status).toBe(200);
 		expect((ok.data as { user: unknown }).user).toEqual({ id: expect.any(String) as string, phone: null, login_method: 'kakao' });
