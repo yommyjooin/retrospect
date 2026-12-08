@@ -376,7 +376,7 @@
           "questions": {
             "description": "`position` 오름차순",
             "items": {
-              "$ref": "#/components/schemas/SeasonQuestion"
+              "$ref": "#/components/schemas/InviteSeasonQuestion"
             },
             "title": "Questions",
             "type": "array"
@@ -413,6 +413,48 @@
           "owner_nickname"
         ],
         "title": "InviteSeason",
+        "type": "object"
+      },
+      "InviteSeasonQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_phase": {
+            "enum": [
+              "before_reveal",
+              "after_reveal"
+            ],
+            "title": "Answer Phase",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text",
+          "answer_phase"
+        ],
+        "title": "InviteSeasonQuestion",
         "type": "object"
       },
       "LoginCodeSent": {
@@ -1375,6 +1417,276 @@
           }
         },
         "summary": "Otp Verify"
+      }
+    },
+    "/client-reports": {
+      "post": {
+        "operationId": "send_client_reports_client_reports_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "build": {
+                    "pattern": "^[A-Za-z0-9._-]{1,40}$",
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "route": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "page_view",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "name": {
+                              "enum": [
+                                "CLS",
+                                "FCP",
+                                "INP",
+                                "LCP",
+                                "TTFB"
+                              ],
+                              "type": "string"
+                            },
+                            "route": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "web_vital",
+                              "type": "string"
+                            },
+                            "value": {
+                              "maximum": 3600000.0,
+                              "minimum": 0.0,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route",
+                            "name",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "api_route": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "pattern": "^[0-9a-f]{32}$",
+                              "type": "string"
+                            },
+                            "route": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "enum": [
+                                "api",
+                                "handle_error",
+                                "onerror",
+                                "unhandledrejection"
+                              ],
+                              "type": "string"
+                            },
+                            "stack": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "maximum": 599.0,
+                              "minimum": 0.0,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "error",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route",
+                            "source"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "platform": {
+                    "enum": [
+                      "android",
+                      "ios",
+                      "web"
+                    ],
+                    "type": "string"
+                  },
+                  "signed_in": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            },
+            "text/plain": {
+              "schema": {
+                "properties": {
+                  "build": {
+                    "pattern": "^[A-Za-z0-9._-]{1,40}$",
+                    "type": "string"
+                  },
+                  "items": {
+                    "items": {
+                      "oneOf": [
+                        {
+                          "properties": {
+                            "route": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "page_view",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "name": {
+                              "enum": [
+                                "CLS",
+                                "FCP",
+                                "INP",
+                                "LCP",
+                                "TTFB"
+                              ],
+                              "type": "string"
+                            },
+                            "route": {
+                              "type": "string"
+                            },
+                            "type": {
+                              "const": "web_vital",
+                              "type": "string"
+                            },
+                            "value": {
+                              "maximum": 3600000.0,
+                              "minimum": 0.0,
+                              "type": "number"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route",
+                            "name",
+                            "value"
+                          ],
+                          "type": "object"
+                        },
+                        {
+                          "properties": {
+                            "api_route": {
+                              "type": "string"
+                            },
+                            "message": {
+                              "type": "string"
+                            },
+                            "request_id": {
+                              "pattern": "^[0-9a-f]{32}$",
+                              "type": "string"
+                            },
+                            "route": {
+                              "type": "string"
+                            },
+                            "source": {
+                              "enum": [
+                                "api",
+                                "handle_error",
+                                "onerror",
+                                "unhandledrejection"
+                              ],
+                              "type": "string"
+                            },
+                            "stack": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "maximum": 599.0,
+                              "minimum": 0.0,
+                              "type": "integer"
+                            },
+                            "type": {
+                              "const": "error",
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "route",
+                            "source"
+                          ],
+                          "type": "object"
+                        }
+                      ]
+                    },
+                    "maxItems": 20,
+                    "minItems": 1,
+                    "type": "array"
+                  },
+                  "platform": {
+                    "enum": [
+                      "android",
+                      "ios",
+                      "web"
+                    ],
+                    "type": "string"
+                  },
+                  "signed_in": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "items"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "언제나. 무엇을 버렸는지 알려 주지 않는다."
+          }
+        },
+        "summary": "Send Client Reports"
       }
     },
     "/health": {

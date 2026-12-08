@@ -59,7 +59,7 @@ const zones = [
 			'routes는 features/*/index.ts, ui, scene/index.ts, api(타입만)만 import한다. platform은 모른다(web-client.md 2-2).'
 	}
 ];
-const FEATURES = ['auth', 'season', 'answer', 'account'];
+const FEATURES = ['auth', 'season', 'answer', 'account', 'yard'];
 for (const f of FEATURES) {
 	zones.push({
 		target: `${L}/features/${f}/**`,

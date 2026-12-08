@@ -126,7 +126,7 @@ export function ownerYard(s: OwnedSeason): { season: InviteSeason; viewer: Seaso
 				.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.phase })),
 			peopleCount: 0
 		},
-		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set() }
+		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false }
 	};
 }
 

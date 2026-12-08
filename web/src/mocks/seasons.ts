@@ -8,6 +8,8 @@
 // - 시즌 주인 닉네임(owner_nickname): 솔방울. (#99)
 // - 시즌에 people_count가 있다(답 개수 없음). (#76)
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
+// - 참여자의 첫 시즌 요약은 has_new_answers: true, 그 뒤는 false(다녀간 때를 기록한 것처럼, 숫자 없음). (#168)
+// - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
 // - 시즌 만들기·관리는 #171 모의 이름(web/src/lib/features/season/manage-wire.ts, 서버 계약 전)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171)
 // - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
 // - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
@@ -38,7 +40,8 @@ function season() {
 		theme: null,
 		object_type: 'tree' as const,
 		reveal_at: revealAt(),
-		questions: QUESTIONS,
+		// 모의 시즌은 늘 공개 전이다: 공개일 질문 문장은 내려주지 않는다(계약 seasons InviteSeason, #137)
+		questions: QUESTIONS.map((q) => (q.answer_phase === 'after_reveal' ? { ...q, text: null } : q)),
 		people_count: people().length,
 		// 시즌 주인의 지금 닉네임, 없으면 null(계약 seasons InviteSeason, #99). 모의 주인은 솔방울이다.
 		owner_nickname: '솔방울'
@@ -471,9 +474,12 @@ const inviteHandlers = [
 						question_id: q.id,
 						has_mine: state.mine.some((a) => a.question_id === q.id)
 					})),
-					participants: people()
+					participants: people(),
+					// #168 임시 이름(features/answer pending-wire.ts). 새로고침하면 메모리 상태가 처음으로 돌아간다
+					has_new_answers: !state.newAnswersShown
 				}
 			: null;
+		if (summary) state.newAnswersShown = true;
 		return HttpResponse.json({
 			season: season(),
 			viewer: { is_owner: false, is_participant: participant() },

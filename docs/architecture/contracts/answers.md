@@ -195,7 +195,7 @@
 
 시즌 화면(트리 등 오브제) 그림에 필요한 요약만 준다. 답 본문과 답 목록은 없다(#44, 답은 `GET /invites/{code}/answers`).
 
-- `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다.
+- `code` 정규화, 형식이 틀린 코드(DB를 거치지 않고 `404`), 없는 코드, `private` 시즌 → `404 {"error": "not_found"}`는 seasons 계약 `GET /invites/{code}`와 같다. 인증(401)은 `404`보다 먼저다. 단 `private` 시즌(혼자 시즌)의 주인에게는 `404`가 아니다(#172, seasons 계약 "혼자 시즌의 초대 코드 경로"). `GET /invites/{code}/answers`, `POST /invites/{code}/answers`도 같다.
 - 성공: `200`
 
 ```
@@ -236,6 +236,7 @@
   - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
   - 공개 전: 보는 계정의 답만 준다. 다른 계정의 답 행(`id`, `question_id`, `author_nickname`, `created_at`)은 주지 않는다. 보는 계정이 시즌 주인이어도 같다(12-04 대표 결정 Q2-5). `next_cursor`도 보는 계정의 답만으로 정한다(남은 것이 남의 답뿐이면 `null`).
   - 공개: 모든 답의 `body`가 있다.
+  - 공개 전·공개 판단(#172, seasons 계약 `PUT /seasons/{season_id}/reveal-at`): 잠금 없이 읽은 `reveal_at`으로 공개 전이면 그대로 공개 전이다(바꾼 공개일은 늘 지금 + 1시간 이후라 이 판단이 뒤집히지 않는다). 공개로 보이면 그 시즌의 공개일 바꾸기와 같은 잠금 아래에서 `reveal_at`·열람 범위·주인을 다시 읽어 다시 판단한다(공개 전으로 돌아갔으면 공개 전, `private`이고 주인이 아니면 `404`). 공개 직전 목록 요청이 잠금을 잡지 않아 공개일 바꾸기를 막지 않는다(db-reviewer 12-07: 늘 잠그면 공개일 부하에서 바꾸기가 `statement_timeout`에 걸린다). 판정: 공개 직전에 받아들여진 공개일 바꾸기가 커밋되기를 기다리는 동안 들어온 목록 요청은 새 `reveal_at`으로 판단한다(바꾼 값이 아직 공개 전이면 남의 답 본문을 주지 않는다).
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
 - 새지 않는 것(판정 기준): 아래 두 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
   1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
@@ -260,7 +261,7 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5.
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5. 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
 
 ### `POST /invites/{code}/answers`
 
@@ -280,6 +281,7 @@
 - 실패한 요청은 답을 남기지 않는다.
 - 동시성
   - 같은 계정이 같은 질문에 동시에 여러 번 요청하면 정확히 하나만 `201`, 나머지는 `409 already_answered`.
+  - 답 받는 기간(7)의 공개 전·공개 판단은 그 시즌의 공개일 바꾸기와 같은 잠금 아래에서 읽은 `reveal_at`으로 한다(#172, seasons 계약 `PUT /seasons/{season_id}/reveal-at` 동시성).
   - 한 시즌에 동시에 많은 요청이 와도 그 시즌의 답은 1000개를 넘지 않는다. 경쟁 때문에 생기는 응답은 `201` 또는 `409`뿐이다(`503`이 아니다).
 
 ### `PATCH /answers/{answer_id}`
@@ -323,6 +325,7 @@
   - 객체인데 `text`가 규칙에 맞지 않거나, `answer_phase`가 두 값 중 하나가 아니거나, 항목이 문자열·객체가 아니면 `400 invalid_questions`.
   - `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
 - `SeasonDetail`과 `InviteSeason`의 `questions` 항목은 정확히 `{"id", "position", "text", "answer_phase"}`다.
+- 공개 전에는 `InviteSeason`(초대 열기, 시즌 요약의 `season`)에서 `"after_reveal"` 질문의 `text`가 `null`이다(#137, seasons 계약 `InviteSeason`). 시즌 요약의 `summary.questions`에는 문장이 없으므로 그대로다.
 
 ## 경계와 오류
 

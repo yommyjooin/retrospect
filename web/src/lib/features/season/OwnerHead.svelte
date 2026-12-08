@@ -2,7 +2,8 @@
   시즌 주인 마당 머리(flows 10 "만든 뒤 마당의 머리", 0-14, flow-04-season.md D-1–D-4).
   ← | 시즌 이름(두 줄까지, 넘으면 "…") | 공유 | "관리". 혼자 시즌은 공유 없음(정함 12-06 13차).
   이름이 줄었을 때만 이름이 버튼이고, 누르면 머리 아래 말풍선에 전체 이름(D-3, 12-06 11차 Q10-15). 다시 누르거나 빈 곳을 누르면 닫힌다.
-  Yard의 head 자리에 끼운다(마당 그림은 흐름 02 몫).
+  features/yard Yard의 head 자리에 끼운다(마당 그림은 흐름 02 몫). Yard 머리 줄(.top) 안에 놓여 공개일 칩이 그 아래로 내려간다.
+  .top이 누름을 통과시키므로(pointer-events: none) 버튼만 누름을 받는다.
 -->
 <script lang="ts">
 	import { headMessages as m } from './owner-messages';
@@ -86,10 +87,8 @@
 
 <style>
 	.ohead {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 0;
+		position: relative;
+		align-self: stretch;
 		min-height: 56px;
 		display: flex;
 		align-items: center;
@@ -110,6 +109,7 @@
 		color: var(--tx);
 		filter: drop-shadow(1px 1px 0 var(--ink));
 		cursor: pointer;
+		pointer-events: auto;
 	}
 	.tbtn {
 		padding: 0 10px;
@@ -141,6 +141,7 @@
 		border: 0;
 		background: none;
 		cursor: pointer;
+		pointer-events: auto;
 	}
 	.ntag {
 		position: absolute;
