@@ -31,6 +31,16 @@ describe('모의 API', () => {
 		await expect(api.request('GET', '/invites/{code}', { params: { code: '0FF1-1NE0' } })).rejects.toThrow();
 	});
 
+	it('공개 전 초대 시즌: 공개일 질문(after_reveal)의 text는 null, 나머지는 문장이 있다(계약 seasons InviteSeason, #137)', async () => {
+		const res = await api.request('GET', '/invites/{code}', { params: { code: '7K3M-Q9TD' } });
+		const { questions } = (res.data as { season: { questions: { answer_phase: string; text: string | null }[] } }).season;
+		expect(questions.some((q) => q.answer_phase === 'after_reveal')).toBe(true);
+		for (const q of questions) {
+			if (q.answer_phase === 'after_reveal') expect(q.text).toBeNull();
+			else expect(typeof q.text).toBe('string');
+		}
+	});
+
 	it('흐름 01: 새 번호 → 인증번호 → 얼굴 후보 → 처음 짓기(POST /me/profile) → 남기기 → 시즌 요약에 내가 있다', async () => {
 		expect((await api.request('POST', '/auth/otp/request', { body: { phone: '01012345678' } })).status).toBe(202);
 		expect((await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '000000' } })).status).toBe(400);

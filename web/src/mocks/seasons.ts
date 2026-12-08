@@ -9,6 +9,7 @@
 // - 시즌에 people_count가 있다(답 개수 없음). (#76)
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
 // - 참여자의 첫 시즌 요약은 has_new_answers: true, 그 뒤는 false(다녀간 때를 기록한 것처럼, 숫자 없음). (#168)
+// - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
 import { delay, http, HttpResponse } from 'msw';
 import { err, OTHERS, QUESTIONS, state, unauthorized, type Icon } from './state';
 
@@ -31,7 +32,8 @@ function season() {
 		theme: null,
 		object_type: 'tree' as const,
 		reveal_at: revealAt(),
-		questions: QUESTIONS,
+		// 모의 시즌은 늘 공개 전이다: 공개일 질문 문장은 내려주지 않는다(계약 seasons InviteSeason, #137)
+		questions: QUESTIONS.map((q) => (q.answer_phase === 'after_reveal' ? { ...q, text: null } : q)),
 		people_count: people().length,
 		// 시즌 주인의 지금 닉네임, 없으면 null(계약 seasons InviteSeason, #99). 모의 주인은 솔방울이다.
 		owner_nickname: '솔방울'

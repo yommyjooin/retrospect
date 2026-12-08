@@ -5,6 +5,7 @@ import {
 	type ApiResult,
 	type IconWire,
 	type InviteResultWire,
+	type InviteSeasonQuestionWire,
 	type InviteSeasonWire,
 	type SummaryResultWire
 } from '#lib/api/index.js';
@@ -85,13 +86,23 @@ export function normalizeInviteCode(raw: string): string | null {
 	return CODE_CHARS.test(s) ? `${s.slice(0, 4)}-${s.slice(4)}` : null;
 }
 
+/** 문장이 있는 질문인가. 공개 전 공개일 질문은 서버가 문장을 주지 않는다(계약 seasons InviteSeason, #137) */
+function hasText(q: InviteSeasonQuestionWire): q is InviteSeasonQuestionWire & { text: string } {
+	return q.text !== null;
+}
+
+/**
+ * 문장 없는 질문(공개 전 공개일 질문)은 화면 모델에 넣지 않는다. 질문 시트도 공개 전에는 공개일 질문을 보이지 않는다(flows 2).
+ * 그래서 화면은 질문 문장이 늘 있다고 보고 그린다("null"을 그리지 않는다).
+ */
 function toSeason(w: InviteSeasonWire): InviteSeason {
 	return {
 		code: w.invite_code,
 		title: w.title,
 		revealAt: w.reveal_at,
 		peopleCount: Math.max(0, Math.floor(w.people_count)),
-		questions: [...w.questions]
+		questions: w.questions
+			.filter(hasText)
 			.sort((a, b) => a.position - b.position)
 			.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.answer_phase }))
 	};
