@@ -863,7 +863,8 @@ function App(phone,cfg){
    [[-6,8],[tw+4,0],[tw,th-12]].forEach(function(d,i){var s=document.createElement("span");s.className="spk"+(i%2?" b":"");s.setAttribute("aria-hidden","true");s.style.left=(t.l+d[0])+"px";s.style.top=(t.t+d[1])+"px";box.appendChild(s);sparks.push(s);});
    box.classList.add("tw");if(BOARD)return;clearTimeout(tm);tm=setTimeout(function(){box.classList.remove("tw");sparks.forEach(function(x){x.remove();});sparks=[];},1600);}
   return {g:g,clear:clear,flash:flash,spot:function(nm){show(nm,true);flash(nm);},anonTap:function(i){var n=set[i];if(n)show(n,true,true);}};}
- /* 들어올 때 (12-04 Q1-2 + 선택지 4-A + flows Q0-8 추천): 처음 들어온 함께하지 않은 사람에게는 초대 말풍선 하나. 그 뒤로는 첫 진입 안내 규칙 */
+ /* 들어올 때 (12-04 Q1-2 + 선택지 4-A + flows Q0-8, 12-06 12차 + 같은 날 뒤 보완): 안내 말풍선이 겹치면 차례로 모두(초대 → 공개일 바뀜 → 첫 진입 안내), 앞 말풍선 누름은 닫기만, 마지막 것만 트리로.
+    초대 말풍선이 뜨는 진입에는 첫 진입 안내를 다음 진입으로 미룬다. 이 시안에는 공개일 바뀜 말풍선이 없어서 말풍선이 겹치는 진입을 그리지 않았다 */
  function enterYard(){if(S.baseKind!=="yard")return;
   if(!S.hung&&!S.seenInvite){S.seenInvite=true;showBubble("invite");return;}
   if(S.seenIntro&&S.hung)return;S.seenIntro=true;showBubble("intro");}
