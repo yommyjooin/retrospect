@@ -353,6 +353,12 @@ jobs:
           for f in entry write login-hang login-errors profile profile-keep nickname-face privacy principles; do
             grep -q "acceptance/flow-01/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 흐름 04(#171)
+          for f in entry create-steps create-errors after-create manage principles; do
+            grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 계정 삭제(#171)
+          grep -q 'acceptance/account-delete/delete.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)

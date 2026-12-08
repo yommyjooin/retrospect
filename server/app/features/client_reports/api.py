@@ -48,7 +48,17 @@ _logger = logging.getLogger("app.client_reports")
 
 # 웹 경로 틀: SvelteKit 라우트 id(`web/src/routes`의 `+page.svelte`가 있는 폴더, 그룹 폴더 뺌).
 # 같은지는 단위 테스트(`tests/unit/test_client_reports_internals.py`)가 본다.
-WEB_ROUTES: Final[frozenset[str]] = frozenset({"/", "/i/[code]", "/dev/scene", "/demo/sheet"})
+WEB_ROUTES: Final[frozenset[str]] = frozenset(
+    {
+        "/",
+        "/i/[code]",
+        "/i/[code]/manage",
+        "/more/delete",
+        "/seasons/new",
+        "/dev/scene",
+        "/demo/sheet",
+    }
+)
 
 # ---------------------------------------------------------------- 상한 (결정 4-3)
 

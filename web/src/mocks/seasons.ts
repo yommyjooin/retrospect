@@ -10,8 +10,16 @@
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
 // - 참여자의 첫 시즌 요약은 has_new_answers: true, 그 뒤는 false(다녀간 때를 기록한 것처럼, 숫자 없음). (#168)
 // - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
+// - 시즌 만들기·관리는 #171 모의 이름(web/src/lib/features/season/manage-wire.ts, 서버 계약 전)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171)
+// - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
+// - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
+// - 내 시즌 M1NE-CCCC: 공개 후(공개일·공개일 질문·"누가" 값만, 질문은 보관·지우기만). (#171)
+// - 내 시즌 M1NE-DDDD: 닫힌 시즌, 공개 전(다시 열기). (#171)
+// - 내 시즌 M1NE-EEEE: 혼자 시즌(GET /invites는 404, 마당은 GET /seasons로 찾음). (#171)
+// - 내 시즌 M1NE-FFFF: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 others_answered). (#171)
+// - 시즌 만들기: 시즌 이름 "하루끝"이면 429(Retry-After 7200초), "실패"면 한 번 503. 새 시즌 코드는 차례로 N3W0-0001부터. (#171)
 import { delay, http, HttpResponse } from 'msw';
-import { err, OTHERS, QUESTIONS, state, unauthorized, type Icon } from './state';
+import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Icon } from './state';
 
 const SEASON_CODE = '7K3MQ9TD';
 const OFFLINE_CODE = '0FF11NE0';
@@ -74,7 +82,384 @@ export async function seasonGate(code: string): Promise<Response | null> {
 
 export const participant = () => state.mine.length > 0;
 
-export const seasonHandlers = [
+// --- 시즌 만들기·관리(#171 모의 이름) ---
+
+type Zone = 'past' | 'present' | 'future';
+type OwnedQuestion = Question & {
+	zone: Zone | null;
+	archived: boolean;
+	has_answers: boolean;
+};
+type Question = {
+	id: string;
+	position: number;
+	text: string;
+	answer_phase: 'before_reveal' | 'after_reveal';
+};
+type Owned = {
+	id: string;
+	title: string;
+	theme: string | null;
+	object_type: 'tree';
+	visibility: 'private' | 'link';
+	reveal_at: string;
+	created_at: string;
+	invite_code: string;
+	questions: OwnedQuestion[];
+	question_set: 'year_end' | 'relationship' | 'custom';
+	closed: boolean;
+	transition_at: string;
+	others_answered: boolean;
+	people: { nickname: string; icon: Icon; is_me: boolean }[];
+};
+
+const DAY = 86_400_000;
+let seq = 0;
+const uuid = () => `0a0b0c0d-0000-4000-8000-${String((seq += 1)).padStart(12, '0')}`;
+const mineIcon = (): Icon => state.icon ?? OTHERS[2]!.author_icon;
+const meName = () => state.nickname ?? '나';
+
+function q(text: string, zone: Zone | null, o: Partial<OwnedQuestion> = {}): OwnedQuestion {
+	return {
+		id: uuid(),
+		position: 0,
+		text,
+		answer_phase: zone === null ? 'after_reveal' : 'before_reveal',
+		zone,
+		archived: false,
+		has_answers: false,
+		...o
+	};
+}
+
+function owned(
+	code: string,
+	o: {
+		title: string;
+		revealIn: number;
+		others?: boolean;
+		closed?: boolean;
+		visibility?: 'private' | 'link';
+	}
+): Owned {
+	const reveal = Date.now() + o.revealIn;
+	const questions = [
+		q('올해 나를 신나게 한 작은 물건이나 장소는?', 'past', {
+			has_answers: o.others ?? false
+		}),
+		q('올해의 나에게 이름을 붙인다면?', 'past'),
+		q('요즘 하루 중 기다려지는 작은 낙은?', 'present'),
+		q('내년 크리스마스, 어디서 무엇을 먹고 있을까?', 'future'),
+		q('지금 이 답들을 읽는 기분은?', null)
+	].map((x, i) => ({ ...x, position: i + 1 }));
+	return {
+		id: uuid(),
+		title: o.title,
+		theme: '연말 회고',
+		object_type: 'tree',
+		visibility: o.visibility ?? 'link',
+		reveal_at: new Date(reveal).toISOString(),
+		created_at: new Date(Date.now() - DAY).toISOString(),
+		invite_code: code,
+		questions,
+		question_set: 'year_end',
+		closed: o.closed ?? false,
+		transition_at: new Date(reveal + 14 * DAY).toISOString(),
+		others_answered: o.others ?? false,
+		people: []
+	};
+}
+
+let ownedSeasons: Owned[] | null = null;
+let deleteRaceOnce = true;
+let createFailedOnce = false;
+let created = 0;
+
+/** 모의 시즌을 처음 쓸 때 만든다(시각은 그때 기준) */
+function seasonsOfMine(): Owned[] {
+	ownedSeasons ??= [
+		owned('M1NE-AAAA', { title: '우리 연말', revealIn: 20 * DAY }),
+		owned('M1NE-BBBB', {
+			title: '함께 돌아보는 크리스마스',
+			revealIn: 20 * DAY,
+			others: true
+		}),
+		owned('M1NE-CCCC', {
+			title: '지난 크리스마스',
+			revealIn: -2 * DAY,
+			others: true
+		}),
+		owned('M1NE-DDDD', {
+			title: '닫아 둔 시즌',
+			revealIn: 20 * DAY,
+			others: true,
+			closed: true
+		}),
+		owned('M1NE-EEEE', {
+			title: '나만의 연말',
+			revealIn: 20 * DAY,
+			visibility: 'private'
+		}),
+		owned('M1NE-FFFF', { title: '지우는 사이 남긴 시즌', revealIn: 20 * DAY })
+	];
+	return ownedSeasons;
+}
+
+/** 응답 모양: 함께한 사람은 나 먼저 → 가나다순(남의 답이 있으면 OTHERS의 닉네임) */
+function view(s: Owned): Owned {
+	const others = s.others_answered
+		? OTHERS.filter((a) => a.author_nickname !== meName()).map((a) => ({
+				nickname: a.author_nickname,
+				icon: a.author_icon,
+				is_me: false
+			}))
+		: [];
+	others.sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
+	return {
+		...s,
+		people: [{ nickname: meName(), icon: mineIcon(), is_me: true }, ...others]
+	};
+}
+
+const codeKey = (raw: string) => normalize(raw);
+const byCode = (raw: string) => seasonsOfMine().find((s) => normalize(s.invite_code) === codeKey(raw));
+const byId = (id: unknown) => seasonsOfMine().find((s) => s.id === id);
+const revealed = (s: Owned) => Date.now() >= Date.parse(s.reveal_at);
+const visibleBefore = (s: Owned) => s.questions.filter((x) => x.answer_phase === 'before_reveal' && !x.archived);
+const rank = (z: Zone | null) => (z === 'past' ? 0 : z === 'present' ? 1 : z === 'future' ? 2 : 3);
+const renumber = (s: Owned) => s.questions.forEach((x, i) => (x.position = i + 1));
+const ok = (s: Owned, status = 200) => HttpResponse.json({ season: view(s) }, { status });
+const textOf = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+
+function inviteOf(s: Owned) {
+	return {
+		invite_code: s.invite_code,
+		title: s.title,
+		theme: s.theme,
+		object_type: 'tree' as const,
+		reveal_at: s.reveal_at,
+		questions: s.questions
+			.filter((x) => !x.archived)
+			.map(({ id, position, text, answer_phase }) => ({
+				id,
+				position,
+				text,
+				answer_phase
+			})),
+		people_count: view(s).people.length - (s.others_answered ? 0 : 1),
+		owner_nickname: state.nickname
+	};
+}
+
+const ownerHandlers = [
+	// 내 링크 시즌은 초대 코드로도 열린다. 혼자 시즌은 404. 모르는 코드는 아래 초대 핸들러로 넘긴다
+	http.get('*/invites/:code', ({ params }) => {
+		const s = byCode(String(params.code));
+		if (!s) return undefined;
+		return s.visibility === 'link' ? HttpResponse.json({ season: inviteOf(s) }) : err(404, 'not_found');
+	}),
+	http.get('*/invites/:code/summary', ({ params }) => {
+		const s = byCode(String(params.code));
+		if (!s) return undefined;
+		if (!state.loggedIn) return unauthorized();
+		if (s.visibility !== 'link') return err(404, 'not_found');
+		return HttpResponse.json({
+			season: inviteOf(s),
+			viewer: { is_owner: true, is_participant: false },
+			summary: {
+				questions: s.questions.map((x) => ({
+					question_id: x.id,
+					has_mine: false
+				})),
+				participants: view(s).people.map((p) => ({
+					nickname: p.nickname,
+					icon: p.icon,
+					is_me: p.is_me
+				}))
+			}
+		});
+	}),
+	http.get('*/seasons', () => {
+		if (!state.loggedIn) return unauthorized();
+		return HttpResponse.json({
+			seasons: seasonsOfMine().map(view),
+			next_cursor: null
+		});
+	}),
+	http.post('*/seasons', async ({ request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const b = await body(request);
+		const title = textOf(b.title);
+		if (title.length < 1 || [...title].length > 40) return err(400, 'invalid_title');
+		if (title === '하루끝') return err(429, 'too_many_requests', { 'Retry-After': '7200' });
+		if (title === '실패' && !createFailedOnce) {
+			createFailedOnce = true;
+			return err(503, 'unavailable');
+		}
+		const items = Array.isArray(b.questions) ? (b.questions as Record<string, unknown>[]) : [];
+		const before = items.filter((x) => x.answer_phase === 'before_reveal');
+		if (
+			before.length < 1 ||
+			before.length > 30 ||
+			items.some((x) => textOf(x.text) === '' || [...textOf(x.text)].length > 100)
+		) {
+			return err(400, 'invalid_questions');
+		}
+		const reveal = Date.parse(textOf(b.reveal_at));
+		if (!(reveal > Date.now() && reveal <= Date.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
+		created += 1;
+		const s = owned(`N3W0-${String(created).padStart(4, '0')}`, {
+			title,
+			revealIn: reveal - Date.now()
+		});
+		s.visibility = b.visibility === 'private' ? 'private' : 'link';
+		s.theme = textOf(b.theme) || null;
+		s.question_set = b.question_set === 'relationship' || b.question_set === 'custom' ? b.question_set : 'year_end';
+		s.questions = items
+			.map((x) =>
+				q(textOf(x.text), x.answer_phase === 'after_reveal' ? null : ((x.zone as Zone | undefined) ?? 'present'))
+			)
+			.map((x, i) => ({ ...x, position: i + 1 }));
+		seasonsOfMine().unshift(s);
+		return ok(s, 201);
+	}),
+	http.get('*/seasons/:id', ({ params }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		return s ? ok(s) : err(404, 'not_found');
+	}),
+	http.patch('*/seasons/:id', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		const b = await body(request);
+		if ('title' in b) {
+			const t = textOf(b.title);
+			if (t.length < 1 || [...t].length > 40) return err(400, 'invalid_title');
+			s.title = t;
+		}
+		if ('reveal_at' in b) {
+			if (revealed(s)) return err(409, 'season_revealed');
+			if (s.closed) return err(409, 'season_closed');
+			const at = Date.parse(textOf(b.reveal_at));
+			if (!(at >= Date.now() + 3_600_000 && at <= Date.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
+			const gap = Date.parse(s.transition_at) - Date.parse(s.reveal_at);
+			s.reveal_at = new Date(at).toISOString();
+			s.transition_at = new Date(at + gap).toISOString();
+		}
+		if ('transition_at' in b) {
+			const at = Date.parse(textOf(b.transition_at));
+			if (!(at > Date.parse(s.reveal_at) && at <= Date.parse(s.reveal_at) + 90 * DAY))
+				return err(400, 'invalid_transition_at');
+			s.transition_at = new Date(at).toISOString();
+		}
+		if ('visibility' in b) {
+			if (revealed(s)) return err(409, 'season_revealed');
+			if (b.visibility === 'private' && s.invite_code === 'M1NE-FFFF' && deleteRaceOnce) {
+				deleteRaceOnce = false;
+				return err(409, 'others_answered');
+			}
+			if (b.visibility === 'private' && s.others_answered) return err(409, 'others_answered');
+			s.visibility = b.visibility === 'private' ? 'private' : 'link';
+		}
+		return ok(s);
+	}),
+	http.post('*/seasons/:id/questions', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		if (visibleBefore(s).length >= 30) return err(409, 'too_many_questions');
+		const b = await body(request);
+		const zone = (b.zone as Zone | undefined) ?? 'present';
+		const nq = q(textOf(b.text), zone);
+		const at = s.questions.reduce(
+			(acc, x, i) => (x.answer_phase === 'before_reveal' && rank(x.zone) <= rank(zone) ? i : acc),
+			-1
+		);
+		s.questions.splice(at + 1, 0, nq);
+		renumber(s);
+		return ok(s, 201);
+	}),
+	http.patch('*/seasons/:id/questions/:qid', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		const x = s?.questions.find((y) => y.id === params.qid);
+		if (!s || !x) return err(404, 'not_found');
+		const b = await body(request);
+		if (b.archived === false && x.archived && visibleBefore(s).length >= 30) return err(409, 'too_many_questions');
+		if (typeof b.text === 'string' && (x.has_answers || revealed(s))) return err(409, 'question_locked');
+		if (typeof b.archived === 'boolean') x.archived = b.archived;
+		if (typeof b.text === 'string') x.text = b.text.trim();
+		if (typeof b.zone === 'string' && x.answer_phase === 'before_reveal') {
+			x.zone = b.zone as Zone;
+			s.questions.splice(s.questions.indexOf(x), 1);
+			const at = s.questions.reduce(
+				(acc, y, i) => (y.answer_phase === 'before_reveal' && rank(y.zone) <= rank(x.zone) ? i : acc),
+				-1
+			);
+			s.questions.splice(at + 1, 0, x);
+			renumber(s);
+		}
+		return ok(s);
+	}),
+	http.delete('*/seasons/:id/questions/:qid', ({ params }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		const i = s?.questions.findIndex((y) => y.id === params.qid) ?? -1;
+		if (!s || i < 0) return err(404, 'not_found');
+		if (s.questions.filter((y) => y.answer_phase === 'before_reveal').length <= 1) return err(409, 'last_question');
+		s.questions.splice(i, 1);
+		renumber(s);
+		return ok(s);
+	}),
+	http.post('*/seasons/:id/close', ({ params }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		s.closed = true;
+		return ok(s);
+	}),
+	http.post('*/seasons/:id/reopen', ({ params }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		if (revealed(s)) return err(409, 'season_revealed');
+		s.closed = false;
+		return ok(s);
+	}),
+	http.delete('*/seasons/:id', ({ params }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		if (s.invite_code === 'M1NE-FFFF' && deleteRaceOnce) {
+			deleteRaceOnce = false;
+			s.others_answered = true;
+			return err(409, 'others_answered');
+		}
+		if (s.others_answered) return err(409, 'others_answered');
+		seasonsOfMine().splice(seasonsOfMine().indexOf(s), 1);
+		return new HttpResponse(null, { status: 204 });
+	})
+];
+
+/** 계정 삭제 미리 보기(mocks/account.ts): 남의 답이 없는 내 시즌은 함께 지워지고, 있으면 주인 없이 남는다 */
+export function ownedForDelete(): {
+	toDelete: { id: string; title: string }[];
+	toKeep: { id: string; title: string }[];
+} {
+	const all = seasonsOfMine();
+	return {
+		toDelete: all.filter((s) => !s.others_answered).map(({ id, title }) => ({ id, title })),
+		toKeep: all.filter((s) => s.others_answered).map(({ id, title }) => ({ id, title }))
+	};
+}
+
+/** 계정을 지웠다: 남의 답이 없는 내 시즌을 지우고, 남은 시즌은 주인 없이(모의에서는 목록에서 뺀다) */
+export function forgetOwnedSeasons(): void {
+	ownedSeasons = [];
+}
+
+const inviteHandlers = [
 	http.get('*/invites/:code', async ({ params }) => {
 		const gate = await seasonGate(String(params.code));
 		return gate ?? HttpResponse.json({ season: season() });
@@ -95,6 +480,12 @@ export const seasonHandlers = [
 				}
 			: null;
 		if (summary) state.newAnswersShown = true;
-		return HttpResponse.json({ season: season(), viewer: { is_owner: false, is_participant: participant(), reveal_seen: false }, summary });
+		return HttpResponse.json({
+			season: season(),
+			viewer: { is_owner: false, is_participant: participant(), reveal_seen: false },
+			summary
+		});
 	})
 ];
+
+export const seasonHandlers = [...ownerHandlers, ...inviteHandlers];

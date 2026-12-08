@@ -1,0 +1,376 @@
+// 시즌 관리(/i/{code}/manage): 상태별 줄과 맨 아래 버튼, 공개일 바꾸기(지금 + 1시간), "누가" 바꾸기·잠금, 질문 정리(지우기 확인,
+// 마지막 질문, 보관·다시 보이기 30개), 시즌 닫기·지우기(지우는 사이 남김 → 닫기 확인 시트).
+// 명세: flows 10-B 표·"누가" 줄의 경계, 10-C 규칙·화면 순서·분기표, 6 "공개일 바꾸기", 5 확정 표·분기표·"지울 때 확인 시트",
+// 0-15(혼자 시즌은 초대 줄 없음), 시안 C-1–C-23, #171 모의 이름(SeasonDetail 더하는 키, PATCH·POST·DELETE).
+// 문구는 대부분 추천이라 구조(대화 상자, 버튼 이름, 요청)로 본다. 버튼·줄 이름은 README "공개 이름" 표.
+import { expect, test, type Page } from '@playwright/test';
+import { NOW, installApi, q, type FakeApi, type SeedSeason } from './fake-api';
+import {
+	addQuestionButton,
+	alertWith,
+	anyStatusText,
+	closeSeason,
+	deleteSeason,
+	dialog,
+	manageRow,
+	questionCard,
+	reopenSeason,
+	setDateTime,
+	seoulDate,
+	shareButton,
+	visibleText
+} from './helpers';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+const REVEALED_AT = '2026-12-01T19:00:00+09:00';
+const inviteRow = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+
+async function openManage(page: Page, seed: SeedSeason): Promise<FakeApi> {
+	const api = await installApi(page, { loggedIn: true, seasons: [seed] });
+	await page.goto(`/i/${api.season.invite_code}/manage`);
+	await expect(page.getByRole('heading', { name: '시즌 관리' })).toBeVisible();
+	return api;
+}
+
+/** 고칠 수 없는 줄: 버튼이 아니다(흐린 버튼도 없다), 값만 보인다 */
+async function expectLocked(page: Page, label: Parameters<typeof manageRow>[1], value?: string): Promise<void> {
+	await expect(manageRow(page, label)).toHaveCount(0);
+	if (value) await expect(page.getByText(value, { exact: true }).first()).toBeVisible();
+}
+
+test.describe('rows and bottom button by season state', () => {
+	test('before_reveal_no_other_answers_link_season_everything_editable_and_delete_at_bottom', async ({ page }) => {
+		await openManage(page, {});
+		for (const label of ['시즌 이름', '질문', '공개일', '공개일 질문', '누가'] as const) {
+			await expect(manageRow(page, label)).toBeVisible();
+		}
+		await expect(inviteRow(page)).toBeVisible();
+		await expect(deleteSeason(page)).toBeVisible();
+		await expect(closeSeason(page)).toHaveCount(0);
+		await expect(reopenSeason(page)).toHaveCount(0);
+		// 색 테마 줄은 없다(12-06 11차)
+		await expect(page.getByRole('button', { name: /색|테마/ })).toHaveCount(0);
+	});
+
+	test('with_other_answers_close_replaces_delete_and_who_row_shows_only_its_value', async ({ page }) => {
+		await openManage(page, { others: ['귤껍질'] });
+		await expect(closeSeason(page)).toBeVisible();
+		await expect(deleteSeason(page)).toHaveCount(0);
+		await expectLocked(page, '누가', '링크가 있는 사람');
+		await expect(manageRow(page, '공개일')).toBeVisible();
+	});
+
+	test('after_reveal_reveal_date_reveal_question_and_who_rows_show_only_values', async ({ page }) => {
+		await openManage(page, { revealAt: REVEALED_AT, others: ['귤껍질'] });
+		await expectLocked(page, '공개일');
+		await expectLocked(page, '공개일 질문');
+		await expectLocked(page, '누가', '링크가 있는 사람');
+		await expect(manageRow(page, '질문')).toBeVisible();
+		await expect(closeSeason(page)).toBeVisible();
+		await expect(reopenSeason(page)).toHaveCount(0);
+	});
+
+	test('after_reveal_without_other_answers_still_offers_delete', async ({ page }) => {
+		await openManage(page, { revealAt: REVEALED_AT });
+		await expect(deleteSeason(page)).toBeVisible();
+		await expect(closeSeason(page)).toHaveCount(0);
+	});
+
+	test('closed_before_reveal_locks_reveal_date_and_offers_reopen_and_invite', async ({ page }) => {
+		await openManage(page, { closed: true, others: ['귤껍질'] });
+		await expectLocked(page, '공개일');
+		await expect(reopenSeason(page)).toBeVisible();
+		await expect(closeSeason(page)).toHaveCount(0);
+		await expect(deleteSeason(page)).toHaveCount(0);
+		// 닫힌 시즌에서도 초대 링크 보내기는 된다(12-06 2차)
+		await expect(inviteRow(page)).toBeVisible();
+	});
+
+	test('closed_after_reveal_cannot_be_reopened', async ({ page }) => {
+		await openManage(page, { closed: true, revealAt: REVEALED_AT, others: ['귤껍질'] });
+		await expect(reopenSeason(page)).toHaveCount(0);
+		await expectLocked(page, '공개일');
+	});
+
+	test('only_me_season_has_no_invite_row_and_lists_only_me_and_offers_delete', async ({ page }) => {
+		await openManage(page, { visibility: 'private' });
+		await expect(inviteRow(page)).toHaveCount(0);
+		await expect(shareButton(page)).toHaveCount(0);
+		await expect(manageRow(page, '누가')).toBeVisible();
+		await expect(page.getByText('나만', { exact: true }).first()).toBeVisible();
+		await expect(deleteSeason(page)).toBeVisible();
+		await expect(closeSeason(page)).toHaveCount(0);
+		const people = page.getByRole('list').filter({ hasText: '솔방울' });
+		await expect(people.getByRole('listitem')).toHaveCount(1);
+	});
+
+	test('only_me_season_after_reveal_locks_who', async ({ page }) => {
+		await openManage(page, { visibility: 'private', revealAt: REVEALED_AT });
+		await expectLocked(page, '누가', '나만');
+	});
+
+	test('people_list_puts_me_first_then_korean_order_without_counts_or_phone', async ({ page }) => {
+		await openManage(page, { others: ['눈오리', '귤껍질', '가랑비'] });
+		const people = page.getByRole('list').filter({ hasText: '귤껍질' });
+		const items = people.getByRole('listitem');
+		await expect(items).toHaveCount(4);
+		const names = await items.allInnerTexts();
+		expect(names[0]).toContain('솔방울');
+		expect(names.slice(1).map((n) => n.trim())).toEqual([
+			expect.stringContaining('가랑비'),
+			expect.stringContaining('귤껍질'),
+			expect.stringContaining('눈오리')
+		]);
+		const text = await visibleText(page);
+		expect(text).not.toMatch(/\d+\s*명/);
+		expect(text).not.toMatch(/01[016789]-?[\d*•]{3,4}-?\d{4}/);
+	});
+
+	test('manage_shows_the_full_long_season_name', async ({ page }) => {
+		const longTitle = '마흔 글자까지 짓는 아주 긴 시즌 이름이라 마당 머리에서는 줄어드는 이름';
+		await openManage(page, { title: longTitle });
+		await expect(page.getByText(longTitle, { exact: true }).first()).toBeVisible();
+	});
+});
+
+test.describe('changing the reveal date', () => {
+	test('a_time_within_one_hour_is_refused_with_an_error_and_a_later_time_is_saved', async ({ page }) => {
+		const api = await openManage(page, {});
+		await manageRow(page, '공개일').click();
+		const sheet = dialog(page);
+		await expect(sheet).toBeVisible();
+		// 기기 선택기만, 칩 없음(12-06 11차)
+		await expect(sheet.getByRole('button', { name: '저녁 7시', exact: true })).toHaveCount(0);
+		const today = seoulDate(NOW.getTime());
+		await setDateTime(sheet, today, '10:30');
+		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect(sheet.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+		await expect(sheet).toBeVisible();
+		// 보냈다면 서버가 거절했다. 저장된 공개일은 그대로다
+		expect(Date.parse(api.season.reveal_at)).toBe(Date.parse('2026-12-25T19:00:00+09:00'));
+		await setDateTime(sheet, today, '13:00');
+		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect(sheet).toHaveCount(0);
+		const last = api.callsTo('PATCH /seasons/{id}').at(-1)?.body as { reveal_at?: string } | undefined;
+		expect(Date.parse(last?.reveal_at ?? '')).toBe(Date.parse(`${today}T13:00:00+09:00`));
+	});
+
+	test('server_refusal_invalid_reveal_at_shows_an_error_and_keeps_the_sheet', async ({ page }) => {
+		const api = await openManage(page, {});
+		api.on('PATCH /seasons/{id}', () => ({ status: 400, body: { error: 'invalid_reveal_at' } }));
+		await manageRow(page, '공개일').click();
+		const sheet = dialog(page);
+		await setDateTime(sheet, '2026-12-27', '19:00');
+		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect(sheet.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
+		await expect(sheet).toBeVisible();
+	});
+});
+
+test.describe('who can enter', () => {
+	test('link_to_only_me_without_other_answers_sends_private_and_removes_invite', async ({ page }) => {
+		const api = await openManage(page, {});
+		await manageRow(page, '누가').click();
+		const sheet = dialog(page);
+		await sheet.getByRole('radio', { name: /^나만/ }).click();
+		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect.poll(() => api.callsTo('PATCH /seasons/{id}').length).toBe(1);
+		expect(api.callsTo('PATCH /seasons/{id}')[0]?.body).toMatchObject({ visibility: 'private' });
+		await expect(inviteRow(page)).toHaveCount(0);
+	});
+
+	test('only_me_to_link_sends_link', async ({ page }) => {
+		const api = await openManage(page, { visibility: 'private' });
+		await manageRow(page, '누가').click();
+		const sheet = dialog(page);
+		await sheet.getByRole('radio', { name: /^링크가 있는 사람/ }).click();
+		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect.poll(() => api.callsTo('PATCH /seasons/{id}').length).toBe(1);
+		expect(api.callsTo('PATCH /seasons/{id}')[0]?.body).toMatchObject({ visibility: 'link' });
+	});
+
+	test('someone_answering_meanwhile_refuses_link_to_only_me_and_keeps_link', async ({ page }) => {
+		const api = await openManage(page, {});
+		api.on('PATCH /seasons/{id}', () => ({ status: 409, body: { error: 'others_answered' } }));
+		await manageRow(page, '누가').click();
+		const sheet = dialog(page);
+		await sheet.getByRole('radio', { name: /^나만/ }).click();
+		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /\S/ }).first()).toBeVisible();
+		expect(api.season.visibility).toBe('link');
+		await expect(page.getByText('이제 나만 보는 시즌이에요')).toHaveCount(0);
+	});
+});
+
+test.describe('tidying questions', () => {
+	async function openQuestions(page: Page): Promise<void> {
+		await manageRow(page, '질문').click();
+		await expect(page.getByRole('heading', { name: '질문 다듬기' })).toBeVisible();
+	}
+
+	test('deleting_a_question_asks_first_and_keep_sends_nothing', async ({ page }) => {
+		const answered = q('답이 달린 질문은?', 'past', { has_answers: true });
+		const api = await openManage(page, { questions: [answered, q('다른 질문은?', 'present')] });
+		await openQuestions(page);
+		await questionCard(page, answered.text).click();
+		await dialog(page).getByRole('button', { name: /지우기/ }).first().click();
+		const confirm = dialog(page).filter({ has: page.getByRole('button', { name: '지우기', exact: true }) });
+		await expect(confirm).toBeVisible();
+		await confirm.getByRole('button', { name: '그대로 두기', exact: true }).click();
+		await expect(confirm).toHaveCount(0);
+		expect(api.callsTo('DELETE /seasons/{id}/questions/{qid}')).toHaveLength(0);
+		await expect(page.getByText(answered.text, { exact: true })).toBeVisible();
+	});
+
+	test('confirming_delete_sends_delete_for_that_question_and_it_disappears', async ({ page }) => {
+		const answered = q('답이 달린 질문은?', 'past', { has_answers: true });
+		const api = await openManage(page, { questions: [answered, q('다른 질문은?', 'present')] });
+		await openQuestions(page);
+		await questionCard(page, answered.text).click();
+		await dialog(page).getByRole('button', { name: /지우기/ }).first().click();
+		await dialog(page).getByRole('button', { name: '지우기', exact: true }).click();
+		await expect.poll(() => api.callsTo('DELETE /seasons/{id}/questions/{qid}').length).toBe(1);
+		expect(api.callsTo('DELETE /seasons/{id}/questions/{qid}')[0]?.path).toBe(
+			`/seasons/${api.season.id}/questions/${answered.id}`
+		);
+		await expect(page.getByText(answered.text, { exact: true })).toHaveCount(0);
+	});
+
+	test('the_last_question_cannot_be_deleted_and_points_to_deleting_the_season', async ({ page }) => {
+		const only = q('하나뿐인 질문은?', 'present');
+		const api = await openManage(page, { questions: [only] });
+		await openQuestions(page);
+		await questionCard(page, only.text).click();
+		await dialog(page).getByRole('button', { name: /지우기/ }).first().click();
+		const confirm = dialog(page).getByRole('button', { name: '지우기', exact: true });
+		if (await confirm.isVisible().catch(() => false)) await confirm.click();
+		// 마지막 질문 안내: 시즌 지우기로 가는 길(12-05, 시안 C-15)
+		await expect(dialog(page).getByRole('button', { name: /시즌 지우기/ })).toBeVisible();
+		await expect(page.getByText(only.text, { exact: true }).first()).toBeVisible();
+		expect(api.season.questions.some((x) => x.id === only.id)).toBe(true);
+	});
+
+	test('editing_is_offered_only_for_unanswered_questions_before_reveal', async ({ page }) => {
+		const answered = q('답이 달린 질문은?', 'past', { has_answers: true });
+		const fresh = q('아직 답이 없는 질문은?', 'present');
+		await openManage(page, { questions: [answered, fresh] });
+		await openQuestions(page);
+		await questionCard(page, answered.text).click();
+		// 답이 달린 질문: 글 칸이 없다(보관·지우기만, 12-04 Q5-4)
+		await expect(dialog(page).locator('textarea')).toHaveCount(0);
+		await expect(dialog(page).getByRole('button', { name: /보관/ })).toBeVisible();
+		await page.keyboard.press('Escape');
+		await dialog(page)
+			.getByRole('button', { name: '닫기', exact: true })
+			.click({ timeout: 1000 })
+			.catch(() => undefined);
+		await expect(dialog(page)).toHaveCount(0);
+		await questionCard(page, fresh.text).click();
+		await expect(dialog(page).locator('textarea')).toHaveValue(fresh.text);
+	});
+
+	test('after_reveal_no_add_button_and_questions_cannot_be_edited', async ({ page }) => {
+		const x = q('공개된 질문은?', 'past');
+		await openManage(page, { revealAt: REVEALED_AT, questions: [x, q('또 다른 질문은?', 'present')] });
+		await openQuestions(page);
+		await expect(addQuestionButton(page)).toHaveCount(0);
+		await questionCard(page, x.text).click();
+		await expect(dialog(page).locator('textarea')).toHaveCount(0);
+		await expect(dialog(page).getByRole('button', { name: /보관/ })).toBeVisible();
+	});
+
+	test('archived_question_cannot_be_shown_again_while_thirty_are_visible', async ({ page }) => {
+		const archived = q('보관해 둔 질문은?', 'past', { archived: true });
+		const visible = Array.from({ length: 30 }, (_v, i) => q(`보이는 질문 ${i + 1}번은?`, 'present'));
+		const api = await openManage(page, { questions: [...visible, archived] });
+		await openQuestions(page);
+		await expect(page.getByText(archived.text, { exact: true })).toBeVisible();
+		await expect(page.getByRole('button', { name: /다시 보이기/ })).toHaveCount(0);
+		// 30개: 더하기 버튼도 문장으로(보관한 질문은 세지 않으므로 보이는 30개가 기준)
+		await expect(addQuestionButton(page)).toHaveCount(0);
+		expect(api.callsTo('PATCH /seasons/{id}/questions/{qid}')).toHaveLength(0);
+	});
+
+	test('archived_question_is_shown_again_with_twenty_nine_visible', async ({ page }) => {
+		const archived = q('보관해 둔 질문은?', 'past', { archived: true });
+		const visible = Array.from({ length: 29 }, (_v, i) => q(`보이는 질문 ${i + 1}번은?`, 'present'));
+		const api = await openManage(page, { questions: [...visible, archived] });
+		await openQuestions(page);
+		await expect(addQuestionButton(page)).toBeVisible();
+		await page.getByRole('button', { name: /다시 보이기/ }).click();
+		await expect.poll(() => api.callsTo('PATCH /seasons/{id}/questions/{qid}').length).toBe(1);
+		const call = api.callsTo('PATCH /seasons/{id}/questions/{qid}')[0];
+		expect(call?.path).toBe(`/seasons/${api.season.id}/questions/${archived.id}`);
+		expect(call?.body).toMatchObject({ archived: false });
+	});
+
+	test('archiving_sends_archived_true', async ({ page }) => {
+		const x = q('보관할 질문은?', 'past', { has_answers: true });
+		const api = await openManage(page, { questions: [x, q('남을 질문은?', 'present')] });
+		await openQuestions(page);
+		await questionCard(page, x.text).click();
+		await dialog(page).getByRole('button', { name: /보관/ }).click();
+		await expect.poll(() => api.callsTo('PATCH /seasons/{id}/questions/{qid}').length).toBe(1);
+		expect(api.callsTo('PATCH /seasons/{id}/questions/{qid}')[0]?.body).toMatchObject({ archived: true });
+	});
+});
+
+test.describe('closing and deleting the season', () => {
+	test('delete_asks_with_a_delete_button_then_sends_delete', async ({ page }) => {
+		const api = await openManage(page, {});
+		await deleteSeason(page).click();
+		const confirm = dialog(page);
+		await expect(confirm.getByRole('button', { name: '지우기', exact: true })).toBeVisible();
+		expect(api.callsTo('DELETE /seasons/{id}')).toHaveLength(0);
+		await confirm.getByRole('button', { name: '지우기', exact: true }).click();
+		await expect.poll(() => api.callsTo('DELETE /seasons/{id}').length).toBe(1);
+		await expect.poll(() => new URL(page.url()).pathname.endsWith('/manage')).toBe(false);
+		await expect(anyStatusText(page).first()).toBeVisible();
+	});
+
+	test('someone_answering_while_deleting_turns_it_into_the_close_confirmation', async ({ page }) => {
+		const api = await openManage(page, {});
+		api.on('DELETE /seasons/{id}', () => ({ status: 409, body: { error: 'others_answered' } }));
+		await deleteSeason(page).click();
+		await dialog(page).getByRole('button', { name: '지우기', exact: true }).click();
+		// 닫기 확인 시트(C-19): 주 버튼 "시즌 닫기"
+		const closeConfirm = dialog(page).getByRole('button', { name: '시즌 닫기', exact: true });
+		await expect(closeConfirm).toBeVisible();
+		expect(api.callsTo('POST /seasons/{id}/close')).toHaveLength(0);
+		await closeConfirm.click();
+		await expect.poll(() => api.callsTo('POST /seasons/{id}/close').length).toBe(1);
+		// 닫기 → 마당, 토스트(10-C 화면 순서 3)
+		await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${api.season.invite_code}`);
+		await expect(anyStatusText(page).first()).toBeVisible();
+	});
+
+	test('close_asks_with_close_and_keep_buttons_then_returns_to_the_yard', async ({ page }) => {
+		const api = await openManage(page, { others: ['귤껍질'] });
+		await closeSeason(page).click();
+		const confirm = dialog(page);
+		await expect(confirm.getByRole('button', { name: '시즌 닫기', exact: true })).toBeVisible();
+		await expect(confirm.getByRole('button', { name: '그대로 두기', exact: true })).toBeVisible();
+		// 닫기 확인에는 되돌릴 수 없는 "지우기"가 없다
+		await expect(confirm.getByRole('button', { name: '지우기', exact: true })).toHaveCount(0);
+		await confirm.getByRole('button', { name: '그대로 두기', exact: true }).click();
+		expect(api.callsTo('POST /seasons/{id}/close')).toHaveLength(0);
+		await closeSeason(page).click();
+		await dialog(page).getByRole('button', { name: '시즌 닫기', exact: true }).click();
+		await expect.poll(() => api.callsTo('POST /seasons/{id}/close').length).toBe(1);
+		await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${api.season.invite_code}`);
+	});
+
+	test('reopen_sends_reopen_before_reveal', async ({ page }) => {
+		const api = await openManage(page, { closed: true, others: ['귤껍질'] });
+		await reopenSeason(page).click();
+		const confirm = dialog(page).getByRole('button', { name: '다시 열기', exact: true });
+		if (await confirm.isVisible().catch(() => false)) await confirm.click();
+		await expect.poll(() => api.callsTo('POST /seasons/{id}/reopen').length).toBe(1);
+	});
+});
+
+test('manage_has_no_error_alert_on_a_normal_open', async ({ page }) => {
+	await openManage(page, {});
+	await expect(alertWith(page)).toHaveCount(0);
+});
