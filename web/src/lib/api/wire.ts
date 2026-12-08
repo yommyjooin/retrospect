@@ -1,6 +1,6 @@
 // 응답 모양 별칭(#89). 서버 OpenAPI 생성 타입에서 가져온다. 생성 타입은 lib/api 밖에서 import하지 않으므로(lint)
 // 기능 폴더는 이 이름을 쓴다. 손으로 옮겨 적지 않는다(frontend.md 2절).
-import type { components } from './schema';
+import type { components, operations } from './schema';
 
 type S = components['schemas'];
 
@@ -26,3 +26,17 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
+/** 계정 모양(#30): login_method "phone" | "kakao", 카카오 계정의 phone은 null */
+export type AuthUserWire = S['AuthUser'];
+/** POST /auth/kakao/start 성공: 카카오 인가 주소(state 쿠키는 서버가 준다, 웹은 읽지 않는다) */
+export type KakaoStartedWire = S['KakaoStarted'];
+type O = operations;
+type JsonBody<K extends keyof O> = O[K] extends { requestBody: { content: { 'application/json': infer B } } } ? B : never;
+/** POST /auth/kakao/start 요청: purpose "login" | "account_delete" */
+export type KakaoStartRequestWire = JsonBody<'kakao_start_auth_kakao_start_post'>;
+/** POST /auth/kakao/login 요청: 카카오가 돌려준 code·state */
+export type KakaoCallbackRequestWire = JsonBody<'kakao_login_auth_kakao_login_post'>;
+/** POST /me/delete/kakao 요청: 카카오가 돌려준 code·state */
+export type KakaoDeleteRequestWire = JsonBody<'delete_kakao_me_delete_kakao_post'>;
+/** GET /me/delete/preview */
+export type DeletePreviewWire = S['DeletePreview'];
