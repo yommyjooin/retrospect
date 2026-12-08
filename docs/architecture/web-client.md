@@ -45,6 +45,7 @@
 | `/seasons/new` | 시즌 만들기 4단계 | 필요(12-04: 로그인한 사람만 만든다) |
 | `/me`, `/sky`, `/more` | 아지트, 하늘, 더보기 | 필요 |
 | `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
+| `/auth/kakao` | 카카오가 돌려보내는 주소(#30). 화면은 기다림 하나. 로그인과 계정 삭제 다시 확인이 같은 주소다(아래 3-3 "카카오") | 필요 없음 |
 
 - 결정(대표 12-05, D-3): 초대 링크 주소는 `https://retro.dogu.im/i/XXXX-XXXX`다(도메인 결정 12-05). 용어집 "초대 링크"는 "주소 형식은 웹이 정한다"고 한다. seasons 계약도 웹 주소 형식을 다루지 않는다.
 - 이유: 짧다. 경로 첫 조각이 고정이라 유니버설 링크(1-4)의 경로 규칙 `/i/*` 하나로 앱에 넘긴다.
@@ -188,7 +189,20 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   3. 5단계(`has_mine` 확인과 두 답 고르기, ❓Q3-8)는 하지 않았다. 계정에 이미 답이 있으면 서버가 `409 already_answered`를 주고 화면은 8단계(남기지 못했어요 띠, 글 그대로)다.
   4. 내 답 고치기(질문 줄 "내 답")는 `PATCH /answers/{id}`, 토스트 "고쳐 남겼어요"다.
   5. 남긴 뒤 시즌 요약과 내 답을 다시 받는다. 눈길에 내 사람(`닉네임(나)`)이 선다. 1.5초 반짝은 장면 엔진에 반짝 상태가 생기면 더한다(예정).
-- 예정: 카카오 로그인은 다른 화면으로 다녀온다. 그때는 "남기려던 것"을 `sessionStorage`에 두고 돌아온 뒤 6단계부터 잇는다.
+- 적용(#30) 카카오 로그인은 다른 화면으로 다녀온다(flows 4절 "카카오 로그인 [12/25]"). 규칙은 `features/auth/kakao.ts`, 조립은 `routes/auth/kakao/+page.svelte`와 `routes/i/[code]/+page.svelte`.
+  1. 돌아올 주소: `https://retro.dogu.im/auth/kakao`(`KAKAO_RETURN_PATH`, 쿼리·조각 없음). 운영 `KAKAO_REDIRECT_URI`와 카카오 앱에 이 값을 넣는다. 로그인과 계정 삭제 다시 확인이 같은 주소다.
+  2. 떠나기 전: 탭 저장소(`platform.tab`, 웹 `sessionStorage`, 키 `kakaoReturn` 하나)에 돌아갈 곳만 둔다. 동작(`hang` 남기기, `login`, `account_delete`)·대상(초대 코드·질문 id)·시작한 곳 경로. state·인가 코드·카카오 토큰·번호·글 본문은 두지 않는다(어댑터가 다른 칸을 거절한다). 쓰던 글은 이미 기기 저장(3-2)에 있다.
+  3. `POST /auth/kakao/start` → `authorize_url`로 전체 페이지 이동(`location.assign`, https 또는 같은 출처만). start가 실패하면(503·403·끊김) 옮기지 않고 둔 것을 지우고 시트 오류 자리에 카카오 실패 문장.
+  4. 돌아오면 code·state·error를 메모리로 읽고 바로 주소에서 쿼리를 지운다(`replaceState('/auth/kakao')`). 그다음 처리하고, 끝나면 시작한 곳으로 `goto(…, { replaceState: true })`. 그래서 기록·새로고침에 code·state가 남지 않는다.
+  5. 로그인 동작: 이미 로그인돼 있으면 보내지 않고 시작한 곳. `error=access_denied`면 보내지 않고 시작한 곳 + 로그인 시트(문장 없음). 그 밖의 `error`, code·state 빠짐, `400 invalid_state`·`invalid_code`, `403`, `503`, 끊김은 시작한 곳 + 로그인 시트 + 카카오 실패 문장. 성공(`POST /auth/kakao/login` 200)이면 `markLoggedIn`(닉네임·아이콘 다시 읽기) 뒤 닉네임이 없으면 닉네임 짓기, 있으면 쓰던 글로 바로 남긴다(실패면 글쓰기 + 띠). 시작한 곳은 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을 다시 쌓아 뒤로 가기가 지금과 같게 한다.
+  6. 탭 저장소에 돌아갈 곳이 없으면(다른 탭·브라우저로 돌아옴) 그냥 로그인 + 웹 첫 주소로 본다.
+  7. 계정 삭제 동작: 아래 "계정 삭제 다시 확인(카카오)".
+  8. 개발: 모의 API의 `authorize_url`은 가짜 카카오 화면 `/dev/kakao`(데모 플래그 빌드만)다. 결과(새 계정·쓰던 계정·다른 계정·취소·카카오 오류·state 틀림·코드 거절·503)를 골라 돌아온 주소로 간다. 모의 세션은 이 한 번만 탭에 넘긴다(frontend.md 2절 "모의 API 상태").
+- 카카오 버튼 모양(flows Q4-11, #30 정함): 카카오 디자인 가이드 모양이다. 근거(Kakao Developers "카카오 로그인 > 디자인 가이드", https://developers.kakao.com/docs/ko/kakaologin/design-guide, Context7 `/websites/developers_kakao_ko`로 12-09 읽음): 표준 버튼을 권장하고, 고쳐 쓸 때도 "카카오 고유의 이미지를 해치지 않는 범위 내에서 아래 버튼 디자인 규정을 따라" 만든다. 규정은 금지형이다: 컨테이너 `#FEE500`·심볼 `#000000`·레이블 `#000000` 85%에서 "벗어난 색상을 적용해서는 안 됩니다", "심볼 없이 카카오 로그인 버튼을 구성할 수 없습니다", 심볼 모양·비율·색 변경 불가, 레이블은 완성형 "카카오 로그인" 또는 축약형 "로그인", 모서리 12px. 그래서 우리 보조 버튼(흰 테두리) 모양은 쓰지 않는다.
+  - 적용: 로그인 시트 처음 단계, 주 버튼 "휴대폰 번호로 로그인" 아래. 노란 바탕·검은 말풍선 심볼·"카카오 로그인"(OS 기본 서체), 테두리·그림자 없이 52px. 주 버튼(56px, 먹 테두리, 그림자)이 한 화면에 하나로 보이게 둔다(`docs/design/system.md` 5-1). 심볼은 인라인 SVG로 그렸다. designer가 카카오 리소스(https://developers.kakao.com/tool/resource/login)의 심볼로 바꿀 수 있다.
+  - 두 계정 안내 한 줄("처음 로그인한 방법으로 들어오면 내 답이 보여요.")은 지금 상황 문구 아래 작은 글씨다. 자리는 designer 몫(flows C-30a).
+- 계정 삭제 다시 확인(카카오, #30, flows 12절): `features/account` `KakaoDeleteConfirm`(설명 한 줄 + 주 버튼 "카카오로 확인하기")이 `goKakao({kind:'account_delete'})`로 떠난다. 돌아오면 `finishKakaoDelete`가 보내기 직전 탭 저장소에 "보냄"을 두고 `POST /me/delete/kakao`를 한 번 보낸다(응답이 10초쯤 걸릴 수 있어 돌아온 주소의 기다림 화면이 그동안 떠 있다). 204면 로그아웃 상태(쓰던 글 지움, 다른 탭 알림)로 웹 첫 주소, `kakao_mismatch`면 미리 보기 + 그 문장, 그 밖 실패는 "아직 아무것도 지워지지 않았어요.", 취소는 문장 없이 미리 보기, 이미 보냄(새로고침)이면 다시 보내지 않는다. 결과는 `takeDeleteHandoff()`로 미리 보기에 넘긴다.
+  - 예정: 계정 삭제 미리 보기 화면(`/more/delete`)과 더보기(`/more`, "연결된 로그인" 줄 `linkedLoginLabel`)는 아직 없다. 그 화면이 생기면 카카오 계정(`auth.loginMethod === 'kakao'`)에 문자 인증 대신 `KakaoDeleteConfirm`을 넣고 `takeDeleteHandoff()`의 문장을 보인다. 끝 토스트 문구도 그 화면 이슈다.
 
 ### 3-4. 서버 시각과 공개일
 
@@ -230,6 +244,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 | `saveImage(blob, name)` | 파일을 줄 수 있으면 `navigator.share({ files })`, 아니면 내려받기 | 가정: 커뮤니티 사진첩 플러그인(예: `@capacitor-community/media`) 또는 Filesystem + 공유. 앱 작업 때 고른다 | 단체 사진 [1/8 전], 공유 이미지 [12/25 넘김 2] |
 | `session` | 토큰 없음(no-op). `credentials: 'include'`, 로그인·로그아웃을 `BroadcastChannel`로 다른 탭에 알림(`web-client-auth.md` 2-4) | Bearer. 토큰은 Keychain/Keystore 플러그인(`web-client-auth.md` 3절, D-2) | 예 |
 | `storage`(비밀 아닌 값: 쓰던 글, 첫 진입 안내 봄, `iconDraft`) | `localStorage` | `@capacitor/preferences` | 예 |
+| `tab`(이 탭에서만: 카카오 돌아갈 곳 `kakaoReturn`, #30) | `sessionStorage` | 없음(스토어 앱 카카오는 로드맵 9) | 예 |
 | `deepLinks.onOpen(cb)` | 없음(주소가 곧 경로) | `@capacitor/app` `appUrlOpen` | 아니오 |
 | `backButton.onPress(cb)` | 없음(브라우저 뒤로 = 기록) | `@capacitor/app` `backButton` → 열린 시트를 닫거나 `history.back()` | 아니오 |
 | `info` | `{ native: false }` | `{ native: true, os }` | 예 |
@@ -242,5 +257,5 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   1. 인터페이스: `web/src/lib/platform/types.ts`. 웹 구현: `platform/web/`. 앱 구현 자리: `platform/app.ts`(비어 있다, 부르면 거절). 진입: `platform/index.ts`의 `getPlatform()`.
   2. 고르는 법: 웹 묶음이 `@capacitor/core`를 import하지 않도록 앱 웹뷰의 전역 `Capacitor.isNativePlatform()`을 읽는다. 앱이면 `import('./app')`으로 불러온다.
   3. 표에 더한 어댑터: `lifecycle.onHide`(`web-client-parts.md` 2-1). `push`는 이후라 아직 없다.
-  4. 저장 키: `draft:{초대 코드}:{questionId}`, `iconDraft`, `seen:{이름}`(첫 진입 안내 봄 등). 키 모양이 값 타입(`Draft`, `IconDraft`, `SeenFlag`)을 정한다. 웹 구현은 실행 중에도 다른 키를 거절한다.
+  4. 저장 키: `draft:{초대 코드}:{questionId}`, `iconDraft`, `seen:{이름}`(첫 진입 안내 봄 등). 키 모양이 값 타입(`Draft`, `IconDraft`, `SeenFlag`)을 정한다. 웹 구현은 실행 중에도 다른 키를 거절한다. 탭 저장(`tab`, #30)의 키는 `kakaoReturn` 하나, 값은 `KakaoReturn`(동작·시작한 곳·대상·보냄)이고 다른 칸이 있는 값을 거절한다.
   5. `session`은 `lib/api`의 `SessionTransport`와 같은 모양이다. `features/auth`의 `startSession()`이 넘긴다(2-2).
