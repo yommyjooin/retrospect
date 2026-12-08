@@ -37,6 +37,7 @@ from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
 from tests.acceptance.support_delete import DeleteApi, DeleteAppFactory
 from tests.acceptance.support_errors import ConsoleSends, patch_console_sender
 from tests.acceptance.support_icons import detect_icon_key_generated, set_icon_key_generated
+from tests.acceptance.support_kakao import FakeKakao, KakaoAppFactory, KakaoWeb
 from tests.acceptance.support_lines import LogsAppFactory
 from tests.acceptance.support_snapshot import drop_leftover_snapshots
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
@@ -61,6 +62,11 @@ os.environ.pop("ORIGIN_SECRET", None)
 # 실제 문자를 보낼 수 있다. 솔라피 테스트는 가짜 솔라피만 쓴다(`support_solapi`).
 for _solapi in ("SOLAPI_API_KEY", "SOLAPI_API_SECRET", "SOLAPI_SENDER_NUMBER"):
     os.environ.pop(_solapi, None)
+# `KAKAO_*`(#30)도 비운다(= 카카오 꺼짐, 경고 없음). 개발자 셸에 실제 카카오 값이 있으면 기본 앱이
+# 실제 카카오를 부를 수 있다. 카카오 테스트는 `create_app(kakao_client=<가짜>)`를 쓴다
+# (`support_kakao`).
+for _kakao in ("KAKAO_REST_API_KEY", "KAKAO_CLIENT_SECRET", "KAKAO_REDIRECT_URI"):
+    os.environ.pop(_kakao, None)
 _TEST_DATABASE_URL = os.environ.get("TEST_DATABASE_URL")
 if _TEST_DATABASE_URL:
     os.environ["DATABASE_URL"] = _TEST_DATABASE_URL
@@ -457,3 +463,80 @@ def logs_app_factory(
             return WebApi(client, c, s)
 
         yield make_app
+
+
+# ---------------------------------------------- 카카오 로그인 (#30, contracts/auth.md)
+
+
+@pytest.fixture
+def fake_kakao() -> FakeKakao:
+    return FakeKakao()
+
+
+@pytest.fixture
+def kakao_app_factory(
+    auth_db: Any,
+    clock: FakeClock,
+    sender: RecordingSender,
+    fake_kakao: FakeKakao,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Iterator[KakaoAppFactory]:
+    """`create_app(sms_sender=..., clock=..., kakao_client=<가짜>)`를 띄워 `KakaoWeb`으로 감싼다.
+
+    - `kakao`: 넘길 가짜. 기본은 공용 `fake_kakao`. `kakao_off=True`면 `kakao_client`를 넘기지 않고
+      `KAKAO_*`를 지운다(= 카카오 꺼짐). 돌려주는 `KakaoWeb.kakao`는 그래도 가짜다(불리면 안 된다).
+    - `origins`, `origin_secret`, `k_revision`: 환경 변수(`None`이면 지운다).
+    - `without_sender=True`면 발송기 없음이다. 돌려주는 `sender`는 앱에 넘기지 않은 빈 흉내다.
+    같은 DB, 기본은 공용 시계·문자 흉내.
+    """
+    from fastapi.testclient import TestClient
+
+    with ExitStack() as stack:
+
+        def make_app(
+            *,
+            kakao: FakeKakao | None = None,
+            kakao_off: bool = False,
+            origins: str | None = ORIGIN,
+            origin_secret: str | None = None,
+            k_revision: str | None = None,
+            app_clock: Any = None,
+            sms_sender: Any = None,
+            without_sender: bool = False,
+            raise_server_exceptions: bool = True,
+        ) -> KakaoWeb:
+            for name, value in (
+                ("WEB_ORIGINS", origins),
+                ("ORIGIN_SECRET", origin_secret),
+                ("K_REVISION", k_revision),
+            ):
+                if value is None:
+                    monkeypatch.delenv(name, raising=False)
+                else:
+                    monkeypatch.setenv(name, value)
+            for name in ("KAKAO_REST_API_KEY", "KAKAO_CLIENT_SECRET", "KAKAO_REDIRECT_URI"):
+                monkeypatch.delenv(name, raising=False)
+            fake = kakao if kakao is not None else fake_kakao
+            s = sms_sender if sms_sender is not None else sender
+            c = app_clock if app_clock is not None else clock
+            kwargs: dict[str, Any] = {"clock": c}
+            if without_sender:  # 발송기 없음(#47): `sms_sender`를 넘기지 않고 `SMS_SENDER`도 없다
+                monkeypatch.delenv("SMS_SENDER", raising=False)
+                s = RecordingSender()
+            else:
+                kwargs["sms_sender"] = s
+            if not kakao_off:
+                kwargs["kakao_client"] = fake
+            app = create_auth_app(**kwargs)
+            client = stack.enter_context(
+                TestClient(app, raise_server_exceptions=raise_server_exceptions)
+            )
+            return KakaoWeb(client, c, s, fake)
+
+        yield make_app
+
+
+@pytest.fixture
+def kweb(kakao_app_factory: KakaoAppFactory) -> KakaoWeb:
+    """`WEB_ORIGINS=ORIGIN`, `create_app(sms_sender, clock, kakao_client=fake_kakao)` 앱 하나."""
+    return kakao_app_factory()
