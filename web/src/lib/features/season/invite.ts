@@ -9,6 +9,7 @@ import {
 	type InviteSeasonWire,
 	type SummaryResultWire
 } from '#lib/api/index.js';
+import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
@@ -51,6 +52,8 @@ export interface SeasonViewer {
 	readonly participants: readonly SeasonParticipant[];
 	/** 내 답이 있는 질문 id */
 	readonly answered: ReadonlySet<string>;
+	/** 마지막으로 다녀간 뒤 새 답이 있음(숫자 없음, #168 임시 이름 `summary.has_new_answers`, features/answer pending-wire) */
+	readonly hasNewAnswers: boolean;
 }
 
 /**
@@ -149,7 +152,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			isParticipant: res.data.viewer.is_participant,
 			isOwner: res.data.viewer.is_owner,
 			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
-			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : [])
+			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : []),
+			hasNewAnswers: summaryHasNewAnswers(s)
 		}
 	};
 }

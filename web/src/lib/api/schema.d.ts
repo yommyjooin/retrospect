@@ -96,6 +96,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/client-reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Client Reports */
+        post: operations["send_client_reports_client_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -1147,6 +1164,85 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Error"];
                 };
+            };
+        };
+    };
+    send_client_reports_client_reports_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    build?: string;
+                    items: ({
+                        route: string;
+                        /** @constant */
+                        type: "page_view";
+                    } | {
+                        /** @enum {string} */
+                        name: "CLS" | "FCP" | "INP" | "LCP" | "TTFB";
+                        route: string;
+                        /** @constant */
+                        type: "web_vital";
+                        value: number;
+                    } | {
+                        api_route?: string;
+                        message?: string;
+                        request_id?: string;
+                        route: string;
+                        /** @enum {string} */
+                        source: "api" | "handle_error" | "onerror" | "unhandledrejection";
+                        stack?: string;
+                        status?: number;
+                        /** @constant */
+                        type: "error";
+                    })[];
+                    /** @enum {string} */
+                    platform?: "android" | "ios" | "web";
+                    signed_in?: boolean;
+                };
+                "text/plain": {
+                    build?: string;
+                    items: ({
+                        route: string;
+                        /** @constant */
+                        type: "page_view";
+                    } | {
+                        /** @enum {string} */
+                        name: "CLS" | "FCP" | "INP" | "LCP" | "TTFB";
+                        route: string;
+                        /** @constant */
+                        type: "web_vital";
+                        value: number;
+                    } | {
+                        api_route?: string;
+                        message?: string;
+                        request_id?: string;
+                        route: string;
+                        /** @enum {string} */
+                        source: "api" | "handle_error" | "onerror" | "unhandledrejection";
+                        stack?: string;
+                        status?: number;
+                        /** @constant */
+                        type: "error";
+                    })[];
+                    /** @enum {string} */
+                    platform?: "android" | "ios" | "web";
+                    signed_in?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description 언제나. 무엇을 버렸는지 알려 주지 않는다. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -56,6 +56,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     # #76 3덩어리: `answer_locked`(409)가 없어졌다.
     ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "503"},
     ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "503"},
+    ("/client-reports", "post"): {"204"},
 }
 
 # 요청 본문을 문서에 적은 엔드포인트와 그 속성.
@@ -69,6 +70,7 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/me/nickname-suggestions", "post"): {"nickname"},
     ("/me/delete", "post"): {"code"},
     ("/answers/{answer_id}", "patch"): {"body", "is_private"},
+    ("/client-reports", "post"): {"platform", "build", "signed_in", "items"},
 }
 
 # 계약 문서의 "키는 정확히 이것뿐이다" 모양.

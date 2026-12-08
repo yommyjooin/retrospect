@@ -25,6 +25,7 @@ export type Answer = {
 	created_at: string;
 	body: string | null;
 	is_mine: boolean;
+	/** 나만 보는 답(#168 임시 이름, 내 답에서만 true) */
 	is_private: boolean;
 };
 
@@ -66,7 +67,9 @@ export const state = {
 	candidatesLimited: false,
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
-	iconTakenOnce: false
+	iconTakenOnce: false,
+	/** 참여자의 시즌 요약을 이미 한 번 줬다(새 답 반짝임 흉내, #168) */
+	newAnswersShown: false
 };
 
 export const err = (status: number, error: string, headers?: Record<string, string>) =>

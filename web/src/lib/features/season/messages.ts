@@ -12,17 +12,6 @@ export const messages = {
 	codeLabel: '초대 코드',
 	enter: '들어가기',
 	newSeason: '새 시즌 만들기',
-	/** 공개일 칩(proto-yard, 12-02) */
-	revealChip: (day: string) => `${day} 공개 예정`,
-	/**
-	 * 2: 초대 말풍선 본문 두 줄(12-06 8차). 말하는 이 줄("{주인}님이 회고에 초대했어요", 9차)은
-	 * 시즌 주인 닉네임이 계약(#99)에 들어온 뒤에 더한다. 그 전에는 본문만.
-	 */
-	inviteBubble: (day: string) => ['답을 하나 남겨 주세요.', `${day}에 함께 공개돼요.`] as const,
-	/** 3: 첫 진입 안내. 두 줄 */
-	entryHint: ['트리를 누르면', '질문에 답할 수 있어요'],
-	/** 가린 사람(뒷모습)을 눌렀을 때 말풍선(12-06 6차, Q7-14) */
-	waitingPersonBubble: '답을 하나 남기면 누구인지 보여요',
 	errors: {
 		/** 16: 첫 주소 코드 칸(7-2): 형식 틀림·없는 코드·private 모두 같다 */
 		'GET /invites/{code} not_found': '초대 코드를 다시 확인해 주세요.'
