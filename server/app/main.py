@@ -1,7 +1,7 @@
 """FastAPI 앱.
 
-`create_app(sms_sender=..., clock=..., invite_code_factory=...)`이 앱을 만들고, `app`은 기본값으로
-만든 앱이다. lifespan에서 DB 엔진(`DATABASE_URL`, `DatabaseSettings()`)과
+`create_app(sms_sender=..., clock=..., invite_code_factory=..., kakao_client=...)`이 앱을 만들고,
+`app`은 기본값으로 만든 앱이다. lifespan에서 DB 엔진(`DATABASE_URL`, `DatabaseSettings()`)과
 `load_phone_crypto(Settings())`를 준비한다. 엔진은 만들기만 하고 접속은 요청 시점에 시도한다.
 둘 중 하나라도 준비되지 않으면 `/auth/*`, `/seasons*`, `/invites/*`, `/me/*`, `/answers/*`는
 모두 503이고 `/health`는 200이다. 잠금 대기·문장·빈 연결 대기 시간 초과도 DB 오류라 503이다.
@@ -11,6 +11,11 @@
 `ConsoleSender()`, `solapi`이고 `SOLAPI_*` 세 값이 맞으면 `SolapiSender`(#64, INFO 한 줄), 그 밖이면
 발송기 없음이다(WARNING 한 줄, 값 없이). 그때 `POST /auth/otp/request`와
 `POST /me/delete/otp`는 503이다.
+
+카카오(#30): `kakao_client`를 주면 그것을 쓴다. 주지 않으면 lifespan에서(시작할 때마다) `KAKAO_*` 세
+값을 읽는다(`_kakao_client_from_env`). 셋 다 없으면 카카오 꺼짐(기록 없음), 일부만 맞으면 꺼짐 +
+WARNING 한 줄(문제 있는 이름만), 셋 다 맞으면 `KakaoApi` + INFO `Kakao login: on`. 꺼짐이면 카카오
+엔드포인트(`/auth/kakao/*`, `/me/delete/kakao`)는 모든 검사보다 먼저 503이다.
 
 전역 오류 처리(#47): 잡히지 않은 예외는 `_CatchAll`이 `503 {"error": "unavailable"}`으로 바꾸고
 `log_failure`로 한 줄 남긴다. 예외를 ASGI 서버로 다시 올리지 않는다. Starlette의
@@ -71,6 +76,7 @@ from app.features.auth import AuthDeps
 from app.features.auth import router as auth_router
 from app.features.seasons import SeasonDeps, invites_router, seasons_router
 from app.invite_codes import generate_invite_code
+from app.kakao import KakaoApi, KakaoClient
 from app.logs import configure_logging
 from app.security.keys import PhoneCrypto, load_phone_crypto
 from app.sms import ConsoleSender, SmsSender, SolapiSender
@@ -292,6 +298,49 @@ def _sms_sender_from_env() -> SmsSender | None:
         return _solapi_sender_from_env()
     logger.warning("SMS_SENDER is missing or unknown; SMS endpoints are unavailable")
     return None
+
+
+# `KAKAO_*`(#30, server-foundation "실행 환경", contracts/auth.md "실행 환경").
+_KAKAO_ENV: Final = ("KAKAO_REST_API_KEY", "KAKAO_CLIENT_SECRET", "KAKAO_REDIRECT_URI")
+# 한 값만 검사할 때 나머지 자리에 넣는 맞는 값. 형식 규칙은 `KakaoApi` 생성자 한 곳에만 둔다.
+_KAKAO_PLACEHOLDERS: Final = ("placeholder", "placeholder", "http://localhost/placeholder")
+
+
+def _kakao_value_ok(index: int, value: str) -> bool:
+    """`_KAKAO_ENV[index]` 값 하나가 `KakaoApi` 생성자 규칙에 맞는지(공백류는 생성자가 지운다)."""
+    args = list(_KAKAO_PLACEHOLDERS)
+    args[index] = value
+    try:
+        KakaoApi(*args)
+    except ValueError:
+        return False
+    return True
+
+
+def _kakao_client_from_env() -> KakaoClient | None:
+    """`KAKAO_*` 세 값으로 `KakaoApi`. 없으면 카카오 꺼짐(None).
+
+    - 셋 다 없음(없음, 빈 값, 공백류뿐): 꺼짐, 기록 없음(로컬·테스트).
+    - 하나라도 있는데 문제(없음·틀림)가 있으면: 꺼짐, WARNING 한 줄(문제 있는 이름만, 값 없이).
+    - 셋 다 맞으면: `KakaoApi`, INFO `Kakao login: on`(값 없이).
+    """
+    values = [os.environ.get(name, "").strip(_SMS_SENDER_BLANKS) for name in _KAKAO_ENV]
+    if not any(values):
+        return None
+    bad = [
+        name
+        for index, (name, value) in enumerate(zip(_KAKAO_ENV, values, strict=True))
+        if not value or not _kakao_value_ok(index, value)
+    ]
+    if bad:
+        logger.warning(
+            "Kakao login is off (%s missing or invalid); Kakao endpoints are unavailable",
+            ", ".join(bad),
+        )
+        return None
+    client = KakaoApi(*values)
+    logger.info("Kakao login: on")
+    return client
 
 
 # `/health/db`의 본문. 200은 "ok", 503은 "unavailable"(server-foundation).
@@ -607,6 +656,7 @@ def create_app(
     sms_sender: SmsSender | None = None,
     clock: Callable[[], datetime] | None = None,
     invite_code_factory: Callable[[], str] | None = None,
+    kakao_client: KakaoClient | None = None,
 ) -> FastAPI:
     global _outside
     configure_logging()
@@ -627,6 +677,8 @@ def create_app(
         crypto = _phone_crypto_from_env()
         # 주입한 발송기가 있으면 환경 변수를 보지 않는다. 없으면 시작할 때마다 새로 읽는다.
         sender = sms_sender if sms_sender is not None else _sms_sender_from_env()
+        # 카카오(#30)도 같다: 주입하면 `KAKAO_*`를 보지 않는다. None이면 카카오 꺼짐.
+        kakao = kakao_client if kakao_client is not None else _kakao_client_from_env()
         app.state.engine = engine
         app.state.auth = None
         app.state.seasons = None
@@ -634,10 +686,10 @@ def create_app(
         app.state.accounts = None
         if engine is not None and crypto is not None:
             sessionmaker = create_sessionmaker(engine)
-            app.state.auth = AuthDeps(sessionmaker, crypto, sender, now)
+            app.state.auth = AuthDeps(sessionmaker, crypto, sender, now, kakao)
             app.state.seasons = SeasonDeps(sessionmaker, now, new_code, people_count)
             app.state.answers = AnswerDeps(sessionmaker, now)
-            app.state.accounts = AccountDeps(sessionmaker, crypto, sender, now)
+            app.state.accounts = AccountDeps(sessionmaker, crypto, sender, now, kakao)
         try:
             yield
         finally:

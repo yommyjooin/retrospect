@@ -50,7 +50,7 @@ _SERVICE: Final = "retrospect-api"
 _EVENTS: Final[dict[str, frozenset[str]]] = {
     "invite_opened": frozenset({"season_id", "season_phase", "signed_in"}),
     "otp_requested": frozenset(),
-    "login_succeeded": frozenset({"is_new_user"}),
+    "login_succeeded": frozenset({"is_new_user", "method"}),  # method: "phone" | "kakao"(#30)
     "nickname_set": frozenset({"first_time"}),
     "season_created": frozenset({"season_id"}),
     "answer_written": frozenset({"season_id", "question_phase"}),

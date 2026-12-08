@@ -124,6 +124,7 @@ protected_modules = [
     "app.features.auth.api",
     "app.features.auth.service",
     "app.features.auth.web_session",
+    "app.features.auth.kakao_state",
 ]
 allowed_importers = ["app.features.auth"]
 
@@ -172,6 +173,7 @@ only_mutate = [
     "app/core/text.py",
     "app/features/*/service.py",
     "app/features/auth/web_session.py",
+    "app/features/auth/kakao_state.py",
     "app/security/*",
     "app/invite_codes.py",
     "app/sms.py",
