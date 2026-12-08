@@ -422,6 +422,34 @@ async def test_other_transport_errors_raise_transport_without_retry(
     assert len(script.requests) == 1
 
 
+@pytest.mark.parametrize(
+    "exc_type", [httpx.ReadTimeout, httpx.WriteTimeout], ids=["read_timeout", "write_timeout"]
+)
+async def test_a_read_or_write_timeout_after_connecting_raises_timeout_without_retry(
+    exc_type: type[httpx.RequestError],
+) -> None:
+    # 명확화(66399fb): 연결을 맺은 뒤의 ReadTimeout·WriteTimeout은 `timeout`, 다시 시도 없음.
+    s = Secrets()
+    script = Script(raises(exc_type))
+    assert_kakao_error(await failure(make_api(s, script).login(s.code)), "timeout")
+    assert len(script.requests) == 1
+
+
+async def test_a_pool_timeout_raises_transport_without_retry() -> None:
+    # 명확화(66399fb): PoolTimeout은 SolapiSender처럼 `transport`.
+    s = Secrets()
+    script = Script(raises(httpx.PoolTimeout))
+    assert_kakao_error(await failure(make_api(s, script).login(s.code)), "transport")
+    assert len(script.requests) == 1
+
+
+async def test_an_unlink_read_timeout_raises_timeout_without_retry() -> None:
+    s = Secrets()
+    script = Script(raises(httpx.ReadTimeout))
+    assert_kakao_error(await failure(make_api(s, script).unlink(s.access)), "timeout")
+    assert len(script.requests) == 1
+
+
 async def test_an_attempt_longer_than_timeout_seconds_raises_timeout_without_retry() -> None:
     s = Secrets()
     script = Script(stall(5.0))

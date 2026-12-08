@@ -60,8 +60,12 @@ class Seen:
         """어느 응답에도 나오면 안 되는 값."""
         return [*self.codes, *self.tokens, *(str(k) for k in self.kakao_ids), *self.hashes()]
 
+    def state_cookies(self) -> list[str]:
+        return [s.cookie for s in self.starts]
+
     def never_logged(self) -> list[str]:
-        return [*self.never_shown(), *self.states()]
+        # state 쿠키 값(요청·응답 모두)도 로그에 없다(명확화 66399fb).
+        return [*self.never_shown(), *self.states(), *self.state_cookies()]
 
 
 def run_flow(w: KakaoWeb) -> Seen:

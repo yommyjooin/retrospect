@@ -435,7 +435,7 @@ def test_a_naive_clock_is_503_after_the_code_check_without_calling_kakao(
     assert_error(w.kakao_login("", s2.state, s2.cookie), 400, "invalid_code")
 
 
-async def test_a_code_rejected_by_kakao_is_400_invalid_code_and_writes_nothing(
+async def test_a_code_rejected_by_kakao_is_400_invalid_code_writes_nothing_and_warns_nothing(
     kweb: KakaoWeb, auth_db: Any
 ) -> None:
     code = kweb.kakao.grant_error(kakao_module().KakaoCodeRejected())
@@ -449,6 +449,8 @@ async def test_a_code_rejected_by_kakao_is_400_invalid_code_and_writes_nothing(
     assert kweb.kakao.codes == [code]
     assert await dump_database(auth_db) == before
     assert [x for x in (code, s.state, s.cookie) if x in spy.text()] == []
+    # 명확화(66399fb): 코드 거절은 장애가 아니다. 엔드포인트는 `app` 아래 WARNING을 남기지 않는다.
+    assert spy.app_at_least_warning() == [], [r.getMessage() for r in spy.app_at_least_warning()]
 
 
 @pytest.mark.parametrize("reason", ["timeout", "connect", "http_status", "bad_response"])

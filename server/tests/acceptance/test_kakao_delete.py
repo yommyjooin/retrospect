@@ -498,7 +498,7 @@ def test_the_checks_before_kakao_take_at_most_2_sql_statements(kweb: KakaoWeb) -
     assert len(sql) <= 2, [c.statement for c in sql]
 
 
-async def test_a_code_rejected_by_kakao_is_400_invalid_code_and_deletes_nothing(
+async def test_a_code_rejected_by_kakao_is_400_invalid_code_deletes_nothing_and_warns_nothing(
     kweb: KakaoWeb, auth_db: Any
 ) -> None:
     p = kweb.sign_in()
@@ -506,11 +506,14 @@ async def test_a_code_rejected_by_kakao_is_400_invalid_code_and_deletes_nothing(
     code = kweb.kakao.grant_error(kakao_module().KakaoCodeRejected())
     s = kweb.begin("account_delete")
     before = await dump_database(auth_db)
-    r = kweb.delete_kakao(code, s.state, s.cookie, session=p.token)
+    with spy_logs() as spy:
+        r = kweb.delete_kakao(code, s.state, s.cookie, session=p.token)
     assert_error(r, 400, "invalid_code")
     assert_state_cleared(r)
     assert kweb.kakao.codes == [code] and kweb.kakao.unlinked == []
     assert await dump_database(auth_db) == before
+    # 명확화(66399fb): 코드 거절에는 `app` 아래 WARNING이 없다.
+    assert spy.app_at_least_warning() == [], [r.getMessage() for r in spy.app_at_least_warning()]
 
 
 async def test_a_kakao_error_is_503_deletes_nothing_and_does_not_unlink(
