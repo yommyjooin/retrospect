@@ -9,7 +9,7 @@
 - 관련 ADR: 0005(문자), 0006(번호 암호화), 0011(카카오 회원번호 저장, 제안)
 - 기반 계약: `docs/architecture/server-foundation.md` (`normalize_phone`, `mask_phone`, `PhoneCrypto`, `SmsSender`, `ConsoleSender`, `app.kakao`)
 - 화면 흐름: `docs/design/flows.md` 4절 "카카오 로그인 [12/25]", 12절 "카카오 계정의 다시 확인 [12/25]"
-- #30 변경(2026-12-09 초안, 동작 변경 등급, 대표 승인 전): 아래 "카카오 로그인" 절, `user.login_method`, `user.phone` null, `__Host-kakao_state` 쿠키. ❓ 표시 문장은 대표 결정 전 추천안이다.
+- #30 변경(2026-12-09, 동작 변경 등급, 대표 승인 12-09): 아래 "카카오 로그인" 절, `user.login_method`, `user.phone` null, `__Host-kakao_state` 쿠키. 회원번호 저장은 ADR 0011(승인).
 
 ## 범위
 
@@ -145,7 +145,7 @@
 | `/v2/user/me` 응답의 회원번호 키 이름 `id` | 미확인(응답 표를 이번에 읽지 못했다. 지식 기준) | — |
 | 회원번호는 `Long`(64비트 정수)이다 | 확인: 연결 끊기의 `target_id`(Long), 응답 `id`(Long) | A "POST /v1/user/unlink" |
 | 연결 끊기는 `POST https://kapi.kakao.com/v1/user/unlink`다. 액세스 토큰(`Authorization: Bearer`) 또는 서비스 앱 어드민 키(`Authorization: KakaoAK ${SERVICE_APP_ADMIN_KEY}` + `target_id_type=user_id` + `target_id`)로 부른다. 성공은 `200 {"id": <회원번호>}`다. 동의를 철회하고 토큰을 폐기한다 | 확인 | A, C |
-| "서비스는 **반드시 탈퇴 과정에 연결 해제 요청을 포함**해 앱과 사용자의 연결을 끊어야 합니다" | 확인(flows ❓Q12-30b의 답: 필수) | C "회원 탈퇴 > 서비스의 탈퇴 절차" |
+| "서비스는 **반드시 탈퇴 과정에 연결 해제 요청을 포함**해 앱과 사용자의 연결을 끊어야 합니다" | 확인(flows Q12-30b의 답: 필수) | C "회원 탈퇴 > 서비스의 탈퇴 절차" |
 | 위 문서의 그림 순서는 연결 해제 → 결과 받음 → 회원 탈퇴다. 이 순서가 필수인지 | 미확인. 문장은 "포함"만 요구한다(해석) | C |
 | 연결 해제 웹훅이 있다 | 확인. 12/25에는 쓰지 않는다 | D |
 | 로그인 화면 다시 띄우기: Android SDK의 `Prompt.LOGIN` | 확인. REST 인가 요청의 `prompt=login`은 미확인 | E |
@@ -206,7 +206,7 @@
 - 성공: `200 {"authorize_url": str}`와 state 쿠키 발급 `Set-Cookie`.
   - 서버가 state를 새로 만든다: `secrets.token_urlsafe(32)`(43자, URL-safe, 무작위성 256비트). 매번 다르다.
   - `authorize_url`은 `kakao_client.authorize_url(state)`의 값 그대로다. `KakaoApi`가 만드는 주소는 server-foundation "`app.kakao`".
-  - 카카오 로그인 화면을 다시 띄우라는 값(`prompt` 등)을 붙이지 않는다. ❓ flows Q12-30a 추천 A(강제하지 않음)를 따랐다. REST `prompt=login`은 미확인이다.
+  - 카카오 로그인 화면을 다시 띄우라는 값(`prompt` 등)을 붙이지 않는다. flows Q12-30a 추천 A(강제하지 않음)를 따랐다(❓ 대표 답 전, 막음 낮음). REST `prompt=login`은 미확인이다.
 - DB를 읽거나 쓰지 않는다. 카카오에 HTTP 요청을 보내지 않는다(주소만 만든다).
 
 ### `POST /auth/kakao/login`
