@@ -94,6 +94,7 @@ source_modules = [
     "app.db",
     "app.security",
     "app.sms",
+    "app.kakao",
     "app.invite_codes",
     "app.logs",
 ]
@@ -174,5 +175,6 @@ only_mutate = [
     "app/security/*",
     "app/invite_codes.py",
     "app/sms.py",
+    "app/kakao.py",
 ]
 also_copy = ["migrations/", "alembic.ini"]
