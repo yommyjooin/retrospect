@@ -105,14 +105,16 @@ class User(Base):
             "nickname IS NOT NULL OR nickname_changed_at IS NULL",
             name="nickname_changed_at_requires_nickname",
         ),
-        # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0011, #30).
+        # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0011,
+        # #30).
         CheckConstraint("num_nonnulls(phone_hash, kakao_hash) <= 1", name="one_login_method"),
     )
 
     id: Mapped[uuid.UUID] = _id()
     phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     phone_hash: Mapped[str | None] = mapped_column(Text, unique=True)
-    # 카카오 회원번호의 키 있는 해시(`PhoneCrypto.kakao_hash`, ADR 0011, 0011). 원문·암호문은 두지 않는다.
+    # 카카오 회원번호의 키 있는 해시(`PhoneCrypto.kakao_hash`, ADR 0011, 0011). 원문·암호문은 두지
+    # 않는다.
     kakao_hash: Mapped[str | None] = mapped_column(Text, unique=True)
     nickname: Mapped[str | None] = mapped_column(Text)
     nickname_key: Mapped[str | None] = mapped_column(Text, unique=True)

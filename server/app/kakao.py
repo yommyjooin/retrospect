@@ -5,7 +5,8 @@
 - 실패: 인가 코드 거절은 `KakaoCodeRejected`, 그 밖은 `KakaoError(reason)`. 둘 다 원인 예외를
   연결하지 않는다(`__cause__`, `__context__` 모두 None). 실패마다 `app.kakao` WARNING 한 줄.
 
-시간 제한과 재시도는 `app.sms.SolapiSender`와 같은 규칙이다(같은 모양을 이 모듈 안에 따로 둔다. 두 기반
+시간 제한과 재시도는 `app.sms.SolapiSender`와 같은 규칙이다(같은 모양을 이 모듈 안에 따로 둔다. 두
+기반
 모듈이 서로 import하지 않게). 기능 모듈을 import하지 않는다.
 
 로그·예외에는 인가 코드, state, 토큰(액세스·리프레시·ID), 회원번호, REST API 키, 클라이언트 시크릿,
@@ -118,7 +119,8 @@ class _Request:
 class KakaoApi:
     """카카오 REST API 구현(`KakaoClient`).
 
-    시도마다 `httpx.AsyncClient`를 새로 만든다(`SolapiSender`와 같은 이유: 닫는 길이 없고, 여러 이벤트
+    시도마다 `httpx.AsyncClient`를 새로 만든다(`SolapiSender`와 같은 이유: 닫는 길이 없고, 여러
+    이벤트
     루프에서 쓰일 수 있고, 끊긴 keep-alive 연결을 다시 쓰다 난 오류는 다시 시도하지 않는다).
     """
 
@@ -228,7 +230,8 @@ class KakaoApi:
         body = _parse_object(content)
         if status != 200:
             name = _error_name(body)
-            # 가정(contracts/auth.md "근거"): 오류 JSON 객체의 `error`가 `invalid_grant`면 코드 거절.
+            # 가정(contracts/auth.md "근거"): 오류 JSON 객체의 `error`가 `invalid_grant`면 코드
+            # 거절.
             reason = "rejected" if name == "invalid_grant" else "http_status"
             return _Failure(reason, status, name)
         access = None if body is None else body.get("access_token")
@@ -249,7 +252,8 @@ class KakaoApi:
     # ------------------------------------------------------------ HTTP
 
     async def _call(self, request: _Request) -> tuple[int, bytes] | _Failure:
-        """요청 하나. 연결을 맺지 못한 경우만 한 번 더 시도한다(카카오에 닿았을 수 있으면 다시 안 보냄)."""
+        """요청 하나. 연결을 맺지 못한 경우만 한 번 더 시도한다(카카오에 닿았을 수 있으면 다시 안
+        보냄)."""
         result = await self._attempt(request)
         if isinstance(result, _Failure) and result.reason == "connect":
             result = await self._attempt(request)
