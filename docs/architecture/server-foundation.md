@@ -148,6 +148,7 @@
        - 상태 `200`이고 본문이 JSON 객체이고 `id`가 정수(bool 아님)이고 1 이상 2^63−1 이하이면 `KakaoLogin(id, access_token)`을 돌려준다. 다른 키는 읽지 않는다.
        - 상태가 `200`이 아니면 `KakaoError("http_status")`, 모양이 다르면 `KakaoError("bad_response")`.
   - `unlink(access_token)`: `POST {api_base_url}/v1/user/unlink`, 헤더 `Authorization: Bearer <access_token>`, `Content-Type: application/x-www-form-urlencoded;charset=utf-8`, 본문 없음. 상태 `200`이면 `None`. 그 밖은 `KakaoError("http_status")`. 어드민 키 방식은 쓰지 않는다(어드민 키를 서버에 두지 않는다, ADR 0011).
+  - 명확화(#30 모호점 2, 12-09 PM): 연결을 맺은 뒤의 `httpx.ReadTimeout`·`httpx.WriteTimeout`은 `timeout`이다(다시 시도하지 않음). `httpx.PoolTimeout`은 `SolapiSender`처럼 `transport`다.
   - 시간 제한과 재시도는 `SolapiSender`와 같다: 요청 하나의 시도는 `timeout_seconds` 안에 끝난다(넘으면 `timeout`). 첫 시도가 연결을 맺지 못했을 때(`httpx.ConnectError`, `httpx.ConnectTimeout`)만 한 번 더 시도하고, 두 번 모두 못 맺으면 `connect`. 그 밖의 `transport`·httpx 예외는 `transport`이고 다시 시도하지 않는다. 그래서 카카오에 닿았을 수 있는 인가 코드는 다시 보내지 않는다.
   - 기록: 실패하면 `app.kakao` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 어느 호출인지(`token`, `user_me`, `unlink`), `reason`, 상태 코드(`http_status`일 때), 카카오 오류 이름만 있다. 오류 이름은 응답 JSON 객체의 `error` 값이 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다. `KakaoCodeRejected`도 같은 줄을 남긴다(`invalid_grant`).
   - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 인가 코드, state, 토큰(액세스·리프레시·ID), 회원번호, `rest_api_key`, `client_secret`, 응답 본문(위 오류 이름 제외). 프록시 환경 변수는 무시한다(`SolapiSender`와 같다).

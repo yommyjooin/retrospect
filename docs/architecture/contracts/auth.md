@@ -49,6 +49,7 @@
 - DB 어느 테이블의 어느 열에도 인증번호 원문과 세션 토큰 원문이 저장되지 않는다(둘 다 해시로만 저장). 번호 원문도 저장되지 않는다(`users.phone_enc` 암호문과 `phone_hash`만).
 - 카카오 값(#30, 아래 "카카오 로그인"에서 정의하는 **카카오 값**: 인가 코드, state, 카카오 액세스·리프레시·ID 토큰, 카카오 회원번호(10진수 표기), `users.kakao_hash` 값, `KAKAO_CLIENT_SECRET` 값)은 다음 규칙을 따른다.
   - 로그(모든 로거, 모든 레벨)에 나오지 않는다. `KAKAO_REST_API_KEY` 값도 로그에 나오지 않는다.
+    - 명확화(#30 test-designer 모호점 1·3, 12-09 PM): 예외 하나. `users.kakao_hash` 값은 `sqlalchemy.*` 로거의 DEBUG 기록(쿼리 파라미터)에는 나올 수 있다. 앱은 그 로거를 DEBUG로 켜지 않는다(운영 기본 WARNING). 그 밖의 카카오 값은 이 예외도 없다. state 쿠키 값(`__Host-kakao_state`, 요청·응답 모두)도 로그에 나오지 않는다(요청 쿠키 값을 남기지 않는다는 위 규칙과 같다).
   - 응답 본문·헤더에 나오지 않는다. 예외는 둘: `POST /auth/kakao/start` 성공 응답의 `authorize_url` 안 `state`와 `client_id`(REST API 키), 그리고 같은 응답의 state 쿠키 `Set-Cookie`(아래 "state 쿠키").
   - DB 어느 테이블의 어느 열에도 저장되지 않는다. 예외는 `users.kakao_hash` 하나다(ADR 0011).
   - 서버는 카카오 토큰을 요청이 끝난 뒤 들고 있지 않는다(DB, 앱 메모리, 파일 모두). (11-18 로그인, Apple 5.1.1(v))
@@ -195,6 +196,7 @@
 - 카카오 호출 실패의 응답:
   - `login(code)`이 `KakaoCodeRejected`를 올리면 `400 invalid_code`(만료, 이미 씀, 없는 코드, `redirect_uri` 불일치).
   - `KakaoError`나 그 밖의 예외를 올리면 `503 unavailable`(시간 초과, 연결 실패, 카카오 `5xx`, 응답 모양이 다름, 설정 오류). 이 `503`은 `app` 로거 아래 `WARNING` 한 줄이다(외부 서비스 실패, 문자 발송 실패와 같다). 줄에는 예외 종류 이름과 `KakaoError.reason`만 있다.
+  - `KakaoCodeRejected`일 때 엔드포인트는 `app` 로거에 `WARNING`을 남기지 않는다(사람이 오래 머문 코드·다시 보낸 코드는 장애가 아니다. 인증번호 틀림과 같다). `app.kakao` 로거의 한 줄(`server-foundation.md` `KakaoApi` "기록")은 그대로다. 명확화(#30 모호점 4, 12-09 PM).
   - 두 경우 모두 DB에 아무것도 쓰지 않는다.
 - 레이트 리밋: 카카오 엔드포인트에는 `429`가 없다. 이유: 인가 코드는 카카오가 사람의 로그인 뒤에만 주고 한 번만 쓰인다(대입할 수 없다). 계정을 만들려면 카카오 계정이 하나씩 있어야 한다. 카카오가 토큰 요청 수를 제한한다(`KOE237`). IP별 제한은 이 계약 밖이다(범위).
 
