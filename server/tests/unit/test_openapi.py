@@ -121,6 +121,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "owner_nickname",
     },
     "SeasonQuestion": {"id", "position", "text", "answer_phase"},
+    "InviteSeasonQuestion": {"id", "position", "text", "answer_phase"},
     "SeasonSummary": {"questions", "participants"},
     "SummaryResult": {"season", "viewer", "summary"},
     "SummaryViewer": {"is_owner", "is_participant", "reveal_seen"},

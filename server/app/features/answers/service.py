@@ -344,7 +344,7 @@ async def read_summary(
     """
     require_aware(now)
     is_owner = season.owner_user_id == user_id
-    view = await view_of(session, season)
+    view = await view_of(session, season, now)  # 공개 전이면 공개일 질문 문장 없음(#137)
     rows = (await session.execute(_viewer_facts(season, user_id, is_owner))).all()
     mine = {r.question_id for r in rows if r.kind == _MINE}
     participant = bool(mine)

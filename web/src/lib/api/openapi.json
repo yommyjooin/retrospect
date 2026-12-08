@@ -382,7 +382,7 @@
           "questions": {
             "description": "`position` 오름차순",
             "items": {
-              "$ref": "#/components/schemas/SeasonQuestion"
+              "$ref": "#/components/schemas/InviteSeasonQuestion"
             },
             "title": "Questions",
             "type": "array"
@@ -419,6 +419,48 @@
           "owner_nickname"
         ],
         "title": "InviteSeason",
+        "type": "object"
+      },
+      "InviteSeasonQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_phase": {
+            "enum": [
+              "before_reveal",
+              "after_reveal"
+            ],
+            "title": "Answer Phase",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null",
+            "title": "Text"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text",
+          "answer_phase"
+        ],
+        "title": "InviteSeasonQuestion",
         "type": "object"
       },
       "LoginCodeSent": {
