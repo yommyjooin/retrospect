@@ -48,7 +48,7 @@
 - ORM으로 `Season`을 만들 때 `invite_code`를 생략하면 `generate_invite_code()` 값으로 채워진다. `invite_code=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`).
 - 마이그레이션 `0004`는 이미 있는 시즌 행마다 서로 다른 정규형 코드를 채운 뒤 제약을 건다. `downgrade`는 열과 제약을 지운다.
 - 한 번 정해진 `invite_code`는 이 계약의 어떤 엔드포인트로도 바뀌지 않는다.
-- `Season.question_set: str` (#172) — NOT NULL, CHECK로 `"year_end"`, `"n_day_challenge"`, `"relationship"`, `"custom"` 중 하나. ORM 기본값과 DB `server_default`는 `"custom"`. ORM으로 `Season`을 만들 때 `question_set`을 생략하면 `"custom"`이고, `question_set=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`, `invite_code`와 같다). `"n_day_challenge"`는 지금 API로는 생기지 않지만 로드맵 22를 위해 CHECK에 둔다. 마이그레이션 `0011`(리비전 id `"0011"`, `down_revision` `"0010"`)은 이미 있는 행을 `"custom"`으로 채운다. `downgrade`는 열과 제약만 지운다(`0010` 상태로 돌아가고 다른 행·열은 그대로).
+- `Season.question_set: str` (#172) — NOT NULL, CHECK로 `"year_end"`, `"n_day_challenge"`, `"relationship"`, `"custom"` 중 하나. ORM 기본값과 DB `server_default`는 `"custom"`. ORM으로 `Season`을 만들 때 `question_set`을 생략하면 `"custom"`이고, `question_set=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`, `invite_code`와 같다). `"n_day_challenge"`는 지금 API로는 생기지 않지만 로드맵 22를 위해 CHECK에 둔다. 마이그레이션 `0012`(리비전 id `"0012"`, `down_revision` `"0011"`. #76 3덩어리의 `0011`이 먼저 들어가 번호를 하나 미뤘다)은 이미 있는 행을 `"custom"`으로 채운다. `downgrade`는 열과 제약만 지운다(`0011` 상태로 돌아가고 다른 행·열은 그대로).
 - `question_set`을 저장하는 까닭: 시즌 관리·다이어리에서 이 시즌이 어느 세트로 시작했는지 보이고, n일 챌린지(로드맵 22, 하루에 한 질문씩 열림)가 시즌마다 세트를 알아야 하며, 질문 세트별 사용을 셀 수 있다. 지금 이 값을 읽는 화면 규칙은 없다.
 - 질문 보태기 마감·지난 시즌 전환 시각은 저장하지 않는다(`SeasonDetail`에서 `reveal_at`으로 계산).
 
@@ -230,7 +230,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 동작 변경(#172, 대표 승인은 이 계약 PR의 머지). flows.md 10절 "만든 뒤 × 혼자 시즌: 마당만"·0-3에서 따름: 혼자 시즌의 주인이 마당을 열고 답을 남길 길이 이것뿐이다. flows.md 15절의 "혼자 시즌의 초대 코드·링크는 `404`(지금 계약 그대로)"는 로그인 전·주인 아닌 계정과 `GET /invites/{code}`에 그대로 맞는다.
 
-- `contracts/answers.md`의 `GET /invites/{code}/summary`, `GET /invites/{code}/answers`, `POST /invites/{code}/answers`는 시즌이 `"private"`이면 보는 계정이 그 시즌 주인일 때만 `"link"` 시즌과 같게 동작한다. 그 밖의 계정은 지금처럼 `404 not_found`다(형식이 틀린 코드·없는 코드와 구분할 수 없다). 검사 순서의 자리는 지금 `404`가 나는 자리 그대로다.
+- `contracts/answers.md`의 `GET /invites/{code}/summary`, `GET /invites/{code}/answers`, `POST /invites/{code}/answers`, `POST /invites/{code}/reveal-seen`(#76 3덩어리)은 시즌이 `"private"`이면 보는 계정이 그 시즌 주인일 때만 `"link"` 시즌과 같게 동작한다. 그 밖의 계정은 지금처럼 `404 not_found`다(형식이 틀린 코드·없는 코드와 구분할 수 없다). 검사 순서의 자리는 지금 `404`가 나는 자리 그대로다.
 - 혼자 시즌의 주인이 답을 남기면 그 시즌의 참여자다(답 계약의 용어 그대로). 혼자 시즌에는 주인 말고 참여자가 생기지 않는다.
 
 ## 공개 이름 (#172)

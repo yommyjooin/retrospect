@@ -11,11 +11,11 @@
   바꾸는 동안 잡힌다.
 - CHECK는 `NOT VALID`로 넣고 `VALIDATE CONSTRAINT`를 따로 돌린다(backend.md 6절). 값 목록은 이
   리비전에 고정한 사본이다(앱 코드를 import하지 않는다).
-- 배포 순서: 0011 먼저 → 새 코드(옛 코드는 이 열을 모르고, 기본값이 채운다). 되돌릴 때는 코드
-  먼저 → `downgrade 0010`.
+- 배포 순서: 0012 먼저 → 새 코드(옛 코드는 이 열을 모르고, 기본값이 채운다). 되돌릴 때는 코드
+  먼저 → `downgrade 0011`.
 
-Revision ID: 0011
-Revises: 0010
+Revision ID: 0012
+Revises: 0011
 Create Date: 2026-12-07 00:00:00
 """
 
@@ -24,8 +24,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0011"
-down_revision: str | None = "0010"
+revision: str = "0012"
+down_revision: str | None = "0011"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

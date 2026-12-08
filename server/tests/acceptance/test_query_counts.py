@@ -4,8 +4,10 @@
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건
   `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 성공(2xx)하는 요청에 적용하고 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6,
-  `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 7(#76 2b),
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리, 7 → 8),
+  `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9,
+  `POST /invites/{code}/reveal-seen` 7(#76 3덩어리), `POST /me/icon-candidates` 5,
+  `POST /me/profile` 7(#76 2b),
   `GET /me/profile` 3(#76 2a).
 
 데이터 수를 바꿔(시즌 1·30개, 답 1·200개, 참여자 1·30명, 질문 1·10개) 같은 상한을 확인한다.
@@ -31,9 +33,10 @@ from tests.acceptance.support_answers import AFTER, ONE_US, AnswerApi, Person
 from tests.acceptance.support_lists import count_queries, insert_answers, insert_users, marker
 
 CAP_SEASONS = 4
-CAP_SUMMARY = 7
+CAP_SUMMARY = 8
 CAP_LIST = 6
 CAP_POST = 9
+CAP_REVEAL_SEEN = 7
 CAP_CANDIDATES = 5
 CAP_PROFILE = 7
 CAP_GET_PROFILE = 3
@@ -158,13 +161,17 @@ def viewers(b: Big) -> dict[str, Person]:
 
 @pytest.mark.parametrize("shape", SHAPES)
 @pytest.mark.parametrize("revealed", [False, True], ids=["before-reveal", "after-reveal"])
-async def test_the_summary_takes_at_most_7_queries(
+async def test_the_summary_takes_at_most_8_queries(
     aapi: AnswerApi, auth_db: Any, clock: FakeClock, shape: Shape, revealed: bool
 ) -> None:
     b = await build_big(aapi, auth_db, shape)
     clock.set(b.reveal if revealed else b.reveal - ONE_US)
+    if revealed:
+        # 연출 본 기록이 있는 계정과 없는 계정 모두 같은 상한(#76 3덩어리 `viewer.reveal_seen`).
+        assert aapi.reveal_seen(b.viewer.token, b.code).status_code == 201
     for name, p in viewers(b).items():
         r = assert_within(partial(aapi.summary, p.token, b.code), CAP_SUMMARY, f"summary {name}")
+        assert r.json()["viewer"]["reveal_seen"] is (revealed and name == "participant")
         if name != "stranger":
             s = r.json()["summary"]
             # 함께한 사람: 참여자 + 닉네임 있는 주인(답 없음).
@@ -228,6 +235,30 @@ async def test_posting_an_answer_takes_at_most_9_queries(
         "POST after-reveal question (participant)",
         status=201,
     )
+
+
+# ---------------------------------------------------------------- POST /invites/{code}/reveal-seen
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+async def test_recording_reveal_seen_takes_at_most_7_queries(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, shape: Shape
+) -> None:
+    b = await build_big(aapi, auth_db, shape)
+    clock.set(b.reveal)
+    for name, p in (("owner", b.owner), ("participant", b.viewer)):
+        assert_within(
+            partial(aapi.reveal_seen, p.token, b.code),
+            CAP_REVEAL_SEEN,
+            f"reveal-seen first ({name})",
+            status=201,
+        )
+        assert_within(
+            partial(aapi.reveal_seen, p.token, b.code),
+            CAP_REVEAL_SEEN,
+            f"reveal-seen again ({name})",
+            status=200,
+        )
 
 
 # ---------------------------------------------------------------- /me/profile, 후보 (#76 2a)

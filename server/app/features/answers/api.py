@@ -1,5 +1,6 @@
-"""`/invites/{code}/summary`, `/invites/{code}/answers`, `/answers/{answer_id}` 엔드포인트
-(docs/architecture/contracts/answers.md). `/me/nickname`은 accounts 기능이다.
+"""`/invites/{code}/summary`, `/invites/{code}/answers`, `/invites/{code}/reveal-seen`,
+`/answers/{answer_id}` 엔드포인트 (docs/architecture/contracts/answers.md).
+`/me/nickname`은 accounts 기능이다.
 
 모두 로그인이 필요하다. `/invites/{code}/*`는 혼자 시즌(`private`)도 그 주인에게는 찾아 준다
 (`viewer_id`, #172). 주인이 아니면 형식이 틀린 코드·없는 코드와 같은 404다.
@@ -11,8 +12,9 @@ SELECT 없이 404다.
 
 응답의 답(`AnswerItem`)에는 계정 id, 번호가 없다. 로그에는 예외 종류 이름만 남긴다.
 
-행동 이벤트(`answer_written`, `answer_edited`, `answer_deleted`, contracts/events-and-logs.md)는
-커밋이 끝난 뒤 성공 응답을 만들기 직전에 남긴다. 이벤트 값은 이미 실행하는 문장에서 읽은 것만 쓴다.
+행동 이벤트(`answer_written`, `answer_edited`, `answer_deleted`, `reveal_seen`,
+contracts/events-and-logs.md)는 커밋이 끝난 뒤 성공 응답을 만들기 직전에 남긴다.
+`reveal_seen`은 처음 기록한 `201`에만 남긴다. 이벤트 값은 이미 실행하는 문장에서 읽은 것만 쓴다.
 
 OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 분기에서
 `Response`를 직접 돌려주므로 FastAPI가 응답을 이 모델로 거르거나 바꾸지 않는다.
@@ -77,11 +79,10 @@ _STATUS: Final = {
     "not_participant": 403,
     "not_found": 404,
     "nickname_required": 409,
-    "question_closed": 409,
     "question_not_open": 409,
     "already_answered": 409,
     "season_full": 409,
-    "answer_locked": 409,
+    "not_revealed": 409,
 }
 
 
@@ -131,6 +132,10 @@ _AnswerItem = create_model(
         ),
     ),
     is_mine=(bool, ...),
+    is_private=(
+        bool,
+        Field(description="나만 보는 답인지. 남의 나만 보는 답은 오지 않으므로 남의 답은 늘 false"),
+    ),
 )
 _AnswerResult = create_model("AnswerResult", __config__=CLOSED, answer=(_AnswerItem, ...))
 _AnswerPage = create_model(
@@ -140,7 +145,11 @@ _AnswerPage = create_model(
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
 )
 _Viewer = create_model(
-    "SummaryViewer", __config__=CLOSED, is_owner=(bool, ...), is_participant=(bool, ...)
+    "SummaryViewer",
+    __config__=CLOSED,
+    is_owner=(bool, ...),
+    is_participant=(bool, ...),
+    reveal_seen=(bool, Field(description="이 시즌의 연출 본 기록이 있는지(답을 모두 지워도 남음)")),
 )
 _QuestionSummary = create_model(
     "QuestionSummary",
@@ -179,10 +188,23 @@ _SummaryResult = create_model(
 )
 
 _NewAnswer = create_model("NewAnswer", question_id=(str, ...), body=(str, ...))
-_AnswerEdit = create_model("AnswerEdit", body=(str, Field(description="앞뒤 공백을 지운 1-2000자")))
-
-
-_LOCKED: Final[dict[int | str, dict[str, Any]]] = {409: {"description": "`answer_locked`"}}
+# PATCH 본문 문서. 두 키 모두 선택이지만 하나 이상 있어야 한다(없으면 `invalid_body`).
+# 요청 본문은 직접 읽으므로(`_patch_fields`) 손으로 쓴 스키마로 문서에만 적는다
+# (seasons `NewSeason`과 같은 방식).
+_ANSWER_EDIT: Final[dict[str, Any]] = {
+    "title": "AnswerEdit",
+    "type": "object",
+    "description": "`body`·`is_private` 중 하나 이상(둘 다 없으면 `invalid_body`)",
+    "properties": {
+        "body": {"type": "string", "description": "앞뒤 공백을 지운 1-2000자"},
+        "is_private": {"type": "boolean", "description": "true 나만 보기, false 다시 남기기"},
+    },
+}
+_RevealSeenResult = create_model(
+    "RevealSeenResult",
+    __config__=CLOSED,
+    reveal_seen_at=(datetime, Field(description="처음 기록한 시각")),
+)
 
 # `GET /invites/{code}/answers` 쿼리 문서. 값은 `read_page`·`_question_filter`가 직접 읽는다.
 # 문서 순서: question_id → limit → cursor.
@@ -234,6 +256,7 @@ def _answer_item(view: AnswerView) -> dict[str, Any]:
         "created_at": iso(view.created_at),
         "body": view.body,
         "is_mine": view.is_mine,
+        "is_private": view.is_private,
     }
 
 
@@ -291,7 +314,11 @@ def _summary_body(result: service.SummaryResult, owner_nickname: str | None) -> 
         }
     return {
         "season": invite_season(result.season, result.people_count, owner_nickname),
-        "viewer": {"is_owner": result.is_owner, "is_participant": result.participant},
+        "viewer": {
+            "is_owner": result.is_owner,
+            "is_participant": result.participant,
+            "reveal_seen": result.reveal_seen,
+        },
         "summary": summary,
     }
 
@@ -364,8 +391,8 @@ async def list_page(request: Request, code: str) -> Response:
         403: {"description": "`not_participant`"},
         **NOT_FOUND_DOC,
         409: {
-            "description": "`nickname_required`, `question_closed`, `question_not_open`, "
-            "`already_answered`, `season_full`"
+            "description": "`nickname_required`, `question_not_open`, `already_answered`, "
+            "`season_full`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -402,6 +429,49 @@ async def create(request: Request, code: str) -> Response:
     return JSONResponse({"answer": _answer_item(written)}, status_code=201)
 
 
+@invite_answers_router.post(
+    "/{code}/reveal-seen",
+    status_code=201,
+    response_model=_RevealSeenResult,
+    responses={
+        200: {"description": "이미 기록됨(처음 값)", "model": _RevealSeenResult},
+        **UNAUTHORIZED_DOC,
+        403: {"description": "`not_participant`"},
+        **NOT_FOUND_DOC,
+        409: {"description": "`not_revealed`"},
+        **UNAVAILABLE_DOC,
+    },
+)
+async def reveal_seen(request: Request, code: str) -> Response:
+    """연출 본 기록. 요청 본문은 보지 않는다."""
+    normal = _invite_code(code)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> tuple[datetime, bool, uuid.UUID] | service.Refused:
+        if normal is None:
+            return service.Refused("not_found")
+        season = await find_by_invite_code(session, normal, viewer_id=user_id)
+        if season is None:
+            return service.Refused("not_found")
+        recorded = await service.record_reveal_seen(session, season, user_id, now)
+        if isinstance(recorded, service.Refused):
+            return recorded
+        seen_at, created = recorded
+        return seen_at, created, season.id
+
+    result = await logged_in(request, _deps(request), work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return _refused(result)
+    seen_at, created, season_id = result
+    if created:
+        # 커밋 뒤, 처음 기록한 201에만(contracts/events-and-logs.md).
+        log_event(request, "reveal_seen", season_id=str(season_id))
+    return JSONResponse({"reveal_seen_at": iso(seen_at)}, status_code=201 if created else 200)
+
+
 # ---------------------------------------------------------------- /answers/{answer_id}
 
 
@@ -414,6 +484,28 @@ async def _mine(
     return await service.find_my_answer(session, wanted, user_id)
 
 
+def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None] | service.Refused:
+    """PATCH 본문 검사 ③④ → (새 본문, 새 `is_private`). 없는 키는 None.
+
+    ③ `invalid_body`: JSON 객체가 아님, `body`·`is_private` 키가 둘 다 없음, `is_private`가 JSON
+    `true`/`false`가 아님. ④ `body` 키가 있으면 작성과 같은 규칙(`invalid_answer_body`).
+    """
+    if body is None or ("body" not in body and "is_private" not in body):
+        return service.Refused("invalid_body")
+    is_private: bool | None = None
+    if "is_private" in body:
+        raw = body["is_private"]
+        if type(raw) is not bool:  # JSON true/false만(0, 1, "true", null은 아니다)
+            return service.Refused("invalid_body")
+        is_private = raw
+    text: str | None = None
+    if "body" in body:
+        text = service.parse_body(body["body"])
+        if text is None:
+            return service.Refused("invalid_answer_body")
+    return text, is_private
+
+
 @answers_router.patch(
     "/{answer_id}",
     response_model=_AnswerResult,
@@ -421,12 +513,17 @@ async def _mine(
         400: {"description": "`invalid_body`, `invalid_answer_body`"},
         **UNAUTHORIZED_DOC,
         **NOT_FOUND_DOC,
-        **_LOCKED,
         **UNAVAILABLE_DOC,
     },
-    openapi_extra=request_body(_AnswerEdit),
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _ANSWER_EDIT}},
+        }
+    },
 )
 async def edit(request: Request, answer_id: str) -> Response:
+    """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다."""
     body = await json_object(request)
 
     async def work(
@@ -435,13 +532,12 @@ async def edit(request: Request, answer_id: str) -> Response:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
-        if body is None:
-            return service.Refused("invalid_body")
-        text = service.parse_body(body.get("body"))
-        if text is None:
-            return service.Refused("invalid_answer_body")
-        edited = await service.edit_answer(session, mine, text, now)
-        return edited if isinstance(edited, service.Refused) else (edited, mine.season_id)
+        fields = _patch_fields(body)
+        if isinstance(fields, service.Refused):
+            return fields
+        text, is_private = fields
+        updated = await service.update_answer(session, mine, body=text, is_private=is_private)
+        return updated, mine.season_id
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
@@ -456,17 +552,19 @@ async def edit(request: Request, answer_id: str) -> Response:
 @answers_router.delete(
     "/{answer_id}",
     status_code=204,
-    responses={**UNAUTHORIZED_DOC, **NOT_FOUND_DOC, **_LOCKED, **UNAVAILABLE_DOC},
+    responses={**UNAUTHORIZED_DOC, **NOT_FOUND_DOC, **UNAVAILABLE_DOC},
 )
 async def delete(request: Request, answer_id: str) -> Response:
+    """내 답 지우기. 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다."""
+
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
     ) -> service.Refused | uuid.UUID:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
-        refused = await service.delete_answer(session, mine, now)
-        return refused if refused is not None else mine.season_id
+        await service.delete_answer(session, mine)
+        return mine.season_id
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):

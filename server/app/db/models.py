@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     CheckConstraint,
     Computed,
     DateTime,
@@ -22,6 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     Uuid,
     event,
+    false,
     func,
     text,
 )
@@ -40,7 +42,7 @@ BODY_MAX = 2000
 _ANSWER_PHASES = ("before_reveal", "after_reveal")
 
 # 시즌을 만들 때 고른 질문 세트(contracts/seasons.md "데이터" `Season.question_set`, #172).
-# 마이그레이션 0011이 같은 값을 고정해 가진다.
+# 마이그레이션 0012가 같은 값을 고정해 가진다.
 _QUESTION_SETS = ("year_end", "n_day_challenge", "relationship", "custom")
 _QUESTION_SET_DEFAULT = "custom"
 
@@ -242,6 +244,31 @@ class Answer(Base):
     )
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
+    # 나만 보는 답(#76 3덩어리, 0011). 쓴 계정에게만 보인다. 인덱스 없음: 거르기는 늘 시즌의
+    # 질문 → 답(시즌당 최대 1000행) 안에서 한다.
+    is_private: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+
+
+class RevealSeen(Base):
+    """연출 본 기록 하나(#76 3덩어리, 0011): 이 계정이 이 시즌의 공개일 연출을 처음 연 시각.
+
+    `POST /invites/{code}/reveal-seen`만 만들고 어느 엔드포인트도 고치거나 지우지 않는다(답을
+    모두 지워도 남는다). 계정·시즌이 지워지면 FK CASCADE로 함께 지워진다. 기본 키
+    `(season_id, user_id)`가 조회·`ON CONFLICT`·시즌 CASCADE를, `user_id` 인덱스가 계정 CASCADE를
+    받친다.
+    """
+
+    __tablename__ = "reveal_seen"
+
+    season_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 # ---------------------------------------------------------------- 인증 (contracts/auth.md)
