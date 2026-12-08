@@ -48,7 +48,8 @@ _CRYPTO = load(_AEAD, _MAC)
 
 
 def kakao_hash(crypto: PhoneCrypto, value: object) -> str:
-    result: str = crypto.kakao_hash(value)  # type: ignore[attr-defined]
+    # 일부러 int가 아닌 값도 넣는다(ValueError 경우).
+    result: str = crypto.kakao_hash(value)  # type: ignore[arg-type]
     return result
 
 
