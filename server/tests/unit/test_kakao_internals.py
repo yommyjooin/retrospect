@@ -14,7 +14,8 @@ from typing import Any
 
 import pytest
 from fastapi import Request, Response
-from sqlalchemy import select
+from sqlalchemy import select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import Settings
@@ -73,6 +74,17 @@ def test_a_new_state_is_43_url_safe_chars_without_a_dot() -> None:
         assert set(state) <= set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
 
 
+def test_the_cookie_value_splits_at_the_first_equals_and_the_first_dot() -> None:
+    # 우리 state에는 `=`·`.`이 없지만, 나누는 자리는 첫 글자로 정해 둔다.
+    assert kakao_state_ok(_request(f"{COOKIE}=l.a=b"), "a=b", KAKAO_PURPOSE_LOGIN)
+    assert kakao_state_ok(_request(f"{COOKIE}=l.a.b"), "a.b", KAKAO_PURPOSE_LOGIN)
+    assert kakao_state_ok(_request(f" \t{COOKIE}=l.SX \t"), "SX", KAKAO_PURPOSE_LOGIN)
+
+
+def test_an_empty_issued_state_never_matches_an_empty_body_state() -> None:
+    assert not kakao_state_ok(_request(f"{COOKIE}=l."), "", KAKAO_PURPOSE_LOGIN)
+
+
 def test_a_state_matches_only_its_own_cookie_and_purpose() -> None:
     state = new_kakao_state()
     login = _request(f"{COOKIE}=l.{state}")
@@ -96,6 +108,7 @@ def test_a_state_matches_only_its_own_cookie_and_purpose() -> None:
         (f"{COOKIE}=lS",),  # 점 없음
         (f"{COOKIE}=l.",),  # state 없음
         (f"x{COOKIE}=l.S",),
+        (f"X{COOKIE}=l.S",),  # 이름 앞뒤에서 지우는 것은 공백과 탭뿐
         (f"{COOKIE.lower()}=l.S",),
     ],
 )
@@ -255,6 +268,40 @@ async def test_a_conflicting_insert_finds_the_account_made_by_the_other_request(
     assert result.user_id == made.user_id
 
 
+async def test_a_new_kakao_account_is_created_at_the_injected_now(
+    sm: SM, crypto: PhoneCrypto
+) -> None:
+    async with sm.begin() as s:
+        made = await auth_service.login_with_kakao(s, crypto.kakao_hash(4_000_000_007), T0)
+    async with sm() as s:
+        assert await s.scalar(select(User.created_at).where(User.id == made.user_id)) == T0
+
+
+async def test_finding_takes_key_share_so_a_no_key_update_does_not_block_it(
+    sm: SM, crypto: PhoneCrypto
+) -> None:
+    """`FOR KEY SHARE`: 닉네임 바꾸기 같은 키가 아닌 열 UPDATE(FOR NO KEY UPDATE)와 겹쳐도
+    기다리지 않고, 계정 삭제(FOR UPDATE)만 기다린다."""
+    h = crypto.kakao_hash(4_000_000_008)
+    async with sm.begin() as s:
+        made = await auth_service.login_with_kakao(s, h, T0)
+    async with sm.begin() as holder:
+        await holder.execute(
+            text("SELECT id FROM users WHERE id = :u FOR NO KEY UPDATE"), {"u": made.user_id}
+        )
+        async with sm.begin() as finder:
+            await finder.execute(text("SET LOCAL lock_timeout = '300ms'"))
+            assert await auth_service._find_kakao_account(finder, h) == made.user_id
+    async with sm.begin() as holder:
+        await holder.execute(
+            text("SELECT id FROM users WHERE id = :u FOR UPDATE"), {"u": made.user_id}
+        )
+        async with sm.begin() as finder:
+            await finder.execute(text("SET LOCAL lock_timeout = '300ms'"))
+            with pytest.raises(DBAPIError):
+                await auth_service._find_kakao_account(finder, h)
+
+
 async def test_current_user_reports_the_login_method(sm: SM, crypto: PhoneCrypto) -> None:
     async with sm.begin() as s:
         kakao = await auth_service.login_with_kakao(s, crypto.kakao_hash(4_000_000_003), T0)
@@ -320,3 +367,12 @@ async def test_the_login_method_of_an_account_is_judged_by_kakao_hash_only(
         assert isinstance(
             await accounts.request_delete_otp(s, crypto, uid, T0), accounts.WrongLoginMethod
         )
+
+
+@pytest.mark.parametrize("value", [0, 2**63, True, "1", 1.0])
+def test_kakao_hash_refuses_ids_outside_the_range_with_a_fixed_message(
+    crypto: PhoneCrypto, value: Any
+) -> None:
+    with pytest.raises(ValueError) as info:
+        crypto.kakao_hash(value)
+    assert str(info.value) == "kakao user id out of range"
