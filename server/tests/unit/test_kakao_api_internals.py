@@ -166,6 +166,12 @@ async def test_default_hosts_are_used_for_token_and_user_me() -> None:
             "http_status",
         ),
         (
+            [TOKEN_OK, _raise(httpx.ReadTimeout("x"))],
+            "login",
+            "kakao user_me failed: reason=timeout",
+            "timeout",
+        ),
+        (
             [TOKEN_OK, _json(200, {"id": "x"})],
             "login",
             "kakao user_me failed: reason=bad_response",

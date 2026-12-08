@@ -109,6 +109,7 @@ def test_a_state_matches_only_its_own_cookie_and_purpose() -> None:
         (f"{COOKIE}=l.",),  # state 없음
         (f"x{COOKIE}=l.S",),
         (f"X{COOKIE}=l.S",),  # 이름 앞뒤에서 지우는 것은 공백과 탭뿐
+        (f"\x0c{COOKIE}=l.S",),
         (f"{COOKIE.lower()}=l.S",),
     ],
 )
