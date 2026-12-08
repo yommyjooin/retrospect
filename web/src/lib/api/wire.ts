@@ -6,7 +6,10 @@ type S = components['schemas'];
 
 export type InviteResultWire = S['InviteResult'];
 export type InviteSeasonWire = S['InviteSeason'];
+/** 시즌 상세(GET /seasons/{id})의 질문: text가 늘 있다 */
 export type SeasonQuestionWire = S['SeasonQuestion'];
+/** 초대로 연 시즌의 질문: 공개 전 공개일 질문(after_reveal)은 text가 null(계약 seasons InviteSeason, #137) */
+export type InviteSeasonQuestionWire = S['InviteSeasonQuestion'];
 export type SummaryResultWire = S['SummaryResult'];
 export type AnswerPageWire = S['AnswerPage'];
 export type AnswerResultWire = S['AnswerResult'];

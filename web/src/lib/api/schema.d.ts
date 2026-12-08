@@ -506,7 +506,7 @@ export interface components {
              * Questions
              * @description `position` 오름차순
              */
-            questions: components["schemas"]["SeasonQuestion"][];
+            questions: components["schemas"]["InviteSeasonQuestion"][];
             /**
              * Reveal At
              * Format: date-time
@@ -516,6 +516,26 @@ export interface components {
             theme: string | null;
             /** Title */
             title: string;
+        };
+        /** InviteSeasonQuestion */
+        InviteSeasonQuestion: {
+            /**
+             * Answer Phase
+             * @enum {string}
+             */
+            answer_phase: "before_reveal" | "after_reveal";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /**
+             * Text
+             * @description 공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null
+             */
+            text: string | null;
         };
         /** LoginCodeSent */
         LoginCodeSent: {

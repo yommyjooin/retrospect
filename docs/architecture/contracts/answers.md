@@ -325,6 +325,7 @@
   - 객체인데 `text`가 규칙에 맞지 않거나, `answer_phase`가 두 값 중 하나가 아니거나, 항목이 문자열·객체가 아니면 `400 invalid_questions`.
   - `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
 - `SeasonDetail`과 `InviteSeason`의 `questions` 항목은 정확히 `{"id", "position", "text", "answer_phase"}`다.
+- 공개 전에는 `InviteSeason`(초대 열기, 시즌 요약의 `season`)에서 `"after_reveal"` 질문의 `text`가 `null`이다(#137, seasons 계약 `InviteSeason`). 시즌 요약의 `summary.questions`에는 문장이 없으므로 그대로다.
 
 ## 경계와 오류
 
