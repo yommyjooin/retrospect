@@ -4,13 +4,18 @@
   - 입력칸에 저절로 포커스. 자리표시자 속성은 없다. 빈 종이 위 흐린 글(web-client-ui.md 3-1 예외)은 입력칸 밖 글이다.
   - 2000자에서 더 써지지 않는다. 남은 글자 수는 보이지 않는다(12-04 Q3-1).
   - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 남기기·로그인은 여는 쪽이 한다(onhang).
+  - 흐름 02(#168) 모양 셋(mode):
+    - new: 아래 줄 "{닉네임}로 남겨요". "나만 보기로 바꾸기" 없음(3-1).
+    - edit: 내 답이 채워져 열림, 닫기 "고치지 않고 닫기", 아래 줄 오른쪽 끝 글자 링크 "나만 보기로 바꾸기"(4-1) → onprivate.
+    - private: 머리 버튼 "저장"(나만 보는 채로, 4-6), 아래 줄 "나만 보는 답이에요 · 다시 남기기" 한 덩어리(링크는 글 바로 뒤, 48px).
+    빈 채로 남기기·저장·다시 남기기는 토스트만 띄우고 머문다(3-5, 4-6 빈 채로 저장, 빈 채로 다시 남기기는 #168 frontend-dev: 남기기와 같은 토스트).
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
 	import { auth } from '#lib/features/auth/index.js';
 	import type { SeasonQuestion } from '#lib/features/season/index.js';
 	import { drafts } from './drafts';
-	import { ANSWER_MAX, clampAnswer, isBlankAnswer } from './hang';
+	import { ANSWER_MAX, clampAnswer, isBlankAnswer, type WriterMode } from './hang';
 	import { messages } from './messages';
 	import { withRo } from './particle';
 
@@ -22,18 +27,38 @@
 		initialBody: string;
 		/** 내 답 고치기면 그 답 id */
 		baseAnswerId: string | null;
+		/** 새 답 / 내 답 고치기 / 나만 보는 답 */
+		mode: WriterMode;
 		/** 남기기 실패 띠 */
 		failed: boolean;
 		/** 남기는 중: 남기기 버튼이 눌린 모양을 지키고 두 번 남기지 않는다 */
 		busy: boolean;
 		onclose: () => void;
+		/** 머리 버튼(남기기 / 나만 보는 답이면 저장) */
 		onhang: (body: string) => void;
+		/** "나만 보기로 바꾸기"(edit) */
+		onprivate: () => void;
+		/** "다시 남기기"(private) */
+		onleaveagain: (body: string) => void;
 		/** 토스트로 알릴 글(빈 채로 남기기) */
 		onnotice: (text: string) => void;
 	};
 
-	let { code, seasonTitle, question, initialBody, baseAnswerId, failed, busy, onclose, onhang, onnotice }: Props =
-		$props();
+	let {
+		code,
+		seasonTitle,
+		question,
+		initialBody,
+		baseAnswerId,
+		mode,
+		failed,
+		busy,
+		onclose,
+		onhang,
+		onprivate,
+		onleaveagain,
+		onnotice
+	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
 	let area = $state<HTMLTextAreaElement>();
@@ -60,24 +85,44 @@
 		);
 	}
 
+	/** 빈 글이면 토스트를 띄우고 머문다 */
+	function blank(text: string): boolean {
+		if (!isBlankAnswer(body)) return false;
+		onnotice(text);
+		area?.focus();
+		return true;
+	}
+
 	function hang() {
-		if (busy) return;
-		if (isBlankAnswer(body)) {
-			onnotice(messages.empty);
-			area?.focus();
-			return;
-		}
+		if (busy || blank(mode === 'private' ? messages.emptySave : messages.empty)) return;
 		onhang(body);
+	}
+
+	function leaveAgain() {
+		if (busy || blank(messages.empty)) return;
+		onleaveagain(body);
+	}
+
+	function toPrivate() {
+		if (busy) return;
+		onprivate();
 	}
 </script>
 
 <div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text}>
 	<header class="head">
-		<button type="button" class="close" aria-label={baseAnswerId ? messages.closeEdit : messages.closeNew} onclick={onclose}>
+		<button
+			type="button"
+			class="close"
+			aria-label={mode === 'new' ? messages.closeNew : messages.closeEdit}
+			onclick={onclose}
+		>
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
-		<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}>{messages.leave}</button>
+		<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
+			>{mode === 'private' ? messages.save : messages.leave}</button
+		>
 	</header>
 	{#if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
 	<p class="question">{question.text}</p>
@@ -85,7 +130,19 @@
 		<textarea bind:this={area} value={body} {oninput} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
 		{#if body === ''}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
-	<p class="line">{line}</p>
+	{#if mode === 'private'}
+		<div class="toolbar">
+			<p class="w tight">{messages.privateLine}</p>
+			<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>
+		</div>
+	{:else}
+		<div class="toolbar">
+			<p class="w">{line}</p>
+			{#if mode === 'edit'}
+				<button type="button" class="tlink" onclick={toPrivate}>{messages.toPrivate}</button>
+			{/if}
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -175,14 +232,51 @@
 		color: var(--meta);
 		font: var(--t-read);
 	}
-	.line {
-		padding: 12px var(--pad);
+	.toolbar {
+		min-height: 48px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 0 var(--pad);
+		margin: 4px 0;
+	}
+	.w {
+		flex: 1;
+		padding: 12px 0;
 		color: var(--tx-sub);
 		font: var(--t-body);
 	}
+	/* 나만 보는 답: 글은 제 너비만, 링크는 글 바로 뒤(12-06 2차 "한 덩어리") */
+	.w.tight {
+		flex: none;
+	}
+	.tlink {
+		flex: none;
+		min-height: 48px;
+		padding: 0 0 0 8px;
+		border: 0;
+		background: none;
+		color: var(--tx-link);
+		font: var(--t-button-s);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.tlink.near {
+		margin-left: -4px;
+		padding: 0;
+	}
+	/* 아래에서 올라오는 모양을 자르기(clip-path)로 낸다. 글자·버튼 자리는 처음부터 제자리라 여는 동안 재거나 눌러도 같다(#168) */
 	@keyframes up {
 		from {
-			transform: translateY(100%);
+			clip-path: inset(100% 0 0 0);
+		}
+		to {
+			clip-path: inset(0);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.writer {
+			animation: none;
 		}
 	}
 </style>
