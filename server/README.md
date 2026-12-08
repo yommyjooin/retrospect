@@ -220,6 +220,29 @@ curl -X DELETE localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKE
 한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지. 트리는 참여자와 시즌 주인에게만 답을 보여 주고,
 공개 전에는 내 답 본문만 있다.
 
+### 카카오 로그인 (계약: `docs/architecture/contracts/auth.md` "카카오 로그인", #30)
+
+카카오는 `KAKAO_REST_API_KEY`(카카오 앱 REST API 키), `KAKAO_CLIENT_SECRET`(그 키의 클라이언트 시크릿,
+둘 다 영문자·숫자 1~128자), `KAKAO_REDIRECT_URI`(카카오가 돌려보낼 웹 주소, 카카오 앱에 같은 값을 등록,
+`https://<호스트>/<경로>` 또는 `http://localhost[:포트]/<경로>`, 쿼리·조각 없음)를 시작할 때 읽는다(마이그레이션
+`0011` 이상). 셋 다 맞으면 INFO `Kakao login: on`, 셋 다 없으면 카카오 꺼짐(기록 없음, 로컬·테스트 기본),
+일부만 맞으면 꺼짐과 WARNING 한 줄(`Kakao login is off (<변수 이름> missing or invalid) ...`, 값 없음)이다.
+꺼짐이면 `/auth/kakao/start`, `/auth/kakao/login`, `/me/delete/kakao`는 `503 {"error":"unavailable"}`이다.
+카카오 값은 운영 Secret Manager에만 둔다(`docs/ops/deploy.md`). 카카오 앱 설정은 대표가 한다.
+
+카카오 엔드포인트는 웹 요청만 받는다(`X-Client: web` + 허용 `Origin`, Bearer여도). 흐름: `start`로
+`authorize_url`과 `__Host-kakao_state` 쿠키(10분)를 받고 → 카카오 화면 → 돌아온 주소의 `code`·`state`를
+`login`(또는 계정 삭제는 `/me/delete/kakao`)으로 보낸다. 실제 카카오 확인은 카카오 앱 설정 뒤 로컬 끝까지
+테스트로 한다. 테스트는 `create_app(kakao_client=<가짜>)`를 쓴다(`tests/acceptance/support_kakao.py`).
+
+```bash
+curl -i -X POST localhost:8080/auth/kakao/start "${W[@]}" -d '{"purpose":"login"}'
+                    # 200 {"authorize_url": ...} + Set-Cookie: __Host-kakao_state=...; Max-Age=600
+curl -i -X POST localhost:8080/auth/kakao/login "${W[@]}" -H "Cookie: __Host-kakao_state=$STATE_COOKIE" \
+  -d '{"code":"<카카오가 준 code>","state":"<카카오가 준 state>"}'
+                    # 200 {"expires_at":..., "user": {"id":..., "phone": null, "login_method": "kakao"}, ...}
+```
+
 ### 계정 삭제 (계약: `docs/architecture/contracts/accounts-delete.md`)
 
 모두 로그인(Bearer)이 필요하다. 마이그레이션 `0007` 이상이 필요하다. 삭제용 인증번호는 계정에 저장된 번호로
@@ -232,6 +255,10 @@ curl -X POST localhost:8080/me/delete/otp -H "Authorization: Bearer $TOKEN"   # 
 curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"code":"123456"}'                  # 204, 틀리면 400 invalid_code
 ```
+
+카카오 계정은 `/me/delete/otp`·`/me/delete`가 `409 wrong_login_method`이고, 대신 `start`(`purpose:
+"account_delete"`) → 카카오 → `POST /me/delete/kakao`(`{"code","state"}`)로 지운다. 다른 카카오 계정이면
+`400 kakao_mismatch`. 지운 뒤 그때 받은 토큰으로 카카오 연결 끊기를 한 번 부른다(실패해도 204).
 
 삭제는 한 트랜잭션이다: 내 답, 남의 답이 없는 내 시즌(질문·답 포함), 세션, 이 번호의 인증번호·번호 상태,
 계정 행을 지우고, 남의 답이 있는 내 시즌은 주인만 비운다(주인 없는 시즌: 초대 코드로는 열리고 `/seasons`에는

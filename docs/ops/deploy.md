@@ -137,6 +137,9 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 | `solapi-api-key` | 솔라피 API 키(대표, 아래) |
 | `solapi-api-secret` | 솔라피 API 시크릿(대표, 아래) |
 | `solapi-sender-number` | 솔라피에 사전등록한 발신번호. 하이픈은 있어도 된다(대표, 아래) |
+| `kakao-rest-api-key` | 카카오 앱의 REST API 키(#30, 대표, 아래) |
+| `kakao-client-secret` | 같은 REST API 키의 클라이언트 시크릿(#30, 대표, 아래) |
+| `kakao-redirect-uri` | 카카오가 돌려보낼 웹 주소 `https://retro.dogu.im/<frontend-dev가 정한 경로>`. 비밀은 아니지만 세 값을 한곳에 둔다(#30) |
 
 - `database-url`의 유닉스 소켓 형식(`?host=/cloudsql/...`)은 2026-11-20 로컬 asyncpg로 확인했다(소켓 디렉터리를 `host`로 넘김).
 - `KMS_KEK_URI`는 비밀이 아니다. 서비스의 일반 환경 변수로 넣는다.
@@ -149,11 +152,12 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
     unset V
   done
   ```
+- 카카오 세 값(#30)은 대표가 카카오 디벨로퍼스에서 앱을 만들고(카카오 로그인 켜기, 동의항목 없음, 클라이언트 시크릿 켜기, 돌아올 주소 등록) 넣는다. 카카오 로그인 API는 무료다. 넣는 방법은 솔라피와 같다(`for name in kakao-rest-api-key kakao-client-secret kakao-redirect-uri; do ... done`). 셋 중 하나라도 빠지거나 형식이 틀리면 시작 로그에 `Kakao login is off (<변수 이름> missing or invalid)` WARNING이 남고 카카오 엔드포인트는 503이다. 셋 다 넣지 않으면 경고 없이 꺼짐이다(카카오 출시 전 배포).
 - 솔라피 API 키에 "허용 IP"를 켜면 Cloud Run의 나가는 IP가 고정돼 있지 않아 막힌다. 켜지 않거나, 고정 IP(NAT, 비용)를 따로 정한다.
 
 ## 6. 서비스 계정과 권한 (대표)
 
-1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 5단계의 일곱 비밀(`origin-secret` 포함)에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
+1. 실행용 `retrospect-run@`: `roles/cloudsql.client`, 5단계의 열 비밀(`origin-secret`, 카카오 셋 포함)에 `roles/secretmanager.secretAccessor`, KMS 키 `phone-keysets`에 `roles/cloudkms.cryptoKeyDecrypter`.
 2. 배포용 `retrospect-deploy@`: `roles/run.developer`, Artifact Registry 저장소에 `roles/artifactregistry.writer`, 실행용 계정에 `roles/iam.serviceAccountUser`.
 3. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다. 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
 4. 키 파일(JSON)은 만들지 않는다.
@@ -183,7 +187,7 @@ gcloud run jobs create retrospect-migrate --region=asia-northeast3 --image=<IMAG
 gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
   --service-account=retrospect-run@<PROJECT>.iam.gserviceaccount.com \
   --add-cloudsql-instances=<연결 이름> \
-  --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest,SOLAPI_API_KEY=solapi-api-key:latest,SOLAPI_API_SECRET=solapi-api-secret:latest,SOLAPI_SENDER_NUMBER=solapi-sender-number:latest \
+  --set-secrets=DATABASE_URL=database-url:latest,PHONE_AEAD_KEYSET=phone-aead-keyset:latest,PHONE_MAC_KEYSET=phone-mac-keyset:latest,SOLAPI_API_KEY=solapi-api-key:latest,SOLAPI_API_SECRET=solapi-api-secret:latest,SOLAPI_SENDER_NUMBER=solapi-sender-number:latest,KAKAO_REST_API_KEY=kakao-rest-api-key:latest,KAKAO_CLIENT_SECRET=kakao-client-secret:latest,KAKAO_REDIRECT_URI=kakao-redirect-uri:latest \
   --set-env-vars=KMS_KEK_URI=gcp-kms://...,DB_POOL_SIZE=<표의 P>,DB_MAX_OVERFLOW=<표의 O>,SMS_SENDER=solapi \
   --cpu=1 --memory=512Mi --concurrency=40 --min-instances=0 --max-instances=<표의 값> \
   --cpu-boost --allow-unauthenticated \
@@ -196,6 +200,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 - Cloud Run은 Dockerfile의 `HEALTHCHECK`를 쓰지 않는다. 시작·활성 프로브를 위처럼 따로 건다.
 - 프로브는 `/health`(DB 없이 200)를 본다. `/health/db`를 프로브로 쓰지 않는다. DB가 잠깐 끊길 때 인스턴스가 모두 재시작되지 않게 하기 위해서다.
 - `SMS_SENDER=solapi`(#64). 기본 uvicorn 설정에서는 `app` 로거의 INFO가 로그에 보이지 않는다(`SMS sender: solapi` 줄은 나오지 않는 것이 정상이다). 시작 로그에 `SMS sender SOLAPI is not ready (<변수 이름>, ...)`나 `SMS_SENDER is missing or unknown ...` WARNING이 없으면 발송기가 준비된 것이다. `SMS sender SOLAPI is not ready` WARNING이 있으면 그 비밀이 없거나 형식이 틀린 것이다(로그에 값은 없다). 실제 동작 확인은 10단계 6번의 첫 실제 발송(대표 승인)으로 한다. 그때와 솔라피 비밀을 아직 넣지 않았을 때는 `SMS_SENDER`와 `SOLAPI_*`를 빼고 배포한다. 그러면 인증번호 요청(`/auth/otp/request`, `/me/delete/otp`)이 503이다(#47, 의도한 동작). `console`은 운영에 쓰지 않는다.
+- 카카오(#30): 카카오 세 비밀을 아직 만들지 않았으면 `--set-secrets`에서 `KAKAO_*` 세 항목을 빼고 배포한다(카카오 꺼짐, 경고 없음). 넣었으면 시작 로그에 `Kakao login is off` WARNING이 없어야 한다(INFO `Kakao login: on`은 기본 uvicorn 설정에서 보이지 않는다). 카카오 호출 실패는 `kakao <호출> failed: reason=<이유>`(`app.kakao`) WARNING이다. 마이그레이션 `0011`(`users.kakao_id` → `kakao_hash`, CHECK 추가)을 새 코드보다 먼저 올린다. `users`를 ACCESS EXCLUSIVE로 잠깐 잡는다(카탈로그 변경과 CHECK 검사 한 번 읽기, `lock_timeout` 5초). `kakao_id`에 값이 있는 행이 있으면 행 수만 담은 오류로 실패하고 아무것도 바뀌지 않는다.
 - 솔라피 시도는 한 번에 5초, 연결을 맺지 못했을 때만 한 번 더 보낸다. 실패하면 `solapi send failed: reason=<이유>` WARNING이 남고 그 요청은 503이다.
 - `WEB_ORIGINS=https://retro.dogu.im`을 `--set-env-vars`에 넣는다(#80, 허용 출처, 비밀 아님). 값이 하나라도 형식에 맞지 않으면 목록 전체가 비고, 웹 로그인과 쿠키로 하는 모든 쓰기가 `403 forbidden`이 된다. 배포 뒤 시작 로그에 `WEB_ORIGINS` WARNING이 없는지 보고, `curl -i -X OPTIONS https://api.retro.dogu.im/seasons -H 'Origin: https://retro.dogu.im' -H 'Access-Control-Request-Method: POST'`가 200과 `access-control-allow-origin: https://retro.dogu.im`인지 확인한다. 미리 보기·스테이징 웹 주소를 쓰면 그 주소도 쉼표로 더한다.
 - `ORIGIN_SECRET`(#80, 기본 주소 직접 접근 막기). 처음 배포는 Worker의 `UPSTREAM_URL`에 Cloud Run 주소가 필요해서 이 순서다:
@@ -311,7 +316,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 | Cloud SQL `db-g1-small` 서울 (결정 2026-12-01) | 약 $33 + 저장소·백업 $2–4 | 인스턴스 시간 요금(가격 비교 사이트의 MySQL 서울 값, PostgreSQL도 같다고 가정), SSD 10GB |
 | 참고: Cloud SQL `db-f1-micro` 서울 | 약 $10 + 저장소·백업 $2–4 | 쓰지 않음 |
 | Cloud Run | $0 근처 | 요청 기반 과금, 월 무료 한도(요청 200만, vCPU 180,000초) 안 |
-| Secret Manager | 월 약 $0.06 | 활성 비밀 버전 6개까지 무료, 넘는 것은 버전·위치마다 월 $0.06(가격표 12-07 확인). 지금 7개(`database-url`, `phone-aead-keyset`, `phone-mac-keyset`, 솔라피 3개, `origin-secret`) — 각 비밀의 옛 버전은 비활성화가 아니라 destroy해야 무료 |
+| Secret Manager | 월 약 $0.06(카카오를 넣으면 약 $0.24) | 활성 비밀 버전 6개까지 무료, 넘는 것은 버전·위치마다 월 $0.06(가격표 12-07 확인). 지금 7개, 카카오를 넣으면 10개(`database-url`, `phone-aead-keyset`, `phone-mac-keyset`, 솔라피 3개, `origin-secret`, 카카오 3개, #30) — 각 비밀의 옛 버전은 비활성화가 아니라 destroy해야 무료 |
 | Cloud KMS | 약 $0.06 + 사용량 | 키 버전 1개. 시작 때 한 번 푼다 |
 | Artifact Registry | $0–1 (가정) | 이미지 정리 정책으로 10개만 |
 | Cloudflare Workers | $0 → 공개일 전 $5 | 무료 하루 10만 요청. 공개일 전 유료 월 $5(월 1,000만 요청 포함, 대표 승인 12-05). Pages·DNS는 무료 |
