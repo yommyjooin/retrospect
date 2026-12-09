@@ -340,6 +340,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .cd{font-variant-numeric:tabular-nums}
 .otprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
 .otprow .btn{flex:none;margin:0}
+/* 12-07 1차: 확인 503 뒤 "다시 확인" = 보조 버튼(.btn.line 52px, 너비 꽉 참), 오류 꼬리표 바로 아래 10px. 흐름 01 4-6V와 같다 */
+.btn.reverify{margin-top:10px}
 /* 긴 제한(1시간·하루·잠금): 오류가 아니라 기다림. 빨간 글 대신 먹 글 + 모래시계 */
 .errtag.wait{color:var(--ink);font-weight:400}
 .errtag.wait b{font-weight:700}
@@ -1033,7 +1035,8 @@ function App(phone,cfg){
    +'<div class="otp" aria-hidden="true">'+[0,1,2,3,4,5].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'</div></div>'
    +'<div class="errslot" id="'+U+'oerr"></div>'
    +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer num">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>'
-   +'<div class="cta"><button class="btn primary" type="button" data-act="otp-ok">확인</button></div>',{from:"r",data:{otp:true}});tickOtp();}
+   /* 12-09 대표 결정(Q4-184a C): 아래 주 버튼 "확인"을 두지 않는다. 6자리가 차면 저절로 확인(otpInput) */
+   ,{from:"r",data:{otp:true}});tickOtp();}
  function tickOtp(){clearTimeout(OTP_T);var L=topLayer();if(!L||!L.data.otp)return;var scr=L.els[0],t=Date.now(),left=Math.max(0,Math.ceil((S.sentAt+180000-t)/1000)),rl=Math.max(0,Math.ceil((S.sentAt+60000-t)/1000)),rb=scr.querySelector('[data-act="resend"]');
   scr.querySelector(".timer").textContent=Math.floor(left/60)+":"+pad2(left%60);
   if(rl>0){rb.disabled=true;rb.innerHTML='다시 받기 <span class="cd num">'+Math.floor(rl/60)+":"+pad2(rl%60)+'</span>';}else{rb.disabled=false;rb.innerHTML="인증번호 다시 받기";}
@@ -1042,9 +1045,26 @@ function App(phone,cfg){
  function otpShow(scr,v,err){scr.querySelectorAll(".otp span").forEach(function(s,i){s.textContent=v[i]||"";s.className=i===v.length?"cur":"";});scr.querySelector(".otp").classList.toggle("err",!!err);}
  function otpInput(f){var scr=f.closest(".scr"),v=f.value.replace(/\D/g,"").slice(0,6);f.value=v;otpShow(scr,v,false);setErr(scr,".errslot","",f);
   if(v.length===6)later(function(){verify(scr);},150);}
- function verify(scr){var f=scr.querySelector('[data-in="otp"]'),v=f.value;
+ /* 계정 삭제 인증번호(flows 12 "계정 삭제 흐름" 2, 10-D 시즌 주인의 계정 삭제). 정지 화면 E-1·E-2만. 로그인 인증번호와 같은 화면 규칙, 다른 점:
+    "번호 고치기" 없음(계정 번호로 고정), 아래 주 버튼 없음(6자리가 차면 저절로 확인, 따로 누르는 지우기 버튼 없음, 12-06 6차).
+    kind "sendFail": POST /me/delete/otp 503(12-06 12차) → 이 화면으로 넘어옴. 상황 문구 줄만 "…로 문자를 보내지 못했을 수 있어요", 칸 열림, 3:00, 다시 받기 60초 꺼짐, 꼬리표 없음.
+    kind "delFail": POST /me/delete 503(12-07 1차) → 칸 값 그대로, 칸 아래 "아직 아무것도 지워지지 않았어요." + 보조 버튼 "다시 확인"(흐름 01 4-6V와 같은 모양·자리). 누를 때만 다시 보냄 */
+ function openDelOtp(kind){var d=S.digits||"01012345678",mask=d.slice(0,3)+"-****-"+d.slice(-4);S.sentAt=Date.now()-(kind==="delFail"?18000:0);S.delFail=kind==="delFail";
+  var L=pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">문자로 온 6자리를 적어 주세요</p>'
+   +'<p class="lead" id="'+U+'dsit" style="margin-top:4px">'+mask+(kind==="sendFail"?'로 문자를 보내지 못했을 수 있어요':'로 보냈어요')+'</p>'
+   +'<div class="otpw"><input class="otpin" data-in="otp" data-autofocus type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="6" enterkeyhint="done" aria-label="인증번호 6자리" aria-describedby="'+U+'dsit '+U+'oerr '+U+'otm">'
+   +'<div class="otp" aria-hidden="true">'+[0,1,2,3,4,5].map(function(i){return '<span'+(i===0?' class="cur"':'')+'></span>';}).join("")+'</div></div>'
+   +'<div class="errslot" id="'+U+'oerr"></div>'
+   +'<div class="otprow"><span class="meta" id="'+U+'otm">남은 시간 <span class="timer num">3:00</span></span><button class="btn line sm" type="button" data-act="resend" disabled>다시 받기</button></div></div>',{from:"r",data:{otp:true,del:true}});
+  tickOtp();return L;}
+ function delVerify(scr){var f=scr.querySelector('[data-in="otp"]'),v=f.value;
+  if(S.delFail){otpShow(scr,v,false);setErr(scr,".errslot","아직 아무것도 지워지지 않았어요.",null);
+   scr.querySelector(".errslot").insertAdjacentHTML("beforeend",'<button class="btn line reverify" type="button" data-act="reverify">다시 확인</button>');return;}
   if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","문자로 온 인증번호와 같은지 다시 확인해 주세요.",f);return;}
-  if(S.logged)return;/* 6자리 자동 확인과 "확인"이 겹쳐도 한 번만 */
+  clearTimeout(OTP_T);closeAll(true);toast("지운 뒤 웹 첫 주소 화면과 토스트는 이 시안 범위 밖이에요");}
+ function verify(scr){var L=topLayer();if(L&&L.data&&L.data.del){delVerify(scr);return;}var f=scr.querySelector('[data-in="otp"]'),v=f.value;
+  if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","문자로 온 인증번호와 같은지 다시 확인해 주세요.",f);return;}
+  if(S.logged)return;/* 같은 6자리로 두 번 불려도 한 번만 */
   clearTimeout(OTP_T);S.logged=true;if(S.acct==="old"){S.nick=ME0;finishLogin();}else openNick();}
  /* 닉네임 짓기: 흐름 01 5-1 그대로. 버튼은 "이 이름으로 시작하기"(12-05 Q4-7: 시즌 만들기 다음 단계로 이어짐) */
  var KB=!!phone.querySelector(".kbd");
@@ -1356,8 +1376,10 @@ function App(phone,cfg){
    case "login-phone":openPhone();break;
    case "login-kakao":toast("카카오 로그인은 이 시안 범위 밖이에요");break;
    case "send-otp":sendOtp();break;
-   case "otp-ok":verify(topLayer().els[0]);break;
-   case "resend":S.sentAt=Date.now();tickOtp();toast("인증번호를 다시 보냈어요");break;
+   case "reverify":S.delFail=false;verify(topLayer().els[0]);break;
+   case "resend":{S.sentAt=Date.now();var rs=topLayer().els[0],ds=rs.querySelector('[id$="dsit"]'),of=rs.querySelector('[data-in="otp"]');
+    if(ds)ds.textContent=(S.digits||"01012345678").replace(/^(\d{3})\d+(\d{4})$/,"$1-****-$2")+"로 보냈어요";if(of){of.value="";otpShow(rs,"",false);setErr(rs,".errslot","",of);}
+    tickOtp();toast("인증번호를 다시 보냈어요");break;}
    case "reroll":reroll();break;
    case "nick-ok":nickOk();break;
    case "set":pickSet(b);break;
@@ -1429,7 +1451,7 @@ function App(phone,cfg){
  function scrEl(){return topScreen().els[0];}
  function press(act,sel){var T=topLayer(),root=!T?base:(T.kind==="sheet"?sheetEl():scrEl()),b=root.querySelector('[data-act="'+act+'"]'+(sel||""));if(!b)throw new Error("no "+act);onClick({target:b});}
  return {start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,press:press,
-  entry:function(){renderEntry();},code:function(v){var f=base.querySelector('[data-in="code"]');f.value=v;onInput({target:f});},login:openLoginSheet,step1:function(){setBase("paper",'');openStep1();},
+  entry:function(){renderEntry();},delOtp:openDelOtp,otp:function(v){var f=scrEl().querySelector('[data-in="otp"]');f.value=v;otpShow(scrEl(),v,false);verify(scrEl());},code:function(v){var f=base.querySelector('[data-in="code"]');f.value=v;onInput({target:f});},login:openLoginSheet,step1:function(){setBase("paper",'');openStep1();},
   set:function(k){press("set",'[data-v="'+k+'"]');},next:function(n){press("next"+n);},
   type:function(sel,v){var root=topLayer().kind==="sheet"?sheetEl():scrEl(),f=root.querySelector(sel);f.value=v;onInput({target:f});},
   drag:function(){S.dragDemo=true;refreshLists();S.dragDemo=false;},
@@ -1536,6 +1558,9 @@ var SHOTS=[
  {id:"C-21",t:"관리 · 혼자 시즌",n:"\"누가 · 나만 ›\" 줄, 초대 링크 보내기 없음, 함께한 사람은 나 하나(13차).",cfg:{priv:1},run:toM},
  {id:"C-22",t:"\"누가\" 바꾸기 시트",n:"4단계와 같은 두 카드 + [저장]. 공개 전에만(14차): 혼자 → 링크는 언제나, 링크 → 혼자는 남의 답이 없을 때만. 저장하면 머리에 공유 버튼이 생기고 토스트 \"이제 링크로 들어올 수 있어요\"(추천 문구).",cfg:{priv:1},run:function(a){toM(a);a.press("m-who");}},
  {id:"C-23",t:"관리 · 혼자 시즌 · 공개 후",n:"12-06 14차: 공개일이 지난 시즌은 \"누가\"를 바꿀 수 없다. \"누가 · 나만\" 줄이 › 없이 값만.",cfg:{priv:1,stage:"after"},run:toM},
+ {g:"E · 계정 삭제 인증번호 (flows 12, 10-D)",s:"로그인 인증번호와 같은 화면 규칙. 번호 고치기 없음, 아래 주 버튼 없음(6자리면 저절로 확인). 미리 보기 화면은 이 시안에 없다"},
+ {id:"E-1",t:"계정 삭제 · 문자 발송 실패 (503)로 넘어옴",n:"12-06 12차: 미리 보기의 \"인증번호 받기\"(POST /me/delete/otp)가 503이어도 인증번호 입력 화면으로. 상황 문구 줄 \"010-****-5678로 문자를 보내지 못했을 수 있어요\"(번호 고치기 없음). 칸 열림, 남은 시간 3:00, 다시 받기 1:00부터 꺼짐, 칸 아래 꼬리표 없음, 자동 재시도 없음.",run:function(a){a.delOtp("sendFail");}},
+ {id:"E-2",t:"계정 삭제 · 확인 실패 (503)",n:"12-07 1차: POST /me/delete 503. 칸 값 그대로(분홍 아님), 칸 아래 \"아직 아무것도 지워지지 않았어요.\" + 보조 버튼 \"다시 확인\"(52px, 너비 꽉 참, 흐름 01 4-6V와 같음). 누를 때만 다시 보냄. 지우기 버튼 없음 규칙의 예외(오류 뒤에만).",run:function(a){a.delOtp("delFail");a.otp("123456");}},
  {g:"K · 초대 코드 칸 (12-06 12차: 4칸 + 고정 \"-\" + 4칸)",s:"웹 첫 주소 \"코드로 들어가기\"와 시즌 탭 코드 입구가 같은 부품. 흐름 01 7-1·7-2·7-3도 같은 칸으로 고쳤다"},
  {id:"K-0",t:"고치기 전(비교) · \"7k3m-q9\"를 침",n:"흐름 01 첫 판: 칸 하나, 4글자 뒤 \"-\"가 저절로(12-05). 빈 칸에서는 형식이 보이지 않아 \"-\"를 쳐야 하나 헷갈렸다(11차). 12차로 바뀜.",cfg:{codeUi:"now"},run:function(a){a.entry();a.code("7k3m-q9");}},
  {id:"K-A",t:"빈 칸",n:"인증번호 칸처럼 실제 input 하나 위에 여덟 칸을 그린다. \"-\"는 칸 사이 그림이라 칠 자리가 없다. 다음 칸에 강조 고리(포커스일 때).",run:function(a){a.entry();}},

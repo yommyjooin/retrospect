@@ -3,7 +3,7 @@
 // 명세: design/current/flow-02-before.md 3-1–3-5·4-1·4-2·"문구", docs/design/flows.md 3절(화면 순서, 분기표, 빈 상태·로딩·오류),
 // contracts/answers.md(POST /invites/{code}/answers, PATCH /answers/{answer_id} {"body"}).
 import { expect, test } from '@playwright/test';
-import { installApi, q } from './fake-api';
+import { installApi, nonContractPatchKeys, q } from './fake-api';
 import {
 	LEAVE_FAILED,
 	closeWithoutEditing,
@@ -191,7 +191,9 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 		expect(patches[0]?.path).toBe(`/answers/${id}`);
 		const body = patches[0]?.body as Record<string, unknown>;
 		expect(body['body']).toBe(NEW);
-		expect(body['private']).not.toBe(true);
+		// 고쳐 남기기는 {"body"}다. is_private: true를 보내면 나만 보기다. 계약 키만 보낸다(#190)
+		expect(body['is_private']).not.toBe(true);
+		expect(nonContractPatchKeys(body)).toEqual([]);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
 		// 다시 열면 고친 글
 		await openRow(page, (p) => myAnswerRow(p, q(0)));

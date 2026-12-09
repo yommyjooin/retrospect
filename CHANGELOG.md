@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/yommyjooin/retrospect/compare/v0.3.0...v0.4.0) (2026-12-09)
+
+
+### Features
+
+* **answers:** [#76](https://github.com/yommyjooin/retrospect/issues/76) 셋째 덩어리 — 공개 후 쓰기, 나만 보기, 연출 본 기록, 판정 규칙 ([#181](https://github.com/yommyjooin/retrospect/issues/181)) ([607aa41](https://github.com/yommyjooin/retrospect/commit/607aa41964f33ae583ef15ee5c9e875aadd588af))
+* **seasons:** 공개 전에는 공개일 질문 문장을 내려주지 않기 ([#137](https://github.com/yommyjooin/retrospect/issues/137)) ([#178](https://github.com/yommyjooin/retrospect/issues/178)) ([980eeee](https://github.com/yommyjooin/retrospect/commit/980eeeea55b1e49c50759338beae4564d30b9f9c))
+* **server:** [#80](https://github.com/yommyjooin/retrospect/issues/80) 클라이언트 보고 POST /client-reports ([#180](https://github.com/yommyjooin/retrospect/issues/180)) ([36b45f3](https://github.com/yommyjooin/retrospect/commit/36b45f30bbb3936a37c1a78be733776a09571418))
+* **web:** [#168](https://github.com/yommyjooin/retrospect/issues/168) 흐름 02 공개 전 마당과 답 쓰기 화면 ([#179](https://github.com/yommyjooin/retrospect/issues/179)) ([7d786f3](https://github.com/yommyjooin/retrospect/commit/7d786f3e91be2430faaced8f9573522ce8a2a472))
+* **web:** 흐름 04 시즌 만들기·관리와 계정 삭제 화면 ([#171](https://github.com/yommyjooin/retrospect/issues/171)) ([#177](https://github.com/yommyjooin/retrospect/issues/177)) ([2389716](https://github.com/yommyjooin/retrospect/commit/2389716826ac348cacc5df31e4999b05585fed41))
+
 ## [0.3.0](https://github.com/yommyjooin/retrospect/compare/v0.2.0...v0.3.0) (2026-12-07)
 
 

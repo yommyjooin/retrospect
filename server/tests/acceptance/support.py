@@ -35,13 +35,16 @@ __all__ = [
     "AEAD_KEYSET_AAD",
     "ANSWER_PHASES",
     "AUTH_T0",
+    "CONTRIBUTE_CLOSES_BEFORE",
     "DISPLAY_INVITE_CODE",
     "INVITE_ALPHABET",
     "INVITE_SEASON_KEYS",
     "KST",
     "MAC_KEYSET_AAD",
     "MAX_PAGES",
+    "PAST_SEASON_AFTER",
     "QUESTION_KEYS",
+    "QUESTION_SETS",
     "SEASON_DETAIL_KEYS",
     "SERVER_DIR",
     "UTC",
@@ -888,6 +891,52 @@ class SeasonApi(Auth):
             self.client.get(f"/seasons/{season_id}", headers=_auth_headers(token, authorization))
         )
 
+    # ------------------------------------------------ 시즌 설정(#172)
+
+    def season_options(self, *, headers: dict[str, str] | None = None) -> httpx.Response:
+        """`GET /season-options`."""
+        return self._keep(self.client.get("/season-options", headers=headers or {}))
+
+    def put_reveal_at(
+        self, token: str | None, season_id: str, body: object, *, authorization: str | None = None
+    ) -> httpx.Response:
+        """`PUT /seasons/{season_id}/reveal-at`."""
+        return self._keep(
+            self.client.put(
+                f"/seasons/{season_id}/reveal-at",
+                json=body,
+                headers=_auth_headers(token, authorization),
+            )
+        )
+
+    def put_reveal_at_raw(
+        self, token: str | None, season_id: str, content: bytes, *, authorization: str | None = None
+    ) -> httpx.Response:
+        headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
+        return self._keep(
+            self.client.put(f"/seasons/{season_id}/reveal-at", content=content, headers=headers)
+        )
+
+    def put_visibility(
+        self, token: str | None, season_id: str, body: object, *, authorization: str | None = None
+    ) -> httpx.Response:
+        """`PUT /seasons/{season_id}/visibility`."""
+        return self._keep(
+            self.client.put(
+                f"/seasons/{season_id}/visibility",
+                json=body,
+                headers=_auth_headers(token, authorization),
+            )
+        )
+
+    def put_visibility_raw(
+        self, token: str | None, season_id: str, content: bytes, *, authorization: str | None = None
+    ) -> httpx.Response:
+        headers = {"Content-Type": "application/json", **_auth_headers(token, authorization)}
+        return self._keep(
+            self.client.put(f"/seasons/{season_id}/visibility", content=content, headers=headers)
+        )
+
     def invite(self, code: str, *, headers: dict[str, str] | None = None) -> httpx.Response:
         """`GET /invites/{code}`. `code`는 경로 조각 그대로(퍼센트 인코딩 포함) 보낸다."""
         return self._keep(self.client.get(f"/invites/{code}", headers=headers or {}))
@@ -974,12 +1023,21 @@ SEASON_DETAIL_KEYS = frozenset(
         "theme",
         "object_type",
         "visibility",
+        "question_set",
         "reveal_at",
+        "contribute_closes_at",
+        "past_season_at",
         "created_at",
         "invite_code",
         "questions",
     }
 )
+# 계약 seasons `SeasonDetail.question_set`(#172): 저장할 수 있는 값 네 가지.
+QUESTION_SETS = ("year_end", "n_day_challenge", "relationship", "custom")
+# 계약 seasons "경계와 오류"(#172): 질문 보태기 마감 = reveal_at - 259,200초,
+# 지난 시즌 전환 시각 = reveal_at + 1,209,600초(마이크로초까지 같은 시각).
+CONTRIBUTE_CLOSES_BEFORE = timedelta(seconds=259_200)
+PAST_SEASON_AFTER = timedelta(seconds=1_209_600)
 # 계약 seasons "초대 화면 시즌 (`InviteSeason`)": 키는 정확히 이것뿐이다. `owner_nickname`은 #99.
 INVITE_SEASON_KEYS = frozenset(
     {
@@ -1039,9 +1097,13 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     assert isinstance(season["title"], str)
     assert season["theme"] is None or isinstance(season["theme"], str)
     assert season["object_type"] == "tree"
-    # 저장된 값. 이 API로 만든 시즌은 항상 "link"(생성 테스트가 따로 확인한다).
+    # 저장된 값. 이 API로는 "private"·"link"만 생긴다(생성 테스트가 따로 확인한다, #172).
     assert season["visibility"] in ("private", "link", "public"), season["visibility"]
-    instant(season["reveal_at"])
+    assert season["question_set"] in QUESTION_SETS, season["question_set"]
+    reveal = instant(season["reveal_at"])
+    # #172: 두 계산 시각은 응답 시점의 reveal_at에서 계산한다(마이크로초까지 같은 시각).
+    assert instant(season["contribute_closes_at"]) == reveal - CONTRIBUTE_CLOSES_BEFORE, season
+    assert instant(season["past_season_at"]) == reveal + PAST_SEASON_AFTER, season
     instant(season["created_at"])
     assert isinstance(season["invite_code"], str)
     assert DISPLAY_INVITE_CODE.fullmatch(season["invite_code"]), season["invite_code"]
