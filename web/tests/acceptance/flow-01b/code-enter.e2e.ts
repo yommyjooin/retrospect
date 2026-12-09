@@ -157,6 +157,30 @@ test.describe('wrong code', () => {
 	});
 });
 
+test.describe('error goes away', () => {
+	test('typing_again_after_the_error_removes_the_error_sentence', async ({ page }) => {
+		// PM 결정(#192) 6: 오류 뒤 다시 치면 오류가 사라진다
+		await installApi(page);
+		await openFirstAddress(page);
+		await codeField(page).pressSequentially('ZZZZZZZZ');
+		await enterButton(page).click();
+		await expect(alertExactly(page, WRONG_CODE)).toBeVisible();
+		await codeField(page).press('Backspace');
+		await expect(page.getByText(WRONG_CODE)).toHaveCount(0);
+		await expect.poll(() => descriptionOf(page)).not.toBe(WRONG_CODE);
+	});
+
+	test('typing_again_after_the_short_code_error_removes_the_error_sentence', async ({ page }) => {
+		await installApi(page);
+		await openFirstAddress(page);
+		await codeField(page).pressSequentially('7K3');
+		await enterButton(page).click();
+		await expect(alertExactly(page, WRONG_CODE)).toBeVisible();
+		await codeField(page).press('M');
+		await expect(page.getByText(WRONG_CODE)).toHaveCount(0);
+	});
+});
+
 test.describe('shorter than eight', () => {
 	for (const [id, typed] of [
 		['empty', ''],
@@ -206,7 +230,8 @@ test.describe('network cut', () => {
 		await codeField(page).pressSequentially('7K3MQ9TD');
 		await enterButton(page).click();
 		await expect(retryButton(page)).toBeVisible();
-		await expect(page.getByRole('status').filter({ hasText: /\S/ })).not.toHaveCount(0);
+		// PM 결정(#192) 3: 흐름 01 27번(끊김) 문구. 정확 비교는 하지 않는다
+		await expect(page.getByRole('status').filter({ hasText: /와이파이나 데이터/ })).not.toHaveCount(0);
 		await expect(codeField(page)).toHaveValue('7K3MQ9TD');
 		expect(pathOf(page)).toBe('/');
 		// 틀린 코드 문장, 링크 오류·처음 불러오기 실패 화면이 아니다
@@ -221,6 +246,36 @@ test.describe('network cut', () => {
 		expect(api.callsTo('GET /invites/{code}').length).toBeGreaterThan(asked);
 		await expect.poll(() => pathOf(page)).toBe(`/i/${CODE}`);
 	});
+});
+
+test.describe('server errors', () => {
+	for (const [id, status] of [
+		['503', 503],
+		['500', 500],
+		['other_4xx', 400]
+	] as const) {
+		test(`server_${id}_keeps_the_screen_shows_retry_and_keeps_the_field`, async ({ page }) => {
+			// PM 결정(#192) 3: 5xx·그 밖 4xx는 흐름 01 28번 문구. 끊김과 같이 화면 그대로 + 다시 시도. 정확 비교는 하지 않는다
+			const api = await installApi(page);
+			let failing = true;
+			api.on('GET /invites/{code}', () =>
+				failing ? { status, body: { error: status === 503 ? 'unavailable' : 'bad_request' } } : undefined
+			);
+			await openFirstAddress(page);
+			await codeField(page).pressSequentially('7K3MQ9TD');
+			await enterButton(page).click();
+			await expect(retryButton(page)).toBeVisible();
+			await expect(page.getByRole('status').filter({ hasText: /잠시 뒤에/ })).not.toHaveCount(0);
+			await expect(codeField(page)).toHaveValue('7K3MQ9TD');
+			expect(pathOf(page)).toBe('/');
+			await expect(page.getByText(WRONG_CODE)).toHaveCount(0);
+			await expect(page.getByText(LINK_ERROR_TITLE)).toHaveCount(0);
+			await expect(page.getByText(LOAD_FAILED_TITLE)).toHaveCount(0);
+			failing = false;
+			await retryButton(page).first().click();
+			await expect(tree(page)).toBeVisible();
+		});
+	}
 });
 
 test.describe('too many tries (429)', () => {
@@ -259,6 +314,8 @@ test.describe('too many tries (429)', () => {
 			expect(pathOf(page)).toBe('/');
 			await expect(page.getByText(LINK_ERROR_TITLE)).toHaveCount(0);
 			await expect(page.getByText(LOAD_FAILED_TITLE)).toHaveCount(0);
+			// PM 결정(#192) 4: 기다리는 동안에도 "들어가기"는 끄지 않는다
+			await expect(enterButton(page)).toBeEnabled();
 			// 저절로 다시 보내지 않는다
 			const asked = api.callsTo('GET /invites/{code}').length;
 			await page.waitForTimeout(1_500);
@@ -277,6 +334,8 @@ test.describe('from the link error screen', () => {
 			await page.goto(path);
 			await enterByCode(page).click();
 			await expect(codeField(page)).toBeVisible();
+			// PM 결정(#192) 5: 첫 주소 `/`로 옮긴다
+			await expect.poll(() => pathOf(page)).toBe('/');
 			await expect(codeField(page)).toHaveAttribute('autocapitalize', 'characters');
 			expect(await codeField(page).getAttribute('maxlength')).toBeNull();
 			expect(await page.locator('[placeholder]').count()).toBe(0);

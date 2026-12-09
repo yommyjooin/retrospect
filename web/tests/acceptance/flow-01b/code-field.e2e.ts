@@ -135,6 +135,21 @@ test.describe('typing rules', () => {
 		});
 	}
 
+	for (const [id, typed] of [
+		['hangul_jamo', '7ㅋK3'],
+		['hangul_syllable', '7가K3'],
+		['fullwidth_letter', '7ＫK3'],
+		['accented_letter', '7éK3']
+	] as const) {
+		test(`typing_non_ascii_${id}_is_dropped`, async ({ page }) => {
+			// PM 결정(#192) 2: ASCII 글자·숫자만 남기고 나머지는 기호처럼 버린다
+			await installApi(page);
+			await openFirstAddress(page);
+			await codeField(page).pressSequentially(typed);
+			await expect(codeField(page)).toHaveValue('7K3');
+		});
+	}
+
 	test('O_turns_into_zero_as_soon_as_it_is_typed', async ({ page }) => {
 		// "바로 바꿔 보인다": 다음 글자를 치기 전에 이미 0이다
 		await installApi(page);
@@ -187,6 +202,22 @@ test.describe('paste', () => {
 	] as const;
 	for (const [id, raw] of cases) {
 		test(`paste_${id}_fills_from_the_first_box`, async ({ page }) => {
+			await installApi(page);
+			await openFirstAddress(page);
+			await pasteInto(page, raw);
+			await expect(codeField(page)).toHaveValue('7K3MQ9TD');
+			await expect.poll(() => codeCells(page)).toBe('7K3M-Q9TD');
+		});
+	}
+
+	for (const [id, raw] of [
+		['full_link_with_query', 'https://retro.dogu.im/i/7k3m-q9td?x=1'],
+		['full_link_with_hash', 'https://retro.dogu.im/i/7K3MQ9TD#top'],
+		['full_link_with_trailing_path', 'retro.dogu.im/i/7k3m q9td/'],
+		['path_only', '/i/7K3M-Q9TD']
+	] as const) {
+		test(`paste_${id}_reads_only_the_piece_after_i`, async ({ page }) => {
+			// PM 결정(#192) 1: 붙여넣은 글에 /i/가 있으면 그 뒤 조각(다음 / ? # 전까지)만 코드로 읽는다
 			await installApi(page);
 			await openFirstAddress(page);
 			await pasteInto(page, raw);
@@ -282,10 +313,10 @@ test.describe('pressing a box', () => {
 });
 
 test.describe('property: value always follows the contract letter rules', () => {
-	// 항상 참: 어떤 ASCII 글을 치거나 붙여넣어도 값 = 대문자·영숫자만·O→0·I/L→1·앞 8글자, 칸 = 앞 4 + "-" + 뒤
+	// 항상 참("/"는 빼서 /i/ 링크 규칙과 겹치지 않게): 어떤 ASCII 글을 치거나 붙여넣어도 값 = 대문자·영숫자만·O→0·I/L→1·앞 8글자, 칸 = 앞 4 + "-" + 뒤
 	const samples = fc.sample(
 		fc.string({
-			unit: fc.constantFrom(...'0123456789abcdefghijklmnopqrstuvwxyzOILUoilu -_./!#'.split('')),
+			unit: fc.constantFrom(...'0123456789abcdefghijklmnopqrstuvwxyzOILUoilu -_.!#'.split('')),
 			maxLength: 14
 		}),
 		{ seed: 192, numRuns: 10 }
