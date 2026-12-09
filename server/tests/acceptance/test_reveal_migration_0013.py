@@ -6,11 +6,16 @@
   CASCADE), `first_answered_at`(timestamptz NOT NULL), 기본 키 `(season_id, user_id)`.
 - `seasons.roster_fixed_at`(timestamptz, NULL 허용). 이미 있는 시즌은 `NULL`.
 - `downgrade`는 더한 표·열만 지운다.
+- 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`: `seasons`를 못 잡으면 약 2초 안에
+  실패하고 아무것도 바뀌지 않는다.
 - 계정 삭제는 그 계정의 명단 행을 지운다. 시즌이 지워지면 그 시즌의 명단 행도 지워진다.
 """
 
 from __future__ import annotations
 
+import asyncio
+import subprocess
+import time
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -348,3 +353,113 @@ async def test_deleting_a_season_owner_removes_the_roster_rows_of_seasons_delete
     dapi.clock.set(reveal + HOUR)
     dapi.delete_me(owner)
     assert await roster(auth_db) == set()
+
+
+# ---------------------------------------------------------------- 잠금 대기 상한 (lock_timeout 2초)
+
+
+# 계약: 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`. 못 잡으면 실패하고 아무것도
+# 바뀌지 않는다. 판정은 DB 쪽에서 본 잠금 대기 시간(다른 연결이 `seasons`를 쥐고 있는 동안 막힌
+# 시간)으로 한다. alembic 시작 시간과 상관없다. 앱 `lock_timeout`(3초)보다 짧아야 한다.
+LOCK_WAIT_MIN = 1.5
+LOCK_WAIT_MAX = 2.9
+# lock_timeout이 없는 구현은 이 시간 뒤 잠금이 풀려 성공하고, 테스트는 종료 코드로 실패한다.
+HOLD_RELEASE_SECONDS = 8.0
+POLL_SECONDS = 0.02
+
+
+async def _blocked_wait_while_seasons_is_held(
+    url: str, *args: str
+) -> tuple[subprocess.CompletedProcess[str], float | None]:
+    """다른 연결이 `seasons`를 ACCESS SHARE로 쥔 동안 `alembic <args>`를 돌린다.
+
+    돌려주는 것: alembic 결과, DB에서 본 막힌 시간(초, 막힌 적이 없으면 `None`).
+    """
+    eng = create_engine(url)
+    try:
+        async with eng.connect() as holder:
+            tx = await holder.begin()
+            await holder.execute(text("LOCK TABLE seasons IN ACCESS SHARE MODE"))
+            pid = int((await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+            task = asyncio.create_task(asyncio.to_thread(alembic_command, url, *args))
+            first: float | None = None
+            last: float | None = None
+            deadline = time.monotonic() + HOLD_RELEASE_SECONDS
+            async with eng.connect() as watcher:
+                while not task.done() and time.monotonic() < deadline:
+                    blocked = (
+                        await watcher.execute(
+                            text(
+                                "SELECT count(*) FROM pg_stat_activity "
+                                "WHERE :p = ANY(pg_blocking_pids(pid))"
+                            ),
+                            {"p": pid},
+                        )
+                    ).scalar_one()
+                    # pg_stat_activity는 트랜잭션마다 한 번 찍은 사진이다. 매번 새로 본다.
+                    await watcher.commit()
+                    now = time.monotonic()
+                    if blocked:
+                        first = now if first is None else first
+                        last = now
+                    await asyncio.sleep(POLL_SECONDS)
+            await tx.rollback()
+            result = await task
+    finally:
+        await eng.dispose()
+    wait = None if first is None or last is None else last - first
+    return result, wait
+
+
+async def test_migration_0013_upgrade_gives_up_on_a_held_seasons_lock_in_2s_and_changes_nothing(
+    at_0012: str,
+) -> None:
+    url = at_0012
+    await seed_0012(url)
+    before = await every_row(url)
+    season_cols = await columns(url, "seasons")
+    table_names = await tables(url)
+    result, wait = await _blocked_wait_while_seasons_is_held(url, "upgrade", "0013")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0, f"잠금을 기다려 성공했다(대기 {wait}초)\n{out}"
+    assert "lock timeout" in out, out
+    assert wait is not None, "seasons 잠금에 막힌 적이 없다"
+    assert LOCK_WAIT_MIN <= wait <= LOCK_WAIT_MAX, wait
+    assert await version(url) == ["0012"]
+    assert await tables(url) == table_names
+    assert await columns(url, "seasons") == season_cols
+    assert await every_row(url) == before
+    # 잠금이 풀리면 다시 돌려 올라간다.
+    run_alembic(url, "upgrade", "0013")
+    assert await version(url) == ["0013"]
+
+
+async def test_migration_0013_downgrade_gives_up_on_a_held_seasons_lock_in_2s_and_changes_nothing(
+    at_0012: str,
+) -> None:
+    url = at_0012
+    await seed_0012(url)
+    run_alembic(url, "upgrade", "0013")
+    await _execute(url, "UPDATE seasons SET roster_fixed_at = :at", {"at": BASE})
+    [(uid,)] = await _rows(url, "SELECT id FROM users")
+    [(sid,), *_] = await _rows(url, "SELECT id FROM seasons")
+    await _execute(
+        url,
+        "INSERT INTO ornament_rosters (season_id, user_id, first_answered_at) VALUES (:s, :u, :a)",
+        {"s": sid, "u": uid, "a": BASE},
+    )
+    before = await every_row(url)
+    season_cols = await columns(url, "seasons")
+    table_names = await tables(url)
+    result, wait = await _blocked_wait_while_seasons_is_held(url, "downgrade", "0012")
+    out = result.stdout + result.stderr
+    assert result.returncode != 0, f"잠금을 기다려 성공했다(대기 {wait}초)\n{out}"
+    assert "lock timeout" in out, out
+    assert wait is not None, "seasons 잠금에 막힌 적이 없다"
+    assert LOCK_WAIT_MIN <= wait <= LOCK_WAIT_MAX, wait
+    assert await version(url) == ["0013"]
+    assert await tables(url) == table_names
+    assert await columns(url, "seasons") == season_cols
+    assert await every_row(url) == before
+    run_alembic(url, "downgrade", "0012")
+    assert await version(url) == ["0012"]

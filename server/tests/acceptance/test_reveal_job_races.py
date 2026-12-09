@@ -2,12 +2,14 @@
 
 - `run_reveal`이 동시에 여러 번 돌아도 시즌마다 `roster_fixed_at`은 한 번만 정해지고 명단 행이
   겹치거나 빠지지 않는다. `seasons_fixed` 합은 대상 시즌 수와 같다. 예외가 나지 않는다.
-- 답 작성·삭제와 같은 시즌에 동시에 돌 때(판정, 모두 끝난 뒤):
-  - `POST /invites/{code}/answers`가 `201`이고 그 답이 지워지지 않았으며
-    `created_at < reveal_at`이면 그 계정은 명단에 있다.
-  - 공개 전에 그 시즌의 자기 답을 모두 `204`로 지운 계정은 명단에 없다.
-  - 고정 뒤에는 공개 전 질문에 답이 생기거나 지워지지 않는다(`409 question_closed`,
-    `409 answer_locked`).
+- 답 작성·수정·삭제는 고정 뒤에도 받는다(12-10 대표 결정 A). 어느 쓰기도 `503`이 아니다.
+  각 쓰기는 고정의 앞이나 뒤 중 하나에 일어난 것처럼 끝난다(판정, 모두 끝난 뒤):
+  - `201`이 고정보다 먼저 끝났고 지워지지 않았으며 `created_at < reveal_at`이면 명단에 있다.
+  - 자기 답을 모두 고정보다 먼저 `204`로 지운 계정은 명단에 없다.
+  - 고정 뒤에 끝난 쓰기는 명단 행과 `roster_fixed_at`을 바꾸지 않는다.
+  "고정보다 먼저/뒤"는 실제 시각 순서로 판정한다: 작업을 부르기 전에 응답이 끝난 쓰기는 고정보다
+  먼저, 작업이 돌아온 뒤에 시작한 쓰기는 고정보다 뒤다. 겹친 쓰기는 어느 쪽이어도 되지만, 명단은
+  고정 시점 DB 상태의 함수여야 한다(명단의 `first_answered_at`이 그 계정의 답 `created_at`).
 - 시즌 잠금 대기 상한(1.5초): 다른 연결이 그 시즌 행을 `FOR UPDATE`로 계속 쥐고 있어도
   `run_reveal`은 예외 없이 끝나고, 그 시즌은 고정되지 않으며, 다른 대상 시즌은 고정된다.
 - 계정 삭제·시즌 삭제와 동시에 돌 때: `run_reveal`은 예외 없이 끝나고, 삭제 응답은 `503`이
@@ -24,6 +26,7 @@ import random
 import time
 import uuid
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from functools import partial
 from typing import Any
@@ -118,83 +121,170 @@ def _world(api: DeleteApi, tag: str) -> tuple[dict[str, Any], Person, str, str, 
     return season, owner, q_before, q_after, instant(season["reveal_at"])
 
 
-async def test_answers_written_while_the_job_runs_are_on_the_roster_iff_they_got_201(
+@dataclass
+class Timed:
+    """한 호출의 실제 시각 구간(`time.monotonic`)과 결과."""
+
+    started: float
+    ended: float
+    result: Any
+
+
+def timed(fn: Callable[[], Any], delay: float) -> Callable[[], Timed]:
+    def go() -> Timed:
+        time.sleep(delay)
+        started = time.monotonic()
+        result = fn()
+        return Timed(started, time.monotonic(), result)
+
+    return go
+
+
+def split_by_job(writes: list[Timed], job: Timed) -> tuple[list[int], list[int]]:
+    """작업을 부르기 전에 끝난 쓰기(고정보다 먼저)와 작업이 돌아온 뒤 시작한 쓰기(고정보다 뒤)의
+    번호."""
+    before = [i for i, w in enumerate(writes) if w.ended < job.started]
+    after = [i for i, w in enumerate(writes) if w.started > job.ended]
+    return before, after
+
+
+async def roster_rows_of(engine: Any, season_id: uuid.UUID) -> dict[uuid.UUID, datetime]:
+    return {u: at for s, u, at in await roster(engine) if s == season_id}
+
+
+WRITERS = 8
+# 쓰기는 0~0.6초에 흩어 놓고 작업은 그 가운데쯤 부른다. 판마다 고정보다 먼저 끝난 쓰기와 고정 뒤
+# 시작한 쓰기가 생기게 한다.
+WRITE_SPREAD = 0.6
+JOB_DELAY = (0.2, 0.35)
+
+
+async def test_answers_written_while_the_job_runs_are_on_the_roster_iff_they_got_201_before_it(
     dapi: DeleteApi, auth_db: Any, migrated: str
 ) -> None:
     rng = random.Random(1731)  # noqa: S311
+    seen_before = seen_after = 0
     for round_no in range(ROUNDS):
         tag = f"{round_no}{uuid.uuid4().hex[:4]}"
         season, _owner, q_before, _q_after, reveal = _world(dapi, tag)
         code = season["invite_code"]
         early = dapi.person(f"먼저{tag}")
-        dapi.answer(early, code, q_before, "먼저 남긴 답")
-        writers = [dapi.person(f"쓴{tag}{i}") for i in range(5)]
+        early_answer = dapi.answer(early, code, q_before, "먼저 남긴 답")
+        writers = [dapi.person(f"쓴{tag}{i}") for i in range(WRITERS)]
         dapi.clock.set(reveal - US)
-        calls: list[Callable[[], Any]] = [
-            partial(dapi.post_answer, p.token, code, {"question_id": q_before, "body": "막 남김"})
+        calls: list[Callable[[], Timed]] = [
+            timed(
+                partial(
+                    dapi.post_answer, p.token, code, {"question_id": q_before, "body": "막 남김"}
+                ),
+                rng.uniform(0, WRITE_SPREAD),
+            )
             for p in writers
         ]
         calls.append(
-            partial(run_reveal_blocking, migrated, fixed_clock(reveal), delay=rng.uniform(0, 0.05))
+            timed(
+                partial(run_reveal_blocking, migrated, fixed_clock(reveal)),
+                rng.uniform(*JOB_DELAY),
+            )
         )
         results = run_concurrently(calls)
-        responses: list[httpx.Response] = results[:-1]
-        for r in responses:
-            assert r.status_code in (201, 409), _codes(responses)
-            if r.status_code == 409:
-                assert r.json() == {"error": "question_closed"}, r.text
-        accepted = {
-            uuid.UUID(p.user_id)
+        writes, job = results[:-1], results[-1]
+        responses: list[httpx.Response] = [w.result for w in writes]
+        # 고정 뒤에도 받는다. 409도 503도 없다.
+        assert [r.status_code for r in responses] == [201] * WRITERS, _codes(responses)
+        created = {
+            uuid.UUID(p.user_id): instant(r.json()["answer"]["created_at"])
             for p, r in zip(writers, responses, strict=True)
-            if r.status_code == 201
         }
+        assert all(at < reveal for at in created.values()), created
         sid = uuid.UUID(season["id"])
-        assert await roster_users(auth_db, sid) == {uuid.UUID(early.user_id)} | accepted
         assert (await fixed_at(auth_db))[sid] == reveal
-        # 고정 뒤에는 공개 전 질문에 새 답이 생기지 않는다.
+        rows = await roster_rows_of(auth_db, sid)
+        early_id = uuid.UUID(early.user_id)
+        # 명단은 고정 시점 DB 상태의 함수: 그때 있던 답의 계정과 그 답의 created_at만.
+        assert rows.get(early_id) == instant(early_answer["created_at"])
+        assert set(rows) <= {early_id} | set(created), rows
+        for uid, at in rows.items():
+            if uid != early_id:
+                assert at == created[uid], (uid, at, created[uid])
+        before, after = split_by_job(writes, job)
+        ids = [uuid.UUID(p.user_id) for p in writers]
+        for i in before:
+            assert ids[i] in rows, f"작업 전에 201을 받은 쓰기 {i}가 명단에 없다"
+        for i in after:
+            assert ids[i] not in rows, f"작업이 끝난 뒤 시작한 쓰기 {i}가 명단에 있다"
+        seen_before += len(before)
+        seen_after += len(after)
+        # 고정 뒤의 쓰기(작성·고치기·지우기)는 명단과 roster_fixed_at을 바꾸지 않는다.
+        snapshot = (await roster(auth_db), await fixed_at(auth_db))
         late = dapi.person(f"늦은{tag}")
         r = dapi.post_answer(late.token, code, {"question_id": q_before, "body": "늦은 답"})
-        assert (r.status_code, r.json()) == (409, {"error": "question_closed"}), r.text
+        assert r.status_code == 201, r.text
+        assert (
+            dapi.patch_answer(early.token, early_answer["id"], {"body": "고침"}).status_code == 200
+        )
+        assert dapi.delete_answer(early.token, early_answer["id"]).status_code == 204
+        assert (await roster(auth_db), await fixed_at(auth_db)) == snapshot
         dapi.clock.set(reveal + HOUR)
+    # 판정의 두 쪽이 모두 실제로 겨뤄졌는지(아니면 이 테스트는 아무것도 가르지 못한다).
+    assert seen_before > 0, "작업 전에 끝난 쓰기가 한 번도 없었다"
+    assert seen_after > 0, "작업 뒤에 시작한 쓰기가 한 번도 없었다"
 
 
-async def test_answers_deleted_while_the_job_runs_are_off_the_roster_iff_they_got_204(
+async def test_answers_deleted_while_the_job_runs_are_off_the_roster_iff_they_got_204_before_it(
     dapi: DeleteApi, auth_db: Any, migrated: str
 ) -> None:
     rng = random.Random(1732)  # noqa: S311
+    seen_before = seen_after = 0
     for round_no in range(ROUNDS):
         tag = f"{round_no}{uuid.uuid4().hex[:4]}"
         season, _owner, q_before, _q_after, reveal = _world(dapi, tag)
         code = season["invite_code"]
-        people = [dapi.person(f"지울{tag}{i}") for i in range(5)]
+        people = [dapi.person(f"지울{tag}{i}") for i in range(WRITERS)]
         answers = [dapi.answer(p, code, q_before, f"지울 답 {i}") for i, p in enumerate(people)]
         dapi.clock.set(reveal - US)
-        calls: list[Callable[[], Any]] = [
-            partial(dapi.delete_answer, p.token, a["id"])
+        calls: list[Callable[[], Timed]] = [
+            timed(partial(dapi.delete_answer, p.token, a["id"]), rng.uniform(0, WRITE_SPREAD))
             for p, a in zip(people, answers, strict=True)
         ]
         calls.append(
-            partial(run_reveal_blocking, migrated, fixed_clock(reveal), delay=rng.uniform(0, 0.05))
+            timed(
+                partial(run_reveal_blocking, migrated, fixed_clock(reveal)),
+                rng.uniform(*JOB_DELAY),
+            )
         )
         results = run_concurrently(calls)
-        responses: list[httpx.Response] = results[:-1]
-        for r in responses:
-            assert r.status_code in (204, 409), _codes(responses)
-            if r.status_code == 409:
-                assert r.json() == {"error": "answer_locked"}, r.text
-        locked = {
-            uuid.UUID(p.user_id)
-            for p, r in zip(people, responses, strict=True)
-            if r.status_code == 409
-        }
+        writes, job = results[:-1], results[-1]
+        responses: list[httpx.Response] = [w.result for w in writes]
+        assert [r.status_code for r in responses] == [204] * WRITERS, _codes(responses)
         sid = uuid.UUID(season["id"])
-        assert await roster_users(auth_db, sid) == locked
-        # 고정 뒤에는 공개 전 답이 지워지지 않는다.
-        for p, a, r in zip(people, answers, responses, strict=True):
-            if r.status_code == 409:
-                again = dapi.delete_answer(p.token, a["id"])
-                assert (again.status_code, again.json()) == (409, {"error": "answer_locked"})
+        assert (await fixed_at(auth_db))[sid] == reveal
+        rows = await roster_rows_of(auth_db, sid)
+        ids = [uuid.UUID(p.user_id) for p in people]
+        created = {
+            uuid.UUID(p.user_id): instant(a["created_at"])
+            for p, a in zip(people, answers, strict=True)
+        }
+        # 명단은 고정 시점 DB 상태의 함수: 그때 남아 있던 답의 계정과 그 답의 created_at만.
+        assert set(rows) <= set(ids), rows
+        for uid, at in rows.items():
+            assert at == created[uid], (uid, at, created[uid])
+        before, after = split_by_job(writes, job)
+        for i in before:
+            assert ids[i] not in rows, f"작업 전에 204를 받은 지우기 {i}의 계정이 명단에 있다"
+        for i in after:
+            assert ids[i] in rows, f"작업이 끝난 뒤 시작한 지우기 {i}의 계정이 명단에 없다"
+        seen_before += len(before)
+        seen_after += len(after)
+        # 고정 뒤의 쓰기는 명단을 바꾸지 않는다: 지웠던 계정이 공개 전 답을 다시 남겨도 그대로.
+        snapshot = (await roster(auth_db), await fixed_at(auth_db))
+        for p in people:
+            again = dapi.post_answer(p.token, code, {"question_id": q_before, "body": "다시 남김"})
+            assert again.status_code == 201, again.text
+        assert (await roster(auth_db), await fixed_at(auth_db)) == snapshot
         dapi.clock.set(reveal + HOUR)
+    assert seen_before > 0, "작업 전에 끝난 지우기가 한 번도 없었다"
+    assert seen_after > 0, "작업 뒤에 시작한 지우기가 한 번도 없었다"
 
 
 async def test_answer_edits_while_the_job_runs_are_never_503(
@@ -214,12 +304,11 @@ async def test_answer_edits_while_the_job_runs_are_never_503(
         calls.append(partial(run_reveal_blocking, migrated, fixed_clock(reveal)))
         results = run_concurrently(calls)
         responses: list[httpx.Response] = results[:-1]
-        for r in responses:
-            assert r.status_code in (200, 409), _codes(responses)
-            if r.status_code == 409:
-                assert r.json() == {"error": "answer_locked"}, r.text
+        # 고치기는 고정 앞이든 뒤든 받는다(`answer_locked`는 없다, #181·결정 A).
+        assert [r.status_code for r in responses] == [200] * 4, _codes(responses)
         sid = uuid.UUID(season["id"])
         assert await roster_users(auth_db, sid) == {uuid.UUID(p.user_id) for p in people}
+        assert (await fixed_at(auth_db))[sid] == reveal
         dapi.clock.set(reveal + HOUR)
 
 
