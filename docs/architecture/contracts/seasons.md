@@ -204,7 +204,7 @@ flows.md 6절 "공개일 바꾸기"(12-04 Q6-5, 12-05 Q6-7·Q10-10).
 - 요청: `{"reveal_at": str}`. 다른 키는 무시한다.
 - 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
   1. 인증 `401`
-  2. `season_id`가 UUID가 아님, 없는 시즌, 세션 계정이 주인이 아닌 시즌, 주인 없는 시즌 → `404 not_found`(어느 경우인지 구분할 수 없다)
+  2. `season_id`가 UUID가 아님, 없는 시즌, 세션 계정이 주인이 아닌 시즌, 주인 없는 시즌, 지운 시즌(#176, 공개 전후 같음. 3단계 `season_revealed`보다 먼저) → `404 not_found`(어느 경우인지 구분할 수 없다)
   3. 공개(`clock() >= ` 지금 저장된 `reveal_at`) → `409 season_revealed`
   4. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
   5. `reveal_at`: 형식은 `POST /seasons`와 같다. 값은 `clock() + 1시간 <= reveal_at <= clock() + 365일`. 아니면 `400 invalid_reveal_at`.
