@@ -571,8 +571,8 @@ async def edit(request: Request, answer_id: str) -> Response:
     },
 )
 async def delete(request: Request, answer_id: str) -> Response:
-    """내 답 지우기. 공개 후 시즌 주인이 아닌 계정의 마지막 보이는 답만 409다(#176). 계정 행을
-    `FOR UPDATE`로 잠근다(PATCH와 같다).
+    """내 답 지우기. 공개 후 마지막 보이는 답만 409다(혼자 시즌 제외, 시즌 주인도 같다, #176).
+    계정 행을 `FOR UPDATE`로 잠근다(PATCH와 같다).
     """
 
     async def work(

@@ -228,15 +228,6 @@ def _visible_mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnE
     )
 
 
-def _participant(season: Season, now: datetime, has_answer: Any, has_visible: Any) -> bool:
-    """`_mine_in_season`·`_visible_mine_in_season`으로 읽은 값 → 참여자인가(`rules`에 묻는다)."""
-    return rules.is_participant(
-        has_answer=bool(has_answer),
-        has_visible_answer=bool(has_visible),
-        revealed=rules.is_revealed(reveal_at=season.reveal_at, now=now),
-    )
-
-
 _PRIVATE: Final = "private"
 
 
@@ -808,7 +799,7 @@ def _hide_problem(mine: MyAnswer, now: datetime) -> str | None:
     """이 답을 보이지 않게 만들면 거절인가(`rules.hide_problem`)."""
     return rules.hide_problem(
         revealed=rules.is_revealed(reveal_at=mine.reveal_at, now=now),
-        is_owner=mine.is_owner,
+        is_solo_season=mine.is_solo_season,
         is_deleted_season=mine.is_deleted_season,
         answer_is_visible=not mine.is_private,
         other_visible_count=mine.other_visible_count,
@@ -872,8 +863,8 @@ async def update_answer(
 
 
 async def delete_answer(session: AsyncSession, mine: MyAnswer, *, now: datetime) -> Refused | None:
-    """내 답 행을 지운다. 공개 후 시즌 주인이 아닌 계정의 마지막 보이는 답이면 지우지 않고
-    `last_visible_answer`(`rules.hide_problem`, #176). 나만 보는 답은 언제든 지운다. 연출 본 기록은
+    """내 답 행을 지운다. 공개 후 마지막 보이는 답이면(혼자 시즌은 제외, 시즌 주인도 같다)
+    지우지 않고 `last_visible_answer`(`rules.hide_problem`, #176). 나만 보는 답은 언제든 지운다. 연출 본 기록은
     건드리지 않는다. 호출자가 계정 행을 `FOR UPDATE`로 잡았다(모듈 설명).
     """
     require_aware(now)

@@ -93,19 +93,19 @@ def private_change_problem(
 def hide_problem(
     *,
     revealed: bool,
-    is_owner: bool,
+    is_solo_season: bool,
     is_deleted_season: bool,
     answer_is_visible: bool,
     other_visible_count: int,
 ) -> str | None:
     """답 하나를 보이지 않게 만드는 요청(보이는 답의 나만 보기, 지우기)의 거절 코드(#176).
 
-    공개 후 시즌 주인이 아닌 계정의 마지막 보이는 답이면 `"last_visible_answer"`. 지운 시즌(C-176a),
-    이미 나만 보는 답, 공개 전, 시즌 주인(Q0-169k)은 거절하지 않는다.
+    공개 후 마지막 보이는 답이면 `"last_visible_answer"`(시즌 주인도 같다, 결정 9). 혼자 시즌
+    (`is_solo_season`), 지운 시즌(C-176a), 이미 나만 보는 답, 공개 전은 거절하지 않는다.
     """
     if (
         revealed
-        and not is_owner
+        and not is_solo_season
         and not is_deleted_season
         and answer_is_visible
         and other_visible_count == 0
