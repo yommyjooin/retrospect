@@ -1,6 +1,7 @@
 ---
 name: qa-reviewer
 description: 변경 사항을 검수한다. 코드 리뷰, 테스트 실행, 버그 재현, 문서 동기화 확인, features.json 통과 판정. 작업이 "끝났다"고 보고된 뒤 반드시 사용.
+model: opus
 tools: Read, Grep, Glob, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs, mcp__Context7__resolve-library-id, mcp__Context7__query-docs
 ---
 

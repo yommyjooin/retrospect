@@ -1,6 +1,7 @@
 ---
 name: designer
 description: 서비스 이름·브랜드 톤·디자인 시스템·화면 디자인(와이어프레임, 목업)을 맡는다. 화면을 만들기 전, 브랜드나 UI 방향을 정할 때 사용.
+model: sonnet
 tools: Read, Grep, Glob, Edit, Write, Bash, WebSearch, WebFetch, mcp__context7__resolve-library-id, mcp__context7__query-docs, mcp__Context7__resolve-library-id, mcp__Context7__query-docs
 ---
 
