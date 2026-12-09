@@ -26,6 +26,13 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
+/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail). 모의 키는 features/season/manage-wire.ts(#171) */
+export type SeasonDetailWire = S['SeasonDetail'];
+export type SeasonPageWire = S['SeasonPage'];
+export type SeasonResultWire = S['SeasonResult'];
+/** 계정 삭제(계약 accounts-delete) */
+export type DeletePreviewWire = S['DeletePreview'];
+export type DeleteCodeSentWire = S['DeleteCodeSent'];
 /** 계정 모양(#30): login_method "phone" | "kakao", 카카오 계정의 phone은 null */
 export type AuthUserWire = S['AuthUser'];
 /** POST /auth/kakao/start 성공: 카카오 인가 주소(state 쿠키는 서버가 준다, 웹은 읽지 않는다) */
@@ -38,5 +45,3 @@ export type KakaoStartRequestWire = JsonBody<'kakao_start_auth_kakao_start_post'
 export type KakaoCallbackRequestWire = JsonBody<'kakao_login_auth_kakao_login_post'>;
 /** POST /me/delete/kakao 요청: 카카오가 돌려준 code·state */
 export type KakaoDeleteRequestWire = JsonBody<'delete_kakao_me_delete_kakao_post'>;
-/** GET /me/delete/preview */
-export type DeletePreviewWire = S['DeletePreview'];

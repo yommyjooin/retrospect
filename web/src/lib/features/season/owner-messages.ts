@@ -1,0 +1,170 @@
+// 흐름 04 화면 문구(시즌 만들기·초대 시트·시즌 주인 머리·시즌 관리, frontend.md 2절, web-client-ui.md 3-2).
+// 출처: design/current/flow-04-season.md "문구" 표. "정함"은 대표 결정, 나머지는 추천(content-writer가 다듬는다).
+// 흐름 01·02 문구(messages.ts)와 파일을 나눴다(흐름 02 작업과 같은 줄을 고치지 않게).
+import type { VisibilityWire, ZoneWire } from './manage-wire';
+
+export const zoneNames: Record<ZoneWire, string> = { past: '지난날', present: '오늘', future: '다가올 날' };
+
+export const visibilityNames: Record<VisibilityWire, { name: string; line: string }> = {
+	link: { name: '링크가 있는 사람', line: '링크를 받은 친구들과 함께 남겨요.' },
+	private: { name: '나만', line: '혼자 돌아보는 시즌이에요.' }
+};
+
+export const createMessages = {
+	/** 머리 */
+	quit: '시즌 만들기 그만두기',
+	back: '앞 단계로',
+	next: '다음',
+	/** 1단계 */
+	step1Title: '무엇을 돌아볼까요?',
+	step1Line: '질문 세트를 고르면, 다음에서 고칠 수 있어요.',
+	setsLabel: '질문 세트',
+	/** 정함(12-06 12차 보충) */
+	preparing: '준비 중',
+	themeLabel: '테마',
+	/** 2단계 */
+	step2Title: '질문 다듬기',
+	step2Line: '위에서부터 차례로 보여요.',
+	addQuestion: '질문 더하기',
+	/** flows 5 확정 표 */
+	thirty: '질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요.',
+	noQuestions: '질문을 하나 이상 두어 주세요.',
+	moveUp: '위로',
+	moveDown: '아래로',
+	editTitle: '질문 고치기',
+	addTitle: '질문 더하기',
+	zoneLabel: '구역',
+	addZoneLabel: '어디에 더할까요?',
+	questionLabel: '질문',
+	keep: '이대로 두기',
+	remove: '이 질문 빼기',
+	add: '더하기',
+	emptyQuestion: '질문을 적어 주세요.',
+	/** 3단계 */
+	step3Title: '공개일 · 시즌 이름',
+	step3Line: '이날 모두의 답이 함께 공개돼요.',
+	dateKey: '날짜',
+	timeKey: '시각',
+	titleLabel: '시즌 이름',
+	emptyTitle: '시즌 이름을 적어 주세요.',
+	pastTime: '지금보다 뒤의 때로 골라 주세요.',
+	revealQuestionLabel: '공개일 질문',
+	/** 정함(12-04) */
+	revealChip: '공개일에 공개돼요',
+	revealQuestionLine: '공개일에 처음 보이는 질문이에요.',
+	/** 4단계 */
+	step4Title: '누가 들어올까요?',
+	summaryLabel: '이렇게 만들어요',
+	create: '시즌 만들기',
+	creating: '만드는 중…',
+	/** 만들지 못했어요(4-3) */
+	failedTitle: '시즌을 만들지 못했어요',
+	failedLine: '적어 둔 내용은 그대로 있어요.',
+	retry: '다시 만들기',
+	/** 하루 20개(4-4). 시각 대신 길이(12-05) */
+	limitedTitle: '오늘은 시즌을 더 만들 수 없어요',
+	limitedLine: (hours: number) => `${hours}시간쯤 뒤에 다시 만들 수 있어요.`,
+	/** 그만두기(4-5) */
+	quitTitle: '시즌 만들기를 그만둘까요?',
+	quitLine: '적어 둔 내용은 남지 않아요.',
+	quitConfirm: '그만두기',
+	quitKeep: '계속 만들기'
+} as const;
+
+export const inviteMessages = {
+	/** 정함(0-15 버튼 이름) */
+	title: '초대 링크 보내기',
+	line: '링크나 코드를 받은 사람이 이 마당에 들어와요.',
+	linkLabel: '초대 링크',
+	codeLabel: '초대 코드',
+	copyLink: '링크 복사',
+	copyCode: '코드 복사',
+	kakao: '카카오톡으로 보내기',
+	linkCopied: '링크를 복사했어요',
+	codeCopied: '코드를 복사했어요',
+	copyFailed: '복사하지 못했어요. 길게 눌러 직접 복사해 주세요.',
+	shareText: '회고에 초대할게요'
+} as const;
+
+export const headMessages = {
+	back: '뒤로',
+	/** 정함(12-04 Q10-5) */
+	manage: '관리',
+	share: '초대 링크 보내기',
+	fullName: (title: string) => `${title}, 시즌 이름 전체 보기`
+} as const;
+
+export const manageMessages = {
+	title: '시즌 관리',
+	back: '마당으로',
+	info: '시즌 정보',
+	closedTag: '닫힌 시즌',
+	rowTitle: '시즌 이름',
+	rowQuestions: '질문',
+	rowReveal: '공개일',
+	rowRevealQuestion: '공개일 질문',
+	rowTransition: '지난 시즌으로',
+	rowWho: '누가',
+	invite: '초대 링크 보내기',
+	people: '함께한 사람',
+	peopleLine: '닉네임만 보이고, 휴대폰 번호는 시즌 주인에게도 보이지 않아요.',
+	me: '나',
+	save: '저장',
+	/** 시트 */
+	titleSheet: '시즌 이름',
+	revealSheet: '공개일 바꾸기',
+	revealSheetLine: '공개일을 바꾸면 지난 시즌으로 넘어가는 날도 함께 바뀌어요.',
+	withinHour: '지금부터 1시간 뒤보다 늦은 때로 골라 주세요.',
+	transitionSheet: '지난 시즌으로 넘어가는 날',
+	transitionSheetLine: '이날부터는 답을 남길 수 없고, 지난 시즌으로 보여요.',
+	transitionRange: '공개일 다음 날부터 90일 안으로 골라 주세요.',
+	revealQuestionSheet: '공개일 질문',
+	whoSheet: '누가 들어올까요?',
+	whoRefused: '그사이 남긴 답이 생겨서, 혼자 시즌으로 바꿀 수 없어요.',
+	/** 저장 토스트 */
+	savedTitle: '시즌 이름을 고쳤어요',
+	savedReveal: '공개일을 바꿨어요',
+	savedTransition: '지난 시즌으로 넘어가는 날을 바꿨어요',
+	savedRevealQuestion: '공개일 질문을 고쳤어요',
+	savedQuestion: '질문을 고쳤어요',
+	addedQuestion: '질문을 더했어요',
+	toLink: '이제 링크로 들어올 수 있어요',
+	toPrivate: '이제 나만 보는 시즌이에요',
+	/** 질문 다듬기(관리) */
+	questionsTitle: '질문 다듬기',
+	lockedTitle: '질문 보관·지우기',
+	lockedAnswered: '답이 달린 질문이라 고칠 수 없어요.',
+	lockedRevealed: '공개된 뒤라 고칠 수 없어요.',
+	lockedClosed: '닫힌 시즌이라 고칠 수 없어요.',
+	archive: '보관하기',
+	deleteQuestion: '이 질문 지우기',
+	deleteQuestionTitle: '이 질문을 지울까요?',
+	deleteQuestionLine: '이 질문에 남긴 답은 쓴 사람의 다이어리에만 남아요.',
+	deleteConfirm: '지우기',
+	keep: '그대로 두기',
+	lastTitle: '마지막 질문은 뺄 수 없어요',
+	lastLine: '질문이 없는 시즌은 둘 수 없어서, 이 질문을 빼려면 시즌을 지워야 해요.',
+	toDeleteSeason: '시즌 지우기로',
+	archivedLabel: '보관한 질문',
+	unarchive: '다시 보이기',
+	archived: '질문을 보관했어요',
+	unarchived: '질문이 다시 보여요',
+	archiveThirty: '질문이 30개라, 하나를 빼야 다시 보이게 할 수 있어요.',
+	deletedQuestion: '질문을 지웠어요',
+	/** 닫기·지우기(10-C) */
+	close: '시즌 닫기',
+	closeTitle: '시즌을 닫을까요?',
+	closeLine: '새 답은 막히고, 남긴 답과 공개일은 그대로예요.',
+	closeInstead: '그사이 남긴 답이 생겨서, 지우는 대신 닫을 수 있어요.',
+	closed: '시즌을 닫았어요',
+	reopen: '다시 열기',
+	reopenTitle: '시즌을 다시 열까요?',
+	reopenLine: '새 답을 다시 남길 수 있어요.',
+	reopened: '시즌을 다시 열었어요',
+	delete: '시즌 지우기',
+	deleteTitle: '시즌을 지울까요?',
+	deleteLine: '지운 시즌은 되돌릴 수 없어요.',
+	deleted: '시즌을 지웠어요',
+	/** 서버 거절 그 밖 */
+	refused: '지금은 바꿀 수 없어요. 화면을 다시 열어 주세요.'
+} as const;

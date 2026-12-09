@@ -26,6 +26,8 @@ export type Answer = {
 	created_at: string;
 	body: string | null;
 	is_mine: boolean;
+	/** 나만 보는 답(#168 임시 이름, 내 답에서만 true) */
+	is_private: boolean;
 };
 
 export const QUESTIONS: Question[] = [
@@ -50,9 +52,9 @@ export const icon = (skin: number, hair_style: number, outfit_color: number): Ic
 
 /** 다른 참여자의 답. 공개 전이라 이 행은 내려주지 않고, 함께한 사람 수·참여자 목록에만 쓴다(계약 answers, #76) */
 export const OTHERS: Answer[] = [
-	{ id: 'a1', question_id: QUESTIONS[0]!.id, author_nickname: '눈오리', author_icon: icon(0, 0, 4), created_at: '2026-12-01T03:00:00Z', body: null, is_mine: false },
-	{ id: 'a2', question_id: QUESTIONS[1]!.id, author_nickname: '몽글', author_icon: icon(2, 2, 6), created_at: '2026-12-02T03:00:00Z', body: null, is_mine: false },
-	{ id: 'a3', question_id: QUESTIONS[1]!.id, author_nickname: '솔방울', author_icon: icon(3, 3, 1), created_at: '2026-12-03T03:00:00Z', body: null, is_mine: false }
+	{ id: 'a1', question_id: QUESTIONS[0]!.id, author_nickname: '눈오리', author_icon: icon(0, 0, 4), created_at: '2026-12-01T03:00:00Z', body: null, is_mine: false, is_private: false },
+	{ id: 'a2', question_id: QUESTIONS[1]!.id, author_nickname: '몽글', author_icon: icon(2, 2, 6), created_at: '2026-12-02T03:00:00Z', body: null, is_mine: false, is_private: false },
+	{ id: 'a3', question_id: QUESTIONS[1]!.id, author_nickname: '솔방울', author_icon: icon(3, 3, 1), created_at: '2026-12-03T03:00:00Z', body: null, is_mine: false, is_private: false }
 ];
 
 export const state = {
@@ -67,6 +69,8 @@ export const state = {
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false,
+	/** 참여자의 시즌 요약을 이미 한 번 줬다(새 답 반짝임 흉내, #168) */
+	newAnswersShown: false,
 	/** 로그인 방법(#30). 카카오 계정이면 kakaoMember가 회원번호 자리(모의 이름) */
 	loginMethod: 'phone' as 'phone' | 'kakao',
 	maskedPhone: '010-****-0000' as string | null,

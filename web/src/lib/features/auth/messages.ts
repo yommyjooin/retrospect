@@ -6,6 +6,9 @@ export const messages = {
 	loginTitle: '남기기 전에 로그인해요',
 	loginLine: '쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.',
 	loginPhone: '휴대폰 번호로 로그인',
+	/** 시즌 만들기에서 연 로그인 시트(flow-04-season.md 0-1, 정함 12-06 8차 11) */
+	createLoginTitle: '시즌을 만들기 전에 로그인해요',
+	createLoginLine: '만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.',
 	/** 카카오 버튼 글자(docs/content/kakao-login-copy.md 최종 추천 표 loginKakao 2-A). 카카오 디자인 가이드 완성형 레이블 "카카오 로그인"을 쓴다(Q4-11) */
 	loginKakao: '카카오 로그인',
 	/** 두 계정 안내 한 줄(kakao-login-copy.md loginOneMethod 1-B, C-30a 자리는 designer) */
@@ -32,6 +35,8 @@ export const messages = {
 	nicknameLine: '다른 사람에게는 이 이름만 보이고, 나중에 바꿀 수 있어요.',
 	nicknameLabel: '닉네임',
 	nicknameConfirm: '이 이름으로 남기기',
+	/** 시즌 만들기·코드·그냥 로그인에서 온 닉네임 짓기(정함 12-05 Q4-7) */
+	nicknameStart: '이 이름으로 시작하기',
 	nicknameSuggestions: '닉네임 제안',
 	/** 닉네임 짓기의 얼굴(flow-01-entry.md 5-1·"사람 아이콘"). 버튼 이름은 인수 테스트 공개 이름 */
 	otherFace: '다른 얼굴',

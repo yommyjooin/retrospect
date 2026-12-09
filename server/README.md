@@ -110,6 +110,22 @@ curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
   -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type, x-client'  # 200
 ```
 
+### 클라이언트 보고 (`POST /client-reports`, 계약: `contracts/client-reports.md`, #80)
+
+- 웹이 화면 보기·Web Vitals·클라이언트 오류를 보낸다. 인증·쿠키·CSRF를 보지 않고 DB 없이(준비 안 됨이어도)
+  동작한다. 응답은 언제나 `204`(본문 없음)이고 무엇을 버렸는지 알려 주지 않는다.
+- 받은 항목마다 `page_view`·`web_vital`·`client_error` 줄 하나(로거 `app.client_reports`). 오류 메시지·스택은
+  서버에서 다시 거른다. IP·User-Agent 원문은 어느 줄에도 없다.
+- 상한: 본문 16384바이트, 항목 20개, 같은 IP 키(`X-Forwarded-For` 첫 값)에서 60초에 30번. 횟수 창과 버린 수는
+  앱마다 메모리이고, 버린 수는 분이 바뀔 때·앱이 끝날 때 `report_drop` 줄로 남는다.
+- 웹 라우트를 더하면 `app/features/client_reports/api.py`의 `WEB_ROUTES`도 같은 PR에서 바꾼다
+  (`tests/unit/test_client_reports_internals.py`가 `web/src/routes`와 같은지 본다).
+
+```bash
+curl -i -X POST localhost:8080/client-reports -H 'Content-Type: text/plain;charset=UTF-8' \
+  -d '{"platform":"web","build":"dev","signed_in":false,"items":[{"type":"page_view","route":"/"}]}'  # 204
+```
+
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
 
 기본 앱의 문자 발송기는 `SMS_SENDER`로 고른다(#47). 로컬에서는 `SMS_SENDER=console`을 넣는다.
@@ -208,17 +224,22 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer 
   -H 'Content-Type: application/json' -d '{"question_id":"<질문 id>","body":"고마웠던 순간"}'
                                          # 201 {"answer": {"id":..., "body":..., "is_mine": true, ...}}
 curl localhost:8080/invites/K7MQ-XP2R/summary -H "Authorization: Bearer $TOKEN"
-                                         # 200 {"season": {...}, "viewer": {...}, "summary": {...} | null}
+                                         # 200 {"season": {...}, "viewer": {"is_owner", "is_participant", "reveal_seen"}, "summary": {...} | null}
 curl "localhost:8080/invites/K7MQ-XP2R/answers?limit=50" -H "Authorization: Bearer $TOKEN"
                                          # 200 {"answers": [...], "next_cursor": ... | null}
 curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -d '{"body":"고친 답"}'   # 200, 공개 뒤엔 409 answer_locked
+  -H 'Content-Type: application/json' -d '{"body":"고친 답"}'   # 200, 공개 전후 모두
+curl -X PATCH localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"is_private":true}'  # 200 나만 보기, false면 다시 남기기
 curl -X DELETE localhost:8080/answers/$ANSWER_ID -H "Authorization: Bearer $TOKEN"  # 204
+curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bearer $TOKEN"
+                                         # 201 {"reveal_seen_at": ...} 처음, 200 이미 기록, 공개 전 409 not_revealed
 ```
 
-공개 전 질문은 공개일 전까지, 공개 뒤 질문은 공개일부터 받는다(공개 뒤 질문은 참여자와 시즌 주인만).
-한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지. 트리는 참여자와 시즌 주인에게만 답을 보여 주고,
-공개 전에는 내 답 본문만 있다.
+공개 전 질문은 공개 전후 언제나, 공개 뒤 질문은 공개일부터 받는다(공개 뒤 질문은 참여자와 시즌 주인만).
+한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지(나만 보는 답도 센다). 답 목록은 참여자와 시즌
+주인에게만 답을 보여 주고, 공개 전에는 내 답만, 공개 뒤에는 내 답과 남의 남긴 답(남의 나만 보는 답은 없음)을
+준다. 판정은 `app/features/answers/rules.py`(계약 "판정 규칙").
 
 ### 카카오 로그인 (계약: `docs/architecture/contracts/auth.md` "카카오 로그인", #30)
 

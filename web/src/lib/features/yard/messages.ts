@@ -1,0 +1,25 @@
+// 마당 문구(frontend.md 2절, web-client-ui.md 3-2). #168에서 features/season에서 옮겼다.
+// 정한 문구: design/current/flow-01-entry.md·flow-02-before.md "문구" 표(12-06 6차·8차·9차, 번호는 docs/design/copy-a-1206.md 1절).
+export const messages = {
+	/** 공개일 칩(proto-yard, 12-02) */
+	revealChip: (day: string) => `${day} 공개 예정`,
+	/**
+	 * 2: 초대 말풍선 본문 두 줄(12-06 8차). 말하는 이 줄("{주인}님이 회고에 초대했어요", 9차)은
+	 * 시즌 주인 닉네임이 계약(#99)에 들어온 뒤에 더한다. 그 전에는 본문만.
+	 */
+	inviteBubble: (day: string) => ['답을 하나 남겨 주세요.', `${day}에 함께 공개돼요.`] as const,
+	/** 3: 첫 진입 안내. 두 줄 */
+	entryHint: ['트리를 누르면', '질문에 답할 수 있어요'],
+	/** 가린 사람(뒷모습)을 눌렀을 때 말풍선(12-06 6차, Q7-14) */
+	waitingPersonBubble: '답을 하나 남기면 누구인지 보여요',
+	/** 46: 함께한 사람을 눌렀을 때 말풍선 둘째 줄(첫 줄은 닉네임) */
+	personBubbleLine: (day: string) => `답은 ${day}에 함께 공개돼요`,
+	/** 내 말풍선의 닉네임 뒤 표 */
+	meMark: '(나)',
+	/** 마당 머리 ←(flows 2 "마당 구성") */
+	back: '시즌 목록으로',
+	/** 38: 마당 머리 공유(초대) 버튼 aria-label */
+	invite: '초대 링크 보내기',
+	/** 공유 창이 없어 주소를 복사했을 때(flow-04-season.md 5-2와 같은 문구) */
+	copied: '링크를 복사했어요'
+} as const;

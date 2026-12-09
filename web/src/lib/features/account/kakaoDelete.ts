@@ -8,7 +8,7 @@ import {
 	checkSession,
 	clearKakaoReturn,
 	kakaoParamsVerdict,
-	markAccountDeleted,
+	markSessionEnded,
 	markKakaoSent,
 	markLoggedOut,
 	startSession,
@@ -59,7 +59,7 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 	const res = await deleteWithKakao({ code: params.code, state: params.state });
 	await clearKakaoReturn();
 	if (res.kind === 'deleted') {
-		await markAccountDeleted();
+		await markSessionEnded();
 		return { kind: 'deleted', to: '/' };
 	}
 	if (res.kind === 'unauthorized') {

@@ -5,13 +5,16 @@ export {
 	checkSession,
 	recheckSession,
 	markLoggedOut,
-	markAccountDeleted,
+	markSessionEnded,
 	logout,
 	watchSessionChanges
 } from './state.svelte';
 export type { AuthStatus, LoginMethod } from './state.svelte';
 export { onLogin, onLogout } from './events';
 export { default as LoginSheet } from './LoginSheet.svelte';
+export { waitKind, waitLength, FALLBACK_WAIT_SEC, SHORT_WAIT_MAX_SEC } from './wait';
+export type { WaitKind } from './wait';
+export { otpDigits, OTP_LENGTH } from './otp';
 export {
 	KAKAO_RETURN_PATH,
 	clearKakaoReturn,

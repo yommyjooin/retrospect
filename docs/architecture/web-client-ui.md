@@ -117,7 +117,7 @@
 - 같은 오류 코드도 엔드포인트마다 뜻이 다르다(예: `invalid_code`는 로그인 확인과 계정 삭제 확인). 그래서 표의 키는 "엔드포인트 + 코드"다.
 - 타입: 생성된 OpenAPI 타입에는 오류 코드 목록이 없다(가정: 서버가 오류 본문 스키마를 문자열로만 낸다). 그래서 `lib/api/errors.ts`에 계약 문서의 오류 코드를 엔드포인트별 문자열 유니언으로 적는다. 각 `messages.ts`는 `satisfies Record<그 엔드포인트의 코드, string>`으로 빠진 코드가 없게 한다.
 - 모르는 코드가 오면 `lib/ui/messages.ts`의 일반 문구를 보인다. 응답 본문을 화면에 그대로 보이지 않는다.
-- 적용(#89): 문구는 `features/auth/messages.ts`(로그인·닉네임), `features/season/messages.ts`(마당·링크 오류·첫 주소), `features/answer/messages.ts`(질문 시트·글쓰기·토스트)에 임시 문구로 모았다(flow-01-entry.md "문구" 표의 자리 문구). 오류 키는 "엔드포인트 + 코드" 문자열이다. `lib/api/errors.ts`의 코드 유니언과 `satisfies` 검사는 아직 없다(남은 것). 요청 결과는 `lib/api/result.ts`의 `send()`가 `{ ok, status, error, retryAfter }`로 바꾼다(끊김은 `status: 0`, `error: 'network'`). 연결 끊김은 `commonMessages.offlineTitle`, 그 밖의 실패는 `commonMessages.unavailable`을 칸 아래에 보인다.
+- 적용(#89): 문구는 `features/auth/messages.ts`(로그인·닉네임), `features/season/messages.ts`(링크 오류·첫 주소), `features/yard/messages.ts`(마당, #168에서 옮김), `features/answer/messages.ts`(질문 시트·글쓰기·토스트)에 임시 문구로 모았다(flow-01-entry.md "문구" 표의 자리 문구). 오류 키는 "엔드포인트 + 코드" 문자열이다. `lib/api/errors.ts`의 코드 유니언과 `satisfies` 검사는 아직 없다(남은 것). 요청 결과는 `lib/api/result.ts`의 `send()`가 `{ ok, status, error, retryAfter }`로 바꾼다(끊김은 `status: 0`, `error: 'network'`). 연결 끊김은 `commonMessages.offlineTitle`, 그 밖의 실패는 `commonMessages.unavailable`을 칸 아래에 보인다.
 
 ### 3-3. 429 `Retry-After`로 문구 고르기 (12-05 결정: 계약을 바꾸지 않고 길이로 짐작)
 

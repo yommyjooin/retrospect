@@ -109,13 +109,6 @@ export function markLoggedOut(): void {
 	checking = Promise.resolve();
 }
 
-/** 계정을 지웠다(204): 메모리 상태를 끄고, 이 기기의 쓰던 글을 지우고(D-8), 다른 탭에 알린다 */
-export async function markAccountDeleted(): Promise<void> {
-	markLoggedOut();
-	emitLogout();
-	(await getPlatform()).session.notify('logout');
-}
-
 /** 처음 짓기를 저장했다(POST /me/profile 201·200) */
 export function markProfile(nickname: string, icon: IconWire): void {
 	auth.nickname = nickname;
@@ -126,6 +119,16 @@ export function markProfile(nickname: string, icon: IconWire): void {
 export async function logout(): Promise<void> {
 	const api = await startSession();
 	await send(api, 'POST', '/auth/logout');
+	markLoggedOut();
+	emitLogout();
+	(await getPlatform()).session.notify('logout');
+}
+
+/**
+ * 서버가 세션을 끝냈다(계정 삭제 204, #171): 로그아웃과 같게 메모리 상태를 끄고 쓰던 글을 지우고 다른 탭에 알린다.
+ * POST /auth/logout은 보내지 않는다(세션이 이미 없다).
+ */
+export async function markSessionEnded(): Promise<void> {
 	markLoggedOut();
 	emitLogout();
 	(await getPlatform()).session.notify('logout');

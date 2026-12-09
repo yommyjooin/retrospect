@@ -5,13 +5,16 @@
 - 모든 로그 레코드는 표준 출력에 JSON 한 줄(`format_record`)로 나간다. 공통 키는 `severity`,
   `message`, `log_kind`, `logger`, `time`(RFC 3339 UTC 밀리초, `Z`).
 - 줄 종류는 레코드 속성 두 개로만 정한다. 다른 `extra` 속성은 줄에 나오지 않는다.
-  - `_retro_line`: `{"log_kind": "event" | "request" | "server_error", ...그 종류의 필드}`.
-    `log_event`(이 모듈), 요청 로그(`app.main`), `app.api.common.log_failure`가 `extra`로 붙인다.
-    값에는 개인정보·경로·id가 없다(이벤트의 `season_id`만 예외, 계약 "넣지 않는 값").
+  - `_retro_line`: `{"log_kind": "event" | "request" | "server_error" | "page_view" | "web_vital"
+    | "client_error" | "report_drop", ...그 종류의 필드}`. `log_event`(이 모듈), 요청 로그
+    (`app.main`), `app.api.common.log_failure`, 클라이언트 보고(`app.features.client_reports`)가
+    `extra`로 붙인다. 클라이언트 보고 줄의 `message`는 종류 이름 그대로다.
+    값에는 개인정보·경로·id가 없다(이벤트의 `season_id`, 클라이언트 보고의 경로 틀과
+    `api_request_id`만 예외, 계약 "넣지 않는 값", client-reports.md "남기는 값").
   - `_retro_context`: 레코드 공장(`app.main`)이 붙이는 요청 컨텍스트 객체. 속성 `request_id`
     (요청 처리 중이 아니면 None)와 `server_build`. 없으면 요청 밖이고 빌드 id는 `"unknown"`.
   이 두 이름은 import하는 이름이 아니라 레코드 속성 이름이다(새 공개 이름을 만들지 않으려고).
-- `request_id`는 `request`, `server_error`, `app` 줄에만 넣는다. 이벤트 줄에는 없다.
+- `request_id`는 `request`, `server_error`, `app` 줄에만 넣는다. 이벤트·클라이언트 보고 줄에는 없다.
 - 레코드의 `exc_info`, `stack_info`는 줄에 쓰지 않는다(예외 메시지가 들어간다). 서버 오류의 스택은
   `log_failure`가 메시지 줄을 뺀 채 `_retro_line["stack"]`으로 넘긴다.
 - 줄은 ASCII만 쓴다(`ensure_ascii`). 표준 출력 인코딩과 상관없이 쓰기가 실패하지 않는다.
@@ -37,7 +40,10 @@ _LINE_ATTR: Final = "_retro_line"
 _CONTEXT_ATTR: Final = "_retro_context"
 _UNKNOWN_BUILD: Final = "unknown"
 _UNFORMATTABLE: Final = "<unformattable>"
-_KINDS: Final = frozenset({"event", "request", "server_error"})
+# 클라이언트 보고 줄(contracts/client-reports.md "남기는 값", "버린 수"): 받은 필드와 `message`만.
+# `server_build`, `request_id`, Error Reporting 키가 없다.
+_REPORT_KINDS: Final = frozenset({"page_view", "web_vital", "client_error", "report_drop"})
+_KINDS: Final = frozenset({"event", "request", "server_error"}) | _REPORT_KINDS
 # 요청 처리 중이면 request_id를 붙이는 종류.
 _WITH_REQUEST_ID: Final = frozenset({"request", "server_error", "app"})
 
@@ -127,6 +133,9 @@ def _line(record: logging.LogRecord) -> dict[str, Any]:
             line["serviceContext"] = {"service": _SERVICE, "version": build}
         else:
             line["message"] = _message(record)
+    elif kind in _REPORT_KINDS:
+        line.update(fields)
+        line["message"] = kind
     else:
         line["message"] = _message(record)
     if kind in _WITH_REQUEST_ID and rid is not None:

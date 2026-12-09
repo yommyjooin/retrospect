@@ -1,43 +1,62 @@
 <!--
-  초대 링크 → 마당(flows 1-A·2·3·4절, design/current/flow-01-entry.md "흐름과 탭 수", web-client.md 3-3).
-  이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·말풍선, answer: 시트·글쓰기·남기기, auth: 로그인)에 있다.
-  기록(shallow routing, App.PageState): 마당 {} → 질문 시트 {sheet} → 글쓰기 {sheet, writer} → 로그인 시트 {sheet, writer, login}.
-  닫기는 history.back(). 남기면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
+  초대 링크 → 마당(flows 1-A·2·3·4절, design/current/flow-01-entry.md·flow-02-before.md "흐름과 탭 수", web-client.md 3-3).
+  이 페이지는 불러오기와 조립만 한다. 규칙은 features(season: 시즌·시즌 주인, yard: 마당·말풍선·반짝임·초대, answer: 시트·글쓰기·남기기·나만 보기,
+  auth: 로그인)에 있다.
+  기록(shallow routing, App.PageState): 마당 {} → 질문 시트 {sheet} → 글쓰기 {sheet, writer} → 로그인 시트 {sheet, writer, login}
+  또는 나만 보기 확인 {sheet, writer, confirm}. 닫기는 history.back(). 해내면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
+  시즌 주인(#171): Yard의 head 자리에 OwnerHead를 끼운다(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음). 공유는 초대 시트 {sheet: invite}.
+  혼자 시즌은 GET /invites/{code}가 404라 로그인했으면 내 시즌(GET /seasons)에서 찾는다.
   카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
-  다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 바로 남긴다.
+  다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
 -->
 <script lang="ts">
-	import { pushState, replaceState } from '$app/navigation';
+	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import type { MyAnswer } from '#lib/api/index.js';
 	import {
-		answerMessages,
+		doneNotice,
 		drafts,
-		hangAnswer,
 		loadMyAnswers,
 		PaperWriter,
+		PrivateSheet,
 		QuestionSheet,
-		type HangResult
+		sendAnswer,
+		upsertAnswer,
+		writerModeOf,
+		type AnswerAction,
+		type OwnAnswer,
+		type WriterMode
 	} from '#lib/features/answer/index.js';
 	import { auth, checkSession, LoginSheet, markLoggedOut, takeKakaoHandoff } from '#lib/features/auth/index.js';
 	import { tick } from 'svelte';
 	import {
-		entryBubble,
-		inviteBubbleSeen,
+		findOwnedSeason,
+		InviteSheet,
+		OwnerHead,
+		ownerYard,
+		type SeasonVisibility,
 		LinkError,
 		Loading,
 		loadInvite,
 		loadViewer,
 		normalizeInviteCode,
 		Offline,
-		Yard,
-		type EntryBubble,
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
 		type SeasonViewer
 	} from '#lib/features/season/index.js';
+	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
+	import {
+		entryBubble,
+		inviteBubbleSeen,
+		shareInvite,
+		showsNewAnswerSparkle,
+		sparklesMe,
+		Yard,
+		yardMessages,
+		type EntryBubble
+	} from '#lib/features/yard/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
 
 	type View = 'loading' | 'link_error' | 'load_failed' | 'yard';
@@ -47,22 +66,41 @@
 	let failure = $state<LoadFailure>('server');
 	let season = $state<InviteSeason | null>(null);
 	let viewer = $state<SeasonViewer | null>(null);
-	let myAnswers = $state<MyAnswer[]>([]);
+	let myAnswers = $state<OwnAnswer[]>([]);
+	/** [질문] 칸 불러오기(내 답 목록과 나만 보기 상태). failed면 시트에 2-6 */
+	let answersState = $state<'ready' | 'loading' | 'failed'>('ready');
 	let bubble = $state<EntryBubble>(null);
 	let entered: string | null = null;
+	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
+	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
 		toast = { text, key: (toast?.key ?? 0) + 1 };
 	}
 
-	const answered = $derived(new Set([...(viewer?.answered ?? []), ...myAnswers.map((a) => a.questionId)]));
+	// 다른 화면이 남긴 토스트(시즌 관리에서 닫은 뒤 "시즌을 닫았어요", #171)
+	$effect(() => {
+		if (carried.text === null) return;
+		const t = takeNotice();
+		if (t) notice(t);
+	});
+
+	/** 내 답이 있는 질문 id → 나만 보는 답인가 */
+	const mine: ReadonlyMap<string, boolean> = $derived(
+		new Map([
+			...[...(viewer?.answered ?? [])].map((id): [string, boolean] => [id, false]),
+			...myAnswers.map((a): [string, boolean] => [a.questionId, a.isPrivate])
+		])
+	);
 
 	// --- 들어오기 ---
-	async function refreshViewer(code: string): Promise<void> {
+	/** 요약과 내 답을 다시 받는다. keep이면(해낸 뒤 새로 받기) 실패해도 지금 값을 둔다 */
+	async function refreshViewer(code: string, keep = false): Promise<void> {
 		if (auth.status !== 'in') {
 			viewer = null;
 			myAnswers = [];
+			answersState = 'ready';
 			return;
 		}
 		const v = await loadViewer(code);
@@ -70,11 +108,25 @@
 			markLoggedOut();
 			viewer = null;
 			myAnswers = [];
+			answersState = 'ready';
 			return;
 		}
-		if (v.kind !== 'ok') return; // 요약을 못 받아도 마당은 그린다(로그인 전과 같은 모습)
+		if (v.kind !== 'ok') {
+			// 요약을 못 받아도 마당은 그린다(로그인 전과 같은 모습). 내 답을 모르니 [질문] 칸은 불러오지 못함
+			if (!keep) answersState = 'failed';
+			return;
+		}
 		viewer = v.value;
-		myAnswers = v.value.isParticipant ? ((await loadMyAnswers(code)) ?? myAnswers) : [];
+		if (!v.value.isParticipant) {
+			myAnswers = [];
+			answersState = 'ready';
+			return;
+		}
+		const list = await loadMyAnswers(code);
+		if (list !== null) {
+			myAnswers = list;
+			answersState = 'ready';
+		} else if (!keep) answersState = 'failed';
 	}
 
 	async function enter(raw: string): Promise<void> {
@@ -85,8 +137,22 @@
 			return;
 		}
 		const [res] = await Promise.all([loadInvite(code), checkSession()]);
+		owner = null;
 		if (res.kind === 'not_found') {
-			view = 'link_error';
+			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
+			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
+			if (own?.kind !== 'ok') {
+				view = 'link_error';
+				return;
+			}
+			const y = ownerYard(own.season);
+			season = y.season;
+			viewer = y.viewer;
+			myAnswers = [];
+			entered = y.season.code;
+			owner = { visibility: own.season.visibility };
+			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: false });
+			view = 'yard';
 			return;
 		}
 		if (res.kind === 'failed') {
@@ -98,9 +164,10 @@
 		entered = res.value.code;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
+		owner = viewer?.isOwner ? { visibility: 'link' } : null;
 		bubble = await entryBubble(res.value.code, {
 			isParticipant: (viewer?.isParticipant ?? false) || (viewer?.isOwner ?? false),
-			hasAnswer: answered.size > 0
+			hasAnswer: mine.size > 0
 		});
 		view = 'yard';
 		await resumeKakao(res.value.code);
@@ -112,9 +179,43 @@
 		void enter(raw);
 	});
 
+	// --- 시즌 주인 머리·초대 시트(#171) ---
+	const inviteOpen = $derived(page.state.sheet?.id === 'invite' && owner?.visibility === 'link');
+
+	function openInvite() {
+		void pushState('', { sheet: { id: 'invite', size: 'base' } });
+	}
+
+	function openManage() {
+		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }));
+	}
+
 	function closeBubble(kind: 'invite' | 'hint') {
 		bubble = null;
 		if (kind === 'invite' && season) void inviteBubbleSeen(season.code);
+	}
+
+	// --- 마당 머리·[함께한 사람] ---
+	let focus = $state<{ nickname: string; key: number } | null>(null);
+	let meSparkle = $state(0);
+
+	async function invite() {
+		if (!season) return;
+		// 시즌 주인은 초대 시트(#171). 질문 시트 위에서 눌러도 시트를 바꿔 연다
+		if (owner?.visibility === 'link') return openInvite();
+		if ((await shareInvite(season.code, season.title)) === 'copied') notice(yardMessages.copied);
+	}
+
+	function retryAnswers() {
+		if (!season) return;
+		answersState = 'loading';
+		void refreshViewer(season.code);
+	}
+
+	/** [함께한 사람] 줄: 시트가 닫히고 마당에 그 사람 말풍선 + 반짝(2-5) */
+	function showPerson(nickname: string) {
+		focus = { nickname, key: (focus?.key ?? 0) + 1 };
+		history.back();
 	}
 
 	// --- 질문 시트 ---
@@ -134,24 +235,24 @@
 	});
 
 	// --- 종이 글쓰기 ---
-	type WriterInit = { question: SeasonQuestion; body: string; baseAnswerId: string | null };
+	type WriterInit = { question: SeasonQuestion; body: string; mine: OwnAnswer | null; mode: WriterMode };
 	let writer = $state<WriterInit | null>(null);
-	let hangFailed = $state(false);
+	let failedBand = $state(false);
 	let busy = $state(false);
 
 	async function prepareWriter(questionId: string): Promise<WriterInit | null> {
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
-		const mine = myAnswers.find((a) => a.questionId === questionId) ?? null;
+		const own = myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const draft = await (await drafts()).load({ code: season.code, questionId });
-		return { question, body: draft?.body ?? mine?.body ?? '', baseAnswerId: mine?.id ?? null };
+		return { question, body: draft?.body ?? own?.body ?? '', mine: own, mode: writerModeOf(own) };
 	}
 
 	async function openWriter(q: SeasonQuestion) {
 		const init = await prepareWriter(q.id);
 		if (!init) return;
 		writer = init;
-		hangFailed = false;
+		failedBand = false;
 		void pushState('', { sheet: page.state.sheet, writer: { questionId: q.id } });
 	}
 
@@ -168,24 +269,35 @@
 		page.state.writer !== undefined && writer !== null && writer.question.id === page.state.writer.questionId
 	);
 
-	// --- 남기기 ---
-	let pendingBody = '';
+	// --- 남기기·고쳐 남기기·저장·다시 남기기·나만 보기 ---
+	let pending: AnswerAction | null = null;
 
 	function openLogin(start: 'intro' | 'nickname') {
 		void pushState('', { ...page.state, login: { start } });
 	}
 
-	/** 쌓은 기록(시트·글쓰기·로그인)을 한 번에 돌아가 마당으로 */
+	/** 쌓은 기록(시트·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
 	function backToYard() {
-		const depth = (page.state.sheet ? 1 : 0) + (page.state.writer ? 1 : 0) + (page.state.login ? 1 : 0);
+		const s = page.state;
+		const depth = (s.sheet ? 1 : 0) + (s.writer ? 1 : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
 		if (depth > 0) history.go(-depth);
 	}
 
-	async function hang(body: string) {
-		if (busy || !writer) return;
-		busy = true; // 두 번 눌러도 한 번만 남긴다(flows 3 "남기는 중")
-		pendingBody = body;
-		// 남기기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 남기지 못해도 글이 남는다
+	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
+	function headAction(body: string): AnswerAction | null {
+		if (!writer || !season) return null;
+		const { mine: own, question } = writer;
+		if (own === null) return { kind: 'leave', code: season.code, questionId: question.id, body };
+		return own.isPrivate
+			? { kind: 'save_private', answerId: own.id, body }
+			: { kind: 'edit', answerId: own.id, body };
+	}
+
+	async function act(action: AnswerAction | null) {
+		if (busy || !action) return;
+		busy = true; // 두 번 눌러도 한 번만 보낸다(flows 3 "남기는 중")
+		pending = action;
+		// 보내기 직전(로그인 시트를 열기 전 포함) 쓰던 글을 바로 저장한다(web-client-parts.md 2-3 3). 하지 못해도 글이 남는다
 		await (await drafts()).flush();
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
@@ -195,29 +307,34 @@
 		await send();
 	}
 
+	function openPrivate() {
+		if (busy) return;
+		void pushState('', { ...page.state, confirm: 'private' });
+	}
+
 	async function send() {
-		if (!writer || !season) return;
+		const action = pending;
+		if (!action || !writer || !season) return;
 		busy = true;
-		hangFailed = false;
-		const w = writer;
-		const res: HangResult = await hangAnswer({
-			code: season.code,
-			questionId: w.question.id,
-			body: pendingBody,
-			baseAnswerId: w.baseAnswerId
-		});
+		failedBand = false;
+		const res = await sendAnswer(action);
 		busy = false;
-		if (res.kind === 'hung') {
-			await (await drafts()).discard({ code: season.code, questionId: w.question.id });
+		if (res.kind === 'done') {
+			pending = null;
+			// 나만 보기는 고치던 글을 보내지 않는다. 그 글은 기기에 남아 다시 열면 채워진다(❓Q3-12, 시안 "디자이너가 판단한 것")
+			if (action.kind !== 'make_private') await (await drafts()).discard({ code: season.code, questionId: writer.question.id });
+			myAnswers = upsertAnswer(myAnswers, res.answer);
 			backToYard();
-			notice(res.edited ? answerMessages.releft : answerMessages.left);
-			await refreshViewer(season.code);
+			notice(doneNotice(action.kind));
+			if (sparklesMe(action.kind)) meSparkle += 1;
+			await refreshViewer(season.code, true);
 			return;
 		}
-		if (page.state.login) {
-			// 로그인 시트에서 이어 남긴 것이 실패: 글쓰기로 돌아가 띠를 띄운다. 이름·로그인을 다시 묻지 않는다(12-05 Q4-7)
+		if (page.state.login || page.state.confirm) {
+			// 로그인 시트에서 이어 한 것·나만 보기 확인이 실패: 글쓰기로 돌아가 띠를 띄운다. 이름·로그인을 다시 묻지 않는다(12-05 Q4-7).
+			// 나만 보기·저장·다시 남기기 실패도 남기기와 같은 띠(#168 PM 판단, 시안 빈 곳 9)
 			history.back();
-			hangFailed = true;
+			failedBand = true;
 			return;
 		}
 		if (res.kind === 'login') {
@@ -227,7 +344,7 @@
 		} else if (res.kind === 'nickname') {
 			await (await drafts()).flush();
 			openLogin('nickname');
-		} else hangFailed = true;
+		} else failedBand = true;
 	}
 
 	// --- 카카오에서 돌아옴 ---
@@ -251,18 +368,19 @@
 		await openWriter(q);
 		await tick();
 		if (!writer) return;
+		// 로그인 시트가 끝나면(afterLogin) 이 동작을 마저 한다. act와 같게 미리 둔다
+		pending = headAction(writer.body);
 		if (o.kind === 'cancelled' || o.kind === 'failed') {
 			kakaoFailed = o.kind === 'failed';
 			openLogin('intro');
 		} else if (!o.nickname) openLogin('nickname');
 		else if (writer.body.trim() !== '') {
-			// 쓰던 글(기기 저장)로 남긴다. 실패면 글쓰기 + 띠(send의 실패 처리)
-			pendingBody = writer.body;
+			// 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작을 한다. 실패면 글쓰기 + 띠(send의 실패 처리)
 			await send();
 		}
 	}
 
-	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 남기기를 마저 한다 */
+	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다 */
 	function afterLogin() {
 		void send();
 	}
@@ -275,15 +393,45 @@
 {:else if view === 'load_failed'}
 	<Offline reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
-	<Yard {season} participants={viewer?.participants ?? []} {bubble} onbubbleclose={closeBubble} onTree={openSheet} />
+	<Yard
+		{season}
+		participants={viewer?.participants ?? []}
+		{bubble}
+		loggedIn={auth.status === 'in'}
+		onbubbleclose={closeBubble}
+		onTree={openSheet}
+		onback={() => void goto(resolve('/'))}
+		head={owner ? ownerHead : undefined}
+		oninvite={() => void invite()}
+		{focus}
+		{meSparkle}
+		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
+	/>
+	{#snippet ownerHead()}
+		<OwnerHead
+			title={season?.title ?? ''}
+			canShare={owner?.visibility === 'link'}
+			onback={() => void goto(resolve('/'))}
+			onshare={openInvite}
+			onmanage={openManage}
+		/>
+	{/snippet}
+	{#if inviteOpen}
+		<InviteSheet code={season.code} onclose={() => history.back()} />
+	{/if}
 	{#if sheetOpen}
 		<QuestionSheet
 			questions={season.questions}
-			{answered}
+			{mine}
+			questionsState={answersState}
 			participants={viewer?.participants ?? []}
+			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
 			bind:size={sheetSize}
 			onclose={() => history.back()}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
+			onretry={retryAnswers}
+			onperson={showPerson}
+			oninvite={() => void invite()}
 		/>
 	{/if}
 	{#if writerOpen && writer}
@@ -293,14 +441,26 @@
 				seasonTitle={season.title}
 				question={writer.question}
 				initialBody={writer.body}
-				baseAnswerId={writer.baseAnswerId}
-				failed={hangFailed}
+				baseAnswerId={writer.mine?.id ?? null}
+				mode={writer.mode}
+				failed={failedBand}
 				{busy}
 				onclose={() => history.back()}
-				onhang={(body: string) => void hang(body)}
+				onhang={(body: string) => void act(headAction(body))}
+				onprivate={openPrivate}
+				onleaveagain={(body: string) =>
+					void act(writer?.mine ? { kind: 'leave_again', answerId: writer.mine.id, body } : null)}
 				onnotice={notice}
 			/>
 		{/key}
+	{/if}
+	{#if page.state.confirm === 'private' && writerOpen && writer?.mine}
+		{@const target = writer.mine}
+		<PrivateSheet
+			{busy}
+			onconfirm={() => void act({ kind: 'make_private', answerId: target.id })}
+			onclose={() => history.back()}
+		/>
 	{/if}
 	{#if page.state.login && writerOpen}
 		<LoginSheet

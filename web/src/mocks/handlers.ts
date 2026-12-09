@@ -3,7 +3,8 @@
 // 응답 모양은 계약 문서(docs/architecture/contracts/*.md)를 따른다. 주소는 API 주소와 상관없이 경로로 맞춘다(*/경로).
 //
 // 이 파일은 기능별 핸들러를 모아 내보내기만 한다. 핸들러와 모의 상태 목록은 기능 파일 머리에 있다:
-// auth.ts(로그인·인증번호·카카오), account.ts(계정 삭제), profile.ts(닉네임·아이콘 후보·/me), seasons.ts(초대·시즌), answers.ts(답), state.ts(공용 메모리 상태).
+// auth.ts(로그인·인증번호·카카오), profile.ts(닉네임·아이콘 후보·/me), seasons.ts(초대·시즌·시즌 만들기·관리), answers.ts(답),
+// account.ts(계정 삭제, 카카오 계정의 다시 확인), state.ts(공용 메모리 상태).
 import { accountHandlers } from './account';
 import { answerHandlers } from './answers';
 import { authHandlers } from './auth';

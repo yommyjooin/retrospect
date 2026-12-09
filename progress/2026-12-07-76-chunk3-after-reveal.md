@@ -1,0 +1,26 @@
+# 2026-12-07 — #76 셋째 덩어리: 공개 후 쓰기, 나만 보기, 연출 본 기록 (#76)
+
+- **한 일**:
+  - 계약 `docs/architecture/contracts/answers.md`(e7fd6bf, aba8dad, 45028d7, 대표 12-07 채팅 승인, 이슈 #76 댓글에 기록). `events-and-logs.md`의 `reveal_seen` 행 확정, `accounts-delete.md` 한 줄.
+    - `POST /invites/{code}/answers`: 공개 전 질문은 공개 후에도 받는다(`question_closed` 없앰).
+    - `PATCH /answers/{id}` `{"body"?, "is_private"?}`: 고쳐 남기기·나만 보기·다시 남기기·저장을 공개 전후·질문 종류 상관없이 받는다(`answer_locked` 없앰). `DELETE`도 공개 후 받는다(대표 확인).
+    - `Answer.is_private`, `AnswerItem.is_private`. 남의 나만 보는 답은 시즌 주인에게도 행째 주지 않는다. 나만 보는 답만 있어도 참여자.
+    - `reveal_seen` 표, `POST /invites/{code}/reveal-seen`(처음 201, 다음 200, 공개 전 `409 not_revealed`, 볼 수 없으면 `403 not_participant`), 시즌 요약 `viewer.reveal_seen`(쿼리 상한 7 → 8).
+    - 판정 규칙 `app/features/answers/rules.py` 순수 함수 6개와 표.
+    - 0011 `downgrade`는 나만 보는 답이 있으면 실패(aba8dad, 계약 승인 뒤 PM이 더 보수적으로 명확화).
+  - 인수 테스트(test-designer) 66dc0b5..8307b02, 3fda9ab(테스트 결함 2개), 시즌 구분 테스트(QA 반려 1 대응).
+  - 구현(backend-dev) fbeff09, 65b2de0, d9923f4: 마이그레이션 0011, `RevealSeen`, 판정을 rules로 모음, `edit_answer` → `update_answer`, 문서(overview, server-foundation, server/README, backend.md 0절, web-client-rules, deploy.md).
+  - web 생성 API 타입·모의 API(frontend-dev) 95eabd0. 화면 동작은 아직 없음.
+  - db-reviewer 3a(고칠 것 2: downgrade 잠금·확인, reveal-seen 시즌 행 `FOR KEY SHARE`) → 3c 승인. 권고 R1을 deploy.md에 반영(36e42c7).
+- **결정**:
+  - PATCH 하나가 `body`와 `is_private`를 한 트랜잭션으로 받는다. flows ❓Q3-12(고치던 글이 있는 채로 나만 보기)의 A·B안을 화면이 고를 수 있게.
+  - 시즌 요약의 볼 수 있는 계정 판정은 한 SQL 문장 안에 두고(`_can_view_sql`), 목록 범위(`_scope_where`)와 함께 `tests/unit/test_answer_rules_sql_internals.py`가 rules와 같은지 DB로 묶는다(backend.md 0절에 규칙 추가).
+  - reveal-seen은 시즌 삭제와 겹칠 때 FK 503 대신 404(시즌 행 KEY SHARE).
+  - 범위 밖: 두 답 고르기(C-47), 공개 시각 얼굴 장식 명단(C-63), 새 답 반짝임 시각(Q2-6), 한마디, 시즌 닫기.
+- **남은 일**:
+  - 화면(frontend-dev): 나만 보기·다시 남기기·저장 버튼, 연출을 연 순간 reveal-seen 호출(다시 보기는 안 부름), `not_revealed` 문구, 공개 후 쓰기. web #168의 MSW 임시 이름 `PATCH {"private"}` → 계약은 `is_private`. `web/tests/acceptance/flow-01/fake-api.ts`(test-designer)에 `is_private`·`viewer.reveal_seen`.
+  - planner: `docs/design/flows.md` 935·936·2845(C-32 풀림)·3138, `docs/product/requirements/guest-answer.md` 25·46("공개 뒤 고정" 틀림). designer: `design/current/flow-03-reveal.md:382`.
+  - PM(대표 승인 뒤): glossary 18줄 "공개 전 질문", 새 용어 후보(연출 본 기록, 볼 수 있는 계정, 저장, 판정 규칙), AGENTS.md answers 줄, roadmap 15, features.json 문장(`guest-answer`, `reveal-hidden`)과 새 항목 후보(`private-answer`, `after-reveal-write`, `reveal-seen`). PR 본문에 제안으로 적음.
+  - seasons `_invite_opened`의 `now >= reveal_at`(이벤트 값 전용, 예전부터)는 의존 방향 때문에 rules를 못 씀. `is_revealed`를 core로 옮길지 나중에.
+- **막힌 것**: 없음. `test_icon_candidates.py::...[left-7]`이 `-n 4`에서 한 번 503으로 실패했다가 QA 실행에서는 통과(이번 변경 밖, 다시 나면 따로 본다).
+- **다음 시작점**: PR(Refs #76) 머지 뒤 화면 덩어리 — `web/src/lib/api/answers.ts`(`AnswerView.is_private`), `web/src/features/season/invite.ts`(viewer `reveal_seen`). 서버 다음 덩어리는 #76 넷째(공개일 질문·시즌 닫기).

@@ -10,6 +10,7 @@
     저장은 POST /me/profile 한 요청(닉네임 + 보인 얼굴). icon_taken이면 토스트 46 뒤 새 후보의 첫째를 보이고("새 얼굴: …") 저절로 다시 보내지 않는다.
     invalid_icon은 안내 없이 같은 교체. profile_exists면 GET /me/profile로 다시 읽고 짓기를 닫는다(안내 없음). PUT /me/nickname은 쓰지 않는다.
   - 칸 아래 오류(번호·인증번호·닉네임 단계): 끊김 27, 그 밖 28(12-07 2차). 문자 발송 실패 503(21)은 따로.
+  - 시즌 만들기에서 열면(purpose 'create', #171) 첫 화면 제목·한 줄(12-06 8차 11)과 닉네임 버튼 "이 이름으로 시작하기"(12-05 Q4-7)가 다르다.
   - 시트 하나가 기록 하나다(여는 쪽이 pushState, 닫기는 onclose → 여는 쪽이 history.back()). 단계는 기록을 쌓지 않는다.
   - 번호·인증번호는 요청 본문으로만 보낸다. 화면의 번호는 인증번호 단계 상황 문구에서 가린 모양(010-****-5678)뿐이다.
   - 429는 기다림(role="status", 빨간 오류 아님). 시각은 쓰지 않는다(12-05).
@@ -43,6 +44,8 @@
 	type Props = {
 		/** 로그인한 사람이 닉네임 짓기 전이면 'nickname'부터 */
 		start?: 'intro' | 'nickname';
+		/** 어디서 열었나: 남기기(기본) / 시즌 만들기(#171, 첫 화면 제목·한 줄과 닉네임 버튼이 다르다) */
+		purpose?: 'hang' | 'create';
 		/** 닫기(로그인 시트 ×, Esc, 가림막). 여는 쪽이 history.back() */
 		onclose: () => void;
 		/** 로그인했고 닉네임이 있다. 여는 쪽이 하던 동작(남기기)을 마저 한다 */
@@ -53,7 +56,7 @@
 		kakaoFailed?: boolean;
 	};
 
-	let { start = 'intro', onclose, ondone, kakao = null, kakaoFailed = false }: Props = $props();
+	let { start = 'intro', purpose = 'hang', onclose, ondone, kakao = null, kakaoFailed = false }: Props = $props();
 
 	// 처음 단계만 props에서 받는다. 그 뒤 단계는 이 시트 안에서 바뀐다.
 	let step = $state<Step>(untrack(() => start));
@@ -62,12 +65,12 @@
 
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
 
-	const titles: Record<Step, string> = {
-		intro: messages.loginTitle,
+	const titles: Record<Step, string> = $derived({
+		intro: purpose === 'create' ? messages.createLoginTitle : messages.loginTitle,
 		phone: messages.phoneTitle,
 		otp: messages.otpTitle,
 		nickname: messages.nicknameTitle
-	};
+	});
 
 	async function go(next: Step) {
 		step = next;
@@ -409,7 +412,7 @@
 <Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
-			<p class="lead">{messages.loginLine}</p>
+			<p class="lead">{purpose === 'create' ? messages.createLoginLine : messages.loginLine}</p>
 			{#if kakao}
 				<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
 				<p class="note">{messages.loginOneMethod}</p>
@@ -542,7 +545,7 @@
 					</div>
 				{/if}
 				<button type="submit" class="btn primary" disabled={busy || faceShown === null}
-					>{messages.nicknameConfirm}</button
+					>{purpose === 'create' ? messages.nicknameStart : messages.nicknameConfirm}</button
 				>
 			</form>
 		{/if}

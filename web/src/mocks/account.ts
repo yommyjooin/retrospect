@@ -1,17 +1,58 @@
-// 모의 API: 계정 삭제(계약 accounts-delete). 12/25 웹에는 카카오 계정의 다시 확인만 쓴다(#30).
+// 모의 API: 계정 삭제(계약 accounts-delete.md). 번호 계정은 인증번호(#171), 카카오 계정은 카카오 다시 확인(#30).
 //
 // 모의 상태(docs/engineering/frontend.md 5절 "모의 API 상태" 계정 삭제). 항목 하나에 한 줄로 쓴다:
-// - GET /me/delete/preview는 답 0개, 시즌 없음. (#30)
+// - 미리 보기는 모의 내 시즌(seasons.ts M1NE-*)에서 남의 답이 없는 시즌을 "함께 지워지는 시즌", 있는 시즌을 "주인 없이 남는 시즌"으로 준다. (#171)
+// - 삭제 인증번호 123456이 맞다(204, 로그아웃 상태가 된다). (#171)
+// - 삭제 인증번호 503503은 확인 503(아무것도 지워지지 않음, "다시 확인"). (#171)
+// - 삭제 인증번호 999999는 확인 429(잠금, Retry-After 700초). (#171)
+// - 미리 보기를 연 뒤 두 번째 "인증번호 받기"(다시 받기)는 503(문자를 보내지 못했을 수 있음). (#171)
 // - POST /me/delete/kakao: 로그인한 카카오 계정과 같은 회원이면 204(로그아웃), 다르면 400 kakao_mismatch. 번호 계정이면 409 wrong_login_method. (#30)
-// - 카카오 계정의 POST /me/delete/otp·POST /me/delete는 409 wrong_login_method. (#30)
+// - 카카오 계정의 POST /me/delete/otp·POST /me/delete는 인증 바로 뒤 409 wrong_login_method(본문이 깨져 있어도). (#30)
 import { http, HttpResponse } from 'msw';
 import { checkKakao } from './auth';
+import { forgetOwnedSeasons, ownedForDelete } from './seasons';
 import { body, err, state, unauthorized } from './state';
 
+let codeRequests = 0;
+
+/** 204: 계정과 내 것을 지우고 로그아웃 상태로 */
+function deleteAccount(): HttpResponse<null> {
+	state.loggedIn = false;
+	state.nickname = null;
+	state.icon = null;
+	state.mine = [];
+	state.kakaoMember = null;
+	forgetOwnedSeasons();
+	return new HttpResponse(null, { status: 204 });
+}
+
 export const accountHandlers = [
-	http.get('*/me/delete/preview', () =>
-		state.loggedIn ? HttpResponse.json({ answer_count: 0, seasons_to_delete: [], seasons_to_keep: [] }) : unauthorized()
-	),
+	http.get('*/me/delete/preview', () => {
+		if (!state.loggedIn) return unauthorized();
+		const { toDelete, toKeep } = ownedForDelete();
+		return HttpResponse.json({
+			answer_count: state.mine.length,
+			seasons_to_delete: toDelete,
+			seasons_to_keep: toKeep
+		});
+	}),
+	http.post('*/me/delete/otp', () => {
+		if (!state.loggedIn) return unauthorized();
+		if (state.loginMethod === 'kakao') return err(409, 'wrong_login_method');
+		codeRequests += 1;
+		if (codeRequests % 2 === 0) return err(503, 'unavailable');
+		return HttpResponse.json({ expires_in: 180, resend_after: 60 }, { status: 202 });
+	}),
+	http.post('*/me/delete', async ({ request }) => {
+		if (!state.loggedIn) return unauthorized();
+		if (state.loginMethod === 'kakao') return err(409, 'wrong_login_method');
+		const code = (await body(request)).code;
+		if (typeof code !== 'string' || !/^[0-9]{6}$/.test(code)) return err(400, 'invalid_code');
+		if (code === '503503') return err(503, 'unavailable');
+		if (code === '999999') return err(429, 'too_many_requests', { 'Retry-After': '700' });
+		if (code !== '123456') return err(400, 'invalid_code');
+		return deleteAccount();
+	}),
 	http.post('*/me/delete/kakao', async ({ request }) => {
 		const b = await body(request);
 		if (!state.loggedIn) {
@@ -25,19 +66,6 @@ export const accountHandlers = [
 		const r = checkKakao(b, 'account_delete');
 		if (!r.ok) return r.res;
 		if (r.member !== state.kakaoMember) return err(400, 'kakao_mismatch');
-		state.loggedIn = false;
-		state.nickname = null;
-		state.icon = null;
-		state.mine = [];
-		state.kakaoMember = null;
-		return new HttpResponse(null, { status: 204 });
-	}),
-	http.post('*/me/delete/otp', () => {
-		if (!state.loggedIn) return unauthorized();
-		return state.loginMethod === 'kakao' ? err(409, 'wrong_login_method') : err(503, 'unavailable');
-	}),
-	http.post('*/me/delete', () => {
-		if (!state.loggedIn) return unauthorized();
-		return state.loginMethod === 'kakao' ? err(409, 'wrong_login_method') : err(503, 'unavailable');
+		return deleteAccount();
 	})
 ];
