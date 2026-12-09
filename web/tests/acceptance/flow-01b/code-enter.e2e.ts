@@ -35,6 +35,23 @@ async function expectWrongCode(page: Page, value: string): Promise<void> {
 	await expect(page.getByText(LINK_ERROR_TITLE)).toHaveCount(0);
 }
 
+/** 눈에 보이는 글만: 1px 이하로 가린 요소(화면 낭독 전용, 예: 라우터의 이동 알림 "untitled page")는 뺀다 */
+async function seenText(page: Page): Promise<string> {
+	return page.evaluate(() => {
+		const hidden: { el: HTMLElement; display: string }[] = [];
+		for (const el of Array.from(document.body.querySelectorAll<HTMLElement>('*'))) {
+			const r = el.getBoundingClientRect();
+			if (r.width <= 1 && r.height <= 1 && (el.textContent ?? '').trim() !== '') {
+				hidden.push({ el, display: el.style.display });
+				el.style.display = 'none';
+			}
+		}
+		const text = document.body.innerText;
+		for (const h of hidden) h.el.style.display = h.display;
+		return text;
+	});
+}
+
 test.describe('right code', () => {
 	test('right_code_with_enter_button_opens_the_yard_at_the_invite_path', async ({ page }) => {
 		const api = await installApi(page);
@@ -74,14 +91,37 @@ test.describe('right code', () => {
 		await expect.poll(() => pathOf(page)).toBe('/i/ABC0-1D1E');
 	});
 
-	test('entering_by_code_shows_the_owners_invite_bubble_like_a_link', async ({ page }) => {
-		// 추천 행(flows 1-B 화면 순서 3): 초대 링크로 들어온 것과 같은 첫 진입(초대 말풍선 포함)
-		await installApi(page);
-		await openFirstAddress(page);
-		await codeField(page).pressSequentially('7K3MQ9TD');
-		await enterButton(page).click();
-		await expect(tree(page)).toBeVisible();
-		await expect(page.getByText(/솔방울님이 회고에 초대했어요/)).toBeVisible();
+	test('first_screen_after_entering_by_code_is_the_same_as_opening_the_invite_link', async ({ browser }) => {
+		// 추천 행(flows 1-B 화면 순서 3): 초대 링크로 들어온 것과 같은 첫 진입. 초대 말풍선이 있으면 같은 글, 없으면 둘 다 없다.
+		// PM 결정(#192): 주인 줄 글자는 직접 보지 않는다(마당 말풍선은 #188 몫). 말풍선은 기기에 처음 한 번이라 기기(컨텍스트)를 따로 쓴다.
+		const firstScreen = async (byCode: boolean): Promise<{ text: string; statuses: string[] }> => {
+			const context = await browser.newContext({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+			const page = await context.newPage();
+			try {
+				await installApi(page);
+				if (byCode) {
+					await openFirstAddress(page);
+					await codeField(page).pressSequentially('7K3MQ9TD');
+					await enterButton(page).click();
+				} else {
+					await page.goto(`/i/${CODE}`);
+				}
+				await expect(tree(page)).toBeVisible();
+				await expect.poll(() => pathOf(page)).toBe(`/i/${CODE}`);
+				// 말풍선·안내가 뜰 틈을 준다
+				await page.waitForTimeout(800);
+				const statuses = (await page.getByRole('status').allInnerTexts())
+					.map((t) => t.replace(/\s+/g, ' ').trim())
+					.filter((t) => t !== '');
+				return { text: (await seenText(page)).replace(/\s+/g, ' ').trim(), statuses };
+			} finally {
+				await context.close();
+			}
+		};
+		const byLink = await firstScreen(false);
+		const byCode = await firstScreen(true);
+		expect(byCode.statuses).toEqual(byLink.statuses);
+		expect(byCode.text).toBe(byLink.text);
 	});
 
 	test('after_a_wrong_code_fixing_the_field_and_entering_opens_the_yard', async ({ page }) => {
