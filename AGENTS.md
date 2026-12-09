@@ -72,7 +72,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
 - 병렬 PR끼리 같은 줄을 고치지 않게 한다: 핸드오프는 `progress/` 새 파일, 보태는 목록은 한 줄에 하나, 새 ❓·C 번호에는 이슈 번호(`workflow.md` "머지 충돌 줄이기").
 - QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").
-- 모델: 전문가 정의(`.claude/agents/*.md`)의 `model`을 따른다. 판단·검수(planner, qa-reviewer, db-reviewer)는 opus, 만들기(backend-dev, frontend-dev, test-designer, designer, content-writer, marketer)는 sonnet, 탐색(Explore)은 haiku. 테스트 다시 돌리기·충돌 풀기·머지 같은 기계적인 일은 세션도 sonnet(또는 낮은 effort)으로 돌린다. 오래 걸리는 명령의 출력은 파일로 남기고 끝부분만 읽는다(토큰 아끼기).
+- 모델: 전문가 정의(`.claude/agents/*.md`)의 `model`을 따른다. 명세·판단·검수(planner, test-designer, qa-reviewer, db-reviewer)와 계약을 쓰는 PM 세션은 opus, 만들기(backend-dev, frontend-dev, designer, content-writer, marketer)는 sonnet, 탐색(Explore)은 haiku. 테스트 다시 돌리기·충돌 풀기·머지 같은 기계적인 일은 세션도 sonnet(또는 낮은 effort)으로 돌린다. 오래 걸리는 명령의 출력은 파일로 남기고 끝부분만 읽는다(토큰 아끼기).
 - 라이브러리 API는 추측하지 말고 Context7로 확인한다(로컬 CLI는 `.mcp.json`, 클라우드 세션은 claude.ai Context7 커넥터. 도구 이름이 `mcp__context7__*`/`mcp__Context7__*`로 다르다). 한 질문당 3번까지, 결과는 참고 자료로만.
 - 작업은 GitHub 이슈 하나에서 시작한다. 이슈 본문이 브리핑이다. PR에 `Closes #<번호>`를 쓴다(`docs/engineering/tasks.md`).
 - 멈추고 물어볼 조건(계약이 모호함, 금지를 건드려야 함, 비용·개인정보·원칙 영향)에 걸리면 추측하지 않는다. 이슈에 질문을 남기고 `needs-owner` 라벨을 붙인다.
