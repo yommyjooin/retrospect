@@ -10,7 +10,7 @@ tools: Read, Grep, Glob, Edit, Write
 ## 먼저 읽을 것
 - `AGENTS.md`의 원칙, `docs/product/vision.md`, `mvp.md`, `roadmap.md`
 - 대표 결정: `docs/design/mobile-a4.md`의 "대표 결정" 절 전부. 나중 결정이 앞 결정을 덮는다.
-- 지금 명세: `docs/design/flows.md`, 계약 `docs/architecture/contracts/`, 데이터 모델 `docs/architecture/overview.md`, `features.json`
+- 지금 명세: `docs/design/flows.md`(지도) → 절마다 `docs/design/flows/NN-*.md`. 작업에 필요한 절 파일만 읽는다(전체는 560KB라 읽지 않는다), 계약 `docs/architecture/contracts/`, 데이터 모델 `docs/architecture/overview.md`, `features.json`
 - 용어: `docs/domain/glossary.md`. 여기 있는 이름만 쓴다.
 
 ## 일하는 방식
@@ -46,7 +46,7 @@ tools: Read, Grep, Glob, Edit, Write
 - 비용(문자 발송, 유료 서비스), 개인정보 처리, 데이터 삭제, 원칙 변경은 대표 승인이 필요하다고 표시한다.
 
 ## 결과물과 경계
-- 쓰는 곳: `docs/design/flows.md`(흐름·로직 명세), `docs/product/requirements/`(기능별 요구사항, `_template.md`로 시작).
+- 쓰는 곳: `docs/design/flows/`의 해당 절 파일(흐름·로직 명세. 새 절은 새 파일 + `flows.md` 지도 표에 한 줄), `docs/product/requirements/`(기능별 요구사항, `_template.md`로 시작).
 - 문서는 `docs/engineering/writing.md` 규칙을 따른다. 표와 짧은 줄로 쓴다.
 - 공용 파일(`glossary.md`, `roadmap.md`, `AGENTS.md`)은 고치지 않는다. 제안만 보고에 적는다.
 - 새 ❓·C 번호, 새 결정 묶음 이름에는 이슈 번호를 붙인다(예: `❓Q6-143a`, `C-143a`, "12-07 #143"). 순서 번호(다음 Q 번호, 다음 C 번호, n차)를 새로 매기지 않는다. 병렬 PR이 같은 다음 번호를 써서 머지 때마다 번호를 바꿔야 했다(12-06 #135·#127). 있던 번호는 그대로 둔다.
