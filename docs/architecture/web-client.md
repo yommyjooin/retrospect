@@ -64,7 +64,7 @@
   3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다.
   4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/` + 토스트 "시즌을 지웠어요"(웹에 시즌 탭이 없다, PM 12-07). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`: 옮겨 간 화면이 그린다(`/`·관리는 `NoticeToast`, 마당은 `takeNotice()`로 제 토스트에). 알림 자리(`role=status`)를 화면마다 하나로 두려고 레이아웃에 두지 않는다.
   5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트.
-  6. 시즌 관리 요청과 만들기의 더한 칸은 서버 계약 전 모의 이름이다(`features/season/manage-wire.ts`, #171·#76). 서버 계약이 나오면 그 파일을 생성 타입으로 바꾼다.
+  6. 시즌 관리·만들기의 계약 이름(#194, 계약 `seasons.md` #172 절)은 생성 타입이다: `SeasonDetail`의 `visibility`·`question_set`·`contribute_closes_at`·`past_season_at`, `POST /seasons`의 `visibility`·`question_set`, 공개일 `PUT /seasons/{season_id}/reveal-at`, "누가" `PUT /seasons/{season_id}/visibility`(`lib/api/wire.ts`의 `RevealAtBodyWire`·`VisibilityBodyWire`). 계약에 없는 ★ 이름만 `features/season/manage-wire.ts`에 남는다: 이름·전환일 `PATCH /seasons/{season_id}`(`{title?, past_season_at?}`), 질문 더하기·고치기·지우기, `close`·`reopen`, `DELETE /seasons/{season_id}`, 질문 `zone`, 시즌 `closed`·`others_answered`·`people`. 계약이 생기면 그 이름을 생성 타입으로 옮기고 파일을 줄인다. 지난 시즌(전환일 뒤)에서는 "시즌 이름" 줄이 값만 보인다(Q10-14).
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
 

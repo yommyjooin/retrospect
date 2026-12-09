@@ -34,10 +34,16 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
-/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail). 모의 키는 features/season/manage-wire.ts(#171) */
+/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail). 계약 밖 ★ 키는 features/season/manage-wire.ts(#171·#194) */
 export type SeasonDetailWire = S['SeasonDetail'];
 export type SeasonPageWire = S['SeasonPage'];
 export type SeasonResultWire = S['SeasonResult'];
+/** 공개일 바꾸기 본문 PUT /seasons/{season_id}/reveal-at(계약 seasons #172) */
+export type RevealAtBodyWire =
+	paths['/seasons/{season_id}/reveal-at']['put']['requestBody']['content']['application/json'];
+/** "누가" 바꾸기 본문 PUT /seasons/{season_id}/visibility(계약 seasons #172). 값은 "link"·"private"만 */
+export type VisibilityBodyWire =
+	paths['/seasons/{season_id}/visibility']['put']['requestBody']['content']['application/json'];
 /** 계정 삭제(계약 accounts-delete) */
 export type DeletePreviewWire = S['DeletePreview'];
 export type DeleteCodeSentWire = S['DeleteCodeSent'];

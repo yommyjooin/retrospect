@@ -39,11 +39,25 @@ describe('모의 API 흐름 04', () => {
 		const mine = (await api.request('GET', '/seasons')).data as { seasons: Season[] };
 		expect(mine.seasons.some((s) => s.invite_code === season.invite_code)).toBe(true);
 
-		const patch = await api.request('PATCH', '/seasons/{season_id}', {
+		// 누가는 계약 PUT, PATCH에 visibility·reveal_at이 있으면 400 invalid_body(#194)
+		const put = await api.request('PUT', '/seasons/{season_id}/visibility', {
 			params: { season_id: season.id },
 			body: { visibility: 'link' }
 		});
-		expect((patch.data as { season: Season }).season.visibility).toBe('link');
+		expect((put.data as { season: Season }).season.visibility).toBe('link');
+		const viaPatch = await api.request('PATCH', '/seasons/{season_id}', {
+			params: { season_id: season.id },
+			body: { visibility: 'private' }
+		});
+		expect(viaPatch.data).toEqual({ error: 'invalid_body' });
+		// 공개일을 바꾸면 응답의 past_season_at이 간격을 지킨 채 따라온다
+		const later = new Date(Date.parse(reveal) + 2 * 86_400_000).toISOString();
+		const moved = await api.request('PUT', '/seasons/{season_id}/reveal-at', {
+			params: { season_id: season.id },
+			body: { reveal_at: later }
+		});
+		const after = (moved.data as { season: Season & { past_season_at: string } }).season;
+		expect(Date.parse(after.past_season_at) - Date.parse(later)).toBe(14 * 86_400_000);
 		const before = season.questions.find((q) => q.answer_phase === 'before_reveal');
 		const last = await api.request('DELETE', '/seasons/{season_id}/questions/{question_id}' as ApiPath, {
 			params: { season_id: season.id, question_id: before?.id ?? '' }
