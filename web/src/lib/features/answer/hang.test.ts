@@ -34,6 +34,11 @@ describe('AnswerItem.is_private', () => {
 		expect(isPrivateAnswer(item({ is_private: true }))).toBe(true);
 		expect(isPrivateAnswer(item({ is_private: false }))).toBe(false);
 	});
+	it('키가 없거나 bool이 아니면 남긴 답이다(true가 아닌 값이 화면 모델에 새지 않는다)', () => {
+		const old = Object.fromEntries(Object.entries(item({})).filter(([k]) => k !== 'is_private'));
+		expect(isPrivateAnswer(old as unknown as AnswerItemWire)).toBe(false);
+		expect(isPrivateAnswer({ ...item({}), is_private: 'true' } as unknown as AnswerItemWire)).toBe(false);
+	});
 	it('남의 행은 is_private가 와도 나만 보는 답으로 보지 않는다', () => {
 		expect(isPrivateAnswer(item({ is_mine: false, is_private: true }))).toBe(false);
 	});

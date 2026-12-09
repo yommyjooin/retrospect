@@ -75,9 +75,12 @@ export type AnswerResult =
 	/** 하지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다 */
 	| { kind: 'failed'; error: string };
 
-/** 나만 보는 내 답인가. 남의 행은 늘 false(남의 나만 보는 답은 서버가 행째 주지 않는다, 계약 answers AnswerItem) */
+/**
+ * 나만 보는 내 답인가. 남의 행은 늘 false(남의 나만 보는 답은 서버가 행째 주지 않는다, 계약 answers AnswerItem).
+ * 값이 JSON true일 때만 참이다. 키가 없는 응답(#181 전 서버, 흐름 01 인수 테스트 가짜 API)은 남긴 답으로 본다.
+ */
 export function isPrivateAnswer(item: AnswerItemWire): boolean {
-	return item.is_mine && item.is_private;
+	return item.is_mine && item.is_private === true;
 }
 
 function own(item: AnswerItemWire): OwnAnswer | null {
