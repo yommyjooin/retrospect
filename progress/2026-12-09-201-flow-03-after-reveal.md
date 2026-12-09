@@ -1,5 +1,41 @@
 # 2026-12-09 — 흐름 03 ① 공개 후 마당·읽기 시트·공개 후 쓰기·함께하지 않은 사람 (#201)
 
+## 12-10 이어받기 결과 (PM) — ① 끝, PR
+
+- **한 일**:
+  - origin/main 합침(`183eb00`, #204 is_private 머지분). 충돌 6개는 모두 이 브랜치 쪽(`ornament_roster`·`isRevealedAt`)으로 풀었다.
+  - frontend-dev가 실패 4개를 고쳤다(`f2d6085`):
+    - 이름표 누름 TypeError: `sel = null`이 `picked`를 먼저 지웠다. 그 오류로 "링크를 찾지 못했어요"가 떴다(실패 2·3).
+    - 함께하지 않은 사람: 장식 말풍선이 열린 채 트리를 누르면 닫으면서 시트도 연다(실패 1).
+    - 주인 머리 ← 이름을 "시즌 목록으로"로 바꿨다(실패 4, 흐름 04 주인 머리도 같은 이름).
+  - 문서: `574894c`(frontend.md, web-client-scene.md), QA 반려 뒤 web-client.md 3-4·3-5와 이 노트.
+  - 검사:
+    - flow-03 e2e: chromium-390 96, chromium-360 96 통과.
+    - lint 0, check 970 파일 0/0, vitest 587(flow-03 인수 Vitest 24 포함).
+    - `git diff e4ab982 -- web/tests/acceptance/`는 비어 있다.
+    - 전체 e2e(390+360): 994 통과, 2 실패. 실패는 `ui/sheet.e2e.ts` 빠른 끌기뿐이다(아래 "막힌 것").
+  - qa-reviewer 1차는 문서 3곳 때문에 반려했고, 고친 뒤 2차 결과는 PR 본문에 있다. 손 뮤테이션은 12개 중 8개가 잡혔다. 살아남은 넷은 반려 사유가 아니다:
+    - M2: 키보드에서만 타는 분기.
+    - M3: `read.ts`의 남의 나만 보는 답 필터. 겹 방어다.
+    - M7: README가 보지 않기로 한 자리 문구.
+    - M11: 답 목록 페이지 넘김을 테스트가 일으키지 못한다. 답 60개가 `limit=100` 한 페이지에 다 들어온다.
+- **결정**:
+  - 마당 모양은 기기 시계, 답 본문은 서버가 정한다(web-client.md 3-4).
+  - 공개 후 첫 진입 안내 키는 `seen:hint-revealed-{코드}`다.
+- **남은 일**:
+  - acceptance-change 제안(대표 승인 필요): `read-sheet.e2e.ts:207` 시드를 100개 넘게, 또는 가짜 API 한 페이지 행 수를 줄인다(M11).
+  - 모의 API(`src/mocks/seasons.ts`)에 `ornament_roster`가 없다. dev 모의 모드에서 읽는 사람의 공개 후 마당에 장식이 0개다.
+  - `features.json`에 흐름 03 ① 항목 넣기(PM 공용 파일).
+  - CI의 "인수 테스트가 playwright 대상에 있는지" 목록(`ci.yml` 345–358)에 flow-02·03 넣기.
+  - `seatOrder(...).slice(0, 15)`는 16명 이상이면 말없이 자른다. ④에서 다룬다.
+  - 기기 시계가 어긋날 때 서버 신호와 함께 보는 것은 ③에서 다룬다.
+- **막힌 것**:
+  - `tests/acceptance/ui/sheet.e2e.ts` 빠른 끌기(:65·:71)가 이 머신에서 흔들린다(load average 100 넘음). 시트 코드는 diff 밖이고, main(8323f79)에서도 같게 실패했다. 속도 판정 테스트라 부하에 약하다.
+  - webkit은 CI에서 확인한다.
+- **다음 시작점**: ② 넘겨보기(#201에서 /feature). 볼 파일 `web/src/lib/features/answer/ReadSheet.svelte`, `web/src/lib/features/yard/RevealedYard.svelte`.
+
+## 12-09 이어받기 노트 (옛 기록)
+
 > 이어받는 세션용(PM, 12-09). frontend-dev가 사용 한도로 구현 중에 멈췄다. 이 노트만 읽고 이어서 할 수 있게 적었다.
 
 - **한 일**:
