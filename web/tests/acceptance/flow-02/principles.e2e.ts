@@ -113,7 +113,7 @@ test.describe('others answers and counts stay hidden before reveal', () => {
 		await installApi(page, {
 			mine: [
 				{ question: 0, body: '첫 답' },
-				{ question: 1, body: '둘째 답', private: true }
+				{ question: 1, body: '둘째 답', is_private: true }
 			],
 			others,
 			hasNewAnswers: true
@@ -146,7 +146,7 @@ test.describe('touch, text and placeholder rules', () => {
 		await installApi(page, {
 			mine: [
 				{ question: 0, body: '첫 답' },
-				{ question: 1, body: '둘째 답', private: true }
+				{ question: 1, body: '둘째 답', is_private: true }
 			],
 			others: ['몽글', '가람']
 		});

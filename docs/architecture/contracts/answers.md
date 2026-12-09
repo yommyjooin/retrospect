@@ -140,7 +140,7 @@
 
 "이 사람이 지금 이 답을 볼 수 있나, 이 질문에 쓸 수 있나"는 아래 순수 함수만 정한다(ADR 0008 12-07 보충, `backend.md` 0절). 인자는 키워드 인자이고 이미 읽은 값과 `now`뿐이다. DB·세션·시계·HTTP 객체를 쓰지 않고, 예외를 올리지 않는다(시간대 없는 시각은 부르는 쪽이 먼저 `503`으로 거른다). 엔드포인트는 데이터를 읽어 이 함수에 묻고, 같은 판정을 따로 다시 쓰지 않는다. 함수마다 DB 없는 테스트로 아래 표를 확인한다.
 
-- `is_revealed(*, reveal_at: datetime, now: datetime) -> bool`: `now >= reveal_at`.
+- `is_revealed(*, reveal_at: datetime, now: datetime) -> bool`: `now >= reveal_at`. seasons 계약의 `is_revealed`(#172, `app.features.seasons`가 내보냄)와 같은 판정이고 그것을 부른다(공개 판단의 정의는 하나).
 - `can_view_season(*, is_owner: bool, is_participant: bool) -> bool`: 볼 수 있는 계정인가. `is_owner or is_participant`. (주인 없는 시즌은 `is_owner`가 늘 `false`.)
 - `can_read_answer(*, is_mine: bool, is_private: bool, can_view: bool, revealed: bool) -> bool`: 답 하나를 보는 계정에게 내려줄 수 있나(행 전체: `id`, 닉네임, `created_at`, 본문). `is_mine`이면 `true`. 아니면 `can_view and revealed and not is_private`. 공개 전에는 남의 답을 내려주지 않는다는 판정은 이 함수 한 곳에서만 한다.
 - `answer_list_scope(*, can_view: bool, revealed: bool) -> Literal["none", "mine", "mine_and_shared"]`: 답 목록이 어떤 답을 주나. `can_view`가 `false`면 `"none"`(빈 목록), 공개 전이면 `"mine"`(보는 계정의 답만, 나만 보는 답 포함), 공개면 `"mine_and_shared"`(보는 계정의 답 모두 + 남의 남긴 답). 어느 답이든 이 범위에 드는 것과 `can_read_answer`가 `true`인 것은 같다(같은 `can_view`·`revealed`에서. `"none"`일 때 보는 계정의 답은 없다: 답이 있으면 참여자라 `can_view`가 `true`).
@@ -336,6 +336,7 @@
 - 성공: `200 {"answer": AnswerItem}`(바뀐 뒤 값). 한 트랜잭션으로: `body` 키가 있으면 본문을 그 값(앞뒤 공백 제거)으로, `is_private` 키가 있으면 `Answer.is_private`를 그 값으로 바꾼다. 이미 같은 값이어도 `200`이다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 바뀐 값은 그다음 요청부터 모든 엔드포인트에 보인다: 공개 후 남긴 답을 고치면 볼 수 있는 계정이 바로 새 본문을 읽고, 나만 보기로 바꾸면 그 답은 쓴 계정 말고 누구의 답 목록에도 나오지 않고, 다시 남기면 다시 나온다(`created_at` 그대로라 목록 순서도 그대로).
 - 나만 보기는 참여자 여부·함께한 사람·`has_mine`을 바꾸지 않는다(나만 보는 답도 답이다).
+- 혼자 시즌(`private`, #172)에서도 이 절의 규칙은 같다. 12-07 대표 결정 C-169a(혼자 하는 시즌에는 나만 보기가 없다, `docs/design/mobile-a4.md`)와 "공개 후 남에게 보이는 답 최소 하나"는 아직 이 계약에 없다(#176에서 계약으로 옮긴다). 옮기기 전까지 서버는 혼자 시즌의 나만 보기를 막지 않는다.
 - 고치기 전 본문은 어디에도 남지 않는다(다른 테이블·열에 복사하지 않는다).
 - 동시성: 같은 답에 동시에 여러 요청이 와도 응답은 `200`(또는 위 `400`·`404`)뿐이고 `503`이 아니다. 모두 끝난 뒤 그 답의 `body`·`is_private`는 `200`을 받은 요청들을 어떤 차례로 하나씩 적용한 결과와 같다(나중에 적용한 것이 남는다).
 
@@ -350,7 +351,7 @@
 공개일 연출을 연 순간 웹이 보낸다. 연출은 계정마다 한 번이고(12-04 Q6-3), 연출을 연 순간 본 것으로 친다(12-06 12차). 연출 다시 보기는 이 요청을 보내지 않고 기록을 바꾸지 않는다.
 
 - 요청 본문은 보지 않는다.
-- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`, 볼 수 있는 계정이 아니면 `403 not_participant`.
+- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙: 혼자 시즌은 그 주인에게만 찾아진다, #172) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`, 볼 수 있는 계정이 아니면 `403 not_participant`.
 - 성공:
   - 이 시즌과 보는 계정의 `reveal_seen` 행이 없으면 `seen_at = clock()`으로 만들고 `201 {"reveal_seen_at": str}`(그 값).
   - 이미 있으면 바꾸지 않고 `200 {"reveal_seen_at": str}`(처음 기록한 값).

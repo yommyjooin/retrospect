@@ -267,6 +267,23 @@
   - 피할 점: 이름을 다시 쳐야 지워지는 확인(가볍게 원칙에 무겁다), 빨간 "Danger zone" 구역 강조.
 - 질감·색: a4 그대로(새 레퍼런스 없음).
 
+# 시즌 머리 아이콘 (2026-12-09, designer, #198)
+
+`design/current/season-head-icons.md`에 쓴다. 글로 본 문서(그림 파일 없음). 남의 아이콘 모양은 가져오지 않고 격자 규칙만 가져온다.
+
+- **pixelarticons** (시각 질감: 픽셀 UI 아이콘 세트) — https://cdn.jsdelivr.net/npm/pixelarticons@2.1.0/README.md
+  - 가져올 점: 격자에 딱 맞는 좌표만 쓰고 정수 배수 크기로만 키운다(소수 좌표·안티에일리어싱 없음). A안의 "1칸 = 3px, 7칸" 규칙이 같은 원리다.
+  - 피할 점: 24칸에 1px 칸이라 우리 3px 칸보다 잘다. 세트 모양을 그대로 쓰면 우리 ICO와 손맛이 섞인다.
+- **HackerNoon Pixel Icon Library** (같은 구조: 픽셀 아이콘을 한 벌로 묶어 웹에 쓰는 세트) — https://hackernoon.com/on-building-hackernoons-pixel-icon-library
+  - 가져올 점: 24px 상자 안 그림 영역 + 둘레 여백을 세트 전체에 같게 둔다. 우리는 24px 상자 안 21px(7칸 × 3px).
+  - 피할 점: 스케치를 칸에 옮길 때 "반 넘게 찬 칸을 채운다"는 자동 규칙만으로는 대각선이 계단처럼 굵어진다. 우리는 대각선을 1칸 계단으로 손으로 둔다.
+- **Lucide 디자인 원칙** (같은 화면 요소: 선 아이콘 세트의 격자 규칙) — https://lucide.dev/contribute/icons/design-principles
+  - 가져올 점: 24 격자, 선 두께 한 값, 이음·끝 모양을 세트 전체에 하나로. B안은 선 3·각진 끝(square)·각진 이음(miter) 하나로 정했다.
+  - 피할 점: 둥근 끝·둥근 이음(round)은 매끈한 벡터 느낌이라 `references.md` 0절 "매끈한 벡터 일러스트"에 가깝다.
+- **Material Design 1 시스템 아이콘** (같은 화면 요소: 48px 누름 영역 안 24px 아이콘) — https://m1.material.io/style/icons.html
+  - 가져올 점: 아이콘 24, 누름 영역 48, 선 두께 한 값, 각진 끝, 정수 좌표. 우리 system.md 4절 "48 버튼 안 24 아이콘"과 같다.
+  - 피할 점: 20 그림 영역 + 4 여백은 우리 3px 칸과 나누어떨어지지 않는다(20 ÷ 3). 픽셀 안은 21을 쓴다.
+
 # 다이어리·더보기 (2026-12-09, designer, #196)
 
 `design/current/diary-more.md`에 쓴다. 글로 본 문서(그림 파일 없음). 한 줄에 항목 하나.

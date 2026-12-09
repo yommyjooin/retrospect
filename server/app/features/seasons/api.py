@@ -5,6 +5,14 @@
 `GET /seasons`는 세션 조회 뒤 `limit`(400 invalid_limit) → `cursor`(400 invalid_cursor) →
 keyset 페이지.
 
+`PUT /seasons/{season_id}/reveal-at`·`/visibility`(#172): 준비 안 됨(503) → Authorization
+형식(401) → 시계가 naive면 503 → 세션 조회(401) → 시즌 id·주인(404) → 시즌 행을 잠근 뒤
+`clock()` → 공개(409) → 본문(400) → 값(400·409). 판단과 저장은 서비스(`change_reveal_at`,
+`change_visibility`)가 한다.
+
+`GET /season-options`(#172): 인증·DB·시계를 쓰지 않는다. 준비가 안 됐어도 200이다. 본문은 모듈
+상수(`_SEASON_OPTIONS`, 계약 표)에서 시작할 때 한 번 만든다.
+
 `/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회(없거나 private면
 404) → 시계(naive·예외면 503, #137). 시계는 공개 전 공개일 질문 문장 숨기기와 `invite_opened`의
 `season_phase`에 같은 값으로 쓴다. 인증은 쓰지 않는다(자격 증명 유무는 이벤트 값에만, #80).
@@ -58,7 +66,7 @@ from app.core.openapi import (
 from app.core.text import parse_uuid
 from app.db.models import Season
 from app.features.auth import logged_in
-from app.features.seasons import service
+from app.features.seasons import rules, service
 from app.invite_codes import normalize_invite_code
 from app.logs import log_event
 
@@ -86,7 +94,8 @@ class SeasonDeps:
     people_count: Callable[[AsyncSession, Season], Awaitable[int]]
 
 
-seasons_router = APIRouter(prefix="/seasons")
+# 접두어를 두지 않는다: `/season-options`도 이 라우터에 둔다(라우터를 하나 더 공개하지 않으려고).
+seasons_router = APIRouter()
 invites_router = APIRouter(prefix="/invites")
 
 
@@ -95,6 +104,7 @@ invites_router = APIRouter(prefix="/invites")
 _Phase = Literal["before_reveal", "after_reveal"]
 _ObjectType = Literal["tree"]
 _Visibility = Literal["private", "link", "public"]
+_QuestionSet = Literal["year_end", "n_day_challenge", "relationship", "custom"]
 _SHOWN_CODE: Final = Field(
     description="보여주는 형 `XXXX-XXXX`",
     pattern=r"^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
@@ -128,7 +138,10 @@ _SeasonDetail = create_model(
     theme=(str | None, ...),
     object_type=(_ObjectType, ...),
     visibility=(_Visibility, ...),
+    question_set=(_QuestionSet, Field(description="시즌을 만들 때 고른 질문 세트(기록)")),
     reveal_at=(datetime, ...),
+    contribute_closes_at=(datetime, Field(description="질문 보태기 마감 = reveal_at - 72시간")),
+    past_season_at=(datetime, Field(description="지난 시즌 전환 시각 = reveal_at + 14일")),
     created_at=(datetime, ...),
     invite_code=(str, _SHOWN_CODE),
     questions=(list[_Question], Field(description="`position` 오름차순")),
@@ -156,6 +169,21 @@ _SeasonPage = create_model(
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
 )
 _InviteResult = create_model("InviteResult", __config__=CLOSED, season=(_InviteSeason, ...))
+_QuestionSetOption = create_model(
+    "QuestionSetOption",
+    __config__=CLOSED,
+    key=(_QuestionSet, ...),
+    available=(bool, ...),
+    questions=(list[str], Field(description="2단계에 미리 채우는 공개 전 질문, 순서대로")),
+    reveal_question=(str | None, Field(description="3단계 공개일 질문에 미리 채우는 문장")),
+)
+_SeasonOptions = create_model(
+    "SeasonOptions",
+    __config__=CLOSED,
+    question_sets=(list[_QuestionSetOption], Field(description="1단계 카드 순서")),
+    default_reveal_time=(str, Field(description="공개일 단계에서 처음 골라진 시각(HH:MM, 24시간)")),
+    time_zone=(str, Field(description="IANA 시간대 이름")),
+)
 
 # 요청 본문은 직접 읽는다(검사 순서와 오류 코드가 계약대로). 질문 항목은 글 또는 객체.
 _NEW_SEASON: Final[dict[str, Any]] = {
@@ -191,7 +219,85 @@ _NEW_SEASON: Final[dict[str, Any]] = {
             "format": "date-time",
             "description": "UTC 오프셋 포함 ISO 8601",
         },
+        "visibility": {
+            "anyOf": [{"type": "string", "enum": ["link", "private"]}, {"type": "null"}],
+            "description": "없거나 null이면 link",
+        },
+        "question_set": {
+            "anyOf": [
+                {"type": "string", "enum": ["year_end", "relationship", "custom"]},
+                {"type": "null"},
+            ],
+            "description": "없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다",
+        },
     },
+}
+_REVEAL_AT_CHANGE: Final[dict[str, Any]] = {
+    "title": "RevealAtChange",
+    "type": "object",
+    "required": ["reveal_at"],
+    "properties": {
+        "reveal_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC 오프셋 포함 ISO 8601. 지금 + 1시간 이상, 지금 + 365일 이하",
+        },
+    },
+}
+_VISIBILITY_CHANGE: Final[dict[str, Any]] = {
+    "title": "VisibilityChange",
+    "type": "object",
+    "required": ["visibility"],
+    "properties": {"visibility": {"type": "string", "enum": ["link", "private"]}},
+}
+
+# `GET /season-options` 본문(계약 표 그대로, 순서는 1단계 카드 순서). 원본은
+# `docs/content/questions/`이고 바뀌면 계약 표와 함께 고친다. 응답 전용 데이터다.
+_YEAR_END_REVEAL: Final = "지금 이 답들을 읽는 기분은?"
+_SEASON_OPTIONS: Final[dict[str, Any]] = {
+    "question_sets": [
+        {
+            "key": "year_end",
+            "available": True,
+            "questions": [
+                "올해 나를 신나게 한 작은 물건이나 장소는?",
+                "올해의 나에게 이름을 붙인다면?",
+                "올해 나에게 주는 상은?",
+                "작년의 나라면 안 했을 일, 올해 해 본 것은?",
+                "요즘 하루 중 기다려지는 작은 낙은?",
+                "내년 크리스마스, 어디서 무엇을 먹고 있을까?",
+            ],
+            "reveal_question": _YEAR_END_REVEAL,
+        },
+        {"key": "n_day_challenge", "available": False, "questions": [], "reveal_question": None},
+        {
+            "key": "relationship",
+            "available": True,
+            "questions": [
+                "누군가와 함께라서 더 맛있던 음식은?",
+                "최근 누군가의 이야기에서 배운 것은?",
+                "누군가에게 고마웠던 작은 일은?",
+                "요즘 누군가와 자주 나누는 이야기는?",
+                "사람들이 나를 떠올릴 때 같이 떠오를 물건은?",
+                "곁에 있는 사람과 같이 가 보고 싶은 곳은?",
+            ],
+            "reveal_question": "이 답들을 읽고 새로 알게 된 것은?",
+        },
+        {"key": "custom", "available": True, "questions": [], "reveal_question": _YEAR_END_REVEAL},
+    ],
+    "default_reveal_time": "19:00",
+    "time_zone": "Asia/Seoul",
+}
+_SEASON_OPTIONS_BODY: Final = bytes(JSONResponse(_SEASON_OPTIONS).body)
+
+# 두 `PUT`의 거절 코드 → 상태 코드.
+_CHANGE_STATUS: Final = {
+    "not_found": 404,
+    "season_revealed": 409,
+    "others_answered": 409,
+    "invalid_body": 400,
+    "invalid_reveal_at": 400,
+    "invalid_visibility": 400,
 }
 
 
@@ -215,7 +321,10 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
         "theme": view.theme,
         "object_type": view.object_type,
         "visibility": view.visibility,
+        "question_set": view.question_set,
         "reveal_at": iso(view.reveal_at),
+        "contribute_closes_at": iso(rules.contribute_closes_at(view.reveal_at)),
+        "past_season_at": iso(rules.past_season_at(view.reveal_at)),
         "created_at": iso(view.created_at),
         "invite_code": view.shown_invite_code,
         "questions": _questions(view),
@@ -243,13 +352,14 @@ def invite_season(
 
 
 @seasons_router.post(
-    "",
+    "/seasons",
     status_code=201,
     response_model=_SeasonResult,
     responses={
         400: {
             "description": "`invalid_body`, `invalid_title`, `invalid_theme`, "
-            "`invalid_questions`, `invalid_reveal_at`"
+            "`invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, "
+            "`invalid_question_set`"
         },
         **UNAUTHORIZED_DOC,
         **TOO_MANY_DOC,
@@ -295,7 +405,7 @@ async def create(request: Request) -> Response:
 
 
 @seasons_router.get(
-    "",
+    "/seasons",
     response_model=_SeasonPage,
     responses={
         400: {"description": "`invalid_limit`, `invalid_cursor`"},
@@ -327,7 +437,7 @@ async def list_mine(request: Request) -> Response:
 
 
 @seasons_router.get(
-    "/{season_id}",
+    "/seasons/{season_id}",
     response_model=_SeasonResult,
     responses={**UNAUTHORIZED_DOC, **NOT_FOUND_DOC, **UNAVAILABLE_DOC},
 )
@@ -346,6 +456,81 @@ async def detail(request: Request, season_id: str) -> Response:
     if result is None:
         return not_found()
     return JSONResponse({"season": _season_detail(result)})
+
+
+@seasons_router.get("/season-options", response_model=_SeasonOptions)
+async def season_options() -> Response:
+    # 인증·DB·시계를 쓰지 않는다(준비 실패에도 200, 계약 "`GET /season-options`").
+    return Response(_SEASON_OPTIONS_BODY, media_type="application/json")
+
+
+_CHANGE_DOCS: Final[dict[int | str, dict[str, Any]]] = {
+    **UNAUTHORIZED_DOC,
+    **NOT_FOUND_DOC,
+    **UNAVAILABLE_DOC,
+}
+
+_Change = Callable[..., Awaitable[service.SeasonView | service.Refused]]
+
+
+async def _change(request: Request, season_id: str, change: _Change) -> Response:
+    """두 `PUT`의 공통 흐름. 인증(401)이 먼저이고, 본문 결과는 서비스가 404·409 뒤에 쓴다."""
+    deps = _deps(request)
+    if deps is None:
+        return unavailable()
+    clock = deps.clock
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> service.SeasonView | service.Refused:
+        # `now`(인증용)는 쓰지 않는다. 판단은 시즌 행을 잠근 뒤 서비스가 읽는 `clock()`으로 한다.
+        return await change(session, user_id, parse_uuid(season_id), body, clock)
+
+    result = await logged_in(request, deps, work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return error(_CHANGE_STATUS[result.code], result.code)
+    return JSONResponse({"season": _season_detail(result)})
+
+
+@seasons_router.put(
+    "/seasons/{season_id}/reveal-at",
+    response_model=_SeasonResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_reveal_at`"},
+        409: {"description": "`season_revealed`"},
+        **_CHANGE_DOCS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _REVEAL_AT_CHANGE}},
+        }
+    },
+)
+async def change_reveal_at(request: Request, season_id: str) -> Response:
+    return await _change(request, season_id, service.change_reveal_at)
+
+
+@seasons_router.put(
+    "/seasons/{season_id}/visibility",
+    response_model=_SeasonResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_visibility`"},
+        409: {"description": "`season_revealed`, `others_answered`"},
+        **_CHANGE_DOCS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _VISIBILITY_CHANGE}},
+        }
+    },
+)
+async def change_visibility(request: Request, season_id: str) -> Response:
+    return await _change(request, season_id, service.change_visibility)
 
 
 @invites_router.get(
