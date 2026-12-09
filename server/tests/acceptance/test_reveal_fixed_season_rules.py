@@ -1,7 +1,9 @@
 """계약: `docs/architecture/contracts/reveal-job.md` (#173) "다른 계약에 더하는 것",
 `contracts/answers.md` "실행 환경"·`POST /invites/{code}/answers` 7·
-`PATCH`·`DELETE /answers/{id}`·`GET /invites/{code}/answers`,
-`contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3.
+`PATCH`·`DELETE /answers/{id}`(시즌 행 잠금 `FOR KEY SHARE` 아래)·`GET /invites/{code}/answers`·
+`POST /invites/{code}/reveal-seen`(`409 not_revealed`, 고정된 시즌은 공개),
+`contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3,
+`contracts/events-and-logs.md` `invite_opened`의 `season_phase`.
 
 고정된 시즌(`roster_fixed_at` 있음)은 `clock() < reveal_at`이어도 공개로 본다.
 각 테스트는 같은 시계에서 고정되지 않은 같은 모양의 시즌(대조)과 결과가 다른지 함께 본다.
@@ -14,9 +16,14 @@
 
 from __future__ import annotations
 
+import asyncio
+import time
 import uuid
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from datetime import timedelta
+from functools import partial
 from typing import Any
 
 import httpx
@@ -24,6 +31,7 @@ import httpx
 # isort: split
 from tests.acceptance.support import instant
 from tests.acceptance.support_answers import AFTER, AnswerApi, Person
+from tests.acceptance.support_lines import LogsAppFactory, assert_one_event, capture_lines
 from tests.acceptance.support_reveal import (
     fixed_at,
     mark_fixed,
@@ -221,6 +229,135 @@ async def test_the_answer_list_of_a_fixed_season_shows_everyones_bodies_before_r
     }
     still_closed = aapi.answers_all(p.guest, p.open["invite_code"])
     assert [a["id"] for a in still_closed] == [p.guest_answer[p.open["id"]]["id"]]
+
+
+# ---------------------------------------------------------------- 시즌 행 잠금 아래의 고치기·지우기
+
+
+@asynccontextmanager
+async def hold_season_row(engine: Any, season_id: str) -> AsyncIterator[None]:
+    """테스트 연결이 시즌 행을 `FOR UPDATE`로 쥔다(`FOR KEY SHARE`와 겹치지 않는다).
+    블록을 나오면 커밋해 놓아준다."""
+    from sqlalchemy import text
+
+    conn = await engine.connect()
+    try:
+        await conn.begin()
+        await conn.execute(
+            text("SELECT id FROM seasons WHERE id = :id FOR UPDATE"), {"id": uuid.UUID(season_id)}
+        )
+        yield
+        await conn.commit()
+    finally:
+        await conn.close()
+
+
+async def lock_waiters(engine: Any, within: float) -> int:
+    """다른 백엔드가 잠금을 기다리는(`wait_event_type = 'Lock'`) 것이 보이면 그 수, 아니면 0."""
+    from sqlalchemy import text
+
+    deadline = time.monotonic() + within
+    while True:
+        async with engine.connect() as conn:
+            n = int(
+                (
+                    await conn.execute(
+                        text(
+                            "SELECT count(*) FROM pg_stat_activity "
+                            "WHERE datname = current_database() AND pid <> pg_backend_pid() "
+                            "AND wait_event_type = 'Lock'"
+                        )
+                    )
+                ).scalar_one()
+            )
+        if n or time.monotonic() >= deadline:
+            return n
+        await asyncio.sleep(0.01)
+
+
+async def assert_waits_for_the_season_row(
+    engine: Any, season_id: str, call: Callable[[], httpx.Response]
+) -> httpx.Response:
+    """다른 연결이 시즌 행을 `FOR UPDATE`로 쥔 동안 `call`은 잠금을 기다리며 끝나지 않고,
+    놓으면 끝난다(앱 `lock_timeout` 3초보다 짧게 쥔다)."""
+    async with hold_season_row(engine, season_id):
+        pending = asyncio.ensure_future(asyncio.to_thread(call))
+        waiting = await lock_waiters(engine, within=1.5)
+        done_while_held = pending.done()
+    r = await pending
+    assert (waiting, done_while_held) == (1, False), r.text
+    return r
+
+
+async def test_editing_an_answer_waits_for_its_season_row_lock(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    """`answers.md` `PATCH`: 처리는 그 답의 시즌 행 잠금(`FOR KEY SHARE`) 아래에서 한다."""
+    p = await make_pair(aapi, auth_db)
+    for season in (p.fixed, p.open):
+        mine = p.guest_answer[season["id"]]
+        r = await assert_waits_for_the_season_row(
+            auth_db,
+            season["id"],
+            partial(aapi.patch_answer, p.guest.token, mine["id"], {"body": "잠금 뒤"}),
+        )
+        assert r.status_code == 200, r.text
+        assert r.json()["answer"]["body"] == "잠금 뒤"
+
+
+async def test_deleting_an_answer_waits_for_its_season_row_lock(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    """`answers.md` `DELETE`: PATCH와 같은 시즌 잠금 아래에서 지운다."""
+    p = await make_pair(aapi, auth_db)
+    for season in (p.fixed, p.open):
+        count = await answer_count(auth_db, season["id"])
+        mine = p.guest_answer[season["id"]]
+        r = await assert_waits_for_the_season_row(
+            auth_db,
+            season["id"],
+            partial(aapi.delete_answer, p.guest.token, mine["id"]),
+        )
+        assert r.status_code == 204, r.text
+        assert await answer_count(auth_db, season["id"]) == count - 1
+
+
+# ---------------------------------------------------------------- 연출 본 기록
+
+
+async def test_a_participant_can_record_reveal_seen_on_a_fixed_season_before_reveal_at(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    p = await make_pair(aapi, auth_db)
+    now = aapi.clock()
+    assert now < instant(p.fixed["reveal_at"])
+    r = aapi.reveal_seen(p.guest.token, p.fixed["invite_code"])
+    assert (r.status_code, set(r.json())) == (201, {"reveal_seen_at"}), r.text
+    assert instant(r.json()["reveal_seen_at"]) == now
+    assert_error(aapi.reveal_seen(p.guest.token, p.open["invite_code"]), 409, "not_revealed")
+
+
+# ---------------------------------------------------------------- invite_opened
+
+
+def opened_phase(w: AnswerApi, code: str) -> str:
+    with capture_lines() as cap:
+        r = w.client.get(f"/invites/{code}")
+    assert r.status_code == 200, r.text
+    phase = assert_one_event(cap, "invite_opened")["season_phase"]
+    assert isinstance(phase, str)
+    return phase
+
+
+async def test_invite_opened_of_a_fixed_season_has_season_phase_after_reveal_before_reveal_at(
+    logs_app_factory: LogsAppFactory, auth_db: Any
+) -> None:
+    w = logs_app_factory()
+    p = await make_pair(w, auth_db)
+    assert w.clock() < instant(p.fixed["reveal_at"])
+    w.client.cookies.clear()
+    assert opened_phase(w, p.fixed["invite_code"]) == "after_reveal"
+    assert opened_phase(w, p.open["invite_code"]) == "before_reveal"
 
 
 # ---------------------------------------------------------------- 시즌 설정
