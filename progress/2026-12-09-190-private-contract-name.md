@@ -1,5 +1,16 @@
 # 2026-12-09 — 나만 보기를 계약 이름 is_private로, 연출 본 기록 웹 API 연결 (#190)
 
+## QA 통과, PR (PM)
+
+- **한 일**: qa-reviewer가 통과시켰다(chromium-390·360). 결과: flow-02 e2e 130, 전체 e2e 804, vitest 548, lint 0, check 0/0. 뮤테이션 넷을 넣었고 모두 잡혔다(넷째 `isPrivateAnswer` is_mine은 단위 테스트에서만 — 화면에서는 결과가 같은 뮤턴트). PR을 열었다.
+- **결정**: 인수 테스트 변경(9370823)은 대표 확인이 필요하다. QA 의견: 계약과 맞고 약해진 기대가 없다. "계약 키만 보낸다"는 계약보다 엄격하지만, 옛 이름이 다시 섞이는 조용한 버그를 막는 유일한 장치라 정당하다.
+- **남은 일**:
+  - 흐름 01 가짜 API `AnswerItem`에 `is_private`를 넣어 계약 키 8개로 맞춘다(test-designer 후속).
+  - 모의 reveal-seen이 혼자 시즌(`visibility: private`)에 404를 준다. 흐름 03 연출을 붙일 때 실제 서버 규칙과 다시 대조한다.
+  - `has_new_answers` 계약(C-168b, #76).
+- **막힌 것**: webkit-390은 이 환경에서 못 돌린다. CI에서 확인한다.
+- **다음 시작점**: 흐름 03 ①(#201, 브랜치 `feat/201-flow-03-after-reveal`, 이 브랜치 위에 쌓음).
+
 - **한 일**:
   - 요청 본문을 계약(#181) 이름으로: 나만 보기 `{"is_private": true}`, 다시 남기기 `{"body", "is_private": false}`, 저장·고쳐 남기기 `{"body"}`. 두 키 밖의 키는 보내지 않는다(`web/src/lib/features/answer/hang.ts` `patchBodyOf`, 생성 타입 `AnswerPatchWire`).
   - `features/answer/pending-wire.ts`에는 `summary.has_new_answers`만 남겼다. `is_private` 읽기(`isPrivateAnswer`)는 `hang.ts`로 옮기고 `as`·`unknown`을 없앴다. 단위 테스트는 `hang.test.ts`(새)와 `pending-wire.test.ts`(has_new_answers만, 탭·작은따옴표로 되돌림).
