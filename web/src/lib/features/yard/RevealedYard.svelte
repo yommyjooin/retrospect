@@ -6,7 +6,7 @@
     누르면 이름표(2-2, "{닉네임}님 답 넘겨 읽기" + "한 번 더 누르면 답을 넘겨 봐요"). 같은 장식을 다시 누르거나 이름표를 누르면 onenter.
   - 함께하지 않은 사람(로그인 전 포함): 자리마다 무작위 얼굴(이름 "얼굴 장식", 들어올 때마다 다름, flows 0-12). 수는 people_count를 15까지.
     누르면 그 장식 위 말풍선 "답을 하나 남기면 누구인지 보여요"(2-4). 이름표 없음. 같은 장식을 다시 누르면 닫힌다.
-  - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit).
+  - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit). 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다.
   - 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
   - 연출(③)과 16명 이상 모양(④)은 여기에 없다. 숫자(인원·답 개수)를 그리지 않는다.
 -->
@@ -109,7 +109,7 @@
 			const t = e.target instanceof Element ? e.target : null;
 			if (t?.closest('[data-orn], [data-ntag]')) return;
 			sel = null;
-			swallowTreeUntil = performance.now() + 700;
+			if (canRead) swallowTreeUntil = performance.now() + 700;
 		};
 		const key = (e: KeyboardEvent) => {
 			if (e.key === 'Escape') sel = null;
@@ -136,7 +136,8 @@
 		if (performance.now() < swallowTreeUntil) return;
 		if (sel !== null) {
 			sel = null;
-			return;
+			// 이름표(읽는 사람)는 닫기만 한다. 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다
+			if (canRead) return;
 		}
 		onTree();
 	}
@@ -237,8 +238,10 @@
 							style:top="{at.top}px"
 							style:--tail="{at.tail}px"
 							onclick={() => {
+								// sel을 비우면 picked·nickname이 사라지므로 먼저 값을 잡는다
+								const who = nickname;
 								sel = null;
-								onenter(nickname);
+								onenter(who);
 							}}
 							>{nickname}{picked.isMe ? ` ${messages.meMark}` : ''}<small>{messages.nameTagLine}</small></button
 						>

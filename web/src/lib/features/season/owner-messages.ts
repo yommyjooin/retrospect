@@ -87,7 +87,8 @@ export const inviteMessages = {
 } as const;
 
 export const headMessages = {
-	back: '뒤로',
+	/** 마당 머리 ←는 시즌 목록(`/`)으로 간다(공개 전·후 같은 이름, 흐름 03 2-5) */
+	back: '시즌 목록으로',
 	/** 정함(12-04 Q10-5) */
 	manage: '관리',
 	share: '초대 링크 보내기',
