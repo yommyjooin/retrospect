@@ -85,8 +85,8 @@ export interface StorageAdapter {
  */
 export interface KakaoReturn {
 	readonly v: 1;
-	/** hang: 글쓰기 "남기기", login: 그냥 로그인, account_delete: 계정 삭제 다시 확인 */
-	readonly action: 'hang' | 'login' | 'account_delete';
+	/** hang: 글쓰기 "남기기", login: 그냥 로그인, create: 시즌 만들기(웹 첫 주소), account_delete: 계정 삭제 다시 확인 */
+	readonly action: 'hang' | 'login' | 'create' | 'account_delete';
 	/** 시작한 곳 경로(같은 출처, '/'로 시작, 쿼리·조각 없음) */
 	readonly from: string;
 	/** hang만: 초대 코드(XXXX-XXXX) */

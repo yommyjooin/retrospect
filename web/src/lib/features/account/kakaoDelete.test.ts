@@ -111,7 +111,7 @@ describe('finishKakaoDelete', () => {
 	it('401(이미 지워짐·세션 끝): 웹 첫 주소', async () => {
 		replyDelete(() => res(401, { error: 'unauthorized' }));
 		const out = await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn());
-		expect(out).toEqual({ kind: 'gone', to: '/' });
+		expect(out).toEqual({ kind: 'gone', to: '/', afterSent: false });
 		expect(authMod.auth.status).toBe('out');
 	});
 
@@ -126,7 +126,7 @@ describe('finishKakaoDelete', () => {
 		authMod.markLoggedOut();
 		await authMod.recheckSession();
 		tab = { ...DELETE, sent: true };
-		expect(await finishKakaoDelete(params(''), await authMod.peekKakaoReturn())).toEqual({ kind: 'gone', to: '/' });
+		expect(await finishKakaoDelete(params(''), await authMod.peekKakaoReturn())).toEqual({ kind: 'gone', to: '/', afterSent: true });
 		expect(deleteCalls()).toEqual([]);
 	});
 });

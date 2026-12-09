@@ -1,6 +1,6 @@
 import type { KakaoReturn, TabStorageAdapter } from '../types';
 
-const ACTIONS = new Set(['hang', 'login', 'account_delete']);
+const ACTIONS = new Set(['hang', 'login', 'create', 'account_delete']);
 const FIELDS = new Set(['v', 'action', 'from', 'code', 'questionId', 'sent']);
 
 /** 시작한 곳 경로: 같은 출처의 '/'로 시작하는 경로만(//host, 쿼리·조각, 공백 없음) */

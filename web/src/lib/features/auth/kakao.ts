@@ -13,10 +13,12 @@ import { auth, checkSession, markLoggedIn, type AuthStatus } from './state.svelt
 /** 카카오가 돌려보내는 웹 경로(KAKAO_REDIRECT_URI = https://retro.dogu.im/auth/kakao). 로그인과 계정 삭제가 같은 주소다 */
 export const KAKAO_RETURN_PATH = '/auth/kakao';
 
-/** 로그인을 연 동작(flows 4절 "돌아갈 곳" 표). 12/25에 화면이 있는 것은 남기기와 계정 삭제다 */
+/** 로그인을 연 동작(flows 4절 "돌아갈 곳" 표). 12/25에 화면이 있는 것은 남기기, 시즌 만들기, 계정 삭제다 */
 export type KakaoAction =
 	| { kind: 'hang'; code: string; questionId: string }
 	| { kind: 'login' }
+	/** 웹 첫 주소 "새 시즌 만들기"(#171). 돌아오면 (닉네임 짓기 →) /seasons/new. 쓰던 시즌 값은 시즌 만들기가 기기에 둔 그대로 */
+	| { kind: 'create' }
 	| { kind: 'account_delete' };
 
 /** 돌아온 주소의 값. 주소에서 바로 읽고 기록에는 남기지 않는다 */
@@ -36,6 +38,7 @@ function toAction(r: KakaoReturn): KakaoAction {
 	if (r.action === 'hang' && r.code !== undefined && r.questionId !== undefined)
 		return { kind: 'hang', code: r.code, questionId: r.questionId };
 	if (r.action === 'account_delete') return { kind: 'account_delete' };
+	if (r.action === 'create') return { kind: 'create' };
 	return { kind: 'login' };
 }
 
@@ -173,6 +176,14 @@ export function takeKakaoHandoff(code: string): Exclude<KakaoLoginOutcome, { kin
 	const o = handoff;
 	if (o === null || o.kind === 'already') return null;
 	if (o.action.kind !== 'hang' || o.action.code !== code) return null;
+	handoff = null;
+	return o;
+}
+
+/** 웹 첫 주소가 부른다(시즌 만들기 동작일 때만 꺼낸다) */
+export function takeKakaoCreateHandoff(): Exclude<KakaoLoginOutcome, { kind: 'already' }> | null {
+	const o = handoff;
+	if (o === null || o.kind === 'already' || o.action.kind !== 'create') return null;
 	handoff = null;
 	return o;
 }
