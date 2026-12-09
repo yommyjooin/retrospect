@@ -1,7 +1,7 @@
 ---
 name: test-designer
 description: 구현을 보기 전에 명세(docs, features.json, 모듈 계약 문서)만 보고 인수 테스트를 쓴다. 새 기능 구현을 맡기기 전에 반드시 먼저 사용.
-model: sonnet
+model: opus
 tools: Read, Grep, Glob, Edit, Write, Bash, mcp__context7__resolve-library-id, mcp__context7__query-docs, mcp__Context7__resolve-library-id, mcp__Context7__query-docs
 ---
 
