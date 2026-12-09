@@ -5,7 +5,7 @@
     POST /auth/kakao/start {"purpose":"account_delete"} → 카카오로 전체 페이지 이동. 따로 누르는 "지우기" 버튼은 없다.
   - start 실패면 옮기지 않고 "아직 아무것도 지워지지 않았어요."
   - 돌아온 뒤의 한 문장(line)은 돌아온 주소 처리(kakaoDelete.ts finishKakaoDelete)가 정해 미리 보기에 넘긴다.
-  예정: 미리 보기 화면(/more/delete) 자체는 계정 삭제 화면 이슈가 만든다. 이 부분은 그 화면에 들어간다.
+  DeleteAccount(/more/delete)의 미리 보기 .actions에 들어간다(#30 웹 마무리). "그만두기"는 DeleteAccount가 그대로 둔다.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';

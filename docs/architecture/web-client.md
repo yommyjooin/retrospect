@@ -60,11 +60,11 @@
   4. `/i/{code}/write/{questionId}` 경로는 만들지 않았다. 종이 글쓰기는 shallow routing 기록이다(`App.PageState.writer`). 이유: 로그인 시트를 닫거나 뒤로 가면 같은 글쓰기로 돌아와야 하고(flows 3 분기표), 남기면 시트·글쓰기·로그인 기록을 한 번에 돌아가 마당으로 온다(`history.go(-n)`).
   5. 기록 순서: 마당 `{}` → 질문 시트 `{sheet}` → 글쓰기 `{sheet, writer}` → 로그인 시트 `{sheet, writer, login}`. 로그인 단계(번호·인증번호·닉네임)는 기록을 쌓지 않는다. 뒤로 한 번이면 로그인 시트가 닫히고 글쓰기로 돌아온다.
 - 적용(#171, 흐름 04·계정 삭제):
-  1. `/` "새 시즌 만들기": 로그인했고 닉네임이 있으면 `/seasons/new`. 아니면 만들기용 로그인 시트(`LoginSheet` `purpose="create"`, 기록 `{login: {start, purpose: 'create'}}`, 한 줄 12-06 8차 11, 닉네임 버튼 "이 이름으로 시작하기")를 열고 끝나면 `/seasons/new`로 바꾼다(replaceState).
+  1. `/` "새 시즌 만들기": 로그인했고 닉네임이 있으면 `/seasons/new`. 아니면 만들기용 로그인 시트(`LoginSheet` `purpose="create"`, 기록 `{login: {start, purpose: 'create'}}`, 한 줄 12-06 8차 11, 닉네임 버튼 "이 이름으로 시작하기")를 열고 끝나면 `/seasons/new`로 바꾼다(replaceState). 시트의 카카오 버튼은 동작 `create`, 시작한 곳 `/`로 떠난다(#30, flows 4절 돌아갈 곳 표 시즌 만들기 줄). 돌아오면 `/`가 `takeKakaoCreateHandoff()`로 잇는다: 로그인 + 닉네임 있음 → `/seasons/new`(replaceState), 닉네임 전 → 만들기용 닉네임 짓기, 취소 → 시트(문장 없음), 실패 → 시트 + 카카오 실패 문장. 탭 저장소에는 동작·경로만 둔다. 쓰던 시즌 값은 시즌 만들기가 기기에 두는 그대로다.
   2. `/seasons/new`(`features/season` `CreateSeason`): 로그인 전(닉네임 짓기 전 포함)이면 `/`로 보내고 만들기용 로그인 시트를 연다(PM 12-07). 4단계와 그 안의 시트는 화면 안 상태다(기록을 쌓지 않는다). 만들면 주소를 `/i/{새 코드}`로 바꾸고(replaceState), 링크 시즌이면 초대 시트 기록 `{sheet: {id: 'invite'}}`을 쌓는다. 혼자 시즌은 마당만.
   3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다.
   4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/` + 토스트 "시즌을 지웠어요"(웹에 시즌 탭이 없다, PM 12-07). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`: 옮겨 간 화면이 그린다(`/`·관리는 `NoticeToast`, 마당은 `takeNotice()`로 제 토스트에). 알림 자리(`role=status`)를 화면마다 하나로 두려고 레이아웃에 두지 않는다.
-  5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트.
+  5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트. 카카오 계정(`user.login_method === 'kakao'`, #30)은 "인증번호 받기" 대신 `KakaoDeleteConfirm`, 지워지는 것 첫 항목은 "카카오 로그인"(아래 3-3 "계정 삭제 다시 확인(카카오)").
   6. 시즌 관리 요청과 만들기의 더한 칸은 서버 계약 전 모의 이름이다(`features/season/manage-wire.ts`, #171·#76). 서버 계약이 나오면 그 파일을 생성 타입으로 바꾼다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
@@ -198,7 +198,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   5. 남긴 뒤 시즌 요약과 내 답을 다시 받는다. 눈길에 내 사람(`닉네임(나)`)이 선다. 1.5초 반짝은 장면 엔진에 반짝 상태가 생기면 더한다(예정).
 - 적용(#30) 카카오 로그인은 다른 화면으로 다녀온다(flows 4절 "카카오 로그인 [12/25]"). 규칙은 `features/auth/kakao.ts`, 조립은 `routes/auth/kakao/+page.svelte`와 `routes/i/[code]/+page.svelte`.
   1. 돌아올 주소: `https://retro.dogu.im/auth/kakao`(`KAKAO_RETURN_PATH`, 쿼리·조각 없음). 운영 `KAKAO_REDIRECT_URI`와 카카오 앱에 이 값을 넣는다. 로그인과 계정 삭제 다시 확인이 같은 주소다.
-  2. 떠나기 전: 탭 저장소(`platform.tab`, 웹 `sessionStorage`, 키 `kakaoReturn` 하나)에 돌아갈 곳만 둔다. 동작(`hang` 남기기, `login`, `account_delete`)·대상(초대 코드·질문 id)·시작한 곳 경로. state·인가 코드·카카오 토큰·번호·글 본문은 두지 않는다(어댑터가 다른 칸을 거절한다). 쓰던 글은 이미 기기 저장(3-2)에 있다.
+  2. 떠나기 전: 탭 저장소(`platform.tab`, 웹 `sessionStorage`, 키 `kakaoReturn` 하나)에 돌아갈 곳만 둔다. 동작(`hang` 남기기, `login`, `create` 시즌 만들기, `account_delete`)·대상(초대 코드·질문 id)·시작한 곳 경로. state·인가 코드·카카오 토큰·번호·글 본문은 두지 않는다(어댑터가 다른 칸을 거절한다). 쓰던 글은 이미 기기 저장(3-2)에 있다.
   3. `POST /auth/kakao/start` → `authorize_url`로 전체 페이지 이동(`location.assign`, https 또는 같은 출처만). start가 실패하면(503·403·끊김) 옮기지 않고 둔 것을 지우고 시트 오류 자리에 카카오 실패 문장.
   4. 돌아오면 code·state·error를 메모리로 읽고 바로 주소에서 쿼리를 지운다(`replaceState('/auth/kakao')`). 그다음 처리하고, 끝나면 시작한 곳으로 `goto(…, { replaceState: true })`. 그래서 기록·새로고침에 code·state가 남지 않는다.
   5. 로그인 동작: 이미 로그인돼 있으면 보내지 않고 시작한 곳. `error=access_denied`면 보내지 않고 시작한 곳 + 로그인 시트(문장 없음). 그 밖의 `error`, code·state 빠짐, `400 invalid_state`·`invalid_code`, `403`, `503`, 끊김은 시작한 곳 + 로그인 시트 + 카카오 실패 문장. 성공(`POST /auth/kakao/login` 200)이면 `markLoggedIn`(닉네임·아이콘 다시 읽기) 뒤 닉네임이 없으면 닉네임 짓기, 있으면 쓰던 글로 바로 남긴다(실패면 글쓰기 + 띠). 시작한 곳은 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을 다시 쌓아 뒤로 가기가 지금과 같게 한다.
@@ -209,7 +209,8 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   - 적용: 로그인 시트 처음 단계, 주 버튼 "휴대폰 번호로 로그인" 아래. 노란 바탕·검은 말풍선 심볼·"카카오 로그인"(OS 기본 서체), 테두리·그림자 없이 52px. 주 버튼(56px, 먹 테두리, 그림자)이 한 화면에 하나로 보이게 둔다(`docs/design/system.md` 5-1). 심볼은 인라인 SVG로 그렸다. designer가 카카오 리소스(https://developers.kakao.com/tool/resource/login)의 심볼로 바꿀 수 있다.
   - 두 계정 안내 한 줄("처음 로그인한 방법으로 들어오면 내 답이 보여요.")은 지금 상황 문구 아래 작은 글씨다. 자리는 designer 몫(flows C-30a).
 - 계정 삭제 다시 확인(카카오, #30, flows 12절): `features/account` `KakaoDeleteConfirm`(설명 한 줄 + 주 버튼 "카카오로 확인하기")이 `goKakao({kind:'account_delete'})`로 떠난다. 돌아오면 `finishKakaoDelete`가 보내기 직전 탭 저장소에 "보냄"을 두고 `POST /me/delete/kakao`를 한 번 보낸다(응답이 10초쯤 걸릴 수 있어 돌아온 주소의 기다림 화면이 그동안 떠 있다). 204면 로그아웃 상태(쓰던 글 지움, 다른 탭 알림)로 웹 첫 주소, `kakao_mismatch`면 미리 보기 + 그 문장, 그 밖 실패는 "아직 아무것도 지워지지 않았어요.", 취소는 문장 없이 미리 보기, 이미 보냄(새로고침)이면 다시 보내지 않는다. 결과는 `takeDeleteHandoff()`로 미리 보기에 넘긴다.
-  - 예정: 계정 삭제 미리 보기 화면(`/more/delete`)과 더보기(`/more`, "연결된 로그인" 줄 `linkedLoginLabel`)는 아직 없다. 그 화면이 생기면 카카오 계정(`auth.loginMethod === 'kakao'`)에 문자 인증 대신 `KakaoDeleteConfirm`을 넣고 `takeDeleteHandoff()`의 문장을 보인다. 끝 토스트 문구도 그 화면 이슈다.
+  - 적용(#30 웹 마무리): `/more/delete`의 `DeleteAccount`가 `GET /auth/me`의 `login_method`(없으면 번호 계정으로 봄)로 나눈다. 카카오 계정이면 미리 보기 `.actions`에 `KakaoDeleteConfirm` + "그만두기"(인증번호 받기 없음), 지워지는 것 첫 항목은 `deleteKakaoLoginItem`, 미리 보기 모델 `maskedPhone`은 `null`. 미리 보기를 불러온 뒤 `takeDeleteHandoff()`의 `back` 문장(`mismatch` → `kakao_mismatch` 문장, `failed` → "아직 아무것도 지워지지 않았어요.", `null` → 문장 없음)을 `KakaoDeleteConfirm`에 넘긴다. 지워졌으면(204) 돌아온 주소가 `showNotice(deleteMessages.done)` 뒤 `/`로 간다(미리 보기를 거치지 않는다. `/more/delete`는 로그아웃 상태면 `/`로 보내기 때문). 보내는 동안(최대 ~10초)은 돌아온 주소의 기다림 화면이 떠 있다.
+  - 예정: 더보기(`/more`, "연결된 로그인" 줄 `linkedLoginLabel`)는 아직 없다. 그 화면이 생기면 붙인다.
 
 ### 3-4. 서버 시각과 공개일
 

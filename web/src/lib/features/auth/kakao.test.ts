@@ -87,6 +87,14 @@ describe('goKakao: 떠나기 전 저장 + start', () => {
 		expect(tab).toEqual({ v: 1, action: 'account_delete', from: '/more/delete' });
 	});
 
+	it('시즌 만들기는 purpose login, 돌아갈 곳은 동작 create와 시작한 곳(웹 첫 주소)만', async () => {
+		replies['POST /auth/kakao/start'] = () => res(200, { authorize_url: 'https://kauth.kakao.com/x' });
+		await kakao.goKakao({ kind: 'create' }, '/', { leave: vi.fn(), here: 'https://retro.dogu.im/' });
+		expect(calls[0]?.body).toEqual({ purpose: 'login' });
+		expect(tab).toEqual({ v: 1, action: 'create', from: '/' });
+		expect((await kakao.peekKakaoReturn()).action).toEqual({ kind: 'create' });
+	});
+
 	for (const [name, reply] of [
 		['503', () => res(503, { error: 'unavailable' })],
 		['403', () => res(403, { error: 'forbidden' })],
@@ -173,6 +181,27 @@ describe('finishKakaoLogin: 돌아온 주소 처리', () => {
 		expect(kakao.takeKakaoHandoff('ZZZZ-ZZZZ')).toBeNull();
 		expect(kakao.takeKakaoHandoff('7K3M-Q9TD')).toEqual(out);
 		expect(kakao.takeKakaoHandoff('7K3M-Q9TD')).toBeNull();
+	});
+
+	it('시즌 만들기: 새 카카오 계정이면 nickname false, 결과는 웹 첫 주소만 꺼낸다(마당은 꺼내지 않음)', async () => {
+		tab = { v: 1, action: 'create', from: '/' };
+		replies['POST /auth/kakao/login'] = () =>
+			res(200, { expires_at: '2027-01-08T00:00:00Z', user: KAKAO_USER, is_new_user: true });
+		replies['GET /me/profile'] = () => res(200, { nickname: null, icon: null });
+		const out = await kakao.finishKakaoLogin(params('code=c1&state=s1'), await kakao.peekKakaoReturn());
+		expect(out).toEqual({ kind: 'in', to: '/', action: { kind: 'create' }, nickname: false });
+		kakao.setKakaoHandoff(out);
+		expect(kakao.takeKakaoHandoff('7K3M-Q9TD')).toBeNull();
+		expect(kakao.takeKakaoCreateHandoff()).toEqual(out);
+		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		expect(tab).toBeNull();
+	});
+
+	it('시즌 만들기 결과가 아니면 웹 첫 주소는 꺼내지 않는다', () => {
+		const hang = { kind: 'failed', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } } as const;
+		kakao.setKakaoHandoff(hang);
+		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		expect(kakao.takeKakaoHandoff('7K3M-Q9TD')).toEqual(hang);
 	});
 
 	it('이미 로그인돼 있음: 오류 문장 없이 시작한 곳, 서버에 다시 보내지 않는다', async () => {

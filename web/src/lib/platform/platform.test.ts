@@ -117,6 +117,15 @@ describe('탭 저장(카카오 돌아갈 곳, #30)', () => {
 		expect(await t.get('kakaoReturn')).toBeNull();
 	});
 
+	it('시즌 만들기(create)·계정 삭제(account_delete) 동작도 받는다. 모르는 동작은 거절', async () => {
+		const t = createWebTab(new MemoryStorage());
+		await t.set('kakaoReturn', { v: 1, action: 'create', from: '/' });
+		expect(await t.get('kakaoReturn')).toEqual({ v: 1, action: 'create', from: '/' });
+		await t.set('kakaoReturn', { v: 1, action: 'account_delete', from: '/more/delete', sent: true });
+		expect((await t.get('kakaoReturn'))?.action).toBe('account_delete');
+		await expect(t.set('kakaoReturn', { v: 1, action: 'pay', from: '/' } as never)).rejects.toThrow(/not allowed/);
+	});
+
 	it('깨졌거나 모양이 다른 값은 읽지 않고 지운다', async () => {
 		const store = new MemoryStorage();
 		store.map.set('kakaoReturn', JSON.stringify({ v: 1, action: 'hang', from: '/', token: 't' }));

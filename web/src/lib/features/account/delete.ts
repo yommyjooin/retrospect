@@ -12,8 +12,10 @@ import { FALLBACK_WAIT_SEC, startSession, waitKind, type WaitKind } from '#lib/f
 export interface DeletePreview {
 	readonly seasonsToDelete: readonly { id: string; title: string }[];
 	readonly seasonsToKeep: readonly { id: string; title: string }[];
-	/** 가린 번호(GET /auth/me user.phone). 인증번호 화면 상황 문구에만 쓴다 */
-	readonly maskedPhone: string;
+	/** 로그인 방법(GET /auth/me user.login_method). 카카오 계정은 문자 인증 대신 카카오로 다시 확인한다(flows 12절, #30) */
+	readonly loginMethod: 'phone' | 'kakao';
+	/** 가린 번호(GET /auth/me user.phone). 인증번호 화면 상황 문구에만 쓴다. 카카오 계정은 null */
+	readonly maskedPhone: string | null;
 }
 
 export type PreviewResult =
@@ -34,8 +36,9 @@ export async function loadPreview(): Promise<PreviewResult> {
 		value: {
 			seasonsToDelete: res.data.seasons_to_delete.map((s) => ({ id: s.id, title: s.title })),
 			seasonsToKeep: res.data.seasons_to_keep.map((s) => ({ id: s.id, title: s.title })),
-			// 카카오 계정은 phone이 null이다(#30). 카카오 계정은 인증번호 화면에 오지 않는다(다시 확인은 카카오, 다음 단계에서 붙인다)
-			maskedPhone: me.data.user.phone ?? ''
+			// 값이 없으면(옛 응답) 번호 계정으로 본다
+			loginMethod: me.data.user.login_method === 'kakao' ? 'kakao' : 'phone',
+			maskedPhone: me.data.user.phone ?? null
 		}
 	};
 }
