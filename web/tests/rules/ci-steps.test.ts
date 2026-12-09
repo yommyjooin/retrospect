@@ -50,6 +50,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'principles']
 		);
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
+		// 클라이언트 보고(#193) 다섯 파일
+		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
