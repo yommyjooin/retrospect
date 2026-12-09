@@ -1,17 +1,17 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #168), 2026-12-07. 상태: 구현 전(새 화면 테스트는 지금 실패한다).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #168), 2026-12-07. 고침: #190(2026-12-09, 나만 보기를 계약 이름 `is_private`로, 연출 본 기록 가짜 API). 상태: #168 화면은 구현됨, #190 요청 키 이름은 구현 전.
 
 # 인수 테스트: 흐름 02 — 공개 전 마당과 답 쓰기
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: `design/current/flow-02-before.md`(화면 목록과 상태, 기존 시안과 다른 점, 문구, 토큰과 부품 접근성, 원칙 점검), 정확한 문구·aria-label은 `flow-02-before.html`, `docs/design/flows.md` 0-14·0-15·2절·3절, 계약 `contracts/answers.md`·`seasons.md`, 이슈 #168 PM 결정 댓글(임시 이름), `web-client-scene.md` 4-4(사람 버튼 이름).
+명세: `design/current/flow-02-before.md`(화면 목록과 상태, 기존 시안과 다른 점, 문구, 토큰과 부품 접근성, 원칙 점검), 정확한 문구·aria-label은 `flow-02-before.html`, `docs/design/flows.md` 0-14·0-15·2절·3절, 계약 `contracts/answers.md`(#76 3덩어리, #181)·`seasons.md`, 이슈 #168 PM 결정 댓글(임시 이름 `has_new_answers`), `web-client-scene.md` 4-4(사람 버튼 이름).
 
 ## 실행
 
 | 명령(`web/`) | 하는 일 |
 |---|---|
 | `npm run test:e2e -- tests/acceptance/flow-02 --project=chromium-390 --project=chromium-360` | 이 폴더의 e2e |
-| `npx vitest run tests/acceptance/flow-02` | 가짜 API가 계약·임시 이름을 따르는지(`fake-api.test.ts`) |
+| `npx vitest run tests/acceptance/flow-02` | 가짜 API가 계약·임시 이름 `has_new_answers`를 따르는지(`fake-api.test.ts`) |
 
 - 브라우저를 받지 못하는 곳: `PW_CHROMIUM_PATH=<chrome 경로>`. 다른 작업과 같이 돌리면 `PW_PORT=<포트>`.
 - `playwright.config.ts`의 `testMatch`가 이 폴더를 이미 줍는다. CI의 `playwright test --list` 검사 목록에는 아직 없다(PM 몫): `yard`, `sheet`, `write`, `private`, `principles`.
@@ -21,10 +21,15 @@
 
 - 흐름 01과 같다(`../flow-01/README.md` "테스트 방식"). 서버를 띄우지 않고 `fake-api.ts`가 `page.route`로 계약 모양을 준다. 흐름 01의 순수 도우미(초대 코드, 아이콘, `routeKey`, CSRF 판단)와 셀렉터(`../flow-01/helpers.ts`)를 가져다 쓴다.
 - 흐름 02의 사람은 모두 로그인한 사람이다(시안 "설정"). 가짜 API 기본값: 로그인, 닉네임 "털실", 남긴 답 없음.
-- 서버 계약이 없는 동작은 #168 결정 댓글의 임시 이름을 쓴다:
-  - `AnswerItem.is_private: bool`(내 답만 true일 수 있음).
-  - `PATCH /answers/{answer_id}` 요청 `{"body"?: str, "private"?: bool}`. 둘 다 없거나 `private`가 bool이 아니면 `400 invalid_body`. 성공 `200 {"answer": AnswerItem}`.
-  - 나만 보기 = `{"private": true}`, 나만 보는 답 저장 = `{"body"}`(나만 보는 채로), 다시 남기기 = `{"body", "private": false}`. 테스트는 요청 본문도 본다.
+- 나만 보기는 계약 이름을 쓴다(`contracts/answers.md`, #76 3덩어리 #181. #190에서 #168 임시 이름 `private`를 바꿈):
+  - `AnswerItem.is_private: bool`(내 답만 true일 수 있음, 키 8개).
+  - `PATCH /answers/{answer_id}` 요청 `{"body"?: str, "is_private"?: bool}`. 둘 다 없거나 `is_private`가 JSON bool이 아니면 `400 invalid_body`. 다른 키는 무시한다(옛 이름 `{"private": true}`만 보내면 `400 invalid_body`). 성공 `200 {"answer": AnswerItem}`.
+  - 나만 보기 = `{"is_private": true}`(지금 글 `body`가 같이 가도 됨), 나만 보는 답 저장 = `{"body"}`(나만 보는 채로, `is_private: false` 없음), 다시 남기기 = `{"body", "is_private": false}`(지금 화면은 고친 글을 함께 보낸다. 계약은 `{"is_private": false}`만도 받는다). 고쳐 남기기 = `{"body"}`(`is_private: true` 없음).
+  - 테스트는 요청 본문도 본다. 화면은 계약 키(`body`, `is_private`) 밖의 키를 보내지 않는다(`nonContractPatchKeys`가 빈 목록). 계약은 다른 키를 무시하지만 #190 완료 조건이 "요청 키 `private`가 남지 않음"이라 더 엄격하게 본다.
+  - 시즌 요약 `viewer` = `{"is_owner", "is_participant", "reveal_seen"}`(키 셋).
+  - `POST /invites/{code}/reveal-seen`(연출 본 기록): 가짜 API만 흉내 낸다(흐름 03에서 화면이 쓴다). `401` → `404` → 공개 전 `409 not_revealed` → 볼 수 없는 계정 `403 not_participant` → 처음 `201 {"reveal_seen_at"}`, 이미 있으면 `200` 같은 값. 응답 키는 하나. 옵션 `revealAt`·`clock`·`revealSeenAt`로 공개 시각과 기록을 정한다.
+  - 답 작성은 계약 `write_problem`을 따른다: 공개 뒤 질문은 공개 전 `409 question_not_open`, 공개 후 함께하지 않은 사람 `403 not_participant`. 공개 전 질문은 공개 후에도 받는다.
+- 서버 계약이 아직 없는 동작은 #168 결정 댓글의 임시 이름을 그대로 쓴다:
   - `GET /invites/{code}/summary`의 `summary.has_new_answers: bool`. `summary`가 `null`인 사람(함께하지 않은 사람)에게는 없다.
 - 나만 보는 답만 있는 사람도 함께한 사람이다(flows 0-1 Q0-4): `participants`에 들고 `people_count`에 센다.
 
@@ -54,13 +59,13 @@
 
 | 파일 | 덮는 명세 |
 |---|---|
-| `fake-api.ts` | 계약 모양 가짜 API + #168 임시 이름, CORS, CSRF |
-| `fake-api.test.ts` | (Vitest) 키 목록, 요약 `has_new_answers`(참여자에게만), 나만 보는 답만 있어도 함께한 사람, PATCH의 세 모양·거절, 웹 헤더 없는 PATCH 403, POST는 `is_private: false`, 아무 PATCH 차례에도 마지막 `private`·`body`가 남음(fast-check) |
+| `fake-api.ts` | 계약 모양 가짜 API(나만 보기 `is_private`, 연출 본 기록) + #168 임시 이름 `has_new_answers`, CORS, CSRF |
+| `fake-api.test.ts` | (Vitest) 키 목록, 요약 `has_new_answers`(참여자에게만), `viewer` 키 셋, 나만 보는 답만 있어도 함께한 사람, PATCH의 네 모양(`is_private` true·false 홀로, `body` 홀로, 둘 다)·같은 값 200·두 키 없음 400(옛 `private`만 포함)·옛 `private` 무시·`is_private`가 bool 아니면 400, 웹 헤더 없는 PATCH 403, POST는 `is_private: false`, 답 작성 `write_problem`, 아무 PATCH 차례에도 마지막 `is_private`·`body`가 남음(fast-check, 옛 키 섞어도), reveal-seen(201 → 200 같은 값, 키 하나, 1ms 전 409·정확히 공개 시각 201, 403, 409가 403보다 먼저, 실패는 기록 없음, 401·404·CSRF 403) |
 | `helpers.ts` | 셀렉터, 마당·시트·글쓰기 따라가기, 화면 글 + aria-label 모으기 |
 | `yard.e2e.ts` | 1-1(앞모습·이름·"(나)", 나만 보는 답만 있어도 눈길에 나, ←·공유 버튼 하나·숫자 없음, 첫 진입 안내 다시 안 뜸), 1-2(말풍선·답으로 가는 길 없음), 1-3(뒷모습만, 공유 버튼 있음, 안내 매번 약 2.5초), 로그인 전 공유 버튼 없음, 1-3B(누르면 안내 닫히고 말풍선, 다시 누르거나 빈 곳이면 닫힘), 1-4(두 줄·안 잘림, 40자는 두 줄에서 잘리고 이름 전체, 칩은 머리 아래), 새 답 반짝임 true·false 모두 숫자 없음 |
 | `sheet.e2e.ts` | 2-1·4-5(칩과 줄 이름, 순서, 공개일 질문 없음, 개수·진행·남은 없음), 2-3, 2-4(나 → 가나다순, 머리글·개수 없음, 초대 링크 맨 아래, 나 혼자), 2-5, 2-6(500·끊김, 시트 모양 남음, 틀린 칩 없음, 다시 시도하기로 다시 요청, [함께한 사람]은 따로 됨) |
-| `write.e2e.ts` | 3-1, 3-3(처음 남기면 내 사람·앞모습, 줄이 "내 답"으로), 3-5, 3-2(아래 줄, 닉네임 짓기로), 3-4(500·끊김 띠, 글 그대로, 머리 "남기기"로 다시), 고쳐 남기기 실패 띠, 4-1(채워짐·포커스·닫기 이름·링크, 2000자, 닫으면 요청 없음), 4-2(PATCH `{"body"}`, 토스트, 마당, 다시 열면 고친 글, 내 사람 남음, 비우면 토스트, 두 번 눌러도 한 번) |
-| `private.e2e.ts` | 4-3(문장·버튼, "내리기"·"보관" 없음, 그대로 두기·닫기는 아무것도 안 바꿈), 4-4(PATCH `private: true`, 토스트, 마당, 내 사람 남음), 4-5, 4-6(머리 "저장", 한 덩어리 줄, 48px), 4-6B(PATCH `body`·`private`가 false 아님, 나만 보는 채로), 빈 채로 저장, 4-7(PATCH `{"body", "private": false}`, "내 답 고치기"로), 나만 보기 → 다시 남기기 왕복, 두 번 눌러도 한 번(나만 보기·저장) |
+| `write.e2e.ts` | 3-1, 3-3(처음 남기면 내 사람·앞모습, 줄이 "내 답"으로), 3-5, 3-2(아래 줄, 닉네임 짓기로), 3-4(500·끊김 띠, 글 그대로, 머리 "남기기"로 다시), 고쳐 남기기 실패 띠, 4-1(채워짐·포커스·닫기 이름·링크, 2000자, 닫으면 요청 없음), 4-2(PATCH `{"body"}`·`is_private: true` 없음·계약 키만, 토스트, 마당, 다시 열면 고친 글, 내 사람 남음, 비우면 토스트, 두 번 눌러도 한 번) |
+| `private.e2e.ts` | 4-3(문장·버튼, "내리기"·"보관" 없음, 그대로 두기·닫기는 아무것도 안 바꿈), 4-4(PATCH `is_private: true`, 계약 키만, 토스트, 마당, 내 사람 남음), 4-5, 4-6(머리 "저장", 한 덩어리 줄, 48px), 4-6B(PATCH `body`·`is_private`가 false 아님·계약 키만, 나만 보는 채로), 빈 채로 저장, 4-7(PATCH `{"body", "is_private": false}`·계약 키만, "내 답 고치기"로), 나만 보기 → 다시 남기기 왕복, 두 번 눌러도 한 번(나만 보기·저장) |
 | `principles.e2e.ts` | 계약을 어긴 서버가 준 남의 답 본문이 흐름 02 모든 화면 DOM에 없음, 남만 답한 질문은 "쓰기", 마당·시트·함께한 사람·글쓰기에 n/m·n개·%·남은·진행 막대 없음·인원수(13) 숫자 없음, 새 화면 48px·13px·자리표시자 없음 |
 
 ## 명세를 읽은 방법(구현이 알아야 할 해석)
@@ -68,7 +73,7 @@
 - 2-6을 일으키는 요청: [질문] 칸은 질문마다 "내 답"과 그 상태(나만 보는 답이면 줄 이름이 다름)가 있어야 그린다. 상태는 `GET /invites/{code}/answers`의 `is_private`에만 있다(요약은 `has_mine`뿐). 그래서 그 요청의 실패(500·끊김)를 [질문] 칸 불러오기 실패로 본다. [함께한 사람]은 요약으로 따로 그린다(flows 2 "따로 불러오고 따로 실패"). 이 요청은 마당 진입 때 보내도, 시트를 열 때 보내도 된다. 실패해도 마당 전체 오류(1-3)로 바꾸지 않는다.
 - 첫 진입 안내: 이 기기 첫 진입에는 초대 말풍선이 뜰 수 있어(흐름 01) 안내는 두 번째 진입부터 본다. 답이 있는 사람은 세 번째 진입에서 안 뜸을 본다.
 - 말풍선 닫기의 "빈 곳"은 공개일 칩(누르지 않는 장면 위 글)을 누른다.
-- 고쳐 남기기 요청 본문의 `private`는 `true`가 아니면 된다(없어도 됨). 나만 보기 요청에 `body`가 같이 가도 된다(❓Q3-12 B).
+- 고쳐 남기기 요청 본문의 `is_private`는 `true`가 아니면 된다(없어도 됨). 나만 보기 요청에 `body`가 같이 가도 된다(❓Q3-12 B). 어느 요청이든 `body`·`is_private` 밖의 키는 없어야 한다(#190).
 - 2000자: 흐름 01과 같이 BMP 글자로만 본다.
 
 ## 모호한 점과 테스트하지 않은 것

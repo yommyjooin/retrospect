@@ -77,6 +77,8 @@ describe('모의 API', () => {
 		expect(hung.status).toBe(201);
 		const summary = await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } });
 		expect(summary.data).toMatchObject({ viewer: { is_participant: true } });
+		// 처음 들어온 참여자의 첫 요약에는 새 답이 없다(#179 QA 권고 1, #190)
+		expect(summary.data).toMatchObject({ summary: { has_new_answers: false } });
 		expect(JSON.stringify(summary.data)).toContain('"is_me":true');
 		// 공개 전에는 남의 답 행이 오지 않는다(계약 answers, #76). 함께한 사람 수는 온다
 		const answers = (await api.request('GET', '/invites/{code}/answers', { params: { code: '7K3M-Q9TD' } })).data as {
@@ -88,12 +90,14 @@ describe('모의 API', () => {
 		expect(summary.data).toMatchObject({ season: { people_count: 4 } });
 	});
 
-	it('흐름 02(#168 임시 이름): 요약 has_new_answers는 bool 하나, PATCH 나만 보기·저장·다시 남기기', async () => {
-		// 앞 테스트의 로그인(지니)과 답 하나를 이어 쓴다. 참여자의 요약은 이미 한 번 받았다 → 거짓
+	it('흐름 02: 요약 has_new_answers(#168 임시 이름)는 bool 하나, PATCH 나만 보기·저장·다시 남기기(계약 is_private, #190)', async () => {
+		// 앞 테스트의 로그인(지니)과 답 하나를 이어 쓴다. 참여자의 첫 요약(앞 테스트)은 거짓이고, 곧바로 받은 요약도 거짓
 		const summary = (await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } })).data as {
 			summary: { has_new_answers: unknown };
+			viewer: Record<string, unknown>;
 		};
 		expect(summary.summary.has_new_answers).toBe(false);
+		expect(summary.viewer).toEqual({ is_owner: false, is_participant: true, reveal_seen: false });
 		const list = (await api.request('GET', '/invites/{code}/answers', { params: { code: '7K3M-Q9TD' } })).data as {
 			answers: { id: string; is_private: boolean }[];
 		};
@@ -101,10 +105,52 @@ describe('모의 API', () => {
 		expect(list.answers[0]?.is_private).toBe(false);
 		const patch = (body: unknown) => api.request('PATCH', '/answers/{answer_id}', { params: { answer_id: id }, body });
 		expect((await patch({})).data).toEqual({ error: 'invalid_body' });
-		expect((await patch({ private: 'yes' })).data).toEqual({ error: 'invalid_body' });
-		expect((await patch({ private: true })).data).toMatchObject({ answer: { is_private: true, body: '바다 앞 작은 카페' } });
+		expect((await patch({ is_private: 'yes' })).data).toEqual({ error: 'invalid_body' });
+		// 계약 키 밖의 키만 보내면 두 키가 다 없는 것과 같다(계약: 다른 키는 무시)
+		expect((await patch({ visible: false })).data).toEqual({ error: 'invalid_body' });
+		expect((await patch({ is_private: true })).data).toMatchObject({ answer: { is_private: true, body: '바다 앞 작은 카페' } });
 		expect((await patch({ body: '고친 글' })).data).toMatchObject({ answer: { is_private: true, body: '고친 글' } });
-		expect((await patch({ body: '다시', private: false })).data).toMatchObject({ answer: { is_private: false, body: '다시' } });
+		expect((await patch({ body: '다시', is_private: false })).data).toMatchObject({ answer: { is_private: false, body: '다시' } });
+	});
+
+	it('새 답 반짝임 흉내(#190): 앞 요약에서 60초가 지난 요약만 has_new_answers: true, 곧바로 다음은 false', async () => {
+		const flag = async () =>
+			((await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } })).data as {
+				summary: { has_new_answers: unknown };
+			}).summary.has_new_answers;
+		vi.useFakeTimers({ toFake: ['Date'] });
+		try {
+			const now = Date.now();
+			vi.setSystemTime(now + 61_000);
+			expect(await flag()).toBe(true);
+			expect(await flag()).toBe(false);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it('연출 본 기록(#190): 모의 초대 시즌은 공개 전이라 409 not_revealed, 기록이 남지 않는다', async () => {
+		const seen = await api.request('POST', '/invites/{code}/reveal-seen', { params: { code: '7K3M-Q9TD' } });
+		expect(seen.status).toBe(409);
+		expect(seen.data).toEqual({ error: 'not_revealed' });
+		const summary = await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } });
+		expect(summary.data).toMatchObject({ viewer: { reveal_seen: false } });
+		expect((await api.request('POST', '/invites/{code}/reveal-seen', { params: { code: 'ZZZZ-ZZZZ' } })).status).toBe(404);
+	});
+
+	it('연출 본 기록(#190): 공개 후 내 링크 시즌 M1NE-CCCC는 처음 201, 다음 200(같은 값), 요약 reveal_seen이 true', async () => {
+		const code = { code: 'M1NE-CCCC' };
+		const first = await api.request('POST', '/invites/{code}/reveal-seen', { params: code });
+		expect(first.status).toBe(201);
+		const at = (first.data as { reveal_seen_at: string }).reveal_seen_at;
+		expect(Object.keys(first.data as object)).toEqual(['reveal_seen_at']);
+		const again = await api.request('POST', '/invites/{code}/reveal-seen', { params: code });
+		expect(again.status).toBe(200);
+		expect(again.data).toEqual({ reveal_seen_at: at });
+		const summary = await api.request('GET', '/invites/{code}/summary', { params: code });
+		expect(summary.data).toMatchObject({ viewer: { is_owner: true, reveal_seen: true } });
+		// 공개 전 내 시즌은 409
+		expect((await api.request('POST', '/invites/{code}/reveal-seen', { params: { code: 'M1NE-AAAA' } })).status).toBe(409);
 	});
 
 	it('번호 끝 4204로 로그인하면 아이콘 후보 요청이 429다', async () => {

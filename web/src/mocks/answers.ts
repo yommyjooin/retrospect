@@ -4,8 +4,8 @@
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다). (#89)
 // - 모의 시즌은 공개 전이라 답 목록은 내 답만 준다(남의 답 행 없음). (#76)
 // - 답에 작성자 아이콘(author_icon)이 있다. (#76)
-// - 답에 is_private가 있다(#168 임시 이름, 내 답에서만 true). (#168)
-// - PATCH /answers/{id}는 {"body"?, "private"?}를 받는다(나만 보기 {"private": true}, 저장 {"body"}, 다시 남기기 {"body", "private": false}). (#168)
+// - 답에 is_private가 있다(내 답에서만 true). (#168)
+// - PATCH /answers/{id}는 계약 {"body"?, "is_private"?}를 받는다(나만 보기 {"is_private": true}, 저장 {"body"}, 다시 남기기 {"body", "is_private": false}). 다른 키는 무시한다. (#190)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
 import { http, HttpResponse } from 'msw';
 import { participant, seasonGate } from './seasons';
@@ -55,9 +55,9 @@ export const answerHandlers = [
 		if (!mine) return err(404, 'not_found');
 		const b = await body(request);
 		const hasBody = 'body' in b;
-		const hasPrivate = 'private' in b;
-		// #168 임시 이름: 둘 다 없거나 private가 bool이 아니면 400
-		if ((!hasBody && !hasPrivate) || (hasPrivate && typeof b.private !== 'boolean')) return err(400, 'invalid_body');
+		const hasPrivate = 'is_private' in b;
+		// 계약 answers PATCH: 두 키가 다 없거나 is_private가 JSON bool이 아니면 400. 다른 키(옛 이름 private 포함)는 무시한다
+		if ((!hasBody && !hasPrivate) || (hasPrivate && typeof b.is_private !== 'boolean')) return err(400, 'invalid_body');
 		let text: string | undefined;
 		if (hasBody) {
 			text = typeof b.body === 'string' ? b.body.trim() : '';
@@ -68,7 +68,7 @@ export const answerHandlers = [
 			}
 		}
 		if (text !== undefined) mine.body = text;
-		if (hasPrivate) mine.is_private = b.private === true;
+		if (hasPrivate) mine.is_private = b.is_private === true;
 		return HttpResponse.json({ answer: mine });
 	})
 ];

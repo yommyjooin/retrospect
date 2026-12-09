@@ -60,7 +60,7 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 	test('participant_with_only_a_private_answer_still_stands_on_the_snow_path', async ({ page }) => {
 		// flows 2 분기표 "함께한 사람 × 나만 보는 답만 있음: 눈길에 나 있음"
 		await installApi(page, {
-			mine: [{ question: 0, body: '비밀', private: true }],
+			mine: [{ question: 0, body: '비밀', is_private: true }],
 			others: OTHERS
 		});
 		await openYard(page);
