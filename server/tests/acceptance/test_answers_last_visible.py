@@ -1,14 +1,21 @@
 """계약: `docs/architecture/contracts/answers.md`(#176) `PATCH /answers/{answer_id}` 검사 순서 ⑥,
 `DELETE /answers/{answer_id}` 검사 순서 ③, "경계와 오류"의 "공개 후 마지막 보이는 답",
-"시즌 주인(Q0-169k)", `contracts/events-and-logs.md`(409에는 이벤트 없음).
+"시즌 주인(12-10 대표 결정 9)", 판정 규칙 `hide_problem`, `contracts/events-and-logs.md`(409에는
+이벤트 없음), `contracts/seasons.md` `PUT /seasons/{season_id}/visibility`.
 
-- 공개 후 시즌 주인이 아닌 계정의 마지막 보이는 답에 `{"is_private": true}`(본문과 함께여도)·
-  `DELETE` → `409 last_visible_answer`, 아무것도 바뀌지 않는다(본문 포함).
+- 공개 후 혼자 시즌이 아닌 시즌(링크·주인 없는 시즌)에서 누구든(시즌 주인 포함) 마지막 보이는
+  답에 `{"is_private": true}`(본문과 함께여도)·`DELETE` → `409 last_visible_answer`, 아무것도
+  바뀌지 않는다(본문 포함).
 - `{"body"}`(고쳐 남기기)와 `{"is_private": false}`는 마지막 보이는 답이어도 `200`.
 - `reveal_at - 1µs`에는 같은 요청이 `200`/`204`.
 - 보이는 답이 둘이면 하나는 바뀌고 남은 하나가 마지막 보이는 답이 된다. 나만 보는 답은 공개 후에도
   지운다(`204`). 공개 뒤 질문의 답도 보이는 답으로 센다(Q0-169i).
-- 시즌 주인(링크·혼자 시즌)은 막히지 않는다. 주인 없는 시즌에서는 모든 참여자에게 규칙이 든다.
+- 링크 시즌 주인도 막힌다(12-10 대표 결정 9). 주인에게 답이 없거나 나만 보는 답만 있으면 걸리지
+  않는다. 혼자 시즌에서는 누구든(시즌 주인 포함) 규칙이 들지 않는다(`DELETE` `204`).
+- 혼자 시즌인지는 요청 때의 `visibility`로 판단한다: 링크 → 혼자 시즌으로 바꾸면 그다음 요청부터
+  들지 않고, 다시 링크로 바꾸면 든다. `PUT .../visibility`는 공개 후 `409 season_revealed`라
+  API로는 공개 전에만 바꿀 수 있다. 공개 후 바꾸기는 DB로 만든다(계약 밖 준비, 판단 시점만 본다).
+- 주인 없는 시즌에서는 모든 참여자에게 규칙이 든다.
 - 검사 순서: PATCH ① 401 ② 404 ③ 400 invalid_body ④ 400 invalid_answer_body ⑤ solo_season
   ⑥ last_visible_answer. DELETE ① 401 ② 404 ③ 409.
 
@@ -18,6 +25,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
@@ -284,33 +292,241 @@ def test_one_accounts_rule_does_not_depend_on_other_accounts_visible_answers(
     assert_error(_hide(aapi, "delete", pw.b.token, pw.ids["b1"]), 409, LAST_VISIBLE)
 
 
-# ================================================================ 시즌 주인 (Q0-169k)
+# ================================================================ 시즌 주인 (12-10 대표 결정 9)
 
 
-@pytest.mark.parametrize("how", HOW)
+@pytest.mark.parametrize("payload", [*HIDE_PAYLOADS, pytest.param(None, id="delete")])
 @pytest.mark.parametrize("delta", AT_AND_AFTER)
-async def test_the_owner_of_a_link_season_can_hide_the_last_visible_answer(
-    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, how: str, delta: timedelta
+async def test_the_owner_of_a_link_season_cannot_hide_the_last_visible_answer_after_reveal(
+    aapi: AnswerApi,
+    auth_db: Any,
+    pw: PrivateWorld,
+    delta: timedelta,
+    payload: dict[str, Any] | None,
 ) -> None:
     mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 하나뿐인 답")
     go_to(aapi, pw, delta)
+    before = await row_state(auth_db, mine["id"])
+    if payload is None:
+        r = aapi.delete_answer(pw.owner.token, mine["id"])
+    else:
+        r = aapi.patch_answer(pw.owner.token, mine["id"], payload)
+    assert_error(r, 409, LAST_VISIBLE)
+    assert await row_state(auth_db, mine["id"]) == before
+    assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 1
+    # 남에게도 그대로 보인다(본문 그대로).
+    seen = {a["id"]: a["body"] for a in aapi.answers_all(pw.a, pw.code)}
+    assert seen[mine["id"]] == "주인의 하나뿐인 답"
+
+
+async def test_the_link_season_owners_refused_hide_is_refused_again(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 하나뿐인 답")
+    go_to(aapi, pw, timedelta(0))
+    before = await row_state(auth_db, mine["id"])
+    for _ in range(2):
+        assert_error(
+            aapi.patch_answer(pw.owner.token, mine["id"], {"is_private": True}), 409, LAST_VISIBLE
+        )
+        assert_error(aapi.delete_answer(pw.owner.token, mine["id"]), 409, LAST_VISIBLE)
+    assert await row_state(auth_db, mine["id"]) == before
+
+
+@pytest.mark.parametrize("how", HOW)
+async def test_one_microsecond_before_reveal_the_link_season_owner_can_hide_the_last_visible_answer(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, how: str
+) -> None:
+    mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 하나뿐인 답")
+    go_to(aapi, pw, -ONE_US)
     r = _hide(aapi, how, pw.owner.token, mine["id"])
     assert r.status_code == (200 if how == "private" else 204), r.text
     assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 0
-    # 주인은 답이 없어도 볼 수 있는 계정이다.
+
+
+async def test_the_link_season_owner_can_edit_only_the_body_of_the_last_visible_answer(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 하나뿐인 답")
+    go_to(aapi, pw, timedelta(0))
+    item = ok_item(aapi.patch_answer(pw.owner.token, mine["id"], {"body": "  주인 고침 "}))
+    assert (item["body"], item["is_private"]) == ("주인 고침", False)
+    item = ok_item(aapi.patch_answer(pw.owner.token, mine["id"], {"is_private": False}))
+    assert item["is_private"] is False
+
+
+@pytest.mark.parametrize("first", HOW)
+@pytest.mark.parametrize("second", HOW)
+async def test_a_link_season_owner_with_two_visible_answers_can_hide_one_and_not_the_other(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, first: str, second: str
+) -> None:
+    one = aapi.answer(pw.owner, pw.code, pw.q1, "주인 하나")
+    two = aapi.answer(pw.owner, pw.code, pw.q2, "주인 둘")
+    go_to(aapi, pw, timedelta(0))
+    r = _hide(aapi, first, pw.owner.token, one["id"])
+    assert r.status_code == (200 if first == "private" else 204), r.text
+    before = await row_state(auth_db, two["id"])
+    assert_error(_hide(aapi, second, pw.owner.token, two["id"]), 409, LAST_VISIBLE)
+    assert await row_state(auth_db, two["id"]) == before
+    assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 1
+
+
+async def test_a_link_season_owners_after_reveal_answer_counts_as_a_visible_answer(
+    aapi: AnswerApi, pw: PrivateWorld
+) -> None:
+    # 주인은 답 없이도 공개 뒤 질문에 답할 수 있다. 그 답도 보이는 답으로 센다.
+    go_to(aapi, pw, timedelta(0))
+    after = aapi.answer(pw.owner, pw.code, pw.q_after, "주인의 공개 뒤 답")
+    assert_error(_hide(aapi, "private", pw.owner.token, after["id"]), 409, LAST_VISIBLE)
+    assert_error(_hide(aapi, "delete", pw.owner.token, after["id"]), 409, LAST_VISIBLE)
+
+
+async def test_a_link_season_owner_with_only_private_answers_can_delete_them_all_and_still_views(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    one = aapi.answer(pw.owner, pw.code, pw.q1, "주인 하나")
+    two = aapi.answer(pw.owner, pw.code, pw.q2, "주인 둘")
+    aapi.set_private(pw.owner, one["id"], True)
+    aapi.set_private(pw.owner, two["id"], True)
+    go_to(aapi, pw, timedelta(0))
+    # 나만 보는 답에 같은 값·본문만 고치기는 200(보이는 답 수가 줄지 않는다).
+    assert ok_item(aapi.patch_answer(pw.owner.token, one["id"], {"is_private": True}))["is_private"]
+    assert ok_item(aapi.patch_answer(pw.owner.token, two["id"], {"body": "저장"}))["is_private"]
+    assert aapi.delete_answer(pw.owner.token, one["id"]).status_code == 204
+    assert aapi.delete_answer(pw.owner.token, two["id"]).status_code == 204
+    assert await row_state(auth_db, one["id"]) is None
+    assert await row_state(auth_db, two["id"]) is None
+    # 주인은 답과 상관없이 볼 수 있는 계정이다.
     s = aapi.summary_ok(pw.owner, pw.code)
     assert s["viewer"]["is_owner"] is True and s["summary"] is not None
 
 
-async def test_the_owner_of_a_solo_season_can_delete_the_last_visible_answer(
-    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+def test_a_link_season_owner_without_answers_still_views_after_reveal(
+    aapi: AnswerApi, pw: PrivateWorld
 ) -> None:
-    solo = aapi.new_season(pw.owner, ["혼자 질문"], reveal_at=pw.reveal)
-    mine = aapi.answer(pw.owner, solo["invite_code"], solo["questions"][0]["id"], "혼자 답")
-    await set_visibility(auth_db, solo["id"], "private")
+    # 규칙은 답에만 든다: 답이 없는 주인은 걸릴 것이 없고 그대로 볼 수 있는 계정이다.
     go_to(aapi, pw, timedelta(0))
+    s = aapi.summary_ok(pw.owner, pw.code)
+    assert s["viewer"]["is_owner"] is True and s["summary"] is not None
+    assert pw.ids["b1"] in ids_of(aapi.answers_all(pw.owner, pw.code))
+
+
+# ---------------------------------------------------------------- 혼자 시즌: 규칙이 들지 않는다
+
+
+@dataclass
+class OwnSeason:
+    season_id: str
+    code: str
+    answer_id: str
+
+
+def own_season(aapi: AnswerApi, pw: PrivateWorld) -> OwnSeason:
+    """주인만 답한(보이는 답 하나) 링크 시즌. 공개일은 `pw.reveal`."""
+    season = aapi.new_season(pw.owner, ["주인만 답한 질문"], reveal_at=pw.reveal)
+    mine = aapi.answer(pw.owner, season["invite_code"], season["questions"][0]["id"], "주인 답")
+    return OwnSeason(season["id"], season["invite_code"], mine["id"])
+
+
+def put_visibility_ok(aapi: AnswerApi, token: str, season_id: str, value: str) -> None:
+    r = aapi.put_visibility(token, season_id, {"visibility": value})
+    assert r.status_code == 200, r.text
+    assert r.json()["season"]["visibility"] == value
+
+
+@pytest.mark.parametrize("delta", AT_AND_AFTER)
+async def test_the_owner_of_a_solo_season_can_delete_the_last_visible_answer_after_reveal(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
+) -> None:
+    solo = aapi.new_season(pw.owner, ["혼자 질문"], reveal_at=pw.reveal, visibility="private")
+    mine = aapi.answer(pw.owner, solo["invite_code"], solo["questions"][0]["id"], "혼자 답")
+    go_to(aapi, pw, delta)
     assert aapi.delete_answer(pw.owner.token, mine["id"]).status_code == 204
     assert await row_state(auth_db, mine["id"]) is None
+
+
+async def test_the_owner_of_a_solo_season_making_the_last_answer_private_is_solo_season_409(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    solo = aapi.new_season(pw.owner, ["혼자 질문"], reveal_at=pw.reveal, visibility="private")
+    mine = aapi.answer(pw.owner, solo["invite_code"], solo["questions"][0]["id"], "혼자 답")
+    go_to(aapi, pw, timedelta(0))
+    before = await row_state(auth_db, mine["id"])
+    r = aapi.patch_answer(pw.owner.token, mine["id"], {"is_private": True})
+    assert_error(r, 409, SOLO_SEASON)
+    assert await row_state(auth_db, mine["id"]) == before
+
+
+async def test_in_a_solo_season_a_non_owners_last_visible_answer_can_be_deleted_after_reveal(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    # 계약 밖(DB)에서 남의 답이 있는 시즌을 혼자 시즌으로 둔다(API로는 `others_answered`).
+    # 표 "혼자 시즌, 누구든": 시즌 주인이 아닌 계정에게도 규칙이 들지 않는다.
+    await set_visibility(auth_db, pw.season_id, "private")
+    go_to(aapi, pw, timedelta(0))
+    assert aapi.delete_answer(pw.b.token, pw.ids["b1"]).status_code == 204
+    assert await row_state(auth_db, pw.ids["b1"]) is None
+
+
+async def test_a_link_season_made_solo_before_reveal_lets_the_owner_delete_the_last_answer(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    own = own_season(aapi, pw)
+    put_visibility_ok(aapi, pw.owner.token, own.season_id, "private")
+    go_to(aapi, pw, timedelta(0))
+    assert aapi.delete_answer(pw.owner.token, own.answer_id).status_code == 204
+    assert await row_state(auth_db, own.answer_id) is None
+
+
+@pytest.mark.parametrize("how", HOW)
+async def test_a_season_made_solo_and_back_to_link_before_reveal_keeps_the_rule_for_the_owner(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, how: str
+) -> None:
+    own = own_season(aapi, pw)
+    put_visibility_ok(aapi, pw.owner.token, own.season_id, "private")
+    put_visibility_ok(aapi, pw.owner.token, own.season_id, "link")
+    go_to(aapi, pw, timedelta(0))
+    before = await row_state(auth_db, own.answer_id)
+    assert_error(_hide(aapi, how, pw.owner.token, own.answer_id), 409, LAST_VISIBLE)
+    assert await row_state(auth_db, own.answer_id) == before
+
+
+async def test_the_rule_follows_the_visibility_at_the_time_of_each_request(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    # 공개 후 `PUT .../visibility`는 `409 season_revealed`라 바꾸기는 DB로 준비한다(계약 밖).
+    own = own_season(aapi, pw)
+    go_to(aapi, pw, timedelta(0))
+    assert_error(
+        aapi.put_visibility(pw.owner.token, own.season_id, {"visibility": "private"}),
+        409,
+        "season_revealed",
+    )
+    before = await row_state(auth_db, own.answer_id)
+    assert_error(_hide(aapi, "delete", pw.owner.token, own.answer_id), 409, LAST_VISIBLE)
+    await set_visibility(auth_db, own.season_id, "private")
+    await set_visibility(auth_db, own.season_id, "link")
+    assert_error(_hide(aapi, "delete", pw.owner.token, own.answer_id), 409, LAST_VISIBLE)
+    assert await row_state(auth_db, own.answer_id) == before
+    await set_visibility(auth_db, own.season_id, "private")
+    assert aapi.delete_answer(pw.owner.token, own.answer_id).status_code == 204
+    assert await row_state(auth_db, own.answer_id) is None
+
+
+async def test_a_solo_season_turned_into_a_link_season_brings_the_rule_back_from_the_next_request(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    solo = aapi.new_season(pw.owner, ["혼자 질문"], reveal_at=pw.reveal, visibility="private")
+    code, qid = solo["invite_code"], solo["questions"][0]["id"]
+    mine = aapi.answer(pw.owner, code, qid, "혼자 답")
+    go_to(aapi, pw, timedelta(0))
+    await set_visibility(auth_db, solo["id"], "link")  # 공개 후라 API로는 못 바꾼다(계약 밖)
+    before = await row_state(auth_db, mine["id"])
+    assert_error(aapi.delete_answer(pw.owner.token, mine["id"]), 409, LAST_VISIBLE)
+    assert_error(
+        aapi.patch_answer(pw.owner.token, mine["id"], {"is_private": True}), 409, LAST_VISIBLE
+    )
+    assert await row_state(auth_db, mine["id"]) == before
 
 
 # ================================================================ 주인 없는 시즌
@@ -395,7 +611,8 @@ async def test_broken_json_is_invalid_body_before_the_last_visible_check(
 async def test_solo_season_comes_before_last_visible_answer(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
 ) -> None:
-    # 계약 밖(DB)에서 b의 답이 있는 시즌을 혼자 시즌으로 둔다: ⑤와 ⑥이 함께 걸리는 상태.
+    # 계약 밖(DB)에서 b의 답이 있는 시즌을 혼자 시즌으로 둔다. 12-10 결정 9 뒤로는 혼자 시즌에
+    # ⑥이 들지 않지만, 어느 쪽이든 답은 `solo_season`이고 아무것도 바뀌지 않는다.
     await set_visibility(auth_db, pw.season_id, "private")
     go_to(aapi, pw, timedelta(0))
     before = await row_state(auth_db, pw.ids["b1"])

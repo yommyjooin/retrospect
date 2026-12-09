@@ -18,8 +18,9 @@ DB 없이 순수 함수 9개를 확인한다. 이 파일은 DB 픽스처(`db`, `
   (앞 것이 먼저).
 - `private_change_problem`(#176): 혼자 시즌이고 `requested_is_private != current_is_private`이면
   `"solo_season"`, 그 밖 `None`.
-- `hide_problem`(#176): 공개 · 주인 아님 · 지운 시즌 아님 · 보이는 답 · 다른 보이는 답 0개가 모두
-  맞으면 `"last_visible_answer"`, 그 밖 `None`.
+- `hide_problem`(#176, 12-10 대표 결정 9): 공개 · 혼자 시즌 아님 · 지운 시즌 아님 · 보이는 답 ·
+  다른 보이는 답 0개가 모두 맞으면 `"last_visible_answer"`, 그 밖 `None`. 시즌 주인인지는 묻지
+  않는다(인자에 `is_owner`가 없다). 링크 시즌 주인도 규칙에 든다.
 """
 
 from __future__ import annotations
@@ -50,7 +51,7 @@ FUNCTIONS: dict[str, list[str]] = {
     "private_change_problem": ["is_solo_season", "current_is_private", "requested_is_private"],
     "hide_problem": [
         "revealed",
-        "is_owner",
+        "is_solo_season",
         "is_deleted_season",
         "answer_is_visible",
         "other_visible_count",
@@ -468,26 +469,51 @@ def test_private_change_problem_refuses_only_a_change_in_a_solo_season(
 
 # ---------------------------------------------------------------- hide_problem (#176)
 
-# 계약 표 (`hide_problem`, 공개 후·지운 시즌 아님·보이는 답).
+# 계약 표 (`hide_problem`, 공개 후·지운 시즌 아님·보이는 답. 12-10 대표 결정 9).
+# 쓴 계정이 시즌 주인인지는 인자가 아니다: 표의 행은 `is_solo_season` 값으로만 갈린다.
+# (행 이름, is_solo_season)
+HIDE_ROWS = [
+    ("link-season-owner", False),
+    ("link-season-not-owner", False),
+    ("ownerless-season-anyone", False),
+    ("solo-season-anyone-incl-owner", True),
+]
 HIDE_TABLE = [
-    pytest.param(True, 0, None, id="owner-no-other-visible"),
-    pytest.param(True, 1, None, id="owner-one-other-visible"),
-    pytest.param(False, 0, "last_visible_answer", id="not-owner-no-other-visible"),
-    pytest.param(False, 1, None, id="not-owner-one-other-visible"),
-    pytest.param(False, 2, None, id="not-owner-two-other-visible"),
+    pytest.param(
+        solo,
+        others,
+        None if solo or others > 0 else "last_visible_answer",
+        id=f"{row}-{others}-other-visible",
+    )
+    for row, solo in HIDE_ROWS
+    for others in (0, 1, 2)
 ]
 
 
-@pytest.mark.parametrize(("is_owner", "others", "expected"), HIDE_TABLE)
-def test_hide_problem_table_after_reveal(is_owner: bool, others: int, expected: str | None) -> None:
+@pytest.mark.parametrize(("is_solo", "others", "expected"), HIDE_TABLE)
+def test_hide_problem_table_after_reveal(is_solo: bool, others: int, expected: str | None) -> None:
     got = rules().hide_problem(
         revealed=True,
-        is_owner=is_owner,
+        is_solo_season=is_solo,
         is_deleted_season=False,
         answer_is_visible=True,
         other_visible_count=others,
     )
     assert got == expected
+
+
+def test_hide_problem_does_not_ask_whether_the_author_is_the_season_owner() -> None:
+    # 12-10 대표 결정 9: `is_owner` 인자가 없어졌다. 옛 인자로 부르면 TypeError.
+    r = rules()
+    assert "is_owner" not in inspect.signature(r.hide_problem).parameters
+    with pytest.raises(TypeError):
+        r.hide_problem(
+            revealed=True,
+            is_owner=True,
+            is_deleted_season=False,
+            answer_is_visible=True,
+            other_visible_count=0,
+        )
 
 
 @pytest.mark.parametrize(
@@ -496,13 +522,14 @@ def test_hide_problem_table_after_reveal(is_owner: bool, others: int, expected: 
         pytest.param({"revealed": False}, id="before-reveal"),
         pytest.param({"is_deleted_season": True}, id="deleted-season"),
         pytest.param({"answer_is_visible": False}, id="already-private"),
-        pytest.param({"is_owner": True}, id="owner"),
+        pytest.param({"is_solo_season": True}, id="solo-season"),
+        pytest.param({"other_visible_count": 1}, id="one-other-visible"),
     ],
 )
 def test_hide_problem_is_none_when_any_one_condition_is_missing(overrides: dict[str, Any]) -> None:
     kw: dict[str, Any] = {
         "revealed": True,
-        "is_owner": False,
+        "is_solo_season": False,
         "is_deleted_season": False,
         "answer_is_visible": True,
         "other_visible_count": 0,
@@ -512,58 +539,93 @@ def test_hide_problem_is_none_when_any_one_condition_is_missing(overrides: dict[
     assert rules().hide_problem(**kw) is None
 
 
+@pytest.mark.parametrize(
+    ("revealed", "deleted", "visible"),
+    [
+        pytest.param(False, False, True, id="before-reveal"),
+        pytest.param(True, True, True, id="deleted-season"),
+        pytest.param(True, False, False, id="already-private"),
+    ],
+)
+@pytest.mark.parametrize("is_solo", [False, True], ids=["link", "solo"])
+def test_hide_problem_is_none_for_anyone_before_reveal_in_a_deleted_season_or_when_private(
+    revealed: bool, deleted: bool, visible: bool, is_solo: bool
+) -> None:
+    for others in (0, 1):
+        assert (
+            rules().hide_problem(
+                revealed=revealed,
+                is_solo_season=is_solo,
+                is_deleted_season=deleted,
+                answer_is_visible=visible,
+                other_visible_count=others,
+            )
+            is None
+        )
+
+
 @pytest.mark.parametrize("when", list(TIMES), ids=list(TIMES))
 def test_hide_problem_starts_exactly_at_reveal(when: str) -> None:
     r = rules()
     revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
     got = r.hide_problem(
         revealed=revealed,
-        is_owner=False,
+        is_solo_season=False,
         is_deleted_season=False,
         answer_is_visible=True,
         other_visible_count=0,
     )
     assert got == ("last_visible_answer" if REVEALED_AT[when] else None)
+    # 혼자 시즌은 공개 전후 모두 None.
+    assert (
+        r.hide_problem(
+            revealed=revealed,
+            is_solo_season=True,
+            is_deleted_season=False,
+            answer_is_visible=True,
+            other_visible_count=0,
+        )
+        is None
+    )
 
 
 @given(
     revealed=st.booleans(),
-    is_owner=st.booleans(),
+    is_solo=st.booleans(),
     deleted=st.booleans(),
     visible=st.booleans(),
     others=st.one_of(st.integers(0, 1000), st.sampled_from([0, 1, 2])),
 )
 def test_hide_problem_is_last_visible_answer_exactly_when_all_five_hold(
-    revealed: bool, is_owner: bool, deleted: bool, visible: bool, others: int
+    revealed: bool, is_solo: bool, deleted: bool, visible: bool, others: int
 ) -> None:
     got = rules().hide_problem(
         revealed=revealed,
-        is_owner=is_owner,
+        is_solo_season=is_solo,
         is_deleted_season=deleted,
         answer_is_visible=visible,
         other_visible_count=others,
     )
-    blocked = revealed and not is_owner and not deleted and visible and others == 0
+    blocked = revealed and not is_solo and not deleted and visible and others == 0
     assert got == ("last_visible_answer" if blocked else None)
 
 
 @given(
-    is_owner=st.booleans(),
     visible=st.booleans(),
     others=st.integers(0, 50),
     delta_us=st.one_of(st.integers(-(10**12), 10**12), st.sampled_from([-1, 0, 1])),
 )
-def test_a_hide_that_is_allowed_after_reveal_never_ends_a_non_owners_participation(
-    is_owner: bool, visible: bool, others: int, delta_us: int
+def test_a_hide_that_is_allowed_after_reveal_never_ends_participation_outside_a_solo_season(
+    visible: bool, others: int, delta_us: int
 ) -> None:
-    # 성질: 공개 후 지운 시즌이 아니면, 주인이 아닌 참여자는 허용된 나만 보기·지우기로 참여자에서
-    # 빠지지 않는다(보이는 답이 늘 하나 남는다).
+    # 성질: 공개 후 혼자 시즌도 지운 시즌도 아니면, 누구든(시즌 주인 포함) 허용된 나만 보기·지우기로
+    # 참여자에서 빠지지 않는다(보이는 답이 늘 하나 남는다).
     r = rules()
     revealed = r.is_revealed(reveal_at=REVEAL, now=REVEAL + delta_us * ONE_US)
     before_visible = others + (1 if visible else 0)
     problem = r.hide_problem(
         revealed=revealed,
-        is_owner=is_owner,
+        is_solo_season=False,
         is_deleted_season=False,
         answer_is_visible=visible,
         other_visible_count=others,
@@ -579,7 +641,7 @@ def test_a_hide_that_is_allowed_after_reveal_never_ends_a_non_owners_participati
         has_visible_answer=after_visible > 0,
         revealed=revealed,
     )
-    if revealed and not is_owner and was:
+    if revealed and was:
         assert now is True
 
 
@@ -610,5 +672,9 @@ def test_boolean_rules_never_raise_and_return_the_contract_types(
         is_solo_season=a, current_is_private=b, requested_is_private=c
     ) in {None, "solo_season"}
     assert r.hide_problem(
-        revealed=a, is_owner=b, is_deleted_season=c, answer_is_visible=d, other_visible_count=n
+        revealed=a,
+        is_solo_season=b,
+        is_deleted_season=c,
+        answer_is_visible=d,
+        other_visible_count=n,
     ) in {None, "last_visible_answer"}

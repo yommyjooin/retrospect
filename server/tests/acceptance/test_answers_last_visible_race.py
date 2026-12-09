@@ -2,7 +2,8 @@
 (Q0-169h), `DELETE`의 "동시성은 `PATCH`의 계정·시즌 규칙과 같다".
 
 - 같은 계정의 같은 시즌 답들에 대한 `PATCH`·`DELETE`가 동시에 와도(같은 답이든 다른 답이든), 공개 후
-  그 계정(주인 아님, 지운 시즌 아님)의 보이는 답이 처음에 1개 이상이었다면 끝난 뒤 0개가 아니다.
+  그 계정(혼자 시즌 아님, 지운 시즌 아님. 시즌 주인도 같다, 12-10 대표 결정 9)의 보이는 답이 처음에
+  1개 이상이었다면 끝난 뒤 0개가 아니다. 혼자 시즌에는 이 규칙이 들지 않는다.
 - 보이는 답을 0개로 만들었을 요청은 `409 last_visible_answer`이고 아무것도 바꾸지 않는다.
 - 어느 요청도 `503`이 아니다. 잠금의 넓이(계정·시즌 또는 계정)는 보지 않는다(결과만 본다).
 """
@@ -173,3 +174,114 @@ async def test_sharing_again_while_hiding_never_ends_with_zero_visible_answers(
         assert rs[1].status_code == 200, rs[1].text
         assert rs[0].status_code in (200, 409), rs[0].text
         assert await visible_count(auth_db, pair.person.user_id, w.season_id) >= 1
+
+
+# ================================================================ 시즌 주인 (12-10 대표 결정 9)
+
+
+@dataclass
+class OwnerPair:
+    season_id: str
+    pair: Pair
+
+
+def build_owner_race_world(aapi: AnswerApi, n: int, visibility: str = "link") -> list[OwnerPair]:
+    """주인마다 시즌 하나(공개 전 질문 둘)에 주인 자신의 보이는 답 둘. 시계는 공개 시각으로 옮긴다.
+
+    주인 아닌 참여자 하나도 링크 시즌에 답을 둔다(주인 혼자만 있는 시즌이 아님을 보이려고).
+    """
+    tag = uuid.uuid4().hex[:6]
+    reveal = aapi.clock() + timedelta(days=2)
+    out: list[OwnerPair] = []
+    for i in range(n):
+        owner = aapi.person(f"경주시즌주인{tag}{i}")
+        season = aapi.new_season(owner, ["하나", "둘"], reveal_at=reveal, visibility=visibility)
+        code = season["invite_code"]
+        q1, q2 = (q["id"] for q in season["questions"])
+        first = aapi.answer(owner, code, q1, f"주인 첫 답 {i}")
+        second = aapi.answer(owner, code, q2, f"주인 둘 {i}")
+        if visibility == "link":
+            guest = aapi.person(f"경주손님{tag}{i}")
+            aapi.answer(guest, code, q1, f"손님 답 {i}")
+        out.append(OwnerPair(season["id"], Pair(owner, first, second)))
+    aapi.clock.set(reveal)
+    return out
+
+
+@pytest.mark.parametrize("kind", KINDS)
+async def test_a_link_season_owner_hiding_both_visible_answers_at_once_gets_exactly_one_through(
+    aapi: AnswerApi, auth_db: Any, kind: tuple[str, str]
+) -> None:
+    for op in build_owner_race_world(aapi, ROUNDS):
+        pair = op.pair
+        rows = {a["id"]: await answer_row(auth_db, a["id"]) for a in (pair.first, pair.second)}
+        targets = [(kind[0], pair.first["id"]), (kind[1], pair.second["id"])]
+        rs = run_concurrently(
+            [partial(_call, aapi, how, pair.person.token, aid) for how, aid in targets]
+        )
+        statuses = [r.status_code for r in rs]
+        assert 503 not in statuses, [r.text for r in rs]
+        ok = [i for i, r in enumerate(rs) if r.status_code == SUCCESS[targets[i][0]]]
+        refused = [i for i, r in enumerate(rs) if r.status_code == 409]
+        assert len(ok) == 1 and len(refused) == 1, [r.text for r in rs]
+        assert_error(rs[refused[0]], 409, LAST_VISIBLE)
+        loser = targets[refused[0]][1]
+        assert await answer_row(auth_db, loser) == rows[loser]
+        assert await visible_count(auth_db, pair.person.user_id, op.season_id) == 1
+
+
+async def test_many_concurrent_hides_by_a_link_season_owner_never_leave_zero_visible_answers(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    for op in build_owner_race_world(aapi, ROUNDS):
+        pair = op.pair
+        token = pair.person.token
+        calls: list[Callable[[], httpx.Response]] = []
+        for how in ("private", "delete", "private-body"):
+            for aid in (pair.first["id"], pair.second["id"]):
+                calls.append(partial(_call, aapi, how, token, aid))
+        rs = run_concurrently(calls)
+        statuses = [r.status_code for r in rs]
+        assert set(statuses) <= {200, 204, 404, 409}, [r.text for r in rs]
+        assert 409 in statuses, statuses
+        for r in rs:
+            if r.status_code == 409:
+                assert r.json() == {"error": LAST_VISIBLE}
+        assert await visible_count(auth_db, pair.person.user_id, op.season_id) == 1
+
+
+async def test_concurrent_hides_of_a_link_season_owners_only_visible_answer_are_all_409(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    for op in build_owner_race_world(aapi, 3):
+        pair = op.pair
+        # 둘째 답은 미리 지워 첫 답이 마지막 보이는 답이 되게 한다.
+        assert aapi.delete_answer(pair.person.token, pair.second["id"]).status_code == 204
+        token, aid = pair.person.token, pair.first["id"]
+        before = await answer_row(auth_db, aid)
+        calls: list[Callable[[], httpx.Response]] = [
+            partial(_call, aapi, how, token, aid) for how in ("private", "delete") * 4
+        ]
+        rs = run_concurrently(calls)
+        for r in rs:
+            assert_error(r, 409, LAST_VISIBLE)
+        assert await answer_row(auth_db, aid) == before
+
+
+async def test_a_solo_season_owner_can_delete_both_answers_at_once_after_reveal(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # 혼자 시즌에는 마지막 보이는 답 규칙이 들지 않는다: 동시에 지워도 둘 다 204.
+    for op in build_owner_race_world(aapi, ROUNDS, visibility="private"):
+        pair = op.pair
+        token = pair.person.token
+        rs = run_concurrently(
+            [
+                partial(_call, aapi, "delete", token, pair.first["id"]),
+                partial(_call, aapi, "delete", token, pair.second["id"]),
+            ]
+        )
+        assert [r.status_code for r in rs] == [204, 204], [r.text for r in rs]
+        assert await answer_row(auth_db, pair.first["id"]) is None
+        assert await answer_row(auth_db, pair.second["id"]) is None
+        assert await visible_count(auth_db, pair.person.user_id, op.season_id) == 0

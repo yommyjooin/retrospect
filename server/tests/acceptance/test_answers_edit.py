@@ -488,15 +488,18 @@ async def test_delete_succeeds_at_and_after_reveal(
 async def test_an_answer_to_an_after_reveal_question_can_be_edited_and_deleted(
     aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock, when: Any
 ) -> None:
+    # 쓴 계정은 참여자 `me`(보이는 답 `mine`이 하나 더 있다). 12-10 대표 결정 9로 링크 시즌
+    # 주인도 공개 후 마지막 보이는 답을 지울 수 없어서, 주인의 하나뿐인 답으로는 지우기를
+    # 볼 수 없다.
     clock.set(ew.reveal)
-    item = aapi.answer(ew.owner, ew.code, ew.q_after, "공개 뒤 답")
+    item = aapi.answer(ew.me, ew.code, ew.q_after, "공개 뒤 답")
     clock.set(when(ew))
-    got = patched(aapi.patch_answer(ew.owner.token, item["id"], {"body": "고친 공개 뒤 답"}))
+    got = patched(aapi.patch_answer(ew.me.token, item["id"], {"body": "고친 공개 뒤 답"}))
     assert got["body"] == "고친 공개 뒤 답"
     assert got["question_id"] == ew.q_after
     row = await row_of(auth_db, item["id"])
     assert row is not None and row["body"] == "고친 공개 뒤 답"
-    assert aapi.delete_answer(ew.owner.token, item["id"]).status_code == 204
+    assert aapi.delete_answer(ew.me.token, item["id"]).status_code == 204
     assert await row_of(auth_db, item["id"]) is None
 
 
