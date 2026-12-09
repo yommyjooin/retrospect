@@ -246,7 +246,7 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 카카오는 `KAKAO_REST_API_KEY`(카카오 앱 REST API 키), `KAKAO_CLIENT_SECRET`(그 키의 클라이언트 시크릿,
 둘 다 영문자·숫자 1~128자), `KAKAO_REDIRECT_URI`(카카오가 돌려보낼 웹 주소, 카카오 앱에 같은 값을 등록,
 `https://<호스트>/<경로>` 또는 `http://localhost[:포트]/<경로>`, 쿼리·조각 없음)를 시작할 때 읽는다(마이그레이션
-`0011` 이상). 셋 다 맞으면 INFO `Kakao login: on`, 셋 다 없으면 카카오 꺼짐(기록 없음, 로컬·테스트 기본),
+`0012` 이상). 셋 다 맞으면 INFO `Kakao login: on`, 셋 다 없으면 카카오 꺼짐(기록 없음, 로컬·테스트 기본),
 일부만 맞으면 꺼짐과 WARNING 한 줄(`Kakao login is off (<변수 이름> missing or invalid) ...`, 값 없음)이다.
 꺼짐이면 `/auth/kakao/start`, `/auth/kakao/login`, `/me/delete/kakao`는 `503 {"error":"unavailable"}`이다.
 카카오 값은 운영 Secret Manager에만 둔다(`docs/ops/deploy.md`). 카카오 앱 설정은 대표가 한다.
