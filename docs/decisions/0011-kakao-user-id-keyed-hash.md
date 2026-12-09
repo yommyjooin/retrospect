@@ -31,7 +31,7 @@
 
 ## 결과
 
-- 마이그레이션 0012(처음 0011로 계획, #181이 먼저 0011을 써서 바꿈): 열·제약 이름 바꾸기와 CHECK. `kakao_id`에 값이 있으면 실패한다(`contracts/auth.md` "데이터").
+- 마이그레이션 0013(처음 0011로 계획, #181이 0011을, #182가 0012를 먼저 써서 바꿈): 열·제약 이름 바꾸기와 CHECK. `kakao_id`에 값이 있으면 실패한다(`contracts/auth.md` "데이터").
 - 인수 테스트 `test_models.py`의 `kakao_id` 두 곳이 `kakao_hash`로 바뀐다(`acceptance-change`).
 - 할 수 없는 것:
   - 연결 끊기가 실패한 계정을 나중에 다시 끊을 수 없다(`contracts/accounts-delete.md` "대표 결정 (#30)", A).

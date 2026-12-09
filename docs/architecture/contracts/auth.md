@@ -168,7 +168,7 @@
 - `users.kakao_id`를 `users.kakao_hash`로 이름을 바꾼다(`text`, nullable, UNIQUE `uq_users_kakao_hash`). 값은 `PhoneCrypto.kakao_hash(회원번호)`, 소문자 hex 74자다(ADR 0011). 회원번호 원문과 암호문은 어디에도 두지 않는다.
 - CHECK `ck_users_one_login_method`: `num_nonnulls(phone_hash, kakao_hash) <= 1`. 한 계정에 로그인 방법은 많아야 하나다.
 - 한 회원번호에 계정은 많아야 하나다(UNIQUE). 번호 계정에 `kakao_hash`를 채우는 엔드포인트는 없다(계정 합치기 없음).
-- 마이그레이션 `0012`(리비전 id `"0012"`, `down_revision` `"0011"`. #181이 먼저 `0011`을 써서 다음 번호로 바꿨다. 병렬 PR이 또 먼저 쓰면 다음 번호로):
+- 마이그레이션 `0013`(리비전 id `"0013"`, `down_revision` `"0012"`. #181이 먼저 `0011`을, #182(#172)가 먼저 `0012`를 써서 다음 번호로 바꿨다. 병렬 PR이 또 먼저 쓰면 다음 번호로):
   - 올리기: `kakao_id`가 NULL이 아닌 행이 있으면 아무것도 바꾸지 않고 실패한다(오류 문구에는 행 수만). 그 값은 앱이 쓴 적 없는 값이라 해시인지 알 수 없다.
   - 그다음 열 이름 바꾸기, UNIQUE 제약 이름 바꾸기(`uq_users_kakao_id` → `uq_users_kakao_hash`), CHECK `ck_users_one_login_method` 추가.
   - 내리기: CHECK를 지우고 이름을 되돌린다. 잃는 값은 없다(`kakao_hash` 값이 `kakao_id`에 남는다).
