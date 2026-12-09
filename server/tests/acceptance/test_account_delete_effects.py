@@ -385,7 +385,7 @@ async def test_logging_in_again_with_the_same_number_makes_a_new_empty_account(
     }
     assert_error(dapi.get_season(token, w.s_keep["id"]), 404, "not_found")
     resp = dapi.summary(token, w.s_theirs["invite_code"]).json()
-    assert resp["viewer"] == {"is_owner": False, "is_participant": False}
+    assert resp["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
     assert resp["summary"] is None
     listed = dapi.answers_page(token, w.s_theirs["invite_code"])
     assert listed.status_code == 200, listed.text
@@ -489,7 +489,7 @@ def test_a_season_where_i_only_participated_stays_the_same_for_its_owner_and_par
         w.s_theirs["id"]
     ]
     resp = dapi.summary_ok(w.third, w.s_theirs["invite_code"])
-    assert resp["viewer"] == {"is_owner": False, "is_participant": True}
+    assert resp["viewer"] == {"is_owner": False, "is_participant": True, "reveal_seen": False}
     owner_resp = dapi.summary_ok(w.other, w.s_theirs["invite_code"])
     assert owner_resp["viewer"]["is_owner"] is True
 

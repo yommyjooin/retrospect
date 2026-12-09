@@ -1,13 +1,17 @@
 """계약: `docs/architecture/contracts/answers.md` "`PATCH /answers/{answer_id}`",
 "`DELETE /answers/{answer_id}`", "경계와 오류"(수정·삭제).
 
-- PATCH 검사 순서: ① 401 ② UUID 아님·없는 답·보는 계정의 답이 아님 → 같은 `404 not_found`
-  ③ `400 invalid_body` ④ `400 invalid_answer_body`(작성과 같은 규칙)
-  ⑤ 공개 뒤 질문이거나 시즌이 공개면
-  `409 answer_locked`.
-- 성공: `200 {"answer": AnswerItem}`. `body`만 바뀐다. 고치기 전 본문은 어디에도 남지 않는다.
-- DELETE 검사 순서: ① 401 ② 404 ③ 409 answer_locked. 성공 `204`, 행이 지워지고 본문은 남지 않는다.
-- 경계: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
+- PATCH 요청 `{"body"?, "is_private"?}`(#76 3덩어리). 검사 순서: ① 401
+  ② UUID 아님·없는 답·보는 계정의 답이 아님 → 같은 `404 not_found`
+  ③ `400 invalid_body`(JSON 객체 아님·깨짐, `body`·`is_private` 둘 다 없음,
+  `is_private`가 JSON bool 아님) ④ `body` 키가 있으면 `400 invalid_answer_body`
+  (작성과 같은 규칙).
+- 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(`answer_locked` 없음).
+- 성공: `200 {"answer": AnswerItem}`. `body` 키만 보내면 본문만 바뀐다. 고치기 전 본문은 어디에도
+  남지 않는다.
+- DELETE 검사 순서: ① 401 ② 404. 공개 전후·질문 종류 상관없이 성공 `204`, 행이 지워지고 본문은
+  남지 않는다.
+- 나만 보기·다시 남기기(`is_private`)는 `test_answers_private.py`.
 """
 
 from __future__ import annotations
@@ -361,13 +365,38 @@ async def test_patch_with_a_body_that_is_not_a_json_object_is_400_invalid_body(
     assert row is not None and row["body"] == ew.mine["body"]
 
 
-MISSING = object()
+@pytest.mark.parametrize(
+    "payload",
+    [
+        pytest.param({}, id="empty-object"),
+        pytest.param({"text": "다른 키"}, id="other-key-only"),
+        pytest.param({"Body": "대문자 키"}, id="capital-key"),
+    ],
+)
+async def test_patch_without_body_or_is_private_is_400_invalid_body(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, payload: dict[str, Any]
+) -> None:
+    # #76 3덩어리: `body`·`is_private` 키가 둘 다 없으면 `invalid_body`
+    # (전에는 `invalid_answer_body`).
+    assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], payload), 400, "invalid_body")
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == ew.mine["body"]
+
+
+def test_patch_ignores_other_keys_next_to_body(aapi: AnswerApi, ew: EditWorld) -> None:
+    item = patched(
+        aapi.patch_answer(
+            ew.me.token, ew.mine["id"], {"body": "다른 키와 함께", "id": "x", "created_at": "y"}
+        )
+    )
+    assert item["body"] == "다른 키와 함께"
+    assert item["id"] == ew.mine["id"]
+    assert instant(item["created_at"]) == instant(ew.mine["created_at"])
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        pytest.param(MISSING, id="missing"),
         pytest.param(None, id="null"),
         pytest.param(1, id="number"),
         pytest.param(["x"], id="array"),
@@ -381,7 +410,7 @@ MISSING = object()
 async def test_patch_with_an_invalid_body_is_400_invalid_answer_body_and_changes_nothing(
     aapi: AnswerApi, auth_db: Any, ew: EditWorld, body: object
 ) -> None:
-    payload: dict[str, Any] = {} if body is MISSING else {"body": body}
+    payload: dict[str, Any] = {"body": body}
     assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], payload), 400, "invalid_answer_body")
     row = await row_of(auth_db, ew.mine["id"])
     assert row is not None and row["body"] == ew.mine["body"]
@@ -394,7 +423,7 @@ async def test_patch_with_an_unpaired_surrogate_is_400_invalid_answer_body(
     assert_error(r, 400, "invalid_answer_body")
 
 
-# ---------------------------------------------------------------- ⑤ 잠김
+# ------------------------------------------------------- 공개 전후 (#76 3덩어리: 잠김 없음)
 
 
 def test_patch_and_delete_succeed_one_microsecond_before_reveal(
@@ -405,56 +434,86 @@ def test_patch_and_delete_succeed_one_microsecond_before_reveal(
     assert aapi.delete_answer(ew.me.token, ew.mine["id"]).status_code == 204
 
 
+AT_AND_AFTER_REVEAL = [
+    pytest.param(lambda w: w.reveal, id="at-reveal"),
+    pytest.param(lambda w: w.reveal + ONE_US, id="1us-after"),
+    pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+]
+
+
+@pytest.mark.parametrize("when", AT_AND_AFTER_REVEAL)
+async def test_patch_succeeds_at_and_after_reveal_and_others_read_the_new_body_next(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock, when: Any
+) -> None:
+    clock.set(when(ew))
+    aapi.relogin(ew.me)
+    aapi.relogin(ew.other)
+    r = aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "  공개 후 고침  "})
+    assert "answer_locked" not in r.text
+    item = patched(r)
+    assert item["body"] == "공개 후 고침"
+    assert instant(item["created_at"]) == instant(ew.mine["created_at"])
+    row = await row_of(auth_db, ew.mine["id"])
+    assert row is not None and row["body"] == "공개 후 고침"
+    # 공개 후 남긴 답을 고치면 볼 수 있는 계정이 그다음 요청부터 새 본문을 읽는다.
+    seen = {a["id"]: a["body"] for a in aapi.answers_all(ew.other, ew.code)}
+    assert seen[ew.mine["id"]] == "공개 후 고침"
+
+
+@pytest.mark.parametrize("when", AT_AND_AFTER_REVEAL)
+async def test_delete_succeeds_at_and_after_reveal(
+    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock, when: Any
+) -> None:
+    clock.set(when(ew))
+    aapi.relogin(ew.me)
+    aapi.relogin(ew.other)
+    r = aapi.delete_answer(ew.me.token, ew.mine["id"])
+    assert r.status_code == 204, r.text
+    assert r.content == b""
+    assert await row_of(auth_db, ew.mine["id"]) is None
+    assert ew.mine["id"] not in {a["id"] for a in aapi.answers_all(ew.other, ew.code)}
+
+
 @pytest.mark.parametrize(
     "when",
     [
         pytest.param(lambda w: w.reveal, id="at-reveal"),
-        pytest.param(lambda w: w.reveal + ONE_US, id="1us-after"),
         pytest.param(lambda w: w.reveal + timedelta(days=20), id="after"),
+        pytest.param(lambda w: w.reveal - ONE_US, id="clock-back-1us-before"),
+        pytest.param(lambda w: w.reveal - timedelta(days=1), id="clock-back-1-day-before"),
     ],
 )
-async def test_patch_and_delete_are_409_answer_locked_from_reveal(
+async def test_an_answer_to_an_after_reveal_question_can_be_edited_and_deleted(
     aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock, when: Any
-) -> None:
-    clock.set(when(ew))
-    assert_error(
-        aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "늦은 고침"}), 409, "answer_locked"
-    )
-    assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 409, "answer_locked")
-    row = await row_of(auth_db, ew.mine["id"])
-    assert row is not None and row["body"] == ew.mine["body"]
-
-
-async def test_an_answer_to_an_after_reveal_question_is_locked_even_if_the_clock_goes_back(
-    aapi: AnswerApi, auth_db: Any, ew: EditWorld, clock: FakeClock
 ) -> None:
     clock.set(ew.reveal)
     item = aapi.answer(ew.owner, ew.code, ew.q_after, "공개 뒤 답")
-    for when in (ew.reveal, ew.reveal - ONE_US, ew.reveal - timedelta(days=1)):
-        clock.set(when)
-        assert_error(
-            aapi.patch_answer(ew.owner.token, item["id"], {"body": "고침"}), 409, "answer_locked"
-        )
-        assert_error(aapi.delete_answer(ew.owner.token, item["id"]), 409, "answer_locked")
+    clock.set(when(ew))
+    got = patched(aapi.patch_answer(ew.owner.token, item["id"], {"body": "고친 공개 뒤 답"}))
+    assert got["body"] == "고친 공개 뒤 답"
+    assert got["question_id"] == ew.q_after
     row = await row_of(auth_db, item["id"])
-    assert row is not None and row["body"] == "공개 뒤 답"
+    assert row is not None and row["body"] == "고친 공개 뒤 답"
+    assert aapi.delete_answer(ew.owner.token, item["id"]).status_code == 204
+    assert await row_of(auth_db, item["id"]) is None
 
 
-def test_patch_checks_body_before_lock(aapi: AnswerApi, ew: EditWorld, clock: FakeClock) -> None:
+def test_after_reveal_patch_still_checks_body_rules_in_order(
+    aapi: AnswerApi, ew: EditWorld, clock: FakeClock
+) -> None:
     clock.set(ew.reveal)
     assert_error(aapi.patch_answer_raw(ew.me.token, ew.mine["id"], b"{"), 400, "invalid_body")
     assert_error(
         aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": ""}), 400, "invalid_answer_body"
     )
-    assert_error(
-        aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "ok"}), 409, "answer_locked"
-    )
+    r = aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "ok"})
+    assert patched(r)["body"] == "ok"
 
 
 # ---------------------------------------------------------------- 성질
 
 
-def test_editing_my_answer_is_allowed_exactly_before_reveal_at_any_time(
+def test_editing_my_answer_is_allowed_at_any_time_before_or_after_reveal(
     aapi: AnswerApi, ew: EditWorld, clock: FakeClock
 ) -> None:
     start = clock.now
@@ -474,14 +533,11 @@ def test_editing_my_answer_is_allowed_exactly_before_reveal_at_any_time(
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )
     def check(offset: int) -> None:
-        now = clock.set(start + offset * ONE_US)
+        clock.set(start + offset * ONE_US)
         new = f"시각 {offset}"
         r = aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": new})
-        if now < ew.reveal:
-            assert patched(r)["body"] == new
-            state["body"] = new
-        else:
-            assert_error(r, 409, "answer_locked")
+        assert patched(r)["body"] == new
+        state["body"] = new
         clock.set(ew.reveal)
         mine = [a for a in aapi.answers_all(ew.me, ew.code) if a["is_mine"]]
         assert [a["body"] for a in mine] == [state["body"]]

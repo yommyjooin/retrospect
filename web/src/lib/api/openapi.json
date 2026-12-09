@@ -38,6 +38,11 @@
             "title": "Is Mine",
             "type": "boolean"
           },
+          "is_private": {
+            "description": "나만 보는 답인지. 남의 나만 보는 답은 오지 않으므로 남의 답은 늘 false",
+            "title": "Is Private",
+            "type": "boolean"
+          },
           "question_id": {
             "format": "uuid",
             "title": "Question Id",
@@ -51,7 +56,8 @@
           "author_icon",
           "created_at",
           "body",
-          "is_mine"
+          "is_mine",
+          "is_private"
         ],
         "title": "AnswerItem",
         "type": "object"
@@ -616,6 +622,22 @@
         "title": "QuestionSummary",
         "type": "object"
       },
+      "RevealSeenResult": {
+        "additionalProperties": false,
+        "properties": {
+          "reveal_seen_at": {
+            "description": "처음 기록한 시각",
+            "format": "date-time",
+            "title": "Reveal Seen At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reveal_seen_at"
+        ],
+        "title": "RevealSeenResult",
+        "type": "object"
+      },
       "SavedNickname": {
         "additionalProperties": false,
         "properties": {
@@ -893,11 +915,17 @@
           "is_participant": {
             "title": "Is Participant",
             "type": "boolean"
+          },
+          "reveal_seen": {
+            "description": "이 시즌의 연출 본 기록이 있는지(답을 모두 지워도 남음)",
+            "title": "Reveal Seen",
+            "type": "boolean"
           }
         },
         "required": [
           "is_owner",
-          "is_participant"
+          "is_participant",
+          "reveal_seen"
         ],
         "title": "SummaryViewer",
         "type": "object"
@@ -936,6 +964,7 @@
   "paths": {
     "/answers/{answer_id}": {
       "delete": {
+        "description": "내 답 지우기. 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다.",
         "operationId": "delete_answers__answer_id__delete",
         "parameters": [
           {
@@ -991,16 +1020,6 @@
             },
             "description": "`not_found`"
           },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`answer_locked`"
-          },
           "503": {
             "content": {
               "application/json": {
@@ -1015,6 +1034,7 @@
         "summary": "Delete"
       },
       "patch": {
+        "description": "고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.",
         "operationId": "edit_answers__answer_id__patch",
         "parameters": [
           {
@@ -1031,16 +1051,17 @@
           "content": {
             "application/json": {
               "schema": {
+                "description": "`body`·`is_private` 중 하나 이상(둘 다 없으면 `invalid_body`)",
                 "properties": {
                   "body": {
                     "description": "앞뒤 공백을 지운 1-2000자",
-                    "title": "Body",
                     "type": "string"
+                  },
+                  "is_private": {
+                    "description": "true 나만 보기, false 다시 남기기",
+                    "type": "boolean"
                   }
                 },
-                "required": [
-                  "body"
-                ],
                 "title": "AnswerEdit",
                 "type": "object"
               }
@@ -1107,16 +1128,6 @@
               }
             },
             "description": "`not_found`"
-          },
-          "409": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            },
-            "description": "`answer_locked`"
           },
           "503": {
             "content": {
@@ -2003,7 +2014,7 @@
                 }
               }
             },
-            "description": "`nickname_required`, `question_closed`, `question_not_open`, `already_answered`, `season_full`"
+            "description": "`nickname_required`, `question_not_open`, `already_answered`, `season_full`"
           },
           "503": {
             "content": {
@@ -2017,6 +2028,105 @@
           }
         },
         "summary": "Create"
+      }
+    },
+    "/invites/{code}/reveal-seen": {
+      "post": {
+        "description": "연출 본 기록. 요청 본문은 보지 않는다.",
+        "operationId": "reveal_seen_invites__code__reveal_seen_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "code",
+            "required": true,
+            "schema": {
+              "title": "Code",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealSeenResult"
+                }
+              }
+            },
+            "description": "이미 기록됨(처음 값)"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevealSeenResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`, `not_participant`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_revealed`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Reveal Seen"
       }
     },
     "/invites/{code}/summary": {

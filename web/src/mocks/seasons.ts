@@ -482,7 +482,7 @@ const inviteHandlers = [
 		if (summary) state.newAnswersShown = true;
 		return HttpResponse.json({
 			season: season(),
-			viewer: { is_owner: false, is_participant: participant() },
+			viewer: { is_owner: false, is_participant: participant(), reveal_seen: false },
 			summary
 		});
 	})

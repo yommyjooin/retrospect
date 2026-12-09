@@ -31,6 +31,8 @@ server/app/
 - 기능 사이 방향은 한쪽이다: accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
 - 위 규칙은 CI의 `import-linter`(`uv run lint-imports`, 설정은 `server/pyproject.toml` `[tool.importlinter]`)가 검사한다.
 - 판정 규칙(누가, 언제, 무엇을 보고 쓸 수 있나)은 `rules.py`의 순수 함수로 둔다. 인자는 이미 읽은 값과 `now`뿐이다. DB, 세션, 시계 호출, HTTP 객체를 쓰지 않는다. `service.py`는 데이터를 읽어 이 함수에 묻고, 같은 판정을 다른 곳에서 다시 쓰지 않는다. 테스트는 DB 없이 경우의 수를 표로 돌린다(ADR 0008 12-07 보충, #76의 남은 덩어리부터. 이미 머지된 코드는 그 판정을 고칠 때 옮긴다).
+  - 판정을 쿼리 안으로 옮겨야 할 때(본문을 가져와 파이썬에서 거르면 안 되는 목록 WHERE, 한 스냅샷에서 닉네임 행을 고르는 식)는 그 식을 함수 하나(`_` 이름)에 두고 "규칙의 사본"이라고 주석에 적고, `tests/unit/`에서 DB로 모든 경우가 규칙 함수와 같은지 묶는다(#76 3덩어리: answers `_scope_where` = `can_read_answer`, `_can_view_sql` = `can_view_season`).
+  - `rules.py`는 같은 기능 안에서만 import하고(`import-linter` protected), 뮤테이션 대상이다(`[tool.mutmut] only_mutate`).
 - 테이블 정의는 `app/db/models.py` 한 곳에 둔다(마이그레이션과 기반 계약이 쓰는 경로).
 - 같은 일을 하는 코드는 한 벌만 둔다(잠금, 오류 응답, 본문 읽기, OpenAPI 도우미). #46에서 옮겼다.
 

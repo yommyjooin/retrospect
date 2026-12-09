@@ -135,7 +135,11 @@ allowed_importers = ["app.features.seasons"]
 [[tool.importlinter.contracts]]
 name = "answers 내부 모듈은 answers 안에서만"
 type = "protected"
-protected_modules = ["app.features.answers.api", "app.features.answers.service"]
+protected_modules = [
+    "app.features.answers.api",
+    "app.features.answers.rules",
+    "app.features.answers.service",
+]
 allowed_importers = ["app.features.answers"]
 
 [[tool.importlinter.contracts]]
@@ -198,6 +202,8 @@ source_paths = ["app/"]
 # #46: 규칙 모듈은 코어(locks, clock, limits, text)와 기능별 service.py다. app/core/http.py와
 # app/core/openapi.py는 옮기기 전(app/api/*)처럼 대상 밖이다.
 # app/features/auth/web_session.py: 인증 출처·CSRF·쿠키 규칙(#80). 보안 규칙이라 함께 뮤테이션한다.
+# app/features/*/rules.py: 보고 쓸 수 있나 판정 규칙(#76 3덩어리, backend.md 0절). 공개 전 답을 지키는
+# 판정이 모이는 곳이라 함께 뮤테이션한다.
 # app/features/client_reports/api.py: 보고 거르기·횟수 창·UA 규칙(#80 항목 8). 개인정보 거르기라 함께.
 only_mutate = [
     "app/core/locks.py",
@@ -205,6 +211,7 @@ only_mutate = [
     "app/core/limits.py",
     "app/core/text.py",
     "app/features/*/service.py",
+    "app/features/*/rules.py",
     "app/features/auth/web_session.py",
     "app/features/client_reports/api.py",
     "app/security/*",
