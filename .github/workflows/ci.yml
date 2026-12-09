@@ -354,7 +354,7 @@ jobs:
             grep -q "acceptance/flow-01/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 흐름 04(#171)
-          for f in entry create-steps create-errors after-create manage principles; do
+          for f in entry create-steps create-errors after-create manage manage-fields principles; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 계정 삭제(#171)
