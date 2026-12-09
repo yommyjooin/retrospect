@@ -1,9 +1,10 @@
 // 나만 보기: 확인 시트(4-3, 공개 전 문장), 이제 나만 봐요(4-4), 질문 줄 이름(4-5), 나만 보는 답 글쓰기(4-6: 머리 "저장", 아래 줄 "다시 남기기",
 // 빈 채로 저장), 나만 보기로 저장했어요(4-6B), 다시 남겼어요(4-7).
 // 명세: design/current/flow-02-before.md 4-3–4-7·"문구" 40–43, docs/design/flows.md 3절 분기표·"나만 보기와 다시 남기기",
-// 이슈 #168 결정 댓글(임시 이름: AnswerItem.is_private, PATCH /answers/{answer_id} {"body"?, "private"?}).
+// 계약 contracts/answers.md(#76 3덩어리, #181: AnswerItem.is_private, PATCH /answers/{answer_id} {"body"?, "is_private"?}).
+// 나만 보기 = {"is_private": true}, 저장 = {"body"}, 다시 남기기 = {"body", "is_private": false}. 화면은 계약 키만 보낸다(#190).
 import { expect, test, type Page } from '@playwright/test';
-import { installApi, q, type FakeApi } from './fake-api';
+import { installApi, nonContractPatchKeys, q, type FakeApi } from './fake-api';
 import {
 	PRIVATE_DESC_AFTER,
 	PRIVATE_DESC_BEFORE,
@@ -74,7 +75,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		});
 	}
 
-	test('choosing_private_sends_private_true_and_returns_to_the_yard_with_now_only_me', async ({ page }) => {
+	test('choosing_private_sends_is_private_true_and_returns_to_the_yard_with_now_only_me', async ({ page }) => {
 		const api = await installApi(page, {
 			mine: [{ question: 0, body: OLD }],
 			others: ['몽글']
@@ -88,7 +89,11 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		const patches = api.callsTo('PATCH /answers/{answer_id}');
 		expect(patches).toHaveLength(1);
 		expect(patches[0]?.path).toBe(`/answers/${id}`);
-		expect(patchBodies(api)[0]?.['private']).toBe(true);
+		const body = patchBodies(api)[0] ?? {};
+		expect(body['is_private']).toBe(true);
+		// 나만 보기에 지금 글(body)이 같이 가도 된다(❓Q3-12 B). 그 밖의 키는 보내지 않는다
+		expect(nonContractPatchKeys(body)).toEqual([]);
+		if ('body' in body) expect(body['body']).toBe(OLD);
 		expect(api.mine[0]?.is_private).toBe(true);
 		// 4-4: 내 사람은 눈길에 남는다
 		await expect(meButton(page, '털실')).toHaveCount(1);
@@ -120,7 +125,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 });
 
 test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
-	const PRIVATE = [{ question: 0, body: OLD, private: true }];
+	const PRIVATE = [{ question: 0, body: OLD, is_private: true }];
 
 	test('private_answer_opens_filled_with_save_in_the_head_and_leave_again_in_one_line', async ({ page }) => {
 		await installApi(page, { mine: PRIVATE });
@@ -179,8 +184,9 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		expect(patches[0]?.path).toBe(`/answers/${id}`);
 		const body = patchBodies(api)[0] ?? {};
 		expect(body['body']).toBe(NEW);
-		// 나만 보는 채로(#168): private: false를 보내면 다시 남기기다
-		expect(body['private']).not.toBe(false);
+		// 나만 보는 채로: 저장은 {"body"}다. is_private: false를 보내면 다시 남기기다
+		expect(body['is_private']).not.toBe(false);
+		expect(nonContractPatchKeys(body)).toEqual([]);
 		expect(api.mine[0]?.is_private).toBe(true);
 		await openSheet(page);
 		await expect(privateRow(page, q(0))).toBeVisible();
@@ -212,7 +218,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(1);
 	});
 
-	test('leave_again_sends_the_text_with_private_false_and_says_left_again', async ({ page }) => {
+	test('leave_again_sends_the_text_with_is_private_false_and_says_left_again', async ({ page }) => {
 		const api = await installApi(page, { mine: PRIVATE, others: ['몽글'] });
 		await openYard(page);
 		await openRow(page, (p) => privateRow(p, q(0)));
@@ -222,7 +228,8 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await expectBackInYard(page);
 		const patches = patchBodies(api);
 		expect(patches).toHaveLength(1);
-		expect(patches[0]).toMatchObject({ body: NEW, private: false });
+		expect(patches[0]).toMatchObject({ body: NEW, is_private: false });
+		expect(nonContractPatchKeys(patches[0])).toEqual([]);
 		expect(api.mine[0]?.is_private).toBe(false);
 		await expect(meButton(page, '털실')).toHaveCount(1);
 		await openSheet(page);
@@ -240,8 +247,9 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
 		const bodies = patchBodies(api);
-		expect(bodies[0]?.['private']).toBe(true);
-		expect(bodies.at(-1)?.['private']).toBe(false);
+		expect(bodies[0]?.['is_private']).toBe(true);
+		expect(bodies.at(-1)?.['is_private']).toBe(false);
+		for (const b of bodies) expect(nonContractPatchKeys(b)).toEqual([]);
 		expect(api.mine[0]?.is_private).toBe(false);
 	});
 });
