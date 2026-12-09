@@ -106,13 +106,11 @@ describe('모의 API', () => {
 		const patch = (body: unknown) => api.request('PATCH', '/answers/{answer_id}', { params: { answer_id: id }, body });
 		expect((await patch({})).data).toEqual({ error: 'invalid_body' });
 		expect((await patch({ is_private: 'yes' })).data).toEqual({ error: 'invalid_body' });
-		// 옛 임시 이름(private)만 보내면 두 키가 다 없는 것과 같다(계약: 다른 키는 무시)
-		expect((await patch({ private: true })).data).toEqual({ error: 'invalid_body' });
+		// 계약 키 밖의 키만 보내면 두 키가 다 없는 것과 같다(계약: 다른 키는 무시)
+		expect((await patch({ visible: false })).data).toEqual({ error: 'invalid_body' });
 		expect((await patch({ is_private: true })).data).toMatchObject({ answer: { is_private: true, body: '바다 앞 작은 카페' } });
 		expect((await patch({ body: '고친 글' })).data).toMatchObject({ answer: { is_private: true, body: '고친 글' } });
-		expect((await patch({ body: '다시', private: true, is_private: false })).data).toMatchObject({
-			answer: { is_private: false, body: '다시' }
-		});
+		expect((await patch({ body: '다시', is_private: false })).data).toMatchObject({ answer: { is_private: false, body: '다시' } });
 	});
 
 	it('새 답 반짝임 흉내(#190): 앞 요약에서 60초가 지난 요약만 has_new_answers: true, 곧바로 다음은 false', async () => {
