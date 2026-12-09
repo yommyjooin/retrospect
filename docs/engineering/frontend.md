@@ -11,9 +11,9 @@ web/src/
     features/
       auth/             # 인증번호 입력, 세션
       season/           # 시즌 만들기, 내 시즌
-      answer/           # 답 쓰기, 트리, 공개일 화면
+      answer/           # 답 쓰기, 공개 후 읽기 시트·넘겨보기 자리(#201), 공개일 화면
       account/          # 닉네임, 계정 삭제
-      yard/             # 마당: 장면 위 머리·말풍선·반짝임·초대 링크 보내기(#168)
+      yard/             # 마당: 장면 위 머리·말풍선·반짝임·초대 링크 보내기(#168), 공개 후 마당 얼굴 장식(RevealedYard, #201)
     ui/                 # 디자인 시스템: 버튼, 카드, 시트, 입력칸 (designer 산출물)
     scene/              # 장면 엔진: 픽셀 그림, 자리 계산, 그리기, 이미지 굽기
     platform/           # 플랫폼 어댑터: 웹/앱 차이(진동, 공유, 사진첩, 토큰, 딥링크)
@@ -34,7 +34,7 @@ web/src/
 - CI 웹 작업이 `npm run api:types`를 돌리고 `git diff --exit-code`로 두 파일이 커밋과 같은지 본다. 서버 코드를 고친 PR이 스냅샷을 고치지 않으면 CI가 실패한다.
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
-- 계약 전 임시 이름(#168): 서버 계약이 아직 없는 필드·요청 모양은 기능 폴더의 `pending-wire.ts` 한 곳에서 생성 타입에 덧붙인다. 지금은 `features/answer/pending-wire.ts`의 `summary.has_new_answers` 하나다. 계약이 생기면 타입을 다시 생성하고 이 파일을 줄인다(#190: 나만 보기 `AnswerItem.is_private`와 `PATCH /answers/{answer_id}` `{"body"?, "is_private"?}`는 계약 #181이 생겨 생성 타입 `AnswerItemWire`·`AnswerPatchWire`로 옮겼다).
+- 계약 전 임시 이름(#168): 서버 계약이 아직 없는 필드·요청 모양은 기능 폴더의 `pending-wire.ts` 한 곳에서 생성 타입에 덧붙인다. 지금은 `features/answer/pending-wire.ts`의 `summary.has_new_answers`와 `summary.ornament_roster`(#201, 얼굴 장식 명단 `[{nickname, icon, is_me}]`, 공개 전·함께하지 않은 사람은 `null`, C-63, #76에 남김) 둘이다. 계약이 생기면 타입을 다시 생성하고 이 파일을 줄인다(#190: 나만 보기 `AnswerItem.is_private`와 `PATCH /answers/{answer_id}` `{"body"?, "is_private"?}`는 계약 #181이 생겨 생성 타입 `AnswerItemWire`·`AnswerPatchWire`로 옮겼다).
 - 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `account.ts` 계정 삭제)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
   - 로그인(`auth.ts`)
@@ -83,6 +83,7 @@ web/src/
     - 답에 `is_private`가 있다(내 답에서만 true). (#168)
     - `PATCH /answers/{id}`는 계약 `{"body"?, "is_private"?}`를 받는다(나만 보기·저장·다시 남기기, 다른 키는 무시). (#190)
     - `PATCH` 본문에 "실패"가 있으면 한 번 503. (#168)
+  - 공개 후 마당(#201): 모의 요약(`seasons.ts`)은 아직 `ornament_roster`를 주지 않는다. 읽는 사람 마당의 얼굴 장식은 e2e 가짜 API(`tests/acceptance/flow-03/fake-api.ts`)로만 본다. (#201)
   - 계정 삭제(`account.ts`)
     - 미리 보기: 모의 내 시즌 중 남의 답이 없는 시즌은 함께 지워지는 시즌, 있는 시즌은 주인 없이 남는 시즌. (#171)
     - 삭제 인증번호 `123456`이 맞다(204, 로그아웃). (#171)
@@ -129,6 +130,7 @@ web/src/
 - CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89, #118, #171): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 아홉 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `nickname-face`, `privacy`, `principles`), 흐름 04 여섯 파일(#171: `entry`, `create-steps`, `create-errors`, `after-create`, `manage`, `principles`), 계정 삭제 `account-delete/delete.e2e.ts`(#171)가 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
 - 화면 흐름(#89, #116·#118·#123): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기: 서버 얼굴 후보 + `POST /me/profile`), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 처음 불러오기 실패는 한 화면에 한 줄만 까닭(응답 없음 / 서버 오류·20초 시간 초과)으로 나눈다. 로그인 전·남기기 전 마당은 `people_count`만큼 뒷모습. 조립은 routes, 규칙은 `features/season`(시즌), `features/yard`(마당·말풍선·반짝임·초대 링크, #168), `features/answer`(질문 시트·글쓰기·남기기(코드 `hang.ts`)·나만 보기·쓰던 글), `features/auth`(로그인 상태·로그인 시트·처음 짓기 얼굴 고르기 `faces.ts`와 정책 `face-policy.ts`, 얼굴 임시 저장 `iconDraft`. 얼굴 안내 46–49(대표 12-07 2차): `icon_taken`은 토스트 46 뒤 "새 얼굴: …", 후보 429는 60초 이하 "다른 얼굴" 안 남은 시간(47)·61초 이상 버튼 아래 `.faceslot` 기다림 꼬리표(48), 처음 후보 실패 + 기기 얼굴 없음은 같은 `.faceslot`에 49(`role="alert"`, 저장 꺼짐). `profile_exists`는 안내 없음. 로그인·닉네임 단계 칸 아래 오류는 끊김 27, 그 밖 28), 사람 그림은 `scene/sprites/person/`(그리기 `PersonIcon.svelte`, 뒷모습 `back.ts`). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)", `web-client-scene.md` 3절.
+- 화면 흐름 03 ①(#201, `design/current/flow-03-reveal.md` 2-1–2-7·3-x·6-x): 기기 시계가 `reveal_at`을 지난 링크 시즌은 `RevealedYard`(불 켜진 트리 + 얼굴 장식) + `ReadSheet`(읽기 시트)를 그린다. 읽는 사람(함께한 사람·시즌 주인)은 `summary.ornament_roster`마다 장식 하나(이름 = 닉네임, 내 것은 "{닉네임}(나)", Tab 순서 가나다)이고, 누르면 이름표, 같은 장식을 다시 누르거나 이름표를 누르면 그 사람의 답(`AnswerFlip`, 넘겨보기 모양은 ② 몫). 함께하지 않은 사람은 무작위 얼굴("얼굴 장식") + 말풍선 "답을 하나 남기면 누구인지 보여요"이고 답·닉네임이 화면에 없다. 읽기 시트는 [질문 | 함께한 사람] 칸, 답 목록은 `GET /invites/{code}/answers`를 끝 페이지까지(`loadSeasonAnswers`). 시즌 주인 머리 ←도 "시즌 목록으로". 연출(③)·넘겨보기(②)·16명 이상(④)은 없다.
 - 화면 흐름 02(#168, `design/current/flow-02-before.md`): 로그인한 사람의 마당 머리는 ←("시즌 목록으로", 지금은 `/`로) · 시즌 이름(두 줄까지, 넘치면 "…") · 공유 버튼("초대 링크 보내기", 기기 공유 창, 없으면 주소 복사 + 토스트). 사람을 누르면 그 사람 위 말풍선(같은 사람을 다시 누르거나 빈 곳이면 닫힘). 질문 시트 [질문]은 내 답 목록(`GET /invites/{code}/answers`)으로 "쓰기"/"내 답"/나만 보는 답 줄 이름을 정하고, 그 요청이 실패하면 칸 안 2-6("질문을 불러오지 못했어요." + "다시 시도하기"). [함께한 사람]은 시즌 요약으로 따로: 남기기 전 한 줄 + 초대 링크, 남긴 뒤 나 → 가나다순 + 초대 링크, 줄을 누르면 시트가 닫히고 마당에 말풍선 + 반짝. 글쓰기는 새 답 / 고치기("나만 보기로 바꾸기" → 확인 시트 `PrivateSheet`) / 나만 보는 답(머리 "저장", 아래 줄 "나만 보는 답이에요 · 다시 남기기"). 기록은 `{sheet, writer, confirm}`까지 쌓고, 해내면 한 번에 마당으로 돌아와 토스트(남겼어요·고쳐 남겼어요·이제 나만 봐요·나만 보기로 저장했어요·다시 남겼어요). 실패는 모두 글쓰기 띠 "남기지 못했어요. 다시 남겨 주세요."(나만 보기 실패는 확인 시트를 닫고 띠). 요청 본문은 계약 키만: 나만 보기 `{"is_private": true}`(고치던 글을 싣지 않고 그 글은 기기에 남는다, ❓Q3-12), 저장·고쳐 남기기 `{"body"}`, 다시 남기기 `{"body", "is_private": false}`(#190). 반짝임(`features/yard/sparkle.ts`): 새 답(들어올 때 트리 아래, `summary.has_new_answers`), 내 사람(남김·고쳐 남김·다시 남김만).
 - 화면 흐름(#171, 흐름 04·계정 삭제): 첫 주소 "새 시즌 만들기" → (로그인 전이면 만들기용 로그인 시트) → `/seasons/new` 4단계(진행 막대·단계 번호 없음, 기기 날짜·시각 선택기만) → 마당 + 초대 시트(혼자 시즌은 마당만). 시즌 주인 마당 머리 `OwnerHead`(← | 이름 | 공유 | 관리, `features/yard/Yard.svelte`의 `head` 자리에 끼운다), `/i/[code]/manage` 시즌 관리(닫기·다시 열기·지우기), `/more/delete` 계정 삭제(마지막 지우기 버튼 없음, 6자리면 저절로 확인). 서버 계약 전 요청·응답 이름은 `features/season/manage-wire.ts` 한 파일. 화면을 옮긴 뒤 토스트는 `lib/ui/notice`. 세부는 `docs/architecture/web-client.md` 1-2 "적용(#171)".
 - 테스트 파일: 기능·부품 단위 테스트는 같은 폴더의 `*.test.ts`, 원칙 검사는 `tests/rules/`, 화면 검사는 `tests/e2e/`, 인수 테스트는 `tests/acceptance/`(test-designer).
