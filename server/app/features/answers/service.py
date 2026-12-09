@@ -864,8 +864,8 @@ async def update_answer(
 
 async def delete_answer(session: AsyncSession, mine: MyAnswer, *, now: datetime) -> Refused | None:
     """내 답 행을 지운다. 공개 후 마지막 보이는 답이면(혼자 시즌은 제외, 시즌 주인도 같다)
-    지우지 않고 `last_visible_answer`(`rules.hide_problem`, #176). 나만 보는 답은 언제든 지운다. 연출 본 기록은
-    건드리지 않는다. 호출자가 계정 행을 `FOR UPDATE`로 잡았다(모듈 설명).
+    지우지 않고 `last_visible_answer`(`rules.hide_problem`, #176). 나만 보는 답은 언제든 지운다.
+    연출 본 기록은 건드리지 않는다. 호출자가 계정 행을 `FOR UPDATE`로 잡았다(모듈 설명).
     """
     require_aware(now)
     problem = _hide_problem(mine, now)

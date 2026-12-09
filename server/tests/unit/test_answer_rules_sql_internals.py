@@ -284,7 +284,8 @@ async def test_update_answer_changes_only_the_given_keys(
         created_at = before.created_at
         mine = await answering.find_my_answer(s, answer_id, me)
         assert mine is not None
-        view = await answering.update_answer(s, mine, body=body, is_private=is_private, now=T0)
+        # 공개 전: 마지막 보이는 답 규칙(결정 9, 주인 포함)이 끼어들지 않게 한다.
+        view = await answering.update_answer(s, mine, body=body, is_private=is_private, now=T0 - US)
     assert isinstance(view, answering.AnswerView)
     assert (view.body, view.is_private) == after
     async with sm() as s:
