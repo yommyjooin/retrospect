@@ -1,7 +1,8 @@
 // 시즌 관리(/i/{code}/manage): 상태별 줄과 맨 아래 버튼, 공개일 바꾸기(지금 + 1시간), "누가" 바꾸기·잠금, 질문 정리(지우기 확인,
 // 마지막 질문, 보관·다시 보이기 30개), 시즌 닫기·지우기(지우는 사이 남김 → 닫기 확인 시트).
 // 명세: flows 10-B 표·"누가" 줄의 경계, 10-C 규칙·화면 순서·분기표, 6 "공개일 바꾸기", 5 확정 표·분기표·"지울 때 확인 시트",
-// 0-15(혼자 시즌은 초대 줄 없음), 시안 C-1–C-23, #171 모의 이름(SeasonDetail 더하는 키, PATCH·POST·DELETE).
+// 0-15(혼자 시즌은 초대 줄 없음), 시안 C-1–C-23, seasons 계약 #172(PUT /seasons/{id}/reveal-at·visibility),
+// #171 임시 이름(SeasonDetail 더하는 키, 질문 정리·닫기·지우기). #194에서 공개일·누가를 계약 요청으로 바꿈(README "변경 기록").
 // 문구는 대부분 추천이라 구조(대화 상자, 버튼 이름, 요청)로 본다. 버튼·줄 이름은 README "공개 이름" 표.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NOW, installApi, q, type FakeApi, type SeedSeason } from './fake-api';
@@ -152,17 +153,21 @@ test.describe('changing the reveal date', () => {
 		await setDateTime(sheet, today, '13:00');
 		await sheet.getByRole('button', { name: '저장', exact: true }).click();
 		await expect(sheet).toHaveCount(0);
-		const last = api.callsTo('PATCH /seasons/{id}').at(-1)?.body as { reveal_at?: string } | undefined;
+		const last = api.callsTo('PUT /seasons/{id}/reveal-at').at(-1)?.body as { reveal_at?: string } | undefined;
 		expect(Date.parse(last?.reveal_at ?? '')).toBe(Date.parse(`${today}T13:00:00+09:00`));
+		// 계약 요청 본문은 reveal_at 하나(#172). 공개일을 임시 PATCH로 보내지 않는다
+		expect(Object.keys(last ?? {})).toEqual(['reveal_at']);
+		expect(api.callsTo('PATCH /seasons/{id}')).toHaveLength(0);
 	});
 
 	test('server_refusal_invalid_reveal_at_shows_an_error_and_keeps_the_sheet', async ({ page }) => {
 		const api = await openManage(page, {});
-		api.on('PATCH /seasons/{id}', () => ({ status: 400, body: { error: 'invalid_reveal_at' } }));
+		api.on('PUT /seasons/{id}/reveal-at', () => ({ status: 400, body: { error: 'invalid_reveal_at' } }));
 		await manageRow(page, '공개일').click();
 		const sheet = dialog(page);
 		await setDateTime(sheet, '2026-12-27', '19:00');
 		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect.poll(() => api.callsTo('PUT /seasons/{id}/reveal-at').length).toBe(1);
 		await expect(sheet.getByRole('alert').filter({ hasText: /\S/ })).toBeVisible();
 		await expect(sheet).toBeVisible();
 	});
@@ -175,8 +180,9 @@ test.describe('who can enter', () => {
 		const sheet = dialog(page);
 		await sheet.getByRole('radio', { name: /^나만/ }).click();
 		await sheet.getByRole('button', { name: '저장', exact: true }).click();
-		await expect.poll(() => api.callsTo('PATCH /seasons/{id}').length).toBe(1);
-		expect(api.callsTo('PATCH /seasons/{id}')[0]?.body).toMatchObject({ visibility: 'private' });
+		await expect.poll(() => api.callsTo('PUT /seasons/{id}/visibility').length).toBe(1);
+		// 계약 요청 본문은 visibility 하나(#172)
+		expect(api.callsTo('PUT /seasons/{id}/visibility')[0]?.body).toEqual({ visibility: 'private' });
 		await expect(inviteRow(page)).toHaveCount(0);
 	});
 
@@ -186,13 +192,13 @@ test.describe('who can enter', () => {
 		const sheet = dialog(page);
 		await sheet.getByRole('radio', { name: /^링크가 있는 사람/ }).click();
 		await sheet.getByRole('button', { name: '저장', exact: true }).click();
-		await expect.poll(() => api.callsTo('PATCH /seasons/{id}').length).toBe(1);
-		expect(api.callsTo('PATCH /seasons/{id}')[0]?.body).toMatchObject({ visibility: 'link' });
+		await expect.poll(() => api.callsTo('PUT /seasons/{id}/visibility').length).toBe(1);
+		expect(api.callsTo('PUT /seasons/{id}/visibility')[0]?.body).toEqual({ visibility: 'link' });
 	});
 
 	test('someone_answering_meanwhile_refuses_link_to_only_me_and_keeps_link', async ({ page }) => {
 		const api = await openManage(page, {});
-		api.on('PATCH /seasons/{id}', () => ({ status: 409, body: { error: 'others_answered' } }));
+		api.on('PUT /seasons/{id}/visibility', () => ({ status: 409, body: { error: 'others_answered' } }));
 		await manageRow(page, '누가').click();
 		const sheet = dialog(page);
 		await sheet.getByRole('radio', { name: /^나만/ }).click();
