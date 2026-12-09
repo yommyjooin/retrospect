@@ -65,7 +65,10 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE });
 		await expect(getCode(page)).toHaveCount(0);
 		await expect(giveUp(page)).toBeVisible();
-		await expect(page.getByText('카카오에서 확인되면 바로 지워져요.', { exact: true })).toBeVisible();
+		// 미리 보기 한 줄은 카카오용 하나만(같은 뜻의 설명 한 줄이 두 번 보이지 않는다, PM 12-09)
+		await expect(page.getByText('카카오에서 확인되면 바로 지워지고, 되돌릴 수 없어요.', { exact: true })).toBeVisible();
+		await expect(page.getByText('카카오에서 확인되면 바로 지워져요.')).toHaveCount(0);
+		await expect(page.getByText('인증번호를 적으면', { exact: false })).toHaveCount(0);
 		await expect(page.getByRole('listitem').first()).toHaveText('카카오 로그인');
 		await expect(page.getByText('휴대폰 번호(로그인 정보)')).toHaveCount(0);
 		await expect(page.getByText('시험 삼아 만든 시즌')).toBeVisible();
@@ -95,6 +98,32 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		await kakaoConfirm(page).click();
 		await expect(page.locator('main[aria-busy="true"]')).toBeVisible();
 		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+	});
+
+	test('보낸 뒤 끊김 → 돌아온 주소 새로고침(보냄 표시 있음, 이미 지워져 세션 없음): 다시 보내지 않고 웹 첫 주소 + 끝 토스트', async ({
+		page
+	}) => {
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE });
+		api.loggedIn = false;
+		await page.evaluate(() =>
+			sessionStorage.setItem('kakaoReturn', JSON.stringify({ v: 1, action: 'account_delete', from: '/more/delete', sent: true }))
+		);
+		await page.goto('/auth/kakao?code=c-1&state=' + STATE);
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toBeVisible();
+		expect(api.callsTo('POST /me/delete/kakao')).toEqual([]);
+	});
+
+	test('보내기 전부터 세션이 없음(401): 웹 첫 주소, 끝 토스트 없음', async ({ page }) => {
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => ({
+			status: 401,
+			body: { error: 'unauthorized' }
+		}));
+		await kakaoConfirm(page).click();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+		await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
+		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toHaveCount(0);
+		expect(api.callsTo('POST /me/delete/kakao')).toHaveLength(1);
 	});
 
 	test('다른 카카오 계정(400 kakao_mismatch): 미리 보기 + 그 문장, 세션 그대로', async ({ page }) => {

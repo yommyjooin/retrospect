@@ -5,7 +5,7 @@
   2 인증번호: 번호는 계정 번호라 "번호 고치기"가 없다. 3:00, 다시 받기 60초. 받기 503이어도 이 화면(상황 문구만 다름, 12-06 12차).
     확인 503이면 칸 값 그대로 + "아직 아무것도 지워지지 않았어요." + "다시 확인"(누를 때만, 12-07). 429는 기다림(role=status).
   3 끝: 이 기기는 로그아웃 상태로 웹 첫 주소 + 토스트(여는 쪽 ondone).
-  카카오 계정(#30, flows 12 "카카오 계정의 다시 확인"): 미리 보기의 "인증번호 받기" 대신 KakaoDeleteConfirm(설명 한 줄 + "카카오로 확인하기"),
+  카카오 계정(#30, flows 12 "카카오 계정의 다시 확인"): 미리 보기 한 줄은 previewLineKakao, "인증번호 받기" 대신 KakaoDeleteConfirm("카카오로 확인하기"),
     지워지는 것 첫 항목은 "카카오 로그인". 카카오에서 돌아오면 돌아온 주소가 넘긴 결과(takeDeleteHandoff)를 미리 보기에 보인다:
     kakao_mismatch 문장, 그 밖 실패 "아직 아무것도 지워지지 않았어요.", 취소·새로고침은 문장 없음. 지워진 경우(204)는 돌아온 주소가 웹 첫 주소로 보낸다.
 -->
@@ -258,7 +258,7 @@
 			<button type="button" class="btn primary" onclick={load}>{commonMessages.retry}</button>
 		</div>
 	{:else if view === 'preview' && preview}
-		<ScreenHead title={m.previewTitle} line={m.previewLine} />
+		<ScreenHead title={m.previewTitle} line={preview.loginMethod === 'kakao' ? m.previewLineKakao : m.previewLine} />
 		<section class="block">
 			<h2 class="label">{m.goneLabel}</h2>
 			<ul class="list">

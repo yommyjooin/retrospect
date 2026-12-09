@@ -32,8 +32,12 @@ export async function deleteWithKakao(body: KakaoDeleteRequestWire): Promise<Kak
 export type KakaoDeleteOutcome =
 	/** 204: 지워졌다. 로그아웃 상태로 웹 첫 주소 + 끝 토스트(기존 삭제 완료 흐름) */
 	| { kind: 'deleted'; to: '/' }
-	/** 401: 이미 지워졌거나 세션이 끝났다 → 웹 첫 주소 */
-	| { kind: 'gone'; to: '/' }
+	/**
+	 * 401·세션 없음: 이미 지워졌거나 세션이 끝났다 → 웹 첫 주소.
+	 * afterSent: 돌아왔을 때 이미 "보냄" 표시가 있었다(보낸 뒤 끊겨 결과를 못 받음 → 새로고침).
+	 * 그때만 끝 토스트를 띄운다(flows 12 "보낸 뒤 끊겨 결과를 못 받음", PM 12-09). 보내기 전에 세션이 없던 401은 토스트 없음
+	 */
+	| { kind: 'gone'; to: '/'; afterSent: boolean }
 	/** 미리 보기로 돌아간다. line: 보일 한 문장(없으면 문장 없음: 취소, 새로고침) */
 	| { kind: 'back'; to: string; line: 'mismatch' | 'failed' | null };
 
@@ -48,7 +52,7 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 	if (info.sent) {
 		await checkSession();
 		await clearKakaoReturn();
-		return auth.status === 'in' ? { kind: 'back', to: from, line: null } : { kind: 'gone', to: '/' };
+		return auth.status === 'in' ? { kind: 'back', to: from, line: null } : { kind: 'gone', to: '/', afterSent: true };
 	}
 	const verdict = kakaoParamsVerdict(params);
 	if (verdict !== 'send' || !params.code || !params.state) {
@@ -64,7 +68,7 @@ export async function finishKakaoDelete(params: KakaoParams, info: KakaoReturnIn
 	}
 	if (res.kind === 'unauthorized') {
 		markLoggedOut();
-		return { kind: 'gone', to: '/' };
+		return { kind: 'gone', to: '/', afterSent: false };
 	}
 	return { kind: 'back', to: from, line: res.kind === 'mismatch' ? 'mismatch' : 'failed' };
 }

@@ -41,8 +41,11 @@ export const messages = {
 	done: '계정을 지웠어요',
 	/** 계정 삭제 미리 보기 주 버튼(카카오 계정, 4-1-A) */
 	deleteKakaoConfirm: '카카오로 확인하기',
-	/** 주 버튼 위 설명 한 줄(4-2-A, 자리는 designer) */
-	deleteKakaoLine: '카카오에서 확인되면 바로 지워져요.',
+	/**
+	 * 카카오 계정 미리 보기 한 줄(previewLine 대신, PM 12-09 추천: 4-2-A 설명 한 줄과 합침. 대표가 고를 것).
+	 * 같은 뜻이 두 번 보이지 않게 주 버튼 위 설명 한 줄(옛 deleteKakaoLine)은 두지 않는다
+	 */
+	previewLineKakao: '카카오에서 확인되면 바로 지워지고, 되돌릴 수 없어요.',
 	/** 지워지는 것 목록의 로그인 항목(카카오 계정, 4-3-A) */
 	deleteKakaoLoginItem: '카카오 로그인',
 	/** 더보기 "연결된 로그인" 줄 값(카카오 계정, 4-4-B. flows는 "카카오로 로그인", 대표가 고를 것 1) */
