@@ -314,7 +314,7 @@
   4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
   5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
   6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
-  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 받는다(#76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`). 고정된 시즌(#173)은 공개로 보고, 이 판단은 시즌 잠금 아래에서 한다. 그래서 고정된 시즌의 공개 뒤 질문은 `clock() < reveal_at`이어도 받고, 공개 전 질문도 받는다(#173 계약의 "고정된 시즌의 공개 전 질문은 `409 question_closed`"는 #76 3덩어리와 맞지 않아 따르지 않는다. `contracts/reveal-job.md` "#76 3덩어리와 함께").
+  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 받는다(#76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`). 고정된 시즌(#173)은 공개로 보고, 이 판단은 시즌 잠금 아래에서 한다. 그래서 고정된 시즌의 공개 뒤 질문은 `clock() < reveal_at`이어도 받고, 공개 전 질문도 받는다(12-10 대표 결정 A: 명단 고정 뒤의 쓰기는 명단을 바꾸지 않는다, `contracts/reveal-job.md`).
   8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`(`write_problem`).
   9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`(나만 보는 답이어도. 화면은 다시 남기기·고치기로 연다).
   10. 이 시즌의 답이 이미 1000개면 `409 season_full`(나만 보는 답도 센다).

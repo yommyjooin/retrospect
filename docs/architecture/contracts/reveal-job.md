@@ -25,7 +25,7 @@
 - 표 `ornament_rosters`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `first_answered_at`(`timestamptz`, NOT NULL: 고정하는 순간 남아 있는 그 계정의 그 시즌 답 중 `created_at < reveal_at`인 것의 가장 이른 `created_at`. 지웠다가 다시 쓴 사람은 처음 남긴 시각이 아니라 남아 있는 답의 시각이다. flows.md C-63의 "처음 남긴 시각"과 다르다). 기본 키 `(season_id, user_id)`.
 - `Season.roster_fixed_at: datetime | None` — 그 시즌의 명단을 고정한 작업의 `clock()` 값. 처음에는 `NULL`. 한 번 정해지면 이 계약의 어떤 동작으로도 바뀌지 않는다.
 - 계정 삭제는 `ornament_rosters`의 그 계정 행을 지운다(FK CASCADE). 계정을 지운 사람은 명단에서 빠진다(flows.md 10-D "단체 사진·얼굴 장식의 주인: 빠진다", 12-05 Q6-8). 시즌이 지워지면 그 시즌의 행도 지워진다.
-- 마이그레이션 `0013`(리비전 id `"0013"`, `down_revision` `"0012"`, #172의 `0012` 다음. #76 3덩어리의 `0011`이 먼저 들어가 번호를 하나 미뤘다): 위 표와 열을 만든다. 이미 있는 시즌의 `roster_fixed_at`은 `NULL`이다(다음 작업 실행이 고정한다). `downgrade`는 더한 표·열만 지운다.
+- 마이그레이션 `0013`(리비전 id `"0013"`, `down_revision` `"0012"`, #172의 `0012` 다음. #76 3덩어리의 `0011`이 먼저 들어가 번호를 하나 미뤘다): 위 표와 열을 만든다. 이미 있는 시즌의 `roster_fixed_at`은 `NULL`이다(다음 작업 실행이 고정한다). `downgrade`는 더한 표·열만 지운다. 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0012`와 같은 규칙, 앱 `lock_timeout` 3초보다 짧게: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를 넘기지 않게). 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
 
 ## 인터페이스
 
@@ -41,10 +41,11 @@
   - 한 시즌의 트랜잭션이 DB 오류로 실패하면 그 시즌은 아무것도 바뀌지 않고(`roster_fixed_at` `NULL` 그대로), 예외를 올린다. 이미 끝난 시즌은 그대로 남는다.
 - 멱등: 같은 `clock` 값이든 나중 값이든 다시 실행하면 이미 고정한 시즌은 건드리지 않는다(`ornament_rosters` 행, `roster_fixed_at` 그대로). 두 번째 실행의 `seasons_fixed`는 그사이 새로 공개 시각이 지난 시즌 수다.
 - 동시성: `run_reveal`이 동시에 여러 번 돌아도(Cloud Scheduler 재시도, 겹친 실행) 시즌마다 `roster_fixed_at`은 한 번만 정해지고 명단 행이 겹치거나 빠지지 않는다. 동시에 돈 실행들의 `seasons_fixed` 합은 대상 시즌 수와 같다. 동시 실행 때문에 예외가 나지 않는다.
-- 답 작성·수정·삭제와 같은 시즌에 동시에 돌 때(판정, 모두 끝난 뒤):
-  - `POST /invites/{code}/answers`가 `201`이고 그 답이 고정 전에 `204`로 지워지지 않았으며 `created_at < reveal_at`이면, 그 계정은 명단에 있다.
-  - 공개 전에 그 시즌의 자기 답을 모두 `204`로 지운 계정(그 뒤 공개 전 답을 다시 남기지 않음)은 명단에 없다.
-  - ~~고정 뒤에는 공개 전 질문에 답이 생기거나 지워지지 않는다.~~ #76 3덩어리(공개 후 쓰기·언제나 고치고 지우기)와 맞지 않는다. 아래 "#76 3덩어리와 함께".
+- 답 작성·수정·삭제는 명단을 고정한 뒤에도 받는다(12-10 대표 결정 A, #173). 명단은 고정한 시점의 DB 상태의 함수이고(`roster_fixed_at`과 함께 한 번 정해진다), 고정 뒤의 쓰기는 명단 행과 `roster_fixed_at`을 바꾸지 않는다. 모든 쓰기는 같은 시즌 잠금 아래에서 하므로 각 쓰기는 고정의 앞이나 뒤 중 하나에 일어난 것처럼 끝난다. 어느 쓰기도 `503`이 아니다(판정, 모두 끝난 뒤):
+  - `POST /invites/{code}/answers`가 `201`이고 그 `201`이 고정보다 먼저 끝났으며, 고정 전에 `204`로 지워지지 않았고 `created_at < reveal_at`이면, 그 계정은 명단에 있다.
+  - 공개 전에 그 시즌의 자기 답을 모두 고정보다 먼저 `204`로 지운 계정(고정 전에 공개 전 답을 다시 남기지 않음)은 명단에 없다.
+  - 고정 뒤에 끝난 `201`·`204`·`PATCH`는 `ornament_rosters` 행과 `roster_fixed_at`을 바꾸지 않는다. 고정 뒤에 남긴 답은 `created_at < reveal_at`이어도(작업과 API 서버의 시계 어긋남) 그 계정이 명단에 없을 수 있고, 고정 뒤에 지운 답의 계정은 명단에 남는다. 이 틈은 받아들인다(12-10 대표 결정 A).
+  - 관찰 방법: 명단은 고정 시점 DB 상태의 함수다. 고정이 끝난 뒤 시점에 어떤 계정이 명단에 있는지는 그 뒤의 쓰기와 상관없이 같다(쓰기 전후의 `ornament_rosters`·`roster_fixed_at`이 같다).
 - 시즌 잠금 대기 상한(db-reviewer 12-07): 작업은 한 시즌의 잠금을 1.5초보다 오래 기다리지 않는다(다른 경로의 `lock_timeout` 3초보다 짧게 — 작업 뒤에 줄 선 공개일 바꾸기·계정 삭제가 `503`이 되지 않게). 기다리다 시간이 다 된 시즌은 그 실행 안에서 다시 시도하거나 `roster_fixed_at` `NULL`로 남겨 다음 실행으로 넘긴다(`seasons_fixed`에 세지 않는다). 이 때문에 실행 전체가 예외로 끝나지 않는다. 판정: 다른 연결이 그 시즌 행을 `FOR UPDATE`로 계속 쥐고 있어도 `run_reveal`은 예외 없이 끝나고, 그 시즌은 고정되지 않으며, 다른 대상 시즌은 고정된다.
 - 계정 삭제·시즌 삭제와 동시에 돌 때(판정): `run_reveal`은 예외 없이 끝난다. 계정·시즌 삭제와 겹쳐 실패한 시즌(잠금 충돌, FK 위반 포함)은 그 실행 안에서 다시 시도하거나 `roster_fixed_at` `NULL`로 남겨 다음 실행으로 넘긴다(넘긴 시즌은 `seasons_fixed`에 세지 않는다). 계정 삭제의 응답은 `503`이 아니다(`contracts/accounts-delete.md`). 끝난 뒤 지워진 계정·시즌의 `ornament_rosters` 행은 없다. 잠금 순서와 재시도 방법은 구현 설계(db-reviewer)가 정한다.
 
@@ -59,23 +60,15 @@
 
 - 공개 이름: `app.features.seasons.rules.is_revealed(reveal_at, now, *, roster_fixed_at)` — `roster_fixed_at`은 필수 키워드 인자(`datetime | None`). `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`. `app.db.models.OrnamentRoster`(`ornament_rosters` 표의 ORM 클래스).
 
-고정된 시즌(`roster_fixed_at` 있음)은 `clock() < reveal_at`이어도 공개로 본다. 판단은 시즌 잠금 아래에서 한다(작업과 API 서버의 시계가 조금 달라도 명단과 답이 어긋나지 않게).
+고정된 시즌(`roster_fixed_at` 있음)은 `clock() < reveal_at`이어도 공개로 본다. 판단은 시즌 잠금 아래에서 한다(작업과 API 서버의 시계가 조금 달라도 명단과 답이 어긋나지 않게). 공개로 보는 곳: 공개 뒤 질문 받기, 답 목록, 연출 본 기록(`reveal-seen`), 두 `PUT`(`409 season_revealed`), 공개일 질문 문장 숨기기(#137), `invite_opened`의 `season_phase`.
 
-- `contracts/answers.md` `POST /invites/{code}/answers` 7: 고정된 시즌은 공개로 본다(공개 뒤 질문을 받는다). ~~고정된 시즌의 공개 전 질문은 `409 question_closed`~~ — #76 3덩어리에서 공개 전 질문은 공개 후에도 받으므로 따르지 않는다.
-- `contracts/answers.md` `PATCH`·`DELETE /answers/{answer_id}`: 같은 시즌 잠금 아래에서 처리한다. ~~고정된 시즌의 답은 `409 answer_locked`~~ — #76 3덩어리가 `answer_locked`를 없애 고정된 시즌의 답도 받는다.
-- `contracts/answers.md` `GET /invites/{code}/answers`: 고정된 시즌은 공개로 본다. (`/summary`는 공개 전후 출력이 같아 이 규칙으로 바뀌는 것이 없다. #137 공개일 질문 문장 숨기기가 머지되면 그 숨김도 고정된 시즌은 공개로 본다 — 그때 테스트를 더한다.)
-- `contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3: 고정된 시즌은 `409 season_revealed`. `InviteSeason`의 공개일 질문 문장 숨기기(#137)도 고정된 시즌은 공개로 본다.
-- 등급: 동작 변경(answers·seasons의 출력이 시계 차이만큼의 틈에서 바뀐다). 대표 승인은 이 PR의 머지, 인수 테스트는 `acceptance-change` 라벨.
+- `contracts/answers.md` `POST /invites/{code}/answers` 7: 고정된 시즌은 공개로 본다(공개 뒤 질문을 받는다). 공개 전 질문의 답 작성도 고정된 시즌에서 받는다(시즌 잠금 아래, 명단은 바뀌지 않는다). `question_closed`는 없다(#181).
+- `contracts/answers.md` `PATCH`·`DELETE /answers/{answer_id}`: 같은 시즌 잠금 아래에서 처리하고, 고정된 시즌의 답도 받는다(`answer_locked`는 없다, #181). 고정 뒤의 고치기·지우기는 명단을 바꾸지 않는다.
+- `contracts/answers.md` `GET /invites/{code}/answers`: 고정된 시즌은 공개로 본다. (`/summary`는 공개 전후 출력이 같다.)
+- `contracts/seasons.md` `PUT /seasons/{season_id}/reveal-at`·`visibility` 3: 고정된 시즌은 `409 season_revealed`.
+- 공개 전 질문의 답 작성, 답 `PATCH`·`DELETE`는 고정된 시즌에서도 받는다(시즌 잠금 아래, 위 세 줄과 같다).
+- 등급: 동작 변경(answers·seasons의 출력이 시계 차이만큼의 틈에서 바뀐다). 대표 승인은 이 PR의 머지, 인수 테스트는 `acceptance-change` 라벨. 12-10 대표 결정 A(쓰기는 고정 뒤에도 받음)를 기준으로 한다.
 - 정상 운영에서는 작업이 `reveal_at` 뒤에 돌므로 이 규칙이 응답을 바꾸는 일은 시계 차이 정도의 짧은 틈뿐이다.
-
-## #76 3덩어리와 함께 (머지 정리 12-08, 대표·test-designer 확인 필요)
-
-#173 계약은 #76 3덩어리(PR #181, 공개 후 쓰기·나만 보기·`answer_locked` 없앰)보다 먼저 쓰였다. 둘이 함께 들어가면 구현은 이렇게 한다.
-
-- 고정된 시즌은 공개다(그대로). 공개 뒤 질문, 답 목록 범위, 연출 본 기록, 두 `PUT`, 공개일 질문 문장 숨기기(#137), `invite_opened`의 `season_phase`가 모두 그렇게 본다.
-- 공개 전 질문의 답 작성, 답 고치기·지우기는 고정된 시즌에서도 받는다(#76 3덩어리 규칙). 명단은 고정이라, 고정 뒤에 생긴 답·지운 답은 명단을 바꾸지 않는다. 모든 쓰기는 같은 시즌 잠금 아래에서 하므로 각 쓰기는 고정의 앞이나 뒤 중 하나에 일어난 것처럼 끝난다.
-- 그래서 위 판정 "`201`이고 고정 전에 `204`로 지워지지 않았으며 `created_at < reveal_at`이면 명단에 있다"는 "그 `201`이 고정보다 먼저 끝났으면"으로 좁혀야 한다. 시계 차이로 고정 뒤 `clock() < reveal_at`에 남긴 공개 전 질문 답은 `created_at < reveal_at`이어도 명단에 없다. "공개 전에 자기 답을 모두 지운 계정은 명단에 없다"도 "고정보다 먼저 지운"으로 좁힌다.
-- 이 정리를 따르지 않는 인수 테스트(`test_reveal_fixed_season_rules.py`의 `question_closed`·`answer_locked` 기대, `test_reveal_job_races.py`의 쓰기·지우기 경쟁 판정)는 test-designer가 이 절에 맞춰 고친다.
 
 ## 코드 자리 (`app.jobs`)
 
