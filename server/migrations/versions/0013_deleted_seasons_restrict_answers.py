@@ -9,7 +9,10 @@ contracts/seasons.md "지운 시즌".
 
 - 마이그레이션 전체가 한 트랜잭션이다(`env.py`, `transaction_per_migration` 없음). 올리기·내리기 모두
   `SET LOCAL lock_timeout = '5s'` 바로 뒤에 `LOCK TABLE seasons, questions, answers IN ACCESS EXCLUSIVE
-  MODE`로 세 표를 앱이 읽는 순서대로 한 번에 잠근다. 표마다 따로 잠그면(DROP CONSTRAINT가 answers·
+  MODE`로 세 표를 한 번에 잠근다. 순서(seasons, questions, answers)는 대부분의 앱 경로(초대 경로:
+  시즌 → 질문 → 답)가 읽는 순서다. 답 행에서 시작하는 문장(PATCH·DELETE의 `find_my_answer`)과는
+  문장 안에서 교착할 수 있고, 그때 그 요청이 503이거나 마이그레이션이 실패하므로(아무것도 바뀌지
+  않음) 다시 실행한다(db-reviewer 3c). 표마다 따로 잠그면(DROP CONSTRAINT가 answers·
   questions, ADD COLUMN이 seasons) 그 사이에 앱 트랜잭션과 교착한다(db-reviewer 3a에서 재현). 5초를
   넘기면 실패하고 아무것도 남지 않으니 다시 실행한다.
 - FK: PostgreSQL에는 ON DELETE 동작만 바꾸는 ALTER가 없어 지우고 같은 이름으로 다시 만든다. `NOT VALID`
@@ -39,7 +42,11 @@ _FK = "fk_answers_question_id_questions"
 
 
 def _lock() -> None:
-    """잠금 대기 상한과 세 표 잠금. 앱이 읽는 순서(시즌 → 질문 → 답)로 한 문장에서 잡는다."""
+    """잠금 대기 상한과 세 표 잠금. 대부분의 앱 경로(초대 경로: 시즌 → 질문 → 답)가 읽는 순서로 잡는다.
+
+    답 행에서 시작하는 문장(PATCH·DELETE의 `find_my_answer`)과는 문장 안에서 교착할 수 있고, 그때
+    그 요청이 503이거나 마이그레이션이 실패하므로(아무것도 바뀌지 않음) 다시 실행한다(db-reviewer 3c).
+    """
     op.execute("SET LOCAL lock_timeout = '5s'")
     op.execute("LOCK TABLE seasons, questions, answers IN ACCESS EXCLUSIVE MODE")
 
