@@ -197,6 +197,17 @@ describe('finishKakaoLogin: 돌아온 주소 처리', () => {
 		expect(tab).toBeNull();
 	});
 
+	it('시즌 만들기 × 이미 로그인돼 있음(already): 꺼낼 것은 없고 남겨 두지도 않는다', () => {
+		kakao.setKakaoHandoff({ kind: 'already', to: '/', action: { kind: 'create' } });
+		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		// 비워졌다: 다음 결과가 덮이지 않고 남은 것도 없다
+		kakao.setKakaoHandoff({ kind: 'already', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } });
+		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		const create = { kind: 'cancelled', to: '/', action: { kind: 'create' } } as const;
+		kakao.setKakaoHandoff(create);
+		expect(kakao.takeKakaoCreateHandoff()).toEqual(create);
+	});
+
 	it('시즌 만들기 결과가 아니면 웹 첫 주소는 꺼내지 않는다', () => {
 		const hang = { kind: 'failed', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } } as const;
 		kakao.setKakaoHandoff(hang);
@@ -210,7 +221,7 @@ describe('finishKakaoLogin: 돌아온 주소 처리', () => {
 		await recheckSession();
 		tab = HANG;
 		const out = await kakao.finishKakaoLogin(params('code=c1&state=s1'), await kakao.peekKakaoReturn());
-		expect(out).toEqual({ kind: 'already', to: '/i/7K3M-Q9TD' });
+		expect(out).toEqual({ kind: 'already', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } });
 		expect(loginCalls()).toEqual([]);
 	});
 

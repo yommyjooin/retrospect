@@ -59,7 +59,7 @@ async function openKakaoPreview(page: Page, back: Record<string, string>, reply?
 }
 
 test.describe('계정 삭제: 카카오 계정', () => {
-	test('미리 보기: 인증번호 버튼 없이 설명 한 줄 + "카카오로 확인하기" + "그만두기", 지워지는 것 첫 항목은 "카카오 로그인"', async ({
+	test('미리 보기: 카카오용 한 줄, 인증번호 버튼 없이 "카카오로 확인하기" + "그만두기", 지워지는 것 첫 항목은 "카카오 로그인"', async ({
 		page
 	}) => {
 		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE });
@@ -112,6 +112,28 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toBeVisible();
 		expect(api.callsTo('POST /me/delete/kakao')).toEqual([]);
+	});
+
+	test('보낸 뒤 끊김 → 새로고침했는데 /auth/me도 503: 토스트 없이 "아직 아무것도 지워지지 않았어요."(지워졌다고 하지 않는다)', async ({
+		page
+	}) => {
+		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE });
+		await page.evaluate(() =>
+			sessionStorage.setItem('kakaoReturn', JSON.stringify({ v: 1, action: 'account_delete', from: '/more/delete', sent: true }))
+		);
+		// 앱 시작의 확인과 돌아온 주소의 확인 두 번이 503, 그 뒤 살아난다
+		let down = 2;
+		api.on('GET /auth/me', (_c, a) =>
+			down-- > 0
+				? { status: 503, body: { error: 'unavailable' } }
+				: { status: 200, body: { user: { id: a.userId, phone: null, login_method: 'kakao' } } }
+		);
+		await page.goto('/auth/kakao?code=c-1&state=' + STATE);
+		await expect(alertWith(page).filter({ hasText: NOT_DELETED })).toBeVisible();
+		expect(new URL(page.url()).pathname).toBe('/more/delete');
+		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toHaveCount(0);
+		expect(api.callsTo('POST /me/delete/kakao')).toEqual([]);
+		expect(api.loggedIn).toBe(true);
 	});
 
 	test('보내기 전부터 세션이 없음(401): 웹 첫 주소, 끝 토스트 없음', async ({ page }) => {

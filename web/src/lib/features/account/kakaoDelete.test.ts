@@ -129,6 +129,35 @@ describe('finishKakaoDelete', () => {
 		expect(await finishKakaoDelete(params(''), await authMod.peekKakaoReturn())).toEqual({ kind: 'gone', to: '/', afterSent: true });
 		expect(deleteCalls()).toEqual([]);
 	});
+
+	for (const [name, reply] of [
+		['끊김(status 0)', () => res(0)],
+		['503', () => res(503, { error: 'unavailable' })],
+		['500', () => res(500, { error: 'internal' })]
+	] as const) {
+		it(`이미 보냄 × GET /auth/me ${name}: 지워졌는지 모른다 → 미리 보기 + 실패 문장(토스트 없음), 다시 보내지 않음`, async () => {
+			replies['GET /auth/me'] = reply;
+			tab = { ...DELETE, sent: true };
+			expect(await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn())).toEqual({
+				kind: 'back',
+				to: '/more/delete',
+				line: 'failed'
+			});
+			expect(deleteCalls()).toEqual([]);
+			expect(tab).toBeNull();
+		});
+	}
+
+	it('이미 보냄 × GET /auth/me 401만 지워짐으로 본다(끝 토스트)', async () => {
+		replies['GET /auth/me'] = () => res(401, { error: 'unauthorized' });
+		tab = { ...DELETE, sent: true };
+		expect(await finishKakaoDelete(params('code=c1&state=s1'), await authMod.peekKakaoReturn())).toEqual({
+			kind: 'gone',
+			to: '/',
+			afterSent: true
+		});
+		expect(authMod.auth.status).toBe('out');
+	});
 });
 
 describe('연결된 로그인', () => {

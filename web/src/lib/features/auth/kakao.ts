@@ -118,7 +118,7 @@ export type KakaoLoginOutcome =
 	/** 카카오 실패 문장(카카오 쪽 실패, invalid_state, invalid_code, 403, 503, 끊김, 응답 전 새로고침) */
 	| { kind: 'failed'; to: string; action: KakaoAction }
 	/** 이미 로그인돼 있음: 오류 문장 없이 시작한 곳, 하던 동작은 하지 않는다 */
-	| { kind: 'already'; to: string }
+	| { kind: 'already'; to: string; action: KakaoAction }
 	/** 로그인했다. nickname이 false면 닉네임 짓기부터(새 계정·짓기 전) */
 	| { kind: 'in'; to: string; action: KakaoAction; nickname: boolean };
 
@@ -151,7 +151,7 @@ export async function finishKakaoLogin(params: KakaoParams, info: KakaoReturnInf
 		return o;
 	};
 	await checkSession();
-	if (auth.status === 'in') return done({ kind: 'already', to: from });
+	if (auth.status === 'in') return done({ kind: 'already', to: from, action });
 	const verdict = kakaoParamsVerdict(params);
 	if (verdict === 'cancel') return done({ kind: 'cancelled', to: from, action });
 	if (verdict === 'failed' || !params.code || !params.state)
@@ -183,7 +183,13 @@ export function takeKakaoHandoff(code: string): Exclude<KakaoLoginOutcome, { kin
 /** 웹 첫 주소가 부른다(시즌 만들기 동작일 때만 꺼낸다) */
 export function takeKakaoCreateHandoff(): Exclude<KakaoLoginOutcome, { kind: 'already' }> | null {
 	const o = handoff;
-	if (o === null || o.kind === 'already' || o.action.kind !== 'create') return null;
+	if (o === null) return null;
+	if (o.kind === 'already') {
+		// 이미 로그인돼 있었다: 할 일은 없다. 시즌 만들기에서 온 것이면 남겨 두지 않고 비운다
+		if (o.action.kind === 'create') handoff = null;
+		return null;
+	}
+	if (o.action.kind !== 'create') return null;
 	handoff = null;
 	return o;
 }
