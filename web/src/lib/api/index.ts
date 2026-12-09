@@ -13,6 +13,8 @@ export type {
 export { send } from './result';
 export type { ApiResult } from './result';
 export type * from './wire';
+export { describeError, flushReports, reportError, reportPageView, reportVital, startReports } from './report';
+export type { ErrorSource, ReportConfig, VitalName } from './report';
 export { toAnswerView, toAnswerViews } from './answers';
 export type {
 	AnswerItemWire,

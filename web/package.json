@@ -55,5 +55,8 @@
 		"openapi-typescript": {
 			"typescript": "$typescript"
 		}
+	},
+	"dependencies": {
+		"web-vitals": "6.2.3"
 	}
 }

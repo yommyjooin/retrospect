@@ -4,11 +4,19 @@
 //
 // 이 파일은 기능별 핸들러를 모아 내보내기만 한다. 핸들러와 모의 상태 목록은 기능 파일 머리에 있다:
 // auth.ts(로그인·인증번호), profile.ts(닉네임·아이콘 후보·/me), seasons.ts(초대·시즌·시즌 만들기·관리), answers.ts(답),
-// account.ts(계정 삭제), state.ts(공용 메모리 상태).
+// account.ts(계정 삭제), reports.ts(클라이언트 보고), state.ts(공용 메모리 상태).
 import { accountHandlers } from './account';
 import { answerHandlers } from './answers';
 import { authHandlers } from './auth';
 import { profileHandlers } from './profile';
+import { reportHandlers } from './reports';
 import { seasonHandlers } from './seasons';
 
-export const handlers = [...authHandlers, ...profileHandlers, ...seasonHandlers, ...answerHandlers, ...accountHandlers];
+export const handlers = [
+	...authHandlers,
+	...profileHandlers,
+	...seasonHandlers,
+	...answerHandlers,
+	...accountHandlers,
+	...reportHandlers
+];
