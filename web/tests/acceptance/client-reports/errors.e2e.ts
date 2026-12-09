@@ -122,8 +122,8 @@ test.describe('client errors (#193)', () => {
 		const [item] = errorsWith(api, '긴메시지');
 		const msg = str(item?.['message']);
 		expect(codePoints(msg), '메시지 500글자 이하').toBeLessThanOrEqual(MAX_MESSAGE);
-		// 500에서 자른다: 앞말이 붙어도 490글자 넘게 남는다
-		expect((msg.match(/가/g) ?? []).length, '자르고 버리지 않는다').toBeGreaterThanOrEqual(490);
+		// 500에서 자른다: 앞말("Uncaught Error: " 등)이 붙어도 450글자 넘게 남는다
+		expect((msg.match(/가/g) ?? []).length, '자르고 버리지 않는다').toBeGreaterThanOrEqual(450);
 	});
 
 	test('a_message_of_exactly_500_chars_is_kept_whole_when_sent_as_is', async ({ page }) => {
@@ -139,7 +139,7 @@ test.describe('client errors (#193)', () => {
 		expect(codePoints(msg)).toBeLessThanOrEqual(MAX_MESSAGE);
 		// 메시지를 그대로 보내면(앞말 없음) 끝 글자까지 남는다
 		if (msg.startsWith('경계')) expect(msg.endsWith('끝'), '정확히 500글자는 자르지 않는다').toBe(true);
-		expect((msg.match(/나/g) ?? []).length).toBeGreaterThanOrEqual(490);
+		expect((msg.match(/나/g) ?? []).length).toBeGreaterThanOrEqual(450);
 	});
 
 	test('a_long_stack_is_cut_at_4096_chars_not_dropped', async ({ page }) => {

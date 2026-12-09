@@ -420,7 +420,10 @@ export function expectContractShape(r: Report): void {
 			expect(allowed?.has(k), `${String(type)} 항목에 계약 밖의 키 ${k}: ${JSON.stringify(it)}`).toBe(true);
 		}
 		expect(typeof it['route'], `route는 문자열: ${JSON.stringify(it)}`).toBe('string');
-		expect(String(it['route']), `route는 경로 틀: ${JSON.stringify(it)}`).toMatch(ROUTE_TEMPLATE);
+		// 모르는 경로는 "unknown"이어도 된다(서버도 목록 밖은 "unknown"으로 바꾼다)
+		if (it['route'] !== 'unknown') {
+			expect(String(it['route']), `route는 경로 틀: ${JSON.stringify(it)}`).toMatch(ROUTE_TEMPLATE);
+		}
 		if (type === 'web_vital') {
 			expect(VITAL_NAMES as readonly unknown[], JSON.stringify(it)).toContain(it['name']);
 			const v = it['value'];

@@ -82,9 +82,7 @@ export async function rejectUnhandled(page: Page, message: string): Promise<void
 
 /** 오류 항목 중 message나 stack에 글이 든 것 */
 export function errorsWith(api: FakeApi, text: string): Item[] {
-	return api
-		.itemsOf('error')
-		.filter((i) => str(i['message']).includes(text) || str(i['stack']).includes(text));
+	return api.itemsOf('error').filter((i) => str(i['message']).includes(text) || str(i['stack']).includes(text));
 }
 
 /** 조건이 참이 될 때까지 기다린 뒤, 더 오는 것이 있는지 조금 더 기다린다(정확한 개수를 볼 때) */
