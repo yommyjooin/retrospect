@@ -6,8 +6,8 @@
   포함, 구분할 수 없는 `404 not_found`): `GET /seasons/{id}`, `PUT /seasons/{id}/reveal-at`,
   `PUT /seasons/{id}/visibility`, `GET /invites/{code}`, `/invites/{code}/summary`·`answers`
   (GET·POST)·`reveal-seen`. `GET /seasons`에 나오지 않고 `next_cursor`도 지운 시즌을 세지 않는다.
-  두 `PUT`은 공개 전 시즌으로만 본다(공개 후에는 검사 순서 3의 `409 season_revealed`와 어느 쪽이
-  먼저인지 계약이 지운 시즌을 2에 넣어 적지 않았다).
+  두 `PUT`의 지운 시즌 `404`는 검사 순서 2단계라 공개 전후가 같고, 공개 후에도 3단계
+  `409 season_revealed`보다 먼저다(2c04569).
 - 시즌 행·이름·질문 행·질문 글·답 행은 그대로 남는다.
 - 쓴 계정의 `PATCH`·`DELETE`는 받고 `hide_problem`이 들지 않는다(공개 후 마지막 보이는 답도).
 - 답이 있는 질문·시즌 행은 SQL로 지울 수 없다(FK `answers.question_id` `ON DELETE RESTRICT`).
@@ -177,6 +177,8 @@ async def test_the_owner_gets_404_for_a_deleted_season_by_id(
 SETTINGS_WHEN = [
     pytest.param(timedelta(0), id="made-now"),
     pytest.param(timedelta(days=2) - ONE_US, id="1us-before-reveal"),
+    pytest.param(timedelta(days=2), id="at-reveal"),
+    pytest.param(timedelta(days=12), id="after-reveal"),
 ]
 
 
@@ -219,6 +221,23 @@ async def test_the_same_settings_put_succeeds_before_the_season_is_deleted(
     sw = make_world(aapi)
     r = put_settings(aapi, sw.owner.token, sw.id, which)
     assert r.status_code == 200, r.text
+
+
+@pytest.mark.parametrize("which", SETTINGS_PUTS)
+@pytest.mark.parametrize(
+    "delta",
+    [pytest.param(timedelta(days=2), id="at-reveal"), pytest.param(timedelta(days=12), id="after")],
+)
+async def test_the_same_settings_put_on_a_revealed_live_season_is_season_revealed(
+    aapi: AnswerApi, auth_db: Any, which: str, delta: timedelta
+) -> None:
+    """대조군: 공개 후 지우지 않은 시즌은 409. 지운 시즌의 404가 이보다 먼저임을 보인다."""
+    sw = make_world(aapi)
+    before = await stored_season(auth_db, sw.id)
+    aapi.clock.set(aapi.clock() + delta)
+    aapi.relogin(sw.owner)
+    assert_error(put_settings(aapi, sw.owner.token, sw.id, which), 409, "season_revealed")
+    assert await stored_season(auth_db, sw.id) == before
 
 
 async def test_only_the_deleted_season_is_hidden(
