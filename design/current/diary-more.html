@@ -395,7 +395,7 @@ shot("7-4",DONE+"[1/8 전] 다이어리에서 쓴 답 (Q9-3)","나만 보는 답
 shot("7-5","[1/8 전] 지난 시즌 · 보이는 답 동작 시트","나만 보기로 바꾸기 · 지우기. 고치기 없음(답 남기기가 닫힘). 마지막 보이는 답이면 6-1 토스트.",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1")+C("r2"),over:actSheet(A.r1.q,["나만 보기로 바꾸기","지우기"])}));
 shot("7-6","[1/8 전] 지난 시즌 · 나만 보는 답 동작 시트","고치기(\"저장\") · 지우기. 다시 남기기 대신 \"함께한 사람에게도 보이기\"는 1/8 전 개발(Q9-3 공개 옵션과 함께 그린다).",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1",{tags:["나만 보는 답"]}),over:actSheet(A.r1.q,["고치기","지우기"])}));
 grp("8. 더보기","flows 12절 · Q4-8 정함 · ❓D-195c(#195와 같은 번호) · ❓D-196c");
-/* #195 더보기 입구(안 A·B)와 같은 구성: "내 계정" 라벨 + 상자 묶음(닉네임 · 연결된 로그인) + 상자(로그아웃) + 계정 삭제(❓D-195c) */
+/* #195 더보기 입구(안 A·B)과 같은 구성: "내 계정" 라벨 + 상자 묶음(닉네임 · 연결된 로그인) + 상자(로그아웃) + 계정 삭제(❓D-195c) */
 var MORE=function(login,del,extra){return '<span class="mlab" style="margin-top:8px">내 계정</span>'
  +'<div class="card mgrp"><button class="mrow" type="button"><span class="k"><b>닉네임</b></span><span class="v">털실</span><span class="chev" aria-hidden="true">›</span></button>'
  +'<div class="mrow two"><span class="k"><b>연결된 로그인</b><span>'+login+'</span></span></div></div>'
