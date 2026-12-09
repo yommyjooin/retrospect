@@ -43,6 +43,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/invites/{code}/summary", "get"): {"200", "401", "404", "503"},
     ("/invites/{code}/answers", "get"): {"200", "400", "401", "404", "503"},
     ("/invites/{code}/answers", "post"): {"201", "400", "401", "403", "404", "409", "503"},
+    ("/invites/{code}/reveal-seen", "post"): {"200", "201", "401", "403", "404", "409", "503"},
     ("/me/nickname", "get"): {"200", "401", "503"},
     ("/me/nickname", "put"): {"200", "400", "401", "403", "409", "503"},
     ("/me/profile", "get"): {"200", "401", "503"},
@@ -52,8 +53,10 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/me/delete/preview", "get"): {"200", "401", "503"},
     ("/me/delete/otp", "post"): {"202", "401", "403", "429", "503"},
     ("/me/delete", "post"): {"204", "400", "401", "403", "429", "503"},
-    ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
-    ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
+    # #76 3덩어리: `answer_locked`(409)가 없어졌다.
+    ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "503"},
+    ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "503"},
+    ("/client-reports", "post"): {"204"},
 }
 
 # 요청 본문을 문서에 적은 엔드포인트와 그 속성.
@@ -66,7 +69,8 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/me/profile", "post"): {"nickname", "icon"},
     ("/me/nickname-suggestions", "post"): {"nickname"},
     ("/me/delete", "post"): {"code"},
-    ("/answers/{answer_id}", "patch"): {"body"},
+    ("/answers/{answer_id}", "patch"): {"body", "is_private"},
+    ("/client-reports", "post"): {"platform", "build", "signed_in", "items"},
 }
 
 # 계약 문서의 "키는 정확히 이것뿐이다" 모양.
@@ -79,6 +83,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "created_at",
         "body",
         "is_mine",
+        "is_private",
     },
     "Icon": {
         "skin",
@@ -121,6 +126,8 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
     "InviteSeasonQuestion": {"id", "position", "text", "answer_phase"},
     "SeasonSummary": {"questions", "participants"},
     "SummaryResult": {"season", "viewer", "summary"},
+    "SummaryViewer": {"is_owner", "is_participant", "reveal_seen"},
+    "RevealSeenResult": {"reveal_seen_at"},
     "DeletePreview": {"answer_count", "seasons_to_delete", "seasons_to_keep"},
     "LoginResult": {"token", "expires_at", "user", "is_new_user"},
     "WebLoginResult": {"expires_at", "user", "is_new_user"},
@@ -163,6 +170,8 @@ def test_documented_status_codes_match_the_snapshot(spec: dict[str, Any]) -> Non
 TWO_SUCCESSES: dict[tuple[str, str], set[str]] = {
     # 처음 지음 201, 같은 것으로 다시 보냄 200(contracts/answers.md).
     ("/me/profile", "post"): {"200", "201"},
+    # 처음 기록 201, 이미 기록됨 200(contracts/answers.md "연출 본 기록", #76 3덩어리).
+    ("/invites/{code}/reveal-seen", "post"): {"200", "201"},
 }
 
 
@@ -556,8 +565,31 @@ def test_real_responses_match_the_documented_models(
         gone = f"/answers/{dropped['id']}"
         check.call("DELETE", "/answers/{answer_id}", None, path=gone, token=owner)
 
+        seen_path = f"/invites/{code}/reveal-seen"
+        seen_template = "/invites/{code}/reveal-seen"
+        check.call("POST", seen_template, None, path=seen_path, token=owner)  # 409 공개 전
+        check.call("POST", seen_template, None, path="/invites/nope/reveal-seen", token=owner)
+
         clock.now = T0 + timedelta(days=2)
-        check.call("PATCH", "/answers/{answer_id}", None, path=edit, token=owner, json=patch_ok)
+        # #76 3덩어리: 공개 뒤에도 고치기·나만 보기를 받는다.
+        check.call(
+            "PATCH",
+            "/answers/{answer_id}",
+            answers._AnswerResult,
+            path=edit,
+            token=owner,
+            json={"is_private": True},
+        )
+        check.call("PATCH", "/answers/{answer_id}", None, path=edit, token=owner, json={})
+        first_seen = check.call(
+            "POST", seen_template, answers._RevealSeenResult, path=seen_path, token=owner
+        )
+        assert first_seen.status_code == 201
+        again = check.call(
+            "POST", seen_template, answers._RevealSeenResult, path=seen_path, token=owner
+        )
+        assert again.status_code == 200
+        check.call("POST", seen_template, None, path=seen_path, token=stranger)  # 403
         check.call(
             "DELETE", "/answers/{answer_id}", None, path=f"/answers/{theirs['id']}", token=other
         )

@@ -6,13 +6,13 @@
 - 상태: 확정
 - 관련 기능(features.json id): `account-nickname`, `person-icon`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
 - 관련 요구사항: `docs/product/requirements/guest-answer.md`, `docs/product/requirements/person-icon-nickname.md`
-- 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로)
+- 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로), #76(3덩어리: 공개 후 쓰기, 나만 보기, 연출 본 기록)
 - 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `AnswerView`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
 
 ## 범위
 
-- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한.
-- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한.
+- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 나만 보기·다시 남기기, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한, 공개일 연출 본 기록.
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·지난 시즌(#76 넷째·다섯째 덩어리).
 
 ## 실행 환경
 
@@ -22,7 +22,10 @@
 ## 용어 (이 계약 안에서)
 
 - **보는 계정**: 요청의 세션 계정.
-- **참여자**: 시즌 S의 답(`Answer.user_id`가 그 계정)이 하나 이상 있는 계정. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다.
+- **참여자**: 시즌 S의 답(`Answer.user_id`가 그 계정)이 하나 이상 있는 계정. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다. 나만 보는 답도 답이다(나만 보는 답만 있는 계정도 참여자, 12-04 Q0-4).
+- **나만 보는 답**: `Answer.is_private`가 `true`인 답. 쓴 계정에게만 보인다(시즌 주인에게도 보이지 않는다). **남긴 답**: `is_private`가 `false`인 답(#76 3덩어리, 12-04·12-05 결정).
+- **나만 보기**: 내 답의 `is_private`를 `true`로 바꾸기. **다시 남기기**: `false`로 바꾸기. **저장**: 나만 보는 채로 본문만 고치기(12-06 Q3-11).
+- **볼 수 있는 답**: 보는 계정에게 그 답의 행(본문 포함)을 내려줄 수 있는 답. 아래 "판정 규칙"의 `can_read_answer`가 정한다.
 - **볼 수 있는 계정**: 시즌 S의 참여자이거나 시즌 주인(`Season.owner_user_id`)인 계정. 주인 없는 시즌(`contracts/accounts-delete.md`)에서는 참여자뿐이다.
 - **함께한 사람**: 시즌 S의 참여자, 그리고 `nickname`이 `NULL`이 아닌 시즌 주인. 주인 없는 시즌에서는 참여자뿐이다. 요청을 처리하기 시작한 시점의 DB 상태로 판단한다. 답을 모두 지운 계정은 (시즌 주인이 아니면) 함께한 사람이 아니다(12-05 대표 결정, flows.md Q0-6).
 
@@ -37,7 +40,11 @@
 - (#76 2b) **잡아 둔 이름** 표 `nickname_holds`: `user_id`(FK `users.id` `ON DELETE CASCADE`), `nickname_key`(UNIQUE), `release_at`. 바꾸기로 떠난 이름의 비교 키다. `clock() < release_at`인 행만 잡아 둔 이름이다(`clock() >= release_at`이면 풀린 것으로 본다. 풀린 행을 언제 지울지는 정하지 않는다).
 - (#76 2b) 마이그레이션 `0010`(리비전 id `"0010"`, `down_revision` `"0009"`): 이미 있는 행의 `nickname_key`를 새 규칙(U+0020도 뺌)으로 다시 계산하고, 위 열과 표, 닉네임 제안 요청 기록 표를 만든다. 다시 계산한 키가 둘 이상의 계정에서 같으면 업그레이드가 실패한다(12-06 N10, 지금 운영 데이터 없음). 실패하면 0010이 바꾼 것은 하나도 남지 않는다. 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0010은 규칙을 리비전 안에 고정하고 앱 코드를 import하지 않는다. `downgrade`는 키를 0009 규칙(0006 규칙, 띄어쓰기를 빼지 않음)으로 다시 계산하고 더한 열·표를 지운다.
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
-- `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나.
+- `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나(나만 보는 답 포함).
+- (#76 3덩어리) `Answer.is_private: bool` — NOT NULL, ORM 기본값과 DB `server_default` 모두 `false`. 답 작성은 늘 `false`로 만든다(처음부터 나만 보는 답으로 쓰는 길은 없다, flows ❓Q3-6 추천).
+- (#76 3덩어리) `Answer.created_at`은 처음 남긴 시각이다. 본문 고치기, 나만 보기, 다시 남기기, 저장 어느 것도 바꾸지 않는다(flows C-63, Q7-11).
+- (#76 3덩어리) **연출 본 기록** 표 `reveal_seen`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `seen_at`(시간대 있는 시각, NOT NULL). 기본 키 `(season_id, user_id)`. 행은 `POST /invites/{code}/reveal-seen`만 만들고, 이 계약의 어느 엔드포인트도 고치거나 지우지 않는다(답을 모두 지워도 남는다). 계정·시즌이 지워지면 함께 지워진다.
+- (#76 3덩어리) 마이그레이션 `0011`(리비전 id `"0011"`, `down_revision` `"0010"`): `answers.is_private`(기존 답은 `false`)와 `reveal_seen` 표를 만든다. `downgrade`는 더한 열·표만 지운다. 나만 보는 답(`is_private = true`)이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(나만 보는 답이 남에게 보이는 답으로 바뀌지 않게. 실패 메시지와 로그에 본문이 나오지 않는다).
 - 마이그레이션 `0005`: 위 열·제약을 추가한다. 기존 질문은 `"before_reveal"`. 기존 답 중 같은 `(question_id, user_id)`가 둘 이상이면 업그레이드가 실패한다(정리하지 않는다, 지금 운영 데이터 없음). `downgrade`는 추가한 것만 지운다.
 - 이 계약의 엔드포인트로 만든 답은 `user_id`가 보는 계정, `author_nickname`이 그 계정의 지금 `nickname`이다.
 - 같은 계정의 모든 답의 `author_nickname`은 그 계정의 `nickname`과 같게 유지한다(닉네임을 바꾸면 같은 트랜잭션에서 모두 바꾼다). 이 계약 밖에서 넣은 행은 정하지 않는다.
@@ -104,7 +111,7 @@
 - 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다. 세션 쿠키 인증, CSRF `403`(준비 안 됨 `503` 바로 뒤), CORS, 캐시 금지는 auth 계약 "웹 세션"을 따른다(#80).
 - 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다 먼저다. 순서: 준비 안 됨 `503` → 쿠키 출처의 CSRF `403`(auth 계약 "웹 세션") → 헤더 없음·형식 틀림 `401` → naive `clock` `503` → 세션 조회(DB) 실패는 `503`, 모르는·만료된 토큰은 `401` → 그 뒤 엔드포인트별 검사. 따라서 형식이 맞는 토큰이 있으면 형식이 틀린 초대 코드나 UUID가 아닌 `answer_id`도 naive `clock`이면 `503`, 세션 조회 중 DB 오류면 `503`이다. "DB를 거치지 않고 `404`"는 초대 코드로 시즌을 찾는 SELECT를 하지 않는다는 뜻이다.
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_change_too_soon`, `nickname_required`, `invalid_icon`, `icon_taken`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_closed`, `question_not_open`, `not_participant`, `already_answered`, `season_full`, `answer_locked`, `unauthorized`, `forbidden`, `not_found`, `unavailable`.
+- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_change_too_soon`, `nickname_required`, `invalid_icon`, `icon_taken`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_not_open`, `not_participant`, `not_revealed`, `already_answered`, `season_full`, `unauthorized`, `forbidden`, `not_found`, `unavailable`. (#76 3덩어리에서 `question_closed`, `answer_locked`는 없어졌다. 이 계약의 어느 응답에도 나오지 않는다.)
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
 - 금지 글자: U+0000과 짝 없는 서로게이트(U+D800–U+DFFF). 닉네임과 답 본문에 들어 있으면 그 필드의 `400`이다.
 - 시각 필드는 seasons 계약과 같은 ISO 8601 + UTC 오프셋 문자열.
@@ -112,7 +119,7 @@
 
 ### 답 (`AnswerItem`)
 
-`author_icon`은 쓴 계정의 지금 아이콘이다(#76 2a). 답이 있는 계정은 닉네임과 아이콘이 있다.
+`author_icon`은 쓴 계정의 지금 아이콘이다(#76 2a). 답이 있는 계정은 닉네임과 아이콘이 있다. `is_private`는 그 답의 `Answer.is_private`다(#76 3덩어리). 남의 나만 보는 답은 응답에 나오지 않으므로 `is_mine`이 `false`인 항목은 늘 `is_private: false`다.
 
 키는 정확히 이것뿐이다. 계정 id, 번호는 없다:
 
@@ -124,9 +131,39 @@
   "author_icon": Icon,
   "created_at": str,
   "body": str | null,
-  "is_mine": bool
+  "is_mine": bool,
+  "is_private": bool
 }
 ```
+
+## 판정 규칙 (`app.features.answers.rules`, #76 3덩어리)
+
+"이 사람이 지금 이 답을 볼 수 있나, 이 질문에 쓸 수 있나"는 아래 순수 함수만 정한다(ADR 0008 12-07 보충, `backend.md` 0절). 인자는 키워드 인자이고 이미 읽은 값과 `now`뿐이다. DB·세션·시계·HTTP 객체를 쓰지 않고, 예외를 올리지 않는다(시간대 없는 시각은 부르는 쪽이 먼저 `503`으로 거른다). 엔드포인트는 데이터를 읽어 이 함수에 묻고, 같은 판정을 따로 다시 쓰지 않는다. 함수마다 DB 없는 테스트로 아래 표를 확인한다.
+
+- `is_revealed(*, reveal_at: datetime, now: datetime) -> bool`: `now >= reveal_at`.
+- `can_view_season(*, is_owner: bool, is_participant: bool) -> bool`: 볼 수 있는 계정인가. `is_owner or is_participant`. (주인 없는 시즌은 `is_owner`가 늘 `false`.)
+- `can_read_answer(*, is_mine: bool, is_private: bool, can_view: bool, revealed: bool) -> bool`: 답 하나를 보는 계정에게 내려줄 수 있나(행 전체: `id`, 닉네임, `created_at`, 본문). `is_mine`이면 `true`. 아니면 `can_view and revealed and not is_private`. 공개 전에는 남의 답을 내려주지 않는다는 판정은 이 함수 한 곳에서만 한다.
+- `answer_list_scope(*, can_view: bool, revealed: bool) -> Literal["none", "mine", "mine_and_shared"]`: 답 목록이 어떤 답을 주나. `can_view`가 `false`면 `"none"`(빈 목록), 공개 전이면 `"mine"`(보는 계정의 답만, 나만 보는 답 포함), 공개면 `"mine_and_shared"`(보는 계정의 답 모두 + 남의 남긴 답). 어느 답이든 이 범위에 드는 것과 `can_read_answer`가 `true`인 것은 같다(같은 `can_view`·`revealed`에서. `"none"`일 때 보는 계정의 답은 없다: 답이 있으면 참여자라 `can_view`가 `true`).
+- `write_problem(*, answer_phase: str, revealed: bool, can_view: bool) -> str | None`: 답 작성(`POST /invites/{code}/answers` 7·8단계)의 거절 코드. 공개 뒤 질문이고 공개 전이면 `"question_not_open"`, 공개 뒤 질문이고 `can_view`가 `false`면 `"not_participant"`(앞 것이 먼저), 그 밖은 `None`. 공개 전 질문은 언제나 `None`(공개 후에도 받는다).
+- `reveal_seen_problem(*, revealed: bool, can_view: bool) -> str | None`: 연출 본 기록의 거절 코드. 공개 전이면 `"not_revealed"`, `can_view`가 `false`면 `"not_participant"`(앞 것이 먼저), 그 밖은 `None`.
+
+표 (`can_read_answer`, 남의 답. 내 답은 늘 `true`):
+
+| 보는 사람 | 공개 전 (`now = reveal_at - 1µs`) | 공개 시각 (`now = reveal_at`) | 공개 후 |
+|---|---|---|---|
+| 시즌 주인(답 없어도) × 남긴 답 | 안 됨 | 됨 | 됨 |
+| 참여자(나만 보는 답만 있어도) × 남긴 답 | 안 됨 | 됨 | 됨 |
+| 함께하지 않은 사람(로그인함) × 남긴 답 | 안 됨 | 안 됨 | 안 됨 |
+| 로그인 안 함 | 이 계약의 엔드포인트는 모두 `401` | 같음 | 같음 |
+| 누구든 × 남의 나만 보는 답 | 안 됨 | 안 됨 | 안 됨 |
+
+표 (`write_problem`):
+
+| 질문 × 보는 사람 | 공개 전 | 공개 시각·공개 후 |
+|---|---|---|
+| 공개 전 질문 × 누구든(로그인·닉네임 있음) | `None` | `None` |
+| 공개 뒤 질문 × 볼 수 있는 계정 | `"question_not_open"` | `None` |
+| 공개 뒤 질문 × 함께하지 않은 사람 | `"question_not_open"` | `"not_participant"` |
 
 ## 인터페이스
 
@@ -201,10 +238,12 @@
 ```
 {
   "season": InviteSeason,           // seasons 계약과 같은 값
-  "viewer": {"is_owner": bool, "is_participant": bool},
+  "viewer": {"is_owner": bool, "is_participant": bool, "reveal_seen": bool},
   "summary": SeasonSummary | null
 }
 ```
+
+- (#76 3덩어리) `viewer.reveal_seen`: 이 시즌과 보는 계정의 `reveal_seen` 행이 있으면 `true`. 지금 볼 수 있는 계정인지와 상관없이 행만 본다(답을 모두 지운 뒤에도 `true`). `viewer`의 키는 정확히 이 셋이다.
 
 - `summary`는 볼 수 있는 계정이 아니면 `null`이다(공개 전후 모두). 그런 계정은 `season.people_count`(함께한 사람 수)만 받는다(눈길 위 실루엣, 12-05 대표 결정 Q0-7).
 - `SeasonSummary` — 키는 정확히 이것뿐이다:
@@ -216,13 +255,13 @@
 }
 ```
 
-  - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`. 질문별 답 수는 공개 전후 모두 주지 않는다(12-04 대표 결정 Q2-5).
-  - `participants`: 그 시즌의 함께한 사람 모두(보는 계정 포함). 답이 없는 시즌 주인도 `nickname`이 있으면 든다. 순서는 `nickname_key`의 코드 포인트 오름차순(파이썬 문자열 비교. 한글 음절끼리는 가나다순과 같다). `nickname_key`는 계정마다 다르므로 순서는 하나로 정해진다. `nickname`·`icon`은 그 계정의 지금 값. `is_me`는 보는 계정이면 `true`.
+  - `questions`: 그 시즌의 모든 질문, `position` 오름차순(`InviteSeason.questions`와 같은 순서). `has_mine`은 보는 계정의 답이 그 질문에 있으면 `true`(나만 보는 답도 든다). 질문별 답 수는 공개 전후 모두 주지 않는다(12-04 대표 결정 Q2-5).
+  - `participants`: 그 시즌의 함께한 사람 모두(보는 계정 포함). 답이 없는 시즌 주인도 `nickname`이 있으면 든다. 나만 보는 답만 있는 계정도 든다(누가 나만 보는 답을 가졌는지는 어디에도 나오지 않는다). 순서는 `nickname_key`의 코드 포인트 오름차순(파이썬 문자열 비교. 한글 음절끼리는 가나다순과 같다). `nickname_key`는 계정마다 다르므로 순서는 하나로 정해진다. `nickname`·`icon`은 그 계정의 지금 값. `is_me`는 보는 계정이면 `true`.
   - 시즌당 답이 최대 1000개라 `participants`는 최대 1001개다(참여자 1000 + 시즌 주인). 페이지를 나누지 않는다.
   - `len(participants)`는 `season.people_count`와 같다.
 - 새지 않는 것(판정 기준): 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다. 보는 계정의 답 본문도 마찬가지다.
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고(시즌 주인의 닉네임 `season.owner_nickname`만 예외, seasons 계약 `InviteSeason`, #99), 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`(시즌 주인의 `nickname`은 예외, 주인 `nickname_key`가 주인 `nickname`과 글자가 같을 때의 판정은 seasons 계약 `GET /invites/{code}`와 같다)·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
-- 쿼리 수: 7개 이하("쿼리 수"). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
+- 쿼리 수: 8개 이하("쿼리 수", #76 3덩어리에서 7 → 8). 답·참여자·질문 수와 상관없다. 시즌의 `reveal_at`은 한 번만 읽는다(이 요청의 SELECT를 다시 실행했을 때 결과 행에 그 값이 나오는 문장이 하나).
 
 ### `GET /invites/{code}/answers`
 
@@ -232,16 +271,17 @@
 - 요청 쿼리: `question_id`(선택, 이 시즌의 질문 하나만), `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택).
 - 검사 순서: `401` → `404` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → `question_id`가 UUID가 아니거나(빈 값 포함), 같은 이름이 여러 번이거나, 이 시즌의 질문이 아니면 `400 invalid_question`. 이 검사들은 볼 수 있는 계정인지와 상관없이 먼저 한다.
 - 성공: `200 {"answers": [AnswerItem, ...], "next_cursor": str | null}`
+  - 주는 답은 `answer_list_scope`(위 "판정 규칙")가 정한 범위의 답이다(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개. `next_cursor`도 그 범위의 답만으로 정한다(남은 것이 범위 밖의 답뿐이면 `null`).
   - 볼 수 있는 계정이 아니면 항상 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두, `question_id`·`cursor`와 상관없이 위 검사를 통과한 요청).
-  - 볼 수 있는 계정이면 그 시즌의 답(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
-  - 공개 전: 보는 계정의 답만 준다. 다른 계정의 답 행(`id`, `question_id`, `author_nickname`, `created_at`)은 주지 않는다. 보는 계정이 시즌 주인이어도 같다(12-04 대표 결정 Q2-5). `next_cursor`도 보는 계정의 답만으로 정한다(남은 것이 남의 답뿐이면 `null`).
-  - 공개: 모든 답의 `body`가 있다.
+  - 공개 전: 보는 계정의 답만 준다(나만 보는 답 포함). 다른 계정의 답 행(`id`, `question_id`, `author_nickname`, `created_at`)은 주지 않는다. 보는 계정이 시즌 주인이어도 같다(12-04 대표 결정 Q2-5).
+  - 공개(#76 3덩어리): 보는 계정의 답 모두(나만 보는 답 포함)와 다른 계정의 남긴 답. 다른 계정의 나만 보는 답은 행째 주지 않는다(보는 계정이 시즌 주인이어도). 주는 답은 모두 `body`가 있다.
   - 공개 전·공개 판단(#172, seasons 계약 `PUT /seasons/{season_id}/reveal-at`): 잠금 없이 읽은 `reveal_at`으로 공개 전이면 그대로 공개 전이다(바꾼 공개일은 늘 지금 + 1시간 이후라 이 판단이 뒤집히지 않는다). 공개로 보이면 그 시즌의 공개일 바꾸기와 같은 잠금 아래에서 `reveal_at`·열람 범위·주인을 다시 읽어 다시 판단한다(공개 전으로 돌아갔으면 공개 전, `private`이고 주인이 아니면 `404`). 공개 직전 목록 요청이 잠금을 잡지 않아 공개일 바꾸기를 막지 않는다(db-reviewer 12-07: 늘 잠그면 공개일 부하에서 바꾸기가 `statement_timeout`에 걸린다). 판정: 공개 직전에 받아들여진 공개일 바꾸기가 커밋되기를 기다리는 동안 들어온 목록 요청은 새 `reveal_at`으로 판단한다(바꾼 값이 아직 공개 전이면 남의 답 본문을 주지 않는다).
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
-- 새지 않는 것(판정 기준): 아래 두 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 보는 계정이 아닌 사람의 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
-  1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도).
-  2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도).
-- 공개 전 요청의 응답에는 다른 계정의 답 `id`, 닉네임, `created_at`이 나오지 않는다(`next_cursor` 포함).
+- 새지 않는 것(판정 기준): 아래 세 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 해당 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
+  1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도): 보는 계정이 아닌 사람의 답 본문.
+  2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도): 보는 계정이 아닌 사람의 답 본문.
+  3. 어느 요청이든(#76 3덩어리): 보는 계정이 아닌 사람의 나만 보는 답 본문.
+- 공개 전 요청의 응답에는 다른 계정의 답 `id`, 닉네임, `created_at`이 나오지 않는다(`next_cursor` 포함). 어느 요청의 응답에도 다른 계정의 나만 보는 답의 `id`, `created_at`이 나오지 않는다(`next_cursor` 포함).
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
 - 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
 
@@ -261,7 +301,7 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 7, `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5. 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5. 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
 
 ### `POST /invites/{code}/answers`
 
@@ -273,11 +313,12 @@
   4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
   5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
   6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
-  7. 답 받는 기간: 공개 전 질문인데 공개면 `409 question_closed`. 공개 뒤 질문인데 공개 전이면 `409 question_not_open`.
-  8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`.
-  9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`.
-  10. 이 시즌의 답이 이미 1000개면 `409 season_full`.
-- 성공: `201 {"answer": AnswerItem}` — `body`는 저장한 값, `is_mine: true`, `created_at`은 `clock()`, `author_nickname`은 보는 계정의 `nickname`.
+  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 받는다(#76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`).
+  8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`(`write_problem`).
+  9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`(나만 보는 답이어도. 화면은 다시 남기기·고치기로 연다).
+  10. 이 시즌의 답이 이미 1000개면 `409 season_full`(나만 보는 답도 센다).
+- 성공: `201 {"answer": AnswerItem}` — `body`는 저장한 값, `is_mine: true`, `is_private: false`, `created_at`은 `clock()`, `author_nickname`은 보는 계정의 `nickname`.
+- (#76 3덩어리) 공개 후에 함께하지 않은 사람이 공개 전 질문에 답을 만들면 그 요청이 끝난 다음 요청부터 참여자다(본문을 읽고, 공개 뒤 질문에 답하고, 연출 본 기록을 남길 수 있다). 공개 후에 만든 답도 공개 전에 만든 답과 같게 볼 수 있는 계정에게 바로 보인다.
 - 실패한 요청은 답을 남기지 않는다.
 - 동시성
   - 같은 계정이 같은 질문에 동시에 여러 번 요청하면 정확히 하나만 `201`, 나머지는 `409 already_answered`.
@@ -286,15 +327,37 @@
 
 ### `PATCH /answers/{answer_id}`
 
-- 요청: `{"body": str}`.
-- 검사 순서: ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body` ④ `body` 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 질문이 공개 뒤 질문이거나, 시즌이 공개면 `409 answer_locked`.
-- 성공: `200 {"answer": AnswerItem}`. `body`만 바뀐다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다.
+고쳐 남기기, 나만 보기, 다시 남기기, 저장을 모두 이 요청으로 한다(#76 3덩어리).
+
+- 요청: `{"body"?: str, "is_private"?: bool}`. 둘 중 하나 이상. 다른 키는 무시한다.
+  - 고쳐 남기기(남긴 답): `{"body"}`. 나만 보기: `{"is_private": true}`(고친 글을 함께 저장하려면 `body`도). 다시 남기기: `{"is_private": false}`(고친 글로 다시 남기려면 `body`도). 저장(나만 보는 답): `{"body"}`.
+- 검사 순서: ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body`: 본문이 JSON 객체가 아니거나 깨졌음, `body`·`is_private` 키가 둘 다 없음, 또는 `is_private` 키가 있는데 JSON `true`/`false`가 아님(`0`, `1`, `"true"`, `null` 등) ④ `body` 키가 있으면 규칙은 작성과 같다 → `400 invalid_answer_body`.
+- 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(12-04 Q2-2·Q3-4, 12-05 D. 전에는 공개 뒤 질문의 답이거나 공개면 `409 answer_locked`).
+- 성공: `200 {"answer": AnswerItem}`(바뀐 뒤 값). 한 트랜잭션으로: `body` 키가 있으면 본문을 그 값(앞뒤 공백 제거)으로, `is_private` 키가 있으면 `Answer.is_private`를 그 값으로 바꾼다. 이미 같은 값이어도 `200`이다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다. 실패한 요청은 아무것도 바꾸지 않는다.
+- 바뀐 값은 그다음 요청부터 모든 엔드포인트에 보인다: 공개 후 남긴 답을 고치면 볼 수 있는 계정이 바로 새 본문을 읽고, 나만 보기로 바꾸면 그 답은 쓴 계정 말고 누구의 답 목록에도 나오지 않고, 다시 남기면 다시 나온다(`created_at` 그대로라 목록 순서도 그대로).
+- 나만 보기는 참여자 여부·함께한 사람·`has_mine`을 바꾸지 않는다(나만 보는 답도 답이다).
 - 고치기 전 본문은 어디에도 남지 않는다(다른 테이블·열에 복사하지 않는다).
+- 동시성: 같은 답에 동시에 여러 요청이 와도 응답은 `200`(또는 위 `400`·`404`)뿐이고 `503`이 아니다. 모두 끝난 뒤 그 답의 `body`·`is_private`는 `200`을 받은 요청들을 어떤 차례로 하나씩 적용한 결과와 같다(나중에 적용한 것이 남는다).
 
 ### `DELETE /answers/{answer_id}`
 
-- 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ `409 answer_locked`(PATCH와 같은 규칙).
-- 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다.
+- 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙).
+- 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다(#76 3덩어리, flows Q6-8·12-06 7차 "다이어리 답 지우기". 전에는 공개면 `409 answer_locked`).
+- 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다. 그 시즌의 답을 모두 지운 계정은 그다음 요청부터 참여자가 아니다(아래 "경계와 오류"). 연출 본 기록은 남는다.
+
+### `POST /invites/{code}/reveal-seen` (#76 3덩어리, 연출 본 기록)
+
+공개일 연출을 연 순간 웹이 보낸다. 연출은 계정마다 한 번이고(12-04 Q6-3), 연출을 연 순간 본 것으로 친다(12-06 12차). 연출 다시 보기는 이 요청을 보내지 않고 기록을 바꾸지 않는다.
+
+- 요청 본문은 보지 않는다.
+- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`, 볼 수 있는 계정이 아니면 `403 not_participant`.
+- 성공:
+  - 이 시즌과 보는 계정의 `reveal_seen` 행이 없으면 `seen_at = clock()`으로 만들고 `201 {"reveal_seen_at": str}`(그 값).
+  - 이미 있으면 바꾸지 않고 `200 {"reveal_seen_at": str}`(처음 기록한 값).
+- 응답 키는 정확히 `reveal_seen_at` 하나다. 다른 계정의 정보는 없다.
+- 실패한 요청은 기록을 남기지 않는다.
+- 동시성: 같은 계정·같은 시즌으로 동시에 여러 번 와도 `201`은 정확히 하나이고, 나머지는 `200`이며 모두 같은 `reveal_seen_at`을 준다. `503`이 아니다.
+- 행동 이벤트 `reveal_seen`은 `201`에만 남는다(`contracts/events-and-logs.md`).
 
 ## 공개 이름 (#44에서 추가·변경한 것)
 
@@ -317,6 +380,8 @@
 - (#76 2b) 지금 키(`users.nickname_key` UNIQUE)와 잡아 둔 키 사이의 유일성은 `clock()`에 따라 달라져 DB 제약으로 둘 수 없다. API가 잠금으로 지킨다(`backend.md` 3절 예외). 판정: API 요청만 있었다면 어느 때나 "다른 계정의 `nickname_key`와 같고 `clock() < release_at`인 잡아 둔 행"이 0개다.
 - (#76 2b, 12-06 대표 승인, #46에서 경로 변경) 새 공개 이름: `app.db.models.NicknameHold`, `app.db.models.NicknameSuggestionRequest`, `app.features.accounts.service.NicknameChangeTooSoon`, `app.features.accounts.service.ProfileRequired`, `app.features.accounts.suggestion_words()`(정의는 `app.features.accounts.service`, `app.main`이 쓰므로 기능 패키지가 내보낸다), `app.features.accounts.service.nickname_suggestions(session, user_id, nickname, now)`. 시그니처·동작만 바뀌는 것(모두 `app.features.accounts.service`): `set_nickname`, `parse_nickname`, `_nickname_problem`(#46에서 밑줄, 막는 이름 포함), `get_profile`, `create_profile`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
+- (#76 3덩어리) 새 공개 이름: 모듈 `app.features.answers.rules`와 그 함수 6개(위 "판정 규칙", 시그니처·동작을 테스트한다). 모델 `app.db.models.RevealSeen`, `Answer.is_private` 열. `AnswerView.is_private: bool`. 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `app.features.answers.service.update_answer`(PATCH, 시그니처 변경), `app.features.answers.service.record_reveal_seen`. `read_summary`·`list_answer_page`·`create_answer`·`delete_answer`는 판정을 `rules`에 묻도록 바뀐다(이름 그대로).
+
 ## seasons 계약에 더하는 것 (질문 종류)
 
 - `POST /seasons`의 `questions` 항목은 문자열 또는 객체 `{"text": str, "answer_phase": "before_reveal" | "after_reveal"}`이다.
@@ -331,13 +396,16 @@
 
 - 닉네임: 정리한 값 20자 → 성공, 21자 → `400`. `포근한털실`이 있으면 다른 계정의 `포근한 털실`, `포 근 한 털 실`은 `409`(#76 2b). 공백만 → `400`. NFD로 보낸 `"지니"`는 NFKC `"지니"`로 저장되고, 다른 계정의 `"지니"`와 겹친다(`409`). `Gini`가 있으면 다른 계정의 `gini`, `Ｇｉｎｉ`는 `409`. 나머지 예는 "닉네임 규칙".
 - 답 본문: 2000자 → 성공, 2001자 → `400`.
-- 공개일 경계: 공개 전 질문은 `reveal_at - 1마이크로초`에 `201`, `reveal_at`에 `409 question_closed`. 공개 뒤 질문은 `reveal_at - 1마이크로초`에 `409 question_not_open`, `reveal_at`에 `201`.
-- 수정·삭제: `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 answer_locked`.
+- 공개일 경계: 공개 전 질문은 `reveal_at - 1마이크로초`, `reveal_at`, `reveal_at + 365일` 모두 `201`(#76 3덩어리). 공개 뒤 질문은 `reveal_at - 1마이크로초`에 `409 question_not_open`, `reveal_at`에 `201`.
+- 수정·삭제·나만 보기·다시 남기기: `reveal_at - 1마이크로초`, `reveal_at`, 그 뒤 모두 성공(#76 3덩어리). 공개 뒤 질문의 답도 같다.
 - 공개 뒤 질문 마감 없음: `reveal_at + 365일`에도 `201`.
+- 연출 본 기록: `reveal_at - 1마이크로초`에 `409 not_revealed`, `reveal_at`에 `201`.
+- 공개 후 처음 남기기(#76 3덩어리, 12-05 A): 함께하지 않은 사람 X는 공개 후 답 목록이 빈 배열, 시즌 요약 `summary`가 `null`, 공개 뒤 질문 `403 not_participant`, 연출 본 기록 `403 not_participant`. X가 공개 전 질문에 답을 하나 만들면(`201`) 그다음 요청부터 남의 남긴 답 본문을 읽고, `summary`를 받고, 공개 뒤 질문에 답하고, 연출 본 기록이 `201`이다.
+- 나만 보기(#76 3덩어리): 참여자 A가 답을 나만 보기로 바꾸면 그다음 요청부터 다른 계정(시즌 주인 포함)의 답 목록에 그 답이 없다. A는 여전히 참여자다(남의 답을 계속 읽는다, flows 7절 경계). A의 답이 모두 나만 보는 답이어도 A는 `participants`에 있고 `people_count`에 센다. 다시 남기면 그 답이 같은 `created_at` 자리에 다시 나온다.
 - 시즌 답: 1000번째 → `201`, 1001번째 → `409 season_full`. 하나를 지우면 다시 `201`.
-- 공개 후 읽기(12-05 대표 결정 Q7-12): 공개 뒤 답 본문은 볼 수 있는 계정만 읽는다. 볼 수 있는 계정인지는 요청마다 그때 DB 상태로 판단한다(답이 생기면 그다음 요청부터 읽고, 모두 지우면 그다음 요청부터 못 읽는다). 볼 수 있는 계정이 아닌 사람이 공개 뒤에 처음 답을 거는 길은 이 계약에 아직 없다(#76 "공개 후 쓰기" C-32에서 연다).
+- 공개 후 읽기(12-05 대표 결정 Q7-12): 공개 뒤 답 본문은 볼 수 있는 계정만 읽는다(나만 보는 답은 쓴 계정만). 볼 수 있는 계정인지는 요청마다 그때 DB 상태로 판단한다(답이 생기면 그다음 요청부터 읽고, 모두 지우면 그다음 요청부터 못 읽는다). 볼 수 있는 계정이 아닌 사람은 공개 후에 공개 전 질문에 답을 만들어 참여자가 된다(#76 3덩어리, 위 "공개 후 처음 남기기").
 - 함께한 사람: 답 없는 시즌 주인(닉네임 있음)은 `participants`에 들고 `people_count`에 센다. 닉네임이 없는 시즌 주인은 들지 않는다. 답을 모두 지운 참여자는 빠진다.
-- 참여자: 공개 전 질문에 답이 있는 계정은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `summary`가 `null`, 답 목록이 빈 배열).
+- 참여자: 공개 전 질문에 답이 있는 계정(나만 보는 답이어도)은 공개 뒤 질문에 답할 수 있다. 시즌 주인은 답이 없어도 답할 수 있다. 내 답을 모두 지운 계정은 참여자가 아니다(공개 뒤 트리 `summary`가 `null`, 답 목록이 빈 배열). 공개 후에 지워도 같다(#76 3덩어리).
 - 응답 본문 어디에도 계정 id, 번호 원문, 가린 번호가 나오지 않는다.
 
 ## 테스트하지 않는 것

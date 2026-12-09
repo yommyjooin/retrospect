@@ -43,6 +43,7 @@ def test_answer_view_has_contract_fields() -> None:
         "created_at",
         "body",
         "is_mine",
+        "is_private",  # #76 3덩어리 `AnswerView.is_private: bool`
     }
 
 

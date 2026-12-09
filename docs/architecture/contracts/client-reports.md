@@ -18,7 +18,7 @@
 ## 실행 환경
 
 - 환경 변수: 새것 없음. `WEB_ORIGINS`(auth.md)를 "우리 출처"로도 쓴다(아래 "거르기" 3).
-- 시계: `create_app(clock=...)`의 `clock`으로 횟수 창과 분을 판단한다. `clock()`이 naive 값이거나 예외를 올리면 그 요청의 보고는 모두 버린다(응답은 그대로 `204`, 버린 이유 `malformed`가 아니라 세지 않음).
+- 시계: `create_app(clock=...)`의 `clock`으로 횟수 창과 분을 판단한다. `clock()`이 naive 값이거나 예외를 올리면 그 요청의 보고는 모두 버린다(응답은 그대로 `204`, 버린 이유 `malformed`가 아니라 세지 않음). 이때 `events-and-logs.md`의 `server_error` 줄을 하나 남긴다(C-80i (12-07 대표 승인)).
 - DB·키셋·문자 발송기를 쓰지 않는다. 그래서 준비 안 됨(DB 엔진·키셋 없음)이어도 이 엔드포인트는 그대로 동작한다.
 - 상태: 횟수 창과 버린 수는 **인스턴스 메모리**에 둔다(결정 4-3). auth 계약의 "앱마다 상태를 메모리에 두지 않는다"는 이 엔드포인트에 적용하지 않는다. 인스턴스가 N개면 실제 상한은 최대 N배다. 같은 `create_app()` 앱 안에서는 하나의 창을 쓴다. 앱마다 따로다.
 
@@ -31,7 +31,8 @@
 - 응답: **언제나 `204`, 본문 없음.** 받은 경우, 일부를 버린 경우, 모두 버린 경우(크기·형식·횟수) 모두 같다. 응답 헤더는 auth.md 공통(CORS, `Cache-Control: no-store`)과 `X-Request-Id`다. 응답으로 무엇을 버렸는지 알 수 없다.
 - 메서드: `POST`만. 다른 메서드는 `405`(FastAPI 기본, 본문은 정하지 않는다).
 - `Content-Type`: 보지 않는다. 본문 바이트를 UTF-8 JSON으로 읽는다. 웹은 `text/plain;charset=UTF-8`로 보내 사전 요청을 피해도 된다(이유: `keepalive` 요청의 사전 요청 지원이 브라우저마다 확실하지 않다. 가정). `application/json`이면 사전 요청이 auth.md CORS 규칙대로 통과한다(`Content-Type`은 허용 헤더).
-- 부수 효과: 받은 항목마다 로그 줄 하나(`events-and-logs.md` 형식). DB에 쓰지 않는다. 응답은 로그 쓰기를 기다리지 않아도 된다(정하지 않음).
+- 부수 효과: 받은 항목마다 로그 줄 하나(`events-and-logs.md` 형식). DB에 쓰지 않는다. 줄은 `204` 응답을 마치기 전에 다 쓴다(응답 뒤 별도 작업으로 미루지 않는다. C-80e (12-07 대표 승인)).
+- 처리 중 예상 못 한 예외: 잡아서 `204`(본문 없음)로 답하고 `events-and-logs.md`의 `server_error` 줄을 하나 남긴다. 그 요청에서 아직 쓰지 않은 보고 줄은 쓰지 않는다(C-80j (12-07 대표 승인)).
 - 절대 일어나면 안 되는 것: 받은 값 중 아래 "남기는 값" 밖의 것이 로그에 나오는 것. IP·User-Agent 원문이 로그에 나오는 것. `204`가 아닌 응답(`ORIGIN_SECRET` `404`, `405` 빼고).
 
 ### 요청 본문
@@ -69,8 +70,8 @@
 | | `value` | 필수, JSON 수(bool 아님), 유한, `0 <= value <= 3600000` |
 | `error` | `route` | 필수, 문자열 |
 | | `source` | 필수, 정확히 `"onerror"`, `"unhandledrejection"`, `"handle_error"`, `"api"` 중 하나 |
-| | `message` | 선택, 문자열(없으면 `""`). 문자열이 아니면 항목을 버림 |
-| | `stack` | 선택, 문자열(없으면 `""`). 문자열이 아니면 항목을 버림 |
+| | `message` | 선택, 문자열(없으면 `""`). 문자열이 아니면(`null` 포함) 항목을 버림(C-80d) |
+| | `stack` | 선택, 문자열(없으면 `""`). 문자열이 아니면(`null` 포함) 항목을 버림(C-80d) |
 | | `api_route` | `source`가 `"api"`일 때만 본다. 문자열. 서버 경로 틀 목록(아래)에 없으면 `"unknown"`. 없으면 `"unknown"` |
 | | `status` | `source`가 `"api"`일 때만 본다. 정수 `0`–`599`(`0` = 네트워크 실패). 아니면 `null` |
 | | `request_id` | `source`가 `"api"`일 때만 본다. `^[0-9a-f]{32}$`이면 그 값, 아니면 키가 없다 |
@@ -91,7 +92,7 @@
 ### IP 키 (어떤 값을 믿는가)
 
 1. 요청 헤더 `X-Forwarded-For`의 **첫 번째(가장 왼쪽) 값**을 쓴다(대표 선택 ③). 헤더 줄이 여럿이면 첫 줄이다. 쉼표로 나눈 첫 조각의 앞뒤 ASCII 공백을 지우고 IP 주소로 읽는다(포트·괄호가 붙어 있으면 읽지 못한 것으로 본다).
-2. 헤더가 없거나 첫 값을 IP로 읽지 못하면 ASGI 연결 주소(`scope["client"]`의 호스트)를 쓴다. 그것도 없으면 키는 `"unknown"` 하나다.
+2. 헤더가 없거나 첫 값을 IP로 읽지 못하면 ASGI 연결 주소(`scope["client"]`의 호스트)를 쓴다. 호스트가 IP 모양이 아니면(예: `"testclient"`) 그 호스트 문자열을 그대로 키로 쓴다(C-80h (12-07 대표 승인)). 그것도 없으면 키는 `"unknown"` 하나다.
 3. 키: IPv4는 주소 그대로. IPv6는 앞 64비트(`/64`)다. IPv4가 들어 있는 IPv6(`::ffff:a.b.c.d`)는 그 IPv4다.
 - 근거(경로 기준):
   - 운영의 모든 요청은 Cloudflare → Worker → Google 프런트엔드 → Cloud Run으로 온다. `ORIGIN_SECRET`(auth.md)이 켜져 있으면 Worker를 거치지 않은 요청은 이 엔드포인트에 닿지 않는다(`404`).
@@ -105,10 +106,10 @@
 
 ### 경로 틀
 
-- 웹 경로 틀(`route`): 문자열이 `app.client_reports.WEB_ROUTES`에 정확히 있으면 그 값, 아니면 `"unknown"`. 대소문자·끝 `/`를 고치지 않는다.
+- 웹 경로 틀(`route`): 문자열이 `app.features.client_reports.WEB_ROUTES`에 정확히 있으면 그 값, 아니면 `"unknown"`. 대소문자·끝 `/`를 고치지 않는다.
   - `WEB_ROUTES`는 SvelteKit 라우트 id(`web/src/routes`의 `+page.svelte`가 있는 폴더, 그룹 `(…)` 폴더 이름을 뺀 것)의 집합이다. 적어도 `"/"`와 `"/i/[code]"`가 들어 있다. 실제 주소 모양(`/i/K7MQ-XP2R`)은 들어 있지 않다(모든 원소에 `[`가 없거나, `[`가 있으면 `[이름]` 모양이다).
   - 레포 단위 테스트가 `web/src/routes`와 `WEB_ROUTES`가 같은지 본다(웹이 라우트를 더하면 같은 PR에서 서버 목록도 바꾼다). 이유: 웹과 서버를 따로 배포해도 서버가 모르는 값은 `"unknown"`이 되어 새지 않는다.
-- 서버 경로 틀(`api_route`): 이 앱의 HTTP 라우트 경로 문자열(`/invites/{code}/answers` 등, `/health` 포함) 중 하나와 정확히 같으면 그 값, 아니면 `"unknown"`.
+- 서버 경로 틀(`api_route`): 이 앱의 OpenAPI `paths` 키(`app.openapi()["paths"]`, `/invites/{code}/answers` 등, `/health` 포함) 중 하나와 정확히 같으면 그 값, 아니면 `"unknown"`(C-80f (12-07 대표 승인)).
 
 ### 거르기 (서버에서 다시, 결정 4-4)
 
@@ -116,7 +117,7 @@
 
 1. **확장 프로그램 버리기**: `stack` 또는 `message`에 `chrome-extension://`, `moz-extension://`, `safari-extension://`, `safari-web-extension://`가 있으면(대소문자 구분 없이) 그 항목을 버린다(`extension`).
 2. **주소**: `[A-Za-z][A-Za-z0-9+.-]*://` 로 시작해 공백·`)`·`(`·`"`·`'`·`<`·`>` 앞까지를 주소 하나로 본다. 주소 끝의 `:<숫자>` 또는 `:<숫자>:<숫자>`(줄·열)는 **위치**로 떼어 둔다.
-   - 출처(스킴 + 호스트 + 포트)가 `WEB_ORIGINS`에 있고 경로가 `/_app/`으로 시작하면: 쿼리(`?` 뒤)와 해시(`#` 뒤)를 지우고 남긴다. 그 주소와 위치에는 3–6을 하지 않는다. 이유: 빌드 파일 이름과 줄·열이 있어야 스택을 읽는다.
+   - 출처(스킴 + 호스트 + 포트)가 `WEB_ORIGINS`에 있고 경로가 `/_app/`으로 시작하면: 쿼리(`?` 뒤)와 해시(`#` 뒤)를 지우고 남긴다. 그 주소와 위치에는 3–6을 하지 않는다. 3–6은 남긴 주소·위치 사이의 조각마다 따로 한다(C-80g (12-07 대표 승인)). 이유: 빌드 파일 이름과 줄·열이 있어야 스택을 읽는다.
    - 출처가 `WEB_ORIGINS`에 있지만 경로가 `/_app/`으로 시작하지 않으면: `<self>`로 바꾼다. 위치는 남긴다. 이유: 페이지 주소에 초대 코드가 있다.
    - 그 밖의 주소: `<other>`로 바꾼다. 위치는 남긴다.
    - 남긴 위치(`:<숫자>:<숫자>`)에는 6을 하지 않는다.
@@ -139,7 +140,8 @@
   4. `CriOS/<정수>` 또는 `Chrome/<정수>` → `"chrome"`.
   5. `Safari/`가 있고 `Version/<정수>`가 있으면 `"safari"`, 큰 버전은 `Version/` 뒤 정수.
   6. 그 밖 `"other"`.
-- `browser_major`: 위에서 얻은 정수(0–9999). 못 얻었거나 `"other"`면 `null`.
+- `browser_major`: 위에서 얻은 정수(0–9999). 못 얻었거나, 얻은 정수가 9999보다 크거나, `browser`가 `"other"`면 `null`. 9999보다 커도 `browser`는 그 규칙의 값 그대로다(예: `Chrome/99999` → `"chrome"`, `null`. C-80b (12-07 대표 승인)).
+- 대소문자: "대소문자 구분 없이"라고 적은 것(`KAKAOTALK`)만 구분하지 않는다. 그 밖의 조각(`SamsungBrowser/`, `Edg/`, `Chrome/`, `Safari/`, `Version/`, `iPhone`, `Android` 등)은 대소문자를 구분한다(C-80c (12-07 대표 승인)).
 - `os`: `iPhone`, `iPad`, `iPod` 중 하나가 있으면 `"ios"`, 아니면 `Android`가 있으면 `"android"`, 아니면 `"other"`.
 
 ### 남기는 값 (로그 줄)
@@ -166,7 +168,7 @@
 
 ## 공개 이름
 
-새 모듈 `app.client_reports`:
+새 모듈 `app.features.client_reports`(기능 폴더, ADR 0008. C-80a (12-07 대표 승인)):
 
 - `router: fastapi.APIRouter` — `POST /client-reports`. `create_app()`이 넣는다.
 - `WEB_ROUTES: frozenset[str]` — 웹 경로 틀 허용 목록.

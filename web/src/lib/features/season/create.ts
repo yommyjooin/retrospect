@@ -1,0 +1,143 @@
+// 시즌 만들기(flows 10 "단계", 계약 seasons POST /seasons + #171 모의 이름 manage-wire.ts).
+// 화면(CreateSeason.svelte)은 적은 값(초안)만 들고, 규칙(질문 자리, 검사, 요청 본문, 결과 고르기)은 여기 있다.
+import { send, type SeasonResultWire } from '#lib/api/index.js';
+import { startSession } from '#lib/features/auth/index.js';
+import type { CreateQuestionWire, CreateSeasonBodyWire, VisibilityWire } from './manage-wire';
+import { questionSet, ZONES, type QuestionSetId, type Zone } from './question-sets';
+import { HOUR_MS, toIso } from './when';
+
+/** 질문 1–30개(flows 5, 12-05 C) */
+export const QUESTION_MAX = 30;
+/** 질문 100자(12-04 Q5-1) */
+export const QUESTION_TEXT_MAX = 100;
+/** 시즌 이름 1–40자(계약 title) */
+export const TITLE_MAX = 40;
+/** 테마(주제 글) 0–40자(계약 theme) */
+export const THEME_MAX = 40;
+
+export interface DraftQuestion {
+	/** 화면 안 열쇠(서버 id 아님) */
+	readonly key: number;
+	readonly text: string;
+	readonly zone: Zone;
+}
+
+let nextKey = 1;
+export function draftQuestion(text: string, zone: Zone): DraftQuestion {
+	return { key: nextKey++, text, zone };
+}
+
+export function questionsOf(set: QuestionSetId): DraftQuestion[] {
+	return questionSet(set).questions.map((q) => draftQuestion(q.text, q.zone));
+}
+
+const rank = (z: Zone) => ZONES.indexOf(z);
+
+/** 고른 구역 맨 끝에 넣는다(flows 5 "보탠 뒤", 시안 2-6). 목록은 늘 구역 차례(지난날 → 오늘 → 다가올 날)다 */
+export function insertAtZoneEnd(list: readonly DraftQuestion[], q: DraftQuestion): DraftQuestion[] {
+	let at = 0;
+	list.forEach((x, i) => {
+		if (rank(x.zone) <= rank(q.zone)) at = i + 1;
+	});
+	return [...list.slice(0, at), q, ...list.slice(at)];
+}
+
+/** 고치기: 구역이 바뀌면 새 구역 맨 끝으로(12-04), 그대로면 자리 그대로 */
+export function replaceQuestion(list: readonly DraftQuestion[], key: number, text: string, zone: Zone): DraftQuestion[] {
+	const old = list.find((x) => x.key === key);
+	if (!old) return [...list];
+	if (old.zone === zone) return list.map((x) => (x.key === key ? { ...x, text } : x));
+	return insertAtZoneEnd(
+		list.filter((x) => x.key !== key),
+		{ ...old, text, zone }
+	);
+}
+
+/** 같은 구역 안에서 한 칸 옮기기(끌기·키보드). 구역 밖으로는 옮기지 않는다 */
+export function moveWithinZone(list: readonly DraftQuestion[], key: number, delta: -1 | 1): DraftQuestion[] {
+	const i = list.findIndex((x) => x.key === key);
+	const j = i + delta;
+	const a = list[i];
+	const b = list[j];
+	if (!a || !b || a.zone !== b.zone) return [...list];
+	const out = [...list];
+	out[i] = b;
+	out[j] = a;
+	return out;
+}
+
+/** 글자 수(코드 포인트, 계약 문자 수와 같은 셈) */
+export const charCount = (s: string) => [...s].length;
+
+export function clampText(s: string, max: number): string {
+	const chars = [...s];
+	return chars.length > max ? chars.slice(0, max).join('') : s;
+}
+
+export interface SeasonDraft {
+	readonly set: QuestionSetId;
+	readonly theme: string;
+	readonly questions: readonly DraftQuestion[];
+	readonly title: string;
+	readonly revealAt: number;
+	readonly revealQuestion: string;
+	readonly visibility: VisibilityWire;
+}
+
+/** 3단계 시각 검사: 지금보다 뒤여야 한다(서버도 400 invalid_reveal_at) */
+export function revealIsFuture(revealAt: number, nowMs: number): boolean {
+	return Number.isFinite(revealAt) && revealAt > nowMs;
+}
+
+/** POST /seasons 본문. 같은 초안은 같은 본문이다(다시 만들기가 같은 시즌을 보낸다) */
+export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
+	const questions: CreateQuestionWire[] = d.questions.map((q) => ({
+		text: q.text.trim(),
+		answer_phase: 'before_reveal',
+		zone: q.zone
+	}));
+	// 공개일 질문(after_reveal)에는 zone을 보내지 않는다(PM 12-07)
+	questions.push({ text: d.revealQuestion.trim(), answer_phase: 'after_reveal' });
+	const theme = d.theme.trim();
+	return {
+		title: d.title.trim(),
+		theme: theme === '' ? null : theme,
+		reveal_at: toIso(d.revealAt),
+		visibility: d.visibility,
+		question_set: d.set,
+		questions
+	};
+}
+
+export type CreateResult =
+	| { kind: 'created'; code: string; visibility: VisibilityWire }
+	/** 하루 20개(429). hours는 "{N}시간쯤"의 N */
+	| { kind: 'limited'; hours: number }
+	/** 400 invalid_reveal_at: 고른 시각이 그사이 지났다 */
+	| { kind: 'reveal_passed' }
+	| { kind: 'unauthorized' }
+	/** 끊김·5xx·그 밖: "만들지 못했어요" */
+	| { kind: 'failed' };
+
+/**
+ * 하루 20개 429의 길이(시안 4-4, PM 12-07): Retry-After를 시간으로 올림. 3600초 이하도 올림(최소 1).
+ * 헤더가 없으면 하루(24).
+ */
+export function limitHours(retryAfter: number | null): number {
+	if (retryAfter === null || !Number.isFinite(retryAfter)) return 24;
+	return Math.max(1, Math.ceil(retryAfter / (HOUR_MS / 1000)));
+}
+
+/** POST /seasons. 저절로 다시 보내지 않는다(flows 10 분기표 "만들기 실패") */
+export async function createSeason(body: CreateSeasonBodyWire): Promise<CreateResult> {
+	const api = await startSession();
+	const res = await send<SeasonResultWire>(api, 'POST', '/seasons', { body });
+	if (res.ok) {
+		const v = res.data.season.visibility;
+		return { kind: 'created', code: res.data.season.invite_code, visibility: v === 'private' ? 'private' : 'link' };
+	}
+	if (res.status === 401) return { kind: 'unauthorized' };
+	if (res.status === 429) return { kind: 'limited', hours: limitHours(res.retryAfter) };
+	if (res.error === 'invalid_reveal_at') return { kind: 'reveal_passed' };
+	return { kind: 'failed' };
+}

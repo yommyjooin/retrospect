@@ -1,4 +1,4 @@
-"""답·닉네임 구현 세부: 입력 정리 함수, 답 받는 기간·잠김 판단, advisory lock 키, 질문 객체 파서,
+"""답·닉네임 구현 세부: 입력 정리 함수, advisory lock 키, 질문 객체 파서,
 닉네임 정리·키 함수, 마이그레이션 0006의 행 검사, 닉네임 키 CHECK가 없는 것, 닉네임 맞바꾸기 경쟁,
 볼 수 없는 계정의 트리가 답 행을 읽지 않는 것,
 `ON CONFLICT` 뒷받침.
@@ -358,28 +358,7 @@ def test_parse_uuid_accepts_what_python_accepts_and_nothing_else() -> None:
     assert core_text.parse_uuid(None) is None
 
 
-def test_phase_refusal_switches_exactly_at_reveal() -> None:
-    before, after = seasons_service._BEFORE_REVEAL, seasons_service.AFTER_REVEAL
-    assert answering._phase_refusal(before, T0, T0 - US) is None
-    assert answering._phase_refusal(before, T0, T0) == answering.Refused("question_closed")
-    assert answering._phase_refusal(after, T0, T0 - US) == answering.Refused("question_not_open")
-    assert answering._phase_refusal(after, T0, T0) is None
-    assert answering._phase_refusal(after, T0, T0 + timedelta(days=3650)) is None
-
-
 _ICON = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
-
-
-def _mine(phase: str) -> answering.MyAnswer:
-    return answering.MyAnswer(
-        uuid.uuid4(), uuid.uuid4(), "n", _ICON, T0 - US, phase, T0, uuid.uuid4()
-    )
-
-
-def test_is_locked() -> None:
-    assert not answering._is_locked(_mine(seasons_service._BEFORE_REVEAL), T0 - US)
-    assert answering._is_locked(_mine(seasons_service._BEFORE_REVEAL), T0)
-    assert answering._is_locked(_mine(seasons_service.AFTER_REVEAL), T0 - timedelta(days=1))
 
 
 def test_lock_keys_are_int4_and_namespaces_differ() -> None:
@@ -442,16 +421,16 @@ def test_every_refusal_code_has_a_status() -> None:
         "nickname_required",
         "invalid_question",
         "invalid_answer_body",
-        "question_closed",
         "question_not_open",
         "not_participant",
+        "not_revealed",
         "already_answered",
         "season_full",
-        "answer_locked",
         "not_found",
     }
     assert set(_STATUS) == codes
     assert _STATUS["not_participant"] == 403
+    assert _STATUS["not_revealed"] == 409
     assert {_STATUS[c] for c in codes if c.startswith("invalid_")} == {400}
 
 
@@ -459,7 +438,7 @@ def test_answer_item_has_exactly_the_contract_keys_and_utc_time() -> None:
     from datetime import timezone
 
     at = T0.astimezone(timezone(timedelta(hours=9)))
-    view = AnswerView(uuid.uuid4(), uuid.uuid4(), "n", _ICON, at, None, False)
+    view = AnswerView(uuid.uuid4(), uuid.uuid4(), "n", _ICON, at, None, False, False)
     item = answer_item(view)
     assert set(item) == {
         "id",
@@ -469,6 +448,7 @@ def test_answer_item_has_exactly_the_contract_keys_and_utc_time() -> None:
         "created_at",
         "body",
         "is_mine",
+        "is_private",
     }
     assert item["created_at"] == "2031-03-14T01:00:00+00:00"
 
@@ -629,6 +609,5 @@ async def test_my_answer_and_its_edit_carry_my_icon_not_another_accounts(sm: SM)
         mine = await answering.find_my_answer(s, answer_id, me)
         assert mine is not None
         assert mine.author_icon == expected
-        edited = await answering.edit_answer(s, mine, "고친 본문", T0 - timedelta(days=1))
-        assert isinstance(edited, AnswerView)
+        edited = await answering.update_answer(s, mine, body="고친 본문", is_private=None)
         assert edited.author_icon == expected

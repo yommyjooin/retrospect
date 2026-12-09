@@ -120,7 +120,7 @@ def test_the_former_owners_number_logging_in_again_is_not_the_owner(
     token = dapi.verify(ow.former_owner.phone, code).json()["token"]
     again = Person(ow.former_owner.phone, token, "")
     resp = dapi.summary_ok(again, ow.code)
-    assert resp["viewer"] == {"is_owner": False, "is_participant": False}
+    assert resp["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
     assert resp["summary"] is None
     assert dapi.answers_ok(again, ow.code) == {"answers": [], "next_cursor": None}
     assert dapi.list_seasons(token).json() == {"seasons": [], "next_cursor": None}
@@ -213,12 +213,20 @@ def test_at_reveal_a_non_participant_sees_no_answers_and_no_nicknames(
             assert body not in resp.text
 
 
-def test_at_reveal_a_before_reveal_question_is_closed(
+def test_after_reveal_a_stranger_can_answer_a_before_reveal_question_and_then_read(
     dapi: DeleteApi, ow: Ownerless, clock: FakeClock
 ) -> None:
+    # #76 3덩어리: 공개 전 질문은 공개 후에도 받는다. 주인 없는 시즌도 같다.
     clock.set(ow.reveal)
     r = dapi.post_answer(ow.stranger.token, ow.code, {"question_id": ow.q2, "body": "늦었다"})
-    assert_error(r, 409, "question_closed")
+    assert r.status_code == 201, r.text
+    assert "question_closed" not in r.text
+    # 그다음 요청부터 참여자다: 요약과 남의 본문을 받는다.
+    assert dapi.summary_ok(ow.stranger, ow.code)["summary"] is not None
+    bodies = {a["body"] for a in dapi.answers_all(ow.stranger, ow.code)}
+    # 남아 있는 계정의 답은 모두 읽고, 지운 주인의 답은 계정 삭제와 함께 지워져 없다.
+    assert bodies == {ow.bodies["p1"], ow.bodies["p2"], "늦었다"}
+    assert ow.bodies["owner"] not in bodies
 
 
 def test_after_reveal_only_participants_can_answer_the_after_reveal_question(
@@ -234,13 +242,19 @@ def test_after_reveal_only_participants_can_answer_the_after_reveal_question(
     dapi.answer(ow.p2, ow.code, ow.q_after, "한참 뒤 답")
 
 
-def test_after_reveal_answers_are_locked_in_an_ownerless_season(
+def test_after_reveal_answers_can_be_edited_and_deleted_in_an_ownerless_season(
     dapi: DeleteApi, ow: Ownerless, clock: FakeClock
 ) -> None:
+    # #76 3덩어리: `answer_locked`는 없어졌다. 공개 후에도 고치고 지운다.
     clock.set(ow.reveal)
     mine = next(a for a in dapi.answers_all(ow.p1, ow.code) if a["is_mine"])
-    assert_error(dapi.patch_answer(ow.p1.token, mine["id"], {"body": "x"}), 409, "answer_locked")
-    assert_error(dapi.delete_answer(ow.p1.token, mine["id"]), 409, "answer_locked")
+    r = dapi.patch_answer(ow.p1.token, mine["id"], {"body": "고친 답"})
+    assert r.status_code == 200, r.text
+    assert r.json()["answer"]["body"] == "고친 답"
+    seen = {a["id"]: a["body"] for a in dapi.answers_all(ow.p2, ow.code)}
+    assert seen[mine["id"]] == "고친 답"
+    assert dapi.delete_answer(ow.p1.token, mine["id"]).status_code == 204
+    assert mine["id"] not in {a["id"] for a in dapi.answers_all(ow.p2, ow.code)}
 
 
 async def test_an_ownerless_season_kept_by_a_row_from_outside_the_api_shows_no_body_to_a_stranger(
@@ -259,7 +273,7 @@ async def test_an_ownerless_season_kept_by_a_row_from_outside_the_api_shows_no_b
     r = dapi.summary(viewer.token, season["invite_code"])
     assert r.status_code == 200
     assert r.json()["summary"] is None
-    assert r.json()["viewer"] == {"is_owner": False, "is_participant": False}
+    assert r.json()["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": False}
     assert kept_body not in r.text
     listed = dapi.answers_page(viewer.token, season["invite_code"])
     assert listed.status_code == 200

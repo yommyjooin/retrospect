@@ -1,0 +1,75 @@
+<!--
+  나만 보기 확인 시트(flow-02-before.md 4-3, flows 3절 "나만 보기와 다시 남기기"). 모양은 흐름 01 로그인 시트(한 높이 시트).
+  - 제목 "이 답을 나만 볼까요?", 설명 한 문장(공개 전 문장. 이 흐름은 공개 전이다), 주 "나만 보기", 보조 "그대로 두기", 닫기.
+  - "그대로 두기"·닫기는 아무것도 바꾸지 않고 글쓰기로 돌아간다(onclose).
+  - 보내는 중에는 "나만 보기"가 눌린 모양으로 남고 두 번 보내지 않는다(busy). 실패는 여는 쪽이 글쓰기 띠로 알린다(#168 PM 판단).
+  - "내리기"·"보관"은 쓰지 않는다(12-04).
+-->
+<script lang="ts">
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import { messages } from './messages';
+
+	type Props = {
+		busy: boolean;
+		onconfirm: () => void;
+		onclose: () => void;
+	};
+
+	let { busy, onconfirm, onclose }: Props = $props();
+
+	function confirm() {
+		if (busy) return;
+		onconfirm();
+	}
+</script>
+
+<Sheet title={messages.privateTitle} {onclose}>
+	<div class="fit">
+		<p class="lead">{messages.privateDesc}</p>
+		<button type="button" class="btn primary" class:pressed={busy} aria-disabled={busy} onclick={confirm}
+			>{messages.privateConfirm}</button
+		>
+		<button type="button" class="btn line" onclick={onclose}>{messages.privateKeep}</button>
+	</div>
+</Sheet>
+
+<style>
+	.fit {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding-bottom: 24px;
+	}
+	.lead {
+		font: var(--t-body);
+		color: var(--tx-sub);
+		margin-bottom: 8px;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: var(--btn-h);
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button);
+		cursor: pointer;
+	}
+	.btn.primary {
+		background: var(--cta);
+		color: var(--cta-ink);
+		box-shadow: var(--shadow);
+	}
+	.btn.primary.pressed {
+		box-shadow: var(--shadow-press);
+		transform: translateY(3px);
+	}
+	.btn.line {
+		min-height: 52px;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-button-s);
+	}
+</style>

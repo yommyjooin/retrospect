@@ -88,6 +88,25 @@ describe('모의 API', () => {
 		expect(summary.data).toMatchObject({ season: { people_count: 4 } });
 	});
 
+	it('흐름 02(#168 임시 이름): 요약 has_new_answers는 bool 하나, PATCH 나만 보기·저장·다시 남기기', async () => {
+		// 앞 테스트의 로그인(지니)과 답 하나를 이어 쓴다. 참여자의 요약은 이미 한 번 받았다 → 거짓
+		const summary = (await api.request('GET', '/invites/{code}/summary', { params: { code: '7K3M-Q9TD' } })).data as {
+			summary: { has_new_answers: unknown };
+		};
+		expect(summary.summary.has_new_answers).toBe(false);
+		const list = (await api.request('GET', '/invites/{code}/answers', { params: { code: '7K3M-Q9TD' } })).data as {
+			answers: { id: string; is_private: boolean }[];
+		};
+		const id = list.answers[0]?.id ?? '';
+		expect(list.answers[0]?.is_private).toBe(false);
+		const patch = (body: unknown) => api.request('PATCH', '/answers/{answer_id}', { params: { answer_id: id }, body });
+		expect((await patch({})).data).toEqual({ error: 'invalid_body' });
+		expect((await patch({ private: 'yes' })).data).toEqual({ error: 'invalid_body' });
+		expect((await patch({ private: true })).data).toMatchObject({ answer: { is_private: true, body: '바다 앞 작은 카페' } });
+		expect((await patch({ body: '고친 글' })).data).toMatchObject({ answer: { is_private: true, body: '고친 글' } });
+		expect((await patch({ body: '다시', private: false })).data).toMatchObject({ answer: { is_private: false, body: '다시' } });
+	});
+
 	it('번호 끝 4204로 로그인하면 아이콘 후보 요청이 429다', async () => {
 		await api.request('POST', '/auth/otp/verify', { body: { phone: '01012344204', code: '123456' } });
 		const res = await api.request('POST', '/me/icon-candidates');

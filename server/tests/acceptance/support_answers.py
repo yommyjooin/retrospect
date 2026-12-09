@@ -41,6 +41,7 @@ __all__ = [
     "SUMMARY_KEYS",
     "SUMMARY_QUESTION_KEYS",
     "SUMMARY_RESPONSE_KEYS",
+    "VIEWER_KEYS",
     "AnswerApi",
     "AnswerAppFactory",
     "Captured",
@@ -75,9 +76,19 @@ ONE_US = timedelta(microseconds=1)
 BEFORE = "before_reveal"
 AFTER = "after_reveal"
 
-# 계약 "답 (`AnswerItem`)": 키는 정확히 이것뿐이다. `author_icon`은 #76 2a.
+# 계약 "답 (`AnswerItem`)": 키는 정확히 이것뿐이다.
+# `author_icon`은 #76 2a, `is_private`는 #76 3덩어리.
 ANSWER_ITEM_KEYS = frozenset(
-    {"id", "question_id", "author_nickname", "author_icon", "created_at", "body", "is_mine"}
+    {
+        "id",
+        "question_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+        "is_private",
+    }
 )
 
 
@@ -86,6 +97,8 @@ SUMMARY_RESPONSE_KEYS = frozenset({"season", "viewer", "summary"})
 SUMMARY_KEYS = frozenset({"questions", "participants"})
 SUMMARY_QUESTION_KEYS = frozenset({"question_id", "has_mine"})
 PARTICIPANT_KEYS = frozenset({"nickname", "icon", "is_me"})  # `icon`은 #76 2a
+# 시즌 요약 `viewer`: 키는 정확히 이 셋이다(`reveal_seen`은 #76 3덩어리).
+VIEWER_KEYS = frozenset({"is_owner", "is_participant", "reveal_seen"})
 
 
 def assert_season_summary(summary: object) -> dict[str, Any] | None:
@@ -144,6 +157,11 @@ def assert_answer_item(item: object) -> dict[str, Any]:
     instant(item["created_at"])
     assert item["body"] is None or isinstance(item["body"], str), item
     assert type(item["is_mine"]) is bool, item
+    # #76 3덩어리: `is_private`는 JSON bool.
+    # 남의 나만 보는 답은 나오지 않으므로 남의 항목은 늘 false.
+    assert type(item["is_private"]) is bool, item
+    if not item["is_mine"]:
+        assert item["is_private"] is False, item
     return item
 
 
@@ -419,9 +437,9 @@ class AnswerApi(SeasonApi):
         body: dict[str, Any] = r.json()
         assert set(body) == SUMMARY_RESPONSE_KEYS, sorted(body)
         assert_invite_season(body["season"])
-        assert set(body["viewer"]) == {"is_owner", "is_participant"}, body["viewer"]
-        assert type(body["viewer"]["is_owner"]) is bool
-        assert type(body["viewer"]["is_participant"]) is bool
+        assert set(body["viewer"]) == VIEWER_KEYS, body["viewer"]
+        for key in VIEWER_KEYS:
+            assert type(body["viewer"][key]) is bool, body["viewer"]
         assert_season_summary(body["summary"])
         if body["summary"] is not None:
             # 계약: `len(participants)`는 `season.people_count`와 같다.
@@ -543,6 +561,37 @@ class AnswerApi(SeasonApi):
     ) -> httpx.Response:
         return self._keep(
             self.client.delete(f"/answers/{answer_id}", headers=_auth_headers(token, authorization))
+        )
+
+    def set_private(self, p: Person, answer_id: str, value: bool) -> dict[str, Any]:
+        """`PATCH /answers/{id}` `{"is_private": value}`(#76 3덩어리).
+
+        200을 확인하고 항목을 준다.
+        """
+        r = self.patch_answer(p.token, answer_id, {"is_private": value})
+        assert r.status_code == 200, r.text
+        payload = r.json()
+        assert set(payload) == {"answer"}, payload
+        item = assert_answer_item(payload["answer"])
+        assert item["is_private"] is value, item
+        return item
+
+    # ---------------------------------------------------------------- 연출 본 기록 (#76 3덩어리)
+
+    def reveal_seen(
+        self,
+        token: str | None,
+        code: str,
+        *,
+        authorization: str | None = None,
+        content: bytes | None = None,
+    ) -> httpx.Response:
+        """`POST /invites/{code}/reveal-seen`. 요청 본문은 서버가 보지 않는다."""
+        headers = _auth_headers(token, authorization)
+        if content is not None:
+            headers = {"Content-Type": "application/json", **headers}
+        return self._keep(
+            self.client.post(f"/invites/{code}/reveal-seen", content=content, headers=headers)
         )
 
 
