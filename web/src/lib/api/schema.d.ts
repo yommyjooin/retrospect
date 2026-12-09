@@ -16,7 +16,8 @@ export interface paths {
         post?: never;
         /**
          * Delete
-         * @description 내 답 지우기. 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다.
+         * @description 내 답 지우기. 공개 후 마지막 보이는 답만 409다(혼자 시즌 제외, 시즌 주인도 같다, #176).
+         *     계정 행을 `FOR UPDATE`로 잠근다(PATCH와 같다).
          */
         delete: operations["delete_answers__answer_id__delete"];
         options?: never;
@@ -24,6 +25,9 @@ export interface paths {
         /**
          * Edit
          * @description 고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
+         *
+         *     혼자 시즌의 나만 보기 상태 바꾸기와 공개 후 마지막 보이는 답 숨기기만 409다(#176). 계정 행을
+         *     `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다(`account_lock="exclusive"`).
          */
         patch: operations["edit_answers__answer_id__patch"];
         trace?: never;
@@ -957,6 +961,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description `last_visible_answer` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description `unavailable` */
             503: {
                 headers: {
@@ -1028,6 +1041,15 @@ export interface operations {
             };
             /** @description `not_found` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `solo_season`, `last_visible_answer` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
