@@ -358,7 +358,7 @@
 - 바뀐 값은 그다음 요청부터 모든 엔드포인트에 보인다: 공개 후 남긴 답을 고치면 볼 수 있는 계정이 바로 새 본문을 읽고, 나만 보기로 바꾸면 그 답은 쓴 계정 말고 누구의 답 목록에도 나오지 않고, 다시 남기면 다시 나온다(`created_at` 그대로라 목록 순서도 그대로).
 - 공개 전의 나만 보기는 참여자 여부·함께한 사람·`has_mine`을 바꾸지 않는다(나만 보는 답도 답이다). 공개 후에는 `hide_problem` 때문에 시즌 주인이 아닌 계정의 나만 보기가 참여자 여부를 바꾸지 못한다(보이는 답이 늘 하나 남는다). 시즌 주인은 원래 볼 수 있는 계정이다. 공개 전에 모든 답을 나만 보기로 바꾸면 공개 시각부터 참여자가 아니다(Q0-169f).
 - 고치기 전 본문은 어디에도 남지 않는다(다른 테이블·열에 복사하지 않는다).
-- 동시성(#176, ❓Q0-169h 추천 A): 같은 계정의 같은 시즌 답들에 대한 `PATCH`·`DELETE`가 동시에 와도(같은 답이든 다른 답이든), 모두 끝난 뒤 공개 후 그 계정(시즌 주인 아님, 지운 시즌 아님)의 그 시즌 보이는 답이 처음에 1개 이상이었다면 0개가 되지 않는다. 보이는 답을 0개로 만들었을 요청은 `409 last_visible_answer`이고 아무것도 바꾸지 않는다. 어느 요청도 `503`이 아니다(서버가 그 계정 × 시즌을 잠근다).
+- 동시성(#176, ❓Q0-169h 추천 A): 같은 계정의 같은 시즌 답들에 대한 `PATCH`·`DELETE`가 동시에 와도(같은 답이든 다른 답이든), 모두 끝난 뒤 공개 후 그 계정(시즌 주인 아님, 지운 시즌 아님)의 그 시즌 보이는 답이 처음에 1개 이상이었다면 0개가 되지 않는다. 보이는 답을 0개로 만들었을 요청은 `409 last_visible_answer`이고 아무것도 바꾸지 않는다. 어느 요청도 `503`이 아니다(서버가 그 계정을 잠근다. 계정 × 시즌보다 넓어도 된다).
 - 동시성: 같은 답에 동시에 여러 요청이 와도 응답은 `200`(또는 위 `400`·`404`·`409`)뿐이고 `503`이 아니다. 모두 끝난 뒤 그 답의 `body`·`is_private`는 `200`을 받은 요청들을 어떤 차례로 하나씩 적용한 결과와 같다(나중에 적용한 것이 남는다).
 
 ### `DELETE /answers/{answer_id}`
@@ -404,7 +404,7 @@
 - (#76 2b, 12-06 대표 승인, #46에서 경로 변경) 새 공개 이름: `app.db.models.NicknameHold`, `app.db.models.NicknameSuggestionRequest`, `app.features.accounts.service.NicknameChangeTooSoon`, `app.features.accounts.service.ProfileRequired`, `app.features.accounts.suggestion_words()`(정의는 `app.features.accounts.service`, `app.main`이 쓰므로 기능 패키지가 내보낸다), `app.features.accounts.service.nickname_suggestions(session, user_id, nickname, now)`. 시그니처·동작만 바뀌는 것(모두 `app.features.accounts.service`): `set_nickname`, `parse_nickname`, `_nickname_problem`(#46에서 밑줄, 막는 이름 포함), `get_profile`, `create_profile`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
 - (#76 3덩어리) 새 공개 이름: 모듈 `app.features.answers.rules`와 그 함수 6개(위 "판정 규칙", 시그니처·동작을 테스트한다). 모델 `app.db.models.RevealSeen`, `Answer.is_private` 열. `AnswerView.is_private: bool`. 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `app.features.answers.service.update_answer`(PATCH, 시그니처 변경), `app.features.answers.service.record_reveal_seen`. `read_summary`·`list_answer_page`·`create_answer`·`delete_answer`는 판정을 `rules`에 묻도록 바뀐다(이름 그대로).
-- (#176) 새 공개 이름: `rules.is_participant`, `rules.private_change_problem`, `rules.hide_problem`(위 "판정 규칙", 시그니처·동작을 테스트한다. `answer_list_scope`의 반환 값에서 `"none"`이 빠졌다). 모델 열 `Season.deleted_at`(seasons 계약).
+- (#176) 새 공개 이름: `rules.is_participant`, `rules.private_change_problem`, `rules.hide_problem`(위 "판정 규칙", 시그니처·동작을 테스트한다. `answer_list_scope`의 반환 값에서 `"none"`이 빠졌다). 모델 열 `Season.deleted_at`(seasons 계약). 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `update_answer`·`delete_answer`(시그니처에 `now` 추가, 거절 결과를 돌려줌), `find_my_answer`가 돌려주는 값(시즌 사실·같은 시즌의 다른 보이는 답 수 추가).
 
 ## seasons 계약에 더하는 것 (질문 종류)
 

@@ -127,7 +127,7 @@
 - `reveal_at`: `YYYY-MM-DDTHH:MM:SS`, 선택적으로 `.` 뒤 1–6자리 소수 초, 그리고 `Z` 또는 `±HH:MM` 오프셋으로 끝나는 문자열이어야 한다(대문자 `T`, `Z`). 오프셋이 없거나, 날짜만 있거나, 문자열이 아니거나, 있을 수 없는 날짜·시각(윤초 `:60` 포함)이거나, 오프셋의 시가 `00`–`23`, 분이 `00`–`59`가 아니면(예: `+24:00`, `+12:60`, `+12:99`) `400 invalid_reveal_at`. 값은 `clock() < reveal_at <= clock() + 365일`이어야 한다. 아니면 `400 invalid_reveal_at`.
 - `visibility`(#172, 시즌 만들기 4단계 "누가", 12-06 11차 고를 것 3): 키가 없거나 `null`이면 `"link"`. `"link"`(링크 시즌) 또는 `"private"`(혼자 시즌)이면 그 값. 그 밖의 값(`"public"`, 다른 문자열, 대소문자가 다른 값, 문자열이 아닌 타입)은 `400 invalid_visibility`. `"public"`은 둘러보기가 없어 쓰지 않는다(flows.md Q10-3).
 - `question_set`(#172, 시즌 만들기 1단계 "무엇을 돌아볼까요?", 12-06 12차·13차): 키가 없거나 `null`이면 `"custom"`. `"year_end"`, `"relationship"`, `"custom"`이면 그 값. 그 밖의 값(`"n_day_challenge"` 포함, 다른 문자열, 문자열이 아닌 타입)은 `400 invalid_question_set`. `n_day_challenge`는 12/25에 "준비 중"이라 고를 수 없다(로드맵 22). 저장한 `question_set`은 기록이다: `questions`와 비교하거나 질문을 채우지 않는다(시즌 주인은 2단계에서 질문을 고친다).
-- 생성 횟수: 이 계정이 만든 시즌 중 `created_at`이 `(now - 86400초, now]`에 있는 것이 이미 20개면 `429 {"error": "too_many_requests"}` + `Retry-After`(정수 초, 1 이상: 그중 가장 이른 `created_at` + 86400초까지 남은 초를 올림). 거절된 요청은 세지 않는다.
+- 생성 횟수: 이 계정이 만든 시즌(지운 시즌 포함, #176) 중 `created_at`이 `(now - 86400초, now]`에 있는 것이 이미 20개면 `429 {"error": "too_many_requests"}` + `Retry-After`(정수 초, 1 이상: 그중 가장 이른 `created_at` + 86400초까지 남은 초를 올림). 거절된 요청은 세지 않는다.
 - 성공: `201 {"season": SeasonDetail}`
   - `owner_user_id`는 세션의 계정. `object_type`은 `"tree"`, `visibility`·`question_set`은 위 규칙의 값, `created_at`은 `clock()`.
   - `invite_code`: `invite_code_factory()`가 준 코드. 이미 있는 시즌의 코드와 같으면 버리고 다시 부른다. 한 요청에서 최대 5번 부른다. 5번 모두 겹치면 `503 {"error": "unavailable"}`이고 아무것도 저장하지 않는다.
