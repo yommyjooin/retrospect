@@ -10,6 +10,7 @@
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
 // - 참여자의 첫 시즌 요약은 has_new_answers: true, 그 뒤는 false(다녀간 때를 기록한 것처럼, 숫자 없음). (#168)
 // - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
+// - 내 링크 시즌(M1NE-*, 새로 만든 시즌)의 GET /invites·summary도 공개(reveal_at) 전에는 공개일 질문 text가 null, 공개부터 문장이다. SeasonDetail은 늘 문장. (#191)
 // - 시즌 만들기·관리는 #171 모의 이름(web/src/lib/features/season/manage-wire.ts, 서버 계약 전)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171)
 // - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
 // - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
@@ -243,7 +244,8 @@ function inviteOf(s: Owned) {
 			.map(({ id, position, text, answer_phase }) => ({
 				id,
 				position,
-				text,
+				// 공개(reveal_at) 전 공개일 질문 문장은 내려주지 않는다(계약 seasons InviteSeason, #137, #191)
+				text: answer_phase === 'after_reveal' && !revealed(s) ? null : text,
 				answer_phase
 			})),
 		people_count: view(s).people.length - (s.others_answered ? 0 : 1),
