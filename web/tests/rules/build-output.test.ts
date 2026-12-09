@@ -83,6 +83,14 @@ describe('빌드 결과', () => {
 		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/시트 열기|demo-question/);
 	});
 
+	it('보고는 sendBeacon을 쓰지 않는다(credentials include 고정, web-client-auth.md 6절, #193)', () => {
+		const js = allFiles(build).filter((f) => f.endsWith('.js'));
+		expect(js.length).toBeGreaterThan(0);
+		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/sendBeacon/);
+		// 보고 코드가 빌드에 들어 있다(위 검사가 빈 검사가 아니다)
+		expect(js.some((f) => readFileSync(f, 'utf8').includes('client-reports'))).toBe(true);
+	});
+
 	it('외부 출처 스크립트·글꼴·스타일을 부르지 않는다', () => {
 		expect(html).not.toMatch(/<(script|link)[^>]+(src|href)="(https?:)?\/\//);
 		const css = allFiles(build).filter((f) => f.endsWith('.css'));

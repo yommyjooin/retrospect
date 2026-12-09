@@ -87,11 +87,14 @@ web/src/
     - 삭제 인증번호 `503503`은 확인 503("다시 확인"). (#171)
     - 삭제 인증번호 `999999`는 확인 429(잠금, 700초). (#171)
     - 두 번째 "인증번호 받기"(다시 받기)는 503. (#171)
+  - 클라이언트 보고(`reports.ts`)
+    - `POST /client-reports`는 본문을 읽지 않고 204(콘솔에 찍지 않는다). (#193)
 - 모의 API 콘솔(#89 QA): `hooks.client.ts`는 `src/mocks/network.ts`의 `mockNetworkOptions(handlers)`로 켠다. MSW 3의 `context: { quiet: true }`(MSW 2의 `quiet: true`)라 가로챈 요청·응답 본문을 콘솔에 찍지 않는다(번호·인증번호·답 본문, `web-client-auth.md` 2-6 1). `src/mocks/network.test.ts`가 같은 설정으로 흐름 요청을 보내 콘솔에 값이 없음을 본다(이를 위해 `@mswjs/interceptors`를 devDependency로 고정했다).
 - 요청 결과(#89): 기능 폴더는 `lib/api`의 `send(client, method, path, options)`로 부른다. 던지지 않고 `{ ok: true, data }` 또는 `{ ok: false, status, error, retryAfter }`(끊김은 `status: 0`)를 돌려준다. 응답 모양은 `lib/api/wire.ts`의 별칭(`InviteResultWire` 등, 생성 타입에서 가져옴)으로 정한다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
 - 앱(Capacitor)은 `Authorization: Bearer`로 보낸다. 토큰은 Keychain/Keystore에 두고 `lib/platform`만 다룬다.
 - 근거와 세부(CORS·CSRF·XSS 줄이기)는 ADR 0009, `docs/architecture/web-client-auth.md`. 서버의 쿠키 발급·CSRF는 구현됨(#80, `contracts/auth.md` "웹 세션"): 웹은 세션 API 요청(`lib/api` 클라이언트)마다 `X-Client: web`을 붙인다(platform `session.client`). `POST /auth/otp/verify`는 웹에서 `WebLoginResult`(token 없음)를 받는다. 오류·측정 보고는 이 클라이언트를 쓰지 않는다(`credentials: 'omit'`, `X-Client` 없음, 계약 `contracts/client-reports.md`).
+- 클라이언트 보고(#193): 화면 보기·Web Vitals·클라이언트 오류는 `lib/api/report.ts`가 거르고 묶어 `POST /client-reports`로 보낸다(계약 `contracts/client-reports.md`, 세부 `web-client-auth.md` 6·7절 "적용(#193)"). 잡기는 `hooks.client.ts`, 화면 보기는 루트 레이아웃 `afterNavigate` → `features/auth` `screenViewed`(routes는 api 값을 import하지 않으므로), API 5xx·끊김은 `send`.
 - 오류는 서버의 `{"error": "<코드>"}`를 코드별 화면 문구로 바꾼다. 문구는 `features/<기능>/messages.ts`에 모은다.
 
 ## 3. 화면 원칙
