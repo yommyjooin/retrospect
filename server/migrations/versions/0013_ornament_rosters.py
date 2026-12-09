@@ -14,6 +14,9 @@
   roster_fixed_at IS NULL`, `(reveal_at, id)` keyset). 고정된 시즌은 빠지므로 인덱스는 아직 고정 안 된
   시즌만큼만 크다. 출시 전이라 일반 `CREATE INDEX`(db-reviewer 12-07). 운영 뒤 같은 변경이면
   `CONCURRENTLY`.
+- 올리기·내리기 모두 `SET LOCAL lock_timeout = '2s'`. 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
+  2초는 앱 `lock_timeout`(3초)보다 짧게 잡은 값이다: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를
+  넘겨 503이 되기 전에 마이그레이션이 먼저 포기한다(0012와 같다).
 - 배포 순서: 0013 먼저 → 새 코드(옛 코드는 이 열·표를 모른다). 되돌릴 때는 코드 먼저 →
   `downgrade 0012`.
 
@@ -37,7 +40,12 @@ _COLUMN = "roster_fixed_at"
 _UNFIXED = "ix_seasons_reveal_at_unfixed"
 
 
+def _lock_timeout() -> None:
+    op.execute("SET LOCAL lock_timeout = '2s'")
+
+
 def upgrade() -> None:
+    _lock_timeout()
     op.add_column("seasons", sa.Column(_COLUMN, sa.DateTime(timezone=True), nullable=True))
     op.create_index(
         _UNFIXED,
@@ -68,6 +76,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    _lock_timeout()
     op.drop_index(op.f("ix_ornament_rosters_user_id"), table_name=_TABLE)
     op.drop_table(_TABLE)
     op.drop_index(_UNFIXED, table_name="seasons")
