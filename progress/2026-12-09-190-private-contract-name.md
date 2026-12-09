@@ -10,6 +10,7 @@
 - **결정**:
   - 모의의 새 답 반짝임은 "처음 들어오면 false, 앞 요약에서 60초가 지난 요약만 true". 손으로 돌 때 마당을 떠났다 1분 뒤 들어오면 반짝임을 볼 수 있다. 해낸 뒤 다시 받는 요약은 대개 60초 안이라 false. 반짝임은 `Yard` onMount에서만 켜진다.
   - 호출 함수는 세션을 모르는 `lib/api`에 두고(클라이언트를 받음), 세션 클라이언트로 부르는 래퍼는 `features/season`에 뒀다(요약 `loadViewer`와 같은 자리).
+  - `isPrivateAnswer`는 `is_private === true`일 때만 참이다. 흐름 01 인수 테스트 가짜 API(`web/tests/acceptance/flow-01/fake-api.ts`)의 `AnswerItem`에 `is_private` 키가 없어, 그대로 읽으면 `undefined`가 화면 모델에 들어가 질문 줄이 "쓰기"로 보였다(chromium-360 `login-hang` 45행, `privacy` 92행 실패). 인수 테스트는 고치지 않고 화면 쪽을 키 없음에 견디게 했다. 가짜 API를 계약 키 8개로 맞출지는 test-designer 몫.
   - 레포에 prettier 설정이 없다. `pending-wire.test.ts`는 다른 `web/src` 파일과 같은 탭·작은따옴표로 되돌렸다.
 - **남은 일**: 흐름 03 연출 화면이 `markRevealSeen`·`SeasonViewer.revealSeen`을 쓴다. `has_new_answers` 계약(C-168b). CI `playwright test --list` 목록에 flow-02 파일 더하기(PM, flow-02 README).
 - **막힌 것**: 없음.
