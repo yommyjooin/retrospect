@@ -12,6 +12,8 @@ export type {
 } from './client';
 export { send } from './result';
 export type { ApiResult } from './result';
+export { recordRevealSeen } from './reveal-seen';
+export type { RevealSeenResult } from './reveal-seen';
 export type * from './wire';
 export { toAnswerView, toAnswerViews } from './answers';
 export type {

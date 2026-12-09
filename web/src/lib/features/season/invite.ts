@@ -1,12 +1,14 @@
 // 초대 코드로 시즌 열기(계약 seasons GET /invites/{code}, answers GET /invites/{code}/summary).
 // 답 개수는 계약에 없다(#93). 사람 수(people_count)는 뒷모습 수로만 쓴다. 남의 닉네임은 서버가 볼 수 있는 계정에만 준다.
 import {
+	recordRevealSeen,
 	send,
 	type ApiResult,
 	type IconWire,
 	type InviteResultWire,
 	type InviteSeasonQuestionWire,
 	type InviteSeasonWire,
+	type RevealSeenResult,
 	type SummaryResultWire
 } from '#lib/api/index.js';
 import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
@@ -54,6 +56,8 @@ export interface SeasonViewer {
 	readonly answered: ReadonlySet<string>;
 	/** 마지막으로 다녀간 뒤 새 답이 있음(숫자 없음, #168 임시 이름 `summary.has_new_answers`, features/answer pending-wire) */
 	readonly hasNewAnswers: boolean;
+	/** 이 시즌의 공개일 연출을 본 기록이 있음(계약 answers 시즌 요약 viewer.reveal_seen, #190). 흐름 03이 연출을 한 번만 열 때 쓴다 */
+	readonly revealSeen: boolean;
 }
 
 /**
@@ -170,9 +174,15 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			isOwner: res.data.viewer.is_owner,
 			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
 			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : []),
-			hasNewAnswers: summaryHasNewAnswers(s)
+			hasNewAnswers: summaryHasNewAnswers(s),
+			revealSeen: res.data.viewer.reveal_seen
 		}
 	};
+}
+
+/** 공개일 연출을 연 순간 한 번 기록한다(POST /invites/{code}/reveal-seen). 다시 보기는 부르지 않는다 */
+export async function markRevealSeen(code: string): Promise<RevealSeenResult> {
+	return recordRevealSeen(await startSession(), code);
 }
 
 const chipFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });

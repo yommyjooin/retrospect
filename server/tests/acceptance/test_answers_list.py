@@ -168,7 +168,7 @@ def test_with_a_naive_clock_the_answer_list_is_401_without_bearer_and_503_with_a
     assert_error(naive.answers_page("unknownTokenUnknownToken0123", tw.code), 503, "unavailable")
 
 
-async def test_a_missing_malformed_or_private_code_is_the_same_404_for_the_answer_list(
+async def test_a_missing_malformed_or_others_private_code_is_the_same_404_for_the_answer_list(
     aapi: AnswerApi, make: Factory, tw: AnswerWorld
 ) -> None:
     private = await make.season(
@@ -183,7 +183,7 @@ async def test_a_missing_malformed_or_private_code_is_the_same_404_for_the_answe
         "short": aapi.answers_page(tw.p1.token, "ZZZ"),
         "season-id": aapi.answers_page(tw.p1.token, tw.season["id"]),
         "private": aapi.answers_page(tw.p1.token, private.invite_code),
-        "private-owner": aapi.answers_page(tw.owner.token, private.invite_code),
+        # 혼자 시즌의 주인은 404가 아니다(#172): `test_private_season_owner.py`.
     }
     for name, r in responses.items():
         assert r.status_code == 404, (name, r.text)

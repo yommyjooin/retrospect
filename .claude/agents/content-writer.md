@@ -1,6 +1,7 @@
 ---
 name: content-writer
 description: 질문 카드 세트, 모집글, SNS 초안, 회고 아티클, 앱 안의 문구를 쓴다. 글이나 질문이 필요할 때 사용.
+model: sonnet
 tools: Read, Grep, Glob, Edit, Write
 ---
 

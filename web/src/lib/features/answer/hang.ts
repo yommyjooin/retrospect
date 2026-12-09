@@ -1,17 +1,17 @@
 // 답 남기기와 내 답 읽기(계약 answers POST /invites/{code}/answers, PATCH /answers/{id}, GET /invites/{code}/answers).
-// 나만 보기·나만 보는 답 저장·다시 남기기는 계약 전 임시 이름(pending-wire.ts, #168)으로 보낸다.
+// 나만 보기·나만 보는 답 저장·다시 남기기도 PATCH 하나로 보낸다(계약 is_private, #76 3덩어리 #181, #190).
 // 공개 전 남의 답은 화면 모델에 두지 않는다: 답 목록은 toAnswerViews(revealed: false)로 내 답만 남긴다(web-client.md 3-1).
 import {
 	send,
 	toAnswerViews,
 	type AnswerItemWire,
 	type AnswerPageWire,
+	type AnswerPatchWire,
 	type AnswerResultWire,
 	type MyAnswer
 } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import { messages } from './messages';
-import { answerPatch, isPrivateAnswer, type AnswerPatchBody } from './pending-wire';
 
 export const ANSWER_MAX = 2000;
 
@@ -26,7 +26,7 @@ export function isBlankAnswer(body: string): boolean {
 	return body.trim() === '';
 }
 
-/** 내 답 + 나만 보기 상태(임시 이름 is_private) */
+/** 내 답 + 나만 보기 상태(계약 AnswerItem.is_private) */
 export type OwnAnswer = MyAnswer & { readonly isPrivate: boolean };
 
 /** 글쓰기가 여는 모양: 새 답 / 내 답 고치기 / 나만 보는 답 */
@@ -45,9 +45,9 @@ export type AnswerAction =
 	| { readonly kind: 'edit'; readonly answerId: string; readonly body: string }
 	/** 나만 보는 답 "저장"(PATCH body, 나만 보는 채로) */
 	| { readonly kind: 'save_private'; readonly answerId: string; readonly body: string }
-	/** 나만 보기(PATCH private: true) */
+	/** 나만 보기(PATCH is_private: true) */
 	| { readonly kind: 'make_private'; readonly answerId: string }
-	/** 다시 남기기(PATCH body + private: false) */
+	/** 다시 남기기(PATCH body + is_private: false) */
 	| { readonly kind: 'leave_again'; readonly answerId: string; readonly body: string };
 
 /** 해낸 뒤 마당에서 띄우는 토스트(3-3·4-2·4-4·4-6B·4-7) */
@@ -75,21 +75,34 @@ export type AnswerResult =
 	/** 하지 못했다(끊김, 서버 오류, 그 밖의 거절). 글은 기기에 남는다 */
 	| { kind: 'failed'; error: string };
 
+/**
+ * 나만 보는 내 답인가. 남의 행은 늘 false(남의 나만 보는 답은 서버가 행째 주지 않는다, 계약 answers AnswerItem).
+ * 값이 JSON true일 때만 참이다. 키가 없는 응답(#181 전 서버, 흐름 01 인수 테스트 가짜 API)은 남긴 답으로 본다.
+ */
+export function isPrivateAnswer(item: AnswerItemWire): boolean {
+	return item.is_mine && item.is_private === true;
+}
+
 function own(item: AnswerItemWire): OwnAnswer | null {
 	const [view] = toAnswerViews([item], { revealed: false });
 	return view?.kind === 'mine' ? { ...view, isPrivate: isPrivateAnswer(item) } : null;
 }
 
-/** PATCH 요청 본문(임시 이름). leave는 POST라 없다 */
-export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): AnswerPatchBody {
+/**
+ * PATCH 요청 본문(계약 answers PATCH {"body"?, "is_private"?}). leave는 POST라 없다. 두 키 밖의 키는 싣지 않는다.
+ * - 고쳐 남기기, 나만 보는 답 "저장"(나만 보는 채로): {"body"}
+ * - 나만 보기(4-3): {"is_private": true}. 고치던 글은 보내지 않는다(❓Q3-12, #168: 고치던 글은 기기에 남는다)
+ * - 다시 남기기(4-7): {"body", "is_private": false}. 지금 글과 함께 남에게 보이게
+ */
+export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): AnswerPatchWire {
 	switch (action.kind) {
 		case 'edit':
 		case 'save_private':
-			return answerPatch.body(clampAnswer(action.body));
+			return { body: clampAnswer(action.body) };
 		case 'make_private':
-			return answerPatch.makePrivate();
+			return { is_private: true };
 		case 'leave_again':
-			return answerPatch.leaveAgain(clampAnswer(action.body));
+			return { body: clampAnswer(action.body), is_private: false };
 	}
 }
 
