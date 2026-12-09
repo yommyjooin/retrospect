@@ -25,7 +25,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/architecture/` — 시스템 구조, 데이터 모델, 플랫폼 로드맵
 - `docs/architecture/contracts/` — 모듈·API 계약 (새 계약은 `_template.md`로 시작)
 - `docs/decisions/` — 결정 기록(ADR)
-- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙·흐름 명세(`flows.md`), 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
+- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙·흐름 명세(`flows.md`는 지도, 절마다 `flows/NN-*.md` — 필요한 절만 읽는다), 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
 - `docs/ops/` — 배포 절차서(`deploy.md`), 공개일 부하 테스트(`loadtest.md`)
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
 - `docs/engineering/backend.md` — 백엔드 규칙 (폴더 구조, DB, 쿼리, 동시성, 마이그레이션, 안티패턴)
@@ -65,7 +65,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
-- 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
+- 폴더 주인: `docs/design/flows.md`·`docs/design/flows/`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 - Actions는 분 단위로 과금된다. PR은 초안(draft)으로 열고, push는 로컬 검증을 마친 뒤에만 한다. CI를 재시도 도구로 쓰지 않는다. QA 통과 뒤 PM이 ready로 바꾼다(`workflow.md` "Actions 사용량 아끼기").
