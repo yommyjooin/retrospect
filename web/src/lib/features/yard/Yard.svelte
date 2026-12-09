@@ -1,8 +1,7 @@
 <!--
   마당 공개 전(flows 2절, proto-yard.md "화면 구조", flow-01-entry.md 2-1·2-2·6-1, flow-02-before.md 1-1–1-4·2-5·3-3).
   #168에서 features/season에서 옮겼다. 장면(트리 + 눈길 위 사람) 위에 머리(← · 시즌 이름 · 공유), 공개일 칩, 말풍선 하나를 얹는다.
-  - 머리: 로그인한 사람에게만 ←("시즌 목록으로")와 공유(초대) 버튼("초대 링크 보내기", 숫자 없음). 로그인 전에는 이름만(flows 0-15).
-    시즌 이름은 두 줄까지, 넘으면 둘째 줄 끝 "…"(h1 글은 전체라 스크린리더가 다 읽는다). 공개일 칩은 머리 아래 4px(1-4).
+  - 머리·공개일 칩: YardTop(#201에서 뺐다). 로그인한 사람에게만 ←와 공유 버튼, 칩은 머리 아래 4px(1-4).
   - 눈길 사람: 함께한 사람(시즌 요약 participants)이 있으면 그 사람들(닉네임 + 아이콘 작은 그림).
     없으면(로그인 전·남기기 전) 시즌의 사람 수(people_count)만큼 뒷모습(얼굴·닉네임 없음, 색은 자리마다 무작위, 12-05 Q0-7 A안).
   - 사람을 누르면 그 사람 위 말풍선: 함께한 사람은 닉네임 + "답은 12월 25일에 함께 공개돼요"(1-2), 뒷모습은
@@ -21,6 +20,7 @@
 	import type { EntryBubble } from './bubbles';
 	import { messages } from './messages';
 	import { nextPick, SPARKLE_MS } from './sparkle';
+	import YardTop from './YardTop.svelte';
 
 	type Props = {
 		season: InviteSeason;
@@ -246,33 +246,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<div class="top">
-		{#if head}
-			{@render head()}
-		{:else}
-			<header class="head" class:signed={loggedIn}>
-				{#if loggedIn}
-					<button type="button" class="ibtn" aria-label={messages.back} onclick={onback}>
-						<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
-							<path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor" />
-						</svg>
-					</button>
-				{/if}
-				<h1>{season.title}</h1>
-				{#if loggedIn}
-					<button type="button" class="ibtn" aria-label={messages.invite} onclick={oninvite}>
-						<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
-							<path
-								d="M4 1h1v5H4zM3 2h1v1H3zM2 3h1v1H2zM5 2h1v1H5zM6 3h1v1H6zM1 5h1v3H1zM7 5h1v3H7zM2 7h5v1H2z"
-								fill="currentColor"
-							/>
-						</svg>
-					</button>
-				{/if}
-			</header>
-		{/if}
-		<p class="chip">{messages.revealChip(day)}</p>
-	</div>
+	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {oninvite} />
 </div>
 
 <style>
@@ -281,69 +255,6 @@
 		inset: 0;
 		height: 100dvh;
 		overflow: hidden;
-	}
-	/* 머리와 칩은 장면 위에 떠 있다. 머리가 두 줄로 늘면 하늘을 덮고 칩만 내려간다(시안 "디자이너가 판단한 것") */
-	.top {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 0;
-		display: flex;
-		flex-direction: column;
-		align-items: flex-start;
-		pointer-events: none;
-	}
-	.head {
-		align-self: stretch;
-		min-height: 56px;
-		display: flex;
-		align-items: center;
-		padding: 0 18px;
-	}
-	.head.signed {
-		gap: 2px;
-		padding: 4px 4px 0;
-	}
-	h1 {
-		flex: 1;
-		min-width: 0;
-		font: var(--t-scene);
-		color: var(--tx);
-		text-shadow: var(--title-shadow);
-		display: -webkit-box;
-		-webkit-box-orient: vertical;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		overflow: hidden;
-		word-break: keep-all;
-		overflow-wrap: anywhere;
-	}
-	.ibtn {
-		flex: none;
-		width: 48px;
-		height: 48px;
-		display: grid;
-		place-items: center;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--tx);
-		filter: drop-shadow(2px 2px 0 var(--ink));
-		cursor: pointer;
-		pointer-events: auto;
-	}
-	.ibtn:focus-visible {
-		outline: 3px dotted #fff1a8;
-		outline-offset: -3px;
-	}
-	.chip {
-		margin: 4px 0 0 12px;
-		padding: 8px 12px 7px;
-		border: 1.5px solid var(--ink);
-		border-radius: 999px;
-		background: #fff;
-		color: var(--ink);
-		font: var(--t-pixel);
 	}
 	.bubble {
 		position: absolute;

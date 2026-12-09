@@ -56,5 +56,31 @@ export const messages = {
 	privateConfirm: '나만 보기',
 	privateKeep: '그대로 두기',
 	/** 글쓰기 띠(flow-01 6-2, 12-05 · 동사 12-06 3차). 나만 보기·저장·다시 남기기 실패도 이 띠(#168 PM 판단, 시안 빈 곳 9) */
-	failed: '남기지 못했어요. 다시 남겨 주세요.'
+	failed: '남기지 못했어요. 다시 남겨 주세요.',
+	// --- 공개 후(흐름 03 ①, #201, design/current/flow-03-reveal.md "문구"·html) ---
+	/** 읽기 시트 제목(3-1) */
+	readTitle: '질문별로 읽기',
+	/** 공개일 질문 카드 머리·글쓰기 표시(3-4·6-3, 자리 문구) */
+	revealQuestion: '공개일 질문',
+	/** 함께하지 않은 사람의 질문만 시트 맨 위 한 줄(3-7, 자리 문구) */
+	outsiderLead: '답을 하나 남기면 모두의 답을 읽을 수 있어요.',
+	/** 읽기 시트 [질문] 칸을 불러오지 못함(Q7-19, 한 줄은 자리 문구 content-writer) */
+	answersFailed: '답을 불러오지 못했어요.',
+	/** 3-3: 내 나만 보는 답 카드 위 회색 줄 */
+	privateMark: '나만 보는 답',
+	/** 답 카드 이름(html arowHTML): "{닉네임}[(나)], [나만 보는 답, ]{12월 N일}, 넘겨 읽기" */
+	cardLabel: (nickname: string, isMe: boolean, isPrivate: boolean, day: string) =>
+		`${nickname}${isMe ? '(나)' : ''}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
+	/** [함께한 사람] 줄 이름(html prowsHTML) */
+	personLabel: (nickname: string, isMe: boolean) => `${nickname}${isMe ? '(나)' : ''}, 답 넘겨 읽기`,
+	/** 공개 후 새 답 아래 줄 뒤 반(6-1, 자리 문구). "모두에게"는 쓰지 않는다 */
+	lineAfterReveal: '바로 함께 읽어요',
+	/** 40: 나만 보기 확인 시트 공개 후 설명(12-06 9차 40, 6-4) */
+	privateDescAfter: '이 답에 남은 한마디도 다른 사람에게 보이지 않고, 나에게는 그대로 남아요.',
+	/** 넘겨보기 자리(②에서 바꾼다): 뒤로, 사람별 제목, 공개된 답이 없음(4-6, 12-05) */
+	flipBack: '뒤로',
+	flipPersonTitle: (nickname: string) => `${nickname}님의 답`,
+	noSharedAnswer: '아직 남겨 둔 답이 없어요',
+	/** 넘겨보기를 열 답을 받지 못함(flows 7 "토스트 + 다시 시도", 자리 문구) */
+	openFailed: '답을 불러오지 못했어요. 다시 눌러 주세요.'
 } as const;

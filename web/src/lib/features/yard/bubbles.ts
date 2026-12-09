@@ -41,3 +41,27 @@ export async function entryBubble(
 export function inviteBubbleSeen(code: string): Promise<void> {
 	return mark(inviteKey(code));
 }
+
+/**
+ * 공개 후 첫 진입 안내(flows 7 "마당 구성" Q7-18, #201). 초대 말풍선은 공개 후에 띄우지 않는다(그 문장은 공개 전 문장이다).
+ * - read: 읽는 사람 중 내 답이 있는 사람. 공개 후 이 기기에서 처음 한 번.
+ * - owner: 내 답이 없는 시즌 주인. 들어올 때마다.
+ * - outsider: 함께하지 않은 사람(로그인 전 포함). 들어올 때마다("남기면 읽는다").
+ */
+export type RevealedHint = 'read' | 'owner' | 'outsider';
+
+/** 공개 후 마당 가운데 말풍선: 첫 진입 안내 셋 또는 공개일 질문 말풍선(2-7, 읽기 시트를 처음 닫을 때 한 번) */
+export type CenterBubble = RevealedHint | 'reveal_question';
+
+const revealedHintKey = (code: string): SeenKey => `seen:hint-revealed-${code}`;
+
+export async function revealedEntryBubble(
+	code: string,
+	who: { canRead: boolean; hasAnswer: boolean }
+): Promise<RevealedHint | null> {
+	if (!who.canRead) return 'outsider';
+	if (!who.hasAnswer) return 'owner';
+	if (await seen(revealedHintKey(code))) return null;
+	await mark(revealedHintKey(code));
+	return 'read';
+}
