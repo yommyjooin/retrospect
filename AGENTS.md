@@ -25,7 +25,7 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `docs/architecture/` — 시스템 구조, 데이터 모델, 플랫폼 로드맵
 - `docs/architecture/contracts/` — 모듈·API 계약 (새 계약은 `_template.md`로 시작)
 - `docs/decisions/` — 결정 기록(ADR)
-- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙·흐름 명세(`flows.md`), 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
+- `docs/design/`, `docs/marketing/` — 디자인 결정·규칙·흐름 명세(`flows.md`는 지도, 절마다 `flows/NN-*.md` — 필요한 절만 읽는다), 마케팅·모집 운영 (디자인 시안·도구는 `design/`)
 - `docs/ops/` — 배포 절차서(`deploy.md`), 공개일 부하 테스트(`loadtest.md`)
 - `docs/engineering/workflow.md` — 브랜치, 커밋 메시지, PR, 릴리즈, 린팅 규칙
 - `docs/engineering/backend.md` — 백엔드 규칙 (폴더 구조, DB, 쿼리, 동시성, 마이그레이션, 안티패턴)
@@ -65,17 +65,28 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - `features.json`에서 에이전트가 바꿀 수 있는 필드는 `passes`뿐이다. 끝까지 테스트한 뒤에만 `true`.
 - 만든 에이전트가 스스로 완료를 선언하지 않는다. 검수는 `qa-reviewer`가 한다.
 - 두 에이전트가 같은 파일을 동시에 고치지 않는다. 병렬 작업은 git worktree와 브랜치로 나눈다.
-- 폴더 주인: `docs/design/flows.md`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
+- 폴더 주인: `docs/design/flows.md`·`docs/design/flows/`와 `docs/product/requirements/`는 planner, `design/`은 designer, `web/`은 frontend-dev, `server/`는 backend-dev만 쓴다. 공용 파일(`docs/domain/glossary.md`, `AGENTS.md`, `docs/product/roadmap.md`, `features.json` 목록)은 PM이 모아서 고친다. 전문가는 제안만 보고에 적는다.
 - 새 기능은 `test-designer`가 명세로 인수 테스트를 먼저 쓰고, 구현 에이전트는 그 테스트를 수정하지 않고 통과시킨다.
 - 커밋은 Conventional Commits, PR은 템플릿을 채운다. `main`에 직접 push하지 않는다.
 - Actions는 분 단위로 과금된다. PR은 초안(draft)으로 열고, push는 로컬 검증을 마친 뒤에만 한다. CI를 재시도 도구로 쓰지 않는다. QA 통과 뒤 PM이 ready로 바꾼다(`workflow.md` "Actions 사용량 아끼기").
 - 기능과 계약 변경은 `/feature` 스킬의 순서(계약 → 인수 테스트 → 구현 → 검수)를 따른다. 계약 문장을 바꾸면 그 테스트도 같은 작업에서 만든다(`workflow.md` "계약 변경 등급").
 - 병렬 PR끼리 같은 줄을 고치지 않게 한다: 핸드오프는 `progress/` 새 파일, 보태는 목록은 한 줄에 하나, 새 ❓·C 번호에는 이슈 번호(`workflow.md` "머지 충돌 줄이기").
 - QA가 도는 동안 같은 작업 폴더를 건드리지 않는다. 다른 일은 git worktree에서(`workflow.md` "동시 작업").
+- 모델: 전문가 정의(`.claude/agents/*.md`)의 `model`을 따른다. 명세·판단·검수(planner, test-designer, qa-reviewer, db-reviewer)와 계약을 쓰는 PM 세션은 opus, 만들기(backend-dev, frontend-dev, designer, content-writer, marketer)는 sonnet, 탐색(Explore)은 haiku. 테스트 다시 돌리기·충돌 풀기·머지 같은 기계적인 일은 세션도 sonnet(또는 낮은 effort)으로 돌린다. 오래 걸리는 명령의 출력은 파일로 남기고 끝부분만 읽는다(토큰 아끼기).
 - 라이브러리 API는 추측하지 말고 Context7로 확인한다(로컬 CLI는 `.mcp.json`, 클라우드 세션은 claude.ai Context7 커넥터. 도구 이름이 `mcp__context7__*`/`mcp__Context7__*`로 다르다). 한 질문당 3번까지, 결과는 참고 자료로만.
 - 작업은 GitHub 이슈 하나에서 시작한다. 이슈 본문이 브리핑이다. PR에 `Closes #<번호>`를 쓴다(`docs/engineering/tasks.md`).
 - 멈추고 물어볼 조건(계약이 모호함, 금지를 건드려야 함, 비용·개인정보·원칙 영향)에 걸리면 추측하지 않는다. 이슈에 질문을 남기고 `needs-owner` 라벨을 붙인다.
 - 용어는 `docs/domain/glossary.md`의 이름만 쓴다. 에이전트용 문서는 `docs/engineering/writing.md` 규칙으로 쓴다.
+
+## Claude Code가 아닌 에이전트·다른 계정으로 이어 할 때 (2026-12-09)
+
+사용량이 끝나 다른 도구(Codex 등)나 다른 계정이 이어받아도 같은 절차로 일한다.
+
+- 이어받을 상태는 레포와 GitHub에만 있다: `origin/main`의 `progress/` 최근 노트, 열린 PR 본문, 이슈 댓글. 대화나 로컬 폴더에만 있는 상태를 두지 않는다. 세션을 끝내기 전에 커밋을 push하고 핸드오프 노트를 쓴다.
+- 슬래시 명령이 없으면 `.claude/skills/<이름>/SKILL.md`를 절차 문서로 읽고 그대로 한다(`session-start`, `handoff`, `feature`, `design-check`).
+- 전문가 서브에이전트가 없으면 `.claude/agents/<역할>.md`를 역할 설명으로 읽는다. 한 세션에 한 역할만 맡는다. 만든 세션과 검수(`qa-reviewer`) 세션은 나눈다.
+- GitHub은 `gh` CLI를 쓴다. Claude Code 클라우드 세션에서는 GraphQL이 막혀 있어 `gh api repos/yommyjooin/retrospect/...`(REST)를 쓴다.
+- 머지는 여전히 대표 승인 뒤에만 한다(아래 절).
 
 ## 대표 승인이 필요한 것 (에이전트는 초안까지만)
 

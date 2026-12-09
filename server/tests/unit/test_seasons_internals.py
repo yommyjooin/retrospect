@@ -292,6 +292,23 @@ def test_a_fixed_season_never_hides_the_reveal_question_text() -> None:
     assert service._hides_reveal_question_text(reveal_at, early, roster_fixed_at=early) is False
 
 
+@pytest.mark.parametrize(
+    "offset",
+    [timedelta(days=-1), timedelta(microseconds=-1), timedelta(0), timedelta(microseconds=1)],
+)
+def test_hides_reveal_question_text_matches_answers_is_revealed(offset: timedelta) -> None:
+    """#137 숨기기의 공개 경계는 answers 판정 규칙(`rules.is_revealed`)과 같다.
+
+    seasons는 answers를 import할 수 없어(기능 방향) 같은 경계를 따로 두므로 여기서 묶는다.
+    """
+    from app.features.answers import rules
+
+    reveal_at = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
+    now = reveal_at + offset
+    hidden = service._hides_reveal_question_text(reveal_at, now)
+    assert hidden is (not rules.is_revealed(reveal_at=reveal_at, now=now))
+
+
 def test_question_rows_hiding_changes_only_the_text_column(unit_engine: AsyncEngine) -> None:
     """#137: 숨길 때는 SELECT 목록의 글 자리만 CASE로 바뀐다. 조건·조인·순서는 같다."""
     ids = [uuid.uuid4(), uuid.uuid4()]

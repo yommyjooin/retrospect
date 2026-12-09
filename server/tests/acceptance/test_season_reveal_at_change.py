@@ -10,6 +10,8 @@
   다른 필드·질문은 그대로. 같은 값도 범위 안이면 200.
 - 실패한 요청은 아무것도 바꾸지 않는다. 성공 요청 쿼리 수 4 이하.
 - naive clock의 503 순서는 `POST /seasons`와 같다. 세션 쿠키 CSRF는 auth "웹 세션".
+- 바꾼 공개일이 공개 판단을 옮긴다: 공개 신호는 #76 3덩어리 계약의 것(공개 뒤 질문
+  `question_not_open`↔201, 연출 본 기록 `not_revealed`↔201, 답 목록의 남의 답 본문).
 동시성은 `test_season_settings_races.py`.
 """
 
@@ -33,7 +35,7 @@ from tests.acceptance.support import (
     dump_database,
     instant,
 )
-from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory
+from tests.acceptance.support_answers import AnswerApi, AnswerAppFactory, Person
 from tests.acceptance.support_lists import count_queries
 from tests.acceptance.support_settings import (
     CLOSES,
@@ -184,7 +186,28 @@ def test_the_invite_shows_the_new_reveal_at(aapi: AnswerApi, sw: SettingsWorld) 
     assert instant(r.json()["season"]["reveal_at"]) == new
 
 
-# ---------------------------------------------------------------- 바꾼 공개일로 답 기간을 판단
+# ---------------------------------------------------------------- 바꾼 공개일로 공개 전·공개를 판단
+
+
+def _bodies_seen_by(aapi: AnswerApi, p: Person, code: str) -> set[str]:
+    return {a["body"] for a in aapi.answers_all(p, code) if not a["is_mine"]}
+
+
+def assert_before_reveal(aapi: AnswerApi, sw: SettingsWorld, reader: Person, others: str) -> None:
+    """공개 전 신호(`contracts/answers.md` #76 3덩어리): 공개 뒤 질문은 `question_not_open`,
+    연출 본 기록은 `not_revealed`, 답 목록에 남의 답 본문이 없다."""
+    r = aapi.post_answer(sw.owner.token, sw.code, {"question_id": sw.q_after, "body": "x"})
+    assert_error(r, 409, "question_not_open")
+    assert_error(aapi.reveal_seen(reader.token, sw.code), 409, "not_revealed")
+    assert others not in _bodies_seen_by(aapi, reader, sw.code)
+
+
+def assert_revealed(aapi: AnswerApi, sw: SettingsWorld, reader: Person, others: str) -> None:
+    """공개 신호: 답 목록에 남의 남긴 답 본문, 연출 본 기록 201, 공개 뒤 질문 201."""
+    assert others in _bodies_seen_by(aapi, reader, sw.code)
+    r = aapi.reveal_seen(reader.token, sw.code)
+    assert r.status_code == 201, r.text
+    aapi.answer(sw.owner, sw.code, sw.q_after, "공개 뒤 답")
 
 
 def test_after_moving_reveal_at_later_the_old_time_is_still_before_reveal(
@@ -192,18 +215,19 @@ def test_after_moving_reveal_at_later_the_old_time_is_still_before_reveal(
 ) -> None:
     old = sw.reveal_at
     new = old + timedelta(days=3)
+    owners = f"주인 본문 {uuid.uuid4().hex}"
+    aapi.answer(sw.owner, sw.code, sw.q_before, owners)
     season_ok(put(aapi, sw, new))
     clock.set(old)
     guest = aapi.person(f"손님{uuid.uuid4().hex[:6]}")
     aapi.answer(guest, sw.code, sw.q_before, "아직 공개 전")
-    r = aapi.post_answer(sw.owner.token, sw.code, {"question_id": sw.q_after, "body": "x"})
-    assert_error(r, 409, "question_not_open")
+    assert_before_reveal(aapi, sw, guest, owners)
     clock.set(new - US)
     late = aapi.person(f"늦게{uuid.uuid4().hex[:6]}")
     aapi.answer(late, sw.code, sw.q_before, "새 공개일 1µs 전")
+    assert_before_reveal(aapi, sw, late, owners)
     clock.set(new)
-    r = aapi.post_answer(sw.owner.token, sw.code, {"question_id": sw.q_before, "body": "x"})
-    assert_error(r, 409, "question_closed")
+    assert_revealed(aapi, sw, late, owners)
     assert_error(put(aapi, sw, new + DAY), 409, "season_revealed")
 
 
@@ -211,11 +235,16 @@ def test_after_moving_reveal_at_earlier_the_season_is_revealed_at_the_new_time(
     aapi: AnswerApi, clock: FakeClock, sw: SettingsWorld
 ) -> None:
     new = clock.now + HOUR
+    assert new < sw.reveal_at
+    owners = f"주인 본문 {uuid.uuid4().hex}"
+    aapi.answer(sw.owner, sw.code, sw.q_before, owners)
+    guest = aapi.person(f"손님{uuid.uuid4().hex[:6]}")
+    aapi.answer(guest, sw.code, sw.q_before, "손님 답")
     season_ok(put(aapi, sw, new))
+    clock.set(new - US)
+    assert_before_reveal(aapi, sw, guest, owners)
     clock.set(new)
-    r = aapi.post_answer(sw.owner.token, sw.code, {"question_id": sw.q_before, "body": "x"})
-    assert_error(r, 409, "question_closed")
-    aapi.answer(sw.owner, sw.code, sw.q_after, "공개 뒤 답")
+    assert_revealed(aapi, sw, guest, owners)
     assert_error(put(aapi, sw, new + DAY), 409, "season_revealed")
 
 

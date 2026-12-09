@@ -6,6 +6,8 @@
   reveal_at을 읽고 공개 전·공개를 판단한다(`contracts/answers.md` `POST /invites/{code}/answers`
   동시성). 판정: 바꾸기가 200이면, 모든 요청이 끝난 뒤 그 시즌에 공개 뒤 질문의 답 행이 없고
   공개 전 질문의 답 행은 모두 `created_at < reveal_at`(저장된 새 값)이다.
+  #76 3덩어리부터 공개 전 질문은 공개 후에도 받으므로(`write_problem`), 바꾸기가 409(공개)여도
+  공개 전 질문의 답은 201이다. 공개 뒤 질문의 답은 공개를 본 때만 201이다.
 - `PUT /seasons/{season_id}/visibility`: "private"로 바꾸기와 다른 계정의 답 작성이 동시에 와도,
   끝난 뒤 시즌이 "private"이면 주인 아닌 계정의 답 행이 없다. 바꾸기는 200 또는 409
   others_answered, 답 작성은 201 또는 404(또는 답 작성 계약의 다른 4xx). 503은 없다.
@@ -144,30 +146,33 @@ async def test_a_reveal_at_change_and_answers_around_the_reveal_moment_serialize
                 sapi.post_answer, late.token, w.code, {"question_id": w.q_before, "body": "막"}
             ),
         ]
-        change, *answers = run_concurrently(calls)
+        change, after_answer, *before_answers = run_concurrently(calls)
         assert change.status_code in (200, 409), change.text
         if change.status_code == 409:
             assert change.json() == {"error": "season_revealed"}
-        for r in answers:
-            assert r.status_code in (201, 409), r.text
-            if r.status_code == 409:
-                assert r.json()["error"] in ("question_closed", "question_not_open"), r.text
+        # #76 3덩어리: 공개 전 질문은 공개 전에도 공개 시각에도 받는다(question_closed는 없다).
+        for r in before_answers:
+            assert r.status_code == 201, r.text
+        assert after_answer.status_code in (201, 409), after_answer.text
+        if after_answer.status_code == 409:
+            assert after_answer.json() == {"error": "question_not_open"}, after_answer.text
         seen.add(change.status_code)
         row = await stored_season(auth_db, w.id)
         rows = await answer_rows(auth_db, w.id)
+        assert len([a for a in rows if a["answer_phase"] == BEFORE]) == 2, rows
         if change.status_code == 200:
+            # 바꾸기가 공개 전에 받아들여졌으면, 앞뒤 어느 답 작성도 공개를 보지 못했다.
             assert row["reveal_at"] == new_reveal
+            assert after_answer.status_code == 409, after_answer.text
             assert [a for a in rows if a["answer_phase"] == AFTER] == [], rows
             for a in rows:
                 assert a["answer_phase"] == BEFORE
                 assert a["created_at"] < row["reveal_at"], (a, row["reveal_at"])
         else:
             assert row["reveal_at"] == reveal
-        # 어느 경우든 공개 전 질문의 답은 저장된 공개일 전에 쓰였다.
+        # 어느 경우든 공개 뒤 질문의 답은 저장된 공개일 이후에 쓰였다(공개 전으로 돌아가지 않는다).
         for a in rows:
-            if a["answer_phase"] == BEFORE:
-                assert a["created_at"] < row["reveal_at"], (a, row["reveal_at"])
-            else:
+            if a["answer_phase"] == AFTER:
                 assert a["created_at"] >= row["reveal_at"], (a, row["reveal_at"])
     sclock.freeze(AUTH_T0)
 

@@ -5,6 +5,9 @@
 **내리기는 `question_set` 값을 잃는다.** 다시 올리면 모든 시즌이 `'custom'`으로 시작한다. 다른 열과
 행은 그대로다.
 
+- 올리기·내리기 모두 `SET LOCAL lock_timeout = '2s'`. 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
+  2초는 앱 `lock_timeout`(3초)보다 짧게 잡은 값이다: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를
+  넘겨 503이 되기 전에 마이그레이션이 먼저 포기한다.
 - 열은 `NOT NULL DEFAULT 'custom'`으로 한 번에 더한다. 기본값이 상수라 PostgreSQL 11+는 테이블을 다시
   쓰지 않고(카탈로그의 missing value) 이미 있는 행은 모두 `'custom'`으로 읽힌다. 그래서 따로
   `UPDATE`로 채우지 않는다(모든 행을 다시 써 죽은 튜플만 남긴다). ACCESS EXCLUSIVE는 카탈로그를
@@ -35,7 +38,12 @@ _COLUMN = "question_set"
 _CHECK = "ck_seasons_question_set_allowed"
 
 
+def _lock_timeout() -> None:
+    op.execute("SET LOCAL lock_timeout = '2s'")
+
+
 def upgrade() -> None:
+    _lock_timeout()
     op.add_column(
         "seasons",
         sa.Column(_COLUMN, sa.Text(), nullable=False, server_default="custom"),
@@ -48,5 +56,6 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    _lock_timeout()
     op.drop_constraint(op.f(_CHECK), "seasons", type_="check")
     op.drop_column("seasons", _COLUMN)

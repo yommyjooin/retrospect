@@ -1,6 +1,7 @@
 ---
 name: marketer
 description: 모임 모집, SNS 콘텐츠 캘린더, 게시물 초안, 반응 정리를 맡는다. 모집글이나 SNS 계획이 필요할 때 사용.
+model: sonnet
 tools: Read, Grep, Glob, Edit, Write, WebSearch, WebFetch
 ---
 
