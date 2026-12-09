@@ -356,7 +356,11 @@ def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     clock.set(tw.reveal + timedelta(days=1))
     assert aapi.answers_ok(tw.p2, tw.code) == EMPTY
-    assert aapi.summary_ok(tw.p2, tw.code)["viewer"] == {"is_owner": False, "is_participant": False}
+    assert aapi.summary_ok(tw.p2, tw.code)["viewer"] == {
+        "is_owner": False,
+        "is_participant": False,
+        "reveal_seen": False,
+    }
 
 
 # ---------------------------------------------------------------- 공개 전: 볼 수 있는 계정

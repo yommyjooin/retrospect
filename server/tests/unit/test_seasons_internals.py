@@ -6,6 +6,7 @@ ORM `init` 이벤트, 초대 코드 충돌 재시도, 시즌 조회가 답 본�
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta, timezone
@@ -232,7 +233,7 @@ async def test_season_reads_never_select_the_answer_body_column(
         assert got is not None and got.questions == view.questions
         season = await service.find_by_invite_code(s, "DDDDDDDD")
         assert season is not None
-        opened = await service.view_of(s, season)
+        opened = await service.view_of(s, season, T0)
         assert opened.questions == view.questions
     selects = [st for st in statements if st.lstrip().upper().startswith("SELECT")]
     assert selects
@@ -246,6 +247,58 @@ async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> No
     assert "answers" not in flat, flat
     assert "JOIN" not in flat.upper(), flat
     assert flat.endswith("ORDER BY questions.season_id, questions.position"), flat
+
+
+@pytest.mark.parametrize(
+    ("offset", "hidden"),
+    [
+        (timedelta(days=-1), True),
+        (timedelta(microseconds=-1), True),
+        (timedelta(0), False),
+        (timedelta(microseconds=1), False),
+    ],
+)
+def test_hides_reveal_question_text_only_before_reveal(offset: timedelta, hidden: bool) -> None:
+    """#137: 공개 = `now >= reveal_at`. 그 전에만 숨긴다. 시간대 표기가 달라도 결과는 같다."""
+    reveal_at = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
+    now = reveal_at + offset
+    assert service._hides_reveal_question_text(reveal_at, now) is hidden
+    kst = now.astimezone(timezone(timedelta(hours=9)))
+    assert service._hides_reveal_question_text(reveal_at, kst) is hidden
+
+
+@pytest.mark.parametrize(
+    "offset",
+    [timedelta(days=-1), timedelta(microseconds=-1), timedelta(0), timedelta(microseconds=1)],
+)
+def test_hides_reveal_question_text_matches_answers_is_revealed(offset: timedelta) -> None:
+    """#137 숨기기의 공개 경계는 answers 판정 규칙(`rules.is_revealed`)과 같다.
+
+    seasons는 answers를 import할 수 없어(기능 방향) 같은 경계를 따로 두므로 여기서 묶는다.
+    """
+    from app.features.answers import rules
+
+    reveal_at = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
+    now = reveal_at + offset
+    hidden = service._hides_reveal_question_text(reveal_at, now)
+    assert hidden is (not rules.is_revealed(reveal_at=reveal_at, now=now))
+
+
+def test_question_rows_hiding_changes_only_the_text_column(unit_engine: AsyncEngine) -> None:
+    """#137: 숨길 때는 SELECT 목록의 글 자리만 CASE로 바뀐다. 조건·조인·순서는 같다."""
+    ids = [uuid.uuid4(), uuid.uuid4()]
+
+    def sql(hide: bool) -> str:
+        stmt = service._question_rows(ids, hide_reveal_text=hide)
+        return " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
+
+    shown, hidden = sql(False), sql(True)
+    assert "CASE" not in shown.upper(), shown
+    assert "CASE WHEN (questions.answer_phase = " in hidden, hidden
+    assert "THEN NULL ELSE questions.text END AS text" in hidden, hidden
+    case = re.search(r"CASE WHEN .*? END AS text", hidden)
+    assert case is not None, hidden
+    assert hidden.replace(case.group(0), "questions.text AS text") == shown
 
 
 async def test_views_keep_questions_per_season_and_empty_ones(sm: SM) -> None:

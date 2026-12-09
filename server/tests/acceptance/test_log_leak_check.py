@@ -438,3 +438,31 @@ def test_masking_keeps_hex_values_that_are_not_after_a_request_id_key(code: str,
         f"request_id {value}",
     ):
         assert value in mask_random_log_values(text), text
+
+
+def _time_with_code(code: str, offset: str) -> str:
+    """소수 초에 인증번호가 든 RFC 3339 시각(시간대 `offset`)."""
+    return f"2026-12-06T09:52:13.{code}{offset}"
+
+
+@settings(max_examples=200, deadline=None)
+@given(code=codes, offset=st.sampled_from(["Z", "+09:00", "-05:30", "+00:00"]))
+@_edge_examples(offset="+09:00")
+def test_masking_hides_only_the_time_key_value_not_other_rfc3339_times(
+    code: str, offset: str
+) -> None:
+    # 가리는 것: 줄의 `time` 키 바로 뒤 값(JSON·repr 모양, 시간대가 있어도).
+    when = _time_with_code(code, offset)
+    for text in (json.dumps({"time": when}), repr({"time": when})):
+        assert code not in mask_random_log_values(text), text
+    # 가리지 않는 것: 다른 키의 시각 값, 글 속의 시각, `time`으로 끝나는 다른 키.
+    for text in (
+        json.dumps({"created_at": when}),
+        json.dumps({"minute": when}),
+        json.dumps({"uptime": when}),
+        repr({"expires_at": when}),
+        f"otp sent at {when}",
+        json.dumps({"message": f"time: {when}"}),
+        f"time={when}",
+    ):
+        assert code in mask_random_log_values(text), text

@@ -27,6 +27,7 @@ const item = (over: Partial<AnswerItemWire>): AnswerItemWire => ({
 	created_at: '2026-12-05T00:00:00+00:00',
 	body: null,
 	is_mine: false,
+	is_private: false,
 	...over
 });
 

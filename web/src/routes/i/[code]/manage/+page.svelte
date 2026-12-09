@@ -1,0 +1,71 @@
+<!--
+  시즌 관리(web-client.md 1-2 `/i/{code}/manage`, flows 10-B·10-C). 시즌 주인만(12-04 Q10-5).
+  내 시즌(GET /seasons)에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 마당 주소로 돌려보낸다(관리 화면을 보이지 않는다).
+  닫으면 마당 + 토스트, 지우면 웹 첫 주소 + 토스트(웹에 시즌 탭이 없다, PM 12-07).
+-->
+<script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import {
+		findOwnedSeason,
+		Loading,
+		ManageSeason,
+		normalizeInviteCode,
+		Offline,
+		type LoadFailure,
+		type OwnedSeason
+	} from '#lib/features/season/index.js';
+	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
+
+	let season = $state<OwnedSeason | null>(null);
+	let failed = $state<LoadFailure | null>(null);
+
+	const yard = (code: string) => resolve('/i/[code]', { code });
+
+	async function load(raw: string) {
+		season = null;
+		failed = null;
+		const code = normalizeInviteCode(raw);
+		await checkSession();
+		if (code === null || auth.status !== 'in') {
+			await goto(yard(code ?? raw), { replaceState: true });
+			return;
+		}
+		const res = await findOwnedSeason(code);
+		if (res.kind === 'ok') season = res.season;
+		else if (res.kind === 'failed') failed = res.reason;
+		else {
+			if (res.kind === 'unauthorized') markLoggedOut();
+			await goto(yard(code), { replaceState: true });
+		}
+	}
+
+	$effect(() => {
+		void load(page.params.code ?? '');
+	});
+
+	function unauthorized() {
+		markLoggedOut();
+		void goto(yard(season?.code ?? page.params.code ?? ''), { replaceState: true });
+	}
+</script>
+
+{#if season}
+	{#key season.id}
+		<ManageSeason
+			{season}
+			onback={() => void goto(yard(season?.code ?? ''))}
+			onclosed={() => void goto(yard(season?.code ?? ''), { replaceState: true })}
+			ondeleted={() => void goto(resolve('/'), { replaceState: true })}
+			onunauthorized={unauthorized}
+		/>
+	{/key}
+{:else if failed}
+	<Offline reason={failed} onretry={() => void load(page.params.code ?? '')} />
+{:else}
+	<Loading />
+{/if}
+<!-- 저장 토스트(시트가 닫힌 뒤) -->
+<NoticeToast />

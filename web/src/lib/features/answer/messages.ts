@@ -1,5 +1,6 @@
 // 질문 시트·종이 글쓰기 문구(frontend.md 2절, web-client-ui.md 3-2).
 // 정한 문구: design/current/flow-01-entry.md "문구" 표(12-06 3차 동사 "남기기", 8차·9차). 번호는 docs/design/copy-a-1206.md 1절.
+// 흐름 02(#168) 문구: design/current/flow-02-before.md "문구" 표.
 export const messages = {
 	sheetTitle: '질문에 답하기',
 	tabQuestions: '질문',
@@ -10,13 +11,27 @@ export const messages = {
 	mine: '내 답',
 	rowWrite: (q: string) => `${q}, 쓰기`,
 	rowMine: (q: string) => `${q}, 내 답 고치기`,
+	/** 4-5: 나만 보는 답의 줄 이름(칩은 "내 답" 그대로, 12-05) */
+	rowPrivate: (q: string) => `${q}, 나만 보는 내 답 열기`,
+	/** 39·29: [질문] 칸을 불러오지 못함(2-6) */
+	questionsFailed: '질문을 불러오지 못했어요.',
+	retry: '다시 시도하기',
 	me: '나',
 	/** 4: [함께한 사람] 남기기 전(12-06 9차) */
 	peopleBeforeLeave: '답을 하나 남기면 함께한 사람이 보여요.',
+	/** 38: 초대 링크 버튼([함께한 사람] 맨 아래, 남기기 전 한 줄 아래) */
+	invite: '초대 링크 보내기',
 	/** 종이 글쓰기 */
 	closeNew: '쓰지 않고 닫기',
 	closeEdit: '고치지 않고 닫기',
 	leave: '남기기',
+	/** 나만 보는 답 머리 버튼(12-06 Q3-11 A) */
+	save: '저장',
+	/** 고치기 아래 글자 링크(12-04) */
+	toPrivate: '나만 보기로 바꾸기',
+	/** 나만 보는 답 아래 줄(한 덩어리, 12-06 2차). 가운뎃점 앞은 줄바꿈 안 되는 빈칸 */
+	privateLine: '나만 보는 답이에요\u00a0·',
+	leaveAgain: '다시 남기기',
 	paperHint: '떠오르는 대로 한 줄이면 충분해요.',
 	/** 5·6·7: 아래 줄(로그인 전 9차, 닉네임 전·뒤 8차). 조사는 particle.ts ro() */
 	lineLoggedOut: '남길 때 로그인해요',
@@ -27,6 +42,19 @@ export const messages = {
 	/** 내 답 고친 뒤 토스트(옛 문구의 동사만 12-06 3차 "남기기"로 바꿈) */
 	releft: '고쳐 남겼어요',
 	empty: '한 줄만 적어도 남길 수 있어요',
-	/** 글쓰기 띠(flow-01 6-2, 12-05 · 동사 12-06 3차) */
+	/** 43: 빈 채로 "저장" */
+	emptySave: '한 줄만 적어도 저장할 수 있어요',
+	/** 4-4 */
+	madePrivate: '이제 나만 봐요',
+	/** 41: 4-6B */
+	savedPrivate: '나만 보기로 저장했어요',
+	/** 42: 4-7 */
+	leftAgain: '다시 남겼어요',
+	/** 40: 나만 보기 확인 시트(4-3). 공개 전 설명 */
+	privateTitle: '이 답을 나만 볼까요?',
+	privateDesc: '다른 사람에게는 보이지 않고, 나에게는 그대로 남아요.',
+	privateConfirm: '나만 보기',
+	privateKeep: '그대로 두기',
+	/** 글쓰기 띠(flow-01 6-2, 12-05 · 동사 12-06 3차). 나만 보기·저장·다시 남기기 실패도 이 띠(#168 PM 판단, 시안 빈 곳 9) */
 	failed: '남기지 못했어요. 다시 남겨 주세요.'
 } as const;

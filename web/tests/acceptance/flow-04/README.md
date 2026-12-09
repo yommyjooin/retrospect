@@ -1,0 +1,127 @@
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #171), 2026-12-07. 상태: 구현 전(모두 실패가 정상).
+
+# 인수 테스트: 흐름 04 — 시즌 만들기 4단계, 만든 뒤 초대 시트, 시즌 주인 머리, 시즌 관리, 닫기·지우기
+
+이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
+계정 삭제 화면은 `../account-delete/`(같은 가짜 API를 쓴다).
+
+명세: `docs/design/flows.md` 0-13·0-14·0-15·4절(화면 순서 1·5, 분기표 "처음 온 사람 × 시즌 만들기")·5·6("공개 시각과 시간대", "공개일 바꾸기")·7("공개일 질문 기본 문장")·10·10-B·10-C,
+`design/current/flow-04-season.md`("화면 목록과 상태", "문구", "기존 시안과 다른 점"), `docs/content/questions/christmas-2026.md`·`relationship.md`,
+계약 `contracts/seasons.md`·`auth.md`("웹 세션"), 이슈 #171 "모의 API 이름" 표, `docs/architecture/web-client.md` 1-2(`/seasons/new`, `/i/{code}/manage`).
+
+## 실행
+
+| 명령(`web/`) | 하는 일 |
+|---|---|
+| `npm run test:e2e -- tests/acceptance/flow-04` | 이 폴더 e2e 전부(데모 경로 켠 빌드 `build-demo/`를 preview로 띄움) |
+| `npm run test:e2e -- tests/acceptance/flow-04 tests/acceptance/account-delete --project chromium-390` | 두 폴더, 한 프로젝트 |
+
+- 브라우저를 받지 못하는 곳: `PW_CHROMIUM_PATH=/usr/bin/google-chrome`. 다른 작업 폴더와 같이 돌리면 `PW_PORT=<포트>`.
+- `playwright.config.ts`의 `acceptance/**/*.e2e.ts`가 이 폴더를 줍는다. 설정은 고치지 않았다.
+- CI 목록(`tests/rules/ci-steps.test.ts`, ci.yml `playwright test --list`)에 이 폴더 여섯 파일(`entry`, `create-steps`, `create-errors`, `after-create`, `manage`, `principles`)과 `account-delete/delete`를 더해야 한다(frontend-dev·PM 몫, 이 작업은 고치지 않았다).
+- 구현이 없으면 테스트마다 기다림 한도까지 기다려 오래 걸린다. `--max-failures`로 줄인다.
+
+## 테스트 방식
+
+- 서버를 띄우지 않는다. `fake-api.ts`가 `page.route`로 API 주소(`VITE_API_BASE_URL`, 없으면 `https://api.retro.dogu.im`)의 모든 요청을 받는다. MSW에 기대지 않는다(운영과 같은 빌드).
+- CORS 응답 헤더(요청 출처, `Allow-Credentials: true`, `Expose-Headers: Retry-After, X-Request-Id`)와 사전 요청(OPTIONS)을 준다. 로그인 상태의 상태 바꾸는 요청에 `X-Client: web`·`Origin`이 없으면 `403 forbidden`(auth 계약 CSRF). 흐름 01 가짜 API와 같은 규칙이다.
+- 흐름 01 `fake-api.ts`·`helpers.ts`는 고치지도 import하지도 않았다. 필요한 부분을 본떠 이 폴더에 새로 썼다. `../../e2e/principles.ts`(48px·13px 검사)만 그대로 쓴다.
+- 시계: `installApi`가 `page.clock.install({ time: NOW })`로 브라우저 시계를 서울 2026-12-08(화) 10:00에 둔다(시간은 흐른다). 가짜 API의 "지금"도 NOW + 흐른 실제 시간이다. 그래서 3단계 기본 공개일은 2026-12-25(금) 19:00 +09:00(`DEFAULT_REVEAL_AT`).
+- 시간대 `Asia/Seoul`, 언어 `ko-KR`.
+- 복사: 페이지보다 먼저 `navigator.clipboard.writeText`를 감싸고 `copy` 이벤트를 듣는다(`copiedTexts`). 어느 쪽으로 복사해도 잡힌다.
+- 기기 날짜·시각 선택기: 화면에 `input[type=date]`·`input[type=time]`이 하나씩 있다고 본다(system.md 8-3, 시안 3-1 "숨은 input + showPicker"). 테스트는 값을 넣고 `input`·`change`를 보낸다(`setDateTime`).
+
+## 가짜 API 모양
+
+계약이 있는 것은 계약 그대로, 없는 것은 #171 "모의 API 이름" 표 그대로다. **표의 이름(아래 ★)은 서버 계약 전이다.** 서버 B 세션의 계약이 나오면 이 파일과 테스트를 그 계약에 맞춰 바꾼다(test-designer 몫, 대표 승인).
+
+| 요청 | 가짜 응답 |
+|---|---|
+| `GET /auth/me` | 로그인 상태면 `200 {user: {id, phone: "010-****-5678"}}`, 아니면 `401` |
+| `POST /auth/otp/request` / `verify` | `202 {expires_in:180, resend_after:60}` / 맞는 인증번호 `123456`이면 `200`(웹 응답: token 없음 + 쿠키), 틀리면 `400 invalid_code` |
+| `POST /me/icon-candidates`, `GET/POST /me/profile` | 후보 8개 / 닉네임 + 아이콘. 닉네임 없는 계정만 `201`, 있으면 `409 profile_exists` |
+| `POST /seasons` | 계약 + ★`visibility`·★`question_set`·★질문 객체 `{text, answer_phase, zone}`. 공개 전 질문 1–30개·100자, `reveal_at`은 지금 < 값 ≤ 지금 + 365일. `201 {season: SeasonDetail}`, 새 코드 `H8PX-2KQN` |
+| `GET /seasons`, `GET /seasons/{id}` | 이 계정이 주인인 시즌만(SeasonDetail + ★`question_set`, `closed`, `transition_at`, `others_answered`, `people[{nickname, icon, is_me}]`(나 먼저 → 가나다순), 질문마다 ★`zone`, `archived`, `has_answers`) |
+| `GET /invites/{code}` | 링크 시즌이면 `InviteSeason`, 혼자 시즌(`private`)·없는 코드는 `404` |
+| `GET /invites/{code}/summary` | `{season, viewer: {is_owner, is_participant}, summary}`. 주인이면 `is_owner: true` |
+| ★`PATCH /seasons/{id}` | `{title?, reveal_at?, transition_at?, visibility?}` → `200 {season}`. `400 invalid_title`, `400 invalid_reveal_at`(지금 + 1시간 전), `409 season_revealed`, `409 season_closed`, `409 others_answered`(링크 → 혼자) |
+| ★`POST /seasons/{id}/questions` | `{text, zone}` → `201 {season}`, 고른 구역 맨 끝. 보이는 공개 전 질문 30개면 `409 too_many_questions` |
+| ★`PATCH /seasons/{id}/questions/{qid}` | `{text?, zone?, position?, archived?}` → `200`. `409 question_locked`(답 있음·공개 후 글 고치기), `409 too_many_questions`(다시 보이기 30개) |
+| ★`DELETE /seasons/{id}/questions/{qid}` | `200 {season}`. 공개 전 질문이 하나뿐이면 `409 last_question` |
+| ★`POST /seasons/{id}/close` / `reopen` | `200 {season}`. 공개 후 다시 열기 `409 season_revealed` |
+| ★`DELETE /seasons/{id}` | `204`. 남의 답이 있으면 `409 others_answered` |
+| `GET /me/delete/preview`, `POST /me/delete/otp`, `POST /me/delete` | accounts-delete 계약 그대로(`../account-delete/README.md`) |
+
+시나리오 스위치(`installApi(page, options)`·`api.on(...)`):
+
+| 스위치 | 뜻 |
+|---|---|
+| `loggedIn`, `nickname`, `isNewUser` | 로그인 상태 / 닉네임(null이면 짓기 전) / 인증 뒤 새 계정인가 |
+| `seasons: SeedSeason[]` | 주인 시즌(또는 `foreign: true`면 남의 링크 시즌). `visibility`, `revealAt`(지난 값이면 공개 후), `closed`, `others`(남 닉네임 → `others_answered: true`), `othersAnswered`, `questions`(`q(text, zone, {archived, has_answers, phase})`), `title`, `code` |
+| `deletePreview` | 미리 보기 응답 |
+| `api.on('METHOD /경로 틀', fn)` | 한 경로를 덮는다(503, 끊김 `abort`, 429 + `retry-after`, 409 등). `undefined`를 돌려주면 기본 동작 |
+
+## 구현이 맞춰야 할 공개 이름
+
+셀렉터는 역할·접근 가능한 이름·입력 속성만 쓴다(`data-testid` 없음). 이름 칸의 "정함"은 대표 결정 문구, "원본"·"추천"은 시안 문구를 test-designer가 이름으로 쓴 것(바뀌면 이 표와 테스트를 함께 바꾼다), "TD"는 명세에 없어 test-designer가 정한 것.
+
+| 화면 | 요소 | 셀렉터 | 근거 |
+|---|---|---|---|
+| 첫 주소 | 새 시즌 만들기 | 버튼이나 링크 "새 시즌 만들기"(로그인 전·뒤 모두) | 12-05 Q0-5, 흐름 01 README |
+| 로그인 시트(만들기) | 한 줄 | 시트(`role=dialog`) 안 글 정확히 "만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요." | 정함 12-06 8차 11 |
+| 닉네임 짓기(만들기) | 주 버튼 | 버튼 "이 이름으로 시작하기"(정확히) | 정함 12-05 Q4-7 |
+| 단계 제목 | 1·2·3단계 | `heading` 정확히 "무엇을 돌아볼까요?" / "질문 다듬기" / "공개일 · 시즌 이름" | flows 10 단계 표 |
+| 1단계 | 카드 넷 | `role=radio` 넷, 이름이 차례로 "연말 회고"·"n일 챌린지"·"관계 회고"·"직접 짓기"로 시작. 고른 카드 `aria-checked=true`. 처음 골라진 것 연말 회고 | flows 10 "질문 세트 카드", 시안 1-1 `.tset[aria-checked]`(TD: radio) |
+| 1단계 | n일 챌린지 | 이름 정확히 "n일 챌린지, 준비 중"(쉼표 뒤 공백 허용), `aria-disabled="true"`, 안에 글 "준비 중". 누르거나 Space를 눌러도 고름이 바뀌지 않는다 | 정함 12-06 12차 보충 |
+| 1단계 | 관계 회고 설명 | 글 "곁에 있는 사람" | 정함 12-06 13차 |
+| 단계 공통 | 다음 | 버튼 "다음"(정확히). 질문 0개여도 켜져 있다 | 시안, 12-06 11차 7 |
+| 2단계 | 질문 카드 | 이름이 질문 전체로 시작하는 버튼(누르면 고치기 시트) | 시안 2-1 |
+| 2단계 | 고치기 시트 | `role=dialog` 안 버튼 "이 질문 빼기"(확인 없이 바로 뺀다) | 원본, 시안 "디자이너가 판단한 것" |
+| 2단계 | 더하기 | 버튼 "질문 더하기" → `dialog` 안 `role=radio` "지난날"·"오늘"·"다가올 날"(처음 "오늘"), `textarea` 하나, 버튼 "더하기" | 정함 12-04 / 원본 / TD: radio |
+| 2단계 | 30개 | "질문 더하기" 없음 + 글 정확히 "질문은 30개까지 둘 수 있어요. 하나를 빼면 다시 더할 수 있어요." | flows 5 확정 표 |
+| 2단계 | 0개로 다음 | 글이 있는 `role=alert` 하나(문구는 보지 않음) | flows 10 분기표(문구 content-writer) |
+| 3단계 | 시즌 이름 | 라벨 "시즌 이름". 빈 칸·공백만으로 다음 → `role=alert` + `aria-invalid="true"` | flows 10 분기표 |
+| 3단계 | 날짜·시각 | `input[type=date]` 하나(`min`=오늘, `max`=오늘 + 365일, 서울 날짜), `input[type=time]` 하나 | system.md 8-3, 시안 3-1 |
+| 3단계 | 공개일 질문 | 글 "공개일에 공개돼요"와 세트의 기본 문장 | 정함 12-04, 13차 |
+| 4단계 | 누가 | `role=radio` 이름이 "링크가 있는 사람"·"나만"으로 시작(처음 링크), 버튼 "시즌 만들기" | flows 10 단계 표, 원본 |
+| 만들기 실패 | 시트 | 글 "만들지 못했어요"가 든 `dialog`, 안의 버튼 이름 "다시 만들기" 또는 "다시 시도…", "닫기" | flows 10 분기표, 원본 |
+| 하루 20개 | 시트 | `dialog`에 "{N}시간쯤"(N = ⌈Retry-After ÷ 3600⌉), 시각 없음 | 시안 4-4·PM 확인 8 |
+| 만든 뒤 | 주소 | `/i/{새 코드}` | 이슈 #171 3 |
+| 초대 시트 | 시트 | `dialog` 이름 "초대 링크 보내기", 코드 글이 보임, "복사"가 든 버튼 둘(링크 → `…/i/XXXX-XXXX`, 코드 → `XXXX-XXXX`), 복사 뒤 "복사"가 든 `role=status` | 정함 0-15 이름, 11차 코드 보임 |
+| 마당 머리(주인) | 관리 / 공유 | 버튼 "관리"(정확히) / 버튼 "초대 링크 보내기"(정확히). 같은 줄, 관리가 오른쪽. 혼자 시즌은 공유 없음. 주인이 아니면 관리 없음 | 정함 12-04 Q10-5, 0-14, 흐름 02 |
+| 시즌 관리 | 주소 / 제목 | `/i/{code}/manage` / `heading` "시즌 관리" | web-client.md 1-2, flows 10-B |
+| 시즌 관리 | 줄 | 고칠 수 있는 줄은 이름이 "시즌 이름"·"질문"·"공개일"·"공개일 질문"·"누가"로 시작하는 버튼. 고칠 수 없는 줄은 버튼이 아니다(흐린 버튼도 아님) | flows 10-B 표, 시안 C-1·C-3 |
+| 시즌 관리 | 초대 | 버튼 "초대 링크 보내기"(혼자 시즌은 없음) | 0-15 |
+| 시즌 관리 | 함께한 사람 | `role=list`의 `listitem`, 나 먼저 → 가나다순 | 시안 C-1 |
+| 시즌 관리 | 맨 아래 | 버튼 "시즌 지우기" / "시즌 닫기" / "다시 열기"(정확히) 중 상태에 맞는 것 | flows 10-C |
+| 관리 시트 | 저장 | 시트 안 버튼 "저장"(정확히) | 추천(시안 C-6–C-10) |
+| 질문 다듬기(관리) | 제목 / 정리 | `heading` "질문 다듬기" / 질문 시트 안 "보관"이 든 버튼, "지우기"가 든 버튼 → 확인 시트 버튼 "지우기"·"그대로 두기" / 보관한 질문 "다시 보이기"가 든 버튼 | 추천(시안 C-11–C-16), flows 5 |
+| 마지막 질문 | 안내 | `dialog` 안 "시즌 지우기"가 든 버튼 | 시안 C-15 |
+| 시즌 지우기 | 확인 | `dialog` 안 버튼 "지우기". 409 `others_answered`면 `dialog` 안 버튼 "시즌 닫기"(C-19) | flows 10-C, 시안 C-18·C-19 |
+| 시즌 닫기 | 확인 | `dialog` 안 버튼 "시즌 닫기" + "그대로 두기", "지우기" 없음. 닫으면 `/i/{code}` + 토스트 | flows 10-C, 시안 C-17 |
+
+## 문구: 정확히 보는 것과 구조로 보는 것
+
+- 정확히(글자 그대로): 로그인 시트 한 줄(12-06 8차 11), "이 이름으로 시작하기", "n일 챌린지, 준비 중", "곁에 있는 사람", 30개 문장(flows 5 확정 표), "공개일에 공개돼요", 공개일 질문 기본 문장 둘, 질문 세트 문장(content 파일), "링크가 있는 사람"·"나만", "시즌 관리"·"시즌 닫기"·"시즌 지우기"·"다시 열기", "초대 링크 보내기".
+- 구조로만(역할·있음·요청): 질문 0개 오류, 시즌 이름 빈 칸 오류, 지난 시각 오류, 1시간 안 오류, 만들기 실패·하루 20개 시트의 문장(길이 "{N}시간쯤"만 봄), 복사 토스트, 확인 시트 제목·설명(닫기·지우기·질문 지우기·마지막 질문), 저장 토스트, 지운 뒤·닫은 뒤 토스트. 모두 content-writer·추천 문구다.
+
+## 파일과 명세
+
+| 파일 | 덮는 명세 |
+|---|---|
+| `fake-api.ts` | 위 가짜 API, CORS·CSRF, 시계, 복사 기록 |
+| `helpers.ts` | 셀렉터, 세트 문장, 단계 따라가기, 날짜 넣기, 진행 표시 없음 검사 |
+| `entry.e2e.ts` | 첫 주소 "새 시즌 만들기": 로그인 전 → 시트 한 줄(남기기 한 줄 아님), 새 계정 → "이 이름으로 시작하기" → `/seasons/new` 1단계·토스트 없음, 쓰던 계정 → 짓기 없이 1단계, 로그인 뒤 → 시트 없이 1단계 |
+| `create-steps.e2e.ts` | 카드 넷 순서·설명, 처음 연말 회고, n일 챌린지 비활성(이름·`aria-disabled`·눌러도·Space도 그대로), 진행 막대·단계 번호 없음(네 단계), 세트별 질문(연말 6·관계 6), 0개 오류 → 더하면 사라짐, 더하기 기본 오늘·구역 맨 끝(요청 순서), 100자에서 멈춤·100자 받음, 30개 문장 ↔ 29개 버튼, 만들기 중 빼기는 확인 없음, 이름 빈 칸·공백만 오류, 기본 19:00 서울(요청 시각), 날짜 `min`·`max`, 칩·달력·n밤·색 없음, 지난 시각 오류, 고른 시각 그대로, 세트별 공개일 질문, 처음 "링크가 있는 사람", 요청 본문(`visibility`·`question_set`·`zone`·`after_reveal` 하나), 나만 → `private`, 두 번 눌러도 한 요청 |
+| `create-errors.e2e.ts` | 503·끊김 → 실패 시트, 자동 재시도 없음, 다시 → 같은 본문 → `/i/{새 코드}` / 닫아도 4단계에 남음 / 429(7200·86400·3601) → "{N}시간쯤", 시각 없음 |
+| `after-create.e2e.ts` | 링크 시즌 → 초대 시트(코드 보임, 숫자 없음), 링크·코드 복사, 나만 → 시트·공유 없음(GET /seasons로 찾음), 주인 머리 공유·관리 자리, 공유 → 같은 시트, 관리 → `/manage`, 혼자 시즌 공유 없음, 주인 아니면 관리 없음, 마당 인원 수 없음, 남의 시즌 관리 주소 |
+| `manage.e2e.ts` | 상태별 줄·맨 아래(공개 전·남의 답·공개 후·닫힘 전/후·혼자 전/후), 함께한 사람 순서·숫자·번호 없음, 긴 이름 그대로, 공개일 1시간 안 오류 → 뒤 시각 저장, 서버 거절, 누가 바꾸기 둘·그사이 남김 거절, 질문 지우기 확인(그대로 두기 → 요청 없음), 지우기 요청, 마지막 질문 → 시즌 지우기 안내, 답 있는 질문·공개 후 고치기 없음, 보관 30개 ↔ 29개, 보관 요청, 시즌 지우기 확인 → 요청, 지우는 사이 남김 → 닫기 확인 → 닫기 → 마당, 닫기 확인 버튼, 다시 열기 |
+| `principles.e2e.ts` | 네 단계·더하기 시트·초대 시트·관리·공개일 시트: 48px·13px·자리표시자 없음, 관리에 숫자 없음 |
+
+## 명세를 읽은 방법
+
+- 서버 계약이 없는 칸은 #171 모의 이름을 그대로 썼다. 공개일 질문의 `zone`은 보지 않는다(표에 정함이 없다).
+- 혼자 시즌 주인의 마당: `GET /invites/{code}`가 `404`이므로 `GET /seasons`의 `invite_code`로 찾는다(#171). 테스트는 "링크를 열 수 없음"이 아니고 머리에 "관리"가 있음을 본다.
+- "고칠 수 없는 줄은 › 없이 값만"(시안 C-3)과 "흐린 버튼은 두지 않는다"(flows 10-B)를 "그 줄 이름의 버튼이 없다(꺼진 버튼도 없다)"로 읽었다.
+- 시즌 주인 질문 시트의 "지우기"는 `dialog` 안 이름에 "지우기"가 든 첫 버튼("이 질문 지우기")으로 누른다. 마지막 질문은 확인 시트를 거치든 아니든 끝에 "시즌 지우기"가 든 버튼이 있는 시트가 나오면 된다.
+- 원칙 검사(48px)는 보이는 입력칸을 모두 잰다. 기기 선택기용 숨은 `input`은 크기 0이거나 `aria-hidden` 안이거나 보이지 않아야 걸리지 않는다.

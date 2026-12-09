@@ -53,11 +53,18 @@
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
 - 적용(#89):
-  1. `/`(`routes/+page.svelte` → `features/season` `CodeEntry`): 로그인 여부와 상관없이 코드 입구다. 로그인 뒤 시즌 목록은 다음 이슈다. "새 시즌 만들기"는 시즌 만들기 화면이 없어 꺼 둔 버튼이다.
+  1. `/`(`routes/+page.svelte` → `features/season` `CodeEntry`): 로그인 여부와 상관없이 코드 입구다. 로그인 뒤 시즌 목록은 다음 이슈다. "새 시즌 만들기"는 #171에서 켰다(아래 적용(#171) 1).
   2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.
   3. 모르는 경로: `routes/+error.svelte`가 초대 코드 404와 같은 `LinkError`를 그린다. 데모 경로(`/demo/*`, `/dev/*`)의 운영 빌드 404도 이 화면이다.
   4. `/i/{code}/write/{questionId}` 경로는 만들지 않았다. 종이 글쓰기는 shallow routing 기록이다(`App.PageState.writer`). 이유: 로그인 시트를 닫거나 뒤로 가면 같은 글쓰기로 돌아와야 하고(flows 3 분기표), 남기면 시트·글쓰기·로그인 기록을 한 번에 돌아가 마당으로 온다(`history.go(-n)`).
   5. 기록 순서: 마당 `{}` → 질문 시트 `{sheet}` → 글쓰기 `{sheet, writer}` → 로그인 시트 `{sheet, writer, login}`. 로그인 단계(번호·인증번호·닉네임)는 기록을 쌓지 않는다. 뒤로 한 번이면 로그인 시트가 닫히고 글쓰기로 돌아온다.
+- 적용(#171, 흐름 04·계정 삭제):
+  1. `/` "새 시즌 만들기": 로그인했고 닉네임이 있으면 `/seasons/new`. 아니면 만들기용 로그인 시트(`LoginSheet` `purpose="create"`, 기록 `{login: {start, purpose: 'create'}}`, 한 줄 12-06 8차 11, 닉네임 버튼 "이 이름으로 시작하기")를 열고 끝나면 `/seasons/new`로 바꾼다(replaceState).
+  2. `/seasons/new`(`features/season` `CreateSeason`): 로그인 전(닉네임 짓기 전 포함)이면 `/`로 보내고 만들기용 로그인 시트를 연다(PM 12-07). 4단계와 그 안의 시트는 화면 안 상태다(기록을 쌓지 않는다). 만들면 주소를 `/i/{새 코드}`로 바꾸고(replaceState), 링크 시즌이면 초대 시트 기록 `{sheet: {id: 'invite'}}`을 쌓는다. 혼자 시즌은 마당만.
+  3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다.
+  4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/` + 토스트 "시즌을 지웠어요"(웹에 시즌 탭이 없다, PM 12-07). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`: 옮겨 간 화면이 그린다(`/`·관리는 `NoticeToast`, 마당은 `takeNotice()`로 제 토스트에). 알림 자리(`role=status`)를 화면마다 하나로 두려고 레이아웃에 두지 않는다.
+  5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트.
+  6. 시즌 관리 요청과 만들기의 더한 칸은 서버 계약 전 모의 이름이다(`features/season/manage-wire.ts`, #171·#76). 서버 계약이 나오면 그 파일을 생성 타입으로 바꾼다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
 
@@ -92,7 +99,7 @@
 web/src/
   routes/              # URL별 페이지. 불러오기와 조립만
   lib/
-    features/          # frontend.md 1절 그대로: auth, season, answer, account
+    features/          # frontend.md 1절: auth, season, answer, account, yard(마당, #168)
       <기능>/index.ts  # 다른 기능이 쓰는 이름만 내보낸다
       <기능>/messages.ts
     ui/                # 디자인 시스템 부품, 토큰, 액션(키보드 등). 기능을 모른다
@@ -106,7 +113,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 
 - 장면 엔진은 마당(공개 전·공개 후), 공개일 연출, 단체 사진, 지난 시즌, 아지트 방, 닉네임 짓기 장면, 공유 이미지가 함께 쓴다. 그래서 한 기능 폴더에 두지 않는다. 세부는 `web-client-scene.md`.
 - 플랫폼 어댑터는 모든 기능이 쓰는 기기 기능이다. 그래서 `lib/platform/` 한 곳에 둔다(5절).
-- 기능 폴더 이름은 frontend.md 1절 넷을 그대로 쓴다. 공개일 연출·다이어리·아지트가 생기면 새 기능 폴더를 더한다(예정). 이름은 그때 용어집 이름으로 정한다.
+- 기능 폴더 이름은 frontend.md 1절을 그대로 쓴다. 공개일 연출·다이어리·아지트가 생기면 새 기능 폴더를 더한다(예정). 이름은 그때 용어집 이름으로 정한다. `yard`(용어집 "마당")는 #168에서 `season`에서 나눴다: 마당 장면·머리·말풍선·반짝임·초대 링크 보내기.
 
 ### 2-2. 의존 방향 (추천)
 
@@ -209,7 +216,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 - 결정: "연출 다시 보기"를 둔다. 기록을 바꾸지 않는다. 서버에 요청을 보내지 않는다. 몇 번이든 본다.
   - 추천: 자리는 공개 후 마당 메뉴다. 자리와 문구는 designer·content-writer가 정한다.
 - 추천: "첫 진입 안내 봄"은 기기 저장 그대로다(`platform.storage`). 이유: 로그인 전 사람이 보는 안내다.
-- 적용(#89, `features/season/bubbles.ts`): 키 `seen:invite-{코드}`(초대 말풍선을 눌러 닫음), `seen:hint-{코드}`(공개 전 첫 진입 안내를 띄움). 한 진입에 말풍선 하나다. 초대 말풍선은 함께한 사람(참여자·시즌 주인)이 아니고 이 기기에서 닫은 적이 없을 때, 그 밖의 진입은 첫 진입 안내 규칙(답이 없으면 매번, 있으면 처음 한 번)이다. 로그인한 사람의 "안내 봄"도 기기에 둔다(서버 칸이 없다).
+- 적용(#89, `features/yard/bubbles.ts`, #168에서 `features/season`에서 옮김): 키 `seen:invite-{코드}`(초대 말풍선을 눌러 닫음), `seen:hint-{코드}`(공개 전 첫 진입 안내를 띄움). 한 진입에 말풍선 하나다. 초대 말풍선은 함께한 사람(참여자·시즌 주인)이 아니고 이 기기에서 닫은 적이 없을 때, 그 밖의 진입은 첫 진입 안내 규칙(답이 없으면 매번, 있으면 처음 한 번)이다. 로그인한 사람의 "안내 봄"도 기기에 둔다(서버 칸이 없다).
 
 ## 4. 인증·측정·오류 수집 (→ `web-client-auth.md`)
 
