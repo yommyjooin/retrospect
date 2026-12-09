@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>다이어리 · 더보기 — 정지 화면 시안</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 흐름 01–04에서 옮긴 조각 (값 그대로) ===== */
+[hidden]{display:none!important}
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+button{font-family:inherit;cursor:pointer}
+input,textarea{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none;word-break:keep-all}
+.theme-fir{--cta-soft:#FFF4CF}
+.theme-night{--cta-soft:#FFE9D2}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.ibtn svg{image-rendering:pixelated}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);background:none;border:0;min-height:48px}
+.tabs button.on{color:var(--tab-on)}
+.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center}
+.ptoast.act{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:4px 8px 4px 16px}
+.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--on-bg);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer;flex:none}
+.paper .tlink,.sheet .tlink,.card .tlink,.ptoast .tlink{color:var(--link)}
+.sheet{display:flex;flex-direction:column;overflow:hidden;z-index:20;max-height:calc(100% - 56px)}
+.scrim{z-index:19}
+.sh-top{display:flex;align-items:center;gap:10px;min-height:56px;flex:none}
+.sh-top h3{flex:1;font:var(--t-title);color:var(--ink)}
+.sheet .ibtn{margin-right:-12px;color:var(--ink)}
+.sheet .lead{flex:none;font:var(--t-body);color:var(--tx-sub);margin:0 0 4px}
+.sheet .btn{margin-top:16px}
+.sheet .btn+.btn{margin-top:10px}
+.btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none;height:52px}
+.paper .btn.line,.sheet .btn.line,.card .btn.line{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.btn.line.sm{height:48px;width:auto;padding:0 16px;font:var(--t-button-s)}
+.btn.danger{background:var(--err);color:#FFFFFF}
+.dl{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:8px;background:none;border:0;color:var(--err);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tbd{display:inline-block;align-self:flex-start;margin-top:12px;padding:2px 8px;border:1.5px dashed var(--meta);border-radius:6px;font:var(--t-meta-strong);color:var(--meta)}
+.edbar{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:2px solid var(--ink)}
+.edbar .ibtn{color:var(--ink)}
+.edbar .mid{flex:1;text-align:center;font:var(--t-meta);color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hang{height:48px;width:auto;padding:0 20px;font:var(--t-button-s);border-radius:24px;flex:none}
+.qline{flex:none;display:flex;align-items:flex-start;gap:10px;padding:14px var(--pad);background:var(--paper2);border-bottom:1px solid var(--hair)}
+.qline .qt{flex:1;font:var(--t-title);color:var(--ink)}
+.edtext{flex:1;width:100%;min-height:0;border:0;resize:none;padding:14px var(--pad) 0;font:18px/32px var(--f-body);color:var(--ink);background-color:var(--paper);background-image:linear-gradient(transparent 31px,#E8E2D2 31px);background-size:100% 32px;background-position:0 14px}
+.toolbar.bottom{height:72px;padding-bottom:20px}
+.toolbar .w{font:var(--t-body);color:var(--sub);flex:1;min-width:0}
+.toolbar .w.tight{flex:0 1 auto}
+.toolbar .tlink{color:var(--link);margin-left:auto}
+.toolbar .tlink.near{margin-left:-4px}
+.flab{display:block;font:var(--t-label);color:var(--ink);margin:16px 0 8px}
+input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);padding:0 16px;font:var(--t-input);outline:none}
+
+/* ===== 이번 시안 추가분 (docs: diary-more.md "기존 시안과 다른 점") ===== */
+/* 아래 탭은 어디서나 테마색(12-03). a4-base의 종이 화면 탭(--paper2)을 이 시안에서 덮는다 */
+.phone.paper .tabs.th{background:var(--tab-bg)}
+.phone.paper .tabs.th button{color:var(--tab-ink)}
+.phone.paper .tabs.th button.on{color:var(--tab-on)}
+.tabs.th{position:relative;z-index:5}
+/* 일반 헤더(system.md 4): 탭 첫 화면은 ← 없이 제목을 왼쪽 20px에서. 종이 위 간판체 22 먹, 그림자 없음 */
+.gh{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.gh .ibtn{color:var(--ink)}
+.gh .htitle{flex:1;color:var(--ink);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh.tabfirst{padding-left:20px}
+.gh.sub .htitle{text-align:center}
+.dscroll{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad) 24px;position:relative}
+/* 시즌 묶음 머리: 시즌 이름(작은 제목 18) + 한 낱말 꼬리표, 아래 2px 먹선(장부 줄) */
+.grp-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:20px 0 8px;margin-bottom:12px;border-bottom:2px solid var(--ink)}
+.grp-h:first-child{padding-top:8px}
+.grp-h .gn{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.grp-h .gsm{flex-basis:100%;font:var(--t-meta);color:var(--meta);margin-bottom:-6px}
+.grp-h .grow{flex:1}
+.grp-h .tlink{margin:-8px 0}
+/* 꼬리표(글자 표시, 스위치 모양 아님 12-04). 나만 보는 답은 회색(12-05) */
+.dtag{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper2);font:var(--t-label);color:var(--ink);white-space:nowrap}
+.dtag.soft{border-style:dashed;border-color:var(--meta);background:none;color:var(--meta)}
+/* 다이어리 답(화면 요소, 용어 제안) */
+.acard{position:relative;padding:14px 8px 8px 16px;margin-bottom:12px}
+.acard .ahead{display:flex;align-items:flex-start;gap:4px}
+.acard .aq{flex:1;min-width:0;font:var(--t-row);color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding-top:2px}
+.acard .aq.gone{font:var(--t-body);color:var(--meta)}
+.acard .kebab{margin:-12px -4px -8px 0;color:var(--ink)}
+.acard .abody{margin:8px 8px 0 0;font:var(--t-read);color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.acard .abody.open{display:block}
+.acard .afoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-height:48px;padding-right:8px}
+.acard .adate{font:var(--t-meta);color:var(--meta)}
+.acard .afoot .tlink{margin-left:auto}
+.acard.fresh{background:var(--cta-soft)}
+.acard.dim{background:var(--paper2)}
+/* 안 A(❓D-196b 대안): 다이어리 답 아래 글자 링크 줄 */
+.alinks{display:flex;gap:4px 12px;flex-wrap:wrap;border-top:1px solid var(--hair);margin:4px 8px 0 0}
+.alinks .tlink.del{color:var(--err)}
+/* 동작 시트: 질문 한 줄 머리 + 동작 줄(56). 지우기는 빨간 글자(꽉 찬 빨강은 확인 시트 마지막 버튼에만) */
+.sheet .sqt{font:var(--t-body);color:var(--sub);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:-4px 0 8px}
+.actrow{display:flex;align-items:center;width:100%;min-height:56px;padding:0 4px;border:0;border-top:1px solid var(--hair);background:none;text-align:left;font:var(--t-row);color:var(--ink)}
+.actrow.del{color:var(--err)}
+.actrow:last-child{margin-bottom:4px}
+/* 시트 안 실패 한 줄(flows 3 나만 보기 실패와 같게): 버튼 위, 오류색 아님(한 동작만 막힘, system.md 5-1) */
+.sfailline{margin-top:12px;font:var(--t-body-strong);color:var(--ink)}
+/* 빈 상태·불러오는 중·처음 실패: 화면 가운데 */
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 var(--pad);text-align:center}
+.center .t{font:var(--t-title);color:var(--ink)}
+.center .s{font:var(--t-body);color:var(--sub)}
+.center .btn{margin-top:8px}
+.center svg{image-rendering:pixelated}
+.center .tbd{align-self:center;margin-top:0}
+/* 더보기 줄 */
+.mrow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;color:var(--ink)}
+.mrow.two{min-height:72px}
+.mrow .k{flex:1;min-width:0}
+.mrow .k b{display:block;font:var(--t-row)}
+.mrow .k span{display:block;font:var(--t-body);color:var(--sub)}
+.mrow .v{font:var(--t-body);color:var(--sub)}
+.chev{color:var(--meta);font:400 22px/1 var(--f-body);width:24px;text-align:center;flex:none}
+.mlab{display:block;font:var(--t-label);color:var(--ink);margin:24px 0 0}
+.mfoot{margin-top:32px}
+/* #195와 같은 묶음 상자·위험 자리(❓D-195c) */
+.mgrp{padding:0 16px;margin-top:8px}
+.mgrp .mrow:last-child{border-bottom:0}
+.mrow.del b{color:var(--err)}
+.dzone{margin-top:24px}
+.tlink.del{color:var(--err)}
+/* 두 답 고르기 시트(flows 3) */
+.pick2{border:2px solid var(--ink);border-radius:var(--r);padding:12px 16px;margin-top:12px;background:#FFFFFF}
+.pick2 .pl{font:var(--t-label);color:var(--meta)}
+.pick2 p{font:var(--t-body);color:var(--ink);margin:4px 0 0}
+.pick2 .btn{margin-top:10px}
+/* 지난 시즌 [1/8 전] */
+.titlecard{padding:16px;margin-bottom:16px;background:var(--paper)}
+.titlecard p{font:var(--t-row);color:var(--ink)}
+.titlecard .row2{display:flex;align-items:center;gap:8px;margin-top:12px}
+.unq{display:flex;align-items:center;gap:12px;min-height:64px;padding:8px 0;border-top:1px solid var(--hair)}
+.unq p{flex:1;min-width:0;font:var(--t-row);color:var(--ink)}
+.unlab{font:var(--t-label);color:var(--ink);margin:20px 0 4px}
+/* 화면 목록 */
+.doc{width:min(1100px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
+.doc h1{font:700 22px/1.4 var(--f-body);color:#FFFFFF}
+.doc p{margin-top:4px}
+.doc b{color:#FFFFFF}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1720px}
+.grp{flex-basis:100%;font:700 17px/1.4 var(--f-body);color:#FFFFFF;border-bottom:2px solid #5A5866;padding:18px 0 6px}
+.grp small{font:400 14px var(--f-body);color:#D2CEDB;margin-left:8px}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:700 15px/1.4 var(--f-body);color:#FFFFFF}
+.shot>.note{font-size:14px;line-height:1.55;color:#D2CEDB;min-height:44px}
+.opt{display:inline-block;padding:0 6px;border-radius:4px;background:#F5C842;color:#141414;font-weight:700;margin-right:4px}
+.opt.alt{background:#D2CEDB}
+.opt.done{background:#9ED9B0}
+@media (max-width:430px){body{padding:8px 0}.doc,.board{padding:0 12px}}
+</style>
+</head>
+<body>
+<div class="doc">
+ <h1>다이어리 · 더보기 — 정지 화면 시안 (#196)</h1>
+ <p>나 = <b>털실</b>. 오늘 = 12월 9일. 시즌: <b>2026 연말 회고</b>(링크 시즌, 12월 25일 공개, 공개 전) · <b>혼자 쓰는 겨울 노트</b>(혼자 시즌, 12월 20일 공개) · <b>가을 독서 모임</b>(링크 시즌, 11월 30일 공개, 공개 후).
+ 화면 설명·근거·문구·토큰은 <b>diary-more.md</b>. 초록 <span class="opt done">정함</span> = 12-09 대표 결정(#170, PR #189에 반영), 노란 <span class="opt">추천</span> = 추천안, 회색 <span class="opt alt">대안</span> = 대표가 고를 대안. 테마는 첫 시즌 남색, 점검 도구가 초록도 찍는다.</p>
+ <p>점선 꼬리표 "임시 문구"가 붙은 글은 content-writer 확인 대상이다.</p>
+</div>
+<div class="board" id="board"></div>
+
+<script>
+/* ===== 픽셀 아이콘 (flow-02 ICO 그대로 + 새로 book) ===== */
+var ICO={
+ tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],
+ more:["........","........","KK.KK.KK","KK.KK.KK","........"],
+ close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"],
+ back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."],
+ /* 새로(❓D-196a): 다이어리 탭 = 펼친 책. 같은 픽셀 규칙(1칸 선) */
+ book:["KKK.KKK","K.KKK.K","K..K..K","K..K..K","K..K..K","K..K..K","KKKKKKK"],
+ sand:["KKKKKKK",".K...K.","..K.K..","...K...","..K.K..",".K...K.","KKKKKKK"]
+};
+function ico(name,size){var m=ICO[name],s=size||22,r="";
+ for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
+ return '<svg width="'+s+'" height="'+s+'" viewBox="-1 -1 '+(m[0].length+2)+' '+(m.length+2)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+
+var STATUS='<div class="status" aria-hidden="true"><span>9:41</span><span>●●●</span></div>';
+/* 아래 탭(❓D-196a): A = 다이어리 · 시즌 · 더보기(추천) / B = 시즌 · 다이어리 · 더보기 */
+function tabs(on,order){var T=order==="B"?[["tree","시즌"],["book","다이어리"],["more","더보기"]]:[["book","다이어리"],["tree","시즌"],["more","더보기"]];
+ if(order==="Q115B")T=[["tree","시즌"],["more","더보기"]];
+ return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t){var o=t[1]===on;return '<button type="button"'+(o?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
+function head(t,back){return back?'<div class="gh sub"><button class="ibtn" type="button" aria-label="뒤로">'+ico("back")+'</button><h1 class="htitle">'+t+'</h1><span style="width:48px;flex:none"></span></div>':'<div class="gh tabfirst"><h1 class="htitle">'+t+'</h1></div>';}
+var TBD='<span class="tbd">임시 문구</span>';
+function tbd(){return ' <span class="tbd" style="margin:0">임시</span>';}
+
+/* 다이어리 답. o: q, b(본문), d(날짜), tags[], open, gone(질문 글 없음), links(안 A), cls */
+function card(o){
+ var tags=(o.tags||[]).map(function(t){return '<span class="dtag'+(t==="나만 보는 답"?' soft':'')+'">'+t+'</span>';}).join("");
+ var q=o.gone?'<p class="aq gone">질문 글은 남지 않았어요'+tbd()+'</p>':'<p class="aq">'+o.q+'</p>';
+ return '<article class="acard card'+(o.cls?' '+o.cls:'')+'">'
+  +'<div class="ahead">'+q+(o.links?'':'<button class="ibtn kebab" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button>')+'</div>'
+  +'<p class="abody'+(o.open?' open':'')+'">'+o.b+'</p>'
+  +'<div class="afoot"><span class="adate">'+(o.d||"12월 9일")+'</span>'+tags+(o.long&&!o.open?'<button class="tlink" type="button">더 읽기</button>':'')+'</div>'
+  +(o.links?'<div class="alinks">'+o.links.map(function(l){return '<button class="tlink'+(l==="지우기"?' del':'')+'" type="button">'+l+'</button>';}).join("")+'</div>':'')
+  +'</article>';}
+function gh(name,tags,extra){return '<div class="grp-h">'+(extra&&extra.small?'<span class="gsm">'+extra.small+'</span>':'')+'<span class="gn">'+name+'</span>'+(tags||[]).map(function(t){return '<span class="dtag">'+t+'</span>';}).join("")+(extra&&extra.link?'<span class="grow"></span><button class="tlink" type="button">'+extra.link+'</button>':'')+'</div>';}
+
+/* 시트 */
+function sheet(title,inner,opt){opt=opt||{};
+ return '<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="'+title.replace(/<[^>]+>/g,"")+'"><div class="grip"></div>'
+  +'<div class="sh-top"><h3>'+title+'</h3>'+(opt.noclose?'':'<button class="ibtn" type="button" aria-label="닫기">'+ico("close")+'</button>')+'</div>'+inner+'</div>';}
+function actSheet(q,rows){return sheet("이 답",'<p class="sqt">'+q+'</p>'+rows.map(function(r){return '<button class="actrow'+(r==="지우기"?' del':'')+'" type="button">'+r+'</button>';}).join(""));}
+function toast(t,act){return act?'<div class="ptoast act" role="status"><span>'+t+'</span><button class="tlink" type="button">'+act+'</button></div>':'<div class="ptoast" role="status" style="bottom:100px">'+t+'</div>';}
+
+/* 질문·답 예시 */
+var S1="2026 연말 회고", S2="혼자 쓰는 겨울 노트", S3="가을 독서 모임";
+var A={
+ q1:{q:"올해 나를 신나게 한 작은 물건이나 장소는?",b:"동네 끝 작은 서점의 창가 자리. 비 오는 날 거기 앉아 있으면 시간이 천천히 갔다.",d:"12월 3일"},
+ q2:{q:"올해 새로 해 본 것은?",b:"처음으로 혼자 기차를 타고 바다를 보러 갔다. 생각보다 무섭지 않았고, 돌아오는 길에 창밖을 보며 올해 있었던 일들을 하나씩 떠올렸다. 다 적으려니 길어져서 여기서는 몇 가지만 남겨 둔다. 바다 앞 국숫집, 기차역 자판기 커피, 그리고 다시 가고 싶다는 마음.",d:"12월 5일",long:1},
+ q3:{q:"요즘 하루 중 가장 좋아하는 시간은?",b:"퇴근하고 불 끄기 전 십 분. 아무것도 안 하는 시간.",d:"12월 8일"},
+ q4:{q:"다가올 날, 내년 이맘때쯤 문득 떠올리면 괜히 웃음이 날 것 같은 작은 장면 하나는? 누구와 어디에서 무엇을 하고 있을지, 떠오르는 만큼만 한 줄로 적어 봐도 좋아요.",b:"오래된 친구들과 김장하고 수육 먹는 장면.",d:"12월 9일"},
+ s1:{q:"이번 겨울에 꼭 해 보고 싶은 것은?",b:"아침 일찍 첫눈 밟기.",d:"12월 1일"},
+ s2:{q:"요즘 자주 떠오르는 말은?",b:"천천히 해도 괜찮다.",d:"12월 2일"},
+ r1:{q:"이번 책에서 오래 남은 문장은?",b:"“우리는 늘 조금 늦게 안다.” 모임에서 이 문장 이야기를 오래 했다.",d:"11월 20일"},
+ r2:{q:"다음 모임에서 읽고 싶은 책은?",b:"겨울에 어울리는 얇은 시집.",d:"11월 28일"}
+};
+function C(k,ext){var o={};for(var p in A[k])o[p]=A[k][p];for(var e in (ext||{}))o[e]=ext[e];return card(o);}
+
+/* 폰 하나 */
+function phone(o){
+ return '<div class="phone paper theme-night">'+STATUS
+  +(o.raw?o.raw:(o.head||head("다이어리"))+'<div class="dscroll">'+(o.body||"")+'</div>'+(o.tabs===false?'':tabs(o.tabs||"다이어리",o.order)))
+  +(o.over||"")+'</div>';}
+var SHOTS=[];
+function grp(t,s){SHOTS.push('<h2 class="grp">'+t+(s?'<small>'+s+'</small>':'')+'</h2>');}
+function shot(id,t,note,p){SHOTS.push('<section class="shot" aria-label="'+id+' '+t.replace(/<[^>]+>/g,"")+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
+var REC='<span class="opt">추천</span>', ALT='<span class="opt alt">대안</span>', DONE='<span class="opt done">정함</span>';
+
+/* ===================== 1. 들어오는 길 ===================== */
+grp("1. 들어오는 길","Q11-5 A 정함(12-09 #170) · ❓D-196a 아래 탭");
+var L1=gh(S1)+C("q1")+C("q2",{long:1})+C("q3");
+shot("1-1",DONE+REC+"다이어리 탭 (Q11-5 A 정함 · D-196a A)","아지트 탭 자리에 다이어리. 탭: 다이어리 · 시즌 · 더보기. 아지트·하늘이 오면 다이어리는 아지트 버튼 줄로 들어간다.",phone({body:L1}));
+shot("1-2",ALT+"탭 순서 B (D-196a B)","시즌을 첫 탭에. 다이어리는 가운데.",phone({body:L1,order:"B"}));
+/* ===================== 2. 목록과 상태 ===================== */
+grp("2. 시즌 묶음 목록과 상태","diary.md 화면 순서 · 빈 상태 · 로딩 · 오류");
+shot("2-1","불러오는 중","가운데 한 줄. 숫자·진행 막대 없음.",phone({body:'',raw:head("다이어리")+'<div class="center" role="status"><span style="color:var(--ink)">'+ico("sand",28)+'</span><p class="t">불러오는 중…</p></div>'+tabs("다이어리")}));
+shot("2-2","처음 불러오기 실패","화면 전체가 막혀 주 버튼 \"다시 시도하기\"(system.md 5-1).",phone({raw:head("다이어리")+'<div class="center"><p class="t">다이어리를 불러오지 못했어요'+'</p><p class="s">연결을 확인하고 다시 시도해 주세요.</p>'+TBD+'<button class="btn primary" type="button">다시 시도하기</button></div>'+tabs("다이어리")}));
+shot("2-3","답이 하나도 없음","가운데 한 줄. 버튼·숫자·빈칸 없음.",phone({raw:head("다이어리")+'<div class="center"><p class="s">아직 남긴 답이 없어요.</p>'+TBD+'</div>'+tabs("다이어리")}));
+shot("2-4","목록 · 묶음 셋","공개일이 늦은 시즌이 위. 다이어리 답 순서는 질문 순서, 공개일 질문의 답은 맨 아래. 혼자 시즌에는 \"나만 보는 답\" 표시가 없다.",phone({body:
+ gh(S1)+C("q1")+C("q3",{tags:["나만 보는 답"]})+gh(S2)+C("s1")+C("s2")+gh(S3)+C("r1")}));
+shot("2-5","긴 답 · 더 읽기","세 줄 뒤 \"더 읽기\". 누르면 그 자리에서 펼친다(화면 이동 없음).",phone({body:gh(S1)+C("q1")+C("q2",{long:1})+C("q3")}));
+shot("2-6","긴 답 펼침 · 긴 질문","펼치면 \"더 읽기\"가 사라진다. 질문은 두 줄 뒤 \"…\"(flows 0-14).",phone({body:gh(S1)+C("q2",{open:1})+C("q4")}));
+shot("2-7","본 뒤 네트워크 끊김","화면 그대로, 토스트 + 다시 시도(flows 1-A와 같게).",phone({body:L1,over:toast("연결이 끊겼어요.","다시 시도").replace('class="ptoast act"','class="ptoast act" style="bottom:100px"')}));
+
+/* ===================== 3. 표시와 묶음 ===================== */
+grp("3. 표시 · 질문 상태 · 시즌 상태","분기표 2 · ❓Q11-169a · ❓Q10-12");
+shot("3-1","표시 셋","\"나만 보는 답\"(회색 점선), \"시즌에서 보관된 질문\", \"시즌에서 지워진 질문\". 글자로만, 스위치 모양 없음(12-04).",phone({body:gh(S1)+C("q1",{tags:["나만 보는 답"]})+C("q3",{tags:["시즌에서 보관된 질문"]})+C("q4",{tags:["시즌에서 지워진 질문"]})}));
+shot("3-2",DONE+"지운 질문의 답 · 질문 글 보임 (Q11-169a A)","질문은 \"지운 상태\"로 남고, 그 질문에 답한 나에게만 질문 글을 그대로 보인다(12-09 #170).",phone({body:gh(S1)+C("q1")+C("q4",{tags:["시즌에서 지워진 질문"]})}));
+shot("3-4","닫힌 시즌","묶음 머리에 \"닫힘\" 한 낱말(14절 시즌 카드와 같게). 답은 그대로.",phone({body:gh(S3,["닫힘"])+C("r1")+C("r2",{tags:["나만 보는 답"]})}));
+shot("3-5",DONE+"지운 시즌 묶음 (Q10-12 A)","시즌 주인이 지운 시즌. 이름은 남고 꼬리표 \"지운 시즌\". 읽기·지우기만. 맨 아래에 둔다(공개일 순서 그대로, 디자이너).",phone({body:gh(S1)+C("q1")+gh("작년 겨울 동아리",["지운 시즌"])+card({q:"이번 겨울에 꼭 해 보고 싶은 것은?",b:"동아리 방 난로 앞에서 귤 까먹기.",d:"2025년 12월 2일"})}));
+shot("3-6","한 질문에 내 답 둘","두 답 고르기 뒤. 남긴 답 먼저, 나만 보는 답 다음(추천). 날짜는 각 글을 남긴 날.",phone({body:gh(S1)+C("q1")+card({q:A.q1.q,b:"사실 서점보다 그 옆 붕어빵 가게였을지도.",d:"12월 7일",tags:["나만 보는 답"]})+C("q3")}));
+shot("3-7","공개일 질문의 답 · 해가 다른 날짜","공개일 질문의 답은 묶음 맨 아래. 해가 다르면 \"2025년 11월 28일\"(추천).",phone({body:gh(S3)+C("r1",{d:"2025년 11월 20일"})+card({q:"이 답들을 읽고 새로 알게 된 것은?",b:"같은 책인데 다들 다른 문장에 밑줄을 쳤다.",d:"11월 30일"})}));
+
+/* ===================== 4. 답 동작 ===================== */
+grp("4. 답 동작","❓D-196b 동작 자리 · ❓Q11-169b 고치기 · 분기표 1");
+shot("4-1",REC+"동작 시트 · 공개 전 보이는 답 (D-196b B)","다이어리 답 오른쪽 위 ⋯ → 동작 시트. 할 수 있는 것만, 셋까지. 지우기는 빨간 글자.",phone({body:L1,over:actSheet(A.q1.q,["고치기","나만 보기로 바꾸기","지우기"])}));
+shot("4-2",ALT+"다이어리 답 아래 글자 링크 (D-196b A)","동작이 다이어리 답마다 늘 보인다. 길어지고 빨간 글자가 답 수만큼 생긴다.",phone({body:gh(S1)+C("q1",{links:["고치기","나만 보기로 바꾸기","지우기"]})+C("q3",{links:["고치기","다시 남기기","지우기"],tags:["나만 보는 답"]})}));
+shot("4-3","동작 시트 · 나만 보는 답","고치기(글쓰기 머리 \"저장\") · 다시 남기기 · 지우기. 다시 남기기는 확인 없이 바로(글쓰기 아래 줄 링크와 같게).",phone({body:L1,over:actSheet(A.q3.q,["고치기","다시 남기기","지우기"])}));
+shot("4-4","동작 시트 · 혼자 시즌","나만 보기·다시 남기기가 없다(12-07 #169).",phone({body:gh(S2)+C("s1")+C("s2"),over:actSheet(A.s1.q,["고치기","지우기"])}));
+shot("4-5","동작 시트 · 보관된 질문의 답","고치기·다시 남기기는 서버가 거절하므로 두지 않는다.",phone({body:gh(S1)+C("q3",{tags:["시즌에서 보관된 질문"]}),over:actSheet(A.q3.q,["나만 보기로 바꾸기","지우기"])}));
+shot("4-6","동작 시트 · 지운 질문 · 지운 시즌","지우기만. 지운 시즌 묶음의 답도 같다.",phone({body:gh(S1)+C("q4",{tags:["시즌에서 지워진 질문"]}),over:actSheet(A.q4.q,["지우기"])}));
+shot("4-7",DONE+"닫힌 시즌 (Q11-169d A)","나만 보기로 바꾸기 · 지우기. 고쳐 남기기·다시 남기기 없음. 나만 보는 답이면 고치기(\"저장\") · 지우기.",phone({body:gh(S3,["닫힘"])+C("r1")+C("r2"),over:actSheet(A.r1.q,["나만 보기로 바꾸기","지우기"])}));
+var WR=function(save,q,b,bottom){return '<div class="edbar"><button class="ibtn" type="button" aria-label="쓰지 않고 닫기">'+ico("close")+'</button><span class="mid">'+S1+'</span><button class="btn primary hang" type="button">'+save+'</button></div>'
+ +'<div class="qline"><p class="qt">'+q+'</p></div><textarea class="edtext" aria-label="답">'+b+'</textarea>'
+ +'<div class="toolbar bottom">'+bottom+'</div>';};
+shot("4-13","동작 시트 · 닫힌 시즌의 나만 보는 답","고치기(글쓰기 머리 \"저장\") · 지우기. 다시 남기기 없음(닫힌 시즌, flows 3 표).",phone({body:gh(S3,["닫힘"])+C("r1")+C("r2",{tags:["나만 보는 답"]}),over:actSheet(A.r2.q,["고치기","지우기"])}));
+shot("4-14","연 채로 시즌이 닫힘 · 질문이 보관·지워짐","다음 동작을 서버가 거절: 시트가 닫히고 거절 한 문장 토스트 + 목록 다시 불러오기(새 표시·\"닫힘\"이 붙는다). 문장은 flows 3 거절 문구(content-writer).",phone({body:gh(S1,["닫힘"])+C("q1")+C("q3",{tags:["시즌에서 보관된 질문"]}),over:toast("이 시즌은 닫혔어요.")+'<div style="position:absolute;left:20px;right:20px;bottom:166px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
+shot("4-9",DONE+"고치기 → 같은 종이 글쓰기 (Q11-169b A)","flows 3절 글쓰기 그대로. 남기면 다이어리로 돌아와 토스트 \"고쳐 남겼어요\", 그 다이어리 답 1.4초 강조.",phone({raw:WR("남기기",A.q1.q,A.q1.b,'<span class="w">털실로 남겨요</span><button class="tlink" type="button">나만 보기로 바꾸기</button>')}));
+shot("4-10","고치기 · 나만 보는 답","머리 \"저장\", 아래 줄 \"나만 보는 답이에요 · 다시 남기기\" 한 덩어리(flows 3).",phone({raw:WR("저장",A.q3.q,A.q3.b,'<span class="w tight">나만 보는 답이에요 ·</span><button class="tlink near" type="button">다시 남기기</button>')}));
+shot("4-11","고쳐 남긴 뒤","다이어리로 돌아와 그 다이어리 답을 잠깐 강조(--cta-soft) + 토스트.",phone({body:gh(S1)+C("q1",{cls:"fresh"})+C("q2",{long:1})+C("q3"),over:toast("고쳐 남겼어요")}));
+/* ===================== 5. 나만 보기 · 다시 남기기 · 지우기 ===================== */
+grp("5. 나만 보기 · 다시 남기기 · 지우기","flows 3절 문구 그대로 · 지우기 표 · ❓Q11-169e");
+shot("5-1","나만 보기 확인 · 공개 전","flows 3절 \"나만 보기와 다시 남기기\" 문구 그대로.",phone({body:L1,over:sheet("이 답을 나만 볼까요?",'<p class="lead">다른 사람에게는 보이지 않고, 나에게는 그대로 남아요.</p><button class="btn primary" type="button">나만 보기</button><button class="btn line" type="button">그대로 두기</button>')}));
+shot("5-2","나만 보기 확인 · 공개 후","공개 후 설명 문장(12-06 9차 40). 보이는 답이 둘 이상일 때.",phone({body:gh(S3)+C("r1")+C("r2"),over:sheet("이 답을 나만 볼까요?",'<p class="lead">이 답에 남은 한마디도 다른 사람에게 보이지 않고, 나에게는 그대로 남아요.</p><button class="btn primary" type="button">나만 보기</button><button class="btn line" type="button">그대로 두기</button>')}));
+shot("5-3","나만 보기 뒤","목록 그대로 + 토스트 \"이제 나만 봐요\". 그 답에 \"나만 보는 답\"이 붙는다.",phone({body:gh(S1)+C("q1",{tags:["나만 보는 답"],cls:"fresh"})+C("q2",{long:1})+C("q3"),over:toast("이제 나만 봐요")}));
+shot("5-4","다시 남긴 뒤","확인 시트 없이 바로. 표시가 사라지고 토스트 \"다시 남겼어요\"(자리 문구, flows 3).",phone({body:gh(S1)+C("q1")+C("q2",{long:1})+C("q3",{cls:"fresh"}),over:toast("다시 남겼어요")}));
+var DEL=function(lead,extra){return sheet("이 답을 지울까요?",'<p class="lead">'+lead+'</p>'+TBD+(extra||"")+'<button class="btn danger" type="button">지우기</button><button class="btn line" type="button">그대로 두기</button>');};
+shot("5-5","지우기 확인","꽉 찬 빨강 \"지우기\" + \"그대로 두기\"(질문 지우기와 같게). 되돌리지 않는다.",phone({body:L1,over:DEL("지운 답은 되돌릴 수 없어요.")}));
+shot("5-6","지우기 확인 · 공개 전 그 시즌 마지막 답","결과가 답 하나보다 커서 한 문장 안에 더한다. 숫자 없음.",phone({body:gh(S1)+C("q3"),over:DEL("지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요.")}));
+shot("5-7",DONE+"한마디가 달린 답 지우기 (Q11-169e B) [넘김 5]","남이 쓴 한마디도 함께 사라진다(데이터 삭제 승인 12-09 #170). 한마디가 오면 확인 문장에 그 말을 넣는다. 12/25(한마디 없음)에는 5-5 그대로.",phone({body:gh(S3)+C("r1")+C("r2"),over:DEL("지운 답은 되돌릴 수 없고, 이 답에 남은 한마디도 함께 사라져요.")}));
+shot("5-9","지운 뒤","목록에서 그 답이 빠지고 토스트. 공개 전 마지막 답이었으면 묶음이 통째로 사라진다.",phone({body:gh(S1)+C("q2",{long:1})+C("q3"),over:toast("답을 지웠어요")+'<div style="position:absolute;left:20px;right:20px;bottom:166px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
+shot("5-10","나만 보기·지우기 실패","시트에 머문다. 버튼 위 한 문장, 오류색 없음. 다시 누르면 다시 보낸다.",phone({body:L1,over:DEL("지운 답은 되돌릴 수 없어요.",'<p class="sfailline">지우지 못했어요. 다시 해 주세요.</p>')}));
+
+/* ===================== 6. 공개 후 마지막 보이는 답 ===================== */
+grp("6. 공개 후 마지막 보이는 답 (12-07 #169)","막힐 때 모양 · ❓Q0-169k · ❓Q11-169c · ❓Q0-169f");
+var LAST=gh(S3)+C("r1")+C("r2",{tags:["나만 보는 답"]});
+shot("6-1",REC+"막힐 때 · 누르면 토스트 (막힐 때 모양 B)","동작 시트는 그대로(4-1과 같은 줄). 나만 보기로 바꾸기·지우기를 누르면 확인 시트 대신 토스트 한 문장. 두 기기·공개 시각 경계에서 서버가 거절할 때도 같은 토스트 + 목록 다시 불러오기.",phone({body:LAST,over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")+'<div style="position:absolute;left:20px;right:20px;bottom:198px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
+shot("6-2",ALT+"막힐 때 · 동작을 숨김 (막힐 때 모양 A)","그 답에서만 나만 보기·지우기 줄이 없다. 다른 답에는 있던 동작이 왜 없는지 모른다.",phone({body:LAST,over:actSheet(A.r1.q,["고치기"])}));
+shot("6-3",REC+"시즌 주인의 마지막 보이는 답 (Q0-169k B)","주인에게는 막지 않는다: 보통 지우기 확인(5-5). 혼자 시즌에서도 지울 수 없는 답이 생기지 않는다.",phone({body:gh(S3)+C("r1"),over:DEL("지운 답은 되돌릴 수 없어요.")}));
+shot("6-4",ALT+"시즌 주인도 막음 (Q0-169k A)","주인도 6-1 토스트. 혼자 시즌의 마지막 답은 계정 삭제 말고 지울 길이 없다.",phone({body:gh(S3)+C("r1"),over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")}));
+var PICK=sheet("이 질문에 남겨 둔 답이 있어요",'<div class="pick2"><span class="pl">남겨 둔 답 · 12월 3일</span><p>'+A.q1.b+'</p><button class="btn line" type="button">이 답으로 남기기</button></div><div class="pick2"><span class="pl">나만 보는 답 · 12월 7일</span><p>사실 서점보다 그 옆 붕어빵 가게였을지도.</p><button class="btn line" type="button">이 답으로 남기기</button></div>');
+shot("6-5",DONE+"답 둘 · 나만 보는 답 다시 남기기 (Q11-169c B)","두 답 고르기 시트(flows 3)를 다시 연다. 고르지 않은 답은 나만 보는 답. 보이는 답 수가 그대로라 마지막 보이는 답 규칙과 맞는다.",phone({body:gh(S1)+C("q1")+C("q3"),over:PICK}));
+shot("6-7",DONE+"나만 보는 답만 남긴 채 공개 시각이 지남 (Q0-169f A)","다이어리는 그대로: \"나만 보는 답\" 표시, 동작도 같다(고치기 \"저장\" · 다시 남기기 · 지우기). 공개 시각부터 함께한 사람이 아니라 읽기는 못 한다(흐름 03 몫). 다시 남기면 읽는다.",phone({body:gh(S3)+C("r1",{tags:["나만 보는 답"]})+C("r2",{tags:["나만 보는 답"]}),over:actSheet(A.r1.q,["고치기","다시 남기기","지우기"])}));
+/* ===================== 7. 지난 시즌 [1/8 전] ===================== */
+grp("7. 나만 보는 제목 · 지난 시즌 묶음","Q9-2 B·Q9-3 정함(12-09 #170). 묶음 머리의 제목은 [12/25], 전환 뒤 제목 카드·다이어리에서 답 쓰기는 [1/8 전]");
+shot("7-1",DONE+"[1/8 전] 전환 뒤 제목 카드 (Q9-2 B)","처음 권함은 넘겨보기 끝(흐름 03 몫, [12/25]). 전환 뒤 다이어리를 처음 열 때 그 묶음 맨 위에 한 번 더(이미 붙였으면 없음). 카드가 떠 있는 동안 묶음 머리의 \"제목 붙이기\"는 숨긴다(같은 버튼 둘을 두지 않음). 넘기면 사라지고 묶음 머리의 \"제목 붙이기\"가 보인다(7-3).",phone({body:gh(S3)+'<div class="titlecard card"><p>이 시즌에 나만의 제목을 붙여 볼까요?</p><div class="row2"><button class="btn line sm" type="button">제목 붙이기</button><button class="tlink" type="button">넘기기</button></div></div>'+C("r1")+C("r2")}));
+shot("7-2","[12/25] 나만 보는 제목 시트","칸 하나 + 저장. 나에게만 보인다는 한 줄.",phone({body:gh(S3,[],{link:"제목 붙이기"})+C("r1"),over:sheet("나만 보는 제목",'<p class="lead">이 제목은 나에게만 보여요.</p>'+TBD+'<label class="flab" for="tt">제목</label><input class="field" id="tt" value="밑줄 긋는 가을" maxlength="40"><button class="btn primary" type="button">저장</button>')}));
+shot("7-3","제목이 있는 묶음 [12/25] · 답하지 않은 질문 [1/8 전]","내 제목 크게, 시즌 이름 위에 작게. 답하지 않은 질문은 묶음 맨 아래에 \"쓰기\"와 함께(개수·빈칸 없음). 지난 시즌 답은 고치기 대신 나만 보기·지우기.",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1")+C("r2")+'<p class="unlab">이 질문에도 답할 수 있어요'+tbd()+'</p><div class="unq"><p>이번 모임에서 가장 기억에 남는 대화는?</p><button class="btn line sm" type="button">쓰기</button></div>'}));
+shot("7-4",DONE+"[1/8 전] 다이어리에서 쓴 답 (Q9-3)","나만 보는 답으로 남는다. 날짜 줄에 늦게 쓴 표시(1/8 전 개발).",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1")+card({q:"이번 모임에서 가장 기억에 남는 대화는?",b:"각자 제일 싫어하는 문장을 고르던 시간.",d:"12월 20일 · 12월 25일 뒤에 씀",tags:["나만 보는 답"]})}));
+
+/* ===================== 8. 더보기 ===================== */
+shot("7-5","[1/8 전] 지난 시즌 · 보이는 답 동작 시트","나만 보기로 바꾸기 · 지우기. 고치기 없음(답 남기기가 닫힘). 마지막 보이는 답이면 6-1 토스트.",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1")+C("r2"),over:actSheet(A.r1.q,["나만 보기로 바꾸기","지우기"])}));
+shot("7-6","[1/8 전] 지난 시즌 · 나만 보는 답 동작 시트","고치기(\"저장\") · 지우기. 다시 남기기 대신 \"함께한 사람에게도 보이기\"는 1/8 전 개발(Q9-3 공개 옵션과 함께 그린다).",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1",{tags:["나만 보는 답"]}),over:actSheet(A.r1.q,["고치기","지우기"])}));
+grp("8. 더보기","flows 12절 · Q4-8 정함 · ❓D-195c(#195와 같은 번호) · ❓D-196c");
+/* #195 더보기 입구(안 A·B)과 같은 구성: "내 계정" 라벨 + 상자 묶음(닉네임 · 연결된 로그인) + 상자(로그아웃) + 계정 삭제(❓D-195c) */
+var MORE=function(login,del,extra){return '<span class="mlab" style="margin-top:8px">내 계정</span>'
+ +'<div class="card mgrp"><button class="mrow" type="button"><span class="k"><b>닉네임</b></span><span class="v">털실</span><span class="chev" aria-hidden="true">›</span></button>'
+ +'<div class="mrow two"><span class="k"><b>연결된 로그인</b><span>'+login+'</span></span></div></div>'
+ +'<div class="card mgrp" style="margin-top:12px"><button class="mrow" type="button"><span class="k"><b>로그아웃</b></span><span class="chev" aria-hidden="true">›</span></button>'
+ +(del==="B"?'<button class="mrow del" type="button"><span class="k"><b>계정 삭제</b></span><span class="chev" aria-hidden="true">›</span></button></div>':'</div><div class="dzone"><button class="tlink del" type="button">계정 삭제</button></div>')+(extra||"");};
+var PH="010-••••-5678 · 나에게만 보여요";
+shot("8-1",REC+"더보기 · 계정 삭제 카드 밖 글자 링크 (D-195c A)","닉네임(맨 위, Q4-8 정함) · 연결된 로그인(값만, 누름 없음) · 로그아웃. 맨 아래 카드 밖 빨간 글자 링크 \"계정 삭제\". #195 더보기 입구 안 A와 같은 모양. 알림·테마·내려받기·문의 줄 없음.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH)}));
+shot("8-1B",ALT+"계정 삭제 카드 안 빨간 줄 (D-195c B)","로그아웃 아래 같은 상자의 줄. #195 더보기 입구 안 B와 같다. 로그아웃 바로 아래라 잘못 누르기 쉽다.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH,"B")}));
+shot("8-2","더보기 · 카카오 계정 (flows 12 지금 문장)","연결된 로그인 줄 값 \"카카오로 로그인\". 회원번호는 보이지 않는다(#189 flows 12).",phone({head:head("더보기"),tabs:"더보기",body:MORE("카카오로 로그인")}));
+shot("8-2B","더보기 · 카카오 계정 (#189 문구 추천 4-4-B)","값 \"카카오 계정\". 줄 이름 \"로그인\"과 겹치지 않는다. kakao-login-copy.md 대표가 고를 것 1 — 고르면 planner가 flows 12를 고친다.",phone({head:head("더보기"),tabs:"더보기",body:MORE("카카오 계정")}));
+shot("8-3","로그아웃 확인","이 기기의 쓰던 글을 지운다(Q3-9 정함 12-09 #170).",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH),over:sheet("로그아웃할까요?",'<p class="lead">이 기기에 쓰던 글은 지워져요.</p>'+TBD+'<button class="btn primary" type="button">로그아웃</button><button class="btn line" type="button">그대로 두기</button>')}));
+shot("8-4",REC+"로그아웃 뒤 (D-196c)","웹 첫 주소(흐름 01 7-1) + 토스트. 그림은 흐름 01 7-1 몫이라 자리만.",phone({tabs:false,raw:'<div class="center" style="background:var(--bg);margin:0"><p class="t" style="color:var(--on-bg)">웹 첫 주소</p><p class="s" style="color:var(--on-bg-sub)">흐름 01 7-1 그대로</p></div>',over:toast("로그아웃했어요").replace('bottom:100px','bottom:40px')+'<div style="position:absolute;left:20px;right:20px;bottom:110px;display:flex;justify-content:center;z-index:81"><span class="tbd" style="background:var(--paper)">임시 문구</span></div>'}));
+shot("8-5","계정 삭제 → #195","\"계정 삭제\"를 누르면 지울 것 미리 보기(#195 화면 목록의 미리 보기부터). 번호 계정은 문자, 카카오 계정은 카카오로 다시 확인(#189 flows 12). 여기서는 들어가는 줄까지.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH,"A",'<p class="tbd" style="display:block;margin-top:8px">↑ 누르면 #195 "지울 것 미리 보기"</p>')}));
+
+document.getElementById("board").innerHTML=SHOTS.join("");
+</script>
+</body>
+</html>

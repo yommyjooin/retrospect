@@ -8,7 +8,9 @@
 // - 시즌 주인 닉네임(owner_nickname): 솔방울. (#99)
 // - 시즌에 people_count가 있다(답 개수 없음). (#76)
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
-// - 참여자의 첫 시즌 요약은 has_new_answers: true, 그 뒤는 false(다녀간 때를 기록한 것처럼, 숫자 없음). (#168)
+// - 참여자의 첫 시즌 요약은 has_new_answers: false(처음 들어옴), 그 뒤 요약은 앞 요약에서 60초가 지났을 때만 true(그 사이 남이 남긴 것처럼, 숫자 없음). 로그인하면 처음으로. (#190)
+// - 시즌 요약 viewer에 reveal_seen이 있다(연출 본 기록이 있으면 true). (#190)
+// - POST /invites/{code}/reveal-seen: 7K3M-Q9TD는 공개 전이라 409 not_revealed, 내 링크 시즌 M1NE-CCCC(공개 후)는 처음 201·다음 200(같은 값), 그 밖의 내 공개 전 시즌은 409. 로그인하면 기록이 지워진다. (#190)
 // - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
 // - 내 링크 시즌(M1NE-*, 새로 만든 시즌)의 GET /invites·summary도 공개(reveal_at) 전에는 공개일 질문 text가 null, 공개부터 문장이다. SeasonDetail은 늘 문장. (#191)
 // - 시즌 만들기·관리는 #171 모의 이름(web/src/lib/features/season/manage-wire.ts, 서버 계약 전)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171)
@@ -267,7 +269,7 @@ const ownerHandlers = [
 		if (s.visibility !== 'link') return err(404, 'not_found');
 		return HttpResponse.json({
 			season: inviteOf(s),
-			viewer: { is_owner: true, is_participant: false },
+			viewer: { is_owner: true, is_participant: false, reveal_seen: codeKey(s.invite_code)! in state.revealSeen },
 			summary: {
 				questions: s.questions.map((x) => ({
 					question_id: x.id,
@@ -477,17 +479,49 @@ const inviteHandlers = [
 						has_mine: state.mine.some((a) => a.question_id === q.id)
 					})),
 					participants: people(),
-					// #168 임시 이름(features/answer pending-wire.ts). 새로고침하면 메모리 상태가 처음으로 돌아간다
-					has_new_answers: !state.newAnswersShown
+					// #168 임시 이름(features/answer pending-wire.ts). 처음 들어오면 false(#179 QA 권고 1).
+					// 새로고침하면 메모리 상태가 처음으로 돌아간다
+					has_new_answers: newAnswersSince(state.lastSummaryAt)
 				}
 			: null;
-		if (summary) state.newAnswersShown = true;
+		if (summary) state.lastSummaryAt = Date.now();
 		return HttpResponse.json({
 			season: season(),
-			viewer: { is_owner: false, is_participant: participant(), reveal_seen: false },
+			viewer: { is_owner: false, is_participant: participant(), reveal_seen: SEASON_CODE in state.revealSeen },
 			summary
 		});
+	}),
+	// 연출 본 기록(계약 answers): 401 → 404 → 공개 전 409 not_revealed → 볼 수 없음 403 not_participant → 201 / 200(같은 값)
+	http.post('*/invites/:code/reveal-seen', async ({ params }) => {
+		const raw = String(params.code);
+		const s = byCode(raw);
+		if (s) {
+			if (!state.loggedIn) return unauthorized();
+			if (s.visibility !== 'link') return err(404, 'not_found');
+			return revealSeen(codeKey(raw)!, revealed(s));
+		}
+		if (!state.loggedIn) return unauthorized();
+		const gate = await seasonGate(raw);
+		if (gate) return gate;
+		// 모의 초대 시즌은 늘 공개 전이다(공개 판단이 볼 수 있는지보다 먼저)
+		return revealSeen(SEASON_CODE, false, participant());
 	})
 ];
+
+/** 다녀간 뒤 새 답이 있음(모의): 처음은 false, 앞 요약에서 60초가 지났으면 true */
+const NEW_ANSWERS_AFTER_MS = 60_000;
+function newAnswersSince(last: number | null): boolean {
+	return last !== null && Date.now() - last >= NEW_ANSWERS_AFTER_MS;
+}
+
+function revealSeen(key: string, isRevealed: boolean, canView = true): Response {
+	if (!isRevealed) return err(409, 'not_revealed');
+	if (!canView) return err(403, 'not_participant');
+	const at = state.revealSeen[key];
+	if (at !== undefined) return HttpResponse.json({ reveal_seen_at: at });
+	const now = new Date().toISOString();
+	state.revealSeen[key] = now;
+	return HttpResponse.json({ reveal_seen_at: now }, { status: 201 });
+}
 
 export const seasonHandlers = [...ownerHandlers, ...inviteHandlers];

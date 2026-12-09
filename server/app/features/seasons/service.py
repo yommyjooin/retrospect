@@ -6,7 +6,13 @@
 - 초대 코드 충돌은 `INSERT ... ON CONFLICT (invite_code) DO NOTHING`으로 확인한다. 동시에 같은
   코드를 고른 요청이 있어도 트랜잭션이 깨지지 않고 다음 코드를 시도한다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`).
-- 이 모듈은 답(`answers`)을 읽지 않는다. 시즌 응답에 답 수가 없다(contracts/seasons.md).
+- 이 모듈은 답 본문을 읽지 않는다. 시즌 응답에 답 수가 없다(contracts/seasons.md). 답 행은 "누가"
+  바꾸기(`change_visibility`)에서 남의 답이 있는지만 본다.
+- 공개일·"누가" 바꾸기(#172)는 시즌 행을 `FOR UPDATE`로 잠그는 문장에서 시즌과 질문을 함께 읽고, 그
+  뒤에 `clock()`을 읽어 판단한다. 답 작성·답 목록(answers 기능)은 같은 시즌 행을 `FOR KEY SHARE`로
+  잠그고 `reveal_at`·`visibility`·`owner_user_id`를 다시 읽는다. 그래서 바꾸기와 답 작성은 서로의
+  앞이나 뒤에 일어난 것처럼 끝난다. 잠금 순서: 계정 행(호출자) → 시즌 행. advisory lock은 잡지
+  않는다(답 작성은 RETA → 시즌 행 순서라 서로 기다리는 고리가 없다).
 """
 
 from __future__ import annotations
@@ -14,20 +20,21 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, Select, case, null, or_, select
+from sqlalchemy import ColumnElement, Select, case, exists, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.clock import require_aware, seconds_until
+from app.core.clock import Clock, require_aware, seconds_until
 from app.core.limits import Limited
 from app.core.locks import RETS, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, has_forbidden_chars
-from app.db.models import Question, Season, User
-from app.invite_codes import format_invite_code
+from app.db.models import Answer, Question, Season, User
+from app.features.seasons import rules
+from app.invite_codes import format_invite_code, normalize_invite_code
 
 _TITLE_MAX: Final = 40
 _THEME_MAX: Final = 40
@@ -38,6 +45,14 @@ _CREATE_WINDOW: Final = timedelta(seconds=86400)
 _CREATE_LIMIT: Final = 20
 _INVITE_CODE_ATTEMPTS: Final = 5
 _OPEN_BY_INVITE: Final = ("link", "public")
+
+# 열람 범위("누가", #172). 이 API로 고를 수 있는 값은 링크 시즌과 혼자 시즌뿐이다.
+_LINK: Final = "link"
+_PRIVATE: Final = "private"
+_CHOOSABLE_VISIBILITIES: Final = (_LINK, _PRIVATE)
+# 질문 세트(#172). 시즌 만들기에서 고를 수 있는 것(n일 챌린지는 준비 중이라 뺀다).
+_CUSTOM: Final = "custom"
+_CHOOSABLE_QUESTION_SETS: Final = ("year_end", "relationship", _CUSTOM)
 
 # 질문 종류 (contracts/answers.md "seasons 계약에 더하는 것"). 공개 전 질문은 공개일 전에만, 공개 뒤
 # 질문은 공개일부터 답을 받는다.
@@ -77,6 +92,16 @@ class _NewSeason:
     theme: str | None
     questions: tuple[_NewQuestion, ...]
     reveal_at: datetime
+    visibility: str = _LINK
+    question_set: str = _CUSTOM
+
+
+@dataclass(frozen=True)
+class Refused:
+    """두 `PUT`의 거절(`not_found`, `season_revealed`, `others_answered`, `invalid_body`,
+    `invalid_reveal_at`, `invalid_visibility`). 상태 코드는 API가 정한다."""
+
+    code: str
 
 
 @dataclass(frozen=True)
@@ -105,6 +130,7 @@ class SeasonView:
     created_at: datetime
     invite_code: str
     questions: tuple[_QuestionView, ...]
+    question_set: str = _CUSTOM
 
     @property
     def shown_invite_code(self) -> str:
@@ -185,8 +211,17 @@ def _parse_reveal_at(raw: object) -> datetime | None:
         return None
 
 
+def _parse_choice(raw: object, choices: Sequence[str], default: str) -> str | None:
+    """키 없음·`null`이면 `default`, `choices` 중 하나인 문자열이면 그 값, 아니면 None."""
+    if raw is None:
+        return default
+    # `in` 비교는 타입 섞임이 없도록 문자열인지 먼저 본다.
+    return raw if isinstance(raw, str) and raw in choices else None
+
+
 def parse_new_season(body: Mapping[str, Any], now: datetime) -> _NewSeason | Invalid:
-    """검사 순서: title → theme → questions → reveal_at(형식, 범위). 처음 걸린 것만 알린다."""
+    """검사 순서: title → theme → questions → reveal_at(형식, 범위) → visibility → question_set.
+    처음 걸린 것만 알린다."""
     title = _parse_title(body.get("title"))
     if title is None:
         return Invalid("invalid_title")
@@ -199,7 +234,13 @@ def parse_new_season(body: Mapping[str, Any], now: datetime) -> _NewSeason | Inv
     reveal_at = _parse_reveal_at(body.get("reveal_at"))
     if reveal_at is None or not now < reveal_at <= now + _REVEAL_MAX_AHEAD:
         return Invalid("invalid_reveal_at")
-    return _NewSeason(title, theme, questions, reveal_at)
+    visibility = _parse_choice(body.get("visibility"), _CHOOSABLE_VISIBILITIES, _LINK)
+    if visibility is None:
+        return Invalid("invalid_visibility")
+    question_set = _parse_choice(body.get("question_set"), _CHOOSABLE_QUESTION_SETS, _CUSTOM)
+    if question_set is None:
+        return Invalid("invalid_question_set")
+    return _NewSeason(title, theme, questions, reveal_at, visibility, question_set)
 
 
 # ---------------------------------------------------------------- DB
@@ -265,7 +306,8 @@ async def create_season(
                 theme=new.theme,
                 object_type="tree",
                 reveal_at=new.reveal_at,
-                visibility="link",
+                visibility=new.visibility,
+                question_set=new.question_set,
                 invite_code=candidate,
                 created_at=now,
             )
@@ -301,11 +343,12 @@ async def create_season(
         title=new.title,
         theme=new.theme,
         object_type="tree",
-        visibility="link",
+        visibility=new.visibility,
         reveal_at=new.reveal_at,
         created_at=now,
         invite_code=code,
         questions=questions,
+        question_set=new.question_set,
     )
 
 
@@ -369,6 +412,7 @@ async def _views(
             created_at=s.created_at,
             invite_code=s.invite_code,
             questions=tuple(questions[s.id]),
+            question_set=s.question_set,
         )
         for s in rows
     ]
@@ -412,15 +456,41 @@ async def get_season(
     return (await _views(session, [season]))[0]
 
 
-async def find_by_invite_code(session: AsyncSession, code: str) -> Season | None:
-    """정규형 `code`의 시즌 행. 열람 범위가 `link`나 `public`이 아니면 None."""
+def _open_to(viewer_id: uuid.UUID | None) -> ColumnElement[bool]:
+    """초대 코드로 열 수 있는 시즌: `link`·`public`, 그리고 `viewer_id`가 주인인 시즌(혼자 시즌,
+    #172 "혼자 시즌의 초대 코드 경로"). 주인 없는 시즌(`owner_user_id` NULL)은 `=`가 NULL이라
+    더하지 않는다."""
+    shared = Season.visibility.in_(_OPEN_BY_INVITE)
+    if viewer_id is None:
+        return shared
+    return or_(shared, Season.owner_user_id == viewer_id)
+
+
+def _normal(code: str) -> str | None:
+    """`code`의 정규형(이미 정규형이면 그대로, 보여주는 형도 받는다). 형식이 틀리면 None."""
+    try:
+        return normalize_invite_code(code)
+    except ValueError:
+        return None
+
+
+async def find_by_invite_code(
+    session: AsyncSession, code: str, *, viewer_id: uuid.UUID | None = None
+) -> Season | None:
+    """`code`(정규형, 보여주는 형도 같은 시즌)의 시즌 행. 열람 범위가 `link`나 `public`이 아니면
+    None(`viewer_id`가 그 시즌 주인이면 `private`도 찾는다). 형식이 틀린 코드는 DB 없이 None."""
+    normal = _normal(code)
+    if normal is None:
+        return None
     season: Season | None = await session.scalar(
-        select(Season).where(Season.invite_code == code, Season.visibility.in_(_OPEN_BY_INVITE))
+        select(Season).where(Season.invite_code == normal, _open_to(viewer_id))
     )
     return season
 
 
-def _invite_with_owner_nickname(code: str) -> Select[Season, str | None]:
+def _invite_with_owner_nickname(
+    code: str, viewer_id: uuid.UUID | None
+) -> Select[Season, str | None]:
     """초대 코드로 연 시즌 행과 주인의 지금 `nickname` 한 문장(#99).
 
     `users`에서는 `nickname` 한 열만 읽는다(`nickname_key`·아이콘은 읽지 않는다). 주인이 없으면
@@ -430,20 +500,24 @@ def _invite_with_owner_nickname(code: str) -> Select[Season, str | None]:
     return (
         select(Season, User.nickname)
         .outerjoin(User, User.id == Season.owner_user_id)
-        .where(Season.invite_code == code, Season.visibility.in_(_OPEN_BY_INVITE))
+        .where(Season.invite_code == code, _open_to(viewer_id))
     )
 
 
 async def find_invite_with_owner_nickname(
-    session: AsyncSession, code: str
+    session: AsyncSession, code: str, *, viewer_id: uuid.UUID | None = None
 ) -> tuple[Season, str | None] | None:
-    """정규형 `code`의 시즌 행과 주인의 지금 `nickname`(없으면 None). 열람 범위가 `link`나
-    `public`이 아니면 None.
+    """`code`(정규형, 보여주는 형도 같은 시즌)의 시즌 행과 주인의 지금 `nickname`(없으면 None).
+    열람 범위가 `link`나 `public`이 아니면 None(`viewer_id`가 그 시즌 주인이면 `private`도
+    찾는다). 형식이 틀린 코드는 DB 없이 None.
 
     `GET /invites/{code}`와 시즌 요약만 쓴다. 답 목록·답 작성은 주인 닉네임을 읽으면 안 되므로
     `find_by_invite_code`를 쓴다(계약 answers.md "공개 이름" #99).
     """
-    row = (await session.execute(_invite_with_owner_nickname(code))).one_or_none()
+    normal = _normal(code)
+    if normal is None:
+        return None
+    row = (await session.execute(_invite_with_owner_nickname(normal, viewer_id))).one_or_none()
     if row is None:
         return None
     season, nickname = row
@@ -458,3 +532,137 @@ async def view_of(session: AsyncSession, season: Season, now: datetime) -> Seaso
     """
     hide = _hides_reveal_question_text(season.reveal_at, require_aware(now))
     return (await _views(session, [season], hide_reveal_text=hide))[0]
+
+
+# ---------------------------------------------------------------- 공개일·"누가" 바꾸기 (#172)
+
+
+def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
+    """주인의 시즌 행을 `FOR UPDATE`로 잠그고 시즌과 질문을 한 문장으로 읽는다(질문마다 한 행,
+    `position` 순서). 없는 시즌·남의 시즌·주인 없는 시즌은 행이 없다.
+
+    다른 트랜잭션이 행을 쥐고 있으면 기다리고, 그사이 행이 바뀌었으면 READ COMMITTED의 재확인으로
+    최신 행 값을 받는다(조건도 다시 본다). `pk_seasons`로 시즌 하나,
+    `uq_questions_season_id_position`으로 질문을 찾는다.
+    """
+    return (
+        select(
+            Season,
+            Question.id.label("question_id"),
+            Question.position,
+            Question.text,
+            Question.answer_phase,
+        )
+        .join(Question, Question.season_id == Season.id)
+        .where(Season.id == season_id, Season.owner_user_id == owner_id)
+        .order_by(Question.position)
+        .with_for_update(of=Season)
+    )
+
+
+async def _lock_and_read(
+    session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
+) -> SeasonView | None:
+    rows = (await session.execute(_locked_season(season_id, owner_id))).all()
+    if not rows:
+        return None
+    season: Season = rows[0][0]
+    return SeasonView(
+        id=season.id,
+        title=season.title,
+        theme=season.theme,
+        object_type=season.object_type,
+        visibility=season.visibility,
+        reveal_at=season.reveal_at,
+        created_at=season.created_at,
+        invite_code=season.invite_code,
+        questions=tuple(
+            _QuestionView(r.question_id, r.position, r.text, r.answer_phase) for r in rows
+        ),
+        question_set=season.question_set,
+    )
+
+
+async def _set(session: AsyncSession, season_id: uuid.UUID, **values: Any) -> None:
+    await session.execute(
+        update(Season)
+        .where(Season.id == season_id)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+
+
+async def change_reveal_at(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PUT /seasons/{season_id}/reveal-at`의 검사 2-5와 저장. 인증(1)은 호출자가 했다.
+
+    `season_id`는 경로에서 읽은 UUID(아니면 None), `body`는 JSON 객체(아니면 None)다.
+    `clock()`은 시즌 행을 잠근 뒤 한 번 읽는다(앞서 기다린 동안 공개 시각이 지났을 수 있다).
+    시계가 실패하거나 naive면 예외가 올라가고 호출자의 트랜잭션이 503으로 끝난다.
+    """
+    if season_id is None:
+        return Refused("not_found")
+    view = await _lock_and_read(session, owner_id, season_id)
+    if view is None:
+        return Refused("not_found")
+    now = require_aware(clock())
+    if rules.is_revealed(view.reveal_at, now):
+        return Refused("season_revealed")
+    if body is None:
+        return Refused("invalid_body")
+    new = _parse_reveal_at(body.get("reveal_at"))
+    if new is None or not rules.reveal_at_change_ok(new, now):
+        return Refused("invalid_reveal_at")
+    await _set(session, season_id, reveal_at=new)
+    return replace(view, reveal_at=new)
+
+
+def _others_answered(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[tuple[bool]]:
+    """그 시즌에 주인이 아닌 계정의 답 행이 있는지. 답 본문 열은 읽지 않는다."""
+    return select(
+        exists()
+        .where(Question.season_id == season_id, Answer.user_id != owner_id)
+        .where(Answer.question_id == Question.id)
+    )
+
+
+async def change_visibility(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PUT /seasons/{season_id}/visibility`의 검사 2-6과 저장. 인증(1)은 호출자가 했다.
+
+    6의 남의 답 확인은 잠근 **다음** 문장으로 한다. 잠그는 문장 안의 하위 질의는 기다리기 전의
+    스냅샷이라 기다리는 동안 커밋된 답을 보지 못한다. 잠근 뒤에는 이 시즌에 답을 거는 요청이
+    시즌 행 잠금(`FOR KEY SHARE`)에서 기다리므로 새 답이 끼어들지 않는다.
+    """
+    if season_id is None:
+        return Refused("not_found")
+    view = await _lock_and_read(session, owner_id, season_id)
+    if view is None:
+        return Refused("not_found")
+    now = require_aware(clock())
+    if rules.is_revealed(view.reveal_at, now):
+        return Refused("season_revealed")
+    if body is None:
+        return Refused("invalid_body")
+    raw = body.get("visibility")
+    if not isinstance(raw, str) or raw not in _CHOOSABLE_VISIBILITIES:
+        return Refused("invalid_visibility")
+    # 지금 이미 혼자 시즌이면 확인하지 않는다(계약 6).
+    if (
+        raw == _PRIVATE
+        and view.visibility != _PRIVATE
+        and await session.scalar(_others_answered(season_id, owner_id))
+    ):
+        return Refused("others_answered")
+    await _set(session, season_id, visibility=raw)
+    return replace(view, visibility=raw)
