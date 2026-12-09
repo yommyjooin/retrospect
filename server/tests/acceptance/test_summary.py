@@ -2,7 +2,7 @@
 "경계와 오류".
 
 - 로그인 필요. 인증(401)이 404보다 먼저. 코드 규칙(정규화, 형식 틀림·없음·private → 같은 404)은
-  `GET /invites/{code}`와 같다.
+  `GET /invites/{code}`와 같다. 단 private 시즌(혼자 시즌)의 주인은 404가 아니다(#172).
 - `200 {"season": InviteSeason, "viewer": {"is_owner", "is_participant", "reveal_seen"},
   "summary": SeasonSummary | null}`.
   응답에 `answers` 키는 없다(답은 `GET /invites/{code}/answers`, `test_answers_list.py`).
@@ -275,7 +275,7 @@ def test_with_a_naive_clock_the_summary_is_401_without_bearer_and_503_with_a_tok
     assert_error(naive.summary("unknownTokenUnknownToken0123", tw.code), 503, "unavailable")
 
 
-async def test_a_missing_malformed_or_private_code_is_the_same_404(
+async def test_a_missing_malformed_or_others_private_code_is_the_same_404(
     aapi: AnswerApi, make: Factory, tw: AnswerWorld
 ) -> None:
     private = await make.season(
@@ -290,7 +290,7 @@ async def test_a_missing_malformed_or_private_code_is_the_same_404(
         "short": aapi.summary(tw.p1.token, "ZZZ"),
         "season-id": aapi.summary(tw.p1.token, tw.season["id"]),
         "private": aapi.summary(tw.p1.token, private.invite_code),
-        "private-owner": aapi.summary(tw.owner.token, private.invite_code),
+        # 혼자 시즌의 주인은 404가 아니다(#172): `test_private_season_owner.py`.
     }
     for name, r in responses.items():
         assert r.status_code == 404, (name, r.text)
