@@ -467,6 +467,8 @@ async def test_delete_succeeds_at_and_after_reveal(
     clock.set(when(ew))
     aapi.relogin(ew.me)
     aapi.relogin(ew.other)
+    # #176: 공개 후 마지막 보이는 답은 지울 수 없으므로 보이는 답을 하나 더 둔다.
+    aapi.answer(ew.me, ew.code, ew.q_before_2, "둘째 답")
     r = aapi.delete_answer(ew.me.token, ew.mine["id"])
     assert r.status_code == 204, r.text
     assert r.content == b""

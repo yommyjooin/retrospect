@@ -364,14 +364,14 @@ async def test_answer_requires_body(question: Any, author: Any, session: Any) ->
 # ---------------------------------------------------------------- cascade
 
 
-async def test_deleting_season_deletes_its_questions_and_answers(make: Factory, db: Any) -> None:
+async def test_deleting_a_season_without_answers_deletes_its_questions(
+    make: Factory, db: Any
+) -> None:
     doomed = await make.season()
     kept = await make.season()
-    q1 = await make.question(doomed, position=1)
-    q2 = await make.question(doomed, position=2)
+    await make.question(doomed, position=1)
+    await make.question(doomed, position=2)
     q_kept = await make.question(kept, position=1)
-    await make.answer(q1)
-    await make.answer(q2)
     kept_answer = await make.answer(q_kept)
 
     async with db() as s:
@@ -385,17 +385,44 @@ async def test_deleting_season_deletes_its_questions_and_answers(make: Factory, 
     assert answers == [kept_answer.id]
 
 
-async def test_deleting_question_deletes_its_answers(make: Factory, db: Any) -> None:
+async def test_a_season_whose_questions_have_answers_cannot_be_deleted(
+    make: Factory, db: Any
+) -> None:
+    # #176(C-169b): FK `answers.question_id`는 `ON DELETE RESTRICT`. 질문의 CASCADE가 막힌다.
+    season = await make.season()
+    q1 = await make.question(season, position=1)
+    await make.question(season, position=2)
+    answer = await make.answer(q1)
+
+    async with db() as s:
+        with pytest.raises(IntegrityError):
+            await s.execute(delete(Season).where(Season.id == season.id))
+            await s.flush()
+        await s.rollback()
+
+    assert await count(db, Season) == 1
+    assert await count(db, Question) == 2
+    async with db() as s:
+        assert (await s.execute(select(Answer.id))).scalars().all() == [answer.id]
+
+
+async def test_a_question_with_answers_cannot_be_deleted(make: Factory, db: Any) -> None:
     season = await make.season()
     doomed = await make.question(season, position=1)
-    kept = await make.question(season, position=2)
-    await make.answer(doomed)
-    kept_answer = await make.answer(kept)
+    empty = await make.question(season, position=2)
+    answer = await make.answer(doomed)
 
     async with db() as s:
-        await s.execute(delete(Question).where(Question.id == doomed.id))
+        with pytest.raises(IntegrityError):
+            await s.execute(delete(Question).where(Question.id == doomed.id))
+            await s.flush()
+        await s.rollback()
+
+    async with db() as s:
+        await s.execute(delete(Question).where(Question.id == empty.id))
         await s.commit()
-
     async with db() as s:
+        questions = (await s.execute(select(Question.id))).scalars().all()
         answers = (await s.execute(select(Answer.id))).scalars().all()
-    assert answers == [kept_answer.id]
+    assert questions == [doomed.id]
+    assert answers == [answer.id]
