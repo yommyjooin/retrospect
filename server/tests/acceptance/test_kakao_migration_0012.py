@@ -1,7 +1,7 @@
 """계약: `docs/architecture/contracts/auth.md` "카카오 로그인" "데이터"
-마이그레이션 `0011` (#30, ADR 0011).
+마이그레이션 `0012` (#30, ADR 0011). #181이 `0011`을 먼저 써서 다음 번호가 됐다.
 
-- 리비전 id `"0011"`, `down_revision` `"0010"`.
+- 리비전 id `"0012"`, `down_revision` `"0011"`.
 - 올리기: `kakao_id`가 NULL이 아닌 행이 있으면 아무것도 바꾸지 않고 실패한다(오류 문구에는 행 수만).
   그다음 `kakao_id` → `kakao_hash` 열 이름, `uq_users_kakao_id` → `uq_users_kakao_hash`,
   CHECK `ck_users_one_login_method`(`num_nonnulls(phone_hash, kakao_hash) <= 1`) 추가.
@@ -76,11 +76,11 @@ async def insert_user(url: str, **values: Any) -> uuid.UUID:
 
 
 @pytest.fixture
-async def at_0010(migrated: str, engine: Any) -> Any:
+async def at_0011(migrated: str, engine: Any) -> Any:
     url = migrated
     await truncate_public_tables(engine)
     await engine.dispose()
-    run_alembic(url, "downgrade", "0010")
+    run_alembic(url, "downgrade", "0011")
     try:
         yield url
     finally:
@@ -89,51 +89,51 @@ async def at_0010(migrated: str, engine: Any) -> Any:
             await truncate_public_tables(eng)
         finally:
             await eng.dispose()
-        run_alembic(url, "downgrade", "0010")
+        run_alembic(url, "downgrade", "0011")
         run_alembic(url, "upgrade", "head")
         await engine.dispose()
         await truncate_public_tables(engine)
 
 
-async def test_revision_0011_comes_right_after_0010_and_renames_kakao_id_to_kakao_hash(
-    at_0010: str,
+async def test_revision_0012_comes_right_after_0011_and_renames_kakao_id_to_kakao_hash(
+    at_0011: str,
 ) -> None:
-    url = at_0010
+    url = at_0011
     assert "kakao_id" in await user_columns(url)
-    run_alembic(url, "upgrade", "0011")
-    assert await version(url) == ["0011"]
+    run_alembic(url, "upgrade", "0012")
+    assert await version(url) == ["0012"]
     columns = await user_columns(url)
     assert "kakao_hash" in columns and "kakao_id" not in columns
     names = await user_constraints(url)
     assert {"uq_users_kakao_hash", "ck_users_one_login_method"} <= names
     assert "uq_users_kakao_id" not in names
     run_alembic(url, "downgrade", "-1")
-    assert await version(url) == ["0010"]
+    assert await version(url) == ["0011"]
 
 
-async def test_upgrade_to_0011_fails_and_changes_nothing_when_kakao_id_has_values(
-    at_0010: str,
+async def test_upgrade_to_0012_fails_and_changes_nothing_when_kakao_id_has_values(
+    at_0011: str,
 ) -> None:
-    url = at_0010
+    url = at_0011
     marks = [f"kakao-{secrets.token_hex(8)}" for _ in range(2)]
     for m in marks:
         await insert_user(url, kakao_id=m)
-    result = alembic_command(url, "upgrade", "0011")
+    result = alembic_command(url, "upgrade", "0012")
     assert result.returncode != 0
     output = result.stdout + result.stderr
     assert all(m not in output for m in marks), "오류 문구에 값이 나오면 안 된다(행 수만)"
-    assert await version(url) == ["0010"]
+    assert await version(url) == ["0011"]
     assert "kakao_id" in await user_columns(url)
     assert "ck_users_one_login_method" not in await user_constraints(url)
     stored = {r[0] for r in await _rows(url, "SELECT kakao_id FROM users")}
     assert stored == set(marks)
 
 
-async def test_after_0011_a_row_with_both_phone_hash_and_kakao_hash_is_rejected(
-    at_0010: str,
+async def test_after_0012_a_row_with_both_phone_hash_and_kakao_hash_is_rejected(
+    at_0011: str,
 ) -> None:
-    url = at_0010
-    run_alembic(url, "upgrade", "0011")
+    url = at_0011
+    run_alembic(url, "upgrade", "0012")
     await insert_user(url, phone_hash="p" * 74)
     await insert_user(url, kakao_hash="k" * 74)
     await insert_user(url)
@@ -143,14 +143,14 @@ async def test_after_0011_a_row_with_both_phone_hash_and_kakao_hash_is_rejected(
         await insert_user(url, kakao_hash="k" * 74)
 
 
-async def test_downgrade_from_0011_keeps_the_values_in_kakao_id_and_drops_the_check(
-    at_0010: str,
+async def test_downgrade_from_0012_keeps_the_values_in_kakao_id_and_drops_the_check(
+    at_0011: str,
 ) -> None:
-    url = at_0010
-    run_alembic(url, "upgrade", "0011")
+    url = at_0011
+    run_alembic(url, "upgrade", "0012")
     value = "h" * 74
     uid = await insert_user(url, kakao_hash=value)
-    run_alembic(url, "downgrade", "0010")
+    run_alembic(url, "downgrade", "0011")
     columns = await user_columns(url)
     assert "kakao_id" in columns and "kakao_hash" not in columns
     names = await user_constraints(url)
