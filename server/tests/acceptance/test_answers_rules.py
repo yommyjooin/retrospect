@@ -1,31 +1,37 @@
 """계약: `docs/architecture/contracts/answers.md`
-"판정 규칙 (`app.features.answers.rules`)"(#76 3덩어리).
+"판정 규칙 (`app.features.answers.rules`)"(#76 3덩어리, #176).
 
-DB 없이 순수 함수 6개를 확인한다. 이 파일은 DB 픽스처(`db`, `auth_db`, `engine`, `aapi` 등)를 쓰지
+DB 없이 순수 함수 9개를 확인한다. 이 파일은 DB 픽스처(`db`, `auth_db`, `engine`, `aapi` 등)를 쓰지
 않는다. 인수 테스트 conftest는 DB 픽스처를 자동으로 붙이지 않으므로(autouse 없음) 그대로 돈다.
 
 - 인자는 키워드 인자, 이미 읽은 값과 `now`뿐. 예외를 올리지 않는다.
 - `is_revealed`: `now >= reveal_at`.
+- `is_participant`(#176): 공개 전이면 `has_answer`, 공개면 `has_visible_answer`.
 - `can_view_season`: `is_owner or is_participant`.
 - `can_read_answer`: `is_mine`이면 `true`, 아니면 `can_view and revealed and not is_private`.
-- `answer_list_scope`: `"none"` / `"mine"` / `"mine_and_shared"`.
-  범위에 드는 것 = `can_read_answer`.
+- `answer_list_scope`(#176에서 `"none"` 없앰): 공개면서 볼 수 있으면 `"mine_and_shared"`, 그 밖은
+  `"mine"`. 반환 Literal은 두 값뿐. 범위에 드는 것 = `can_read_answer`.
 - `write_problem`: 공개 뒤 질문이고 공개 전 → `"question_not_open"`,
   공개 뒤 질문이고 볼 수 없음 → `"not_participant"`(앞 것이 먼저), 그 밖 `None`.
   공개 전 질문은 언제나 `None`.
 - `reveal_seen_problem`: 공개 전 → `"not_revealed"`, 볼 수 없음 → `"not_participant"`
   (앞 것이 먼저).
+- `private_change_problem`(#176): 혼자 시즌이고 `requested_is_private != current_is_private`이면
+  `"solo_season"`, 그 밖 `None`.
+- `hide_problem`(#176): 공개 · 주인 아님 · 지운 시즌 아님 · 보이는 답 · 다른 보이는 답 0개가 모두
+  맞으면 `"last_visible_answer"`, 그 밖 `None`.
 """
 
 from __future__ import annotations
 
 import importlib
 import inspect
+import typing
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
 import pytest
-from hypothesis import assume, given
+from hypothesis import given
 from hypothesis import strategies as st
 
 ONE_US = timedelta(microseconds=1)
@@ -35,11 +41,20 @@ REVEAL = datetime(2026, 12, 25, 0, 0, tzinfo=timezone(timedelta(hours=9)))
 
 FUNCTIONS: dict[str, list[str]] = {
     "is_revealed": ["reveal_at", "now"],
+    "is_participant": ["has_answer", "has_visible_answer", "revealed"],
     "can_view_season": ["is_owner", "is_participant"],
     "can_read_answer": ["is_mine", "is_private", "can_view", "revealed"],
     "answer_list_scope": ["can_view", "revealed"],
     "write_problem": ["answer_phase", "revealed", "can_view"],
     "reveal_seen_problem": ["revealed", "can_view"],
+    "private_change_problem": ["is_solo_season", "current_is_private", "requested_is_private"],
+    "hide_problem": [
+        "revealed",
+        "is_owner",
+        "is_deleted_season",
+        "answer_is_visible",
+        "other_visible_count",
+    ],
 }
 
 
@@ -159,24 +174,26 @@ def test_someone_elses_answer_is_readable_only_when_viewable_revealed_and_shared
     assert got is (can_view and revealed and not is_private)
 
 
-# 계약 표 (`can_read_answer`, 남의 답).
-# 보는 사람은 `can_view_season`의 인자로, 시각은 `is_revealed`로.
-VIEWERS = {
-    "owner-without-answers": {"is_owner": True, "is_participant": False},
-    "participant-with-only-private-answers": {"is_owner": False, "is_participant": True},
-    "participant": {"is_owner": False, "is_participant": True},
-    "stranger": {"is_owner": False, "is_participant": False},
+# 계약 표 (`can_read_answer`, 남의 답, #176).
+# 보는 사람은 (시즌 주인인가, 그 시즌에 답이 있나, 보이는 답이 있나)로 정하고, 참여자는
+# `is_participant`(시각에 따라 다르다), 볼 수 있는 계정은 `can_view_season`으로 구한다.
+VIEWERS: dict[str, dict[str, bool]] = {
+    "owner-without-answers": {"is_owner": True, "has_answer": False, "has_visible": False},
+    "participant": {"is_owner": False, "has_answer": True, "has_visible": True},
+    # 공개 전에 모든 답을 나만 보기로 바꾼 계정(Q0-169f).
+    "all-answers-private": {"is_owner": False, "has_answer": True, "has_visible": False},
+    "stranger": {"is_owner": False, "has_answer": False, "has_visible": False},
 }
 TABLE_TIMES = ["before-1us", "at-reveal", "after-365d"]
 # (보는 사람, 남의 답이 나만 보는 답인가) → 시각별 결과
 READ_TABLE: dict[tuple[str, bool], list[bool]] = {
     ("owner-without-answers", False): [False, True, True],
-    ("participant-with-only-private-answers", False): [False, True, True],
     ("participant", False): [False, True, True],
+    ("all-answers-private", False): [False, False, False],
     ("stranger", False): [False, False, False],
     ("owner-without-answers", True): [False, False, False],
-    ("participant-with-only-private-answers", True): [False, False, False],
     ("participant", True): [False, False, False],
+    ("all-answers-private", True): [False, False, False],
     ("stranger", True): [False, False, False],
 }
 READ_CASES = [
@@ -192,15 +209,69 @@ READ_CASES = [
 ]
 
 
+def view_at(viewer: str, when: str) -> tuple[bool, bool]:
+    """(can_view, revealed): 계약 함수만으로 구한다."""
+    r = rules()
+    v = VIEWERS[viewer]
+    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
+    participant = r.is_participant(
+        has_answer=v["has_answer"], has_visible_answer=v["has_visible"], revealed=revealed
+    )
+    can_view = r.can_view_season(is_owner=v["is_owner"], is_participant=participant)
+    return can_view, revealed
+
+
 @pytest.mark.parametrize(("viewer", "private", "when", "expected"), READ_CASES)
 def test_the_contract_table_of_reading_someone_elses_answer(
     viewer: str, private: bool, when: str, expected: bool
 ) -> None:
-    r = rules()
-    can_view = r.can_view_season(**VIEWERS[viewer])
-    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
-    got = r.can_read_answer(is_mine=False, is_private=private, can_view=can_view, revealed=revealed)
+    can_view, revealed = view_at(viewer, when)
+    got = rules().can_read_answer(
+        is_mine=False, is_private=private, can_view=can_view, revealed=revealed
+    )
     assert got is expected
+
+
+# ---------------------------------------------------------------- is_participant (#176)
+
+# (has_answer, has_visible_answer, revealed) → 결과. `has_visible_answer`면 `has_answer`(부르는 쪽).
+PARTICIPANT_TABLE = [
+    pytest.param(False, False, False, False, id="no-answer-before"),
+    pytest.param(False, False, True, False, id="no-answer-revealed"),
+    pytest.param(True, False, False, True, id="only-private-before"),
+    pytest.param(True, False, True, False, id="only-private-revealed"),
+    pytest.param(True, True, False, True, id="visible-before"),
+    pytest.param(True, True, True, True, id="visible-revealed"),
+]
+
+
+@pytest.mark.parametrize(("has_answer", "has_visible", "revealed", "expected"), PARTICIPANT_TABLE)
+def test_is_participant_table(
+    has_answer: bool, has_visible: bool, revealed: bool, expected: bool
+) -> None:
+    got = rules().is_participant(
+        has_answer=has_answer, has_visible_answer=has_visible, revealed=revealed
+    )
+    assert got is expected
+
+
+@pytest.mark.parametrize("when", list(TIMES), ids=list(TIMES))
+def test_an_account_with_only_private_answers_is_a_participant_until_reveal_only(when: str) -> None:
+    r = rules()
+    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
+    got = r.is_participant(has_answer=True, has_visible_answer=False, revealed=revealed)
+    assert got is (not REVEALED_AT[when])
+
+
+@given(has_answer=st.booleans(), has_visible=st.booleans(), revealed=st.booleans())
+def test_is_participant_is_has_answer_before_reveal_and_has_visible_answer_after(
+    has_answer: bool, has_visible: bool, revealed: bool
+) -> None:
+    has_answer = has_answer or has_visible  # 부르는 쪽이 지키는 관계
+    got = rules().is_participant(
+        has_answer=has_answer, has_visible_answer=has_visible, revealed=revealed
+    )
+    assert got is (has_visible if revealed else has_answer)
 
 
 # ---------------------------------------------------------------- answer_list_scope
@@ -209,8 +280,8 @@ def test_the_contract_table_of_reading_someone_elses_answer(
 @pytest.mark.parametrize(
     ("can_view", "revealed", "expected"),
     [
-        (False, False, "none"),
-        (False, True, "none"),
+        (False, False, "mine"),
+        (False, True, "mine"),
         (True, False, "mine"),
         (True, True, "mine_and_shared"),
     ],
@@ -220,28 +291,30 @@ def test_answer_list_scope_table(can_view: bool, revealed: bool, expected: str) 
     assert rules().answer_list_scope(can_view=can_view, revealed=revealed) == expected
 
 
+def test_answer_list_scope_return_annotation_has_only_mine_and_mine_and_shared() -> None:
+    hints = typing.get_type_hints(rules().answer_list_scope)
+    ret = hints["return"]
+    assert typing.get_origin(ret) is typing.Literal, ret
+    assert set(typing.get_args(ret)) == {"mine", "mine_and_shared"}
+
+
 @pytest.mark.parametrize("viewer", list(VIEWERS), ids=list(VIEWERS))
 @pytest.mark.parametrize("when", TABLE_TIMES, ids=TABLE_TIMES)
 def test_answer_list_scope_for_each_viewer_and_time(viewer: str, when: str) -> None:
-    r = rules()
-    can_view = r.can_view_season(**VIEWERS[viewer])
-    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
-    got = r.answer_list_scope(can_view=can_view, revealed=revealed)
-    if viewer == "stranger":
-        assert got == "none"
-    elif when == "before-1us":
-        assert got == "mine"
-    else:
+    can_view, revealed = view_at(viewer, when)
+    got = rules().answer_list_scope(can_view=can_view, revealed=revealed)
+    if when != "before-1us" and viewer in ("owner-without-answers", "participant"):
         assert got == "mine_and_shared"
+    else:
+        # 공개 전 누구든, 공개 후 볼 수 있는 계정이 아닌 사람(모두 나만 보기·낯선 사람): 내 답만.
+        assert got == "mine"
 
 
 def in_scope(scope: str, *, is_mine: bool, is_private: bool) -> bool:
     """계약 문장대로 범위에 드는가.
 
-    none = 빈 목록, mine = 보는 계정의 답만, mine_and_shared = 내 답 모두 + 남의 남긴 답.
+    mine = 보는 계정의 답만(나만 보는 답 포함), mine_and_shared = 내 답 모두 + 남의 남긴 답.
     """
-    if scope == "none":
-        return False
     if scope == "mine":
         return is_mine
     assert scope == "mine_and_shared", scope
@@ -257,8 +330,7 @@ def in_scope(scope: str, *, is_mine: bool, is_private: bool) -> bool:
 def test_an_answer_is_in_the_list_scope_exactly_when_it_can_be_read(
     is_mine: bool, is_private: bool, can_view: bool, revealed: bool
 ) -> None:
-    # 계약: `"none"`일 때 보는 계정의 답은 없다(답이 있으면 참여자라 `can_view`가 `true`).
-    assume(can_view or not is_mine)
+    # #176: `"none"`이 없어져 가정 없이 모든 조합에서 같다(볼 수 없는 계정도 내 답은 받는다).
     r = rules()
     scope = r.answer_list_scope(can_view=can_view, revealed=revealed)
     readable = r.can_read_answer(
@@ -269,26 +341,40 @@ def test_an_answer_is_in_the_list_scope_exactly_when_it_can_be_read(
 
 @given(
     is_owner=st.booleans(),
-    has_answers=st.booleans(),
+    has_answer=st.booleans(),
+    has_visible=st.booleans(),
     is_mine=st.booleans(),
     is_private=st.booleans(),
     delta_us=st.one_of(st.integers(-(10**12), 10**12), st.sampled_from([-1, 0, 1])),
 )
 def test_scope_and_read_agree_for_any_viewer_and_time(
-    is_owner: bool, has_answers: bool, is_mine: bool, is_private: bool, delta_us: int
+    is_owner: bool,
+    has_answer: bool,
+    has_visible: bool,
+    is_mine: bool,
+    is_private: bool,
+    delta_us: int,
 ) -> None:
-    # 보는 계정의 답이 있으면 참여자다.
-    assume(has_answers or not is_mine)
+    has_answer = has_answer or has_visible or is_mine  # 내 답이 있으면 답이 있다
+    if is_mine and not is_private:
+        has_visible = True  # 내 보이는 답이면 보이는 답이 있다
     r = rules()
-    can_view = r.can_view_season(is_owner=is_owner, is_participant=has_answers)
     revealed = r.is_revealed(reveal_at=REVEAL, now=REVEAL + delta_us * ONE_US)
+    participant = r.is_participant(
+        has_answer=has_answer, has_visible_answer=has_visible, revealed=revealed
+    )
+    can_view = r.can_view_season(is_owner=is_owner, is_participant=participant)
     scope = r.answer_list_scope(can_view=can_view, revealed=revealed)
     readable = r.can_read_answer(
         is_mine=is_mine, is_private=is_private, can_view=can_view, revealed=revealed
     )
     assert in_scope(scope, is_mine=is_mine, is_private=is_private) is readable
+    if is_mine:
+        assert readable is True  # 내 답은 늘 받는다(공개 후 볼 수 없는 계정이어도)
     if not is_mine and delta_us < 0:
         assert readable is False  # 공개 전에는 남의 답을 내려주지 않는다
+    if not is_mine and not is_owner and revealed and not has_visible:
+        assert readable is False  # 보이는 답이 없는 계정은 공개 후 남의 답을 읽지 않는다
 
 
 # ---------------------------------------------------------------- write_problem
@@ -322,15 +408,13 @@ def test_write_problem_table(
 def test_write_problem_for_each_viewer_time_and_question(
     phase: str, viewer: str, when: str
 ) -> None:
-    r = rules()
-    can_view = r.can_view_season(**VIEWERS[viewer])
-    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
-    got = r.write_problem(answer_phase=phase, revealed=revealed, can_view=can_view)
+    can_view, revealed = view_at(viewer, when)
+    got = rules().write_problem(answer_phase=phase, revealed=revealed, can_view=can_view)
     if phase == BEFORE:
         expected = None  # 공개 전 질문은 언제나 받는다(공개 후에도)
     elif when == "before-1us":
         expected = "question_not_open"
-    elif viewer == "stranger":
+    elif viewer in ("stranger", "all-answers-private"):
         expected = "not_participant"
     else:
         expected = None
@@ -357,29 +441,160 @@ def test_reveal_seen_problem_table(revealed: bool, can_view: bool, expected: str
 @pytest.mark.parametrize("viewer", list(VIEWERS), ids=list(VIEWERS))
 @pytest.mark.parametrize("when", TABLE_TIMES, ids=TABLE_TIMES)
 def test_reveal_seen_problem_for_each_viewer_and_time(viewer: str, when: str) -> None:
-    r = rules()
-    can_view = r.can_view_season(**VIEWERS[viewer])
-    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
-    got = r.reveal_seen_problem(revealed=revealed, can_view=can_view)
+    can_view, revealed = view_at(viewer, when)
+    got = rules().reveal_seen_problem(revealed=revealed, can_view=can_view)
     if when == "before-1us":
         assert got == "not_revealed"
-    elif viewer == "stranger":
+    elif viewer in ("stranger", "all-answers-private"):
         assert got == "not_participant"
     else:
         assert got is None
 
 
+# ---------------------------------------------------------------- private_change_problem (#176)
+
+
+@pytest.mark.parametrize("current", [False, True], ids=["now-shared", "now-private"])
+@pytest.mark.parametrize("requested", [False, True], ids=["ask-shared", "ask-private"])
+@pytest.mark.parametrize("solo", [False, True], ids=["link-season", "solo-season"])
+def test_private_change_problem_refuses_only_a_change_in_a_solo_season(
+    solo: bool, current: bool, requested: bool
+) -> None:
+    got = rules().private_change_problem(
+        is_solo_season=solo, current_is_private=current, requested_is_private=requested
+    )
+    assert got == ("solo_season" if solo and current != requested else None)
+
+
+# ---------------------------------------------------------------- hide_problem (#176)
+
+# 계약 표 (`hide_problem`, 공개 후·지운 시즌 아님·보이는 답).
+HIDE_TABLE = [
+    pytest.param(True, 0, None, id="owner-no-other-visible"),
+    pytest.param(True, 1, None, id="owner-one-other-visible"),
+    pytest.param(False, 0, "last_visible_answer", id="not-owner-no-other-visible"),
+    pytest.param(False, 1, None, id="not-owner-one-other-visible"),
+    pytest.param(False, 2, None, id="not-owner-two-other-visible"),
+]
+
+
+@pytest.mark.parametrize(("is_owner", "others", "expected"), HIDE_TABLE)
+def test_hide_problem_table_after_reveal(is_owner: bool, others: int, expected: str | None) -> None:
+    got = rules().hide_problem(
+        revealed=True,
+        is_owner=is_owner,
+        is_deleted_season=False,
+        answer_is_visible=True,
+        other_visible_count=others,
+    )
+    assert got == expected
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        pytest.param({"revealed": False}, id="before-reveal"),
+        pytest.param({"is_deleted_season": True}, id="deleted-season"),
+        pytest.param({"answer_is_visible": False}, id="already-private"),
+        pytest.param({"is_owner": True}, id="owner"),
+    ],
+)
+def test_hide_problem_is_none_when_any_one_condition_is_missing(overrides: dict[str, Any]) -> None:
+    kw: dict[str, Any] = {
+        "revealed": True,
+        "is_owner": False,
+        "is_deleted_season": False,
+        "answer_is_visible": True,
+        "other_visible_count": 0,
+    }
+    assert rules().hide_problem(**kw) == "last_visible_answer"  # 대조군: 다섯이 모두 맞음
+    kw.update(overrides)
+    assert rules().hide_problem(**kw) is None
+
+
+@pytest.mark.parametrize("when", list(TIMES), ids=list(TIMES))
+def test_hide_problem_starts_exactly_at_reveal(when: str) -> None:
+    r = rules()
+    revealed = r.is_revealed(reveal_at=REVEAL, now=TIMES[when])
+    got = r.hide_problem(
+        revealed=revealed,
+        is_owner=False,
+        is_deleted_season=False,
+        answer_is_visible=True,
+        other_visible_count=0,
+    )
+    assert got == ("last_visible_answer" if REVEALED_AT[when] else None)
+
+
+@given(
+    revealed=st.booleans(),
+    is_owner=st.booleans(),
+    deleted=st.booleans(),
+    visible=st.booleans(),
+    others=st.one_of(st.integers(0, 1000), st.sampled_from([0, 1, 2])),
+)
+def test_hide_problem_is_last_visible_answer_exactly_when_all_five_hold(
+    revealed: bool, is_owner: bool, deleted: bool, visible: bool, others: int
+) -> None:
+    got = rules().hide_problem(
+        revealed=revealed,
+        is_owner=is_owner,
+        is_deleted_season=deleted,
+        answer_is_visible=visible,
+        other_visible_count=others,
+    )
+    blocked = revealed and not is_owner and not deleted and visible and others == 0
+    assert got == ("last_visible_answer" if blocked else None)
+
+
+@given(
+    is_owner=st.booleans(),
+    visible=st.booleans(),
+    others=st.integers(0, 50),
+    delta_us=st.one_of(st.integers(-(10**12), 10**12), st.sampled_from([-1, 0, 1])),
+)
+def test_a_hide_that_is_allowed_after_reveal_never_ends_a_non_owners_participation(
+    is_owner: bool, visible: bool, others: int, delta_us: int
+) -> None:
+    # 성질: 공개 후 지운 시즌이 아니면, 주인이 아닌 참여자는 허용된 나만 보기·지우기로 참여자에서
+    # 빠지지 않는다(보이는 답이 늘 하나 남는다).
+    r = rules()
+    revealed = r.is_revealed(reveal_at=REVEAL, now=REVEAL + delta_us * ONE_US)
+    before_visible = others + (1 if visible else 0)
+    problem = r.hide_problem(
+        revealed=revealed,
+        is_owner=is_owner,
+        is_deleted_season=False,
+        answer_is_visible=visible,
+        other_visible_count=others,
+    )
+    if problem is not None:
+        return
+    after_visible = others  # 그 답은 보이지 않게 된다(나만 보기) 또는 없어진다(지우기)
+    was = r.is_participant(
+        has_answer=True, has_visible_answer=before_visible > 0, revealed=revealed
+    )
+    now = r.is_participant(
+        has_answer=after_visible > 0 or not visible,
+        has_visible_answer=after_visible > 0,
+        revealed=revealed,
+    )
+    if revealed and not is_owner and was:
+        assert now is True
+
+
 # ---------------------------------------------------------------- 예외 없음
 
 
-@given(a=st.booleans(), b=st.booleans(), c=st.booleans(), d=st.booleans())
+@given(a=st.booleans(), b=st.booleans(), c=st.booleans(), d=st.booleans(), n=st.integers(0, 10**6))
 def test_boolean_rules_never_raise_and_return_the_contract_types(
-    a: bool, b: bool, c: bool, d: bool
+    a: bool, b: bool, c: bool, d: bool, n: int
 ) -> None:
     r = rules()
     assert type(r.can_view_season(is_owner=a, is_participant=b)) is bool
     assert type(r.can_read_answer(is_mine=a, is_private=b, can_view=c, revealed=d)) is bool
-    assert r.answer_list_scope(can_view=a, revealed=b) in {"none", "mine", "mine_and_shared"}
+    assert type(r.is_participant(has_answer=a or b, has_visible_answer=b, revealed=c)) is bool
+    assert r.answer_list_scope(can_view=a, revealed=b) in {"mine", "mine_and_shared"}
     for phase in (BEFORE, AFTER):
         assert r.write_problem(answer_phase=phase, revealed=a, can_view=b) in {
             None,
@@ -391,3 +606,9 @@ def test_boolean_rules_never_raise_and_return_the_contract_types(
         "not_revealed",
         "not_participant",
     }
+    assert r.private_change_problem(
+        is_solo_season=a, current_is_private=b, requested_is_private=c
+    ) in {None, "solo_season"}
+    assert r.hide_problem(
+        revealed=a, is_owner=b, is_deleted_season=c, answer_is_visible=d, other_visible_count=n
+    ) in {None, "last_visible_answer"}
