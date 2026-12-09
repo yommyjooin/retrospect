@@ -112,7 +112,7 @@ class User(Base):
             "nickname IS NOT NULL OR nickname_changed_at IS NULL",
             name="nickname_changed_at_requires_nickname",
         ),
-        # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0012,
+        # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0013,
         # #30).
         CheckConstraint("num_nonnulls(phone_hash, kakao_hash) <= 1", name="one_login_method"),
     )
