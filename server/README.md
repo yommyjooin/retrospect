@@ -285,7 +285,7 @@ DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect uv run pyth
 ```
 
 한 시즌의 잠금은 1.5초까지만 기다리고, 계정 삭제 등과 부딪히면 몇 번 다시 해 본 뒤 다음 실행으로 넘긴다.
-고정된 시즌은 `clock()`과 상관없이 공개로 본다(답 작성·수정·삭제, 두 `PUT`, 답 목록).
+고정된 시즌은 `clock()`과 상관없이 공개로 본다(공개 뒤 질문, 답 목록, 연출 본 기록, 두 `PUT` 409, #137 숨기기). 공개 전 질문의 답 작성·수정·삭제는 고정 뒤에도 받지만 명단과 `roster_fixed_at`은 바뀌지 않는다. 마이그레이션 0013은 `lock_timeout` 2초.
 
 ### OpenAPI (`/openapi.json`, #86)
 
