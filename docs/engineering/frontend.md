@@ -35,7 +35,7 @@ web/src/
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
 - 계약 전 임시 이름(#168): 서버 계약이 아직 없는 필드·요청 모양은 기능 폴더의 `pending-wire.ts` 한 곳에서 생성 타입에 덧붙인다. 지금은 `features/answer/pending-wire.ts`의 `summary.has_new_answers` 하나다. 계약이 생기면 타입을 다시 생성하고 이 파일을 줄인다(#190: 나만 보기 `AnswerItem.is_private`와 `PATCH /answers/{answer_id}` `{"body"?, "is_private"?}`는 계약 #181이 생겨 생성 타입 `AnswerItemWire`·`AnswerPatchWire`로 옮겼다).
-- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `account.ts` 계정 삭제)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
+- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `account.ts` 계정 삭제, `reports.ts` 클라이언트 보고 `POST /client-reports`(#193))에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
   - 로그인(`auth.ts`)
     - 인증번호 `123456`이 맞다. (#89)
