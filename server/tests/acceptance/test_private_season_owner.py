@@ -7,7 +7,11 @@
   지금 404가 나는 자리 그대로(인증 401이 먼저).
 - `GET /invites/{code}`는 혼자 시즌의 주인에게도 404.
 - 혼자 시즌의 주인이 답을 남기면 참여자다. 혼자 시즌에는 주인 말고 참여자가 생기지 않는다.
-- 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 쿼리 수 상한(summary 7, answers 6, POST 9).
+- `POST /invites/{code}/reveal-seen`(#76 3덩어리)도 혼자 시즌은 주인에게만 찾아진다.
+- 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 쿼리 수 상한(summary 8, answers 6, POST 9.
+  summary는 #76 3덩어리 `viewer.reveal_seen`으로 7 → 8).
+- 답 받는 기간은 #76 3덩어리 규칙(`write_problem`): 공개 전 질문은 공개 후에도 받고,
+  공개 뒤 질문은 공개 전에 `409 question_not_open`. `question_closed`는 없다.
 """
 
 from __future__ import annotations
@@ -46,7 +50,7 @@ from tests.acceptance.support_settings import (
     season_ok,
 )
 
-CAP_SUMMARY = 7
+CAP_SUMMARY = 8
 CAP_LIST = 6
 CAP_POST = 9
 
@@ -89,7 +93,7 @@ def test_the_owner_opens_the_summary_of_a_private_season(
     aapi: AnswerApi, solo: SettingsWorld
 ) -> None:
     body = aapi.summary_ok(solo.owner, solo.code)
-    assert body["viewer"] == {"is_owner": True, "is_participant": False}
+    assert body["viewer"] == {"is_owner": True, "is_participant": False, "reveal_seen": False}
     assert body["summary"] is not None
     assert [q["question_id"] for q in body["summary"]["questions"]] == [
         solo.q_before,
@@ -107,7 +111,7 @@ def test_the_private_summary_for_the_owner_equals_the_link_summary(aapi: AnswerA
     a = aapi.summary_ok(owner, link.code)
     b = aapi.summary_ok(owner, private.code)
     assert strip_codes(a) == strip_codes(b)
-    assert b["viewer"] == {"is_owner": True, "is_participant": True}
+    assert b["viewer"] == {"is_owner": True, "is_participant": True, "reveal_seen": False}
     assert b["season"]["people_count"] == 1
 
 
@@ -148,13 +152,26 @@ def test_answer_rules_on_a_private_season_are_the_same_as_on_a_link_season(
         400,
         "invalid_answer_body",
     )
-    clock.set(solo.reveal_at)
+    clock.set(solo.reveal_at - ONE_US)
     assert_error(
-        aapi.post_answer(owner.token, solo.code, body_of(solo.q_before)), 409, "question_closed"
+        aapi.post_answer(owner.token, solo.code, body_of(solo.q_after)), 409, "question_not_open"
     )
+    assert_error(aapi.reveal_seen(owner.token, solo.code), 409, "not_revealed")
+    clock.set(solo.reveal_at)
+    # 공개 시각부터 공개 뒤 질문을 받고, 연출 본 기록을 남긴다(링크 시즌과 같다).
     aapi.answer(owner, solo.code, solo.q_after, "공개 뒤 답")
+    r = aapi.reveal_seen(owner.token, solo.code)
+    assert r.status_code == 201, r.text
+    assert aapi.summary_ok(owner, solo.code)["viewer"]["reveal_seen"] is True
+    # 공개 전 질문은 공개 후에도 받는다: 지운 뒤 다시 쓰면 201, 이미 있으면 already_answered.
+    first = next(a for a in aapi.answers_all(owner, solo.code) if a["body"] == "하나")
+    assert aapi.delete_answer(owner.token, first["id"]).status_code == 204
+    aapi.answer(owner, solo.code, solo.q_before, "공개 뒤에 다시")
+    assert_error(
+        aapi.post_answer(owner.token, solo.code, body_of(solo.q_before)), 409, "already_answered"
+    )
     items = aapi.answers_all(owner, solo.code)
-    assert sorted(a["body"] for a in items) == ["공개 뒤 답", "하나"]
+    assert sorted(a["body"] for a in items) == ["공개 뒤 답", "공개 뒤에 다시"]
 
 
 def test_the_owner_without_a_nickname_gets_nickname_required_not_404(aapi: AnswerApi) -> None:
