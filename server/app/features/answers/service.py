@@ -16,6 +16,13 @@
   같은 계정이 같은 질문에 동시에 보내도, 한 시즌에 동시에 많이 와도 "이미 답함"과 "시즌 1000개"가
   경쟁 없이 판단된다(201/409만). 계정 삭제와도 이 잠금으로 줄 선다.
   `(question_id, user_id)` 부분 UNIQUE는 `ON CONFLICT DO NOTHING`으로 받아 경쟁이 남아도 409다.
+- 공개 전·공개 판단과 혼자 시즌 판단(#172)은 시즌 행을 `FOR KEY SHARE`로 잠그고 다시 읽은
+  `reveal_at`·`visibility`·`owner_user_id`로 한다(`_locked_season`). 공개일·"누가" 바꾸기(seasons
+  기능)는 같은 행을 `FOR UPDATE`로 잠그므로, 바꾸기가 커밋 전이면 기다렸다가 바뀐 값을 읽는다.
+  답 작성과 연출 본 기록은 늘 이렇게 읽는다. 답 목록은 잠금 없이 읽은 값으로 공개로 보일 때만
+  다시 읽는다(바꾼 공개일은 늘 지금 + 1시간 뒤라 공개 전 판단은 뒤집히지 않는다. 공개 직전 목록이
+  바꾸기를 막지 않게). 잠금 순서: 계정 행 → RETA(답 작성만) → 계정 행 FOR SHARE(답 작성만) →
+  시즌 행.
 - 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(accounts 기능)는 그 행을
   바꾸므로 둘이 겹치면 한쪽이 기다리고, 새 답의 `author_nickname`은 항상 계정의 지금 닉네임이다.
 - 답 고치기·지우기(#176)는 호출자가 계정 행을 `FOR UPDATE`로 잠근 뒤 부른다
@@ -228,6 +235,29 @@ def _participant(season: Season, now: datetime, has_answer: Any, has_visible: An
         has_visible_answer=bool(has_visible),
         revealed=rules.is_revealed(reveal_at=season.reveal_at, now=now),
     )
+
+
+_PRIVATE: Final = "private"
+
+
+def _locked_season(season_id: uuid.UUID, *columns: Any) -> Select[*tuple[Any, ...]]:
+    """시즌 행을 `FOR KEY SHARE`로 잠그고 `reveal_at`·`visibility`·`owner_user_id`와 `columns`를
+    한 문장으로 읽는다. 시즌이 없거나 지운 시즌(#176)이면 행이 없다.
+
+    `columns`(하위 질의)는 이 문장의 스냅샷을 본다. 잠금을 기다린 동안 바뀐 것은 잠근 시즌 행뿐이고
+    (READ COMMITTED의 재확인으로 최신 값), 답·질문은 바꾸기가 고치지 않는다.
+    """
+    return (
+        select(Season.reveal_at, Season.visibility, Season.owner_user_id, *columns)
+        .where(Season.id == season_id, Season.deleted_at.is_(None))
+        .with_for_update(of=Season, read=True, key_share=True)
+    )
+
+
+def _hidden_from(locked: Any, user_id: uuid.UUID) -> bool:
+    """잠금 아래 다시 읽은 시즌 행이 이 계정에게 없는 것과 같은지: 혼자 시즌인데 주인이 아니다
+    (#172 "혼자 시즌의 초대 코드 경로"). 행이 없으면(지워짐) 호출자가 따로 본다."""
+    return bool(locked.visibility == _PRIVATE and locked.owner_user_id != user_id)
 
 
 def _season_answers(season_id: uuid.UUID) -> Select[uuid.UUID, uuid.UUID, bool]:
@@ -453,7 +483,9 @@ async def list_answer_page(
       결과에 나오지 않고, `limit + 1`도 이 조건 안에서 세므로 뒤에 더 있는지도 범위 안의 답만으로
       정해진다. 본문을 읽은 뒤 파이썬에서 거르지 않는다.
     - `after`는 정렬 순서의 위치다(계정·시즌·필터를 담지 않는다). 그 위치의 답이 지워졌어도 된다.
-    - `season.reveal_at`은 이미 읽은 행의 값을 쓴다.
+    - 공개 전·공개(#172): 이미 읽은 `season.reveal_at`으로 공개 전이면 그대로 공개 전이다. 공개로
+      보이면 검사 문장을 시즌 행 `FOR KEY SHARE`로 바꿔 `reveal_at`·열람 범위·주인을 다시 읽고 그
+      값으로 다시 판단한다(지워졌거나 혼자 시즌이고 주인이 아니면 `not_found`). 문장 수는 같다.
     """
     require_aware(now)
     question_ok: ColumnElement[bool] = (
@@ -461,23 +493,32 @@ async def list_answer_page(
         if question_id is not None
         else true()
     )
-    checked = (
-        await session.execute(
-            select(
-                question_ok.label("question_ok"),
-                _mine_in_season(season.id, user_id).label("has_answer"),
-                _visible_mine_in_season(season.id, user_id).label("has_visible"),
-            )
-        )
-    ).one()
+    facts = (
+        question_ok.label("question_ok"),
+        _mine_in_season(season.id, user_id).label("has_answer"),
+        _visible_mine_in_season(season.id, user_id).label("has_visible"),
+    )
+    reveal_at, owner_user_id = season.reveal_at, season.owner_user_id
+    if rules.is_revealed(reveal_at=reveal_at, now=now):
+        locked = (await session.execute(_locked_season(season.id, *facts))).one_or_none()
+        if locked is None or _hidden_from(locked, user_id):
+            return Refused("not_found")
+        checked = locked
+        reveal_at, owner_user_id = locked.reveal_at, locked.owner_user_id
+    else:
+        checked = (await session.execute(select(*facts))).one()
     if not checked.question_ok:
         return Refused("invalid_question")
     can_view = rules.can_view_season(
-        is_owner=season.owner_user_id == user_id,
-        is_participant=_participant(season, now, checked.has_answer, checked.has_visible),
+        is_owner=owner_user_id == user_id,
+        is_participant=rules.is_participant(
+            has_answer=bool(checked.has_answer),
+            has_visible_answer=bool(checked.has_visible),
+            revealed=rules.is_revealed(reveal_at=reveal_at, now=now),
+        ),
     )
     scope = rules.answer_list_scope(
-        can_view=can_view, revealed=rules.is_revealed(reveal_at=season.reveal_at, now=now)
+        can_view=can_view, revealed=rules.is_revealed(reveal_at=reveal_at, now=now)
     )
     in_scope = _scope_where(scope, user_id)
 
@@ -595,14 +636,15 @@ async def create_answer(
 
     # 잠근 뒤의 검사 값을 한 문장(스냅샷 하나)으로 읽는다. 이 문장은 잠금을 잡은 뒤 시작하므로
     # 앞서 같은 잠금을 잡았던 요청이 커밋한 답과 계정 삭제(시즌 삭제)가 모두 보인다(READ COMMITTED).
-    # 판단은 계약 순서 그대로 아래에서 한다.
+    # 시즌 행은 `FOR KEY SHARE`로 잠그고 다시 읽는다: 공개일·"누가" 바꾸기가 커밋 전이면 기다렸다가
+    # 바뀐 `reveal_at`·`visibility`로 판단한다(#172). 판단은 계약 순서 그대로 아래에서 한다.
     question_id = parse_uuid(body.get("question_id"))
     in_season = _in_season(season.id)
     checked = (
         await session.execute(
-            select(
-                # 지운 시즌(#176)도 없는 것과 같다(잠근 뒤 다시 본다).
-                exists().where(Season.id == season.id, Season.deleted_at.is_(None)).label("alive"),
+            # 지운 시즌(#176)은 행이 없다(`_locked_season`).
+            _locked_season(
+                season.id,
                 select(Question.answer_phase)
                 .where(Question.id == question_id, Question.season_id == season.id)
                 .scalar_subquery()
@@ -618,8 +660,8 @@ async def create_answer(
                 .label("n"),
             )
         )
-    ).one()
-    if not checked.alive:
+    ).one_or_none()
+    if checked is None or _hidden_from(checked, user_id):
         return Refused("not_found")
     if nickname is None:
         return Refused("nickname_required")
@@ -634,14 +676,19 @@ async def create_answer(
     if text is None:
         return Refused("invalid_answer_body")
 
-    # 7, 8. 답 받는 기간과 공개 뒤 질문의 볼 수 있는 계정(`rules.write_problem`).
+    # 7, 8. 답 받는 기간과 공개 뒤 질문의 볼 수 있는 계정(`rules.write_problem`). 잠금 아래 다시
+    # 읽은 `reveal_at`·주인으로(#172).
     can_view = rules.can_view_season(
-        is_owner=season.owner_user_id == user_id,
-        is_participant=_participant(season, now, checked.has_answer, checked.has_visible),
+        is_owner=checked.owner_user_id == user_id,
+        is_participant=rules.is_participant(
+            has_answer=bool(checked.has_answer),
+            has_visible_answer=bool(checked.has_visible),
+            revealed=rules.is_revealed(reveal_at=checked.reveal_at, now=now),
+        ),
     )
     problem = rules.write_problem(
         answer_phase=phase,
-        revealed=rules.is_revealed(reveal_at=season.reveal_at, now=now),
+        revealed=rules.is_revealed(reveal_at=checked.reveal_at, now=now),
         can_view=can_view,
     )
     if problem is not None:
@@ -843,10 +890,11 @@ async def record_reveal_seen(
     """연출 본 기록(`POST /invites/{code}/reveal-seen`). 성공이면 (기록 시각, 새로 기록했는지).
 
     1. 확인 한 문장: 시즌 행을 `FOR KEY SHARE`로 읽으며(주인, 내 답·보이는 답이 있는지, 이미 있는
-       기록 시각) 잠근다. 0행이면 시즌이 그사이 지워졌거나 지운 시즌이 된 것이라(#176)
-       `not_found`. 잠금 덕에 이 트랜잭션이 끝날 때까지 시즌이 지워지지 않으므로 아래 INSERT가
-       FK 위반(503)이 되지 않는다. `KEY SHARE`는 시즌 행의 키를 바꾸지 않는 쓰기(UPDATE)와
-       충돌하지 않는다.
+       기록 시각) 잠근다(`_locked_season`). 0행이면 시즌이 그사이 지워졌거나 지운 시즌이 된 것이라
+       (#176) `not_found`. 잠금 아래 다시 읽은 열람 범위가 혼자 시즌이고 주인이 아니어도
+       `not_found`(#172, 그사이 "누가"를 바꾼 경우). 잠금 덕에 이 트랜잭션이 끝날 때까지 시즌이
+       지워지지 않으므로 아래 INSERT가 FK 위반(503)이 되지 않는다. `KEY SHARE`는 시즌 행의 키를
+       바꾸지 않는 쓰기(UPDATE)와 충돌하지 않는다.
     2. `rules.reveal_seen_problem`(이미 기록이 있어도 규칙이 먼저다).
     3. 기록이 있으면 그 값(쓰기 없음). 없으면 `INSERT … ON CONFLICT DO NOTHING RETURNING`. 행이 오면
        새 기록이다. 안 오면 동시 요청이 먼저 넣은 것이다: 그 INSERT는 앞 트랜잭션이 커밋할 때까지
@@ -861,18 +909,15 @@ async def record_reveal_seen(
     )
     checked = (
         await session.execute(
-            select(
-                Season.owner_user_id,
-                Season.reveal_at,
+            _locked_season(
+                season.id,
                 _mine_in_season(season.id, user_id).label("has_answer"),
                 _visible_mine_in_season(season.id, user_id).label("has_visible"),
                 seen_at.label("seen_at"),
             )
-            .where(Season.id == season.id, Season.deleted_at.is_(None))
-            .with_for_update(read=True, key_share=True, of=Season)
         )
-    ).first()
-    if checked is None:
+    ).one_or_none()
+    if checked is None or _hidden_from(checked, user_id):
         return Refused("not_found")
     revealed = rules.is_revealed(reveal_at=checked.reveal_at, now=now)
     participant = rules.is_participant(

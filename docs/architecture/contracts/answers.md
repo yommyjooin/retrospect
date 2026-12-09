@@ -47,7 +47,7 @@
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나(나만 보는 답 포함).
 - (#176, C-169b) 답이 있는 질문 행은 지울 수 없다: FK `answers.question_id → questions.id`는 `ON DELETE RESTRICT`다(전에는 `CASCADE`). 그래서 답이 있는 질문의 시즌 행도 지울 수 없다(`questions.season_id`의 `CASCADE`가 막힌다). 이 계약과 계정 삭제 계약의 어느 경로도 답 행이 남은 질문·시즌 행을 지우지 않는다(계정 삭제는 내 답을 먼저 지우고, 남의 답이 남은 시즌은 지우지 않는다).
-- (#176) 마이그레이션 `0012`(리비전 id `"0012"`, `down_revision` `"0011"`): 위 FK를 `RESTRICT`로 바꾸고 `seasons.deleted_at`(seasons 계약)을 더한다. 기존 행은 `deleted_at = NULL`. `downgrade`는 FK를 `CASCADE`로 되돌리고 `deleted_at`을 지운다. 지운 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(지운 시즌이 다시 열리지 않게).
+- (#176) 마이그레이션 `0013`(리비전 id `"0013"`, `down_revision` `"0012"`, #172의 `0012_season_question_set` 다음): 위 FK를 `RESTRICT`로 바꾸고 `seasons.deleted_at`(seasons 계약)을 더한다. 기존 행은 `deleted_at = NULL`. `downgrade`는 FK를 `CASCADE`로 되돌리고 `deleted_at`을 지운다. 지운 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(지운 시즌이 다시 열리지 않게).
 - (#76 3덩어리) `Answer.is_private: bool` — NOT NULL, ORM 기본값과 DB `server_default` 모두 `false`. 답 작성은 늘 `false`로 만든다(처음부터 나만 보는 답으로 쓰는 길은 없다, flows ❓Q3-6 추천).
 - (#76 3덩어리) `Answer.created_at`은 처음 남긴 시각이다. 본문 고치기, 나만 보기, 다시 남기기, 저장 어느 것도 바꾸지 않는다(flows C-63, Q7-11).
 - (#76 3덩어리) **연출 본 기록** 표 `reveal_seen`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `seen_at`(시간대 있는 시각, NOT NULL). 기본 키 `(season_id, user_id)`. 행은 `POST /invites/{code}/reveal-seen`만 만들고, 이 계약의 어느 엔드포인트도 고치거나 지우지 않는다(답을 모두 지워도 남는다). 계정·시즌이 지워지면 함께 지워진다.
@@ -147,7 +147,7 @@
 
 "이 사람이 지금 이 답을 볼 수 있나, 이 질문에 쓸 수 있나"는 아래 순수 함수만 정한다(ADR 0008 12-07 보충, `backend.md` 0절). 인자는 키워드 인자이고 이미 읽은 값과 `now`뿐이다. DB·세션·시계·HTTP 객체를 쓰지 않고, 예외를 올리지 않는다(시간대 없는 시각은 부르는 쪽이 먼저 `503`으로 거른다). 엔드포인트는 데이터를 읽어 이 함수에 묻고, 같은 판정을 따로 다시 쓰지 않는다. 함수마다 DB 없는 테스트로 아래 표를 확인한다.
 
-- `is_revealed(*, reveal_at: datetime, now: datetime) -> bool`: `now >= reveal_at`.
+- `is_revealed(*, reveal_at: datetime, now: datetime) -> bool`: `now >= reveal_at`. seasons 계약의 `is_revealed`(#172, `app.features.seasons`가 내보냄)와 같은 판정이고 그것을 부른다(공개 판단의 정의는 하나).
 - (#176) `is_participant(*, has_answer: bool, has_visible_answer: bool, revealed: bool) -> bool`: 참여자인가(위 "용어"). 공개 전이면 `has_answer`, 공개면 `has_visible_answer`. `has_answer`는 그 시즌에 그 계정의 답이 하나라도 있나, `has_visible_answer`는 보이는 답이 하나라도 있나다(`has_visible_answer`가 `true`면 `has_answer`도 `true`. 부르는 쪽이 지킨다).
 - `can_view_season(*, is_owner: bool, is_participant: bool) -> bool`: 볼 수 있는 계정인가. `is_owner or is_participant`. (주인 없는 시즌은 `is_owner`가 늘 `false`.)
 - `can_read_answer(*, is_mine: bool, is_private: bool, can_view: bool, revealed: bool) -> bool`: 답 하나를 보는 계정에게 내려줄 수 있나(행 전체: `id`, 닉네임, `created_at`, 본문). `is_mine`이면 `true`. 아니면 `can_view and revealed and not is_private`. 공개 전에는 남의 답을 내려주지 않는다는 판정은 이 함수 한 곳에서만 한다.
@@ -373,7 +373,7 @@
 공개일 연출을 연 순간 웹이 보낸다. 연출은 계정마다 한 번이고(12-04 Q6-3), 연출을 연 순간 본 것으로 친다(12-06 12차). 연출 다시 보기는 이 요청을 보내지 않고 기록을 바꾸지 않는다.
 
 - 요청 본문은 보지 않는다.
-- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`, 볼 수 있는 계정이 아니면 `403 not_participant`.
+- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙: 혼자 시즌은 그 주인에게만 찾아진다, #172) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`, 볼 수 있는 계정이 아니면 `403 not_participant`.
 - 성공:
   - 이 시즌과 보는 계정의 `reveal_seen` 행이 없으면 `seen_at = clock()`으로 만들고 `201 {"reveal_seen_at": str}`(그 값).
   - 이미 있으면 바꾸지 않고 `200 {"reveal_seen_at": str}`(처음 기록한 값).

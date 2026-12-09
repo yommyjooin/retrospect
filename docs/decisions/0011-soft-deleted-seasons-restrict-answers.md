@@ -6,7 +6,7 @@
 
 ## 맥락
 
-시즌 지우기가 남의 답까지 지우면 다이어리(다음 작업)에서 그 사람의 답이 사라진다. 대표 결정은 "시즌을 지워도 각자의 답은 남는다"다. 지금 스키마는 `answers.question_id → questions.id`가 `ON DELETE CASCADE`이고 `questions.season_id → seasons.id`도 CASCADE라, 시즌 행 하나를 지우는 SQL(앱이든 사람이든)이 그 시즌의 모든 답을 소리 없이 지운다. 지운 답은 되돌릴 수 없으므로 시즌 지우기 엔드포인트를 만들기 전에 데이터 모양을 정한다(계약 `contracts/answers.md` "데이터", `contracts/seasons.md` "지운 시즌", 마이그레이션 0012).
+시즌 지우기가 남의 답까지 지우면 다이어리(다음 작업)에서 그 사람의 답이 사라진다. 대표 결정은 "시즌을 지워도 각자의 답은 남는다"다. 지금 스키마는 `answers.question_id → questions.id`가 `ON DELETE CASCADE`이고 `questions.season_id → seasons.id`도 CASCADE라, 시즌 행 하나를 지우는 SQL(앱이든 사람이든)이 그 시즌의 모든 답을 소리 없이 지운다. 지운 답은 되돌릴 수 없으므로 시즌 지우기 엔드포인트를 만들기 전에 데이터 모양을 정한다(계약 `contracts/answers.md` "데이터", `contracts/seasons.md` "지운 시즌", 마이그레이션 0013).
 
 ## 선택지
 
@@ -21,7 +21,7 @@
 - `seasons.deleted_at timestamptz NULL`. NULL이 아니면 지운 시즌이다. 초대 코드 경로(`/invites/{code}`, `/invites/{code}/*`), `GET /seasons/{id}`, `GET /seasons` 목록에서 누구에게나(주인 포함) 없는 것과 같다. 한 번 채운 값은 어떤 엔드포인트로도 NULL로 돌아가지 않는다. 인덱스는 두지 않는다(거르기는 늘 다른 조건으로 찾은 행에서 한다).
 - `fk_answers_question_id_questions`는 `ON DELETE RESTRICT`(같은 이름으로 다시 만듦). `questions.season_id`의 CASCADE는 그대로라 답 없는 시즌·질문은 지금처럼 지워진다.
 - 지운 시즌의 내 답은 고치고 지울 수 있다(`PATCH`·`DELETE /answers/{id}`, 마지막 보이는 답 규칙 없이, C-176a).
-- 0012 `downgrade`는 지운 시즌이 하나라도 있으면 실패한다(내리면 지운 시즌이 다시 열린다).
+- 0013 `downgrade`는 지운 시즌이 하나라도 있으면 실패한다(내리면 지운 시즌이 다시 열린다).
 
 ## 결과
 

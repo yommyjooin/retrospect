@@ -22,7 +22,7 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const MINE = [
 	{ question: 0, body: '뜨개질하다 웃었다' },
-	{ question: 1, body: '창문 열기', private: true }
+	{ question: 1, body: '창문 열기', is_private: true }
 ];
 
 test.describe('questions tab (2-1, 4-5)', () => {

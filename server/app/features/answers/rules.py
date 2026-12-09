@@ -15,11 +15,13 @@ from datetime import datetime
 from typing import Literal
 
 from app.features.seasons import AFTER_REVEAL
+from app.features.seasons import is_revealed as _season_is_revealed
 
 
 def is_revealed(*, reveal_at: datetime, now: datetime) -> bool:
-    """공개인가. 공개일과 정확히 같은 시각은 공개다."""
-    return now >= reveal_at
+    """공개인가. 공개일과 정확히 같은 시각은 공개다. 정의는 seasons 기능의 `is_revealed` 하나다
+    (#172, 같은 판정을 두 곳에 두지 않는다)."""
+    return _season_is_revealed(reveal_at, now)
 
 
 def is_participant(*, has_answer: bool, has_visible_answer: bool, revealed: bool) -> bool:

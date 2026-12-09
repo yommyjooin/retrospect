@@ -1,6 +1,6 @@
 """지운 시즌(`seasons.deleted_at`)을 더하고 답의 질문 FK를 `ON DELETE RESTRICT`로 바꾼다
 
-계약: docs/architecture/contracts/answers.md "데이터"(FK RESTRICT, 마이그레이션 `0012`, #176),
+계약: docs/architecture/contracts/answers.md "데이터"(FK RESTRICT, 마이그레이션 `0013`, #176),
 contracts/seasons.md "지운 시즌".
 
 **잠금: `seasons`, `questions`, `answers` 세 표 모두 ACCESS EXCLUSIVE를 커밋까지 잡는다**(db-reviewer
@@ -18,10 +18,10 @@ contracts/seasons.md "지운 시즌".
 - `deleted_at`은 기본값 없는 NULL 열이라 메타데이터만 바뀐다(행을 다시 쓰지 않는다). 인덱스·CHECK 없음.
 - 내리기: 지운 시즌이 하나라도 있으면 실패하고 아무것도 바꾸지 않는다(지운 시즌이 다시 열리지 않게,
   계약). 오류 문구에는 개수만 담는다. 지운 시즌이 없으면 잃는 값이 없다.
-- 배포: 0012 먼저 → 새 코드. 옛 코드는 `deleted_at`을 모르지만 지운 시즌을 만드는 길이 아직 없다.
+- 배포: 0013 먼저 → 새 코드. 옛 코드는 `deleted_at`을 모르지만 지운 시즌을 만드는 길이 아직 없다.
 
-Revision ID: 0012
-Revises: 0011
+Revision ID: 0013
+Revises: 0012
 Create Date: 2026-12-09 00:00:00
 """
 
@@ -30,8 +30,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0012"
-down_revision: str | None = "0011"
+revision: str = "0013"
+down_revision: str | None = "0012"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -57,14 +57,14 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     if op.get_context().as_sql:
-        raise RuntimeError("0012 내리기는 지운 시즌을 세므로 --sql(오프라인)로 만들 수 없다.")
+        raise RuntimeError("0013 내리기는 지운 시즌을 세므로 --sql(오프라인)로 만들 수 없다.")
     _lock()
     deleted = op.get_bind().scalar(
         sa.text("SELECT count(*) FROM seasons WHERE deleted_at IS NOT NULL")
     )
     if deleted:
         raise RuntimeError(
-            f"0012: {deleted} deleted season(s) exist; downgrading would open them again. "
+            f"0013: {deleted} deleted season(s) exist; downgrading would open them again. "
             "Restore or remove them first."
         )
     _answer_question_fk("CASCADE")

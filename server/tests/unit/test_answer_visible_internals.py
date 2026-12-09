@@ -1,5 +1,5 @@
 """#176 구현 세부: 고치기·지우기의 사실 읽기(`find_my_answer`), 계정 잠금 아래의 다시 읽기, 잠금
-순서, 쿼리 수, 지운 시즌 거르기, 0012 내리기 오류 문구.
+순서, 쿼리 수, 지운 시즌 거르기, 0013 내리기 오류 문구.
 
 계약 동작(검사 순서, 409 응답, 경합 결과, 404 구분 불가)은 인수 테스트가 지킨다. 여기서는 그 동작을
 받치는 구현 선택을 결정적으로 본다.
@@ -296,24 +296,24 @@ async def test_answering_a_season_deleted_meanwhile_is_not_found(sm: SM) -> None
     assert got == answering.Refused("not_found")
 
 
-# ---------------------------------------------------------------- 0012 내리기 오류 문구
+# ---------------------------------------------------------------- 0013 내리기 오류 문구
 
 
-def _migration_0012() -> Any:
+def _migration_0013() -> Any:
     path = (
         Path(__file__).resolve().parents[2]
-        / "migrations/versions/0012_deleted_seasons_restrict_answers.py"
+        / "migrations/versions/0013_deleted_seasons_restrict_answers.py"
     )
-    spec = importlib.util.spec_from_file_location("m0012", path)
+    spec = importlib.util.spec_from_file_location("m0013", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def test_0012_downgrade_locks_all_three_tables_first_and_names_only_the_count() -> None:
-    module = _migration_0012()
-    assert module.revision == "0012" and module.down_revision == "0011"
+def test_0013_downgrade_locks_all_three_tables_first_and_names_only_the_count() -> None:
+    module = _migration_0013()
+    assert module.revision == "0013" and module.down_revision == "0012"
     executed: list[str] = []
 
     class _Bind:
@@ -336,15 +336,15 @@ def test_0012_downgrade_locks_all_three_tables_first_and_names_only_the_count() 
     module.op = _Op()
     with pytest.raises(RuntimeError) as info:
         module.downgrade()
-    assert str(info.value).startswith("0012: 3 deleted season(s) exist")
+    assert str(info.value).startswith("0013: 3 deleted season(s) exist")
     assert executed == [
         "SET LOCAL lock_timeout = '5s'",
         "LOCK TABLE seasons, questions, answers IN ACCESS EXCLUSIVE MODE",
     ]
 
 
-def test_0012_upgrade_locks_all_three_tables_before_changing_anything() -> None:
-    module = _migration_0012()
+def test_0013_upgrade_locks_all_three_tables_before_changing_anything() -> None:
+    module = _migration_0013()
     calls: list[str] = []
 
     class _Op:
