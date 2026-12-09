@@ -634,6 +634,53 @@
         "title": "NicknameSuggestions",
         "type": "object"
       },
+      "QuestionSetOption": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "key": {
+            "enum": [
+              "year_end",
+              "n_day_challenge",
+              "relationship",
+              "custom"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "questions": {
+            "description": "2단계에 미리 채우는 공개 전 질문, 순서대로",
+            "items": {
+              "type": "string"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "reveal_question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "3단계 공개일 질문에 미리 채우는 문장",
+            "title": "Reveal Question"
+          }
+        },
+        "required": [
+          "key",
+          "available",
+          "questions",
+          "reveal_question"
+        ],
+        "title": "QuestionSetOption",
+        "type": "object"
+      },
       "QuestionSummary": {
         "additionalProperties": false,
         "properties": {
@@ -705,6 +752,12 @@
       "SeasonDetail": {
         "additionalProperties": false,
         "properties": {
+          "contribute_closes_at": {
+            "description": "질문 보태기 마감 = reveal_at - 72시간",
+            "format": "date-time",
+            "title": "Contribute Closes At",
+            "type": "string"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -724,6 +777,23 @@
           "object_type": {
             "const": "tree",
             "title": "Object Type",
+            "type": "string"
+          },
+          "past_season_at": {
+            "description": "지난 시즌 전환 시각 = reveal_at + 14일",
+            "format": "date-time",
+            "title": "Past Season At",
+            "type": "string"
+          },
+          "question_set": {
+            "description": "시즌을 만들 때 고른 질문 세트(기록)",
+            "enum": [
+              "year_end",
+              "n_day_challenge",
+              "relationship",
+              "custom"
+            ],
+            "title": "Question Set",
             "type": "string"
           },
           "questions": {
@@ -770,12 +840,45 @@
           "theme",
           "object_type",
           "visibility",
+          "question_set",
           "reveal_at",
+          "contribute_closes_at",
+          "past_season_at",
           "created_at",
           "invite_code",
           "questions"
         ],
         "title": "SeasonDetail",
+        "type": "object"
+      },
+      "SeasonOptions": {
+        "additionalProperties": false,
+        "properties": {
+          "default_reveal_time": {
+            "description": "공개일 단계에서 처음 골라진 시각(HH:MM, 24시간)",
+            "title": "Default Reveal Time",
+            "type": "string"
+          },
+          "question_sets": {
+            "description": "1단계 카드 순서",
+            "items": {
+              "$ref": "#/components/schemas/QuestionSetOption"
+            },
+            "title": "Question Sets",
+            "type": "array"
+          },
+          "time_zone": {
+            "description": "IANA 시간대 이름",
+            "title": "Time Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question_sets",
+          "default_reveal_time",
+          "time_zone"
+        ],
+        "title": "SeasonOptions",
         "type": "object"
       },
       "SeasonPage": {
@@ -3204,6 +3307,24 @@
         "summary": "Post Profile"
       }
     },
+    "/season-options": {
+      "get": {
+        "operationId": "season_options_season_options_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonOptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Season Options"
+      }
+    },
     "/seasons": {
       "get": {
         "operationId": "list_mine_seasons_get",
@@ -3291,6 +3412,22 @@
             "application/json": {
               "schema": {
                 "properties": {
+                  "question_set": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "year_end",
+                          "relationship",
+                          "custom"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다"
+                  },
                   "questions": {
                     "items": {
                       "anyOf": [
@@ -3340,6 +3477,21 @@
                   "title": {
                     "description": "앞뒤 공백을 지운 1-40자",
                     "type": "string"
+                  },
+                  "visibility": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "link",
+                          "private"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "없거나 null이면 link"
                   }
                 },
                 "required": [
@@ -3373,7 +3525,7 @@
                 }
               }
             },
-            "description": "`invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`"
+            "description": "`invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`"
           },
           "401": {
             "content": {
@@ -3503,6 +3655,246 @@
           }
         },
         "summary": "Detail"
+      }
+    },
+    "/seasons/{season_id}/reveal-at": {
+      "put": {
+        "operationId": "change_reveal_at_seasons__season_id__reveal_at_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "title": "Season Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "reveal_at": {
+                    "description": "UTC 오프셋 포함 ISO 8601. 지금 + 1시간 이상, 지금 + 365일 이하",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "reveal_at"
+                ],
+                "title": "RevealAtChange",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_reveal_at`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_revealed`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Change Reveal At"
+      }
+    },
+    "/seasons/{season_id}/visibility": {
+      "put": {
+        "operationId": "change_visibility_seasons__season_id__visibility_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "title": "Season Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "visibility": {
+                    "enum": [
+                      "link",
+                      "private"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "visibility"
+                ],
+                "title": "VisibilityChange",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_visibility`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_revealed`, `others_answered`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Change Visibility"
       }
     }
   }

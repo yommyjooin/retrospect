@@ -131,7 +131,11 @@ allowed_importers = ["app.features.auth"]
 [[tool.importlinter.contracts]]
 name = "seasons 내부 모듈은 seasons 안에서만"
 type = "protected"
-protected_modules = ["app.features.seasons.api", "app.features.seasons.service"]
+protected_modules = [
+    "app.features.seasons.api",
+    "app.features.seasons.rules",
+    "app.features.seasons.service",
+]
 allowed_importers = ["app.features.seasons"]
 
 [[tool.importlinter.contracts]]
@@ -201,7 +205,7 @@ source = ["app"]
 # 핵심 규칙 모듈만 뮤테이션한다. 테스트가 alembic을 쓰므로 마이그레이션도 복사한다.
 # 모든 테스트가 DB 하나를 공유하므로 반드시 --max-children 1 로 실행한다.
 source_paths = ["app/"]
-# #46: 규칙 모듈은 코어(locks, clock, limits, text)와 기능별 service.py다. app/core/http.py와
+# #46: 규칙 모듈은 코어(locks, clock, limits, text)와 기능별 service.py·rules.py(#172)다. app/core/http.py와
 # app/core/openapi.py는 옮기기 전(app/api/*)처럼 대상 밖이다.
 # app/features/auth/web_session.py: 인증 출처·CSRF·쿠키 규칙(#80). 보안 규칙이라 함께 뮤테이션한다.
 # app/features/*/rules.py: 보고 쓸 수 있나 판정 규칙(#76 3덩어리, backend.md 0절). 공개 전 답을 지키는

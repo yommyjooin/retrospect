@@ -78,6 +78,8 @@ export const authHandlers = [
 		state.nickname = tail === '0000' ? '털실' : null;
 		state.icon = tail === '0000' ? icon(1, 1, 2) : null;
 		state.mine = [];
+		state.lastSummaryAt = null;
+		state.revealSeen = {};
 		state.batches = 0;
 		state.candidatesLimited = tail === '4204';
 		state.iconTakenOnce = false;

@@ -26,7 +26,7 @@ export type Answer = {
 	created_at: string;
 	body: string | null;
 	is_mine: boolean;
-	/** 나만 보는 답(#168 임시 이름, 내 답에서만 true) */
+	/** 나만 보는 답(계약 AnswerItem.is_private, 내 답에서만 true) */
 	is_private: boolean;
 };
 
@@ -69,8 +69,10 @@ export const state = {
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false,
-	/** 참여자의 시즌 요약을 이미 한 번 줬다(새 답 반짝임 흉내, #168) */
-	newAnswersShown: false,
+	/** 참여자에게 마지막으로 시즌 요약을 준 시각(ms). null이면 아직 처음(새 답 반짝임 흉내, #190) */
+	lastSummaryAt: null as number | null,
+	/** 연출 본 기록: 정규화한 초대 코드 → reveal_seen_at(계약 answers POST /invites/{code}/reveal-seen, #190) */
+	revealSeen: {} as Record<string, string>,
 	/** 로그인 방법(#30). 카카오 계정이면 kakaoMember가 회원번호 자리(모의 이름) */
 	loginMethod: 'phone' as 'phone' | 'kakao',
 	maskedPhone: '010-****-0000' as string | null,
