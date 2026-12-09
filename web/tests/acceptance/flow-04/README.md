@@ -144,7 +144,7 @@
 | SeasonDetail `transition_at` | `past_season_at` | `fake-api.ts` SeasonDetail, 시드 `pastSeasonAt` |
 | (없음) | SeasonDetail `contribute_closes_at`(= 공개 − 72시간) | `fake-api.ts` |
 | ★`PATCH /seasons/{id}` `{reveal_at}` | `PUT /seasons/{id}/reveal-at` `{reveal_at}` | `fake-api.ts`, `manage.e2e.ts` "changing the reveal date" 두 테스트(본문 키가 `reveal_at` 하나인지·PATCH 없음을 더 본다, 거절 테스트는 요청이 갔는지 본다) |
-| ★`PATCH /seasons/{id}` `{visibility}` | `PUT /seasons/{id}/visibility` `{visibility}` | `fake-api.ts`, `manage.e2e.ts` "who can enter" 세 테스트(본문을 `toEqual`로) |
+| ★`PATCH /seasons/{id}` `{visibility}` | `PUT /seasons/{id}/visibility` `{visibility}` | `fake-api.ts`, `manage.e2e.ts` "who can enter" 세 테스트(본문을 `toEqual`로, 거절 테스트는 PUT이 갔는지 본다) |
 | ★`PATCH /seasons/{id}` `{transition_at}` | ★`PATCH /seasons/{id}` `{past_season_at}`(계약 없음, 응답 이름에 맞춘 임시) | `fake-api.ts` |
 | ★`POST /seasons` `visibility`·`question_set` | 계약 그대로(그 밖의 값 `400 invalid_visibility`·`invalid_question_set`) | `fake-api.ts` |
 | ★`POST /seasons` 질문은 객체만 | 문자열 항목도 받음(answers 계약). ★`zone`은 그대로 임시 | `fake-api.ts` |

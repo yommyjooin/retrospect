@@ -203,6 +203,7 @@ test.describe('who can enter', () => {
 		const sheet = dialog(page);
 		await sheet.getByRole('radio', { name: /^나만/ }).click();
 		await sheet.getByRole('button', { name: '저장', exact: true }).click();
+		await expect.poll(() => api.callsTo('PUT /seasons/{id}/visibility').length).toBe(1);
 		await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /\S/ }).first()).toBeVisible();
 		expect(api.season.visibility).toBe('link');
 		await expect(page.getByText('이제 나만 보는 시즌이에요')).toHaveCount(0);
