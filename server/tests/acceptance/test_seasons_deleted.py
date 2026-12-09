@@ -3,10 +3,11 @@
 `PATCH`·`DELETE /answers/{id}`의 지운 시즌(C-176a), `contracts/accounts-delete.md` 2.
 
 - `Season.deleted_at`이 `NULL`이 아니면 지운 시즌. 아래 어느 경로에서도 열리지 않는다(시즌 주인
-  포함, 구분할 수 없는 `404 not_found`): `GET /seasons/{id}`, `GET /invites/{code}`,
-  `/invites/{code}/summary`·`answers`(GET·POST)·`reveal-seen`. `GET /seasons`에 나오지 않고
-  `next_cursor`도 지운 시즌을 세지 않는다. (`PUT /seasons/{id}/reveal-at`·`visibility`는 main에
-  아직 없어 이 파일에서 다루지 않는다.)
+  포함, 구분할 수 없는 `404 not_found`): `GET /seasons/{id}`, `PUT /seasons/{id}/reveal-at`,
+  `PUT /seasons/{id}/visibility`, `GET /invites/{code}`, `/invites/{code}/summary`·`answers`
+  (GET·POST)·`reveal-seen`. `GET /seasons`에 나오지 않고 `next_cursor`도 지운 시즌을 세지 않는다.
+  두 `PUT`은 공개 전 시즌으로만 본다(공개 후에는 검사 순서 3의 `409 season_revealed`와 어느 쪽이
+  먼저인지 계약이 지운 시즌을 2에 넣어 적지 않았다).
 - 시즌 행·이름·질문 행·질문 글·답 행은 그대로 남는다.
 - 쓴 계정의 `PATCH`·`DELETE`는 받고 `hide_problem`이 들지 않는다(공개 후 마지막 보이는 답도).
 - 답이 있는 질문·시즌 행은 SQL로 지울 수 없다(FK `answers.question_id` `ON DELETE RESTRICT`).
@@ -50,6 +51,7 @@ from tests.acceptance.support_private import (
     build_private_world_kit,
     reveal_seen_rows,
 )
+from tests.acceptance.support_settings import make_world, stored_season
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 from tests.acceptance.support_visible import (
     answer_rows_of_season,
@@ -170,6 +172,53 @@ async def test_the_owner_gets_404_for_a_deleted_season_by_id(
     r = aapi.get_season(pw.owner.token, pw.season_id)
     assert_error(r, 404, "not_found")
     assert comparable(r) == comparable(aapi.get_season(pw.owner.token, str(uuid.uuid4())))
+
+
+SETTINGS_WHEN = [
+    pytest.param(timedelta(0), id="made-now"),
+    pytest.param(timedelta(days=2) - ONE_US, id="1us-before-reveal"),
+]
+
+
+def put_settings(aapi: AnswerApi, token: str, season_id: str, which: str) -> Any:
+    if which == "reveal-at":
+        when = aapi.clock() + timedelta(days=5)
+        return aapi.put_reveal_at(token, season_id, {"reveal_at": when.isoformat()})
+    value = which.removeprefix("visibility-")
+    return aapi.put_visibility(token, season_id, {"visibility": value})
+
+
+SETTINGS_PUTS = ["reveal-at", "visibility-private", "visibility-link"]
+
+
+@pytest.mark.parametrize("which", SETTINGS_PUTS)
+@pytest.mark.parametrize("delta", SETTINGS_WHEN)
+async def test_the_owner_cannot_change_reveal_at_or_visibility_of_a_deleted_season(
+    aapi: AnswerApi, auth_db: Any, which: str, delta: timedelta
+) -> None:
+    sw = make_world(aapi)  # 공개일 = 만든 시각 + 2일, visibility "link", 답 없음
+    await delete_season(auth_db, aapi, sw.id)
+    before = await stored_season(auth_db, sw.id)
+    if delta:
+        aapi.clock.set(aapi.clock() + delta)
+        aapi.relogin(sw.owner)
+    r = put_settings(aapi, sw.owner.token, sw.id, which)
+    assert_error(r, 404, "not_found")
+    assert comparable(r) == comparable(put_settings(aapi, sw.owner.token, str(uuid.uuid4()), which))
+    after = await stored_season(auth_db, sw.id)
+    assert after == before
+    assert (after["reveal_at"], after["visibility"]) == (before["reveal_at"], "link")
+    assert after["deleted_at"] is not None
+
+
+@pytest.mark.parametrize("which", SETTINGS_PUTS)
+async def test_the_same_settings_put_succeeds_before_the_season_is_deleted(
+    aapi: AnswerApi, auth_db: Any, which: str
+) -> None:
+    """대조군: 위 404는 지운 시즌이어서이지 본문·인증 때문이 아니다."""
+    sw = make_world(aapi)
+    r = put_settings(aapi, sw.owner.token, sw.id, which)
+    assert r.status_code == 200, r.text
 
 
 async def test_only_the_deleted_season_is_hidden(
