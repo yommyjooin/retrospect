@@ -52,6 +52,15 @@
 - `question_set`을 저장하는 까닭: 시즌 관리·다이어리에서 이 시즌이 어느 세트로 시작했는지 보이고, n일 챌린지(로드맵 22, 하루에 한 질문씩 열림)가 시즌마다 세트를 알아야 하며, 질문 세트별 사용을 셀 수 있다. 지금 이 값을 읽는 화면 규칙은 없다.
 - 질문 보태기 마감·지난 시즌 전환 시각은 저장하지 않는다(`SeasonDetail`에서 `reveal_at`으로 계산).
 
+### 지운 시즌 (#176, C-169b, 12-05·12-07 #169 대표 결정 "시즌을 지워도 각자의 다이어리에는 자기 답이 남는다")
+
+- `Season.deleted_at: datetime | None` — 시간대 있는 시각, 처음에는 `NULL`. `NULL`이 아니면 **지운 시즌**이다. 마이그레이션은 `contracts/answers.md`의 `0012`.
+- 지운 시즌의 시즌 행·이름·질문 행·질문 글·그 시즌의 답 행은 남는다(답이 있는 질문·시즌 행은 DB가 지우지 못하게 한다, answers 계약 "데이터"). 다이어리(다음 작업)가 지운 시즌 묶음을 그리는 바탕이다.
+- 지운 시즌은 아래 어느 경로에서도 열리지 않는다(시즌 주인 포함, 어느 경우인지 구분할 수 없는 `404 not_found`): `GET /seasons/{season_id}`, `PUT /seasons/{season_id}/reveal-at`, `PUT /seasons/{season_id}/visibility`, `GET /invites/{code}`, answers 계약의 `/invites/{code}/*`. `GET /seasons` 목록에 나오지 않는다(`next_cursor`도 지운 시즌을 세지 않는다).
+- 지운 시즌의 `invite_code`는 그대로 남고 다른 시즌에 다시 쓰지 않는다(UNIQUE 그대로).
+- `deleted_at`을 채우는 엔드포인트(시즌 지우기)는 이 계약에 아직 없다(flows 10절, ❓Q10-12 A). 그때 무엇을 함께 지우는지(남이 보탠 질문 등, Q10-9)는 그 계약이 정한다. 한 번 채운 `deleted_at`은 이 계약의 어떤 엔드포인트로도 `NULL`이 되지 않는다.
+- 계정 삭제(`contracts/accounts-delete.md`)의 "지울 시즌" 판정은 `deleted_at`과 상관없다.
+
 ## 공통
 
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
