@@ -23,10 +23,10 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Final, Literal
+from typing import Any, Final, Literal, Protocol
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
@@ -75,6 +75,14 @@ _PAGE_DEFAULT = 20
 _PAGE_MAX = 50
 
 
+class _PeopleCount(Protocol):
+    """answers 기능의 `people_count(session, season, *, now)` 모양(#176에서 `now` 추가)."""
+
+    def __call__(
+        self, session: AsyncSession, season: Season, *, now: datetime
+    ) -> Awaitable[int]: ...
+
+
 @dataclass(frozen=True)
 class SeasonDeps:
     """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.seasons`는 None."""
@@ -82,8 +90,8 @@ class SeasonDeps:
     sessionmaker: async_sessionmaker[AsyncSession]
     clock: Clock
     invite_code_factory: service.CodeFactory
-    # 함께한 사람 수(answers 기능의 `people_count`). `app.main`이 넣는다.
-    people_count: Callable[[AsyncSession, Season], Awaitable[int]]
+    # 함께한 사람 수(answers 기능의 `people_count`, 공개 전후로 정의가 다르다). `app.main`이 넣는다.
+    people_count: _PeopleCount
 
 
 seasons_router = APIRouter(prefix="/seasons")
@@ -370,7 +378,8 @@ async def open_invite(request: Request, code: str) -> Response:
         # 예외면 여기서 올라가 503이다(#137). 같은 값을 공개일 질문 숨기기와 이벤트에 쓴다.
         now = require_aware(deps.clock())
         view = await service.view_of(session, season, now)
-        shown = invite_season(view, await deps.people_count(session, season), owner_nickname)
+        people = await deps.people_count(session, season, now=now)
+        shown = invite_season(view, people, owner_nickname)
         phase = "after_reveal" if now >= season.reveal_at else "before_reveal"
         return shown, season.id, phase
 

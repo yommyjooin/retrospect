@@ -174,8 +174,8 @@ class Season(Base):
     invite_code: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     created_at: Mapped[datetime] = _created_at()
     # 지운 시즌(#176, 0012, seasons 계약 "지운 시즌"). NULL이 아니면 어느 경로에서도 열리지 않는다.
-    # 행·질문·답은 남는다. 인덱스 없음: 거르기는 늘 다른 조건(초대 코드, id, 주인 목록)으로 찾은 행에서
-    # 한다.
+    # 행·질문·답은 남는다. 인덱스 없음: 거르기는 늘 다른 조건(초대 코드, id, 주인 목록)으로 찾은
+    # 행에서 한다.
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 

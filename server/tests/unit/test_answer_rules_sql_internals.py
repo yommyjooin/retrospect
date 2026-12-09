@@ -1,6 +1,9 @@
-"""판정 규칙(`app.features.answers.rules`)을 SQL로 옮긴 곳이 규칙과 같은지 DB로 묶는다(#76 3덩어리).
+"""판정 규칙(`app.features.answers.rules`)을 SQL로 옮긴 곳이 규칙과 같은지 DB로 묶는다(#76 3덩어리,
+#176).
 
 - 시즌 요약 `_viewer_facts`의 볼 수 있는 계정 식(`_can_view_sql`) = `rules.can_view_season`.
+- 참여자 행 식(`_participation_row`)으로 고른 계정 = `rules.is_participant`가 참인 계정(#176). 시즌
+  요약의 `participants`·`people_count`와 파이썬의 `participant`가 같은 집합을 본다.
 - 답 목록 범위 WHERE(`_scope_where`)에 드는 답 = `rules.can_read_answer`가 참인 답.
 - PATCH 본문 검사(`_patch_fields`)의 표, `update_answer`가 준 키만 바꾸는 것.
 - 연출 본 기록: 확인 문장이 시즌 행을 `FOR KEY SHARE OF seasons`로 읽는 것, 그사이 지워진 시즌은
@@ -66,8 +69,11 @@ async def test_the_summary_viewable_sql_is_can_view_season(
     assert got is rules.can_view_season(is_owner=is_owner, is_participant=is_participant)
 
 
+@pytest.mark.parametrize("now", [T0 - US, T0], ids=["before", "at-reveal"])
 @pytest.mark.parametrize("who", ["owner", "private-only", "shared", "stranger", "deleted-all"])
-async def test_summary_gives_people_exactly_when_can_view_season(sm: SM, who: str) -> None:
+async def test_summary_gives_people_exactly_when_can_view_season(
+    sm: SM, who: str, now: datetime
+) -> None:
     owner = await _user(sm, "owner")
     viewer = owner if who == "owner" else await _user(sm, "viewer")
     season, q1, _ = await _season(sm, owner)
@@ -86,10 +92,104 @@ async def test_summary_gives_people_exactly_when_can_view_season(sm: SM, who: st
         async with sm.begin() as s:
             await s.execute(delete(Answer).where(Answer.user_id == viewer))
     async with sm() as s:
-        result = await answering.read_summary(s, season, viewer, T0)
+        result = await answering.read_summary(s, season, viewer, now)
     expected = rules.can_view_season(is_owner=result.is_owner, is_participant=result.participant)
     assert (result.summary is not None) is expected
-    assert result.participant is (who in ("private-only", "shared"))
+    revealed = rules.is_revealed(reveal_at=T0, now=now)
+    assert result.participant is rules.is_participant(
+        has_answer=who in ("private-only", "shared"),
+        has_visible_answer=who == "shared",
+        revealed=revealed,
+    )
+
+
+# ---------------------------------------------------------------- 참여자 행 식 = is_participant
+
+# 계정별 답 모양: 질문 둘에 (없음 | 보이는 답 | 나만 보는 답).
+SHAPES: dict[str, tuple[bool | None, bool | None]] = {
+    "none": (None, None),
+    "all-private": (True, True),
+    "one-private": (True, None),
+    "mixed": (True, False),
+    "all-visible": (False, False),
+    "one-visible": (None, False),
+}
+
+
+async def _shaped_season(sm: SM, owner: uuid.UUID | None) -> tuple[Season, dict[uuid.UUID, str]]:
+    """`SHAPES`마다 계정 하나와 그 모양의 답. 계정 id → 모양 이름."""
+    season, q1, q2 = await _season(sm, owner)
+    users: dict[uuid.UUID, str] = {}
+    for shape, privacy in SHAPES.items():
+        uid = await _user(sm, f"u-{shape}")
+        users[uid] = shape
+        async with sm.begin() as s:
+            for q, private in zip((q1, q2), privacy, strict=True):
+                if private is not None:
+                    s.add(
+                        Answer(
+                            question_id=q,
+                            author_nickname=f"u-{shape}",
+                            user_id=uid,
+                            body="b",
+                            is_private=private,
+                        )
+                    )
+    return season, users
+
+
+def _rule_participants(users: dict[uuid.UUID, str], revealed: bool) -> set[uuid.UUID]:
+    out = set()
+    for uid, shape in users.items():
+        privacy = [p for p in SHAPES[shape] if p is not None]
+        if rules.is_participant(
+            has_answer=bool(privacy),
+            has_visible_answer=any(p is False for p in privacy),
+            revealed=revealed,
+        ):
+            out.add(uid)
+    return out
+
+
+@pytest.mark.parametrize("revealed", BOOLS)
+async def test_the_participation_row_sql_selects_exactly_is_participant(
+    sm: SM, revealed: bool
+) -> None:
+    season, users = await _shaped_season(sm, None)
+    sa = answering._season_answers(season.id).subquery()
+    stmt = select(sa.c.user_id).where(answering._participation_row(revealed, sa.c.is_private))
+    async with sm() as s:
+        got = set((await s.execute(stmt)).scalars())
+    assert got == _rule_participants(users, revealed)
+
+
+@pytest.mark.parametrize("now", [T0 - US, T0, T0 + timedelta(days=365)])
+@pytest.mark.parametrize("with_owner", BOOLS)
+async def test_summary_participants_and_people_count_follow_is_participant(
+    sm: SM, now: datetime, with_owner: bool
+) -> None:
+    owner = await _user(sm, "zz-owner") if with_owner else None
+    season, users = await _shaped_season(sm, owner)
+    revealed = rules.is_revealed(reveal_at=T0, now=now)
+    expected = {f"u-{users[u]}" for u in _rule_participants(users, revealed)}
+    if with_owner:
+        expected.add("zz-owner")
+    async with sm() as s:
+        count = await answering.people_count(s, season, now=now)
+        for uid, shape in users.items():
+            result = await answering.read_summary(s, season, uid, now)
+            assert result.people_count == count == len(expected)
+            privacy = [p for p in SHAPES[shape] if p is not None]
+            assert result.participant is rules.is_participant(
+                has_answer=bool(privacy),
+                has_visible_answer=any(p is False for p in privacy),
+                revealed=revealed,
+            ), shape
+            if result.summary is not None:
+                assert {p.nickname for p in result.summary.participants} == expected
+                assert [q.has_mine for q in result.summary.questions] == [
+                    p is not None for p in SHAPES[shape]
+                ]
 
 
 # ---------------------------------------------------------------- 답 목록 범위 = can_read_answer
@@ -118,23 +218,16 @@ async def test_the_list_where_selects_exactly_the_readable_answers(
                 rows[a.id] = (user_id == me, private)
     scope = rules.answer_list_scope(can_view=can_view, revealed=revealed)
     where = answering._scope_where(scope, me)
-    if where is None:
-        # 범위 "none": 볼 수 있는 계정이 아니다. 계약상 그 계정의 답은 없으므로 남의 답만 본다.
-        assert not can_view
-        selected: set[uuid.UUID] = set()
-        candidates = {i for i, (mine, _) in rows.items() if not mine}
-    else:
-        async with sm() as s:
-            selected = set((await s.execute(select(Answer.id).where(where))).scalars())
-        candidates = set(rows)
+    async with sm() as s:
+        selected = set((await s.execute(select(Answer.id).where(where))).scalars())
     readable = {
         i
-        for i in candidates
+        for i, (mine, private) in rows.items()
         if rules.can_read_answer(
-            is_mine=rows[i][0], is_private=rows[i][1], can_view=can_view, revealed=revealed
+            is_mine=mine, is_private=private, can_view=can_view, revealed=revealed
         )
     }
-    assert selected & candidates == readable
+    assert selected & set(rows) == readable
 
 
 # ---------------------------------------------------------------- PATCH 본문
@@ -191,7 +284,8 @@ async def test_update_answer_changes_only_the_given_keys(
         created_at = before.created_at
         mine = await answering.find_my_answer(s, answer_id, me)
         assert mine is not None
-        view = await answering.update_answer(s, mine, body=body, is_private=is_private)
+        view = await answering.update_answer(s, mine, body=body, is_private=is_private, now=T0)
+    assert isinstance(view, answering.AnswerView)
     assert (view.body, view.is_private) == after
     async with sm() as s:
         row = (await s.execute(select(Answer).where(Answer.id == answer_id))).scalar_one()

@@ -386,7 +386,9 @@ async def list_seasons(
     `after`는 정렬 순서의 위치(커서)다. 그 위치 다음부터 `limit`개. 위치의 시즌이 지워졌어도 된다.
     PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다.
     """
-    stmt = select(Season).where(Season.owner_user_id == owner_id)
+    # 지운 시즌(#176)은 목록에 없고 `limit + 1`에도 세지 않는다. 주인 인덱스 범위를 읽고 힙에서
+    # 거른다(건너뛰는 행 = 그 주인의 지운 시즌 수).
+    stmt = select(Season).where(Season.owner_user_id == owner_id, Season.deleted_at.is_(None))
     if after is not None:
         at, after_id = after
         # 방향이 섞여 행 값 비교를 못 쓴다. `<=`는 인덱스 범위 조건으로 쓰이게 덧붙였다.
@@ -403,9 +405,11 @@ async def list_seasons(
 async def get_season(
     session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
 ) -> SeasonView | None:
-    """주인이 아니면 없는 것과 같다(None)."""
+    """주인이 아니거나 지운 시즌(#176)이면 없는 것과 같다(None)."""
     season = await session.scalar(
-        select(Season).where(Season.id == season_id, Season.owner_user_id == owner_id)
+        select(Season).where(
+            Season.id == season_id, Season.owner_user_id == owner_id, Season.deleted_at.is_(None)
+        )
     )
     if season is None:
         return None
@@ -413,11 +417,18 @@ async def get_season(
 
 
 async def find_by_invite_code(session: AsyncSession, code: str) -> Season | None:
-    """정규형 `code`의 시즌 행. 열람 범위가 `link`나 `public`이 아니면 None."""
-    season: Season | None = await session.scalar(
-        select(Season).where(Season.invite_code == code, Season.visibility.in_(_OPEN_BY_INVITE))
-    )
+    """정규형 `code`의 시즌 행. 열람 범위가 `link`·`public`이 아니거나 지운 시즌(#176)이면 None."""
+    season: Season | None = await session.scalar(select(Season).where(*_opens_by_invite(code)))
     return season
+
+
+def _opens_by_invite(code: str) -> tuple[ColumnElement[bool], ...]:
+    """초대 코드로 열리는 시즌의 조건: 그 코드, 열람 범위 `link`·`public`, 지운 시즌 아님(#176)."""
+    return (
+        Season.invite_code == code,
+        Season.visibility.in_(_OPEN_BY_INVITE),
+        Season.deleted_at.is_(None),
+    )
 
 
 def _invite_with_owner_nickname(code: str) -> Select[Season, str | None]:
@@ -430,7 +441,7 @@ def _invite_with_owner_nickname(code: str) -> Select[Season, str | None]:
     return (
         select(Season, User.nickname)
         .outerjoin(User, User.id == Season.owner_user_id)
-        .where(Season.invite_code == code, Season.visibility.in_(_OPEN_BY_INVITE))
+        .where(*_opens_by_invite(code))
     )
 
 
@@ -438,7 +449,7 @@ async def find_invite_with_owner_nickname(
     session: AsyncSession, code: str
 ) -> tuple[Season, str | None] | None:
     """정규형 `code`의 시즌 행과 주인의 지금 `nickname`(없으면 None). 열람 범위가 `link`나
-    `public`이 아니면 None.
+    `public`이 아니거나 지운 시즌이면 None.
 
     `GET /invites/{code}`와 시즌 요약만 쓴다. 답 목록·답 작성은 주인 닉네임을 읽으면 안 되므로
     `find_by_invite_code`를 쓴다(계약 answers.md "공개 이름" #99).
