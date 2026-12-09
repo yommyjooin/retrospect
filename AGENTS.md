@@ -77,6 +77,16 @@ Retrospect: 연말에만이 아니라 1년 내내, 각자의 가치관과 삶이
 - 멈추고 물어볼 조건(계약이 모호함, 금지를 건드려야 함, 비용·개인정보·원칙 영향)에 걸리면 추측하지 않는다. 이슈에 질문을 남기고 `needs-owner` 라벨을 붙인다.
 - 용어는 `docs/domain/glossary.md`의 이름만 쓴다. 에이전트용 문서는 `docs/engineering/writing.md` 규칙으로 쓴다.
 
+## Claude Code가 아닌 에이전트·다른 계정으로 이어 할 때 (2026-12-09)
+
+사용량이 끝나 다른 도구(Codex 등)나 다른 계정이 이어받아도 같은 절차로 일한다.
+
+- 이어받을 상태는 레포와 GitHub에만 있다: `origin/main`의 `progress/` 최근 노트, 열린 PR 본문, 이슈 댓글. 대화나 로컬 폴더에만 있는 상태를 두지 않는다. 세션을 끝내기 전에 커밋을 push하고 핸드오프 노트를 쓴다.
+- 슬래시 명령이 없으면 `.claude/skills/<이름>/SKILL.md`를 절차 문서로 읽고 그대로 한다(`session-start`, `handoff`, `feature`, `design-check`).
+- 전문가 서브에이전트가 없으면 `.claude/agents/<역할>.md`를 역할 설명으로 읽는다. 한 세션에 한 역할만 맡는다. 만든 세션과 검수(`qa-reviewer`) 세션은 나눈다.
+- GitHub은 `gh` CLI를 쓴다. Claude Code 클라우드 세션에서는 GraphQL이 막혀 있어 `gh api repos/yommyjooin/retrospect/...`(REST)를 쓴다.
+- 머지는 여전히 대표 승인 뒤에만 한다(아래 절).
+
 ## 대표 승인이 필요한 것 (에이전트는 초안까지만)
 
 - `main` 머지, 배포
