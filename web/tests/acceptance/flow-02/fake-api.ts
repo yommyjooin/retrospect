@@ -1,8 +1,13 @@
-// 흐름 02 인수 테스트의 가짜 API(이슈 #168). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
-// 계약: docs/architecture/contracts/auth.md("웹 세션"), seasons.md(InviteSeason), answers.md(시즌 요약, 답 목록, 답 작성, PATCH /answers/{answer_id}).
-// 서버 계약이 아직 없는 동작은 이슈 #168 결정 댓글(PM 12-07)의 임시 이름을 쓴다:
-//   - 나만 보기(C-168a): AnswerItem.is_private: bool(내 답에서만 true). PATCH /answers/{answer_id} 요청 {"body"?: str, "private"?: bool}.
-//     나만 보기 = {"private": true}, 나만 보는 답 저장 = {"body"}(나만 보는 채로), 다시 남기기 = {"body", "private": false}. 성공 200 {"answer": AnswerItem}.
+// 흐름 02 인수 테스트의 가짜 API(이슈 #168, 계약 이름은 #190). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
+// 계약: docs/architecture/contracts/auth.md("웹 세션"), seasons.md(InviteSeason), answers.md(시즌 요약, 답 목록, 답 작성,
+// PATCH /answers/{answer_id}, POST /invites/{code}/reveal-seen — #76 3덩어리, #181).
+//   - AnswerItem.is_private: bool. PATCH 요청 {"body"?: str, "is_private"?: bool}, 둘 중 하나 이상(둘 다 없으면 400 invalid_body),
+//     다른 키(예: #168 임시 이름 "private")는 무시한다. 나만 보기 = {"is_private": true}, 저장 = {"body"}, 다시 남기기 = {"is_private": false}
+//     (고친 글과 함께면 "body"도). 성공 200 {"answer": AnswerItem}.
+//   - 시즌 요약 viewer = {"is_owner", "is_participant", "reveal_seen"}.
+//   - POST /invites/{code}/reveal-seen: 공개 전 409 not_revealed, 볼 수 없는 계정 403 not_participant, 처음 201 / 이미 있으면 200,
+//     본문은 {"reveal_seen_at": str} 하나(흐름 03에서 다시 쓴다).
+// 서버 계약이 아직 없는 동작은 이슈 #168 결정 댓글(PM 12-07)의 임시 이름을 그대로 쓴다:
 //   - 새 답 반짝임(C-168b): GET /invites/{code}/summary 응답의 summary.has_new_answers: bool(숫자 없음).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from 'node:crypto';
@@ -17,21 +22,39 @@ import {
 	nicknameKey,
 	normalizeInviteCode,
 	otherIcon,
-	routeKey,
+	routeKey as flow01RouteKey,
 	type Call,
 	type Icon,
 	type Question,
 	type Reply
 } from '../flow-01/fake-api';
 
-export { API_ORIGIN, CODE, otherIcon, routeKey, type Call, type Icon, type Question, type Reply };
+export { API_ORIGIN, CODE, otherIcon, type Call, type Icon, type Question, type Reply };
+
+/** 흐름 01의 routeKey에 POST /invites/{code}/reveal-seen 경로를 더한다. */
+export function routeKey(method: string, path: string): string {
+	if (/^\/invites\/[^/]+\/reveal-seen$/.test(path)) return `${method} /invites/{code}/reveal-seen`;
+	return flow01RouteKey(method, path);
+}
+
+/** PATCH /answers/{answer_id} 요청에서 계약이 읽는 키(answers 계약). 이 밖의 키는 무시한다. */
+export const PATCH_KEYS = ['body', 'is_private'] as const;
+
+/**
+ * 화면이 보낸 PATCH 본문에서 계약 키(body·is_private) 밖의 키. 계약은 이런 키를 무시하지만,
+ * 화면은 계약 이름만 보낸다(이슈 #190 완료 조건: #168 임시 이름 "private"가 요청 키로 남지 않는다).
+ */
+export function nonContractPatchKeys(body: unknown): string[] {
+	if (body === null || typeof body !== 'object' || Array.isArray(body)) return ['<not an object>'];
+	return Object.keys(body).filter((k) => !(PATCH_KEYS as readonly string[]).includes(k));
+}
 
 export const CODE_NORMAL = '7K3MQ9TD';
 
 /** 새 UUID(테스트 데이터용) */
 export const newId = (): string => randomUUID();
 
-/** AnswerItem(answers 계약) + 임시 이름 is_private(#168 C-168a). 키는 정확히 이것뿐이다. */
+/** AnswerItem(answers 계약, #76 3덩어리에서 is_private). 키는 정확히 이것뿐이다. */
 export interface AnswerItem {
 	id: string;
 	question_id: string;
@@ -96,7 +119,8 @@ export interface MineSeed {
 	/** 공개 전 질문 차례(BEFORE_REVEAL의 번호) */
 	question: number;
 	body: string;
-	private?: boolean;
+	/** 나만 보는 답(AnswerItem.is_private). 기본 false */
+	is_private?: boolean;
 }
 
 export interface FakeApiOptions {
@@ -116,6 +140,12 @@ export interface FakeApiOptions {
 	peopleCount?: number;
 	/** 계약을 어긴 서버: 공개 전인데 답 목록에 남의 답 행을 준다. 비밀 지킴 검사에만 쓴다 */
 	contractBreakingOthers?: AnswerItem[];
+	/** 공개일(InviteSeason.reveal_at). 기본: 이틀 넘게 남은 다음 크리스마스(공개 전) */
+	revealAt?: string;
+	/** 서버 시계(계약의 clock()). 공개 판단과 reveal_seen_at에 쓴다. 기본: 지금 */
+	clock?: () => Date;
+	/** 이미 있는 연출 본 기록의 seen_at(없으면 null). 기본 null */
+	revealSeenAt?: string | null;
 }
 
 /** "METHOD /path" 하나를 덮어쓴다. undefined를 돌려주면 기본 동작. */
@@ -133,13 +163,19 @@ export class FakeApi {
 	title: string;
 	peopleCountOverride: number | undefined;
 	readonly userId = randomUUID();
-	readonly revealAt = nextChristmas();
+	readonly revealAt: string;
+	readonly clock: () => Date;
+	/** 연출 본 기록(이 시즌 × 이 계정). null이면 없음 */
+	revealSeenAt: string | null;
 	readonly questions: Question[] = QUESTIONS;
 	readonly mine: AnswerItem[] = [];
 	readonly others: string[];
 	readonly leaked: AnswerItem[];
 
 	constructor(o: FakeApiOptions = {}) {
+		this.revealAt = o.revealAt ?? nextChristmas();
+		this.clock = o.clock ?? (() => new Date());
+		this.revealSeenAt = o.revealSeenAt ?? null;
 		this.loggedIn = o.loggedIn ?? true;
 		this.nickname = o.nickname === undefined ? '털실' : o.nickname;
 		this.icon = this.nickname === null ? null : SAVED_ICON;
@@ -158,7 +194,7 @@ export class FakeApi {
 				created_at: new Date(Date.now() - (10 - n) * 60_000).toISOString(),
 				body: m.body,
 				is_mine: true,
-				is_private: m.private ?? false
+				is_private: m.is_private ?? false
 			});
 		}
 	}
@@ -180,6 +216,11 @@ export class FakeApi {
 	/** 참여자: 답이 하나 이상(나만 보는 답도 든다, flows 0-1 Q0-4) */
 	isParticipant(): boolean {
 		return this.mine.length > 0;
+	}
+
+	/** 공개(answers 계약 is_revealed: now >= reveal_at) */
+	isRevealed(): boolean {
+		return this.clock().getTime() >= Date.parse(this.revealAt);
 	}
 
 	/** 함께한 사람: 다른 사람 + 답이 있는 나. 순서는 nickname_key 코드 포인트 오름차순(answers 계약) */
@@ -211,7 +252,11 @@ export class FakeApi {
 	summaryBody() {
 		return {
 			season: this.season(),
-			viewer: { is_owner: false, is_participant: this.isParticipant() },
+			viewer: {
+				is_owner: false,
+				is_participant: this.isParticipant(),
+				reveal_seen: this.revealSeenAt !== null
+			},
 			summary: this.isParticipant()
 				? {
 						questions: this.questions.map((x) => ({
@@ -306,8 +351,10 @@ export class FakeApi {
 				if (text.length < 1 || [...text].length > 2000) {
 					return { status: 400, body: { error: 'invalid_answer_body' } };
 				}
+				// write_problem(answers 계약): 공개 전 질문은 공개 후에도 받는다
 				if (question.answer_phase === 'after_reveal') {
-					return { status: 409, body: { error: 'question_not_open' } };
+					if (!this.isRevealed()) return { status: 409, body: { error: 'question_not_open' } };
+					if (!this.isParticipant()) return { status: 403, body: { error: 'not_participant' } };
 				}
 				if (this.mineFor(question)) return { status: 409, body: { error: 'already_answered' } };
 				const answer: AnswerItem = {
@@ -332,11 +379,12 @@ export class FakeApi {
 				if (b === null || typeof b !== 'object' || Array.isArray(b)) {
 					return { status: 400, body: { error: 'invalid_body' } };
 				}
+				// 계약이 읽는 키는 body·is_private뿐이다. 다른 키(#168 임시 이름 "private" 포함)는 무시한다.
 				const o = b as Record<string, unknown>;
-				const hasBody = 'body' in o;
-				const hasPrivate = 'private' in o;
+				const hasBody = Object.hasOwn(o, 'body');
+				const hasPrivate = Object.hasOwn(o, 'is_private');
 				if (!hasBody && !hasPrivate) return { status: 400, body: { error: 'invalid_body' } };
-				if (hasPrivate && typeof o['private'] !== 'boolean') {
+				if (hasPrivate && typeof o['is_private'] !== 'boolean') {
 					return { status: 400, body: { error: 'invalid_body' } };
 				}
 				let text: string | undefined;
@@ -347,8 +395,20 @@ export class FakeApi {
 					}
 				}
 				if (text !== undefined) a.body = text;
-				if (hasPrivate) a.is_private = o['private'] === true;
+				if (hasPrivate) a.is_private = o['is_private'] === true;
 				return { status: 200, body: { answer: { ...a } } };
+			}
+			case 'POST /invites/{code}/reveal-seen': {
+				// 요청 본문은 보지 않는다. 401 → 404 → 409 not_revealed → 403 not_participant(answers 계약 reveal_seen_problem)
+				if (!this.loggedIn) return this.unauthorized();
+				if (code !== CODE_NORMAL) return { status: 404, body: { error: 'not_found' } };
+				if (!this.isRevealed()) return { status: 409, body: { error: 'not_revealed' } };
+				if (!this.isParticipant()) return { status: 403, body: { error: 'not_participant' } };
+				if (this.revealSeenAt !== null) {
+					return { status: 200, body: { reveal_seen_at: this.revealSeenAt } };
+				}
+				this.revealSeenAt = this.clock().toISOString();
+				return { status: 201, body: { reveal_seen_at: this.revealSeenAt } };
 			}
 			default:
 				return { status: 404, body: { error: 'not_found' } };

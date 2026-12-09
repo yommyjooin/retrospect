@@ -1,6 +1,6 @@
 // 응답 모양 별칭(#89). 서버 OpenAPI 생성 타입에서 가져온다. 생성 타입은 lib/api 밖에서 import하지 않으므로(lint)
 // 기능 폴더는 이 이름을 쓴다. 손으로 옮겨 적지 않는다(frontend.md 2절).
-import type { components } from './schema';
+import type { components, paths } from './schema';
 
 type S = components['schemas'];
 
@@ -13,6 +13,14 @@ export type InviteSeasonQuestionWire = S['InviteSeasonQuestion'];
 export type SummaryResultWire = S['SummaryResult'];
 export type AnswerPageWire = S['AnswerPage'];
 export type AnswerResultWire = S['AnswerResult'];
+/** PATCH /answers/{answer_id} 요청 본문 {"body"?, "is_private"?}(계약 answers #76 3덩어리, #181) */
+export type AnswerPatchWire = NonNullable<
+	paths['/answers/{answer_id}']['patch']['requestBody']
+>['content']['application/json'];
+/** 시즌 요약의 보는 계정(is_owner, is_participant, reveal_seen) */
+export type SummaryViewerWire = S['SummaryViewer'];
+/** POST /invites/{code}/reveal-seen 성공(201·200) 본문 {"reveal_seen_at"}(계약 answers 연출 본 기록) */
+export type RevealSeenResultWire = S['RevealSeenResult'];
 export type CurrentUserWire = S['CurrentUser'];
 export type LoginCodeSentWire = S['LoginCodeSent'];
 /** 앱(Bearer) 로그인 결과: 본문에 token이 있다. 웹은 받지 않는다 */
