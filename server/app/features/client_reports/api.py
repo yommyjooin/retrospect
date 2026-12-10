@@ -88,11 +88,10 @@ _REASONS: Final = (
 # ---------------------------------------------------------------- 요청 본문 규칙
 
 _PLATFORMS: Final = frozenset({"web", "ios", "android"})
-# build: 계약 "build 모양" 셋 중 하나와 전체가 같을 때만(fullmatch라 끝 줄바꿈도 안 된다).
+# build: 계약 "build 모양" 둘 중 하나와 전체가 같을 때만(fullmatch라 끝 줄바꿈도 안 된다).
 _BUILD_PATTERN: Final = (
-    r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,12}"
-    r"|(?=[0-9]*[a-f])[0-9a-f]{7,40}"
-    r"|[0-9]{13}"
+    r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,7}"
+    r"|(?=[0-9]*[a-f])[0-9a-f]{7}"
 )
 _BUILD: Final = re.compile(_BUILD_PATTERN, re.ASCII)
 _VITALS: Final = frozenset({"LCP", "INP", "CLS", "FCP", "TTFB"})
