@@ -8,11 +8,13 @@ import { expect, test } from "@playwright/test";
 import {
   BODY,
   FIFTEEN,
+  LATE_JOINERS,
+  LATE_JOINERS_ON_REVEAL,
   ME,
   OWNER,
   REVEAL_QUESTION,
-  fifteenSeeds,
   installApi,
+  overHundredSeeds,
   q,
   seedsWithoutMe,
   seoulDay,
@@ -204,20 +206,62 @@ test.describe("unfolding a question (3-2, 3-3)", () => {
     await expect(answerCard(page, "몽글")).toHaveCount(0);
   });
 
-  test("a_fifteen_person_season_shows_every_answer_even_when_the_list_spans_pages", async ({
+  test("an_answer_list_over_one_hundred_follows_next_cursor_and_shows_every_answer_once_in_order", async ({
     page,
   }) => {
-    // 계약 페이지 나누기(#44): 기본 50개. 15명 × 질문 넷 = 60개
-    await installApi(page, { seeds: fifteenSeeds() });
+    // 계약 페이지 나누기(#44): limit 최대 100. 답 230개라 limit=100으로도 페이지가 넘어간다(M11, 대표 12-10 #221 "제안 1 승인").
+    // 한꺼번에 받으면 100 + 100 + 30, 질문별로 받으면 질문 0이 100 + 1(overHundredSeeds).
+    const api = await installApi(page, { seeds: overHundredSeeds() });
+    const issued = new Set<string>();
+    const sent: { cursor: string | null; questionId: string | null }[] = [];
+    api.on("GET /invites/{code}/answers", (call, a) => {
+      const params = new URL(call.url).searchParams;
+      sent.push({
+        cursor: params.get("cursor"),
+        questionId: params.get("question_id"),
+      });
+      const reply = a.defaultReply(call);
+      const next = (reply.body as { next_cursor?: string | null } | undefined)
+        ?.next_cursor;
+      if (typeof next === "string") issued.add(next);
+      return reply;
+    });
     await openYard(page);
     await openReadSheet(page);
     for (const x of [q(0), q(1), q(2), REVEAL_QUESTION]) {
       await unfold(page, x);
     }
-    await expect(answerCards(page)).toHaveCount(60);
-    await expect(
-      answerCard(page, FIFTEEN[FIFTEEN.length - 1] ?? ""),
-    ).toHaveCount(4);
+    await expect(answerCards(page)).toHaveCount(230);
+
+    // 순서: 질문 순서대로, 질문 안에서는 나 → 가나다순(서버 created_at 순서와 다르다). 중복·누락이 없다.
+    const ganada = (xs: readonly string[]) => [...xs].sort();
+    const expected = [
+      [ME, ...ganada([...FIFTEEN, ...LATE_JOINERS])],
+      [ME, ...ganada(FIFTEEN)],
+      [ME, ...ganada(FIFTEEN)],
+      [
+        ME,
+        ...ganada([
+          ...FIFTEEN,
+          ...LATE_JOINERS.slice(0, LATE_JOINERS_ON_REVEAL),
+        ]),
+      ],
+    ].flat();
+    expect(await cardNicknames(page)).toEqual(expected);
+
+    // 페이지 넘김이 실제로 일어났다: 요청 2번 이상, 커서를 실은 요청이 하나 이상
+    expect(sent.length).toBeGreaterThanOrEqual(2);
+    const withCursor = sent.filter((s) => s.cursor !== null);
+    expect(withCursor.length).toBeGreaterThanOrEqual(1);
+    // 커서는 서버가 준 next_cursor 그대로다(만들거나 고치지 않는다). 마지막 페이지(next_cursor null) 뒤로는 커서가 없다.
+    for (const s of withCursor) expect(issued.has(s.cursor ?? "")).toBe(true);
+    // 같은 커서를 두 번 보내지 않는다(같은 페이지를 다시 받지 않는다)
+    const keys = withCursor.map((s) => `${s.questionId ?? ""}|${s.cursor}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    // 다 받은 뒤 더 요청하지 않는다
+    const settled = sent.length;
+    await page.waitForTimeout(800);
+    expect(sent.length).toBe(settled);
   });
 });
 

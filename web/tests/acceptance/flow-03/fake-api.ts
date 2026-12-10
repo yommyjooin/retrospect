@@ -821,3 +821,46 @@ export function fifteenSeeds(): Seed[] {
   });
   return out;
 }
+
+/**
+ * 공개 후에 처음 남긴 86명(한글 두 글자, 가나다순 = 코드 포인트순). 얼굴 장식 명단에 들지 않아 마당은 15명 모양 그대로다(flows 7 Q7-5).
+ * FIFTEEN·ME·OWNER와 겹치지 않는다.
+ */
+export const LATE_JOINERS: readonly string[] = [
+  ..."고노도로모보소오조초코토포호",
+]
+  .flatMap((a) => [..."은을운울윤율음"].map((b) => `${a}${b}`))
+  .slice(0, 86);
+
+/** 공개일 질문에도 답한 공개 후 참여자 수(LATE_JOINERS 앞에서부터) */
+export const LATE_JOINERS_ON_REVEAL = 84;
+
+/**
+ * 답 230개 시즌(페이지 넘김 검사, M11). fifteenSeeds(60개) + 공개 후 참여 86명이 질문 0에 86개, 공개일 질문에 84개.
+ * - 질문별 개수: 질문 0 = 101, 질문 1 = 15, 질문 2 = 15, 공개일 질문 = 99.
+ * - limit=100이면 한꺼번에 100 + 100 + 30, 질문별이면 질문 0이 100 + 1. 어느 쪽이든 next_cursor를 따라가야 한다.
+ * - created_at은 가나다 거꾸로라 서버 순서가 화면 순서(나 → 가나다순)와 다르다.
+ */
+export function overHundredSeeds(): Seed[] {
+  const out = fifteenSeeds();
+  const start = Date.parse("2026-12-25T12:00:00Z");
+  [...LATE_JOINERS].reverse().forEach((by, n) => {
+    out.push({
+      by,
+      q: 0,
+      body: `${by}가 공개 후 남긴 답`,
+      at: new Date(start + n * 2 * 60_000).toISOString(),
+    });
+  });
+  LATE_JOINERS.slice(0, LATE_JOINERS_ON_REVEAL)
+    .reverse()
+    .forEach((by, n) => {
+      out.push({
+        by,
+        q: "reveal",
+        body: `${by}의 공개일 답`,
+        at: new Date(start + (n * 2 + 1) * 60_000).toISOString(),
+      });
+    });
+  return out;
+}

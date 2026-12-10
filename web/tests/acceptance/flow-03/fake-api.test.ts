@@ -13,6 +13,7 @@ import {
   REVEAL_AT,
   REVEAL_QUESTION,
   fifteenSeeds,
+  overHundredSeeds,
   q,
   seedsWithoutMe,
   seoulDay,
@@ -242,6 +243,30 @@ describe("fake api follows the answers contract after reveal and the temporary o
     ).body as { answers: AnswerItem[]; next_cursor: string | null };
     expect(second.answers).toHaveLength(10);
     expect(second.next_cursor).toBeNull();
+  });
+
+  it("the_over_hundred_season_pages_at_limit_one_hundred_as_whole_list_and_per_question", () => {
+    // M11: limit=100으로 받아도 페이지가 넘어간다(한꺼번에 100 + 100 + 30, 질문 0만 받아도 100 + 1)
+    const api = new FakeApi({ seeds: overHundredSeeds() });
+    expect(api.visibleAnswers()).toHaveLength(230);
+    expect(api.rosterNames()).toHaveLength(15);
+    const pageSizes = (filter: string): number[] => {
+      const sizes: number[] = [];
+      let cursor: string | null = null;
+      for (let guard = 0; guard < 10; guard += 1) {
+        const qs: string = `?limit=100${filter}${cursor ? `&cursor=${encodeURIComponent(cursor)}` : ""}`;
+        const b = api.defaultReply(
+          call("GET", `/invites/7K3MQ9TD/answers${qs}`),
+        ).body as { answers: AnswerItem[]; next_cursor: string | null };
+        sizes.push(b.answers.length);
+        cursor = b.next_cursor;
+        if (cursor === null) break;
+      }
+      return sizes;
+    };
+    expect(pageSizes("")).toEqual([100, 100, 30]);
+    expect(pageSizes(`&question_id=${q(0).id}`)).toEqual([100, 1]);
+    expect(pageSizes(`&question_id=${REVEAL_QUESTION.id}`)).toEqual([99]);
   });
 
   it("paging_with_any_limit_returns_every_visible_answer_exactly_once_in_order", () => {
