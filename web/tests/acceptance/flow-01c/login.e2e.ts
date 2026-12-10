@@ -4,7 +4,7 @@
 // 명세: docs/design/flows/01-entry.md 1-C 화면 순서 3·4·7, 분기표("번호 로그인 끝", "닉네임 짓기에서 ×", "로그인 시트 ×",
 // "로그인 끝난 뒤 브라우저 뒤로", "다른 탭에서 로그인", "문자 503·429·400, 확인 503"), "서버",
 // docs/product/requirements/landing.md 수용 기준 "로그인 뒤"·"오류", design/current/flow-01c-landing.md 3·4.
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { MY_NICKNAME, installApi } from './fake-api';
 import {
 	BROKEN_LINK,
@@ -34,6 +34,13 @@ import {
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+/** 확인 503 문장(로그인, flows 4절 "확인 `503` 규칙" 12-07 1-B) */
+const VERIFY_503_LINE = '인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.';
+/** 0:00 줄(12-06 8차 15) */
+const EXPIRED_LINE = '인증번호를 다시 받아 주세요.';
+const confirmAgain = (p: Page) => p.getByRole('button', { name: '다시 확인', exact: true });
+const alertExactly = (p: Page, t: string) => p.getByRole('alert').filter({ hasText: exactly(t) });
 
 test.describe('phone login from the first address', () => {
 	test('phone_login_button_opens_the_login_sheet_at_the_phone_step', async ({ page }) => {
@@ -279,5 +286,90 @@ test.describe('login errors from the first address keep the section 4 rules', ()
 		await expect(page.getByText('인증번호를 확인하지 못해서').first()).toBeVisible();
 		await expect(otpField(page)).toBeVisible();
 		expect(api.loggedIn).toBe(false);
+	});
+
+	// 확인 503 규칙(flows 4절 "확인 `503` 규칙" 12-07, 12-09 Q4-184a C, 0:00 줄 Q4-15 B). 본보기: account-delete/delete.e2e.ts
+	test('verify_503_shows_the_line_and_a_confirm_again_button_and_keeps_the_code', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: false });
+		api.on('POST /auth/otp/verify', () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto('/');
+		await phoneLoginFromLanding(page, api);
+		await expect(alertExactly(page, VERIFY_503_LINE)).toBeVisible();
+		await expect(confirmAgain(page)).toBeVisible();
+		await expect(otpField(page)).toHaveValue(api.otp);
+		// 아래 주 버튼 "확인"은 없다. "다시 확인"이 유일한 확인 버튼(Q4-184a C)
+		await expect(page.getByRole('button', { name: '확인', exact: true })).toHaveCount(0);
+		// 자동 재시도 없음
+		await page.waitForTimeout(2_500);
+		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
+	});
+
+	test('confirm_again_sends_the_same_phone_and_code_once_without_a_new_text_then_logs_in', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: false });
+		let fails = 1;
+		api.on('POST /auth/otp/verify', () => {
+			if (fails <= 0) return undefined;
+			fails -= 1;
+			return { status: 503, body: { error: 'unavailable' } };
+		});
+		await page.goto('/');
+		await phoneLoginFromLanding(page, api);
+		await expect(confirmAgain(page)).toBeVisible();
+		await confirmAgain(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/verify').length).toBe(2);
+		const [firstCall, again] = api.callsTo('POST /auth/otp/verify');
+		expect(again?.body).toEqual(firstCall?.body);
+		expect((again?.body as { code?: unknown }).code).toBe(api.otp);
+		// 다시 확인은 문자를 보내지 않는다
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+		// 성공은 평소와 같다: 시트가 닫히고 `/` 코드 화면 + 토스트
+		await expect(dialog(page)).toHaveCount(0);
+		await expectSignedInCodeScreen(page);
+		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
+		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(2);
+	});
+
+	test('confirm_again_503_again_keeps_the_same_state', async ({ page }) => {
+		const api = await installApi(page);
+		api.on('POST /auth/otp/verify', () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto('/');
+		await phoneLoginFromLanding(page, api);
+		await confirmAgain(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/verify').length).toBe(2);
+		await expect(alertExactly(page, VERIFY_503_LINE)).toBeVisible();
+		await expect(confirmAgain(page)).toBeVisible();
+		await expect(otpField(page)).toHaveValue(api.otp);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+	});
+
+	test('editing_the_code_after_verify_503_hides_the_line_and_button_without_retrying', async ({ page }) => {
+		const api = await installApi(page);
+		api.on('POST /auth/otp/verify', () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto('/');
+		await phoneLoginFromLanding(page, api);
+		await expect(confirmAgain(page)).toBeVisible();
+		await otpField(page).press('Backspace');
+		await expect(otpField(page)).toHaveValue(api.otp.slice(0, 5));
+		await expect(confirmAgain(page)).toHaveCount(0);
+		await expect(alertExactly(page, VERIFY_503_LINE)).toHaveCount(0);
+		await page.waitForTimeout(1_500);
+		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+	});
+
+	test('reaching_0_00_after_verify_503_shows_the_expired_line_and_hides_confirm_again', async ({ page }) => {
+		await page.clock.install();
+		const api = await installApi(page);
+		api.on('POST /auth/otp/verify', () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto('/');
+		await phoneLoginFromLanding(page, api);
+		await expect(confirmAgain(page)).toBeVisible();
+		// 인증번호 만료 180초(계약 auth). 503은 만료 시각을 바꾸지 않는다
+		await page.clock.fastForward(181_000);
+		await expect(page.getByText(EXPIRED_LINE, { exact: true })).toBeVisible();
+		await expect(confirmAgain(page)).toHaveCount(0);
+		await expect(alertExactly(page, VERIFY_503_LINE)).toHaveCount(0);
+		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
 	});
 });
