@@ -26,7 +26,7 @@
 		showLoginNotice,
 		takeKakaoRootHandoff
 	} from '#lib/features/auth/index.js';
-	import { CodeEntry } from '#lib/features/season/index.js';
+	import { CodeEntry, Loading } from '#lib/features/season/index.js';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let pushed = false;
@@ -150,7 +150,7 @@
 {:else if view === 'signed-in'}
 	<CodeEntry oncreate={newSeason} />
 {:else}
-	<main class="wait" aria-busy="true"><p class="sr" role="status">불러오는 중</p></main>
+	<Loading quiet />
 {/if}
 <!-- 로그인한 뒤·시즌을 지운 뒤·계정을 지운 뒤 토스트(#171, #211) -->
 <NoticeToast />
@@ -167,18 +167,3 @@
 	/>
 {/if}
 
-<style>
-	.wait {
-		min-height: 100dvh;
-		background: var(--bg);
-	}
-	/* 스크린리더에만 읽힌다(시안 3번: 바탕만, 글자 없음) */
-	.sr {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-	}
-</style>

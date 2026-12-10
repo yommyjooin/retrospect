@@ -22,7 +22,7 @@ export const LOGIN_LINE_FOR_CREATE = '만든 시즌을 다시 찾고 관리하�
 /** 시즌 만들기 1단계 제목(flows 10 단계 표) */
 export const STEP1 = '무엇을 돌아볼까요?';
 /** 카카오 실패 문장(12-10 대표 재확정, kakao-login-copy.md 3-D). 시안과 로그인 시트가 같은 문장이다 */
-export const KAKAO_FAILED = /^\s*카카오 로그인이 잘 안 됐어요, 한 번 더 눌러 주세요\.\s*$/;
+export const KAKAO_FAILED = /^\s*카카오 로그인이 실패했어요\. 다시 시도해 주세요\.\s*$/;
 /** 두 계정 안내 한 줄(12-10 대표 재확정, kakao-login-copy.md 1-D). 시안과 로그인 시트가 같은 문장이다 */
 export const ONE_METHOD = /^\s*처음 로그인한 방법으로 다시 들어와야 내 답이 보여요\.\s*$/;
 /** 끊김 27·그 밖 28(흐름 01 로그인 단계 문구) */
