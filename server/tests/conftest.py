@@ -16,6 +16,7 @@ from __future__ import annotations
 import asyncio
 import os
 
+import pytest
 from sqlalchemy import text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -45,3 +46,13 @@ _worker = os.environ.get("PYTEST_XDIST_WORKER")
 _base_url = os.environ.get("TEST_DATABASE_URL")
 if _worker and _base_url:
     os.environ["TEST_DATABASE_URL"] = _use_worker_database(_base_url, _worker)
+
+
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """xdist 워커는 `serial` 테스트를 건너뛴다. 사유가 `-ra` 요약에 남는다(#235)."""
+    if not _worker:
+        return
+    skip = pytest.mark.skip(reason="serial: run without -n, `uv run pytest -m serial` (#235)")
+    for item in items:
+        if item.get_closest_marker("serial"):
+            item.add_marker(skip)
