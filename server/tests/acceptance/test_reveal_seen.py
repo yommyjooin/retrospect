@@ -6,7 +6,7 @@
   볼 수 있는 계정이 아니면 `403 not_participant`.
 - 처음: `201 {"reveal_seen_at": clock()}`. 이미 있으면 바꾸지 않고 `200`(처음 값). 키는 정확히 하나.
 - 실패한 요청은 기록을 남기지 않는다. 동시에 와도 `201`은 하나, 나머지 `200` 같은 값, `503` 없음.
-- 볼 수 있는 계정 = 참여자(나만 보는 답만이어도) 또는 시즌 주인(답 없어도).
+- 볼 수 있는 계정 = 참여자(공개 후는 보이는 답이 있는 계정, #176) 또는 시즌 주인(답 없어도).
   주인 없는 시즌은 참여자만.
 - 요약 `viewer.reveal_seen`: 행이 있으면 `true`(지금 볼 수 있는 계정인지와 상관없이).
 - 행은 이 엔드포인트만 만들고 다른 엔드포인트는 고치거나 지우지 않는다(답을 모두 지워도 남는다).
@@ -54,6 +54,7 @@ from tests.acceptance.support_private import (
     reveal_seen_rows,
 )
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
+from tests.acceptance.support_visible import force_private
 from tests.acceptance.support_web import FORBIDDEN, WebApi
 
 KEYS = {"reveal_seen_at"}
@@ -137,12 +138,22 @@ async def test_each_account_has_its_own_record(
     }
 
 
-async def test_a_participant_with_only_private_answers_can_record(
+async def test_a_participant_with_a_private_and_a_shared_answer_can_record(
     aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
 ) -> None:
+    aapi.set_private(pw.a, pw.ids["a1"], True)
+    clock.set(pw.reveal)
+    seen_at(aapi.reveal_seen(pw.a.token, pw.code), 201)
+
+
+async def test_an_account_whose_answers_were_all_made_private_before_reveal_is_403(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
+) -> None:
+    # #176(Q0-169f): 공개 시각에 보이는 답이 없으면 참여자가 아니다.
     aapi.set_private(pw.c, pw.ids["c2"], True)
     clock.set(pw.reveal)
-    seen_at(aapi.reveal_seen(pw.c.token, pw.code), 201)
+    assert_error(aapi.reveal_seen(pw.c.token, pw.code), 403, "not_participant")
+    assert await rows_of(auth_db) == []
 
 
 @pytest.mark.parametrize(
@@ -262,8 +273,10 @@ async def test_after_reveal_an_account_that_cannot_view_is_403_not_participant(
 async def test_a_former_participant_who_deleted_every_answer_is_403(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    clock.set(pw.reveal)
+    # #176: 공개 후에는 마지막 보이는 답을 지울 수 없으므로 공개 전에 지운다.
+    clock.set(pw.reveal - ONE_US)
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
+    clock.set(pw.reveal)
     assert_error(aapi.reveal_seen(pw.c.token, pw.code), 403, "not_participant")
     assert await rows_of(auth_db) == []
 
@@ -318,6 +331,9 @@ async def test_reveal_seen_stays_after_deleting_every_answer(
 ) -> None:
     t = clock.set(pw.reveal)
     seen_at(aapi.reveal_seen(pw.c.token, pw.code), 201)
+    # #176: 공개 후 API로는 마지막 보이는 답을 숨기거나 지울 수 없다. 계약 밖에서 나만 보는 답으로
+    # 바꾼 뒤 지운다(나만 보는 답은 언제든 지운다).
+    await force_private(auth_db, pw.ids["c2"])
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
     s = aapi.summary_ok(pw.c, pw.code)
     assert s["viewer"] == {"is_owner": False, "is_participant": False, "reveal_seen": True}
@@ -382,6 +398,8 @@ async def test_deleting_a_season_with_the_owners_account_deletes_its_records(
     seen_at(dapi.reveal_seen(owner.token, code), 201)
     seen_at(dapi.reveal_seen(guest.token, code), 201)
     # 손님이 답을 모두 지우면 남의 답이 없으므로 주인 계정 삭제 때 지울 시즌이 된다.
+    # #176: 공개 후 마지막 보이는 답은 API로 지울 수 없어 계약 밖에서 나만 보는 답으로 바꾼다.
+    await force_private(auth_db, guest_answer["id"])
     assert dapi.delete_answer(guest.token, guest_answer["id"]).status_code == 204
     assert mine["id"]
     assert len(await rows_of(auth_db)) == 2

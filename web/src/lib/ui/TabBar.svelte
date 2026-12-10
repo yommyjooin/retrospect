@@ -4,14 +4,17 @@
 -->
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import type { PathnameWithSearchOrHash } from '$app/types';
+	import type { Path } from '$app/types';
 
 	/** href는 앱 경로(기본 경로 없이)다. ui는 앱의 경로 표를 몰라 string으로 받는다. */
 	type Tab = { href: string; label: string };
 	let { items, current }: { items: Tab[]; current: string } = $props();
 
-	/** 기본 경로를 붙인다(SvelteKit resolve). 경로가 경로 표에 있는지는 쓰는 쪽(routes)이 맞춘다. */
-	const link = (href: string) => resolve(href as PathnameWithSearchOrHash);
+	/**
+	 * 기본 경로를 붙인다(SvelteKit resolve). 경로가 경로 표에 있는지는 쓰는 쪽(routes)이 맞춘다.
+	 * ?·# 없는 Path로 받는다: 경로 표가 커지자(#30·#171 병합) PathnameWithSearchOrHash 전체로는 resolve 인자 풀이가 깨졌다.
+	 */
+	const link = (href: string) => resolve(href as Path);
 </script>
 
 <nav class="tabbar" aria-label="아래 탭">

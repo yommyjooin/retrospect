@@ -197,8 +197,10 @@ def test_an_answer_made_after_reveal_is_seen_at_once_by_those_who_can_view(
 def test_a_former_participant_can_come_back_after_reveal_by_answering_again(
     aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    clock.set(pw.reveal)
+    # #176: 공개 후에는 마지막 보이는 답을 지울 수 없으므로 공개 전에 지운다.
+    clock.set(pw.reveal - ONE_US)
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
+    clock.set(pw.reveal)
     assert aapi.summary_ok(pw.c, pw.code)["summary"] is None
     created(post(aapi, pw.c, pw, pw.q1, "다시 왔다"))
     assert aapi.summary_ok(pw.c, pw.code)["summary"] is not None

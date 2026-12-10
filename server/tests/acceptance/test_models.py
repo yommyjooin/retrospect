@@ -108,19 +108,56 @@ async def test_user_phone_hash_is_unique(make: Factory, session: Any) -> None:
     await assert_flush_fails(session, User(phone_hash="a" * 64))
 
 
-async def test_user_kakao_id_is_unique(make: Factory, session: Any) -> None:
-    await make.user(kakao_id="kakao-1")
-    await assert_flush_fails(session, User(kakao_id="kakao-1"))
+# #30: `users.kakao_id`의 이름이 `users.kakao_hash`로 바뀌었다
+# (ADR 0011, contracts/auth.md "데이터").
+KAKAO_HASH_1 = "1" * 74
+KAKAO_HASH_2 = "2" * 74
 
 
-async def test_many_users_without_phone_hash_or_kakao_id_are_allowed(
+async def test_user_kakao_hash_is_unique(make: Factory, session: Any) -> None:
+    await make.user(kakao_hash=KAKAO_HASH_1)
+    await assert_flush_fails(session, User(kakao_hash=KAKAO_HASH_1))
+
+
+async def test_many_users_without_phone_hash_or_kakao_hash_are_allowed(
     make: Factory, db: Any
 ) -> None:
     await make.user()
     await make.user()
     await make.user(phone_hash="b" * 64)
-    await make.user(kakao_id="kakao-2")
+    await make.user(kakao_hash=KAKAO_HASH_2)
     assert await count(db, User) == 4
+
+
+async def test_a_user_cannot_have_both_phone_hash_and_kakao_hash(session: Any) -> None:
+    await assert_flush_fails(session, User(phone_hash="d" * 64, kakao_hash="3" * 74))
+
+
+async def test_users_has_kakao_hash_and_no_kakao_id_column(db: Any) -> None:
+    async with db() as s:
+        rows = await s.execute(
+            text(
+                "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'users' "
+                "AND column_name IN ('kakao_id', 'kakao_hash')"
+            )
+        )
+        found = {r[0]: (r[1], r[2]) for r in rows}
+    assert found == {"kakao_hash": ("text", "YES")}, found
+
+
+async def test_users_kakao_hash_constraints_have_the_contract_names(db: Any) -> None:
+    async with db() as s:
+        rows = await s.execute(
+            text(
+                "SELECT conname::text, contype::text FROM pg_constraint "
+                "WHERE conrelid = 'users'::regclass "
+                "AND conname IN ('uq_users_kakao_hash', 'uq_users_kakao_id', "
+                "'ck_users_one_login_method')"
+            )
+        )
+        found = {r[0]: r[1] for r in rows}
+    assert found == {"uq_users_kakao_hash": "u", "ck_users_one_login_method": "c"}, found
 
 
 async def test_user_stores_phone_enc_bytes(make: Factory, db: Any) -> None:
@@ -364,14 +401,14 @@ async def test_answer_requires_body(question: Any, author: Any, session: Any) ->
 # ---------------------------------------------------------------- cascade
 
 
-async def test_deleting_season_deletes_its_questions_and_answers(make: Factory, db: Any) -> None:
+async def test_deleting_a_season_without_answers_deletes_its_questions(
+    make: Factory, db: Any
+) -> None:
     doomed = await make.season()
     kept = await make.season()
-    q1 = await make.question(doomed, position=1)
-    q2 = await make.question(doomed, position=2)
+    await make.question(doomed, position=1)
+    await make.question(doomed, position=2)
     q_kept = await make.question(kept, position=1)
-    await make.answer(q1)
-    await make.answer(q2)
     kept_answer = await make.answer(q_kept)
 
     async with db() as s:
@@ -385,17 +422,44 @@ async def test_deleting_season_deletes_its_questions_and_answers(make: Factory, 
     assert answers == [kept_answer.id]
 
 
-async def test_deleting_question_deletes_its_answers(make: Factory, db: Any) -> None:
+async def test_a_season_whose_questions_have_answers_cannot_be_deleted(
+    make: Factory, db: Any
+) -> None:
+    # #176(C-169b): FK `answers.question_id`는 `ON DELETE RESTRICT`. 질문의 CASCADE가 막힌다.
+    season = await make.season()
+    q1 = await make.question(season, position=1)
+    await make.question(season, position=2)
+    answer = await make.answer(q1)
+
+    async with db() as s:
+        with pytest.raises(IntegrityError):
+            await s.execute(delete(Season).where(Season.id == season.id))
+            await s.flush()
+        await s.rollback()
+
+    assert await count(db, Season) == 1
+    assert await count(db, Question) == 2
+    async with db() as s:
+        assert (await s.execute(select(Answer.id))).scalars().all() == [answer.id]
+
+
+async def test_a_question_with_answers_cannot_be_deleted(make: Factory, db: Any) -> None:
     season = await make.season()
     doomed = await make.question(season, position=1)
-    kept = await make.question(season, position=2)
-    await make.answer(doomed)
-    kept_answer = await make.answer(kept)
+    empty = await make.question(season, position=2)
+    answer = await make.answer(doomed)
 
     async with db() as s:
-        await s.execute(delete(Question).where(Question.id == doomed.id))
+        with pytest.raises(IntegrityError):
+            await s.execute(delete(Question).where(Question.id == doomed.id))
+            await s.flush()
+        await s.rollback()
+
+    async with db() as s:
+        await s.execute(delete(Question).where(Question.id == empty.id))
         await s.commit()
-
     async with db() as s:
+        questions = (await s.execute(select(Question.id))).scalars().all()
         answers = (await s.execute(select(Answer.id))).scalars().all()
-    assert answers == [kept_answer.id]
+    assert questions == [doomed.id]
+    assert answers == [answer.id]

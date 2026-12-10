@@ -66,7 +66,13 @@ def test_me_with_a_valid_token_returns_the_user_with_the_masked_phone(auth: Auth
     body = auth.login(phone)
     r = auth.me(body["token"])
     assert r.status_code == 200
-    assert r.json() == {"user": {"id": body["user"]["id"], "phone": mask_phone(e164(phone))}}
+    assert r.json() == {
+        "user": {
+            "id": body["user"]["id"],
+            "phone": mask_phone(e164(phone)),
+            "login_method": "phone",
+        }
+    }
 
 
 def test_me_returns_the_owner_of_each_token(auth: Auth) -> None:

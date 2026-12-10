@@ -38,7 +38,7 @@ import uuid
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Final
+from typing import Any, Final, Literal
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
@@ -66,6 +66,14 @@ from app.core.openapi import (
     request_body,
 )
 from app.features.auth import service
+from app.features.auth.kakao_state import (
+    KAKAO_PURPOSE_ACCOUNT_DELETE,
+    KAKAO_PURPOSE_LOGIN,
+    clear_kakao_state_cookie,
+    kakao_state_ok,
+    new_kakao_state,
+    set_kakao_state_cookie,
+)
 from app.features.auth.service import AccountLock
 from app.features.auth.web_session import (
     clear_session_cookie,
@@ -74,6 +82,7 @@ from app.features.auth.web_session import (
     session_gate,
     set_session_cookie,
 )
+from app.kakao import KakaoClient, KakaoCodeRejected, KakaoError, KakaoLogin
 from app.logs import log_event
 from app.security.keys import PhoneCrypto
 from app.security.phone import normalize_phone
@@ -99,12 +108,14 @@ class AuthDeps:
     """시작할 때 준비가 끝난 것들. DB 엔진이나 `PhoneCrypto`가 없으면 `app.state.auth`는 None이다.
 
     `sms_sender`가 None이면 발송기 없음(#47)이다. 문자를 보내는 엔드포인트만 503이다.
+    `kakao`가 None이면 카카오 꺼짐(#30)이다. 카카오 엔드포인트만 503이다.
     """
 
     sessionmaker: async_sessionmaker[AsyncSession]
     crypto: PhoneCrypto
     sms_sender: SmsSender | None
     clock: Clock
+    kakao: KakaoClient | None
 
 
 class _Unauthorized:
@@ -129,11 +140,14 @@ _LoginCodeSent = create_model(
     expires_in=(int, Field(description="인증번호 유효 시간(초)")),
     resend_after=(int, Field(description="다시 받을 수 있을 때까지(초)")),
 )
+_LoginMethodDoc = Literal["phone", "kakao"]
+_KakaoPurposeDoc = Literal["login", "account_delete"]
 _AuthUser = create_model(
     "AuthUser",
     __config__=CLOSED,
     id=(uuid.UUID, ...),
-    phone=(str, Field(description="가린 번호(`mask_phone`)")),
+    phone=(str | None, Field(description="가린 번호(`mask_phone`). 카카오 계정은 null")),
+    login_method=(_LoginMethodDoc, Field(description="로그인 방법(#30)")),
 )
 _LoginResult = create_model(
     "LoginResult",
@@ -152,6 +166,20 @@ _WebLoginResult = create_model(
     is_new_user=(bool, ...),
 )
 _CurrentUser = create_model("CurrentUser", __config__=CLOSED, user=(_AuthUser, ...))
+_KakaoStartRequest = create_model(
+    "KakaoStartRequest",
+    purpose=(_KakaoPurposeDoc, Field(description="state를 쓸 엔드포인트")),
+)
+_KakaoStarted = create_model(
+    "KakaoStarted",
+    __config__=CLOSED,
+    authorize_url=(str, Field(description="카카오 인가 주소. 전체 페이지로 이동한다")),
+)
+_KakaoCallbackRequest = create_model(
+    "KakaoCallbackRequest",
+    code=(str, Field(description="카카오가 돌려준 인가 코드")),
+    state=(str, Field(description="카카오가 돌려준 state")),
+)
 _FORBIDDEN_DOC: Final[dict[int | str, dict[str, Any]]] = {403: {"description": "`forbidden`"}}
 
 
@@ -197,6 +225,19 @@ async def _in_transaction[T](
 
 def _sms_text(code: str) -> str:
     return f"[Retrospect] 인증번호 {code}. 3분 안에 입력해 주세요."
+
+
+def _login_body(result: service.LoggedIn) -> dict[str, Any]:
+    """로그인 성공 본문(`token` 빼고). `user`는 계약 "계정 모양"의 세 키."""
+    return {
+        "expires_at": iso(result.expires_at),
+        "user": {
+            "id": str(result.user_id),
+            "phone": result.phone,
+            "login_method": result.login_method,
+        },
+        "is_new_user": result.is_new_user,
+    }
 
 
 @router.post(
@@ -292,12 +333,8 @@ async def otp_verify(request: Request) -> Response:
         return too_many_requests(result.retry_after)
     if isinstance(result, service.Rejected):
         return error(400, "invalid_code")
-    shown: dict[str, Any] = {
-        "expires_at": iso(result.expires_at),
-        "user": {"id": str(result.user_id), "phone": result.phone},
-        "is_new_user": result.is_new_user,
-    }
-    log_event(request, "login_succeeded", is_new_user=result.is_new_user)
+    shown = _login_body(result)
+    log_event(request, "login_succeeded", is_new_user=result.is_new_user, method="phone")
     if not web:
         return JSONResponse({"token": result.token, **shown})
     # 웹 요청: 토큰은 본문이 아니라 HttpOnly 세션 쿠키로만 준다. Max-Age는 발급 시각부터
@@ -327,7 +364,9 @@ async def me(request: Request) -> Response:
         return unavailable()
     if user is None:
         return gate.unauthorized()
-    return JSONResponse({"user": {"id": str(user.id), "phone": user.phone}})
+    return JSONResponse(
+        {"user": {"id": str(user.id), "phone": user.phone, "login_method": user.login_method}}
+    )
 
 
 @router.post("/logout", status_code=204, responses={**UNAUTHORIZED_DOC, **UNAVAILABLE_DOC})
@@ -355,6 +394,137 @@ async def logout(request: Request) -> Response:
     return response
 
 
+# ---------------------------------------------------------------- 카카오 (#30)
+#
+# contracts/auth.md "카카오 로그인". 검사 순서: 준비 안 됨·카카오 꺼짐 503 → CSRF 403(웹 요청이
+# 아니거나
+# Origin이 허용 출처가 아니면, 인증 출처와 상관없이) → 엔드포인트별 검사. 앞의 둘을 뺀 모든 응답에
+# state 쿠키 지우기를 붙인다(state는 브라우저에서 한 번만 쓰인다). 카카오는 DB 트랜잭션 밖에서
+# 부른다.
+
+_WHAT_KAKAO = "kakao login"
+# 인가 코드 형식(contracts/auth.md `POST /auth/kakao/login` 5): ASCII 0x21-0x7E 1-512자.
+_KAKAO_CODE: Final = re.compile(r"[\x21-\x7e]{1,512}")
+
+
+def _kakao_code(raw: object) -> str | None:
+    if isinstance(raw, str) and _KAKAO_CODE.fullmatch(raw):
+        return raw
+    return None
+
+
+async def call_kakao_login(kakao: KakaoClient, code: object) -> KakaoLogin | JSONResponse:
+    """인가 코드 형식을 보고 `kakao.login(code)`를 정확히 한 번 부른다. 실패는 응답으로 돌려준다.
+
+    - 형식이 틀리면 카카오를 부르지 않고 `400 invalid_code`.
+    - `KakaoCodeRejected` → `400 invalid_code`. WARNING을 남기지 않는다(사람이 오래 머문 코드는
+      장애가
+      아니다, 명확화 66399fb).
+    - 그 밖의 예외 → `503 unavailable` + `app` 아래 WARNING 한 줄(예외 종류 이름과
+      `KakaoError.reason`만).
+    DB 트랜잭션 밖에서 부른다(호출자). accounts의 `POST /me/delete/kakao`도 같은 함수를 쓴다.
+    """
+    checked = _kakao_code(code)
+    if checked is None:
+        return error(400, "invalid_code")
+    failure: str | None = None
+    try:
+        return await kakao.login(checked)
+    except KakaoCodeRejected:
+        pass
+    except Exception as exc:  # 원인은 종류 이름과 reason만 남긴다(메시지·인자 없음)
+        failure = type(exc).__name__
+        if isinstance(exc, KakaoError):
+            failure = f"{failure}, {exc.reason}"
+    if failure is None:
+        return error(400, "invalid_code")
+    _logger.warning("kakao login failed (%s)", failure)
+    return unavailable()
+
+
+def _kakao_ready(deps: AuthDeps | None) -> tuple[AuthDeps, KakaoClient] | None:
+    if deps is None or deps.kakao is None:
+        return None
+    return deps, deps.kakao
+
+
+@router.post(
+    "/kakao/start",
+    response_model=_KakaoStarted,
+    responses={400: {"description": "`invalid_body`"}, **_FORBIDDEN_DOC, **UNAVAILABLE_DOC},
+    openapi_extra=request_body(_KakaoStartRequest),
+)
+async def kakao_start(request: Request) -> Response:
+    """카카오 인가 주소와 state 쿠키. DB를 읽거나 쓰지 않고 카카오에 HTTP 요청을 보내지 않는다."""
+    ready = _kakao_ready(_deps(request))
+    if ready is None:
+        return unavailable()
+    _, kakao = ready
+    if not csrf_ok(request):
+        return _forbidden()
+    body = await json_object(request)
+    purpose = None if body is None else body.get("purpose")
+    if purpose not in (KAKAO_PURPOSE_LOGIN, KAKAO_PURPOSE_ACCOUNT_DELETE):
+        return error(400, "invalid_body")
+    state = new_kakao_state()
+    response = JSONResponse({"authorize_url": kakao.authorize_url(state)})
+    set_kakao_state_cookie(response, state, str(purpose))
+    return response
+
+
+@router.post(
+    "/kakao/login",
+    response_model=_WebLoginResult,
+    responses={
+        400: {"description": "`invalid_state`, `invalid_code`"},
+        **_FORBIDDEN_DOC,
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_KakaoCallbackRequest),
+)
+async def kakao_login(request: Request) -> Response:
+    """카카오에서 돌아온 `code`·`state`로 로그인한다. 성공하면 세션 쿠키(웹 요청만 받는다)."""
+    ready = _kakao_ready(_deps(request))
+    if ready is None:
+        return unavailable()
+    if not csrf_ok(request):
+        return _forbidden()
+    response = await _kakao_login(request, *ready)
+    clear_kakao_state_cookie(response)
+    return response
+
+
+async def _kakao_login(request: Request, deps: AuthDeps, kakao: KakaoClient) -> Response:
+    body = await json_object(request)
+    if body is None or not kakao_state_ok(request, body.get("state"), KAKAO_PURPOSE_LOGIN):
+        return error(400, "invalid_state")
+    code = body.get("code")
+    if _kakao_code(code) is None:
+        return error(400, "invalid_code")
+    try:
+        # 시계는 카카오를 부르기 전에 읽는다(계약 순서: naive 503 → 카카오).
+        now = current_time(deps.clock, _WHAT_KAKAO)
+    except Unavailable:
+        return unavailable()
+    found = await call_kakao_login(kakao, code)
+    if isinstance(found, Response):
+        return found
+    crypto = deps.crypto
+    kakao_user_id = found.user_id
+
+    async def run(session: AsyncSession) -> service.LoggedIn:
+        return await service.login_with_kakao(session, crypto.kakao_hash(kakao_user_id), now)
+
+    try:
+        result = await in_transaction(deps, run, _WHAT_KAKAO)
+    except Unavailable:
+        return unavailable()
+    log_event(request, "login_succeeded", is_new_user=result.is_new_user, method="kakao")
+    response = JSONResponse(_login_body(result))
+    set_session_cookie(response, result.token, int((result.expires_at - now).total_seconds()))
+    return response
+
+
 # ---------------------------------------------------------------- 로그인이 필요한 엔드포인트
 
 
@@ -371,10 +541,18 @@ async def logged_in[T](
     work: Callable[[AsyncSession, uuid.UUID, datetime], Awaitable[T]],
     what: str,
     account_lock: AccountLock = "share",
+    csrf: Literal["cookie", "always"] = "cookie",
 ) -> T | Response:
-    """준비·헤더·시계를 확인하고, 한 트랜잭션에서 세션 계정을 찾아 잠근 뒤 `work`를 부른다."""
+    """준비·헤더·시계를 확인하고, 한 트랜잭션에서 세션 계정을 찾아 잠근 뒤 `work`를 부른다.
+
+    `csrf="always"`(#30 카카오 엔드포인트)면 인증 출처와 상관없이 CSRF를 401 판정보다 먼저 본다.
+    `account_lock="none"`이면 계정 행을 잠그지도 확인하지도 않는다(문장 하나가 준다). 세션 조회와
+    `work`의 문장 사이에 계정이 지워질 수 있으므로 `work`가 그 경우를 다룬다(읽기만 하는 단계용).
+    """
     if deps is None:
         return unavailable()
+    if csrf == "always" and not csrf_ok(request):
+        return _forbidden()
     gate = session_gate(request, _session_token)
     if isinstance(gate, Response):
         return gate
