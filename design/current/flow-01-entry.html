@@ -509,8 +509,12 @@ var SPR={
  warn:["...R...","..RRR..","..RWR..",".RRWRR.",".RRRRR.","RRRWRRR","RRRRRRR"],
  /* 새로(12-05): 끊어진 실 전화기(연결이 끊김), 작은 모래시계(긴 제한 = 기다림) */
  cupphone:["KKKK..............KKKK","KYYK..............KYYK","KYYKK............KKYYK","KYYK.KK........KK.KYYK","KYYK...KK.Y..KK...KYYK","KYYK......Y.Y.....KYYK","KYYK.....Y........KYYK",".KK................KK."],
- sand:["KKKKKKK",".KYYYK.","..KYK..","...K...","..KwK..",".KwYwK.","KKKKKKK"]
+ sand:["KKKKKKK",".KYYYK.","..KYK..","...K...","..KwK..",".KwYwK.","KKKKKKK"],
+ /* 12-10 꼬리표 아이콘(system.md 9-4): 한 색(글자색 따라감) 7x7, 칸 2px = 14x14. 모래시계 = 위는 채움, 아래는 비고 가운데 모래 */
+ sandm:["KKKKKKK",".KKKKK.","..KKK..","...K...","..K.K..",".K.K.K.","KKKKKKK"],
+ warnm:["...K...","..KKK..","..K.K..",".KK.KK.",".KKKKK.","KKK.KKK","KKKKKKK"]
 };
+function sprm(name){var m=SPR[name];return artStr(m,2,{K:"currentColor"}).replace('<svg ','<svg width="14" height="14" ');}
 function spr(name,px){var m=SPR[name];return artStr(m,px,UIP).replace('<svg ','<svg width="'+(m[0].length*px)+'" height="'+(m.length*px)+'" ');}
 
 /* ===== 질문 (proto-yard 그대로) ===== */
@@ -979,7 +983,7 @@ function App(phone,cfg){
     시안의 Retry-After: 설정마다 기본값, 정지 화면은 cfg.ra */
  var RA=cfg.ra||{hour:1500,day:30000,lock:3600}[S.sms]||0;
  function limitMsg(kind){return limitText(kind,RA);}
- function setWait(scr,html,field){var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML='<div class="errtag wait" role="status">'+spr("sand",2)+'<span>'+html+'</span></div>';if(field)field.removeAttribute("aria-invalid");}
+ function setWait(scr,html,field){var sl=scr.querySelector(".errslot");if(sl)sl.innerHTML='<div class="errtag wait" role="status">'+sprm("sandm")+'<span>'+html+'</span></div>';if(field)field.removeAttribute("aria-invalid");}
  /* 12-05 입력·안내 문구 정책: 제목, 한 줄(믿음), 라벨, 칸, 오류 자리. 자리표시자·형식 도움말 없음 */
  function openPhone(){pushScreen(loginTop()+'<div class="body"><p class="h2" style="margin-top:16px">휴대폰 번호를 알려 주세요</p>'
    +'<p class="lead" id="'+U+'phm" style="margin-top:4px">번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.</p>'
@@ -987,7 +991,7 @@ function App(phone,cfg){
    +fieldHTML(U+'ph','phone','data-autofocus type="tel" inputmode="numeric" autocomplete="tel" enterkeyhint="go"',U+'pherr '+U+'phm')
    +'<div class="errslot" id="'+U+'pherr"></div></div>'
    +'<div class="cta"><button class="btn primary" type="button" data-act="send-otp">인증번호 받기</button></div>',{from:"r"});}
- function setErr(scr,slotSel,html,field){var sl=scr.querySelector(slotSel);if(sl)sl.innerHTML=html?'<div class="errtag" role="alert">'+spr("warn",2)+'<span>'+html+'</span></div>':"";
+ function setErr(scr,slotSel,html,field){var sl=scr.querySelector(slotSel);if(sl)sl.innerHTML=html?'<div class="errtag" role="alert">'+sprm("warnm")+'<span>'+html+'</span></div>':"";
   if(field){if(html)field.setAttribute("aria-invalid","true");else field.removeAttribute("aria-invalid");}}
  /* 숫자만 남긴다. 붙여넣은 "-", 공백, 괄호, "+82 10…"(자동 채우기·연락처 복사)도 받는다 */
  function phoneDigits(v){var d=v.replace(/\D/g,"");if(/\+\s*82/.test(v)||(/^82/.test(d)&&d.length>=11)){d="0"+d.slice(2);if(/^00/.test(d))d=d.slice(1);}return d.slice(0,11);}
@@ -1106,7 +1110,7 @@ function App(phone,cfg){
   if(FA==="first"&&S.faceMiss){reroll();return;}
   if((FA==="gap"||FA==="long")&&!S.faceLimited){S.faceLimited=true;
    if(FRA<=60){S.faceGap=now()+FRA*1000;tickFace();return;}
-   b.disabled=true;var sl=scr.querySelector(".faceslot");sl.innerHTML='<div class="errtag wait" role="status">'+spr("sand",2)+'<span>새 얼굴은 '+waitLen(FRA,true)+' 뒤에 다시 받을 수 있어요.</span></div>';
+   b.disabled=true;var sl=scr.querySelector(".faceslot");sl.innerHTML='<div class="errtag wait" role="status">'+sprm("sandm")+'<span>새 얼굴은 '+waitLen(FRA,true)+' 뒤에 다시 받을 수 있어요.</span></div>';
    if(!BOARD)later(function(){b.disabled=false;sl.innerHTML="";},FRA*1000);return;}
   reroll();}
  function suggest(v){var base=v.replace(/\s+/g,""),out=[],i;if(base.length>15)base=NOUNS[Math.floor(Math.random()*NOUNS.length)];
