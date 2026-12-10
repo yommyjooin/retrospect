@@ -197,7 +197,10 @@ def test_rewrite_address(address: str, expected: str) -> None:
         (f"Bearer {SITE}/_app/immutable/chunks/a.js", f"Bearer {SITE}/_app/immutable/chunks/a.js"),
         ("x https://e/a:1234:5678 9999", "x <other>:1234:5678 <n>"),
         (f"{SITE}/_app/immutable/chunks/a.js:1:2:3", "<self>:2:3"),  # 경로에 `:1`이 남는다
-        (f"{SITE}/_app/immutable/chunks/a.js:12345:6789 12345", f"{SITE}/_app/immutable/chunks/a.js:12345:6789 <n>"),
+        (
+            f"{SITE}/_app/immutable/chunks/a.js:12345:6789 12345",
+            f"{SITE}/_app/immutable/chunks/a.js:12345:6789 <n>",
+        ),
     ],
 )
 def test_filter_segments(text: str, expected: str) -> None:
@@ -712,7 +715,10 @@ def test_instant_is_exact_integer_microseconds_and_the_utc_minute() -> None:
 @pytest.mark.parametrize(
     ("address", "expected"),
     [
-        (f"{SITE}/_app/immutable/chunks/a.js?next=https://x/y", f"{SITE}/_app/immutable/chunks/a.js"),
+        (
+            f"{SITE}/_app/immutable/chunks/a.js?next=https://x/y",
+            f"{SITE}/_app/immutable/chunks/a.js",
+        ),
         (f"{SITE}X/_app/immutable/chunks/a.js", "<other>"),
         (f"{SITE}/_app/immutable/chunks/aXb.js?q", f"{SITE}/_app/immutable/chunks/aXb.js"),
     ],
