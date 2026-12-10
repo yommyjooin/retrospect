@@ -79,6 +79,18 @@ server/app/
 - 새 쿼리나 바뀐 쿼리는 테스트 DB에서 `EXPLAIN`을 돌려 보고에 붙인다. 큰 테이블 전체 읽기(Seq Scan)가 나오면 이유를 적는다.
 - 목록이 커질 수 있으면 페이지를 나눈다. 상한 없는 목록 API를 만들지 않는다.
 
+### 4.1 측정 기록: `POST /me/icon-candidates`의 `_CANDIDATE_SQL` (#235)
+
+2026-12-10, 로컬 Postgres 18.3, 부하가 있는 호스트(CI는 16). `EXPLAIN (ANALYZE, BUFFERS)` 원본: 작업 폴더 `explain/`(레포에 없음).
+
+| 가지 | 언제 타나 | 계획 | 시간 |
+|---|---|---|---|
+| 1 (표본 512개) | 표본의 빈 키가 8개 이상 | `uq_users_icon_key` Index Only Scan x512 | 0.1–0.3 ms |
+| 2 (`every_key`) | 쓰인 키 약 98.5% 이상 | `users` 380,160행 Seq Scan + Hash Anti Join, 임시 파일 약 9.6 MB (`work_mem` 4MB) | 0.5–1.1 s |
+
+- `work_mem` 16MB면 가지 2가 약 30% 빨라진다. 인덱스 계획을 강제하면 더 느리다(Merge Anti Join 7 s). 그대로 둔다.
+- 앱 요청 경로에서는 10초 제한을 넘은 적이 없다(60회 중 0회). 시간 초과는 테스트 데이터 COPY(38만 행)에서만 났다.
+
 ## 5. 동시성
 
 - 같은 자원에 대한 "읽고 → 판단하고 → 쓰기"는 잠근다. 지금 방식은 트랜잭션 안의 `pg_advisory_xact_lock(네임스페이스, 키)`다.

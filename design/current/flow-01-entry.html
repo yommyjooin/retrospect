@@ -16,7 +16,7 @@
   --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
   --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
   /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
-  --err:#A81B2E; --danger:var(--err);
+  --err:#A81B2E; --danger:var(--err); --err-on-bg:#FFB4AB;
   --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
   /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
   --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
@@ -253,8 +253,14 @@ input,textarea{font-family:inherit}
 .otp span{width:50px;height:60px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:var(--t-code);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
 .otp span.cur{box-shadow:0 0 0 3px var(--cta)}
 .otp.err span{background:#FFE8E6}
-.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:var(--err);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:var(--t-error)}
-.errtag svg{flex:none;margin-top:5px}
+/* 12-10 대표 결정 Q12-184b 옵션 C(#243): 오류 꼬리표는 상자 없이 빨간 글(--err 그대로) + 경고 아이콘. 색만으로 알리지 않는다 */
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--err);font:var(--t-error)}
+.errtag svg{flex:none;margin-top:4px}
+/* 테마 바탕 위에서는 --err(#A81B2E)가 대비 1.2~2.1이라 같은 빨강 계열의 밝은 값 --err-on-bg(#FFB4AB, 대비 5.7 이상)를 쓴다. 종이 위는 --err 그대로 */
+.phone:not(.paper) .errtag{color:var(--err-on-bg)}
+.phone:not(.paper) .errtag.wait{color:var(--on-bg)}
+.paper .errtag,.sheet .errtag{color:var(--err)}
+.paper .errtag.wait,.sheet .errtag.wait{color:var(--ink)}
 /* 남은 시간: 앞말은 본문 보조색, 바뀌는 숫자는 .num(700, 폭 고정) */
 .otprow .meta{font:var(--t-body);color:var(--tx-sub)}
 .timer{color:var(--tx)}
@@ -797,15 +803,15 @@ function App(phone,cfg){
  function setBase(kind,html,cls){S.baseKind=kind;hideIntro();base.className="scr base"+(cls?" "+cls:"");base.innerHTML=html;YARD=null;syncPaper();}
  /* 불러오는 중 (flows 1-A): 장면 자리에 밤하늘 바탕만, 글자 없음. 1초 넘으면 한 줄(a4-participant #1의 모래시계 + 문구) */
  function renderLoading(withText){setBase("loading",'<div class="loadscr"><div class="center" role="status" aria-live="polite" style="gap:16px">'
-  +(withText?spr("hourglass",7)+'<p>트리를 꺼내고 있어요</p>':'<span class="sr">불러오는 중</span>')+'</div></div>');}
+  +(withText?spr("hourglass",7)+'<p>마당을 불러오고 있어요</p>':'<span class="sr">불러오는 중</span>')+'</div></div>');}
  /* 링크 화면은 둘(12-05). ① 링크가 잘못됨·없는 시즌(404 하나로 구분 없이): 다시 불러와도 같으니 "코드로 들어가기"와 새 링크 받기 한 줄 */
  function renderBad(){setBase("bad",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
-  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>트리를 찾지 못했어요</p><p class="lead">링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.</p></div>'
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>마당을 찾지 못했어요</p><p class="lead">링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.</p></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="to-entry">코드로 들어가기</button></div>');}
  /* ② 처음 불러오기 실패: 링크는 맞을 수 있으니 "다시 시도하기"(다시 불러오기) 하나. 그림은 끊어진 실 전화기.
     문구 12-06 8차 27·28: 제목 하나, 한 줄은 까닭 둘. why "net" = 응답 없음(인터넷 끊김), "server" = 서버 오류(5xx)·시간 초과 */
  function renderCut(why){setBase("cut",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
-  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">트리를 불러오지 못했어요</p><p class="lead">'+(why==="server"?'잠시 뒤에 다시 시도해 주세요.':'와이파이나 데이터를 확인하고<br>다시 시도해 주세요.')+'</p></div>'
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">마당을 불러오지 못했어요</p><p class="lead">'+(why==="server"?'잠시 뒤에 다시 시도해 주세요.':'와이파이나 데이터를 확인하고<br>다시 시도해 주세요.')+'</p></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="retry">다시 시도하기</button></div>');}
  /* 웹 첫 주소, 로그인하지 않은 사람 (12-05 Q0-5): "코드로 들어가기" 칸 + "새 시즌 만들기"만 */
  function renderEntry(){setBase("entry",'<div class="hd ehd"><span class="kick brand"></span><h1 class="htitle s">코드로 들어가기</h1></div>'
@@ -1232,8 +1238,8 @@ function toOtp(a){toPhone(a);a.sendOtp();}
 var SHOTS=[
  {g:"1 · 초대 링크로 들어오기",s:"랜딩 화면 없이 바로 마당(12-04). 열지 못하면 화면이 둘로 나뉜다(12-05)"},
  {id:"1-1",t:"불러오는 중 (처음 1초)",n:"장면 자리에 밤하늘 바탕만, 글자 없음(flows 1-A).",run:function(a){a.loading(false);}},
- {id:"1-2",t:"불러오는 중 (1초 넘음)",n:"모래시계 + 한 줄 \"트리를 꺼내고 있어요\"(12-06 9차까지 그대로 = 정함).",run:function(a){a.loading(true);}},
- {id:"1-3",t:"처음 불러오기 실패 · 응답 없음",n:"12-06 8차 27·28: 제목 \"트리를 불러오지 못했어요\", 응답이 없을 때(인터넷 끊김) 한 줄 \"와이파이나 데이터를 확인하고 다시 시도해 주세요.\" 화면 전체가 막혀 주 버튼 \"다시 시도하기\"(다시 불러오기, 12-06 5차). 그림은 끊어진 실 전화기.",run:function(a){a.cut("net");}},
+ {id:"1-2",t:"불러오는 중 (1초 넘음)",n:"모래시계 + 한 줄 \"마당을 불러오고 있어요\"(2026-12-10 대표 결정, #243 = 정함).",run:function(a){a.loading(true);}},
+ {id:"1-3",t:"처음 불러오기 실패 · 응답 없음",n:"12-06 8차 27·28: 제목 \"마당을 불러오지 못했어요\", 응답이 없을 때(인터넷 끊김) 한 줄 \"와이파이나 데이터를 확인하고 다시 시도해 주세요.\" 화면 전체가 막혀 주 버튼 \"다시 시도하기\"(다시 불러오기, 12-06 5차). 그림은 끊어진 실 전화기.",run:function(a){a.cut("net");}},
  {id:"1-3S",t:"처음 불러오기 실패 · 서버 오류·시간 초과",n:"같은 화면, 한 줄만 \"잠시 뒤에 다시 시도해 주세요.\"(5xx·시간 초과). 버튼·그림은 1-3과 같다.",run:function(a){a.cut("server");}},
  {id:"1-4",t:"링크가 잘못됨 · 없는 시즌",n:"12-05: 다시 불러와도 같으니 \"코드로 들어가기\"(웹 첫 주소의 코드 칸으로) + 새 링크를 받아 보라는 한 줄(12-05 문구 정책: 제목 아래 한 줄만, 까닭 줄은 뺌). 404 하나라 경우를 구분하지 않는다.",run:function(a){a.bad();}},
  {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},

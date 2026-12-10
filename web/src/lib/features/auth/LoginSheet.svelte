@@ -24,6 +24,7 @@
 	import { getPlatform } from '#lib/platform/index.js';
 	import { PersonIcon, describePerson } from '#lib/scene/index.js';
 	import Field from '#lib/ui/Field.svelte';
+	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
@@ -481,7 +482,7 @@
 			{#if kakao}
 				<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
 				{#if kakaoError}
-					<p class="errtag" role="alert">{messages.kakaoLoginFailed}</p>
+					<InlineNote text={messages.kakaoLoginFailed} />
 				{/if}
 			{/if}
 		{:else if step === 'phone'}
@@ -499,7 +500,7 @@
 					error={phoneError}
 				/>
 				{#if phoneWait && phoneBlocked}
-					<p class="wait" role="status">{waitText(phoneWait.wait)}</p>
+					<InlineNote kind="wait" text={waitText(phoneWait.wait)} />
 				{/if}
 				<button type="submit" class="btn primary" disabled={phoneBlocked || busy}>
 					{messages.requestCode}
@@ -507,10 +508,12 @@
 				</button>
 			</form>
 		{:else if step === 'otp'}
-			<p class="lead">
-				{#if couldNotSend}{messages.otpCouldNotSend(maskPhone(sentDigits))} ·{:else}{messages.otpSentTo(maskPhone(sentDigits))}{/if}
+			<div class="linkrow">
+				<span class="lead">
+					{#if couldNotSend}{messages.otpCouldNotSend(maskPhone(sentDigits))} ·{:else}{messages.otpSentTo(maskPhone(sentDigits))}{/if}
+				</span>
 				<button type="button" class="tlink" onclick={fixNumber}>{messages.fixNumber}</button>
-			</p>
+			</div>
 			<Field
 				label={messages.otpLabel}
 				inputmode="numeric"
@@ -528,25 +531,27 @@
 			{#if verifyDown}
 				<button type="button" class="btn line" bind:this={againBtn} disabled={busy} onclick={confirmAgain}>{messages.confirmAgain}</button>
 			{/if}
-			{#if expires}
-				<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
-			{/if}
-			{#if otpWait}
-				<p class="wait" role="status">{waitText(otpWait.wait)}</p>
-			{/if}
-			<button
-				type="button"
-				class="btn line"
-				disabled={!resendReady || locked || otpWait !== null || busy}
-				onclick={resend}
-			>
-				{#if resendReady}
-					{messages.resend}
-				{:else}
-					{messages.resendWaiting}
-					{#if resendAt}<Countdown deadline={resendAt} />{/if}
+			<div class="otprow">
+				{#if expires}
+					<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
 				{/if}
-			</button>
+				<button
+					type="button"
+					class="btn line sm"
+					disabled={!resendReady || locked || otpWait !== null || busy}
+					onclick={resend}
+				>
+					{#if resendReady}
+						{messages.resend}
+					{:else}
+						{messages.resendWaiting}
+						{#if resendAt}<Countdown deadline={resendAt} />{/if}
+					{/if}
+				</button>
+			</div>
+			{#if otpWait}
+				<InlineNote kind="wait" text={waitText(otpWait.wait)} />
+			{/if}
 		{:else}
 			<p class="lead">{messages.nicknameLine}</p>
 			<div class="face">
@@ -563,7 +568,7 @@
 				</div>
 				<button
 					type="button"
-					class="btn line"
+					class="btn line sm"
 					disabled={faceBusy || faceRest !== null || busy}
 					aria-describedby={faceSlotId}
 					onclick={otherFace}
@@ -574,9 +579,9 @@
 				<!-- 얼굴 안내 자리(.faceslot, 12-07 2차): 긴 429 기다림(48, role=status) 또는 첫 후보 실패(49, role=alert) -->
 				<div class="faceslot" id={faceSlotId}>
 					{#if faceRest && faceRestLong}
-						<p class="errtag wait" role="status">{messages.faceWait(waitLength(faceRest.seconds, false))}</p>
+						<InlineNote kind="wait" text={messages.faceWait(waitLength(faceRest.seconds, false))} />
 					{:else if faceMiss}
-						<p class="errtag" role="alert">{messages.faceMiss}</p>
+						<InlineNote text={messages.faceMiss} />
 					{/if}
 				</div>
 				<p class="sr-only" aria-live="polite">{faceSaid}</p>
@@ -630,9 +635,22 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	.wait {
-		font: 400 var(--fs-2) / var(--lh-body) var(--f-body);
-		color: var(--tx);
+	/* 시안 .otprow: 왼쪽 남은 시간, 오른쪽 작은 다시 받기 */
+	.otprow {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+	}
+	.otprow .btn {
+		margin-left: auto;
+	}
+	/* 시안 .linkrow: 상황 문구 왼쪽, 번호 고치기 오른쪽. 글자 링크 48px가 문장 줄 간격을 벌리지 않게 줄로 묶는다 */
+	.linkrow {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
 	}
 	.btn {
 		display: inline-flex;
@@ -652,26 +670,12 @@
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
 	}
-	.btn.line {
-		min-height: 48px;
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
-	}
 	.btn:disabled {
 		background: transparent;
 		border-style: dashed;
 		color: var(--sub);
 		box-shadow: none;
 		cursor: default;
-	}
-	.tlink {
-		border: 0;
-		background: none;
-		color: var(--tx-link);
-		font: var(--t-button-s);
-		text-decoration: underline;
-		cursor: pointer;
 	}
 	.steps :global(input[autocomplete='one-time-code']) {
 		font: var(--t-code);
@@ -691,28 +695,11 @@
 		align-items: center;
 		justify-content: center;
 	}
-	.face .btn.line {
-		width: auto;
-		min-width: 160px;
-	}
 	.faceslot {
 		align-self: stretch;
 	}
 	.faceslot:empty {
 		display: none;
-	}
-	/* 시안 flow-01-entry.html .errtag·.errtag.wait */
-	.errtag {
-		padding: 10px 12px;
-		border: 2px solid var(--ink);
-		border-radius: var(--r);
-		background: var(--paper);
-		color: var(--err);
-		font: var(--t-error);
-	}
-	.errtag.wait {
-		color: var(--ink);
-		font-weight: 400;
 	}
 	.chips {
 		display: flex;

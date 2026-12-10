@@ -513,12 +513,6 @@
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
 	}
-	.btn.line {
-		min-height: 52px;
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
-	}
 	.fnav {
 		flex: none;
 		display: flex;

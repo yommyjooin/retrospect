@@ -6,6 +6,7 @@
   start가 실패하면 옮기지 않고 같은 자리에 문장을 띄운다(로그인 시트를 열지 않는다, 버튼이 화면에 있다).
 -->
 <script lang="ts">
+	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { untrack } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { goKakao } from './kakao';
@@ -51,7 +52,7 @@
 			<button type="button" class="btn primary" disabled={leaving} onclick={onphone}>{messages.loginPhone}</button>
 			<KakaoButton label={messages.landingKakao} {leaving} onclick={startKakao} />
 			{#if kakaoError}
-				<p class="errtag" role="alert">{messages.landingKakaoFailed}</p>
+				<InlineNote text={messages.landingKakaoFailed} />
 			{/if}
 			<p class="note">{messages.landingOneMethod}</p>
 		</section>
@@ -132,14 +133,6 @@
 		color: var(--sub);
 		box-shadow: none;
 		cursor: default;
-	}
-	.errtag {
-		padding: 10px 12px;
-		border: 2px solid var(--ink);
-		border-radius: 10px;
-		background: var(--paper);
-		color: var(--err);
-		font: var(--t-error);
 	}
 	.note {
 		margin-top: 2px;

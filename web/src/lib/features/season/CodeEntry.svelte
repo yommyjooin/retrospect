@@ -145,10 +145,6 @@
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
 	}
-	.line {
-		background: var(--paper);
-		color: var(--ink);
-	}
 	.btn:disabled {
 		border-style: dashed;
 		color: var(--sub);

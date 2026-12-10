@@ -471,17 +471,6 @@
 		font: var(--t-row);
 		color: var(--tx);
 	}
-	.btn.line {
-		width: 100%;
-		min-height: 52px;
-		padding: 0 16px;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
-		cursor: pointer;
-	}
 	.invite {
 		margin: 20px 0 24px;
 	}
