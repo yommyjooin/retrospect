@@ -13,6 +13,7 @@
 // - POST /invites/{code}/reveal-seen: 7K3M-Q9TD는 공개 전이라 409 not_revealed, 내 링크 시즌 M1NE-CCCC(공개 후)는 처음 201·다음 200(같은 값), 그 밖의 내 공개 전 시즌은 409. 로그인하면 기록이 지워진다. (#190)
 // - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
 // - 내 링크 시즌(M1NE-*, 새로 만든 시즌)의 GET /invites·summary도 공개(reveal_at) 전에는 공개일 질문 text가 null, 공개부터 문장이다. SeasonDetail은 늘 문장. (#191)
+// - 요약의 ornament_roster(임시 이름 features/answer pending-wire.ts, #201): 내 링크 시즌은 공개 후에만 함께한 사람 명단 [{nickname, icon, is_me}], 공개 전은 null. 7K3M-Q9TD는 늘 공개 전이라 null. (#201)
 // - 시즌 만들기·관리: 계약 seasons #172(SeasonDetail visibility·question_set·contribute_closes_at·past_season_at, 공개일 PUT /seasons/{id}/reveal-at, 누가 PUT /seasons/{id}/visibility)와 계약 밖 ★ 이름(PATCH /seasons/{id} 이름·past_season_at, 질문, close·reopen, DELETE; web/src/lib/features/season/manage-wire.ts)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171, #194)
 // - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
 // - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
@@ -281,7 +282,9 @@ const ownerHandlers = [
 					nickname: p.nickname,
 					icon: p.icon,
 					is_me: p.is_me
-				}))
+				})),
+				// #201 임시 이름: 공개 후에만 얼굴 장식 명단(공개 전 null)
+				ornament_roster: revealed(s) ? view(s).people.map((p) => ({ nickname: p.nickname, icon: p.icon, is_me: p.is_me })) : null
 			}
 		});
 	}),
@@ -508,7 +511,9 @@ const inviteHandlers = [
 					participants: people(),
 					// #168 임시 이름(features/answer pending-wire.ts). 처음 들어오면 false(#179 QA 권고 1).
 					// 새로고침하면 메모리 상태가 처음으로 돌아간다
-					has_new_answers: newAnswersSince(state.lastSummaryAt)
+					has_new_answers: newAnswersSince(state.lastSummaryAt),
+					// #201 임시 이름: 이 모의 시즌은 늘 공개 전이라 null
+					ornament_roster: null
 				}
 			: null;
 		if (summary) state.lastSummaryAt = Date.now();
