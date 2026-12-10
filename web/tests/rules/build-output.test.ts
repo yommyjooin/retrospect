@@ -83,6 +83,14 @@ describe('빌드 결과', () => {
 		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/시트 열기|demo-question/);
 	});
 
+	it('보고는 sendBeacon을 쓰지 않는다(credentials include 고정, web-client-auth.md 6절, #193)', () => {
+		const js = allFiles(build).filter((f) => f.endsWith('.js'));
+		expect(js.length).toBeGreaterThan(0);
+		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/sendBeacon/);
+		// 보고 코드가 빌드에 들어 있다(위 검사가 빈 검사가 아니다)
+		expect(js.some((f) => readFileSync(f, 'utf8').includes('client-reports'))).toBe(true);
+	});
+
 	it('외부 출처 스크립트·글꼴·스타일을 부르지 않는다', () => {
 		expect(html).not.toMatch(/<(script|link)[^>]+(src|href)="(https?:)?\/\//);
 		const css = allFiles(build).filter((f) => f.endsWith('.css'));
@@ -99,6 +107,8 @@ describe('빌드 결과', () => {
 		const mark = 'retrospect-demo-route';
 		const src = readFileSync(join(web, 'src/routes/dev/scene/SceneDemo.svelte'), 'utf8');
 		expect(src, '표식이 데모 화면에 있어야 이 검사가 뜻을 가진다').toContain(mark);
+		// 가짜 카카오 화면(#30, routes/dev/kakao/KakaoDemo.svelte)도 같은 표식을 쓴다
+		expect(readFileSync(join(web, 'src/routes/dev/kakao/KakaoDemo.svelte'), 'utf8')).toContain(mark);
 		for (const f of allFiles(build).filter((n) => /\.(js|html)$/.test(n))) {
 			expect(readFileSync(f, 'utf8'), f).not.toContain(mark);
 		}

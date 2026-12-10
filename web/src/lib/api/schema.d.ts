@@ -16,7 +16,8 @@ export interface paths {
         post?: never;
         /**
          * Delete
-         * @description 내 답 지우기. 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다.
+         * @description 내 답 지우기. 공개 후 마지막 보이는 답만 409다(혼자 시즌 제외, 시즌 주인도 같다, #176).
+         *     계정 행을 `FOR UPDATE`로 잠근다(PATCH와 같다).
          */
         delete: operations["delete_answers__answer_id__delete"];
         options?: never;
@@ -24,8 +25,52 @@ export interface paths {
         /**
          * Edit
          * @description 고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
+         *
+         *     지운 시즌의 답, 혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다
+         *     (#176). 계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
+         *     (`account_lock="exclusive"`).
          */
         patch: operations["edit_answers__answer_id__patch"];
+        trace?: never;
+    };
+    "/auth/kakao/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kakao Login
+         * @description 카카오에서 돌아온 `code`·`state`로 로그인한다. 성공하면 세션 쿠키(웹 요청만 받는다).
+         */
+        post: operations["kakao_login_auth_kakao_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/kakao/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kakao Start
+         * @description 카카오 인가 주소와 state 쿠키. DB를 읽거나 쓰지 않고 카카오에 HTTP 요청을 보내지 않는다.
+         */
+        post: operations["kakao_start_auth_kakao_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/auth/logout": {
@@ -230,6 +275,29 @@ export interface paths {
         put?: never;
         /** Delete */
         post: operations["delete_me_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/delete/kakao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete Kakao
+         * @description 카카오 계정의 다시 확인과 삭제(contracts/accounts-delete.md `POST /me/delete/kakao`).
+         *
+         *     준비 안 됨·카카오 꺼짐 503 → CSRF 403(인증 출처와 상관없이) → 그 뒤 모든 응답에 state 쿠키
+         *     지우기.
+         */
+        post: operations["delete_kakao_me_delete_kakao_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -486,10 +554,16 @@ export interface components {
              */
             id: string;
             /**
-             * Phone
-             * @description 가린 번호(`mask_phone`)
+             * Login Method
+             * @description 로그인 방법(#30)
+             * @enum {string}
              */
-            phone: string;
+            login_method: "phone" | "kakao";
+            /**
+             * Phone
+             * @description 가린 번호(`mask_phone`). 카카오 계정은 null
+             */
+            phone: string | null;
         };
         /** CurrentUser */
         CurrentUser: {
@@ -635,6 +709,14 @@ export interface components {
              * @description 공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null
              */
             text: string | null;
+        };
+        /** KakaoStarted */
+        KakaoStarted: {
+            /**
+             * Authorize Url
+             * @description 카카오 인가 주소. 전체 페이지로 이동한다
+             */
+            authorize_url: string;
         };
         /** LoginCodeSent */
         LoginCodeSent: {
@@ -957,6 +1039,15 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description `last_visible_answer` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description `unavailable` */
             503: {
                 headers: {
@@ -1028,6 +1119,135 @@ export interface operations {
             };
             /** @description `not_found` */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `season_deleted`, `solo_season`, `last_visible_answer` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    kakao_login_auth_kakao_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Code
+                     * @description 카카오가 돌려준 인가 코드
+                     */
+                    code: string;
+                    /**
+                     * State
+                     * @description 카카오가 돌려준 state
+                     */
+                    state: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebLoginResult"];
+                };
+            };
+            /** @description `invalid_state`, `invalid_code` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    kakao_start_auth_kakao_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Purpose
+                     * @description state를 쓸 엔드포인트
+                     * @enum {string}
+                     */
+                    purpose: "login" | "account_delete";
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KakaoStarted"];
+                };
+            };
+            /** @description `invalid_body` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden` */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -1781,11 +2001,100 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
+            /** @description `wrong_login_method` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
             /** @description `too_many_requests` */
             429: {
                 headers: {
                     /** @description 제한이 풀릴 때까지 남은 초(올림) */
                     "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    delete_kakao_me_delete_kakao_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Code
+                     * @description 카카오가 돌려준 인가 코드
+                     */
+                    code: string;
+                    /**
+                     * State
+                     * @description 카카오가 돌려준 state
+                     */
+                    state: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description `invalid_body`, `invalid_state`, `invalid_code`, `kakao_mismatch` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `wrong_login_method` */
+            409: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {
@@ -1834,6 +2143,15 @@ export interface operations {
             };
             /** @description `forbidden` */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `wrong_login_method` */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

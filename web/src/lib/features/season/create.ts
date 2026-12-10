@@ -1,4 +1,4 @@
-// 시즌 만들기(flows 10 "단계", 계약 seasons POST /seasons + #171 모의 이름 manage-wire.ts).
+// 시즌 만들기(flows 10 "단계", 계약 seasons POST /seasons + #194 ★ 질문 zone, manage-wire.ts).
 // 화면(CreateSeason.svelte)은 적은 값(초안)만 들고, 규칙(질문 자리, 검사, 요청 본문, 결과 고르기)은 여기 있다.
 import { send, type SeasonResultWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';

@@ -4,7 +4,7 @@
 // docs/design/mobile-a4.md 12-06 6차(Q7-14)·8차 1·2·27·28·9차 16·10차(Q1-10 20초),
 // docs/architecture/web-client.md 1-2(경로), web-client-scene.md 3-3·4-4, contracts/seasons.md GET /invites/{code}(people_count).
 import { expect, test, type Page } from '@playwright/test';
-import { CODE, installApi } from './fake-api';
+import { CODE, CODE_NORMAL, installApi } from './fake-api';
 import {
 	CLOTH_HEX,
 	HAIR_HEX,
@@ -413,7 +413,8 @@ test.describe('first address code entry', () => {
 		await page.goto('/');
 		const field = page.getByLabel('초대 코드', { exact: true });
 		await field.pressSequentially('7k3m q9td');
-		await expect(field).toHaveValue(CODE);
+		// 12-06 12차(flows 1-B): 값은 "-" 없는 8글자. "-"는 칸이 그린 글자다(acceptance-change #192)
+		await expect(field).toHaveValue(CODE_NORMAL);
 		await page.getByRole('button', { name: '들어가기', exact: true }).click();
 		await expect(tree(page)).toBeVisible();
 		await expect.poll(() => new URL(page.url()).pathname).toBe(`/i/${CODE}`);
@@ -427,7 +428,7 @@ test.describe('first address code entry', () => {
 		await page.getByRole('button', { name: '들어가기', exact: true }).click();
 		// 12-06 9차 16
 		await expect(alertWith(page)).toHaveText('초대 코드를 다시 확인해 주세요.');
-		await expect(field).toHaveValue('ZZZZ-ZZZZ');
+		await expect(field).toHaveValue('ZZZZZZZZ');
 		await expect(field).toHaveAttribute('aria-invalid', 'true');
 		expect(new URL(page.url()).pathname).toBe('/');
 	});

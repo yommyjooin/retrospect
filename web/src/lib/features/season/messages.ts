@@ -12,6 +12,8 @@ export const messages = {
 	codeLabel: '초대 코드',
 	enter: '들어가기',
 	newSeason: '새 시즌 만들기',
+	/** 코드 칸 429 기다림 꼬리표(flows 1-B 분기표 "너무 많이 틀림", 가정: IP 제한 계약 전). 시각·남은 시간을 쓰지 않는다 */
+	codeWait: '잠시 뒤 다시 해 주세요.',
 	errors: {
 		/** 16: 첫 주소 코드 칸(7-2): 형식 틀림·없는 코드·private 모두 같다 */
 		'GET /invites/{code} not_found': '초대 코드를 다시 확인해 주세요.'

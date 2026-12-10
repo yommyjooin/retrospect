@@ -9,6 +9,9 @@
   공개 후(흐름 03 ①, #201): 기기 시계가 reveal_at을 지난 링크 시즌은 RevealedYard(얼굴 장식) + ReadSheet(읽기 시트)를 그린다.
   읽는 사람(볼 수 있는 계정)만 답 목록을 모두 받는다(loadSeasonAnswers). 함께하지 않은 사람은 답 목록을 부르지 않는다.
   넘겨보기 자리 {flip}(①은 AnswerFlip, ②가 바꾼다). 연출(viewer.reveal_seen이 false일 때)은 ③에서 마당 앞에 끼운다(지금은 마당 그대로).
+
+  카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
+  다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
 -->
 <script lang="ts">
 	import { goto, pushState, replaceState } from '$app/navigation';
@@ -33,7 +36,8 @@
 		type OwnAnswer,
 		type WriterMode
 	} from '#lib/features/answer/index.js';
-	import { auth, checkSession, LoginSheet, markLoggedOut } from '#lib/features/auth/index.js';
+	import { auth, checkSession, LoginSheet, markLoggedOut, takeKakaoHandoff } from '#lib/features/auth/index.js';
+	import { tick } from 'svelte';
 	import {
 		findOwnedSeason,
 		InviteSheet,
@@ -211,6 +215,7 @@
 			hasAnswer: mine.size > 0
 		});
 		view = 'yard';
+		await resumeKakao(res.value.code);
 	}
 
 	$effect(() => {
@@ -420,6 +425,40 @@
 
 	const flipOpen = $derived(page.state.flip !== undefined && canRead);
 
+
+	// --- 카카오에서 돌아옴 ---
+	let kakaoFailed = $state(false);
+	const kakaoFor = $derived(
+		season && writer
+			? {
+					action: { kind: 'hang' as const, code: season.code, questionId: writer.question.id },
+					from: resolve('/i/[code]', { code: season.code })
+				}
+			: null
+	);
+
+	async function resumeKakao(code: string) {
+		const o = takeKakaoHandoff(code);
+		if (!o || o.action.kind !== 'hang') return;
+		const q = season?.questions.find((x) => x.id === (o.action.kind === 'hang' ? o.action.questionId : ''));
+		if (!q) return; // 그 사이 질문이 없어졌다: 마당만
+		openSheet();
+		await tick();
+		await openWriter(q);
+		await tick();
+		if (!writer) return;
+		// 로그인 시트가 끝나면(afterLogin) 이 동작을 마저 한다. act와 같게 미리 둔다
+		pending = headAction(writer.body);
+		if (o.kind === 'cancelled' || o.kind === 'failed') {
+			kakaoFailed = o.kind === 'failed';
+			openLogin('intro');
+		} else if (!o.nickname) openLogin('nickname');
+		else if (writer.body.trim() !== '') {
+			// 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작을 한다. 실패면 글쓰기 + 띠(send의 실패 처리)
+			await send();
+		}
+	}
+
 	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다 */
 	function afterLogin() {
 		void send();
@@ -548,7 +587,16 @@
 		/>
 	{/if}
 	{#if page.state.login && writerOpen}
-		<LoginSheet start={page.state.login.start} onclose={() => history.back()} ondone={afterLogin} />
+		<LoginSheet
+			start={page.state.login.start}
+			kakao={kakaoFor}
+			{kakaoFailed}
+			onclose={() => {
+				kakaoFailed = false;
+				history.back();
+			}}
+			ondone={afterLogin}
+		/>
 	{/if}
 {/if}
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />

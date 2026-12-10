@@ -94,6 +94,7 @@ source_modules = [
     "app.db",
     "app.security",
     "app.sms",
+    "app.kakao",
     "app.invite_codes",
     "app.logs",
 ]
@@ -115,6 +116,33 @@ layers = [
     "app.features.auth",
 ]
 
+# 예약 작업 층(#173, contracts/reveal-job.md "코드 자리"). 기능 위의 층이다.
+[[tool.importlinter.contracts]]
+name = "app.jobs는 문자 발송기·계약 경로 모듈·main을 import하지 않는다"
+type = "forbidden"
+source_modules = ["app.jobs"]
+forbidden_modules = ["app.sms", "app.api", "app.services", "app.main", "app.invite_codes"]
+# 기능 패키지를 거친 간접 import(예: auth가 쓰는 app.sms)는 막지 않는다. 직접 import만 금지.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "코어·기능·main은 app.jobs를 import하지 않는다"
+type = "forbidden"
+source_modules = [
+    "app.core",
+    "app.config",
+    "app.db",
+    "app.security",
+    "app.sms",
+    "app.invite_codes",
+    "app.logs",
+    "app.features",
+    "app.main",
+    "app.api",
+    "app.services",
+]
+forbidden_modules = ["app.jobs"]
+
 # 기능 밖에서는 기능 패키지(__init__)만 import한다. 내부 모듈은 같은 기능 안에서만.
 [[tool.importlinter.contracts]]
 name = "auth 내부 모듈은 auth 안에서만"
@@ -123,6 +151,7 @@ protected_modules = [
     "app.features.auth.api",
     "app.features.auth.service",
     "app.features.auth.web_session",
+    "app.features.auth.kakao_state",
 ]
 allowed_importers = ["app.features.auth"]
 
@@ -217,9 +246,11 @@ only_mutate = [
     "app/features/*/service.py",
     "app/features/*/rules.py",
     "app/features/auth/web_session.py",
+    "app/features/auth/kakao_state.py",
     "app/features/client_reports/api.py",
     "app/security/*",
     "app/invite_codes.py",
     "app/sms.py",
+    "app/kakao.py",
 ]
 also_copy = ["migrations/", "alembic.ini"]

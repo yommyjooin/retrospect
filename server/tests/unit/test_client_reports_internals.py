@@ -601,9 +601,19 @@ def _web_route_ids(routes: Path) -> set[str]:
     return out
 
 
+def _routes_folder() -> Path:
+    """레포의 `web/src/routes`. 위로 올라가며 찾는다: mutmut은 테스트를 `server/mutants/tests/`에
+    복사해 돌리므로 고정 깊이(`parents[3]`)로는 레포 뿌리에 닿지 않는다."""
+    here = Path(__file__).resolve()
+    for parent in here.parents:
+        routes = parent / "web" / "src" / "routes"
+        if routes.is_dir():
+            return routes
+    raise AssertionError(f"web/src/routes not found above {here}")
+
+
 def test_web_routes_match_the_sveltekit_routes_folder() -> None:
-    routes = Path(__file__).resolve().parents[3] / "web" / "src" / "routes"
-    assert routes.is_dir(), routes
+    routes = _routes_folder()
     assert _web_route_ids(routes) == WEB_ROUTES
 
 

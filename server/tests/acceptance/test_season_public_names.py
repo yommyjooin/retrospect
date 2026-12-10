@@ -1,7 +1,8 @@
 """계약: `docs/architecture/contracts/seasons.md` "공개 이름 (#172)".
 
 - `app.features.seasons.rules`(순수 함수):
-  `is_revealed(reveal_at, now) -> bool`(`now >= reveal_at`),
+  `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173 `reveal-job.md`:
+  `roster_fixed_at`은 필수 키워드 인자 `datetime | None`. 있으면 `True`, 없으면 `now >= reveal_at`),
   `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`),
   `contribute_closes_at(reveal_at)`(공개 72시간 전), `past_season_at(reveal_at)`(공개 14일 뒤,
   seasons 계약 "계산 시각").
@@ -59,21 +60,70 @@ offsets = st.timedeltas(min_value=-2 * YEAR, max_value=2 * YEAR)
 )
 def test_is_revealed_is_true_from_exactly_reveal_at(delta: timedelta, expected: bool) -> None:
     reveal = AUTH_T0 + timedelta(days=2)
-    assert rules().is_revealed(reveal, reveal + delta) is expected
+    assert rules().is_revealed(reveal, reveal + delta, roster_fixed_at=None) is expected
 
 
 def test_is_revealed_compares_instants_not_wall_clock_offsets() -> None:
     reveal = datetime(2026, 12, 24, 19, 0, tzinfo=KST)
-    assert rules().is_revealed(reveal, datetime(2026, 12, 24, 10, 0, tzinfo=UTC)) is True
-    assert rules().is_revealed(reveal, datetime(2026, 12, 24, 9, 59, 59, 999999, tzinfo=UTC)) is (
-        False
-    )
+    utc_at = datetime(2026, 12, 24, 10, 0, tzinfo=UTC)
+    assert rules().is_revealed(reveal, utc_at, roster_fixed_at=None) is True
+    assert rules().is_revealed(reveal, utc_at - US, roster_fixed_at=None) is False
 
 
 @given(reveal=aware, delta=offsets)
 def test_is_revealed_is_now_at_or_after_reveal_at(reveal: datetime, delta: timedelta) -> None:
     now = reveal + delta
-    assert rules().is_revealed(reveal, now) is (now >= reveal)
+    assert rules().is_revealed(reveal, now, roster_fixed_at=None) is (now >= reveal)
+
+
+@pytest.mark.parametrize(
+    "delta",
+    [-YEAR, -US, timedelta(0), US, YEAR],
+    ids=["year_before", "one_us_before", "exactly_at", "one_us_after", "year_after"],
+)
+@pytest.mark.parametrize(
+    "fixed_offset",
+    [-HOUR, timedelta(0), HOUR],
+    ids=["fixed_before_reveal", "fixed_at_reveal", "fixed_after_reveal"],
+)
+def test_a_fixed_season_is_revealed_whatever_now_is(
+    delta: timedelta, fixed_offset: timedelta
+) -> None:
+    # 고정은 되돌릴 수 없는 공개 표시: 작업의 시계가 API 서버보다 앞서도 공개로 본다.
+    reveal = AUTH_T0 + timedelta(days=2)
+    fixed = reveal + fixed_offset
+    assert rules().is_revealed(reveal, reveal + delta, roster_fixed_at=fixed) is True
+
+
+@given(reveal=aware, delta=offsets, fixed=st.one_of(st.none(), aware))
+def test_is_revealed_is_fixed_or_now_at_or_after_reveal_at(
+    reveal: datetime, delta: timedelta, fixed: datetime | None
+) -> None:
+    now = reveal + delta
+    expected = fixed is not None or now >= reveal
+    assert rules().is_revealed(reveal, now, roster_fixed_at=fixed) is expected
+
+
+@pytest.mark.parametrize("how", ["missing", "positional"], ids=["missing", "positional"])
+def test_is_revealed_requires_roster_fixed_at_as_a_keyword(how: str) -> None:
+    reveal = AUTH_T0 + timedelta(days=2)
+    with pytest.raises(TypeError):
+        if how == "missing":
+            rules().is_revealed(reveal, reveal)
+        else:
+            rules().is_revealed(reveal, reveal, None)
+
+
+def test_the_package_exports_the_same_is_revealed() -> None:
+    assert seasons().is_revealed is rules().is_revealed
+
+
+def test_ornament_roster_is_the_orm_class_of_the_ornament_rosters_table() -> None:
+    models = importlib.import_module("app.db.models")
+    cls = models.OrnamentRoster
+    assert cls.__table__.name == "ornament_rosters"
+    assert {"season_id", "user_id", "first_answered_at"} <= set(cls.__table__.columns.keys())
+    assert {c.name for c in cls.__table__.primary_key.columns} == {"season_id", "user_id"}
 
 
 # ---------------------------------------------------------------- reveal_at_change_ok
@@ -158,20 +208,23 @@ def test_computed_times_are_fixed_offsets_from_reveal_at(reveal: datetime) -> No
 def test_rules_functions_are_plain_functions_of_exactly_the_contract_arguments() -> None:
     # 순수 함수: 같은 입력이면 같은 결과, 인자 말고 아무것도 받지 않는다.
     r = rules()
-    for name, arity in (
-        ("is_revealed", 2),
-        ("reveal_at_change_ok", 2),
-        ("contribute_closes_at", 1),
-        ("past_season_at", 1),
+    kw_only = inspect.Parameter.KEYWORD_ONLY
+    for name, arity, keywords in (
+        ("is_revealed", 2, {"roster_fixed_at"}),
+        ("reveal_at_change_ok", 2, set()),
+        ("contribute_closes_at", 1, set()),
+        ("past_season_at", 1, set()),
     ):
         fn = getattr(r, name)
         assert not inspect.iscoroutinefunction(fn), name
-        params = [
+        required = [
             p
             for p in inspect.signature(fn).parameters.values()
             if p.default is inspect.Parameter.empty
         ]
-        assert len(params) == arity, (name, params)
+        positional = [p for p in required if p.kind is not kw_only]
+        assert len(positional) == arity, (name, required)
+        assert {p.name for p in required if p.kind is kw_only} == keywords, (name, required)
 
 
 # ---------------------------------------------------------------- find_*의 viewer_id

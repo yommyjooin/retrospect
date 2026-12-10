@@ -31,7 +31,7 @@ server/app/
 - 기능 사이 방향은 한쪽이다: accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
 - 위 규칙은 CI의 `import-linter`(`uv run lint-imports`, 설정은 `server/pyproject.toml` `[tool.importlinter]`)가 검사한다.
 - 판정 규칙(누가, 언제, 무엇을 보고 쓸 수 있나)은 `rules.py`의 순수 함수로 둔다. 인자는 이미 읽은 값과 `now`뿐이다. DB, 세션, 시계 호출, HTTP 객체를 쓰지 않는다. `service.py`는 데이터를 읽어 이 함수에 묻고, 같은 판정을 다른 곳에서 다시 쓰지 않는다. 테스트는 DB 없이 경우의 수를 표로 돌린다(ADR 0008 12-07 보충, #76의 남은 덩어리부터. 이미 머지된 코드는 그 판정을 고칠 때 옮긴다).
-  - 판정을 쿼리 안으로 옮겨야 할 때(본문을 가져와 파이썬에서 거르면 안 되는 목록 WHERE, 한 스냅샷에서 닉네임 행을 고르는 식)는 그 식을 함수 하나(`_` 이름)에 두고 "규칙의 사본"이라고 주석에 적고, `tests/unit/`에서 DB로 모든 경우가 규칙 함수와 같은지 묶는다(#76 3덩어리: answers `_scope_where` = `can_read_answer`, `_can_view_sql` = `can_view_season`).
+  - 판정을 쿼리 안으로 옮겨야 할 때(본문을 가져와 파이썬에서 거르면 안 되는 목록 WHERE, 한 스냅샷에서 닉네임 행을 고르는 식)는 그 식을 함수 하나(`_` 이름)에 두고 "규칙의 사본"이라고 주석에 적고, `tests/unit/`에서 DB로 모든 경우가 규칙 함수와 같은지 묶는다(#76 3덩어리: answers `_scope_where` = `can_read_answer`, `_can_view_sql` = `can_view_season`. #176: `_participation_row` = `is_participant`).
   - `rules.py`는 같은 기능 안에서만 import하고(`import-linter` protected), 뮤테이션 대상이다(`[tool.mutmut] only_mutate`).
 - 테이블 정의는 `app/db/models.py` 한 곳에 둔다(마이그레이션과 기반 계약이 쓰는 경로).
 - 같은 일을 하는 코드는 한 벌만 둔다(잠금, 오류 응답, 본문 읽기, OpenAPI 도우미). #46에서 옮겼다.
@@ -87,6 +87,7 @@ server/app/
   - 키는 UUID 앞 4바이트가 아니라 해시에서 만든다(`hashed_lock_key`, UUIDv7은 앞부분이 시각이라 겹친다).
   - 잠금 대기에는 상한이 있어야 한다(`lock_timeout`). 시간 초과는 `503 unavailable`.
   - 한 트랜잭션에서 잠금은 하나만 잡는다. 둘이 필요하면 항상 같은 순서로 잡고 이유를 적는다.
+- 잠근 뒤 다시 읽어 판단해야 하는 값(예: 남은 개수)은 잠금 문장과 **다른 문장**으로 읽는다. READ COMMITTED에서 행 잠금을 기다린 문장은 잠근 행만 다시 확인하고 부분 질의는 옛 스냅샷 그대로다. 잠금 다음 문장은 새 스냅샷이라 앞 요청의 커밋을 본다(#176 `find_my_answer`, db-reviewer 3a).
 - 격리 수준은 기본값(READ COMMITTED)이다. 이 수준에 기대는 규칙이 있으면 코드 주석과 계약에 적는다.
 - 중복 생성은 UNIQUE 제약 + `ON CONFLICT`로 한 번 더 막는다.
 - 같은 요청이 두 번 와도 결과가 한 번만 생겨야 하는 쓰기(답 걸기 등)는 계약에 멱등 규칙을 둔다.

@@ -1,65 +1,97 @@
 <!--
-  웹 첫 주소의 코드 입구(flow-01-entry.md 7-1–7-3, flows 1-B, 12-05 Q0-5 A안 입구).
-  칸은 계약 normalize_invite_code와 같은 규칙으로 바로 고쳐 보인다(web-client-parts.md 3-2).
-  틀린 코드는 칸 아래 오류 한 줄, 칸 내용은 그대로. 맞으면 그 시즌 마당(/i/XXXX-XXXX).
+  웹 첫 주소의 코드 입구(flow-01-entry.md 7-1–7-3, flows 1-B 12-06 12차, 12-05 Q0-5 A안 입구).
+  칸은 4칸 + 고정 "-" + 4칸, 실제 입력은 하나(ui/BoxedInput). 값은 "-" 없는 8글자까지(inviteCode.ts).
+  "들어가기"·Enter:
+  - 8글자 미만·글자 집합 밖(U 등): 서버에 보내지 않고 칸 아래 "초대 코드를 다시 확인해 주세요."(결과가 404와 같다)
+  - 맞으면 그 시즌 마당(/i/XXXX-XXXX). 404는 같은 문장, 칸 내용·주소 그대로
+  - 429: 칸 아래 기다림 꼬리표(시각 없음), "들어가기"는 켜 둔다. 저절로 다시 보내지 않는다(PM 결정 #192 4)
+  - 끊김·서버 오류: 화면 그대로, 토스트(흐름 01 문구 27·28) + "다시 시도하기"(PM 결정 #192 3)
+  다시 치면 오류·기다림·토스트가 사라진다(PM 결정 #192 6).
   "새 시즌 만들기"는 oncreate를 부른다(로그인·만들기 흐름은 routes/+page.svelte, #171).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import Field from '#lib/ui/Field.svelte';
+	import BoxedInput from '#lib/ui/BoxedInput.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
-	import { formatInviteCode } from './inviteCode';
-	import { loadInvite, normalizeInviteCode } from './invite';
+	import { enterInvite, normalizeInviteCode, type LoadFailure } from './invite';
+	import { INVITE_CODE_GROUPS, INVITE_CODE_LENGTH, inviteCodeValue, invitePastePiece } from './inviteCode';
 	import { messages } from './messages';
 
 	let { oncreate }: { oncreate: () => void } = $props();
 
 	let value = $state('');
 	let error = $state('');
+	let wait = $state('');
+	let failed = $state<LoadFailure | null>(null);
 	let busy = $state(false);
 
-	const isCodeChar = (ch: string) => /^[A-Za-z0-9]$/.test(ch);
+	// 다시 치면 오류·기다림·토스트를 지운다
+	$effect(() => {
+		void value;
+		error = '';
+		wait = '';
+		failed = null;
+	});
 
-	async function submit(e: SubmitEvent) {
-		e.preventDefault();
+	const wrongCode = messages.errors['GET /invites/{code} not_found'];
+
+	async function enter() {
 		if (busy) return;
-		const code = normalizeInviteCode(value);
+		const code = value.length === INVITE_CODE_LENGTH ? normalizeInviteCode(value) : null;
+		error = '';
+		wait = '';
+		failed = null;
 		if (code === null) {
-			error = messages.errors['GET /invites/{code} not_found'];
+			error = wrongCode;
 			return;
 		}
 		busy = true;
-		const res = await loadInvite(code);
+		const res = await enterInvite(code);
 		busy = false;
-		if (res.kind === 'ok') {
-			error = '';
-			await goto(resolve('/i/[code]', { code: res.value.code }));
-		} else if (res.kind === 'not_found') error = messages.errors['GET /invites/{code} not_found'];
-		else error = res.reason === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine;
+		if (res.kind === 'ok') await goto(resolve('/i/[code]', { code: res.value.code }));
+		else if (res.kind === 'not_found') error = wrongCode;
+		else if (res.kind === 'wait') wait = messages.codeWait;
+		else failed = res.reason;
+	}
+
+	function submit(e: SubmitEvent) {
+		e.preventDefault();
+		void enter();
 	}
 </script>
 
 <main class="screen surface-paper">
 	<ScreenHead title={messages.codeTitle} />
 	<form class="form" onsubmit={submit} novalidate>
-		<Field
+		<BoxedInput
 			label={messages.codeLabel}
+			groups={INVITE_CODE_GROUPS}
+			format={inviteCodeValue}
+			pastePiece={invitePastePiece}
 			type="text"
 			inputmode="text"
 			autocapitalize="characters"
 			autocomplete="off"
+			autocorrect="off"
 			spellcheck="false"
 			enterkeyhint="go"
-			format={formatInviteCode}
-			isCounted={isCodeChar}
 			bind:value
 			{error}
+			{wait}
 		/>
 		<button type="submit" class="btn primary" disabled={busy}>{messages.enter}</button>
 		<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
 	</form>
+	<div class="toast-zone" role="status">
+		{#if failed}
+			<div class="toast">
+				<p>{failed === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+				<button type="button" class="retry" onclick={enter} disabled={busy}>{commonMessages.retry}</button>
+			</div>
+		{/if}
+	</div>
 </main>
 
 <style>
@@ -98,5 +130,41 @@
 		color: var(--sub);
 		box-shadow: none;
 		cursor: default;
+	}
+	/* 토스트 + 다시 시도(flows 1-B 분기표 "네트워크 끊김"). 다시 치거나 다시 시도할 때까지 남는다 */
+	.toast-zone {
+		position: fixed;
+		left: var(--pad);
+		right: var(--pad);
+		bottom: calc(max(var(--kb, 0px), env(safe-area-inset-bottom, 0px)) + 24px);
+		display: flex;
+		justify-content: center;
+		pointer-events: none;
+		z-index: 40;
+	}
+	.toast {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		padding: 4px 4px 4px 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-body-strong);
+		box-shadow: 0 3px 0 var(--ink);
+		pointer-events: auto;
+	}
+	.retry {
+		flex: none;
+		min-width: 48px;
+		min-height: 48px;
+		padding: 0 12px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: var(--cta);
+		color: var(--cta-ink);
+		font: var(--t-button-s);
+		cursor: pointer;
 	}
 </style>

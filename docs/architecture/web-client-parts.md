@@ -138,7 +138,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 
 ### 3-1. 폴더와 이름
 
-- 순수 함수(기능 폴더): `lib/features/auth/phone.ts`(`formatPhone`, `phoneToSend`, `isMobilePhone`), `lib/features/auth/otp.ts`(`otpDigits`), `lib/features/season/inviteCode.ts`(`formatInviteCode`, `inviteCodeToSend`). 모두 문자열만 받고 돌려준다.
+- 순수 함수(기능 폴더): `lib/features/auth/phone.ts`(`formatPhone`, `phoneToSend`, `isMobilePhone`), `lib/features/auth/otp.ts`(`otpDigits`), `lib/features/season/inviteCode.ts`(`inviteCodeValue`, `invitePastePiece`. 12-05 마스크 `formatInviteCode`, `inviteCodeToSend`는 `tests/acceptance/ui/`만 쓴다, #192). 모두 문자열만 받고 돌려준다.
 - 부품: `lib/ui/MaskedInput.svelte`. `format(raw) → 화면 값`을 속성으로 받는다. 기능을 모른다.
 - 커서: `lib/ui/caret.ts`의 `caretAfter(nextValue, countBefore, isCounted)`. 고치기 전 커서 앞의 "세는 글자"(숫자 또는 코드 글자) 수를 세어 고친 값에서 같은 수 뒤에 둔다.
 
@@ -147,7 +147,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 | 칸 | 속성 | 화면 값 | 서버로 보낼 값 |
 |---|---|---|---|
 | 휴대폰 번호 | `type=tel inputmode=numeric autocomplete=tel enterkeyhint=go`, maxlength 없음. `autocomplete`는 나중 문서 flow-01의 `tel`을 따른다(system.md 8-2는 `tel-national`, `web-client-rules.md` 3-4) | 숫자만 남겨 `-`: 11자리 3-4-4, `010`이 아닌 10자리 3-3-4. 넷째 숫자부터 `-`. `+82`·`82`로 시작하는 11자리 이상이면 `82` → `0`(0이 겹치면 하나). 11자리를 넘으면 버린다 | 숫자만(`01012345678`). 계약 `normalize_phone`이 받는 형식 |
-| 초대 코드 | `type=text autocapitalize=characters autocomplete=off autocorrect=off spellcheck=false enterkeyhint=go`, maxlength 없음 | 기호·공백 버림, 대문자, `O`→`0`, `I`·`L`→`1`, 8글자로 자름, 넷째 뒤 `-`. 글자 집합 밖(`U` 등)은 그대로 둔다 | `XXXX-XXXX`(계약 `normalize_invite_code`가 다시 정규화) |
+| 초대 코드 | `type=text inputmode=text autocapitalize=characters autocomplete=off autocorrect=off spellcheck=false enterkeyhint=go`, maxlength 없음. 부품은 `MaskedInput`이 아니라 `lib/ui/BoxedInput.svelte`(4칸 + 고정 "-" + 4칸, 실제 입력 하나, #192) | ASCII 글자·숫자만 남김, 대문자, `O`→`0`, `I`·`L`→`1`, 8글자로 자름. 값에 `-` 없음("-"는 칸이 그린 글자, 12-06 12차). 붙여넣은 글에 `/i/`가 있으면 그 뒤 조각만. 글자 집합 밖(`U` 등)은 그대로 둔다 | `XXXX-XXXX`(`normalizeInviteCode`, 계약 `normalize_invite_code`가 다시 정규화) |
 | 인증번호 | `<input>` 하나, `type=text inputmode=numeric enterkeyhint=done autocomplete=one-time-code pattern=[0-9]* maxlength=6`(system.md 8-2 + flow-01) | 숫자만, 6자리. 6칸 그림은 위에 그린다 | 숫자 6자리. 6자리가 차면 저절로 확인 |
 
 - 지우기: 저절로 넣은 `-` 바로 뒤에서 지우면 `-` 대신 그 앞 글자를 지운다(`beforeinput`의 `deleteContentBackward`를 가로챈다).

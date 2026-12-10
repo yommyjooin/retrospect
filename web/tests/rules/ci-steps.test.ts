@@ -44,12 +44,18 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow01?.[1]?.split(' ').sort()).toEqual(
 			['entry', 'login-errors', 'login-hang', 'nickname-face', 'principles', 'privacy', 'profile', 'profile-keep', 'write']
 		);
-		// 흐름 04(#171) 여섯 파일과 계정 삭제(#171)
+		// 초대 코드(#192) 두 파일
+		const flow01b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(flow01b?.[1]?.split(' ').sort()).toEqual(['code-enter', 'code-field']);
+		// 흐름 04(#171) 여섯 파일 + manage-fields(#194)와 계정 삭제(#171)
 		const flow04 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-04\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
-			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'principles']
+			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'manage-fields', 'principles']
 		);
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
+		// 클라이언트 보고(#193) 다섯 파일
+		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
