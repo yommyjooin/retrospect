@@ -238,13 +238,21 @@
 		void verify(code);
 	});
 
-	async function verify(code: string) {
+	async function verify(code: string, again = false) {
 		busy = true;
 		const res = await verifyCode(sentDigits, code);
 		busy = false;
 		if (res.kind === 'unavailable') {
 			otpError = messages.verifyDown;
 			verifyDown = true;
+			return;
+		}
+		if (again && res.kind === 'offline') {
+			// 다시 확인 뒤 끊김: 칸 값·버튼 그대로, 칸 아래는 27번 한 줄(토스트 없음, 12-10 대표 결정)
+			otpError = commonMessages.noResponseLine;
+			// 버튼에서 빠진 포커스를 칸으로 돌려, 바로 고칠 수 있게 한다(커서는 끝)
+			await tick();
+			body?.querySelector<HTMLInputElement>('input')?.focus();
 			return;
 		}
 		verifyDown = false;
@@ -293,7 +301,7 @@
 	/** 문구 51: 같은 번호·같은 칸 값으로 확인만 다시 보낸다(문자 없음). 두 번 눌러도 한 요청 */
 	function confirmAgain() {
 		if (busy || !verifyDown || otp.length < OTP_LENGTH) return;
-		void verify(otp);
+		void verify(otp, true);
 	}
 
 	async function fixNumber() {

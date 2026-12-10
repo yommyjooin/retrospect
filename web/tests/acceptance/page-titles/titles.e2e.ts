@@ -13,7 +13,7 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 /** 화면 이름(제목에 들어야 하는 글). 명세에 제목 문구가 없어 test-designer가 용어집·흐름 명세의 화면 이름으로 정함(content-writer 확인 전) */
 const SCREEN = {
 	yard: '마당',
-	linkError: '링크 오류',
+	linkError: '이 링크로는 마당을 찾지 못했어요',
 	seasonNew: '시즌 만들기',
 	manage: '시즌 관리',
 	accountDelete: '계정 삭제'
