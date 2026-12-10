@@ -172,15 +172,15 @@ def test_split_location(address: str, expected: tuple[str, str]) -> None:
 @pytest.mark.parametrize(
     ("address", "expected"),
     [
-        (f"{SITE}/_app/a.js?x#y", f"{SITE}/_app/a.js"),
-        (f"{SITE}/_app/a.js#y?x", f"{SITE}/_app/a.js"),
+        (f"{SITE}/_app/immutable/chunks/a.js?x#y", f"{SITE}/_app/immutable/chunks/a.js"),
+        (f"{SITE}/_app/immutable/chunks/a.js#y?x", f"{SITE}/_app/immutable/chunks/a.js"),
         (f"{SITE}/_app", "<self>"),
         (f"{SITE}?/_app/", "<self>"),
         (f"{SITE}#/_app/", "<self>"),
         (SITE, "<self>"),
-        ("HTTPS://retro.dogu.im/_app/a.js", "<other>"),
-        ("https://RETRO.dogu.im/_app/a.js", "<other>"),
-        ("https://retro.dogu.im@evil.example/_app/a.js", "<other>"),
+        ("HTTPS://retro.dogu.im/_app/immutable/chunks/a.js", "<other>"),
+        ("https://RETRO.dogu.im/_app/immutable/chunks/a.js", "<other>"),
+        ("https://retro.dogu.im@evil.example/_app/immutable/chunks/a.js", "<other>"),
     ],
 )
 def test_rewrite_address(address: str, expected: str) -> None:
@@ -191,13 +191,13 @@ def test_rewrite_address(address: str, expected: str) -> None:
     ("text", "expected"),
     [
         # 보호 조각(주소·위치) 사이 조각마다 3-6을 한다. 조각 끝은 경계다.
-        (f"1234{SITE}/_app/a.js", f"<n>{SITE}/_app/a.js"),
-        (f"9{SITE}/_app/a.js:1:2", f"9{SITE}/_app/a.js:1:2"),
-        (f"/i/{SITE}/_app/a.js", f"/i/{SITE}/_app/a.js"),
-        (f"Bearer {SITE}/_app/a.js", f"Bearer {SITE}/_app/a.js"),
+        (f"1234{SITE}/_app/immutable/chunks/a.js", f"<n>{SITE}/_app/immutable/chunks/a.js"),
+        (f"9{SITE}/_app/immutable/chunks/a.js:1:2", f"9{SITE}/_app/immutable/chunks/a.js:1:2"),
+        (f"/i/{SITE}/_app/immutable/chunks/a.js", f"/i/{SITE}/_app/immutable/chunks/a.js"),
+        (f"Bearer {SITE}/_app/immutable/chunks/a.js", f"Bearer {SITE}/_app/immutable/chunks/a.js"),
         ("x https://e/a:1234:5678 9999", "x <other>:1234:5678 <n>"),
-        (f"{SITE}/_app/a.js:1:2:3", f"{SITE}/_app/a.js:1:2:3"),
-        (f"{SITE}/_app/a.js:12345:6789 12345", f"{SITE}/_app/a.js:12345:6789 <n>"),
+        (f"{SITE}/_app/immutable/chunks/a.js:1:2:3", "<self>:2:3"),  # 경로에 `:1`이 남는다
+        (f"{SITE}/_app/immutable/chunks/a.js:12345:6789 12345", f"{SITE}/_app/immutable/chunks/a.js:12345:6789 <n>"),
     ],
 )
 def test_filter_segments(text: str, expected: str) -> None:
@@ -712,9 +712,9 @@ def test_instant_is_exact_integer_microseconds_and_the_utc_minute() -> None:
 @pytest.mark.parametrize(
     ("address", "expected"),
     [
-        (f"{SITE}/_app/a.js?next=https://x/y", f"{SITE}/_app/a.js"),
-        (f"{SITE}X/_app/a.js", "<other>"),
-        (f"{SITE}/_app/aXb.js?q", f"{SITE}/_app/aXb.js"),
+        (f"{SITE}/_app/immutable/chunks/a.js?next=https://x/y", f"{SITE}/_app/immutable/chunks/a.js"),
+        (f"{SITE}X/_app/immutable/chunks/a.js", "<other>"),
+        (f"{SITE}/_app/immutable/chunks/aXb.js?q", f"{SITE}/_app/immutable/chunks/aXb.js"),
     ],
 )
 def test_rewrite_address_cuts_only_at_its_own_delimiters(address: str, expected: str) -> None:
@@ -746,3 +746,49 @@ def test_an_idle_key_whose_last_hit_is_exactly_at_the_cutoff_is_forgotten() -> N
     w.admit("a", 0)
     w.admit("b", 60 * SEC)  # cutoff = 0: a의 마지막 기록(0)은 창 밖
     assert list(w.keys) == ["b"]
+
+
+@pytest.mark.parametrize(
+    "build",
+    ["2026.12.20-a1b2c3", "a1b2c3d", "abcdefa", "1765324800000", "a" * 40],
+)
+def test_build_shapes_kept(build: str) -> None:
+    assert cr._BUILD.fullmatch(build)
+
+
+@pytest.mark.parametrize(
+    "build",
+    [
+        "01012345678",
+        "K7MQ-XP2R",
+        "1234567",
+        "2026.12.20-a1b2c3\n",
+        "1765324800000\n",
+        "a" * 41,
+        "\uff11" * 13,
+        "2026.12.20-a1b2c",
+    ],
+)
+def test_build_other_shapes_dropped(build: str) -> None:
+    assert not cr._BUILD.fullmatch(build)
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/_app/immutable/chunks/A1b2C3d4.js", f"{SITE}/_app/immutable/chunks/A1b2C3d4.js"),
+        ("/_app/immutable/assets/a.b.c.css", f"{SITE}/_app/immutable/assets/a.b.c.css"),
+        ("/_app/version.json?x", f"{SITE}/_app/version.json"),
+        ("/_app/env.js?", f"{SITE}/_app/env.js"),
+        ("/_app/immutable/chunks/01012345678.js", "<self>"),
+        ("/_app/immutable/chunks/" + "a" * 21 + ".js", "<self>"),
+        ("/_app/immutable/chunks/a.b.c.d.js", "<self>"),
+        ("/_app/immutable/chunks/../x.js", "<self>"),
+        ("/_app/immutable/other/x.js", "<self>"),
+        ("/_app/foo/bar.js", "<self>"),
+        ("/_app/immutable/chunks/x.js\n", "<self>"),
+        ("/_app/immutable/chunks/x.js?a=0101234567", f"{SITE}/_app/immutable/chunks/x.js"),
+    ],
+)
+def test_rewrite_address_kept_app_paths(path: str, expected: str) -> None:
+    assert cr._rewrite_address(SITE + path, ORIGINS) == expected
