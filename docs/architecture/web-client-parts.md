@@ -186,6 +186,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 - 파일: `web/src/lib/features/auth/phone.ts`, `otp.ts`, `web/src/lib/features/season/inviteCode.ts`, `web/src/lib/ui/caret.ts`(`caretAfter`, `countBefore`), `web/src/lib/ui/MaskedInput.svelte`.
 - `MaskedInput` props: `format`, `isCounted`(세는 글자인지), `value`(`$bindable`). 나머지 속성은 `<input>`으로 넘긴다. `placeholder`는 타입에서 빼고 실행 중에도 버린다.
 - `Field`에 `format`·`isCounted`를 주면 안의 칸이 `MaskedInput`이 된다(라벨·오류 자리는 같다).
+- `Field`에 `invalid`를 주면 칸만 `aria-invalid`가 되고 칸 아래 오류 자리는 그리지 않는다. 오류 문장을 칸 밖 꼬리표로 그리는 화면이 쓴다(계정 삭제 인증번호 단계 `features/account/ErrTag.svelte`, #233). 주지 않으면 출력이 같다.
 - 결정(PM, test-designer 해석 채택): `isMobilePhone`은 숫자만 받는다(`phoneToSend`의 결과를 넘긴다). `-`가 든 화면 값은 `false`다.
 - 번호 3-3-4는 `010`이 아닌 10자리일 때만이다. `010` 10자리는 3-4-3(`010-1234-567`), 다른 번호 4–9자리는 3-4-나머지다(칠 때 10자리가 되면 3-3-4로 바뀐다).
 - 인증번호 칸 부품(6칸 그림)은 인증번호 화면 이슈에서 만든다. 이번에는 순수 함수 `otpDigits`만.
