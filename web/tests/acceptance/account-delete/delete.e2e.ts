@@ -26,7 +26,7 @@ const VERIFY_503_LINE = '아직 아무것도 지워지지 않았어요.'; // 12-
 const WRONG_CODE_LINE = '문자로 온 인증번호와 같은지 다시 확인해 주세요.'; // 4절(흐름 01과 같은 문장)
 const lockText = (len: string) => `인증번호가 여러 번 맞지 않아서, 이 번호로는 ${len} 뒤에 다시 해 주세요.`; // 12-06 9차 20
 const dayText = (len: string) => `하루에 받을 수 있는 만큼 받아서, ${len} 뒤에 다시 해 주세요.`; // 12-06 9차 19
-const LOGIN_VERIFY_503 = '인증번호를 확인하지 못해서'; // 로그인 쪽 문장. 계정 삭제에는 나오면 안 된다
+const LOGIN_VERIFY_503 = '인증번호 확인이 실패했어요'; // 로그인 쪽 문장. 계정 삭제에는 나오면 안 된다
 
 const PREVIEW = {
 	answer_count: 37,

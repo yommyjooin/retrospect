@@ -36,7 +36,7 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 확인 503 문장(로그인, flows 4절 "확인 `503` 규칙" 12-07 1-B) */
-const VERIFY_503_LINE = '인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.';
+const VERIFY_503_LINE = '인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.';
 /** 0:00 줄(12-06 8차 15) */
 const EXPIRED_LINE = '인증번호를 다시 받아 주세요.';
 const confirmAgain = (p: Page) => p.getByRole('button', { name: '다시 확인', exact: true });
@@ -283,7 +283,7 @@ test.describe('login errors from the first address keep the section 4 rules', ()
 		api.on('POST /auth/otp/verify', () => ({ status: 503, body: { error: 'unavailable' } }));
 		await page.goto('/');
 		await phoneLoginFromLanding(page, api);
-		await expect(page.getByText('인증번호를 확인하지 못해서').first()).toBeVisible();
+		await expect(page.getByText('인증번호 확인이 실패했어요').first()).toBeVisible();
 		await expect(otpField(page)).toBeVisible();
 		expect(api.loggedIn).toBe(false);
 	});
