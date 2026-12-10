@@ -1,7 +1,7 @@
-// 시즌 주인의 시즌(계약 seasons GET /seasons, GET /seasons/{season_id} + #171 모의 키·관리 요청, manage-wire.ts).
+// 시즌 주인의 시즌(계약 seasons GET /seasons, GET /seasons/{season_id}, 공개일·누가 PUT #172 + ★ 계약 밖 관리 요청, manage-wire.ts).
 // 시즌 주인의 시즌 찾기: GET /seasons(내 시즌)에서 invite_code로 찾는다. 혼자 시즌은 GET /invites/{code}가 404라 이 길만 된다(#171).
 // 화면 모델에는 개수를 넣지 않는다(질문별 "답 있음" 여부만, 12-06 11차).
-import { send, type ApiPath, type IconWire } from '#lib/api/index.js';
+import { send, type ApiPath, type IconWire, type RevealAtBodyWire, type VisibilityBodyWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
 import {
@@ -16,7 +16,6 @@ import {
 	type VisibilityWire,
 	type ZoneWire
 } from './manage-wire';
-import { DAY_MS } from './when';
 
 export interface OwnedQuestion {
 	readonly id: string;
@@ -65,9 +64,10 @@ export function toOwned(w: OwnedSeasonWire): OwnedSeason {
 		title: w.title,
 		theme: w.theme,
 		revealAt: w.reveal_at,
-		transitionAt: w.transition_at ?? new Date(Date.parse(w.reveal_at) + 14 * DAY_MS).toISOString(),
+		transitionAt: w.past_season_at,
 		visibility: w.visibility === 'private' ? 'private' : 'link',
-		questionSet: w.question_set ?? null,
+		// n일 챌린지는 이 화면에서 고를 수 없는 값이라 세트 이름 없음으로 둔다(계약 #172, 로드맵 22)
+		questionSet: w.question_set === 'n_day_challenge' ? null : w.question_set,
 		closed: w.closed ?? false,
 		othersAnswered: w.others_answered ?? false,
 		questions: [...w.questions]
@@ -153,8 +153,8 @@ export function manageRules(s: OwnedSeason, nowMs: number): ManageRules {
 	const revealed = isRevealed(s, nowMs);
 	const passed = nowMs >= Date.parse(s.transitionAt);
 	return {
-		// 공개 후·닫힌 시즌도 된다(추천, ❓Q10-14 추천 A)
-		title: true,
+		// 공개 후·닫힌 시즌도 된다. 지난 시즌(전환일 뒤)은 값만(Q10-14, 서버 409 season_past)
+		title: !passed,
 		revealAt: !revealed && !s.closed,
 		revealQuestion: !revealed && !s.closed,
 		transitionAt: !passed,
@@ -176,7 +176,7 @@ export function visibleBefore(s: OwnedSeason): OwnedQuestion[] {
 	return s.questions.filter((q) => q.phase === 'before_reveal' && !q.archived);
 }
 
-// --- 관리 요청(#171 모의 이름) ---
+// --- 관리 요청(계약 PUT 둘 + ★ 계약 밖 이름, #171·#194) ---
 
 /** refused.code는 ManageErrorWire(manage-wire.ts) 중 하나이거나 계약 밖 코드 */
 export type ManageResult =
@@ -187,7 +187,7 @@ export type ManageResult =
 	| { kind: 'failed' };
 
 async function manage(
-	method: 'POST' | 'PATCH' | 'DELETE',
+	method: 'POST' | 'PATCH' | 'PUT' | 'DELETE',
 	path: ApiPath,
 	params: Record<string, string>,
 	body?: unknown
@@ -201,6 +201,15 @@ async function manage(
 	return { kind: 'failed' };
 }
 
+/** 공개일 바꾸기, 계약 PUT /seasons/{season_id}/reveal-at(#172). 응답 {season}에서 전환일도 다시 계산돼 온다 */
+export const changeRevealAt = (id: string, body: RevealAtBodyWire) =>
+	manage('PUT', '/seasons/{season_id}/reveal-at', { season_id: id }, body);
+
+/** "누가" 바꾸기, 계약 PUT /seasons/{season_id}/visibility(#172) */
+export const changeVisibility = (id: string, body: VisibilityBodyWire) =>
+	manage('PUT', '/seasons/{season_id}/visibility', { season_id: id }, body);
+
+/** ★ 이름·전환일 고치기. 계약에 없는 PATCH /seasons/{season_id}(임시) */
 export const patchSeason = (id: string, body: PatchSeasonBodyWire) =>
 	manage('PATCH', MANAGE_PATHS.season, { season_id: id }, body);
 

@@ -13,7 +13,7 @@
 // - POST /invites/{code}/reveal-seen: 7K3M-Q9TD는 공개 전이라 409 not_revealed, 내 링크 시즌 M1NE-CCCC(공개 후)는 처음 201·다음 200(같은 값), 그 밖의 내 공개 전 시즌은 409. 로그인하면 기록이 지워진다. (#190)
 // - 공개 전이라 공개일 질문(after_reveal)의 text는 null이다(계약 seasons InviteSeason). (#137)
 // - 내 링크 시즌(M1NE-*, 새로 만든 시즌)의 GET /invites·summary도 공개(reveal_at) 전에는 공개일 질문 text가 null, 공개부터 문장이다. SeasonDetail은 늘 문장. (#191)
-// - 시즌 만들기·관리는 #171 모의 이름(web/src/lib/features/season/manage-wire.ts, 서버 계약 전)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171)
+// - 시즌 만들기·관리: 계약 seasons #172(SeasonDetail visibility·question_set·contribute_closes_at·past_season_at, 공개일 PUT /seasons/{id}/reveal-at, 누가 PUT /seasons/{id}/visibility)와 계약 밖 ★ 이름(PATCH /seasons/{id} 이름·past_season_at, 질문, close·reopen, DELETE; web/src/lib/features/season/manage-wire.ts)이다. 로그인한 누구나 아래 시즌의 주인이다. (#171, #194)
 // - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
 // - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
 // - 내 시즌 M1NE-CCCC: 공개 후(공개일·공개일 질문·"누가" 값만, 질문은 보관·지우기만). (#171)
@@ -85,7 +85,7 @@ export async function seasonGate(code: string): Promise<Response | null> {
 
 export const participant = () => state.mine.length > 0;
 
-// --- 시즌 만들기·관리(#171 모의 이름) ---
+// --- 시즌 만들기·관리(계약 #172 + ★ 계약 밖 이름, #171·#194) ---
 
 type Zone = 'past' | 'present' | 'future';
 type OwnedQuestion = Question & {
@@ -111,7 +111,7 @@ type Owned = {
 	questions: OwnedQuestion[];
 	question_set: 'year_end' | 'relationship' | 'custom';
 	closed: boolean;
-	transition_at: string;
+	past_season_at: string;
 	others_answered: boolean;
 	people: { nickname: string; icon: Icon; is_me: boolean }[];
 };
@@ -167,7 +167,7 @@ function owned(
 		questions,
 		question_set: 'year_end',
 		closed: o.closed ?? false,
-		transition_at: new Date(reveal + 14 * DAY).toISOString(),
+		past_season_at: new Date(reveal + 14 * DAY).toISOString(),
 		others_answered: o.others ?? false,
 		people: []
 	};
@@ -209,7 +209,7 @@ function seasonsOfMine(): Owned[] {
 }
 
 /** 응답 모양: 함께한 사람은 나 먼저 → 가나다순(남의 답이 있으면 OTHERS의 닉네임) */
-function view(s: Owned): Owned {
+function view(s: Owned): Owned & { contribute_closes_at: string } {
 	const others = s.others_answered
 		? OTHERS.filter((a) => a.author_nickname !== meName()).map((a) => ({
 				nickname: a.author_nickname,
@@ -220,6 +220,8 @@ function view(s: Owned): Owned {
 	others.sort((a, b) => a.nickname.localeCompare(b.nickname, 'ko'));
 	return {
 		...s,
+		// 계약 SeasonDetail(#172): 저장하지 않고 reveal_at에서 계산한다(past_season_at은 주인이 바꾸면 그 값)
+		contribute_closes_at: new Date(Date.parse(s.reveal_at) - 72 * 3_600_000).toISOString(),
 		people: [{ nickname: meName(), icon: mineIcon(), is_me: true }, ...others]
 	};
 }
@@ -309,6 +311,12 @@ const ownerHandlers = [
 		) {
 			return err(400, 'invalid_questions');
 		}
+		if (b.visibility != null && b.visibility !== 'private' && b.visibility !== 'link') {
+			return err(400, 'invalid_visibility');
+		}
+		if (b.question_set != null && !(typeof b.question_set === 'string' && ['year_end', 'relationship', 'custom'].includes(b.question_set))) {
+			return err(400, 'invalid_question_set');
+		}
 		const reveal = Date.parse(textOf(b.reveal_at));
 		if (!(reveal > Date.now() && reveal <= Date.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
 		created += 1;
@@ -318,7 +326,7 @@ const ownerHandlers = [
 		});
 		s.visibility = b.visibility === 'private' ? 'private' : 'link';
 		s.theme = textOf(b.theme) || null;
-		s.question_set = b.question_set === 'relationship' || b.question_set === 'custom' ? b.question_set : 'year_end';
+		s.question_set = b.question_set === 'year_end' || b.question_set === 'relationship' ? b.question_set : 'custom';
 		s.questions = items
 			.map((x) =>
 				q(textOf(x.text), x.answer_phase === 'after_reveal' ? null : ((x.zone as Zone | undefined) ?? 'present'))
@@ -332,39 +340,58 @@ const ownerHandlers = [
 		const s = byId(params.id);
 		return s ? ok(s) : err(404, 'not_found');
 	}),
+	// 공개일 바꾸기(계약 #172). 순서: 401 → 404 → 409 season_revealed → 400 invalid_body → ★409 season_closed → 400 invalid_reveal_at
+	http.put('*/seasons/:id/reveal-at', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		if (revealed(s)) return err(409, 'season_revealed');
+		const b = await body(request);
+		const at = Date.parse(textOf(b.reveal_at));
+		if (Number.isNaN(at)) return err(400, 'invalid_body');
+		if (s.closed) return err(409, 'season_closed');
+		if (!(at >= Date.now() + 3_600_000 && at <= Date.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
+		// 전환일은 주인이 정한 간격을 유지한다(flows Q6-10)
+		const gap = Date.parse(s.past_season_at) - Date.parse(s.reveal_at);
+		s.reveal_at = new Date(at).toISOString();
+		s.past_season_at = new Date(at + gap).toISOString();
+		return ok(s);
+	}),
+	// "누가" 바꾸기(계약 #172). 순서: 401 → 404 → 409 season_revealed → 400 invalid_body → 400 invalid_visibility → 409 others_answered
+	http.put('*/seasons/:id/visibility', async ({ params, request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const s = byId(params.id);
+		if (!s) return err(404, 'not_found');
+		if (revealed(s)) return err(409, 'season_revealed');
+		const b = await body(request);
+		if (!('visibility' in b)) return err(400, 'invalid_body');
+		if (b.visibility !== 'private' && b.visibility !== 'link') return err(400, 'invalid_visibility');
+		if (b.visibility === 'private' && s.invite_code === 'M1NE-FFFF' && deleteRaceOnce) {
+			deleteRaceOnce = false;
+			return err(409, 'others_answered');
+		}
+		if (b.visibility === 'private' && s.others_answered) return err(409, 'others_answered');
+		s.visibility = b.visibility;
+		return ok(s);
+	}),
+	// ★ 이름·전환일 고치기(계약 밖 임시 이름). 공개일·누가 키는 계약 PUT을 쓰게 400 invalid_body
 	http.patch('*/seasons/:id', async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
 		const b = await body(request);
+		if ('reveal_at' in b || 'visibility' in b || 'transition_at' in b) return err(400, 'invalid_body');
+		if (Date.now() >= Date.parse(s.past_season_at)) return err(409, 'season_past');
 		if ('title' in b) {
 			const t = textOf(b.title);
 			if (t.length < 1 || [...t].length > 40) return err(400, 'invalid_title');
 			s.title = t;
 		}
-		if ('reveal_at' in b) {
-			if (revealed(s)) return err(409, 'season_revealed');
-			if (s.closed) return err(409, 'season_closed');
-			const at = Date.parse(textOf(b.reveal_at));
-			if (!(at >= Date.now() + 3_600_000 && at <= Date.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
-			const gap = Date.parse(s.transition_at) - Date.parse(s.reveal_at);
-			s.reveal_at = new Date(at).toISOString();
-			s.transition_at = new Date(at + gap).toISOString();
-		}
-		if ('transition_at' in b) {
-			const at = Date.parse(textOf(b.transition_at));
-			if (!(at > Date.parse(s.reveal_at) && at <= Date.parse(s.reveal_at) + 90 * DAY))
-				return err(400, 'invalid_transition_at');
-			s.transition_at = new Date(at).toISOString();
-		}
-		if ('visibility' in b) {
-			if (revealed(s)) return err(409, 'season_revealed');
-			if (b.visibility === 'private' && s.invite_code === 'M1NE-FFFF' && deleteRaceOnce) {
-				deleteRaceOnce = false;
-				return err(409, 'others_answered');
-			}
-			if (b.visibility === 'private' && s.others_answered) return err(409, 'others_answered');
-			s.visibility = b.visibility === 'private' ? 'private' : 'link';
+		if ('past_season_at' in b) {
+			const at = Date.parse(textOf(b.past_season_at));
+			const reveal = Date.parse(s.reveal_at);
+			if (!(at >= reveal + DAY && at <= reveal + 90 * DAY)) return err(400, 'invalid_past_season_at');
+			s.past_season_at = new Date(at).toISOString();
 		}
 		return ok(s);
 	}),
