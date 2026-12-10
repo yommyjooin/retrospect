@@ -146,15 +146,6 @@
 		padding: 6px 0 20px;
 	}
 	.tlink {
-		min-width: 48px;
-		min-height: 48px;
 		padding: 0 16px;
-		border: 0;
-		background: none;
-		color: var(--tx-link);
-		font: var(--t-button-s);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
 	}
 </style>
