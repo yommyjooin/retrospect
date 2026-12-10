@@ -128,7 +128,7 @@ group('모으기와 보내기', () => {
 			return Promise.resolve(new Response(null, { status: 204 }));
 		});
 		startReports({
-			build: '1765000000000',
+			build: 'a1b2c3d',
 			baseUrl: 'https://api.example/',
 			signedIn: () => signed,
 			origin: ORIGIN,
@@ -153,7 +153,7 @@ group('모으기와 보내기', () => {
 		expect(new Headers(s?.init.headers).has('X-Client')).toBe(false);
 		expect(s?.body).toEqual({
 			platform: 'web',
-			build: '1765000000000',
+			build: 'a1b2c3d',
 			signed_in: false,
 			items: [{ type: 'page_view', route: '/i/[code]' }]
 		});
