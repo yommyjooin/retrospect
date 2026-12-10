@@ -149,8 +149,11 @@
 			await go('otp');
 		} else if (res.kind === 'invalid_phone') phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 		else if (res.kind === 'wait') startWait(res.wait, digits);
-		else if (res.kind === 'unavailable') phoneError = messages.errors['POST /auth/otp/request unavailable'];
-		else phoneError = failLine(res.kind === 'offline');
+		else if (res.kind === 'unavailable') {
+			// 문자를 못 보냈을 수 있다: 인증번호 화면으로 넘어가 3:00·다시 받기 60초를 센다(문구 21). 저절로 다시 받지 않는다
+			sent(digits, UNAVAILABLE_EXPIRES_SEC, UNAVAILABLE_RESEND_SEC, true);
+			await go('otp');
+		} else phoneError = failLine(res.kind === 'offline');
 	}
 
 	// --- 인증번호 ---
@@ -171,8 +174,18 @@
 		otpWait?.deadline?.stop();
 	}
 
-	function sent(digits: string, expiresIn: number, resendAfter: number) {
+	/** 받기 503: 문자가 갔는지 모른다. 서버 값이 없으니 평소 길이를 쓴다(3:00, 60초) */
+	const UNAVAILABLE_EXPIRES_SEC = 180;
+	const UNAVAILABLE_RESEND_SEC = 60;
+	/** 상황 문구 21: 문자를 보내지 못했을 수 있다(받기·다시 받기 503) */
+	let couldNotSend = $state(false);
+	/** 확인 503(문구 50·51): 칸 값은 그대로, 칸 아래 안내 + "다시 확인". 칸을 고치거나 다시 받거나 0:00이면 사라진다 */
+	let verifyDown = $state(false);
+
+	function sent(digits: string, expiresIn: number, resendAfter: number, failed = false) {
 		stopTimers();
+		couldNotSend = failed;
+		verifyDown = false;
 		sentDigits = digits;
 		otp = '';
 		otpError = '';
@@ -187,7 +200,9 @@
 		const d = expires;
 		if (!d) return;
 		return d.onExpire(() => {
-			if (expires === d) otpError = messages.errors['otp expired'];
+			if (expires !== d) return;
+			verifyDown = false;
+			otpError = messages.errors['otp expired'];
 		});
 	});
 
@@ -210,6 +225,10 @@
 	// 6자리가 차면 저절로 확인한다. 같은 값은 한 번만 보낸다(고치면 다시).
 	$effect(() => {
 		const code = otp;
+		if (verifyDown && code !== lastTried) {
+			verifyDown = false;
+			otpError = '';
+		}
 		if (code.length < OTP_LENGTH) {
 			lastTried = '';
 			return;
@@ -223,6 +242,12 @@
 		busy = true;
 		const res = await verifyCode(sentDigits, code);
 		busy = false;
+		if (res.kind === 'unavailable') {
+			otpError = messages.verifyDown;
+			verifyDown = true;
+			return;
+		}
+		verifyDown = false;
 		if (res.kind === 'ok') {
 			stopTimers();
 			await markLoggedIn(res.user);
@@ -257,8 +282,18 @@
 				wait: res.wait,
 				deadline: res.wait.kind === 'short' ? startDeadline(res.wait.seconds) : null
 			};
-		} else if (res.kind === 'unavailable') otpError = messages.errors['POST /auth/otp/request unavailable'];
-		else otpError = failLine(res.kind === 'offline');
+		} else if (res.kind === 'unavailable') {
+			// 문구 21: 상황 문구 줄만 바뀌고, 3:00·60초를 처음부터 센다
+			sent(sentDigits, UNAVAILABLE_EXPIRES_SEC, UNAVAILABLE_RESEND_SEC, true);
+			await tick();
+			body?.querySelector<HTMLInputElement>('input')?.focus();
+		} else otpError = failLine(res.kind === 'offline');
+	}
+
+	/** 문구 51: 같은 번호·같은 칸 값으로 확인만 다시 보낸다(문자 없음). 두 번 눌러도 한 요청 */
+	function confirmAgain() {
+		if (busy || !verifyDown || otp.length < OTP_LENGTH) return;
+		void verify(otp);
 	}
 
 	async function fixNumber() {
@@ -266,6 +301,8 @@
 		expires = null;
 		resendAt = null;
 		otpWait = null;
+		couldNotSend = false;
+		verifyDown = false;
 		otp = '';
 		otpError = '';
 		await go('phone');
@@ -459,7 +496,7 @@
 			</form>
 		{:else if step === 'otp'}
 			<p class="lead">
-				{messages.otpSentTo(maskPhone(sentDigits))}
+				{#if couldNotSend}{messages.otpCouldNotSend(maskPhone(sentDigits))} ·{:else}{messages.otpSentTo(maskPhone(sentDigits))}{/if}
 				<button type="button" class="tlink" onclick={fixNumber}>{messages.fixNumber}</button>
 			</p>
 			<Field
@@ -474,7 +511,11 @@
 				disabled={locked}
 				bind:value={otp}
 				error={otpError}
+				soft={verifyDown}
 			/>
+			{#if verifyDown}
+				<button type="button" class="btn line" disabled={busy} onclick={confirmAgain}>{messages.confirmAgain}</button>
+			{/if}
 			{#if expires}
 				<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
 			{/if}

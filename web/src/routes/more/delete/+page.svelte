@@ -3,6 +3,7 @@
   그만두기는 웹 첫 주소로(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태로 웹 첫 주소 + 토스트(12-06 6차).
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { DeleteAccount, deleteMessages } from '#lib/features/account/index.js';
@@ -33,6 +34,10 @@
 		void goto(resolve('/'), { replaceState: true });
 	}
 </script>
+
+<svelte:head>
+	<title>{pageTitle(screenNames.accountDelete)}</title>
+</svelte:head>
 
 {#if ready}
 	<DeleteAccount onquit={() => void goto(resolve('/'))} ondone={done} onunauthorized={unauthorized} />

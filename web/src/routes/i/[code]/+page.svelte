@@ -14,6 +14,7 @@
   다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -474,6 +475,10 @@
 		onmanage={openManage}
 	/>
 {/snippet}
+
+<svelte:head>
+	<title>{pageTitle(view === 'link_error' ? screenNames.linkError : view === 'load_failed' ? screenNames.yardFailed : screenNames.yard)}</title>
+</svelte:head>
 
 {#if view === 'loading'}
 	<Loading />

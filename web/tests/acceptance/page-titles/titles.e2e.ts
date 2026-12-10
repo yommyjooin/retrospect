@@ -52,7 +52,7 @@ test.describe('every screen has a document title', () => {
 	test('app_shell_html_has_a_non_empty_title_before_any_script_runs', async ({ request }) => {
 		for (const path of ['/', '/i/7K3M-Q9TD', '/seasons/new', '/more/delete', '/no-such-page']) {
 			const res = await request.get(path);
-			expect(res.ok(), path).toBe(true);
+			expect(res.status() < 500, path).toBe(true); // 모르는 경로는 preview가 껍데기를 404로 준다
 			const html = await res.text();
 			const m = /<title[^>]*>([^<]*)<\/title>/i.exec(html);
 			expect(m, `${path}: <title> 없음`).not.toBeNull();

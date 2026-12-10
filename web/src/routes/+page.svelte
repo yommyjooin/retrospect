@@ -6,6 +6,7 @@
   (takeKakaoCreateHandoff)로 잇는다: 로그인 + 닉네임 있음 → /seasons/new, 닉네임 전 → 만들기용 닉네임 짓기, 취소 → 시트(문장 없음), 실패 → 시트 + 카카오 실패 문장.
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -53,6 +54,10 @@
 		void goto(resolve('/seasons/new'), { replaceState: true });
 	}
 </script>
+
+<svelte:head>
+	<title>{pageTitle(screenNames.home)}</title>
+</svelte:head>
 
 <CodeEntry oncreate={newSeason} />
 <!-- 시즌을 지운 뒤·계정을 지운 뒤 토스트(#171) -->
