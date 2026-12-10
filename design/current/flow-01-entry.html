@@ -800,12 +800,12 @@ function App(phone,cfg){
   +(withText?spr("hourglass",7)+'<p>트리를 꺼내고 있어요</p>':'<span class="sr">불러오는 중</span>')+'</div></div>');}
  /* 링크 화면은 둘(12-05). ① 링크가 잘못됨·없는 시즌(404 하나로 구분 없이): 다시 불러와도 같으니 "코드로 들어가기"와 새 링크 받기 한 줄 */
  function renderBad(){setBase("bad",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
-  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>트리를 찾지 못했어요</p><p class="lead">링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.</p></div>'
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("openmail",6)+'<p class="h2">이 링크로는<br>마당을 찾지 못했어요</p><p class="lead">링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.</p></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="to-entry">코드로 들어가기</button></div>');}
  /* ② 처음 불러오기 실패: 링크는 맞을 수 있으니 "다시 시도하기"(다시 불러오기) 하나. 그림은 끊어진 실 전화기.
     문구 12-06 8차 27·28: 제목 하나, 한 줄은 까닭 둘. why "net" = 응답 없음(인터넷 끊김), "server" = 서버 오류(5xx)·시간 초과 */
  function renderCut(why){setBase("cut",'<div class="top"><button class="ibtn" type="button" data-act="out" aria-label="뒤로">'+ico("back",24)+'</button></div>'
-  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">트리를 불러오지 못했어요</p><p class="lead">'+(why==="server"?'잠시 뒤에 다시 시도해 주세요.':'와이파이나 데이터를 확인하고<br>다시 시도해 주세요.')+'</p></div>'
+  +'<div class="body center bad" style="justify-content:center;gap:12px">'+spr("cupphone",6)+'<p class="h2">마당을 불러오지 못했어요</p><p class="lead">'+(why==="server"?'잠시 뒤에 다시 시도해 주세요.':'와이파이나 데이터를 확인하고<br>다시 시도해 주세요.')+'</p></div>'
   +'<div class="cta"><button class="btn primary" type="button" data-act="retry">다시 시도하기</button></div>');}
  /* 웹 첫 주소, 로그인하지 않은 사람 (12-05 Q0-5): "코드로 들어가기" 칸 + "새 시즌 만들기"만 */
  function renderEntry(){setBase("entry",'<div class="hd ehd"><span class="kick brand"></span><h1 class="htitle s">코드로 들어가기</h1></div>'
@@ -1233,7 +1233,7 @@ var SHOTS=[
  {g:"1 · 초대 링크로 들어오기",s:"랜딩 화면 없이 바로 마당(12-04). 열지 못하면 화면이 둘로 나뉜다(12-05)"},
  {id:"1-1",t:"불러오는 중 (처음 1초)",n:"장면 자리에 밤하늘 바탕만, 글자 없음(flows 1-A).",run:function(a){a.loading(false);}},
  {id:"1-2",t:"불러오는 중 (1초 넘음)",n:"모래시계 + 한 줄 \"트리를 꺼내고 있어요\"(12-06 9차까지 그대로 = 정함).",run:function(a){a.loading(true);}},
- {id:"1-3",t:"처음 불러오기 실패 · 응답 없음",n:"12-06 8차 27·28: 제목 \"트리를 불러오지 못했어요\", 응답이 없을 때(인터넷 끊김) 한 줄 \"와이파이나 데이터를 확인하고 다시 시도해 주세요.\" 화면 전체가 막혀 주 버튼 \"다시 시도하기\"(다시 불러오기, 12-06 5차). 그림은 끊어진 실 전화기.",run:function(a){a.cut("net");}},
+ {id:"1-3",t:"처음 불러오기 실패 · 응답 없음",n:"12-06 8차 27·28: 제목 \"마당을 불러오지 못했어요\", 응답이 없을 때(인터넷 끊김) 한 줄 \"와이파이나 데이터를 확인하고 다시 시도해 주세요.\" 화면 전체가 막혀 주 버튼 \"다시 시도하기\"(다시 불러오기, 12-06 5차). 그림은 끊어진 실 전화기.",run:function(a){a.cut("net");}},
  {id:"1-3S",t:"처음 불러오기 실패 · 서버 오류·시간 초과",n:"같은 화면, 한 줄만 \"잠시 뒤에 다시 시도해 주세요.\"(5xx·시간 초과). 버튼·그림은 1-3과 같다.",run:function(a){a.cut("server");}},
  {id:"1-4",t:"링크가 잘못됨 · 없는 시즌",n:"12-05: 다시 불러와도 같으니 \"코드로 들어가기\"(웹 첫 주소의 코드 칸으로) + 새 링크를 받아 보라는 한 줄(12-05 문구 정책: 제목 아래 한 줄만, 까닭 줄은 뺌). 404 하나라 경우를 구분하지 않는다.",run:function(a){a.bad();}},
  {g:"2 · 마당 (공개 전)",s:"가린 사람은 뒷모습(12-05 대표 A안). 아래 탭은 장면 위에 덮인다"},
