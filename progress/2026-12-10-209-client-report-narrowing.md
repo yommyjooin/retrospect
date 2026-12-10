@@ -1,0 +1,24 @@
+# 2026-12-10 — 클라이언트 보고 `build`·`/_app/` 경로 좁히기 (#209)
+
+- **한 일**:
+  - 서버 `app/features/client_reports/api.py`: `_BUILD`를 한 모양(커밋 해시 7글자, a-f 하나 이상)으로 좁혔다. `_APP_PATH`와 숫자 4개 검사로 남기는 `/_app/` 경로를 좁혔다. `fullmatch`만 쓴다.
+  - OpenAPI `build` pattern을 같은 식으로 맞췄다(`_BUILD_PATTERN` 하나에서 만든다). 웹 `openapi.json`을 `npm run api:types`로 다시 만들었다.
+  - 웹 `lib/api/report.ts`의 `BUILD_RE`를 한 모양으로 맞췄다. `web/vite.config.ts`가 `kit.version.name`을 `git rev-parse HEAD`의 앞 7글자(실패하면 `unknown`)로 정한다. `--short=7`은 8글자 이상을 줄 수 있어 쓰지 않는다.
+  - 단위 테스트(`tests/unit/test_client_reports_internals.py`): 모양별 통과·거절, 줄바꿈, 21글자, `..`. 옛 `/_app/a.js` 기대값을 새 모양으로 고쳤다.
+  - 문서: `overview.md`, `server/README.md` 예시. 인수 테스트는 건드리지 않았다.
+- **결정**: (PM 기본값을 그대로 따랐다)
+  - build는 한 모양(`^(?=[0-9]*[a-f])[0-9a-f]{7}$`)만 남긴다. 그 밖은 `"unknown"`이다. 이유: 두 번째 QA가 날짜 모양(`0101.23.45-678abcd`)으로 휴대폰 번호가 통과하는 것을 찾았다. 숫자로만 된 해시(약 3.5%)는 `unknown`이 된다. 감수한다.
+  - (앞선 결정, 대체됨) 두 모양: 이유: QA가 처음 세 모양(해시 7–40글자, 13자리 시각)에 휴대폰 번호가 들어가는 것을 찾았다. 해시를 7글자로 고정하면 숫자가 7자리를 넘지 못한다. 13자리 모양은 뺐다.
+  - 한계(계약): 7글자 안에 숫자 6개까지는 실을 수 있다. `/_app/`은 `K7MQ-XP2R.js`, `010-123-567.js`, 20글자 이하로 나눈 토큰이 남을 수 있다. 감수한다.
+  - `/_app/` 이름 조각은 20글자까지다. 21글자 이상 토큰 모양(거르기 4)이 남지 않게 하려는 것이다.
+  - 8글자 초대 코드 모양의 진짜 해시는 구별할 수 없어 남을 수 있다. 감수한다.
+  - 정규식 look-ahead(`(?=[0-9]*[a-f])`)는 OpenAPI pattern에도 그대로 둔다(ECMA 정규식이 지원한다).
+- **남은 일**:
+  - 후속 후보: 단위 테스트 `test_filtering_a_16kb_worst_case_input_is_fast_and_linear`가 시간에 민감해 흔들린다. 이번에는 고치지 않았다.
+  - 웹 `scrubUrl`(`report.ts`)을 서버 `/_app/` 규칙에 맞추는 후속 작업. 서버가 다시 거르므로 급하지 않다.
+  - mutmut: 돌리지 않았다. 통계 단계가 DB 시간 초과 1건으로 실패했고, 이번 변경은 정규식뿐이라 단위·인수 테스트로 갈음했다.
+  - 웹 `report.ts`의 주소 거르기(`/_app/` 판단, 101줄 근처)는 아직 `startsWith('/_app/')`다. 서버가 다시 거르므로 새는 값은 없다. 웹도 맞추려면 별도 작업이다(웹 단위 테스트 `report.test.ts`가 `/_app/x.js`를 기대한다).
+  - `docs/design/mobile-a4.md` 23번(후속 이슈 예고)은 PM 소유라 그대로 뒀다.
+- **QA**: 3차 통과(1·2차는 build 모양에서 휴대폰 번호가 통과해 반려). 웹 e2e 검사는 해시 또는 `"unknown"`을 받는다(f37fd3c).
+- **막힌 것**: 없음.
+- **다음 시작점**: 머지는 대표 승인 뒤. 검수 시작점은 `docs/architecture/contracts/client-reports.md` "build 모양"과 `server/app/features/client_reports/api.py`의 `_BUILD_PATTERN`, `_APP_PATH`를 비교한다.
