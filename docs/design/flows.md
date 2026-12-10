@@ -16,8 +16,8 @@
 |---|---|---|
 | v2 → v3 바뀐 것 | [`flows/changes-v3.md`](flows/changes-v3.md) | 108 |
 | 읽는 법 | [`flows/how-to-read.md`](flows/how-to-read.md) | 45 |
-| 0. 공통 상태표 | [`flows/00-common-states.md`](flows/00-common-states.md) | 355 |
-| 1. 처음 들어오기 | [`flows/01-entry.md`](flows/01-entry.md) | 189 |
+| 0. 공통 상태표 | [`flows/00-common-states.md`](flows/00-common-states.md) | 357 |
+| 1. 처음 들어오기 | [`flows/01-entry.md`](flows/01-entry.md) | 329 |
 | 2. 마당 공개 전 | [`flows/02-yard-before.md`](flows/02-yard-before.md) | 166 |
 | 3. 답 쓰기·남기기 | [`flows/03-answer.md`](flows/03-answer.md) | 212 |
 | 4. 로그인 | [`flows/04-login.md`](flows/04-login.md) | 418 |
