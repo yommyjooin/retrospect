@@ -353,6 +353,10 @@ jobs:
           for f in entry write login-hang login-errors profile profile-keep nickname-face privacy principles; do
             grep -q "acceptance/flow-01/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 초대 코드(#192)
+          for f in code-field code-enter; do
+            grep -q "acceptance/flow-01b/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 흐름 04(#171)
           for f in entry create-steps create-errors after-create manage principles; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"

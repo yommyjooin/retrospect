@@ -194,3 +194,9 @@
 | `otherFace` 셀렉터 | 이름 정확히 "다른 얼굴" | 짧은 429의 남은 시간을 받는 정규식. 평소 이름 정확히는 `profile` 첫 테스트·`nickname-face` 짧은·긴 429가 따로 본다 | 12-07 2차 47 |
 | 후보 429(37초) 숫자 | `profile`: 화면에 "37"이 없음 | 버튼 안 `0:37`은 이제 맞다. 남은 횟수 꼴("n/m", "n번 남음")과 "37초"가 없음을 본다 | 12-07 2차 47 |
 | `icon_taken`·`profile_exists`·저장 끊김 | 문구는 보지 않음 | 46 토스트·"새 얼굴: …" 차례 / 알림 "남겼어요" 하나 / 27·28 | 12-07 2차 |
+
+## 12-06 12차 코드 칸에서 바꾼 기대 (2026-12-09, #192)
+
+| 자리 | 전 | 후 | 근거 |
+|---|---|---|---|
+| `entry.e2e.ts` 첫 주소 코드 칸 값(`first_address_code_field_formats_mixed_input_and_enters_the_yard`, `first_address_wrong_code_shows_one_error_and_keeps_the_field`) | `7K3M-Q9TD`, `ZZZZ-ZZZZ`(칸이 "-"를 넣음, 12-05) | `7K3MQ9TD`, `ZZZZZZZZ`(값에 "-" 없음, "-"는 칸이 그린 글자). 칸 규칙 전체는 `../flow-01b/` | flows 1-B 12-06 12차, PM 결정(#192) |
