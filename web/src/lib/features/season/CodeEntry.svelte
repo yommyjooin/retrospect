@@ -11,7 +11,7 @@
   ←는 onback이 있을 때만(처음 온 사람이 웹 첫 주소에서 연 코드 화면, flows 1-C 화면 순서 6, #211).
 -->
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { goto, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BoxedInput from '#lib/ui/BoxedInput.svelte';
 	import { commonMessages, failureLine, type LoadFailure } from '#lib/ui/messages.js';
@@ -23,6 +23,13 @@
 	let { oncreate, onback }: { oncreate?: () => void; onback?: () => void } = $props();
 
 	let value = $state('');
+
+	// 마당에서 브라우저 뒤로 돌아오면 직전 코드를 칸에 남긴다(#277). 코드는 비밀이 아니다
+	snapshot({
+		id: 'invite-code',
+		capture: () => value,
+		restore: (v: string) => (value = v)
+	});
 	let error = $state('');
 	let wait = $state('');
 	let failed = $state<LoadFailure | null>(null);

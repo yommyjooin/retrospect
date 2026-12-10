@@ -47,9 +47,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 초대 코드(#192) 두 파일
 		const flow01b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01b?.[1]?.split(' ').sort()).toEqual(['code-enter', 'code-field']);
-		// 웹 첫 주소 화면(#211) 네 파일
+		// 웹 첫 주소 화면(#211) 네 파일 + #277 두 파일(guest-back, announce)
 		const flow01c = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01c\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['arrivals', 'kakao', 'landing', 'login']);
+		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['announce', 'arrivals', 'guest-back', 'kakao', 'landing', 'login']);
 		// 흐름 02·03(#201) 각 다섯 파일
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow02?.[1]?.split(' ').sort()).toEqual(['principles', 'private', 'sheet', 'write', 'yard']);
@@ -64,6 +64,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'manage-fields', 'pixel-icons', 'principles']
 		);
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
+		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		// 클라이언트 보고(#193) 다섯 파일
