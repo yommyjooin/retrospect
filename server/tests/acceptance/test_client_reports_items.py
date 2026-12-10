@@ -1,7 +1,8 @@
 """계약: `contracts/client-reports.md` "요청 본문", "경로 틀", "남기는 값 (로그 줄)".
 
-- 최상위: `platform`(`web`·`ios`·`android`, 그 밖 `other`), `build`(`^[A-Za-z0-9._-]{1,40}$`, 그 밖
-  `unknown`), `signed_in`(bool, 그 밖 `null`). 모르는 키는 무시한다.
+- 최상위: `platform`(`web`·`ios`·`android`, 그 밖 `other`), `build`("build 모양" 셋 중 하나와 전체가
+  같을 때만, 그 밖 `unknown`. #209), `signed_in`(bool, 그 밖 `null`). 모르는 키는 무시한다.
+  `build` 경계는 `test_client_reports_build.py`가 본다.
 - 항목: 객체가 아니거나 `type`이 셋이 아니거나 필수 키 규칙에 맞지 않으면 그 항목만 버린다.
 - 줄: 항목 하나에 줄 하나. 종류별 정확한 키 집합과 등급, `client_error`의 `message`는 고정
   `"client_error"`, Error Reporting 키 없음.
@@ -155,37 +156,6 @@ def test_items_keep_their_order_one_line_each(reports: ReportsApp) -> None:
 )
 def test_platform_values(reports: ReportsApp, value: object, expected: str) -> None:
     assert only(reports, page_view(), platform=value)["platform"] == expected
-
-
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [
-        ("2026.12.20-a1b2c3", "2026.12.20-a1b2c3"),
-        ("a" * 40, "a" * 40),
-        ("A_b.c-9", "A_b.c-9"),
-        ("a" * 41, "unknown"),
-        ("", "unknown"),
-        ("a b", "unknown"),
-        ("abc/def", "unknown"),
-        ("abc\n", "unknown"),
-        (12345, "unknown"),
-        (MISSING, "unknown"),
-    ],
-    ids=[
-        "normal",
-        "40",
-        "all_chars",
-        "41",
-        "empty",
-        "space",
-        "slash",
-        "newline",
-        "number",
-        "missing",
-    ],
-)
-def test_build_values(reports: ReportsApp, value: object, expected: str) -> None:
-    assert only(reports, page_view(), build=value)["build"] == expected
 
 
 @pytest.mark.parametrize(

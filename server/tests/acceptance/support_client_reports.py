@@ -32,6 +32,7 @@ from tests.acceptance.support_lines import COMMON_KEYS, LineCapture, request_id_
 __all__ = [
     "ALL_REASONS",
     "BROWSERS",
+    "BUILD_SHAPES",
     "CLIENT_KINDS",
     "CONNECTION_IP",
     "MISSING",
@@ -52,6 +53,7 @@ __all__ = [
     "drop_lines",
     "error_item",
     "fresh_ip",
+    "is_build_shape",
     "iter_texts",
     "page_view",
     "parse_minute",
@@ -79,7 +81,13 @@ ALL_REASONS = (
 )
 SOURCES = frozenset({"onerror", "unhandledrejection", "handle_error", "api"})
 VITALS = frozenset({"LCP", "INP", "CLS", "FCP", "TTFB"})
-BUILD = re.compile(r"[A-Za-z0-9._-]{1,40}")
+# 계약 "build 모양"(#209): 셋 중 하나와 전체가 같을 때만 남는다.
+# `fullmatch`라 끝 줄바꿈도 맞지 않는다.
+BUILD_SHAPES = (
+    re.compile(r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,12}"),
+    re.compile(r"(?=[0-9]*[a-f])[0-9a-f]{7,40}"),
+    re.compile(r"[0-9]{13}"),
+)
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 
 COMMON_REPORT_KEYS = COMMON_KEYS | {
@@ -101,6 +109,11 @@ _MISSING = object()
 MISSING = _MISSING  # 본문 만들기에서 키를 빼라는 표시
 _FRESH = object()
 _ips = itertools.count(1)
+
+
+def is_build_shape(value: str) -> bool:
+    """계약 "build 모양" 셋 중 하나와 전체가 같은가."""
+    return any(shape.fullmatch(value) for shape in BUILD_SHAPES)
 
 
 def fresh_ip() -> str:
@@ -374,7 +387,7 @@ def check_report_line(data: dict[str, Any]) -> dict[str, Any]:
     assert isinstance(route, str) and (route == "unknown" or route in web_routes()), data
     assert data["platform"] in PLATFORMS, data
     b = data["build"]
-    assert isinstance(b, str) and (b == "unknown" or BUILD.fullmatch(b)), data
+    assert isinstance(b, str) and (b == "unknown" or is_build_shape(b)), data
     assert data["signed_in"] is None or type(data["signed_in"]) is bool, data
     assert data["browser"] in BROWSERS, data
     major = data["browser_major"]
