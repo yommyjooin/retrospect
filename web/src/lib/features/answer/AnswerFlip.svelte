@@ -192,7 +192,7 @@
 					class="leaf cur"
 					class:in-next={dir === 'next'}
 					class:in-prev={dir === 'prev'}
-					aria-roledescription="넘겨보는 답"
+					aria-roledescription={messages.flipCardRole}
 					aria-label={messages.flipLive(card.authorNickname, qText.get(card.questionId) ?? '')}
 				>
 					{#if mode === 'mixed'}

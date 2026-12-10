@@ -80,6 +80,7 @@ export const messages = {
 	// --- 넘겨보기(흐름 03 ②, #201, design/current/flow-03-reveal.md "문구"·html renderFlip). 끝 장 문구는 자리 문구(content-writer) ---
 	/** 뒤로, 사람별 제목, 공개된 답이 없음(4-6, 12-05) */
 	flipBack: '뒤로',
+	flipCardRole: '넘겨보는 답',
 	flipPersonTitle: (nickname: string) => `${nickname}님의 답`,
 	noSharedAnswer: '아직 남겨 둔 답이 없어요',
 	/** 넘겨보기를 열 답을 받지 못함(flows 7 "토스트 + 다시 시도", 자리 문구) */
