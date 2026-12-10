@@ -1,6 +1,6 @@
 """계약: `contracts/client-reports.md` "요청 본문", "경로 틀", "남기는 값 (로그 줄)".
 
-- 최상위: `platform`(`web`·`ios`·`android`, 그 밖 `other`), `build`("build 모양" 셋 중 하나와 전체가
+- 최상위: `platform`(`web`·`ios`·`android`, 그 밖 `other`), `build`("build 모양" 둘 중 하나와 전체가
   같을 때만, 그 밖 `unknown`. #209), `signed_in`(bool, 그 밖 `null`). 모르는 키는 무시한다.
   `build` 경계는 `test_client_reports_build.py`가 본다.
 - 항목: 객체가 아니거나 `type`이 셋이 아니거나 필수 키 규칙에 맞지 않으면 그 항목만 버린다.
