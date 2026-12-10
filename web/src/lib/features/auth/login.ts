@@ -21,7 +21,7 @@ export type RequestCodeResult =
 	| { kind: 'sent'; expiresIn: number; resendAfter: number }
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
-	/** 503 unavailable: 문자를 보내지 못했다(12-06 8차 21, 화면 흐름은 #117) */
+	/** 503 unavailable: 문자를 보내지 못했다(12-06 12차 21: 인증번호 화면으로 넘어간다, #188) */
 	| { kind: 'unavailable' }
 	| { kind: 'offline' }
 	| { kind: 'failed' };
@@ -31,6 +31,8 @@ export type VerifyCodeResult =
 	| { kind: 'invalid_code' }
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
+	/** 503 unavailable: 인증번호를 확인하지 못했다(12-07 1차 50, "다시 확인", #188) */
+	| { kind: 'unavailable' }
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
@@ -93,6 +95,7 @@ export async function verifyCode(phone: string, code: string): Promise<VerifyCod
 	if (res.status === 429) return { kind: 'wait', wait: waitOf('POST /auth/otp/verify', res.retryAfter) };
 	if (res.error === 'invalid_code') return { kind: 'invalid_code' };
 	if (res.error === 'invalid_phone') return { kind: 'invalid_phone' };
+	if (res.status === 503) return { kind: 'unavailable' };
 	return { kind: 'failed' };
 }
 

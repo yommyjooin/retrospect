@@ -12,3 +12,4 @@ export { default as PaperWriter } from './PaperWriter.svelte';
 export { default as PrivateSheet } from './PrivateSheet.svelte';
 export { default as ReadSheet } from './ReadSheet.svelte';
 export { default as AnswerFlip } from './AnswerFlip.svelte';
+export { default as RevealEnd } from './RevealEnd.svelte';

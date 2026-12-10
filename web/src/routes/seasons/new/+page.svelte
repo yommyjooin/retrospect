@@ -4,6 +4,7 @@
   만들면 이 주소를 마당 /i/{코드}로 바꾸고(replaceState), 링크 시즌이면 초대 시트를 연다(혼자 시즌은 마당만, 12-06 13차).
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
@@ -33,6 +34,10 @@
 		await goto(resolve('/'), { replaceState: true, state: { login: { start: 'intro', purpose: 'create' } } });
 	}
 </script>
+
+<svelte:head>
+	<title>{pageTitle(screenNames.seasonNew)}</title>
+</svelte:head>
 
 {#if ready}
 	<CreateSeason oncreated={created} onquit={() => void goto(resolve('/'))} onunauthorized={unauthorized} />

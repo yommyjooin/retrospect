@@ -8,14 +8,14 @@ declare global {
 		 * sheet: 시트 열림(web-client-parts.md 1-2 SheetState). writer: 종이 글쓰기(질문). login: 남길 때 로그인 시트(#89).
 		 * login.purpose 'create': 웹 첫 주소 "새 시즌 만들기"의 로그인 시트(#171). sheet.id 'invite': 시즌 주인 초대 시트(#171).
 		 * confirm: 글쓰기 위 나만 보기 확인 시트(#168).
-		 * flip: 공개 후 넘겨보기 자리(#201 ①: 그 사람·그 질문의 답. 넘겨보기 화면은 ②).
+		 * flip: 공개 후 넘겨보기(#201 ②). person: target = 닉네임, question: target = 질문 id + start = 처음 보일 답 id, mixed: 한 통씩 넘겨 읽기.
 		 */
 		interface PageState {
 			sheet?: { id: string; size: 'base' | 'full' };
 			writer?: { questionId: string };
 			login?: { start: 'intro' | 'nickname'; purpose?: 'create' };
 			confirm?: 'private';
-			flip?: { mode: 'person' | 'question'; target: string };
+			flip?: { mode: 'person' | 'question' | 'mixed'; target: string; start?: string };
 		}
 	}
 	interface ImportMetaEnv {

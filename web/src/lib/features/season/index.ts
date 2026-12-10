@@ -6,6 +6,7 @@ export {
 	markRevealSeen,
 	revealDay,
 	seoulDay,
+	seoulStamp,
 	isRevealedAt,
 	FIRST_LOAD_TIMEOUT_MS
 } from './invite';

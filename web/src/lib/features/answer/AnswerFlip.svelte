@@ -1,80 +1,277 @@
 <!--
-  넘겨보기 자리(흐름 03 ①, #201). 넘겨보기(질문별·사람별·한 통씩, 4-x)는 ②에서 이 자리를 바꾼다.
-  ①은 들어가는 길(장식 → 이름표 → 한 번 더, [함께한 사람] 줄, 답 카드)이 그 사람·그 질문의 답에 닿는 데까지만 둔다:
-  - 사람별(person): 그 사람의 공개된 답을 질문 순서로. 없으면 "아직 남겨 둔 답이 없어요"(4-6, 12-05).
-  - 질문별(question): 그 질문의 답을 읽는 순서(내 답 → 가나다)로.
-  - 왼쪽 위 ← "뒤로" = 들어온 곳(onclose). 넘기기·소인·끝 장·한마디는 ② 몫이다.
-  받은 답(ReadAnswer)만 그린다. 남의 나만 보는 답은 서버가 주지 않고 read.ts가 한 번 더 거른다.
+  넘겨보기(흐름 03 ②, #201, flows 7 "넘겨보기", design/current/flow-03-reveal.md 4-1–4-7, html openFlip·renderFlip).
+  전체 화면 종이 카드 한 장에 답 하나. 세 모양:
+  - 질문별(question): 카드 맨 위 머리 질문(두 줄, 누르면 펼침, 넘기면 다시 접힘). 구역은 계약에 없어 공개 전 질문 모두가 한 구역, 공개일 질문이 다른 구역(flip.ts).
+  - 사람별(person): 머리에 그 사람. 끝 장에 "다음 사람". 답이 없으면 빈 장(4-6), 내 빈 장은 "질문 보고 쓰기"(4-7).
+  - 한 통씩(mixed): 섞인 순서, 카드에 소인 "12.25 도착"(4-4). 내 나만 보는 답은 뺀다.
+  넘기기: 아래 ←/→, 좌우 스와이프(Pointer Events), 키보드 ←/→. 왼쪽 위 ←·Esc = 들어온 곳(onclose). 움직임 줄이기는 global.css가 애니메이션을 끈다.
+  순번·진행 막대·개수 없음. 받은 답(ReadAnswer)만 그린다. 남의 나만 보는 답은 서버가 주지 않고 read.ts가 한 번 더 거른다.
+  한마디(입력 줄)와 공개일 연출 본체는 이 화면에 없다.
 -->
 <script lang="ts">
-	import type { SeasonQuestion } from '#lib/features/season/index.js';
-	import { seoulDay } from '#lib/features/season/index.js';
+	import { untrack } from 'svelte';
+	import { seoulDay, seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
+	import { PersonIcon } from '#lib/scene/index.js';
+	import { inertBehind } from './inert';
+	import { mixedDeck, nextPerson, personDeck, questionDeck } from './flip';
 	import { messages } from './messages';
-	import { readingOrder, type ReadAnswer } from './read';
+	import type { ReadAnswer } from './read';
 
 	type Props = {
-		mode: 'person' | 'question';
-		/** person: 닉네임, question: 질문 id */
+		mode: 'person' | 'question' | 'mixed';
+		/** person: 닉네임, question: 질문 id, mixed: 쓰지 않는다 */
 		target: string;
+		/** question: 처음 보일 답 id */
+		start?: string;
 		questions: readonly SeasonQuestion[];
 		answers: readonly ReadAnswer[];
+		participants: readonly SeasonParticipant[];
+		/** 한 통씩 카드의 소인 날짜 */
+		revealAt: string;
+		/** 들어온 곳: 시트에서 왔으면 list(끝 장 "목록으로 돌아가기"), 마당에서 왔으면 tree */
+		from: 'list' | 'tree';
 		onclose: () => void;
+		/** 내 빈 장 "질문 보고 쓰기" */
+		onwrite: () => void;
 	};
 
-	let { mode, target, questions, answers, onclose }: Props = $props();
+	let { mode, target, start, questions, answers, participants, revealAt, from, onclose, onwrite }: Props = $props();
 
+	/** 사람별 끝 장 "다음 사람"으로 바뀐 사람 */
+	let moved = $state<string | null>(null);
+	const person = $derived(moved ?? target);
+	/** 섞인 순서를 이 화면에서 한 번만 정한다(다시 그려도 차례가 바뀌지 않게 씨앗을 둔다) */
+	const seed = Math.floor(Math.random() * 2 ** 31);
+
+	function seeded(s: number): () => number {
+		let a = s;
+		return () => {
+			a = (a + 0x6d2b79f5) | 0;
+			let t = Math.imul(a ^ (a >>> 15), 1 | a);
+			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+		};
+	}
+
+	const deck = $derived(
+		mode === 'person'
+			? personDeck(answers, questions, person)
+			: mode === 'question'
+				? questionDeck(answers, questions, target)
+				: mixedDeck(answers, questions, seeded(seed))
+	);
+
+	let i = $state(untrack(() => (mode === 'question' ? Math.max(0, deck.findIndex((a) => a.id === start)) : 0)));
+	let dir = $state<'next' | 'prev' | null>(null);
+	/** 머리 질문 펼침(넘기면 접힘) */
+	let unfolded = $state(false);
+
+	const end = $derived(i >= deck.length);
+	const card = $derived(end ? null : (deck[i] ?? null));
+	const qText = $derived(new Map(questions.map((q): [string, string] => [q.id, q.text])));
+	const isReveal = (questionId: string) => questions.find((q) => q.id === questionId)?.phase === 'after_reveal';
+	const fromList = $derived(from === 'list');
+	const isMe = $derived(participants.find((p) => p.nickname === person)?.isMe ?? false);
+	const icon = $derived(participants.find((p) => p.nickname === person)?.icon);
+	const following = $derived(mode === 'person' ? nextPerson(participants, answers, person) : null);
+
+	const live = $derived(
+		card ? messages.flipLive(card.authorNickname, qText.get(card.questionId) ?? '') : messages.flipLiveEnd
+	);
+	const title = $derived(
+		mode === 'person'
+			? messages.flipPersonTitle(person)
+			: mode === 'mixed'
+				? messages.flipMixedTitle
+				: card
+					? (qText.get(card.questionId) ?? messages.readTitle)
+					: messages.readTitle
+	);
+
+	function go(step: 1 | -1) {
+		const ni = Math.min(deck.length, Math.max(0, i + step));
+		if (ni === i) return;
+		dir = step > 0 ? 'next' : 'prev';
+		unfolded = false;
+		i = ni;
+	}
+
+	function followPerson(nickname: string) {
+		moved = nickname;
+		dir = 'next';
+		unfolded = false;
+		i = 0;
+	}
+
+	function onkey(e: KeyboardEvent) {
+		if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+		if (e.key === 'ArrowRight') go(1);
+		else if (e.key === 'ArrowLeft') go(-1);
+		else if (e.key === 'Escape') onclose();
+		else return;
+		// 아래에 깔린 시트의 Esc 닫기가 같이 돌지 않게 한다
+		e.preventDefault();
+		e.stopPropagation();
+	}
+
+	// --- 스와이프: 가로로 충분히 끌고 세로보다 클 때만 넘긴다(스크롤을 막지 않는다: touch-action pan-y) ---
+	const SWIPE_PX = 60;
+	let drag: { id: number; x: number; y: number } | null = null;
+
+	function onpointerdown(e: PointerEvent & { currentTarget: HTMLElement }) {
+		if (e.button !== 0 || (e.target instanceof Element && e.target.closest('button'))) return;
+		drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+		e.currentTarget.setPointerCapture(e.pointerId);
+	}
+
+	function onpointerup(e: PointerEvent) {
+		const d = drag;
+		drag = null;
+		if (!d || d.id !== e.pointerId) return;
+		const dx = e.clientX - d.x;
+		const dy = e.clientY - d.y;
+		if (Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5) go(dx < 0 ? 1 : -1);
+	}
+
+	// --- 열린 동안 뒤 화면 inert, 포커스 ---
+	let root = $state<HTMLElement>();
 	let back = $state<HTMLButtonElement>();
 	$effect(() => {
+		if (!root) return;
+		const release = inertBehind(root);
 		back?.focus();
+		return release;
 	});
-
-	/** 질문 순서: 공개 전 질문(position) → 공개일 질문 */
-	const qOrder = $derived(
-		new Map(
-			[...questions]
-				.sort((a, b) => Number(a.phase === 'after_reveal') - Number(b.phase === 'after_reveal') || a.position - b.position)
-				.map((q, i): [string, number] => [q.id, i])
-		)
-	);
-	const qText = $derived(new Map(questions.map((q): [string, string] => [q.id, q.text])));
-
-	const list = $derived(
-		mode === 'person'
-			? answers
-					.filter((a) => a.authorNickname === target)
-					.sort((a, b) => (qOrder.get(a.questionId) ?? 0) - (qOrder.get(b.questionId) ?? 0))
-			: readingOrder(answers.filter((a) => a.questionId === target))
-	);
-	const title = $derived(mode === 'person' ? messages.flipPersonTitle(target) : (qText.get(target) ?? ''));
 </script>
 
-<div class="flip surface-paper" role="dialog" aria-modal="true" aria-label={title}>
-	<header class="head">
+<svelte:window onkeydowncapture={onkey} />
+
+{#snippet face(who: SeasonParticipant['icon'] | undefined, cell: number)}
+	{#if who}<span class="avatar" style:--cell="{cell * 16}px"><PersonIcon icon={who} size="face" {cell} /></span>{/if}
+{/snippet}
+
+{#snippet home(primary: boolean)}
+	<button type="button" class="btn" class:primary class:line={!primary} onclick={onclose}
+		>{fromList ? messages.toList : messages.toTree}</button
+	>
+{/snippet}
+
+<div class="flip" role="dialog" aria-modal="true" aria-label={title} bind:this={root}>
+	<header class="fhd">
 		<button type="button" class="back" aria-label={messages.flipBack} bind:this={back} onclick={onclose}>
 			<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
 				<path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor" />
 			</svg>
 		</button>
-		<p class="title">{title}</p>
+		<div class="mid">
+			{#if mode === 'person'}
+				{@render face(icon, 2)}
+				<span class="nick">{person}</span>
+				{#if isMe}<span class="own" aria-hidden="true">{messages.me}</span>{/if}
+			{:else if mode === 'mixed'}
+				<span class="kick">{messages.flipMixedTitle}</span>
+			{/if}
+		</div>
+		<span class="spacer" aria-hidden="true"></span>
 	</header>
-	<div class="body">
-		{#if list.length === 0}
-			<p class="empty">{messages.noSharedAnswer}</p>
-		{:else}
-			{#each list as a (a.id)}
-				<article class="leaf">
-					{#if a.isPrivate}<p class="pv">{messages.privateMark}</p>{/if}
-					{#if mode === 'person'}
-						<p class="lq">{qText.get(a.questionId) ?? ''}</p>
-					{:else}
-						<p class="who">{a.authorNickname}{a.isMine ? '(나)' : ''}</p>
+
+	{#if mode === 'question' && card}
+		<div class="fq">
+			{#if isReveal(card.questionId)}<span class="rq">{messages.revealQuestion}</span>{/if}
+			<button type="button" class="fqb" aria-expanded={unfolded} onclick={() => (unfolded = !unfolded)}>
+				<span class="ft" class:clamp={!unfolded}>{qText.get(card.questionId) ?? ''}</span>
+			</button>
+		</div>
+	{/if}
+
+	<!-- svelte-ignore a11y_no_static_element_interactions -->
+	<div class="stage" {onpointerdown} {onpointerup} onpointercancel={() => (drag = null)}>
+		{#key `${person}/${i}`}
+			{#if card}
+				<article
+					class="leaf cur"
+					class:in-next={dir === 'next'}
+					class:in-prev={dir === 'prev'}
+					aria-roledescription={messages.flipCardRole}
+					aria-label={messages.flipLive(card.authorNickname, qText.get(card.questionId) ?? '')}
+				>
+					{#if mode === 'mixed'}
+						<p class="pmark" aria-hidden="true">{seoulStamp(revealAt)}<b>{messages.stampArrived}</b></p>
 					{/if}
-					<p class="lans">{a.body}</p>
-					<p class="d">{seoulDay(a.createdAt)}</p>
+					{#if card.isPrivate}<p class="pv">{messages.privateMark}</p>{/if}
+					{#if mode !== 'question'}
+						{#if isReveal(card.questionId)}<p class="rq">{messages.revealQuestion}</p>{/if}
+						<p class="lq" class:padded={mode === 'mixed'}>{qText.get(card.questionId) ?? ''}</p>
+					{/if}
+					{#if mode === 'person'}
+						<p class="meta">{seoulDay(card.createdAt)}</p>
+					{:else}
+						<div class="lwho">
+							{@render face(card.authorIcon, 3)}
+							<span>
+								<b>{card.authorNickname}{#if card.isMine}<span class="own" aria-hidden="true">{messages.me}</span>{/if}</b>
+								<span class="meta">{seoulDay(card.createdAt)}</span>
+							</span>
+						</div>
+					{/if}
+					<p class="lans">{card.body}</p>
 				</article>
-			{/each}
-		{/if}
+			{:else}
+				<article
+					class="leaf cur endleaf"
+					class:in-next={dir === 'next'}
+					class:in-prev={dir === 'prev'}
+					aria-label={messages.flipLiveEnd}
+				>
+					{#if mode === 'mixed'}
+						<h4>{messages.mixedEndTitle}</h4>
+						<p>{messages.mixedEndLine}</p>
+						<button type="button" class="btn primary" onclick={onclose}>{messages.toTreeGo}</button>
+					{:else if mode === 'person' && deck.length === 0}
+						{@render face(icon, 4)}
+						<h4>{messages.noSharedAnswer}</h4>
+						{#if isMe}
+							<p>{messages.emptyMineLine}</p>
+							<button type="button" class="btn primary" onclick={onwrite}>{messages.writeFromEmpty}</button>
+							{@render home(false)}
+						{:else}
+							{@render home(true)}
+						{/if}
+					{:else if mode === 'person'}
+						{@render face(icon, 4)}
+						<h4>{messages.personEnd(person, isMe)}</h4>
+						<p>{messages.personEndLine}</p>
+						{#if following}
+							<button type="button" class="btn primary" onclick={() => followPerson(following)}
+								>{messages.nextPerson(following)}</button
+							>
+							{@render home(false)}
+						{:else}
+							{@render home(true)}
+						{/if}
+					{:else}
+						<h4>{isReveal(target) ? messages.zoneEndReveal : messages.zoneEnd}</h4>
+						<p>{messages.zoneEndLine(fromList)}</p>
+						{@render home(true)}
+					{/if}
+				</article>
+			{/if}
+		{/key}
 	</div>
+
+	<nav class="fnav">
+		<button type="button" class="rbtn" aria-label={messages.flipPrev} disabled={i === 0} onclick={() => go(-1)}>
+			<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
+				<path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor" />
+			</svg>
+		</button>
+		<button type="button" class="rbtn" aria-label={messages.flipNext} disabled={end} onclick={() => go(1)}>
+			<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
+				<path d="M1 4h7v1H1zM6 3h1v1H6zM5 2h1v1H5zM4 1h1v1H4zM6 5h1v1H6zM5 6h1v1H5zM4 7h1v1H4z" fill="currentColor" />
+			</svg>
+		</button>
+	</nav>
+	<p class="sr" role="status">{live}</p>
 </div>
 
 <style>
@@ -84,16 +281,16 @@
 		z-index: 30;
 		display: flex;
 		flex-direction: column;
-		background: var(--paper);
-		color: var(--tx);
+		background: var(--bg);
+		color: var(--on-bg);
 	}
-	.head {
+	.fhd {
+		flex: none;
 		min-height: 56px;
 		display: flex;
 		align-items: center;
 		gap: 4px;
-		padding: 4px 12px 0 4px;
-		border-bottom: 1px solid var(--hair);
+		padding: 0 8px;
 	}
 	.back {
 		flex: none;
@@ -104,55 +301,257 @@
 		padding: 0;
 		border: 0;
 		background: none;
-		color: var(--ink);
+		color: var(--on-bg);
 		cursor: pointer;
 	}
-	.title {
+	.spacer {
+		flex: none;
+		width: 48px;
+	}
+	.mid {
 		flex: 1;
 		min-width: 0;
+		display: flex;
+		justify-content: center;
+		align-items: center;
+		gap: 8px;
 		font: var(--t-title);
+	}
+	.nick {
+		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	.body {
-		flex: 1;
-		min-height: 0;
-		overflow-y: auto;
-		padding: 16px var(--pad) 32px;
+	.kick {
+		font: var(--t-label);
+		color: var(--on-bg-sub);
+	}
+	.own {
+		margin-left: 4px;
+		font: var(--t-pixel);
+	}
+	.avatar {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: var(--cell);
+		height: var(--cell);
+		border: 2px solid var(--line);
+		border-radius: 50%;
+		background: var(--paper2);
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+	.fq {
+		flex: none;
 		display: flex;
 		flex-direction: column;
-		gap: 12px;
+		align-items: center;
+		padding: 2px var(--pad) 12px;
+		text-align: center;
+	}
+	.fqb {
+		width: 100%;
+		min-height: 48px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--on-bg);
+		font: var(--t-title);
+		text-align: center;
+		cursor: pointer;
+	}
+	.ft {
+		overflow-wrap: anywhere;
+	}
+	.ft.clamp {
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		overflow: hidden;
+	}
+	.rq {
+		font: var(--t-meta-strong);
+		color: var(--on-bg-sub);
+	}
+	.stage {
+		flex: 1;
+		min-height: 0;
+		position: relative;
+		overflow: hidden;
+		touch-action: pan-y;
 	}
 	.leaf {
-		padding: 16px;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
+		position: absolute;
+		top: 4px;
+		bottom: 8px;
+		left: 24px;
+		right: 24px;
+		display: flex;
+		flex-direction: column;
+		padding: 22px 18px 14px;
+		overflow-y: auto;
 		background: var(--paper);
-		box-shadow: 0 3px 0 var(--ink);
+		color: var(--ink);
+		border: 2px solid var(--ink);
+		border-radius: 14px;
+		box-shadow: 0 5px 0 var(--ink);
+	}
+	.leaf::before {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		top: 0;
+		height: 7px;
+		background: repeating-linear-gradient(-45deg, var(--red) 0 8px, var(--paper) 8px 14px, var(--link) 14px 22px, var(--paper) 22px 28px);
+	}
+	.leaf.in-next {
+		animation: lin-next 0.2s ease-out;
+	}
+	.leaf.in-prev {
+		animation: lin-prev 0.2s ease-out;
+	}
+	@keyframes lin-next {
+		from {
+			transform: translateX(40px);
+			opacity: 0.4;
+		}
+	}
+	@keyframes lin-prev {
+		from {
+			transform: translateX(-40px);
+			opacity: 0.4;
+		}
+	}
+	.leaf .rq,
+	.leaf .meta,
+	.pv {
+		color: var(--meta);
 	}
 	.pv {
 		font: var(--t-meta-strong);
-		color: var(--meta);
 	}
-	.lq,
-	.who {
-		font: var(--t-row);
+	.meta {
+		font: var(--t-meta);
+	}
+	.lq {
+		margin-top: 10px;
+		font: var(--t-title);
+		overflow-wrap: anywhere;
+	}
+	.lq.padded {
+		padding-right: 76px;
+	}
+	.pmark {
+		position: absolute;
+		top: 14px;
+		right: 14px;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 4px 8px;
+		border: 2px solid var(--red);
+		border-radius: 6px;
+		color: var(--red);
+		font: var(--t-pixel);
+		transform: rotate(4deg);
+	}
+	.pmark b {
+		font: var(--t-meta-strong);
+	}
+	.lwho {
+		display: flex;
+		align-items: center;
+		gap: 12px;
+		margin-top: 12px;
+	}
+	.lwho b {
+		display: block;
+		font: var(--t-title);
+	}
+	.lwho .meta {
+		display: block;
 	}
 	.lans {
-		margin-top: 8px;
+		flex: 1;
+		margin-top: 14px;
 		font: var(--t-read);
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
-	.d {
-		margin-top: 8px;
-		font: var(--t-meta);
-		color: var(--meta);
-	}
-	.empty {
-		padding: 48px 0;
+	.endleaf {
+		align-items: center;
+		justify-content: center;
+		gap: 10px;
 		text-align: center;
+	}
+	.endleaf h4 {
 		font: var(--t-title);
+	}
+	.endleaf p {
+		font: var(--t-body);
+		color: var(--sub);
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: var(--btn-h);
+		margin-top: 4px;
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button);
+		cursor: pointer;
+	}
+	.btn.primary {
+		background: var(--cta);
+		color: var(--cta-ink);
+		box-shadow: var(--shadow);
+	}
+	.btn.line {
+		min-height: 52px;
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-button-s);
+	}
+	.fnav {
+		flex: none;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 4px 14px 12px;
+	}
+	.rbtn {
+		width: 52px;
+		height: 52px;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: 0 3px 0 var(--ink);
+		cursor: pointer;
+	}
+	.rbtn:disabled {
+		opacity: 0.4;
+		box-shadow: none;
+		cursor: default;
+	}
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 </style>

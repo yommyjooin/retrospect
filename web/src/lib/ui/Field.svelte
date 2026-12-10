@@ -1,6 +1,6 @@
 <!--
   입력칸(web-client-ui.md 3-1, system.md 8-1·9-3). 글 자리는 label과 error 둘뿐이다. placeholder는 받지 않는다.
-  오류가 있으면 aria-invalid="true", 오류 글은 칸 아래 role="alert"이고 aria-describedby로 칸에 잇는다.
+  오류가 있으면 aria-invalid="true"(`soft`면 칸 틀림 표시 없이 글만, 서버 일시 실패 안내 #188), 오류 글은 칸 아래 role="alert"이고 aria-describedby로 칸에 잇는다.
   format·isCounted를 주면 MaskedInput(번호·코드·인증번호 마스크, web-client-parts.md 3절)을 쓴다.
 -->
 <script lang="ts">
@@ -17,9 +17,21 @@
 		value?: string;
 		format?: (raw: string) => string;
 		isCounted?: (ch: string) => boolean;
+		/** 칸이 틀린 게 아닌 안내(칸 아래 alert만, aria-invalid·붉은 테두리 없음) */
+		soft?: boolean;
 	};
 
-	let { label, error = '', invalid: invalidOutside = false, describedby: tagId, value = $bindable(''), format, isCounted, ...rest }: Props = $props();
+	let {
+		label,
+		error = '',
+		invalid: invalidOutside = false,
+		describedby: tagId,
+		value = $bindable(''),
+		format,
+		isCounted,
+		soft = false,
+		...rest
+	}: Props = $props();
 
 	const uid = $props.id();
 	const inputId = `${uid}-input`;
@@ -29,7 +41,7 @@
 	const attrs = $derived(
 		Object.fromEntries(Object.entries(rest).filter(([k]) => k !== 'placeholder')) as typeof rest
 	);
-	const invalid = $derived(error || invalidOutside ? 'true' : undefined);
+	const invalid = $derived((error && !soft) || invalidOutside ? 'true' : undefined);
 	const describedby = $derived(error ? errorId : tagId);
 </script>
 

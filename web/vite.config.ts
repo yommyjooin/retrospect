@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
 import { msw } from 'msw/vite';
@@ -8,6 +9,20 @@ import { directives } from './csp.config.js';
 /** csp.config.js는 JS라 값이 string[]이다. SvelteKit의 지시어 타입으로 본다. */
 type KitConfig = NonNullable<Parameters<typeof sveltekit>[0]>;
 type CspDirectives = NonNullable<NonNullable<KitConfig['csp']>['directives']>;
+
+// 빌드 id는 client-reports 계약의 build 모양(커밋 해시 7글자)이어야 한다. git을 못 읽으면 "unknown"이다.
+function commitHash(): string {
+	try {
+		return execFileSync('git', ['rev-parse', 'HEAD'], {
+			encoding: 'utf8',
+			stdio: ['ignore', 'pipe', 'ignore']
+		})
+			.trim()
+			.slice(0, 7); // --short=7는 8글자 이상을 줄 수 있어 앞 7글자를 자른다
+	} catch {
+		return 'unknown';
+	}
+}
 
 // 웹은 adapter-static SPA다(docs/architecture/web-client.md 1-1, ADR 0009).
 // fallback 한 장(index.html)이 모든 경로를 연다. prerender는 쓰지 않는다.
@@ -33,6 +48,7 @@ export default defineConfig(({ command, mode }) => {
 					pages: demo ? 'build-demo' : 'build',
 					assets: demo ? 'build-demo' : 'build'
 				}),
+				version: { name: commitHash() },
 				// mode 'hash': fallback index.html의 시작 스크립트 해시를 meta CSP에 넣는다.
 				csp: {
 					mode: 'hash',

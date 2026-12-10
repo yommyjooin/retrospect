@@ -350,7 +350,7 @@ jobs:
           npx playwright test --list --project=chromium-360 --project=chromium-390 > "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/scene/scene.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/ui/sheet.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
-          for f in entry write login-hang login-errors profile profile-keep nickname-face privacy principles; do
+          for f in entry write login-hang login-errors profile profile-keep nickname-face privacy principles login-503 owner-bubble; do
             grep -q "acceptance/flow-01/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 초대 코드(#192)
@@ -364,10 +364,16 @@ jobs:
           for f in outsider principles read-sheet write yard; do
             grep -q "acceptance/flow-03/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 흐름 03 ② 넘겨보기(#201)
+          for f in question-flip person-flip mixed-flip flip-controls flip-write-and-failure; do
+            grep -q "acceptance/flow-03-flip/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 흐름 04(#171)
           for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 화면 제목(#219)
+          grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)
           grep -q 'acceptance/account-delete/delete.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/look.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
