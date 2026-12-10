@@ -277,6 +277,7 @@
 
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
+	let readTab = $state<'questions' | 'people'>('questions');
 	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer);
 
 	function openSheet() {
@@ -426,23 +427,25 @@
 	}
 
 	/** 넘겨보기를 연다(사람별·질문별·한 통씩). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
-	async function openFlip(mode: 'person' | 'question' | 'mixed', target: string, start?: string) {
-		if (!season || !canRead) return;
+	async function openFlip(mode: 'person' | 'question' | 'mixed', target: string, start?: string): Promise<boolean> {
+		if (!season || !canRead) return false;
 		if (answersState === 'failed' && !(await reloadAnswers(season.code))) {
 			notice(answerMessages.openFailed);
-			return;
+			return false;
 		}
 		void pushState('', { ...page.state, flip: start === undefined ? { mode, target } : { mode, target, start } });
+		return true;
 	}
 
 	/** 연출 끝 장면 "한 통씩 넘겨 읽기" */
-	function readMixed() {
-		scene = false;
-		void openFlip('mixed', '');
+	async function readMixed() {
+		// 열기에 실패하면 끝 장면을 닫지 않고 토스트만(12-10 대표 결정). 다시 누르면 답 목록을 다시 받는다
+		if (await openFlip('mixed', '')) scene = false;
 	}
 
-	/** 내 빈 장 "질문 보고 쓰기": 시트에서 왔으면 시트로, 마당에서 왔으면 이 자리를 읽기 시트로 바꾼다 */
+	/** 내 빈 장 "질문 보고 쓰기": 읽기 시트의 [질문] 칸으로(12-10 대표 결정). 마당에서 왔으면 이 자리를 읽기 시트로 바꾼다 */
 	function writeFromFlip() {
+		readTab = 'questions';
 		if (page.state.sheet) return history.back();
 		sheetSize = 'base';
 		void replaceState('', { sheet: { id: SHEET_ID, size: 'base' } });
@@ -550,6 +553,7 @@
 			participants={canRead ? (viewer?.participants ?? []) : []}
 			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
 			bind:size={sheetSize}
+			bind:tab={readTab}
 			onclose={closeRead}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
 			onretry={retryAnswers}

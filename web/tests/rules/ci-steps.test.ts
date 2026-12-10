@@ -52,9 +52,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow02?.[1]?.split(' ').sort()).toEqual(['principles', 'private', 'sheet', 'write', 'yard']);
 		const flow03 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow03?.[1]?.split(' ').sort()).toEqual(['outsider', 'principles', 'read-sheet', 'write', 'yard']);
-		// 흐름 03 ② 넘겨보기(#201) 네 파일
+		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
 		const flip = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03-flip\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flip?.[1]?.split(' ').sort()).toEqual(['flip-controls', 'mixed-flip', 'person-flip', 'question-flip']);
+		expect(flip?.[1]?.split(' ').sort()).toEqual(['flip-controls', 'flip-write-and-failure', 'mixed-flip', 'person-flip', 'question-flip']);
 		// 흐름 04(#171) 여섯 파일 + manage-fields(#194)와 계정 삭제(#171)
 		const flow04 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-04\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
