@@ -10,12 +10,14 @@
 	type Props = Omit<HTMLInputAttributes, 'placeholder' | 'value' | 'id'> & {
 		label: string;
 		error?: string;
+		/** 오류 글을 칸 밖(꼬리표)에 그리는 화면용: 칸만 aria-invalid로 두고 이 칸 아래 오류 자리는 비운다 */
+		invalid?: boolean;
 		value?: string;
 		format?: (raw: string) => string;
 		isCounted?: (ch: string) => boolean;
 	};
 
-	let { label, error = '', value = $bindable(''), format, isCounted, ...rest }: Props = $props();
+	let { label, error = '', invalid: invalidOutside = false, value = $bindable(''), format, isCounted, ...rest }: Props = $props();
 
 	const uid = $props.id();
 	const inputId = `${uid}-input`;
@@ -25,7 +27,7 @@
 	const attrs = $derived(
 		Object.fromEntries(Object.entries(rest).filter(([k]) => k !== 'placeholder')) as typeof rest
 	);
-	const invalid = $derived(error ? 'true' : undefined);
+	const invalid = $derived(error || invalidOutside ? 'true' : undefined);
 	const describedby = $derived(error ? errorId : undefined);
 </script>
 
@@ -51,7 +53,9 @@
 			aria-describedby={describedby}
 		/>
 	{/if}
-	<p id={errorId} class="error" role="alert">{error}</p>
+	{#if !invalidOutside}
+		<p id={errorId} class="error" role="alert">{error}</p>
+	{/if}
 </div>
 
 <style>

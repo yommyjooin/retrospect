@@ -28,6 +28,7 @@
 		type DeletePreview,
 		type Wait
 	} from './delete';
+	import ErrTag from './ErrTag.svelte';
 	import KakaoDeleteConfirm from './KakaoDeleteConfirm.svelte';
 	import { takeDeleteHandoff } from './kakaoDelete';
 	import { messages as m } from './messages';
@@ -129,6 +130,8 @@
 	let otpWait = $state<{ wait: Wait; deadline: Deadline | null } | null>(null);
 	/** 확인 503 뒤에만 "다시 확인"(12-07) */
 	let canConfirmAgain = $state(false);
+	/** 확인 503 문장(먹 글 꼬리표, 오류 아님) */
+	let notDeleted = $state(false);
 	let lastTried = '';
 	const locked = $derived(otpWait?.wait.kind === 'locked');
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
@@ -147,6 +150,7 @@
 		otpError = '';
 		otpWait = null;
 		canConfirmAgain = false;
+		notDeleted = false;
 		lastTried = '';
 		expires = startDeadline(expiresIn);
 		resendAt = startDeadline(resendAfter);
@@ -160,6 +164,7 @@
 			if (expires === d) {
 				otpError = m.expired;
 				canConfirmAgain = false;
+				notDeleted = false;
 			}
 		});
 	});
@@ -186,6 +191,7 @@
 		if (code.length < OTP_LENGTH) {
 			lastTried = '';
 			canConfirmAgain = false;
+			notDeleted = false;
 			return;
 		}
 		if (view !== 'code' || busy || locked || code === lastTried) return;
@@ -197,6 +203,7 @@
 		busy = true;
 		otpError = '';
 		canConfirmAgain = false;
+		notDeleted = false;
 		const res = await confirmDelete(code);
 		busy = false;
 		if (res.kind === 'deleted') {
@@ -206,11 +213,12 @@
 		} else if (res.kind === 'invalid_code') otpError = m.wrongCode;
 		else if (res.kind === 'wait') otpWait = { wait: res.wait, deadline: null };
 		else if (res.kind === 'unavailable') {
+			notDeleted = true;
 			canConfirmAgain = true;
 		} else {
 			otpError = res.kind === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine;
-			// 끊겼으면 칸을 고쳐 다시 보낼 수 있게 둔다
-			lastTried = '';
+			// 자동 재시도 없음(flows 4): lastTried를 비우면 busy 변화가 effect를 깨워 끝없이 보낸다. "다시 확인"으로만 다시 보낸다
+			canConfirmAgain = true;
 		}
 	}
 
@@ -314,14 +322,16 @@
 			isCounted={isDigit}
 			disabled={locked}
 			bind:value={otp}
-			error={otpError}
+			invalid={otpError !== ''}
 		/>
+		{#if otpError}
+			<ErrTag>{otpError}</ErrTag>
+		{/if}
+		{#if notDeleted}
+			<ErrTag calm>{m.notDeleted}</ErrTag>
+		{/if}
 		{#if canConfirmAgain}
-			<p class="errtag" role="alert">
-				<svg width="24" height="16" viewBox="0 0 12 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect x="0" y="0" width="1" height="1" class="ink" /><rect x="1" y="0" width="1" height="1" class="ink" /><rect x="2" y="0" width="1" height="1" class="ink" /><rect x="3" y="0" width="1" height="1" class="ink" /><rect x="4" y="0" width="1" height="1" class="ink" /><rect x="5" y="0" width="1" height="1" class="ink" /><rect x="6" y="0" width="1" height="1" class="ink" /><rect x="7" y="0" width="1" height="1" class="ink" /><rect x="8" y="0" width="1" height="1" class="ink" /><rect x="9" y="0" width="1" height="1" class="ink" /><rect x="10" y="0" width="1" height="1" class="ink" /><rect x="11" y="0" width="1" height="1" class="ink" /><rect x="0" y="1" width="1" height="1" class="ink" /><rect x="1" y="1" width="1" height="1" class="ink" /><rect x="2" y="1" width="1" height="1" class="paper" /><rect x="3" y="1" width="1" height="1" class="paper" /><rect x="4" y="1" width="1" height="1" class="paper" /><rect x="5" y="1" width="1" height="1" class="paper" /><rect x="6" y="1" width="1" height="1" class="paper" /><rect x="7" y="1" width="1" height="1" class="paper" /><rect x="8" y="1" width="1" height="1" class="paper" /><rect x="9" y="1" width="1" height="1" class="paper" /><rect x="10" y="1" width="1" height="1" class="ink" /><rect x="11" y="1" width="1" height="1" class="ink" /><rect x="0" y="2" width="1" height="1" class="ink" /><rect x="1" y="2" width="1" height="1" class="paper" /><rect x="2" y="2" width="1" height="1" class="ink" /><rect x="3" y="2" width="1" height="1" class="paper" /><rect x="4" y="2" width="1" height="1" class="paper" /><rect x="5" y="2" width="1" height="1" class="paper" /><rect x="6" y="2" width="1" height="1" class="paper" /><rect x="7" y="2" width="1" height="1" class="paper" /><rect x="8" y="2" width="1" height="1" class="paper" /><rect x="9" y="2" width="1" height="1" class="ink" /><rect x="10" y="2" width="1" height="1" class="paper" /><rect x="11" y="2" width="1" height="1" class="ink" /><rect x="0" y="3" width="1" height="1" class="ink" /><rect x="1" y="3" width="1" height="1" class="paper" /><rect x="2" y="3" width="1" height="1" class="paper" /><rect x="3" y="3" width="1" height="1" class="ink" /><rect x="4" y="3" width="1" height="1" class="paper" /><rect x="5" y="3" width="1" height="1" class="paper" /><rect x="6" y="3" width="1" height="1" class="paper" /><rect x="7" y="3" width="1" height="1" class="paper" /><rect x="8" y="3" width="1" height="1" class="ink" /><rect x="9" y="3" width="1" height="1" class="paper" /><rect x="10" y="3" width="1" height="1" class="paper" /><rect x="11" y="3" width="1" height="1" class="ink" /><rect x="0" y="4" width="1" height="1" class="ink" /><rect x="1" y="4" width="1" height="1" class="paper" /><rect x="2" y="4" width="1" height="1" class="paper" /><rect x="3" y="4" width="1" height="1" class="paper" /><rect x="4" y="4" width="1" height="1" class="ink" /><rect x="5" y="4" width="1" height="1" class="red" /><rect x="6" y="4" width="1" height="1" class="red" /><rect x="7" y="4" width="1" height="1" class="ink" /><rect x="8" y="4" width="1" height="1" class="paper" /><rect x="9" y="4" width="1" height="1" class="paper" /><rect x="10" y="4" width="1" height="1" class="paper" /><rect x="11" y="4" width="1" height="1" class="ink" /><rect x="0" y="5" width="1" height="1" class="ink" /><rect x="1" y="5" width="1" height="1" class="paper" /><rect x="2" y="5" width="1" height="1" class="paper" /><rect x="3" y="5" width="1" height="1" class="paper" /><rect x="4" y="5" width="1" height="1" class="paper" /><rect x="5" y="5" width="1" height="1" class="red" /><rect x="6" y="5" width="1" height="1" class="red" /><rect x="7" y="5" width="1" height="1" class="paper" /><rect x="8" y="5" width="1" height="1" class="paper" /><rect x="9" y="5" width="1" height="1" class="paper" /><rect x="10" y="5" width="1" height="1" class="paper" /><rect x="11" y="5" width="1" height="1" class="ink" /><rect x="0" y="6" width="1" height="1" class="ink" /><rect x="1" y="6" width="1" height="1" class="paper" /><rect x="2" y="6" width="1" height="1" class="paper" /><rect x="3" y="6" width="1" height="1" class="paper" /><rect x="4" y="6" width="1" height="1" class="paper" /><rect x="5" y="6" width="1" height="1" class="paper" /><rect x="6" y="6" width="1" height="1" class="paper" /><rect x="7" y="6" width="1" height="1" class="paper" /><rect x="8" y="6" width="1" height="1" class="paper" /><rect x="9" y="6" width="1" height="1" class="paper" /><rect x="10" y="6" width="1" height="1" class="paper" /><rect x="11" y="6" width="1" height="1" class="ink" /><rect x="0" y="7" width="1" height="1" class="ink" /><rect x="1" y="7" width="1" height="1" class="ink" /><rect x="2" y="7" width="1" height="1" class="ink" /><rect x="3" y="7" width="1" height="1" class="ink" /><rect x="4" y="7" width="1" height="1" class="ink" /><rect x="5" y="7" width="1" height="1" class="ink" /><rect x="6" y="7" width="1" height="1" class="ink" /><rect x="7" y="7" width="1" height="1" class="ink" /><rect x="8" y="7" width="1" height="1" class="ink" /><rect x="9" y="7" width="1" height="1" class="ink" /><rect x="10" y="7" width="1" height="1" class="ink" /><rect x="11" y="7" width="1" height="1" class="ink" /></svg>
-				<span>{m.notDeleted}</span>
-			</p>
-			<button type="button" class="btn line" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
+			<button type="button" class="btn line reverify" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
 		{/if}
 		{#if expires}
 			<p class="meta">{m.remaining} <Countdown deadline={expires} /></p>
@@ -331,7 +341,7 @@
 		{/if}
 		<button
 			type="button"
-			class="btn line"
+			class="btn line sm"
 			disabled={!resendReady || locked || otpWait !== null || busy}
 			onclick={resend}
 		>
@@ -351,13 +361,33 @@
 		min-height: 100dvh;
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		--gap: 20px;
+		gap: var(--gap);
 		padding: 0 var(--pad) 48px;
 		background: var(--paper);
 		color: var(--tx);
 	}
 	.screen.surface-theme {
 		background: var(--bg);
+	}
+	/* 테마 바탕 위 보조 버튼(시안 .btn.line): 속 비움, --on-bg 테두리·글. 꺼지면 점선 --on-bg-sub */
+	.surface-theme .btn.line {
+		min-height: 52px;
+		background: none;
+		border-color: var(--on-bg);
+		color: var(--on-bg);
+	}
+	.surface-theme .btn.line.sm {
+		min-height: 48px;
+	}
+	.surface-theme .btn.line:disabled {
+		min-height: 48px;
+		border: 2px dashed var(--on-bg-sub);
+		color: var(--on-bg-sub);
+	}
+	.surface-theme .btn.line.reverify {
+		/* 시안 .reverify margin-top 10px, 화면 gap 안에서 맞춘다 */
+		margin-top: calc(10px - var(--gap));
 	}
 	.gh {
 		display: flex;
@@ -417,31 +447,6 @@
 	}
 	.card li:last-child {
 		border-bottom: 0;
-	}
-	.errtag svg {
-		flex: none;
-		margin-top: 4px;
-	}
-	.errtag .ink {
-		fill: var(--ink);
-	}
-	.errtag .paper {
-		fill: var(--paper);
-	}
-	.errtag .red {
-		fill: var(--red);
-	}
-	.errtag {
-		display: flex;
-		align-items: flex-start;
-		gap: 8px;
-		padding: 10px 12px;
-		background: var(--paper);
-		color: var(--ink);
-		border: 2px solid var(--ink);
-		border-radius: var(--r);
-		font: var(--t-error);
-		font-weight: 400;
 	}
 	.actions {
 		display: flex;
