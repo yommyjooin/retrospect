@@ -37,6 +37,7 @@ from typing import Any
 
 import httpx
 import pytest
+from sqlalchemy import text
 
 # isort: split
 from tests.acceptance.support import FakeClock, run_concurrently
@@ -60,6 +61,8 @@ from tests.acceptance.support_icons import (
     icon_key_of,
     icon_tuple,
 )
+
+pytestmark = pytest.mark.serial  # 38만 행 DB를 만든다. 병렬 CPU 경쟁에서 느려진다(#150, #235)
 
 SEC = timedelta(seconds=1)
 ONE_US = timedelta(microseconds=1)
@@ -105,9 +108,17 @@ async def fill_used_keys(engine: Any, keys: list[str], at: datetime) -> None:
         record = (uuid.uuid4(), nick, nick.lower(), at, *icon_tuple(value))
         records.append((*record, key) if with_key else record)
     async with engine.connect() as conn:
+        # 데이터 준비는 앱 요청이 아니다. 38만 행 COPY가 앱의 10초를 넘기므로 이 트랜잭션만 푼다.
+        await conn.execute(text("SET LOCAL statement_timeout = 0"))
         raw = await conn.get_raw_connection()
         await raw.driver_connection.copy_records_to_table("users", records=records, columns=columns)
         await conn.commit()
+    # 방금 넣은 행은 통계도 힌트 비트도 없어 첫 후보 쿼리가 부하에서 10초를 넘었다(#235).
+    async with engine.connect() as conn:
+        conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
+        await conn.execute(text("SET statement_timeout = 0"))
+        await conn.execute(text("VACUUM (ANALYZE) users"))
+        await conn.execute(text("RESET statement_timeout"))
 
 
 @pytest.fixture
