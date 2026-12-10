@@ -1,307 +1,269 @@
 // 시트 끌기·뒤로 가기·움직임 줄이기(web-client-parts.md 1-3·1-4 2, proto-yard.md "질문 시트 두 높이").
 // 데모 페이지 /demo/sheet(README "데모 페이지")에서 앱과 같은 shallow routing으로 연다.
-import { createRequire } from "node:module";
-import { expect, test, type Page } from "@playwright/test";
-import { findSmallText, findSmallTouchTargets } from "../../e2e/principles";
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { findSmallText, findSmallTouchTargets } from '../../e2e/principles';
 
 const require = createRequire(import.meta.url);
-const AXE = require.resolve("axe-core/axe.min.js");
+const AXE = require.resolve('axe-core/axe.min.js');
 
 test.use({ bypassCSP: true });
 
-const dialog = (page: Page) =>
-  page.getByRole("dialog", { name: "질문에 답하기" });
-const handle = (page: Page) =>
-  dialog(page).getByRole("button", { name: /크게 보기|원래 크기로/ });
+const dialog = (page: Page) => page.getByRole('dialog', { name: '질문에 답하기' });
+const handle = (page: Page) => dialog(page).getByRole('button', { name: /크게 보기|원래 크기로/ });
 
 async function geometry(page: Page) {
-  return page.evaluate(() => {
-    const H = window.innerHeight;
-    return { H, base: Math.max(56, H - 620) };
-  });
+	return page.evaluate(() => {
+		const H = window.innerHeight;
+		return { H, base: Math.max(56, H - 620) };
+	});
 }
 
 async function sheetTop(page: Page): Promise<number> {
-  const box = await dialog(page).boundingBox();
-  if (!box) throw new Error("시트가 없다");
-  return box.y;
+	const box = await dialog(page).boundingBox();
+	if (!box) throw new Error('시트가 없다');
+	return box.y;
 }
 
 async function settledTop(page: Page, want: number) {
-  await expect
-    .poll(() => sheetTop(page), { timeout: 3_000 })
-    .toBeGreaterThan(want - 1.5);
-  await expect
-    .poll(() => sheetTop(page), { timeout: 3_000 })
-    .toBeLessThan(want + 1.5);
+	await expect.poll(() => sheetTop(page), { timeout: 3_000 }).toBeGreaterThan(want - 1.5);
+	await expect.poll(() => sheetTop(page), { timeout: 3_000 }).toBeLessThan(want + 1.5);
 }
 
 async function open(page: Page) {
-  await page.goto("/");
-  await page.goto("/demo/sheet");
-  await page.getByRole("button", { name: "시트 열기" }).click();
-  await expect(dialog(page)).toBeVisible();
-  const { base } = await geometry(page);
-  await settledTop(page, base);
+	await page.goto('/');
+	await page.goto('/demo/sheet');
+	await page.getByRole('button', { name: '시트 열기' }).click();
+	await expect(dialog(page)).toBeVisible();
+	const { base } = await geometry(page);
+	await settledTop(page, base);
 }
 
 /**
  * 손잡이를 잡고 dy만큼 끈다. pauseMs > 0이면 놓기 전에 멈춘다.
- * pauseMs가 0이면 CDP로 이벤트 시각을 직접 준다(스텝당 10ms). 판정이 쓰는 속도가
+ * 크로미움에서 pauseMs가 0이면 CDP로 이벤트 시각을 직접 준다(스텝당 10ms). 판정이 쓰는 속도가
  * 실제 시계가 아니라 이벤트 시각에서 나오므로, 컴퓨터 부하와 상관없이 빠른 끌기가 된다(#220).
  */
 async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0 } = {}) {
-  const box = await handle(page).boundingBox();
-  if (!box) throw new Error("손잡이가 없다");
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  if (pauseMs === 0) {
-    const cdp = await page.context().newCDPSession(page);
-    const t0 = Date.now() / 1000;
-    const send = (type: string, py: number, i: number) =>
-      cdp.send("Input.dispatchMouseEvent", {
-        type,
-        x,
-        y: py,
-        button: "left",
-        buttons: type === "mouseReleased" ? 0 : 1,
-        clickCount: 1,
-        timestamp: t0 + (i * 10) / 1000,
-      });
-    await send("mousePressed", y, 0);
-    for (let i = 1; i <= steps; i += 1)
-      await send("mouseMoved", y + (dy * i) / steps, i);
-    await send("mouseReleased", y + dy, steps + 1);
-    await cdp.detach();
-    return;
-  }
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  for (let i = 1; i <= steps; i += 1) {
-    await page.mouse.move(x, y + (dy * i) / steps);
-  }
-  await page.waitForTimeout(pauseMs);
-  await page.mouse.up();
+	const box = await handle(page).boundingBox();
+	if (!box) throw new Error('손잡이가 없다');
+	const x = box.x + box.width / 2;
+	const y = box.y + box.height / 2;
+	if (pauseMs === 0 && page.context().browser()?.browserType().name() === 'chromium') {
+		const cdp = await page.context().newCDPSession(page);
+		try {
+			const t0 = Date.now() / 1000;
+			const send = (type: string, py: number, i: number) =>
+				cdp.send('Input.dispatchMouseEvent', {
+					type,
+					x,
+					y: py,
+					button: 'left',
+					buttons: type === 'mouseReleased' ? 0 : 1,
+					clickCount: 1,
+					timestamp: t0 + (i * 10) / 1000
+				});
+			await send('mousePressed', y, 0);
+			for (let i = 1; i <= steps; i += 1) await send('mouseMoved', y + (dy * i) / steps, i);
+			await send('mouseReleased', y + dy, steps + 1);
+		} finally {
+			await cdp.detach();
+		}
+		return;
+	}
+	await page.mouse.move(x, y);
+	await page.mouse.down();
+	for (let i = 1; i <= steps; i += 1) {
+		await page.mouse.move(x, y + (dy * i) / steps);
+	}
+	if (pauseMs) await page.waitForTimeout(pauseMs);
+	await page.mouse.up();
 }
 
-test.describe("시트 끌기", () => {
-  test("a fast drag up on the handle takes the sheet to the top (full)", async ({
-    page,
-  }) => {
-    await open(page);
-    await drag(page, -150);
-    await settledTop(page, 0);
-    await expect(handle(page)).toHaveAccessibleName("원래 크기로");
-  });
+test.describe('시트 끌기', () => {
+	test('a fast drag up on the handle takes the sheet to the top (full)', async ({ page }) => {
+		await open(page);
+		await drag(page, -150);
+		await settledTop(page, 0);
+		await expect(handle(page)).toHaveAccessibleName('원래 크기로');
+	});
 
-  test("a fast flick down from base closes the sheet", async ({ page }) => {
-    await open(page);
-    await drag(page, 80);
-    await expect(dialog(page)).toBeHidden();
-  });
+	test('a fast flick down from base closes the sheet', async ({ page }) => {
+		await open(page);
+		await drag(page, 80);
+		await expect(dialog(page)).toBeHidden();
+	});
 
-  test("a fast flick down from full returns to base, not closed", async ({
-    page,
-  }) => {
-    await open(page);
-    await handle(page).click();
-    await settledTop(page, 0);
-    await drag(page, 80);
-    const { base } = await geometry(page);
-    await settledTop(page, base);
-  });
+	test('a fast flick down from full returns to base, not closed', async ({ page }) => {
+		await open(page);
+		await handle(page).click();
+		await settledTop(page, 0);
+		await drag(page, 80);
+		const { base } = await geometry(page);
+		await settledTop(page, base);
+	});
 
-  test("the top edge follows the finger and never goes above 0", async ({
-    page,
-  }) => {
-    await open(page);
-    const box = (await handle(page).boundingBox())!;
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.mouse.move(x, y - 60, { steps: 3 });
-    const { base } = await geometry(page);
-    expect(Math.abs((await sheetTop(page)) - (base - 60))).toBeLessThan(2);
-    await page.mouse.move(x, y - base - 200, { steps: 3 });
-    expect(await sheetTop(page)).toBeGreaterThanOrEqual(-0.5);
-    await page.mouse.up();
-  });
+	test('the top edge follows the finger and never goes above 0', async ({ page }) => {
+		await open(page);
+		const box = (await handle(page).boundingBox())!;
+		const x = box.x + box.width / 2;
+		const y = box.y + box.height / 2;
+		await page.mouse.move(x, y);
+		await page.mouse.down();
+		await page.mouse.move(x, y - 60, { steps: 3 });
+		const { base } = await geometry(page);
+		expect(Math.abs((await sheetTop(page)) - (base - 60))).toBeLessThan(2);
+		await page.mouse.move(x, y - base - 200, { steps: 3 });
+		expect(await sheetTop(page)).toBeGreaterThanOrEqual(-0.5);
+		await page.mouse.up();
+	});
 
-  test("slow release 26pct below base closes", async ({ page }) => {
-    await open(page);
-    const { H, base } = await geometry(page);
-    await drag(page, (H - base) * 0.26, { steps: 10, pauseMs: 150 });
-    await expect(dialog(page)).toBeHidden();
-  });
+	test('slow release 26pct below base closes', async ({ page }) => {
+		await open(page);
+		const { H, base } = await geometry(page);
+		await drag(page, (H - base) * 0.26, { steps: 10, pauseMs: 150 });
+		await expect(dialog(page)).toBeHidden();
+	});
 
-  test("slow release 24pct below base returns to base", async ({ page }) => {
-    await open(page);
-    const { H, base } = await geometry(page);
-    await drag(page, (H - base) * 0.24, { steps: 10, pauseMs: 150 });
-    await settledTop(page, base);
-  });
+	test('slow release 24pct below base returns to base', async ({ page }) => {
+		await open(page);
+		const { H, base } = await geometry(page);
+		await drag(page, (H - base) * 0.24, { steps: 10, pauseMs: 150 });
+		await settledTop(page, base);
+	});
 
-  test("a quick move up then a 150ms pause is not a flick: snaps back to base", async ({
-    page,
-  }) => {
-    await open(page);
-    const { base } = await geometry(page);
-    const dy = -Math.min(60, base / 2 - 10); // 기본 위끝 절반보다 아래에 멈춘다
-    await drag(page, dy, { steps: 2, pauseMs: 150 });
-    await settledTop(page, base);
-  });
+	test('a quick move up then a 150ms pause is not a flick: snaps back to base', async ({ page }) => {
+		await open(page);
+		const { base } = await geometry(page);
+		const dy = -Math.min(60, base / 2 - 10); // 기본 위끝 절반보다 아래에 멈춘다
+		await drag(page, dy, { steps: 2, pauseMs: 150 });
+		await settledTop(page, base);
+	});
 
-  test("slow release above half the base top goes full", async ({ page }) => {
-    await open(page);
-    const { base } = await geometry(page);
-    await drag(page, -(base / 2 + 10), { steps: 10, pauseMs: 150 });
-    await settledTop(page, 0);
-  });
+	test('slow release above half the base top goes full', async ({ page }) => {
+		await open(page);
+		const { base } = await geometry(page);
+		await drag(page, -(base / 2 + 10), { steps: 10, pauseMs: 150 });
+		await settledTop(page, 0);
+	});
 
-  test("dragging down below base fades the backdrop", async ({ page }) => {
-    await open(page);
-    const { base } = await geometry(page);
-    const probe = () =>
-      page.evaluate((y) => {
-        const el = document.elementFromPoint(195, y) as HTMLElement | null;
-        return el
-          ? getComputedStyle(el).backgroundColor +
-              "|" +
-              getComputedStyle(el).opacity
-          : "";
-      }, base / 2);
-    const before = await probe();
-    const box = (await handle(page).boundingBox())!;
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 120, {
-      steps: 5,
-    });
-    const during = await probe();
-    await page.mouse.up();
-    expect(during).not.toBe(before);
-  });
+	test('dragging down below base fades the backdrop', async ({ page }) => {
+		await open(page);
+		const { base } = await geometry(page);
+		const probe = () =>
+			page.evaluate((y) => {
+				const el = document.elementFromPoint(195, y) as HTMLElement | null;
+				return el ? getComputedStyle(el).backgroundColor + '|' + getComputedStyle(el).opacity : '';
+			}, base / 2);
+		const before = await probe();
+		const box = (await handle(page).boundingBox())!;
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+		await page.mouse.down();
+		await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 + 120, { steps: 5 });
+		const during = await probe();
+		await page.mouse.up();
+		expect(during).not.toBe(before);
+	});
 });
 
-test.describe("시트와 뒤로 가기", () => {
-  test("opening adds one history entry: back once closes it and stays on the page", async ({
-    page,
-  }) => {
-    await open(page);
-    await page.goBack();
-    await expect(dialog(page)).toBeHidden();
-    expect(new URL(page.url()).pathname).toBe("/demo/sheet");
-    await page.goBack();
-    expect(new URL(page.url()).pathname).toBe("/");
-  });
+test.describe('시트와 뒤로 가기', () => {
+	test('opening adds one history entry: back once closes it and stays on the page', async ({ page }) => {
+		await open(page);
+		await page.goBack();
+		await expect(dialog(page)).toBeHidden();
+		expect(new URL(page.url()).pathname).toBe('/demo/sheet');
+		await page.goBack();
+		expect(new URL(page.url()).pathname).toBe('/');
+	});
 
-  test("changing height adds no history entries", async ({ page }) => {
-    await open(page);
-    await handle(page).click();
-    await handle(page).click();
-    await handle(page).click();
-    await page.goBack();
-    await expect(dialog(page)).toBeHidden();
-    await page.goBack();
-    expect(new URL(page.url()).pathname).toBe("/");
-  });
+	test('changing height adds no history entries', async ({ page }) => {
+		await open(page);
+		await handle(page).click();
+		await handle(page).click();
+		await handle(page).click();
+		await page.goBack();
+		await expect(dialog(page)).toBeHidden();
+		await page.goBack();
+		expect(new URL(page.url()).pathname).toBe('/');
+	});
 
-  for (const [id, close] of [
-    ["escape", (p: Page) => p.keyboard.press("Escape")],
-    [
-      "close_button",
-      (p: Page) => dialog(p).getByRole("button", { name: "닫기" }).click(),
-    ],
-    ["backdrop", (p: Page) => p.mouse.click(195, 20)],
-  ] as const) {
-    test(`closing by ${id} uses history.back(): the next back leaves the page`, async ({
-      page,
-    }) => {
-      await open(page);
-      await close(page);
-      await expect(dialog(page)).toBeHidden();
-      expect(new URL(page.url()).pathname).toBe("/demo/sheet");
-      await page.goBack();
-      expect(new URL(page.url()).pathname).toBe("/");
-    });
-  }
+	for (const [id, close] of [
+		['escape', (p: Page) => p.keyboard.press('Escape')],
+		['close_button', (p: Page) => dialog(p).getByRole('button', { name: '닫기' }).click()],
+		['backdrop', (p: Page) => p.mouse.click(195, 20)]
+	] as const) {
+		test(`closing by ${id} uses history.back(): the next back leaves the page`, async ({ page }) => {
+			await open(page);
+			await close(page);
+			await expect(dialog(page)).toBeHidden();
+			expect(new URL(page.url()).pathname).toBe('/demo/sheet');
+			await page.goBack();
+			expect(new URL(page.url()).pathname).toBe('/');
+		});
+	}
 
-  test("reopening after close starts at base height", async ({ page }) => {
-    await open(page);
-    await handle(page).click();
-    await settledTop(page, 0);
-    await page.keyboard.press("Escape");
-    await expect(dialog(page)).toBeHidden();
-    await page.getByRole("button", { name: "시트 열기" }).click();
-    const { base } = await geometry(page);
-    await settledTop(page, base);
-  });
+	test('reopening after close starts at base height', async ({ page }) => {
+		await open(page);
+		await handle(page).click();
+		await settledTop(page, 0);
+		await page.keyboard.press('Escape');
+		await expect(dialog(page)).toBeHidden();
+		await page.getByRole('button', { name: '시트 열기' }).click();
+		const { base } = await geometry(page);
+		await settledTop(page, base);
+	});
 
-  test("after closing, focus returns to the opener", async ({ page }) => {
-    await open(page);
-    await page.keyboard.press("Escape");
-    await expect(dialog(page)).toBeHidden();
-    await expect(page.getByRole("button", { name: "시트 열기" })).toBeFocused();
-  });
+	test('after closing, focus returns to the opener', async ({ page }) => {
+		await open(page);
+		await page.keyboard.press('Escape');
+		await expect(dialog(page)).toBeHidden();
+		await expect(page.getByRole('button', { name: '시트 열기' })).toBeFocused();
+	});
 });
 
-test.describe("움직임", () => {
-  test("normal motion: the height change animates", async ({ page }) => {
-    await open(page);
-    await handle(page).click();
-    const n = await page.evaluate(() => document.getAnimations().length);
-    expect(n).toBeGreaterThan(0);
-  });
+test.describe('움직임', () => {
+	test('normal motion: the height change animates', async ({ page }) => {
+		await open(page);
+		await handle(page).click();
+		const n = await page.evaluate(() => document.getAnimations().length);
+		expect(n).toBeGreaterThan(0);
+	});
 
-  test("reduced motion: no transition when the height changes or the sheet opens", async ({
-    page,
-  }) => {
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.goto("/");
-    await page.goto("/demo/sheet");
-    await page.getByRole("button", { name: "시트 열기" }).click();
-    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-    await handle(page).click();
-    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
-    expect(await sheetTop(page)).toBeLessThan(1);
-  });
+	test('reduced motion: no transition when the height changes or the sheet opens', async ({ page }) => {
+		await page.emulateMedia({ reducedMotion: 'reduce' });
+		await page.goto('/');
+		await page.goto('/demo/sheet');
+		await page.getByRole('button', { name: '시트 열기' }).click();
+		expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+		await handle(page).click();
+		expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+		expect(await sheetTop(page)).toBeLessThan(1);
+	});
 });
 
-test.describe("원칙(rules 1-3)", () => {
-  test("with the sheet open: 48px targets, 13px text, AA contrast", async ({
-    page,
-  }) => {
-    await open(page);
-    const inDialog = async () => {
-      const small = await findSmallTouchTargets(page);
-      const text = await findSmallText(page);
-      return { small, text };
-    };
-    expect(await inDialog()).toEqual({ small: [], text: [] });
-    await page.addScriptTag({ path: AXE });
-    const violations = await page.evaluate(async () => {
-      const w = window as unknown as {
-        axe: {
-          run: (
-            c: unknown,
-            o: unknown,
-          ) => Promise<{ violations: { nodes: { html: string }[] }[] }>;
-        };
-      };
-      const res = await w.axe.run(document.querySelector("[role=dialog]"), {
-        runOnly: { type: "rule", values: ["color-contrast"] },
-        resultTypes: ["violations"],
-      });
-      return res.violations.flatMap((v) =>
-        v.nodes.map((n) => n.html.slice(0, 80)),
-      );
-    });
-    expect(violations).toEqual([]);
-  });
+test.describe('원칙(rules 1-3)', () => {
+	test('with the sheet open: 48px targets, 13px text, AA contrast', async ({ page }) => {
+		await open(page);
+		const inDialog = async () => {
+			const small = await findSmallTouchTargets(page);
+			const text = await findSmallText(page);
+			return { small, text };
+		};
+		expect(await inDialog()).toEqual({ small: [], text: [] });
+		await page.addScriptTag({ path: AXE });
+		const violations = await page.evaluate(async () => {
+			const w = window as unknown as { axe: { run: (c: unknown, o: unknown) => Promise<{ violations: { nodes: { html: string }[] }[] }> } };
+			const res = await w.axe.run(document.querySelector('[role=dialog]'), {
+				runOnly: { type: 'rule', values: ['color-contrast'] },
+				resultTypes: ['violations']
+			});
+			return res.violations.flatMap((v) => v.nodes.map((n) => n.html.slice(0, 80)));
+		});
+		expect(violations).toEqual([]);
+	});
 
-  test("the demo page has no placeholder anywhere", async ({ page }) => {
-    await open(page);
-    expect(await page.locator("[placeholder]").count()).toBe(0);
-  });
+	test('the demo page has no placeholder anywhere', async ({ page }) => {
+		await open(page);
+		expect(await page.locator('[placeholder]').count()).toBe(0);
+	});
 });
