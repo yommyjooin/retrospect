@@ -282,6 +282,7 @@
 
 	function openSheet() {
 		sheetSize = 'base';
+		readTab = 'questions'; // 새로 열면 늘 [질문] 칸. 사람별에서 돌아오는 길은 이 함수를 안 지난다
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
@@ -438,9 +439,16 @@
 	}
 
 	/** 연출 끝 장면 "한 통씩 넘겨 읽기" */
+	let mixedBusy = false;
 	async function readMixed() {
 		// 열기에 실패하면 끝 장면을 닫지 않고 토스트만(12-10 대표 결정). 다시 누르면 답 목록을 다시 받는다
-		if (await openFlip('mixed', '')) scene = false;
+		if (mixedBusy) return; // 연타해도 다시 받기·pushState는 한 번
+		mixedBusy = true;
+		try {
+			if (await openFlip('mixed', '')) scene = false;
+		} finally {
+			mixedBusy = false;
+		}
 	}
 
 	/** 내 빈 장 "질문 보고 쓰기": 읽기 시트의 [질문] 칸으로(12-10 대표 결정). 마당에서 왔으면 이 자리를 읽기 시트로 바꾼다 */
