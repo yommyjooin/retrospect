@@ -6,7 +6,6 @@
 	--brand-name: "Retrospect(가칭)";
 	--reveal-name: "도착하는 날";
 	--paper: #FFFDF6;
-	--err-on-bg: #FFB4AB;
 	--paper2: #F1EEE4;
 	--ink: #141414;
 	--sub: #4A4F57;
@@ -18,6 +17,7 @@
 	--orange: #FF8A1F;
 	--link: #1F5FA8;
 	--err: #A81B2E;
+	--err-on-bg: #FFB4AB;
 	--danger: var(--err);
 	--r: 12px;
 	--r-sheet: 20px;
