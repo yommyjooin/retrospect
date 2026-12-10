@@ -974,3 +974,57 @@ test.describe("code field after a failed confirm", () => {
     });
   }
 });
+
+// --- 확인 503 뒤 다시 받기가 실패할 때(#233 QA 3차) ---
+// 근거: "다시 확인"은 확인 503 뒤에만(flows 4 78행, 12-more 37행). 다시 받기는 새 인증번호를 보내므로 앞 확인의 503 상태가 끝난다.
+// 그래서 받기 실패 문장 하나만 남고, 칸의 aria-describedby는 문서 안에 하나뿐인 id를 가리킨다(system.md 8-1 "오류" 줄).
+test.describe("resend failure after a verify 503", () => {
+  for (const [kind, reply] of FAILURES) {
+    test(`resend_${kind}_after_verify_503_leaves_only_the_resend_error_tag`, async ({
+      page,
+    }) => {
+      const api = await toCodeStepWithClock(page);
+      api.on("POST /me/delete", () => ({
+        status: 503,
+        body: { error: "unavailable" },
+      }));
+      await otpField(page).pressSequentially(api.otp);
+      await expect(
+        page.getByText(VERIFY_503_LINE, { exact: true }),
+      ).toBeVisible();
+      await expect(confirmAgain(page)).toBeVisible();
+      await page.clock.fastForward("01:05");
+      await expect(resendBtn(page).first()).toBeEnabled();
+      api.on("POST /me/delete/otp", () => reply);
+      await resendBtn(page).first().click();
+      await expect
+        .poll(() => api.callsTo("POST /me/delete/otp").length)
+        .toBe(2);
+      await expect(
+        page.getByText(VERIFY_503_LINE, { exact: true }),
+      ).toHaveCount(0);
+      await expect(confirmAgain(page)).toHaveCount(0);
+      await expect.poll(() => visibleAlertTexts(page)).toHaveLength(1);
+      const [line] = await visibleAlertTexts(page);
+      expect(line ?? "").not.toContain(VERIFY_503_LINE);
+      const ids = await otpField(page).evaluate((el) =>
+        (el.getAttribute("aria-describedby") ?? "")
+          .split(/\s+/)
+          .filter(Boolean)
+          .map((id) => ({
+            id,
+            count: document.querySelectorAll(`[id="${CSS.escape(id)}"]`).length,
+            text: document.getElementById(id)?.textContent?.trim() ?? "",
+          })),
+      );
+      expect(ids.length, "칸에 aria-describedby가 있다").toBeGreaterThan(0);
+      for (const r of ids)
+        expect(r.count, `id "${r.id}"는 문서에 하나`).toBe(1);
+      expect(
+        ids.some((r) => r.text.includes(line ?? "")),
+        "aria-describedby가 받기 실패 문장을 가리킨다",
+      ).toBe(true);
+      expect(api.callsTo("POST /me/delete")).toHaveLength(1);
+    });
+  }
+});
