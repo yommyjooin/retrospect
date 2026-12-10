@@ -48,6 +48,10 @@ describe('사람별 차례와 다음 사람(#201)', () => {
 	it('그 사람 답만 질문 순서로', () => {
 		expect(personDeck(all, Q, '가람').map((a) => a.questionId)).toEqual(['q0', 'q1']);
 	});
+	it('공개일 질문 답은 질문 순서 맨 뒤에 온다', () => {
+		const mixed = [ans('가람', 'rq'), ans('가람', 'q1'), ans('가람', 'q0')];
+		expect(personDeck(mixed, Q, '가람').map((a) => a.questionId)).toEqual(['q0', 'q1', 'rq']);
+	});
 	it('다음 사람은 읽을 답이 있는 다음 사람, 마지막이면 null', () => {
 		const p = people(['털실', '가람', '눈오리', '몽글', '하늘'], '털실');
 		expect(nextPerson(p, all, '가람')).toBe('눈오리');
@@ -99,6 +103,23 @@ describe('한 통씩 넘겨 읽기 차례(#201, flows 6)', () => {
 		for (let i = 0; i < 200; i += 1) {
 			const deck = mixedDeck(input, Q);
 			for (let k = 1; k < deck.length; k += 1) expect(deck[k]?.authorNickname).not.toBe(deck[k - 1]?.authorNickname);
+		}
+	});
+	it('홀수 개라 한 사람이 양 끝에 서야 하는 시즌에서도 같은 사람이 연달아 나오지 않는다', () => {
+		const input = [
+			ans('가람', 'q0'),
+			ans('가람', 'q1'),
+			ans('하늘', 'q0'),
+			ans('눈오리', 'q0'),
+			ans('눈오리', 'q1')
+		];
+		for (let i = 0; i < 500; i += 1) {
+			const deck = mixedDeck(input, Q);
+			for (let k = 1; k < deck.length; k += 1) expect(deck[k]?.authorNickname).not.toBe(deck[k - 1]?.authorNickname);
+		}
+		const odd = [ans('가람', 'q0'), ans('가람', 'q1'), ans('하늘', 'q0')];
+		for (let i = 0; i < 200; i += 1) {
+			expect(mixedDeck(odd, Q).map((a) => a.authorNickname)).toEqual(['가람', '하늘', '가람']);
 		}
 	});
 	it('늘어놓을 수 없는 시즌에서도 모든 답이 나온다', () => {

@@ -9,6 +9,7 @@
   - 만들기 실패는 시트(적은 내용 유지, 다시 만들기), 하루 20개는 길이로("{N}시간쯤", 시각 없음). 저절로 다시 보내지 않는다.
 -->
 <script lang="ts">
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { tick } from 'svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
 	import Field from '#lib/ui/Field.svelte';
@@ -214,15 +215,11 @@
 			<span class="gap" aria-hidden="true"></span>
 		{:else}
 			<button type="button" class="icon" aria-label={m.back} onclick={back}>
-				<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-					><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-				>
+				<PixelIcon glyph="back" />
 			</button>
 		{/if}
 		<button type="button" class="icon" aria-label={m.quit} onclick={quit}>
-			<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-				><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" /></svg
-			>
+			<PixelIcon glyph="close" />
 		</button>
 	</header>
 

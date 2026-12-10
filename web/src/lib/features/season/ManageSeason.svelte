@@ -7,6 +7,7 @@
   - 요청 이름: 계약 seasons #172(공개일 PUT reveal-at, 누가 PUT visibility, 생성 타입)와 계약 밖 ★(이름·전환일 PATCH, 질문, 닫기, 지우기: manage-wire.ts, #171·#194). 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { PersonIcon } from '#lib/scene/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
@@ -375,9 +376,7 @@
 	{#if view === 'main'}
 		<header class="gh">
 			<button type="button" class="icon" aria-label={m.back} onclick={onback}>
-				<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-					><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-				>
+				<PixelIcon glyph="back" />
 			</button>
 			<h1>{m.title}</h1>
 		</header>
@@ -429,9 +428,7 @@
 	{:else}
 		<header class="gh">
 			<button type="button" class="icon" aria-label={m.info} onclick={() => (view = 'main')}>
-				<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-					><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-				>
+				<PixelIcon glyph="back" />
 			</button>
 			<h1>{m.questionsTitle}</h1>
 		</header>
