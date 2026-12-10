@@ -40,8 +40,10 @@ from app.security.keys import PhoneCrypto
 from app.security.phone import mask_phone
 from app.security.tokens import new_otp_code, new_session_token, token_digest
 
-# 세션 계정 행 잠금. "share" = FOR KEY SHARE(행을 지우는 것만 막는다), "exclusive" = FOR UPDATE.
-AccountLock = Literal["share", "exclusive"]
+# 세션 계정 행 잠금. "share" = FOR KEY SHARE(행을 지우는 것만 막는다), "exclusive" = FOR UPDATE,
+# "none" = 잠그지 않는다(읽기만 하는 짧은 트랜잭션, #30 `POST /me/delete/kakao`의 카카오 호출 전
+# 단계).
+AccountLock = Literal["share", "exclusive", "none"]
 
 OTP_TTL: Final = timedelta(seconds=180)
 RESEND_INTERVAL: Final = timedelta(seconds=60)
@@ -67,19 +69,25 @@ class Rejected:
     """400 invalid_code. 어떤 실패인지 구분하지 않는다."""
 
 
+# 계정의 로그인 방법(contracts/auth.md "계정 모양", #30): `users.kakao_hash`가 있으면 카카오.
+LoginMethod = Literal["phone", "kakao"]
+
+
 @dataclass(frozen=True)
 class LoggedIn:
     token: str
     expires_at: datetime
     user_id: uuid.UUID
-    phone: str  # mask_phone 결과
+    phone: str | None  # mask_phone 결과. 카카오 계정은 None
     is_new_user: bool
+    login_method: LoginMethod
 
 
 @dataclass(frozen=True)
 class CurrentUser:
     id: uuid.UUID
-    phone: str | None  # mask_phone 결과. 번호 없는 계정(예정: 카카오)은 None
+    phone: str | None  # mask_phone 결과. 카카오 계정(번호 없음)은 None
+    login_method: LoginMethod
 
 
 def _phone_lock_key(phone_hash: str) -> int:
@@ -308,7 +316,7 @@ async def verify_otp(
         )
     )
     await session.flush()
-    return LoggedIn(token, expires_at, user_id, mask_phone(e164), is_new_user)
+    return LoggedIn(token, expires_at, user_id, mask_phone(e164), is_new_user, "phone")
 
 
 async def current_user(
@@ -318,7 +326,7 @@ async def current_user(
     require_aware(now)
     row = (
         await session.execute(
-            select(AuthSession.expires_at, User.id, User.phone_enc)
+            select(AuthSession.expires_at, User.id, User.phone_enc, User.kakao_hash)
             .join(User, User.id == AuthSession.user_id)
             .where(AuthSession.token_hash == token_digest(token))
         )
@@ -326,7 +334,7 @@ async def current_user(
     if row is None or now >= row.expires_at:
         return None
     phone = None if row.phone_enc is None else mask_phone(crypto.decrypt(row.phone_enc, row.id))
-    return CurrentUser(row.id, phone)
+    return CurrentUser(row.id, phone, "phone" if row.kakao_hash is None else "kakao")
 
 
 async def session_user_id(session: AsyncSession, token: str, now: datetime) -> uuid.UUID | None:
@@ -357,10 +365,70 @@ async def end_session(session: AsyncSession, token: str, now: datetime) -> bool:
 
 
 async def lock_account(session: AsyncSession, user_id: uuid.UUID, mode: AccountLock) -> bool:
-    """계정 행을 트랜잭션 끝까지 잠근다. 행이 없으면(그사이 삭제됨) False."""
+    """계정 행을 트랜잭션 끝까지 잠근다. 행이 없으면(그사이 삭제됨) False.
+
+    `"none"`은 잠그지도 읽지도 않는다(문장 없음). 계정 행은 그 뒤의 `work`가 직접 읽어 확인한다.
+    """
+    if mode == "none":
+        return True
     stmt = select(User.id).where(User.id == user_id)
     if mode == "exclusive":
         stmt = stmt.with_for_update()
     else:
         stmt = stmt.with_for_update(read=True, key_share=True)
     return await session.scalar(stmt) is not None
+
+
+async def _find_kakao_account(session: AsyncSession, kakao_hash: str) -> uuid.UUID | None:
+    """회원번호 해시의 계정 행을 `FOR KEY SHARE`로 트랜잭션 끝까지 잠근다. 없으면 None.
+
+    같은 계정의 삭제가 그 행을 `FOR UPDATE`로 쥐고 있으면 끝날 때까지 기다리고, 그사이 지워졌으면
+    None이다(READ COMMITTED에서 다시 확인). 잠그지 않고 읽으면 세션 INSERT의 FK 검사가 지워진 행에
+    걸려 503이 된다(계약: 503이 아니라 새 계정).
+    """
+    return await session.scalar(
+        select(User.id)
+        .where(User.kakao_hash == kakao_hash)
+        .with_for_update(key_share=True, read=True)
+    )
+
+
+async def login_with_kakao(session: AsyncSession, kakao_hash: str, now: datetime) -> LoggedIn:
+    """카카오 회원번호 해시로 계정을 찾거나 만들고 세션을 만든다(contracts/auth.md
+    "`POST /auth/kakao/login`" 8).
+
+    문장 수: 있는 계정 2(찾기, 세션), 새 계정 3(찾기, 만들기, 세션), 동시에 같은 회원번호의 새
+    계정이
+    먼저 생긴 경우 4(찾기, 만들기 충돌, 다시 찾기, 세션). advisory lock 없이 UNIQUE
+    `uq_users_kakao_hash` + `ON CONFLICT DO NOTHING`으로 계정 하나를 지킨다. 만들기를 먼저 하면 있는
+    계정이 3문장이 되어(만들기 충돌, 찾기, 세션) 찾기를 먼저 한다.
+    """
+    require_aware(now)
+    user_id = await _find_kakao_account(session, kakao_hash)
+    is_new_user = False
+    if user_id is None:
+        user_id = await session.scalar(
+            pg_insert(User)
+            .values(id=uuid.uuid4(), kakao_hash=kakao_hash, created_at=now)
+            .on_conflict_do_nothing(index_elements=[User.kakao_hash])
+            .returning(User.id)
+        )
+        is_new_user = user_id is not None
+        if user_id is None:
+            # 다른 요청이 같은 회원번호의 계정을 먼저 만들었다(ON CONFLICT가 그 커밋을 기다렸다).
+            user_id = await _find_kakao_account(session, kakao_hash)
+        if user_id is None:
+            # 그 계정이 그사이 또 지워졌다(계약의 경합 밖). 트랜잭션 실패 → 503.
+            raise RuntimeError("kakao account vanished after a kakao_hash conflict")
+    token = new_session_token()
+    expires_at = now + _SESSION_TTL
+    session.add(
+        AuthSession(
+            user_id=user_id,
+            token_hash=token_digest(token),
+            created_at=now,
+            expires_at=expires_at,
+        )
+    )
+    await session.flush()
+    return LoggedIn(token, expires_at, user_id, None, is_new_user, "kakao")

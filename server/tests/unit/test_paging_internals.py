@@ -15,7 +15,7 @@ from typing import Any
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
-from sqlalchemy import event, insert, select, text
+from sqlalchemy import event, insert, select, text, true
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.datastructures import QueryParams
 
@@ -347,7 +347,7 @@ async def test_summary_for_an_owner_without_answers_or_nickname(sm: SM) -> None:
     await _answer(sm, q, p, T0)
     async with sm() as s:
         result = await answering.read_summary(s, season, owner, T0)
-        assert await answering.people_count(s, season) == 1
+        assert await answering.people_count(s, season, now=T0) == 1
     assert result.summary is not None
     assert [(x.nickname, x.is_me) for x in result.summary.participants] == [("하나", False)]
     # 함께한 사람 행이 있어도 주인은 답이 없으므로 참여자가 아니고 has_mine도 없다.
@@ -364,7 +364,7 @@ async def test_summary_of_an_ownerless_season_counts_participants_only(sm: SM) -
     async with sm() as s:
         mine = await answering.read_summary(s, season, p, T0)
         other = await answering.read_summary(s, season, stranger, T0)
-        assert await answering.people_count(s, season) == 1
+        assert await answering.people_count(s, season, now=T0) == 1
     assert mine.summary is not None
     assert [(x.nickname, x.is_me) for x in mine.summary.participants] == [("하나", True)]
     assert (mine.is_owner, mine.participant, mine.people_count) == (False, True, 1)
@@ -384,8 +384,8 @@ async def test_people_count_of_a_season_without_answers_is_the_owner_with_a_nick
     bare, _ = await _season(sm, await _user(sm))
     statements.clear()
     async with sm() as s:
-        assert await answering.people_count(s, season) == 1
-        assert await answering.people_count(s, bare) == 0
+        assert await answering.people_count(s, season, now=T0) == 1
+        assert await answering.people_count(s, bare, now=T0) == 0
     assert len(statements) == 2
     assert all("answers.body" not in st for st in statements)
 
@@ -394,7 +394,7 @@ def test_together_finds_users_by_pk_with_any_array(unit_engine: AsyncEngine) -> 
     # 성능 회귀 방지: 조인으로 되돌아가면 users 전체 읽기 계획이 나온다(#76 db-reviewer 3c).
     for owner in (uuid.uuid4(), None):
         season = Season(id=uuid.uuid4(), owner_user_id=owner)
-        stmt = answering._together(season, Answer.user_id.expression)
+        stmt = answering._together(season, Answer.user_id.expression, true())
         flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
         assert "users.id = ANY (array((SELECT" in flat, flat
 
@@ -406,8 +406,8 @@ async def test_viewer_facts_for_a_stranger_have_no_person_rows_only_the_count(sm
     season, (q,) = await _season(sm, owner)
     await _answer(sm, q, p, T0)
     async with sm() as s:
-        rows = (await s.execute(answering._viewer_facts(season, stranger, False))).all()
-        owner_rows = (await s.execute(answering._viewer_facts(season, owner, True))).all()
+        rows = (await s.execute(answering._viewer_facts(season, stranger, False, False))).all()
+        owner_rows = (await s.execute(answering._viewer_facts(season, owner, True, False))).all()
     # 볼 수 없는 계정: 닉네임이 결과 행에 없다. 수 한 행뿐.
     assert [(r.kind, r.question_id, r.nickname, r.nickname_key, r.is_me, r.n) for r in rows] == [
         ("count", None, None, None, None, 2)
@@ -535,7 +535,8 @@ async def test_answer_page_checks_the_question_before_viewability(
             s, season, stranger, T0, question_id=q, limit=5, after=None
         )
         assert got == ([], False)
-        assert len(statements) == 1, "볼 수 없는 계정이면 답 행을 읽지 않는다"
+        # #176: 볼 수 없는 계정도 자기 답은 받으므로 답 문장을 읽는다(범위는 내 답뿐이라 0행).
+        assert len(statements) == 2
         got = await answering.list_answer_page(
             s, season, owner, season.reveal_at, question_id=q, limit=5, after=None
         )
