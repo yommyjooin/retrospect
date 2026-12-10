@@ -5,11 +5,11 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 
-	type Props = { calm?: boolean; children: Snippet };
-	let { calm = false, children }: Props = $props();
+	type Props = { calm?: boolean; id?: string; children: Snippet };
+	let { calm = false, id, children }: Props = $props();
 </script>
 
-<p class="errtag" class:calm role="alert">
+<p {id} class="errtag" class:calm role="alert">
 	{#if calm}
 		<svg width="24" height="16" viewBox="0 0 12 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
 			<path d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM7 0h1v1h-1zM8 0h1v1h-1zM9 0h1v1h-1zM10 0h1v1h-1zM11 0h1v1h-1zM0 1h1v1h-1zM1 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM9 2h1v1h-1zM11 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM8 3h1v1h-1zM11 3h1v1h-1zM0 4h1v1h-1zM4 4h1v1h-1zM7 4h1v1h-1zM11 4h1v1h-1zM0 5h1v1h-1zM11 5h1v1h-1zM0 6h1v1h-1zM11 6h1v1h-1zM0 7h1v1h-1zM1 7h1v1h-1zM2 7h1v1h-1zM3 7h1v1h-1zM4 7h1v1h-1zM5 7h1v1h-1zM6 7h1v1h-1zM7 7h1v1h-1zM8 7h1v1h-1zM9 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1z" class="ink" />

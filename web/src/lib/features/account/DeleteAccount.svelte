@@ -122,6 +122,8 @@
 	}
 
 	// --- 인증번호 ---
+	const uid = $props.id();
+	const tagId = `${uid}-tag`;
 	let otp = $state('');
 	let otpError = $state('');
 	let expires = $state<Deadline | null>(null);
@@ -132,6 +134,8 @@
 	let canConfirmAgain = $state(false);
 	/** 확인 503 문장(먹 글 꼬리표, 오류 아님) */
 	let notDeleted = $state(false);
+	/** 확인 500·응답 없음 문장. 칸을 고치면 사라진다 */
+	let confirmFailed = $state(false);
 	let lastTried = '';
 	const locked = $derived(otpWait?.wait.kind === 'locked');
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
@@ -192,6 +196,10 @@
 			lastTried = '';
 			canConfirmAgain = false;
 			notDeleted = false;
+			if (confirmFailed) {
+				confirmFailed = false;
+				otpError = '';
+			}
 			return;
 		}
 		if (view !== 'code' || busy || locked || code === lastTried) return;
@@ -204,6 +212,7 @@
 		otpError = '';
 		canConfirmAgain = false;
 		notDeleted = false;
+		confirmFailed = false;
 		const res = await confirmDelete(code);
 		busy = false;
 		if (res.kind === 'deleted') {
@@ -217,8 +226,8 @@
 			canConfirmAgain = true;
 		} else {
 			otpError = res.kind === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine;
-			// 자동 재시도 없음(flows 4): lastTried를 비우면 busy 변화가 effect를 깨워 끝없이 보낸다. "다시 확인"으로만 다시 보낸다
-			canConfirmAgain = true;
+			// 자동 재시도 없음(flows 4): lastTried를 비우면 busy 변화가 effect를 깨워 끝없이 보낸다. 칸을 고칠 때만 다시 보낸다
+			confirmFailed = true;
 		}
 	}
 
@@ -323,12 +332,13 @@
 			disabled={locked}
 			bind:value={otp}
 			invalid={otpError !== ''}
+			describedby={otpError || notDeleted ? tagId : undefined}
 		/>
 		{#if otpError}
-			<ErrTag>{otpError}</ErrTag>
+			<ErrTag id={tagId}>{otpError}</ErrTag>
 		{/if}
 		{#if notDeleted}
-			<ErrTag calm>{m.notDeleted}</ErrTag>
+			<ErrTag calm id={tagId}>{m.notDeleted}</ErrTag>
 		{/if}
 		{#if canConfirmAgain}
 			<button type="button" class="btn line reverify" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
