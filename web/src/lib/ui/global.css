@@ -1,6 +1,7 @@
 /* 전역 바탕. 토큰은 tokens.css, 글꼴은 fonts.css. */
 @import './tokens.css';
 @import './fonts.css';
+@import './button.css';
 
 *,
 *::before,

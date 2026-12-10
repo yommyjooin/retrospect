@@ -266,15 +266,7 @@
 		flex: none;
 	}
 	.tlink {
-		flex: none;
-		min-height: 48px;
 		padding: 0 0 0 8px;
-		border: 0;
-		background: none;
-		color: var(--tx-link);
-		font: var(--t-button-s);
-		text-decoration: underline;
-		cursor: pointer;
 	}
 	.tlink.near {
 		margin-left: -4px;

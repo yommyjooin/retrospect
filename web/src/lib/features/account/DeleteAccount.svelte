@@ -348,25 +348,27 @@
 		{#if canConfirmAgain}
 			<button type="button" class="btn line reverify" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
 		{/if}
-		{#if expires}
-			<p class="meta">{m.remaining} <Countdown deadline={expires} /></p>
-		{/if}
+		<div class="otprow">
+			{#if expires}
+				<p class="meta">{m.remaining} <Countdown deadline={expires} /></p>
+			{/if}
+			<button
+				type="button"
+				class="btn line sm"
+				disabled={!resendReady || locked || otpWait !== null || busy}
+				onclick={resend}
+			>
+				{#if resendReady}
+					{m.resend}
+				{:else}
+					{m.resendWaiting}
+					{#if resendAt}<Countdown deadline={resendAt} />{/if}
+				{/if}
+			</button>
+		</div>
 		{#if otpWait}
 			<p class="wait" role="status">{waitText(otpWait.wait)}</p>
 		{/if}
-		<button
-			type="button"
-			class="btn line sm"
-			disabled={!resendReady || locked || otpWait !== null || busy}
-			onclick={resend}
-		>
-			{#if resendReady}
-				{m.resend}
-			{:else}
-				{m.resendWaiting}
-				{#if resendAt}<Countdown deadline={resendAt} />{/if}
-			{/if}
-		</button>
 	{/if}
 	<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 </main>
@@ -433,6 +435,16 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
+	/* 시안 .otprow: 왼쪽 남은 시간, 오른쪽 작은 다시 받기 */
+	.otprow {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		gap: 8px;
+	}
+	.otprow .btn {
+		margin-left: auto;
+	}
 	.block {
 		display: flex;
 		flex-direction: column;
@@ -494,12 +506,6 @@
 		background: var(--cta);
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
-	}
-	.btn.line {
-		min-height: 48px;
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
 	}
 	.btn:disabled {
 		background: transparent;
