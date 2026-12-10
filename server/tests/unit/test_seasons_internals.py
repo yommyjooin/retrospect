@@ -262,9 +262,9 @@ def test_hides_reveal_question_text_only_before_reveal(offset: timedelta, hidden
     """#137: 공개 = `now >= reveal_at`. 그 전에만 숨긴다. 시간대 표기가 달라도 결과는 같다."""
     reveal_at = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
     now = reveal_at + offset
-    assert service._hides_reveal_question_text(reveal_at, now) is hidden
+    assert service._hides_reveal_question_text(reveal_at, now, roster_fixed_at=None) is hidden
     kst = now.astimezone(timezone(timedelta(hours=9)))
-    assert service._hides_reveal_question_text(reveal_at, kst) is hidden
+    assert service._hides_reveal_question_text(reveal_at, kst, roster_fixed_at=None) is hidden
 
 
 @pytest.mark.parametrize(
@@ -280,8 +280,16 @@ def test_hides_reveal_question_text_matches_answers_is_revealed(offset: timedelt
 
     reveal_at = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
     now = reveal_at + offset
-    hidden = service._hides_reveal_question_text(reveal_at, now)
+    hidden = service._hides_reveal_question_text(reveal_at, now, roster_fixed_at=None)
     assert hidden is (not rules.is_revealed(reveal_at=reveal_at, now=now))
+
+
+def test_a_fixed_season_never_hides_the_reveal_question_text() -> None:
+    """#173: 고정된 시즌은 `clock()`과 상관없이 공개라 공개일 질문 문장을 숨기지 않는다."""
+    reveal_at = datetime(2031, 3, 14, 1, 0, tzinfo=UTC)
+    early = reveal_at - timedelta(days=1)
+    assert service._hides_reveal_question_text(reveal_at, early, roster_fixed_at=None) is True
+    assert service._hides_reveal_question_text(reveal_at, early, roster_fixed_at=early) is False
 
 
 def test_question_rows_hiding_changes_only_the_text_column(unit_engine: AsyncEngine) -> None:

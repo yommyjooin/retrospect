@@ -35,7 +35,7 @@ web/src/
 - 사실(#86 뒤, 2026-12-05 스냅샷): 서버 OpenAPI에 요청·응답 모델, 상태 코드, 오류 스키마(`Error`)가 있다. 응답 모양은 생성 타입 `components['schemas'][...]`에서 가져온다. 계약 문서를 손으로 옮겨 적지 않는다. 예: `answers.ts`의 `AnswerItemWire`는 `components['schemas']['AnswerItem']`의 별칭이다(밖에는 이 별칭으로 내보낸다).
 - 생성 타입(`schema.d.ts`)은 `lib/api` 밖에서 import하지 않는다(lint).
 - 계약 전 임시 이름(#168): 서버 계약이 아직 없는 필드·요청 모양은 기능 폴더의 `pending-wire.ts` 한 곳에서 생성 타입에 덧붙인다. 지금은 `features/answer/pending-wire.ts`의 `summary.has_new_answers` 하나다. 계약이 생기면 타입을 다시 생성하고 이 파일을 줄인다(#190: 나만 보기 `AnswerItem.is_private`와 `PATCH /answers/{answer_id}` `{"body"?, "is_private"?}`는 계약 #181이 생겨 생성 타입 `AnswerItemWire`·`AnswerPatchWire`로 옮겼다).
-- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `account.ts` 계정 삭제)에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
+- 모의 API(#84): MSW 3(`msw/vite` 플러그인 + `src/mocks/handlers.ts`). 핸들러는 기능별 파일(`auth.ts` 로그인·인증번호·카카오, `profile.ts` 닉네임·아이콘 후보·`/me`, `seasons.ts` 초대·시즌·시즌 만들기·관리, `answers.ts` 답, `account.ts` 계정 삭제, `reports.ts` 클라이언트 보고 `POST /client-reports`(#193))에 두고 `state.ts`가 공용 메모리 상태다. `handlers.ts`는 모아서 내보내기만 한다. `npm run dev`는 `.env.development`의 `VITE_MOCK_API=1`이면 서버 없이 돈다. `0`이면 `VITE_API_BASE_URL`(기본 `http://localhost:8080`)의 로컬 서버에 붙는다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다.
 - 모의 API 상태(#89, 흐름 01을 손으로 돌기). 같은 목록이 `src/mocks/`의 기능 파일 머리에도 있다. 새 항목은 한 줄로 보태고 다른 줄은 건드리지 않는다.
   - 로그인(`auth.ts`)
     - 인증번호 `123456`이 맞다. (#89)
@@ -45,6 +45,10 @@ web/src/
     - 번호 끝자리 `4201`·`4202`·`4203`: 받기 429(42·1800·86400초). (#89)
     - `X-Client: web` 로그인 응답에는 token이 없다. (#80)
     - 세션은 메모리 값이라 새로고침하면 로그인 전이다(`state.ts`). (#89)
+    - 카카오에 다녀오는 한 번만 모의 세션·state를 탭 저장소(`mock:kakao`)로 넘긴다(전체 페이지 이동). (#30)
+    - 카카오 start의 `authorize_url`은 가짜 카카오 화면 `/dev/kakao`(데모 플래그). 결과를 골라 돌아온 주소 `/auth/kakao`로 간다. (#30)
+    - 카카오 code `mock-new` 새 계정, `mock-known` 쓰던 계정(닉네임 "귤빛"), `mock-other` 다른 계정. (#30)
+    - 카카오 code `mock-expired` 400 `invalid_code`, `mock-down` 503, state가 다르거나 목적이 다르면 400 `invalid_state`. (#30)
   - 닉네임·아이콘(`profile.ts`)
     - 번호 끝자리 `4204`: 아이콘 후보 요청이 늘 429(37초, 닉네임 짓기의 "다른 얼굴" 꺼짐과 남은 시간을 볼 때). (#118)
     - `POST /me/icon-candidates`는 후보 8개씩(고정 목록을 돌림, 서버 뽑기는 흉내 내지 않음). (#118)
@@ -76,6 +80,7 @@ web/src/
     - 내 시즌 `M1NE-EEEE`: 혼자 시즌(초대 코드는 404, 마당은 `GET /seasons`로 찾음). (#171)
     - 내 시즌 `M1NE-FFFF`: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 `others_answered`). (#171)
     - 시즌 만들기: 시즌 이름 "하루끝"이면 429(7200초), "실패"면 한 번 503. 새 코드는 `N3W0-0001`부터. (#171)
+    - 내 링크 시즌(`M1NE-*`, 새로 만든 시즌)의 `GET /invites/{code}`·`summary`도 공개(`reveal_at`) 전에는 공개일 질문 `text`가 `null`, 공개부터 문장이다. `SeasonDetail`은 늘 문장. (#191)
   - 답(`answers.ts`)
     - 답 본문에 "실패"가 있으면 한 번 503. (#89)
     - 공개 전이라 답 목록은 내 답만(남의 답 행 없음). (#76)
@@ -89,12 +94,17 @@ web/src/
     - 삭제 인증번호 `503503`은 확인 503("다시 확인"). (#171)
     - 삭제 인증번호 `999999`는 확인 429(잠금, 700초). (#171)
     - 두 번째 "인증번호 받기"(다시 받기)는 503. (#171)
+    - `POST /me/delete/kakao`: 같은 카카오 회원이면 204(로그아웃), 다르면 400 `kakao_mismatch`, 번호 계정이면 409. (#30)
+    - 카카오 계정의 `POST /me/delete/otp`·`POST /me/delete`는 409 `wrong_login_method`(본문이 깨져 있어도). (#30)
+  - 클라이언트 보고(`reports.ts`)
+    - `POST /client-reports`는 본문을 읽지 않고 204(콘솔에 찍지 않는다). (#193)
 - 모의 API 콘솔(#89 QA): `hooks.client.ts`는 `src/mocks/network.ts`의 `mockNetworkOptions(handlers)`로 켠다. MSW 3의 `context: { quiet: true }`(MSW 2의 `quiet: true`)라 가로챈 요청·응답 본문을 콘솔에 찍지 않는다(번호·인증번호·답 본문, `web-client-auth.md` 2-6 1). `src/mocks/network.test.ts`가 같은 설정으로 흐름 요청을 보내 콘솔에 값이 없음을 본다(이를 위해 `@mswjs/interceptors`를 devDependency로 고정했다).
 - 연출 본 기록(#190): `lib/api`의 `recordRevealSeen(client, code)`(`POST /invites/{code}/reveal-seen`)는 201·200을 같은 결과 `{ ok: true, seenAt }`로, 409 `not_revealed`·403 `not_participant`·401·404를 `{ ok: false, reason }`으로 돌려준다. 기능 쪽은 `features/season`의 `markRevealSeen(code)`(세션 클라이언트)와 `SeasonViewer.revealSeen`(시즌 요약 `viewer.reveal_seen`). 연출 화면이 쓰는 것은 흐름 03이다.
 - 요청 결과(#89): 기능 폴더는 `lib/api`의 `send(client, method, path, options)`로 부른다. 던지지 않고 `{ ok: true, data }` 또는 `{ ok: false, status, error, retryAfter }`(끊김은 `status: 0`)를 돌려준다. 응답 모양은 `lib/api/wire.ts`의 별칭(`InviteResultWire` 등, 생성 타입에서 가져옴)으로 정한다.
 - 세션: 웹은 API가 주는 `HttpOnly`·`Secure`·`SameSite` 쿠키를 쓴다. 브라우저 JS는 세션 토큰을 읽지도 저장하지도 않는다. 웹 `fetch`는 `credentials: 'include'`다.
 - 앱(Capacitor)은 `Authorization: Bearer`로 보낸다. 토큰은 Keychain/Keystore에 두고 `lib/platform`만 다룬다.
 - 근거와 세부(CORS·CSRF·XSS 줄이기)는 ADR 0009, `docs/architecture/web-client-auth.md`. 서버의 쿠키 발급·CSRF는 구현됨(#80, `contracts/auth.md` "웹 세션"): 웹은 세션 API 요청(`lib/api` 클라이언트)마다 `X-Client: web`을 붙인다(platform `session.client`). `POST /auth/otp/verify`는 웹에서 `WebLoginResult`(token 없음)를 받는다. 오류·측정 보고는 이 클라이언트를 쓰지 않는다(`credentials: 'omit'`, `X-Client` 없음, 계약 `contracts/client-reports.md`).
+- 클라이언트 보고(#193): 화면 보기·Web Vitals·클라이언트 오류는 `lib/api/report.ts`가 거르고 묶어 `POST /client-reports`로 보낸다(계약 `contracts/client-reports.md`, 세부 `web-client-auth.md` 6·7절 "적용(#193)"). 잡기는 `hooks.client.ts`, 화면 보기는 루트 레이아웃 `afterNavigate` → `features/auth` `screenViewed`(routes는 api 값을 import하지 않으므로), API 5xx·끊김은 `send`.
 - 오류는 서버의 `{"error": "<코드>"}`를 코드별 화면 문구로 바꾼다. 문구는 `features/<기능>/messages.ts`에 모은다.
 
 ## 3. 화면 원칙
@@ -116,7 +126,7 @@ web/src/
 | 명령 | 하는 일 |
 |---|---|
 | `npm ci` | 의존성 설치. Node 22.17 이상. `prepare`가 `svelte-kit sync`를 돈다 |
-| `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`) |
+| `npm run dev` | 개발 서버. 기본은 모의 API(`.env.development` `VITE_MOCK_API=1`). 카카오 로그인은 가짜 카카오 화면 `/dev/kakao`로 다녀온다(#30) |
 | `npm run lint` | ESLint(경계 규칙 `web-client.md` 2-3) |
 | `npm run check` | `svelte-check`(타입). 경고도 실패다 |
 | `npm run test` | Vitest(`src/**/*.test.ts`, `tests/rules/`, `tests/acceptance/**/*.test.ts`). Node 환경. 브라우저 인수 테스트 `tests/acceptance/ui/`는 뺀다(`test:acceptance`가 돈다). 빌드 결과 검사가 운영 빌드를 한 번 돈다(데모 플래그 없이) |
@@ -126,8 +136,9 @@ web/src/
 | `npm run api:types` | 서버 OpenAPI → `src/lib/api/openapi.json`, `schema.d.ts`(2절) |
 
 - 데모 경로: `src/routes/demo/*`(#87, 부품 데모, `tests/acceptance/ui/sheet.e2e.ts`가 쓴다)와 `src/routes/dev/*`(#88, 장면 데모, `web-client-scene.md` 4-6)는 화면 없이 띄우는 e2e용 페이지다. 같은 플래그 `VITE_DEMO_ROUTES=1`로 빌드·개발할 때만 열린다. 빌드에는 셸 환경 변수로만 준다(`scripts/finalize-headers.mjs`가 셸 값으로 출력 폴더를 고른다). `npm run dev`는 `.env.development`에서 켠다(개발 서버 전용, `vite build`는 이 파일을 읽지 않는다). 운영 빌드(`npm run build`, 플래그 없음)에서는 두 `+layout.ts`가 404를 내고, 각 `+page.ts`가 플래그가 켜졌을 때만 데모 조각을 동적 import하므로 데모 코드가 묶음에 들어가지 않는다. `tests/rules/build-output.test.ts`가 플래그 없는 `build/`의 JS에 두 데모의 글·표식이 없음을 본다. 데모 빌드는 `build-demo/`에 나와 운영 배포 폴더 `build/`에 섞이지 않는다.
-- CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89, #118, #171): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 아홉 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `nickname-face`, `privacy`, `principles`), 초대 코드 두 파일(#192: `flow-01b/` `code-field`, `code-enter`), 흐름 04 여섯 파일(#171: `entry`, `create-steps`, `create-errors`, `after-create`, `manage`, `principles`), 계정 삭제 `account-delete/delete.e2e.ts`(#171)가 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
+- CI(`.github/workflows/ci.yml`) 인수 테스트 목록 확인(#89, #118, #171): `web-e2e` 작업은 `playwright test --list`로 `scene.e2e.ts`·`sheet.e2e.ts`와 흐름 01 아홉 파일(`entry`, `write`, `login-hang`, `login-errors`, `profile`, `profile-keep`, `nickname-face`, `privacy`, `principles`), 초대 코드 두 파일(#192: `flow-01b/` `code-field`, `code-enter`), 흐름 04 여섯 파일(#171: `entry`, `create-steps`, `create-errors`, `after-create`, `manage`, `principles`), 계정 삭제 `account-delete/delete.e2e.ts`(#171), 클라이언트 보고 다섯 파일(#193: `client-reports/` `transport`, `page-view`, `errors`, `api-errors`, `web-vitals`)이 대상인지 본 뒤 돈다. `tests/rules/ci-steps.test.ts`가 이 목록을 지킨다.
 - Playwright 프로젝트(#89): `devices['Desktop Chrome']`이 `hasTouch: false`라 위 `use.hasTouch`를 덮는다. 그래서 chromium 프로젝트에 `hasTouch: true`를 다시 준다(`touchscreen.tap`을 쓰는 테스트가 있다).
+- 카카오 로그인(#30): 로그인 시트 처음 단계에 카카오 버튼(카카오 디자인 가이드 모양)과 두 계정 안내 한 줄. 돌아온 주소 `/auth/kakao`(운영 `KAKAO_REDIRECT_URI` = `https://retro.dogu.im/auth/kakao`). 돌아갈 곳은 `platform.tab`(`sessionStorage`). 개발에서는 `npm run dev`의 가짜 카카오 화면 `/dev/kakao`가 결과를 고르게 한다. 세부는 `docs/architecture/web-client.md` 3-3 "카카오". 시즌 만들기 로그인 시트에도 카카오 버튼(동작 `create`, 돌아오면 `/seasons/new`로 잇는다). 카카오 계정의 계정 삭제(`/more/delete`)는 "인증번호 받기" 대신 "카카오로 확인하기". 테스트: `src/lib/features/auth/kakao.test.ts`, `src/lib/features/account/kakaoDelete.test.ts`, `src/lib/features/account/delete.test.ts`, `tests/e2e/kakao.e2e.ts`, `tests/e2e/kakao-delete.e2e.ts`(삭제 카카오 분기·시즌 만들기 카카오).
 - 화면 흐름(#89, #116·#118·#123): 첫 주소 `/`(코드 입구), 초대 링크 `/i/[code]`(마당 → 질문 시트 → 종이 글쓰기 → 남길 때 로그인 시트 → 처음이면 얼굴 + 닉네임 짓기: 서버 얼굴 후보 + `POST /me/profile`), 모르는 경로 `+error.svelte`(링크를 열 수 없음). 처음 불러오기 실패는 한 화면에 한 줄만 까닭(응답 없음 / 서버 오류·20초 시간 초과)으로 나눈다. 로그인 전·남기기 전 마당은 `people_count`만큼 뒷모습. 조립은 routes, 규칙은 `features/season`(시즌), `features/yard`(마당·말풍선·반짝임·초대 링크, #168), `features/answer`(질문 시트·글쓰기·남기기(코드 `hang.ts`)·나만 보기·쓰던 글), `features/auth`(로그인 상태·로그인 시트·처음 짓기 얼굴 고르기 `faces.ts`와 정책 `face-policy.ts`, 얼굴 임시 저장 `iconDraft`. 얼굴 안내 46–49(대표 12-07 2차): `icon_taken`은 토스트 46 뒤 "새 얼굴: …", 후보 429는 60초 이하 "다른 얼굴" 안 남은 시간(47)·61초 이상 버튼 아래 `.faceslot` 기다림 꼬리표(48), 처음 후보 실패 + 기기 얼굴 없음은 같은 `.faceslot`에 49(`role="alert"`, 저장 꺼짐). `profile_exists`는 안내 없음. 로그인·닉네임 단계 칸 아래 오류는 끊김 27, 그 밖 28), 사람 그림은 `scene/sprites/person/`(그리기 `PersonIcon.svelte`, 뒷모습 `back.ts`). 세부는 `docs/architecture/web-client.md` 1-2·3-3·3-5 "적용(#89)", `web-client-scene.md` 3절.
 - 화면 흐름 02(#168, `design/current/flow-02-before.md`): 로그인한 사람의 마당 머리는 ←("시즌 목록으로", 지금은 `/`로) · 시즌 이름(두 줄까지, 넘치면 "…") · 공유 버튼("초대 링크 보내기", 기기 공유 창, 없으면 주소 복사 + 토스트). 사람을 누르면 그 사람 위 말풍선(같은 사람을 다시 누르거나 빈 곳이면 닫힘). 질문 시트 [질문]은 내 답 목록(`GET /invites/{code}/answers`)으로 "쓰기"/"내 답"/나만 보는 답 줄 이름을 정하고, 그 요청이 실패하면 칸 안 2-6("질문을 불러오지 못했어요." + "다시 시도하기"). [함께한 사람]은 시즌 요약으로 따로: 남기기 전 한 줄 + 초대 링크, 남긴 뒤 나 → 가나다순 + 초대 링크, 줄을 누르면 시트가 닫히고 마당에 말풍선 + 반짝. 글쓰기는 새 답 / 고치기("나만 보기로 바꾸기" → 확인 시트 `PrivateSheet`) / 나만 보는 답(머리 "저장", 아래 줄 "나만 보는 답이에요 · 다시 남기기"). 기록은 `{sheet, writer, confirm}`까지 쌓고, 해내면 한 번에 마당으로 돌아와 토스트(남겼어요·고쳐 남겼어요·이제 나만 봐요·나만 보기로 저장했어요·다시 남겼어요). 실패는 모두 글쓰기 띠 "남기지 못했어요. 다시 남겨 주세요."(나만 보기 실패는 확인 시트를 닫고 띠). 요청 본문은 계약 키만: 나만 보기 `{"is_private": true}`(고치던 글을 싣지 않고 그 글은 기기에 남는다, ❓Q3-12), 저장·고쳐 남기기 `{"body"}`, 다시 남기기 `{"body", "is_private": false}`(#190). 반짝임(`features/yard/sparkle.ts`): 새 답(들어올 때 트리 아래, `summary.has_new_answers`), 내 사람(남김·고쳐 남김·다시 남김만).
 - 화면 흐름(#192, flows 1-B 12-06 12차): 첫 주소·링크 오류 "코드로 들어가기"의 코드 칸은 4칸 + 고정 "-" + 4칸, 실제 입력 하나(`lib/ui/BoxedInput.svelte`), 값은 "-" 없는 8글자. 링크 붙여넣기는 `/i/` 뒤 조각만. 429는 칸 아래 기다림 꼬리표, 끊김·서버 오류는 토스트 + "다시 시도하기". 세부는 `docs/architecture/web-client.md` 1-2 "적용(#192)".

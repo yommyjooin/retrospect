@@ -1,6 +1,7 @@
 // 요청 하나의 결과를 화면이 고르기 쉬운 모양으로(#89). 오류 코드는 서버의 {"error": "<코드>"}, 끊김은 status 0.
 // 응답 본문을 로그에 남기지 않는다(web-client-auth.md 2-6).
 import type { ApiClient, ApiMethod, ApiPath, RequestOptions } from './client';
+import { reportApiFailure } from './report';
 
 export type ApiResult<T> =
 	| { readonly ok: true; readonly status: number; readonly data: T }
@@ -41,10 +42,14 @@ export async function send<T>(
 ): Promise<ApiResult<T>> {
 	try {
 		const res = await client.request(method, path, options);
+		// 5xx는 오류 보고로 모은다: 서버 경로 틀·상태·X-Request-Id만(web-client-auth.md 7-1 1). 4xx는 정상 흐름이다
+		if (res.status >= 500) reportApiFailure(path, res.status, res.headers.get('X-Request-Id'));
 		if (res.ok) return { ok: true, status: res.status, data: res.data as T };
 		return { ok: false, status: res.status, error: errorCode(res.data), retryAfter: retryAfterOf(res.headers) };
 	} catch (e) {
 		if (e instanceof DOMException && e.name === 'AbortError') throw e;
+		// 끊김(status 0)도 오류 보고로 모은다. 취소(AbortError)는 보고하지 않는다
+		reportApiFailure(path, 0, null);
 		return { ok: false, status: 0, error: 'network', retryAfter: null };
 	}
 }

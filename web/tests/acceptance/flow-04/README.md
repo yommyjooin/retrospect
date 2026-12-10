@@ -42,7 +42,7 @@
 | `POST /me/icon-candidates`, `GET/POST /me/profile` | 후보 8개 / 닉네임 + 아이콘. 닉네임 없는 계정만 `201`, 있으면 `409 profile_exists` |
 | `POST /seasons` | 계약 + ★`visibility`·★`question_set`·★질문 객체 `{text, answer_phase, zone}`. 공개 전 질문 1–30개·100자, `reveal_at`은 지금 < 값 ≤ 지금 + 365일. `201 {season: SeasonDetail}`, 새 코드 `H8PX-2KQN` |
 | `GET /seasons`, `GET /seasons/{id}` | 이 계정이 주인인 시즌만(SeasonDetail + ★`question_set`, `closed`, `transition_at`, `others_answered`, `people[{nickname, icon, is_me}]`(나 먼저 → 가나다순), 질문마다 ★`zone`, `archived`, `has_answers`) |
-| `GET /invites/{code}` | 링크 시즌이면 `InviteSeason`, 혼자 시즌(`private`)·없는 코드는 `404` |
+| `GET /invites/{code}` | 링크 시즌이면 `InviteSeason`, 혼자 시즌(`private`)·없는 코드는 `404`. 공개 전에는 공개일 질문(`after_reveal`)의 `text`가 `null`(#137, #191에서 맞춤). `summary`의 `season`도 같다 |
 | `GET /invites/{code}/summary` | `{season, viewer: {is_owner, is_participant}, summary}`. 주인이면 `is_owner: true` |
 | ★`PATCH /seasons/{id}` | `{title?, reveal_at?, transition_at?, visibility?}` → `200 {season}`. `400 invalid_title`, `400 invalid_reveal_at`(지금 + 1시간 전), `409 season_revealed`, `409 season_closed`, `409 others_answered`(링크 → 혼자) |
 | ★`POST /seasons/{id}/questions` | `{text, zone}` → `201 {season}`, 고른 구역 맨 끝. 보이는 공개 전 질문 30개면 `409 too_many_questions` |
@@ -115,7 +115,8 @@
 | `create-steps.e2e.ts` | 카드 넷 순서·설명, 처음 연말 회고, n일 챌린지 비활성(이름·`aria-disabled`·눌러도·Space도 그대로), 진행 막대·단계 번호 없음(네 단계), 세트별 질문(연말 6·관계 6), 0개 오류 → 더하면 사라짐, 더하기 기본 오늘·구역 맨 끝(요청 순서), 100자에서 멈춤·100자 받음, 30개 문장 ↔ 29개 버튼, 만들기 중 빼기는 확인 없음, 이름 빈 칸·공백만 오류, 기본 19:00 서울(요청 시각), 날짜 `min`·`max`, 칩·달력·n밤·색 없음, 지난 시각 오류, 고른 시각 그대로, 세트별 공개일 질문, 처음 "링크가 있는 사람", 요청 본문(`visibility`·`question_set`·`zone`·`after_reveal` 하나), 나만 → `private`, 두 번 눌러도 한 요청 |
 | `create-errors.e2e.ts` | 503·끊김 → 실패 시트, 자동 재시도 없음, 다시 → 같은 본문 → `/i/{새 코드}` / 닫아도 4단계에 남음 / 429(7200·86400·3601) → "{N}시간쯤", 시각 없음 |
 | `after-create.e2e.ts` | 링크 시즌 → 초대 시트(코드 보임, 숫자 없음), 링크·코드 복사, 나만 → 시트·공유 없음(GET /seasons로 찾음), 주인 머리 공유·관리 자리, 공유 → 같은 시트, 관리 → `/manage`, 혼자 시즌 공유 없음, 주인 아니면 관리 없음, 마당 인원 수 없음, 남의 시즌 관리 주소 |
-| `manage.e2e.ts` | 상태별 줄·맨 아래(공개 전·남의 답·공개 후·닫힘 전/후·혼자 전/후), 함께한 사람 순서·숫자·번호 없음, 긴 이름 그대로, 공개일 1시간 안 오류 → 뒤 시각 저장, 서버 거절, 누가 바꾸기 둘·그사이 남김 거절, 질문 지우기 확인(그대로 두기 → 요청 없음), 지우기 요청, 마지막 질문 → 시즌 지우기 안내, 답 있는 질문·공개 후 고치기 없음, 보관 30개 ↔ 29개, 보관 요청, 시즌 지우기 확인 → 요청, 지우는 사이 남김 → 닫기 확인 → 닫기 → 마당, 닫기 확인 버튼, 다시 열기 |
+| `manage.e2e.ts` | 상태별 줄·맨 아래(공개 전·남의 답·공개 후·닫힘 전/후·혼자 전/후), 함께한 사람 순서·숫자·번호 없음, 긴 이름 그대로, 공개일 1시간 안 오류 → 뒤 시각 저장, 서버 거절, 누가 바꾸기 둘·그사이 남김 거절, 질문 지우기 확인(그대로 두기 → 요청 없음), 지우기 요청, 마지막 질문 → 시즌 지우기 안내, 답 있는 질문·공개 후 고치기 없음, 보관 30개 ↔ 29개, 보관 요청, 시즌 지우기 확인 → 요청, 지우는 사이 남김 → 닫기 확인 → 닫기 → 마당, 닫기 확인 버튼, 다시 열기. #191: 시즌 이름 시트 빈 칸 → 요청 없음·칸 아래 오류 한 문장, `400 invalid_title` → 빈 이름 문구와 다른 한 문장·적은 값 그대로·시트 남음(문구는 글자로 보지 않음), 공개 전 `text: null`에도 주인 마당·관리가 깨지지 않음(관리 "공개일 질문"은 SeasonDetail 문장) |
+| `mock-reveal-question.test.ts` | (vitest, #191) 개발용 MSW 모의: 만든 링크 시즌의 `GET /invites/{code}`·`summary`가 공개 전 공개일 질문 `text: null`, 1밀리초 전 `null`·공개 시각부터 문장, before_reveal 문장은 그대로. `src/mocks/handlers`를 import해 응답만 본다 |
 | `principles.e2e.ts` | 네 단계·더하기 시트·초대 시트·관리·공개일 시트: 48px·13px·자리표시자 없음, 관리에 숫자 없음 |
 
 ## 명세를 읽은 방법

@@ -231,7 +231,8 @@ async def test_others_answered_counts_only_this_seasons_answers_by_other_account
 def test_answer_lock_statement_is_for_key_share_of_the_season_row() -> None:
     sql = _sql(answering._locked_season(SID))
     assert sql.startswith(
-        "SELECT seasons.reveal_at, seasons.visibility, seasons.owner_user_id FROM seasons"
+        "SELECT seasons.reveal_at, seasons.visibility, seasons.owner_user_id, "
+        "seasons.roster_fixed_at FROM seasons"
     ), sql
     assert sql.endswith("FOR KEY SHARE OF seasons"), sql
 
@@ -253,9 +254,13 @@ def test_hidden_from(visibility: str, owner: uuid.UUID | None, hidden: bool) -> 
 
 
 def test_open_to_without_viewer_is_only_link_and_public() -> None:
-    assert _sql(service._open_to(None)) == "seasons.visibility IN (__[POSTCOMPILE_visibility_1])"
+    # 지운 시즌(#176)은 두 경우 모두 거른다.
+    assert _sql(service._open_to(None)) == (
+        "seasons.visibility IN (__[POSTCOMPILE_visibility_1]) AND seasons.deleted_at IS NULL"
+    )
     with_viewer = _sql(service._open_to(UID))
     assert " OR seasons.owner_user_id = " in with_viewer
+    assert with_viewer.endswith(" AND seasons.deleted_at IS NULL")
 
 
 @pytest.mark.parametrize(

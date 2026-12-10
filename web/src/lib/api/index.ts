@@ -15,6 +15,8 @@ export type { ApiResult } from './result';
 export { recordRevealSeen } from './reveal-seen';
 export type { RevealSeenResult } from './reveal-seen';
 export type * from './wire';
+export { describeError, flushReports, reportError, reportPageView, reportVital, startReports } from './report';
+export type { ErrorSource, ReportConfig, VitalName } from './report';
 export { toAnswerView, toAnswerViews } from './answers';
 export type {
 	AnswerItemWire,

@@ -112,6 +112,8 @@ export const manageMessages = {
 	save: '저장',
 	/** 시트 */
 	titleSheet: '시즌 이름',
+	/** 추천 문구, content-writer 확인 (#191). 서버 400 invalid_title(1–40자 밖 등). 빈 칸은 보내지 않고 createMessages.emptyTitle. 칸 maxlength(TITLE_MAX = 40)와 같은 수 */
+	invalidTitle: '시즌 이름은 40자까지 적을 수 있어요.',
 	revealSheet: '공개일 바꾸기',
 	revealSheetLine: '공개일을 바꾸면 지난 시즌으로 넘어가는 날도 함께 바뀌어요.',
 	withinHour: '지금부터 1시간 뒤보다 늦은 때로 골라 주세요.',

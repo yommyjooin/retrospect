@@ -51,11 +51,13 @@ _logger = logging.getLogger("app.client_reports")
 WEB_ROUTES: Final[frozenset[str]] = frozenset(
     {
         "/",
+        "/auth/kakao",
         "/i/[code]",
         "/i/[code]/manage",
         "/more/delete",
         "/seasons/new",
         "/dev/scene",
+        "/dev/kakao",
         "/demo/sheet",
     }
 )

@@ -5,6 +5,9 @@
   2 인증번호: 번호는 계정 번호라 "번호 고치기"가 없다. 3:00, 다시 받기 60초. 받기 503이어도 이 화면(상황 문구만 다름, 12-06 12차).
     확인 503이면 칸 값 그대로 + "아직 아무것도 지워지지 않았어요." + "다시 확인"(누를 때만, 12-07). 429는 기다림(role=status).
   3 끝: 이 기기는 로그아웃 상태로 웹 첫 주소 + 토스트(여는 쪽 ondone).
+  카카오 계정(#30, flows 12 "카카오 계정의 다시 확인"): 미리 보기 한 줄은 previewLineKakao, "인증번호 받기" 대신 KakaoDeleteConfirm("카카오로 확인하기"),
+    지워지는 것 첫 항목은 "카카오 로그인". 카카오에서 돌아오면 돌아온 주소가 넘긴 결과(takeDeleteHandoff)를 미리 보기에 보인다:
+    kakao_mismatch 문장, 그 밖 실패 "아직 아무것도 지워지지 않았어요.", 취소·새로고침은 문장 없음. 지워진 경우(204)는 돌아온 주소가 웹 첫 주소로 보낸다.
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
@@ -24,6 +27,8 @@
 		type DeletePreview,
 		type Wait
 	} from './delete';
+	import KakaoDeleteConfirm from './KakaoDeleteConfirm.svelte';
+	import { takeDeleteHandoff } from './kakaoDelete';
 	import { messages as m } from './messages';
 
 	type Props = {
@@ -33,9 +38,11 @@
 		ondone: () => void;
 		/** 로그인 전(세션이 없다) */
 		onunauthorized: () => void;
+		/** 지금 경로(카카오 다시 확인의 시작한 곳) */
+		from?: string;
 	};
 
-	let { onquit, ondone, onunauthorized }: Props = $props();
+	let { onquit, ondone, onunauthorized, from = '/more/delete' }: Props = $props();
 
 	type View = 'loading' | 'load_failed' | 'preview' | 'code';
 	let view = $state<View>('loading');
@@ -43,6 +50,11 @@
 	let preview = $state<DeletePreview | null>(null);
 	let busy = $state(false);
 	let body = $state<HTMLElement>();
+	/** 카카오에서 돌아와 미리 보기에 보일 한 문장(돌아온 주소 처리가 정함) */
+	let kakaoLine = $state<'mismatch' | 'failed' | null>(null);
+	const goneItems = $derived(
+		preview?.loginMethod === 'kakao' ? [m.deleteKakaoLoginItem, ...m.gone.slice(1)] : [...m.gone]
+	);
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {
@@ -58,6 +70,8 @@
 		view = 'loading';
 		const res = await loadPreview();
 		if (res.kind === 'ok') {
+			const back = takeDeleteHandoff();
+			if (back?.kind === 'back') kakaoLine = back.line;
 			preview = res.value;
 			view = 'preview';
 		} else if (res.kind === 'unauthorized') onunauthorized();
@@ -244,11 +258,11 @@
 			<button type="button" class="btn primary" onclick={load}>{commonMessages.retry}</button>
 		</div>
 	{:else if view === 'preview' && preview}
-		<ScreenHead title={m.previewTitle} line={m.previewLine} />
+		<ScreenHead title={m.previewTitle} line={preview.loginMethod === 'kakao' ? m.previewLineKakao : m.previewLine} />
 		<section class="block">
 			<h2 class="label">{m.goneLabel}</h2>
 			<ul class="list">
-				{#each m.gone as g (g)}<li>{g}</li>{/each}
+				{#each goneItems as g (g)}<li>{g}</li>{/each}
 			</ul>
 		</section>
 		{#if preview.seasonsToDelete.length > 0}
@@ -270,15 +284,20 @@
 			</section>
 		{/if}
 		<div class="actions">
-			{#if getWait}<p class="wait" role="status">{waitText(getWait.wait)}</p>{/if}
-			{#if getError}<p class="error" role="alert">{getError}</p>{/if}
-			<button type="button" class="btn primary" disabled={busy || getWait !== null} onclick={getCode}>
-				{m.getCode}
-				{#if getWait?.deadline}<Countdown deadline={getWait.deadline} />{/if}
-			</button>
-			<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
+			{#if preview.loginMethod === 'kakao'}
+				<KakaoDeleteConfirm {from} line={kakaoLine} />
+				<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
+			{:else}
+				{#if getWait}<p class="wait" role="status">{waitText(getWait.wait)}</p>{/if}
+				{#if getError}<p class="error" role="alert">{getError}</p>{/if}
+				<button type="button" class="btn primary" disabled={busy || getWait !== null} onclick={getCode}>
+					{m.getCode}
+					{#if getWait?.deadline}<Countdown deadline={getWait.deadline} />{/if}
+				</button>
+				<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
+			{/if}
 		</div>
-	{:else if view === 'code' && preview}
+	{:else if view === 'code' && preview && preview.maskedPhone !== null}
 		<ScreenHead title={m.codeTitle} />
 		<p class="lead">{unsent ? m.notSent(preview.maskedPhone) : m.sentTo(preview.maskedPhone)}</p>
 		<Field

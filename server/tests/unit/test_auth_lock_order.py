@@ -175,7 +175,9 @@ async def test_verify_waits_on_the_account_row_without_taking_the_phone_lock(
 
         # 확인이 번호 잠금을 쥐고 있었다면 여기서 lock_timeout 오류가 난다(교착 감지 대신).
         await deleter.execute(text("SET LOCAL lock_timeout = '1s'"))
-        rejected = await account_delete.delete_account(deleter, crypto, uid, delete_code, now)
+        e164 = await account_delete.account_phone_for_delete(deleter, crypto, uid)
+        assert isinstance(e164, str)
+        rejected = await account_delete.delete_account(deleter, crypto, uid, e164, delete_code, now)
         assert isinstance(rejected, service.Rejected)
         assert not task.done()
 
@@ -206,7 +208,9 @@ async def test_verify_after_a_committed_delete_is_a_counted_failure_on_a_new_pho
         await asyncio.sleep(WAIT)
         assert not task.done()
         await deleter.execute(text("SET LOCAL lock_timeout = '1s'"))
-        deleted = await account_delete.delete_account(deleter, crypto, uid, delete_code, now)
+        e164 = await account_delete.account_phone_for_delete(deleter, crypto, uid)
+        assert isinstance(e164, str)
+        deleted = await account_delete.delete_account(deleter, crypto, uid, e164, delete_code, now)
         assert isinstance(deleted, account_delete.Deleted)
 
     assert isinstance(await task, service.Rejected)

@@ -263,7 +263,8 @@ async def test_downgrade_fails_and_changes_nothing_when_a_private_answer_exists(
     url = mig
     w = world_with_records(aapi, clock)
     secret = marker("private-body")
-    r = aapi.patch_answer(w.c.token, w.ids["c2"], {"body": secret, "is_private": True})
+    # 공개 후이므로 보이는 답이 둘인 a의 답을 쓴다(#176: 마지막 보이는 답은 숨길 수 없다).
+    r = aapi.patch_answer(w.a.token, w.ids["a1"], {"body": secret, "is_private": True})
     assert r.status_code == 200, r.text
     before_answers = await answers_without_is_private(url)
     before_private = await is_private_by_id(url)
@@ -285,17 +286,17 @@ async def test_downgrade_fails_and_changes_nothing_when_a_private_answer_exists(
     assert await answer_columns(url) == before_columns
     assert await answers_without_is_private(url) == before_answers
     assert await is_private_by_id(url) == before_private
-    assert before_private[uuid.UUID(w.ids["c2"])] is True
+    assert before_private[uuid.UUID(w.ids["a1"])] is True
     assert await reveal_seen_all(url) == before_seen
 
     # 그 답이 남에게 보이는 답이 되지 않았다(앱으로도 확인).
     fresh = answer_app_factory()
     fresh.clock.set(w.reveal + timedelta(seconds=1))
     seen = [a["id"] for a in fresh.answers_all(w.b, w.code)]
-    assert w.ids["c2"] not in seen
+    assert w.ids["a1"] not in seen
 
     # 다시 남기면(나만 보는 답이 없으면) 내릴 수 있다.
-    fresh.set_private(w.c, w.ids["c2"], False)
+    fresh.set_private(w.a, w.ids["a1"], False)
     await engine.dispose()
     run_alembic(url, "downgrade", "0010")
     assert await version(url) == ["0010"]

@@ -83,6 +83,9 @@ _STATUS: Final = {
     "already_answered": 409,
     "season_full": 409,
     "not_revealed": 409,
+    "last_visible_answer": 409,
+    "solo_season": 409,
+    "season_deleted": 409,
 }
 
 
@@ -513,6 +516,7 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
         400: {"description": "`invalid_body`, `invalid_answer_body`"},
         **UNAUTHORIZED_DOC,
         **NOT_FOUND_DOC,
+        409: {"description": "`season_deleted`, `solo_season`, `last_visible_answer`"},
         **UNAVAILABLE_DOC,
     },
     openapi_extra={
@@ -523,7 +527,12 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
     },
 )
 async def edit(request: Request, answer_id: str) -> Response:
-    """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다."""
+    """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
+
+    지운 시즌의 답, 혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다
+    (#176). 계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
+    (`account_lock="exclusive"`).
+    """
     body = await json_object(request)
 
     async def work(
@@ -536,10 +545,14 @@ async def edit(request: Request, answer_id: str) -> Response:
         if isinstance(fields, service.Refused):
             return fields
         text, is_private = fields
-        updated = await service.update_answer(session, mine, body=text, is_private=is_private)
+        updated = await service.update_answer(
+            session, mine, body=text, is_private=is_private, now=now
+        )
+        if isinstance(updated, service.Refused):
+            return updated
         return updated, mine.season_id
 
-    result = await logged_in(request, _deps(request), work, _WHAT)
+    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):
@@ -552,10 +565,17 @@ async def edit(request: Request, answer_id: str) -> Response:
 @answers_router.delete(
     "/{answer_id}",
     status_code=204,
-    responses={**UNAUTHORIZED_DOC, **NOT_FOUND_DOC, **UNAVAILABLE_DOC},
+    responses={
+        **UNAUTHORIZED_DOC,
+        **NOT_FOUND_DOC,
+        409: {"description": "`last_visible_answer`"},
+        **UNAVAILABLE_DOC,
+    },
 )
 async def delete(request: Request, answer_id: str) -> Response:
-    """내 답 지우기. 공개 전후, 질문 종류, 나만 보는 답인지와 상관없이 받는다."""
+    """내 답 지우기. 공개 후 마지막 보이는 답만 409다(혼자 시즌 제외, 시즌 주인도 같다, #176).
+    계정 행을 `FOR UPDATE`로 잠근다(PATCH와 같다).
+    """
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
@@ -563,10 +583,12 @@ async def delete(request: Request, answer_id: str) -> Response:
         mine = await _mine(session, answer_id, user_id)
         if mine is None:
             return service.Refused("not_found")
-        await service.delete_answer(session, mine)
+        refused = await service.delete_answer(session, mine, now=now)
+        if refused is not None:
+            return refused
         return mine.season_id
 
-    result = await logged_in(request, _deps(request), work, _WHAT)
+    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="exclusive")
     if isinstance(result, Response):
         return result
     if isinstance(result, service.Refused):

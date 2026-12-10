@@ -208,7 +208,7 @@ async def test_an_account_without_a_phone_cannot_request_or_use_a_delete_code(
             await account_delete.request_delete_otp(s, crypto, uid, T0), account_delete.NoPhone
         )
         assert isinstance(
-            await account_delete.delete_account(s, crypto, uid, "123456", T0),
+            await account_delete.account_phone_for_delete(s, crypto, uid),
             account_delete.NoPhone,
         )
     async with sm() as s:

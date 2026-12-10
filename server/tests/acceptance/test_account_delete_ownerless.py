@@ -247,6 +247,8 @@ def test_after_reveal_answers_can_be_edited_and_deleted_in_an_ownerless_season(
 ) -> None:
     # #76 3덩어리: `answer_locked`는 없어졌다. 공개 후에도 고치고 지운다.
     clock.set(ow.reveal)
+    # #176: 주인 없는 시즌에서도 마지막 보이는 답은 지울 수 없으므로 보이는 답을 하나 더 둔다.
+    dapi.answer(ow.p1, ow.code, ow.q_after, "공개 뒤 답")
     mine = next(a for a in dapi.answers_all(ow.p1, ow.code) if a["is_mine"])
     r = dapi.patch_answer(ow.p1.token, mine["id"], {"body": "고친 답"})
     assert r.status_code == 200, r.text
