@@ -13,10 +13,12 @@ type CspDirectives = NonNullable<NonNullable<KitConfig['csp']>['directives']>;
 // 빌드 id는 client-reports 계약의 build 모양(커밋 해시 7글자)이어야 한다. git을 못 읽으면 "unknown"이다.
 function commitHash(): string {
 	try {
-		return execFileSync('git', ['rev-parse', '--short=7', 'HEAD'], {
+		return execFileSync('git', ['rev-parse', 'HEAD'], {
 			encoding: 'utf8',
 			stdio: ['ignore', 'pipe', 'ignore']
-		}).trim();
+		})
+			.trim()
+			.slice(0, 7); // --short=7는 8글자 이상을 줄 수 있어 앞 7글자를 자른다
 	} catch {
 		return 'unknown';
 	}
