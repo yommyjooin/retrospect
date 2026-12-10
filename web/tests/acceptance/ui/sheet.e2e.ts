@@ -53,7 +53,7 @@ async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0 } = {}) {
 		const cdp = await page.context().newCDPSession(page);
 		try {
 			const t0 = Date.now() / 1000;
-			const send = (type: string, py: number, i: number) =>
+			const send = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', py: number, i: number) =>
 				cdp.send('Input.dispatchMouseEvent', {
 					type,
 					x,
