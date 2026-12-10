@@ -156,6 +156,7 @@
 - `reveal_seen_problem(*, revealed: bool, can_view: bool) -> str | None`: 연출 본 기록의 거절 코드. 공개 전이면 `"not_revealed"`, `can_view`가 `false`면 `"not_participant"`(앞 것이 먼저), 그 밖은 `None`.
 - (#176) `private_change_problem(*, is_solo_season: bool, current_is_private: bool, requested_is_private: bool) -> str | None`: 나만 보기·다시 남기기(`PATCH`의 `is_private`)의 혼자 시즌 거절 코드. 혼자 시즌이고 `requested_is_private != current_is_private`이면 `"solo_season"`, 그 밖은 `None`(12-07 #169 "혼자 시즌에는 나만 보기가 없다", ❓Q0-169g 추천: 상태를 바꾸는 요청만 거절하고 이미 나만 보는 답은 그대로 둔다).
 - (#176) `hide_problem(*, revealed: bool, is_solo_season: bool, is_deleted_season: bool, answer_is_visible: bool, other_visible_count: int) -> str | None`: 답 하나를 보이지 않게 만드는 요청(`PATCH`로 보이는 답을 나만 보기로, `DELETE`)의 거절 코드. 다섯이 모두 맞으면 `"last_visible_answer"`: 공개이고, 혼자 시즌이 아니고(12-10 대표 결정 9), 지운 시즌이 아니고(C-176a), 그 답이 보이는 답이고, 그 계정의 그 시즌 다른 보이는 답이 0개(`other_visible_count == 0`). 그 밖은 `None`. 시즌 주인인지는 묻지 않는다: 링크 시즌에서는 시즌 주인도 이 규칙에 든다(12-10 대표 결정 9, ❓Q0-169k 12-09 추천을 덮음). `is_solo_season`은 요청 때 시즌의 `visibility`가 `"private"`인가다(`private_change_problem`과 같은 값. `"link"`·`"public"`은 `false`).
+  - 결정(2026-12-10, 대표): `revealed`는 공개 시각(`clock() >= reveal_at`)만 본다. 명단이 고정됐어도(#173 `roster_fixed_at`) 공개 시각 전이면 마지막 보이는 답도 지우거나 나만 보기로 바꿀 수 있다(#173 인수 테스트 `test_reveal_fixed_season_rules.py`와 같다).
 
 표 (`can_read_answer`, 남의 답. 내 답은 늘 `true`):
 
