@@ -3,7 +3,7 @@
 // contracts/client-reports.md "경로 틀"(SvelteKit 라우트 id, 적어도 "/"와 "/i/[code]"), web-client.md 1-2(경로 목록).
 import { expect, test } from '@playwright/test';
 import { CODE, CODE_MARKERS, expectContractShape, expectNoMarkers, installApi, type Item } from './fake-api';
-import { codeField, enterButton, hide, openFirst, openYard, settle, tree } from './helpers';
+import { codeEntryLink, codeField, enterButton, hide, openFirst, openYard, phoneLogin, settle, tree } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -56,6 +56,8 @@ test.describe('page views (#193)', () => {
 	test('in_app_navigation_sends_one_page_view_per_screen_in_order', async ({ page }) => {
 		const api = await installApi(page);
 		await openFirst(page);
+		// 코드 칸은 "코드로 들어가기" 뒤 같은 `/`(shallow, 새 화면 보기가 아니다. flows 1-C "클라이언트 보고", #211)
+		await codeEntryLink(page).click();
 		await codeField(page).fill(CODE);
 		await enterButton(page).click();
 		await expect(tree(page)).toBeVisible();
@@ -68,7 +70,7 @@ test.describe('page views (#193)', () => {
 	test('query_and_hash_are_not_part_of_the_reported_route', async ({ page }) => {
 		const api = await installApi(page);
 		await page.goto('/?ref=zebraref#zebrahash');
-		await expect(codeField(page)).toBeVisible();
+		await expect(phoneLogin(page)).toBeVisible();
 		await hide(page);
 		await settle(page, () => api.itemsOf('page_view').length > 0, '첫 주소의 화면 보기');
 		expect(routes(api.itemsOf('page_view'))).toEqual(['/']);

@@ -59,7 +59,9 @@ async function expectEnd(page: Page, api: FakeApi): Promise<void> {
 	// 끝: 로그아웃 상태로 웹 첫 주소 + 토스트(flows 12 화면 순서 3, 문구 content-writer)
 	await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 	await expect(anyStatusText(page).first()).toBeVisible();
-	await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
+	// 웹 첫 주소 화면은 로그인 버튼이고 코드 칸은 없다(flows 1-C 분기표 "계정 삭제 끝", #211)
+	await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
+	await expect(page.getByLabel('초대 코드', { exact: true })).toHaveCount(0);
 	expect(api.loggedIn).toBe(false);
 }
 
