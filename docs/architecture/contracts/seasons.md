@@ -196,7 +196,7 @@ flows.md 6절 "공개일 바꾸기"(12-04 Q6-5, 12-05 Q6-7·Q10-10).
 - 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
   1. 인증 `401`
   2. `season_id`가 UUID가 아님, 없는 시즌, 세션 계정이 주인이 아닌 시즌, 주인 없는 시즌 → `404 not_found`(어느 경우인지 구분할 수 없다)
-  3. 공개(`clock() >= ` 지금 저장된 `reveal_at`) → `409 season_revealed`
+  3. 공개(`clock() >= ` 지금 저장된 `reveal_at`) → `409 season_revealed` 고정된 시즌(`roster_fixed_at` 있음)도 `409 season_revealed`(#173).
   4. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
   5. `reveal_at`: 형식은 `POST /seasons`와 같다. 값은 `clock() + 1시간 <= reveal_at <= clock() + 365일`. 아니면 `400 invalid_reveal_at`.
 - 성공: `200 {"season": SeasonDetail}`. `reveal_at`만 바뀐다(저장은 받은 시각 그대로, 응답의 오프셋은 달라도 된다). `contribute_closes_at`, `past_season_at`은 새 `reveal_at`에서 다시 계산된 값이다. `id`, `title`, `theme`, `visibility`, `question_set`, `created_at`, `invite_code`, 질문은 그대로다.
@@ -216,7 +216,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
   1. 인증 `401`
   2. `404 not_found`(`reveal-at`과 같은 규칙)
-  3. 공개(`clock() >= reveal_at`) → `409 season_revealed`(12-06 14차: 공개일이 지난 시즌은 바꿀 수 없다)
+  3. 공개(`clock() >= reveal_at`) → `409 season_revealed`(12-06 14차: 공개일이 지난 시즌은 바꿀 수 없다) 고정된 시즌도 같다(#173).
   4. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
   5. `visibility`가 `"link"`, `"private"`가 아니면(키 없음, `null`, `"public"` 포함) `400 invalid_visibility`
   6. `"private"`로 바꾸는데 그 시즌에 시즌 주인이 아닌 계정의 답 행이 하나라도 있으면 `409 others_answered`(12-06 13차: 나 말고 아무도 답을 남기지 않았을 때만). 지금 저장된 값이 이미 `"private"`이면 이 검사를 하지 않는다. 셈은 답 행 수다(나만 보는 답이 생겨도 행이면 센다). flows.md ❓Q10-9("남겼다"에 드는 것)가 정해지면 이 셈을 그 결정에 맞춘다.
@@ -240,7 +240,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - `async def find_by_invite_code(session, code, *, viewer_id: uuid.UUID | None = None) -> Season | None`, `async def find_invite_with_owner_nickname(session, code, *, viewer_id: uuid.UUID | None = None) -> tuple[Season, str | None] | None`: 시그니처만 바뀐다(반환은 지금 그대로). `code`는 정규형이나 보여주는 형(`normalize_invite_code`가 받는 것)이고, 형식이 틀리면 DB를 거치지 않고 `None`. `viewer_id`가 그 시즌 주인이면 `private` 시즌도 찾는다("혼자 시즌의 초대 코드 경로"). `None`이면 지금처럼 `link`·`public`만.
 - `change_reveal_at`, `change_visibility`: 두 `PUT`의 서비스 진입점(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`(`409`·`404` 오류 코드)로 돌려준다.
 - `SeasonView.question_set`.
-- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now) -> bool`(`now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`. 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
+- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173: `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`. 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
 
 ## 경계와 오류
 

@@ -19,9 +19,13 @@ from app.features.seasons import is_revealed as _season_is_revealed
 
 
 def is_revealed(*, reveal_at: datetime, now: datetime) -> bool:
-    """공개인가. 공개일과 정확히 같은 시각은 공개다. 정의는 seasons 기능의 `is_revealed` 하나다
-    (#172, 같은 판정을 두 곳에 두지 않는다)."""
-    return _season_is_revealed(reveal_at, now)
+    """공개인가(시각만). 공개일과 정확히 같은 시각은 공개다.
+
+    정의는 seasons 기능의 `is_revealed` 하나다(#172, 같은 판정을 두 곳에 두지 않는다). 고정된
+    시즌(#173 `roster_fixed_at`)까지 보는 판정은 서비스가 seasons의 `is_revealed(...,
+    roster_fixed_at=)`로 하고 결과를 `revealed`로 넘긴다.
+    """
+    return _season_is_revealed(reveal_at, now, roster_fixed_at=None)
 
 
 def can_view_season(*, is_owner: bool, is_participant: bool) -> bool:

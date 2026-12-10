@@ -29,6 +29,7 @@ from app.core import text as core_text
 from app.db.models import Answer, Question, Season, User
 from app.features.accounts import service as nicknames
 from app.features.accounts.api import _NICKNAME_STATUS as NICKNAME_STATUS
+from app.features.answers import rules as answer_rules
 from app.features.answers import service as answering
 from app.features.answers.api import _STATUS
 from app.features.answers.api import _answer_item as answer_item
@@ -359,6 +360,20 @@ def test_parse_uuid_accepts_what_python_accepts_and_nothing_else() -> None:
 
 
 _ICON = Icon(1, 2, 3, 0, 4, 1, 5, 6, 7)
+
+
+def test_revealed_treats_a_fixed_season_as_revealed() -> None:
+    # #173: 고정된 시즌은 clock()과 상관없이 공개다(작업의 시계가 앞선 경우).
+    assert answering._revealed(T0, T0 - US, None) is False
+    assert answering._revealed(T0, T0, None) is True
+    assert answering._revealed(T0, T0 - timedelta(days=1), T0) is True
+    assert answering._revealed(T0, T0 - US, T0 + US) is True
+
+
+def test_answers_rules_is_revealed_ignores_fixing() -> None:
+    # `rules.is_revealed`는 시각만 본다(계약 시그니처). 고정은 서비스가 `_revealed`로 넘긴다.
+    assert answer_rules.is_revealed(reveal_at=T0, now=T0 - US) is False
+    assert answer_rules.is_revealed(reveal_at=T0, now=T0) is True
 
 
 def test_lock_keys_are_int4_and_namespaces_differ() -> None:
