@@ -33,6 +33,9 @@ AEAD_KEYSET_AAD: Final = b"retrospect:keyset:phone-aead"
 MAC_KEYSET_AAD: Final = b"retrospect:keyset:phone-mac"
 PHONE_ENC_AAD_PREFIX: Final = b"retrospect:users.phone_enc:"
 OTP_TAG_PREFIX: Final = b"retrospect:otps.code_tag:"
+_KAKAO_HASH_PREFIX: Final = b"retrospect:users.kakao_hash:"
+_MIN_KAKAO_USER_ID: Final = 1
+_MAX_KAKAO_USER_ID: Final = 2**63 - 1
 
 _AES_GCM_TYPE_URL: Final = "type.googleapis.com/google.crypto.tink.AesGcmKey"
 _HMAC_TYPE_URL: Final = "type.googleapis.com/google.crypto.tink.HmacKey"
@@ -190,6 +193,22 @@ class PhoneCrypto:
         """인증번호 저장용 MAC(prefix 5바이트 + 태그 32바이트). 키 없이는 6자리 대입으로 못 푼다."""
         tag: bytes = self._mac.compute_mac(self._otp_input(e164, code))
         return tag
+
+    def kakao_hash(self, kakao_user_id: int) -> str:
+        """카카오 회원번호 조회 해시(#30, ADR 0011): primary MAC 키로 만든 소문자 hex 74자.
+
+        입력은 `b"retrospect:users.kakao_hash:" + 10진수`라 같은 숫자의 번호 해시(`+`로 시작)와
+        겹치지 않는다. 회원번호 범위는 1..2^63-1(카카오 Long), `int`가 아니면(bool 포함) 거절한다.
+        """
+        if (
+            type(kakao_user_id) is not int
+            or not _MIN_KAKAO_USER_ID <= kakao_user_id <= _MAX_KAKAO_USER_ID
+        ):
+            raise ValueError("kakao user id out of range")
+        digest: bytes = self._mac.compute_mac(
+            _KAKAO_HASH_PREFIX + str(kakao_user_id).encode("ascii")
+        )
+        return digest.hex()
 
     def otp_matches(self, tag: bytes, e164: str, code: str) -> bool:
         """`tag`가 이 번호·인증번호의 `otp_tag`인지. 상수 시간 비교(Tink), 키셋의 모든 키로 확인."""

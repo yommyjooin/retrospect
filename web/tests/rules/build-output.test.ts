@@ -99,6 +99,8 @@ describe('빌드 결과', () => {
 		const mark = 'retrospect-demo-route';
 		const src = readFileSync(join(web, 'src/routes/dev/scene/SceneDemo.svelte'), 'utf8');
 		expect(src, '표식이 데모 화면에 있어야 이 검사가 뜻을 가진다').toContain(mark);
+		// 가짜 카카오 화면(#30, routes/dev/kakao/KakaoDemo.svelte)도 같은 표식을 쓴다
+		expect(readFileSync(join(web, 'src/routes/dev/kakao/KakaoDemo.svelte'), 'utf8')).toContain(mark);
 		for (const f of allFiles(build).filter((n) => /\.(js|html)$/.test(n))) {
 			expect(readFileSync(f, 'utf8'), f).not.toContain(mark);
 		}

@@ -27,6 +27,9 @@
     | `DB_STATEMENT_TIMEOUT_MS` | 한 문장의 최대 실행 시간(PostgreSQL `statement_timeout`) | `10000` | 100–300000 |
 
     기본값은 임시다. 운영 값은 로드맵 7 부하 테스트와 함께 정한다. 운영에서는 Cloud Run 최대 인스턴스 × (`DB_POOL_SIZE` + `DB_MAX_OVERFLOW`)가 Cloud SQL 최대 연결 수보다 작아야 한다.
+  - `KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `KAKAO_REDIRECT_URI` — 선택. 카카오 로그인(#30). 운영에서는 Secret Manager로 넣는다(`KAKAO_REDIRECT_URI`는 비밀이 아니어도 같은 곳에 둔다). 각 값의 앞뒤 ASCII 공백류(U+0020, 탭, U+000A, U+000D)를 지운 뒤 판단한다. 셋 다 없을 때와 일부만 맞을 때의 처리는 `contracts/auth.md` "실행 환경"(카카오 꺼짐).
+    - `KAKAO_REST_API_KEY`(카카오 앱의 REST API 키), `KAKAO_CLIENT_SECRET`(같은 키의 클라이언트 시크릿): ASCII 영문자·숫자만으로 된 1–128자. 카카오 앱에서 클라이언트 시크릿을 켠다(운영 설정, 대표).
+    - `KAKAO_REDIRECT_URI`: 카카오가 돌려보낼 웹 주소. 카카오 앱에 같은 값을 등록한다. `https://<호스트>[:<포트>]/<경로>` 또는 `http://localhost[:<포트>]/<경로>`, `http://127.0.0.1[:<포트>]/<경로>`. 호스트는 `a`–`z`, `0`–`9`, `-`, `.`만. 경로는 `/`로 시작하고 ASCII `0x21`–`0x7E` 중 `?`, `#`이 아닌 글자 1–200자. 쿼리·조각(`?`, `#`)은 없다. 운영 값 예: `https://retro.dogu.im/auth/kakao`(웹 라우트 `/auth/kakao`, #30 frontend-dev). 로그인과 계정 삭제 다시 확인이 같은 주소를 쓴다.
   - `WEB_ORIGINS` — 선택. 웹 허용 출처 목록(쉼표로 나눔, 예: `https://retro.dogu.im`, 로컬 `http://localhost:5173`). CORS 자격 증명 허용과 CSRF 검사에 쓴다. 형식과 틀린 값의 처리는 `contracts/auth.md` "웹 세션" "허용 출처"(#80). 코드에 출처를 박지 않는다.
   - `ORIGIN_SECRET` — 선택. Cloud Run 기본 주소 직접 접근 막기용 비밀값(운영은 Secret Manager). 규칙은 `contracts/auth.md` "기본 주소 직접 접근 막기"(#80 Worker).
   - `K_REVISION` — 선택. Cloud Run이 넣는 리비전 이름. 로그 줄의 `server_build`·`serviceContext.version`에 쓴다(`contracts/events-and-logs.md` "실행 환경"). 없거나 형식이 다르면 `"unknown"`.
@@ -76,10 +79,11 @@
   - `hash(e164: str) -> str` — MAC 키셋의 primary 키로 E.164의 UTF-8 바이트에 MAC을 계산한 결과(prefix 5바이트 + 태그 32바이트)의 소문자 hex 74자. 같은 입력·키셋 → 같은 값, 다른 키셋 → 다른 값, 다른 번호 → 다른 값. 결과에 번호 원문이 들어 있지 않다.
   - `otp_tag(e164: str, code: str) -> bytes` — 인증번호 저장용 MAC. MAC 키셋의 primary 키로 `b"retrospect:otps.code_tag:" + e164(UTF-8) + b":" + code(UTF-8)`에 MAC을 계산한 결과(prefix 5바이트 + 태그 32바이트, 37바이트). 같은 입력·키셋 → 같은 값. 번호나 인증번호가 다르면 다른 값. 결과에 번호 원문과 인증번호가 들어 있지 않다. 같은 번호의 `hash(e164)`와 다르다(입력 도메인 분리).
   - `otp_tag`, `otp_matches`의 `e164`와 `code`는 UTF-8로 인코딩할 수 있는 문자열이어야 한다(짝 없는 서로게이트가 든 문자열은 전제 조건 위반이며 동작을 정하지 않는다).
+  - `kakao_hash(kakao_user_id: int) -> str` (#30, ADR 0011) — 카카오 회원번호 조회 해시. MAC 키셋의 primary 키로 `b"retrospect:users.kakao_hash:" + str(kakao_user_id)`(10진수, 앞 0 없음, ASCII)에 MAC을 계산한 결과(prefix 5바이트 + 태그 32바이트)의 소문자 hex 74자. 같은 입력·키셋 → 같은 값, 다른 키셋 → 다른 값, 다른 회원번호 → 다른 값. 결과에 회원번호의 10진수 표기가 들어 있지 않다. 같은 숫자의 번호 해시와 입력 도메인이 다르다. `kakao_user_id`가 1 미만이거나 2^63−1을 넘거나 `int`가 아니면(bool 포함) `ValueError`.
   - `otp_matches(tag: bytes, e164: str, code: str) -> bool` — `tag`가 이 번호·인증번호의 `otp_tag`면 `True`. 키셋 안의 어느 키로 만든 태그든 확인한다(primary가 바뀌어도 옛 primary로 만든 태그가 `True`). 다른 키셋, 다른 번호, 다른 인증번호, 변조된 태그, 길이가 다른 바이트는 예외 없이 `False`.
 - 키 교체
   - AEAD: 새 키를 키셋에 추가해 primary로 바꾸면, 새 암호화는 새 키로 하고 옛 키로 만든 토큰도 계속 복호화된다(prefix가 다르다).
-  - MAC: 해시는 primary 키로만 계산한다. MAC 키를 바꿀 때는 모든 행의 `phone_enc`를 복호화해 `phone_hash`를 다시 계산하는 배치를 돌린다(ADR 0006). 인증 상태 테이블의 `phone_hash`도 같이 바꾸거나 비운다(ADR 0007).
+  - MAC: 해시는 primary 키로만 계산한다. MAC 키를 바꿀 때는 모든 행의 `phone_enc`를 복호화해 `phone_hash`를 다시 계산하는 배치를 돌린다(ADR 0006). 인증 상태 테이블의 `phone_hash`도 같이 바꾸거나 비운다(ADR 0007). `kakao_hash`는 원문이 없어 배치로 다시 계산할 수 없다. 교체 절차는 ADR 0011(교체 전에 구현한다, 예정).
 - 전역 오류 처리(#47): 어느 엔드포인트든 처리 중 잡히지 않은 예외가 나오면 응답은 `503 {"error": "unavailable"}`이다. `500`이나 평문 본문이 나가지 않는다. 응답 본문·헤더에 예외 메시지가 없다. 그 예외는 앱 밖(ASGI 서버)으로 다시 올라가지 않는다. 그래서 서버(uvicorn 등)가 트레이스백을 따로 남기지 않는다.
 - 예외 로그(#47, #80): 예외 때문에 `503`이 되는 모든 경우(엔드포인트가 스스로 잡아 `503`으로 바꾸는 트랜잭션 실패 포함)에 `app` 로거 아래로 기록 한 줄을 남긴다. 요청 로그 줄(`app.requests`, `5xx`면 `WARNING`, `contracts/events-and-logs.md`)은 이 한 줄에 세지 않는다(명확화 12-06). 레코드 메시지에는 예외 종류 이름만 있고, 예외 메시지·`exc_info`·`stack_info`·SQL·파라미터가 없다. 등급은 예외 종류로 나눈다. 표준 출력 줄(`contracts/events-and-logs.md` "서버 오류 로그", `log_kind: "server_error"`)에는 메시지 줄을 뺀 스택(프레임과 예외 종류 이름)이 `stack` 키로 들어간다. 예외 메시지·노트·연결된 예외는 줄에도 없다(2026-12-06 대표 승인).
   - DB 오류 = `sqlalchemy.exc.SQLAlchemyError` 또는 `OSError`(그 하위 `TimeoutError`, `ConnectionError` 포함)의 인스턴스 → `WARNING`. 드라이버 예외를 그대로(SQLAlchemy가 감싸지 않은 채) 받은 경우는 그 밖의 예외다.
@@ -120,6 +124,35 @@
   - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 번호(E.164와 국내 형식 모두, 마스킹한 것 제외), `text`와 그 안의 인증번호, `api_secret`, `api_key`, `signature`, 응답 본문(위 오류 이름 제외). `repr(SolapiSender)`에도 `api_secret`, `api_key`가 없다.
   - 문자 본문은 호출하는 쪽이 정한다(`contracts/auth.md`, `contracts/accounts-delete.md`). 2026-12-06 대표 결정: 지금 문구를 그대로 쓴다. 둘 다 단문(SMS) 90바이트 안이다. `type`을 `SMS`로 고정하므로 더 긴 본문은 장문으로 바뀌지 않고 솔라피가 거절한다(`rejected`).
 
+## `app.kakao` (#30)
+
+카카오 로그인 HTTP 호출을 맡는 기반 모듈이다(`app.sms`와 같은 층, 기능을 import하지 않는다). 엔드포인트 규칙은 `contracts/auth.md` "카카오 로그인", `contracts/accounts-delete.md` `POST /me/delete/kakao`.
+
+- `KakaoLogin` — frozen dataclass: `user_id: int`(카카오 회원번호), `access_token: str`. `repr`과 `str`에 `user_id`, `access_token`이 나오지 않는다.
+- `KakaoClient` (typing.Protocol):
+  - `def authorize_url(self, state: str) -> str`
+  - `async def login(self, code: str) -> KakaoLogin` — 인가 코드로 토큰을 받고 회원번호를 얻는다.
+  - `async def unlink(self, access_token: str) -> None` — 연결 끊기.
+- `KakaoCodeRejected(Exception)` — 카카오가 인가 코드를 받지 않았다(만료, 이미 씀, 없음, `redirect_uri` 불일치). 인자 없음. `__cause__`, `__context__`는 `None`이다.
+- `KakaoError(Exception)` — 그 밖의 실패. 속성 `reason: str`이고 `str(err) == err.reason`이다. `__cause__`, `__context__`는 `None`이다. `reason`은 `SmsSendError`와 같은 이름을 쓴다: `connect`, `timeout`, `http_status`, `bad_response`, `transport`.
+- `KakaoApi(rest_api_key: str, client_secret: str, redirect_uri: str, *, auth_base_url: str = "https://kauth.kakao.com", api_base_url: str = "https://kapi.kakao.com", timeout_seconds: float = 5.0, transport: httpx.AsyncBaseTransport | None = None)` — 운영 구현. `KakaoClient`를 만족한다.
+  - 생성자는 세 값을 아래 "실행 환경" `KAKAO_*` 규칙으로 검사하고 어긋나면 `ValueError`다. 메시지에 값이 없다. 생성할 때 네트워크에 접속하지 않는다. `repr`에 `rest_api_key`, `client_secret`이 없다.
+  - `auth_base_url`, `api_base_url`, `transport`는 테스트용이다. 기본 앱은 기본값으로 만든다. 두 base URL은 끝의 `/`를 모두 지운 뒤 경로를 붙인다.
+  - `authorize_url(state)`: `{auth_base_url}/oauth/authorize?response_type=code&client_id=<rest_api_key>&redirect_uri=<redirect_uri>&state=<state>`. 쿼리 순서는 이대로이고, 값은 `urllib.parse.urlencode` 규칙으로 인코딩한다. 다른 쿼리(`prompt`, `scope` 등)는 없다. 네트워크에 접속하지 않는다.
+  - `login(code)`: HTTP 요청을 이 순서로 보낸다.
+    1. `POST {auth_base_url}/oauth/token`, 헤더 `Content-Type: application/x-www-form-urlencoded;charset=utf-8`, 본문 `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code`, `client_secret`. 그 밖의 키는 없다.
+       - 상태 `200`이고 본문이 JSON 객체이고 `access_token`이 비어 있지 않은 문자열이면 2로 간다. 응답의 다른 값(`refresh_token`, `id_token` 등)은 읽지 않고 버린다.
+       - 상태가 `200`이 아니고 본문이 JSON 객체이고 `error`가 `"invalid_grant"`이면 `KakaoCodeRejected`(가정: 카카오 오류 JSON의 키 이름, `contracts/auth.md` "근거").
+       - 상태가 `200`이 아니면 그 밖은 `KakaoError("http_status")`. 상태 `200`인데 모양이 다르면 `KakaoError("bad_response")`.
+    2. `GET {api_base_url}/v2/user/me`, 헤더 `Authorization: Bearer <access_token>`. 쿼리(`property_keys` 등)는 없다.
+       - 상태 `200`이고 본문이 JSON 객체이고 `id`가 정수(bool 아님)이고 1 이상 2^63−1 이하이면 `KakaoLogin(id, access_token)`을 돌려준다. 다른 키는 읽지 않는다.
+       - 상태가 `200`이 아니면 `KakaoError("http_status")`, 모양이 다르면 `KakaoError("bad_response")`.
+  - `unlink(access_token)`: `POST {api_base_url}/v1/user/unlink`, 헤더 `Authorization: Bearer <access_token>`, `Content-Type: application/x-www-form-urlencoded;charset=utf-8`, 본문 없음. 상태 `200`이면 `None`. 그 밖은 `KakaoError("http_status")`. 어드민 키 방식은 쓰지 않는다(어드민 키를 서버에 두지 않는다, ADR 0011).
+  - 명확화(#30 모호점 2, 12-09 PM): 연결을 맺은 뒤의 `httpx.ReadTimeout`·`httpx.WriteTimeout`은 `timeout`이다(다시 시도하지 않음). `httpx.PoolTimeout`은 `SolapiSender`처럼 `transport`다.
+  - 시간 제한과 재시도는 `SolapiSender`와 같다: 요청 하나의 시도는 `timeout_seconds` 안에 끝난다(넘으면 `timeout`). 첫 시도가 연결을 맺지 못했을 때(`httpx.ConnectError`, `httpx.ConnectTimeout`)만 한 번 더 시도하고, 두 번 모두 못 맺으면 `connect`. 그 밖의 `transport`·httpx 예외는 `transport`이고 다시 시도하지 않는다. 그래서 카카오에 닿았을 수 있는 인가 코드는 다시 보내지 않는다.
+  - 기록: 실패하면 `app.kakao` 로거에 `WARNING` 한 줄을 남긴다. 줄에는 어느 호출인지(`token`, `user_me`, `unlink`), `reason`, 상태 코드(`http_status`일 때), 카카오 오류 이름만 있다. 오류 이름은 응답 JSON 객체의 `error` 값이 ASCII 영문자·숫자·`_`만의 1–64자일 때만 남긴다. `KakaoCodeRejected`도 같은 줄을 남긴다(`invalid_grant`).
+  - 어느 경우에도 로그, 예외(메시지·`repr`·`args`·속성), stdout/stderr에 다음이 없다: 인가 코드, state, 토큰(액세스·리프레시·ID), 회원번호, `rest_api_key`, `client_secret`, 응답 본문(위 오류 이름 제외). 프록시 환경 변수는 무시한다(`SolapiSender`와 같다).
+
 ## `app.db`
 
 - `app.db.base.Base` — SQLAlchemy `DeclarativeBase`.
@@ -129,7 +162,7 @@
   - 이 엔진이 여는 모든 연결은 세션 설정 `lock_timeout = <lock_timeout_ms>ms`, `statement_timeout = <statement_timeout_ms>ms`를 갖는다(연결에서 `SHOW lock_timeout`이 그 값, 예: `3s`, `250ms`).
   - 엔진을 만들 때 DB에 접속하지 않는다.
 - `app.db.models`: `User`, `Season`, `Question`, `Answer`, `IconCandidateRequest`(#76 2a: `id`, `user_id` FK User ON DELETE CASCADE, `requested_at`). id는 UUID. 시각은 timezone-aware(`timestamptz`).
-  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_id: str | None` (UNIQUE), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`, 사람 아이콘 9개 `icon_skin` … `icon_scarf_color: int | None`과 `icon_key: str | None`(DB 생성 열, UNIQUE, 앱은 쓰지 않음)(#76 2a, `contracts/answers.md` "데이터")
+  - `User`: `id`, `phone_enc: bytes | None`, `phone_hash: str | None` (UNIQUE), `kakao_hash: str | None` (UNIQUE `uq_users_kakao_hash`, #30에서 `kakao_id`의 이름을 바꿈, 값은 `PhoneCrypto.kakao_hash`, CHECK `ck_users_one_login_method`: `phone_hash`와 둘 다 있지 않다 — `contracts/auth.md` "카카오 로그인" "데이터"), `nickname: str | None`, `nickname_key: str | None` (UNIQUE) (`contracts/answers.md` "데이터"), `created_at`, 사람 아이콘 9개 `icon_skin` … `icon_scarf_color: int | None`과 `icon_key: str | None`(DB 생성 열, UNIQUE, 앱은 쓰지 않음)(#76 2a, `contracts/answers.md` "데이터")
   - `Season`: `id`, `owner_user_id` (FK User, `NULL` 허용 = 주인 없는 시즌, ON DELETE SET NULL — `contracts/accounts-delete.md`), `title` (NOT NULL), `theme`, `object_type` (기본값 `"tree"`), `reveal_at` (NOT NULL), `visibility` (`private` | `link` | `public`, 기본값 `link`, CHECK 제약), `invite_code` (NOT NULL, UNIQUE, 정규형만 CHECK, 생략하면 ORM이 채움 — `docs/architecture/contracts/seasons.md` "데이터"), `created_at`, `question_set` (#172, NOT NULL, 네 값 CHECK, 기본값 `custom` — 같은 "데이터")
   - `Question`: `id`, `season_id` (FK Season, ON DELETE CASCADE), `text` (NOT NULL), `position` (정수, 시즌 안에서 UNIQUE), `answer_phase` (`before_reveal` | `after_reveal`, 기본값 `before_reveal`, CHECK — `contracts/answers.md`)
   - `Answer`: `id`, `question_id` (FK Question, ON DELETE CASCADE), `author_nickname` (NOT NULL, 1–20자), `user_id` (FK User, **NOT NULL**, #70), `body` (NOT NULL, 1–2000자), `created_at`, `is_private: bool`(NOT NULL, ORM 기본값과 DB `server_default` 모두 `false`, 나만 보는 답, #76 3덩어리 `contracts/answers.md` "데이터"). `(question_id, user_id)`는 UNIQUE 제약 `uq_answers_question_id_user_id`(부분 인덱스가 아닌 제약, #70). 게스트 답(`guest_token`)은 #70에서 열까지 지웠다(2026-11-18 대표 결정: 답 작성은 로그인 필수).
@@ -193,10 +226,10 @@
 - 기능 사이 방향은 한쪽이다: `accounts` → `answers` → `seasons` → `auth`. 거꾸로 쓰는 값(로그인 없는 `GET /invites/{code}`의 `people_count`)은 `app.main`이 주입한다.
 - 라우트 처리 함수 이름은 밑줄 규칙의 예외다. OpenAPI `operationId`가 이 이름에서 나오고 웹 타입(`web/src/lib/api/openapi.json`)이 그것을 쓴다. `app.main`의 라우터 등록 순서도 바꾸지 않는다.
 - 기능별 공개 이름(`__init__.py`가 내보내는 것, 이 밖의 이름은 기능 밖에서 쓰지 않는다):
-  - `app.features.auth`: `router`, `AuthDeps`, `logged_in`, `request_otp`, `check_code`, `Accepted`, `Issued`, `Rejected`, `OTP_TTL`, `RESEND_INTERVAL`, `clear_session_cookie`(웹 세션 쿠키 지우기, contracts/auth.md "웹 세션", #80)
+  - `app.features.auth`: `router`, `AuthDeps`, `logged_in`, `request_otp`, `check_code`, `Accepted`, `Issued`, `Rejected`, `OTP_TTL`, `RESEND_INTERVAL`, `clear_session_cookie`(웹 세션 쿠키 지우기, contracts/auth.md "웹 세션", #80). #30에서 더함(12-09 PM 확정, 설계 메모 3a): `kakao_state_ok(request, state, purpose) -> bool`(state 쿠키 규칙), `clear_kakao_state_cookie(response) -> None`(state 쿠키 지우기), `KAKAO_PURPOSE_ACCOUNT_DELETE`(`"account_delete"`), `AuthDeps.kakao: KakaoClient | None`(필드 추가, 카카오 꺼짐이면 `None`). accounts의 `POST /me/delete/kakao`가 쓴다. 같은 작업에서 더함(12-09 PM 확정): `logged_in`의 키워드 인자 `csrf`(기본은 지금 동작: 쿠키 출처만 CSRF 검사. `"always"`면 Bearer여도 401 판정보다 먼저 검사)와 `account_lock`(기본은 지금 동작. `"none"`이면 계정 행을 잠그지 않는다), `call_kakao_login(kakao, code) -> KakaoLogin | JSONResponse`(실패면 보낼 응답을 돌려준다: 인가 코드 형식 검사와 `KakaoCodeRejected` → `400 invalid_code`, 그 밖 → `503` + WARNING 한 줄, `contracts/auth.md` "카카오 호출 실패의 응답"을 한 벌로), `LoggedIn`·`CurrentUser`의 `login_method: Literal["phone", "kakao"]`, `LoggedIn.phone: str | None`. 이 이름들은 기능 사이 내부 이음새이고 동작은 HTTP 인수 테스트가 본다(새 인수 테스트 없음)
   - `app.features.seasons`: `seasons_router`, `invites_router`, `SeasonDeps`, `invite_season`, `find_by_invite_code`, `find_invite_with_owner_nickname`(#99, `contracts/answers.md` "공개 이름". 둘 다 #172에서 `viewer_id` 키워드 인자), `view_of`(`view_of(session, season, now)`: `InviteSeason`을 만든다. `now`로 공개 전 공개일 질문 문장을 가린다, #137), `SeasonView`(#172 `question_set`), `AFTER_REVEAL`, `is_revealed`(#172, 정의는 `app.features.seasons.rules`. answers가 공개 판단에 쓴다). 모듈 `app.features.seasons.rules`(#172, 순수 함수 `is_revealed`, `reveal_at_change_ok`, `contribute_closes_at`, `past_season_at`)는 기능 안에서만 import한다(다른 기능은 패키지가 내보낸 `is_revealed`). 기능 안 진입점 `service.change_reveal_at`, `service.change_visibility`, `service.Refused`(contracts/seasons.md "공개 이름 (#172)")
   - `app.features.answers`: `invite_answers_router`, `answers_router`, `AnswerDeps`, `AnswerView`, `Icon`(사람 아이콘 9개 값, frozen dataclass), `IconDoc`(OpenAPI 문서 모델 `Icon`, 응답에 영향 없음), `people_count`, `season_lock_key`, `lock_season_key`
-  - `app.features.accounts`: `nickname_router`(`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions`), `delete_router`, `AccountDeps`, `nickname_key_of`(부하 테스트 `loadtest/seed.py`도 쓴다), `suggestion_words`(#76 2b: `create_app`이 시작할 때 불러 막는 이름 목록 `app/nickname_words.toml`을 미리 읽는다. 틀리면 예외로 끝나 앱이 시작하지 않는다)
+  - `app.features.accounts`: `nickname_router`(`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions`), `delete_router`, `AccountDeps`(#30: 필드 `kakao: KakaoClient | None`를 `sms_sender`와 같은 모양으로 더함, 12-09 PM 확정), `nickname_key_of`(부하 테스트 `loadtest/seed.py`도 쓴다), `suggestion_words`(#76 2b: `create_app`이 시작할 때 불러 막는 이름 목록 `app/nickname_words.toml`을 미리 읽는다. 틀리면 예외로 끝나 앱이 시작하지 않는다)
 - `app.api`와 `app.services`에는 계약 경로를 위한 다시 내보내기만 남는다: `app.api.common`(`log_failure`, `read_page`, `encode_cursor`), `app.services.answers`(`AnswerView`). 새 코드는 이 경로를 import하지 않는다.
 
 ## `app.services.answers`

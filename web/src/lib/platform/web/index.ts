@@ -2,6 +2,7 @@ import type { Platform } from '../types';
 import { createWebSession } from './session';
 import { createWebShare } from './share';
 import { createWebStorage } from './storage';
+import { createWebTab } from './tab';
 
 const reducedMotion = () =>
 	typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,6 +13,7 @@ export function createWebPlatform(): Platform {
 		info: { native: false, os: 'web' },
 		session: createWebSession(),
 		storage: createWebStorage(),
+		tab: createWebTab(),
 		share: createWebShare(),
 		haptics: {
 			// Android Chrome만 진동한다. iOS Safari에는 navigator.vibrate가 없다.
