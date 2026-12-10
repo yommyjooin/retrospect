@@ -27,6 +27,13 @@
 | 5 | 서로 다른 화면은 제목이 다르다 | `each_screen_has_its_own_title` |
 | 6 | 화면 이동 뒤 제목이 바뀌고, 알림 자리 글이 새 제목과 같다("untitled" 없음). 뒤로 가기도 같다 | `navigation announces the new screen title` 묶음 |
 
+## 파일
+
+| 파일 | 보는 것 |
+|---|---|
+| `titles.e2e.ts` | 위 규칙 1–6 (#219) |
+| `root-title.e2e.ts` | #277: 세션 확인 중 `/` 탭 제목 "Retrospect"(로그인함·처음 온 사람). 로그인한 사람의 `/`는 탭 제목이 한 번도 "로그인 · Retrospect"가 아님(`TITLE_WATCH`가 `document.title` 설정자와 `<title>` 바뀜을 모두 적음) |
+
 ## 정한 약속 (명세에 없어 test-designer가 정함, content-writer 확인 전)
 
 | 화면 | 경로 | 제목에 들어야 하는 글 | 근거 |
