@@ -365,11 +365,12 @@ jobs:
             grep -q "acceptance/flow-03/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 흐름 04(#171)
-          for f in entry create-steps create-errors after-create manage manage-fields principles; do
+          for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 계정 삭제(#171)
           grep -q 'acceptance/account-delete/delete.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/account-delete/look.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
