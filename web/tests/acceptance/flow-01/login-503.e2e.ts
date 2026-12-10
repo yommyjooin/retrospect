@@ -278,6 +278,7 @@ test.describe('verify code 503 keeps the code and offers confirm again', () => {
 	test('editing_the_code_after_verify_503_removes_the_line_and_the_button', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await toVerify503(page, api);
+		await otpField(page).click(); // 포커스는 "다시 확인" 버튼에 있다. 칸을 눌러 고친다
 		await otpField(page).press('Backspace');
 		await expect(alertExactly(page, VERIFY_503_LINE)).toHaveCount(0);
 		await expect(confirmAgain(page)).toHaveCount(0);
@@ -418,6 +419,7 @@ test.describe('confirm again then network cut keeps the code step', () => {
 		const api = await installApi(page, { isNewUser: true });
 		await toConfirmAgainCut(page, api);
 		await expectCutState(page, api.otp);
+		await otpField(page).click(); // 포커스는 "다시 확인" 버튼에 있다. 칸을 눌러 고친다
 		await otpField(page).press('Backspace');
 		await expect(alertExactly(page, NO_RESPONSE_LINE)).toHaveCount(0);
 		await expect(confirmAgain(page)).toHaveCount(0);

@@ -62,6 +62,7 @@
 	let step = $state<Step>(untrack(() => start));
 	let body = $state<HTMLElement>();
 	let busy = $state(false);
+	let againBtn = $state<HTMLButtonElement>();
 
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
 
@@ -238,6 +239,12 @@
 		void verify(code);
 	});
 
+	/** 누르는 동안 꺼진 "다시 확인"이 포커스를 잃으므로 되돌린다. 칸에 주면 모바일 키보드가 버튼을 가린다(system.md 8-4). */
+	async function refocusAgain() {
+		await tick();
+		againBtn?.focus();
+	}
+
 	async function verify(code: string, again = false) {
 		busy = true;
 		const res = await verifyCode(sentDigits, code);
@@ -245,14 +252,13 @@
 		if (res.kind === 'unavailable') {
 			otpError = messages.verifyDown;
 			verifyDown = true;
+			if (again) await refocusAgain();
 			return;
 		}
 		if (again && res.kind === 'offline') {
 			// 다시 확인 뒤 끊김: 칸 값·버튼 그대로, 칸 아래는 27번 한 줄(토스트 없음, 12-10 대표 결정)
 			otpError = commonMessages.noResponseLine;
-			// 버튼에서 빠진 포커스를 칸으로 돌려, 바로 고칠 수 있게 한다(커서는 끝)
-			await tick();
-			body?.querySelector<HTMLInputElement>('input')?.focus();
+			await refocusAgain();
 			return;
 		}
 		verifyDown = false;
@@ -522,7 +528,7 @@
 				soft={verifyDown}
 			/>
 			{#if verifyDown}
-				<button type="button" class="btn line" disabled={busy} onclick={confirmAgain}>{messages.confirmAgain}</button>
+				<button type="button" class="btn line" bind:this={againBtn} disabled={busy} onclick={confirmAgain}>{messages.confirmAgain}</button>
 			{/if}
 			{#if expires}
 				<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>

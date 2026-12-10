@@ -12,6 +12,8 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 화면 이름(제목에 들어야 하는 글). 명세에 제목 문구가 없어 test-designer가 용어집·흐름 명세의 화면 이름으로 정함(content-writer 확인 전) */
 const SCREEN = {
+	home: '코드로 들어가기',
+	yardFailed: '마당을 불러오지 못했어요',
 	yard: '마당',
 	linkError: '이 링크로는 마당을 찾지 못했어요',
 	seasonNew: '시즌 만들기',
@@ -66,7 +68,7 @@ test.describe('every screen has a document title', () => {
 		await installEntryApi(page);
 		await page.goto('/');
 		await expect(codeField(page)).toBeVisible();
-		await settledTitle(page);
+		await expectScreenTitle(page, SCREEN.home);
 	});
 
 	test('yard_title_names_the_yard_and_not_the_season_title', async ({ page }) => {
@@ -93,8 +95,7 @@ test.describe('every screen has a document title', () => {
 		api.on('GET /invites/{code}', () => ({ status: 503, body: { error: 'unavailable' } }));
 		await page.goto('/i/7K3M-Q9TD');
 		await expect(page.getByRole('button', { name: '다시 시도하기' })).toBeVisible();
-		const title = await settledTitle(page);
-		expect(title).not.toContain(SEASON_TITLE);
+		await expectScreenTitle(page, SCREEN.yardFailed);
 	});
 
 	test('season_create_title_names_season_create', async ({ page }) => {
