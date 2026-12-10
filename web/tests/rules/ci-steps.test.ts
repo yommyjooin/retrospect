@@ -47,6 +47,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 초대 코드(#192) 두 파일
 		const flow01b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01b?.[1]?.split(' ').sort()).toEqual(['code-enter', 'code-field']);
+		// 웹 첫 주소 화면(#211) 네 파일
+		const flow01c = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01c\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['arrivals', 'kakao', 'landing', 'login']);
 		// 흐름 02·03(#201) 각 다섯 파일
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow02?.[1]?.split(' ').sort()).toEqual(['principles', 'private', 'sheet', 'write', 'yard']);
