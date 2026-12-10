@@ -21,16 +21,10 @@ export const WRONG_CODE = '초대 코드를 다시 확인해 주세요.';
 export const LOGIN_LINE_FOR_CREATE = '만든 시즌을 다시 찾고 관리하려면 로그인이 필요해요.';
 /** 시즌 만들기 1단계 제목(flows 10 단계 표) */
 export const STEP1 = '무엇을 돌아볼까요?';
-/**
- * 카카오 실패 문장. 시안(flow-01c-landing.md 2)은 "카카오로 로그인하지 못했어요. 다시 해 주세요.",
- * content(kakao-login-copy.md `kakaoLoginFailed`)는 "카카오로 로그인하지 못해서, 다시 해 주세요."다. 둘 다 받는다(README 모호한 점 2).
- */
-export const KAKAO_FAILED = /^\s*카카오로 로그인하지 (못했어요\. 다시|못해서, 다시) 해 주세요\.\s*$/;
-/**
- * 두 계정 안내 한 줄. 시안은 "처음 로그인한 방법으로 계속 들어와 주세요.", 로그인 시트(content 1-B)는
- * "처음 로그인한 방법으로 들어오면 내 답이 보여요."다. 1-C는 "같은 부품"이라 둘 다 받는다(README 모호한 점 2).
- */
-export const ONE_METHOD = /^\s*처음 로그인한 방법으로 (계속 들어와 주세요|들어오면 내 답이 보여요)\.\s*$/;
+/** 카카오 실패 문장(12-10 대표 재확정, kakao-login-copy.md 3-D). 시안과 로그인 시트가 같은 문장이다 */
+export const KAKAO_FAILED = /^\s*카카오 로그인이 잘 안 됐어요, 한 번 더 눌러 주세요\.\s*$/;
+/** 두 계정 안내 한 줄(12-10 대표 재확정, kakao-login-copy.md 1-D). 시안과 로그인 시트가 같은 문장이다 */
+export const ONE_METHOD = /^\s*처음 로그인한 방법으로 다시 들어와야 내 답이 보여요\.\s*$/;
 /** 끊김 27·그 밖 28(흐름 01 로그인 단계 문구) */
 export const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다시 시도해 주세요.';
 /** 연결 끊김 화면(1-3) 제목 */

@@ -24,7 +24,7 @@ const PREVIEW = {
 };
 const NOT_DELETED = '아직 아무것도 지워지지 않았어요.';
 const MISMATCH = '다른 카카오 계정이라서, 지우지 않았어요.';
-const KAKAO_FAILED = '카카오로 로그인하지 못해서, 다시 해 주세요.';
+const KAKAO_FAILED = '카카오 로그인이 잘 안 됐어요, 한 번 더 눌러 주세요.';
 
 const kakaoConfirm = (p: Page) => p.getByRole('button', { name: '카카오로 확인하기', exact: true });
 const getCode = (p: Page) => p.getByRole('button', { name: /^인증번호 받기/ });
