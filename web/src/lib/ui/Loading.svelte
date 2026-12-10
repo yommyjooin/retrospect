@@ -1,27 +1,30 @@
 <!--
-  불러오는 중(flow-01-entry.md 1-1·1-2, flows 1-A): 밤하늘 바탕만, 글자 없음. 1초가 넘으면 한 줄.
+  화면 전체 기다림. 바탕만 두고 글자는 없다. `label`이 있으면 `delay`ms가 지난 뒤 한 줄을 띄운다.
+  `label`이 없으면 스크린리더에게만 `srLabel`을 읽힌다. 어느 화면·오브제도 모른다(frontend.md 1절).
+  바탕 `background`는 CSS 값이다. 기본은 색 테마의 `--bg2`이고, 밤하늘이 필요하면 부르는 쪽이 넘긴다.
 -->
 <script lang="ts">
-	import { SKY } from '#lib/scene/palette.js';
-	import { messages } from './messages';
-
-	/** `quiet`: 1초가 넘어도 글자를 띄우지 않는다(웹 첫 주소의 세션 확인 중, flows 1-C) */
-	let { quiet = false }: { quiet?: boolean } = $props();
+	let {
+		label,
+		delay = 1000,
+		srLabel = '불러오는 중',
+		background = 'var(--bg2)'
+	}: { label?: string; delay?: number; srLabel?: string; background?: string } = $props();
 	let late = $state(false);
 
 	$effect(() => {
-		if (quiet) return;
-		const timer = setTimeout(() => (late = true), 1000);
+		if (!label) return;
+		const timer = setTimeout(() => (late = true), delay);
 		return () => clearTimeout(timer);
 	});
 </script>
 
-<main class="sky" style:background={SKY} aria-busy="true">
-	{#if quiet}<p class="sr" role="status">불러오는 중</p>{:else if late}<p>{messages.loading}</p>{/if}
+<main class="loading" style:background aria-busy="true">
+	{#if !label}<p class="sr" role="status">{srLabel}</p>{:else if late}<p>{label}</p>{/if}
 </main>
 
 <style>
-	.sky {
+	.loading {
 		min-height: 100dvh;
 		display: flex;
 		align-items: center;

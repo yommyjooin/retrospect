@@ -26,7 +26,9 @@
 		showLoginNotice,
 		takeKakaoRootHandoff
 	} from '#lib/features/auth/index.js';
-	import { CodeEntry, Loading } from '#lib/features/season/index.js';
+	import { SKY } from '#lib/scene/index.js';
+	import Loading from '#lib/ui/Loading.svelte';
+	import { CodeEntry } from '#lib/features/season/index.js';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let pushed = false;
@@ -150,7 +152,7 @@
 {:else if view === 'signed-in'}
 	<CodeEntry oncreate={newSeason} />
 {:else}
-	<Loading quiet />
+	<Loading background={SKY} />
 {/if}
 <!-- 로그인한 뒤·시즌을 지운 뒤·계정을 지운 뒤 토스트(#171, #211) -->
 <NoticeToast />

@@ -7,7 +7,8 @@
 	import { resolve } from '$app/paths';
 	import { DeleteAccount, deleteMessages } from '#lib/features/account/index.js';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
-	import { Loading } from '#lib/features/season/index.js';
+	import { SKY } from '#lib/scene/index.js';
+	import Loading from '#lib/ui/Loading.svelte';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 
 	let ready = $state(false);
@@ -37,5 +38,5 @@
 {#if ready}
 	<DeleteAccount onquit={() => void goto(resolve('/'))} ondone={done} onunauthorized={unauthorized} />
 {:else}
-	<Loading />
+	<Loading background={SKY} />
 {/if}
