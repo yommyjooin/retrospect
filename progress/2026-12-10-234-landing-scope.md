@@ -1,5 +1,17 @@
 # 2026-12-10 — 로그인만 있는 첫 화면 범위와 시기 (#234) (PM)
 
+## 3. 남은 확인 셋 반영
+
+- **한 일**: 대표 답 "1 A, 2 추천, 3 맞음"을 `mobile-a4.md` "12-10 대표 결정 4"에 기록했다. planner가 flows 00·01·04·07·14·16·17·18·부록·how-to-read에 옮겼다. 로드맵 6a를 "12/25 반드시"로, 용어집의 Q1-234e 표시를 대표 확인으로 바꿨다.
+- **결정**: Q14-234f A(`GET /seasons`가 함께한 시즌도 준다, 12/25 전). C-234c 탭 제목 "로그인 · Retrospect"(#219를 덮음). Q1-234e B 대표 확인. 남은 ❓ 0개.
+- **남은 일**:
+  - 새 이슈: `GET /seasons` 넓히기 계약 변경(`/feature`, backend-dev → test-designer → 구현). 함께한 시즌 카드의 칸은 계약에서 정한다(추천: 이름, 공개일, 초대 코드, 시즌 단계, 내가 주인인지).
+  - 새 이슈: 웹 첫 주소 화면·코드 화면 분리·시즌 탭·읽기 시트 로그인 링크(test-designer가 C-234a 테스트와 `titles.e2e.ts`를 먼저 고친 뒤 frontend-dev).
+  - content-writer 문구, designer 시안(1-C "남은 일").
+  - `features.json` 항목(C-234b, PM).
+- **막힌 것**: 없음.
+- **다음 시작점**: `docs/design/flows/01-entry.md` 1-C, `docs/design/flows/14-season-list.md`, `docs/design/flows/17-conflicts.md` C-40·C-234a·C-234c.
+
 ## 2. 대표 답 반영
 
 - **한 일**:
