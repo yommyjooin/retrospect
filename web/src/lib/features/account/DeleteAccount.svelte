@@ -428,12 +428,6 @@
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
 	}
-	.btn.line {
-		min-height: 48px;
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
-	}
 	.btn:disabled {
 		background: transparent;
 		border-style: dashed;

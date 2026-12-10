@@ -251,17 +251,6 @@
 		padding-bottom: 0;
 	}
 	/* 보조 버튼(12-04 선택지 2-A): 종이색, 먹 테두리, 그림자 없음, 52px */
-	.btn.line {
-		width: 100%;
-		min-height: 52px;
-		padding: 0 16px;
-		border: 2px solid var(--line);
-		border-radius: var(--r);
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
-		cursor: pointer;
-	}
 	.invite {
 		margin: 20px 0 24px;
 	}

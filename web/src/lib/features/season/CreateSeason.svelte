@@ -721,14 +721,6 @@
 		color: var(--cta-ink);
 		box-shadow: var(--shadow);
 	}
-	.btn.line {
-		background: var(--paper);
-		color: var(--ink);
-	}
-	.addq {
-		min-height: 52px;
-		font: var(--t-button-s);
-	}
 	.btn.danger {
 		background: var(--err);
 		color: #fff;

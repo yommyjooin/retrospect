@@ -1,0 +1,44 @@
+/* 보조 버튼·작은 버튼·글자 링크 공용 모양(system.md 5-1 버튼 표). 화면마다 높이·글자를 따로 두지 않는다.
+   화면의 scoped `.btn`(0,2,0)보다 높게 `button.btn.line`(0,2,1)로 쓴다. 꺼진 모양은 화면의 `.btn:disabled`가 덮는다. */
+button.btn.line,
+a.btn.line {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	width: 100%;
+	min-height: 52px;
+	padding: 0 16px;
+	border: 2px solid var(--line);
+	border-radius: var(--r);
+	background: var(--paper);
+	color: var(--ink);
+	box-shadow: none;
+	font: var(--t-button);
+	cursor: pointer;
+}
+
+button.btn.line.sm,
+a.btn.line.sm {
+	flex: none;
+	width: auto;
+	min-height: 48px;
+	font: var(--t-button-s);
+}
+
+/* 글자 링크: 누르는 영역 48px. 색은 화면 바탕이 정한 --tx-link */
+.tlink,
+button.btn.ghost {
+	display: inline-flex;
+	align-items: center;
+	flex: none;
+	min-width: 48px;
+	min-height: 48px;
+	border: 0;
+	background: none;
+	color: var(--tx-link);
+	font: var(--t-button-s);
+	text-decoration: underline;
+	text-underline-offset: 3px;
+	cursor: pointer;
+}

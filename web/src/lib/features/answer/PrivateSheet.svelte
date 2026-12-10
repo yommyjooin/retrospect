@@ -68,10 +68,4 @@
 		box-shadow: var(--shadow-press);
 		transform: translateY(3px);
 	}
-	.btn.line {
-		min-height: 52px;
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-button-s);
-	}
 </style>
