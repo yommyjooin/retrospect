@@ -137,8 +137,8 @@ def test_the_extension_check_comes_before_address_rewriting(app: ReportsApp) -> 
             f"{SITE}/_app/immutable/nodes/0.a1B2.js:7:8",
         ),
         (
-            f"{SITE}/_app/immutable/chunks/aB3dEfGhIjKlMnOpQrStU.js:1234:5678",
-            f"{SITE}/_app/immutable/chunks/aB3dEfGhIjKlMnOpQrStU.js:1234:5678",
+            f"{SITE}/_app/immutable/chunks/A1b2C3d4.js:1234:5678",
+            f"{SITE}/_app/immutable/chunks/A1b2C3d4.js:1234:5678",
         ),
         (f"{OTHER_SITE}{APP_A}:1:2", f"{OTHER_SITE}{APP_A}:1:2"),
         (f"{SITE}{APP_A}", f"{SITE}{APP_A}"),

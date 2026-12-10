@@ -3,10 +3,12 @@
 
 - 우리 출처(`WEB_ORIGINS`)의 주소는 쿼리·해시를 뗀 경로가 아래 둘 중 하나와 **전체가 같을 때만**
   남는다(쿼리·해시는 지운다). 아니면 `/_app/`으로 시작해도 `<self>`다.
-  빌드 파일 `^/_app/immutable/(?:entry|chunks|nodes|assets)/[A-Za-z0-9_-]{1,40}
-  (?:\\.[A-Za-z0-9_-]{1,40}){0,2}\\.(?:js|mjs|css)$`,
+  빌드 파일 `^/_app/immutable/(?:entry|chunks|nodes|assets)/[A-Za-z0-9_-]{1,20}
+  (?:\\.[A-Za-z0-9_-]{1,20}){0,2}\\.(?:js|mjs|css)$`,
   고정 파일 `^/_app/(?:version\\.json|env\\.js)$`.
-- 빌드 파일은 경로 안에 유니코드 십진 숫자 4개 이상이 이어진 곳이 없어야 한다(있으면 `<self>`).
+- 빌드 파일은 경로 안에 ASCII 숫자 4개 이상이 이어진 곳이 없어야 한다(있으면 `<self>`).
+- 이름 조각은 20글자까지다. 21글자 이상 토큰 모양은 `<self>`다.
+- 쿼리·해시는 판단 전에 뗀다(빈 `?`도 지운다). 숫자 검사도 뗀 경로에만 한다.
 - `$`는 문자열 끝, 글자는 ASCII다. 위치(`:줄:열`)는 `<self>`가 되어도, 남아도 그대로다.
 
 테스트 앱의 `WEB_ORIGINS`는 `https://retro.dogu.im`와 `https://retro.example.com`이다.
@@ -36,11 +38,11 @@ OTHER_SITE = "https://retro.example.com"
 
 # 계약 정규식을 그대로 옮긴 판단 기준(성질 테스트용).
 BUILD_FILE = re.compile(
-    r"/_app/immutable/(?:entry|chunks|nodes|assets)/[A-Za-z0-9_-]{1,40}"
-    r"(?:\.[A-Za-z0-9_-]{1,40}){0,2}\.(?:js|mjs|css)"
+    r"/_app/immutable/(?:entry|chunks|nodes|assets)/[A-Za-z0-9_-]{1,20}"
+    r"(?:\.[A-Za-z0-9_-]{1,20}){0,2}\.(?:js|mjs|css)"
 )
 FIXED_FILE = re.compile(r"/_app/(?:version\.json|env\.js)")
-DIGIT_RUN = re.compile(r"\d{4,}")  # str 패턴의 `\d`는 유니코드 Nd다
+DIGIT_RUN = re.compile(r"[0-9]{4,}")
 
 
 def path_is_kept(path: str) -> bool:
@@ -97,8 +99,8 @@ def test_contract_example_version_json_is_kept(app: ReportsApp) -> None:
         "/_app/immutable/assets/app.Bc_d.css",
         "/_app/immutable/chunks/x.mjs",
         "/_app/immutable/chunks/a.b.c.js",
-        "/_app/immutable/chunks/" + "a" * 40 + ".js",
-        "/_app/immutable/chunks/a." + "b" * 40 + "." + "c" * 40 + ".js",
+        "/_app/immutable/chunks/" + "a" * 20 + ".js",
+        "/_app/immutable/chunks/" + "a" * 20 + "." + "b" * 20 + "." + "c" * 20 + ".js",
         "/_app/immutable/chunks/A123b.js",
         "/_app/immutable/chunks/1.2.3.js",
         "/_app/immutable/chunks/_.js",
@@ -114,8 +116,8 @@ def test_contract_example_version_json_is_kept(app: ReportsApp) -> None:
         "assets_css",
         "mjs",
         "two_extra_segments",
-        "name_40",
-        "segments_40",
+        "name_20",
+        "segments_20",
         "three_digits_in_a_row",
         "digits_split_by_dots",
         "underscore_name",
@@ -160,8 +162,11 @@ def test_a_kept_build_file_on_the_second_web_origin_is_kept(app: ReportsApp) -> 
         "/_app/immutable/other/x.js",
         "/_app/mutable/chunks/x.js",
         "/_app/immutable/chunks/a.b.c.d.js",
-        "/_app/immutable/chunks/" + "a" * 41 + ".js",
-        "/_app/immutable/chunks/a." + "b" * 41 + ".js",
+        "/_app/immutable/chunks/" + "a" * 21 + ".js",
+        "/_app/immutable/chunks/a." + "b" * 21 + ".js",
+        "/_app/immutable/chunks/a.b." + "c" * 21 + ".js",
+        "/_app/immutable/chunks/aB3dEfGhIjKlMnOpQrStU.js",
+        "/_app/immutable/entry/start.aB3dEfGhIjKlMnOpQrStU.js",
         "/_app/immutable/chunks/../../i/K7MQ-XP2R.js",
         "/_app/immutable/chunks/./x.js",
         "/_app/immutable/chunks/%2e%2e.js",
@@ -208,8 +213,11 @@ def test_a_kept_build_file_on_the_second_web_origin_is_kept(app: ReportsApp) -> 
         "unknown_kind_dir",
         "not_immutable",
         "three_extra_segments",
-        "name_41",
-        "segment_41",
+        "name_21",
+        "segment_21",
+        "last_segment_21",
+        "token_name_21",
+        "token_segment_21",
         "dot_dot_to_invite",
         "dot_segment",
         "percent_dots",
@@ -406,6 +414,8 @@ _PIECES = [
     "%2e",
     "~",
     "".join(chr(0x0661 + d) for d in range(4)),
+    "aB3dEfGhIj",
+    "aB3dEfGhIjK",
     chr(0xD55C),
 ]
 app_paths = st.lists(st.sampled_from(_PIECES), min_size=1, max_size=10).map(
