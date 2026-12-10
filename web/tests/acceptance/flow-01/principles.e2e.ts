@@ -80,7 +80,14 @@ test('link_error_offline_and_first_address_screens_meet_touch_text_and_no_placeh
 	await expect(page.getByRole('button', { name: '다시 시도하기', exact: true })).toBeVisible();
 	await check(page, '연결 끊김');
 
+	// 로그인 전 `/`는 웹 첫 주소 화면(로그인 버튼). 코드 칸은 "코드로 들어가기" 뒤(flows 1-C 화면 순서 2·6, #211)
 	await page.goto('/');
-	await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
+	await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
 	await check(page, '첫 주소');
+	await page
+		.getByRole('link', { name: '코드로 들어가기', exact: true })
+		.or(page.getByRole('button', { name: '코드로 들어가기', exact: true }))
+		.click();
+	await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
+	await check(page, '코드로 들어가기');
 });

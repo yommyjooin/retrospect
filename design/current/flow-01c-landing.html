@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>흐름 01 · 1-C 웹 첫 주소 화면 (처음 온 사람) · 시안</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+/* ===== 흐름 01 · 1-C 웹 첫 주소 화면 전용 (이슈 #211). 색·글자는 a4-base 토큰만 쓴다 ===== */
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+button{font-family:inherit;cursor:pointer}
+input{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.page-t{width:min(1280px,100%);text-align:center;font:700 17px/1.4 var(--f-body);color:#FFFFFF}
+.page-s{width:min(880px,100%);text-align:center;font-size:14px;line-height:1.5;color:#D2CEDB;margin-top:-6px}
+.gal{display:flex;flex-wrap:wrap;gap:28px 24px;justify-content:center;width:100%}
+.cell{display:flex;flex-direction:column;gap:8px;align-items:center}
+.cap{max-width:390px;text-align:center;font-size:14px;line-height:1.5;color:#D2CEDB}
+.cap b{color:#FFFFFF}
+.cell.wide .cap{max-width:1000px}
+.phone.wide{width:1280px;height:760px}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.ibtn svg{image-rendering:pixelated}
+.btn svg{image-rendering:pixelated}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.cta .btn+.btn{margin-top:10px}
+.btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none;height:52px}
+.btn.line:active{transform:translateY(2px);box-shadow:none}
+.paper .btn.line,.sheet .btn.line,.card .btn.line{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.kick{display:block;font:var(--t-pixel);color:var(--on-bg-sub);margin-bottom:6px}
+.brand::after{content:var(--brand-name)}
+.lead{font:var(--t-body);color:var(--tx-sub)}
+.hd{flex:none;padding:2px var(--pad) 8px}
+.ehd{padding-top:40px}
+.htitle.s{font:var(--t-screen)}
+.flab{display:block;font:var(--t-label);color:var(--tx);margin:20px 0 8px}
+.tlink{min-height:48px;min-width:48px;padding:0 16px;display:inline-flex;align-items:center;justify-content:center;color:var(--on-bg);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer}
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:var(--err);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:var(--t-error)}
+.errtag svg{flex:none;margin-top:5px}
+.codew{position:relative;width:100%}
+.codein{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text;z-index:1}
+.cbox{display:flex;align-items:center;gap:6px}
+.cbox span{flex:1;min-width:0;height:56px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;font:700 22px/1 var(--f-body);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
+.codew:focus-within .cbox span.cur,.cbox span.cur{box-shadow:0 0 0 3px var(--cta)}
+.cdash{flex:none;width:18px;text-align:center;font:700 22px/1 var(--f-body);font-style:normal;color:var(--on-bg)}
+.errslot{min-height:0}
+.ptoast{position:absolute;left:var(--pad);right:var(--pad);bottom:var(--toast-bottom,120px);z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center}
+
+/* 웹 첫 주소 화면: 밤하늘 위 엽서 한 장. 폭이 넓어도 가운데 한 줄 칸(.col)만 넓어진다 */
+.land{flex:1;min-height:0;position:relative;display:flex;flex-direction:column;align-items:center}
+.col{width:100%;max-width:440px;flex:1;min-height:0;display:flex;flex-direction:column;padding:0 var(--pad)}
+.sky{position:absolute;inset:0;pointer-events:none}
+.sky i{position:absolute;width:4px;height:4px;background:var(--on-bg-sub);opacity:.8}
+.sky i.g{background:var(--accent);opacity:1}
+.hero{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 28px}
+.hero .mark{margin-bottom:20px}
+.hero .mark svg{image-rendering:pixelated}
+.hero .lead{margin-top:10px}
+/* 엽서: 종이 카드. 우표는 장식(스크린리더가 읽지 않는다) */
+.post{position:relative;flex:none;padding:36px 20px 16px}
+.stamp{position:absolute;top:-22px;right:16px;width:44px;height:52px;display:grid;place-items:center;background:var(--gold);border:2px dashed var(--ink);border-radius:4px;transform:rotate(4deg)}
+.post .btn{margin-top:0}
+.post .btn+.btn{margin-top:10px}
+.post .note{font:var(--t-meta);color:var(--tx-meta);text-align:center;margin-top:12px}
+.after{flex:none;display:flex;justify-content:center;padding:6px 0 20px}
+.wide .col{max-width:480px}
+.wide .hero{padding-bottom:36px}
+
+.back{padding:0 8px}
+.entry .col{max-width:440px;padding:0}
+.wide .entry-body{max-width:480px;margin:0 auto;width:100%}
+.entry-body{flex:1;min-height:0;padding:0 var(--pad)}
+.wrapcta{width:100%;max-width:480px;margin:0 auto}
+
+</style>
+</head>
+<body>
+<h1 class="page-t">흐름 01 · 1-C 웹 첫 주소(/) — 처음 온 사람의 화면 (이슈 #211)</h1>
+<p class="page-s">명세 <code>docs/design/flows/01-entry.md</code> 1-C의 추천 기본값(대표 확인 전). 눌러 보는 시안이 아니라 정지 화면 8장이다.</p>
+<div class="gal">
+<figure class="cell" style="margin:0"><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><main class="land"><div class="sky" aria-hidden="true"><i style="left:14%;top:12%"></i><i style="left:70%;top:22%"></i><i class="g" style="left:40%;top:30%"></i><i style="left:88%;top:8%"></i><i style="left:8%;top:34%"></i><i style="left:62%;top:26%"></i></div><div class="col">
+<header class="hero"><div class="mark" data-art="env,6"></div><h1 class="htitle s">잠시 멈춰서 돌아보면, 무엇이 떠오르나요?</h1><p class="lead">질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.</p></header>
+<section class="card post" aria-label="로그인"><div class="stamp" aria-hidden="true" data-art="tree,3"></div>
+<button class="btn primary" type="button"><span data-art="phonepx,2"></span>휴대폰 번호로 로그인</button>
+<button class="btn line" type="button"><span data-art="kakao,2"></span>카카오로 로그인</button>
+<p class="note">처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.</p></section>
+<div class="after"><button class="tlink" type="button">코드로 들어가기</button></div>
+</div></main></div><figcaption class="cap"><b>1. 웹 첫 주소 · 처음 온 사람</b><br>번호 로그인이 주 버튼, 카카오는 같은 크기의 보조(4-1과 같은 모양). 두 계정 안내는 엽서 맨 아래 작은 글자. "코드로 들어가기"는 엽서 밖 글자 링크. "새 시즌 만들기"·아래 탭·숫자 없음.</figcaption></figure><figure class="cell" style="margin:0"><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><main class="land"><div class="sky" aria-hidden="true"><i style="left:14%;top:12%"></i><i style="left:70%;top:22%"></i><i class="g" style="left:40%;top:30%"></i><i style="left:88%;top:8%"></i><i style="left:8%;top:34%"></i><i style="left:62%;top:26%"></i></div><div class="col">
+<header class="hero"><div class="mark" data-art="env,6"></div><h1 class="htitle s">잠시 멈춰서 돌아보면, 무엇이 떠오르나요?</h1><p class="lead">질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.</p></header>
+<section class="card post" aria-label="로그인"><div class="stamp" aria-hidden="true" data-art="tree,3"></div>
+<button class="btn primary" type="button"><span data-art="phonepx,2"></span>휴대폰 번호로 로그인</button>
+<button class="btn line" type="button"><span data-art="kakao,2"></span>카카오로 로그인</button>
+<div class="errtag" role="alert"><span data-art="warn,2"></span><span>카카오 로그인이 실패했어요. 다시 시도해 주세요.</span></div><p class="note">처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.</p></section>
+<div class="after"><button class="tlink" type="button">코드로 들어가기</button></div>
+</div></main></div><figcaption class="cap"><b>2. 카카오 실패</b><br>카카오 버튼 바로 아래 오류 자리에 문장 한 줄(role="alert"). 취소로 돌아오면 이 문장 없이 1번 그대로.</figcaption></figure><figure class="cell" style="margin:0"><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><main class="land" aria-busy="true"><div class="sky" aria-hidden="true"><i style="left:14%;top:12%"></i><i style="left:70%;top:22%"></i><i class="g" style="left:40%;top:30%"></i><i style="left:88%;top:8%"></i><i style="left:8%;top:34%"></i><i style="left:62%;top:26%"></i></div><p class="sr" role="status">불러오는 중</p></main></div><figcaption class="cap"><b>3. 세션 확인 중</b><br>바탕(밤하늘)만. 글자·버튼 없음. 스크린리더에만 "불러오는 중".</figcaption></figure><figure class="cell" style="margin:0"><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="top" aria-hidden="true"></div>
+<div class="hd ehd" style=""><span class="kick brand" aria-hidden="true"></span><h1 class="htitle s">코드로 들어가기</h1></div>
+<div class="entry-body"><label class="flab" for="c4">초대 코드</label><div class="codew"><input class="codein" id="c4" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="초대 코드"><div class="cbox" aria-hidden="true"><span class="cur"></span><span></span><span></span><span></span><i class="cdash">-</i><span></span><span></span><span></span><span></span></div></div><div class="errslot"></div></div>
+<div class="cta wrapcta"><button class="btn primary" type="button">들어가기</button><button class="btn line" type="button">새 시즌 만들기</button></div><div class="ptoast" role="status" style="--toast-bottom:176px">로그인했어요</div></div><figcaption class="cap"><b>4. 로그인한 사람의 /</b><br>코드로 들어가기 + 보조 "새 시즌 만들기"(지금 웹 화면 그대로). 로그인 직후에만 토스트 "로그인했어요".</figcaption></figure><figure class="cell" style="margin:0"><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="top back"><button class="ibtn" type="button" aria-label="뒤로"><span data-art="back,3,cur"></span></button></div>
+<div class="hd ehd" style="padding-top:8px"><span class="kick brand" aria-hidden="true"></span><h1 class="htitle s">코드로 들어가기</h1></div>
+<div class="entry-body"><label class="flab" for="c5">초대 코드</label><div class="codew"><input class="codein" id="c5" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="초대 코드"><div class="cbox" aria-hidden="true"><span class="cur"></span><span></span><span></span><span></span><i class="cdash">-</i><span></span><span></span><span></span><span></span></div></div><div class="errslot"></div></div>
+<div class="cta wrapcta"><button class="btn primary" type="button">들어가기</button></div></div><figcaption class="cap"><b>5. 처음 온 사람이 "코드로 들어가기"를 누름</b><br>← 있음, "새 시즌 만들기" 없음. 같은 주소 /(shallow 기록). ← 또는 뒤로 가기 → 1번.</figcaption></figure>
+</div>
+<div class="gal">
+<figure class="cell wide" style="margin:0"><div class="phone theme-night wide"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><main class="land"><div class="sky" aria-hidden="true"><i style="left:14%;top:12%"></i><i style="left:70%;top:22%"></i><i class="g" style="left:40%;top:30%"></i><i style="left:88%;top:8%"></i><i style="left:8%;top:34%"></i><i style="left:62%;top:26%"></i></div><div class="col">
+<header class="hero"><div class="mark" data-art="env,6"></div><h1 class="htitle s">잠시 멈춰서 돌아보면, 무엇이 떠오르나요?</h1><p class="lead">질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.</p></header>
+<section class="card post" aria-label="로그인"><div class="stamp" aria-hidden="true" data-art="tree,3"></div>
+<button class="btn primary" type="button"><span data-art="phonepx,2"></span>휴대폰 번호로 로그인</button>
+<button class="btn line" type="button"><span data-art="kakao,2"></span>카카오로 로그인</button>
+<p class="note">처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.</p></section>
+<div class="after"><button class="tlink" type="button">코드로 들어가기</button></div>
+</div></main></div><figcaption class="cap"><b>6. 넓은 웹 폭 1280 · 처음 온 사람</b><br>가운데 한 줄 칸만 480으로 넓어지고 양옆은 밤하늘. 버튼 높이·글자 크기는 그대로(작은 화면과 같은 부품).</figcaption></figure><figure class="cell wide" style="margin:0"><div class="phone theme-night wide"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="top" aria-hidden="true"></div>
+<div class="hd ehd" style=""><span class="kick brand" aria-hidden="true"></span><h1 class="htitle s">코드로 들어가기</h1></div>
+<div class="entry-body"><label class="flab" for="c7">초대 코드</label><div class="codew"><input class="codein" id="c7" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="초대 코드"><div class="cbox" aria-hidden="true"><span class="cur"></span><span></span><span></span><span></span><i class="cdash">-</i><span></span><span></span><span></span><span></span></div></div><div class="errslot"></div></div>
+<div class="cta wrapcta"><button class="btn primary" type="button">들어가기</button><button class="btn line" type="button">새 시즌 만들기</button></div></div><figcaption class="cap"><b>7. 넓은 웹 폭 1280 · 로그인한 사람</b><br>같은 칸 규칙.</figcaption></figure><figure class="cell wide" style="margin:0"><div class="phone theme-night wide"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="top back"><button class="ibtn" type="button" aria-label="뒤로"><span data-art="back,3,cur"></span></button></div>
+<div class="hd ehd" style="padding-top:8px"><span class="kick brand" aria-hidden="true"></span><h1 class="htitle s">코드로 들어가기</h1></div>
+<div class="entry-body"><label class="flab" for="c8">초대 코드</label><div class="codew"><input class="codein" id="c8" type="text" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go" aria-label="초대 코드"><div class="cbox" aria-hidden="true"><span class="cur"></span><span></span><span></span><span></span><i class="cdash">-</i><span></span><span></span><span></span><span></span></div></div><div class="errslot"></div></div>
+<div class="cta wrapcta"><button class="btn primary" type="button">들어가기</button></div></div><figcaption class="cap"><b>8. 넓은 웹 폭 1280 · 코드로 들어가기(처음 온 사람)</b><br></figcaption></figure>
+</div>
+<script>
+var P={K:"#141414",W:"#FFFFFF",w:"#FFF6E0",R:"#D7263D",Y:"#F5C842",l:"#CFE6F5"};
+var M={
+ env:["KKKKKKKKKKKK","KKwwwwwwwwKK","KwKwwwwwwKwK","KwwKwwwwKwwK","KwwwKRRKwwwK","KwwwwRRwwwwK","KwwwwwwwwwwK","KKKKKKKKKKKK"],
+ phonepx:["KKKKKKK","KlllllK","KlllllK","KlllllK","KlllllK","KlllllK","KKKKKKK","KKKWKKK","KKKKKKK"],
+ kakao:["..KKKKKK..",".KKKKKKKK.","KKKKKKKKKK","KKKKKKKKKK",".KKKKKKKK.","..KKKKKK..","..KK......",".K........"],
+ warn:["...R...","..RRR..","..RWR..",".RRWRR.",".RRRRR.","RRRWRRR","RRRRRRR"],
+ tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],
+ back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."]
+};
+function art(n,px,cur){var m=M[n],r="";for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++){var c=m[y][x];if(c===".")continue;
+ r+='<rect x="'+x*px+'" y="'+y*px+'" width="'+px+'" height="'+px+'" fill="'+(cur&&c==="K"?"currentColor":P[c])+'"/>';}
+ return '<svg width="'+m[0].length*px+'" height="'+m.length*px+'" viewBox="0 0 '+m[0].length*px+' '+m.length*px+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+document.querySelectorAll("[data-art]").forEach(function(e){var a=e.dataset.art.split(",");e.innerHTML=art(a[0],+a[1],a[2]==="cur");});
+</script>
+</body>
+</html>

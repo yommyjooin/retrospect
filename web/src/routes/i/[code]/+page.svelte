@@ -41,6 +41,9 @@
 	} from '#lib/features/answer/index.js';
 	import { auth, checkSession, LoginSheet, markLoggedOut, takeKakaoHandoff } from '#lib/features/auth/index.js';
 	import { tick } from 'svelte';
+	import Loading from '#lib/ui/Loading.svelte';
+	import Offline from '#lib/ui/Offline.svelte';
+	import { SKY } from '#lib/scene/index.js';
 	import {
 		findOwnedSeason,
 		InviteSheet,
@@ -49,13 +52,12 @@
 		ownerYard,
 		type SeasonVisibility,
 		LinkError,
-		Loading,
 		loadInvite,
 		loadViewer,
 		markRevealSeen,
 		normalizeInviteCode,
 		revealDay,
-		Offline,
+		seasonMessages,
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
@@ -517,11 +519,11 @@
 </svelte:head>
 
 {#if view === 'loading'}
-	<Loading />
+	<Loading label={seasonMessages.loading} background={SKY} />
 {:else if view === 'link_error'}
 	<LinkError />
 {:else if view === 'load_failed'}
-	<Offline reason={failure} onretry={() => void enter(page.params.code ?? '')} />
+	<Offline title={seasonMessages.loadFailedTitle} reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
 	{#if revealed}
 		<RevealedYard

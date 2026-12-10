@@ -25,10 +25,15 @@ export const exactly = (t: string) => new RegExp(`^\\s*${t.replace(/[.*+?^${}()|
 /** 글이 정확히 이것인 role=alert(칸 아래 오류) */
 export const alertExactly = (p: Page, text: string) => p.getByRole('alert').filter({ hasText: exactly(text) });
 
-/** 첫 주소(로그인 전)를 열고 코드 칸이 보일 때까지 */
+/**
+ * 첫 주소(로그인 전)를 열고 보조 링크 "코드로 들어가기"를 눌러 코드 칸이 보일 때까지.
+ * 로그인 전 `/`는 웹 첫 주소 화면이고 코드 칸은 링크를 누른 뒤 같은 `/`에 열린다(flows 1-C 화면 순서 6, #211).
+ */
 export async function openFirstAddress(page: Page): Promise<void> {
 	await page.goto('/');
+	await enterByCode(page).click();
 	await expect(codeField(page)).toBeVisible();
+	expect(pathOf(page)).toBe('/');
 }
 
 /** 지금 주소의 경로 */

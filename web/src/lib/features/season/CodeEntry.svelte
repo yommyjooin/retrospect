@@ -7,19 +7,20 @@
   - 429: 칸 아래 기다림 꼬리표(시각 없음), "들어가기"는 켜 둔다. 저절로 다시 보내지 않는다(PM 결정 #192 4)
   - 끊김·서버 오류: 화면 그대로, 토스트(흐름 01 문구 27·28) + "다시 시도하기"(PM 결정 #192 3)
   다시 치면 오류·기다림·토스트가 사라진다(PM 결정 #192 6).
-  "새 시즌 만들기"는 oncreate를 부른다(로그인·만들기 흐름은 routes/+page.svelte, #171).
+  "새 시즌 만들기"는 oncreate를 부른다(로그인·만들기 흐름은 routes/+page.svelte, #171). oncreate가 없으면 그리지 않는다.
+  ←는 onback이 있을 때만(처음 온 사람이 웹 첫 주소에서 연 코드 화면, flows 1-C 화면 순서 6, #211).
 -->
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BoxedInput from '#lib/ui/BoxedInput.svelte';
-	import { commonMessages } from '#lib/ui/messages.js';
+	import { commonMessages, failureLine, type LoadFailure } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
-	import { enterInvite, normalizeInviteCode, type LoadFailure } from './invite';
+	import { enterInvite, normalizeInviteCode } from './invite';
 	import { INVITE_CODE_GROUPS, INVITE_CODE_LENGTH, inviteCodeValue, invitePastePiece } from './inviteCode';
 	import { messages } from './messages';
 
-	let { oncreate }: { oncreate: () => void } = $props();
+	let { oncreate, onback }: { oncreate?: () => void; onback?: () => void } = $props();
 
 	let value = $state('');
 	let error = $state('');
@@ -63,6 +64,13 @@
 </script>
 
 <main class="screen surface-paper">
+	{#if onback}
+		<button type="button" class="back" aria-label={messages.back} onclick={onback}>
+			<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
+				><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
+			>
+		</button>
+	{/if}
 	<ScreenHead title={messages.codeTitle} />
 	<form class="form" onsubmit={submit} novalidate>
 		<BoxedInput
@@ -82,12 +90,14 @@
 			{wait}
 		/>
 		<button type="submit" class="btn primary" disabled={busy}>{messages.enter}</button>
-		<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
+		{#if oncreate}
+			<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
+		{/if}
 	</form>
 	<div class="toast-zone" role="status">
 		{#if failed}
 			<div class="toast">
-				<p>{failed === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+				<p>{failureLine(failed)}</p>
 				<button type="button" class="retry" onclick={enter} disabled={busy}>{commonMessages.retry}</button>
 			</div>
 		{/if}
@@ -103,6 +113,20 @@
 		padding: 56px var(--pad) var(--pad);
 		background: var(--paper);
 		color: var(--tx);
+	}
+	/* ←: 누르는 영역 48×48, 화면 위 가장자리에 붙인다(시안 5번) */
+	.back {
+		align-self: flex-start;
+		width: 48px;
+		height: 48px;
+		margin: -32px 0 -16px -12px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 0;
+		background: none;
+		color: var(--ink);
+		cursor: pointer;
 	}
 	.form {
 		display: flex;

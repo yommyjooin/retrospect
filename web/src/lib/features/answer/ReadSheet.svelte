@@ -18,6 +18,7 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { commonMessages } from '#lib/ui/messages.js';
 	import { messages } from './messages';
 	import { peopleOrder, readingOrder, type ReadAnswer } from './read';
 
@@ -198,7 +199,7 @@
 			{:else if answersState === 'failed'}
 				<div class="fail">
 					<p role="alert">{messages.answersFailed}</p>
-					<button type="button" class="btn line" onclick={onretry}>{messages.retry}</button>
+					<button type="button" class="btn line" onclick={onretry}>{commonMessages.retry}</button>
 				</div>
 			{:else}
 				<div class="rows" class:settling={answersState === 'loading'} aria-busy={answersState === 'loading'}>

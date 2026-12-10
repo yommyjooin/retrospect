@@ -15,7 +15,6 @@ export const messages = {
 	rowPrivate: (q: string) => `${q}, 나만 보는 내 답 열기`,
 	/** 39·29: [질문] 칸을 불러오지 못함(2-6) */
 	questionsFailed: '질문을 불러오지 못했어요.',
-	retry: '다시 시도하기',
 	me: '나',
 	/** 4: [함께한 사람] 남기기 전(12-06 9차) */
 	peopleBeforeLeave: '답을 하나 남기면 함께한 사람이 보여요.',

@@ -8,7 +8,6 @@ import { installApi, OWNER_ICON, type Call, type FakeApi, type Reply } from '../
 import {
 	alertWith,
 	anyStatusText,
-	newSeasonEntry,
 	nicknameField,
 	startWithName,
 	STEP1,
@@ -25,7 +24,7 @@ const PREVIEW = {
 };
 const NOT_DELETED = '아직 아무것도 지워지지 않았어요.';
 const MISMATCH = '다른 카카오 계정이라서, 지우지 않았어요.';
-const KAKAO_FAILED = '카카오로 로그인하지 못해서, 다시 해 주세요.';
+const KAKAO_FAILED = '카카오 로그인이 실패했어요. 다시 시도해 주세요.';
 
 const kakaoConfirm = (p: Page) => p.getByRole('button', { name: '카카오로 확인하기', exact: true });
 const getCode = (p: Page) => p.getByRole('button', { name: /^인증번호 받기/ });
@@ -143,7 +142,8 @@ test.describe('계정 삭제: 카카오 계정', () => {
 		}));
 		await kakaoConfirm(page).click();
 		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
-		await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
+		// 처음 온 사람의 `/`: 웹 첫 주소 화면(코드 칸이 아니라 로그인 버튼, flows 1-C)
+		await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
 		await expect(anyStatusText(page).filter({ hasText: '계정을 지웠어요' })).toHaveCount(0);
 		expect(api.callsTo('POST /me/delete/kakao')).toHaveLength(1);
 	});
@@ -191,8 +191,8 @@ test.describe('시즌 만들기: 카카오 로그인', () => {
 		kakaoAccount(api);
 		kakaoStart(api, back);
 		if (login) api.on('POST /auth/kakao/login', (_c, a) => login(a));
-		await page.goto('/');
-		await newSeasonEntry(page).click();
+		// 처음 온 사람의 `/`에는 "새 시즌 만들기"가 없다(flows 1-C). /seasons/new가 `/` 위에 만들기용 로그인 시트를 연다
+		await page.goto('/seasons/new');
 		await expect(kakaoLogin(page)).toBeVisible();
 		return api;
 	}

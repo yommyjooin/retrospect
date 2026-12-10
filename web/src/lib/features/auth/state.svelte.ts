@@ -7,6 +7,9 @@ import { getPlatform } from '#lib/platform/index.js';
 import { emitLogin, emitLogout } from './events';
 import { startSession } from './session';
 
+/** 세션 확인이 이 시간 안에 끝나지 않으면 웹 첫 주소가 처음 온 사람으로 본다(flows 1-C, Q1-10과 같은 20초) */
+export const SESSION_CHECK_TIMEOUT_MS = 20_000;
+
 export type AuthStatus = 'unknown' | 'out' | 'in';
 
 class AuthState {
@@ -21,6 +24,8 @@ class AuthState {
 	loginMethod = $state<LoginMethod | null>(null);
 	/** 서버가 준 가린 번호(번호 계정만, 카카오 계정은 null). 더보기 "연결된 로그인"에만. 메모리만 */
 	maskedPhone = $state<string | null>(null);
+	/** 다른 탭의 로그인을 따라가 로그인 상태가 된 횟수(#211). 웹 첫 주소가 열린 로그인 시트를 닫는 데 쓴다 */
+	tabLogins = $state(0);
 }
 
 export type LoginMethod = AuthUserWire['login_method'];
@@ -145,6 +150,9 @@ export async function watchSessionChanges(): Promise<void> {
 		if (change === 'logout') {
 			markLoggedOut();
 			emitLogout();
-		} else void recheckSession();
+		} else
+			void recheckSession().then(() => {
+				if (auth.status === 'in') auth.tabLogins += 1;
+			});
 	});
 }

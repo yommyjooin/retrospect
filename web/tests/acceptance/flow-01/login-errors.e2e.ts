@@ -403,7 +403,7 @@ test.describe('nickname errors', () => {
 // 로그인 단계 요청이 끊기거나(27) 그 밖 오류(28): 칸 아래 한 문장 그대로(12-07 2차, flow-01-entry.md "문구").
 // 옛 임시 문구 "연결이 잠깐 끊겼어요"는 쓰지 않는다. 닉네임 단계(POST /me/profile)는 profile.e2e.ts "saving errors"가 본다.
 // 받기 요청 503은 인증번호 화면으로 넘어가고(12-06 12차), 확인 요청 503은 12-07 1차 문장이 우선이라 여기서 보지 않는다.
-const VERIFY_503_LINE = '인증번호를 확인하지 못해서';
+const VERIFY_503_LINE = '인증번호 확인이 실패했어요';
 
 test.describe('connection errors on login steps', () => {
 	async function expectOnlyLine(page: Page, line: string): Promise<void> {
@@ -412,7 +412,7 @@ test.describe('connection errors on login steps', () => {
 		expect(shown).not.toContain(OLD_CUT_LINE);
 		expect(shown).not.toContain(line === SERVER_LINE ? NO_RESPONSE_LINE : SERVER_LINE);
 		// 문자 발송 실패(21)·확인 503(12-07 1차)·틀림(14) 문장이 아니다
-		expect(shown).not.toContain('문자를 보내지 못해서');
+		expect(shown).not.toContain('문자 보내기가 실패했어요');
 		expect(shown).not.toContain(VERIFY_503_LINE);
 		expect(shown).not.toContain('문자로 온 인증번호와 같은지');
 	}

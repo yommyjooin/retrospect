@@ -13,6 +13,7 @@ import {
 } from '#lib/api/index.js';
 import { summaryHasNewAnswers, summaryOrnamentRoster } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
+import type { LoadFailure } from '#lib/ui/messages.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
 
@@ -67,12 +68,7 @@ export interface SeasonViewer {
 	readonly ornamentRoster: readonly SeasonParticipant[] | null;
 }
 
-/**
- * 처음 불러오기 실패의 까닭(flows 1-A 1-3, 12-06 8차 27·28·10차):
- * - `no_response`: 응답이 없음(연결 끊김, fetch가 던짐).
- * - `server`: 서버 오류(5xx, 그 밖의 4xx)와 시간 초과(20초).
- */
-export type LoadFailure = 'no_response' | 'server';
+export type { LoadFailure };
 
 export type LoadResult<T> =
 	| { kind: 'ok'; value: T }

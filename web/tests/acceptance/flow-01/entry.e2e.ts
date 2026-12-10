@@ -407,10 +407,18 @@ test.describe('back figures on the snow path before leaving an answer', () => {
 	});
 });
 
+/** 웹 첫 주소 화면의 보조 링크 "코드로 들어가기"(링크나 버튼, flows 1-C) */
+const codeEntryLink = (p: Page) =>
+	p
+		.getByRole('link', { name: '코드로 들어가기', exact: true })
+		.or(p.getByRole('button', { name: '코드로 들어가기', exact: true }));
+
 test.describe('first address code entry', () => {
 	test('first_address_code_field_formats_mixed_input_and_enters_the_yard', async ({ page }) => {
 		await installApi(page);
 		await page.goto('/');
+		// 로그인 전 `/`는 웹 첫 주소 화면. 코드 칸은 보조 링크 "코드로 들어가기" 뒤(flows 1-C 화면 순서 6, #211)
+		await codeEntryLink(page).click();
 		const field = page.getByLabel('초대 코드', { exact: true });
 		await field.pressSequentially('7k3m q9td');
 		// 12-06 12차(flows 1-B): 값은 "-" 없는 8글자. "-"는 칸이 그린 글자다(acceptance-change #192)
@@ -423,6 +431,8 @@ test.describe('first address code entry', () => {
 	test('first_address_wrong_code_shows_one_error_and_keeps_the_field', async ({ page }) => {
 		await installApi(page);
 		await page.goto('/');
+		// 로그인 전 `/`는 웹 첫 주소 화면. 코드 칸은 보조 링크 "코드로 들어가기" 뒤(flows 1-C 화면 순서 6, #211)
+		await codeEntryLink(page).click();
 		const field = page.getByLabel('초대 코드', { exact: true });
 		await field.pressSequentially('ZZZZZZZZ');
 		await page.getByRole('button', { name: '들어가기', exact: true }).click();
@@ -433,8 +443,9 @@ test.describe('first address code entry', () => {
 		expect(new URL(page.url()).pathname).toBe('/');
 	});
 
-	test('first_address_offers_new_season_next_to_the_code_field', async ({ page }) => {
-		await installApi(page);
+	test('logged_in_first_address_offers_new_season_next_to_the_code_field', async ({ page }) => {
+		// "새 시즌 만들기"는 로그인한 사람의 `/`에만 있다(flows 1-C 분기표 "로그인한 사람", ❓Q1-211b 추천, #211)
+		await installApi(page, { loggedIn: true });
 		await page.goto('/');
 		await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
 		await expect(

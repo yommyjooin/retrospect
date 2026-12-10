@@ -14,7 +14,7 @@
 	import { markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
-	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
+	import { commonMessages, failureLine, waitMessages } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
@@ -279,7 +279,7 @@
 		<p class="lead" role="status">{m.loading}</p>
 	{:else if view === 'load_failed'}
 		<div class="center">
-			<p class="lead">{loadOffline ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+			<p class="lead">{failureLine(loadOffline ? 'no_response' : 'server')}</p>
 			<button type="button" class="btn primary" onclick={load}>{commonMessages.retry}</button>
 		</div>
 	{:else if view === 'preview' && preview}

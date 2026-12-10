@@ -20,7 +20,7 @@
 ## 테스트 방식
 
 - 서버를 띄우지 않는다. `fake-api.ts`가 `page.route`로 API 주소(`VITE_API_BASE_URL`, 없으면 `https://api.retro.dogu.im`)의 모든 요청을 받는다. 흐름 01 가짜 API를 본떠 새로 썼고 흐름 01 파일은 import하지 않는다.
-- 로그인 전 사람만 다룬다(`GET /auth/me` 401). 맞는 코드는 `7K3M-Q9TD` 하나(정규형 `7K3MQ9TD`), 나머지는 계약대로 `404 not_found`. 혼자 시즌은 맞는 코드에 `404`를 덮어 흉내 낸다(계약상 구분할 수 없다).
+- 로그인 전 사람만 다룬다(`GET /auth/me` 401). 로그인 전 `/`는 웹 첫 주소 화면이라 `openFirstAddress`가 보조 링크 "코드로 들어가기"를 눌러 같은 `/`의 코드 칸을 연다(flows 1-C 화면 순서 6, #211). 맞는 코드는 `7K3M-Q9TD` 하나(정규형 `7K3MQ9TD`), 나머지는 계약대로 `404 not_found`. 혼자 시즌은 맞는 코드에 `404`를 덮어 흉내 낸다(계약상 구분할 수 없다).
 - 붙여넣기는 실제 클립보드 + `ControlOrMeta+V`다(`helpers.ts` `pasteInto`). `fill()`로 값을 넣지 않는다.
 - 성질 검사: `fast-check`로 시드 192의 ASCII 글 10개를 뽑아 번갈아 치고 붙여넣는다. 값 = 대문자·영숫자만·`O`→`0`·`I`/`L`→`1`·앞 8글자(`expectedValue`), 칸 = 앞 4 + "-" + 나머지.
 - 시간대 `Asia/Seoul`, 언어 `ko-KR`.

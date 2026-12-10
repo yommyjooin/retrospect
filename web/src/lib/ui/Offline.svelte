@@ -4,15 +4,15 @@
   링크 오류와 다른 화면이다(끊김·서버 오류를 링크 오류로 보이지 않는다).
 -->
 <script lang="ts">
-	import { commonMessages } from '#lib/ui/messages.js';
-	import type { LoadFailure } from './invite';
+	import { commonMessages, failureLine, type LoadFailure } from './messages.js';
 
-	let { reason, onretry }: { reason: LoadFailure; onretry: () => void } = $props();
+	/** `title`은 부르는 쪽 기능 문구(예: seasonMessages.loadFailedTitle) */
+	let { title, reason, onretry }: { title: string; reason: LoadFailure; onretry: () => void } = $props();
 </script>
 
 <main class="screen">
-	<h1>{commonMessages.loadFailedTitle}</h1>
-	<p>{reason === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+	<h1>{title}</h1>
+	<p>{failureLine(reason)}</p>
 	<button type="button" class="btn" onclick={onretry}>{commonMessages.retry}</button>
 </main>
 

@@ -18,8 +18,8 @@ import {
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-const KAKAO_FAILED = '카카오로 로그인하지 못해서, 다시 해 주세요.';
-const ONE_METHOD = '처음 로그인한 방법으로 들어오면 내 답이 보여요.';
+const KAKAO_FAILED = '카카오 로그인이 실패했어요. 다시 시도해 주세요.';
+const ONE_METHOD = '처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.';
 const kakaoButton = (p: Page) => p.getByRole('button', { name: '카카오 로그인', exact: true });
 const BODY = '카카오로 남기는 글';
 const STATE = 'state-from-server-cookie';

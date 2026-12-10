@@ -5,7 +5,9 @@
 export const SERVICE_NAME = 'Retrospect';
 
 export const screenNames = {
-	/** `/` 웹 첫 주소 */
+	/** `/` 처음 온 사람의 웹 첫 주소 화면(C-234c) */
+	login: '로그인',
+	/** 코드 화면: 로그인한 사람의 `/`와 처음 온 사람의 `/` 코드 화면 */
 	home: '코드로 들어가기',
 	/** `/i/{code}` 마당(불러오는 중 포함) */
 	yard: '마당',

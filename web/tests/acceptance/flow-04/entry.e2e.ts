@@ -1,4 +1,4 @@
-// 흐름 04 들어오는 길: 웹 첫 주소 "새 시즌 만들기" → (로그인 안 했으면) 로그인 시트 → 번호 → 인증번호 → (처음이면) 닉네임 짓기
+// 흐름 04 들어오는 길: 웹 첫 주소 "새 시즌 만들기"(로그인한 사람) 또는 로그인 전 /seasons/new(웹 첫 주소 위 만들기용 로그인 시트, flows 1-C #211) → 로그인 시트 → 번호 → 인증번호 → (처음이면) 닉네임 짓기
 // "이 이름으로 시작하기" → /seasons/new 1단계, 토스트 없음.
 // 명세: flows 10 "들어오는 길"·분기표, 4절 화면 순서 1·5(12-06 8차 11, 12-06 12차 Q4-6), 4절 분기표 "처음 온 사람 × 시즌 만들기",
 // web-client.md 1-2(`/seasons/new` 로그인 필요), 시안 0-1.
@@ -23,10 +23,10 @@ import {
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 test.describe('new season entry from the first address', () => {
-	test('logged_out_new_season_opens_the_login_sheet_with_the_create_line', async ({ page }) => {
+	test('logged_out_seasons_new_opens_the_login_sheet_with_the_create_line', async ({ page }) => {
+		// 로그인 전 `/`에는 "새 시즌 만들기"가 없다. /seasons/new를 직접 연다(flows 1-C 분기표 "처음 온 사람이 /seasons/new를 엶", #211)
 		const api = await installApi(page);
-		await page.goto('/');
-		await newSeasonEntry(page).click();
+		await page.goto('/seasons/new');
 		const sheet = dialog(page);
 		await expect(sheet).toBeVisible();
 		// 한 줄은 정함(12-06 8차 11). 제목은 flows 4절이 "결정 전"이라 보지 않는다(README 모호한 점 1).
@@ -41,8 +41,7 @@ test.describe('new season entry from the first address', () => {
 
 	test('new_account_logs_in_names_itself_with_start_button_and_lands_on_step1_without_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
-		await page.goto('/');
-		await newSeasonEntry(page).click();
+		await page.goto('/seasons/new');
 		await phoneLogin(page).click();
 		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();
@@ -63,8 +62,7 @@ test.describe('new season entry from the first address', () => {
 
 	test('existing_account_with_nickname_skips_naming_and_lands_on_step1', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false, nickname: '털실' });
-		await page.goto('/');
-		await newSeasonEntry(page).click();
+		await page.goto('/seasons/new');
 		await phoneLogin(page).click();
 		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();

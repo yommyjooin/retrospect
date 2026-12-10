@@ -6,6 +6,13 @@ export const YARD_PATH = `/i/${CODE}`;
 export const tree = (p: Page) => p.getByRole('button', { name: '트리: 질문 보기' });
 export const codeField = (p: Page) => p.getByLabel('초대 코드', { exact: true });
 export const enterButton = (p: Page) => p.getByRole('button', { name: '들어가기', exact: true });
+/** 로그인 전 `/`(웹 첫 주소 화면)의 주 버튼(flows 1-C, #211) */
+export const phoneLogin = (p: Page) => p.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true });
+/** 웹 첫 주소 화면의 보조 링크 "코드로 들어가기"(링크나 버튼). 누르면 같은 `/`에 코드 칸(flows 1-C 화면 순서 6) */
+export const codeEntryLink = (p: Page) =>
+	p
+		.getByRole('link', { name: '코드로 들어가기', exact: true })
+		.or(p.getByRole('button', { name: '코드로 들어가기', exact: true }));
 
 /** 마당을 열고 트리가 보일 때까지 기다린다 */
 export async function openYard(page: Page, path = YARD_PATH): Promise<void> {
@@ -13,10 +20,10 @@ export async function openYard(page: Page, path = YARD_PATH): Promise<void> {
 	await expect(tree(page)).toBeVisible();
 }
 
-/** 첫 주소를 열고 코드 칸이 보일 때까지 기다린다 */
+/** 첫 주소를 열고 웹 첫 주소 화면(로그인 전, flows 1-C #211)이 보일 때까지 기다린다 */
 export async function openFirst(page: Page): Promise<void> {
 	await page.goto('/');
-	await expect(codeField(page)).toBeVisible();
+	await expect(phoneLogin(page)).toBeVisible();
 }
 
 /**

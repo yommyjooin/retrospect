@@ -11,13 +11,15 @@
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
 	import {
 		findOwnedSeason,
-		Loading,
 		ManageSeason,
 		normalizeInviteCode,
-		Offline,
-		type LoadFailure,
+		seasonMessages,
 		type OwnedSeason
 	} from '#lib/features/season/index.js';
+	import { SKY } from '#lib/scene/index.js';
+	import Loading from '#lib/ui/Loading.svelte';
+	import type { LoadFailure } from '#lib/ui/messages.js';
+	import Offline from '#lib/ui/Offline.svelte';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let season = $state<OwnedSeason | null>(null);
@@ -68,9 +70,9 @@
 		/>
 	{/key}
 {:else if failed}
-	<Offline reason={failed} onretry={() => void load(page.params.code ?? '')} />
+	<Offline title={seasonMessages.loadFailedTitle} reason={failed} onretry={() => void load(page.params.code ?? '')} />
 {:else}
-	<Loading />
+	<Loading label={seasonMessages.loading} background={SKY} />
 {/if}
 <!-- 저장 토스트(시트가 닫힌 뒤) -->
 <NoticeToast />

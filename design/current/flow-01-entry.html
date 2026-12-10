@@ -1045,7 +1045,7 @@ function App(phone,cfg){
   /* 12-07 1차: 확인 POST /auth/otp/verify 503. 화면에 머물고 칸에 적은 인증번호를 그대로 둔다(분홍 아님, aria-invalid 없음: 번호가 틀린 게 아니다).
      칸 아래 오류 꼬리표 한 문장 + 그 아래 보조 버튼 "다시 확인"(.btn.line, 52px, 너비 꽉 참). 누를 때만 다시 보낸다(자동 재시도 없음).
      칸을 고치거나 다시 받기를 누르면 errslot이 비워져 문장·버튼이 함께 사라진다. 시안: "다시 확인"을 누르면 성공으로 본다 */
-  if(S.vfail){otpShow(scr,v,false);setErr(scr,".errslot","인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.",null);
+  if(S.vfail){otpShow(scr,v,false);setErr(scr,".errslot","인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.",null);
    scr.querySelector(".errslot").insertAdjacentHTML("beforeend",'<button class="btn line reverify" type="button" data-act="reverify">다시 확인</button>');return;}
   if(v!=="123456"){otpShow(scr,v,true);setErr(scr,".errslot","문자로 온 인증번호와 같은지 다시 확인해 주세요.",f);return;}
   stopTimer();S.loggedIn=true;
@@ -1081,7 +1081,7 @@ function App(phone,cfg){
    +'<p class="sr" aria-live="polite" data-live="face"></p>',{from:"r"});
   helloScene(L.els[0].querySelector(".scn"));
   /* 11차: 처음 후보를 못 받고 임시 저장 얼굴도 없으면 얼굴 칸은 비우고 오류 꼬리표 한 문장(까닭을 나누지 않음), 주 버튼은 꺼짐 */
-  if(S.faceMiss){setErr(L.els[0],".faceslot","얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.");L.els[0].querySelector('[data-act="nick-ok"]').disabled=true;}
+  if(S.faceMiss){setErr(L.els[0],".faceslot","얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요.");L.els[0].querySelector('[data-act="nick-ok"]').disabled=true;}
   if(KB)fitNick(L.els[0]);}
  /* final 1-2: 배경은 픽셀 마당(3배) */
  function helloScene(scn){var cv=scn.querySelector("canvas"),Sx=3,w=scn.clientWidth||390,feet=210;paint(cv,0,false,0,0,null);
@@ -1269,7 +1269,7 @@ var SHOTS=[
  {id:"4-4",t:"인증번호 입력 (보낸 지 18초)",n:"남은 시간 2:42(3:00 → 0:00). \"다시 받기 0:42\"는 꺼진 모양(점선·속 비움), 60초가 지나면 켜진다.",run:function(a){toOtp(a);a.otp("481");}},
  {id:"4-5",t:"인증번호 · 맞지 않음 (보낸 지 63초)",n:"invalid_code 한 문구. 60초가 지나 \"인증번호 다시 받기\"가 켜졌다.",cfg:{el:63},run:function(a){toOtp(a);a.otp("481209");}},
  {id:"4-6",t:"인증번호 · 시간이 지남 (0:00)",n:"남은 시간 0:00이면 칸 아래 \"인증번호를 다시 받아 주세요.\"(12-06 8차 15). 다시 받기는 켜져 있다.",cfg:{el:180},run:function(a){toOtp(a);}},
- {id:"4-6V",t:"인증번호 · 확인 실패 (503)",n:"12-07 1차: POST /auth/otp/verify 503. 칸에 적은 6자리 그대로(분홍 아님), 칸 아래 오류 꼬리표 \"인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.\" + 그 아래 보조 버튼 \"다시 확인\"(52px, 너비 꽉 참). 누를 때만 다시 보낸다. 남은 시간·다시 받기는 그대로 센다.",cfg:{verify:"fail"},run:function(a){toOtp(a);a.otp("123456");}},
+ {id:"4-6V",t:"인증번호 · 확인 실패 (503)",n:"12-07 1차: POST /auth/otp/verify 503. 칸에 적은 6자리 그대로(분홍 아님), 칸 아래 오류 꼬리표 \"인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.\" + 그 아래 보조 버튼 \"다시 확인\"(52px, 너비 꽉 참). 누를 때만 다시 보낸다. 남은 시간·다시 받기는 그대로 센다.",cfg:{verify:"fail"},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"4-7",t:"긴 제한 · 1시간에 10번 (Retry-After 1500초)",n:"61–3600초: 5분 단위로 올려 \"25분쯤\"(12-06 8차 18, waitLen). 카운트다운·시각 대신 한 문장. 기다림이라 먹 글 + 모래시계. 번호를 고치면 버튼이 켜진다.",cfg:{sms:"hour",ra:1500},run:function(a){toPhone(a);a.sendOtp();}},
  {id:"4-7B",t:"긴 제한 · 1시간에 10번 (Retry-After 3540초)",n:"5분 단위로 올리면 60분 → \"60분쯤\" 대신 \"1시간쯤\"(12-06 9차).",cfg:{sms:"hour",ra:3540},run:function(a){toPhone(a);a.sendOtp();}},
  {id:"4-8",t:"긴 제한 · 하루 20번 (Retry-After 30000초)",n:"3601초 이상: 시간 단위로 올려 2–24. 30000초 → \"9시간쯤\"(12-06 9차 19). 한도는 지난 24시간이라 \"내일\"은 쓰지 않는다.",cfg:{sms:"day",ra:30000},run:function(a){toPhone(a);a.sendOtp();}},
@@ -1287,7 +1287,7 @@ var SHOTS=[
  {id:"5-5",t:"다른 얼굴 · 짧은 429 (Retry-After 42초)",n:"12-07 2차 47: 60초 이하면 꺼진 버튼에 남은 시간 \"다른 얼굴 0:42\"(17번과 같은 모양, 점선·속 비움). 0이 되면 켜진다. 안내 문장·남은 횟수 없음.",cfg:{faceApi:"gap",fra:42},run:function(a){toOtp(a);a.otp("123456");a.face();}},
  {id:"5-6",t:"다른 얼굴 · 긴 429 (Retry-After 1500초)",n:"12-07 2차 48: 61초 이상이면 버튼을 끄고(초 없음) 아래 기다림 꼬리표(먹 글 + 모래시계) \"새 얼굴은 25분쯤 뒤에 다시 받을 수 있어요.\" 길이는 waitLen 5분 단위 올림.",cfg:{faceApi:"long",fra:1500},run:function(a){toOtp(a);a.otp("123456");a.face();}},
  {id:"5-6B",t:"다른 얼굴 · 긴 429 (Retry-After 3600초)",n:"올린 값이 60분이면 \"1시간쯤\"(11차 48, 4-7B와 같은 규칙). 시간 단위(2시간쯤 …)는 쓰지 않는다.",cfg:{faceApi:"long",fra:3600},run:function(a){toOtp(a);a.otp("123456");a.face();}},
- {id:"5-7",t:"얼굴 · 처음 후보를 못 받음 (임시 저장 없음)",n:"12-07 2차 49: 얼굴 칸은 장면만, 사람 없음. \"다른 얼굴\" 아래 오류 꼬리표 한 문장 \"얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.\"(까닭을 나누지 않음). \"이 이름으로 남기기\"는 꺼짐. \"다른 얼굴\"로 받으면 꼬리표가 사라지고 켜진다.",cfg:{faceApi:"first"},run:function(a){toOtp(a);a.otp("123456");}},
+ {id:"5-7",t:"얼굴 · 처음 후보를 못 받음 (임시 저장 없음)",n:"12-07 2차 49: 얼굴 칸은 장면만, 사람 없음. \"다른 얼굴\" 아래 오류 꼬리표 한 문장 \"얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요.\"(까닭을 나누지 않음). \"이 이름으로 남기기\"는 꺼짐. \"다른 얼굴\"로 받으면 꼬리표가 사라지고 켜진다.",cfg:{faceApi:"first"},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-7K",t:"얼굴 · 처음 후보를 못 받음 · 키보드 열림",n:"키보드가 열리면 fitNick이 칸 라벨을 위로 올리려 하지만 칸 아래가 짧아 스크롤 끝에서 멈춘다. 그래서 \"다른 얼굴\"·꼬리표·칸·꺼진 주 버튼이 키보드 위에 함께 보인다. 칸에 쓰는 것은 막지 않는다(주 버튼만 꺼짐).",cfg:{faceApi:"first",kb:true},run:function(a){toOtp(a);a.otp("123456");}},
  {id:"5-3",t:"닉네임 짓기 (시즌 만들기에서)",n:"같은 화면, 주 버튼만 \"이 이름으로 시작하기\". 아이콘은 들어올 때마다 무작위(여기는 견본 3).",cfg:{face:2},run:function(a){a.entry();a.create();a.loginPhone();a.phone("01012345678");a.sendOtp();a.otp("123456");}},
  {g:"5 · 남긴 뒤",s:""},

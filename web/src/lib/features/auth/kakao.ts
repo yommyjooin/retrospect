@@ -180,16 +180,13 @@ export function takeKakaoHandoff(code: string): Exclude<KakaoLoginOutcome, { kin
 	return o;
 }
 
-/** 웹 첫 주소가 부른다(시즌 만들기 동작일 때만 꺼낸다) */
-export function takeKakaoCreateHandoff(): Exclude<KakaoLoginOutcome, { kind: 'already' }> | null {
+/**
+ * 웹 첫 주소가 부른다(#211): 그냥 로그인·시즌 만들기 동작의 결과를 모두 꺼낸다. 다른 브라우저로 돌아와 시작한 곳 기록이 없으면
+ * 동작은 그냥 로그인이다. 이미 로그인돼 있었으면(already) 할 일은 없지만 비우려고 돌려준다. 남기기·계정 삭제 동작은 남겨 둔다.
+ */
+export function takeKakaoRootHandoff(): KakaoLoginOutcome | null {
 	const o = handoff;
-	if (o === null) return null;
-	if (o.kind === 'already') {
-		// 이미 로그인돼 있었다: 할 일은 없다. 시즌 만들기에서 온 것이면 남겨 두지 않고 비운다
-		if (o.action.kind === 'create') handoff = null;
-		return null;
-	}
-	if (o.action.kind !== 'create') return null;
+	if (o === null || (o.action.kind !== 'login' && o.action.kind !== 'create')) return null;
 	handoff = null;
 	return o;
 }

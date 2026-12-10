@@ -182,7 +182,7 @@ test.describe('face is kept on this device', () => {
 
 // 처음 후보 요청 실패 + 기기 임시 저장 얼굴 없음(12-07 2차 49, flow-01-entry.md 5-7·5-7K·"얼굴 안내").
 // 12-06 12차 face-policy의 임시 "다시 시도하기"는 2차가 덮었다: 얼굴 자리에 다시 시도 버튼을 두지 않고 "다른 얼굴"로 다시 받는다.
-const FACE_MISS = "얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.";
+const FACE_MISS = "얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요.";
 
 /** 로그인했고 닉네임이 없는 사람이 글을 쓰고 남기기 → 닉네임 짓기(얼굴이 없을 수도 있다) */
 async function toNamingMaybeNoFace(page: Page): Promise<void> {

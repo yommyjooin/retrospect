@@ -12,9 +12,21 @@ export const messages = {
 	/** 카카오 버튼 글자(docs/content/kakao-login-copy.md 최종 추천 표 loginKakao 2-A). 카카오 디자인 가이드 완성형 레이블 "카카오 로그인"을 쓴다(Q4-11) */
 	loginKakao: '카카오 로그인',
 	/** 두 계정 안내 한 줄(kakao-login-copy.md loginOneMethod 1-B, C-30a 자리는 designer) */
-	loginOneMethod: '처음 로그인한 방법으로 들어오면 내 답이 보여요.',
+	loginOneMethod: '처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.',
 	/** 카카오 실패 문장(kakao-login-copy.md kakaoLoginFailed 3-B). 취소(access_denied)에는 쓰지 않는다 */
-	kakaoLoginFailed: '카카오로 로그인하지 못해서, 다시 해 주세요.',
+	kakaoLoginFailed: '카카오 로그인이 실패했어요. 다시 시도해 주세요.',
+	/** 웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 문구). 제목·한 줄·안내·실패 문장은 content-writer 확정(12-10) */
+	landingTitle: '잠시 멈춰서 돌아보면, 무엇이 떠오르나요?',
+	landingLine: '질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.',
+	landingKakao: '카카오로 로그인',
+	/** 엽서 카드의 영역 이름(시안 aria-label "로그인") */
+	landingRegion: '로그인',
+	/** 보조 글자 링크(1-B 코드 화면의 제목과 같은 글) */
+	landingCode: '코드로 들어가기',
+	landingOneMethod: '처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.',
+	landingKakaoFailed: '카카오 로그인이 실패했어요. 다시 시도해 주세요.',
+	/** 웹 첫 주소에서 로그인을 마친 뒤 토스트(Q4-3 "그냥 로그인") */
+	loggedIn: '로그인했어요',
 	/** 번호 입력(4-2). 12: 믿음 한 줄 */
 	phoneTitle: '휴대폰 번호를 알려 주세요',
 	phoneTrust: '번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.',
@@ -28,7 +40,7 @@ export const messages = {
 	otpCouldNotSend: (masked: string) => `${masked}로 문자를 보내지 못했을 수 있어요`,
 	fixNumber: '번호 고치기',
 	/** 50: 확인 503(12-07 1차 1-B). 칸 아래 alert, 칸은 틀림 표시 없음 */
-	verifyDown: '인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.',
+	verifyDown: '인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
 	/** 51: 확인 503 뒤 보조 버튼 */
 	confirmAgain: '다시 확인',
 	remaining: '남은 시간',
@@ -56,7 +68,7 @@ export const messages = {
 	/** 48: 후보 429 61초 이상. len은 wait.ts waitLength(5분 올림, 60분은 "1시간쯤") */
 	faceWait: (len: string) => `새 얼굴은 ${len} 뒤에 다시 받을 수 있어요.`,
 	/** 49: 첫 후보를 못 받았고 기기 임시 저장 얼굴도 없다(까닭을 나누지 않는다) */
-	faceMiss: "얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.",
+	faceMiss: "얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요.",
 	/** 닉네임 제안 꾸밈말(12-06 8차, 시안 MODS 155개). 고르기는 무작위(10차) */
 	nicknameModifiers: [
 		'포근한', '따끈한', '따스한', '따뜻한', '보드라운', '말랑한', '폭신한', '촉촉한', '산뜻한', '상쾌한',

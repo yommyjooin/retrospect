@@ -271,7 +271,7 @@
 			</svg>
 		</button>
 	</nav>
-	<p class="sr" role="status">{live}</p>
+	<p class="sr-only" role="status">{live}</p>
 </div>
 
 <style>
@@ -537,15 +537,5 @@
 		opacity: 0.4;
 		box-shadow: none;
 		cursor: default;
-	}
-	.sr {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
-		overflow: hidden;
-		clip-path: inset(50%);
-		white-space: nowrap;
 	}
 </style>
