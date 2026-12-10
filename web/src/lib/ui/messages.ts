@@ -20,7 +20,7 @@ export const waitMessages = {
 export const commonMessages = {
 	/** 27·28: 처음 불러오기 실패(flows 1-A 1-3). 한 줄은 까닭으로 나눈다.
 	 * 12-07 2차: 로그인·닉네임 단계 칸 아래 오류도 이 두 문장(끊김 27, 그 밖 28) */
-	loadFailedTitle: '트리를 불러오지 못했어요',
+	loadFailedTitle: '마당을 불러오지 못했어요',
 	/** 응답 없음(연결 끊김) */
 	noResponseLine: '와이파이나 데이터를 확인하고 다시 시도해 주세요.',
 	/** 서버 오류(5xx 등)·시간 초과(20초) */

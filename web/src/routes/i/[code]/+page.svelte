@@ -8,12 +8,14 @@
   혼자 시즌은 GET /invites/{code}가 404라 로그인했으면 내 시즌(GET /seasons)에서 찾는다.
   공개 후(흐름 03 ①, #201): 기기 시계가 reveal_at을 지난 링크 시즌은 RevealedYard(얼굴 장식) + ReadSheet(읽기 시트)를 그린다.
   읽는 사람(볼 수 있는 계정)만 답 목록을 모두 받는다(loadSeasonAnswers). 함께하지 않은 사람은 답 목록을 부르지 않는다.
-  넘겨보기 자리 {flip}(①은 AnswerFlip, ②가 바꾼다). 연출(viewer.reveal_seen이 false일 때)은 ③에서 마당 앞에 끼운다(지금은 마당 그대로).
+  넘겨보기 {flip}(②, AnswerFlip): 질문별·사람별·한 통씩. 시트에서 열면 읽기 시트를 그대로 둔 채 위에 얹는다(돌아오면 칸이 그대로).
+  연출(viewer.reveal_seen이 false일 때, 읽는 사람만)은 ③이 만든다. ②는 끝 장면의 최소형(RevealEnd)만 마당 앞에 끼운다: "한 통씩 넘겨 읽기" → {flip: mixed}.
 
   카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
   다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -29,6 +31,7 @@
 		PaperWriter,
 		PrivateSheet,
 		QuestionSheet,
+		RevealEnd,
 		sendAnswer,
 		upsertAnswer,
 		writerModeOf,
@@ -49,7 +52,9 @@
 		Loading,
 		loadInvite,
 		loadViewer,
+		markRevealSeen,
 		normalizeInviteCode,
+		revealDay,
 		Offline,
 		type InviteSeason,
 		type LoadFailure,
@@ -87,6 +92,8 @@
 	let revealed = $state(false);
 	/** 공개 후 읽을 수 있는 답(읽는 사람만, loadSeasonAnswers) */
 	let readable = $state<ReadAnswer[]>([]);
+	/** 공개일 연출 끝 장면(②는 최소형). 읽는 사람이 연출을 아직 보지 않았을 때 마당 앞에 낀다 */
+	let scene = $state(false);
 	/** 공개 후 마당 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선) */
 	let center = $state<CenterBubble | null>(null);
 	/** 공개일 질문 말풍선을 이 페이지에서 띄웠다(읽기 시트를 처음 닫을 때 한 번, 2-7) */
@@ -204,9 +211,15 @@
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
 		owner = viewer?.isOwner ? { visibility: 'link' } : null;
+		scene = false;
 		if (revealed) {
 			bubble = null;
 			center = await revealedEntryBubble(res.value.code, { canRead, hasAnswer: mine.size > 0 });
+			// 읽는 사람이 연출을 본 적이 없으면 끝 장면부터. 연 순간 한 번 본 기록을 보낸다(계약 answers reveal-seen, 실패해도 화면은 그대로)
+			if (canRead && viewer !== null && !viewer.revealSeen) {
+				scene = true;
+				void markRevealSeen(res.value.code);
+			}
 			view = 'yard';
 			return;
 		}
@@ -265,10 +278,12 @@
 
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.flip);
+	let readTab = $state<'questions' | 'people'>('questions');
+	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer);
 
 	function openSheet() {
 		sheetSize = 'base';
+		readTab = 'questions'; // 새로 열면 늘 [질문] 칸. 사람별에서 돌아오는 길은 이 함수를 안 지난다
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
@@ -413,14 +428,36 @@
 		return after === 'ready';
 	}
 
-	/** 그 사람·그 질문의 답으로(넘겨보기 자리). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
-	async function openFlip(mode: 'person' | 'question', target: string) {
-		if (!season || !canRead) return;
+	/** 넘겨보기를 연다(사람별·질문별·한 통씩). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
+	async function openFlip(mode: 'person' | 'question' | 'mixed', target: string, start?: string): Promise<boolean> {
+		if (!season || !canRead) return false;
 		if (answersState === 'failed' && !(await reloadAnswers(season.code))) {
 			notice(answerMessages.openFailed);
-			return;
+			return false;
 		}
-		void pushState('', { ...page.state, flip: { mode, target } });
+		void pushState('', { ...page.state, flip: start === undefined ? { mode, target } : { mode, target, start } });
+		return true;
+	}
+
+	/** 연출 끝 장면 "한 통씩 넘겨 읽기" */
+	let mixedBusy = false;
+	async function readMixed() {
+		// 열기에 실패하면 끝 장면을 닫지 않고 토스트만(12-10 대표 결정). 다시 누르면 답 목록을 다시 받는다
+		if (mixedBusy) return; // 연타해도 다시 받기·pushState는 한 번
+		mixedBusy = true;
+		try {
+			if (await openFlip('mixed', '')) scene = false;
+		} finally {
+			mixedBusy = false;
+		}
+	}
+
+	/** 내 빈 장 "질문 보고 쓰기": 읽기 시트의 [질문] 칸으로(12-10 대표 결정). 마당에서 왔으면 이 자리를 읽기 시트로 바꾼다 */
+	function writeFromFlip() {
+		readTab = 'questions';
+		if (page.state.sheet) return history.back();
+		sheetSize = 'base';
+		void replaceState('', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
 	const flipOpen = $derived(page.state.flip !== undefined && canRead);
@@ -475,6 +512,10 @@
 	/>
 {/snippet}
 
+<svelte:head>
+	<title>{pageTitle(view === 'link_error' ? screenNames.linkError : view === 'load_failed' ? screenNames.yardFailed : screenNames.yard)}</title>
+</svelte:head>
+
 {#if view === 'loading'}
 	<Loading />
 {:else if view === 'link_error'}
@@ -525,11 +566,12 @@
 			participants={canRead ? (viewer?.participants ?? []) : []}
 			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
 			bind:size={sheetSize}
+			bind:tab={readTab}
 			onclose={closeRead}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
 			onretry={retryAnswers}
 			onperson={(nickname: string) => void openFlip('person', nickname)}
-			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId)}
+			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
 			oninvite={() => void invite()}
 		/>
 	{:else if sheetOpen}
@@ -551,10 +593,18 @@
 		<AnswerFlip
 			mode={page.state.flip.mode}
 			target={page.state.flip.target}
+			start={page.state.flip.start}
 			questions={season.questions}
 			answers={readable}
+			participants={viewer?.participants ?? []}
+			revealAt={season.revealAt}
+			from={page.state.sheet ? 'list' : 'tree'}
 			onclose={() => history.back()}
+			onwrite={writeFromFlip}
 		/>
+	{/if}
+	{#if scene && revealed && canRead}
+		<RevealEnd day={revealDay(season.revealAt)} onread={readMixed} onlater={() => (scene = false)} />
 	{/if}
 	{#if writerOpen && writer}
 		{#key writer.question.id}

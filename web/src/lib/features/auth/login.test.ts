@@ -71,7 +71,7 @@ describe('verifyCode', () => {
 		[400, 'invalid_code', 'invalid_code'],
 		[400, 'invalid_phone', 'invalid_phone'],
 		[403, 'forbidden', 'failed'],
-		[503, 'unavailable', 'failed']
+		[503, 'unavailable', 'unavailable']
 	];
 	for (const [status, error, kind] of cases) {
 		it(`${status} ${error} → ${kind}`, async () => {

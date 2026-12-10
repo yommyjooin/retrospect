@@ -369,6 +369,9 @@ export async function installApi(page: Page, options: FakeApiOptions = {}): Prom
 // --- 본문 모양 검사(계약 "요청 본문") ---
 
 const TOP_KEYS = new Set(['platform', 'build', 'signed_in', 'items']);
+/** 계약 "build 모양"(#209): a-f가 하나 이상인 7글자 커밋 해시 */
+// 해시가 숫자만이거나(커밋의 약 3.5%) git을 못 읽으면 웹은 "unknown"을 보낸다(계약 감수).
+const BUILD_SHAPES = [/^(?=[0-9]*[a-f])[0-9a-f]{7}$/, /^unknown$/];
 const ITEM_KEYS: Record<string, Set<string>> = {
 	page_view: new Set(['type', 'route']),
 	web_vital: new Set(['type', 'route', 'name', 'value']),
@@ -402,7 +405,8 @@ export function expectContractShape(r: Report): void {
 	const b = r.body as Record<string, unknown>;
 	for (const k of Object.keys(b)) expect(TOP_KEYS.has(k), `계약 밖의 최상위 키 ${k}`).toBe(true);
 	expect(b['platform'], where).toBe('web');
-	expect(String(b['build']), `build는 ^[A-Za-z0-9._-]{1,40}$: ${where}`).toMatch(/^[A-Za-z0-9._-]{1,40}$/);
+	const build = String(b['build']);
+	expect(BUILD_SHAPES.some((re) => re.test(build)), `build는 7글자 커밋 해시 또는 "unknown": ${where}`).toBe(true);
 	expect(typeof b['build'], where).toBe('string');
 	if ('signed_in' in b) expect(typeof b['signed_in'], `signed_in은 bool: ${where}`).toBe('boolean');
 	const items = b['items'];

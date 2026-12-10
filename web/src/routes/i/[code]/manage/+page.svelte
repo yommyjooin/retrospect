@@ -4,6 +4,7 @@
   닫으면 마당 + 토스트, 지우면 웹 첫 주소 + 토스트(웹에 시즌 탭이 없다, PM 12-07).
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -51,6 +52,10 @@
 		void goto(yard(season?.code ?? page.params.code ?? ''), { replaceState: true });
 	}
 </script>
+
+<svelte:head>
+	<title>{pageTitle(screenNames.seasonManage)}</title>
+</svelte:head>
 
 {#if season}
 	{#key season.id}
