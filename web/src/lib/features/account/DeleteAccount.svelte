@@ -239,6 +239,11 @@
 	async function resend() {
 		if (busy || !resendReady || locked) return;
 		busy = true;
+		// 앞 확인의 문장은 비운다: 받기 오류와 503 꼬리표가 같이 뜨지 않게
+		otpError = '';
+		notDeleted = false;
+		canConfirmAgain = false;
+		confirmFailed = false;
 		const res = await requestDeleteCode();
 		busy = false;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
