@@ -1,7 +1,7 @@
-"""계약: `docs/architecture/contracts/reveal-job.md` (#173) "데이터", 마이그레이션 `0013`,
+"""계약: `docs/architecture/contracts/reveal-job.md` (#173) "데이터", 마이그레이션 `0014`,
 `contracts/accounts-delete.md` `POST /me/delete` 6단계(얼굴 장식 명단 행도 지워진다).
 
-- 리비전 id `"0013"`, `down_revision` `"0012"`.
+- 리비전 id `"0014"`, `down_revision` `"0013"`.
 - 표 `ornament_rosters`: `season_id`(FK seasons ON DELETE CASCADE), `user_id`(FK users ON DELETE
   CASCADE), `first_answered_at`(timestamptz NOT NULL), 기본 키 `(season_id, user_id)`.
 - `seasons.roster_fixed_at`(timestamptz, NULL 허용). 이미 있는 시즌은 `NULL`.
@@ -113,8 +113,8 @@ async def every_row(url: str) -> dict[str, list[tuple[Any, ...]]]:
     return out
 
 
-async def seed_0012(url: str, n: int = 3) -> list[uuid.UUID]:
-    """0012 스키마에 계정, 시즌 n개(질문·답 하나씩), 주인 없는 시즌 하나를 SQL로 넣는다."""
+async def seed_0013(url: str, n: int = 3) -> list[uuid.UUID]:
+    """0013 스키마에 계정, 시즌 n개(질문·답 하나씩), 주인 없는 시즌 하나를 SQL로 넣는다."""
     owner = uuid.uuid4()
     await _execute(
         url, "INSERT INTO users (id, created_at) VALUES (:id, :at)", {"id": owner, "at": BASE}
@@ -154,11 +154,11 @@ async def seed_0012(url: str, n: int = 3) -> list[uuid.UUID]:
 
 
 @pytest.fixture
-async def at_0012(migrated: str, engine: Any) -> Any:
+async def at_0013(migrated: str, engine: Any) -> Any:
     url = migrated
     await truncate_public_tables(engine)
     await engine.dispose()
-    run_alembic(url, "downgrade", "0012")
+    run_alembic(url, "downgrade", "0013")
     try:
         yield url
     finally:
@@ -167,7 +167,7 @@ async def at_0012(migrated: str, engine: Any) -> Any:
             await truncate_public_tables(eng)
         finally:
             await eng.dispose()
-        run_alembic(url, "downgrade", "0012")
+        run_alembic(url, "downgrade", "0013")
         run_alembic(url, "upgrade", "head")
         await engine.dispose()
         await truncate_public_tables(engine)
@@ -176,43 +176,43 @@ async def at_0012(migrated: str, engine: Any) -> Any:
 # ---------------------------------------------------------------- 마이그레이션
 
 
-async def test_revision_0013_comes_right_after_0012_and_adds_the_roster_table_and_column(
-    at_0012: str,
+async def test_revision_0014_comes_right_after_0013_and_adds_the_roster_table_and_column(
+    at_0013: str,
 ) -> None:
-    url = at_0012
-    assert await version(url) == ["0012"]
+    url = at_0013
+    assert await version(url) == ["0013"]
     assert "ornament_rosters" not in await tables(url)
     assert "roster_fixed_at" not in await columns(url, "seasons")
-    run_alembic(url, "upgrade", "0013")
-    assert await version(url) == ["0013"]
+    run_alembic(url, "upgrade", "0014")
+    assert await version(url) == ["0014"]
     assert "ornament_rosters" in await tables(url)
     assert "roster_fixed_at" in await columns(url, "seasons")
     run_alembic(url, "downgrade", "-1")
-    assert await version(url) == ["0012"]
+    assert await version(url) == ["0013"]
 
 
-async def test_migration_0013_leaves_existing_seasons_unfixed_and_keeps_every_other_row(
-    at_0012: str,
+async def test_migration_0014_leaves_existing_seasons_unfixed_and_keeps_every_other_row(
+    at_0013: str,
 ) -> None:
-    url = at_0012
-    ids = await seed_0012(url)
+    url = at_0013
+    ids = await seed_0013(url)
     before = await every_row(url)
-    run_alembic(url, "upgrade", "0013")
+    run_alembic(url, "upgrade", "0014")
     got = dict(await _rows(url, "SELECT id, roster_fixed_at FROM seasons"))
     assert got == dict.fromkeys(ids)
     assert await _rows(url, "SELECT count(*) FROM ornament_rosters") == [(0,)]
     after = await every_row(url)
     for table in ("users", "questions", "answers"):
         assert after[table] == before[table], table
-    run_alembic(url, "downgrade", "0012")
+    run_alembic(url, "downgrade", "0013")
     assert await every_row(url) == before
 
 
-async def test_after_0013_the_roster_table_has_the_contract_columns_and_keys(
-    at_0012: str,
+async def test_after_0014_the_roster_table_has_the_contract_columns_and_keys(
+    at_0013: str,
 ) -> None:
-    url = at_0012
-    run_alembic(url, "upgrade", "0013")
+    url = at_0013
+    run_alembic(url, "upgrade", "0014")
     cols = await columns(url, "ornament_rosters")
     assert set(cols) == {"season_id", "user_id", "first_answered_at"}
     assert cols["season_id"][:2] == ("uuid", "NO")
@@ -227,10 +227,10 @@ async def test_after_0013_the_roster_table_has_the_contract_columns_and_keys(
     assert "FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE" in defs
 
 
-async def test_after_0013_a_roster_row_is_unique_per_season_and_account(at_0012: str) -> None:
-    url = at_0012
-    [sid, *_] = await seed_0012(url, 1)
-    run_alembic(url, "upgrade", "0013")
+async def test_after_0014_a_roster_row_is_unique_per_season_and_account(at_0013: str) -> None:
+    url = at_0013
+    [sid, *_] = await seed_0013(url, 1)
+    run_alembic(url, "upgrade", "0014")
     [(uid,)] = await _rows(url, "SELECT id FROM users")
     insert = (
         "INSERT INTO ornament_rosters (season_id, user_id, first_answered_at) VALUES (:s, :u, :at)"
@@ -242,16 +242,16 @@ async def test_after_0013_a_roster_row_is_unique_per_season_and_account(at_0012:
         await _execute(url, insert, {"s": sid, "u": uuid.uuid4(), "at": BASE})
 
 
-async def test_migration_0013_downgrade_drops_only_the_roster_table_and_column(
-    at_0012: str,
+async def test_migration_0014_downgrade_drops_only_the_roster_table_and_column(
+    at_0013: str,
 ) -> None:
-    url = at_0012
-    await seed_0012(url)
+    url = at_0013
+    await seed_0013(url)
     season_cols = await columns(url, "seasons")
     season_cons = await constraints(url, "seasons")
     table_names = await tables(url)
     before = await every_row(url)
-    run_alembic(url, "upgrade", "0013")
+    run_alembic(url, "upgrade", "0014")
     await _execute(url, "UPDATE seasons SET roster_fixed_at = :at", {"at": BASE})
     [(uid,)] = await _rows(url, "SELECT id FROM users")
     [(sid,), *_] = await _rows(url, "SELECT id FROM seasons")
@@ -260,19 +260,19 @@ async def test_migration_0013_downgrade_drops_only_the_roster_table_and_column(
         "INSERT INTO ornament_rosters (season_id, user_id, first_answered_at) VALUES (:s, :u, :a)",
         {"s": sid, "u": uid, "a": BASE},
     )
-    run_alembic(url, "downgrade", "0012")
-    assert await version(url) == ["0012"]
+    run_alembic(url, "downgrade", "0013")
+    assert await version(url) == ["0013"]
     assert await tables(url) == table_names
     assert await columns(url, "seasons") == season_cols
     assert await constraints(url, "seasons") == season_cons
     assert await every_row(url) == before
 
 
-async def test_migration_0013_round_trip_ends_with_unfixed_seasons(at_0012: str) -> None:
-    url = at_0012
-    ids = await seed_0012(url)
+async def test_migration_0014_round_trip_ends_with_unfixed_seasons(at_0013: str) -> None:
+    url = at_0013
+    ids = await seed_0013(url)
     run_alembic(url, "upgrade", "head")
-    run_alembic(url, "downgrade", "0012")
+    run_alembic(url, "downgrade", "0013")
     result = alembic_command(url, "upgrade", "head")
     assert result.returncode == 0, result.stdout + result.stderr
     got = dict(await _rows(url, "SELECT id, roster_fixed_at FROM seasons"))
@@ -411,35 +411,35 @@ async def _blocked_wait_while_seasons_is_held(
     return result, wait
 
 
-async def test_migration_0013_upgrade_gives_up_on_a_held_seasons_lock_in_2s_and_changes_nothing(
-    at_0012: str,
+async def test_migration_0014_upgrade_gives_up_on_a_held_seasons_lock_in_2s_and_changes_nothing(
+    at_0013: str,
 ) -> None:
-    url = at_0012
-    await seed_0012(url)
+    url = at_0013
+    await seed_0013(url)
     before = await every_row(url)
     season_cols = await columns(url, "seasons")
     table_names = await tables(url)
-    result, wait = await _blocked_wait_while_seasons_is_held(url, "upgrade", "0013")
+    result, wait = await _blocked_wait_while_seasons_is_held(url, "upgrade", "0014")
     out = result.stdout + result.stderr
     assert result.returncode != 0, f"잠금을 기다려 성공했다(대기 {wait}초)\n{out}"
     assert "lock timeout" in out, out
     assert wait is not None, "seasons 잠금에 막힌 적이 없다"
     assert LOCK_WAIT_MIN <= wait <= LOCK_WAIT_MAX, wait
-    assert await version(url) == ["0012"]
+    assert await version(url) == ["0013"]
     assert await tables(url) == table_names
     assert await columns(url, "seasons") == season_cols
     assert await every_row(url) == before
     # 잠금이 풀리면 다시 돌려 올라간다.
-    run_alembic(url, "upgrade", "0013")
-    assert await version(url) == ["0013"]
+    run_alembic(url, "upgrade", "0014")
+    assert await version(url) == ["0014"]
 
 
-async def test_migration_0013_downgrade_gives_up_on_a_held_seasons_lock_in_2s_and_changes_nothing(
-    at_0012: str,
+async def test_migration_0014_downgrade_gives_up_on_a_held_seasons_lock_in_2s_and_changes_nothing(
+    at_0013: str,
 ) -> None:
-    url = at_0012
-    await seed_0012(url)
-    run_alembic(url, "upgrade", "0013")
+    url = at_0013
+    await seed_0013(url)
+    run_alembic(url, "upgrade", "0014")
     await _execute(url, "UPDATE seasons SET roster_fixed_at = :at", {"at": BASE})
     [(uid,)] = await _rows(url, "SELECT id FROM users")
     [(sid,), *_] = await _rows(url, "SELECT id FROM seasons")
@@ -451,15 +451,15 @@ async def test_migration_0013_downgrade_gives_up_on_a_held_seasons_lock_in_2s_an
     before = await every_row(url)
     season_cols = await columns(url, "seasons")
     table_names = await tables(url)
-    result, wait = await _blocked_wait_while_seasons_is_held(url, "downgrade", "0012")
+    result, wait = await _blocked_wait_while_seasons_is_held(url, "downgrade", "0013")
     out = result.stdout + result.stderr
     assert result.returncode != 0, f"잠금을 기다려 성공했다(대기 {wait}초)\n{out}"
     assert "lock timeout" in out, out
     assert wait is not None, "seasons 잠금에 막힌 적이 없다"
     assert LOCK_WAIT_MIN <= wait <= LOCK_WAIT_MAX, wait
-    assert await version(url) == ["0013"]
+    assert await version(url) == ["0014"]
     assert await tables(url) == table_names
     assert await columns(url, "seasons") == season_cols
     assert await every_row(url) == before
-    run_alembic(url, "downgrade", "0012")
-    assert await version(url) == ["0012"]
+    run_alembic(url, "downgrade", "0013")
+    assert await version(url) == ["0013"]

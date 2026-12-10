@@ -255,6 +255,29 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 주인에게만 답을 보여 주고, 공개 전에는 내 답만, 공개 뒤에는 내 답과 남의 남긴 답(남의 나만 보는 답은 없음)을
 준다. 판정은 `app/features/answers/rules.py`(계약 "판정 규칙").
 
+### 카카오 로그인 (계약: `docs/architecture/contracts/auth.md` "카카오 로그인", #30)
+
+카카오는 `KAKAO_REST_API_KEY`(카카오 앱 REST API 키), `KAKAO_CLIENT_SECRET`(그 키의 클라이언트 시크릿,
+둘 다 영문자·숫자 1~128자), `KAKAO_REDIRECT_URI`(카카오가 돌려보낼 웹 주소, 카카오 앱에 같은 값을 등록,
+`https://<호스트>/<경로>` 또는 `http://localhost[:포트]/<경로>`, 쿼리·조각 없음)를 시작할 때 읽는다(마이그레이션
+`0012` 이상). 셋 다 맞으면 INFO `Kakao login: on`, 셋 다 없으면 카카오 꺼짐(기록 없음, 로컬·테스트 기본),
+일부만 맞으면 꺼짐과 WARNING 한 줄(`Kakao login is off (<변수 이름> missing or invalid) ...`, 값 없음)이다.
+꺼짐이면 `/auth/kakao/start`, `/auth/kakao/login`, `/me/delete/kakao`는 `503 {"error":"unavailable"}`이다.
+카카오 값은 운영 Secret Manager에만 둔다(`docs/ops/deploy.md`). 카카오 앱 설정은 대표가 한다.
+
+카카오 엔드포인트는 웹 요청만 받는다(`X-Client: web` + 허용 `Origin`, Bearer여도). 흐름: `start`로
+`authorize_url`과 `__Host-kakao_state` 쿠키(10분)를 받고 → 카카오 화면 → 돌아온 주소의 `code`·`state`를
+`login`(또는 계정 삭제는 `/me/delete/kakao`)으로 보낸다. 실제 카카오 확인은 카카오 앱 설정 뒤 로컬 끝까지
+테스트로 한다. 테스트는 `create_app(kakao_client=<가짜>)`를 쓴다(`tests/acceptance/support_kakao.py`).
+
+```bash
+curl -i -X POST localhost:8080/auth/kakao/start "${W[@]}" -d '{"purpose":"login"}'
+                    # 200 {"authorize_url": ...} + Set-Cookie: __Host-kakao_state=...; Max-Age=600
+curl -i -X POST localhost:8080/auth/kakao/login "${W[@]}" -H "Cookie: __Host-kakao_state=$STATE_COOKIE" \
+  -d '{"code":"<카카오가 준 code>","state":"<카카오가 준 state>"}'
+                    # 200 {"expires_at":..., "user": {"id":..., "phone": null, "login_method": "kakao"}, ...}
+```
+
 ### 계정 삭제 (계약: `docs/architecture/contracts/accounts-delete.md`)
 
 모두 로그인(Bearer)이 필요하다. 마이그레이션 `0007` 이상이 필요하다. 삭제용 인증번호는 계정에 저장된 번호로
@@ -268,13 +291,17 @@ curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"code":"123456"}'                  # 204, 틀리면 400 invalid_code
 ```
 
+카카오 계정은 `/me/delete/otp`·`/me/delete`가 `409 wrong_login_method`이고, 대신 `start`(`purpose:
+"account_delete"`) → 카카오 → `POST /me/delete/kakao`(`{"code","state"}`)로 지운다. 다른 카카오 계정이면
+`400 kakao_mismatch`. 지운 뒤 그때 받은 토큰으로 카카오 연결 끊기를 한 번 부른다(실패해도 204).
+
 삭제는 한 트랜잭션이다: 내 답, 남의 답이 없는 내 시즌(질문·답 포함), 세션, 이 번호의 인증번호·번호 상태,
 계정 행을 지우고, 남의 답이 있는 내 시즌은 주인만 비운다(주인 없는 시즌: 초대 코드로는 열리고 `/seasons`에는
 나오지 않는다). DB 오류면 전부 롤백되고 503이며 인증번호는 쓰이지 않은 채로 남는다.
 
 ### 공개일 예약 작업 (계약: `docs/architecture/contracts/reveal-job.md`, #173)
 
-공개 시각이 지난 시즌마다 얼굴 장식 명단(공개 전 참여자)을 한 번 고정한다. 마이그레이션 `0013` 이상이
+공개 시각이 지난 시즌마다 얼굴 장식 명단(공개 전 참여자)을 한 번 고정한다. 마이그레이션 `0014` 이상이
 필요하다. 앱과 같은 `DATABASE_URL`·`DB_*`를 읽고 시스템 시각으로 한 번 돈다. 여러 번·겹쳐 돌려도 안전하다
 (이미 고정한 시즌은 건드리지 않는다). 문자는 보내지 않는다.
 
@@ -285,7 +312,7 @@ DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect uv run pyth
 ```
 
 한 시즌의 잠금은 1.5초까지만 기다리고, 계정 삭제 등과 부딪히면 몇 번 다시 해 본 뒤 다음 실행으로 넘긴다.
-고정된 시즌은 `clock()`과 상관없이 공개로 본다(공개 뒤 질문, 답 목록, 연출 본 기록, 두 `PUT` 409, #137 숨기기). 공개 전 질문의 답 작성·수정·삭제는 고정 뒤에도 받지만 명단과 `roster_fixed_at`은 바뀌지 않는다. 마이그레이션 0013은 `lock_timeout` 2초.
+고정된 시즌은 `clock()`과 상관없이 공개로 본다(공개 뒤 질문, 답 목록, 연출 본 기록, 두 `PUT` 409, #137 숨기기). 공개 전 질문의 답 작성·수정·삭제는 고정 뒤에도 받지만 명단과 `roster_fixed_at`은 바뀌지 않는다. 마이그레이션 0014는 `lock_timeout` 2초.
 
 ### OpenAPI (`/openapi.json`, #86)
 

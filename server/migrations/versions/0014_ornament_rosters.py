@@ -16,12 +16,12 @@
   `CONCURRENTLY`.
 - 올리기·내리기 모두 `SET LOCAL lock_timeout = '2s'`. 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
   2초는 앱 `lock_timeout`(3초)보다 짧게 잡은 값이다: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를
-  넘겨 503이 되기 전에 마이그레이션이 먼저 포기한다(0012와 같다).
-- 배포 순서: 0013 먼저 → 새 코드(옛 코드는 이 열·표를 모른다). 되돌릴 때는 코드 먼저 →
-  `downgrade 0012`.
+  넘겨 503이 되기 전에 마이그레이션이 먼저 포기한다(0013과 같다).
+- 배포 순서: 0014 먼저 → 새 코드(옛 코드는 이 열·표를 모른다). 되돌릴 때는 코드 먼저 →
+  `downgrade 0013`.
 
-Revision ID: 0013
-Revises: 0012
+Revision ID: 0014
+Revises: 0013
 Create Date: 2026-12-07 00:00:00
 """
 
@@ -30,8 +30,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0013"
-down_revision: str | None = "0012"
+revision: str = "0014"
+down_revision: str | None = "0013"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

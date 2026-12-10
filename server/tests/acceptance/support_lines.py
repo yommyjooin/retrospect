@@ -82,7 +82,7 @@ EVENT_BASE_KEYS = COMMON_KEYS | {"event", "platform", "server_build"}
 EVENT_FIELDS: dict[str, frozenset[str]] = {
     "invite_opened": frozenset({"season_id", "season_phase", "signed_in"}),
     "otp_requested": frozenset(),
-    "login_succeeded": frozenset({"is_new_user"}),
+    "login_succeeded": frozenset({"is_new_user", "method"}),  # `method`는 #30
     "nickname_set": frozenset({"first_time"}),
     "season_created": frozenset({"season_id"}),
     "answer_written": frozenset({"season_id", "question_phase"}),
@@ -97,6 +97,7 @@ ER_TYPE = "type.googleapis.com/google.devtools.clouderrorreporting.v1beta1.Repor
 STACK_HEAD = "Traceback (most recent call last):"
 PHASES = frozenset({"before_reveal", "after_reveal"})
 PLATFORMS = frozenset({"web", "other"})
+LOGIN_METHODS = frozenset({"phone", "kakao"})
 
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 # RFC 3339 UTC, `Z`로 끝남(소수 초는 있어도 없어도 된다).
@@ -308,6 +309,8 @@ def _check_event(data: dict[str, Any], text: str) -> None:
     for key in ("signed_in", "is_new_user", "first_time"):
         if key in data:
             assert type(data[key]) is bool, text
+    if "method" in data:
+        assert data["method"] in LOGIN_METHODS, text
 
 
 def _check_request(data: dict[str, Any], text: str) -> None:

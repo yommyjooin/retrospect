@@ -311,11 +311,14 @@ async def save_world[W](
     sessionmaker: Any,
     api_class: Callable[[Any, FakeClock, RecordingSender], Any],
     build: Builder[W],
+    *,
+    app_kwargs: dict[str, Any] | None = None,
 ) -> AsyncIterator[SavedWorld[W]]:
     """모듈 픽스처용. 빈 DB에 자체 앱(`create_app(sms_sender=..., clock=FakeClock())`)으로 `build`를
     한 번 돌리고 사진을 찍는다. 끝나면 사진을 지우고 DB를 비운다.
 
     `api_class`는 `AnswerApi`, `DeleteApi`처럼 `(client, clock, sender)`로 만드는 도우미다.
+    `app_kwargs`는 `create_app`에 더 넘길 인자다(예: `kakao_client`, #30).
     새로 만들기 모드면 아무것도 만들지 않는다.
     """
     from fastapi.testclient import TestClient
@@ -330,7 +333,8 @@ async def save_world[W](
     clock = FakeClock()
     sender = RecordingSender()
     try:
-        with TestClient(create_auth_app(sms_sender=sender, clock=clock)) as client:
+        app = create_auth_app(sms_sender=sender, clock=clock, **(app_kwargs or {}))
+        with TestClient(app) as client:
             kit = WorldKit(
                 api_class(client, clock, sender), Factory(sessionmaker), engine, clock, sender
             )

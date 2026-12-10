@@ -25,7 +25,7 @@
 - 표 `ornament_rosters`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `first_answered_at`(`timestamptz`, NOT NULL: 고정하는 순간 남아 있는 그 계정의 그 시즌 답 중 `created_at < reveal_at`인 것의 가장 이른 `created_at`. 지웠다가 다시 쓴 사람은 처음 남긴 시각이 아니라 남아 있는 답의 시각이다. flows.md C-63의 "처음 남긴 시각"과 다르다). 기본 키 `(season_id, user_id)`.
 - `Season.roster_fixed_at: datetime | None` — 그 시즌의 명단을 고정한 작업의 `clock()` 값. 처음에는 `NULL`. 한 번 정해지면 이 계약의 어떤 동작으로도 바뀌지 않는다.
 - 계정 삭제는 `ornament_rosters`의 그 계정 행을 지운다(FK CASCADE). 계정을 지운 사람은 명단에서 빠진다(flows.md 10-D "단체 사진·얼굴 장식의 주인: 빠진다", 12-05 Q6-8). 시즌이 지워지면 그 시즌의 행도 지워진다.
-- 마이그레이션 `0013`(리비전 id `"0013"`, `down_revision` `"0012"`, #172의 `0012` 다음. #76 3덩어리의 `0011`이 먼저 들어가 번호를 하나 미뤘다): 위 표와 열을 만든다. 이미 있는 시즌의 `roster_fixed_at`은 `NULL`이다(다음 작업 실행이 고정한다). `downgrade`는 더한 표·열만 지운다. 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0012`와 같은 규칙, 앱 `lock_timeout` 3초보다 짧게: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를 넘기지 않게). 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
+- 마이그레이션 `0014`(리비전 id `"0014"`, `down_revision` `"0013"`, #30의 `0013` 다음. 머지 순서대로 번호를 미뤘다): 위 표와 열을 만든다. 이미 있는 시즌의 `roster_fixed_at`은 `NULL`이다(다음 작업 실행이 고정한다). `downgrade`는 더한 표·열만 지운다. 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0012`와 같은 규칙, 앱 `lock_timeout` 3초보다 짧게: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를 넘기지 않게). 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
 
 ## 인터페이스
 

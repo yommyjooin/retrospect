@@ -84,7 +84,8 @@ def test_verify_with_the_correct_code_returns_token_expiry_masked_user_and_new_u
     assert r.status_code == 200
     body = r.json()
     assert set(body) == {"token", "expires_at", "user", "is_new_user"}
-    assert set(body["user"]) == {"id", "phone"}
+    assert set(body["user"]) == {"id", "phone", "login_method"}  # #30 계정 모양
+    assert body["user"]["login_method"] == "phone"
     assert isinstance(body["token"], str) and body["token"]
     assert str(uuid.UUID(body["user"]["id"])) == body["user"]["id"].lower()
     assert body["user"]["phone"] == mask_phone(e164(phone))

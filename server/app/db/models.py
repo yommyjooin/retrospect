@@ -112,12 +112,17 @@ class User(Base):
             "nickname IS NOT NULL OR nickname_changed_at IS NULL",
             name="nickname_changed_at_requires_nickname",
         ),
+        # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0013,
+        # #30).
+        CheckConstraint("num_nonnulls(phone_hash, kakao_hash) <= 1", name="one_login_method"),
     )
 
     id: Mapped[uuid.UUID] = _id()
     phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     phone_hash: Mapped[str | None] = mapped_column(Text, unique=True)
-    kakao_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    # 카카오 회원번호의 키 있는 해시(`PhoneCrypto.kakao_hash`, ADR 0011, 0011). 원문·암호문은 두지
+    # 않는다.
+    kakao_hash: Mapped[str | None] = mapped_column(Text, unique=True)
     nickname: Mapped[str | None] = mapped_column(Text)
     nickname_key: Mapped[str | None] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = _created_at()
@@ -164,7 +169,7 @@ class Season(Base):
             "id",
         ),
         # 공개일 예약 작업의 대상 조회(`reveal_at <= now`, 아직 고정 전, `(reveal_at, id)` keyset,
-        # #173 0013). 고정된 시즌은 빠지므로 작게 남는다.
+        # #173 0014). 고정된 시즌은 빠지므로 작게 남는다.
         Index(
             "ix_seasons_reveal_at_unfixed",
             "reveal_at",
@@ -197,7 +202,7 @@ class Season(Base):
         Text().evaluates_none(), nullable=False, server_default=_QUESTION_SET_DEFAULT
     )
     # #173: 얼굴 장식 명단을 고정한 작업의 `clock()` 값. NULL = 아직 고정 전. 한 번 정해지면 바뀌지
-    # 않고, 정해진 시즌은 `clock()`과 상관없이 공개로 본다(contracts/reveal-job.md, 0013).
+    # 않고, 정해진 시즌은 `clock()`과 상관없이 공개로 본다(contracts/reveal-job.md, 0014).
     roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
