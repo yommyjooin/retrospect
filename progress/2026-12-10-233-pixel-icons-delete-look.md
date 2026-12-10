@@ -1,3 +1,19 @@
+# 2026-12-10 — QA 2·3차와 마무리 (#233)
+
+- **한 일**:
+  - F1 고침: 종이 꼬리표 `web/src/lib/features/account/ErrTag.svelte`. 테마 위 `.btn.line` = `--on-bg` 52(다시 받기 48), 꺼짐 = `--on-bg-sub` 점선. 측정 대비: 오류 7.2:1, 꺼진 버튼 10.3:1(남색)·7.2:1(전나무).
+  - 루프 버그 고침(main에도 있었음): `confirm()` 500·응답 없음 갈래의 `lastTried = ''`가 `POST /me/delete`를 끝없이 다시 보냈다(3초에 816번). 이제 칸을 고칠 때만 다시 보낸다.
+  - `Field`에 선택 prop `invalid`·`describedby`(문서 `docs/architecture/web-client-parts.md`). 다른 호출자 출력은 같다.
+  - origin/main 머지: `Field.svelte` 충돌을 main #226 `soft`와 합쳐 풂(`invalid = (error && !soft) || invalidOutside`).
+- **QA 2차 (반려)**: G1 500·응답 없음 뒤 "다시 확인"이 뜸(명세는 503 뒤에만). G2 b264388이 인수 테스트 README 두 절을 지움.
+- **결정**: G1은 명세대로(a). 500·응답 없음 뒤 "다시 확인" 없음, 칸을 고칠 때만 다시 보냄. 칸을 고치면 오류 꼬리표도 사라짐. 꼬리표는 칸의 `aria-describedby`로 잇는다.
+- **QA 3차 (통과)**: check 0/0, lint 0, vitest 699, acceptance 228, e2e 816 통과. 뮤테이션 S1–S3 모두 잡힘. `features.json` `account-delete`는 이미 `passes: true`이고 그대로 둔다.
+- **남은 일**:
+  - (낮음, QA 권고) 확인 503 뒤 "다시 받기"가 500·응답 없음이면 503 꼬리표와 오류 꼬리표가 같은 id로 함께 뜬다. `DeleteAccount.svelte` `resend()` 마지막 `else`에 `notDeleted = false; canConfirmAgain = false;`. 다음 이슈.
+  - planner 확인: 503 꼬리표 role(시안 O-6 `status` ↔ 테스트·접근성 행 `alert`, 지금 `alert`). 500 줄이 flow-12 오류 표에 없음. 응답 없음은 표에 "토스트 + 다시 시도"인데 웹은 꼬리표(main부터).
+  - 범위 밖: `Yard`·`Sheet` 닫기·`TabBar`·`YardTop` 등의 아이콘.
+- **다음 시작점**: PR 머지 승인 대기. 위 남은 일은 새 이슈로.
+
 # 2026-12-10 — 픽셀 아이콘·계정 삭제 인증번호 화면·묶음 카드 (#233)
 
 - **한 일**:
