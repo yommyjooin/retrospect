@@ -78,6 +78,7 @@ test.describe('link error screen code entry', () => {
 });
 
 test.describe('season create quit', () => {
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_quit_on_seasons_new_stays_on_the_root_code_screen', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		await page.goto('/seasons/new');
@@ -94,6 +95,7 @@ test.describe('season create quit', () => {
 		await expect(stepHeading(page, STEP1)).toHaveCount(0);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_new_season_from_root_reaches_step1_and_quit_returns_to_root', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		await page.goto('/');
@@ -154,6 +156,7 @@ test.describe('logout end', () => {
 });
 
 test.describe('logout or deletion in another tab', () => {
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('account_deletion_in_another_tab_turns_this_code_screen_into_the_landing_without_toast', async ({
 		context
 	}) => {
@@ -173,6 +176,7 @@ test.describe('logout or deletion in another tab', () => {
 		await expect(newSeason(a)).toHaveCount(0);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('session_ending_in_another_tab_drops_the_typed_code', async ({ context }) => {
 		const api = await installApi(context, { loggedIn: true });
 		const a = await context.newPage();
@@ -203,6 +207,7 @@ test.describe('client reports', () => {
 		expect(api.reportItems('page_view').map((i) => i['route'])).toEqual(['/']);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_page_view_route_is_root', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await page.goto('/');

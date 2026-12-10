@@ -57,6 +57,7 @@ test.describe('phone login from the first address', () => {
 		expect(pathOf(page)).toBe('/');
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('login_with_nickname_stays_on_root_and_shows_code_screen_with_new_season', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		await page.goto('/');
@@ -78,6 +79,7 @@ test.describe('phone login from the first address', () => {
 		await expect(anyStatusText(page)).toHaveCount(1);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('new_account_names_itself_with_start_button_then_code_screen_and_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto('/');
@@ -103,6 +105,7 @@ test.describe('phone login from the first address', () => {
 		await expect(startWithName(page)).toBeVisible();
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('closing_nickname_naming_keeps_the_login_and_shows_code_screen_without_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto('/');
@@ -139,6 +142,7 @@ test.describe('phone login from the first address', () => {
 		await expectLanding(page);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('browser_back_after_login_does_not_reopen_the_login_sheet_or_code_step', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		// `/` 앞 페이지를 하나 둔다
@@ -156,6 +160,7 @@ test.describe('phone login from the first address', () => {
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('browser_back_after_nickname_naming_does_not_reopen_any_login_step', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto(BROKEN_LINK);
@@ -174,6 +179,7 @@ test.describe('phone login from the first address', () => {
 });
 
 test.describe('logged-in visitor opens root', () => {
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_never_draws_the_landing_even_for_one_frame', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		// 세션 확인을 늦춰 깜빡일 틈을 넓힌다
@@ -185,6 +191,7 @@ test.describe('logged-in visitor opens root', () => {
 		expect(await landingSeen(page)).toEqual([]);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_without_nickname_never_draws_the_landing', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: null });
 		api.on('GET /auth/me', () => ({ status: 200, body: { user: api.user() }, delayMs: 600 }));
@@ -195,6 +202,7 @@ test.describe('logged-in visitor opens root', () => {
 		expect(await landingSeen(page)).toEqual([]);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_shows_code_screen_with_new_season_and_no_toast', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		await page.goto('/');
@@ -203,6 +211,7 @@ test.describe('logged-in visitor opens root', () => {
 		await expect(anyStatusText(page)).toHaveCount(0);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_does_not_ask_for_the_season_list', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await page.goto('/');
@@ -212,6 +221,7 @@ test.describe('logged-in visitor opens root', () => {
 		expect(api.apiKeys().filter((k) => k.includes('/invites/'))).toEqual([]);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_does_not_send_to_seasons_new', async ({ page }) => {
 		await installApi(page, { loggedIn: true, nickname: MY_NICKNAME });
 		await page.goto('/');
@@ -222,6 +232,7 @@ test.describe('logged-in visitor opens root', () => {
 });
 
 test.describe('login in another tab', () => {
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('login_in_another_tab_turns_this_landing_into_the_code_screen_and_closes_the_sheet', async ({ context }) => {
 		const api = await installApi(context, { isNewUser: false });
 		const a = await context.newPage();
@@ -304,6 +315,7 @@ test.describe('login errors from the first address keep the section 4 rules', ()
 		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('confirm_again_sends_the_same_phone_and_code_once_without_a_new_text_then_logs_in', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		let fails = 1;

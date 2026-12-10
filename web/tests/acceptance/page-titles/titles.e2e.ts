@@ -2,23 +2,33 @@
 // 명세: 이슈 #219(기본 제목은 app.html, 화면마다 svelte:head), 시즌 이름은 제목에 넣지 않는다(PM 기본 결정, 개인정보·공유 화면 노출),
 // 화면 이름은 docs/domain/glossary.md(마당, 계정 삭제)·flows 1(링크 오류 화면 1-4)·10(시즌 만들기, 시즌 관리)의 이름.
 // 서비스 이름은 미정(roadmap 5)이라 제목의 서비스 이름 부분은 보지 않는다. README "정한 약속".
+// 예외: `/`의 세 상태(웹 첫 주소 화면, 코드 화면, 세션 확인 중)는 제목 전체를 본다(flows 1-C "웹 첫 주소 화면의 탭 제목", C-234c 12-10).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi as installEntryApi } from '../flow-01/fake-api';
 import { installApi as installSeasonApi } from '../flow-04/fake-api';
+import { installApi as installLandingApi } from '../flow-01c/fake-api';
 import { codeField, enterButton, enterByCode, tree } from '../flow-01b/helpers';
+import { codeLink, phoneLogin } from '../flow-01c/helpers';
 import { newSeasonEntry } from '../flow-04/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 /** 화면 이름(제목에 들어야 하는 글). 명세에 제목 문구가 없어 test-designer가 용어집·흐름 명세의 화면 이름으로 정함(content-writer 확인 전) */
 const SCREEN = {
-	home: '코드로 들어가기',
+	codeScreen: '코드로 들어가기',
 	yardFailed: '마당을 불러오지 못했어요',
 	yard: '마당',
 	linkError: '이 링크로는 마당을 찾지 못했어요',
 	seasonNew: '시즌 만들기',
 	manage: '시즌 관리',
 	accountDelete: '계정 삭제'
+} as const;
+
+/** `/`의 제목 전체(C-234c 12-10: 웹 첫 주소 화면 "로그인", 코드 화면(7-1) "코드로 들어가기", 세션 확인 중 서비스 이름만) */
+const ROOT_TITLE = {
+	landing: '로그인 · Retrospect',
+	codeScreen: '코드로 들어가기 · Retrospect',
+	sessionCheck: 'Retrospect'
 } as const;
 
 /** 흐름 01·04 가짜 API의 시즌 이름. 제목 어디에도 없어야 한다 */
@@ -65,10 +75,39 @@ test.describe('every screen has a document title', () => {
 	});
 
 	test('first_address_has_a_title', async ({ page }) => {
-		await installEntryApi(page);
+		await installLandingApi(page);
+		await page.goto('/');
+		await expect(phoneLogin(page)).toBeVisible();
+		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.landing);
+		await settledTitle(page);
+	});
+
+	test('code_screen_opened_from_the_first_address_has_the_code_title', async ({ page }) => {
+		await installLandingApi(page);
+		await page.goto('/');
+		await codeLink(page).click();
+		await expect(codeField(page)).toBeVisible();
+		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
+	});
+
+	// 임시, #261에서 시즌 탭으로 바뀜
+	test('logged_in_root_has_the_code_title', async ({ page }) => {
+		await installLandingApi(page, { loggedIn: true });
 		await page.goto('/');
 		await expect(codeField(page)).toBeVisible();
-		await expectScreenTitle(page, SCREEN.home);
+		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
+	});
+
+	test('root_title_is_only_the_service_name_while_the_session_check_is_pending', async ({ page }) => {
+		const api = await installLandingApi(page);
+		const gate = api.hold('GET /auth/me');
+		await page.goto('/');
+		await expect.poll(() => gate.held).toBeGreaterThan(0);
+		await page.waitForTimeout(500);
+		expect((await page.title()).trim()).toBe(ROOT_TITLE.sessionCheck);
+		gate.release();
+		await expect(phoneLogin(page)).toBeVisible();
+		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.landing);
 	});
 
 	test('yard_title_names_the_yard_and_not_the_season_title', async ({ page }) => {
@@ -155,9 +194,11 @@ test.describe('navigation announces the new screen title', () => {
 	}
 
 	test('entering_a_code_on_the_first_address_announces_the_yard_title', async ({ page }) => {
-		await installEntryApi(page);
+		await installLandingApi(page);
 		await page.goto('/');
+		await codeLink(page).click();
 		await expect(codeField(page)).toBeVisible();
+		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
 		const before = await settledTitle(page);
 		await codeField(page).pressSequentially('7K3MQ9TD');
 		await enterButton(page).click();
@@ -165,16 +206,18 @@ test.describe('navigation announces the new screen title', () => {
 		await expectAnnounced(page, before, SCREEN.yard);
 	});
 
-	test('enter_by_code_on_the_link_error_screen_announces_the_first_address_title', async ({ page }) => {
+	// 링크 오류 화면 "코드로 들어가기" → 웹 첫 주소 화면 없이 코드 화면(flows 1-C 분기표, 12-10 #211)
+	test('enter_by_code_on_the_link_error_screen_announces_the_code_title', async ({ page }) => {
 		await installEntryApi(page);
 		await page.goto('/no-such-page');
 		await expect(enterByCode(page)).toBeVisible();
 		const before = await settledTitle(page);
 		await enterByCode(page).click();
 		await expect(codeField(page)).toBeVisible();
-		await expectAnnounced(page, before);
+		await expectAnnounced(page, before, SCREEN.codeScreen);
 	});
 
+	// 임시, #261에서 시즌 탭으로 바뀜
 	test('new_season_on_the_first_address_announces_the_season_create_title', async ({ page }) => {
 		await installSeasonApi(page, { loggedIn: true });
 		await page.goto('/');
@@ -185,10 +228,12 @@ test.describe('navigation announces the new screen title', () => {
 		await expectAnnounced(page, before, SCREEN.seasonNew);
 	});
 
+	// 로그인한 사람의 `/`는 코드 화면 하나라 돌아올 화면이 정해져 있다. 임시, #261에서 시즌 탭으로 바뀜
 	test('going_back_announces_the_previous_screen_title_again', async ({ page }) => {
-		await installEntryApi(page);
+		await installLandingApi(page, { loggedIn: true });
 		await page.goto('/');
 		await expect(codeField(page)).toBeVisible();
+		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
 		const first = await settledTitle(page);
 		await codeField(page).pressSequentially('7K3MQ9TD');
 		await enterButton(page).click();

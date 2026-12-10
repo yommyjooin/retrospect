@@ -7,6 +7,9 @@ import fc from 'fast-check';
 import { CODE, CODE_NORMAL, OWNER_NICKNAME, SEASON_TITLE, installApi } from './fake-api';
 import {
 	DISCONNECTED_TITLE,
+	LANDING_LINE,
+	LANDING_TITLE,
+	LOADING_LABEL,
 	WRONG_CODE,
 	YARD_PATH,
 	anyAlertText,
@@ -35,8 +38,9 @@ test.describe('logged-out first address screen', () => {
 		await installApi(page);
 		await page.goto('/');
 		await expectLanding(page);
-		// 제목 + 한 줄은 임시 문구라 글자는 보지 않는다. 제목 역할만 본다(flow-01c-landing.md "대표가 고를 것")
-		await expect(page.getByRole('heading').first()).toBeVisible();
+		// 제목 + 한 줄은 12-10 대표 확정 문구다. 글자를 정확히 본다(flow-01c-landing.md "문구")
+		await expect(page.getByRole('heading', { name: LANDING_TITLE, exact: true })).toBeVisible();
+		await expect(page.getByText(exactly(LANDING_LINE))).toBeVisible();
 		// 로그인 버튼은 화면에 바로 있다(시트가 아니다, ❓Q1-211c 추천 A)
 		await expect(dialog(page)).toHaveCount(0);
 	});
@@ -181,6 +185,13 @@ test.describe('session check', () => {
 		await expect.poll(() => gate.held).toBeGreaterThan(0);
 		await page.waitForTimeout(1_500);
 		await expectBackdropOnly(page);
+		// 화면 글자는 없고 스크린리더에만 "불러오는 중"(flow-01c-landing.md 3): role="status" 이름이나 글이 정확히 이것
+		await expect(
+			page
+				.getByRole('status', { name: LOADING_LABEL, exact: true })
+				.or(page.getByRole('status').filter({ hasText: exactly(LOADING_LABEL) }))
+				.first()
+		).toBeAttached();
 		await expect(phoneLogin(page)).toHaveCount(0);
 		await expect(kakaoLogin(page)).toHaveCount(0);
 		await expect(codeField(page)).toHaveCount(0);

@@ -27,8 +27,13 @@ export const KAKAO_FAILED = /^\s*카카오 로그인이 실패했어요\. 다시
 export const ONE_METHOD = /^\s*처음 로그인한 방법으로 다시 들어와야 내 답이 보여요\.\s*$/;
 /** 끊김 27·그 밖 28(흐름 01 로그인 단계 문구) */
 export const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다시 시도해 주세요.';
-/** 연결 끊김 화면(1-3) 제목 */
-export const DISCONNECTED_TITLE = '트리를 불러오지 못했어요';
+/** 연결 끊김 화면(1-3) 제목(12-10 #219, flows 0 "마당을 불러오지 못했어요") */
+export const DISCONNECTED_TITLE = '마당을 불러오지 못했어요';
+/** 웹 첫 주소 화면 제목·한 줄(12-10 대표 확정, flow-01c-landing.md "문구" 1·2·6) */
+export const LANDING_TITLE = '잠시 멈춰서 돌아보면, 무엇이 떠오르나요?';
+export const LANDING_LINE = '질문에 답을 적어 남기면, 정해진 날 함께한 사람들의 답을 같이 볼 수 있어요.';
+/** 세션 확인 중 스크린리더 글(flow-01c-landing.md 3) */
+export const LOADING_LABEL = '불러오는 중';
 
 // --- 웹 첫 주소 화면 ---
 export const phoneLogin = (p: Page | Locator) =>
