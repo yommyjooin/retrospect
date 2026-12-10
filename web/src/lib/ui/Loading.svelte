@@ -20,7 +20,7 @@
 </script>
 
 <main class="loading" style:background aria-busy="true">
-	{#if !label}<p class="sr" role="status">{srLabel}</p>{:else if late}<p>{label}</p>{/if}
+	{#if !label}<p class="sr-only" role="status">{srLabel}</p>{:else if late}<p>{label}</p>{/if}
 </main>
 
 <style>
@@ -30,15 +30,7 @@
 		align-items: center;
 		justify-content: center;
 	}
-	.sr {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-	}
-	p:not(.sr) {
+	p:not(.sr-only) {
 		font: var(--t-title);
 		color: var(--on-bg);
 	}

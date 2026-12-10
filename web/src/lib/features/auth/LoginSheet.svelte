@@ -63,6 +63,7 @@
 	let step = $state<Step>(untrack(() => start));
 	let body = $state<HTMLElement>();
 	let busy = $state(false);
+	let againBtn = $state<HTMLButtonElement>();
 
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
 
@@ -156,8 +157,11 @@
 			await go('otp');
 		} else if (res.kind === 'invalid_phone') phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 		else if (res.kind === 'wait') startWait(res.wait, digits);
-		else if (res.kind === 'unavailable') phoneError = messages.errors['POST /auth/otp/request unavailable'];
-		else phoneError = failLine(res.kind === 'offline');
+		else if (res.kind === 'unavailable') {
+			// 문자를 못 보냈을 수 있다: 인증번호 화면으로 넘어가 3:00·다시 받기 60초를 센다(문구 21). 저절로 다시 받지 않는다
+			sent(digits, UNAVAILABLE_EXPIRES_SEC, UNAVAILABLE_RESEND_SEC, true);
+			await go('otp');
+		} else phoneError = failLine(res.kind === 'offline');
 	}
 
 	// --- 인증번호 ---
@@ -170,8 +174,6 @@
 	/** 확인 429(잠금) 또는 다시 받기 429 */
 	let otpWait = $state<{ wait: Wait; deadline: Deadline | null } | null>(null);
 	let lastTried = '';
-	/** 확인이 503이었다: 칸 아래 문장 + "다시 확인"(자동 재시도 없음). 칸을 고치거나 다시 받으면 사라진다 */
-	let verifyDown = $state(false);
 	const locked = $derived(otpWait?.wait.kind === 'locked');
 
 	function stopTimers() {
@@ -180,14 +182,23 @@
 		otpWait?.deadline?.stop();
 	}
 
-	function sent(digits: string, expiresIn: number, resendAfter: number) {
+	/** 받기 503: 문자가 갔는지 모른다. 서버 값이 없으니 평소 길이를 쓴다(3:00, 60초) */
+	const UNAVAILABLE_EXPIRES_SEC = 180;
+	const UNAVAILABLE_RESEND_SEC = 60;
+	/** 상황 문구 21: 문자를 보내지 못했을 수 있다(받기·다시 받기 503) */
+	let couldNotSend = $state(false);
+	/** 확인 503(문구 50·51): 칸 값은 그대로, 칸 아래 안내 + "다시 확인". 칸을 고치거나 다시 받거나 0:00이면 사라진다 */
+	let verifyDown = $state(false);
+
+	function sent(digits: string, expiresIn: number, resendAfter: number, failed = false) {
 		stopTimers();
+		couldNotSend = failed;
+		verifyDown = false;
 		sentDigits = digits;
 		otp = '';
 		otpError = '';
 		otpWait = null;
 		lastTried = '';
-		verifyDown = false;
 		expires = startDeadline(expiresIn);
 		resendAt = startDeadline(resendAfter);
 		resendReady = false;
@@ -197,10 +208,9 @@
 		const d = expires;
 		if (!d) return;
 		return d.onExpire(() => {
-			if (expires === d) {
-				otpError = messages.errors['otp expired'];
-				verifyDown = false;
-			}
+			if (expires !== d) return;
+			verifyDown = false;
+			otpError = messages.errors['otp expired'];
 		});
 	});
 
@@ -223,7 +233,6 @@
 	// 6자리가 차면 저절로 확인한다. 같은 값은 한 번만 보낸다(고치면 다시).
 	$effect(() => {
 		const code = otp;
-		// 확인 503 뒤 칸을 고치면 문장과 버튼이 사라진다(flows 4절)
 		if (verifyDown && code !== lastTried) {
 			verifyDown = false;
 			otpError = '';
@@ -237,10 +246,29 @@
 		void verify(code);
 	});
 
-	async function verify(code: string) {
+	/** 누르는 동안 꺼진 "다시 확인"이 포커스를 잃으므로 되돌린다. 칸에 주면 모바일 키보드가 버튼을 가린다(system.md 8-4). */
+	async function refocusAgain() {
+		await tick();
+		againBtn?.focus();
+	}
+
+	async function verify(code: string, again = false) {
 		busy = true;
 		const res = await verifyCode(sentDigits, code);
 		busy = false;
+		if (res.kind === 'unavailable') {
+			otpError = messages.verifyDown;
+			verifyDown = true;
+			if (again) await refocusAgain();
+			return;
+		}
+		if (again && res.kind === 'offline') {
+			// 다시 확인 뒤 끊김: 칸 값·버튼 그대로, 칸 아래는 27번 한 줄(토스트 없음, 12-10 대표 결정)
+			otpError = commonMessages.noResponseLine;
+			await refocusAgain();
+			return;
+		}
+		verifyDown = false;
 		if (res.kind === 'ok') {
 			stopTimers();
 			await markLoggedIn(res.user);
@@ -257,16 +285,7 @@
 		} else if (res.kind === 'invalid_phone') {
 			phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 			await go('phone');
-		} else if (res.kind === 'unavailable') {
-			otpError = messages.errors['POST /auth/otp/verify unavailable'];
-			verifyDown = true;
 		} else otpError = failLine(res.kind === 'offline');
-	}
-
-	/** "다시 확인": 칸의 인증번호로 같은 확인을 한 번 보낸다(문자는 보내지 않는다) */
-	function recheck() {
-		if (busy || otp.length < OTP_LENGTH) return;
-		void verify(otp);
 	}
 
 	async function resend() {
@@ -284,8 +303,18 @@
 				wait: res.wait,
 				deadline: res.wait.kind === 'short' ? startDeadline(res.wait.seconds) : null
 			};
-		} else if (res.kind === 'unavailable') otpError = messages.errors['POST /auth/otp/request unavailable'];
-		else otpError = failLine(res.kind === 'offline');
+		} else if (res.kind === 'unavailable') {
+			// 문구 21: 상황 문구 줄만 바뀌고, 3:00·60초를 처음부터 센다
+			sent(sentDigits, UNAVAILABLE_EXPIRES_SEC, UNAVAILABLE_RESEND_SEC, true);
+			await tick();
+			body?.querySelector<HTMLInputElement>('input')?.focus();
+		} else otpError = failLine(res.kind === 'offline');
+	}
+
+	/** 문구 51: 같은 번호·같은 칸 값으로 확인만 다시 보낸다(문자 없음). 두 번 눌러도 한 요청 */
+	function confirmAgain() {
+		if (busy || !verifyDown || otp.length < OTP_LENGTH) return;
+		void verify(otp, true);
 	}
 
 	async function fixNumber() {
@@ -293,6 +322,8 @@
 		expires = null;
 		resendAt = null;
 		otpWait = null;
+		couldNotSend = false;
+		verifyDown = false;
 		otp = '';
 		otpError = '';
 		await go('phone');
@@ -477,7 +508,7 @@
 			</form>
 		{:else if step === 'otp'}
 			<p class="lead">
-				{messages.otpSentTo(maskPhone(sentDigits))}
+				{#if couldNotSend}{messages.otpCouldNotSend(maskPhone(sentDigits))} ·{:else}{messages.otpSentTo(maskPhone(sentDigits))}{/if}
 				<button type="button" class="tlink" onclick={fixNumber}>{messages.fixNumber}</button>
 			</p>
 			<Field
@@ -492,9 +523,10 @@
 				disabled={locked}
 				bind:value={otp}
 				error={otpError}
+				soft={verifyDown}
 			/>
 			{#if verifyDown}
-				<button type="button" class="btn line" disabled={busy} onclick={recheck}>{messages.recheck}</button>
+				<button type="button" class="btn line" bind:this={againBtn} disabled={busy} onclick={confirmAgain}>{messages.confirmAgain}</button>
 			{/if}
 			{#if expires}
 				<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
@@ -681,17 +713,6 @@
 	.errtag.wait {
 		color: var(--ink);
 		font-weight: 400;
-	}
-	.sr-only {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		margin: -1px;
-		padding: 0;
-		overflow: hidden;
-		clip: rect(0 0 0 0);
-		white-space: nowrap;
-		border: 0;
 	}
 	.chips {
 		display: flex;

@@ -13,7 +13,8 @@
 	import { tick } from 'svelte';
 	import { markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
-	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import { commonMessages, failureLine, waitMessages } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
@@ -27,6 +28,7 @@
 		type DeletePreview,
 		type Wait
 	} from './delete';
+	import ErrTag from './ErrTag.svelte';
 	import KakaoDeleteConfirm from './KakaoDeleteConfirm.svelte';
 	import { takeDeleteHandoff } from './kakaoDelete';
 	import { messages as m } from './messages';
@@ -120,6 +122,8 @@
 	}
 
 	// --- 인증번호 ---
+	const uid = $props.id();
+	const tagId = `${uid}-tag`;
 	let otp = $state('');
 	let otpError = $state('');
 	let expires = $state<Deadline | null>(null);
@@ -128,6 +132,10 @@
 	let otpWait = $state<{ wait: Wait; deadline: Deadline | null } | null>(null);
 	/** 확인 503 뒤에만 "다시 확인"(12-07) */
 	let canConfirmAgain = $state(false);
+	/** 확인 503 문장(먹 글 꼬리표, 오류 아님) */
+	let notDeleted = $state(false);
+	/** 확인 500·응답 없음 문장. 칸을 고치면 사라진다 */
+	let confirmFailed = $state(false);
 	let lastTried = '';
 	const locked = $derived(otpWait?.wait.kind === 'locked');
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
@@ -146,6 +154,7 @@
 		otpError = '';
 		otpWait = null;
 		canConfirmAgain = false;
+		notDeleted = false;
 		lastTried = '';
 		expires = startDeadline(expiresIn);
 		resendAt = startDeadline(resendAfter);
@@ -159,6 +168,7 @@
 			if (expires === d) {
 				otpError = m.expired;
 				canConfirmAgain = false;
+				notDeleted = false;
 			}
 		});
 	});
@@ -185,6 +195,11 @@
 		if (code.length < OTP_LENGTH) {
 			lastTried = '';
 			canConfirmAgain = false;
+			notDeleted = false;
+			if (confirmFailed) {
+				confirmFailed = false;
+				otpError = '';
+			}
 			return;
 		}
 		if (view !== 'code' || busy || locked || code === lastTried) return;
@@ -196,6 +211,8 @@
 		busy = true;
 		otpError = '';
 		canConfirmAgain = false;
+		notDeleted = false;
+		confirmFailed = false;
 		const res = await confirmDelete(code);
 		busy = false;
 		if (res.kind === 'deleted') {
@@ -205,12 +222,12 @@
 		} else if (res.kind === 'invalid_code') otpError = m.wrongCode;
 		else if (res.kind === 'wait') otpWait = { wait: res.wait, deadline: null };
 		else if (res.kind === 'unavailable') {
-			otpError = m.notDeleted;
+			notDeleted = true;
 			canConfirmAgain = true;
 		} else {
 			otpError = res.kind === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine;
-			// 끊겼으면 칸을 고쳐 다시 보낼 수 있게 둔다
-			lastTried = '';
+			// 자동 재시도 없음(flows 4): lastTried를 비우면 busy 변화가 effect를 깨워 끝없이 보낸다. 칸을 고칠 때만 다시 보낸다
+			confirmFailed = true;
 		}
 	}
 
@@ -222,6 +239,11 @@
 	async function resend() {
 		if (busy || !resendReady || locked) return;
 		busy = true;
+		// 앞 확인의 문장은 비운다: 받기 오류와 503 꼬리표가 같이 뜨지 않게
+		otpError = '';
+		notDeleted = false;
+		canConfirmAgain = false;
+		confirmFailed = false;
 		const res = await requestDeleteCode();
 		busy = false;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
@@ -242,26 +264,29 @@
 	$effect(() => stopTimers);
 </script>
 
-<main class="screen surface-paper" bind:this={body}>
+<main
+	class="screen"
+	class:surface-paper={view !== 'code'}
+	class:surface-theme={view === 'code'}
+	bind:this={body}
+>
 	<header class="gh">
 		<button type="button" class="icon" aria-label={m.back} onclick={onquit}>
-			<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-				><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-			>
+			<PixelIcon glyph="back" />
 		</button>
 	</header>
 	{#if view === 'loading'}
 		<p class="lead" role="status">{m.loading}</p>
 	{:else if view === 'load_failed'}
 		<div class="center">
-			<p class="lead">{loadOffline ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+			<p class="lead">{failureLine(loadOffline ? 'no_response' : 'server')}</p>
 			<button type="button" class="btn primary" onclick={load}>{commonMessages.retry}</button>
 		</div>
 	{:else if view === 'preview' && preview}
 		<ScreenHead title={m.previewTitle} line={preview.loginMethod === 'kakao' ? m.previewLineKakao : m.previewLine} />
 		<section class="block">
 			<h2 class="label">{m.goneLabel}</h2>
-			<ul class="list">
+			<ul class="list card">
 				{#each goneItems as g (g)}<li>{g}</li>{/each}
 			</ul>
 		</section>
@@ -269,7 +294,7 @@
 			<section class="block">
 				<h2 class="label">{m.deletedSeasonsLabel}</h2>
 				<p class="note">{m.deletedSeasonsLine}</p>
-				<ul class="list">
+				<ul class="list card">
 					{#each preview.seasonsToDelete as s (s.id)}<li>{s.title}</li>{/each}
 				</ul>
 			</section>
@@ -278,7 +303,7 @@
 			<section class="block">
 				<h2 class="label">{m.keptSeasonsLabel}</h2>
 				<p class="note">{m.keptSeasonsLine}</p>
-				<ul class="list">
+				<ul class="list card">
 					{#each preview.seasonsToKeep as s (s.id)}<li>{s.title}</li>{/each}
 				</ul>
 			</section>
@@ -311,10 +336,17 @@
 			isCounted={isDigit}
 			disabled={locked}
 			bind:value={otp}
-			error={otpError}
+			invalid={otpError !== ''}
+			describedby={otpError || notDeleted ? tagId : undefined}
 		/>
+		{#if otpError}
+			<ErrTag id={tagId}>{otpError}</ErrTag>
+		{/if}
+		{#if notDeleted}
+			<ErrTag calm id={tagId}>{m.notDeleted}</ErrTag>
+		{/if}
 		{#if canConfirmAgain}
-			<button type="button" class="btn line" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
+			<button type="button" class="btn line reverify" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
 		{/if}
 		{#if expires}
 			<p class="meta">{m.remaining} <Countdown deadline={expires} /></p>
@@ -324,7 +356,7 @@
 		{/if}
 		<button
 			type="button"
-			class="btn line"
+			class="btn line sm"
 			disabled={!resendReady || locked || otpWait !== null || busy}
 			onclick={resend}
 		>
@@ -335,7 +367,6 @@
 				{#if resendAt}<Countdown deadline={resendAt} />{/if}
 			{/if}
 		</button>
-		<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
 	{/if}
 	<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 </main>
@@ -345,10 +376,33 @@
 		min-height: 100dvh;
 		display: flex;
 		flex-direction: column;
-		gap: 20px;
+		--gap: 20px;
+		gap: var(--gap);
 		padding: 0 var(--pad) 48px;
 		background: var(--paper);
 		color: var(--tx);
+	}
+	.screen.surface-theme {
+		background: var(--bg);
+	}
+	/* 테마 바탕 위 보조 버튼(시안 .btn.line): 속 비움, --on-bg 테두리·글. 꺼지면 점선 --on-bg-sub */
+	.surface-theme .btn.line {
+		min-height: 52px;
+		background: none;
+		border-color: var(--on-bg);
+		color: var(--on-bg);
+	}
+	.surface-theme .btn.line.sm {
+		min-height: 48px;
+	}
+	.surface-theme .btn.line:disabled {
+		min-height: 48px;
+		border: 2px dashed var(--on-bg-sub);
+		color: var(--on-bg-sub);
+	}
+	.surface-theme .btn.line.reverify {
+		/* 시안 .reverify margin-top 10px, 화면 gap 안에서 맞춘다 */
+		margin-top: calc(10px - var(--gap));
 	}
 	.gh {
 		display: flex;
@@ -364,7 +418,7 @@
 		justify-content: center;
 		border: 0;
 		background: none;
-		color: var(--ink);
+		color: var(--tx);
 		cursor: pointer;
 	}
 	.center {
@@ -388,13 +442,26 @@
 		font: var(--t-label);
 		color: var(--tx);
 	}
-	.list {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding-left: 20px;
+	.card {
+		margin: 0;
+		padding: 4px 16px;
+		list-style: none;
+		background: var(--paper);
+		border: 2px solid var(--ink);
+		border-radius: var(--r);
+		box-shadow: var(--shadow);
 		font: var(--t-body);
 		color: var(--ink);
+	}
+	.card li {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 8px 0;
+		border-bottom: 1px solid var(--hair);
+	}
+	.card li:last-child {
+		border-bottom: 0;
 	}
 	.actions {
 		display: flex;

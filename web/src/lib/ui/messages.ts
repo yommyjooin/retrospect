@@ -18,9 +18,8 @@ export const waitMessages = {
 } as const satisfies Record<WaitMessageKey, (len: string) => string>;
 
 export const commonMessages = {
-	/** 27·28: 처음 불러오기 실패(flows 1-A 1-3). 한 줄은 까닭으로 나눈다.
+	/** 27·28: 처음 불러오기 실패(flows 1-A 1-3). 한 줄은 까닭으로 나눈다. 제목은 부르는 쪽 기능 문구가 `Offline`에 넘긴다.
 	 * 12-07 2차: 로그인·닉네임 단계 칸 아래 오류도 이 두 문장(끊김 27, 그 밖 28) */
-	loadFailedTitle: '트리를 불러오지 못했어요',
 	/** 응답 없음(연결 끊김) */
 	noResponseLine: '와이파이나 데이터를 확인하고 다시 시도해 주세요.',
 	/** 서버 오류(5xx 등)·시간 초과(20초) */
@@ -28,3 +27,15 @@ export const commonMessages = {
 	/** 29 */
 	retry: '다시 시도하기'
 } as const;
+
+/**
+ * 처음 불러오기 실패의 까닭(flows 1-A 1-3, 12-06 8차 27·28·10차):
+ * - `no_response`: 응답이 없음(연결 끊김, fetch가 던짐).
+ * - `server`: 서버 오류(5xx, 그 밖의 4xx)와 시간 초과(20초).
+ */
+export type LoadFailure = 'no_response' | 'server';
+
+/** 실패 한 줄 고르기: 응답 없음 27, 그 밖 28 */
+export function failureLine(reason: LoadFailure): string {
+	return reason === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine;
+}

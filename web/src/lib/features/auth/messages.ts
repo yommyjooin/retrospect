@@ -36,9 +36,13 @@ export const messages = {
 	otpTitle: '문자로 온 6자리를 적어 주세요',
 	otpSentTo: (masked: string) => `${masked}로 보냈어요`,
 	otpLabel: '인증번호',
-	/** 확인 503 뒤에만 뜨는 유일한 확인 버튼(Q4-184a C: 6자리가 차면 저절로 확인) */
-	recheck: '다시 확인',
+	/** 21(12-06 12차 B): 받기 503 뒤 상황 문구 줄. 뒤에 " · 번호 고치기" */
+	otpCouldNotSend: (masked: string) => `${masked}로 문자를 보내지 못했을 수 있어요`,
 	fixNumber: '번호 고치기',
+	/** 50: 확인 503(12-07 1차 1-B). 칸 아래 alert, 칸은 틀림 표시 없음 */
+	verifyDown: '인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
+	/** 51: 확인 503 뒤 보조 버튼 */
+	confirmAgain: '다시 확인',
 	remaining: '남은 시간',
 	resendWaiting: '다시 받기',
 	resend: '인증번호 다시 받기',
@@ -90,11 +94,7 @@ export const messages = {
 	errors: {
 		/** 13 */
 		'POST /auth/otp/request invalid_phone': '휴대폰 번호를 다시 확인해 주세요.',
-		/** 21: 문자 발송 실패(503 unavailable). 화면 흐름은 #117 */
-		'POST /auth/otp/request unavailable': '문자 보내기가 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
 		/** 14 */
-		/** 확인 503(flows 4절 "확인 503 규칙", 12-07 1-B). 칸 값은 그대로, 아래 "다시 확인" 버튼 */
-		'POST /auth/otp/verify unavailable': '인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
 		'POST /auth/otp/verify invalid_code': '문자로 온 인증번호와 같은지 다시 확인해 주세요.',
 		/** 15: 클라이언트 타이머 0:00(flows 4 오류표) */
 		'otp expired': '인증번호를 다시 받아 주세요.',

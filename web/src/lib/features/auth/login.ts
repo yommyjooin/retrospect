@@ -21,7 +21,7 @@ export type RequestCodeResult =
 	| { kind: 'sent'; expiresIn: number; resendAfter: number }
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
-	/** 503 unavailable: 문자를 보내지 못했다(12-06 8차 21, 화면 흐름은 #117) */
+	/** 503 unavailable: 문자를 보내지 못했다(12-06 12차 21: 인증번호 화면으로 넘어간다, #188) */
 	| { kind: 'unavailable' }
 	| { kind: 'offline' }
 	| { kind: 'failed' };
@@ -31,9 +31,9 @@ export type VerifyCodeResult =
 	| { kind: 'invalid_code' }
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
-	| { kind: 'offline' }
-	/** 503 unavailable: 확인하지 못했다(DB 오류). 칸·인증번호는 그대로, "다시 확인"(flows 4절 "확인 503 규칙", 12-07) */
+	/** 503 unavailable: 인증번호를 확인하지 못했다(12-07 1차 50, "다시 확인", #188) */
 	| { kind: 'unavailable' }
+	| { kind: 'offline' }
 	| { kind: 'failed' };
 
 export type SaveProfileResult =

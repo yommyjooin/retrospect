@@ -9,6 +9,7 @@
   보내기 전부터 세션이 없던 401은 토스트 없이 웹 첫 주소. 그 밖은 미리 보기가 이어 한다.
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -49,6 +50,10 @@
 		void run();
 	});
 </script>
+
+<svelte:head>
+	<title>{pageTitle(screenNames.kakaoReturn)}</title>
+</svelte:head>
 
 <main class="wait" aria-busy="true">
 	<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>

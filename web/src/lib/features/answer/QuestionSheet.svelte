@@ -14,6 +14,7 @@
 	import { PersonIcon } from '#lib/scene/index.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
+	import { commonMessages } from '#lib/ui/messages.js';
 	import { messages } from './messages';
 
 	type Props = {
@@ -120,7 +121,7 @@
 			{#if questionsState === 'failed'}
 				<div class="fail">
 					<p role="alert">{messages.questionsFailed}</p>
-					<button type="button" class="btn line" onclick={onretry}>{messages.retry}</button>
+					<button type="button" class="btn line" onclick={onretry}>{commonMessages.retry}</button>
 				</div>
 			{:else}
 				<p class="lead">{messages.sheetLead}</p>

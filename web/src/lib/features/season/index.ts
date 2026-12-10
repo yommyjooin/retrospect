@@ -6,6 +6,7 @@ export {
 	markRevealSeen,
 	revealDay,
 	seoulDay,
+	seoulStamp,
 	isRevealedAt,
 	FIRST_LOAD_TIMEOUT_MS
 } from './invite';
@@ -20,7 +21,6 @@ export type {
 	ViewerResult
 } from './invite';
 export { default as LinkError } from './LinkError.svelte';
-export { default as Offline } from './Offline.svelte';
 export { default as CodeEntry } from './CodeEntry.svelte';
 // 흐름 04(#171): 시즌 만들기, 초대 시트, 시즌 주인 머리, 시즌 관리
 export { default as CreateSeason } from './CreateSeason.svelte';

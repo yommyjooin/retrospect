@@ -14,6 +14,7 @@
   다른 탭에서 로그인하면(auth.tabLogins) 열린 로그인 시트를 닫는다(토스트 없음).
 -->
 <script lang="ts">
+	import { pageTitle, SERVICE_NAME, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -54,6 +55,13 @@
 				: codeOpen
 					? 'guest-code'
 					: 'landing'
+	);
+
+	// 탭 제목(#219, C-234c): 처음 온 사람의 첫 화면은 "로그인", 코드 화면은 "코드로 들어가기". 세션 확인 중에는 껍데기 제목(서비스 이름)을 그대로 둔다
+	const title = $derived(
+		view === 'wait'
+			? SERVICE_NAME
+			: pageTitle(view === 'landing' ? screenNames.login : screenNames.home)
 	);
 
 	$effect(() => {
@@ -145,11 +153,16 @@
 	}
 </script>
 
+<svelte:head>
+	<title>{title}</title>
+</svelte:head>
+
 {#if view === 'landing'}
 	<Landing onphone={openPhone} oncode={openCode} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
 {:else if view === 'guest-code'}
 	<CodeEntry onback={closeCode} />
 {:else if view === 'signed-in'}
+	<!-- 임시, #261에서 시즌 탭으로 바뀜 -->
 	<CodeEntry oncreate={newSeason} />
 {:else}
 	<Loading background={SKY} />

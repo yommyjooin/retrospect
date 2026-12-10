@@ -4,6 +4,7 @@
   닫으면 마당 + 토스트, 지우면 웹 첫 주소 + 토스트(웹에 시즌 탭이 없다, PM 12-07).
 -->
 <script lang="ts">
+	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
@@ -12,12 +13,13 @@
 		findOwnedSeason,
 		ManageSeason,
 		normalizeInviteCode,
-		Offline,
-		type LoadFailure,
+		seasonMessages,
 		type OwnedSeason
 	} from '#lib/features/season/index.js';
 	import { SKY } from '#lib/scene/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
+	import type { LoadFailure } from '#lib/ui/messages.js';
+	import Offline from '#lib/ui/Offline.svelte';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let season = $state<OwnedSeason | null>(null);
@@ -53,6 +55,10 @@
 	}
 </script>
 
+<svelte:head>
+	<title>{pageTitle(screenNames.seasonManage)}</title>
+</svelte:head>
+
 {#if season}
 	{#key season.id}
 		<ManageSeason
@@ -64,9 +70,9 @@
 		/>
 	{/key}
 {:else if failed}
-	<Offline reason={failed} onretry={() => void load(page.params.code ?? '')} />
+	<Offline title={seasonMessages.loadFailedTitle} reason={failed} onretry={() => void load(page.params.code ?? '')} />
 {:else}
-	<Loading background={SKY} />
+	<Loading label={seasonMessages.loading} background={SKY} />
 {/if}
 <!-- 저장 토스트(시트가 닫힌 뒤) -->
 <NoticeToast />

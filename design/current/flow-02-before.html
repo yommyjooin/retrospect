@@ -398,6 +398,11 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .addsh .fl.first{margin-top:16px}
 /* 남기기 전 [함께한 사람]: 한 줄 + 초대 링크(12-06 Q2-7) */
 .rpan .pnote+.addq{margin-top:4px}
+/* 12-10 #212: 혼자 시즌 [함께한 사람] 안내(초대 링크 보내기 자리). 문장 정함(12-10 #232, docs/content/solo-season-logout-copy.md) */
+.solonote{margin:20px 0 8px;padding:12px 16px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper2);color:var(--ink)}
+.solonote p{font:var(--t-body);margin:0}
+.solonote .slink{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin-top:6px;padding:0;border:0;border-top:1px solid var(--hair);background:none;color:var(--ink);font:var(--t-button-s);text-align:left;text-decoration:underline;text-underline-offset:3px}
+.solonote .tbd{margin-top:10px}
 .sheet .addgo{margin-top:20px}
 /* 화면 목록 전용: 자리 문구 표(.tbd)를 시트 안 줄 끝에 */
 .tbd.inl{margin-top:6px}
@@ -771,7 +776,7 @@ function App(phone,cfg){
  var WHO=cfg.who||"hung";
  var TTL=cfg.title||TITLE;/* 시즌 이름(1-4 긴 이름 정지 화면만 cfg.title) */
  /* 흐름 02의 사람은 모두 로그인한 사람이다. 처음 온 사람은 흐름 01 */
- var S={revealed:!!cfg.revealed,who:WHO,failNext:cfg.hangFail==="once",addOpen:cfg.add!=="closed",addFail:cfg.addFail||"no",sheetFail:cfg.sheetFail||false,
+ var S={solo:cfg.solo||false,revealed:!!cfg.revealed,who:WHO,failNext:cfg.hangFail==="once",addOpen:cfg.add!=="closed",addFail:cfg.addFail||"no",sheetFail:cfg.sheetFail||false,
   loggedIn:true,nick:null,look:null,hung:false,mine:{},priv:{},drafts:{},seenIntro:false,pending:null,
   baseKind:null,face:null,addZ:"now",timers:[]};
  if(WHO!=="nonick"){S.nick=OLD_NICK;S.look=OLD_LOOK;}
@@ -812,10 +817,10 @@ function App(phone,cfg){
 
  /* ----- 1. 마당 공개 전 (proto-yard 그대로 + 흐름 01에서 정한 것: 뒷모습, 눈 바닥, 탭 덮기, 말풍선 가운데) ----- */
  function setBase(kind,html){S.baseKind=kind;hideIntro();base.className="scr base";base.innerHTML=html;YARD=null;syncPaper();}
- function crowdSet(){return S.hung?OTHERS.concat([S.nick]):OTHERS.slice();}
+ function crowdSet(){if(S.solo)return S.hung?[S.nick]:[];return S.hung?OTHERS.concat([S.nick]):OTHERS.slice();}
  function figPal(n){return (S.nick&&n===S.nick&&S.look)?figPalOf(S.look):pal(n);}
  function renderYard(){var sil=!S.hung,hid=U+"yhint";
-  var h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button><h1 class="htitle sm">'+esc(TTL)+'</h1><button class="ibtn" type="button" data-act="invite" aria-label="초대 링크 보내기">'+ico("share")+'</button></div>'
+  var h='<div class="ymain full"><div class="yhead"><button class="ibtn" type="button" data-act="out" aria-label="시즌 목록으로">'+ico("back")+'</button><h1 class="htitle sm">'+esc(TTL)+'</h1>'+(S.solo?'':'<button class="ibtn" type="button" data-act="invite" aria-label="초대 링크 보내기">'+ico("share")+'</button>')+'</div>'
    +'<div class="yard full"></div><div class="yintro" role="status" aria-live="polite"></div></div>'
    +'<p class="sr" id="'+hid+'">'+(sil?'트리를 누르면 질문에 답할 수 있어요. 눈길 위 사람이 누구인지는 답을 하나 남기면 보여요. 다른 사람의 답은 12월 25일에 함께 공개돼요':'트리를 누르면 질문에 답하거나 함께한 사람을 볼 수 있어요. 사람을 누르면 닉네임만 보여요. 다른 사람 답은 12월 25일에 함께 공개돼요')+'</p>'
    +'<nav class="tabs ovl" aria-label="큰 이동">'+[["azit","아지트"],["tree","시즌"],["sky","하늘"],["more","더보기"]].map(function(t){var on=t[1]==="시즌";
@@ -871,11 +876,12 @@ function App(phone,cfg){
  function sheetHead(qTitle,pTitle){return '<button class="gripbtn" type="button" data-act="grip" aria-label="크게 보기"></button><div class="sh-top"><h3 id="'+U+'rs-t">'+qTitle+'</h3><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
   +'<div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" id="'+U+'rt-q" aria-selected="true" aria-controls="'+U+'rp-q" data-act="rseg" data-v="q" data-title="'+qTitle+'">질문</button><button type="button" role="tab" id="'+U+'rt-p" aria-selected="false" aria-controls="'+U+'rp-p" tabindex="-1" data-act="rseg" data-v="p" data-title="'+pTitle+'">함께한 사람</button></div>';}
  function myAv(){return artStr(AVO,3,S.look?figPalOf(S.look):pal(S.nick));}
+ var SOLO=function(){return '<div class="solonote"><p>'+(S.solo==='after'?'혼자 쓰는 시즌이에요.':'혼자 쓰는 시즌이에요. 함께 쓰려면 링크 시즌으로 바꿀 수 있어요.')+'</p>'+(S.solo==='after'?'':'<button class="slink" type="button" data-act="solo-manage" aria-label="시즌 관리 열기, 링크 시즌으로 바꾸는 곳"><span>시즌 관리 열기</span><span aria-hidden="true">›</span></button>')+'</div>';};
  var INVITE='<button class="btn line addq" type="button" data-act="invite">초대 링크 보내기</button>';
- function prowsHTML(){var list=crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}),h="";
+ function prowsHTML(noInv){var list=crowdSet().sort(function(a,b){return (a===S.nick?0:1)-(b===S.nick?0:1)||byKo(a,b);}),h="";
   list.forEach(function(p){var me=p===S.nick;h+='<button class="prow'+(me?' mine':'')+'" type="button" data-act="spot" data-n="'+esc(p)+'" aria-label="'+esc(p)+(me?"(나)":"")+', 눈길에서 찾기"><span class="avatar">'+artStr(AVO,3,figPal(p))+'</span><span class="nm">'+esc(p)+(me?'<span class="own" aria-hidden="true">나</span>':'')+'</span></button>';});
   /* 12-04 Q10-6: 초대 링크 다시 보내기는 [함께한 사람] 맨 아래, 참여자도 */
-  return h+INVITE;}
+  return h+(noInv?"":INVITE);}
  /* 목록 맨 아래 (12-04 선택지 5-2 + 12-04 Q5-2 + 12-06 고를 것 2 B): 마감 뒤에는 아무것도 없다, 30개면 버튼 대신 참여자용 문장 하나 */
  function addHTML(){if(!S.addOpen)return "";
   if(QS.length>=QMAX)return '<p class="lead qfull">질문은 30개까지 둘 수 있어요.</p>';
@@ -888,7 +894,8 @@ function App(phone,cfg){
    h+='<button class="qpick" type="button" data-act="pickq" data-q="'+q.id+'" aria-label="'+esc(q.t)+(m?(pv?', 나만 보는 내 답 열기':', 내 답 고치기'):', 쓰기')+'"><span class="t">'+esc(q.t)+'</span>'+(m?'<span class="mychip" aria-hidden="true">내 답</span>':'<span class="wchip" aria-hidden="true">쓰기</span>')+'</button>';});});
   return h+addHTML();}
  /* 남기기 전: 한 줄 + "초대 링크 보내기"(12-06 Q2-7, 2-4B와 같은 보조 버튼) */
- function pPanelHTML(){return S.hung?prowsHTML():'<p class="lead pnote">답을 하나 남기면 함께한 사람이 보여요.</p>'+INVITE;}
+ function pPanelHTML(){if(S.solo)return (S.hung?prowsHTML(true):'<p class="lead pnote">답을 하나 남기면 함께한 사람이 보여요.</p>')+SOLO();
+  return S.hung?prowsHTML():'<p class="lead pnote">답을 하나 남기면 함께한 사람이 보여요.</p>'+INVITE;}
  function openAskSheet(){hideIntro();var h=sheetHead("질문에 답하기","함께한 사람")
    +'<div class="sh-scroll rpan" id="'+U+'rp-q" role="tabpanel" aria-labelledby="'+U+'rt-q">'+qPanelHTML()+'</div>'
    +'<div class="sh-scroll rpan" id="'+U+'rp-p" role="tabpanel" aria-labelledby="'+U+'rt-p" hidden>'+pPanelHTML()+'</div>'
@@ -1123,6 +1130,8 @@ var SHOTS=[
  {id:"2-2",t:"질문 시트 [질문] · 목록 맨 아래",n:"12-04 선택지 5-2: 목록 맨 아래 버튼 하나. 참여자는 \"질문 보태기\"(12-04). 보조 2-A(종이 위 먹 테두리, 그림자 없음).",run:function(a){a.yard();a.tree();a.bottom();}},
  {id:"2-3",t:"질문 시트 [함께한 사람] · 남기기 전",n:"남기기 전에는 남의 닉네임을 내려받지 않는다(12-05 Q0-7). 한 줄 \"답을 하나 남기면 함께한 사람이 보여요.\"(12-06 9차 4, 흐름 01 3-2와 같음) 아래에 \"초대 링크 보내기\"(12-06 Q2-7, 2-4B와 같은 보조 버튼).",cfg:{who:"member"},run:function(a){a.yard();a.tree();a.seg();}},
  {id:"2-4",t:"질문 시트 [함께한 사람] · 남긴 뒤",n:"나 맨 위(\"나\") → 가나다순, 머리글·안내 문구 없음(12-02). 맨 아래 \"초대 링크 보내기\"(12-04 Q10-6, 보조).",run:function(a){a.yard();a.tree();a.seg();}},
+ {id:"2-7",t:"혼자 시즌 · [함께한 사람] · 초대 자리 안내 (공개 전)",n:"12-10 대표 결정 2의 22(#207). 혼자 시즌에는 \"초대 링크 보내기\"가 없고, 그 자리에 안내와 관리로 가는 링크 줄 \"시즌 관리 열기 ›\"(누르면 관리 화면, Q2-212a 닫힘). 목록은 나 하나. 문장 정함(12-10 #232).",cfg:{solo:"before"},run:function(a){a.yard();a.tree();a.seg();}},
+ {id:"2-7P",t:"혼자 시즌 · [함께한 사람] · 공개 뒤: 안내만",n:"\"누가\"는 공개 전에만 바뀐다(12-06 14차). 공개 뒤에는 바꿀 수 있다는 말도 링크 줄도 없이 사실 한 줄만(문장 정함, 12-10 #232). 이 흐름은 공개 전이라 뒤 장면은 그대로, 문장 확인용(4-3P와 같은 방식).",cfg:{solo:"after",revealed:true},run:function(a){a.yard();a.tree();a.seg();}},
  {id:"2-4B",t:"[함께한 사람] · 남긴 뒤 · 목록 맨 아래",n:"\"초대 링크 보내기\"(보조 2-A, 질문 보태기와 같은 모양). 누르면 기기의 공유 창(시안 범위 밖). 코드를 함께 보일지는 명세 ❓Q1-9.",run:function(a){a.yard();a.tree();a.seg();a.bottom();}},
  {id:"2-5",t:"[함께한 사람] 줄을 누르면",n:"시트가 닫히고 그 사람이 눈길에서 1.5초 반짝 + 닉네임 말풍선(proto-yard 그대로).",run:function(a){a.yard();a.tree();a.seg();a.spot("몽글");}},
  {id:"2-6",t:"질문 시트를 불러오지 못함",n:"12-06 정함: 자리는 [질문] 칸 세로 가운데·글 가운데 정렬(옛 2-6A), \"다시 시도하기\"는 너비 꽉 찬 보조 버튼(옛 2-6B 모양: 종이색, 먹 테두리, 그림자 없음, 52px). 문구 \"질문을 불러오지 못했어요.\" / \"다시 시도하기\"(12-06 9차까지 그대로 = 정함). [함께한 사람]은 그대로 열린다.",cfg:{sheetFail:true},run:function(a){a.yard();a.tree();}},

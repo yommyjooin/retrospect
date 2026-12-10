@@ -137,7 +137,7 @@ test.describe('link cannot be opened', () => {
 });
 
 // 처음 불러오기 실패(1-3): 화면 하나, 한 줄만 까닭에 따라 둘(flows 1-A "처음 불러오기 실패의 까닭", 12-06 8차 27·28, 10차 20초).
-const LOAD_FAILED = '트리를 불러오지 못했어요';
+const LOAD_FAILED = '마당을 불러오지 못했어요';
 const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다시 시도해 주세요.';
 const SERVER_LINE = '잠시 뒤에 다시 시도해 주세요.';
 const retryButton = (p: Page) => p.getByRole('button', { name: '다시 시도하기', exact: true });

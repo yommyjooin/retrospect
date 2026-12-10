@@ -13,6 +13,7 @@ import {
 } from '#lib/api/index.js';
 import { summaryHasNewAnswers, summaryOrnamentRoster } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
+import type { LoadFailure } from '#lib/ui/messages.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
 
@@ -37,6 +38,8 @@ export interface InviteSeason {
 	 * 화면에 숫자로 보이지 않는다(flows 2 "없는 것").
 	 */
 	readonly peopleCount: number;
+	/** 시즌 주인 닉네임(계약 seasons InviteSeason.owner_nickname, #99). 주인이 없거나 닉네임이 없으면 null. 초대 말풍선 말하는 이 줄이 쓴다(#188) */
+	readonly ownerNickname: string | null;
 }
 
 export interface SeasonParticipant {
@@ -65,12 +68,7 @@ export interface SeasonViewer {
 	readonly ornamentRoster: readonly SeasonParticipant[] | null;
 }
 
-/**
- * 처음 불러오기 실패의 까닭(flows 1-A 1-3, 12-06 8차 27·28·10차):
- * - `no_response`: 응답이 없음(연결 끊김, fetch가 던짐).
- * - `server`: 서버 오류(5xx, 그 밖의 4xx)와 시간 초과(20초).
- */
-export type LoadFailure = 'no_response' | 'server';
+export type { LoadFailure };
 
 export type LoadResult<T> =
 	| { kind: 'ok'; value: T }
@@ -110,6 +108,7 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 		title: w.title,
 		revealAt: w.reveal_at,
 		peopleCount: Math.max(0, Math.floor(w.people_count)),
+		ownerNickname: w.owner_nickname ?? null,
 		questions: w.questions
 			.filter(hasText)
 			.sort((a, b) => a.position - b.position)
@@ -196,6 +195,15 @@ const chipFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', mo
 /** 한국 시간 날짜 "12월 25일"(frontend.md 3절: 서버 UTC → 화면 한국 시간). 공개일 칩, 답 카드 날짜(flows 7 Q7-11, #201) */
 export function seoulDay(iso: string): string {
 	return chipFormat.format(new Date(iso));
+}
+
+const stampFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' });
+
+/** 소인 날짜 "12.25"(한 통씩 넘겨 읽기 카드, flow-03-reveal.md 4-4). 한국 시간 */
+export function seoulStamp(iso: string): string {
+	const parts = stampFormat.formatToParts(new Date(iso));
+	const part = (type: string) => parts.find((x) => x.type === type)?.value ?? '';
+	return `${part('month')}.${part('day')}`;
 }
 
 /** 공개일 칩의 날짜 */

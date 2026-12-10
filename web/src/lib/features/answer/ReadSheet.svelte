@@ -18,9 +18,11 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { commonMessages } from '#lib/ui/messages.js';
 	import { messages } from './messages';
 	import { peopleOrder, readingOrder, type ReadAnswer } from './read';
 
+	type Tab = 'questions' | 'people';
 	type Props = {
 		questions: readonly SeasonQuestion[];
 		/** 읽는 사람이다(함께한 사람·시즌 주인) */
@@ -34,6 +36,8 @@
 		participants: readonly SeasonParticipant[];
 		canInvite: boolean;
 		size?: SheetSize;
+		/** 보이는 칸. 여는 쪽이 [질문] 칸으로 돌려 놓을 수 있게 묶는다(내 빈 장 "질문 보고 쓰기") */
+		tab?: Tab;
 		onclose: () => void;
 		onpick: (question: SeasonQuestion) => void;
 		onretry: () => void;
@@ -53,6 +57,7 @@
 		participants,
 		canInvite,
 		size = $bindable('base'),
+		tab = $bindable('questions'),
 		onclose,
 		onpick,
 		onretry,
@@ -91,8 +96,6 @@
 		else open.add(id);
 	}
 
-	type Tab = 'questions' | 'people';
-	let tab = $state<Tab>('questions');
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'questions', label: messages.tabQuestions },
 		{ id: 'people', label: messages.tabPeople }
@@ -196,7 +199,7 @@
 			{:else if answersState === 'failed'}
 				<div class="fail">
 					<p role="alert">{messages.answersFailed}</p>
-					<button type="button" class="btn line" onclick={onretry}>{messages.retry}</button>
+					<button type="button" class="btn line" onclick={onretry}>{commonMessages.retry}</button>
 				</div>
 			{:else}
 				<div class="rows" class:settling={answersState === 'loading'} aria-busy={answersState === 'loading'}>

@@ -169,7 +169,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 
 | 상태 | 예 | 둘 곳 | 지속 |
 |---|---|---|---|
-| 화면 상태 | 시트 열림, 넘겨보기 위치, 닉네임 칸 값 | 컴포넌트의 Svelte `$state`. 시트 열림은 shallow routing의 `page.state` | 화면을 떠나면 사라진다 |
+| 화면 상태 | 시트 열림, 넘겨보기 위치, 닉네임 칸 값 | 컴포넌트의 Svelte `$state`. 시트 열림·넘겨보기 열림(`page.state.flip`, #201 ②)은 shallow routing의 `page.state`, 넘겨보기 안의 몇 번째 장은 `AnswerFlip`의 `$state` | 화면을 떠나면 사라진다 |
 | 서버 데이터 | 시즌, 시즌 요약, 답 목록, 내 닉네임 | `lib/api`의 메모리 캐시(주소별). 바꾸는 요청이 성공하면 관련 주소를 비운다 | 메모리만. 새로고침하면 다시 받는다 |
 | 기기 저장 | 쓰던 글, 첫 진입 안내 봄 표시, 얼굴 임시 저장(`iconDraft`), 앱만 세션 토큰. 웹 세션은 쿠키라 JS 저장소에 없다(`web-client-auth.md` 2절) | `lib/platform` 저장 어댑터(5절) | 아래 3-2 |
 

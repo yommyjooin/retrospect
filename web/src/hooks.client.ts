@@ -9,7 +9,7 @@ import { auth } from '#lib/features/auth/index.js';
 // 화면 보기는 루트 레이아웃의 afterNavigate가 넘긴다.
 function startClientReports(): void {
 	startReports({
-		// SvelteKit 빌드 버전(kit.version.name, 기본은 빌드 시각). 모양이 맞지 않으면 report.ts가 "unknown"으로 바꾼다
+		// SvelteKit 빌드 버전(vite.config.ts가 kit.version.name을 커밋 해시 7글자로 정한다). 모양이 맞지 않으면 report.ts가 "unknown"으로 바꾼다
 		build: version,
 		baseUrl: API_BASE_URL,
 		signedIn: () => (auth.status === 'in' ? true : auth.status === 'out' ? false : null)

@@ -1744,7 +1744,7 @@
               "schema": {
                 "properties": {
                   "build": {
-                    "pattern": "^[A-Za-z0-9._-]{1,40}$",
+                    "pattern": "^(?:(?=[0-9]*[a-f])[0-9a-f]{7})$",
                     "type": "string"
                   },
                   "items": {
@@ -1871,7 +1871,7 @@
               "schema": {
                 "properties": {
                   "build": {
-                    "pattern": "^[A-Za-z0-9._-]{1,40}$",
+                    "pattern": "^(?:(?=[0-9]*[a-f])[0-9a-f]{7})$",
                     "type": "string"
                   },
                   "items": {

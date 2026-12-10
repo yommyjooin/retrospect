@@ -14,9 +14,9 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import BoxedInput from '#lib/ui/BoxedInput.svelte';
-	import { commonMessages } from '#lib/ui/messages.js';
+	import { commonMessages, failureLine, type LoadFailure } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
-	import { enterInvite, normalizeInviteCode, type LoadFailure } from './invite';
+	import { enterInvite, normalizeInviteCode } from './invite';
 	import { INVITE_CODE_GROUPS, INVITE_CODE_LENGTH, inviteCodeValue, invitePastePiece } from './inviteCode';
 	import { messages } from './messages';
 
@@ -97,7 +97,7 @@
 	<div class="toast-zone" role="status">
 		{#if failed}
 			<div class="toast">
-				<p>{failed === 'no_response' ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+				<p>{failureLine(failed)}</p>
 				<button type="button" class="retry" onclick={enter} disabled={busy}>{commonMessages.retry}</button>
 			</div>
 		{/if}
