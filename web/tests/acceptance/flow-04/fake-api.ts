@@ -283,7 +283,9 @@ export class FakeApi {
 		return this.now() >= Date.parse(s.reveal_at);
 	}
 
+	/** InviteSeason(seasons 계약). 공개 전에는 공개일 질문(`after_reveal`)의 `text`가 `null`이다(#137). SeasonDetail은 늘 글 */
 	inviteSeason(s: SeasonDetail) {
+		const revealed = this.isRevealed(s);
 		return {
 			invite_code: s.invite_code,
 			title: s.title,
@@ -292,7 +294,12 @@ export class FakeApi {
 			reveal_at: s.reveal_at,
 			questions: s.questions
 				.filter((x) => !x.archived)
-				.map(({ id, position, text, answer_phase }) => ({ id, position, text, answer_phase })),
+				.map(({ id, position, text, answer_phase }) => ({
+					id,
+					position,
+					text: answer_phase === 'after_reveal' && !revealed ? null : text,
+					answer_phase
+				})),
 			people_count: s.others_answered ? s.people.length : 0,
 			owner_nickname: this.owned.includes(s) ? this.nickname : '귤껍질'
 		};

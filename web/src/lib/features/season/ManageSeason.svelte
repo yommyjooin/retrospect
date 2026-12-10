@@ -143,7 +143,12 @@
 			error = cm.emptyTitle;
 			return;
 		}
-		if (await run(() => patchSeason(s.id, { title: titleValue.trim() }), () => cm.emptyTitle)) {
+		if (
+			await run(
+				() => patchSeason(s.id, { title: titleValue.trim() }),
+				(code) => (code === 'invalid_title' ? m.invalidTitle : m.refused)
+			)
+		) {
 			close();
 			showNotice(m.savedTitle);
 		}
