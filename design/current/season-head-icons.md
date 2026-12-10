@@ -1,8 +1,8 @@
-> 독자: 대표(고르기), PM, frontend-dev(구현), qa-reviewer. 상태: 시안 (대표 고르기 대기, 추천 A). 2026-12-09 designer, 이슈 #198. 2026-12-09 designer: QA 1차 뒤 머지 전 PR #187(#184)·#189(#30)와 대조(12절), 01 화면 시안 머리 그림자를 번짐으로.
+> 독자: 대표(고르기), PM, frontend-dev(구현), qa-reviewer. 상태: **정함**(12-10 대표 결정: ❓D-198a A 픽셀, ❓D-198b 가 `drop-shadow(2px 2px 0 var(--ink))`, #207 질문 3·4, 이슈 #212가 시안에 옮김). 고르지 않은 B 선 한 벌·그림자 나는 시안에서 지웠다. 2026-12-09 designer, 이슈 #198. 2026-12-09 designer: QA 1차 뒤 머지 전 PR #187(#184)·#189(#30)와 대조(12절), 01 화면 시안 머리 그림자를 번짐으로.
 
 # 시즌 머리 아이콘 한 벌
 
-기본 마당 머리(`Yard.svelte`)와 시즌 주인 머리(`OwnerHead.svelte`)가 같은 자리에 다른 아이콘을 쓴다. 한 벌로 정한다. 견본: [`season-head-icons.html`](season-head-icons.html). 위쪽 단추로 fir·night를 바꿔 본다.
+기본 마당 머리(`Yard.svelte`)와 시즌 주인 머리(`OwnerHead.svelte`)가 같은 자리에 다른 아이콘을 쓴다. 한 벌로 정한다. 견본: [`season-head-icons.html`](season-head-icons.html). 위쪽 단추로 fir·night를 바꿔 본다. 견본의 03(B 선)은 지웠고 04는 픽셀 견본만, 05는 그림자 가만 남겼다. 번호는 그대로 두어 03이 비어 있다.
 
 - 참고(`docs/design/references.md` "시즌 머리 아이콘" 절):
   - pixelarticons — 격자 좌표만, 정수 배수 크기만 → A의 "1칸 = 3px".
@@ -35,10 +35,10 @@
 | 번호 | 화면 | 무엇을 보나 |
 |---|---|---|
 | 01 | 지금 | 웹 기본 머리(픽셀 9칸 상자, 그림자 2px) / 웹 시즌 주인 머리(선, 그림자 1px) / 시안 흐름 02·04 머리(ICO, 공유 9칸, 시안과 같은 번짐 그림자). 아래 종이 면: 웹 일반 헤더(선 ←), 웹 시트 닫기(글자). 아래 탭: 시안 픽셀 탭 |
-| 02 | **A 픽셀 한 벌 (추천)** | 기본 머리 · 시즌 주인(링크) · 시즌 주인(혼자, 공유 없음). 종이 면: 일반 헤더 ←, 시트 머리 ×. 탭: 시안 픽셀 탭 |
-| 03 | B 선 한 벌 | 02와 같은 자리를 선으로. 탭도 선으로 새로 그림(견주기용, 구현 대상 아님) |
-| 04 | 격자 견본 | A: 7×7칸 확대(칸 12px 격자) + 제 크기 21px. B: 24 격자 확대 + 제 크기 24px |
-| 05 | 그림자 두 가지(❓D-198b) | 밝은 장면 위에서 그림자 가(딱딱한 2px) / 나(번짐) / 선(B)에 가 |
+| 02 | **픽셀 한 벌 (정함)** | 기본 머리 · 시즌 주인(링크) · 시즌 주인(혼자, 공유 없음). 종이 면: 일반 헤더 ←, 시트 머리 ×. 탭: 시안 픽셀 탭 |
+| 03 | (지움) | 정하지 않은 B 선 한 벌 |
+| 04 | 격자 견본 | 7×7칸 확대(칸 12px 격자) + 제 크기 21px |
+| 05 | 그림자(정함 가) | 밝은 장면 위에서 딱딱한 2px 그림자 |
 
 스크린샷: `/tmp/shots-198/season-head-icons/{fir,night}/01–05.png`(레포 밖).
 
@@ -66,14 +66,14 @@
 
 - 어긋남(제안만): 웹 `season/owner-messages.ts` 90행 `headMessages.back`은 "뒤로"다. 같은 자리 기본 머리와 시안(D-1)은 "시즌 목록으로". 아이콘을 맞출 때 함께 맞추면 좋다.
 
-## 5. 원본 — A 픽셀 한 벌 (추천)
+## 5. 원본 — 픽셀 한 벌 (정함)
 
 규칙
 - 격자 7×7칸, 1칸 = 3px → 그림 21×21px. 선 굵기 1칸(3px). 대각선은 1칸 계단.
 - `shape-rendering="crispEdges"`, `fill="currentColor"`, 안티에일리어싱 없음.
 - 48×48 버튼(`.ibtn`) 가운데에 21px로 둔다(24px 아이콘 자리 안 가운데, system.md 7절). 버튼은 `display:grid; place-items:center`.
 - 색: 장면 위 머리 `#FFFFFF`(흐름 02 `.yhead .ibtn`), 종이 위 `var(--ink)`. 버튼의 `color`가 정하고 아이콘은 `currentColor`.
-- 그림자(❓D-198b 추천 가): 장면 위 머리 아이콘만 `filter: drop-shadow(2px 2px 0 var(--ink))`. 종이 위에는 그림자 없음.
+- 그림자(❓D-198b 가, 정함): 장면 위 머리 아이콘만 `filter: drop-shadow(2px 2px 0 var(--ink))`. 종이 위에는 그림자 없음.
 
 ```html
 <!-- ← 뒤로 -->
@@ -102,15 +102,9 @@ KKKKKKK    ...K...    ...K...
 - 공유는 흐름 02의 9칸 `ICO.share`를 7칸으로 줄였다(C-198b). 9칸은 3px 칸이면 27px로 24 자리를 넘고, 2px 칸이면 옆 ←(3px)와 칸 크기가 달라진다. 뜻("받침에서 위로 나가는 화살", 흐름 02 디자이너 판단)은 같다.
 - 버튼 가운데 21px는 반 픽셀(13.5px)에 놓이지만 모든 칸 가장자리가 같은 쪽으로 붙어 칸 크기는 고르게 남는다(견본 04, 스크린샷 확인).
 
-## 6. 원본 — B 선 한 벌 (고르지 않을 때)
+## 6. 원본 — B 선 한 벌 (지움)
 
-규칙: 24 격자, `viewBox="0 0 24 24"`, 24px, `stroke-width="3"`, `stroke-linecap="square"`, `stroke-linejoin="miter"`, `fill="none"`, `stroke="currentColor"`. 그림자는 A와 같은 규칙.
-
-```html
-<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/></svg>
-<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 4v11M7 9l5-5 5 5M5 14v6h14v-6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/></svg>
-<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="square" stroke-linejoin="miter"/></svg>
-```
+12-10 대표가 A를 골라 B 선 한 벌의 원본과 시안을 지웠다(9절). 웹 선 아이콘 다섯 곳은 10절 C-198a대로 5절 원본으로 바꾼다.
 
 ## 7. 토큰 이름
 
@@ -126,16 +120,18 @@ KKKKKKK    ...K...    ...K...
 | 글자 13px 이상, 대비 | `check.py` 0건. 아이콘 대비: 흰색 + 먹 그림자라 밝은 장면에서도 테두리가 남는다(05) |
 | 스크린리더 | SVG는 `aria-hidden="true"`, 이름은 버튼 `aria-label`(4절) |
 | 싸이월드 요소 | 없음(바인더·인덱스 탭·미니미 없음) |
-| `references.md` 0절 "매끈한 벡터" | A는 해당 없음. B는 각진 끝·각진 이음으로 줄였지만 매끈한 벡터 쪽이다 |
+| `references.md` 0절 "매끈한 벡터" | 픽셀이라 해당 없음(B 선은 정하지 않아 지움) |
 
-## 9. 대표가 고를 것
+## 9. 정한 것 (12-10 대표, #207 질문 3·4)
 
-| 번호 | 질문 | 선택지 | 추천 | 이유 |
-|---|---|---|---|---|
-| ❓D-198a | 시즌 머리 아이콘 한 벌 | **A 픽셀**(7칸 × 3px) / B 선(24 격자, 선 3) | **A** | ① system.md 4·7절이 이미 "UI 아이콘은 픽셀 `ICO` 한 벌"로 정했다. ② 흐름 01–04 시안의 모든 머리·시트·탭·구역 표시가 픽셀이라 A면 시안과 웹이 같아진다. ③ 마당 장면·사람·공개일 칩(픽셀 글꼴)과 손맛이 이어진다. B는 웹을 덜 고치지만(Yard 한 곳) 시안 전체와 system.md를 바꿔야 하고, 탭·구역 표시 픽셀 아이콘과 다시 두 벌이 된다 |
-| ❓D-198b | 장면 위 머리 아이콘 그림자 | **가** `drop-shadow(2px 2px 0 var(--ink))` / 나 `drop-shadow(0 1px 0 #0C1230) drop-shadow(0 0 3px #0C1230)` | **가** | 시즌 이름의 딱딱한 그림자(`2px 2px 0`)와 같아 머리 한 줄이 한 모양이 된다. 번짐(나)은 픽셀 가장자리를 흐린다. 밝은 장면(05)에서도 가로 충분히 읽힌다. 웹 Yard가 이미 가다 |
+| 번호 | 질문 | 정함 | 지운 안 |
+|---|---|---|---|
+| ❓D-198a | 시즌 머리 아이콘 한 벌 | **A 픽셀**(7칸 × 3px, 5절 원본) | B 선(24 격자, 선 3) |
+| ❓D-198b | 장면 위 머리 아이콘 그림자 | **가** `drop-shadow(2px 2px 0 var(--ink))`. 웹 `Yard.svelte`가 이미 쓴다 | 나(번짐) |
 
-- C(면에 따라 나눔: 장면 위는 픽셀, 종이 위는 선)는 그리지 않았다. 시즌 머리 두 곳은 모두 장면 위라 C에서도 A와 같고, 시스템 전체로는 다시 두 벌이 된다.
+- 이유(당시 추천 그대로): system.md 4·7절이 이미 "UI 아이콘은 픽셀 `ICO` 한 벌"이고, 시안 흐름 01–04가 모두 픽셀이며, 시즌 이름의 딱딱한 그림자와 한 모양이 된다.
+- 대표가 고를 것: 없음.
+- C(면에 따라 나눔)는 그리지 않았고 그대로다.
 
 ## 10. 어긋난 곳 (C 번호)
 
