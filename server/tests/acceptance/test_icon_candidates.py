@@ -117,8 +117,10 @@ async def fill_used_keys(engine: Any, keys: list[str], at: datetime) -> None:
     async with engine.connect() as conn:
         conn = await conn.execution_options(isolation_level="AUTOCOMMIT")
         await conn.execute(text("SET statement_timeout = 0"))
-        await conn.execute(text("VACUUM (ANALYZE) users"))
-        await conn.execute(text("RESET statement_timeout"))
+        try:
+            await conn.execute(text("VACUUM (ANALYZE) users"))
+        finally:  # 실패해도 제한 없는 연결이 풀로 돌아가지 않게 한다
+            await conn.execute(text("RESET statement_timeout"))
 
 
 @pytest.fixture
