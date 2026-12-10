@@ -112,26 +112,43 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 	};
 }
 
+async function askInvite(code: string, timeoutMs: number): Promise<ApiResult<InviteResultWire> | 'timeout'> {
+	const api = await startSession();
+	const ctrl = new AbortController();
+	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+	try {
+		return await send<InviteResultWire>(api, 'GET', '/invites/{code}', { params: { code }, signal: ctrl.signal });
+	} catch {
+		// 시간 초과로 끊었다(send는 취소만 던진다)
+		return 'timeout';
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+function toLoadResult(res: ApiResult<InviteResultWire> | 'timeout'): LoadResult<InviteSeason> {
+	if (res === 'timeout') return { kind: 'failed', reason: 'server' };
+	if (res.ok) return { kind: 'ok', value: toSeason(res.data.season) };
+	if (res.status === 404) return { kind: 'not_found' };
+	return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
+}
+
 /** GET /invites/{code}. code는 normalizeInviteCode를 거친 값. 20초 안에 응답이 없으면 끊고 `server`로 */
 export async function loadInvite(
 	code: string,
 	timeoutMs: number = FIRST_LOAD_TIMEOUT_MS
 ): Promise<LoadResult<InviteSeason>> {
-	const api = await startSession();
-	const ctrl = new AbortController();
-	const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-	let res: ApiResult<InviteResultWire>;
-	try {
-		res = await send<InviteResultWire>(api, 'GET', '/invites/{code}', { params: { code }, signal: ctrl.signal });
-	} catch {
-		// 시간 초과로 끊었다(send는 취소만 던진다)
-		return { kind: 'failed', reason: 'server' };
-	} finally {
-		clearTimeout(timer);
-	}
-	if (res.ok) return { kind: 'ok', value: toSeason(res.data.season) };
-	if (res.status === 404) return { kind: 'not_found' };
-	return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
+	return toLoadResult(await askInvite(code, timeoutMs));
+}
+
+/** 코드로 들어가기의 결과: 불러오기 결과에 `429`(너무 많이 틀림, flows 1-B 분기표 가정)를 더한다 */
+export type EnterResult = LoadResult<InviteSeason> | { kind: 'wait' };
+
+/** 코드 칸 "들어가기"(flows 1-B). loadInvite와 같고 `429`만 따로 돌려준다(PM 결정 #192 4) */
+export async function enterInvite(code: string, timeoutMs: number = FIRST_LOAD_TIMEOUT_MS): Promise<EnterResult> {
+	const res = await askInvite(code, timeoutMs);
+	if (res !== 'timeout' && !res.ok && res.status === 429) return { kind: 'wait' };
+	return toLoadResult(res);
 }
 
 export type ViewerResult =

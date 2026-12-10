@@ -19,9 +19,21 @@ from app.features.seasons import is_revealed as _season_is_revealed
 
 
 def is_revealed(*, reveal_at: datetime, now: datetime) -> bool:
-    """공개인가. 공개일과 정확히 같은 시각은 공개다. 정의는 seasons 기능의 `is_revealed` 하나다
-    (#172, 같은 판정을 두 곳에 두지 않는다)."""
-    return _season_is_revealed(reveal_at, now)
+    """공개인가(시각만). 공개일과 정확히 같은 시각은 공개다.
+
+    정의는 seasons 기능의 `is_revealed` 하나다(#172, 같은 판정을 두 곳에 두지 않는다). 고정된
+    시즌(#173 `roster_fixed_at`)까지 보는 판정은 서비스가 seasons의 `is_revealed(...,
+    roster_fixed_at=)`로 하고 결과를 `revealed`로 넘긴다.
+    """
+    return _season_is_revealed(reveal_at, now, roster_fixed_at=None)
+
+
+def is_participant(*, has_answer: bool, has_visible_answer: bool, revealed: bool) -> bool:
+    """참여자인가. 공개 전에는 그 시즌에 답이 하나라도 있나(나만 보는 답 포함), 공개(공개 시각
+    포함)에는 보이는 답이 하나라도 있나(#176, Q0-169f). `has_visible_answer`면 `has_answer`다(부르는
+    쪽이 지킨다).
+    """
+    return has_visible_answer if revealed else has_answer
 
 
 def can_view_season(*, is_owner: bool, is_participant: bool) -> bool:
@@ -39,18 +51,15 @@ def can_read_answer(*, is_mine: bool, is_private: bool, can_view: bool, revealed
     return can_view and revealed and not is_private
 
 
-def answer_list_scope(
-    *, can_view: bool, revealed: bool
-) -> Literal["none", "mine", "mine_and_shared"]:
-    """답 목록이 주는 범위.
+def answer_list_scope(*, can_view: bool, revealed: bool) -> Literal["mine", "mine_and_shared"]:
+    """답 목록이 주는 범위. 공개면서 볼 수 있는 계정이면 내 답 모두와 남의 남긴 답, 그 밖은 내 답만
+    (#176: 볼 수 있는 계정이 아니어도 내 답은 받는다. 답이 없으면 빈 목록).
 
     범위에 드는 답 = `can_read_answer`가 참인 답(같은 `can_view`·`revealed`).
     """
-    if not can_view:
-        return "none"
-    if not revealed:
-        return "mine"
-    return "mine_and_shared"
+    if can_view and revealed:
+        return "mine_and_shared"
+    return "mine"
 
 
 def write_problem(*, answer_phase: str, revealed: bool, can_view: bool) -> str | None:
@@ -70,4 +79,40 @@ def reveal_seen_problem(*, revealed: bool, can_view: bool) -> str | None:
         return "not_revealed"
     if not can_view:
         return "not_participant"
+    return None
+
+
+def private_change_problem(
+    *, is_solo_season: bool, current_is_private: bool, requested_is_private: bool
+) -> str | None:
+    """나만 보기·다시 남기기(`PATCH`의 `is_private`)의 혼자 시즌 거절 코드(#176, Q0-169g).
+
+    혼자 시즌에서는 상태를 바꾸는 요청만 거절한다(같은 값은 받는다, 이미 나만 보는 답은 그대로).
+    """
+    if is_solo_season and requested_is_private != current_is_private:
+        return "solo_season"
+    return None
+
+
+def hide_problem(
+    *,
+    revealed: bool,
+    is_solo_season: bool,
+    is_deleted_season: bool,
+    answer_is_visible: bool,
+    other_visible_count: int,
+) -> str | None:
+    """답 하나를 보이지 않게 만드는 요청(보이는 답의 나만 보기, 지우기)의 거절 코드(#176).
+
+    공개 후 마지막 보이는 답이면 `"last_visible_answer"`(시즌 주인도 같다, 결정 9). 혼자 시즌
+    (`is_solo_season`), 지운 시즌(C-176a), 이미 나만 보는 답, 공개 전은 거절하지 않는다.
+    """
+    if (
+        revealed
+        and not is_solo_season
+        and not is_deleted_season
+        and answer_is_visible
+        and other_visible_count == 0
+    ):
+        return "last_visible_answer"
     return None

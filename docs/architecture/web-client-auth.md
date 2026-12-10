@@ -136,7 +136,7 @@
 1. 쿠키는 `SameSite=Strict`다(2-1).
 2. 서버는 쿠키로 인증한 상태 바꾸는 요청(`POST`, `PUT`, `PATCH`, `DELETE`)의 `Origin`을 허용 목록(운영 웹 주소, 개발 설정의 개발 주소)과 맞춘다. 없거나 다르면 거절한다.
 3. 서버는 `GET`으로 상태를 바꾸지 않는다. 이유: 같은 사이트의 다른 출처(하위 도메인 등)에서 연 `GET`에는 `Strict`여도 쿠키가 실린다.
-4. 결정(#80 구현): 웹은 세션 API 요청(`lib/api` 클라이언트)마다 사용자 정의 헤더 `X-Client: web`을 붙인다. 오류·측정 보고(`POST /client-reports`, 예정 — #80 다음 덩어리)는 빼고 `credentials: 'omit'`·`text/plain`으로 보내 사전 요청을 피한다. 처음 문장: 웹은 모든 요청에 사용자 정의 헤더 하나를 붙인다(이름은 서버 계약, 예: `X-Client: web`). 이유 둘: 다른 사이트의 폼은 이 헤더를 붙이지 못한다. 서버가 이 헤더로 웹 로그인을 알아 쿠키를 주고 본문 `token`을 뺀다(2-2).
+4. 결정(#80 구현): 웹은 세션 API 요청(`lib/api` 클라이언트)마다 사용자 정의 헤더 `X-Client: web`을 붙인다. 오류·측정 보고(`POST /client-reports`, 적용 #193 `lib/api/report.ts`)는 빼고 `credentials: 'omit'`·`text/plain`으로 보내 사전 요청을 피한다. 처음 문장: 웹은 모든 요청에 사용자 정의 헤더 하나를 붙인다(이름은 서버 계약, 예: `X-Client: web`). 이유 둘: 다른 사이트의 폼은 이 헤더를 붙이지 못한다. 서버가 이 헤더로 웹 로그인을 알아 쿠키를 주고 본문 `token`을 뺀다(2-2).
 
 ## 6. 측정 (결정 12-05 D-6, 도구 바뀜: 우리 API → GCP)
 
@@ -152,6 +152,7 @@
 - 추천: 받는 엔드포인트는 오류 보고와 하나로 묶는다(서버 몫 8절 12). 크기·횟수 제한, 서버에서 다시 거름.
 - 가정: GCP 무료 사용량 안이다. 볼 지표(화면별 보기 수, LCP·INP·CLS 분포)는 로그 기반 지표로 만든다. 첫 배포 때 확인한다. 유료가 되면 대표 승인이다.
 - 감수할 것: Cloudflare 무료 대시보드를 쓰지 않는다. 지표 화면을 GCP에서 따로 만든다.
+- 적용(#193): 화면 보기는 루트 레이아웃 `afterNavigate` → `features/auth` `screenViewed` → `lib/api/report.ts`. 경로 틀(라우트 id, 모르는 경로는 `"unknown"`)만 보내고, 같은 화면(같은 주소)은 한 번이다. 시트(shallow 기록)와 `replaceState`는 `afterNavigate`가 돌지 않아 새 화면이 아니다. Web Vitals는 `web-vitals` 6.2.3(`onTTFB`·`onFCP`·`onLCP`·`onCLS`·`onINP`, 값만)을 `hooks.client.ts`가 켠다. TTFB·FCP·LCP는 첫 화면의 경로 틀, CLS·INP는 지금 화면의 경로 틀이다. 보내기는 `visibilitychange` hidden·`pagehide` 때 `fetch(<API>/client-reports, { method: 'POST', keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer' })`, 본문 `text/plain;charset=UTF-8`(사전 요청 없음), 요청마다 항목 20개·16384바이트 이하로 나눈다. 한 번 떠날 때 60000바이트까지 보내고 남은 것은 다음에 보낸다(브라우저 keepalive 합계 64KiB 아래). 항목이 20개 모이면 떠나기 전에도 보낸다. 본문 최상위 키는 계약의 넷(`platform` `"web"`, `build` SvelteKit `version`, `signed_in`은 로그인 상태를 알 때만, `items`)이고 시각은 보내지 않는다(계약 기준). 인수 테스트 `web/tests/acceptance/client-reports/`.
 
 ### 6-1. 서버 행동 이벤트 (확정 12-06 → 계약 `contracts/events-and-logs.md`)
 
@@ -176,6 +177,7 @@
 4. 우리 코드는 오류 메시지에 사용자가 쓴 글을 넣지 않는다. 이유: 답 본문은 모양으로 걸러낼 수 없다.
 5. 같은 오류는 페이지마다 한 번, 페이지마다 10개까지 보낸다.
 6. 로그인 전에도 보낸다. `credentials: 'omit'`(4절).
+- 적용(#193): 잡기는 `hooks.client.ts`(window `error`의 `ErrorEvent`, `unhandledrejection`, `handleError`는 `kind: 'unknown'`만. 404 같은 `framework`·`error()`로 낸 `app` 오류는 보내지 않는다)와 `lib/api` `send`(5xx는 `api_route` 서버 경로 틀·`status`·응답 `X-Request-Id`, 끊김은 `status: 0`. 취소(`AbortError`)와 4xx는 보내지 않는다. 메시지·스택·요청 본문·쿼리·응답 본문 없음). 거르기·자르기는 `lib/api/report.ts` 한 곳이고 계약 "거르기" 1–6과 같은 순서다("우리 출처"는 `location.origin`, `/_app/` 빌드 파일 주소만 남김). 메시지 500글자·스택 4096글자(코드 포인트, 계약 기준, 위 3의 "4KB" 대신). 같은 오류는 종류·거른 메시지·거른 스택이 같은 것이다(API는 경로 틀·상태). 10개 상한은 모든 오류 종류를 합쳐 센다.
 
 ### 7-2. 범위 (가정)
 

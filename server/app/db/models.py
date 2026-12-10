@@ -112,12 +112,17 @@ class User(Base):
             "nickname IS NOT NULL OR nickname_changed_at IS NULL",
             name="nickname_changed_at_requires_nickname",
         ),
+        # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0013,
+        # #30).
+        CheckConstraint("num_nonnulls(phone_hash, kakao_hash) <= 1", name="one_login_method"),
     )
 
     id: Mapped[uuid.UUID] = _id()
     phone_enc: Mapped[bytes | None] = mapped_column(LargeBinary)
     phone_hash: Mapped[str | None] = mapped_column(Text, unique=True)
-    kakao_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    # 카카오 회원번호의 키 있는 해시(`PhoneCrypto.kakao_hash`, ADR 0011, 0011). 원문·암호문은 두지
+    # 않는다.
+    kakao_hash: Mapped[str | None] = mapped_column(Text, unique=True)
     nickname: Mapped[str | None] = mapped_column(Text)
     nickname_key: Mapped[str | None] = mapped_column(Text, unique=True)
     created_at: Mapped[datetime] = _created_at()
@@ -163,6 +168,14 @@ class Season(Base):
             text("created_at DESC"),
             "id",
         ),
+        # 공개일 예약 작업의 대상 조회(`reveal_at <= now`, 아직 고정 전, `(reveal_at, id)` keyset,
+        # #173 0014). 고정된 시즌은 빠지므로 작게 남는다.
+        Index(
+            "ix_seasons_reveal_at_unfixed",
+            "reveal_at",
+            "id",
+            postgresql_where=text("roster_fixed_at IS NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -182,12 +195,19 @@ class Season(Base):
     # 생략하면 `_fill_invite_code`가 채운다. `default=`는 None을 명시해도 채워 버리므로 쓰지 않는다.
     invite_code: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     created_at: Mapped[datetime] = _created_at()
+    # 지운 시즌(#176, 0015, seasons 계약 "지운 시즌"). NULL이 아니면 어느 경로에서도 열리지 않는다.
+    # 행·질문·답은 남는다. 인덱스 없음: 거르기는 늘 다른 조건(초대 코드, id, 주인 목록)으로 찾은
+    # 행에서 한다.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #172. `evaluates_none()`: `None`을 명시하면 INSERT에 NULL을 그대로 보낸다(NOT NULL 위반). 이게
     # 없으면 ORM이 `None`을 "값 없음"으로 보고 열을 빼서 `server_default`가 채운다. 생략하면
     # `_fill_invite_code`가 'custom'을 넣는다(`invite_code`와 같은 방식).
     question_set: Mapped[str] = mapped_column(
         Text().evaluates_none(), nullable=False, server_default=_QUESTION_SET_DEFAULT
     )
+    # #173: 얼굴 장식 명단을 고정한 작업의 `clock()` 값. NULL = 아직 고정 전. 한 번 정해지면 바뀌지
+    # 않고, 정해진 시즌은 `clock()`과 상관없이 공개로 본다(contracts/reveal-job.md, 0014).
+    roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 @event.listens_for(Season, "init")
@@ -230,13 +250,16 @@ class Answer(Base):
         ),
         CheckConstraint(f"char_length(body) BETWEEN 1 AND {BODY_MAX}", name="body_length"),
         # 한 계정은 질문 하나에 답 하나(`uq_answers_question_id_user_id`, 0008).
-        # 접두 `question_id`는 FK CASCADE와 질문별 조회가 쓴다(`question_id` 인덱스는 따로 없다).
+        # 접두 `question_id`는 FK RESTRICT 검사와 질문별 조회가 쓴다(`question_id` 인덱스는 따로
+        # 없다).
         UniqueConstraint("question_id", "user_id"),
     )
 
     id: Mapped[uuid.UUID] = _id()
+    # RESTRICT(#176, 0015): 답이 있는 질문 행은 지울 수 없다. 그래서 답이 있는 질문의 시즌 행도
+    # 지울 수 없다(`questions.season_id` CASCADE가 막힌다). 지운 시즌의 답은 그대로 남는다.
     question_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("questions.id", ondelete="RESTRICT"), nullable=False
     )
     author_nickname: Mapped[str] = mapped_column(Text, nullable=False)
     user_id: Mapped[uuid.UUID] = mapped_column(
@@ -269,6 +292,25 @@ class RevealSeen(Base):
         Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
     )
     seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
+class OrnamentRoster(Base):
+    """얼굴 장식 명단 한 줄(#173, contracts/reveal-job.md "데이터"): 시즌의 공개 전 참여자 한 명.
+
+    공개일 예약 작업(`app.jobs.reveal`)만 넣는다. `first_answered_at`은 고정하는 순간 남아 있던 그
+    계정의 그 시즌 공개 전 답 중 가장 이른 `created_at`이다. 계정·시즌을 지우면 함께 지워진다(FK
+    CASCADE). 시즌 FK 인덱스는 기본 키 앞부분이 겸한다.
+    """
+
+    __tablename__ = "ornament_rosters"
+
+    season_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("seasons.id", ondelete="CASCADE"), primary_key=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    first_answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 # ---------------------------------------------------------------- 인증 (contracts/auth.md)

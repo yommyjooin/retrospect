@@ -286,9 +286,10 @@ def _looks_like_timestamp(value: str) -> bool:
 class AccountFootprint:
     """삭제하기 전에 모아 둔, 삭제 뒤 DB 어디에도 남으면 안 되는 값들.
 
-    - `named`: 계약이 이름으로 든 값(계정 id, `phone_hash`, 번호 암호문 16진, 닉네임, 닉네임 키,
-      아이콘 비교 키 `icon_key`, 내 답 본문). 이름 -> 값.
-    - `derived`: 계정 id나 `phone_hash`를 가진 행(시즌 행 제외)에만 있던 16자 이상의 값.
+    - `named`: 계약이 이름으로 든 값(계정 id, `phone_hash`, `kakao_hash`(#30), 번호 암호문 16진,
+      닉네임, 닉네임 키, 아이콘 비교 키 `icon_key`, 내 답 본문). 이름 -> 값.
+    - `derived`: 계정 id나 `phone_hash`·`kakao_hash`를 가진 행(시즌 행 제외)에만 있던
+      16자 이상의 값.
       세션 토큰 해시, 인증번호 해시, 세션 행 id처럼 계약이 모양을 정하지 않은 값을 여기서 잡는다.
       다른 행에도 있는 값(예: 내 답의 `question_id`)과 시각 문자열은 뺀다.
     - `phone_enc`: 번호 암호문 원래 바이트.
@@ -310,6 +311,7 @@ async def account_footprint(
     fp.named["계정 id"] = user_id
     for column, label in (
         ("phone_hash", "phone_hash"),
+        ("kakao_hash", "kakao_hash"),  # #30
         ("nickname", "닉네임"),
         ("nickname_key", "닉네임 키"),
         ("icon_key", "아이콘 비교 키"),  # e1d3912
@@ -325,6 +327,8 @@ async def account_footprint(
     anchors = {user_id}
     if user.get("phone_hash") is not None:
         anchors.add(str(user["phone_hash"]))
+    if user.get("kakao_hash") is not None:
+        anchors.add(str(user["kakao_hash"]))
     rows = await all_rows(engine)
     seasons = Season.__table__.name
     mine: list[list[str]] = []
