@@ -6,6 +6,7 @@ declare global {
 		/**
 		 * shallow routing 상태(web-client.md 1-2: 시트는 경로가 아니라 기록 하나).
 		 * sheet: 시트 열림(web-client-parts.md 1-2 SheetState). writer: 종이 글쓰기(질문). login: 남길 때 로그인 시트(#89).
+		 * code: `/`의 코드로 들어가기 화면(처음 온 사람이 웹 첫 주소에서 "코드로 들어가기"로 연다, #211). login.start 'phone'·purpose 'login': 웹 첫 주소의 번호 로그인 시트(#211).
 		 * login.purpose 'create': 웹 첫 주소 "새 시즌 만들기"의 로그인 시트(#171). sheet.id 'invite': 시즌 주인 초대 시트(#171).
 		 * confirm: 글쓰기 위 나만 보기 확인 시트(#168).
 		 * flip: 공개 후 넘겨보기 자리(#201 ①: 그 사람·그 질문의 답. 넘겨보기 화면은 ②).
@@ -13,7 +14,8 @@ declare global {
 		interface PageState {
 			sheet?: { id: string; size: 'base' | 'full' };
 			writer?: { questionId: string };
-			login?: { start: 'intro' | 'nickname'; purpose?: 'create' };
+			login?: { start: 'intro' | 'phone' | 'nickname'; purpose?: 'create' | 'login' };
+			code?: true;
 			confirm?: 'private';
 			flip?: { mode: 'person' | 'question'; target: string };
 		}

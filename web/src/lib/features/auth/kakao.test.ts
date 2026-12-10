@@ -192,26 +192,38 @@ describe('finishKakaoLogin: 돌아온 주소 처리', () => {
 		expect(out).toEqual({ kind: 'in', to: '/', action: { kind: 'create' }, nickname: false });
 		kakao.setKakaoHandoff(out);
 		expect(kakao.takeKakaoHandoff('7K3M-Q9TD')).toBeNull();
-		expect(kakao.takeKakaoCreateHandoff()).toEqual(out);
-		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		expect(kakao.takeKakaoRootHandoff()).toEqual(out);
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
 		expect(tab).toBeNull();
 	});
 
-	it('시즌 만들기 × 이미 로그인돼 있음(already): 꺼낼 것은 없고 남겨 두지도 않는다', () => {
-		kakao.setKakaoHandoff({ kind: 'already', to: '/', action: { kind: 'create' } });
-		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+	it('이미 로그인돼 있음(already): 웹 첫 주소는 받아서 비운다(할 일은 없다). 남기기 동작은 꺼내지 않는다', () => {
+		const already = { kind: 'already', to: '/', action: { kind: 'create' } } as const;
+		kakao.setKakaoHandoff(already);
+		expect(kakao.takeKakaoRootHandoff()).toEqual(already);
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
 		// 비워졌다: 다음 결과가 덮이지 않고 남은 것도 없다
 		kakao.setKakaoHandoff({ kind: 'already', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } });
-		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
 		const create = { kind: 'cancelled', to: '/', action: { kind: 'create' } } as const;
 		kakao.setKakaoHandoff(create);
-		expect(kakao.takeKakaoCreateHandoff()).toEqual(create);
+		expect(kakao.takeKakaoRootHandoff()).toEqual(create);
 	});
 
-	it('시즌 만들기 결과가 아니면 웹 첫 주소는 꺼내지 않는다', () => {
+	it('그냥 로그인 결과도 웹 첫 주소가 꺼낸다(#211). 계정 삭제 동작은 꺼내지 않는다', () => {
+		const login = { kind: 'in', to: '/', action: { kind: 'login' }, nickname: true } as const;
+		kakao.setKakaoHandoff(login);
+		expect(kakao.takeKakaoRootHandoff()).toEqual(login);
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
+		const del = { kind: 'failed', to: '/more/delete', action: { kind: 'account_delete' } } as const;
+		kakao.setKakaoHandoff(del);
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
+	});
+
+	it('남기기 결과는 웹 첫 주소가 꺼내지 않는다', () => {
 		const hang = { kind: 'failed', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } } as const;
 		kakao.setKakaoHandoff(hang);
-		expect(kakao.takeKakaoCreateHandoff()).toBeNull();
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
 		expect(kakao.takeKakaoHandoff('7K3M-Q9TD')).toEqual(hang);
 	});
 

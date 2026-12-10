@@ -15,6 +15,18 @@ export const messages = {
 	loginOneMethod: '처음 로그인한 방법으로 들어오면 내 답이 보여요.',
 	/** 카카오 실패 문장(kakao-login-copy.md kakaoLoginFailed 3-B). 취소(access_denied)에는 쓰지 않는다 */
 	kakaoLoginFailed: '카카오로 로그인하지 못해서, 다시 해 주세요.',
+	/** 웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 문구). 제목과 한 줄은 임시안(대표·content-writer 확정 전) */
+	landingTitle: '지금, 무엇이 남았나요?',
+	landingLine: '적어 두면, 정한 날 함께 열어 봐요.',
+	landingKakao: '카카오로 로그인',
+	/** 엽서 카드의 영역 이름(시안 aria-label "로그인") */
+	landingRegion: '로그인',
+	/** 보조 글자 링크(1-B 코드 화면의 제목과 같은 글) */
+	landingCode: '코드로 들어가기',
+	landingOneMethod: '처음 로그인한 방법으로 계속 들어와 주세요.',
+	landingKakaoFailed: '카카오로 로그인하지 못했어요. 다시 해 주세요.',
+	/** 웹 첫 주소에서 로그인을 마친 뒤 토스트(Q4-3 "그냥 로그인") */
+	loggedIn: '로그인했어요',
 	/** 번호 입력(4-2). 12: 믿음 한 줄 */
 	phoneTitle: '휴대폰 번호를 알려 주세요',
 	phoneTrust: '번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.',
@@ -24,6 +36,8 @@ export const messages = {
 	otpTitle: '문자로 온 6자리를 적어 주세요',
 	otpSentTo: (masked: string) => `${masked}로 보냈어요`,
 	otpLabel: '인증번호',
+	/** 확인 503 뒤에만 뜨는 유일한 확인 버튼(Q4-184a C: 6자리가 차면 저절로 확인) */
+	recheck: '다시 확인',
 	fixNumber: '번호 고치기',
 	remaining: '남은 시간',
 	resendWaiting: '다시 받기',
@@ -79,6 +93,8 @@ export const messages = {
 		/** 21: 문자 발송 실패(503 unavailable). 화면 흐름은 #117 */
 		'POST /auth/otp/request unavailable': '문자를 보내지 못해서, 잠시 뒤에 다시 시도해 주세요.',
 		/** 14 */
+		/** 확인 503(flows 4절 "확인 503 규칙", 12-07 1-B). 칸 값은 그대로, 아래 "다시 확인" 버튼 */
+		'POST /auth/otp/verify unavailable': '인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.',
 		'POST /auth/otp/verify invalid_code': '문자로 온 인증번호와 같은지 다시 확인해 주세요.',
 		/** 15: 클라이언트 타이머 0:00(flows 4 오류표) */
 		'otp expired': '인증번호를 다시 받아 주세요.',

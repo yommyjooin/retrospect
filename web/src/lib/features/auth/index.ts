@@ -8,11 +8,14 @@ export {
 	markLoggedOut,
 	markSessionEnded,
 	logout,
-	watchSessionChanges
+	watchSessionChanges,
+	SESSION_CHECK_TIMEOUT_MS
 } from './state.svelte';
 export type { AuthStatus, LoginMethod } from './state.svelte';
 export { onLogin, onLogout } from './events';
 export { default as LoginSheet } from './LoginSheet.svelte';
+export { default as Landing } from './Landing.svelte';
+export { showLoginNotice } from './landing';
 export { waitKind, waitLength, FALLBACK_WAIT_SEC, SHORT_WAIT_MAX_SEC } from './wait';
 export type { WaitKind } from './wait';
 export { otpDigits, OTP_LENGTH } from './otp';
@@ -26,7 +29,7 @@ export {
 	peekKakaoReturn,
 	readKakaoParams,
 	setKakaoHandoff,
-	takeKakaoCreateHandoff,
+	takeKakaoRootHandoff,
 	takeKakaoHandoff
 } from './kakao';
 export type { KakaoAction, KakaoLoginOutcome, KakaoParams, KakaoReturnInfo } from './kakao';

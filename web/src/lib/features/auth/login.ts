@@ -32,6 +32,8 @@ export type VerifyCodeResult =
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
 	| { kind: 'offline' }
+	/** 503 unavailable: 확인하지 못했다(DB 오류). 칸·인증번호는 그대로, "다시 확인"(flows 4절 "확인 503 규칙", 12-07) */
+	| { kind: 'unavailable' }
 	| { kind: 'failed' };
 
 export type SaveProfileResult =
@@ -93,6 +95,7 @@ export async function verifyCode(phone: string, code: string): Promise<VerifyCod
 	if (res.status === 429) return { kind: 'wait', wait: waitOf('POST /auth/otp/verify', res.retryAfter) };
 	if (res.error === 'invalid_code') return { kind: 'invalid_code' };
 	if (res.error === 'invalid_phone') return { kind: 'invalid_phone' };
+	if (res.status === 503) return { kind: 'unavailable' };
 	return { kind: 'failed' };
 }
 

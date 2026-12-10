@@ -30,6 +30,7 @@
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { FacePicker, type FaceView } from './faces';
+	import KakaoButton from './KakaoButton.svelte';
 	import { goKakao, type KakaoAction } from './kakao';
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
@@ -42,10 +43,10 @@
 	type Step = 'intro' | 'phone' | 'otp' | 'nickname';
 
 	type Props = {
-		/** 로그인한 사람이 닉네임 짓기 전이면 'nickname'부터 */
-		start?: 'intro' | 'nickname';
-		/** 어디서 열었나: 남기기(기본) / 시즌 만들기(#171, 첫 화면 제목·한 줄과 닉네임 버튼이 다르다) */
-		purpose?: 'hang' | 'create';
+		/** 로그인한 사람이 닉네임 짓기 전이면 'nickname'부터. 웹 첫 주소 "휴대폰 번호로 로그인"은 'phone'부터 */
+		start?: 'intro' | 'phone' | 'nickname';
+		/** 어디서 열었나: 남기기(기본) / 시즌 만들기(#171, 첫 화면 제목·한 줄과 닉네임 버튼이 다르다) / 웹 첫 주소 로그인(#211, 번호 단계부터, 닉네임 버튼 "이 이름으로 시작하기") */
+		purpose?: 'hang' | 'create' | 'login';
 		/** 닫기(로그인 시트 ×, Esc, 가림막). 여는 쪽이 history.back() */
 		onclose: () => void;
 		/** 로그인했고 닉네임이 있다. 여는 쪽이 하던 동작(남기기)을 마저 한다 */
@@ -77,6 +78,12 @@
 		await tick();
 		if (next === 'phone' || next === 'otp') body?.querySelector<HTMLInputElement>('input')?.focus();
 	}
+
+	// 번호 단계로 열면(웹 첫 주소 "휴대폰 번호로 로그인", #211) 번호 칸에 포커스. 시트가 먼저 닫기 버튼에 포커스를 주므로 한 틱 뒤에
+	$effect(() => {
+		if (untrack(() => start) !== 'phone') return;
+		void tick().then(() => body?.querySelector<HTMLInputElement>('input')?.focus());
+	});
 
 	/** 기다림 문장(종류 + 길이, 12-06 8차·9차) */
 	function waitText(w: Wait): string {
@@ -163,6 +170,8 @@
 	/** 확인 429(잠금) 또는 다시 받기 429 */
 	let otpWait = $state<{ wait: Wait; deadline: Deadline | null } | null>(null);
 	let lastTried = '';
+	/** 확인이 503이었다: 칸 아래 문장 + "다시 확인"(자동 재시도 없음). 칸을 고치거나 다시 받으면 사라진다 */
+	let verifyDown = $state(false);
 	const locked = $derived(otpWait?.wait.kind === 'locked');
 
 	function stopTimers() {
@@ -178,6 +187,7 @@
 		otpError = '';
 		otpWait = null;
 		lastTried = '';
+		verifyDown = false;
 		expires = startDeadline(expiresIn);
 		resendAt = startDeadline(resendAfter);
 		resendReady = false;
@@ -187,7 +197,10 @@
 		const d = expires;
 		if (!d) return;
 		return d.onExpire(() => {
-			if (expires === d) otpError = messages.errors['otp expired'];
+			if (expires === d) {
+				otpError = messages.errors['otp expired'];
+				verifyDown = false;
+			}
 		});
 	});
 
@@ -210,6 +223,11 @@
 	// 6자리가 차면 저절로 확인한다. 같은 값은 한 번만 보낸다(고치면 다시).
 	$effect(() => {
 		const code = otp;
+		// 확인 503 뒤 칸을 고치면 문장과 버튼이 사라진다(flows 4절)
+		if (verifyDown && code !== lastTried) {
+			verifyDown = false;
+			otpError = '';
+		}
 		if (code.length < OTP_LENGTH) {
 			lastTried = '';
 			return;
@@ -239,7 +257,16 @@
 		} else if (res.kind === 'invalid_phone') {
 			phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 			await go('phone');
+		} else if (res.kind === 'unavailable') {
+			otpError = messages.errors['POST /auth/otp/verify unavailable'];
+			verifyDown = true;
 		} else otpError = failLine(res.kind === 'offline');
+	}
+
+	/** "다시 확인": 칸의 인증번호로 같은 확인을 한 번 보낸다(문자는 보내지 않는다) */
+	function recheck() {
+		if (busy || otp.length < OTP_LENGTH) return;
+		void verify(otp);
 	}
 
 	async function resend() {
@@ -421,16 +448,7 @@
 				>{messages.loginPhone}</button
 			>
 			{#if kakao}
-				<!-- 카카오 로그인 버튼(Kakao Developers 디자인 가이드: #FEE500 바탕, 검은 말풍선 심볼, 레이블 "카카오 로그인", 모서리 12px) -->
-				<button type="button" class="kakao" disabled={leaving} aria-busy={leaving} onclick={startKakao}>
-					<svg class="kakao-symbol" viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-						<path
-							fill="#000000"
-							d="M9 1.5C4.58 1.5 1 4.32 1 7.8c0 2.24 1.49 4.2 3.73 5.32l-.95 3.48c-.08.3.26.54.52.37l4.15-2.74c.18.02.36.02.55.02 4.42 0 8-2.82 8-6.3S13.42 1.5 9 1.5z"
-						/>
-					</svg>
-					<span>{messages.loginKakao}</span>
-				</button>
+				<KakaoButton label={messages.loginKakao} {leaving} onclick={startKakao} />
 				{#if kakaoError}
 					<p class="errtag" role="alert">{messages.kakaoLoginFailed}</p>
 				{/if}
@@ -475,6 +493,9 @@
 				bind:value={otp}
 				error={otpError}
 			/>
+			{#if verifyDown}
+				<button type="button" class="btn line" disabled={busy} onclick={recheck}>{messages.recheck}</button>
+			{/if}
 			{#if expires}
 				<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
 			{/if}
@@ -545,7 +566,7 @@
 					</div>
 				{/if}
 				<button type="submit" class="btn primary" disabled={busy || faceShown === null}
-					>{purpose === 'create' ? messages.nicknameStart : messages.nicknameConfirm}</button
+					>{purpose === 'hang' ? messages.nicknameConfirm : messages.nicknameStart}</button
 				>
 			</form>
 		{/if}
@@ -572,31 +593,6 @@
 	.note {
 		font: var(--t-meta);
 		color: var(--tx-meta);
-	}
-	/* 카카오 로그인 버튼: 카카오 디자인 가이드 색(컨테이너 #FEE500, 심볼 #000000, 레이블 #000000 85%)과 모서리 12px.
-	   우리 주 버튼(.btn.primary: 56px, 먹 테두리, 그림자)과 다르게 테두리·그림자 없이 52px(보조 높이)로 둔다(system.md 5-1 주 버튼 하나) */
-	.kakao {
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 8px;
-		width: 100%;
-		min-height: 52px;
-		padding: 0 16px;
-		border: 0;
-		border-radius: 12px;
-		background: #fee500;
-		color: rgb(0 0 0 / 85%);
-		font: 600 var(--fs-3) / var(--lh-ui) system-ui, -apple-system, 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
-		cursor: pointer;
-	}
-	.kakao:disabled {
-		cursor: default;
-	}
-	.kakao-symbol {
-		width: 18px;
-		height: 18px;
-		flex: none;
 	}
 	.meta {
 		font: var(--t-body);

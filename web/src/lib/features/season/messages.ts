@@ -7,6 +7,7 @@ export const messages = {
 	linkErrorTitle: '이 링크로는 트리를 찾지 못했어요',
 	linkErrorLine: '링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.',
 	enterByCode: '코드로 들어가기',
+	back: '뒤로',
 	/** 첫 주소(7-1) */
 	codeTitle: '코드로 들어가기',
 	codeLabel: '초대 코드',

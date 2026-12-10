@@ -1,34 +1,115 @@
 <!--
-  웹 첫 주소(web-client.md 1-2 `/`): 로그인 전 "코드로 들어가기" 칸 + "새 시즌 만들기"(12-05 Q0-5). 로그인 뒤 시즌 목록은 다음 이슈.
+  웹 첫 주소(web-client.md 1-2 `/`, flows 1-C). 세션에 따라 화면이 셋이다(조립만 한다, 규칙은 features):
+  - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 바탕만. 로그인한 사람에게 첫 화면이 한 번도 그려지지 않게 한다. 20초가 넘으면 처음 온 사람.
+  - 처음 온 사람(401·응답 없음·5xx·시간 초과): 웹 첫 주소 화면(Landing). "코드로 들어가기"는 같은 주소의 shallow 상태 code로 코드 화면(←, "새 시즌 만들기" 없음).
+    링크 오류 화면의 "코드로 들어가기"는 상태 code를 넣어 보내 코드 화면이 바로 열린다(그때 ←는 기록을 바꿔 넣는다).
+  - 로그인한 사람: 코드로 들어가기 + 보조 "새 시즌 만들기". 시즌 목록으로 보내지 않는다(Q1-211b).
+  로그인 시트(번호 로그인은 번호 입력부터, purpose 'login')는 기록 하나다(pushState로 열고 history.back()으로 닫는다). 끝나면 시트를 닫고 토스트 "로그인했어요".
+  닫는 동안(history.back 처리 전)은 바탕만 그려 뒤로 가기가 끝난 단계를 다시 열지 않게 한다.
   "새 시즌 만들기"(#171): 로그인했고 닉네임이 있으면 /seasons/new. 아니면 만들기용 로그인 시트(한 줄 12-06 8차 11)를 열고, 끝나면 /seasons/new.
-  시트는 기록 하나다(pushState로 열고 history.back()으로 닫는다). /seasons/new가 보낸 시트는 그 기록을 바꿔 넣은 것이라 닫을 때 상태만 지운다.
-  카카오(#30, flows 4절 "돌아갈 곳" 시즌 만들기 줄): 시트의 카카오 버튼은 동작 'create', 시작한 곳 '/'로 떠난다. 돌아온 주소가 넘긴 결과
-  (takeKakaoCreateHandoff)로 잇는다: 로그인 + 닉네임 있음 → /seasons/new, 닉네임 전 → 만들기용 닉네임 짓기, 취소 → 시트(문장 없음), 실패 → 시트 + 카카오 실패 문장.
+  /seasons/new가 보낸 시트는 그 기록을 바꿔 넣은 것이라 닫을 때 상태만 지운다.
+  카카오(#30, #211): 돌아온 주소가 넘긴 결과(takeKakaoRootHandoff)로 잇는다. 동작이 login이면(다른 브라우저로 돌아와 기록이 없을 때도):
+  로그인 + 닉네임 있음 → 코드 화면 + 토스트, 닉네임 전 → 닉네임 짓기 시트, 취소 → 웹 첫 주소 화면(문장 없음), 실패 → 웹 첫 주소 화면 + 카카오 실패 문장.
+  동작이 create면: 로그인 + 닉네임 있음 → /seasons/new, 닉네임 전 → 만들기용 닉네임 짓기, 취소 → 시트(문장 없음), 실패 → 시트 + 카카오 실패 문장.
+  다른 탭에서 로그인하면(auth.tabLogins) 열린 로그인 시트를 닫는다(토스트 없음).
 -->
 <script lang="ts">
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, checkSession, LoginSheet, takeKakaoCreateHandoff } from '#lib/features/auth/index.js';
+	import {
+		auth,
+		Landing,
+		LoginSheet,
+		SESSION_CHECK_TIMEOUT_MS,
+		checkSession,
+		showLoginNotice,
+		takeKakaoRootHandoff
+	} from '#lib/features/auth/index.js';
 	import { CodeEntry } from '#lib/features/season/index.js';
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let pushed = false;
-	let kakaoFailed = $state(false);
-	const kakaoFor = { action: { kind: 'create' as const }, from: resolve('/') };
+	let codePushed = false;
+	/** 로그인을 마쳐 시트를 닫는 중(history.back 처리 전) */
+	let closing = $state(false);
+	/** 세션 확인이 20초 안에 끝나지 않았다: 처음 온 사람으로 본다 */
+	let timedOut = $state(false);
 
-	// 카카오에서 돌아옴(시즌 만들기 동작)
+	// 카카오에서 돌아옴(그냥 로그인·시즌 만들기). 화면에 쓰는 값은 처음 그릴 때 정한다
+	const handoff = takeKakaoRootHandoff();
+	const fromLogin = handoff !== null && handoff.action.kind === 'login';
+	let landingKakaoFailed = $state(fromLogin && handoff?.kind === 'failed');
+	let createKakaoFailed = $state(!fromLogin && handoff?.kind === 'failed');
+
+	const login = $derived(page.state.login);
+	const codeOpen = $derived(page.state.code === true);
+	const view = $derived(
+		closing || (auth.status === 'unknown' && !timedOut)
+			? 'wait'
+			: auth.status === 'in'
+				? 'signed-in'
+				: codeOpen
+					? 'guest-code'
+					: 'landing'
+	);
+
 	$effect(() => {
-		const o = takeKakaoCreateHandoff();
-		if (!o) return;
-		if (o.kind === 'in' && o.nickname) {
-			void goto(resolve('/seasons/new'), { replaceState: true });
-			return;
-		}
-		kakaoFailed = o.kind === 'failed';
-		pushed = true;
-		void pushState('', { login: { start: o.kind === 'in' ? 'nickname' : 'intro', purpose: 'create' } });
+		if (auth.status !== 'unknown') return;
+		const timer = setTimeout(() => (timedOut = true), SESSION_CHECK_TIMEOUT_MS);
+		return () => clearTimeout(timer);
 	});
+
+	$effect(() => {
+		if (closing && !login) closing = false;
+		if (!codeOpen) codePushed = false;
+	});
+
+	$effect(() => {
+		const o = handoff;
+		if (!o || o.kind === 'already') return;
+		if (o.action.kind === 'create') {
+			if (o.kind === 'in' && o.nickname) {
+				void goto(resolve('/seasons/new'), { replaceState: true });
+				return;
+			}
+			openSheet({ start: o.kind === 'in' ? 'nickname' : 'intro', purpose: 'create' });
+		} else if (o.kind === 'in') {
+			if (o.nickname) showLoginNotice();
+			else openSheet({ start: 'nickname', purpose: 'login' });
+		}
+	});
+
+	// 다른 탭의 로그인을 따라갔다: 열린 로그인 시트는 닫는다(이미 로그인됐다)
+	let seenTabLogins = auth.tabLogins;
+	$effect(() => {
+		const n = auth.tabLogins;
+		if (n === seenTabLogins) return;
+		seenTabLogins = n;
+		if (page.state.login) closeSheet();
+	});
+
+	function openSheet(state: NonNullable<App.PageState['login']>) {
+		pushed = true;
+		void pushState('', { login: state });
+	}
+
+	function openPhone() {
+		openSheet({ start: 'phone', purpose: 'login' });
+	}
+
+	function openCode() {
+		codePushed = true;
+		void pushState('', { code: true });
+	}
+
+	/** ←: 이 화면이 기록을 쌓아 열렸으면 한 칸 뒤로, 링크 오류 화면이 바로 열었으면 기록을 바꿔 넣는다 */
+	function closeCode() {
+		if (codePushed) {
+			codePushed = false;
+			history.back();
+		} else void replaceState('', {});
+	}
 
 	async function newSeason() {
 		await checkSession();
@@ -36,12 +117,11 @@
 			await goto(resolve('/seasons/new'));
 			return;
 		}
-		pushed = true;
-		void pushState('', { login: { start: auth.status === 'in' ? 'nickname' : 'intro', purpose: 'create' } });
+		openSheet({ start: auth.status === 'in' ? 'nickname' : 'intro', purpose: 'create' });
 	}
 
-	function close() {
-		kakaoFailed = false;
+	function closeSheet() {
+		createKakaoFailed = false;
 		if (pushed) {
 			pushed = false;
 			history.back();
@@ -49,21 +129,56 @@
 	}
 
 	function done() {
-		pushed = false;
-		void goto(resolve('/seasons/new'), { replaceState: true });
+		if (login?.purpose === 'create') {
+			pushed = false;
+			void goto(resolve('/seasons/new'), { replaceState: true });
+			return;
+		}
+		showLoginNotice();
+		if (pushed) {
+			pushed = false;
+			closing = true;
+			history.back();
+		} else void replaceState('', {});
 	}
 </script>
 
-<CodeEntry oncreate={newSeason} />
-<!-- 시즌을 지운 뒤·계정을 지운 뒤 토스트(#171) -->
+{#if view === 'landing'}
+	<Landing onphone={openPhone} oncode={openCode} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
+{:else if view === 'guest-code'}
+	<CodeEntry onback={closeCode} />
+{:else if view === 'signed-in'}
+	<CodeEntry oncreate={newSeason} />
+{:else}
+	<main class="wait" aria-busy="true"><p class="sr" role="status">불러오는 중</p></main>
+{/if}
+<!-- 로그인한 뒤·시즌을 지운 뒤·계정을 지운 뒤 토스트(#171, #211) -->
 <NoticeToast />
-{#if page.state.login?.purpose === 'create'}
+{#if login}
 	<LoginSheet
-		start={page.state.login.start}
-		purpose="create"
-		onclose={close}
+		start={login.start}
+		purpose={login.purpose ?? 'hang'}
+		onclose={closeSheet}
 		ondone={done}
-		kakao={kakaoFor}
-		{kakaoFailed}
+		kakao={login.purpose === 'create'
+			? { action: { kind: 'create' }, from: resolve('/') }
+			: { action: { kind: 'login' }, from: resolve('/') }}
+		kakaoFailed={createKakaoFailed}
 	/>
 {/if}
+
+<style>
+	.wait {
+		min-height: 100dvh;
+		background: var(--bg);
+	}
+	/* 스크린리더에만 읽힌다(시안 3번: 바탕만, 글자 없음) */
+	.sr {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip: rect(0 0 0 0);
+		white-space: nowrap;
+	}
+</style>
