@@ -64,7 +64,7 @@ export const messages = {
 	/** 48: 후보 429 61초 이상. len은 wait.ts waitLength(5분 올림, 60분은 "1시간쯤") */
 	faceWait: (len: string) => `새 얼굴은 ${len} 뒤에 다시 받을 수 있어요.`,
 	/** 49: 첫 후보를 못 받았고 기기 임시 저장 얼굴도 없다(까닭을 나누지 않는다) */
-	faceMiss: "얼굴을 받아 오지 못해서, '다른 얼굴'을 눌러 다시 받아 주세요.",
+	faceMiss: "얼굴 받기가 실패했어요. '다른 얼굴'을 눌러 다시 받아 주세요.",
 	/** 닉네임 제안 꾸밈말(12-06 8차, 시안 MODS 155개). 고르기는 무작위(10차) */
 	nicknameModifiers: [
 		'포근한', '따끈한', '따스한', '따뜻한', '보드라운', '말랑한', '폭신한', '촉촉한', '산뜻한', '상쾌한',
@@ -91,10 +91,10 @@ export const messages = {
 		/** 13 */
 		'POST /auth/otp/request invalid_phone': '휴대폰 번호를 다시 확인해 주세요.',
 		/** 21: 문자 발송 실패(503 unavailable). 화면 흐름은 #117 */
-		'POST /auth/otp/request unavailable': '문자를 보내지 못해서, 잠시 뒤에 다시 시도해 주세요.',
+		'POST /auth/otp/request unavailable': '문자 보내기가 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
 		/** 14 */
 		/** 확인 503(flows 4절 "확인 503 규칙", 12-07 1-B). 칸 값은 그대로, 아래 "다시 확인" 버튼 */
-		'POST /auth/otp/verify unavailable': '인증번호를 확인하지 못해서, 잠시 뒤에 다시 시도해 주세요.',
+		'POST /auth/otp/verify unavailable': '인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
 		'POST /auth/otp/verify invalid_code': '문자로 온 인증번호와 같은지 다시 확인해 주세요.',
 		/** 15: 클라이언트 타이머 0:00(flows 4 오류표) */
 		'otp expired': '인증번호를 다시 받아 주세요.',
