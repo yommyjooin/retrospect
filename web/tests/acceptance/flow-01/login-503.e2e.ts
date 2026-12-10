@@ -1,11 +1,13 @@
 // 로그인 503(이슈 #188 할 일 1·2): 문자 발송 실패(`POST /auth/otp/request` 503) → 인증번호 화면으로 넘어감,
 // 확인 실패(`POST /auth/otp/verify` 503) → 칸 값 그대로 + 칸 아래 문장 + "다시 확인"(누를 때만).
 // 명세: docs/design/flows/04-login.md 화면 순서 2·3, "`503` 받기 규칙"(12-06 12차), "확인 `503` 규칙"(12-07, 12-09 Q4-184a C, Q4-15 B),
-// 분기표 209–213줄, 오류 표 238·239줄. design/current/flow-01-entry.md 4-2F·4-6V, "확인 `503`의 '다시 확인' 버튼", 문구 21·50·51.
+// 분기표 209–213줄, 오류 표 238·239줄. 다시 확인 → 네트워크 끊김 줄(대표 결정 2026-12-10). design/current/flow-01-entry.md 4-2F·4-6V, "확인 `503`의 '다시 확인' 버튼", 문구 21·50·51.
 // 인증번호 화면에 아래 주 버튼 "확인"이 없다(12-09 Q4-184a C)는 모든 상태에서 본다.
 import { expect, test, type Page } from '@playwright/test';
-import { installApi, type Call, type FakeApi } from './fake-api';
+import { installApi, type Call, type FakeApi, type Reply } from './fake-api';
 import {
+	NO_RESPONSE_LINE,
+	OLD_CUT_LINE,
 	PHONE_DIGITS,
 	SERVER_LINE,
 	YARD_PATH,
@@ -320,7 +322,10 @@ test.describe('verify code 503 keeps the code and offers confirm again', () => {
 	test('confirm_again_answered_invalid_code_shows_the_wrong_code_line_and_hides_the_button', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await toVerify503(page, api);
-		api.on('POST /auth/otp/verify', () => ({ status: 400, body: { error: 'invalid_code' } }));
+		api.on('POST /auth/otp/verify', () => ({
+			status: 400,
+			body: { error: 'invalid_code' }
+		}));
 		await confirmAgain(page).click();
 		await expect(alertExactly(page, WRONG_LINE)).toBeVisible();
 		await expect(confirmAgain(page)).toHaveCount(0);
@@ -340,6 +345,110 @@ test.describe('verify code 503 keeps the code and offers confirm again', () => {
 			page.getByText('인증번호가 여러 번 맞지 않아서, 이 번호로는 15분쯤 뒤에 다시 해 주세요.', { exact: true })
 		).toBeVisible();
 		await expect(confirmAgain(page)).toHaveCount(0);
+	});
+});
+
+// 다시 확인 → 네트워크 끊김(flows 4 "확인 `503` 규칙" 표, 대표 결정 2026-12-10, 12-07 2차 27번 따름):
+// 화면·칸 값 그대로, 칸 아래 role=alert 한 줄(27번), 토스트 없음, "다시 확인"은 남는다.
+// 칸을 고치거나 다시 받으면 줄과 버튼이 사라진다. 503 없이 처음 확인이 끊긴 경우는 login-errors.e2e.ts가 보고, 여기서는
+// "다시 확인"이 없는 것만 본다(기존 동작 그대로).
+test.describe('confirm again then network cut keeps the code step', () => {
+	const CUT: Reply = { status: 0, abort: true };
+
+	/** 확인 503 → "다시 확인"을 눌렀는데 끊김. 끊긴 요청까지 확인 요청은 2번 */
+	async function toConfirmAgainCut(page: Page, api: FakeApi): Promise<void> {
+		await toVerify503(page, api);
+		api.on('POST /auth/otp/verify', () => CUT);
+		await confirmAgain(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/verify').length).toBe(2);
+	}
+
+	/** 끊김 뒤 상태: 칸 값 그대로, 칸 아래 alert는 27번 한 줄뿐, 토스트·다시 시도 없음, "다시 확인" 하나 남음 */
+	async function expectCutState(page: Page, code: string): Promise<void> {
+		await expect(alertExactly(page, NO_RESPONSE_LINE)).toBeVisible();
+		await expect(alertWith(page)).toHaveCount(1);
+		await expect(otpField(page)).toBeVisible();
+		await expect(otpField(page)).toHaveValue(code);
+		await expect(confirmAgain(page)).toHaveCount(1);
+		await expect(confirmAgain(page)).toBeVisible();
+		await expect(confirmAgain(page)).toBeEnabled();
+		await expect(bottomConfirm(page)).toHaveCount(0);
+		await expect(nicknameField(page)).toHaveCount(0);
+		// 토스트 없음: 끊김·실패를 말하는 status가 없고, 토스트의 "다시 시도" 버튼도 없다
+		await expect(statusWith(page, /\S/).filter({ hasText: /끊|다시 시도|와이파이/ })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /^다시 시도/ })).toHaveCount(0);
+		const shown = await visibleText(page);
+		expect(shown).not.toContain(VERIFY_503_LINE);
+		expect(shown).not.toContain(SERVER_LINE);
+		expect(shown).not.toContain(OLD_CUT_LINE);
+		expect(shown).not.toContain(WRONG_LINE);
+	}
+
+	test('confirm_again_network_cut_keeps_the_code_and_shows_only_the_27_line_without_a_toast', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		await toConfirmAgainCut(page, api);
+		await expectCutState(page, api.otp);
+		// 다시 확인은 문자를 보내지 않고, 끊김 뒤 저절로 다시 보내지 않는다
+		await page.waitForTimeout(1_500);
+		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(2);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+	});
+
+	test('confirm_again_after_network_cut_sends_the_same_code_and_success_continues_to_naming', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		await toConfirmAgainCut(page, api);
+		await expectCutState(page, api.otp);
+		api.overrides.delete('POST /auth/otp/verify');
+		await confirmAgain(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/verify').length).toBe(3);
+		const [a, , c] = api.callsTo('POST /auth/otp/verify');
+		expect(bodyOf(c)).toEqual(bodyOf(a));
+		await expect(nicknameField(page)).toBeVisible();
+	});
+
+	test('confirm_again_network_cut_twice_keeps_the_same_state', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		await toConfirmAgainCut(page, api);
+		await confirmAgain(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/verify').length).toBe(3);
+		await expectCutState(page, api.otp);
+	});
+
+	test('editing_the_code_after_confirm_again_network_cut_removes_the_line_and_the_button', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		await toConfirmAgainCut(page, api);
+		await expectCutState(page, api.otp);
+		await otpField(page).press('Backspace');
+		await expect(alertExactly(page, NO_RESPONSE_LINE)).toHaveCount(0);
+		await expect(confirmAgain(page)).toHaveCount(0);
+		await expect(bottomConfirm(page)).toHaveCount(0);
+	});
+
+	test('resend_after_confirm_again_network_cut_empties_the_field_and_removes_the_line_and_the_button', async ({ page }) => {
+		await page.clock.install();
+		const api = await installApi(page, { isNewUser: true });
+		await toConfirmAgainCut(page, api);
+		await expectCutState(page, api.otp);
+		await page.clock.fastForward(61_000);
+		await expect(resend(page).first()).toBeEnabled();
+		await resend(page).first().click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		await expect(otpField(page)).toHaveValue('');
+		await expect(alertExactly(page, NO_RESPONSE_LINE)).toHaveCount(0);
+		await expect(confirmAgain(page)).toHaveCount(0);
+	});
+
+	test('verify_network_cut_without_a_prior_503_does_not_show_confirm_again', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		api.on('POST /auth/otp/verify', () => CUT);
+		await page.goto(YARD_PATH);
+		await openWriter(page, first());
+		await paper(page).pressSequentially(BODY);
+		await goToOtp(page);
+		await typeOtp(page, api.otp);
+		await expect(alertExactly(page, NO_RESPONSE_LINE)).toBeVisible();
+		await expect(confirmAgain(page)).toHaveCount(0);
+		await expect(bottomConfirm(page)).toHaveCount(0);
 	});
 });
 

@@ -4,7 +4,7 @@ export const messages = {
 	/** 1: 불러오는 중 1초 뒤 한 줄 */
 	loading: '트리를 꺼내고 있어요',
 	/** 30·31: 링크를 열 수 없음(1-4). 어느 경우인지 구분하지 않는다 */
-	linkErrorTitle: '이 링크로는 트리를 찾지 못했어요',
+	linkErrorTitle: '이 링크로는 마당을 찾지 못했어요',
 	linkErrorLine: '링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.',
 	enterByCode: '코드로 들어가기',
 	/** 첫 주소(7-1) */
