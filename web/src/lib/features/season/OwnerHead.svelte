@@ -102,13 +102,9 @@
 		pointer-events: auto;
 	}
 	.tbtn {
-		filter: drop-shadow(1px 1px 0 var(--ink));
-	}
-	.tbtn {
 		padding: 0 10px;
 		font: var(--t-button-s);
 		text-shadow: var(--title-shadow);
-		filter: none;
 	}
 	.namewrap {
 		position: relative;
