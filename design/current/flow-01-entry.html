@@ -16,7 +16,7 @@
   --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
   --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
   /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
-  --err:#A81B2E; --danger:var(--err);
+  --err:#A81B2E; --danger:var(--err); --err-on-bg:#FFB4AB;
   --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
   /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
   --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
@@ -253,8 +253,14 @@ input,textarea{font-family:inherit}
 .otp span{width:50px;height:60px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:var(--t-code);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
 .otp span.cur{box-shadow:0 0 0 3px var(--cta)}
 .otp.err span{background:#FFE8E6}
-.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:var(--err);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:var(--t-error)}
-.errtag svg{flex:none;margin-top:5px}
+/* 12-10 대표 결정 Q12-184b 옵션 C(#243): 오류 꼬리표는 상자 없이 빨간 글(--err 그대로) + 경고 아이콘. 색만으로 알리지 않는다 */
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--err);font:var(--t-error)}
+.errtag svg{flex:none;margin-top:4px}
+/* 테마 바탕 위에서는 --err(#A81B2E)가 대비 1.2~2.1이라 같은 빨강 계열의 밝은 값 --err-on-bg(#FFB4AB, 대비 5.7 이상)를 쓴다. 종이 위는 --err 그대로 */
+.phone:not(.paper) .errtag{color:var(--err-on-bg)}
+.phone:not(.paper) .errtag.wait{color:var(--on-bg)}
+.paper .errtag,.sheet .errtag{color:var(--err)}
+.paper .errtag.wait,.sheet .errtag.wait{color:var(--ink)}
 /* 남은 시간: 앞말은 본문 보조색, 바뀌는 숫자는 .num(700, 폭 고정) */
 .otprow .meta{font:var(--t-body);color:var(--tx-sub)}
 .timer{color:var(--tx)}
