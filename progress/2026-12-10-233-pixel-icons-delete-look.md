@@ -9,10 +9,12 @@
 - **결정**: G1은 명세대로(a). 500·응답 없음 뒤 "다시 확인" 없음, 칸을 고칠 때만 다시 보냄. 칸을 고치면 오류 꼬리표도 사라짐. 꼬리표는 칸의 `aria-describedby`로 잇는다.
 - **QA 3차 (통과)**: check 0/0, lint 0, vitest 699, acceptance 228, e2e 816 통과. 뮤테이션 S1–S3 모두 잡힘. `features.json` `account-delete`는 이미 `passes: true`이고 그대로 둔다.
 - **남은 일**:
-  - (낮음, QA 권고) 확인 503 뒤 "다시 받기"가 500·응답 없음이면 503 꼬리표와 오류 꼬리표가 같은 id로 함께 뜬다. `DeleteAccount.svelte` `resend()` 마지막 `else`에 `notDeleted = false; canConfirmAgain = false;`. 다음 이슈.
-  - planner 확인: 503 꼬리표 role(시안 O-6 `status` ↔ 테스트·접근성 행 `alert`, 지금 `alert`). 500 줄이 flow-12 오류 표에 없음. 응답 없음은 표에 "토스트 + 다시 시도"인데 웹은 꼬리표(main부터).
-  - 범위 밖: `Yard`·`Sheet` 닫기·`TabBar`·`YardTop` 등의 아이콘.
-- **다음 시작점**: PR 머지 승인 대기. 위 남은 일은 새 이슈로.
+  - planner·designer: 503 꼬리표 role, 500 줄, 응답 없음 모양, 시안 낡은 줄 → #255.
+  - frontend: `YardTop`·`AnswerFlip` 9칸 아이콘, `Sheet` 닫기 × → #254. `TabBar`·`ReadSheet` 꺾쇠는 시안부터.
+  - 로그인 오류 꼬리표 모양 → #243(`ErrTag` 공용화 제안 댓글).
+  - (권고) 바쁜 기계에서 e2e webServer 60초 시간 초과가 난다(`npm run build` 63초). `playwright.config.ts` timeout 검토.
+- **QA 4차 (통과)**: 확인 503 뒤 다시 받기가 500·응답 없음이면 꼬리표 둘이 같은 id로 뜨던 것을 고침(abb8702 테스트, e805857 `resend()` 시작 때 확인 상태 비움). 되돌린 사본에서 새 테스트 2개 실패 확인. e2e 818 통과.
+- **다음 시작점**: PR #252 머지 승인 대기.
 
 # 2026-12-10 — 픽셀 아이콘·계정 삭제 인증번호 화면·묶음 카드 (#233)
 
