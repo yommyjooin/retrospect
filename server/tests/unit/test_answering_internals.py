@@ -441,9 +441,13 @@ def test_every_refusal_code_has_a_status() -> None:
         "not_revealed",
         "already_answered",
         "season_full",
+        "last_visible_answer",
+        "solo_season",
+        "season_deleted",
         "not_found",
     }
     assert set(_STATUS) == codes
+    assert _STATUS["last_visible_answer"] == _STATUS["solo_season"] == 409
     assert _STATUS["not_participant"] == 403
     assert _STATUS["not_revealed"] == 409
     assert {_STATUS[c] for c in codes if c.startswith("invalid_")} == {400}
@@ -624,5 +628,6 @@ async def test_my_answer_and_its_edit_carry_my_icon_not_another_accounts(sm: SM)
         mine = await answering.find_my_answer(s, answer_id, me)
         assert mine is not None
         assert mine.author_icon == expected
-        edited = await answering.update_answer(s, mine, body="고친 본문", is_private=None)
+        edited = await answering.update_answer(s, mine, body="고친 본문", is_private=None, now=T0)
+        assert isinstance(edited, answering.AnswerView)
         assert edited.author_icon == expected

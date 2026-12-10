@@ -293,6 +293,14 @@ async def test_deleting_a_season_row_deletes_its_roster_rows(
         await seed_answer(auth_db, s.q_before, a, s.reveal_at - DAY)
     await reveal_module().run_reveal(sessionmaker, lambda: JOB_T0)
     async with auth_db.begin() as conn:
+        # 0015(#176): 답이 있는 질문·시즌 행은 DB가 지우지 못하므로 답을 먼저 지운다.
+        await conn.execute(
+            text(
+                "DELETE FROM answers WHERE question_id IN "
+                "(SELECT id FROM questions WHERE season_id = :id)"
+            ),
+            {"id": s1.id},
+        )
         await conn.execute(text("DELETE FROM seasons WHERE id = :id"), {"id": s1.id})
     assert {r[0] for r in await roster(auth_db)} == {s2.id}
 

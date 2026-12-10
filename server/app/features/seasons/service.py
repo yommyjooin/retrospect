@@ -24,7 +24,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, Select, case, exists, null, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, case, exists, null, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -432,7 +432,9 @@ async def list_seasons(
     `after`는 정렬 순서의 위치(커서)다. 그 위치 다음부터 `limit`개. 위치의 시즌이 지워졌어도 된다.
     PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다.
     """
-    stmt = select(Season).where(Season.owner_user_id == owner_id)
+    # 지운 시즌(#176)은 목록에 없고 `limit + 1`에도 세지 않는다. 주인 인덱스 범위를 읽고 힙에서
+    # 거른다(건너뛰는 행 = 그 주인의 지운 시즌 수).
+    stmt = select(Season).where(Season.owner_user_id == owner_id, Season.deleted_at.is_(None))
     if after is not None:
         at, after_id = after
         # 방향이 섞여 행 값 비교를 못 쓴다. `<=`는 인덱스 범위 조건으로 쓰이게 덧붙였다.
@@ -449,9 +451,11 @@ async def list_seasons(
 async def get_season(
     session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
 ) -> SeasonView | None:
-    """주인이 아니면 없는 것과 같다(None)."""
+    """주인이 아니거나 지운 시즌(#176)이면 없는 것과 같다(None)."""
     season = await session.scalar(
-        select(Season).where(Season.id == season_id, Season.owner_user_id == owner_id)
+        select(Season).where(
+            Season.id == season_id, Season.owner_user_id == owner_id, Season.deleted_at.is_(None)
+        )
     )
     if season is None:
         return None
@@ -459,13 +463,13 @@ async def get_season(
 
 
 def _open_to(viewer_id: uuid.UUID | None) -> ColumnElement[bool]:
-    """초대 코드로 열 수 있는 시즌: `link`·`public`, 그리고 `viewer_id`가 주인인 시즌(혼자 시즌,
-    #172 "혼자 시즌의 초대 코드 경로"). 주인 없는 시즌(`owner_user_id` NULL)은 `=`가 NULL이라
-    더하지 않는다."""
+    """초대 코드로 열 수 있는 시즌(지운 시즌 제외, #176): `link`·`public`, 그리고 `viewer_id`가
+    주인인 시즌(혼자 시즌, #172 "혼자 시즌의 초대 코드 경로"). 주인 없는 시즌(`owner_user_id`
+    NULL)은 `=`가 NULL이라 더하지 않는다."""
     shared = Season.visibility.in_(_OPEN_BY_INVITE)
     if viewer_id is None:
-        return shared
-    return or_(shared, Season.owner_user_id == viewer_id)
+        return and_(shared, Season.deleted_at.is_(None))
+    return and_(or_(shared, Season.owner_user_id == viewer_id), Season.deleted_at.is_(None))
 
 
 def _normal(code: str) -> str | None:
@@ -544,7 +548,7 @@ async def view_of(session: AsyncSession, season: Season, now: datetime) -> Seaso
 
 def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
     """주인의 시즌 행을 `FOR UPDATE`로 잠그고 시즌과 질문을 한 문장으로 읽는다(질문마다 한 행,
-    `position` 순서). 없는 시즌·남의 시즌·주인 없는 시즌은 행이 없다.
+    `position` 순서). 없는 시즌·남의 시즌·주인 없는 시즌·지운 시즌(#176)은 행이 없다.
 
     다른 트랜잭션이 행을 쥐고 있으면 기다리고, 그사이 행이 바뀌었으면 READ COMMITTED의 재확인으로
     최신 행 값을 받는다(조건도 다시 본다). `pk_seasons`로 시즌 하나,
@@ -559,7 +563,9 @@ def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[*tuple[A
             Question.answer_phase,
         )
         .join(Question, Question.season_id == Season.id)
-        .where(Season.id == season_id, Season.owner_user_id == owner_id)
+        .where(
+            Season.id == season_id, Season.owner_user_id == owner_id, Season.deleted_at.is_(None)
+        )
         .order_by(Question.position)
         .with_for_update(of=Season)
     )

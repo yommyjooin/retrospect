@@ -213,7 +213,7 @@
 - `POST /auth/otp/verify`: `400 invalid_code`에는 이벤트가 없다(실패 이벤트는 만들지 않는다, 결정 2-3).
 - `PUT /me/nickname`: `409 nickname_taken`에는 없다.
 - `POST /invites/{code}/answers`: `409`(`already_answered`, `season_full`, `question_not_open` …), `403 not_participant`에는 없다.
-- `PATCH`·`DELETE /answers/{id}`: `400`, `404`에는 없다.
+- `PATCH`·`DELETE /answers/{id}`: `400`, `404`, `409`(`last_visible_answer`, `solo_season`, `season_deleted`, #176)에는 없다.
 - `POST /invites/{code}/reveal-seen`: `200`(이미 기록됨), `409 not_revealed`, `403 not_participant`, `404`에는 없다. 같은 계정·시즌으로 동시에 와도 `201`이 하나이므로 `reveal_seen`도 하나다.
 - `POST /me/delete`: `400 invalid_code`, `401`에는 없다.
 - 넣지 않는 값 경계: 시즌 제목·질문 글이 시즌 id와 같은 글자여도 이벤트 줄의 `season_id` 키 값으로만 나온다(테스트는 서로 다른 표식을 쓴다).

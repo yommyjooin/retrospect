@@ -195,6 +195,10 @@ class Season(Base):
     # 생략하면 `_fill_invite_code`가 채운다. `default=`는 None을 명시해도 채워 버리므로 쓰지 않는다.
     invite_code: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
     created_at: Mapped[datetime] = _created_at()
+    # 지운 시즌(#176, 0015, seasons 계약 "지운 시즌"). NULL이 아니면 어느 경로에서도 열리지 않는다.
+    # 행·질문·답은 남는다. 인덱스 없음: 거르기는 늘 다른 조건(초대 코드, id, 주인 목록)으로 찾은
+    # 행에서 한다.
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #172. `evaluates_none()`: `None`을 명시하면 INSERT에 NULL을 그대로 보낸다(NOT NULL 위반). 이게
     # 없으면 ORM이 `None`을 "값 없음"으로 보고 열을 빼서 `server_default`가 채운다. 생략하면
     # `_fill_invite_code`가 'custom'을 넣는다(`invite_code`와 같은 방식).
@@ -246,13 +250,16 @@ class Answer(Base):
         ),
         CheckConstraint(f"char_length(body) BETWEEN 1 AND {BODY_MAX}", name="body_length"),
         # 한 계정은 질문 하나에 답 하나(`uq_answers_question_id_user_id`, 0008).
-        # 접두 `question_id`는 FK CASCADE와 질문별 조회가 쓴다(`question_id` 인덱스는 따로 없다).
+        # 접두 `question_id`는 FK RESTRICT 검사와 질문별 조회가 쓴다(`question_id` 인덱스는 따로
+        # 없다).
         UniqueConstraint("question_id", "user_id"),
     )
 
     id: Mapped[uuid.UUID] = _id()
+    # RESTRICT(#176, 0015): 답이 있는 질문 행은 지울 수 없다. 그래서 답이 있는 질문의 시즌 행도
+    # 지울 수 없다(`questions.season_id` CASCADE가 막힌다). 지운 시즌의 답은 그대로 남는다.
     question_id: Mapped[uuid.UUID] = mapped_column(
-        Uuid, ForeignKey("questions.id", ondelete="CASCADE"), nullable=False
+        Uuid, ForeignKey("questions.id", ondelete="RESTRICT"), nullable=False
     )
     author_nickname: Mapped[str] = mapped_column(Text, nullable=False)
     user_id: Mapped[uuid.UUID] = mapped_column(

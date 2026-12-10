@@ -279,6 +279,8 @@ def test_edit_and_delete_after_reveal_leave_their_events(scene: Scene) -> None:
         r = w.patch_answer(scene.member.token, answer["id"], {"body": "공개 후 고침"})
     assert r.status_code == 200, r.text
     assert assert_one_event(cap, "answer_edited")["season_id"] == scene.id
+    # #176: 공개 후 마지막 보이는 답은 지울 수 없으므로 보이는 답을 하나 더 둔다.
+    assert scene.post(scene.member, scene.q_after).status_code == 201
     with capture_lines() as cap:
         r = w.delete_answer(scene.member.token, answer["id"])
     assert r.status_code == 204, r.text

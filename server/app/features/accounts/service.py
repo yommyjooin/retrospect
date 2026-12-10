@@ -36,8 +36,8 @@
   행과 부딪치면(API 밖 직접 쓰기) 0행이라 예외로 끝난다(503).
 - 잠금 순서(교착 방지): 계정 행 `FOR UPDATE`(호출자) → RETN → 내 `users` 행 → 내 `answers` 행 →
   `nickname_holds` 행(마지막). 잡아 둔 행을 맨 끝에 두는 이유: 남의 풀린 행을 지우거나 넘겨받을 때
-  그 계정이 삭제 중이면 삭제는 (시즌 CASCADE로 내 답 행을 먼저 잠근 뒤) 계정 행 CASCADE로 그 잡아 둔
-  행을 잠근다. 잡아 둔 행을 답보다 먼저 잡으면 서로 기다린다. 계정 삭제는 RETN을 잡지 않는다.
+  그 계정이 삭제 중이면 삭제는 (내 답 행을 먼저 지워 잠근 뒤) 계정 행 CASCADE로 그 잡아 둔 행을
+  잠근다. 잡아 둔 행을 답보다 먼저 잡으면 서로 기다린다. 계정 삭제는 RETN을 잡지 않는다.
 - 이 UNIQUE 위반을 savepoint로 받는 방식(잠금 없이 UPDATE)은 쓰지 않는다. 맞바꾸기를 동시에
   하면 서로의 진행 중인 행을 기다리다 교착(503)이 난다.
 - 계정 행을 바꾼 뒤 같은 트랜잭션에서 그 계정의 모든 답 `author_nickname`을 바꾼다. 답 작성은
@@ -1084,7 +1084,10 @@ async def _erase_account(session: AsyncSession, user_id: uuid.UUID, phone_hash: 
     await session.execute(
         delete(Answer).where(Answer.user_id == user_id).execution_options(synchronize_session=False)
     )
-    # 2. 지울 시즌(질문·답은 FK ON DELETE CASCADE)
+    # 2. 지울 시즌(질문은 FK ON DELETE CASCADE). 답 FK는 RESTRICT(#176)다: 1에서 내 답을 지웠고
+    #    지울 시즌에는 남의 답이 없으며(위 시즌 잠금으로 새 답도 없다) 답 행이 남아 있지 않다.
+    #    어긋나면 남의 답을 지우지 않고 FK 위반으로 503이다. 지운 시즌(`deleted_at`)도 같은
+    #    판정이다.
     if to_delete:
         await session.execute(
             delete(Season)

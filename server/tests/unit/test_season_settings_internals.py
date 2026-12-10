@@ -254,9 +254,13 @@ def test_hidden_from(visibility: str, owner: uuid.UUID | None, hidden: bool) -> 
 
 
 def test_open_to_without_viewer_is_only_link_and_public() -> None:
-    assert _sql(service._open_to(None)) == "seasons.visibility IN (__[POSTCOMPILE_visibility_1])"
+    # 지운 시즌(#176)은 두 경우 모두 거른다.
+    assert _sql(service._open_to(None)) == (
+        "seasons.visibility IN (__[POSTCOMPILE_visibility_1]) AND seasons.deleted_at IS NULL"
+    )
     with_viewer = _sql(service._open_to(UID))
     assert " OR seasons.owner_user_id = " in with_viewer
+    assert with_viewer.endswith(" AND seasons.deleted_at IS NULL")
 
 
 @pytest.mark.parametrize(
