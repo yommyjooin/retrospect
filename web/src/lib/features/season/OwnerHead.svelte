@@ -6,6 +6,7 @@
   .top이 누름을 통과시키므로(pointer-events: none) 버튼만 누름을 받는다.
 -->
 <script lang="ts">
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { headMessages as m } from './owner-messages';
 
 	type Props = {
@@ -47,9 +48,7 @@
 
 <header class="ohead">
 	<button type="button" class="icon" aria-label={m.back} onclick={onback}>
-		<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-			><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-		>
+		<PixelIcon glyph="back" shadow />
 	</button>
 	<div class="namewrap">
 		{#if clipped}
@@ -71,15 +70,7 @@
 	</div>
 	{#if canShare}
 		<button type="button" class="icon" aria-label={m.share} onclick={onshare}>
-			<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-				><path
-					d="M12 3v12M7 8l5-5 5 5M5 13v7h14v-7"
-					fill="none"
-					stroke="currentColor"
-					stroke-width="2.5"
-					stroke-linejoin="round"
-				/></svg
-			>
+			<PixelIcon glyph="share" shadow />
 		</button>
 	{/if}
 	<button type="button" class="tbtn" onclick={onmanage}>{m.manage}</button>
@@ -107,9 +98,11 @@
 		border: 0;
 		background: none;
 		color: var(--tx);
-		filter: drop-shadow(1px 1px 0 var(--ink));
 		cursor: pointer;
 		pointer-events: auto;
+	}
+	.tbtn {
+		filter: drop-shadow(1px 1px 0 var(--ink));
 	}
 	.tbtn {
 		padding: 0 10px;
