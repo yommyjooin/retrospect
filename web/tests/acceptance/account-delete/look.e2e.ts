@@ -468,3 +468,346 @@ test.describe("verify 503 line", () => {
     expect(btnBox.y).toBeGreaterThanOrEqual(tagBox.y + tagBox.height - 1);
   });
 });
+
+// --- 테마 바탕 위 인증번호 단계의 오류·버튼 색(#233 QA 1차 F1) ---
+// 명세: flow-12-account-delete.html O-1·O-4·O-5·O-6 마크업(오류는 `.errtag` 종이 꼬리표, 다시 받기 `.btn.line.sm`,
+// 다시 확인 `.btn.line.reverify`), 같은 파일 CSS `.btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);height:52px}`,
+// `.btn[disabled]{border:2px dashed var(--on-bg-sub);color:var(--on-bg-sub)}`, system.md 1-4(테마 위 오류 글은 종이 꼬리표 안),
+// WCAG 1.4.3(글 4.5:1)·1.4.11(테두리 3:1). 두 테마: 남색(theme-night), 전나무(theme-fir).
+
+const THEMES = [
+  ["night", "theme-night"],
+  ["fir", "theme-fir"],
+] as const;
+const WRONG_CODE_LINE = "문자로 온 인증번호와 같은지 다시 확인해 주세요."; // 4절
+const EXPIRED_LINE = "인증번호를 다시 받아 주세요."; // 12-06 8차 15
+const resendBtn = (p: Page) => p.getByRole("button", { name: /다시 받기/ });
+
+/** 기존 ui 인수 테스트와 같이 html의 테마 클래스를 바꾼다 */
+async function setTheme(page: Page, theme: string): Promise<void> {
+  await page.evaluate((t) => {
+    const html = document.documentElement;
+    for (const c of [...html.classList])
+      if (c.startsWith("theme-")) html.classList.remove(c);
+    html.classList.add(t);
+  }, theme);
+  await expect(page.locator("html")).toHaveClass(
+    new RegExp(`(^|\\s)${theme}(\\s|$)`),
+  );
+}
+
+interface Paint {
+  color: string;
+  /** 요소 자신부터 위로 처음 칠해진 바탕 */
+  behind: string;
+  ownBackground: string;
+  borderColors: string[];
+  borderStyles: string[];
+  borderWidths: string[];
+  height: number;
+  onBg: string;
+  onBgSub: string;
+  bg: string;
+  paper: string;
+  err: string;
+}
+
+function paintOf(target: Locator): Promise<Paint> {
+  return target.evaluate((el) => {
+    const SENTINEL = "rgb(1, 2, 3)";
+    const token = (name: string) => {
+      const probe = document.createElement("span");
+      probe.style.color = `var(${name}, ${SENTINEL})`;
+      (el.parentElement ?? document.body).appendChild(probe);
+      const c = getComputedStyle(probe).color;
+      probe.remove();
+      return c === SENTINEL ? "" : c;
+    };
+    const opaque = (c: string) =>
+      c !== "" && c !== "transparent" && !/rgba\(.*,\s*0\)$/.test(c);
+    let behind = "transparent";
+    for (let e: Element | null = el; e; e = e.parentElement) {
+      const c = getComputedStyle(e).backgroundColor;
+      if (opaque(c)) {
+        behind = c;
+        break;
+      }
+    }
+    const cs = getComputedStyle(el);
+    return {
+      color: cs.color,
+      behind,
+      ownBackground: cs.backgroundColor,
+      borderColors: [
+        cs.borderTopColor,
+        cs.borderRightColor,
+        cs.borderBottomColor,
+        cs.borderLeftColor,
+      ],
+      borderStyles: [
+        cs.borderTopStyle,
+        cs.borderRightStyle,
+        cs.borderBottomStyle,
+        cs.borderLeftStyle,
+      ],
+      borderWidths: [
+        cs.borderTopWidth,
+        cs.borderRightWidth,
+        cs.borderBottomWidth,
+        cs.borderLeftWidth,
+      ],
+      height: el.getBoundingClientRect().height,
+      onBg: token("--on-bg"),
+      onBgSub: token("--on-bg-sub"),
+      bg: token("--bg"),
+      paper: token("--paper"),
+      err: token("--err"),
+    };
+  });
+}
+
+/** WCAG 상대 휘도 대비. rgb()/rgba()만 받는다(알파는 무시) */
+function contrast(a: string, b: string): number {
+  const lum = (c: string) => {
+    const m = /rgba?\(([^)]+)\)/.exec(c);
+    if (!m?.[1]) return NaN;
+    const [r, g, bl] = m[1]
+      .split(",")
+      .slice(0, 3)
+      .map((v) => {
+        const x = Number(v.trim()) / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+    return 0.2126 * (r ?? NaN) + 0.7152 * (g ?? NaN) + 0.0722 * (bl ?? NaN);
+  };
+  const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+  return ((hi ?? NaN) + 0.05) / ((lo ?? NaN) + 0.05);
+}
+
+/** 오류 문장: 종이 꼬리표 안 --err 글, 글과 바로 뒤 바탕 4.5:1 이상 */
+async function expectPaperErrorTag(
+  page: Page,
+  text: string,
+  where: string,
+): Promise<void> {
+  const textEl = page.getByText(text, { exact: true }).first();
+  await expect(textEl).toBeVisible();
+  const p = await paintOf(textEl);
+  expect(p.paper, `${where}: --paper 토큰`).not.toBe("");
+  expect(p.behind, `${where}: 오류 문장 뒤 바탕은 종이 꼬리표`).toBe(p.paper);
+  expect(p.behind, `${where}: 테마 바탕 위에 바로 놓지 않는다`).not.toBe(p.bg);
+  if (p.err) expect(p.color, `${where}: 오류 글자색 --err`).toBe(p.err);
+  const ratio = contrast(p.color, p.behind);
+  expect(
+    ratio,
+    `${where}: 글 대비 ${ratio.toFixed(2)}:1`,
+  ).toBeGreaterThanOrEqual(4.5);
+}
+
+/** 테마 위 켜진 보조 버튼: 바탕 없음, 테두리·글 --on-bg, 대비 글 4.5 / 테두리 3 */
+async function expectThemeLineButton(
+  button: Locator,
+  where: string,
+  height?: number,
+): Promise<void> {
+  await expect(button).toBeVisible();
+  await expect(button).toBeEnabled();
+  const p = await paintOf(button);
+  expect(p.ownBackground, `${where}: 바탕 없음(속 비움)`).toMatch(
+    /^(transparent|rgba\(.*,\s*0\))$/,
+  );
+  expect(p.behind, `${where}: 뒤는 테마 바탕`).toBe(p.bg);
+  expect(p.color, `${where}: 글 --on-bg`).toBe(p.onBg);
+  expect(p.borderColors, `${where}: 테두리 --on-bg`).toEqual([
+    p.onBg,
+    p.onBg,
+    p.onBg,
+    p.onBg,
+  ]);
+  expect(p.borderStyles, `${where}: 실선 테두리`).toEqual([
+    "solid",
+    "solid",
+    "solid",
+    "solid",
+  ]);
+  expect(
+    contrast(p.color, p.behind),
+    `${where}: 글 대비`,
+  ).toBeGreaterThanOrEqual(4.5);
+  expect(
+    contrast(p.borderColors[0] ?? "", p.behind),
+    `${where}: 테두리 대비`,
+  ).toBeGreaterThanOrEqual(3);
+  if (height !== undefined)
+    expect(Math.round(p.height), `${where}: 높이`).toBe(height);
+  else expect(p.height, `${where}: 높이 48 이상`).toBeGreaterThanOrEqual(47.5);
+}
+
+/** 테마 위 꺼진 버튼: 2px 점선 --on-bg-sub, 글 --on-bg-sub, 대비 글 4.5 / 테두리 3 */
+async function expectThemeDisabledButton(
+  button: Locator,
+  where: string,
+): Promise<void> {
+  await expect(button).toBeVisible();
+  await expect(button).toBeDisabled();
+  const p = await paintOf(button);
+  expect(p.onBgSub, `${where}: --on-bg-sub 토큰`).not.toBe("");
+  expect(p.ownBackground, `${where}: 바탕 없음`).toMatch(
+    /^(transparent|rgba\(.*,\s*0\))$/,
+  );
+  expect(p.behind, `${where}: 뒤는 테마 바탕`).toBe(p.bg);
+  expect(p.color, `${where}: 글 --on-bg-sub`).toBe(p.onBgSub);
+  expect(p.borderStyles, `${where}: 점선`).toEqual([
+    "dashed",
+    "dashed",
+    "dashed",
+    "dashed",
+  ]);
+  expect(p.borderWidths, `${where}: 2px`).toEqual(["2px", "2px", "2px", "2px"]);
+  expect(p.borderColors, `${where}: 테두리 --on-bg-sub`).toEqual([
+    p.onBgSub,
+    p.onBgSub,
+    p.onBgSub,
+    p.onBgSub,
+  ]);
+  expect(
+    contrast(p.color, p.behind),
+    `${where}: 글 대비`,
+  ).toBeGreaterThanOrEqual(4.5);
+  expect(
+    contrast(p.borderColors[0] ?? "", p.behind),
+    `${where}: 테두리 대비`,
+  ).toBeGreaterThanOrEqual(3);
+}
+
+/** 시계를 NOW에 두고(installApi 기본) 인증번호 단계까지 */
+async function toCodeStepWithClock(page: Page): Promise<FakeApi> {
+  const api = await installApi(page, {
+    loggedIn: true,
+    deletePreview: PREVIEW,
+  });
+  await page.goto("/more/delete");
+  await getCode(page).click();
+  await expect(otpField(page)).toBeVisible();
+  return api;
+}
+
+test.describe("code step colours on the theme", () => {
+  for (const [id, theme] of THEMES) {
+    test(`wrong_code_line_is_a_paper_tag_with_red_text_readable_on_${id}`, async ({
+      page,
+    }) => {
+      await toCodeStep(page);
+      await setTheme(page, theme);
+      await otpField(page).pressSequentially("654321");
+      await expectPaperErrorTag(page, WRONG_CODE_LINE, `O-4 ${id}`);
+    });
+
+    test(`expired_code_line_is_a_paper_tag_with_red_text_readable_on_${id}`, async ({
+      page,
+    }) => {
+      await toCodeStepWithClock(page);
+      await setTheme(page, theme);
+      await page.clock.fastForward("03:05");
+      await expectPaperErrorTag(page, EXPIRED_LINE, `O-5 ${id}`);
+    });
+
+    for (const [kind, reply] of [
+      ["server_500", { status: 500, body: { error: "internal" } }],
+      ["no_response", { status: 0, abort: true }],
+    ] as const) {
+      test(`${kind}_error_on_the_code_step_never_sits_red_on_the_theme_${id}`, async ({
+        page,
+      }) => {
+        const api = await toCodeStep(page);
+        await setTheme(page, theme);
+        api.on("POST /me/delete", () => reply);
+        await otpField(page).pressSequentially(api.otp);
+        await expect
+          .poll(() => api.callsTo("POST /me/delete").length)
+          .toBeGreaterThan(0);
+        if (kind === "no_response") {
+          // flow-12 오류 표: 응답 없음 → 화면 그대로 + 토스트 + 다시 시도(P-10 모양). 문장이 뜰 때까지 기다린다
+          await expect(
+            page
+              .getByRole("alert")
+              .or(page.getByRole("status"))
+              .filter({ hasText: /\S/ })
+              .first(),
+          ).toBeVisible();
+        } else {
+          // 500은 명세 오류 표에 없다. 화면에 뜬 오류 문장이 있으면 그 모양만 본다
+          await page.waitForTimeout(1500);
+        }
+        for (const alert of await page
+          .getByRole("alert")
+          .filter({ hasText: /\S/ })
+          .all()) {
+          if (!(await alert.isVisible())) continue;
+          const text = (await alert.innerText()).trim();
+          await expectPaperErrorTag(page, text, `${kind} ${id}`);
+        }
+      });
+    }
+
+    test(`disabled_resend_is_a_dashed_on_bg_sub_button_readable_on_${id}`, async ({
+      page,
+    }) => {
+      await toCodeStep(page);
+      await setTheme(page, theme);
+      await expectThemeDisabledButton(
+        resendBtn(page).first(),
+        `O-1 꺼진 다시 받기 ${id}`,
+      );
+    });
+
+    test(`enabled_resend_is_an_outlined_on_bg_button_readable_on_${id}`, async ({
+      page,
+    }) => {
+      await toCodeStepWithClock(page);
+      await setTheme(page, theme);
+      await page.clock.fastForward("01:05");
+      await expect(resendBtn(page).first()).toBeEnabled();
+      // 시안 .btn.line.sm: 48(높이는 48 이상만 본다)
+      await expectThemeLineButton(
+        resendBtn(page).first(),
+        `다시 받기 켜짐 ${id}`,
+      );
+    });
+
+    test(`confirm_again_is_an_outlined_on_bg_button_52px_readable_on_${id}`, async ({
+      page,
+    }) => {
+      const api = await toCodeStep(page);
+      await setTheme(page, theme);
+      api.on("POST /me/delete", () => ({
+        status: 503,
+        body: { error: "unavailable" },
+      }));
+      await otpField(page).pressSequentially(api.otp);
+      await expectThemeLineButton(confirmAgain(page), `다시 확인 ${id}`, 52);
+    });
+  }
+});
+
+test.describe("confirm failures are not resent by themselves", () => {
+  // flow-12 오류 표(응답 없음 → 토스트 + "다시 시도", 확인 503 → "다시 확인" 누를 때만), flows 4 "자동 재시도 없음"(#117 금지).
+  // 6자리는 한 번 저절로 보낸다. 실패 뒤 다시 보내는 것은 사람이 누를 때만이다.
+  for (const [kind, reply] of [
+    ["server_500", { status: 500, body: { error: "internal" } }],
+    ["no_response", { status: 0, abort: true }],
+  ] as const) {
+    test(`confirm_${kind}_sends_post_me_delete_only_once_without_a_tap`, async ({
+      page,
+    }) => {
+      const api = await toCodeStep(page);
+      api.on("POST /me/delete", () => reply);
+      await otpField(page).pressSequentially(api.otp);
+      await expect
+        .poll(() => api.callsTo("POST /me/delete").length)
+        .toBeGreaterThan(0);
+      await page.waitForTimeout(2500);
+      expect(api.callsTo("POST /me/delete")).toHaveLength(1);
+    });
+  }
+});
