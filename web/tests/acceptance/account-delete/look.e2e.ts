@@ -811,3 +811,166 @@ test.describe("confirm failures are not resent by themselves", () => {
     });
   }
 });
+
+// --- 500·응답 없음 뒤의 칸과 꼬리표(#233 QA 2차 G2) ---
+// 명세: flows 4 78행 "'다시 확인'은 확인 503 뒤에만 뜨는 유일한 확인 버튼", 416행 "그 밖의 실패 뒤에는 칸을 고치면 다시 확인된다",
+// 12-more 37행 "확인이 503으로 끝난 뒤에만 '다시 확인'", 시안 O-6 "칸을 고치면 문장과 버튼이 함께 사라진다",
+// system.md 8-1 표 "오류" 줄 "오류 글은 aria-describedby로 잇는다".
+
+const FAILURES = [
+  ["server_500", { status: 500, body: { error: "internal" } }],
+  ["no_response", { status: 0, abort: true }],
+] as const;
+
+/** 보이는 role=alert 글(빈 것 빼고) */
+async function visibleAlertTexts(page: Page): Promise<string[]> {
+  const out: string[] = [];
+  for (const a of await page
+    .getByRole("alert")
+    .filter({ hasText: /\S/ })
+    .all()) {
+    if (await a.isVisible()) out.push((await a.innerText()).trim());
+  }
+  return out;
+}
+
+/** 칸의 aria-describedby가 가리키는 요소들의 글 */
+function describedTexts(page: Page): Promise<string[]> {
+  return otpField(page).evaluate((el) =>
+    (el.getAttribute("aria-describedby") ?? "")
+      .split(/\s+/)
+      .filter(Boolean)
+      .map(
+        (id) =>
+          document.getElementById(id)?.textContent?.trim() ?? `(id ${id} 없음)`,
+      ),
+  );
+}
+
+test.describe("code field after a failed confirm", () => {
+  for (const [kind, reply] of FAILURES) {
+    test(`confirm_${kind}_shows_no_confirm_again_button`, async ({ page }) => {
+      const api = await toCodeStep(page);
+      api.on("POST /me/delete", () => reply);
+      await otpField(page).pressSequentially(api.otp);
+      await expect.poll(() => api.callsTo("POST /me/delete").length).toBe(1);
+      await page.waitForTimeout(1500);
+      await expect(confirmAgain(page)).toHaveCount(0);
+    });
+
+    test(`after_${kind}_editing_the_code_below_six_digits_hides_the_error_tag`, async ({
+      page,
+    }) => {
+      // 근거: 시안 O-6 "칸을 고치면 문장과 버튼이 함께 사라진다"(503 꼬리표와 같은 규칙), flows 4 416행
+      const api = await toCodeStep(page);
+      api.on("POST /me/delete", () => reply);
+      await otpField(page).pressSequentially(api.otp);
+      await expect.poll(() => api.callsTo("POST /me/delete").length).toBe(1);
+      if (kind === "server_500")
+        await expect.poll(() => visibleAlertTexts(page)).not.toEqual([]);
+      else await page.waitForTimeout(1500); // 응답 없음은 토스트일 수 있다(flow-12 오류 표). 꼬리표가 있으면 본다
+      const shown = await visibleAlertTexts(page);
+      await otpField(page).press("End");
+      await otpField(page).press("Backspace");
+      await expect(otpField(page)).toHaveValue(api.otp.slice(0, 5));
+      for (const text of shown) {
+        await expect(
+          page.getByRole("alert").filter({ hasText: exactly(text) }),
+          `칸을 고치면 "${text}"가 사라진다`,
+        ).toHaveCount(0);
+      }
+    });
+  }
+
+  test("after_server_500_refilling_six_digits_sends_once_more_and_a_503_leaves_only_the_nothing_deleted_tag", async ({
+    page,
+  }) => {
+    const api = await toCodeStep(page);
+    let n = 0;
+    api.on("POST /me/delete", () => {
+      n += 1;
+      return n === 1
+        ? { status: 500, body: { error: "internal" } }
+        : { status: 503, body: { error: "unavailable" } };
+    });
+    await otpField(page).pressSequentially(api.otp);
+    await expect.poll(() => visibleAlertTexts(page)).not.toEqual([]);
+    const [serverLine] = await visibleAlertTexts(page);
+    expect(api.callsTo("POST /me/delete")).toHaveLength(1);
+    // 칸을 고쳐(한 자리 지우고 다시 적어) 6자리를 채우면 저절로 한 번 더 보낸다
+    await otpField(page).press("End");
+    await otpField(page).press("Backspace");
+    await otpField(page).pressSequentially(api.otp.slice(-1));
+    await expect.poll(() => api.callsTo("POST /me/delete").length).toBe(2);
+    expect(api.callsTo("POST /me/delete")[1]?.body).toEqual({ code: api.otp });
+    await expect(page.getByText(VERIFY_503_LINE, { exact: true })).toHaveCount(
+      1,
+    );
+    await expect(
+      page.getByText(VERIFY_503_LINE, { exact: true }),
+    ).toBeVisible();
+    if (serverLine)
+      await expect(page.getByText(serverLine, { exact: true })).toHaveCount(0);
+    expect(await visibleAlertTexts(page)).toEqual([
+      expect.stringContaining(VERIFY_503_LINE),
+    ]);
+    await page.waitForTimeout(1500);
+    expect(api.callsTo("POST /me/delete")).toHaveLength(2);
+  });
+
+  test("after_verify_503_editing_the_code_below_six_digits_hides_the_tag_and_confirm_again", async ({
+    page,
+  }) => {
+    // 근거: 시안 O-6 "칸을 고치면 문장과 버튼이 함께 사라진다"
+    const api = await toCodeStep(page);
+    api.on("POST /me/delete", () => ({
+      status: 503,
+      body: { error: "unavailable" },
+    }));
+    await otpField(page).pressSequentially(api.otp);
+    await expect(confirmAgain(page)).toBeVisible();
+    await otpField(page).press("End");
+    await otpField(page).press("Backspace");
+    await expect(page.getByText(VERIFY_503_LINE, { exact: true })).toHaveCount(
+      0,
+    );
+    await expect(confirmAgain(page)).toHaveCount(0);
+  });
+
+  for (const kind of ["wrong_code_400", "server_500", "verify_503"] as const) {
+    test(`${kind}_error_tag_is_referenced_by_the_code_field_aria_describedby`, async ({
+      page,
+    }) => {
+      // 근거: system.md 8-1 표 "오류" 줄 "오류 글은 aria-describedby로 잇는다", 시안 01 부품 `.errtag`
+      const api = await toCodeStep(page);
+      if (kind === "server_500")
+        api.on("POST /me/delete", () => ({
+          status: 500,
+          body: { error: "internal" },
+        }));
+      if (kind === "verify_503")
+        api.on("POST /me/delete", () => ({
+          status: 503,
+          body: { error: "unavailable" },
+        }));
+      await otpField(page).pressSequentially(
+        kind === "wrong_code_400" ? "654321" : api.otp,
+      );
+      const expected =
+        kind === "wrong_code_400"
+          ? WRONG_CODE_LINE
+          : kind === "verify_503"
+            ? VERIFY_503_LINE
+            : undefined;
+      if (expected)
+        await expect(page.getByText(expected, { exact: true })).toBeVisible();
+      else await expect.poll(() => visibleAlertTexts(page)).not.toEqual([]);
+      const line = expected ?? (await visibleAlertTexts(page))[0] ?? "";
+      const texts = await describedTexts(page);
+      expect(
+        texts.some((t) => t.includes(line)),
+        `aria-describedby(${JSON.stringify(texts)})가 "${line}"을 가리킨다`,
+      ).toBe(true);
+    });
+  }
+});
