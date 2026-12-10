@@ -40,7 +40,7 @@
 ```json
 {
   "platform": "web",
-  "build": "2026.12.20-a1b2c3",
+  "build": "a1b2c3d",
   "signed_in": false,
   "items": [
     {"type": "page_view", "route": "/i/[code]"},
@@ -56,7 +56,7 @@
 | (본문) | JSON 객체 | 전부 버림(`malformed`) |
 | `items` | 배열, 길이 1–20 | 배열이 아니거나 비었으면 전부 버림(`malformed`). 21개 이상이면 전부 버림(`too_many_items`) |
 | `platform` | `"web"`, `"ios"`, `"android"` | 그 밖·없음 → `"other"` |
-| `build` | 문자열, 아래 "build 모양" 둘 중 하나 | 그 밖·없음 → `"unknown"` |
+| `build` | 문자열, 아래 "build 모양" 하나 | 그 밖·없음 → `"unknown"` |
 | `signed_in` | bool | 그 밖·없음 → `null` |
 | 그 밖의 키 | 무시한다. 로그에 나오지 않는다 | — |
 
@@ -78,17 +78,16 @@
 
 ### build 모양 (#209)
 
-`build`는 아래 둘 중 하나와 **전체가 같을 때만** 남긴다. 해시 길이를 고정해 숫자가 7자리를 넘을 수 없게 한다(휴대폰 번호 10–11자리가 통째로 들어가지 못한다). 이유: 누가 일부러 휴대폰 번호·초대 코드·토큰을 넣어도 로그에 남지 않게(OWASP Logging Cheat Sheet).
+`build`는 아래 모양과 **전체가 같을 때만** 남긴다. 해시 길이를 고정해 숫자가 7자리를 넘을 수 없게 한다(휴대폰 번호 10–11자리가 통째로 들어가지 못한다). 이유: 누가 일부러 휴대폰 번호·초대 코드·토큰을 넣어도 로그에 남지 않게(OWASP Logging Cheat Sheet).
 
 | 모양 | 정규식 | 예 |
 |---|---|---|
-| 날짜와 커밋 | `^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,7}$` | `2026.12.20-a1b2c3` |
 | 커밋 해시 | `^(?=[0-9]*[a-f])[0-9a-f]{7}$`(a–f가 하나 이상) | `a1b2c3d` |
 
 - 정규식의 `$`는 문자열 끝이다. 줄바꿈을 허용하지 않는다. 숫자는 ASCII `0-9`다.
 - 맞지 않으면 `"unknown"`이다(항목을 버리지 않는다).
-- 웹은 SvelteKit `kit.version.name`을 커밋 해시 앞 7글자로 정한다(`git rev-parse --short=7 HEAD`). git을 못 읽는 빌드는 모양에 맞지 않아 `"unknown"`이 된다(감수).
-- 한계: 모양으로만 거른다. 7글자 안에 숫자 7개까지는 실을 수 있다.
+- 웹은 SvelteKit `kit.version.name`을 커밋 해시 앞 7글자로 정한다(`git rev-parse HEAD`의 앞 7글자). git을 못 읽는 빌드는 모양에 맞지 않아 `"unknown"`이 된다(감수).
+- 한계: 모양으로만 거른다. 7글자 안에 숫자 6개까지는 실을 수 있다(a–f가 하나 이상). 해시가 숫자로만 된 빌드(약 3.5%)는 `"unknown"`이 된다(감수).
 
 ### 상한 (결정 4-3)
 
@@ -185,7 +184,7 @@
 | `client_error` | `ERROR` | 정확히 `"client_error"` | 위 공통 키(`route` … `os`) + `source`, `error_message`(거른 `message`), `stack`(거른 `stack`), `source`가 `"api"`면 `api_route`, `status`, 있으면 `api_request_id`(받은 `request_id`) |
 
 - `client_error` 줄은 로그로만 남는다(오류 버킷 30일, 대표 선택 ①). Error Reporting 키(`@type`, `serviceContext`)가 없고, `message`는 스택이 아닌 고정 글 `"client_error"`다. 이유: Error Reporting이 `message`의 스택 모양을 보고 스스로 묶지 않게. 웹 오류에는 경보를 걸지 않는다(운영 절차).
-- `build` 열은 위 "build 모양" 셋 중 하나 또는 `"unknown"`뿐이다.
+- `build` 열은 위 "build 모양" 하나 또는 `"unknown"`뿐이다.
 - 어느 줄에도 IP, IP 키, `User-Agent` 원문, 받은 본문의 다른 키, `X-Request-Id`(이 보고 요청의 것)가 없다.
 - 이 요청의 요청 로그(`log_kind: "request"`, `route: "/client-reports"`, `status: 204`)는 `events-and-logs.md` 규칙대로 하나 남는다.
 
@@ -223,7 +222,7 @@
 - `message`가 `"01012345678 123456 K7MQ-XP2R k7mqxp2r Bearer abc.def"` → 표식이 줄에 없다(`<n> <n> <code> <code> Bearer <t>`).
 - `stack`에 `https://retro.dogu.im/_app/immutable/chunks/A1b2C3d4.js:1:23456` (허용 출처) → 그대로 남는다(줄·열 포함). `https://evil.example/x.js:3:4` → `<other>:3:4`. `https://retro.dogu.im/i/K7MQ-XP2R:12:3` → `<self>:12:3`.
 - `stack`에 `chrome-extension://abc/x.js` → 그 항목을 버림. 같은 요청의 다른 항목은 남김.
-- `build`가 `"01012345678"`, `"01012345678a"`, `"2026.12.20-01012345678"`, `"0101234567800"`, `"1765324800000"`, `"K7MQ-XP2R"`, `"1234567"`, `"a1b2c3d4"`(8글자), `"2026.12.20-a1b2c3\n"`, 41글자 → 줄의 `build`는 `"unknown"`. `"2026.12.20-a1b2c3"`, `"2026.12.20-a1b2c3d"`, `"a1b2c3d"` → 그대로.
+- `build`가 `"01012345678"`, `"01012345678a"`, `"2026.12.20-a1b2c3"`, `"0101.23.45-678abcd"`, `"2026.12.20-01012345678"`, `"0101234567800"`, `"1765324800000"`, `"K7MQ-XP2R"`, `"1234567"`, `"a1b2c3d4"`(8글자), `"a1b2c3d\n"`, 41글자 → 줄의 `build`는 `"unknown"`. `"a1b2c3d"`, `"0a1b2c3"` → 그대로.
 - `stack`에 `https://retro.dogu.im/_app/immutable/chunks/01012345678.js:1:2` → `<self>:1:2`. `https://retro.dogu.im/_app/foo/bar.js:1:2`, `https://retro.dogu.im/_app/immutable/chunks/../x.js:1:2` → `<self>:1:2`. `https://retro.dogu.im/_app/version.json` → 그대로.
 - `User-Agent`에 표식 글자를 넣은 경우 → 줄에 표식이 없다. `browser`, `os`는 위 값 집합 안이다.
 - `Authorization: Bearer 틀린값`, 만료된 `__Host-session` 쿠키가 있는 요청 → `204`, 쿠키 지우기 `Set-Cookie`가 없다.
