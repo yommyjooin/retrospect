@@ -13,6 +13,7 @@
 	import { tick } from 'svelte';
 	import { markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
@@ -205,7 +206,6 @@
 		} else if (res.kind === 'invalid_code') otpError = m.wrongCode;
 		else if (res.kind === 'wait') otpWait = { wait: res.wait, deadline: null };
 		else if (res.kind === 'unavailable') {
-			otpError = m.notDeleted;
 			canConfirmAgain = true;
 		} else {
 			otpError = res.kind === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine;
@@ -242,12 +242,15 @@
 	$effect(() => stopTimers);
 </script>
 
-<main class="screen surface-paper" bind:this={body}>
+<main
+	class="screen"
+	class:surface-paper={view !== 'code'}
+	class:surface-theme={view === 'code'}
+	bind:this={body}
+>
 	<header class="gh">
 		<button type="button" class="icon" aria-label={m.back} onclick={onquit}>
-			<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-				><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-			>
+			<PixelIcon glyph="back" />
 		</button>
 	</header>
 	{#if view === 'loading'}
@@ -261,7 +264,7 @@
 		<ScreenHead title={m.previewTitle} line={preview.loginMethod === 'kakao' ? m.previewLineKakao : m.previewLine} />
 		<section class="block">
 			<h2 class="label">{m.goneLabel}</h2>
-			<ul class="list">
+			<ul class="list card">
 				{#each goneItems as g (g)}<li>{g}</li>{/each}
 			</ul>
 		</section>
@@ -269,7 +272,7 @@
 			<section class="block">
 				<h2 class="label">{m.deletedSeasonsLabel}</h2>
 				<p class="note">{m.deletedSeasonsLine}</p>
-				<ul class="list">
+				<ul class="list card">
 					{#each preview.seasonsToDelete as s (s.id)}<li>{s.title}</li>{/each}
 				</ul>
 			</section>
@@ -278,7 +281,7 @@
 			<section class="block">
 				<h2 class="label">{m.keptSeasonsLabel}</h2>
 				<p class="note">{m.keptSeasonsLine}</p>
-				<ul class="list">
+				<ul class="list card">
 					{#each preview.seasonsToKeep as s (s.id)}<li>{s.title}</li>{/each}
 				</ul>
 			</section>
@@ -314,6 +317,10 @@
 			error={otpError}
 		/>
 		{#if canConfirmAgain}
+			<p class="errtag" role="alert">
+				<svg width="24" height="16" viewBox="0 0 12 8" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><rect x="0" y="0" width="1" height="1" class="ink" /><rect x="1" y="0" width="1" height="1" class="ink" /><rect x="2" y="0" width="1" height="1" class="ink" /><rect x="3" y="0" width="1" height="1" class="ink" /><rect x="4" y="0" width="1" height="1" class="ink" /><rect x="5" y="0" width="1" height="1" class="ink" /><rect x="6" y="0" width="1" height="1" class="ink" /><rect x="7" y="0" width="1" height="1" class="ink" /><rect x="8" y="0" width="1" height="1" class="ink" /><rect x="9" y="0" width="1" height="1" class="ink" /><rect x="10" y="0" width="1" height="1" class="ink" /><rect x="11" y="0" width="1" height="1" class="ink" /><rect x="0" y="1" width="1" height="1" class="ink" /><rect x="1" y="1" width="1" height="1" class="ink" /><rect x="2" y="1" width="1" height="1" class="paper" /><rect x="3" y="1" width="1" height="1" class="paper" /><rect x="4" y="1" width="1" height="1" class="paper" /><rect x="5" y="1" width="1" height="1" class="paper" /><rect x="6" y="1" width="1" height="1" class="paper" /><rect x="7" y="1" width="1" height="1" class="paper" /><rect x="8" y="1" width="1" height="1" class="paper" /><rect x="9" y="1" width="1" height="1" class="paper" /><rect x="10" y="1" width="1" height="1" class="ink" /><rect x="11" y="1" width="1" height="1" class="ink" /><rect x="0" y="2" width="1" height="1" class="ink" /><rect x="1" y="2" width="1" height="1" class="paper" /><rect x="2" y="2" width="1" height="1" class="ink" /><rect x="3" y="2" width="1" height="1" class="paper" /><rect x="4" y="2" width="1" height="1" class="paper" /><rect x="5" y="2" width="1" height="1" class="paper" /><rect x="6" y="2" width="1" height="1" class="paper" /><rect x="7" y="2" width="1" height="1" class="paper" /><rect x="8" y="2" width="1" height="1" class="paper" /><rect x="9" y="2" width="1" height="1" class="ink" /><rect x="10" y="2" width="1" height="1" class="paper" /><rect x="11" y="2" width="1" height="1" class="ink" /><rect x="0" y="3" width="1" height="1" class="ink" /><rect x="1" y="3" width="1" height="1" class="paper" /><rect x="2" y="3" width="1" height="1" class="paper" /><rect x="3" y="3" width="1" height="1" class="ink" /><rect x="4" y="3" width="1" height="1" class="paper" /><rect x="5" y="3" width="1" height="1" class="paper" /><rect x="6" y="3" width="1" height="1" class="paper" /><rect x="7" y="3" width="1" height="1" class="paper" /><rect x="8" y="3" width="1" height="1" class="ink" /><rect x="9" y="3" width="1" height="1" class="paper" /><rect x="10" y="3" width="1" height="1" class="paper" /><rect x="11" y="3" width="1" height="1" class="ink" /><rect x="0" y="4" width="1" height="1" class="ink" /><rect x="1" y="4" width="1" height="1" class="paper" /><rect x="2" y="4" width="1" height="1" class="paper" /><rect x="3" y="4" width="1" height="1" class="paper" /><rect x="4" y="4" width="1" height="1" class="ink" /><rect x="5" y="4" width="1" height="1" class="red" /><rect x="6" y="4" width="1" height="1" class="red" /><rect x="7" y="4" width="1" height="1" class="ink" /><rect x="8" y="4" width="1" height="1" class="paper" /><rect x="9" y="4" width="1" height="1" class="paper" /><rect x="10" y="4" width="1" height="1" class="paper" /><rect x="11" y="4" width="1" height="1" class="ink" /><rect x="0" y="5" width="1" height="1" class="ink" /><rect x="1" y="5" width="1" height="1" class="paper" /><rect x="2" y="5" width="1" height="1" class="paper" /><rect x="3" y="5" width="1" height="1" class="paper" /><rect x="4" y="5" width="1" height="1" class="paper" /><rect x="5" y="5" width="1" height="1" class="red" /><rect x="6" y="5" width="1" height="1" class="red" /><rect x="7" y="5" width="1" height="1" class="paper" /><rect x="8" y="5" width="1" height="1" class="paper" /><rect x="9" y="5" width="1" height="1" class="paper" /><rect x="10" y="5" width="1" height="1" class="paper" /><rect x="11" y="5" width="1" height="1" class="ink" /><rect x="0" y="6" width="1" height="1" class="ink" /><rect x="1" y="6" width="1" height="1" class="paper" /><rect x="2" y="6" width="1" height="1" class="paper" /><rect x="3" y="6" width="1" height="1" class="paper" /><rect x="4" y="6" width="1" height="1" class="paper" /><rect x="5" y="6" width="1" height="1" class="paper" /><rect x="6" y="6" width="1" height="1" class="paper" /><rect x="7" y="6" width="1" height="1" class="paper" /><rect x="8" y="6" width="1" height="1" class="paper" /><rect x="9" y="6" width="1" height="1" class="paper" /><rect x="10" y="6" width="1" height="1" class="paper" /><rect x="11" y="6" width="1" height="1" class="ink" /><rect x="0" y="7" width="1" height="1" class="ink" /><rect x="1" y="7" width="1" height="1" class="ink" /><rect x="2" y="7" width="1" height="1" class="ink" /><rect x="3" y="7" width="1" height="1" class="ink" /><rect x="4" y="7" width="1" height="1" class="ink" /><rect x="5" y="7" width="1" height="1" class="ink" /><rect x="6" y="7" width="1" height="1" class="ink" /><rect x="7" y="7" width="1" height="1" class="ink" /><rect x="8" y="7" width="1" height="1" class="ink" /><rect x="9" y="7" width="1" height="1" class="ink" /><rect x="10" y="7" width="1" height="1" class="ink" /><rect x="11" y="7" width="1" height="1" class="ink" /></svg>
+				<span>{m.notDeleted}</span>
+			</p>
 			<button type="button" class="btn line" disabled={busy} onclick={confirmAgain}>{m.confirmAgain}</button>
 		{/if}
 		{#if expires}
@@ -335,7 +342,6 @@
 				{#if resendAt}<Countdown deadline={resendAt} />{/if}
 			{/if}
 		</button>
-		<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
 	{/if}
 	<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 </main>
@@ -349,6 +355,9 @@
 		padding: 0 var(--pad) 48px;
 		background: var(--paper);
 		color: var(--tx);
+	}
+	.screen.surface-theme {
+		background: var(--bg);
 	}
 	.gh {
 		display: flex;
@@ -364,7 +373,7 @@
 		justify-content: center;
 		border: 0;
 		background: none;
-		color: var(--ink);
+		color: var(--tx);
 		cursor: pointer;
 	}
 	.center {
@@ -388,13 +397,51 @@
 		font: var(--t-label);
 		color: var(--tx);
 	}
-	.list {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding-left: 20px;
+	.card {
+		margin: 0;
+		padding: 4px 16px;
+		list-style: none;
+		background: var(--paper);
+		border: 2px solid var(--ink);
+		border-radius: var(--r);
+		box-shadow: var(--shadow);
 		font: var(--t-body);
 		color: var(--ink);
+	}
+	.card li {
+		display: flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 8px 0;
+		border-bottom: 1px solid var(--hair);
+	}
+	.card li:last-child {
+		border-bottom: 0;
+	}
+	.errtag svg {
+		flex: none;
+		margin-top: 4px;
+	}
+	.errtag .ink {
+		fill: var(--ink);
+	}
+	.errtag .paper {
+		fill: var(--paper);
+	}
+	.errtag .red {
+		fill: var(--red);
+	}
+	.errtag {
+		display: flex;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 10px 12px;
+		background: var(--paper);
+		color: var(--ink);
+		border: 2px solid var(--ink);
+		border-radius: var(--r);
+		font: var(--t-error);
+		font-weight: 400;
 	}
 	.actions {
 		display: flex;
