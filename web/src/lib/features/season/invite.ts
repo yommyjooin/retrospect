@@ -198,6 +198,15 @@ export function seoulDay(iso: string): string {
 	return chipFormat.format(new Date(iso));
 }
 
+const stampFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' });
+
+/** 소인 날짜 "12.25"(한 통씩 넘겨 읽기 카드, flow-03-reveal.md 4-4). 한국 시간 */
+export function seoulStamp(iso: string): string {
+	const parts = stampFormat.formatToParts(new Date(iso));
+	const part = (type: string) => parts.find((x) => x.type === type)?.value ?? '';
+	return `${part('month')}.${part('day')}`;
+}
+
 /** 공개일 칩의 날짜 */
 export function revealDay(revealAt: string): string {
 	return seoulDay(revealAt);

@@ -77,10 +77,41 @@ export const messages = {
 	lineAfterReveal: '바로 함께 읽어요',
 	/** 40: 나만 보기 확인 시트 공개 후 설명(12-06 9차 40, 6-4) */
 	privateDescAfter: '이 답에 남은 한마디도 다른 사람에게 보이지 않고, 나에게는 그대로 남아요.',
-	/** 넘겨보기 자리(②에서 바꾼다): 뒤로, 사람별 제목, 공개된 답이 없음(4-6, 12-05) */
+	// --- 넘겨보기(흐름 03 ②, #201, design/current/flow-03-reveal.md "문구"·html renderFlip). 끝 장 문구는 자리 문구(content-writer) ---
+	/** 뒤로, 사람별 제목, 공개된 답이 없음(4-6, 12-05) */
 	flipBack: '뒤로',
 	flipPersonTitle: (nickname: string) => `${nickname}님의 답`,
 	noSharedAnswer: '아직 남겨 둔 답이 없어요',
 	/** 넘겨보기를 열 답을 받지 못함(flows 7 "토스트 + 다시 시도", 자리 문구) */
-	openFailed: '답을 불러오지 못했어요. 다시 눌러 주세요.'
+	openFailed: '답을 불러오지 못했어요. 다시 눌러 주세요.',
+	/** 아래 ←/→(html .fnav aria-label) */
+	flipPrev: '이전 답',
+	flipNext: '다음 답',
+	/** 스크린리더 문장: 바뀔 때마다(시안 "접근성") */
+	flipLive: (nickname: string, question: string) => `${nickname}님의 답. ${question}`,
+	flipLiveEnd: '끝까지 넘겼어요',
+	/** 한 통씩 넘겨 읽기 머리(html .kick)와 소인 "12.25 도착"(4-4) */
+	flipMixedTitle: '도착한 답',
+	stampArrived: '도착',
+	/** 끝 장 돌아가기: 시트에서 왔으면 목록, 마당에서 왔으면 트리 */
+	toList: '목록으로 돌아가기',
+	toTree: '트리로 돌아가기',
+	/** 한 통씩 끝 장(4-5) */
+	mixedEndTitle: '모두 넘겨 읽었어요',
+	mixedEndLine: '이제 트리를 누르면 질문이나 함께한 사람을 골라 읽을 수 있어요.',
+	toTreeGo: '트리로 가기',
+	/** 사람별 끝 장·내 빈 장(4-3, 4-7) */
+	personEnd: (nickname: string, isMe: boolean) => (isMe ? '내 답을 끝까지 넘겼어요' : `${nickname}님 답을 끝까지 넘겼어요`),
+	personEndLine: '다른 사람의 답도 읽어 볼 수 있어요.',
+	nextPerson: (nickname: string) => `다음 사람, ${nickname}`,
+	emptyMineLine: '질문을 골라 지금 남겨도 바로 함께 읽어요.',
+	writeFromEmpty: '질문 보고 쓰기',
+	/** 질문별 끝 장. 질문 구역이 계약에 없어(#194) 공개 전 질문 모두가 한 구역이다 */
+	zoneEnd: '질문별 답을 끝까지 넘겼어요',
+	zoneEndReveal: '공개일 질문 답을 끝까지 넘겼어요',
+	zoneEndLine: (fromList: boolean) => `${fromList ? '목록으로' : '트리로'} 돌아가 다른 사람의 답도 읽어 봐요.`,
+	/** 공개일 연출 끝 장면(1-5, 최소형. 연출은 ③) */
+	revealEndTitle: (day: string) => `${day}, 공개됐어요`,
+	mixedRead: '한 통씩 넘겨 읽기',
+	readLater: '나중에 트리에서 골라 읽을게요'
 } as const;
