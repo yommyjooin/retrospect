@@ -1,13 +1,13 @@
-"""계약: `docs/architecture/contracts/answers.md` "데이터" 마이그레이션 `0013`(#176),
+"""계약: `docs/architecture/contracts/answers.md` "데이터" 마이그레이션 `0015`(#176),
 `contracts/seasons.md` "지운 시즌".
 
-- 리비전 id `"0013"`, `down_revision` `"0012"`.
+- 리비전 id `"0015"`, `down_revision` `"0014"`.
 - FK `answers.question_id → questions.id`를 `ON DELETE RESTRICT`로 바꾼다(전에는 `CASCADE`).
 - `seasons.deleted_at`(시간대 있는 시각, NULL 허용)을 더한다. 기존 행은 `NULL`.
 - `downgrade`는 FK를 `CASCADE`로 되돌리고 `deleted_at`을 지운다. 지운 시즌이 하나라도 있으면
   `downgrade`는 실패하고 아무것도 바꾸지 않는다.
 
-데이터는 공개 API로 만든다(head에서 만들고 0012로 내렸다가 다시 올린다).
+데이터는 공개 API로 만든다(head에서 만들고 0014로 내렸다가 다시 올린다).
 """
 
 from __future__ import annotations
@@ -114,26 +114,26 @@ def world(aapi: AnswerApi) -> PrivateWorld:
 # ================================================================ 리비전과 스키마
 
 
-async def test_revision_0013_comes_right_after_0012_and_changes_the_fk_and_adds_deleted_at(
+async def test_revision_0015_comes_right_after_0014_and_changes_the_fk_and_adds_deleted_at(
     mig: str,
 ) -> None:
     url = mig
     assert await answer_question_fk(url) == ["r"]
     assert await deleted_at_column(url) == ("YES", "timestamp with time zone")
-    run_alembic(url, "downgrade", "0012")
-    assert await version(url) == ["0012"]
+    run_alembic(url, "downgrade", "0014")
+    assert await version(url) == ["0014"]
     assert await answer_question_fk(url) == ["c"]
     assert await deleted_at_column(url) is None
-    run_alembic(url, "upgrade", "0013")
-    assert await version(url) == ["0013"]
+    run_alembic(url, "upgrade", "0015")
+    assert await version(url) == ["0015"]
     assert await answer_question_fk(url) == ["r"]
     assert await deleted_at_column(url) == ("YES", "timestamp with time zone")
     run_alembic(url, "downgrade", "-1")
-    assert await version(url) == ["0012"]
+    assert await version(url) == ["0014"]
     run_alembic(url, "upgrade", "head")
 
 
-async def test_upgrading_to_0013_leaves_existing_seasons_not_deleted_and_keeps_every_row(
+async def test_upgrading_to_0015_leaves_existing_seasons_not_deleted_and_keeps_every_row(
     mig: str, aapi: AnswerApi, engine: Any
 ) -> None:
     url = mig
@@ -143,9 +143,9 @@ async def test_upgrading_to_0013_leaves_existing_seasons_not_deleted_and_keeps_e
     answers = await all_answers(url)
     assert len(seasons) == 1 and len(answers) == 4
     await engine.dispose()
-    run_alembic(url, "downgrade", "0012")
+    run_alembic(url, "downgrade", "0014")
     assert await seasons_without_deleted_at(url) == seasons
-    run_alembic(url, "upgrade", "0013")
+    run_alembic(url, "upgrade", "0015")
     assert await seasons_without_deleted_at(url) == seasons
     assert await all_questions(url) == questions
     assert await all_answers(url) == answers
@@ -171,7 +171,7 @@ async def test_downgrade_without_deleted_seasons_round_trips(
     answers = await all_answers(url)
     await engine.dispose()
     for _ in range(2):
-        run_alembic(url, "downgrade", "0012")
+        run_alembic(url, "downgrade", "0014")
         run_alembic(url, "upgrade", "head")
     assert await seasons_without_deleted_at(url) == seasons
     assert await all_answers(url) == answers
@@ -197,7 +197,7 @@ async def test_downgrade_fails_and_changes_nothing_when_a_deleted_season_exists(
     before_questions = await all_questions(url)
     await engine.dispose()
 
-    result = alembic_command(url, "downgrade", "0012")
+    result = alembic_command(url, "downgrade", "0014")
     assert result.returncode != 0, "지운 시즌이 있으면 downgrade는 실패한다"
 
     assert await version(url) == before_version
@@ -209,6 +209,6 @@ async def test_downgrade_fails_and_changes_nothing_when_a_deleted_season_exists(
 
     # 지운 시즌이 없어지면(표시를 지우면) 내릴 수 있다: 실패 원인이 지운 시즌이었다.
     await _exec(url, "UPDATE seasons SET deleted_at = NULL")
-    run_alembic(url, "downgrade", "0012")
-    assert await version(url) == ["0012"]
+    run_alembic(url, "downgrade", "0014")
+    assert await version(url) == ["0014"]
     run_alembic(url, "upgrade", "head")

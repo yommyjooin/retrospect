@@ -17,9 +17,13 @@ _CONTRIBUTE_CLOSES_BEFORE: Final = timedelta(hours=72)
 _PAST_SEASON_AFTER: Final = timedelta(days=14)
 
 
-def is_revealed(reveal_at: datetime, now: datetime) -> bool:
-    """공개: `now >= reveal_at`."""
-    return now >= reveal_at
+def is_revealed(reveal_at: datetime, now: datetime, *, roster_fixed_at: datetime | None) -> bool:
+    """공개: 고정된 시즌(`roster_fixed_at` 있음, #173)이거나 `now >= reveal_at`.
+
+    고정은 되돌릴 수 없는 공개 표시다(contracts/reveal-job.md). 작업의 시계가 API 서버보다 앞서도
+    고정된 시즌은 공개로 본다. `roster_fixed_at`은 필수 키워드라 부르는 곳이 빠뜨릴 수 없다.
+    """
+    return roster_fixed_at is not None or now >= reveal_at
 
 
 def reveal_at_change_ok(new: datetime, now: datetime) -> bool:

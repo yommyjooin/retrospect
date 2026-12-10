@@ -352,13 +352,15 @@ async def create_season(
     )
 
 
-def _hides_reveal_question_text(reveal_at: datetime, now: datetime) -> bool:
+def _hides_reveal_question_text(
+    reveal_at: datetime, now: datetime, *, roster_fixed_at: datetime | None
+) -> bool:
     """`InviteSeason`에서 공개일(`"after_reveal"`) 질문의 문장을 숨기나.
 
-    공개 전(`now < reveal_at`)이면 숨긴다(#137, contracts/seasons.md `InviteSeason`).
-    보는 사람과 상관없다. DB 없는 순수 판정.
+    공개 전이면 숨긴다(#137, contracts/seasons.md `InviteSeason`). 고정된 시즌(#173)은 공개라
+    숨기지 않는다(contracts/reveal-job.md). 보는 사람과 상관없다. DB 없는 순수 판정.
     """
-    return now < reveal_at
+    return not rules.is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
 
 
 def _question_rows(
@@ -531,10 +533,13 @@ async def find_invite_with_owner_nickname(
 async def view_of(session: AsyncSession, season: Season, now: datetime) -> SeasonView:
     """초대로 연 시즌 행 하나의 응답 내용(질문, `InviteSeason`용). 답은 읽지 않는다.
 
-    공개 전(`now < reveal_at`)이면 `"after_reveal"` 질문의 `text`가 None이다(#137). 문장은 SELECT
-    결과 행에도 나오지 않는다. 시즌 주인용 `SeasonDetail`은 이 함수를 쓰지 않는다(늘 글).
+    공개 전(`now < reveal_at`이고 고정 전, #173)이면 `"after_reveal"` 질문의 `text`가 None이다
+    (#137). 문장은 SELECT 결과 행에도 나오지 않는다. 시즌 주인용 `SeasonDetail`은 이 함수를
+    쓰지 않는다(늘 글).
     """
-    hide = _hides_reveal_question_text(season.reveal_at, require_aware(now))
+    hide = _hides_reveal_question_text(
+        season.reveal_at, require_aware(now), roster_fixed_at=season.roster_fixed_at
+    )
     return (await _views(session, [season], hide_reveal_text=hide))[0]
 
 
@@ -568,12 +573,13 @@ def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[*tuple[A
 
 async def _lock_and_read(
     session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
-) -> SeasonView | None:
+) -> tuple[SeasonView, datetime | None] | None:
+    """잠근 시즌의 응답 내용과 `roster_fixed_at`(#173, 고정된 시즌이면 `season_revealed`)."""
     rows = (await session.execute(_locked_season(season_id, owner_id))).all()
     if not rows:
         return None
     season: Season = rows[0][0]
-    return SeasonView(
+    view = SeasonView(
         id=season.id,
         title=season.title,
         theme=season.theme,
@@ -587,6 +593,7 @@ async def _lock_and_read(
         ),
         question_set=season.question_set,
     )
+    return view, season.roster_fixed_at
 
 
 async def _set(session: AsyncSession, season_id: uuid.UUID, **values: Any) -> None:
@@ -613,11 +620,12 @@ async def change_reveal_at(
     """
     if season_id is None:
         return Refused("not_found")
-    view = await _lock_and_read(session, owner_id, season_id)
-    if view is None:
+    locked = await _lock_and_read(session, owner_id, season_id)
+    if locked is None:
         return Refused("not_found")
+    view, fixed_at = locked
     now = require_aware(clock())
-    if rules.is_revealed(view.reveal_at, now):
+    if rules.is_revealed(view.reveal_at, now, roster_fixed_at=fixed_at):
         return Refused("season_revealed")
     if body is None:
         return Refused("invalid_body")
@@ -652,11 +660,12 @@ async def change_visibility(
     """
     if season_id is None:
         return Refused("not_found")
-    view = await _lock_and_read(session, owner_id, season_id)
-    if view is None:
+    locked = await _lock_and_read(session, owner_id, season_id)
+    if locked is None:
         return Refused("not_found")
+    view, fixed_at = locked
     now = require_aware(clock())
-    if rules.is_revealed(view.reveal_at, now):
+    if rules.is_revealed(view.reveal_at, now, roster_fixed_at=fixed_at):
         return Refused("season_revealed")
     if body is None:
         return Refused("invalid_body")

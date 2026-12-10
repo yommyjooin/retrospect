@@ -565,7 +565,8 @@ async def open_invite(request: Request, code: str) -> Response:
         view = await service.view_of(session, season, now)
         people = await deps.people_count(session, season, now=now)
         shown = invite_season(view, people, owner_nickname)
-        phase = "after_reveal" if now >= season.reveal_at else "before_reveal"
+        revealed = rules.is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at)
+        phase = "after_reveal" if revealed else "before_reveal"
         return shown, season.id, phase
 
     try:

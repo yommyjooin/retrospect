@@ -23,6 +23,14 @@
   다시 읽는다(바꾼 공개일은 늘 지금 + 1시간 뒤라 공개 전 판단은 뒤집히지 않는다. 공개 직전 목록이
   바꾸기를 막지 않게). 잠금 순서: 계정 행 → RETA(답 작성만) → 계정 행 FOR SHARE(답 작성만) →
   시즌 행.
+- 고정된 시즌(#173, contracts/reveal-job.md): `roster_fixed_at`이 있으면 `clock()`과 상관없이
+  공개다. 공개 판단 값(`revealed`)은 `_revealed`(seasons의 `is_revealed(...,
+  roster_fixed_at=)`)로 만들어 `rules`에 넘긴다(`rules.is_revealed`는 시각만 보는 계약 함수라
+  고정 여부를 받지 않는다). 답 작성과
+  연출 본 기록은 시즌 행 `FOR KEY SHARE` 아래에서 읽은 값으로 판단한다. 수정·삭제는 공개 전후와
+  상관없이 받지만(#76 3덩어리) 시즌 행 `FOR KEY SHARE`를 먼저 잡아, 같은 행을 `FOR UPDATE`로
+  잡고 명단을 고정하는 공개일 예약 작업과 서로의 앞이나 뒤에 일어난 것처럼 끝난다. 수정·삭제의 잠금
+  순서: 계정 행 → 시즌 행(KEY SHARE) → 답 행(FOR UPDATE).
 - 답 작성은 계정 행을 `FOR SHARE`로 읽는다. 닉네임 바꾸기(accounts 기능)는 그 행을
   바꾸므로 둘이 겹치면 한쪽이 기다리고, 새 답의 `author_nickname`은 항상 계정의 지금 닉네임이다.
 - 답 고치기·지우기(#176)는 호출자가 계정 행을 `FOR UPDATE`로 잠근 뒤 부른다
@@ -70,7 +78,7 @@ from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
 from app.features.answers import rules
-from app.features.seasons import SeasonView, view_of
+from app.features.seasons import SeasonView, is_revealed, view_of
 
 _BODY_MAX: Final = 2000
 _SEASON_ANSWER_LIMIT: Final = 1000
@@ -186,6 +194,11 @@ def parse_body(raw: object) -> str | None:
     return clean_text(raw, _BODY_MAX)
 
 
+def _revealed(reveal_at: datetime, now: datetime, roster_fixed_at: datetime | None) -> bool:
+    """공개인가: 고정된 시즌(#173)이거나 `now >= reveal_at`. 정의는 seasons의 `is_revealed`다."""
+    return is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
+
+
 def season_lock_key(season_id: uuid.UUID) -> int:
     """시즌 id의 SHA-256 앞 4바이트(signed int4). 겹쳐도 줄을 더 세울 뿐 규칙은 틀리지 않는다.
 
@@ -232,14 +245,24 @@ _PRIVATE: Final = "private"
 
 
 def _locked_season(season_id: uuid.UUID, *columns: Any) -> Select[*tuple[Any, ...]]:
-    """시즌 행을 `FOR KEY SHARE`로 잠그고 `reveal_at`·`visibility`·`owner_user_id`와 `columns`를
-    한 문장으로 읽는다. 시즌이 없거나 지운 시즌(#176)이면 행이 없다.
+    """시즌 행을 `FOR KEY SHARE`로 잠그고 `reveal_at`·`visibility`·`owner_user_id`·
+    `roster_fixed_at`(#173)과 `columns`를 한 문장으로 읽는다. 시즌이 없거나 지운 시즌(#176)이면
+    행이 없다.
+
+    공개일 예약 작업은 같은 행을 `FOR UPDATE`로 잠그고 명단을 고정하므로, 고정이 커밋 전이면
+    기다렸다가 고정된 값을 읽는다(contracts/reveal-job.md).
 
     `columns`(하위 질의)는 이 문장의 스냅샷을 본다. 잠금을 기다린 동안 바뀐 것은 잠근 시즌 행뿐이고
     (READ COMMITTED의 재확인으로 최신 값), 답·질문은 바꾸기가 고치지 않는다.
     """
     return (
-        select(Season.reveal_at, Season.visibility, Season.owner_user_id, *columns)
+        select(
+            Season.reveal_at,
+            Season.visibility,
+            Season.owner_user_id,
+            Season.roster_fixed_at,
+            *columns,
+        )
         .where(Season.id == season_id, Season.deleted_at.is_(None))
         .with_for_update(of=Season, read=True, key_share=True)
     )
@@ -301,7 +324,7 @@ def _together(
 
 async def people_count(session: AsyncSession, season: Season, *, now: datetime) -> int:
     """함께한 사람 수(공개 전후로 참여자 정의가 다르다, #176). 닉네임은 결과 행에 나오지 않는다."""
-    revealed = rules.is_revealed(reveal_at=season.reveal_at, now=require_aware(now))
+    revealed = _revealed(season.reveal_at, require_aware(now), season.roster_fixed_at)
     answers = _season_answers(season.id).subquery()
     together = _together(
         season, answers.c.user_id, _participation_row(revealed, answers.c.is_private)
@@ -433,7 +456,7 @@ async def read_summary(
     """
     require_aware(now)
     is_owner = season.owner_user_id == user_id
-    revealed = rules.is_revealed(reveal_at=season.reveal_at, now=now)
+    revealed = _revealed(season.reveal_at, now, season.roster_fixed_at)
     view = await view_of(session, season, now)  # 공개 전이면 공개일 질문 문장 없음(#137)
     rows = (await session.execute(_viewer_facts(season, user_id, is_owner, revealed))).all()
     mine_rows = [r for r in rows if r.kind == _MINE]
@@ -477,6 +500,8 @@ async def list_answer_page(
     - 공개 전·공개(#172): 이미 읽은 `season.reveal_at`으로 공개 전이면 그대로 공개 전이다. 공개로
       보이면 검사 문장을 시즌 행 `FOR KEY SHARE`로 바꿔 `reveal_at`·열람 범위·주인을 다시 읽고 그
       값으로 다시 판단한다(지워졌거나 혼자 시즌이고 주인이 아니면 `not_found`). 문장 수는 같다.
+    - 고정된 시즌(#173): 이미 읽은 `season.roster_fixed_at`이 있으면 공개이고 다시 읽지 않는다.
+      잠금 없이 읽어 고정 전으로 보였으면 위 규칙대로다(공개 전으로 잘못 보는 쪽은 덜 보여 줄 뿐).
     """
     require_aware(now)
     question_ok: ColumnElement[bool] = (
@@ -490,12 +515,16 @@ async def list_answer_page(
         _visible_mine_in_season(season.id, user_id).label("has_visible"),
     )
     reveal_at, owner_user_id = season.reveal_at, season.owner_user_id
-    if rules.is_revealed(reveal_at=reveal_at, now=now):
+    fixed_at = season.roster_fixed_at
+    # 잠금 없이 읽은 값으로 이미 고정된 시즌이면 공개로 정해졌다(고정은 되돌릴 수 없고, 고정된
+    # 시즌은 두 PUT이 거절하므로 열람 범위도 바뀌지 않는다). 다시 읽지 않는다(db-reviewer #173).
+    if fixed_at is None and _revealed(reveal_at, now, None):
         locked = (await session.execute(_locked_season(season.id, *facts))).one_or_none()
         if locked is None or _hidden_from(locked, user_id):
             return Refused("not_found")
         checked = locked
         reveal_at, owner_user_id = locked.reveal_at, locked.owner_user_id
+        fixed_at = locked.roster_fixed_at
     else:
         checked = (await session.execute(select(*facts))).one()
     if not checked.question_ok:
@@ -505,12 +534,10 @@ async def list_answer_page(
         is_participant=rules.is_participant(
             has_answer=bool(checked.has_answer),
             has_visible_answer=bool(checked.has_visible),
-            revealed=rules.is_revealed(reveal_at=reveal_at, now=now),
+            revealed=_revealed(reveal_at, now, fixed_at),
         ),
     )
-    scope = rules.answer_list_scope(
-        can_view=can_view, revealed=rules.is_revealed(reveal_at=reveal_at, now=now)
-    )
+    scope = rules.answer_list_scope(can_view=can_view, revealed=_revealed(reveal_at, now, fixed_at))
     in_scope = _scope_where(scope, user_id)
 
     # `user_id`는 NOT NULL이고 INNER JOIN이라 NULL이 나오지 않는다.
@@ -668,18 +695,18 @@ async def create_answer(
         return Refused("invalid_answer_body")
 
     # 7, 8. 답 받는 기간과 공개 뒤 질문의 볼 수 있는 계정(`rules.write_problem`). 잠금 아래 다시
-    # 읽은 `reveal_at`·주인으로(#172).
+    # 읽은 `reveal_at`·`roster_fixed_at`(#173)·주인으로(#172).
     can_view = rules.can_view_season(
         is_owner=checked.owner_user_id == user_id,
         is_participant=rules.is_participant(
             has_answer=bool(checked.has_answer),
             has_visible_answer=bool(checked.has_visible),
-            revealed=rules.is_revealed(reveal_at=checked.reveal_at, now=now),
+            revealed=_revealed(checked.reveal_at, now, checked.roster_fixed_at),
         ),
     )
     problem = rules.write_problem(
         answer_phase=phase,
-        revealed=rules.is_revealed(reveal_at=checked.reveal_at, now=now),
+        revealed=_revealed(checked.reveal_at, now, checked.roster_fixed_at),
         can_view=can_view,
     )
     if problem is not None:
@@ -724,13 +751,21 @@ async def create_answer(
 async def find_my_answer(
     session: AsyncSession, answer_id: uuid.UUID, user_id: uuid.UUID
 ) -> MyAnswer | None:
-    """보는 계정의 답이면 그 행(본문 없이)과 판정에 쓸 시즌 사실. 없거나 남의 답이면 None(구분하지
-    않는다).
+    """보는 계정의 답이면 그 행(잠금, 본문 없이)과 판정에 쓸 시즌 사실. 없거나 남의 답이면
+    None(구분하지 않는다).
 
-    답 행을 `FOR UPDATE`로 잠근다. 같은 답의 PATCH·DELETE는 여기서 줄 서고, 앞 요청이 지웠으면
-    기다린 뒤 행을 찾지 못해 None(404)이다. 지운 시즌의 답도 찾는다(#176, 다이어리에서 고치기).
+    고치기·지우기는 공개 전후와 질문 종류에 상관없이 늘 받으므로(내 답은 `rules.can_read_answer`가
+    늘 참, #76 3덩어리) 시즌·질문 종류로 판단하지 않는다. 지운 시즌의 답도 찾는다(#176, 다이어리에서
+    고치기). 그래서 시즌 잠금에 `deleted_at` 조건이 없다.
 
-    "같은 시즌에서 이 답을 뺀 보이는 답 수"(`other`)는 이 문장의 부분 질의다. 호출자가 계정 행을
+    문장 둘(#173). (1) 그 답의 시즌 행을 `FOR KEY SHARE`로 잠근다. 공개일 예약 작업(`FOR UPDATE`)이
+    고정 중이면 기다리고, 이 요청이 먼저면 작업이 이 트랜잭션 끝까지 기다린다. 그래서 지우기와 명단
+    고정이 서로의 앞이나 뒤에 일어난 것처럼 끝난다. (2) 답 행을 `FOR UPDATE`로 잠그고 읽는다. 같은
+    답의 PATCH·DELETE는 여기서 줄 서고, 앞 요청이 지웠으면 기다린 뒤 행을 찾지 못해 None(404)이다.
+    순서는 시즌 → 답이다: 답 → 시즌이면 주인 계정 삭제(시즌 행 DELETE → CASCADE로 이 답 행)와
+    고리가 생긴다.
+
+    "같은 시즌에서 이 답을 뺀 보이는 답 수"(`other`)는 문장 (2)의 부분 질의다. 호출자가 계정 행을
     `FOR UPDATE`로 잡은 **뒤의 별도 문장**이어야 한다(db-reviewer 3a): READ COMMITTED에서 이
     문장의 스냅샷은 잠금을 얻은 뒤에 잡히므로 앞서 같은 계정을 잠갔던 요청이 커밋한 나만 보기·
     지우기를 본다.
@@ -754,6 +789,23 @@ async def find_my_answer(
         )
         .scalar_subquery()
     )
+
+    of_mine = (
+        select(Question.season_id)
+        .join(Answer, Answer.question_id == Question.id)
+        .where(Answer.id == answer_id, Answer.user_id == user_id)
+        .scalar_subquery()
+    )
+    season = (
+        await session.execute(
+            select(Season.id)
+            .where(Season.id == of_mine)
+            .with_for_update(of=Season, read=True, key_share=True)
+        )
+    ).first()
+    if season is None:
+        return None
+
     row = (
         await session.execute(
             select(
@@ -796,7 +848,11 @@ async def find_my_answer(
 
 
 def _hide_problem(mine: MyAnswer, now: datetime) -> str | None:
-    """이 답을 보이지 않게 만들면 거절인가(`rules.hide_problem`)."""
+    """이 답을 보이지 않게 만들면 거절인가(`rules.hide_problem`).
+
+    공개는 시각만 본다(`rules.is_revealed`). 고정된 시즌(#173)의 답은 시계가 공개일 전이면
+    그대로 지우고 고친다(`test_reveal_fixed_season_rules`).
+    """
     return rules.hide_problem(
         revealed=rules.is_revealed(reveal_at=mine.reveal_at, now=now),
         is_solo_season=mine.is_solo_season,
@@ -910,7 +966,7 @@ async def record_reveal_seen(
     ).one_or_none()
     if checked is None or _hidden_from(checked, user_id):
         return Refused("not_found")
-    revealed = rules.is_revealed(reveal_at=checked.reveal_at, now=now)
+    revealed = _revealed(checked.reveal_at, now, checked.roster_fixed_at)
     participant = rules.is_participant(
         has_answer=bool(checked.has_answer),
         has_visible_answer=bool(checked.has_visible),

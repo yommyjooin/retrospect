@@ -21,7 +21,7 @@
 - `seasons.deleted_at timestamptz NULL`. NULL이 아니면 지운 시즌이다. 초대 코드 경로(`/invites/{code}`, `/invites/{code}/*`), `GET /seasons/{id}`, `PUT /seasons/{id}/reveal-at`·`/visibility`(#172), `GET /seasons` 목록에서 누구에게나(주인 포함) 없는 것과 같다. 한 번 채운 값은 어떤 엔드포인트로도 NULL로 돌아가지 않는다. 인덱스는 두지 않는다(거르기는 늘 다른 조건으로 찾은 행에서 한다).
 - `fk_answers_question_id_questions`는 `ON DELETE RESTRICT`(같은 이름으로 다시 만듦). `questions.season_id`의 CASCADE는 그대로라 답 없는 시즌·질문은 지금처럼 지워진다.
 - 지운 시즌의 내 답은 고치고 지울 수 있다(`PATCH`·`DELETE /answers/{id}`, 마지막 보이는 답 규칙 없이, C-176a).
-- 0013 `downgrade`는 지운 시즌이 하나라도 있으면 실패한다(내리면 지운 시즌이 다시 열린다).
+- 0015 `downgrade`는 지운 시즌이 하나라도 있으면 실패한다(내리면 지운 시즌이 다시 열린다).
 
 ## 결과
 

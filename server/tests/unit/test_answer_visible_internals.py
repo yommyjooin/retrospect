@@ -1,5 +1,5 @@
 """#176 구현 세부: 고치기·지우기의 사실 읽기(`find_my_answer`), 계정 잠금 아래의 다시 읽기, 잠금
-순서, 쿼리 수, 지운 시즌 거르기, 0013 내리기 오류 문구.
+순서, 쿼리 수, 지운 시즌 거르기, 0015 내리기 오류 문구.
 
 계약 동작(검사 순서, 409 응답, 경합 결과, 404 구분 불가)은 인수 테스트가 지킨다. 여기서는 그 동작을
 받치는 구현 선택을 결정적으로 본다.
@@ -157,12 +157,12 @@ async def test_hide_and_delete_are_refused_without_writing_and_keep_the_statemen
             else:
                 got = await answering.delete_answer(s, mine, now=after)
         assert got == answering.Refused("last_visible_answer"), how
-        # 계정 잠금, 확인 — 쓰기 문장이 없다(세션 문장을 더해 요청 4개 이하).
-        assert len(statements) == 2, statements
+        # 계정 잠금, 시즌 잠금(#173), 확인 — 쓰기 문장이 없다.
+        assert len(statements) == 3, statements
     async with sm() as s:
         row = (await s.execute(select(Answer).where(Answer.id == a))).scalar_one()
     assert (row.body, row.is_private) == ("b", False)
-    # 같은 답을 공개 1µs 전에는 바꾼다: 쓰기까지 문장 셋.
+    # 같은 답을 공개 1µs 전에는 바꾼다: 쓰기까지 문장 넷.
     statements.clear()
     async with sm.begin() as s:
         assert await lock_account(s, me, "exclusive")
@@ -170,7 +170,7 @@ async def test_hide_and_delete_are_refused_without_writing_and_keep_the_statemen
         assert mine is not None
         view = await answering.update_answer(s, mine, body=None, is_private=True, now=T0 - US)
     assert isinstance(view, answering.AnswerView) and view.is_private
-    assert len(statements) == 3
+    assert len(statements) == 4
 
 
 async def test_solo_season_is_checked_before_last_visible_answer(sm: SM) -> None:
@@ -296,24 +296,24 @@ async def test_answering_a_season_deleted_meanwhile_is_not_found(sm: SM) -> None
     assert got == answering.Refused("not_found")
 
 
-# ---------------------------------------------------------------- 0013 내리기 오류 문구
+# ---------------------------------------------------------------- 0015 내리기 오류 문구
 
 
-def _migration_0013() -> Any:
+def _migration_0015() -> Any:
     path = (
         Path(__file__).resolve().parents[2]
-        / "migrations/versions/0013_deleted_seasons_restrict_answers.py"
+        / "migrations/versions/0015_deleted_seasons_restrict_answers.py"
     )
-    spec = importlib.util.spec_from_file_location("m0013", path)
+    spec = importlib.util.spec_from_file_location("m0015", path)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
 
 
-def test_0013_downgrade_locks_all_three_tables_first_and_names_only_the_count() -> None:
-    module = _migration_0013()
-    assert module.revision == "0013" and module.down_revision == "0012"
+def test_0015_downgrade_locks_all_three_tables_first_and_names_only_the_count() -> None:
+    module = _migration_0015()
+    assert module.revision == "0015" and module.down_revision == "0014"
     executed: list[str] = []
 
     class _Bind:
@@ -336,15 +336,15 @@ def test_0013_downgrade_locks_all_three_tables_first_and_names_only_the_count() 
     module.op = _Op()
     with pytest.raises(RuntimeError) as info:
         module.downgrade()
-    assert str(info.value).startswith("0013: 3 deleted season(s) exist")
+    assert str(info.value).startswith("0015: 3 deleted season(s) exist")
     assert executed == [
         "SET LOCAL lock_timeout = '5s'",
         "LOCK TABLE seasons, questions, answers IN ACCESS EXCLUSIVE MODE",
     ]
 
 
-def test_0013_upgrade_locks_all_three_tables_before_changing_anything() -> None:
-    module = _migration_0013()
+def test_0015_upgrade_locks_all_three_tables_before_changing_anything() -> None:
+    module = _migration_0015()
     calls: list[str] = []
 
     class _Op:

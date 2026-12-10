@@ -84,7 +84,9 @@ def test_web_verify_returns_no_token_in_the_body_and_sets_exactly_one_session_co
     assert set(body) == {"expires_at", "user", "is_new_user"}, sorted(body)
     assert "token" not in body
     assert body["is_new_user"] is True
+    assert set(body["user"]) == {"id", "phone", "login_method"}  # #30 계정 모양
     assert body["user"]["phone"] == mask_phone(e164(phone))
+    assert body["user"]["login_method"] == "phone"
     assert instant(body["expires_at"]) - issued_at <= DAYS_30
     assert issued_at + DAYS_30 - instant(body["expires_at"]) < SEC
     token = assert_issued_cookie(r)

@@ -108,19 +108,56 @@ async def test_user_phone_hash_is_unique(make: Factory, session: Any) -> None:
     await assert_flush_fails(session, User(phone_hash="a" * 64))
 
 
-async def test_user_kakao_id_is_unique(make: Factory, session: Any) -> None:
-    await make.user(kakao_id="kakao-1")
-    await assert_flush_fails(session, User(kakao_id="kakao-1"))
+# #30: `users.kakao_id`의 이름이 `users.kakao_hash`로 바뀌었다
+# (ADR 0011, contracts/auth.md "데이터").
+KAKAO_HASH_1 = "1" * 74
+KAKAO_HASH_2 = "2" * 74
 
 
-async def test_many_users_without_phone_hash_or_kakao_id_are_allowed(
+async def test_user_kakao_hash_is_unique(make: Factory, session: Any) -> None:
+    await make.user(kakao_hash=KAKAO_HASH_1)
+    await assert_flush_fails(session, User(kakao_hash=KAKAO_HASH_1))
+
+
+async def test_many_users_without_phone_hash_or_kakao_hash_are_allowed(
     make: Factory, db: Any
 ) -> None:
     await make.user()
     await make.user()
     await make.user(phone_hash="b" * 64)
-    await make.user(kakao_id="kakao-2")
+    await make.user(kakao_hash=KAKAO_HASH_2)
     assert await count(db, User) == 4
+
+
+async def test_a_user_cannot_have_both_phone_hash_and_kakao_hash(session: Any) -> None:
+    await assert_flush_fails(session, User(phone_hash="d" * 64, kakao_hash="3" * 74))
+
+
+async def test_users_has_kakao_hash_and_no_kakao_id_column(db: Any) -> None:
+    async with db() as s:
+        rows = await s.execute(
+            text(
+                "SELECT column_name, data_type, is_nullable FROM information_schema.columns "
+                "WHERE table_schema = 'public' AND table_name = 'users' "
+                "AND column_name IN ('kakao_id', 'kakao_hash')"
+            )
+        )
+        found = {r[0]: (r[1], r[2]) for r in rows}
+    assert found == {"kakao_hash": ("text", "YES")}, found
+
+
+async def test_users_kakao_hash_constraints_have_the_contract_names(db: Any) -> None:
+    async with db() as s:
+        rows = await s.execute(
+            text(
+                "SELECT conname::text, contype::text FROM pg_constraint "
+                "WHERE conrelid = 'users'::regclass "
+                "AND conname IN ('uq_users_kakao_hash', 'uq_users_kakao_id', "
+                "'ck_users_one_login_method')"
+            )
+        )
+        found = {r[0]: r[1] for r in rows}
+    assert found == {"uq_users_kakao_hash": "u", "ck_users_one_login_method": "c"}, found
 
 
 async def test_user_stores_phone_enc_bytes(make: Factory, db: Any) -> None:

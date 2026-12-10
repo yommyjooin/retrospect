@@ -69,6 +69,7 @@
 5. 계정 id(`user.id`), 세션 id, 답 id, 질문 id.
 6. 요청 경로 원문, 쿼리 문자열. 경로는 경로 틀만.
 7. 예외 메시지(`str(exc)`), 예외 노트(`__notes__`), 연결된 예외(`__cause__`, `__context__`)의 메시지.
+8. 카카오 값(`contracts/auth.md` "공통": 인가 코드, state, 카카오 토큰, 카카오 회원번호, `kakao_hash`, `KAKAO_CLIENT_SECRET`)과 `KAKAO_REST_API_KEY` 값(#30).
 - 예외: 시즌 id는 **이벤트 줄**의 `season_id` 값으로만 나온다. 다른 줄에는 없다(결정 문서 2-2 a).
 
 ## 등급 규칙
@@ -160,14 +161,14 @@
 |---|---|---|
 | `invite_opened` | `GET /invites/{code}` `200` | `season_id`(시즌 UUID 문자열), `season_phase`(`"before_reveal"` 또는 `"after_reveal"`), `signed_in`(bool) |
 | `otp_requested` | `POST /auth/otp/request` `202` | 없음 |
-| `login_succeeded` | `POST /auth/otp/verify` `200` | `is_new_user`(bool, 응답 본문 값과 같음) |
+| `login_succeeded` | `POST /auth/otp/verify` `200`, `POST /auth/kakao/login` `200`(#30) | `is_new_user`(bool, 응답 본문 값과 같음), `method`(`"phone"` 또는 `"kakao"`, 응답 `user.login_method`와 같음, #30) |
 | `nickname_set` | `POST /me/profile` `201`, `PUT /me/nickname` `200` | `first_time`(bool) |
 | `season_created` | `POST /seasons` `201` | `season_id` |
 | `answer_written` | `POST /invites/{code}/answers` `201` | `season_id`, `question_phase`(그 질문의 `answer_phase`: `"before_reveal"` 또는 `"after_reveal"`) |
 | `answer_edited` | `PATCH /answers/{answer_id}` `200`(본문 고치기, 나만 보기, 다시 남기기, 저장 모두. #76 3덩어리) | `season_id`(그 답의 질문이 속한 시즌) |
 | `answer_deleted` | `DELETE /answers/{answer_id}` `204` | `season_id`(지운 답의 질문이 속한 시즌) |
 | `reveal_seen` | `POST /invites/{code}/reveal-seen` `201`(처음 기록, #76 3덩어리) | `season_id`. 이미 기록이 있어 처음 시각을 지킨 `200`에서는 남지 않는다 |
-| `account_deleted` | `POST /me/delete` `204` | 없음 |
+| `account_deleted` | `POST /me/delete` `204`, `POST /me/delete/kakao` `204`(#30) | 없음 |
 
 - 값 규칙
   - `season_id`: 그 시즌의 UUID 문자열(소문자, 하이픈 있는 36자). 응답·DB의 시즌 id와 같다.

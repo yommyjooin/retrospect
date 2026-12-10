@@ -4,6 +4,7 @@
 // 번호·인증번호는 요청 본문으로만 보낸다. 주소·콘솔·기기 저장소에 남기지 않는다(web-client-auth.md 2-6).
 import {
 	send,
+	type AuthUserWire,
 	type IconCandidatesWire,
 	type IconWire,
 	type LoginCodeSentWire,
@@ -26,7 +27,7 @@ export type RequestCodeResult =
 	| { kind: 'failed' };
 
 export type VerifyCodeResult =
-	| { kind: 'ok'; userId: string; isNewUser: boolean }
+	| { kind: 'ok'; user: AuthUserWire; isNewUser: boolean }
 	| { kind: 'invalid_code' }
 	| { kind: 'invalid_phone' }
 	| { kind: 'wait'; wait: Wait }
@@ -57,6 +58,11 @@ export type IconCandidatesResult =
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
+/** 계정 모양 세 칸만 옮긴다(본문의 다른 값, 예: token은 싣지 않는다) */
+export function pickUser(u: AuthUserWire): AuthUserWire {
+	return { id: u.id, phone: u.phone, login_method: u.login_method };
+}
+
 const waitOf = (endpoint: 'POST /auth/otp/request' | 'POST /auth/otp/verify', retryAfter: number | null): Wait => ({
 	kind: waitKind(endpoint, retryAfter),
 	seconds: retryAfter ?? FALLBACK_WAIT_SEC
@@ -82,7 +88,7 @@ export async function requestCode(phone: string): Promise<RequestCodeResult> {
 export async function verifyCode(phone: string, code: string): Promise<VerifyCodeResult> {
 	const api = await startSession();
 	const res = await send<WebLoginResultWire>(api, 'POST', '/auth/otp/verify', { body: { phone, code } });
-	if (res.ok) return { kind: 'ok', userId: res.data.user.id, isNewUser: res.data.is_new_user };
+	if (res.ok) return { kind: 'ok', user: pickUser(res.data.user), isNewUser: res.data.is_new_user };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 429) return { kind: 'wait', wait: waitOf('POST /auth/otp/verify', res.retryAfter) };
 	if (res.error === 'invalid_code') return { kind: 'invalid_code' };

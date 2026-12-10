@@ -7,8 +7,40 @@
 // - 번호 끝자리 1111: 쓰던 번호(닉네임 전). (#89)
 // - 번호 끝자리 4201·4202·4203: 받기 429(42·1800·86400초). (#89)
 // - 로그인(POST /auth/otp/verify): X-Client: web이면 본문에 token 없음(웹 세션), 없으면 token 있음(앱 모양). (#80)
+// - 카카오 start의 authorize_url은 같은 출처 개발용 화면 /dev/kakao(VITE_DEMO_ROUTES=1)다. 거기서 결과(새 계정·쓰던 계정·다른 계정·취소·카카오 오류·state 틀림·코드 거절·503)를 고른다. (#30)
+// - 카카오 code mock-new: 새 카카오 계정(닉네임 전). mock-known: 쓰던 카카오 계정(닉네임 "귤빛"). mock-other: 다른 카카오 계정. (#30)
+// - 카카오 code mock-expired: 400 invalid_code. mock-down: 503. state가 마지막 start와 다르거나 목적이 다르면 400 invalid_state. (#30)
 import { http, HttpResponse } from 'msw';
-import { body, err, icon, state, unauthorized } from './state';
+import { body, carryForKakao, err, icon, state, unauthorized } from './state';
+
+/** 모의 카카오 회원(code → 회원번호 자리, 닉네임·아이콘) */
+const KAKAO_MEMBERS: Record<string, { member: string; userId: string; nickname: string | null }> = {
+	'mock-new': { member: 'new', userId: '0b7d2c1e-0000-4000-8000-0000000000dd', nickname: null },
+	'mock-known': { member: 'known', userId: '0b7d2c1e-0000-4000-8000-0000000000bb', nickname: '귤빛' },
+	'mock-other': { member: 'other', userId: '0b7d2c1e-0000-4000-8000-0000000000cc', nickname: null }
+};
+
+/** 카카오 엔드포인트 공통: state 대조(쿠키 흉내)와 코드 판정. 응답마다 state를 지운다(한 번만 쓴다) */
+export function checkKakao(
+	b: Record<string, unknown>,
+	purpose: 'login' | 'account_delete'
+): { ok: true; member: string; userId: string; nickname: string | null } | { ok: false; res: Response } {
+	const saved = state.kakaoState;
+	state.kakaoState = null;
+	if (!saved || typeof b.state !== 'string' || b.state !== saved.state || saved.purpose !== purpose)
+		return { ok: false, res: err(400, 'invalid_state') };
+	if (typeof b.code !== 'string' || b.code === '' || b.code === 'mock-expired') return { ok: false, res: err(400, 'invalid_code') };
+	if (b.code === 'mock-down') return { ok: false, res: err(503, 'unavailable') };
+	const m = KAKAO_MEMBERS[b.code];
+	if (!m) return { ok: false, res: err(400, 'invalid_code') };
+	return { ok: true, ...m };
+}
+
+const authUser = () => ({
+	id: state.userId,
+	phone: state.loginMethod === 'kakao' ? null : state.maskedPhone,
+	login_method: state.loginMethod
+});
 
 const digitsOf = (v: unknown) => (typeof v === 'string' ? v.replace(/\D/g, '') : '');
 const isMobile = (d: string) => /^01[016789]\d{7,8}$/.test(d);
@@ -17,7 +49,7 @@ export const authHandlers = [
 	http.get('*/health', () => HttpResponse.json({ status: 'ok' })),
 
 	http.get('*/auth/me', () =>
-		state.loggedIn ? HttpResponse.json({ user: { id: state.userId, phone: '010-****-0000' } }) : unauthorized()
+		state.loggedIn ? HttpResponse.json({ user: authUser() }) : unauthorized()
 	),
 	http.post('*/auth/logout', () => {
 		if (!state.loggedIn) return unauthorized();
@@ -40,6 +72,9 @@ export const authHandlers = [
 		if (b.code !== '123456') return err(400, 'invalid_code');
 		const tail = d.slice(-4);
 		state.loggedIn = true;
+		state.loginMethod = 'phone';
+		state.maskedPhone = `010-****-${tail}`;
+		state.kakaoMember = null;
 		state.nickname = tail === '0000' ? '털실' : null;
 		state.icon = tail === '0000' ? icon(1, 1, 2) : null;
 		state.mine = [];
@@ -51,10 +86,40 @@ export const authHandlers = [
 		// 계약 auth "웹 세션": 웹 요청(X-Client: web)은 본문에 token이 없다(세션은 쿠키). 그 밖은 앱 모양(token 있음).
 		const login = {
 			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
-			user: { id: state.userId, phone: `010-****-${tail}` },
+			user: authUser(),
 			is_new_user: tail !== '0000' && tail !== '1111'
 		};
 		const web = request.headers.get('X-Client') === 'web';
 		return HttpResponse.json(web ? login : { token: 'mock-token-not-for-web', ...login });
+	}),
+	http.post('*/auth/kakao/start', async ({ request }) => {
+		const purpose = (await body(request)).purpose;
+		if (purpose !== 'login' && purpose !== 'account_delete') return err(400, 'invalid_body');
+		const st = `mock-state-${Math.random().toString(36).slice(2, 10)}`;
+		state.kakaoState = { state: st, purpose };
+		carryForKakao();
+		const back = new URL('/dev/kakao', globalThis.location?.origin ?? 'http://localhost:5173');
+		back.searchParams.set('state', st);
+		return HttpResponse.json({ authorize_url: back.toString() });
+	}),
+	http.post('*/auth/kakao/login', async ({ request }) => {
+		const r = checkKakao(await body(request), 'login');
+		if (!r.ok) return r.res;
+		state.loggedIn = true;
+		state.userId = r.userId;
+		state.loginMethod = 'kakao';
+		state.maskedPhone = null;
+		state.kakaoMember = r.member;
+		state.nickname = r.nickname;
+		state.icon = r.nickname ? icon(4, 2, 5) : null;
+		state.mine = [];
+		state.batches = 0;
+		state.candidatesLimited = false;
+		state.iconTakenOnce = false;
+		return HttpResponse.json({
+			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+			user: authUser(),
+			is_new_user: r.member !== 'known'
+		});
 	})
 ];

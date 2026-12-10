@@ -120,8 +120,9 @@ def test_login_200_leaves_one_login_succeeded_whose_is_new_user_matches_the_body
             r = w.verify(phone, code)
         assert r.status_code == 200, r.text
         e = assert_one_event(cap, "login_succeeded")
-        assert set(e) == EVENT_BASE_KEYS | {"is_new_user"}
+        assert set(e) == EVENT_BASE_KEYS | {"is_new_user", "method"}  # `method`는 #30
         assert e["is_new_user"] is r.json()["is_new_user"]
+        assert e["method"] == r.json()["user"]["login_method"] == "phone"
         assert (e["platform"], e["server_build"]) == ("other", "rev-login")
         seen.append(e["is_new_user"])
         w.clock.advance(MINUTE)
@@ -140,6 +141,7 @@ def test_web_login_200_leaves_login_succeeded_with_platform_web(
     e = assert_one_event(cap, "login_succeeded")
     assert e["platform"] == "web"
     assert e["is_new_user"] is r.json()["is_new_user"] is True
+    assert e["method"] == "phone"
 
 
 @pytest.mark.parametrize("case", ["wrong_code", "malformed_code", "csrf_bad_origin"])

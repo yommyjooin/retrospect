@@ -113,15 +113,32 @@
             "title": "Id",
             "type": "string"
           },
-          "phone": {
-            "description": "가린 번호(`mask_phone`)",
-            "title": "Phone",
+          "login_method": {
+            "description": "로그인 방법(#30)",
+            "enum": [
+              "phone",
+              "kakao"
+            ],
+            "title": "Login Method",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "가린 번호(`mask_phone`). 카카오 계정은 null",
+            "title": "Phone"
           }
         },
         "required": [
           "id",
-          "phone"
+          "phone",
+          "login_method"
         ],
         "title": "AuthUser",
         "type": "object"
@@ -461,6 +478,21 @@
           "answer_phase"
         ],
         "title": "InviteSeasonQuestion",
+        "type": "object"
+      },
+      "KakaoStarted": {
+        "additionalProperties": false,
+        "properties": {
+          "authorize_url": {
+            "description": "카카오 인가 주소. 전체 페이지로 이동한다",
+            "title": "Authorize Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorize_url"
+        ],
+        "title": "KakaoStarted",
         "type": "object"
       },
       "LoginCodeSent": {
@@ -1264,6 +1296,156 @@
           }
         },
         "summary": "Edit"
+      }
+    },
+    "/auth/kakao/login": {
+      "post": {
+        "description": "카카오에서 돌아온 `code`·`state`로 로그인한다. 성공하면 세션 쿠키(웹 요청만 받는다).",
+        "operationId": "kakao_login_auth_kakao_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {
+                    "description": "카카오가 돌려준 인가 코드",
+                    "title": "Code",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "카카오가 돌려준 state",
+                    "title": "State",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "state"
+                ],
+                "title": "KakaoCallbackRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebLoginResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_state`, `invalid_code`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Kakao Login"
+      }
+    },
+    "/auth/kakao/start": {
+      "post": {
+        "description": "카카오 인가 주소와 state 쿠키. DB를 읽거나 쓰지 않고 카카오에 HTTP 요청을 보내지 않는다.",
+        "operationId": "kakao_start_auth_kakao_start_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "purpose": {
+                    "description": "state를 쓸 엔드포인트",
+                    "enum": [
+                      "login",
+                      "account_delete"
+                    ],
+                    "title": "Purpose",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "purpose"
+                ],
+                "title": "KakaoStartRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KakaoStarted"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Kakao Start"
       }
     },
     "/auth/logout": {
@@ -2387,6 +2569,16 @@
             },
             "description": "`forbidden`"
           },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`wrong_login_method`"
+          },
           "429": {
             "content": {
               "application/json": {
@@ -2418,6 +2610,104 @@
           }
         },
         "summary": "Delete"
+      }
+    },
+    "/me/delete/kakao": {
+      "post": {
+        "description": "카카오 계정의 다시 확인과 삭제(contracts/accounts-delete.md `POST /me/delete/kakao`).\n\n준비 안 됨·카카오 꺼짐 503 → CSRF 403(인증 출처와 상관없이) → 그 뒤 모든 응답에 state 쿠키\n지우기.",
+        "operationId": "delete_kakao_me_delete_kakao_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "code": {
+                    "description": "카카오가 돌려준 인가 코드",
+                    "title": "Code",
+                    "type": "string"
+                  },
+                  "state": {
+                    "description": "카카오가 돌려준 state",
+                    "title": "State",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "code",
+                  "state"
+                ],
+                "title": "KakaoDeleteRequest",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_state`, `invalid_code`, `kakao_mismatch`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`wrong_login_method`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Delete Kakao"
       }
     },
     "/me/delete/otp": {
@@ -2462,6 +2752,16 @@
               }
             },
             "description": "`forbidden`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`wrong_login_method`"
           },
           "429": {
             "content": {

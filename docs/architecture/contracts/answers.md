@@ -17,7 +17,7 @@
 ## 실행 환경
 
 - `create_app`, `clock`, 준비 실패 `503`, 처리 중 DB 오류 `503`은 seasons 계약과 같다. 이 계약의 모든 시간 규칙(공개 전·공개, `created_at`)은 `clock()`으로 판단한다. DB의 `now()`를 쓰지 않는다.
-- 공개 전 = `clock() < reveal_at`. 공개 = `clock() >= reveal_at`. 공개일과 정확히 같은 시각은 공개다.
+- 공개 전 = `clock() < reveal_at`. 공개 = `clock() >= reveal_at`. 공개일과 정확히 같은 시각은 공개다. 고정된 시즌(`roster_fixed_at` 있음)은 `clock()`과 상관없이 공개로 본다(#173, `contracts/reveal-job.md`).
 
 ## 용어 (이 계약 안에서)
 
@@ -47,7 +47,7 @@
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나(나만 보는 답 포함).
 - (#176, C-169b) 답이 있는 질문 행은 지울 수 없다: FK `answers.question_id → questions.id`는 `ON DELETE RESTRICT`다(전에는 `CASCADE`). 그래서 답이 있는 질문의 시즌 행도 지울 수 없다(`questions.season_id`의 `CASCADE`가 막힌다). 이 계약과 계정 삭제 계약의 어느 경로도 답 행이 남은 질문·시즌 행을 지우지 않는다(계정 삭제는 내 답을 먼저 지우고, 남의 답이 남은 시즌은 지우지 않는다).
-- (#176) 마이그레이션 `0013`(리비전 id `"0013"`, `down_revision` `"0012"`, #172의 `0012_season_question_set` 다음): 위 FK를 `RESTRICT`로 바꾸고 `seasons.deleted_at`(seasons 계약)을 더한다. 기존 행은 `deleted_at = NULL`. `downgrade`는 FK를 `CASCADE`로 되돌리고 `deleted_at`을 지운다. 지운 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(지운 시즌이 다시 열리지 않게).
+- (#176) 마이그레이션 `0015`(리비전 id `"0015"`, `down_revision` `"0014"`, #173의 `0014_ornament_rosters` 다음. 머지 순서대로 번호를 미뤘다): 위 FK를 `RESTRICT`로 바꾸고 `seasons.deleted_at`(seasons 계약)을 더한다. 기존 행은 `deleted_at = NULL`. `downgrade`는 FK를 `CASCADE`로 되돌리고 `deleted_at`을 지운다. 지운 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(지운 시즌이 다시 열리지 않게).
 - (#76 3덩어리) `Answer.is_private: bool` — NOT NULL, ORM 기본값과 DB `server_default` 모두 `false`. 답 작성은 늘 `false`로 만든다(처음부터 나만 보는 답으로 쓰는 길은 없다, flows ❓Q3-6 추천).
 - (#76 3덩어리) `Answer.created_at`은 처음 남긴 시각이다. 본문 고치기, 나만 보기, 다시 남기기, 저장 어느 것도 바꾸지 않는다(flows C-63, Q7-11).
 - (#76 3덩어리) **연출 본 기록** 표 `reveal_seen`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `seen_at`(시간대 있는 시각, NOT NULL). 기본 키 `(season_id, user_id)`. 행은 `POST /invites/{code}/reveal-seen`만 만들고, 이 계약의 어느 엔드포인트도 고치거나 지우지 않는다(답을 모두 지워도 남는다). 계정·시즌이 지워지면 함께 지워진다.
@@ -297,6 +297,7 @@
   - 볼 수 있는 계정이 아니면 보는 계정의 답만 준다(`"mine"`, #176). 답이 없는 계정에게는 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두). 공개 전에 모든 답을 나만 보기로 바꾼 채 공개 시각을 넘긴 계정은 자기 답(나만 보는 답)만 받는다(Q0-169f: "내 답은 그대로").
   - 공개 전: 보는 계정의 답만 준다(나만 보는 답 포함). 다른 계정의 답 행(`id`, `question_id`, `author_nickname`, `created_at`)은 주지 않는다. 보는 계정이 시즌 주인이어도 같다(12-04 대표 결정 Q2-5).
   - 공개(#76 3덩어리): 보는 계정의 답 모두(나만 보는 답 포함)와 다른 계정의 남긴 답. 다른 계정의 나만 보는 답은 행째 주지 않는다(보는 계정이 시즌 주인이어도). 주는 답은 모두 `body`가 있다.
+  - 고정된 시즌(#173, `contracts/reveal-job.md`)은 공개다(`answer_list_scope`의 `revealed`가 참). 목록은 잠금 없이 읽은 `roster_fixed_at`도 쓸 수 있다(공개 전으로 잘못 보는 쪽은 덜 보여 줄 뿐이다).
   - 공개 전·공개 판단(#172, seasons 계약 `PUT /seasons/{season_id}/reveal-at`): 잠금 없이 읽은 `reveal_at`으로 공개 전이면 그대로 공개 전이다(바꾼 공개일은 늘 지금 + 1시간 이후라 이 판단이 뒤집히지 않는다). 공개로 보이면 그 시즌의 공개일 바꾸기와 같은 잠금 아래에서 `reveal_at`·열람 범위·주인을 다시 읽어 다시 판단한다(공개 전으로 돌아갔으면 공개 전, `private`이고 주인이 아니면 `404`). 공개 직전 목록 요청이 잠금을 잡지 않아 공개일 바꾸기를 막지 않는다(db-reviewer 12-07: 늘 잠그면 공개일 부하에서 바꾸기가 `statement_timeout`에 걸린다). 판정: 공개 직전에 받아들여진 공개일 바꾸기가 커밋되기를 기다리는 동안 들어온 목록 요청은 새 `reveal_at`으로 판단한다(바꾼 값이 아직 공개 전이면 남의 답 본문을 주지 않는다).
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
 - 새지 않는 것(판정 기준): 아래 세 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 해당 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
@@ -335,7 +336,7 @@
   4. 보는 계정의 `nickname`이 `NULL`이면 `409 nickname_required`
   5. `question_id`가 문자열 UUID가 아니거나 이 시즌의 질문이 아니면 `400 invalid_question`
   6. `body`: 문자열이어야 하고, 앞뒤 공백을 제거한 값이 1–2000자, 금지 글자 없음. 아니면 `400 invalid_answer_body`. 저장은 공백을 제거한 값.
-  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 받는다(#76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`).
+  7. 답 받는 기간(`write_problem`): 공개 뒤 질문인데 공개 전이면 `409 question_not_open`. 공개 전 질문은 공개 후에도 받는다(#76 3덩어리, 12-02·12-05 D. 전에는 `409 question_closed`). 고정된 시즌(#173)은 공개로 보고, 이 판단은 시즌 잠금 아래에서 한다. 그래서 고정된 시즌의 공개 뒤 질문은 `clock() < reveal_at`이어도 받고, 공개 전 질문도 받는다(12-10 대표 결정 A: 명단 고정 뒤의 쓰기는 명단을 바꾸지 않는다, `contracts/reveal-job.md`).
   8. 공개 뒤 질문인데 보는 계정이 볼 수 있는 계정이 아니면 `403 not_participant`(`write_problem`).
   9. 보는 계정이 이 질문에 이미 답이 있으면 `409 already_answered`(나만 보는 답이어도. 화면은 다시 남기기·고치기로 연다).
   10. 이 시즌의 답이 이미 1000개면 `409 season_full`(나만 보는 답도 센다).
@@ -354,7 +355,7 @@
 - 요청: `{"body"?: str, "is_private"?: bool}`. 둘 중 하나 이상. 다른 키는 무시한다.
   - 고쳐 남기기(남긴 답): `{"body"}`. 나만 보기: `{"is_private": true}`(고친 글을 함께 저장하려면 `body`도). 다시 남기기: `{"is_private": false}`(고친 글로 다시 남기려면 `body`도). 저장(나만 보는 답): `{"body"}`.
 - 검사 순서(⑤⑥은 #176): ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body`: 본문이 JSON 객체가 아니거나 깨졌음, `body`·`is_private` 키가 둘 다 없음, 또는 `is_private` 키가 있는데 JSON `true`/`false`가 아님(`0`, `1`, `"true"`, `null` 등) ④ `body` 키가 있으면 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ `is_private` 키가 있으면 `private_change_problem`(혼자 시즌이고 지금 값과 다름) → `409 solo_season` ⑥ `is_private: true`이고 그 답이 지금 보이는 답이면 `hide_problem` → `409 last_visible_answer`. 거절된 요청은 `body`도 바꾸지 않는다.
-- 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(12-04 Q2-2·Q3-4, 12-05 D. 전에는 공개 뒤 질문의 답이거나 공개면 `409 answer_locked`). ⑤⑥에 걸리는 것만 거절한다. 고쳐 남기기(`body`만)와 다시 남기기(링크 시즌)는 마지막 보이는 답이어도 받는다(diary.md "공개 후 마지막 보이는 답").
+- 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(12-04 Q2-2·Q3-4, 12-05 D. 전에는 공개 뒤 질문의 답이거나 공개면 `409 answer_locked`). ⑤⑥에 걸리는 것만 거절한다. 고쳐 남기기(`body`만)와 다시 남기기(링크 시즌)는 마지막 보이는 답이어도 받는다(diary.md "공개 후 마지막 보이는 답"). 고정된 시즌(#173)의 답도 받는다. 처리는 그 답의 시즌 행 잠금(`FOR KEY SHARE`) 아래에서 해, 공개일 예약 작업의 명단 고정과 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
 - 지운 시즌(#176)의 답도 받는다(다이어리에서 고치기). 지운 시즌에는 `hide_problem`이 들지 않는다(C-176a: 이 규칙이 지키는 읽기 자격이 지운 시즌에는 없다. 막으면 지울 길이 계정 삭제뿐이다).
 - 성공: `200 {"answer": AnswerItem}`(바뀐 뒤 값). 한 트랜잭션으로: `body` 키가 있으면 본문을 그 값(앞뒤 공백 제거)으로, `is_private` 키가 있으면 `Answer.is_private`를 그 값으로 바꾼다. 이미 같은 값이어도 `200`이다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 바뀐 값은 그다음 요청부터 모든 엔드포인트에 보인다: 공개 후 남긴 답을 고치면 볼 수 있는 계정이 바로 새 본문을 읽고, 나만 보기로 바꾸면 그 답은 쓴 계정 말고 누구의 답 목록에도 나오지 않고, 다시 남기면 다시 나온다(`created_at` 그대로라 목록 순서도 그대로).
@@ -366,7 +367,7 @@
 ### `DELETE /answers/{answer_id}`
 
 - 검사 순서: ① `401` ② `404 not_found`(PATCH와 같은 규칙) ③ 그 답이 보이는 답이면 `hide_problem` → `409 last_visible_answer`(#176, 12-07 #169. 지우지 않는다).
-- 그 밖에는 공개 전후, 질문 종류, 나만 보는 답인지, 지운 시즌인지와 상관없이 받는다(#76 3덩어리, flows Q6-8·12-06 7차 "다이어리 답 지우기". 전에는 공개면 `409 answer_locked`). 나만 보는 답은 언제든 지운다(보이는 답 수가 줄지 않는다). 동시성은 `PATCH`의 계정 × 시즌 규칙과 같다.
+- 그 밖에는 공개 전후, 질문 종류, 나만 보는 답인지, 지운 시즌인지와 상관없이 받는다(#76 3덩어리, flows Q6-8·12-06 7차 "다이어리 답 지우기". 전에는 공개면 `409 answer_locked`). 나만 보는 답은 언제든 지운다(보이는 답 수가 줄지 않는다). 동시성은 `PATCH`의 계정 × 시즌 규칙과 같다. 고정된 시즌(#173)도 같다. PATCH와 같은 시즌 잠금 아래에서 지운다(명단 고정 뒤에 지운 답은 명단을 바꾸지 않는다, `contracts/reveal-job.md`).
 - 계정 삭제(`contracts/accounts-delete.md`)는 이 규칙과 상관없이 내 답을 모두 지운다.
 - 성공: `204`. 그 답 행이 지워진다. 본문은 어디에도 남지 않는다. 공개 전에 그 시즌의 답을 모두 지운 계정은 그다음 요청부터 참여자가 아니다(12-07 #169, 아래 "경계와 오류"). 연출 본 기록은 남는다.
 
@@ -375,7 +376,7 @@
 공개일 연출을 연 순간 웹이 보낸다. 연출은 계정마다 한 번이고(12-04 Q6-3), 연출을 연 순간 본 것으로 친다(12-06 12차). 연출 다시 보기는 이 요청을 보내지 않고 기록을 바꾸지 않는다.
 
 - 요청 본문은 보지 않는다.
-- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙: 혼자 시즌은 그 주인에게만 찾아진다, #172) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`, 볼 수 있는 계정이 아니면 `403 not_participant`.
+- 검사 순서: 인증(`401`, "공통"), `code`(`404`, 시즌 요약과 같은 규칙: 혼자 시즌은 그 주인에게만 찾아진다, #172) → `reveal_seen_problem`: 공개 전이면 `409 not_revealed`(고정된 시즌은 공개, #173), 볼 수 있는 계정이 아니면 `403 not_participant`.
 - 성공:
   - 이 시즌과 보는 계정의 `reveal_seen` 행이 없으면 `seen_at = clock()`으로 만들고 `201 {"reveal_seen_at": str}`(그 값).
   - 이미 있으면 바꾸지 않고 `200 {"reveal_seen_at": str}`(처음 기록한 값).
