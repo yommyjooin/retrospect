@@ -369,8 +369,8 @@ export async function installApi(page: Page, options: FakeApiOptions = {}): Prom
 // --- 본문 모양 검사(계약 "요청 본문") ---
 
 const TOP_KEYS = new Set(['platform', 'build', 'signed_in', 'items']);
-/** 계약 "build 모양"(#209) */
-const BUILD_SHAPES = [/^[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,7}$/, /^(?=[0-9]*[a-f])[0-9a-f]{7}$/];
+/** 계약 "build 모양"(#209): a-f가 하나 이상인 7글자 커밋 해시 */
+const BUILD_SHAPES = [/^(?=[0-9]*[a-f])[0-9a-f]{7}$/];
 const ITEM_KEYS: Record<string, Set<string>> = {
 	page_view: new Set(['type', 'route']),
 	web_vital: new Set(['type', 'route', 'name', 'value']),
@@ -404,9 +404,8 @@ export function expectContractShape(r: Report): void {
 	const b = r.body as Record<string, unknown>;
 	for (const k of Object.keys(b)) expect(TOP_KEYS.has(k), `계약 밖의 최상위 키 ${k}`).toBe(true);
 	expect(b['platform'], where).toBe('web');
-	// 계약 "build 모양"(#209): 날짜와 커밋, 또는 a-f가 하나 이상인 7글자 커밋 해시.
 	const build = String(b['build']);
-	expect(BUILD_SHAPES.some((re) => re.test(build)), `build는 "build 모양" 둘 중 하나: ${where}`).toBe(true);
+	expect(BUILD_SHAPES.some((re) => re.test(build)), `build는 "build 모양"(7글자 커밋 해시): ${where}`).toBe(true);
 	expect(typeof b['build'], where).toBe('string');
 	if ('signed_in' in b) expect(typeof b['signed_in'], `signed_in은 bool: ${where}`).toBe('boolean');
 	const items = b['items'];

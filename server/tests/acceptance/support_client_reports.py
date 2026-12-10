@@ -81,12 +81,9 @@ ALL_REASONS = (
 )
 SOURCES = frozenset({"onerror", "unhandledrejection", "handle_error", "api"})
 VITALS = frozenset({"LCP", "INP", "CLS", "FCP", "TTFB"})
-# 계약 "build 모양"(#209): 둘 중 하나와 전체가 같을 때만 남는다.
+# 계약 "build 모양"(#209): 이 모양과 전체가 같을 때만 남는다.
 # `fullmatch`라 끝 줄바꿈도 맞지 않는다.
-BUILD_SHAPES = (
-    re.compile(r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,7}"),
-    re.compile(r"(?=[0-9]*[a-f])[0-9a-f]{7}"),
-)
+BUILD_SHAPES = (re.compile(r"(?=[0-9]*[a-f])[0-9a-f]{7}"),)
 REQUEST_ID = re.compile(r"[0-9a-f]{32}")
 
 COMMON_REPORT_KEYS = COMMON_KEYS | {
@@ -111,7 +108,7 @@ _ips = itertools.count(1)
 
 
 def is_build_shape(value: str) -> bool:
-    """계약 "build 모양" 둘 중 하나와 전체가 같은가."""
+    """계약 "build 모양"과 전체가 같은가."""
     return any(shape.fullmatch(value) for shape in BUILD_SHAPES)
 
 
@@ -171,7 +168,7 @@ def report(*items: object, **top: object) -> dict[str, Any]:
     """
     body: dict[str, Any] = {
         "platform": "web",
-        "build": "2026.12.20-a1b2c3",
+        "build": "a1b2c3d",
         "signed_in": False,
         "items": list(items),
     }

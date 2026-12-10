@@ -1,9 +1,8 @@
 """계약: `contracts/client-reports.md` "build 모양 (#209)", "요청 본문" `build` 행, "남기는 값"의
 `build` 열, "경계와 오류"의 `build` 예시.
 
-- `build`는 둘 중 하나와 **전체가 같을 때만** 그 값으로 남는다:
-  날짜와 커밋 `^[0-9]{4}\\.[0-9]{2}\\.[0-9]{2}-[0-9a-f]{6,7}$`,
-  커밋 해시 `^(?=[0-9]*[a-f])[0-9a-f]{7}$`(a-f가 하나 이상).
+- `build`는 커밋 해시 `^(?=[0-9]*[a-f])[0-9a-f]{7}$`(a-f가 하나 이상)와 **전체가 같을 때만**
+  그 값으로 남는다. 날짜 모양(`2026.12.20-a1b2c3`)은 없앴다(휴대폰 번호가 실린다).
 - 해시 길이를 고정해 숫자가 7자리를 넘을 수 없다(휴대폰 번호가 통째로 들어가지 못한다).
 - `$`는 문자열 끝이다(끝 줄바꿈 허용 안 함). 숫자는 ASCII `0-9`다.
 - 맞지 않거나 문자열이 아니거나 없으면 `"unknown"`이다. 항목은 버리지 않는다.
@@ -50,8 +49,8 @@ def build_of(app: ReportsApp, value: object) -> str:
 
 @pytest.mark.parametrize(
     "value",
-    ["2026.12.20-a1b2c3", "2026.12.20-a1b2c3d", "a1b2c3d"],
-    ids=["date_and_commit_6", "date_and_commit_7", "commit_hash"],
+    ["a1b2c3d", "0a1b2c3"],
+    ids=["commit_hash", "commit_hash_leading_zero"],
 )
 def test_contract_example_builds_are_kept_as_they_are(reports: ReportsApp, value: str) -> None:
     assert build_of(reports, value) == value
@@ -62,18 +61,22 @@ def test_contract_example_builds_are_kept_as_they_are(reports: ReportsApp, value
     [
         "01012345678",
         "01012345678a",
+        "2026.12.20-a1b2c3",
+        "0101.23.45-678abcd",
         "2026.12.20-01012345678",
         "0101234567800",
         "1765324800000",
         "K7MQ-XP2R",
         "1234567",
         "a1b2c3d4",
-        "2026.12.20-a1b2c3\n",
+        "a1b2c3d\n",
         "a" * 41,
     ],
     ids=[
         "phone",
         "phone_with_hex_letter",
+        "date_and_commit",
+        "phone_in_date_shape",
         "date_with_phone",
         "phone_13_digits",
         "sveltekit_version_13_digits",
@@ -88,42 +91,44 @@ def test_contract_example_builds_become_unknown(reports: ReportsApp, value: str)
     assert build_of(reports, value) == "unknown"
 
 
-# ---------------------------------------------------------------- 날짜와 커밋
+# ---------------------------------------------------------------- 날짜 모양(없앰)
 
 
 @pytest.mark.parametrize(
-    ("value", "kept"),
+    "value",
     [
-        ("2026.12.20-a1b2c3", True),
-        ("2026.12.20-a1b2c3d", True),
-        ("2026.12.20-123456", True),
-        ("2026.12.20-1234567", True),
-        ("0000.00.00-abcdef", True),
-        ("2026.12.20-a1b2c", False),
-        ("2026.12.20-a1b2c3d4", False),
-        ("2026.12.20-a1b2c3d4e5f6", False),
-        ("2026.12.20-01012345678", False),
-        ("2026.12.20-A1B2C3", False),
-        ("2026.12.20-a1b2g3", False),
-        ("2026-12-20-a1b2c3", False),
-        ("2026.12.20.a1b2c3", False),
-        ("2026.12.20a1b2c3", False),
-        ("26.12.20-a1b2c3", False),
-        ("2026.1.20-a1b2c3", False),
-        ("2026.12.2-a1b2c3", False),
-        ("20261.12.20-a1b2c3", False),
-        ("2026.12.20-a1b2c3\n", False),
-        ("\n2026.12.20-a1b2c3", False),
-        (" 2026.12.20-a1b2c3", False),
-        ("2026.12.20-a1b2c3 ", False),
-        ("2026.12.20-a1b2c3_x", False),
-        ("2026.12.20-a1b2c3-01012345678", False),
-        (FW2 + FW0 + FW2 + FW6 + ".12.20-a1b2c3", False),
-        (AR2 + AR0 + AR2 + AR6 + ".12.20-a1b2c3", False),
+        "2026.12.20-a1b2c3",
+        "2026.12.20-a1b2c3d",
+        "0101.23.45-678abcd",
+        "2026.12.20-123456",
+        "2026.12.20-1234567",
+        "0000.00.00-abcdef",
+        "2026.12.20-a1b2c",
+        "2026.12.20-a1b2c3d4",
+        "2026.12.20-a1b2c3d4e5f6",
+        "2026.12.20-01012345678",
+        "2026.12.20-A1B2C3",
+        "2026.12.20-a1b2g3",
+        "2026-12-20-a1b2c3",
+        "2026.12.20.a1b2c3",
+        "2026.12.20a1b2c3",
+        "26.12.20-a1b2c3",
+        "2026.1.20-a1b2c3",
+        "2026.12.2-a1b2c3",
+        "20261.12.20-a1b2c3",
+        "2026.12.20-a1b2c3\n",
+        "\n2026.12.20-a1b2c3",
+        " 2026.12.20-a1b2c3",
+        "2026.12.20-a1b2c3 ",
+        "2026.12.20-a1b2c3_x",
+        "2026.12.20-a1b2c3-01012345678",
+        FW2 + FW0 + FW2 + FW6 + ".12.20-a1b2c3",
+        AR2 + AR0 + AR2 + AR6 + ".12.20-a1b2c3",
     ],
     ids=[
         "hex_6",
         "hex_7",
+        "phone_in_date",
         "hex_digits_only_6",
         "hex_digits_only_7",
         "zero_date",
@@ -150,8 +155,8 @@ def test_contract_example_builds_become_unknown(reports: ReportsApp, value: str)
         "arabic_indic_year",
     ],
 )
-def test_date_and_commit_build_shape(reports: ReportsApp, value: str, kept: bool) -> None:
-    assert build_of(reports, value) == (value if kept else "unknown")
+def test_a_date_and_commit_build_is_unknown(reports: ReportsApp, value: str) -> None:
+    assert build_of(reports, value) == "unknown"
 
 
 # ---------------------------------------------------------------- 커밋 해시
@@ -286,15 +291,13 @@ def _with_hex_letter(s: str) -> str:
     return s if any(c in "abcdef" for c in s) else s[:-1] + "a"
 
 
-shaped = st.one_of(
-    st.from_regex(r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,7}", fullmatch=True),
-    st.from_regex(r"[0-9a-f]{7}", fullmatch=True).map(_with_hex_letter),
-)
+shaped = st.from_regex(r"[0-9a-f]{7}", fullmatch=True).map(_with_hex_letter)
 # 예전 모양(#209 앞 판): 이제는 모두 "unknown"이어야 하는 값이 많이 섞인다.
 old_shaped = st.one_of(
     st.from_regex(r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,12}", fullmatch=True),
     st.from_regex(r"[0-9a-f]{7,40}", fullmatch=True).map(_with_hex_letter),
     st.from_regex(r"[0-9]{13}", fullmatch=True),
+    st.from_regex(r"[0-9]{4}\.[0-9]{2}\.[0-9]{2}-[0-9a-f]{6,7}", fullmatch=True),
 )
 near_miss = st.one_of(
     shaped.map(lambda s: s + "\n"),
@@ -312,7 +315,7 @@ near_miss = st.one_of(
     max_examples=200, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
 )
 @given(value=shaped)
-def test_any_build_in_one_of_the_two_shapes_is_kept(reports: ReportsApp, value: str) -> None:
+def test_any_build_in_the_hash_shape_is_kept(reports: ReportsApp, value: str) -> None:
     assert is_build_shape(value), value
     assert build_of(reports, value) == value
 
@@ -321,7 +324,7 @@ def test_any_build_in_one_of_the_two_shapes_is_kept(reports: ReportsApp, value: 
     max_examples=300, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture]
 )
 @given(value=near_miss)
-def test_a_build_is_kept_exactly_when_it_has_one_of_the_two_shapes(
+def test_a_build_is_kept_exactly_when_it_has_the_hash_shape(
     reports: ReportsApp, value: str
 ) -> None:
     got = build_of(reports, value)
