@@ -215,7 +215,10 @@
 					style:top="{bubbleTop(g, bubbleHeight)}px"
 				>
 					{#if bubble === 'invite'}
-						<p>{#each messages.inviteBubble(day) as line (line)}<span class="line">{line}</span>{/each}</p>
+						<p>
+							{#if !season.ownerNickname}<span class="line who">{messages.inviteOwnerless}</span>{/if}
+							{#each messages.inviteBubble(day) as line (line)}<span class="line">{line}</span>{/each}
+						</p>
 					{:else}
 						<p>{#each messages.entryHint as line (line)}<span class="line">{line}</span>{/each}</p>
 					{/if}
@@ -290,6 +293,11 @@
 	}
 	.line {
 		display: block;
+	}
+	/* 말하는 이 줄: 굵은 라벨, 색은 메타(system.md 4-1 본문·라벨 표) */
+	.who {
+		font: var(--t-label);
+		color: var(--tx-meta);
 	}
 	strong.line {
 		font: var(--t-body-strong);

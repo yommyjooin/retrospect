@@ -37,6 +37,8 @@ export interface InviteSeason {
 	 * 화면에 숫자로 보이지 않는다(flows 2 "없는 것").
 	 */
 	readonly peopleCount: number;
+	/** 시즌 주인 닉네임(계약 seasons InviteSeason.owner_nickname, #99). 주인이 없거나 닉네임이 없으면 null. 초대 말풍선 말하는 이 줄이 쓴다(#188) */
+	readonly ownerNickname: string | null;
 }
 
 export interface SeasonParticipant {
@@ -110,6 +112,7 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 		title: w.title,
 		revealAt: w.reveal_at,
 		peopleCount: Math.max(0, Math.floor(w.people_count)),
+		ownerNickname: w.owner_nickname ?? null,
 		questions: w.questions
 			.filter(hasText)
 			.sort((a, b) => a.position - b.position)

@@ -22,8 +22,8 @@ import {
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
-const LOAD_FAILED_TITLE = '트리를 불러오지 못했어요';
-const LINK_ERROR_TITLE = '이 링크로는 트리를 찾지 못했어요';
+const LOAD_FAILED_TITLE = '마당을 불러오지 못했어요';
+const LINK_ERROR_TITLE = '이 링크로는 마당을 찾지 못했어요';
 
 /** 칸 아래에 틀린 코드 문장 하나가 보이고, 칸 내용·주소는 그대로다 */
 async function expectWrongCode(page: Page, value: string): Promise<void> {

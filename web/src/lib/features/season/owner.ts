@@ -124,7 +124,8 @@ export function ownerYard(s: OwnedSeason): { season: InviteSeason; viewer: Seaso
 			questions: s.questions
 				.filter((q) => !q.archived)
 				.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.phase })),
-			peopleCount: 0
+			peopleCount: 0,
+			ownerNickname: null
 		},
 		// 연출 본 기록은 시즌 요약에만 있다(GET /seasons에 없음). 흐름 03이 주인 마당에서 쓸 때 요약을 받는다
 		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, ornamentRoster: null }
