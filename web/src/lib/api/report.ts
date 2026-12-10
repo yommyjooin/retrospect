@@ -22,7 +22,8 @@ export const FLUSH_BUDGET_BYTES = 60000;
 /** 보내지 않고 모아 두는 항목 수 상한. 넘으면 새 항목을 버린다(화면을 오래 떠나지 않을 때 메모리를 지킨다) */
 const MAX_PENDING = 200;
 
-const BUILD_RE = /^[A-Za-z0-9._-]{1,40}$/;
+// 계약 "build 모양" 하나: 커밋 해시 7글자(a-f 하나 이상)(#209)
+const BUILD_RE = /^(?=[0-9]*[a-f])[0-9a-f]{7}$/;
 const REQUEST_ID_RE = /^[0-9a-f]{32}$/;
 
 export interface PageViewItem {
@@ -190,7 +191,7 @@ type Pending =
 	| { readonly kind: 'landing'; readonly make: (route: string) => ReportItem };
 
 export interface ReportConfig {
-	/** 빌드 id. ^[A-Za-z0-9._-]{1,40}$가 아니면 "unknown" */
+	/** 빌드 id. 계약 "build 모양"과 다르면 "unknown" */
 	readonly build: string;
 	/** API 주소(config.ts API_BASE_URL) */
 	readonly baseUrl: string;

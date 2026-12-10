@@ -2,8 +2,9 @@
 
 `error` 항목의 `message`와 `stack`에 이 순서로 한다(그 뒤 자른다).
 1. 확장 프로그램 주소가 있으면(대소문자 구분 없이) 그 항목을 버린다. 다른 항목은 남긴다.
-2. 주소: `WEB_ORIGINS` 출처 + `/_app/` 경로는 쿼리·해시만 지우고 남긴다(그 주소와 위치에는
-   3-6 없음). `WEB_ORIGINS` 출처의 다른 경로는 `<self>`, 그 밖은 `<other>`.
+2. 주소: `WEB_ORIGINS` 출처 + "남기는 `/_app/` 경로"(#209)는 쿼리·해시만 지우고 남긴다(그 주소와
+   위치에는 3-6 없음). `WEB_ORIGINS` 출처의 다른 경로는 `<self>`, 그 밖은 `<other>`.
+   남기는 경로의 경계는 `test_client_reports_app_paths.py`가 본다.
    위치(`:줄:열`)는 남기고 6을 하지 않는다.
 3. `/i/`·`/invites/` 바로 뒤 경로 조각 → `<code>`.
 4. `Bearer` 뒤 값 → `<t>`, 영숫자·`_`·`-` 21글자 이상(숫자와 영문자를 하나 이상씩) → `<t>`.
@@ -35,6 +36,9 @@ from tests.acceptance.support_lines import capture_lines
 
 SITE = "https://retro.dogu.im"
 OTHER_SITE = "https://retro.example.com"
+# "남기는 `/_app/` 경로"(#209)에 맞는 빌드 파일 경로. 임의의 `/_app/` 경로는 이제 `<self>`다.
+APP_A = "/_app/immutable/entry/app.js"
+APP_B = "/_app/immutable/chunks/B_x-9.js"
 
 
 @pytest.fixture
@@ -128,19 +132,22 @@ def test_the_extension_check_comes_before_address_rewriting(app: ReportsApp) -> 
             f"{SITE}/_app/immutable/entry/app.js#k7mqxp2r:10:20",
             f"{SITE}/_app/immutable/entry/app.js:10:20",
         ),
-        (f"{SITE}/_app/a.js?q=1#h:7:8", f"{SITE}/_app/a.js:7:8"),
         (
-            f"{SITE}/_app/immutable/chunks/12345678.js:1234:5678",
-            f"{SITE}/_app/immutable/chunks/12345678.js:1234:5678",
+            f"{SITE}/_app/immutable/nodes/0.a1B2.js?q=1#h:7:8",
+            f"{SITE}/_app/immutable/nodes/0.a1B2.js:7:8",
         ),
-        (f"{OTHER_SITE}/_app/x.js:1:2", f"{OTHER_SITE}/_app/x.js:1:2"),
-        (f"{SITE}/_app/x.js", f"{SITE}/_app/x.js"),
+        (
+            f"{SITE}/_app/immutable/chunks/A1b2C3d4.js:1234:5678",
+            f"{SITE}/_app/immutable/chunks/A1b2C3d4.js:1234:5678",
+        ),
+        (f"{OTHER_SITE}{APP_A}:1:2", f"{OTHER_SITE}{APP_A}:1:2"),
+        (f"{SITE}{APP_A}", f"{SITE}{APP_A}"),
         (f"{SITE}/invites/K7MQ-XP2R/answers?x=1:5:6", "<self>:5:6"),
         (f"{SITE}/", "<self>"),
         (f"{SITE}/app/x.js:1:2", "<self>:1:2"),
-        (f"{SITE}:8443/_app/x.js:1:2", "<other>:1:2"),
-        ("http://retro.dogu.im/_app/x.js:1:2", "<other>:1:2"),
-        ("https://retro.dogu.im.evil.example/_app/x.js:1:2", "<other>:1:2"),
+        (f"{SITE}:8443{APP_A}:1:2", "<other>:1:2"),
+        (f"http://retro.dogu.im{APP_A}:1:2", "<other>:1:2"),
+        (f"https://retro.dogu.im.evil.example{APP_A}:1:2", "<other>:1:2"),
         ("https://evil.example/x.js:12345:67890", "<other>:12345:67890"),
         ("webpack://app/src/K7MQ-XP2R.js:1:2", "<other>:1:2"),
         ("see https://evil.example/path?code=1234 now", "see <other> now"),
@@ -204,18 +211,18 @@ def test_a_whole_browser_stack(app: ReportsApp) -> None:
     ("stack", "expected"),
     [
         (
-            f"12345 K7MQ-XP2R {SITE}/_app/x.js:1:2 Bearer abc /i/zz9 {SITE}/_app/y.js:3:4 9876",
-            f"<n> <code> {SITE}/_app/x.js:1:2 Bearer <t> /i/<code> {SITE}/_app/y.js:3:4 <n>",
+            f"12345 K7MQ-XP2R {SITE}{APP_A}:1:2 Bearer abc /i/zz9 {SITE}{APP_B}:3:4 9876",
+            f"<n> <code> {SITE}{APP_A}:1:2 Bearer <t> /i/<code> {SITE}{APP_B}:3:4 <n>",
         ),
-        (f"{SITE}/_app/x.js:1:2 01012345678", f"{SITE}/_app/x.js:1:2 <n>"),
-        (f"k7mqxp2r({SITE}/_app/x.js:1:2)k7mqxp2r", f"<code>({SITE}/_app/x.js:1:2)<code>"),
+        (f"{SITE}{APP_A}:1:2 01012345678", f"{SITE}{APP_A}:1:2 <n>"),
+        (f"k7mqxp2r({SITE}{APP_A}:1:2)k7mqxp2r", f"<code>({SITE}{APP_A}:1:2)<code>"),
         (
-            f"at ({SITE}/_app/a.js:10:20)\nat ({SITE}/_app/b.js:30:40) id=aB3dEfGhIjKlMnOpQrStU",
-            f"at ({SITE}/_app/a.js:10:20)\nat ({SITE}/_app/b.js:30:40) id=<t>",
+            f"at ({SITE}{APP_A}:10:20)\nat ({SITE}{APP_B}:30:40) id=aB3dEfGhIjKlMnOpQrStU",
+            f"at ({SITE}{APP_A}:10:20)\nat ({SITE}{APP_B}:30:40) id=<t>",
         ),
         (
-            f"1234 {SITE}/_app/x.js:1:2 https://evil.example/a:5:6 /invites/K7MQ-XP2R 5678",
-            f"<n> {SITE}/_app/x.js:1:2 <other>:5:6 /invites/<code> <n>",
+            f"1234 {SITE}{APP_A}:1:2 https://evil.example/a:5:6 /invites/K7MQ-XP2R 5678",
+            f"<n> {SITE}{APP_A}:1:2 <other>:5:6 /invites/<code> <n>",
         ),
     ],
     ids=[
@@ -235,13 +242,13 @@ def test_text_around_and_between_kept_build_addresses_is_still_filtered(
 
 def test_without_web_origins_every_address_is_other(reports_factory: ReportsFactory) -> None:
     bare = reports_factory(origins=None)
-    assert stack_of(bare, f"{SITE}/_app/x.js:1:2") == "<other>:1:2"
+    assert stack_of(bare, f"{SITE}{APP_A}:1:2") == "<other>:1:2"
     assert stack_of(bare, f"{SITE}/i/K7MQ-XP2R:1:2") == "<other>:1:2"
 
 
 def test_only_the_configured_origins_count_as_ours(reports_factory: ReportsFactory) -> None:
     only_example = reports_factory(origins=OTHER_SITE)
-    assert stack_of(only_example, f"{SITE}/_app/x.js:1:2") == "<other>:1:2"
+    assert stack_of(only_example, f"{SITE}{APP_A}:1:2") == "<other>:1:2"
     assert stack_of(only_example, f"{OTHER_SITE}/i/abc:1:2") == "<self>:1:2"
 
 

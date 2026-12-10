@@ -88,7 +88,9 @@ _REASONS: Final = (
 # ---------------------------------------------------------------- 요청 본문 규칙
 
 _PLATFORMS: Final = frozenset({"web", "ios", "android"})
-_BUILD: Final = re.compile(r"[A-Za-z0-9._-]{1,40}")
+# build: 계약 "build 모양" 하나와 전체가 같을 때만(fullmatch라 끝 줄바꿈도 안 된다).
+_BUILD_PATTERN: Final = r"(?=[0-9]*[a-f])[0-9a-f]{7}"
+_BUILD: Final = re.compile(_BUILD_PATTERN, re.ASCII)
 _VITALS: Final = frozenset({"LCP", "INP", "CLS", "FCP", "TTFB"})
 _SOURCES: Final = frozenset({"onerror", "unhandledrejection", "handle_error", "api"})
 _REQUEST_ID: Final = re.compile(r"[0-9a-f]{32}")
@@ -106,7 +108,14 @@ _EXTENSION: Final = re.compile(
 _ADDRESS: Final = re.compile(
     r"(?<![A-Za-z0-9+.-])[0-9+.-]*+([A-Za-z][A-Za-z0-9+.-]*+://[^\s()\"'<>]*+)"
 )
-_APP_PREFIX: Final = "/_app/"
+# 남기는 /_app/ 경로: 이름 조각은 20글자까지라 21글자 이상 토큰 모양(거르기 4)이 남지 않는다.
+_APP_PATH: Final = re.compile(
+    r"/_app/immutable/(?:entry|chunks|nodes|assets)/"
+    r"[A-Za-z0-9_-]{1,20}(?:\.[A-Za-z0-9_-]{1,20}){0,2}\.(?:js|mjs|css)"
+    r"|/_app/(?:version\.json|env\.js)",
+    re.ASCII,
+)
+_DIGIT_RUN: Final = re.compile(r"[0-9]{4}")
 _SELF: Final = "<self>"
 _OTHER: Final = "<other>"
 # 3. 초대 코드 경로.
@@ -367,8 +376,10 @@ def _rewrite_address(address: str, origins: frozenset[str]) -> str:
     origin, path = address[: after_scheme + cut], rest[cut:]
     if origin not in origins:
         return _OTHER
-    if path.startswith(_APP_PREFIX):
-        return origin + path[: _first_of(path, "?#")]
+    # 쿼리·해시는 판단 전에 뗀다. 4자리 숫자 검사도 뗀 경로에만 한다.
+    kept = path[: _first_of(path, "?#")]
+    if _APP_PATH.fullmatch(kept) and not _DIGIT_RUN.search(kept):
+        return origin + kept
     return _SELF
 
 
@@ -592,7 +603,7 @@ _REPORT_SCHEMA: Final[dict[str, Any]] = {
     "required": ["items"],
     "properties": {
         "platform": {"type": "string", "enum": sorted(_PLATFORMS)},
-        "build": {"type": "string", "pattern": "^[A-Za-z0-9._-]{1,40}$"},
+        "build": {"type": "string", "pattern": f"^(?:{_BUILD_PATTERN})$"},
         "signed_in": {"type": "boolean"},
         "items": {
             "type": "array",
