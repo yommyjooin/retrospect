@@ -73,7 +73,7 @@
   4. 링크 오류 화면(`LinkError`)의 "코드로 들어가기"는 `/`로 옮긴다(같은 칸). #211부터 shallow 상태 `{code: true}`를 넣어 보내 처음 온 사람도 웹 첫 주소 화면을 거치지 않는다(아래 적용(#211) 3).
 - 적용(#211, flows 1-C 웹 첫 주소):
   1. `/`는 세션 상태(`auth.status`)로 화면을 고른다. `unknown`(세션 확인 중)은 바탕만 그린다(글자·버튼·코드 칸 없음, 스크린리더에만 "불러오는 중"). 20초(`SESSION_CHECK_TIMEOUT_MS`)가 지나도 `GET /auth/me`가 안 끝나면 처음 온 사람으로 본다. `401`·응답 없음·5xx도 처음 온 사람이다(연결 끊김 화면 없음). 로그인한 사람에게 웹 첫 주소 화면이 한 번도 그려지지 않는다.
-  2. 처음 온 사람: `features/auth` `Landing`(제목 + 한 줄, 종이 카드 안 "휴대폰 번호로 로그인"(주)·"카카오로 로그인"(`KakaoButton`, 보조)·두 계정 안내 한 줄, 카드 밖 글자 링크 "코드로 들어가기"). 이 화면은 `GET /auth/me`만 부른다. 제목·한 줄은 임시 문구다(대표 확인 전, `messages.ts` `landing*`).
+  2. 처음 온 사람: `features/auth` `Landing`(제목 + 한 줄, 종이 카드 안 "휴대폰 번호로 로그인"(주)·"카카오로 로그인"(`KakaoButton`, 보조)·두 계정 안내 한 줄, 카드 밖 글자 링크 "코드로 들어가기"). 이 화면은 `GET /auth/me`만 부른다. 제목·한 줄은 content-writer 확정 문구다(12-10, `messages.ts`).ts` `landing*`).
   3. "코드로 들어가기"는 같은 주소의 shallow 상태 `{code: true}`다(`App.PageState.code`). `CodeEntry`를 `onback`(←, 이름 "뒤로")과 함께, "새 시즌 만들기" 없이 그린다. 그 기록을 쌓아 열었으면 ←는 `history.back()`, 링크 오류 화면이 상태를 넣어 보냈으면 `replaceState`로 상태를 지운다. 화면 보기는 새로 보내지 않는다(shallow 기록).
   4. "휴대폰 번호로 로그인"은 로그인 시트를 번호 입력부터 연다(`LoginSheet` `start="phone"`, `purpose="login"`, 기록 `{login: {start: 'phone', purpose: 'login'}}`, 닉네임 버튼 "이 이름으로 시작하기"). 끝나면 시트 기록을 `history.back()`으로 닫고 토스트 "로그인했어요"(`showLoginNotice`). 닫는 동안은 바탕만 그려 뒤로 가기가 끝난 단계를 다시 열지 않는다. 주소는 `/` 그대로다.
   5. 카카오: 동작 `login`, 시작한 곳 `/`. 돌아오면 `/`가 `takeKakaoRootHandoff()`로 결과를 꺼낸다(`/auth/kakao`가 기록 없이 열려도 동작은 `login`). 로그인 + 닉네임 있음 → 코드 화면 + 토스트. 닉네임 전 → 닉네임 짓기 시트. 취소 → 웹 첫 주소 화면(문장 없음). 실패 → 웹 첫 주소 화면 + 카카오 버튼 아래 `role="alert"` 문장. `start` 실패도 같은 자리.
