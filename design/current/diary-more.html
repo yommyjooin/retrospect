@@ -268,7 +268,7 @@ function ico(name,size){var m=ICO[name],s=size||22,r="";
  return '<svg width="'+s+'" height="'+s+'" viewBox="-1 -1 '+(m[0].length+2)+' '+(m.length+2)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
 
 var STATUS='<div class="status" aria-hidden="true"><span>9:41</span><span>●●●</span></div>';
-/* 아래 탭(❓D-196a): A = 다이어리 · 시즌 · 더보기(추천) / B = 시즌 · 다이어리 · 더보기 */
+/* 아래 탭(D-196a A 정함): 다이어리 · 시즌 · 더보기 */
 function tabs(on,order){var T=order==="B"?[["tree","시즌"],["book","다이어리"],["more","더보기"]]:[["book","다이어리"],["tree","시즌"],["more","더보기"]];
  if(order==="Q115B")T=[["tree","시즌"],["more","더보기"]];
  return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t){var o=t[1]===on;return '<button type="button"'+(o?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
@@ -320,10 +320,9 @@ function shot(id,t,note,p){SHOTS.push('<section class="shot" aria-label="'+id+' 
 var REC='<span class="opt">추천</span>', ALT='<span class="opt alt">대안</span>', DONE='<span class="opt done">정함</span>';
 
 /* ===================== 1. 들어오는 길 ===================== */
-grp("1. 들어오는 길","Q11-5 A 정함(12-09 #170) · ❓D-196a 아래 탭");
+grp("1. 들어오는 길","Q11-5 A 정함(12-09 #170) · D-196a 정함(12-10)");
 var L1=gh(S1)+C("q1")+C("q2",{long:1})+C("q3");
-shot("1-1",DONE+REC+"다이어리 탭 (Q11-5 A 정함 · D-196a A)","아지트 탭 자리에 다이어리. 탭: 다이어리 · 시즌 · 더보기. 아지트·하늘이 오면 다이어리는 아지트 버튼 줄로 들어간다.",phone({body:L1}));
-shot("1-2",ALT+"탭 순서 B (D-196a B)","시즌을 첫 탭에. 다이어리는 가운데.",phone({body:L1,order:"B"}));
+shot("1-1",DONE+"다이어리 탭 (Q11-5 A · D-196a A 정함)","아지트 탭 자리에 다이어리. 탭: 다이어리 · 시즌 · 더보기. 아지트·하늘이 오면 다이어리는 아지트 버튼 줄로 들어간다.",phone({body:L1}));
 /* ===================== 2. 목록과 상태 ===================== */
 grp("2. 시즌 묶음 목록과 상태","diary.md 화면 순서 · 빈 상태 · 로딩 · 오류");
 shot("2-1","불러오는 중","가운데 한 줄. 숫자·진행 막대 없음.",phone({body:'',raw:head("다이어리")+'<div class="center" role="status"><span style="color:var(--ink)">'+ico("sand",28)+'</span><p class="t">불러오는 중…</p></div>'+tabs("다이어리")}));
@@ -345,9 +344,8 @@ shot("3-6","한 질문에 내 답 둘","두 답 고르기 뒤. 남긴 답 먼저
 shot("3-7","공개일 질문의 답 · 해가 다른 날짜","공개일 질문의 답은 묶음 맨 아래. 해가 다르면 \"2025년 11월 28일\"(추천).",phone({body:gh(S3)+C("r1",{d:"2025년 11월 20일"})+card({q:"이 답들을 읽고 새로 알게 된 것은?",b:"같은 책인데 다들 다른 문장에 밑줄을 쳤다.",d:"11월 30일"})}));
 
 /* ===================== 4. 답 동작 ===================== */
-grp("4. 답 동작","❓D-196b 동작 자리 · ❓Q11-169b 고치기 · 분기표 1");
-shot("4-1",REC+"동작 시트 · 공개 전 보이는 답 (D-196b B)","다이어리 답 오른쪽 위 ⋯ → 동작 시트. 할 수 있는 것만, 셋까지. 지우기는 빨간 글자.",phone({body:L1,over:actSheet(A.q1.q,["고치기","나만 보기로 바꾸기","지우기"])}));
-shot("4-2",ALT+"다이어리 답 아래 글자 링크 (D-196b A)","동작이 다이어리 답마다 늘 보인다. 길어지고 빨간 글자가 답 수만큼 생긴다.",phone({body:gh(S1)+C("q1",{links:["고치기","나만 보기로 바꾸기","지우기"]})+C("q3",{links:["고치기","다시 남기기","지우기"],tags:["나만 보는 답"]})}));
+grp("4. 답 동작","D-196b 정함(12-10) · ❓Q11-169b 고치기 · 분기표 1");
+shot("4-1",DONE+"동작 시트 · 공개 전 보이는 답 (D-196b B 정함)","다이어리 답 오른쪽 위 ⋯ → 동작 시트. 할 수 있는 것만, 셋까지. 지우기는 빨간 글자.",phone({body:L1,over:actSheet(A.q1.q,["고치기","나만 보기로 바꾸기","지우기"])}));
 shot("4-3","동작 시트 · 나만 보는 답","고치기(글쓰기 머리 \"저장\") · 다시 남기기 · 지우기. 다시 남기기는 확인 없이 바로(글쓰기 아래 줄 링크와 같게).",phone({body:L1,over:actSheet(A.q3.q,["고치기","다시 남기기","지우기"])}));
 shot("4-4","동작 시트 · 혼자 시즌","나만 보기·다시 남기기가 없다(12-07 #169).",phone({body:gh(S2)+C("s1")+C("s2"),over:actSheet(A.s1.q,["고치기","지우기"])}));
 shot("4-5","동작 시트 · 보관된 질문의 답","고치기·다시 남기기는 서버가 거절하므로 두지 않는다.",phone({body:gh(S1)+C("q3",{tags:["시즌에서 보관된 질문"]}),over:actSheet(A.q3.q,["나만 보기로 바꾸기","지우기"])}));
@@ -375,12 +373,11 @@ shot("5-9","지운 뒤","목록에서 그 답이 빠지고 토스트. 공개 전
 shot("5-10","나만 보기·지우기 실패","시트에 머문다. 버튼 위 한 문장, 오류색 없음. 다시 누르면 다시 보낸다.",phone({body:L1,over:DEL("지운 답은 되돌릴 수 없어요.",'<p class="sfailline">지우지 못했어요. 다시 해 주세요.</p>')}));
 
 /* ===================== 6. 공개 후 마지막 보이는 답 ===================== */
-grp("6. 공개 후 마지막 보이는 답 (12-07 #169)","막힐 때 모양 · ❓Q0-169k · ❓Q11-169c · ❓Q0-169f");
+grp("6. 공개 후 마지막 보이는 답 (12-07 #169)","막힐 때 모양·Q0-169k 정함(12-10) · ❓Q11-169c · ❓Q0-169f");
 var LAST=gh(S3)+C("r1")+C("r2",{tags:["나만 보는 답"]});
-shot("6-1",REC+"막힐 때 · 누르면 토스트 (막힐 때 모양 B)","동작 시트는 그대로(4-1과 같은 줄). 나만 보기로 바꾸기·지우기를 누르면 확인 시트 대신 토스트 한 문장. 두 기기·공개 시각 경계에서 서버가 거절할 때도 같은 토스트 + 목록 다시 불러오기.",phone({body:LAST,over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")+'<div style="position:absolute;left:20px;right:20px;bottom:198px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
-shot("6-2",ALT+"막힐 때 · 동작을 숨김 (막힐 때 모양 A)","그 답에서만 나만 보기·지우기 줄이 없다. 다른 답에는 있던 동작이 왜 없는지 모른다.",phone({body:LAST,over:actSheet(A.r1.q,["고치기"])}));
-shot("6-3",REC+"시즌 주인의 마지막 보이는 답 (Q0-169k B)","주인에게는 막지 않는다: 보통 지우기 확인(5-5). 혼자 시즌에서도 지울 수 없는 답이 생기지 않는다.",phone({body:gh(S3)+C("r1"),over:DEL("지운 답은 되돌릴 수 없어요.")}));
-shot("6-4",ALT+"시즌 주인도 막음 (Q0-169k A)","주인도 6-1 토스트. 혼자 시즌의 마지막 답은 계정 삭제 말고 지울 길이 없다.",phone({body:gh(S3)+C("r1"),over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")}));
+shot("6-1",DONE+"막힐 때 · 누르면 토스트 (막힐 때 모양 B 정함)","동작 시트는 그대로(4-1과 같은 줄). 나만 보기로 바꾸기·지우기를 누르면 확인 시트 대신 토스트 한 문장. 두 기기·공개 시각 경계에서 서버가 거절할 때도 같은 토스트 + 목록 다시 불러오기.",phone({body:LAST,over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")+'<div style="position:absolute;left:20px;right:20px;bottom:198px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
+shot("6-3",DONE+"링크 시즌 주인의 마지막 보이는 답 (Q0-169k 정함)","링크 시즌에서는 주인도 이 규칙에 든다: 주인 본인의 답도 하나 이상은 보여야 한다. 6-1과 같은 토스트 한 문장. 서버가 거절해도 같은 토스트 + 목록 다시 불러오기.",phone({body:gh(S3)+C('r1'),over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")}));
+shot("6-4",DONE+"혼자 시즌 주인 · 이 규칙 없음 (Q0-169k 정함)","혼자 시즌은 보는 사람이 주인뿐이라 함께한 사람 명단의 뜻이 없다. 막지 않고 보통 지우기 확인(5-5). 혼자 시즌의 마지막 답도 지울 수 있다.",phone({body:gh(S2)+C('s2'),over:DEL("지운 답은 되돌릴 수 없어요.")}));
 var PICK=sheet("이 질문에 남겨 둔 답이 있어요",'<div class="pick2"><span class="pl">남겨 둔 답 · 12월 3일</span><p>'+A.q1.b+'</p><button class="btn line" type="button">이 답으로 남기기</button></div><div class="pick2"><span class="pl">나만 보는 답 · 12월 7일</span><p>사실 서점보다 그 옆 붕어빵 가게였을지도.</p><button class="btn line" type="button">이 답으로 남기기</button></div>');
 shot("6-5",DONE+"답 둘 · 나만 보는 답 다시 남기기 (Q11-169c B)","두 답 고르기 시트(flows 3)를 다시 연다. 고르지 않은 답은 나만 보는 답. 보이는 답 수가 그대로라 마지막 보이는 답 규칙과 맞는다.",phone({body:gh(S1)+C("q1")+C("q3"),over:PICK}));
 shot("6-7",DONE+"나만 보는 답만 남긴 채 공개 시각이 지남 (Q0-169f A)","다이어리는 그대로: \"나만 보는 답\" 표시, 동작도 같다(고치기 \"저장\" · 다시 남기기 · 지우기). 공개 시각부터 함께한 사람이 아니라 읽기는 못 한다(흐름 03 몫). 다시 남기면 읽는다.",phone({body:gh(S3)+C("r1",{tags:["나만 보는 답"]})+C("r2",{tags:["나만 보는 답"]}),over:actSheet(A.r1.q,["고치기","다시 남기기","지우기"])}));
@@ -394,7 +391,7 @@ shot("7-4",DONE+"[1/8 전] 다이어리에서 쓴 답 (Q9-3)","나만 보는 답
 /* ===================== 8. 더보기 ===================== */
 shot("7-5","[1/8 전] 지난 시즌 · 보이는 답 동작 시트","나만 보기로 바꾸기 · 지우기. 고치기 없음(답 남기기가 닫힘). 마지막 보이는 답이면 6-1 토스트.",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1")+C("r2"),over:actSheet(A.r1.q,["나만 보기로 바꾸기","지우기"])}));
 shot("7-6","[1/8 전] 지난 시즌 · 나만 보는 답 동작 시트","고치기(\"저장\") · 지우기. 다시 남기기 대신 \"함께한 사람에게도 보이기\"는 1/8 전 개발(Q9-3 공개 옵션과 함께 그린다).",phone({body:gh("밑줄 긋는 가을",[],{small:S3,link:"제목 고치기"})+C("r1",{tags:["나만 보는 답"]}),over:actSheet(A.r1.q,["고치기","지우기"])}));
-grp("8. 더보기","flows 12절 · Q4-8 정함 · ❓D-195c(#195와 같은 번호) · ❓D-196c");
+grp("8. 더보기","flows 12절 · Q4-8 정함 · D-195c·D-196c 정함(12-10)");
 /* #195 더보기 입구(안 A·B)과 같은 구성: "내 계정" 라벨 + 상자 묶음(닉네임 · 연결된 로그인) + 상자(로그아웃) + 계정 삭제(❓D-195c) */
 var MORE=function(login,del,extra){return '<span class="mlab" style="margin-top:8px">내 계정</span>'
  +'<div class="card mgrp"><button class="mrow" type="button"><span class="k"><b>닉네임</b></span><span class="v">털실</span><span class="chev" aria-hidden="true">›</span></button>'
@@ -402,12 +399,10 @@ var MORE=function(login,del,extra){return '<span class="mlab" style="margin-top:
  +'<div class="card mgrp" style="margin-top:12px"><button class="mrow" type="button"><span class="k"><b>로그아웃</b></span><span class="chev" aria-hidden="true">›</span></button>'
  +(del==="B"?'<button class="mrow del" type="button"><span class="k"><b>계정 삭제</b></span><span class="chev" aria-hidden="true">›</span></button></div>':'</div><div class="dzone"><button class="tlink del" type="button">계정 삭제</button></div>')+(extra||"");};
 var PH="010-••••-5678 · 나에게만 보여요";
-shot("8-1",REC+"더보기 · 계정 삭제 카드 밖 글자 링크 (D-195c A)","닉네임(맨 위, Q4-8 정함) · 연결된 로그인(값만, 누름 없음) · 로그아웃. 맨 아래 카드 밖 빨간 글자 링크 \"계정 삭제\". #195 더보기 입구 안 A와 같은 모양. 알림·테마·내려받기·문의 줄 없음.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH)}));
-shot("8-1B",ALT+"계정 삭제 카드 안 빨간 줄 (D-195c B)","로그아웃 아래 같은 상자의 줄. #195 더보기 입구 안 B와 같다. 로그아웃 바로 아래라 잘못 누르기 쉽다.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH,"B")}));
-shot("8-2","더보기 · 카카오 계정 (flows 12 지금 문장)","연결된 로그인 줄 값 \"카카오로 로그인\". 회원번호는 보이지 않는다(#189 flows 12).",phone({head:head("더보기"),tabs:"더보기",body:MORE("카카오로 로그인")}));
-shot("8-2B","더보기 · 카카오 계정 (#189 문구 추천 4-4-B)","값 \"카카오 계정\". 줄 이름 \"로그인\"과 겹치지 않는다. kakao-login-copy.md 대표가 고를 것 1 — 고르면 planner가 flows 12를 고친다.",phone({head:head("더보기"),tabs:"더보기",body:MORE("카카오 계정")}));
+shot("8-1",DONE+"더보기 · 계정 삭제 카드 밖 글자 링크 (D-195c A 정함)","닉네임(맨 위, Q4-8 정함) · 연결된 로그인(값만, 누름 없음) · 로그아웃. 맨 아래 카드 밖 빨간 글자 링크 \"계정 삭제\". #195 더보기 입구 안 A와 같은 모양. 알림·테마·내려받기·문의 줄 없음.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH)}));
+shot("8-2",DONE+"더보기 · 카카오 계정 (값 \"카카오 계정\" 정함)","연결된 로그인 줄 값 \"카카오 계정\". 줄 이름 \"로그인\"과 겹치지 않는다. 번호 계정은 8-1. 회원번호는 보이지 않는다(#189 flows 12).",phone({head:head("더보기"),tabs:"더보기",body:MORE("카카오 계정")}));
 shot("8-3","로그아웃 확인","이 기기의 쓰던 글을 지운다(Q3-9 정함 12-09 #170).",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH),over:sheet("로그아웃할까요?",'<p class="lead">이 기기에 쓰던 글은 지워져요.</p>'+TBD+'<button class="btn primary" type="button">로그아웃</button><button class="btn line" type="button">그대로 두기</button>')}));
-shot("8-4",REC+"로그아웃 뒤 (D-196c)","웹 첫 주소(흐름 01 7-1) + 토스트. 그림은 흐름 01 7-1 몫이라 자리만.",phone({tabs:false,raw:'<div class="center" style="background:var(--bg);margin:0"><p class="t" style="color:var(--on-bg)">웹 첫 주소</p><p class="s" style="color:var(--on-bg-sub)">흐름 01 7-1 그대로</p></div>',over:toast("로그아웃했어요").replace('bottom:100px','bottom:40px')+'<div style="position:absolute;left:20px;right:20px;bottom:110px;display:flex;justify-content:center;z-index:81"><span class="tbd" style="background:var(--paper)">임시 문구</span></div>'}));
+shot("8-4",DONE+"로그아웃 뒤 (D-196c A 정함)","웹 첫 주소(흐름 01 7-1) + 토스트. 그림은 흐름 01 7-1 몫이라 자리만.",phone({tabs:false,raw:'<div class="center" style="background:var(--bg);margin:0"><p class="t" style="color:var(--on-bg)">웹 첫 주소</p><p class="s" style="color:var(--on-bg-sub)">흐름 01 7-1 그대로</p></div>',over:toast("로그아웃했어요").replace('bottom:100px','bottom:40px')+'<div style="position:absolute;left:20px;right:20px;bottom:110px;display:flex;justify-content:center;z-index:81"><span class="tbd" style="background:var(--paper)">임시 문구</span></div>'}));
 shot("8-5","계정 삭제 → #195","\"계정 삭제\"를 누르면 지울 것 미리 보기(#195 화면 목록의 미리 보기부터). 번호 계정은 문자, 카카오 계정은 카카오로 다시 확인(#189 flows 12). 여기서는 들어가는 줄까지.",phone({head:head("더보기"),tabs:"더보기",body:MORE(PH,"A",'<p class="tbd" style="display:block;margin-top:8px">↑ 누르면 #195 "지울 것 미리 보기"</p>')}));
 
 document.getElementById("board").innerHTML=SHOTS.join("");
