@@ -17,6 +17,7 @@
 	--orange: #FF8A1F;
 	--link: #1F5FA8;
 	--err: #A81B2E;
+	--err-on-bg: #FFB4AB;
 	--danger: var(--err);
 	--r: 12px;
 	--r-sheet: 20px;

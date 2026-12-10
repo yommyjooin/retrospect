@@ -32,7 +32,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 
 - 본문은 `.github/pull_request_template.md`를 채운다. 빈 칸 없이.
 - 반드시 들어갈 것: 무엇을 왜, 관련 기능(`features.json` id)과 ADR, 테스트 방법과 결과, 문서 변경, 위험과 되돌리는 법.
-- PR은 **초안(draft)으로 연다.** 초안에서는 `ci.yml`의 무거운 job이 돌지 않는다(아래 "Actions 사용량 아끼기").
+- PR은 **초안(draft)으로 연다.** 초안에서는 `ci.yml`의 무거운 job이 돌지 않는다(아래 "CI 사용 규칙").
 - 리뷰 순서: 로컬 검증 → (DB가 바뀌면) `db-reviewer` 승인 → `qa-reviewer` 판정(PR 코멘트 또는 `progress/` 노트) → PM이 "Ready for review"로 바꿈 → CI 통과 → 대표 승인 → squash 머지.
 - `server/tests/acceptance/`를 바꾸는 PR은 `acceptance-change` 라벨이 있어야 CI가 통과한다. 라벨은 대표만 붙인다. (아래 테스트 문서 참고)
 
@@ -52,23 +52,26 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 
 - job `name:`은 브랜치 보호의 필수 검사 이름이다. 바꾸지 않는다. 워크플로 수준 `paths`는 쓰지 않는다(검사가 아예 보고되지 않아 PR이 막힌다).
 - 무거운 테스트는 러너 여러 개로 나눠(샤딩) 동시에 돈다(#148). 필수 검사 이름은 샤드 결과를 모으는 집계 job이 보고한다. 샤드가 하나라도 실패하면 집계 job도 실패한다. 집계 job은 `always()`로 돌아서 실행이 취소돼도 실패로 보고한다.
-  - "server (lint, type, test)" = "server 테스트 (1/3~3/3)" + "server 테스트 (직렬)" + 집계 job 자신의 정적 검사(ruff, format, mypy, import-linter). 명령줄 마이그레이션 왕복은 "server 테스트 (직렬)"에서 한다(#163). 테스트 샤드는 `pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`이고, 집계 job이 샤드별 커버리지를 합쳐 보고한다. `SERIAL_TESTS`(ci.yml)에 적은 파일은 병렬 샤드에서 빼고(`--ignore`) "server 테스트 (직렬)" 러너에서 병렬 없이 돈다. 병렬에서 CPU를 나눠 쓰면 DB 시간 제한(기본 10초)을 넘는 무거운 테스트만 여기에 넣는다(지금: `test_icon_candidates.py`, #150).
+  - "server (lint, type, test)" = "server 테스트 (1/3~3/3)" + "server 테스트 (직렬)" + 집계 job 자신의 정적 검사(ruff, format, mypy, import-linter). 명령줄 마이그레이션 왕복은 "server 테스트 (직렬)"에서 한다(#163). 테스트 샤드는 `pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`이고, 집계 job이 샤드별 커버리지를 합쳐 보고한다. 병렬 샤드는 `-m "not serial"`이고 "server 테스트 (직렬)"는 `-m serial`로 병렬 없이 돈다. `serial` 표시(`server/pyproject.toml`)는 병렬에서 CPU를 나눠 쓰면 느려지는 무거운 테스트에만 단다(지금: `test_icon_candidates.py`, #150·#235). 같은 표시를 로컬 `-n`이 건너뛴다(`docs/engineering/testing.md`).
   - "web e2e (Playwright Chromium)" = "web e2e (1/3~3/3)". 샤드는 `--fully-parallel --shard=N/3`이다. 샤드 job 키는 `web-e2e`, 집계 job 키는 `web-e2e-status`다(`web/tests/rules/ci-steps.test.ts`가 `web-e2e` 키 안의 명령을 본다).
 - 샤드 수를 바꾸면 matrix 값과 명령의 분모(`/3`, `--splits 3`)를 같이 바꾼다.
 - CI 테스트 DB는 `fsync`, `synchronous_commit`, `full_page_writes`를 끈 채로 돈다. 테스트용 DB에만 쓴다. 1초 넘는 문장과 그 실행 계획(`auto_explain`, `log_analyze` 없이)을 Postgres 로그에 남긴다. 실패한 job 로그 끝에서 본다(#150).
 - 테스트를 많이 더하거나 지워서 샤드 시간이 크게 어긋나면 `server/.test_durations`를 다시 만든다(`server/README.md`).
 - 새 job이나 테스트가 다른 폴더를 읽으면(예: web이 server OpenAPI를 씀, `tests/rules/tokens-match.test.ts`가 `design/current/a4-base.css`를 읽음) `ci.yml`의 필터에 그 경로를 더한다.
 
-## Actions 사용량 아끼기 (#163)
+## CI 사용 규칙 (2026-12-10 갱신)
 
-비공개 레포라 Actions는 분 단위로 과금된다. job 하나는 몇 초만 돌아도 1분으로 올림된다. CI 한 번(모든 job)은 약 35분이다. 2026-12 첫 주에 작업 중 push마다 CI가 돌아 포함 분량을 넘었다.
+레포가 공개로 바뀌어(2026-12-10 대표) Actions는 무료다. 분 단위 과금 때문에 두던 제한(#163)을 풀었다.
 
-- PR은 초안으로 연다. 작업 중 push는 초안에서만 한다.
-- push 전에 로컬에서 검증한다: 바꾼 쪽의 lint·type·관련 테스트(`server/README.md`, `docs/engineering/frontend.md` 5절). 세션이 끊길 때를 대비한 저장은 로컬 커밋으로 충분하다. push는 원격에 올려야 할 이유(다른 작업 폴더·에이전트가 받아야 함, 하루 마무리)가 있을 때만 한다.
-- qa-reviewer 통과 뒤 PM이 "Ready for review"로 바꾼다. 그 뒤 고칠 것은 모아서 한 번에 push한다.
-- CI가 실패하면 로컬에서 재현하고 고친 뒤 push한다. 원인을 모르는 채 다시 돌리지 않는다(Re-run은 러너 문제처럼 코드와 무관한 실패일 때 한 번).
-- `main`을 브랜치에 merge하는 것은 충돌이 있거나 ready 직전일 때만 한다.
-- 새 job을 만들기 전에 기존 job의 단계로 넣을 수 있는지 본다. 집계 job처럼 꼭 필요한 짧은 job만 따로 둔다.
+| 규칙 | 내용 |
+|---|---|
+| 전체 e2e | 로컬이 아니라 CI에서 돈다. PR을 "Ready for review"로 바꾸면 3개 샤드로 돈다 |
+| 로컬 검증 | 바꾼 쪽의 lint·type·단위·관련 테스트 파일만. 전체 e2e를 에이전트 여러 개가 동시에 돌리지 않는다(컴퓨터 부하로 흔들림이 생긴다, #220) |
+| 초안 PR | 작업 중에는 초안으로 연다. 초안에서는 무거운 job이 건너뜀이라 push마다 CI가 돌지 않는다 |
+| QA 뒤 | qa-reviewer 통과 뒤 PM이 "Ready for review"로 바꾼다. CI 결과로 마무리한다 |
+| 실패 | 로그를 읽고 원인을 고친 뒤 push한다. 원인을 모르는 채 다시 돌리지 않는다. Re-run은 러너 문제일 때만 |
+| `main` 합치기 | 충돌이 있거나 ready 직전일 때만 한다 |
+| 새 job | 기존 job의 단계로 넣을 수 있는지 먼저 본다 |
 
 ## 릴리즈
 

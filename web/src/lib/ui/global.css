@@ -1,6 +1,16 @@
 /* 전역 바탕. 토큰은 tokens.css, 글꼴은 fonts.css. */
 @import './tokens.css';
 @import './fonts.css';
+@import './button.css';
+
+/* 오류 글색(system.md 9-4, #243). 값은 tokens.css의 --err-on-bg.
+   종이 위는 --err, 테마 바탕(fir·night) 위는 밝은 --err-on-bg. */
+.surface-theme {
+	--tx-err: var(--err-on-bg);
+}
+.surface-paper {
+	--tx-err: var(--err);
+}
 
 *,
 *::before,

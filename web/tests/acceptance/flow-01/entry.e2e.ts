@@ -81,7 +81,7 @@ test.describe('loading', () => {
 		await page.waitForTimeout(1_400);
 		// 1초가 넘으면 한 줄(12-06 8차 1)
 		const line = (await visibleText(page)).trim();
-		expect(line).toBe('트리를 꺼내고 있어요');
+		expect(line).toBe('마당을 불러오고 있어요');
 		release();
 		await expect(tree(page)).toBeVisible();
 	});

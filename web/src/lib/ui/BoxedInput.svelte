@@ -10,6 +10,7 @@
 -->
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
+	import InlineNote from './InlineNote.svelte';
 
 	type Props = Omit<
 		HTMLInputAttributes,
@@ -152,8 +153,11 @@
 			{/each}
 		</div>
 	</div>
-	<p id={errorId} class="error" role="alert">{error}</p>
-	{#if wait && !error}<p id={waitId} class="wait" role="status">{wait}</p>{/if}
+	{#if wait && !error}
+		<InlineNote kind="wait" id={waitId} text={wait} />
+	{:else}
+		<InlineNote id={errorId} text={error} />
+	{/if}
 </div>
 
 <style>
@@ -219,19 +223,6 @@
 		text-align: center;
 		font: 700 var(--fs-5) / var(--lh-one) var(--f-body);
 		font-style: normal;
-		color: var(--tx);
-	}
-	.error {
-		min-height: 1lh;
-		font: var(--t-error);
-		color: var(--err);
-	}
-	.error:empty + .wait {
-		margin-top: calc(-1lh - 8px);
-	}
-	.wait {
-		font: var(--t-error);
-		font-weight: 400;
 		color: var(--tx);
 	}
 </style>
