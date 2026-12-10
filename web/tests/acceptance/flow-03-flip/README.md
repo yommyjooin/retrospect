@@ -15,7 +15,7 @@
 | `npm run test:e2e -- tests/acceptance/flow-03-flip --project=chromium-390 --project=chromium-360 --project=webkit-390` | 이 폴더의 e2e |
 | `npx vitest run tests/acceptance/flow-03-flip` | 순서 규칙 검사기(`flip-rules.ts`)가 명세대로 계산하는지(fast-check 포함) |
 
-- `playwright.config.ts`의 `testMatch`(`acceptance/**/*.e2e.ts`)와 `vite.config.ts`의 `test.include`(`tests/acceptance/**/*.test.ts`)가 이 폴더를 이미 줍는다. CI의 `playwright test --list` 검사 목록에는 네 파일이 있다(`question-flip`, `person-flip`, `mixed-flip`, `flip-controls`). `flip-write-and-failure`(12-10)는 아직 없다(PM 몫).
+- `playwright.config.ts`의 `testMatch`(`acceptance/**/*.e2e.ts`)와 `vite.config.ts`의 `test.include`(`tests/acceptance/**/*.test.ts`)가 이 폴더를 이미 줍는다. CI의 `playwright test --list` 검사 목록에는 다섯 파일이 있다(`question-flip`, `person-flip`, `mixed-flip`, `flip-controls`, `flip-write-and-failure`).
 - 화면이 없으면 테스트마다 기다림 한도까지 기다린다. 확인할 때는 `--timeout=8000`이 빠르다. 다른 작업과 같이 돌리면 `PW_PORT=<포트>`.
 
 ## 테스트 방식
