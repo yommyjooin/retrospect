@@ -73,13 +73,20 @@ test.describe('season owner head', () => {
 		await page.goto(`/i/${api.season.invite_code}`);
 		await expect(manageButton(page)).toBeVisible();
 		await expect(shareButton(page)).toBeVisible();
-		const share = await shareButton(page).boundingBox();
-		const manage = await manageButton(page).boundingBox();
-		if (!share || !manage) throw new Error('머리 버튼이 보이지 않는다');
-		// 같은 머리 줄, 공유 왼쪽 · 관리 오른쪽
-		expect(manage.x).toBeGreaterThan(share.x + share.width - 1);
-		expect(Math.abs(manage.y + manage.height / 2 - (share.y + share.height / 2))).toBeLessThan(24);
-		expect(manage.y).toBeLessThan(160);
+		// 배치가 끝나기 전에 재면 흔들린다(#246): 조건이 참이 될 때까지 다시 잰다
+		await expect
+			.poll(async () => {
+				const share = await shareButton(page).boundingBox();
+				const manage = await manageButton(page).boundingBox();
+				if (!share || !manage) return false;
+				// 같은 머리 줄, 공유 왼쪽 · 관리 오른쪽
+				return (
+					manage.x > share.x + share.width - 1 &&
+					Math.abs(manage.y + manage.height / 2 - (share.y + share.height / 2)) < 24 &&
+					manage.y < 160
+				);
+			})
+			.toBe(true);
 	});
 
 	test('share_button_opens_the_same_invite_sheet', async ({ page }) => {
