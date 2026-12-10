@@ -151,6 +151,8 @@ test.describe('screen change on root is announced', () => {
 		await page.goto('/');
 		await codeLink(page).click();
 		await expectGuestCodeScreen(page);
+		// 사람은 알림이 읽힌 뒤에 뒤로 간다. 기다리지 않으면 알림이 채워지기 전에 화면이 바뀐다
+		await expectHiddenLiveRegionSays(page, CODE_NAME);
 		await page.goBack();
 		await expectLanding(page);
 		await expectHiddenLiveRegionSays(page, LANDING_NAME);
@@ -165,8 +167,10 @@ test.describe('screen change on root is announced', () => {
 		await page.goto('/');
 		await codeLink(page).click();
 		await expectGuestCodeScreen(page);
+		await expectHiddenLiveRegionSays(page, CODE_NAME);
 		await backButton(page).click();
 		await expectLanding(page);
+		await expectHiddenLiveRegionSays(page, LANDING_NAME);
 		await codeLink(page).click();
 		await expectGuestCodeScreen(page);
 		await expectHiddenLiveRegionSays(page, CODE_NAME);
@@ -229,6 +233,7 @@ test.describe('no announcement without a screen change', () => {
 			await page.goto('/');
 			await codeLink(page).click();
 			await expectGuestCodeScreen(page);
+			await expectHiddenLiveRegionSays(page, CODE_NAME);
 			await backButton(page).click();
 			await expectLanding(page);
 			await expectHiddenLiveRegionSays(page, LANDING_NAME);
@@ -277,6 +282,7 @@ test.describe('no announcement when login state changes the root screen', () => 
 		await page.goto('/');
 		await codeLink(page).click();
 		await expectGuestCodeScreen(page);
+		await expectHiddenLiveRegionSays(page, CODE_NAME);
 		await backButton(page).click();
 		await expectLanding(page);
 		await expectHiddenLiveRegionSays(page, LANDING_NAME);

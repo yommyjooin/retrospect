@@ -1,9 +1,10 @@
 // 처음 온 사람의 되돌아가는 길(#277): 마당에서 브라우저 뒤로 돌아온 코드로 들어가기 화면은 직전 코드를 칸에 남긴다.
 // 코드 화면의 ←는 history.back()이라 같은 화면이 기록에 두 번 남지 않는다.
 // 명세: docs/product/requirements/landing.md "로그인 전"(#277 줄, "되돌아온 … ←는 history.back()" 줄),
-// docs/design/flows/01-entry.md 1-C "웹 첫 주소 화면의 탭 제목" 마지막 "정함", "#211이 얹는 것" 표의 마당 → 브라우저 뒤로 줄.
+// docs/design/flows/01-entry.md 1-C "웹 첫 주소 화면의 탭 제목" 마지막 "정함", "#211이 얹는 것" 표의 마당 → 브라우저 뒤로 줄,
+// 1-C 분기표 "다른 탭에서 로그아웃·계정 삭제"(칸 값은 버린다).
 import { expect, test, type Page } from '@playwright/test';
-import { CODE_NORMAL, installApi } from './fake-api';
+import { CODE_NORMAL, installApi, type FakeApi } from './fake-api';
 import {
 	BROKEN_LINK,
 	YARD_PATH,
@@ -13,7 +14,10 @@ import {
 	enterButton,
 	expectGuestCodeScreen,
 	expectLanding,
+	expectSignedInCodeScreen,
+	otpField,
 	pathOf,
+	phoneLoginFromLanding,
 	tree
 } from './helpers';
 
@@ -78,6 +82,68 @@ test.describe('guest returns from the yard with browser back', () => {
 		await enterButton(page).click();
 		await expect(tree(page)).toBeVisible();
 		await expect.poll(() => pathOf(page)).toBe(YARD_PATH);
+	});
+});
+
+/** 다른 탭에서 세션을 끝낸다: 계정 삭제 → 인증번호 6자리(announce.e2e.ts와 같은 길, README 모호한 점 5) */
+async function endSessionInTab(page: Page, api: FakeApi): Promise<void> {
+	await page.goto('/more/delete');
+	await page.getByRole('button', { name: /^인증번호 받기/ }).click();
+	await expect(otpField(page)).toBeVisible();
+	await otpField(page).pressSequentially(api.otp);
+	await expect.poll(() => api.callsTo('POST /me/delete').length).toBe(1);
+}
+
+// 1-C 분기표 "다른 탭에서 로그아웃·계정 삭제": 웹 첫 주소 화면, 칸 값은 버린다.
+// 마당에서 뒤로 돌아와 칸에 남은 코드도 버린 칸 값이다. 코드 화면을 다시 열면 옛 코드가 나타나지 않는다.
+test.describe('kept code is dropped when the session ends in another tab', () => {
+	test('kept_code_from_the_guest_back_path_is_gone_after_other_tab_login_and_account_deletion', async ({
+		context
+	}) => {
+		const api = await installApi(context, { isNewUser: false });
+		const a = await context.newPage();
+		await a.goto('/');
+		await expectLanding(a);
+		await enterYardFromRoot(a, CODE_NORMAL);
+		await a.goBack();
+		await expectGuestCodeScreen(a);
+		await expect(codeField(a)).toHaveValue(CODE_NORMAL);
+		// 다른 탭 번호 로그인 → 이 탭은 로그인한 사람의 `/`
+		const b = await context.newPage();
+		await b.goto('/');
+		await phoneLoginFromLanding(b, api);
+		await expectSignedInCodeScreen(b);
+		await expectSignedInCodeScreen(a);
+		// 다른 탭 계정 삭제 → 이 탭은 웹 첫 주소 화면
+		await endSessionInTab(b, api);
+		await expectLanding(a);
+		await expect(codeField(a)).toHaveCount(0);
+		await codeLink(a).click();
+		await expectGuestCodeScreen(a);
+		await expect(codeField(a)).toHaveValue('');
+	});
+
+	test('kept_code_from_the_signed_in_back_path_is_gone_after_account_deletion_in_another_tab', async ({
+		context
+	}) => {
+		const api = await installApi(context, { loggedIn: true });
+		const a = await context.newPage();
+		await a.goto('/');
+		await expectSignedInCodeScreen(a);
+		await codeField(a).pressSequentially(CODE_NORMAL);
+		await enterButton(a).click();
+		await expect(tree(a)).toBeVisible();
+		await expect.poll(() => pathOf(a)).toBe(YARD_PATH);
+		await a.goBack();
+		await expectSignedInCodeScreen(a);
+		await expect(codeField(a)).toHaveValue(CODE_NORMAL);
+		const b = await context.newPage();
+		await endSessionInTab(b, api);
+		await expectLanding(a);
+		await expect(codeField(a)).toHaveCount(0);
+		await codeLink(a).click();
+		await expectGuestCodeScreen(a);
+		await expect(codeField(a)).toHaveValue('');
 	});
 });
 
