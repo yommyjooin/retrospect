@@ -872,8 +872,9 @@ async def update_answer(
 ) -> AnswerView | Refused:
     """준 값만 바꾼다(PATCH: 고쳐 남기기, 나만 보기, 다시 남기기, 저장).
 
-    `body`·`is_private` 중 하나 이상은 None이 아니다(API가 검사한다). 계약 검사 ⑤⑥(#176):
-    `is_private` 키가 있으면 `rules.private_change_problem`(`solo_season`), 나만 보기(`true`)면
+    `body`·`is_private` 중 하나 이상은 None이 아니다(API가 검사한다). 계약 검사 ⑤~⑦(#176):
+    지운 시즌이면 `season_deleted`. `is_private` 키가 있으면 `rules.private_change_problem`
+    (`solo_season`), 나만 보기(`true`)면
     `rules.hide_problem`(`last_visible_answer`, 이미 나만 보는 답이면 늘 None). 거절하면 아무것도
     바꾸지 않는다. 호출자가 계정 행을 `FOR UPDATE`로 잡았다(모듈 설명).
 
@@ -882,6 +883,8 @@ async def update_answer(
     `created_at`·`author_nickname`은 건드리지 않는다. 행은 `find_my_answer`가 잠갔다.
     """
     require_aware(now)
+    if mine.is_deleted_season:  # 지난 회고는 고치지 않는다(계약 검사 ⑤, 대표 결정 12-10)
+        return Refused("season_deleted")
     if is_private is not None:
         problem = rules.private_change_problem(
             is_solo_season=mine.is_solo_season,

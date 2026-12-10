@@ -85,6 +85,7 @@ _STATUS: Final = {
     "not_revealed": 409,
     "last_visible_answer": 409,
     "solo_season": 409,
+    "season_deleted": 409,
 }
 
 
@@ -515,7 +516,7 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
         400: {"description": "`invalid_body`, `invalid_answer_body`"},
         **UNAUTHORIZED_DOC,
         **NOT_FOUND_DOC,
-        409: {"description": "`solo_season`, `last_visible_answer`"},
+        409: {"description": "`season_deleted`, `solo_season`, `last_visible_answer`"},
         **UNAVAILABLE_DOC,
     },
     openapi_extra={
@@ -528,8 +529,9 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
 async def edit(request: Request, answer_id: str) -> Response:
     """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
 
-    혼자 시즌의 나만 보기 상태 바꾸기와 공개 후 마지막 보이는 답 숨기기만 409다(#176). 계정 행을
-    `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다(`account_lock="exclusive"`).
+    지운 시즌의 답, 혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다
+    (#176). 계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
+    (`account_lock="exclusive"`).
     """
     body = await json_object(request)
 

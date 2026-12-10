@@ -26,8 +26,9 @@ export interface paths {
          * Edit
          * @description 고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
          *
-         *     혼자 시즌의 나만 보기 상태 바꾸기와 공개 후 마지막 보이는 답 숨기기만 409다(#176). 계정 행을
-         *     `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다(`account_lock="exclusive"`).
+         *     지운 시즌의 답, 혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다
+         *     (#176). 계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
+         *     (`account_lock="exclusive"`).
          */
         patch: operations["edit_answers__answer_id__patch"];
         trace?: never;
@@ -1125,7 +1126,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `solo_season`, `last_visible_answer` */
+            /** @description `season_deleted`, `solo_season`, `last_visible_answer` */
             409: {
                 headers: {
                     [name: string]: unknown;
