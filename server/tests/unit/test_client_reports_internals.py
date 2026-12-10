@@ -756,7 +756,7 @@ def test_an_idle_key_whose_last_hit_is_exactly_at_the_cutoff_is_forgotten() -> N
 
 @pytest.mark.parametrize(
     "build",
-    ["2026.12.20-a1b2c3", "2026.12.20-a1b2c3d", "a1b2c3d", "abcdefa", "123456a"],
+    ["a1b2c3d", "abcdefa", "123456a", "0a1b2c3"],
 )
 def test_build_shapes_kept(build: str) -> None:
     assert cr._BUILD.fullmatch(build)
@@ -768,7 +768,9 @@ def test_build_shapes_kept(build: str) -> None:
         "01012345678",
         "K7MQ-XP2R",
         "1234567",
-        "2026.12.20-a1b2c3\n",
+        "2026.12.20-a1b2c3",
+        "0101.23.45-678abcd",
+        "a1b2c3d\n",
         "1765324800000",
         "01012345678a",
         "2026.12.20-01012345678",
