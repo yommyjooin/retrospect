@@ -79,7 +79,7 @@ group('cut·routeTemplate', () => {
 });
 
 group('packBodies (계약 "상한")', () => {
-	const head = { platform: 'web', build: 'b1' } as const;
+	const head = { platform: 'web', build: 'a1b2c3d' } as const;
 
 	it('항목 20개마다 요청을 나눈다', () => {
 		const items: ReportItem[] = Array.from({ length: 45 }, () => ({
