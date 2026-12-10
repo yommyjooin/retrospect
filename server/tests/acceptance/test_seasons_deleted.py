@@ -1,6 +1,7 @@
 """계약: `docs/architecture/contracts/seasons.md` "지운 시즌"(#176, C-169b)과 "생성 횟수"(b1abeff),
 `contracts/answers.md`(#176) "데이터"(FK `RESTRICT`), `/invites/{code}/*`의 지운 시즌 `404`,
-`PATCH`·`DELETE /answers/{id}`의 지운 시즌(C-176a), `contracts/accounts-delete.md` 2.
+`PATCH`(`409 season_deleted`)·`DELETE /answers/{id}`의 지운 시즌(C-176a),
+`contracts/accounts-delete.md` 2.
 
 - `Season.deleted_at`이 `NULL`이 아니면 지운 시즌. 아래 어느 경로에서도 열리지 않는다(시즌 주인
   포함, 구분할 수 없는 `404 not_found`): `GET /seasons/{id}`, `PUT /seasons/{id}/reveal-at`,
@@ -9,7 +10,9 @@
   두 `PUT`의 지운 시즌 `404`는 검사 순서 2단계라 공개 전후가 같고, 공개 후에도 3단계
   `409 season_revealed`보다 먼저다(2c04569).
 - 시즌 행·이름·질문 행·질문 글·답 행은 그대로 남는다.
-- 쓴 계정의 `PATCH`·`DELETE`는 받고 `hide_problem`이 들지 않는다(공개 후 마지막 보이는 답도).
+- 쓴 계정의 `DELETE`는 받고 `hide_problem`이 들지 않는다(공개 후 마지막 보이는 답도).
+  `PATCH`는 `409 season_deleted`다(12-10 대표 결정, 자세한 것은
+  `test_answers_deleted_season_patch.py`).
 - 답이 있는 질문·시즌 행은 SQL로 지울 수 없다(FK `answers.question_id` `ON DELETE RESTRICT`).
 - 계정 삭제의 "지울 시즌" 판정은 `deleted_at`과 상관없다.
 - 생성 횟수(20개/24시간)에는 지운 시즌도 센다.
@@ -339,20 +342,20 @@ async def test_a_deleted_seasons_invite_code_stays_unique(
 
 
 @pytest.mark.parametrize("delta", WHEN)
-async def test_the_author_can_hide_and_delete_the_last_visible_answer_in_a_deleted_season(
+async def test_the_author_cannot_patch_but_can_delete_the_last_visible_answer_in_a_deleted_season(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
     await delete_season(auth_db, aapi, pw.season_id)
     go_to(aapi, pw, delta)
     b1 = pw.ids["b1"]
-    r = aapi.patch_answer(pw.b.token, b1, {"body": "  다이어리에서 고침 "})
-    assert r.status_code == 200, r.text
-    assert r.json()["answer"]["body"] == "다이어리에서 고침"
-    r = aapi.patch_answer(pw.b.token, b1, {"is_private": True})
-    assert r.status_code == 200, r.text
-    assert r.json()["answer"]["is_private"] is True
-    r = aapi.patch_answer(pw.b.token, b1, {"is_private": False, "body": "다시"})
-    assert r.status_code == 200, r.text
+    for payload in (
+        {"body": "  다이어리에서 고침 "},
+        {"is_private": True},
+        {"is_private": False, "body": "다시"},
+    ):
+        assert_error(aapi.patch_answer(pw.b.token, b1, payload), 409, "season_deleted")
+    row = await answer_row(auth_db, b1)
+    assert row is not None and (row["body"], row["is_private"]) == (pw.bodies["b1"], False)
     assert aapi.delete_answer(pw.b.token, b1).status_code == 204
     assert await answer_row(auth_db, b1) is None
     assert await visible_count(auth_db, pw.b.user_id, pw.season_id) == 0
@@ -363,11 +366,11 @@ async def test_after_reveal_every_answer_of_an_account_can_be_deleted_in_a_delet
 ) -> None:
     await delete_season(auth_db, aapi, pw.season_id)
     go_to(aapi, pw, timedelta(0))
-    assert aapi.patch_answer(pw.a.token, pw.ids["a1"], {"is_private": True}).status_code == 200
-    assert aapi.patch_answer(pw.a.token, pw.ids["a2"], {"is_private": True}).status_code == 200
     assert aapi.delete_answer(pw.a.token, pw.ids["a1"]).status_code == 204
+    assert aapi.delete_answer(pw.a.token, pw.ids["a2"]).status_code == 204  # 마지막 보이는 답
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
     assert await visible_count(auth_db, pw.a.user_id, pw.season_id) == 0
+    assert await answer_row(auth_db, pw.ids["a2"]) is None
 
 
 async def test_in_a_deleted_season_patch_and_delete_still_check_owner_and_body(
