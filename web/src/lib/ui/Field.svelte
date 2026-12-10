@@ -11,6 +11,10 @@
 	type Props = Omit<HTMLInputAttributes, 'placeholder' | 'value' | 'id'> & {
 		label: string;
 		error?: string;
+		/** 오류 글을 칸 밖(꼬리표)에 그리는 화면용: 칸만 aria-invalid로 두고 이 칸 아래 오류 자리는 비운다 */
+		invalid?: boolean;
+		/** 칸 밖 꼬리표의 id. 오류 글이 이 칸 안에 없을 때 aria-describedby로 잇는다 */
+		describedby?: string;
 		value?: string;
 		format?: (raw: string) => string;
 		isCounted?: (ch: string) => boolean;
@@ -18,7 +22,17 @@
 		soft?: boolean;
 	};
 
-	let { label, error = '', value = $bindable(''), format, isCounted, soft = false, ...rest }: Props = $props();
+	let {
+		label,
+		error = '',
+		invalid: invalidOutside = false,
+		describedby: tagId,
+		value = $bindable(''),
+		format,
+		isCounted,
+		soft = false,
+		...rest
+	}: Props = $props();
 
 	const uid = $props.id();
 	const inputId = `${uid}-input`;
@@ -28,8 +42,8 @@
 	const attrs = $derived(
 		Object.fromEntries(Object.entries(rest).filter(([k]) => k !== 'placeholder')) as typeof rest
 	);
-	const invalid = $derived(error && !soft ? 'true' : undefined);
-	const describedby = $derived(error ? errorId : undefined);
+	const invalid = $derived((error && !soft) || invalidOutside ? 'true' : undefined);
+	const describedby = $derived(error ? errorId : tagId);
 </script>
 
 <div class="field">
@@ -54,7 +68,9 @@
 			aria-describedby={describedby}
 		/>
 	{/if}
-	<InlineNote id={errorId} text={error} />
+	{#if !invalidOutside}
+		<InlineNote id={errorId} text={error} />
+	{/if}
 </div>
 
 <style>

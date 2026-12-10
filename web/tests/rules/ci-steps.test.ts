@@ -58,10 +58,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 흐름 04(#171) 여섯 파일 + manage-fields(#194)와 계정 삭제(#171)
 		const flow04 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-04\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
-			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'manage-fields', 'principles']
+			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'manage-fields', 'pixel-icons', 'principles']
 		);
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
+		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
