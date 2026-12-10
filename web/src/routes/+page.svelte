@@ -2,7 +2,7 @@
   웹 첫 주소(web-client.md 1-2 `/`, flows 1-C). 세션에 따라 화면이 셋이다(조립만 한다, 규칙은 features):
   - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 바탕만. 로그인한 사람에게 첫 화면이 한 번도 그려지지 않게 한다. 20초가 넘으면 처음 온 사람.
   - 처음 온 사람(401·응답 없음·5xx·시간 초과): 웹 첫 주소 화면(Landing). "코드로 들어가기"는 같은 주소의 shallow 상태 code로 코드 화면(←, "새 시즌 만들기" 없음).
-    링크 오류 화면의 "코드로 들어가기"는 상태 code를 넣어 보내 코드 화면이 바로 열린다(그때 ←는 기록을 바꿔 넣는다).
+    링크 오류 화면의 "코드로 들어가기"는 상태 code(값 link-error)를 넣어 보내 코드 화면이 바로 열린다(그때 ←는 기록을 바꿔 넣는다. 그 밖에는 history.back()).
   - 로그인한 사람: 코드로 들어가기 + 보조 "새 시즌 만들기". 시즌 목록으로 보내지 않는다(Q1-211b).
   로그인 시트(번호 로그인은 번호 입력부터, purpose 'login')는 기록 하나다(pushState로 열고 history.back()으로 닫는다). 끝나면 시트를 닫고 토스트 "로그인했어요".
   닫는 동안(history.back 처리 전)은 바탕만 그려 뒤로 가기가 끝난 단계를 다시 열지 않게 한다.
@@ -33,7 +33,6 @@
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let pushed = false;
-	let codePushed = false;
 	/** 로그인을 마쳐 시트를 닫는 중(history.back 처리 전) */
 	let closing = $state(false);
 	/** 세션 확인이 20초 안에 끝나지 않았다: 처음 온 사람으로 본다 */
@@ -46,7 +45,7 @@
 	let createKakaoFailed = $state(!fromLogin && handoff?.kind === 'failed');
 
 	const login = $derived(page.state.login);
-	const codeOpen = $derived(page.state.code === true);
+	const codeOpen = $derived(page.state.code !== undefined);
 	const view = $derived(
 		closing || (auth.status === 'unknown' && !timedOut)
 			? 'wait'
@@ -70,9 +69,19 @@
 		return () => clearTimeout(timer);
 	});
 
+	// 화면 이동 알림(#277): 로그인 화면 ↔ 코드 화면이 바뀔 때만 화면 이름을 읽는다. 처음 열 때·시트·로그인 뒤·다른 탭은 알리지 않는다
+	let announce = $state('');
+	let lastView: typeof view | null = null;
+	$effect(() => {
+		const v = view;
+		if (v === 'wait') return;
+		const swapped = lastView !== null && lastView !== v && lastView !== 'signed-in' && v !== 'signed-in';
+		lastView = v;
+		if (swapped) announce = v === 'landing' ? screenNames.login : screenNames.home;
+	});
+
 	$effect(() => {
 		if (closing && !login) closing = false;
-		if (!codeOpen) codePushed = false;
 	});
 
 	$effect(() => {
@@ -109,16 +118,13 @@
 	}
 
 	function openCode() {
-		codePushed = true;
 		void pushState('', { code: true });
 	}
 
-	/** ←: 이 화면이 기록을 쌓아 열렸으면 한 칸 뒤로, 링크 오류 화면이 바로 열었으면 기록을 바꿔 넣는다 */
+	/** ←: 링크 오류 화면이 바로 연 코드 화면은 앞 기록이 링크 오류 화면이라 기록을 바꿔 넣고, 나머지는 한 칸 뒤로 간다(기록에 첫 화면이 두 번 남지 않는다) */
 	function closeCode() {
-		if (codePushed) {
-			codePushed = false;
-			history.back();
-		} else void replaceState('', {});
+		if (page.state.code === 'link-error') void replaceState('', {});
+		else history.back();
 	}
 
 	async function newSeason() {
@@ -157,6 +163,7 @@
 	<title>{title}</title>
 </svelte:head>
 
+<div class="sr-only" aria-live="polite">{announce}</div>
 {#if view === 'landing'}
 	<Landing onphone={openPhone} oncode={openCode} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
 {:else if view === 'guest-code'}

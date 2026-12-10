@@ -11,7 +11,7 @@
 	function enter(e: MouseEvent) {
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
 		e.preventDefault();
-		void goto(resolve('/'), { state: { code: true } });
+		void goto(resolve('/'), { state: { code: 'link-error' } });
 	}
 </script>
 

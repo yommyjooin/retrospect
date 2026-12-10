@@ -352,9 +352,10 @@ jobs:
             grep -q "acceptance/flow-01b/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 웹 첫 주소 화면(#211)
-          for f in landing login kakao arrivals; do
+          for f in landing login kakao arrivals guest-back announce; do
             grep -q "acceptance/flow-01c/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
           for f in principles private sheet write yard; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
