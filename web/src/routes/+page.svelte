@@ -45,7 +45,9 @@
 	let createKakaoFailed = $state(!fromLogin && handoff?.kind === 'failed');
 
 	const login = $derived(page.state.login);
-	const codeOpen = $derived(page.state.code !== undefined);
+	/** 로그인했던 탭이 로그아웃·계정 삭제로 바뀌면 남은 code 상태를 버린다(웹 첫 주소 화면, 칸 값은 새로 시작) */
+	let codeDropped = $state(false);
+	const codeOpen = $derived(page.state.code !== undefined && !codeDropped);
 	const view = $derived(
 		closing || (auth.status === 'unknown' && !timedOut)
 			? 'wait'
@@ -69,15 +71,33 @@
 		return () => clearTimeout(timer);
 	});
 
+	// 아래 알림 effect보다 먼저 돌아야 로그아웃 순간에 코드 화면을 거쳐 알림이 나가지 않는다
+	let wasIn = false;
+	$effect(() => {
+		const isIn = auth.status === 'in';
+		if (wasIn && !isIn && page.state.code !== undefined) {
+			codeDropped = true;
+			void replaceState('', {});
+		}
+		wasIn = isIn;
+	});
+
 	// 화면 이동 알림(#277): 로그인 화면 ↔ 코드 화면이 바뀔 때만 화면 이름을 읽는다. 처음 열 때·시트·로그인 뒤·다른 탭은 알리지 않는다
 	let announce = $state('');
 	let lastView: typeof view | null = null;
+	let announceTimer: ReturnType<typeof setTimeout> | undefined;
 	$effect(() => {
 		const v = view;
 		if (v === 'wait') return;
 		const swapped = lastView !== null && lastView !== v && lastView !== 'signed-in' && v !== 'signed-in';
 		lastView = v;
-		if (swapped) announce = v === 'landing' ? screenNames.login : screenNames.home;
+		if (!swapped) return;
+		// 줄을 비웠다가 다음 틱에 채운다: 같은 글자도 DOM이 바뀌어 스크린리더가 다시 읽는다
+		const text = v === 'landing' ? screenNames.login : screenNames.home;
+		// 타이머는 effect cleanup에 묶지 않는다: 같은 화면으로 effect가 다시 돌아도 알림이 지워지지 않게
+		clearTimeout(announceTimer);
+		announce = '';
+		announceTimer = setTimeout(() => (announce = text), 0);
 	});
 
 	$effect(() => {
@@ -118,6 +138,7 @@
 	}
 
 	function openCode() {
+		codeDropped = false;
 		void pushState('', { code: true });
 	}
 

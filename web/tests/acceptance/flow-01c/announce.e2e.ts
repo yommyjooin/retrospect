@@ -2,18 +2,26 @@
 // 처음 열 때와 시트를 열고 닫을 때는 알리지 않는다. 알림 줄은 눈에 보이지 않는다.
 // 명세: docs/design/flows/01-entry.md 1-C "웹 첫 주소 화면의 탭 제목"(화면 이동 알림 "정함"), "#211이 얹는 것" 표의 알림 줄,
 // docs/product/requirements/landing.md "로그인 전"(#277 줄 셋).
-import { expect, test, type Page } from '@playwright/test';
-import { installApi } from './fake-api';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { installApi, type FakeApi } from './fake-api';
 import {
+	LOGGED_IN_TOAST,
 	backButton,
 	codeField,
 	codeLink,
 	dialog,
+	exactly,
 	expectGuestCodeScreen,
 	expectLanding,
+	expectSignedInCodeScreen,
+	nicknameField,
+	otpField,
 	phoneField,
 	phoneLogin,
-	sheetClose
+	phoneLoginFromLanding,
+	sheetClose,
+	startWithName,
+	statusWith
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -54,6 +62,22 @@ async function openWatched(page: Page, options: { loggedIn?: boolean } = {}) {
 	const api = await installApi(page, options);
 	await page.addInitScript(ANNOUNCE_WATCH);
 	return api;
+}
+
+/** 두 탭이 같은 가짜 서버를 보게 브라우저 맥락 전체에 가짜 API와 감시를 심는다 */
+async function openWatchedContext(context: BrowserContext, options: { loggedIn?: boolean } = {}) {
+	const api = await installApi(context, { isNewUser: false, ...options });
+	await context.addInitScript(ANNOUNCE_WATCH);
+	return api;
+}
+
+/** 다른 탭에서 세션을 끝낸다: 계정 삭제 → 인증번호 6자리(arrivals.e2e.ts와 같은 길, README 모호한 점 5) */
+async function endSessionInTab(page: Page, api: FakeApi): Promise<void> {
+	await page.goto('/more/delete');
+	await page.getByRole('button', { name: /^인증번호 받기/ }).click();
+	await expect(otpField(page)).toBeVisible();
+	await otpField(page).pressSequentially(api.otp);
+	await expect.poll(() => api.callsTo('POST /me/delete').length).toBe(1);
 }
 
 /** 지금 글이 정확히 `name`인 알림 줄이 있고, 화면에 보이지 않는다(읽기 프로그램에는 남는다) */
@@ -218,4 +242,103 @@ test.describe('no announcement without a screen change', () => {
 			expect(await announced(page)).toEqual(before);
 		});
 	}
+});
+
+test.describe('no announcement when login state changes the root screen', () => {
+	// 1-C "알리지 않을 때": 로그인을 마친 뒤 `/` 화면이 바뀔 때. 토스트 "로그인했어요"가 읽힌다
+	test('finishing_phone_login_does_not_change_the_announcement', async ({ page }) => {
+		const api = await openWatched(page);
+		await page.goto('/');
+		await expectLanding(page);
+		await phoneLoginFromLanding(page, api);
+		await expect(dialog(page)).toHaveCount(0);
+		await expectSignedInCodeScreen(page);
+		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
+		await page.waitForTimeout(800);
+		expect(await announced(page)).toEqual([]);
+	});
+
+	test('finishing_phone_login_with_nickname_naming_does_not_change_the_announcement', async ({ page }) => {
+		const api = await installApi(page, { isNewUser: true });
+		await page.addInitScript(ANNOUNCE_WATCH);
+		await page.goto('/');
+		await expectLanding(page);
+		await phoneLoginFromLanding(page, api);
+		await nicknameField(page).fill('귤껍질');
+		await startWithName(page).click();
+		await expect(nicknameField(page)).toHaveCount(0);
+		await expectSignedInCodeScreen(page);
+		await page.waitForTimeout(800);
+		expect(await announced(page)).toEqual([]);
+	});
+
+	test('finishing_phone_login_after_screen_changes_adds_no_announcement', async ({ page }) => {
+		const api = await openWatched(page);
+		await page.goto('/');
+		await codeLink(page).click();
+		await expectGuestCodeScreen(page);
+		await backButton(page).click();
+		await expectLanding(page);
+		await expectHiddenLiveRegionSays(page, LANDING_NAME);
+		await phoneLoginFromLanding(page, api);
+		await expectSignedInCodeScreen(page);
+		await page.waitForTimeout(800);
+		expect(await announced(page)).toEqual([CODE_NAME, LANDING_NAME]);
+	});
+
+	// 1-C "알리지 않을 때": 다른 탭에서 로그인·로그아웃해 이 탭의 `/` 화면이 바뀔 때
+	test('login_in_another_tab_does_not_change_the_announcement_in_this_tab', async ({ context }) => {
+		const api = await openWatchedContext(context);
+		const a = await context.newPage();
+		await a.goto('/');
+		await expectLanding(a);
+		const b = await context.newPage();
+		await b.goto('/');
+		await phoneLoginFromLanding(b, api);
+		await expectSignedInCodeScreen(b);
+		await expectSignedInCodeScreen(a);
+		await a.waitForTimeout(800);
+		expect(await announced(a)).toEqual([]);
+	});
+
+	test('session_ending_in_another_tab_does_not_change_the_announcement_in_this_tab', async ({ context }) => {
+		const api = await openWatchedContext(context, { loggedIn: true });
+		const a = await context.newPage();
+		await a.goto('/');
+		await expectSignedInCodeScreen(a);
+		const b = await context.newPage();
+		await endSessionInTab(b, api);
+		await expectLanding(a);
+		await a.waitForTimeout(800);
+		expect(await announced(a)).toEqual([]);
+	});
+});
+
+test.describe('the same screen name announced twice in a row still changes the live region', () => {
+	// 코드 화면("코드로 들어가기" 알림) → 다른 탭 로그인 → 다른 탭 세션 끝 → 다시 "코드로 들어가기".
+	// 줄의 글이 그대로면 DOM이 바뀌지 않아 읽기 프로그램이 다시 읽지 않는다. 감시는 글이 다른 값(빈 줄 포함)을
+	// 거쳐 다시 화면 이름이 될 때만 새로 적는다.
+	test('repeated_code_screen_name_after_other_tab_changes_is_announced_again', async ({ context }) => {
+		const api = await openWatchedContext(context);
+		const a = await context.newPage();
+		await a.goto('/');
+		await codeLink(a).click();
+		await expectGuestCodeScreen(a);
+		await expectHiddenLiveRegionSays(a, CODE_NAME);
+		const b = await context.newPage();
+		await b.goto('/');
+		await phoneLoginFromLanding(b, api);
+		await expectSignedInCodeScreen(b);
+		await expectSignedInCodeScreen(a);
+		await endSessionInTab(b, api);
+		await expectLanding(a);
+		await a.waitForTimeout(500);
+		expect(await announced(a)).toEqual([CODE_NAME]);
+		await codeLink(a).click();
+		await expectGuestCodeScreen(a);
+		await expect
+			.poll(() => announced(a), '같은 글자를 다시 알릴 때 줄이 바뀐다(비움 후 채움)')
+			.toEqual([CODE_NAME, CODE_NAME]);
+		await expectHiddenLiveRegionSays(a, CODE_NAME);
+	});
 });
