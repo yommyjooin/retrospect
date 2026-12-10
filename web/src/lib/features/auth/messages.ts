@@ -15,16 +15,16 @@ export const messages = {
 	loginOneMethod: '처음 로그인한 방법으로 들어오면 내 답이 보여요.',
 	/** 카카오 실패 문장(kakao-login-copy.md kakaoLoginFailed 3-B). 취소(access_denied)에는 쓰지 않는다 */
 	kakaoLoginFailed: '카카오로 로그인하지 못해서, 다시 해 주세요.',
-	/** 웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 문구). 제목과 한 줄은 임시안(대표·content-writer 확정 전) */
-	landingTitle: '지금, 무엇이 남았나요?',
-	landingLine: '적어 두면, 정한 날 함께 열어 봐요.',
+	/** 웹 첫 주소 화면(flows 1-C, design/current/flow-01c-landing.md 문구). 제목·한 줄·안내·실패 문장은 content-writer 확정(12-10) */
+	landingTitle: '잠깐 멈추면, 무엇이 떠오르나요?',
+	landingLine: '질문에 답을 적어 두면, 정한 날 함께 열어 봐요.',
 	landingKakao: '카카오로 로그인',
 	/** 엽서 카드의 영역 이름(시안 aria-label "로그인") */
 	landingRegion: '로그인',
 	/** 보조 글자 링크(1-B 코드 화면의 제목과 같은 글) */
 	landingCode: '코드로 들어가기',
-	landingOneMethod: '처음 로그인한 방법으로 계속 들어와 주세요.',
-	landingKakaoFailed: '카카오로 로그인하지 못했어요. 다시 해 주세요.',
+	landingOneMethod: '처음 로그인한 방법으로 들어오면 내 답이 보여요.',
+	landingKakaoFailed: '카카오로 로그인하지 못해서, 다시 해 주세요.',
 	/** 웹 첫 주소에서 로그인을 마친 뒤 토스트(Q4-3 "그냥 로그인") */
 	loggedIn: '로그인했어요',
 	/** 번호 입력(4-2). 12: 믿음 한 줄 */
