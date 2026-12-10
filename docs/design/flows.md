@@ -17,7 +17,7 @@
 | v2 → v3 바뀐 것 | [`flows/changes-v3.md`](flows/changes-v3.md) | 111 |
 | 읽는 법 | [`flows/how-to-read.md`](flows/how-to-read.md) | 47 |
 | 0. 공통 상태표 | [`flows/00-common-states.md`](flows/00-common-states.md) | 377 |
-| 1. 처음 들어오기 | [`flows/01-entry.md`](flows/01-entry.md) | 528 |
+| 1. 처음 들어오기 | [`flows/01-entry.md`](flows/01-entry.md) | 529 |
 | 2. 마당 공개 전 | [`flows/02-yard-before.md`](flows/02-yard-before.md) | 178 |
 | 3. 답 쓰기·남기기 | [`flows/03-answer.md`](flows/03-answer.md) | 212 |
 | 4. 로그인 | [`flows/04-login.md`](flows/04-login.md) | 431 |
@@ -32,7 +32,7 @@
 | 13. 알림 | [`flows/13-notifications.md`](flows/13-notifications.md) | 29 |
 | 14. 시즌 목록 (하단 탭 "시즌") [12/25] | [`flows/14-season-list.md`](flows/14-season-list.md) | 38 |
 | 15. 데이터 모델에 없는 것 (backend-dev 계약 작업용, #76) | [`flows/15-data-model-gaps.md`](flows/15-data-model-gaps.md) | 62 |
-| 16. 대표와 정할 것 | [`flows/16-owner-decisions.md`](flows/16-owner-decisions.md) | 454 |
+| 16. 대표와 정할 것 | [`flows/16-owner-decisions.md`](flows/16-owner-decisions.md) | 466 |
 | 17. 부딪침 목록 | [`flows/17-conflicts.md`](flows/17-conflicts.md) | 95 |
 | 18. 용어 제안 (PM이 용어집에) | [`flows/18-terms.md`](flows/18-terms.md) | 45 |
 | 부록. 결정 대조표 (v3) | [`flows/appendix-decisions.md`](flows/appendix-decisions.md) | 466 |
