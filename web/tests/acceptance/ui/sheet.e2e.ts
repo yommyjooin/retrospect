@@ -39,12 +39,38 @@ async function open(page: Page) {
 	await settledTop(page, base);
 }
 
-/** 손잡이를 잡고 dy만큼 끈다. pauseMs > 0이면 놓기 전에 멈춘다. */
+/**
+ * 손잡이를 잡고 dy만큼 끈다. pauseMs > 0이면 놓기 전에 멈춘다.
+ * 크로미움에서 pauseMs가 0이면 CDP로 이벤트 시각을 직접 준다(스텝당 10ms). 판정이 쓰는 속도가
+ * 실제 시계가 아니라 이벤트 시각에서 나오므로, 컴퓨터 부하와 상관없이 빠른 끌기가 된다(#220).
+ */
 async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0 } = {}) {
 	const box = await handle(page).boundingBox();
 	if (!box) throw new Error('손잡이가 없다');
 	const x = box.x + box.width / 2;
 	const y = box.y + box.height / 2;
+	if (pauseMs === 0 && page.context().browser()?.browserType().name() === 'chromium') {
+		const cdp = await page.context().newCDPSession(page);
+		try {
+			const t0 = Date.now() / 1000;
+			const send = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', py: number, i: number) =>
+				cdp.send('Input.dispatchMouseEvent', {
+					type,
+					x,
+					y: py,
+					button: 'left',
+					buttons: type === 'mouseReleased' ? 0 : 1,
+					clickCount: 1,
+					timestamp: t0 + (i * 10) / 1000
+				});
+			await send('mousePressed', y, 0);
+			for (let i = 1; i <= steps; i += 1) await send('mouseMoved', y + (dy * i) / steps, i);
+			await send('mouseReleased', y + dy, steps + 1);
+		} finally {
+			await cdp.detach();
+		}
+		return;
+	}
 	await page.mouse.move(x, y);
 	await page.mouse.down();
 	for (let i = 1; i <= steps; i += 1) {

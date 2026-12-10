@@ -72,11 +72,7 @@
 		box-shadow: var(--shadow);
 	}
 	.btn.ghost {
-		min-height: 48px;
-		border: 0;
-		background: none;
+		justify-content: center;
 		color: var(--on-bg);
-		font: var(--t-button-s);
-		text-decoration: underline;
 	}
 </style>

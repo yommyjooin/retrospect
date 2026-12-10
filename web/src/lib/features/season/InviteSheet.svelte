@@ -105,14 +105,8 @@
 		font: var(--t-button);
 		cursor: pointer;
 	}
-	.btn.line {
-		background: var(--paper);
-		color: var(--ink);
-	}
 	.btn.sm {
-		min-height: 48px;
 		min-width: 64px;
-		font: var(--t-button-s);
 	}
 	.btn.kakao {
 		width: 100%;
