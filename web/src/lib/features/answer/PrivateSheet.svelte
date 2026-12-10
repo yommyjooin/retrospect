@@ -1,6 +1,6 @@
 <!--
   나만 보기 확인 시트(flow-02-before.md 4-3, flows 3절 "나만 보기와 다시 남기기"). 모양은 흐름 01 로그인 시트(한 높이 시트).
-  - 제목 "이 답을 나만 볼까요?", 설명 한 문장(공개 전 문장. 이 흐름은 공개 전이다), 주 "나만 보기", 보조 "그대로 두기", 닫기.
+  - 제목 "이 답을 나만 볼까요?", 설명 한 문장(공개 전 문장, 공개 후는 revealed로 12-06 9차 40 문장, #201), 주 "나만 보기", 보조 "그대로 두기", 닫기.
   - "그대로 두기"·닫기는 아무것도 바꾸지 않고 글쓰기로 돌아간다(onclose).
   - 보내는 중에는 "나만 보기"가 눌린 모양으로 남고 두 번 보내지 않는다(busy). 실패는 여는 쪽이 글쓰기 띠로 알린다(#168 PM 판단).
   - "내리기"·"보관"은 쓰지 않는다(12-04).
@@ -13,9 +13,11 @@
 		busy: boolean;
 		onconfirm: () => void;
 		onclose: () => void;
+		/** 공개 후(#201 6-4): 공개 후 설명 문장 */
+		revealed?: boolean;
 	};
 
-	let { busy, onconfirm, onclose }: Props = $props();
+	let { busy, onconfirm, onclose, revealed = false }: Props = $props();
 
 	function confirm() {
 		if (busy) return;
@@ -25,7 +27,7 @@
 
 <Sheet title={messages.privateTitle} {onclose}>
 	<div class="fit">
-		<p class="lead">{messages.privateDesc}</p>
+		<p class="lead">{revealed ? messages.privateDescAfter : messages.privateDesc}</p>
 		<button type="button" class="btn primary" class:pressed={busy} aria-disabled={busy} onclick={confirm}
 			>{messages.privateConfirm}</button
 		>

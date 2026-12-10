@@ -11,7 +11,7 @@ import {
 	type RevealSeenResult,
 	type SummaryResultWire
 } from '#lib/api/index.js';
-import { summaryHasNewAnswers } from '#lib/features/answer/index.js';
+import { summaryHasNewAnswers, summaryOrnamentRoster } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
@@ -58,6 +58,11 @@ export interface SeasonViewer {
 	readonly hasNewAnswers: boolean;
 	/** 이 시즌의 공개일 연출을 본 기록이 있음(계약 answers 시즌 요약 viewer.reveal_seen, #190). 흐름 03이 연출을 한 번만 열 때 쓴다 */
 	readonly revealSeen: boolean;
+	/**
+	 * 트리 얼굴 장식 명단(공개 시각 전에 답을 남긴 계정, #201 임시 이름 `summary.ornament_roster`, features/answer pending-wire).
+	 * 공개 전·볼 수 없는 계정은 null. 순서는 정해지지 않았다(마당이 정한다)
+	 */
+	readonly ornamentRoster: readonly SeasonParticipant[] | null;
 }
 
 /**
@@ -175,7 +180,8 @@ export async function loadViewer(code: string): Promise<ViewerResult> {
 			participants: s ? s.participants.map((p) => ({ nickname: p.nickname, isMe: p.is_me, icon: p.icon })) : [],
 			answered: new Set(s ? s.questions.filter((q) => q.has_mine).map((q) => q.question_id) : []),
 			hasNewAnswers: summaryHasNewAnswers(s),
-			revealSeen: res.data.viewer.reveal_seen
+			revealSeen: res.data.viewer.reveal_seen,
+			ornamentRoster: summaryOrnamentRoster(s)
 		}
 	};
 }
@@ -187,7 +193,20 @@ export async function markRevealSeen(code: string): Promise<RevealSeenResult> {
 
 const chipFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
 
-/** 공개일 칩의 날짜: 한국 시간 "12월 25일"(frontend.md 3절: 서버 UTC → 화면 한국 시간) */
+/** 한국 시간 날짜 "12월 25일"(frontend.md 3절: 서버 UTC → 화면 한국 시간). 공개일 칩, 답 카드 날짜(flows 7 Q7-11, #201) */
+export function seoulDay(iso: string): string {
+	return chipFormat.format(new Date(iso));
+}
+
+/** 공개일 칩의 날짜 */
 export function revealDay(revealAt: string): string {
-	return chipFormat.format(new Date(revealAt));
+	return seoulDay(revealAt);
+}
+
+/**
+ * 공개 후 모양으로 그리나(#201): 기기 시계가 reveal_at을 지났다. 마당 모양만 정한다.
+ * 답 본문을 누가 받는지는 서버가 정한다(공개 전에는 남의 행을 주지 않는다). 공개 순간을 지켜보다 바꾸는 것은 연출(③)에서 다룬다
+ */
+export function isRevealedAt(revealAt: string, nowMs: number = Date.now()): boolean {
+	return nowMs >= Date.parse(revealAt);
 }

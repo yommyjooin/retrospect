@@ -8,7 +8,7 @@
     - new: 아래 줄 "{닉네임}로 남겨요". "나만 보기로 바꾸기" 없음(3-1).
     - edit: 내 답이 채워져 열림, 닫기 "고치지 않고 닫기", 아래 줄 오른쪽 끝 글자 링크 "나만 보기로 바꾸기"(4-1) → onprivate.
     - private: 머리 버튼 "저장"(나만 보는 채로, 4-6), 아래 줄 "나만 보는 답이에요 · 다시 남기기" 한 덩어리(링크는 글 바로 뒤, 48px).
-    빈 채로 남기기·저장·다시 남기기는 토스트만 띄우고 머문다(3-5, 4-6 빈 채로 저장, 빈 채로 다시 남기기는 #168 frontend-dev: 남기기와 같은 토스트).
+    빈 채로 남기기·저장·다시 남기기는 토스트만 띄우고 머문다(공개 후 #201: 새 답 아래 줄 뒤 반 "바로 함께 읽어요", 공개일 질문은 위에 "공개일 질문")(3-5, 4-6 빈 채로 저장, 빈 채로 다시 남기기는 #168 frontend-dev: 남기기와 같은 토스트).
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -42,6 +42,8 @@
 		onleaveagain: (body: string) => void;
 		/** 토스트로 알릴 글(빈 채로 남기기) */
 		onnotice: (text: string) => void;
+		/** 공개 후(#201 6-1): 새 답 아래 줄 뒤 반 "바로 함께 읽어요" */
+		revealed?: boolean;
 	};
 
 	let {
@@ -57,7 +59,8 @@
 		onhang,
 		onprivate,
 		onleaveagain,
-		onnotice
+		onnotice,
+		revealed = false
 	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
@@ -72,7 +75,9 @@
 			? messages.lineLoggedOut
 			: auth.nickname === null
 				? messages.lineNoNickname
-				: messages.lineAs(withRo(auth.nickname))
+				: revealed && mode === 'new'
+					? `${messages.lineAs(withRo(auth.nickname))} · ${messages.lineAfterReveal}`
+					: messages.lineAs(withRo(auth.nickname))
 	);
 
 	function oninput(e: Event & { currentTarget: HTMLTextAreaElement }) {
@@ -125,7 +130,8 @@
 		>
 	</header>
 	{#if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
-	<p class="question">{question.text}</p>
+	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
+	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
 		<textarea bind:this={area} value={body} {oninput} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
 		{#if body === ''}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
@@ -207,6 +213,15 @@
 	.question {
 		padding: 16px var(--pad) 8px;
 		font: var(--t-title);
+	}
+	/* 6-3: 공개일 질문 표시(글자만, 구역 표시 자리) */
+	.rqmark {
+		padding: 16px var(--pad) 0;
+		font: var(--t-label);
+		color: var(--meta);
+	}
+	.question.after-mark {
+		padding-top: 4px;
 	}
 	.paper {
 		position: relative;

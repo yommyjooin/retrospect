@@ -21,5 +21,25 @@ export const messages = {
 	/** 38: 마당 머리 공유(초대) 버튼 aria-label */
 	invite: '초대 링크 보내기',
 	/** 공유 창이 없어 주소를 복사했을 때(flow-04-season.md 5-2와 같은 문구) */
-	copied: '링크를 복사했어요'
+	copied: '링크를 복사했어요',
+	// --- 공개 후(흐름 03 ①, #201, design/current/flow-03-reveal.md "문구") ---
+	/** 공개 후 칩(12-02) */
+	revealedChip: '공개 완료',
+	/** 트리 버튼 이름(시안 html drawLit): 읽는 사람. 함께하지 않은 사람은 공개 전과 같은 "트리: 질문 보기" */
+	treeRead: '트리: 모두의 답 읽기',
+	/** 첫 진입 안내(flows 7 Q7-18, 자리 문구 content-writer): 읽는 사람 처음 한 번 / 답 없는 시즌 주인 매번 / 함께하지 않은 사람 매번 */
+	hintRead: ['트리를 누르면', '모두의 답을 볼 수 있어요'],
+	hintOwner: ['트리를 누르면', '답을 읽고 남길 수 있어요'],
+	hintOutsider: ['트리를 누르면 질문에 답할 수 있어요', '하나 남기면 모두의 답이 열려요'],
+	/** 공개일 질문 말풍선(2-7, 자리 문구): 읽기 시트를 처음 닫을 때 한 번 */
+	revealQuestionBubble: ['공개일 질문이 열렸어요', '트리를 누르면 맨 아래에 있어요'],
+	/** 얼굴 장식 이름: 함께하지 않은 사람에게(닉네임 없음, 시안 2-3) */
+	faceOrnament: '얼굴 장식',
+	/** 이름표(2-2): 버튼 이름과 둘째 줄 */
+	nameTagLabel: (nickname: string) => `${nickname}님 답 넘겨 읽기`,
+	nameTagLine: '한 번 더 누르면 답을 넘겨 봐요',
+	/** 함께하지 않은 사람이 장식을 눌렀을 때(2-4, 12-06 6차) */
+	anonOrnamentBubble: '답을 하나 남기면 누구인지 보여요',
+	/** 내 장식 아래 표 */
+	meTag: '나'
 } as const;

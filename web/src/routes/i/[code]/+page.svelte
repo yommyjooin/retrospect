@@ -6,6 +6,10 @@
   또는 나만 보기 확인 {sheet, writer, confirm}. 닫기는 history.back(). 해내면 쌓은 기록을 한 번에 돌아가 마당으로 온다.
   시즌 주인(#171): Yard의 head 자리에 OwnerHead를 끼운다(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음). 공유는 초대 시트 {sheet: invite}.
   혼자 시즌은 GET /invites/{code}가 404라 로그인했으면 내 시즌(GET /seasons)에서 찾는다.
+  공개 후(흐름 03 ①, #201): 기기 시계가 reveal_at을 지난 링크 시즌은 RevealedYard(얼굴 장식) + ReadSheet(읽기 시트)를 그린다.
+  읽는 사람(볼 수 있는 계정)만 답 목록을 모두 받는다(loadSeasonAnswers). 함께하지 않은 사람은 답 목록을 부르지 않는다.
+  넘겨보기 자리 {flip}(①은 AnswerFlip, ②가 바꾼다). 연출(viewer.reveal_seen이 false일 때)은 ③에서 마당 앞에 끼운다(지금은 마당 그대로).
+
   카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
   다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
 -->
@@ -14,8 +18,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
+		AnswerFlip,
+		answerMessages,
 		doneNotice,
 		drafts,
+		loadSeasonAnswers,
+		ReadSheet,
+		type ReadAnswer,
 		loadMyAnswers,
 		PaperWriter,
 		PrivateSheet,
@@ -32,6 +41,7 @@
 	import {
 		findOwnedSeason,
 		InviteSheet,
+		isRevealedAt,
 		OwnerHead,
 		ownerYard,
 		type SeasonVisibility,
@@ -50,6 +60,9 @@
 	import {
 		entryBubble,
 		inviteBubbleSeen,
+		RevealedYard,
+		revealedEntryBubble,
+		type CenterBubble,
 		shareInvite,
 		showsNewAnswerSparkle,
 		sparklesMe,
@@ -70,6 +83,16 @@
 	/** [질문] 칸 불러오기(내 답 목록과 나만 보기 상태). failed면 시트에 2-6 */
 	let answersState = $state<'ready' | 'loading' | 'failed'>('ready');
 	let bubble = $state<EntryBubble>(null);
+	/** 공개 후 모양으로 그린다(#201). 들어올 때 정한다 */
+	let revealed = $state(false);
+	/** 공개 후 읽을 수 있는 답(읽는 사람만, loadSeasonAnswers) */
+	let readable = $state<ReadAnswer[]>([]);
+	/** 공개 후 마당 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선) */
+	let center = $state<CenterBubble | null>(null);
+	/** 공개일 질문 말풍선을 이 페이지에서 띄웠다(읽기 시트를 처음 닫을 때 한 번, 2-7) */
+	let rqShown = false;
+	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
+	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
 	let entered: string | null = null;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
 	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
@@ -117,9 +140,21 @@
 			return;
 		}
 		viewer = v.value;
-		if (!v.value.isParticipant) {
+		const reads = revealed && (v.value.isParticipant || v.value.isOwner);
+		if (!v.value.isParticipant && !reads) {
 			myAnswers = [];
+			readable = [];
 			answersState = 'ready';
+			return;
+		}
+		if (reads) {
+			// 공개 후 읽는 사람: 내 답과 남의 공개된 답을 한 번에(#201). 실패하면 읽기 시트에 Q7-19
+			const all = await loadSeasonAnswers(code);
+			if (all !== null) {
+				myAnswers = all.mine;
+				readable = all.all;
+				answersState = 'ready';
+			} else if (!keep) answersState = 'failed';
 			return;
 		}
 		const list = await loadMyAnswers(code);
@@ -141,6 +176,8 @@
 		if (res.kind === 'not_found') {
 			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
 			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
+			// 혼자 시즌의 공개 후 모양은 흐름 03 범위 밖이라 공개 전 마당 그대로 둔다(#201)
+			revealed = false;
 			if (own?.kind !== 'ok') {
 				view = 'link_error';
 				return;
@@ -162,9 +199,17 @@
 		}
 		season = res.value;
 		entered = res.value.code;
+		revealed = isRevealedAt(res.value.revealAt);
+		center = null;
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
 		owner = viewer?.isOwner ? { visibility: 'link' } : null;
+		if (revealed) {
+			bubble = null;
+			center = await revealedEntryBubble(res.value.code, { canRead, hasAnswer: mine.size > 0 });
+			view = 'yard';
+			return;
+		}
 		bubble = await entryBubble(res.value.code, {
 			isParticipant: (viewer?.isParticipant ?? false) || (viewer?.isOwner ?? false),
 			hasAnswer: mine.size > 0
@@ -220,7 +265,7 @@
 
 	// --- 질문 시트 ---
 	let sheetSize = $state<'base' | 'full'>('base');
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer);
+	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !page.state.writer && !page.state.flip);
 
 	function openSheet() {
 		sheetSize = 'base';
@@ -276,10 +321,11 @@
 		void pushState('', { ...page.state, login: { start } });
 	}
 
-	/** 쌓은 기록(시트·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
+	/** 쌓은 기록(시트·넘겨보기·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
 	function backToYard() {
 		const s = page.state;
-		const depth = (s.sheet ? 1 : 0) + (s.writer ? 1 : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
+		const depth =
+			(s.sheet ? 1 : 0) + (s.flip ? 1 : 0) + (s.writer ? 1 : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
 		if (depth > 0) history.go(-depth);
 	}
 
@@ -347,6 +393,39 @@
 		} else failedBand = true;
 	}
 
+	// --- 공개 후: 읽기 시트 닫기·넘겨보기 자리(#201) ---
+	/** 읽기 시트를 닫는다. 읽는 사람이 처음 닫으면 공개일 질문 말풍선(2-7, 함께한 사람·시즌 주인만) */
+	function closeRead() {
+		history.back();
+		const hasRevealQuestion = season?.questions.some((q) => q.phase === 'after_reveal') ?? false;
+		if (canRead && hasRevealQuestion && !rqShown) {
+			rqShown = true;
+			center = 'reveal_question';
+		}
+	}
+
+	/** 답 목록을 다시 받는다. 받았으면 true */
+	async function reloadAnswers(code: string): Promise<boolean> {
+		answersState = 'loading';
+		await refreshViewer(code);
+		// refreshViewer가 바꾼 값을 다시 읽는다(위 대입으로 좁힌 타입을 풀려고 넓은 타입으로 받는다)
+		const after: string = answersState;
+		return after === 'ready';
+	}
+
+	/** 그 사람·그 질문의 답으로(넘겨보기 자리). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
+	async function openFlip(mode: 'person' | 'question', target: string) {
+		if (!season || !canRead) return;
+		if (answersState === 'failed' && !(await reloadAnswers(season.code))) {
+			notice(answerMessages.openFailed);
+			return;
+		}
+		void pushState('', { ...page.state, flip: { mode, target } });
+	}
+
+	const flipOpen = $derived(page.state.flip !== undefined && canRead);
+
+
 	// --- 카카오에서 돌아옴 ---
 	let kakaoFailed = $state(false);
 	const kakaoFor = $derived(
@@ -386,6 +465,16 @@
 	}
 </script>
 
+{#snippet ownerHead()}
+	<OwnerHead
+		title={season?.title ?? ''}
+		canShare={owner?.visibility === 'link'}
+		onback={() => void goto(resolve('/'))}
+		onshare={openInvite}
+		onmanage={openManage}
+	/>
+{/snippet}
+
 {#if view === 'loading'}
 	<Loading />
 {:else if view === 'link_error'}
@@ -393,6 +482,21 @@
 {:else if view === 'load_failed'}
 	<Offline reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
+	{#if revealed}
+		<RevealedYard
+			{season}
+			{canRead}
+			roster={viewer?.ornamentRoster ?? null}
+			loggedIn={auth.status === 'in'}
+			bubble={center}
+			onbubbleclose={() => (center = null)}
+			onTree={openSheet}
+			onback={() => void goto(resolve('/'))}
+			oninvite={() => void invite()}
+			onenter={(nickname: string) => void openFlip('person', nickname)}
+			head={owner ? ownerHead : undefined}
+		/>
+	{:else}
 	<Yard
 		{season}
 		participants={viewer?.participants ?? []}
@@ -407,19 +511,28 @@
 		{meSparkle}
 		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
 	/>
-	{#snippet ownerHead()}
-		<OwnerHead
-			title={season?.title ?? ''}
-			canShare={owner?.visibility === 'link'}
-			onback={() => void goto(resolve('/'))}
-			onshare={openInvite}
-			onmanage={openManage}
-		/>
-	{/snippet}
+	{/if}
 	{#if inviteOpen}
 		<InviteSheet code={season.code} onclose={() => history.back()} />
 	{/if}
-	{#if sheetOpen}
+	{#if sheetOpen && revealed}
+		<ReadSheet
+			questions={season.questions}
+			{canRead}
+			{mine}
+			{answersState}
+			answers={canRead ? readable : []}
+			participants={canRead ? (viewer?.participants ?? []) : []}
+			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			bind:size={sheetSize}
+			onclose={closeRead}
+			onpick={(q: SeasonQuestion) => void openWriter(q)}
+			onretry={retryAnswers}
+			onperson={(nickname: string) => void openFlip('person', nickname)}
+			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId)}
+			oninvite={() => void invite()}
+		/>
+	{:else if sheetOpen}
 		<QuestionSheet
 			questions={season.questions}
 			{mine}
@@ -432,6 +545,15 @@
 			onretry={retryAnswers}
 			onperson={showPerson}
 			oninvite={() => void invite()}
+		/>
+	{/if}
+	{#if flipOpen && page.state.flip}
+		<AnswerFlip
+			mode={page.state.flip.mode}
+			target={page.state.flip.target}
+			questions={season.questions}
+			answers={readable}
+			onclose={() => history.back()}
 		/>
 	{/if}
 	{#if writerOpen && writer}
@@ -451,6 +573,7 @@
 				onleaveagain={(body: string) =>
 					void act(writer?.mine ? { kind: 'leave_again', answerId: writer.mine.id, body } : null)}
 				onnotice={notice}
+				{revealed}
 			/>
 		{/key}
 	{/if}
@@ -458,6 +581,7 @@
 		{@const target = writer.mine}
 		<PrivateSheet
 			{busy}
+			{revealed}
 			onconfirm={() => void act({ kind: 'make_private', answerId: target.id })}
 			onclose={() => history.back()}
 		/>

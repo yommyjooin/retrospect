@@ -22,9 +22,11 @@
 		describedBy?: string;
 		/** 장면 위에 얹는 글(말풍선 등). 구도를 받아 장면 칸으로 자리를 잡는다. 누름을 막지 않게 쓰는 쪽이 pointer-events를 정한다 */
 		overlay?: Snippet<[SceneGeom]>;
+		/** 트리 버튼 이름을 바꾼다(공개 후 읽는 사람 "트리: 모두의 답 읽기", #201). 없으면 "트리: 질문 보기" */
+		treeLabel?: string;
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -102,7 +104,7 @@
 			type="button"
 			class="hit"
 			class:tree={b.id === 'tree'}
-			aria-label={b.label}
+			aria-label={b.id === 'tree' && treeLabel ? treeLabel : b.label}
 			aria-describedby={describedBy}
 			style:left="{b.left}px"
 			style:top="{b.top}px"

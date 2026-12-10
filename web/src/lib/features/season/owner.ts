@@ -127,7 +127,7 @@ export function ownerYard(s: OwnedSeason): { season: InviteSeason; viewer: Seaso
 			peopleCount: 0
 		},
 		// 연출 본 기록은 시즌 요약에만 있다(GET /seasons에 없음). 흐름 03이 주인 마당에서 쓸 때 요약을 받는다
-		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false }
+		viewer: { isParticipant: false, isOwner: true, participants, answered: new Set(), hasNewAnswers: false, revealSeen: false, ornamentRoster: null }
 	};
 }
 

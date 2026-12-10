@@ -1,0 +1,415 @@
+<!--
+  공개 후 마당 15명 이하(흐름 03 ①, #201, design/current/flow-03-reveal.md 2-1–2-7, flows 7 "마당 구성"·"누르는 곳 → 결과").
+  불 켜진 트리(장면 엔진 after_reveal) 위에 얼굴 장식 버튼을 얹는다. 머리·칩은 YardTop("공개 완료").
+  - 읽는 사람(함께한 사람·시즌 주인): 명단(summary.ornament_roster)마다 실제 얼굴 장식 하나. 버튼 이름 = 닉네임, 내 것은 "{닉네임}(나)" + 아래 "나".
+    자리는 닉네임 씨앗 차례(ornaments.ts seatOrder), 스크린리더·Tab 순서는 가나다순(시안 "토큰과 부품" 접근성).
+    누르면 이름표(2-2, "{닉네임}님 답 넘겨 읽기" + "한 번 더 누르면 답을 넘겨 봐요"). 같은 장식을 다시 누르거나 이름표를 누르면 onenter.
+  - 함께하지 않은 사람(로그인 전 포함): 자리마다 무작위 얼굴(이름 "얼굴 장식", 들어올 때마다 다름, flows 0-12). 수는 people_count를 15까지.
+    누르면 그 장식 위 말풍선 "답을 하나 남기면 누구인지 보여요"(2-4). 이름표 없음. 같은 장식을 다시 누르면 닫힌다.
+  - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit). 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다.
+  - 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
+  - 연출(③)과 16명 이상 모양(④)은 여기에 없다. 숫자(인원·답 개수)를 그리지 않는다.
+-->
+<script lang="ts">
+	import type { Snippet } from 'svelte';
+	import { cssY, ornamentCenter, ORNAMENT_SEATS } from '#lib/scene/layout/index.js';
+	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
+	import type { CenterBubble } from './bubbles';
+	import { messages } from './messages';
+	import { anonymousOrnamentCount, randomFace, seatOrder } from './ornaments';
+	import YardTop from './YardTop.svelte';
+
+	type Props = {
+		season: InviteSeason;
+		/** 읽는 사람이다(볼 수 있는 계정: 함께한 사람·시즌 주인) */
+		canRead: boolean;
+		/** 얼굴 장식 명단(읽는 사람에게만 서버가 준다). 순서는 상관없다 */
+		roster: readonly SeasonParticipant[] | null;
+		loggedIn: boolean;
+		bubble: CenterBubble | null;
+		onbubbleclose: () => void;
+		onTree: () => void;
+		onback: () => void;
+		oninvite: () => void;
+		/** 그 사람의 답으로 들어간다(이름표 → 한 번 더, 사람별 넘겨보기 자리) */
+		onenter: (nickname: string) => void;
+		head?: Snippet;
+	};
+
+	let { season, canRead, roster, loggedIn, bubble, onbubbleclose, onTree, onback, oninvite, onenter, head }: Props =
+		$props();
+
+	const BTN = 48;
+	const HALF = BTN / 2;
+	/** 이름표와 장식 사이(시안 "위 16px") */
+	const TAG_GAP = 16;
+	const EDGE = 12;
+	const BUBBLE_MS = 2500;
+
+	const input: SceneInput = { colorTheme: 'night', phase: 'after_reveal', people: [] };
+
+	type Item = {
+		key: string;
+		/** 자리 차례(scene ornamentCell) */
+		seat: number;
+		label: string;
+		icon: PersonIconValue;
+		/** 읽는 사람에게 보이는 닉네임. 함께하지 않은 사람에게는 없다 */
+		nickname?: string;
+		isMe: boolean;
+	};
+
+	// 무작위 얼굴은 들어올 때(이 부품을 띄울 때) 한 번 뽑는다
+	const faces: PersonIconValue[] = Array.from({ length: ORNAMENT_SEATS }, () => randomFace());
+
+	/** 장식(DOM 순서 = 읽는 순서). 읽는 사람은 가나다순, 함께하지 않은 사람은 자리 순서 */
+	const items: Item[] = $derived.by(() => {
+		if (canRead) {
+			const seated = seatOrder(roster ?? []).slice(0, ORNAMENT_SEATS);
+			return seated
+				.map((p, seat) => ({
+					key: `p:${p.nickname}`,
+					seat,
+					label: p.isMe ? `${p.nickname}${messages.meMark}` : p.nickname,
+					icon: p.icon,
+					nickname: p.nickname,
+					isMe: p.isMe
+				}))
+				.sort((a, b) => (a.nickname ?? '').localeCompare(b.nickname ?? '', 'ko'));
+		}
+		const n = anonymousOrnamentCount(season.peopleCount, ORNAMENT_SEATS);
+		return Array.from({ length: n }, (_v, seat) => ({
+			key: `f:${seat}`,
+			seat,
+			label: messages.faceOrnament,
+			icon: faces[seat]!,
+			isMe: false
+		}));
+	});
+
+	function readOrder(g: SceneGeom, list: Item[]): Item[] {
+		if (canRead) return list;
+		return [...list].sort((a, b) => {
+			const pa = ornamentCenter(a.seat, g);
+			const pb = ornamentCenter(b.seat, g);
+			return (pa?.y ?? 0) - (pb?.y ?? 0) || (pa?.x ?? 0) - (pb?.x ?? 0);
+		});
+	}
+
+	// --- 고른 장식(이름표 / 말풍선) ---
+	let sel = $state<string | null>(null);
+	const picked = $derived(sel === null ? undefined : items.find((i) => i.key === sel));
+	/** 이름표가 열린 채 빈 곳을 누른 직후의 트리 누름은 시트를 열지 않는다 */
+	let swallowTreeUntil = 0;
+
+	$effect(() => {
+		if (sel === null) return;
+		const down = (e: PointerEvent) => {
+			const t = e.target instanceof Element ? e.target : null;
+			if (t?.closest('[data-orn], [data-ntag]')) return;
+			sel = null;
+			if (canRead) swallowTreeUntil = performance.now() + 700;
+		};
+		const key = (e: KeyboardEvent) => {
+			if (e.key === 'Escape') sel = null;
+		};
+		window.addEventListener('pointerdown', down, true);
+		window.addEventListener('keydown', key, true);
+		return () => {
+			window.removeEventListener('pointerdown', down, true);
+			window.removeEventListener('keydown', key, true);
+		};
+	});
+
+	function press(item: Item) {
+		if (sel === item.key) {
+			// 같은 장식을 한 번 더: 읽는 사람은 그 사람의 답으로, 함께하지 않은 사람은 말풍선을 닫는다
+			sel = null;
+			if (canRead && item.nickname !== undefined) onenter(item.nickname);
+			return;
+		}
+		sel = item.key;
+	}
+
+	function tree() {
+		if (performance.now() < swallowTreeUntil) return;
+		if (sel !== null) {
+			sel = null;
+			// 이름표(읽는 사람)는 닫기만 한다. 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다
+			if (canRead) return;
+		}
+		onTree();
+	}
+
+	// --- 가운데 말풍선 ---
+	$effect(() => {
+		if (bubble === null) return;
+		const close = () => onbubbleclose();
+		window.addEventListener('pointerdown', close, true);
+		window.addEventListener('keydown', close, true);
+		const timer = setTimeout(close, BUBBLE_MS);
+		return () => {
+			window.removeEventListener('pointerdown', close, true);
+			window.removeEventListener('keydown', close, true);
+			clearTimeout(timer);
+		};
+	});
+
+	const centerLines = $derived.by((): readonly string[] => {
+		switch (bubble) {
+			case 'read':
+				return messages.hintRead;
+			case 'owner':
+				return messages.hintOwner;
+			case 'outsider':
+				return messages.hintOutsider;
+			case 'reveal_question':
+				return messages.revealQuestionBubble;
+			default:
+				return [];
+		}
+	});
+
+	let bubbleHeight = $state(0);
+	let tagWidth = $state(0);
+	let tagHeight = $state(0);
+
+	/** 가운데 말풍선 자리(Yard와 같은 식): 가운데 = 장면 46칸, 위 한계 max(Y(22), 96), 아래 한계 Y(68) − 8 − 높이 */
+	function bubbleTop(g: SceneGeom, h: number): number {
+		const lo = Math.max(cssY(g, 22), 56 + 40);
+		const hi = cssY(g, 68) - 8 - h;
+		return Math.max(lo, Math.min(cssY(g, 46) - h / 2, hi));
+	}
+
+	/** 이름표 자리(시안 drawLit select): 장식 위 16px, 왼쪽은 가운데 − 30px(화면 끝 12px 안). 머리에 걸리면 장식 아래로 */
+	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
+		const c = ornamentCenter(item.seat, g);
+		if (!c) return null;
+		const left = Math.max(EDGE, Math.min(g.width - EDGE - w, c.x - 30));
+		let top = c.y - HALF - TAG_GAP - h;
+		let below = false;
+		if (top < 56 + 44) {
+			top = c.y + HALF + TAG_GAP;
+			below = true;
+		}
+		return { left, top, below, tail: Math.max(12, Math.min(w - 24, c.x - left - 7)) };
+	}
+</script>
+
+<div class="yard theme-night surface-theme">
+	<Scene {input} onTree={tree} treeLabel={canRead ? messages.treeRead : undefined}>
+		{#snippet overlay(g: SceneGeom)}
+			<div class="orns">
+				{#each readOrder(g, items) as item (item.key)}
+					{@const at = ornamentCenter(item.seat, g)}
+					{#if at}
+						<button
+							type="button"
+							class="orn"
+							class:on={sel === item.key}
+							class:dim={sel !== null && sel !== item.key}
+							data-orn=""
+							aria-label={item.label}
+							style:left="{at.x}px"
+							style:top="{at.y}px"
+							onclick={() => press(item)}
+						>
+							<span class="ball" class:mine={item.isMe}><PersonIcon icon={item.icon} size="face" cell={3} /></span>
+							{#if item.isMe}<span class="metag" aria-hidden="true">{messages.meTag}</span>{/if}
+						</button>
+					{/if}
+				{/each}
+			</div>
+			{#if picked}
+				{@const at = tagPlace(g, picked, tagWidth, tagHeight)}
+				{#if at}
+					{#if canRead && picked.nickname !== undefined}
+						{@const nickname = picked.nickname}
+						<button
+							type="button"
+							class="ntag"
+							class:below={at.below}
+							data-ntag=""
+							aria-label={messages.nameTagLabel(nickname)}
+							bind:clientWidth={tagWidth}
+							bind:clientHeight={tagHeight}
+							style:left="{at.left}px"
+							style:top="{at.top}px"
+							style:--tail="{at.tail}px"
+							onclick={() => {
+								// sel을 비우면 picked·nickname이 사라지므로 먼저 값을 잡는다
+								const who = nickname;
+								sel = null;
+								onenter(who);
+							}}
+							>{nickname}{picked.isMe ? ` ${messages.meMark}` : ''}<small>{messages.nameTagLine}</small></button
+						>
+					{:else}
+						<div
+							class="ntag one"
+							class:below={at.below}
+							role="status"
+							bind:clientWidth={tagWidth}
+							bind:clientHeight={tagHeight}
+							style:left="{at.left}px"
+							style:top="{at.top}px"
+							style:--tail="{at.tail}px"
+						>
+							{messages.anonOrnamentBubble}
+						</div>
+					{/if}
+				{/if}
+			{/if}
+			{#if bubble !== null}
+				<div
+					class="bubble surface-paper"
+					role="status"
+					bind:clientHeight={bubbleHeight}
+					style:top="{bubbleTop(g, bubbleHeight)}px"
+				>
+					<p>{#each centerLines as line (line)}<span class="line">{line}</span>{/each}</p>
+				</div>
+			{/if}
+		{/snippet}
+	</Scene>
+	<YardTop title={season.title} {loggedIn} chip={messages.revealedChip} {head} {onback} {oninvite} />
+</div>
+
+<style>
+	.yard {
+		position: fixed;
+		inset: 0;
+		height: 100dvh;
+		overflow: hidden;
+	}
+	/* 얼굴 장식: 그림 42px(칸 3) + 동그라미 48px(12-06). 버튼도 48px(가운데가 자리) */
+	.orn {
+		position: absolute;
+		width: 48px;
+		height: 48px;
+		margin: -24px 0 0 -24px;
+		padding: 0;
+		border: 0;
+		border-radius: 50%;
+		background: none;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.orn:focus-visible {
+		outline: 3px dashed var(--cta);
+		outline-offset: 2px;
+	}
+	.ball {
+		width: 48px;
+		height: 48px;
+		display: grid;
+		place-items: center;
+		box-sizing: border-box;
+		border: 2px solid #1b1530;
+		border-radius: 50%;
+		background: var(--paper2);
+		box-shadow: 0 2px 0 #1b1530;
+		overflow: hidden;
+		transition: transform 150ms ease-out;
+	}
+	/* 내 장식: 강조색 테두리 + 아래 "나"(시안 2-1) */
+	.ball.mine {
+		outline: 3px solid var(--cta);
+		outline-offset: 1px;
+	}
+	.orn.on {
+		z-index: 3;
+	}
+	.orn.on .ball {
+		transform: scale(1.1);
+		box-shadow:
+			0 2px 0 #1b1530,
+			0 0 0 5px #fff1a8;
+	}
+	.orn.dim .ball {
+		filter: brightness(0.55) saturate(0.7);
+	}
+	.metag {
+		position: absolute;
+		left: 50%;
+		top: calc(100% + 2px);
+		transform: translateX(-50%);
+		padding: 0 6px;
+		border: 1.5px solid #141414;
+		border-radius: 5px;
+		background: var(--cta);
+		color: var(--cta-ink);
+		font: var(--t-meta-strong);
+		line-height: 18px;
+		pointer-events: none;
+	}
+	/* 이름표(2-2)·장식 말풍선(2-4): 종이, 먹 테두리, 꼬리 */
+	.ntag {
+		position: absolute;
+		z-index: 4;
+		min-height: 48px;
+		margin: 0;
+		padding: 6px 12px 7px;
+		border: 2px solid var(--ink);
+		border-radius: 12px;
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: 0 3px 0 var(--ink);
+		font: var(--t-row);
+		white-space: nowrap;
+		text-align: left;
+		cursor: pointer;
+	}
+	.ntag.one {
+		font: var(--t-body);
+		cursor: default;
+		pointer-events: none;
+	}
+	.ntag small {
+		display: block;
+		font: var(--t-meta);
+		color: var(--meta);
+	}
+	.ntag::after {
+		content: '';
+		position: absolute;
+		left: var(--tail, 20px);
+		bottom: -8px;
+		width: 12px;
+		height: 12px;
+		background: var(--paper);
+		border-right: 2px solid var(--ink);
+		border-bottom: 2px solid var(--ink);
+		transform: rotate(45deg);
+	}
+	.ntag.below::after {
+		top: -8px;
+		bottom: auto;
+		transform: rotate(-135deg);
+	}
+	.bubble {
+		position: absolute;
+		left: 50%;
+		transform: translateX(-50%);
+		width: max-content;
+		max-width: min(280px, calc(100% - 40px));
+		padding: 12px 14px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: var(--paper);
+		color: var(--tx);
+		font: var(--t-body);
+		box-shadow: 0 3px 0 var(--ink);
+		pointer-events: none;
+		z-index: 5;
+	}
+	.line {
+		display: block;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.ball {
+			transition: none;
+		}
+	}
+</style>
