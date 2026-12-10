@@ -2,7 +2,7 @@
 // 정한 문구: design/current/flow-01-entry.md "문구" 표(12-06 6차·8차·9차, 번호는 docs/design/copy-a-1206.md 1절).
 export const messages = {
 	/** 1: 불러오는 중 1초 뒤 한 줄 */
-	loading: '트리를 꺼내고 있어요',
+	loading: '마당을 불러오고 있어요',
 	/** 30·31: 링크를 열 수 없음(1-4). 어느 경우인지 구분하지 않는다 */
 	linkErrorTitle: '이 링크로는 마당을 찾지 못했어요',
 	linkErrorLine: '링크를 보낸 사람에게 새 링크를 받아 봐도 좋아요.',
