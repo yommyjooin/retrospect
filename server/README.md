@@ -354,7 +354,8 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 ### 병렬 실행과 나눠 돌리기 (#148)
 
 ```bash
-uv run pytest -n 2                # pytest-xdist 워커 2개. 워커마다 DB를 따로 쓴다
+uv run pytest -n 2                # pytest-xdist 워커 2개. 워커마다 DB를 따로 쓴다 (serial 표시 테스트는 건너뜀)
+uv run pytest -m serial           # 건너뛴 무거운 테스트. -n 없이 따로 돈다 (CI 직렬 러너와 같다)
 uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   # 3묶음 중 1번 (CI 샤드)
 ```
 
@@ -364,6 +365,9 @@ uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   #
 - 묶음 나누기(pytest-split)는 `.test_durations`(테스트별 걸린 시간, 레포에 커밋)를 보고 시간이 비슷하게
   나눈다. 파일에 없는 테스트는 평균 시간으로 친다. 테스트가 많이 늘거나 묶음 시간이 크게 어긋나면 전체를 한 번
   돌려 다시 저장하고 커밋한다: `uv run pytest -n 2 --store-durations` (`-n`과 같이 써도 전체가 저장된다).
+- `serial` 표시 테스트(무거운 DB를 만드는 파일, #235)는 `-n`에서 워커가 건너뛰고 `-ra` 요약에 사유가 나온다.
+  CI는 병렬 러너에 `-m "not serial"`, 직렬 러너에 `-m serial`을 준다. 로컬 전체 검증은 `uv run pytest -n 6`과
+  `uv run pytest -m serial` 두 번이다. 새 무거운 파일은 `pytestmark = pytest.mark.serial`을 단다.
 - 커버리지는 `-n`과 같이 써도 `.coverage` 하나로 합쳐진다(`--cov=app`).
 - 로컬에서 오래 걸리면 테스트용 Postgres의 내구성 설정을 끈다(테스트 DB 전용, 운영 DB에 하지 않는다):
   `ALTER SYSTEM SET fsync=off; ALTER SYSTEM SET synchronous_commit=off; ALTER SYSTEM SET full_page_writes=off; SELECT pg_reload_conf();`
