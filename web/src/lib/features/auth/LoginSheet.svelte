@@ -24,6 +24,7 @@
 	import { getPlatform } from '#lib/platform/index.js';
 	import { PersonIcon, describePerson } from '#lib/scene/index.js';
 	import Field from '#lib/ui/Field.svelte';
+	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
@@ -483,7 +484,7 @@
 					<span>{messages.loginKakao}</span>
 				</button>
 				{#if kakaoError}
-					<p class="errtag" role="alert">{messages.kakaoLoginFailed}</p>
+					<InlineNote text={messages.kakaoLoginFailed} />
 				{/if}
 			{/if}
 		{:else if step === 'phone'}
@@ -501,7 +502,7 @@
 					error={phoneError}
 				/>
 				{#if phoneWait && phoneBlocked}
-					<p class="wait" role="status">{waitText(phoneWait.wait)}</p>
+					<InlineNote kind="wait" text={waitText(phoneWait.wait)} />
 				{/if}
 				<button type="submit" class="btn primary" disabled={phoneBlocked || busy}>
 					{messages.requestCode}
@@ -551,7 +552,7 @@
 				</button>
 			</div>
 			{#if otpWait}
-				<p class="wait" role="status">{waitText(otpWait.wait)}</p>
+				<InlineNote kind="wait" text={waitText(otpWait.wait)} />
 			{/if}
 		{:else}
 			<p class="lead">{messages.nicknameLine}</p>
@@ -580,9 +581,9 @@
 				<!-- 얼굴 안내 자리(.faceslot, 12-07 2차): 긴 429 기다림(48, role=status) 또는 첫 후보 실패(49, role=alert) -->
 				<div class="faceslot" id={faceSlotId}>
 					{#if faceRest && faceRestLong}
-						<p class="errtag wait" role="status">{messages.faceWait(waitLength(faceRest.seconds, false))}</p>
+						<InlineNote kind="wait" text={messages.faceWait(waitLength(faceRest.seconds, false))} />
 					{:else if faceMiss}
-						<p class="errtag" role="alert">{messages.faceMiss}</p>
+						<InlineNote text={messages.faceMiss} />
 					{/if}
 				</div>
 				<p class="sr-only" aria-live="polite">{faceSaid}</p>
@@ -678,10 +679,6 @@
 		align-items: center;
 		gap: 8px;
 	}
-	.wait {
-		font: 400 var(--fs-2) / var(--lh-body) var(--f-body);
-		color: var(--tx);
-	}
 	.btn {
 		display: inline-flex;
 		align-items: center;
@@ -730,19 +727,6 @@
 	}
 	.faceslot:empty {
 		display: none;
-	}
-	/* 시안 flow-01-entry.html .errtag·.errtag.wait */
-	.errtag {
-		padding: 10px 12px;
-		border: 2px solid var(--ink);
-		border-radius: var(--r);
-		background: var(--paper);
-		color: var(--err);
-		font: var(--t-error);
-	}
-	.errtag.wait {
-		color: var(--ink);
-		font-weight: 400;
 	}
 	.sr-only {
 		position: absolute;
