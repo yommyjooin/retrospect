@@ -2,6 +2,18 @@
 @import './tokens.css';
 @import './fonts.css';
 
+/* 오류 글색(system.md 9-4, #243). tokens.css는 시안 a4-base.css와 값이 같아야 해서(tokens-match 검사) 여기에 둔다.
+   종이 위는 --err, 테마 바탕(fir·night) 위는 밝은 --err-on-bg. */
+:root {
+	--err-on-bg: #FFB4AB;
+}
+.surface-theme {
+	--tx-err: var(--err-on-bg);
+}
+.surface-paper {
+	--tx-err: var(--err);
+}
+
 *,
 *::before,
 *::after {

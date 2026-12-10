@@ -1,10 +1,11 @@
 <!--
   입력칸(web-client-ui.md 3-1, system.md 8-1·9-3). 글 자리는 label과 error 둘뿐이다. placeholder는 받지 않는다.
-  오류가 있으면 aria-invalid="true"(`soft`면 칸 틀림 표시 없이 글만, 서버 일시 실패 안내 #188), 오류 글은 칸 아래 role="alert"이고 aria-describedby로 칸에 잇는다.
+  오류가 있으면 aria-invalid="true"(`soft`면 칸 틀림 표시 없이 글만, 서버 일시 실패 안내 #188), 오류 글은 칸 아래 꼬리표(InlineNote: 상자 없이 글 + 경고 아이콘, role="alert")이고 aria-describedby로 칸에 잇는다.
   format·isCounted를 주면 MaskedInput(번호·코드·인증번호 마스크, web-client-parts.md 3절)을 쓴다.
 -->
 <script lang="ts">
 	import type { HTMLInputAttributes } from 'svelte/elements';
+	import InlineNote from './InlineNote.svelte';
 	import MaskedInput from './MaskedInput.svelte';
 
 	type Props = Omit<HTMLInputAttributes, 'placeholder' | 'value' | 'id'> & {
@@ -53,7 +54,7 @@
 			aria-describedby={describedby}
 		/>
 	{/if}
-	<p id={errorId} class="error" role="alert">{error}</p>
+	<InlineNote id={errorId} text={error} />
 </div>
 
 <style>
@@ -78,10 +79,5 @@
 	}
 	.field :global(input[aria-invalid='true']) {
 		border-color: var(--err);
-	}
-	.error {
-		min-height: 1lh;
-		font: var(--t-error);
-		color: var(--err);
 	}
 </style>
