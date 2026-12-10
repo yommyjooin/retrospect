@@ -45,9 +45,13 @@ async function kakaoFromLanding(page: Page): Promise<void> {
 	await page.waitForURL((u) => u.pathname === '/' && !/code=|state=|error=/.test(u.search), { timeout: 10_000 });
 }
 
-/** 돌아온 주소(/auth/kakao) 문서 요청을 기다린다. 누르기 전에 부른다 */
+/**
+ * 돌아온 주소(/auth/kakao)가 이 탭에 들어설 때까지 기다린다(main frame의 framenavigated). 누르기 전에 부른다.
+ * 이동 요청이 나간 순간이 아니라 들어선 뒤라야, 다음의 `/` 기다림이 떠나기 전의 `/`로 풀리지 않는다.
+ */
 function cameBack(page: Page) {
-	return page.waitForRequest((r) => r.isNavigationRequest() && new URL(r.url()).pathname === '/auth/kakao', {
+	return page.waitForEvent('framenavigated', {
+		predicate: (f) => f === page.mainFrame() && new URL(f.url()).pathname === '/auth/kakao',
 		timeout: 10_000
 	});
 }
@@ -56,6 +60,7 @@ test.describe('kakao from the first address', () => {
 	test('kakao_button_starts_plain_login_and_comes_back_to_root_code_screen_with_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		await kakaoFromLanding(page);
+		await expectSignedInCodeScreen(page);
 		expect(kakaoCalls(api, '/auth/kakao/start').map((c) => c.body)).toEqual([{ purpose: 'login' }]);
 		expect(kakaoCalls(api, '/auth/kakao/login').map((c) => c.body)).toEqual([
 			{ code: 'kakao-code-1', state: KAKAO_STATE }
