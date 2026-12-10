@@ -123,7 +123,7 @@ curl -i -X OPTIONS localhost:8080/seasons -H 'Origin: http://localhost:5173' \
 
 ```bash
 curl -i -X POST localhost:8080/client-reports -H 'Content-Type: text/plain;charset=UTF-8' \
-  -d '{"platform":"web","build":"dev","signed_in":false,"items":[{"type":"page_view","route":"/"}]}'  # 204
+  -d '{"platform":"web","build":"2026.12.20-a1b2c3","signed_in":false,"items":[{"type":"page_view","route":"/"}]}'  # 204
 ```
 
 ### 문자 인증번호 로그인 (계약: `docs/architecture/contracts/auth.md`)
