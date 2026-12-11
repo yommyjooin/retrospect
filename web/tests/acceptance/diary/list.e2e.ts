@@ -54,6 +54,9 @@ import {
   yearEnd,
 } from "./helpers";
 
+/** 본 뒤 끊김 토스트(시안 2-7, 임시) */
+const DROPPED = "연결이 끊겼어요.";
+
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 test.describe("loading, failure, empty", () => {
@@ -355,6 +358,66 @@ test.describe("paging", () => {
     expect(await docTop(seasonTitle(page, T_GONE))).toBeGreaterThan(
       await docTop(seasonTitle(page, T_BOOK)),
     );
+  });
+
+  test("next_page_network_drop_keeps_shown_bundles_shows_toast_and_retry_brings_the_next_bundles", async ({
+    page,
+  }) => {
+    // 본 뒤 끊김: 화면 그대로 + 토스트 "연결이 끊겼어요." + 다시 받는 길(요구사항 "빈 상태·로딩·오류", 시안 2-7, QA 12-11)
+    const api = await installApi(page, {
+      seasons: [yearEnd(), solo(), book(), gone()],
+    });
+    let dropped = false;
+    api.on("GET /me/diary", (call, a) => {
+      const all = a.seasons.map((s) => a.diarySeason(s));
+      const cursor = call.query.get("cursor");
+      if (cursor === null)
+        return {
+          status: 200,
+          body: { seasons: all.slice(0, 2), next_cursor: "c-2" },
+        };
+      if (!dropped) {
+        dropped = true;
+        return { status: 0, abort: true };
+      }
+      return {
+        status: 200,
+        body: { seasons: all.slice(2, 4), next_cursor: null },
+      };
+    });
+    await page.goto(DIARY_PATH);
+    await expect(diaryAnswer(page, Q1)).toBeVisible();
+    await scrollUntilVisible(
+      page,
+      page.getByRole("status").filter({ hasText: exactly(DROPPED) }),
+    );
+    expect(
+      await page
+        .getByRole("status")
+        .filter({ hasText: exactly(DROPPED) })
+        .count(),
+      `토스트 "${DROPPED}"`,
+    ).toBeGreaterThan(0);
+    // 토스트는 잠깐만 떠 있으니 기다리지 않고 바로 본다: 이미 보인 묶음은 그대로, 화면 전체 실패가 아니다
+    expect(await diaryAnswer(page, Q1).count()).toBe(1);
+    expect(await diaryAnswer(page, QS1).count()).toBe(1);
+    expect(
+      await page.getByRole("button", { name: TRY_AGAIN, exact: true }).count(),
+    ).toBe(0);
+    expect(await seasonTitle(page, T_BOOK).count()).toBe(0);
+    await page
+      .getByRole("button", { name: /^\s*(다시 시도|더 불러오기)\s*$/ })
+      .first()
+      .click();
+    await expect(seasonTitle(page, T_BOOK)).toHaveCount(1);
+    await expect(diaryAnswer(page, QB1)).toContainText(BB1);
+    await scrollUntilVisible(page, seasonTitle(page, T_GONE));
+    await expect(seasonTitle(page, T_GONE)).toHaveCount(1);
+    await expect(seasonTitle(page, T_YEAR_END)).toHaveCount(1);
+    const cursors = api
+      .callsTo("GET /me/diary")
+      .map((c) => c.query.get("cursor"));
+    expect(cursors.filter((c) => c === "c-2").length).toBeGreaterThanOrEqual(2);
   });
 
   test("a_bundle_that_comes_again_on_the_next_page_is_shown_once", async ({

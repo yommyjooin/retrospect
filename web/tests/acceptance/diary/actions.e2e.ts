@@ -346,6 +346,28 @@ test.describe("delete", () => {
     expect(deleteCalls(api)).toHaveLength(1);
   });
 
+  test("after_reveal_link_season_deleting_the_only_answer_left_which_is_private_uses_the_plain_line", async ({
+    page,
+  }) => {
+    // 공개 전 마지막 답 문장은 공개 전에만 든다. 공개 후 나만 보는 답만 남은 묶음은 보통 문장(QA 12-11)
+    const api = await openDiary(page, {
+      seasons: [yearEnd(), book([{ question: QB2, body: B3, private: true }])],
+    });
+    await chooseAction(page, QB2, ROW_DELETE);
+    const sheet = deleteSheet(page);
+    await expect(sheet.getByText(DELETE_LINE, { exact: true })).toBeVisible();
+    await expect(
+      sheet.getByText(DELETE_LINE_LAST, { exact: true }),
+    ).toHaveCount(0);
+    await expect(sheet.getByText(/함께한 사람에서도 빠져요/)).toHaveCount(0);
+    await sheet
+      .getByRole("button", { name: DELETE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, TOAST_DELETED)).toBeVisible();
+    await expect(seasonTitle(page, T_BOOK)).toHaveCount(0);
+    expect(deleteCalls(api)).toHaveLength(1);
+  });
+
   test("solo_season_last_answer_after_reveal_opens_the_normal_delete_confirm", async ({
     page,
   }) => {
