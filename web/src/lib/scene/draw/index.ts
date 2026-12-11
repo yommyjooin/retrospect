@@ -8,7 +8,7 @@ import { paintForeground, paintSkyBand, type Star } from '../sprites/ground';
 import type { Grid } from '../sprites/grid';
 import { backColorsFor, paintWaitingPerson } from '../sprites/people';
 import { CANVAS_H, CANVAS_W, paintYard } from '../sprites/yard';
-import type { SceneGeom, SceneInput } from '../types';
+import type { PersonState, SceneGeom, SceneInput } from '../types';
 
 export type DrawOptions = {
 	/** 움직임 줄이기(1-4). true면 정지 장면만, 반짝임 없음 */
@@ -21,6 +21,9 @@ export type DrawOptions = {
 	 */
 	backSeed?: number;
 };
+
+/** 이 단계에서 그리는 사람의 상태: 공개 전 waiting, 공개 후 standing(31명 이상 마당 눈길, #282) */
+const want = (open: boolean): PersonState => (open ? 'standing' : 'waiting');
 
 /** 작은 캐시: 같은 입력이면 같은 격자를 다시 쓴다 */
 function memo<K, V>(make: (k: K) => V, limit = 8): (k: K) => V {
@@ -43,18 +46,18 @@ const bandGrid = memo((rows: number) => paintSkyBand(rows));
 const foreGrid = memo((rows: number) => paintForeground(rows));
 
 /**
- * 이 구도·입력의 캔버스(130×96칸) 그림. 공개 전이면 기다리는 사람을 자리에 올린다.
+ * 이 구도·입력의 캔버스(130×96칸) 그림. 사람이 있으면 자리에 올린다(공개 전 기다리는 사람, 공개 후 31명 이상 마당의 눈길 사람 #282).
  * 아이콘이 있는 사람은 작은 그림, 없는 사람은 뒷모습(색은 backSeed와 자리로 정한다).
  */
 export function sceneCanvasGrid(input: SceneInput, g: SceneGeom, backSeed = 1): Grid {
 	const open = input.phase === 'after_reveal';
 	const [mx, my] = moonCell(g);
 	const base = yardGrid(`${open ? 1 : 0}:${mx}:${my}`);
-	if (open || input.people.length === 0) return base;
+	if (input.people.length === 0 || !input.people.some((p) => p.state === want(open))) return base;
 	const grid = base.clone();
 	const seen = new Set<number>();
 	const placed = input.people
-		.filter((p) => p.state === 'waiting')
+		.filter((p) => p.state === want(open))
 		.flatMap((p) => {
 			const cell = waitingSeatCell(p.seat, g);
 			// 0–9가 아닌 자리, 같은 자리의 두 번째 사람은 그리지 않는다(4-3)

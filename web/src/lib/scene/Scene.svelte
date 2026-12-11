@@ -24,9 +24,11 @@
 		overlay?: Snippet<[SceneGeom]>;
 		/** 트리 버튼 이름을 바꾼다(공개 후 읽는 사람 "트리: 모두의 답 읽기", #201). 없으면 "트리: 질문 보기" */
 		treeLabel?: string;
+		/** 그림만(누르는 곳 없음). 공개일 연출이 장면을 배경으로 겹쳐 쓴다(#282) */
+		passive?: boolean;
 	};
 
-	let { input, onTree, onPerson, describedBy, overlay, treeLabel }: Props = $props();
+	let { input, onTree, onPerson, describedBy, overlay, treeLabel, passive = false }: Props = $props();
 
 	let box = $state<HTMLDivElement>();
 	let canvas = $state<HTMLCanvasElement>();
@@ -36,7 +38,7 @@
 	/** 뒷모습 색 씨앗: 장면을 띄울 때마다 새로 뽑는다(web-client-scene.md 3-3, 보안과 상관없어 Math.random) */
 	const backSeed = Math.floor(Math.random() * 2_147_483_000) + 1;
 
-	const boxes = $derived(geom ? sceneHitBoxes(input, geom) : []);
+	const boxes = $derived(geom && !passive ? sceneHitBoxes(input, geom) : []);
 	const me = $derived(new Set(input.people.filter((p) => p.isMe).map((p) => `seat:${p.seat}`)));
 
 	function paint(g: SceneGeom, scene: SceneInput) {
@@ -67,7 +69,8 @@
 		const scene = input;
 		if (!g) return;
 		paint(g, scene);
-		if (reducedMotion) return;
+		// 연출 배경(passive)은 별 반짝임을 쉬어 연출 중 메인 스레드를 비워 둔다(#282)
+		if (reducedMotion || passive) return;
 		const timer = setInterval(() => paint(g, scene), TWINKLE_MS);
 		return () => clearInterval(timer);
 	});

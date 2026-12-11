@@ -9,7 +9,10 @@
   공개 후(흐름 03 ①, #201): 기기 시계가 reveal_at을 지난 링크 시즌은 RevealedYard(얼굴 장식) + ReadSheet(읽기 시트)를 그린다.
   읽는 사람(볼 수 있는 계정)만 답 목록을 모두 받는다(loadSeasonAnswers). 함께하지 않은 사람은 답 목록을 부르지 않는다.
   넘겨보기 {flip}(②, AnswerFlip): 질문별·사람별·한 통씩. 시트에서 열면 읽기 시트를 그대로 둔 채 위에 얹는다(돌아오면 칸이 그대로).
-  연출(viewer.reveal_seen이 false일 때, 읽는 사람만)은 ③이 만든다. ②는 끝 장면의 최소형(RevealEnd)만 마당 앞에 끼운다: "한 통씩 넘겨 읽기" → {flip: mixed}.
+  공개일 연출(③, #282): 읽는 사람이 viewer.reveal_seen이 false인 채 들어오면 마당 앞에 연출(RevealStage)을 끼운다(firstReveal, 기록을 쌓지 않아 뒤로 가기는 들어오기 전 화면).
+  연 순간 본 기록(markRevealSeen)을 한 번 보낸다. 끝 장면(RevealEnd)의 "한 통씩 넘겨 읽기" → {flip: mixed}, "나중에" → 마당.
+  다시 보기는 읽기 시트 맨 아래 버튼 → {sheet, reveal} 기록 하나(뒤로 가기 = 읽기 시트, 본 기록 요청 없음).
+  새로 온 사람(함께하지 않던 사람)은 답을 처음 남긴 직후 명단을 다시 받아 연출을 연다(내 사람이 없어 안내·내 불빛 없음). 그때까지 "남겼어요" 토스트는 연출을 닫을 때 띄운다.
 
   카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
   다시 쌓는다. 취소면 로그인 시트(문장 없음), 실패면 로그인 시트 + 카카오 실패 문장, 로그인했고 닉네임 전이면 닉네임 짓기, 아니면 쓰던 글(기기 저장)로 글쓰기 머리 버튼 동작(headAction)을 바로 한다.
@@ -68,6 +71,7 @@
 		entryBubble,
 		inviteBubbleSeen,
 		RevealedYard,
+		RevealStage,
 		revealedEntryBubble,
 		type CenterBubble,
 		shareInvite,
@@ -94,14 +98,18 @@
 	let revealed = $state(false);
 	/** 공개 후 읽을 수 있는 답(읽는 사람만, loadSeasonAnswers) */
 	let readable = $state<ReadAnswer[]>([]);
-	/** 공개일 연출 끝 장면(②는 최소형). 읽는 사람이 연출을 아직 보지 않았을 때 마당 앞에 낀다 */
-	let scene = $state(false);
+	/** 공개일 연출(③). 읽는 사람이 연출을 아직 보지 않았을 때 들어오면 마당 앞에 낀다(기록 없음). 다시 보기는 page.state.reveal */
+	let firstReveal = $state(false);
+	/** 새로 온 사람의 첫 연출이 끝날 때까지 미뤄 둔 토스트(시안 6-2C) */
+	let heldNotice: string | null = null;
 	/** 공개 후 마당 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선) */
 	let center = $state<CenterBubble | null>(null);
 	/** 공개일 질문 말풍선을 이 페이지에서 띄웠다(읽기 시트를 처음 닫을 때 한 번, 2-7) */
 	let rqShown = false;
 	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
+	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
+	const revealOpen = $derived(canRead && (firstReveal || page.state.reveal === true));
 	let entered: string | null = null;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
 	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
@@ -213,15 +221,12 @@
 		if (raw !== res.value.code) void replaceState(resolve('/i/[code]', { code: res.value.code }), {});
 		await refreshViewer(res.value.code);
 		owner = viewer?.isOwner ? { visibility: 'link' } : null;
-		scene = false;
+		firstReveal = false;
 		if (revealed) {
 			bubble = null;
 			center = await revealedEntryBubble(res.value.code, { canRead, hasAnswer: mine.size > 0 });
-			// 읽는 사람이 연출을 본 적이 없으면 끝 장면부터. 연 순간 한 번 본 기록을 보낸다(계약 answers reveal-seen, 실패해도 화면은 그대로)
-			if (canRead && viewer !== null && !viewer.revealSeen) {
-				scene = true;
-				void markRevealSeen(res.value.code);
-			}
+			// 읽는 사람이 연출을 본 적이 없으면 연출부터. 연 순간 한 번 본 기록을 보낸다(계약 answers reveal-seen, 실패해도 화면은 그대로)
+			if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(res.value.code);
 			view = 'yard';
 			return;
 		}
@@ -231,6 +236,28 @@
 		});
 		view = 'yard';
 		await resumeKakao(res.value.code);
+	}
+
+	/** 처음 보는 연출을 연다(기록은 쌓지 않는다). 본 기록은 연 순간 한 번 */
+	function openFirstReveal(code: string) {
+		firstReveal = true;
+		void markRevealSeen(code);
+	}
+
+	/** 연출(처음·다시 보기)을 닫는다. 미뤄 둔 토스트가 있으면 이때 띄운다 */
+	function closeReveal() {
+		if (page.state.reveal) backToYard();
+		firstReveal = false;
+		if (heldNotice !== null) {
+			notice(heldNotice);
+			heldNotice = null;
+		}
+	}
+
+	/** 읽기 시트 맨 아래 "공개일 연출 다시 보기": 시트 위에 연출 기록 하나(본 기록은 보내지 않는다) */
+	function replay() {
+		if (!canRead) return;
+		void pushState('', { ...page.state, reveal: true });
 	}
 
 	$effect(() => {
@@ -289,6 +316,13 @@
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
+	/** 31명 이상 팻말: 읽기 시트를 [함께한 사람] 칸으로 연다(#282) */
+	function openPeople() {
+		sheetSize = 'base';
+		readTab = 'people';
+		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
+	}
+
 	$effect(() => {
 		const s = page.state.sheet;
 		if (s?.id === SHEET_ID && !page.state.writer && s.size !== sheetSize) {
@@ -342,7 +376,12 @@
 	function backToYard() {
 		const s = page.state;
 		const depth =
-			(s.sheet ? 1 : 0) + (s.flip ? 1 : 0) + (s.writer ? 1 : 0) + (s.login ? 1 : 0) + (s.confirm ? 1 : 0);
+			(s.sheet ? 1 : 0) +
+			(s.flip ? 1 : 0) +
+			(s.writer ? 1 : 0) +
+			(s.login ? 1 : 0) +
+			(s.confirm ? 1 : 0) +
+			(s.reveal ? 1 : 0);
 		if (depth > 0) history.go(-depth);
 	}
 
@@ -384,13 +423,21 @@
 		busy = false;
 		if (res.kind === 'done') {
 			pending = null;
+			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
+			const newcomer = revealed && !canRead && action.kind === 'leave';
 			// 나만 보기는 고치던 글을 보내지 않는다. 그 글은 기기에 남아 다시 열면 채워진다(❓Q3-12, 시안 "디자이너가 판단한 것")
 			if (action.kind !== 'make_private') await (await drafts()).discard({ code: season.code, questionId: writer.question.id });
 			myAnswers = upsertAnswer(myAnswers, res.answer);
 			backToYard();
-			notice(doneNotice(action.kind));
+			if (!newcomer) notice(doneNotice(action.kind));
 			if (sparklesMe(action.kind)) meSparkle += 1;
 			await refreshViewer(season.code, true);
+			if (newcomer) {
+				if (canRead && viewer !== null && !viewer.revealSeen) {
+					heldNotice = doneNotice(action.kind);
+					openFirstReveal(season.code);
+				} else notice(doneNotice(action.kind));
+			}
 			return;
 		}
 		if (page.state.login || page.state.confirm) {
@@ -430,13 +477,19 @@
 		return after === 'ready';
 	}
 
-	/** 넘겨보기를 연다(사람별·질문별·한 통씩). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
-	async function openFlip(mode: 'person' | 'question' | 'mixed', target: string, start?: string): Promise<boolean> {
+	/** 넘겨보기를 열 수 있게 답 목록을 갖춘다. 없으면 다시 받고, 그래도 없으면 토스트(flows 7) */
+	async function readyToFlip(): Promise<boolean> {
 		if (!season || !canRead) return false;
 		if (answersState === 'failed' && !(await reloadAnswers(season.code))) {
 			notice(answerMessages.openFailed);
 			return false;
 		}
+		return true;
+	}
+
+	/** 넘겨보기를 연다(사람별·질문별·한 통씩). 답 목록이 없으면 다시 받고, 그래도 없으면 화면을 바꾸지 않고 토스트(flows 7) */
+	async function openFlip(mode: 'person' | 'question' | 'mixed', target: string, start?: string): Promise<boolean> {
+		if (!(await readyToFlip())) return false;
 		void pushState('', { ...page.state, flip: start === undefined ? { mode, target } : { mode, target, start } });
 		return true;
 	}
@@ -448,7 +501,19 @@
 		if (mixedBusy) return; // 연타해도 다시 받기·pushState는 한 번
 		mixedBusy = true;
 		try {
-			if (await openFlip('mixed', '')) scene = false;
+			if (!(await readyToFlip())) return;
+			// 다시 보기였으면 연출 기록을 읽기 시트 기록으로 바꿔서(돌아오면 연출이 아니라 시트) 그 위에 넘겨보기를 쌓는다
+			const base = { ...page.state };
+			if (base.reveal) {
+				delete base.reveal;
+				void replaceState('', base);
+			}
+			void pushState('', { ...base, flip: { mode: 'mixed', target: '' } });
+			firstReveal = false;
+			if (heldNotice !== null) {
+				notice(heldNotice);
+				heldNotice = null;
+			}
 		} finally {
 			mixedBusy = false;
 		}
@@ -526,6 +591,8 @@
 	<Offline title={seasonMessages.loadFailedTitle} reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
 	{#if revealed}
+		<!-- 연출이 열려 있는 동안 뒤 마당은 두지 않는다(가려져 있고 별 반짝임만 계속 그린다) -->
+		{#if !revealOpen}
 		<RevealedYard
 			{season}
 			{canRead}
@@ -534,11 +601,13 @@
 			bubble={center}
 			onbubbleclose={() => (center = null)}
 			onTree={openSheet}
+			onsign={openPeople}
 			onback={() => void goto(resolve('/'))}
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			head={owner ? ownerHead : undefined}
 		/>
+		{/if}
 	{:else}
 	<Yard
 		{season}
@@ -558,7 +627,7 @@
 	{#if inviteOpen}
 		<InviteSheet code={season.code} onclose={() => history.back()} />
 	{/if}
-	{#if sheetOpen && revealed}
+	{#if sheetOpen && revealed && !revealOpen}
 		<ReadSheet
 			questions={season.questions}
 			{canRead}
@@ -575,8 +644,9 @@
 			onperson={(nickname: string) => void openFlip('person', nickname)}
 			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
 			oninvite={() => void invite()}
+			onreplay={replay}
 		/>
-	{:else if sheetOpen}
+	{:else if sheetOpen && !revealed}
 		<QuestionSheet
 			questions={season.questions}
 			{mine}
@@ -605,8 +675,13 @@
 			onwrite={writeFromFlip}
 		/>
 	{/if}
-	{#if scene && revealed && canRead}
-		<RevealEnd day={revealDay(season.revealAt)} onread={readMixed} onlater={() => (scene = false)} />
+	{#if revealOpen}
+		{@const day = revealDay(season.revealAt)}
+		<RevealStage title={season.title} roster={viewer?.ornamentRoster ?? []}>
+			{#snippet end()}
+				<RevealEnd {day} onread={readMixed} onlater={closeReveal} />
+			{/snippet}
+		</RevealStage>
 	{/if}
 	{#if writerOpen && writer}
 		{#key writer.question.id}

@@ -270,7 +270,7 @@ type Icon = {
 
 ### 4-5. 입력 값
 
-- `ScenePerson.state` 값: `'waiting'`(공개 전 눈길에서 기다리는 사람) 하나. 연출·얼굴 장식 상태는 그 이슈에서 더한다(예정).
+- `ScenePerson.state` 값(#282): `'waiting'`(공개 전 눈길에서 기다리는 사람)과 `'standing'`(공개 후 31명 이상 마당의 눈길에 서 있는 사람, 같은 자리·같은 그림·사람 버튼). 공개 전 단계는 waiting만, 공개 후 단계는 standing만 그린다. 공개일 연출의 걷는 사람·불빛·장식은 장면 엔진 밖(features/yard RevealStage)이 `Scene passive`(누르는 곳 없이 그림만) 위에 DOM으로 얹는다. 16–30명 장식 자리 `midSeats`·모양 `crowdMode`는 `layout/crowd.ts`.
 - `ScenePerson.icon`: 계약 `Icon` 객체 모양(`PersonIcon`). 있으면 `renderPerson(icon, 'small')`로 그린다(#118).
 - 사람 그림(#118): 아이콘이 있는 사람은 `renderPerson(icon, 'small')`, 없는 사람(로그인 전·남기기 전 `people_count`만큼, 최대 10명)은 `renderBack`(얼굴 없음). 뒷모습 색은 `Scene.svelte`가 띄울 때 뽑은 씨앗(`DrawOptions.backSeed`)으로 무작위다.
 - `colorTheme` → 장면 상자 클래스: `THEME_CLASS`(`night` → `theme-night`, `fir` → `theme-fir`). `tokens.css`의 색 테마 클래스와 하나씩 맞는다(인수 테스트 `palette.test.ts`).

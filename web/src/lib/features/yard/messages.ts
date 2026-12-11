@@ -43,5 +43,20 @@ export const messages = {
 	/** 함께하지 않은 사람이 장식을 눌렀을 때(2-4, 12-06 6차) */
 	anonOrnamentBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 내 장식 아래 표 */
-	meTag: '나'
+	meTag: '나',
+	// --- 공개일 연출(③, #282, reveal-spec 2·3·8절, design/current/flow-03-reveal.md 1-x 문구) ---
+	/** 건너뛰기(글자 버튼) */
+	skip: '건너뛰기',
+	/** 4단계 안내 제목·둘째 줄(role=status), 내 사람 버튼 이름(오브제 동작 말이라 "걸기") */
+	askTitle: '트리에 불을 켜 볼까요?',
+	askLine: '내 불빛을 톡 누르면 돼요. 기다려도 괜찮아요',
+	myLight: '내 불빛을 트리에 걸기',
+	/** 연출 장면 이름(끝나면 둘째 문장이 바뀐다) */
+	revealScene: '공개일 장면. 눈길에 모인 사람들이 트리의 얼굴 장식이 돼요',
+	revealSceneDoneBig: '공개일 장면. 불 켜진 트리에 함께한 사람들이 얼굴 장식으로 달렸어요',
+	revealSceneDoneStand: '공개일 장면. 불 켜진 트리 앞 눈길에 함께한 사람들이 서 있어요',
+	/** 31명 이상 팻말 글(자리 문구, 대표 12-11: 숫자를 보인다)과 버튼 이름(reveal-spec 6-2) */
+	signText: (count: number) => `함께한 ${count}명`,
+	signLabel: (total: number) => `함께한 사람 ${total}명 모두 보기, 닉네임 가나다순`,
+	signLabelOutsider: '함께한 사람 보기'
 } as const;
