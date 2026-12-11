@@ -242,7 +242,7 @@ async def test_season_reads_never_select_the_answer_body_column(
 
 
 async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> None:
-    stmt = service._question_rows([uuid.uuid4(), uuid.uuid4()])
+    stmt = service._question_rows([uuid.uuid4(), uuid.uuid4()], states=("visible",))
     flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
     assert "answers" not in flat, flat
     assert "JOIN" not in flat.upper(), flat
@@ -297,7 +297,7 @@ def test_question_rows_hiding_changes_only_the_text_column(unit_engine: AsyncEng
     ids = [uuid.uuid4(), uuid.uuid4()]
 
     def sql(hide: bool) -> str:
-        stmt = service._question_rows(ids, hide_reveal_text=hide)
+        stmt = service._question_rows(ids, states=("visible",), hide_reveal_text=hide)
         return " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
 
     shown, hidden = sql(False), sql(True)
@@ -320,7 +320,9 @@ async def test_views_keep_questions_per_season_and_empty_ones(sm: SM) -> None:
     assert isinstance(busy, service.SeasonView) and isinstance(quiet, service.SeasonView)
     async with sm.begin() as s:
         rows = [await s.get(Season, i) for i in (busy.id, quiet.id, bare.id)]
-        views = {v.id: v for v in await service._views(s, [r for r in rows if r is not None])}
+        views = {
+            v.id: v for v in await service._views(s, [(r, False) for r in rows if r is not None])
+        }
     assert [q.text for q in views[busy.id].questions] == ["a", "b", "c"]
     assert views[quiet.id].questions == quiet.questions
     assert views[bare.id].questions == ()

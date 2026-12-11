@@ -67,7 +67,9 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     if op.get_context().as_sql:
-        raise RuntimeError("0016 내리기는 보관·지운 질문과 닫힌 시즌을 세므로 --sql로 만들 수 없다.")
+        raise RuntimeError(
+            "0016 내리기는 보관·지운 질문과 닫힌 시즌을 세므로 --sql로 만들 수 없다."
+        )
     _lock()
     bind = op.get_bind()
     hidden = bind.scalar(sa.text("SELECT count(*) FROM questions WHERE state <> 'visible'"))

@@ -12,6 +12,7 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from sqlalchemy import Uuid, literal, select
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -173,13 +174,13 @@ async def test_orm_none_question_set_is_an_insert_with_null(sm: SM) -> None:
 def test_settings_lock_statement_locks_only_the_season_row_for_update() -> None:
     sql = _sql(service._locked_season(SID, UID))
     assert sql.endswith("FOR UPDATE OF seasons"), sql
-    assert "JOIN questions ON questions.season_id = seasons.id" in sql
+    assert "JOIN" not in sql  # 질문·답은 잠근 뒤의 별도 문장으로 읽는다(#280)
     assert "seasons.owner_user_id" in sql.split(" WHERE ")[1]
     assert "answers" not in sql
 
 
 def test_others_answered_reads_no_answer_body() -> None:
-    sql = _sql(service._others_answered(SID, UID))
+    sql = _sql(select(service._others_in(literal(SID, Uuid), literal(UID, Uuid))))
     assert "EXISTS" in sql
     assert "answers.user_id != " in sql
     assert "answers.body" not in sql
@@ -219,7 +220,11 @@ async def test_others_answered_counts_only_this_seasons_answers_by_other_account
 
     async def others(season_id: uuid.UUID, owner_id: uuid.UUID) -> bool:
         async with sm() as s:
-            return bool(await s.scalar(service._others_answered(season_id, owner_id)))
+            return bool(
+                await s.scalar(
+                    select(service._others_in(literal(season_id, Uuid), literal(owner_id, Uuid)))
+                )
+            )
 
     assert await others(mine, owner) is False
     assert await others(theirs, other) is False
