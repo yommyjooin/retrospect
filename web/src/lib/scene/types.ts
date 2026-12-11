@@ -11,9 +11,10 @@ export type ScenePhase = 'before_reveal' | 'after_reveal';
 /**
  * 사람 하나의 장면 상태.
  * - `waiting`: 공개 전 눈길에서 기다리는 사람.
+ * - `standing`: 공개 후 31명 이상 마당(stand)의 눈길에 서 있는 사람(#282).
  * 공개 후 얼굴 장식·공개일 연출의 상태는 연출 이슈에서 더한다(web-client-scene.md 1-3 "state 값").
  */
-export type PersonState = 'waiting';
+export type PersonState = 'waiting' | 'standing';
 
 export type ScenePerson = {
 	/** 사람 자리 0–9 (10자리 고정, web-client-scene.md 1-3 "사람 자리") */

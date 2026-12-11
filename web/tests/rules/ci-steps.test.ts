@@ -58,6 +58,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
 		const flip = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03-flip\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flip?.[1]?.split(' ').sort()).toEqual(['flip-controls', 'flip-write-and-failure', 'mixed-flip', 'person-flip', 'question-flip']);
+		// 흐름 03 ③④ 공개일 연출·16명 이상(#282) 네 파일
+		const reveal = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03-reveal\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(reveal?.[1]?.split(' ').sort()).toEqual(['crowd', 'reveal-once', 'reveal-run', 'seats']);
 		// 흐름 04(#171) 여섯 파일 + manage-fields(#194)와 계정 삭제(#171)
 		const flow04 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-04\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
