@@ -29,7 +29,7 @@
 
 ### `GET /me/diary`
 
-- 인증: 로그인. 인증 순서(`503` → CSRF `403` → `401` → naive `clock` `503` → 세션 조회)는 answers 계약 "공통"과 같다.
+- 인증: 로그인. 인증 순서(`503` → `401` → naive `clock` `503` → 세션 조회)는 answers 계약 "공통"과 같다. `GET`이라 CSRF 검사(auth 계약 "웹 세션")가 들지 않는다. 그래서 `403`이 없다(QA 12-11).
 - 요청 쿼리: `limit`(선택, 기본 `20`, `1`–`50`), `cursor`(선택). `limit`은 시즌 묶음의 수다. 답의 수가 아니다.
 - 검사 순서: `401` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor`. 규칙은 answers 계약 "페이지 나누기"와 같다. 다른 쿼리 이름은 무시한다.
 - 성공: `200 {"seasons": [DiarySeason, ...], "next_cursor": str | null}`.
@@ -138,7 +138,7 @@
 - 나만 보기·다시 남기기·고치기(`PATCH`) 뒤 다음 요청에서 바뀐 값이 나온다. `created_at`과 순서는 그대로다.
 - 지우기(`DELETE`) 뒤 다음 요청에서 그 답이 없다. 그 시즌에 남은 답이 없으면 묶음도 없다.
 - 계정 삭제 뒤 같은 번호로 새 계정을 만들면 그 계정의 다이어리는 빈 목록이다(accounts-delete 계약).
-- 오류 본문은 `{"error": "<코드>"}` 하나의 키다. 이 엔드포인트의 오류 코드: `invalid_limit`, `invalid_cursor`, `unauthorized`, `forbidden`, `unavailable`.
+- 오류 본문은 `{"error": "<코드>"}` 하나의 키다. 이 엔드포인트의 오류 코드: `invalid_limit`, `invalid_cursor`, `unauthorized`, `unavailable`.
 
 ## 테스트하지 않는 것
 
