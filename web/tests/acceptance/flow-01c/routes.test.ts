@@ -19,6 +19,8 @@ const ROUTE_IDS_BEFORE_211 = [
 	'/i/[code]',
 	'/i/[code]/manage',
 	'/more/delete',
+	// #260 시즌 탭(이슈 #260 PM 정리 17)
+	'/seasons',
 	'/seasons/new'
 ];
 

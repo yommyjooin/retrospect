@@ -163,6 +163,59 @@ test.describe('season tab load failure', () => {
 	});
 });
 
+test.describe('season tab partial page failure', () => {
+	// PM 정리 13: 여러 페이지 중 하나라도 실패하면 받은 카드를 보이지 않고 실패 화면. 다시 시도는 첫 페이지부터
+	test('failure_on_a_later_page_shows_the_failure_screen_without_received_cards', async ({ page }) => {
+		const first = seasonIn('겨울 산책', codeOf(0), 2 * DAY, false);
+		const second = seasonIn('우리들의 크리스마스', codeOf(1), -3 * DAY, true);
+		const api = await installApi(page, { pages: [[first], [second]] });
+		api.on('GET /seasons', (c) =>
+			c.query.get('cursor') !== null ? { status: 500, body: { error: 'internal' } } : undefined
+		);
+		await page.goto('/seasons');
+		await expect(failedAlert(page)).toBeVisible();
+		await expect(retryButton(page)).toBeVisible();
+		expect(await cardCodesInOrder(page)).toEqual([]);
+		await expect(page.getByText(first.title)).toHaveCount(0);
+		await expect(page.getByText(EMPTY_LINE)).toHaveCount(0);
+		expect(api.callsTo('GET /seasons').some((c) => c.query.get('cursor') !== null)).toBe(true);
+	});
+
+	test('retry_after_a_later_page_failure_starts_from_the_first_page', async ({ page }) => {
+		const first = seasonIn('겨울 산책', codeOf(0), 2 * DAY, false);
+		const second = seasonIn('우리들의 크리스마스', codeOf(1), -3 * DAY, true);
+		const api = await installApi(page, { pages: [[first], [second]] });
+		api.on('GET /seasons', (c) => (c.query.get('cursor') !== null ? { status: 0, abort: true } : undefined));
+		await page.goto('/seasons');
+		await expect(failedAlert(page)).toBeVisible();
+		api.off('GET /seasons');
+		const before = api.callsTo('GET /seasons').length;
+		await retryButton(page).click();
+		await expect(card(page, first)).toBeVisible();
+		await expect(card(page, second)).toBeVisible();
+		await expect(failedAlert(page)).toHaveCount(0);
+		const after = api.callsTo('GET /seasons').slice(before);
+		expect(after[0]?.query.get('cursor') ?? null).toBeNull();
+		expect(after.some((c) => c.query.get('cursor') !== null)).toBe(true);
+	});
+});
+
+test.describe('season tab with only past seasons', () => {
+	// PM 정리 14: past 시즌만 있는 계정은 빈 상태
+	test('only_past_seasons_shows_the_empty_state', async ({ page }) => {
+		const old = seasonIn('지난 가을 소풍', codeOf(0), -20 * DAY, false);
+		const older = seasonIn('털모자 클럽', codeOf(1), -40 * DAY, true);
+		await installApi(page, { pages: [[old], [older]] });
+		await page.goto('/seasons');
+		await expect(emptyLine(page)).toBeVisible();
+		await expect(newSeason(page)).toBeVisible();
+		await expect(enterByCode(page)).toBeVisible();
+		expect(await cardCodesInOrder(page)).toEqual([]);
+		await expect(page.getByText(old.title)).toHaveCount(0);
+		await expect(failedAlert(page)).toHaveCount(0);
+	});
+});
+
 test.describe('season tab without a session', () => {
 	test('logged_out_person_opening_seasons_lands_on_the_first_address_screen', async ({ page }) => {
 		await installApi(page, { loggedIn: false, pages: [[one()]] });
