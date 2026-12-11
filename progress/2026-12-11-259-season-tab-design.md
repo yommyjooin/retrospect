@@ -11,3 +11,4 @@
 - **막힌 것**: 없음. 웹 아래 탭의 실제 항목은 `TabBar.svelte`가 정한다(시안은 a4의 4개). frontend-dev가 맞춘다.
 - **다음 시작점**: `design/current/flow-14-season-tab.md`를 읽고 #260(시즌 탭), #262(읽기 시트 로그인 링크)를 구현한다.
 - **점검**: `python design/tools/check.py design/current/flow-01c-landing.html design/current/flow-03-reveal.html design/current/flow-14-season-tab.html --shots /tmp/shots` → fir·night 모두 콘솔 0 · 48px미만 0 · 13px미만 0 · 대비미달 0.
+- **결정(12-11 대표)**: 14-1·14-2 상단 버튼은 A 가로 둘, 빈 상태는 눈 마당 + 트리를 화면 가득(말풍선은 트리 위), 닫힘은 점선 칩. 1280 폭 장면 14-2w 추가. check.py fir·night 모두 0.
