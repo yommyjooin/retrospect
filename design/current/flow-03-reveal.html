@@ -566,6 +566,10 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .rqcard .qtxt{font:700 16px/1.4 var(--f-body);padding:6px 0 8px;overflow-wrap:anywhere}
 /* 함께하지 않은 사람의 읽기 시트(❓Q7-8 추천 B): 질문만, 줄 오른쪽 "쓰기" */
 .rpan .lead.out{margin:6px 0 2px}
+/* 로그인 링크(#259, flows 7 "로그인 링크"): 맨 위 한 줄 바로 아래, 처음 온 사람(로그인 안 함)에게만. 글자 링크 48px, 종이 위라 --link */
+.rpan .rlogin{margin:0 0 4px}
+.rpan .rlogin .tlink{color:var(--link);padding:0;min-height:48px}
+.rpan .qpick.static{cursor:default}
 /* 넘겨보기 머리 질문: 두 줄까지, 누르면 펼침(12-04, flows 7 "proto .fq 전체는 designer가 고친다") */
 .fq{display:block;width:calc(100% - 2*var(--pad));margin:0 var(--pad) 10px;padding:2px 0;min-height:48px;border:0;background:none;color:var(--on-bg);font:var(--t-title);text-align:center;cursor:pointer}
 .fq span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
@@ -1329,8 +1333,11 @@ function App(phone,cfg){
   return h+invite();}
  function qPanelHTML(o){o=o||{};
   if(!canRead()){/* ❓Q7-8 추천 B: 질문만, 줄 오른쪽 "쓰기". 맨 위 한 줄. 공개일 질문 카드는 보이되 "쓰기"는 없다(Q7-10) */
-   var h='<p class="lead out">답을 하나 남기면 모두의 답을 읽을 수 있어요.</p>';
-   ZONES.forEach(function(z){h+=zoneHead(z.k);qsOfZ(z.k).forEach(function(q){h+='<button class="qpick" type="button" data-act="pickq" data-q="'+q.id+'" aria-label="'+esc(q.t)+', 쓰기"><span class="t">'+esc(q.t)+'</span><span class="wchip" aria-hidden="true">쓰기</span></button>';});});
+   var CL=!!cfg.closed;/* 닫힌 시즌(#259): 쓰기 없음, 맨 위 한 줄 없음(추천), 로그인 링크는 시트 맨 위 */
+   var h=CL?'':'<p class="lead out">답을 하나 남기면 모두의 답을 읽을 수 있어요.</p>';
+   /* 문구 #285: 임시 문구. 로그인 안 한 사람에게만 */
+   if(!S.loggedIn)h+='<p class="rlogin"><button class="tlink" type="button" data-act="login" aria-label="이미 답을 남겼다면 로그인, 로그인 시트 열기">이미 답을 남겼다면 로그인</button></p>';
+   ZONES.forEach(function(z){h+=zoneHead(z.k);qsOfZ(z.k).forEach(function(q){h+=CL?'<div class="qpick static"><span class="t">'+esc(q.t)+'</span></div>':'<button class="qpick" type="button" data-act="pickq" data-q="'+q.id+'" aria-label="'+esc(q.t)+', 쓰기"><span class="t">'+esc(q.t)+'</span><span class="wchip" aria-hidden="true">쓰기</span></button>';});});
    return h+rqCardHTML(false);}
   var h="";ZONES.forEach(function(z){h+=zoneHead(z.k);qsOfZ(z.k).forEach(function(q){h+=qRowHTML(q,o.open===q.id);});});
   /* 12-06 12차: 공개일 연출 다시 보기 = 공개일 질문 카드 아래 글자 버튼(읽기 시트가 열리는 함께한 사람·시즌 주인만) */
@@ -1619,6 +1626,8 @@ var SHOTS=[
  {id:"3-5",t:"읽기 시트 · [함께한 사람]",n:"나 맨 위 → 가나다순(12-02). 누르면 사람별 넘겨보기. 맨 아래 \"초대 링크 보내기\"(12-04 Q10-6, 12-06 2차).",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.seg();}},
  {id:"3-6",t:"읽기 시트 · 전체 화면",n:"끌어올리거나 손잡이를 누르면 전체 화면(12-04). 손잡이 aria-label \"원래 크기로\".",cfg:{seen:"yes",qn:"30"},run:function(a){a.quiet();a.tree();a.full();}},
  {id:"3-7",t:"함께하지 않은 사람이 트리를 누름",n:"12-06 11차 2(B): 질문만(답 카드 없음), 맨 위 한 줄, 줄 오른쪽 \"쓰기\". 공개일 질문 카드는 보이되 \"쓰기\"가 없다(Q7-10).",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();}},
+ {id:"3-7L",t:"처음 온 사람이 트리를 누름 · 로그인 링크",n:"#259(12-10 #234 Q1-234e B): 맨 위 한 줄 바로 아래 글자 링크 \"이미 답을 남겼다면 로그인\"(문구 #285). 처음 온 사람(로그인 안 함)에게만 있다. 로그인한 함께하지 않은 사람(3-7)에는 없다. 누르면 로그인 시트(\"그냥 로그인\"), 끝은 이 마당.",cfg:{who:"guest"},run:function(a){a.quiet();a.tree();}},
+ {id:"3-7C",t:"닫힌 시즌 · 처음 온 사람이 트리를 누름",n:"#259: \"쓰기\" 없음, 맨 위 한 줄 없음(추천, 닫힌 시즌 문장은 Q7-18 자리 문구). 한 줄이 없으면 로그인 링크가 시트 맨 위에 선다. 이미 남긴 사람이 닫힌 시즌에서도 들어올 길이다.",cfg:{who:"guest",closed:true},run:function(a){a.quiet();a.tree();}},
  {id:"3-8",t:"함께하지 않은 사람 · [함께한 사람]",n:"남기기 전과 같은 한 줄 + \"초대 링크 보내기\"(흐름 02 2-3과 같음). 닉네임은 내려받지 않는다.",cfg:{who:"outsider"},run:function(a){a.quiet();a.tree();a.seg();}},
  {id:"3-9",t:"읽기 시트 맨 아래 · 연출 다시 보기",n:"12-06 12차 B: 공개일 질문 카드 아래 글자 버튼(48px, 자리 문구). 함께한 사람·시즌 주인에게만(13차 8 A). 함께하지 않은 사람의 질문만 시트(3-7)에는 없다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree({open:"rq"});a.bottom();}},
  {g:"4 · 넘겨보기",s:"질문별(답 카드) · 사람별(장식·함께한 사람) · 섞인 순서(연출 끝). ← = 들어온 곳(11-18)"},
