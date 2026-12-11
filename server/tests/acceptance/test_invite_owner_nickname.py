@@ -54,6 +54,7 @@ EXPECTED_KEYS = {
     "questions",
     "people_count",
     "owner_nickname",
+    "closed",  # #280
 }
 
 _serial = itertools.count()

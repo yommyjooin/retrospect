@@ -114,9 +114,14 @@ def test_anyone_can_open_a_season_by_its_invite_code_without_login(coded: Season
         "theme": "올해의 나",
         "object_type": "tree",
         "reveal_at": got["reveal_at"],
-        "questions": season["questions"],
+        # #280: InviteSeason 질문 항목 = SeasonDetail 질문 항목 - `archived`, `has_answers`
+        "questions": [
+            {k: q[k] for k in ("id", "position", "text", "answer_phase")}
+            for q in season["questions"]
+        ],
         "people_count": 0,  # 주인은 닉네임이 없고 답도 없다
         "owner_nickname": None,  # 주인의 nickname이 NULL이면 null (#99)
+        "closed": False,  # #280
     }
     assert instant(got["reveal_at"]) == instant(season["reveal_at"])
 
@@ -185,7 +190,8 @@ def test_each_code_opens_its_own_season(api: SeasonApi) -> None:
     for s in seasons:
         got = invite_ok(api, s["invite_code"])
         assert got["title"] == s["title"]
-        assert got["questions"] == s["questions"]
+        keys = ("id", "position", "text", "answer_phase")  # #280: InviteSeason 질문 키
+        assert got["questions"] == [{k: q[k] for k in keys} for q in s["questions"]]
 
 
 async def test_questions_are_ordered_by_position(api: SeasonApi, make: Factory) -> None:

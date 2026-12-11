@@ -36,6 +36,7 @@ __all__ = [
     "ANSWER_PHASES",
     "AUTH_T0",
     "CONTRIBUTE_CLOSES_BEFORE",
+    "DETAIL_QUESTION_KEYS",
     "DISPLAY_INVITE_CODE",
     "INVITE_ALPHABET",
     "INVITE_SEASON_KEYS",
@@ -1030,6 +1031,9 @@ SEASON_DETAIL_KEYS = frozenset(
         "created_at",
         "invite_code",
         "questions",
+        # #280 "`SeasonDetail`·`InviteSeason`에 더하는 것"
+        "closed",
+        "others_answered",
     }
 )
 # 계약 seasons `SeasonDetail.question_set`(#172): 저장할 수 있는 값 네 가지.
@@ -1049,11 +1053,15 @@ INVITE_SEASON_KEYS = frozenset(
         "questions",
         "people_count",
         "owner_nickname",
+        "closed",  # #280
     }
 )
 # 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
 # 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase"}.
 QUESTION_KEYS = frozenset({"id", "position", "text", "answer_phase"})
+# #280: `SeasonDetail.questions` 항목에는 `archived`, `has_answers`를 더한다.
+# `InviteSeason` 질문 항목은 그대로다.
+DETAIL_QUESTION_KEYS = QUESTION_KEYS | {"archived", "has_answers"}
 ANSWER_PHASES = ("before_reveal", "after_reveal")
 
 
@@ -1066,7 +1074,10 @@ def instant(value: object) -> datetime:
 
 
 def assert_questions_shape(
-    questions: object, *, after_reveal_text_may_be_null: bool = False
+    questions: object,
+    *,
+    after_reveal_text_may_be_null: bool = False,
+    keys: frozenset[str] = QUESTION_KEYS,
 ) -> list[dict[str, Any]]:
     """질문 항목 모양. `SeasonDetail`의 `text`는 늘 글이다.
 
@@ -1076,7 +1087,9 @@ def assert_questions_shape(
     assert isinstance(questions, list), questions
     for q in questions:
         assert isinstance(q, dict), q
-        assert set(q) == QUESTION_KEYS, q
+        assert set(q) == keys, q
+        for flag in keys - QUESTION_KEYS:
+            assert type(q[flag]) is bool, q
         uuid.UUID(q["id"])
         assert type(q["position"]) is int, q
         assert q["answer_phase"] in ANSWER_PHASES, q
@@ -1107,7 +1120,9 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     instant(season["created_at"])
     assert isinstance(season["invite_code"], str)
     assert DISPLAY_INVITE_CODE.fullmatch(season["invite_code"]), season["invite_code"]
-    assert_questions_shape(season["questions"])
+    assert_questions_shape(season["questions"], keys=DETAIL_QUESTION_KEYS)
+    assert type(season["closed"]) is bool, season
+    assert type(season["others_answered"]) is bool, season
     return season
 
 
@@ -1122,6 +1137,7 @@ def assert_invite_season(season: object) -> dict[str, Any]:
     assert season["object_type"] == "tree"
     instant(season["reveal_at"])
     assert_questions_shape(season["questions"], after_reveal_text_may_be_null=True)
+    assert type(season["closed"]) is bool, season
     assert type(season["people_count"]) is int and season["people_count"] >= 0, season
     # #99: 주인의 지금 닉네임 또는 null. 빈 문자열은 계약상 닉네임이 될 수 없다.
     owner_nickname = season["owner_nickname"]
