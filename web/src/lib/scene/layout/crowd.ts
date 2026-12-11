@@ -7,7 +7,7 @@ import { ORNAMENT_SEATS } from './ornaments';
 
 export type CrowdMode = 'big' | 'mid' | 'stand';
 
-/** 눈길(stand)에 서는 사람 수. 팻말 글은 "외 {n − 8}명" */
+/** 눈길(stand)에 서는 사람 수. 팻말 글은 "함께한 {N}명"(N = 시즌 함께한 사람 전체 수) */
 export const STAND_PEOPLE = 8;
 /** stand 눈길 자리: 공개 전 마당 눈길 열 곳 가운데 가운데 앞 둘(팻말 자리)을 뺀 여덟. 첫 자리(뒷줄 왼쪽 8)가 "나"의 자리 */
 export const STAND_SEATS: readonly number[] = [8, 0, 1, 2, 5, 6, 7, 9];

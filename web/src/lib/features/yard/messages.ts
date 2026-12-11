@@ -56,7 +56,7 @@ export const messages = {
 	revealSceneDoneBig: '공개일 장면. 불 켜진 트리에 함께한 사람들이 얼굴 장식으로 달렸어요',
 	revealSceneDoneStand: '공개일 장면. 불 켜진 트리 앞 눈길에 함께한 사람들이 서 있어요',
 	/** 31명 이상 팻말 글(자리 문구, 대표 12-11: 숫자를 보인다)과 버튼 이름(reveal-spec 6-2) */
-	signText: (others: number) => `외 ${others}명`,
+	signText: (count: number) => `함께한 ${count}명`,
 	signLabel: (total: number) => `함께한 사람 ${total}명 모두 보기, 닉네임 가나다순`,
 	signLabelOutsider: '함께한 사람 보기'
 } as const;

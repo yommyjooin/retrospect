@@ -9,7 +9,7 @@
   - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit). 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다.
   - 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
   - 16명 이상(④, #282, reveal-spec 6절): n = 읽는 사람은 명단 수, 함께하지 않은 사람은 people_count. 16–30명(mid)은 트리 안 육각 배열에 모두 달고(32px, 누르지 않음, aria-hidden),
-    31명 이상(stand)은 트리엔 불빛만, 눈길에 여덟(장면 엔진 standing 사람, 나 먼저 + 들어올 때마다 섞은 일곱) + 팻말 "외 {n−8}명"(누르면 읽기 시트 [함께한 사람]).
+    31명 이상(stand)은 트리엔 불빛만, 눈길에 여덟(장면 엔진 standing 사람, 나 먼저 + 들어올 때마다 섞은 일곱) + 팻말 "함께한 {N}명"(N = people_count)(누르면 읽기 시트 [함께한 사람]).
     장면 배율 4(작은 화면)에서 20명 이상은 stand로 그린다. 숫자는 팻말 글만(공개 후라 개수 원칙에 걸리지 않는다, 대표 12-11).
 -->
 <script lang="ts">
@@ -84,7 +84,7 @@
 	/** n: 읽는 사람은 얼굴 장식 명단 수, 함께하지 않은 사람은 people_count(숫자는 팻말 글에만 보인다) */
 	const total = $derived(canRead ? (roster?.length ?? 0) : Math.max(0, Math.floor(season.peopleCount)));
 	const mode = $derived(crowdMode(total, S));
-	/** 팻말 "외 {n − 8}명" */
+	/** 팻말을 그리는가(보인 여덟보다 많을 때) */
 	const others = $derived(Math.max(0, total - STAND_PEOPLE));
 
 	// 무작위 얼굴은 들어올 때(이 부품을 띄울 때) 한 번 뽑는다. 눈길에 서는 일곱을 섞는 씨앗도 한 번(Q7-21)
@@ -298,7 +298,7 @@
 						aria-label={canRead ? messages.signLabel(total) : messages.signLabelOutsider}
 						style:left="{sign.x}px"
 						style:top="{sign.y}px"
-						onclick={() => onsign?.()}>{messages.signText(others)}</button
+						onclick={() => onsign?.()}>{messages.signText(season.peopleCount)}</button
 					>
 				{/if}
 			{/if}
