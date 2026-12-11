@@ -2,8 +2,8 @@
 "`POST /seasons/{id}/reopen`", "닫힌 시즌에서 막히는 것", "시즌 관리 경계"의 닫기·닫힌 시즌 줄,
 `PUT /seasons/{id}/reveal-at` 3a, `contracts/answers.md` "닫힌 시즌·보관한 질문 (#280)".
 
-- 닫기: ① 지난 시즌 `409 season_past`. 이미 닫혔으면 `200`(`closed_at` 그대로). 성공: `closed_at =
-  clock()`.
+- 닫기: ① 지난 시즌 `409 season_past`(이미 닫혔어도) ② 이미 닫혔으면 `200`(`closed_at` 그대로).
+  성공: `closed_at = clock()`.
   공개 전·후 모두, 남의 답이 없어도 받는다.
 - 다시 열기: ① 열린 시즌이면 `200` ② 공개 `409 season_revealed`. 성공: `closed_at`이 `NULL`.
 - 닫힌 시즌에서 막히는 것: 질문 더하기·글 고치기·다시 보이기(`409 season_closed`), 공개일 바꾸기(3
@@ -104,6 +104,19 @@ async def test_at_the_past_season_time_closing_is_409_season_past(
     at(aapi, clock, w.past_at, w.owner)
     before = await dump_database(auth_db)
     assert_error(m.close(w.owner.token, w.id), 409, "season_past")
+    assert await dump_database(auth_db) == before
+
+
+async def test_closing_a_closed_past_season_is_409_season_past_not_200(
+    m: Manage, aapi: AnswerApi, clock: FakeClock, w: MW, auth_db: Any
+) -> None:
+    at(aapi, clock, w.past_at - US, w.owner)
+    detail_ok(m.close(w.owner.token, w.id))
+    first = (await season_row(auth_db, w.id))["closed_at"]
+    at(aapi, clock, w.past_at, w.owner)
+    before = await dump_database(auth_db)
+    assert_error(m.close(w.owner.token, w.id), 409, "season_past")
+    assert (await season_row(auth_db, w.id))["closed_at"] == first
     assert await dump_database(auth_db) == before
 
 
