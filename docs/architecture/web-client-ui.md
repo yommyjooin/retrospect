@@ -43,7 +43,7 @@
 - 적용(#84, `web/src/lib/ui/fonts.css`):
   1. Gothic A1 400·700, Black Han Sans: npm `@fontsource/gothic-a1`·`@fontsource/black-han-sans`(5.3.0)의 CSS를 import한다. 이 패키지는 `unicode-range`로 나눈 woff2 조각과 `font-display: swap`을 이미 갖고 있다. Vite가 조각을 `_app/immutable/assets/`로 묶는다. 그래서 `pyftsubset` 단계가 없다.
   2. `"Title Fill"`: `web/scripts/gen-title-fill.mjs`가 Gothic A1 800 조각 CSS의 글꼴 이름을 바꾸고 굵기 서술자를 뺀 `fonts/title-fill.css`를 만든다. 테스트(`web/tests/rules/fonts.test.ts`)가 파일이 최신인지 본다.
-  3. Galmuri14: `web/scripts/subset-galmuri.sh`가 `pyftsubset`으로 ASCII + `scripts/galmuri-chars.txt`의 글자만 남긴 `static/fonts/galmuri14-stamp.woff`(약 9KB)를 만든다. 결과 파일을 커밋한다. 도장 글자를 더하는 화면 작업은 글자 목록을 고치고 스크립트를 다시 돌린다. woff2가 아니라 woff다. 이유: 이 환경에 brotli가 없다.
+  3. Galmuri14: `web/scripts/subset-galmuri.sh`가 `pyftsubset`으로 ASCII + `scripts/galmuri-chars.txt`의 글자만 남긴 `static/fonts/galmuri14-stamp.woff`(약 9KB)를 만든다. 결과 파일을 커밋한다. 픽셀 글꼴 문구의 글자가 빠지면 `web/tests/rules/pixel-font-chars.test.ts`가 실패한다(#312). 새 픽셀 글꼴 자리를 CSS에 더하면 그 테스트 목록에도 더한다. 도장 글자를 더하는 화면 작업은 글자 목록을 고치고 스크립트를 다시 돌린다. woff2가 아니라 woff다. 이유: 이 환경에 brotli가 없다.
 - 확인한 사실(#84): 세 글꼴 모두 SIL OFL 1.1이다(각 패키지 `LICENSE`, `package.json` `license`). Reserved Font Name은 없다. Galmuri 하위 집합 옆에 라이선스(`static/fonts/Galmuri-OFL.txt`)를 둔다.
 - `font-display`: 본문은 `swap`. 간판체도 `swap`. 글꼴이 늦게 와도 글이 먼저 보인다.
 - 장면을 이미지로 구울 때(`web-client-scene.md` 1-3 `bake.ts`)는 `document.fonts.load()`가 끝난 뒤 그린다. 이유: 캔버스는 글꼴이 오기 전 대체 글꼴로 굳어 버린다.
