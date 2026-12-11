@@ -1,0 +1,105 @@
+// 흐름 14 시즌 탭(이슈 #260)을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·화면에 보이는 글자만 쓴다
+// (README "구현이 맞춰야 할 공개 이름"). data-testid·클래스 이름은 쓰지 않는다.
+import { expect, type Locator, type Page } from '@playwright/test';
+import { normalizeInviteCode, type SeasonSeed } from './fake-api';
+
+export const SEASON_TAB_PATH = '/seasons';
+
+export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** 앞뒤 공백 말고는 글이 정확히 이것 */
+export const exactly = (t: string) => new RegExp(`^\\s*${escapeRe(t)}\\s*$`);
+
+// --- 문구(이슈 #260 PM 정리 5·7·8·9·10, 문구 #285 추천안, 시안 #288 "문구") ---
+export const TAB_TITLE = '시즌 · Retrospect';
+export const LIST_HEADING = '참여 중';
+export const EMPTY_LINE = '답을 남기거나 만든 시즌이 여기에 모여요.';
+export const LOAD_FAILED = '시즌을 불러오지 못했어요';
+export const RETRY = '다시 시도하기';
+export const OWNER_CHIP = '내가 만듦';
+export const REVEALED_CHIP = '공개 완료';
+/** 시즌 만들기 1단계 제목(flows 10 단계 표) */
+export const STEP1 = '무엇을 돌아볼까요?';
+
+/** "M월 D일 공개 예정"(한국 시간 날짜, 앞 0 없음) */
+export function upcomingChip(revealAt: string): string {
+	const parts = new Intl.DateTimeFormat('en-US', {
+		timeZone: 'Asia/Seoul',
+		month: 'numeric',
+		day: 'numeric'
+	}).formatToParts(new Date(revealAt));
+	const month = parts.find((p) => p.type === 'month')?.value;
+	const day = parts.find((p) => p.type === 'day')?.value;
+	return `${month}월 ${day}일 공개 예정`;
+}
+
+/** 시즌의 공개 칩 글자(시즌 단계로 정한다) */
+export const chipOf = (s: SeasonSeed) => (s.stage === 'revealed' ? REVEALED_CHIP : upcomingChip(s.revealAt));
+
+/** 카드 링크의 접근 이름 "{시즌 이름}, {공개 칩}[, 내가 만듦]" */
+export const cardName = (s: SeasonSeed) => `${s.title}, ${chipOf(s)}${s.owner ? `, ${OWNER_CHIP}` : ''}`;
+
+/** 시즌 하나의 카드: 접근 이름이 정확히 위 형식인 링크 */
+export const card = (p: Page, s: SeasonSeed) => p.getByRole('link', { name: cardName(s), exact: true });
+
+/** 두 버튼(링크나 버튼) */
+const buttonOrLink = (p: Page | Locator, name: string) =>
+	p.getByRole('button', { name, exact: true }).or(p.getByRole('link', { name, exact: true }));
+export const newSeason = (p: Page) => buttonOrLink(p, '새 시즌 만들기');
+export const enterByCode = (p: Page) => buttonOrLink(p, '코드로 들어가기');
+export const retryButton = (p: Page) => buttonOrLink(p, RETRY);
+
+/** 코드로 들어가기 화면(7-1, 흐름 01-B·01-C와 같은 이름) */
+export const codeField = (p: Page) => p.getByLabel('초대 코드', { exact: true });
+export const enterButton = (p: Page) => p.getByRole('button', { name: '들어가기', exact: true });
+export const backButton = (p: Page) => buttonOrLink(p, '뒤로');
+
+/** 웹 첫 주소 화면(1-C)의 번호 로그인 버튼 */
+export const phoneLogin = (p: Page) => p.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true });
+
+export const listHeading = (p: Page) => p.getByRole('heading', { name: LIST_HEADING, exact: true });
+export const emptyLine = (p: Page) => p.getByText(EMPTY_LINE, { exact: true });
+export const failedAlert = (p: Page) => p.getByRole('alert').filter({ hasText: LOAD_FAILED });
+export const busyStatus = (p: Page) => p.locator('[role="status"][aria-busy="true"]');
+
+/** 아래 탭(navigation 안의 "시즌" 링크가 있는 것) */
+export const tabBar = (p: Page) =>
+	p.getByRole('navigation').filter({ has: p.getByRole('link', { name: '시즌', exact: true }) });
+
+export const pathOf = (page: Page) => new URL(page.url()).pathname;
+
+export async function visibleText(page: Page): Promise<string> {
+	return page.evaluate(() => document.body.innerText);
+}
+
+/**
+ * 화면에서 마당(`/i/{code}`)으로 가는 링크들의 초대 코드(정규형), DOM 순서.
+ * 카드는 링크 하나로 `/i/{code}`(PM 정리 5). 보여주는 형이든 정규형이든 받는다.
+ */
+export async function cardCodesInOrder(page: Page): Promise<string[]> {
+	const hrefs = await page
+		.locator('a[href]')
+		.evaluateAll((els) => els.map((e) => new URL(e.getAttribute('href') ?? '', location.href).pathname));
+	return hrefs
+		.map((h) => /^\/i\/([^/]+)$/.exec(h)?.[1])
+		.filter((c): c is string => c !== undefined)
+		.map((c) => normalizeInviteCode(decodeURIComponent(c)) ?? c);
+}
+
+/**
+ * 화면이 보여야 할 카드 순서(PM 정리 3·4): `past`를 빼고 |reveal_at − now| 오름차순, 같으면 받은 순서.
+ */
+export function expectedOrder(received: SeasonSeed[], now = Date.now()): SeasonSeed[] {
+	return received
+		.map((s, i) => ({ s, i, d: Math.abs(Date.parse(s.revealAt) - now) }))
+		.filter((x) => x.s.stage !== 'past')
+		.sort((a, b) => a.d - b.d || a.i - b.i)
+		.map((x) => x.s);
+}
+
+export const codesOf = (seasons: SeasonSeed[]) => seasons.map((s) => normalizeInviteCode(s.code) ?? s.code);
+
+/** 시즌 탭을 열고 목록이 그려질 때까지(첫 카드가 보일 때까지) */
+export async function openSeasonTab(page: Page, first?: SeasonSeed): Promise<void> {
+	await page.goto(SEASON_TAB_PATH);
+	if (first) await expect(card(page, first)).toBeVisible();
+}
