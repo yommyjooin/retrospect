@@ -276,6 +276,12 @@
 		flex: 1;
 		min-height: 240px;
 	}
+	/* 장면은 칸을 채운다(Scene은 height:100%라 부모 높이가 정해져 있어야 한다) */
+	.yard > :global(.scene) {
+		position: absolute;
+		inset: 0;
+		height: auto;
+	}
 	/* 그림이다: 트리 버튼은 누르는 곳이 아니다(키보드·읽기 프로그램에도 없다). 그림은 canvas가 그린다 */
 	.yard :global(.hit) {
 		display: none;

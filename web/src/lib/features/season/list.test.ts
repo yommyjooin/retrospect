@@ -29,4 +29,12 @@ describe('season tab list', () => {
 		const before = card('before', '2026-12-10T12:00:00Z');
 		expect(sortByNearest([far, nearA, nearB, before], now).map((c) => c.title)).toEqual(['before', 'nearA', 'nearB', 'far']);
 	});
+
+	it('sorts_by_absolute_distance_so_a_nearer_future_beats_an_older_revealed_season', () => {
+		const now = Date.parse('2026-12-11T00:00:00Z');
+		const revealedLongAgo = card('old', '2026-12-01T00:00:00Z', { revealed: true });
+		const soon = card('soon', '2026-12-13T00:00:00Z');
+		const later = card('later', '2026-12-30T00:00:00Z');
+		expect(sortByNearest([revealedLongAgo, later, soon], now).map((c) => c.title)).toEqual(['soon', 'old', 'later']);
+	});
 });
