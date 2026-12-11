@@ -90,7 +90,10 @@
 			moreState = 'idle';
 		} else if (res.kind === 'login') {
 			onunauthorized();
-		} else moreState = 'failed';
+		} else {
+			moreState = 'failed';
+			say(messages.dropped);
+		}
 	}
 
 	$effect(() => {
