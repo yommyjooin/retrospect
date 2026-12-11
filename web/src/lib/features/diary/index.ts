@@ -1,0 +1,3 @@
+// features/diary: 다른 기능과 routes가 쓰는 이름만 여기서 내보낸다(web-client.md 2-1). 계약 diary.md ↔ 이 폴더.
+export { default as DiaryScreen } from './DiaryScreen.svelte';
+export { messages as diaryMessages } from './messages';

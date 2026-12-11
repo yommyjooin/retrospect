@@ -44,6 +44,8 @@
 		onnotice: (text: string) => void;
 		/** 공개 후(#201 6-1): 새 답 아래 줄 뒤 반 "바로 함께 읽어요" */
 		revealed?: boolean;
+		/** 나만 보기로 바꾸기 링크를 두지 않는다(혼자 시즌의 다이어리 답 고치기, #281) */
+		noSwitch?: boolean;
 	};
 
 	let {
@@ -60,7 +62,8 @@
 		onprivate,
 		onleaveagain,
 		onnotice,
-		revealed = false
+		revealed = false,
+		noSwitch = false
 	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
@@ -144,7 +147,7 @@
 	{:else}
 		<div class="toolbar">
 			<p class="w">{line}</p>
-			{#if mode === 'edit'}
+			{#if mode === 'edit' && !noSwitch}
 				<button type="button" class="tlink" onclick={toPrivate}>{messages.toPrivate}</button>
 			{/if}
 		</div>

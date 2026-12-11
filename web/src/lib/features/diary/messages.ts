@@ -1,0 +1,50 @@
+// 다이어리 문구(frontend.md 2절). 정한 문구: design/current/diary-more.md "문구" 표(12-10 #207), flows 3절·11절.
+// "임시"는 content-writer 확인 대상이다. 바뀌면 tests/acceptance/diary/helpers.ts 상수도 PM이 같은 작업에서 고친다.
+export const messages = {
+	/** 일반 헤더 제목(1-1) */
+	title: '다이어리',
+	/** 2-1: 불러오는 중 */
+	loading: '불러오는 중…',
+	/** 2-2: 처음 불러오기 실패(임시). 버튼은 ui commonMessages.retry */
+	loadFailedTitle: '다이어리를 불러오지 못했어요',
+	loadFailedLine: '연결을 확인하고 다시 시도해 주세요.',
+	/** 다음 묶음을 받지 못했을 때 목록 맨 아래 버튼(임시, #281 frontend-dev) */
+	loadMore: '더 불러오기',
+	/** 2-3: 답 없음(임시) */
+	empty: '아직 남긴 답이 없어요.',
+	/** 묶음 꼬리표(추천) */
+	deletedSeason: '지운 시즌',
+	/** 표시(정함 12-04) */
+	privateTag: '나만 보는 답',
+	readMore: '더 읽기',
+	/** ⋯ 버튼 이름 */
+	actions: '이 답에 할 수 있는 것',
+	/** 동작 시트(제목은 임시) */
+	actionTitle: '이 답',
+	rowEdit: '고치기',
+	rowPrivate: '나만 보기로 바꾸기',
+	rowLeaveAgain: '다시 남기기',
+	rowDelete: '지우기',
+	/** 지우기 확인(임시) */
+	deleteTitle: '이 답을 지울까요?',
+	deleteLine: '지운 답은 되돌릴 수 없어요.',
+	deleteLineLast: '지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요.',
+	deleteConfirm: '지우기',
+	deleteKeep: '그대로 두기',
+	/** 지운 뒤 토스트(임시) */
+	deleted: '답을 지웠어요',
+	/** 실패 한 문장(임시, 5-10). 시트 안 둘, 토스트 하나 */
+	privateFailed: '나만 보기로 바꾸지 못했어요. 다시 해 주세요.',
+	deleteFailed: '지우지 못했어요. 다시 해 주세요.',
+	leaveAgainFailed: '다시 남기지 못했어요. 다시 해 주세요.',
+	/** 공개 뒤 마지막 보이는 답(6-1, 임시). 서버 409 last_visible_answer도 같은 글 */
+	lastVisible: '공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.',
+	/** 서버 거절 토스트(임시, #281 frontend-dev가 정함: 시안 4-14 문장은 닫힌 시즌·질문 보관용이라 이 셋에 맞지 않는다) */
+	soloSeason: '이 시즌은 혼자 쓰는 시즌이 되었어요.',
+	seasonDeleted: '이 시즌은 지워졌어요.',
+	answerGone: '이 답은 이미 없어요.',
+	/** 아래 탭(정함 12-10 #207 5) */
+	tabDiary: '다이어리',
+	tabSeasons: '시즌',
+	tabMore: '더보기'
+} as const;
