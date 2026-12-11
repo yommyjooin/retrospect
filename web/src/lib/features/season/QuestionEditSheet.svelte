@@ -99,7 +99,7 @@
 </script>
 
 <Sheet {title} {onclose}>
-	<div class="qsheet" bind:this={root}>
+	<div class="qsheet surface-paper" bind:this={root}>
 		{#if line}<p class="lead">{line}</p>{/if}
 		{#if zone !== null}
 			{#if settled}
@@ -201,7 +201,6 @@
 	.qsheet :global(.btn.primary) {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	.qsheet :global(.btn.line) {
 		min-height: 48px;

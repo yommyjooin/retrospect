@@ -45,7 +45,7 @@ button.btn.ghost {
 }
 
 /* 강조 버튼 그림자·눌림: 값은 면이 정한다(global.css --btn-shadow). 꺼진 모양은 화면의 `.btn:disabled`가 덮는다.
-   바탕·글자색은 화면 .btn.primary가 정한다. 면이 없으면 종이처럼 그림자 없음 */
+   바탕·글자색은 화면 .btn.primary가 정한다. 변수가 아예 없으면 그림자 없음 */
 button.btn.primary {
 	box-shadow: var(--btn-shadow, none);
 }

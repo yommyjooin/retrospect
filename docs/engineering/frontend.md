@@ -117,7 +117,7 @@ web/src/
 - 점수, 연속 기록, 달성 표시, 빈칸·진행 막대를 만들지 않는다.
 - 시각은 서버가 UTC로 주고, 화면은 한국 시간으로 보여준다.
 - 휴대폰 화면이 기준이다. 접근성: 색만으로 뜻을 전하지 않는다, 누르는 영역 48×48px 이상, 글자 13px 이상(13px은 메타·탭 라벨만), 대비 AA, 이미지에 대체 텍스트.
-- 버튼 그림자는 면이 정한다(#314, system.md 3절): 면 컨테이너(`.surface-theme`, 장면 위 `.on-scene`은 굵은 그림자, `.surface-paper`와 면 없음은 없음)가 `--btn-shadow`·`--btn-shadow-press`·`--btn-press-y`를 정하고, `ui/button.css`의 `button.btn.primary`가 그 값을 쓴다. 이유: 화면마다 덮어쓰지 않고 면 한 곳이 정한다. 화면 CSS에 강조 버튼 `box-shadow`를 쓰지 않는다. 머리 "남기기" 알약은 `PaperWriter`가 보이는 36px, 누르는 영역 48px로 둔다.
+- 버튼 그림자는 면이 정한다(#314, system.md 3절): 면 컨테이너(`.surface-theme`, 장면 위 `.on-scene`은 굵은 그림자, `.surface-paper`는 없음). 면 클래스가 없으면 html의 `surface-theme`를 물려받아 그림자가 생기므로, 종이 위 버튼은 조상에 `surface-paper`가 꼭 있어야 한다가 `--btn-shadow`·`--btn-shadow-press`·`--btn-press-y`를 정하고, `ui/button.css`의 `button.btn.primary`가 그 값을 쓴다. 이유: 화면마다 덮어쓰지 않고 면 한 곳이 정한다. 화면 CSS에 강조 버튼 `box-shadow`를 쓰지 않는다. 머리 "남기기" 알약은 `PaperWriter`가 보이는 36px, 누르는 영역 48px로 둔다.
 - 개인정보(번호)는 입력 화면 밖에서 보여주지 않는다. 보여줄 때는 서버가 준 가린 번호만. 예외: 인증번호 화면의 상황 문구는 방금 입력한 번호를 가려 보인다(`010-****-5678`).
 
 ## 4. 테스트
