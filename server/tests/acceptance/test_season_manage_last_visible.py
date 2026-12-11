@@ -142,6 +142,25 @@ def test_after_x_answers_another_question_hiding_is_200(
 
 
 @pytest.mark.parametrize("action", ACTIONS)
+async def test_visible_answers_in_another_season_do_not_keep_x_visible_in_this_one(
+    m: Manage, aapi: AnswerApi, auth_db: Any, action: str
+) -> None:
+    """셈은 그 시즌 안에서만: S1에서 X의 보이는 답은 A 하나, S2에는 X의 보이는 답이 둘."""
+    s1 = lw(aapi)
+    s2 = lw(aapi)
+    x = person(aapi)
+    aapi.answer(x, s1.w.code, s1.a, "S1 A 답")
+    aapi.answer(x, s2.w.code, s2.a, "S2 A 답")
+    aapi.answer(x, s2.w.code, s2.b, "S2 B 답")
+    before = await dump_database(auth_db)
+    assert_error(hide(m, s1.w, action, s1.a), 409, HOLDS)
+    assert await dump_database(auth_db) == before
+    assert (await question_states(auth_db, s1.w.id))[s1.a] == "visible"
+    # 대조: S2에서는 X에게 다른 보이는 답(B)이 남으므로 A를 숨길 수 있다.
+    detail_ok(hide(m, s2.w, action, s2.a))
+
+
+@pytest.mark.parametrize("action", ACTIONS)
 def test_an_answer_on_the_reveal_question_also_keeps_x_visible(
     m: Manage, aapi: AnswerApi, clock: FakeClock, action: str
 ) -> None:
