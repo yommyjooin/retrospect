@@ -368,6 +368,7 @@ test.describe("paging", () => {
       seasons: [yearEnd(), solo(), book(), gone()],
     });
     let dropped = false;
+    let released = false;
     api.on("GET /me/diary", (call, a) => {
       const all = a.seasons.map((s) => a.diarySeason(s));
       const cursor = call.query.get("cursor");
@@ -376,7 +377,8 @@ test.describe("paging", () => {
           status: 200,
           body: { seasons: all.slice(0, 2), next_cursor: "c-2" },
         };
-      if (!dropped) {
+      // 끊긴 뒤에는 테스트가 다시 받는 길을 누를 때까지 계속 끊는다(저절로 다시 받아도 결과가 같다)
+      if (!released) {
         dropped = true;
         return { status: 0, abort: true };
       }
@@ -387,17 +389,26 @@ test.describe("paging", () => {
     });
     await page.goto(DIARY_PATH);
     await expect(diaryAnswer(page, Q1)).toBeVisible();
-    await scrollUntilVisible(
-      page,
-      page.getByRole("status").filter({ hasText: exactly(DROPPED) }),
-    );
-    expect(
-      await page
-        .getByRole("status")
-        .filter({ hasText: exactly(DROPPED) })
-        .count(),
-      `토스트 "${DROPPED}"`,
-    ).toBeGreaterThan(0);
+    // 다음 페이지 요청이 나갈 때까지 내린다. 끊기기 전에만 "더 보기"·"더 불러오기"를 누른다(scrollUntilVisible은 쓰지 않는다)
+    const status = page
+      .getByRole("status")
+      .filter({ hasText: exactly(DROPPED) });
+    for (let i = 0; i < 12 && !dropped; i += 1) {
+      await page.evaluate(() =>
+        window.scrollTo(0, document.documentElement.scrollHeight),
+      );
+      await page.mouse.wheel(0, 4000);
+      const more = page.getByRole("button", { name: /^더 (보기|불러오기)$/ });
+      if (
+        !dropped &&
+        (await more.count()) > 0 &&
+        (await more.first().isVisible())
+      )
+        await more.first().click();
+      await page.waitForTimeout(300);
+    }
+    expect(dropped, "다음 페이지 요청").toBe(true);
+    await expect(status.first(), `토스트 "${DROPPED}"`).toBeVisible();
     // 토스트는 잠깐만 떠 있으니 기다리지 않고 바로 본다: 이미 보인 묶음은 그대로, 화면 전체 실패가 아니다
     expect(await diaryAnswer(page, Q1).count()).toBe(1);
     expect(await diaryAnswer(page, QS1).count()).toBe(1);
@@ -405,6 +416,7 @@ test.describe("paging", () => {
       await page.getByRole("button", { name: TRY_AGAIN, exact: true }).count(),
     ).toBe(0);
     expect(await seasonTitle(page, T_BOOK).count()).toBe(0);
+    released = true;
     await page
       .getByRole("button", { name: /^\s*(다시 시도|더 불러오기)\s*$/ })
       .first()
