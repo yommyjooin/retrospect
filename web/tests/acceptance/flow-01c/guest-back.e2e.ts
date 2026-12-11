@@ -8,6 +8,7 @@ import { CODE_NORMAL, installApi, type FakeApi } from './fake-api';
 import {
 	BROKEN_LINK,
 	YARD_PATH,
+	anyStatusText,
 	backButton,
 	codeField,
 	codeLink,
@@ -96,10 +97,10 @@ async function endSessionInTab(page: Page, api: FakeApi): Promise<void> {
 
 // 1-C 분기표 "다른 탭에서 로그아웃·계정 삭제": 웹 첫 주소 화면, 칸 값은 버린다.
 // 마당에서 뒤로 돌아와 칸에 남은 코드도 버린 칸 값이다. 코드 화면을 다시 열면 옛 코드가 나타나지 않는다.
-// #261 뒤 로그인한 탭은 시즌 탭(`/seasons`)에 있다. 다른 탭에서 세션이 끝날 때 시즌 탭이 바로 웹 첫 주소 화면으로 바뀌는지,
-// 시즌 탭에서 연 코드 화면도 마당에서 뒤로 오면 코드를 남기는지 정해지지 않았다(README 모호한 점 6). 정해지면 채운다.
+// #261 대표 결정(이슈 댓글 1): 로그인한 탭은 시즌 탭(`/seasons`)에 있고, 다른 탭에서 세션이 끝나면 시즌 탭과 시즌 탭에서 연
+// 코드 화면 모두 토스트 없이 웹 첫 주소 화면 `/`로 간다. 마당에서 뒤로 온 코드 보존은 #277 규칙 그대로다.
 test.describe('kept code is dropped when the session ends in another tab', () => {
-	test.fixme('kept_code_from_the_guest_back_path_is_gone_after_other_tab_login_and_account_deletion', async ({
+	test('kept_code_from_the_guest_back_path_is_gone_after_other_tab_login_and_account_deletion', async ({
 		context
 	}) => {
 		const api = await installApi(context, { isNewUser: false });
@@ -118,6 +119,7 @@ test.describe('kept code is dropped when the session ends in another tab', () =>
 		await expectSeasonTab(a);
 		// 다른 탭 계정 삭제 → 이 탭은 웹 첫 주소 화면
 		await endSessionInTab(b, api);
+		await expect.poll(() => pathOf(a)).toBe('/');
 		await expectLanding(a);
 		await expect(codeField(a)).toHaveCount(0);
 		await codeLink(a).click();
@@ -125,7 +127,7 @@ test.describe('kept code is dropped when the session ends in another tab', () =>
 		await expect(codeField(a)).toHaveValue('');
 	});
 
-	test.fixme('kept_code_from_the_signed_in_back_path_is_gone_after_account_deletion_in_another_tab', async ({
+	test('kept_code_from_the_signed_in_back_path_is_gone_after_account_deletion_in_another_tab', async ({
 		context
 	}) => {
 		const api = await installApi(context, { loggedIn: true });
@@ -139,10 +141,14 @@ test.describe('kept code is dropped when the session ends in another tab', () =>
 		await expect(tree(a)).toBeVisible();
 		await expect.poll(() => pathOf(a)).toBe(YARD_PATH);
 		await a.goBack();
+		// 시즌 탭에서 연 코드 화면도 마당에서 뒤로 오면 코드가 남는다(#277 규칙)
 		await expect(codeField(a)).toHaveValue(CODE_NORMAL);
 		const b = await context.newPage();
 		await endSessionInTab(b, api);
+		// 시즌 탭에서 연 코드 화면도 웹 첫 주소 화면 `/`로, 토스트 없음
+		await expect.poll(() => pathOf(a)).toBe('/');
 		await expectLanding(a);
+		await expect(anyStatusText(a)).toHaveCount(0);
 		await expect(codeField(a)).toHaveCount(0);
 		await codeLink(a).click();
 		await expectGuestCodeScreen(a);

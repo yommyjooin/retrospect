@@ -72,9 +72,11 @@ test.describe('link error screen code entry', () => {
 		await expectLanding(page);
 	});
 
-	// #261 PM 정리 3: 로그인한 `/`의 임시 화면(코드 화면 + "새 시즌 만들기")은 없어진다.
-	// 이 길에서 코드 화면이 열리는 주소·"새 시즌 만들기"·←의 갈 곳은 정해지지 않아 보지 않는다(README 모호한 점 7).
-	test('logged_in_link_error_code_entry_opens_the_code_field_without_the_landing', async ({ page }) => {
+	// #261 대표 결정(이슈 댓글 2): 로그인한 사람의 링크 오류 "코드로 들어가기"는 시즌 탭에서 연 것과 같은 코드 화면이다.
+	// "새 시즌 만들기"는 없고 ←는 시즌 탭(`/seasons`)으로 간다. 코드 화면의 주소는 보지 않는다(구현 몫, #260 PM 정리 15).
+	test('logged_in_link_error_code_entry_opens_the_code_screen_without_new_season_and_back_goes_to_the_season_tab', async ({
+		page
+	}) => {
 		await installApi(page, { loggedIn: true });
 		await page.addInitScript(LANDING_WATCH);
 		await page.goto(BROKEN_LINK);
@@ -83,7 +85,10 @@ test.describe('link error screen code entry', () => {
 		await expect(enterButton(page)).toBeVisible();
 		await expect(phoneLogin(page)).toHaveCount(0);
 		await expect(kakaoLogin(page)).toHaveCount(0);
+		await expect(newSeason(page)).toHaveCount(0);
 		expect(await landingSeen(page)).toEqual([]);
+		await backButton(page).click();
+		await expectSeasonTab(page);
 	});
 });
 
@@ -169,10 +174,9 @@ test.describe('logout end', () => {
 });
 
 test.describe('logout or deletion in another tab', () => {
-	// #261 뒤 로그인한 사람의 `/`는 시즌 탭(`/seasons`)이다. 1-C 분기표 "다른 탭에서 로그아웃·계정 삭제"는 "이 탭의 `/`"만 말하고,
-	// 시즌 탭(14절)은 `401`만 말한다. 다른 탭에서 세션이 끝났을 때 시즌 탭이 바로 웹 첫 주소 화면으로 바뀌는지 정해지지 않았다
-	// (README 모호한 점 6). 정해지면 아래 기대로 채운다.
-	test.fixme('account_deletion_in_another_tab_turns_this_season_tab_into_the_landing_without_toast', async ({
+	// #261 대표 결정(이슈 댓글 1): 다른 탭에서 세션이 끝나면(로그아웃·계정 삭제) 시즌 탭은 토스트 없이 웹 첫 주소 화면 `/`로.
+	// 시즌 탭에서 연 코드 화면도 같다. 칸 값은 버린다(1-C 분기표).
+	test('account_deletion_in_another_tab_turns_this_season_tab_into_the_landing_without_toast', async ({
 		context
 	}) => {
 		const api = await installApi(context, { loggedIn: true });
@@ -188,6 +192,27 @@ test.describe('logout or deletion in another tab', () => {
 		await expectLanding(a);
 		await expect(anyStatusText(a)).toHaveCount(0);
 		await expect(newSeason(a)).toHaveCount(0);
+	});
+
+	test('session_ending_in_another_tab_turns_the_code_screen_from_the_season_tab_into_the_landing_and_drops_the_typed_code', async ({
+		context
+	}) => {
+		const api = await installApi(context, { loggedIn: true });
+		const a = await context.newPage();
+		await a.goto('/');
+		await expectSeasonTab(a);
+		await codeLink(a).click();
+		await codeField(a).pressSequentially('7K3M');
+		const b = await context.newPage();
+		await toLastDeleteDigit(b, api);
+		await otpField(b).pressSequentially(api.otp.slice(5));
+		// 탭 A: 시즌 탭에서 연 코드 화면도 웹 첫 주소 화면 `/`로, 토스트 없음
+		await expect.poll(() => pathOf(a)).toBe('/');
+		await expectLanding(a);
+		await expect(anyStatusText(a)).toHaveCount(0);
+		// 칸 값은 버린다: 코드 화면을 다시 열면 비어 있다
+		await codeLink(a).click();
+		await expect(codeField(a)).toHaveValue('');
 	});
 });
 

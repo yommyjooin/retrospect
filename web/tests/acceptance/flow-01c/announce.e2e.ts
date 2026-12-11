@@ -16,6 +16,7 @@ import {
 	expectSeasonTab,
 	nicknameField,
 	otpField,
+	pathOf,
 	phoneField,
 	phoneLogin,
 	phoneLoginFromLanding,
@@ -303,22 +304,21 @@ test.describe('no announcement when login state changes the root screen', () => 
 		await b.goto('/');
 		await phoneLoginFromLanding(b, api);
 		await expectSeasonTab(b);
-		// 다른 탭 로그인 → 이 탭도 로그인한 사람의 `/` = 시즌 탭(#261, README 모호한 점 6)
+		// 다른 탭 로그인 → 이 탭도 로그인한 사람의 `/` = 시즌 탭(#261, README 정함 6)
 		await expectSeasonTab(a);
 		await a.waitForTimeout(800);
 		expect(await announced(a)).toEqual([]);
 	});
 
-	// #261 뒤 로그인한 탭은 시즌 탭에 있다. 다른 탭에서 세션이 끝날 때 시즌 탭이 바로 바뀌는지 정해지지 않았다(README 모호한 점 6)
-	test.fixme('session_ending_in_another_tab_does_not_change_the_announcement_in_this_tab', async ({
-		context
-	}) => {
+	// 대표 결정(#261 댓글): 다른 탭에서 세션이 끝나면 시즌 탭은 토스트 없이 웹 첫 주소 화면 `/`로. 알림도 없다
+	test('session_ending_in_another_tab_does_not_change_the_announcement_in_this_tab', async ({ context }) => {
 		const api = await openWatchedContext(context, { loggedIn: true });
 		const a = await context.newPage();
 		await a.goto('/');
 		await expectSeasonTab(a);
 		const b = await context.newPage();
 		await endSessionInTab(b, api);
+		await expect.poll(() => pathOf(a)).toBe('/');
 		await expectLanding(a);
 		await a.waitForTimeout(800);
 		expect(await announced(a)).toEqual([]);
@@ -329,9 +329,9 @@ test.describe('the same screen name announced twice in a row still changes the l
 	// 코드 화면("코드로 들어가기" 알림) → 다른 탭 로그인 → 다른 탭 세션 끝 → 다시 "코드로 들어가기".
 	// 줄의 글이 그대로면 DOM이 바뀌지 않아 읽기 프로그램이 다시 읽지 않는다. 감시는 글이 다른 값(빈 줄 포함)을
 	// 거쳐 다시 화면 이름이 될 때만 새로 적는다.
-	// #261 뒤 다른 탭 로그인으로 이 탭은 시즌 탭(`/seasons`)으로 떠난다. 그 뒤 다른 탭 세션 끝에서 시즌 탭이 바로 바뀌는지
-	// 정해지지 않았다(README 모호한 점 6). 정해지면 가운데 기대를 고쳐 채운다.
-	test.fixme('repeated_code_screen_name_after_other_tab_changes_is_announced_again', async ({ context }) => {
+	// #261 뒤: 다른 탭 로그인으로 이 탭은 시즌 탭(`/seasons`)으로 가고, 다른 탭 세션 끝에서 웹 첫 주소 화면 `/`로 돌아온다
+	// (대표 결정, #261 댓글 1). 그 사이 알림은 없다.
+	test('repeated_code_screen_name_after_other_tab_changes_is_announced_again', async ({ context }) => {
 		const api = await openWatchedContext(context);
 		const a = await context.newPage();
 		await a.goto('/');
@@ -344,6 +344,7 @@ test.describe('the same screen name announced twice in a row still changes the l
 		await expectSeasonTab(b);
 		await expectSeasonTab(a);
 		await endSessionInTab(b, api);
+		await expect.poll(() => pathOf(a)).toBe('/');
 		await expectLanding(a);
 		await a.waitForTimeout(500);
 		expect(await announced(a)).toEqual([CODE_NAME]);

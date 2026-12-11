@@ -250,7 +250,7 @@ test.describe('logged-in visitor opens root', () => {
 });
 
 test.describe('login in another tab', () => {
-	// 1-C 분기표 "다른 탭에서 로그인": 이 탭이 로그인한 사람의 `/`로 바뀐다 = #261 뒤 시즌 탭(PM 정리 1, README 모호한 점 6)
+	// 1-C 분기표 "다른 탭에서 로그인": 이 탭이 로그인한 사람의 `/`로 바뀐다 = #261 뒤 시즌 탭(PM 정리 1, README 정함 6)
 	test('login_in_another_tab_turns_this_landing_into_the_season_tab_and_closes_the_sheet', async ({ context }) => {
 		const api = await installApi(context, { isNewUser: false });
 		const a = await context.newPage();
