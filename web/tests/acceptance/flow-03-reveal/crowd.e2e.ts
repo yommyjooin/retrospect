@@ -1,5 +1,5 @@
 // 16명 이상 마당(공개 후, 시안 7-1–7-10, reveal-spec 6절, flows 07 0-6·"누르는 곳" 표, 13차 결정 그대로):
-// 15명 이하 = 장식을 누른다, 16–30명 = 트리에 모두(중간 장식, 누르지 않음, 팻말 없음), 31명 이상 = 트리엔 불빛만, 눈길에 여덟 + 팻말 "외 {n−8}명".
+// 15명 이하 = 장식을 누른다, 16–30명 = 트리에 모두(중간 장식, 누르지 않음, 팻말 없음), 31명 이상 = 트리엔 불빛만, 눈길에 여덟 + 팻말 "함께한 {N}명"(N = 함께한 사람 전체 수, 대표 결정 12-11).
 // 기준 n은 공개 시각에 고정한 얼굴 장식 명단의 수(summary.ornament_roster). 함께하지 않은 사람에게는 닉네임이 어디에도 없고,
 // 팻말이 있으면 숫자를 보인다(대표 결정 12-11). 연출은 이미 본 계정이다(revealSeenAt: SEEN_AT).
 // 화면 크기: 이 폴더는 chromium-360(360×740, 장면 배율 5)과 chromium-390(390×844, 배율 6)에서 돈다. reveal-spec 6-1 표로 두 배율 모두
@@ -16,6 +16,7 @@ import {
 } from "../flow-03/helpers";
 import {
   CROWD,
+  OLD_SIGN,
   SIGN_ANY_NUMBER,
   crowdSeeds,
   crowdSign,
@@ -28,6 +29,19 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 /** n명 시즌의 얼굴 장식 명단 닉네임(나 포함) */
 const rosterOf = (n: number, withMe = true) =>
   [...(withMe ? [ME] : []), ...CROWD.slice(0, n - (withMe ? 1 : 0))] as const;
+
+/** 주인 없는 시즌(owner: null): 함께한 사람 = 얼굴 장식 명단 = n명이라 팻말 N이 n과 같다 */
+async function openOwnerlessCrowdYard(
+  page: import("@playwright/test").Page,
+  n: number,
+): Promise<void> {
+  await installApi(page, {
+    seeds: crowdSeeds(n),
+    owner: null,
+    revealSeenAt: SEEN_AT,
+  });
+  await openYard(page);
+}
 
 async function openCrowdYard(
   page: import("@playwright/test").Page,
@@ -56,6 +70,7 @@ test.describe("fifteen and sixteen (0-6 경계)", () => {
     await expect(myOrnament(page, ME)).toHaveCount(0);
     await expect(crowdSign(page)).toHaveCount(0);
     await expect(page.getByText(SIGN_ANY_NUMBER)).toHaveCount(0);
+    await expect(page.getByText(OLD_SIGN)).toHaveCount(0);
   });
 });
 
@@ -67,6 +82,7 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     expect(await nicknameButtonCount(page, rosterOf(30))).toBe(0);
     await expect(crowdSign(page)).toHaveCount(0);
     await expect(page.getByText(SIGN_ANY_NUMBER)).toHaveCount(0);
+    await expect(page.getByText(OLD_SIGN)).toHaveCount(0);
   });
 
   test("thirty_one_people_stand_eight_on_the_snow_path_including_me", async ({
@@ -78,25 +94,50 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     await expect(myOrnament(page, ME)).toHaveCount(1);
   });
 
-  test("thirty_one_people_show_a_sign_with_the_other_twenty_three", async ({
+  test("thirty_one_people_show_a_sign_with_everyone_who_took_part", async ({
     page,
   }) => {
-    await openCrowdYard(page, 31);
+    await openOwnerlessCrowdYard(page, 31);
     const sign = crowdSign(page);
     await expect(sign).toHaveCount(1);
     await expect(sign).toBeVisible();
-    await expect(sign).toContainText(signText(31 - 8));
+    await expect(sign).toContainText(signText(31));
+    await expect(sign).not.toContainText("외");
+    await expect(page.getByText(OLD_SIGN)).toHaveCount(0);
     const box = await sign.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(48);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
   });
 
-  test("forty_people_show_the_sign_with_the_other_thirty_two", async ({
+  test("forty_people_show_the_sign_with_forty", async ({ page }) => {
+    await openOwnerlessCrowdYard(page, 40);
+    expect(await nicknameButtonCount(page, rosterOf(40))).toBe(8);
+    await expect(crowdSign(page)).toContainText(signText(40));
+    await expect(crowdSign(page)).not.toContainText("외");
+    await expect(page.getByText(OLD_SIGN)).toHaveCount(0);
+  });
+
+  test("the_sign_counts_the_owner_who_took_part_without_an_answer", async ({
     page,
   }) => {
-    await openCrowdYard(page, 40);
-    expect(await nicknameButtonCount(page, rosterOf(40))).toBe(8);
-    await expect(crowdSign(page)).toContainText(signText(40 - 8));
+    // 함께한 사람 = 시즌 주인 + 답이 있는 계정(answers 계약 participants). 31명 + 답 없는 주인 = 32
+    await openCrowdYard(page, 31);
+    await expect(crowdSign(page)).toContainText(signText(32));
+  });
+
+  test("the_sign_number_is_the_same_at_360_and_390_widths", async ({
+    page,
+  }) => {
+    // 대표 결정 12-11: N은 화면 폭과 상관없다(보인 자리 수를 빼지 않는다)
+    await page.setViewportSize({ width: 360, height: 740 });
+    await openOwnerlessCrowdYard(page, 40);
+    const narrow = (await crowdSign(page).innerText()).replace(/\s+/g, " ");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(crowdSign(page)).toBeVisible();
+    const wide = (await crowdSign(page).innerText()).replace(/\s+/g, " ");
+    expect(narrow).toMatch(signText(40));
+    expect(wide).toBe(narrow);
   });
 
   test("the_sign_opens_the_people_tab_of_the_reading_sheet", async ({
@@ -121,7 +162,7 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     await openYard(page);
     expect(await nicknameButtonCount(page, rosterOf(31, false))).toBe(8);
     await expect(myOrnament(page, OWNER)).toHaveCount(0);
-    await expect(crowdSign(page)).toContainText(signText(31 - 8));
+    await expect(crowdSign(page)).toContainText(signText(32));
   });
 });
 
@@ -136,16 +177,18 @@ test.describe("an outsider in a big season (flows 07 Q7-15, 대표 결정 12-11)
       expect(dom, name).not.toContain(name);
   });
 
-  test("outsider_in_a_forty_person_season_sees_a_sign_with_a_number_but_a_nameless_label", async ({
+  test("outsider_in_a_forty_person_season_sees_the_same_sign_number_but_a_nameless_label", async ({
     page,
   }) => {
-    // PM 기본값 2(#298 댓글): 보인 자리보다 함께한 사람이 많으면 반드시 그린다. 함께한 사람 41명(40 + 주인)은
-    // 어느 배율의 자리 수(reveal-spec 6-1 표 최대 40)보다 많다. 글은 "외 {k}명"(숫자 보임), 이름은 "함께한 사람 보기"(숫자 없음)
-    await installApi(page, { seeds: crowdSeeds(40, false) });
+    // PM 기본값 2(#298 댓글): 보인 자리보다 함께한 사람이 많으면 반드시 그린다. 대표 결정 12-11: 글은 "함께한 {N}명",
+    // N = 함께한 사람 전체 수(people_count). 주인 없는 40명 시즌이라 40. 이름은 "함께한 사람 보기"(숫자 없음, 바꾸지 않음)
+    await installApi(page, { seeds: crowdSeeds(40, false), owner: null });
     await openYard(page, outsiderTree);
     await expect(crowdSign(page)).toHaveCount(1);
     await expect(crowdSign(page)).toBeVisible();
-    await expect(crowdSign(page)).toContainText(SIGN_ANY_NUMBER);
+    await expect(crowdSign(page)).toContainText(signText(40));
+    await expect(crowdSign(page)).not.toContainText("외");
+    await expect(page.getByText(OLD_SIGN)).toHaveCount(0);
     await expect(crowdSign(page)).toHaveAccessibleName("함께한 사람 보기");
   });
 });
