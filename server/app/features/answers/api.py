@@ -34,6 +34,7 @@ from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
 from pydantic import Field, WithJsonSchema, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from starlette.datastructures import QueryParams
 
 from app.core.clock import Clock
 from app.core.http import (
@@ -233,6 +234,7 @@ class AnswerDeps:
 
 invite_answers_router = APIRouter(prefix="/invites")
 answers_router = APIRouter(prefix="/answers")
+diary_router = APIRouter(prefix="/me")
 
 
 def _deps(request: Request) -> AnswerDeps | None:
@@ -595,3 +597,92 @@ async def delete(request: Request, answer_id: str) -> Response:
         return _refused(result)
     log_event(request, "answer_deleted", season_id=str(result))
     return Response(status_code=204)
+
+
+# ---------------------------------------------------------------- /me/diary (contracts/diary.md)
+
+_DIARY_PAGE_DEFAULT = 20
+_DIARY_PAGE_MAX = 50
+_DIARY_CURSOR_MAX = 200
+
+_DiaryAnswerDoc = create_model(
+    "DiaryAnswer",
+    __config__=CLOSED,
+    id=(uuid.UUID, ...),
+    question_id=(uuid.UUID, ...),
+    question_text=(str, ...),
+    answer_phase=(str, Field(description="`before_reveal` 또는 `after_reveal`")),
+    question_state=(str, Field(description="지금은 늘 `visible`")),
+    body=(str, Field(description="보는 계정의 답 본문. 나만 보는 답·지운 시즌도 있다")),
+    created_at=(datetime, ...),
+    is_private=(bool, ...),
+)
+_DiarySeasonDoc = create_model(
+    "DiarySeason",
+    __config__=CLOSED,
+    id=(uuid.UUID, ...),
+    title=(str, ...),
+    reveal_at=(datetime, ...),
+    revealed=(bool, ...),
+    is_solo=(bool, ...),
+    is_deleted=(bool, ...),
+    answers=(
+        list[_DiaryAnswerDoc],
+        Field(description="이 시즌의 보는 계정의 답 전부. 비지 않는다"),
+    ),
+)
+_DiaryPageDoc = create_model(
+    "DiaryPage",
+    __config__=CLOSED,
+    seasons=(list[_DiarySeasonDoc], ...),
+    next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
+)
+
+
+def _diary_page(params: QueryParams) -> tuple[int, str | None] | str:
+    """`limit`(`read_page` 규칙)과 `cursor`(한 번, 길이 1~200)를 읽는다.
+
+    커서 모양은 서비스가 본다.
+    """
+    limit = read_page(
+        QueryParams([(k, v) for k, v in params.multi_items() if k == "limit"]),
+        default=_DIARY_PAGE_DEFAULT,
+        maximum=_DIARY_PAGE_MAX,
+    )
+    if isinstance(limit, str):
+        return limit
+    cursors = params.getlist("cursor")
+    if not cursors:
+        return limit[0], None
+    if len(cursors) > 1 or not 1 <= len(cursors[0]) <= _DIARY_CURSOR_MAX:
+        return "invalid_cursor"
+    return limit[0], cursors[0]
+
+
+@diary_router.get(
+    "/diary",
+    response_model=_DiaryPageDoc,
+    responses={
+        400: {"description": "`invalid_limit`, `invalid_cursor`"},
+        **UNAUTHORIZED_DOC,
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra={"parameters": page_params(_DIARY_PAGE_DEFAULT, _DIARY_PAGE_MAX)},
+)
+async def diary(request: Request) -> Response:
+    page = _diary_page(request.query_params)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> dict[str, Any] | str:
+        if isinstance(page, str):
+            return page
+        limit, cursor = page
+        return await service.read_diary(session, user_id, now, limit=limit, cursor=cursor)
+
+    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="none")
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, str):
+        return error(400, result)
+    return JSONResponse(result)

@@ -3,7 +3,7 @@
 ## 구성
 
 - `web/` (예정) — SvelteKit 웹 클라이언트. 화면만 담당하고 데이터는 전부 API로. Cloudflare에 배포. → ADR 0004
-- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`, 공개일·"누가" 바꾸기 `PUT /seasons/{season_id}/reveal-at`·`/visibility`, 시즌 만들기 선택지 `/season-options`(#172)와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 처음 짓기·프로필 `/me/profile`, 사람 아이콘 후보 `/me/icon-candidates`, 닉네임 제안 `/me/nickname-suggestions`, 시즌 요약 `/invites/{code}/summary`, 답 목록·답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)), 계정 삭제 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`(계약: [`contracts/accounts-delete.md`](contracts/accounts-delete.md)), 클라이언트 보고 `POST /client-reports`(계약: [`contracts/client-reports.md`](contracts/client-reports.md)). 카카오 로그인 `/auth/kakao/start`, `/auth/kakao/login`과 카카오 계정의 삭제 다시 확인 `/me/delete/kakao`(계약: [`contracts/auth.md`](contracts/auth.md) "카카오 로그인", [`contracts/accounts-delete.md`](contracts/accounts-delete.md), #30 구현됨). 웹과 나중의 스토어 앱이 같은 API를 쓴다. 요청·응답·오류 모양은 서버 OpenAPI(`/openapi.json`, #86)에 있고 웹이 그것으로 타입을 만든다. Cloud Run 서울에 배포. → ADR 0002, 0004
+- `server/` — Python 3.12 + FastAPI. 기반 모듈 구현됨(계약: [`server-foundation.md`](server-foundation.md)). API 엔드포인트는 `/health`, `/health/db`, 문자 인증번호 로그인·세션 `/auth/*`(계약: [`contracts/auth.md`](contracts/auth.md)), 시즌 만들기·내 시즌 조회 `/seasons*`, 공개일·"누가" 바꾸기 `PUT /seasons/{season_id}/reveal-at`·`/visibility`, 시즌 만들기 선택지 `/season-options`(#172)와 초대 코드로 열기 `/invites/{code}`(계약: [`contracts/seasons.md`](contracts/seasons.md)), 계정 닉네임 `/me/nickname`, 처음 짓기·프로필 `/me/profile`, 사람 아이콘 후보 `/me/icon-candidates`, 닉네임 제안 `/me/nickname-suggestions`, 시즌 요약 `/invites/{code}/summary`, 답 목록·답 작성 `/invites/{code}/answers`, 내 답 수정·삭제 `/answers/{answer_id}`(계약: [`contracts/answers.md`](contracts/answers.md)), 내 답 전부 시즌 묶음으로 `GET /me/diary`(#281, 계약: [`contracts/diary.md`](contracts/diary.md)), 계정 삭제 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`(계약: [`contracts/accounts-delete.md`](contracts/accounts-delete.md)), 클라이언트 보고 `POST /client-reports`(계약: [`contracts/client-reports.md`](contracts/client-reports.md)). 카카오 로그인 `/auth/kakao/start`, `/auth/kakao/login`과 카카오 계정의 삭제 다시 확인 `/me/delete/kakao`(계약: [`contracts/auth.md`](contracts/auth.md) "카카오 로그인", [`contracts/accounts-delete.md`](contracts/accounts-delete.md), #30 구현됨). 웹과 나중의 스토어 앱이 같은 API를 쓴다. 요청·응답·오류 모양은 서버 OpenAPI(`/openapi.json`, #86)에 있고 웹이 그것으로 타입을 만든다. Cloud Run 서울에 배포. → ADR 0002, 0004
   - DB 접근: SQLAlchemy 2.0 async + asyncpg, 마이그레이션 Alembic
   - 인증: 휴대폰 문자 OTP + Bearer 세션 토큰, 웹은 같은 토큰을 HttpOnly 세션 쿠키로(구현됨, 아래 "인증"), 카카오 로그인(웹, #30 구현됨: 서버가 state를 만들어 `__Host-kakao_state` 쿠키로 묶고(값 `<목적 글자>.<state>`, 서명·DB 없음), 인가 코드를 받아 회원번호만 얻는다. 카카오 토큰은 저장하지 않는다. 회원번호는 키 있는 해시 `users.kakao_hash`만, ADR 0011 승인. 스토어 앱 카카오·Apple 로그인은 로드맵 9)
   - 예약 작업(#173, 계약 [`contracts/reveal-job.md`](contracts/reveal-job.md)): 같은 코드베이스의 CLI(`python -m app.jobs.reveal`)를 Cloud Run Jobs + Cloud Scheduler로 실행(운영 설정은 대표 승인 뒤). 멱등. 아래 "공개일 예약 작업".
@@ -126,6 +126,16 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 다시 시도: 55P03·40P01·23503·40001과 (a)의 57014는 롤백한 뒤 쉬고 다시(모두 3번), 그래도 안 되면 `NULL`로 두고 다음 실행으로 넘긴다(개수·SQLSTATE만 경고 로그). 그 밖의 DB 오류는 그 시즌을 롤백하고 예외.
 - 작업끼리는 (a)에서 줄 서고 뒤 작업이 고정된 것을 보고 건너뛴다. SKIP LOCKED는 쓰지 않는다(답 작성의 `FOR KEY SHARE`를 건너뛰어 아무도 고정하지 않는 시즌이 생긴다).
 - 쿼리 수: 대상 조회 ⌈N/b⌉+1, 시즌마다 SET 2 + 4문장(참여자 0명이면 3).
+
+## 다이어리 (#281)
+
+계약은 [`contracts/diary.md`](contracts/diary.md). 새 테이블·열·인덱스·마이그레이션·환경 변수가 없다.
+
+- `GET /me/diary`(서비스 `app.features.answers.service.read_diary`, 라우터 `diary_router`): 보는 계정의 답이 하나라도 있는 시즌(나만 보는 답, 혼자 시즌, 지운 시즌 포함)을 묶음으로 준다. 응답은 `{"seasons": [DiarySeason], "next_cursor"}`다. 답은 `Answer.user_id = 보는 계정`으로만 읽고, `users`·시즌 주인·초대 코드·`roster_fixed_at`은 읽지 않는다. 공개 여부(`revealed`)는 `rules.is_revealed(reveal_at, now=clock())`(명단 고정은 보지 않는다).
+- 쿼리 2개: 세션 조회(`logged_in(..., account_lock="none")`, 계정 행 잠금 없음)와 CTE 한 문장. CTE는 시즌 한 페이지(`EXISTS`로 내 답이 있는 시즌, `limit + 1`개)를 고르고 그 시즌의 내 답을 같은 문장에서 읽는다(READ COMMITTED에서 시즌과 답이 다른 시점이 되지 않게). 잠금을 잡지 않는다.
+- 순서: 시즌은 (지운 시즌 여부, `reveal_at` 내림차순, `id`), 답은 (공개 뒤 질문 여부, 질문 `position`, 답 `id`). 지운 시즌은 맨 아래다.
+- 커서: 이 엔드포인트만의 25바이트(지운 시즌 여부 1바이트 0·1, `reveal_at` 마이크로초 8바이트, 시즌 `id` 16바이트)를 base64url로 쓴 36글자(`_encode_diary_cursor`·`_decode_diary_cursor`). 다른 엔드포인트의 24바이트 커서와 서로 받아 주지 않는다(`400 invalid_cursor`). 디코딩은 범위 밖 시각, 길이, 플래그가 0·1이 아닌 값을 모두 `invalid_cursor`로 돌려주고 예외를 올리지 않는다. 이어 받는 사이 지운 시즌 여부나 `reveal_at`이 바뀐 시즌은 빠지거나 한 번 더 올 수 있다(계약 "페이지 나누기" 예외).
+- 쿼리 계획(2026-12-11, 시즌 3000, 질문 3만, 답 15만, 보는 계정 답 1800): `ix_answers_user_id` 비트맵 스캔 → `uq_questions...`·`uq_answers_question_id_user_id` 인덱스로 이어 붙임, 6ms. 시즌을 고르는 비용은 보는 계정의 답 수에 비례한다(새 인덱스 없이 둔다. 복합 인덱스 `(user_id, question_id)`는 필요해질 때 따로 정한다).
 
 ## 목록 페이지 나누기 (#44)
 

@@ -6,13 +6,18 @@
 <script lang="ts">
 	import { commonMessages, failureLine, type LoadFailure } from './messages.js';
 
-	/** `title`은 부르는 쪽 기능 문구(예: seasonMessages.loadFailedTitle) */
-	let { title, reason, onretry }: { title: string; reason: LoadFailure; onretry: () => void } = $props();
+	/** `title`은 부르는 쪽 기능 문구(예: seasonMessages.loadFailedTitle). `line`을 주면 까닭별 한 줄 대신 그 글을 쓴다(다이어리 #281) */
+	let {
+		title,
+		reason,
+		line,
+		onretry
+	}: { title: string; reason: LoadFailure; line?: string; onretry: () => void } = $props();
 </script>
 
 <main class="screen">
 	<h1>{title}</h1>
-	<p>{failureLine(reason)}</p>
+	<p>{line ?? failureLine(reason)}</p>
 	<button type="button" class="btn" onclick={onretry}>{commonMessages.retry}</button>
 </main>
 
