@@ -1,5 +1,5 @@
 // 누르는 곳(web-client-scene.md 2-4, proto-yard.md "누르는 영역 규칙").
-import type { CellRect, CssBox, SceneGeom, SceneInput, ScenePerson } from '../types';
+import type { CellRect, CssBox, PersonState, SceneGeom, SceneInput, ScenePerson } from '../types';
 import { cssX, cssY } from './scale';
 import {
 	BACK_X,
@@ -153,11 +153,12 @@ export function pickPersonAt(boxes: readonly CssBox[], x: number, y: number): Cs
 export function sceneHitBoxes(input: SceneInput, g: SceneGeom): CssBox[] {
 	const people: CssBox[] = [];
 	const avoid: Edges[] = [];
-	if (input.phase === 'before_reveal') {
+	{
+		const want: PersonState = input.phase === 'before_reveal' ? 'waiting' : 'standing';
 		const seen = new Set<number>();
 		const slots = seatSlots(g);
 		for (const p of input.people) {
-			if (p.state !== 'waiting' || seen.has(p.seat)) continue;
+			if (p.state !== want || seen.has(p.seat)) continue;
 			const box = waitingBox(p, slots, g);
 			if (!box) continue;
 			seen.add(p.seat);

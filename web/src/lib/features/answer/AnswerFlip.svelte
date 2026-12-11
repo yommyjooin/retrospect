@@ -12,7 +12,7 @@
 	import { untrack } from 'svelte';
 	import { seoulDay, seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
-	import { inertBehind } from './inert';
+	import { inertBehind } from '#lib/ui/inert.js';
 	import { mixedDeck, nextPerson, personDeck, questionDeck } from './flip';
 	import { messages } from './messages';
 	import type { ReadAnswer } from './read';

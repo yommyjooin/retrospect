@@ -7,3 +7,4 @@ export { shareInvite } from './invite';
 export { messages as yardMessages } from './messages';
 export { default as Yard } from './Yard.svelte';
 export { default as RevealedYard } from './RevealedYard.svelte';
+export { default as RevealStage } from './RevealStage.svelte';

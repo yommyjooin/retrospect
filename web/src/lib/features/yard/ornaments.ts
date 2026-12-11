@@ -35,3 +35,20 @@ export function randomFace(random: () => number = Math.random): PersonIconValue 
 	for (const k of ICON_KEYS) out[k] = Math.min(ICON_COUNTS[k] - 1, Math.floor(random() * ICON_COUNTS[k]));
 	return out;
 }
+
+/** 31명 이상 눈길에 서는 사람을 섞는 씨앗: 세션(페이지를 연 동안) 하나. 연출 끝과 마당이 같은 사람을 세운다(#282) */
+const STAND_SEED = Math.floor(Math.random() * 2 ** 31);
+
+/** 눈길 여덟: 나(공개 전 참여) 먼저 + 나머지를 세션 씨앗으로 섞은 순서의 앞에서부터 */
+export function standPick<T extends { readonly nickname: string; readonly isMe: boolean }>(
+	list: readonly T[],
+	count: number
+): T[] {
+	const key = (nickname: string) => {
+		let h = 2166136261 ^ STAND_SEED;
+		for (const ch of nickname) h = Math.imul(h ^ (ch.codePointAt(0) ?? 0), 16777619) >>> 0;
+		return h;
+	};
+	const rest = list.filter((p) => !p.isMe).sort((a, b) => key(a.nickname) - key(b.nickname));
+	return [...list.filter((p) => p.isMe), ...rest].slice(0, count);
+}

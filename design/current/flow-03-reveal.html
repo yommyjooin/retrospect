@@ -591,7 +591,7 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .mid .rvf{width:32px;height:32px;margin:-16px 0 0 -16px;border-width:2px}
 .mid .rvf svg{width:28px;height:28px}
 .mid .rvf::before{top:-6px;width:10px;height:5px;margin-left:-5px;border-width:1.5px}
-/* 12-06 13차 31명 이상(D, proto 3안): "외 n명" 팻말(그대로) */
+/* 12-06 13차 31명 이상(D, proto 3안): "함께한 N명" 팻말(그대로) */
 .psign{position:absolute;width:84px;height:48px;padding:0;background:none;border:0;display:flex;align-items:flex-end;justify-content:center;cursor:pointer;z-index:2}
 .psign span{height:34px;padding:0 10px;display:flex;align-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;box-shadow:0 2px 0 var(--ink);font:var(--t-button-s);white-space:nowrap}
 .psign:focus{outline:none}
@@ -1066,7 +1066,7 @@ function App(phone,cfg){
  var RAND=(function(){var r=seeded(BOARD?11:(Date.now()%2147483646)+1),a=[];for(var i=0;i<40;i++)a.push(randLook(r));return a;})();
  function lookOf(n,k){return canRead()?LOOKS[n]:RAND[k%RAND.length];}
  function face(n,px){return faceOf(LOOKS[n],px);}
- /* 얼굴 장식 모양(12-06 13차 C+D, 기준 = 공개 시각 명단 수): big = 15명 이하(42/48) / mid = 16–30명(28/32, 누르지 않음) / stand = 31명 이상(proto 3안: 트리엔 불빛, 사람 여덟은 눈 위 + "외 n명").
+ /* 얼굴 장식 모양(12-06 13차 C+D, 기준 = 공개 시각 명단 수): big = 15명 이하(42/48) / mid = 16–30명(28/32, 누르지 않음) / stand = 31명 이상(proto 3안: 트리엔 불빛, 사람 여덟은 눈 위 + "함께한 N명").
     낮은 화면(배율 5)에서 16–30명 자리가 모자라면 stand(디자이너: 14px 안은 13차에서 덮였다) */
  function ornMode(n,S0){if(n<=15)return {m:"big"};if(n<=30){var cs=cSeats(n,S0);if(cs)return {m:"mid",seats:cs};}return {m:"stand"};}
  function zoneOfK(k){if(k==="rq")return {k:"rq",n:"공개일 질문"};return zoneOf(k);}
@@ -1157,7 +1157,7 @@ function App(phone,cfg){
   box.addEventListener("click",function(e){if(e.target.closest(".orn2,.ntag"))return;if(sel)clear();});
   return {g:g,clear:clear,tap:function(n){var it=items.filter(function(x){return x.n===n;})[0];if(it)select(it,!rd);},
    flash:function(n){var b=btns[n];if(!b)return;b.classList.add("lit");if(!BOARD)later(function(){b.classList.remove("lit");},1600);}};}
- /* D안(12-06 12차): proto 3안을 지금 결정으로 — 불 켜진 트리(장식 없음) + 눈길 위 사람 여덟(흐름 02 SLOTS, 머리 실루엣 그림) + "외 n명" 팻말 → [함께한 사람].
+ /* D안(12-06 12차): proto 3안을 지금 결정으로 — 불 켜진 트리(장식 없음) + 눈길 위 사람 여덟(흐름 02 SLOTS, 머리 실루엣 그림) + "함께한 N명" 팻말 → [함께한 사람].
     함께한 사람: 누르면 이름표 → 한 번 더 = 사람별 넘겨보기. 함께하지 않은 사람: 무작위 얼굴, 누르면 말풍선 */
  function standList(g,set){var st=(S.before?[ME]:[]).concat(set.filter(function(n){return n!==ME;})).slice(0,DSLOT.length);
   return fitRows(st.map(function(n,i){var sl=SLOTS[DSLOT[i]];return {x:sl[0],y:sl[1],n:n};}).sort(function(a,b){return a.y-b.y;}),g.VU);}
@@ -1166,7 +1166,7 @@ function App(phone,cfg){
   var cv=mkCanvas(box,g);paint(cv,0,true,0,-1,null,g.MOON);
   var ctx=cv.getContext("2d");list.forEach(function(p){var L=lookOf(p.n,set.indexOf(p.n));figDraw(ctx,figSide(L),Math.round(p.x),p.y,sidePal(L),"#1B1530");});
   addBands(box,g,cv);addSnow(box);addCap(box,"공개 완료");
-  box.setAttribute("role","group");box.setAttribute("aria-label","불이 켜진 트리 앞 눈길에 "+list.length+"명이 서 있어요, 외 "+others+"명");
+  box.setAttribute("role","group");box.setAttribute("aria-label","불이 켜진 트리 앞 눈길에 "+list.length+"명이 서 있어요, 함께한 "+set.length+"명");
   var sel=null,ov=[],pos={},BWd=48,BH=11*Sx+12;
   var fronts=list.map(function(p){var cx=g.X(p.x+3.5),cy=g.Y(p.y+5.5),l=Math.round(cx-BWd/2),t=Math.round(cy-BH/2);return {p:p,l:l,t:t,r:l+BWd,b:t+BH,cx:cx};});
   treeSparks(box,g);
@@ -1180,7 +1180,7 @@ function App(phone,cfg){
    var lf=fronts.filter(function(f){return f.p.y>=80&&f.cx<g.X(65);}),rt=fronts.filter(function(f){return f.p.y>=80&&f.cx>=g.X(65);}),
     mid=(lf.length&&rt.length)?(Math.max.apply(null,lf.map(function(f){return f.r;}))+Math.min.apply(null,rt.map(function(f){return f.l;})))/2:g.X(65);
    sg.style.left=(Math.round(mid)-42)+"px";sg.style.top=Math.round(g.Y(83)+BH/2-48)+"px";
-   sg.setAttribute("aria-label",rd?"함께한 사람 "+set.length+"명 모두 보기, 닉네임 가나다순":"함께한 사람 보기");sg.innerHTML="<span>외 "+others+"명</span>";
+   sg.setAttribute("aria-label",rd?"함께한 사람 "+set.length+"명 모두 보기, 닉네임 가나다순":"함께한 사람 보기");sg.innerHTML="<span>함께한 "+set.length+"명</span>";
    sg.addEventListener("click",function(e){e.stopPropagation();clear();openReadSheet({seg:"p"});});box.appendChild(sg);}
   function clear(){ov.forEach(function(x){x.remove();});ov=[];sel=null;}
   function show(nm,anon){clear();var t=pos[nm];if(!t)return;sel=nm;var tag;
@@ -1629,17 +1629,17 @@ var SHOTS=[
  {id:"4-5",t:"한 통씩 넘겨 읽기 · 끝 장",n:"\"모두 넘겨 읽었어요\" + [트리로 가기](proto).",cfg:{},run:function(a){a.quiet();a.mixed();a.toEnd();}},
  {id:"4-6",t:"사람별 · 공개된 답이 없는 사람",n:"호빵은 공개 전에 남겼고 지금 모두 나만 보는 답. 장식은 남고(12-05), 누르면 \"아직 남겨 둔 답이 없어요\".",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("호빵","yard");}},
  {id:"4-7",t:"사람별 · 내 답이 없는 시즌 주인",n:"[함께한 사람] 내 줄 → \"아직 남겨 둔 답이 없어요\" / \"질문을 골라 지금 남겨도 바로 함께 읽어요.\" / [질문 보고 쓰기](proto 문구, 동사만 12-06).",cfg:{who:"owner",seen:"yes"},run:function(a){a.quiet();a.tree();a.seg();a.flipP("털실","people");}},
- {g:"7 · 16명 이상 얼굴 장식 (12-06 13차 C+D)",s:"기준 = 공개 시각의 얼굴 장식 명단 수(12-04 Q7-5). 16–30명 = 트리에 모두, 그림 28px + 32px(누르지 않음). 31명 이상 = proto 3안: 트리엔 불빛만, 눈길에 여덟 + \"외 n명\" → [함께한 사람]"},
+ {g:"7 · 16명 이상 얼굴 장식 (12-06 13차 C+D)",s:"기준 = 공개 시각의 얼굴 장식 명단 수(12-04 Q7-5). 16–30명 = 트리에 모두, 그림 28px + 32px(누르지 않음). 31명 이상 = proto 3안: 트리엔 불빛만, 눈길에 여덟 + \"함께한 N명\" → [함께한 사람]"},
  {id:"7-1",t:"20명 · 마당",n:"그림 28px(칸 2) + 장식 32px, 트리 안 육각 배열(간격 36px). 48px 누름 자리가 나오지 않아 누르지 않는다. 트리 = 읽기 시트, 사람 찾기는 [함께한 사람].",cfg:{ppl:"20",seen:"yes"},run:function(a){a.quiet();}},
  {id:"7-2",t:"30명 · 마당",n:"390×844에서 간격 36px 자리 31개. 화면이 낮아 배율이 5면 34 → 32px, 그래도 모자라면 31명 이상 모양(디자이너).",cfg:{ppl:"30",seen:"yes"},run:function(a){a.quiet();}},
  {id:"7-3",t:"20명 · 연출 끝",n:"눈길 열 명은 걸어와 장식이 되고, 나머지는 화면 아래에서 빛으로 올라와 장식이 된다(11차 7).",cfg:{ppl:"20"},run:function(a){a.reveal({ph:"end"});}},
  {id:"7-4",t:"30명 · 연출 끝",n:"",cfg:{ppl:"30"},run:function(a){a.reveal({ph:"end"});}},
- {id:"7-5",t:"40명 · 마당 (31명 이상)",n:"proto 3안을 지금 결정으로: 트리엔 장식 없이 불빛만, 눈길에 여덟(흐름 02 눈길 자리, 머리 실루엣 그림, 나는 뒷줄 왼쪽), 앞줄 가운데 \"외 n명\" 팻말 → [함께한 사람].",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();}},
+ {id:"7-5",t:"40명 · 마당 (31명 이상)",n:"proto 3안을 지금 결정으로: 트리엔 장식 없이 불빛만, 눈길에 여덟(흐름 02 눈길 자리, 머리 실루엣 그림, 나는 뒷줄 왼쪽), 앞줄 가운데 \"함께한 N명\" 팻말 → [함께한 사람].",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();}},
  {id:"7-6",t:"40명 · 연출 중 (불빛만 트리로)",n:"눈길 여덟은 걸어와 남고 불빛만 트리로. 여덟 밖 사람은 화면 아래에서 빛만(11차 7).",cfg:{ppl:"40"},run:function(a){a.reveal({ph:"fly",f:.6});}},
  {id:"7-7",t:"40명 · 연출 끝",n:"트리에 장식이 없다. 끝 글·버튼은 같다. 눈길 사람은 끝 글 뒤로 가려진다.",cfg:{ppl:"40"},run:function(a){a.reveal({ph:"end"});}},
  {id:"7-8",t:"40명 · 사람을 누름",n:"이름표 → 한 번 더 = 사람별 넘겨보기(proto 3안 그대로, 48px 누름).",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
  {id:"7-9",t:"40명 · 함께하지 않은 사람",n:"눈길 사람은 무작위 얼굴(계약 그대로), 누르면 말풍선 \"답을 하나 남기면 누구인지 보여요\". 팻말 → [함께한 사람] 한 줄.",cfg:{ppl:"40",who:"outsider"},run:function(a){a.quiet();a.tapName("몽글");}},
- {id:"7-10",t:"40명 · \"외 n명\" → [함께한 사람]",n:"팻말을 누르면 읽기 시트가 [함께한 사람] 칸으로 열린다.",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();a.sign();}},
+ {id:"7-10",t:"40명 · \"함께한 N명\" → [함께한 사람]",n:"팻말을 누르면 읽기 시트가 [함께한 사람] 칸으로 열린다.",cfg:{ppl:"40",seen:"yes"},run:function(a){a.quiet();a.sign();}},
  {g:"5 · 한마디 [12/25 넘김 5]",s:"쓰기(동작 말 12-06 3차) · 지우기(내가 쓴 것) · 숨기기(내 답에 달린 남의 것). 고치기·좋아요·개수 없음(12-05). 200자"},
  {id:"5-1",t:"한마디를 썼어요",n:"토스트 \"한마디를 썼어요\"(flows 7). 내 한마디 오른쪽에 \"지우기\"만.",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmType("강릉 편의점 어디예요? 저도 가 보고 싶어요");a.cmSend();}},
  {id:"5-2",t:"내 한마디 지우기 확인",n:"12-06 11차 3(A): 나만 보기 확인과 같은 시트. 고치기는 없다 — 지우고 다시 쓰기(12-05).",cfg:{seen:"yes"},run:function(a){a.quiet();a.flipP("눈오리","yard");a.cmDel();}},

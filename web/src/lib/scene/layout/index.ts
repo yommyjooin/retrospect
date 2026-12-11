@@ -1,6 +1,7 @@
 // 장면 자리 계산(web-client-scene.md 1-3 layout/). 순수 함수만. DOM·canvas를 모른다.
 export { pickScale, sceneGeom, cssX, cssY, visibleCells, moonCell, HEAD, FOOT } from './scale';
 export { ornamentCell, ornamentCenter, ORNAMENT_SEATS } from './ornaments';
+export { crowdMode, midSeats, MID_BALL, MID_ART, STAND_PEOPLE, STAND_SEATS, type CrowdMode } from './crowd';
 export { toCssBox, sceneHitBoxes, pickPersonAt, personLabel, MIN_TARGET, ME_TAG, TREE_LABEL, WAITING_LABEL } from './hit';
 export {
 	waitingSeatCell,
