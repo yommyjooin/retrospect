@@ -7,8 +7,8 @@
   - 429: 칸 아래 기다림 꼬리표(시각 없음), "들어가기"는 켜 둔다. 저절로 다시 보내지 않는다(PM 결정 #192 4)
   - 끊김·서버 오류: 화면 그대로, 토스트(흐름 01 문구 27·28) + "다시 시도하기"(PM 결정 #192 3)
   다시 치면 오류·기다림·토스트가 사라진다(PM 결정 #192 6).
-  "새 시즌 만들기"는 oncreate를 부른다(로그인·만들기 흐름은 routes/+page.svelte, #171). oncreate가 없으면 그리지 않는다.
-  ←는 onback이 있을 때만(처음 온 사람이 웹 첫 주소에서 연 코드 화면, flows 1-C 화면 순서 6, #211).
+  "새 시즌 만들기"는 이 화면에 없다(#261: 로그인한 사람은 시즌 탭에서, 처음 온 사람은 로그인 뒤에).
+  ←는 onback이 있을 때만(웹 첫 주소·시즌 탭에서 연 코드 화면, flows 1-C 화면 순서 6, #211).
 -->
 <script lang="ts">
 	import { goto, snapshot } from '$app/navigation';
@@ -20,7 +20,7 @@
 	import { INVITE_CODE_GROUPS, INVITE_CODE_LENGTH, inviteCodeValue, invitePastePiece } from './inviteCode';
 	import { messages } from './messages';
 
-	let { oncreate, onback }: { oncreate?: () => void; onback?: () => void } = $props();
+	let { onback }: { onback?: () => void } = $props();
 
 	let value = $state('');
 
@@ -97,9 +97,6 @@
 			{wait}
 		/>
 		<button type="submit" class="btn primary" disabled={busy}>{messages.enter}</button>
-		{#if oncreate}
-			<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
-		{/if}
 	</form>
 	<div class="toast-zone" role="status">
 		{#if failed}
