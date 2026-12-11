@@ -279,8 +279,9 @@ async def test_list_seasons_reads_questions_in_one_statement_without_answers(
     assert len(statements) == 2
     # 답 행은 `has_answers`·`others_answered` EXISTS로만 본다(#280). 답 본문 열은 읽지 않는다.
     assert all("answers.body" not in st for st in statements), statements
-    # 첫 문장이 답한 시즌을 `user_id`로 찾는다(#257). 질문 문장은 답을 읽지 않는다.
-    assert "answers" not in statements[1], statements
+    # 첫 문장이 답한 시즌을 `user_id`로 찾는다(#257). 질문 문장은 `has_answers` EXISTS로만 답을
+    # 보고(#280) 답 쓴 사람(`user_id`)은 읽지 않는다. 본문 열은 위 `answers.body` 단언이 막는다.
+    assert "answers.user_id" not in statements[1], statements
 
 
 async def test_list_seasons_adds_answered_seasons_once_and_reads_no_questions_for_them(

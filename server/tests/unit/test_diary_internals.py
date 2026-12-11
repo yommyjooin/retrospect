@@ -99,7 +99,7 @@ async def _seed(sm: SM) -> tuple[uuid.UUID, uuid.UUID]:
             season = Season(owner_user_id=owner, title=f"s{n}", reveal_at=T0 + timedelta(days=n))
             s.add(season)
             await s.flush()
-            question = Question(season_id=season.id, text="q", position=0)
+            question = Question(season_id=season.id, text="q", position=1)
             s.add(question)
             await s.flush()
             for uid, nick in ((me, "me"), (other, "ot")):
