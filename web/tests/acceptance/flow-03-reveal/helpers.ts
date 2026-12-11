@@ -46,9 +46,15 @@ export const replayButton = (p: Page) =>
  */
 export const crowdSign = (p: Page) =>
   p.getByRole("button", { name: /^함께한 사람.*보기/ });
-/** 팻말에 보이는 글 "외 {k}명"(자리 문구, 대표 결정 12-11: 숫자를 보인다) */
-export const signText = (k: number | string) => new RegExp(`외\\s*${k}\\s*명`);
+/**
+ * 팻말에 보이는 글 "함께한 {N}명"(대표 결정 12-11, PR #300 PM 댓글). N은 화면 폭과 상관없이 그 시즌 함께한 사람 전체 수
+ * (answers 계약 participants: 시즌 주인 포함). 앞 판의 "외 {n−8}명"은 쓰지 않는다(OLD_SIGN).
+ */
+export const signText = (k: number | string) =>
+  new RegExp(`함께한\\s*${k}\\s*명`);
 export const SIGN_ANY_NUMBER = signText("\\d+");
+/** 앞 판 팻말 글 "외 {k}명"(이제 어디에도 없어야 한다) */
+export const OLD_SIGN = /외\s*\d+\s*명/;
 
 /** 시험 인원용 닉네임: 두 글자, ①②의 이름(털실·솔방울·FIFTEEN·LATE_JOINERS·기본 시드)과 겹치지 않는다 */
 export const CROWD: readonly string[] = [
