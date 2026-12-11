@@ -15,6 +15,10 @@
 
 from __future__ import annotations
 
+import json
+import os
+import subprocess
+import sys
 import uuid
 from datetime import datetime, timedelta
 from typing import Any
@@ -26,6 +30,7 @@ import pytest
 # isort: split
 from tests.acceptance.support import (
     AUTH_T0,
+    SERVER_DIR,
     Factory,
     FakeClock,
     phone_leak_forms,
@@ -54,6 +59,7 @@ from tests.acceptance.support_diary import (
     put_answer,
 )
 from tests.acceptance.support_lists import count_queries
+from tests.acceptance.support_web import WebApi
 
 T0 = AUTH_T0
 DAY = timedelta(days=1)
@@ -149,6 +155,100 @@ def test_with_a_naive_clock_a_token_makes_the_diary_503_before_limit_and_cursor(
     assert_error(diary(naive, me.token, limit="0", cursor=""), 503, "unavailable")
     assert_error(diary(naive, "unknownTokenUnknownToken0123"), 503, "unavailable")
     assert_unauthorized(diary(naive, None, limit="0"))
+
+
+_UNREADY_CHILD = """
+import importlib, json
+from fastapi.testclient import TestClient
+
+create_app = importlib.import_module("app.main").create_app
+bearer = {"Authorization": "Bearer abcdefghijklmnopqrstuvwxyz0123456789"}
+out = {}
+with TestClient(create_app(), raise_server_exceptions=False) as client:
+    calls = {
+        "health": lambda: client.get("/health"),
+        "bearer": lambda: client.get("/me/diary", headers=bearer),
+        "no_header": lambda: client.get("/me/diary"),
+        "basic": lambda: client.get("/me/diary", headers={"Authorization": "Basic eDp5"}),
+        "bad_limit": lambda: client.get("/me/diary?limit=0", headers=bearer),
+        "bad_cursor": lambda: client.get("/me/diary?cursor=", headers=bearer),
+        "cookie": lambda: client.get(
+            "/me/diary", headers={"Cookie": "__Host-session=abcdefghijklmnop0123456789"}
+        ),
+    }
+    for name, call in calls.items():
+        r = call()
+        out[name] = {"status": r.status_code, "text": r.text}
+print("RESULT:" + json.dumps(out))
+"""
+
+UNREADY_ENVS: dict[str, dict[str, str | None]] = {
+    "no-database-url": {"DATABASE_URL": None},
+    "bad-database-url": {"DATABASE_URL": "not-a-database-url"},
+    "broken-aead-keyset": {"PHONE_AEAD_KEYSET": "{not json"},
+    "no-keysets": {"PHONE_AEAD_KEYSET": None, "PHONE_MAC_KEYSET": None},
+}
+
+
+@pytest.mark.parametrize("changes", list(UNREADY_ENVS.values()), ids=list(UNREADY_ENVS))
+def test_when_startup_could_not_prepare_the_diary_is_503_before_401_limit_and_cursor(
+    migrated: str, changes: dict[str, str | None]
+) -> None:
+    env = dict(os.environ)
+    for key, value in changes.items():
+        if value is None:
+            env.pop(key, None)
+        else:
+            env[key] = value
+    proc = subprocess.run(  # noqa: S603
+        [sys.executable, "-c", _UNREADY_CHILD],
+        cwd=SERVER_DIR,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert proc.returncode == 0, f"stdout:\n{proc.stdout}\nstderr:\n{proc.stderr}"
+    line = next(ln for ln in proc.stdout.splitlines() if ln.startswith("RESULT:"))
+    result = json.loads(line.removeprefix("RESULT:"))
+    assert result["health"]["status"] == 200
+    for name in ("bearer", "no_header", "basic", "bad_limit", "bad_cursor", "cookie"):
+        assert result[name]["status"] == 503, (name, result[name])
+        assert json.loads(result[name]["text"]) == {"error": "unavailable"}, name
+
+
+@pytest.mark.parametrize(
+    ("origin", "x_client"),
+    [
+        pytest.param(None, None, id="no-origin-no-x-client"),
+        pytest.param("https://evil.example.com", None, id="foreign-origin"),
+        pytest.param(None, "web", id="x-client-only"),
+    ],
+)
+async def test_a_web_session_cookie_gets_the_diary_without_a_csrf_check(
+    web: WebApi, make: Factory, auth_db: Any, origin: str | None, x_client: str | None
+) -> None:
+    # ce1fab5: GET이라 CSRF 검사가 들지 않는다(`403`이 없다).
+    me = web.web_login(nickname=f"웹나{uuid.uuid4().hex[:6]}")
+    book = Book()
+    [owner] = await others(auth_db, 1, T0)
+    spec = await add_season(make, book, owner, reveal_at=T0 + DAY)
+    aid = await put_answer(auth_db, spec, 0, me, created_at=T0 - SEC)
+    r = web.send("GET", "/me/diary", cookie=me.token, origin=origin, x_client=x_client)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert [[a["id"] for a in s["answers"]] for s in body["seasons"]] == [[aid]]
+    assert body["next_cursor"] is None
+    bad = web.send("GET", "/me/diary?limit=0", cookie=me.token, origin=origin, x_client=x_client)
+    assert_error(bad, 400, "invalid_limit")
+
+
+def test_an_unknown_web_session_cookie_is_401(web: WebApi) -> None:
+    cookie = "unknownCookieValue0123456789"
+    r = web.send("GET", "/me/diary", cookie=cookie, origin=None, x_client=None)
+    assert r.status_code == 401, r.text
+    assert r.json() == {"error": "unauthorized"}
 
 
 async def test_a_database_error_makes_the_diary_503_and_without_a_header_401(
