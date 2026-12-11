@@ -31,6 +31,18 @@ function treeMask(): Map<string, Tier> {
 	return mask;
 }
 
+/**
+ * 트리 반폭(칸, 소수): 줄 v를 덮는 층 가운데 가장 넓은 값, 트리 밖이면 −1.
+ * 시안 flow-03-reveal.html `hwAt` 그대로다(반올림하지 않는다). 16–30명 장식 자리 계산(layout/crowd.ts)이 쓴다.
+ */
+export function treeHalfWidth(v: number): number {
+	let m = -1;
+	for (const t of TIERS) {
+		if (v >= t[0] && v < t[0] + t[1]) m = Math.max(m, t[2] + ((t[3] - t[2]) * (v - t[0])) / (t[1] - 1));
+	}
+	return m;
+}
+
 const MASK = treeMask();
 /** 트리 칸인가(몸통 층). 트리 버튼 가운데 점은 이 안에 있다 */
 export const inTree = (x: number, y: number): boolean => MASK.has(`${x},${y}`);

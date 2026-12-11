@@ -19,6 +19,8 @@ export const screenNames = {
 	seasonNew: '시즌 만들기',
 	/** `/i/{code}/manage` */
 	seasonManage: '시즌 관리',
+	/** `/diary` 다이어리 */
+	diary: '다이어리',
 	/** `/more/delete` */
 	accountDelete: '계정 삭제',
 	/** `/auth/kakao` 카카오에서 돌아온 뒤 기다림 */

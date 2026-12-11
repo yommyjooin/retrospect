@@ -338,6 +338,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/diary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diary */
+        get: operations["diary_me_diary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/icon-candidates": {
         parameters: {
             query?: never;
@@ -612,6 +629,79 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** DiaryAnswer */
+        DiaryAnswer: {
+            /**
+             * Answer Phase
+             * @description `before_reveal` 또는 `after_reveal`
+             */
+            answer_phase: string;
+            /**
+             * Body
+             * @description 보는 계정의 답 본문. 나만 보는 답·지운 시즌도 있다
+             */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Private */
+            is_private: boolean;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /**
+             * Question State
+             * @description 지금은 늘 `visible`
+             */
+            question_state: string;
+            /** Question Text */
+            question_text: string;
+        };
+        /** DiaryPage */
+        DiaryPage: {
+            /**
+             * Next Cursor
+             * @description 다음 페이지 커서. 없으면 null
+             */
+            next_cursor: string | null;
+            /** Seasons */
+            seasons: components["schemas"]["DiarySeason"][];
+        };
+        /** DiarySeason */
+        DiarySeason: {
+            /**
+             * Answers
+             * @description 이 시즌의 보는 계정의 답 전부. 비지 않는다
+             */
+            answers: components["schemas"]["DiaryAnswer"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Deleted */
+            is_deleted: boolean;
+            /** Is Solo */
+            is_solo: boolean;
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /** Revealed */
+            revealed: boolean;
+            /** Title */
+            title: string;
+        };
         /** Error */
         Error: {
             /**
@@ -710,6 +800,37 @@ export interface components {
              */
             text: string | null;
         };
+        /** JoinedSeasonItem */
+        JoinedSeasonItem: {
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Is Owner
+             * @constant
+             */
+            is_owner: false;
+            /**
+             * Object Type
+             * @constant
+             */
+            object_type: "tree";
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /**
+             * Stage
+             * @description 시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)
+             * @enum {string}
+             */
+            stage: "before_reveal" | "revealed" | "past";
+            /** Title */
+            title: string;
+        };
         /** KakaoStarted */
         KakaoStarted: {
             /**
@@ -777,6 +898,77 @@ export interface components {
              * @description 다른 계정이 쓰지 않는 닉네임 0-3개
              */
             suggestions: string[];
+        };
+        /** OwnedSeasonItem */
+        OwnedSeasonItem: {
+            /**
+             * Contribute Closes At
+             * Format: date-time
+             * @description 질문 보태기 마감 = reveal_at - 72시간
+             */
+            contribute_closes_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Is Owner
+             * @constant
+             */
+            is_owner: true;
+            /**
+             * Object Type
+             * @constant
+             */
+            object_type: "tree";
+            /**
+             * Past Season At
+             * Format: date-time
+             * @description 지난 시즌 전환 시각 = reveal_at + 14일
+             */
+            past_season_at: string;
+            /**
+             * Question Set
+             * @description 시즌을 만들 때 고른 질문 세트(기록)
+             * @enum {string}
+             */
+            question_set: "year_end" | "n_day_challenge" | "relationship" | "custom";
+            /**
+             * Questions
+             * @description `position` 오름차순
+             */
+            questions: components["schemas"]["SeasonQuestion"][];
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /**
+             * Stage
+             * @description 시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)
+             * @enum {string}
+             */
+            stage: "before_reveal" | "revealed" | "past";
+            /** Theme */
+            theme: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "link" | "public";
         };
         /** QuestionSetOption */
         QuestionSetOption: {
@@ -914,7 +1106,7 @@ export interface components {
              */
             next_cursor: string | null;
             /** Seasons */
-            seasons: components["schemas"]["SeasonDetail"][];
+            seasons: (components["schemas"]["OwnedSeasonItem"] | components["schemas"]["JoinedSeasonItem"])[];
         };
         /** SeasonQuestion */
         SeasonQuestion: {
@@ -2197,6 +2389,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeletePreview"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    diary_me_diary_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description 앞 응답의 `next_cursor` */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPage"];
+                };
+            };
+            /** @description `invalid_limit`, `invalid_cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description `unauthorized` */

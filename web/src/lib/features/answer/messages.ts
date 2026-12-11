@@ -110,8 +110,10 @@ export const messages = {
 	zoneEnd: '질문별 답을 끝까지 넘겼어요',
 	zoneEndReveal: '공개일 질문 답을 끝까지 넘겼어요',
 	zoneEndLine: (fromList: boolean) => `${fromList ? '목록으로' : '트리로'} 돌아가 다른 사람의 답도 읽어 봐요.`,
-	/** 공개일 연출 끝 장면(1-5, 최소형. 연출은 ③) */
+	/** 공개일 연출 끝 장면(1-5) */
 	revealEndTitle: (day: string) => `${day}, 공개됐어요`,
 	mixedRead: '한 통씩 넘겨 읽기',
+	/** 읽기 시트 맨 아래 연출 다시 보기(3-9, 자리 문구) */
+	replay: '공개일 연출 다시 보기',
 	readLater: '나중에 트리에서 골라 읽을게요'
 } as const;

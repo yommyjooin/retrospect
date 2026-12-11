@@ -1,6 +1,8 @@
 """계약: `docs/architecture/contracts/seasons.md` "`GET /seasons`", "`GET /seasons/{season_id}`".
 
-- 목록: 세션 계정이 주인인 시즌만, 전부. `created_at` 내림차순, 같으면 `id` 문자열 오름차순.
+- 목록: 세션 계정이 주인인 시즌(답한 시즌이 없는 계정이라 주인 시즌만), 전부. `created_at`
+  내림차순, 같으면 `id` 문자열 오름차순. 주인 시즌 항목은 `OwnedSeasonItem`(#257:
+  `SeasonDetail` 키 + `is_owner`·`stage`). 답한 시즌은 `test_seasons_list_joined.py`.
 - 상세: 주인이면 200. UUID 아님·없음·남의 시즌은 모두 같은 `404 not_found`.
 - `SeasonDetail`에 답 수(`answer_count`)는 없다(키 집합은 `assert_season_detail`).
 - 질문은 `position` 오름차순.
@@ -31,12 +33,14 @@ from tests.acceptance.support import (
     FakeClock,
     SeasonApi,
     SeasonAppFactory,
+    assert_owned_season_item,
     assert_season_detail,
     e164,
     instant,
     new_phone,
     phone_leak_forms,
     season_body,
+    season_detail_part,
     tables_renamed,
 )
 
@@ -62,7 +66,7 @@ def listed(api: SeasonApi, token: str) -> list[dict[str, Any]]:
     """내 시즌 전부(#44: `next_cursor`를 따라 끝까지 받는다. 모양은 `seasons_page`가 확인)."""
     seasons = api.seasons_all(token)
     for s in seasons:
-        assert_season_detail(s)
+        assert_owned_season_item(s)  # #257: 이 파일의 계정은 답한 시즌이 없다
     return seasons
 
 
@@ -166,7 +170,8 @@ def test_listed_seasons_are_the_same_as_their_detail(api: SeasonApi, clock: Fake
         create(api, token, title=f"시즌 {i}", questions=[f"질문 {i}", "둘째"])
         clock.advance(SEC)
     for s in listed(api, token):
-        assert detail(api, token, s["id"]) == s
+        # #257: `OwnedSeasonItem`의 `SeasonDetail` 키 값은 `GET /seasons/{season_id}`와 같다.
+        assert detail(api, token, s["id"]) == season_detail_part(s)
 
 
 @pytest.mark.parametrize(

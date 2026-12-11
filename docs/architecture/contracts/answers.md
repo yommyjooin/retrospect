@@ -12,7 +12,7 @@
 ## 범위
 
 - 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 나만 보기·다시 남기기, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한, 공개일 연출 본 기록, 공개 후 마지막 보이는 답 지키기·혼자 시즌의 나만 보기 거절·지운 시즌(#176).
-- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·지난 시즌(#76 넷째·다섯째 덩어리), 시즌 지우기 엔드포인트(지운 시즌을 만드는 길. 이 계약은 지운 시즌의 데이터와 그 시즌을 숨기는 규칙만 정한다), 다이어리(내 답 전부 조회), 질문 보관·지우기(flows C-5, ❓Q0-169j).
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·지난 시즌(#76 넷째·다섯째 덩어리), 시즌 지우기 엔드포인트(지운 시즌을 만드는 길. 이 계약은 지운 시즌의 데이터와 그 시즌을 숨기는 규칙만 정한다), 다이어리(내 답 전부 조회, `contracts/diary.md` #281), 질문 보관·지우기(flows C-5, ❓Q0-169j).
 
 ## 실행 환경
 
@@ -325,7 +325,7 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5. 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5, `GET /me/diary` 4(`contracts/diary.md`). 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
 
 ### `POST /invites/{code}/answers`
 
@@ -396,7 +396,7 @@
   - "페이지 나누기"의 `limit`·`cursor` 규칙대로 읽는다. 성공이면 `(limit, after)`(`after`는 커서 위치, 없으면 `None`). 실패면 문자열 `"invalid_limit"` 또는 `"invalid_cursor"`(`limit`을 먼저 본다). 예외를 올리지 않고 DB에 접근하지 않는다.
 - `app.api.common.encode_cursor(created_at: datetime, item_id: uuid.UUID) -> str`
   - 길이 1–200의 커서. `read_page`에 그 커서를 주면 `after == (created_at, item_id)`이다(시간대 있는 `created_at`, 같은 순간).
-- `app.features.answers.service.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.features.seasons.service.list_seasons(..., *, limit, after)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.features.answers.service.read_summary`(#69, 예전 `read_tree`)와 그 결과 타입 `SummaryResult`(같은 모듈)(API가 응답을 만들 때 타입 검사를 받도록 공개, 필드는 구현이 정한다). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- `app.features.answers.service.list_answer_page(...)`: `GET /invites/{code}/answers`의 서비스 진입점. `app.features.seasons.service.list_seasons(..., *, limit, after, now)`: `GET /seasons`의 서비스 진입점(시그니처 변경). `app.features.answers.service.read_summary`(#69, 예전 `read_tree`)와 그 결과 타입 `SummaryResult`(같은 모듈)(API가 응답을 만들 때 타입 검사를 받도록 공개, 필드는 구현이 정한다). 이 셋의 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - 답이 있는 계정은 `nickname`이 있다(답 작성에 닉네임이 필요하고 닉네임을 지우는 API가 없다). 그래서 `participants[].nickname`은 `null`이 아니다.
 - `app.features.answers.people_count(session, season, *, now: datetime) -> int`(#76, #46에서 경로 변경, #176에서 `now` 추가): 함께한 사람 수(공개 전후로 참여자 정의가 다르다). 로그인 없는 `GET /invites/{code}`와 시즌 요약이 같은 정의를 쓰도록 한 곳에 둔다. `GET /invites/{code}`(seasons 기능)에는 `app.main`이 이 함수를 주입한다. 동작은 HTTP 규칙(`people_count`)으로만 정하고 따로 테스트하지 않는다.
 - (#76 2a, 12-06 대표 승인, #46에서 경로 변경) 사람 아이콘 모듈: `Icon`(9개 정수 필드, 키 이름은 "사람 아이콘"과 같다)은 `app.features.answers.Icon`(답·참여자에 실리므로 answers 기능). `parse_icon(raw) -> Icon | None`, `get_profile(...)`, `create_profile(...)`, `icon_candidates(...)`는 `app.features.accounts.service`(닉네임과 같은 accounts 기능, 같은 기능의 `api.py`만 쓴다). 모델 `app.db.models.IconCandidateRequest`. `AnswerView.author_icon: Icon`. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.

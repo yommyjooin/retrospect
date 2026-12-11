@@ -58,8 +58,23 @@ export interface OwnedSeasonResultWire {
 	season: OwnedSeasonWire;
 }
 
+export type SeasonStageWire = 'before_reveal' | 'revealed' | 'past';
+
+/** GET /seasons 주인 항목(계약 OwnedSeasonItem): 시즌 상세 + is_owner true + stage */
+export type OwnedSeasonItemWire = OwnedSeasonWire & { is_owner: true; stage: SeasonStageWire };
+
+/** GET /seasons 답한 시즌 항목(계약 JoinedSeasonItem): 키 6개, id·질문 없음 */
+export interface JoinedSeasonItemWire {
+	invite_code: string;
+	is_owner: false;
+	object_type: 'tree';
+	reveal_at: string;
+	stage: SeasonStageWire;
+	title: string;
+}
+
 export interface OwnedSeasonPageWire {
-	seasons: OwnedSeasonWire[];
+	seasons: (OwnedSeasonItemWire | JoinedSeasonItemWire)[];
 	next_cursor: string | null;
 }
 
