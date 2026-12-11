@@ -828,6 +828,11 @@
       "OwnedSeasonItem": {
         "additionalProperties": false,
         "properties": {
+          "closed": {
+            "description": "닫힌 시즌이면 true(#280)",
+            "title": "Closed",
+            "type": "boolean"
+          },
           "contribute_closes_at": {
             "description": "질문 보태기 마감 = reveal_at - 72시간",
             "format": "date-time",
@@ -860,6 +865,11 @@
             "title": "Object Type",
             "type": "string"
           },
+          "others_answered": {
+            "description": "남의 답 행이 있으면 true(#280)",
+            "title": "Others Answered",
+            "type": "boolean"
+          },
           "past_season_at": {
             "description": "지난 시즌 전환 시각 = reveal_at + 14일",
             "format": "date-time",
@@ -878,7 +888,7 @@
             "type": "string"
           },
           "questions": {
-            "description": "`position` 오름차순",
+            "description": "`position` 오름차순. 보이는 질문과 보관한 질문, 지운 질문은 없다",
             "items": {
               "$ref": "#/components/schemas/SeasonQuestion"
             },
@@ -938,6 +948,8 @@
           "created_at",
           "invite_code",
           "questions",
+          "closed",
+          "others_answered",
           "is_owner",
           "stage"
         ],

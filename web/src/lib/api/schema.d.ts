@@ -978,6 +978,11 @@ export interface components {
         /** OwnedSeasonItem */
         OwnedSeasonItem: {
             /**
+             * Closed
+             * @description 닫힌 시즌이면 true(#280)
+             */
+            closed: boolean;
+            /**
              * Contribute Closes At
              * Format: date-time
              * @description 질문 보태기 마감 = reveal_at - 72시간
@@ -1009,6 +1014,11 @@ export interface components {
              */
             object_type: "tree";
             /**
+             * Others Answered
+             * @description 남의 답 행이 있으면 true(#280)
+             */
+            others_answered: boolean;
+            /**
              * Past Season At
              * Format: date-time
              * @description 지난 시즌 전환 시각 = reveal_at + 14일
@@ -1022,7 +1032,7 @@ export interface components {
             question_set: "year_end" | "n_day_challenge" | "relationship" | "custom";
             /**
              * Questions
-             * @description `position` 오름차순
+             * @description `position` 오름차순. 보이는 질문과 보관한 질문, 지운 질문은 없다
              */
             questions: components["schemas"]["SeasonQuestion"][];
             /**
