@@ -17,6 +17,7 @@ import {
   openYard,
   outsiderTree,
   paper,
+  questionsTab,
   readSheet,
   readTree,
   reenter,
@@ -115,16 +116,20 @@ test.describe("once per person (flows 06 본 기록)", () => {
 });
 
 test.describe("browser back during the reveal (대표 결정 12-11)", () => {
-  test("back_during_the_reveal_closes_it_without_showing_the_end_scene", async ({
+  test("back_during_the_reveal_closes_it_and_returns_to_the_screen_before_the_yard", async ({
     page,
   }) => {
-    // 연출을 닫고 이전 화면으로. 건너뛰기와 같지 않다(끝 장면을 보이지 않는다)
+    // 연출을 닫고 이전 화면으로. 건너뛰기와 같지 않다(끝 장면을 보이지 않는다).
+    // PM 기본값 1(#298 댓글): 브라우저 기록 그대로, 첫 연출의 이전 화면은 마당에 들어오기 전 화면
     const api = await installApi(page, FRESH);
     await page.goto("/");
     await page.goto(YARD_PATH);
     await expect(skipButton(page)).toBeVisible();
     await page.goBack();
     await expect(skipButton(page)).toBeHidden();
+    await expect
+      .poll(() => new URL(page.url()).pathname, "마당 앞 화면")
+      .toBe("/");
     expect(await appearsWithin(endTitle(page), 1_500), "끝 장면").toBe(false);
     await expect(askStatus(page)).toHaveCount(0);
     await expect(myLightButton(page)).toHaveCount(0);
@@ -150,17 +155,22 @@ test.describe("browser back during the reveal (대표 결정 12-11)", () => {
     expect(api.callsTo(SEEN_POST)).toHaveLength(1);
   });
 
-  test("back_during_a_replay_closes_it_without_showing_the_end_scene", async ({
+  test("back_during_a_replay_closes_it_and_returns_to_the_reading_sheet", async ({
     page,
   }) => {
+    // PM 기본값 1(#298 댓글): 다시 보기에서 뒤로 가기는 읽기 시트(칸 그대로)
     await installApi(page, { revealSeenAt: SEEN_AT });
     await openYard(page);
     await openReadSheet(page);
+    await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
     await replayButton(page).click();
     await expect(skipButton(page)).toBeVisible();
     await page.goBack();
     await expect(skipButton(page)).toBeHidden();
     expect(await appearsWithin(endTitle(page), 1_500), "끝 장면").toBe(false);
+    await expect(readSheet(page)).toBeVisible();
+    await expect(questionsTab(page)).toHaveAttribute("aria-selected", "true");
+    await expect(page).toHaveURL(new RegExp(`${YARD_PATH}`));
   });
 });
 
@@ -211,6 +221,8 @@ test.describe("replay from the reading sheet (시안 3-9·1-7)", () => {
     await expect(laterButton(page)).toBeVisible();
     // 본 기록은 바뀌지 않는다
     expect(api.revealSeenAt).toBe(SEEN_AT);
+    // PM 기본값 3(#298 댓글): 다시 보기는 본 기록 요청을 보내지 않는다
+    expect(api.callsTo(SEEN_POST)).toHaveLength(0);
   });
 
   test("replay_with_reduced_motion_starts_at_the_end_scene", async ({
@@ -225,6 +237,8 @@ test.describe("replay from the reading sheet (시안 3-9·1-7)", () => {
     await expect(skipButton(page)).toHaveCount(0);
     await expect(askStatus(page)).toHaveCount(0);
     expect(api.revealSeenAt).toBe(SEEN_AT);
+    // PM 기본값 3(#298 댓글): 다시 보기는 본 기록 요청을 보내지 않는다
+    expect(api.callsTo(SEEN_POST)).toHaveLength(0);
   });
 
   test("after_a_replay_later_returns_to_the_yard_and_the_next_entry_has_no_reveal", async ({
@@ -239,6 +253,8 @@ test.describe("replay from the reading sheet (시안 3-9·1-7)", () => {
     await reenter(page);
     expect(await appearsWithin(skipButton(page), 2_000)).toBe(false);
     expect(api.revealSeenAt).toBe(SEEN_AT);
+    // PM 기본값 3(#298 댓글): 다시 보기는 본 기록 요청을 보내지 않는다
+    expect(api.callsTo(SEEN_POST)).toHaveLength(0);
   });
 });
 

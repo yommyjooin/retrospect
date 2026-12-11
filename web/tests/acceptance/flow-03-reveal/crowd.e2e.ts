@@ -136,21 +136,16 @@ test.describe("an outsider in a big season (flows 07 Q7-15, 대표 결정 12-11)
       expect(dom, name).not.toContain(name);
   });
 
-  test("outsider_sign_if_drawn_shows_a_number_but_its_name_has_no_count", async ({
+  test("outsider_in_a_forty_person_season_sees_a_sign_with_a_number_but_a_nameless_label", async ({
     page,
   }) => {
-    // 자리 수는 화면이 정한다(Q7-15). 그 수가 31 이상이라 팻말을 그리면: 글은 "외 {k}명"(숫자 보임), 이름은 "함께한 사람 보기"(숫자 없음)
+    // PM 기본값 2(#298 댓글): 보인 자리보다 함께한 사람이 많으면 반드시 그린다. 함께한 사람 41명(40 + 주인)은
+    // 어느 배율의 자리 수(reveal-spec 6-1 표 최대 40)보다 많다. 글은 "외 {k}명"(숫자 보임), 이름은 "함께한 사람 보기"(숫자 없음)
     await installApi(page, { seeds: crowdSeeds(40, false) });
     await openYard(page, outsiderTree);
-    const signs = await crowdSign(page).count();
-    test.info().annotations.push({
-      type: "outsider-sign",
-      description:
-        signs === 0 ? "팻말 없음(화면이 고른 자리 수 30 이하)" : "팻말 있음",
-    });
-    if (signs > 0) {
-      await expect(crowdSign(page)).toContainText(SIGN_ANY_NUMBER);
-      await expect(crowdSign(page)).toHaveAccessibleName("함께한 사람 보기");
-    }
+    await expect(crowdSign(page)).toHaveCount(1);
+    await expect(crowdSign(page)).toBeVisible();
+    await expect(crowdSign(page)).toContainText(SIGN_ANY_NUMBER);
+    await expect(crowdSign(page)).toHaveAccessibleName("함께한 사람 보기");
   });
 });
