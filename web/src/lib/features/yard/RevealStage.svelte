@@ -128,13 +128,26 @@
 		run = next;
 	}
 
+	/** 장면 두 겹이 처음 그려질 때까지(두 프레임) 시작하지 않는다. 그동안 시간도 흐르지 않는다 */
+	let ready = $state(reduced);
+
 	onMount(() => {
 		if (reduced) return;
 		let last = performance.now();
 		let raf = 0;
+		let frames = 0;
 		const loop = () => {
 			const t = performance.now();
 			nowMs = t;
+			if (!ready) {
+				frames += 1;
+				if (frames >= 3) {
+					ready = true;
+					last = t;
+				}
+				raf = requestAnimationFrame(loop);
+				return;
+			}
 			if (!document.hidden) commit(advance(run, t - last, phases));
 			last = t;
 			if (!run.done) raf = requestAnimationFrame(loop);
@@ -182,11 +195,13 @@
 
 	const unlit: SceneInput = { colorTheme: 'night', phase: 'before_reveal', people: [] };
 	/** 끝 장면의 31명 이상은 눈길 사람을 장면 엔진이 그린다(마당과 같은 모양) */
+	// 프레임마다 새 객체를 만들면 장면이 매 프레임 다시 그린다. 끝 장면 여부(원시값)로만 다시 만든다
+	const standDone = $derived(stand && run.done);
 	const litInput: SceneInput = $derived({
 		colorTheme: 'night',
 		phase: 'after_reveal',
 		people:
-			stand && run.done
+			standDone
 				? people
 						.filter((p) => p.snow !== null)
 						.map((p) => ({ seat: p.snow!, icon: p.icon, nickname: p.nickname, isMe: false, state: 'standing' as const }))
@@ -335,7 +350,7 @@
 	<div class="rvtop">
 		<span class="spacer"></span>
 		<span class="kick">{title}</span>
-		{#if !run.done}
+		{#if ready && !run.done}
 			<button type="button" class="skip" bind:this={skipBtn} onclick={() => commit(skipRun())}>{messages.skip}</button>
 		{:else}
 			<span class="spacer"></span>

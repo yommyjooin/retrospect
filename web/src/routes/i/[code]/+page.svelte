@@ -591,6 +591,8 @@
 	<Offline title={seasonMessages.loadFailedTitle} reason={failure} onretry={() => void enter(page.params.code ?? '')} />
 {:else if season}
 	{#if revealed}
+		<!-- 연출이 열려 있는 동안 뒤 마당은 두지 않는다(가려져 있고 별 반짝임만 계속 그린다) -->
+		{#if !revealOpen}
 		<RevealedYard
 			{season}
 			{canRead}
@@ -605,6 +607,7 @@
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			head={owner ? ownerHead : undefined}
 		/>
+		{/if}
 	{:else}
 	<Yard
 		{season}

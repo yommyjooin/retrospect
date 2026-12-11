@@ -69,7 +69,8 @@
 		const scene = input;
 		if (!g) return;
 		paint(g, scene);
-		if (reducedMotion) return;
+		// 연출 배경(passive)은 별 반짝임을 쉬어 연출 중 메인 스레드를 비워 둔다(#282)
+		if (reducedMotion || passive) return;
 		const timer = setInterval(() => paint(g, scene), TWINKLE_MS);
 		return () => clearInterval(timer);
 	});
