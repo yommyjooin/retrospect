@@ -259,7 +259,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### 데이터 (마이그레이션 `0016`)
 
 - `Question.state: str` — NOT NULL, CHECK로 `"visible"`, `"archived"`, `"deleted"` 중 하나. ORM 기본값과 DB `server_default`는 `"visible"`. 이미 있는 행은 `"visible"`.
-- `Question.position`에 CHECK `1 <= position <= 200`을 더한다(`NOT VALID` 뒤 `VALIDATE`. 이미 있는 행은 10 이하다).
+- `Question.position`에 CHECK `1 <= position <= 200`을 더한다(마이그레이션 `0016` 안에서. 이미 있는 행은 10 이하다).
 - `Season.closed_at: datetime | None` — 시간대 있는 시각, 처음에는 `NULL`. 닫기가 `clock()`을 넣고 다시 열기가 `NULL`로 되돌린다.
 - 마이그레이션 `0016`(리비전 id `"0016"`, `down_revision` `"0015"`)은 두 열과 CHECK를 더한다. `downgrade`는 더한 열·제약만 지운다. `"visible"`이 아닌 질문이 하나라도 있거나 닫힌 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(보관·지운 질문이 다시 보이면 안 된다).
 - 지운 질문의 행·글은 남는다(그 답이 다이어리에 남는다, flows 5절). 질문 행을 DB에서 지우는 엔드포인트는 없다.
@@ -297,7 +297,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### `POST /seasons/{season_id}/questions` (질문 더하기)
 
 - 요청: `{"text": str}`. 더한 질문은 늘 공개 전 질문(`"before_reveal"`)이다. `answer_phase` 키는 무시한다.
-- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text`가 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면 `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
+- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text` 키가 없거나, 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면 `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
 - 보태기 마감(`contribute_closes_at`)이 지나도 공개 전이면 받는다(Q5-11).
 - 성공: `201 {"season": SeasonDetail}`. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 공백을 제거한 값, `position`은 그 시즌의 모든 질문 행(어느 상태든) 중 가장 큰 `position` + 1.
 
@@ -339,8 +339,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### `POST /seasons/{season_id}/close` (시즌 닫기)
 
 - 요청 본문은 보지 않는다.
-- 검사 순서: ① 지난 시즌 → `409 season_past`(10-B: 지난 시즌은 해당 없음).
-- 이미 닫힌 시즌이면 `200`(바뀌는 것 없음, `closed_at` 그대로).
+- 검사 순서: ① 지난 시즌 → `409 season_past`(10-B: 지난 시즌은 해당 없음. 이미 닫힌 시즌이어도 같다) ② 이미 닫힌 시즌이면 `200`(바뀌는 것 없음, `closed_at` 그대로).
 - 성공: `closed_at`에 `clock()`을 넣는다. 공개 전·공개 후 모두 받는다. 남의 답 행이 없어도 받는다(어느 쪽 버튼을 보일지는 화면이 `others_answered`로 정한다).
 - 닫힌 시즌의 효과: 아래 "닫힌 시즌에서 막히는 것".
 
