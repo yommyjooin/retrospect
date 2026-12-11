@@ -800,6 +800,37 @@ export interface components {
              */
             text: string | null;
         };
+        /** JoinedSeasonItem */
+        JoinedSeasonItem: {
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Is Owner
+             * @constant
+             */
+            is_owner: false;
+            /**
+             * Object Type
+             * @constant
+             */
+            object_type: "tree";
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /**
+             * Stage
+             * @description 시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)
+             * @enum {string}
+             */
+            stage: "before_reveal" | "revealed" | "past";
+            /** Title */
+            title: string;
+        };
         /** KakaoStarted */
         KakaoStarted: {
             /**
@@ -867,6 +898,77 @@ export interface components {
              * @description 다른 계정이 쓰지 않는 닉네임 0-3개
              */
             suggestions: string[];
+        };
+        /** OwnedSeasonItem */
+        OwnedSeasonItem: {
+            /**
+             * Contribute Closes At
+             * Format: date-time
+             * @description 질문 보태기 마감 = reveal_at - 72시간
+             */
+            contribute_closes_at: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Is Owner
+             * @constant
+             */
+            is_owner: true;
+            /**
+             * Object Type
+             * @constant
+             */
+            object_type: "tree";
+            /**
+             * Past Season At
+             * Format: date-time
+             * @description 지난 시즌 전환 시각 = reveal_at + 14일
+             */
+            past_season_at: string;
+            /**
+             * Question Set
+             * @description 시즌을 만들 때 고른 질문 세트(기록)
+             * @enum {string}
+             */
+            question_set: "year_end" | "n_day_challenge" | "relationship" | "custom";
+            /**
+             * Questions
+             * @description `position` 오름차순
+             */
+            questions: components["schemas"]["SeasonQuestion"][];
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /**
+             * Stage
+             * @description 시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)
+             * @enum {string}
+             */
+            stage: "before_reveal" | "revealed" | "past";
+            /** Theme */
+            theme: string | null;
+            /** Title */
+            title: string;
+            /**
+             * Visibility
+             * @enum {string}
+             */
+            visibility: "private" | "link" | "public";
         };
         /** QuestionSetOption */
         QuestionSetOption: {
@@ -1004,7 +1106,7 @@ export interface components {
              */
             next_cursor: string | null;
             /** Seasons */
-            seasons: components["schemas"]["SeasonDetail"][];
+            seasons: (components["schemas"]["OwnedSeasonItem"] | components["schemas"]["JoinedSeasonItem"])[];
         };
         /** SeasonQuestion */
         SeasonQuestion: {

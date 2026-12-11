@@ -230,15 +230,15 @@ async def test_list_seasons_pages_by_created_at_desc_then_id_with_an_exact_more_
     after = None
     async with sm() as s:
         for _ in range(4):
-            views, more = await seasons_service.list_seasons(s, owner, limit=2, after=after)
+            views, more = await seasons_service.list_seasons(s, owner, limit=2, after=after, now=T0)
             got += [v.id for v in views]
             if not more:
                 break
             after = (views[-1].created_at, views[-1].id)
         assert got == expected
-        views, more = await seasons_service.list_seasons(s, owner, limit=7, after=None)
+        views, more = await seasons_service.list_seasons(s, owner, limit=7, after=None, now=T0)
         assert (len(views), more) == (7, False)
-        views, more = await seasons_service.list_seasons(s, owner, limit=6, after=None)
+        views, more = await seasons_service.list_seasons(s, owner, limit=6, after=None, now=T0)
         assert (len(views), more) == (6, True)
 
 
@@ -251,17 +251,19 @@ async def test_list_seasons_after_a_position_skips_ties_up_to_that_id_only(sm: S
         s.add(Season(owner_user_id=owner, title="old", reveal_at=T0, created_at=T0 - US))
         s.add(Season(owner_user_id=owner, title="new", reveal_at=T0, created_at=T0 + US))
     async with sm() as s:
-        views, _ = await seasons_service.list_seasons(s, owner, limit=10, after=(T0, ids[0]))
+        views, _ = await seasons_service.list_seasons(
+            s, owner, limit=10, after=(T0, ids[0]), now=T0
+        )
         assert [v.title for v in views] == ["t", "t", "old"]
         assert [v.id for v in views[:2]] == ids[1:]
         # 그 위치의 시즌이 없어도 된다.
         views, _ = await seasons_service.list_seasons(
-            s, owner, limit=10, after=(T0, uuid.UUID(int=0))
+            s, owner, limit=10, after=(T0, uuid.UUID(int=0)), now=T0
         )
         assert [v.id for v in views[:3]] == ids
 
 
-async def test_list_seasons_reads_questions_in_one_statement_and_no_answers(
+async def test_list_seasons_reads_questions_in_one_statement_without_answers(
     sm: SM, statements: list[str]
 ) -> None:
     owner = await _user(sm, "주인")
@@ -272,10 +274,76 @@ async def test_list_seasons_reads_questions_in_one_statement_and_no_answers(
         await _answer(sm, q, None, T0)
     statements.clear()
     async with sm() as s:
-        views, _ = await seasons_service.list_seasons(s, owner, limit=10, after=None)
+        views, _ = await seasons_service.list_seasons(s, owner, limit=10, after=None, now=T0)
     assert [[q.position for q in v.questions] for v in views] == [[1, 2], [1], [1]]
     assert len(statements) == 2
-    assert all("answers" not in st for st in statements), statements
+    # 첫 문장이 답한 시즌을 `user_id`로 찾는다(#257). 질문 문장은 답을 읽지 않는다.
+    assert "answers" not in statements[1], statements
+
+
+async def test_list_seasons_adds_answered_seasons_once_and_reads_no_questions_for_them(
+    sm: SM, statements: list[str]
+) -> None:
+    me = await _user(sm, "나")
+    boss = await _user(sm, "주인")
+    own, (own_q,) = await _season(sm, me, created_at=T0)
+    joined, (jq1, jq2) = await _season(
+        sm, boss, "before_reveal", "after_reveal", created_at=T0 - SEC
+    )
+    ownerless, (oq,) = await _season(sm, None, created_at=T0 - 2 * SEC)
+    gone, (gq,) = await _season(sm, boss, created_at=T0 - 3 * SEC)
+    await _season(sm, boss, created_at=T0 - 4 * SEC)  # 답 없는 남의 시즌
+    for q in (own_q, jq1, jq2, oq, gq):
+        await _answer(sm, q, me, T0)
+    async with sm.begin() as s:
+        await s.execute(Season.__table__.update().where(Season.id == gone.id).values(deleted_at=T0))
+    statements.clear()
+    async with sm() as s:
+        items, more = await seasons_service.list_seasons(s, me, limit=10, after=None, now=T0)
+    assert more is False
+    assert [(i.id, i.is_owner) for i in items] == [
+        (own.id, True),
+        (joined.id, False),
+        (ownerless.id, False),
+    ]
+    assert [len(i.questions) for i in items] == [1, 0, 0]
+    assert len(statements) == 2
+
+
+async def test_list_seasons_stage_follows_reveal_at_fixed_roster_and_fourteen_days(
+    sm: SM,
+) -> None:
+    me = await _user(sm, "나")
+    day = timedelta(days=1)
+    rows = {}
+    for name, reveal_at, fixed in [
+        ("before", T0 + day, None),
+        ("at", T0, None),
+        ("fixed", T0 + day, T0),
+        ("edge", T0 - 14 * day, None),
+        ("past", T0 - 14 * day - SEC, None),
+        ("late", T0 - 14 * day + SEC, None),
+    ]:
+        async with sm.begin() as s:
+            season = Season(
+                owner_user_id=me,
+                title=name,
+                reveal_at=reveal_at,
+                roster_fixed_at=fixed,
+                created_at=T0,
+            )
+            s.add(season)
+        rows[name] = season
+    async with sm() as s:
+        items, _ = await seasons_service.list_seasons(s, me, limit=10, after=None, now=T0)
+    assert {i.title: i.stage for i in items} == {
+        "before": "before_reveal",
+        "at": "revealed",
+        "fixed": "revealed",
+        "edge": "past",
+        "past": "past",
+        "late": "revealed",
+    }
 
 
 async def test_list_seasons_with_no_seasons_sends_one_statement(
@@ -284,7 +352,10 @@ async def test_list_seasons_with_no_seasons_sends_one_statement(
     owner = await _user(sm, "주인")
     statements.clear()
     async with sm() as s:
-        assert await seasons_service.list_seasons(s, owner, limit=5, after=None) == ([], False)
+        assert await seasons_service.list_seasons(s, owner, limit=5, after=None, now=T0) == (
+            [],
+            False,
+        )
     assert len(statements) == 1
 
 

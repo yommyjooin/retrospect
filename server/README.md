@@ -173,7 +173,7 @@ curl -i -X POST localhost:8080/auth/logout -H "Cookie: __Host-session=$COOKIE"  
 
 ### 시즌과 초대 코드 (계약: `docs/architecture/contracts/seasons.md`)
 
-시즌 만들기와 내 시즌 조회는 로그인(Bearer)이 필요하고, 초대 코드로 열기는 로그인이 필요 없다.
+시즌 만들기와 내 시즌 조회(`GET /seasons`: 내가 주인이거나 답한 시즌, #257)는 로그인(Bearer)이 필요하고, 초대 코드로 열기는 로그인이 필요 없다.
 공개일은 지금보다 뒤이고 365일 안이어야 하며 시간대(`Z` 또는 `±HH:MM`)가 있어야 한다. 마이그레이션 `0004` 이상이 필요하다.
 
 ```bash
@@ -307,7 +307,7 @@ curl -X POST localhost:8080/me/delete -H "Authorization: Bearer $TOKEN" \
 
 삭제는 한 트랜잭션이다: 내 답, 남의 답이 없는 내 시즌(질문·답 포함), 세션, 이 번호의 인증번호·번호 상태,
 계정 행을 지우고, 남의 답이 있는 내 시즌은 주인만 비운다(주인 없는 시즌: 초대 코드로는 열리고 `/seasons`에는
-나오지 않는다). DB 오류면 전부 롤백되고 503이며 인증번호는 쓰이지 않은 채로 남는다.
+그 시즌에 답한 계정에게만 `JoinedSeasonItem`으로 나온다). DB 오류면 전부 롤백되고 503이며 인증번호는 쓰이지 않은 채로 남는다.
 
 ### 공개일 예약 작업 (계약: `docs/architecture/contracts/reveal-job.md`, #173)
 
@@ -431,7 +431,7 @@ docker run --rm -p 8080:8080 --env-file .env retrospect-server
 
 ## 규칙 (요약)
 
-- 공개일 전에는 남의 답 행 자체가 SQL 조회에서 빠진다(WHERE `answers.user_id = 보는 계정`, `app/features/answers/service.py` `list_answer_page`). 시즌·초대 코드 조회의 `app/features/seasons/service.py`는 답을 읽지 않고, 초대 코드 조회는 함께한 사람 수(answers의 `people_count`, `app.main`이 주입)만 센다. 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 보는 계정의 답 행만 읽는다(#176, `rules.answer_list_scope`, `app/features/answers/service.py`). 참여자는 공개 전이면 답이 하나라도 있는 계정, 공개면 보이는 답이 하나라도 있는 계정이다(`rules.is_participant`). 지운 시즌(`seasons.deleted_at`)은 초대 코드 경로와 `GET /seasons`, `GET /seasons/{id}`에서 404·목록 밖이다.
+- 공개일 전에는 남의 답 행 자체가 SQL 조회에서 빠진다(WHERE `answers.user_id = 보는 계정`, `app/features/answers/service.py` `list_answer_page`). 시즌·초대 코드 조회의 `app/features/seasons/service.py`는 답 본문을 읽지 않고(`GET /seasons`가 내가 답한 시즌을 찾으려고 `answers.user_id`만 쓴다, #257), 초대 코드 조회는 함께한 사람 수(answers의 `people_count`, `app.main`이 주입)만 센다. 시즌 요약은 답 본문을 읽지 않고, 답 목록은 참여자·시즌 주인이 아니면 보는 계정의 답 행만 읽는다(#176, `rules.answer_list_scope`, `app/features/answers/service.py`). 참여자는 공개 전이면 답이 하나라도 있는 계정, 공개면 보이는 답이 하나라도 있는 계정이다(`rules.is_participant`). 지운 시즌(`seasons.deleted_at`)은 초대 코드 경로와 `GET /seasons`, `GET /seasons/{id}`에서 404·목록 밖이다.
 - 번호 원문, 인증번호, 세션 토큰, 답 본문은 로그·예외 메시지에 넣지 않는다. 번호는 `mask_phone`으로만. 닉네임·초대 코드·IP·id·실제 경로·예외 메시지도 로그 줄에 넣지 않는다(`contracts/events-and-logs.md` "넣지 않는 값").
 - 인증번호는 MAC(`PhoneCrypto.otp_tag`), 세션 토큰은 SHA-256으로만 저장한다 (`app/features/auth/service.py`). 인증번호마다 목적(`login`/`account_delete`)이 있고, 가장 최근 인증번호의 목적이 맞을 때만 받는다.
 - 잠금 순서: 계정 행(로그인 요청은 `FOR KEY SHARE`, 닉네임 바꾸기·계정 삭제는 `FOR UPDATE`) → advisory lock(번호, 시즌 생성, 닉네임, 시즌 답. 실행과 네임스페이스는 `app/core/locks.py`) → 데이터 행 (`app/features/auth/api.py` `logged_in`, `app/features/accounts/service.py`). 로그인 확인(`POST /auth/otp/verify`)은 세션이 없어 번호의 계정 행을 `phone_hash`로 찾아 `FOR KEY SHARE`로 먼저 잡고 번호 잠금을 잡는다(`app/features/auth/service.py`). 그래서 같은 번호의 로그인 확인과 계정 삭제가 동시에 와도 교착이 없다(#39).

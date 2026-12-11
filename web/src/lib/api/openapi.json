@@ -615,6 +615,56 @@
         "title": "InviteSeasonQuestion",
         "type": "object"
       },
+      "JoinedSeasonItem": {
+        "additionalProperties": false,
+        "properties": {
+          "invite_code": {
+            "description": "보여주는 형 `XXXX-XXXX`",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
+            "title": "Invite Code",
+            "type": "string"
+          },
+          "is_owner": {
+            "const": false,
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "object_type": {
+            "const": "tree",
+            "title": "Object Type",
+            "type": "string"
+          },
+          "reveal_at": {
+            "format": "date-time",
+            "title": "Reveal At",
+            "type": "string"
+          },
+          "stage": {
+            "description": "시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)",
+            "enum": [
+              "before_reveal",
+              "revealed",
+              "past"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invite_code",
+          "title",
+          "object_type",
+          "reveal_at",
+          "stage",
+          "is_owner"
+        ],
+        "title": "JoinedSeasonItem",
+        "type": "object"
+      },
       "KakaoStarted": {
         "additionalProperties": false,
         "properties": {
@@ -767,6 +817,125 @@
           "suggestions"
         ],
         "title": "NicknameSuggestions",
+        "type": "object"
+      },
+      "OwnedSeasonItem": {
+        "additionalProperties": false,
+        "properties": {
+          "contribute_closes_at": {
+            "description": "질문 보태기 마감 = reveal_at - 72시간",
+            "format": "date-time",
+            "title": "Contribute Closes At",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "invite_code": {
+            "description": "보여주는 형 `XXXX-XXXX`",
+            "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
+            "title": "Invite Code",
+            "type": "string"
+          },
+          "is_owner": {
+            "const": true,
+            "title": "Is Owner",
+            "type": "boolean"
+          },
+          "object_type": {
+            "const": "tree",
+            "title": "Object Type",
+            "type": "string"
+          },
+          "past_season_at": {
+            "description": "지난 시즌 전환 시각 = reveal_at + 14일",
+            "format": "date-time",
+            "title": "Past Season At",
+            "type": "string"
+          },
+          "question_set": {
+            "description": "시즌을 만들 때 고른 질문 세트(기록)",
+            "enum": [
+              "year_end",
+              "n_day_challenge",
+              "relationship",
+              "custom"
+            ],
+            "title": "Question Set",
+            "type": "string"
+          },
+          "questions": {
+            "description": "`position` 오름차순",
+            "items": {
+              "$ref": "#/components/schemas/SeasonQuestion"
+            },
+            "title": "Questions",
+            "type": "array"
+          },
+          "reveal_at": {
+            "format": "date-time",
+            "title": "Reveal At",
+            "type": "string"
+          },
+          "stage": {
+            "description": "시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)",
+            "enum": [
+              "before_reveal",
+              "revealed",
+              "past"
+            ],
+            "title": "Stage",
+            "type": "string"
+          },
+          "theme": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Theme"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "visibility": {
+            "enum": [
+              "private",
+              "link",
+              "public"
+            ],
+            "title": "Visibility",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "theme",
+          "object_type",
+          "visibility",
+          "question_set",
+          "reveal_at",
+          "contribute_closes_at",
+          "past_season_at",
+          "created_at",
+          "invite_code",
+          "questions",
+          "is_owner",
+          "stage"
+        ],
+        "title": "OwnedSeasonItem",
         "type": "object"
       },
       "QuestionSetOption": {
@@ -1033,7 +1202,14 @@
           },
           "seasons": {
             "items": {
-              "$ref": "#/components/schemas/SeasonDetail"
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OwnedSeasonItem"
+                },
+                {
+                  "$ref": "#/components/schemas/JoinedSeasonItem"
+                }
+              ]
             },
             "title": "Seasons",
             "type": "array"

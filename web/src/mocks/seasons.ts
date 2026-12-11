@@ -227,6 +227,13 @@ function view(s: Owned): Owned & { contribute_closes_at: string } {
 	};
 }
 
+/** 계약 stage: 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌) */
+function stageOf(revealAt: string): 'before_reveal' | 'revealed' | 'past' {
+	const t = Date.parse(revealAt);
+	if (Date.now() < t) return 'before_reveal';
+	return Date.now() < t + 14 * DAY ? 'revealed' : 'past';
+}
+
 const codeKey = (raw: string) => normalize(raw);
 const byCode = (raw: string) => seasonsOfMine().find((s) => normalize(s.invite_code) === codeKey(raw));
 const byId = (id: unknown) => seasonsOfMine().find((s) => s.id === id);
@@ -291,7 +298,11 @@ const ownerHandlers = [
 	http.get('*/seasons', () => {
 		if (!state.loggedIn) return unauthorized();
 		return HttpResponse.json({
-			seasons: seasonsOfMine().map(view),
+			seasons: seasonsOfMine().map((s) => ({
+				...view(s),
+				is_owner: true,
+				stage: stageOf(s.reveal_at)
+			})),
 			next_cursor: null
 		});
 	}),
