@@ -176,6 +176,34 @@ test.describe("the ask stage and five seconds (reveal-spec 2)", () => {
   }
 });
 
+test.describe("focus when the ask stage ends (reveal-spec 2 포커스)", () => {
+  test("when_the_ask_ends_by_itself_focus_moves_from_my_light_to_skip", async ({
+    page,
+  }) => {
+    // 단계가 끝나면 포커스가 내 사람 버튼에 있었을 때만 "건너뛰기"로 옮긴다
+    await installApi(page, FRESH);
+    await openRevealing(page);
+    await freeze(page);
+    expect(await stepUntil(page, askStatus(page), 10_000)).not.toBeNull();
+    await expect(myLightButton(page)).toBeFocused();
+    await advance(page, 5_250);
+    await expect(askStatus(page)).toBeHidden();
+    await expect(skipButton(page)).toBeFocused();
+  });
+
+  test("when_the_ask_ends_by_enter_focus_moves_to_skip", async ({ page }) => {
+    await installApi(page, FRESH);
+    await openRevealing(page);
+    await freeze(page);
+    expect(await stepUntil(page, askStatus(page), 10_000)).not.toBeNull();
+    await expect(myLightButton(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await advance(page, 100);
+    await expect(askStatus(page)).toBeHidden();
+    await expect(skipButton(page)).toBeFocused();
+  });
+});
+
 test.describe("tapping the screen fast-forwards (flows 06 화면 탭)", () => {
   test("tapping_the_scene_each_stage_reaches_the_end_scene_well_before_the_full_run", async ({
     page,

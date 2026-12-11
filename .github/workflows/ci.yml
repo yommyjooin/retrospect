@@ -368,7 +368,7 @@ jobs:
             grep -q "acceptance/flow-03-flip/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 흐름 03 ③④ 공개일 연출·16명 이상(#282)
-          for f in reveal-run reveal-once crowd; do
+          for f in reveal-run reveal-once crowd seats; do
             grep -q "acceptance/flow-03-reveal/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 흐름 04(#171)
