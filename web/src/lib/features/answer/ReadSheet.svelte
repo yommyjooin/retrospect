@@ -46,6 +46,8 @@
 		/** 답 카드: 질문별 넘겨보기 */
 		oncard: (answer: ReadAnswer) => void;
 		oninvite: () => void;
+		/** 공개일 연출 다시 보기(읽는 사람만, 맨 아래) */
+		onreplay?: () => void;
 	};
 
 	let {
@@ -63,7 +65,8 @@
 		onretry,
 		onperson,
 		oncard,
-		oninvite
+		oninvite,
+		onreplay
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -214,6 +217,9 @@
 					</section>
 				{/each}
 				<div class="end"></div>
+			{/if}
+			{#if canRead && onreplay}
+				<button type="button" class="btn ghost replay" onclick={onreplay}>{messages.replay}</button>
 			{/if}
 		{:else if people.length > 0}
 			<ul class="people">

@@ -19,7 +19,6 @@
 		cssX,
 		cssY,
 		midSeats,
-		MID_BALL,
 		ornamentCenter,
 		ORNAMENT_SEATS,
 		pickScale,
