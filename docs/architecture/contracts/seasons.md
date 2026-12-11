@@ -259,6 +259,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### 데이터 (마이그레이션 `0016`)
 
 - `Question.state: str` — NOT NULL, CHECK로 `"visible"`, `"archived"`, `"deleted"` 중 하나. ORM 기본값과 DB `server_default`는 `"visible"`. 이미 있는 행은 `"visible"`.
+- `Question.position`에 CHECK `1 <= position <= 200`을 더한다(`NOT VALID` 뒤 `VALIDATE`. 이미 있는 행은 10 이하다).
 - `Season.closed_at: datetime | None` — 시간대 있는 시각, 처음에는 `NULL`. 닫기가 `clock()`을 넣고 다시 열기가 `NULL`로 되돌린다.
 - 마이그레이션 `0016`(리비전 id `"0016"`, `down_revision` `"0015"`)은 두 열과 CHECK를 더한다. `downgrade`는 더한 열·제약만 지운다. `"visible"`이 아닌 질문이 하나라도 있거나 닫힌 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(보관·지운 질문이 다시 보이면 안 된다).
 - 지운 질문의 행·글은 남는다(그 답이 다이어리에 남는다, flows 5절). 질문 행을 DB에서 지우는 엔드포인트는 없다.
@@ -296,7 +297,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### `POST /seasons/{season_id}/questions` (질문 더하기)
 
 - 요청: `{"text": str}`. 더한 질문은 늘 공개 전 질문(`"before_reveal"`)이다. `answer_phase` 키는 무시한다.
-- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text`가 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다).
+- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text`가 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면 `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
 - 보태기 마감(`contribute_closes_at`)이 지나도 공개 전이면 받는다(Q5-11).
 - 성공: `201 {"season": SeasonDetail}`. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 공백을 제거한 값, `position`은 그 시즌의 모든 질문 행(어느 상태든) 중 가장 큰 `position` + 1.
 
@@ -332,6 +333,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 셈에 드는 계정: 링크 시즌에서는 시즌 주인을 포함해 모든 계정. 혼자 시즌에서는 시즌 주인을 뺀 모든 계정(링크 때 남긴 남의 답은 센다)(12-10 대표 동의, #223).
 - 공개 전·공개 후·지난 시즌·닫힌 시즌 모두 같다. 이미 보이는 답이 0인 계정은 검사에 들지 않는다.
 - 거절 응답에 누구인지·몇 명인지 싣지 않는다(본문은 `{"error": "question_holds_last_visible_answer"}` 하나).
+- 동시성(답 작성): 주인의 질문 A 보관·지우기와 다른 계정 X의 A 답 작성(`POST /invites/{code}/answers`)이 동시에 와도 서로의 앞이나 뒤에 일어난 것처럼 판정한다. 답 작성은 시즌 잠금을 얻은 뒤의 질문 상태로 판단한다. 판정: X에게 그 시즌의 다른 답이 없을 때, 둘 중 정확히 하나만 성공한다(답 작성이 먼저면 보관·지우기가 `409 question_holds_last_visible_answer`, 보관·지우기가 먼저면 답 작성이 `400 invalid_question`). 모두 끝난 뒤 보관한 질문·지운 질문에 X의 답이 있으면, 그 질문의 보관·지우기 요청은 `409`였다.
 - 동시성: 시즌 주인의 보관·지우기와 다른 계정의 `PATCH /answers/{answer_id}`(나만 보기)·`DELETE /answers/{answer_id}`가 같은 시즌에 동시에 와도 서로의 앞이나 뒤에 일어난 것처럼 판정한다. 판정: 공개 후 링크 시즌에서 계정 X의 보이는 답이 질문 A와 B에 하나씩 있을 때, 주인의 A 보관과 X의 B 답 지우기가 동시에 오면 둘 중 정확히 하나는 `409`(`question_holds_last_visible_answer` 또는 `last_visible_answer`)이고, 모두 끝난 뒤 X의 보이는 답은 1개 이상이다.
 
 ### `POST /seasons/{season_id}/close` (시즌 닫기)
@@ -367,7 +369,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### 시즌 관리 경계
 
 - 이름: 지난 시즌 시각(`reveal_at` + 14일) − 1µs에 `200`, 그 시각에 `409 season_past`. 공개 후·닫힌 시즌에도 `200`.
-- 질문 더하기: 100자 `201`, 101자 `400 invalid_question_text`. `reveal_at` − 1µs에 `201`, `reveal_at`에 `409 season_revealed`. 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문이 있어도 보이는 것만 센다. 공개 뒤 질문은 세지 않는다.
+- 질문 더하기: 100자 `201`, 101자 `400 invalid_question_text`. 가장 큰 `position`이 199인 시즌(보이는 공개 전 질문은 30개 미만)에 더하기 → `201`(새 `position` 200), 그다음 더하기 → `409 too_many_questions`. `reveal_at` − 1µs에 `201`, `reveal_at`에 `409 season_revealed`. 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문이 있어도 보이는 것만 센다. 공개 뒤 질문은 세지 않는다.
 - 같은 글: `"올해 가장 큰 일은?"`이 보이면 `" 올해  가장 큰 일은 ? "`, `"올해, 가장 큰 일은!"`은 `409 duplicate_question`. 같은 글의 질문이 보관돼 있으면 `201`. `"Hi"`와 `"hi"`는 다른 글이다.
 - 글 고치기: 답 없는 질문 `200`. 나만 보는 답 하나가 있어도 `409 question_locked`. 자기 글과 같은 글로 고치면 `200`(자기는 비교에서 뺀다).
 - 보관·지우기: 공개 전 질문이 하나 남은 시즌에서 그것을 보관·지우면 `409 last_question`(공개일 질문이 있어도). 공개일 질문을 보관·지우면 `409 reveal_question`.
