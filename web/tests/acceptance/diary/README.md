@@ -18,7 +18,7 @@
 
 - `PW_CHROMIUM_PATH`, `PW_PORT`는 흐름 04 README와 같다. 구현이 없으면 테스트마다 기다림 한도까지 기다린다. `--max-failures`로 줄인다.
 - `playwright.config.ts`의 `acceptance/**/*.e2e.ts`가 이 폴더를 줍는다. 설정은 고치지 않았다.
-- CI 목록(`.github/workflows/ci.yml` web-e2e의 `playwright test --list` 검사, `tests/rules/ci-steps.test.ts`)에 이 폴더 다섯 파일(`entry`, `list`, `actions`, `refusals`, `principles`)을 더해야 한다(frontend-dev·PM 몫, 이 작업은 고치지 않았다).
+- CI 목록(`.github/workflows/ci.yml` web-e2e의 `playwright test --list` 검사, `tests/rules/ci-steps.test.ts`)에 이 폴더 다섯 파일(`entry`, `list`, `actions`, `refusals`, `principles`)이 들어 있다(c21d965).
 
 ## 테스트 방식
 
@@ -98,7 +98,7 @@
 
 ## 가정
 
-1. 다이어리 경로는 `/diary`다(PM 확정 12-11). `docs/architecture/web-client.md` 1-2 경로 표에는 아직 없다.
+1. 다이어리 경로는 `/diary`다(PM 확정 12-11, `docs/architecture/web-client.md` 1-2 경로 표). 라우트 id 목록 `flow-01c/routes.test.ts`에도 더했다.
 2. 로그인 전에 `/diary`를 열면 웹 첫 주소 `/`(로그인 화면)로 보낸다. 근거: `web-client.md` 1-2 적용(#171) 5 `/more/delete` "로그인 전이면 `/`", 요구사항 자격 표 "처음 온 사람: 없음". 로그인 시트를 함께 여는지는 보지 않는다.
 3. 다음 페이지는 목록 끝까지 내리면(무한 스크롤) 또는 "더 보기"·"더 불러오기" 버튼으로 받는다. 테스트는 아래로 내리고, 그 버튼이 보이면 누른다(`scrollUntilVisible`).
 4. 서버 거절(`409`·`404`) 뒤 "다시 불러오기"는 `GET /me/diary`를 처음부터 다시 부르는 것으로 본다(요청 수가 는다).
