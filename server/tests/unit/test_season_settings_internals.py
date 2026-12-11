@@ -310,6 +310,8 @@ def test_season_detail_uses_the_rules_for_computed_times() -> None:
         "created_at",
         "invite_code",
         "questions",
+        "closed",
+        "others_answered",
     ]
 
 

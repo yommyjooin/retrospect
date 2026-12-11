@@ -230,15 +230,17 @@ async def test_season_reads_never_select_the_answer_body_column(
         views, more = await service.list_seasons(s, owner, limit=50, after=None)
         assert (len(views), more) == (1, False)
         got = await service.get_season(s, owner, view.id)
-        assert got is not None and got.questions == view.questions
+        assert got is not None
+        assert [q.id for q in got.questions] == [q.id for q in view.questions]
+        assert got.questions[0].has_answers is True  # 답이 달린 질문(#280)
         season = await service.find_by_invite_code(s, "DDDDDDDD")
         assert season is not None
         opened = await service.view_of(s, season, T0)
-        assert opened.questions == view.questions
+        assert opened.questions == view.questions  # `InviteSeason`은 `has_answers`를 읽지 않는다
     selects = [st for st in statements if st.lstrip().upper().startswith("SELECT")]
     assert selects
     for st in selects:
-        assert "answers" not in st, st
+        assert "answers.body" not in st, st  # 답 본문 열은 읽지 않는다(`EXISTS`만, #280)
 
 
 async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> None:

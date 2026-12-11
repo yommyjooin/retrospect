@@ -275,7 +275,8 @@ async def test_list_seasons_reads_questions_in_one_statement_and_no_answers(
         views, _ = await seasons_service.list_seasons(s, owner, limit=10, after=None)
     assert [[q.position for q in v.questions] for v in views] == [[1, 2], [1], [1]]
     assert len(statements) == 2
-    assert all("answers" not in st for st in statements), statements
+    # 답 행은 `has_answers`·`others_answered` EXISTS로만 본다(#280). 답 본문 열은 읽지 않는다.
+    assert all("answers.body" not in st for st in statements), statements
 
 
 async def test_list_seasons_with_no_seasons_sends_one_statement(
@@ -572,8 +573,8 @@ async def test_create_answer_sends_seven_or_fewer_statements_after_login(
         )
     assert isinstance(got, tuple) and isinstance(got[0], AnswerView)
     assert got[1] == "before_reveal"  # 검사 문장에서 읽은 질문 종류(answer_written 이벤트 값)
-    # 잠금, 닉네임, 검사 한 문장, INSERT.
-    assert len(statements) == 4, statements
+    # 잠금, 닉네임, 시즌 행 잠금, 잠근 뒤의 검사 한 문장(#280), INSERT.
+    assert len(statements) == 5, statements
 
 
 async def test_create_answer_sees_the_season_limit_and_my_earlier_answer(sm: SM) -> None:
