@@ -1,5 +1,6 @@
 // 같은 주소 `/` 안의 화면 이동 알림(#277): 웹 첫 주소 화면 ↔ 코드로 들어가기 화면이 바뀌면 화면 이름을 aria-live 한 줄로 읽는다.
 // 처음 열 때와 시트를 열고 닫을 때는 알리지 않는다. 알림 줄은 눈에 보이지 않는다.
+// #261: 로그인한 사람의 `/`·로그인 끝은 시즌 탭 `/seasons`다. 그리로 바뀔 때도 화면 이름("로그인"/"코드로 들어가기")을 알리지 않는다.
 // 명세: docs/design/flows/01-entry.md 1-C "웹 첫 주소 화면의 탭 제목"(화면 이동 알림 "정함"), "#211이 얹는 것" 표의 알림 줄,
 // docs/product/requirements/landing.md "로그인 전"(#277 줄 셋).
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
@@ -7,13 +8,12 @@ import { installApi, type FakeApi } from './fake-api';
 import {
 	LOGGED_IN_TOAST,
 	backButton,
-	codeField,
 	codeLink,
 	dialog,
 	exactly,
 	expectGuestCodeScreen,
 	expectLanding,
-	expectSignedInCodeScreen,
+	expectSeasonTab,
 	nicknameField,
 	otpField,
 	phoneField,
@@ -200,11 +200,12 @@ test.describe('no announcement without a screen change', () => {
 		expect(await announced(page)).toEqual([]);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('first_open_of_root_when_logged_in_does_not_change_the_announcement', async ({ page }) => {
+	test('first_open_of_root_when_logged_in_goes_to_the_season_tab_without_an_announcement', async ({
+		page
+	}) => {
 		await openWatched(page, { loggedIn: true });
 		await page.goto('/');
-		await expect(codeField(page)).toBeVisible();
+		await expectSeasonTab(page);
 		await page.waitForTimeout(1_000);
 		expect(await announced(page)).toEqual([]);
 	});
@@ -257,7 +258,7 @@ test.describe('no announcement when login state changes the root screen', () => 
 		await expectLanding(page);
 		await phoneLoginFromLanding(page, api);
 		await expect(dialog(page)).toHaveCount(0);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 		await page.waitForTimeout(800);
 		expect(await announced(page)).toEqual([]);
@@ -272,7 +273,7 @@ test.describe('no announcement when login state changes the root screen', () => 
 		await nicknameField(page).fill('귤껍질');
 		await startWithName(page).click();
 		await expect(nicknameField(page)).toHaveCount(0);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(800);
 		expect(await announced(page)).toEqual([]);
 	});
@@ -287,7 +288,7 @@ test.describe('no announcement when login state changes the root screen', () => 
 		await expectLanding(page);
 		await expectHiddenLiveRegionSays(page, LANDING_NAME);
 		await phoneLoginFromLanding(page, api);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(800);
 		expect(await announced(page)).toEqual([CODE_NAME, LANDING_NAME]);
 	});
@@ -301,17 +302,21 @@ test.describe('no announcement when login state changes the root screen', () => 
 		const b = await context.newPage();
 		await b.goto('/');
 		await phoneLoginFromLanding(b, api);
-		await expectSignedInCodeScreen(b);
-		await expectSignedInCodeScreen(a);
+		await expectSeasonTab(b);
+		// 다른 탭 로그인 → 이 탭도 로그인한 사람의 `/` = 시즌 탭(#261, README 모호한 점 6)
+		await expectSeasonTab(a);
 		await a.waitForTimeout(800);
 		expect(await announced(a)).toEqual([]);
 	});
 
-	test('session_ending_in_another_tab_does_not_change_the_announcement_in_this_tab', async ({ context }) => {
+	// #261 뒤 로그인한 탭은 시즌 탭에 있다. 다른 탭에서 세션이 끝날 때 시즌 탭이 바로 바뀌는지 정해지지 않았다(README 모호한 점 6)
+	test.fixme('session_ending_in_another_tab_does_not_change_the_announcement_in_this_tab', async ({
+		context
+	}) => {
 		const api = await openWatchedContext(context, { loggedIn: true });
 		const a = await context.newPage();
 		await a.goto('/');
-		await expectSignedInCodeScreen(a);
+		await expectSeasonTab(a);
 		const b = await context.newPage();
 		await endSessionInTab(b, api);
 		await expectLanding(a);
@@ -324,7 +329,9 @@ test.describe('the same screen name announced twice in a row still changes the l
 	// 코드 화면("코드로 들어가기" 알림) → 다른 탭 로그인 → 다른 탭 세션 끝 → 다시 "코드로 들어가기".
 	// 줄의 글이 그대로면 DOM이 바뀌지 않아 읽기 프로그램이 다시 읽지 않는다. 감시는 글이 다른 값(빈 줄 포함)을
 	// 거쳐 다시 화면 이름이 될 때만 새로 적는다.
-	test('repeated_code_screen_name_after_other_tab_changes_is_announced_again', async ({ context }) => {
+	// #261 뒤 다른 탭 로그인으로 이 탭은 시즌 탭(`/seasons`)으로 떠난다. 그 뒤 다른 탭 세션 끝에서 시즌 탭이 바로 바뀌는지
+	// 정해지지 않았다(README 모호한 점 6). 정해지면 가운데 기대를 고쳐 채운다.
+	test.fixme('repeated_code_screen_name_after_other_tab_changes_is_announced_again', async ({ context }) => {
 		const api = await openWatchedContext(context);
 		const a = await context.newPage();
 		await a.goto('/');
@@ -334,8 +341,8 @@ test.describe('the same screen name announced twice in a row still changes the l
 		const b = await context.newPage();
 		await b.goto('/');
 		await phoneLoginFromLanding(b, api);
-		await expectSignedInCodeScreen(b);
-		await expectSignedInCodeScreen(a);
+		await expectSeasonTab(b);
+		await expectSeasonTab(a);
 		await endSessionInTab(b, api);
 		await expectLanding(a);
 		await a.waitForTimeout(500);
