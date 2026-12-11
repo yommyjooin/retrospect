@@ -9,7 +9,7 @@
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 사람별 넘겨보기(onperson). 맨 아래 초대 링크(로그인한 사람).
   - 함께하지 않은 사람: [질문]은 맨 위 한 줄 + 질문 줄("{질문}, 쓰기"만, 펼침·답 카드 없음), 공개일 질문 카드는 문장만.
     [함께한 사람]은 한 줄 + 초대 링크. 답 목록을 받아도(계약 위반) 그리지 않는다(canRead가 false면 answers를 보지 않는다).
-  - "공개일 연출 다시 보기"(3-9)는 ③에서 공개일 질문 카드 아래에 더한다. 없는 것: 개수, 순위, 진행 막대.
+  - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
 -->
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
@@ -46,6 +46,8 @@
 		/** 답 카드: 질문별 넘겨보기 */
 		oncard: (answer: ReadAnswer) => void;
 		oninvite: () => void;
+		/** 공개일 연출 다시 보기(읽는 사람만, 맨 아래) */
+		onreplay?: () => void;
 	};
 
 	let {
@@ -63,7 +65,8 @@
 		onretry,
 		onperson,
 		oncard,
-		oninvite
+		oninvite,
+		onreplay
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -214,6 +217,9 @@
 					</section>
 				{/each}
 				<div class="end"></div>
+			{/if}
+			{#if canRead && onreplay}
+				<button type="button" class="btn ghost replay" onclick={onreplay}>{messages.replay}</button>
 			{/if}
 		{:else if people.length > 0}
 			<ul class="people">

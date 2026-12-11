@@ -108,6 +108,9 @@ export interface SeasonDetail {
 	people: SeasonPerson[];
 }
 
+/** GET /seasons 항목의 stage(seasons 계약 #257) */
+export type SeasonStage = 'before_reveal' | 'revealed' | 'past';
+
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -303,6 +306,20 @@ export class FakeApi {
 		return this.now() >= Date.parse(s.reveal_at);
 	}
 
+	/**
+	 * GET /seasons의 OwnedSeasonItem(seasons 계약 #257): SeasonDetail 키 + is_owner: true + stage.
+	 * stage: 공개 전 before_reveal, 공개 후 지금 < reveal_at + 14일이면 revealed, 아니면 past.
+	 * (이 가짜는 명단 고정을 흉내 내지 않아 공개 = 지금 ≥ reveal_at)
+	 */
+	ownedSeasonItem(s: SeasonDetail) {
+		const stage: SeasonStage = !this.isRevealed(s)
+			? 'before_reveal'
+			: this.now() < Date.parse(s.reveal_at) + 14 * DAY
+				? 'revealed'
+				: 'past';
+		return { ...s, is_owner: true as const, stage };
+	}
+
 	/** 지난 시즌: 지금 ≥ past_season_at */
 	private isPast(s: SeasonDetail): boolean {
 		return this.now() >= Date.parse(s.past_season_at);
@@ -400,7 +417,10 @@ export class FakeApi {
 				return { status: 201, body: { nickname: this.nickname, icon: this.icon } };
 			}
 			case 'GET /seasons':
-				return { status: 200, body: { seasons: this.owned, next_cursor: null } };
+				return {
+					status: 200,
+					body: { seasons: this.owned.map((s) => this.ownedSeasonItem(s)), next_cursor: null }
+				};
 			case 'GET /seasons/{id}': {
 				const s = this.ownedById(parts[2]);
 				return s ? { status: 200, body: { season: s } } : { status: 404, body: { error: 'not_found' } };
