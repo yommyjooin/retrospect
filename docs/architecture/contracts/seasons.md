@@ -6,7 +6,7 @@
 - 상태: 확정
 - 관련 기능(features.json id): `season-create`
 - 관련 요구사항: `docs/product/requirements/season-create.md`
-- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기)
+- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #257(시즌 목록에 답한 시즌), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기)
 - 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
 
 ## 범위
@@ -138,9 +138,37 @@
 
 - 인증: 로그인
 - 요청 쿼리(#44): `limit`(선택, 기본 `20`, `1`–`50`), `cursor`(선택, 앞 응답의 `next_cursor`). 페이지 나누기 공통 규칙은 `contracts/answers.md` "페이지 나누기"를 따른다.
-- 성공: `200 {"seasons": [SeasonDetail, ...], "next_cursor": str | null}` — 세션 계정이 주인인 시즌만. `created_at` 내림차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개. 없으면 빈 배열과 `null`.
+- 성공: `200 {"seasons": [OwnedSeasonItem | JoinedSeasonItem, ...], "next_cursor": str | null}`. 키는 이 둘뿐이다. 한 번에 최대 `limit`개. 없으면 빈 배열과 `null`.
+- 목록에 드는 시즌(#257, 12-10 대표 #234 Q14-234f A, flows 14절): 지운 시즌(`deleted_at`이 있음)이 아니고 다음 둘 중 하나에 맞는 시즌.
+  - 내가 주인인 시즌: `owner_user_id`가 세션 계정이다. 답이 없어도, 닉네임이 없어도, 혼자 시즌이어도 든다(지금과 같다).
+  - 내가 답한 시즌: 세션 계정의 답(`Answer.user_id`가 세션 계정)이 그 시즌에 하나 이상 있다. 나만 보기 답도 센다. 공개 전후로 같다. 주인 없는 시즌(`owner_user_id`가 `NULL`)도 든다.
+  - 이 둘이 아닌 시즌은 들지 않는다. 링크만 열어 본 시즌(답이 없는 `GET /invites/{code}`, 시즌 요약, 답 목록, 연출 본 기록 `reveal_seen`, `invite_opened` 기록, 거절된 답 작성), 남의 시즌, 답을 모두 지운 시즌은 없다.
+  - 한 시즌은 목록 전체에서 한 번만 나온다(주인이면서 답한 시즌도 한 항목, `OwnedSeasonItem`).
+- 정렬: 시즌의 `created_at` 내림차순, 같으면 시즌 `id` 문자열 오름차순(지금과 같다). 주인 시즌과 답한 시즌을 섞어 이 순서 하나로 준다. 커서는 이 위치를 담는다(`contracts/answers.md` "페이지 나누기" 그대로). 화면의 "공개일 가까운 순"은 웹이 받은 항목으로 정한다. 답한 시즌도 내 첫 답의 시각이 아니라 시즌의 `created_at`으로 놓는다. `next_cursor`는 위치만 담는 불투명한 값이라 `JoinedSeasonItem` 시즌의 위치(그 시즌 `id`를 포함할 수 있다)에서 만들어질 수 있다. 시즌 `id`만으로는 주인 아닌 계정이 그 시즌을 열 수 없다(`GET /seasons/{season_id}`는 주인만).
+- `OwnedSeasonItem`(세션 계정이 주인인 시즌): `SeasonDetail`의 키 모두 + `"is_owner": true` + `"stage"`. 키는 정확히 이것뿐이다. `SeasonDetail` 키의 값은 `GET /seasons/{season_id}`와 같다(질문 `text`는 저장된 글).
+- `JoinedSeasonItem`(세션 계정이 주인이 아니고 답한 시즌): 키는 정확히 이것뿐이다.
+
+  ```
+  {
+    "invite_code": str ("XXXX-XXXX"),
+    "title": str,
+    "object_type": "tree",
+    "reveal_at": str,
+    "stage": "before_reveal" | "revealed" | "past",
+    "is_owner": false
+  }
+  ```
+
+  - 없는 것: 시즌 `id`, `theme`, `visibility`, `question_set`, `created_at`, `contribute_closes_at`, `past_season_at`, 질문(문장·개수·id 모두), 사람 수, 답 수, 시즌 주인·다른 계정의 id·닉네임·아이콘·번호, 답 본문. 공개 전후로 키가 같다.
+- `stage`(시즌 단계, 두 항목 모두): 응답 시점 `clock()`으로 정한다. 공개 판단은 `is_revealed(reveal_at, clock(), roster_fixed_at=...)`(`contracts/reveal-job.md`, 고정된 시즌은 공개).
+  - 공개가 아니면 `"before_reveal"`.
+  - 공개이고 `clock() < reveal_at + 14일`이면 `"revealed"`.
+  - 공개이고 `clock() >= reveal_at + 14일`(= `past_season_at`, 지난 시즌)이면 `"past"`.
+  - 닫힌 시즌을 나타내는 값은 아직 없다. 시즌 닫기 계약이 생기면 그 계약이 이 항목에 더한다.
+- `is_owner`: 응답 시점에 세션 계정이 그 시즌의 `owner_user_id`인가. `OwnedSeasonItem`이면 `true`, `JoinedSeasonItem`이면 `false`. 클라이언트는 이 값으로 두 모양을 가른다.
+- 이 절은 위 "공개 전 공개일 질문 숨기기"의 "시즌 주인은 `SeasonDetail`(`GET /seasons`, …)로 문장을 받는다"를 좁힌다: `GET /seasons`에서 질문 문장은 `OwnedSeasonItem`에만 있다. `JoinedSeasonItem`에는 질문 자체가 없다.
 - 검사 순서: 인증 `401` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor`.
-- 쿼리 수: 페이지 하나에 4개 이하(`contracts/answers.md` "쿼리 수"). 시즌 수와 상관없다.
+- 쿼리 수: 페이지 하나에 4개 이하(`contracts/answers.md` "쿼리 수"). 시즌 수, 답 수, 주인 시즌과 답한 시즌의 비율과 상관없다.
 
 ### `GET /seasons/{season_id}`
 

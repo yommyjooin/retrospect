@@ -485,9 +485,12 @@ def test_a_season_where_i_only_participated_stays_the_same_for_its_owner_and_par
     dapi.delete_me(w.me)
     r = dapi.get_season(w.other.token, w.s_theirs["id"])
     assert r.status_code == 200
-    assert [s["id"] for s in dapi.list_seasons(w.other.token).json()["seasons"]] == [
-        w.s_theirs["id"]
-    ]
+    # #257: other는 s_theirs의 주인이고, 주인 없는 시즌이 된 s_keep에 답했다(답한 시즌).
+    listed = {s["invite_code"]: s for s in dapi.seasons_all(w.other.token)}
+    assert set(listed) == {w.s_theirs["invite_code"], w.s_keep["invite_code"]}
+    assert listed[w.s_theirs["invite_code"]]["is_owner"] is True
+    assert listed[w.s_theirs["invite_code"]]["id"] == w.s_theirs["id"]
+    assert listed[w.s_keep["invite_code"]]["is_owner"] is False
     resp = dapi.summary_ok(w.third, w.s_theirs["invite_code"])
     assert resp["viewer"] == {"is_owner": False, "is_participant": True, "reveal_seen": False}
     owner_resp = dapi.summary_ok(w.other, w.s_theirs["invite_code"])

@@ -193,7 +193,7 @@ async def test_exhausted_codes_insert_nothing_and_stop_after_five_calls(sm: SM) 
         result = await service.create_season(s, owner, _new(), T0, same)
         assert isinstance(result, service.CodesExhausted)
         assert len(calls) == service._INVITE_CODE_ATTEMPTS
-        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        views, more = await service.list_seasons(s, owner, limit=50, after=None, now=T0)
         assert (len(views), more) == (1, False)
 
 
@@ -227,7 +227,7 @@ async def test_season_reads_never_select_the_answer_body_column(
         )
     statements.clear()
     async with sm.begin() as s:
-        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        views, more = await service.list_seasons(s, owner, limit=50, after=None, now=T0)
         assert (len(views), more) == (1, False)
         got = await service.get_season(s, owner, view.id)
         assert got is not None
@@ -241,6 +241,10 @@ async def test_season_reads_never_select_the_answer_body_column(
     assert selects
     for st in selects:
         assert "answers.body" not in st, st  # 답 본문 열은 읽지 않는다(`EXISTS`만, #280)
+        # 답한 시즌 찾기(#257)는 `answers.user_id`·`question_id`만 쓴다. 본문 열은 읽지 않는다.
+        assert "answers.body" not in st, st
+        assert "answers.id" not in st, st
+        assert "answers.author_nickname" not in st, st
 
 
 async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> None:

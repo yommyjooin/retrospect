@@ -213,7 +213,7 @@ export function revealDay(revealAt: string): string {
 
 /**
  * 공개 후 모양으로 그리나(#201): 기기 시계가 reveal_at을 지났다. 마당 모양만 정한다.
- * 답 본문을 누가 받는지는 서버가 정한다(공개 전에는 남의 행을 주지 않는다). 공개 순간을 지켜보다 바꾸는 것은 연출(③)에서 다룬다
+ * 답 본문을 누가 받는지는 서버가 정한다(공개 전에는 남의 행을 주지 않는다). 공개 순간을 지켜보다 바꾸는 것은 연출(③, features/yard RevealStage)에서 다룬다
  */
 export function isRevealedAt(revealAt: string, nowMs: number = Date.now()): boolean {
 	return nowMs >= Date.parse(revealAt);

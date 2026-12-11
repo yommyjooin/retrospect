@@ -42,10 +42,13 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from sqlalchemy import (
@@ -56,6 +59,7 @@ from sqlalchemy import (
     Select,
     Text,
     Uuid,
+    and_,
     any_,
     exists,
     false,
@@ -74,6 +78,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.clock import require_aware
+from app.core.http import iso
 from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
@@ -1072,3 +1077,157 @@ async def record_reveal_seen(
         )
     ).scalar_one()
     return first, False
+
+
+# ---------------------------------------------------------------- 다이어리 (contracts/diary.md)
+
+_DIARY_BEFORE: Final = "before_reveal"
+_DIARY_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+_DIARY_ONE_US: Final = timedelta(microseconds=1)
+# 커서: 지운 시즌 여부 1바이트(0·1) + `reveal_at` 마이크로초 8바이트(부호 있음, 빅엔디언) + 시즌 id
+# 16바이트. 25바이트를 base64url(패딩 포함)로 쓴 36글자. 다른 엔드포인트의 커서(24바이트)와 겹치지
+# 않는다.
+_DIARY_CURSOR_SHAPE: Final = re.compile(r"[A-Za-z0-9_-]{34}==")
+_DiaryPosition = tuple[bool, datetime, uuid.UUID]
+
+
+def _encode_diary_cursor(deleted: bool, reveal_at: datetime, season_id: uuid.UUID) -> str:
+    micros = (reveal_at - _DIARY_EPOCH) // _DIARY_ONE_US
+    data = bytes([deleted]) + micros.to_bytes(8, "big", signed=True) + season_id.bytes
+    return base64.urlsafe_b64encode(data).decode("ascii")
+
+
+def _decode_diary_cursor(raw: str) -> _DiaryPosition | None:
+    """`_encode_diary_cursor`가 만든 모양이면 그 위치. 아니면 None(예외를 올리지 않는다)."""
+    if _DIARY_CURSOR_SHAPE.fullmatch(raw) is None:
+        return None
+    try:
+        data = base64.b64decode(raw, altchars=b"-_", validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if len(data) != 25 or data[0] > 1:
+        return None
+    micros = int.from_bytes(data[1:9], "big", signed=True)
+    try:
+        at = _DIARY_EPOCH + micros * _DIARY_ONE_US
+    except OverflowError:  # datetime 범위(1~9999년) 밖
+        return None
+    return bool(data[0]), at, uuid.UUID(bytes=data[9:])
+
+
+def _diary_after(
+    position: _DiaryPosition | None, deleted: ColumnElement[bool]
+) -> ColumnElement[bool]:
+    """정렬(지운 여부 오름차순, `reveal_at` 내림차순, `id` 오름차순)에서 `position` 다음 시즌."""
+    if position is None:
+        return true()
+    was_deleted, reveal_at, season_id = position
+    tail = or_(
+        Season.reveal_at < reveal_at,
+        and_(Season.reveal_at == reveal_at, Season.id > season_id),
+    )
+    if was_deleted:
+        return and_(deleted, tail)
+    return or_(deleted, and_(~deleted, tail))
+
+
+async def read_diary(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    now: datetime,
+    *,
+    limit: int,
+    cursor: str | None,
+) -> dict[str, Any] | str:
+    """`GET /me/diary`의 응답 본문. 커서가 이 엔드포인트의 모양이 아니면 `"invalid_cursor"`.
+
+    시즌 한 페이지(보는 계정의 답이 있는 시즌, `limit + 1`개)와 그 시즌의 내 답을 CTE 한 문장으로
+    읽는다(READ COMMITTED에서 시즌과 답이 다른 시점이 되지 않게). 잠금을 잡지 않는다. 답은
+    `Answer.user_id = 보는 계정` 조건으로만 읽고 `users`·다른 계정의 행은 읽지 않는다. 시즌 주인·
+    초대 코드·명단 고정 시각도 읽지 않는다.
+    """
+    require_aware(now)
+    position: _DiaryPosition | None = None
+    if cursor is not None:
+        position = _decode_diary_cursor(cursor)
+        if position is None:
+            return "invalid_cursor"
+    deleted = Season.deleted_at.is_not(None)
+    mine = exists().where(
+        Question.season_id == Season.id,
+        Answer.question_id == Question.id,
+        Answer.user_id == user_id,
+    )
+    page = (
+        select(
+            Season.id,
+            Season.title,
+            Season.reveal_at,
+            Season.visibility,
+            deleted.label("deleted"),
+        )
+        .where(mine, _diary_after(position, deleted))
+        .order_by(deleted, Season.reveal_at.desc(), Season.id)
+        .limit(limit + 1)
+        .cte("page")
+    )
+    rows = (
+        await session.execute(
+            select(
+                page.c.id,
+                page.c.title,
+                page.c.reveal_at,
+                page.c.visibility,
+                page.c.deleted,
+                Question.id.label("question_id"),
+                Question.text,
+                Question.answer_phase,
+                Answer.id.label("answer_id"),
+                Answer.body,
+                Answer.created_at,
+                Answer.is_private,
+            )
+            .select_from(page)
+            .join(Question, Question.season_id == page.c.id)
+            .join(Answer, and_(Answer.question_id == Question.id, Answer.user_id == user_id))
+            .order_by(
+                page.c.deleted,
+                page.c.reveal_at.desc(),
+                page.c.id,
+                Question.answer_phase != _DIARY_BEFORE,
+                Question.position,
+                Answer.id,
+            )
+        )
+    ).all()
+    seasons: dict[uuid.UUID, dict[str, Any]] = {}
+    keys: dict[uuid.UUID, _DiaryPosition] = {}
+    for row in rows:
+        if row.id not in seasons:
+            seasons[row.id] = {
+                "id": str(row.id),
+                "title": row.title,
+                "reveal_at": iso(row.reveal_at),
+                "revealed": rules.is_revealed(reveal_at=row.reveal_at, now=now),
+                "is_solo": row.visibility == _SOLO_VISIBILITY,
+                "is_deleted": row.deleted,
+                "answers": [],
+            }
+            keys[row.id] = (row.deleted, row.reveal_at, row.id)
+        seasons[row.id]["answers"].append(
+            {
+                "id": str(row.answer_id),
+                "question_id": str(row.question_id),
+                "question_text": row.text,
+                "answer_phase": row.answer_phase,
+                "question_state": "visible",
+                "body": row.body,
+                "created_at": iso(row.created_at),
+                "is_private": row.is_private,
+            }
+        )
+    ids = list(seasons)
+    more = len(ids) > limit
+    shown = ids[:limit]
+    next_cursor = _encode_diary_cursor(*keys[shown[-1]]) if more else None
+    return {"seasons": [seasons[i] for i in shown], "next_cursor": next_cursor}

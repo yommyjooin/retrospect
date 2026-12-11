@@ -40,13 +40,16 @@ __all__ = [
     "DISPLAY_INVITE_CODE",
     "INVITE_ALPHABET",
     "INVITE_SEASON_KEYS",
+    "JOINED_SEASON_ITEM_KEYS",
     "KST",
     "MAC_KEYSET_AAD",
     "MAX_PAGES",
+    "OWNED_SEASON_ITEM_KEYS",
     "PAST_SEASON_AFTER",
     "QUESTION_KEYS",
     "QUESTION_SETS",
     "SEASON_DETAIL_KEYS",
+    "SEASON_STAGES",
     "SERVER_DIR",
     "UTC",
     "Auth",
@@ -59,9 +62,12 @@ __all__ = [
     "SeasonAppFactory",
     "alembic_command",
     "assert_invite_season",
+    "assert_joined_season_item",
+    "assert_owned_season_item",
     "assert_page_cursor",
     "assert_questions_shape",
     "assert_season_detail",
+    "assert_season_list_item",
     "count_rows",
     "create_auth_app",
     "dashed",
@@ -89,6 +95,7 @@ __all__ = [
     "run_alembic",
     "run_concurrently",
     "season_body",
+    "season_detail_part",
     "tables_renamed",
     "tink_prefix",
     "truncate_public_tables",
@@ -865,14 +872,17 @@ class SeasonApi(Auth):
         assert set(body) == {"seasons", "next_cursor"}, sorted(body)
         assert isinstance(body["seasons"], list)
         for s in body["seasons"]:
-            assert_season_detail(s)
+            assert_season_list_item(s)
         assert_page_cursor(body["next_cursor"], body["seasons"])
         if limit is not None:
             assert len(body["seasons"]) <= int(limit)
         return body
 
     def seasons_all(self, token: str, *, limit: str | int | None = None) -> list[dict[str, Any]]:
-        """`next_cursor`를 따라 끝까지 받은 내 시즌 전부. 같은 시즌이 두 번 오면 실패한다."""
+        """`next_cursor`를 따라 끝까지 받은 내 시즌 전부. 같은 시즌이 두 번 오면 실패한다.
+
+        #257: 답한 시즌 항목(`JoinedSeasonItem`)에는 `id`가 없어 `invite_code`로 같은 시즌을 가린다.
+        """
         out: list[dict[str, Any]] = []
         cursor: str | None = None
         for _ in range(MAX_PAGES):
@@ -880,8 +890,8 @@ class SeasonApi(Auth):
             out.extend(body["seasons"])
             cursor = body["next_cursor"]
             if cursor is None:
-                ids = [s["id"] for s in out]
-                assert len(ids) == len(set(ids)), "이어 받는 중 같은 시즌이 두 번 왔다"
+                codes = [s["invite_code"] for s in out]
+                assert len(codes) == len(set(codes)), "이어 받는 중 같은 시즌이 두 번 왔다"
                 return out
         raise AssertionError(f"{MAX_PAGES} 페이지를 넘어도 next_cursor가 끝나지 않는다")
 
@@ -1124,6 +1134,52 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     assert type(season["closed"]) is bool, season
     assert type(season["others_answered"]) is bool, season
     return season
+
+
+# 계약 seasons "`GET /seasons`"(#257): 목록 항목은 두 모양이다. 키는 정확히 이것뿐이다.
+SEASON_STAGES = ("before_reveal", "revealed", "past")
+OWNED_SEASON_ITEM_KEYS = SEASON_DETAIL_KEYS | frozenset({"is_owner", "stage"})
+JOINED_SEASON_ITEM_KEYS = frozenset(
+    {"invite_code", "title", "object_type", "reveal_at", "stage", "is_owner"}
+)
+
+
+def season_detail_part(item: dict[str, Any]) -> dict[str, Any]:
+    """`OwnedSeasonItem`에서 `SeasonDetail` 키만 남긴 것(`GET /seasons/{id}`와 비교할 때)."""
+    return {k: v for k, v in item.items() if k in SEASON_DETAIL_KEYS}
+
+
+def assert_owned_season_item(item: object) -> dict[str, Any]:
+    """`OwnedSeasonItem`: `SeasonDetail` 키 모두 + `is_owner: true` + `stage`. 키는 이것뿐."""
+    assert isinstance(item, dict), item
+    assert set(item) == OWNED_SEASON_ITEM_KEYS, sorted(item)
+    assert item["is_owner"] is True, item
+    assert item["stage"] in SEASON_STAGES, item["stage"]
+    assert_season_detail(season_detail_part(item))
+    return item
+
+
+def assert_joined_season_item(item: object) -> dict[str, Any]:
+    """`JoinedSeasonItem`(#257): 키는 정확히 여섯 개. `is_owner`는 `false`."""
+    assert isinstance(item, dict), item
+    assert set(item) == JOINED_SEASON_ITEM_KEYS, sorted(item)
+    assert isinstance(item["invite_code"], str)
+    assert DISPLAY_INVITE_CODE.fullmatch(item["invite_code"]), item["invite_code"]
+    assert isinstance(item["title"], str)
+    assert item["object_type"] == "tree"
+    instant(item["reveal_at"])
+    assert item["stage"] in SEASON_STAGES, item["stage"]
+    assert item["is_owner"] is False, item
+    return item
+
+
+def assert_season_list_item(item: object) -> dict[str, Any]:
+    """`GET /seasons` 항목 하나. `is_owner`로 두 모양을 가른다(계약이 정한 구분 값)."""
+    assert isinstance(item, dict), item
+    assert type(item.get("is_owner")) is bool, item
+    if item["is_owner"]:
+        return assert_owned_season_item(item)
+    return assert_joined_season_item(item)
 
 
 def assert_invite_season(season: object) -> dict[str, Any]:

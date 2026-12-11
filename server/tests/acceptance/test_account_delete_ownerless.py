@@ -3,8 +3,9 @@
 - `GET /invites/{code}`, `GET /invites/{code}/summary`는 그대로 동작한다. 요약의 `viewer.is_owner`는
   누구에게나
   `false`.
-- `GET /seasons`에는 누구에게도 나오지 않고, `GET /seasons/{season_id}`는 누구에게나 `404
-  not_found`.
+- `GET /seasons/{season_id}`는 누구에게나 `404 not_found`. `GET /seasons`에는 주인 시즌으로는
+  누구에게도 나오지 않는다. 그 시즌에 답한 계정에게는 답한 시즌(`JoinedSeasonItem`)으로 나온다
+  (#257, seasons 계약 "`GET /seasons`": "주인 없는 시즌도 든다").
 - 답 작성·수정·삭제, 공개 전후 규칙은 answers 계약 그대로. 공개 뒤 본문을 볼 수 있는 계정과 공개 뒤
   질문에
   답할 수 있는 계정은 참여자뿐이다(answers 계약 "볼 수 있는 계정": 주인 없는 시즌에서는 참여자뿐).
@@ -135,19 +136,28 @@ def test_the_former_owners_number_logging_in_again_is_not_the_owner(
 
 
 @pytest.mark.parametrize("who", ["p1", "p2", "stranger"])
-def test_an_ownerless_season_is_in_nobodys_season_list_and_its_detail_is_404(
+def test_an_ownerless_season_is_listed_only_for_its_answerers_and_its_detail_is_404(
     dapi: DeleteApi, ow: Ownerless, who: str
 ) -> None:
     p = {"p1": ow.p1, "p2": ow.p2, "stranger": ow.stranger}[who]
-    assert ow.season["id"] not in [s["id"] for s in dapi.list_seasons(p.token).json()["seasons"]]
+    items = dapi.seasons_all(p.token)
+    assert all(s["is_owner"] is False for s in items), "주인 없는 시즌은 누구의 주인 시즌도 아니다"
+    codes = [s["invite_code"] for s in items]
+    assert codes == ([ow.code] if who != "stranger" else []), codes
     assert_error(dapi.get_season(p.token, ow.season["id"]), 404, "not_found")
 
 
 def test_a_season_created_after_the_deletion_is_still_listed_for_its_owner(
     dapi: DeleteApi, ow: Ownerless
 ) -> None:
+    dapi.clock.advance(timedelta(seconds=1))  # 새 시즌이 목록 맨 앞(created_at 내림차순)
     mine = dapi.new_season(ow.p1, ["새 질문"])
-    assert [s["id"] for s in dapi.list_seasons(ow.p1.token).json()["seasons"]] == [mine["id"]]
+    items = dapi.seasons_all(ow.p1.token)
+    assert [(s["invite_code"], s["is_owner"]) for s in items] == [
+        (mine["invite_code"], True),
+        (ow.code, False),  # #257: 답한 주인 없는 시즌
+    ]
+    assert items[0]["id"] == mine["id"]
 
 
 # ---------------------------------------------------------------- 공개 전
