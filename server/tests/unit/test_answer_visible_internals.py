@@ -268,7 +268,7 @@ async def test_season_reads_skip_deleted_seasons(sm: SM) -> None:
         assert await seasons.find_by_invite_code(s, gone.invite_code) is None
         assert await seasons.find_invite_with_owner_nickname(s, gone.invite_code) is None
         assert await seasons.get_season(s, owner, gone.id) is None
-        page, more = await seasons.list_seasons(s, owner, limit=1, after=None)
+        page, more = await seasons.list_seasons(s, owner, limit=1, after=None, now=T0)
         assert [v.id for v in page] == [kept.id] and more is False
         assert await seasons.find_by_invite_code(s, kept.invite_code) is not None
         assert await seasons.get_season(s, owner, kept.id) is not None
