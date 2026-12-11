@@ -255,6 +255,16 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 주인에게만 답을 보여 주고, 공개 전에는 내 답만, 공개 뒤에는 내 답과 남의 남긴 답(남의 나만 보는 답은 없음)을
 준다. 판정은 `app/features/answers/rules.py`(계약 "판정 규칙").
 
+### 다이어리 (계약: `docs/architecture/contracts/diary.md`, #281)
+
+```
+GET /me/diary?limit=20&cursor=...   # 로그인. 200 {"seasons": [...], "next_cursor": ...}
+```
+
+내 답이 있는 시즌(나만 보는 답, 혼자 시즌, 지운 시즌 포함)을 묶음으로 준다. `limit`은 시즌 묶음의 수(1~50,
+기본 20)다. 다른 사람의 답은 오지 않는다. 지운 시즌 묶음은 맨 아래다. 커서는 이 엔드포인트가 준 것만
+받는다(`400 invalid_cursor`).
+
 ### 카카오 로그인 (계약: `docs/architecture/contracts/auth.md` "카카오 로그인", #30)
 
 카카오는 `KAKAO_REST_API_KEY`(카카오 앱 REST API 키), `KAKAO_CLIENT_SECRET`(그 키의 클라이언트 시크릿,

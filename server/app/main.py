@@ -75,7 +75,13 @@ from app.config import DatabaseSettings, Settings
 from app.core.http import log_failure, unavailable
 from app.db.session import create_engine, create_sessionmaker
 from app.features.accounts import AccountDeps, delete_router, nickname_router, suggestion_words
-from app.features.answers import AnswerDeps, answers_router, invite_answers_router, people_count
+from app.features.answers import (
+    AnswerDeps,
+    answers_router,
+    diary_router,
+    invite_answers_router,
+    people_count,
+)
 from app.features.auth import AuthDeps
 from app.features.auth import router as auth_router
 from app.features.client_reports import router as client_reports_router
@@ -752,6 +758,7 @@ def create_app(
     app.include_router(nickname_router)
     app.include_router(delete_router)
     app.include_router(answers_router)
+    app.include_router(diary_router)
     # 마지막에 넣는다: 라우터 lifespan이 시작할 때 모든 경로가 든 OpenAPI 경로 목록을 만든다.
     app.include_router(client_reports_router)
     return app
