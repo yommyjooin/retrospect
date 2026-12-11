@@ -43,5 +43,9 @@ export const messages = {
 	/** 함께하지 않은 사람이 장식을 눌렀을 때(2-4, 12-06 6차) */
 	anonOrnamentBubble: '답을 하나 남기면 누구인지 보여요',
 	/** 내 장식 아래 표 */
-	meTag: '나'
+	meTag: '나',
+	/** 31명 이상 팻말 글(자리 문구, 대표 12-11: 숫자를 보인다)과 버튼 이름(reveal-spec 6-2) */
+	signText: (others: number) => `외 ${others}명`,
+	signLabel: (total: number) => `함께한 사람 ${total}명 모두 보기, 닉네임 가나다순`,
+	signLabelOutsider: '함께한 사람 보기'
 } as const;

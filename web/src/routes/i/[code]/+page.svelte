@@ -289,6 +289,13 @@
 		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
 	}
 
+	/** 31명 이상 팻말: 읽기 시트를 [함께한 사람] 칸으로 연다(#282) */
+	function openPeople() {
+		sheetSize = 'base';
+		readTab = 'people';
+		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
+	}
+
 	$effect(() => {
 		const s = page.state.sheet;
 		if (s?.id === SHEET_ID && !page.state.writer && s.size !== sheetSize) {
@@ -534,6 +541,7 @@
 			bubble={center}
 			onbubbleclose={() => (center = null)}
 			onTree={openSheet}
+			onsign={openPeople}
 			onback={() => void goto(resolve('/'))}
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
