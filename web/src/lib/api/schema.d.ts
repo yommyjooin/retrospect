@@ -338,6 +338,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/diary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Diary */
+        get: operations["diary_me_diary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/icon-candidates": {
         parameters: {
             query?: never;
@@ -609,6 +626,79 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Title */
+            title: string;
+        };
+        /** DiaryAnswer */
+        DiaryAnswer: {
+            /**
+             * Answer Phase
+             * @description `before_reveal` 또는 `after_reveal`
+             */
+            answer_phase: string;
+            /**
+             * Body
+             * @description 보는 계정의 답 본문. 나만 보는 답·지운 시즌도 있다
+             */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Private */
+            is_private: boolean;
+            /**
+             * Question Id
+             * Format: uuid
+             */
+            question_id: string;
+            /**
+             * Question State
+             * @description 지금은 늘 `visible`
+             */
+            question_state: string;
+            /** Question Text */
+            question_text: string;
+        };
+        /** DiaryPage */
+        DiaryPage: {
+            /**
+             * Next Cursor
+             * @description 다음 페이지 커서. 없으면 null
+             */
+            next_cursor: string | null;
+            /** Seasons */
+            seasons: components["schemas"]["DiarySeason"][];
+        };
+        /** DiarySeason */
+        DiarySeason: {
+            /**
+             * Answers
+             * @description 이 시즌의 보는 계정의 답 전부. 비지 않는다
+             */
+            answers: components["schemas"]["DiaryAnswer"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Is Deleted */
+            is_deleted: boolean;
+            /** Is Solo */
+            is_solo: boolean;
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /** Revealed */
+            revealed: boolean;
             /** Title */
             title: string;
         };
@@ -2197,6 +2287,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeletePreview"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    diary_me_diary_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description 앞 응답의 `next_cursor` */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiaryPage"];
+                };
+            };
+            /** @description `invalid_limit`, `invalid_cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
             /** @description `unauthorized` */

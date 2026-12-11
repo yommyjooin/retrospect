@@ -246,6 +246,141 @@
         "title": "DeleteSeasonItem",
         "type": "object"
       },
+      "DiaryAnswer": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_phase": {
+            "description": "`before_reveal` 또는 `after_reveal`",
+            "title": "Answer Phase",
+            "type": "string"
+          },
+          "body": {
+            "description": "보는 계정의 답 본문. 나만 보는 답·지운 시즌도 있다",
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_private": {
+            "title": "Is Private",
+            "type": "boolean"
+          },
+          "question_id": {
+            "format": "uuid",
+            "title": "Question Id",
+            "type": "string"
+          },
+          "question_state": {
+            "description": "지금은 늘 `visible`",
+            "title": "Question State",
+            "type": "string"
+          },
+          "question_text": {
+            "title": "Question Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question_id",
+          "question_text",
+          "answer_phase",
+          "question_state",
+          "body",
+          "created_at",
+          "is_private"
+        ],
+        "title": "DiaryAnswer",
+        "type": "object"
+      },
+      "DiaryPage": {
+        "additionalProperties": false,
+        "properties": {
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "다음 페이지 커서. 없으면 null",
+            "title": "Next Cursor"
+          },
+          "seasons": {
+            "items": {
+              "$ref": "#/components/schemas/DiarySeason"
+            },
+            "title": "Seasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "seasons",
+          "next_cursor"
+        ],
+        "title": "DiaryPage",
+        "type": "object"
+      },
+      "DiarySeason": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "description": "이 시즌의 보는 계정의 답 전부. 비지 않는다",
+            "items": {
+              "$ref": "#/components/schemas/DiaryAnswer"
+            },
+            "title": "Answers",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_deleted": {
+            "title": "Is Deleted",
+            "type": "boolean"
+          },
+          "is_solo": {
+            "title": "Is Solo",
+            "type": "boolean"
+          },
+          "reveal_at": {
+            "format": "date-time",
+            "title": "Reveal At",
+            "type": "string"
+          },
+          "revealed": {
+            "title": "Revealed",
+            "type": "boolean"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "reveal_at",
+          "revealed",
+          "is_solo",
+          "is_deleted",
+          "answers"
+        ],
+        "title": "DiarySeason",
+        "type": "object"
+      },
       "Error": {
         "additionalProperties": false,
         "properties": {
@@ -2841,6 +2976,87 @@
           }
         },
         "summary": "Preview"
+      }
+    },
+    "/me/diary": {
+      "get": {
+        "operationId": "diary_me_diary_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "앞 응답의 `next_cursor`",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DiaryPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_limit`, `invalid_cursor`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Diary"
       }
     },
     "/me/icon-candidates": {
