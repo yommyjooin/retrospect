@@ -1,16 +1,14 @@
-// 다이어리로 들어오는 길: 로그인한 사람의 아래 탭(다이어리·시즌·더보기), 탭을 누르면 다이어리 화면. 로그인 전에는 들어오지 못한다.
+// 다이어리로 들어오는 길: /diary 화면의 아래 탭(다이어리·시즌·더보기, 다이어리가 지금 탭). 로그인 전에는 들어오지 못한다. 마당의 아래 탭은 #260.
 // 명세: flows 11절 "다이어리" 들어가는 길(Q11-5 A, D-196a A 탭 순서), flows 2절 "아래 탭: 로그인한 사람에게만",
 // requirements/diary.md "들어오는 길"·자격 표(처음 온 사람: 없음), design/current/diary-more.md 1-1·"흐름과 탭 수",
 // web-client.md 1-2(로그인 필요 경로는 로그인 전이면 `/`. `/more/delete`와 같게, README "가정").
 import { expect, test } from "@playwright/test";
-import { YARD_CODE, installApi } from "./fake-api";
+import { installApi } from "./fake-api";
 import {
   B1,
   DIARY_PATH,
-  Q1,
   TAB_NAMES,
   book,
-  diaryAnswer,
   diaryHeading,
   openDiary,
   tabBar,
@@ -66,23 +64,6 @@ test.describe("bottom tab", () => {
       );
       expect(other, `${name} 탭은 지금 탭이 아니다`).toBe(false);
     }
-  });
-
-  test("logged_in_yard_bottom_tab_diary_opens_the_diary_screen", async ({
-    page,
-  }) => {
-    // 로그인한 사람의 마당에는 아래 탭이 있다(flows 2절). 다이어리 탭을 누르면 다이어리(README 모호한 점 2)
-    const api = await installApi(page, {
-      loggedIn: true,
-      seasons: [yearEnd()],
-    });
-    await page.goto(`/i/${YARD_CODE}`);
-    await expect(tabItem(page, "다이어리")).toBeVisible();
-    await tabItem(page, "다이어리").click();
-    await expect.poll(() => new URL(page.url()).pathname).toBe(DIARY_PATH);
-    await expect(diaryHeading(page)).toBeVisible();
-    await expect(diaryAnswer(page, Q1)).toContainText(B1);
-    expect(api.callsTo("GET /me/diary").length).toBeGreaterThan(0);
   });
 });
 
