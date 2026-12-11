@@ -13,6 +13,10 @@ export type InviteSeasonQuestionWire = S['InviteSeasonQuestion'];
 export type SummaryResultWire = S['SummaryResult'];
 export type AnswerPageWire = S['AnswerPage'];
 export type AnswerResultWire = S['AnswerResult'];
+/** GET /me/diary 응답(계약 diary.md, #281) */
+export type DiaryPageWire = S['DiaryPage'];
+export type DiarySeasonWire = S['DiarySeason'];
+export type DiaryAnswerWire = S['DiaryAnswer'];
 /** PATCH /answers/{answer_id} 요청 본문 {"body"?, "is_private"?}(계약 answers #76 3덩어리, #181) */
 export type AnswerPatchWire = NonNullable<
 	paths['/answers/{answer_id}']['patch']['requestBody']

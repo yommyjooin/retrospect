@@ -3,7 +3,7 @@
   색은 버튼의 color(currentColor)가 정한다. shadow는 장면 위 머리 아이콘만(D-198b): drop-shadow(2px 2px 0 var(--ink)).
 -->
 <script lang="ts">
-	type Glyph = 'back' | 'share' | 'close';
+	type Glyph = 'back' | 'share' | 'close' | 'more';
 	type Props = { glyph: Glyph; shadow?: boolean };
 
 	let { glyph, shadow = false }: Props = $props();
@@ -12,6 +12,8 @@
 		back: 'M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z',
 		share:
 			'M3 0h1v5H3zM2 1h1v1H2zM4 1h1v1H4zM1 2h1v1H1zM5 2h1v1H5zM0 4h1v2H0zM6 4h1v2H6zM0 6h7v1H0z',
+		/** 가로 점 셋(⋯) */
+		more: 'M0 3h1v1H0zM3 3h1v1H3zM6 3h1v1H6z',
 		close:
 			'M0 0h1v1H0zM6 0h1v1H6zM1 1h1v1H1zM5 1h1v1H5zM2 2h1v1H2zM4 2h1v1H4zM3 3h1v1H3zM2 4h1v1H2zM4 4h1v1H4zM1 5h1v1H1zM5 5h1v1H5zM0 6h1v1H0zM6 6h1v1H6z'
 	};
