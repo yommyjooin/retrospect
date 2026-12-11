@@ -43,3 +43,14 @@ button.btn.ghost {
 	text-underline-offset: 3px;
 	cursor: pointer;
 }
+
+/* 강조 버튼 그림자·눌림: 값은 면이 정한다(global.css --btn-shadow). 꺼진 모양은 화면의 `.btn:disabled`가 덮는다.
+   바탕·글자색은 화면 .btn.primary가 정한다. 면이 없으면 종이처럼 그림자 없음 */
+button.btn.primary {
+	box-shadow: var(--btn-shadow, none);
+}
+button.btn.primary:active:not(:disabled),
+button.btn.primary.pressed {
+	box-shadow: var(--btn-shadow-press, none);
+	transform: translateY(var(--btn-press-y, 2px));
+}
