@@ -322,9 +322,10 @@ async def test_no_select_of_the_answer_list_returns_a_body_on_a_hidden_question(
     aapi.answer(other, w.code, w.q(0), "남의 남는 답")
     aapi.answer(other, w.code, w.q(1), hidden_other)
     detail_ok(m.hide_question(action, w.owner.token, w.id, w.q(1)))
+    clock.set(w.reveal_at - timedelta(microseconds=1))
+    g = aapi.relogin(g)  # 한 번만: 같은 번호로 60초 안에 다시 받으면 429(auth 계약)
     for at in (w.reveal_at - timedelta(microseconds=1), w.reveal_at):
         clock.set(at)
-        g = aapi.relogin(g)
         with capture_app_sql() as captured:
             r = aapi.answers_page(g.token, w.code)
         assert r.status_code == 200, r.text

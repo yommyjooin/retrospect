@@ -113,7 +113,7 @@ async def test_closing_a_closed_past_season_is_409_season_past_not_200(
     at(aapi, clock, w.past_at - US, w.owner)
     detail_ok(m.close(w.owner.token, w.id))
     first = (await season_row(auth_db, w.id))["closed_at"]
-    at(aapi, clock, w.past_at, w.owner)
+    at(aapi, clock, w.past_at)  # 세션은 그대로 쓴다(60초 안 재로그인은 429)
     before = await dump_database(auth_db)
     assert_error(m.close(w.owner.token, w.id), 409, "season_past")
     assert (await season_row(auth_db, w.id))["closed_at"] == first

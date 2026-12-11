@@ -425,7 +425,13 @@ def _assert_cap(call: Callable[[], httpx.Response], label: str, status: int) -> 
 def test_every_successful_manage_request_takes_at_most_8_queries(
     m: Manage, aapi: AnswerApi, clock: FakeClock, size: int
 ) -> None:
-    w = make_mw(aapi, [f"질문 {i}" for i in range(size + 1)])
+    # 만들기는 질문 1~10개(seasons 계약). large는 10개로 만들고 관리 API로 5개를 더해
+    # 질문 행 15개로 키운다.
+    w = make_mw(aapi, [f"질문 {i}" for i in range(min(size + 1, 10))])
+    if size > 1:
+        for i in range(5):
+            r = m.add_question(w.owner.token, w.id, {"text": f"더한 질문 {i}"})
+            assert r.status_code == 201, r.text
     for i in range(size * 3):
         guest = aapi.person(f"손님{i}{uuid.uuid4().hex[:6]}")
         aapi.answer(guest, w.code, w.q(0), f"답 {i}")
@@ -434,10 +440,11 @@ def test_every_successful_manage_request_takes_at_most_8_queries(
     aapi.answer(w.owner, w.code, w.q(0), "주인 답")
     if size > 1:
         aapi.answer(w.owner, w.code, w.q(1), "주인 둘째 답")
+    last = len(w.season["questions"]) - 1  # 답이 없는 질문
     tok = w.owner.token
     _assert_cap(lambda: m.rename(tok, w.id, {"title": "이름"}), "rename", 200)
     _assert_cap(lambda: m.add_question(tok, w.id, {"text": "새 질문"}), "add", 201)
-    _assert_cap(lambda: m.edit_text(tok, w.id, w.q(size), "고친 글"), "edit", 200)
+    _assert_cap(lambda: m.edit_text(tok, w.id, w.q(last), "고친 글"), "edit", 200)
     clock.set(w.reveal_at)  # 보이는 답 0 검사가 실제로 도는 때(공개 후)
     owner = aapi.relogin(w.owner)
     tok = owner.token
