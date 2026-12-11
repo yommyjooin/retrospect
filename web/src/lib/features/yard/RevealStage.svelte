@@ -18,6 +18,7 @@
 		midSeats,
 		ornamentCell,
 		sceneGeom,
+		STAND_PEOPLE,
 		STAND_SEATS,
 		waitingSeatCell,
 		waitingSeatSlot
@@ -27,7 +28,7 @@
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { messages } from './messages';
 	import OrnamentBall from './OrnamentBall.svelte';
-	import { seatOrder } from './ornaments';
+	import { seatOrder, standPick } from './ornaments';
 	import {
 		ARRIVE,
 		DUST_COUNT,
@@ -42,7 +43,6 @@
 		lightOnAt,
 		phasesFor,
 		progressOf,
-		shuffled,
 		sinceStart,
 		skip as skipRun,
 		tap,
@@ -85,7 +85,7 @@
 		const me = ordered.filter((p) => p.isMe);
 		const rest = ordered.filter((p) => !p.isMe);
 		// 눈길에 서는 사람: 나 먼저. 31명 이상은 나머지를 섞어 일곱(Q7-21), 그 밖에는 자리 차례 앞에서부터
-		const walkers = [...me, ...(mode === 'stand' ? shuffled(rest, Math.floor(Math.random() * 1e6) + 1) : rest)];
+		const walkers = mode === 'stand' ? standPick(ordered, STAND_PEOPLE) : [...me, ...rest];
 		const seats: readonly number[] = mode === 'stand' ? STAND_SEATS : SNOW_SEATS;
 		walkers.slice(0, seats.length).forEach((w, i) => (w.snow = seats[i]!));
 		const standing = ordered.filter((p) => p.snow !== null);
@@ -223,7 +223,7 @@
 	function seatOf(p: Who): [number, number] {
 		if (stand) return [65.5, 50.5];
 		const c = mode === 'mid' ? midCells[p.orn] : ornamentCell(p.orn, g.S);
-		return c ? [c[0] + 0.5, c[1] + 0.5] : [65.5, 50.5];
+		return c ? [c[0], c[1]] : [65.5, 50.5];
 	}
 
 	const sp = $derived(progressOf(run, phases, 'star'));

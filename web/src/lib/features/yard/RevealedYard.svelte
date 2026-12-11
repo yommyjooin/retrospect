@@ -33,7 +33,7 @@
 	import type { CenterBubble } from './bubbles';
 	import { messages } from './messages';
 	import OrnamentBall from './OrnamentBall.svelte';
-	import { anonymousOrnamentCount, randomFace, seatOrder } from './ornaments';
+	import { anonymousOrnamentCount, randomFace, seatOrder, standPick } from './ornaments';
 	import YardTop from './YardTop.svelte';
 
 	type Props = {
@@ -90,12 +90,6 @@
 	// 무작위 얼굴은 들어올 때(이 부품을 띄울 때) 한 번 뽑는다. 눈길에 서는 일곱을 섞는 씨앗도 한 번(Q7-21)
 	const FACE_COUNT = 30;
 	const faces: PersonIconValue[] = Array.from({ length: FACE_COUNT }, () => randomFace());
-	const shuffleSeed = Math.random();
-	const shuffleKey = (nickname: string) => {
-		let h = 2166136261 ^ Math.floor(shuffleSeed * 2 ** 31);
-		for (const ch of nickname) h = Math.imul(h ^ (ch.codePointAt(0) ?? 0), 16777619) >>> 0;
-		return h;
-	};
 
 	/** 장식·눈길 사람(DOM 순서 = 읽는 순서). 읽는 사람은 가나다순, 함께하지 않은 사람은 자리 순서 */
 	const items: Item[] = $derived.by(() => {
@@ -111,9 +105,7 @@
 			});
 			if (mode === 'stand') {
 				// 나(공개 전 참여) 먼저 + 나머지를 들어올 때마다 섞은 일곱(Q7-21)
-				const me = list.filter((p) => p.isMe);
-				const rest = list.filter((p) => !p.isMe).sort((a, b) => shuffleKey(a.nickname) - shuffleKey(b.nickname));
-				return [...me, ...rest].slice(0, STAND_PEOPLE).map((p, k) => of(p, STAND_SEATS[k]!));
+				return standPick(list, STAND_PEOPLE).map((p, k) => of(p, STAND_SEATS[k]!));
 			}
 			const seated = seatOrder(list).slice(0, mode === 'mid' ? 30 : ORNAMENT_SEATS);
 			return seated.map(of).sort((a, b) => (a.nickname ?? '').localeCompare(b.nickname ?? '', 'ko'));
@@ -286,11 +278,12 @@
 		{#snippet overlay(g: SceneGeom)}
 			{#if mode === 'mid'}
 				<div class="mids" aria-hidden="true">
-					{#each items as item, k (item.key)}
-						{@const cell = midCells[k]}
+					{#each items as item (item.key)}
+						{@const cell = midCells[item.seat]}
 						{#if cell}
 							<span class="mid" style:left="{cssX(g, cell[0])}px" style:top="{cssY(g, cell[1])}px">
 								<OrnamentBall icon={item.icon} mid mine={item.isMe} />
+								{#if item.isMe}<span class="metag" aria-hidden="true">{messages.meTag}</span>{/if}
 							</span>
 						{/if}
 					{/each}
