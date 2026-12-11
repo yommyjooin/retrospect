@@ -86,6 +86,7 @@ _STATUS: Final = {
     "last_visible_answer": 409,
     "solo_season": 409,
     "season_deleted": 409,
+    "season_closed": 409,
 }
 
 
@@ -395,7 +396,7 @@ async def list_page(request: Request, code: str) -> Response:
         **NOT_FOUND_DOC,
         409: {
             "description": "`nickname_required`, `question_not_open`, `already_answered`, "
-            "`season_full`"
+            "`season_full`, `season_closed`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -516,7 +517,9 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
         400: {"description": "`invalid_body`, `invalid_answer_body`"},
         **UNAUTHORIZED_DOC,
         **NOT_FOUND_DOC,
-        409: {"description": "`season_deleted`, `solo_season`, `last_visible_answer`"},
+        409: {
+            "description": "`season_deleted`, `season_closed`, `solo_season`, `last_visible_answer`"
+        },
         **UNAVAILABLE_DOC,
     },
     openapi_extra={

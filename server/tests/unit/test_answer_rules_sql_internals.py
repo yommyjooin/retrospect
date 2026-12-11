@@ -157,7 +157,7 @@ async def test_the_participation_row_sql_selects_exactly_is_participant(
 ) -> None:
     season, users = await _shaped_season(sm, None)
     sa = answering._season_answers(season.id).subquery()
-    stmt = select(sa.c.user_id).where(answering._participation_row(revealed, sa.c.is_private))
+    stmt = select(sa.c.user_id).where(answering._participation_row(revealed, sa.c.hidden))
     async with sm() as s:
         got = set((await s.execute(stmt)).scalars())
     assert got == _rule_participants(users, revealed)
