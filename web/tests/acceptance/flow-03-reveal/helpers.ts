@@ -89,8 +89,17 @@ export async function nicknameButtonCount(
 
 /** 페이지 시계를 지금 자리에서 멈춘다. 그 뒤로는 advance로만 흐른다 */
 export async function freeze(page: Page): Promise<void> {
-  const now = await page.evaluate(() => Date.now());
-  await page.clock.pauseAt(now + 1);
+  // 시계는 흐르고 있어 읽은 시각과 pauseAt 사이에 시간이 지난다. 지난 시각이면 Playwright가
+  // "Cannot fast-forward to the past"로 거절하므로, 조금 앞 시각으로 멈추고 거절되면 다시 읽어 시도한다.
+  for (let attempt = 0; ; attempt += 1) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + 20);
+      return;
+    } catch (e) {
+      if (attempt >= 4 || !String(e).includes("past")) throw e;
+    }
+  }
 }
 
 /** 멈춘 시계를 ms만큼 민다(그동안의 타이머·프레임이 돈다) */
