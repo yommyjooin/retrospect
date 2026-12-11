@@ -1,5 +1,31 @@
 # Changelog
 
+## [0.5.0](https://github.com/yommyjooin/retrospect/compare/v0.4.0...v0.5.0) (2026-12-11)
+
+
+### Features
+
+* **answers:** [#176](https://github.com/yommyjooin/retrospect/issues/176) 다이어리 답 — 공개 후 보이는 답, 마지막 보이는 답(결정 9), 지운 시즌 ([#223](https://github.com/yommyjooin/retrospect/issues/223)) ([2f2ef7b](https://github.com/yommyjooin/retrospect/commit/2f2ef7b0a5b3738291b6025bf9f41dea41b159a5))
+* **auth:** [#30](https://github.com/yommyjooin/retrospect/issues/30) 카카오 로그인 — 회원번호 키 해시, 카카오 계정 삭제 다시 확인 ([#189](https://github.com/yommyjooin/retrospect/issues/189)) ([9435177](https://github.com/yommyjooin/retrospect/commit/94351774e00eb88aab6950df831d932a0660a1c7))
+* **server:** narrow client-report build and /_app/ path shapes ([#209](https://github.com/yommyjooin/retrospect/issues/209)) ([#228](https://github.com/yommyjooin/retrospect/issues/228)) ([b2e0edc](https://github.com/yommyjooin/retrospect/commit/b2e0edc9f77bb3eb11e8a308fcde3b84b3ce125e))
+* **server:** 공개일 예약 작업 — 얼굴 장식 명단 고정 ([#173](https://github.com/yommyjooin/retrospect/issues/173)) ([#183](https://github.com/yommyjooin/retrospect/issues/183)) ([2f79133](https://github.com/yommyjooin/retrospect/commit/2f79133454830e8dcb57f7ee48d03092de57e956))
+* **web:** [#201](https://github.com/yommyjooin/retrospect/issues/201) flow 03 step 2 — flip views ([#227](https://github.com/yommyjooin/retrospect/issues/227)) ([d9abfee](https://github.com/yommyjooin/retrospect/commit/d9abfee8d1ff122738f68845599834b2eb45d7f1))
+* **web:** [#201](https://github.com/yommyjooin/retrospect/issues/201) 흐름 03 ① 공개 후 마당·읽기 시트·공개 후 쓰기·함께하지 않은 사람 ([#221](https://github.com/yommyjooin/retrospect/issues/221)) ([adb5482](https://github.com/yommyjooin/retrospect/commit/adb54827ea040bb9dac6b42f430554c6190c4f07))
+* **web:** [#211](https://github.com/yommyjooin/retrospect/issues/211) login-only landing on the web first address ([#229](https://github.com/yommyjooin/retrospect/issues/229)) ([7642b8a](https://github.com/yommyjooin/retrospect/commit/7642b8a8a1cc032891c48a90b566b0d81a08822c))
+* **web:** [#219](https://github.com/yommyjooin/retrospect/issues/219) [#188](https://github.com/yommyjooin/retrospect/issues/188) page titles and login 503 screens ([#226](https://github.com/yommyjooin/retrospect/issues/226)) ([baafe61](https://github.com/yommyjooin/retrospect/commit/baafe61903d176cd428842c19097e23fe1fdb0d3))
+* **web:** [#233](https://github.com/yommyjooin/retrospect/issues/233) pixel icons, account delete code step and grouped card ([#252](https://github.com/yommyjooin/retrospect/issues/252)) ([3bee707](https://github.com/yommyjooin/retrospect/commit/3bee707d0dff22feebae6a67167144db5f7ee594))
+* **web:** [#242](https://github.com/yommyjooin/retrospect/issues/242) share one style for line, small and link buttons ([#253](https://github.com/yommyjooin/retrospect/issues/253)) ([4c4c0d0](https://github.com/yommyjooin/retrospect/commit/4c4c0d0dd57868175e1df00a465a0e7d7434a64a))
+* **web:** [#243](https://github.com/yommyjooin/retrospect/issues/243) login error label without a box, new yard loading line ([#256](https://github.com/yommyjooin/retrospect/issues/256)) ([cab33a8](https://github.com/yommyjooin/retrospect/commit/cab33a88cd3f86e95239d53a247f81393d0c5d8e))
+* **web:** [#277](https://github.com/yommyjooin/retrospect/issues/277) guest back path, kept code and screen change announce ([#278](https://github.com/yommyjooin/retrospect/issues/278)) ([f3233d5](https://github.com/yommyjooin/retrospect/commit/f3233d5a0c8280967f22a361f0c78da76aa1ee4a))
+* **web:** 시즌 관리 이름을 [#172](https://github.com/yommyjooin/retrospect/issues/172) 계약에 맞추기와 관리 칸 인수 테스트 ([#194](https://github.com/yommyjooin/retrospect/issues/194)) ([#222](https://github.com/yommyjooin/retrospect/issues/222)) ([0a157b7](https://github.com/yommyjooin/retrospect/commit/0a157b712bfe3c162d3ed3b807ca6f0a4890cb7a))
+* **web:** 초대 코드로 들어오기 — flows 1-B 코드 칸(4+4)과 분기 ([#192](https://github.com/yommyjooin/retrospect/issues/192)) ([#218](https://github.com/yommyjooin/retrospect/issues/218)) ([38c9480](https://github.com/yommyjooin/retrospect/commit/38c948041a33cf4a6080a9efb7ebfdeb92ce05da))
+* **web:** 클라이언트 보고 전송 — 화면 보기·Web Vitals·오류 ([#193](https://github.com/yommyjooin/retrospect/issues/193)) ([#216](https://github.com/yommyjooin/retrospect/issues/216)) ([eaeea5d](https://github.com/yommyjooin/retrospect/commit/eaeea5dddc6254416296d95fba9fff2d065c9ba2))
+
+
+### Bug Fixes
+
+* **web:** 주인 모의 공개 전 공개일 질문 null, invalid_title 거절 문구 ([#191](https://github.com/yommyjooin/retrospect/issues/191)) ([#217](https://github.com/yommyjooin/retrospect/issues/217)) ([acb4d36](https://github.com/yommyjooin/retrospect/commit/acb4d3699325240345cdc4a6b9f09fe90d0960dd))
+
 ## [0.4.0](https://github.com/yommyjooin/retrospect/compare/v0.3.0...v0.4.0) (2026-12-09)
 
 
