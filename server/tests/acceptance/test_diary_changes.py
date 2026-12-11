@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 
 # isort: split
-from tests.acceptance.support import dump_database, instant
+from tests.acceptance.support import dump_database, instant, run_concurrently
 from tests.acceptance.support_answers import ONE_US, AnswerApi, Person, assert_error
 from tests.acceptance.support_diary import diary, diary_ok
 from tests.acceptance.support_visible import set_deleted_at, set_visibility
@@ -242,3 +242,55 @@ def test_two_reads_in_a_row_give_the_same_bytes(aapi: AnswerApi) -> None:
     second = diary(aapi, f.me.token)
     assert first.status_code == second.status_code == 200
     assert first.content == second.content
+
+
+# ---------------------------------------------------------------- 동시성
+
+
+@pytest.mark.parametrize("delta", [-DAY, 10 * DAY], ids=["before", "after"])
+def test_reads_racing_patches_and_deletes_are_all_200_and_each_is_one_consistent_state(
+    aapi: AnswerApi, delta: timedelta
+) -> None:
+    # 계약 "성능과 동시성": 잠금 없이도 응답은 200이고, 요청 중 어느 한 시점의 상태다.
+    f = build(aapi)
+    tag = uuid.uuid4().hex[:6]
+    owner2 = aapi.person(f"둘째주{tag}")
+    second = aapi.new_season(owner2, ["가", "나"], reveal_at=f.reveal)
+    code2 = second["invite_code"]
+    b = [
+        aapi.answer(f.me, code2, q["id"], f"둘째 {q['id'][:4]}")["id"] for q in second["questions"]
+    ]
+    aapi.set_private(f.me, f.a[2], True)
+    aapi.set_private(f.me, b[1], True)
+    aapi.clock.set(f.reveal + delta)
+    aapi.relogin(f.me)
+    start = {s["id"]: s for s in diary_ok(aapi, f.me)["seasons"]}
+    known_bodies = {a["id"]: {a["body"]} for s in start.values() for a in s["answers"]}
+    known_bodies[f.a[0]].add("동시에 고친 글")
+
+    reads = [lambda: diary(aapi, f.me.token) for _ in range(8)]
+    writes = [
+        lambda: aapi.patch_answer(f.me.token, f.a[0], {"body": "동시에 고친 글"}),
+        lambda: aapi.patch_answer(f.me.token, f.a[1], {"is_private": True}),
+        lambda: aapi.delete_answer(f.me.token, f.a[2]),
+        lambda: aapi.delete_answer(f.me.token, b[1]),  # 나만 보는 답: 언제든 지운다
+        lambda: aapi.delete_answer(f.me.token, b[0]),
+    ]
+    results = run_concurrently([*reads, *writes, *reads])
+    read_results = results[:8] + results[13:]
+    for r in results[8:13]:
+        assert r.status_code in (200, 204, 409), r.text
+    for r in read_results:
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["next_cursor"] is None
+        for s in body["seasons"]:
+            assert s["id"] in start
+            assert s["answers"], "빈 answers 묶음이 나왔다"
+            ids = [a["id"] for a in s["answers"]]
+            start_ids = [a["id"] for a in start[s["id"]]["answers"]]
+            assert ids == [i for i in start_ids if i in ids], "순서가 바뀌었다"
+            for a in s["answers"]:
+                assert a["body"] in known_bodies[a["id"]], a
+    final = diary_ok(aapi, f.me)
+    assert all(s["answers"] for s in final["seasons"])
