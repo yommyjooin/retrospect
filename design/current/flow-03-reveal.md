@@ -15,6 +15,8 @@
   - Day One 공유 일기(https://dayoneapp.com/guides/shared-journals/shared-journals/). 가져온 점: 함께 쓰는 사람만 댓글을 단다 → 한마디는 함께한 사람만. 피할 점: 반응 이모지, 목록의 댓글 수.
   - Stardew Valley "Feast of the Winter Star"(https://wiki.stardewvalley.net/Christmas). 가져온 점: 기다린 것이 25일에 한꺼번에 드러난다 → "모여서 함께 불을 켠다". 피할 점: 선물에 따른 호감도 점수.
 
+- 구현 명세(#282): 연출 단계별 시간, 5초 무반응, 건너뛰기, 움직임 줄이기, 16명 이상 자리 계산, 최소안은 [`docs/design/reveal-spec.md`](../../docs/design/reveal-spec.md). 시안 코드의 값을 글로 꺼낸 것이다.
+
 ## 여는 법
 
 - 넓은 화면: 위에 테스트 설정, 가운데 큰 폰, 아래 화면 목록. 화면 목록은 같은 코드를 단계마다 멈춘 정지 화면이고, 눌러서 이어 갈 수 있다.
