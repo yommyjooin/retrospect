@@ -17,6 +17,14 @@ export const messages = {
 	newSeason: '새 시즌 만들기',
 	/** 코드 칸 429 기다림 꼬리표(flows 1-B 분기표 "너무 많이 틀림", 가정: IP 제한 계약 전). 시각·남은 시간을 쓰지 않는다 */
 	codeWait: '잠시 뒤 다시 해 주세요.',
+	/** 시즌 탭(#260, 문구 #285 추천안) */
+	tab: {
+		title: '시즌',
+		listHeading: '참여 중',
+		empty: '답을 남기거나 만든 시즌이 여기에 모여요.',
+		loadFailed: '시즌을 불러오지 못했어요',
+		loading: '불러오는 중'
+	},
 	errors: {
 		/** 16: 첫 주소 코드 칸(7-2): 형식 틀림·없는 코드·private 모두 같다 */
 		'GET /invites/{code} not_found': '초대 코드를 다시 확인해 주세요.'

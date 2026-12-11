@@ -21,6 +21,7 @@
 // - 내 시즌 M1NE-DDDD: 닫힌 시즌, 공개 전(다시 열기). (#171)
 // - 내 시즌 M1NE-EEEE: 혼자 시즌(GET /invites는 404, 마당은 GET /seasons로 찾음). (#171)
 // - 내 시즌 M1NE-FFFF: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 others_answered). (#171)
+// - 내가 답한 시즌(GET /seasons의 is_owner false 항목, 키 6개, #260): J01N-AAAA 귤껍질네 크리스마스 트리(공개 전 6일 뒤), J01N-BBBB 털실네 크리스마스 트리(공개 후 3일). 마당 GET /invites는 아직 404다. (#260)
 // - 시즌 만들기: 시즌 이름 "하루끝"이면 429(Retry-After 7200초), "실패"면 한 번 503. 새 시즌 코드는 차례로 N3W0-0001부터. (#171)
 import { delay, http, HttpResponse } from 'msw';
 import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Icon } from './state';
@@ -234,6 +235,15 @@ function stageOf(revealAt: string): 'before_reveal' | 'revealed' | 'past' {
 	return Date.now() < t + 14 * DAY ? 'revealed' : 'past';
 }
 
+/** 내가 답한 시즌(계약 JoinedSeasonItem: 여섯 키, id·질문 없음, #260) */
+function joinedSeasons() {
+	const item = (invite_code: string, title: string, deltaDays: number) => {
+		const reveal_at = new Date(Date.now() + deltaDays * DAY).toISOString();
+		return { invite_code, is_owner: false as const, object_type: 'tree' as const, reveal_at, stage: stageOf(reveal_at), title };
+	};
+	return [item('J01N-AAAA', '귤껍질네 크리스마스 트리', 6), item('J01N-BBBB', '털실네 크리스마스 트리', -3)];
+}
+
 const codeKey = (raw: string) => normalize(raw);
 const byCode = (raw: string) => seasonsOfMine().find((s) => normalize(s.invite_code) === codeKey(raw));
 const byId = (id: unknown) => seasonsOfMine().find((s) => s.id === id);
@@ -298,11 +308,14 @@ const ownerHandlers = [
 	http.get('*/seasons', () => {
 		if (!state.loggedIn) return unauthorized();
 		return HttpResponse.json({
-			seasons: seasonsOfMine().map((s) => ({
-				...view(s),
-				is_owner: true,
-				stage: stageOf(s.reveal_at)
-			})),
+			seasons: [
+				...seasonsOfMine().map((s) => ({
+					...view(s),
+					is_owner: true,
+					stage: stageOf(s.reveal_at)
+				})),
+				...joinedSeasons()
+			],
 			next_cursor: null
 		});
 	}),
