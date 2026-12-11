@@ -1,7 +1,8 @@
 """계약: `docs/architecture/contracts/seasons.md` "`GET /seasons`"(#44 페이지 나누기).
 
 - 쿼리: `limit`(기본 20, 1~50), `cursor`(앞 응답의 `next_cursor`).
-- `200 {"seasons": [SeasonDetail], "next_cursor": str | null}`. 세션 계정이 주인인 시즌만.
+- `200 {"seasons": [OwnedSeasonItem | JoinedSeasonItem], "next_cursor": str | null}`. 이 파일의
+  계정은 답한 시즌이 없어 주인 시즌만 나온다(답한 시즌은 `test_seasons_list_joined.py`, #257).
   `created_at` 내림차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개.
   없으면 빈 배열과 `null`.
 - 검사 순서: 인증 401 → `invalid_limit` → `invalid_cursor`.

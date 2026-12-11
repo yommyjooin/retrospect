@@ -40,6 +40,7 @@ from tests.acceptance.support import (
     Factory,
     FakeClock,
     assert_invite_season,
+    assert_owned_season_item,
     assert_season_detail,
     random_invite_code,
 )
@@ -277,7 +278,7 @@ def test_season_detail_has_the_stored_text_one_microsecond_before_reveal_and_at_
     assert r.status_code == 200, r.text
     listed = [s for s in r.json()["seasons"] if s["id"] == w.season["id"]]
     assert len(listed) == 1
-    assert assert_season_detail(listed[0])["questions"] == w.questions
+    assert assert_owned_season_item(listed[0])["questions"] == w.questions
 
 
 def test_a_season_revealed_one_microsecond_after_creation_hides_then_shows_the_text(

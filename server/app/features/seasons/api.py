@@ -154,6 +154,25 @@ _SeasonDetail = create_model(
     invite_code=(str, _SHOWN_CODE),
     questions=(list[_Question], Field(description="`position` 오름차순")),
 )
+_Stage = Literal["before_reveal", "revealed", "past"]
+_STAGE: Final = Field(description="시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)")
+# `GET /seasons`의 두 항목(#257). `is_owner`로 가른다.
+_OwnedSeasonItem = create_model(
+    "OwnedSeasonItem",
+    __base__=_SeasonDetail,
+    is_owner=(Literal[True], ...),
+    stage=(_Stage, _STAGE),
+)
+_JoinedSeasonItem = create_model(
+    "JoinedSeasonItem",
+    __config__=CLOSED,
+    invite_code=(str, _SHOWN_CODE),
+    title=(str, ...),
+    object_type=(_ObjectType, ...),
+    reveal_at=(datetime, ...),
+    stage=(_Stage, _STAGE),
+    is_owner=(Literal[False], ...),
+)
 _InviteSeason = create_model(
     "InviteSeason",
     __config__=CLOSED,
@@ -173,7 +192,7 @@ _SeasonResult = create_model("SeasonResult", __config__=CLOSED, season=(_SeasonD
 _SeasonPage = create_model(
     "SeasonPage",
     __config__=CLOSED,
-    seasons=(list[_SeasonDetail], ...),
+    seasons=(list[_OwnedSeasonItem | _JoinedSeasonItem], ...),
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
 )
 _InviteResult = create_model("InviteResult", __config__=CLOSED, season=(_InviteSeason, ...))
@@ -339,6 +358,20 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
     }
 
 
+def _season_item(view: service._ListedSeason) -> dict[str, Any]:
+    """계약 `OwnedSeasonItem`(주인) 또는 `JoinedSeasonItem`(답한 시즌). 키는 각 모양뿐이다."""
+    if view.is_owner:
+        return {**_season_detail(view), "is_owner": True, "stage": view.stage}
+    return {
+        "invite_code": view.shown_invite_code,
+        "title": view.title,
+        "object_type": view.object_type,
+        "reveal_at": iso(view.reveal_at),
+        "stage": view.stage,
+        "is_owner": False,
+    }
+
+
 def invite_season(
     view: service.SeasonView, people_count: int, owner_nickname: str | None
 ) -> dict[str, Any]:
@@ -428,11 +461,11 @@ async def list_mine(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> tuple[list[service.SeasonView], bool] | str:
+    ) -> tuple[list[service._ListedSeason], bool] | str:
         if isinstance(page, str):
             return page
         limit, after = page
-        return await service.list_seasons(session, user_id, limit=limit, after=after)
+        return await service.list_seasons(session, user_id, limit=limit, after=after, now=now)
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
@@ -441,7 +474,7 @@ async def list_mine(request: Request) -> Response:
         return error(400, result)
     views, more = result
     cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
-    return JSONResponse({"seasons": [_season_detail(v) for v in views], "next_cursor": cursor})
+    return JSONResponse({"seasons": [_season_item(v) for v in views], "next_cursor": cursor})
 
 
 @seasons_router.get(

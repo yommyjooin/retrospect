@@ -7,7 +7,8 @@
   코드를 고른 요청이 있어도 트랜잭션이 깨지지 않고 다음 코드를 시도한다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`).
 - 이 모듈은 답 본문을 읽지 않는다. 시즌 응답에 답 수가 없다(contracts/seasons.md). 답 행은 "누가"
-  바꾸기(`change_visibility`)에서 남의 답이 있는지만 본다.
+  바꾸기(`change_visibility`)에서 남의 답이 있는지, 시즌 목록(`list_seasons`, #257)에서 내가 답한
+  시즌이 어디인지만 본다.
 - 공개일·"누가" 바꾸기(#172)는 시즌 행을 `FOR UPDATE`로 잠그는 문장에서 시즌과 질문을 함께 읽고, 그
   뒤에 `clock()`을 읽어 판단한다. 답 작성·답 목록(answers 기능)은 같은 시즌 행을 `FOR KEY SHARE`로
   잠그고 `reveal_at`·`visibility`·`owner_user_id`를 다시 읽는다. 그래서 바꾸기와 답 작성은 서로의
@@ -20,7 +21,7 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
@@ -45,6 +46,10 @@ _CREATE_WINDOW: Final = timedelta(seconds=86400)
 _CREATE_LIMIT: Final = 20
 _INVITE_CODE_ATTEMPTS: Final = 5
 _OPEN_BY_INVITE: Final = ("link", "public")
+# 시즌 단계(`GET /seasons`, #257).
+_STAGE_BEFORE_REVEAL: Final = "before_reveal"
+_STAGE_REVEALED: Final = "revealed"
+_STAGE_PAST: Final = "past"
 
 # 열람 범위("누가", #172). 이 API로 고를 수 있는 값은 링크 시즌과 혼자 시즌뿐이다.
 _LINK: Final = "link"
@@ -403,41 +408,76 @@ async def _views(
     stmt = _question_rows(ids, hide_reveal_text=hide_reveal_text)
     for q in (await session.execute(stmt)).all():
         questions[q.season_id].append(_QuestionView(q.id, q.position, q.text, q.answer_phase))
-    return [
-        SeasonView(
-            id=s.id,
-            title=s.title,
-            theme=s.theme,
-            object_type=s.object_type,
-            visibility=s.visibility,
-            reveal_at=s.reveal_at,
-            created_at=s.created_at,
-            invite_code=s.invite_code,
-            questions=tuple(questions[s.id]),
-            question_set=s.question_set,
-        )
-        for s in rows
-    ]
+    return [_view_row(s, tuple(questions[s.id])) for s in rows]
+
+
+def _view_row(s: Season, questions: tuple[_QuestionView, ...]) -> SeasonView:
+    return SeasonView(
+        id=s.id,
+        title=s.title,
+        theme=s.theme,
+        object_type=s.object_type,
+        visibility=s.visibility,
+        reveal_at=s.reveal_at,
+        created_at=s.created_at,
+        invite_code=s.invite_code,
+        questions=questions,
+        question_set=s.question_set,
+    )
+
+
+@dataclass(frozen=True)
+class _ListedSeason(SeasonView):
+    """`GET /seasons`의 항목 하나(#257). `is_owner`면 질문이 있는 `OwnedSeasonItem`, 아니면 질문이
+    비어 있는 `JoinedSeasonItem`(응답은 `JoinedSeasonItem` 키만 쓴다). `stage`는 시즌 단계."""
+
+    is_owner: bool = False
+    stage: str = _STAGE_BEFORE_REVEAL
+
+
+def _stage_of(season: Season, now: datetime) -> str:
+    """시즌 단계: 공개가 아니면 `before_reveal`, 공개 뒤 14일 안이면 `revealed`, 그 뒤 `past`."""
+    if not rules.is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at):
+        return _STAGE_BEFORE_REVEAL
+    return _STAGE_REVEALED if now < rules.past_season_at(season.reveal_at) else _STAGE_PAST
+
+
+def _listed_ids(user_id: uuid.UUID) -> Select[tuple[uuid.UUID]]:
+    """`user_id`가 주인이거나 답한 시즌의 id(중복 없음). 주인 인덱스와 답 `user_id` 인덱스로 각각
+    찾고 UNION으로 합친다(`OR EXISTS`로 쓰면 시즌을 모두 훑는다)."""
+    owned = select(Season.id).where(Season.owner_user_id == user_id)
+    answered = (
+        select(Question.season_id)
+        .join(Answer, Answer.question_id == Question.id)
+        .where(Answer.user_id == user_id)
+    )
+    ids = owned.union(answered).subquery()
+    return select(ids.c.id)
 
 
 async def list_seasons(
     session: AsyncSession,
-    owner_id: uuid.UUID,
+    user_id: uuid.UUID,
     *,
     limit: int,
     after: tuple[datetime, uuid.UUID] | None,
-) -> tuple[list[SeasonView], bool]:
-    """주인인 시즌 한 페이지와 뒤에 더 있는지. `created_at` 내림차순, 같으면 `id` 오름차순.
+    now: datetime,
+) -> tuple[list[_ListedSeason], bool]:
+    """내가 주인이거나 답한 시즌 한 페이지와 뒤에 더 있는지(#257). `created_at` 내림차순, 같으면
+    `id` 오름차순.
 
     `after`는 정렬 순서의 위치(커서)다. 그 위치 다음부터 `limit`개. 위치의 시즌이 지워졌어도 된다.
-    PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다.
+    PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다. 질문은 주인 시즌의
+    것만 읽는다(문장은 저장된 글).
     """
-    # 지운 시즌(#176)은 목록에 없고 `limit + 1`에도 세지 않는다. 주인 인덱스 범위를 읽고 힙에서
-    # 거른다(건너뛰는 행 = 그 주인의 지운 시즌 수).
-    stmt = select(Season).where(Season.owner_user_id == owner_id, Season.deleted_at.is_(None))
+    require_aware(now)
+    # 지운 시즌(#176)은 목록에 없고 `limit + 1`에도 세지 않는다.
+    stmt = select(Season).where(
+        Season.deleted_at.is_(None), Season.id.in_(_listed_ids(user_id).scalar_subquery())
+    )
     if after is not None:
         at, after_id = after
-        # 방향이 섞여 행 값 비교를 못 쓴다. `<=`는 인덱스 범위 조건으로 쓰이게 덧붙였다.
+        # 방향이 섞여 행 값 비교를 못 쓴다.
         stmt = stmt.where(
             Season.created_at <= at,
             or_(Season.created_at < at, Season.id > after_id),
@@ -445,7 +485,19 @@ async def list_seasons(
     stmt = stmt.order_by(Season.created_at.desc(), Season.id).limit(limit + 1)
     seasons = list((await session.scalars(stmt)).all())
     more = len(seasons) > limit
-    return await _views(session, seasons[:limit]), more
+    page = seasons[:limit]
+    owned = [s for s in page if s.owner_user_id == user_id]
+    owned_views = {v.id: v for v in await _views(session, owned)}
+    return [_listed(s, owned_views.get(s.id), now) for s in page], more
+
+
+def _listed(season: Season, owned: SeasonView | None, now: datetime) -> _ListedSeason:
+    view = owned if owned is not None else _view_row(season, ())
+    return _ListedSeason(
+        **{f.name: getattr(view, f.name) for f in fields(SeasonView)},
+        is_owner=owned is not None,
+        stage=_stage_of(season, now),
+    )
 
 
 async def get_season(
