@@ -3,7 +3,13 @@
 기능 밖에서는 여기서 내보내는 이름만 쓴다(server-foundation "기능 폴더").
 """
 
-from app.features.answers.api import AnswerDeps, IconDoc, answers_router, invite_answers_router
+from app.features.answers.api import (
+    AnswerDeps,
+    IconDoc,
+    answers_router,
+    diary_router,
+    invite_answers_router,
+)
 from app.features.answers.service import (
     AnswerView,
     Icon,
@@ -18,6 +24,7 @@ __all__ = [
     "Icon",
     "IconDoc",
     "answers_router",
+    "diary_router",
     "invite_answers_router",
     "lock_season_key",
     "people_count",

@@ -60,6 +60,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/me/delete", "post"): {"204", "400", "401", "403", "409", "429", "503"},
     ("/me/delete/kakao", "post"): {"204", "400", "401", "403", "409", "503"},
     # #76 3덩어리: `answer_locked`(409)가 없어졌다.
+    ("/me/diary", "get"): {"200", "400", "401", "503"},
     ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
     ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
     ("/client-reports", "post"): {"204"},
