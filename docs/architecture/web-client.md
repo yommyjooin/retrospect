@@ -86,7 +86,7 @@
   1. `/seasons`(`routes/seasons/+page.svelte`, 화면·데이터는 `features/season` `SeasonTab`·`list.ts`): 세션이 없으면 `/`(replaceState), 목록 `401`이면 `markLoggedOut()` 뒤 `/`(실패 문장 없음). `GET /seasons?limit=50`을 `next_cursor`가 `null`일 때까지 받고, 항목은 `is_owner`로 가른다. `stage`가 `past`인 시즌은 그리지 않는다(지난 시즌 구역은 [1/8 전]). 정렬은 `|reveal_at − 지금|` 오름차순, 같으면 받은 순서. 페이지 하나라도 실패하면 받은 카드를 버리고 실패 화면(`role=alert` + "다시 시도하기", 첫 페이지부터).
   2. 카드는 링크 하나(`/i/{invite_code}`), 접근 이름 "{시즌 이름}, {공개 칩}[, 내가 만듦]". 공개 칩은 "M월 D일 공개 예정"(한국 시간) 또는 `stage`가 `revealed`면 "공개 완료". 남은 날·사람 수·답 수·시즌 수와 "닫힘"은 그리지 않는다(서버에 닫힌 시즌 표시가 없다, #280). 빈 상태(주인·답한 시즌 없음, `past`만 있는 계정 포함)는 눈 마당 `Scene`(사람 없음, 누르는 곳 없음) + 말풍선 "답을 남기거나 만든 시즌이 여기에 모여요."
   3. "코드로 들어가기"는 같은 주소의 shallow 상태 `{code: true}`다(`App.PageState.code`, #211과 같은 상태). 기존 `CodeEntry`를 `onback`(←, `history.back()`)과 함께, "새 시즌 만들기" 없이 그리고, 시즌 탭(목록 상태·빈 상태)은 `hidden`으로 두어 ← 뒤에 다시 불러오지 않는다. 코드 화면이 열려 있는 동안 탭 제목은 "코드로 들어가기", 아래 탭은 숨는다.
-  4. 아래 탭: `lib/ui/TabBar` + 목록 한 곳 `routes/app-tabs.ts`(`APP_TABS`). 웹에 화면이 있는 탭만 넣는다(지금 "시즌"뿐. 다이어리 #281·더보기 화면이 생기면 더한다).
+  4. 아래 탭: `lib/ui/TabBar` + 목록 한 곳 `routes/app-tabs.ts`(`APP_TABS`). 웹에 화면이 있는 탭만 넣는다(순서 다이어리 `/diary`·시즌 `/seasons`·더보기 `/more/delete`, 글자는 `diaryMessages.tab*`). 다이어리 화면도 같은 목록을 쓴다. 새 탭은 화면이 생길 때 더한다.
   5. 탭 제목 "시즌 · Retrospect"(`screenNames.seasons`), 머리글 "참여 중". 경로 틀 `/seasons`가 클라이언트 보고(`routeTemplate`)의 라우트 id에 든다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
