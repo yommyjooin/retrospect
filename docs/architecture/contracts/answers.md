@@ -325,7 +325,7 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5. 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5, `GET /me/diary` 4(`contracts/diary.md`). 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
 
 ### `POST /invites/{code}/answers`
 
