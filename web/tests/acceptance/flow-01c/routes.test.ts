@@ -16,6 +16,7 @@ const ROUTE_IDS_BEFORE_211 = [
 	'/demo/sheet',
 	'/dev/kakao',
 	'/dev/scene',
+	'/diary', // #281 다이어리
 	'/i/[code]',
 	'/i/[code]/manage',
 	'/more/delete',

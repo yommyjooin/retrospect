@@ -375,6 +375,10 @@ jobs:
           for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 다이어리(#281)
+          for f in entry list actions refusals principles; do
+            grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)

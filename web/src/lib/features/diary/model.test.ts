@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+import {
+	deleteLine,
+	dayLabel,
+	findAnswer,
+	isLastVisible,
+	mergeSeasons,
+	patchAnswer,
+	removeAnswer,
+	rowsOf,
+	showsPrivateTag,
+	type DiaryAnswer,
+	type DiarySeason
+} from './model';
+import { messages } from './messages';
+
+const ans = (id: string, isPrivate = false): DiaryAnswer => ({
+	id,
+	questionId: `q-${id}`,
+	questionText: `질문 ${id}`,
+	phase: 'before_reveal',
+	body: `본문 ${id}`,
+	createdAt: '2026-12-08T16:30:00Z',
+	isPrivate
+});
+const season = (id: string, answers: DiaryAnswer[], o: Partial<DiarySeason> = {}): DiarySeason => ({
+	id,
+	title: `시즌 ${id}`,
+	revealAt: '2026-12-25T10:00:00Z',
+	revealed: false,
+	isSolo: false,
+	isDeleted: false,
+	answers,
+	...o
+});
+
+describe('mergeSeasons', () => {
+	it('keeps server order and skips ids already shown', () => {
+		const a = season('a', [ans('1')]);
+		const b = season('b', [ans('2')]);
+		const c = season('c', [ans('3')]);
+		expect(mergeSeasons([a, b], [b, c]).map((s) => s.id)).toEqual(['a', 'b', 'c']);
+	});
+	it('keeps the first copy when the same season comes again', () => {
+		const first = season('a', [ans('1')]);
+		const again = season('a', [ans('1'), ans('2')]);
+		expect(mergeSeasons([first], [again])[0]).toBe(first);
+	});
+});
+
+describe('rowsOf', () => {
+	it('follows the branch table', () => {
+		expect(rowsOf(season('a', []), ans('1'))).toEqual(['edit', 'private', 'delete']);
+		expect(rowsOf(season('a', []), ans('1', true))).toEqual(['edit', 'leave_again', 'delete']);
+		expect(rowsOf(season('a', [], { isSolo: true }), ans('1', true))).toEqual(['edit', 'delete']);
+		expect(rowsOf(season('a', [], { isDeleted: true }), ans('1'))).toEqual(['delete']);
+		expect(rowsOf(season('a', [], { isDeleted: true, isSolo: true }), ans('1', true))).toEqual(['delete']);
+	});
+});
+
+describe('isLastVisible', () => {
+	const open = { revealed: true };
+	it('is true for the only visible answer after reveal', () => {
+		const a = ans('1');
+		expect(isLastVisible(season('s', [a, ans('2', true)], open), a)).toBe(true);
+	});
+	it('is false with two visible answers', () => {
+		const a = ans('1');
+		expect(isLastVisible(season('s', [a, ans('2')], open), a)).toBe(false);
+	});
+	it('is false before reveal, in solo and deleted seasons, and for private answers', () => {
+		const a = ans('1');
+		expect(isLastVisible(season('s', [a]), a)).toBe(false);
+		expect(isLastVisible(season('s', [a], { ...open, isSolo: true }), a)).toBe(false);
+		expect(isLastVisible(season('s', [a], { ...open, isDeleted: true }), a)).toBe(false);
+		const p = ans('2', true);
+		expect(isLastVisible(season('s', [p], open), p)).toBe(false);
+	});
+});
+
+describe('deleteLine', () => {
+	it('says you leave the people only for a linked, unrevealed season with one answer', () => {
+		expect(deleteLine(season('s', [ans('1')]))).toBe(messages.deleteLineLast);
+		expect(deleteLine(season('s', [ans('1'), ans('2')]))).toBe(messages.deleteLine);
+		expect(deleteLine(season('s', [ans('1')], { revealed: true }))).toBe(messages.deleteLine);
+		expect(deleteLine(season('s', [ans('1')], { isSolo: true }))).toBe(messages.deleteLine);
+		expect(deleteLine(season('s', [ans('1')], { isDeleted: true }))).toBe(messages.deleteLine);
+	});
+});
+
+describe('showsPrivateTag', () => {
+	it('hides the tag in solo seasons', () => {
+		expect(showsPrivateTag(season('s', []), ans('1', true))).toBe(true);
+		expect(showsPrivateTag(season('s', [], { isSolo: true }), ans('1', true))).toBe(false);
+		expect(showsPrivateTag(season('s', []), ans('1'))).toBe(false);
+	});
+});
+
+describe('list updates', () => {
+	const list = [season('a', [ans('1'), ans('2')]), season('b', [ans('3')])];
+	it('patchAnswer changes only that answer', () => {
+		const next = patchAnswer(list, '2', { body: '새 글', isPrivate: true });
+		expect(findAnswer(next, '2')?.answer).toMatchObject({ body: '새 글', isPrivate: true, createdAt: '2026-12-08T16:30:00Z' });
+		expect(findAnswer(next, '1')?.answer.body).toBe('본문 1');
+	});
+	it('removeAnswer drops the bundle with its last answer', () => {
+		expect(removeAnswer(list, '1').map((s) => s.answers.length)).toEqual([1, 1]);
+		expect(removeAnswer(list, '3').map((s) => s.id)).toEqual(['a']);
+	});
+});
+
+describe('dayLabel', () => {
+	const now = new Date('2026-12-11T01:00:00Z');
+	it('uses Seoul time and drops the year in the current year', () => {
+		expect(dayLabel('2026-12-08T16:30:00Z', now)).toBe('12월 9일');
+	});
+	it('adds the year for another year', () => {
+		expect(dayLabel('2025-11-20T03:00:00Z', now)).toBe('2025년 11월 20일');
+	});
+});
