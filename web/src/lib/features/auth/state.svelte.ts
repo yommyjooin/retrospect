@@ -120,6 +120,11 @@ export function markProfile(nickname: string, icon: IconWire): void {
 	auth.icon = icon;
 }
 
+/** 닉네임을 바꿨다(PUT /me/nickname 200, #283): 아이콘은 그대로 두고 닉네임만 응답 값으로 */
+export function markNickname(nickname: string): void {
+	auth.nickname = nickname;
+}
+
 /** 로그아웃: 서버 세션을 끝내고 이 기기의 쓰던 글을 지운다(D-8). 화면(더보기)은 다음 이슈 */
 export async function logout(): Promise<void> {
 	const api = await startSession();
