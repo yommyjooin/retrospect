@@ -610,13 +610,31 @@
             ],
             "description": "공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null",
             "title": "Text"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "past",
+                  "present",
+                  "future"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null",
+            "title": "Zone"
           }
         },
         "required": [
           "id",
           "position",
           "text",
-          "answer_phase"
+          "answer_phase",
+          "zone"
         ],
         "title": "InviteSeasonQuestion",
         "type": "object"
@@ -646,7 +664,7 @@
             "type": "string"
           },
           "stage": {
-            "description": "시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)",
+            "description": "시즌 단계. 공개 전, 공개 뒤 전환 시각 전, 그 뒤(지난 시즌)",
             "enum": [
               "before_reveal",
               "revealed",
@@ -871,7 +889,7 @@
             "type": "boolean"
           },
           "past_season_at": {
-            "description": "지난 시즌 전환 시각 = reveal_at + 14일",
+            "description": "지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)",
             "format": "date-time",
             "title": "Past Season At",
             "type": "string"
@@ -901,7 +919,7 @@
             "type": "string"
           },
           "stage": {
-            "description": "시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)",
+            "description": "시즌 단계. 공개 전, 공개 뒤 전환 시각 전, 그 뒤(지난 시즌)",
             "enum": [
               "before_reveal",
               "revealed",
@@ -974,9 +992,9 @@
             "type": "string"
           },
           "questions": {
-            "description": "2단계에 미리 채우는 공개 전 질문, 순서대로",
+            "description": "2단계에 미리 채우는 공개 전 질문, 순서대로(구역 순위가 줄지 않는다)",
             "items": {
-              "type": "string"
+              "$ref": "#/components/schemas/QuestionSetQuestion"
             },
             "title": "Questions",
             "type": "array"
@@ -1001,6 +1019,31 @@
           "reveal_question"
         ],
         "title": "QuestionSetOption",
+        "type": "object"
+      },
+      "QuestionSetQuestion": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "zone": {
+            "description": "질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null",
+            "enum": [
+              "past",
+              "present",
+              "future"
+            ],
+            "title": "Zone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "zone"
+        ],
+        "title": "QuestionSetQuestion",
         "type": "object"
       },
       "QuestionSummary": {
@@ -1112,7 +1155,7 @@
             "type": "boolean"
           },
           "past_season_at": {
-            "description": "지난 시즌 전환 시각 = reveal_at + 14일",
+            "description": "지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)",
             "format": "date-time",
             "title": "Past Season At",
             "type": "string"
@@ -1285,6 +1328,23 @@
           "text": {
             "title": "Text",
             "type": "string"
+          },
+          "zone": {
+            "anyOf": [
+              {
+                "enum": [
+                  "past",
+                  "present",
+                  "future"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null",
+            "title": "Zone"
           }
         },
         "required": [
@@ -1292,6 +1352,7 @@
           "position",
           "text",
           "answer_phase",
+          "zone",
           "archived",
           "has_answers"
         ],
@@ -3899,6 +3960,22 @@
                             },
                             "text": {
                               "type": "string"
+                            },
+                            "zone": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "past",
+                                    "present",
+                                    "future"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "공개 전 질문의 구역. 없거나 null이면 present. 공개 전 질문을 배열 순서대로 늘어놓았을 때 구역 순위가 줄면 안 된다"
                             }
                           },
                           "required": [
@@ -4394,6 +4471,125 @@
         "summary": "Close Season"
       }
     },
+    "/seasons/{season_id}/past-season-at": {
+      "put": {
+        "operationId": "change_past_season_at_seasons__season_id__past_season_at_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "season_id",
+            "required": true,
+            "schema": {
+              "title": "Season Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "past_season_at": {
+                    "description": "UTC 오프셋 포함 ISO 8601. 공개일 + 1일 이상, 공개일 + 90일 이하, 지금 + 1시간 이상",
+                    "format": "date-time",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "past_season_at"
+                ],
+                "title": "PastSeasonAtChange",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeasonResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_past_season_at`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`season_past`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Change Past Season At"
+      }
+    },
     "/seasons/{season_id}/questions": {
       "post": {
         "operationId": "add_question_seasons__season_id__questions_post",
@@ -4416,6 +4612,22 @@
                   "text": {
                     "description": "앞뒤 공백을 지운 1-100자",
                     "type": "string"
+                  },
+                  "zone": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "past",
+                          "present",
+                          "future"
+                        ],
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "없거나 null이면 present. 그 구역의 맨 끝에 놓인다"
                   }
                 },
                 "required": [
@@ -4447,7 +4659,7 @@
                 }
               }
             },
-            "description": "`invalid_body`, `invalid_question_text`"
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, `invalid_zone_index`"
           },
           "401": {
             "content": {
@@ -4634,13 +4846,26 @@
           "content": {
             "application/json": {
               "schema": {
-                "description": "`text`, `archived` 중 정확히 하나",
+                "description": "키 묶음이 정확히 `{text}`, `{archived}`, `{zone}`, `{text, zone}`, `{zone_index}` 중 하나",
                 "properties": {
                   "archived": {
                     "type": "boolean"
                   },
                   "text": {
                     "type": "string"
+                  },
+                  "zone": {
+                    "enum": [
+                      "past",
+                      "present",
+                      "future"
+                    ],
+                    "type": "string"
+                  },
+                  "zone_index": {
+                    "description": "구역 안 자리(1부터)",
+                    "minimum": 1,
+                    "type": "integer"
                   }
                 },
                 "title": "SeasonQuestionChange",
@@ -4669,7 +4894,7 @@
                 }
               }
             },
-            "description": "`invalid_body`, `invalid_question_text`"
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, `invalid_zone_index`"
           },
           "401": {
             "content": {

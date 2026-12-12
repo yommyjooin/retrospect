@@ -130,7 +130,13 @@ async def seed_season(
         ):
             await conn.execute(
                 insert(Question).values(
-                    id=qid, season_id=sid, text=f"질문 {pos}", position=pos, answer_phase=phase
+                    id=qid,
+                    season_id=sid,
+                    text=f"질문 {pos}",
+                    position=pos,
+                    answer_phase=phase,
+                    # #295: 공개 전 질문 행은 구역이 있어야 한다(CHECK). 공개일 질문은 NULL.
+                    zone="present" if phase == BEFORE_PHASE else None,
                 )
             )
     return SeasonSeed(sid, reveal_at, qids[0], qids[1], qids[2], owner)

@@ -63,7 +63,7 @@ def edit(m: Manage, w: MW, i: int, text: object) -> Any:
         {"archived": 0},
         {"archived": "true"},
         {"archived": []},
-        {"zone": "x"},
+        {"position": 2},
     ],
     ids=["none", "both-true", "both-false", "null", "one", "zero", "string", "list", "other-key"],
 )

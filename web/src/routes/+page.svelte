@@ -3,15 +3,17 @@
   - 세션 확인 중(GET /auth/me 응답 전, 최대 20초): 바탕만. 로그인한 사람에게 첫 화면이 한 번도 그려지지 않게 한다. 20초가 넘으면 처음 온 사람.
   - 처음 온 사람(401·응답 없음·5xx·시간 초과): 웹 첫 주소 화면(Landing). "코드로 들어가기"는 같은 주소의 shallow 상태 code로 코드 화면(←, "새 시즌 만들기" 없음).
     링크 오류 화면의 "코드로 들어가기"는 상태 code(값 link-error)를 넣어 보내 코드 화면이 바로 열린다(그때 ←는 기록을 바꿔 넣는다. 그 밖에는 history.back()).
-  - 로그인한 사람: 코드로 들어가기 + 보조 "새 시즌 만들기". 시즌 목록으로 보내지 않는다(Q1-211b).
-  로그인 시트(번호 로그인은 번호 입력부터, purpose 'login')는 기록 하나다(pushState로 열고 history.back()으로 닫는다). 끝나면 시트를 닫고 토스트 "로그인했어요".
+  - 로그인한 사람(#261): 이 화면은 그리지 않는다. /seasons로 replace한다(기록에 `/`를 남기지 않는다). 그때까지는 바탕만.
+    #211의 임시 화면(코드 화면 + "새 시즌 만들기")과 Q1-211b는 없어졌다.
+  로그인 시트(번호 로그인은 번호 입력부터, purpose 'login')는 기록 하나다(pushState로 열고 history.back()으로 닫는다). 끝나면 시트를 닫고(history.back) /seasons로 replace + 토스트 "로그인했어요"(토스트는 시즌 탭이 그린다, #261).
   닫는 동안(history.back 처리 전)은 바탕만 그려 뒤로 가기가 끝난 단계를 다시 열지 않게 한다.
   "새 시즌 만들기"(#171): 로그인했고 닉네임이 있으면 /seasons/new. 아니면 만들기용 로그인 시트(한 줄 12-06 8차 11)를 열고, 끝나면 /seasons/new.
   /seasons/new가 보낸 시트는 그 기록을 바꿔 넣은 것이라 닫을 때 상태만 지운다.
   카카오(#30, #211): 돌아온 주소가 넘긴 결과(takeKakaoRootHandoff)로 잇는다. 동작이 login이면(다른 브라우저로 돌아와 기록이 없을 때도):
-  로그인 + 닉네임 있음 → 코드 화면 + 토스트, 닉네임 전 → 닉네임 짓기 시트, 취소 → 웹 첫 주소 화면(문장 없음), 실패 → 웹 첫 주소 화면 + 카카오 실패 문장.
+  로그인 + 닉네임 있음 → /seasons + 토스트, 닉네임 전 → 닉네임 짓기 시트(이 `/` 위에 연다, #261 정함), 취소 → 웹 첫 주소 화면(문장 없음), 실패 → 웹 첫 주소 화면 + 카카오 실패 문장.
   동작이 create면: 로그인 + 닉네임 있음 → /seasons/new, 닉네임 전 → 만들기용 닉네임 짓기, 취소 → 시트(문장 없음), 실패 → 시트 + 카카오 실패 문장.
-  다른 탭에서 로그인하면(auth.tabLogins) 열린 로그인 시트를 닫는다(토스트 없음).
+  다른 탭에서 로그인하면(auth.tabLogins) 열린 로그인 시트를 닫고 /seasons로 간다(토스트 없음).
+  닉네임 짓기 ×: 로그인된 채 시트를 닫고 /seasons로(토스트 없음).
 -->
 <script lang="ts">
 	import { pageTitle, SERVICE_NAME, screenNames } from '#lib/ui/page-title.js';
@@ -23,7 +25,6 @@
 		Landing,
 		LoginSheet,
 		SESSION_CHECK_TIMEOUT_MS,
-		checkSession,
 		showLoginNotice,
 		takeKakaoRootHandoff
 	} from '#lib/features/auth/index.js';
@@ -45,15 +46,11 @@
 	let createKakaoFailed = $state(!fromLogin && handoff?.kind === 'failed');
 
 	const login = $derived(page.state.login);
-	/** 로그인했던 탭이 로그아웃·계정 삭제로 바뀌면 남은 code 상태를 버린다(웹 첫 주소 화면, 칸 값은 새로 시작) */
-	let codeDropped = $state(false);
-	const codeOpen = $derived(page.state.code !== undefined && !codeDropped);
+	const codeOpen = $derived(page.state.code !== undefined);
 	const view = $derived(
-		closing || (auth.status === 'unknown' && !timedOut)
+		closing || auth.status === 'in' || (auth.status === 'unknown' && !timedOut)
 			? 'wait'
-			: auth.status === 'in'
-				? 'signed-in'
-				: codeOpen
+			: codeOpen
 					? 'guest-code'
 					: 'landing'
 	);
@@ -71,17 +68,6 @@
 		return () => clearTimeout(timer);
 	});
 
-	// 아래 알림 effect보다 먼저 돌아야 로그아웃 순간에 코드 화면을 거쳐 알림이 나가지 않는다
-	let wasIn = false;
-	$effect(() => {
-		const isIn = auth.status === 'in';
-		if (wasIn && !isIn && page.state.code !== undefined) {
-			codeDropped = true;
-			void replaceState('', {});
-		}
-		wasIn = isIn;
-	});
-
 	// 화면 이동 알림(#277): 로그인 화면 ↔ 코드 화면이 바뀔 때만 화면 이름을 읽는다. 처음 열 때·시트·로그인 뒤·다른 탭은 알리지 않는다
 	let announce = $state('');
 	let lastView: typeof view | null = null;
@@ -89,7 +75,7 @@
 	$effect(() => {
 		const v = view;
 		if (v === 'wait') return;
-		const swapped = lastView !== null && lastView !== v && lastView !== 'signed-in' && v !== 'signed-in';
+		const swapped = lastView !== null && lastView !== v;
 		lastView = v;
 		if (!swapped) return;
 		// 줄을 비웠다가 다음 틱에 채운다: 같은 글자도 DOM이 바뀌어 스크린리더가 다시 읽는다
@@ -100,6 +86,13 @@
 		announceTimer = setTimeout(() => (announce = text), 0);
 	});
 
+	/** 로그인한 사람은 /seasons로(replace). 로그인 시트가 열려 있는 동안(닉네임 짓기·끝 처리)과 /seasons/new로 가는 중에는 기다린다 */
+	let leaving = false;
+	function toSeasonTab() {
+		if (leaving) return;
+		leaving = true;
+		void goto(resolve('/seasons'), { replaceState: true });
+	}
 	$effect(() => {
 		if (closing && !login) closing = false;
 	});
@@ -109,6 +102,7 @@
 		if (!o || o.kind === 'already') return;
 		if (o.action.kind === 'create') {
 			if (o.kind === 'in' && o.nickname) {
+				leaving = true;
 				void goto(resolve('/seasons/new'), { replaceState: true });
 				return;
 			}
@@ -117,6 +111,11 @@
 			if (o.nickname) showLoginNotice();
 			else openSheet({ start: 'nickname', purpose: 'login' });
 		}
+	});
+
+	// 위 두 effect(handoff)보다 뒤에 둔다: 시즌 만들기 쪽 이동이 먼저 정해져야 한다
+	$effect(() => {
+		if (auth.status === 'in' && !login && !closing && !pushed) toSeasonTab();
 	});
 
 	// 다른 탭의 로그인을 따라갔다: 열린 로그인 시트는 닫는다(이미 로그인됐다)
@@ -138,7 +137,6 @@
 	}
 
 	function openCode() {
-		codeDropped = false;
 		void pushState('', { code: true });
 	}
 
@@ -146,15 +144,6 @@
 	function closeCode() {
 		if (page.state.code === 'link-error') void replaceState('', {});
 		else history.back();
-	}
-
-	async function newSeason() {
-		await checkSession();
-		if (auth.status === 'in' && auth.nickname !== null) {
-			await goto(resolve('/seasons/new'));
-			return;
-		}
-		openSheet({ start: auth.status === 'in' ? 'nickname' : 'intro', purpose: 'create' });
 	}
 
 	function closeSheet() {
@@ -168,6 +157,7 @@
 	function done() {
 		if (login?.purpose === 'create') {
 			pushed = false;
+			leaving = true;
 			void goto(resolve('/seasons/new'), { replaceState: true });
 			return;
 		}
@@ -189,9 +179,6 @@
 	<Landing onphone={openPhone} oncode={openCode} kakaoFailed={landingKakaoFailed} covered={login !== undefined} />
 {:else if view === 'guest-code'}
 	<CodeEntry onback={closeCode} />
-{:else if view === 'signed-in'}
-	<!-- 임시, #261에서 시즌 탭으로 바뀜 -->
-	<CodeEntry oncreate={newSeason} />
 {:else}
 	<Loading background={SKY} />
 {/if}

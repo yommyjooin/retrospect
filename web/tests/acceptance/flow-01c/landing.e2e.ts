@@ -22,6 +22,7 @@ import {
 	expectBackdropOnly,
 	expectGuestCodeScreen,
 	expectLanding,
+	expectSeasonTab,
 	kakaoLogin,
 	newSeason,
 	pathOf,
@@ -200,7 +201,8 @@ test.describe('session check', () => {
 		await expectLanding(page);
 	});
 
-	test('pending_session_check_then_logged_in_draws_the_code_screen_not_the_landing', async ({ page }) => {
+	// #261 PM 정리 1: 세션 확인 중에는 바탕만, 로그인됨이면 시즌 탭(`/seasons`)
+	test('pending_session_check_then_logged_in_goes_to_the_season_tab_not_the_landing', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		const gate = api.hold('GET /auth/me');
 		await page.goto('/');
@@ -208,9 +210,7 @@ test.describe('session check', () => {
 		await page.waitForTimeout(1_000);
 		await expectBackdropOnly(page);
 		gate.release();
-		await expect(codeField(page)).toBeVisible();
-		await expect(newSeason(page)).toBeVisible();
-		await expect(phoneLogin(page)).toHaveCount(0);
+		await expectSeasonTab(page);
 	});
 
 	for (const [id, reply] of [

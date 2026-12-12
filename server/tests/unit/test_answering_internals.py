@@ -397,7 +397,7 @@ def test_lock_keys_are_int4_and_namespaces_differ() -> None:
         ({"text": "질문"}, seasons_service._NewQuestion("질문")),
         (
             {"text": "질문", "answer_phase": "after_reveal", "x": 1},
-            seasons_service._NewQuestion("질문", "after_reveal"),
+            seasons_service._NewQuestion("질문", "after_reveal", None),
         ),
         ({"text": "질문", "answer_phase": None}, None),
         ({"text": "질문", "answer_phase": True}, None),

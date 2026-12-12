@@ -6,7 +6,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import (
     BigInteger,
@@ -18,6 +18,7 @@ from sqlalchemy import (
     Identity,
     Index,
     Integer,
+    Interval,
     LargeBinary,
     Text,
     UniqueConstraint,
@@ -27,6 +28,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.engine.default import DefaultExecutionContext
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -40,6 +42,17 @@ BODY_MAX = 2000
 
 # 답 계약(contracts/answers.md "데이터"). 이 모듈은 계약 모듈이라 새 이름은 밑줄로 둔다.
 _ANSWER_PHASES = ("before_reveal", "after_reveal")
+# 질문 구역(#295). 순서가 구역 순위다(지난날 0, 오늘 1, 다가올 날 2).
+_QUESTION_ZONES = ("past", "present", "future")
+_PAST_SEASON_INTERVAL_DEFAULT = timedelta(days=14)
+
+
+def _zone_default(context: DefaultExecutionContext) -> str | None:
+    """ORM으로 질문을 만들 때 `zone`을 생략하면: 공개 전 질문 "present", 공개 뒤 질문 NULL."""
+    params = context.get_current_parameters()  # type: ignore[no-untyped-call]
+    phase = params.get("answer_phase", "before_reveal")
+    return "present" if phase == "before_reveal" else None
+
 
 # 시즌을 만들 때 고른 질문 세트(contracts/seasons.md "데이터" `Season.question_set`, #172).
 # 마이그레이션 0012가 같은 값을 고정해 가진다.
@@ -210,6 +223,14 @@ class Season(Base):
     roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     # #280, 0016: 닫은 시각(`clock()`). NULL = 열린 시즌. 닫기가 채우고 다시 열기가 NULL로 되돌린다.
     closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #330, 0017: 지난 시즌 전환 간격(1일~90일). `past_season_at` = `reveal_at` + 이 값. 더하기는
+    # 파이썬에서만 한다(SQL에서 timestamptz + interval은 세션 TimeZone에 따라 달라진다).
+    past_season_interval: Mapped[timedelta] = mapped_column(
+        Interval(),
+        nullable=False,
+        default=_PAST_SEASON_INTERVAL_DEFAULT,
+        server_default=text("'14 days'::interval"),
+    )
 
 
 @event.listens_for(Season, "init")
@@ -225,7 +246,12 @@ def _fill_invite_code(target: Season, args: tuple[object, ...], kwargs: dict[str
 class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
-        UniqueConstraint("season_id", "position"),
+        # `DEFERRABLE INITIALLY IMMEDIATE`(#295, 0017): 지연 가능 UNIQUE는 검사를 문장 끝에 한다.
+        # 그래서 `position`을 다시 매기는 한 문장 `UPDATE`가 중간에 겹쳐도 막히지 않는다.
+        # 검사를 커밋까지
+        # 미루지는 않는다(`INITIALLY IMMEDIATE`). `alembic check`는 이 속성을 비교하지 않으므로
+        # `tests/unit/test_zone_interval_schema.py`가 `pg_constraint`로 확인한다.
+        UniqueConstraint("season_id", "position", deferrable=True, initially="IMMEDIATE"),
         # 질문 행 상한(#280, 0016): 더하기·지우기를 되풀이해도 행이 끝없이 쌓이지 않는다.
         CheckConstraint("position >= 1 AND position <= 200", name="position_range"),
         CheckConstraint(
@@ -235,6 +261,14 @@ class Question(Base):
         CheckConstraint(
             "answer_phase IN ({})".format(", ".join(f"'{p}'" for p in _ANSWER_PHASES)),
             name="answer_phase_allowed",
+        ),
+        # #295, 0017: 공개 전 질문은 구역 셋 중 하나, 공개 뒤 질문(공개일 질문)은 구역 없음.
+        CheckConstraint(
+            "(answer_phase = 'before_reveal' AND zone IS NOT NULL AND zone IN ({})) "
+            "OR (answer_phase = 'after_reveal' AND zone IS NULL)".format(
+                ", ".join(f"'{z}'" for z in _QUESTION_ZONES)
+            ),
+            name="zone_by_phase",
         ),
     )
 
@@ -246,6 +280,14 @@ class Question(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     answer_phase: Mapped[str] = mapped_column(
         Text, nullable=False, default="before_reveal", server_default="before_reveal"
+    )
+    # #295, 0017: 구역. 공개 전 질문은 "past"·"present"·"future"(기본 "present"), 공개 뒤 질문은
+    # NULL(`_zone_default`). `server_default`는 "present"다.
+    zone: Mapped[str | None] = mapped_column(
+        Text().evaluates_none(),
+        nullable=True,
+        default=_zone_default,
+        server_default="present",
     )
     # #280, 0016: "visible"(보이는 질문), "archived"(보관), "deleted"(지움, 행·글·답은 남는다).
     state: Mapped[str] = mapped_column(

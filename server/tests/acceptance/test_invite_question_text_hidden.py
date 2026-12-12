@@ -73,7 +73,7 @@ def after_text() -> str:
 
 def shown(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """`InviteSeason` 질문 항목의 키만 남긴다(#280: `SeasonDetail` 질문에는 키가 둘 더 있다)."""
-    keys = ("id", "position", "text", "answer_phase")
+    keys = ("id", "position", "text", "answer_phase", "zone")  # #295 `zone`
     return [{k: q[k] for k in keys} for q in questions]
 
 

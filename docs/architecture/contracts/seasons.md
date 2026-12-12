@@ -6,15 +6,15 @@
 - 상태: 확정
 - 관련 기능(features.json id): `season-create`
 - 관련 요구사항: `docs/product/requirements/season-create.md`
-- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #257(시즌 목록에 답한 시즌), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기)
+- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #257(시즌 목록에 답한 시즌), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기), #295(질문 구역과 구역 안 순서 바꾸기), #330(지난 시즌 전환 간격)
 - 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
 
 ## 범위
 
-- 다루는 것: 시즌 만들기, 내 시즌 목록·상세, 초대 코드로 시즌 열기(로그인 없이), 초대 코드 형식, 계정당 생성 횟수 제한, 시즌 만들기 선택지(질문 세트, 기본 공개 시각), 열람 범위("누가") 바꾸기, 공개일 바꾸기(#172), 시즌 관리(#280: 시즌 이름 고치기, 질문 더하기·고치기·보관·다시 보이기·지우기, 시즌 닫기·다시 열기, 시즌 지우기).
+- 다루는 것: 시즌 만들기, 내 시즌 목록·상세, 초대 코드로 시즌 열기(로그인 없이), 초대 코드 형식, 계정당 생성 횟수 제한, 시즌 만들기 선택지(질문 세트, 기본 공개 시각), 열람 범위("누가") 바꾸기, 공개일 바꾸기(#172), 시즌 관리(#280: 시즌 이름 고치기, 질문 더하기·고치기·보관·다시 보이기·지우기, 시즌 닫기·다시 열기, 시즌 지우기), 질문 구역과 구역 안 순서 바꾸기(#295), 지난 시즌 전환 간격 바꾸기(#330).
 - 주인 없는 시즌(`owner_user_id`가 `NULL`, 계정 삭제로 생김)의 동작: `contracts/accounts-delete.md` "삭제 뒤의 동작".
 - 질문 종류(공개 전 질문·공개 뒤 질문)는 `contracts/answers.md` "seasons 계약에 더하는 것"이 이 문서의 질문 규칙에 더해진다(이슈 #18).
-- 다루지 않는 것: 질문 구역(`zone`)과 질문 순서 바꾸기(#280 후속), 참여자의 질문 보태기와 보탠 사람 표시(5절, 다음 작업), 관리 화면의 함께한 사람 목록(answers 계약 `participants`를 쓴다), 테마 고치기, 지난 시즌 전환 시각 바꾸기(flows.md ❓Q9-1, 공개일을 바꿀 때 주인이 바꾼 전환일은 ❓Q6-10, 1/8 전), 색 테마(운영 설정, 사용자 칸 없음, 12-06 11차), n일 챌린지 질문(로드맵 22), 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 초대 링크의 웹 주소 형식, IP별 제한.
+- 다루지 않는 것: 참여자의 질문 보태기와 보탠 사람 표시(5절, 다음 작업), 관리 화면의 함께한 사람 목록(answers 계약 `participants`를 쓴다), 테마 고치기, 지난 시즌으로 넘어간 뒤 되돌리기(flows 9절 Q9-1: 되돌리지 않는다), 색 테마(운영 설정, 사용자 칸 없음, 12-06 11차), n일 챌린지 질문(로드맵 22), 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 초대 링크의 웹 주소 형식, IP별 제한.
 
 ## 실행 환경
 
@@ -50,7 +50,7 @@
 - 한 번 정해진 `invite_code`는 이 계약의 어떤 엔드포인트로도 바뀌지 않는다.
 - `Season.question_set: str` (#172) — NOT NULL, CHECK로 `"year_end"`, `"n_day_challenge"`, `"relationship"`, `"custom"` 중 하나. ORM 기본값과 DB `server_default`는 `"custom"`. ORM으로 `Season`을 만들 때 `question_set`을 생략하면 `"custom"`이고, `question_set=None`을 명시하면 채우지 않는다(NOT NULL 위반 → `IntegrityError`, `invite_code`와 같다). `"n_day_challenge"`는 지금 API로는 생기지 않지만 로드맵 22를 위해 CHECK에 둔다. 마이그레이션 `0012`(리비전 id `"0012"`, `down_revision` `"0011"`. #76 3덩어리의 `0011`이 먼저 들어가 번호를 하나 미뤘다)은 이미 있는 행을 `"custom"`으로 채운다. `downgrade`는 열과 제약만 지운다(`0011` 상태로 돌아가고 다른 행·열은 그대로).
 - `question_set`을 저장하는 까닭: 시즌 관리·다이어리에서 이 시즌이 어느 세트로 시작했는지 보이고, n일 챌린지(로드맵 22, 하루에 한 질문씩 열림)가 시즌마다 세트를 알아야 하며, 질문 세트별 사용을 셀 수 있다. 지금 이 값을 읽는 화면 규칙은 없다.
-- 질문 보태기 마감·지난 시즌 전환 시각은 저장하지 않는다(`SeasonDetail`에서 `reveal_at`으로 계산).
+- 질문 보태기 마감은 저장하지 않는다(`SeasonDetail`에서 `reveal_at`으로 계산). 지난 시즌 전환 시각도 저장하지 않는다. 서버는 `reveal_at`과 전환 간격(`Season.past_season_interval`, 아래 "지난 시즌 전환 간격 (#330)")으로 계산한다.
 
 ### 지운 시즌 (#176, C-169b, 12-05·12-07 #169 대표 결정 "시즌을 지워도 각자의 다이어리에는 자기 답이 남는다")
 
@@ -64,7 +64,7 @@
 ## 공통
 
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`, `invalid_question_text`, `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer`, `unauthorized`, `forbidden`, `not_found`, `too_many_requests`, `unavailable`.
+- 오류 코드: `invalid_body`, `invalid_title`, `invalid_theme`, `invalid_questions`, `invalid_reveal_at`, `invalid_visibility`, `invalid_question_set`, `invalid_question_text`, `season_revealed`, `season_closed`, `season_past`, `others_answered`, `duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, `reveal_question`, `question_holds_last_visible_answer`, `invalid_zone`, `invalid_zone_index`, `invalid_past_season_at`, `unauthorized`, `forbidden`, `not_found`, `too_many_requests`, `unavailable`.
 - 인증("로그인")은 auth 계약의 `Authorization: Bearer <token>` 규칙과 같다. 세션 쿠키, CSRF `403`, CORS, 캐시 금지는 auth 계약 "웹 세션"을 따른다(#80). 실패하면 `401 {"error": "unauthorized"}` + `WWW-Authenticate: Bearer`. 어느 이유인지 구분할 수 없다.
 - 시각 필드(`reveal_at`, `created_at`, `contribute_closes_at`, `past_season_at`)는 ISO 8601 문자열이고 UTC 오프셋(`Z` 또는 `±HH:MM`)을 포함한다. 같은 시각(instant)이면 오프셋은 달라도 된다. 마이크로초까지 같은 시각이어야 한다.
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`)로 센다. "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음)이다.
@@ -84,7 +84,7 @@
   "question_set": "year_end" | "n_day_challenge" | "relationship" | "custom",  // 시즌을 만들 때 고른 질문 세트(#172). 기록일 뿐 질문을 바꾸지 않는다. 이 API로는 n_day_challenge가 생기지 않는다
   "reveal_at": str,
   "contribute_closes_at": str,  // 질문 보태기 마감 = reveal_at - 72시간(#172). 저장하지 않고 reveal_at에서 계산한다
-  "past_season_at": str,        // 지난 시즌 전환 시각 = reveal_at + 14일(#172). 저장하지 않고 reveal_at에서 계산한다
+  "past_season_at": str,        // 지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일). 저장하지 않고 계산한다
   "created_at": str,
   "invite_code": str ("XXXX-XXXX"),
   "questions": [{"id": str (UUID), "position": int, "text": str, "answer_phase": "before_reveal" | "after_reveal"}, ...]  // position 오름차순
@@ -110,7 +110,7 @@
 
 - 공개 전 공개일 질문 숨기기(#137, 12-05 대표 결정 F, flows.md C-36): 공개 전(`clock() < reveal_at`)에는 `answer_phase`가 `"after_reveal"`인 질문의 `text`가 `null`이다. 그 질문의 `id`, `position`, `answer_phase`는 그대로 준다. 공개(`clock() >= reveal_at`)부터는 `text`가 저장된 글이다. `"before_reveal"` 질문의 `text`는 공개 전후 모두 저장된 글이다. 보는 사람(로그인 여부, 시즌 주인·참여자 여부)과 상관없이 같다. 시즌 주인은 `SeasonDetail`(`GET /seasons`, `GET /seasons/{season_id}`, `POST /seasons` 응답)로 문장을 받는다. `SeasonDetail`의 `text`는 늘 저장된 글이다.
 - `InviteSeason`을 주는 요청(`GET /invites/{code}`, `contracts/answers.md` `GET /invites/{code}/summary`)이 공개 전이면, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 `"after_reveal"` 질문의 `text` 값이 없다(#137). 같은 글의 `"before_reveal"` 질문이 같은 시즌에 있으면 그 행의 글은 판정에서 뺀다.
-- `SeasonDetail`의 `contribute_closes_at`, `past_season_at`은 응답 시점의 `reveal_at`에서 계산한다. 공개일을 바꾸면(`PUT /seasons/{season_id}/reveal-at`) 두 값도 함께 바뀐다(12-05 Q6-7). 주인이 지난 시즌 전환 시각을 따로 정하는 기능이 생기면 `past_season_at`의 규칙은 그 계약에서 바꾼다(flows.md ❓Q6-10). 시즌 주인이 바꾸는 기능이 없는 지금은 늘 `reveal_at + 14일`이다.
+- `SeasonDetail`의 `contribute_closes_at`은 응답 시점의 `reveal_at`에서 계산한다. `past_season_at`은 응답 시점의 `reveal_at` + 전환 간격이다(#330, 아래 "지난 시즌 전환 간격 (#330)"). 공개일을 바꾸면(`PUT /seasons/{season_id}/reveal-at`) 두 값도 함께 바뀐다(12-05 Q6-7, Q6-10 B). 전환 간격은 그대로다.
 - `owner_nickname`은 응답 시점의 `User.nickname` 값 그대로다(저장된 정리 값). 주인이 닉네임을 바꾸면 그 뒤 요청부터 새 값이 나온다.
 - 시즌 주인 닉네임은 N1(남의 닉네임은 그 시즌 함께한 사람·시즌 주인에게만)의 유일한 예외다. 초대 말풍선("{주인}님이 회고에 초대했어요")에 쓴다. 로그인 전·함께하지 않은 사람에게도 준다(12-06 10차 대표 결정).
 
@@ -123,7 +123,7 @@
 - 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body` ② `title` ③ `theme` ④ `questions` ⑤ `reveal_at` ⑥ `visibility` ⑦ `question_set` ⑧ 생성 횟수. 앞 단계에서 걸리면 뒤는 보지 않는다. 인증(401)은 ①보다 먼저다.
 - `title`: 문자열이어야 한다. 앞뒤 공백을 제거한 값이 1–40자여야 한다. U+0000이 들어 있으면 안 된다. 어기면 `400 invalid_title`. 저장·응답은 공백을 제거한 값.
 - `theme`: 키가 없거나 `null`이면 테마 없음(`null`). 문자열이면 앞뒤 공백을 제거한다. 제거한 값이 빈 문자열이면 `null`로 저장한다. 1–40자면 그 값. 41자 이상, 문자열·`null`이 아닌 타입, U+0000 포함은 `400 invalid_theme`.
-- `questions`: 배열이어야 하고 길이 1–10. 항목은 문자열이거나 `contracts/answers.md`의 질문 객체다. 문자열 항목(객체는 `text`)은 앞뒤 공백을 제거한 값이 1–200자이고, U+0000이 없어야 한다. 하나라도 어기면 `400 invalid_questions`. 같은 글의 질문이 여러 개여도 된다. 저장할 때 배열 순서대로 `position` 1, 2, …, n을 준다. 질문 글은 공백을 제거한 값.
+- `questions`: 배열이어야 하고 길이 1–10. 항목은 문자열이거나 `contracts/answers.md`의 질문 객체다. 문자열 항목(객체는 `text`)은 앞뒤 공백을 제거한 값이 1–200자이고, U+0000이 없어야 한다. 하나라도 어기면 `400 invalid_questions`. 같은 글의 질문이 여러 개여도 된다. 저장할 때 배열 순서대로 `position` 1, 2, …, n을 준다. 질문 글은 공백을 제거한 값. 항목의 구역(`zone`) 규칙은 아래 "질문 구역과 순서 (#295)".
 - `reveal_at`: `YYYY-MM-DDTHH:MM:SS`, 선택적으로 `.` 뒤 1–6자리 소수 초, 그리고 `Z` 또는 `±HH:MM` 오프셋으로 끝나는 문자열이어야 한다(대문자 `T`, `Z`). 오프셋이 없거나, 날짜만 있거나, 문자열이 아니거나, 있을 수 없는 날짜·시각(윤초 `:60` 포함)이거나, 오프셋의 시가 `00`–`23`, 분이 `00`–`59`가 아니면(예: `+24:00`, `+12:60`, `+12:99`) `400 invalid_reveal_at`. 값은 `clock() < reveal_at <= clock() + 365일`이어야 한다. 아니면 `400 invalid_reveal_at`.
 - `visibility`(#172, 시즌 만들기 4단계 "누가", 12-06 11차 고를 것 3): 키가 없거나 `null`이면 `"link"`. `"link"`(링크 시즌) 또는 `"private"`(혼자 시즌)이면 그 값. 그 밖의 값(`"public"`, 다른 문자열, 대소문자가 다른 값, 문자열이 아닌 타입)은 `400 invalid_visibility`. `"public"`은 둘러보기가 없어 쓰지 않는다(flows.md Q10-3).
 - `question_set`(#172, 시즌 만들기 1단계 "무엇을 돌아볼까요?", 12-06 12차·13차): 키가 없거나 `null`이면 `"custom"`. `"year_end"`, `"relationship"`, `"custom"`이면 그 값. 그 밖의 값(`"n_day_challenge"` 포함, 다른 문자열, 문자열이 아닌 타입)은 `400 invalid_question_set`. `n_day_challenge`는 12/25에 "준비 중"이라 고를 수 없다(로드맵 22). 저장한 `question_set`은 기록이다: `questions`와 비교하거나 질문을 채우지 않는다(시즌 주인은 2단계에서 질문을 고친다).
@@ -162,8 +162,8 @@
   - 없는 것: 시즌 `id`, `theme`, `visibility`, `question_set`, `created_at`, `contribute_closes_at`, `past_season_at`, 질문(문장·개수·id 모두), 사람 수, 답 수, 시즌 주인·다른 계정의 id·닉네임·아이콘·번호, 답 본문. 공개 전후로 키가 같다.
 - `stage`(시즌 단계, 두 항목 모두): 응답 시점 `clock()`으로 정한다. 공개 판단은 `is_revealed(reveal_at, clock(), roster_fixed_at=...)`(`contracts/reveal-job.md`, 고정된 시즌은 공개).
   - 공개가 아니면 `"before_reveal"`.
-  - 공개이고 `clock() < reveal_at + 14일`이면 `"revealed"`.
-  - 공개이고 `clock() >= reveal_at + 14일`(= `past_season_at`, 지난 시즌)이면 `"past"`.
+  - 공개이고 `clock() < past_season_at`이면 `"revealed"`.
+  - 공개이고 `clock() >= past_season_at`(지난 시즌)이면 `"past"`. `past_season_at`은 그 시즌의 전환 간격으로 계산한 값이다(#330). `JoinedSeasonItem`에는 `past_season_at` 키가 없어도 같은 값으로 정한다.
   - 닫힌 시즌을 나타내는 값은 아직 없다. 시즌 닫기 계약이 생기면 그 계약이 이 항목에 더한다.
 - `is_owner`: 응답 시점에 세션 계정이 그 시즌의 `owner_user_id`인가. `OwnedSeasonItem`이면 `true`, `JoinedSeasonItem`이면 `false`. 클라이언트는 이 값으로 두 모양을 가른다.
 - 이 절은 위 "공개 전 공개일 질문 숨기기"의 "시즌 주인은 `SeasonDetail`(`GET /seasons`, …)로 문장을 받는다"를 좁힌다: `GET /seasons`에서 질문 문장은 `OwnedSeasonItem`에만 있다. `JoinedSeasonItem`에는 질문 자체가 없다.
@@ -201,7 +201,7 @@
   "question_sets": [
     {"key": "year_end" | "n_day_challenge" | "relationship" | "custom",
      "available": bool,
-     "questions": [str, ...],          // 1단계에서 이 세트를 고르면 2단계에 미리 채우는 공개 전 질문, 순서대로
+     "questions": [{"text": str, "zone": "past" | "present" | "future"}, ...],  // 1단계에서 이 세트를 고르면 2단계에 미리 채우는 공개 전 질문, 순서대로(#295 객체로 바꿈)
      "reveal_question": str | null}    // 3단계 공개일 질문에 미리 채우는 문장
   ],
   "default_reveal_time": "19:00",      // 공개일 단계에서 처음 골라진 시각(HH:MM, 24시간)
@@ -210,6 +210,7 @@
 ```
 
 - `question_sets`의 순서와 값은 정확히 아래 표다(순서는 1단계 카드 순서, 12-06 12차). 카드 이름·설명 글("곁에 있는 사람" 등)은 화면 문구라 주지 않는다.
+- `questions` 항목은 정확히 `{"text", "zone"}` 두 키의 객체다(#295, Q-295d 정함 12-12). 문장과 구역이 한 항목에 있어 짝이 어긋나지 않는다. 표의 `questions` 칸은 `text`이고, 구역은 표 아래 "세트 질문의 구역"이다.
 
 | 순서 | `key` | `available` | `questions` | `reveal_question` |
 |---|---|---|---|---|
@@ -220,7 +221,13 @@
 
   - 문장의 원본은 content-writer의 `docs/content/questions/christmas-2026.md`(연말 회고), `relationship.md`(관계 회고) "기본 질문 세트" 표다. 원본이 바뀌면 PM이 이 표를 같은 PR에서 고친다(계약 명확화). 도움말은 질문 데이터에 칸이 없어 주지 않는다.
   - 모든 문장은 `POST /seasons`의 질문 규칙(1–200자, 금지 글자 없음, 앞뒤 공백 없음)을 지킨다. `questions`는 10개 이하다.
-- 웹은 이 값으로 `POST /seasons`의 `questions`를 채운다: `questions`의 문장은 문자열 항목, `reveal_question`은 `{"text": ..., "answer_phase": "after_reveal"}` 항목(`contracts/answers.md` "seasons 계약에 더하는 것"). 서버는 보낸 질문이 세트와 같은지 보지 않는다.
+- 세트 질문의 구역(#295, 원본: 위 두 콘텐츠 표의 구역 칸. 지난날 → `past`, 오늘 → `present`, 다가올 날 → `future`). 원본이 바뀌면 PM이 문장과 같은 PR에서 고친다.
+  - `year_end`: 1–4번 `past`, 5번 `present`, 6번 `future`.
+  - `relationship`: 1–3번 `past`, 4–5번 `present`, 6번 `future`.
+  - 각 세트의 `questions`는 구역 순위가 줄지 않는다(그대로 보내면 `POST /seasons`의 구역 순서 검사를 지난다).
+  - `reveal_question`은 지금처럼 문자열이고 구역이 없다(정함 12-12 대표, Q-295a A. 콘텐츠 표는 공개일 질문을 "오늘 (공개일)"로 적는다).
+- 서버는 세트 데이터(문장·구역)를 코드 밖 데이터 하나에서 읽는다. 세트를 바꿀 때는 그 데이터만 바꾼다(12-12 대표 "데이터만 갈아끼면 되는 형태"). 데이터 위치는 backend-dev가 정하고 `server/README.md`에 적는다.
+- 웹은 이 값으로 `POST /seasons`의 `questions`를 채운다: `questions`의 항목은 `{"text", "zone"}` 객체 항목, `reveal_question`은 `{"text": ..., "answer_phase": "after_reveal"}` 항목(`contracts/answers.md` "seasons 계약에 더하는 것"). 서버는 보낸 질문이 세트와 같은지 보지 않는다.
 - `default_reveal_time`·`time_zone`은 화면의 처음 값일 뿐이다. `POST /seasons`의 `reveal_at`은 지금처럼 필수이고 오프셋이 있는 시각이다(12-04 Q6-1: 기본 저녁 7시 Asia/Seoul).
 - 쿼리 수: 0.
 
@@ -237,7 +244,7 @@ flows.md 6절 "공개일 바꾸기"(12-04 Q6-5, 12-05 Q6-7·Q10-10).
   3a. 닫힌 시즌 → `409 season_closed`(#280, flows 10-B: 닫힌 시즌은 공개일 바꾸기 안 됨).
   4. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
   5. `reveal_at`: 형식은 `POST /seasons`와 같다. 값은 `clock() + 1시간 <= reveal_at <= clock() + 365일`. 아니면 `400 invalid_reveal_at`.
-- 성공: `200 {"season": SeasonDetail}`. `reveal_at`만 바뀐다(저장은 받은 시각 그대로, 응답의 오프셋은 달라도 된다). `contribute_closes_at`, `past_season_at`은 새 `reveal_at`에서 다시 계산된 값이다. `id`, `title`, `theme`, `visibility`, `question_set`, `created_at`, `invite_code`, 질문은 그대로다.
+- 성공: `200 {"season": SeasonDetail}`. `reveal_at`만 바뀐다(저장은 받은 시각 그대로, 응답의 오프셋은 달라도 된다). `contribute_closes_at`은 새 `reveal_at` − 72시간, `past_season_at`은 새 `reveal_at` + 그 시즌의 전환 간격이다(Q6-10 B, #330. 간격은 바뀌지 않는다). `id`, `title`, `theme`, `visibility`, `question_set`, `created_at`, `invite_code`, 질문은 그대로다.
 - 지금과 같은 값을 보내도 위 규칙대로다(범위 안이면 `200`, 바뀌는 것 없음).
 - 이 요청은 시즌 행을 잠근 뒤 `clock()`을 한 번 읽고, 그 값으로 3·5를 판단한다(인증의 세션 만료 판단이 그 전에 `clock()`을 따로 읽는 것은 상관없다. 3·5에는 잠근 뒤의 값만 쓴다). `PUT /seasons/{season_id}/visibility`의 3도 같다. 답 작성(`contracts/answers.md` `POST /invites/{code}/answers`)도 같은 시즌의 잠금 아래에서 `reveal_at`을 읽고 공개 전·공개를 판단한다. 그래서 바꾸기와 답 작성은 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
 - 실패한 요청은 아무것도 바꾸지 않는다.
@@ -280,7 +287,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - **보이는 질문**: `Question.state`가 `"visible"`인 질문. **보관한 질문**: `"archived"`. **지운 질문**: `"deleted"`.
 - **닫힌 시즌**: `Season.closed_at`이 `NULL`이 아닌 시즌. **열린 시즌**: `NULL`인 시즌.
 - **공개 전·공개**: `is_revealed(reveal_at, clock(), roster_fixed_at=...)`가 `False`·`True`(#173 고정된 시즌은 공개).
-- **지난 시즌**: `clock() >= past_season_at(reveal_at)`(= `reveal_at` + 14일)인 시즌. 지난 시즌은 늘 공개다.
+- **지난 시즌**: `clock() >= past_season_at`(= `reveal_at` + 그 시즌의 전환 간격, #330)인 시즌. 지난 시즌은 늘 공개다(간격은 1일 이상이다).
 - **남의 답 행**: 그 시즌의 질문(어느 상태든)에 달린 답 행 중 `Answer.user_id`가 시즌 주인이 아닌 것. 나만 보는 답도 든다(Q10-9).
 - **질문 비교 키**(Q5-17): `question_text_key(text)` = `text`에서 파이썬 `str.isspace()`가 참인 글자와 `unicodedata.category(c)`가 `P` 또는 `Z`로 시작하는 글자를 모두 지운 문자열. 대소문자는 바꾸지 않는다. 두 질문 글은 비교 키가 같으면 **같은 글**이다. 비교 키가 빈 문자열인 글(문장부호만)끼리도 같은 글이다.
 
@@ -309,7 +316,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 시즌 `404 not_found`: `season_id`가 UUID가 아님, 없는 시즌, 세션 계정이 주인이 아닌 시즌, 주인 없는 시즌, 지운 시즌. 어느 경우인지 구분할 수 없다. 인증 다음, 다른 모든 검사보다 먼저다.
 - 질문 `404 not_found`(질문 경로 둘): `question_id`가 UUID가 아님, 없는 질문, 이 시즌의 질문이 아님, 지운 질문. 시즌 `404` 다음이다.
 - 잠금: 요청은 시즌 행을 `FOR UPDATE`로 잠근 뒤 `clock()`을 한 번 읽고, 그 값으로 모든 단계(공개 전·공개, 지난 시즌)를 판단한다. 판단에 쓰는 질문·답 상태도 잠근 뒤에 읽는다. 답 작성·고치기·지우기(answers 계약)도 같은 시즌 행 잠금 아래에서 한다. 그래서 관리 요청과 답 요청은 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
-- 본문을 받는 엔드포인트에서 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`. 다른 키는 무시한다(예: 웹이 보내는 `zone`, `position`, `past_season_at`). 무시한 키는 저장 결과에 영향이 없다.
+- 본문을 받는 엔드포인트에서 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`. 다른 키는 무시한다(예: `PATCH /seasons/{season_id}`의 `past_season_at`, 질문 요청의 `position`). 무시한 키는 저장 결과에 영향이 없다. 질문 요청의 `zone`·`zone_index`는 무시하지 않는다(아래 "질문 구역과 순서 (#295)").
 - 실패한 요청은 아무것도 바꾸지 않는다. 경쟁 때문에 `503`이 나지 않는다.
 - 성공 응답은 `DELETE /seasons/{season_id}`(`204`)와 질문 더하기(`201`) 말고는 `200 {"season": SeasonDetail}`(바뀐 뒤 값)이다. 질문 더하기도 본문은 `{"season": SeasonDetail}`이다.
 - 쿼리 수: 성공 요청 하나에 8개 이하(answers 계약 "쿼리 수"의 셈). 질문·답 수와 상관없다.
@@ -324,14 +331,14 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 ### `POST /seasons/{season_id}/questions` (질문 더하기)
 
-- 요청: `{"text": str}`. 더한 질문은 늘 공개 전 질문(`"before_reveal"`)이다. `answer_phase` 키는 무시한다.
-- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text` 키가 없거나, 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면 `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
+- 요청: `{"text": str, "zone": "past" | "present" | "future" (선택)}`. 더한 질문은 늘 공개 전 질문(`"before_reveal"`)이다. `answer_phase` 키는 무시한다.
+- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text` 키가 없거나, 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ④a `zone` 규칙(아래 "질문 구역과 순서")을 어기면 `400 invalid_zone` ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면(= 질문 행이 이미 200개, 아래 "position 불변식") `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
 - 보태기 마감(`contribute_closes_at`)이 지나도 공개 전이면 받는다(Q5-11).
-- 성공: `201 {"season": SeasonDetail}`. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 공백을 제거한 값, `position`은 그 시즌의 모든 질문 행(어느 상태든) 중 가장 큰 `position` + 1.
+- 성공: `201 {"season": SeasonDetail}`. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 공백을 제거한 값, `zone`은 요청 값(키가 없거나 `null`이면 `"present"`). 자리는 그 구역의 맨 끝이다(아래 "구역 끝 자리", #295). 그 자리 뒤에 있던 행의 `position`은 1씩 커진다. 그래서 더한 뒤 가장 큰 `position`은 더하기 전 + 1이다.
 
 ### `PATCH /seasons/{season_id}/questions/{question_id}` (질문 고치기·보관·다시 보이기)
 
-- 요청: `{"text": str}` 또는 `{"archived": bool}`. 두 키 중 정확히 하나가 있어야 한다. 둘 다 있거나 둘 다 없거나, `archived`가 JSON `true`/`false`가 아니면 `400 invalid_body`.
+- 요청: 키 묶음이 정확히 다음 다섯 중 하나다: `{"text"}`, `{"archived"}`, `{"zone"}`(#295), `{"text", "zone"}`(#295, 고치기 시트), `{"zone_index"}`(#295). 그 밖의 묶음(네 키 중 아무것도 없음, `archived`와 다른 키가 함께, `zone_index`와 다른 키가 함께), `archived`가 JSON `true`/`false`가 아님 → `400 invalid_body`. 다른 키(`position` 등)는 묶음을 셀 때 빼고 무시한다. `zone`이 든 묶음과 `{"zone_index"}`의 규칙은 아래 "질문 구역과 순서 (#295)".
 - 글 고치기(`text`), 검사 순서: ① `400 invalid_body` ② 공개 → `409 season_revealed` ③ 닫힌 시즌 → `409 season_closed` ④ 보관한 질문이거나 그 질문에 답 행이 하나라도 있으면(나만 보는 답 포함) `409 question_locked`(12-04 Q5-4) ⑤ `text` 규칙은 질문 더하기 ④와 같다 → `400 invalid_question_text` ⑥ 이 질문 말고 보이는 질문 중 같은 글이 있으면 `409 duplicate_question`.
   - 공개 뒤 질문(공개일 질문)의 글도 이 규칙으로 고친다(flows 10-B "공개일 질문 고치기: 공개 전 됨").
   - 성공: 그 질문의 글만 바뀐다. `position`, `answer_phase`, `state`는 그대로다.
@@ -387,16 +394,16 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 ### 닫힌 시즌에서 막히는 것 (12-05 Q10-10, 12-06 2차)
 
-- 이 절: 질문 더하기, 글 고치기, 다시 보이기 → `409 season_closed`(위 각 검사 순서의 자리).
+- 이 절: 질문 더하기, 글 고치기, 다시 보이기, 구역 바꾸기·순서 바꾸기(#295) → `409 season_closed`(위 각 검사 순서의 자리).
 - `PUT /seasons/{season_id}/reveal-at`: 3단계(`season_revealed`) 다음에 닫힌 시즌이면 `409 season_closed`.
 - answers 계약: 새 답(`POST /invites/{code}/answers`), 고쳐 남기기·저장(`PATCH`의 `body`), 다시 남기기(`PATCH`의 `is_private: false`)는 `409 season_closed`. 자리는 answers 계약 "닫힌 시즌·보관한 질문(#280)".
-- 막히지 않는 것: 읽기(`GET`), 나만 보기(`PATCH` `is_private: true`만), 답 지우기, 시즌 이름 고치기, 보관·지우기, `PUT /seasons/{season_id}/visibility`(공개 전 규칙 그대로), 시즌 닫기·지우기, 공개 시각의 공개와 명단 고정(#173).
+- 막히지 않는 것: 읽기(`GET`), 나만 보기(`PATCH` `is_private: true`만), 답 지우기, 시즌 이름 고치기, 보관·지우기, 전환 간격 바꾸기(`PUT /seasons/{season_id}/past-season-at`, #330, flows 10-C "닫힌 시즌에서 되는 것"), `PUT /seasons/{season_id}/visibility`(공개 전 규칙 그대로), 시즌 닫기·지우기, 공개 시각의 공개와 명단 고정(#173).
 - 동시성: 닫기가 `200`(닫힘으로 바꿈)을 받으면, 그 뒤에 시즌 잠금을 잡은 답 작성은 `409 season_closed`다. 판정: 닫기와 동시에 온 답 작성들이 모두 끝난 뒤, 그 시즌의 답 행 중 `created_at >= closed_at`인 것이 없다.
 
 ### 시즌 관리 경계
 
-- 이름: 지난 시즌 시각(`reveal_at` + 14일) − 1µs에 `200`, 그 시각에 `409 season_past`. 공개 후·닫힌 시즌에도 `200`.
-- 질문 더하기: 100자 `201`, 101자 `400 invalid_question_text`. 가장 큰 `position`이 199인 시즌(보이는 공개 전 질문은 30개 미만)에 더하기 → `201`(새 `position` 200), 그다음 더하기 → `409 too_many_questions`. `reveal_at` − 1µs에 `201`, `reveal_at`에 `409 season_revealed`. 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문이 있어도 보이는 것만 센다. 공개 뒤 질문은 세지 않는다.
+- 이름: 지난 시즌 시각(`past_season_at`, 간격을 바꾸지 않은 시즌은 `reveal_at` + 14일) − 1µs에 `200`, 그 시각에 `409 season_past`. 공개 후·닫힌 시즌에도 `200`.
+- 질문 더하기: 100자 `201`, 101자 `400 invalid_question_text`. 가장 큰 `position`이 199인 시즌(보이는 공개 전 질문은 30개 미만)에 더하기 → `201`(가장 큰 `position` 200. 공개일 질문이 없고 모두 `"present"`면 새 질문의 `position`이 200, #295 "구역 끝 자리"), 그다음 더하기 → `409 too_many_questions`. `reveal_at` − 1µs에 `201`, `reveal_at`에 `409 season_revealed`. 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문이 있어도 보이는 것만 센다. 공개 뒤 질문은 세지 않는다.
 - 같은 글: `"올해 가장 큰 일은?"`이 보이면 `" 올해  가장 큰 일은 ? "`, `"올해, 가장 큰 일은!"`은 `409 duplicate_question`. 같은 글의 질문이 보관돼 있으면 `201`. `"Hi"`와 `"hi"`는 다른 글이다.
 - 글 고치기: 답 없는 질문 `200`. 나만 보는 답 하나가 있어도 `409 question_locked`. 자기 글과 같은 글로 고치면 `200`(자기는 비교에서 뺀다).
 - 보관·지우기: 공개 전 질문이 하나 남은 시즌에서 그것을 보관·지우면 `409 last_question`(공개일 질문이 있어도). 공개일 질문을 보관·지우면 `409 reveal_question`.
@@ -406,6 +413,162 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 시즌 지우기: 남의 답이 없으면 `204`. 남의 나만 보는 답 하나 → `409 others_answered`. 남이 답을 남겼다가 지운 뒤 → `204`. 주인 답만 있으면 `204`이고 주인 답 행은 남는다. 지운 뒤 `GET /seasons/{season_id}` → `404`, `GET /invites/{code}` → `404`.
 - 닫힌 시즌: 새 답 `409 season_closed`, 고쳐 남기기 `409 season_closed`, 나만 보기 `200`, 답 지우기 `204`. 다시 연 뒤 새 답 `201`.
 
+## 질문 구역과 순서 (#295)
+
+질문마다 구역(지난날·오늘·다가올 날)을 둔다. 시즌 주인은 구역을 바꾸고, 구역 안에서 질문 순서를 바꾼다. 규칙 원본: flows 5절("질문 다듬기 화면: … 구역 머리글로 묶음, 끌기는 구역 안에서만", "고치기 시트에서 구역을 바꾼 질문은 새 구역 맨 끝. 끌어 놓은 순서는 그대로 저장되고 참여자도 그 순서로 본다", "질문 더하기 … 구역 고르기 시트(기본 오늘)", Q5-4, Q5-7, Q5-8), 10-B 질문 다듬기 줄, 18절 용어 "구역". 변경 등급: 동작 변경(응답 키, 요청 키, 오류 코드, 저장 형식이 바뀐다). 승인: 12-12 대표.
+
+### 구역 값
+
+- `zone`은 `"past"`(지난날), `"present"`(오늘), `"future"`(다가올 날) 셋 중 하나다. 대소문자가 다른 값, 다른 문자열, 문자열이 아닌 타입은 구역 값이 아니다.
+- **구역 순위**: `"past"` 0, `"present"` 1, `"future"` 2. 화면과 응답의 구역 순서는 이 순위다.
+- 공개 전 질문(`"before_reveal"`)의 `zone`은 늘 셋 중 하나다.
+- 공개 뒤 질문(`"after_reveal"`, 공개일 질문)의 `zone`은 늘 `null`이다. 공개일 질문은 구역 밖에 따로 놓인 하나다(정함 12-12 대표, Q-295a A: 읽기 시트 맨 아래의 따로 놓인 카드, 다이어리에서는 시즌 묶음 맨 아래. 근거 5절 Q5-8 "공개일 질문은 따로 놓인 하나다", 7절 "공개일 질문은 별도 구역").
+
+### 데이터
+
+- `Question.zone: str | None` — CHECK: `answer_phase = 'before_reveal'`이면 `zone IN ('past', 'present', 'future')`, `answer_phase = 'after_reveal'`이면 `zone IS NULL`. 이 CHECK를 어기는 행은 DB가 받지 않는다(`IntegrityError`).
+- ORM으로 공개 전 질문을 만들 때 `zone`을 생략하면 `"present"`다. 공개 뒤 질문은 `NULL`이다.
+- 마이그레이션(번호는 PM이 구현 브리핑에서 정한다)은 이미 있는 공개 전 질문 행(어느 상태든)을 `"present"`로, 공개 뒤 질문 행을 `NULL`로 채운 뒤 CHECK를 건다(정함 12-12 대표, Q-295b A). `position`은 바꾸지 않는다.
+- `downgrade`는 `zone` 열과 CHECK를 지운다. `"present"`가 아닌 공개 전 질문 행이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(주인이 정한 구역을 말없이 잃지 않는다. #280 `0016`과 같은 방식).
+
+### position 불변식
+
+모든 시즌에서, 성공한 어느 요청 뒤에도 다음 셋이 참이다. 실패한 요청은 `position`을 바꾸지 않는다.
+
+1. 그 시즌의 질문 행(어느 상태든, 공개 전·공개 뒤 모두)이 N개면 `position` 값은 정확히 1, 2, …, N이다. (가정: 지금까지의 경로는 이 모양만 만든다. 마이그레이션은 이 성질을 확인하지 않는다.)
+2. 그 시즌의 공개 전 질문 행(어느 상태든)을 `position` 오름차순으로 늘어놓으면 구역 순위가 줄지 않는다. 공개 뒤 질문 행의 자리는 이 규칙에 들지 않는다.
+3. 질문 자리를 바꾸는 요청(질문 더하기, 구역 바꾸기, 순서 바꾸기)은 대상 질문 말고 다른 행끼리의 `position` 상대 순서를 바꾸지 않는다.
+
+- 응답의 질문 목록(`SeasonDetail.questions`, `InviteSeason.questions`, answers 계약의 `summary.questions`)은 지금처럼 `position` 오름차순이다. 그래서 공개 전 질문은 구역별로 묶여 나온다.
+- `UNIQUE(season_id, position)`과 CHECK `1 <= position <= 200`은 그대로다.
+
+### 구역 끝 자리
+
+질문 더하기와 구역 바꾸기가 쓰는 자리다. 구역 `z`의 끝 자리는 다음과 같다.
+
+- 대상 질문을 뺀 그 시즌의 공개 전 질문 행(어느 상태든) 중 구역 순위가 `z` 이하인 행이 있으면: 그중 `position`이 가장 큰 행의 바로 뒤.
+- 그런 행이 없으면: 대상 질문을 뺀 공개 전 질문 행 중 `position`이 가장 작은 행의 바로 앞. 공개 전 질문 행이 하나도 없으면 `position` 1.
+- "바로 뒤·바로 앞"에 넣은 뒤 서버는 그 시즌의 행 `position`을 불변식 1의 모양으로 다시 매긴다. 공개 뒤 질문 행도 다시 매기는 데 든다.
+- 결과(응답으로 확인): `SeasonDetail.questions`에서 `zone`이 `z`인 항목 중 대상 질문이 맨 뒤다.
+
+### `SeasonDetail`·`InviteSeason`에 더하는 것 (#295)
+
+- `SeasonDetail.questions` 항목과 `InviteSeason.questions` 항목에 `"zone": "past" | "present" | "future" | null`을 더한다. 값은 저장된 값이다.
+- 공개 전후, 보는 사람(로그인 여부, 시즌 주인·참여자 여부), 닫힌 시즌 여부와 상관없이 같은 값이다.
+- 공개 전 공개일 질문 숨기기(#137)는 그대로다. 공개일 질문의 `zone`은 `null`이라 숨길 값이 없다.
+- 위 두 모양의 "키는 정확히 이것뿐이다" 규칙은 `zone`을 포함해 그대로다. `SeasonDetail.questions` 항목은 일곱 키, `InviteSeason.questions` 항목은 다섯 키다.
+- `JoinedSeasonItem`에는 질문이 없어 그대로다.
+
+### `POST /seasons`의 질문 항목 (#295)
+
+- 문자열 항목: 공개 전 질문이고 `zone`은 `"present"`다(정함 12-12 대표, Q-295b A).
+- 객체 항목 `{"text", "answer_phase", "zone"}`: 공개 전 질문이면 `zone` 키가 없거나 `null`일 때 `"present"`, 구역 값이면 그 값이다. 그 밖의 값은 `400 invalid_questions`(검사 ④의 자리. 따로 `invalid_zone`을 쓰지 않는다).
+- 공개 뒤 질문 객체의 `zone` 키는 무시한다. 저장값은 `null`이다.
+- 공개 전 질문 항목을 배열 순서대로 늘어놓았을 때 구역 순위가 줄어드는 곳이 있으면 `400 invalid_questions`다(예: `"future"` 다음 `"past"`). 서버는 질문을 다시 늘어놓지 않는다. 공개 뒤 질문 항목은 배열 어디에 있어도 이 검사에 들지 않는다.
+- `position`은 지금처럼 배열 순서대로 1, 2, …, n이다.
+- 예: `["가", {"text": "나", "zone": "past"}]` → `400 invalid_questions`(`"present"` 다음 `"past"`). `[{"text": "가", "zone": "past"}, "나", {"text": "다", "answer_phase": "after_reveal", "zone": "past"}, {"text": "라", "zone": "future"}]` → `201`, 구역 `past`, `present`, `null`, `future`, `position` 1–4.
+
+### `POST /seasons/{season_id}/questions`의 `zone` (#295)
+
+- 위 "질문 더하기" 검사 ④a: `zone` 키가 없거나 `null`이면 `"present"`(5절 "구역 고르기 시트(기본 오늘)"). 구역 값이 아니면 `400 invalid_zone`.
+- 자리: 그 구역의 끝 자리("구역 끝 자리"). 보태기 마감·공개 전 규칙은 지금 그대로다.
+
+### `PATCH /seasons/{season_id}/questions/{question_id}`: 구역 바꾸기 (`{"zone"}`, `{"text", "zone"}`)
+
+5절 고치기 시트의 구역 칸이다. 같은 시트의 질문 칸과 같은 때에만 된다(10-B 질문 다듬기 줄: 고치기는 공개 전·열린 시즌만).
+
+- 검사 순서: ① `400 invalid_body`(위 키 묶음 규칙) ② 공개 → `409 season_revealed`(Q5-7) ③ 닫힌 시즌 → `409 season_closed` ④ 공개 뒤 질문(공개일 질문) → `409 reveal_question` ⑤ 보관한 질문이면 `409 question_locked`. `text`가 있는 묶음(`{"text", "zone"}`)은 그 질문에 답 행이 하나라도 있어도(나만 보는 답 포함) `409 question_locked`다(Q5-4 글 잠금). `{"zone"}`만 보낸 요청은 답이 달린 질문도 받는다(정함 12-12 대표, Q-295c B) ⑥ `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text` ⑦ `zone`이 구역 값이 아니면(`null` 포함) `400 invalid_zone` ⑧ `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`.
+- 성공 `200 {"season": SeasonDetail}`:
+  - 새 `zone`이 지금 값과 다르면: `zone`이 바뀌고, 그 질문은 새 구역의 끝 자리로 간다(5절 "새 구역 맨 끝").
+  - 새 `zone`이 지금 값과 같으면: 자리는 그대로다(맨 끝으로 가지 않는다).
+  - `text`가 있으면 글도 바뀐다. 한 요청은 글과 구역을 둘 다 바꾸거나 아무것도 바꾸지 않는다.
+  - `answer_phase`, `state`는 그대로다.
+
+### `PATCH /seasons/{season_id}/questions/{question_id}`: 순서 바꾸기 (`{"zone_index"}`)
+
+5절 "끌기는 구역 안에서만". 구역은 바뀌지 않는다.
+
+- 용어: **구역 목록** = 대상 질문과 같은 구역의 보이는 공개 전 질문을 `position` 오름차순으로 늘어놓은 목록(대상 포함). 보관한 질문·지운 질문은 들지 않는다. n = 구역 목록의 길이.
+- `zone_index`: 대상 질문이 구역 목록에서 놓일 자리(1부터 센다).
+- 검사 순서: ① `400 invalid_body` ② 공개 → `409 season_revealed`(10-B 공개 후 칸에 순서 바꾸기가 없다) ③ 닫힌 시즌 → `409 season_closed`(10-B 닫힌 시즌 칸: 보관·지우기만) ④ 공개 뒤 질문 → `409 reveal_question` ⑤ 보관한 질문 → `409 question_locked`(보관한 질문은 구역 목록에 들지 않는다) ⑥ `zone_index`가 JSON 정수가 아니거나(`true`·`false`, `1.0`, 문자열, `null` 포함) 1보다 작거나 n보다 크면 `400 invalid_zone_index`.
+- 답이 달린 질문도 순서를 바꾼다(정함 12-12 대표, Q-295c B. 글은 바뀌지 않는다).
+- 성공 `200 {"season": SeasonDetail}`:
+  - 구역 목록에서 대상 질문이 `zone_index`번째가 된다. 구역 목록의 다른 질문끼리 순서는 그대로다.
+  - 자리: 대상을 뺀 구역 목록을 L'이라 한다. `zone_index` ≤ n − 1이면 L'의 `zone_index`번째 질문 행의 바로 앞이다. `zone_index` = n이면 L'의 마지막 질문 행의 바로 뒤다. 그 뒤 불변식 1의 모양으로 다시 매긴다.
+  - 지금 자리와 같은 `zone_index`면 아무것도 바뀌지 않는다(`200`).
+  - `zone`, 글, `answer_phase`, `state`는 그대로다.
+- 보관한 질문은 자기 상대 자리를 지킨다(불변식 3). 다시 보이게 하면 그 자리에서 구역 목록에 다시 든다.
+
+### 질문 구역과 순서의 경계
+
+- 구역 값: `"past"`, `"present"`, `"future"` → 성공. `"Past"`, `"today"`, `""`, `1` → 질문 더하기·구역 바꾸기 `400 invalid_zone`, 시즌 만들기 `400 invalid_questions`. 질문 더하기의 `null`·키 없음 → `"present"`. 구역 바꾸기의 `null` → `400 invalid_zone`.
+- 질문 더하기 자리: 구역이 `past` A, `present` B, `future` C(`position` 1–3)이고 공개일 질문 R이 4인 시즌에 `past` 질문 D를 더하면 순서는 A, D, B, C, R(`position` 1–5)이다. `future` 질문 E를 더하면 A, B, C, E, R이다. `past` 질문이 없는 시즌에 `past` 질문을 더하면 첫 공개 전 질문 행의 바로 앞이다.
+- 구역 바꾸기: 위 시즌(A, B, C, R)에서 A(`past`)를 `future`로 바꾸면 B, C, A, R이고 A의 `zone`은 `"future"`다. 같은 구역으로 보내면 자리가 그대로다. 답이 하나 있는 질문(나만 보는 답 포함)에 `{"zone"}` → `200`, `{"text", "zone"}` → `409 question_locked`(구역도 바뀌지 않는다). 보관한 질문 → `409 question_locked`. 공개일 질문 → `409 reveal_question`. `reveal_at` − 1µs에 `200`, `reveal_at`에 `409 season_revealed`.
+- `{"text", "zone"}`에서 글이 `duplicate_question`에 걸리면 `zone`도 바뀌지 않는다.
+- 순서 바꾸기: 구역 목록 [P1, P2, P3]에서 P3에 `zone_index` 1 → [P3, P1, P2]. P1에 3 → [P2, P3, P1]. `0`, `4`, `true`, `1.0`, `"1"` → `400 invalid_zone_index`. 구역에 보이는 질문이 하나면 `1`만 `200`이고 `2`는 `400`. 보관한 질문 → `409 question_locked`. 공개 → `409 season_revealed`. 닫힌 시즌 → `409 season_closed`.
+- 보관한 질문의 순서: 같은 구역 [P1, X(보관), P2]에서 P2에 `zone_index` 1 → 응답 순서 P2, P1, X(X는 P1 바로 뒤를 지킨다). 그 뒤 X를 다시 보이게 하면 구역 목록은 [P2, P1, X]다.
+- 키 묶음: `{"zone_index": 1, "zone": "past"}`, `{"archived": true, "zone": "past"}`, `{}`, `{"position": 2}` → `400 invalid_body`.
+- 불변식: 어느 요청 순서 뒤에도 그 시즌 질문 행의 `position`은 1..N이고, 공개 전 질문 행의 구역 순위는 `position` 순으로 줄지 않는다. 질문 더하기는 `position` 최댓값을 1 키운다. 구역 바꾸기·순서 바꾸기는 최댓값을 바꾸지 않는다(행 상한 200을 쓰지 않는다).
+
+## 지난 시즌 전환 간격 (#330)
+
+시즌 주인이 지난 시즌으로 넘어가는 시각을 정한다. 규칙 원본: flows 10-B "지난 시즌 전환일" 줄(공개 전·공개 후·닫힌 시즌 됨, 지난 시즌 안 됨), 9절 Q9-1(관리의 한 줄, 공개일 + 1일 ~ 공개일 + 90일, 넘어간 뒤 되돌리지 않음), 6절 Q6-10 B(공개일을 바꾸면 새 공개일 + 주인이 정한 간격, 바꾼 적 없으면 14일), 0절 "지난 시즌"(기본값 +14일을 쓰던 시즌은 +14일 그대로), 10-C "닫힌 시즌에서 되는 것"·"닫힌 시즌 × 지난 시즌 전환". 변경 등급: 동작 변경(새 엔드포인트, 저장 형식, `past_season_at`·`stage` 계산이 바뀐다). 승인: 12-12 대표.
+
+### 데이터
+
+- `Season.past_season_interval: timedelta` — **전환 간격**. NOT NULL. CHECK `1일 <= past_season_interval <= 90일`(1일 = 86,400초. 달력 날짜 계산이 아니다). ORM 기본값과 DB `server_default`는 14일(1,209,600초).
+- 마이그레이션(번호는 PM이 정한다)은 이미 있는 시즌 행(지운 시즌·닫힌 시즌·주인 없는 시즌 포함)을 14일로 채운다(근거: 0절 "기본값(+14일)을 쓰던 시즌은 +14일 그대로", Q6-10 "바꾼 적 없으면 14일"). 그래서 마이그레이션 전후로 모든 시즌의 `past_season_at`과 `stage`가 같다.
+- `downgrade`는 열과 CHECK를 지운다. 14일이 아닌 시즌이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(지난 시즌 판정이 말없이 바뀌지 않게 한다).
+- `past_season_at` = `reveal_at` + `past_season_interval`. 서버는 `past_season_at`을 저장하지 않는다. 지난 시즌·`stage`·`SeasonDetail.past_season_at`은 모두 이 값 하나로 판단한다.
+- 전환 간격은 `PUT /seasons/{season_id}/past-season-at`으로만 바뀐다. 공개일 바꾸기는 간격을 바꾸지 않는다. 그래서 공개일을 바꾸면 `past_season_at`은 새 `reveal_at` + 같은 간격이다(Q6-10 B). 새 값도 늘 공개일 + 1–90일 안이다(0절 "따름").
+
+### `PUT /seasons/{season_id}/past-season-at` (전환 시각 바꾸기)
+
+flows 9절 관리의 한 줄 "지난 시즌으로 넘어가는 날"(Q9-1). 화면은 날짜·시각을 기기 선택기로 고른다(10-B "관리의 날짜·시각 줄(공개일·전환일)은 기기 선택기만"). 그래서 요청은 간격이 아니라 시각이다(정함 12-12 대표, Q-330b A: 날짜·시각으로 받는다).
+
+- 인증, 세션 쿠키 CSRF `403`, CORS, 캐시 금지, 준비 실패 `503`, naive `clock`의 `503` 순서는 `PUT /seasons/{season_id}/reveal-at`과 같다. 잠금(시즌 행 `FOR UPDATE` 뒤 `clock()`을 한 번 읽음)은 "관리 엔드포인트 공통"과 같다.
+- 요청: `{"past_season_at": str}`. 다른 키는 무시한다.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다:
+  1. 인증 `401`
+  2. `404 not_found`(`reveal-at`과 같은 규칙: UUID 아님, 없는 시즌, 남의 시즌, 주인 없는 시즌, 지운 시즌)
+  3. 지난 시즌(`clock() >= ` 지금 저장된 값으로 계산한 `past_season_at`) → `409 season_past`(Q9-1: 넘어간 뒤에는 되돌리지 않는다)
+  4. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`
+  5. `past_season_at`: 형식은 `POST /seasons`의 `reveal_at`과 같다(오프셋 필수). 키가 없음, `null`, 형식이 틀림 → `400 invalid_past_season_at`.
+  6. 범위: `reveal_at + 1일 <= past_season_at <= reveal_at + 90일`이 아니면 `400 invalid_past_season_at`(Q9-1). `reveal_at`은 잠근 뒤 읽은 저장된 값이다.
+  7. `past_season_at < clock() + 1시간`이면 `400 invalid_past_season_at`(정함 12-12 대표, Q-330a A. 공개 뒤에 간격을 줄여 바로 지난 시즌이 되는 일을 막는다. 공개일 바꾸기의 "지금 + 1시간"과 같은 여유).
+- 공개 전·공개 후(고정된 시즌 포함)·닫힌 시즌 모두 받는다(10-B, 10-C). 공개 전이면 6단계를 지난 값은 7단계도 늘 지난다(`reveal_at > clock()`이므로 `reveal_at + 1일 > clock() + 1시간`).
+- 성공: `200 {"season": SeasonDetail}`. 서버는 `past_season_interval`을 `past_season_at − reveal_at`(마이크로초까지)으로 저장한다. 응답의 `past_season_at`은 보낸 시각과 같은 시각이다(오프셋은 달라도 된다). `reveal_at`, `contribute_closes_at`, `closed`, 질문, 그 밖의 키는 그대로다.
+- 지금과 같은 값을 보내도 위 규칙대로다(범위 안이면 `200`, 바뀌는 것 없음).
+- 실패한 요청은 아무것도 바꾸지 않는다. 경쟁 때문에 `503`이 나지 않는다.
+- 쿼리 수: 성공 요청 하나에 8개 이하("관리 엔드포인트 공통"과 같은 셈).
+- 일어나면 안 되는 것: 지난 시즌이 이 요청으로 지난 시즌이 아니게 되는 일(3단계). 이 요청이 `200`을 준 순간 그 시즌이 지난 시즌인 일(7단계). 간격이 1일보다 짧거나 90일보다 긴 시즌(CHECK).
+- 동시성: 같은 시즌에 이 요청과 `PUT /seasons/{season_id}/reveal-at`이 동시에 와도 시즌 잠금으로 서로의 앞이나 뒤에 일어난 것처럼 끝난다. 응답은 `200`·`400`·`409`뿐이다. 판정: 끝난 뒤 저장된 값에서 `past_season_at − reveal_at`은 1–90일 안이다. 둘 다 `200`이면 간격은 `past-season-at` 요청이 정한 값(그 요청이 잠근 뒤 본 `reveal_at`과 보낸 시각의 차이)이다.
+
+### 지난 시즌 전환 간격의 경계
+
+- 공개일 R인 시즌: `R + 1일 − 1µs` → `400`, `R + 1일` → `200`, `R + 90일` → `200`, `R + 90일 + 1µs` → `400`. `R`(간격 0) → `400`. `R + 91일` → `400`. `R − 1일` → `400`.
+- 간격 30일로 바꾼 뒤 `GET /seasons/{season_id}`의 `past_season_at` = `R + 30일`이다. `GET /seasons`의 `stage`는 `R + 30일 − 1µs`에 `"revealed"`, `R + 30일`에 `"past"`다.
+- 공개 전에 간격을 30일로 바꾸고 공개일을 R'로 바꾸면 `past_season_at` = `R' + 30일`이다. 간격을 바꾸지 않은 시즌은 `R' + 14일`이다.
+- 공개 뒤 지금이 `R + 20일`이고 간격이 30일인 시즌: `R + 20일 + 1시간`으로 바꾸기 → `200`(간격 20일 + 1시간). `R + 20일 + 1시간 − 1µs` → `400 invalid_past_season_at`(Q-330a). `R + 10일` → `400 invalid_past_season_at`.
+- 지난 시즌: `past_season_at − 1µs`에 `200`, `past_season_at`에 `409 season_past`. 지난 시즌에서는 범위 안의 값이어도 `409`다(3단계가 먼저다).
+- 닫힌 시즌: 공개 전·공개 후 모두 `200`. 닫힌 시즌도 정한 시각에 지난 시즌이 된다(10-C "닫힌 시즌 × 지난 시즌 전환": 그대로 일어난다).
+- 형식: `"2026-12-30"`(날짜만), `"2026-12-30T19:00:00"`(오프셋 없음), `1767088800`(숫자) → `400 invalid_past_season_at`.
+- 지난 시즌 경계를 쓰는 다른 요청(이름 고치기, 닫기, 다시 보이기)도 바뀐 간격을 따른다: 간격 20일인 시즌의 이름 고치기는 `R + 20일 − 1µs`에 `200`, `R + 20일`에 `409 season_past`.
+
+## 대표 확인 (#295, #330, 모두 정함 12-12)
+
+flows에 답이 없어 위 계약은 추천으로 썼다. 대표가 정한 줄은 "정함(12-12 대표)", 아직 묻는 줄은 "가정"으로 표시한다. 대표가 다른 것을 고르면 PM이 그 문장과 인수 테스트를 같은 작업에서 고친다.
+
+| 번호 | 질문 | 선택지 | 추천 | 이유 |
+|---|---|---|---|---|
+| Q-295a (정함 12-12 대표: A, 원문 "응 그렇게하고") | 공개일 질문의 구역 | A `null`(구역 밖, 따로 하나) / B 세 구역 중 하나(예: 다가올 날) | A | 5절 Q5-8 "공개일 질문은 따로 놓인 하나다", 7절 "공개일 질문은 별도 구역". 웹(#171 노트)도 보내지 않는다 |
+| Q-295b (정함 12-12 대표: A) | 구역이 없는 기존 공개 전 질문과, 구역 없이 온 질문(문자열 항목, `zone` 없는 더하기)의 구역 | A `"present"`(오늘) / B `null`(넷째 묶음 "구역 없음") / C 질문 세트 기본 문장과 같으면 콘텐츠 표의 구역, 아니면 오늘 | A | 5절 "구역 고르기 시트(기본 오늘)"와 같다. B는 화면에 넷째 묶음이 생긴다. C는 규칙이 길고 12/25 전 실제 시즌이 적다 |
+| Q-295c (정함 12-12 대표: B, 원문 "그래". 글은 계속 잠근다) | 답이 달린 질문·보관한 질문의 구역 바꾸기와 순서 바꾸기 | A 구역 바꾸기는 글 고치기와 같이 막고(`question_locked`), 순서 바꾸기는 답이 있어도 된다 / B 둘 다 답이 있어도 된다 / C 둘 다 막는다 | A | Q5-4 "답이 달린 질문은 누구도 고치지 않는다(보관·지우기만)"를 글자대로 읽었다. 구역은 고치기 시트의 칸이다. 끌기는 고치기가 아니다 |
+| Q-295d (정함 12-12, PM 해석: 서버가 구역을 데이터로 싣는다. 모양은 위 `GET /season-options` 질문 객체) | `GET /season-options`가 세트 질문의 구역을 줄까 | A 준다(후속 계약 변경, 콘텐츠 표의 구역) / B 웹이 자기 표로 채운다 | A | 문장을 서버가 주는 까닭(#172)과 같다. 이 PR 범위 밖이라 후속 이슈로 둔다 |
+| Q-330a (정함 12-12 대표: A) | 공개 뒤 전환 시각을 지금보다 이르게(또는 바로) 바꾸기 | A `clock() + 1시간`보다 이르면 거절 / A2 `clock()`보다 이르거나 같으면 거절 / B 받는다(바로 지난 시즌, 되돌릴 수 없음) | A | Q9-1 "넘어간 뒤 되돌리지 않는다"라서 실수로 고른 시각이 되돌릴 수 없는 결과를 만든다. 공개일 바꾸기 하한(Q6-7 "지금 + 1시간")과 같은 모양 |
+| Q-330b (정함 12-12 대표: A) | 전환 시각의 단위 | A 시각(분·초까지, 화면은 날짜·시각 선택기) / B 날짜 단위(간격을 정수 일로, 시각은 공개 시각과 같게) | A | 10-B "관리의 날짜·시각 줄(공개일·전환일)은 기기 선택기만" |
+
+
 ## 공개 이름 (#172)
 
 `server-foundation.md` "기능 폴더"의 `app.features.seasons` 목록에 더한다(이 밖의 새 이름은 밑줄로 시작한다).
@@ -414,8 +577,9 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - `change_reveal_at`, `change_visibility`: 두 `PUT`의 서비스 진입점(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`(`409`·`404` 오류 코드)로 돌려준다.
 - `SeasonView.question_set`.
 - (#280) 서비스 진입점 `rename_season`, `add_question`, `change_question`, `delete_question`, `close_season`, `reopen_season`, `delete_season`(같은 기능의 `api.py`만 쓴다). 거절은 `Refused(code)`로 돌려준다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
-- (#280) `app.features.seasons.rules`에 순수 함수 둘: `is_past_season(reveal_at, now) -> bool`(`now >= past_season_at(reveal_at)`), `question_text_key(text: str) -> str`(위 "질문 비교 키"). 모델 열 `Question.state`, `Season.closed_at`.
-- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173: `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at)`. 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
+- (#280) `app.features.seasons.rules`에 순수 함수 둘: `is_past_season(reveal_at, now, *, interval=timedelta(days=14)) -> bool`(`now >= past_season_at(reveal_at, interval)`. `interval` 키워드 인자는 #330에서 더한다), `question_text_key(text: str) -> str`(위 "질문 비교 키"). 모델 열 `Question.state`, `Season.closed_at`.
+- (#295, #330) 모델 열 `Question.zone`, `Season.past_season_interval`. 서비스 진입점 `change_past_season_at`(같은 기능의 `api.py`만 쓴다). 구역 바꾸기·순서 바꾸기는 `change_question`이 받는다. 거절은 `Refused(code)`로 돌려준다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- `app.features.seasons.rules`(ADR 0008 12-07 보충, 순수 함수): `is_revealed(reveal_at, now, *, roster_fixed_at) -> bool`(#173: `roster_fixed_at`이 있으면 `True`, 없으면 `now >= reveal_at`), `reveal_at_change_ok(new, now) -> bool`(`now + 1시간 <= new <= now + 365일`), `contribute_closes_at(reveal_at)`, `past_season_at(reveal_at, interval=timedelta(days=14))`(#330: `reveal_at + interval`. `interval`을 주지 않으면 지금과 같다). 인자와 반환은 모두 시간대가 있는 `datetime`이고, 비교는 시각(instant)으로 한다. `is_revealed`는 `app.features.seasons` 패키지도 내보낸다(다른 기능은 패키지에서 import한다. `rules` 모듈은 seasons 안에서만, import-linter가 확인).
 
 ## 경계와 오류
 
@@ -428,7 +592,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 공개일 질문 문장(#137): `InviteSeason`에서 `"after_reveal"` 질문의 `text`는 `reveal_at - 1마이크로초`에 `null`, `reveal_at`에 저장된 글. 같은 시즌의 `SeasonDetail`은 두 시각 모두 저장된 글.
 - 닫힌 시즌(#280): 공개일 바꾸기는 `409 season_closed`(공개 전이어도). "누가" 바꾸기는 열린 시즌과 같다.
 - 공개일 바꾸기(#172): 새 값 `clock() + 1시간` → 성공, `clock() + 1시간 - 1마이크로초` → `400`. `clock() + 365일` → 성공, `+ 1마이크로초` → `400`. 지금 `reveal_at - 1마이크로초`에 바꾸기 → 범위 안이면 성공, 지금 `reveal_at`에 → `409 season_revealed`.
-- `contribute_closes_at`은 정확히 `reveal_at` − 259,200초, `past_season_at`은 정확히 `reveal_at` + 1,209,600초다(마이크로초까지 같은 시각). 만든 직후와 공개일을 바꾼 뒤 모두 같다.
+- `contribute_closes_at`은 정확히 `reveal_at` − 259,200초다. `past_season_at`은 정확히 `reveal_at` + 전환 간격이다(마이크로초까지 같은 시각). 만든 직후의 간격은 1,209,600초(14일)다. 만든 직후, 공개일을 바꾼 뒤, 간격을 바꾼 뒤 모두 이 식이 맞다.
 - "누가" 바꾸기(#172): 주인 답만 있는 링크 시즌 → `"private"` 성공. 다른 계정 답이 하나 있으면 `409`. 그 답을 지운 뒤에는 성공. `reveal_at - 1마이크로초`에 성공, `reveal_at`에 `409 season_revealed`.
 - 시즌 만들기(#172): `visibility` 없음 → `"link"`, `"private"` → 혼자 시즌(초대 열기 `404`), `"public"` → `400 invalid_visibility`. `question_set` 없음 → `"custom"`, `"n_day_challenge"` → `400 invalid_question_set`.
 

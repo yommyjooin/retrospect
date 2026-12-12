@@ -71,8 +71,10 @@ async def _put_while_holding_the_season(
                 await asyncio.sleep(0.02)
             await holder.execute(
                 text(
-                    "INSERT INTO questions (id, season_id, text, position, answer_phase, state) "
-                    "VALUES (:id, :s, '잠금 중 더한 질문', :p, 'before_reveal', 'visible')"
+                    "INSERT INTO questions "
+                    "(id, season_id, text, position, answer_phase, state, zone) "
+                    "VALUES (:id, :s, '잠금 중 더한 질문', :p, 'before_reveal', 'visible', "
+                    "'present')"
                 ),
                 {"id": new_qid, "s": uuid.UUID(w.id), "p": top + 1},
             )
