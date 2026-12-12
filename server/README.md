@@ -353,6 +353,19 @@ DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect uv run pyth
 한 시즌의 잠금은 1.5초까지만 기다리고, 계정 삭제 등과 부딪히면 몇 번 다시 해 본 뒤 다음 실행으로 넘긴다.
 고정된 시즌은 `clock()`과 상관없이 공개로 본다(공개 뒤 질문, 답 목록, 연출 본 기록, 두 `PUT` 409, #137 숨기기). 공개 전 질문의 답 작성·수정·삭제는 고정 뒤에도 받지만 명단과 `roster_fixed_at`은 바뀌지 않는다. 마이그레이션 0014는 `lock_timeout` 2초.
 
+### 정리 예약 작업 (계약: `docs/architecture/contracts/cleanup-job.md`, #284)
+
+만료 1일 뒤의 세션(`auth_sessions`)과 발급 2일 뒤의 인증번호(`otps`) 행을 지운다. 마이그레이션은 더 필요 없다.
+앱과 같은 `DATABASE_URL`·`DB_*`를 읽고 시스템 시각으로 한 번 돈다. 여러 번·겹쳐 돌려도 안전하다. 문자는 보내지 않는다.
+
+```bash
+DATABASE_URL=postgresql+asyncpg://postgres@localhost:5432/retrospect uv run python -m app.jobs.cleanup
+# 마지막 줄: {"job": "cleanup", "sessions_deleted": 12, "otps_deleted": 40}   종료 코드 0
+# DATABASE_URL 없음·DB 오류는 종료 코드 1(예외 종류만 로그)
+```
+
+1000행씩 한 트랜잭션으로 지우고 남이 쥔 행은 기다리지 않고 건너뛴다(다음 실행이 지운다). 문장 하나는 1.5초까지만 걸린다.
+
 ### OpenAPI (`/openapi.json`, #86)
 
 웹은 이 문서로 타입을 만든다(`docs/engineering/frontend.md`). 엔드포인트마다 요청 본문, 쿼리, 성공 상태 코드
