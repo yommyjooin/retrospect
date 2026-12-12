@@ -51,7 +51,7 @@
 - 동시성:
   - `run_cleanup`이 동시에 여러 번 돌아도(Cloud Scheduler 재시도, 겹친 실행) 예외가 나지 않고, 모든 실행이 끝난 뒤 지울 행은 남지 않는다(한 실행이 돌아온 직후에는 다른 실행이 쥔 행이 남아 있을 수 있다). 동시에 돈 실행들의 `sessions_deleted` 합은 지운 세션 수와 같고, `otps_deleted` 합도 그렇다(한 행을 두 번 세지 않는다).
   - 작업과 동시에 도는 API 요청(`GET /auth/me`, `POST /auth/logout`, `POST /auth/otp/request`, `POST /auth/otp/verify`, `POST /me/delete/otp`, `POST /me/delete`, 그 밖에 세션으로 인증하는 요청)은 작업 때문에 `503`이 되지 않는다. 응답은 작업이 없을 때의 응답과 같다(아래 "API 응답이 바뀌지 않는다").
-  - 대기 상한(db-reviewer 12-12): 작업은 한 트랜잭션에서 행을 쥐는 시간을 1.5초 아래로 둔다(`SET LOCAL statement_timeout`, DELETE 바로 뒤 커밋). 그래서 작업이 쥔 행을 기다리는 API 요청도 앱 `lock_timeout`(3초) 안에 끝난다. 측정 근거는 PR "설계" 칸(배치 최대 0.22초). 시간 상한 자체는 테스트하지 않는다.
+  - 대기 상한(db-reviewer 12-12): 작업은 한 트랜잭션에서 행을 쥐는 시간을 1.5초 아래로 둔다(`SET LOCAL lock_timeout` 1초, `statement_timeout` 1.5초, DELETE 바로 뒤 커밋). 그래서 작업이 쥔 행을 기다리는 API 요청도 앱 `lock_timeout`(3초) 안에 끝난다. 측정 근거는 PR "설계" 칸(구현 뒤 db-reviewer: 세션 20만·인증번호 40만 행에서 DELETE 한 번 최대 약 0.04초). 시간 상한 자체는 테스트하지 않는다.
   - 계정 삭제와 동시에 돌아도 작업은 예외 없이 끝난다. 계정 삭제가 먼저 지운 행은 작업이 세지 않는다.
 
 ### `python -m app.jobs.cleanup`
