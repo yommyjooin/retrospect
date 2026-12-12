@@ -7,14 +7,19 @@
 
 set -u
 BOARD_ISSUE="${PM_BOARD_ISSUE:-207}"
+REPO="${PM_BOARD_REPO:-yommyjooin/retrospect}"
 ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 CACHE="$ROOT/.claude/pm-board.local.md"
 INPUT="$(cat 2>/dev/null || true)"
 EVENT="$(printf '%s' "$INPUT" | jq -r '.hook_event_name // empty' 2>/dev/null)"
+if [ -z "$EVENT" ]; then
+  # jq가 없을 때: 문자열로 이벤트를 찾는다.
+  case "$INPUT" in *'"PreCompact"'*) EVENT=PreCompact ;; *'"SessionStart"'*) EVENT=SessionStart ;; esac
+fi
 
 fetch_board() {
   local body
-  body="$(GH_PROMPT_DISABLED=1 gh issue view "$BOARD_ISSUE" --json body --jq .body 2>/dev/null)"
+  body="$(GH_PROMPT_DISABLED=1 gh issue view "$BOARD_ISSUE" -R "$REPO" --json body --jq .body 2>/dev/null)"
   if [ -n "$body" ]; then
     printf '%s\n' "$body" > "$CACHE" 2>/dev/null
     printf '%s\n' "$body"
@@ -51,7 +56,7 @@ fetch_board | python3 -c 'import sys; t=sys.stdin.read(); print(t[:6000] + ("\n(
 echo
 echo "---"
 echo "[열린 PR]"
-GH_PROMPT_DISABLED=1 gh pr list --state open --limit 15 \
+GH_PROMPT_DISABLED=1 gh pr list -R "$REPO" --state open --limit 15 \
   --json number,title,isDraft,headRefName \
   --jq '.[] | "#\(.number) \(if .isDraft then "초안" else "ready" end) \(.headRefName) — \(.title)"' 2>/dev/null \
   || echo "(gh pr list 실패)"
