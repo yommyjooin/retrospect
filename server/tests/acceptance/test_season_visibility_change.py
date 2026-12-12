@@ -9,7 +9,7 @@ invalid_visibility → 6 "private"로 바꾸는데 주인 아닌 계정의 답 �
 
 - 성공: `200 {"season": SeasonDetail}`. `visibility`만 바뀐다. `invite_code`는 그대로.
 - "private"가 된 뒤 `GET /invites/{code}`는 404. "link"로 되돌리면 같은 코드가 다시 열린다.
-- 실패한 요청은 아무것도 바꾸지 않는다. 성공 요청 쿼리 수 5 이하.
+- 실패한 요청은 아무것도 바꾸지 않는다. 성공 요청 쿼리 수 6 이하(#280에서 5 → 6).
 동시성은 `test_season_settings_races.py`.
 """
 
@@ -39,7 +39,7 @@ from tests.acceptance.support_web import WebApi, assert_forbidden
 
 US = timedelta(microseconds=1)
 DAY = timedelta(days=1)
-CAP_VISIBILITY = 5
+CAP_VISIBILITY = 6  # #280: 5 → 6
 PRIVATE = {"visibility": "private"}
 
 
@@ -154,7 +154,16 @@ def test_link_to_link_is_200_and_changes_nothing(aapi: AnswerApi, sw: SettingsWo
     g = guest(aapi)
     aapi.answer(g, sw.code, sw.q_before, "남의 답이 있어도 link는 된다")
     season = season_ok(to(aapi, sw, "link"))
-    assert season == sw.season
+
+    def before_280(s: dict[str, Any]) -> dict[str, Any]:
+        # #280에서 더한 값(남의 답·답 있는 질문 표시)은 답을 걸었으니 바뀐다. 그 밖은 그대로다.
+        out = {k: v for k, v in s.items() if k != "others_answered"}
+        out["questions"] = [
+            {k: v for k, v in q.items() if k != "has_answers"} for q in s["questions"]
+        ]
+        return out
+
+    assert before_280(season) == before_280(sw.season)
 
 
 def test_private_to_link_is_allowed_with_other_answers_check_irrelevant(
@@ -401,7 +410,7 @@ async def test_a_database_error_during_the_change_is_503(
 
 
 @pytest.mark.parametrize("n_owner_answers", [0, 2], ids=["no-answers", "owner-answers"])
-def test_a_successful_change_takes_at_most_5_queries(aapi: AnswerApi, n_owner_answers: int) -> None:
+def test_a_successful_change_takes_at_most_6_queries(aapi: AnswerApi, n_owner_answers: int) -> None:
     owner = aapi.person(f"주인{uuid.uuid4().hex[:6]}")
     season = aapi.new_season(owner, ["하나", "둘", "셋"])
     for q in season["questions"][:n_owner_answers]:

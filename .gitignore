@@ -17,3 +17,4 @@ __pycache__/
 .coverage
 mutants/
 .testmondata*
+.claude/pm-board.local.md

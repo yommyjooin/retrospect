@@ -189,7 +189,7 @@
 		{#key `${person}/${i}`}
 			{#if card}
 				<article
-					class="leaf cur"
+					class="leaf surface-paper cur"
 					class:in-next={dir === 'next'}
 					class:in-prev={dir === 'prev'}
 					aria-roledescription={messages.flipCardRole}
@@ -218,7 +218,7 @@
 				</article>
 			{:else}
 				<article
-					class="leaf cur endleaf"
+					class="leaf surface-paper cur endleaf"
 					class:in-next={dir === 'next'}
 					class:in-prev={dir === 'prev'}
 					aria-label={messages.flipLiveEnd}
@@ -511,7 +511,6 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	.fnav {
 		flex: none;

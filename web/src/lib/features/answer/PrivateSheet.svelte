@@ -69,10 +69,5 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
-	}
-	.btn.primary.pressed {
-		box-shadow: var(--shadow-press);
-		transform: translateY(3px);
 	}
 </style>

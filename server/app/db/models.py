@@ -208,6 +208,8 @@ class Season(Base):
     # #173: 얼굴 장식 명단을 고정한 작업의 `clock()` 값. NULL = 아직 고정 전. 한 번 정해지면 바뀌지
     # 않고, 정해진 시즌은 `clock()`과 상관없이 공개로 본다(contracts/reveal-job.md, 0014).
     roster_fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # #280, 0016: 닫은 시각(`clock()`). NULL = 열린 시즌. 닫기가 채우고 다시 열기가 NULL로 되돌린다.
+    closed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 @event.listens_for(Season, "init")
@@ -224,6 +226,12 @@ class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
         UniqueConstraint("season_id", "position"),
+        # 질문 행 상한(#280, 0016): 더하기·지우기를 되풀이해도 행이 끝없이 쌓이지 않는다.
+        CheckConstraint("position >= 1 AND position <= 200", name="position_range"),
+        CheckConstraint(
+            "state IN ('visible', 'archived', 'deleted')",
+            name="state_allowed",
+        ),
         CheckConstraint(
             "answer_phase IN ({})".format(", ".join(f"'{p}'" for p in _ANSWER_PHASES)),
             name="answer_phase_allowed",
@@ -238,6 +246,10 @@ class Question(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     answer_phase: Mapped[str] = mapped_column(
         Text, nullable=False, default="before_reveal", server_default="before_reveal"
+    )
+    # #280, 0016: "visible"(보이는 질문), "archived"(보관), "deleted"(지움, 행·글·답은 남는다).
+    state: Mapped[str] = mapped_column(
+        Text, nullable=False, default="visible", server_default="visible"
     )
 
 

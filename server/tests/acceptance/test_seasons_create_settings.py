@@ -115,6 +115,8 @@ def test_season_detail_has_exactly_the_keys_including_question_set_and_the_two_c
         "created_at",
         "invite_code",
         "questions",
+        "closed",  # #280
+        "others_answered",  # #280
     }
 
 

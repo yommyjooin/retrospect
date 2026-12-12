@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import unicodedata
 from datetime import datetime, timedelta
 from typing import Final
 
@@ -39,3 +40,16 @@ def contribute_closes_at(reveal_at: datetime) -> datetime:
 def past_season_at(reveal_at: datetime) -> datetime:
     """지난 시즌 전환 시각 = `reveal_at + 14일`."""
     return reveal_at + _PAST_SEASON_AFTER
+
+
+def is_past_season(reveal_at: datetime, now: datetime) -> bool:
+    """지난 시즌: `now >= past_season_at(reveal_at)`(= `reveal_at` + 14일). 늘 공개다."""
+    return now >= past_season_at(reveal_at)
+
+
+def question_text_key(text: str) -> str:
+    """질문 비교 키(Q5-17): 공백(`str.isspace()`)과 유니코드 범주 `P`·`Z`로 시작하는 글자를
+    모두 지운 글. 대소문자는 바꾸지 않는다. 키가 같은 두 글은 같은 글이다(빈 키끼리도 같다)."""
+    return "".join(
+        c for c in text if not c.isspace() and unicodedata.category(c)[0] not in ("P", "Z")
+    )

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>흐름 12 — 닉네임 바꾸기 · 정지 화면 시안 (#283)</title>
+<style>
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Bold.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:800;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-ExtraBold.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Galmuri14";src:url(https://cdn.jsdelivr.net/npm/galmuri@latest/dist/Galmuri14.woff2) format("woff2");font-display:block}
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 흐름 12 닉네임 바꾸기 추가분 (새 토큰 없음. 값은 flow-12-account-delete·flow-01-entry에서 옮김) ===== */
+[hidden]{display:none!important}
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+button,input{font-family:inherit}
+button{cursor:pointer}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none}
+.phone>.status{position:relative;z-index:1}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.hd{flex:none;padding:2px var(--pad) 8px}
+.htitle.s{font:var(--t-screen)}
+.tab{padding-left:12px}
+.hd .sub,.lead{font:var(--t-body);color:var(--tx-sub);margin-top:4px}
+.flab{display:block;font:var(--t-label);color:var(--tx);margin:20px 0 8px}
+.field{width:100%;height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);padding:0 16px;font:var(--t-input);letter-spacing:0;outline:none}
+.field.cur{box-shadow:0 0 0 3px var(--cta)}
+.field[disabled]{background:var(--paper2);color:var(--meta);border-color:var(--meta)}
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:8px;color:var(--err);font:var(--t-error)}
+.errtag svg{flex:none;margin-top:4px}
+.errtag.wait{color:var(--ink);font-weight:400}
+.sugs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.chip{min-height:48px;padding:0 12px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font:var(--t-label);background:var(--paper);color:var(--ink)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.btn.primary[disabled]{background:var(--paper2);border-color:var(--meta);color:var(--meta);box-shadow:none}
+.btn.primary[aria-busy="true"]{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--tx-link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;flex:none}
+.body{overflow:auto}
+.mlab{display:block;font:var(--t-label);color:var(--tx);margin:8px 0 0}
+.mgrp{padding:0 16px;margin-top:8px}
+.row{width:100%;min-height:var(--row-h);display:flex;align-items:center;gap:12px;background:none;border:0;border-bottom:1px solid var(--hair);text-align:left;font:var(--t-row);color:var(--ink);padding:8px 0}
+.row:last-child{border-bottom:0}
+.row .tx{flex:1;min-width:0}
+.row .tx small{display:block;font:var(--t-meta);color:var(--meta)}
+.row .val{font:var(--t-body);color:var(--sub)}
+.row .chev{color:var(--meta);font:var(--t-body)}
+.dzone{margin-top:24px}
+.tlink.danger{color:var(--err)}
+.tabslot{flex:none;height:84px;border-top:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;font:var(--t-meta-strong);color:var(--meta)}
+.kbd{flex:none;height:336px;background:#D1D5DB;border-top:1px solid #9CA3AF;display:flex;flex-direction:column;gap:10px;padding:0 4px 30px;position:relative;z-index:2}
+.kbd .kbs{height:45px;margin:0 -4px;background:#E5E7EB;border-bottom:1px solid #C4C8CF}
+.kbd .kr{display:flex;gap:6px;justify-content:center}
+.kbd .kr i{width:32px;height:42px;border-radius:5px;background:#FFFFFF;box-shadow:0 1px 0 #8A8F98}
+.kbd .kr i.w{width:180px}.kbd .kr i.m{width:44px;background:#AEB3BC}
+.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center}
+.ptoast.act{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:4px 8px 4px 16px}
+.sheet h2{font:var(--t-title)}
+.sheet .sx{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.sheet .btn{margin-top:16px}
+.swap{display:flex;align-items:center;gap:12px;margin-top:8px}
+.swap .nm{flex:1;min-width:0;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper2);padding:8px 12px}
+.swap .nm small{display:block;font:var(--t-meta);color:var(--meta)}
+.swap .nm b{display:block;font:var(--t-row);overflow-wrap:anywhere}
+.swap .nm.new{background:var(--paper);box-shadow:var(--shadow-press)}
+.swap .arr{flex:none;font:var(--t-title);color:var(--ink)}
+.sheet .lead{margin-top:12px}
+.recall{margin-top:20px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);padding:0 8px 0 16px;display:flex;align-items:center;gap:8px;min-height:56px}
+.recall .tx{flex:1;font:var(--t-row)}
+.recall .tx small{display:block;font:var(--t-meta);color:var(--meta)}
+.sheet .ibtn[disabled]{color:var(--meta);opacity:.45;cursor:default}
+.ph-load{margin-top:20px;font:var(--t-body);color:var(--tx-sub)}
+/* 설명 보드 */
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1720px}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:700 15px/1.4 var(--f-body);color:#FFFFFF}
+.shot>.note{font-size:14px;line-height:1.55;color:#D2CEDB}
+.grp{flex-basis:100%;font:700 17px/1.4 var(--f-body);color:#FFFFFF;border-bottom:2px solid #5A5866;padding:18px 0 6px}
+.grp small{display:block;font:400 14px/1.5 var(--f-body);color:#D2CEDB;margin-top:4px}
+.doc{width:min(1100px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
+.doc h2{font:700 19px/1.4 var(--f-body);color:#FFFFFF;margin:24px 0 6px}
+.doc code{font-size:14px;color:#FFFFFF}
+</style></head><body>
+<section class="doc" aria-label="설명"><h2>흐름 12 · 닉네임 바꾸기 (더보기 → 바꾸기 화면 → 확인 시트 → 토스트, 이슈 #283)</h2>
+<p>정지 화면 시안. 로직은 PR #287 브랜치의 <code>docs/design/flows/12-more.md</code> "닉네임 바꾸기 흐름"과 계약 <code>answers.md</code>(<code>PUT /me/nickname</code>). 예시: 지금 닉네임 털실, 바꿀 이름 보리, 잠김 끝 1월 10일 오후 4시, 남의 이름 솔방울. 문구는 모두 류이고 문구 content-writer가 정한다. 설명과 고를 것은 <code>flow-12-nickname-change.md</code>.</p></section>
+<main class="board">
+<p class="grp">1 · 기본 길<small>더보기 "닉네임" 줄 → 바꾸기 화면 → 확인 시트 → 토스트. 칸은 지금 이름이 채워져 있고, 같은 글자면 "바꾸기"가 꺼져 있다. 시트는 12-11 대표 결정. 문구는 모두 류 = 문구 content-writer</small></p>
+<section class="shot" aria-label="N-1"><h3>N-1 · 더보기 · 맨 위 "닉네임" 줄</h3><div class="phone paper theme-night " role="group" aria-label="더보기 · 맨 위 "닉네임" 줄"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><h1 class="htitle tab">더보기</h1></div><div class="body"><span class="mlab">내 계정</span><div class="card mgrp"><button class="row" type="button"><span class="tx">닉네임</span><span class="val">털실</span><span class="chev" aria-hidden="true">›</span></button><div class="row"><span class="tx">연결된 로그인<small>010-••••-5678 · 나에게만 보여요</small></span></div></div><div class="card mgrp" style="margin-top:12px"><button class="row" type="button"><span class="tx">로그아웃</span><span class="chev" aria-hidden="true">›</span></button></div><div class="dzone"><button class="tlink danger" type="button">계정 삭제</button></div></div><div class="tabslot" aria-hidden="true">아래 탭 자리 · 구성은 이 시안 밖</div></div><p class="note">줄에 지금 닉네임이 보인다(추천). 누르면 N-3. 로그인한 사람만 온다. 짓기 전인 사람의 줄은 Q12-283d A: 같은 줄이 닉네임 짓기(4-B)를 연다. 값 자리는 "정하기" 류(문구 content-writer, 그림 없음).</p></section>
+<section class="shot" aria-label="N-2"><h3>N-2 · 불러오는 중(GET /me/profile)</h3><div class="phone paper theme-night " role="group" aria-label="불러오는 중(GET /me/profile)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u1s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u1f">닉네임</label><input class="field" id="u1f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="털실" disabled aria-describedby="u1s"></div><p class="ph-load" role="status" style="padding:0 var(--pad)">닉네임을 불러오고 있어요</p><div class="cta"><button class="btn primary" type="button" disabled>바꾸기</button></div></div><p class="note">받기 전에는 칸과 주 버튼이 꺼져 있다. 한 줄(바꿀 수 있음/잠김)은 받은 뒤에 정해지므로 이 장면의 한 줄은 임시다(문구 content-writer).</p></section>
+<section class="shot" aria-label="N-3"><h3>N-3 · 바꾸기 화면 · 바꿀 수 있음</h3><div class="phone paper theme-night " role="group" aria-label="바꾸기 화면 · 바꿀 수 있음"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u2s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u2f">닉네임</label><input class="field" id="u2f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="털실" aria-describedby="u2s"></div><div class="cta"><button class="btn primary" type="button" disabled>바꾸기</button></div></div><p class="note">제목 "닉네임 바꾸기" 류 + 한 줄(Q12-283a A) + 라벨 + 칸(지금 이름) + 꺼진 "바꾸기". 아이콘·"다른 얼굴" 없음(N13). 닫기 ←는 확인 없이 더보기로.</p></section>
+<section class="shot" aria-label="N-4"><h3>N-4 · 새 이름을 적는 중 · 키보드</h3><div class="phone paper theme-night " role="group" aria-label="새 이름을 적는 중 · 키보드"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u3s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u3f">닉네임</label><input class="field cur" id="u3f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u3s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="kbd" aria-hidden="true"><div class="kbs"></div><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i class="m"></i><i class="w"></i><i class="m"></i></div></div></div><p class="note">글자가 바뀌면 "바꾸기"가 켜진다. 보내기 전에는 모양만 바꾸기·되돌리기·센 바꾸기를 가르지 않는다(서버가 가른다).</p></section>
+<section class="shot" aria-label="N-5"><h3>N-5 · 확인 시트(12-11 대표 결정)</h3><div class="phone paper theme-night " role="group" aria-label="확인 시트(12-11 대표 결정)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u5s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u5f">닉네임</label><input class="field cur" id="u5f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u5s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="u4"><div class="grip"></div><div class="sx"><h2 id="u4" tabindex="-1">닉네임을 바꿀까요?</h2><button class="ibtn" type="button" aria-label="닫기"><span data-ico="close" data-s="22"></span></button></div><div class="swap"><div class="nm"><small>예전 닉네임</small><b>털실</b></div><span class="arr" aria-hidden="true">→</span><div class="nm new"><small>새 닉네임</small><b>보리</b></div></div><p class="lead">다른 닉네임으로 바꾸면 30일 동안 또 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">"바꾸기"를 누르면 열린다(바꿀 수 있음). 예전 → 새를 한눈에. 시트 문장은 흐름의 문장 꼴("다른 닉네임으로 바꾸면 …")이라 이번 바꾸기가 꼭 센다고 말하지 않는다(모양만 바꾸기·되돌리기도 이 시트를 거친다). 제목 아래 한 줄과 같은 뜻이고, 한 줄은 적기 전에, 시트는 보내기 직전에 본다(planner 12-12: 둘 다 둔다). 닫는 길은 ×·가림막·Esc. 닫으면 N-4로, 적던 값 그대로.</p></section>
+<section class="shot" aria-label="N-5B"><h3>N-5B · 시트 · 보내는 중</h3><div class="phone paper theme-night " role="group" aria-label="시트 · 보내는 중"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u7s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u7f">닉네임</label><input class="field cur" id="u7f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u7s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="u6"><div class="grip"></div><div class="sx"><h2 id="u6" tabindex="-1">닉네임을 바꿀까요?</h2><button class="ibtn" type="button" aria-label="닫기" disabled><span data-ico="close" data-s="22"></span></button></div><div class="swap"><div class="nm"><small>예전 닉네임</small><b>털실</b></div><span class="arr" aria-hidden="true">→</span><div class="nm new"><small>새 닉네임</small><b>보리</b></div></div><p class="lead">다른 닉네임으로 바꾸면 30일 동안 또 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p><button class="btn primary" type="button" aria-busy="true">바꾸기</button></div></div><p class="note">버튼이 눌린 모양(aria-busy), 두 번 눌러도 요청 하나. 시트의 ×·가림막·Esc는 꺼진 모양(흐름 화면 순서 4: 닫으면 결과를 모른 채 더보기로 가 되돌리기 토스트를 띄울 때가 없다). 응답이나 시간 초과 뒤 다시 켜진다.</p></section>
+<section class="shot" aria-label="N-6"><h3>N-6 · 성공 · 더보기 + 토스트</h3><div class="phone paper theme-night " role="group" aria-label="성공 · 더보기 + 토스트"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><h1 class="htitle tab">더보기</h1></div><div class="body"><span class="mlab">내 계정</span><div class="card mgrp"><button class="row" type="button"><span class="tx">닉네임</span><span class="val">보리</span><span class="chev" aria-hidden="true">›</span></button><div class="row"><span class="tx">연결된 로그인<small>010-••••-5678 · 나에게만 보여요</small></span></div></div><div class="card mgrp" style="margin-top:12px"><button class="row" type="button"><span class="tx">로그아웃</span><span class="chev" aria-hidden="true">›</span></button></div><div class="dzone"><button class="tlink danger" type="button">계정 삭제</button></div></div><div class="tabslot" aria-hidden="true">아래 탭 자리 · 구성은 이 시안 밖</div><div class="ptoast" role="status" aria-live="polite">닉네임을 바꿨어요</div></div><p class="note">200이면 시트·화면이 닫히고 더보기로. 줄은 응답의 nickname, 토스트는 마침표 없음(류). 더보기가 GET /me/profile을 다시 받아 잠김 상태를 맞춘다. 되돌리기 버튼이 있는 토스트는 아래 R-B1.</p></section>
+<p class="grp">2 · 잠김<small>바꾸기 잠김(마지막 센 바꾸기 뒤 30일). 남은 날 수 대신 "월·일 + 시각"만 보인다. 되돌리기·모양만 바꾸기는 잠겨도 된다</small></p>
+<section class="shot" aria-label="L-1"><h3>L-1 · 바꾸기 화면 · 바꾸기 잠김 (Q12-283a A)</h3><div class="phone paper theme-night " role="group" aria-label="바꾸기 화면 · 바꾸기 잠김 (Q12-283a A)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u8s">1월 10일 오후 4시부터 다른 닉네임으로 바꿀 수 있어요.</p></div><div class="body"><label class="flab" for="u8f">닉네임</label><input class="field" id="u8f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u8s"></div><div class="cta"><button class="btn primary" type="button" disabled>바꾸기</button></div></div><p class="note">화면은 열린다. 제목 아래 한 줄만 잠김 문장(류, {때}는 기기 시간대·다음 정시로 올림). 칸은 그대로 쓸 수 있다: 잠겨도 되돌리기·모양만 바꾸기는 되므로 막지 않는다.</p></section>
+<section class="shot" aria-label="L-2"><h3>L-2 · 잠김 × 다른 이름(남이 쓰는 이름이어도 같다)</h3><div class="phone paper theme-night " role="group" aria-label="잠김 × 다른 이름(남이 쓰는 이름이어도 같다)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u9s">1월 10일 오후 4시부터 다른 닉네임으로 바꿀 수 있어요.</p></div><div class="body"><label class="flab" for="u9f">닉네임</label><input class="field cur" id="u9f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="솔방울" aria-describedby="u9s u9e"><p id="u9e" class="errtag wait" role="status"><span data-spr="sand" data-px="2"></span><span>지금은 다른 닉네임으로 바꿀 수 없어요</span></p></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">409 nickname_change_too_soon. 계약 검사 5가 6보다 앞서 겹침은 드러나지 않는다: "이미 쓰는 이름" 류가 나오지 않는 것이 이 화면의 핵심. 빨간 오류가 아니라 기다림 꼬리표(모래시계 + 먹 글, role=status), 제안 칩 없음. 꼬리표는 {때}를 다시 말하지 않는다({때}는 제목 아래 한 줄에만 있다, 12-12 고침).</p></section><section class="shot" aria-label="L-3"><h3>L-3 · 잠김 × 확인 시트(30일 문장 없음)</h3><div class="phone paper theme-night " role="group" aria-label="A · 확인 시트(잠김 상태)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u30s">1월 10일 오후 4시부터 다른 닉네임으로 바꿀 수 있어요.</p></div><div class="body"><label class="flab" for="u30f">닉네임</label><input class="field cur" id="u30f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="솔방울" aria-describedby="u30s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="u29"><div class="grip"></div><div class="sx"><h2 id="u29" tabindex="-1">닉네임을 바꿀까요?</h2><button class="ibtn" type="button" aria-label="닫기"><span data-ico="close" data-s="22"></span></button></div><div class="swap"><div class="nm"><small>예전 닉네임</small><b>보리</b></div><span class="arr" aria-hidden="true">→</span><div class="nm new"><small>새 닉네임</small><b>솔방울</b></div></div><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">잠김 상태의 "바꾸기" 뒤 시트(12-12 PM 결정). 예전 → 새는 R-A2와 같고, 30일 문장·{때}가 없다. 이 이름이 남이 쓰는 이름이어도 시트까지는 같다(서버가 보낸 뒤 too_soon으로 L-2를 보인다).</p></section>
+<p class="grp">3 · 오류<small>바꿀 수 있는 상태에서 보내고 난 뒤</small></p>
+<section class="shot" aria-label="E-1"><h3>E-1 · 겹침 + 꾸밈말 제안 칩</h3><div class="phone paper theme-night " role="group" aria-label="겹침 + 꾸밈말 제안 칩"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u10s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u10f">닉네임</label><input class="field cur" id="u10f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u10s u10e" aria-invalid="true"><p id="u10e" class="errtag" role="alert"><span data-spr="warn" data-px="2"></span><span>이미 있는 닉네임이라, 아래에서 고르거나 다른 닉네임을 지어 주세요.</span></p><div class="sugs" role="group" aria-label="닉네임 제안"><button class="chip" type="button">몽실한 보리</button><button class="chip" type="button">포근한 보리</button><button class="chip" type="button">느긋한 보리</button></div></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">409 nickname_taken → POST /me/nickname-suggestions. 짓기 5-2와 같은 칩(48, 700 14). 누르면 칸에 채우고 바로 보내지 않는다. 쓰는 이름인지 잡아 둔 이름인지 가르지 않는다. 문장은 짓기 문구 그대로(류).</p></section>
+<section class="shot" aria-label="E-1Z"><h3>E-1Z · 겹침 · 제안 0개 또는 제안 실패(429·끊김)</h3><div class="phone paper theme-night " role="group" aria-label="겹침 · 제안 0개 또는 제안 실패(429·끊김)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u11s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u11f">닉네임</label><input class="field cur" id="u11f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u11s u11e" aria-invalid="true"><p id="u11e" class="errtag" role="alert"><span data-spr="warn" data-px="2"></span><span>이미 있는 닉네임이라, 다른 닉네임을 지어 주세요.</span></p></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">칩 자리 없음. 4-B "제안 0개" 줄과 같다.</p></section>
+<section class="shot" aria-label="E-2"><h3>E-2 · 막는 이름</h3><div class="phone paper theme-night " role="group" aria-label="막는 이름"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u12s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u12f">닉네임</label><input class="field cur" id="u12f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="관리자" aria-describedby="u12s u12e" aria-invalid="true"><p id="u12e" class="errtag" role="alert"><span data-spr="warn" data-px="2"></span><span>쓸 수 없는 닉네임이라, 다른 닉네임을 지어 주세요.</span></p></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">400 invalid_nickname. 이유를 가르지 않는다. 지금 이름은 그대로 남는다.</p></section>
+<section class="shot" aria-label="E-3"><h3>E-3 · 빈 칸</h3><div class="phone paper theme-night " role="group" aria-label="빈 칸"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u13s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u13f">닉네임</label><input class="field cur" id="u13f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="" aria-describedby="u13s u13e" aria-invalid="true"><p id="u13e" class="errtag" role="alert"><span data-spr="warn" data-px="2"></span><span>닉네임을 적어 주세요.</span></p></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">보내지 않는 검사. 띄어쓰기만 있어도 같다.</p></section>
+<section class="shot" aria-label="E-4"><h3>E-4 · 보내다 끊김</h3><div class="phone paper theme-night " role="group" aria-label="보내다 끊김"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u14s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u14f">닉네임</label><input class="field cur" id="u14f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u14s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="ptoast act" role="status" aria-live="polite"><span>연결이 끊겼어요.</span><button class="tlink" type="button">다시 시도</button></div></div><p class="note">시트는 닫히고 화면·칸 값 그대로. 토스트 + 글자 링크 "다시 시도"(자동 재시도 없음, 문장 임시: 계정 삭제 P-10과 같음). 다시 눌러 이미 바뀌었으면 모양만 바꾸기로 200이라 두 번 세지 않는다.</p></section>
+<section class="shot" aria-label="E-5"><h3>E-5 · 불러오기 실패(GET /me/profile)</h3><div class="phone paper theme-night " role="group" aria-label="불러오기 실패(GET /me/profile)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><h1 class="htitle tab">더보기</h1></div><div class="body"><span class="mlab">내 계정</span><div class="card mgrp"><button class="row" type="button"><span class="tx">닉네임</span><span class="val">털실</span><span class="chev" aria-hidden="true">›</span></button><div class="row"><span class="tx">연결된 로그인<small>010-••••-5678 · 나에게만 보여요</small></span></div></div><div class="card mgrp" style="margin-top:12px"><button class="row" type="button"><span class="tx">로그아웃</span><span class="chev" aria-hidden="true">›</span></button></div><div class="dzone"><button class="tlink danger" type="button">계정 삭제</button></div></div><div class="tabslot" aria-hidden="true">아래 탭 자리 · 구성은 이 시안 밖</div><div class="ptoast act" role="status" aria-live="polite"><span>닉네임을 불러오지 못했어요</span><button class="tlink" type="button">다시 시도</button></div></div><p class="note">바꾸기 화면은 열리지 않고 더보기에 머문다. 토스트 + "다시 시도"(규칙 2a 꼴, 류).</p></section>
+<p class="grp">4 · 되돌리기 방식 비교<small>예: 털실 → 보리로 바꾼 사람이 털실로 돌아가려 한다. 서버는 어느 방식이든 되돌리기(30일에 안 센다)로 받는다. 12-11 대표가 B로 정했다. A는 "토스트가 사라진 뒤 다시 적기"로 남고, C는 고르지 않았다</small></p>
+<section class="shot" aria-label="R-A1"><h3>R-A1 · 토스트가 사라진 뒤 · 예전 이름을 다시 적는다 (A, 버튼 없음)</h3><div class="phone paper theme-night " role="group" aria-label="A · 예전 이름을 다시 적는다 (버튼 없음)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u15s">1월 10일 오후 4시부터 다른 닉네임으로 바꿀 수 있어요.</p></div><div class="body"><label class="flab" for="u15f">닉네임</label><input class="field cur" id="u15f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="털실" aria-describedby="u15s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="kbd" aria-hidden="true"><div class="kbs"></div><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i></i><i></i><i></i><i></i><i></i><i></i></div><div class="kr"><i class="m"></i><i class="w"></i><i class="m"></i></div></div></div><p class="note">바꾸기 화면(잠김)에서 칸에 "털실"을 직접 적는다. 한 줄은 "{때}부터 다른 닉네임으로 바꿀 수 있어요"뿐이다(되돌리기가 되는지는 말하지 않는다. 막는 것처럼 읽히지 않게). 장점: 계약·화면 추가가 없고 가장 가볍다. 단점: 예전 이름을 사람이 기억해야 한다. 계약 변경: 없음.</p></section>
+<section class="shot" aria-label="R-A2"><h3>R-A2 · 다시 적은 뒤 · 확인 시트(잠김 상태)</h3><div class="phone paper theme-night " role="group" aria-label="A · 확인 시트(잠김 상태)"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u17s">1월 10일 오후 4시부터 다른 닉네임으로 바꿀 수 있어요.</p></div><div class="body"><label class="flab" for="u17f">닉네임</label><input class="field cur" id="u17f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="털실" aria-describedby="u17s"></div><div class="cta"><button class="btn primary" type="button">바꾸기</button></div><div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="u16"><div class="grip"></div><div class="sx"><h2 id="u16" tabindex="-1">닉네임을 바꿀까요?</h2><button class="ibtn" type="button" aria-label="닫기"><span data-ico="close" data-s="22"></span></button></div><div class="swap"><div class="nm"><small>예전 닉네임</small><b>보리</b></div><span class="arr" aria-hidden="true">→</span><div class="nm new"><small>새 닉네임</small><b>털실</b></div></div><button class="btn primary" type="button">바꾸기</button></div></div><p class="note">잠김 × 다시 적은 이름. 잠김에서도 시트를 띄운다(보내는 사이 잠김이 끝나면 센 바꾸기가 될 수 있다, 12-12 PM). 잠김의 시트에는 30일 문장이 없다. 성공 토스트는 N-6과 같은 류.</p></section>
+<section class="shot" aria-label="R-B1"><h3>R-B1 · B(정함) · 바꾼 직후 토스트에 "되돌리기"</h3><div class="phone paper theme-night " role="group" aria-label="B(정함) · 바꾼 직후 토스트에 "되돌리기""><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><h1 class="htitle tab">더보기</h1></div><div class="body"><span class="mlab">내 계정</span><div class="card mgrp"><button class="row" type="button"><span class="tx">닉네임</span><span class="val">보리</span><span class="chev" aria-hidden="true">›</span></button><div class="row"><span class="tx">연결된 로그인<small>010-••••-5678 · 나에게만 보여요</small></span></div></div><div class="card mgrp" style="margin-top:12px"><button class="row" type="button"><span class="tx">로그아웃</span><span class="chev" aria-hidden="true">›</span></button></div><div class="dzone"><button class="tlink danger" type="button">계정 삭제</button></div></div><div class="tabslot" aria-hidden="true">아래 탭 자리 · 구성은 이 시안 밖</div><div class="ptoast act" role="status" aria-live="polite"><span>닉네임을 바꿨어요</span><button class="tlink" type="button">되돌리기</button></div></div><p class="note">바꾼 직후 더보기 토스트에 글자 링크. 화면이 바꾸기 전 이름("털실")을 기억해 PUT /me/nickname으로 되돌린다. 장점: 실수한 바로 그 순간 한 번에 된다. 단점: 토스트가 사라지면 못 쓴다(그때는 A 방식), 새로고침하면 기억이 없다. 계약 변경: 없음.</p></section>
+<section class="shot" aria-label="R-B2"><h3>R-B2 · B(정함) · 되돌린 뒤</h3><div class="phone paper theme-night " role="group" aria-label="B(정함) · 되돌린 뒤"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><h1 class="htitle tab">더보기</h1></div><div class="body"><span class="mlab">내 계정</span><div class="card mgrp"><button class="row" type="button"><span class="tx">닉네임</span><span class="val">털실</span><span class="chev" aria-hidden="true">›</span></button><div class="row"><span class="tx">연결된 로그인<small>010-••••-5678 · 나에게만 보여요</small></span></div></div><div class="card mgrp" style="margin-top:12px"><button class="row" type="button"><span class="tx">로그아웃</span><span class="chev" aria-hidden="true">›</span></button></div><div class="dzone"><button class="tlink danger" type="button">계정 삭제</button></div></div><div class="tabslot" aria-hidden="true">아래 탭 자리 · 구성은 이 시안 밖</div><div class="ptoast" role="status" aria-live="polite">닉네임을 되돌렸어요</div></div><p class="note">시트 없이 바로 보낸다(12-11 대표 결정: 토스트의 "되돌리기"는 확인 시트를 띄우지 않는다). 토스트 글자는 류. 이 토스트에는 되돌리기가 없다.</p></section>
+<section class="shot" aria-label="R-B3"><h3>R-B3 · B(정함) · 토스트가 사라진 뒤 = 다시 적기</h3><div class="phone paper theme-night " role="group" aria-label="B(정함) · 토스트가 사라진 뒤 = 다시 적기"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><h1 class="htitle tab">더보기</h1></div><div class="body"><span class="mlab">내 계정</span><div class="card mgrp"><button class="row" type="button"><span class="tx">닉네임</span><span class="val">보리</span><span class="chev" aria-hidden="true">›</span></button><div class="row"><span class="tx">연결된 로그인<small>010-••••-5678 · 나에게만 보여요</small></span></div></div><div class="card mgrp" style="margin-top:12px"><button class="row" type="button"><span class="tx">로그아웃</span><span class="chev" aria-hidden="true">›</span></button></div><div class="dzone"><button class="tlink danger" type="button">계정 삭제</button></div></div><div class="tabslot" aria-hidden="true">아래 탭 자리 · 구성은 이 시안 밖</div></div><p class="note">되돌리기가 있는 토스트는 5초 동안 둔다(PM 기본값, QA 권고: 동작이 있는 토스트를 2초에 지우면 누르기 어렵다. WCAG 2.2.1). 스크린리더 사용자를 위해 포커스가 가면 닫히지 않게. 동작 없는 토스트는 system.md 10절 2초 그대로. 사라진 뒤 되돌리기는 R-A1.</p></section>
+<section class="shot" aria-label="R-C1"><h3>R-C1 · 고르지 않음(C) · 바꾸기 화면에 "예전 이름으로 되돌리기" 줄</h3><div class="phone paper theme-night " role="group" aria-label="C · 바꾸기 화면에 "예전 이름으로 되돌리기" 줄"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u18s">1월 10일 오후 4시부터 다른 닉네임으로 바꿀 수 있어요.</p></div><div class="body"><label class="flab" for="u18f">닉네임</label><input class="field" id="u18f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u18s"><div class="recall"><span class="tx">털실<small>예전 닉네임</small></span><button class="tlink" type="button">되돌리기</button></div></div><div class="cta"><button class="btn primary" type="button" disabled>바꾸기</button></div></div><p class="note">칸 아래에 잡아 둔 이름과 "되돌리기"가 보인다. 누르면 R-A2의 시트(보리 → 털실). 장점: 이름을 기억할 필요 없이 30일 안에는 늘 보인다. 단점: 화면 요소가 늘고, 잡아 둔 이름이 없는 사람은 화면이 다르다. 계약 변경: 필요(서버가 잡아 둔 이름을 GET으로 알려 줘야 한다. 지금 계약은 알려 주지 않는다). 12/25 뒤.</p></section>
+<section class="shot" aria-label="R-C0"><h3>R-C0 · 고르지 않음(C) · 잡아 둔 이름이 없을 때</h3><div class="phone paper theme-night " role="group" aria-label="C · 잡아 둔 이름이 없을 때"><div class="status" aria-hidden="true"><span>9:41</span><span>●●●●</span></div><div class="top"><button class="ibtn" type="button" aria-label="닫기, 더보기로 돌아가기"><span data-ico="back" data-s="22"></span></button></div><div class="hd"><h1 class="htitle s">닉네임 바꾸기</h1><p class="sub" id="u19s">바꾸면 30일 동안 다른 닉네임으로 바꿀 수 없어요. 예전 닉네임으로는 돌아갈 수 있어요.</p></div><div class="body"><label class="flab" for="u19f">닉네임</label><input class="field" id="u19f" type="text" maxlength="20" autocomplete="nickname" enterkeyhint="done" value="보리" aria-describedby="u19s"></div><div class="cta"><button class="btn primary" type="button" disabled>바꾸기</button></div></div><p class="note">줄이 없다. 빈 자리를 남기지 않는다(N-3과 같은 화면).</p></section>
+</main>
+<script>
+(function(){
+var ICO={back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."],close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"]};
+var UIP={K:"#141414",W:"#FFFFFF",w:"#FFF6E0",R:"#D7263D",Y:"#F5C842"};
+var SPR={warn:["...R...","..RRR..","..RWR..",".RRWRR.",".RRRRR.","RRRWRRR","RRRRRRR"],sand:["KKKKKKK",".KYYYK.","..KYK..","...K...","..KwK..",".KwYwK.","KKKKKKK"]};
+function ico(m,s){var r="";for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
+ return '<svg width="'+s+'" height="'+s+'" viewBox="-1 -1 '+(m[0].length+2)+' '+(m.length+2)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+function spr(m,px){var r="";for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++){var c=m[y][x];if(c===".")continue;r+='<rect x="'+(x*px)+'" y="'+(y*px)+'" width="'+px+'" height="'+px+'" fill="'+UIP[c]+'"/>';}
+ return '<svg width="'+(m[0].length*px)+'" height="'+(m.length*px)+'" viewBox="0 0 '+(m[0].length*px)+' '+(m.length*px)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+document.querySelectorAll("[data-ico]").forEach(function(e){e.outerHTML=ico(ICO[e.dataset.ico],+e.dataset.s||22);});
+document.querySelectorAll("[data-spr]").forEach(function(e){e.outerHTML=spr(SPR[e.dataset.spr],+e.dataset.px||2);});
+})();
+</script>
+</body></html>

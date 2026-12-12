@@ -48,7 +48,7 @@
 		background: var(--cta);
 		color: var(--cta-ink);
 		font: var(--t-button);
-		box-shadow: var(--shadow);
+		box-shadow: var(--btn-shadow, none);
 		cursor: pointer;
 	}
 </style>
