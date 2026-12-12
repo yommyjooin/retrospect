@@ -1,7 +1,7 @@
 <!--
   다이어리(web-client.md 1-2 `/diary`, flows 11 "다이어리"). 로그인한 사람만. 로그인 전이면 웹 첫 주소로(`/more/delete`와 같다, 가정 2).
   조립만 한다: 세션 확인 → 다이어리 화면(features/diary) + 아래 탭. 규칙은 features/diary에 있다.
-  아래 탭 순서는 다이어리·시즌·더보기(정함 12-10 #207 5), 지금 탭은 다이어리. 탭 목록은 ../app-tabs.ts 한 곳(시즌 → `/seasons`, 더보기 → 계정 삭제 `/more/delete`).
+  아래 탭 순서는 다이어리·시즌·더보기(정함 12-10 #207 5), 지금 탭은 다이어리. 탭 목록은 ../app-tabs.ts 한 곳(시즌 → `/seasons`, 더보기 → `/more`).
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
