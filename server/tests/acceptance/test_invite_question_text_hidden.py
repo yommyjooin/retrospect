@@ -32,7 +32,7 @@ from typing import Any
 
 import httpx
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 # isort: split
@@ -342,19 +342,24 @@ async def test_a_season_stored_directly_hides_after_reveal_text_before_reveal_fo
     owner = await make.user()
     reveal = clock() + timedelta(days=5)
     season = await make.season(owner, reveal_at=reveal, visibility=visibility)
-    b, a = before_text(), after_text()
-    await make.question(season, position=3, text=a, answer_phase=AFTER)
+    b = before_text()
+    # #296 전에 만들 수 있던 공개일 질문 네 개를 역순으로 넣는다.
+    legacy = [(position, after_text()) for position in (3, 4, 5, 6)]
+    for position, value in reversed(legacy):
+        await make.question(season, position=position, text=value, answer_phase=AFTER)
     await make.question(season, position=1, text=b)
     r = aapi.invite(season.invite_code)
     assert r.status_code == 200, r.text
     got = r.json()["season"]["questions"]
     assert [(q["position"], q["answer_phase"], q["text"]) for q in got] == [
         (1, BEFORE, b),
-        (3, AFTER, None),
+        *((position, AFTER, None) for position, _ in legacy),
     ]
     clock.set(reveal)
-    got = aapi.invite(season.invite_code).json()["season"]["questions"]
-    assert [(q["position"], q["text"]) for q in got] == [(1, b), (3, a)]
+    r = aapi.invite(season.invite_code)
+    assert r.status_code == 200, r.text
+    got = r.json()["season"]["questions"]
+    assert [(q["position"], q["text"]) for q in got] == [(1, b), *legacy]
 
 
 # ---------------------------------------------------------------- 새지 않는 것: SELECT 결과 행
@@ -514,10 +519,14 @@ def test_for_any_question_mix_and_clock_offset_only_after_reveal_text_is_hidden_
     day_us = 86_400_000_000
     reveal_in = timedelta(days=10)
 
+    @st.composite
+    def create_phases(draw: st.DrawFn) -> list[str]:
+        before_count = draw(st.integers(1, 30))
+        after_count = draw(st.integers(0, 3))
+        return draw(st.permutations([BEFORE] * before_count + [AFTER] * after_count))
+
     @given(
-        phases=st.lists(st.sampled_from([BEFORE, AFTER]), min_size=1, max_size=8).filter(
-            lambda ps: BEFORE in ps
-        ),
+        phases=create_phases(),
         offset_us=st.one_of(
             st.integers(-3, 3),
             st.integers(-10 * day_us, 15 * day_us),
@@ -528,6 +537,8 @@ def test_for_any_question_mix_and_clock_offset_only_after_reveal_text_is_hidden_
         deadline=None,
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )
+    @example(phases=[AFTER, *([BEFORE] * 15), AFTER, *([BEFORE] * 15), AFTER], offset_us=-1)
+    @example(phases=[AFTER, *([BEFORE] * 15), AFTER, *([BEFORE] * 15), AFTER], offset_us=0)
     def check(phases: list[str], offset_us: int) -> None:
         clock.set(t0)
         owner = aapi.person()  # 계정당 하루 20개 제한을 피해 예시마다 새 계정
