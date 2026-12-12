@@ -1,5 +1,5 @@
 // 시즌 만들기 4단계(/seasons/new): 1단계 질문 세트 카드, 2단계 질문 다듬기, 3단계 공개일·시즌 이름, 4단계 누가, 만들기 요청 본문.
-// 명세: flows 10 "단계"·"질문 세트 카드"·분기표, 5 확정 표(30개·100자·고른 구역 맨 끝), 6 "공개 시각과 시간대",
+// 명세: flows 10 "단계"·"질문 세트 카드"·분기표, 5 확정 표(30개·200자·고른 구역 맨 끝), 6 "공개 시각과 시간대",
 // 7 "공개일 질문 기본 문장", 0-13(기기 선택기만, 칩 없음), system.md 8-3, 시안 1-1–4-1, docs/content/questions/,
 // seasons 계약 POST /seasons(reveal_at 범위, #172 visibility·question_set, #295 질문 {text, answer_phase, zone}),
 // GET /season-options(#295: 세트 질문은 {text, zone} 객체, "웹은 이 값으로 POST /seasons의 questions를 채운다").
@@ -174,22 +174,24 @@ test.describe('step 2: questions', () => {
 		expect(before.find((x) => x.text === '지난날에 더한 질문은?')?.zone).toBe('past');
 	});
 
-	test('question_field_stops_at_100_characters', async ({ page }) => {
+	test('question_field_stops_at_two_hundred_unicode_code_points', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await toStep2(page, '연말 회고');
 		await addQuestionButton(page).click();
 		const field = dialog(page).locator('textarea');
-		await field.pressSequentially('가'.repeat(101));
-		expect([...(await field.inputValue())].length).toBe(100);
+		const limit = '🎄'.repeat(200);
+		await field.focus();
+		await page.keyboard.insertText(limit);
+		await page.keyboard.insertText('🎄');
+		await expect(field).toHaveValue(limit);
 		await dialog(page).getByRole('button', { name: '더하기', exact: true }).click();
 		await expect(dialog(page)).toHaveCount(0);
-		// 100자는 받는다
 		await next(page).click();
 		await seasonNameField(page).fill('우리 연말');
 		await next(page).click();
 		await createButton(page).click();
 		await expect.poll(() => api.callsTo('POST /seasons').length).toBe(1);
-		expect(beforeOf(lastCreateBody(api)).some((x) => x.text === '가'.repeat(100))).toBe(true);
+		expect(beforeOf(lastCreateBody(api)).some((x) => x.text === limit)).toBe(true);
 	});
 
 	test('at_thirty_questions_the_add_button_becomes_the_thirty_line_and_returns_after_removing_one', async ({
