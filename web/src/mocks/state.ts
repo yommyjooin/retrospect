@@ -69,6 +69,14 @@ export const state = {
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false,
+	/** 마지막 센 바꾸기 시각(ms, 계약 answers nickname_changed_at). 처음 짓기는 세지 않아 null (#283) */
+	nicknameChangedAt: null as number | null,
+	/** 내 잡아 둔 이름: 비교 키 → release_at(ms) (#283) */
+	nicknameHolds: {} as Record<string, number>,
+	/** "실패"가 든 바꾸기의 503을 이미 한 번 줬는가 (#283) */
+	nicknameFailedOnce: false,
+	/** 수락된(200) 닉네임 제안 요청 시각(ms). 아이콘 후보와 따로 센다 (#283) */
+	suggestionAcceptedAt: [] as number[],
 	/** 참여자에게 마지막으로 시즌 요약을 준 시각(ms). null이면 아직 처음(새 답 반짝임 흉내, #190) */
 	lastSummaryAt: null as number | null,
 	/** 연출 본 기록: 정규화한 초대 코드 → reveal_seen_at(계약 answers POST /invites/{code}/reveal-seen, #190) */
@@ -82,7 +90,18 @@ export const state = {
 };
 
 const CARRY_KEY = 'mock:kakao';
-const CARRIED = ['loggedIn', 'userId', 'nickname', 'icon', 'loginMethod', 'maskedPhone', 'kakaoMember', 'kakaoState'] as const;
+const CARRIED = [
+	'loggedIn',
+	'userId',
+	'nickname',
+	'icon',
+	'nicknameChangedAt',
+	'nicknameHolds',
+	'loginMethod',
+	'maskedPhone',
+	'kakaoMember',
+	'kakaoState'
+] as const;
 
 /** 탭 저장소(모의 API 전용). Node 테스트에는 없다 */
 function tabStore(): Storage | null {
