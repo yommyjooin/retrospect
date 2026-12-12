@@ -23,7 +23,8 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 // 화면 문구는 흐름에서 확정되지 않아 동작이 드러나는 접근 가능한 이름으로 찾는다.
 const addReveal = (page: Page) => page.getByRole('button', { name: /질문 더하기/ });
-const back = (page: Page) => page.getByRole('button', { name: /^(뒤로|이전 단계)$/ });
+// 시안 flow-04: 2–4단계 머리의 뒤로 버튼 접근성 이름.
+const back = (page: Page) => page.getByRole('button', { name: '앞 단계로', exact: true });
 const removeInSheet = (page: Page) => dialog(page).getByRole('button', { name: /빼기/ });
 const saveInSheet = (page: Page) =>
 	dialog(page).getByRole('button', { name: /^(더하기|저장|이대로 두기)$/ });
