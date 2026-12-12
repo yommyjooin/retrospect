@@ -57,6 +57,7 @@
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
+- 새 웹 라우트는 같은 PR에서 클라이언트 보고 경로 목록(`WEB_ROUTES`)에 등록한다. #283에서는 `/more`와 `/more/nickname`을 등록한다. 세부는 [클라이언트 보고 계약](contracts/client-reports.md#경로-틀).
 - 적용(#89):
   1. `/`(`routes/+page.svelte`): ~~로그인 여부와 상관없이 코드 입구(`features/season` `CodeEntry`)~~ 세션에 따라 화면이 갈린다(#211, 아래 적용(#211)). 로그인한 사람은 #211까지 `CodeEntry` + "새 시즌 만들기" 임시 화면이었고(#171), #261부터 `/seasons`로 보낸다(아래 적용(#261)).
   2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.
