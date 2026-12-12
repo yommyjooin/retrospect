@@ -51,10 +51,19 @@ test.describe('more screen', () => {
 
 	test('row_shows_the_nickname_from_the_put_response_after_a_change', async ({ page }) => {
 		const api = await openChange(page);
-		// 서버가 정리한 값(연속 띄어쓰기 한 칸)을 돌려준다. 줄은 칸 값이 아니라 응답 nickname이다
-		api.on('PUT /me/nickname', () => ({ status: 200, body: { nickname: '보리 빛' } }));
+		// 서버가 정리한 값(연속 띄어쓰기 한 칸)을 돌려준다. 줄은 칸 값이 아니라 응답 nickname이다.
+		// PUT 뒤의 GET /me/profile은 붙잡아 두어, 줄이 PUT 응답만으로 바뀌는지 본다
+		const hold = new Promise<void>(() => undefined);
+		api.on('PUT /me/nickname', (_c, a) => {
+			a.on('GET /me/profile', async () => {
+				await hold;
+				return undefined;
+			});
+			return undefined;
+		});
 		await changeAndSeeToast(page, '보리  빛');
 		await expect(nicknameRow(page)).toHaveAccessibleName(COPY.rowAria('보리 빛'));
+		expect(api.sentNicknames()).toEqual(['보리  빛']);
 	});
 });
 
