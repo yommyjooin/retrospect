@@ -5,3 +5,11 @@
 - **남은 일**: `flow-01c/routes.test.ts` 라우트 목록에 `/more`·`/more/nickname` 추가(PM). CI `web-e2e`의 `playwright --list` 확인 목록에 `nickname-change/` 일곱 파일을 넣을지(PM, `ci-steps.test.ts`). 더보기 "연결된 로그인"·"로그아웃" 줄(#338). 로드 중 문구는 없다(복사본에 자리 없음, 칸·주 버튼만 꺼짐).
 - **막힌 것**: 없음.
 - **다음 시작점**: `docs/design/flows/12-more.md` "연결된 로그인", "로그아웃" → `web/src/lib/features/account/MoreScreen.svelte`에 줄을 더한다.
+
+## QA 1차 반려 (2026-12-12, qa-reviewer)
+
+- 반려 사유: 바꾸기를 보내는 중에 화면을 떠나도(뒤로·다른 탭), 늦게 온 `200`이 `/more`로 끌고 가고 되돌리기 토스트를 띄운다. flows 12 화면 순서 4 "브라우저 뒤로·탭 닫기는 막지 않는다. 그때는 되돌리기 토스트가 없다"와 어긋난다. 열 때 `GET /me/profile` 중에 떠난 뒤 실패하면 `history.back()`이 한 칸 더 간다.
+- 같이 고칠 것: `200` 뒤 기록이 [/more, /more/nickname, /more]로 남아 뒤로 한 번에 주소와 화면이 어긋난다(흐름 "시트와 닉네임 바꾸기 화면이 함께 닫히고 더보기로 돌아간다").
+- PM 판단(12-12): `PUT /me/nickname` 시간 초과 20초(기존 `FIRST_LOAD_TIMEOUT_MS`·`SESSION_CHECK_TIMEOUT_MS`와 같음). 시간 초과는 분기표 `503`·끊김 줄과 같다.
+- 확인됨: 잠김에서도 시트(PUT 0번), 토스트 되돌리기는 시트 없이 바로, 되돌려도 잠김 유지. 뮤테이션 7개 모두 잡힘.
+- 다음: test-designer가 떠남·기록·시간 초과·실패 토스트 다시 시도 → 시트 테스트를 더함 → frontend-dev 수정 → QA 2차.
