@@ -73,7 +73,7 @@ web/src/
     - 공개일 질문(`after_reveal`)의 `text`는 `null`이다(모의 시즌은 늘 공개 전). 화면 모델(`toSeason`)은 문장 없는 질문을 뺀다. (#137)
     - 시즌에 `people_count`가 있다(답 개수 없음). (#76)
     - 함께한 사람에 아이콘이 있다. (#76)
-    - 시즌 만들기·관리: 계약 이름(#172: `visibility`·`question_set`·`contribute_closes_at`·`past_season_at`, 공개일 `PUT /seasons/{id}/reveal-at`, "누가" `PUT /seasons/{id}/visibility`)과 관리 요청(#280, #294: `PATCH`·`DELETE /seasons/{id}`, 질문 `POST`·`PATCH`·`DELETE`, `close`·`reopen`, `closed`·`others_answered`·`archived`·`has_answers`)은 생성 타입이다. 계약 밖 ★은 질문 `zone`·시즌 `people`·`PATCH`의 `past_season_at` 셋뿐이다(`features/season/manage-wire.ts`). `PATCH`에 `reveal_at`·`visibility`가 있으면 400 `invalid_body`, 지난 시즌은 409 `season_past`. `POST /seasons`의 새 시즌 `question_set` 기본은 `custom`. 로그인한 누구나 아래 내 시즌의 주인이다. (#171, #194)
+    - 시즌 만들기·관리: 계약 이름(#172: `visibility`·`question_set`·`contribute_closes_at`·`past_season_at`, 공개일 `PUT /seasons/{id}/reveal-at`, "누가" `PUT /seasons/{id}/visibility`)과 관리 요청(#280, #294: `PATCH`·`DELETE /seasons/{id}`, 질문 `POST`·`PATCH`·`DELETE`, `close`·`reopen`, `closed`·`others_answered`·`archived`·`has_answers`)은 생성 타입이다. 모의도 #295(질문 `zone`, 구역 바꾸기 `{zone}`, 순서 바꾸기 `{zone_index}`)·#330(`PUT /seasons/{id}/past-season-at`)·`GET /season-options`(세트 질문 `{text, zone}`)을 계약대로 따른다. 모의에 계약 밖 이름은 없다: SeasonDetail에 `people`이 없고 함께한 사람은 시즌 요약 `participants`, `PATCH /seasons/{id}`는 `title`만 보고 다른 키는 무시(없으면 400 `invalid_title`), 지난 시즌(지금 ≥ `past_season_at`)은 409 `season_past`. 지운 질문은 응답에서 빠지고 `position` 자리는 남는다. (#294) `POST /seasons`의 새 시즌 `question_set` 기본은 `custom`. 로그인한 누구나 아래 내 시즌의 주인이다. (#171, #194)
     - 내 시즌 `M1NE-AAAA`: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
     - 내 시즌 `M1NE-BBBB`: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
     - 내 시즌 `M1NE-CCCC`: 공개 후(공개일·공개일 질문·"누가" 값만). (#171)

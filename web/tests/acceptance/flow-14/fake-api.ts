@@ -172,19 +172,19 @@ export interface FakeApiOptions {
 const PUBLIC_ROUTES = new Set(['GET /invites/{code}', 'GET /season-options', 'POST /client-reports']);
 const STATE_CHANGING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-/** GET /season-options(seasons 계약 #172 표) — 시즌 만들기 1단계가 쓴다 */
+/** GET /season-options(seasons 계약 #172 표, #295 세트 질문은 {text, zone}) — 시즌 만들기 1단계가 쓴다 */
 const SEASON_OPTIONS = {
 	question_sets: [
 		{
 			key: 'year_end',
 			available: true,
 			questions: [
-				'올해 나를 신나게 한 작은 물건이나 장소는?',
-				'올해의 나에게 이름을 붙인다면?',
-				'올해 나에게 주는 상은?',
-				'작년의 나라면 안 했을 일, 올해 해 본 것은?',
-				'요즘 하루 중 기다려지는 작은 낙은?',
-				'내년 크리스마스, 어디서 무엇을 먹고 있을까?'
+				{ text: '올해 나를 신나게 한 작은 물건이나 장소는?', zone: 'past' },
+				{ text: '올해의 나에게 이름을 붙인다면?', zone: 'past' },
+				{ text: '올해 나에게 주는 상은?', zone: 'past' },
+				{ text: '작년의 나라면 안 했을 일, 올해 해 본 것은?', zone: 'past' },
+				{ text: '요즘 하루 중 기다려지는 작은 낙은?', zone: 'present' },
+				{ text: '내년 크리스마스, 어디서 무엇을 먹고 있을까?', zone: 'future' }
 			],
 			reveal_question: '지금 이 답들을 읽는 기분은?'
 		},
@@ -198,12 +198,12 @@ const SEASON_OPTIONS = {
 			key: 'relationship',
 			available: true,
 			questions: [
-				'누군가와 함께라서 더 맛있던 음식은?',
-				'최근 누군가의 이야기에서 배운 것은?',
-				'누군가에게 고마웠던 작은 일은?',
-				'요즘 누군가와 자주 나누는 이야기는?',
-				'사람들이 나를 떠올릴 때 같이 떠오를 물건은?',
-				'곁에 있는 사람과 같이 가 보고 싶은 곳은?'
+				{ text: '누군가와 함께라서 더 맛있던 음식은?', zone: 'past' },
+				{ text: '최근 누군가의 이야기에서 배운 것은?', zone: 'past' },
+				{ text: '누군가에게 고마웠던 작은 일은?', zone: 'past' },
+				{ text: '요즘 누군가와 자주 나누는 이야기는?', zone: 'present' },
+				{ text: '사람들이 나를 떠올릴 때 같이 떠오를 물건은?', zone: 'present' },
+				{ text: '곁에 있는 사람과 같이 가 보고 싶은 곳은?', zone: 'future' }
 			],
 			reveal_question: '이 답들을 읽고 새로 알게 된 것은?'
 		},
