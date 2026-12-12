@@ -4,7 +4,7 @@
   - 초대 링크 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
   - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "시즌 닫기" / 닫힌 공개 전 "다시 열기".
   - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
-  - 요청 이름: 계약 seasons #172(공개일 PUT reveal-at, 누가 PUT visibility, 생성 타입)와 계약 밖 ★(이름·전환일 PATCH, 질문, 닫기, 지우기: manage-wire.ts, #171·#194). 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
+  - 요청 이름: 계약 seasons #172(공개일 PUT reveal-at, 누가 PUT visibility, 생성 타입)과 #280(이름 PATCH, 질문, 닫기, 지우기, 생성 타입). 계약 밖 ★은 zone·people·전환일 past_season_at(manage-wire.ts, #294). 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';

@@ -1,13 +1,20 @@
-// 계약 밖 임시 이름(★), #171·#194. 서버 계약이 나오면 이 파일에서 지우고 생성 타입으로 바꾼다.
+// 시즌 관리 화면의 요청·응답 이름(#171·#194, #294).
 //
-// #194: 계약 seasons #172 절에 있는 것은 생성 타입(lib/api/wire.ts)으로 옮겼다. SeasonDetail의 `visibility`·`question_set`·
-// `contribute_closes_at`·`past_season_at`, `POST /seasons`의 `visibility`·`question_set`, 공개일 바꾸기
-// `PUT /seasons/{season_id}/reveal-at`(RevealAtBodyWire), "누가" 바꾸기 `PUT /seasons/{season_id}/visibility`(VisibilityBodyWire).
-// 이 파일에 남은 ★ 이름은 계약에 없다(seasons "다루지 않는 것"): 이름·전환일 고치기 `PATCH /seasons/{season_id}`,
-// 질문 더하기·고치기·지우기 `/seasons/{season_id}/questions*`, 닫기·다시 열기 `close`·`reopen`, 시즌 지우기 `DELETE /seasons/{season_id}`,
-// 질문 구역 `zone`, 시즌 `closed`·`others_answered`·`people`, 질문 `archived`·`has_answers`, 오류 코드(ManageErrorWire).
-// 이름은 인수 테스트 가짜 API(tests/acceptance/flow-04/fake-api.ts)를 따른다.
-import type { ApiPath, SeasonDetailWire, VisibilityBodyWire } from '#lib/api/index.js';
+// #294: 서버 계약(seasons "시즌 관리 (#280)", answers "닫힌 시즌·보관한 질문 (#280)")이 생겨, 계약에 있는 이름은 모두 생성 타입
+// (lib/api/wire.ts)·생성 경로(ApiPath)로 옮겼다. SeasonDetail `closed`·`others_answered`, 질문 `archived`·`has_answers`,
+// 경로 일곱(PATCH·DELETE /seasons/{season_id}, 질문 POST·PATCH·DELETE, close, reopen), 요청 본문 키(title / text / text 또는 archived)다.
+// 이 파일에 남은 ★ 이름은 계약에 없다(서버가 무시하거나 주지 않는다): 질문 구역 `zone`(요청의 zone·position은 서버가 무시),
+// 시즌 `people`(계약에 없음, 답 `participants`가 있다), 전환일 고치기 `PATCH`의 `past_season_at`(계약 밖),
+// 오류 코드 `invalid_past_season_at`. 화면은 이 ★을 그대로 두었다(PR #294 본문 "계약에 없는 동작").
+// ★ 이름은 인수 테스트 가짜 API(tests/acceptance/flow-04/fake-api.ts)를 따른다.
+import type {
+	AddQuestionBodyApiWire,
+	PatchQuestionBodyApiWire,
+	RenameSeasonBodyWire,
+	SeasonDetailWire,
+	SeasonQuestionWire,
+	VisibilityBodyWire
+} from '#lib/api/index.js';
 
 /** 질문 구역: 지난날 · 오늘 · 다가올 날 */
 export type ZoneWire = 'past' | 'present' | 'future';
@@ -32,11 +39,9 @@ export interface CreateSeasonBodyWire {
 	questions: CreateQuestionWire[];
 }
 
-/** SeasonDetail 질문 + ★ 키 */
-export type OwnedQuestionWire = SeasonDetailWire['questions'][number] & {
+/** SeasonDetail 질문(계약: archived·has_answers 포함) + ★ zone(계약에 없음, 서버는 주지 않는다) */
+export type OwnedQuestionWire = SeasonQuestionWire & {
 	zone?: ZoneWire | null;
-	archived?: boolean;
-	has_answers?: boolean;
 };
 
 /** 함께한 사람(★): 나 먼저 → 가나다순 */
@@ -46,11 +51,9 @@ export interface SeasonPersonWire {
 	is_me: boolean;
 }
 
-/** SeasonDetail(계약 #172: visibility·question_set·past_season_at 포함) + ★ 키. ★ 키는 없을 수 있다(지금 서버) */
+/** SeasonDetail(계약 #172·#280: closed·others_answered 포함) + ★ people(계약에 없음, 서버는 주지 않는다) */
 export type OwnedSeasonWire = Omit<SeasonDetailWire, 'questions'> & {
 	questions: OwnedQuestionWire[];
-	closed?: boolean;
-	others_answered?: boolean;
 	people?: SeasonPersonWire[];
 };
 
@@ -78,47 +81,38 @@ export interface OwnedSeasonPageWire {
 	next_cursor: string | null;
 }
 
-/** ★ PATCH /seasons/{id} 본문: 이름·전환일만. 공개일·누가는 계약 PUT(RevealAtBodyWire·VisibilityBodyWire)을 쓴다 */
-export interface PatchSeasonBodyWire {
-	title?: string;
-	past_season_at?: string;
-}
+/**
+ * PATCH /seasons/{season_id} 본문. 계약은 `{title}` 하나다(RenameSeasonBodyWire).
+ * ★ past_season_at은 계약 밖이라 서버가 무시하고, title이 없으면 400 invalid_title이다.
+ */
+export type PatchSeasonBodyWire = Partial<RenameSeasonBodyWire> & { past_season_at?: string };
 
-/** POST /seasons/{id}/questions 본문 */
-export interface AddQuestionBodyWire {
-	text: string;
-	zone: ZoneWire;
-}
-
-/** PATCH /seasons/{id}/questions/{qid} 본문 */
-export interface PatchQuestionBodyWire {
-	text?: string;
-	zone?: ZoneWire;
-	position?: number;
-	archived?: boolean;
-}
-
-/** ★ 오류 코드(season_revealed·invalid_reveal_at 등 계약 코드와 섞여 있다) */
-export type ManageErrorWire =
-	| 'invalid_title'
-	| 'invalid_reveal_at'
-	| 'invalid_past_season_at'
-	| 'season_past'
-	| 'season_revealed'
-	| 'season_closed'
-	| 'others_answered'
-	| 'too_many_questions'
-	| 'question_locked'
-	| 'last_question';
+/** POST /seasons/{season_id}/questions 본문. 계약은 `{text}`. ★ zone은 서버가 무시한다 */
+export type AddQuestionBodyWire = AddQuestionBodyApiWire & { zone: ZoneWire };
 
 /**
- * ★ 계약에 없는 경로. 생성 타입(paths)에 없어 ApiPath로 바꿔 쓴다. 서버 계약이 나오면 이 표를 지우고 생성 경로를 쓴다.
- * 계약 경로(reveal-at·visibility)는 표에 두지 않는다(생성 경로 그대로). `{season_id}`는 계약과 같은 자리 이름이다.
+ * PATCH /seasons/{season_id}/questions/{question_id} 본문. 계약은 `{text}` 또는 `{archived}` 중 정확히 하나.
+ * ★ zone·position은 서버가 무시한다(둘 다 없으면 400 invalid_body)
  */
-export const MANAGE_PATHS = {
-	season: '/seasons/{season_id}' as ApiPath,
-	questions: '/seasons/{season_id}/questions' as ApiPath,
-	question: '/seasons/{season_id}/questions/{question_id}' as ApiPath,
-	close: '/seasons/{season_id}/close' as ApiPath,
-	reopen: '/seasons/{season_id}/reopen' as ApiPath
-} as const;
+export type PatchQuestionBodyWire = PatchQuestionBodyApiWire & { zone?: ZoneWire; position?: number };
+
+/** 계약 오류 코드(seasons "시즌 관리 (#280)", PUT reveal-at·visibility #172). 응답 `{"error": 코드}` */
+export type ManageErrorWire =
+	| 'invalid_body'
+	| 'invalid_title'
+	| 'invalid_question_text'
+	| 'duplicate_question'
+	| 'too_many_questions'
+	| 'question_locked'
+	| 'last_question'
+	| 'reveal_question'
+	| 'question_holds_last_visible_answer'
+	| 'season_closed'
+	| 'season_past'
+	| 'season_revealed'
+	| 'others_answered'
+	| 'invalid_reveal_at'
+	| 'invalid_visibility';
+
+/** ★ 계약 밖 오류 코드: 전환일 고치기(계약 밖 PATCH 키) */
+export type PendingManageErrorWire = 'invalid_past_season_at';
