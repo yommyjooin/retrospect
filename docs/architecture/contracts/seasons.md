@@ -119,11 +119,11 @@
 ### `POST /seasons`
 
 - 인증: 로그인
-- 요청: `{"title": str, "theme": str | null (선택), "questions": [str, ...], "reveal_at": str, "visibility": "link" | "private" (선택), "question_set": "year_end" | "relationship" | "custom" (선택)}`. 이 밖의 키(예: `object_type`, `owner_user_id`, `invite_code`, `id`, `contribute_closes_at`, `past_season_at`)는 무시한다. 무시한 키는 저장 결과에 영향이 없다.
+- 요청: `{"title": str, "theme": str | null (선택), "questions": [str | 질문 객체, ...], "reveal_at": str, "visibility": "link" | "private" (선택), "question_set": "year_end" | "relationship" | "custom" (선택)}`. 이 밖의 키(예: `object_type`, `owner_user_id`, `invite_code`, `id`, `contribute_closes_at`, `past_season_at`)는 무시한다. 무시한 키는 저장 결과에 영향이 없다.
 - 검사 순서: ① 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body` ② `title` ③ `theme` ④ `questions` ⑤ `reveal_at` ⑥ `visibility` ⑦ `question_set` ⑧ 생성 횟수. 앞 단계에서 걸리면 뒤는 보지 않는다. 인증(401)은 ①보다 먼저다.
 - `title`: 문자열이어야 한다. 앞뒤 공백을 제거한 값이 1–40자여야 한다. U+0000이 들어 있으면 안 된다. 어기면 `400 invalid_title`. 저장·응답은 공백을 제거한 값.
 - `theme`: 키가 없거나 `null`이면 테마 없음(`null`). 문자열이면 앞뒤 공백을 제거한다. 제거한 값이 빈 문자열이면 `null`로 저장한다. 1–40자면 그 값. 41자 이상, 문자열·`null`이 아닌 타입, U+0000 포함은 `400 invalid_theme`.
-- `questions`: 배열이어야 하고 길이 1–10. 항목은 문자열이거나 `contracts/answers.md`의 질문 객체다. 문자열 항목(객체는 `text`)은 앞뒤 공백을 제거한 값이 1–200자이고, U+0000이 없어야 한다. 하나라도 어기면 `400 invalid_questions`. 같은 글의 질문이 여러 개여도 된다. 저장할 때 배열 순서대로 `position` 1, 2, …, n을 준다. 질문 글은 공백을 제거한 값. 항목의 구역(`zone`) 규칙은 아래 "질문 구역과 순서 (#295)".
+- `questions`: 문자열 또는 `contracts/answers.md`의 질문 객체 배열이다. 공개 전 질문을 1–30개 넣는다(#296, C-31, 12-12 대표). 공개일 질문은 이 한도에 들지 않는다. 각 항목의 글은 앞뒤 공백을 제거한 값이 1–200자(유니코드 코드 포인트)이고 U+0000과 짝 없는 서로게이트가 없어야 한다. 하나라도 어기면 `400 invalid_questions`. 같은 글의 질문이 여러 개여도 된다. 저장할 때 배열 순서대로 `position` 1, 2, …, n을 준다. 질문 글은 공백을 제거한 값. 항목의 구역(`zone`) 규칙은 아래 "질문 구역과 순서 (#295)".
 - `reveal_at`: `YYYY-MM-DDTHH:MM:SS`, 선택적으로 `.` 뒤 1–6자리 소수 초, 그리고 `Z` 또는 `±HH:MM` 오프셋으로 끝나는 문자열이어야 한다(대문자 `T`, `Z`). 오프셋이 없거나, 날짜만 있거나, 문자열이 아니거나, 있을 수 없는 날짜·시각(윤초 `:60` 포함)이거나, 오프셋의 시가 `00`–`23`, 분이 `00`–`59`가 아니면(예: `+24:00`, `+12:60`, `+12:99`) `400 invalid_reveal_at`. 값은 `clock() < reveal_at <= clock() + 365일`이어야 한다. 아니면 `400 invalid_reveal_at`.
 - `visibility`(#172, 시즌 만들기 4단계 "누가", 12-06 11차 고를 것 3): 키가 없거나 `null`이면 `"link"`. `"link"`(링크 시즌) 또는 `"private"`(혼자 시즌)이면 그 값. 그 밖의 값(`"public"`, 다른 문자열, 대소문자가 다른 값, 문자열이 아닌 타입)은 `400 invalid_visibility`. `"public"`은 둘러보기가 없어 쓰지 않는다(flows.md Q10-3).
 - `question_set`(#172, 시즌 만들기 1단계 "무엇을 돌아볼까요?", 12-06 12차·13차): 키가 없거나 `null`이면 `"custom"`. `"year_end"`, `"relationship"`, `"custom"`이면 그 값. 그 밖의 값(`"n_day_challenge"` 포함, 다른 문자열, 문자열이 아닌 타입)은 `400 invalid_question_set`. `n_day_challenge`는 12/25에 "준비 중"이라 고를 수 없다(로드맵 22). 저장한 `question_set`은 기록이다: `questions`와 비교하거나 질문을 채우지 않는다(시즌 주인은 2단계에서 질문을 고친다).
@@ -332,7 +332,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### `POST /seasons/{season_id}/questions` (질문 더하기)
 
 - 요청: `{"text": str, "zone": "past" | "present" | "future" (선택)}`. 더한 질문은 늘 공개 전 질문(`"before_reveal"`)이다. `answer_phase` 키는 무시한다.
-- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text` 키가 없거나, 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–100자가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(12-04 Q5-1 100자) ④a `zone` 규칙(아래 "질문 구역과 순서")을 어기면 `400 invalid_zone` ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면(= 질문 행이 이미 200개, 아래 "position 불변식") `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
+- 검사 순서: ① 공개 → `409 season_revealed`(Q5-7) ② 닫힌 시즌 → `409 season_closed`(5절 분기표) ③ `400 invalid_body` ④ `text` 키가 없거나, 문자열이 아니거나, 앞뒤 공백을 제거한 값이 1–200자(유니코드 코드 포인트)가 아니거나, 금지 글자(U+0000, 짝 없는 서로게이트)가 있으면 `400 invalid_question_text`(#296, C-31·Q5-1, 12-12 대표) ④a `zone` 규칙(아래 "질문 구역과 순서")을 어기면 `400 invalid_zone` ⑤ 보이는 질문(공개 전 질문·공개 뒤 질문 모두) 중 같은 글이 있으면 `409 duplicate_question`(Q5-17. 보관한 질문·지운 질문과는 비교하지 않는다) ⑥ 보이는 공개 전 질문이 이미 30개면 `409 too_many_questions`(Q5-12 B: 보관한 질문·지운 질문·공개 뒤 질문은 세지 않는다) ⑦ 그 시즌의 질문 행(어느 상태든) 중 가장 큰 `position`이 이미 200 이상이면(= 질문 행이 이미 200개, 아래 "position 불변식") `409 too_many_questions`(행 상한, db-reviewer 12-11: 더하기·지우기를 되풀이해 질문 행이 끝없이 쌓이지 않게 한다).
 - 보태기 마감(`contribute_closes_at`)이 지나도 공개 전이면 받는다(Q5-11).
 - 성공: `201 {"season": SeasonDetail}`. 새 질문: `state` `"visible"`, `answer_phase` `"before_reveal"`, 글은 공백을 제거한 값, `zone`은 요청 값(키가 없거나 `null`이면 `"present"`). 자리는 그 구역의 맨 끝이다(아래 "구역 끝 자리", #295). 그 자리 뒤에 있던 행의 `position`은 1씩 커진다. 그래서 더한 뒤 가장 큰 `position`은 더하기 전 + 1이다.
 
@@ -403,9 +403,9 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 ### 시즌 관리 경계
 
 - 이름: 지난 시즌 시각(`past_season_at`, 간격을 바꾸지 않은 시즌은 `reveal_at` + 14일) − 1µs에 `200`, 그 시각에 `409 season_past`. 공개 후·닫힌 시즌에도 `200`.
-- 질문 더하기: 100자 `201`, 101자 `400 invalid_question_text`. 가장 큰 `position`이 199인 시즌(보이는 공개 전 질문은 30개 미만)에 더하기 → `201`(가장 큰 `position` 200. 공개일 질문이 없고 모두 `"present"`면 새 질문의 `position`이 200, #295 "구역 끝 자리"), 그다음 더하기 → `409 too_many_questions`. `reveal_at` − 1µs에 `201`, `reveal_at`에 `409 season_revealed`. 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문이 있어도 보이는 것만 센다. 공개 뒤 질문은 세지 않는다.
+- 질문 더하기: 200자 `201`, 201자 `400 invalid_question_text`. 가장 큰 `position`이 199인 시즌(보이는 공개 전 질문은 30개 미만)에 더하기 → `201`(가장 큰 `position` 200. 공개일 질문이 없고 모두 `"present"`면 새 질문의 `position`이 200, #295 "구역 끝 자리"), 그다음 더하기 → `409 too_many_questions`. `reveal_at` − 1µs에 `201`, `reveal_at`에 `409 season_revealed`. 보이는 공개 전 질문 29개 → `201`, 30개 → `409 too_many_questions`. 보관한 질문이 있어도 보이는 것만 센다. 공개 뒤 질문은 세지 않는다.
 - 같은 글: `"올해 가장 큰 일은?"`이 보이면 `" 올해  가장 큰 일은 ? "`, `"올해, 가장 큰 일은!"`은 `409 duplicate_question`. 같은 글의 질문이 보관돼 있으면 `201`. `"Hi"`와 `"hi"`는 다른 글이다.
-- 글 고치기: 답 없는 질문 `200`. 나만 보는 답 하나가 있어도 `409 question_locked`. 자기 글과 같은 글로 고치면 `200`(자기는 비교에서 뺀다).
+- 글 고치기: 답 없는 공개 전 질문과 공개일 질문은 200자까지 `200`, 201자는 `400 invalid_question_text`. 시즌을 만들 때 저장한 101–200자 글은 그대로 읽히며, 고칠 수 있는 질문은 그 길이로도 고칠 수 있다. 나만 보는 답 하나가 있어도 `409 question_locked`. 자기 글과 같은 글로 고치면 `200`(자기는 비교에서 뺀다).
 - 보관·지우기: 공개 전 질문이 하나 남은 시즌에서 그것을 보관·지우면 `409 last_question`(공개일 질문이 있어도). 공개일 질문을 보관·지우면 `409 reveal_question`.
 - 보이는 답 0: 계정 X의 보이는 답이 질문 A에만 있으면 A 보관·지우기 `409`. X가 B에 답을 남긴 뒤에는 `200`. X의 A 답이 나만 보는 답이면 X는 검사에 들지 않는다. 링크 시즌 주인의 보이는 답이 A에만 있으면 `409`. 혼자 시즌 주인의 답이 A에만 있으면 `200`. 링크 때 남긴 남의 답이 혼자 시즌의 A에만 있으면 `409`.
 - 다시 보이기: 보이는 공개 전 질문 29개 → `200`, 30개 → `409 too_many_questions`. 지난 시즌 → `409 season_past`.
@@ -585,7 +585,7 @@ flows에 답이 없어 위 계약은 추천으로 썼다. 대표가 정한 줄�
 
 - 제목: 40자 → 성공, 41자 → `400`. 공백만 → `400`. `"  가  "` → `"가"`로 저장.
 - 테마: 40자 → 성공, 41자 → `400`. `""`, `"   "` → `null`.
-- 질문: 0개 → `400`, 1개·10개 → 성공, 11개 → `400`. 200자 → 성공, 201자 → `400`. 공백만인 질문 하나 → `400`.
+- 질문: 공개 전 질문 0개(빈 배열 또는 공개일 질문만)와 31개 → `400 invalid_questions`. 공개 전 질문 1개·30개와 공개 전 질문 30개에 공개일 질문 1개를 더한 요청 → `201`. 각 질문은 200자까지 `201`, 201자 또는 공백만 → `400 invalid_questions`.
 - 공개일: `clock()`과 같음 → `400`. `clock()` + 1마이크로초 → 성공. `clock()` + 365일 → 성공. `clock()` + 365일 + 1마이크로초 → `400`.
 - 생성 횟수: 20번째 → 성공, 21번째 → `429`. 첫 시즌의 `created_at`에서 정확히 86400초 지나면 다시 성공.
 - 응답 본문 어디에도 시즌 주인의 번호 원문·가린 번호가 나오지 않는다(`SeasonDetail`, `InviteSeason` 모두).
