@@ -1,7 +1,7 @@
 // 모의 API(#171): 시즌 만들기·관리와 계정 삭제가 api 클라이언트와 맞물린다(npm run dev로 흐름 04를 손으로 돌 때).
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient, type ApiPath } from '#lib/api/index.js';
+import { createApiClient } from '#lib/api/index.js';
 import { handlers } from './handlers';
 
 const server = setupServer(...handlers);
@@ -59,7 +59,7 @@ describe('모의 API 흐름 04', () => {
 		const after = (moved.data as { season: Season & { past_season_at: string } }).season;
 		expect(Date.parse(after.past_season_at) - Date.parse(later)).toBe(14 * 86_400_000);
 		const before = season.questions.find((q) => q.answer_phase === 'before_reveal');
-		const last = await api.request('DELETE', '/seasons/{season_id}/questions/{question_id}' as ApiPath, {
+		const last = await api.request('DELETE', '/seasons/{season_id}/questions/{question_id}', {
 			params: { season_id: season.id, question_id: before?.id ?? '' }
 		});
 		expect(last.data).toEqual({ error: 'last_question' });
@@ -67,7 +67,7 @@ describe('모의 API 흐름 04', () => {
 		const race = mine.seasons.find((s) => s.invite_code === 'M1NE-FFFF');
 		const del = await api.request('DELETE', '/seasons/{season_id}', { params: { season_id: race?.id ?? '' } });
 		expect(del.data).toEqual({ error: 'others_answered' });
-		const closed = await api.request('POST', '/seasons/{season_id}/close' as ApiPath, { params: { season_id: race?.id ?? '' } });
+		const closed = await api.request('POST', '/seasons/{season_id}/close', { params: { season_id: race?.id ?? '' } });
 		expect((closed.data as { season: Season }).season.closed).toBe(true);
 
 		const preview = (await api.request('GET', '/me/delete/preview')).data as { seasons_to_delete: unknown[] };

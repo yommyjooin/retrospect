@@ -15,9 +15,11 @@
 		onclose: () => void;
 		/** 공개 후(#201 6-4): 공개 후 설명 문장 */
 		revealed?: boolean;
+		/** 보낸 일이 실패했을 때 버튼 위 한 문장(다이어리 5-10 모양, #281). 글쓰기 띠로 알리는 마당은 넘기지 않는다 */
+		failure?: string | null;
 	};
 
-	let { busy, onconfirm, onclose, revealed = false }: Props = $props();
+	let { busy, onconfirm, onclose, revealed = false, failure = null }: Props = $props();
 
 	function confirm() {
 		if (busy) return;
@@ -28,6 +30,7 @@
 <Sheet title={messages.privateTitle} {onclose}>
 	<div class="fit">
 		<p class="lead">{revealed ? messages.privateDescAfter : messages.privateDesc}</p>
+		{#if failure}<p class="fail" role="alert">{failure}</p>{/if}
 		<button type="button" class="btn primary" class:pressed={busy} aria-disabled={busy} onclick={confirm}
 			>{messages.privateConfirm}</button
 		>
@@ -47,6 +50,10 @@
 		color: var(--tx-sub);
 		margin-bottom: 8px;
 	}
+	.fail {
+		font: var(--t-body-strong);
+		color: var(--ink);
+	}
 	.btn {
 		display: inline-flex;
 		align-items: center;
@@ -62,10 +69,5 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
-	}
-	.btn.primary.pressed {
-		box-shadow: var(--shadow-press);
-		transform: translateY(3px);
 	}
 </style>

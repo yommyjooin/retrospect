@@ -52,9 +52,11 @@ WEB_ROUTES: Final[frozenset[str]] = frozenset(
     {
         "/",
         "/auth/kakao",
+        "/diary",
         "/i/[code]",
         "/i/[code]/manage",
         "/more/delete",
+        "/seasons",
         "/seasons/new",
         "/dev/scene",
         "/dev/kakao",

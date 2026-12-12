@@ -8,16 +8,32 @@
     누르면 그 장식 위 말풍선 "답을 하나 남기면 누구인지 보여요"(2-4). 이름표 없음. 같은 장식을 다시 누르면 닫힌다.
   - 빈 곳(장식·이름표 밖)을 누르면 이름표·말풍선이 닫힌다. 이름표가 열린 채 트리를 누르면 닫기만 하고 시트를 열지 않는다(시안 drawLit). 함께하지 않은 사람의 말풍선은 트리를 누르면 닫고 시트도 연다.
   - 가운데 말풍선(첫 진입 안내·공개일 질문 말풍선): 2.5초, 어디를 누르거나 키를 누르면 닫힌다. 누름을 통과시킨다.
-  - 연출(③)과 16명 이상 모양(④)은 여기에 없다. 숫자(인원·답 개수)를 그리지 않는다.
+  - 16명 이상(④, #282, reveal-spec 6절): n = 읽는 사람은 명단 수, 함께하지 않은 사람은 people_count. 16–30명(mid)은 트리 안 육각 배열에 모두 달고(32px, 누르지 않음, aria-hidden),
+    31명 이상(stand)은 트리엔 불빛만, 눈길에 여덟(장면 엔진 standing 사람, 나 먼저 + 들어올 때마다 섞은 일곱) + 팻말 "함께한 {N}명"(N = people_count)(누르면 읽기 시트 [함께한 사람]).
+    장면 배율 4(작은 화면)에서 20명 이상은 stand로 그린다. 숫자는 팻말 글만(공개 후라 개수 원칙에 걸리지 않는다, 대표 12-11).
 -->
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { cssY, ornamentCenter, ORNAMENT_SEATS } from '#lib/scene/layout/index.js';
+	import {
+		crowdMode,
+		cssX,
+		cssY,
+		midSeats,
+		ornamentCenter,
+		ORNAMENT_SEATS,
+		pickScale,
+		sceneHitBoxes,
+		STAND_PEOPLE,
+		STAND_SEATS,
+		waitingSeatCell,
+		waitingSeatCenterX
+	} from '#lib/scene/layout/index.js';
 	import { PersonIcon, Scene, type PersonIconValue, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { InviteSeason, SeasonParticipant } from '#lib/features/season/index.js';
 	import type { CenterBubble } from './bubbles';
 	import { messages } from './messages';
-	import { anonymousOrnamentCount, randomFace, seatOrder } from './ornaments';
+	import OrnamentBall from './OrnamentBall.svelte';
+	import { anonymousOrnamentCount, randomFace, seatOrder, standPick } from './ornaments';
 	import YardTop from './YardTop.svelte';
 
 	type Props = {
@@ -34,10 +50,12 @@
 		oninvite: () => void;
 		/** 그 사람의 답으로 들어간다(이름표 → 한 번 더, 사람별 넘겨보기 자리) */
 		onenter: (nickname: string) => void;
+		/** 31명 이상 팻말: 읽기 시트 [함께한 사람] 칸으로 */
+		onsign?: () => void;
 		head?: Snippet;
 	};
 
-	let { season, canRead, roster, loggedIn, bubble, onbubbleclose, onTree, onback, oninvite, onenter, head }: Props =
+	let { season, canRead, roster, loggedIn, bubble, onbubbleclose, onTree, onback, oninvite, onenter, onsign, head }: Props =
 		$props();
 
 	const BTN = 48;
@@ -47,7 +65,6 @@
 	const EDGE = 12;
 	const BUBBLE_MS = 2500;
 
-	const input: SceneInput = { colorTheme: 'night', phase: 'after_reveal', people: [] };
 
 	type Item = {
 		key: string;
@@ -60,36 +77,70 @@
 		isMe: boolean;
 	};
 
-	// 무작위 얼굴은 들어올 때(이 부품을 띄울 때) 한 번 뽑는다
-	const faces: PersonIconValue[] = Array.from({ length: ORNAMENT_SEATS }, () => randomFace());
+	// 장면 배율 S: 모양(big·mid·stand)을 정한다. 폭·높이는 마당 전체(고정 화면)라 창 크기와 같다
+	let boxW = $state(typeof window === 'undefined' ? 390 : window.innerWidth);
+	let boxH = $state(typeof window === 'undefined' ? 844 : window.innerHeight);
+	const S = $derived(pickScale({ width: boxW, height: boxH, dpr: 1 }).S);
+	/** n: 읽는 사람은 얼굴 장식 명단 수, 함께하지 않은 사람은 people_count(숫자는 팻말 글에만 보인다) */
+	const total = $derived(canRead ? (roster?.length ?? 0) : Math.max(0, Math.floor(season.peopleCount)));
+	const mode = $derived(crowdMode(total, S));
+	/** 팻말을 그리는가(보인 여덟보다 많을 때) */
+	const others = $derived(Math.max(0, total - STAND_PEOPLE));
 
-	/** 장식(DOM 순서 = 읽는 순서). 읽는 사람은 가나다순, 함께하지 않은 사람은 자리 순서 */
+	// 무작위 얼굴은 들어올 때(이 부품을 띄울 때) 한 번 뽑는다. 눈길에 서는 일곱을 섞는 씨앗도 한 번(Q7-21)
+	const FACE_COUNT = 30;
+	const faces: PersonIconValue[] = Array.from({ length: FACE_COUNT }, () => randomFace());
+
+	/** 장식·눈길 사람(DOM 순서 = 읽는 순서). 읽는 사람은 가나다순, 함께하지 않은 사람은 자리 순서 */
 	const items: Item[] = $derived.by(() => {
 		if (canRead) {
-			const seated = seatOrder(roster ?? []).slice(0, ORNAMENT_SEATS);
-			return seated
-				.map((p, seat) => ({
-					key: `p:${p.nickname}`,
-					seat,
-					label: p.isMe ? `${p.nickname}${messages.meMark}` : p.nickname,
-					icon: p.icon,
-					nickname: p.nickname,
-					isMe: p.isMe
-				}))
-				.sort((a, b) => (a.nickname ?? '').localeCompare(b.nickname ?? '', 'ko'));
+			const list = roster ?? [];
+			const of = (p: SeasonParticipant, seat: number): Item => ({
+				key: `p:${p.nickname}`,
+				seat,
+				label: p.isMe ? `${p.nickname}${messages.meMark}` : p.nickname,
+				icon: p.icon,
+				nickname: p.nickname,
+				isMe: p.isMe
+			});
+			if (mode === 'stand') {
+				// 나(공개 전 참여) 먼저 + 나머지를 들어올 때마다 섞은 일곱(Q7-21)
+				return standPick(list, STAND_PEOPLE).map((p, k) => of(p, STAND_SEATS[k]!));
+			}
+			const seated = seatOrder(list).slice(0, mode === 'mid' ? 30 : ORNAMENT_SEATS);
+			return seated.map(of).sort((a, b) => (a.nickname ?? '').localeCompare(b.nickname ?? '', 'ko'));
 		}
-		const n = anonymousOrnamentCount(season.peopleCount, ORNAMENT_SEATS);
-		return Array.from({ length: n }, (_v, seat) => ({
-			key: `f:${seat}`,
-			seat,
+		const n = mode === 'stand' ? STAND_PEOPLE : mode === 'mid' ? total : anonymousOrnamentCount(total, ORNAMENT_SEATS);
+		return Array.from({ length: n }, (_v, k) => ({
+			key: `f:${k}`,
+			seat: mode === 'stand' ? STAND_SEATS[k]! : k,
 			label: messages.faceOrnament,
-			icon: faces[seat]!,
+			icon: faces[k]!,
 			isMe: false
 		}));
 	});
 
+	/** 장면 엔진 입력: stand면 눈길 사람(standing)을 그린다. 함께하지 않은 사람의 이름은 "얼굴 장식" */
+	const input: SceneInput = $derived({
+		colorTheme: 'night',
+		phase: 'after_reveal',
+		people:
+			mode === 'stand'
+				? items.map((i) => ({
+						seat: i.seat,
+						icon: i.icon,
+						nickname: i.nickname ?? i.label,
+						isMe: i.isMe,
+						state: 'standing' as const
+					}))
+				: []
+	});
+
+	/** mid 자리(칸). 같은 시즌은 같은 자리 */
+	const midCells = $derived(mode === 'mid' ? (midSeats(total, S) ?? []) : []);
+
 	function readOrder(g: SceneGeom, list: Item[]): Item[] {
-		if (canRead) return list;
+		if (canRead || mode !== 'big') return list;
 		return [...list].sort((a, b) => {
 			const pa = ornamentCenter(a.seat, g);
 			const pb = ornamentCenter(b.seat, g);
@@ -107,7 +158,7 @@
 		if (sel === null) return;
 		const down = (e: PointerEvent) => {
 			const t = e.target instanceof Element ? e.target : null;
-			if (t?.closest('[data-orn], [data-ntag]')) return;
+			if (t?.closest('[data-orn], [data-ntag], .hit:not(.tree)')) return;
 			sel = null;
 			if (canRead) swallowTreeUntil = performance.now() + 700;
 		};
@@ -130,6 +181,12 @@
 			return;
 		}
 		sel = item.key;
+	}
+
+	/** 눈길 사람(stand)을 눌렀다: 장식과 같다(이름표 → 한 번 더) */
+	function pressSeat(seat: number) {
+		const item = items.find((i) => i.seat === seat);
+		if (item) press(item);
 	}
 
 	function tree() {
@@ -182,26 +239,71 @@
 		return Math.max(lo, Math.min(cssY(g, 46) - h / 2, hi));
 	}
 
+	/** 팻말 자리(stand): 눈길 앞줄 가운데 둘 사이(자리 3·4), 사람 가운데 높이 */
+	function signAt(g: SceneGeom): { x: number; y: number } | null {
+		const a = waitingSeatCenterX(3, g);
+		const b = waitingSeatCenterX(4, g);
+		const cell = waitingSeatCell(3, g);
+		if (a === null || b === null || cell === null) return null;
+		return { x: cssX(g, (a + b) / 2), y: cssY(g, cell[1] + 5.5) };
+	}
+
 	/** 이름표 자리(시안 drawLit select): 장식 위 16px, 왼쪽은 가운데 − 30px(화면 끝 12px 안). 머리에 걸리면 장식 아래로 */
-	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
+	/** 장식·눈길 사람의 가운데와 반높이(CSS px) */
+	function centerOf(g: SceneGeom, item: Item): { x: number; y: number; half: number } | null {
+		if (mode === 'stand') {
+			const b = sceneHitBoxes(input, g).find((x) => x.id === `seat:${item.seat}`);
+			return b ? { x: b.left + b.width / 2, y: b.top + b.height / 2, half: b.height / 2 } : null;
+		}
 		const c = ornamentCenter(item.seat, g);
+		return c ? { ...c, half: HALF } : null;
+	}
+
+	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
+		const c = centerOf(g, item);
 		if (!c) return null;
 		const left = Math.max(EDGE, Math.min(g.width - EDGE - w, c.x - 30));
-		let top = c.y - HALF - TAG_GAP - h;
+		let top = c.y - c.half - TAG_GAP - h;
 		let below = false;
 		if (top < 56 + 44) {
-			top = c.y + HALF + TAG_GAP;
+			top = c.y + c.half + TAG_GAP;
 			below = true;
 		}
 		return { left, top, below, tail: Math.max(12, Math.min(w - 24, c.x - left - 7)) };
 	}
 </script>
 
-<div class="yard theme-night surface-theme">
-	<Scene {input} onTree={tree} treeLabel={canRead ? messages.treeRead : undefined}>
+<div class="yard theme-night surface-theme" bind:clientWidth={boxW} bind:clientHeight={boxH}>
+	<Scene {input} onTree={tree} onPerson={pressSeat} treeLabel={canRead ? messages.treeRead : undefined}>
 		{#snippet overlay(g: SceneGeom)}
+			{#if mode === 'mid'}
+				<div class="mids" aria-hidden="true">
+					{#each items as item (item.key)}
+						{@const cell = midCells[item.seat]}
+						{#if cell}
+							<span class="mid" style:left="{cssX(g, cell[0])}px" style:top="{cssY(g, cell[1])}px">
+								<OrnamentBall icon={item.icon} mid mine={item.isMe} />
+								{#if item.isMe}<span class="metag" aria-hidden="true">{messages.meTag}</span>{/if}
+							</span>
+						{/if}
+					{/each}
+				</div>
+			{/if}
+			{#if mode === 'stand'}
+				{@const sign = signAt(g)}
+				{#if sign && others > 0}
+					<button
+						type="button"
+						class="sign"
+						aria-label={canRead ? messages.signLabel(total) : messages.signLabelOutsider}
+						style:left="{sign.x}px"
+						style:top="{sign.y}px"
+						onclick={() => onsign?.()}>{messages.signText(season.peopleCount)}</button
+					>
+				{/if}
+			{/if}
 			<div class="orns">
-				{#each readOrder(g, items) as item (item.key)}
+				{#each mode === 'big' ? readOrder(g, items) : [] as item (item.key)}
 					{@const at = ornamentCenter(item.seat, g)}
 					{#if at}
 						<button
@@ -295,6 +397,40 @@
 		background: none;
 		cursor: pointer;
 		-webkit-tap-highlight-color: transparent;
+	}
+	/* 16–30명 mid: 누르지 않는 32px 장식(reveal-spec 6절) */
+	.mids {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+	.mid {
+		position: absolute;
+		width: 32px;
+		height: 32px;
+		margin: -16px 0 0 -16px;
+	}
+	/* 31명 이상 팻말: 눈길 앞줄 가운데, 48px 이상 */
+	.sign {
+		position: absolute;
+		z-index: 3;
+		min-width: 56px;
+		min-height: 48px;
+		margin: -24px 0 0 -28px;
+		padding: 0 10px;
+		border: 2px solid var(--ink);
+		border-radius: 8px;
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: 0 3px 0 var(--ink);
+		font: var(--t-label);
+		white-space: nowrap;
+		cursor: pointer;
+		-webkit-tap-highlight-color: transparent;
+	}
+	.sign:focus-visible {
+		outline: 3px dashed var(--cta);
+		outline-offset: 2px;
 	}
 	.orn:focus-visible {
 		outline: 3px dashed var(--cta);

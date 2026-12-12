@@ -193,7 +193,7 @@ async def test_exhausted_codes_insert_nothing_and_stop_after_five_calls(sm: SM) 
         result = await service.create_season(s, owner, _new(), T0, same)
         assert isinstance(result, service.CodesExhausted)
         assert len(calls) == service._INVITE_CODE_ATTEMPTS
-        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        views, more = await service.list_seasons(s, owner, limit=50, after=None, now=T0)
         assert (len(views), more) == (1, False)
 
 
@@ -227,22 +227,28 @@ async def test_season_reads_never_select_the_answer_body_column(
         )
     statements.clear()
     async with sm.begin() as s:
-        views, more = await service.list_seasons(s, owner, limit=50, after=None)
+        views, more = await service.list_seasons(s, owner, limit=50, after=None, now=T0)
         assert (len(views), more) == (1, False)
         got = await service.get_season(s, owner, view.id)
-        assert got is not None and got.questions == view.questions
+        assert got is not None
+        assert [q.id for q in got.questions] == [q.id for q in view.questions]
+        assert got.questions[0].has_answers is True  # 답이 달린 질문(#280)
         season = await service.find_by_invite_code(s, "DDDDDDDD")
         assert season is not None
         opened = await service.view_of(s, season, T0)
-        assert opened.questions == view.questions
+        assert opened.questions == view.questions  # `InviteSeason`은 `has_answers`를 읽지 않는다
     selects = [st for st in statements if st.lstrip().upper().startswith("SELECT")]
     assert selects
     for st in selects:
-        assert "answers" not in st, st
+        assert "answers.body" not in st, st  # 답 본문 열은 읽지 않는다(`EXISTS`만, #280)
+        # 답한 시즌 찾기(#257)는 `answers.user_id`·`question_id`만 쓴다. 본문 열은 읽지 않는다.
+        assert "answers.body" not in st, st
+        assert "answers.id" not in st, st
+        assert "answers.author_nickname" not in st, st
 
 
 async def test_question_rows_read_only_questions(unit_engine: AsyncEngine) -> None:
-    stmt = service._question_rows([uuid.uuid4(), uuid.uuid4()])
+    stmt = service._question_rows([uuid.uuid4(), uuid.uuid4()], states=("visible",))
     flat = " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
     assert "answers" not in flat, flat
     assert "JOIN" not in flat.upper(), flat
@@ -297,7 +303,7 @@ def test_question_rows_hiding_changes_only_the_text_column(unit_engine: AsyncEng
     ids = [uuid.uuid4(), uuid.uuid4()]
 
     def sql(hide: bool) -> str:
-        stmt = service._question_rows(ids, hide_reveal_text=hide)
+        stmt = service._question_rows(ids, states=("visible",), hide_reveal_text=hide)
         return " ".join(str(stmt.compile(dialect=unit_engine.dialect)).split())
 
     shown, hidden = sql(False), sql(True)
@@ -320,7 +326,9 @@ async def test_views_keep_questions_per_season_and_empty_ones(sm: SM) -> None:
     assert isinstance(busy, service.SeasonView) and isinstance(quiet, service.SeasonView)
     async with sm.begin() as s:
         rows = [await s.get(Season, i) for i in (busy.id, quiet.id, bare.id)]
-        views = {v.id: v for v in await service._views(s, [r for r in rows if r is not None])}
+        views = {
+            v.id: v for v in await service._views(s, [(r, False) for r in rows if r is not None])
+        }
     assert [q.text for q in views[busy.id].questions] == ["a", "b", "c"]
     assert views[quiet.id].questions == quiet.questions
     assert views[bare.id].questions == ()

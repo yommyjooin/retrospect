@@ -7,6 +7,7 @@ import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
 import {
 	MANAGE_PATHS,
 	type AddQuestionBodyWire,
+	type OwnedSeasonItemWire,
 	type OwnedSeasonPageWire,
 	type OwnedSeasonResultWire,
 	type OwnedSeasonWire,
@@ -105,7 +106,8 @@ export async function findOwnedSeason(code: string): Promise<OwnedResult> {
 			if (res.status === 401) return { kind: 'unauthorized' };
 			return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
 		}
-		const hit = res.data.seasons.find((s) => s.invite_code === code);
+		// 답한 시즌 항목(is_owner false)은 같은 코드여도 주인 시즌이 아니다
+		const hit = res.data.seasons.find((s): s is OwnedSeasonItemWire => s.is_owner === true && s.invite_code === code);
 		if (hit) return { kind: 'ok', season: toOwned(hit) };
 		if (res.data.next_cursor === null) return { kind: 'not_found' };
 		cursor = res.data.next_cursor;

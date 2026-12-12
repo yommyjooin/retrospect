@@ -15,10 +15,14 @@ export const screenNames = {
 	yardFailed: '마당을 불러오지 못했어요',
 	/** 모르는 경로, 없는 초대 코드 */
 	linkError: '이 링크로는 마당을 찾지 못했어요',
+	/** `/seasons` 시즌 탭(#260). 아래 탭 글자와 같다 */
+	seasons: '시즌',
 	/** `/seasons/new` */
 	seasonNew: '시즌 만들기',
 	/** `/i/{code}/manage` */
 	seasonManage: '시즌 관리',
+	/** `/diary` 다이어리 */
+	diary: '다이어리',
 	/** `/more/delete` */
 	accountDelete: '계정 삭제',
 	/** `/auth/kakao` 카카오에서 돌아온 뒤 기다림 */

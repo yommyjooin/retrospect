@@ -42,10 +42,13 @@
 
 from __future__ import annotations
 
+import base64
+import binascii
+import re
 import uuid
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, fields
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Final, Literal
 
 from sqlalchemy import (
@@ -56,6 +59,7 @@ from sqlalchemy import (
     Select,
     Text,
     Uuid,
+    and_,
     any_,
     exists,
     false,
@@ -74,6 +78,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.clock import require_aware
+from app.core.http import iso
 from app.core.locks import RETA, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
@@ -84,6 +89,8 @@ _BODY_MAX: Final = 2000
 _SEASON_ANSWER_LIMIT: Final = 1000
 # 혼자 시즌의 `Season.visibility`(seasons 계약 #172, `app.db.models.VISIBILITIES`).
 _SOLO_VISIBILITY: Final = "private"
+# 보이는 질문(`Question.state`, #280). 보관한 질문·지운 질문에 달린 답은 보이는 답이 아니다.
+_VISIBLE: Final = "visible"
 
 
 @dataclass(frozen=True)
@@ -183,6 +190,8 @@ class MyAnswer:
     reveal_at: datetime
     is_solo_season: bool
     is_deleted_season: bool
+    is_closed_season: bool  # #280: 닫힌 시즌
+    question_visible: bool  # #280: 보이는 질문의 답(보관·지운 질문의 답은 보이는 답이 아니다)
     other_visible_count: int
 
 
@@ -227,6 +236,15 @@ def _in_season(season_id: uuid.UUID) -> Select[uuid.UUID]:
     return select(Question.id).where(Question.season_id == season_id)
 
 
+def _visible_in_season(season_id: uuid.UUID) -> Select[uuid.UUID]:
+    """이 시즌의 보이는 질문(`state = "visible"`, #280)의 id. 보이는 답은 여기에 달린 답이다.
+
+    `_in_season`에는 상태 조건을 넣지 않는다: 시즌 답 1000개 제한과 공개 전 참여자는 질문 상태와
+    상관없이 모든 행을 센다.
+    """
+    return select(Question.id).where(Question.season_id == season_id, Question.state == _VISIBLE)
+
+
 def _mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnElement[bool]:
     """이 시즌에 이 계정의 답이 있으면 참(`rules.is_participant`의 `has_answer`)."""
     return exists().where(Answer.user_id == user_id, Answer.question_id.in_(_in_season(season_id)))
@@ -236,7 +254,7 @@ def _visible_mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnE
     """이 시즌에 이 계정의 보이는 답이 있으면 참(`rules.is_participant`의 `has_visible_answer`)."""
     return exists().where(
         Answer.user_id == user_id,
-        Answer.question_id.in_(_in_season(season_id)),
+        Answer.question_id.in_(_visible_in_season(season_id)),
         Answer.is_private.is_(false()),
     )
 
@@ -261,6 +279,7 @@ def _locked_season(season_id: uuid.UUID, *columns: Any) -> Select[*tuple[Any, ..
             Season.visibility,
             Season.owner_user_id,
             Season.roster_fixed_at,
+            Season.closed_at,
             *columns,
         )
         .where(Season.id == season_id, Season.deleted_at.is_(None))
@@ -275,26 +294,33 @@ def _hidden_from(locked: Any, user_id: uuid.UUID) -> bool:
 
 
 def _season_answers(season_id: uuid.UUID) -> Select[uuid.UUID, uuid.UUID, bool]:
-    """시즌의 답 (`question_id`, `user_id`, `is_private`). 본문 열은 없다."""
+    """시즌의 답 (`question_id`, `user_id`, `hidden`). 본문 열은 없다.
+
+    `hidden`: 보이는 답이 아니다 = 나만 보는 답이거나 보관한 질문·지운 질문에 달린 답(#280).
+    """
     return (
-        select(Answer.question_id, Answer.user_id, Answer.is_private)
+        select(
+            Answer.question_id,
+            Answer.user_id,
+            (Answer.is_private | (Question.state != _VISIBLE)).label("hidden"),
+        )
         .join(Question, Question.id == Answer.question_id)
         .where(Question.season_id == season_id)
     )
 
 
-def _participation_row(revealed: bool, is_private: ColumnElement[bool]) -> ColumnElement[bool]:
+def _participation_row(revealed: bool, hidden: ColumnElement[bool]) -> ColumnElement[bool]:
     """규칙의 사본: 시즌 답 한 행이 그 계정을 참여자로 만드는가(`rules.is_participant`).
 
     계정의 행 가운데 하나라도 참이면 참여자다. 공개 전이면 모든 답(나만 보는 답 포함), 공개면 보이는
-    답(`is_private = false`)만. 함께한 사람·시즌 요약의 참여자를 한 스냅샷 안에서 고르려고 SQL로
-    옮겼다.
+    답(`hidden`이 아닌 답: 나만 보는 답도, 보관·지운 질문의 답도 아님, #280)만. 함께한 사람·시즌
+    요약의 참여자를 한 스냅샷 안에서 고르려고 SQL로 옮겼다.
     `revealed`는 파이썬에서 `rules.is_revealed`로 구해 넘긴다. 단위 테스트가 DB로 모든 경우가
     `rules.is_participant`와 같은지 확인한다.
     """
     if not revealed:
         return true()
-    return is_private.is_(false())
+    return hidden.is_(false())
 
 
 def _together(
@@ -327,7 +353,7 @@ async def people_count(session: AsyncSession, season: Season, *, now: datetime) 
     revealed = _revealed(season.reveal_at, require_aware(now), season.roster_fixed_at)
     answers = _season_answers(season.id).subquery()
     together = _together(
-        season, answers.c.user_id, _participation_row(revealed, answers.c.is_private)
+        season, answers.c.user_id, _participation_row(revealed, answers.c.hidden)
     ).subquery()
     n = await session.scalar(select(func.count()).select_from(together))
     return int(n or 0)
@@ -385,12 +411,12 @@ def _viewer_facts(
     """
     sa = _season_answers(season.id).cte("sa")
     # 한 계정은 질문 하나에 답 하나(UNIQUE)라 질문마다 한 행이다.
-    mine = select(sa.c.question_id, sa.c.is_private).where(sa.c.user_id == user_id).cte("mine")
+    mine = select(sa.c.question_id, sa.c.hidden).where(sa.c.user_id == user_id).cte("mine")
     participates = exists(
-        select(mine.c.question_id).where(_participation_row(revealed, mine.c.is_private))
+        select(mine.c.question_id).where(_participation_row(revealed, mine.c.hidden))
     )
     viewable = select(_can_view_sql(is_owner, participates).label("v")).scalar_subquery()
-    people = _together(season, sa.c.user_id, _participation_row(revealed, sa.c.is_private)).cte(
+    people = _together(season, sa.c.user_id, _participation_row(revealed, sa.c.hidden)).cte(
         "people"
     )
     no_id = null().cast(Uuid)
@@ -401,7 +427,7 @@ def _viewer_facts(
         select(
             literal(_MINE, Text).label("kind"),
             mine.c.question_id,
-            mine.c.is_private.label("is_private"),
+            mine.c.hidden.label("hidden"),
             no_text.label("nickname"),
             no_text.label("nickname_key"),
             *no_icon,
@@ -463,7 +489,7 @@ async def read_summary(
     mine = {r.question_id for r in mine_rows}
     participant = rules.is_participant(
         has_answer=bool(mine_rows),
-        has_visible_answer=any(not r.is_private for r in mine_rows),
+        has_visible_answer=any(not r.hidden for r in mine_rows),
         revealed=revealed,
     )
     seen = any(r.kind == _SEEN for r in rows)
@@ -505,7 +531,11 @@ async def list_answer_page(
     """
     require_aware(now)
     question_ok: ColumnElement[bool] = (
-        exists().where(Question.id == question_id, Question.season_id == season.id)
+        exists().where(
+            Question.id == question_id,
+            Question.season_id == season.id,
+            Question.state == _VISIBLE,
+        )
         if question_id is not None
         else true()
     )
@@ -554,7 +584,7 @@ async def list_answer_page(
             Answer.body,
         )
         .join(Question, Question.id == Answer.question_id)
-        .where(Question.season_id == season.id, in_scope)
+        .where(Question.season_id == season.id, Question.state == _VISIBLE, in_scope)
     )
     if question_id is not None:
         page = page.where(Answer.question_id == question_id)
@@ -622,6 +652,21 @@ async def _lock_season(session: AsyncSession, season_id: uuid.UUID) -> None:
     await lock_season_key(session, season_lock_key(season_id))
 
 
+class _Checked:
+    """`create_answer`가 읽은 값: 잠근 시즌 행의 열(`locked`)과 그 뒤에 읽은 검사 값(`facts`)."""
+
+    def __init__(self, locked: Any, facts: Any) -> None:
+        self.reveal_at: datetime = locked.reveal_at
+        self.owner_user_id: uuid.UUID | None = locked.owner_user_id
+        self.roster_fixed_at: datetime | None = locked.roster_fixed_at
+        self.closed_at: datetime | None = locked.closed_at
+        self.phase: str | None = facts.phase
+        self.has_answer: bool = bool(facts.has_answer)
+        self.has_visible: bool = bool(facts.has_visible)
+        self.answered: bool = bool(facts.answered)
+        self.n: int = int(facts.n)
+
+
 async def create_answer(
     session: AsyncSession,
     season: Season,
@@ -652,19 +697,26 @@ async def create_answer(
     ).one()
     nickname: str | None = me.nickname
 
-    # 잠근 뒤의 검사 값을 한 문장(스냅샷 하나)으로 읽는다. 이 문장은 잠금을 잡은 뒤 시작하므로
-    # 앞서 같은 잠금을 잡았던 요청이 커밋한 답과 계정 삭제(시즌 삭제)가 모두 보인다(READ COMMITTED).
-    # 시즌 행은 `FOR KEY SHARE`로 잠그고 다시 읽는다: 공개일·"누가" 바꾸기가 커밋 전이면 기다렸다가
-    # 바뀐 `reveal_at`·`visibility`로 판단한다(#172). 판단은 계약 순서 그대로 아래에서 한다.
+    # 시즌 행을 `FOR KEY SHARE`로 잠그고 공개일·"누가"·`closed_at`만 읽는다. 질문·답에 관한
+    # 검사 값은 잠근 **뒤에 시작한 별도 문장**으로 읽는다(db-reviewer #280). 잠금과 한 문장이면
+    # 하위 질의가 잠금을 기다리기 전의 스냅샷을 봐서, 기다리는 동안 커밋된 질문 보관·지우기
+    # (시즌 주인의 관리 요청)가 보이지 않는다(보관한 질문에 답이 201로 들어간다). 잠근 뒤에는
+    # 관리 요청이 이 트랜잭션이 끝날 때까지 기다리므로 두 번째 문장이 읽은 값이 끝까지 맞다.
+    # 지운 시즌(#176)은 행이 없다(`_locked_season`). 판단은 계약 순서 그대로 아래에서 한다.
     question_id = parse_uuid(body.get("question_id"))
     in_season = _in_season(season.id)
-    checked = (
+    locked = (await session.execute(_locked_season(season.id))).one_or_none()
+    if locked is None or _hidden_from(locked, user_id):
+        return Refused("not_found")
+    facts = (
         await session.execute(
-            # 지운 시즌(#176)은 행이 없다(`_locked_season`).
-            _locked_season(
-                season.id,
+            select(
                 select(Question.answer_phase)
-                .where(Question.id == question_id, Question.season_id == season.id)
+                .where(
+                    Question.id == question_id,
+                    Question.season_id == season.id,
+                    Question.state == _VISIBLE,
+                )
                 .scalar_subquery()
                 .label("phase"),
                 _mine_in_season(season.id, user_id).label("has_answer"),
@@ -678,9 +730,8 @@ async def create_answer(
                 .label("n"),
             )
         )
-    ).one_or_none()
-    if checked is None or _hidden_from(checked, user_id):
-        return Refused("not_found")
+    ).one()
+    checked = _Checked(locked, facts)
     if nickname is None:
         return Refused("nickname_required")
 
@@ -693,6 +744,10 @@ async def create_answer(
     text = parse_body(body.get("body"))
     if text is None:
         return Refused("invalid_answer_body")
+
+    # 6a. 닫힌 시즌(#280). 잠금 아래에서 읽은 `closed_at`이다.
+    if checked.closed_at is not None:
+        return Refused("season_closed")
 
     # 7, 8. 답 받는 기간과 공개 뒤 질문의 볼 수 있는 계정(`rules.write_problem`). 잠금 아래 다시
     # 읽은 `reveal_at`·`roster_fixed_at`(#173)·주인으로(#172).
@@ -783,6 +838,7 @@ async def find_my_answer(
         .join(other_question, other_question.id == other_answer.question_id)
         .where(
             other_question.season_id == Question.season_id,
+            other_question.state == _VISIBLE,
             other_answer.user_id == user_id,
             other_answer.is_private.is_(false()),
             other_answer.id != answer_id,
@@ -820,6 +876,8 @@ async def find_my_answer(
                 Season.reveal_at,
                 Season.visibility,
                 Season.deleted_at,
+                Season.closed_at,
+                Question.state.label("question_state"),
                 other.label("other"),
             )
             .join(Question, Question.id == Answer.question_id)
@@ -843,6 +901,8 @@ async def find_my_answer(
         reveal_at=row.reveal_at,
         is_solo_season=row.visibility == _SOLO_VISIBILITY,
         is_deleted_season=row.deleted_at is not None,
+        is_closed_season=row.closed_at is not None,
+        question_visible=row.question_state == _VISIBLE,
         other_visible_count=int(row.other),
     )
 
@@ -857,7 +917,7 @@ def _hide_problem(mine: MyAnswer, now: datetime) -> str | None:
         revealed=rules.is_revealed(reveal_at=mine.reveal_at, now=now),
         is_solo_season=mine.is_solo_season,
         is_deleted_season=mine.is_deleted_season,
-        answer_is_visible=not mine.is_private,
+        answer_is_visible=not mine.is_private and mine.question_visible,
         other_visible_count=mine.other_visible_count,
     )
 
@@ -885,6 +945,10 @@ async def update_answer(
     require_aware(now)
     if mine.is_deleted_season:  # 지난 회고는 고치지 않는다(계약 검사 ⑤, 대표 결정 12-10)
         return Refused("season_deleted")
+    # ⑤a. 닫힌 시즌(#280): 고쳐 남기기·저장(`body`)과 다시 남기기(`is_private: false`)는 막고,
+    # 나만 보기(`is_private: true`만)는 받는다. 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이다.
+    if mine.is_closed_season and (body is not None or is_private is False):
+        return Refused("season_closed")
     if is_private is not None:
         problem = rules.private_change_problem(
             is_solo_season=mine.is_solo_season,
@@ -934,6 +998,18 @@ async def delete_answer(session: AsyncSession, mine: MyAnswer, *, now: datetime)
     return None
 
 
+class _Revealed:
+    """`record_reveal_seen`이 읽은 값: 잠근 시즌 행의 열과 그 뒤에 읽은 사실."""
+
+    def __init__(self, locked: Any, facts: Any) -> None:
+        self.reveal_at: datetime = locked.reveal_at
+        self.owner_user_id: uuid.UUID | None = locked.owner_user_id
+        self.roster_fixed_at: datetime | None = locked.roster_fixed_at
+        self.has_answer: bool = bool(facts.has_answer)
+        self.has_visible: bool = bool(facts.has_visible)
+        self.seen_at: datetime | None = facts.seen_at
+
+
 async def record_reveal_seen(
     session: AsyncSession, season: Season, user_id: uuid.UUID, now: datetime
 ) -> tuple[datetime, bool] | Refused:
@@ -957,18 +1033,20 @@ async def record_reveal_seen(
         .where(RevealSeen.season_id == season.id, RevealSeen.user_id == user_id)
         .scalar_subquery()
     )
-    checked = (
+    locked = (await session.execute(_locked_season(season.id))).one_or_none()
+    if locked is None or _hidden_from(locked, user_id):
+        return Refused("not_found")
+    # 잠근 뒤에 시작한 별도 문장: 잠금을 기다린 동안 커밋된 답·질문 관리가 보인다.
+    facts = (
         await session.execute(
-            _locked_season(
-                season.id,
+            select(
                 _mine_in_season(season.id, user_id).label("has_answer"),
                 _visible_mine_in_season(season.id, user_id).label("has_visible"),
                 seen_at.label("seen_at"),
             )
         )
-    ).one_or_none()
-    if checked is None or _hidden_from(checked, user_id):
-        return Refused("not_found")
+    ).one()
+    checked = _Revealed(locked, facts)
     revealed = _revealed(checked.reveal_at, now, checked.roster_fixed_at)
     participant = rules.is_participant(
         has_answer=bool(checked.has_answer),
@@ -999,3 +1077,157 @@ async def record_reveal_seen(
         )
     ).scalar_one()
     return first, False
+
+
+# ---------------------------------------------------------------- 다이어리 (contracts/diary.md)
+
+_DIARY_BEFORE: Final = "before_reveal"
+_DIARY_EPOCH: Final = datetime(1970, 1, 1, tzinfo=UTC)
+_DIARY_ONE_US: Final = timedelta(microseconds=1)
+# 커서: 지운 시즌 여부 1바이트(0·1) + `reveal_at` 마이크로초 8바이트(부호 있음, 빅엔디언) + 시즌 id
+# 16바이트. 25바이트를 base64url(패딩 포함)로 쓴 36글자. 다른 엔드포인트의 커서(24바이트)와 겹치지
+# 않는다.
+_DIARY_CURSOR_SHAPE: Final = re.compile(r"[A-Za-z0-9_-]{34}==")
+_DiaryPosition = tuple[bool, datetime, uuid.UUID]
+
+
+def _encode_diary_cursor(deleted: bool, reveal_at: datetime, season_id: uuid.UUID) -> str:
+    micros = (reveal_at - _DIARY_EPOCH) // _DIARY_ONE_US
+    data = bytes([deleted]) + micros.to_bytes(8, "big", signed=True) + season_id.bytes
+    return base64.urlsafe_b64encode(data).decode("ascii")
+
+
+def _decode_diary_cursor(raw: str) -> _DiaryPosition | None:
+    """`_encode_diary_cursor`가 만든 모양이면 그 위치. 아니면 None(예외를 올리지 않는다)."""
+    if _DIARY_CURSOR_SHAPE.fullmatch(raw) is None:
+        return None
+    try:
+        data = base64.b64decode(raw, altchars=b"-_", validate=True)
+    except (binascii.Error, ValueError):
+        return None
+    if len(data) != 25 or data[0] > 1:
+        return None
+    micros = int.from_bytes(data[1:9], "big", signed=True)
+    try:
+        at = _DIARY_EPOCH + micros * _DIARY_ONE_US
+    except OverflowError:  # datetime 범위(1~9999년) 밖
+        return None
+    return bool(data[0]), at, uuid.UUID(bytes=data[9:])
+
+
+def _diary_after(
+    position: _DiaryPosition | None, deleted: ColumnElement[bool]
+) -> ColumnElement[bool]:
+    """정렬(지운 여부 오름차순, `reveal_at` 내림차순, `id` 오름차순)에서 `position` 다음 시즌."""
+    if position is None:
+        return true()
+    was_deleted, reveal_at, season_id = position
+    tail = or_(
+        Season.reveal_at < reveal_at,
+        and_(Season.reveal_at == reveal_at, Season.id > season_id),
+    )
+    if was_deleted:
+        return and_(deleted, tail)
+    return or_(deleted, and_(~deleted, tail))
+
+
+async def read_diary(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    now: datetime,
+    *,
+    limit: int,
+    cursor: str | None,
+) -> dict[str, Any] | str:
+    """`GET /me/diary`의 응답 본문. 커서가 이 엔드포인트의 모양이 아니면 `"invalid_cursor"`.
+
+    시즌 한 페이지(보는 계정의 답이 있는 시즌, `limit + 1`개)와 그 시즌의 내 답을 CTE 한 문장으로
+    읽는다(READ COMMITTED에서 시즌과 답이 다른 시점이 되지 않게). 잠금을 잡지 않는다. 답은
+    `Answer.user_id = 보는 계정` 조건으로만 읽고 `users`·다른 계정의 행은 읽지 않는다. 시즌 주인·
+    초대 코드·명단 고정 시각도 읽지 않는다.
+    """
+    require_aware(now)
+    position: _DiaryPosition | None = None
+    if cursor is not None:
+        position = _decode_diary_cursor(cursor)
+        if position is None:
+            return "invalid_cursor"
+    deleted = Season.deleted_at.is_not(None)
+    mine = exists().where(
+        Question.season_id == Season.id,
+        Answer.question_id == Question.id,
+        Answer.user_id == user_id,
+    )
+    page = (
+        select(
+            Season.id,
+            Season.title,
+            Season.reveal_at,
+            Season.visibility,
+            deleted.label("deleted"),
+        )
+        .where(mine, _diary_after(position, deleted))
+        .order_by(deleted, Season.reveal_at.desc(), Season.id)
+        .limit(limit + 1)
+        .cte("page")
+    )
+    rows = (
+        await session.execute(
+            select(
+                page.c.id,
+                page.c.title,
+                page.c.reveal_at,
+                page.c.visibility,
+                page.c.deleted,
+                Question.id.label("question_id"),
+                Question.text,
+                Question.answer_phase,
+                Answer.id.label("answer_id"),
+                Answer.body,
+                Answer.created_at,
+                Answer.is_private,
+            )
+            .select_from(page)
+            .join(Question, Question.season_id == page.c.id)
+            .join(Answer, and_(Answer.question_id == Question.id, Answer.user_id == user_id))
+            .order_by(
+                page.c.deleted,
+                page.c.reveal_at.desc(),
+                page.c.id,
+                Question.answer_phase != _DIARY_BEFORE,
+                Question.position,
+                Answer.id,
+            )
+        )
+    ).all()
+    seasons: dict[uuid.UUID, dict[str, Any]] = {}
+    keys: dict[uuid.UUID, _DiaryPosition] = {}
+    for row in rows:
+        if row.id not in seasons:
+            seasons[row.id] = {
+                "id": str(row.id),
+                "title": row.title,
+                "reveal_at": iso(row.reveal_at),
+                "revealed": rules.is_revealed(reveal_at=row.reveal_at, now=now),
+                "is_solo": row.visibility == _SOLO_VISIBILITY,
+                "is_deleted": row.deleted,
+                "answers": [],
+            }
+            keys[row.id] = (row.deleted, row.reveal_at, row.id)
+        seasons[row.id]["answers"].append(
+            {
+                "id": str(row.answer_id),
+                "question_id": str(row.question_id),
+                "question_text": row.text,
+                "answer_phase": row.answer_phase,
+                "question_state": "visible",
+                "body": row.body,
+                "created_at": iso(row.created_at),
+                "is_private": row.is_private,
+            }
+        )
+    ids = list(seasons)
+    more = len(ids) > limit
+    shown = ids[:limit]
+    next_cursor = _encode_diary_cursor(*keys[shown[-1]]) if more else None
+    return {"seasons": [seasons[i] for i in shown], "next_cursor": next_cursor}

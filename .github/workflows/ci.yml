@@ -367,9 +367,21 @@ jobs:
           for f in question-flip person-flip mixed-flip flip-controls flip-write-and-failure; do
             grep -q "acceptance/flow-03-flip/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 흐름 03 ③④ 공개일 연출·16명 이상(#282)
+          for f in reveal-run reveal-once crowd seats; do
+            grep -q "acceptance/flow-03-reveal/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 흐름 04(#171)
           for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 시즌 탭(#260)
+          for f in cards states entries; do
+            grep -q "acceptance/flow-14/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 다이어리(#281)
+          for f in entry list actions refusals principles; do
+            grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"

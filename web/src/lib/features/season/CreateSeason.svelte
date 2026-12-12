@@ -716,7 +716,6 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	.btn.danger {
 		background: var(--err);

@@ -8,7 +8,8 @@
   `text`는 문자열 항목과 같은 규칙(앞뒤 공백 제거 뒤 1~200자, U+0000·짝 없는 서로게이트 없음).
 - 객체의 `text`가 규칙에 맞지 않거나 `answer_phase`가 두 값이 아니면 `400 invalid_questions`.
 - `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
-- `SeasonDetail`과 `InviteSeason`의 질문 항목은 정확히 `{"id", "position", "text", "answer_phase"}`.
+- `InviteSeason`의 질문 항목은 정확히 `{"id", "position", "text", "answer_phase"}`. `SeasonDetail`의
+  질문 항목은 여기에 `archived`, `has_answers`를 더한 것(#280).
 """
 
 from __future__ import annotations
@@ -27,6 +28,7 @@ from app.db.models import Question, Season
 
 # isort: split
 from tests.acceptance.support import (
+    DETAIL_QUESTION_KEYS,
     QUESTION_KEYS,
     Factory,
     SeasonApi,
@@ -47,7 +49,15 @@ def created_questions(api: SeasonApi, token: str, questions: list[Any]) -> list[
     assert r.status_code == 201, r.text
     qs: list[dict[str, Any]] = r.json()["season"]["questions"]
     for q in qs:
-        assert set(q) == QUESTION_KEYS == {"id", "position", "text", "answer_phase"}
+        assert (
+            set(q)
+            == DETAIL_QUESTION_KEYS
+            == {"id", "position", "text", "answer_phase"}
+            | {
+                "archived",
+                "has_answers",
+            }
+        )  # #280
     return qs
 
 
@@ -242,12 +252,16 @@ def test_every_season_response_shows_answer_phase_with_exactly_four_question_key
     listed = api.list_seasons(token).json()["seasons"]
     detail = api.get_season(token, season["id"]).json()["season"]
     invite = api.invite(season["invite_code"]).json()["season"]
-    for got in (season, listed[0], detail, invite):
+    for got in (season, listed[0], detail):  # #280: SeasonDetail 질문에 archived, has_answers
+        assert [set(q) for q in got["questions"]] == [DETAIL_QUESTION_KEYS, DETAIL_QUESTION_KEYS]
+    for got in (invite,):
         assert [set(q) for q in got["questions"]] == [QUESTION_KEYS, QUESTION_KEYS]
+    for got in (season, listed[0], detail, invite):
         assert [q["answer_phase"] for q in got["questions"]] == [BEFORE, AFTER]
     assert season["questions"] == detail["questions"] == listed[0]["questions"]
     # #137: 공개 전 InviteSeason은 공개일 질문의 text만 null이다(나머지는 SeasonDetail과 같다).
-    hidden = [{**q, "text": None} if q["answer_phase"] == AFTER else q for q in season["questions"]]
+    shown = [{k: q[k] for k in QUESTION_KEYS} for q in season["questions"]]  # #280
+    hidden = [{**q, "text": None} if q["answer_phase"] == AFTER else q for q in shown]
     assert invite["questions"] == hidden
 
 

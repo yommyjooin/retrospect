@@ -42,7 +42,9 @@
 | `/i/{code}` | 마당. 초대 링크가 여는 주소 | 필요 없음 |
 | (경로 아님) 종이 글쓰기(전체 화면) | `/i/{code}` 위의 shallow 기록(아래 적용 4). `/i/{code}/write/{questionId}` 경로는 만들지 않는다(12-06 대표 12차). 새로고침해도 다시 열리게 한다(#126) | 필요 없음(남길 때 로그인, 3-3) |
 | `/i/{code}/manage` | 시즌 관리(시즌 주인만) | 필요 |
+| `/seasons` | 시즌 탭: 버튼 둘("새 시즌 만들기"·"코드로 들어가기") + "참여 중" 카드(내가 주인인 시즌 + 내가 답한 시즌, #260, flows 14). 로그인한 `/`를 이 화면으로 바꾸는 것은 #261 | 필요 |
 | `/seasons/new` | 시즌 만들기 4단계 | 필요(12-04: 로그인한 사람만 만든다) |
+| `/diary` | 다이어리: 내 답을 시즌 묶음별로(`features/diary`, #281). 아래 탭 다이어리·시즌·더보기(지금 탭 다이어리). 로그인 전이면 `/` | 필요 |
 | `/me`, `/sky`, `/more` | 아지트, 하늘, 더보기 | 필요 |
 | `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
 | `/auth/kakao` | 카카오가 돌려보내는 주소(#30). 화면은 기다림 하나. 로그인과 계정 삭제 다시 확인이 같은 주소다(아래 3-3 "카카오") | 필요 없음 |
@@ -62,8 +64,8 @@
 - 적용(#171, 흐름 04·계정 삭제):
   1. `/` "새 시즌 만들기": 로그인했고 닉네임이 있으면 `/seasons/new`. 아니면 만들기용 로그인 시트(`LoginSheet` `purpose="create"`, 기록 `{login: {start, purpose: 'create'}}`, 한 줄 12-06 8차 11, 닉네임 버튼 "이 이름으로 시작하기")를 열고 끝나면 `/seasons/new`로 바꾼다(replaceState). 시트의 카카오 버튼은 동작 `create`, 시작한 곳 `/`로 떠난다(#30, flows 4절 돌아갈 곳 표 시즌 만들기 줄). 돌아오면 `/`가 `takeKakaoRootHandoff()`로 잇는다(#211부터 동작 `login`·`create` 둘 다 꺼낸다): 로그인 + 닉네임 있음 → `/seasons/new`(replaceState), 닉네임 전 → 만들기용 닉네임 짓기, 취소 → 시트(문장 없음), 실패 → 시트 + 카카오 실패 문장. 탭 저장소에는 동작·경로만 둔다. 쓰던 시즌 값은 시즌 만들기가 기기에 두는 그대로다.
   2. `/seasons/new`(`features/season` `CreateSeason`): 로그인 전(닉네임 짓기 전 포함)이면 `/`로 보내고 만들기용 로그인 시트를 연다(PM 12-07). 4단계와 그 안의 시트는 화면 안 상태다(기록을 쌓지 않는다). 만들면 주소를 `/i/{새 코드}`로 바꾸고(replaceState), 링크 시즌이면 초대 시트 기록 `{sheet: {id: 'invite'}}`을 쌓는다. 혼자 시즌은 마당만.
-  3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다.
-  4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/` + 토스트 "시즌을 지웠어요"(웹에 시즌 탭이 없다, PM 12-07). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`: 옮겨 간 화면이 그린다(`/`·관리는 `NoticeToast`, 마당은 `takeNotice()`로 제 토스트에). 알림 자리(`role=status`)를 화면마다 하나로 두려고 레이아웃에 두지 않는다.
+  3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다. 주인 시즌 찾기는 `is_owner`가 true인 항목만 본다(답한 시즌 항목은 같은 코드여도 주인 시즌이 아니다, #257).
+  4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다(`is_owner`인 항목만, 답한 시즌 항목은 주인이 아니다). 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/` + 토스트 "시즌을 지웠어요"(PM 12-07. 시즌 탭 `/seasons`는 #260에서 생겼다. 로그인한 `/`를 바꾸는 #261이 이 도착지도 정한다). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`: 옮겨 간 화면이 그린다(`/`·관리는 `NoticeToast`, 마당은 `takeNotice()`로 제 토스트에). 알림 자리(`role=status`)를 화면마다 하나로 두려고 레이아웃에 두지 않는다.
   5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트. 카카오 계정(`user.login_method === 'kakao'`, #30)은 "인증번호 받기" 대신 `KakaoDeleteConfirm`, 지워지는 것 첫 항목은 "카카오 로그인"(아래 3-3 "계정 삭제 다시 확인(카카오)").
   6. 시즌 관리·만들기의 계약 이름(#194, 계약 `seasons.md` #172 절)은 생성 타입이다: `SeasonDetail`의 `visibility`·`question_set`·`contribute_closes_at`·`past_season_at`, `POST /seasons`의 `visibility`·`question_set`, 공개일 `PUT /seasons/{season_id}/reveal-at`, "누가" `PUT /seasons/{season_id}/visibility`(`lib/api/wire.ts`의 `RevealAtBodyWire`·`VisibilityBodyWire`). 계약에 없는 ★ 이름만 `features/season/manage-wire.ts`에 남는다: 이름·전환일 `PATCH /seasons/{season_id}`(`{title?, past_season_at?}`), 질문 더하기·고치기·지우기, `close`·`reopen`, `DELETE /seasons/{season_id}`, 질문 `zone`, 시즌 `closed`·`others_answered`·`people`. 계약이 생기면 그 이름을 생성 타입으로 옮기고 파일을 줄인다. 지난 시즌(전환일 뒤)에서는 "시즌 이름" 줄이 값만 보인다(Q10-14).
 - 적용(#192, flows 1-B 12-06 12차):
@@ -80,6 +82,12 @@
   6. 다른 탭: 로그인(`auth.tabLogins`가 늘면 열린 로그인 시트를 닫고 토스트 없음)·로그아웃·계정 삭제(이 탭이 웹 첫 주소 화면으로, 칸 값 버림)를 따라간다. 계정 삭제 끝은 세션 확인 중을 거치지 않는다(`markSessionEnded`가 `out`으로 만든다).
   7. `/seasons/new` "그만두기"는 `/`로 가고 `/`가 다시 보내지 않는다(Q1-211b B).
   8. 로그인 시트의 확인 `503`(flows 4절 "확인 `503` 규칙", 12-07): 칸 아래 "인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요." + "다시 확인" 버튼(`VerifyCodeResult` `unavailable`). 칸을 고치거나 다시 받으면 사라진다. 계정 삭제 쪽은 이 작업이 건드리지 않았다.
+- 적용(#260, 흐름 14 시즌 탭):
+  1. `/seasons`(`routes/seasons/+page.svelte`, 화면·데이터는 `features/season` `SeasonTab`·`list.ts`): 세션이 없으면 `/`(replaceState), 목록 `401`이면 `markLoggedOut()` 뒤 `/`(실패 문장 없음). `GET /seasons?limit=50`을 `next_cursor`가 `null`일 때까지 받고, 항목은 `is_owner`로 가른다. `stage`가 `past`인 시즌은 그리지 않는다(지난 시즌 구역은 [1/8 전]). 정렬은 `|reveal_at − 지금|` 오름차순, 같으면 받은 순서. 페이지 하나라도 실패하면 받은 카드를 버리고 실패 화면(`role=alert` + "다시 시도하기", 첫 페이지부터).
+  2. 카드는 링크 하나(`/i/{invite_code}`), 접근 이름 "{시즌 이름}, {공개 칩}[, 내가 만듦]". 공개 칩은 "M월 D일 공개 예정"(한국 시간) 또는 `stage`가 `revealed`면 "공개 완료". 남은 날·사람 수·답 수·시즌 수와 "닫힘"은 그리지 않는다(서버에 닫힌 시즌 표시가 없다, #280). 빈 상태(주인·답한 시즌 없음, `past`만 있는 계정 포함)는 눈 마당 `Scene`(사람 없음, 누르는 곳 없음) + 말풍선 "답을 남기거나 만든 시즌이 여기에 모여요."
+  3. "코드로 들어가기"는 같은 주소의 shallow 상태 `{code: true}`다(`App.PageState.code`, #211과 같은 상태). 기존 `CodeEntry`를 `onback`(←, `history.back()`)과 함께, "새 시즌 만들기" 없이 그리고, 시즌 탭(목록 상태·빈 상태)은 `hidden`으로 두어 ← 뒤에 다시 불러오지 않는다. 코드 화면이 열려 있는 동안 탭 제목은 "코드로 들어가기", 아래 탭은 숨는다.
+  4. 아래 탭: `lib/ui/TabBar` + 목록 한 곳 `routes/app-tabs.ts`(`APP_TABS`). 웹에 화면이 있는 탭만 넣는다(순서 다이어리 `/diary`·시즌 `/seasons`·더보기 `/more/delete`, 글자는 `diaryMessages.tab*`). 다이어리 화면도 같은 목록을 쓴다. 새 탭은 화면이 생길 때 더한다.
+  5. 탭 제목 "시즌 · Retrospect"(`screenNames.seasons`), 머리글 "참여 중". 경로 틀 `/seasons`가 클라이언트 보고(`routeTemplate`)의 라우트 id에 든다.
 
 ### 1-3. Cloudflare 배포 (결정: ADR 0004 Cloudflare, 추천 세부)
 
@@ -128,7 +136,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 
 - 장면 엔진은 마당(공개 전·공개 후), 공개일 연출, 단체 사진, 지난 시즌, 아지트 방, 닉네임 짓기 장면, 공유 이미지가 함께 쓴다. 그래서 한 기능 폴더에 두지 않는다. 세부는 `web-client-scene.md`.
 - 플랫폼 어댑터는 모든 기능이 쓰는 기기 기능이다. 그래서 `lib/platform/` 한 곳에 둔다(5절).
-- 기능 폴더 이름은 frontend.md 1절을 그대로 쓴다. 공개일 연출·다이어리·아지트가 생기면 새 기능 폴더를 더한다(예정). 이름은 그때 용어집 이름으로 정한다. `yard`(용어집 "마당")는 #168에서 `season`에서 나눴다: 마당 장면·머리·말풍선·반짝임·초대 링크 보내기.
+- 기능 폴더 이름은 frontend.md 1절을 그대로 쓴다. 공개일 연출·아지트가 생기면 새 기능 폴더를 더한다(예정). 이름은 그때 용어집 이름으로 정한다. `diary`는 #281에서 생겼다(계약 `contracts/diary.md`). `yard`(용어집 "마당")는 #168에서 `season`에서 나눴다: 마당 장면·머리·말풍선·반짝임·초대 링크 보내기.
 
 ### 2-2. 의존 방향 (추천)
 

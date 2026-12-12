@@ -44,6 +44,8 @@
 		onnotice: (text: string) => void;
 		/** 공개 후(#201 6-1): 새 답 아래 줄 뒤 반 "바로 함께 읽어요" */
 		revealed?: boolean;
+		/** 나만 보기로 바꾸기 링크를 두지 않는다(혼자 시즌의 다이어리 답 고치기, #281) */
+		noSwitch?: boolean;
 	};
 
 	let {
@@ -60,7 +62,8 @@
 		onprivate,
 		onleaveagain,
 		onnotice,
-		revealed = false
+		revealed = false,
+		noSwitch = false
 	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
@@ -126,7 +129,7 @@
 		</button>
 		<p class="title">{seasonTitle}</p>
 		<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
-			>{mode === 'private' ? messages.save : messages.leave}</button
+			><span class="pill">{mode === 'private' ? messages.save : messages.leave}</span></button
 		>
 	</header>
 	{#if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
@@ -144,7 +147,7 @@
 	{:else}
 		<div class="toolbar">
 			<p class="w">{line}</p>
-			{#if mode === 'edit'}
+			{#if mode === 'edit' && !noSwitch}
 				<button type="button" class="tlink" onclick={toPrivate}>{messages.toPrivate}</button>
 			{/if}
 		</div>
@@ -164,11 +167,11 @@
 		animation: up 220ms ease-out;
 	}
 	.head {
-		min-height: 60px;
+		min-height: 56px;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 0 12px 0 4px;
+		padding: 0 8px;
 		border-bottom: 1px solid var(--hair);
 	}
 	.close {
@@ -188,21 +191,31 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	/* 머리 알약(system.md 4절, 12-11): 버튼 요소는 누르는 영역 48 이상, 보이는 알약은 36. 그림자 없음.
+	   머리 오른쪽 안쪽 8 + 요소 안쪽 12 = 알약 오른쪽 바깥 여백 20 */
 	.hang {
-		min-width: 72px;
+		min-width: 48px;
 		min-height: 48px;
-		padding: 0 18px;
+		padding: 0 12px;
+		border: 0;
+		background: none;
+		cursor: pointer;
+	}
+	.pill {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 36px;
+		padding: 0 16px;
 		border: 2px solid var(--line);
 		border-radius: 999px;
 		background: var(--cta);
 		color: var(--cta-ink);
 		font: var(--t-button-s);
-		box-shadow: var(--shadow);
-		cursor: pointer;
 	}
-	.hang.pressed {
-		box-shadow: var(--shadow-press);
-		transform: translateY(3px);
+	.hang:active .pill,
+	.hang.pressed .pill {
+		transform: translateY(2px);
 	}
 	.banner {
 		padding: 10px var(--pad);

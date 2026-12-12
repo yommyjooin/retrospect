@@ -7,7 +7,8 @@
   코드를 고른 요청이 있어도 트랜잭션이 깨지지 않고 다음 코드를 시도한다.
 - 커밋은 호출자가 한다(`async with sessionmaker.begin()`).
 - 이 모듈은 답 본문을 읽지 않는다. 시즌 응답에 답 수가 없다(contracts/seasons.md). 답 행은 "누가"
-  바꾸기(`change_visibility`)에서 남의 답이 있는지만 본다.
+  바꾸기(`change_visibility`)에서 남의 답이 있는지, 시즌 목록(`list_seasons`, #257)에서 내가 답한
+  시즌이 어디인지만 본다.
 - 공개일·"누가" 바꾸기(#172)는 시즌 행을 `FOR UPDATE`로 잠그는 문장에서 시즌과 질문을 함께 읽고, 그
   뒤에 `clock()`을 읽어 판단한다. 답 작성·답 목록(answers 기능)은 같은 시즌 행을 `FOR KEY SHARE`로
   잠그고 `reveal_at`·`visibility`·`owner_user_id`를 다시 읽는다. 그래서 바꾸기와 답 작성은 서로의
@@ -20,13 +21,30 @@ from __future__ import annotations
 import re
 import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, Select, and_, case, exists, null, or_, select, update
+from sqlalchemy import (
+    Boolean,
+    ColumnElement,
+    Select,
+    SQLColumnExpression,
+    Uuid,
+    and_,
+    case,
+    exists,
+    func,
+    literal,
+    not_,
+    null,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from app.core.clock import Clock, require_aware, seconds_until
 from app.core.limits import Limited
@@ -45,6 +63,10 @@ _CREATE_WINDOW: Final = timedelta(seconds=86400)
 _CREATE_LIMIT: Final = 20
 _INVITE_CODE_ATTEMPTS: Final = 5
 _OPEN_BY_INVITE: Final = ("link", "public")
+# 시즌 단계(`GET /seasons`, #257).
+_STAGE_BEFORE_REVEAL: Final = "before_reveal"
+_STAGE_REVEALED: Final = "revealed"
+_STAGE_PAST: Final = "past"
 
 # 열람 범위("누가", #172). 이 API로 고를 수 있는 값은 링크 시즌과 혼자 시즌뿐이다.
 _LINK: Final = "link"
@@ -59,6 +81,14 @@ _CHOOSABLE_QUESTION_SETS: Final = ("year_end", "relationship", _CUSTOM)
 _BEFORE_REVEAL: Final = "before_reveal"
 AFTER_REVEAL: Final = "after_reveal"
 _ANSWER_PHASES: Final = (_BEFORE_REVEAL, AFTER_REVEAL)
+
+# 질문 상태 (#280, 0016).
+_VISIBLE: Final = "visible"
+_ARCHIVED: Final = "archived"
+_DELETED: Final = "deleted"
+_QUESTION_TEXT_MAX: Final = 100  # 질문 더하기·고치기 (Q5-1)
+_BEFORE_REVEAL_MAX: Final = 30  # 보이는 공개 전 질문 상한 (Q5-12 B)
+_POSITION_MAX: Final = 200  # 질문 행 상한(`ck_questions_position_range`)
 
 _REVEAL_AT: Final = re.compile(
     r"([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})"
@@ -98,8 +128,8 @@ class _NewSeason:
 
 @dataclass(frozen=True)
 class Refused:
-    """두 `PUT`의 거절(`not_found`, `season_revealed`, `others_answered`, `invalid_body`,
-    `invalid_reveal_at`, `invalid_visibility`). 상태 코드는 API가 정한다."""
+    """`PUT`과 시즌 관리 엔드포인트의 거절(`not_found`, `season_revealed`, `season_closed`, ...).
+    상태 코드는 API가 정한다."""
 
     code: str
 
@@ -115,6 +145,9 @@ class _QuestionView:
     position: int
     text: str | None  # `view_of`에서 공개 전 공개일 질문이면 None(#137)
     answer_phase: str = _BEFORE_REVEAL
+    # #280. `state`는 "visible"·"archived"·"deleted". `has_answers`는 `SeasonDetail`용으로만 읽는다.
+    state: str = _VISIBLE
+    has_answers: bool = False
 
 
 @dataclass(frozen=True)
@@ -131,6 +164,8 @@ class SeasonView:
     invite_code: str
     questions: tuple[_QuestionView, ...]
     question_set: str = _CUSTOM
+    closed: bool = False  # #280: `closed_at`이 있다
+    others_answered: bool = False  # #280: 남의 답 행이 있다(`SeasonDetail`용으로만 읽는다)
 
     @property
     def shown_invite_code(self) -> str:
@@ -363,103 +398,214 @@ def _hides_reveal_question_text(
     return not rules.is_revealed(reveal_at, now, roster_fixed_at=roster_fixed_at)
 
 
+def _others_in(
+    season_id: SQLColumnExpression[Any], owner_id: SQLColumnExpression[Any]
+) -> ColumnElement[bool]:
+    """그 시즌에 주인이 아닌 계정의 답 행(어느 질문 상태든, 나만 보는 답 포함)이 있는지.
+
+    답 본문 열은 읽지 않는다. 안쪽 `Question`은 별칭이라 바깥 문장의 `Question`과 섞이지 않는다.
+
+    `season_id`·`owner_id`가 바깥 행의 열이 아니면(관리 읽기: 값) 한 번만 계산한다. 주인의 답은
+    질문마다 하나라 남의 답이 없어도 읽는 행은 질문 수 정도고, 있으면 처음 행에서 멈춘다
+    (`uq_questions_season_id_position` → `uq_answers_question_id_user_id`).
+    """
+    q = aliased(Question)
+    return exists().where(
+        q.season_id == season_id, Answer.question_id == q.id, Answer.user_id != owner_id
+    )
+
+
 def _question_rows(
-    season_ids: Sequence[uuid.UUID], *, hide_reveal_text: bool = False
-) -> Select[uuid.UUID, uuid.UUID, int, str | None, str]:
-    """시즌들의 질문, 시즌 id와 `position` 순서. `questions`만 읽는다.
+    season_ids: Sequence[uuid.UUID],
+    *,
+    states: Sequence[str],
+    hide_reveal_text: bool = False,
+    flags: bool = False,
+    others_of: Season | None = None,
+) -> Select[*tuple[Any, ...]]:
+    """시즌들의 질문(`states`에 드는 것만), 시즌 id와 `position` 순서.
 
     `hide_reveal_text`면 `"after_reveal"` 질문의 문장 자리에 `NULL`을 고른다(#137). 글을 읽어 와서
-    나중에 지우지 않고, 결과 행에 그 글이 나오지 않게 SELECT 목록에서 뺀다. 조건·순서는 같다.
+    나중에 지우지 않고, 결과 행에 그 글이 나오지 않게 SELECT 목록에서 뺀다. `flags`면 `has_answers`
+    (그 질문에 답 행이 있는지, 나만 보는 답 포함)를 더한다: `SeasonDetail`용이고 `InviteSeason`은
+    읽지 않는다. `others_of`(시즌 하나)가 있으면 `others_answered`도 더한다(값으로 한 번만 계산).
 
     `questions`의 UNIQUE `(season_id, position)`(`uq_questions_season_id_position`)이 시즌 id로
-    찾고 순서도 준다.
+    찾고 순서도 준다. `state`는 그 행들에서 거른다(시즌당 질문 200행 이하, CHECK).
     """
     text: ColumnElement[Any] = (
         case((Question.answer_phase == AFTER_REVEAL, null()), else_=Question.text)
         if hide_reveal_text
         else Question.text.expression
     )
-    return (
-        select(
-            Question.season_id,
-            Question.id,
-            Question.position,
-            text.label("text"),
-            Question.answer_phase,
+    columns: list[Any] = [
+        Question.season_id,
+        Question.id,
+        Question.position,
+        text.label("text"),
+        Question.answer_phase,
+        Question.state,
+    ]
+    if flags:
+        columns.append(exists().where(Answer.question_id == Question.id).label("has_answers"))
+    if others_of is not None:
+        columns.append(
+            _others_in(literal(others_of.id, Uuid), literal(others_of.owner_user_id, Uuid)).label(
+                "others_answered"
+            )
         )
-        .where(Question.season_id.in_(season_ids))
+    return (
+        select(*columns)
+        .where(Question.season_id.in_(season_ids), Question.state.in_(states))
         .order_by(Question.season_id, Question.position)
     )
 
 
+def _question_view(row: Any) -> _QuestionView:
+    return _QuestionView(
+        row.id,
+        row.position,
+        row.text,
+        row.answer_phase,
+        row.state,
+        bool(getattr(row, "has_answers", False)),
+    )
+
+
 async def _views(
-    session: AsyncSession, seasons: Iterable[Season], *, hide_reveal_text: bool = False
+    session: AsyncSession,
+    seasons: Iterable[tuple[Season, bool]],
+    *,
+    hide_reveal_text: bool = False,
+    detail: bool = False,
 ) -> list[SeasonView]:
+    """(시즌 행, `others_answered`)들의 응답 내용. `detail`이면 `SeasonDetail`용(보이는 질문과
+    보관한 질문, `has_answers`), 아니면 `InviteSeason`용(보이는 질문만)."""
     rows = list(seasons)
     if not rows:
         return []
-    ids = [s.id for s in rows]
+    ids = [s.id for s, _ in rows]
     questions: dict[uuid.UUID, list[_QuestionView]] = {i: [] for i in ids}
-    stmt = _question_rows(ids, hide_reveal_text=hide_reveal_text)
+    stmt = _question_rows(
+        ids,
+        states=(_VISIBLE, _ARCHIVED) if detail else (_VISIBLE,),
+        hide_reveal_text=hide_reveal_text,
+        flags=detail,
+    )
     for q in (await session.execute(stmt)).all():
-        questions[q.season_id].append(_QuestionView(q.id, q.position, q.text, q.answer_phase))
-    return [
-        SeasonView(
-            id=s.id,
-            title=s.title,
-            theme=s.theme,
-            object_type=s.object_type,
-            visibility=s.visibility,
-            reveal_at=s.reveal_at,
-            created_at=s.created_at,
-            invite_code=s.invite_code,
-            questions=tuple(questions[s.id]),
-            question_set=s.question_set,
-        )
-        for s in rows
-    ]
+        questions[q.season_id].append(_question_view(q))
+    return [_view_row(s, tuple(questions[s.id]), others if detail else False) for s, others in rows]
+
+
+def _view_row(s: Season, questions: tuple[_QuestionView, ...], others: bool) -> SeasonView:
+    return SeasonView(
+        id=s.id,
+        title=s.title,
+        theme=s.theme,
+        object_type=s.object_type,
+        visibility=s.visibility,
+        reveal_at=s.reveal_at,
+        created_at=s.created_at,
+        invite_code=s.invite_code,
+        questions=questions,
+        question_set=s.question_set,
+        closed=s.closed_at is not None,
+        others_answered=others,
+    )
+
+
+@dataclass(frozen=True)
+class _ListedSeason(SeasonView):
+    """`GET /seasons`의 항목 하나(#257). `is_owner`면 질문이 있는 `OwnedSeasonItem`, 아니면 질문이
+    비어 있는 `JoinedSeasonItem`(응답은 `JoinedSeasonItem` 키만 쓴다). `stage`는 시즌 단계."""
+
+    is_owner: bool = False
+    stage: str = _STAGE_BEFORE_REVEAL
+
+
+def _stage_of(season: Season, now: datetime) -> str:
+    """시즌 단계: 공개가 아니면 `before_reveal`, 공개 뒤 14일 안이면 `revealed`, 그 뒤 `past`."""
+    if not rules.is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at):
+        return _STAGE_BEFORE_REVEAL
+    return _STAGE_REVEALED if now < rules.past_season_at(season.reveal_at) else _STAGE_PAST
+
+
+def _listed_ids(user_id: uuid.UUID) -> Select[tuple[uuid.UUID]]:
+    """`user_id`가 주인이거나 답한 시즌의 id(중복 없음). 주인 인덱스와 답 `user_id` 인덱스로 각각
+    찾고 UNION으로 합친다(`OR EXISTS`로 쓰면 시즌을 모두 훑는다)."""
+    owned = select(Season.id).where(Season.owner_user_id == user_id)
+    answered = (
+        select(Question.season_id)
+        .join(Answer, Answer.question_id == Question.id)
+        .where(Answer.user_id == user_id)
+    )
+    ids = owned.union(answered).subquery()
+    return select(ids.c.id)
 
 
 async def list_seasons(
     session: AsyncSession,
-    owner_id: uuid.UUID,
+    user_id: uuid.UUID,
     *,
     limit: int,
     after: tuple[datetime, uuid.UUID] | None,
-) -> tuple[list[SeasonView], bool]:
-    """주인인 시즌 한 페이지와 뒤에 더 있는지. `created_at` 내림차순, 같으면 `id` 오름차순.
+    now: datetime,
+) -> tuple[list[_ListedSeason], bool]:
+    """내가 주인이거나 답한 시즌 한 페이지와 뒤에 더 있는지(#257). `created_at` 내림차순, 같으면
+    `id` 오름차순.
 
     `after`는 정렬 순서의 위치(커서)다. 그 위치 다음부터 `limit`개. 위치의 시즌이 지워졌어도 된다.
-    PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다.
+    PostgreSQL `uuid` 비교는 16바이트 순서라 소문자 16진 문자열 순서와 같다. 질문은 주인 시즌의
+    것만 읽는다(문장은 저장된 글).
     """
-    # 지운 시즌(#176)은 목록에 없고 `limit + 1`에도 세지 않는다. 주인 인덱스 범위를 읽고 힙에서
-    # 거른다(건너뛰는 행 = 그 주인의 지운 시즌 수).
-    stmt = select(Season).where(Season.owner_user_id == owner_id, Season.deleted_at.is_(None))
+    require_aware(now)
+    # 지운 시즌(#176)은 목록에 없고 `limit + 1`에도 세지 않는다. `others_answered`는 같은 문장의
+    # 열이다(#280, 주인 시즌에만 쓴다).
+    others = _others_in(Season.id, Season.owner_user_id).label("others_answered")
+    stmt = select(Season, others).where(
+        Season.deleted_at.is_(None), Season.id.in_(_listed_ids(user_id).scalar_subquery())
+    )
     if after is not None:
         at, after_id = after
-        # 방향이 섞여 행 값 비교를 못 쓴다. `<=`는 인덱스 범위 조건으로 쓰이게 덧붙였다.
+        # 방향이 섞여 행 값 비교를 못 쓴다.
         stmt = stmt.where(
             Season.created_at <= at,
             or_(Season.created_at < at, Season.id > after_id),
         )
     stmt = stmt.order_by(Season.created_at.desc(), Season.id).limit(limit + 1)
-    seasons = list((await session.scalars(stmt)).all())
-    more = len(seasons) > limit
-    return await _views(session, seasons[:limit]), more
+    found = [(r[0], bool(r.others_answered)) for r in (await session.execute(stmt)).all()]
+    more = len(found) > limit
+    page = found[:limit]
+    owned = [(s, o) for s, o in page if s.owner_user_id == user_id]
+    owned_views = {v.id: v for v in await _views(session, owned, detail=True)}
+    return [_listed(s, owned_views.get(s.id), now) for s, _ in page], more
+
+
+def _listed(season: Season, owned: SeasonView | None, now: datetime) -> _ListedSeason:
+    view = owned if owned is not None else _view_row(season, (), False)
+    return _ListedSeason(
+        **{f.name: getattr(view, f.name) for f in fields(SeasonView)},
+        is_owner=owned is not None,
+        stage=_stage_of(season, now),
+    )
 
 
 async def get_season(
     session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
 ) -> SeasonView | None:
     """주인이 아니거나 지운 시즌(#176)이면 없는 것과 같다(None)."""
-    season = await session.scalar(
-        select(Season).where(
-            Season.id == season_id, Season.owner_user_id == owner_id, Season.deleted_at.is_(None)
+    row = (
+        await session.execute(
+            select(Season, _others_in(Season.id, Season.owner_user_id).label("others")).where(
+                Season.id == season_id,
+                Season.owner_user_id == owner_id,
+                Season.deleted_at.is_(None),
+            )
         )
-    )
-    if season is None:
+    ).one_or_none()
+    if row is None:
         return None
-    return (await _views(session, [season]))[0]
+    return (await _views(session, [(row[0], bool(row.others))], detail=True))[0]
 
 
 def _open_to(viewer_id: uuid.UUID | None) -> ColumnElement[bool]:
@@ -531,69 +677,124 @@ async def find_invite_with_owner_nickname(
 
 
 async def view_of(session: AsyncSession, season: Season, now: datetime) -> SeasonView:
-    """초대로 연 시즌 행 하나의 응답 내용(질문, `InviteSeason`용). 답은 읽지 않는다.
+    """초대로 연 시즌 행 하나의 응답 내용(보이는 질문, `InviteSeason`용). 답은 읽지 않는다.
 
     공개 전(`now < reveal_at`이고 고정 전, #173)이면 `"after_reveal"` 질문의 `text`가 None이다
     (#137). 문장은 SELECT 결과 행에도 나오지 않는다. 시즌 주인용 `SeasonDetail`은 이 함수를
-    쓰지 않는다(늘 글).
+    쓰지 않는다(늘 글). 보관한 질문·지운 질문은 `id`도 주지 않는다(#280).
     """
     hide = _hides_reveal_question_text(
         season.reveal_at, require_aware(now), roster_fixed_at=season.roster_fixed_at
     )
-    return (await _views(session, [season], hide_reveal_text=hide))[0]
+    return (await _views(session, [(season, False)], hide_reveal_text=hide))[0]
 
 
-# ---------------------------------------------------------------- 공개일·"누가" 바꾸기 (#172)
+# ---------------------------------------------------------------- 시즌 관리 (#172, #280)
+#
+# 쓰기 요청의 공통 순서(`_open`): 시즌 행 잠금 문장(시즌 행만 읽는다) → `clock()` 한 번 → 질문·답
+# 플래그 읽기 문장 하나 → 검사 → 쓰기. 질문·플래그는 잠금을 얻은 **뒤에 시작한 문장**으로 읽는다:
+# 잠금과 한 문장으로 읽으면 잠금을 기다린 동안 커밋된 질문 관리·답 쓰기가 옛 스냅샷이라 보이지
+# 않는다(READ COMMITTED는 잠근 행만 다시 확인한다).
+#
+# 잠금은 반드시 `FOR UPDATE`다. 답 작성·고치기·지우기(answers 기능)는 시즌 행을 `FOR KEY SHARE`로
+# 잡는데, 이것과 충돌하는 가장 약한 잠금이 `FOR UPDATE`다. 잠금 없는 `UPDATE`는
+# `FOR NO KEY UPDATE`만 잡아 `KEY SHARE`와 충돌하지 않으므로, `UPDATE`만으로는 순서가 서지
+# 않는다. 그래서 `SELECT ... FOR UPDATE`로 잠근 뒤 `UPDATE`한다(`key_share`·`read` 옵션을 붙이지
+# 않는다).
+# 잠금 순서: 관리 요청은 시즌 행만 잡는다(계정 행·advisory lock 없음). 답 쪽은 계정 행 → (RETA) →
+# 시즌 행이라 서로 기다리는 고리가 없다.
 
 
-def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[*tuple[Any, ...]]:
-    """주인의 시즌 행을 `FOR UPDATE`로 잠그고 시즌과 질문을 한 문장으로 읽는다(질문마다 한 행,
-    `position` 순서). 없는 시즌·남의 시즌·주인 없는 시즌·지운 시즌(#176)은 행이 없다.
+@dataclass(frozen=True)
+class _Open:
+    """잠근 시즌 행과 그 뒤에 읽은 값. `questions`는 지운 질문까지 모든 행(`position` 순서)이다."""
 
-    다른 트랜잭션이 행을 쥐고 있으면 기다리고, 그사이 행이 바뀌었으면 READ COMMITTED의 재확인으로
-    최신 행 값을 받는다(조건도 다시 본다). `pk_seasons`로 시즌 하나,
-    `uq_questions_season_id_position`으로 질문을 찾는다.
-    """
-    return (
-        select(
-            Season,
-            Question.id.label("question_id"),
-            Question.position,
-            Question.text,
-            Question.answer_phase,
+    season: Season
+    now: datetime
+    questions: tuple[_QuestionView, ...]
+    others_answered: bool
+
+    @property
+    def revealed(self) -> bool:
+        s = self.season
+        return rules.is_revealed(s.reveal_at, self.now, roster_fixed_at=s.roster_fixed_at)
+
+    @property
+    def past(self) -> bool:
+        return rules.is_past_season(self.season.reveal_at, self.now)
+
+    @property
+    def closed(self) -> bool:
+        return self.season.closed_at is not None
+
+    def view(self, **changes: Any) -> SeasonView:
+        """응답 내용: 보이는 질문과 보관한 질문(지운 질문 없음). `changes`는 바뀐 값."""
+        s = self.season
+        return replace(
+            SeasonView(
+                id=s.id,
+                title=s.title,
+                theme=s.theme,
+                object_type=s.object_type,
+                visibility=s.visibility,
+                reveal_at=s.reveal_at,
+                created_at=s.created_at,
+                invite_code=s.invite_code,
+                questions=tuple(q for q in self.questions if q.state != _DELETED),
+                question_set=s.question_set,
+                closed=self.closed,
+                others_answered=self.others_answered,
+            ),
+            **changes,
         )
-        .join(Question, Question.season_id == Season.id)
+
+    def visible(self) -> list[_QuestionView]:
+        return [q for q in self.questions if q.state == _VISIBLE]
+
+    def visible_before(self) -> list[_QuestionView]:
+        return [q for q in self.visible() if q.answer_phase == _BEFORE_REVEAL]
+
+
+def _locked_season(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[Season]:
+    """주인의 시즌 행 하나를 `FOR UPDATE`로 잠그는 문장. 시즌 행만 읽는다(질문·답은 잠근 뒤의
+    별도 문장). 없는 시즌·남의 시즌·주인 없는 시즌·지운 시즌(#176)은 행이 없다."""
+    return (
+        select(Season)
         .where(
             Season.id == season_id, Season.owner_user_id == owner_id, Season.deleted_at.is_(None)
         )
-        .order_by(Question.position)
         .with_for_update(of=Season)
+        .execution_options(populate_existing=True)
     )
 
 
-async def _lock_and_read(
-    session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID
-) -> tuple[SeasonView, datetime | None] | None:
-    """잠근 시즌의 응답 내용과 `roster_fixed_at`(#173, 고정된 시즌이면 `season_revealed`)."""
-    rows = (await session.execute(_locked_season(season_id, owner_id))).all()
-    if not rows:
-        return None
-    season: Season = rows[0][0]
-    view = SeasonView(
-        id=season.id,
-        title=season.title,
-        theme=season.theme,
-        object_type=season.object_type,
-        visibility=season.visibility,
-        reveal_at=season.reveal_at,
-        created_at=season.created_at,
-        invite_code=season.invite_code,
-        questions=tuple(
-            _QuestionView(r.question_id, r.position, r.text, r.answer_phase) for r in rows
-        ),
-        question_set=season.question_set,
-    )
-    return view, season.roster_fixed_at
+async def _open(
+    session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID | None, clock: Clock
+) -> _Open | Refused:
+    """주인의 시즌 행을 `FOR UPDATE`로 잠그고, `clock()`을 한 번 읽고, 질문·플래그를 읽는다.
+
+    없는 시즌·남의 시즌·주인 없는 시즌·지운 시즌(#176)은 `not_found`다. `pk_seasons`로 시즌 하나,
+    `uq_questions_season_id_position`으로 질문들을 찾는다. 시계가 실패하거나 naive면 예외가
+    올라가고 호출자의 트랜잭션이 503으로 끝난다.
+    """
+    if season_id is None:
+        return Refused("not_found")
+    season = await session.scalar(_locked_season(season_id, owner_id))
+    if season is None:
+        return Refused("not_found")
+    now = require_aware(clock())
+    rows = (
+        await session.execute(
+            _question_rows(
+                [season.id],
+                states=(_VISIBLE, _ARCHIVED, _DELETED),
+                flags=True,
+                others_of=season,
+            )
+        )
+    ).all()
+    others = bool(rows[0].others_answered) if rows else False
+    return _Open(season, now, tuple(_question_view(r) for r in rows), others)
 
 
 async def _set(session: AsyncSession, season_id: uuid.UUID, **values: Any) -> None:
@@ -603,6 +804,19 @@ async def _set(session: AsyncSession, season_id: uuid.UUID, **values: Any) -> No
         .values(**values)
         .execution_options(synchronize_session=False)
     )
+
+
+async def _set_question(session: AsyncSession, question_id: uuid.UUID, **values: Any) -> None:
+    await session.execute(
+        update(Question)
+        .where(Question.id == question_id)
+        .values(**values)
+        .execution_options(synchronize_session=False)
+    )
+
+
+def _replaced(ctx: _Open, question: _QuestionView, **changes: Any) -> tuple[_QuestionView, ...]:
+    return tuple(replace(q, **changes) if q.id == question.id else q for q in ctx.questions)
 
 
 async def change_reveal_at(
@@ -616,33 +830,21 @@ async def change_reveal_at(
 
     `season_id`는 경로에서 읽은 UUID(아니면 None), `body`는 JSON 객체(아니면 None)다.
     `clock()`은 시즌 행을 잠근 뒤 한 번 읽는다(앞서 기다린 동안 공개 시각이 지났을 수 있다).
-    시계가 실패하거나 naive면 예외가 올라가고 호출자의 트랜잭션이 503으로 끝난다.
     """
-    if season_id is None:
-        return Refused("not_found")
-    locked = await _lock_and_read(session, owner_id, season_id)
-    if locked is None:
-        return Refused("not_found")
-    view, fixed_at = locked
-    now = require_aware(clock())
-    if rules.is_revealed(view.reveal_at, now, roster_fixed_at=fixed_at):
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.revealed:
         return Refused("season_revealed")
+    if ctx.closed:
+        return Refused("season_closed")
     if body is None:
         return Refused("invalid_body")
     new = _parse_reveal_at(body.get("reveal_at"))
-    if new is None or not rules.reveal_at_change_ok(new, now):
+    if new is None or not rules.reveal_at_change_ok(new, ctx.now):
         return Refused("invalid_reveal_at")
-    await _set(session, season_id, reveal_at=new)
-    return replace(view, reveal_at=new)
-
-
-def _others_answered(season_id: uuid.UUID, owner_id: uuid.UUID) -> Select[tuple[bool]]:
-    """그 시즌에 주인이 아닌 계정의 답 행이 있는지. 답 본문 열은 읽지 않는다."""
-    return select(
-        exists()
-        .where(Question.season_id == season_id, Answer.user_id != owner_id)
-        .where(Answer.question_id == Question.id)
-    )
+    await _set(session, ctx.season.id, reveal_at=new)
+    return ctx.view(reveal_at=new)
 
 
 async def change_visibility(
@@ -654,18 +856,13 @@ async def change_visibility(
 ) -> SeasonView | Refused:
     """`PUT /seasons/{season_id}/visibility`의 검사 2-6과 저장. 인증(1)은 호출자가 했다.
 
-    6의 남의 답 확인은 잠근 **다음** 문장으로 한다. 잠그는 문장 안의 하위 질의는 기다리기 전의
-    스냅샷이라 기다리는 동안 커밋된 답을 보지 못한다. 잠근 뒤에는 이 시즌에 답을 거는 요청이
-    시즌 행 잠금(`FOR KEY SHARE`)에서 기다리므로 새 답이 끼어들지 않는다.
+    6의 남의 답 확인은 `_open`이 잠근 **뒤에 시작한** 문장으로 읽은 값이다. 잠근 뒤에는 이 시즌에
+    답을 거는 요청이 시즌 행 잠금(`FOR KEY SHARE`)에서 기다리므로 새 답이 끼어들지 않는다.
     """
-    if season_id is None:
-        return Refused("not_found")
-    locked = await _lock_and_read(session, owner_id, season_id)
-    if locked is None:
-        return Refused("not_found")
-    view, fixed_at = locked
-    now = require_aware(clock())
-    if rules.is_revealed(view.reveal_at, now, roster_fixed_at=fixed_at):
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.revealed:
         return Refused("season_revealed")
     if body is None:
         return Refused("invalid_body")
@@ -673,11 +870,269 @@ async def change_visibility(
     if not isinstance(raw, str) or raw not in _CHOOSABLE_VISIBILITIES:
         return Refused("invalid_visibility")
     # 지금 이미 혼자 시즌이면 확인하지 않는다(계약 6).
-    if (
-        raw == _PRIVATE
-        and view.visibility != _PRIVATE
-        and await session.scalar(_others_answered(season_id, owner_id))
-    ):
+    if raw == _PRIVATE and ctx.season.visibility != _PRIVATE and ctx.others_answered:
         return Refused("others_answered")
-    await _set(session, season_id, visibility=raw)
-    return replace(view, visibility=raw)
+    await _set(session, ctx.season.id, visibility=raw)
+    return ctx.view(visibility=raw)
+
+
+# ---------------------------------------------------------------- 시즌 관리 (#280)
+
+
+def _parse_question_text(raw: object) -> str | None:
+    """질문 글(앞뒤 공백을 지운 1-100자, 금지 글자 없음). 아니면 None."""
+    return clean_text(raw, _QUESTION_TEXT_MAX)
+
+
+def _same_text_exists(ctx: _Open, text: str, *, except_id: uuid.UUID | None = None) -> bool:
+    """보이는 질문(공개 전·공개 뒤 모두) 중 같은 글(`question_text_key`)이 있는가(Q5-17)."""
+    key = rules.question_text_key(text)
+    return any(
+        rules.question_text_key(str(q.text)) == key for q in ctx.visible() if q.id != except_id
+    )
+
+
+async def rename_season(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PATCH /seasons/{season_id}`: 시즌 이름 고치기."""
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.past:
+        return Refused("season_past")
+    if body is None:
+        return Refused("invalid_body")
+    title = _parse_title(body.get("title"))
+    if title is None:
+        return Refused("invalid_title")
+    await _set(session, ctx.season.id, title=title)
+    return ctx.view(title=title)
+
+
+async def add_question(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`POST /seasons/{season_id}/questions`: 공개 전 질문 더하기. 검사 순서는 계약 ①~⑦."""
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.revealed:
+        return Refused("season_revealed")
+    if ctx.closed:
+        return Refused("season_closed")
+    if body is None:
+        return Refused("invalid_body")
+    text = _parse_question_text(body.get("text"))
+    if text is None:
+        return Refused("invalid_question_text")
+    if _same_text_exists(ctx, text):
+        return Refused("duplicate_question")
+    top = max((q.position for q in ctx.questions), default=0)
+    if len(ctx.visible_before()) >= _BEFORE_REVEAL_MAX or top >= _POSITION_MAX:
+        return Refused("too_many_questions")
+    added = _QuestionView(uuid.uuid4(), top + 1, text, _BEFORE_REVEAL, _VISIBLE, False)
+    await session.execute(
+        pg_insert(Question).values(
+            id=added.id,
+            season_id=ctx.season.id,
+            text=text,
+            position=added.position,
+            answer_phase=_BEFORE_REVEAL,
+            state=_VISIBLE,
+        )
+    )
+    return replace(ctx, questions=(*ctx.questions, added)).view()
+
+
+def _find_question(ctx: _Open, question_id: uuid.UUID | None) -> _QuestionView | None:
+    """이 시즌의 지우지 않은 질문. 지운 질문은 없는 것과 같다."""
+    return next((q for q in ctx.questions if q.id == question_id and q.state != _DELETED), None)
+
+
+def _is_last_question(ctx: _Open, q: _QuestionView) -> bool:
+    """마지막 질문(Q5-13): 보이는 공개 전 질문이고, 그 시즌의 보이는 공개 전 질문이 그것뿐이다."""
+    return (
+        q.state == _VISIBLE and q.answer_phase == _BEFORE_REVEAL and len(ctx.visible_before()) == 1
+    )
+
+
+async def _holds_last_visible_answer(session: AsyncSession, ctx: _Open, q: _QuestionView) -> bool:
+    """`q`를 보관·지우면 보이는 답이 1개 이상에서 0개가 되는 계정이 있는가(Q0-170e).
+
+    보이는 질문에 달린 `is_private = false` 답을 계정별로 모아, 답이 `q`에만 있는 계정이 하나라도
+    있으면 참이다. 혼자 시즌은 시즌 주인을 뺀다. 시즌의 보이는 답 전체(상한 1000행)를 한 번 읽는다.
+    `_open`이 잠근 뒤에 시작한 문장이라 앞서 끝난 답 고치기·지우기가 보인다.
+    """
+    if q.state != _VISIBLE:
+        return False
+    grouped = (
+        select(Answer.user_id)
+        .join(Question, Question.id == Answer.question_id)
+        .where(
+            Question.season_id == ctx.season.id,
+            Question.state == _VISIBLE,
+            Answer.is_private.is_(False),
+        )
+        .group_by(Answer.user_id)
+        .having(
+            func.bool_or(Question.id == q.id, type_=Boolean),
+            not_(func.bool_or(Question.id != q.id, type_=Boolean)),
+        )
+    )
+    if ctx.season.visibility == _PRIVATE:
+        grouped = grouped.where(Answer.user_id != ctx.season.owner_user_id)
+    return bool(await session.scalar(select(exists(grouped))))
+
+
+def _text_change_problem(ctx: _Open, q: _QuestionView, raw: object) -> str | None:
+    if ctx.revealed:
+        return "season_revealed"
+    if ctx.closed:
+        return "season_closed"
+    if q.state == _ARCHIVED or q.has_answers:
+        return "question_locked"
+    text = _parse_question_text(raw)
+    if text is None:
+        return "invalid_question_text"
+    if _same_text_exists(ctx, text, except_id=q.id):
+        return "duplicate_question"
+    return None
+
+
+async def change_question(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    question_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PATCH /seasons/{season_id}/questions/{question_id}`: 글 고치기, 보관, 다시 보이기."""
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    q = _find_question(ctx, question_id)
+    if q is None:
+        return Refused("not_found")
+    # ① 본문: `text`, `archived` 중 정확히 하나. `archived`는 JSON 불리언.
+    if body is None or ("text" in body) == ("archived" in body):
+        return Refused("invalid_body")
+    if "text" in body:
+        problem = _text_change_problem(ctx, q, body["text"])
+        if problem is not None:
+            return Refused(problem)
+        text = str(_parse_question_text(body["text"]))
+        await _set_question(session, q.id, text=text)
+        return replace(ctx, questions=_replaced(ctx, q, text=text)).view()
+    archived = body["archived"]
+    if not isinstance(archived, bool):
+        return Refused("invalid_body")
+    if archived:
+        if q.state == _ARCHIVED:
+            return ctx.view()
+        problem = _archive_problem(ctx, q)
+        if problem is None and await _holds_last_visible_answer(session, ctx, q):
+            problem = "question_holds_last_visible_answer"
+        if problem is not None:
+            return Refused(problem)
+        state = _ARCHIVED
+    else:
+        if q.state == _VISIBLE:
+            return ctx.view()
+        if ctx.past:
+            return Refused("season_past")
+        if ctx.closed:
+            return Refused("season_closed")
+        if q.answer_phase == _BEFORE_REVEAL and len(ctx.visible_before()) >= _BEFORE_REVEAL_MAX:
+            return Refused("too_many_questions")
+        state = _VISIBLE
+    await _set_question(session, q.id, state=state)
+    return replace(ctx, questions=_replaced(ctx, q, state=state)).view()
+
+
+def _archive_problem(ctx: _Open, q: _QuestionView) -> str | None:
+    """보관·지우기의 앞쪽 검사(보이는 답 0 검사 전): 공개일 질문, 마지막 질문."""
+    if q.answer_phase == AFTER_REVEAL:
+        return "reveal_question"
+    if _is_last_question(ctx, q):
+        return "last_question"
+    return None
+
+
+async def delete_question(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    question_id: uuid.UUID | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`DELETE /seasons/{season_id}/questions/{question_id}`: 질문 지우기(행은 남는다)."""
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    q = _find_question(ctx, question_id)
+    if q is None:
+        return Refused("not_found")
+    problem = _archive_problem(ctx, q)
+    if problem is None and await _holds_last_visible_answer(session, ctx, q):
+        problem = "question_holds_last_visible_answer"
+    if problem is not None:
+        return Refused(problem)
+    await _set_question(session, q.id, state=_DELETED)
+    return replace(ctx, questions=_replaced(ctx, q, state=_DELETED)).view()
+
+
+async def close_season(
+    session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID | None, clock: Clock
+) -> SeasonView | Refused:
+    """`POST /seasons/{season_id}/close`."""
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.past:
+        return Refused("season_past")
+    if ctx.closed:
+        return ctx.view()
+    await _set(session, ctx.season.id, closed_at=ctx.now)
+    return ctx.view(closed=True)
+
+
+async def reopen_season(
+    session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID | None, clock: Clock
+) -> SeasonView | Refused:
+    """`POST /seasons/{season_id}/reopen`: 공개 전에만."""
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if not ctx.closed:
+        return ctx.view()
+    if ctx.revealed:
+        return Refused("season_revealed")
+    await _set(session, ctx.season.id, closed_at=None)
+    return ctx.view(closed=False)
+
+
+async def delete_season(
+    session: AsyncSession, owner_id: uuid.UUID, season_id: uuid.UUID | None, clock: Clock
+) -> Refused | None:
+    """`DELETE /seasons/{season_id}`: 남의 답 행이 없을 때만 `deleted_at`을 채운다. 행은 남는다.
+
+    남의 답이 있는지는 `_open`이 잠근 뒤에 시작한 문장으로 읽은 값이다(답 작성은 시즌 행
+    `KEY SHARE`에서 기다린다).
+    """
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.others_answered:
+        return Refused("others_answered")
+    await _set(session, ctx.season.id, deleted_at=ctx.now)
+    return None

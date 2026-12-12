@@ -125,6 +125,8 @@ _Question = create_model(
     position=(int, ...),
     text=(str, ...),
     answer_phase=(_Phase, ...),
+    archived=(bool, Field(description="보관한 질문이면 true(#280)")),
+    has_answers=(bool, Field(description="그 질문에 답 행이 있으면 true. 나만 보는 답 포함(#280)")),
 )
 # `InviteSeason`의 질문. 공개 전 공개일(`after_reveal`) 질문은 `text`가 null이다(#137).
 _InviteQuestion = create_model(
@@ -152,7 +154,31 @@ _SeasonDetail = create_model(
     past_season_at=(datetime, Field(description="지난 시즌 전환 시각 = reveal_at + 14일")),
     created_at=(datetime, ...),
     invite_code=(str, _SHOWN_CODE),
-    questions=(list[_Question], Field(description="`position` 오름차순")),
+    questions=(
+        list[_Question],
+        Field(description="`position` 오름차순. 보이는 질문과 보관한 질문, 지운 질문은 없다"),
+    ),
+    closed=(bool, Field(description="닫힌 시즌이면 true(#280)")),
+    others_answered=(bool, Field(description="남의 답 행이 있으면 true(#280)")),
+)
+_Stage = Literal["before_reveal", "revealed", "past"]
+_STAGE: Final = Field(description="시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)")
+# `GET /seasons`의 두 항목(#257). `is_owner`로 가른다.
+_OwnedSeasonItem = create_model(
+    "OwnedSeasonItem",
+    __base__=_SeasonDetail,
+    is_owner=(Literal[True], ...),
+    stage=(_Stage, _STAGE),
+)
+_JoinedSeasonItem = create_model(
+    "JoinedSeasonItem",
+    __config__=CLOSED,
+    invite_code=(str, _SHOWN_CODE),
+    title=(str, ...),
+    object_type=(_ObjectType, ...),
+    reveal_at=(datetime, ...),
+    stage=(_Stage, _STAGE),
+    is_owner=(Literal[False], ...),
 )
 _InviteSeason = create_model(
     "InviteSeason",
@@ -162,7 +188,8 @@ _InviteSeason = create_model(
     theme=(str | None, ...),
     object_type=(_ObjectType, ...),
     reveal_at=(datetime, ...),
-    questions=(list[_InviteQuestion], Field(description="`position` 오름차순")),
+    questions=(list[_InviteQuestion], Field(description="`position` 오름차순. 보이는 질문만")),
+    closed=(bool, Field(description="닫힌 시즌이면 true(#280)")),
     people_count=(int, Field(ge=0, description="함께한 사람 수")),
     owner_nickname=(
         str | None,
@@ -173,7 +200,7 @@ _SeasonResult = create_model("SeasonResult", __config__=CLOSED, season=(_SeasonD
 _SeasonPage = create_model(
     "SeasonPage",
     __config__=CLOSED,
-    seasons=(list[_SeasonDetail], ...),
+    seasons=(list[_OwnedSeasonItem | _JoinedSeasonItem], ...),
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
 )
 _InviteResult = create_model("InviteResult", __config__=CLOSED, season=(_InviteSeason, ...))
@@ -298,14 +325,24 @@ _SEASON_OPTIONS: Final[dict[str, Any]] = {
 }
 _SEASON_OPTIONS_BODY: Final = bytes(JSONResponse(_SEASON_OPTIONS).body)
 
-# 두 `PUT`의 거절 코드 → 상태 코드.
+# `PUT`과 시즌 관리(#280)의 거절 코드 → 상태 코드.
 _CHANGE_STATUS: Final = {
     "not_found": 404,
     "season_revealed": 409,
+    "season_closed": 409,
+    "season_past": 409,
     "others_answered": 409,
+    "duplicate_question": 409,
+    "too_many_questions": 409,
+    "question_locked": 409,
+    "last_question": 409,
+    "reveal_question": 409,
+    "question_holds_last_visible_answer": 409,
     "invalid_body": 400,
     "invalid_reveal_at": 400,
     "invalid_visibility": 400,
+    "invalid_title": 400,
+    "invalid_question_text": 400,
 }
 
 
@@ -314,11 +351,17 @@ def _deps(request: Request) -> SeasonDeps | None:
     return deps
 
 
-def _questions(view: service.SeasonView) -> list[dict[str, Any]]:
-    return [
+def _questions(view: service.SeasonView, *, detail: bool = False) -> list[dict[str, Any]]:
+    """`detail`이면 `SeasonDetail`의 여섯 키(`archived`, `has_answers` 더함), 아니면 네 키."""
+    shown = [
         {"id": str(q.id), "position": q.position, "text": q.text, "answer_phase": q.answer_phase}
         for q in view.questions
     ]
+    if detail:
+        for item, q in zip(shown, view.questions, strict=True):
+            item["archived"] = q.state == "archived"
+            item["has_answers"] = q.has_answers
+    return shown
 
 
 def _season_detail(view: service.SeasonView) -> dict[str, Any]:
@@ -335,7 +378,23 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
         "past_season_at": iso(rules.past_season_at(view.reveal_at)),
         "created_at": iso(view.created_at),
         "invite_code": view.shown_invite_code,
-        "questions": _questions(view),
+        "questions": _questions(view, detail=True),
+        "closed": view.closed,
+        "others_answered": view.others_answered,
+    }
+
+
+def _season_item(view: service._ListedSeason) -> dict[str, Any]:
+    """계약 `OwnedSeasonItem`(주인) 또는 `JoinedSeasonItem`(답한 시즌). 키는 각 모양뿐이다."""
+    if view.is_owner:
+        return {**_season_detail(view), "is_owner": True, "stage": view.stage}
+    return {
+        "invite_code": view.shown_invite_code,
+        "title": view.title,
+        "object_type": view.object_type,
+        "reveal_at": iso(view.reveal_at),
+        "stage": view.stage,
+        "is_owner": False,
     }
 
 
@@ -354,6 +413,7 @@ def invite_season(
         "object_type": view.object_type,
         "reveal_at": iso(view.reveal_at),
         "questions": _questions(view),
+        "closed": view.closed,
         "people_count": people_count,
         "owner_nickname": owner_nickname,
     }
@@ -428,11 +488,11 @@ async def list_mine(request: Request) -> Response:
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> tuple[list[service.SeasonView], bool] | str:
+    ) -> tuple[list[service._ListedSeason], bool] | str:
         if isinstance(page, str):
             return page
         limit, after = page
-        return await service.list_seasons(session, user_id, limit=limit, after=after)
+        return await service.list_seasons(session, user_id, limit=limit, after=after, now=now)
 
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
@@ -441,7 +501,7 @@ async def list_mine(request: Request) -> Response:
         return error(400, result)
     views, more = result
     cursor = encode_cursor(views[-1].created_at, views[-1].id) if more and views else None
-    return JSONResponse({"seasons": [_season_detail(v) for v in views], "next_cursor": cursor})
+    return JSONResponse({"seasons": [_season_item(v) for v in views], "next_cursor": cursor})
 
 
 @seasons_router.get(
@@ -539,6 +599,159 @@ async def change_reveal_at(request: Request, season_id: str) -> Response:
 )
 async def change_visibility(request: Request, season_id: str) -> Response:
     return await _change(request, season_id, service.change_visibility)
+
+
+# ---------------------------------------------------------------- 시즌 관리 (#280)
+
+_MANAGE_DOCS: Final[dict[int | str, dict[str, Any]]] = {
+    409: {
+        "description": "`season_revealed`, `season_closed`, `season_past`, `others_answered`, "
+        "`duplicate_question`, `too_many_questions`, `question_locked`, `last_question`, "
+        "`reveal_question`, `question_holds_last_visible_answer`"
+    },
+    **_CHANGE_DOCS,
+}
+_TITLE_CHANGE: Final[dict[str, Any]] = {
+    "title": "SeasonRename",
+    "type": "object",
+    "required": ["title"],
+    "properties": {"title": {"type": "string", "description": "앞뒤 공백을 지운 1-40자"}},
+}
+_NEW_QUESTION: Final[dict[str, Any]] = {
+    "title": "NewSeasonQuestion",
+    "type": "object",
+    "required": ["text"],
+    "properties": {"text": {"type": "string", "description": "앞뒤 공백을 지운 1-100자"}},
+}
+_QUESTION_CHANGE: Final[dict[str, Any]] = {
+    "title": "SeasonQuestionChange",
+    "type": "object",
+    "description": "`text`, `archived` 중 정확히 하나",
+    "properties": {"text": {"type": "string"}, "archived": {"type": "boolean"}},
+}
+
+_Manage = Callable[..., Awaitable[service.SeasonView | service.Refused | None]]
+
+
+async def _manage(
+    request: Request,
+    call: _Manage,
+    *,
+    season_id: str,
+    question_id: str | None = None,
+    with_body: bool = False,
+    ok_status: int = 200,
+) -> Response:
+    """시즌 관리 엔드포인트의 공통 흐름. 인증(401)이 먼저이고, 시즌 잠금·`clock()`·검사는 서비스가
+    한다. 본문을 보지 않는 엔드포인트(`with_body=False`)는 본문을 읽지 않는다."""
+    deps = _deps(request)
+    if deps is None:
+        return unavailable()
+    clock = deps.clock
+    body = await json_object(request) if with_body else None
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> service.SeasonView | service.Refused | None:
+        args: list[Any] = [session, user_id, parse_uuid(season_id)]
+        if question_id is not None:
+            args.append(parse_uuid(question_id))
+        if with_body:
+            args.append(body)
+        return await call(*args, clock)
+
+    result = await logged_in(request, deps, work, _WHAT)
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, service.Refused):
+        return error(_CHANGE_STATUS[result.code], result.code)
+    if result is None:
+        return Response(status_code=204)
+    return JSONResponse({"season": _season_detail(result)}, status_code=ok_status)
+
+
+@seasons_router.patch(
+    "/seasons/{season_id}",
+    response_model=_SeasonResult,
+    responses={400: {"description": "`invalid_body`, `invalid_title`"}, **_MANAGE_DOCS},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _TITLE_CHANGE}},
+        }
+    },
+)
+async def rename_season(request: Request, season_id: str) -> Response:
+    return await _manage(request, service.rename_season, season_id=season_id, with_body=True)
+
+
+@seasons_router.post(
+    "/seasons/{season_id}/questions",
+    status_code=201,
+    response_model=_SeasonResult,
+    responses={400: {"description": "`invalid_body`, `invalid_question_text`"}, **_MANAGE_DOCS},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _NEW_QUESTION}},
+        }
+    },
+)
+async def add_question(request: Request, season_id: str) -> Response:
+    return await _manage(
+        request, service.add_question, season_id=season_id, with_body=True, ok_status=201
+    )
+
+
+@seasons_router.patch(
+    "/seasons/{season_id}/questions/{question_id}",
+    response_model=_SeasonResult,
+    responses={400: {"description": "`invalid_body`, `invalid_question_text`"}, **_MANAGE_DOCS},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _QUESTION_CHANGE}},
+        }
+    },
+)
+async def change_question(request: Request, season_id: str, question_id: str) -> Response:
+    return await _manage(
+        request,
+        service.change_question,
+        season_id=season_id,
+        question_id=question_id,
+        with_body=True,
+    )
+
+
+@seasons_router.delete(
+    "/seasons/{season_id}/questions/{question_id}",
+    response_model=_SeasonResult,
+    responses=_MANAGE_DOCS,
+)
+async def delete_question(request: Request, season_id: str, question_id: str) -> Response:
+    return await _manage(
+        request, service.delete_question, season_id=season_id, question_id=question_id
+    )
+
+
+@seasons_router.post(
+    "/seasons/{season_id}/close", response_model=_SeasonResult, responses=_MANAGE_DOCS
+)
+async def close_season(request: Request, season_id: str) -> Response:
+    return await _manage(request, service.close_season, season_id=season_id)
+
+
+@seasons_router.post(
+    "/seasons/{season_id}/reopen", response_model=_SeasonResult, responses=_MANAGE_DOCS
+)
+async def reopen_season(request: Request, season_id: str) -> Response:
+    return await _manage(request, service.reopen_season, season_id=season_id)
+
+
+@seasons_router.delete("/seasons/{season_id}", status_code=204, responses=_MANAGE_DOCS)
+async def delete_season(request: Request, season_id: str) -> Response:
+    return await _manage(request, service.delete_season, season_id=season_id)
 
 
 @invites_router.get(
