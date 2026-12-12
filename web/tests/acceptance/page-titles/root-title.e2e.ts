@@ -1,16 +1,18 @@
 // `/`의 세션 확인 중 탭 제목(#277): 세션 확인 중은 "Retrospect"만이다. 로그인한 사람의 `/`는 탭 제목이 한 번도 "로그인 · Retrospect"가 되지 않는다.
+// #261: 로그인한 사람의 `/`는 시즌 탭 `/seasons`로 바뀌고 제목은 "시즌 · Retrospect"(#260 PM 정리 10). "코드로 들어가기" 제목도 거치지 않는다.
 // 명세: docs/design/flows/01-entry.md 1-C "웹 첫 주소 화면의 탭 제목"(세션 확인 중 "정함"), 1-C 상태표 "세션 확인 중" 줄,
 // docs/product/requirements/landing.md "로그인 뒤"(#277 줄).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi as installLandingApi } from '../flow-01c/fake-api';
-import { codeField, newSeason, phoneLogin } from '../flow-01c/helpers';
+import { codeField, pathOf, phoneLogin } from '../flow-01c/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const ROOT_TITLE = {
 	landing: '로그인 · Retrospect',
 	codeScreen: '코드로 들어가기 · Retrospect',
-	sessionCheck: 'Retrospect'
+	sessionCheck: 'Retrospect',
+	seasonTab: '시즌 · Retrospect'
 } as const;
 
 /**
@@ -50,12 +52,11 @@ test.describe('root title while the session check is pending', () => {
 		await page.waitForTimeout(500);
 		expect(await trimmedTitle(page)).toBe(ROOT_TITLE.sessionCheck);
 		gate.release();
-		await expect(codeField(page)).toBeVisible();
-		await expect.poll(() => trimmedTitle(page)).toBe(ROOT_TITLE.codeScreen);
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
+		await expect.poll(() => trimmedTitle(page)).toBe(ROOT_TITLE.seasonTab);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_title_is_never_the_login_title_during_a_slow_session_check', async ({ page }) => {
+	test('logged_in_root_title_is_never_the_login_or_code_title_during_a_slow_session_check', async ({ page }) => {
 		const api = await installLandingApi(page, { loggedIn: true });
 		await page.addInitScript(TITLE_WATCH);
 		const gate = api.hold('GET /auth/me');
@@ -63,26 +64,27 @@ test.describe('root title while the session check is pending', () => {
 		await expect.poll(() => gate.held).toBeGreaterThan(0);
 		await page.waitForTimeout(800);
 		gate.release();
-		await expect(codeField(page)).toBeVisible();
-		await expect(newSeason(page)).toBeVisible();
-		await expect.poll(() => trimmedTitle(page)).toBe(ROOT_TITLE.codeScreen);
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
+		await expect.poll(() => trimmedTitle(page)).toBe(ROOT_TITLE.seasonTab);
+		await expect(codeField(page)).toHaveCount(0);
 		await page.waitForTimeout(500);
 		const seen = await titlesSeen(page);
 		expect(seen, JSON.stringify(seen)).toContain(ROOT_TITLE.sessionCheck);
 		expect(seen, JSON.stringify(seen)).not.toContain(ROOT_TITLE.landing);
+		expect(seen, JSON.stringify(seen)).not.toContain(ROOT_TITLE.codeScreen);
 		expect(seen.filter((t) => t.startsWith('로그인')), JSON.stringify(seen)).toEqual([]);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_title_is_never_the_login_title_with_a_fast_session_check', async ({ page }) => {
+	test('logged_in_root_title_is_never_the_login_or_code_title_with_a_fast_session_check', async ({ page }) => {
 		await installLandingApi(page, { loggedIn: true });
 		await page.addInitScript(TITLE_WATCH);
 		await page.goto('/');
-		await expect(codeField(page)).toBeVisible();
-		await expect.poll(() => trimmedTitle(page)).toBe(ROOT_TITLE.codeScreen);
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
+		await expect.poll(() => trimmedTitle(page)).toBe(ROOT_TITLE.seasonTab);
 		await page.waitForTimeout(500);
 		const seen = await titlesSeen(page);
 		expect(seen, JSON.stringify(seen)).not.toContain(ROOT_TITLE.landing);
+		expect(seen, JSON.stringify(seen)).not.toContain(ROOT_TITLE.codeScreen);
 		expect(seen.filter((t) => t.startsWith('로그인')), JSON.stringify(seen)).toEqual([]);
 	});
 

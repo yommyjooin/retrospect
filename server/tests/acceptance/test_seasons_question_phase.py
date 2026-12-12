@@ -8,8 +8,8 @@
   `text`는 문자열 항목과 같은 규칙(앞뒤 공백 제거 뒤 1~200자, U+0000·짝 없는 서로게이트 없음).
 - 객체의 `text`가 규칙에 맞지 않거나 `answer_phase`가 두 값이 아니면 `400 invalid_questions`.
 - `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
-- `InviteSeason`의 질문 항목은 정확히 `{"id", "position", "text", "answer_phase"}`. `SeasonDetail`의
-  질문 항목은 여기에 `archived`, `has_answers`를 더한 것(#280).
+- `InviteSeason`의 질문 항목은 정확히 `{"id", "position", "text", "answer_phase", "zone"}`(#295).
+  `SeasonDetail`의 질문 항목은 여기에 `archived`, `has_answers`를 더한 것(#280).
 """
 
 from __future__ import annotations
@@ -52,7 +52,7 @@ def created_questions(api: SeasonApi, token: str, questions: list[Any]) -> list[
         assert (
             set(q)
             == DETAIL_QUESTION_KEYS
-            == {"id", "position", "text", "answer_phase"}
+            == {"id", "position", "text", "answer_phase", "zone"}  # #295
             | {
                 "archived",
                 "has_answers",

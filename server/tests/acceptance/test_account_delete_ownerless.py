@@ -98,7 +98,8 @@ def test_the_invite_of_an_ownerless_season_still_opens_with_the_same_reveal_at(
     # 공개 전이므로 공개일 질문의 text만 null이다(#137).
     assert season["questions"] == [
         {
-            **{k: q[k] for k in ("id", "position", "answer_phase")},  # #280: InviteSeason 질문 키
+            # #280, #295: InviteSeason 질문 키
+            **{k: q[k] for k in ("id", "position", "answer_phase", "zone")},
             "text": None if q["answer_phase"] == AFTER else q["text"],
         }
         for q in ow.season["questions"]

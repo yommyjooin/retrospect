@@ -37,14 +37,16 @@ def contribute_closes_at(reveal_at: datetime) -> datetime:
     return reveal_at - _CONTRIBUTE_CLOSES_BEFORE
 
 
-def past_season_at(reveal_at: datetime) -> datetime:
-    """지난 시즌 전환 시각 = `reveal_at + 14일`."""
-    return reveal_at + _PAST_SEASON_AFTER
+def past_season_at(reveal_at: datetime, interval: timedelta = _PAST_SEASON_AFTER) -> datetime:
+    """지난 시즌 전환 시각 = `reveal_at` + 전환 간격(#330, 기본 14일)."""
+    return reveal_at + interval
 
 
-def is_past_season(reveal_at: datetime, now: datetime) -> bool:
-    """지난 시즌: `now >= past_season_at(reveal_at)`(= `reveal_at` + 14일). 늘 공개다."""
-    return now >= past_season_at(reveal_at)
+def is_past_season(
+    reveal_at: datetime, now: datetime, *, interval: timedelta = _PAST_SEASON_AFTER
+) -> bool:
+    """지난 시즌: `now >= past_season_at(reveal_at, interval)`. 늘 공개다(간격은 1일 이상)."""
+    return now >= past_season_at(reveal_at, interval)
 
 
 def question_text_key(text: str) -> str:

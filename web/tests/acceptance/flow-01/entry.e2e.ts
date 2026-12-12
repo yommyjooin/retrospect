@@ -443,11 +443,14 @@ test.describe('first address code entry', () => {
 		expect(new URL(page.url()).pathname).toBe('/');
 	});
 
-	test('logged_in_first_address_offers_new_season_next_to_the_code_field', async ({ page }) => {
-		// "새 시즌 만들기"는 로그인한 사람의 `/`에만 있다(flows 1-C 분기표 "로그인한 사람", ❓Q1-211b 추천, #211)
+	test('logged_in_first_address_goes_to_the_season_tab_with_new_season_and_no_code_field', async ({
+		page
+	}) => {
+		// 로그인한 사람의 `/`는 시즌 탭 `/seasons`. "새 시즌 만들기"는 시즌 탭에만 있다(#261 PM 정리 1·3, flows 1-C 분기표)
 		await installApi(page, { loggedIn: true });
 		await page.goto('/');
-		await expect(page.getByLabel('초대 코드', { exact: true })).toBeVisible();
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/seasons');
+		await expect(page.getByLabel('초대 코드', { exact: true })).toHaveCount(0);
 		await expect(
 			page
 				.getByRole('button', { name: '새 시즌 만들기' })

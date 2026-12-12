@@ -106,12 +106,12 @@ def test_invite_season_keys_are_exactly_the_old_keys_plus_closed(aapi: AnswerApi
         "closed",
     } == INVITE_SEASON_KEYS
     for q in got["questions"]:
-        assert set(q) == {"id", "position", "text", "answer_phase"}
+        assert set(q) == {"id", "position", "text", "answer_phase", "zone"}  # #295
     me = guest(aapi)
     summary = aapi.summary_ok(me, w.code)["season"]
     assert set(summary) == INVITE_SEASON_KEYS
     for q in summary["questions"]:
-        assert set(q) == {"id", "position", "text", "answer_phase"}
+        assert set(q) == {"id", "position", "text", "answer_phase", "zone"}  # #295
 
 
 def test_a_new_season_is_open_with_no_others_answers_and_no_archived_or_answered_questions(

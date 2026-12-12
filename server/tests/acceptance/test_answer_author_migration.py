@@ -390,8 +390,9 @@ async def test_at_head_an_answer_without_user_id_cannot_be_stored(at_head: str) 
     )
     await _execute(
         url,
-        f"INSERT INTO {QUESTIONS} (id, season_id, text, position) "  # noqa: S608
-        "VALUES (:id, :s, 'q', 1)",
+        # #295: 공개 전 질문 행은 구역이 있어야 한다(CHECK).
+        f"INSERT INTO {QUESTIONS} (id, season_id, text, position, zone) "  # noqa: S608
+        "VALUES (:id, :s, 'q', 1, 'present')",
         {"id": qid, "s": season},
     )
     insert = (

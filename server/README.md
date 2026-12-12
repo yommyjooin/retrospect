@@ -193,13 +193,16 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 
 시즌 설정(#172, 마이그레이션 `0012` 이상): 만들 때 `"visibility": "link" | "private"`(없으면 `link`, `private`는
 혼자 시즌이라 초대 열기가 404이고 주인만 `/invites/{code}/*`로 연다)와 `"question_set"`(기록, 없으면 `custom`)을
-고른다. 응답에는 `question_set`과 계산 시각 `contribute_closes_at`(공개 72시간 전)·`past_season_at`(14일 뒤)이 있다.
+고른다. 응답에는 `question_set`과 계산 시각 `contribute_closes_at`(공개 72시간 전)·`past_season_at`(공개일 + 전환 간격, 기본 14일, #330)이 있다. 질문 항목에는 `zone`(`past`·`present`·`future`, 공개일 질문은 `null`, #295)이 있다.
 
 ```bash
-curl localhost:8080/season-options        # 200 질문 세트 문장·기본 공개 시각(로그인·DB 없이)
+curl localhost:8080/season-options        # 200 질문 세트 문장·구역·기본 공개 시각(로그인·DB 없이)
 curl -X PUT localhost:8080/seasons/$SEASON_ID/reveal-at -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"reveal_at":"2026-12-26T19:00:00+09:00"}'
                                          # 200, 공개 뒤 409 season_revealed, 지금+1시간~365일 밖은 400
+curl -X PUT localhost:8080/seasons/$SEASON_ID/past-season-at -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"past_season_at":"2027-01-20T19:00:00+09:00"}'
+                                         # 200(공개일 + 1~90일, 지금 + 1시간 이후), 지난 시즌이면 409 season_past, 밖은 400 invalid_past_season_at
 curl -X PUT localhost:8080/seasons/$SEASON_ID/visibility -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"visibility":"private"}'
                                          # 200, 남의 답이 있으면 409 others_answered
@@ -218,7 +221,17 @@ curl -X DELETE localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorizatio
 curl -X POST localhost:8080/seasons/$SEASON_ID/close -H "Authorization: Bearer $TOKEN"     # 200, 닫으면 새 답 409 season_closed
 curl -X POST localhost:8080/seasons/$SEASON_ID/reopen -H "Authorization: Bearer $TOKEN"    # 200, 공개 뒤 409 season_revealed
 curl -X DELETE localhost:8080/seasons/$SEASON_ID -H "Authorization: Bearer $TOKEN"         # 204, 남의 답이 있으면 409 others_answered
+curl -X PATCH localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"zone":"future"}'        # 200, 구역 바꾸기(#295): 새 구역 맨 끝으로. 답이 달려도 됨, {"text","zone"}는 409 question_locked
+curl -X PATCH localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"zone_index":1}'         # 200, 구역 안 순서 바꾸기(#295), 범위 밖·정수 아님 400 invalid_zone_index
 ```
+
+질문 세트 데이터(`GET /season-options`, #295): `app/content/question_sets.json` 한 파일이다. 세트를 바꿀 때는 이
+파일만 고친다(원본 문서는 `docs/content/questions/`, 바꾸면 계약 표와 같은 PR에서). 서버는 `app.features.seasons.api`를
+읽을 때 한 번 읽고 검사한다: 세트 key와 순서, 질문 10개 이하, 질문 글 규칙, 구역 값과 순서(지난날 → 오늘 → 다가올 날),
+`available`과 `reveal_question`의 짝, `default_reveal_time` 형식, `time_zone` 이름. 틀리면 `ValueError`로 서버가 뜨지
+않는다(오류 문구에는 세트 key와 순번만 담는다). DB 표로 옮기는 것은 #335다.
 
 ### 닉네임, 답, 트리 (계약: `docs/architecture/contracts/answers.md`)
 

@@ -1,4 +1,5 @@
 // 웹 첫 주소 화면의 카카오 로그인: 동작 "그냥 로그인"(login), 시작한 곳 `/`. 돌아온 결과(로그인·새 계정·취소·실패·이미 로그인),
+// 로그인 끝과 이미 로그인한 사람은 시즌 탭 `/seasons`(#261 PM 정리 1·2), 취소·실패는 웹 첫 주소 화면 `/` 그대로,
 // start 실패, 다른 브라우저로 돌아옴(시작한 곳 기록 없음), 처음 온 사람의 `/seasons/new`(만들기용 시트, 동작 create).
 // 가짜 카카오: POST /auth/kakao/start의 authorize_url이 같은 출처의 돌아온 주소 /auth/kakao?…다(카카오가 302로 돌려보내는 것과 같다).
 // 명세: docs/design/flows/01-entry.md 1-C 화면 순서 5, 분기표 카카오 줄 전부·"처음 온 사람이 /seasons/new를 엶",
@@ -15,7 +16,7 @@ import {
 	dialog,
 	exactly,
 	expectLanding,
-	expectSignedInCodeScreen,
+	expectSeasonTab,
 	kakaoFailedAlert,
 	kakaoLogin,
 	leaveWithName,
@@ -35,15 +36,20 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const kakaoCalls = (api: FakeApi, path: string) => api.calls.filter((c) => c.path === path);
 
-/** 웹 첫 주소에서 카카오 버튼을 누르고 돌아와 `/`에 닿을 때까지 */
+/** 웹 첫 주소에서 카카오 버튼을 누르고 돌아와 `/`(취소·실패) 또는 `/seasons`(로그인 끝, #261)에 닿을 때까지 */
 async function kakaoFromLanding(page: Page): Promise<void> {
 	await page.goto('/');
 	await expect(kakaoLogin(page)).toBeVisible();
 	const back = cameBack(page);
 	await kakaoLogin(page).click();
 	await back;
-	await page.waitForURL((u) => u.pathname === '/' && !/code=|state=|error=/.test(u.search), { timeout: 10_000 });
+	await page.waitForURL((u) => ROOT_OR_SEASON_TAB.has(u.pathname) && !/code=|state=|error=/.test(u.search), {
+		timeout: 10_000
+	});
 }
+
+/** 카카오에서 돌아온 뒤 닿는 곳: 웹 첫 주소 `/` 또는 시즌 탭 `/seasons`(#261) */
+const ROOT_OR_SEASON_TAB = new Set(['/', '/seasons']);
 
 /**
  * 돌아온 주소(/auth/kakao)가 이 탭에 들어설 때까지 기다린다(main frame의 framenavigated). 누르기 전에 부른다.
@@ -57,20 +63,20 @@ function cameBack(page: Page) {
 }
 
 test.describe('kakao from the first address', () => {
-	test('kakao_button_starts_plain_login_and_comes_back_to_root_code_screen_with_toast', async ({ page }) => {
+	test('kakao_button_starts_plain_login_and_comes_back_to_the_season_tab_with_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		await kakaoFromLanding(page);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		expect(kakaoCalls(api, '/auth/kakao/start').map((c) => c.body)).toEqual([{ purpose: 'login' }]);
 		expect(kakaoCalls(api, '/auth/kakao/login').map((c) => c.body)).toEqual([
 			{ code: 'kakao-code-1', state: KAKAO_STATE }
 		]);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 		await expect(anyStatusText(page)).toHaveCount(1);
-		// 시작한 곳 `/`: 시즌 만들기로 가지 않는다
+		// 시작한 곳 `/`: 시즌 만들기로 가지 않는다. 끝은 시즌 탭(#261)
 		await page.waitForTimeout(800);
-		expect(pathOf(page)).toBe('/');
+		expect(pathOf(page)).toBe('/seasons');
 		expect(page.url()).not.toMatch(/code=|state=|error=/);
 	});
 
@@ -83,7 +89,7 @@ test.describe('kakao from the first address', () => {
 		await expect(leaveWithName(page)).toHaveCount(0);
 		await nicknameField(page).fill('귤빛');
 		await startWithName(page).click();
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 		expect(api.nickname).toBe('귤빛');
 	});
@@ -158,39 +164,45 @@ test.describe('kakao from the first address', () => {
 		const back = cameBack(page);
 		await kakaoLogin(page).click();
 		await back;
-		await page.waitForURL((u) => u.pathname === '/' && !/code=|state=/.test(u.search), { timeout: 10_000 });
-		await expectSignedInCodeScreen(page);
+		await page.waitForURL((u) => ROOT_OR_SEASON_TAB.has(u.pathname) && !/code=|state=/.test(u.search), {
+			timeout: 10_000
+		});
+		await expectSeasonTab(page);
 		await expect(kakaoFailedAlert(page)).toHaveCount(0);
 		expect(kakaoCalls(api, '/auth/kakao/start')).toHaveLength(2);
 	});
 });
 
 test.describe('kakao return without a start record', () => {
-	test('already_logged_in_return_sends_nothing_and_shows_code_screen_without_toast', async ({ page }) => {
+	// #261 PM 정리 1: 로그인한 사람이 닿는 `/`는 시즌 탭
+	test('already_logged_in_return_sends_nothing_and_shows_the_season_tab_without_toast', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await page.goto(`/auth/kakao?code=kakao-code-1&state=${KAKAO_STATE}`);
-		await page.waitForURL((u) => u.pathname === '/', { timeout: 10_000 });
-		await expectSignedInCodeScreen(page);
+		await page.waitForURL((u) => u.pathname === '/seasons', { timeout: 10_000 });
+		await expectSeasonTab(page);
 		await page.waitForTimeout(800);
 		await expect(anyStatusText(page)).toHaveCount(0);
 		await expect(kakaoFailedAlert(page)).toHaveCount(0);
 		expect(kakaoCalls(api, '/auth/kakao/login')).toEqual([]);
 	});
 
-	test('other_browser_return_with_login_success_lands_on_root_code_screen_with_toast', async ({ page }) => {
-		// 이 탭에는 시작한 곳 기록이 없다(다른 브라우저로 돌아옴). 결과는 그냥 로그인 + `/`로 받는다
+	test('other_browser_return_with_login_success_lands_on_the_season_tab_with_toast', async ({ page }) => {
+		// 이 탭에는 시작한 곳 기록이 없다(다른 브라우저로 돌아옴). 결과는 그냥 로그인으로 받는다. 끝은 시즌 탭(#261)
 		const api = await installApi(page, { isNewUser: false });
 		await page.goto(`/auth/kakao?code=kakao-code-1&state=${KAKAO_STATE}`);
-		await page.waitForURL((u) => u.pathname === '/' && !/code=|state=/.test(u.search), { timeout: 10_000 });
+		await page.waitForURL((u) => u.pathname === '/seasons' && !/code=|state=/.test(u.search), { timeout: 10_000 });
 		expect(kakaoCalls(api, '/auth/kakao/login')).toHaveLength(1);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 	});
 
-	test('other_browser_return_with_new_account_opens_nickname_naming_on_root', async ({ page }) => {
+	// 닉네임 짓기가 `/` 위인지 `/seasons` 위인지는 보지 않는다(README 모호한 점 8)
+	test('other_browser_return_with_new_account_opens_nickname_naming', async ({ page }) => {
 		await installApi(page, { isNewUser: true });
 		await page.goto(`/auth/kakao?code=kakao-code-1&state=${KAKAO_STATE}`);
-		await page.waitForURL((u) => u.pathname === '/', { timeout: 10_000 });
+		await page.waitForURL((u) => ROOT_OR_SEASON_TAB.has(u.pathname) && !/code=|state=/.test(u.search), {
+			timeout: 10_000
+		});
 		await expect(nicknameField(page)).toBeVisible();
 		await expect(startWithName(page)).toBeVisible();
 	});
