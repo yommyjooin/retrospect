@@ -183,6 +183,30 @@ gcloud run jobs create retrospect-migrate --region=asia-northeast3 --image=<IMAG
 - 리비전 `0011`(나만 보는 답·연출 본 기록, #76 3덩어리)은 `answers`에 ACCESS EXCLUSIVE를 잠깐 잡으므로(`lock_timeout` 5초, 열 추가는 메타데이터만) 공개 시각을 피해서 배포하고, 잠금 대기로 실패하면 다시 실행한다(아무것도 바뀌지 않는다). 닉네임 변경·계정 삭제 요청과 겹치면 교착 오류로 마이그레이션이나 그 요청 하나가 실패할 수 있다. 데이터는 바뀌지 않으니 다시 실행한다. `downgrade`는 `users`·`seasons`도 잠깐 막는다. 배포 순서는 0011 먼저, 새 코드 나중.
 - 리비전 `0015`(지운 시즌·답 FK RESTRICT, #176)는 **`seasons`, `questions`, `answers` 세 표 모두 ACCESS EXCLUSIVE**를 커밋까지 잡는다(`lock_timeout` 5초 바로 뒤 `LOCK TABLE seasons, questions, answers` 한 문장, db-reviewer 3a). 이 순서는 초대 경로(시즌 → 질문 → 답)와 같다. 답 행에서 시작하는 `PATCH`·`DELETE /answers/{id}`와는 교착할 수 있고(db-reviewer 3c 재현), 그때 그 요청이 `503`이거나 마이그레이션이 실패한다(아무것도 바뀌지 않으니 다시 실행). 그동안 초대 열기·시즌 요약·답 목록·답 쓰기·내 시즌 목록이 모두 기다리고 앱 `lock_timeout`(3초)을 넘으면 `503`이다. FK 다시 만들기는 `answers` 전체를 한 번 검사한다(답 1.03M행에서 0.3초). 공개 시각(시즌 `reveal_at` 근처)과 공개일 저녁을 피해 사용이 적은 시간에 올리고, 잠금 대기로 실패하면 다시 실행한다(아무것도 바뀌지 않는다). `downgrade`도 같은 세 표 잠금이고 지운 시즌이 하나라도 있으면 실패한다. 배포 순서는 0015 먼저, 새 코드 나중(옛 코드는 `deleted_at`을 모르지만 지운 시즌을 만드는 길이 아직 없다).
 
+### 7-1. 정리 Job과 Scheduler (대표, #284)
+
+만료된 세션(만료 1일 뒤)과 지난 인증번호(발급 2일 뒤) 행을 지운다. 7절 Job과 같은 모양이고 명령만 다르다. 아래는 적어 둔 것이고 아직 아무것도 만들지 않았다(대표 승인 뒤 실행).
+
+```bash
+gcloud run jobs create retrospect-cleanup --region=asia-northeast3 --image=<IMAGE> \
+  --command=python --args=-m,app.jobs.cleanup \
+  --service-account=retrospect-run@<PROJECT>.iam.gserviceaccount.com \
+  --set-cloudsql-instances=<연결 이름> \
+  --set-secrets=DATABASE_URL=database-url:latest \
+  --max-retries=1 --task-timeout=300s
+
+# 하루 한 번, 한국 시간 04:30(공개 시각·공개일 저녁을 피한다)
+gcloud scheduler jobs create http retrospect-cleanup-daily --location=asia-northeast3 \
+  --schedule="30 4 * * *" --time-zone="Asia/Seoul" --http-method=POST \
+  --uri="https://asia-northeast3-run.googleapis.com/apis/run.googleapis.com/v1/namespaces/<PROJECT>/jobs/retrospect-cleanup:run" \
+  --oauth-service-account-email=<스케줄러 계정>@<PROJECT>.iam.gserviceaccount.com
+```
+
+- `DATABASE_URL`만 쓴다. 문자 발송기·KMS·다른 비밀은 필요 없다.
+- 스케줄러 계정에는 그 Job만 실행할 권한(`roles/run.invoker`, Job 단위)을 준다. 6절 계정과 따로 만든다.
+- 겹쳐 돌아도(재시도 포함) 안전하다(행을 기다리지 않고 건너뛴다). 처음 실행은 쌓인 행이 많아 몇 분 걸릴 수 있다. 1000행씩 지운다.
+- 첫 실행 확인: `gcloud run jobs execute retrospect-cleanup --region=asia-northeast3 --wait` 뒤 로그의 마지막 줄이 `{"job": "cleanup", "sessions_deleted": n, "otps_deleted": m}`이고 실행 상태가 성공이다. 바로 다시 실행하면 둘 다 `0`이다. 실패하면 종료 코드 1이고 `cleanup job failed: <예외 종류>` 한 줄만 남는다(`DATABASE_URL` 없음 포함). 다음 실행이 남은 행을 지운다.
+
 ## 8. Cloud Run 서비스 (대표, 처음 한 번)
 
 ```bash
@@ -338,7 +362,7 @@ gcloud run deploy retrospect-api --region=asia-northeast3 --image=<IMAGE> \
 1. 문자 발송기: 코드는 들어왔다(#64, `SMS_SENDER=solapi`). 남은 것은 대표 몫이다(비용, 승인): 솔라피 계정, 발신번호 사전등록, 충전, API 키 발급, 5단계 비밀 등록, 8단계 재배포, 10단계 6번 첫 실제 발송 확인. 그 전까지 운영에서 인증번호 요청이 503이라 문자로 로그인할 수 없다.
 2. 운영 풀 값과 Cloud Run 최대 인스턴스: 운영 사양 부하 테스트로 정한다(#65).
 3. 요청 크기 상한, IP별 제한, 요청 ID. 요청 ID는 구현됨(`contracts/events-and-logs.md`, #80 PR ①). 클라이언트 보고의 IP별 횟수는 계약 확정(`contracts/client-reports.md`), 구현 예정(#80 PR ②).
-4. 만료된 세션·인증번호 정리 작업(Cloud Run Job + Cloud Scheduler).
+4. 만료된 세션·인증번호 정리 작업: 코드는 들어왔다(#284, `python -m app.jobs.cleanup`, 계약 `contracts/cleanup-job.md`). 남은 것은 대표 몫이다: 7-1절로 Job과 Scheduler를 만든다.
 5. CORS·웹 세션 쿠키·CSRF: 서버 구현됨(#80). 운영은 8절 `WEB_ORIGINS`. API 주소 `api.retro.dogu.im` 연결(Cloudflare Worker, 기본 주소 직접 접근 막기)은 `docs/ops/domain.md`, #80 Worker PR.
 6. 시즌의 답 보기 응답 크기(#44, `loadtest.md` "후속").
 7. 자동 백업 복구 연습 한 번(대표).
