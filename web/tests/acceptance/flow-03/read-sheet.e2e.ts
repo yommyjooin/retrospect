@@ -281,6 +281,28 @@ test.describe("reveal question card (3-4)", () => {
     }
   });
 
+  test("all_reveal_questions_have_their_own_cards_in_order_after_the_other_questions", async ({
+    page,
+  }) => {
+    const extra = ["답에서 자주 만난 마음은?", "읽은 뒤 기억하고 싶은 문장은?"];
+    await installApi(page, { extraRevealQuestions: extra });
+    await openYard(page);
+    await openReadSheet(page);
+
+    const cards = revealCard(page);
+    const orderedTexts = [REVEAL_QUESTION.text, ...extra];
+    await expect(cards).toHaveCount(orderedTexts.length);
+    for (const [index, text] of orderedTexts.entries()) {
+      await expect(cards.nth(index)).toContainText(text);
+      await expect(
+        cards.nth(index).getByRole("button", { name: `${text}, 쓰기`, exact: true }),
+      ).toBeVisible();
+    }
+    for (const question of [q(0), q(1), q(2)]) {
+      expect(await comesBefore(foldRow(page, question), cards.first())).toBe(true);
+    }
+  });
+
   test("reveal_question_card_has_a_fold_row_and_a_write_chip_for_a_reader", async ({
     page,
   }) => {

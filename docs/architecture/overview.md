@@ -158,7 +158,8 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 시즌 목록과 초대 코드 조회의 질문은 `_question_rows`(`app/features/seasons/service.py`)로 읽는다: `questions WHERE season_id IN (시즌들)`만 읽고 answers를 읽지 않는다(시즌 응답에 답 수가 없다). 초대 코드 조회는 따로 함께한 사람 수(answers의 `people_count`)만 센다.
 - 시즌 요약은 질문 한 문장과 `_viewer_facts` 한 문장이다. `_viewer_facts`는 CTE(`sa` 시즌 답의 `question_id`·`user_id`, `mine`, `people`)에 태그(`kind`) 단 행 `UNION ALL`(`mine`, `person`, `count`)이다. 격리 수준은 READ COMMITTED 그대로이고, 한 문장이 스냅샷 하나를 보므로 참여 여부와 함께한 사람이 어긋나지 않는다. REPEATABLE READ는 읽기 전용이면 계정 행 `FOR KEY SHARE`와 충돌하고 읽기·쓰기면 직렬화 오류 503이 나서 쓰지 않는다.
 - 함께한 사람은 `_together`(`app/features/answers/service.py`)로 찾는다: 계정 id 집합(답한 계정 UNION 시즌 주인)을 먼저 배열로 만들어 `users.id = ANY(array(...))`로 `users` PK만 찾는다. 조인이나 `id IN (...) OR id = 주인`으로 쓰면 `users`가 10만 행쯤일 때 플래너가 Hash Join이나 `users` 전체 읽기를 고른다(#76 db-reviewer).
-- 인덱스: 시즌당 답 1000개·질문 10개와 계정당 하루 시즌 20개 상한이 작아 기존 인덱스(`seasons(owner_user_id)`, `answers(question_id)`, `answers(user_id)`)로 충분하다. 운영 규모가 커지면 복합 인덱스 `seasons(owner_user_id, created_at DESC, id)`, `answers(question_id, created_at, id)`를 더한다.
+- 질문 수(#296): 만들 때 공개 전 질문 1–30개와 공개일 질문 0–3개를 따로 센다. 관리에서는 보이는 공개 전 질문을 최대 30개로 제한하고, 시즌당 질문 행은 모든 상태를 합쳐 최대 200개다(#280). 질문 글은 앞뒤 공백을 지운 1–200자다. 기존 질문 행, 저장 형식, 읽기 쿼리는 그대로다.
+- 인덱스: 시즌당 답 1000개와 질문 행 200개, 계정당 하루 시즌 20개 상한이 있어 기존 인덱스(`seasons(owner_user_id)`, `answers(question_id)`, `answers(user_id)`)를 쓴다. 운영 규모가 커지면 복합 인덱스 `seasons(owner_user_id, created_at DESC, id)`, `answers(question_id, created_at, id)`를 검토한다.
 
 ## 계정 삭제
 

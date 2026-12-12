@@ -221,7 +221,7 @@ async def test_a_non_zone_value_is_400_invalid_zone_and_saves_nothing(
 
 def test_invalid_question_text_comes_before_invalid_zone(m: Manage, w: ZW) -> None:
     assert_error(add_in(m, w, "", "today"), 400, "invalid_question_text")
-    assert_error(add_in(m, w, "가" * 101, 3), 400, "invalid_question_text")
+    assert_error(add_in(m, w, "가" * 201, 3), 400, "invalid_question_text")
 
 
 def test_invalid_body_comes_before_invalid_zone(m: Manage, w: ZW) -> None:

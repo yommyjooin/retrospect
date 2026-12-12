@@ -120,11 +120,35 @@ def test_editing_to_its_own_text_is_200(m: Manage, w: MW) -> None:
     detail_ok(edit(m, w, 0, " 질문, 가! "))
 
 
-def test_one_hundred_characters_are_accepted_and_one_hundred_one_are_invalid(
-    m: Manage, w: MW
+@pytest.mark.parametrize("index", [0, 3], ids=["before-reveal", "after-reveal"])
+def test_two_hundred_code_points_are_accepted_for_either_question_phase(
+    m: Manage, aapi: AnswerApi, w: MW, index: int
 ) -> None:
-    detail_ok(edit(m, w, 0, "가" * 100))
-    assert_error(edit(m, w, 0, "가" * 101), 400, "invalid_question_text")
+    limit = "🎄" * 200
+    got = detail_ok(edit(m, w, index, f" {limit} "))
+    assert got["questions"][index]["text"] == limit
+    assert detail_of(aapi, w) == got
+
+
+@pytest.mark.parametrize("index", [0, 3], ids=["before-reveal", "after-reveal"])
+def test_more_than_two_hundred_code_points_leaves_the_question_unchanged(
+    m: Manage, aapi: AnswerApi, w: MW, index: int
+) -> None:
+    before = detail_of(aapi, w)
+    assert_error(edit(m, w, index, "🎄" * 201), 400, "invalid_question_text")
+    assert detail_of(aapi, w) == before
+
+
+def test_a_long_question_saved_at_creation_can_be_read_and_edited(
+    m: Manage, aapi: AnswerApi
+) -> None:
+    original = "가" * 200
+    w = make_mw(aapi, [original])
+    assert detail_of(aapi, w)["questions"][0]["text"] == original
+
+    updated = "나" * 200
+    detail_ok(edit(m, w, 0, updated))
+    assert detail_of(aapi, w)["questions"][0]["text"] == updated
 
 
 @pytest.mark.parametrize(
@@ -252,7 +276,7 @@ def test_question_locked_comes_before_invalid_text_and_duplicate(
 ) -> None:
     aapi.answer(aapi.person("답한손님"), w.code, w.q(0), "답")
     assert_error(edit(m, w, 0, ""), 409, "question_locked")
-    assert_error(edit(m, w, 0, "x" * 101), 409, "question_locked")
+    assert_error(edit(m, w, 0, "x" * 201), 409, "question_locked")
     assert_error(edit(m, w, 0, "질문 나"), 409, "question_locked")
 
 

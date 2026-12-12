@@ -78,7 +78,7 @@
 		else if (result.kind === 'unauthorized') onunauthorized();
 	}
 
-	const revealQ = $derived(s.questions.find((q) => q.phase === 'after_reveal') ?? null);
+	const revealQuestions = $derived(s.questions.filter((q) => q.phase === 'after_reveal'));
 	const visible = $derived(visibleBefore(s));
 	const archived = $derived(s.questions.filter((q) => q.phase === 'before_reveal' && q.archived));
 	const grouped = $derived(
@@ -93,7 +93,7 @@
 		| { kind: 'title' }
 		| { kind: 'reveal' }
 		| { kind: 'transition' }
-		| { kind: 'revealQuestion' }
+		| { kind: 'revealQuestion'; q: OwnedQuestion }
 		| { kind: 'who' }
 		| { kind: 'invite' }
 		| { kind: 'question'; q: OwnedQuestion }
@@ -247,10 +247,8 @@
 	}
 
 	// --- 질문 ---
-	async function saveRevealQuestion(text: string) {
-		if (!revealQ) return;
-		const id = revealQ.id;
-		if (await run(() => patchQuestion(s.id, id, { text }), questionRefusal)) {
+	async function saveRevealQuestion(q: OwnedQuestion, text: string) {
+		if (await run(() => patchQuestion(s.id, q.id, { text }), questionRefusal)) {
 			close();
 			showNotice(m.savedRevealQuestion);
 		}
@@ -455,9 +453,9 @@
 	const firstQuestion = $derived(visible[0]?.text ?? '');
 </script>
 
-{#snippet row(label: string, value: string, editable: boolean, onclick: () => void)}
+{#snippet row(label: string, value: string, editable: boolean, onclick: () => void, accessibleName?: string)}
 	{#if editable}
-		<button type="button" class="row" {onclick}>
+		<button type="button" class="row" aria-label={accessibleName} {onclick}>
 			<span class="key">{label}</span>
 			<span class="val">{value}</span>
 			<span class="arr" aria-hidden="true">›</span>
@@ -488,9 +486,15 @@
 					{@render row(m.rowTitle, s.title, rules.title, () => open({ kind: 'title' }))}
 					{@render row(m.rowQuestions, firstQuestion, true, () => (view = 'questions'))}
 					{@render row(m.rowReveal, whenText(s.revealAt), rules.revealAt, () => open({ kind: 'reveal' }))}
-					{@render row(m.rowRevealQuestion, revealQ?.text ?? '', rules.revealQuestion && revealQ !== null, () =>
-						open({ kind: 'revealQuestion' })
-					)}
+					{#each revealQuestions as q, index (q.id)}
+						{@render row(
+							index === 0 ? m.rowRevealQuestion : '',
+							q.text,
+							rules.revealQuestion && !q.hasAnswers && !q.archived,
+							() => open({ kind: 'revealQuestion', q }),
+							`${m.rowRevealQuestion} ${q.text}`
+						)}
+					{/each}
 					{@render row(m.rowTransition, whenText(s.transitionAt), rules.transitionAt, () =>
 						open({ kind: 'transition' })
 					)}
@@ -655,16 +659,17 @@
 			<button type="button" class="btn primary" disabled={busy} onclick={saveTransition}>{m.save}</button>
 		</div>
 	</Sheet>
-{:else if sheet?.kind === 'revealQuestion' && revealQ}
+{:else if sheet?.kind === 'revealQuestion'}
+	{@const q = sheet.q}
 	<QuestionEditSheet
 		title={m.revealQuestionSheet}
 		line={cm.revealQuestionLine}
-		text={revealQ.text}
+		text={q.text}
 		zone={null}
 		submit={m.save}
 		{busy}
 		{error}
-		onsubmit={(text: string) => saveRevealQuestion(text)}
+		onsubmit={(text: string) => saveRevealQuestion(q, text)}
 		onclose={close}
 	/>
 {:else if sheet?.kind === 'who'}
@@ -952,6 +957,7 @@
 		outline-offset: 2px;
 	}
 	.qt {
+		overflow-wrap: anywhere;
 		flex: 1;
 		min-width: 0;
 		font: var(--t-body);

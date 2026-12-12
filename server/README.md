@@ -188,8 +188,9 @@ curl localhost:8080/invites/k7mq-xp2r    # 200 {"season": {...}} (대소문자·
 한 계정은 24시간에 시즌 20개까지 만든다(넘으면 429 + `Retry-After`). 테스트에서 초대 코드를 정하려면
 `create_app(invite_code_factory=...)`에 정규형 코드를 돌려주는 함수를 넘긴다.
 
-질문 항목은 문자열(공개 전 질문) 또는 `{"text": "...", "answer_phase": "after_reveal"}` 객체다. 공개 전 질문이
-하나는 있어야 한다.
+질문 항목은 문자열 또는 `{"text": "...", "answer_phase": "after_reveal"}` 같은 객체다. 문자열과 종류를 생략한
+객체는 공개 전 질문이다. 만들 때 공개 전 질문 1–30개, 공개일 질문 0–3개를 받는다(#296).
+만들기, 질문 더하기, 질문 글 고치기는 앞뒤 공백을 지운 1–200자(유니코드 코드 포인트)를 받는다.
 
 시즌 설정(#172, 마이그레이션 `0012` 이상): 만들 때 `"visibility": "link" | "private"`(없으면 `link`, `private`는
 혼자 시즌이라 초대 열기가 404이고 주인만 `/invites/{code}/*`로 연다)와 `"question_set"`(기록, 없으면 `custom`)을

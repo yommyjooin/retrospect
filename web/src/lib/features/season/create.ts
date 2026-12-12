@@ -8,8 +8,10 @@ import { HOUR_MS, toIso } from './when';
 
 /** 질문 1–30개(flows 5, 12-05 C) */
 export const QUESTION_MAX = 30;
-/** 질문 100자(12-04 Q5-1) */
-export const QUESTION_TEXT_MAX = 100;
+/** 공개일 질문은 시즌 만들기에서 0–3개 (C-31, #296). */
+export const REVEAL_QUESTION_MAX = 3;
+/** 질문은 유니코드 코드 포인트로 200자 (C-31, #296). */
+export const QUESTION_TEXT_MAX = 200;
 /** 시즌 이름 1–40자(계약 title) */
 export const TITLE_MAX = 40;
 /** 테마(주제 글) 0–40자(계약 theme) */
@@ -22,9 +24,15 @@ export interface DraftQuestion {
 	readonly zone: Zone;
 }
 
+export type DraftRevealQuestion = Pick<DraftQuestion, 'key' | 'text'>;
+
 let nextKey = 1;
+export function draftRevealQuestion(text: string): DraftRevealQuestion {
+	return { key: nextKey++, text };
+}
+
 export function draftQuestion(text: string, zone: Zone): DraftQuestion {
-	return { key: nextKey++, text, zone };
+	return { ...draftRevealQuestion(text), zone };
 }
 
 export function questionsOf(set: AvailableQuestionSet): DraftQuestion[] {
@@ -80,7 +88,7 @@ export interface SeasonDraft {
 	readonly questions: readonly DraftQuestion[];
 	readonly title: string;
 	readonly revealAt: number;
-	readonly revealQuestion: string;
+	readonly revealQuestions: readonly DraftRevealQuestion[];
 	readonly visibility: VisibilityWire;
 }
 
@@ -96,8 +104,8 @@ export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
 		answer_phase: 'before_reveal',
 		zone: q.zone
 	}));
-	// 공개일 질문(after_reveal)에는 zone을 보내지 않는다(PM 12-07)
-	questions.push({ text: d.revealQuestion.trim(), answer_phase: 'after_reveal' });
+	// 공개일 질문은 공개 전 질문 뒤에 초안 순서로 보낸다 (#296).
+	for (const { text } of d.revealQuestions) questions.push({ text: text.trim(), answer_phase: 'after_reveal' });
 	const theme = d.theme.trim();
 	return {
 		title: d.title.trim(),

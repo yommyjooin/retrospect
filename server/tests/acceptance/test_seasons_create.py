@@ -535,13 +535,35 @@ async def test_invalid_themes_are_rejected_with_invalid_theme(
 # ---------------------------------------------------------------- ④ questions
 
 
-@pytest.mark.parametrize("n", [1, 2, 9, 10])
-def test_one_to_ten_questions_are_accepted_with_positions_1_to_n(api: SeasonApi, n: int) -> None:
+@pytest.mark.parametrize("n", [1, 2, 9, 10, 11, 30])
+def test_one_to_thirty_questions_are_accepted_with_positions_1_to_n(api: SeasonApi, n: int) -> None:
     token, _ = api.login_user()
     texts = [f"질문 {i}" for i in range(n)]
     season = create_ok(api, token, questions=texts)
     assert [(q["position"], q["text"]) for q in season["questions"]] == [
         (i + 1, t) for i, t in enumerate(texts)
+    ]
+
+
+@pytest.mark.parametrize("after_count", [1, 2, 3])
+def test_reveal_questions_do_not_count_against_thirty_before_reveal_questions(
+    api: SeasonApi, after_count: int
+) -> None:
+    token, _ = api.login_user()
+    before = [
+        {"text": f"질문 {i}", "zone": zone}
+        for i, zone in enumerate(["past"] * 10 + ["present"] * 10 + ["future"] * 10)
+    ]
+    after = [
+        {"text": f"공개일 질문 {i}", "answer_phase": "after_reveal"} for i in range(after_count)
+    ]
+    items = [*before[:10], *after, *before[10:]]
+    season = create_ok(api, token, questions=items)
+    assert [
+        (q["position"], q["text"], q["answer_phase"], q["zone"]) for q in season["questions"]
+    ] == [
+        (i, item["text"], item.get("answer_phase", "before_reveal"), item.get("zone"))
+        for i, item in enumerate(items, 1)
     ]
 
 
@@ -587,7 +609,7 @@ async def test_duplicate_question_texts_are_allowed_and_stored_separately(
         pytest.param({"0": "질문"}, id="object"),
         pytest.param(1, id="number"),
         pytest.param([], id="zero-questions"),
-        pytest.param([f"질문 {i}" for i in range(11)], id="11-questions"),
+        pytest.param([f"질문 {i}" for i in range(31)], id="31-before-reveal-questions"),
         pytest.param(["가" * 201], id="201-chars"),
         pytest.param([" " + "가" * 201 + " "], id="201-after-strip"),
         pytest.param([("e" + COMBINING_ACUTE) * 100 + "e"], id="201-code-points"),
