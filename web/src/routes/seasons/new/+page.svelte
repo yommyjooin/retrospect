@@ -40,5 +40,5 @@
 </svelte:head>
 
 {#if ready}
-	<CreateSeason oncreated={created} onquit={() => void goto(resolve('/'))} onunauthorized={unauthorized} />
+	<CreateSeason oncreated={created} onquit={() => void goto(resolve('/seasons'))} onunauthorized={unauthorized} />
 {/if}

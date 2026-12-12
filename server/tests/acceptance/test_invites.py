@@ -116,7 +116,7 @@ def test_anyone_can_open_a_season_by_its_invite_code_without_login(coded: Season
         "reveal_at": got["reveal_at"],
         # #280: InviteSeason 질문 항목 = SeasonDetail 질문 항목 - `archived`, `has_answers`
         "questions": [
-            {k: q[k] for k in ("id", "position", "text", "answer_phase")}
+            {k: q[k] for k in ("id", "position", "text", "answer_phase", "zone")}  # #295
             for q in season["questions"]
         ],
         "people_count": 0,  # 주인은 닉네임이 없고 답도 없다
@@ -190,7 +190,7 @@ def test_each_code_opens_its_own_season(api: SeasonApi) -> None:
     for s in seasons:
         got = invite_ok(api, s["invite_code"])
         assert got["title"] == s["title"]
-        keys = ("id", "position", "text", "answer_phase")  # #280: InviteSeason 질문 키
+        keys = ("id", "position", "text", "answer_phase", "zone")  # #280, #295: InviteSeason
         assert got["questions"] == [{k: q[k] for k in keys} for q in s["questions"]]
 
 

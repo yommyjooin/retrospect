@@ -104,14 +104,28 @@ export async function expectLanding(page: Page): Promise<void> {
 	expect(pathOf(page)).toBe('/');
 }
 
-/** 로그인한 사람의 `/`: 코드로 들어가기 화면 + 보조 "새 시즌 만들기", 로그인 버튼 없음 */
-export async function expectSignedInCodeScreen(page: Page): Promise<void> {
-	await expect(codeField(page)).toBeVisible();
-	await expect(enterButton(page)).toBeVisible();
+// --- 시즌 탭(#260, flow-14 README "구현이 맞춰야 할 공개 이름") ---
+/** 시즌 탭 주소(#260 PM 정리) */
+export const SEASON_TAB_PATH = '/seasons';
+/** 시즌 탭 빈 상태 문장(#260 PM 정리 8, 문구 #285). 이 폴더의 가짜 API는 빈 목록을 준다 */
+export const SEASON_TAB_EMPTY_LINE = '답을 남기거나 만든 시즌이 여기에 모여요.';
+/** 시즌 탭 탭 제목(#260 PM 정리 10) */
+export const SEASON_TAB_TITLE = '시즌 · Retrospect';
+export const seasonTabEmptyLine = (p: Page) => p.getByText(SEASON_TAB_EMPTY_LINE, { exact: true });
+
+/**
+ * 로그인한 사람이 닿는 시즌 탭(#261 PM 정리 1·2): 주소 `/seasons`, 빈 상태 문장, 위 두 버튼("새 시즌 만들기"·"코드로 들어가기").
+ * 웹 첫 주소 화면의 로그인 버튼·두 계정 안내와 코드 칸은 없다.
+ */
+export async function expectSeasonTab(page: Page): Promise<void> {
+	await expect.poll(() => pathOf(page)).toBe(SEASON_TAB_PATH);
+	await expect(seasonTabEmptyLine(page)).toBeVisible();
 	await expect(newSeason(page)).toBeVisible();
+	await expect(codeLink(page)).toBeVisible();
+	await expect(codeField(page)).toHaveCount(0);
 	await expect(phoneLogin(page)).toHaveCount(0);
 	await expect(kakaoLogin(page)).toHaveCount(0);
-	expect(pathOf(page)).toBe('/');
+	await expect(oneMethodNotice(page)).toHaveCount(0);
 }
 
 /** 처음 온 사람의 코드로 들어가기 화면: 코드 칸·"들어가기"·←, "새 시즌 만들기"·로그인 버튼 없음 */
@@ -173,6 +187,35 @@ export const LANDING_WATCH = `(() => {
 
 export async function landingSeen(page: Page): Promise<string[]> {
 	return page.evaluate(() => (window as unknown as { __landingSeen: string[] }).__landingSeen.slice());
+}
+
+/**
+ * 페이지보다 먼저 심는 감시: 대화 상자 밖에 코드로 들어가기 화면(7-1)의 칸("초대 코드" 라벨·aria-label)이나
+ * 주 버튼 "들어가기"가 DOM에 한 번이라도 생기면 적는다(MutationObserver). 보이지 않게 숨긴 것도 센다.
+ * 시즌 탭의 "코드로 들어가기" 버튼은 세지 않는다(이름이 "들어가기"와 정확히 같지 않다).
+ */
+export const CODE_SCREEN_WATCH = `(() => {
+	const seen = [];
+	Object.defineProperty(window, '__codeScreenSeen', { value: seen });
+	const norm = (s) => (s || '').replace(/\\s+/g, ' ').trim();
+	const scan = () => {
+		for (const el of document.querySelectorAll('input, textarea, label')) {
+			if (el.closest('[role="dialog"], dialog')) continue;
+			const n = el.tagName === 'LABEL' ? norm(el.textContent) : norm(el.getAttribute('aria-label'));
+			if (n === '초대 코드') seen.push('field:' + n);
+		}
+		for (const el of document.querySelectorAll('button, [role="button"]')) {
+			if (el.closest('[role="dialog"], dialog')) continue;
+			const n = norm(el.getAttribute('aria-label') || el.textContent);
+			if (n === '들어가기') seen.push('button:' + n);
+		}
+	};
+	new MutationObserver(scan).observe(document, { childList: true, subtree: true, characterData: true, attributes: true });
+	document.addEventListener('DOMContentLoaded', scan);
+})();`;
+
+export async function codeScreenSeen(page: Page): Promise<string[]> {
+	return page.evaluate(() => (window as unknown as { __codeScreenSeen: string[] }).__codeScreenSeen.slice());
 }
 
 /**

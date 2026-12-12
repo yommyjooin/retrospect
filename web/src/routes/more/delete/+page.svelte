@@ -42,7 +42,7 @@
 </svelte:head>
 
 {#if ready}
-	<DeleteAccount onquit={() => void goto(resolve('/'))} ondone={done} onunauthorized={unauthorized} />
+	<DeleteAccount onquit={() => void goto(resolve('/seasons'))} ondone={done} onunauthorized={unauthorized} />
 {:else}
 	<Loading label={seasonMessages.loading} background={SKY} />
 {/if}

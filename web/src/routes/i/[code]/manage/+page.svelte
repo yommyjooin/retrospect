@@ -65,7 +65,7 @@
 			{season}
 			onback={() => void goto(yard(season?.code ?? ''))}
 			onclosed={() => void goto(yard(season?.code ?? ''), { replaceState: true })}
-			ondeleted={() => void goto(resolve('/'), { replaceState: true })}
+			ondeleted={() => void goto(resolve('/seasons'), { replaceState: true })}
 			onunauthorized={unauthorized}
 		/>
 	{/key}

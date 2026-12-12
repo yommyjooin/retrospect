@@ -14,7 +14,7 @@ from typing import Any
 import httpx
 from sqlalchemy import text
 
-from tests.acceptance.support import assert_season_detail, instant
+from tests.acceptance.support import PAST_INTERVALS, assert_season_detail, instant
 from tests.acceptance.support_answers import AFTER, AnswerApi, Person
 
 __all__ = [
@@ -58,7 +58,7 @@ def season_ok(r: httpx.Response) -> dict[str, Any]:
     season = assert_season_detail(body["season"])
     reveal = instant(season["reveal_at"])
     assert instant(season["contribute_closes_at"]) == reveal - CLOSES
-    assert instant(season["past_season_at"]) == reveal + PAST
+    assert instant(season["past_season_at"]) == reveal + PAST_INTERVALS.get(season["id"], PAST)
     return season
 
 

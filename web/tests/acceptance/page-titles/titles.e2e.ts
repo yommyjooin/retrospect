@@ -3,6 +3,7 @@
 // 화면 이름은 docs/domain/glossary.md(마당, 계정 삭제)·flows 1(링크 오류 화면 1-4)·10(시즌 만들기, 시즌 관리)의 이름.
 // 서비스 이름은 미정(roadmap 5)이라 제목의 서비스 이름 부분은 보지 않는다. README "정한 약속".
 // 예외: `/`의 세 상태(웹 첫 주소 화면, 코드 화면, 세션 확인 중)는 제목 전체를 본다(flows 1-C "웹 첫 주소 화면의 탭 제목", C-234c 12-10).
+// 로그인한 사람의 `/`는 시즌 탭 `/seasons`로 바뀐다(#261 PM 정리 1). 시즌 탭 제목은 정확히 "시즌 · Retrospect"(#260 PM 정리 10).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi as installEntryApi } from '../flow-01/fake-api';
 import { installApi as installSeasonApi } from '../flow-04/fake-api';
@@ -30,6 +31,11 @@ const ROOT_TITLE = {
 	codeScreen: '코드로 들어가기 · Retrospect',
 	sessionCheck: 'Retrospect'
 } as const;
+
+/** 시즌 탭(`/seasons`)의 제목 전체(#260 PM 정리 10) */
+const SEASON_TAB_TITLE = '시즌 · Retrospect';
+
+const pathOf = (page: Page) => new URL(page.url()).pathname;
 
 /** 흐름 01·04 가짜 API의 시즌 이름. 제목 어디에도 없어야 한다 */
 const SEASON_TITLE = '우리들의 크리스마스';
@@ -90,12 +96,13 @@ test.describe('every screen has a document title', () => {
 		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_has_the_code_title', async ({ page }) => {
+	// #261 PM 정리 1: 로그인한 `/` → 시즌 탭
+	test('logged_in_root_ends_with_the_season_tab_title', async ({ page }) => {
 		await installLandingApi(page, { loggedIn: true });
 		await page.goto('/');
-		await expect(codeField(page)).toBeVisible();
-		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
+		await expect.poll(async () => (await page.title()).trim()).toBe(SEASON_TAB_TITLE);
+		await expect(codeField(page)).toHaveCount(0);
 	});
 
 	test('root_title_is_only_the_service_name_while_the_session_check_is_pending', async ({ page }) => {
@@ -217,30 +224,33 @@ test.describe('navigation announces the new screen title', () => {
 		await expectAnnounced(page, before, SCREEN.codeScreen);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('new_season_on_the_first_address_announces_the_season_create_title', async ({ page }) => {
+	// #261 PM 정리 1·3: "새 시즌 만들기"는 시즌 탭에만 있다. 로그인한 `/`가 시즌 탭으로 바뀐 뒤 누른다
+	test('new_season_on_the_season_tab_reached_from_root_announces_the_season_create_title', async ({ page }) => {
 		await installSeasonApi(page, { loggedIn: true });
 		await page.goto('/');
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
 		await expect(newSeasonEntry(page)).toBeVisible();
+		await expect.poll(async () => (await page.title()).trim()).toBe(SEASON_TAB_TITLE);
 		const before = await settledTitle(page);
 		await newSeasonEntry(page).click();
 		await expect(page.getByRole('heading', { name: '무엇을 돌아볼까요?', exact: true })).toBeVisible();
 		await expectAnnounced(page, before, SCREEN.seasonNew);
 	});
 
-	// 로그인한 사람의 `/`는 코드 화면 하나라 돌아올 화면이 정해져 있다. 임시, #261에서 시즌 탭으로 바뀜
+	// 로그인한 사람의 `/`는 시즌 탭(#261). 시즌 카드 → 마당 → 뒤로면 시즌 탭 제목을 다시 읽는다(`/`가 아니라 `/seasons`로 돌아온다)
 	test('going_back_announces_the_previous_screen_title_again', async ({ page }) => {
-		await installLandingApi(page, { loggedIn: true });
+		const api = await installSeasonApi(page, { loggedIn: true, seasons: [{ title: SEASON_TITLE }] });
 		await page.goto('/');
-		await expect(codeField(page)).toBeVisible();
-		await expect.poll(async () => (await page.title()).trim()).toBe(ROOT_TITLE.codeScreen);
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
+		await expect.poll(async () => (await page.title()).trim()).toBe(SEASON_TAB_TITLE);
 		const first = await settledTitle(page);
-		await codeField(page).pressSequentially('7K3MQ9TD');
-		await enterButton(page).click();
-		await expect(tree(page)).toBeVisible();
+		const yardPath = `/i/${api.season.invite_code}`;
+		// 카드는 링크 하나로 `/i/{코드}`(#260 PM 정리 5)
+		await page.locator('a[href*="/i/"]').first().click();
+		await expect.poll(() => pathOf(page)).toBe(yardPath);
 		const yard = await expectScreenTitle(page, SCREEN.yard);
 		await page.goBack();
-		await expect(codeField(page)).toBeVisible();
+		await expect.poll(() => pathOf(page)).toBe('/seasons');
 		await expect.poll(async () => (await page.title()).trim()).toBe(first);
 		await expect(announcer(page)).toHaveText(first);
 		expect(first).not.toBe(yard);

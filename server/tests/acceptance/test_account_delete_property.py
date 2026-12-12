@@ -109,6 +109,8 @@ def seed(url: str, plans: list[SeasonPlan], ids: dict[str, str]) -> Seeded:
                                 text=f"질문 {pos}",
                                 position=pos,
                                 answer_phase=phase,
+                                # #295: 공개 전 질문 행은 구역이 있어야 한다(CHECK).
+                                zone="present" if phase == BEFORE else None,
                             )
                         )
                         out.questions[qid] = sid

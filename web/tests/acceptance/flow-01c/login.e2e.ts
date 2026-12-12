@@ -1,6 +1,7 @@
-// 웹 첫 주소 화면의 번호 로그인: 시트가 번호 입력부터, 끝나면 같은 `/`의 코드로 들어가기 + "새 시즌 만들기" + 토스트,
-// 닉네임 짓기("이 이름으로 시작하기")와 ×, 시트 ×, 로그인 뒤 뒤로가기, 로그인한 사람의 `/`(한 프레임도 첫 화면 없음),
-// 다른 탭 로그인, 로그인 중 오류(4절 그대로).
+// 웹 첫 주소 화면의 번호 로그인: 시트가 번호 입력부터, 끝나면 시즌 탭(`/seasons`) + 토스트(#261),
+// 닉네임 짓기("이 이름으로 시작하기")와 ×(로그인된 채 시즌 탭), 시트 ×, 로그인 뒤 뒤로가기,
+// 로그인한 사람의 `/`(→ `/seasons` replace, 한 프레임도 첫 화면·코드 화면 없음, #261), 다른 탭 로그인, 로그인 중 오류(4절 그대로).
+// #261 기준: 이슈 #261 "PM 정리(12-11)" 1–6항.
 // 명세: docs/design/flows/01-entry.md 1-C 화면 순서 3·4·7, 분기표("번호 로그인 끝", "닉네임 짓기에서 ×", "로그인 시트 ×",
 // "로그인 끝난 뒤 브라우저 뒤로", "다른 탭에서 로그인", "문자 503·429·400, 확인 503"), "서버",
 // docs/product/requirements/landing.md 수용 기준 "로그인 뒤"·"오류", design/current/flow-01c-landing.md 3·4.
@@ -8,19 +9,19 @@ import { expect, test, type Page } from '@playwright/test';
 import { MY_NICKNAME, installApi } from './fake-api';
 import {
 	BROKEN_LINK,
+	CODE_SCREEN_WATCH,
 	LANDING_WATCH,
 	LOGGED_IN_TOAST,
 	NO_RESPONSE_LINE,
 	PHONE_DIGITS,
 	anyStatusText,
-	codeField,
+	codeScreenSeen,
 	dialog,
 	exactly,
 	expectLanding,
-	expectSignedInCodeScreen,
+	expectSeasonTab,
 	landingSeen,
 	leaveWithName,
-	newSeason,
 	nicknameField,
 	otpField,
 	pathOf,
@@ -57,30 +58,32 @@ test.describe('phone login from the first address', () => {
 		expect(pathOf(page)).toBe('/');
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('login_with_nickname_stays_on_root_and_shows_code_screen_with_new_season', async ({ page }) => {
+	// #261 PM 정리 2: 로그인 끝 → 시즌 탭
+	test('login_with_nickname_ends_on_the_season_tab', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		await page.goto('/');
 		await phoneLoginFromLanding(page, api);
 		await expect(dialog(page)).toHaveCount(0);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(nicknameField(page)).toHaveCount(0);
 		expect(api.callsTo('POST /me/profile')).toHaveLength(0);
 		// /seasons/new로 보내지 않는다(❓Q1-211b 추천 B)
 		await page.waitForTimeout(800);
-		expect(pathOf(page)).toBe('/');
+		expect(pathOf(page)).toBe('/seasons');
 	});
 
-	test('login_shows_exactly_one_logged_in_toast', async ({ page }) => {
+	// #261 PM 정리 2: 토스트는 화면이 시즌 탭으로 바뀐 뒤 보인다(12-10 #277 방식)
+	test('login_shows_exactly_one_logged_in_toast_on_the_season_tab', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		await page.goto('/');
 		await phoneLoginFromLanding(page, api);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 		await expect(anyStatusText(page)).toHaveCount(1);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('new_account_names_itself_with_start_button_then_code_screen_and_toast', async ({ page }) => {
+	// #261 PM 정리 2: 닉네임 짓기 포함 로그인 끝 → 시즌 탭 + 토스트
+	test('new_account_names_itself_with_start_button_then_season_tab_and_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto('/');
 		await phoneLoginFromLanding(page, api);
@@ -90,7 +93,7 @@ test.describe('phone login from the first address', () => {
 		await nicknameField(page).fill('귤껍질');
 		await startWithName(page).click();
 		await expect(nicknameField(page)).toHaveCount(0);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 		await expect(anyStatusText(page)).toHaveCount(1);
 		expect(api.callsTo('POST /me/profile')).toHaveLength(1);
@@ -105,15 +108,15 @@ test.describe('phone login from the first address', () => {
 		await expect(startWithName(page)).toBeVisible();
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('closing_nickname_naming_keeps_the_login_and_shows_code_screen_without_toast', async ({ page }) => {
+	// #261 PM 정리 2: 닉네임 짓기 × → 로그인된 채 시즌 탭. 토스트는 #211 때와 같은 규칙(없음)
+	test('closing_nickname_naming_keeps_the_login_and_goes_to_the_season_tab_without_toast', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto('/');
 		await phoneLoginFromLanding(page, api);
 		await expect(nicknameField(page)).toBeVisible();
 		await sheetClose(dialog(page)).click();
 		await expect(dialog(page)).toHaveCount(0);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(1_000);
 		await expect(anyStatusText(page)).toHaveCount(0);
 		expect(api.loggedIn).toBe(true);
@@ -142,14 +145,14 @@ test.describe('phone login from the first address', () => {
 		await expectLanding(page);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
+	// 1-C 분기표 "로그인 끝난 뒤 브라우저 뒤로": `/` 앞 페이지로 간다. #261 뒤에는 시즌 탭에서 뒤로(README 모호한 점 10)
 	test('browser_back_after_login_does_not_reopen_the_login_sheet_or_code_step', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		// `/` 앞 페이지를 하나 둔다
 		await page.goto(BROKEN_LINK);
 		await page.goto('/');
 		await phoneLoginFromLanding(page, api);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.goBack();
 		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
 		await page.waitForTimeout(500);
@@ -160,7 +163,6 @@ test.describe('phone login from the first address', () => {
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
 	test('browser_back_after_nickname_naming_does_not_reopen_any_login_step', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await page.goto(BROKEN_LINK);
@@ -168,7 +170,7 @@ test.describe('phone login from the first address', () => {
 		await phoneLoginFromLanding(page, api);
 		await nicknameField(page).fill('귤껍질');
 		await startWithName(page).click();
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.goBack();
 		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
 		await page.waitForTimeout(500);
@@ -178,62 +180,78 @@ test.describe('phone login from the first address', () => {
 	});
 });
 
+// #261 PM 정리 1: 로그인한 사람의 `/` → `/seasons`(replace). 세션 확인 중에는 밤하늘 바탕만이고,
+// 웹 첫 주소 화면과 코드 화면을 한 프레임도 그리지 않는다.
 test.describe('logged-in visitor opens root', () => {
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_never_draws_the_landing_even_for_one_frame', async ({ page }) => {
+	test('logged_in_root_goes_to_the_season_tab_and_never_draws_the_landing_or_code_screen', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		// 세션 확인을 늦춰 깜빡일 틈을 넓힌다
 		api.on('GET /auth/me', () => ({ status: 200, body: { user: api.user() }, delayMs: 600 }));
 		await page.addInitScript(LANDING_WATCH);
+		await page.addInitScript(CODE_SCREEN_WATCH);
 		await page.goto('/');
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(500);
 		expect(await landingSeen(page)).toEqual([]);
+		expect(await codeScreenSeen(page)).toEqual([]);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_without_nickname_never_draws_the_landing', async ({ page }) => {
+	test('logged_in_root_without_nickname_goes_to_the_season_tab_and_never_draws_the_landing', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true, nickname: null });
 		api.on('GET /auth/me', () => ({ status: 200, body: { user: api.user() }, delayMs: 600 }));
 		await page.addInitScript(LANDING_WATCH);
+		await page.addInitScript(CODE_SCREEN_WATCH);
 		await page.goto('/');
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
+		// 닉네임 짓기를 먼저 띄우지 않는다(1-C 분기표 "로그인한 사람 × 닉네임 짓기 전")
+		await expect(nicknameField(page)).toHaveCount(0);
 		await page.waitForTimeout(500);
 		expect(await landingSeen(page)).toEqual([]);
+		expect(await codeScreenSeen(page)).toEqual([]);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_shows_code_screen_with_new_season_and_no_toast', async ({ page }) => {
+	test('logged_in_root_goes_to_the_season_tab_without_toast', async ({ page }) => {
 		await installApi(page, { loggedIn: true });
 		await page.goto('/');
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(800);
 		await expect(anyStatusText(page)).toHaveCount(0);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('logged_in_root_does_not_ask_for_the_season_list', async ({ page }) => {
+	test('logged_in_root_replaces_root_so_browser_back_skips_it', async ({ page }) => {
+		await installApi(page, { loggedIn: true });
+		// `/` 앞 페이지를 하나 둔다
+		await page.goto(BROKEN_LINK);
+		await page.goto('/');
+		await expectSeasonTab(page);
+		await page.goBack();
+		// 기록에 `/`가 없다: 한 번 뒤로면 `/` 앞 페이지
+		await expect.poll(() => pathOf(page)).toBe(BROKEN_LINK);
+		await page.waitForTimeout(500);
+		expect(pathOf(page)).toBe(BROKEN_LINK);
+	});
+
+	test('logged_in_root_asks_for_the_season_list_and_opens_no_invite', async ({ page }) => {
 		const api = await installApi(page, { loggedIn: true });
 		await page.goto('/');
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(1_000);
-		expect(api.callsTo('GET /seasons')).toHaveLength(0);
+		expect(api.callsTo('GET /seasons').length).toBeGreaterThan(0);
 		expect(api.apiKeys().filter((k) => k.includes('/invites/'))).toEqual([]);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
 	test('logged_in_root_does_not_send_to_seasons_new', async ({ page }) => {
 		await installApi(page, { loggedIn: true, nickname: MY_NICKNAME });
 		await page.goto('/');
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await page.waitForTimeout(1_500);
-		expect(pathOf(page)).toBe('/');
+		expect(pathOf(page)).toBe('/seasons');
 	});
 });
 
 test.describe('login in another tab', () => {
-	// 임시, #261에서 시즌 탭으로 바뀜
-	test('login_in_another_tab_turns_this_landing_into_the_code_screen_and_closes_the_sheet', async ({ context }) => {
+	// 1-C 분기표 "다른 탭에서 로그인": 이 탭이 로그인한 사람의 `/`로 바뀐다 = #261 뒤 시즌 탭(PM 정리 1, README 정함 6)
+	test('login_in_another_tab_turns_this_landing_into_the_season_tab_and_closes_the_sheet', async ({ context }) => {
 		const api = await installApi(context, { isNewUser: false });
 		const a = await context.newPage();
 		await a.goto('/');
@@ -242,14 +260,11 @@ test.describe('login in another tab', () => {
 		const b = await context.newPage();
 		await b.goto('/');
 		await phoneLoginFromLanding(b, api);
-		await expectSignedInCodeScreen(b);
-		// 탭 A: 열린 로그인 시트가 닫히고 코드로 들어가기 화면 + "새 시즌 만들기", 토스트 없음
+		await expectSeasonTab(b);
+		// 탭 A: 열린 로그인 시트가 닫히고 시즌 탭, 토스트 없음
 		await expect(dialog(a)).toHaveCount(0);
-		await expect(codeField(a)).toBeVisible();
-		await expect(newSeason(a)).toBeVisible();
-		await expect(phoneLogin(a)).toHaveCount(0);
+		await expectSeasonTab(a);
 		await expect(anyStatusText(a)).toHaveCount(0);
-		expect(pathOf(a)).toBe('/');
 	});
 });
 
@@ -315,7 +330,6 @@ test.describe('login errors from the first address keep the section 4 rules', ()
 		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(1);
 	});
 
-	// 임시, #261에서 시즌 탭으로 바뀜
 	test('confirm_again_sends_the_same_phone_and_code_once_without_a_new_text_then_logs_in', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: false });
 		let fails = 1;
@@ -334,9 +348,9 @@ test.describe('login errors from the first address keep the section 4 rules', ()
 		expect((again?.body as { code?: unknown }).code).toBe(api.otp);
 		// 다시 확인은 문자를 보내지 않는다
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
-		// 성공은 평소와 같다: 시트가 닫히고 `/` 코드 화면 + 토스트
+		// 성공은 평소와 같다: 시트가 닫히고 시즌 탭 + 토스트(#261)
 		await expect(dialog(page)).toHaveCount(0);
-		await expectSignedInCodeScreen(page);
+		await expectSeasonTab(page);
 		await expect(statusWith(page, exactly(LOGGED_IN_TOAST))).toBeVisible();
 		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(2);
 	});

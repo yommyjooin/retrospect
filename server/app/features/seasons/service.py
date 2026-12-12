@@ -23,15 +23,19 @@ import uuid
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, fields, replace
 from datetime import UTC, datetime, timedelta, timezone
+from itertools import pairwise
 from typing import Any, Final
 
 from sqlalchemy import (
+    ARRAY,
     Boolean,
     ColumnElement,
+    Integer,
     Select,
     SQLColumnExpression,
     Uuid,
     and_,
+    bindparam,
     case,
     exists,
     func,
@@ -42,6 +46,7 @@ from sqlalchemy import (
     select,
     update,
 )
+from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
@@ -82,6 +87,15 @@ _BEFORE_REVEAL: Final = "before_reveal"
 AFTER_REVEAL: Final = "after_reveal"
 _ANSWER_PHASES: Final = (_BEFORE_REVEAL, AFTER_REVEAL)
 
+# 질문 구역 (#295, 0017). 순서가 구역 순위다.
+_ZONES: Final = ("past", "present", "future")
+_PRESENT: Final = "present"
+_ZONE_RANK: Final = {zone: rank for rank, zone in enumerate(_ZONES)}
+_PAST_INTERVAL_MIN: Final = timedelta(days=1)
+_PAST_INTERVAL_MAX: Final = timedelta(days=90)
+_PAST_INTERVAL_DEFAULT: Final = timedelta(days=14)
+_CHANGE_PAST_MIN_AHEAD: Final = timedelta(hours=1)
+
 # 질문 상태 (#280, 0016).
 _VISIBLE: Final = "visible"
 _ARCHIVED: Final = "archived"
@@ -112,6 +126,7 @@ class _NewQuestion:
 
     text: str
     answer_phase: str = _BEFORE_REVEAL
+    zone: str | None = _PRESENT  # 공개 뒤 질문은 None
 
 
 @dataclass(frozen=True)
@@ -148,6 +163,7 @@ class _QuestionView:
     # #280. `state`는 "visible"·"archived"·"deleted". `has_answers`는 `SeasonDetail`용으로만 읽는다.
     state: str = _VISIBLE
     has_answers: bool = False
+    zone: str | None = _PRESENT  # #295: 공개 뒤 질문은 None
 
 
 @dataclass(frozen=True)
@@ -166,6 +182,7 @@ class SeasonView:
     question_set: str = _CUSTOM
     closed: bool = False  # #280: `closed_at`이 있다
     others_answered: bool = False  # #280: 남의 답 행이 있다(`SeasonDetail`용으로만 읽는다)
+    past_season_interval: timedelta = _PAST_INTERVAL_DEFAULT  # #330
 
     @property
     def shown_invite_code(self) -> str:
@@ -192,7 +209,9 @@ def _parse_theme(raw: object) -> tuple[bool, str | None]:
 
 
 def _parse_question(item: object) -> _NewQuestion | None:
-    """문자열(공개 전 질문) 또는 `{"text": str, "answer_phase": ...}` 객체. 다른 키는 무시한다."""
+    """문자열(공개 전 질문, 구역 "present") 또는 `{"text", "answer_phase", "zone"}` 객체. 다른 키는
+    무시한다. 공개 전 질문의 `zone`은 없음·null이면 "present", 구역 값이 아니면 None(#295). 공개 뒤
+    질문의 `zone`은 무시하고 저장값은 None이다."""
     if isinstance(item, str):
         text = clean_text(item, _QUESTION_MAX)
         return None if text is None else _NewQuestion(text)
@@ -203,7 +222,24 @@ def _parse_question(item: object) -> _NewQuestion | None:
     # `in` 비교는 `True == 1` 같은 타입 섞임이 없도록 문자열인지 먼저 본다.
     if text is None or not isinstance(phase, str) or phase not in _ANSWER_PHASES:
         return None
-    return _NewQuestion(text, phase)
+    if phase == AFTER_REVEAL:
+        return _NewQuestion(text, phase, None)
+    raw_zone = item.get("zone")
+    if raw_zone is None:
+        return _NewQuestion(text, phase, _PRESENT)
+    zone = _parse_zone(raw_zone)
+    return None if zone is None else _NewQuestion(text, phase, zone)
+
+
+def _parse_zone(raw: object) -> str | None:
+    """구역 값(`"past"`, `"present"`, `"future"`)이면 그 값, 아니면 None(`null` 포함)."""
+    return raw if isinstance(raw, str) and raw in _ZONE_RANK else None
+
+
+def _zones_in_order(questions: Sequence[_NewQuestion]) -> bool:
+    """공개 전 질문을 배열 순서대로 늘어놓았을 때 구역 순위가 줄지 않는다(공개 뒤 질문은 뺀다)."""
+    ranks = [_ZONE_RANK[str(q.zone)] for q in questions if q.answer_phase == _BEFORE_REVEAL]
+    return all(a <= b for a, b in pairwise(ranks))
 
 
 def _parse_questions(raw: object) -> tuple[_NewQuestion, ...] | None:
@@ -216,7 +252,7 @@ def _parse_questions(raw: object) -> tuple[_NewQuestion, ...] | None:
         return None
     if all(q.answer_phase != _BEFORE_REVEAL for q in questions):
         return None
-    return questions
+    return questions if _zones_in_order(questions) else None
 
 
 def _parse_reveal_at(raw: object) -> datetime | None:
@@ -356,7 +392,7 @@ async def create_season(
         return CodesExhausted()
 
     questions = tuple(
-        _QuestionView(uuid.uuid4(), position, q.text, q.answer_phase)
+        _QuestionView(uuid.uuid4(), position, q.text, q.answer_phase, zone=q.zone)
         for position, q in enumerate(new.questions, start=1)
     )
     await session.execute(
@@ -368,6 +404,7 @@ async def create_season(
                     "text": q.text,
                     "position": q.position,
                     "answer_phase": q.answer_phase,
+                    "zone": q.zone,
                 }
                 for q in questions
             ]
@@ -445,6 +482,7 @@ def _question_rows(
         text.label("text"),
         Question.answer_phase,
         Question.state,
+        Question.zone,
     ]
     if flags:
         columns.append(exists().where(Answer.question_id == Question.id).label("has_answers"))
@@ -469,6 +507,7 @@ def _question_view(row: Any) -> _QuestionView:
         row.answer_phase,
         row.state,
         bool(getattr(row, "has_answers", False)),
+        row.zone,
     )
 
 
@@ -511,6 +550,7 @@ def _view_row(s: Season, questions: tuple[_QuestionView, ...], others: bool) -> 
         question_set=s.question_set,
         closed=s.closed_at is not None,
         others_answered=others,
+        past_season_interval=s.past_season_interval,
     )
 
 
@@ -524,10 +564,11 @@ class _ListedSeason(SeasonView):
 
 
 def _stage_of(season: Season, now: datetime) -> str:
-    """시즌 단계: 공개가 아니면 `before_reveal`, 공개 뒤 14일 안이면 `revealed`, 그 뒤 `past`."""
+    """시즌 단계: 공개가 아니면 `before_reveal`, 전환 시각(#330) 전이면 `revealed`, 그 뒤 `past`."""
     if not rules.is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at):
         return _STAGE_BEFORE_REVEAL
-    return _STAGE_REVEALED if now < rules.past_season_at(season.reveal_at) else _STAGE_PAST
+    past_at = rules.past_season_at(season.reveal_at, season.past_season_interval)
+    return _STAGE_REVEALED if now < past_at else _STAGE_PAST
 
 
 def _listed_ids(user_id: uuid.UUID) -> Select[tuple[uuid.UUID]]:
@@ -721,7 +762,8 @@ class _Open:
 
     @property
     def past(self) -> bool:
-        return rules.is_past_season(self.season.reveal_at, self.now)
+        s = self.season
+        return rules.is_past_season(s.reveal_at, self.now, interval=s.past_season_interval)
 
     @property
     def closed(self) -> bool:
@@ -744,6 +786,7 @@ class _Open:
                 question_set=s.question_set,
                 closed=self.closed,
                 others_answered=self.others_answered,
+                past_season_interval=s.past_season_interval,
             ),
             **changes,
         )
@@ -847,6 +890,40 @@ async def change_reveal_at(
     return ctx.view(reveal_at=new)
 
 
+async def change_past_season_at(
+    session: AsyncSession,
+    owner_id: uuid.UUID,
+    season_id: uuid.UUID | None,
+    body: Mapping[str, Any] | None,
+    clock: Clock,
+) -> SeasonView | Refused:
+    """`PUT /seasons/{season_id}/past-season-at`(#330)의 검사 2-7과 저장. 인증(1)은 호출자가 했다.
+
+    검사 순서: 404 → 지난 시즌 `season_past` → 본문 `invalid_body` → 형식·범위(공개일 + 1~90일)·
+    "지금 + 1시간 이후" `invalid_past_season_at`. 저장하는 것은 시각이 아니라 간격
+    (`new - reveal_at`)이다.
+    `reveal_at`·간격은 시즌 행을 잠근 뒤 읽은 값이라 같은 시즌의 공개일 바꾸기와 줄을 선다.
+    """
+    ctx = await _open(session, owner_id, season_id, clock)
+    if isinstance(ctx, Refused):
+        return ctx
+    if ctx.past:
+        return Refused("season_past")
+    if body is None:
+        return Refused("invalid_body")
+    new = _parse_reveal_at(body.get("past_season_at"))
+    if new is None:
+        return Refused("invalid_past_season_at")
+    reveal_at = ctx.season.reveal_at
+    interval = new - reveal_at
+    if not _PAST_INTERVAL_MIN <= interval <= _PAST_INTERVAL_MAX:
+        return Refused("invalid_past_season_at")
+    if new < ctx.now + _CHANGE_PAST_MIN_AHEAD:
+        return Refused("invalid_past_season_at")
+    await _set(session, ctx.season.id, past_season_interval=interval)
+    return ctx.view(past_season_interval=interval)
+
+
 async def change_visibility(
     session: AsyncSession,
     owner_id: uuid.UUID,
@@ -914,6 +991,96 @@ async def rename_season(
     return ctx.view(title=title)
 
 
+# ---------------------------------------------------------------- 질문 자리 (#295)
+#
+# 자리 계산은 순수 함수(DB 없음)이고, 모두 "그 시즌의 모든 질문 행(어느 상태든)을 `position` 순서로
+# 늘어놓은 목록"을 받아 새 목록을 돌려준다. 새 `position`은 목록 순서대로 1..N이다(불변식 1).
+# 규칙의 원본은 계약 "질문 구역과 순서 (#295)"다. 새 공개 이름을 만들지 않으려고 `rules.py`가 아니라
+# 이 모듈의 `_` 이름으로 둔다(`tests/unit/`이 표로 돌린다).
+
+
+def _before_rows(rows: Sequence[_QuestionView]) -> list[_QuestionView]:
+    return [q for q in rows if q.answer_phase == _BEFORE_REVEAL]
+
+
+def _rank(q: _QuestionView) -> int:
+    return _ZONE_RANK[str(q.zone)]
+
+
+def _inserted_at_zone_end(
+    rows: Sequence[_QuestionView], target: _QuestionView
+) -> list[_QuestionView]:
+    """`target`(새 `zone`이 든 것)을 뺀 `rows` 안에서 `target.zone`의 끝 자리에 넣은 목록.
+
+    끝 자리: 구역 순위가 `target.zone` 이하인 공개 전 질문이 있으면 그중 마지막 행의 바로 뒤. 없으면
+    공개 전 질문의 첫 행 바로 앞. 공개 전 질문이 없으면 맨 앞.
+    """
+    others = [q for q in rows if q.id != target.id]
+    before = _before_rows(others)
+    reach = [q for q in before if _rank(q) <= _rank(target)]
+    if reach:
+        at = others.index(reach[-1]) + 1
+    elif before:
+        at = others.index(before[0])
+    else:
+        at = 0
+    return [*others[:at], target, *others[at:]]
+
+
+def _zone_list(rows: Sequence[_QuestionView], zone: str | None) -> list[_QuestionView]:
+    """구역 목록: 그 구역의 보이는 공개 전 질문, `position` 순서."""
+    return [q for q in _before_rows(rows) if q.zone == zone and q.state == _VISIBLE]
+
+
+def _moved_within_zone(
+    rows: Sequence[_QuestionView], target: _QuestionView, zone_index: int
+) -> list[_QuestionView]:
+    """구역 목록에서 `target`이 `zone_index`번째(1부터)가 되게 옮긴 목록. 이미 그 자리면 그대로.
+
+    `zone_index` ≤ n-1이면 (target을 뺀 구역 목록의) `zone_index`번째 행 바로 앞, n이면 마지막 행
+    바로 뒤. 보관한 질문은 자기 이웃 사이를 지킨다(다른 행끼리 상대 순서는 바뀌지 않는다).
+    """
+    zone_rows = _zone_list(rows, target.zone)
+    if zone_rows.index(target) + 1 == zone_index:
+        return list(rows)
+    others = [q for q in rows if q.id != target.id]
+    rest = [q for q in zone_rows if q.id != target.id]
+    if zone_index <= len(rest):
+        at = others.index(rest[zone_index - 1])
+    else:
+        at = others.index(rest[-1]) + 1
+    return [*others[:at], target, *others[at:]]
+
+
+def _numbered(order: Sequence[_QuestionView]) -> tuple[_QuestionView, ...]:
+    """목록 순서대로 `position` 1..N을 붙인다."""
+    return tuple(replace(q, position=i) for i, q in enumerate(order, start=1))
+
+
+_RENUMBER: Final = sql_text(
+    "UPDATE questions q SET position = v.pos "
+    "FROM unnest(:ids, :pos) AS v(id, pos) "
+    "WHERE q.id = v.id AND q.position IS DISTINCT FROM v.pos"
+).bindparams(bindparam("ids", type_=ARRAY(Uuid)), bindparam("pos", type_=ARRAY(Integer)))
+
+
+async def _renumber(
+    session: AsyncSession, before: Sequence[_QuestionView], after: Sequence[_QuestionView]
+) -> None:
+    """`before`에 있던 행 중 `position`이 바뀐 것만 한 문장으로 쓴다(바뀐 것이 없으면 쓰지 않는다).
+
+    `uq_questions_season_id_position`이 `DEFERRABLE INITIALLY IMMEDIATE`라 검사는 문장 끝에 한다:
+    문장 안에서 `position`이 서로 겹쳐도 막히지 않는다(0017). 호출자가 시즌 행을 `FOR UPDATE`로
+    잠근 뒤에만 부른다(같은 시즌의 다른 요청과 `position`을 두고 겹치지 않는다).
+    """
+    old = {q.id: q.position for q in before}
+    changed = [q for q in after if q.id in old and old[q.id] != q.position]
+    if changed:
+        await session.execute(
+            _RENUMBER, {"ids": [q.id for q in changed], "pos": [q.position for q in changed]}
+        )
+
+
 async def add_question(
     session: AsyncSession,
     owner_id: uuid.UUID,
@@ -934,23 +1101,32 @@ async def add_question(
     text = _parse_question_text(body.get("text"))
     if text is None:
         return Refused("invalid_question_text")
+    raw_zone = body.get("zone")
+    zone = _PRESENT if raw_zone is None else _parse_zone(raw_zone)
+    if zone is None:
+        return Refused("invalid_zone")
     if _same_text_exists(ctx, text):
         return Refused("duplicate_question")
     top = max((q.position for q in ctx.questions), default=0)
     if len(ctx.visible_before()) >= _BEFORE_REVEAL_MAX or top >= _POSITION_MAX:
         return Refused("too_many_questions")
-    added = _QuestionView(uuid.uuid4(), top + 1, text, _BEFORE_REVEAL, _VISIBLE, False)
+    added = _QuestionView(uuid.uuid4(), 0, text, _BEFORE_REVEAL, _VISIBLE, False, zone)
+    after = _numbered(_inserted_at_zone_end(ctx.questions, added))
+    # 뒤 행을 먼저 밀고(한 문장) 새 행을 넣는다. 새 행의 자리는 밀린 뒤에 비어 있다.
+    await _renumber(session, ctx.questions, after)
+    placed = next(q for q in after if q.id == added.id)
     await session.execute(
         pg_insert(Question).values(
-            id=added.id,
+            id=placed.id,
             season_id=ctx.season.id,
             text=text,
-            position=added.position,
+            position=placed.position,
             answer_phase=_BEFORE_REVEAL,
             state=_VISIBLE,
+            zone=zone,
         )
     )
-    return replace(ctx, questions=(*ctx.questions, added)).view()
+    return replace(ctx, questions=after).view()
 
 
 def _find_question(ctx: _Open, question_id: uuid.UUID | None) -> _QuestionView | None:
@@ -1008,6 +1184,78 @@ def _text_change_problem(ctx: _Open, q: _QuestionView, raw: object) -> str | Non
     return None
 
 
+_QUESTION_KEYS: Final = ("text", "archived", "zone", "zone_index")
+# 키 묶음(`_QUESTION_KEYS` 중 요청에 있는 것)이 정확히 이 다섯 중 하나여야 한다(계약).
+_QUESTION_BUNDLES: Final = (
+    frozenset({"text"}),
+    frozenset({"archived"}),
+    frozenset({"zone"}),
+    frozenset({"text", "zone"}),
+    frozenset({"zone_index"}),
+)
+
+
+def _zone_change_problem(ctx: _Open, q: _QuestionView, *, with_text: bool) -> str | None:
+    """구역 바꾸기·순서 바꾸기의 앞쪽 검사(계약 ②~⑤). `with_text`(`{"text","zone"}`)면 답이 달린
+    질문도 `question_locked`다(Q5-4 글 잠금). `{"zone"}`·`{"zone_index"}`는 답이 있어도 받는다."""
+    if ctx.revealed:
+        return "season_revealed"
+    if ctx.closed:
+        return "season_closed"
+    if q.answer_phase == AFTER_REVEAL:
+        return "reveal_question"
+    if q.state == _ARCHIVED or (with_text and q.has_answers):
+        return "question_locked"
+    return None
+
+
+async def _change_zone(
+    session: AsyncSession, ctx: _Open, q: _QuestionView, body: Mapping[str, Any]
+) -> SeasonView | Refused:
+    """`{"zone"}`, `{"text", "zone"}`: 구역 바꾸기. 글과 구역을 한 문장으로 쓴다."""
+    with_text = "text" in body
+    problem = _zone_change_problem(ctx, q, with_text=with_text)
+    if problem is not None:
+        return Refused(problem)
+    text = None
+    if with_text:
+        text = _parse_question_text(body["text"])
+        if text is None:
+            return Refused("invalid_question_text")
+    zone = _parse_zone(body["zone"])
+    if zone is None:
+        return Refused("invalid_zone")
+    if text is not None and _same_text_exists(ctx, text, except_id=q.id):
+        return Refused("duplicate_question")
+    values: dict[str, Any] = {} if zone == q.zone else {"zone": zone}
+    if text is not None and text != q.text:
+        values["text"] = text
+    moved = replace(q, zone=zone, text=q.text if text is None else text)
+    # 같은 구역이면 자리는 그대로다(맨 끝으로 가지 않는다).
+    order = list(ctx.questions) if zone == q.zone else _inserted_at_zone_end(ctx.questions, moved)
+    after = _numbered([moved if x.id == q.id else x for x in order])
+    if values:
+        await _set_question(session, q.id, **values)
+    await _renumber(session, ctx.questions, after)
+    return replace(ctx, questions=after).view()
+
+
+async def _change_zone_index(
+    session: AsyncSession, ctx: _Open, q: _QuestionView, raw: object
+) -> SeasonView | Refused:
+    """`{"zone_index"}`: 구역 안에서 순서 바꾸기."""
+    problem = _zone_change_problem(ctx, q, with_text=False)
+    if problem is not None:
+        return Refused(problem)
+    size = len(_zone_list(ctx.questions, q.zone))
+    # `bool`은 `int`의 하위 형이라 따로 뺀다. `1.0`·문자열·`null`은 JSON 정수가 아니다.
+    if not isinstance(raw, int) or isinstance(raw, bool) or not 1 <= raw <= size:
+        return Refused("invalid_zone_index")
+    after = _numbered(_moved_within_zone(ctx.questions, q, raw))
+    await _renumber(session, ctx.questions, after)
+    return replace(ctx, questions=after).view()
+
+
 async def change_question(
     session: AsyncSession,
     owner_id: uuid.UUID,
@@ -1016,16 +1264,21 @@ async def change_question(
     body: Mapping[str, Any] | None,
     clock: Clock,
 ) -> SeasonView | Refused:
-    """`PATCH /seasons/{season_id}/questions/{question_id}`: 글 고치기, 보관, 다시 보이기."""
+    """`PATCH /seasons/{season_id}/questions/{question_id}`: 글 고치기, 보관, 다시 보이기, 구역
+    바꾸기, 구역 안 순서 바꾸기(#295)."""
     ctx = await _open(session, owner_id, season_id, clock)
     if isinstance(ctx, Refused):
         return ctx
     q = _find_question(ctx, question_id)
     if q is None:
         return Refused("not_found")
-    # ① 본문: `text`, `archived` 중 정확히 하나. `archived`는 JSON 불리언.
-    if body is None or ("text" in body) == ("archived" in body):
+    # ① 본문: 키 묶음이 `_QUESTION_BUNDLES` 중 하나. `archived`는 JSON 불리언.
+    if body is None or frozenset(k for k in _QUESTION_KEYS if k in body) not in _QUESTION_BUNDLES:
         return Refused("invalid_body")
+    if "zone_index" in body:
+        return await _change_zone_index(session, ctx, q, body["zone_index"])
+    if "zone" in body:
+        return await _change_zone(session, ctx, q, body)
     if "text" in body:
         problem = _text_change_problem(ctx, q, body["text"])
         if problem is not None:

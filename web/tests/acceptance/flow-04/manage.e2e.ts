@@ -336,6 +336,21 @@ test.describe('closing and deleting the season', () => {
 		await expect(anyStatusText(page).first()).toBeVisible();
 	});
 
+	// 10-C 화면 순서 3 "지우기 → 시즌 탭, 토스트", #261 PM 정리 4: `/`가 아니라 시즌 탭 `/seasons`로
+	test('deleting_the_season_ends_on_the_season_tab_with_a_toast', async ({ page }) => {
+		const api = await openManage(page, {});
+		await deleteSeason(page).click();
+		await dialog(page).getByRole('button', { name: '지우기', exact: true }).click();
+		await expect.poll(() => api.callsTo('DELETE /seasons/{id}').length).toBe(1);
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/seasons');
+		await expect(anyStatusText(page).first()).toBeVisible();
+		// 웹 첫 주소 화면·코드 화면이 아니다
+		await expect(page.getByLabel('초대 코드', { exact: true })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toHaveCount(0);
+		await page.waitForTimeout(800);
+		expect(new URL(page.url()).pathname).toBe('/seasons');
+	});
+
 	test('someone_answering_while_deleting_turns_it_into_the_close_confirmation', async ({ page }) => {
 		const api = await openManage(page, {});
 		api.on('DELETE /seasons/{id}', () => ({ status: 409, body: { error: 'others_answered' } }));
