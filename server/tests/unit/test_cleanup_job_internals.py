@@ -77,7 +77,7 @@ async def test_bad_batch_size_raises_before_any_sql(bad: Any) -> None:
 async def test_naive_clock_raises_before_any_sql() -> None:
     log: list[str] = []
     with pytest.raises(ValueError):
-        await cleanup.run_cleanup(_maker(log, []), lambda: datetime(2031, 6, 1))
+        await cleanup.run_cleanup(_maker(log, []), lambda: datetime(2031, 6, 1))  # noqa: DTZ001
     assert log == []
 
 
