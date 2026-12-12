@@ -19,7 +19,7 @@
 
 	afterNavigate((nav) => {
 		if (nav.from?.url.pathname !== nav.to?.url.pathname) {
-			fromMore = nav.from?.url.pathname === resolve('/more');
+			fromMore = nav.from?.url.pathname === resolve('/more') && !page.state.sheet;
 		}
 	});
 
@@ -62,7 +62,8 @@
 
 	function unauthorized() {
 		markLoggedOut();
-		replaceScreen('/');
+		if (fromMore) leave();
+		else replaceScreen('/');
 	}
 </script>
 
@@ -71,7 +72,7 @@
 </svelte:head>
 
 {#if ready}
-	<NicknameChange directEntry={!fromMore} onleave={leave} onunauthorized={unauthorized} />
+	<NicknameChange onleave={leave} onunauthorized={unauthorized} />
 {:else}
 	<Loading label={diaryMessages.loading} background="var(--paper)" />
 {/if}

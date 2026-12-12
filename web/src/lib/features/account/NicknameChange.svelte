@@ -11,7 +11,8 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { goto, pushState } from '$app/navigation';
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
 		auth,
@@ -32,15 +33,13 @@
 	import { nicknameMessages as m } from './nickname-messages';
 
 	type Props = {
-		/** 주소로 바로 열면 확인 시트를 일반 방문 기록으로 쌓는다 */
-		directEntry: boolean;
 		/** 확인 시트와 바꾸기 화면을 닫고 더보기로 돌아간다 */
 		onleave: () => void;
 		/** 세션이 끝났다(401) */
 		onunauthorized: () => void;
 	};
 
-	let { directEntry, onleave, onunauthorized }: Props = $props();
+	let { onleave, onunauthorized }: Props = $props();
 
 	const SHEET_ID = 'nickname-confirm';
 
@@ -57,6 +56,7 @@
 	let sending = $state(false);
 	let active = true;
 	let leftConfirmation = false;
+	let openedConfirmation = $state(false);
 	/** 겹침 뒤 제안을 받는 중 */
 	let suggesting = $state(false);
 
@@ -66,7 +66,7 @@
 		loading ? undefined : changeableAt === null ? m.change.lineOpen : m.change.lineLocked(formatWhen(changeableAt))
 	);
 	const sameAsCurrent = $derived(text === current);
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !loading && !sameAsCurrent);
+	const sheetOpen = $derived(openedConfirmation && page.state.sheet?.id === SHEET_ID && !sameAsCurrent);
 
 	type ToastView = { text: string; key: number; action?: { label: string; onclick: () => void } };
 	let toast = $state<ToastView | null>(null);
@@ -138,8 +138,13 @@
 			return;
 		}
 		const state = { sheet: { id: SHEET_ID, size: 'base' } } satisfies App.PageState;
-		if (directEntry) void goto(page.url.href, { state, reset: false });
-		else void pushState('', state);
+		const suffix = `${page.url.search}${page.url.hash}` as '' | `?${string}` | `#${string}`;
+		openedConfirmation = true;
+		void goto(resolve(`/more/nickname${suffix}`), {
+			state,
+			reset: false,
+			replace: page.state.sheet?.id === SHEET_ID
+		});
 	}
 
 	function onsubmit(e: SubmitEvent) {
@@ -172,6 +177,7 @@
 		if (!active) return;
 		sending = false;
 		if (leftConfirmation) {
+			openedConfirmation = false;
 			if (res.kind === 'ok') {
 				current = res.nickname;
 				markNickname(res.nickname);

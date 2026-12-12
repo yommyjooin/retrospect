@@ -85,11 +85,40 @@ test('going_forward_after_a_direct_entry_change_keeps_the_address_and_screen_in_
 	const at = pathname(page);
 	if (at === CHANGE_PATH) {
 		await expect(changeTitle(page)).toBeVisible();
-		if (await sheet(page).isVisible()) await expect(sheetConfirm(page)).toBeDisabled();
-		else await expect(submit(page)).toBeDisabled();
+		await expect(field(page)).toBeEnabled();
+		await expect(sheet(page)).toHaveCount(0);
+		await expect(submit(page)).toBeDisabled();
+		await field(page).fill('보리 빛');
+		await expect(submit(page)).toBeEnabled();
+		await expect(sheet(page)).toHaveCount(0);
+		await submit(page).click();
+		await expect(sheetConfirm(page)).toBeEnabled();
 	} else {
 		expect(at).toBe(MORE_PATH);
 		await expect(nicknameRow(page)).toBeVisible();
+		await expect(sheet(page)).toHaveCount(0);
+	}
+	expect(api.sentNicknames()).toEqual(['보리']);
+});
+
+test('going_forward_after_the_session_ends_keeps_the_login_address_and_screen_in_sync', async ({ page }) => {
+	const api = await openChange(page);
+	api.on('PUT /me/nickname', (_call, current) => {
+		current.loggedIn = false;
+		return undefined;
+	});
+	await sendChange(page, '보리');
+
+	const login = page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true });
+	await expect.poll(() => pathname(page)).toBe('/');
+	await expect(login).toBeVisible();
+	// 화면과 확인 시트 기록이 남았더라도 로그인하지 않은 상태로 다시 열 수 없다.
+	for (let i = 0; i < 2; i++) {
+		await page.goForward();
+		await afterPaint(page);
+		await expect.poll(() => pathname(page)).toBe('/');
+		await expect(login).toBeVisible();
+		await expect(changeTitle(page)).toHaveCount(0);
 		await expect(sheet(page)).toHaveCount(0);
 	}
 	expect(api.sentNicknames()).toEqual(['보리']);
