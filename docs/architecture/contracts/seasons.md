@@ -14,7 +14,7 @@
 - 다루는 것: 시즌 만들기, 내 시즌 목록·상세, 초대 코드로 시즌 열기(로그인 없이), 초대 코드 형식, 계정당 생성 횟수 제한, 시즌 만들기 선택지(질문 세트, 기본 공개 시각), 열람 범위("누가") 바꾸기, 공개일 바꾸기(#172), 시즌 관리(#280: 시즌 이름 고치기, 질문 더하기·고치기·보관·다시 보이기·지우기, 시즌 닫기·다시 열기, 시즌 지우기), 질문 구역과 구역 안 순서 바꾸기(#295), 지난 시즌 전환 간격 바꾸기(#330).
 - 주인 없는 시즌(`owner_user_id`가 `NULL`, 계정 삭제로 생김)의 동작: `contracts/accounts-delete.md` "삭제 뒤의 동작".
 - 질문 종류(공개 전 질문·공개 뒤 질문)는 `contracts/answers.md` "seasons 계약에 더하는 것"이 이 문서의 질문 규칙에 더해진다(이슈 #18).
-- 다루지 않는 것: 질문 세트 선택지(`GET /season-options`)의 질문별 구역(❓Q-295d), 참여자의 질문 보태기와 보탠 사람 표시(5절, 다음 작업), 관리 화면의 함께한 사람 목록(answers 계약 `participants`를 쓴다), 테마 고치기, 지난 시즌으로 넘어간 뒤 되돌리기(flows 9절 Q9-1: 되돌리지 않는다), 색 테마(운영 설정, 사용자 칸 없음, 12-06 11차), n일 챌린지 질문(로드맵 22), 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 초대 링크의 웹 주소 형식, IP별 제한.
+- 다루지 않는 것: 참여자의 질문 보태기와 보탠 사람 표시(5절, 다음 작업), 관리 화면의 함께한 사람 목록(answers 계약 `participants`를 쓴다), 테마 고치기, 지난 시즌으로 넘어간 뒤 되돌리기(flows 9절 Q9-1: 되돌리지 않는다), 색 테마(운영 설정, 사용자 칸 없음, 12-06 11차), n일 챌린지 질문(로드맵 22), 초대 코드 재발급, 답 작성·시즌 요약(`contracts/answers.md`), 초대 링크의 웹 주소 형식, IP별 제한.
 
 ## 실행 환경
 
@@ -201,7 +201,7 @@
   "question_sets": [
     {"key": "year_end" | "n_day_challenge" | "relationship" | "custom",
      "available": bool,
-     "questions": [str, ...],          // 1단계에서 이 세트를 고르면 2단계에 미리 채우는 공개 전 질문, 순서대로
+     "questions": [{"text": str, "zone": "past" | "present" | "future"}, ...],  // 1단계에서 이 세트를 고르면 2단계에 미리 채우는 공개 전 질문, 순서대로(#295 객체로 바꿈)
      "reveal_question": str | null}    // 3단계 공개일 질문에 미리 채우는 문장
   ],
   "default_reveal_time": "19:00",      // 공개일 단계에서 처음 골라진 시각(HH:MM, 24시간)
@@ -210,6 +210,7 @@
 ```
 
 - `question_sets`의 순서와 값은 정확히 아래 표다(순서는 1단계 카드 순서, 12-06 12차). 카드 이름·설명 글("곁에 있는 사람" 등)은 화면 문구라 주지 않는다.
+- `questions` 항목은 정확히 `{"text", "zone"}` 두 키의 객체다(#295, Q-295d 정함 12-12). 문장과 구역이 한 항목에 있어 짝이 어긋나지 않는다. 표의 `questions` 칸은 `text`이고, 구역은 표 아래 "세트 질문의 구역"이다.
 
 | 순서 | `key` | `available` | `questions` | `reveal_question` |
 |---|---|---|---|---|
@@ -220,7 +221,13 @@
 
   - 문장의 원본은 content-writer의 `docs/content/questions/christmas-2026.md`(연말 회고), `relationship.md`(관계 회고) "기본 질문 세트" 표다. 원본이 바뀌면 PM이 이 표를 같은 PR에서 고친다(계약 명확화). 도움말은 질문 데이터에 칸이 없어 주지 않는다.
   - 모든 문장은 `POST /seasons`의 질문 규칙(1–200자, 금지 글자 없음, 앞뒤 공백 없음)을 지킨다. `questions`는 10개 이하다.
-- 웹은 이 값으로 `POST /seasons`의 `questions`를 채운다: `questions`의 문장은 문자열 항목, `reveal_question`은 `{"text": ..., "answer_phase": "after_reveal"}` 항목(`contracts/answers.md` "seasons 계약에 더하는 것"). 서버는 보낸 질문이 세트와 같은지 보지 않는다.
+- 세트 질문의 구역(#295, 원본: 위 두 콘텐츠 표의 구역 칸. 지난날 → `past`, 오늘 → `present`, 다가올 날 → `future`). 원본이 바뀌면 PM이 문장과 같은 PR에서 고친다.
+  - `year_end`: 1–4번 `past`, 5번 `present`, 6번 `future`.
+  - `relationship`: 1–3번 `past`, 4–5번 `present`, 6번 `future`.
+  - 각 세트의 `questions`는 구역 순위가 줄지 않는다(그대로 보내면 `POST /seasons`의 구역 순서 검사를 지난다).
+  - `reveal_question`은 지금처럼 문자열이고 구역이 없다(❓Q-295a. 콘텐츠 표는 공개일 질문을 "오늘 (공개일)"로 적는다).
+- 서버는 세트 데이터(문장·구역)를 코드 밖 데이터 하나에서 읽는다. 세트를 바꿀 때는 그 데이터만 바꾼다(12-12 대표 "데이터만 갈아끼면 되는 형태"). 데이터 위치는 backend-dev가 정하고 `server/README.md`에 적는다.
+- 웹은 이 값으로 `POST /seasons`의 `questions`를 채운다: `questions`의 항목은 `{"text", "zone"}` 객체 항목, `reveal_question`은 `{"text": ..., "answer_phase": "after_reveal"}` 항목(`contracts/answers.md` "seasons 계약에 더하는 것"). 서버는 보낸 질문이 세트와 같은지 보지 않는다.
 - `default_reveal_time`·`time_zone`은 화면의 처음 값일 뿐이다. `POST /seasons`의 `reveal_at`은 지금처럼 필수이고 오프셋이 있는 시각이다(12-04 Q6-1: 기본 저녁 7시 Asia/Seoul).
 - 쿼리 수: 0.
 
@@ -470,7 +477,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 5절 고치기 시트의 구역 칸이다. 같은 시트의 질문 칸과 같은 때에만 된다(10-B 질문 다듬기 줄: 고치기는 공개 전·열린 시즌만).
 
-- 검사 순서: ① `400 invalid_body`(위 키 묶음 규칙) ② 공개 → `409 season_revealed`(Q5-7) ③ 닫힌 시즌 → `409 season_closed` ④ 공개 뒤 질문(공개일 질문) → `409 reveal_question` ⑤ 보관한 질문이거나 그 질문에 답 행이 하나라도 있으면(나만 보는 답 포함) `409 question_locked`(가정: ❓Q-295c 추천 A, Q5-4 "답이 달린 질문은 누구도 고치지 않는다(보관·지우기만)") ⑥ `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text` ⑦ `zone`이 구역 값이 아니면(`null` 포함) `400 invalid_zone` ⑧ `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`.
+- 검사 순서: ① `400 invalid_body`(위 키 묶음 규칙) ② 공개 → `409 season_revealed`(Q5-7) ③ 닫힌 시즌 → `409 season_closed` ④ 공개 뒤 질문(공개일 질문) → `409 reveal_question` ⑤ 보관한 질문이면 `409 question_locked`. `text`가 있는 묶음(`{"text", "zone"}`)은 그 질문에 답 행이 하나라도 있어도(나만 보는 답 포함) `409 question_locked`다(Q5-4 글 잠금). `{"zone"}`만 보낸 요청은 답이 달린 질문도 받는다(정함 12-12 대표, Q-295c B) ⑥ `text`가 있으면 질문 더하기 ④와 같은 규칙 → `400 invalid_question_text` ⑦ `zone`이 구역 값이 아니면(`null` 포함) `400 invalid_zone` ⑧ `text`가 있으면 이 질문 말고 보이는 질문 중 같은 글 → `409 duplicate_question`.
 - 성공 `200 {"season": SeasonDetail}`:
   - 새 `zone`이 지금 값과 다르면: `zone`이 바뀌고, 그 질문은 새 구역의 끝 자리로 간다(5절 "새 구역 맨 끝").
   - 새 `zone`이 지금 값과 같으면: 자리는 그대로다(맨 끝으로 가지 않는다).
@@ -484,7 +491,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 용어: **구역 목록** = 대상 질문과 같은 구역의 보이는 공개 전 질문을 `position` 오름차순으로 늘어놓은 목록(대상 포함). 보관한 질문·지운 질문은 들지 않는다. n = 구역 목록의 길이.
 - `zone_index`: 대상 질문이 구역 목록에서 놓일 자리(1부터 센다).
 - 검사 순서: ① `400 invalid_body` ② 공개 → `409 season_revealed`(10-B 공개 후 칸에 순서 바꾸기가 없다) ③ 닫힌 시즌 → `409 season_closed`(10-B 닫힌 시즌 칸: 보관·지우기만) ④ 공개 뒤 질문 → `409 reveal_question` ⑤ 보관한 질문 → `409 question_locked`(보관한 질문은 구역 목록에 들지 않는다) ⑥ `zone_index`가 JSON 정수가 아니거나(`true`·`false`, `1.0`, 문자열, `null` 포함) 1보다 작거나 n보다 크면 `400 invalid_zone_index`.
-- 답이 달린 질문도 순서를 바꾼다(순서 바꾸기는 글을 고치지 않는다. 가정: ❓Q-295c).
+- 답이 달린 질문도 순서를 바꾼다(정함 12-12 대표, Q-295c B. 글은 바뀌지 않는다).
 - 성공 `200 {"season": SeasonDetail}`:
   - 구역 목록에서 대상 질문이 `zone_index`번째가 된다. 구역 목록의 다른 질문끼리 순서는 그대로다.
   - 자리: 대상을 뺀 구역 목록을 L'이라 한다. `zone_index` ≤ n − 1이면 L'의 `zone_index`번째 질문 행의 바로 앞이다. `zone_index` = n이면 L'의 마지막 질문 행의 바로 뒤다. 그 뒤 불변식 1의 모양으로 다시 매긴다.
@@ -496,7 +503,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 - 구역 값: `"past"`, `"present"`, `"future"` → 성공. `"Past"`, `"today"`, `""`, `1` → 질문 더하기·구역 바꾸기 `400 invalid_zone`, 시즌 만들기 `400 invalid_questions`. 질문 더하기의 `null`·키 없음 → `"present"`. 구역 바꾸기의 `null` → `400 invalid_zone`.
 - 질문 더하기 자리: 구역이 `past` A, `present` B, `future` C(`position` 1–3)이고 공개일 질문 R이 4인 시즌에 `past` 질문 D를 더하면 순서는 A, D, B, C, R(`position` 1–5)이다. `future` 질문 E를 더하면 A, B, C, E, R이다. `past` 질문이 없는 시즌에 `past` 질문을 더하면 첫 공개 전 질문 행의 바로 앞이다.
-- 구역 바꾸기: 위 시즌(A, B, C, R)에서 A(`past`)를 `future`로 바꾸면 B, C, A, R이고 A의 `zone`은 `"future"`다. 같은 구역으로 보내면 자리가 그대로다. 답이 하나 있는 질문(나만 보는 답 포함) → `409 question_locked`. 공개일 질문 → `409 reveal_question`. `reveal_at` − 1µs에 `200`, `reveal_at`에 `409 season_revealed`.
+- 구역 바꾸기: 위 시즌(A, B, C, R)에서 A(`past`)를 `future`로 바꾸면 B, C, A, R이고 A의 `zone`은 `"future"`다. 같은 구역으로 보내면 자리가 그대로다. 답이 하나 있는 질문(나만 보는 답 포함)에 `{"zone"}` → `200`, `{"text", "zone"}` → `409 question_locked`(구역도 바뀌지 않는다). 보관한 질문 → `409 question_locked`. 공개일 질문 → `409 reveal_question`. `reveal_at` − 1µs에 `200`, `reveal_at`에 `409 season_revealed`.
 - `{"text", "zone"}`에서 글이 `duplicate_question`에 걸리면 `zone`도 바뀌지 않는다.
 - 순서 바꾸기: 구역 목록 [P1, P2, P3]에서 P3에 `zone_index` 1 → [P3, P1, P2]. P1에 3 → [P2, P3, P1]. `0`, `4`, `true`, `1.0`, `"1"` → `400 invalid_zone_index`. 구역에 보이는 질문이 하나면 `1`만 `200`이고 `2`는 `400`. 보관한 질문 → `409 question_locked`. 공개 → `409 season_revealed`. 닫힌 시즌 → `409 season_closed`.
 - 보관한 질문의 순서: 같은 구역 [P1, X(보관), P2]에서 P2에 `zone_index` 1 → 응답 순서 P2, P1, X(X는 P1 바로 뒤를 지킨다). 그 뒤 X를 다시 보이게 하면 구역 목록은 [P2, P1, X]다.
@@ -556,22 +563,11 @@ flows에 답이 없어 위 계약은 추천으로 썼다. 대표가 정한 줄�
 |---|---|---|---|---|
 | ❓Q-295a (대표 확인 중) | 공개일 질문의 구역 | A `null`(구역 밖, 따로 하나) / B 세 구역 중 하나(예: 다가올 날) | A | 5절 Q5-8 "공개일 질문은 따로 놓인 하나다", 7절 "공개일 질문은 별도 구역". 웹(#171 노트)도 보내지 않는다 |
 | Q-295b (정함 12-12 대표: A) | 구역이 없는 기존 공개 전 질문과, 구역 없이 온 질문(문자열 항목, `zone` 없는 더하기)의 구역 | A `"present"`(오늘) / B `null`(넷째 묶음 "구역 없음") / C 질문 세트 기본 문장과 같으면 콘텐츠 표의 구역, 아니면 오늘 | A | 5절 "구역 고르기 시트(기본 오늘)"와 같다. B는 화면에 넷째 묶음이 생긴다. C는 규칙이 길고 12/25 전 실제 시즌이 적다 |
-| ❓Q-295c (대표 확인 중. 대표 "구역 바꿔도 문제 없을 것 같은데") | 답이 달린 질문·보관한 질문의 구역 바꾸기와 순서 바꾸기 | A 구역 바꾸기는 글 고치기와 같이 막고(`question_locked`), 순서 바꾸기는 답이 있어도 된다 / B 둘 다 답이 있어도 된다 / C 둘 다 막는다 | A | Q5-4 "답이 달린 질문은 누구도 고치지 않는다(보관·지우기만)"를 글자대로 읽었다. 구역은 고치기 시트의 칸이다. 끌기는 고치기가 아니다 |
-| ❓Q-295d (대표 확인 중) | `GET /season-options`가 세트 질문의 구역을 줄까 | A 준다(후속 계약 변경, 콘텐츠 표의 구역) / B 웹이 자기 표로 채운다 | A | 문장을 서버가 주는 까닭(#172)과 같다. 이 PR 범위 밖이라 후속 이슈로 둔다 |
+| Q-295c (정함 12-12 대표: B, 원문 "그래". 글은 계속 잠근다) | 답이 달린 질문·보관한 질문의 구역 바꾸기와 순서 바꾸기 | A 구역 바꾸기는 글 고치기와 같이 막고(`question_locked`), 순서 바꾸기는 답이 있어도 된다 / B 둘 다 답이 있어도 된다 / C 둘 다 막는다 | A | Q5-4 "답이 달린 질문은 누구도 고치지 않는다(보관·지우기만)"를 글자대로 읽었다. 구역은 고치기 시트의 칸이다. 끌기는 고치기가 아니다 |
+| Q-295d (정함 12-12, PM 해석: 서버가 구역을 데이터로 싣는다. 모양은 위 `GET /season-options` 질문 객체) | `GET /season-options`가 세트 질문의 구역을 줄까 | A 준다(후속 계약 변경, 콘텐츠 표의 구역) / B 웹이 자기 표로 채운다 | A | 문장을 서버가 주는 까닭(#172)과 같다. 이 PR 범위 밖이라 후속 이슈로 둔다 |
 | Q-330a (정함 12-12 대표: A) | 공개 뒤 전환 시각을 지금보다 이르게(또는 바로) 바꾸기 | A `clock() + 1시간`보다 이르면 거절 / A2 `clock()`보다 이르거나 같으면 거절 / B 받는다(바로 지난 시즌, 되돌릴 수 없음) | A | Q9-1 "넘어간 뒤 되돌리지 않는다"라서 실수로 고른 시각이 되돌릴 수 없는 결과를 만든다. 공개일 바꾸기 하한(Q6-7 "지금 + 1시간")과 같은 모양 |
 | Q-330b (정함 12-12 대표: A) | 전환 시각의 단위 | A 시각(분·초까지, 화면은 날짜·시각 선택기) / B 날짜 단위(간격을 정수 일로, 시각은 공개 시각과 같게) | A | 10-B "관리의 날짜·시각 줄(공개일·전환일)은 기기 선택기만" |
 
-### 초안: `GET /season-options`의 질문 구역 (가정 B, ❓Q-295d, 정해지기 전에는 적용하지 않는다)
-
-- `question_sets` 항목에 `"question_zones": ["past" | "present" | "future", ...]`를 더한다. 길이와 순서는 `questions`와 같다. `i`번째 값은 `questions[i]`의 구역이다. `questions`가 빈 배열이면 빈 배열이다.
-- `questions`는 지금처럼 문자열 배열이다(지금 클라이언트가 깨지지 않게 모양을 바꾸지 않는다).
-- 값의 원본은 content-writer 표(`docs/content/questions/christmas-2026.md`, `relationship.md` "기본 질문 세트"의 구역 칸)다. 지난날 → `past`, 오늘 → `present`, 다가올 날 → `future`.
-  - `year_end`: `past`, `past`, `past`, `past`, `present`, `future`.
-  - `relationship`: `past`, `past`, `past`, `present`, `present`, `future`.
-  - `n_day_challenge`, `custom`: 빈 배열.
-- 각 세트의 `question_zones`는 구역 순위가 줄지 않는다(`POST /seasons`의 구역 순서 검사를 그대로 지난다).
-- `reveal_question`에는 구역을 주지 않는다(❓Q-295a. 콘텐츠 표는 공개일 질문을 "오늘 (공개일)"로 적는다).
-- 웹은 이 값으로 `POST /seasons` 객체 항목 `{"text", "zone"}`을 채운다. 쿼리 수는 0 그대로다.
 
 ## 공개 이름 (#172)
 
