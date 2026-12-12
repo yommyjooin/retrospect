@@ -12,8 +12,8 @@
 ```bash
 export PROJECT=retrospect-prod               # 1단계에서 만든 프로젝트 ID
 export REGION=asia-northeast3
-export DB_INSTANCE=retrospect-db             # 대표 결정 대기(#339). 추천값
-export WEB_PROJECT=retrospect-web            # Cloudflare Pages 프로젝트 이름. 대표 결정 대기(#339). 추천값
+export DB_INSTANCE=retrospect-db             # 대표 결정 12-12(#339): 추천값
+export WEB_PROJECT=retrospect-web            # Cloudflare Pages 프로젝트 이름. 대표 결정 12-12(#339): 추천값
 gcloud config set project "$PROJECT"
 export PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
 export RUN_SA="retrospect-run@${PROJECT}.iam.gserviceaccount.com"
@@ -64,8 +64,9 @@ export IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/retrospect/server:first"
    ```bash
    gcloud services enable run.googleapis.com sqladmin.googleapis.com secretmanager.googleapis.com \
      cloudkms.googleapis.com artifactregistry.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
-     cloudscheduler.googleapis.com
+     iam.googleapis.com cloudscheduler.googleapis.com
    ```
+   - `iam.googleapis.com`은 6단계(서비스 계정·WIF)에 필요하다.
    - `cloudscheduler.googleapis.com`은 7b단계(공개일 작업)에 필요하다. 12/25 전에 빠지면 공개일 작업이 돌지 않는다.
 
 ## 2. Artifact Registry (대표)
@@ -122,7 +123,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
 2. `KMS_KEK_URI`는 `gcp-kms://projects/<PROJECT>/locations/asia-northeast3/keyRings/retrospect/cryptoKeys/phone-keysets`다.
 3. 운영 키셋을 만들어 바로 Secret Manager에 넣는다. Cloud Shell에서 아래를 차례로 실행한다. 실행하는 계정에는 KMS 키 `phone-keysets`의 `roles/cloudkms.cryptoKeyEncrypter`와 Secret 생성 권한이 있어야 한다.
    ```bash
-   # 레포가 없으면 먼저 홈(`cd ~`)에서 10단계 1번의 `git clone` 줄을 실행한다
+   # 레포가 없으면 먼저 10단계 1번의 clone/pull 줄(`if [ -d ~/retrospect/.git ] ...`)을 실행한다
    cd ~/retrospect/server
    command -v uv || { curl -LsSf https://astral.sh/uv/install.sh | sh && source "$HOME/.local/bin/env"; }
    uv sync --locked --no-dev
@@ -247,7 +248,10 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
    - 마이그레이션 Job 갱신·실행(`run jobs update`, `execute`)과 공개일 작업 이미지 갱신도 `roles/run.developer`로 한다(가정: Cloud Run 개발자 역할에 Job 권한이 들어 있다. 배포가 `PERMISSION_DENIED`로 실패하면 로그의 권한 이름을 에이전트에게 알린다).
 4. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다(배포 워크플로 job이 `environment: production`이다, `.github/workflows/deploy.yml`). 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
    ```bash
-   gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
+   # 새 셸이면 변수가 비어 있다. 여기서 다시 구하고, 비면 멈춘다.
+PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
+[ -n "$PROJECT_NUMBER" ] || { echo "멈춤: PROJECT_NUMBER가 비었다(PROJECT=$PROJECT)" >&2; exit 1; }
+gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
    gcloud iam workload-identity-pools providers create-oidc github-provider \
      --location=global --workload-identity-pool=github \
      --issuer-uri="https://token.actions.githubusercontent.com" \
@@ -310,7 +314,7 @@ gcloud run jobs create retrospect-migrate --region="$REGION" --image="$IMAGE" \
    gcloud run jobs add-iam-policy-binding retrospect-reveal --region="$REGION" \
      --member="serviceAccount:$SCHED_SA" --role=roles/run.invoker
    ```
-   - 근거: Cloud Run 문서 "Configure a Cloud Run job to execute on a schedule"의 필요한 역할에 `roles/run.invoker`(Job 실행)가 있다. `run jobs add-iam-policy-binding`은 `add-iam-policy-binding` 묶음의 같은 형식이다(이 참조 페이지는 확인하지 못함, `--help`로 확인한다).
+   - 근거: Cloud Run 문서 "Configure a Cloud Run job to execute on a schedule"의 필요한 역할에 `roles/run.invoker`(Job 실행)가 있고, `run.invoker`로 Job을 실행할 수 있다(QA 확인 12-12). `run jobs add-iam-policy-binding`은 `add-iam-policy-binding` 묶음의 같은 형식이다(이 참조 페이지는 확인하지 못함, `--help`로 확인한다).
 4. 5분마다 부르는 Scheduler 작업을 만든다(UTC 기준 5분 간격이라 시간대는 상관없다).
    ```bash
    gcloud scheduler jobs create http retrospect-reveal-every-5m --location="$REGION" \
@@ -321,9 +325,9 @@ gcloud run jobs create retrospect-migrate --region="$REGION" --image="$IMAGE" \
      --attempt-deadline=60s --max-retry-attempts=3 --min-backoff=10s
    ```
    - 근거: Cloud Run 문서의 같은 절(URI 형식 `https://run.googleapis.com/v2/projects/PROJECT_ID/locations/CLOUD_RUN_REGION/jobs/JOB:run`, `--http-method POST`, `--oauth-service-account-email`)과 gcloud 참조 `scheduler jobs create http`(`--attempt-deadline`, `--max-retry-attempts` 0–5, `--min-backoff`).
-   - 가정: Cloud Scheduler가 서울(`asia-northeast3`)에서 쓸 수 있다. 명령이 지역 오류로 실패하면 `gcloud scheduler locations list`로 가까운 지역(예: `asia-northeast1`)을 골라 `--location`만 바꾼다. Job 자체는 서울에 있어야 한다.
+   - Cloud Scheduler는 서울(`asia-northeast3`)에서 쓸 수 있다(QA 확인 12-12). 명령이 지역 오류로 실패하면 `gcloud scheduler locations list`로 가까운 지역(예: `asia-northeast1`)을 골라 `--location`만 바꾼다. Job 자체는 서울에 있어야 한다.
    - 재시도는 호출이 실패했을 때(401·403·5xx)만이다. Job 실행이 시작되면 응답은 바로 오므로, 작업이 종료 코드 1로 끝나도 Scheduler는 다시 부르지 않는다(다음 5분이 이어서 한다).
-   - 5분 간격은 대표 결정 대기다(#339). 공개 시각 뒤 명단이 고정되기까지 최대 5분 걸린다. 그동안은 위 "동시성" 규칙이 응답을 맞춘다(`contracts/reveal-job.md` "공개로 보는 곳", 고정 전에도 `now >= reveal_at`이면 공개).
+   - 5분 간격은 대표 결정 12-12다(#339). 공개 시각 뒤 명단이 고정되기까지 최대 5분 걸린다. 그동안은 위 "동시성" 규칙이 응답을 맞춘다(`contracts/reveal-job.md` "공개로 보는 곳", 고정 전에도 `now >= reveal_at`이면 공개).
 5. **새 이미지로 바꾸기(릴리즈마다, 아직 손으로)**: 배포 워크플로는 마이그레이션 Job 이미지만 바꾼다. 공개일 작업은 배포 뒤 대표가(또는 에이전트가) 이미지를 바꾼다. 안 바꿔도 옛 이미지가 계속 돈다(마이그레이션은 옛 코드와 새 코드가 모두 도는 형태라 괜찮다, `backend.md` 6절). 하지만 공개일 작업 코드가 바뀐 릴리즈에서는 꼭 바꾼다.
    ```bash
    gcloud run jobs update retrospect-reveal --region="$REGION" --image="<새 이미지>"
@@ -455,7 +459,8 @@ gcloud run services update retrospect-api --region="$REGION" \
 1. (대표) Cloud Shell에서 이미지를 빌드해 Artifact Registry에 올린다. `$IMAGE`(위 변수)는 `asia-northeast3-docker.pkg.dev/<PROJECT>/retrospect/server:first`다.
    ```bash
    # 레포는 2026-12-10부터 공개라 GitHub 로그인이 필요 없다(`AGENTS.md`)
-   git clone https://github.com/yommyjooin/retrospect && cd retrospect   # 최신 main
+   if [ -d ~/retrospect/.git ]; then git -C ~/retrospect pull --ff-only; else git clone https://github.com/yommyjooin/retrospect ~/retrospect; fi   # 4단계에서 받았으면 최신으로
+   cd ~/retrospect
    gcloud auth configure-docker "${REGION}-docker.pkg.dev" --quiet
    docker build --platform linux/amd64 -t "$IMAGE" server
    docker push "$IMAGE"
@@ -488,12 +493,25 @@ gcloud run services update retrospect-api --region="$REGION" \
 
 **어디서 돌리나**: 대표의 Mac 터미널이다(추천). `wrangler login`이 브라우저를 열고 로컬 주소로 돌아오는 방식이라 Cloud Shell(원격)에서는 로그인이 안 될 수 있다(가정, `wrangler login --browser=false`는 주소만 출력하고 돌아오는 주소가 원격이라 안 맞는다). Cloud Shell에서 해야 하면 Cloudflare API 토큰(Workers 편집·Pages 편집 권한만)을 만들어 `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` 환경 변수로 넣는다. 이 변수가 있으면 wrangler는 브라우저 로그인 대신 토큰을 쓴다. 토큰은 쓰고 나면 지운다. 근거: Context7 Cloudflare 문서(`wrangler login` 옵션 `--browser=false`, CI의 `CLOUDFLARE_API_TOKEN`·`CLOUDFLARE_ACCOUNT_ID`). Mac에는 Node 22.17 이상이 필요하다(`web/package.json` `engines.node`).
 
+### 11-0. Mac 준비 (한 번)
+
+Cloud Shell의 변수는 Mac에 없다. Mac 터미널에서 아래를 먼저 실행한다(새 터미널을 열 때마다 `export` 두 줄은 다시 한다).
+
+```bash
+export WEB_PROJECT=retrospect-web              # 대표 결정 12-12: 추천값
+export REPO_ROOT="$HOME/retrospect"
+export REGION=asia-northeast3                  # 11-2의 gcloud 명령용(Mac에 gcloud가 있을 때)
+if [ -d "$REPO_ROOT/.git" ]; then git -C "$REPO_ROOT" pull --ff-only; else git clone https://github.com/yommyjooin/retrospect "$REPO_ROOT"; fi
+```
+
+11-2의 1·2·6번(`gcloud` 명령)은 Cloud Shell에서 한다(Mac에 gcloud가 없으면). 거기서는 위 "이 문서의 변수"가 이미 있다. Mac에서는 `wrangler` 명령만 한다.
+
 ### 11-1. 웹 올리기 (Cloudflare Pages, 직접 올리기)
 
 웹은 정적 SPA다(`@sveltejs/adapter-static`, `web/vite.config.ts`). 빌드 결과는 `web/build/`이고, 기본 API 주소는 코드에 `https://api.retro.dogu.im`로 들어 있어 빌드 때 넣을 환경 변수가 없다(`web/src/lib/api/config.ts`).
 
 ```bash
-cd web
+cd "$REPO_ROOT/web"
 npm ci
 npm run build                      # vite build 뒤 build/_headers의 CSP를 채운다(web/package.json "build")
 npx wrangler login                 # 브라우저가 열린다(한 번)
@@ -502,15 +520,15 @@ npx wrangler pages deploy build --project-name="$WEB_PROJECT" --branch=main
 ```
 
 - 근거: Context7 Cloudflare 문서 "Direct Upload": `wrangler pages project create`(빈 직접 올리기 프로젝트), `wrangler pages deploy <OUTPUT_DIRECTORY>`(production 올리기), `--branch=<이름>`(production이 아닌 브랜치는 미리 보기 환경으로 간다). 출력 폴더 이름 `build`는 `web/vite.config.ts`의 `pages: 'build'`다.
-- 이름 `$WEB_PROJECT`(추천 `retrospect-web`)는 대표 결정 대기(#339)다. 올리면 `https://<이름>.pages.dev` 주소가 생긴다.
+- 이름 `$WEB_PROJECT`는 `retrospect-web`이다(대표 결정 12-12, #339). 올리면 `https://<이름>.pages.dev` 주소가 생긴다.
 - 그 뒤 `docs/ops/domain.md` 3번(Pages 프로젝트에 사용자 지정 도메인 `retro.dogu.im` 달기)을 한다. 도메인이 붙기 전에 `pages.dev` 주소로는 화면만 볼 수 있다. 로그인·답 남기기는 서버 허용 출처(`WEB_ORIGINS=https://retro.dogu.im`)와 달라 `403 forbidden`이다. 정상이다.
 - 확인:
   ```bash
   curl -sI https://retro.dogu.im/ | grep -i -E '^(HTTP|content-security-policy)'   # 200, CSP 헤더가 있다
-  curl -s -o /dev/null -w '%{http_code}\n' https://retro.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 가정)
+  curl -s -o /dev/null -w '%{http_code}\n' https://retro.dogu.im/i/ABCD-EFGH        # 200 (SPA라 모든 경로가 index.html, 아래 SPA 동작)
   curl -s -o /dev/null -w '%{http_code}\n' https://retro.dogu.im/auth/kakao         # 200 (카카오가 돌아오는 주소)
   ```
-  - 가정: `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, Cloudflare Pages 문서 "Serving Pages"의 설명으로 알고 있으나 Context7에서 확인하지 못함). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
+  - `web/build/`에 `404.html`이 없으면 Cloudflare Pages가 없는 경로에 `index.html`을 준다(SPA 동작, QA 확인 12-12). 위 두 번째·세 번째가 404면 에이전트에게 알린다(웹 빌드 쪽 `_redirects` 추가가 후속이다).
   - 데모 빌드(`VITE_DEMO_ROUTES=1`, `build-demo/`)는 올리지 않는다(`web/vite.config.ts`).
 - 웹을 고쳐 다시 올릴 때는 `npm run build`와 마지막 `wrangler pages deploy` 줄만 다시 한다.
 - 후속: 릴리즈마다 웹을 올리는 GitHub Actions(이슈 #339 PR 본문). 지금은 손으로 한다.
@@ -529,7 +547,7 @@ Cloud Run 서비스를 8단계로 만든 뒤에 한다(`UPSTREAM_URL`에 그 주
    - 이어서 6단계 2번의 "비밀 권한" 묶음을 실행한다.
 3. 같은 값을 Worker에 넣는다. Mac에서:
    ```bash
-   cd infra/worker
+   cd "$REPO_ROOT/infra/worker"
    npx wrangler login                    # 11-1에서 했으면 건너뛴다
    npx wrangler secret put ORIGIN_SECRET # 프롬프트에 2번의 값을 붙여 넣는다
    ```
