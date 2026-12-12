@@ -66,6 +66,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
 			['after-create', 'create-errors', 'create-steps', 'entry', 'manage', 'manage-fields', 'pixel-icons', 'principles']
 		);
+		// 시즌 탭(#260) 세 파일
+		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'entries', 'states']);
 		// 다이어리(#281) 다섯 파일
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'entry', 'list', 'principles', 'refusals']);

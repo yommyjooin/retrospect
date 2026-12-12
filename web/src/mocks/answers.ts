@@ -3,6 +3,7 @@
 // 모의 상태(docs/engineering/frontend.md 5절 "모의 API 상태" 답). 항목 하나에 한 줄로 쓴다:
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다). (#89)
 // - 모의 시즌은 공개 전이라 답 목록은 내 답만 준다(남의 답 행 없음). (#76)
+// - 내가 답한 시즌 J01N-*의 답 목록은 내 답(공개 전 질문마다 하나)이고, 공개 후 시즌은 남의 답 본문도 준다. (#260)
 // - 답에 작성자 아이콘(author_icon)이 있다. (#76)
 // - 답에 is_private가 있다(내 답에서만 true). (#168)
 // - PATCH /answers/{id}는 계약 {"body"?, "is_private"?}를 받는다(나만 보기 {"is_private": true}, 저장 {"body"}, 다시 남기기 {"body", "is_private": false}). 다른 키는 무시한다. (#190)
@@ -10,12 +11,14 @@
 // - DELETE /answers/{id}는 내 답을 지운다(204). 없으면 404. (#281)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
 import { http, HttpResponse } from 'msw';
-import { participant, seasonGate } from './seasons';
+import { joinedAnswers, joinedByCode, participant, seasonGate } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
 
 export const answerHandlers = [
 	http.get('*/invites/:code/answers', async ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
+		const j = joinedByCode(String(params.code));
+		if (j) return HttpResponse.json({ answers: joinedAnswers(j), next_cursor: null });
 		const gate = await seasonGate(String(params.code));
 		if (gate) return gate;
 		// 모의 시즌은 공개 전이다: 보는 계정의 답만 준다(남의 답 행은 주지 않는다, 계약 answers #76)

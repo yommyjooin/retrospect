@@ -32,3 +32,5 @@ export type { OwnedSeason, OwnedResult } from './owner';
 export type { VisibilityWire as SeasonVisibility } from './manage-wire';
 export { manageMessages } from './owner-messages';
 export { messages as seasonMessages } from './messages';
+// 시즌 탭(#260, 흐름 14)
+export { default as SeasonTab } from './SeasonTab.svelte';
