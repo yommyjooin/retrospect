@@ -23,7 +23,7 @@
 	});
 </script>
 
-<div class="end" role="dialog" aria-modal="true" aria-label={messages.revealEndTitle(day)}>
+<div class="end on-scene" role="dialog" aria-modal="true" aria-label={messages.revealEndTitle(day)}>
 	<h2 class="big">{messages.revealEndTitle(day)}</h2>
 	<button type="button" class="btn primary" bind:this={read} onclick={onread}>{messages.mixedRead}</button>
 	<button type="button" class="btn ghost" onclick={onlater}>{messages.readLater}</button>
@@ -83,7 +83,6 @@
 		background: var(--cta);
 		color: var(--cta-ink);
 		font: var(--t-button);
-		box-shadow: var(--shadow);
 	}
 	.btn.ghost {
 		min-height: 48px;

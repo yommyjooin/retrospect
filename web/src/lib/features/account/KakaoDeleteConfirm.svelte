@@ -73,7 +73,6 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-		box-shadow: var(--shadow);
 	}
 	.btn:disabled {
 		background: transparent;
