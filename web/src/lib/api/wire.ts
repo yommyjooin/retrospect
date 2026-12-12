@@ -38,23 +38,30 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
-/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail). #280 키(closed·others_answered·archived·has_answers)도 이 타입이다. 계약 밖 ★ 키는 features/season/manage-wire.ts(#294) */
+/** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail) */
 export type SeasonDetailWire = S['SeasonDetail'];
 export type SeasonPageWire = S['SeasonPage'];
+export type OwnedSeasonItemWire = S['OwnedSeasonItem'];
+export type SeasonOptionsWire = S['SeasonOptions'];
+export type CreateSeasonBodyApiWire =
+	paths['/seasons']['post']['requestBody']['content']['application/json'];
 export type SeasonResultWire = S['SeasonResult'];
 /** PATCH /seasons/{season_id} 본문 `{title}`(계약 seasons "시즌 관리 (#280)") */
 export type RenameSeasonBodyWire = NonNullable<
 	paths['/seasons/{season_id}']['patch']['requestBody']
 >['content']['application/json'];
-/** POST /seasons/{season_id}/questions 본문 `{text}` */
+/** POST /seasons/{season_id}/questions 본문 (#280, #295) */
 export type AddQuestionBodyApiWire =
 	paths['/seasons/{season_id}/questions']['post']['requestBody']['content']['application/json'];
-/** PATCH /seasons/{season_id}/questions/{question_id} 본문 `{text}` 또는 `{archived}` 중 정확히 하나 */
+/** PATCH /seasons/{season_id}/questions/{question_id} 본문 (#280, #295) */
 export type PatchQuestionBodyApiWire =
 	paths['/seasons/{season_id}/questions/{question_id}']['patch']['requestBody']['content']['application/json'];
 /** 공개일 바꾸기 본문 PUT /seasons/{season_id}/reveal-at(계약 seasons #172) */
 export type RevealAtBodyWire =
 	paths['/seasons/{season_id}/reveal-at']['put']['requestBody']['content']['application/json'];
+/** 지난 시즌 전환일 바꾸기 본문 (#330) */
+export type PastSeasonAtBodyWire =
+	paths['/seasons/{season_id}/past-season-at']['put']['requestBody']['content']['application/json'];
 /** "누가" 바꾸기 본문 PUT /seasons/{season_id}/visibility(계약 seasons #172). 값은 "link"·"private"만 */
 export type VisibilityBodyWire =
 	paths['/seasons/{season_id}/visibility']['put']['requestBody']['content']['application/json'];

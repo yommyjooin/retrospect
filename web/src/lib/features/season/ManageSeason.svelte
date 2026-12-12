@@ -4,7 +4,7 @@
   - 초대 링크 보내기(링크 시즌만, 닫힌 시즌도 됨), 함께한 사람(한 줄 5개, 나 먼저 → 가나다순, 숫자 없음).
   - 맨 아래 하나만: 남의 답 없음 "시즌 지우기" / 있음 "시즌 닫기" / 닫힌 공개 전 "다시 열기".
   - 질문 다듬기(관리)는 같은 화면 안 보기 전환. 시트는 화면 안 상태다(기록을 쌓지 않는다).
-  - 요청 이름: 계약 seasons #172(공개일 PUT reveal-at, 누가 PUT visibility, 생성 타입)과 #280(이름 PATCH, 질문, 닫기, 지우기, 생성 타입). 계약 밖 ★은 zone·people·전환일 past_season_at(manage-wire.ts, #294). 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
+  - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
@@ -15,10 +15,12 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { QUESTION_MAX, TITLE_MAX } from './create';
 	import DateTimeRows from './DateTimeRows.svelte';
+	import { loadViewer, type SeasonParticipant } from './invite';
 	import InviteSheet from './InviteSheet.svelte';
 	import type { VisibilityWire, ZoneWire } from './manage-wire';
 	import {
 		addQuestion,
+		changePastSeasonAt,
 		changeRevealAt,
 		changeVisibility,
 		closeSeason,
@@ -44,6 +46,7 @@
 
 	type Props = {
 		season: OwnedSeason;
+		people: readonly SeasonParticipant[];
 		/** ← 마당으로 */
 		onback: () => void;
 		/** 닫았다 → 마당 + 토스트(10-C 화면 순서 3) */
@@ -53,13 +56,28 @@
 		onunauthorized: () => void;
 	};
 
-	let { season, onback, onclosed, ondeleted, onunauthorized }: Props = $props();
+	let { season, people, onback, onclosed, ondeleted, onunauthorized }: Props = $props();
 
 	// 처음 값만 props에서 받는다. 그 뒤는 서버 응답으로 바뀐다
 	let s = $state<OwnedSeason>((() => season)());
 	let nowMs = $state(Date.now());
 	const rules = $derived(manageRules(s, nowMs));
 	const revealed = $derived(isRevealed(s, nowMs));
+
+	let refreshedPeople = $state<readonly SeasonParticipant[] | null>(null);
+	const collator = new Intl.Collator('ko');
+	const orderedPeople = $derived(
+		[...(refreshedPeople ?? people)].sort(
+			(a, b) => Number(b.isMe) - Number(a.isMe) || collator.compare(a.nickname, b.nickname)
+		)
+	);
+
+	async function refreshPeople() {
+		const result = await loadViewer(s.code);
+		if (result.kind === 'ok' && result.value.isOwner) refreshedPeople = result.value.participants;
+		else if (result.kind === 'unauthorized') onunauthorized();
+	}
+
 	const revealQ = $derived(s.questions.find((q) => q.phase === 'after_reveal') ?? null);
 	const visible = $derived(visibleBefore(s));
 	const archived = $derived(s.questions.filter((q) => q.phase === 'before_reveal' && q.archived));
@@ -108,8 +126,9 @@
 	}
 
 	async function reload() {
+		const previous = s;
 		const res = await findOwnedSeason(s.code);
-		if (res.kind === 'ok') s = res.season;
+		if (res.kind === 'ok' && s === previous) s = res.season;
 		else if (res.kind === 'unauthorized') onunauthorized();
 		nowMs = Date.now();
 	}
@@ -161,7 +180,7 @@
 	let whenValue = $state(0);
 	const revealRange = $derived(dateRange(nowMs));
 	const transitionRange = $derived({
-		min: seoulDate(Date.parse(s.revealAt) + DAY_MS),
+		min: seoulDate(Math.max(Date.parse(s.revealAt) + DAY_MS, nowMs + HOUR_MS)),
 		max: seoulDate(Date.parse(s.revealAt) + 90 * DAY_MS)
 	});
 
@@ -185,12 +204,16 @@
 	async function saveTransition() {
 		const reveal = Date.parse(s.revealAt);
 		nowMs = Date.now();
-		if (!(whenValue > reveal && whenValue <= reveal + 90 * DAY_MS && whenValue > nowMs)) {
+		if (!(whenValue >= reveal + DAY_MS && whenValue <= reveal + 90 * DAY_MS)) {
 			error = m.transitionRange;
 			return;
 		}
+		if (whenValue < nowMs + HOUR_MS) {
+			error = m.withinHour;
+			return;
+		}
 		const ok = await run(
-			() => patchSeason(s.id, { past_season_at: toIso(whenValue) }),
+			() => changePastSeasonAt(s.id, { past_season_at: toIso(whenValue) }),
 			(code) => (code === 'invalid_past_season_at' ? m.transitionRange : m.refused)
 		);
 		if (ok) {
@@ -212,6 +235,7 @@
 			(code) => (code === 'others_answered' ? m.whoRefused : m.refused)
 		);
 		if (!ok) return;
+		void refreshPeople();
 		if (to === 'link') {
 			// 혼자 → 링크로 바꾸면 초대 시트를 띄운다(만든 직후와 같게, flows 10-B)
 			sheet = { kind: 'invite' };
@@ -226,35 +250,99 @@
 	async function saveRevealQuestion(text: string) {
 		if (!revealQ) return;
 		const id = revealQ.id;
-		if (await run(() => patchQuestion(s.id, id, { text }), () => m.refused)) {
+		if (await run(() => patchQuestion(s.id, id, { text }), questionRefusal)) {
 			close();
 			showNotice(m.savedRevealQuestion);
 		}
 	}
 
 	async function saveQuestion(q: OwnedQuestion, text: string, zone: ZoneWire | null) {
-		const body: { text?: string; zone?: ZoneWire } = {};
-		if (text !== q.text) body.text = text;
-		if (zone !== null && zone !== q.zone) body.zone = zone;
-		if (!body.text && !body.zone) {
+		const changedText = !q.hasAnswers && text !== q.text ? { text } : null;
+		const changedZone = zone !== null && zone !== q.zone ? { zone } : null;
+		const body = changedText && changedZone ? { ...changedText, ...changedZone } : changedText ?? changedZone;
+		if (!body) {
 			close();
 			return;
 		}
-		const ok = await run(
-			() => patchQuestion(s.id, q.id, body),
-			(code) => (code === 'question_locked' ? m.lockedAnswered : m.refused)
-		);
+		const ok = await run(() => patchQuestion(s.id, q.id, body), questionRefusal);
 		if (ok) {
 			close();
 			showNotice(m.savedQuestion);
 		}
 	}
 
+	function questionRefusal(code: string): string {
+		if (code === 'question_locked') return m.lockedAnswered;
+		if (code === 'duplicate_question') return m.duplicateQuestion;
+		if (code === 'too_many_questions') return cm.thirty;
+		return m.refused;
+	}
+
+	let dragging = $state<OwnedQuestion | null>(null);
+	let touchTarget = $state<string | null>(null);
+	let pointerId: number | null = null;
+
+	function startDrag(event: DragEvent, q: OwnedQuestion) {
+		if (!rules.addQuestions || busy || !event.dataTransfer) {
+			event.preventDefault();
+			return;
+		}
+		event.dataTransfer.setData('text/plain', q.id);
+		event.dataTransfer.effectAllowed = 'move';
+		dragging = q;
+	}
+
+	async function moveQuestion(q: OwnedQuestion, zoneIndex: number) {
+		if (!rules.addQuestions || busy) return;
+		if (!(await run(() => patchQuestion(s.id, q.id, { zone_index: zoneIndex }), questionRefusal)) && error) {
+			showNotice(error);
+		}
+	}
+
+	function allowDrop(event: DragEvent, target: OwnedQuestion): boolean {
+		if (!dragging || dragging.zone !== target.zone || dragging.id === target.id) return false;
+		event.preventDefault();
+		return true;
+	}
+
+	function clearDrag() {
+		dragging = null;
+		touchTarget = null;
+		pointerId = null;
+	}
+
+	function dropQuestion(event: DragEvent, target: OwnedQuestion, zoneIndex: number) {
+		if (allowDrop(event, target) && dragging) void moveQuestion(dragging, zoneIndex);
+		clearDrag();
+	}
+
+	function startTouchDrag(event: PointerEvent & { currentTarget: HTMLElement }, q: OwnedQuestion) {
+		if (event.pointerType === 'mouse' || !event.isPrimary || !rules.addQuestions || busy) return;
+		event.preventDefault();
+		event.currentTarget.setPointerCapture(event.pointerId);
+		pointerId = event.pointerId;
+		dragging = q;
+	}
+
+	function touchDropTarget(event: PointerEvent) {
+		const row = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>('[data-question-id]');
+		if (!row || !dragging || row.dataset.zone !== dragging.zone || row.dataset.questionId === dragging.id) return;
+		return row.dataset;
+	}
+
+	function trackTouchDrag(event: PointerEvent) {
+		if (event.pointerId === pointerId) touchTarget = touchDropTarget(event)?.questionId ?? null;
+	}
+
+	function endTouchDrag(event: PointerEvent) {
+		if (event.pointerId !== pointerId) return;
+		const target = event.type === 'pointerup' ? touchDropTarget(event) : undefined;
+		if (dragging && target?.zoneIndex) void moveQuestion(dragging, Number(target.zoneIndex));
+		clearDrag();
+	}
+
 	async function addOne(text: string, zone: ZoneWire | null) {
-		const ok = await run(
-			() => addQuestion(s.id, { text, zone: zone ?? 'present' }),
-			(code) => (code === 'too_many_questions' ? cm.thirty : m.refused)
-		);
+		const ok = await run(() => addQuestion(s.id, { text, zone: zone ?? 'present' }), questionRefusal);
 		if (ok) {
 			close();
 			showNotice(m.addedQuestion);
@@ -267,10 +355,17 @@
 			open({ kind: 'last' });
 			return;
 		}
-		if (await run(() => patchQuestion(s.id, q.id, { archived: true }), () => m.refused)) {
+		let refusal: string | undefined;
+		const ok = await run(() => patchQuestion(s.id, q.id, { archived: true }), (code) => {
+			refusal = code;
+			if (code === 'question_holds_last_visible_answer' || code === 'last_question') return '';
+			return questionRefusal(code);
+		});
+		if (ok) {
 			close();
 			showNotice(m.archived);
-		}
+		} else if (refusal === 'last_question') open({ kind: 'last' });
+		else if (refusal === 'question_holds_last_visible_answer') showNotice(m.holdsLastAnswer);
 	}
 
 	async function unarchive(q: OwnedQuestion) {
@@ -298,7 +393,10 @@
 			showNotice(m.deletedQuestion);
 		} else if (res.kind === 'unauthorized') onunauthorized();
 		else if (res.kind === 'refused' && res.code === 'last_question') open({ kind: 'last' });
-		else error = res.kind === 'refused' ? m.refused : failLine(res);
+		else if (res.kind === 'refused' && res.code === 'question_holds_last_visible_answer') {
+			close();
+			showNotice(m.holdsLastAnswer);
+		} else error = res.kind === 'refused' ? m.refused : failLine(res);
 	}
 
 	// --- 닫기·다시 열기·지우기(10-C) ---
@@ -405,7 +503,7 @@
 			<section class="block" aria-labelledby="people-h">
 				<h2 class="label" id="people-h">{m.people}</h2>
 				<ul class="people" role="list">
-					{#each s.people as p (p.nickname)}
+					{#each orderedPeople as p (p.nickname)}
 						<li>
 							<span class="face"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
 							<span class="pn" title={p.nickname}>{p.nickname}</span>
@@ -437,12 +535,55 @@
 				<section class="zone" aria-labelledby="mz-{g.zone}">
 					<h2 class="label" id="mz-{g.zone}">{zoneNames[g.zone]}</h2>
 					<ul class="qs">
-						{#each g.list as q (q.id)}
-							<li>
+						{#each g.list as q, i (q.id)}
+							<li
+								class="question-row"
+								class:lift={dragging?.id === q.id}
+								class:drop={touchTarget === q.id}
+								data-question-id={q.id}
+								data-zone={g.zone}
+								data-zone-index={i + 1}
+								ondragover={(e) => allowDrop(e, q)}
+								ondrop={(e) => dropQuestion(e, q, i + 1)}
+							>
 								<button type="button" class="qcard" onclick={() => open({ kind: 'question', q })}>
 									<span class="qt">{q.text}</span>
 									<span class="arr" aria-hidden="true">›</span>
 								</button>
+								{#if rules.addQuestions && g.list.length > 1}
+									<div class="moves">
+										{#if i > 0}
+											<button
+												type="button"
+												class="move"
+												disabled={busy}
+												aria-label="{q.text} {cm.moveUp}"
+												onclick={() => moveQuestion(q, i)}>▲</button
+											>
+										{/if}
+										{#if i < g.list.length - 1}
+											<button
+												type="button"
+												class="move"
+												disabled={busy}
+												aria-label="{q.text} {cm.moveDown}"
+												onclick={() => moveQuestion(q, i + 2)}>▼</button
+											>
+										{/if}
+										<span
+											class="drag"
+											aria-hidden="true"
+											draggable="true"
+											ondragstart={(e) => startDrag(e, q)}
+											ondragend={clearDrag}
+											onpointerdown={(e) => startTouchDrag(e, q)}
+											onpointermove={trackTouchDrag}
+											onpointerup={endTouchDrag}
+											onpointercancel={endTouchDrag}
+											onlostpointercapture={endTouchDrag}>⠿</span
+										>
+									</div>
+								{/if}
 							</li>
 						{/each}
 					</ul>
@@ -551,13 +692,14 @@
 {:else if sheet?.kind === 'question'}
 	{@const q = sheet.q}
 	{@const editable = questionEditable(s, q, nowMs)}
+	{@const canChangeZone = rules.addQuestions}
 	<QuestionEditSheet
-		title={editable ? cm.editTitle : m.lockedTitle}
+		title={canChangeZone ? cm.editTitle : m.lockedTitle}
 		text={q.text}
-		zone={editable ? (q.zone ?? 'present') : null}
+		zone={canChangeZone ? (q.zone ?? 'present') : null}
 		{editable}
 		lockedLine={revealed ? m.lockedRevealed : s.closed ? m.lockedClosed : m.lockedAnswered}
-		submit={editable ? m.save : undefined}
+		submit={canChangeZone ? m.save : undefined}
 		{busy}
 		{error}
 		onsubmit={(text: string, zone: ZoneWire | null) => saveQuestion(q, text, zone)}
@@ -764,7 +906,15 @@
 		flex-direction: column;
 		gap: 10px;
 	}
+	.question-row,
+	.moves {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
 	.qcard {
+		flex: 1;
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: 8px;
@@ -778,6 +928,28 @@
 		text-align: left;
 		box-shadow: 0 3px 0 var(--ink);
 		cursor: pointer;
+	}
+	.move,
+	.drag {
+		display: grid;
+		width: 48px;
+		height: 48px;
+		place-items: center;
+		border: 0;
+		background: none;
+		color: var(--ink);
+	}
+	.drag {
+		cursor: grab;
+		touch-action: none;
+		user-select: none;
+	}
+	.lift .qcard {
+		background: var(--cta-soft);
+	}
+	.drop .qcard {
+		outline: 2px dashed var(--ink);
+		outline-offset: 2px;
 	}
 	.qt {
 		flex: 1;
