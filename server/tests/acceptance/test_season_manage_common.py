@@ -295,8 +295,8 @@ def test_other_keys_in_the_body_are_ignored_and_do_not_change_the_result(
     m: Manage, aapi: AnswerApi
 ) -> None:
     w = make_mw(aapi)
+    # #295: 질문 요청의 `zone`·`zone_index`는 무시하지 않으므로 여기에 넣지 않는다.
     extra = {
-        "zone": "far",
         "position": 99,
         "past_season_at": "2040-01-01T00:00:00Z",
         "id": missing_uuid(),
@@ -307,8 +307,8 @@ def test_other_keys_in_the_body_are_ignored_and_do_not_change_the_result(
     plain = make_mw(aapi)
     got = detail_ok(m.add_question(w.owner.token, w.id, {"text": "새 질문", **extra}), 201)
     want = detail_ok(m.add_question(plain.owner.token, plain.id, {"text": "새 질문"}), 201)
-    new_got = got["questions"][-1]
-    new_want = want["questions"][-1]
+    [new_got] = [q for q in got["questions"] if q["text"] == "새 질문"]
+    [new_want] = [q for q in want["questions"] if q["text"] == "새 질문"]
     assert {k: v for k, v in new_got.items() if k != "id"} == {
         k: v for k, v in new_want.items() if k != "id"
     }
@@ -320,10 +320,11 @@ def test_other_keys_in_the_body_are_ignored_and_do_not_change_the_result(
     assert renamed["past_season_at"] == w.season["past_season_at"]
     edited = detail_ok(
         m.patch_question(
-            w.owner.token, w.id, w.q(0), {"text": "고친 글", "zone": "x", "position": 9}
+            w.owner.token, w.id, w.q(0), {"text": "고친 글", "position": 9, "closed": True}
         )
     )
     assert edited["questions"][0]["position"] == w.season["questions"][0]["position"]
+    assert edited["questions"][0]["text"] == "고친 글"
 
 
 # ---------------------------------------------------------------- 성공 응답 모양

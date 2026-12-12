@@ -703,6 +703,7 @@ def seed_plans(url: str, now: datetime, items: list[Plan], ids: dict[str, str]) 
                                 text=f"질문 {pos}",
                                 position=pos,
                                 answer_phase=BEFORE,
+                                zone="present",  # #295: 공개 전 질문 행은 구역이 있어야 한다
                             )
                         )
                     for n, (q, who, private) in enumerate(plan.answers):

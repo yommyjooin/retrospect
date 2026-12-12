@@ -10,8 +10,9 @@
   ⑥ 보이는 공개 전 질문이 이미 30개 `409 too_many_questions`(보관·지운·공개 뒤 질문은 세지 않는다).
 - 보태기 마감이 지나도 공개 전이면 받는다.
 - 성공 `201 {"season": SeasonDetail}`: 새 질문 `state` visible, `answer_phase` before_reveal, 공백
-  제거 글,
-  `position` = 그 시즌 모든 질문 행(어느 상태든)의 가장 큰 `position` + 1.
+  제거 글. 자리는 그 구역의 끝 자리(#295 "구역 끝 자리", `zone`이 없으면 `"present"`)이고, 더한
+  뒤 그 시즌 모든 질문 행(어느 상태든)의 가장 큰 `position`은 더하기 전 + 1이다.
+  구역 규칙 자체는 `test_question_zones_add.py`가 본다.
 - 같은 글: 비교 키(`isspace`와 유니코드 범주 P*/Z* 글자를 지운 것)가 같으면 같은 글. 대소문자는
   그대로.
   비교 키가 빈 문자열인 글끼리도 같은 글(c62d96c).
@@ -53,6 +54,17 @@ def add(m: Manage, w: MW, text: object) -> Any:
     return m.add_question(w.owner.token, w.id, {"text": text})
 
 
+def added(season: dict[str, Any], text: str) -> dict[str, Any]:
+    """응답에서 글이 `text`인 질문 하나(#295: 더한 질문은 맨 뒤가 아니라 구역 끝 자리에 온다)."""
+    found: list[dict[str, Any]] = [q for q in season["questions"] if q["text"] == text]
+    assert len(found) == 1, (text, season["questions"])
+    return found[0]
+
+
+def top_position(season: dict[str, Any]) -> int:
+    return max(int(q["position"]) for q in season["questions"])
+
+
 def fill_to(m: Manage, w: MW, visible_before: int, current: int) -> None:
     """보이는 공개 전 질문이 `current`개인 시즌을 `visible_before`개가 되게 채운다."""
     for i in range(visible_before - current):
@@ -66,12 +78,16 @@ async def test_adding_a_question_gives_201_and_a_visible_before_reveal_question_
     m: Manage, w: MW, auth_db: Any
 ) -> None:
     got = detail_ok(add(m, w, "  새로 더한 질문은?  "), 201)
-    new = got["questions"][-1]
-    assert new["text"] == "새로 더한 질문은?"
+    new = added(got, "새로 더한 질문은?")
     assert new["answer_phase"] == BEFORE
+    assert new["zone"] == "present"
     assert new["archived"] is False and new["has_answers"] is False
-    assert new["position"] == max(q["position"] for q in w.season["questions"]) + 1
-    assert [q["id"] for q in got["questions"][:-1]] == [q["id"] for q in w.season["questions"]]
+    # 기본 시즌은 "present" 질문 셋 + 공개일 질문이라 새 질문은 공개일 질문 바로 앞이다(#295).
+    assert top_position(got) == top_position(w.season) + 1
+    assert [q["id"] for q in got["questions"] if q["id"] != new["id"]] == [
+        q["id"] for q in w.season["questions"]
+    ]
+    assert [q["id"] for q in got["questions"]][-2:] == [new["id"], w.q(3)]
     row = await question_row(auth_db, new["id"])
     assert row["state"] == "visible"
     assert row["text"] == "새로 더한 질문은?"
@@ -81,21 +97,25 @@ def test_answer_phase_in_the_body_is_ignored_and_the_question_is_before_reveal(
     m: Manage, w: MW
 ) -> None:
     r = m.add_question(w.owner.token, w.id, {"text": "뒤로 보내려 해도", "answer_phase": AFTER})
-    assert detail_ok(r, 201)["questions"][-1]["answer_phase"] == BEFORE
+    assert added(detail_ok(r, 201), "뒤로 보내려 해도")["answer_phase"] == BEFORE
 
 
 def test_the_added_question_shows_in_the_invite_and_can_be_answered(
     m: Manage, aapi: AnswerApi, w: MW
 ) -> None:
     got = detail_ok(add(m, w, "초대에서 보일 질문"), 201)
-    qid = got["questions"][-1]["id"]
+    new = added(got, "초대에서 보일 질문")
+    qid = new["id"]
     invite = aapi.invite(w.code).json()["season"]["questions"]
-    assert invite[-1] == {
-        "id": qid,
-        "position": got["questions"][-1]["position"],
-        "text": "초대에서 보일 질문",
-        "answer_phase": BEFORE,
-    }
+    assert [q for q in invite if q["id"] == qid] == [
+        {
+            "id": qid,
+            "position": new["position"],
+            "text": "초대에서 보일 질문",
+            "answer_phase": BEFORE,
+            "zone": "present",
+        }
+    ]
     guest = aapi.person("새질문손님")
     aapi.answer(guest, w.code, qid, "답")
 
@@ -103,18 +123,23 @@ def test_the_added_question_shows_in_the_invite_and_can_be_answered(
 async def test_the_new_position_counts_archived_and_deleted_questions_too(
     m: Manage, w: MW, auth_db: Any
 ) -> None:
-    top = max(q["position"] for q in w.season["questions"])
-    # 공개일 질문(가장 큰 position)은 보관·지우기 할 수 없으므로 더한 질문으로 위를 만든다.
-    a = detail_ok(add(m, w, "지울 질문"), 201)["questions"][-1]
-    b = detail_ok(add(m, w, "보관할 질문"), 201)["questions"][-1]
-    assert (a["position"], b["position"]) == (top + 1, top + 2)
+    top = top_position(w.season)
+    # 보관·지운 질문 행도 자리를 지킨다. 더할 때마다 가장 큰 position(공개일 질문)이 1씩 크고,
+    # 새 "present" 질문은 그 바로 앞이다(#295 "구역 끝 자리": 어느 상태든 그 구역의 행 뒤).
+    got = detail_ok(add(m, w, "지울 질문"), 201)
+    a = added(got, "지울 질문")
+    got = detail_ok(add(m, w, "보관할 질문"), 201)
+    b = added(got, "보관할 질문")
+    assert (a["position"], b["position"], top_position(got)) == (top, top + 1, top + 2)
     detail_ok(m.archive(w.owner.token, w.id, b["id"]))
     detail_ok(m.delete_question(w.owner.token, w.id, a["id"]))
-    c = detail_ok(add(m, w, "그다음 질문"), 201)["questions"][-1]
-    assert c["position"] == top + 3
+    got = detail_ok(add(m, w, "그다음 질문"), 201)
+    c = added(got, "그다음 질문")
+    assert (c["position"], top_position(got)) == (top + 2, top + 3)
     detail_ok(m.delete_question(w.owner.token, w.id, b["id"]))
-    d = detail_ok(add(m, w, "또 그다음 질문"), 201)["questions"][-1]
-    assert d["position"] == top + 4
+    got = detail_ok(add(m, w, "또 그다음 질문"), 201)
+    d = added(got, "또 그다음 질문")
+    assert (d["position"], top_position(got)) == (top + 3, top + 4)
     states = await question_states(auth_db, w.id)
     assert (states[a["id"]], states[b["id"]]) == ("deleted", "deleted")
 
@@ -193,7 +218,7 @@ def test_one_hundred_characters_are_accepted_and_one_hundred_one_are_invalid(
     m: Manage, w: MW
 ) -> None:
     got = detail_ok(add(m, w, " " + "가" * 100 + " "), 201)
-    assert got["questions"][-1]["text"] == "가" * 100
+    added(got, "가" * 100)
     assert_error(add(m, w, "나" * 101), 400, "invalid_question_text")
 
 
@@ -326,10 +351,11 @@ def test_duplicate_comes_before_too_many(m: Manage, aapi: AnswerApi) -> None:
 # ---------------------------------------------------------------- ⑦ 행 상한 (4f3ef71)
 
 
-async def _insert_question_row(auth_db: Any, season_id: str, position: int, state: str) -> None:
-    """테스트 준비: 질문 행을 DB에 직접 넣는다.
+async def _insert_question_rows(auth_db: Any, season_id: str, rows: list[tuple[int, str]]) -> None:
+    """테스트 준비: 질문 행(`position`, `state`)을 DB에 직접 넣는다(한 트랜잭션).
 
-    계약 열 `text`, `position`, `answer_phase`, `state`만 쓴다.
+    계약 열 `text`, `position`, `answer_phase`, `state`, `zone`(#295, 공개 전 질문은 구역 필수)만
+    쓴다.
     """
     import uuid
 
@@ -338,17 +364,34 @@ async def _insert_question_row(auth_db: Any, season_id: str, position: int, stat
     async with auth_db.begin() as conn:
         await conn.execute(
             text(
-                "INSERT INTO questions (id, season_id, text, position, answer_phase, state) "
-                "VALUES (:id, :s, :t, :p, 'before_reveal', :st)"
+                "INSERT INTO questions (id, season_id, text, position, answer_phase, state, zone) "
+                "VALUES (:id, :s, :t, :p, 'before_reveal', :st, 'present')"
             ),
-            {
-                "id": uuid.uuid4(),
-                "s": uuid.UUID(season_id),
-                "t": f"준비 행 {position}",
-                "p": position,
-                "st": state,
-            },
+            [
+                {
+                    "id": uuid.uuid4(),
+                    "s": uuid.UUID(season_id),
+                    "t": f"준비 행 {position}",
+                    "p": position,
+                    "st": state,
+                }
+                for position, state in rows
+            ],
         )
+
+
+async def _insert_question_row(auth_db: Any, season_id: str, position: int, state: str) -> None:
+    await _insert_question_rows(auth_db, season_id, [(position, state)])
+
+
+async def _fill_rows_to(auth_db: Any, season_id: str, top: int, last_state: str) -> None:
+    """질문 하나(`position` 1)인 시즌의 질문 행을 `position` 1..top이 되게 채운다.
+
+    #295 position 불변식 1(행이 N개면 position은 1..N)을 지키는 준비다. 가운데 행은 지운 질문,
+    맨 끝 행(`top`)은 `last_state`다.
+    """
+    rows = [(p, "deleted") for p in range(2, top)] + [(top, last_state)]
+    await _insert_question_rows(auth_db, season_id, rows)
 
 
 @pytest.mark.parametrize("state", ["deleted", "archived", "visible"])
@@ -356,9 +399,10 @@ async def test_with_the_largest_position_199_adding_gives_position_200_then_too_
     m: Manage, aapi: AnswerApi, auth_db: Any, state: str
 ) -> None:
     w = make_mw(aapi, ["첫 질문"])
-    await _insert_question_row(auth_db, w.id, 199, state)
+    await _fill_rows_to(auth_db, w.id, 199, state)
     got = detail_ok(add(m, w, "이백째"), 201)
-    assert got["questions"][-1]["position"] == 200
+    # 공개일 질문이 없고 모두 "present"라 새 질문이 맨 끝(position 200)이다(#295 경계).
+    assert added(got, "이백째")["position"] == 200
     before = await dump_database(auth_db)
     assert_error(add(m, w, "이백한째"), 409, "too_many_questions")
     assert await dump_database(auth_db) == before
@@ -368,9 +412,9 @@ async def test_the_row_limit_holds_even_with_few_visible_questions_after_deletin
     m: Manage, aapi: AnswerApi, auth_db: Any
 ) -> None:
     w = make_mw(aapi, ["첫 질문"])
-    await _insert_question_row(auth_db, w.id, 199, "deleted")
-    added = detail_ok(add(m, w, "이백째"), 201)["questions"][-1]
-    detail_ok(m.delete_question(w.owner.token, w.id, added["id"]))
+    await _fill_rows_to(auth_db, w.id, 199, "deleted")
+    new = added(detail_ok(add(m, w, "이백째"), 201), "이백째")
+    detail_ok(m.delete_question(w.owner.token, w.id, new["id"]))
     # 보이는 공개 전 질문은 하나뿐이어도 가장 큰 position이 200이라 더할 수 없다.
     assert_error(add(m, w, "또 더하기"), 409, "too_many_questions")
 
@@ -379,7 +423,7 @@ async def test_duplicate_comes_before_the_row_limit(
     m: Manage, aapi: AnswerApi, auth_db: Any
 ) -> None:
     w = make_mw(aapi, ["첫 질문"])
-    await _insert_question_row(auth_db, w.id, 200, "deleted")
+    await _fill_rows_to(auth_db, w.id, 200, "deleted")
     assert_error(add(m, w, "첫 질문"), 409, "duplicate_question")
     assert_error(add(m, w, "새 질문"), 409, "too_many_questions")
 

@@ -172,8 +172,9 @@ async def test_answer_phase_defaults_to_before_reveal_in_the_database(
     async with engine.begin() as conn:
         await conn.execute(
             text(
-                f"INSERT INTO {QUESTIONS} (id, season_id, text, position) "  # noqa: S608
-                "VALUES (:id, :s, '질문', 1)"
+                # #295: 공개 전 질문 행은 구역이 있어야 한다(CHECK). DB 기본값은 계약에 없다.
+                f"INSERT INTO {QUESTIONS} (id, season_id, text, position, zone) "  # noqa: S608
+                "VALUES (:id, :s, '질문', 1, 'present')"
             ),
             {"id": qid, "s": season.id},
         )
@@ -205,8 +206,9 @@ async def test_other_answer_phases_are_rejected_by_the_database(
     season = await make.season()
     await sql_fails(
         engine,
-        f"INSERT INTO {QUESTIONS} (id, season_id, text, position, answer_phase) "  # noqa: S608
-        "VALUES (:id, :s, '질문', 1, :p)",
+        # #295: 구역은 맞게 넣어 answer_phase만 거절 이유가 되게 한다.
+        f"INSERT INTO {QUESTIONS} (id, season_id, text, position, answer_phase, zone) "  # noqa: S608
+        "VALUES (:id, :s, '질문', 1, :p, 'present')",
         {"id": uuid.uuid4(), "s": season.id, "p": phase},
     )
 

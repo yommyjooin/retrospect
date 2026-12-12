@@ -45,6 +45,7 @@ __all__ = [
     "MAC_KEYSET_AAD",
     "MAX_PAGES",
     "OWNED_SEASON_ITEM_KEYS",
+    "PAST_INTERVALS",
     "PAST_SEASON_AFTER",
     "QUESTION_KEYS",
     "QUESTION_SETS",
@@ -52,6 +53,8 @@ __all__ = [
     "SEASON_STAGES",
     "SERVER_DIR",
     "UTC",
+    "ZONES",
+    "ZONE_RANK",
     "Auth",
     "AuthFactory",
     "CodeFactory",
@@ -1049,7 +1052,8 @@ SEASON_DETAIL_KEYS = frozenset(
 # 계약 seasons `SeasonDetail.question_set`(#172): 저장할 수 있는 값 네 가지.
 QUESTION_SETS = ("year_end", "n_day_challenge", "relationship", "custom")
 # 계약 seasons "경계와 오류"(#172): 질문 보태기 마감 = reveal_at - 259,200초,
-# 지난 시즌 전환 시각 = reveal_at + 1,209,600초(마이크로초까지 같은 시각).
+# 지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 만든 직후 1,209,600초).
+# 마이크로초까지 같은 시각이다.
 CONTRIBUTE_CLOSES_BEFORE = timedelta(seconds=259_200)
 PAST_SEASON_AFTER = timedelta(seconds=1_209_600)
 # 계약 seasons "초대 화면 시즌 (`InviteSeason`)": 키는 정확히 이것뿐이다. `owner_nickname`은 #99.
@@ -1067,12 +1071,19 @@ INVITE_SEASON_KEYS = frozenset(
     }
 )
 # 계약 seasons "SeasonDetail"/"InviteSeason" 질문 항목 + answers "seasons 계약에 더하는 것":
-# 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase"}.
-QUESTION_KEYS = frozenset({"id", "position", "text", "answer_phase"})
-# #280: `SeasonDetail.questions` 항목에는 `archived`, `has_answers`를 더한다.
-# `InviteSeason` 질문 항목은 그대로다.
+# 질문 항목 키는 정확히 {"id", "position", "text", "answer_phase", "zone"}(#295 `zone`).
+QUESTION_KEYS = frozenset({"id", "position", "text", "answer_phase", "zone"})
+# #280: `SeasonDetail.questions` 항목에는 `archived`, `has_answers`를 더한다(일곱 키).
+# `InviteSeason` 질문 항목은 다섯 키다.
 DETAIL_QUESTION_KEYS = QUESTION_KEYS | {"archived", "has_answers"}
 ANSWER_PHASES = ("before_reveal", "after_reveal")
+# 계약 seasons "질문 구역과 순서 (#295)" "구역 값": 세 값과 구역 순위.
+ZONES = ("past", "present", "future")
+ZONE_RANK = {"past": 0, "present": 1, "future": 2}
+# 계약 seasons "지난 시즌 전환 간격 (#330)": 시즌마다 전환 간격이 있다(기본 14일).
+# `PUT /seasons/{id}/past-season-at`으로 간격을 바꾼 테스트는 여기에 시즌 id → 간격을 적는다.
+# 적지 않은 시즌은 기본 14일이다. `assert_season_detail`이 `past_season_at`을 이 값으로 확인한다.
+PAST_INTERVALS: dict[str, timedelta] = {}
 
 
 def instant(value: object) -> datetime:
@@ -1103,12 +1114,21 @@ def assert_questions_shape(
         uuid.UUID(q["id"])
         assert type(q["position"]) is int, q
         assert q["answer_phase"] in ANSWER_PHASES, q
+        # #295: 공개 전 질문의 구역은 늘 세 값 중 하나다. 공개 뒤 질문의 구역(❓Q-295a)은
+        # 여기서 정하지 않는다(`test_*q295a*`가 본다).
+        if q["answer_phase"] == "before_reveal":
+            assert q["zone"] in ZONES, q
+        else:
+            assert q["zone"] is None or q["zone"] in ZONES, q
         if after_reveal_text_may_be_null and q["answer_phase"] == "after_reveal":
             assert q["text"] is None or isinstance(q["text"], str), q
         else:
             assert isinstance(q["text"], str), q
     positions = [q["position"] for q in questions]
     assert positions == sorted(positions), "질문은 position 오름차순"
+    # #295 position 불변식 2: 공개 전 질문은 position 순으로 구역 순위가 줄지 않는다.
+    ranks = [ZONE_RANK[q["zone"]] for q in questions if q["answer_phase"] == "before_reveal"]
+    assert ranks == sorted(ranks), "공개 전 질문은 구역별로 묶여 나온다"
     return questions
 
 
@@ -1126,7 +1146,9 @@ def assert_season_detail(season: object) -> dict[str, Any]:
     reveal = instant(season["reveal_at"])
     # #172: 두 계산 시각은 응답 시점의 reveal_at에서 계산한다(마이크로초까지 같은 시각).
     assert instant(season["contribute_closes_at"]) == reveal - CONTRIBUTE_CLOSES_BEFORE, season
-    assert instant(season["past_season_at"]) == reveal + PAST_SEASON_AFTER, season
+    # #330: past_season_at = reveal_at + 그 시즌의 전환 간격(바꾸지 않은 시즌은 14일).
+    interval = PAST_INTERVALS.get(season["id"], PAST_SEASON_AFTER)
+    assert instant(season["past_season_at"]) == reveal + interval, (interval, season)
     instant(season["created_at"])
     assert isinstance(season["invite_code"], str)
     assert DISPLAY_INVITE_CODE.fullmatch(season["invite_code"]), season["invite_code"]

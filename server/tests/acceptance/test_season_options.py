@@ -4,6 +4,9 @@
 - DB를 쓰지 않고 `clock`을 쓰지 않는다. DB 엔진·`PhoneCrypto`가 준비되지 않았어도 200.
 - 본문은 정확히 계약 표 그대로(키·순서·문장). 쿼리 수 0.
 - 모든 문장은 `POST /seasons`의 질문 규칙을 지키고, 웹이 그대로 보내면 시즌이 만들어진다.
+- #295(Q-295d): `questions` 항목은 정확히 `{"text", "zone"}` 객체다. 구역은 계약 "세트 질문의
+  구역"(year_end 1-4 past, 5 present, 6 future / relationship 1-3 past, 4-5 present, 6 future).
+  구역 순위는 줄지 않는다. `reveal_question`은 그대로 문자열이다.
 """
 
 from __future__ import annotations
@@ -31,21 +34,22 @@ from tests.acceptance.support_lists import count_queries
 from tests.acceptance.support_web import ORIGIN, WebApi
 
 YEAR_END_QUESTIONS = [
-    "올해 나를 신나게 한 작은 물건이나 장소는?",
-    "올해의 나에게 이름을 붙인다면?",
-    "올해 나에게 주는 상은?",
-    "작년의 나라면 안 했을 일, 올해 해 본 것은?",
-    "요즘 하루 중 기다려지는 작은 낙은?",
-    "내년 크리스마스, 어디서 무엇을 먹고 있을까?",
+    {"text": "올해 나를 신나게 한 작은 물건이나 장소는?", "zone": "past"},
+    {"text": "올해의 나에게 이름을 붙인다면?", "zone": "past"},
+    {"text": "올해 나에게 주는 상은?", "zone": "past"},
+    {"text": "작년의 나라면 안 했을 일, 올해 해 본 것은?", "zone": "past"},
+    {"text": "요즘 하루 중 기다려지는 작은 낙은?", "zone": "present"},
+    {"text": "내년 크리스마스, 어디서 무엇을 먹고 있을까?", "zone": "future"},
 ]
 RELATIONSHIP_QUESTIONS = [
-    "누군가와 함께라서 더 맛있던 음식은?",
-    "최근 누군가의 이야기에서 배운 것은?",
-    "누군가에게 고마웠던 작은 일은?",
-    "요즘 누군가와 자주 나누는 이야기는?",
-    "사람들이 나를 떠올릴 때 같이 떠오를 물건은?",
-    "곁에 있는 사람과 같이 가 보고 싶은 곳은?",
+    {"text": "누군가와 함께라서 더 맛있던 음식은?", "zone": "past"},
+    {"text": "최근 누군가의 이야기에서 배운 것은?", "zone": "past"},
+    {"text": "누군가에게 고마웠던 작은 일은?", "zone": "past"},
+    {"text": "요즘 누군가와 자주 나누는 이야기는?", "zone": "present"},
+    {"text": "사람들이 나를 떠올릴 때 같이 떠오를 물건은?", "zone": "present"},
+    {"text": "곁에 있는 사람과 같이 가 보고 싶은 곳은?", "zone": "future"},
 ]
+ZONE_RANK = {"past": 0, "present": 1, "future": 2}
 
 EXPECTED: dict[str, Any] = {
     "question_sets": [
@@ -103,14 +107,24 @@ def test_season_options_keys_and_types_are_exactly_these(api: SeasonApi) -> None
         assert set(item) == {"key", "available", "questions", "reveal_question"}, item
         assert type(item["available"]) is bool
         assert isinstance(item["questions"], list)
+        for q in item["questions"]:
+            assert isinstance(q, dict) and set(q) == {"text", "zone"}, q
+            assert isinstance(q["text"], str), q
+            assert q["zone"] in ZONE_RANK, q
         assert item["reveal_question"] is None or isinstance(item["reveal_question"], str)
+
+
+def test_every_option_question_set_has_zones_that_never_go_down(api: SeasonApi) -> None:
+    for item in options_ok(api)["question_sets"]:
+        ranks = [ZONE_RANK[q["zone"]] for q in item["questions"]]
+        assert ranks == sorted(ranks), item["key"]
 
 
 def test_every_option_sentence_follows_the_season_question_rules(api: SeasonApi) -> None:
     body = options_ok(api)
     for item in body["question_sets"]:
         assert len(item["questions"]) <= 10, item["key"]
-        texts = list(item["questions"])
+        texts = [q["text"] for q in item["questions"]]
         if item["reveal_question"] is not None:
             texts.append(item["reveal_question"])
         for t in texts:
@@ -206,6 +220,15 @@ def test_the_options_can_be_sent_back_as_a_new_season(api: SeasonApi) -> None:
         season = assert_season_detail(r.json()["season"])
         assert season["question_set"] == item["key"]
         texts = [q["text"] for q in season["questions"]]
+        # #295: 객체 항목의 구역이 그대로 저장된다(세트를 그대로 보내면 구역 순서 검사를 지난다).
+        sent = list(item["questions"])
+        got = [
+            {"text": q["text"], "zone": q["zone"]}
+            for q in season["questions"]
+            if q["answer_phase"] == "before_reveal"
+        ]
+        if sent:
+            assert got == sent, item["key"]
         if item["reveal_question"] is not None:
             assert texts[-1] == item["reveal_question"]
             assert season["questions"][-1]["answer_phase"] == "after_reveal"
