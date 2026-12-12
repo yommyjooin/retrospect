@@ -48,7 +48,7 @@
 		onback: () => void;
 		/** 닫았다 → 마당 + 토스트(10-C 화면 순서 3) */
 		onclosed: () => void;
-		/** 지웠다 → 시즌 탭(웹은 첫 주소) + 토스트 */
+		/** 지웠다 → 시즌 탭 `/seasons` + 토스트(#261) */
 		ondeleted: () => void;
 		onunauthorized: () => void;
 	};
