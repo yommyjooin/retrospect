@@ -4,8 +4,8 @@
 
 - `questions.zone` TEXT NULL, `DEFAULT 'present'`(열을 더할 때 상수 기본값이라 표를 다시 쓰지
   않고 기존 행은 'present'로 읽힌다). 이어서 공개 뒤 질문(`answer_phase = 'after_reveal'`)만 NULL로
-  UPDATE한다. CHECK `ck_questions_zone_by_phase`: 공개 전 질문은 `past`·`present`·`future`, 공개 뒤
-  질문은 NULL. `position`은 바꾸지 않는다.
+  UPDATE한다. CHECK `ck_questions_zone_by_phase`: 공개 전 질문은 `past`·`present`·`future`(`IS NOT NULL`을
+  따로 건다: NULL이면 `IN`이 NULL이라 CHECK가 통과해 버린다), 공개 뒤 질문은 NULL. `position`은 바꾸지 않는다.
 - `seasons.past_season_interval` INTERVAL NOT NULL `DEFAULT '14 days'`(기존 시즌은 모두 14일, 지운·
   닫힌·주인 없는 시즌 포함). CHECK `ck_seasons_past_season_interval_range`: 1일 이상 90일 이하.
   기본값은 `'14 days'::interval`로 쓴다(`'1209600 seconds'`로 쓰면 `336:00:00`으로 보인다).
@@ -41,7 +41,8 @@ depends_on: str | Sequence[str] | None = None
 # 고정 사본(바꾸지 않는다). 값이 바뀌면 새 리비전을 만든다.
 _ZONE_CHECK = "ck_questions_zone_by_phase"
 _ZONE_EXPR = (
-    "(answer_phase = 'before_reveal' AND zone IN ('past', 'present', 'future')) "
+    "(answer_phase = 'before_reveal' AND zone IS NOT NULL "
+    "AND zone IN ('past', 'present', 'future')) "
     "OR (answer_phase = 'after_reveal' AND zone IS NULL)"
 )
 _INTERVAL_CHECK = "ck_seasons_past_season_interval_range"

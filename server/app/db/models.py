@@ -264,7 +264,7 @@ class Question(Base):
         ),
         # #295, 0017: 공개 전 질문은 구역 셋 중 하나, 공개 뒤 질문(공개일 질문)은 구역 없음.
         CheckConstraint(
-            "(answer_phase = 'before_reveal' AND zone IN ({})) "
+            "(answer_phase = 'before_reveal' AND zone IS NOT NULL AND zone IN ({})) "
             "OR (answer_phase = 'after_reveal' AND zone IS NULL)".format(
                 ", ".join(f"'{z}'" for z in _QUESTION_ZONES)
             ),
