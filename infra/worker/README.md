@@ -43,6 +43,8 @@ node --test infra/worker/test/
 
 ## 배포 절차
 
+돌리는 곳과 로그인 방법(대표 Mac 추천, Cloud Shell이면 API 토큰)은 `docs/ops/deploy.md` 11단계 서두를 따른다. 이 절차의 번호는 11-2단계와 같은 순서다.
+
 `docs/ops/domain.md` 1-2단계(`dogu.im`을 Cloudflare로)가 먼저 끝나 있어야 한다. 배포와 비밀 넣기는 대표 승인을 받은 뒤에 한다. 이 순서는 `docs/ops/deploy.md` 8절 `ORIGIN_SECRET` 항목과 같다. 처음 배포에서는 Worker의 `UPSTREAM_URL`에 넣을 Cloud Run 주소가 먼저 있어야 하므로 이 순서로 한다.
 
 1. Cloud Run을 `ORIGIN_SECRET` 없이 배포한다(`docs/ops/deploy.md` 8절, 이때는 검사가 꺼져 있다). 출력된 기본 주소(`https://retrospect-api-….a.run.app`)를 적어 둔다.
@@ -52,7 +54,7 @@ node --test infra/worker/test/
    openssl rand -base64 48 | tr '+/' '-_' | tr -d '='
    ```
 
-   값은 파일·이슈·채팅·커밋에 남기지 않는다. 터미널에서 바로 Secret Manager(`gcloud secrets create origin-secret --data-file=-`)와 3번에 넣는다.
+   값은 파일·이슈·채팅·커밋에 남기지 않는다. 터미널에서 바로 Secret Manager(`gcloud secrets create origin-secret --replication-policy=user-managed --locations=asia-northeast3 --data-file=-`, 서울에만 둔다)와 3번에 넣는다. 만든 뒤 Cloud Run 실행 계정에 읽기 권한을 준다(`docs/ops/deploy.md` 6단계 2번 "비밀 권한").
 3. Worker에 같은 값을 넣는다. `infra/worker/`에서 아래 명령을 실행한다.
 
    ```sh
