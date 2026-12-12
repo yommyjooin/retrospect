@@ -61,8 +61,9 @@ from app.invite_codes import format_invite_code, normalize_invite_code
 
 _TITLE_MAX: Final = 40
 _THEME_MAX: Final = 40
-_QUESTIONS_MAX: Final = 10
-_QUESTION_MAX: Final = 200
+_QUESTION_TEXT_MAX: Final = 200
+_BEFORE_REVEAL_MAX: Final = 30  # 보이는 공개 전 질문 상한 (Q5-12 B)
+_AFTER_REVEAL_CREATE_MAX: Final = 3  # 새 시즌의 공개일 질문 상한 (#296)
 _REVEAL_MAX_AHEAD: Final = timedelta(days=365)
 _CREATE_WINDOW: Final = timedelta(seconds=86400)
 _CREATE_LIMIT: Final = 20
@@ -100,8 +101,6 @@ _CHANGE_PAST_MIN_AHEAD: Final = timedelta(hours=1)
 _VISIBLE: Final = "visible"
 _ARCHIVED: Final = "archived"
 _DELETED: Final = "deleted"
-_QUESTION_TEXT_MAX: Final = 100  # 질문 더하기·고치기 (Q5-1)
-_BEFORE_REVEAL_MAX: Final = 30  # 보이는 공개 전 질문 상한 (Q5-12 B)
 _POSITION_MAX: Final = 200  # 질문 행 상한(`ck_questions_position_range`)
 
 _REVEAL_AT: Final = re.compile(
@@ -208,16 +207,21 @@ def _parse_theme(raw: object) -> tuple[bool, str | None]:
     return (True, value) if len(value) <= _THEME_MAX else (False, None)
 
 
+def _parse_question_text(raw: object) -> str | None:
+    """앞뒤 공백을 지운 1-200자 질문 글. 금지 글자가 있거나 범위를 벗어나면 None."""
+    return clean_text(raw, _QUESTION_TEXT_MAX)
+
+
 def _parse_question(item: object) -> _NewQuestion | None:
     """문자열(공개 전 질문, 구역 "present") 또는 `{"text", "answer_phase", "zone"}` 객체. 다른 키는
     무시한다. 공개 전 질문의 `zone`은 없음·null이면 "present", 구역 값이 아니면 None(#295). 공개 뒤
     질문의 `zone`은 무시하고 저장값은 None이다."""
     if isinstance(item, str):
-        text = clean_text(item, _QUESTION_MAX)
+        text = _parse_question_text(item)
         return None if text is None else _NewQuestion(text)
     if not isinstance(item, dict):
         return None
-    text = clean_text(item.get("text"), _QUESTION_MAX)
+    text = _parse_question_text(item.get("text"))
     phase = item.get("answer_phase", _BEFORE_REVEAL)
     # `in` 비교는 `True == 1` 같은 타입 섞임이 없도록 문자열인지 먼저 본다.
     if text is None or not isinstance(phase, str) or phase not in _ANSWER_PHASES:
@@ -243,14 +247,19 @@ def _zones_in_order(questions: Sequence[_NewQuestion]) -> bool:
 
 
 def _parse_questions(raw: object) -> tuple[_NewQuestion, ...] | None:
-    """배열 길이 1~10, 항목마다 `_parse_question`이 받고, 공개 전 질문이 하나 이상."""
-    if not isinstance(raw, list) or not 1 <= len(raw) <= _QUESTIONS_MAX:
+    """공개 전 질문 1-30개와 공개일 질문 0-3개를 배열 순서대로 검사한다."""
+    max_questions = _BEFORE_REVEAL_MAX + _AFTER_REVEAL_CREATE_MAX
+    if not isinstance(raw, list) or not 1 <= len(raw) <= max_questions:
         return None
     parsed = [_parse_question(item) for item in raw]
     questions = tuple(q for q in parsed if q is not None)
     if len(questions) != len(parsed):
         return None
-    if all(q.answer_phase != _BEFORE_REVEAL for q in questions):
+    before_reveal_count = sum(q.answer_phase == _BEFORE_REVEAL for q in questions)
+    after_reveal_count = len(questions) - before_reveal_count
+    if not 1 <= before_reveal_count <= _BEFORE_REVEAL_MAX:
+        return None
+    if after_reveal_count > _AFTER_REVEAL_CREATE_MAX:
         return None
     return questions if _zones_in_order(questions) else None
 
@@ -954,11 +963,6 @@ async def change_visibility(
 
 
 # ---------------------------------------------------------------- 시즌 관리 (#280)
-
-
-def _parse_question_text(raw: object) -> str | None:
-    """질문 글(앞뒤 공백을 지운 1-100자, 금지 글자 없음). 아니면 None."""
-    return clean_text(raw, _QUESTION_TEXT_MAX)
 
 
 def _same_text_exists(ctx: _Open, text: str, *, except_id: uuid.UUID | None = None) -> bool:
