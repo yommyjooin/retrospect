@@ -206,8 +206,9 @@ async def test_other_answer_phases_are_rejected_by_the_database(
     season = await make.season()
     await sql_fails(
         engine,
-        f"INSERT INTO {QUESTIONS} (id, season_id, text, position, answer_phase) "  # noqa: S608
-        "VALUES (:id, :s, '질문', 1, :p)",
+        # #295: 구역은 맞게 넣어 answer_phase만 거절 이유가 되게 한다.
+        f"INSERT INTO {QUESTIONS} (id, season_id, text, position, answer_phase, zone) "  # noqa: S608
+        "VALUES (:id, :s, '질문', 1, :p, 'present')",
         {"id": uuid.uuid4(), "s": season.id, "p": phase},
     )
 
