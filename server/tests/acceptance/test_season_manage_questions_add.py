@@ -4,7 +4,8 @@
 
 - 요청 `{"text": str}`. 더한 질문은 늘 공개 전 질문이다(`answer_phase` 키는 무시).
 - 검사 순서: ① 공개 `409 season_revealed` ② 닫힌 시즌 `409 season_closed` ③ `400 invalid_body`
-  ④ `text`가 문자열이 아니거나 공백 제거 뒤 1-100자가 아니거나 금지 글자 `400 invalid_question_text`
+  ④ `text`가 문자열이 아니거나 공백 제거 뒤 1-200자가 아니거나 금지 글자 (#296)
+     `400 invalid_question_text`
   ⑤ 보이는 질문(두 종류 모두) 중 같은 글 `409 duplicate_question`(보관·지운 질문과는 비교하지
   않는다)
   ⑥ 보이는 공개 전 질문이 이미 30개 `409 too_many_questions`(보관·지운·공개 뒤 질문은 세지 않는다).
@@ -201,7 +202,7 @@ async def test_adding_to_a_closed_season_is_409_season_closed(
 def test_season_closed_comes_before_invalid_body_text_duplicate_and_count(m: Manage, w: MW) -> None:
     detail_ok(m.close(w.owner.token, w.id))
     assert_error(m.add_question_raw(w.owner.token, w.id, b"[]"), 409, "season_closed")
-    assert_error(add(m, w, "x" * 101), 409, "season_closed")
+    assert_error(add(m, w, "x" * 201), 409, "season_closed")
     assert_error(add(m, w, "질문 가"), 409, "season_closed")
 
 
@@ -214,12 +215,13 @@ def test_after_reopening_adding_works_again(m: Manage, w: MW) -> None:
 # ---------------------------------------------------------------- ④ 글
 
 
-def test_one_hundred_characters_are_accepted_and_one_hundred_one_are_invalid(
+def test_two_hundred_code_points_are_accepted_and_two_hundred_one_are_invalid(
     m: Manage, w: MW
 ) -> None:
-    got = detail_ok(add(m, w, " " + "가" * 100 + " "), 201)
-    added(got, "가" * 100)
-    assert_error(add(m, w, "나" * 101), 400, "invalid_question_text")
+    limit = "🎄" * 200
+    got = detail_ok(add(m, w, f" {limit} "), 201)
+    added(got, limit)
+    assert_error(add(m, w, limit + "🎄"), 400, "invalid_question_text")
 
 
 @pytest.mark.parametrize(

@@ -7,7 +7,7 @@
   다른 키는 무시.
   `text`는 문자열 항목과 같은 규칙(앞뒤 공백 제거 뒤 1~200자, U+0000·짝 없는 서로게이트 없음).
 - 객체의 `text`가 규칙에 맞지 않거나 `answer_phase`가 두 값이 아니면 `400 invalid_questions`.
-- `"before_reveal"` 질문이 하나도 없으면 `400 invalid_questions`.
+- 공개 전 질문은 1-30개, 공개일 질문은 따로 0-3개를 받는다(#296).
 - `InviteSeason`의 질문 항목은 정확히 `{"id", "position", "text", "answer_phase", "zone"}`(#295).
   `SeasonDetail`의 질문 항목은 여기에 `archived`, `has_answers`를 더한 것(#280).
 """
@@ -154,11 +154,13 @@ def test_object_text_of_1_to_200_characters_after_strip_is_accepted(
     assert qs[1]["text"] == value.strip()
 
 
-def test_ten_items_with_objects_are_accepted(api: SeasonApi) -> None:
+def test_ten_items_with_separate_phase_counts_are_accepted(api: SeasonApi) -> None:
     token, _ = api.login_user()
-    items: list[Any] = ["앞"] + [{"text": f"뒤 {i}", "answer_phase": AFTER} for i in range(9)]
+    items: list[Any] = [f"앞 {i}" for i in range(7)] + [
+        {"text": f"뒤 {i}", "answer_phase": AFTER} for i in range(3)
+    ]
     qs = created_questions(api, token, items)
-    assert [q["answer_phase"] for q in qs] == [BEFORE] + [AFTER] * 9
+    assert [q["answer_phase"] for q in qs] == [BEFORE] * 7 + [AFTER] * 3
 
 
 # ---------------------------------------------------------------- 400 invalid_questions
@@ -209,7 +211,7 @@ async def test_an_object_text_with_an_unpaired_surrogate_is_400_invalid_question
     [
         pytest.param([{"text": "뒤", "answer_phase": AFTER}], id="one-after"),
         pytest.param(
-            [{"text": f"뒤{i}", "answer_phase": AFTER} for i in range(10)], id="ten-after"
+            [{"text": f"뒤{i}", "answer_phase": AFTER} for i in range(3)], id="three-after"
         ),
     ],
 )
@@ -221,9 +223,11 @@ async def test_a_season_without_a_before_reveal_question_is_400_invalid_question
     assert await counts(auth_db) == (0, 0)
 
 
-async def test_eleven_items_are_still_too_many_with_objects(api: SeasonApi, auth_db: Any) -> None:
+async def test_four_reveal_questions_are_rejected_even_with_one_before_reveal_question(
+    api: SeasonApi, auth_db: Any
+) -> None:
     token, _ = api.login_user()
-    items: list[Any] = ["앞"] + [{"text": f"뒤 {i}", "answer_phase": AFTER} for i in range(10)]
+    items: list[Any] = ["앞"] + [{"text": f"뒤 {i}", "answer_phase": AFTER} for i in range(4)]
     assert_error(create(api, token, items), 400, "invalid_questions")
     assert await counts(auth_db) == (0, 0)
 
@@ -279,6 +283,26 @@ async def test_a_question_made_without_answer_phase_is_shown_as_before_reveal(
         assert [q["answer_phase"] for q in got["questions"]] == [BEFORE, AFTER]
 
 
+async def test_existing_reveal_questions_over_the_new_limit_are_preserved_in_saved_order(
+    api: SeasonApi, make: Factory, auth_db: Any
+) -> None:
+    token, user_id = api.login_user()
+    season = await make.season(SimpleNamespace(id=uuid.UUID(user_id)))
+    texts = ["공개 전 질문", "넷", "셋", "둘", "하나"]
+    await make.question(season, text=texts[0])
+    for position, value in reversed(list(enumerate(texts[1:], 2))):
+        await make.question(season, text=value, position=position, answer_phase=AFTER)
+
+    detail = api.get_season(token, str(season.id))
+    assert detail.status_code == 200, detail.text
+    assert [(q["position"], q["text"]) for q in detail.json()["season"]["questions"]] == list(
+        enumerate(texts, 1)
+    )
+    assert await stored_phases(auth_db, str(season.id)) == [
+        (i, value, BEFORE if i == 1 else AFTER) for i, value in enumerate(texts, 1)
+    ]
+
+
 # ---------------------------------------------------------------- 성질
 
 ITEM = st.one_of(
@@ -288,10 +312,10 @@ ITEM = st.one_of(
 )
 
 
-def test_any_mix_of_items_is_accepted_iff_there_is_a_before_reveal_question(
+def test_mixed_question_shapes_follow_each_phase_count_limit(
     api: SeasonApi,
 ) -> None:
-    @given(items=st.lists(ITEM, min_size=1, max_size=10))
+    @given(items=st.lists(ITEM, max_size=34))
     @settings(
         max_examples=40,
         deadline=None,
@@ -309,7 +333,7 @@ def test_any_mix_of_items_is_accepted_iff_there_is_a_before_reveal_question(
         token, _ = api.login_user()  # 계정당 하루 20개 제한을 피해 예시마다 새 계정
         r = create(api, token, payload)
         phases = [phase for _, phase in items]
-        if BEFORE in phases:
+        if 1 <= phases.count(BEFORE) <= 30 and phases.count(AFTER) <= 3:
             assert r.status_code == 201, r.text
             got = r.json()["season"]["questions"]
             assert [q["answer_phase"] for q in got] == phases
