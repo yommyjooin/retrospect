@@ -248,21 +248,24 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
    - 마이그레이션 Job 갱신·실행(`run jobs update`, `execute`)과 공개일 작업 이미지 갱신도 `roles/run.developer`로 한다(가정: Cloud Run 개발자 역할에 Job 권한이 들어 있다. 배포가 `PERMISSION_DENIED`로 실패하면 로그의 권한 이름을 에이전트에게 알린다).
 4. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다(배포 워크플로 job이 `environment: production`이다, `.github/workflows/deploy.yml`). 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
    ```bash
-   # 새 셸이면 변수가 비어 있다. 여기서 다시 구하고, 비면 멈춘다.
-PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
-[ -n "$PROJECT_NUMBER" ] || { echo "멈춤: PROJECT_NUMBER가 비었다(PROJECT=$PROJECT)" >&2; exit 1; }
-gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
-   gcloud iam workload-identity-pools providers create-oidc github-provider \
-     --location=global --workload-identity-pool=github \
-     --issuer-uri="https://token.actions.githubusercontent.com" \
-     --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.environment=assertion.environment" \
-     --attribute-condition="assertion.repository == 'yommyjooin/retrospect' && assertion.environment == 'production'"
-   gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" \
-     --role=roles/iam.workloadIdentityUser \
-     --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/yommyjooin/retrospect"
-   # 9단계 GCP_WIF_PROVIDER에 넣을 값:
-   gcloud iam workload-identity-pools providers describe github-provider --location=global \
-     --workload-identity-pool=github --format='value(name)'
+   # 새 셸이면 변수가 비어 있다. 여기서 다시 구하고, 비면 아무것도 만들지 않는다(exit은 Cloud Shell 창을 닫으므로 쓰지 않는다).
+   PROJECT_NUMBER="$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')"
+   if [ -n "$PROJECT_NUMBER" ]; then
+     gcloud iam workload-identity-pools create github --location=global --display-name="GitHub Actions"
+     gcloud iam workload-identity-pools providers create-oidc github-provider \
+       --location=global --workload-identity-pool=github \
+       --issuer-uri="https://token.actions.githubusercontent.com" \
+       --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.environment=assertion.environment" \
+       --attribute-condition="assertion.repository == 'yommyjooin/retrospect' && assertion.environment == 'production'"
+     gcloud iam service-accounts add-iam-policy-binding "$DEPLOY_SA" \
+       --role=roles/iam.workloadIdentityUser \
+       --member="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/locations/global/workloadIdentityPools/github/attribute.repository/yommyjooin/retrospect"
+     # 9단계 GCP_WIF_PROVIDER에 넣을 값:
+     gcloud iam workload-identity-pools providers describe github-provider --location=global \
+       --workload-identity-pool=github --format='value(name)'
+   else
+     echo "멈춤: PROJECT_NUMBER가 비었다(PROJECT=$PROJECT). 변수 블록을 다시 실행한다." >&2
+   fi
    ```
    - 근거: `create-oidc`의 `--issuer-uri`(필수), `--attribute-mapping`(OIDC는 `google.subject` 매핑이 필수), `--attribute-condition`(CEL, 조건에 맞지 않는 자격 증명을 거절). 주체 형식 `principalSet://iam.googleapis.com/projects/{project}/locations/{location}/workloadIdentityPools/{pool}/attribute.{custom_attribute}/{value}`는 같은 참조 페이지의 형식이다. GitHub 발급자 `https://token.actions.githubusercontent.com`과 `environment` 클레임은 GitHub OIDC 문서의 값이다(Context7에서 확인하지 못함, 가정).
    - 조건이 `environment == 'production'`이라 9단계 1번의 환경 `production`을 만들기 전에는 인증이 거절된다.
@@ -476,7 +479,7 @@ gcloud run services update retrospect-api --region="$REGION" \
    ```
 5. (대표) 9단계 Variables를 넣는다. 그 뒤로는 릴리즈 PR 머지 → 배포 워크플로가 이미지 빌드 → 마이그레이션 → 배포 → 트래픽 최신으로를 한다.
 
-6. (대표, 솔라피 비밀을 넣고 8단계 "나중에 켜기"를 한 뒤 한 번) 시작 로그에 `SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없는지 확인하고(기본 uvicorn 설정에서는 INFO `SMS sender: solapi`가 보이지 않는다), 대표 본인 번호로 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다. 보내는 방법은 둘 중 하나다(대표 결정 대기 #339, 추천은 A).
+6. (대표, 솔라피 비밀을 넣고 8단계 "나중에 켜기"를 한 뒤 한 번) 시작 로그에 `SMS sender SOLAPI is not ready ...`나 `SMS_SENDER is missing or unknown ...` WARNING이 없는지 확인하고(기본 uvicorn 설정에서는 INFO `SMS sender: solapi`가 보이지 않는다), 대표 본인 번호로 문자가 오는지 본다(실제 발송, 비용). 503이면 로그의 `solapi send failed: reason=...`를 본다. 보내는 방법은 둘 중 하나다(대표 결정 12-12: A).
    - A (추천): 11단계로 웹이 올라간 뒤 `https://retro.dogu.im`에서 로그인 화면에 본인 번호를 넣는다. 사용자가 보는 길 전체(웹 → Worker → Cloud Run → 솔라피)를 한 번에 본다. 인증번호를 입력해 로그인까지 끝내면 계정이 하나 생긴다(시험 계정, 필요 없으면 `/more/delete`로 지운다).
    - B: 웹 없이 API만. 인증번호 요청만 하고 번호는 문자로만 받는다(응답에 번호가 없다).
      ```bash
@@ -495,7 +498,7 @@ gcloud run services update retrospect-api --region="$REGION" \
 
 ### 11-0. Mac 준비 (한 번)
 
-Cloud Shell의 변수는 Mac에 없다. Mac 터미널에서 아래를 먼저 실행한다(새 터미널을 열 때마다 `export` 두 줄은 다시 한다).
+Cloud Shell의 변수는 Mac에 없다. Mac 터미널에서 아래를 먼저 실행한다(새 터미널을 열 때마다 `export` 세 줄은 다시 한다).
 
 ```bash
 export WEB_PROJECT=retrospect-web              # 대표 결정 12-12: 추천값
