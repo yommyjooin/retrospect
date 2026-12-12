@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { pushState } from '$app/navigation';
+	import { goto, pushState } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
 		auth,
@@ -32,13 +32,15 @@
 	import { nicknameMessages as m } from './nickname-messages';
 
 	type Props = {
+		/** 주소로 바로 열면 확인 시트를 일반 방문 기록으로 쌓는다 */
+		directEntry: boolean;
 		/** 확인 시트와 바꾸기 화면을 닫고 더보기로 돌아간다 */
 		onleave: () => void;
 		/** 세션이 끝났다(401) */
 		onunauthorized: () => void;
 	};
 
-	let { onleave, onunauthorized }: Props = $props();
+	let { directEntry, onleave, onunauthorized }: Props = $props();
 
 	const SHEET_ID = 'nickname-confirm';
 
@@ -63,8 +65,8 @@
 	const line = $derived(
 		loading ? undefined : changeableAt === null ? m.change.lineOpen : m.change.lineLocked(formatWhen(changeableAt))
 	);
-	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID);
 	const sameAsCurrent = $derived(text === current);
+	const sheetOpen = $derived(page.state.sheet?.id === SHEET_ID && !loading && !sameAsCurrent);
 
 	type ToastView = { text: string; key: number; action?: { label: string; onclick: () => void } };
 	let toast = $state<ToastView | null>(null);
@@ -135,7 +137,9 @@
 			error = m.errors.empty;
 			return;
 		}
-		void pushState('', { sheet: { id: SHEET_ID, size: 'base' } });
+		const state = { sheet: { id: SHEET_ID, size: 'base' } } satisfies App.PageState;
+		if (directEntry) void goto(page.url.href, { state, reset: false });
+		else void pushState('', state);
 	}
 
 	function onsubmit(e: SubmitEvent) {
@@ -151,14 +155,15 @@
 
 	/** 다른 기기에서 그 사이 센 바꾸기를 했다: 서버 값을 다시 받아 제목 아래 한 줄을 맞춘다(409 본문에 시각이 없다) */
 	async function syncLock() {
+		const nickname = current;
 		const res = await loadProfile();
-		if (!active) return;
+		if (!active || current !== nickname) return;
 		if (res.kind === 'ok') changeableAt = res.changeableAt;
 		else if (res.kind === 'unauthorized') onunauthorized();
 	}
 
 	async function confirm() {
-		if (loading || sending) return;
+		if (!sheetOpen || sending) return;
 		leftConfirmation = false;
 		sending = true;
 		const before = current;
@@ -166,7 +171,14 @@
 		const res = await changeNickname(value);
 		if (!active) return;
 		sending = false;
-		if (leftConfirmation) return;
+		if (leftConfirmation) {
+			if (res.kind === 'ok') {
+				current = res.nickname;
+				markNickname(res.nickname);
+				void syncLock();
+			}
+			return;
+		}
 		if (res.kind === 'ok') {
 			markNickname(res.nickname);
 			setMoreHandoff({ kind: 'changed', previous: before });

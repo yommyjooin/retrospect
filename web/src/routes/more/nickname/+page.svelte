@@ -14,11 +14,13 @@
 	import Loading from '#lib/ui/Loading.svelte';
 
 	let ready = $state(false);
-	let fromMore = false;
+	let fromMore = $state(false);
 	let replaceAfterSheet = $state<'/' | '/more' | null>(null);
 
 	afterNavigate((nav) => {
-		fromMore = nav.from?.url.pathname === resolve('/more');
+		if (nav.from?.url.pathname !== nav.to?.url.pathname) {
+			fromMore = nav.from?.url.pathname === resolve('/more');
+		}
 	});
 
 	$effect(() => {
@@ -69,7 +71,7 @@
 </svelte:head>
 
 {#if ready}
-	<NicknameChange onleave={leave} onunauthorized={unauthorized} />
+	<NicknameChange directEntry={!fromMore} onleave={leave} onunauthorized={unauthorized} />
 {:else}
 	<Loading label={diaryMessages.loading} background="var(--paper)" />
 {/if}

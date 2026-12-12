@@ -43,6 +43,13 @@
 	let toastKey = 0;
 	let nicknameRow: HTMLAnchorElement | HTMLButtonElement | undefined = $state();
 	let active = true;
+	let profileRequest: AbortController | undefined;
+
+	function reloadProfile() {
+		profileRequest?.abort();
+		profileRequest = new AbortController();
+		void refreshProfile(profileRequest.signal);
+	}
 
 	function show(text: string, opts: Pick<ToastView, 'duration' | 'action'> = {}) {
 		toastKey += 1;
@@ -50,6 +57,7 @@
 	}
 
 	async function undo(previous: string) {
+		profileRequest?.abort();
 		nicknameRow?.focus();
 		toast = null;
 		const res = await changeNickname(previous);
@@ -57,7 +65,7 @@
 		if (res.kind === 'ok') {
 			markNickname(res.nickname);
 			show(m.toast.undone);
-			void refreshProfile();
+			reloadProfile();
 		} else if (res.kind === 'unauthorized') {
 			onunauthorized();
 		} else if (res.kind === 'invalid') {
@@ -65,7 +73,7 @@
 		} else {
 			// 503·끊김, 생기지 않는 409: 같은 요청을 다시 보내는 길만 둔다. 줄은 서버 값으로 맞춘다
 			show(m.toast.undoFailed, { action: { label: commonMessages.retry, onclick: () => void undo(previous) } });
-			void refreshProfile();
+			reloadProfile();
 		}
 	}
 
@@ -73,14 +81,14 @@
 
 	onMount(() => {
 		if (handoff === null) {
-			void refreshProfile();
+			reloadProfile();
 		} else if (handoff.kind === 'changed') {
 			const previous = handoff.previous;
 			show(m.toast.changed, {
 				duration: UNDO_MS,
 				action: { label: m.toast.undo, onclick: () => void undo(previous) }
 			});
-			void refreshProfile();
+			reloadProfile();
 		} else if (handoff.kind === 'load-failed') {
 			show(m.toast.loadFailed, { action: { label: commonMessages.retry, onclick: onchange } });
 		} else {
@@ -88,6 +96,7 @@
 		}
 		return () => {
 			active = false;
+			profileRequest?.abort();
 		};
 	});
 

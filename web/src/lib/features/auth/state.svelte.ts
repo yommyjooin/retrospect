@@ -49,9 +49,10 @@ function setUser(user: AuthUserWire): void {
 	auth.maskedPhone = user.login_method === 'phone' ? user.phone : null;
 }
 
-async function readProfile(): Promise<void> {
+async function readProfile(signal?: AbortSignal): Promise<void> {
 	const api = await startSession();
-	const res = await send<MyProfileWire>(api, 'GET', '/me/profile');
+	const res = await send<MyProfileWire>(api, 'GET', '/me/profile', { signal });
+	if (signal?.aborted) return;
 	if (res.ok) {
 		// 닉네임과 아이콘은 함께 있거나 함께 없다. 하나만 오면 짓기 전으로 본다
 		const both = res.data.nickname !== null && res.data.icon !== null;
@@ -60,9 +61,13 @@ async function readProfile(): Promise<void> {
 	} else if (res.status === 401) setOut();
 }
 
-/** 닉네임·아이콘을 서버에서 다시 읽는다(409 profile_exists 뒤: 다른 기기에서 이미 지었다) */
-export async function refreshProfile(): Promise<void> {
-	await readProfile();
+/** 닉네임·아이콘을 서버에서 다시 읽는다. 취소된 조회는 메모리 상태에 반영하지 않는다. */
+export async function refreshProfile(signal?: AbortSignal): Promise<void> {
+	try {
+		await readProfile(signal);
+	} catch (error) {
+		if (!signal?.aborted) throw error;
+	}
 }
 
 let checking: Promise<void> | null = null;
