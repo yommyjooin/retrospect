@@ -40,10 +40,10 @@ export function toIso(ms: number): string {
 /**
  * 기본 공개 시각: 12월 25일 저녁 7시(서울, 12-04 Q6-1). 올해 그 시각이 이미 지났으면 다음 해(PM 12-07).
  */
-export function defaultRevealAt(nowMs: number): number {
+export function defaultRevealAt(nowMs: number, time = '19:00'): number {
 	const year = Number(seoulDate(nowMs).slice(0, 4));
-	const thisYear = seoulInstant(`${year}-12-25`, '19:00');
-	return thisYear > nowMs ? thisYear : seoulInstant(`${year + 1}-12-25`, '19:00');
+	const thisYear = seoulInstant(`${year}-12-25`, time);
+	return thisYear > nowMs ? thisYear : seoulInstant(`${year + 1}-12-25`, time);
 }
 
 /** 날짜 선택기 범위: 오늘 ~ 오늘 + 365일(서울 날짜, 계약 seasons reveal_at ≤ 지금 + 365일) */

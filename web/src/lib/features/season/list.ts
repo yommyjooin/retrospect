@@ -1,9 +1,8 @@
 // 시즌 탭 목록(#260, 계약 seasons "GET /seasons", 흐름 14).
 // 참여 중 = stage가 before_reveal·revealed인 시즌(내가 주인인 시즌 + 내가 답한 시즌). past는 이번에 그리지 않는다(PM 정리 3).
 // 정렬: |reveal_at − 지금| 오름차순, 같으면 받은 순서(PM 정리 4). 숫자(남은 날·사람 수·답 수·시즌 수)는 모델에 없다.
-import { send } from '#lib/api/index.js';
+import { send, type SeasonPageWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
-import type { OwnedSeasonPageWire } from './manage-wire';
 import { seoulDay } from './invite';
 
 export interface SeasonCard {
@@ -47,7 +46,7 @@ export async function loadSeasonList(nowMs: number = Date.now()): Promise<Season
 	const all: SeasonCard[] = [];
 	let cursor: string | undefined;
 	for (let page = 0; page < MAX_PAGES; page += 1) {
-		const res = await send<OwnedSeasonPageWire>(api, 'GET', '/seasons', { query: { limit: PAGE_LIMIT, cursor } });
+		const res = await send<SeasonPageWire>(api, 'GET', '/seasons', { query: { limit: PAGE_LIMIT, cursor } });
 		if (!res.ok) {
 			if (res.status === 401) return { kind: 'unauthorized' };
 			return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
