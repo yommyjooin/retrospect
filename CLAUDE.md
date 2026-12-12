@@ -8,3 +8,8 @@
 - 세션 시작은 `/session-start`, 끝은 `/handoff` 스킬을 쓴다.
 - 기능·계약 변경은 `/feature` 스킬로 진행한다. 주간 회고는 `/weekly-retro`(예약 작업이 매주 실행).
 - 전문가: planner, frontend-dev, backend-dev, test-designer, qa-reviewer, db-reviewer, content-writer, designer, marketer.
+- PM 상태의 원본은 GitHub 이슈 #207 본문(PM 보드)이다. 머지, 대표 결정, 에이전트 맡김·보고, 대표에게 질문이 생기면 그 차례 안에 `/pm-board` 양식으로 고친다. 압축 전후와 세션을 다시 열 때 `.claude/hooks/pm-context.sh`가 보드를 다시 넣는다.
+
+## Compact Instructions (PM 세션)
+
+압축 요약에 남긴다: 열린 PR마다 단계와 다음 행동, 돌고 있는 전문가 에이전트와 맡긴 일, 대표에게 묻고 답을 기다리는 질문(문장과 추천 그대로), 이번 세션의 대표 결정(원문 인용과 날짜, PM 판단은 따로), 대표가 새로 준 작업 규칙(원문), 임시 작업 폴더·백그라운드 명령·서버. 압축 뒤 첫 행동은 PM 보드(#207)를 읽고 요약과 맞추는 것이다.
