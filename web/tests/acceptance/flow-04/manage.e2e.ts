@@ -2,7 +2,8 @@
 // 마지막 질문, 보관·다시 보이기 30개), 시즌 닫기·지우기(지우는 사이 남김 → 닫기 확인 시트).
 // 명세: flows 10-B 표·"누가" 줄의 경계, 10-C 규칙·화면 순서·분기표, 6 "공개일 바꾸기", 5 확정 표·분기표·"지울 때 확인 시트",
 // 0-15(혼자 시즌은 초대 줄 없음), 시안 C-1–C-23, seasons 계약 #172(PUT /seasons/{id}/reveal-at·visibility),
-// #171 임시 이름(SeasonDetail 더하는 키, 질문 정리·닫기·지우기). #194에서 공개일·누가를 계약 요청으로 바꿈(README "변경 기록").
+// #280(SeasonDetail closed·others_answered, 질문 archived·has_answers, 질문 정리·닫기·지우기), #295(질문 구역 바꾸기 {zone}),
+// answers 계약 시즌 요약 participants(함께한 사람). #194에서 공개일·누가, #294에서 나머지를 계약 요청으로 바꿈(README "변경 기록").
 // 문구는 대부분 추천이라 구조(대화 상자, 버튼 이름, 요청)로 본다. 버튼·줄 이름은 README "공개 이름" 표.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NOW, installApi, q, type FakeApi, type SeedSeason } from './fake-api';
@@ -26,6 +27,33 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const REVEALED_AT = '2026-12-01T19:00:00+09:00';
 const inviteRow = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
+/** 고치기 시트의 구역 고르기(만들기 2-4·더하기 시트와 같은 radio 이름, flows 5) */
+const ZONE_NAMES = ['지난날', '오늘', '다가올 날'] as const;
+/**
+ * 관리 질문 고치기 시트의 저장 버튼. 이름이 정해지지 않았다(flows 5 "저장 버튼 이름은 designer 확인"):
+ * 시안 C-12 "이대로 두기" 또는 관리 시트 공통 "저장"(README "관리 시트 저장")
+ */
+const saveQuestionIn = (sheet: Locator) => sheet.getByRole('button', { name: /^\s*(저장|이대로 두기)\s*$/ });
+const questionPatches = (api: FakeApi) => api.callsTo('PATCH /seasons/{id}/questions/{qid}');
+const yOf = async (p: Page, text: string) =>
+	(await p.getByText(text, { exact: true }).first().boundingBox())?.y ?? Number.NaN;
+
+/** 글 칸이 잠겼다: 고칠 수 있는 글 칸이 없다(칸이 없거나, 있으면 읽기만) */
+async function expectTextLocked(sheet: Locator): Promise<void> {
+	const boxes = sheet.getByRole('textbox');
+	const n = await boxes.count();
+	for (let i = 0; i < n; i += 1) await expect(boxes.nth(i)).not.toBeEditable();
+}
+
+/** 열린 시트를 닫는다(Escape, 아니면 "닫기") */
+async function closeSheet(page: Page): Promise<void> {
+	await page.keyboard.press('Escape');
+	await dialog(page)
+		.getByRole('button', { name: '닫기', exact: true })
+		.click({ timeout: 1000 })
+		.catch(() => undefined);
+	await expect(dialog(page)).toHaveCount(0);
+}
 
 async function openManage(page: Page, seed: SeedSeason): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true, seasons: [seed] });
@@ -112,7 +140,7 @@ test.describe('rows and bottom button by season state', () => {
 	});
 
 	test('people_list_puts_me_first_then_korean_order_without_counts_or_phone', async ({ page }) => {
-		await openManage(page, { others: ['눈오리', '귤껍질', '가랑비'] });
+		const api = await openManage(page, { others: ['눈오리', '귤껍질', '가랑비'] });
 		const people = page.getByRole('list').filter({ hasText: '귤껍질' });
 		const items = people.getByRole('listitem');
 		await expect(items).toHaveCount(4);
@@ -126,6 +154,8 @@ test.describe('rows and bottom button by season state', () => {
 		const text = await visibleText(page);
 		expect(text).not.toMatch(/\d+\s*명/);
 		expect(text).not.toMatch(/01[016789]-?[\d*•]{3,4}-?\d{4}/);
+		// 함께한 사람은 SeasonDetail에 없다. 시즌 요약의 participants에서 온다(seasons 계약 "다루지 않는 것", answers SeasonSummary)
+		expect(api.callsTo('GET /invites/{code}/summary').length).toBeGreaterThan(0);
 	});
 
 	test('manage_shows_the_full_long_season_name', async ({ page }) => {
@@ -258,24 +288,110 @@ test.describe('tidying questions', () => {
 		expect(api.season.questions.some((x) => x.id === only.id)).toBe(true);
 	});
 
-	test('editing_is_offered_only_for_unanswered_questions_before_reveal', async ({ page }) => {
+	test('answered_question_sheet_locks_the_text_but_offers_the_zone_before_reveal', async ({ page }) => {
+		// 답이 달린 질문은 글만 고치지 않는다. 구역 고르기는 열려 있다(flows 5 Q5-4 "글에만 걸린다", 12-12 대표 Q-295c B)
 		const answered = q('답이 달린 질문은?', 'past', { has_answers: true });
 		const fresh = q('아직 답이 없는 질문은?', 'present');
 		await openManage(page, { questions: [answered, fresh] });
 		await openQuestions(page);
 		await questionCard(page, answered.text).click();
-		// 답이 달린 질문: 글 칸이 없다(보관·지우기만, 12-04 Q5-4)
-		await expect(dialog(page).locator('textarea')).toHaveCount(0);
-		await expect(dialog(page).getByRole('button', { name: /보관/ })).toBeVisible();
-		await page.keyboard.press('Escape');
-		await dialog(page)
-			.getByRole('button', { name: '닫기', exact: true })
-			.click({ timeout: 1000 })
-			.catch(() => undefined);
-		await expect(dialog(page)).toHaveCount(0);
+		const sheet = dialog(page);
+		await expect(sheet.getByRole('button', { name: /보관/ })).toBeVisible();
+		await expectTextLocked(sheet);
+		for (const zone of ZONE_NAMES) await expect(sheet.getByRole('radio', { name: zone, exact: true })).toBeEnabled();
+		await expect(sheet.getByRole('radio', { name: '지난날', exact: true })).toBeChecked();
+		await closeSheet(page);
 		await questionCard(page, fresh.text).click();
 		await expect(dialog(page).locator('textarea')).toHaveValue(fresh.text);
+		await expect(dialog(page).locator('textarea')).toBeEditable();
+		await expect(dialog(page).getByRole('radio', { name: '오늘', exact: true })).toBeChecked();
 	});
+
+	test('changing_only_the_zone_of_an_answered_question_sends_only_zone_and_moves_it_to_the_end_of_that_zone', async ({
+		page
+	}) => {
+		// 구역만 바꾸면 {zone}만 보낸다(flows 5 화면 순서, 계약 #295 구역 바꾸기). 새 구역 맨 끝으로 간다(5절 "새 구역 맨 끝")
+		const answered = q('답이 달린 지난날 질문은?', 'past', { has_answers: true });
+		const later = q('다가올 날 첫 질문은?', 'future');
+		const api = await openManage(page, { questions: [answered, q('오늘 질문은?', 'present'), later] });
+		await openQuestions(page);
+		await questionCard(page, answered.text).click();
+		const sheet = dialog(page);
+		await sheet.getByRole('radio', { name: '다가올 날', exact: true }).check({ force: true });
+		await saveQuestionIn(sheet).click();
+		await expect.poll(() => questionPatches(api).length).toBe(1);
+		const call = questionPatches(api)[0];
+		expect(call?.path).toBe(`/seasons/${api.season.id}/questions/${answered.id}`);
+		expect(call?.body).toEqual({ zone: 'future' });
+		await expect(sheet).toHaveCount(0);
+		// 응답의 차례: 다가올 날 첫 질문 < 옮긴 질문
+		await expect.poll(async () => (await yOf(page, later.text)) < (await yOf(page, answered.text))).toBe(true);
+	});
+
+	test('changing_only_the_zone_of_an_unanswered_question_also_sends_only_zone', async ({ page }) => {
+		const fresh = q('구역을 옮길 질문은?', 'present');
+		const api = await openManage(page, { questions: [q('지난날 질문은?', 'past'), fresh] });
+		await openQuestions(page);
+		await questionCard(page, fresh.text).click();
+		const sheet = dialog(page);
+		await sheet.getByRole('radio', { name: '지난날', exact: true }).check({ force: true });
+		await saveQuestionIn(sheet).click();
+		await expect.poll(() => questionPatches(api).length).toBe(1);
+		expect(questionPatches(api)[0]?.body).toEqual({ zone: 'past' });
+	});
+
+	test('editing_the_text_sends_the_text_without_other_keys_and_shows_the_new_text', async ({ page }) => {
+		// 글 고치기 본문은 {text} 또는 {text, zone}(계약 #280·#295 키 묶음). zone을 함께 보내면 지금 구역이라 자리가 그대로다
+		const fresh = q('고칠 질문은?', 'present');
+		const api = await openManage(page, { questions: [q('지난날 질문은?', 'past'), fresh] });
+		await openQuestions(page);
+		await questionCard(page, fresh.text).click();
+		const sheet = dialog(page);
+		await sheet.locator('textarea').fill('고친 질문은?');
+		await saveQuestionIn(sheet).click();
+		await expect.poll(() => questionPatches(api).length).toBe(1);
+		const body = (questionPatches(api)[0]?.body ?? {}) as Record<string, unknown>;
+		expect(body['text']).toBe('고친 질문은?');
+		expect(Object.keys(body).filter((k) => k !== 'text' && k !== 'zone')).toEqual([]);
+		if ('zone' in body) expect(body['zone']).toBe('present');
+		await expect(sheet).toHaveCount(0);
+		await expect(page.getByText('고친 질문은?', { exact: true })).toBeVisible();
+	});
+
+	test('question_locked_on_save_keeps_the_sheet_open_with_a_line', async ({ page }) => {
+		// 다른 기기에서 답이 막 달려 글이 잠긴 경우: 서버가 409 question_locked. 시트를 닫지 않고 한 줄을 보인다(flows 5 화면 순서, planner 판단)
+		const fresh = q('막 답이 달린 질문은?', 'present');
+		const api = await openManage(page, { questions: [q('지난날 질문은?', 'past'), fresh] });
+		api.on('PATCH /seasons/{id}/questions/{qid}', () => ({ status: 409, body: { error: 'question_locked' } }));
+		await openQuestions(page);
+		await questionCard(page, fresh.text).click();
+		const sheet = dialog(page);
+		await sheet.locator('textarea').fill('늦게 고친 질문은?');
+		await saveQuestionIn(sheet).click();
+		await expect.poll(() => questionPatches(api).length).toBe(1);
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(1);
+		expect(api.season.questions.find((x) => x.id === fresh.id)?.text).toBe(fresh.text);
+	});
+
+	const noZoneCases: { id: string; seed: SeedSeason }[] = [
+		{ id: 'after_reveal', seed: { revealAt: REVEALED_AT, others: ['귤껍질'] } },
+		{ id: 'closed_before_reveal', seed: { closed: true, others: ['귤껍질'] } }
+	];
+	for (const { id, seed } of noZoneCases) {
+		test(`question_sheet_offers_no_zone_change_${id}`, async ({ page }) => {
+			// 공개 후·닫힌 시즌은 보관·지우기만(flows 5 분기표 "구역 바꾸기·순서 끌기 안 됨", 계약 #295 season_revealed·season_closed)
+			const x = q('구역이 굳은 질문은?', 'past');
+			const api = await openManage(page, { ...seed, questions: [x, q('다른 질문은?', 'present')] });
+			await openQuestions(page);
+			await questionCard(page, x.text).click();
+			const sheet = dialog(page);
+			await expect(sheet.getByRole('button', { name: /보관/ })).toBeVisible();
+			for (const zone of ZONE_NAMES) await expect(sheet.getByRole('radio', { name: zone, exact: true })).toHaveCount(0);
+			await expectTextLocked(sheet);
+			expect(questionPatches(api)).toHaveLength(0);
+		});
+	}
 
 	test('after_reveal_no_add_button_and_questions_cannot_be_edited', async ({ page }) => {
 		const x = q('공개된 질문은?', 'past');
@@ -309,7 +425,8 @@ test.describe('tidying questions', () => {
 		await expect.poll(() => api.callsTo('PATCH /seasons/{id}/questions/{qid}').length).toBe(1);
 		const call = api.callsTo('PATCH /seasons/{id}/questions/{qid}')[0];
 		expect(call?.path).toBe(`/seasons/${api.season.id}/questions/${archived.id}`);
-		expect(call?.body).toMatchObject({ archived: false });
+		// 계약 #280: archived는 다른 키와 함께 보내지 않는다(함께면 400 invalid_body)
+		expect(call?.body).toEqual({ archived: false });
 	});
 
 	test('archiving_sends_archived_true', async ({ page }) => {
@@ -319,8 +436,38 @@ test.describe('tidying questions', () => {
 		await questionCard(page, x.text).click();
 		await dialog(page).getByRole('button', { name: /보관/ }).click();
 		await expect.poll(() => api.callsTo('PATCH /seasons/{id}/questions/{qid}').length).toBe(1);
-		expect(api.callsTo('PATCH /seasons/{id}/questions/{qid}')[0]?.body).toMatchObject({ archived: true });
+		// 계약 #280: archived는 다른 키와 함께 보내지 않는다(함께면 400 invalid_body)
+		expect(api.callsTo('PATCH /seasons/{id}/questions/{qid}')[0]?.body).toEqual({ archived: true });
 	});
+
+	const holdCases = [
+		{ id: 'delete', key: 'DELETE /seasons/{id}/questions/{qid}' },
+		{ id: 'archive', key: 'PATCH /seasons/{id}/questions/{qid}' }
+	] as const;
+	for (const { id, key } of holdCases) {
+		test(`holding_the_last_visible_answer_refusal_on_${id}_shows_one_line_without_who_or_how_many`, async ({ page }) => {
+			// 누군가의 보이는 답을 0으로 만드는 보관·지우기는 서버가 거절한다. 안내 한 줄, 누구·몇 명 없음
+			// (flows 5 "주인의 보관·지우기 막힘" Q0-170e, 계약 #280 409 question_holds_last_visible_answer)
+			const x = q('누군가의 하나뿐인 답이 달린 질문은?', 'past', { has_answers: true });
+			const api = await openManage(page, { others: ['귤껍질'], questions: [x, q('다른 질문은?', 'present')] });
+			api.on(key, () => ({ status: 409, body: { error: 'question_holds_last_visible_answer' } }));
+			await openQuestions(page);
+			await questionCard(page, x.text).click();
+			if (id === 'delete') {
+				await dialog(page).getByRole('button', { name: /지우기/ }).first().click();
+				await dialog(page).getByRole('button', { name: '지우기', exact: true }).click();
+			} else {
+				await dialog(page).getByRole('button', { name: /보관/ }).click();
+			}
+			await expect.poll(() => api.callsTo(key).length).toBe(1);
+			const line = page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /\S/ }).first();
+			await expect(line).toBeVisible();
+			const said = await line.innerText();
+			expect(said).not.toMatch(/\d/);
+			expect(said).not.toContain('귤껍질');
+			await expect(page.getByText(x.text, { exact: true }).first()).toBeVisible();
+		});
+	}
 });
 
 test.describe('closing and deleting the season', () => {

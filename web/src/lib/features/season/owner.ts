@@ -1,22 +1,22 @@
-// 시즌 주인의 시즌(계약 seasons GET /seasons, GET /seasons/{season_id}, 공개일·누가 PUT #172 + ★ 계약 밖 관리 요청, manage-wire.ts).
+// 시즌 주인의 시즌(계약 seasons GET /seasons, GET /seasons/{season_id}, 공개일·누가 PUT #172, 관리 요청 #280·#295·#330).
 // 시즌 주인의 시즌 찾기: GET /seasons(내 시즌)에서 invite_code로 찾는다. 혼자 시즌은 GET /invites/{code}가 404라 이 길만 된다(#171).
 // 화면 모델에는 개수를 넣지 않는다(질문별 "답 있음" 여부만, 12-06 11차).
-import { send, type ApiPath, type IconWire, type RevealAtBodyWire, type VisibilityBodyWire } from '#lib/api/index.js';
+import {
+	send,
+	type AddQuestionBodyApiWire,
+	type ApiPath,
+	type OwnedSeasonItemWire,
+	type PastSeasonAtBodyWire,
+	type RenameSeasonBodyWire,
+	type RevealAtBodyWire,
+	type SeasonDetailWire,
+	type SeasonPageWire,
+	type SeasonResultWire,
+	type VisibilityBodyWire
+} from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { InviteSeason, SeasonParticipant, SeasonViewer } from './invite';
-import {
-	MANAGE_PATHS,
-	type AddQuestionBodyWire,
-	type OwnedSeasonItemWire,
-	type OwnedSeasonPageWire,
-	type OwnedSeasonResultWire,
-	type OwnedSeasonWire,
-	type PatchQuestionBodyWire,
-	type PatchSeasonBodyWire,
-	type QuestionSetWire,
-	type VisibilityWire,
-	type ZoneWire
-} from './manage-wire';
+import type { PatchQuestionBodyWire, QuestionSetWire, VisibilityWire, ZoneWire } from './manage-wire';
 
 export interface OwnedQuestion {
 	readonly id: string;
@@ -28,12 +28,6 @@ export interface OwnedQuestion {
 	readonly archived: boolean;
 	/** 답이 하나 이상 있다(개수 아님) */
 	readonly hasAnswers: boolean;
-}
-
-export interface OwnedPerson {
-	readonly nickname: string;
-	readonly icon: IconWire;
-	readonly isMe: boolean;
 }
 
 export interface OwnedSeason {
@@ -50,15 +44,9 @@ export interface OwnedSeason {
 	readonly othersAnswered: boolean;
 	/** position 오름차순 */
 	readonly questions: readonly OwnedQuestion[];
-	/** 나 먼저 → 가나다순 */
-	readonly people: readonly OwnedPerson[];
 }
 
-const collator = new Intl.Collator('ko');
-
-export function toOwned(w: OwnedSeasonWire): OwnedSeason {
-	const people = (w.people ?? []).map((p) => ({ nickname: p.nickname, icon: p.icon, isMe: p.is_me }));
-	people.sort((a, b) => (a.isMe !== b.isMe ? (a.isMe ? -1 : 1) : collator.compare(a.nickname, b.nickname)));
+export function toOwned(w: SeasonDetailWire): OwnedSeason {
 	return {
 		id: w.id,
 		code: w.invite_code,
@@ -69,8 +57,8 @@ export function toOwned(w: OwnedSeasonWire): OwnedSeason {
 		visibility: w.visibility === 'private' ? 'private' : 'link',
 		// n일 챌린지는 이 화면에서 고를 수 없는 값이라 세트 이름 없음으로 둔다(계약 #172, 로드맵 22)
 		questionSet: w.question_set === 'n_day_challenge' ? null : w.question_set,
-		closed: w.closed ?? false,
-		othersAnswered: w.others_answered ?? false,
+		closed: w.closed,
+		othersAnswered: w.others_answered,
 		questions: [...w.questions]
 			.sort((a, b) => a.position - b.position)
 			.map((q) => ({
@@ -78,11 +66,10 @@ export function toOwned(w: OwnedSeasonWire): OwnedSeason {
 				position: q.position,
 				text: q.text,
 				phase: q.answer_phase,
-				zone: q.answer_phase === 'after_reveal' ? null : (q.zone ?? null),
-				archived: q.archived ?? false,
-				hasAnswers: q.has_answers ?? false
-			})),
-		people
+				zone: q.zone,
+				archived: q.archived,
+				hasAnswers: q.has_answers
+			}))
 	};
 }
 
@@ -99,7 +86,7 @@ export async function findOwnedSeason(code: string): Promise<OwnedResult> {
 	const api = await startSession();
 	let cursor: string | undefined;
 	for (let page = 0; page < 40; page += 1) {
-		const res = await send<OwnedSeasonPageWire>(api, 'GET', '/seasons', {
+		const res = await send<SeasonPageWire>(api, 'GET', '/seasons', {
 			query: { limit: PAGE_LIMIT, cursor }
 		});
 		if (!res.ok) {
@@ -116,8 +103,10 @@ export async function findOwnedSeason(code: string): Promise<OwnedResult> {
 }
 
 /** 시즌 주인 마당(혼자 시즌 포함)에 쓰는 모양. 보관한 질문은 마당에 없다 */
-export function ownerYard(s: OwnedSeason): { season: InviteSeason; viewer: SeasonViewer } {
-	const participants: SeasonParticipant[] = s.people.map((p) => ({ nickname: p.nickname, isMe: p.isMe, icon: p.icon }));
+export function ownerYard(
+	s: OwnedSeason,
+	participants: readonly SeasonParticipant[]
+): { season: InviteSeason; viewer: SeasonViewer } {
 	return {
 		season: {
 			code: s.code,
@@ -179,9 +168,8 @@ export function visibleBefore(s: OwnedSeason): OwnedQuestion[] {
 	return s.questions.filter((q) => q.phase === 'before_reveal' && !q.archived);
 }
 
-// --- 관리 요청(계약 PUT 둘 + ★ 계약 밖 이름, #171·#194) ---
+// --- 관리 요청(계약 seasons #172·#280·#295·#330) ---
 
-/** refused.code는 ManageErrorWire(manage-wire.ts) 중 하나이거나 계약 밖 코드 */
 export type ManageResult =
 	| { kind: 'ok'; season: OwnedSeason }
 	| { kind: 'refused'; code: string }
@@ -196,7 +184,7 @@ async function manage(
 	body?: unknown
 ): Promise<ManageResult> {
 	const api = await startSession();
-	const res = await send<OwnedSeasonResultWire>(api, method, path, { params, body });
+	const res = await send<SeasonResultWire>(api, method, path, { params, body });
 	if (res.ok) return { kind: 'ok', season: toOwned(res.data.season) };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
@@ -212,22 +200,26 @@ export const changeRevealAt = (id: string, body: RevealAtBodyWire) =>
 export const changeVisibility = (id: string, body: VisibilityBodyWire) =>
 	manage('PUT', '/seasons/{season_id}/visibility', { season_id: id }, body);
 
-/** ★ 이름·전환일 고치기. 계약에 없는 PATCH /seasons/{season_id}(임시) */
-export const patchSeason = (id: string, body: PatchSeasonBodyWire) =>
-	manage('PATCH', MANAGE_PATHS.season, { season_id: id }, body);
+/** 시즌 이름 고치기, 계약 PATCH /seasons/{season_id} `{title}`(#280) */
+export const patchSeason = (id: string, body: RenameSeasonBodyWire) =>
+	manage('PATCH', '/seasons/{season_id}', { season_id: id }, body);
 
-export const addQuestion = (id: string, body: AddQuestionBodyWire) =>
-	manage('POST', MANAGE_PATHS.questions, { season_id: id }, body);
+/** 지난 시즌 전환일 바꾸기 (#330) */
+export const changePastSeasonAt = (id: string, body: PastSeasonAtBodyWire) =>
+	manage('PUT', '/seasons/{season_id}/past-season-at', { season_id: id }, body);
+
+export const addQuestion = (id: string, body: AddQuestionBodyApiWire) =>
+	manage('POST', '/seasons/{season_id}/questions', { season_id: id }, body);
 
 export const patchQuestion = (id: string, questionId: string, body: PatchQuestionBodyWire) =>
-	manage('PATCH', MANAGE_PATHS.question, { season_id: id, question_id: questionId }, body);
+	manage('PATCH', '/seasons/{season_id}/questions/{question_id}', { season_id: id, question_id: questionId }, body);
 
 export const deleteQuestion = (id: string, questionId: string) =>
-	manage('DELETE', MANAGE_PATHS.question, { season_id: id, question_id: questionId });
+	manage('DELETE', '/seasons/{season_id}/questions/{question_id}', { season_id: id, question_id: questionId });
 
-export const closeSeason = (id: string) => manage('POST', MANAGE_PATHS.close, { season_id: id });
+export const closeSeason = (id: string) => manage('POST', '/seasons/{season_id}/close', { season_id: id });
 
-export const reopenSeason = (id: string) => manage('POST', MANAGE_PATHS.reopen, { season_id: id });
+export const reopenSeason = (id: string) => manage('POST', '/seasons/{season_id}/reopen', { season_id: id });
 
 export type DeleteSeasonResult =
 	| { kind: 'deleted' }
@@ -237,10 +229,10 @@ export type DeleteSeasonResult =
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
-/** DELETE /seasons/{id}(#171 모의). 204 */
+/** DELETE /seasons/{season_id}(계약 #280). 204 */
 export async function deleteSeason(id: string): Promise<DeleteSeasonResult> {
 	const api = await startSession();
-	const res = await send(api, 'DELETE', MANAGE_PATHS.season, { params: { season_id: id } });
+	const res = await send(api, 'DELETE', '/seasons/{season_id}', { params: { season_id: id } });
 	if (res.ok) return { kind: 'deleted' };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
