@@ -1,5 +1,27 @@
 # Changelog
 
+## [0.6.0](https://github.com/yommyjooin/retrospect/compare/v0.5.0...v0.6.0) (2026-12-12)
+
+
+### Features
+
+* **diary:** GET /me/diary — my answers by season ([#281](https://github.com/yommyjooin/retrospect/issues/281)) ([#306](https://github.com/yommyjooin/retrospect/issues/306)) ([467a2c3](https://github.com/yommyjooin/retrospect/commit/467a2c352a9fc653f44172284db7dd3d6619bfb7))
+* **seasons:** [#280](https://github.com/yommyjooin/retrospect/issues/280) season manage server — rename, questions, close/reopen, delete ([#311](https://github.com/yommyjooin/retrospect/issues/311)) ([4e67707](https://github.com/yommyjooin/retrospect/commit/4e677077403228e950a5ba10c12d9ba544e6d314))
+* **server:** [#257](https://github.com/yommyjooin/retrospect/issues/257) GET /seasons lists answered seasons ([#299](https://github.com/yommyjooin/retrospect/issues/299)) ([6a18aa3](https://github.com/yommyjooin/retrospect/commit/6a18aa38a9be3e8f80f725f7c80350c059d35779))
+* **server:** [#284](https://github.com/yommyjooin/retrospect/issues/284) cleanup job for expired sessions and old OTPs ([#344](https://github.com/yommyjooin/retrospect/issues/344)) ([fc1e340](https://github.com/yommyjooin/retrospect/commit/fc1e3408550b39652563768852e6e54d09e6d0dc))
+* **server:** [#295](https://github.com/yommyjooin/retrospect/issues/295) [#330](https://github.com/yommyjooin/retrospect/issues/330) question zones, reorder, past-season interval ([#343](https://github.com/yommyjooin/retrospect/issues/343)) ([f4ffc09](https://github.com/yommyjooin/retrospect/commit/f4ffc094f17edca3ea114454d244c633d7aa5a15))
+* **web:** [#260](https://github.com/yommyjooin/retrospect/issues/260) season tab at /seasons ([#308](https://github.com/yommyjooin/retrospect/issues/308)) ([57d5fc8](https://github.com/yommyjooin/retrospect/commit/57d5fc82c690926844783b8f19a32f0e7a1f53b4))
+* **web:** [#261](https://github.com/yommyjooin/retrospect/issues/261) signed-in root and login end go to the season tab ([#310](https://github.com/yommyjooin/retrospect/issues/310)) ([1e1b764](https://github.com/yommyjooin/retrospect/commit/1e1b7648f282a58d8309c30248514cee2ae94ee0))
+* **web:** [#282](https://github.com/yommyjooin/retrospect/issues/282) 공개일 연출·다시 보기·16명 이상 마당 ([#300](https://github.com/yommyjooin/retrospect/issues/300)) ([42ad386](https://github.com/yommyjooin/retrospect/commit/42ad3867f47c15282950a5e74dbb274692493862))
+* **web:** diary screen /diary ([#281](https://github.com/yommyjooin/retrospect/issues/281)) ([#307](https://github.com/yommyjooin/retrospect/issues/307)) ([f7cc47d](https://github.com/yommyjooin/retrospect/commit/f7cc47d0580abd49c0e642d084a0ede20e14040d))
+* **web:** 시즌 관리 화면을 [#280](https://github.com/yommyjooin/retrospect/issues/280) 계약의 생성 타입으로 바꾸기 ([#294](https://github.com/yommyjooin/retrospect/issues/294)) ([#328](https://github.com/yommyjooin/retrospect/issues/328)) ([a72db25](https://github.com/yommyjooin/retrospect/commit/a72db25fbc1ae519e6e70b2923f0f2cfdff8b289))
+
+
+### Bug Fixes
+
+* **web:** [#312](https://github.com/yommyjooin/retrospect/issues/312) 픽셀 글꼴 하위 집합에 빠진 글자 추가, 규칙 테스트 ([#316](https://github.com/yommyjooin/retrospect/issues/316)) ([81cd789](https://github.com/yommyjooin/retrospect/commit/81cd789909fc90af78791547f5ad9a853374ed17))
+* **web:** [#314](https://github.com/yommyjooin/retrospect/issues/314) 버튼 그림자 규칙 (면이 정함) ([#323](https://github.com/yommyjooin/retrospect/issues/323)) ([ed6f993](https://github.com/yommyjooin/retrospect/commit/ed6f993be8704d447d502643e6abab2ef7aa6469))
+
 ## [0.5.0](https://github.com/yommyjooin/retrospect/compare/v0.4.0...v0.5.0) (2026-12-11)
 
 
