@@ -496,6 +496,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/seasons/{season_id}/past-season-at": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Change Past Season At */
+        put: operations["change_past_season_at_seasons__season_id__past_season_at_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/seasons/{season_id}/questions": {
         parameters: {
             query?: never;
@@ -875,6 +892,11 @@ export interface components {
              * @description 공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null
              */
             text: string | null;
+            /**
+             * Zone
+             * @description 질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null
+             */
+            zone: ("past" | "present" | "future") | null;
         };
         /** JoinedSeasonItem */
         JoinedSeasonItem: {
@@ -900,7 +922,7 @@ export interface components {
             reveal_at: string;
             /**
              * Stage
-             * @description 시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)
+             * @description 시즌 단계. 공개 전, 공개 뒤 전환 시각 전, 그 뒤(지난 시즌)
              * @enum {string}
              */
             stage: "before_reveal" | "revealed" | "past";
@@ -1021,7 +1043,7 @@ export interface components {
             /**
              * Past Season At
              * Format: date-time
-             * @description 지난 시즌 전환 시각 = reveal_at + 14일
+             * @description 지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)
              */
             past_season_at: string;
             /**
@@ -1042,7 +1064,7 @@ export interface components {
             reveal_at: string;
             /**
              * Stage
-             * @description 시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)
+             * @description 시즌 단계. 공개 전, 공개 뒤 전환 시각 전, 그 뒤(지난 시즌)
              * @enum {string}
              */
             stage: "before_reveal" | "revealed" | "past";
@@ -1067,14 +1089,25 @@ export interface components {
             key: "year_end" | "n_day_challenge" | "relationship" | "custom";
             /**
              * Questions
-             * @description 2단계에 미리 채우는 공개 전 질문, 순서대로
+             * @description 2단계에 미리 채우는 공개 전 질문, 순서대로(구역 순위가 줄지 않는다)
              */
-            questions: string[];
+            questions: components["schemas"]["QuestionSetQuestion"][];
             /**
              * Reveal Question
              * @description 3단계 공개일 질문에 미리 채우는 문장
              */
             reveal_question: string | null;
+        };
+        /** QuestionSetQuestion */
+        QuestionSetQuestion: {
+            /** Text */
+            text: string;
+            /**
+             * Zone
+             * @description 질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null
+             * @enum {string}
+             */
+            zone: "past" | "present" | "future";
         };
         /** QuestionSummary */
         QuestionSummary: {
@@ -1147,7 +1180,7 @@ export interface components {
             /**
              * Past Season At
              * Format: date-time
-             * @description 지난 시즌 전환 시각 = reveal_at + 14일
+             * @description 지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)
              */
             past_season_at: string;
             /**
@@ -1230,6 +1263,11 @@ export interface components {
             position: number;
             /** Text */
             text: string;
+            /**
+             * Zone
+             * @description 질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null
+             */
+            zone: ("past" | "present" | "future") | null;
         };
         /** SeasonResult */
         SeasonResult: {
@@ -3035,6 +3073,8 @@ export interface operations {
                         /** @enum {string} */
                         answer_phase?: "before_reveal" | "after_reveal";
                         text: string;
+                        /** @description 공개 전 질문의 구역. 없거나 null이면 present. 공개 전 질문을 배열 순서대로 늘어놓았을 때 구역 순위가 줄면 안 된다 */
+                        zone?: ("past" | "present" | "future") | null;
                     })[];
                     /**
                      * Format: date-time
@@ -3383,6 +3423,94 @@ export interface operations {
             };
         };
     };
+    change_past_season_at_seasons__season_id__past_season_at_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                season_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date-time
+                     * @description UTC 오프셋 포함 ISO 8601. 공개일 + 1일 이상, 공개일 + 90일 이하, 지금 + 1시간 이상
+                     */
+                    past_season_at: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeasonResult"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_past_season_at` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `season_past` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     add_question_seasons__season_id__questions_post: {
         parameters: {
             query?: never;
@@ -3397,6 +3525,8 @@ export interface operations {
                 "application/json": {
                     /** @description 앞뒤 공백을 지운 1-100자 */
                     text: string;
+                    /** @description 없거나 null이면 present. 그 구역의 맨 끝에 놓인다 */
+                    zone?: ("past" | "present" | "future") | null;
                 };
             };
         };
@@ -3410,7 +3540,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonResult"];
                 };
             };
-            /** @description `invalid_body`, `invalid_question_text` */
+            /** @description `invalid_body`, `invalid_question_text`, `invalid_zone`, `invalid_zone_index` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -3553,6 +3683,10 @@ export interface operations {
                 "application/json": {
                     archived?: boolean;
                     text?: string;
+                    /** @enum {string} */
+                    zone?: "past" | "present" | "future";
+                    /** @description 구역 안 자리(1부터) */
+                    zone_index?: number;
                 };
             };
         };
@@ -3566,7 +3700,7 @@ export interface operations {
                     "application/json": components["schemas"]["SeasonResult"];
                 };
             };
-            /** @description `invalid_body`, `invalid_question_text` */
+            /** @description `invalid_body`, `invalid_question_text`, `invalid_zone`, `invalid_zone_index` */
             400: {
                 headers: {
                     [name: string]: unknown;
