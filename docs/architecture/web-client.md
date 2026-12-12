@@ -45,7 +45,9 @@
 | `/seasons` | 시즌 탭: 버튼 둘("새 시즌 만들기"·"코드로 들어가기") + "참여 중" 카드(내가 주인인 시즌 + 내가 답한 시즌, #260, flows 14). 로그인한 사람의 `/`와 로그인 끝이 이 화면으로 온다(#261) | 필요 |
 | `/seasons/new` | 시즌 만들기 4단계 | 필요(12-04: 로그인한 사람만 만든다) |
 | `/diary` | 다이어리: 내 답을 시즌 묶음별로(`features/diary`, #281). 아래 탭 다이어리·시즌·더보기(지금 탭 다이어리). 로그인 전이면 `/` | 필요 |
-| `/me`, `/sky`, `/more` | 아지트, 하늘, 더보기 | 필요 |
+| `/me`, `/sky` | 아지트, 하늘 | 필요 |
+| `/more` | 더보기: 맨 위 "닉네임" 줄, 맨 아래 "계정 삭제" 링크, 아래 탭(`features/account` `MoreScreen`, #283). 로그인 전이면 `/`. "연결된 로그인"·"로그아웃" 줄은 후속(#338) | 필요 |
+| `/more/nickname` | 닉네임 바꾸기(`features/account` `NicknameChange`, #283, 흐름 12). 확인 시트는 같은 경로의 방문 기록(`{sheet: {id: 'nickname-confirm'}}`) 하나로 연다. 더보기에서 열어 바꾸면 화면과 시트 기록을 함께 되돌린다. 화면을 떠났다가 앞으로 가기로 이전 시트 기록에 돌아오면 주 버튼을 눌러야 시트가 열린다. 요청 중 뒤로 가면 늦은 응답으로 이동하거나 알리지 않는다. 로그인 전이면 `/` | 필요 |
 | `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
 | `/auth/kakao` | 카카오가 돌려보내는 주소(#30). 화면은 기다림 하나. 로그인과 계정 삭제 다시 확인이 같은 주소다(아래 3-3 "카카오") | 필요 없음 |
 
@@ -55,6 +57,7 @@
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
+- 새 웹 라우트는 같은 PR에서 클라이언트 보고 경로 목록(`WEB_ROUTES`)에 등록한다. #283에서는 `/more`와 `/more/nickname`을 등록한다. 세부는 [클라이언트 보고 계약](contracts/client-reports.md#경로-틀).
 - 적용(#89):
   1. `/`(`routes/+page.svelte`): ~~로그인 여부와 상관없이 코드 입구(`features/season` `CodeEntry`)~~ 세션에 따라 화면이 갈린다(#211, 아래 적용(#211)). 로그인한 사람은 #211까지 `CodeEntry` + "새 시즌 만들기" 임시 화면이었고(#171), #261부터 `/seasons`로 보낸다(아래 적용(#261)).
   2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.
@@ -66,7 +69,7 @@
   2. `/seasons/new`(`features/season` `CreateSeason`): 로그인 전(닉네임 짓기 전 포함)이면 `/`로 보내고 만들기용 로그인 시트를 연다(PM 12-07). 4단계와 그 안의 시트는 화면 안 상태다(기록을 쌓지 않는다). 만들면 주소를 `/i/{새 코드}`로 바꾸고(replaceState), 링크 시즌이면 초대 시트 기록 `{sheet: {id: 'invite'}}`을 쌓는다. 혼자 시즌은 마당만.
   3. `/i/{code}` 시즌 주인: 머리를 `OwnerHead`(← | 이름 | 공유 | 관리, 혼자 시즌은 공유 없음)로 바꿔 끼운다(`Yard`의 `head`). 링크 시즌 주인은 시즌 요약 `viewer.is_owner`로 안다. 혼자 시즌은 `GET /invites/{code}`가 `404`라 로그인했으면 `GET /seasons`(내 시즌)에서 `invite_code`로 찾는다. 주인 시즌 찾기는 `is_owner`가 true인 항목만 본다(답한 시즌 항목은 같은 코드여도 주인 시즌이 아니다, #257).
   4. `/i/{code}/manage`(`ManageSeason`): `GET /seasons`에서 이 코드를 찾는다(`is_owner`인 항목만, 답한 시즌 항목은 주인이 아니다). 로그인 전·남의 시즌·없는 시즌이면 `/i/{code}`로 돌려보낸다. 질문 다듬기는 같은 화면 안 보기 전환, 고치기 시트는 화면 안 상태다. 닫으면 `/i/{code}` + 토스트, 지우면 `/seasons`(replace) + 토스트 "시즌을 지웠어요"(#261, 시즌 탭이 `NoticeToast`를 그린다). 화면을 옮긴 뒤 토스트는 `lib/ui/notice`: 옮겨 간 화면이 그린다(`/`·시즌 탭·관리는 `NoticeToast`, 마당은 `takeNotice()`로 제 토스트에). 알림 자리(`role=status`)를 화면마다 하나로 두려고 레이아웃에 두지 않는다.
-  5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트. 카카오 계정(`user.login_method === 'kakao'`, #30)은 "인증번호 받기" 대신 `KakaoDeleteConfirm`, 지워지는 것 첫 항목은 "카카오 로그인"(아래 3-3 "계정 삭제 다시 확인(카카오)").
+  5. `/more/delete`(`features/account` `DeleteAccount`): 로그인 전이면 `/`. "그만두기"는 `/`(PM 12-07, 더보기 `/more`가 #283에 생겼지만 흐름 12 "계정 삭제 흐름"은 바꾸지 않았다). 끝나면 로그아웃 상태(`markSessionEnded`)로 `/` + 토스트. 카카오 계정(`user.login_method === 'kakao'`, #30)은 "인증번호 받기" 대신 `KakaoDeleteConfirm`, 지워지는 것 첫 항목은 "카카오 로그인"(아래 3-3 "계정 삭제 다시 확인(카카오)").
   6. 시즌 관리·만들기의 계약 이름(#194, 계약 `seasons.md` #172 절)은 생성 타입이다: `SeasonDetail`의 `visibility`·`question_set`·`contribute_closes_at`·`past_season_at`, `POST /seasons`의 `visibility`·`question_set`, 공개일 `PUT /seasons/{season_id}/reveal-at`, "누가" `PUT /seasons/{season_id}/visibility`(`lib/api/wire.ts`의 `RevealAtBodyWire`·`VisibilityBodyWire`). 계약에 없는 ★ 이름만 `features/season/manage-wire.ts`에 남는다: 이름·전환일 `PATCH /seasons/{season_id}`(`{title?, past_season_at?}`), 질문 더하기·고치기·지우기, `close`·`reopen`, `DELETE /seasons/{season_id}`, 질문 `zone`, 시즌 `closed`·`others_answered`·`people`. 계약이 생기면 그 이름을 생성 타입으로 옮기고 파일을 줄인다. 지난 시즌(전환일 뒤)에서는 "시즌 이름" 줄이 값만 보인다(Q10-14).
 - 적용(#192, flows 1-B 12-06 12차):
   1. `/` 코드 칸(`CodeEntry` → `lib/ui/BoxedInput`): 4칸 + 고정 "-" + 4칸, 실제 입력은 투명한 `<input>` 하나(칸·"-"는 `aria-hidden`). 값은 "-" 없는 8글자까지(`features/season/inviteCode.ts` `inviteCodeValue`: ASCII 글자·숫자만, 대문자, `O`→`0`, `I`·`L`→`1`). 커서는 늘 값 끝. maxlength 없음.
@@ -86,7 +89,7 @@
   1. `/seasons`(`routes/seasons/+page.svelte`, 화면·데이터는 `features/season` `SeasonTab`·`list.ts`): 세션이 없으면 `/`(replaceState), 목록 `401`이면 `markLoggedOut()` 뒤 `/`(실패 문장 없음). `GET /seasons?limit=50`을 `next_cursor`가 `null`일 때까지 받고, 항목은 `is_owner`로 가른다. `stage`가 `past`인 시즌은 그리지 않는다(지난 시즌 구역은 [1/8 전]). 정렬은 `|reveal_at − 지금|` 오름차순, 같으면 받은 순서. 페이지 하나라도 실패하면 받은 카드를 버리고 실패 화면(`role=alert` + "다시 시도하기", 첫 페이지부터).
   2. 카드는 링크 하나(`/i/{invite_code}`), 접근 이름 "{시즌 이름}, {공개 칩}[, 내가 만듦]". 공개 칩은 "M월 D일 공개 예정"(한국 시간) 또는 `stage`가 `revealed`면 "공개 완료". 남은 날·사람 수·답 수·시즌 수와 "닫힘"은 그리지 않는다(서버에 닫힌 시즌 표시가 없다, #280). 빈 상태(주인·답한 시즌 없음, `past`만 있는 계정 포함)는 눈 마당 `Scene`(사람 없음, 누르는 곳 없음) + 말풍선 "답을 남기거나 만든 시즌이 여기에 모여요."
   3. "코드로 들어가기"는 같은 주소의 shallow 상태 `{code: true}`다(`App.PageState.code`, #211과 같은 상태). 기존 `CodeEntry`를 `onback`(←, `history.back()`)과 함께, "새 시즌 만들기" 없이 그리고, 시즌 탭(목록 상태·빈 상태)은 `hidden`으로 두어 ← 뒤에 다시 불러오지 않는다. 코드 화면이 열려 있는 동안 탭 제목은 "코드로 들어가기", 아래 탭은 숨는다.
-  4. 아래 탭: `lib/ui/TabBar` + 목록 한 곳 `routes/app-tabs.ts`(`APP_TABS`). 웹에 화면이 있는 탭만 넣는다(순서 다이어리 `/diary`·시즌 `/seasons`·더보기 `/more/delete`, 글자는 `diaryMessages.tab*`). 다이어리 화면도 같은 목록을 쓴다. 새 탭은 화면이 생길 때 더한다.
+  4. 아래 탭: `lib/ui/TabBar` + 목록 한 곳 `routes/app-tabs.ts`(`APP_TABS`). 웹에 화면이 있는 탭만 넣는다(순서 다이어리 `/diary`·시즌 `/seasons`·더보기 `/more`, 글자는 `diaryMessages.tab*`). 다이어리 화면도 같은 목록을 쓴다. 새 탭은 화면이 생길 때 더한다.
   5. 탭 제목 "시즌 · Retrospect"(`screenNames.seasons`), 머리글 "참여 중". 경로 틀 `/seasons`가 클라이언트 보고(`routeTemplate`)의 라우트 id에 든다.
 - 적용(#261, 로그인한 사람의 `/`와 로그인 끝 = 시즌 탭):
   1. `/`(`routes/+page.svelte`)는 `auth.status`가 `in`이면 `/seasons`로 `goto(replaceState)`한다. 보이는 화면은 바탕(`Loading`)뿐이라 웹 첫 주소 화면·코드 화면이 그려지지 않는다. 로그인 시트가 열려 있는 동안(닉네임 짓기, 끝 처리)과 `/seasons/new`로 가는 중(카카오·만들기용 시트 끝)에는 기다린다.
@@ -239,7 +242,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
   - 두 계정 안내 한 줄("처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.")은 지금 상황 문구 아래 작은 글씨다. 자리는 designer 몫(flows C-30a).
 - 계정 삭제 다시 확인(카카오, #30, flows 12절): `features/account` `KakaoDeleteConfirm`(주 버튼 "카카오로 확인하기")이 `goKakao({kind:'account_delete'})`로 떠난다. 돌아오면 `finishKakaoDelete`가 보내기 직전 탭 저장소에 "보냄"을 두고 `POST /me/delete/kakao`를 한 번 보낸다(응답이 10초쯤 걸릴 수 있어 돌아온 주소의 기다림 화면이 그동안 떠 있다). 204면 로그아웃 상태(쓰던 글 지움, 다른 탭 알림)로 웹 첫 주소, `kakao_mismatch`면 미리 보기 + 그 문장, 그 밖 실패는 "아직 아무것도 지워지지 않았어요.", 취소는 문장 없이 미리 보기, 이미 보냄(새로고침)이면 다시 보내지 않는다. 결과는 `takeDeleteHandoff()`로 미리 보기에 넘긴다.
   - 적용(#30 웹 마무리): `/more/delete`의 `DeleteAccount`가 `GET /auth/me`의 `login_method`(없으면 번호 계정으로 봄)로 나눈다. 카카오 계정이면 미리 보기 `.actions`에 `KakaoDeleteConfirm` + "그만두기"(인증번호 받기 없음), 지워지는 것 첫 항목은 `deleteKakaoLoginItem`, 미리 보기 모델 `maskedPhone`은 `null`. 미리 보기를 불러온 뒤 `takeDeleteHandoff()`의 `back` 문장(`mismatch` → `kakao_mismatch` 문장, `failed` → "아직 아무것도 지워지지 않았어요.", `null` → 문장 없음)을 `KakaoDeleteConfirm`에 넘긴다. 지워졌으면(204) 돌아온 주소가 `showNotice(deleteMessages.done)` 뒤 `/`로 간다(미리 보기를 거치지 않는다. `/more/delete`는 로그아웃 상태면 `/`로 보내기 때문). `gone`은 돌아왔을 때 "보냄" 표시가 있었으면(`afterSent`, 보낸 뒤 끊겨 새로고침) 같은 끝 토스트, 보내기 전부터 세션이 없던 401이면 토스트 없이 `/`(PM 12-09, flows 12 "보낸 뒤 끊겨 결과를 못 받음"). 카카오 계정 미리 보기 한 줄은 `previewLineKakao`("카카오에서 확인되면 바로 지워지고, 되돌릴 수 없어요.")이고, 같은 뜻이 두 번 보이지 않게 `KakaoDeleteConfirm`에는 설명 한 줄을 두지 않는다(PM 12-09, 문구는 대표가 고를 것). 보내는 동안(최대 ~10초)은 돌아온 주소의 기다림 화면이 떠 있다.
-  - 예정: 더보기(`/more`, "연결된 로그인" 줄 `linkedLoginLabel`)는 아직 없다. 그 화면이 생기면 붙인다.
+  - 예정: 더보기(`/more`, #283)에는 "연결된 로그인" 줄(`linkedLoginLabel`)이 아직 없다(후속 #338). 그 줄을 붙일 때 이어 붙인다.
 
 ### 3-4. 서버 시각과 공개일
 

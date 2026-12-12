@@ -19,6 +19,8 @@
 		/** 공개 후 기본 높이(위끝 15%). */
 		tall?: boolean;
 		onclose: () => void;
+		/** 닫기 버튼을 끈다(보내는 중, #283). Esc·가림막은 부르는 쪽 onclose가 무시한다 */
+		closeDisabled?: boolean;
 		children: Snippet;
 	};
 
@@ -28,6 +30,7 @@
 		sizable = false,
 		tall = false,
 		onclose,
+		closeDisabled = false,
 		children
 	}: Props = $props();
 
@@ -211,7 +214,9 @@
 		{/if}
 		<div class="head">
 			<h2 id={titleId}>{title}</h2>
-			<button type="button" class="close" bind:this={closeButton} onclick={onclose}>닫기</button>
+			<button type="button" class="close" bind:this={closeButton} disabled={closeDisabled} onclick={onclose}
+				>닫기</button
+			>
 		</div>
 		<div class="body">
 			{@render children()}
@@ -301,6 +306,10 @@
 		color: var(--tx);
 		font: var(--t-button-s);
 		cursor: pointer;
+	}
+	.close:disabled {
+		color: var(--sub);
+		cursor: default;
 	}
 	.body {
 		flex: 1;

@@ -23,6 +23,10 @@ export const screenNames = {
 	seasonManage: '시즌 관리',
 	/** `/diary` 다이어리 */
 	diary: '다이어리',
+	/** `/more` 더보기(#283). 아래 탭 글자와 같다 */
+	more: '더보기',
+	/** `/more/nickname` */
+	nicknameChange: '닉네임 바꾸기',
 	/** `/more/delete` */
 	accountDelete: '계정 삭제',
 	/** `/auth/kakao` 카카오에서 돌아온 뒤 기다림 */
