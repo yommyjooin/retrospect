@@ -8,7 +8,7 @@
 
 - 성공: `200 {"season": SeasonDetail}`. `reveal_at`만 바뀌고 두 계산 시각은 새 값에서 다시 계산.
   다른 필드·질문은 그대로. 같은 값도 범위 안이면 200.
-- 실패한 요청은 아무것도 바꾸지 않는다. 성공 요청 쿼리 수 4 이하.
+- 실패한 요청은 아무것도 바꾸지 않는다. 성공 요청 쿼리 수 5 이하(#280에서 4 → 5).
 - naive clock의 503 순서는 `POST /seasons`와 같다. 세션 쿠키 CSRF는 auth "웹 세션".
 - 바꾼 공개일이 공개 판단을 옮긴다: 공개 신호는 #76 3덩어리 계약의 것(공개 뒤 질문
   `question_not_open`↔201, 연출 본 기록 `not_revealed`↔201, 답 목록의 남의 답 본문).
@@ -55,7 +55,7 @@ from tests.acceptance.support_web import WebApi, assert_forbidden
 
 US = timedelta(microseconds=1)
 DAY = timedelta(days=1)
-CAP_REVEAL_AT = 4
+CAP_REVEAL_AT = 5  # #280: 4 → 5
 
 
 @pytest.fixture
@@ -646,7 +646,7 @@ async def test_a_database_error_during_the_change_is_503(
 
 
 @pytest.mark.parametrize("n_questions", [1, 10], ids=["1-question", "10-questions"])
-def test_a_successful_change_takes_at_most_4_queries(aapi: AnswerApi, n_questions: int) -> None:
+def test_a_successful_change_takes_at_most_5_queries(aapi: AnswerApi, n_questions: int) -> None:
     owner = aapi.person(f"주인{uuid.uuid4().hex[:6]}")
     season = aapi.new_season(owner, [f"질문 {i}" for i in range(n_questions)])
     for _ in range(3):

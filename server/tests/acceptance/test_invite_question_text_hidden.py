@@ -71,9 +71,15 @@ def after_text() -> str:
     return f"공개일질문표지-{secrets.token_hex(8)}?"
 
 
+def shown(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`InviteSeason` 질문 항목의 키만 남긴다(#280: `SeasonDetail` 질문에는 키가 둘 더 있다)."""
+    keys = ("id", "position", "text", "answer_phase")
+    return [{k: q[k] for k in keys} for q in questions]
+
+
 def hidden(questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """공개 전 `InviteSeason`에서 보여야 하는 질문 목록: 공개일 질문의 `text`만 `null`."""
-    return [{**q, "text": None} if q["answer_phase"] == AFTER else dict(q) for q in questions]
+    return [{**q, "text": None} if q["answer_phase"] == AFTER else q for q in shown(questions)]
 
 
 # ---------------------------------------------------------------- 세계
@@ -225,7 +231,7 @@ def test_from_reveal_the_invite_gives_the_stored_text_of_every_question_to_every
     aapi: AnswerApi, w: World, clock: FakeClock, kind: str, when: When
 ) -> None:
     clock.set(when(w))
-    assert invite_questions(aapi, w, kind) == w.questions
+    assert invite_questions(aapi, w, kind) == shown(w.questions)
 
 
 @pytest.mark.parametrize("when", FROM_REVEAL_TIMES)
@@ -234,7 +240,7 @@ def test_from_reveal_the_summary_season_gives_the_stored_text_of_every_question(
     aapi: AnswerApi, w: World, clock: FakeClock, kind: str, when: When
 ) -> None:
     clock.set(when(w))
-    assert summary_season(aapi, w, kind)["questions"] == w.questions
+    assert summary_season(aapi, w, kind)["questions"] == shown(w.questions)
 
 
 @pytest.mark.parametrize("when", [*BEFORE_TIMES, *FROM_REVEAL_TIMES])
@@ -260,8 +266,8 @@ def test_after_reveal_text_is_null_one_microsecond_before_reveal_and_stored_exac
     assert invite_questions(aapi, w, "anonymous") == hidden(w.questions)
     assert summary_season(aapi, w, "owner")["questions"] == hidden(w.questions)
     clock.set(w.reveal)
-    assert invite_questions(aapi, w, "anonymous") == w.questions
-    assert summary_season(aapi, w, "owner")["questions"] == w.questions
+    assert invite_questions(aapi, w, "anonymous") == shown(w.questions)
+    assert summary_season(aapi, w, "owner")["questions"] == shown(w.questions)
 
 
 @pytest.mark.parametrize(
@@ -273,12 +279,12 @@ def test_season_detail_has_the_stored_text_one_microsecond_before_reveal_and_at_
     clock.set(when(w))
     r = aapi.get_season(w.owner.token, w.season["id"])
     assert r.status_code == 200, r.text
-    assert assert_season_detail(r.json()["season"])["questions"] == w.questions
+    assert shown(assert_season_detail(r.json()["season"])["questions"]) == shown(w.questions)
     r = aapi.list_seasons(w.owner.token)
     assert r.status_code == 200, r.text
     listed = [s for s in r.json()["seasons"] if s["id"] == w.season["id"]]
     assert len(listed) == 1
-    assert assert_owned_season_item(listed[0])["questions"] == w.questions
+    assert shown(assert_owned_season_item(listed[0])["questions"]) == shown(w.questions)
 
 
 def test_a_season_revealed_one_microsecond_after_creation_hides_then_shows_the_text(
@@ -301,7 +307,7 @@ def test_a_season_revealed_one_microsecond_after_creation_hides_then_shows_the_t
     clock.set(reveal)
     r = aapi.invite(code)
     assert r.status_code == 200, r.text
-    assert r.json()["season"]["questions"] == season["questions"]
+    assert r.json()["season"]["questions"] == shown(season["questions"])
 
 
 # ---------------------------------------------------------------- 그 밖의 시즌 모양
@@ -326,7 +332,7 @@ def test_a_season_with_only_before_reveal_questions_is_unchanged_before_reveal(
     season = aapi.new_season(owner, [before_text(), before_text()])
     r = aapi.invite(season["invite_code"])
     assert r.status_code == 200, r.text
-    assert r.json()["season"]["questions"] == season["questions"]
+    assert r.json()["season"]["questions"] == shown(season["questions"])
 
 
 @pytest.mark.parametrize("visibility", ["link", "public"])
@@ -534,7 +540,7 @@ def test_for_any_question_mix_and_clock_offset_only_after_reveal_text_is_hidden_
         )
         now = clock.set(reveal + timedelta(microseconds=offset_us))
         revealed = now >= reveal
-        expected = season["questions"] if revealed else hidden(season["questions"])
+        expected = shown(season["questions"]) if revealed else hidden(season["questions"])
         r = aapi.invite(season["invite_code"])
         assert r.status_code == 200, r.text
         got = r.json()["season"]["questions"]
