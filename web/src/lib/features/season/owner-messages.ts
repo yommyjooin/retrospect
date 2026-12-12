@@ -49,6 +49,7 @@ export const createMessages = {
 	emptyTitle: '시즌 이름을 적어 주세요.',
 	pastTime: '지금보다 뒤의 때로 골라 주세요.',
 	revealQuestionLabel: '공개일 질문',
+	addRevealTitle: '공개일 질문 더하기',
 	/** 정함(12-04) */
 	revealChip: '공개일에 공개돼요',
 	revealQuestionLine: '공개일에 처음 보이는 질문이에요.',

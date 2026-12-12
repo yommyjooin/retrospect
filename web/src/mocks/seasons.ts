@@ -322,8 +322,11 @@ const isZone = (v: unknown): v is Zone => v === 'past' || v === 'present' || v =
 const isPast = (s: Owned) => Date.now() >= Date.parse(s.past_season_at);
 const ok = (s: Owned, status = 200) => HttpResponse.json({ season: view(s) }, { status });
 const textOf = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-/** 질문 글 규칙(계약 #280 질문 더하기 ④): 앞뒤 공백을 지운 값 1–100자 */
-const questionTextOk = (v: unknown): v is string => typeof v === 'string' && v.trim().length >= 1 && [...v.trim()].length <= 100;
+/** 질문 글 규칙 (C-31, #296): 앞뒤 공백을 지운 값 1–200자, U+0000과 짝 없는 서로게이트는 금지. */
+function questionTextOk(value: unknown): value is string {
+	const text = textOf(value);
+	return text !== '' && !text.includes('\0') && !/\p{Surrogate}/u.test(text) && [...text].length <= 200;
+}
 /** 오프셋 있는 ISO 8601(계약 reveal_at 형식). 아니면 NaN */
 const offsetTime = (v: unknown) =>
 	typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(v) ? Date.parse(v) : NaN;
@@ -518,21 +521,22 @@ const ownerHandlers = [
 			typeof x === 'string'
 				? { text: x, answer_phase: 'before_reveal', zone: 'present' }
 				: isObject(x)
-					? { text: x.text, answer_phase: x.answer_phase ?? 'before_reveal', zone: x.zone ?? ('present') }
+					? { text: x.text, answer_phase: 'answer_phase' in x ? x.answer_phase : 'before_reveal', zone: x.zone ?? 'present' }
 					: null
 		);
 		const before = items.filter((x) => x?.answer_phase === 'before_reveal');
 		let lastRank = -1;
 		for (const x of items) {
 			if (!x || (x.answer_phase !== 'before_reveal' && x.answer_phase !== 'after_reveal')) return err(400, 'invalid_questions');
-			if (textOf(x.text) === '' || [...textOf(x.text)].length > 100) return err(400, 'invalid_questions');
+			if (!questionTextOk(x.text)) return err(400, 'invalid_questions');
 			if (x.answer_phase === 'before_reveal') {
 				// 구역 값이 아니거나 구역 순위가 줄면 invalid_questions(서버는 다시 늘어놓지 않는다)
 				if (!isZone(x.zone) || rank(x.zone) < lastRank) return err(400, 'invalid_questions');
 				lastRank = rank(x.zone);
 			}
 		}
-		if (before.length < 1 || before.length > 30) return err(400, 'invalid_questions');
+		const revealCount = items.length - before.length;
+		if (before.length < 1 || before.length > 30 || revealCount > 3) return err(400, 'invalid_questions');
 		if (b.visibility != null && b.visibility !== 'private' && b.visibility !== 'link') {
 			return err(400, 'invalid_visibility');
 		}

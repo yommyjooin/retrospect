@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createBody, draftQuestion, insertAtZoneEnd, limitHours, moveWithinZone, replaceQuestion } from './create';
+import { createBody, draftQuestion, draftRevealQuestion, insertAtZoneEnd, limitHours, moveWithinZone, replaceQuestion } from './create';
 import { dateRange, defaultRevealAt, seoulInstant, timeLabel } from './when';
 
 const texts = (l: { text: string }[]) => l.map((x) => x.text);
@@ -26,7 +26,7 @@ describe('만들기 본문', () => {
 			questions: [draftQuestion('q', 'present')],
 			title: '  우리  ',
 			revealAt: Date.parse('2026-12-25T19:00:00+09:00'),
-			revealQuestion: 'r',
+			revealQuestions: [draftRevealQuestion('r')],
 			visibility: 'link'
 		});
 		expect(body.title).toBe('우리');

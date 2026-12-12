@@ -1,6 +1,6 @@
 <!--
   질문 더하기·고치기 시트(flow-04-season.md 2-4·2-5·3-4·C-9·C-12·C-13, flows 5).
-  구역 고르기(있으면) + 질문 칸(textarea, 100자, 자리표시자 없음, Enter는 키보드 닫기) + 주 버튼 + 아래 동작(빼기·보관·지우기).
+  구역 고르기(있으면) + 질문 칸(textarea, 200자, 자리표시자 없음, Enter는 키보드 닫기) + 주 버튼 + 아래 동작(빼기·보관·지우기).
   글을 고칠 수 없으면 칸 대신 한 줄 까닭 + 질문 상자(C-13). 빈 칸으로 누르면 칸 아래 "질문을 적어 주세요."
   시트가 아래에서 올라오는 동안(220ms) 구역 고르기는 자리만 두고 멈춘 뒤에 놓는다. 움직이는 고르기를 누르지 않게
   (질문 시트 #89 결정과 같은 방식, web-client-parts.md 1절 "결정").
@@ -73,11 +73,20 @@
 	});
 	const shownError = $derived(empty ? m.emptyQuestion : error);
 
+	function updateText(input: HTMLTextAreaElement) {
+		const draft = input.value;
+		const text = draft.trim();
+		const limited = clampText(text, QUESTION_TEXT_MAX);
+		if (text !== limited) {
+			const leadingWhitespace = draft.slice(0, draft.length - draft.trimStart().length);
+			input.value = leadingWhitespace + limited;
+		}
+		value = input.value;
+		if (value.trim() !== '') empty = false;
+	}
+
 	function oninput(e: Event & { currentTarget: HTMLTextAreaElement }) {
-		const v = clampText(e.currentTarget.value, QUESTION_TEXT_MAX);
-		if (v !== e.currentTarget.value) e.currentTarget.value = v;
-		value = v;
-		if (v.trim() !== '') empty = false;
+		if (!(e instanceof InputEvent && e.isComposing)) updateText(e.currentTarget);
 	}
 
 	function onkeydown(e: KeyboardEvent & { currentTarget: HTMLTextAreaElement }) {
@@ -114,9 +123,9 @@
 				<textarea
 					id="{uid}-q"
 					rows="3"
-					maxlength={QUESTION_TEXT_MAX}
 					{value}
 					{oninput}
+					oncompositionend={(e) => updateText(e.currentTarget)}
 					{onkeydown}
 					aria-invalid={shownError ? 'true' : undefined}
 					aria-describedby={shownError ? `${uid}-err` : undefined}
@@ -162,6 +171,7 @@
 	textarea {
 		width: 100%;
 		min-height: 96px;
+		overflow-wrap: anywhere;
 		padding: 12px 14px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
@@ -174,6 +184,7 @@
 		border-color: var(--err);
 	}
 	.qbox {
+		overflow-wrap: anywhere;
 		padding: 12px 14px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
