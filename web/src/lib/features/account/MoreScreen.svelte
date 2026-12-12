@@ -7,6 +7,7 @@
     불러오기 실패 → 토스트 + 다시 시도(바꾸기 화면을 다시 연다), 짓기 전 → 닉네임 짓기를 연다.
   - 되돌리기: 시트 없이 바로 `PUT /me/nickname {보내기 전 닉네임}`. 되돌린 결과 토스트에는 버튼이 없다. 실패는 "다시 시도하기"(같은 요청).
   - 더보기를 떠나면 토스트와 버튼이 함께 사라진다(컴포넌트가 사라진다).
+  - 더보기를 다시 열면 닉네임을 다시 읽는다. 되돌리기 버튼을 누르면 포커스는 닉네임 줄로 간다.
 -->
 <script lang="ts">
 	import { onMount } from 'svelte';
@@ -40,6 +41,8 @@
 	};
 	let toast = $state<ToastView | null>(null);
 	let toastKey = 0;
+	let nicknameRow: HTMLAnchorElement | HTMLButtonElement | undefined = $state();
+	let active = true;
 
 	function show(text: string, opts: Pick<ToastView, 'duration' | 'action'> = {}) {
 		toastKey += 1;
@@ -47,8 +50,10 @@
 	}
 
 	async function undo(previous: string) {
+		nicknameRow?.focus();
 		toast = null;
 		const res = await changeNickname(previous);
+		if (!active) return;
 		if (res.kind === 'ok') {
 			markNickname(res.nickname);
 			show(m.toast.undone);
@@ -67,8 +72,9 @@
 	const handoff = takeMoreHandoff();
 
 	onMount(() => {
-		if (handoff === null) return;
-		if (handoff.kind === 'changed') {
+		if (handoff === null) {
+			void refreshProfile();
+		} else if (handoff.kind === 'changed') {
 			const previous = handoff.previous;
 			show(m.toast.changed, {
 				duration: UNDO_MS,
@@ -80,6 +86,9 @@
 		} else {
 			openNaming();
 		}
+		return () => {
+			active = false;
+		};
 	});
 
 	// --- 닉네임 짓기(4-B) ---
@@ -100,6 +109,7 @@
 		<div class="card">
 			{#if auth.nickname !== null}
 				<a
+					bind:this={nicknameRow}
 					class="row"
 					href={resolve('/more/nickname')}
 					aria-label={m.row.aria(auth.nickname)}
@@ -109,7 +119,7 @@
 					<span class="chev" aria-hidden="true">›</span>
 				</a>
 			{:else}
-				<button type="button" class="row" aria-label={m.row.ariaUnset} onclick={openNaming}>
+				<button bind:this={nicknameRow} type="button" class="row" aria-label={m.row.ariaUnset} onclick={openNaming}>
 					<span class="tx" aria-hidden="true">{m.row.label}</span>
 					<span class="val" aria-hidden="true">{m.row.unset}</span>
 					<span class="chev" aria-hidden="true">›</span>

@@ -2,6 +2,7 @@
 // 화면이 고르기 쉬운 결과로 바꾼다. 화면은 보내기 전에 세 종류(모양만 바꾸기·되돌리기·센 바꾸기)를 가르지 않는다. 서버가 가른다.
 import {
 	send,
+	type ApiResult,
 	type MyProfileWire,
 	type NicknameSuggestionsWire,
 	type SavedNicknameWire
@@ -52,7 +53,23 @@ export type ChangeResult =
 /** PUT /me/nickname. 닉네임은 칸 값 그대로 보낸다(정리는 서버가 한다) */
 export async function changeNickname(nickname: string): Promise<ChangeResult> {
 	const api = await startSession();
-	const res = await send<SavedNicknameWire>(api, 'PUT', '/me/nickname', { body: { nickname } });
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), 20_000);
+	try {
+		const res = await send<SavedNicknameWire>(api, 'PUT', '/me/nickname', {
+			body: { nickname },
+			signal: controller.signal
+		});
+		return toChangeResult(res);
+	} catch (error) {
+		if (controller.signal.aborted) return { kind: 'failed' };
+		throw error;
+	} finally {
+		clearTimeout(timer);
+	}
+}
+
+function toChangeResult(res: ApiResult<SavedNicknameWire>): ChangeResult {
 	if (res.ok) return { kind: 'ok', nickname: res.data.nickname };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.status === 400) return { kind: 'invalid' };

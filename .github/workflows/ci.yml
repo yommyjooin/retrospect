@@ -389,7 +389,7 @@ jobs:
           grep -q 'acceptance/account-delete/delete.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/look.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 닉네임 바꾸기(#283)
-          for f in a11y branches change-screen more sheet undo; do
+          for f in a11y branches change-screen leave more retry-timeout sheet undo; do
             grep -q "acceptance/nickname-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 클라이언트 보고(#193)

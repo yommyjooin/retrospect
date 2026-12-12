@@ -32,17 +32,13 @@
 	import { nicknameMessages as m } from './nickname-messages';
 
 	type Props = {
-		/** ← : 더보기로 돌아간다(적던 값은 버린다) */
-		onclose: () => void;
-		/** 더보기로 간다(200 뒤, 짓기 전): 이 화면을 기록에서 바꿔 넣는다 */
+		/** 확인 시트와 바꾸기 화면을 닫고 더보기로 돌아간다 */
 		onleave: () => void;
-		/** 불러오기 실패: 더보기로 돌아간다 */
-		onloadfailed: () => void;
 		/** 세션이 끝났다(401) */
 		onunauthorized: () => void;
 	};
 
-	let { onclose, onleave, onloadfailed, onunauthorized }: Props = $props();
+	let { onleave, onunauthorized }: Props = $props();
 
 	const SHEET_ID = 'nickname-confirm';
 
@@ -57,6 +53,8 @@
 	/** 잠김 기다림 꼬리표(409 nickname_change_too_soon) */
 	let tooSoon = $state(false);
 	let sending = $state(false);
+	let active = true;
+	let leftConfirmation = false;
 	/** 겹침 뒤 제안을 받는 중 */
 	let suggesting = $state(false);
 
@@ -78,14 +76,16 @@
 
 	async function load() {
 		const res = await loadProfile();
+		if (!active) return;
 		if (res.kind === 'unauthorized') return onunauthorized();
 		if (res.kind === 'failed') {
 			setMoreHandoff({ kind: 'load-failed' });
-			return onloadfailed();
+			return close();
 		}
 		if (res.nickname === null) {
 			// 짓기 전인 계정이 주소로 바로 열었다: 더보기의 닉네임 짓기로 보낸다
 			await refreshProfile();
+			if (!active) return;
 			setMoreHandoff({ kind: 'naming' });
 			return onleave();
 		}
@@ -96,7 +96,24 @@
 		loading = false;
 	}
 
-	onMount(() => void load());
+	onMount(() => {
+		const pathname = page.url.pathname;
+		function onHistoryChange() {
+			if (location.pathname !== pathname) active = false;
+			if (sending) leftConfirmation = true;
+		}
+		window.addEventListener('popstate', onHistoryChange);
+		void load();
+		return () => {
+			active = false;
+			window.removeEventListener('popstate', onHistoryChange);
+		};
+	});
+
+	function close() {
+		active = false;
+		onleave();
+	}
 
 	/** 시트가 있을 때만 닫는다(브라우저 뒤로로 이미 닫혔으면 기록을 더 되돌리지 않는다) */
 	function closeSheet() {
@@ -135,17 +152,21 @@
 	/** 다른 기기에서 그 사이 센 바꾸기를 했다: 서버 값을 다시 받아 제목 아래 한 줄을 맞춘다(409 본문에 시각이 없다) */
 	async function syncLock() {
 		const res = await loadProfile();
+		if (!active) return;
 		if (res.kind === 'ok') changeableAt = res.changeableAt;
 		else if (res.kind === 'unauthorized') onunauthorized();
 	}
 
 	async function confirm() {
-		if (sending) return;
+		if (loading || sending) return;
+		leftConfirmation = false;
 		sending = true;
 		const before = current;
 		const value = clampNickname(text);
 		const res = await changeNickname(value);
+		if (!active) return;
 		sending = false;
+		if (leftConfirmation) return;
 		if (res.kind === 'ok') {
 			markNickname(res.nickname);
 			setMoreHandoff({ kind: 'changed', previous: before });
@@ -155,6 +176,7 @@
 		if (res.kind === 'unauthorized') return onunauthorized();
 		if (res.kind === 'profile_required') {
 			await refreshProfile();
+			if (!active || !sheetOpen) return;
 			setMoreHandoff({ kind: 'naming' });
 			return onleave();
 		}
@@ -164,6 +186,7 @@
 		} else if (res.kind === 'taken') {
 			suggesting = true;
 			const list = await suggestNicknames(value);
+			if (!active) return;
 			suggesting = false;
 			suggestions = list;
 			error = list.length > 0 ? m.errors.taken : m.errors.takenNoSuggestion;
@@ -178,7 +201,7 @@
 
 <main class="screen surface-paper">
 	<header class="gh">
-		<button type="button" class="icon" aria-label={m.change.closeAria} onclick={onclose}>
+		<button type="button" class="icon" aria-label={m.change.closeAria} onclick={close}>
 			<PixelIcon glyph="back" />
 		</button>
 	</header>
