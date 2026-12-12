@@ -10,8 +10,12 @@ keyset 페이지.
 `clock()` → 공개(409) → 본문(400) → 값(400·409). 판단과 저장은 서비스(`change_reveal_at`,
 `change_visibility`)가 한다.
 
-`GET /season-options`(#172): 인증·DB·시계를 쓰지 않는다. 준비가 안 됐어도 200이다. 본문은 모듈
-상수(`_SEASON_OPTIONS`, 계약 표)에서 시작할 때 한 번 만든다.
+`GET /season-options`(#172): 인증·DB·시계를 쓰지 않는다. 준비가 안 됐어도 200이다. 본문은 데이터
+파일(`app/content/question_sets.json`, 계약 표)을 모듈을 읽을 때 한 번 읽고 검사해 만든다. 파일이
+틀리면 import가 실패해 서버가 뜨지 않는다.
+
+`PUT /seasons/{season_id}/past-season-at`(#330): `reveal-at`과 같은 흐름이다. 판단과 저장은 서비스
+(`change_past_season_at`)가 한다.
 
 `/invites/{code}`: 준비 안 됨(503) → 코드 형식(404, DB를 거치지 않는다) → 조회(없거나 private면
 404) → 시계(naive·예외면 503, #137). 시계는 공개 전 공개일 질문 문장 숨기기와 `invite_opened`의
@@ -29,11 +33,15 @@ OpenAPI(#86): 아래 `_` 모델은 문서용이다. 엔드포인트는 모든 �
 
 from __future__ import annotations
 
+import json
 import logging
+import re
 import uuid
+import zoneinfo
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Final, Literal, Protocol
 
 from fastapi import APIRouter, Request, Response
@@ -63,7 +71,7 @@ from app.core.openapi import (
     UNAVAILABLE_DOC,
     page_params,
 )
-from app.core.text import parse_uuid
+from app.core.text import clean_text, parse_uuid
 from app.db.models import Season
 from app.features.auth import logged_in
 from app.features.seasons import rules, service
@@ -110,6 +118,8 @@ invites_router = APIRouter(prefix="/invites")
 # ---------------------------------------------------------------- OpenAPI 문서용 모양
 
 _Phase = Literal["before_reveal", "after_reveal"]
+_Zone = Literal["past", "present", "future"]
+_ZONE: Final = Field(description="질문 구역(#295). 공개 전 질문은 셋 중 하나, 공개일 질문은 null")
 _ObjectType = Literal["tree"]
 _Visibility = Literal["private", "link", "public"]
 _QuestionSet = Literal["year_end", "n_day_challenge", "relationship", "custom"]
@@ -125,6 +135,7 @@ _Question = create_model(
     position=(int, ...),
     text=(str, ...),
     answer_phase=(_Phase, ...),
+    zone=(_Zone | None, _ZONE),
     archived=(bool, Field(description="보관한 질문이면 true(#280)")),
     has_answers=(bool, Field(description="그 질문에 답 행이 있으면 true. 나만 보는 답 포함(#280)")),
 )
@@ -139,6 +150,7 @@ _InviteQuestion = create_model(
         Field(description="공개 전에는 `answer_phase`가 `after_reveal`인 질문이면 null"),
     ),
     answer_phase=(_Phase, ...),
+    zone=(_Zone | None, _ZONE),
 )
 _SeasonDetail = create_model(
     "SeasonDetail",
@@ -151,7 +163,10 @@ _SeasonDetail = create_model(
     question_set=(_QuestionSet, Field(description="시즌을 만들 때 고른 질문 세트(기록)")),
     reveal_at=(datetime, ...),
     contribute_closes_at=(datetime, Field(description="질문 보태기 마감 = reveal_at - 72시간")),
-    past_season_at=(datetime, Field(description="지난 시즌 전환 시각 = reveal_at + 14일")),
+    past_season_at=(
+        datetime,
+        Field(description="지난 시즌 전환 시각 = reveal_at + 전환 간격(#330, 기본 14일)"),
+    ),
     created_at=(datetime, ...),
     invite_code=(str, _SHOWN_CODE),
     questions=(
@@ -162,7 +177,7 @@ _SeasonDetail = create_model(
     others_answered=(bool, Field(description="남의 답 행이 있으면 true(#280)")),
 )
 _Stage = Literal["before_reveal", "revealed", "past"]
-_STAGE: Final = Field(description="시즌 단계. 공개 전, 공개 뒤 14일 안, 그 뒤(지난 시즌)")
+_STAGE: Final = Field(description="시즌 단계. 공개 전, 공개 뒤 전환 시각 전, 그 뒤(지난 시즌)")
 # `GET /seasons`의 두 항목(#257). `is_owner`로 가른다.
 _OwnedSeasonItem = create_model(
     "OwnedSeasonItem",
@@ -204,12 +219,21 @@ _SeasonPage = create_model(
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
 )
 _InviteResult = create_model("InviteResult", __config__=CLOSED, season=(_InviteSeason, ...))
+_SetQuestion = create_model(
+    "QuestionSetQuestion",
+    __config__=CLOSED,
+    text=(str, ...),
+    zone=(_Zone, _ZONE),
+)
 _QuestionSetOption = create_model(
     "QuestionSetOption",
     __config__=CLOSED,
     key=(_QuestionSet, ...),
     available=(bool, ...),
-    questions=(list[str], Field(description="2단계에 미리 채우는 공개 전 질문, 순서대로")),
+    questions=(
+        list[_SetQuestion],
+        Field(description="2단계에 미리 채우는 공개 전 질문, 순서대로(구역 순위가 줄지 않는다)"),
+    ),
     reveal_question=(str | None, Field(description="3단계 공개일 질문에 미리 채우는 문장")),
 )
 _SeasonOptions = create_model(
@@ -243,6 +267,14 @@ _NEW_SEASON: Final[dict[str, Any]] = {
                             "answer_phase": {
                                 "type": "string",
                                 "enum": ["before_reveal", "after_reveal"],
+                            },
+                            "zone": {
+                                "anyOf": [
+                                    {"type": "string", "enum": ["past", "present", "future"]},
+                                    {"type": "null"},
+                                ],
+                                "description": "공개 전 질문의 구역. 없거나 null이면 present. 공개 "
+                                "전 질문을 배열 순서대로 늘어놓았을 때 구역 순위가 줄면 안 된다",
                             },
                         },
                     },
@@ -279,6 +311,19 @@ _REVEAL_AT_CHANGE: Final[dict[str, Any]] = {
         },
     },
 }
+_PAST_SEASON_AT_CHANGE: Final[dict[str, Any]] = {
+    "title": "PastSeasonAtChange",
+    "type": "object",
+    "required": ["past_season_at"],
+    "properties": {
+        "past_season_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "UTC 오프셋 포함 ISO 8601. 공개일 + 1일 이상, 공개일 + 90일 이하, "
+            "지금 + 1시간 이상",
+        },
+    },
+}
 _VISIBILITY_CHANGE: Final[dict[str, Any]] = {
     "title": "VisibilityChange",
     "type": "object",
@@ -286,43 +331,91 @@ _VISIBILITY_CHANGE: Final[dict[str, Any]] = {
     "properties": {"visibility": {"type": "string", "enum": ["link", "private"]}},
 }
 
-# `GET /season-options` 본문(계약 표 그대로, 순서는 1단계 카드 순서). 원본은
-# `docs/content/questions/`이고 바뀌면 계약 표와 함께 고친다. 응답 전용 데이터다.
-_YEAR_END_REVEAL: Final = "지금 이 답들을 읽는 기분은?"
-_SEASON_OPTIONS: Final[dict[str, Any]] = {
-    "question_sets": [
-        {
-            "key": "year_end",
-            "available": True,
-            "questions": [
-                "올해 나를 신나게 한 작은 물건이나 장소는?",
-                "올해의 나에게 이름을 붙인다면?",
-                "올해 나에게 주는 상은?",
-                "작년의 나라면 안 했을 일, 올해 해 본 것은?",
-                "요즘 하루 중 기다려지는 작은 낙은?",
-                "내년 크리스마스, 어디서 무엇을 먹고 있을까?",
-            ],
-            "reveal_question": _YEAR_END_REVEAL,
-        },
-        {"key": "n_day_challenge", "available": False, "questions": [], "reveal_question": None},
-        {
-            "key": "relationship",
-            "available": True,
-            "questions": [
-                "누군가와 함께라서 더 맛있던 음식은?",
-                "최근 누군가의 이야기에서 배운 것은?",
-                "누군가에게 고마웠던 작은 일은?",
-                "요즘 누군가와 자주 나누는 이야기는?",
-                "사람들이 나를 떠올릴 때 같이 떠오를 물건은?",
-                "곁에 있는 사람과 같이 가 보고 싶은 곳은?",
-            ],
-            "reveal_question": "이 답들을 읽고 새로 알게 된 것은?",
-        },
-        {"key": "custom", "available": True, "questions": [], "reveal_question": _YEAR_END_REVEAL},
-    ],
-    "default_reveal_time": "19:00",
-    "time_zone": "Asia/Seoul",
-}
+# `GET /season-options` 본문. 원본 문서는 `docs/content/questions/`, 데이터는 아래 파일 하나다
+# (계약 표와 같은 PR에서 고친다). DB 표로 옮기는 것은 #335.
+_QUESTION_SETS_FILE: Final = Path(__file__).resolve().parents[2] / "content" / "question_sets.json"
+_SET_KEYS: Final = ("year_end", "n_day_challenge", "relationship", "custom")
+_ZONE_ORDER: Final = ("past", "present", "future")
+_HHMM: Final = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
+_SET_QUESTIONS_MAX: Final = 10
+
+
+def _checked_text(raw: object, where: str) -> str:
+    """`POST /seasons`의 질문 규칙(앞뒤 공백 없는 1-200자, 금지 글자 없음)을 지키는 글."""
+    if not isinstance(raw, str) or clean_text(raw, 200) != raw:
+        raise ValueError(f"{where}: 질문 글 규칙 위반")
+    return raw
+
+
+def _checked_set(raw: object, key: str) -> dict[str, Any]:
+    if not isinstance(raw, dict) or set(raw) != {
+        "key",
+        "available",
+        "questions",
+        "reveal_question",
+    }:
+        raise ValueError(
+            f"{key}: 키가 정확히 key, available, questions, reveal_question이어야 한다"
+        )
+    available, questions, reveal = raw["available"], raw["questions"], raw["reveal_question"]
+    if not isinstance(available, bool) or not isinstance(questions, list):
+        raise ValueError(f"{key}: available(bool)·questions(배열) 형식 위반")
+    if len(questions) > _SET_QUESTIONS_MAX:
+        raise ValueError(f"{key}: 질문이 {_SET_QUESTIONS_MAX}개를 넘는다")
+    checked: list[dict[str, str]] = []
+    for n, item in enumerate(questions, start=1):
+        where = f"{key}[{n}]"
+        if not isinstance(item, dict) or set(item) != {"text", "zone"}:
+            raise ValueError(f"{where}: 키가 정확히 text, zone이어야 한다")
+        zone = item["zone"]
+        if not isinstance(zone, str) or zone not in _ZONE_ORDER:
+            raise ValueError(f"{where}: zone이 구역 값이 아니다")
+        checked.append({"text": _checked_text(item["text"], where), "zone": zone})
+    ranks = [_ZONE_ORDER.index(q["zone"]) for q in checked]
+    if ranks != sorted(ranks):
+        raise ValueError(f"{key}: 구역 순위가 줄어든다")
+    if available:
+        reveal = _checked_text(reveal, f"{key}.reveal_question")
+    elif checked or reveal is not None:
+        raise ValueError(f"{key}: available가 false면 questions는 비고 reveal_question은 null")
+    return {"key": key, "available": available, "questions": checked, "reveal_question": reveal}
+
+
+def _load_season_options(path: Path) -> dict[str, Any]:
+    """데이터 파일을 읽고 검사한다. 틀리면 `ValueError`(서버가 뜨지 않는다). 파일 없음·깨진
+    JSON·UTF-8이 아님도 같다. 오류 문구에는 세트 key와 순번만 담는다."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise ValueError(f"세트 데이터를 읽을 수 없다: {type(exc).__name__}") from None
+    if not isinstance(raw, dict) or set(raw) != {
+        "question_sets",
+        "default_reveal_time",
+        "time_zone",
+    }:
+        raise ValueError(
+            "세트 데이터의 키가 정확히 question_sets, default_reveal_time, time_zone이어야 한다"
+        )
+    sets = raw["question_sets"]
+    if not isinstance(sets, list) or [
+        x.get("key") if isinstance(x, dict) else None for x in sets
+    ] != list(_SET_KEYS):
+        raise ValueError(f"question_sets의 key는 정확히 {', '.join(_SET_KEYS)} 순서다")
+    time, zone = raw["default_reveal_time"], raw["time_zone"]
+    if not isinstance(time, str) or _HHMM.fullmatch(time) is None:
+        raise ValueError("default_reveal_time은 HH:MM(24시간)이어야 한다")
+    try:
+        zoneinfo.ZoneInfo(str(zone))
+    except (ValueError, zoneinfo.ZoneInfoNotFoundError, OSError):
+        raise ValueError("time_zone이 IANA 이름이 아니다") from None
+    return {
+        "question_sets": [_checked_set(x, key) for x, key in zip(sets, _SET_KEYS, strict=True)],
+        "default_reveal_time": time,
+        "time_zone": zone,
+    }
+
+
+_SEASON_OPTIONS: Final = _load_season_options(_QUESTION_SETS_FILE)
 _SEASON_OPTIONS_BODY: Final = bytes(JSONResponse(_SEASON_OPTIONS).body)
 
 # `PUT`과 시즌 관리(#280)의 거절 코드 → 상태 코드.
@@ -340,6 +433,9 @@ _CHANGE_STATUS: Final = {
     "question_holds_last_visible_answer": 409,
     "invalid_body": 400,
     "invalid_reveal_at": 400,
+    "invalid_past_season_at": 400,
+    "invalid_zone": 400,
+    "invalid_zone_index": 400,
     "invalid_visibility": 400,
     "invalid_title": 400,
     "invalid_question_text": 400,
@@ -352,9 +448,15 @@ def _deps(request: Request) -> SeasonDeps | None:
 
 
 def _questions(view: service.SeasonView, *, detail: bool = False) -> list[dict[str, Any]]:
-    """`detail`이면 `SeasonDetail`의 여섯 키(`archived`, `has_answers` 더함), 아니면 네 키."""
+    """`detail`이면 `SeasonDetail`의 일곱 키(`archived`, `has_answers` 더함), 아니면 다섯 키."""
     shown = [
-        {"id": str(q.id), "position": q.position, "text": q.text, "answer_phase": q.answer_phase}
+        {
+            "id": str(q.id),
+            "position": q.position,
+            "text": q.text,
+            "answer_phase": q.answer_phase,
+            "zone": q.zone,
+        }
         for q in view.questions
     ]
     if detail:
@@ -375,7 +477,7 @@ def _season_detail(view: service.SeasonView) -> dict[str, Any]:
         "question_set": view.question_set,
         "reveal_at": iso(view.reveal_at),
         "contribute_closes_at": iso(rules.contribute_closes_at(view.reveal_at)),
-        "past_season_at": iso(rules.past_season_at(view.reveal_at)),
+        "past_season_at": iso(rules.past_season_at(view.reveal_at, view.past_season_interval)),
         "created_at": iso(view.created_at),
         "invite_code": view.shown_invite_code,
         "questions": _questions(view, detail=True),
@@ -583,6 +685,25 @@ async def change_reveal_at(request: Request, season_id: str) -> Response:
 
 
 @seasons_router.put(
+    "/seasons/{season_id}/past-season-at",
+    response_model=_SeasonResult,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_past_season_at`"},
+        409: {"description": "`season_past`"},
+        **_CHANGE_DOCS,
+    },
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "content": {"application/json": {"schema": _PAST_SEASON_AT_CHANGE}},
+        }
+    },
+)
+async def change_past_season_at(request: Request, season_id: str) -> Response:
+    return await _change(request, season_id, service.change_past_season_at)
+
+
+@seasons_router.put(
     "/seasons/{season_id}/visibility",
     response_model=_SeasonResult,
     responses={
@@ -621,13 +742,28 @@ _NEW_QUESTION: Final[dict[str, Any]] = {
     "title": "NewSeasonQuestion",
     "type": "object",
     "required": ["text"],
-    "properties": {"text": {"type": "string", "description": "앞뒤 공백을 지운 1-100자"}},
+    "properties": {
+        "text": {"type": "string", "description": "앞뒤 공백을 지운 1-100자"},
+        "zone": {
+            "anyOf": [
+                {"type": "string", "enum": ["past", "present", "future"]},
+                {"type": "null"},
+            ],
+            "description": "없거나 null이면 present. 그 구역의 맨 끝에 놓인다",
+        },
+    },
 }
 _QUESTION_CHANGE: Final[dict[str, Any]] = {
     "title": "SeasonQuestionChange",
     "type": "object",
-    "description": "`text`, `archived` 중 정확히 하나",
-    "properties": {"text": {"type": "string"}, "archived": {"type": "boolean"}},
+    "description": "키 묶음이 정확히 `{text}`, `{archived}`, `{zone}`, `{text, zone}`, "
+    "`{zone_index}` 중 하나",
+    "properties": {
+        "text": {"type": "string"},
+        "archived": {"type": "boolean"},
+        "zone": {"type": "string", "enum": ["past", "present", "future"]},
+        "zone_index": {"type": "integer", "minimum": 1, "description": "구역 안 자리(1부터)"},
+    },
 }
 
 _Manage = Callable[..., Awaitable[service.SeasonView | service.Refused | None]]
@@ -689,7 +825,13 @@ async def rename_season(request: Request, season_id: str) -> Response:
     "/seasons/{season_id}/questions",
     status_code=201,
     response_model=_SeasonResult,
-    responses={400: {"description": "`invalid_body`, `invalid_question_text`"}, **_MANAGE_DOCS},
+    responses={
+        400: {
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, "
+            "`invalid_zone_index`"
+        },
+        **_MANAGE_DOCS,
+    },
     openapi_extra={
         "requestBody": {
             "required": True,
@@ -706,7 +848,13 @@ async def add_question(request: Request, season_id: str) -> Response:
 @seasons_router.patch(
     "/seasons/{season_id}/questions/{question_id}",
     response_model=_SeasonResult,
-    responses={400: {"description": "`invalid_body`, `invalid_question_text`"}, **_MANAGE_DOCS},
+    responses={
+        400: {
+            "description": "`invalid_body`, `invalid_question_text`, `invalid_zone`, "
+            "`invalid_zone_index`"
+        },
+        **_MANAGE_DOCS,
+    },
     openapi_extra={
         "requestBody": {
             "required": True,

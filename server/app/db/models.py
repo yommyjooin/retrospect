@@ -49,7 +49,8 @@ _PAST_SEASON_INTERVAL_DEFAULT = timedelta(days=14)
 
 def _zone_default(context: DefaultExecutionContext) -> str | None:
     """ORM으로 질문을 만들 때 `zone`을 생략하면: 공개 전 질문 "present", 공개 뒤 질문 NULL."""
-    phase = context.get_current_parameters().get("answer_phase", "before_reveal")
+    params = context.get_current_parameters()  # type: ignore[no-untyped-call]
+    phase = params.get("answer_phase", "before_reveal")
     return "present" if phase == "before_reveal" else None
 
 
@@ -246,7 +247,8 @@ class Question(Base):
     __tablename__ = "questions"
     __table_args__ = (
         # `DEFERRABLE INITIALLY IMMEDIATE`(#295, 0017): 지연 가능 UNIQUE는 검사를 문장 끝에 한다.
-        # 그래서 `position`을 다시 매기는 한 문장 `UPDATE`가 중간에 겹쳐도 막히지 않는다. 검사를 커밋까지
+        # 그래서 `position`을 다시 매기는 한 문장 `UPDATE`가 중간에 겹쳐도 막히지 않는다.
+        # 검사를 커밋까지
         # 미루지는 않는다(`INITIALLY IMMEDIATE`). `alembic check`는 이 속성을 비교하지 않으므로
         # `tests/unit/test_zone_interval_schema.py`가 `pg_constraint`로 확인한다.
         UniqueConstraint("season_id", "position", deferrable=True, initially="IMMEDIATE"),
@@ -280,7 +282,7 @@ class Question(Base):
         Text, nullable=False, default="before_reveal", server_default="before_reveal"
     )
     # #295, 0017: 구역. 공개 전 질문은 "past"·"present"·"future"(기본 "present"), 공개 뒤 질문은
-    # NULL(`_zone_default`). `server_default`는 "present"라 이 열을 모르는 INSERT는 "present"를 받는다.
+    # NULL(`_zone_default`). `server_default`는 "present"다.
     zone: Mapped[str | None] = mapped_column(
         Text().evaluates_none(),
         nullable=True,
