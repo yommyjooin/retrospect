@@ -218,6 +218,8 @@ test.describe('resend appears only after 0:00 (12-11 #290)', () => {
 		await page.clock.fastForward(181_000);
 		await resend(page).first().click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		// 응답을 처리한 뒤부터 센다(토스트가 뜬 때)
+		await expect(statusWith(page, '인증번호를 다시 보냈어요')).toBeVisible();
 		await page.clock.fastForward(61_000);
 		await page.clock.runFor(500);
 		await expectResendHidden(page, '다시 받고 61초');
