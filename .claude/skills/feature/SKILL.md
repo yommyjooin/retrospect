@@ -67,13 +67,14 @@ PM(메인 세션)이 이 순서를 지휘한다. 단계를 건너뛰지 않는�
 
 ## 4. 검수 (qa-reviewer)
 
+- **QA를 부르기 전에 `progress/` 노트 파일을 커밋한다**(한 일, 결정과 이유, 남은 일, 다음 시작점). qa-reviewer는 노트가 없으면 반려한다(검수 5번). QA 결과는 5단계에서 같은 파일에 보탠다.
 - **QA가 도는 동안 같은 작업 폴더에서 커밋·브랜치 전환을 하지 않는다.** 다른 일은 git worktree에서.
 - 브리핑: 범위(커밋 구간), 지난 반려 사유(있으면), 수동 뮤테이션 대상 3–5개, mutmut, 보안 공격 관점
 - 반려되면: 사유를 이 작업의 `progress/` 노트에 기록 → 담당(test-designer/backend-dev)에게 고칠 것만 브리핑 → 다시 4단계
 
 ## 5. 마무리 (PM)
 
-1. `progress/` 노트 파일 (QA 결과, 결정, 남은 일, 다음 시작점)
+1. 4단계에서 만든 `progress/` 노트 파일에 QA 결과를 보태고, 남은 일·다음 시작점을 최신으로 고친다
 2. push(로컬 검증을 마친 뒤), PR은 초안(draft)으로 열고 본문은 `.github/pull_request_template.md`를 채운다. 인수 테스트가 바뀌었으면 "`acceptance-change` 라벨 필요"를 적는다(라벨은 대표가 붙인다). 초안에서는 CI가 돌지 않는다(`workflow.md` "CI 사용 규칙").
 3. QA 통과를 확인한 뒤 "Ready for review"로 바꿔 CI를 한 번 돌린다(`gh api -X POST repos/yommyjooin/retrospect/pulls/<번호>/ccr/ready_for_review`).
 4. 대표가 머지를 승인할 때까지 머지하지 않는다. auto-merge는 쓰지 않는다(비공개 레포라 지금 플랜에서 쓸 수 없다). 대표가 이 세션에 "머지해"라고 하면 그것이 승인이다: `origin/main`을 합쳐 충돌이 없는지 보고, CI의 모든 검사가 끝나 성공(또는 건너뜀)인 것을 확인한 뒤 squash 머지한다(`gh api -X PUT repos/yommyjooin/retrospect/pulls/<번호>/merge -f merge_method=squash`). 진행 중인 검사가 있으면 끝날 때까지 기다린다. 대표가 직접 머지해도 된다.

@@ -6,6 +6,7 @@
 - 전문가에게 일을 맡길 때는 `docs/README.md`의 "작업 브리핑 양식"을 쓴다. 전문가는 이 대화를 물려받지 않는다.
 - 탐색·조사처럼 결과물이 큰 일은 서브에이전트에 맡겨 메인 컨텍스트를 깨끗하게 둔다.
 - 세션 시작은 `/session-start`, 끝은 `/handoff` 스킬을 쓴다.
+- PM 상태(머지, 대표 결정, 맡긴 일)는 `/pm-board` 스킬로 이슈 #207 본문에 남긴다.
 - 기능·계약 변경은 `/feature` 스킬로 진행한다. 주간 회고는 `/weekly-retro`(예약 작업이 매주 실행).
 - 전문가: planner, frontend-dev, backend-dev, test-designer, qa-reviewer, db-reviewer, content-writer, designer, marketer.
 - PM 상태의 원본은 GitHub 이슈 #207 본문(PM 보드)이다.
