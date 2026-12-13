@@ -49,7 +49,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 ### 1-5. 적용(#87)
 
 - 파일: `web/src/lib/ui/sheet/settle.ts`(`settle`, 타입 `SheetSize`·`SheetState`·`SettleInput`·`SettleResult`), `web/src/lib/ui/sheet/Sheet.svelte`.
-- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `children`.
+- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `closeDisabled`(닫기 버튼을 끈다, 보내는 중 #283. Esc·가림막은 부르는 쪽 `onclose`가 무시한다), `children`.
 - 결정(PM, test-designer 해석 채택, 2026-12-05):
   1. 시트가 놓이는 곳은 뷰포트 전체다(`position: fixed`). `hostHeightPx` = `window.innerHeight`.
   2. `velocityPxPerMs`는 화면 아래쪽(+y)이 양수다. `movedPx`는 누른 곳에서 움직인 거리의 절댓값이다.

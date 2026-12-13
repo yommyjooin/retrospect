@@ -33,6 +33,8 @@ export type LoginResultWire = S['LoginResult'];
 export type WebLoginResultWire = S['WebLoginResult'];
 export type MyNicknameWire = S['MyNickname'];
 export type SavedNicknameWire = S['SavedNickname'];
+/** POST /me/nickname-suggestions 응답(겹친 닉네임의 제안 0–3개, 계약 answers) */
+export type NicknameSuggestionsWire = S['NicknameSuggestions'];
 /** 사람 아이콘 9개 값(계약 answers.md "사람 아이콘", #76 2a). 서버가 뽑는다(12-06) */
 export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];

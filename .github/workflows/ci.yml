@@ -388,6 +388,10 @@ jobs:
           # 계정 삭제(#171)
           grep -q 'acceptance/account-delete/delete.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/look.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          # 닉네임 바꾸기(#283)
+          for f in a11y branches change-screen history-and-refresh leave more retry-timeout sheet undo; do
+            grep -q "acceptance/nickname-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
