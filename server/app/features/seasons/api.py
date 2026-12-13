@@ -193,6 +193,7 @@ _JoinedSeasonItem = create_model(
     object_type=(_ObjectType, ...),
     reveal_at=(datetime, ...),
     stage=(_Stage, _STAGE),
+    closed=(bool, Field(description="닫힌 시즌이면 true(#322)")),
     is_owner=(Literal[False], ...),
 )
 _InviteSeason = create_model(
@@ -501,6 +502,7 @@ def _season_item(view: service._ListedSeason) -> dict[str, Any]:
         "object_type": view.object_type,
         "reveal_at": iso(view.reveal_at),
         "stage": view.stage,
+        "closed": view.closed,
         "is_owner": False,
     }
 
