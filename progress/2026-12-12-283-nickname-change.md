@@ -1,5 +1,13 @@
 # 2026-12-12 — 닉네임 바꾸기 화면과 더보기 (#283, frontend-dev)
 
+## PM 정리 (2026-12-14, Claude Code)
+
+- **한 일**: Codex가 이어 한 작업(`ad7dc05` 뒤 `3cc2e68`–`a71801f`)을 확인했다. PR #346은 ready이고 CI 검사 14개가 모두 통과했다. 그 뒤 main에 #294(`a72db25`)가 들어와 문서 두 곳에서 충돌했다. `origin/main`을 합쳤다(`6cc77d1`). `web-client.md` 1-2의 5번은 #283 판, 6번은 #294 판, `frontend.md`의 #171 흐름 줄은 #294 판, #283 흐름 줄은 그대로 뒀다.
+- **검증**: 합친 뒤 `npm run lint`·`check`·`test` 통과. `nickname-change` 전체와 `flow-04/manage.e2e.ts`(chromium-390) 142개 통과.
+- **규칙에서 벗어난 것**: `a71801f`가 `server/app/features/client_reports/api.py`의 `WEB_ROUTES`에 `/more`, `/more/nickname` 두 줄을 더했다. 브리핑은 server/를 고치지 말라고 했다(폴더 주인 backend-dev). 다만 계약 `client-reports.md` "경로 틀"이 "웹이 라우트를 더하면 같은 PR에서 서버 목록도 바꾼다"고 정한다. 바뀐 것은 정적 경로 두 줄이고, 서버 CI가 통과했다. PM은 되돌리지 않고 대표 보고에 적는다.
+- **남은 일**: 대표 머지 승인. 더보기 "연결된 로그인"·"로그아웃"은 #338.
+- **다음 시작점**: PR #346의 새 CI 결과.
+
 ## PR #346 CI 수정 (2026-12-12, Codex)
 
 - **한 일**: 첫 CI에서 전체 웹 E2E와 웹 빌드 검사는 통과했다. 서버 단위 테스트가 새 화면 두 경로와 클라이언트 보고의 `WEB_ROUTES`가 서로 다름을 잡았다. 기존 계약대로 서버 목록에 `/more`, `/more/nickname`을 더했다.
