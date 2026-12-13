@@ -64,7 +64,8 @@
 		type InviteSeason,
 		type LoadFailure,
 		type SeasonQuestion,
-		type SeasonViewer
+		type SeasonViewer,
+		shareInvite
 	} from '#lib/features/season/index.js';
 	import { notice as carried, takeNotice } from '#lib/ui/notice/notice.svelte.js';
 	import {
@@ -74,7 +75,6 @@
 		RevealStage,
 		revealedEntryBubble,
 		type CenterBubble,
-		shareInvite,
 		showsNewAnswerSparkle,
 		sparklesMe,
 		Yard,

@@ -80,7 +80,7 @@ export const inviteMessages = {
 	codeLabel: '초대 코드',
 	copyLink: '링크 복사',
 	copyCode: '코드 복사',
-	kakao: '카카오톡으로 보내기',
+	share: '공유하기',
 	linkCopied: '링크를 복사했어요',
 	codeCopied: '코드를 복사했어요',
 	copyFailed: '복사하지 못했어요. 길게 눌러 직접 복사해 주세요.',

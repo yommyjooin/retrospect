@@ -25,8 +25,3 @@ export async function copyText(text: string): Promise<boolean> {
 		return false;
 	}
 }
-
-/** 초대 링크 웹 주소: 이 웹의 /i/XXXX-XXXX(web-client.md 1-2) */
-export function inviteLink(code: string): string {
-	return `${location.origin}/i/${code}`;
-}

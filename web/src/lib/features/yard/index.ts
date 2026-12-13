@@ -3,7 +3,6 @@ export { entryBubble, inviteBubbleSeen, revealedEntryBubble } from './bubbles';
 export type { EntryBubble, RevealedHint, CenterBubble } from './bubbles';
 export { sparklesMe, showsNewAnswerSparkle } from './sparkle';
 export type { AnswerOutcome } from './sparkle';
-export { shareInvite } from './invite';
 export { messages as yardMessages } from './messages';
 export { default as Yard } from './Yard.svelte';
 export { default as RevealedYard } from './RevealedYard.svelte';
