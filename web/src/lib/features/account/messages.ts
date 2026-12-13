@@ -28,7 +28,6 @@ export const messages = {
 	notSent: (masked: string) => `${masked}로 문자를 보내지 못했을 수 있어요`,
 	codeLabel: '인증번호',
 	remaining: '남은 시간',
-	resendWaiting: '다시 받기',
 	resend: '인증번호 다시 받기',
 	resent: '인증번호를 다시 보냈어요',
 	/** 정함(12-07): 확인 503 */

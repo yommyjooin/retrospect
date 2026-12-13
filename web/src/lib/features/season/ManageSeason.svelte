@@ -7,7 +7,7 @@
   - 시즌 정보는 seasons 계약(#172·#280·#295·#330), 함께한 사람은 answers 계약의 시즌 요약으로 받는다. 개수는 보이지 않는다(질문의 "답 있음" 여부만, 12-06 11차).
 -->
 <script lang="ts">
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import BackHead from '#lib/ui/BackHead.svelte';
 	import { PersonIcon } from '#lib/scene/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
@@ -470,12 +470,7 @@
 
 <div class="manage surface-paper">
 	{#if view === 'main'}
-		<header class="gh">
-			<button type="button" class="icon" aria-label={m.back} onclick={onback}>
-				<PixelIcon glyph="back" />
-			</button>
-			<h1>{m.title}</h1>
-		</header>
+		<BackHead label={m.back} onclick={onback} sticky><h1>{m.title}</h1></BackHead>
 		<main class="body">
 			<section class="block" aria-labelledby="info-h">
 				<div class="bh">
@@ -528,12 +523,7 @@
 			</div>
 		</main>
 	{:else}
-		<header class="gh">
-			<button type="button" class="icon" aria-label={m.info} onclick={() => (view = 'main')}>
-				<PixelIcon glyph="back" />
-			</button>
-			<h1>{m.questionsTitle}</h1>
-		</header>
+		<BackHead label={m.info} onclick={() => (view = 'main')} sticky><h1>{m.questionsTitle}</h1></BackHead>
 		<main class="body">
 			{#each grouped as g (g.zone)}
 				<section class="zone" aria-labelledby="mz-{g.zone}">
@@ -761,31 +751,10 @@
 		background: var(--paper);
 		color: var(--tx);
 	}
-	.gh {
-		position: sticky;
-		top: 0;
-		z-index: 4;
-		display: flex;
-		align-items: center;
-		gap: 4px;
-		min-height: 56px;
-		padding: 0 8px;
-		background: var(--paper);
-	}
-	.gh h1 {
+	/* 머리 줄은 ui/BackHead. 줄 안 제목(snippet)은 이 화면의 스타일이 입힌다 */
+	.manage h1 {
 		font: 400 var(--fs-5) / var(--lh-title) var(--f-title);
 		color: var(--tx);
-	}
-	.icon {
-		width: 48px;
-		height: 48px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		background: none;
-		color: var(--ink);
-		cursor: pointer;
 	}
 	.body {
 		display: flex;

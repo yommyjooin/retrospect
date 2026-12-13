@@ -9,6 +9,7 @@
   - 만들기 실패는 시트(적은 내용 유지, 다시 만들기), 하루 20개는 길이로("{N}시간쯤", 시각 없음). 저절로 다시 보내지 않는다.
 -->
 <script lang="ts">
+	import BackHead from '#lib/ui/BackHead.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { tick, untrack } from 'svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
@@ -238,18 +239,13 @@
 </script>
 
 <div class="flow surface-paper">
-	<header class="fh">
-		{#if step === 1}
-			<span class="gap" aria-hidden="true"></span>
-		{:else}
-			<button type="button" class="icon" aria-label={m.back} onclick={back}>
-				<PixelIcon glyph="back" />
+	<BackHead label={m.back} onclick={step === 1 ? undefined : back} sticky>
+		{#snippet end()}
+			<button type="button" class="icon" aria-label={m.quit} onclick={quit}>
+				<PixelIcon glyph="close" />
 			</button>
-		{/if}
-		<button type="button" class="icon" aria-label={m.quit} onclick={quit}>
-			<PixelIcon glyph="close" />
-		</button>
-	</header>
+		{/snippet}
+	</BackHead>
 
 	<main class="fscroll" bind:this={main}>
 		<div class="ftitle">
@@ -498,20 +494,6 @@
 		min-height: 100dvh;
 		background: var(--paper);
 		color: var(--tx);
-	}
-	.fh {
-		position: sticky;
-		top: 0;
-		z-index: 4;
-		height: 56px;
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		padding: 0 8px;
-		background: var(--paper);
-	}
-	.gap {
-		width: 48px;
 	}
 	.icon {
 		width: 48px;

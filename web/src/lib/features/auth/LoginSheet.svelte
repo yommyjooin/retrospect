@@ -23,6 +23,7 @@
 	import { tick, untrack } from 'svelte';
 	import { getPlatform } from '#lib/platform/index.js';
 	import { PersonIcon, describePerson } from '#lib/scene/index.js';
+	import BackButton from '#lib/ui/BackButton.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { commonMessages, waitMessages } from '#lib/ui/messages.js';
@@ -39,6 +40,7 @@
 	import { otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
 	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
+	import { forgetSent, recallSent, rememberSent } from './sentRecord';
 	import { SHORT_WAIT_MAX_SEC, waitLength } from './wait';
 
 	type Step = 'intro' | 'phone' | 'otp' | 'nickname';
@@ -149,18 +151,26 @@
 			return;
 		}
 		phoneError = '';
+		// 받은 기록(Q4-12 C): 같은 번호로 3분 안에 받았으면 요청 없이 인증번호 단계로, 남은 시간 그대로
+		const again = recallSent(digits);
+		if (again) {
+			phoneWait = null;
+			sent(digits, again.remainingSec, again.failed, false);
+			await go('otp');
+			return;
+		}
 		busy = true;
 		const res = await requestCode(digits);
 		busy = false;
 		if (res.kind === 'sent') {
 			phoneWait = null;
-			sent(digits, res.expiresIn, res.resendAfter);
+			sent(digits, res.expiresIn);
 			await go('otp');
 		} else if (res.kind === 'invalid_phone') phoneError = messages.errors['POST /auth/otp/request invalid_phone'];
 		else if (res.kind === 'wait') startWait(res.wait, digits);
 		else if (res.kind === 'unavailable') {
-			// 문자를 못 보냈을 수 있다: 인증번호 화면으로 넘어가 3:00·다시 받기 60초를 센다(문구 21). 저절로 다시 받지 않는다
-			sent(digits, UNAVAILABLE_EXPIRES_SEC, UNAVAILABLE_RESEND_SEC, true);
+			// 문자를 못 보냈을 수 있다: 인증번호 화면으로 넘어가 3:00을 센다(문구 21). 저절로 다시 받지 않는다
+			sent(digits, UNAVAILABLE_EXPIRES_SEC, true);
 			await go('otp');
 		} else phoneError = failLine(res.kind === 'offline');
 	}
@@ -170,8 +180,8 @@
 	let otp = $state('');
 	let otpError = $state('');
 	let expires = $state<Deadline | null>(null);
-	let resendAt = $state<Deadline | null>(null);
-	let resendReady = $state(false);
+	/** 다시 받기는 남은 시간이 0:00이 된 뒤에만 그린다(12-11 #290 (b)). 그 전에는 DOM에 없다 */
+	let resendShown = $state(false);
 	/** 확인 429(잠금) 또는 다시 받기 429 */
 	let otpWait = $state<{ wait: Wait; deadline: Deadline | null } | null>(null);
 	let lastTried = '';
@@ -179,20 +189,20 @@
 
 	function stopTimers() {
 		expires?.stop();
-		resendAt?.stop();
 		otpWait?.deadline?.stop();
 	}
 
-	/** 받기 503: 문자가 갔는지 모른다. 서버 값이 없으니 평소 길이를 쓴다(3:00, 60초) */
+	/** 받기 503: 문자가 갔는지 모른다. 서버 값이 없으니 평소 길이를 쓴다(3:00) */
 	const UNAVAILABLE_EXPIRES_SEC = 180;
-	const UNAVAILABLE_RESEND_SEC = 60;
 	/** 상황 문구 21: 문자를 보내지 못했을 수 있다(받기·다시 받기 503) */
 	let couldNotSend = $state(false);
 	/** 확인 503(문구 50·51): 칸 값은 그대로, 칸 아래 안내 + "다시 확인". 칸을 고치거나 다시 받거나 0:00이면 사라진다 */
 	let verifyDown = $state(false);
 
-	function sent(digits: string, expiresIn: number, resendAfter: number, failed = false) {
+	/** 인증번호 단계를 연다. 서버의 resend_after(60초)는 화면에서 쓰지 않는다(12-11 #290). record가 false면 받은 기록은 그대로다(기록으로 돌아올 때) */
+	function sent(digits: string, expiresIn: number, failed = false, record = true) {
 		stopTimers();
+		if (record) rememberSent(digits, expiresIn, failed);
 		couldNotSend = failed;
 		verifyDown = false;
 		sentDigits = digits;
@@ -201,8 +211,7 @@
 		otpWait = null;
 		lastTried = '';
 		expires = startDeadline(expiresIn);
-		resendAt = startDeadline(resendAfter);
-		resendReady = false;
+		resendShown = false;
 	}
 
 	$effect(() => {
@@ -212,14 +221,8 @@
 			if (expires !== d) return;
 			verifyDown = false;
 			otpError = messages.errors['otp expired'];
-		});
-	});
-
-	$effect(() => {
-		const d = resendAt;
-		if (!d) return;
-		return d.onExpire(() => {
-			if (resendAt === d) resendReady = true;
+			// 0:00: 칸 오류와 다시 받기가 같은 때 나타난다
+			resendShown = true;
 		});
 	});
 
@@ -257,6 +260,8 @@
 		busy = true;
 		const res = await verifyCode(sentDigits, code);
 		busy = false;
+		// 확인 중에 머리 ←로 번호 단계에 갔다: 성공이면 로그인은 끝난 것이라 이어 가고, 실패 응답은 버린다(flows 4 머리 ← 표)
+		if (step !== 'otp' && res.kind !== 'ok') return;
 		if (res.kind === 'unavailable') {
 			otpError = messages.verifyDown;
 			verifyDown = true;
@@ -272,6 +277,7 @@
 		verifyDown = false;
 		if (res.kind === 'ok') {
 			stopTimers();
+			forgetSent();
 			await markLoggedIn(res.user);
 			if (auth.status !== 'in') {
 				otpError = commonMessages.serverLine;
@@ -290,12 +296,19 @@
 	}
 
 	async function resend() {
-		if (busy || !resendReady || locked) return;
+		if (busy || !resendShown || locked) return;
 		busy = true;
-		const res = await requestCode(sentDigits);
+		const digits = sentDigits;
+		const res = await requestCode(digits);
 		busy = false;
+		if (step !== 'otp') {
+			// 요청 중에 머리 ←로 번호 단계에 갔다: 응답이 202·503이면 받은 기록만 새로 센다(화면은 번호 입력 그대로)
+			if (res.kind === 'sent') rememberSent(digits, res.expiresIn, false);
+			else if (res.kind === 'unavailable') rememberSent(digits, UNAVAILABLE_EXPIRES_SEC, true);
+			return;
+		}
 		if (res.kind === 'sent') {
-			sent(sentDigits, res.expiresIn, res.resendAfter);
+			sent(digits, res.expiresIn);
 			notice(messages.resent);
 			await tick();
 			body?.querySelector<HTMLInputElement>('input')?.focus();
@@ -305,8 +318,8 @@
 				deadline: res.wait.kind === 'short' ? startDeadline(res.wait.seconds) : null
 			};
 		} else if (res.kind === 'unavailable') {
-			// 문구 21: 상황 문구 줄만 바뀌고, 3:00·60초를 처음부터 센다
-			sent(sentDigits, UNAVAILABLE_EXPIRES_SEC, UNAVAILABLE_RESEND_SEC, true);
+			// 문구 21: 상황 문구 줄만 바뀌고, 3:00을 처음부터 센다(다시 받기는 숨김)
+			sent(digits, UNAVAILABLE_EXPIRES_SEC, true);
 			await tick();
 			body?.querySelector<HTMLInputElement>('input')?.focus();
 		} else otpError = failLine(res.kind === 'offline');
@@ -318,10 +331,11 @@
 		void verify(otp, true);
 	}
 
-	async function fixNumber() {
+	/** 머리 ←(#290): 같은 시트의 번호 단계로. 보낸 번호는 번호 칸에 남기고, 인증번호 칸·오류·"다시 확인"·상황 문구는 버린다. 받은 기록은 남긴다 */
+	async function backToPhone() {
 		stopTimers();
 		expires = null;
-		resendAt = null;
+		resendShown = false;
 		otpWait = null;
 		couldNotSend = false;
 		verifyDown = false;
@@ -468,7 +482,11 @@
 	$effect(() => stopTimers);
 </script>
 
-<Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose}>
+{#snippet otpBack()}
+	<BackButton label={messages.otpBackAria} onclick={backToPhone} />
+{/snippet}
+
+<Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
 			<p class="lead">{purpose === 'create' ? messages.createLoginLine : messages.loginLine}</p>
@@ -508,12 +526,9 @@
 				</button>
 			</form>
 		{:else if step === 'otp'}
-			<div class="linkrow">
-				<span class="lead">
-					{#if couldNotSend}{messages.otpCouldNotSend(maskPhone(sentDigits))} ·{:else}{messages.otpSentTo(maskPhone(sentDigits))}{/if}
-				</span>
-				<button type="button" class="tlink" onclick={fixNumber}>{messages.fixNumber}</button>
-			</div>
+			<p class="lead">
+				{#if couldNotSend}{messages.otpCouldNotSend(maskPhone(sentDigits))}{:else}{messages.otpSentTo(maskPhone(sentDigits))}{/if}
+			</p>
 			<Field
 				label={messages.otpLabel}
 				inputmode="numeric"
@@ -535,19 +550,14 @@
 				{#if expires}
 					<p class="meta">{messages.remaining} <Countdown deadline={expires} /></p>
 				{/if}
-				<button
-					type="button"
-					class="btn line sm"
-					disabled={!resendReady || locked || otpWait !== null || busy}
-					onclick={resend}
-				>
-					{#if resendReady}
-						{messages.resend}
-					{:else}
-						{messages.resendWaiting}
-						{#if resendAt}<Countdown deadline={resendAt} />{/if}
-					{/if}
-				</button>
+				{#if resendShown}
+					<button
+						type="button"
+						class="btn line sm"
+						disabled={locked || otpWait !== null || busy}
+						onclick={resend}>{messages.resend}</button
+					>
+				{/if}
 			</div>
 			{#if otpWait}
 				<InlineNote kind="wait" text={waitText(otpWait.wait)} />
@@ -644,13 +654,6 @@
 	}
 	.otprow .btn {
 		margin-left: auto;
-	}
-	/* 시안 .linkrow: 상황 문구 왼쪽, 번호 고치기 오른쪽. 글자 링크 48px가 문장 줄 간격을 벌리지 않게 줄로 묶는다 */
-	.linkrow {
-		display: flex;
-		justify-content: space-between;
-		align-items: center;
-		gap: 8px;
 	}
 	.btn {
 		display: inline-flex;
