@@ -497,8 +497,8 @@ input.field[aria-invalid="true"]{background:#FFE8E6}
 .alt{display:flex;align-items:center;gap:12px;min-height:64px;border-bottom:1px solid var(--hair)}
 .alt span{flex:1;font:var(--t-body)}
 .sheet .alt .btn{margin-top:0;flex:none}
-/* 초대 시트 (a4-season #14 링크 상자·카카오톡 버튼, final 8 "초대 링크 시트"). 카카오톡 버튼은 노란 바탕 + 자체 말풍선(로고 아님) */
-.btn.kakao{background:#FEE500;color:#141414}
+/* 초대 시트 (a4-season #14 링크 상자·공유하기 버튼, final 8 "초대 링크 시트"). 공유하기는 기존 주 버튼, 맨 아래 */
+.btn.invshare{margin-top:20px}
 .linkbox{display:flex;align-items:center;gap:8px;min-height:64px;padding:6px 8px 6px 16px;margin-top:16px}
 .linkbox .url{flex:1;min-width:0;font:400 var(--fs-3)/var(--lh-ui) var(--f-body);color:var(--ink);overflow-wrap:anywhere}
 .sheet .linkbox .btn,.sheet .coderow .btn{margin-top:0;flex:none}
@@ -1221,8 +1221,8 @@ function App(phone,cfg){
  function openInvite(after){pushSheet('<div class="grip" aria-hidden="true"></div><div class="sx"><h2>초대 링크 보내기</h2><button class="ibtn" type="button" data-act="close" aria-label="닫기" data-autofocus>'+ico("close")+'</button></div>'
    +'<p class="lead">링크나 코드를 받은 사람이 이 마당에 들어와요.</p>'
    +'<div class="card linkbox"><span class="url">'+INV_URL+'</span><button class="btn line sm" type="button" data-act="copy-link" aria-label="초대 링크 복사">복사</button></div>'
-   +'<button class="btn kakao" type="button" data-act="kakao">'+spr("kakao",2)+'카카오톡으로 보내기</button>'
-   +('<div class="coderow"><span class="k">초대 코드</span><span class="code">'+INV_CODE+'</span><button class="btn line sm" type="button" data-act="copy-code" aria-label="초대 코드 복사">복사</button></div>'),
+   +'<div class="coderow"><span class="k">초대 코드</span><span class="code">'+INV_CODE+'</span><button class="btn line sm" type="button" data-act="copy-code" aria-label="초대 코드 복사">복사</button></div>'
+   +'<button class="btn primary invshare" type="button" data-act="share">'+ico("share")+'공유하기</button>',
    "초대 링크 보내기","fit",{onClose:after?function(){later(enterYard,BOARD?0:250);}:null});}
 
  /* ----- 3. 시즌 주인의 마당 (흐름 02 renderYard + 머리 ← | 이름 | 공유 | 관리, 12-06 4차) ----- */
@@ -1406,7 +1406,7 @@ function App(phone,cfg){
    case "invite":openInvite(false);break;
    case "copy-link":toast("링크를 복사했어요");break;
    case "copy-code":toast("코드를 복사했어요");break;
-   case "kakao":toast("카카오톡 공유 창이 열려요 · 시안 범위 밖");break;
+   case "share":toast("기기 공유 창이 열려요 · 시안 범위 밖(공유 창이 없으면 주소를 복사하고 \"링크를 복사했어요\")");break;
    case "manage":openManage();break;
    case "m-name":openMName();break;
    case "m-name-ok":mNameOk();break;
@@ -1525,7 +1525,7 @@ var SHOTS=[
  {id:"4-4",t:"오늘은 더 만들 수 없어요 (하루 20개)",n:"계약 seasons 429. 기다림이라 모래시계, 시각이 아니라 길이(\"{N}시간쯤\", 흐름 01 규칙).",cfg:{make:"limit"},run:function(a){toS4(a);a.press("make");}},
  {id:"4-5",t:"× 그만두기 확인",n:"적은 내용이 있을 때만(flows 10 추천). 버리는 일이라 마지막 버튼 꽉 찬 빨강(system.md 5-1).",run:function(a){toS3(a);a.type('[data-in="sname"]',"솔방울네");a.press("quit");}},
  {g:"5 · 만든 뒤 · 초대",s:"만든 직후 초대 시트, 마당 머리 공유 버튼, [함께한 사람] 맨 아래 — 세 입구가 같은 시트(flows 0-15 추천)"},
- {id:"5-1",t:"만든 직후 · 마당 + 초대 시트",n:"링크 복사 1탭, 카카오톡 1탭(노란 바탕 + 자체 말풍선), 초대 코드(11차 고를 것 4: 보임, 누르면 복사). 개수·인원 없음.",run:function(a){toS4(a);a.press("make");}},
+ {id:"5-1",t:"만든 직후 · 마당 + 초대 시트",n:"링크 복사 1탭, 초대 코드(11차 고를 것 4: 보임, 누르면 복사), 맨 아래 주 버튼 \"공유하기\" 1탭(기기 공유 창, 없으면 주소 복사 + 토스트). 개수·인원 없음.",run:function(a){toS4(a);a.press("make");}},
  {id:"5-2",t:"링크를 복사했어요",n:"토스트 \"링크를 복사했어요\"(a4-season #14 그대로). 코드 복사는 \"코드를 복사했어요\".",run:function(a){toS4(a);a.press("make");a.press("copy-link");}},
  {id:"5-3",t:"시트를 닫으면 · 시즌 주인의 마당",n:"주인 혼자 눈길에(\"나\"). 답이 없으니 첫 진입 안내(12-02). 머리 ← | 이름 | 공유 | 관리(12-06 4차).",run:function(a){toS4(a);a.press("make");a.press("close");a.intro();}},
  {id:"5-4",t:"[함께한 사람] 맨 아래 \"초대 링크 보내기\"",n:"시즌 주인 = 함께한 사람(12-04 Q0-4). 누르면 5-1과 같은 초대 시트.",cfg:{others:"yes"},run:function(a){a.yard();a.tree();a.seg();a.sheetBottom();}},
