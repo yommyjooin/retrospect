@@ -49,7 +49,7 @@ def test_available_options_are_exactly_the_question_sets_a_new_season_accepts() 
 
 def test_every_option_sentence_passes_the_new_season_question_parser() -> None:
     for option in seasons_api._SEASON_OPTIONS["question_sets"]:
-        assert len(option["questions"]) <= service._QUESTIONS_MAX
+        assert len(option["questions"]) <= seasons_api._SET_QUESTIONS_MAX
         for item in option["questions"]:
             parsed = service._parse_question(item)  # `{"text", "zone"}` 객체 항목(#295)
             assert parsed is not None and parsed.text == item["text"], item

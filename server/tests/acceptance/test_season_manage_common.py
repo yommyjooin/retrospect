@@ -377,7 +377,7 @@ async def test_failed_manage_requests_leave_the_database_unchanged(
     for r in (
         m.rename(w.owner.token, w.id, {"title": ""}),
         m.add_question(w.owner.token, w.id, {"text": "하나"}),
-        m.add_question(w.owner.token, w.id, {"text": "x" * 101}),
+        m.add_question(w.owner.token, w.id, {"text": "x" * 201}),
         m.edit_text(w.owner.token, w.id, w.q(0), "답 있는 질문"),
         m.archive(w.owner.token, w.id, w.q(0)),
         m.archive(w.owner.token, w.id, w.q(1)),

@@ -1,6 +1,6 @@
 // 시즌 관리(/i/{code}/manage)의 칸 고치기(#194): 시즌 이름 고치기, 지난 시즌으로 넘어가는 날(전환일), 질문 더하기.
 // 명세: flows 10-B 표(이름·전환일·질문 다듬기의 공개 전/후·지난 시즌·닫힌 시즌 칸), 9 "전환"·Q9-1(공개일 + 1–90일, 넘어간 뒤 안 됨),
-// 6 "공개일 바꾸기"(전환일 다시 계산), 5 확정 표(30개·100자·구역·Q5-11 주인은 보태기 마감 뒤에도 더함, Q5-17 같은 글), 0-2,
+// 6 "공개일 바꾸기"(전환일 다시 계산), 5 확정 표(30개·200자·구역·Q5-11 주인은 보태기 마감 뒤에도 더함, Q5-17 같은 글), 0-2,
 // 시안 flow-04 C-1·C-6·C-10·C-11·"문구", seasons 계약 #172(SeasonDetail past_season_at·contribute_closes_at, PUT reveal-at),
 // #280(PATCH /seasons/{id} {title}, POST /seasons/{id}/questions), #295(질문 더하기 zone), #330(PUT /seasons/{id}/past-season-at, Q-330a).
 // 요청 본문은 그 일에 필요한 키만 보낸다(이름은 title, 전환일은 past_season_at, 더하기는 text·zone).
@@ -418,16 +418,19 @@ test.describe('adding a question in manage', () => {
 		expect(addCalls(api)).toHaveLength(0);
 	});
 
-	test('question_field_stops_at_100_characters_and_100_are_sent', async ({ page }) => {
+	test('question_field_stops_at_two_hundred_unicode_code_points_and_sends_them', async ({ page }) => {
 		const api = await openManage(page, {});
 		await openQuestions(page);
 		await addQuestionButton(page).click();
 		const field = dialog(page).locator('textarea');
-		await field.pressSequentially('가'.repeat(101));
-		expect(chars(await field.inputValue())).toBe(100);
+		const limit = '🎄'.repeat(200);
+		await field.focus();
+		await page.keyboard.insertText(limit);
+		await page.keyboard.insertText('🎄');
+		await expect(field).toHaveValue(limit);
 		await dialog(page).getByRole('button', { name: '더하기', exact: true }).click();
 		await expect.poll(() => addCalls(api).length).toBe(1);
-		expect((addCalls(api)[0]?.body as { text?: string }).text).toBe('가'.repeat(100));
+		expect((addCalls(api)[0]?.body as { text?: string }).text).toBe(limit);
 	});
 
 	test('thirty_visible_questions_replace_the_add_button_with_the_thirty_line', async ({ page }) => {

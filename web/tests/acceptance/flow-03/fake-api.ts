@@ -184,6 +184,8 @@ export interface FakeApiOptions {
   viewerIsOwner?: boolean;
   /** 보는 계정이 주인이 아닐 때 시즌 주인 닉네임(null이면 주인 없는 시즌). 기본 OWNER */
   owner?: string | null;
+  /** 기본 공개일 질문 뒤에 붙는 공개일 질문 글(#296) */
+  extraRevealQuestions?: string[];
   /** 답(내 답 포함). 기본 standardSeeds() */
   seeds?: Seed[];
   /** 얼굴 장식 명단을 덮는다(기본: 공개 시각 전에 답을 남긴 계정) */
@@ -260,7 +262,7 @@ export class FakeApi {
   hasNewAnswers: boolean;
   title: string;
   peopleCountOverride: number | undefined;
-  readonly questions: Question[] = QUESTIONS;
+  readonly questions: Question[];
   readonly answers: Stored[] = [];
   readonly rosterOverride: string[] | undefined;
   readonly leaked: AnswerItem[];
@@ -271,6 +273,15 @@ export class FakeApi {
     this.loggedIn = o.loggedIn ?? true;
     this.nickname = o.nickname === undefined ? ME : o.nickname;
     this.viewerIsOwner = o.viewerIsOwner ?? false;
+    this.questions = [
+      ...QUESTIONS,
+      ...(o.extraRevealQuestions ?? []).map((text, index) => ({
+        id: randomUUID(),
+        position: QUESTIONS.length + index + 1,
+        text,
+        answer_phase: "after_reveal" as const,
+      })),
+    ];
     this.owner = this.viewerIsOwner
       ? this.nickname
       : o.owner === undefined

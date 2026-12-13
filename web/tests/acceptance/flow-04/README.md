@@ -41,7 +41,7 @@
 | `GET /auth/me` | 로그인 상태면 `200 {user: {id, phone: "010-****-5678"}}`, 아니면 `401` |
 | `POST /auth/otp/request` / `verify` | `202 {expires_in:180, resend_after:60}` / 맞는 인증번호 `123456`이면 `200`(웹 응답: token 없음 + 쿠키), 틀리면 `400 invalid_code` |
 | `POST /me/icon-candidates`, `GET/POST /me/profile` | 후보 8개 / 닉네임 + 아이콘. 닉네임 없는 계정만 `201`, 있으면 `409 profile_exists` |
-| `POST /seasons` | 계약(#172 `visibility`·`question_set`, 질문 항목은 문자열 또는 `{text, answer_phase, zone}`). #295: 문자열·`zone` 없음·`null`은 `"present"`, 구역 값이 아니거나 공개 전 질문의 구역 순위가 줄면 `400 invalid_questions`, 공개일 질문의 `zone`은 무시하고 `null`. 공개 전 질문 1–30개·100자(화면 결정, 계약 1–10개·200자와 부딪침 C-31). `201 {season: SeasonDetail}`, 새 코드 `H8PX-2KQN` |
+| `POST /seasons` | 계약(#172 `visibility`·`question_set`, 질문 항목은 문자열 또는 `{text, answer_phase, zone}`). #295: 문자열·`zone` 없음·`null`은 `"present"`, 구역 값이 아니거나 공개 전 질문의 구역 순위가 줄면 `400 invalid_questions`, 공개일 질문의 `zone`은 무시하고 `null`. 공개 전 질문 1–30개, 공개일 질문 0–3개, 각 글 최대 200자(#296). `201 {season: SeasonDetail}`, 새 코드 `H8PX-2KQN` |
 | `GET /season-options` | 계약 표 그대로(`question_sets` 넷, 세트 질문은 `{text, zone}` 객체 #295, `default_reveal_time: "19:00"`, `time_zone: "Asia/Seoul"`). 로그인 필요 없음 |
 | `GET /seasons`, `GET /seasons/{id}` | 이 계정이 주인인 시즌만. SeasonDetail 키는 정확히 계약대로: `visibility`, `question_set`, `contribute_closes_at`(공개 − 72시간), `past_season_at`(공개 + 전환 간격, 기본 14일), `closed`, `others_answered`, 질문 일곱 키(`zone`, `archived`, `has_answers` 포함, 지운 질문 없음). `people`은 없다. `stage`는 `past_season_at`으로 정한다 |
 | `GET /invites/{code}` | 링크 시즌이면 `InviteSeason`(질문 다섯 키 `zone` 포함, 보이는 질문만, `closed`, `people_count` = 함께한 사람 수), 혼자 시즌·없는 코드는 `404`. 공개 전에는 공개일 질문의 `text`가 `null`(#137) |
@@ -50,7 +50,7 @@
 | `PUT /seasons/{id}/visibility` | `404` → `409 season_revealed` → `400 invalid_body` → `400 invalid_visibility` → `409 others_answered` |
 | `PUT /seasons/{id}/past-season-at` | #330. `{past_season_at}` → `200 {season}`. `404` → `409 season_past` → `400 invalid_body` → `400 invalid_past_season_at`(오프셋 없음, 공개 + 1일 ~ + 90일 밖, 지금 + 1시간보다 이름 Q-330a). 공개 후·닫힌 시즌도 받는다 |
 | `PATCH /seasons/{id}` | #280 이름 고치기. `{title}` → `200 {season}`. `404` → `409 season_past` → `400 invalid_body` → `400 invalid_title`(키 없음 포함). 다른 키(`past_season_at` 등)는 무시한다 |
-| `POST /seasons/{id}/questions` | #280·#295. `{text, zone?}` → `201 {season}`, 그 구역의 끝 자리. `409 season_revealed` → `409 season_closed` → `400 invalid_body` → `400 invalid_question_text`(1–100자) → `400 invalid_zone` → `409 duplicate_question`(보이는 질문과 같은 글, 비교 키 Q5-17) → `409 too_many_questions`(보이는 공개 전 30개, 질문 행 200개) |
+| `POST /seasons/{id}/questions` | #280·#295. `{text, zone?}` → `201 {season}`, 그 구역의 끝 자리. `409 season_revealed` → `409 season_closed` → `400 invalid_body` → `400 invalid_question_text`(1–200자) → `400 invalid_zone` → `409 duplicate_question`(보이는 질문과 같은 글, 비교 키 Q5-17) → `409 too_many_questions`(보이는 공개 전 30개, 질문 행 200개) |
 | `PATCH /seasons/{id}/questions/{qid}` | #280·#295. 키 묶음 `{text}`·`{archived}`·`{zone}`·`{text, zone}`·`{zone_index}` 중 하나(아니면 `400 invalid_body`). 글: `season_revealed` → `season_closed` → `question_locked`(보관·답 있음) → `invalid_question_text` → `duplicate_question`. 보관: 이미 보관 `200` → `reveal_question` → `last_question`. 다시 보이기: 이미 보임 `200` → `season_past` → `season_closed` → `too_many_questions`. 구역: `season_revealed` → `season_closed` → `reveal_question` → `question_locked`(보관, 또는 `text`가 있고 답 있음) → `invalid_question_text` → `invalid_zone` → `duplicate_question`, 바뀌면 새 구역 끝 자리. 순서: … → `question_locked`(보관) → `invalid_zone_index`. `question_holds_last_visible_answer`는 흉내 내지 않는다(`api.on`) |
 | `DELETE /seasons/{id}/questions/{qid}` | #280. `404`(지운 질문 포함) → `409 reveal_question` → `409 last_question` → `200 {season}`. 지운 질문은 응답에서 빠지고 행·`position`은 남는다(#295 불변식) |
 | `POST /seasons/{id}/close` / `reopen` | #280. 닫기: `409 season_past` → 이미 닫힘 `200`. 다시 열기: 열린 시즌 `200` → `409 season_revealed` |
@@ -122,13 +122,14 @@
 | `fake-api.ts` | 위 가짜 API, CORS·CSRF, 시계, 복사 기록 |
 | `helpers.ts` | 셀렉터, 세트 문장, 단계 따라가기, 날짜 넣기, 진행 표시 없음 검사 |
 | `entry.e2e.ts` | 첫 주소 "새 시즌 만들기": 로그인 전 → 시트 한 줄(남기기 한 줄 아님), 새 계정 → "이 이름으로 시작하기" → `/seasons/new` 1단계·토스트 없음, 쓰던 계정 → 짓기 없이 1단계, 로그인 뒤 → 시트 없이 1단계 |
-| `create-steps.e2e.ts` | (#294) 세트 질문·구역·공개일 질문은 `GET /season-options`에서 온다, 만들기 요청의 구역 순위가 줄지 않는다. 카드 넷 순서·설명, 처음 연말 회고, n일 챌린지 비활성(이름·`aria-disabled`·눌러도·Space도 그대로), 진행 막대·단계 번호 없음(네 단계), 세트별 질문(연말 6·관계 6), 0개 오류 → 더하면 사라짐, 더하기 기본 오늘·구역 맨 끝(요청 순서), 100자에서 멈춤·100자 받음, 30개 문장 ↔ 29개 버튼, 만들기 중 빼기는 확인 없음, 이름 빈 칸·공백만 오류, 기본 19:00 서울(요청 시각), 날짜 `min`·`max`, 칩·달력·n밤·색 없음, 지난 시각 오류, 고른 시각 그대로, 세트별 공개일 질문, 처음 "링크가 있는 사람", 요청 본문(`visibility`·`question_set`·`zone`·`after_reveal` 하나), 나만 → `private`, 두 번 눌러도 한 요청 |
+| `create-steps.e2e.ts` | (#294) 세트 질문·구역·공개일 질문은 `GET /season-options`에서 온다, 만들기 요청의 구역 순위가 줄지 않는다. 카드 넷 순서·설명, 처음 연말 회고, n일 챌린지 비활성(이름·`aria-disabled`·눌러도·Space도 그대로), 진행 막대·단계 번호 없음(네 단계), 세트별 질문(연말 6·관계 6), 0개 오류 → 더하면 사라짐, 더하기 기본 오늘·구역 맨 끝(요청 순서), 유니코드 코드 포인트 200자에서 멈춤·200자 보냄, 30개 문장 ↔ 29개 버튼, 만들기 중 빼기는 확인 없음, 이름 빈 칸·공백만 오류, 기본 19:00 서울(요청 시각), 날짜 `min`·`max`, 칩·달력·n밤·색 없음, 지난 시각 오류, 고른 시각 그대로, 세트별 공개일 질문, 처음 "링크가 있는 사람", 요청 본문(`visibility`·`question_set`·`zone`·`after_reveal` 하나), 나만 → `private`, 두 번 눌러도 한 요청 |
+| `reveal-questions.e2e.ts` | (#296) 만들기의 공개일 질문 기본 문장, 더하기·고치기·빼기·세 개 상한, 저장 순서, 빈 목록과 고친 글을 세트 변경 뒤에도 유지, 이미 저장한 공개일 질문 네 개 표시와 질문 ID별 글 고치기 |
 | `create-errors.e2e.ts` | 503·끊김 → 실패 시트, 자동 재시도 없음, 다시 → 같은 본문 → `/i/{새 코드}` / 닫아도 4단계에 남음 / 429(7200·86400·3601) → "{N}시간쯤", 시각 없음 |
 | `after-create.e2e.ts` | 링크 시즌 → 초대 시트(코드 보임, 숫자 없음), 링크·코드 복사, 나만 → 시트·공유 없음(GET /seasons로 찾음), 주인 머리 공유·관리 자리, 공유 → 같은 시트, 관리 → `/manage`, 혼자 시즌 공유 없음, 주인 아니면 관리 없음, 마당 인원 수 없음, 남의 시즌 관리 주소 |
 | `pixel-icons.e2e.ts`(#233) | 시즌 주인 머리 ←("시즌 목록으로")·공유: 픽셀 그림·흰색·2px 먹 그림자, 같은 줄. 시즌 관리 ←, 관리 · 질문 다듬기 ←(머리 아이콘 하나), 만들기 1단계 × 하나, 2단계 ←·× 둘: 픽셀 그림·먹·그림자 없음. 재는 손잡이는 `pixel-icon.ts`(그려진 칸을 `isPointInFill`로 잼, `<path>`·`<rect>` 어느 쪽이든 같다) |
 | `manage.e2e.ts` | (#294) 함께한 사람은 시즌 요약 `participants`에서, 답 달린 질문 시트는 글 잠금·구역 열림, 구역만 바꾸면 `{zone}`만·새 구역 끝, 글 고치기 본문, `question_locked` 거절에 시트 남음, 공개 후·닫힌 시즌은 구역 고르기 없음, 보관·지우기 본문 `{archived}`만, `question_holds_last_visible_answer` 한 줄(누구·몇 명 없음). 상태별 줄·맨 아래(공개 전·남의 답·공개 후·닫힘 전/후·혼자 전/후), 함께한 사람 순서·숫자·번호 없음, 긴 이름 그대로, 공개일 1시간 안 오류 → 뒤 시각 저장, 서버 거절, 누가 바꾸기 둘·그사이 남김 거절, 질문 지우기 확인(그대로 두기 → 요청 없음), 지우기 요청, 마지막 질문 → 시즌 지우기 안내, 답 있는 질문·공개 후 고치기 없음, 보관 30개 ↔ 29개, 보관 요청, 시즌 지우기 확인 → 요청, 지우는 사이 남김 → 닫기 확인 → 닫기 → 마당, 닫기 확인 버튼, 다시 열기. #191: 시즌 이름 시트 빈 칸 → 요청 없음·칸 아래 오류 한 문장, `400 invalid_title` → 빈 이름 문구와 다른 한 문장·적은 값 그대로·시트 남음(문구는 글자로 보지 않음), 공개 전 `text: null`에도 주인 마당·관리가 깨지지 않음(관리 "공개일 질문"은 SeasonDetail 문장) |
 | `mock-reveal-question.test.ts` | (vitest, #191) 개발용 MSW 모의: 만든 링크 시즌의 `GET /invites/{code}`·`summary`가 공개 전 공개일 질문 `text: null`, 1밀리초 전 `null`·공개 시각부터 문장, before_reveal 문장은 그대로. `src/mocks/handlers`를 import해 응답만 본다 |
-| `manage-fields.e2e.ts` | (#294) 전환일은 `PUT /seasons/{id}/past-season-at`, 공개 후 지금 + 1시간 전 거절(Q-330a), `season_past` 거절, 지난 시즌은 `past_season_at`으로 판단(간격 5일·50일), 이름 고치기 `season_past` 거절, 질문 더하기 같은 글(화면·서버). (#194) 관리의 이름 고치기(저장 요청 본문 `{title}`만·화면·토스트, 40자, 41자는 보내지 않음, 공백만, 공개 후·닫힌 시즌 됨, 지난 시즌 잠김), 지난 시즌 전환일(줄에 `past_season_at` 날짜, 시트 `min`·`max`, 저장 본문 `{past_season_at}`만, 거절 시 시트 남음, 공개일을 바꾸면 응답의 새 전환일, 공개 후·닫힌 시즌 됨, 지난 시즌 잠김), 질문 더하기(기본 오늘·구역 맨 끝, 본문 `{text, zone}`만, 빈 글·100자, 30개 문장, 보태기 마감 뒤에도 됨, 닫힌 시즌 없음, 실패 시 글 남음) |
+| `manage-fields.e2e.ts` | (#294) 전환일은 `PUT /seasons/{id}/past-season-at`, 공개 후 지금 + 1시간 전 거절(Q-330a), `season_past` 거절, 지난 시즌은 `past_season_at`으로 판단(간격 5일·50일), 이름 고치기 `season_past` 거절, 질문 더하기 같은 글(화면·서버). (#194) 관리의 이름 고치기(저장 요청 본문 `{title}`만·화면·토스트, 40자, 41자는 보내지 않음, 공백만, 공개 후·닫힌 시즌 됨, 지난 시즌 잠김), 지난 시즌 전환일(줄에 `past_season_at` 날짜, 시트 `min`·`max`, 저장 본문 `{past_season_at}`만, 거절 시 시트 남음, 공개일을 바꾸면 응답의 새 전환일, 공개 후·닫힌 시즌 됨, 지난 시즌 잠김), 질문 더하기(기본 오늘·구역 맨 끝, 본문 `{text, zone}`만, 빈 글·유니코드 코드 포인트 200자 상한, 30개 문장, 보태기 마감 뒤에도 됨, 닫힌 시즌 없음, 실패 시 글 남음) |
 | `principles.e2e.ts` | 네 단계·더하기 시트·초대 시트·관리·공개일 시트: 48px·13px·자리표시자 없음, 관리에 숫자 없음 |
 
 ## 명세를 읽은 방법
@@ -177,3 +178,7 @@
 | 공개일 바꾸기 `invalid_body`가 `season_closed`보다 먼저 | `season_closed`(3a)가 먼저(#280) | `fake-api.ts` |
 | `stage`·지난 시즌 = 공개 + 14일 | `past_season_at`(공개 + 전환 간격, #330) | `fake-api.ts` |
 | 지운 질문 행을 목록에서 지우고 번호를 다시 매김 | 응답에서만 빠지고 `position`은 남는다(#295 불변식) | `fake-api.ts` |
+
+### #296 공개 전 질문과 공개일 질문의 개수 및 글자 수
+
+시즌 만들기 질문 한도는 공개 전 1–30개와 공개일 0–3개를 따로 센다. 만들기와 관리의 질문 글은 유니코드 코드 포인트 200자까지 받는다. 근거는 seasons 계약의 만들기·질문 더하기·글 고치기와 흐름 7·10이다.

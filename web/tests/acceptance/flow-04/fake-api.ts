@@ -161,9 +161,10 @@ export interface SeedSeason {
 	closed?: boolean;
 	othersAnswered?: boolean;
 	questionSet?: QuestionSet;
-	/** before_reveal 질문들(기본 셋). 공개일 질문은 revealQuestion으로 따로 */
+	/** before_reveal 질문들(기본 셋). 공개일 질문은 revealQuestions로 따로 */
 	questions?: Omit<SeasonQuestion, 'position'>[];
 	revealQuestion?: string;
+	revealQuestions?: string[];
 	/** 나 말고 함께한 사람 닉네임. 시즌 요약 participants에 든다(답이 있는 계정) */
 	others?: string[];
 	/** 주인이 다른 계정(남의 시즌). 이 계정에게 GET /seasons에 나오지 않는다 */
@@ -178,10 +179,10 @@ export function seasonFrom(seed: SeedSeason): SeasonDetail {
 		q('요즘 하루 중 기다려지는 작은 낙은?', 'present'),
 		q('내년 크리스마스, 어디서 무엇을 먹고 있을까?', 'future')
 	];
-	const all = [
-		...before,
-		q(seed.revealQuestion ?? '지금 이 답들을 읽는 기분은?', null, { phase: 'after_reveal' })
-	].map((x, i) => ({ ...x, position: i + 1 }));
+	const reveal = seed.revealQuestions ?? [seed.revealQuestion ?? '지금 이 답들을 읽는 기분은?'];
+	const all = [...before, ...reveal.map((text) => q(text, null, { phase: 'after_reveal' }))].map(
+		(x, i) => ({ ...x, position: i + 1 })
+	);
 	const revealAt = seed.revealAt ?? DEFAULT_REVEAL_AT;
 	return {
 		id: randomUUID(),
@@ -238,9 +239,9 @@ export const questionTextKey = (text: string) =>
 	[...text].filter((c) => !PY_SPACE.has(c) && !/[\p{P}\p{Z}]/u.test(c)).join('');
 /** 파이썬 str.isspace가 참인 글자 중 \p{Z}에 들지 않는 것(탭·줄바꿈·U+001C–U+001F·U+0085) */
 const PY_SPACE = new Set(['\t', '\n', '\v', '\f', '\r', '\u001c', '\u001d', '\u001e', '\u001f', '\u0085']);
-/** 질문 글 규칙(질문 더하기 ④): 앞뒤 공백을 지운 값 1–100자, U+0000 없음 */
+/** 질문 글 규칙(질문 더하기 ④): 앞뒤 공백을 지운 값 1–200자, U+0000 없음(#296) */
 const questionTextOk = (v: unknown): v is string =>
-	typeof v === 'string' && v.trim().length >= 1 && [...v.trim()].length <= 100 && !v.includes('\u0000');
+	typeof v === 'string' && v.trim().length >= 1 && [...v.trim()].length <= 200 && !v.includes('\u0000');
 
 export class FakeApi {
 	readonly calls: Call[] = [];
@@ -568,7 +569,7 @@ export class FakeApi {
 
 	/**
 	 * POST /seasons: seasons 계약(#172 visibility·question_set, 질문 항목은 문자열 또는 {text, answer_phase, zone}, #295 구역 규칙).
-	 * 개수·길이는 화면 결정(1–30개·100자)을 따른다(계약 1–10개·200자와 부딪침 C-31).
+	 * 공개 전 질문 1–30개, 공개일 질문 0–3개, 글은 질문마다 최대 200자(#296).
 	 */
 	private createSeason(raw: unknown): Reply {
 		if (!isObject(raw)) return err(400, 'invalid_body');
@@ -588,7 +589,7 @@ export class FakeApi {
 		let lastRank = -1;
 		for (const x of items) {
 			if (x === null || (x.phase !== 'before_reveal' && x.phase !== 'after_reveal')) return err(400, 'invalid_questions');
-			if (typeof x.text !== 'string' || x.text.trim().length < 1 || [...x.text.trim()].length > 100) {
+			if (!questionTextOk(x.text)) {
 				return err(400, 'invalid_questions');
 			}
 			if (x.phase === 'before_reveal') {
@@ -599,7 +600,7 @@ export class FakeApi {
 		}
 		const valid = items as { text: string; phase: Phase; zone: unknown }[];
 		const beforeCount = valid.filter((x) => x.phase === 'before_reveal').length;
-		if (beforeCount < 1 || beforeCount > 30) return err(400, 'invalid_questions');
+		if (beforeCount < 1 || beforeCount > 30 || valid.length - beforeCount > 3) return err(400, 'invalid_questions');
 		const reveal = offsetTime(b['reveal_at']);
 		if (!(reveal > this.now() && reveal <= this.now() + 365 * DAY)) return err(400, 'invalid_reveal_at');
 		const vis = b['visibility'] ?? null;

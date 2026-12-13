@@ -3069,9 +3069,11 @@ export interface operations {
                 "application/json": {
                     /** @description 없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다 */
                     question_set?: ("year_end" | "relationship" | "custom") | null;
+                    /** @description 공개 전 질문 1-30개와 공개일 질문 0-3개 */
                     questions: (string | {
                         /** @enum {string} */
                         answer_phase?: "before_reveal" | "after_reveal";
+                        /** @description 앞뒤 공백을 지운 1-200자(유니코드 코드 포인트) */
                         text: string;
                         /** @description 공개 전 질문의 구역. 없거나 null이면 present. 공개 전 질문을 배열 순서대로 늘어놓았을 때 구역 순위가 줄면 안 된다 */
                         zone?: ("past" | "present" | "future") | null;
@@ -3523,7 +3525,7 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": {
-                    /** @description 앞뒤 공백을 지운 1-100자 */
+                    /** @description 앞뒤 공백을 지운 1-200자(유니코드 코드 포인트) */
                     text: string;
                     /** @description 없거나 null이면 present. 그 구역의 맨 끝에 놓인다 */
                     zone?: ("past" | "present" | "future") | null;
@@ -3682,6 +3684,7 @@ export interface operations {
             content: {
                 "application/json": {
                     archived?: boolean;
+                    /** @description 앞뒤 공백을 지운 1-200자(유니코드 코드 포인트) */
                     text?: string;
                     /** @enum {string} */
                     zone?: "past" | "present" | "future";

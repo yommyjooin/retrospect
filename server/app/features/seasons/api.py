@@ -245,6 +245,10 @@ _SeasonOptions = create_model(
 )
 
 # 요청 본문은 직접 읽는다(검사 순서와 오류 코드가 계약대로). 질문 항목은 글 또는 객체.
+_QUESTION_TEXT_SCHEMA: Final[dict[str, str]] = {
+    "type": "string",
+    "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
+}
 _NEW_SEASON: Final[dict[str, Any]] = {
     "title": "NewSeason",
     "type": "object",
@@ -255,15 +259,16 @@ _NEW_SEASON: Final[dict[str, Any]] = {
         "questions": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 10,
+            "maxItems": 33,
+            "description": "공개 전 질문 1-30개와 공개일 질문 0-3개",
             "items": {
                 "anyOf": [
-                    {"type": "string"},
+                    _QUESTION_TEXT_SCHEMA,
                     {
                         "type": "object",
                         "required": ["text"],
                         "properties": {
-                            "text": {"type": "string"},
+                            "text": _QUESTION_TEXT_SCHEMA,
                             "answer_phase": {
                                 "type": "string",
                                 "enum": ["before_reveal", "after_reveal"],
@@ -743,7 +748,7 @@ _NEW_QUESTION: Final[dict[str, Any]] = {
     "type": "object",
     "required": ["text"],
     "properties": {
-        "text": {"type": "string", "description": "앞뒤 공백을 지운 1-100자"},
+        "text": _QUESTION_TEXT_SCHEMA,
         "zone": {
             "anyOf": [
                 {"type": "string", "enum": ["past", "present", "future"]},
@@ -759,7 +764,7 @@ _QUESTION_CHANGE: Final[dict[str, Any]] = {
     "description": "키 묶음이 정확히 `{text}`, `{archived}`, `{zone}`, `{text, zone}`, "
     "`{zone_index}` 중 하나",
     "properties": {
-        "text": {"type": "string"},
+        "text": _QUESTION_TEXT_SCHEMA,
         "archived": {"type": "boolean"},
         "zone": {"type": "string", "enum": ["past", "present", "future"]},
         "zone_index": {"type": "integer", "minimum": 1, "description": "구역 안 자리(1부터)"},

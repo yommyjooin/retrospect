@@ -1,8 +1,8 @@
 <!--
   시즌 만들기 4단계(flows 10 "단계", flow-04-season.md 1-1–4-5, 시안 flow-04-season.html).
   1 무엇을 돌아볼까요?(질문 세트 카드 넷, n일 챌린지는 "준비 중"으로 누를 수 없음, 테마 칸)
-  2 질문 다듬기(구역 머리글로 묶은 카드, 고치기 시트, 맨 아래 "질문 더하기" → 구역 시트, 1–30개·100자, 0개로 다음이면 오류)
-  3 공개일 · 시즌 이름(기기 선택기만, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자, 공개일 질문)
+  2 질문 다듬기(구역 머리글로 묶은 카드, 고치기 시트, 맨 아래 "질문 더하기" → 구역 시트, 1–30개·200자, 0개로 다음이면 오류)
+  3 공개일 · 시즌 이름(기기 선택기만, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자, 공개일 질문 0–3개)
   4 누가 들어올까요?(링크가 있는 사람 / 나만) → 시즌 만들기
   - 진행 막대·단계 번호 없음(원칙). 바탕은 모두 종이, 머리는 1단계 빈칸 · ×, 2–4단계 ← · ×.
   - 단계와 시트는 이 화면 안 상태다(기록을 쌓지 않는다). 만든 뒤 이 주소는 마당으로 바뀐다(replaceState).
@@ -18,9 +18,11 @@
 		createBody,
 		createSeason,
 		draftQuestion,
+		draftRevealQuestion,
 		insertAtZoneEnd,
 		moveWithinZone,
 		QUESTION_MAX,
+		REVEAL_QUESTION_MAX,
 		questionsOf,
 		replaceQuestion,
 		revealIsFuture,
@@ -28,6 +30,7 @@
 		TITLE_MAX,
 		type CreateResult,
 		type DraftQuestion,
+		type DraftRevealQuestion,
 		type SeasonDraft
 	} from './create';
 	import type { SeasonOptionsWire } from '#lib/api/index.js';
@@ -68,8 +71,8 @@
 	let questionsTouched = $state(false);
 	let title = $state('');
 	let revealAt = $state(untrack(() => defaultRevealAt(startedAt, options.default_reveal_time)));
-	let revealQuestion = $state(initial.reveal_question);
-	let revealQuestionTouched = $state(false);
+	let revealQuestions = $state<DraftRevealQuestion[]>([draftRevealQuestion(initial.reveal_question)]);
+	let revealQuestionsTouched = $state(false);
 	let visibility = $state<VisibilityWire>('link');
 
 	const range = dateRange(startedAt);
@@ -77,7 +80,7 @@
 
 	/** 적은 것이 있나(× 그만두기 확인) */
 	const written = $derived(
-		title.trim() !== '' || themeTouched || questionsTouched || revealQuestionTouched || step > 2
+		title.trim() !== '' || themeTouched || questionsTouched || revealQuestionsTouched || step > 2
 	);
 
 	function pickSet(option: AvailableQuestionSet) {
@@ -87,7 +90,7 @@
 		// 세트를 바꾸면 질문은 새 세트로. 주인이 고친 공개일 질문은 그대로(시안 3-1R, 디자이너)
 		questions = questionsOf(option);
 		questionsTouched = false;
-		if (!revealQuestionTouched) revealQuestion = option.reveal_question;
+		if (!revealQuestionsTouched) revealQuestions = [draftRevealQuestion(option.reveal_question)];
 	}
 
 	// --- 단계 옮기기 ---
@@ -130,7 +133,8 @@
 	type SheetState =
 		| { kind: 'add' }
 		| { kind: 'edit'; q: DraftQuestion }
-		| { kind: 'reveal' }
+		| { kind: 'addReveal' }
+		| { kind: 'editReveal'; q: DraftRevealQuestion }
 		| { kind: 'failed' }
 		| { kind: 'limited'; hours: number }
 		| { kind: 'quit' }
@@ -175,12 +179,33 @@
 		questionsTouched = true;
 	}
 
+	function addReveal(text: string) {
+		if (revealQuestions.length >= REVEAL_QUESTION_MAX) return;
+		revealQuestions.push(draftRevealQuestion(text));
+		revealQuestionsTouched = true;
+		closeSheet();
+	}
+
+	function editReveal(q: DraftRevealQuestion, text: string) {
+		if (text !== q.text) {
+			revealQuestions = revealQuestions.map((item) => (item.key === q.key ? { ...item, text } : item));
+			revealQuestionsTouched = true;
+		}
+		closeSheet();
+	}
+
+	function removeReveal(q: DraftRevealQuestion) {
+		revealQuestions = revealQuestions.filter((item) => item.key !== q.key);
+		revealQuestionsTouched = true;
+		closeSheet();
+	}
+
 	// --- 만들기 ---
 	let busy = $state(false);
 	let lastBody: CreateSeasonBodyWire | null = null;
 
 	function draft(): SeasonDraft {
-		return { set, theme, questions, title, revealAt, revealQuestion, visibility };
+		return { set, theme, questions, title, revealAt, revealQuestions, visibility };
 	}
 
 	async function create(retry = false) {
@@ -345,14 +370,25 @@
 					error={titleError}
 					oninput={() => (titleError = '')}
 				/>
-				<div class="rq">
-					<p class="label">{m.revealQuestionLabel}</p>
-					<button type="button" class="rqcard" onclick={() => (sheet = { kind: 'reveal' })}>
-						<span class="c-open">{m.revealChip}</span>
-						<span class="qt">{revealQuestion}</span>
-						<span class="arr" aria-hidden="true">›</span>
-					</button>
-				</div>
+				<section class="rq" aria-labelledby="create-reveal-questions">
+					<h2 class="label" id="create-reveal-questions">{m.revealQuestionLabel}</h2>
+					<span class="c-open">{m.revealChip}</span>
+					{#if revealQuestions.length}
+						<ul class="rq-list" role="list">
+							{#each revealQuestions as q (q.key)}
+								<li>
+									<button type="button" class="rqcard" onclick={() => (sheet = { kind: 'editReveal', q })}>
+										<span class="qt">{q.text}</span>
+										<span class="arr" aria-hidden="true">›</span>
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if revealQuestions.length < REVEAL_QUESTION_MAX}
+						<button type="button" class="btn line" onclick={() => (sheet = { kind: 'addReveal' })}>{m.addQuestion}</button>
+					{/if}
+				</section>
 			</div>
 		{:else}
 			<div class="stack">
@@ -409,20 +445,31 @@
 			<button type="button" class="btn dl" onclick={() => removeQuestion(q.key)}>{m.remove}</button>
 		{/snippet}
 	</QuestionEditSheet>
-{:else if sheet?.kind === 'reveal'}
+{:else if sheet?.kind === 'addReveal'}
+	<QuestionEditSheet
+		title={m.addRevealTitle}
+		line={m.revealQuestionLine}
+		text=""
+		zone={null}
+		submit={m.add}
+		onsubmit={addReveal}
+		onclose={closeSheet}
+	/>
+{:else if sheet?.kind === 'editReveal'}
+	{@const q = sheet.q}
 	<QuestionEditSheet
 		title={m.revealQuestionLabel}
 		line={m.revealQuestionLine}
-		text={revealQuestion}
+		text={q.text}
 		zone={null}
 		submit={m.keep}
-		onsubmit={(text: string) => {
-			revealQuestion = text;
-			revealQuestionTouched = true;
-			sheet = null;
-		}}
+		onsubmit={(text: string) => editReveal(q, text)}
 		onclose={closeSheet}
-	/>
+	>
+		{#snippet actions()}
+			<button type="button" class="btn dl" onclick={() => removeReveal(q)}>{m.remove}</button>
+		{/snippet}
+	</QuestionEditSheet>
 {:else if sheet?.kind === 'failed'}
 	<Sheet title={m.failedTitle} onclose={closeSheet}>
 		<div class="sheetbody">
@@ -609,6 +656,7 @@
 	}
 	.qt {
 		flex: 1;
+		overflow-wrap: anywhere;
 		font: var(--t-body);
 		color: var(--ink);
 	}
@@ -656,9 +704,15 @@
 		flex-direction: column;
 		gap: 8px;
 	}
+	.rq-list {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		list-style: none;
+	}
 	.rqcard {
 		display: flex;
-		flex-wrap: wrap;
+		width: 100%;
 		align-items: center;
 		gap: 8px;
 		min-height: 56px;
@@ -672,14 +726,12 @@
 		cursor: pointer;
 	}
 	.c-open {
+		align-self: flex-start;
 		padding: 4px 8px;
 		border-radius: 999px;
 		background: #ffd6de;
 		color: var(--ink);
 		font: var(--t-pixel);
-	}
-	.rqcard .qt {
-		flex-basis: 100%;
 	}
 	.summary {
 		display: flex;

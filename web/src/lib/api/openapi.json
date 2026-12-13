@@ -3944,9 +3944,11 @@
                     "description": "없거나 null이면 custom. 기록일 뿐 질문을 바꾸지 않는다"
                   },
                   "questions": {
+                    "description": "공개 전 질문 1-30개와 공개일 질문 0-3개",
                     "items": {
                       "anyOf": [
                         {
+                          "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
                           "type": "string"
                         },
                         {
@@ -3959,6 +3961,7 @@
                               "type": "string"
                             },
                             "text": {
+                              "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
                               "type": "string"
                             },
                             "zone": {
@@ -3985,7 +3988,7 @@
                         }
                       ]
                     },
-                    "maxItems": 10,
+                    "maxItems": 33,
                     "minItems": 1,
                     "type": "array"
                   },
@@ -4610,7 +4613,7 @@
               "schema": {
                 "properties": {
                   "text": {
-                    "description": "앞뒤 공백을 지운 1-100자",
+                    "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
                     "type": "string"
                   },
                   "zone": {
@@ -4852,6 +4855,7 @@
                     "type": "boolean"
                   },
                   "text": {
+                    "description": "앞뒤 공백을 지운 1-200자(유니코드 코드 포인트)",
                     "type": "string"
                   },
                   "zone": {

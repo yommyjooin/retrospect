@@ -151,6 +151,18 @@ def test_text_and_zone_together_change_both(m: Manage, w: ZW) -> None:
     assert order(got, w) == ["B", "C", "A", "R"]
 
 
+def test_text_and_zone_accepts_two_hundred_code_points_and_rejects_more(
+    m: Manage, aapi: AnswerApi, w: ZW
+) -> None:
+    limit = "🎄" * 200
+    got = ok(text_zone(m, w, "A", f" {limit} ", "future"))
+    a = q_of(got, w, "A")
+    assert (a["text"], a["zone"]) == (limit, "future")
+
+    assert_error(text_zone(m, w, "A", limit + "🎄", "past"), 400, "invalid_question_text")
+    assert detail_of(aapi, w) == got
+
+
 def test_the_invite_shows_the_new_zone_and_order(m: Manage, aapi: AnswerApi, w: ZW) -> None:
     ok(set_zone(m, w, w.id_of("A"), "future"))
     invite = aapi.invite(w.code).json()["season"]["questions"]
@@ -268,7 +280,7 @@ async def test_a_non_zone_value_including_null_is_invalid_zone(
 
 def test_invalid_question_text_comes_before_invalid_zone(m: Manage, w: ZW) -> None:
     assert_error(text_zone(m, w, "A", "", "today"), 400, "invalid_question_text")
-    assert_error(text_zone(m, w, "A", "가" * 101, None), 400, "invalid_question_text")
+    assert_error(text_zone(m, w, "A", "가" * 201, None), 400, "invalid_question_text")
 
 
 async def test_invalid_zone_comes_before_duplicate_question_and_a_duplicate_changes_neither(
