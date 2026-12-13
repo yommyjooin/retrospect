@@ -35,6 +35,7 @@ __all__ = [
     "DIARY_ANSWER_KEYS",
     "DIARY_RESPONSE_KEYS",
     "DIARY_SEASON_KEYS",
+    "QUESTION_STATES",
     "Book",
     "SeasonSpec",
     "add_season",
@@ -55,10 +56,12 @@ __all__ = [
 ]
 
 DIARY_RESPONSE_KEYS = frozenset({"seasons", "next_cursor"})
-# 계약 "`DiarySeason`": 키는 정확히 이것뿐이다.
+# 계약 "`DiarySeason`": 키는 정확히 이것뿐이다. #322: `is_closed`를 더해 여덟 개.
 DIARY_SEASON_KEYS = frozenset(
-    {"id", "title", "reveal_at", "revealed", "is_solo", "is_deleted", "answers"}
+    {"id", "title", "reveal_at", "revealed", "is_solo", "is_deleted", "is_closed", "answers"}
 )
+# 계약 "`DiaryAnswer`"(#322): `question_state`의 값은 이 셋뿐이다.
+QUESTION_STATES = ("visible", "archived", "deleted")
 # 계약 "`DiaryAnswer`": 키는 정확히 이것뿐이다.
 DIARY_ANSWER_KEYS = frozenset(
     {
@@ -98,7 +101,7 @@ def assert_diary_answer(item: object) -> dict[str, Any]:
     assert str(uuid.UUID(item["question_id"])) == item["question_id"], item
     assert isinstance(item["question_text"], str), item
     assert item["answer_phase"] in (BEFORE, AFTER), item
-    assert item["question_state"] == "visible", item
+    assert item["question_state"] in QUESTION_STATES, item
     assert isinstance(item["body"], str), item
     instant(item["created_at"])
     assert type(item["is_private"]) is bool, item
@@ -111,7 +114,7 @@ def assert_diary_season(season: object) -> dict[str, Any]:
     assert str(uuid.UUID(season["id"])) == season["id"], season
     assert isinstance(season["title"], str), season
     instant(season["reveal_at"])
-    for key in ("revealed", "is_solo", "is_deleted"):
+    for key in ("revealed", "is_solo", "is_deleted", "is_closed"):
         assert type(season[key]) is bool, (key, season)
     assert isinstance(season["answers"], list), season
     assert season["answers"], "묶음의 answers는 빈 배열이 아니다"

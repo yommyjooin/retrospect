@@ -8,7 +8,7 @@ seasons 계약 "지운 시즌".
 - 정렬: 시즌 `created_at` 내림차순, 같으면 시즌 `id` 문자열 오름차순. 두 종류를 섞어 한 순서.
 - `OwnedSeasonItem` = `SeasonDetail` 키 + `is_owner: true` + `stage`.
   `JoinedSeasonItem` = 정확히 `invite_code`·`title`·`object_type`·`reveal_at`·`stage`·
-  `is_owner: false`.
+  `closed`(#322)·`is_owner: false`.
   질문(문장·개수·id), 사람 수, 답 수, 시즌 `id`, 다른 계정의 id·닉네임, 답 본문은 없다.
 - `stage`: 공개(`is_revealed`, 고정된 시즌은 공개)가 아니면 `before_reveal`, 공개이고
   `clock() < reveal_at + 14일`이면 `revealed`, 그 뒤는 `past`.
