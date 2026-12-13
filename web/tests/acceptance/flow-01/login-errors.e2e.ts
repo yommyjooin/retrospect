@@ -1,11 +1,16 @@
-// 로그인 단계의 오류와 기다림: 인증번호 6자리 저절로 확인, 틀림·만료, 다시 받기 60초, 429 문구와 기다림 길이, 번호 오류, 닉네임 오류.
+// 로그인 단계의 오류와 기다림: 인증번호 6자리 저절로 확인, 틀림·만료, 다시 받기(0:00 뒤에만, 12-11 #290), 머리 ←(번호 입력으로),
+// 429 문구와 기다림 길이, 번호 오류, 닉네임 오류.
+// #290 명세: docs/design/flows/04-login.md 화면 순서 3·"다시 받기와 머리 ←"(두 표), 시안 design/current/otp-header-back-1214.md,
+// 문구 docs/content/otp-header-back-copy.md(← 읽는 이름 "번호 입력으로 돌아가기"). ❓Q4-290b·c는 흐름의 추천 A를 따른다.
 // 명세: docs/design/flows.md 4절 "오류", 4-B 닉네임 짓기 분기표, contracts/auth.md, web-client-ui.md 3-3,
 // flow-01-entry.md "인증번호 시간과 429"·"429·잠금 길이"(12-06 8차 17·18, 9차 19·20, 시안 waitLen·limitText), 4-3–4-9, 5-1·5-2,
 // 로그인 단계 끊김 27·그 밖 28(12-07 2차, flow-01-entry.md "문구" 번호 없는 줄).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type FakeApi } from './fake-api';
 import { MODS } from './modifiers';
+import { expectOtpHeadBack } from '../flow-04/pixel-icon';
 import {
+	EXPIRED_LINE,
 	NO_RESPONSE_LINE,
 	OLD_CUT_LINE,
 	PHONE_DIGITS,
@@ -13,8 +18,12 @@ import {
 	YARD_PATH,
 	alertExactly,
 	alertWith,
+	backToPhone,
+	expectResendHidden,
+	expectResendShown,
 	first,
 	fixNumber,
+	fixNumberText,
 	goToOtp,
 	leaveButton,
 	nicknameConfirm,
@@ -26,6 +35,7 @@ import {
 	phoneLogin,
 	requestCode,
 	resend,
+	sheetClose,
 	statusWith,
 	typeOtp,
 	visibleText
@@ -39,6 +49,8 @@ const retryHeader = (v: string | null): Record<string, string> => (v === null ? 
 // 정한 문구(12-06 8차 17·18, 9차 19·20). {N}은 Retry-After 길이: 61–3600초와 잠금은 5분 단위 올림(5–60, 60분이면 "1시간쯤"),
 // 받기 요청 3601초 이상은 시간 단위 올림(2–24).
 const SHORT = '같은 번호로는 잠시 후에 다시 받아 주세요.';
+/** 다시 받기 버튼 이름(꺼진 "다시 받기 0:42"·켜진 "인증번호 다시 받기" 모두) */
+const RESEND_NAME_RE = /다시 받기/;
 const hourText = (len: string) => `인증번호를 여러 번 받아서, ${len} 뒤에 다시 해 주세요.`;
 const dayText = (len: string) => `하루에 받을 수 있는 만큼 받아서, ${len} 뒤에 다시 해 주세요.`;
 const lockText = (len: string) => `인증번호가 여러 번 맞지 않아서, 이 번호로는 ${len} 뒤에 다시 해 주세요.`;
@@ -134,33 +146,238 @@ test.describe('code entry', () => {
 		await expect(alertWith(page).first()).toHaveText('인증번호를 다시 받아 주세요.');
 	});
 
-	test('resend_is_off_for_60_seconds_then_requests_a_new_code', async ({ page }) => {
-		await page.clock.install();
-		const api = await installApi(page);
-		await page.goto(YARD_PATH);
-		await openWriter(page, first());
-		await paper(page).pressSequentially(BODY);
-		await goToOtp(page);
-		await expect(resend(page).first()).toBeDisabled();
-		await page.clock.fastForward(58_000);
+});
+
+// --- 12-11 #290: 다시 받기는 남은 시간 0:00 뒤에만, "번호 고치기" 대신 머리 ← ---
+// 대표 결정 원문(12-11): "(b) 남은 시간 3:00이 끝난 뒤다. 그 전에는 보이지 않는다. 서버 계약(60초 간격)은 그대로 둔다(화면이 더 늦게 보일 뿐)."
+// 시계: page.clock.install 뒤 fastForward로 당긴다(실제 시간도 조금 흐르므로 경계는 0.5–1.5초 띄워 본다. 180초 경계는 기존 만료 테스트와 같은 방식).
+const CODE_TITLE = '문자로 온 6자리를 적어 주세요';
+
+async function toOtpWithClock(page: Page, opts: Parameters<typeof installApi>[1] = {}): Promise<FakeApi> {
+	await page.clock.install();
+	const api = await installApi(page, opts);
+	await page.goto(YARD_PATH);
+	await openWriter(page, first());
+	await paper(page).pressSequentially(BODY);
+	await goToOtp(page);
+	return api;
+}
+
+test.describe('resend appears only after 0:00 (12-11 #290)', () => {
+	test('resend_is_hidden_at_2_59_and_still_hidden_at_1_59_after_the_server_interval', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.runFor(1_000);
+		await expectResendHidden(page, '2:59');
+		// 서버의 다시 받기 간격 60초(resend_after 60)가 지나도 화면은 숨긴 채다
+		await page.clock.fastForward(60_000);
 		await page.clock.runFor(500);
-		await expect(resend(page).first()).toBeDisabled();
-		await page.clock.fastForward(2_000);
-		await expect(resend(page).first()).toBeEnabled();
-		await resend(page).first().click();
-		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
-		// 12-06 8차 22
-		await expect(statusWith(page, '인증번호를 다시 보냈어요')).toBeVisible();
+		await expectResendHidden(page, '1:59');
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
 	});
 
-	test('fix_number_returns_to_the_phone_step', async ({ page }) => {
-		await installApi(page);
-		await page.goto(YARD_PATH);
-		await openWriter(page, first());
-		await paper(page).pressSequentially(BODY);
-		await goToOtp(page);
-		await fixNumber(page).first().click();
+	test('resend_is_still_hidden_just_before_0_00', async ({ page }) => {
+		await toOtpWithClock(page);
+		await page.clock.fastForward(178_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '0:01');
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+	});
+
+	test('at_0_00_resend_appears_enabled_together_with_the_field_error', async ({ page }) => {
+		await toOtpWithClock(page);
+		await page.clock.fastForward(178_000);
+		await page.clock.runFor(500);
+		await expect(resend(page)).toHaveCount(0);
+		await page.clock.fastForward(2_000);
+		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await expectResendShown(page, '0:00');
+		// 꺼진 모양으로 먼저 나타났다 켜지는 것이 아니라 바로 누를 수 있다
+		await expect(page.getByRole('button', { name: RESEND_NAME_RE })).toHaveCount(1);
+	});
+
+	test('pressing_resend_at_0_00_requests_once_empties_the_field_and_hides_resend_again', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await otpField(page).pressSequentially('123');
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
+		await resend(page).first().click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		await expect(otpField(page)).toHaveValue('');
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+		await expect(otpField(page)).toBeFocused();
+		// 12-06 8차 22
+		await expect(statusWith(page, '인증번호를 다시 보냈어요')).toBeVisible();
+		await expectResendHidden(page, '다시 받은 뒤');
+	});
+
+	test('after_resend_the_three_minutes_count_from_the_start_and_resend_stays_hidden_until_the_next_0_00', async ({
+		page
+	}) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.fastForward(181_000);
+		await resend(page).first().click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		await page.clock.fastForward(61_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '다시 받고 61초');
+		await page.clock.fastForward(116_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '다시 받고 178초');
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+		await page.clock.fastForward(2_500);
+		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await expectResendShown(page, '두 번째 0:00');
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(2);
+	});
+
+	test('resend_pressed_twice_quickly_sends_one_request', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
+		api.on('POST /auth/otp/request', () => ({
+			status: 202,
+			body: { expires_in: 180, resend_after: 60 },
+			delayMs: 800
+		}));
+		await resend(page)
+			.first()
+			.evaluate((el) => {
+				(el as HTMLButtonElement).click();
+				(el as HTMLButtonElement).click();
+			});
+		await page.waitForTimeout(1_500);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(2);
+	});
+
+	// ❓Q4-290c 추천 A: 다시 받기가 보인 뒤의 429는 숨기지 않고 꺼진 채 보인다(429 표 그대로)
+	test('short_429_on_resend_after_0_00_keeps_resend_visible_but_off_then_on_again', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
+		api.on('POST /auth/otp/request', () => ({
+			status: 429,
+			body: { error: 'too_many_requests' },
+			headers: { 'retry-after': '42' }
+		}));
+		await resend(page).first().click();
+		await expect(page.getByText(SHORT, { exact: true })).toBeVisible();
+		await expect(resend(page).first()).toBeVisible();
+		await expect(resend(page).first()).toBeDisabled();
+		api.overrides.delete('POST /auth/otp/request');
+		await page.clock.fastForward(43_000);
+		await page.clock.runFor(1_000);
+		await expect(resend(page).first()).toBeEnabled();
+	});
+
+	test('long_429_on_resend_after_0_00_keeps_resend_visible_but_off', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.fastForward(181_000);
+		api.on('POST /auth/otp/request', () => ({
+			status: 429,
+			body: { error: 'too_many_requests' },
+			headers: { 'retry-after': '1800' }
+		}));
+		await resend(page).first().click();
+		await expect(page.getByText(hourText('30분쯤'), { exact: true })).toBeVisible();
+		await expect(resend(page).first()).toBeVisible();
+		await expect(resend(page).first()).toBeDisabled();
+		await expect(backToPhone(page)).toBeEnabled();
+	});
+});
+
+test.describe('head back instead of fix number (12-11 #290)', () => {
+	test('code_step_has_no_fix_number_button_link_or_text', async ({ page }) => {
+		await toOtpWithClock(page);
+		await expect(fixNumber(page)).toHaveCount(0);
+		await expect(fixNumberText(page)).toHaveCount(0);
+		await page.clock.fastForward(181_000);
+		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await expect(fixNumber(page)).toHaveCount(0);
+		await expect(fixNumberText(page)).toHaveCount(0);
+	});
+
+	test('code_step_head_back_is_the_pixel_back_icon_left_above_the_title_and_the_close_stays', async ({ page }) => {
+		await toOtpWithClock(page);
+		await expect(backToPhone(page)).toBeVisible();
+		await expectOtpHeadBack(backToPhone(page), page.getByText(CODE_TITLE, { exact: true }), '로그인 시트 인증번호 ←');
+		// 닫기 ×는 그대로 있다(flows 4 화면 순서 3 "머리 ←")
+		await expect(sheetClose(page)).toBeVisible();
+	});
+
+	test('head_back_returns_to_the_phone_step_in_the_same_open_sheet_with_the_sent_number', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await otpField(page).pressSequentially('12');
+		await backToPhone(page).click();
 		await expect(phoneField(page)).toBeVisible();
+		await expect(otpField(page)).toHaveCount(0);
+		await expect(sheetClose(page)).toBeVisible();
+		await expect(paper(page)).toHaveValue(BODY);
+		// ❓Q4-290b 추천 A: 보낸 번호가 칸에 남는다
+		expect((await phoneField(page).inputValue()).replace(/\D/g, '')).toBe(PHONE_DIGITS);
+		await expect(requestCode(page)).toBeEnabled();
+		// 번호 입력은 첫 단계라 ← 가 없다(시안 A3)
+		await expect(backToPhone(page)).toHaveCount(0);
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+		expect(api.callsTo('POST /auth/otp/verify')).toHaveLength(0);
+	});
+
+	test('same_number_again_within_three_minutes_returns_without_a_request_and_keeps_the_remaining_time', async ({
+		page
+	}) => {
+		const api = await toOtpWithClock(page);
+		await otpField(page).pressSequentially('12');
+		await page.clock.fastForward(100_000);
+		await backToPhone(page).click();
+		await expect(phoneField(page)).toBeVisible();
+		await requestCode(page).click();
+		await expect(otpField(page)).toBeVisible();
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+		await expect(otpField(page)).toHaveValue('');
+		await expectResendHidden(page, '같은 번호로 돌아옴');
+		// 남은 시간 그대로: 처음 받은 때부터 180초에 0:00(새 3:00이 아니다)
+		await page.clock.fastForward(77_000);
+		await page.clock.runFor(500);
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+		await page.clock.fastForward(4_000);
+		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await expectResendShown(page, '처음 받은 때부터 0:00');
+		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
+	});
+
+	test('same_number_again_after_0_00_requests_a_new_code', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.fastForward(181_000);
+		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await backToPhone(page).click();
+		await requestCode(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		await expect(otpField(page)).toBeVisible();
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+		await expectResendHidden(page, '새로 받음');
+	});
+
+	test('another_number_after_head_back_sends_a_new_request_for_that_number', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		await page.clock.fastForward(30_000);
+		await backToPhone(page).click();
+		await phoneField(page).fill('');
+		await phoneField(page).pressSequentially('01098765432');
+		await requestCode(page).click();
+		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
+		const [a, b] = api.callsTo('POST /auth/otp/request');
+		const phoneOf = (c: typeof a) => {
+			const v = (c?.body as { phone?: unknown } | null)?.phone;
+			return typeof v === 'string' ? v.replace(/\D/g, '') : '';
+		};
+		expect(phoneOf(a)).toMatch(/1012345678$/);
+		expect(phoneOf(b)).toMatch(/1098765432$/);
+		await expect(otpField(page)).toBeVisible();
+		await expectResendHidden(page, '다른 번호');
+		// 새 번호의 3:00은 새로 센다: 앞 번호의 0:00(지금부터 150초)에 끝나지 않는다
+		await page.clock.fastForward(160_000);
+		await page.clock.runFor(500);
+		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
 	});
 });
 
@@ -260,13 +477,9 @@ test.describe('lock after 429 on verifying a code', () => {
 		['ra_3000', '3000', lockText('50분쯤')],
 		['ra_3600', '3600', lockText('1시간쯤')],
 		['ra_7200', '7200', lockText('1시간쯤')],
-		[
-			'no_header',
-			null,
-			/^인증번호가 여러 번 맞지 않아서, 이 번호로는 (\d+분쯤|1시간쯤) 뒤에 다시 해 주세요\.$/
-		]
+		['no_header', null, /^인증번호가 여러 번 맞지 않아서, 이 번호로는 (\d+분쯤|1시간쯤) 뒤에 다시 해 주세요\.$/]
 	] as const) {
-		test(`verify_429_${id}_shows_locked_wait_and_leaves_only_fix_number`, async ({ page }) => {
+		test(`verify_429_${id}_shows_locked_wait_keeps_resend_hidden_and_leaves_only_the_head_back`, async ({ page }) => {
 			const api = await installApi(page);
 			api.on('POST /auth/otp/verify', () => ({
 				status: 429,
@@ -279,11 +492,30 @@ test.describe('lock after 429 on verifying a code', () => {
 			await goToOtp(page);
 			await typeOtp(page, api.otp);
 			await expectOnlyWait(page, text);
-			await expect(resend(page).first()).toBeDisabled();
-			await expect(fixNumber(page).first()).toBeVisible();
-			await expect(fixNumber(page).first()).toBeEnabled();
+			// 0:00 전이면 다시 받기 숨김 그대로. 누를 수 있는 것은 머리 ←뿐(flows 4 "다시 받기" 표 확인 429 줄, 12-11 #290)
+			await expect(resend(page)).toHaveCount(0);
+			await expect(backToPhone(page)).toBeVisible();
+			await expect(backToPhone(page)).toBeEnabled();
+			await expect(fixNumber(page)).toHaveCount(0);
 		});
 	}
+
+	// ❓Q4-290c와 같은 기준(추천 A): 잠금 중 0:00이 되면 다시 받기는 꺼진 채 보인다
+	test('verify_429_lock_then_0_00_shows_resend_visible_but_off', async ({ page }) => {
+		const api = await toOtpWithClock(page);
+		api.on('POST /auth/otp/verify', () => ({
+			status: 429,
+			body: { error: 'too_many_requests' },
+			headers: { 'retry-after': '3000' }
+		}));
+		await typeOtp(page, api.otp);
+		await expectOnlyWait(page, lockText('50분쯤'));
+		await expect(resend(page)).toHaveCount(0);
+		await page.clock.fastForward(181_000);
+		await expect(resend(page).first()).toBeVisible();
+		await expect(resend(page).first()).toBeDisabled();
+		await expect(backToPhone(page)).toBeEnabled();
+	});
 });
 
 test.describe('phone errors', () => {
@@ -464,12 +696,15 @@ test.describe('connection errors on login steps', () => {
 		await openWriter(page, first());
 		await paper(page).pressSequentially(BODY);
 		await goToOtp(page);
-		await page.clock.fastForward(61_000);
+		await page.clock.fastForward(181_000);
 		await expect(resend(page).first()).toBeEnabled();
 		api.on('POST /auth/otp/request', () => ({ status: 0, abort: true }));
 		await resend(page).first().click();
 		await expectOnlyLine(page, NO_RESPONSE_LINE);
 		await expect(statusWith(page, '인증번호를 다시 보냈어요')).toHaveCount(0);
 		await expect(otpField(page)).toBeVisible();
+		// 다시 받기 보임 그대로(flows 4 "다시 받기" 표 네트워크 끊김 줄)
+		await expect(resend(page).first()).toBeVisible();
+		await expect(resend(page).first()).toBeEnabled();
 	});
 });

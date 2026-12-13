@@ -329,3 +329,60 @@ export function expectPixelIcon(
     expect(shadows, `${at}: 종이 위에는 그림자 없음`).toEqual([]);
   }
 }
+
+/**
+ * 인증번호 단계 머리 ←(#290 시안 design/current/otp-header-back-1214.md "머리 ← 부품"). 로그인 시트와 계정 삭제 인증번호 화면이
+ * 같은 부품이다("다른 값은 없다"). 두 화면에 이 검사를 똑같이 걸어 모양·크기·위치가 같은지 본다. 색은 면마다 달라(시트 --ink,
+ * 테마 바탕 --tx) 보지 않는다.
+ * - 그림: PixelIcon back 7×7, viewBox 0 0 7 7, 21×21, fill = currentColor, 선 없음, aria-hidden, 그림자 없음
+ * - 누르는 영역: 48×48 이상, 그림이 가운데
+ * - 위치: 제목 위 줄, 왼쪽. 버튼을 -12px 당겨 그림 왼쪽이 제목 글 왼쪽(안쪽 여백선)에 선다(48 안 21 그림이면 1.5px 안쪽)
+ */
+export async function expectOtpHeadBack(
+  control: Locator,
+  title: Locator,
+  where: string,
+): Promise<void> {
+  const r = await inspectIcon(control);
+  expect(r.visibleText, `${where}: 보이는 글 없음`).toBe("");
+  expect(r.svgCount, `${where}: 그림은 svg 하나`).toBe(1);
+  expect(r.bitmap, `${where}: 칸 그림 back`).toEqual(GLYPHS.back);
+  expect(r.viewBox, `${where}: viewBox`).toBe("0 0 7 7");
+  expect(
+    Math.abs(r.svgW - 21),
+    `${where}: 그림 폭 21 (지금 ${r.svgW})`,
+  ).toBeLessThanOrEqual(0.5);
+  expect(
+    Math.abs(r.svgH - 21),
+    `${where}: 그림 높이 21 (지금 ${r.svgH})`,
+  ).toBeLessThanOrEqual(0.5);
+  expect(r.controlW, `${where}: 누르는 폭 48 이상`).toBeGreaterThanOrEqual(
+    47.5,
+  );
+  expect(r.controlH, `${where}: 누르는 높이 48 이상`).toBeGreaterThanOrEqual(
+    47.5,
+  );
+  expect(r.offCenter, `${where}: 그림이 버튼 가운데`).toBeLessThanOrEqual(1);
+  expect(r.ariaHidden, `${where}: svg aria-hidden`).toBe("true");
+  expect(r.fills, `${where}: fill = currentColor`).toEqual(
+    r.fills.map(() => r.color),
+  );
+  expect(r.strokes, `${where}: 선 없음`).toEqual(r.strokes.map(() => "none"));
+  expect(dropShadows(r.filters), `${where}: 그림자 없음`).toEqual([]);
+  const svgBox = await control.locator("svg").first().boundingBox();
+  const btnBox = await control.boundingBox();
+  const titleBox = await title.boundingBox();
+  expect(
+    svgBox && btnBox && titleBox,
+    `${where}: 상자를 잴 수 있다`,
+  ).toBeTruthy();
+  if (!svgBox || !btnBox || !titleBox) return;
+  expect(
+    btnBox.y + btnBox.height,
+    `${where}: ← 줄은 제목 위`,
+  ).toBeLessThanOrEqual(titleBox.y + 1);
+  expect(
+    Math.abs(svgBox.x - titleBox.x),
+    `${where}: 그림 왼쪽(${svgBox.x})이 제목 왼쪽(${titleBox.x})에 선다`,
+  ).toBeLessThanOrEqual(2.5);
+}
