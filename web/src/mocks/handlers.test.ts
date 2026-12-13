@@ -52,7 +52,7 @@ describe('모의 API', () => {
 		const put = await api.request('PUT', '/me/nickname', { body: { nickname: '지니' } });
 		expect(put.status).toBe(409);
 		expect(put.data).toEqual({ error: 'profile_required' });
-		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: null, icon: null });
+		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: null, icon: null, nickname_changeable_at: null });
 		const cands = (await api.request('POST', '/me/icon-candidates')).data as { candidates: Record<string, number>[] };
 		expect(cands.candidates).toHaveLength(8);
 		const icon = cands.candidates[0];
@@ -63,7 +63,7 @@ describe('모의 API', () => {
 		const saved = await api.request('POST', '/me/profile', { body: { nickname: '지니', icon } });
 		expect(saved.status).toBe(201);
 		expect(saved.data).toEqual({ nickname: '지니', icon });
-		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: '지니', icon });
+		expect((await api.request('GET', '/me/profile')).data).toEqual({ nickname: '지니', icon, nickname_changeable_at: null });
 		const other = await api.request('POST', '/me/profile', { body: { nickname: '다른', icon } });
 		expect(other.data).toEqual({ error: 'profile_exists' });
 		const season = (await api.request('GET', '/invites/{code}', { params: { code: '7K3M-Q9TD' } })).data as {

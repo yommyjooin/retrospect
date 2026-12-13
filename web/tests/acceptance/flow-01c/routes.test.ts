@@ -19,7 +19,9 @@ const ROUTE_IDS_BEFORE_211 = [
 	'/diary', // #281 다이어리
 	'/i/[code]',
 	'/i/[code]/manage',
+	'/more', // #283 더보기
 	'/more/delete',
+	'/more/nickname', // #283 닉네임 바꾸기
 	// #260 시즌 탭(이슈 #260 PM 정리 17)
 	'/seasons',
 	'/seasons/new'

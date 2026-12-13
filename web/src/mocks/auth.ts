@@ -6,6 +6,7 @@
 // - 번호 끝자리 0000: 쓰던 번호(닉네임 "털실"과 아이콘). (#89)
 // - 번호 끝자리 1111: 쓰던 번호(닉네임 전). (#89)
 // - 번호 끝자리 4201·4202·4203: 받기 429(42·1800·86400초). (#89)
+// - 번호 끝자리 4205: 쓰던 번호(닉네임 "털실"), 이틀 전 센 바꾸기로 바꾸기 잠김(예전 이름 "보리"를 잡아 둠). (#283)
 // - 로그인(POST /auth/otp/verify): X-Client: web이면 본문에 token 없음(웹 세션), 없으면 token 있음(앱 모양). (#80)
 // - 카카오 start의 authorize_url은 같은 출처 개발용 화면 /dev/kakao(VITE_DEMO_ROUTES=1)다. 거기서 결과(새 계정·쓰던 계정·다른 계정·취소·카카오 오류·state 틀림·코드 거절·503)를 고른다. (#30)
 // - 카카오 code mock-new: 새 카카오 계정(닉네임 전). mock-known: 쓰던 카카오 계정(닉네임 "귤빛"). mock-other: 다른 카카오 계정. (#30)
@@ -75,8 +76,14 @@ export const authHandlers = [
 		state.loginMethod = 'phone';
 		state.maskedPhone = `010-****-${tail}`;
 		state.kakaoMember = null;
-		state.nickname = tail === '0000' ? '털실' : null;
-		state.icon = tail === '0000' ? icon(1, 1, 2) : null;
+		const known = tail === '0000' || tail === '4205';
+		state.nickname = known ? '털실' : null;
+		state.icon = known ? icon(1, 1, 2) : null;
+		const locked = tail === '4205';
+		state.nicknameChangedAt = locked ? Date.now() - 2 * 86_400_000 : null;
+		state.nicknameHolds = locked ? { 보리: Date.now() + 28 * 86_400_000 } : {};
+		state.nicknameFailedOnce = false;
+		state.suggestionAcceptedAt = [];
 		state.mine = [];
 		state.lastSummaryAt = null;
 		state.revealSeen = {};
@@ -87,7 +94,7 @@ export const authHandlers = [
 		const login = {
 			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
 			user: authUser(),
-			is_new_user: tail !== '0000' && tail !== '1111'
+			is_new_user: !known && tail !== '1111'
 		};
 		const web = request.headers.get('X-Client') === 'web';
 		return HttpResponse.json(web ? login : { token: 'mock-token-not-for-web', ...login });
@@ -112,6 +119,9 @@ export const authHandlers = [
 		state.kakaoMember = r.member;
 		state.nickname = r.nickname;
 		state.icon = r.nickname ? icon(4, 2, 5) : null;
+		state.nicknameChangedAt = null;
+		state.nicknameHolds = {};
+		state.suggestionAcceptedAt = [];
 		state.mine = [];
 		state.batches = 0;
 		state.candidatesLimited = false;

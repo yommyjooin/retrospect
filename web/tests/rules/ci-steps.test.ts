@@ -76,6 +76,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
+		// 닉네임 바꾸기(#283) 아홉 파일
+		const nick = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/nickname-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(nick?.[1]?.split(' ').sort()).toEqual([
+			'a11y', 'branches', 'change-screen', 'history-and-refresh', 'leave', 'more', 'retry-timeout', 'sheet', 'undo'
+		]);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);

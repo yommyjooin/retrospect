@@ -10,11 +10,23 @@
 // - 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required. (#118)
 // - 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409 nickname_taken). (#89)
 // - 닉네임 운영자는 막힘(400). (#89)
+// - GET /me/profile에 nickname_changeable_at(센 바꾸기 + 30일, 지금 할 수 있으면 null). (#283)
+// - PUT /me/nickname은 계약 검사 순서 1–6: 모양만 바꾸기·되돌리기(내 잡아 둔 이름)는 30일과 상관없이 200, 센 바꾸기는 30일 잠김(409 nickname_change_too_soon), 떠난 이름은 30일 잡아 둠. (#283)
+// - 막는 이름: 운영자·관리자·Retrospect·탈퇴한 사용자를 품은 이름, "나", 시발·rape(시발점·grape는 됨). (#283)
+// - 닉네임 "잡아둔이름"은 다른 계정이 잡아 둔 이름(409 nickname_taken). (#283)
+// - 바꾸기 닉네임에 "실패"가 있으면 한 번 503, "끊김"이 있으면 네트워크 끊김. (#283)
+// - POST /me/nickname-suggestions는 "꾸밈말 + 띄어쓰기 + 이름" 3개. 이름 "제안없음"이면 0개, "제안제한"이면 429(37초). 60초 10번·3600초 100번 제한(아이콘 후보와 따로 셈). (#283)
 import { http, HttpResponse } from 'msw';
-import { body, err, state, unauthorized, type Icon } from './state';
+import { err, state, unauthorized, type Icon } from './state';
 
-const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람'];
-const BLOCKED = ['운영자'];
+const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람', '제안없음', '제안제한'];
+/** 다른 계정이 잡아 둔 이름(비교 키). 쓰는 이름과 같게 409 nickname_taken(계약 answers 검사 6) */
+const OTHERS_HELD = ['잡아둔이름'];
+/** 30일(계약 answers: 정확히 30 × 86400초) */
+export const NICKNAME_LOCK_MS = 30 * 86_400_000;
+/** 제안 꾸밈말(모의 값, 155개 목록을 흉내 내지 않는다) */
+const MODIFIERS = ['포근한', '졸린', '엉뚱한', '배고픈', '반짝이는'];
+const NOUNS = ['털실', '눈송이', '귤'];
 
 /** 후보 묶음 n번: 64가지를 차례로 8개씩(모의 값, 서버 뽑기를 흉내 내지 않는다) */
 const candidateBatch = (n: number): Icon[] =>
@@ -68,13 +80,127 @@ function parseIcon(raw: unknown): Icon | null {
 	return ok ? (o as unknown as Icon) : null;
 }
 
-const cleanNickname = (n: unknown) => (typeof n === 'string' ? n.trim().replace(/\s+/g, ' ') : '');
-const nickKey = (n: string) => n.replace(/\s+/g, '').toLowerCase();
+/** 계약 answers "닉네임 규칙" 정리: NFKC → 공백 문자를 U+0020으로 → 앞뒤 지움 → 연속 한 칸 */
+const cleanNickname = (n: unknown) =>
+	typeof n === 'string'
+		? n
+				.normalize('NFKC')
+				.replace(/\p{Zs}/gu, ' ')
+				.trim()
+				.replace(/ {2,}/g, ' ')
+		: '';
+/** 비교 키: 소문자, ZWJ·이모지 모양 선택자·띄어쓰기를 지운다 */
+export const nickKey = (n: string) => n.toLowerCase().replace(/\u200D|\uFE0E|\uFE0F| /g, '');
+const FORBIDDEN = /[\p{Cc}\p{Co}\p{Zl}\p{Zp}\u115F\u1160\u3164\uFFA0\u2800]|(?!\u200D)\p{Cf}/u;
+const VISIBLE = /[\p{L}\p{N}\p{P}\p{S}]/u;
+
+/** 막는 이름(계약 answers "막는 이름"의 반드시 있는 낱말만 흉내 낸다) */
+function isBlockedKey(k: string): boolean {
+	if (k === '나') return true;
+	if (['운영자', '관리자', 'retrospect', '탈퇴한사용자'].some((w) => k.includes(w))) return true;
+	const bad = (word: string, allow: string, at: number) => {
+		for (let i = k.indexOf(word); i >= 0; i = k.indexOf(word, i + 1)) {
+			let covered = false;
+			for (let j = k.indexOf(allow); j >= 0; j = k.indexOf(allow, j + 1)) {
+				if (j + at === i) covered = true;
+			}
+			if (!covered) return true;
+		}
+		return false;
+	};
+	return bad('시발', '시발점', 0) || bad('rape', 'grape', 1);
+}
+
+/** 정리한 값이 닉네임 규칙(1–20자, 금지 글자 없음, 보이는 글자, 빈 키 아님, 막는 이름 아님)을 통과하면 그 값, 아니면 null */
+function validNickname(raw: unknown): string | null {
+	if (typeof raw !== 'string') return null;
+	const v = cleanNickname(raw);
+	const len = [...v].length;
+	if (len < 1 || len > 20 || FORBIDDEN.test(v) || !VISIBLE.test(v)) return null;
+	const k = nickKey(v);
+	return k === '' || isBlockedKey(k) ? null : v;
+}
+
+/** 지금 살아 있는 내 잡아 둔 이름(풀린 것은 지운다) */
+function myHolds(now: number): Record<string, number> {
+	for (const [k, at] of Object.entries(state.nicknameHolds)) if (now >= at) delete state.nicknameHolds[k];
+	return state.nicknameHolds;
+}
+
+/** 센 바꾸기를 할 수 있게 되는 시각(ISO), 지금 할 수 있거나 닉네임이 없으면 null */
+function changeableAt(now: number): string | null {
+	if (state.nickname === null || state.nicknameChangedAt === null) return null;
+	const at = state.nicknameChangedAt + NICKNAME_LOCK_MS;
+	return now < at ? new Date(at).toISOString() : null;
+}
+
+/** 다른 계정이 쓰거나 잡아 둔 키인가 */
+const takenByOthers = (k: string) => TAKEN.some((t) => nickKey(t) === k) || OTHERS_HELD.includes(k);
+
+/** 요청 본문 JSON(깨졌거나 객체가 아니면 null) */
+async function jsonObject(request: Request): Promise<Record<string, unknown> | null> {
+	try {
+		const v: unknown = await request.json();
+		return v !== null && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
+}
+
+/** 제안 요청 제한: 수락된 요청 기록(아이콘 후보와 따로 센다) */
+function suggestionRetryAfter(now: number): number | null {
+	state.suggestionAcceptedAt = state.suggestionAcceptedAt.filter((t) => t > now - 3_600_000);
+	let releaseAt: number | null = null;
+	for (const [w, max] of CANDIDATE_LIMITS) {
+		const inWindow = state.suggestionAcceptedAt.filter((t) => t > now - w);
+		if (inWindow.length < max) continue;
+		const at = inWindow[inWindow.length - max]! + w;
+		releaseAt = releaseAt === null ? at : Math.max(releaseAt, at);
+	}
+	return releaseAt === null ? null : Math.max(1, Math.ceil((releaseAt - now) / 1000));
+}
+
+/** 제안: M + " " + B 먼저, 20자를 넘거나 쓸 수 없으면 M + " " + N. 키가 서로 다르고 요청 키와 다르다 */
+function suggestionsFor(v: string): string[] {
+	const base = v.replace(/ /g, '');
+	if (base === '제안없음') return [];
+	const out: string[] = [];
+	const keys = new Set([nickKey(v)]);
+	const usable = (s: string) => {
+		const k = nickKey(s);
+		return [...s].length <= 20 && !keys.has(k) && !takenByOthers(k) && !(k in state.nicknameHolds) && validNickname(s) === s;
+	};
+	for (const m of MODIFIERS) {
+		if (out.length === 3) break;
+		const s = `${m} ${base}`;
+		if (usable(s)) {
+			out.push(s);
+			keys.add(nickKey(s));
+		}
+	}
+	for (const m of MODIFIERS) {
+		for (const n of NOUNS) {
+			if (out.length === 3) break;
+			const s = `${m} ${n}`;
+			if (usable(s)) {
+				out.push(s);
+				keys.add(nickKey(s));
+			}
+		}
+	}
+	return out;
+}
 
 export const profileHandlers = [
 	http.get('*/me/nickname', () => (state.loggedIn ? HttpResponse.json({ nickname: state.nickname }) : unauthorized())),
 	http.get('*/me/profile', () =>
-		state.loggedIn ? HttpResponse.json({ nickname: state.nickname, icon: state.icon }) : unauthorized()
+		state.loggedIn
+			? HttpResponse.json({
+					nickname: state.nickname,
+					icon: state.icon,
+					nickname_changeable_at: changeableAt(Date.now())
+				})
+			: unauthorized()
 	),
 	http.post('*/me/icon-candidates', () => {
 		if (!state.loggedIn) return unauthorized();
@@ -97,15 +223,15 @@ export const profileHandlers = [
 		}
 		if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return err(400, 'invalid_body');
 		const b = raw as Record<string, unknown>;
-		const v = cleanNickname(b.nickname);
-		if (v === '' || [...v].length > 20 || BLOCKED.includes(v)) return err(400, 'invalid_nickname');
+		const v = validNickname(b.nickname);
+		if (v === null) return err(400, 'invalid_nickname');
 		const ic = parseIcon(b.icon);
 		if (ic === null) return err(400, 'invalid_icon');
 		if (state.nickname !== null) {
 			const same = nickKey(state.nickname) === nickKey(v) && JSON.stringify(state.icon) === JSON.stringify(ic);
 			return same ? HttpResponse.json({ nickname: state.nickname, icon: state.icon }) : err(409, 'profile_exists');
 		}
-		if (TAKEN.some((t) => nickKey(t) === nickKey(v))) return err(409, 'nickname_taken');
+		if (takenByOthers(nickKey(v))) return err(409, 'nickname_taken');
 		if (v === '얼굴겹침' && !state.iconTakenOnce) {
 			state.iconTakenOnce = true;
 			return err(409, 'icon_taken');
@@ -116,14 +242,53 @@ export const profileHandlers = [
 	}),
 	http.put('*/me/nickname', async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
-		// 바꾸기 전용. 닉네임 없는 계정은 409 profile_required(처음 짓기는 POST /me/profile)
+		// 바꾸기 전용. 닉네임 없는 계정은 본문 검사보다 먼저 409 profile_required(처음 짓기는 POST /me/profile)
 		if (state.nickname === null) return err(409, 'profile_required');
-		const v = cleanNickname((await body(request)).nickname);
-		if (v === '' || [...v].length > 20 || BLOCKED.includes(v)) return err(400, 'invalid_nickname');
-		if (nickKey(v) !== nickKey(state.nickname) && TAKEN.some((t) => nickKey(t) === nickKey(v))) {
-			return err(409, 'nickname_taken');
+		const b = await jsonObject(request);
+		if (b === null) return err(400, 'invalid_body'); // 1
+		const v = validNickname(b.nickname);
+		if (v === null) return err(400, 'invalid_nickname'); // 2
+		if (v.includes('끊김')) return HttpResponse.error();
+		if (v.includes('실패') && !state.nicknameFailedOnce) {
+			state.nicknameFailedOnce = true;
+			return err(503, 'unavailable');
 		}
+		const now = Date.now();
+		const k = nickKey(v);
+		const leaving = nickKey(state.nickname);
+		const holds = myHolds(now);
+		if (k === leaving) {
+			// 3 모양만 바꾸기: 세지 않고 잡아 두지 않는다
+			state.nickname = v;
+			return HttpResponse.json({ nickname: v });
+		}
+		if (k in holds) {
+			// 4 되돌리기: 세지 않는다. 돌아간 이름은 잡아 둔 이름에서 빠지고 떠나는 이름을 30일 잡아 둔다
+			delete holds[k];
+			holds[leaving] = now + NICKNAME_LOCK_MS;
+			state.nickname = v;
+			return HttpResponse.json({ nickname: v });
+		}
+		// 5 센 바꾸기
+		if (changeableAt(now) !== null) return err(409, 'nickname_change_too_soon');
+		// 6 겹침
+		if (takenByOthers(k)) return err(409, 'nickname_taken');
+		holds[leaving] = now + NICKNAME_LOCK_MS;
+		state.nicknameChangedAt = now;
 		state.nickname = v;
 		return HttpResponse.json({ nickname: v });
+	}),
+	http.post('*/me/nickname-suggestions', async ({ request }) => {
+		if (!state.loggedIn) return unauthorized();
+		const b = await jsonObject(request);
+		if (b === null) return err(400, 'invalid_body');
+		const v = validNickname(b.nickname);
+		if (v === null) return err(400, 'invalid_nickname');
+		if (v.replace(/ /g, '') === '제안제한') return err(429, 'too_many_requests', { 'Retry-After': '37' });
+		const now = Date.now();
+		const retryAfter = suggestionRetryAfter(now);
+		if (retryAfter !== null) return err(429, 'too_many_requests', { 'Retry-After': String(retryAfter) });
+		state.suggestionAcceptedAt.push(now);
+		return HttpResponse.json({ suggestions: suggestionsFor(v) });
 	})
 ];

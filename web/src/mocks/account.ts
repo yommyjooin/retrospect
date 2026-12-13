@@ -20,6 +20,9 @@ function deleteAccount(): HttpResponse<null> {
 	state.loggedIn = false;
 	state.nickname = null;
 	state.icon = null;
+	// 지금 이름과 잡아 둔 이름 모두 바로 풀린다(계약 answers nickname_holds ON DELETE CASCADE, #283)
+	state.nicknameChangedAt = null;
+	state.nicknameHolds = {};
 	state.mine = [];
 	state.kakaoMember = null;
 	forgetOwnedSeasons();
