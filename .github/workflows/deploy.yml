@@ -6,7 +6,8 @@ name: Deploy (server → Cloud Run)
 #   GCP_AR_REPO(Artifact Registry 저장소 이름), CLOUD_RUN_SERVICE, CLOUD_RUN_MIGRATE_JOB
 # 인증은 키 파일 대신 Workload Identity Federation을 쓴다.
 #
-# 순서: 이미지 빌드·푸시 → 마이그레이션 Job을 새 이미지로 실행(끝까지 기다림) → 서비스 배포 → 트래픽 최신으로.
+# 순서: 이미지 빌드·푸시 → 마이그레이션 Job을 새 이미지로 실행(끝까지 기다림) → 서비스 배포 → 트래픽 최신으로
+#       → 공개일·정리 Job 이미지를 서비스와 같은 이미지로 바꿈(Job이 아직 없으면 경고만, #342).
 # 마이그레이션이 실패하면 서비스는 바뀌지 않는다(옛 리비전이 그대로 트래픽을 받는다).
 # 그래서 마이그레이션은 "옛 코드와 새 코드가 둘 다 도는" 형태여야 한다(docs/engineering/backend.md 6절).
 
@@ -85,3 +86,23 @@ jobs:
         run: |
           gcloud run services update-traffic "${{ vars.CLOUD_RUN_SERVICE }}" \
             --region "${{ vars.GCP_REGION }}" --to-latest
+
+      # 서비스와 같은 이미지로 맞춘다. 안 맞추면 Job이 옛 코드로 돈다(docs/ops/deploy.md 7b·7c).
+      # Job 이름은 deploy.md에 적힌 이름 그대로다(변수를 새로 만들지 않는다).
+      # Job이 아직 없으면(7b·7c는 대표가 처음 한 번 만든다) 경고만 남기고 넘어간다.
+      # 서비스 배포는 이미 끝났고, 첫 배포 순서(deploy.md 10단계)가 Job 생성보다 앞서도 되기 때문이다.
+      # 목록 조회(list)는 Job이 없으면 빈 결과로 끝나고 권한 오류 같은 진짜 실패는 오류로 끝난다.
+      # 그래서 "없음"만 경고가 되고 나머지 실패는 단계를 실패시킨다.
+      - name: 공개일·정리 Job 이미지 갱신 (있을 때만)
+        env:
+          REGION: ${{ vars.GCP_REGION }}
+        run: |
+          for job in retrospect-reveal retrospect-cleanup; do
+            found="$(gcloud run jobs list --region "$REGION" \
+              --filter="metadata.name=$job" --format='value(metadata.name)')"
+            if [ -z "$found" ]; then
+              echo "::warning::Cloud Run Job $job 이(가) 아직 없어 이미지를 바꾸지 않았습니다 (docs/ops/deploy.md 7b·7c)"
+              continue
+            fi
+            gcloud run jobs update "$job" --region "$REGION" --image "$IMAGE"
+          done
