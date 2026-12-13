@@ -10,7 +10,7 @@
 -->
 <script lang="ts">
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import BottomAction from '#lib/ui/BottomAction.svelte';
 	import Field from '#lib/ui/Field.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
@@ -30,16 +30,19 @@
 		type DraftQuestion,
 		type SeasonDraft
 	} from './create';
+	import type { SeasonOptionsWire } from '#lib/api/index.js';
 	import type { CreateSeasonBodyWire, VisibilityWire, ZoneWire } from './manage-wire';
 	import { createMessages as m, visibilityNames, zoneNames } from './owner-messages';
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
-	import { QUESTION_SETS, questionSet, ZONES, type QuestionSetId } from './question-sets';
+	import { isAvailable, questionSetCopy, ZONES, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
 	import { radioKeydown } from './radio';
 	import { dateRange, dayLabel, defaultRevealAt, timeLabel } from './when';
 	import DateTimeRows from './DateTimeRows.svelte';
 	import WhoCards from './WhoCards.svelte';
 
 	type Props = {
+		options: SeasonOptionsWire;
+		initialSet: AvailableQuestionSet;
 		/** 만들었다. 링크 시즌이면 여는 쪽이 초대 시트를 띄운다 */
 		oncreated: (code: string, visibility: VisibilityWire) => void;
 		/** 그만두기(×) */
@@ -48,7 +51,8 @@
 		onunauthorized: () => void;
 	};
 
-	let { oncreated, onquit, onunauthorized }: Props = $props();
+	let { options, initialSet, oncreated, onquit, onunauthorized }: Props = $props();
+	const initial = untrack(() => initialSet);
 
 	type Step = 1 | 2 | 3 | 4;
 	let step = $state<Step>(1);
@@ -57,14 +61,14 @@
 
 	// --- 초안 ---
 	const startedAt = Date.now();
-	let set = $state<QuestionSetId>('year_end');
-	let theme = $state(questionSet('year_end').theme);
+	let set = $state<QuestionSetId>(initial.key);
+	let theme = $state(questionSetCopy[initial.key].theme);
 	let themeTouched = $state(false);
-	let questions = $state<DraftQuestion[]>(questionsOf('year_end'));
+	let questions = $state<DraftQuestion[]>(questionsOf(initial));
 	let questionsTouched = $state(false);
 	let title = $state('');
-	let revealAt = $state(defaultRevealAt(startedAt));
-	let revealQuestion = $state(questionSet('year_end').revealQuestion);
+	let revealAt = $state(untrack(() => defaultRevealAt(startedAt, options.default_reveal_time)));
+	let revealQuestion = $state(initial.reveal_question);
 	let revealQuestionTouched = $state(false);
 	let visibility = $state<VisibilityWire>('link');
 
@@ -76,15 +80,14 @@
 		title.trim() !== '' || themeTouched || questionsTouched || revealQuestionTouched || step > 2
 	);
 
-	function pickSet(id: QuestionSetId) {
-		if (id === set) return;
-		set = id;
-		const s = questionSet(id);
-		if (!themeTouched) theme = s.theme;
+	function pickSet(option: AvailableQuestionSet) {
+		if (option.key === set) return;
+		set = option.key;
+		if (!themeTouched) theme = questionSetCopy[option.key].theme;
 		// 세트를 바꾸면 질문은 새 세트로. 주인이 고친 공개일 질문은 그대로(시안 3-1R, 디자이너)
-		questions = questionsOf(id);
+		questions = questionsOf(option);
 		questionsTouched = false;
-		if (!revealQuestionTouched) revealQuestion = s.revealQuestion;
+		if (!revealQuestionTouched) revealQuestion = option.reveal_question;
 	}
 
 	// --- 단계 옮기기 ---
@@ -231,8 +234,9 @@
 
 		{#if step === 1}
 			<div class="tiles" role="radiogroup" aria-label={m.setsLabel}>
-				{#each QUESTION_SETS as s (s.name)}
-					{#if s.id === null}
+				{#each options.question_sets as option (option.key)}
+					{@const s = questionSetCopy[option.key]}
+					{#if !isAvailable(option)}
 						<button
 							type="button"
 							role="radio"
@@ -247,14 +251,14 @@
 							<span class="stamp">{m.preparing}</span>
 						</button>
 					{:else}
-						{@const id = s.id}
+						{@const id = option.key}
 						<button
 							type="button"
 							role="radio"
 							class="tset"
 							aria-checked={set === id}
 							tabindex={set === id ? 0 : -1}
-							onclick={() => pickSet(id)}
+							onclick={() => pickSet(option)}
 							onkeydown={radioKeydown}
 						>
 							<span class="tname">{s.name}</span>

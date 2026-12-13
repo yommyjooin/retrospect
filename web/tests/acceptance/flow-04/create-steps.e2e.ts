@@ -1,9 +1,10 @@
 // 시즌 만들기 4단계(/seasons/new): 1단계 질문 세트 카드, 2단계 질문 다듬기, 3단계 공개일·시즌 이름, 4단계 누가, 만들기 요청 본문.
 // 명세: flows 10 "단계"·"질문 세트 카드"·분기표, 5 확정 표(30개·100자·고른 구역 맨 끝), 6 "공개 시각과 시간대",
 // 7 "공개일 질문 기본 문장", 0-13(기기 선택기만, 칩 없음), system.md 8-3, 시안 1-1–4-1, docs/content/questions/,
-// seasons 계약 POST /seasons(reveal_at 범위) + #171 모의 이름(visibility, question_set, 질문 {text, answer_phase, zone}).
+// seasons 계약 POST /seasons(reveal_at 범위, #172 visibility·question_set, #295 질문 {text, answer_phase, zone}),
+// GET /season-options(#295: 세트 질문은 {text, zone} 객체, "웹은 이 값으로 POST /seasons의 questions를 채운다").
 import { expect, test } from '@playwright/test';
-import { DEFAULT_REVEAL_AT, NOW, installApi } from './fake-api';
+import { DEFAULT_REVEAL_AT, NOW, SEASON_OPTIONS, installApi } from './fake-api';
 import {
 	CARD_NAMES,
 	RELATIONSHIP,
@@ -352,6 +353,57 @@ test.describe('step 4: who and the create request', () => {
 		expect(body.question_set).toBe('relationship');
 		expect(beforeOf(body).map((x) => ({ text: x.text, zone: x.zone }))).toEqual(RELATIONSHIP);
 		expect(afterOf(body).map((x) => x.text)).toEqual([REVEAL_Q_RELATIONSHIP]);
+	});
+
+	// #294: 세트 질문의 문장·구역과 공개일 질문은 서버 GET /season-options에서 온다(seasons 계약 #172·#295 Q-295d,
+	// "웹은 이 값으로 POST /seasons의 questions를 채운다"). 서버 데이터가 바뀌면 앱을 다시 내지 않아도 요청이 따라 바뀐다.
+	test('set_questions_zones_and_reveal_question_come_from_season_options', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true });
+		const fromServer = [
+			{ text: '서버가 준 지난날 질문은?', zone: 'past' },
+			{ text: '서버가 준 다가올 날 질문은?', zone: 'future' }
+		] as const;
+		api.on('GET /season-options', () => ({
+			status: 200,
+			body: {
+				...SEASON_OPTIONS,
+				question_sets: SEASON_OPTIONS.question_sets.map((x) =>
+					x.key === 'year_end' ? { ...x, questions: fromServer, reveal_question: '서버가 준 공개일 질문은?' } : x
+				)
+			}
+		}));
+		await toStep2(page, '연말 회고');
+		for (const x of fromServer) await expect(page.getByText(x.text, { exact: true })).toBeVisible();
+		// 웹이 따로 가진 문장 표를 쓰지 않는다
+		await expect(page.getByText(YEAR_END[0]?.text ?? '', { exact: true })).toHaveCount(0);
+		await next(page).click();
+		await expect(page.getByText('서버가 준 공개일 질문은?', { exact: true }).first()).toBeVisible();
+		await seasonNameField(page).fill('서버 세트');
+		await next(page).click();
+		await createButton(page).click();
+		await expect.poll(() => api.callsTo('POST /seasons').length).toBe(1);
+		const body = lastCreateBody(api);
+		expect(beforeOf(body).map((x) => ({ text: x.text, zone: x.zone }))).toEqual(fromServer);
+		expect(afterOf(body).map((x) => x.text)).toEqual(['서버가 준 공개일 질문은?']);
+	});
+
+	// 공개 전 질문 항목의 구역 순위는 배열 순서대로 줄지 않는다(계약 #295, 어기면 400 invalid_questions. 서버는 다시 늘어놓지 않는다)
+	test('create_request_lists_questions_in_zone_order_so_the_server_accepts_it', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true });
+		await toStep2(page, '연말 회고');
+		await addQuestion(page, '다가올 날에 더한 질문은?', '다가올 날');
+		await addQuestion(page, '지난날에 더한 질문은?', '지난날');
+		await next(page).click();
+		await seasonNameField(page).fill('구역 순서');
+		await next(page).click();
+		await createButton(page).click();
+		await expect.poll(() => api.callsTo('POST /seasons').length).toBe(1);
+		const body = lastCreateBody(api);
+		const rank = { past: 0, present: 1, future: 2 } as Record<string, number>;
+		const ranks = beforeOf(body).map((x) => rank[String(x.zone)] ?? -1);
+		expect(ranks.every((r) => r >= 0)).toBe(true);
+		expect(ranks).toEqual([...ranks].sort((a, b) => a - b));
+		await expect.poll(() => api.created).toBe(1);
 	});
 
 	test('custom_set_sends_custom', async ({ page }) => {

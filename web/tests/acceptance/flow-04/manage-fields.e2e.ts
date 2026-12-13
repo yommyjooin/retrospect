@@ -1,8 +1,8 @@
 // 시즌 관리(/i/{code}/manage)의 칸 고치기(#194): 시즌 이름 고치기, 지난 시즌으로 넘어가는 날(전환일), 질문 더하기.
 // 명세: flows 10-B 표(이름·전환일·질문 다듬기의 공개 전/후·지난 시즌·닫힌 시즌 칸), 9 "전환"·Q9-1(공개일 + 1–90일, 넘어간 뒤 안 됨),
-// 6 "공개일 바꾸기"(전환일 다시 계산), 5 확정 표(30개·100자·구역·Q5-11 주인은 보태기 마감 뒤에도 더함), 0-2,
-// 시안 flow-04 C-1·C-6·C-10·C-11·"문구", seasons 계약 #172(SeasonDetail past_season_at·contribute_closes_at, PUT reveal-at).
-// 이름 고치기·전환일 바꾸기·질문 더하기는 계약에 없다: 요청은 #171 임시 이름(★, README "가짜 API 모양")으로 본다.
+// 6 "공개일 바꾸기"(전환일 다시 계산), 5 확정 표(30개·100자·구역·Q5-11 주인은 보태기 마감 뒤에도 더함, Q5-17 같은 글), 0-2,
+// 시안 flow-04 C-1·C-6·C-10·C-11·"문구", seasons 계약 #172(SeasonDetail past_season_at·contribute_closes_at, PUT reveal-at),
+// #280(PATCH /seasons/{id} {title}, POST /seasons/{id}/questions), #295(질문 더하기 zone), #330(PUT /seasons/{id}/past-season-at, Q-330a).
 // 요청 본문은 그 일에 필요한 키만 보낸다(이름은 title, 전환일은 past_season_at, 더하기는 text·zone).
 // 문구는 대부분 추천이라 구조(대화 상자, 버튼 이름, role=alert·status, 요청)로 본다. 정한 문구만 글자로 본다.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -36,7 +36,7 @@ const saveIn = (sheet: Locator) => sheet.getByRole('button', { name: '저장', e
 const alertIn = (scope: Page | Locator) => scope.getByRole('alert').filter({ hasText: /\S/ });
 const chars = (s: string) => [...s].length;
 
-/** 이름 고치기·전환일 저장에 쓰는 임시 PATCH 요청 본문들 */
+/** 이름 고치기 요청 본문들(계약 #280 PATCH /seasons/{id}) */
 const patchBodies = (api: FakeApi) =>
 	api.callsTo('PATCH /seasons/{id}').map((c) => (c.body ?? {}) as Record<string, unknown>);
 
@@ -70,6 +70,7 @@ test.describe('renaming the season', () => {
 		expect(patchBodies(api)[0]).toEqual({ title: '올해의 트리' });
 		expect(api.callsTo('PUT /seasons/{id}/reveal-at')).toHaveLength(0);
 		expect(api.callsTo('PUT /seasons/{id}/visibility')).toHaveLength(0);
+		expect(pastSeasonPuts(api)).toHaveLength(0);
 		await expect(sheet).toHaveCount(0);
 		await expect(page.getByText('올해의 트리', { exact: true }).first()).toBeVisible();
 		await expect(page.getByText('우리들의 크리스마스', { exact: true })).toHaveCount(0);
@@ -133,6 +134,22 @@ test.describe('renaming the season', () => {
 		});
 	}
 
+	test('season_past_refusal_of_a_rename_shows_an_error_and_keeps_the_old_name', async ({ page }) => {
+		// 이름 시트를 연 사이 전환 시각이 지나면 서버가 거절한다(Q10-14, 계약 #280 ① 409 season_past)
+		const api = await openManage(page, { title: '우리들의 크리스마스' });
+		api.on('PATCH /seasons/{id}', () => ({ status: 409, body: { error: 'season_past' } }));
+		const { sheet, field } = await openTitleSheet(page);
+		await field.fill('늦게 고친 이름');
+		await saveIn(sheet).click();
+		await expect.poll(() => patchBodies(api).length).toBe(1);
+		await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /\S/ }).first()).toBeVisible();
+		await expect(page.getByText('늦게 고친 이름', { exact: true })).toHaveCount(0);
+		expect(api.season.title).toBe('우리들의 크리스마스');
+		// 자동으로 다시 보내지 않는다
+		await page.waitForTimeout(300);
+		expect(patchBodies(api)).toHaveLength(1);
+	});
+
 	test('past_season_name_row_shows_only_its_value', async ({ page }) => {
 		// 지난 시즌은 이름을 고치지 않는다(Q10-14). 줄은 값만, 흐린 버튼도 없다
 		await openManage(page, {
@@ -149,6 +166,9 @@ test.describe('renaming the season', () => {
 
 /** 관리의 전환일 줄: 이름이 "지난 시즌으로"로 시작하는 버튼(시안 C-1 줄 이름, 9절 "지난 시즌으로 넘어가는 날") */
 const transitionRow = (p: Page) => p.getByRole('button', { name: /^지난 시즌으로/ });
+/** 전환 시각 바꾸기 요청들(계약 #330 PUT /seasons/{id}/past-season-at) */
+const pastSeasonPuts = (api: FakeApi) => api.callsTo('PUT /seasons/{id}/past-season-at');
+const pastSeasonBodies = (api: FakeApi) => pastSeasonPuts(api).map((c) => (c.body ?? {}) as Record<string, unknown>);
 /** "1월 14일" 꼴(사이 공백 허용) */
 const monthDay = (m: number, d: number) => new RegExp(`${m}월\\s*${d}일`);
 
@@ -195,13 +215,16 @@ test.describe('past season transition date', () => {
 		const sheet = await openTransitionSheet(page);
 		await setDateTime(sheet, '2027-01-20', '19:00');
 		await saveIn(sheet).click();
-		await expect.poll(() => patchBodies(api).length).toBe(1);
-		const body = patchBodies(api)[0] ?? {};
-		// 전환일만 보낸다(임시 이름 past_season_at = SeasonDetail 응답 이름). 공개일은 바꾸지 않는다
+		await expect.poll(() => pastSeasonPuts(api).length).toBe(1);
+		// 계약 #330: PUT /seasons/{id}/past-season-at, 본문은 past_season_at 하나(오프셋 있는 시각, Q-330b 시각으로 받는다)
+		expect(pastSeasonPuts(api)[0]?.path).toBe(`/seasons/${api.season.id}/past-season-at`);
+		const body = pastSeasonBodies(api)[0] ?? {};
 		expect(Object.keys(body)).toEqual(['past_season_at']);
 		const sent = String(body['past_season_at']);
 		expect(sent).toMatch(/(Z|[+-]\d{2}:\d{2})$/);
 		expect(Date.parse(sent)).toBe(Date.parse('2027-01-20T19:00:00+09:00'));
+		// 이름 고치기(PATCH)·공개일 바꾸기로 보내지 않는다(PATCH의 past_season_at은 서버가 무시한다, 계약 #280)
+		expect(patchBodies(api)).toHaveLength(0);
 		expect(api.callsTo('PUT /seasons/{id}/reveal-at')).toHaveLength(0);
 		await expect(sheet).toHaveCount(0);
 		await expect(transitionRow(page)).toContainText(monthDay(1, 20));
@@ -210,14 +233,14 @@ test.describe('past season transition date', () => {
 
 	test('server_refusal_keeps_the_sheet_with_an_error_and_the_old_date', async ({ page }) => {
 		const api = await openManage(page, {});
-		api.on('PATCH /seasons/{id}', () => ({
+		api.on('PUT /seasons/{id}/past-season-at', () => ({
 			status: 400,
 			body: { error: 'invalid_past_season_at' }
 		}));
 		const sheet = await openTransitionSheet(page);
 		await setDateTime(sheet, '2027-01-20', '19:00');
 		await saveIn(sheet).click();
-		await expect.poll(() => patchBodies(api).length).toBe(1);
+		await expect.poll(() => pastSeasonPuts(api).length).toBe(1);
 		await expect(alertIn(sheet)).toHaveCount(1);
 		await expect(sheet).toBeVisible();
 		expect(Date.parse(api.season.past_season_at)).toBe(Date.parse('2027-01-08T19:00:00+09:00'));
@@ -233,7 +256,9 @@ test.describe('past season transition date', () => {
 		await expect.poll(() => api.callsTo('PUT /seasons/{id}/reveal-at').length).toBe(1);
 		await expect(sheet).toHaveCount(0);
 		await expect(transitionRow(page)).toContainText(monthDay(1, 10));
+		// 전환 간격은 그대로라 전환 시각을 따로 보내지 않는다(계약 #330 "공개일 바꾸기는 간격을 바꾸지 않는다")
 		expect(patchBodies(api)).toHaveLength(0);
+		expect(pastSeasonPuts(api)).toHaveLength(0);
 	});
 
 	const editableTransitionCases: { id: string; seed: SeedSeason }[] = [
@@ -246,18 +271,77 @@ test.describe('past season transition date', () => {
 	];
 	for (const { id, seed } of editableTransitionCases) {
 		test(`transition_date_can_still_be_changed_${id}`, async ({ page }) => {
-			// flows 10-B: 공개 후 됨(같은 범위), 닫힌 시즌 됨(12-06 2차)
+			// flows 10-B: 공개 후 됨(같은 범위), 닫힌 시즌 됨(12-06 2차, 계약 #330 "닫힌 시즌에서 막히지 않는 것")
 			const api = await openManage(page, seed);
 			const sheet = await openTransitionSheet(page);
 			const revealDay = (seed.revealAt ?? '2026-12-25').slice(0, 10);
 			const target = revealDay === '2026-12-01' ? '2026-12-20' : '2027-01-20';
 			await setDateTime(sheet, target, '19:00');
 			await saveIn(sheet).click();
-			await expect.poll(() => patchBodies(api).length).toBe(1);
-			expect(Object.keys(patchBodies(api)[0] ?? {})).toEqual(['past_season_at']);
+			await expect.poll(() => pastSeasonPuts(api).length).toBe(1);
+			expect(Object.keys(pastSeasonBodies(api)[0] ?? {})).toEqual(['past_season_at']);
 			await expect(sheet).toHaveCount(0);
 		});
 	}
+
+	test('after_reveal_a_transition_earlier_than_one_hour_from_now_is_refused_and_a_later_time_is_saved', async ({
+		page
+	}) => {
+		// 공개 뒤에는 지금 + 1시간보다 이른 전환 시각을 받지 않는다(계약 #330 7단계, Q-330a). 공개일 + 1일(12-02)은 이미 지났다.
+		// 화면이 먼저 막든 서버가 거절하든, 시트에 오류가 보이고 저장된 값은 그대로다
+		const api = await openManage(page, { revealAt: REVEALED_AT, others: ['귤껍질'] });
+		const sheet = await openTransitionSheet(page);
+		await setDateTime(sheet, '2026-12-08', '10:30');
+		await saveIn(sheet).click();
+		await expect(alertIn(sheet)).toHaveCount(1);
+		await expect(sheet).toBeVisible();
+		expect(Date.parse(api.season.past_season_at)).toBe(Date.parse('2026-12-15T19:00:00+09:00'));
+		await setDateTime(sheet, '2026-12-08', '13:00');
+		await saveIn(sheet).click();
+		await expect(sheet).toHaveCount(0);
+		const last = pastSeasonBodies(api).at(-1) ?? {};
+		expect(Object.keys(last)).toEqual(['past_season_at']);
+		expect(Date.parse(String(last['past_season_at']))).toBe(Date.parse('2026-12-08T13:00:00+09:00'));
+		await expect(transitionRow(page)).toContainText(monthDay(12, 8));
+	});
+
+	test('season_past_refusal_of_the_transition_keeps_the_old_date', async ({ page }) => {
+		// 시트를 연 사이 전환 시각이 지나면 서버가 거절한다(계약 #330 3단계 409 season_past, Q9-1 넘어간 뒤 되돌리지 않음)
+		const api = await openManage(page, { revealAt: REVEALED_AT, others: ['귤껍질'] });
+		api.on('PUT /seasons/{id}/past-season-at', () => ({ status: 409, body: { error: 'season_past' } }));
+		const sheet = await openTransitionSheet(page);
+		await setDateTime(sheet, '2026-12-20', '19:00');
+		await saveIn(sheet).click();
+		await expect.poll(() => pastSeasonPuts(api).length).toBe(1);
+		await expect(page.getByRole('alert').or(page.getByRole('status')).filter({ hasText: /\S/ }).first()).toBeVisible();
+		await page.waitForTimeout(300);
+		expect(pastSeasonPuts(api)).toHaveLength(1);
+	});
+
+	test('past_season_is_judged_by_past_season_at_not_by_two_weeks_after_reveal', async ({ page }) => {
+		// 전환 간격을 5일로 줄인 시즌: 공개 11-30, 전환 12-05(지금 12-08보다 앞). 공개 + 14일(12-14)은 아직이지만 지난 시즌이다(#330)
+		await openManage(page, {
+			title: '짧게 끝난 시즌',
+			revealAt: '2026-11-30T19:00:00+09:00',
+			pastSeasonAt: '2026-12-05T19:00:00+09:00',
+			others: ['귤껍질']
+		});
+		await expect(manageRow(page, '시즌 이름')).toHaveCount(0);
+		await expect(transitionRow(page)).toHaveCount(0);
+		await expect(page.getByText(monthDay(12, 5)).first()).toBeVisible();
+	});
+
+	test('a_longer_interval_keeps_name_and_transition_editable_after_two_weeks', async ({ page }) => {
+		// 전환 간격 50일: 공개 11-10, 전환 12-30. 공개 + 14일(11-24)은 지났지만 아직 지난 시즌이 아니다(#330)
+		await openManage(page, {
+			revealAt: '2026-11-10T19:00:00+09:00',
+			pastSeasonAt: '2026-12-30T19:00:00+09:00',
+			others: ['귤껍질']
+		});
+		await expect(manageRow(page, '시즌 이름')).toBeVisible();
+		await expect(transitionRow(page)).toBeVisible();
+		await expect(transitionRow(page)).toContainText(monthDay(12, 30));
+	});
 
 	test('past_season_transition_row_shows_only_its_value', async ({ page }) => {
 		// 넘어간 뒤에는 바꾸지 않는다(Q9-1). 줄은 값만, 흐린 버튼도 없다
@@ -389,6 +473,40 @@ test.describe('adding a question in manage', () => {
 		await expect(questionCard(page, x.text)).toBeVisible();
 		await expect(addQuestionButton(page)).toHaveCount(0);
 		expect(addCalls(api)).toHaveLength(0);
+	});
+
+	test('a_duplicate_question_keeps_the_sheet_and_the_typed_question_with_an_error', async ({ page }) => {
+		// 보이는 질문과 같은 글(공백·문장부호를 무시한 비교)은 막는다. 칸 아래 오류 한 문장, 쓴 질문은 칸에 남긴다
+		// (flows 5 Q5-17 "시즌 주인의 더하기·고치기에도 같은 비교", 계약 #280 409 duplicate_question).
+		// 화면이 먼저 막든 서버가 거절하든 결과는 같다
+		const api = await openManage(page, {
+			questions: [q('올해 가장 큰 일은?', 'past'), q('요즘 즐거운 일은?', 'present')]
+		});
+		await openQuestions(page);
+		await addQuestionButton(page).click();
+		const sheet = dialog(page);
+		const typed = ' 올해  가장 큰 일은 ? ';
+		await sheet.locator('textarea').fill(typed);
+		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
+		await expect(alertIn(sheet)).toHaveCount(1);
+		await expect(sheet).toBeVisible();
+		await expect(sheet.locator('textarea')).toHaveValue(typed);
+		expect(api.season.questions.filter((x) => x.answer_phase === 'before_reveal')).toHaveLength(2);
+	});
+
+	test('a_duplicate_refusal_from_the_server_keeps_the_sheet_and_the_typed_question', async ({ page }) => {
+		// 다른 기기에서 같은 글을 먼저 더한 경우: 서버만 안다(계약 #280 ⑤ 409 duplicate_question)
+		const api = await openManage(page, {});
+		api.on('POST /seasons/{id}/questions', () => ({ status: 409, body: { error: 'duplicate_question' } }));
+		await openQuestions(page);
+		await addQuestionButton(page).click();
+		const sheet = dialog(page);
+		await sheet.locator('textarea').fill('다른 기기에서 더한 질문은?');
+		await sheet.getByRole('button', { name: '더하기', exact: true }).click();
+		await expect.poll(() => addCalls(api).length).toBe(1);
+		await expect(alertIn(sheet)).toHaveCount(1);
+		await expect(sheet).toBeVisible();
+		await expect(sheet.locator('textarea')).toHaveValue('다른 기기에서 더한 질문은?');
 	});
 
 	test('a_failed_add_keeps_the_sheet_and_the_typed_question', async ({ page }) => {

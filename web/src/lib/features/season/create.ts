@@ -1,9 +1,9 @@
-// 시즌 만들기(flows 10 "단계", 계약 seasons POST /seasons + #194 ★ 질문 zone, manage-wire.ts).
+// 시즌 만들기(flows 10 "단계", 계약 seasons POST /seasons #295).
 // 화면(CreateSeason.svelte)은 적은 값(초안)만 들고, 규칙(질문 자리, 검사, 요청 본문, 결과 고르기)은 여기 있다.
-import { send, type SeasonResultWire } from '#lib/api/index.js';
+import { send, type SeasonOptionsWire, type SeasonResultWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { CreateQuestionWire, CreateSeasonBodyWire, VisibilityWire } from './manage-wire';
-import { questionSet, ZONES, type QuestionSetId, type Zone } from './question-sets';
+import { isAvailable, ZONES, type AvailableQuestionSet, type QuestionSetId, type Zone } from './question-sets';
 import { HOUR_MS, toIso } from './when';
 
 /** 질문 1–30개(flows 5, 12-05 C) */
@@ -27,8 +27,8 @@ export function draftQuestion(text: string, zone: Zone): DraftQuestion {
 	return { key: nextKey++, text, zone };
 }
 
-export function questionsOf(set: QuestionSetId): DraftQuestion[] {
-	return questionSet(set).questions.map((q) => draftQuestion(q.text, q.zone));
+export function questionsOf(set: AvailableQuestionSet): DraftQuestion[] {
+	return set.questions.map((q) => draftQuestion(q.text, q.zone));
 }
 
 const rank = (z: Zone) => ZONES.indexOf(z);
@@ -91,7 +91,7 @@ export function revealIsFuture(revealAt: number, nowMs: number): boolean {
 
 /** POST /seasons 본문. 같은 초안은 같은 본문이다(다시 만들기가 같은 시즌을 보낸다) */
 export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
-	const questions: CreateQuestionWire[] = d.questions.map((q) => ({
+	const questions: CreateQuestionWire[] = [...d.questions].sort((a, b) => rank(a.zone) - rank(b.zone)).map((q) => ({
 		text: q.text.trim(),
 		answer_phase: 'before_reveal',
 		zone: q.zone
@@ -107,6 +107,18 @@ export function createBody(d: SeasonDraft): CreateSeasonBodyWire {
 		question_set: d.set,
 		questions
 	};
+}
+
+export type CreateOptionsResult =
+	| { kind: 'ok'; options: SeasonOptionsWire; initialSet: AvailableQuestionSet }
+	| { kind: 'failed'; reason: 'no_response' | 'server' };
+
+/** 만들기에서 쓰는 세트 질문과 기본 공개 시각을 받는다 (#172, #295). */
+export async function loadCreateOptions(): Promise<CreateOptionsResult> {
+	const res = await send<SeasonOptionsWire>(await startSession(), 'GET', '/season-options');
+	if (!res.ok) return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
+	const initialSet = res.data.question_sets.find(isAvailable);
+	return initialSet ? { kind: 'ok', options: res.data, initialSet } : { kind: 'failed', reason: 'server' };
 }
 
 export type CreateResult =

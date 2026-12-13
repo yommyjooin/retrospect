@@ -39,7 +39,7 @@ describe('모의 API 흐름 04', () => {
 		const mine = (await api.request('GET', '/seasons')).data as { seasons: Season[] };
 		expect(mine.seasons.some((s) => s.invite_code === season.invite_code)).toBe(true);
 
-		// 누가는 계약 PUT, PATCH에 visibility·reveal_at이 있으면 400 invalid_body(#194)
+		// 누가는 계약 PUT. PATCH /seasons/{id}는 이름만 받고 다른 키는 무시한다: title이 없으면 400 invalid_title(계약 #280)
 		const put = await api.request('PUT', '/seasons/{season_id}/visibility', {
 			params: { season_id: season.id },
 			body: { visibility: 'link' }
@@ -49,15 +49,27 @@ describe('모의 API 흐름 04', () => {
 			params: { season_id: season.id },
 			body: { visibility: 'private' }
 		});
-		expect(viaPatch.data).toEqual({ error: 'invalid_body' });
-		// 공개일을 바꾸면 응답의 past_season_at이 간격을 지킨 채 따라온다
+		expect(viaPatch.data).toEqual({ error: 'invalid_title' });
+		// 전환 시각은 계약 #330 PUT /seasons/{id}/past-season-at(공개일 + 1–90일)
+		const pastAt = new Date(Date.parse(reveal) + 30 * 86_400_000).toISOString();
+		const changed = await api.request('PUT', '/seasons/{season_id}/past-season-at', {
+			params: { season_id: season.id },
+			body: { past_season_at: pastAt }
+		});
+		expect(Date.parse((changed.data as { season: { past_season_at: string } }).season.past_season_at)).toBe(Date.parse(pastAt));
+		const tooFar = await api.request('PUT', '/seasons/{season_id}/past-season-at', {
+			params: { season_id: season.id },
+			body: { past_season_at: new Date(Date.parse(reveal) + 91 * 86_400_000).toISOString() }
+		});
+		expect(tooFar.data).toEqual({ error: 'invalid_past_season_at' });
+		// 공개일을 바꾸면 응답의 past_season_at이 주인이 정한 간격(30일)을 지킨 채 따라온다(#330)
 		const later = new Date(Date.parse(reveal) + 2 * 86_400_000).toISOString();
 		const moved = await api.request('PUT', '/seasons/{season_id}/reveal-at', {
 			params: { season_id: season.id },
 			body: { reveal_at: later }
 		});
 		const after = (moved.data as { season: Season & { past_season_at: string } }).season;
-		expect(Date.parse(after.past_season_at) - Date.parse(later)).toBe(14 * 86_400_000);
+		expect(Date.parse(after.past_season_at) - Date.parse(later)).toBe(30 * 86_400_000);
 		const before = season.questions.find((q) => q.answer_phase === 'before_reveal');
 		const last = await api.request('DELETE', '/seasons/{season_id}/questions/{question_id}', {
 			params: { season_id: season.id, question_id: before?.id ?? '' }

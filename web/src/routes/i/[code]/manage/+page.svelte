@@ -1,7 +1,7 @@
 <!--
   시즌 관리(web-client.md 1-2 `/i/{code}/manage`, flows 10-B·10-C). 시즌 주인만(12-04 Q10-5).
   내 시즌(GET /seasons)에서 이 코드를 찾는다. 로그인 전·남의 시즌·없는 시즌이면 마당 주소로 돌려보낸다(관리 화면을 보이지 않는다).
-  닫으면 마당 + 토스트, 지우면 웹 첫 주소 + 토스트(웹에 시즌 탭이 없다, PM 12-07).
+  닫으면 마당, 지우면 시즌 탭으로 이동하고 토스트를 보인다.
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
@@ -11,10 +11,12 @@
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
 	import {
 		findOwnedSeason,
+		loadViewer,
 		ManageSeason,
 		normalizeInviteCode,
 		seasonMessages,
-		type OwnedSeason
+		type OwnedSeason,
+		type SeasonParticipant
 	} from '#lib/features/season/index.js';
 	import { SKY } from '#lib/scene/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -23,22 +25,37 @@
 	import NoticeToast from '#lib/ui/notice/NoticeToast.svelte';
 
 	let season = $state<OwnedSeason | null>(null);
+	let people = $state<readonly SeasonParticipant[]>([]);
 	let failed = $state<LoadFailure | null>(null);
+	let loadVersion = 0;
 
 	const yard = (code: string) => resolve('/i/[code]', { code });
 
 	async function load(raw: string) {
+		const version = ++loadVersion;
 		season = null;
+		people = [];
 		failed = null;
 		const code = normalizeInviteCode(raw);
 		await checkSession();
+		if (version !== loadVersion) return;
 		if (code === null || auth.status !== 'in') {
 			await goto(yard(code ?? raw), { replaceState: true });
 			return;
 		}
 		const res = await findOwnedSeason(code);
-		if (res.kind === 'ok') season = res.season;
-		else if (res.kind === 'failed') failed = res.reason;
+		if (version !== loadVersion) return;
+		if (res.kind === 'ok') {
+			season = res.season;
+			const viewer = await loadViewer(res.season.code);
+			if (version !== loadVersion) return;
+			if (viewer.kind === 'unauthorized') {
+				markLoggedOut();
+				await goto(yard(code), { replaceState: true });
+				return;
+			}
+			people = viewer.kind === 'ok' && viewer.value.isOwner ? viewer.value.participants : [];
+		} else if (res.kind === 'failed') failed = res.reason;
 		else {
 			if (res.kind === 'unauthorized') markLoggedOut();
 			await goto(yard(code), { replaceState: true });
@@ -63,6 +80,7 @@
 	{#key season.id}
 		<ManageSeason
 			{season}
+			{people}
 			onback={() => void goto(yard(season?.code ?? ''))}
 			onclosed={() => void goto(yard(season?.code ?? ''), { replaceState: true })}
 			ondeleted={() => void goto(resolve('/seasons'), { replaceState: true })}

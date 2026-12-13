@@ -127,6 +127,15 @@ id는 `otps`(bigint identity, 발급 순서)를 빼고 모두 UUID, 시각은 �
 - 작업끼리는 (a)에서 줄 서고 뒤 작업이 고정된 것을 보고 건너뛴다. SKIP LOCKED는 쓰지 않는다(답 작성의 `FOR KEY SHARE`를 건너뛰어 아무도 고정하지 않는 시즌이 생긴다).
 - 쿼리 수: 대상 조회 ⌈N/b⌉+1, 시즌마다 SET 2 + 4문장(참여자 0명이면 3).
 
+## 정리 예약 작업 (#284)
+
+계약은 [`contracts/cleanup-job.md`](contracts/cleanup-job.md). 코드는 `server/app/jobs/cleanup.py`(층 `app.jobs`, import 규칙은 위와 같다). 데이터 모델·API는 바뀌지 않는다.
+
+- 실행: `python -m app.jobs.cleanup`이 `datetime.now(UTC)`로 `run_cleanup`을 한 번 돌린다. 성공이면 표준 출력 마지막 줄이 `{"job": "cleanup", "sessions_deleted", "otps_deleted"}`이고 종료 코드 0, 실패는 예외 종류만 로그하고 1. 운영 실행(Cloud Run Job + Cloud Scheduler 하루 한 번)은 `docs/ops/deploy.md` 7-1절, 대표 승인 대기.
+- 대상: `auth_sessions.expires_at <= now - 1일`, `otps.issued_at <= now - 2일`. 다른 표는 건드리지 않는다.
+- 표마다 1000행씩 한 트랜잭션 = `SET LOCAL` 둘(`lock_timeout` 1초, `statement_timeout` 1.5초) + `DELETE ... WHERE id IN (SELECT id ... LIMIT n FOR UPDATE SKIP LOCKED)`. 남이 쥔 행은 기다리지 않고 건너뛴다. DELETE 뒤 바로 커밋해 행을 쥐는 시간이 API의 `lock_timeout`(3초)보다 짧다. 인덱스를 더하지 않는다(순차 탐색, 배치 20–40ms).
+- 실패하면 그 배치를 롤백하고 예외(재시도 없음, 다른 표는 이어서 하지 않음). 세션 → 인증번호 순서.
+
 ## 다이어리 (#281)
 
 계약은 [`contracts/diary.md`](contracts/diary.md). 새 테이블·열·인덱스·마이그레이션·환경 변수가 없다.

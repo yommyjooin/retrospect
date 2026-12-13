@@ -6,7 +6,14 @@
 // - 카카오에 다녀오는 한 번만 세션·state를 이 탭의 sessionStorage(mock:kakao)로 넘긴다(전체 페이지 이동이라 메모리가 사라진다). 돌아온 페이지가 한 번 읽고 지운다. (#30)
 import { HttpResponse } from 'msw';
 
-export type Question = { id: string; position: number; text: string; answer_phase: 'before_reveal' | 'after_reveal' };
+/** InviteSeason 질문(계약 seasons: 다섯 키, #295 zone. 공개일 질문의 zone은 null) */
+export type Question = {
+	id: string;
+	position: number;
+	text: string;
+	answer_phase: 'before_reveal' | 'after_reveal';
+	zone: 'past' | 'present' | 'future' | null;
+};
 export type Icon = {
 	skin: number;
 	hair_style: number;
@@ -31,10 +38,10 @@ export type Answer = {
 };
 
 export const QUESTIONS: Question[] = [
-	{ id: '6f0b1c4e-0000-4000-8000-000000000001', position: 1, text: '올해 가장 오래 머문 장소는 어디였나요?', answer_phase: 'before_reveal' },
-	{ id: '6f0b1c4e-0000-4000-8000-000000000002', position: 2, text: '요즘 나를 웃게 하는 작은 습관은 무엇인가요?', answer_phase: 'before_reveal' },
-	{ id: '6f0b1c4e-0000-4000-8000-000000000003', position: 3, text: '다가올 해에 가 보고 싶은 곳은 어디인가요?', answer_phase: 'before_reveal' },
-	{ id: '6f0b1c4e-0000-4000-8000-000000000004', position: 4, text: '오늘 받은 선물은 무엇인가요?', answer_phase: 'after_reveal' }
+	{ id: '6f0b1c4e-0000-4000-8000-000000000001', position: 1, text: '올해 가장 오래 머문 장소는 어디였나요?', answer_phase: 'before_reveal', zone: 'past' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000002', position: 2, text: '요즘 나를 웃게 하는 작은 습관은 무엇인가요?', answer_phase: 'before_reveal', zone: 'present' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000003', position: 3, text: '다가올 해에 가 보고 싶은 곳은 어디인가요?', answer_phase: 'before_reveal', zone: 'future' },
+	{ id: '6f0b1c4e-0000-4000-8000-000000000004', position: 4, text: '오늘 받은 선물은 무엇인가요?', answer_phase: 'after_reveal', zone: null }
 ];
 
 /** 사람 아이콘(계약 answers "사람 아이콘"). 모의 값은 고정이다(서버 후보 뽑기는 흉내 내지 않는다) */

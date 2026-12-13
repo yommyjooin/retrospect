@@ -8,20 +8,32 @@
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
-	import { CreateSeason, type SeasonVisibility } from '#lib/features/season/index.js';
+	import {
+		CreateSeason,
+		loadCreateOptions,
+		seasonMessages,
+		type CreateOptionsResult,
+		type SeasonVisibility
+	} from '#lib/features/season/index.js';
+	import { SKY } from '#lib/scene/index.js';
+	import Loading from '#lib/ui/Loading.svelte';
+	import Offline from '#lib/ui/Offline.svelte';
 
-	let ready = $state(false);
+	let options = $state<CreateOptionsResult | null>(null);
+
+	async function load() {
+		options = null;
+		await checkSession();
+		if (auth.status !== 'in' || auth.nickname === null) {
+			const start = auth.status === 'in' ? 'nickname' : 'intro';
+			await goto(resolve('/'), { replaceState: true, state: { login: { start, purpose: 'create' } } });
+			return;
+		}
+		options = await loadCreateOptions();
+	}
 
 	$effect(() => {
-		void (async () => {
-			await checkSession();
-			if (auth.status !== 'in' || auth.nickname === null) {
-				const start = auth.status === 'in' ? 'nickname' : 'intro';
-				await goto(resolve('/'), { replaceState: true, state: { login: { start, purpose: 'create' } } });
-				return;
-			}
-			ready = true;
-		})();
+		void load();
 	});
 
 	async function created(code: string, visibility: SeasonVisibility) {
@@ -39,6 +51,16 @@
 	<title>{pageTitle(screenNames.seasonNew)}</title>
 </svelte:head>
 
-{#if ready}
-	<CreateSeason oncreated={created} onquit={() => void goto(resolve('/seasons'))} onunauthorized={unauthorized} />
+{#if options?.kind === 'ok'}
+	<CreateSeason
+		options={options.options}
+		initialSet={options.initialSet}
+		oncreated={created}
+		onquit={() => void goto(resolve('/seasons'))}
+		onunauthorized={unauthorized}
+	/>
+{:else if options?.kind === 'failed'}
+	<Offline title={seasonMessages.loadFailedTitle} reason={options.reason} onretry={load} />
+{:else}
+	<Loading label={seasonMessages.loading} background={SKY} />
 {/if}

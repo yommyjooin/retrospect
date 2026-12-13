@@ -199,7 +199,14 @@
 				view = 'link_error';
 				return;
 			}
-			const y = ownerYard(own.season);
+			const summary = await loadViewer(own.season.code);
+			if (summary.kind === 'unauthorized') {
+				markLoggedOut();
+				view = 'link_error';
+				return;
+			}
+			const participants = summary.kind === 'ok' && summary.value.isOwner ? summary.value.participants : [];
+			const y = ownerYard(own.season, participants);
 			season = y.season;
 			viewer = y.viewer;
 			myAnswers = [];
