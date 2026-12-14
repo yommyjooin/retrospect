@@ -748,9 +748,10 @@ export interface components {
             question_id: string;
             /**
              * Question State
-             * @description 지금은 늘 `visible`
+             * @description 질문 상태(#322). 보관한 질문·지운 질문의 답도 든다
+             * @enum {string}
              */
-            question_state: string;
+            question_state: "visible" | "archived" | "deleted";
             /** Question Text */
             question_text: string;
         };
@@ -776,6 +777,11 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /**
+             * Is Closed
+             * @description 닫힌 시즌이면 true(#322)
+             */
+            is_closed: boolean;
             /** Is Deleted */
             is_deleted: boolean;
             /** Is Solo */
@@ -900,6 +906,11 @@ export interface components {
         };
         /** JoinedSeasonItem */
         JoinedSeasonItem: {
+            /**
+             * Closed
+             * @description 닫힌 시즌이면 true(#322)
+             */
+            closed: boolean;
             /**
              * Invite Code
              * @description 보여주는 형 `XXXX-XXXX`

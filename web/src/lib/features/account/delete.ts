@@ -54,9 +54,8 @@ export type CodeResult =
 	| { kind: 'offline' }
 	| { kind: 'failed' };
 
-/** 503일 때 화면이 세는 길이(계약 auth와 같은 180초·60초) */
+/** 503일 때 화면이 세는 길이(계약 auth와 같은 180초). 다시 받기 간격 60초는 화면이 쓰지 않는다(12-11 #290) */
 export const CODE_EXPIRES_SEC = 180;
-export const CODE_RESEND_SEC = 60;
 
 export async function requestDeleteCode(): Promise<CodeResult> {
 	const api = await startSession();

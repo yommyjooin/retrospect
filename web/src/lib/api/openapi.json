@@ -279,7 +279,12 @@
             "type": "string"
           },
           "question_state": {
-            "description": "지금은 늘 `visible`",
+            "description": "질문 상태(#322). 보관한 질문·지운 질문의 답도 든다",
+            "enum": [
+              "visible",
+              "archived",
+              "deleted"
+            ],
             "title": "Question State",
             "type": "string"
           },
@@ -347,6 +352,11 @@
             "title": "Id",
             "type": "string"
           },
+          "is_closed": {
+            "description": "닫힌 시즌이면 true(#322)",
+            "title": "Is Closed",
+            "type": "boolean"
+          },
           "is_deleted": {
             "title": "Is Deleted",
             "type": "boolean"
@@ -376,6 +386,7 @@
           "revealed",
           "is_solo",
           "is_deleted",
+          "is_closed",
           "answers"
         ],
         "title": "DiarySeason",
@@ -642,6 +653,11 @@
       "JoinedSeasonItem": {
         "additionalProperties": false,
         "properties": {
+          "closed": {
+            "description": "닫힌 시즌이면 true(#322)",
+            "title": "Closed",
+            "type": "boolean"
+          },
           "invite_code": {
             "description": "보여주는 형 `XXXX-XXXX`",
             "pattern": "^[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$",
@@ -684,6 +700,7 @@
           "object_type",
           "reveal_at",
           "stage",
+          "closed",
           "is_owner"
         ],
         "title": "JoinedSeasonItem",

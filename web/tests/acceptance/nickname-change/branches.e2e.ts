@@ -246,6 +246,9 @@ test.describe('other responses', () => {
 		api.on('PUT /me/nickname', () => ({ status: 0, abort: true }));
 		await sendChange(page, '보리');
 		await expect(statusWith(page, COPY.toastChangeFailed)).toBeVisible();
+		// 200이 아니면 시트가 닫힌다(12-more.md 화면 순서 "200이 아닌 응답"). 닫히는 움직임이 끝나기 전에는
+		// 시트의 "바꾸기"도 화면에 남아 주 버튼과 이름이 같다(#367). 시트가 사라진 뒤에 주 버튼을 누른다.
+		await expect(sheet(page)).toHaveCount(0);
 		api.off('PUT /me/nickname');
 		await submit(page).click();
 		await expect(sheet(page)).toBeVisible();

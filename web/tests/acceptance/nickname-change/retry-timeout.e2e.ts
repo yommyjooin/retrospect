@@ -11,6 +11,7 @@ import {
 	expectNoMoreCalls,
 	field,
 	openChange,
+	pauseClock,
 	pathname,
 	retryButton,
 	sendChange,
@@ -22,11 +23,6 @@ import {
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
-
-async function pauseClock(page: Page): Promise<void> {
-	const t = await page.evaluate(() => Date.now());
-	await page.clock.pauseAt(t + 1);
-}
 
 /** 포인터와 포커스를 토스트에서 치운다(멈춤 규칙이 길이 재기에 끼지 않게) */
 async function moveAway(page: Page): Promise<void> {

@@ -21,6 +21,8 @@
 		onclose: () => void;
 		/** 닫기 버튼을 끈다(보내는 중, #283). Esc·가림막은 부르는 쪽 onclose가 무시한다 */
 		closeDisabled?: boolean;
+		/** 제목 위 왼쪽 줄(머리 ← 버튼, #290). 없으면 그리지 않는다 */
+		lead?: Snippet;
 		children: Snippet;
 	};
 
@@ -31,6 +33,7 @@
 		tall = false,
 		onclose,
 		closeDisabled = false,
+		lead,
 		children
 	}: Props = $props();
 
@@ -212,6 +215,7 @@
 		{:else}
 			<div class="grip-space" aria-hidden="true"></div>
 		{/if}
+		{#if lead}<div class="lead">{@render lead()}</div>{/if}
 		<div class="head">
 			<h2 id={titleId}>{title}</h2>
 			<button type="button" class="close" bind:this={closeButton} disabled={closeDisabled} onclick={onclose}
@@ -291,6 +295,14 @@
 		align-items: center;
 		gap: 8px;
 		padding: 0 8px 8px var(--pad);
+	}
+	.lead {
+		flex: none;
+		display: flex;
+		align-items: center;
+		height: 48px;
+		margin-bottom: 4px;
+		padding: 0 var(--pad);
 	}
 	h2 {
 		flex: 1;

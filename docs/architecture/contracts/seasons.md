@@ -6,7 +6,7 @@
 - 상태: 확정
 - 관련 기능(features.json id): `season-create`
 - 관련 요구사항: `docs/product/requirements/season-create.md`
-- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #257(시즌 목록에 답한 시즌), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기), #295(질문 구역과 구역 안 순서 바꾸기), #330(지난 시즌 전환 간격)
+- 관련 이슈: #19, #99(초대에 시즌 주인 닉네임), #257(시즌 목록에 답한 시즌), #137(공개 전 공개일 질문 문장 숨기기), #172(시즌 설정 보강: 누가, 질문 세트, 기본 공개 시각, 공개일 바꾸기, 로드맵 21), #280(시즌 관리: 이름 고치기, 질문 더하기·고치기·보관·지우기, 닫기·다시 열기, 시즌 지우기), #295(질문 구역과 구역 안 순서 바꾸기), #330(지난 시즌 전환 간격), #322(`JoinedSeasonItem`에 `closed`)
 - 기반 계약: `docs/architecture/server-foundation.md` (`Season`, `Question`), `docs/architecture/contracts/auth.md` (Bearer 세션, `create_app`, `clock`)
 
 ## 범위
@@ -155,6 +155,7 @@
     "object_type": "tree",
     "reveal_at": str,
     "stage": "before_reveal" | "revealed" | "past",
+    "closed": bool,
     "is_owner": false
   }
   ```
@@ -164,7 +165,12 @@
   - 공개가 아니면 `"before_reveal"`.
   - 공개이고 `clock() < past_season_at`이면 `"revealed"`.
   - 공개이고 `clock() >= past_season_at`(지난 시즌)이면 `"past"`. `past_season_at`은 그 시즌의 전환 간격으로 계산한 값이다(#330). `JoinedSeasonItem`에는 `past_season_at` 키가 없어도 같은 값으로 정한다.
-  - 닫힌 시즌을 나타내는 값은 아직 없다. 시즌 닫기 계약이 생기면 그 계약이 이 항목에 더한다.
+  - 닫힌 시즌은 `stage`를 바꾸지 않는다. 닫힌 시즌도 공개일과 지난 시즌 전환이 그대로 온다(flows 10-C "시즌 닫기: 공개일은 그대로 온다", "닫힌 시즌 × 지난 시즌 전환: 그대로 일어난다").
+- `closed`(#322, `JoinedSeasonItem`): 응답 시점에 그 시즌이 닫힌 시즌(`Season.closed_at`이 `NULL`이 아님)이면 `true`다. 다시 열면 그다음 요청부터 `false`다. `OwnedSeasonItem`의 `closed`(`SeasonDetail`, #280)와 같은 이름·같은 값이다. 그래서 클라이언트는 두 모양에서 같은 키를 읽는다.
+  - 근거: flows 14절 "닫힌 시즌 카드: 참여 중에 남는다. 칩 옆 '닫힘' 표시 여부는 designer(추천: 글자 한 단어)". 카드가 닫힘을 보이려면 이 값이 있어야 한다. Q14-234f A(12-10 #234) "카드에 필요한 것만"에 든다.
+  - 새로 드러나는 것이 없다: 같은 값을 `InviteSeason.closed`(#280)가 초대 코드를 가진 누구에게나(로그인 없이) 준다. `JoinedSeasonItem`은 그 시즌의 `invite_code`를 이미 준다.
+  - `closed`는 질문·답·사람에 대한 값을 담지 않는다. 위 "없는 것" 목록은 그대로다.
+  - 경계(인수 테스트가 쓴다): 링크 시즌 S의 주인 O, 답한 참여자 A. O가 S를 닫는다 → A의 `GET /seasons`에서 S 항목은 `closed: true`, `stage`는 닫기 전과 같다. 공개 전에 O가 다시 연다 → 다음 요청에서 `closed: false`. 닫힌 S도 목록에 남는다(14절 "닫힌 시즌 카드: 참여 중에 남는다"). `JoinedSeasonItem`의 키는 정확히 일곱 개(`invite_code`, `title`, `object_type`, `reveal_at`, `stage`, `closed`, `is_owner`)다.
 - `is_owner`: 응답 시점에 세션 계정이 그 시즌의 `owner_user_id`인가. `OwnedSeasonItem`이면 `true`, `JoinedSeasonItem`이면 `false`. 클라이언트는 이 값으로 두 모양을 가른다.
 - 이 절은 위 "공개 전 공개일 질문 숨기기"의 "시즌 주인은 `SeasonDetail`(`GET /seasons`, …)로 문장을 받는다"를 좁힌다: `GET /seasons`에서 질문 문장은 `OwnedSeasonItem`에만 있다. `JoinedSeasonItem`에는 질문 자체가 없다.
 - 검사 순서: 인증 `401` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor`.

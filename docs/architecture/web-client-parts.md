@@ -49,7 +49,7 @@ type SettleResult = SheetSize | 'closed' | 'tap';
 ### 1-5. 적용(#87)
 
 - 파일: `web/src/lib/ui/sheet/settle.ts`(`settle`, 타입 `SheetSize`·`SheetState`·`SettleInput`·`SettleResult`), `web/src/lib/ui/sheet/Sheet.svelte`.
-- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `closeDisabled`(닫기 버튼을 끈다, 보내는 중 #283. Esc·가림막은 부르는 쪽 `onclose`가 무시한다), `children`.
+- `Sheet` props: `title`, `size`(`$bindable`, 기본 `'base'`), `sizable`, `tall`(공개 후 기본 높이 15%), `onclose`, `closeDisabled`(닫기 버튼을 끈다, 보내는 중 #283. Esc·가림막은 부르는 쪽 `onclose`가 무시한다), `lead`(제목 위 왼쪽 48px 줄에 그릴 snippet. 로그인 시트 인증번호 단계의 머리 ← 하나, #290. 없으면 줄이 없다), `children`.
 - 결정(PM, test-designer 해석 채택, 2026-12-05):
   1. 시트가 놓이는 곳은 뷰포트 전체다(`position: fixed`). `hostHeightPx` = `window.innerHeight`.
   2. `velocityPxPerMs`는 화면 아래쪽(+y)이 양수다. `movedPx`는 누른 곳에서 움직인 거리의 절댓값이다.
@@ -210,9 +210,8 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 
 | 남은 시간 | 0이 되면 | 출처 |
 |---|---|---|
-| 인증번호 3:00 | 칸 아래 오류 "시간이 지났으니 인증번호를 다시 받아 주세요."(`role="alert"`, 한 번), "다시 받기"가 켜진다. "확인" 버튼은 켜 둔다(서버가 판단) | flow-01-entry.md, 명세 빈 곳 9 추천 |
-| 다시 받기 0:42 | 버튼 글이 "인증번호 다시 받기"로 바뀌고 켜진다 | flow-01-entry.md |
-| 429 짧은 기다림(1–60초) | 받기·다시 받기 버튼이 켜진다. 같은 번호일 때만 기다렸다(번호를 고치면 바로 켜진다) | flow-01-entry.md 429 표 |
+| 인증번호 3:00 | 칸 아래 오류 "인증번호를 다시 받아 주세요."(`role="alert"`, 한 번)와 같은 때 "인증번호 다시 받기" 버튼이 나타난다(켜진 채). 그 전에는 버튼이 DOM에 없다(꺼진 모양도, 탭 순서도 없음). 서버의 `resend_after` 60초는 화면이 쓰지 않는다(대표 12-11 #290 (b)). "확인" 버튼은 두지 않는다 | `flows/04-login.md` "다시 받기와 머리 ←", 12-11 #290 |
+| 429 짧은 기다림(1–60초) | 받기 버튼이 켜진다. 같은 번호일 때만 기다렸다(번호를 바꾸면 바로 켜진다). 다시 받기가 보인 뒤의 429는 버튼이 꺼진 채 보이고 기다림이 끝나면 켜진다 | flow-01-entry.md 429 표, ❓Q4-290c 추천 A |
 | 429 긴 기다림(1시간·하루·잠금) | 시간을 보이지 않는다. 길이가 지나면 버튼을 조용히 켠다(추천) | 12-05 "시각 표시 없음" |
 
 - 스크린리더: 남은 초를 실시간 알림으로 읽지 않는다. 0이 되어 생기는 오류 한 문장만 읽힌다(flow-01-entry.md).

@@ -28,7 +28,7 @@ import dataclasses
 import uuid
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Annotated, Any, Final
+from typing import Annotated, Any, Final, Literal
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import JSONResponse
@@ -608,6 +608,7 @@ _DIARY_PAGE_DEFAULT = 20
 _DIARY_PAGE_MAX = 50
 _DIARY_CURSOR_MAX = 200
 
+_QuestionStateDoc = Literal["visible", "archived", "deleted"]
 _DiaryAnswerDoc = create_model(
     "DiaryAnswer",
     __config__=CLOSED,
@@ -615,7 +616,10 @@ _DiaryAnswerDoc = create_model(
     question_id=(uuid.UUID, ...),
     question_text=(str, ...),
     answer_phase=(str, Field(description="`before_reveal` 또는 `after_reveal`")),
-    question_state=(str, Field(description="지금은 늘 `visible`")),
+    question_state=(
+        _QuestionStateDoc,
+        Field(description="질문 상태(#322). 보관한 질문·지운 질문의 답도 든다"),
+    ),
     body=(str, Field(description="보는 계정의 답 본문. 나만 보는 답·지운 시즌도 있다")),
     created_at=(datetime, ...),
     is_private=(bool, ...),
@@ -629,6 +633,7 @@ _DiarySeasonDoc = create_model(
     revealed=(bool, ...),
     is_solo=(bool, ...),
     is_deleted=(bool, ...),
+    is_closed=(bool, Field(description="닫힌 시즌이면 true(#322)")),
     answers=(
         list[_DiaryAnswerDoc],
         Field(description="이 시즌의 보는 계정의 답 전부. 비지 않는다"),
