@@ -402,7 +402,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 
 - 이 절: 질문 더하기, 글 고치기, 다시 보이기, 구역 바꾸기·순서 바꾸기(#295) → `409 season_closed`(위 각 검사 순서의 자리).
 - `PUT /seasons/{season_id}/reveal-at`: 3단계(`season_revealed`) 다음에 닫힌 시즌이면 `409 season_closed`.
-- answers 계약: 새 답(`POST /invites/{code}/answers`), 고쳐 남기기(`is_private`가 `false`인 답에 `PATCH`의 `body`), 다시 남기기(`PATCH`의 `is_private: false`)는 `409 season_closed`. 나만 보는 답의 저장(`is_private`가 `true`인 답에 `body`)은 받는다(#353, Q-322c 12-14 대표). 자리는 answers 계약 "닫힌 시즌·보관한 질문(#280)".
+- answers 계약: 새 답(`POST /invites/{code}/answers`), 고쳐 남기기(`is_private`가 `false`인 답에 `is_private` 키 없이 `PATCH`의 `body`), 다시 남기기(`PATCH`의 `is_private: false`)는 `409 season_closed`. 나만 보는 답의 저장(`is_private`가 `true`인 답에 `body`)은 받는다(#353, Q-322c 12-14 대표). 자리는 answers 계약 "닫힌 시즌·보관한 질문(#280)".
 - 막히지 않는 것: 읽기(`GET`), 나만 보기(`PATCH` `is_private: true`만), 답 지우기, 시즌 이름 고치기, 보관·지우기, 전환 간격 바꾸기(`PUT /seasons/{season_id}/past-season-at`, #330, flows 10-C "닫힌 시즌에서 되는 것"), `PUT /seasons/{season_id}/visibility`(공개 전 규칙 그대로), 시즌 닫기·지우기, 공개 시각의 공개와 명단 고정(#173).
 - 동시성: 닫기가 `200`(닫힘으로 바꿈)을 받으면, 그 뒤에 시즌 잠금을 잡은 답 작성은 `409 season_closed`다. 판정: 닫기와 동시에 온 답 작성들이 모두 끝난 뒤, 그 시즌의 답 행 중 `created_at >= closed_at`인 것이 없다.
 

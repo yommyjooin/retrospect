@@ -129,7 +129,7 @@
 - 보이는 답(#322): `question_state`가 `"visible"`이고 `is_private`가 `false`인 답이다(answers 계약 용어 "보이는 답", Q0-169j 정함 12-09 #170 목록).
 - 마지막 보이는 답: `revealed`가 `true`, `is_solo`가 `false`, `is_deleted`가 `false`인 묶음에서 보이는 답이 하나뿐이면 그 답이다(#322: 전에는 `is_private`만 셌다). `is_closed`는 이 판정에 들지 않는다(answers 계약 `hide_problem`에 닫힌 시즌 인자가 없다. 요구사항 `diary.md` "닫힌 시즌 × 공개 후: 같게 막는다"). 이 계약의 응답만으로 answers 계약 `hide_problem`과 같은 값을 얻는다(요청 때 DB 상태 기준). 서버의 거절이 최종 판단이다.
 - 보관한 질문·지운 질문의 답은 보이는 답이 아니다. 그래서 그 답의 나만 보기·지우기는 마지막 보이는 답 규칙에 걸리지 않는다(answers 계약 "닫힌 시즌·보관한 질문 (#280)", Q0-169j).
-- 고쳐 남기기·다시 남기기 없음(#322, #353): `is_closed`가 `true`인 묶음에서 `is_private`가 `false`인 답의 `body` 고치기와 모든 답의 `is_private: false`는 `409 season_closed`다(answers 계약 ⑤b). 나만 보기(`is_private: true`만)와 지우기는 닫힌 시즌에서도 된다(Q11-169d 정함 12-09 #170, 12-05 Q10-10).
+- 고쳐 남기기·다시 남기기 없음(#322, #353): `is_closed`가 `true`인 묶음에서 `is_private`가 `false`인 답의 `body`만 고치기(`is_private` 키 없음)와 모든 답의 `is_private: false`는 `409 season_closed`다(answers 계약 ⑤b). 고친 글과 함께 나만 보기(`body` + `is_private: true`)는 받는다(⑦ 마지막 보이는 답 규칙은 든다). 나만 보기(`is_private: true`만)와 지우기는 닫힌 시즌에서도 된다(Q11-169d 정함 12-09 #170, 12-05 Q10-10).
   - 나만 보는 답의 "저장"(`is_private`가 `true`인 답에 `body`, `is_private`는 `true` 그대로): Q-322c(정함 12-14 대표, 원문 "c 됨")로 닫힌 시즌에서도 받는다(answers 계약 ⑤b, #353).
 - 보관한 질문·지운 질문의 답(#322, Q-322b 정함 12-14 대표, 원문 "추천대로", #353): `question_state`가 `"archived"`인 답은 나만 보기(`is_private: true`만)·지우기만 된다. `body`나 `is_private: false`는 `409 question_archived`다. `question_state`가 `"deleted"`인 답은 지우기만 된다. `PATCH`는 `409 question_deleted`다(answers 계약 ⑤a). 이 계약의 응답은 바뀌지 않는다.
 - 고치기 없음: `is_deleted`가 `true`인 묶음의 답(`PATCH`는 `409 season_deleted`).
