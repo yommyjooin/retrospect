@@ -377,7 +377,7 @@ async def test_closing_again_after_reopening_rejects_editing_again(cw: CW, auth_
 def test_reopening_1us_before_reveal_then_editing_at_reveal_is_200(cw: CW) -> None:
     cw.go(-US)
     cw.reopen()
-    cw.go(timedelta(0))
+    cw.api.clock.set(cw.w.reveal_at)  # 1µs 뒤라 세션은 그대로 쓴다
     item = answer_ok(cw.patch("y", {"body": "공개 시각에 고침"}))
     assert item["body"] == "공개 시각에 고침"
 
