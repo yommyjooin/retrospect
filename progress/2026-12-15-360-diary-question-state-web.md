@@ -13,3 +13,11 @@
 - **남은 일**: QA(qa-reviewer). 통과하면 초안 PR → ready. 후속: #353 뒤 닫힌 시즌 나만 보는 답 "저장" 줄, 질문이 연 채로 보관·지워질 때 거절 코드(4-14 "이 질문은 이제 없어요."), 토스트 "이 시즌은 닫혔어요." 문구 content-writer 확인.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/diary/model.ts`의 `rowsOf`, `web/tests/acceptance/diary/README.md` "#360 모호한 점".
+
+## QA 결과 (2026-12-15)
+
+- qa-reviewer 판정: **통과**. 반증 다섯 가지 모두 찾지 못했다. lint·check 0/0, vitest 786 통과, e2e diary+flow-14 chromium-390 154 통과(37.4s), chromium-360 154 통과(47.0s). 뮤테이션 10개 중 9개 잡힘. 모의 `joinedSeasons().closed` 고정 뮤테이션만 살아남음(모의 데이터 테스트 없음 → #386).
+- 390·360 스크린샷 확인: 지운 + 닫힌 묶음에 "지운 시즌"만, 표시 줄바꿈 넘침 없음, 닫힘 칩 점선.
+- features.json `web-season-tab` → `passes: true`(QA 권고). `diary`는 #281 조건이 남아 그대로 `false`.
+- 후속 이슈: #385(#353 뒤 닫힌 시즌 나만 보는 답 "저장", 질문 보관 거절 4-14), #386(모의 API 테스트, 닫힘 칩 모양 designer 확인, 토스트 문구 content-writer).
+- **다음 시작점**: PR 머지 승인 대기. 머지 뒤 #385는 #353 머지 후에 시작.
