@@ -9,6 +9,7 @@
   - 열린 동안 다시 누름은 무시한다(planner 추천). 무시하지 않으면 `InvalidStateError`로 거짓 실패 토스트가 뜬다.
   - 주인 아닌 머리 `failed`는 마당 토스트(A)로 만든다. 대표 질문 ❓Q0-357a(A 토스트 / B 실패 때만 초대 시트, 추천 / C 늘 초대 시트)를 #357 댓글로 올리고 `needs-owner`를 붙였다. B·C로 정하면 후속 작업.
 - **확인**: lint·check(0 오류)·vitest 782 통과. 인수 e2e chromium-390 36 통과(`invite-share`·`head-share`). 공유와 닿는 기존 flow-04·flow-02 파일 75 통과. `git diff 99130f4 -- web/tests/acceptance/` 비어 있음.
-- **남은 일**: QA(qa-reviewer). ❓Q0-357a 대표 답. glossary에 "초대 시트"·"기기 공유 창" 넣기 제안(PM 몫). 앱 어댑터(`app.ts`) `share`는 범위 밖.
+- **QA**: 통과(qa-reviewer, 새 컨텍스트). 뮤턴트 5개(복사 대체 뺌, AbortError 복사, 머리 failed 토스트 뺌, 머리·시트 잠금 뺌) 모두 잡힘. 390 폭 스크린샷 16경우(머리·시트·[함께한 사람]) 확인. 권고는 후속 #383.
+- **남은 일**: ❓Q0-357a 대표 답. glossary에 "초대 시트"·"기기 공유 창" 넣기 제안(PM 몫). 앱 어댑터(`app.ts`) `share`는 범위 밖.
 - **막힌 것**: 없음.
-- **다음 시작점**: QA 보고. Q0-357a가 B면 `web/src/routes/i/[code]/+page.svelte` `invite()`와 `flow-02/head-share.e2e.ts` failed 테스트.
+- **다음 시작점**: 대표 머지 승인. Q0-357a가 B면 `web/src/routes/i/[code]/+page.svelte` `invite()`와 `flow-02/head-share.e2e.ts` failed 테스트.
