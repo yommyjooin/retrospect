@@ -137,6 +137,22 @@ export async function changeAndSeeToast(page: Page, value: string): Promise<void
 }
 
 /** 조금 기다려도 요청 수가 그대로인지 본다(자동으로 보내지 않음) */
+/**
+ * 브라우저 시계를 지금에서 멈춘다(그 뒤로는 runFor로만 흐른다). 시계는 fake-api가 NOW로 install해 두었고 실제 시간만큼 흐른다.
+ * 지금을 읽은 뒤 pauseAt이 닿기까지도 시계가 흘러서, 읽은 값이 이미 지난 때가 될 수 있다(#367, "Cannot fast-forward to the past").
+ * pauseAt은 먼저 멈춘 뒤 앞으로 감는다. 그래서 그 오류가 나면 시계는 이미 멈춰 있다. 멈춘 지금을 다시 읽어 그 자리에 둔다(0ms 감기).
+ */
+export async function pauseClock(page: Page): Promise<void> {
+	const t = await page.evaluate(() => Date.now());
+	try {
+		await page.clock.pauseAt(t + 1);
+	} catch (e) {
+		if (!String(e).includes('Cannot fast-forward to the past')) throw e;
+		const paused = await page.evaluate(() => Date.now());
+		await page.clock.pauseAt(paused);
+	}
+}
+
 export async function expectNoMoreCalls(page: Page, api: FakeApi, key: string, n: number, ms = 1500): Promise<void> {
 	await page.waitForTimeout(ms);
 	expect(api.callsTo(key), `${key} 요청 수`).toHaveLength(n);
