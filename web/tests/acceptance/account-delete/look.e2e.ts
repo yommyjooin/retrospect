@@ -6,7 +6,12 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installApi, type FakeApi } from "../flow-04/fake-api";
 import { exactly, otpField } from "../flow-04/helpers";
-import { INK_SPEC, expectPixelIcon, headerIcons } from "../flow-04/pixel-icon";
+import {
+  INK_SPEC,
+  expectOtpHeadBack,
+  expectPixelIcon,
+  headerIcons,
+} from "../flow-04/pixel-icon";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -198,6 +203,22 @@ test.describe("code step", () => {
     await getCode(page).click();
     await expect(page.getByText(SEND_503_LINE, { exact: false })).toBeVisible();
     await expect(giveUp(page)).toHaveCount(0);
+  });
+
+  // 12-11 #290: 로그인 시트 인증번호 단계의 ←와 같은 부품(시안 otp-header-back-1214.md "머리 ← 부품", "다른 값은 없다").
+  // 같은 검사(expectOtpHeadBack)를 flow-01/login-errors.e2e.ts의 로그인 시트 ←에도 건다. 동작은 flows 12 그대로(아래 테스트).
+  test("delete_code_step_head_back_has_the_same_shape_size_and_place_as_the_login_sheet_back", async ({
+    page,
+  }) => {
+    await toCodeStep(page);
+    const [back] = await headerIcons(page);
+    expect(back?.ariaLabel ?? "").not.toBe("");
+    if (!back?.ariaLabel) return;
+    await expectOtpHeadBack(
+      page.getByRole("button", { name: back.ariaLabel, exact: true }).first(),
+      page.getByText(CODE_TITLE, { exact: true }),
+      "계정 삭제 인증번호 ←",
+    );
   });
 
   test("code_step_head_back_leaves_without_deleting", async ({ page }) => {
@@ -750,14 +771,23 @@ test.describe("code step colours on the theme", () => {
       });
     }
 
-    test(`disabled_resend_is_a_dashed_on_bg_sub_button_readable_on_${id}`, async ({
+    // 12-11 #290: 처음 60초의 꺼진 다시 받기는 없어졌다. 꺼진 모양은 0:00 뒤 받기가 429일 때만 남는다(❓Q4-290c 추천 A)
+    test(`disabled_resend_after_a_429_is_a_dashed_on_bg_sub_button_readable_on_${id}`, async ({
       page,
     }) => {
-      await toCodeStep(page);
+      const api = await toCodeStepWithClock(page);
       await setTheme(page, theme);
+      await page.clock.fastForward("03:05");
+      await expect(resendBtn(page).first()).toBeEnabled();
+      api.on("POST /me/delete/otp", () => ({
+        status: 429,
+        body: { error: "too_many_requests" },
+        headers: { "retry-after": "42" },
+      }));
+      await resendBtn(page).first().click();
       await expectThemeDisabledButton(
         resendBtn(page).first(),
-        `O-1 꺼진 다시 받기 ${id}`,
+        `꺼진 다시 받기(429) ${id}`,
       );
     });
 
@@ -766,7 +796,7 @@ test.describe("code step colours on the theme", () => {
     }) => {
       await toCodeStepWithClock(page);
       await setTheme(page, theme);
-      await page.clock.fastForward("01:05");
+      await page.clock.fastForward("03:05");
       await expect(resendBtn(page).first()).toBeEnabled();
       // 시안 .btn.line.sm: 48(높이는 48 이상만 본다)
       await expectThemeLineButton(
@@ -993,7 +1023,8 @@ test.describe("resend failure after a verify 503", () => {
         page.getByText(VERIFY_503_LINE, { exact: true }),
       ).toBeVisible();
       await expect(confirmAgain(page)).toBeVisible();
-      await page.clock.fastForward("01:05");
+      // 다시 받기는 0:00에 나타난다(12-11 #290). 그때 "다시 확인"은 이미 숨는다(Q4-15 B)
+      await page.clock.fastForward("03:05");
       await expect(resendBtn(page).first()).toBeEnabled();
       api.on("POST /me/delete/otp", () => reply);
       await resendBtn(page).first().click();

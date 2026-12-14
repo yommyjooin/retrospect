@@ -3,6 +3,8 @@
 // 명세: docs/design/flows/04-login.md 화면 순서 2·3, "`503` 받기 규칙"(12-06 12차), "확인 `503` 규칙"(12-07, 12-09 Q4-184a C, Q4-15 B),
 // 분기표 209–213줄, 오류 표 238·239줄. 다시 확인 → 네트워크 끊김 줄(대표 결정 2026-12-10). design/current/flow-01-entry.md 4-2F·4-6V, "확인 `503`의 '다시 확인' 버튼", 문구 21·50·51.
 // 인증번호 화면에 아래 주 버튼 "확인"이 없다(12-09 Q4-184a C)는 모든 상태에서 본다.
+// 12-11 #290: 상황 문구 줄 끝 "· 번호 고치기"는 없고 머리 ←("번호 입력으로 돌아가기")가 번호 입력으로 간다. 받기 503 뒤에도
+// 다시 받기는 0:00까지 숨긴다(❓Q4-290a 추천 A, flows 4 "`503` 받기 규칙" 다시 받기 줄).
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type Call, type FakeApi, type Reply } from './fake-api';
 import {
@@ -13,8 +15,12 @@ import {
 	YARD_PATH,
 	alertExactly,
 	alertWith,
+	backToPhone,
+	expectResendHidden,
+	expectResendShown,
 	first,
 	fixNumber,
+	fixNumberText,
 	goToOtp,
 	leaveButton,
 	nicknameField,
@@ -35,7 +41,7 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 const BODY = '눈 오는 날 산책';
 /** 가린 번호(PHONE_DIGITS 01012345678) */
 const MASKED = '010-****-5678';
-/** 문구 21(12-06 12차 B): 받기 503 뒤 상황 문구 줄. 뒤에 " · 번호 고치기"(누르는 글자)가 붙는다 */
+/** 문구 21(12-06 12차 B): 받기 503 뒤 상황 문구 줄. 뒤의 " · 번호 고치기"는 12-11 #290으로 없앴다 */
 const COULD_NOT_SEND = `${MASKED}로 문자를 보내지 못했을 수 있어요`;
 /** 평소 상황 문구 줄(flows 4 화면 순서 3) */
 const SENT = `${MASKED}로 보냈어요`;
@@ -76,7 +82,9 @@ async function expectCouldNotSendStep(page: Page): Promise<void> {
 	await expect(otpField(page)).toBeVisible();
 	await expect(otpField(page)).toBeEditable();
 	await expect(page.getByText(COULD_NOT_SEND)).toBeVisible();
-	await expect(fixNumber(page).first()).toBeVisible();
+	await expect(backToPhone(page)).toBeVisible();
+	await expect(fixNumber(page)).toHaveCount(0);
+	await expect(fixNumberText(page)).toHaveCount(0);
 	await expect(page.getByText(SENT)).toHaveCount(0);
 	await expect(alertWith(page)).toHaveCount(0);
 	await expect(bottomConfirm(page)).toHaveCount(0);
@@ -119,14 +127,14 @@ async function toVerify503(page: Page, api: FakeApi, failures = 1): Promise<void
 const bodyOf = (c: Call | undefined) => c?.body;
 
 test.describe('request code 503 opens the code step', () => {
-	test('request_503_moves_to_the_code_step_with_the_could_not_send_line_and_fix_number', async ({ page }) => {
+	test('request_503_moves_to_the_code_step_with_the_could_not_send_line_and_the_head_back', async ({ page }) => {
 		const api = await installApi(page, { isNewUser: true });
 		await requestWith503(page, api);
 		await expectCouldNotSendStep(page);
 		await expect(otpField(page)).toBeFocused();
 		await expect(phoneField(page)).toHaveCount(0);
-		// 상황 문구 줄 한 줄 안에 "번호 고치기"가 이어진다(4-2F)
-		await expect(page.getByText(new RegExp(`${COULD_NOT_SEND.replace(/\*/g, '\\*')}\\s*·\\s*번호 고치기`))).toBeVisible();
+		// 상황 문구 줄은 문장 하나로 끝난다(뒤에 "· 번호 고치기" 없음, 12-11 #290)
+		await expect(page.getByText(/보내지 못했을 수 있어요\s*·/)).toHaveCount(0);
 	});
 
 	test('request_503_does_not_retry_by_itself', async ({ page }) => {
@@ -135,7 +143,7 @@ test.describe('request code 503 opens the code step', () => {
 		await requestWith503(page, api);
 		await expectCouldNotSendStep(page);
 		await page.waitForTimeout(1_500);
-		// 다시 받기가 켜지는 60초와 만료 180초를 넘겨도 저절로 받지 않는다
+		// 만료 180초(다시 받기가 나타나는 때)를 넘겨도 저절로 받지 않는다
 		await page.clock.fastForward(200_000);
 		await page.waitForTimeout(500);
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
@@ -154,17 +162,21 @@ test.describe('request code 503 opens the code step', () => {
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
 	});
 
-	test('request_503_turns_resend_off_for_60s_then_on', async ({ page }) => {
+	test('request_503_keeps_resend_hidden_until_0_00_then_shows_it', async ({ page }) => {
 		await page.clock.install();
 		const api = await installApi(page);
 		await requestWith503(page, api);
 		await expectCouldNotSendStep(page);
-		await expect(resend(page).first()).toBeDisabled();
-		await page.clock.fastForward(58_000);
+		await expectResendHidden(page, '받기 503 직후');
+		await page.clock.fastForward(61_000);
 		await page.clock.runFor(500);
-		await expect(resend(page).first()).toBeDisabled();
-		await page.clock.fastForward(2_000);
-		await expect(resend(page).first()).toBeEnabled();
+		await expectResendHidden(page, '받기 503 뒤 61초');
+		await page.clock.fastForward(116_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '받기 503 뒤 178초');
+		await page.clock.fastForward(2_500);
+		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await expectResendShown(page, '받기 503 뒤 0:00');
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
 	});
 
@@ -182,7 +194,7 @@ test.describe('request code 503 opens the code step', () => {
 		const api = await installApi(page);
 		await requestWith503(page, api);
 		await expectCouldNotSendStep(page);
-		await page.clock.fastForward(61_000);
+		await page.clock.fastForward(181_000);
 		await expect(resend(page).first()).toBeEnabled();
 		api.overrides.delete('POST /auth/otp/request');
 		await resend(page).first().click();
@@ -191,7 +203,7 @@ test.describe('request code 503 opens the code step', () => {
 		await expect(page.getByText(COULD_NOT_SEND)).toHaveCount(0);
 	});
 
-	test('resend_503_on_the_code_step_shows_the_could_not_send_line_and_restarts_both_timers', async ({ page }) => {
+	test('resend_503_at_0_00_shows_the_could_not_send_line_restarts_three_minutes_and_hides_resend', async ({ page }) => {
 		await page.clock.install();
 		const api = await installApi(page);
 		await page.goto(YARD_PATH);
@@ -199,30 +211,37 @@ test.describe('request code 503 opens the code step', () => {
 		await paper(page).pressSequentially(BODY);
 		await goToOtp(page);
 		await expect(page.getByText(SENT)).toBeVisible();
-		await page.clock.fastForward(100_000);
-		await expect(resend(page).first()).toBeEnabled();
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
 		api.on('POST /auth/otp/request', () => UNAVAILABLE);
 		await resend(page).first().click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
 		await expectCouldNotSendStep(page);
-		// 다시 받기 60초를 처음부터
-		await expect(resend(page).first()).toBeDisabled();
-		// 처음 받은 때부터 180초(지금부터 80초 뒤)가 지나도 만료가 아니다: 3:00을 처음부터 센다
-		await page.clock.fastForward(90_000);
+		await expect(otpField(page)).toHaveValue('');
+		// 다시 받기 503도 다시 숨김(❓Q4-290a 추천 A, flows 4 "다시 받기 → 503" 줄)
+		await expectResendHidden(page, '다시 받기 503 직후');
+		await page.clock.fastForward(61_000);
 		await page.clock.runFor(500);
-		await expect(resend(page).first()).toBeEnabled();
+		await expectResendHidden(page, '다시 받기 503 뒤 61초');
+		// 3:00을 처음부터 센다
+		await page.clock.fastForward(116_000);
+		await page.clock.runFor(500);
 		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
-		await page.clock.fastForward(90_000);
+		await page.clock.fastForward(2_500);
 		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
+		await expectResendShown(page, '다시 받기 503 뒤 0:00');
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(2);
 	});
 
-	test('fix_number_after_request_503_returns_to_the_phone_step', async ({ page }) => {
+	test('head_back_after_request_503_returns_to_the_phone_step_and_drops_the_could_not_send_line', async ({ page }) => {
 		const api = await installApi(page);
 		await requestWith503(page, api);
 		await expectCouldNotSendStep(page);
-		await fixNumber(page).first().click();
+		await backToPhone(page).click();
 		await expect(phoneField(page)).toBeVisible();
+		await expect(otpField(page)).toHaveCount(0);
+		await expect(page.getByText(COULD_NOT_SEND)).toHaveCount(0);
+		expect((await phoneField(page).inputValue()).replace(/\D/g, '')).toBe(PHONE_DIGITS);
 	});
 });
 
@@ -293,7 +312,8 @@ test.describe('verify code 503 keeps the code and offers confirm again', () => {
 		await page.clock.install();
 		const api = await installApi(page, { isNewUser: true });
 		await toVerify503(page, api);
-		await page.clock.fastForward(61_000);
+		await expect(resend(page)).toHaveCount(0);
+		await page.clock.fastForward(181_000);
 		await expect(resend(page).first()).toBeEnabled();
 		await resend(page).first().click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
@@ -312,6 +332,7 @@ test.describe('verify code 503 keeps the code and offers confirm again', () => {
 		await page.clock.runFor(500);
 		await expect(confirmAgain(page)).toBeVisible();
 		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
+		await expect(resend(page)).toHaveCount(0);
 		await page.clock.fastForward(2_500);
 		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
 		await expect(alertExactly(page, VERIFY_503_LINE)).toHaveCount(0);
@@ -431,7 +452,7 @@ test.describe('confirm again then network cut keeps the code step', () => {
 		const api = await installApi(page, { isNewUser: true });
 		await toConfirmAgainCut(page, api);
 		await expectCutState(page, api.otp);
-		await page.clock.fastForward(61_000);
+		await page.clock.fastForward(181_000);
 		await expect(resend(page).first()).toBeEnabled();
 		await resend(page).first().click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);

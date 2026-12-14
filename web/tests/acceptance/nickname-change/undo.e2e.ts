@@ -2,7 +2,7 @@
 // 되돌린 결과 토스트에는 버튼이 없다, 포커스·포인터가 있는 동안 멈춤, 더보기를 떠나면 사라짐, 실패 분기.
 // 명세: flows 12-more.md "되돌리기 토스트"(12-11 대표 B, 12-12 PM 5초), 그 분기표와 경계, Q12-283e(12-12 대표 A: 되돌려도 잠김은 남는다),
 // 화면 순서 4(보내기 전 닉네임을 기억), 계약 answers PUT /me/nickname 검사 3·4, 문구 nickname-change-copy.md 6절.
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { ME } from './fake-api';
 import {
 	changeAndSeeToast,
@@ -13,6 +13,7 @@ import {
 	MORE_PATH,
 	nicknameRow,
 	openChange,
+	pauseClock,
 	pathname,
 	retryButton,
 	statusWith,
@@ -24,12 +25,6 @@ import {
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
-
-/** 브라우저 시계를 지금에서 멈춘다(그 뒤로는 runFor로만 흐른다) */
-async function pauseClock(page: Page): Promise<void> {
-	const t = await page.evaluate(() => Date.now());
-	await page.clock.pauseAt(t + 1);
-}
 
 test.describe('undo toast', () => {
 	test('change_shows_the_toast_as_a_status_line_with_an_undo_button', async ({ page }) => {

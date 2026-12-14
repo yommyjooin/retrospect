@@ -1,23 +1,22 @@
 # 다이어리 계약 (내 답 전부 조회)
 
-> 독자: 에이전트. 상태: 확정(#281).
+> 독자: 에이전트. 상태: 확정(#281). #322 고침(12-14 대표 승인, `acceptance-change`).
 > 이 문서는 인수 테스트와 구현이 함께 따르는 계약이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 관련 기능(features.json id): `diary`(PM 제안)
 - 관련 요구사항: `docs/product/requirements/diary.md`
-- 관련 이슈: #281, #176(지운 시즌, 마지막 보이는 답)
-- 기반 계약: `contracts/answers.md`(용어, 판정 규칙, `PATCH`·`DELETE /answers/{answer_id}`, 페이지 나누기, 쿼리 수 셈), `contracts/seasons.md`(지운 시즌, 열람 범위), `contracts/auth.md`(Bearer 세션, 웹 세션)
+- 관련 이슈: #281, #176(지운 시즌, 마지막 보이는 답), #280(질문 상태, 닫힌 시즌), #322(이 계약에 질문 상태와 닫힌 시즌을 더함)
+- 기반 계약: `contracts/answers.md`(용어, 판정 규칙, "닫힌 시즌·보관한 질문 (#280)", `PATCH`·`DELETE /answers/{answer_id}`, 페이지 나누기, 쿼리 수 셈), `contracts/seasons.md`(지운 시즌, 열람 범위, "시즌 관리 (#280)"의 용어: 보이는 질문·보관한 질문·지운 질문·닫힌 시즌), `contracts/auth.md`(Bearer 세션, 웹 세션)
 
 ## 범위
 
-- 다루는 것: 보는 계정의 답 전부를 시즌 묶음으로 주는 `GET /me/diary`. 나만 보는 답, 혼자 시즌의 답, 지운 시즌의 답이 든다.
+- 다루는 것: 보는 계정의 답 전부를 시즌 묶음으로 주는 `GET /me/diary`. 나만 보는 답, 혼자 시즌의 답, 지운 시즌의 답, 닫힌 시즌의 답, 보관한 질문·지운 질문의 답이 든다.
+- (#322) 답마다 질문 상태(`question_state`)를 주고, 묶음마다 닫힌 시즌인지(`is_closed`)를 준다. 아래 "질문 상태와 닫힌 시즌 (#322)".
 - 고치기·나만 보기·다시 남기기·지우기는 새 엔드포인트가 없다. 다이어리 화면은 answers 계약의 `PATCH /answers/{answer_id}`, `DELETE /answers/{answer_id}`를 쓴다. 그 규칙(`409 last_visible_answer`, `409 solo_season`, `409 season_deleted`)은 바뀌지 않는다.
 - 다루지 않는 것(예정):
   - 나만 보는 제목(Q9-2). 저장할 곳이 아직 없다. 후속 이슈.
   - 지난 시즌 묶음, 다이어리에서 새 답 쓰기, 답하지 않은 질문 보이기. [1/8 전], 후속 이슈.
-  - 질문 상태 "보관한 질문"·"지운 질문"(flows C-5). 질문 보관·지우기 계약이 생기면 그 계약이 `question_state`의 값을 더한다. 이 계약에서는 늘 `"visible"`이다.
-  - 닫힌 시즌 표시. 시즌 닫기 계약이 생기면 그 계약이 묶음에 필드를 더한다.
   - 내 답에 달린 한마디 [넘김 5].
 
 ## 실행 환경
@@ -56,13 +55,14 @@
   "revealed": bool,          // clock() >= reveal_at
   "is_solo": bool,           // Season.visibility == "private" (요청 때 값)
   "is_deleted": bool,        // Season.deleted_at IS NOT NULL
+  "is_closed": bool,         // Season.closed_at IS NOT NULL (#322)
   "answers": [DiaryAnswer, ...]
 }
 ```
 
 - `revealed`는 공개 시각만 본다. 명단이 고정됐어도(`roster_fixed_at` 있음) `clock() < reveal_at`이면 `false`다. answers 계약 `hide_problem`의 `revealed`와 같은 값이다.
 - `answers`는 그 시즌의 보는 계정의 답 전부다(나만 보는 답 포함). 빈 배열이 아니다.
-- 묶음에 시즌 주인 닉네임, 초대 코드, 함께한 사람의 수·닉네임·아이콘, `deleted_at` 시각, `roster_fixed_at`이 없다.
+- 묶음에 시즌 주인 닉네임, 초대 코드, 함께한 사람의 수·닉네임·아이콘, `deleted_at` 시각, `closed_at` 시각, `roster_fixed_at`이 없다.
 
 #### `DiaryAnswer`
 
@@ -74,7 +74,7 @@
   "question_id": str (UUID),
   "question_text": str,       // Question.text
   "answer_phase": "before_reveal" | "after_reveal",
-  "question_state": "visible",
+  "question_state": "visible" | "archived" | "deleted",  // Question.state (#322)
   "body": str,
   "created_at": str,          // Answer.created_at (처음 남긴 시각)
   "is_private": bool
@@ -83,6 +83,19 @@
 
 - `body`는 저장된 본문 그대로다. 공개 전·후, 나만 보는 답, 지운 시즌 모두 `body`가 있다(`null`이 아니다).
 - `question_text`는 공개 뒤 질문이어도 그 질문의 글이다. 보는 계정의 답이 있는 질문만 나오기 때문이다(공개 뒤 질문의 답은 공개 뒤에만 생긴다).
+
+#### 질문 상태와 닫힌 시즌 (#322)
+
+규칙 원본: flows 5절 "보관·지우기를 했을 때 보이는 것" 표(12-04), flows 11절 다이어리(12-04 표시, 12-05 닫힌 시즌의 답, Q11-169a 정함 12-09 #170), 14절 "닫힌 시즌 카드"(12-04, 추천), 요구사항 `diary.md` 서버 표. 용어는 seasons 계약 "시즌 관리 (#280)"와 같다.
+
+- `question_state`는 요청을 처리하기 시작한 시점의 `Question.state`다. 보이는 질문은 `"visible"`, 보관한 질문은 `"archived"`, 지운 질문은 `"deleted"`다(flows 5절 표: 다이어리 표시 "시즌에서 보관된 질문"·"시즌에서 지워진 질문", 12-04).
+- 보관한 질문·지운 질문에 달린 보는 계정의 답도 `answers`에 든다(flows 5절 표 "답한 본인(다이어리): 답 + 표시", 12-04. seasons 계약 "지운 질문의 행·글은 남는다").
+- 보관한 질문·지운 질문의 답도 `question_text`는 저장된 질문 글이다(지운 질문: Q11-169a A 정함 12-09 #170 "그 질문에 답한 본인 다이어리에만 글을 보인다". 보관한 질문: flows 5절 표 "답 + 표시", 12-04).
+- 보관한 질문을 시즌 주인이 다시 보이게 하면 그다음 요청부터 그 답의 `question_state`는 `"visible"`이다(seasons 계약 "다시 보이기"). 지운 질문은 되돌리지 않는다(Q5-5).
+- 질문 상태는 `body`, `is_private`, `created_at`, `answer_phase`를 바꾸지 않는다. 질문 상태는 묶음이 되는지와 순서도 바꾸지 않는다(위 "어떤 시즌이 묶음이 되나"·"순서"는 답 행과 `position`만 본다. 흐름에 질문 상태별 순서가 없다).
+- `is_closed`는 요청을 처리하기 시작한 시점에 `Season.closed_at`이 `NULL`이 아니면 `true`다(seasons 계약 용어 "닫힌 시즌"). 다시 열면 그다음 요청부터 `false`다. 근거: flows 11절 "닫힌 시즌의 답: 그대로 있다"(12-05), 요구사항 `diary.md` 분기표 "닫힌 시즌: 묶음 머리에 '닫힘' 한 단어"(추천, 14절 시즌 카드와 같게)와 서버 표 "닫힌 시즌인지".
+- 결정(Q-322a 정함 12-14 대표, 원문 "추천대로"): 지운 시즌이면서 닫힌 시즌인 묶음은 `is_deleted: true`, `is_closed: true`다. 서버는 두 값을 따로 준다. 화면은 "지운 시즌" 표시만 보인다.
+- 닫힌 시즌은 묶음이 되는지, 순서, 답의 값을 바꾸지 않는다(flows 11절 "닫힌 시즌의 답: 그대로 있다", 12-05).
 
 #### 순서
 
@@ -105,6 +118,7 @@
 - 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·`icon_key`, 번호(암호문·해시 포함)가 없다.
 - 응답에 보는 계정의 계정 id, 번호가 없다.
 - 다른 계정의 다이어리를 주는 길이 없다. 이 엔드포인트는 경로·쿼리로 계정을 받지 않는다.
+- (#322) 응답과 이 요청의 SELECT 결과 행 어디에도 보는 계정이 답하지 않은 보관한 질문·지운 질문의 글(`Question.text`)과 그 `id`가 없다. 시즌 주인이 보는 계정이어도 같다(flows 5절 "보관한 질문과 그 답은 다른 사람의 응답에 넣지 않는다", Q11-169a "그 질문에 답한 본인 다이어리에만").
 
 #### 부수 효과
 
@@ -112,7 +126,12 @@
 
 ## 화면이 셀 수 있는 것 (서버가 따로 주지 않는다)
 
-- 마지막 보이는 답: `revealed`가 `true`, `is_solo`가 `false`, `is_deleted`가 `false`인 묶음에서 `is_private`가 `false`인 답이 하나뿐이면 그 답이다. 이 계약의 응답만으로 answers 계약 `hide_problem`과 같은 값을 얻는다(요청 때 DB 상태 기준). 서버의 거절이 최종 판단이다.
+- 보이는 답(#322): `question_state`가 `"visible"`이고 `is_private`가 `false`인 답이다(answers 계약 용어 "보이는 답", Q0-169j 정함 12-09 #170 목록).
+- 마지막 보이는 답: `revealed`가 `true`, `is_solo`가 `false`, `is_deleted`가 `false`인 묶음에서 보이는 답이 하나뿐이면 그 답이다(#322: 전에는 `is_private`만 셌다). `is_closed`는 이 판정에 들지 않는다(answers 계약 `hide_problem`에 닫힌 시즌 인자가 없다. 요구사항 `diary.md` "닫힌 시즌 × 공개 후: 같게 막는다"). 이 계약의 응답만으로 answers 계약 `hide_problem`과 같은 값을 얻는다(요청 때 DB 상태 기준). 서버의 거절이 최종 판단이다.
+- 보관한 질문·지운 질문의 답은 보이는 답이 아니다. 그래서 그 답의 나만 보기·지우기는 마지막 보이는 답 규칙에 걸리지 않는다(answers 계약 "닫힌 시즌·보관한 질문 (#280)", Q0-169j).
+- 고쳐 남기기·다시 남기기 없음(#322): `is_closed`가 `true`인 묶음의 답(`PATCH`의 `body` 또는 `is_private: false`는 `409 season_closed`, answers 계약 ⑤a). 나만 보기(`is_private: true`만)와 지우기는 닫힌 시즌에서도 된다(Q11-169d 정함 12-09 #170, 12-05 Q10-10).
+  - 나만 보는 답의 "저장"(`is_private`가 `true`인 답에 `body`만): Q-322c(정함 12-14 대표, 원문 "c 됨")로 닫힌 시즌에서도 받는다. 답 계약 변경은 #353이 한다. #353이 끝나기 전까지는 지금 answers 계약 ⑤a를 따른다(`409 season_closed`).
+- 보관한 질문·지운 질문의 답(#322, Q-322b 정함 12-14 대표, 원문 "추천대로"): 보관한 질문의 답은 나만 보기·지우기만, 지운 질문의 답은 지우기만 된다. 답 계약 변경은 #353이 한다. #353이 끝나기 전까지는 지금 answers 계약을 따른다(질문 상태로 `PATCH`를 거절하지 않는다). 이 계약의 응답은 두 경우 모두 같다.
 - 고치기 없음: `is_deleted`가 `true`인 묶음의 답(`PATCH`는 `409 season_deleted`).
 - 나만 보기·다시 남기기 없음: `is_solo`가 `true`인 묶음의 답(`PATCH`의 `is_private` 바꾸기는 `409 solo_season`).
 
@@ -124,7 +143,7 @@
 
 ## 성능과 동시성
 
-- 쿼리 수: 성공 요청에 4개 이하. 묶음·답 수와 상관없다. 셈은 answers 계약 "쿼리 수"와 같다.
+- 쿼리 수: 성공 요청에 4개 이하. 묶음·답 수와 상관없다. `question_state`·`is_closed`를 더해도 같다(#322). 셈은 answers 계약 "쿼리 수"와 같다.
 - 한 응답의 답은 최대 `limit` × 200개다. 보관하거나 지운 질문의 답도 포함한다. 시즌의 질문 행은 최대 200개이고 계정마다 한 질문에 답을 1개 둘 수 있다(answers·seasons 계약).
 - 잠금을 잡지 않는다. 같은 계정의 `PATCH`·`DELETE`와 동시에 와도 응답은 `200`이다. 응답은 요청 중 어느 한 시점의 상태다(한 문장으로 읽거나 같은 스냅숏에서 읽는다).
 
@@ -138,7 +157,35 @@
 - 나만 보기·다시 남기기·고치기(`PATCH`) 뒤 다음 요청에서 바뀐 값이 나온다. `created_at`과 순서는 그대로다.
 - 지우기(`DELETE`) 뒤 다음 요청에서 그 답이 없다. 그 시즌에 남은 답이 없으면 묶음도 없다.
 - 계정 삭제 뒤 같은 번호로 새 계정을 만들면 그 계정의 다이어리는 빈 목록이다(accounts-delete 계약).
+
+### 질문 상태와 닫힌 시즌의 경계 (#322, 인수 테스트가 쓴다)
+
+준비: 링크 시즌 S, 시즌 주인 O, 참여자 A·B. 공개 전 질문 Q1·Q2·Q3(모두 보이는 질문). A는 Q1·Q2에 답한다(둘 다 `is_private: false`). B는 Q1에만 답한다. O는 Q3에만 답한다.
+
+- 보관: O가 Q2를 보관한다. A의 다이어리: Q2 답의 `question_state`는 `"archived"`, `question_text`는 Q2의 저장된 글, `body`·`is_private`·`created_at`은 그대로다. Q1 답은 `"visible"`이다.
+- 남에게 새지 않음(보관): 같은 때 B의 다이어리와 O의 다이어리, 그 요청들의 SELECT 결과 행 어디에도 Q2의 글과 Q2의 `id`가 없다. 시즌 주인 O에게도 같다(O는 Q2에 답하지 않았다).
+- 다시 보이기: O가 Q2를 다시 보이게 하면 A의 다음 다이어리 요청에서 Q2 답은 `"visible"`이다.
+- 지우기: O가 Q2를 지운다. A의 다이어리: Q2 답의 `question_state`는 `"deleted"`, `question_text`는 Q2의 저장된 글이다. B·O의 다이어리와 그 SELECT 결과 행에는 Q2의 글·`id`가 없다.
+- 지운 질문만 남은 묶음: 공개 전에 A가 Q1 답을 지우고, Q2 답을 나만 보기로 바꾼다. O가 Q2를 지운다(A의 보이는 답이 이미 0개라 보이는 답 0 검사에 걸리지 않는다, seasons 계약 Q0-170e). A의 다이어리에 S 묶음이 있고, 답은 Q2 답 하나(`"deleted"`, `is_private: true`)다.
+- 공개 전 남의 본문: 공개 전(`clock() = reveal_at - 1µs`) A의 다이어리에는 B·O의 답 본문과 답 `id`가 없다. 질문 상태와 상관없이 같다.
+- 마지막 보이는 답: 공개 후(`clock() = reveal_at`) Q2가 보관된 상태. A의 다이어리에서 보이는 답은 Q1 답 하나다(Q2 답은 `is_private: false`지만 `"archived"`). A의 Q1 답 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`. A의 Q2 답 `{"is_private": true}` → `200`, `DELETE` → `204`.
+- 공개 뒤 질문: S에 공개 뒤 질문 R1이 있고, 공개 후 A가 R1에 답한다. R1은 보관·지우기가 되지 않으므로(seasons 계약 `409 reveal_question`) R1 답은 늘 `"visible"`이다.
+- 닫힌 시즌: O가 S를 닫는다. A·B·O의 다이어리에서 S 묶음은 `is_closed: true`다. 답의 `body`·`is_private`·`question_state`·순서는 닫기 전과 같다. 공개 전에 O가 다시 열면 다음 요청에서 `is_closed: false`다.
+- 닫힌 시즌 경계: 닫기 `200` 직후 요청에서 `true`, 다시 열기 `200` 직후 요청에서 `false`다.
+- 닫힌 시즌 × 공개 후 마지막 보이는 답: 닫힌 S에서 공개 후 A의 보이는 답이 하나면 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`(닫히지 않은 시즌과 같다).
+- 지운 시즌 × 닫힌 시즌(Q-322a 정함 12-14 대표): O가 주인인 링크 시즌 T. 공개 전에 O와 다른 계정 C가 T에 답한다. O가 T를 닫는다. C가 자기 답을 모두 지운다. O가 T를 지운다(남의 답 행이 없어 지우기가 된다, flows 10-C, seasons 계약 `DELETE /seasons/{season_id}`). O의 다이어리에서 T 묶음은 `is_deleted: true`, `is_closed: true`이고 맨 아래 무리에 있다.
+- 키: `DiarySeason`의 키는 정확히 여덟 개(`id`, `title`, `reveal_at`, `revealed`, `is_solo`, `is_deleted`, `is_closed`, `answers`)다. `DiaryAnswer`의 키는 그대로 여덟 개다. `question_state`가 위 세 값 밖의 값이면 계약 위반이다.
 - 오류 본문은 `{"error": "<코드>"}` 하나의 키다. 이 엔드포인트의 오류 코드: `invalid_limit`, `invalid_cursor`, `unauthorized`, `unavailable`.
+
+## 대표 확인 (#322)
+
+흐름에 답이 없어 추천으로 올렸다. 세 줄 모두 12-14 대표가 정했다(원문 "a 추천대로 b 추천대로 c 됨"). Q-322b·c의 answers 계약 변경은 #353이 한다.
+
+| 번호 | 질문 | 선택지 | 추천 | 근거 |
+|---|---|---|---|---|
+| Q-322a (정함 12-14 대표: A, 원문 "추천대로") | 지운 시즌이면서 닫힌 시즌인 묶음(닫은 뒤 남의 답이 모두 지워져 주인이 지운 시즌. seasons 계약 시즌 지우기는 닫힌 시즌도 받는다)의 표시 | A 서버는 `is_deleted`·`is_closed`를 따로 준다. 화면은 "지운 시즌" 묶음 표시만 보인다 / B 서버가 지운 시즌이면 `is_closed: false`로 준다 / C 화면이 두 표시를 함께 보인다 | A | flows 11절은 지운 시즌을 따로 묶는다("지운 시즌" 묶음, Q10-12 12-09 #170). 지운 시즌에서는 답 고치기가 이미 막힌다(`409 season_deleted`, 12-10 대표). 그래서 "닫힘"이 더하는 뜻이 없다. 서버가 사실을 그대로 주면 화면 결정이 바뀌어도 계약이 그대로다. 화면 표시는 planner·designer 몫 |
+| Q-322b (정함 12-14 대표: B, 원문 "추천대로". 계약 변경 #353) | 보관한 질문·지운 질문의 답에 `PATCH`(`body`, `is_private: false`)가 오면 | A 받는다(지금 answers 계약. 질문 상태 검사가 없다) / B `409`로 거절한다. 보관한 질문의 답: 나만 보기·지우기만. 지운 질문의 답: 지우기만 | B (answers 계약 변경, 별도 이슈) | 요구사항 `diary.md` 분기표 "보관한 질문의 답: 고치기·다시 남기기는 서버가 거절", "지운 질문의 답: 지우기만"(추천). flows 3절 분기표 "보관·지운 질문의 답: 다시 남기기 서버 거절"(추천). 이 계약은 answers 계약의 `PATCH`를 바꾸지 않는다. B면 answers 계약에 오류 코드를 더하고, 이 계약 "화면이 셀 수 있는 것"에 한 줄을 더한다 |
+| Q-322c (정함 12-14 대표: B, 원문 "c 됨". 계약 변경 #353) | 닫힌 시즌에서 나만 보는 답의 "저장"(`PATCH` `body`, `is_private: true` 그대로) | A 막는다(지금 answers 계약 ⑤a "고쳐 남기기·저장·다시 남기기가 막힌다") / B 받는다 | 대표 확인 | flows 3절 "나만 보는 답의 '저장': 닫힌 시즌에서도 됨"(추천)과 요구사항 `diary.md` "나만 보는 답 '저장' 됨"이 answers 계약 ⑤a와 다르다. 이 계약은 answers 계약을 따른다(A). 흐름과 계약 중 어느 쪽을 고칠지 정해야 한다 |
 
 ## 테스트하지 않는 것
 
