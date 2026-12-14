@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #171), 2026-12-07. 고침: #191, #194(2026-12-10, 가짜 API를 #172 계약 이름으로·`manage-fields.e2e.ts`), #294(2026-12-12, 가짜 API를 #280·#295·#330 계약으로, ★ 없음). 상태: #294 바뀐 부분은 구현 전(실패가 정상).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #171), 2026-12-07. 고침: #191, #194(2026-12-10, 가짜 API를 #172 계약 이름으로·`manage-fields.e2e.ts`), #294(2026-12-12, 가짜 API를 #280·#295·#330 계약으로, ★ 없음), #291(2026-12-14, 초대 시트 "공유하기" `invite-share.e2e.ts`). 상태: #294·#291 바뀐 부분은 구현 전(실패가 정상).
 
 # 인수 테스트: 흐름 04 — 시즌 만들기 4단계, 만든 뒤 초대 시트, 시즌 주인 머리, 시즌 관리, 닫기·지우기
 
@@ -93,6 +93,7 @@
 | 하루 20개 | 시트 | `dialog`에 "{N}시간쯤"(N = ⌈Retry-After ÷ 3600⌉), 시각 없음 | 시안 4-4·PM 확인 8 |
 | 만든 뒤 | 주소 | `/i/{새 코드}` | 이슈 #171 3 |
 | 초대 시트 | 시트 | `dialog` 이름 "초대 링크 보내기", 코드 글이 보임, "복사"가 든 버튼 둘(링크 → `…/i/XXXX-XXXX`, 코드 → `XXXX-XXXX`), 복사 뒤 "복사"가 든 `role=status` | 정함 0-15 이름, 11차 코드 보임 |
+| 초대 시트(#291) | 공유하기 | 시트 안 버튼 "공유하기"(정확히), 시트의 맨 아래(코드 줄 아래, 다른 버튼보다 아래). "카카오" 글·버튼 없음. 누르면 `navigator.share({url: …/i/XXXX-XXXX})` 한 번. 공유 창이 없으면 `navigator.clipboard.writeText(주소)` + 링크 "복사"와 같은 토스트, 복사 실패면 링크 "복사" 실패와 같은 문구(`role=status` 또는 `alert`). `AbortError`면 토스트·알림·복사 없음 | 정함 0-15 "초대 시트 구성"(12-11 #291), 시안 5-1 |
 | 마당 머리(주인) | 관리 / 공유 | 버튼 "관리"(정확히) / 버튼 "초대 링크 보내기"(정확히). 같은 줄, 관리가 오른쪽. 혼자 시즌은 공유 없음. 주인이 아니면 관리 없음 | 정함 12-04 Q10-5, 0-14, 흐름 02 |
 | 마당 머리(주인) | ←(#233) | 버튼이나 링크 "시즌 목록으로"(정확히). 이름은 `aria-label` | season-head-icons.md 4절, C-198c |
 | 머리 아이콘(#233) | 그림 | 아이콘만 있는 버튼(48×48) 안 svg 하나: `viewBox="0 0 7 7"`, 21×21, 칸 그림이 5절 원본(←·공유·×), `shape-rendering` crispEdges, fill = `currentColor`, 선 없음, `aria-hidden="true"`. 장면 위: 흰색 + svg~버튼 사이 `drop-shadow(2px 2px 0 var(--ink))` 하나. 종이 위: `--ink`, 그림자 없음. 관리·질문 다듬기·만들기 머리는 화면 위 56px 안의 아이콘만 있는 버튼으로 찾는다(이름 글은 보지 않음) | C-198a, D-198a A, D-198b 가 |
@@ -126,6 +127,14 @@
 | `reveal-questions.e2e.ts` | (#296) 만들기의 공개일 질문 기본 문장, 더하기·고치기·빼기·세 개 상한, 저장 순서, 빈 목록과 고친 글을 세트 변경 뒤에도 유지, 이미 저장한 공개일 질문 네 개 표시와 질문 ID별 글 고치기 |
 | `create-errors.e2e.ts` | 503·끊김 → 실패 시트, 자동 재시도 없음, 다시 → 같은 본문 → `/i/{새 코드}` / 닫아도 4단계에 남음 / 429(7200·86400·3601) → "{N}시간쯤", 시각 없음 |
 | `after-create.e2e.ts` | 링크 시즌 → 초대 시트(코드 보임, 숫자 없음), 링크·코드 복사, 나만 → 시트·공유 없음(GET /seasons로 찾음), 주인 머리 공유·관리 자리, 공유 → 같은 시트, 관리 → `/manage`, 혼자 시즌 공유 없음, 주인 아니면 관리 없음, 마당 인원 수 없음, 남의 시즌 관리 주소 |
+| `invite-share.e2e.ts`(#291) | `invite_sheet_has_no_kakaotalk_button_or_text`: 카카오 버튼·링크·글 없음 |
+| `invite-share.e2e.ts`(#291) | `share_button_is_the_last_thing_in_the_sheet_below_the_code_row_and_visible_at_390_and_360`: 링크 복사 < 코드 < 공유하기(y), 공유하기 아래 버튼 없음, 390·360 폭 화면 안 |
+| `invite-share.e2e.ts`(#291) | `share_opens_the_device_share_sheet_once_with_the_invite_address_and_no_copy_or_toast`: 만든 직후 시트, `share` 한 번·url `/i/{코드}`·글에 숫자 없음, 복사·토스트·페이지 오류 없음 |
+| `invite-share.e2e.ts`(#291) | `closing_the_device_share_sheet_shows_nothing_copies_nothing_and_keeps_the_invite_sheet`: `AbortError` → 토스트·알림·복사·페이지 오류 없음, 시트 그대로 |
+| `invite-share.e2e.ts`(#291) | `share_from_the_owner_yard_head_sheet_also_opens_the_device_share_sheet_with_the_invite_address`: 머리 공유 버튼 → 시트만 열림(`share` 0번) → 공유하기 → `share` 한 번 |
+| `invite-share.e2e.ts`(#291) | `share_from_the_manage_invite_row_sheet_also_opens_the_device_share_sheet`: 관리 "초대 링크 보내기" → 시트만 열림 → 공유하기 → `share` 한 번 |
+| `invite-share.e2e.ts`(#291) | `without_device_share_the_address_is_copied_and_the_same_toast_as_link_copy_shows`: `share` 없음 → 주소 복사, 링크 "복사" 토스트와 같은 글, 시트 그대로 |
+| `invite-share.e2e.ts`(#291) | `without_device_share_a_failed_copy_shows_the_copy_failure_message_and_keeps_the_sheet`: `share` 없음 × 복사 실패 → 링크 "복사" 실패와 같은 문구(성공 문구 아님), 시트 그대로 |
 | `pixel-icons.e2e.ts`(#233) | 시즌 주인 머리 ←("시즌 목록으로")·공유: 픽셀 그림·흰색·2px 먹 그림자, 같은 줄. 시즌 관리 ←, 관리 · 질문 다듬기 ←(머리 아이콘 하나), 만들기 1단계 × 하나, 2단계 ←·× 둘: 픽셀 그림·먹·그림자 없음. 재는 손잡이는 `pixel-icon.ts`(그려진 칸을 `isPointInFill`로 잼, `<path>`·`<rect>` 어느 쪽이든 같다) |
 | `manage.e2e.ts` | (#294) 함께한 사람은 시즌 요약 `participants`에서, 답 달린 질문 시트는 글 잠금·구역 열림, 구역만 바꾸면 `{zone}`만·새 구역 끝, 글 고치기 본문, `question_locked` 거절에 시트 남음, 공개 후·닫힌 시즌은 구역 고르기 없음, 보관·지우기 본문 `{archived}`만, `question_holds_last_visible_answer` 한 줄(누구·몇 명 없음). 상태별 줄·맨 아래(공개 전·남의 답·공개 후·닫힘 전/후·혼자 전/후), 함께한 사람 순서·숫자·번호 없음, 긴 이름 그대로, 공개일 1시간 안 오류 → 뒤 시각 저장, 서버 거절, 누가 바꾸기 둘·그사이 남김 거절, 질문 지우기 확인(그대로 두기 → 요청 없음), 지우기 요청, 마지막 질문 → 시즌 지우기 안내, 답 있는 질문·공개 후 고치기 없음, 보관 30개 ↔ 29개, 보관 요청, 시즌 지우기 확인 → 요청, 지우는 사이 남김 → 닫기 확인 → 닫기 → 마당, 닫기 확인 버튼, 다시 열기. #191: 시즌 이름 시트 빈 칸 → 요청 없음·칸 아래 오류 한 문장, `400 invalid_title` → 빈 이름 문구와 다른 한 문장·적은 값 그대로·시트 남음(문구는 글자로 보지 않음), 공개 전 `text: null`에도 주인 마당·관리가 깨지지 않음(관리 "공개일 질문"은 SeasonDetail 문장) |
 | `mock-reveal-question.test.ts` | (vitest, #191) 개발용 MSW 모의: 만든 링크 시즌의 `GET /invites/{code}`·`summary`가 공개 전 공개일 질문 `text: null`, 1밀리초 전 `null`·공개 시각부터 문장, before_reveal 문장은 그대로. `src/mocks/handlers`를 import해 응답만 본다 |
@@ -139,6 +148,8 @@
 - 혼자 시즌 주인의 마당: `GET /invites/{code}`가 `404`이므로 `GET /seasons`의 `invite_code`로 찾는다(#171). 테스트는 "링크를 열 수 없음"이 아니고 머리에 "관리"가 있음을 본다.
 - "고칠 수 없는 줄은 › 없이 값만"(시안 C-3)과 "흐린 버튼은 두지 않는다"(flows 10-B)를 "그 줄 이름의 버튼이 없다(꺼진 버튼도 없다)"로 읽었다.
 - 시즌 주인 질문 시트의 "지우기"는 `dialog` 안 이름에 "지우기"가 든 첫 버튼("이 질문 지우기")으로 누른다. 마지막 질문은 확인 시트를 거치든 아니든 끝에 "시즌 지우기"가 든 버튼이 있는 시트가 나오면 된다.
+- (#291) `navigator.share`·`canShare`·클립보드는 `invite-share.e2e.ts`의 `fakeDevice`가 `installApi`의 복사 기록 뒤에 `addInitScript`로 갈아 끼운다. 공유 창 없음은 `Navigator.prototype`에서 `share`·`canShare`를 지운다. 복사 실패는 `writeText`가 `NotAllowedError`로 거절하고 `execCommand`가 `false`다.
+- (#291) "지금 복사 문구 그대로"·"지금의 복사 실패 문구"는 글자로 보지 않고, 새로 연 페이지에서 링크 "복사"가 같은 조건에서 띄운 글과 같은지 본다. 토스트가 시트 DOM 안에 있는지는 보지 않는다(페이지의 `role=status`·`alert`).
 - 원칙 검사(48px)는 보이는 입력칸을 모두 잰다. 기기 선택기용 숨은 `input`은 크기 0이거나 `aria-hidden` 안이거나 보이지 않아야 걸리지 않는다.
 
 ## 변경 기록 (acceptance-change)

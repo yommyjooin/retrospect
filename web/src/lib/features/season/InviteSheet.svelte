@@ -1,19 +1,21 @@
 <!--
   초대 시트(flows 0-15, flow-04-season.md 5-1·5-2, a4-season #14). 세 입구(만든 직후, 시즌 주인 머리 공유, 관리 "초대 링크 보내기")가 같은 시트다.
-  링크 상자 + 복사 → 카카오톡으로 보내기 → 초대 코드 + 복사. 사람 수·답 수를 보이지 않는다(12-04 Q2-5).
-  카카오톡 버튼은 기기 공유 창을 연다(카카오 SDK는 앱 키가 필요해 아직 없다, #171 남은 것). 공유 창이 없으면 링크를 복사한다.
+  위에서 아래로 안내 문장 → 링크 상자 + 복사 → 초대 코드 + 복사 → 맨 아래 가로 전체 주 버튼 "공유하기". 사람 수·답 수를 보이지 않는다(12-04 Q2-5).
+  "공유하기"는 기기 공유 창을 연다(마당 머리 공유와 같은 shareInvite). 공유 창이 없으면 주소를 복사하고 링크 복사와 같은 토스트를 띄운다.
+  사용자가 공유 창을 닫으면('cancelled') 아무것도 띄우지 않는다. 카카오 SDK·카카오톡 전용 버튼은 없다(#291).
   복사 알림은 시트 안 토스트(시트 밖 알림은 시트가 열린 동안 가려진다).
 -->
 <script lang="ts">
-	import { getPlatform } from '#lib/platform/index.js';
-	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+		import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import { copyText, inviteLink } from './copy';
+	import { copyText } from './copy';
 	import { inviteMessages as m } from './owner-messages';
+	import { inviteUrl, shareInvite } from './share';
 
 	let { code, onclose }: { code: string; onclose: () => void } = $props();
 
-	const link = $derived(inviteLink(code));
+	const link = $derived(inviteUrl(location.origin, code));
 	const shownLink = $derived(link.replace(/^https?:\/\//, ''));
 
 	let toast = $state<{ text: string; key: number } | null>(null);
@@ -25,8 +27,8 @@
 		notice((await copyText(text)) ? done : m.copyFailed);
 	}
 
-	async function kakao() {
-		const res = await (await getPlatform()).share.share({ text: m.shareText, url: link });
+	async function share() {
+		const res = await shareInvite(code, m.shareText);
 		if (res === 'copied') notice(m.linkCopied);
 		else if (res === 'failed') notice(m.copyFailed);
 	}
@@ -42,7 +44,6 @@
 				>복사</button
 			>
 		</div>
-		<button type="button" class="btn kakao" onclick={kakao}>{m.kakao}</button>
 		<div class="coderow">
 			<span class="codekey">{m.codeLabel}</span>
 			<span class="code">{code}</span>
@@ -50,6 +51,9 @@
 				>복사</button
 			>
 		</div>
+		<button type="button" class="btn primary share" onclick={share}>
+			<PixelIcon glyph="share" />{m.share}
+		</button>
 	</div>
 	<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
 </Sheet>
@@ -108,9 +112,12 @@
 	.btn.sm {
 		min-width: 64px;
 	}
-	.btn.kakao {
+	.btn.primary {
+		background: var(--cta);
+		color: var(--cta-ink);
+	}
+	.btn.share {
 		width: 100%;
-		background: #fee500;
-		color: var(--ink);
+		gap: 8px;
 	}
 </style>

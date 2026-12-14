@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inviteUrl } from './invite';
+import { inviteUrl } from './share';
 
 describe('초대 주소', () => {
 	it('앱 주소 + /i/{코드}', () => {

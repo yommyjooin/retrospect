@@ -20,6 +20,7 @@ export type {
 	LoadFailure,
 	ViewerResult
 } from './invite';
+export { inviteUrl, shareInvite } from './share';
 export { default as LinkError } from './LinkError.svelte';
 export { default as CodeEntry } from './CodeEntry.svelte';
 // 흐름 04(#171): 시즌 만들기, 초대 시트, 시즌 주인 머리, 시즌 관리
