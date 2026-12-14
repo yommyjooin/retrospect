@@ -10,6 +10,7 @@
   - PM 판단: ⑤b는 요청 뒤 남이 읽는 글이 바뀌는 요청만 막는다. 보이는 답의 `{"body", "is_private": true}`(Q3-12)는 받는다. 이유: 이 요청은 나만 보기 다음에 저장을 보낸 것과 결과가 같고, 두 요청은 이미 받는다. planner가 찾은 흐름 충돌을 이 판단으로 풀었다.
   - 오류 코드를 두 개로 나눴다(`question_archived`, `question_deleted`). 새 SQL, 새 잠금, 마이그레이션은 없다.
   - db-reviewer는 설계 메모를 승인했다. 읽는 값은 시즌 `FOR KEY SHARE` 뒤 별도 문장에서 읽어 커밋된 값이다. 교착할 경로가 없다. 인덱스는 필요 없다.
-- **남은 일**: QA(qa-reviewer). 대표 머지 승인 뒤 #380 → #381 → 구현 PR을 연달아 머지한다. 화면 표시는 세션 H(#360) 또는 새 이슈에서 한다. 후속 #377(`loadtest/seed.py` 아이콘 열 실패).
+- **QA**: qa-reviewer 통과(12-15). 인수 테스트 전체 `8040 passed, 13 skipped`. 손으로 만든 뮤턴트 6개 모두 잡힘. 닫기 → 다시 열기 → 다시 닫기, 보관 → 다시 보이기 → 다시 보관을 손으로 돌려 확인. 권고 3개: 경합 테스트 후속 이슈, diary 계약 Q-322c 칸 옛 문장(고침), overview 문장(고침).
+- **남은 일**: 대표 머지 승인 뒤 #380 → #381 → 구현 PR을 연달아 머지한다. 화면 표시는 세션 H(#360) 또는 새 이슈에서 한다. 후속 #377(`loadtest/seed.py` 아이콘 열 실패).
 - **막힌 것**: 없음.
 - **다음 시작점**: `server/app/features/answers/service.py` `update_answer`(⑤a·⑤b). 테스트 실행: `TEST_DATABASE_URL=postgresql+asyncpg://yejinjang@localhost:5432/retro353impl_test uv run pytest -n 2 tests/acceptance/test_answers_patch_*.py tests/acceptance/test_season_manage_close.py`.
