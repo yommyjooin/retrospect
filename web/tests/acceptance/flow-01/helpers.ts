@@ -38,10 +38,56 @@ export const requestCode = (p: Page) => p.getByRole('button', { name: /^인증�
 export const otpField = (p: Page) => p.locator('input[autocomplete="one-time-code"]');
 export const resend = (p: Page) =>
 	p.getByRole('button', { name: /다시 받기/ }).or(p.getByRole('link', { name: /다시 받기/ }));
+/** 0:00 뒤에만 나타나는 다시 받기 버튼의 이름(flows 4 화면 순서 3, 12-11 #290) */
+export const RESEND_LABEL = '인증번호 다시 받기';
+/** 12-06 8차 15: 0:00 칸 오류 */
+export const EXPIRED_LINE = '인증번호를 다시 받아 주세요.';
+/** "번호 고치기" 버튼·링크. 12-11 #290으로 없앴다. 없음을 보는 데만 쓴다 */
 export const fixNumber = (p: Page) =>
 	p
 		.getByRole('button', { name: '번호 고치기', exact: true })
 		.or(p.getByRole('link', { name: '번호 고치기', exact: true }));
+/** "번호 고치기"라는 글이 든 보이는 요소(버튼·링크·상황 문구 줄 꼬리 모두) */
+export const fixNumberText = (p: Page) => p.getByText('번호 고치기').filter({ visible: true });
+/** 인증번호 단계 머리 ←(12-11 #290). 읽는 이름은 docs/content/otp-header-back-copy.md "정함" */
+export const backToPhone = (p: Page) => p.getByRole('button', { name: '번호 입력으로 돌아가기', exact: true });
+
+/** start에 포커스를 두고 Tab을 count번 눌러, 포커스가 간 요소마다 aria-label과 글을 모은다 */
+export async function tabStops(page: Page, start: Locator, count = 12): Promise<string[]> {
+	await start.focus();
+	const out: string[] = [];
+	for (let i = 0; i < count; i += 1) {
+		await page.keyboard.press('Tab');
+		out.push(
+			await page.evaluate(() => {
+				const el = document.activeElement;
+				if (!el || el === document.body) return '';
+				return `${el.getAttribute('aria-label') ?? ''} ${(el.textContent ?? '').trim()}`;
+			})
+		);
+	}
+	return out;
+}
+
+/** 다시 받기 숨김(flows 4 "다시 받기와 머리 ←" 상태 이름): 버튼·링크가 접근성 트리에 없고, 보이는 글도 없고, 탭 순서에도 없다.
+ * 꺼진 버튼("다시 받기 0:42")도 없어야 한다. */
+export async function expectResendHidden(page: Page, where: string): Promise<void> {
+	await expect(resend(page), `${where}: 다시 받기 버튼·링크 없음`).toHaveCount(0);
+	await expect(page.getByText(/다시 받기/).filter({ visible: true }), `${where}: "다시 받기" 글 없음`).toHaveCount(0);
+	const stops = await tabStops(page, otpField(page));
+	expect(
+		stops.filter((s) => s.includes('다시 받기')),
+		`${where}: 탭 순서에 다시 받기 없음`
+	).toEqual([]);
+}
+
+/** 다시 받기 보임: 누를 수 있는 버튼 "인증번호 다시 받기" 하나 */
+export async function expectResendShown(page: Page, where: string): Promise<void> {
+	const b = page.getByRole('button', { name: RESEND_LABEL, exact: true });
+	await expect(b, `${where}: "${RESEND_LABEL}" 버튼`).toHaveCount(1);
+	await expect(b, `${where}: 보임`).toBeVisible();
+	await expect(b, `${where}: 켜짐`).toBeEnabled();
+}
 export const nicknameField = (p: Page) => p.getByLabel('닉네임', { exact: true });
 export const nicknameConfirm = (p: Page) =>
 	p.getByRole('button', { name: '이 이름으로 남기기', exact: true });

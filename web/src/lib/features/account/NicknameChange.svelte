@@ -25,7 +25,7 @@
 	import Field from '#lib/ui/Field.svelte';
 	import InlineNote from '#lib/ui/InlineNote.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import BackHead from '#lib/ui/BackHead.svelte';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { setMoreHandoff } from './handoff';
@@ -218,11 +218,7 @@
 </script>
 
 <main class="screen surface-paper">
-	<header class="gh">
-		<button type="button" class="icon" aria-label={m.change.closeAria} onclick={close}>
-			<PixelIcon glyph="back" />
-		</button>
-	</header>
+	<BackHead label={m.change.closeAria} onclick={close} />
 	<ScreenHead title={m.change.title} {line} />
 	<form class="form" {onsubmit} novalidate aria-busy={loading}>
 		<Field
@@ -291,23 +287,6 @@
 		padding: 0 var(--pad) 48px;
 		background: var(--paper);
 		color: var(--tx);
-	}
-	.gh {
-		display: flex;
-		align-items: center;
-		min-height: 56px;
-		margin: 0 calc(12px - var(--pad));
-	}
-	.icon {
-		width: 48px;
-		height: 48px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		background: none;
-		color: var(--tx);
-		cursor: pointer;
 	}
 	.form {
 		display: flex;

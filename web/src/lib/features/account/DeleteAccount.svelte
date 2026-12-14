@@ -2,7 +2,7 @@
   계정 삭제(flows 12 "계정 삭제 흐름", 계약 accounts-delete.md). 바로 삭제: 인증번호 6자리가 차면 저절로 확인되고 그때 지워진다(12-06 6차).
   1 지울 것 미리 보기: 지워지는 것, 함께 지워지는 시즌, 주인 없이 남는 시즌, 되돌릴 수 없다는 한 줄. 내 답 개수는 숫자로 보이지 않는다.
     주 "인증번호 받기" + 보조 "그만두기". 마지막에 따로 누르는 지우기 버튼은 없다.
-  2 인증번호: 번호는 계정 번호라 "번호 고치기"가 없다. 3:00, 다시 받기 60초. 받기 503이어도 이 화면(상황 문구만 다름, 12-06 12차).
+  2 인증번호: 번호는 계정 번호라 번호 단계가 없고 머리 ←는 미리 보기로 간다. 3:00, 다시 받기는 0:00 뒤에만 나타난다(12-11 #290). 받기 503이어도 이 화면(상황 문구만 다름, 12-06 12차).
     확인 503이면 칸 값 그대로 + "아직 아무것도 지워지지 않았어요." + "다시 확인"(누를 때만, 12-07). 429는 기다림(role=status).
   3 끝: 이 기기는 로그아웃 상태로 웹 첫 주소 + 토스트(여는 쪽 ondone).
   카카오 계정(#30, flows 12 "카카오 계정의 다시 확인"): 미리 보기 한 줄은 previewLineKakao, "인증번호 받기" 대신 KakaoDeleteConfirm("카카오로 확인하기"),
@@ -13,7 +13,7 @@
 	import { tick } from 'svelte';
 	import { markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import BackHead from '#lib/ui/BackHead.svelte';
 	import { commonMessages, failureLine, waitMessages } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
 	import Countdown from '#lib/ui/time/Countdown.svelte';
@@ -21,7 +21,6 @@
 	import Toast from '#lib/ui/Toast.svelte';
 	import {
 		CODE_EXPIRES_SEC,
-		CODE_RESEND_SEC,
 		confirmDelete,
 		loadPreview,
 		requestDeleteCode,
@@ -108,10 +107,7 @@
 		busy = false;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
-			startTimers(
-				res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC,
-				res.kind === 'sent' ? res.resendAfter : CODE_RESEND_SEC
-			);
+			startTimers(res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC);
 			view = 'code';
 			await tick();
 			body?.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')?.focus();
@@ -127,8 +123,8 @@
 	let otp = $state('');
 	let otpError = $state('');
 	let expires = $state<Deadline | null>(null);
-	let resendAt = $state<Deadline | null>(null);
-	let resendReady = $state(false);
+	/** 다시 받기는 남은 시간이 0:00이 된 뒤에만 그린다(12-11 #290 (b)) */
+	let resendShown = $state(false);
 	let otpWait = $state<{ wait: Wait; deadline: Deadline | null } | null>(null);
 	/** 확인 503 뒤에만 "다시 확인"(12-07) */
 	let canConfirmAgain = $state(false);
@@ -142,14 +138,13 @@
 
 	function stopTimers() {
 		expires?.stop();
-		resendAt?.stop();
 		otpWait?.deadline?.stop();
 		getWait?.deadline?.stop();
 	}
 
-	function startTimers(expiresIn: number, resendAfter: number) {
+	/** 서버의 resend_after(60초)는 화면에서 쓰지 않는다(12-11 #290) */
+	function startTimers(expiresIn: number) {
 		expires?.stop();
-		resendAt?.stop();
 		otp = '';
 		otpError = '';
 		otpWait = null;
@@ -157,8 +152,7 @@
 		notDeleted = false;
 		lastTried = '';
 		expires = startDeadline(expiresIn);
-		resendAt = startDeadline(resendAfter);
-		resendReady = false;
+		resendShown = false;
 	}
 
 	$effect(() => {
@@ -169,15 +163,9 @@
 				otpError = m.expired;
 				canConfirmAgain = false;
 				notDeleted = false;
+				// 0:00: 칸 오류와 다시 받기가 같은 때 나타난다
+				resendShown = true;
 			}
-		});
-	});
-
-	$effect(() => {
-		const d = resendAt;
-		if (!d) return;
-		return d.onExpire(() => {
-			if (resendAt === d) resendReady = true;
 		});
 	});
 
@@ -237,7 +225,7 @@
 	}
 
 	async function resend() {
-		if (busy || !resendReady || locked) return;
+		if (busy || !resendShown || locked) return;
 		busy = true;
 		// 앞 확인의 문장은 비운다: 받기 오류와 503 꼬리표가 같이 뜨지 않게
 		otpError = '';
@@ -248,10 +236,7 @@
 		busy = false;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
-			startTimers(
-				res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC,
-				res.kind === 'sent' ? res.resendAfter : CODE_RESEND_SEC
-			);
+			startTimers(res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC);
 			if (res.kind === 'sent') notice(m.resent);
 			await tick();
 			body?.querySelector<HTMLInputElement>('input[autocomplete="one-time-code"]')?.focus();
@@ -270,11 +255,7 @@
 	class:surface-theme={view === 'code'}
 	bind:this={body}
 >
-	<header class="gh">
-		<button type="button" class="icon" aria-label={m.back} onclick={onquit}>
-			<PixelIcon glyph="back" />
-		</button>
-	</header>
+	<BackHead label={m.back} onclick={onquit} />
 	{#if view === 'loading'}
 		<p class="lead" role="status">{m.loading}</p>
 	{:else if view === 'load_failed'}
@@ -352,19 +333,14 @@
 			{#if expires}
 				<p class="meta">{m.remaining} <Countdown deadline={expires} /></p>
 			{/if}
-			<button
-				type="button"
-				class="btn line sm"
-				disabled={!resendReady || locked || otpWait !== null || busy}
-				onclick={resend}
-			>
-				{#if resendReady}
-					{m.resend}
-				{:else}
-					{m.resendWaiting}
-					{#if resendAt}<Countdown deadline={resendAt} />{/if}
-				{/if}
-			</button>
+			{#if resendShown}
+				<button
+					type="button"
+					class="btn line sm"
+					disabled={locked || otpWait !== null || busy}
+					onclick={resend}>{m.resend}</button
+				>
+			{/if}
 		</div>
 		{#if otpWait}
 			<p class="wait" role="status">{waitText(otpWait.wait)}</p>
@@ -405,23 +381,6 @@
 	.surface-theme .btn.line.reverify {
 		/* 시안 .reverify margin-top 10px, 화면 gap 안에서 맞춘다 */
 		margin-top: calc(10px - var(--gap));
-	}
-	.gh {
-		display: flex;
-		align-items: center;
-		min-height: 56px;
-		margin: 0 calc(12px - var(--pad));
-	}
-	.icon {
-		width: 48px;
-		height: 48px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		background: none;
-		color: var(--tx);
-		cursor: pointer;
 	}
 	.center {
 		display: flex;

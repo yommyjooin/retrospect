@@ -2,6 +2,8 @@
 // → 204면 로그아웃 상태로 웹 첫 주소 + 토스트. 마지막 "지우기" 버튼 없음(확인 503 뒤 "다시 확인"만 예외).
 // 명세: flows 12 "계정 삭제 흐름"(화면 순서·분기표·빈 상태/로딩/오류), 4절 "`503` 받기 규칙"·"확인 `503` 규칙"·"429를 나누는 규칙",
 // 0-13(인증번호 입력 상황 문구), 계약 accounts-delete.md(미리 보기 모양, 204·400·429·503), auth.md(GET /auth/me 가린 번호).
+// 12-11 #290: 다시 받기는 남은 시간 0:00 전에는 없고 0:00에 "인증번호 다시 받기"로 나타난다(flows 12 화면 순서 2·분기표,
+// flows 4 "다시 받기와 머리 ←" 다시 받기 표). 받기 503 뒤도 같다(❓Q4-290a 추천 A). "번호 고치기"는 글로도 없다.
 import { expect, test, type Page } from '@playwright/test';
 import { findSmallText, findSmallTouchTargets } from '../../e2e/principles';
 import { installApi, type FakeApi, type FakeApiOptions } from '../flow-04/fake-api';
@@ -15,6 +17,7 @@ import {
 	resend,
 	visibleText
 } from '../flow-04/helpers';
+import { EXPIRED_LINE, expectResendHidden, expectResendShown, fixNumberText } from '../flow-01/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -116,8 +119,10 @@ test.describe('code step', () => {
 		expect(api.callsTo('POST /me/delete/otp')).toHaveLength(1);
 		await expect(page.getByText(MASKED, { exact: false }).first()).toBeVisible();
 		await expect(fixNumber(page)).toHaveCount(0);
+		await expect(fixNumberText(page)).toHaveCount(0);
 		await expect(otpField(page)).toBeFocused();
-		await expect(resend(page).first()).toBeDisabled();
+		// 다시 받기 숨김(12-11 #290). 꺼진 버튼도 없다
+		await expect(resend(page)).toHaveCount(0);
 		// 번호 전체는 어디에도 없다(가린 번호만)
 		expect(await visibleText(page)).not.toMatch(/010-?\d{4}-?\d{4}/);
 		await expect(deleteLikeButtons(page)).toHaveCount(0);
@@ -142,7 +147,8 @@ test.describe('code step', () => {
 		await expect(otpField(page)).toBeEditable();
 		await expect(page.getByText(SEND_503_LINE, { exact: false })).toBeVisible();
 		await expect(fixNumber(page)).toHaveCount(0);
-		await expect(resend(page).first()).toBeDisabled();
+		await expect(fixNumberText(page)).toHaveCount(0);
+		await expect(resend(page)).toHaveCount(0);
 		// 꼬리표 없음, 자동 재시도 없음
 		await expect(alertWith(page)).toHaveCount(0);
 		await page.waitForTimeout(1500);
@@ -247,4 +253,112 @@ test('preview_and_code_step_meet_touch_text_and_no_placeholder_rules', async ({ 
 		expect(await findSmallText(page), `${screen}: 13px 미만`).toEqual([]);
 		expect(await placeholderCount(page), `${screen}: 자리표시자`).toBe(0);
 	}
+});
+
+// --- 12-11 #290: 다시 받기는 0:00 뒤에만 ---
+// 시계는 installApi 기본(NOW에 두고 흐름). fastForward로 당긴다.
+test.describe('resend appears only after 0:00 (12-11 #290)', () => {
+	async function toCodeStepWithClock(page: Page, send503 = false): Promise<FakeApi> {
+		const api = await installApi(page, {
+			loggedIn: true,
+			deletePreview: PREVIEW
+		});
+		await page.goto('/more/delete');
+		await expect(getCode(page)).toBeVisible();
+		if (send503)
+			api.on('POST /me/delete/otp', () => ({
+				status: 503,
+				body: { error: 'unavailable' }
+			}));
+		await getCode(page).click();
+		await expect(otpField(page)).toBeVisible();
+		return api;
+	}
+
+	test('delete_code_step_keeps_resend_hidden_at_2_59_1_59_and_just_before_0_00', async ({ page }) => {
+		const api = await toCodeStepWithClock(page);
+		await page.clock.runFor(1_000);
+		await expectResendHidden(page, '2:59');
+		await page.clock.fastForward(60_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '1:59');
+		await page.clock.fastForward(117_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '0:01');
+		await expect(page.getByRole('alert').filter({ hasText: exactly(EXPIRED_LINE) })).toHaveCount(0);
+		expect(api.callsTo('POST /me/delete/otp')).toHaveLength(1);
+	});
+
+	test('delete_at_0_00_resend_appears_enabled_with_the_field_error_and_nothing_is_deleted', async ({ page }) => {
+		const api = await toCodeStepWithClock(page);
+		await page.clock.fastForward(181_000);
+		await expect(page.getByRole('alert').filter({ hasText: exactly(EXPIRED_LINE) })).toBeVisible();
+		await expectResendShown(page, '계정 삭제 0:00');
+		expect(api.callsTo('POST /me/delete')).toHaveLength(0);
+		expect(api.loggedIn).toBe(true);
+	});
+
+	test('delete_resend_at_0_00_requests_again_empties_the_field_and_hides_resend_until_the_next_0_00', async ({
+		page
+	}) => {
+		const api = await toCodeStepWithClock(page);
+		await otpField(page).pressSequentially('123');
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
+		await resend(page).first().click();
+		await expect.poll(() => api.callsTo('POST /me/delete/otp').length).toBe(2);
+		await expect(otpField(page)).toHaveValue('');
+		await expect(page.getByRole('alert').filter({ hasText: exactly(EXPIRED_LINE) })).toHaveCount(0);
+		await expectResendHidden(page, '다시 받은 뒤');
+		await page.clock.fastForward(61_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '다시 받고 61초');
+		await page.clock.fastForward(116_000);
+		await page.clock.runFor(500);
+		await expect(page.getByRole('alert').filter({ hasText: exactly(EXPIRED_LINE) })).toHaveCount(0);
+		await page.clock.fastForward(2_500);
+		await expectResendShown(page, '두 번째 0:00');
+		expect(api.callsTo('POST /me/delete')).toHaveLength(0);
+	});
+
+	test('delete_send_503_keeps_resend_hidden_until_0_00', async ({ page }) => {
+		const api = await toCodeStepWithClock(page, true);
+		await expect(page.getByText(SEND_503_LINE, { exact: false })).toBeVisible();
+		await expectResendHidden(page, '받기 503 직후');
+		await page.clock.fastForward(61_000);
+		await page.clock.runFor(500);
+		await expectResendHidden(page, '받기 503 뒤 61초');
+		await page.clock.fastForward(119_500);
+		await expectResendShown(page, '받기 503 뒤 0:00');
+		expect(api.callsTo('POST /me/delete/otp')).toHaveLength(1);
+	});
+
+	// ❓Q4-290c 추천 A: 보인 뒤의 429는 꺼진 채 보인다(flows 12 분기표 "다시 받기가 429")
+	test('delete_resend_429_after_0_00_keeps_resend_visible_but_off', async ({ page }) => {
+		const api = await toCodeStepWithClock(page);
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
+		api.on('POST /me/delete/otp', () => ({
+			status: 429,
+			body: { error: 'too_many_requests' },
+			headers: { 'retry-after': '42' }
+		}));
+		await resend(page).first().click();
+		await expect(
+			page.getByText('같은 번호로는 잠시 후에 다시 받아 주세요.', {
+				exact: true
+			})
+		).toBeVisible();
+		await expect(resend(page).first()).toBeVisible();
+		await expect(resend(page).first()).toBeDisabled();
+	});
+
+	test('delete_code_step_never_shows_fix_number_before_or_after_0_00', async ({ page }) => {
+		await toCodeStepWithClock(page);
+		await expect(fixNumberText(page)).toHaveCount(0);
+		await page.clock.fastForward(181_000);
+		await expectResendShown(page, '0:00');
+		await expect(fixNumber(page)).toHaveCount(0);
+		await expect(fixNumberText(page)).toHaveCount(0);
+	});
 });

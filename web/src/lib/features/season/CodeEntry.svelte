@@ -13,6 +13,7 @@
 <script lang="ts">
 	import { goto, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import BackButton from '#lib/ui/BackButton.svelte';
 	import BoxedInput from '#lib/ui/BoxedInput.svelte';
 	import { commonMessages, failureLine, type LoadFailure } from '#lib/ui/messages.js';
 	import ScreenHead from '#lib/ui/ScreenHead.svelte';
@@ -72,11 +73,7 @@
 
 <main class="screen surface-paper">
 	{#if onback}
-		<button type="button" class="back" aria-label={messages.back} onclick={onback}>
-			<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"
-				><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="3" /></svg
-			>
-		</button>
+		<div class="backrow"><BackButton label={messages.back} onclick={onback} /></div>
 	{/if}
 	<ScreenHead title={messages.codeTitle} />
 	<form class="form" onsubmit={submit} novalidate>
@@ -118,19 +115,10 @@
 		background: var(--paper);
 		color: var(--tx);
 	}
-	/* ←: 누르는 영역 48×48, 화면 위 가장자리에 붙인다(시안 5번) */
-	.back {
-		align-self: flex-start;
-		width: 48px;
-		height: 48px;
-		margin: -32px 0 -16px -12px;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		border: 0;
-		background: none;
+	/* ←: 화면 위 가장자리에 붙인다(시안 5번). 버튼 모양은 ui/BackButton */
+	.backrow {
+		margin: -32px 0 -16px;
 		color: var(--ink);
-		cursor: pointer;
 	}
 	.form {
 		display: flex;

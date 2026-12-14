@@ -36,15 +36,15 @@ export const messages = {
 	otpTitle: '문자로 온 6자리를 적어 주세요',
 	otpSentTo: (masked: string) => `${masked}로 보냈어요`,
 	otpLabel: '인증번호',
-	/** 21(12-06 12차 B): 받기 503 뒤 상황 문구 줄. 뒤에 " · 번호 고치기" */
+	/** 21(12-06 12차 B): 받기 503 뒤 상황 문구 줄. 뒤의 " · 번호 고치기"는 12-11 #290으로 없앴다 */
 	otpCouldNotSend: (masked: string) => `${masked}로 문자를 보내지 못했을 수 있어요`,
-	fixNumber: '번호 고치기',
+	/** 인증번호 단계 머리 ←의 읽는 이름(#290, docs/content/otp-header-back-copy.md) */
+	otpBackAria: '번호 입력으로 돌아가기',
 	/** 50: 확인 503(12-07 1차 1-B). 칸 아래 alert, 칸은 틀림 표시 없음 */
 	verifyDown: '인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요.',
 	/** 51: 확인 503 뒤 보조 버튼 */
 	confirmAgain: '다시 확인',
 	remaining: '남은 시간',
-	resendWaiting: '다시 받기',
 	resend: '인증번호 다시 받기',
 	/** 22: 다시 받기 뒤 토스트 */
 	resent: '인증번호를 다시 보냈어요',

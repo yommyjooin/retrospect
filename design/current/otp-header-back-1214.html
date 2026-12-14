@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>인증번호 단계 머리 ← 시안 (#290)</title>
+<style>
+
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== proto-yard 추가분에서 이 흐름에 쓰는 것만 그대로 옮김 (a4-base 값은 덮어쓰지 않는다) ===== */
+[hidden]{display:none!important}
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+button{font-family:inherit;cursor:pointer}
+input,textarea{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none;word-break:keep-all}
+.phone{--sb:44px}
+.phone>.status{height:var(--sb);position:relative;z-index:1}
+.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
+.ptoast.on{opacity:1;transform:none}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.theme-fir{--cta-soft:#FFF4CF}
+.theme-night{--cta-soft:#FFE9D2}
+/* ===== a4-participant · final에서 옮긴 조각 (로그인 #4·#5, 불러오는 중·링크 오류 #1, final 1-1·1-2·3-3) ===== */
+/* 12-05 글자 규칙: 브랜드 한 줄은 픽셀 글자(--t-pixel) */
+.kick{display:block;font:var(--t-pixel);color:var(--on-bg-sub);margin-bottom:6px}
+.brand::after{content:var(--brand-name)}
+/* 제목 아래 한 줄(믿음·가치·상황 문구) = 본문 16 보조색 하나 (12-05 확정) */
+.lead,.hd .sub{font:var(--t-body);color:var(--tx-sub)}
+.lead b{font-weight:700}
+/* 흐름 화면 제목 = 화면 제목(간판체 26, 12-05 확정 A). 테마 바탕 위에만 먹 그림자 */
+.h2{font:var(--t-screen);letter-spacing:0;color:var(--tx);text-shadow:var(--title-shadow)}
+.hd{flex:none;padding:2px var(--pad) 8px}
+.htitle.s{font:var(--t-screen)}
+.center{display:flex;flex-direction:column;align-items:center;text-align:center}
+.top .ttl{text-align:left}
+.flab{display:block;font:var(--t-label);color:var(--tx);margin:20px 0 8px}
+.field{height:56px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);display:flex;align-items:center;padding:0 16px;font:var(--t-input);letter-spacing:0;box-shadow:0 0 0 3px var(--cta)}
+.otp{display:flex;gap:8px;margin-top:20px}
+.otp span{width:50px;height:60px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;font:var(--t-code);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
+.otp span.cur{box-shadow:0 0 0 3px var(--cta)}
+.otp.err span{background:#FFE8E6}
+.errtag{display:flex;gap:8px;align-items:flex-start;margin-top:14px;background:var(--paper);color:var(--err);border:2px solid var(--ink);border-radius:10px;padding:10px 12px;font:var(--t-error)}
+.errtag svg{flex:none;margin-top:5px}
+/* 남은 시간: 앞말은 본문 보조색, 바뀌는 숫자는 .num(700, 폭 고정) */
+.otprow .meta{font:var(--t-body);color:var(--tx-sub)}
+.timer{color:var(--tx)}
+.linkrow{display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px}
+.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--on-bg);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer;flex:none}
+.sheet h2{font:var(--t-title)}
+.sheet .sx{display:flex;justify-content:space-between;align-items:center}
+.sheet .btn{margin-top:16px}
+.sheet .btn+.btn{margin-top:10px}
+.btn svg{image-rendering:pixelated}
+.cta .btn+.btn{margin-top:10px}
+/* 말하는 이 줄: 닉네임이 들어가므로 픽셀이 아니라 본문체 라벨(700 14). 말풍선 글은 보통 굵기, 이 줄만 굵게 (12-05 확정) */
+.bubble-who,.yintro .who{display:block;font:var(--t-label);color:var(--meta);margin-bottom:2px}
+.banner{flex:none;display:flex;gap:10px;align-items:flex-start;padding:12px var(--pad);background:#FFE8E6;border-bottom:2px solid var(--ink);font:var(--t-body);color:var(--ink)}
+.banner b{font-weight:700;color:var(--err)}
+.banner svg{flex:none;margin-top:5px}
+/* final.md ② 보조 버튼 = 12-04 선택지 2-A: 흰 테두리, 속 비움, 그림자 없음. 종이·시트 위에서는 먹 테두리 + 종이색 */
+.btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none;height:52px}
+.paper .btn.line,.sheet .btn.line,.card .btn.line{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.btn.line.sm{height:48px;width:auto;padding:0 16px;font:var(--t-button-s)}
+.btn.line:active{transform:translateY(2px);box-shadow:none}
+.loadscr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
+.loadscr p{font:var(--t-title)}
+
+/* 입력칸: 원본 .field(종이·먹 테두리·20px)를 진짜 입력칸으로. 강조 고리는 포커스일 때만 */
+input.field{width:100%;font-family:var(--f-body);box-shadow:none;outline:none}
+input.field:focus{box-shadow:0 0 0 3px var(--cta)}
+input.field[aria-invalid="true"]{background:#FFE8E6}
+.otpw{position:relative;width:max-content;margin-top:20px}
+.otpw .otp{margin-top:0}
+.otpin{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text}
+/* 화면 목록 전용: 기기 키보드 자리(336px = 글자판 291 + 추천 줄 45, 그림만) */
+.kbd{flex:none;height:336px;background:#D1D5DB;border-top:1px solid #9CA3AF;display:flex;flex-direction:column;gap:10px;padding:0 4px 30px;position:relative;z-index:2}
+.kbd .kbs{height:45px;margin:0 -4px;background:#E5E7EB;border-bottom:1px solid #C4C8CF}
+.kbd .kr{display:flex;gap:6px;justify-content:center}
+.kbd .kr i{width:32px;height:42px;border-radius:5px;background:#FFFFFF;box-shadow:0 1px 0 #8A8F98}
+.kbd .kr i.w{width:180px}.kbd .kr i.m{width:44px;background:#AEB3BC}
+/* 오류 자리의 기다림 글(짧은 429). 12-05 정책으로 칸 아래 형식 도움말은 없다 */
+/* 기다림은 오류 크기(14/1.6) 보통 굵기 + 본색(12-05 글자 규칙) */
+.fhelp{margin-top:8px;font:400 var(--fs-2)/var(--lh-body) var(--f-body);color:var(--tx)}
+/* 꺼진 버튼: 속 비움 + 점선 테두리 + 보조 글자색. 남은 초는 본문체 .num(숫자 폭 고정, 12-05) */
+.btn[disabled]{background:none;border:2px dashed var(--on-bg-sub);color:var(--on-bg-sub);box-shadow:none;transform:none;cursor:default}
+.paper .btn[disabled],.sheet .btn[disabled]{border-color:var(--meta);color:var(--meta)}
+.cd{font-variant-numeric:tabular-nums}
+.otprow{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:14px}
+.otprow .btn{flex:none;margin:0}
+/* 긴 제한(1시간·하루·잠금): 오류가 아니라 기다림. 빨간 글 대신 먹 글 + 모래시계 */
+.errtag.wait{color:var(--ink);font-weight:400}
+.errtag.wait b{font-weight:700}
+/* 링크 화면 둘(연결 끊김 / 링크가 잘못됨) */
+.bad .h2{margin-top:4px}
+.cta .hint{font:var(--t-body);color:var(--tx-sub);text-align:center;margin-top:12px}
+/* 화면 목록(정지 화면) */
+.doc{width:min(1100px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
+.doc h2{font:700 19px/1.4 var(--f-body);color:#FFFFFF;margin:24px 0 6px}
+.doc p{margin-top:4px}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1720px}
+.grp{flex-basis:100%;font:700 17px/1.4 var(--f-body);color:#FFFFFF;border-bottom:2px solid #5A5866;padding:18px 0 6px}
+.grp small{font:400 14px var(--f-body);color:#D2CEDB;margin-left:8px}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:700 15px/1.4 var(--f-body);color:#FFFFFF}
+.shot>.note{font-size:14px;line-height:1.55;color:#D2CEDB}
+/* 12-06 12차: 초대 코드 칸 = 4칸 + 고정 "-" + 4칸(흐름 04 안 A). 실제 input은 하나(투명, 칸 위에 겹침), 칸은 그림. "-"는 칸이 그린 글자라 칠 자리가 없다 */
+.codew{position:relative;width:100%}
+.codein{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;background:transparent;color:transparent;caret-color:transparent;font-size:16px;cursor:text;z-index:1}
+.cbox{display:flex;align-items:center;gap:6px}
+.cbox span{flex:1;min-width:0;height:56px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:10px;font:700 22px/1 var(--f-body);font-variant-numeric:tabular-nums;box-shadow:0 3px 0 var(--ink)}
+.codew:focus-within .cbox span.cur{box-shadow:0 0 0 3px var(--cta)}
+.cdash{flex:none;width:18px;text-align:center;font:700 22px/1 var(--f-body);font-style:normal;color:var(--on-bg)}
+.doc code{font-size:14px;color:#FFFFFF}
+.shot.w360,.shot.w360 .phone{width:360px}
+.pair{display:flex;gap:28px;flex-wrap:wrap;justify-content:center}
+
+/* ===== 머리 ← 한 부품 (BackHead): 시트 단계 머리와 화면 머리가 같은 값 =====
+   ← 줄 = 높이 48 · 버튼 48x48(누르는 영역) · 그림 PixelIcon back 21x21(7칸 x 3px) · currentColor, 그림자 없음.
+   위치: 왼쪽 가장자리, 버튼 왼쪽을 -12px 당겨 그림이 안쪽 여백(20px) 선에 놓인다. 제목은 그 줄 아래. */
+.bh{display:flex;align-items:center;height:48px;margin:0 0 4px -12px}
+.bh .back{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.bh .back:focus-visible{outline:3px solid var(--cta);outline-offset:-3px;border-radius:12px}
+.bh .back svg{width:21px;height:21px}
+.sheet .bh{color:var(--ink)}
+.sheet.step{top:auto;max-height:100%}
+.sheet.step .grip{margin-bottom:4px}
+.sheet h2.st{font:var(--t-title);color:var(--ink)}
+.sheet .lead{margin-top:2px}
+.sheet .otpw{margin-top:16px}
+.sheet .otprow .meta{color:var(--sub)}
+.sheet .otp span{width:calc((100% - 40px)/6);min-width:0}
+.sheet .otpw{width:100%}
+.sheet .flab{color:var(--ink);margin:14px 0 8px}
+.sheet .field{box-shadow:none}
+.sheet .btn.primary{margin-top:16px}
+.scr .bh{margin-top:0}
+.scr{flex:1;min-height:0;padding:0 var(--pad);display:flex;flex-direction:column}
+.scr .h2{margin-top:4px}
+.otpw .otp{width:100%}
+.scr .otpw{width:100%}
+.scr .otp span{width:calc((100% - 40px)/6);min-width:0}
+.btn.line.sm[hidden]{display:none}
+.rowend{min-height:48px}
+</style>
+</head>
+<body>
+<section class="doc" aria-label="설명">
+ <h2>#290 · 인증번호 단계 머리 ← (대표 결정 12-11)</h2>
+ <p>왼쪽 위 ←는 한 부품(BackHead)이다. 시트 단계 머리(A)와 화면 머리(B)가 같은 크기·자리·누르는 영역을 쓴다. "다시 받기"는 남은 시간 3:00이 끝난 뒤에만 나타나고, 그 전에는 없다(꺼진 모양도 없음). 글자 링크 "번호 고치기"는 없다. 설명은 <code>otp-header-back-1214.md</code>.</p>
+</section>
+<main class="board">
+<p class="grp">A · 시트 안 단계 머리 · 390 폭<small>로그인 시트의 인증번호 단계</small></p>
+<section class="shot "><h3>A1 · 남은 시간 있음</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scrim"></div><div class="sheet step" role="dialog" aria-label="로그인"><div class="grip"></div><div class="bh"><button class="back" type="button" aria-label="번호 입력으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h2 class="st">문자로 온 6자리를 적어 주세요</h2><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp" aria-hidden="true"><span>5</span><span>5</span><span>5</span><span class="cur"></span><span></span><span></span></div></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">2:41</span></span></div></div></div><p class="note">다시 받기는 없다(꺼진 모양도 없음). 머리 ← 하나. "번호 고치기" 글자 링크 없음. 6자리가 차면 저절로 확인(확인 버튼 없음).</p></section>
+<section class="shot "><h3>A2 · 0:00 직후</h3><div class="phone theme-night"%s><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scrim"></div><div class="sheet step" role="dialog" aria-label="로그인"><div class="grip"></div><div class="bh"><button class="back" type="button" aria-label="번호 입력으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h2 class="st">문자로 온 6자리를 적어 주세요</h2><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp err" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="errtag" role="alert"><svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 0h1v1H3zM2 1h3v1H2zM2 2h1v1H2zM4 2h1v1H4zM1 3h1v2H1zM5 3h1v2H5zM0 5h7v2H0z" fill="#D7263D"/></svg><span>인증번호를 다시 받아 주세요.</span></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">0:00</span></span><button class="btn line sm" type="button">인증번호 다시 받기</button></div></div></div><p class="note">칸 오류 "인증번호를 다시 받아 주세요."와 함께 "인증번호 다시 받기"가 켜진 모양으로 나타난다.</p></section>
+<section class="shot "><h3>A3 · ← 누른 뒤 번호 입력 단계</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scrim"></div><div class="sheet step" role="dialog" aria-label="로그인"><div class="grip"></div><h2 class="st" style="margin-top:12px">휴대폰 번호를 알려 주세요</h2><p class="lead">번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.</p><label class="flab" for="ph">휴대폰 번호</label><div class="field" id="ph">010-1234-5678</div><button class="btn primary" type="button">인증번호 받기</button></div></div><p class="note">← 누르면 번호 입력으로 돌아온다. 첫 단계라 ←가 없다. 번호 칸에 앞서 적은 번호가 남는다(제안, 흐름에 없으면 빈 칸).</p></section>
+<p class="grp">A · 시트 안 단계 머리 · 360 폭<small>로그인 시트의 인증번호 단계</small></p>
+<section class="shot w360"><h3>A1 · 남은 시간 있음</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scrim"></div><div class="sheet step" role="dialog" aria-label="로그인"><div class="grip"></div><div class="bh"><button class="back" type="button" aria-label="번호 입력으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h2 class="st">문자로 온 6자리를 적어 주세요</h2><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp" aria-hidden="true"><span>5</span><span>5</span><span>5</span><span class="cur"></span><span></span><span></span></div></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">2:41</span></span></div></div></div><p class="note">다시 받기는 없다(꺼진 모양도 없음). 머리 ← 하나. "번호 고치기" 글자 링크 없음. 6자리가 차면 저절로 확인(확인 버튼 없음).</p></section>
+<section class="shot w360"><h3>A2 · 0:00 직후</h3><div class="phone theme-night"%s><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scrim"></div><div class="sheet step" role="dialog" aria-label="로그인"><div class="grip"></div><div class="bh"><button class="back" type="button" aria-label="번호 입력으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h2 class="st">문자로 온 6자리를 적어 주세요</h2><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp err" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="errtag" role="alert"><svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 0h1v1H3zM2 1h3v1H2zM2 2h1v1H2zM4 2h1v1H4zM1 3h1v2H1zM5 3h1v2H5zM0 5h7v2H0z" fill="#D7263D"/></svg><span>인증번호를 다시 받아 주세요.</span></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">0:00</span></span><button class="btn line sm" type="button">인증번호 다시 받기</button></div></div></div><p class="note">칸 오류 "인증번호를 다시 받아 주세요."와 함께 "인증번호 다시 받기"가 켜진 모양으로 나타난다.</p></section>
+<section class="shot w360"><h3>A3 · ← 누른 뒤 번호 입력 단계</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scrim"></div><div class="sheet step" role="dialog" aria-label="로그인"><div class="grip"></div><h2 class="st" style="margin-top:12px">휴대폰 번호를 알려 주세요</h2><p class="lead">번호는 로그인에만 쓰고, 다른 사람에게는 닉네임만 보여요.</p><label class="flab" for="ph">휴대폰 번호</label><div class="field" id="ph">010-1234-5678</div><button class="btn primary" type="button">인증번호 받기</button></div></div><p class="note">← 누르면 번호 입력으로 돌아온다. 첫 단계라 ←가 없다. 번호 칸에 앞서 적은 번호가 남는다(제안, 흐름에 없으면 빈 칸).</p></section>
+<p class="grp">B · 화면 머리 · 390 폭<small>계정 삭제 인증번호 화면(ScreenHead 자리)</small></p>
+<section class="shot "><h3>B1 · 남은 시간 있음</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scr"><div class="bh"><button class="back" type="button" aria-label="이전으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h1 class="h2">문자로 온 6자리를 적어 주세요</h1><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp" aria-hidden="true"><span>5</span><span>5</span><span>5</span><span class="cur"></span><span></span><span></span></div></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">2:41</span></span></div></div></div><p class="note">같은 ←, 같은 자리. 계정 번호는 고정이라 "번호 고치기"는 원래 없었다. 다시 받기 없음.</p></section>
+<section class="shot "><h3>B2 · 0:00 직후</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scr"><div class="bh"><button class="back" type="button" aria-label="이전으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h1 class="h2">문자로 온 6자리를 적어 주세요</h1><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp err" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="errtag" role="alert"><svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 0h1v1H3zM2 1h3v1H2zM2 2h1v1H2zM4 2h1v1H4zM1 3h1v2H1zM5 3h1v2H5zM0 5h7v2H0z" fill="#D7263D"/></svg><span>인증번호를 다시 받아 주세요.</span></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">0:00</span></span><button class="btn line sm" type="button">인증번호 다시 받기</button></div></div></div><p class="note">A2와 같은 오류·다시 받기. ← 누르면 미리 보기 화면으로 간다(이 시안 밖, 흐름 12 2절).</p></section>
+<p class="grp">B · 화면 머리 · 360 폭<small>계정 삭제 인증번호 화면(ScreenHead 자리)</small></p>
+<section class="shot w360"><h3>B1 · 남은 시간 있음</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scr"><div class="bh"><button class="back" type="button" aria-label="이전으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h1 class="h2">문자로 온 6자리를 적어 주세요</h1><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp" aria-hidden="true"><span>5</span><span>5</span><span>5</span><span class="cur"></span><span></span><span></span></div></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">2:41</span></span></div></div></div><p class="note">같은 ←, 같은 자리. 계정 번호는 고정이라 "번호 고치기"는 원래 없었다. 다시 받기 없음.</p></section>
+<section class="shot w360"><h3>B2 · 0:00 직후</h3><div class="phone theme-night"><div class="status" aria-hidden="true"><span>9:41</span><span></span></div><div class="scr"><div class="bh"><button class="back" type="button" aria-label="이전으로 돌아가기"><svg viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M0 3h7v1H0zM3 0h1v1H3zM2 1h1v1H2zM1 2h1v1H1zM1 4h1v1H1zM2 5h1v1H2zM3 6h1v1H3z" fill="currentColor"/></svg></button></div><h1 class="h2">문자로 온 6자리를 적어 주세요</h1><p class="lead">010-****-5678로 보냈어요</p><div class="otpw"><div class="otp err" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div></div><div class="errtag" role="alert"><svg width="14" height="14" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"><path d="M3 0h1v1H3zM2 1h3v1H2zM2 2h1v1H2zM4 2h1v1H4zM1 3h1v2H1zM5 3h1v2H5zM0 5h7v2H0z" fill="#D7263D"/></svg><span>인증번호를 다시 받아 주세요.</span></div><div class="otprow rowend"><span class="meta">남은 시간 <span class="timer num">0:00</span></span><button class="btn line sm" type="button">인증번호 다시 받기</button></div></div></div><p class="note">A2와 같은 오류·다시 받기. ← 누르면 미리 보기 화면으로 간다(이 시안 밖, 흐름 12 2절).</p></section>
+</main>
+</body></html>
