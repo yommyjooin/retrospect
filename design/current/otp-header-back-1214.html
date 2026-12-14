@@ -109,6 +109,9 @@ input,textarea{font-family:inherit}
 .phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none;word-break:keep-all}
 .phone{--sb:44px}
 .phone>.status{height:var(--sb);position:relative;z-index:1}
+/* 막은 상태 표시줄까지 덮는다(#369) */
+.phone>.status::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease-out;pointer-events:none}
+.phone:has(.scrim)>.status::after{opacity:1}
 .ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .2s;pointer-events:none}
 .ptoast.on{opacity:1;transform:none}
 .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}

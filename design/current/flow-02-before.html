@@ -126,6 +126,9 @@ input,textarea{font-family:inherit}
 .scr{isolation:isolate}
 .phone{--sb:44px}
 .phone>.status{height:var(--sb);position:relative;z-index:1}
+/* 막은 상태 표시줄까지 덮는다(#369) */
+.phone>.status::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease-out;pointer-events:none}
+.phone:has(.scrim.on)>.status::after{opacity:1}
 .phone.nighttop>.status{background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
 .scr.off-r{transform:translateX(100%)}
 .scr.off-b{transform:translateY(100%)}

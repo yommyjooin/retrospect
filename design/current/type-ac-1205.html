@@ -90,6 +90,10 @@ button{font-family:inherit;cursor:pointer}
 .screens{flex:1;position:relative;overflow:hidden;min-height:0}
 .scr{position:absolute;inset:0;display:flex;flex-direction:column;background:var(--bg);color:var(--on-bg);isolation:isolate}
 .phone.nighttop>.status{background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px;position:relative;z-index:1}
+/* 막은 상태 표시줄까지 덮는다(#369) */
+.phone>.status{position:relative;z-index:1}
+.phone>.status::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;pointer-events:none}
+.phone:has(.scrim)>.status::after{opacity:1}
 .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
 .ymain.full{position:relative;flex:1;min-height:0;overflow:hidden;display:block}
 .yard{position:relative;overflow:hidden;background:#0C1230;-webkit-user-select:none;user-select:none}

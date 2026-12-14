@@ -137,6 +137,9 @@ input,textarea{font-family:inherit}
    상태 표시줄 뒤를 장면 하늘과 같은 #0C1230 + 작은 별로 채운다(장면은 그대로, 하늘만 위로 이어 보임). 글자·아이콘 흰색(대비 약 17:1) */
 .phone{--sb:44px}
 .phone>.status{height:var(--sb);position:relative;z-index:1}
+/* 막은 상태 표시줄까지 덮는다(#369) */
+.phone>.status::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease-out;pointer-events:none}
+.phone:has(.scrim.on)>.status::after{opacity:1}
 .phone.nighttop>.status{background-color:#0C1230;color:#FFFFFF;background-image:radial-gradient(circle,#FFF6D8 0 1px,transparent 1.5px),radial-gradient(circle,#B9C0F0 0 1px,transparent 1.5px);background-size:67px 29px,41px 37px;background-position:9px 6px,30px 21px}
 .mynote{flex:none;padding:14px var(--pad) 32px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--sub);font:var(--t-body);text-align:center}
 .scr.off-r{transform:translateX(100%)}
