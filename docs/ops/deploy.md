@@ -37,7 +37,7 @@ export IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/retrospect/server:first"
 | 5. Secret Manager | 한다 | — |
 | 6. 서비스 계정과 권한 | 한다 | — |
 | 7. 마이그레이션 Job | 처음 한 번 만든다 | 뒤로는 배포 워크플로가 이미지만 바꾼다 |
-| 7b. 공개일 작업(Job + Scheduler) | 처음 한 번 만든다(12/25 전에 꼭) | 확인 명령 실행. 이미지 갱신은 아직 손으로(7b 5번) |
+| 7b. 공개일 작업(Job + Scheduler) | 처음 한 번 만든다(12/25 전에 꼭) | 확인 명령 실행. 뒤로는 배포 워크플로가 이미지만 바꾼다 |
 | 8. Cloud Run 서비스 | 처음 한 번 만든다 | 뒤로는 배포 워크플로가 배포한다 |
 | 9. GitHub Variables·환경 | 한다 | — |
 | 10. 첫 배포와 확인 | 릴리즈 PR 머지 | 확인 명령 실행, 결과 보고 |
@@ -52,7 +52,7 @@ export IMAGE="${REGION}-docker.pkg.dev/${PROJECT}/retrospect/server:first"
 
 - `server/Dockerfile`: uv로 잠금 파일대로 설치, 비루트(uid 10001), `PORT` 사용, 시작 때 마이그레이션 안 함, `HEALTHCHECK`(로컬·CI용).
 - CI `image` job: hadolint → `docker build` → 비루트 확인 → `/health` 200 → `HEALTHCHECK` healthy → `tink.integration.gcpkms` import.
-- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로. `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
+- `.github/workflows/deploy.yml`: 릴리즈가 생기면 이미지 빌드·푸시 → 마이그레이션 Job 실행 → 서비스 배포 → 트래픽을 새 리비전으로 → 공개일·정리 Job 이미지 갱신(Job이 있을 때만). `GCP_PROJECT_ID`가 비어 있으면 job을 건너뛴다.
 - KMS 경로 코드(`app/security/keys.py`)와 `tink[gcpkms]` 의존성. Cloud Run에서는 서비스 계정의 기본 자격 증명으로 KMS에 접속한다.
 
 ## 1. 프로젝트 준비 (대표)
@@ -245,7 +245,7 @@ gcloud artifacts repositories create retrospect --repository-format=docker --loc
      --member="serviceAccount:$DEPLOY_SA" --role=roles/iam.serviceAccountUser
    ```
    - `gcloud artifacts repositories add-iam-policy-binding`은 위 `add-iam-policy-binding` 묶음과 같은 형식이다(`--location` 필요, 이 참조 페이지는 확인하지 못함, `--help`로 확인한다).
-   - 마이그레이션 Job 갱신·실행(`run jobs update`, `execute`)과 공개일 작업 이미지 갱신도 `roles/run.developer`로 한다(가정: Cloud Run 개발자 역할에 Job 권한이 들어 있다. 배포가 `PERMISSION_DENIED`로 실패하면 로그의 권한 이름을 에이전트에게 알린다).
+   - 마이그레이션 Job 갱신·실행(`run jobs update`, `execute`)과 공개일·정리 Job 이미지 갱신(`run jobs list`, `update`)도 `roles/run.developer`로 한다(가정: Cloud Run 개발자 역할에 Job 권한이 들어 있다. 배포가 `PERMISSION_DENIED`로 실패하면 로그의 권한 이름을 에이전트에게 알린다).
 4. Workload Identity Federation: 풀과 GitHub 공급자를 만든다. 조건은 `assertion.repository == 'yommyjooin/retrospect'`이고 `assertion.environment == 'production'`이다(배포 워크플로 job이 `environment: production`이다, `.github/workflows/deploy.yml`). 배포용 계정에 그 주체로 `roles/iam.workloadIdentityUser`를 준다.
    ```bash
    # 새 셸이면 변수가 비어 있다. 여기서 다시 구하고, 비면 아무것도 만들지 않는다(exit은 Cloud Shell 창을 닫으므로 쓰지 않는다).
@@ -331,11 +331,10 @@ gcloud run jobs create retrospect-migrate --region="$REGION" --image="$IMAGE" \
    - Cloud Scheduler는 서울(`asia-northeast3`)에서 쓸 수 있다(QA 확인 12-12). 명령이 지역 오류로 실패하면 `gcloud scheduler locations list`로 가까운 지역(예: `asia-northeast1`)을 골라 `--location`만 바꾼다. Job 자체는 서울에 있어야 한다.
    - 재시도는 호출이 실패했을 때(401·403·5xx)만이다. Job 실행이 시작되면 응답은 바로 오므로, 작업이 종료 코드 1로 끝나도 Scheduler는 다시 부르지 않는다(다음 5분이 이어서 한다).
    - 5분 간격은 대표 결정 12-12다(#339). 공개 시각 뒤 명단이 고정되기까지 최대 5분 걸린다. 그동안은 위 "동시성" 규칙이 응답을 맞춘다(`contracts/reveal-job.md` "공개로 보는 곳", 고정 전에도 `now >= reveal_at`이면 공개).
-5. **새 이미지로 바꾸기(릴리즈마다, 아직 손으로)**: 배포 워크플로는 마이그레이션 Job 이미지만 바꾼다. 공개일 작업은 배포 뒤 대표가(또는 에이전트가) 이미지를 바꾼다. 안 바꿔도 옛 이미지가 계속 돈다(마이그레이션은 옛 코드와 새 코드가 모두 도는 형태라 괜찮다, `backend.md` 6절). 하지만 공개일 작업 코드가 바뀐 릴리즈에서는 꼭 바꾼다.
+5. **새 이미지로 바꾸기(릴리즈마다, 워크플로가 한다, #342)**: 배포 워크플로가 서비스 배포 뒤에 `gcloud run jobs update retrospect-reveal --region="$REGION" --image="$IMAGE"`를 한다(7c의 `retrospect-cleanup`도 같다). 이미지는 서비스와 같은 `server:<커밋 해시>`다. Job이 아직 없으면 워크플로는 경고(`::warning::`)만 남기고 실패하지 않는다. 그래서 첫 배포(10단계)를 Job보다 먼저 해도 된다. Job을 만든 뒤 처음 릴리즈부터 따라간다. 손으로 바꿀 때만 아래 명령을 쓴다.
    ```bash
    gcloud run jobs update retrospect-reveal --region="$REGION" --image="<새 이미지>"
    ```
-   후속: 배포 워크플로에 이 단계를 넣는다(코드 변경, 이슈 #339 PR 본문 "후속").
 6. 확인(대표 또는 에이전트, 만든 직후와 12/24):
    ```bash
    gcloud scheduler jobs run retrospect-reveal-every-5m --location="$REGION"     # 지금 한 번 부른다
@@ -365,6 +364,7 @@ gcloud scheduler jobs create http retrospect-cleanup-daily --location=asia-north
   --oauth-service-account-email=<스케줄러 계정>@<PROJECT>.iam.gserviceaccount.com
 ```
 
+- 릴리즈마다 이미지는 배포 워크플로가 바꾼다(7b절 5번과 같다, Job이 없으면 경고만).
 - `DATABASE_URL`만 쓴다. 문자 발송기·KMS·다른 비밀은 필요 없다.
 - 스케줄러 계정에는 그 Job만 실행할 권한(`roles/run.invoker`, Job 단위)을 준다. 6절 계정과 따로 만든다.
 - 겹쳐 돌아도(재시도 포함) 안전하다(행을 기다리지 않고 건너뛴다). 처음 실행은 쌓인 행이 많아 몇 분 걸릴 수 있다. 1000행씩 지운다.

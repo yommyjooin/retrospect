@@ -72,7 +72,7 @@ node --test infra/worker/test/
 
 7. 확인은 아래 "배포 뒤 확인"을 따른다.
 
-순서 메모: Worker(3–5)가 먼저이고 Cloud Run 비밀(6)이 나중이다. 6을 먼저 하면 5가 끝날 때까지 Worker를 거친 요청도 404가 된다. 3–5를 먼저 하면 서버가 아직 검사하지 않으므로 요청이 그대로 통한다. 그래서 이 순서로 하면 서비스가 끊기지 않는다. 다음 배포부터는 `--set-secrets`에 `ORIGIN_SECRET=origin-secret:latest`를 함께 넣는다(`docs/ops/deploy.md` 8절).
+순서 메모: Worker(3–5)가 먼저이고 Cloud Run 비밀(6)이 나중이다. 6을 먼저 하면 5가 끝날 때까지 Worker를 거친 요청도 404가 된다. 3–5를 먼저 하면 서버가 아직 검사하지 않으므로 요청이 그대로 통한다. 그래서 이 순서로 하면 서비스가 끊기지 않는다. `docs/ops/deploy.md` 8절의 처음 배포 명령(`--set-secrets`)은 다시 돌리지 않는다. 값을 통째로 바꿔 `ORIGIN_SECRET`이 사라진다. 이미지는 배포 워크플로가 바꾸고, 설정을 바꿀 때는 `--update-secrets`를 쓴다(`docs/ops/deploy.md` 8절 "나중에 켜기").
 
 ## 배포 뒤 확인
 
