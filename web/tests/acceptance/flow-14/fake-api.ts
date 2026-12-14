@@ -1,7 +1,8 @@
 // 흐름 14 시즌 탭(이슈 #260) 인수 테스트의 가짜 API. 서버를 띄우지 않고 context.route로 계약 모양의 응답을 준다.
 // 흐름 01-C fake-api.ts(#211)의 방식을 본떠 이 폴더에 새로 썼다(다른 폴더의 파일은 고치지 않고 import하지도 않는다).
 // 계약: docs/architecture/contracts/seasons.md "`GET /seasons`"(#257: OwnedSeasonItem | JoinedSeasonItem, stage, is_owner,
-// limit 1–50, cursor), auth.md("웹 세션"), GET /invites/{code}, GET /season-options.
+// limit 1–50, cursor; #322 JoinedSeasonItem.closed, #280 SeasonDetail.closed·others_answered·질문 archived·has_answers, #295 질문 zone),
+// auth.md("웹 세션"), GET /invites/{code}, GET /season-options.
 import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
 
@@ -37,13 +38,14 @@ export function normalizeInviteCode(raw: string): string | null {
 
 export type Stage = 'before_reveal' | 'revealed' | 'past';
 
-/** JoinedSeasonItem(seasons 계약 #257). 키는 정확히 이것뿐이다 */
+/** JoinedSeasonItem(seasons 계약 #257, #322 closed). 키는 정확히 이것뿐이다(일곱 개) */
 export interface JoinedSeasonItem {
 	invite_code: string;
 	title: string;
 	object_type: 'tree';
 	reveal_at: string;
 	stage: Stage;
+	closed: boolean;
 	is_owner: false;
 }
 
@@ -65,7 +67,12 @@ export interface OwnedSeasonItem {
 		position: number;
 		text: string;
 		answer_phase: 'before_reveal' | 'after_reveal';
+		zone: 'past' | 'present' | 'future' | null;
+		archived: boolean;
+		has_answers: boolean;
 	}[];
+	closed: boolean;
+	others_answered: boolean;
 	stage: Stage;
 	is_owner: true;
 }
@@ -80,6 +87,8 @@ export interface SeasonSeed {
 	revealAt: string;
 	stage: Stage;
 	owner: boolean;
+	/** 닫힌 시즌(#322 JoinedSeasonItem.closed, #280 SeasonDetail.closed). 기본 false */
+	closed?: boolean;
 }
 
 /** 공개 시각에서 계약의 시즌 단계를 정한다(지금 = 실제 시계) */
@@ -102,6 +111,7 @@ export function toItem(s: SeasonSeed): SeasonItem {
 			object_type: 'tree',
 			reveal_at: s.revealAt,
 			stage: s.stage,
+			closed: s.closed ?? false,
 			is_owner: false
 		};
 	}
@@ -123,15 +133,23 @@ export function toItem(s: SeasonSeed): SeasonItem {
 				id: randomUUID(),
 				position: 1,
 				text: '올해의 나에게 이름을 붙인다면?',
-				answer_phase: 'before_reveal'
+				answer_phase: 'before_reveal',
+				zone: 'past',
+				archived: false,
+				has_answers: true
 			},
 			{
 				id: randomUUID(),
 				position: 2,
 				text: '지금 이 답들을 읽는 기분은?',
-				answer_phase: 'after_reveal'
+				answer_phase: 'after_reveal',
+				zone: null,
+				archived: false,
+				has_answers: false
 			}
 		],
+		closed: s.closed ?? false,
+		others_answered: true,
 		stage: s.stage,
 		is_owner: true
 	};

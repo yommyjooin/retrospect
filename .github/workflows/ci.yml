@@ -375,12 +375,12 @@ jobs:
           for f in entry create-steps create-errors after-create manage manage-fields principles pixel-icons invite-share; do
             grep -q "acceptance/flow-04/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 시즌 탭(#260)
-          for f in cards states entries; do
+          # 시즌 탭(#260, 닫힌 시즌 카드 #360)
+          for f in cards states entries closed; do
             grep -q "acceptance/flow-14/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 다이어리(#281)
-          for f in entry list actions refusals principles; do
+          # 다이어리(#281, 질문 상태·닫힌 시즌 #360)
+          for f in entry list actions refusals principles question-state; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 화면 제목(#219)
