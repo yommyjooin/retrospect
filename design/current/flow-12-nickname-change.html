@@ -110,6 +110,9 @@ button{cursor:pointer}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none}
 .phone>.status{position:relative;z-index:1}
+/* 막은 상태 표시줄까지 덮는다(#369) */
+.phone>.status::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.45);opacity:0;transition:opacity .2s ease-out;pointer-events:none}
+.phone:has(.scrim)>.status::after{opacity:1}
 .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
 .hd{flex:none;padding:2px var(--pad) 8px}
 .htitle.s{font:var(--t-screen)}
