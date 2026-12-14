@@ -147,12 +147,14 @@ function owned(
 	o: {
 		title: string;
 		revealIn: number;
+		/** 절대 공개일(ms). 있으면 revealIn보다 앞선다. 요청 시각을 Date.now()로 뺐다 더하며 1ms 어긋나지 않게 한다(#373) */
+		revealAt?: number;
 		others?: boolean;
 		closed?: boolean;
 		visibility?: 'private' | 'link';
 	}
 ): Owned {
-	const reveal = Date.now() + o.revealIn;
+	const reveal = o.revealAt ?? Date.now() + o.revealIn;
 	const questions = [
 		q('올해 나를 신나게 한 작은 물건이나 장소는?', 'past', {
 			has_answers: o.others ?? false
@@ -548,7 +550,8 @@ const ownerHandlers = [
 		created += 1;
 		const s = owned(`N3W0-${String(created).padStart(4, '0')}`, {
 			title,
-			revealIn: reveal - Date.now()
+			revealIn: reveal - Date.now(),
+			revealAt: reveal
 		});
 		s.visibility = b.visibility === 'private' ? 'private' : 'link';
 		s.theme = textOf(b.theme) || null;
