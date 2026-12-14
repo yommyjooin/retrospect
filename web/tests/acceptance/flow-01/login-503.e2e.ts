@@ -233,7 +233,7 @@ test.describe('request code 503 opens the code step', () => {
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(2);
 	});
 
-	test('head_back_after_request_503_returns_to_the_phone_step_and_drops_the_could_not_send_line', async ({ page }) => {
+	test('head_back_after_request_503_returns_to_an_empty_focused_phone_step_and_drops_the_could_not_send_line', async ({ page }) => {
 		const api = await installApi(page);
 		await requestWith503(page, api);
 		await expectCouldNotSendStep(page);
@@ -241,7 +241,9 @@ test.describe('request code 503 opens the code step', () => {
 		await expect(phoneField(page)).toBeVisible();
 		await expect(otpField(page)).toHaveCount(0);
 		await expect(page.getByText(COULD_NOT_SEND)).toHaveCount(0);
-		expect((await phoneField(page).inputValue()).replace(/\D/g, '')).toBe(PHONE_DIGITS);
+		// Q4-290b B(12-15 #368): 번호 칸은 비어 있고 포커스는 번호 칸
+		await expect(phoneField(page)).toHaveValue('');
+		await expect(phoneField(page)).toBeFocused();
 	});
 });
 

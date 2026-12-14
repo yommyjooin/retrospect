@@ -1,7 +1,7 @@
 // 로그인 단계의 오류와 기다림: 인증번호 6자리 저절로 확인, 틀림·만료, 다시 받기(0:00 뒤에만, 12-11 #290), 머리 ←(번호 입력으로),
 // 429 문구와 기다림 길이, 번호 오류, 닉네임 오류.
 // #290 명세: docs/design/flows/04-login.md 화면 순서 3·"다시 받기와 머리 ←"(두 표), 시안 design/current/otp-header-back-1214.md,
-// 문구 docs/content/otp-header-back-copy.md(← 읽는 이름 "번호 입력으로 돌아가기"). ❓Q4-290b·c는 흐름의 추천 A를 따른다.
+// 문구 docs/content/otp-header-back-copy.md(← 읽는 이름 "번호 입력으로 돌아가기"). ❓Q4-290c는 추천 A, Q4-290b는 B(12-15 #368: ← 뒤 번호 칸 비움)를 따른다.
 // 명세: docs/design/flows.md 4절 "오류", 4-B 닉네임 짓기 분기표, contracts/auth.md, web-client-ui.md 3-3,
 // flow-01-entry.md "인증번호 시간과 429"·"429·잠금 길이"(12-06 8차 17·18, 9차 19·20, 시안 waitLen·limitText), 4-3–4-9, 5-1·5-2,
 // 로그인 단계 끊김 27·그 밖 28(12-07 2차, flow-01-entry.md "문구" 번호 없는 줄).
@@ -307,7 +307,9 @@ test.describe('head back instead of fix number (12-11 #290)', () => {
 		await expect(sheetClose(page)).toBeVisible();
 	});
 
-	test('head_back_returns_to_the_phone_step_in_the_same_open_sheet_with_the_sent_number', async ({ page }) => {
+	test('head_back_returns_to_the_phone_step_in_the_same_open_sheet_with_an_empty_focused_number_field', async ({
+		page
+	}) => {
 		const api = await toOtpWithClock(page);
 		await otpField(page).pressSequentially('12');
 		await backToPhone(page).click();
@@ -315,9 +317,9 @@ test.describe('head back instead of fix number (12-11 #290)', () => {
 		await expect(otpField(page)).toHaveCount(0);
 		await expect(sheetClose(page)).toBeVisible();
 		await expect(paper(page)).toHaveValue(BODY);
-		// ❓Q4-290b 추천 A: 보낸 번호가 칸에 남는다
-		expect((await phoneField(page).inputValue()).replace(/\D/g, '')).toBe(PHONE_DIGITS);
-		await expect(requestCode(page)).toBeEnabled();
+		// Q4-290b B(대표 결정 12-15 #368 "b 비운다"): 번호 칸은 비어 있고 포커스는 번호 칸
+		await expect(phoneField(page)).toHaveValue('');
+		await expect(phoneField(page)).toBeFocused();
 		// 번호 입력은 첫 단계라 ← 가 없다(시안 A3)
 		await expect(backToPhone(page)).toHaveCount(0);
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
@@ -331,7 +333,9 @@ test.describe('head back instead of fix number (12-11 #290)', () => {
 		await otpField(page).pressSequentially('12');
 		await page.clock.fastForward(100_000);
 		await backToPhone(page).click();
-		await expect(phoneField(page)).toBeVisible();
+		await expect(phoneField(page)).toHaveValue('');
+		// 번호 칸이 비어 있으니(12-15 #368) 같은 번호를 다시 적는다
+		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();
 		await expect(otpField(page)).toBeVisible();
 		expect(api.callsTo('POST /auth/otp/request')).toHaveLength(1);
@@ -352,6 +356,8 @@ test.describe('head back instead of fix number (12-11 #290)', () => {
 		await page.clock.fastForward(181_000);
 		await expect(alertExactly(page, EXPIRED_LINE)).toBeVisible();
 		await backToPhone(page).click();
+		await expect(phoneField(page)).toHaveValue('');
+		await phoneField(page).pressSequentially(PHONE_DIGITS);
 		await requestCode(page).click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);
 		await expect(otpField(page)).toBeVisible();
@@ -363,7 +369,7 @@ test.describe('head back instead of fix number (12-11 #290)', () => {
 		const api = await toOtpWithClock(page);
 		await page.clock.fastForward(30_000);
 		await backToPhone(page).click();
-		await phoneField(page).fill('');
+		await expect(phoneField(page)).toHaveValue('');
 		await phoneField(page).pressSequentially('01098765432');
 		await requestCode(page).click();
 		await expect.poll(() => api.callsTo('POST /auth/otp/request').length).toBe(2);

@@ -80,7 +80,7 @@
 | 번호 입력 | 주 버튼 | 버튼 이름이 "인증번호 받기"로 시작(짧은 429에서는 뒤에 `0:42` 같은 남은 초) | flow-01 4-2·4-3 |
 | 인증번호 입력 | 칸 | `input[autocomplete="one-time-code"]`, `inputmode="numeric"`, 열리면 포커스. 6자리가 차면 저절로 확인 | flow-01 4-4 |
 | 인증번호 입력 | 다시 받기 | 남은 시간 0:00 전에는 이름에 "다시 받기"가 든 버튼·링크·보이는 글이 없고 탭 순서에도 없다(`expectResendHidden`). 0:00에 켜진 버튼 "인증번호 다시 받기"(정확히, `expectResendShown`)와 칸 `alert` "인증번호를 다시 받아 주세요."가 함께. 보인 뒤 받기 429면 꺼진 채 보인다 | flows 4 "다시 받기와 머리 ←"(12-11 #290), ❓Q4-290a·c 추천 A |
-| 인증번호 입력 | 머리 ← | 버튼 "번호 입력으로 돌아가기"(정확히, `backToPhone`). PixelIcon back 21×21, 누르는 영역 48 이상, 제목 위 왼쪽(`expectOtpHeadBack`, `../flow-04/pixel-icon.ts`). 누르면 같은 시트의 번호 입력(보낸 번호가 칸에 남음), 번호 입력에는 ← 없음. "번호 고치기"는 버튼·링크·글 어디에도 없다 | flows 4 "머리 ←" 표, 시안 `otp-header-back-1214.md`, 문구 `docs/content/otp-header-back-copy.md`, ❓Q4-290b 추천 A |
+| 인증번호 입력 | 머리 ← | 버튼 "번호 입력으로 돌아가기"(정확히, `backToPhone`). PixelIcon back 21×21, 누르는 영역 48 이상, 제목 위 왼쪽(`expectOtpHeadBack`, `../flow-04/pixel-icon.ts`). 누르면 같은 시트의 번호 입력(번호 칸은 비어 있고 포커스는 번호 칸, 12-15 #368), 번호 입력에는 ← 없음. "번호 고치기"는 버튼·링크·글 어디에도 없다 | flows 4 "머리 ←" 표, 시안 `otp-header-back-1214.md`, 문구 `docs/content/otp-header-back-copy.md`, Q4-290b B(12-15 #368) |
 | 닉네임 짓기 | 칸 / 주 버튼 | 라벨 "닉네임", `maxlength` 20, 빈 칸, 저절로 포커스하지 않음 / 버튼 "이 이름으로 남기기"(정확히)(`nicknameConfirm`). 주 버튼은 늘 보이고, 얼굴이 보이면 닉네임이 빈 칸이어도 켜져 있다(누르면 칸 오류). 얼굴이 없을 때만 꺼진다 | flow-01 5-1·"문구", 12-06 12차(face-policy) |
 | 닉네임 짓기 | 큰 얼굴 | `role="img"`, 이름에 낭독 이름("갈색 긴 머리, 초록 베레모, 파란 옷" 꼴, 피부·없음인 부위는 말하지 않음)이 든다(`faceImg`: 이름이 `/머리.*옷/`). 하나만. 들어오면 이미 보임(서버 후보 첫째) | person-icon-parts.md 4절 `lookWords`, web-client-scene.md 3-3 |
 | 닉네임 짓기 | 다른 얼굴 | 버튼(`otherFace`, 이름 `/^다른 얼굴(\s*\d{1,2}:\d{2})?$/`). 평소 이름은 정확히 "다른 얼굴". 누를 때마다 다음 후보, 8개를 다 쓰면 새 후보 요청. 후보 429면 `Retry-After` 동안 `disabled` | flows 4-B, requirements A, web-client-scene.md 3-3 |
@@ -231,3 +231,15 @@
 | `login-503` `fix_number_after_request_503_returns_to_the_phone_step` | "번호 고치기" | `head_back_after_request_503_…`: ← → 번호 입력, 번호 남음, 문구 21 버림 | flows 4 "머리 ←" 표 첫 줄 |
 | `login-503` 확인 503·끊김 뒤 다시 받기 두 테스트, `login-errors`의 끊김 테스트 | 61초 뒤 다시 받기 | 181초 뒤 | 같음 |
 | `helpers.ts` | `fixNumber`를 눌렀다 | `fixNumber`·`fixNumberText`는 없음 검사만. `backToPhone`, `RESEND_LABEL`, `EXPIRED_LINE`, `expectResendHidden`, `expectResendShown`, `tabStops`를 더함 | — |
+
+## 12-15 #368에서 바꾼 기대 (2026-12-15, test-designer)
+
+대표 결정(12-15 #368 원문): "b 비운다". Q4-290b는 B로 정했다: 인증번호 단계의 머리 ←로 번호 입력에 돌아가면 번호 칸이 비어 있고 포커스는 번호 칸이다. 시트는 열린 채이고, 같은 번호를 3분 안에 다시 적어 "인증번호 받기"를 누르면 요청 없이 인증번호 단계로 돌아오고 남은 시간이 이어진다(그대로). Q4-290a·c는 A로 정했다(테스트 그대로).
+
+| 파일 · 테스트 | 전 | 후 | 이유 |
+|---|---|---|---|
+| `login-errors` `head_back_returns_to_the_phone_step_in_the_same_open_sheet_with_the_sent_number` | 보낸 번호가 칸에 남음, "인증번호 받기" 켜짐 | 이름을 `…_with_an_empty_focused_number_field`로. 번호 칸 값 `''`, 번호 칸에 포커스. "인증번호 받기" 켜짐 검사는 뺌(빈 칸이라) | Q4-290b B |
+| `login-errors` `same_number_again_within_three_minutes_returns_without_a_request_and_keeps_the_remaining_time` | ← 뒤 바로 "인증번호 받기" | ← 뒤 칸이 빈 것을 보고 같은 번호를 다시 적은 뒤 누름. 요청 없음·남은 시간 이어짐은 그대로 | 번호 칸이 비어 있다 |
+| `login-errors` `same_number_again_after_0_00_requests_a_new_code` | ← 뒤 바로 "인증번호 받기" | 칸이 빈 것을 보고 같은 번호를 다시 적은 뒤 누름 | 같음 |
+| `login-errors` `another_number_after_head_back_sends_a_new_request_for_that_number` | 칸을 `fill('')`로 비움 | 칸이 비어 있음을 보고 새 번호를 적음 | 같음 |
+| `login-503` `head_back_after_request_503_returns_to_the_phone_step_and_drops_the_could_not_send_line` | 보낸 번호가 칸에 남음 | 이름을 `…_returns_to_an_empty_focused_phone_step_…`로. 번호 칸 값 `''`, 포커스 번호 칸 | Q4-290b B |
