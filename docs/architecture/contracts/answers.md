@@ -410,7 +410,7 @@
 - (#76 3덩어리) 새 공개 이름: 모듈 `app.features.answers.rules`와 그 함수 6개(위 "판정 규칙", 시그니처·동작을 테스트한다). 모델 `app.db.models.RevealSeen`, `Answer.is_private` 열. `AnswerView.is_private: bool`. 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `app.features.answers.service.update_answer`(PATCH, 시그니처 변경), `app.features.answers.service.record_reveal_seen`. `read_summary`·`list_answer_page`·`create_answer`·`delete_answer`는 판정을 `rules`에 묻도록 바뀐다(이름 그대로).
 - (#176) 새 공개 이름: `rules.is_participant`, `rules.private_change_problem`, `rules.hide_problem`(위 "판정 규칙", 시그니처·동작을 테스트한다. `answer_list_scope`의 반환 값에서 `"none"`이 빠졌다). 모델 열 `Season.deleted_at`(seasons 계약). 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `update_answer`·`delete_answer`(시그니처에 `now` 추가, 거절 결과를 돌려줌), `find_my_answer`가 돌려주는 값(시즌 사실·같은 시즌의 다른 보이는 답 수 추가).
 
-- (#353) 새 공개 이름: 오류 코드 `question_archived`, `question_deleted`(`PATCH /answers/{answer_id}` ⑤a). 새 함수·모듈은 없다. 동작은 HTTP 규칙으로만 정한다.
+- (#353) 새 공개 이름: 오류 코드 `question_archived`, `question_deleted`(`PATCH /answers/{answer_id}` ⑤a). 새 함수·모듈은 없다. 서비스 진입점 `find_my_answer`가 돌려주는 값에 질문 상태(`question_state`)가 더해진다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
 ## 닫힌 시즌·보관한 질문 (#280)
 
