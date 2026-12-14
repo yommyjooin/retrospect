@@ -1,0 +1,11 @@
+# 2026-12-15 — 시트 막이 상태 표시줄까지 덮기 (#369)
+
+- **한 일**:
+  - 시안(fdc7260): `design/current/` 8개(flow-01-entry, flow-02-before, flow-03-reveal, flow-04-season, flow-12-account-delete, flow-12-nickname-change, otp-header-back-1214, proto-yard)에 `.phone>.status::after` 막을 넣었다. `.phone:has(.scrim.on)`(전환 없는 시안은 `:has(.scrim)`)일 때 같은 색 rgba(0,0,0,.45)로 켜진다. 나머지 시안은 상태 표시줄이 일반 흐름이라 막이 이미 덮는다(픽셀 비교로 확인).
+  - 규칙: `docs/design/system.md` 6절 시트 표 "가림막 범위" — 가림막은 상태 표시줄까지 덮는다.
+  - design-check: 8개 fir·night 모두 콘솔·48px·13px·대비 0.
+- **결정**:
+  - 웹은 고치지 않는다. 대표(12-15): "실제로 핸드폰에서는 아직 테스트 안 해봤어. 고칠필요가 있다고 보면 가고 아니면 냅두고??" → PM 판단: 웹 막은 이미 `fixed; inset: 0` + `viewport-fit=cover`다. 브라우저 탭의 상태 표시줄은 브라우저가 정하고, iOS 26 Safari는 theme-color를 쓰지 않는다는 보고가 있다. theme-color 조작은 효과가 불확실한데 시트 전체에 복잡도(열린 시트 수, 끌어 닫기, 뒤로 가기)를 더한다. 실기기 확인 뒤 정한다(#372).
+- **남은 일**: 실기기 확인(#372). docs/design/flows/에 규칙 한 줄이 필요하면 planner.
+- **막힌 것**: 없음.
+- **다음 시작점**: #372, `web/src/lib/ui/sheet/Sheet.svelte` 233줄.
