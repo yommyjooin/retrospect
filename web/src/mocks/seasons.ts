@@ -23,7 +23,7 @@
 // - 내 시즌 M1NE-DDDD: 닫힌 시즌, 공개 전(다시 열기). (#171)
 // - 내 시즌 M1NE-EEEE: 혼자 시즌(GET /invites는 404, 마당은 GET /seasons로 찾음). (#171)
 // - 내 시즌 M1NE-FFFF: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 others_answered). (#171)
-// - 내가 답한 시즌(GET /seasons의 is_owner false 항목, 키 6개, #260): J01N-AAAA 귤껍질네 크리스마스 트리(공개 전 6일 뒤), J01N-BBBB 털실네 크리스마스 트리(공개 후 3일). GET /invites·요약·답 목록·reveal-seen이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
+// - 내가 답한 시즌(GET /seasons의 is_owner false 항목, 키 7개(#360 closed), #260): J01N-AAAA 귤껍질네 크리스마스 트리(공개 전 6일 뒤), J01N-BBBB 털실네 크리스마스 트리(공개 후 3일, 닫힌 시즌). GET /invites·요약·답 목록·reveal-seen이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
 // - 시즌 만들기: 시즌 이름 "하루끝"이면 429(Retry-After 7200초), "실패"면 한 번 503. 새 시즌 코드는 차례로 N3W0-0001부터. (#171)
 import { delay, http, HttpResponse } from 'msw';
 import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Answer, type Icon } from './state';
