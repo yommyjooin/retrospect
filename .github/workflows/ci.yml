@@ -185,7 +185,7 @@ jobs:
             uv run pytest -n 2 -m "not serial" --splits 3 --group "$GROUP" --splitting-algorithm least_duration --cov=app --cov-report=
           fi
       # .coverage는 숨김 파일이라 include-hidden-files가 있어야 올라간다
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v7
         with:
           name: coverage-server-${{ matrix.group }}
           path: server/.coverage
@@ -228,7 +228,7 @@ jobs:
         run: |
           echo "server-test=$TESTS"
           test "$TESTS" = "success"
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v8
         with:
           pattern: coverage-server-*
           path: server/coverage-parts
