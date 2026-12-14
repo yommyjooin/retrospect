@@ -259,19 +259,20 @@ function stageOf(revealAt: string, pastAt?: string): 'before_reveal' | 'revealed
 	return Date.now() < (pastAt === undefined ? t + 14 * DAY : Date.parse(pastAt)) ? 'revealed' : 'past';
 }
 
-/** 내가 답한 시즌(계약 JoinedSeasonItem: 여섯 키, id·질문 없음, #260). 공개일은 처음 부를 때 한 번 정한다 */
-type Joined = { invite_code: string; title: string; reveal_at: string };
+/** 내가 답한 시즌(계약 JoinedSeasonItem: 일곱 키(#322 closed), id·질문 없음, #260). 공개일은 처음 부를 때 한 번 정한다 */
+type Joined = { invite_code: string; title: string; reveal_at: string; closed: boolean };
 let joined: Joined[] | undefined;
 function joinedList(): Joined[] {
 	const at = (d: number) => new Date(Date.now() + d * DAY).toISOString();
 	joined ??= [
-		{ invite_code: 'J01N-AAAA', title: '귤껍질네 크리스마스 트리', reveal_at: at(6) },
-		{ invite_code: 'J01N-BBBB', title: '털실네 크리스마스 트리', reveal_at: at(-3) }
+		{ invite_code: 'J01N-AAAA', title: '귤껍질네 크리스마스 트리', reveal_at: at(6), closed: false },
+		{ invite_code: 'J01N-BBBB', title: '털실네 크리스마스 트리', reveal_at: at(-3), closed: true }
 	];
 	return joined;
 }
 function joinedSeasons() {
 	return joinedList().map((j) => ({
+		closed: j.closed,
 		invite_code: j.invite_code,
 		is_owner: false as const,
 		object_type: 'tree' as const,
@@ -295,7 +296,7 @@ function joinedInvite(j: Joined) {
 		questions: QUESTIONS.map((x) => ({ ...x, text: x.answer_phase === 'after_reveal' && !joinedRevealed(j) ? null : x.text })),
 		people_count: OTHERS.length + 1,
 		owner_nickname: '솔방울',
-		closed: false
+		closed: j.closed
 	};
 }
 /** 이 시즌에서 내가 남긴 답: 공개 전 질문마다 하나(모의 사용자에게 답이 있다) */

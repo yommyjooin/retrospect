@@ -6,8 +6,10 @@ import {
 	isLastVisible,
 	mergeSeasons,
 	patchAnswer,
+	questionStateTag,
 	removeAnswer,
 	rowsOf,
+	seasonTag,
 	showsPrivateTag,
 	type DiaryAnswer,
 	type DiarySeason
@@ -21,7 +23,8 @@ const ans = (id: string, isPrivate = false): DiaryAnswer => ({
 	phase: 'before_reveal',
 	body: `본문 ${id}`,
 	createdAt: '2026-12-08T16:30:00Z',
-	isPrivate
+	isPrivate,
+	questionState: 'visible'
 });
 const season = (id: string, answers: DiaryAnswer[], o: Partial<DiarySeason> = {}): DiarySeason => ({
 	id,
@@ -30,6 +33,7 @@ const season = (id: string, answers: DiaryAnswer[], o: Partial<DiarySeason> = {}
 	revealed: false,
 	isSolo: false,
 	isDeleted: false,
+	isClosed: false,
 	answers,
 	...o
 });
@@ -55,6 +59,54 @@ describe('rowsOf', () => {
 		expect(rowsOf(season('a', [], { isSolo: true }), ans('1', true))).toEqual(['edit', 'delete']);
 		expect(rowsOf(season('a', [], { isDeleted: true }), ans('1'))).toEqual(['delete']);
 		expect(rowsOf(season('a', [], { isDeleted: true, isSolo: true }), ans('1', true))).toEqual(['delete']);
+	});
+});
+
+describe('rowsOf by question state and closed season (#360)', () => {
+	const withState = (a: DiaryAnswer, questionState: DiaryAnswer['questionState']): DiaryAnswer => ({ ...a, questionState });
+	it('archived question: no edit, no leave again', () => {
+		expect(rowsOf(season('a', []), withState(ans('1'), 'archived'))).toEqual(['private', 'delete']);
+		expect(rowsOf(season('a', []), withState(ans('1', true), 'archived'))).toEqual(['delete']);
+	});
+	it('deleted question: delete only', () => {
+		expect(rowsOf(season('a', []), withState(ans('1'), 'deleted'))).toEqual(['delete']);
+		expect(rowsOf(season('a', []), withState(ans('1', true), 'deleted'))).toEqual(['delete']);
+	});
+	it('closed season: no edit, no leave again, private and delete stay', () => {
+		const closed = season('a', [], { isClosed: true });
+		expect(rowsOf(closed, ans('1'))).toEqual(['private', 'delete']);
+		expect(rowsOf(closed, ans('1', true))).toEqual(['delete']);
+		expect(rowsOf(season('a', [], { isClosed: true, isSolo: true }), ans('1'))).toEqual(['delete']);
+		expect(rowsOf(season('a', [], { isClosed: true, isDeleted: true }), ans('1'))).toEqual(['delete']);
+	});
+});
+
+describe('isLastVisible with question state (#360)', () => {
+	const revealed = { revealed: true };
+	it('does not count archived or deleted question answers as visible', () => {
+		const a = ans('1');
+		const archived = { ...ans('2'), questionState: 'archived' as const };
+		const deleted = { ...ans('3'), questionState: 'deleted' as const };
+		expect(isLastVisible(season('s', [a, archived, deleted], revealed), a)).toBe(true);
+		expect(isLastVisible(season('s', [a, archived], revealed), archived)).toBe(false);
+		expect(isLastVisible(season('s', [a, deleted], revealed), deleted)).toBe(false);
+	});
+	it('ignores is_closed', () => {
+		const a = ans('1');
+		expect(isLastVisible(season('s', [a], { ...revealed, isClosed: true }), a)).toBe(true);
+	});
+});
+
+describe('seasonTag and questionStateTag (#360)', () => {
+	it('shows only the deleted mark for a deleted and closed season (Q-322a)', () => {
+		expect(seasonTag(season('s', [], { isClosed: true, isDeleted: true }))).toBe('deleted');
+		expect(seasonTag(season('s', [], { isClosed: true }))).toBe('closed');
+		expect(seasonTag(season('s', []))).toBeNull();
+	});
+	it('marks archived and deleted questions only', () => {
+		expect(questionStateTag(ans('1'))).toBeNull();
+		expect(questionStateTag({ ...ans('1'), questionState: 'archived' })).toBe(messages.archivedQuestion);
+		expect(questionStateTag({ ...ans('1'), questionState: 'deleted' })).toBe(messages.deletedQuestion);
 	});
 });
 

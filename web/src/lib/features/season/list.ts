@@ -12,6 +12,8 @@ export interface SeasonCard {
 	readonly revealAt: string;
 	readonly revealed: boolean;
 	readonly owner: boolean;
+	/** 닫힌 시즌(#360, `JoinedSeasonItem.closed`·`OwnedSeasonItem.closed`). 카드에 "닫힘" 칩, 순서·목록에는 영향이 없다 */
+	readonly closed: boolean;
 }
 
 export type SeasonListResult =
@@ -29,10 +31,11 @@ export function chipText(card: Pick<SeasonCard, 'revealed' | 'revealAt'>): strin
 }
 
 export const OWNER_CHIP = '내가 만듦';
+export const CLOSED_CHIP = '닫힘';
 
-/** 카드 링크의 접근 이름: "{시즌 이름}, {공개 칩}[, 내가 만듦]" */
+/** 카드 링크의 접근 이름: "{시즌 이름}, {공개 칩}[, 닫힘][, 내가 만듦]" */
 export function cardLabel(card: SeasonCard): string {
-	return `${card.title}, ${chipText(card)}${card.owner ? `, ${OWNER_CHIP}` : ''}`;
+	return `${card.title}, ${chipText(card)}${card.closed ? `, ${CLOSED_CHIP}` : ''}${card.owner ? `, ${OWNER_CHIP}` : ''}`;
 }
 
 /** 공개일 가까운 순. 같으면 받은 순서(Array.sort는 안정 정렬) */
@@ -58,7 +61,8 @@ export async function loadSeasonList(nowMs: number = Date.now()): Promise<Season
 				title: s.title,
 				revealAt: s.reveal_at,
 				revealed: s.stage === 'revealed',
-				owner: s.is_owner === true
+				owner: s.is_owner === true,
+				closed: s.closed === true
 			});
 		}
 		if (res.data.next_cursor === null) break;

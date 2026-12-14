@@ -9,10 +9,92 @@
 // - PATCH /answers/{id}는 계약 {"body"?, "is_private"?}를 받는다(나만 보기 {"is_private": true}, 저장 {"body"}, 다시 남기기 {"body", "is_private": false}). 다른 키는 무시한다. (#190)
 // - GET /me/diary는 모의 시즌 하나(공개 전 링크 시즌)에 내 답을 묶어 준다. 답이 없으면 빈 목록. 다음 쪽 없음(next_cursor null). (#281)
 // - DELETE /answers/{id}는 내 답을 지운다(204). 없으면 404. (#281)
+// - GET /me/diary의 답에 question_state가 있다. 모의 시즌 하나의 답은 늘 visible이고, 예시 묶음 둘(닫힌 시즌·공개 후 시즌)에 보관한 질문·지운 질문의 답이 있다(답이 있는 계정에만, 시즌의 질문 상태에서 계산). (#360)
+// - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 body 키나 is_private false이면 409 season_closed, 나만 보기와 DELETE는 된다. (#360)
+// - 예시 공개 후 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
 import { http, HttpResponse } from 'msw';
 import { joinedAnswers, joinedByCode, participant, seasonGate } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
+
+// --- 다이어리 예시 묶음(#360): 질문 상태·닫힌 시즌을 손으로 볼 때 쓴다. 시즌의 질문 목록에서 question_state를 계산한다 ---
+type ExampleQuestion = { id: string; text: string; archived: boolean; deleted: boolean };
+type ExampleAnswer = { id: string; question_id: string; body: string; created_at: string; is_private: boolean };
+type ExampleSeason = {
+	id: string;
+	title: string;
+	reveal_at: string;
+	closed: boolean;
+	questions: ExampleQuestion[];
+	answers: ExampleAnswer[];
+};
+const DAY = 86_400_000;
+const exQ = (n: number, text: string, o: Partial<ExampleQuestion> = {}): ExampleQuestion => ({
+	id: `7e5a0000-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`,
+	text,
+	archived: false,
+	deleted: false,
+	...o
+});
+const exA = (q: ExampleQuestion, body: string, o: Partial<ExampleAnswer> = {}): ExampleAnswer => ({
+	id: `${q.id.slice(0, -2)}a${q.id.slice(-1)}`,
+	question_id: q.id,
+	body,
+	created_at: '2026-12-09T03:00:00.000Z',
+	is_private: false,
+	...o
+});
+let examples: ExampleSeason[] | null = null;
+function exampleSeasons(): ExampleSeason[] {
+	if (state.mine.length === 0) {
+		examples = null;
+		return [];
+	}
+	if (examples === null) {
+		const q1 = exQ(11, '올겨울 처음 뜬 것은?');
+		const q2 = exQ(12, '뜨개 모임에서 가장 많이 한 이야기는?', { archived: true });
+		const q3 = exQ(13, '다음 모임에서 뜨고 싶은 것은?', { deleted: true });
+		const r1 = exQ(21, '올해 가장 오래 남은 장면은?');
+		const r2 = exQ(22, '책 모임에서 처음 만난 날의 기분은?', { archived: true });
+		const r3 = exQ(23, '내년에 읽고 싶은 책은?', { deleted: true });
+		examples = [
+			{
+				id: '5e1a0000-0000-4000-8000-000000000002',
+				title: '닫아 둔 겨울 모임',
+				reveal_at: new Date(Date.now() + 10 * DAY).toISOString(),
+				closed: true,
+				questions: [q1, q2, q3],
+				answers: [exA(q1, '엄지만 다른 색인 벙어리장갑'), exA(q2, '실 가게 할인 소식', { is_private: true }), exA(q3, '다음엔 목도리')]
+			},
+			{
+				id: '5e1a0000-0000-4000-8000-000000000003',
+				title: '지난 겨울 책 모임',
+				reveal_at: new Date(Date.now() - 5 * DAY).toISOString(),
+				closed: false,
+				questions: [r1, r2, r3],
+				answers: [exA(r1, '눈 오던 날의 서점'), exA(r2, '조금 설렜어요'), exA(r3, '시집 한 권')]
+			}
+		];
+	}
+	return examples;
+}
+const questionStateOf = (s: ExampleSeason, a: ExampleAnswer): 'visible' | 'archived' | 'deleted' => {
+	const q = s.questions.find((x) => x.id === a.question_id);
+	return q?.deleted ? 'deleted' : q?.archived ? 'archived' : 'visible';
+};
+const isRevealed = (s: ExampleSeason) => Date.now() >= Date.parse(s.reveal_at);
+/** 계약 diary.md "화면이 셀 수 있는 것": 보이는 답 = 질문 상태 visible이고 is_private false */
+const visibleCount = (s: ExampleSeason) => s.answers.filter((a) => questionStateOf(s, a) === 'visible' && !a.is_private).length;
+function findExample(id: unknown): { season: ExampleSeason; answer: ExampleAnswer } | undefined {
+	for (const season of exampleSeasons()) {
+		const answer = season.answers.find((a) => a.id === id);
+		if (answer) return { season, answer };
+	}
+	return undefined;
+}
+/** 공개 후 그 시즌의 마지막 보이는 답을 숨기거나 지우려는가(계약 answers hide_problem) */
+const hidesLastVisible = (s: ExampleSeason, a: ExampleAnswer) =>
+	isRevealed(s) && questionStateOf(s, a) === 'visible' && !a.is_private && visibleCount(s) === 1;
 
 export const answerHandlers = [
 	http.get('*/invites/:code/answers', async ({ params }) => {
@@ -57,7 +139,8 @@ export const answerHandlers = [
 	http.patch('*/answers/:id', async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const mine = state.mine.find((a) => a.id === params.id);
-		if (!mine) return err(404, 'not_found');
+		const ex = mine ? undefined : findExample(params.id);
+		if (!mine && !ex) return err(404, 'not_found');
 		const b = await body(request);
 		const hasBody = 'body' in b;
 		const hasPrivate = 'is_private' in b;
@@ -72,6 +155,26 @@ export const answerHandlers = [
 				return err(503, 'unavailable');
 			}
 		}
+		if (ex) {
+			// 계약 answers PATCH 검사 순서 뒤쪽: season_closed → last_visible_answer(#360)
+			if (ex.season.closed && (hasBody || (hasPrivate && b.is_private === false))) return err(409, 'season_closed');
+			if (hasPrivate && b.is_private === true && hidesLastVisible(ex.season, ex.answer)) return err(409, 'last_visible_answer');
+			if (text !== undefined) ex.answer.body = text;
+			if (hasPrivate) ex.answer.is_private = b.is_private === true;
+			return HttpResponse.json({
+				answer: {
+					id: ex.answer.id,
+					question_id: ex.answer.question_id,
+					author_nickname: state.nickname ?? '나',
+					author_icon: state.icon ?? icon(1, 1, 2),
+					created_at: ex.answer.created_at,
+					body: ex.answer.body,
+					is_mine: true,
+					is_private: ex.answer.is_private
+				}
+			});
+		}
+		if (!mine) return err(404, 'not_found');
 		if (text !== undefined) mine.body = text;
 		if (hasPrivate) mine.is_private = b.is_private === true;
 		return HttpResponse.json({ answer: mine });
@@ -88,26 +191,50 @@ export const answerHandlers = [
 			created_at: a.created_at,
 			is_private: a.is_private
 		}));
-		const seasons =
-			answers.length === 0
-				? []
-				: [
-						{
-							id: '5e1a0000-0000-4000-8000-000000000001',
-							title: '우리들의 크리스마스',
-							reveal_at: new Date(Date.now() + 14 * 86_400_000).toISOString(),
-							revealed: false,
-							is_solo: false,
-							is_deleted: false,
-							answers
-						}
-					];
+		const mock = {
+			id: '5e1a0000-0000-4000-8000-000000000001',
+			title: '우리들의 크리스마스',
+			reveal_at: new Date(Date.now() + 14 * 86_400_000).toISOString(),
+			revealed: false,
+			is_solo: false,
+			is_deleted: false,
+			is_closed: false,
+			answers
+		};
+		const extra = exampleSeasons().map((s) => ({
+			id: s.id,
+			title: s.title,
+			reveal_at: s.reveal_at,
+			revealed: isRevealed(s),
+			is_solo: false,
+			is_deleted: false,
+			is_closed: s.closed,
+			answers: s.answers.map((a) => ({
+				id: a.id,
+				question_id: a.question_id,
+				question_text: s.questions.find((x) => x.id === a.question_id)?.text ?? '',
+				answer_phase: 'before_reveal',
+				question_state: questionStateOf(s, a),
+				body: a.body,
+				created_at: a.created_at,
+				is_private: a.is_private
+			}))
+		}));
+		// 계약 순서: 공개일 내림차순(지운 시즌 아닌 묶음). 모의 시즌들은 지운 시즌이 없다
+		const seasons = (answers.length === 0 ? [] : [mock, ...extra]).sort((x, y) => Date.parse(y.reveal_at) - Date.parse(x.reveal_at));
 		return HttpResponse.json({ seasons, next_cursor: null });
 	}),
 	http.delete('*/answers/:id', ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const at = state.mine.findIndex((a) => a.id === params.id);
-		if (at < 0) return err(404, 'not_found');
+		if (at < 0) {
+			const ex = findExample(params.id);
+			if (!ex) return err(404, 'not_found');
+			if (hidesLastVisible(ex.season, ex.answer)) return err(409, 'last_visible_answer');
+			ex.season.answers = ex.season.answers.filter((a) => a !== ex.answer);
+			if (ex.season.answers.length === 0) examples = exampleSeasons().filter((x) => x !== ex.season);
+			return new HttpResponse(null, { status: 204 });
+		}
 		state.mine.splice(at, 1);
 		return new HttpResponse(null, { status: 204 });
 	})
