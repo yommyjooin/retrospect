@@ -1161,8 +1161,9 @@ def assert_season_detail(season: object) -> dict[str, Any]:
 # 계약 seasons "`GET /seasons`"(#257): 목록 항목은 두 모양이다. 키는 정확히 이것뿐이다.
 SEASON_STAGES = ("before_reveal", "revealed", "past")
 OWNED_SEASON_ITEM_KEYS = SEASON_DETAIL_KEYS | frozenset({"is_owner", "stage"})
+# #322: `closed`를 더해 일곱 개(seasons 계약 "`closed`(#322, `JoinedSeasonItem`)").
 JOINED_SEASON_ITEM_KEYS = frozenset(
-    {"invite_code", "title", "object_type", "reveal_at", "stage", "is_owner"}
+    {"invite_code", "title", "object_type", "reveal_at", "stage", "closed", "is_owner"}
 )
 
 
@@ -1182,7 +1183,10 @@ def assert_owned_season_item(item: object) -> dict[str, Any]:
 
 
 def assert_joined_season_item(item: object) -> dict[str, Any]:
-    """`JoinedSeasonItem`(#257): 키는 정확히 여섯 개. `is_owner`는 `false`."""
+    """`JoinedSeasonItem`(#257, #322): 키는 정확히 일곱 개.
+
+    `closed`는 bool, `is_owner`는 `false`.
+    """
     assert isinstance(item, dict), item
     assert set(item) == JOINED_SEASON_ITEM_KEYS, sorted(item)
     assert isinstance(item["invite_code"], str)
@@ -1191,6 +1195,7 @@ def assert_joined_season_item(item: object) -> dict[str, Any]:
     assert item["object_type"] == "tree"
     instant(item["reveal_at"])
     assert item["stage"] in SEASON_STAGES, item["stage"]
+    assert type(item["closed"]) is bool, item
     assert item["is_owner"] is False, item
     return item
 

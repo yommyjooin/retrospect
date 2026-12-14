@@ -1165,6 +1165,7 @@ async def read_diary(
             Season.reveal_at,
             Season.visibility,
             deleted.label("deleted"),
+            Season.closed_at.is_not(None).label("closed"),
         )
         .where(mine, _diary_after(position, deleted))
         .order_by(deleted, Season.reveal_at.desc(), Season.id)
@@ -1179,9 +1180,11 @@ async def read_diary(
                 page.c.reveal_at,
                 page.c.visibility,
                 page.c.deleted,
+                page.c.closed,
                 Question.id.label("question_id"),
                 Question.text,
                 Question.answer_phase,
+                Question.state.label("question_state"),
                 Answer.id.label("answer_id"),
                 Answer.body,
                 Answer.created_at,
@@ -1211,6 +1214,7 @@ async def read_diary(
                 "revealed": rules.is_revealed(reveal_at=row.reveal_at, now=now),
                 "is_solo": row.visibility == _SOLO_VISIBILITY,
                 "is_deleted": row.deleted,
+                "is_closed": row.closed,
                 "answers": [],
             }
             keys[row.id] = (row.deleted, row.reveal_at, row.id)
@@ -1220,7 +1224,7 @@ async def read_diary(
                 "question_id": str(row.question_id),
                 "question_text": row.text,
                 "answer_phase": row.answer_phase,
-                "question_state": "visible",
+                "question_state": row.question_state,
                 "body": row.body,
                 "created_at": iso(row.created_at),
                 "is_private": row.is_private,
