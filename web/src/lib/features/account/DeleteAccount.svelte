@@ -11,7 +11,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
+	import { canAutoVerify, expiredLine, markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { commonMessages, failureLine, waitMessages } from '#lib/ui/messages.js';
@@ -160,7 +160,7 @@
 		if (!d) return;
 		return d.onExpire(() => {
 			if (expires === d) {
-				otpError = m.expired;
+				otpError = expiredLine(locked, m.expired);
 				canConfirmAgain = false;
 				notDeleted = false;
 				// 0:00: 칸 오류와 다시 받기가 같은 때 나타난다
@@ -190,7 +190,7 @@
 			}
 			return;
 		}
-		if (view !== 'code' || busy || locked || code === lastTried) return;
+		if (view !== 'code' || busy || locked || !canAutoVerify(expires) || code === lastTried) return;
 		lastTried = code;
 		void confirm(code);
 	});
