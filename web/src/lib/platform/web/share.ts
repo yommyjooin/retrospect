@@ -1,6 +1,10 @@
+import { copyText } from '../clipboard';
 import type { ShareAdapter, ShareInput, ShareResult } from '../types';
 
-/** 웹 공유(web-client.md 5절): navigator.share가 있으면 그것, 없으면 주소 복사. */
+/**
+ * 웹 공유(web-client.md 5절, flows 0-15 공유 결과 표): navigator.share가 있으면 그것, 없으면 주소 복사.
+ * AbortError는 'cancelled'(복사하지 않음). 그 밖의 거절은 복사를 한 번 해 본다.
+ */
 export function createWebShare(): ShareAdapter {
 	async function share(input: ShareInput): Promise<ShareResult> {
 		if (typeof navigator.share === 'function') {
@@ -8,15 +12,10 @@ export function createWebShare(): ShareAdapter {
 				await navigator.share(input);
 				return 'shared';
 			} catch (e) {
-				return e instanceof DOMException && e.name === 'AbortError' ? 'cancelled' : 'failed';
+				if (e instanceof DOMException && e.name === 'AbortError') return 'cancelled';
 			}
 		}
-		try {
-			await navigator.clipboard.writeText(input.url);
-			return 'copied';
-		} catch {
-			return 'failed';
-		}
+		return (await copyText(input.url)) ? 'copied' : 'failed';
 	}
 
 	async function saveImage(image: Blob, name: string): Promise<ShareResult | 'downloaded'> {

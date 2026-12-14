@@ -283,7 +283,7 @@ web/tests/acceptance/  # test-designer가 쓴다(frontend.md 4절)
 |---|---|---|---|
 | `haptics.tick()` | `navigator.vibrate`가 있으면(Android Chrome) 짧게, 없으면(iOS Safari) 아무것도 안 함 | `@capacitor/haptics` | 웹만. 진동 끄기 설정과 움직임 줄이기를 따른다(11-18) |
 | `push` | 없음(알림은 미룸, 12-04 Q6-2·Q13-1) | `@capacitor/push-notifications`(APNs/FCM) | 아니오 [이후] |
-| `share({ text, url, files? })` | `navigator.share`. 없거나 `AbortError`가 아닌 오류로 거절하면 링크 복사와 같은 방법(클립보드 API, 막히면 숨은 칸 복사, `copyText`)으로 주소를 복사한다. 결과 `shared`·`cancelled`·`copied`·`failed`를 돌려준다. 토스트는 부른 화면이 띄운다(flows 0-15 공유 결과 표, #357) | `@capacitor/share` | 예(초대 링크 다시 보내기, 12-04 Q10-6) |
+| `share({ text, url, files? })` | `navigator.share`. 없거나 `AbortError`가 아닌 오류로 거절하면 링크 복사와 같은 방법(클립보드 API, 막히면 숨은 칸 복사, `copyText`. 코드는 `lib/platform/clipboard.ts` 한 곳이고 초대 시트는 `features/season/copy.ts`로 다시 내보낸 것을 쓴다)으로 주소를 복사한다. 결과 `shared`·`cancelled`·`copied`·`failed`를 돌려준다. 토스트는 부른 화면이 띄운다(flows 0-15 공유 결과 표, #357) | `@capacitor/share` | 예(초대 링크 다시 보내기, 12-04 Q10-6) |
 | `saveImage(blob, name)` | 파일을 줄 수 있으면 `navigator.share({ files })`, 아니면 내려받기 | 가정: 커뮤니티 사진첩 플러그인(예: `@capacitor-community/media`) 또는 Filesystem + 공유. 앱 작업 때 고른다 | 단체 사진 [1/8 전], 공유 이미지 [12/25 넘김 2] |
 | `session` | 토큰 없음(no-op). `credentials: 'include'`, 로그인·로그아웃을 `BroadcastChannel`로 다른 탭에 알림(`web-client-auth.md` 2-4) | Bearer. 토큰은 Keychain/Keystore 플러그인(`web-client-auth.md` 3절, D-2) | 예 |
 | `storage`(비밀 아닌 값: 쓰던 글, 첫 진입 안내 봄, `iconDraft`) | `localStorage` | `@capacitor/preferences` | 예 |

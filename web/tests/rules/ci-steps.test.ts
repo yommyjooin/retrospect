@@ -50,9 +50,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 웹 첫 주소 화면(#211) 네 파일 + #277 두 파일(guest-back, announce)
 		const flow01c = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01c\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['announce', 'arrivals', 'guest-back', 'kakao', 'landing', 'login']);
-		// 흐름 02·03(#201) 각 다섯 파일
+		// 흐름 02·03(#201) 각 다섯 파일(flow-02는 #357 head-share 포함 여섯)
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow02?.[1]?.split(' ').sort()).toEqual(['principles', 'private', 'sheet', 'write', 'yard']);
+		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'principles', 'private', 'sheet', 'write', 'yard']);
 		const flow03 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow03?.[1]?.split(' ').sort()).toEqual(['outsider', 'principles', 'read-sheet', 'write', 'yard']);
 		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
