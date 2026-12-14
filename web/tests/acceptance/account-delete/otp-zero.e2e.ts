@@ -32,7 +32,8 @@ const PREVIEW = {
 	seasons_to_keep: []
 };
 const RESENT_TOAST = '다시 보냈어요';
-const LOCK_RE = /^인증번호가 여러 번 맞지 않아서, 이 번호로는 (\d+분쯤|1시간쯤) 뒤에 다시 해 주세요\.$/;
+/** 12-06 9차 20. 응답을 받은 때의 값으로 한 번 고르고 줄여 세지 않는다(flows 4 "길이 표시"). Retry-After 700 → 15분쯤 */
+const LOCK_LINE = '인증번호가 여러 번 맞지 않아서, 이 번호로는 15분쯤 뒤에 다시 해 주세요.';
 const getCode = (p: Page) => p.getByRole('button', { name: /^인증번호 받기/ });
 
 async function toCodeStepWithClock(page: Page): Promise<FakeApi> {
@@ -151,7 +152,7 @@ test.describe('delete lock at 0:00 (Q4-362a B)', () => {
 			headers: { 'retry-after': '700' }
 		}));
 		await otpField(page).pressSequentially(api.otp);
-		await expect(page.getByText(LOCK_RE)).toBeVisible();
+		await expect(page.getByText(LOCK_LINE, { exact: true })).toBeVisible();
 		await page.clock.fastForward(181_000);
 		await page.clock.runFor(1_000);
 		return api;
@@ -159,8 +160,8 @@ test.describe('delete lock at 0:00 (Q4-362a B)', () => {
 
 	test('delete_lock_then_0_00_shows_only_the_lock_line_20_and_not_line_15', async ({ page }) => {
 		const api = await lockThenZero(page);
-		await expect(page.getByText(LOCK_RE)).toBeVisible();
-		await expect(page.getByText(LOCK_RE)).toHaveCount(1);
+		await expect(page.getByText(LOCK_LINE, { exact: true })).toBeVisible();
+		await expect(page.getByText(LOCK_LINE, { exact: true })).toHaveCount(1);
 		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
 		await expect(page.getByText(EXPIRED_LINE)).toHaveCount(0);
 		expect(await visibleText(page)).not.toContain(EXPIRED_LINE);

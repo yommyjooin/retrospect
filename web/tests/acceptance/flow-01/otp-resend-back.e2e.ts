@@ -42,8 +42,8 @@ const COULD_NOT_SEND = `${MASKED}로 문자를 보내지 못했을 수 있어요
 const SENT = `${MASKED}로 보냈어요`;
 /** 12-06 8차 22: 다시 받기 202 토스트 */
 const RESENT_TOAST = '인증번호를 다시 보냈어요';
-/** 12-06 9차 20: 잠금 꼬리표. 길이 {N}은 남은 잠금에 따라 바뀔 수 있어 모양으로 본다 */
-const LOCK_RE = /^인증번호가 여러 번 맞지 않아서, 이 번호로는 (\d+분쯤|1시간쯤) 뒤에 다시 해 주세요\.$/;
+/** 12-06 9차 20: 잠금 꼬리표. 문장은 응답을 받은 때의 값으로 한 번 고르고 줄여 세지 않는다(flows 4 "길이 표시"). Retry-After 3000 → 50분쯤 */
+const LOCK_LINE = '인증번호가 여러 번 맞지 않아서, 이 번호로는 50분쯤 뒤에 다시 해 주세요.';
 const UNAVAILABLE: Reply = { status: 503, body: { error: 'unavailable' } };
 const CUT: Reply = { status: 0, abort: true };
 const INTERNAL: Reply = { status: 500, body: { error: 'internal' } };
@@ -438,7 +438,7 @@ test.describe('lock at 0:00 (Q4-362a B)', () => {
 			headers: { 'retry-after': '3000' }
 		}));
 		await typeOtp(page, api.otp);
-		await expect(page.getByText(LOCK_RE)).toBeVisible();
+		await expect(page.getByText(LOCK_LINE, { exact: true })).toBeVisible();
 		await page.clock.fastForward(181_000);
 		await page.clock.runFor(1_000);
 		return api;
@@ -446,8 +446,8 @@ test.describe('lock at 0:00 (Q4-362a B)', () => {
 
 	test('lock_then_0_00_shows_only_the_lock_line_20_and_not_line_15', async ({ page }) => {
 		await lockThenZero(page);
-		await expect(page.getByText(LOCK_RE)).toBeVisible();
-		await expect(page.getByText(LOCK_RE)).toHaveCount(1);
+		await expect(page.getByText(LOCK_LINE, { exact: true })).toBeVisible();
+		await expect(page.getByText(LOCK_LINE, { exact: true })).toHaveCount(1);
 		await expect(alertExactly(page, EXPIRED_LINE)).toHaveCount(0);
 		expect(await visibleText(page)).not.toContain(EXPIRED_LINE);
 	});
