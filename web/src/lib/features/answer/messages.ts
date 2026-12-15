@@ -35,6 +35,8 @@ export const messages = {
 	toPrivate: '나만 보기로 바꾸기',
 	/** 나만 보는 답 아래 줄(한 덩어리, 12-06 2차). 가운뎃점 앞은 줄바꿈 안 되는 빈칸 */
 	privateLine: '나만 보는 답이에요\u00a0·',
+	/** 닫힌 시즌의 나만 보는 답: 아래 링크가 없어 가운뎃점도 없다(#397) */
+	privateLineAlone: '나만 보는 답이에요',
 	leaveAgain: '다시 남기기',
 	paperHint: '떠오르는 대로 한 줄이면 충분해요.',
 	/** 5·6·7: 아래 줄(로그인 전 9차, 닉네임 전·뒤 8차). 조사는 particle.ts ro() */

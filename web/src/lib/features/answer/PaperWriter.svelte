@@ -46,6 +46,8 @@
 		revealed?: boolean;
 		/** 나만 보기로 바꾸기 링크를 두지 않는다(혼자 시즌의 다이어리 답 고치기, #281) */
 		noSwitch?: boolean;
+		/** "다시 남기기" 링크를 두지 않는다(닫힌 시즌의 나만 보는 답: 서버가 409 season_closed로 거절한다, #397) */
+		noLeaveAgain?: boolean;
 	};
 
 	let {
@@ -63,7 +65,8 @@
 		onleaveagain,
 		onnotice,
 		revealed = false,
-		noSwitch = false
+		noSwitch = false,
+		noLeaveAgain = false
 	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
@@ -141,8 +144,12 @@
 	</div>
 	{#if mode === 'private'}
 		<div class="toolbar">
-			<p class="w tight">{messages.privateLine}</p>
-			<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>
+			{#if noLeaveAgain}
+				<p class="w">{messages.privateLineAlone}</p>
+			{:else}
+				<p class="w tight">{messages.privateLine}</p>
+				<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>
+			{/if}
 		</div>
 	{:else}
 		<div class="toolbar">

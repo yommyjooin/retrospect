@@ -55,7 +55,4 @@
 		color: var(--meta);
 		text-decoration: none;
 	}
-	.solo:not(:has(.manage)) .note {
-		padding-bottom: 12px;
-	}
 </style>

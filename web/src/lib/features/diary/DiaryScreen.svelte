@@ -161,6 +161,15 @@
 		if (!writerOpen && overlay?.fromWriter) closeOverlay();
 	});
 
+	// 글쓰기에서 질문이 없어졌다는 거절(409 question_archived·question_deleted)을 받았다: 글쓰기를 닫을 때 목록을 한 번 다시 불러온다(#397)
+	let refusedInWriter = false;
+	$effect(() => {
+		if (!writerOpen && refusedInWriter) {
+			refusedInWriter = false;
+			void loadFirst(true);
+		}
+	});
+
 	async function openWriter(found: Found) {
 		const draft = await (await drafts()).load({ code: DRAFT_CODE, questionId: found.answer.questionId });
 		writer = { found, body: draft?.body ?? found.answer.body };
@@ -181,6 +190,7 @@
 	function refused(code: Parameters<typeof refusalText>[0]) {
 		// 글쓰기에서 질문이 없어졌다: 글쓰기와 글을 남기고 문장만 보인다(flows 3). 확인 시트에서 온 것은 아래대로
 		if (isQuestionGone(code) && writerOpen && !overlay) {
+			refusedInWriter = true;
 			say(refusalText(code));
 			return;
 		}
@@ -399,6 +409,7 @@
 			failed={failedBand}
 			{busy}
 			noSwitch={writer.found.season.isSolo}
+			noLeaveAgain={writer.found.season.isClosed}
 			onclose={closeWriter}
 			onhang={(body: string) => void hang(body)}
 			onprivate={privateFromWriter}
