@@ -1,12 +1,15 @@
-// #410, #401: 닫힌 시즌 × 공개 후 읽기 시트.
-// - 함께한 사람(읽는 사람): 질문 줄·공개일 질문 카드에 "쓰기"가 없다. "내 답"은 연다. 글쓰기에 "남기기"·"다시 남기기"가 없다. 나만 보는 답은 "저장"이 된다.
+// #410, #401, #426: 닫힌 시즌 × 공개 후 읽기 시트와 글쓰기.
+// - 함께한 사람(읽는 사람): 질문 줄·공개일 질문 카드에 "쓰기"가 없다. "내 답"은 연다. 글쓰기는 읽기 전용이고 서버의 내 답 본문을 보인다(#426).
+//   "남기기"·"저장"·"다시 남기기"가 없다. 보이는 답의 "나만 보기로 바꾸기"는 있고 본문 없이 {"is_private": true}만 보낸다.
 // - 함께하지 않은 사람(로그인함·처음 온 사람): 질문 줄은 글자만, "쓰기"가 없다. 공개일 질문 카드는 문장만.
-// - 나만 보는 답만 있는 사람(배포 전 데이터, #401): 내 답이 있는 질문 줄에만 "내 답" 칩. 누르면 내 나만 보는 답. "저장"만 되고
-//   "다시 남기기"·"쓰기"는 없다. 답이 없는 질문 줄은 글자만. 공개일 질문 카드는 문장만.
-// - 반례: 열린 시즌에서는 같은 사람들에게 "쓰기"·"남기기"·"다시 남기기"가 그대로 있다.
+// - 나만 보는 답만 있는 사람(배포 전 데이터, #401): 내 답이 있는 질문 줄에만 "내 답" 칩. 누르면 내 나만 보는 답이 읽기만 하는 모양으로 열린다(#426).
+//   "저장"·"다시 남기기"·"쓰기"는 없다. 답이 없는 질문 줄은 글자만. 공개일 질문 카드는 문장만.
+// - 글쓰기를 연 사이 시즌이 닫히면: 토스트, 읽기 전용(서버 본문), 쓰던 글은 기기에, 다시 보내지 않는다(#426).
+// - 반례: 열린 시즌·다시 연 시즌에서는 같은 사람들에게 "쓰기"·"남기기"·"저장"·"다시 남기기"가 그대로 있다.
 // 명세: flows 07-after-reveal.md "누가 읽나" 표(남기기 열), "함께하지 않은 사람의 읽기 시트" 표의 "닫힌 시즌"·"닫힌 시즌 × 나만 보는 답만 있는 사람"
-// 줄(12-15 대표 #401 "ㅇㅇ"), 02-yard-before.md 분기표 "닫힌 시즌", 00-common-states.md 68줄, 03-answer.md "나만 보기와 다시 남기기",
-// 계약 answers.md 6a·⑤b, seasons.md InviteSeason.closed, requirements/shared-participant.md 166줄. 17-conflicts.md C-401a.
+// 줄(12-15 대표 #401 "ㅇㅇ", #426 Q-426a), 02-yard-before.md 분기표 "닫힌 시즌", 00-common-states.md 68줄,
+// 03-answer.md 3절 "닫힌 시즌 × 내 답 열기" 두 줄·"글쓰기를 연 사이 시즌이 닫힘" 줄·"나만 보기와 다시 남기기",
+// 계약 answers.md 6a·⑤b(#426), seasons.md InviteSeason.closed, requirements/shared-participant.md 166줄. 17-conflicts.md C-401a, C-426a·b.
 import { expect, test, type Page } from "@playwright/test";
 import {
   BODY,
@@ -19,6 +22,7 @@ import {
   type Question,
   type Seed,
 } from "../flow-03/fake-api";
+import { anyStatusText } from "../flow-01/helpers";
 import {
   leaveAgainLink,
   leaveButton,
@@ -28,6 +32,7 @@ import {
   outsiderTree,
   paper,
   privateChip,
+  privateSheet,
   readSheet,
   readTree,
   replaceText,
@@ -37,12 +42,24 @@ import {
   toPrivateLink,
   writeChip,
 } from "../flow-03/helpers";
-import { expectQuestionTextShown, installAfter, patchBodies } from "./helpers";
+import {
+  deviceDraftHas,
+  expectQuestionTextShown,
+  expectReadOnlyWriter,
+  expectWriterShown,
+  installAfter,
+  leaveLine,
+  patchBodies,
+  setSeasonClosed,
+} from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const ALL: Question[] = [q(0), q(1), q(2), REVEAL_QUESTION];
 const SECRET = "털실만 아는 겨울 계획";
+/** 기기에 쓰던 글(서버에 없는 글) */
+const DRAFT = "기기에만 있는 고친 글";
+const PRIVATE_CONFIRM = "나만 보기";
 
 /** 함께한 사람 + 질문 1의 내 답을 나만 보는 답으로(질문 0은 보이는 답) */
 function readerWithPrivateQ1(): Seed[] {
@@ -120,16 +137,113 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     await expect(toPrivateLink(page)).toBeVisible();
   });
 
-  test("my_private_answer_opens_with_save_and_no_leave_again_in_a_closed_season", async ({
+  test("my_private_answer_opens_read_only_without_save_or_leave_again_in_a_closed_season", async ({
     page,
   }) => {
-    await installAfter(page, { closed: true, seeds: readerWithPrivateQ1() });
+    // #426 acceptance-change: 앞 판 my_private_answer_opens_with_save_and_no_leave_again_in_a_closed_season("저장" 있음, Q-322c)
+    const api = await installAfter(page, {
+      closed: true,
+      seeds: readerWithPrivateQ1(),
+    });
     await openAndSeeRows(page, readTree);
     await privateChip(page, q(1)).click();
-    await expect(paper(page)).toHaveValue(BODY.meQ1);
-    await expect(saveButton(page)).toBeVisible();
+    await expectReadOnlyWriter(page, BODY.meQ1);
+    await expect(saveButton(page)).toHaveCount(0);
     await expect(leaveAgainLink(page)).toHaveCount(0);
     await expect(leaveButton(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(patchBodies(api)).toHaveLength(0);
+  });
+
+  test("my_shared_answer_writer_is_read_only_with_the_server_body_in_a_closed_season", async ({
+    page,
+  }) => {
+    const api = await installAfter(page, { closed: true });
+    await openAndSeeRows(page, readTree);
+    await myAnswerChip(page, q(0)).click();
+    await expectReadOnlyWriter(page, BODY.meQ0);
+    await expect(leaveButton(page)).toHaveCount(0);
+    await expect(saveButton(page)).toHaveCount(0);
+    await expect(leaveLine(page), "아래 줄은 남긴다는 말이 아니다").toHaveCount(
+      0,
+    );
+    await page.waitForTimeout(300);
+    expect(patchBodies(api)).toHaveLength(0);
+  });
+
+  test("my_shared_answer_writer_shows_the_server_body_not_the_device_draft_in_a_closed_season", async ({
+    page,
+  }) => {
+    // 03 "닫힌 시즌 × 내 답 열기": 기기에 쓰던 글이 있어도 쓰지 않는다(C-426b)
+    const api = await installAfter(page, { closed: false });
+    await openAndSeeRows(page, readTree);
+    await myAnswerChip(page, q(0)).click();
+    await expectWriterShown(page);
+    await replaceText(page, DRAFT);
+    await expect
+      .poll(() => deviceDraftHas(page, DRAFT), { timeout: 5_000 })
+      .toBe(true);
+    setSeasonClosed(api, true); // 다른 기기에서 시즌 주인이 닫았다. 다시 들어온다
+    await openAndSeeRows(page, readTree);
+    expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 있다").toBe(
+      true,
+    );
+    await myAnswerChip(page, q(0)).click();
+    await expectReadOnlyWriter(page, BODY.meQ0);
+    await expect(paper(page)).not.toHaveValue(DRAFT);
+    expect(patchBodies(api)).toHaveLength(0);
+  });
+
+  test("make_private_after_reveal_in_a_closed_season_sends_only_is_private_true", async ({
+    page,
+  }) => {
+    // 털실은 보이는 답이 둘이라 질문 0이 마지막 보이는 답이 아니다
+    const api = await installAfter(page, { closed: true });
+    await openAndSeeRows(page, readTree);
+    await myAnswerChip(page, q(0)).click();
+    await expectReadOnlyWriter(page, BODY.meQ0);
+    await toPrivateLink(page).click();
+    await expect(privateSheet(page)).toBeVisible();
+    await privateSheet(page)
+      .getByRole("button", { name: PRIVATE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, "이제 나만 봐요")).toBeVisible();
+    expect(patchBodies(api)).toEqual([{ is_private: true }]);
+    const mine = api.answers.find(
+      (a) => a.by === ME && a.question_id === q(0).id,
+    );
+    expect(mine).toMatchObject({ body: BODY.meQ0, is_private: true });
+  });
+
+  test("leave_after_the_season_closed_after_reveal_shows_a_toast_turns_read_only_and_keeps_the_draft", async ({
+    page,
+  }) => {
+    // 03 "글쓰기를 연 사이 시즌이 닫힘"
+    const api = await installAfter(page, { closed: false });
+    await openAndSeeRows(page, readTree);
+    await myAnswerChip(page, q(0)).click();
+    await expectWriterShown(page);
+    await replaceText(page, DRAFT);
+    await expect
+      .poll(() => deviceDraftHas(page, DRAFT), { timeout: 5_000 })
+      .toBe(true);
+    setSeasonClosed(api, true);
+    await leaveButton(page).click();
+    await expect(anyStatusText(page).first()).toBeVisible();
+    expect(await toast(page, "고쳐 남겼어요").count(), "성공 토스트 없음").toBe(
+      0,
+    );
+    await expectReadOnlyWriter(page, BODY.meQ0);
+    await expect(leaveButton(page)).toHaveCount(0);
+    expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
+      true,
+    );
+    await page.waitForTimeout(800);
+    expect(patchBodies(api), "다시 보내지 않는다").toHaveLength(1);
+    const mine = api.answers.find(
+      (a) => a.by === ME && a.question_id === q(0).id,
+    );
+    expect(mine?.body).toBe(BODY.meQ0);
   });
 });
 
@@ -180,44 +294,29 @@ test.describe("closed season after reveal: person with only a private answer (#4
     await expect(revealCard(page).getByRole("button")).toHaveCount(0);
   });
 
-  test("my_answer_chip_opens_my_private_answer_with_save_only_in_a_closed_season", async ({
+  test("my_answer_chip_opens_my_private_answer_read_only_in_a_closed_season", async ({
     page,
   }) => {
+    // #426 acceptance-change: 앞 판 my_answer_chip_opens_my_private_answer_with_save_only_in_a_closed_season("저장"만)과
+    // saving_in_a_closed_season_patches_body_only_and_my_answer_stays_private(저장이 {"body"}를 보냄)를 이 테스트로 바꿨다.
+    // 07 "닫힌 시즌 × 나만 보는 답만 있는 사람": 칩은 남고, 누르면 읽기만(서버 본문, 머리 버튼 없음)
     const api = await installAfter(page, {
       closed: true,
       seeds: privateOnlyMe(),
     });
     await openAndSeeRows(page, outsiderTree);
     await privateChip(page, q(0)).click();
-    await expect(paper(page)).toBeVisible();
-    await expect(paper(page)).toHaveValue(SECRET);
-    await expect(saveButton(page)).toBeVisible();
+    await expectReadOnlyWriter(page, SECRET);
+    await expect(saveButton(page)).toHaveCount(0);
     await expect(leaveAgainLink(page)).toHaveCount(0);
     await expect(leaveButton(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
     expect(api.callsTo("POST /invites/{code}/answers")).toHaveLength(0);
-  });
-
-  test("saving_in_a_closed_season_patches_body_only_and_my_answer_stays_private", async ({
-    page,
-  }) => {
-    const api = await installAfter(page, {
-      closed: true,
-      seeds: privateOnlyMe(),
-    });
-    await openAndSeeRows(page, outsiderTree);
-    await privateChip(page, q(0)).click();
-    await replaceText(page, "조금 고친 겨울 계획");
-    await saveButton(page).click();
-    await expect(toast(page, "나만 보기로 저장했어요")).toBeVisible();
-    const patches = patchBodies(api);
-    expect(patches).toHaveLength(1);
-    expect(patches[0]?.["body"]).toBe("조금 고친 겨울 계획");
-    expect(patches[0]?.["is_private"]).not.toBe(false);
+    expect(patchBodies(api)).toHaveLength(0);
     const mine = api.answers.find(
       (a) => a.by === ME && a.question_id === q(0).id,
     );
-    expect(mine?.is_private).toBe(true);
-    expect(mine?.body).toBe("조금 고친 겨울 계획");
+    expect(mine).toMatchObject({ body: SECRET, is_private: true });
   });
 
   test("person_with_only_a_private_answer_sees_no_other_answer_body_in_a_closed_season", async ({
@@ -295,6 +394,54 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
     await openAndSeeRows(page, outsiderTree);
     await privateChip(page, q(0)).click();
     await expect(paper(page)).toHaveValue(SECRET);
+    await expect(saveButton(page)).toBeVisible();
+    await expect(leaveAgainLink(page)).toBeVisible();
+  });
+
+  test("reader_can_still_save_a_private_answer_in_an_open_season", async ({
+    page,
+  }) => {
+    // 반례(#426): 열린 시즌 공개 후의 "저장"은 그대로 {"body"}
+    const api = await installAfter(page, {
+      closed: false,
+      seeds: readerWithPrivateQ1(),
+    });
+    await openAndSeeRows(page, readTree);
+    await privateChip(page, q(1)).click();
+    await expectWriterShown(page);
+    await expect(paper(page)).toBeEditable();
+    await replaceText(page, "조금 고친 겨울 계획");
+    await saveButton(page).click();
+    await expect(toast(page, "나만 보기로 저장했어요")).toBeVisible();
+    const patches = patchBodies(api);
+    expect(patches).toHaveLength(1);
+    expect(patches[0]?.["body"]).toBe("조금 고친 겨울 계획");
+    expect(patches[0]?.["is_private"]).not.toBe(false);
+    const mine = api.answers.find(
+      (a) => a.by === ME && a.question_id === q(1).id,
+    );
+    expect(mine).toMatchObject({
+      body: "조금 고친 겨울 계획",
+      is_private: true,
+    });
+  });
+
+  test("reopened_season_after_reveal_lets_a_person_with_only_a_private_answer_save_again", async ({
+    page,
+  }) => {
+    // 반례(#426): 다시 연 시즌은 열린 시즌과 같다
+    const api = await installAfter(page, {
+      closed: true,
+      seeds: privateOnlyMe(),
+    });
+    await openAndSeeRows(page, outsiderTree);
+    await privateChip(page, q(0)).click();
+    await expectReadOnlyWriter(page, SECRET);
+    setSeasonClosed(api, false); // 시즌 주인이 다시 열었다. 다시 들어온다
+    await openAndSeeRows(page, outsiderTree);
+    await privateChip(page, q(0)).click();
+    await expectWriterShown(page);
+    await expect(paper(page)).toBeEditable();
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
   });

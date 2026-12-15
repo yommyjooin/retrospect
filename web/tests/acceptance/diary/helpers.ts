@@ -7,6 +7,7 @@ import {
   type FakeApiOptions,
   type SeedSeason,
 } from "./fake-api";
+import { expectReallyVisible } from "../visible";
 
 /** 다이어리 경로(가정: web-client.md 1-2에 아직 없다. README "가정") */
 export const DIARY_PATH = "/diary";
@@ -336,4 +337,27 @@ export function lastPatchSent(api: FakeApi): {
   return r.error === undefined
     ? { status: r.status }
     : { status: r.status, error: r.error };
+}
+
+/**
+ * 닫힌 시즌의 다이어리 글쓰기(#426, flows 03 "닫힌 시즌 × 내 답 열기", 요구사항 diary.md 분기표 2):
+ * 입력칸이 정말 보이고, 서버의 본문을 보이고, 읽기 전용이다. 글자를 쳐도 글이 바뀌지 않는다.
+ * "저장"·"남기기"·"다시 남기기"가 없다.
+ */
+export async function expectReadOnlyDiaryWriter(
+  page: Page,
+  serverBody: string,
+): Promise<void> {
+  await expect(paper(page)).toBeVisible();
+  await expectReallyVisible(paper(page));
+  await expect(paper(page)).toHaveValue(serverBody);
+  await expect(paper(page), "입력칸 읽기 전용").not.toBeEditable();
+  await paper(page).focus();
+  await page.keyboard.type("눈");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(paper(page), "글자를 쳐도 그대로").toHaveValue(serverBody);
+  await expect(saveButton(page)).toHaveCount(0);
+  await expect(leaveButton(page)).toHaveCount(0);
+  await expect(buttonOrLink(page, "다시 남기기")).toHaveCount(0);
 }

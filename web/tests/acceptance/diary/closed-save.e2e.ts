@@ -1,6 +1,8 @@
-// 다이어리: 닫힌 시즌의 나만 보는 답 "저장"과 연 채 질문이 보관·지워졌을 때의 거절(이슈 #385, #360 후속).
-// 명세: contracts/answers.md "PATCH /answers/{answer_id}" 검사 순서와 "닫힌 시즌·보관한 질문"의 "PATCH 검사 순서 표"(#353:
-// ⑤a question_deleted·question_archived, ⑤b season_closed, Q-322b·Q-322c), contracts/diary.md "화면이 셀 수 있는 것",
+// 다이어리: 닫힌 시즌의 나만 보는 답(본문 고치기 없음, #426)과 연 채 질문이 보관·지워졌을 때의 거절(이슈 #385, #360 후속).
+// #426(Q-426a 12-15 대표): 닫힌 시즌에서는 보이는 답도 나만 보는 답도 본문을 고칠 수 없다. "저장" 없음. 나만 보기(본문 없이)·지우기는 된다.
+// 앞 판(#385, Q-322c)은 닫힌 시즌의 나만 보는 답 "저장"이 된다고 보았다. 바꾼 테스트는 README "#426 바꾼 테스트".
+// 명세: contracts/answers.md "PATCH /answers/{answer_id}" 검사 순서와 "닫힌 시즌·보관한 질문"의 "PATCH 검사 순서 표"(#353·#426:
+// ⑤a question_deleted·question_archived, ⑤b season_closed, Q-322b·Q-426a), contracts/diary.md "화면이 셀 수 있는 것",
 // requirements/diary.md 분기표 2(보관한 질문의 답, 닫힌 시즌)·분기표 3("연 채 시즌이 닫힘, 질문이 보관·지워짐"),
 // flows 3절 "질문이 그 사이 보관·지워짐"(글쓰기: 글은 입력칸에 남는다), design/current/diary-more.md 4-7·4-10·4-13·4-14·"문구".
 // 가짜 API는 #353 계약대로 거절한다(fake-api.ts patchAnswer). 거절 테스트는 가짜 API가 실제로 준 코드(lastPatchSent)도 본다.
@@ -12,10 +14,8 @@ import {
   B1,
   B2,
   B3,
-  CLOSED_TAG,
   CREATED_DEC9,
   DELETED_Q_TAG,
-  DIARY_PATH,
   PRIVATE_CONFIRM,
   PRIVATE_TAG,
   Q1,
@@ -35,8 +35,10 @@ import {
   TOAST_SEASON_CLOSED,
   actionRows,
   actionSheet,
+  anyStatusText,
   chooseAction,
   diaryAnswer,
+  expectReadOnlyDiaryWriter,
   lastPatch,
   lastPatchSent,
   leaveButton,
@@ -120,82 +122,73 @@ async function rowsOf(page: Page, question: string): Promise<string[]> {
 const tagIn = (page: Page, question: string, tag: string) =>
   diaryAnswer(page, question).getByText(tag, { exact: true });
 
-test.describe("closed season private answer save (Q-322c)", () => {
+test.describe("closed season private answer has no save (Q-426a)", () => {
   for (const ph of PHASES) {
-    test(`closed_season_private_answer_offers_edit_and_delete_without_leave_again_${ph.id}`, async ({
+    test(`closed_season_private_answer_offers_only_delete_${ph.id}`, async ({
       page,
     }) => {
-      // 시안 4-13: 고치기(머리 "저장") · 지우기. 다시 남기기 없음(⑤b season_closed)
-      await openDiary(page, { seasons: [closedSeason(ph.revealed)] });
-      expect(await rowsOf(page, QC2)).toEqual([ROW_EDIT, ROW_DELETE]);
-    });
-  }
-
-  test("closed_season_private_answer_edit_opens_the_writer_with_the_body_and_a_save_head", async ({
-    page,
-  }) => {
-    // 시안 4-10·4-13: 머리 "저장", "남기기" 없음
-    await openDiary(page, { seasons: [closedSeason(false)] });
-    await chooseAction(page, QC2, ROW_EDIT);
-    await expect(paper(page)).toBeVisible();
-    await expect(paper(page)).toHaveValue(BC2);
-    await expect(saveButton(page)).toBeVisible();
-    await expect(leaveButton(page)).toHaveCount(0);
-  });
-
-  for (const ph of PHASES) {
-    test(`closed_season_private_save_sends_body_without_is_private_false_and_returns_to_diary_with_the_saved_toast_${ph.id}`, async ({
-      page,
-    }) => {
+      // #426 acceptance-change: 앞 판 closed_season_private_answer_offers_edit_and_delete_without_leave_again_*([고치기, 지우기], Q-322c).
+      // 요구사항 diary.md 분기표 2 "닫힌 시즌"·flows 11절(PM 판단 12-15 #426, C-426d): 나만 보는 답의 동작 시트는 [지우기]만("고치기" 줄 없음).
+      // 앞 판 closed_season_private_answer_edit_opens_the_writer_with_the_body_and_a_save_head와
+      // closed_season_private_save_sends_body_without_is_private_false_and_returns_to_diary_with_the_saved_toast_*는 뺐다(글쓰기를 열 줄이 없다)
       const api = await openDiary(page, {
         seasons: [closedSeason(ph.revealed)],
       });
-      const id = api.answer(QC2).id;
-      await chooseAction(page, QC2, ROW_EDIT);
-      await paper(page).fill(NEW_TEXT);
-      await saveButton(page).click();
-      await expect(toast(page, TOAST_SAVED_PRIVATE)).toBeVisible();
-      await expect(paper(page)).toHaveCount(0);
-      expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
-      expect(patchCalls(api).map((c) => c.path)).toEqual([`/answers/${id}`]);
-      const body = lastPatch(api);
-      expect(body["body"]).toBe(NEW_TEXT);
-      // is_private: false(다시 남기기)는 닫힌 시즌에서 409 season_closed다. 키가 없거나 true만 받는다
-      expect(
-        body["is_private"] === undefined || body["is_private"] === true,
-      ).toBe(true);
-      expect(lastPatchSent(api)).toEqual({ status: 200 });
-      expect(api.answer(QC2).body).toBe(NEW_TEXT);
-      expect(api.answer(QC2).is_private).toBe(true);
-      await expect(diaryAnswer(page, QC2)).toContainText(NEW_TEXT);
-      await expect(tagIn(page, QC2, PRIVATE_TAG)).toBeVisible();
-      await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(1);
-      await expect(toast(page, TOAST_SEASON_CLOSED)).toHaveCount(0);
-      // 같은 묶음의 보이는 답은 그대로
-      expect(api.answer(QC1).body).toBe(BC1);
+      expect(await rowsOf(page, QC2)).toEqual([ROW_DELETE]);
+      expect(patchCalls(api)).toHaveLength(0);
+      expect(api.answer(QC2)).toMatchObject({ body: BC2, is_private: true });
     });
   }
 
-  test("season_closed_while_editing_still_saves_a_private_answer", async ({
-    page,
-  }) => {
-    // 분기표 3: 시즌이 닫혀도 나만 보는 답의 "저장"은 된다(⑤b)
-    const api = await openDiary(page, { seasons: [openYearEnd()] });
-    await chooseAction(page, Q3, ROW_EDIT);
-    await expect(saveButton(page)).toBeVisible();
-    api.on("PATCH /answers/{answer_id}", (_c, a) => {
-      a.season(yearEnd().title).is_closed = true; // 다른 기기에서 시즌 주인이 닫았다
-      return undefined; // 기본 동작(#353 계약): 200
+  const CLOSED_WHILE_EDITING = [
+    {
+      id: "save_of_a_private_answer",
+      question: Q3,
+      body: B3,
+      head: "save",
+      done: TOAST_SAVED_PRIVATE,
+    },
+    {
+      id: "edit_of_a_visible_answer",
+      question: Q1,
+      body: B1,
+      head: "leave",
+      done: TOAST_EDITED,
+    },
+  ] as const;
+
+  for (const w of CLOSED_WHILE_EDITING) {
+    test(`season_closed_while_editing_refuses_the_${w.id}_with_the_closed_toast_and_turns_the_writer_read_only`, async ({
+      page,
+    }) => {
+      // #426 acceptance-change(private 쪽): 앞 판 season_closed_while_editing_still_saves_a_private_answer(저장 200).
+      // 요구사항 diary.md 분기표 3 "연 채 시즌이 닫힘": 본문이 있는 요청은 409 season_closed, 거절 한 문장 + 목록 다시 불러오기,
+      // 거절 뒤 글쓰기는 닫힌 시즌 모양(읽기 전용). flows 3절: 서버 본문, 다시 보내지 않는다
+      const api = await openDiary(page, { seasons: [openYearEnd()] });
+      await chooseAction(page, w.question, ROW_EDIT);
+      await expect(paper(page)).toHaveValue(w.body);
+      const before = diaryCalls(api);
+      api.on("PATCH /answers/{answer_id}", (_c, a) => {
+        a.season(yearEnd().title).is_closed = true; // 다른 기기에서 시즌 주인이 닫았다
+        return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
+      });
+      await paper(page).fill(NEW_TEXT);
+      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      // 토스트 글은 자리 문구다(flows 3절 "위 줄 문구", content-writer). 글은 보지 않는다
+      await expect(anyStatusText(page).first()).toBeVisible();
+      expect(await toast(page, w.done).count(), "성공 토스트 없음").toBe(0);
+      expect(lastPatchSent(api)).toEqual({
+        status: 409,
+        error: "season_closed",
+      });
+      await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
+      await expectReadOnlyDiaryWriter(page, w.body);
+      api.off("PATCH /answers/{answer_id}");
+      await page.waitForTimeout(800);
+      expect(patchCalls(api), "다시 보내지 않는다").toHaveLength(1);
+      expect(api.answer(w.question).body).toBe(w.body);
     });
-    await paper(page).fill(NEW_TEXT);
-    await saveButton(page).click();
-    await expect(toast(page, TOAST_SAVED_PRIVATE)).toBeVisible();
-    expect(lastPatchSent(api)).toEqual({ status: 200 });
-    expect(lastPatch(api)["is_private"]).not.toBe(false);
-    expect(api.answer(Q3).body).toBe(NEW_TEXT);
-    expect(api.answer(Q3).is_private).toBe(true);
-    await expect(toast(page, TOAST_SEASON_CLOSED)).toHaveCount(0);
-  });
+  }
 });
 
 test.describe("closed season visible answer stays without edit (regression)", () => {
@@ -203,7 +196,7 @@ test.describe("closed season visible answer stays without edit (regression)", ()
     test(`closed_season_visible_answer_has_neither_edit_nor_leave_again_${ph.id}`, async ({
       page,
     }) => {
-      // 시안 4-7. Q-322c는 나만 보는 답의 "저장"만 연다. 보이는 답의 고쳐 남기기는 ⑤b season_closed
+      // 시안 4-7. 보이는 답의 고쳐 남기기는 ⑤b season_closed(#426: 닫힌 시즌은 어느 답이든 본문을 고칠 수 없다)
       await openDiary(page, { seasons: [closedSeason(ph.revealed)] });
       expect(await rowsOf(page, QC1)).toEqual([ROW_PRIVATE, ROW_DELETE]);
     });
@@ -244,14 +237,26 @@ test.describe("archived question answer in a closed season (5a before 5b)", () =
     expect(await rowsOf(page, QC1)).toEqual([ROW_PRIVATE, ROW_DELETE]);
   });
 
-  test("visible_question_private_answer_next_to_an_archived_one_keeps_edit_in_a_closed_season", async ({
+  test("visible_question_private_answer_next_to_an_archived_one_keeps_edit_in_an_open_season", async ({
     page,
   }) => {
-    // 반례: 질문 상태는 답마다다. 같은 닫힌 묶음의 보이는 질문 나만 보는 답은 "고치기"가 그대로
+    // #426 acceptance-change: 앞 판 visible_question_private_answer_next_to_an_archived_one_keeps_edit_in_a_closed_season.
+    // 닫힌 시즌에서는 이제 "저장"이 없어 질문 상태의 차이를 볼 수 없다. 같은 반례(질문 상태는 답마다)를 열린 시즌에서 본다
     await openDiary(page, {
-      seasons: [closedSeason(false, { c1: "archived" })],
+      seasons: [
+        {
+          ...yearEnd([
+            { question: Q1, body: B1, questionState: "archived" },
+            { question: Q3, body: B3, private: true, questionState: "visible" },
+          ]),
+          closed: false,
+        },
+      ],
     });
-    expect(await rowsOf(page, QC2)).toEqual([ROW_EDIT, ROW_DELETE]);
+    const rows = await rowsOf(page, Q3);
+    expect(rows).toContain(ROW_EDIT);
+    expect(rows).toContain(ROW_LEAVE_AGAIN);
+    expect(rows.at(-1)).toBe(ROW_DELETE);
   });
 });
 
@@ -353,7 +358,9 @@ test.describe("question archived or deleted while the diary is open (4-14)", () 
   });
 });
 
-/** 글쓰기에서 거절: 고쳐 남기기(보이는 답), "저장"(나만 보는 답), 닫힌 시즌의 "저장"(⑤a가 ⑤b보다 먼저) */
+/** 글쓰기에서 거절: 고쳐 남기기(보이는 답), "저장"(나만 보는 답).
+ * #426 acceptance-change: 앞 판의 세 번째 경우 archived_save_of_a_private_answer_in_a_closed_season(닫힌 시즌의 "저장" → ⑤a)는 뺐다.
+ * 닫힌 시즌 글쓰기에는 이제 "저장"이 없다. ⑤a가 ⑤b보다 먼저인 것은 서버 인수 테스트가 본다 */
 const WRITER_CASES = [
   {
     id: "archived_edit_of_a_visible_answer",
@@ -372,16 +379,6 @@ const WRITER_CASES = [
     body: B3,
     state: "deleted" as QuestionState,
     error: "question_deleted",
-    head: "save",
-    done: TOAST_SAVED_PRIVATE,
-  },
-  {
-    id: "archived_save_of_a_private_answer_in_a_closed_season",
-    seasons: () => [closedSeason(false)],
-    question: QC2,
-    body: BC2,
-    state: "archived" as QuestionState,
-    error: "question_archived",
     head: "save",
     done: TOAST_SAVED_PRIVATE,
   },
