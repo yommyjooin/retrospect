@@ -388,7 +388,7 @@ export class FakeApi {
 				return this.loggedIn
 					? {
 							status: 200,
-							body: { user: { id: this.userId, phone: '010-****-5678' } }
+							body: { user: { id: this.userId, phone: '+8210****5678' } }
 						}
 					: this.unauthorized();
 			case 'POST /auth/logout':
@@ -409,7 +409,7 @@ export class FakeApi {
 				}
 				if (b.code !== this.otp) return { status: 400, body: { error: 'invalid_code' } };
 				const expires = new Date(Date.now() + 30 * 86_400_000).toISOString();
-				const user = { id: this.userId, phone: '010-****-5678' };
+				const user = { id: this.userId, phone: '+8210****5678' };
 				if (!isWebRequest(call)) {
 					// 웹 요청이 아니면(auth 계약) 본문 token, 쿠키 없음. 쿠키가 없으니 브라우저 세션은 생기지 않는다.
 					return {

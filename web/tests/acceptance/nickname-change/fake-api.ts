@@ -246,7 +246,7 @@ export class FakeApi {
 		if (!this.loggedIn) return this.unauthorized();
 		switch (key) {
 			case 'GET /auth/me':
-				return { status: 200, body: { user: { id: this.userId, phone: '010-****-5678', login_method: 'phone' } } };
+				return { status: 200, body: { user: { id: this.userId, phone: '+8210****5678', login_method: 'phone' } } };
 			case 'POST /auth/logout':
 				this.loggedIn = false;
 				return { status: 204, headers: { 'set-cookie': CLEAR_COOKIE } };
