@@ -179,9 +179,11 @@
 					<span class="chev" aria-hidden="true">›</span>
 				</button>
 			{/if}
-			<div class="row static">
-				<span class="tx">{moreMessages.loginRow.label}</span>
-				<span class="val">{loginValue}</span>
+			<div class="row static two">
+				<span class="stack">
+					<span class="tx k">{moreMessages.loginRow.label}</span>
+					<span class="val under">{loginValue}</span>
+				</span>
 			</div>
 		</div>
 		<div class="card second">
@@ -293,6 +295,24 @@
 	}
 	.card.second {
 		margin-top: 16px;
+	}
+	/* 시안 8-1 .mrow.two: 라벨(굵게) 위, 값 아래. 낱말 안에서 끊지 않는다(system.md 9절 5) */
+	.row.two {
+		min-height: 72px;
+		word-break: keep-all;
+		overflow-wrap: break-word;
+	}
+	.stack {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.stack .k {
+		flex: none;
+	}
+	.stack .under {
+		overflow-wrap: break-word;
 	}
 	.row.static {
 		cursor: default;
