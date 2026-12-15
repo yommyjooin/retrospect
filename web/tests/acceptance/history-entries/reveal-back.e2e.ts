@@ -10,7 +10,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { q, seedsWithoutMe } from '../flow-03/fake-api';
 import { leaveButton, openReadSheet, outsiderTree, paper, readTree, writeChip, YARD_PATH } from '../flow-03/helpers';
-import { endTitle, laterButton, SEEN_POST, skipButton } from '../flow-03-reveal/helpers';
+import { endTitle, laterButton, replayButton, SEEN_POST, skipButton } from '../flow-03-reveal/helpers';
 import { expectOnYardPath, installReadSheetApi, kakaoLogin, loginSheet, phoneLoginInSheet } from '../read-sheet-login/helpers';
 import { appearsWithin, statusExactly, watchStatusText } from './helpers';
 
@@ -170,6 +170,43 @@ for (const way of WAYS) {
 			await expectOnYardPath(page);
 			await expect(readTree(page)).toBeVisible();
 			expect(leftSeen(), '"남겼어요"가 나온 횟수').toBe(1);
+			expect(api.callsTo(SEEN_POST)).toHaveLength(1);
+		});
+
+		test(`${way}_back_forward_back_after_the_first_answer_reveal_still_shows_the_left_toast_exactly_once`, async ({
+			page
+		}) => {
+			// 미뤄 둔 토스트는 한 번만 띄운다. 뒤로 → 앞으로 → 뒤로를 지나도 두 번째 "남겼어요"는 없다(QA #411 1차 반려, 변형 a)
+			const leftSeen = await watchStatusText(page, '__heLeftToast', LEFT);
+			const api = await leaveFirstAnswer(page, way);
+			await page.goBack();
+			await expectRevealedYard(page);
+			await expectOneLeftToast(page, leftSeen);
+			await page.goForward();
+			await expectNoRevealReopens(page);
+			// 두 번째 뒤로 가기가 가는 곳은 명세에 없다(README "모호한 점" 2). 연출이 열리지 않고 토스트가 더 뜨지 않는 것만 본다
+			await page.goBack();
+			await expectRevealClosed(page);
+			await page.waitForTimeout(AFTER_TOAST_MS);
+			expect(leftSeen(), '뒤로·앞으로·뒤로 뒤 "남겼어요"가 나온 횟수').toBe(1);
+			expect(api.callsTo(SEEN_POST)).toHaveLength(1);
+		});
+
+		test(`${way}_replay_after_closing_the_first_answer_reveal_with_back_shows_no_second_left_toast`, async ({ page }) => {
+			// 다시 보기(읽기 시트 "공개일 연출 다시 보기")를 뒤로 닫아도 "남겼어요"는 다시 뜨지 않는다. 다시 보기는 본 기록을 보내지 않는다
+			const leftSeen = await watchStatusText(page, '__heLeftToast', LEFT);
+			const api = await leaveFirstAnswer(page, way);
+			await page.goBack();
+			await expectRevealedYard(page);
+			await expectOneLeftToast(page, leftSeen);
+			await openReadSheet(page, readTree);
+			await replayButton(page).click();
+			await expect(skipButton(page), '다시 보기').toBeVisible({ timeout: 10_000 });
+			await page.goBack();
+			await expectRevealClosed(page);
+			await expectOnYardPath(page);
+			await page.waitForTimeout(AFTER_TOAST_MS);
+			expect(leftSeen(), '다시 보기를 닫은 뒤 "남겼어요"가 나온 횟수').toBe(1);
 			expect(api.callsTo(SEEN_POST)).toHaveLength(1);
 		});
 	});
