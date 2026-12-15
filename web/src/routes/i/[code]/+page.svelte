@@ -724,6 +724,8 @@
 			questionsState={answersState}
 			participants={viewer?.participants ?? []}
 			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			soloCode={owner?.visibility === 'private' ? season.code : null}
+			soloRevealed={isRevealedAt(season.revealAt)}
 			bind:size={sheetSize}
 			onclose={() => history.back()}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}

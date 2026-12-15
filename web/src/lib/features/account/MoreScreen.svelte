@@ -1,6 +1,9 @@
 <!--
   더보기(web-client.md 1-2 `/more`, flows 12 "항목"·"닉네임 바꾸기 흐름", #283). 로그인한 사람만. 아래 탭은 부르는 쪽(routes)이 둔다.
-  PM 범위(12-12): 맨 위 "닉네임" 줄, 맨 아래 "계정 삭제" 링크. "연결된 로그인"·"로그아웃" 줄은 후속(#338).
+  줄(시안 diary-more 8-1): "내 계정" 라벨 + 상자(닉네임 › · 연결된 로그인 값만) + 상자(로그아웃 ›) + 카드 밖 맨 아래 "계정 삭제" 링크.
+  - 연결된 로그인 줄(#338): 누르는 동작이 없다(› 없음). 번호 계정은 서버가 준 가린 번호만 "010-••••-5678 · 나에게만 보여요"(모양이 안 맞으면 값 비움), 카카오 계정은 "카카오 계정".
+  - 로그아웃 줄: 확인 시트(제목·한 줄·"로그아웃"·"그대로 두기") → `POST /auth/logout`. 끝(204·이미 끝난 401)이면 부르는 쪽이 웹 첫 주소 + 토스트로 보낸다.
+    끊김·5xx는 시트를 닫지 않고 공용 실패 문장(`commonMessages`)을 시트 안에 보인다(쿠키가 남을 수 있어 로컬 상태를 지우지 않는다).
   - 닉네임 줄: 지금 닉네임(`auth.nickname`)이 값이다. 짓기 전이면 "정하기"이고 누르면 닉네임 짓기(4-B, `LoginSheet`의 닉네임 단계)를
     기록 하나로 연다(pushState, 닫기·끝 = history.back()). 끝나면 더보기에 그대로 있다(짓기 끝 → 더보기).
   - 바꾸기 화면에서 돌아오면 한 번짜리 알림(handoff.ts)을 꺼낸다: 바꿨다 → 되돌리기 토스트(5초) + `GET /me/profile` 다시,
@@ -14,21 +17,26 @@
 	import { pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { auth, LoginSheet, markNickname, refreshProfile } from '#lib/features/auth/index.js';
+	import { auth, LoginSheet, logout, markNickname, refreshProfile } from '#lib/features/auth/index.js';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { takeMoreHandoff } from './handoff';
+	import { messages as accountMessages } from './messages';
+	import { formatMaskedPhone } from './maskedPhone';
 	import { changeNickname } from './nickname';
 	import { moreMessages, nicknameMessages as m } from './nickname-messages';
 
 	type Props = {
 		/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
 		onunauthorized: () => void;
+		/** 로그아웃을 마쳤다(서버 세션 끝, 쓰던 글 지움): 부르는 쪽이 웹 첫 주소 + 토스트로 보낸다 */
+		onloggedout: () => void;
 		/** 바꾸기 화면을 연다(닉네임 줄, 불러오기 실패의 다시 시도하기) */
 		onchange: () => void;
 	};
 
-	let { onunauthorized, onchange }: Props = $props();
+	let { onunauthorized, onloggedout, onchange }: Props = $props();
 
 	/** 되돌리기 토스트가 5초(flows 12, PM 12-12). 다른 토스트는 기본 길이 */
 	const UNDO_MS = 5000;
@@ -100,6 +108,42 @@
 		};
 	});
 
+	// --- 연결된 로그인 줄 값 ---
+	const loginValue = $derived.by(() => {
+		if (auth.loginMethod === 'kakao') return accountMessages.linkedLoginKakao;
+		const masked = formatMaskedPhone(auth.maskedPhone, '•');
+		return masked === null ? '' : `${masked} · ${moreMessages.loginRow.onlyMe}`;
+	});
+
+	// --- 로그아웃 ---
+	let logoutOpen = $state(false);
+	let loggingOut = $state(false);
+	let logoutFailed = $state<'offline' | 'server' | null>(null);
+
+	function openLogout() {
+		logoutFailed = null;
+		logoutOpen = true;
+	}
+
+	function closeLogout() {
+		if (loggingOut) return;
+		logoutOpen = false;
+	}
+
+	async function confirmLogout() {
+		if (loggingOut) return;
+		loggingOut = true;
+		logoutFailed = null;
+		const res = await logout();
+		if (!active) return;
+		if (res === 'done') {
+			onloggedout();
+			return;
+		}
+		loggingOut = false;
+		logoutFailed = res === 'offline' ? 'offline' : 'server';
+	}
+
 	// --- 닉네임 짓기(4-B) ---
 	const naming = $derived(page.state.login !== undefined);
 
@@ -115,6 +159,7 @@
 <main class="screen surface-paper">
 	<header class="head"><h1>{moreMessages.title}</h1></header>
 	<div class="body">
+		<p class="grp">{moreMessages.accountLabel}</p>
 		<div class="card">
 			{#if auth.nickname !== null}
 				<a
@@ -134,6 +179,18 @@
 					<span class="chev" aria-hidden="true">›</span>
 				</button>
 			{/if}
+			<div class="row static two">
+				<span class="stack">
+					<span class="tx k">{moreMessages.loginRow.label}</span>
+					<span class="val under">{loginValue}</span>
+				</span>
+			</div>
+		</div>
+		<div class="card second">
+			<button type="button" class="row" onclick={openLogout}>
+				<span class="tx">{moreMessages.logoutRow}</span>
+				<span class="chev" aria-hidden="true">›</span>
+			</button>
 		</div>
 		<div class="dzone">
 			<a class="tlink danger" href={resolve('/more/delete')}>{moreMessages.deleteLink}</a>
@@ -148,6 +205,27 @@
 	action={toast?.action}
 	onhide={() => (toast = null)}
 />
+
+{#if logoutOpen}
+	<Sheet title={accountMessages.logout.title} onclose={closeLogout} closeDisabled={loggingOut}>
+		<div class="confirm">
+			<p class="line">{accountMessages.logout.line}</p>
+			{#if logoutFailed !== null}
+				<p class="fail" role="alert">{logoutFailed === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine}</p>
+			{/if}
+			<div class="actions">
+				<button
+					type="button"
+					class="btn primary"
+					class:pressed={loggingOut}
+					aria-busy={loggingOut}
+					onclick={() => void confirmLogout()}>{accountMessages.logout.confirm}</button
+				>
+				<button type="button" class="btn line" disabled={loggingOut} onclick={closeLogout}>{accountMessages.logout.keep}</button>
+			</div>
+		</div>
+	</Sheet>
+{/if}
 
 {#if naming}
 	<LoginSheet start="nickname" purpose="login" onclose={closeNaming} ondone={closeNaming} />
@@ -209,6 +287,78 @@
 	.chev {
 		color: var(--meta);
 		font: var(--t-body);
+	}
+	.grp {
+		margin: 0 0 8px;
+		font: var(--t-label);
+		color: var(--meta);
+	}
+	.card.second {
+		margin-top: 16px;
+	}
+	/* 시안 8-1 .mrow.two: 라벨(굵게) 위, 값 아래. 낱말 안에서 끊지 않는다(system.md 9절 5) */
+	.row.two {
+		min-height: 72px;
+		word-break: keep-all;
+		overflow-wrap: break-word;
+	}
+	.stack {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.stack .k {
+		flex: none;
+	}
+	.stack .under {
+		overflow-wrap: break-word;
+	}
+	.row.static {
+		cursor: default;
+		border-top: 1px solid var(--hair);
+	}
+	.confirm {
+		display: flex;
+		flex-direction: column;
+		gap: 16px;
+		padding-bottom: 24px;
+	}
+	.line {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.fail {
+		font: var(--t-body);
+		color: var(--err);
+	}
+	.actions {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: var(--btn-h);
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button);
+		cursor: pointer;
+	}
+	.btn.primary {
+		background: var(--cta);
+		color: var(--cta-ink);
+	}
+	.btn:disabled {
+		background: transparent;
+		border-style: dashed;
+		color: var(--sub);
+		box-shadow: none;
+		cursor: default;
 	}
 	.dzone {
 		margin-top: 24px;

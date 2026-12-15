@@ -42,7 +42,9 @@ const giveUp = (p: Page) =>
 	p.getByRole('button', { name: '그만두기', exact: true }).or(p.getByRole('link', { name: '그만두기', exact: true }));
 const confirmAgain = (p: Page) => p.getByRole('button', { name: '다시 확인', exact: true });
 /** 지우기·삭제 버튼(마지막에 따로 누르는 지우기 버튼은 없다, flows 12 정함 12-06 6차) */
-const deleteLikeButtons = (p: Page) => p.getByRole('button', { name: /지우기|지워|삭제|탈퇴/ });
+// 머리 ←의 이름 "계정 삭제 그만두기"(logout-sheet-copy.md 2절, #338)는 지우는 버튼이 아니라 그만두는 버튼이라 셈에서 뺀다. 이름이 정확히 그것일 때만 뺀다.
+const deleteLikeButtons = (p: Page) =>
+	p.getByRole('button', { name: /^(?!\s*계정 삭제 그만두기\s*$).*(지우기|지워|삭제|탈퇴)/ });
 
 async function openPreview(page: Page, o: FakeApiOptions = {}): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true, deletePreview: PREVIEW, ...o }, { clock: false });

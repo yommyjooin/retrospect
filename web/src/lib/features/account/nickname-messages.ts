@@ -5,6 +5,15 @@ import { authMessages } from '#lib/features/auth/index.js';
 
 export const moreMessages = {
 	title: '더보기',
+	/** 계정 상자 위 라벨(시안 diary-more 8-1) */
+	accountLabel: '내 계정',
+	/** "연결된 로그인" 줄(flows 12) */
+	loginRow: {
+		label: '연결된 로그인',
+		/** 번호 계정 값 꼬리: "010-••••-5678 · 나에게만 보여요" */
+		onlyMe: '나에게만 보여요'
+	},
+	logoutRow: '로그아웃',
 	deleteLink: '계정 삭제'
 } as const;
 

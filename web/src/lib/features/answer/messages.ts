@@ -20,6 +20,11 @@ export const messages = {
 	peopleBeforeLeave: '답을 하나 남기면 함께한 사람이 보여요.',
 	/** 38: 초대 링크 버튼([함께한 사람] 맨 아래, 남기기 전 한 줄 아래) */
 	invite: '초대 링크 보내기',
+	/** 혼자 시즌 안내(#241, docs/content/solo-season-logout-copy.md 1~3절) */
+	soloBefore: '혼자 쓰는 시즌이에요. 함께 쓰려면 링크 시즌으로 바꿀 수 있어요.',
+	soloAfter: '혼자 쓰는 시즌이에요.',
+	soloLink: '시즌 관리 열기',
+	soloLinkAria: '시즌 관리 열기, 링크 시즌으로 바꾸는 곳',
 	/** 종이 글쓰기 */
 	closeNew: '쓰지 않고 닫기',
 	closeEdit: '고치지 않고 닫기',
