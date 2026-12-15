@@ -575,6 +575,11 @@
 			else {
 				if (page.state.login || page.state.confirm) history.back();
 				writer = { ...writer, body: writer.mine.body };
+				// 서버의 내 답을 다시 불러와 읽기 전용으로 보인다(03 95줄). 실패하면 처음 받은 본문을 둔다
+				const qid = writer.question.id;
+				await refreshViewer(season.code, true);
+				const fresh = myAnswers.find((a) => a.questionId === qid);
+				if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh };
 			}
 			return;
 		}

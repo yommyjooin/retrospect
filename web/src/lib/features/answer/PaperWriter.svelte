@@ -73,9 +73,36 @@
 	let body = $state(untrack(() => initialBody));
 	let area = $state<HTMLTextAreaElement>();
 
+	let root = $state<HTMLElement>();
+	let closeBtn = $state<HTMLButtonElement>();
+
+	// 열면 포커스를 안으로(system.md 6·8절). 닫힌 시즌은 입력칸이 읽기 전용이라 닫기 버튼에 둔다(나만 보는 답엔 머리 버튼이 없다)
 	$effect(() => {
-		if (!closed) area?.focus();
+		if (closed) closeBtn?.focus();
+		else area?.focus();
 	});
+
+	/** Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면 inert 대신: 토스트(밖)가 보조기기에 읽혀야 해서 */
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Tab' || !root) return;
+		const items = [...root.querySelectorAll<HTMLElement>('button, textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')].filter(
+			(el) => !el.hasAttribute('disabled')
+		);
+		const first = items.at(0);
+		const last = items.at(-1);
+		if (!first || !last) return;
+		const at = document.activeElement;
+		if (!root.contains(at)) {
+			e.preventDefault();
+			first.focus();
+		} else if (e.shiftKey && at === first) {
+			e.preventDefault();
+			last.focus();
+		} else if (!e.shiftKey && at === last) {
+			e.preventDefault();
+			first.focus();
+		}
+	}
 
 	const line = $derived(
 		closed
@@ -124,11 +151,12 @@
 	}
 </script>
 
-<div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text}>
+<div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text} tabindex="-1" bind:this={root} {onkeydown}>
 	<header class="head">
 		<button
 			type="button"
 			class="close"
+			bind:this={closeBtn}
 			aria-label={closed ? messages.closeClosed : mode === 'new' ? messages.closeNew : messages.closeEdit}
 			onclick={onclose}
 		>

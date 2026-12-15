@@ -198,6 +198,9 @@
 		}
 		// 글쓰기를 연 사이 시즌이 닫힘: 글쓰기는 닫지 않고 읽기 전용으로 바꾼다(#426, 서버 본문, 쓰던 글은 기기에 남는다)
 		if (code === 'season_closed' && writerOpen && !overlay) {
+			// 목록을 다시 받지 못해도 그 시즌은 바로 닫힘으로 둔다(글쓰기가 고칠 수 있는 채로 남지 않게)
+			const sid = writer?.found.season.id;
+			if (sid) seasons = seasons.map((x) => (x.id === sid ? { ...x, isClosed: true } : x));
 			say(answerMessages.seasonClosedWhileWriting);
 			void loadFirst(true);
 			return;
