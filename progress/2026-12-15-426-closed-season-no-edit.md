@@ -53,3 +53,9 @@
 - 뮤테이션: 2차에서 살아남은 m2·m6·m3·m4 이제 잡힘. eb84f93 되돌리기(m7)·다이어리 다시 받은 목록 무시(m9) 잡힘. 항상 `initialBody`(m8)는 지금 코드에서 동등 뮤턴트.
 - acceptance-change 대상 커밋: 74cfc67, 2791f3d, 414034f, b6e50ae, 150f300(`expectFocusStaysInsideWriter` Tab 1 → Tab 4 + Shift+Tab 5).
 - 남은 것(반려 아님): 빈 종이 root에서 Shift+Tab이 밖으로 나감(#437). 마당 409 뒤 다시 받기 실패 테스트 없음(409에서 `season.closed`가 바로 서므로 위험 낮음). C-426d(designer 시안 4-13).
+
+## CI 실패 고침과 QA 4차 (12-16): 통과
+
+- CI 실패 둘: ① 생성 API 타입 stale(17afbd5 `api.py` docstring) ② WebKit `ui/sheet-in-dialog-focus` 7개 — 83cc080이 PaperWriter dialog에 넣은 `tabindex="-1"` 때문에 WebKit이 버튼 누름 때 포커스를 루트로 보내 시트 닫은 뒤 "남기기"로 못 돌아옴. 로컬 확인이 Chromium뿐이라 놓쳤다.
+- 고침(frontend-dev, 279af0b): `npm run api:types`, tabindex 지움. QA 4차 통과: web lint·check·vitest 816, WebKit CI 목록 135, Chromium closed-season·diary·ui 265. tabindex 되살리기 뮤테이션 잡힘.
+- WebKit closed-season·diary 전체 35개 실패는 이 PR 회귀 아님(Playwright WebKit Backspace 뒤로 가기 25, macOS Tab 버튼 건너뛰기 10). 후속 #439.
