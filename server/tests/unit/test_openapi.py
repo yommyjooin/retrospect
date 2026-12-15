@@ -552,7 +552,8 @@ def test_real_responses_match_the_documented_models(
         }
         created = check.call("POST", "/seasons", seasons._SeasonResult, token=owner, json=new)
         season = created.json()["season"]
-        spare = check.call("POST", "/seasons", seasons._SeasonResult, token=owner, json=new)
+        spare_new = {**new, "questions": ["무엇", "어떻게"]}  # 보이는 답 둘(#420)
+        spare = check.call("POST", "/seasons", seasons._SeasonResult, token=owner, json=spare_new)
         check.call("POST", "/seasons", None, token=owner, json={})
         page = check.call(
             "GET", "/seasons", seasons._SeasonPage, path="/seasons?limit=1", token=owner
@@ -660,17 +661,24 @@ def test_real_responses_match_the_documented_models(
         check.call("PATCH", "/answers/{answer_id}", None, path=edit, token=owner, json={"body": 1})
 
         spare_code = spare.json()["season"]["invite_code"]
-        spare_first = spare.json()["season"]["questions"][0]["id"]
-        dropped = check.call(
-            "POST",
-            template,
-            answers._AnswerResult,
-            path=f"/invites/{spare_code}/answers",
-            token=owner,
-            json={"question_id": spare_first, "body": "지울 답"},
-        ).json()["answer"]
-        gone = f"/answers/{dropped['id']}"
-        check.call("DELETE", "/answers/{answer_id}", None, path=gone, token=owner)
+        spare_first, spare_second = (q["id"] for q in spare.json()["season"]["questions"])
+        dropped, kept = (
+            check.call(
+                "POST",
+                template,
+                answers._AnswerResult,
+                path=f"/invites/{spare_code}/answers",
+                token=owner,
+                json={"question_id": qid, "body": "지울 답"},
+            ).json()["answer"]
+            for qid in (spare_first, spare_second)
+        )
+        check.call(
+            "DELETE", "/answers/{answer_id}", None, path=f"/answers/{dropped['id']}", token=owner
+        )  # 204
+        check.call(
+            "DELETE", "/answers/{answer_id}", None, path=f"/answers/{kept['id']}", token=owner
+        )  # 409 마지막 보이는 답(#420)
 
         seen_path = f"/invites/{code}/reveal-seen"
         seen_template = "/invites/{code}/reveal-seen"

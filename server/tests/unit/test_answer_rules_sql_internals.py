@@ -144,13 +144,10 @@ def _rule_participants(users: dict[uuid.UUID, str]) -> set[uuid.UUID]:
     return out
 
 
-@pytest.mark.parametrize("revealed", BOOLS)
-async def test_the_participation_row_sql_selects_exactly_is_participant(
-    sm: SM, revealed: bool
-) -> None:
+async def test_the_participation_row_sql_selects_exactly_is_participant(sm: SM) -> None:
     season, users = await _shaped_season(sm, None)
     sa = answering._season_answers(season.id).subquery()
-    stmt = select(sa.c.user_id).where(answering._participation_row(revealed, sa.c.hidden))
+    stmt = select(sa.c.user_id).where(answering._participation_row(sa.c.hidden))
     async with sm() as s:
         got = set((await s.execute(stmt)).scalars())
     assert got == _rule_participants(users)

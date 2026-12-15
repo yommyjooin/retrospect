@@ -38,6 +38,7 @@ from sqlalchemy import (
     bindparam,
     case,
     exists,
+    false,
     func,
     literal,
     not_,
@@ -587,7 +588,11 @@ def _listed_ids(user_id: uuid.UUID) -> Select[tuple[uuid.UUID]]:
     answered = (
         select(Question.season_id)
         .join(Answer, Answer.question_id == Question.id)
-        .where(Answer.user_id == user_id)
+        .where(
+            Answer.user_id == user_id,
+            Answer.is_private.is_(false()),
+            Question.state == _VISIBLE,
+        )
     )
     ids = owned.union(answered).subquery()
     return select(ids.c.id)

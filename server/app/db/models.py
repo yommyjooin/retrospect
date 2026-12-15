@@ -322,7 +322,7 @@ class Answer(Base):
     body: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = _created_at()
     # 나만 보는 답(#76 3덩어리, 0011). 쓴 계정에게만 보인다. 인덱스 없음: 거르기는 늘 시즌의
-    # 질문 → 답(시즌당 최대 1000행) 안에서 한다.
+    # 답 또는 계정의 답(시즌당 최대 1000행, 계정당 `ix_answers_user_id`) 안에서 한다.
     is_private: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default=false()
     )

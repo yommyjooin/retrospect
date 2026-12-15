@@ -11,8 +11,9 @@
      답 작성·수정·삭제(`FOR KEY SHARE`), 공개일·"누가" 바꾸기(`FOR UPDATE`)와 같은 잠금이다.
      잠근 뒤 다시 본다: 행이 없거나(시즌 삭제) 이미 고정됐거나 `reveal_at > now`면
      건너뛴다.
-  b. 공개 전 참여자의 계정 행 `FOR KEY SHARE NOWAIT`(id 순서).
-  c. 잠근 계정만 `ornament_rosters`에 넣는다(`min(created_at)`, `created_at < reveal_at`).
+  b. 공개 전 참여자(보이는 답, #420)의 계정 행 `FOR KEY SHARE NOWAIT`(id 순서).
+  c. 잠근 계정만 `ornament_rosters`에 넣는다(`min(created_at)`, `created_at < reveal_at`인
+     보이는 답만, #420).
   d. `roster_fixed_at = now`.
 - 교착(db-reviewer 12-07): c의 FK 검사가 시즌 행을 쥔 채 계정 행을 기다리면 계정 삭제
   (계정 행 `FOR UPDATE` → RETR → RETA → 시즌 행)와 고리가 생긴다. b를 NOWAIT로 먼저
@@ -50,6 +51,7 @@ from sqlalchemy import (
     Uuid,
     any_,
     bindparam,
+    false,
     func,
     insert,
     literal,
@@ -121,8 +123,15 @@ def _due(
 
 
 def _pre_reveal(season_id: uuid.UUID, reveal_at: datetime) -> tuple[ColumnElement[bool], ...]:
-    """그 시즌의 공개 전 답(`created_at < reveal_at`) 조건. `Question` 조인과 함께 쓴다."""
-    return (Question.season_id == season_id, Answer.created_at < reveal_at)
+    """그 시즌의 공개 전 보이는 답(`created_at < reveal_at`, 나만 보는 답·보관·지운 질문의 답 아님,
+    #420) 조건. `Question` 조인과 함께 쓴다. 명단 계정 문장과 `first_answered_at` 문장이 같이
+    쓴다."""
+    return (
+        Question.season_id == season_id,
+        Answer.created_at < reveal_at,
+        Answer.is_private.is_(false()),
+        Question.state == "visible",
+    )
 
 
 async def _lock_season(
