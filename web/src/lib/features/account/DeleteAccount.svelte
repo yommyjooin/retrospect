@@ -69,13 +69,15 @@
 
 	/** 그만두기·머리 ←. 6자리 확인을 보낸 뒤 결과 전이면 받아 두고 결과를 기다린다(Q12-338a B): 204면 끝, 아니면 나간다 */
 	let quitAfterConfirm = false;
+	/** 6자리 확인(`POST /me/delete`) 요청이 나가 있는 동안만 참(다시 받기·인증번호 받기 중에는 거짓) */
+	let confirming = false;
 	let alive = true;
 	$effect(() => () => {
 		alive = false;
 	});
 
 	function quit() {
-		if (busy && view === 'code') {
+		if (confirming) {
 			quitAfterConfirm = true;
 			return;
 		}
@@ -121,6 +123,7 @@
 		getError = '';
 		const res = await requestDeleteCode();
 		busy = false;
+		if (!alive && res.kind !== 'unauthorized') return;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
 			startTimers(res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC);
@@ -217,7 +220,9 @@
 		canConfirmAgain = false;
 		notDeleted = false;
 		confirmFailed = false;
+		confirming = true;
 		const res = await confirmDelete(code);
+		confirming = false;
 		busy = false;
 		if (res.kind !== 'deleted' && quitAfterConfirm) {
 			quitAfterConfirm = false;
@@ -256,6 +261,7 @@
 		confirmFailed = false;
 		const res = await requestDeleteCode();
 		busy = false;
+		if (!alive && res.kind !== 'unauthorized') return;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
 			startTimers(res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC);
