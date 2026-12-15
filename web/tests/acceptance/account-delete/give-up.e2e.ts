@@ -9,7 +9,7 @@
 // 가짜 API는 ../flow-04/fake-api.ts(고치지 않음, 시계 건드리지 않음). 카카오는 tests/e2e/kakao-delete.e2e.ts처럼
 // POST /auth/kakao/start가 같은 출처 /auth/kakao?…(돌아온 주소)를 주게 덮는다(카카오 화면을 건너뛴 것과 같다).
 import { expect, test, type Page } from '@playwright/test';
-import { installApi, type Call, type FakeApi, type Reply } from '../flow-04/fake-api';
+import { installApi, type Call, type FakeApi, type Override, type Reply } from '../flow-04/fake-api';
 import { anyStatusText, otpField } from '../flow-04/helpers';
 import { EXPIRED_LINE, expectResendShown, resend } from '../flow-01/helpers';
 import { accountDeleteLink, MORE_PATH, nicknameRow } from '../nickname-change/helpers';
@@ -452,29 +452,43 @@ test.describe('head back while the six digit check is in flight (Q12-338a B)', (
 
 // QA 3차(#338): Q12-338a B의 "결과를 기다림"은 6자리 확인(POST /me/delete)을 보낸 뒤에만이다.
 // 인증번호 받기·다시 받기(POST /me/delete/otp)가 오가는 사이의 ←·그만두기는 "그만두기와 머리 ←" 그대로 바로 나간다.
-// 떠난 뒤 늦게 온 응답(202·401)은 화면을 움직이지 않는다: 흐름은 이 경우를 따로 정하지 않았다. 분기표 "그만두기·← × 미리 보기
-// 불러오는 중·실패"(불러오기 요청은 버린다)의 뜻을 따른 것이다(모호한 점).
+// 떠난 뒤 늦게 온 202는 화면을 움직이지 않는다(분기표 "그만두기·← × 미리 보기 불러오는 중·실패"의 "요청은 버린다"를 따름, 흐름이 따로 정하지 않음).
+// 늦게 온 401은 세션이 정말 끝난 것이라, 흐름 분기표의 다른 401처럼 웹 첫 주소 `/`(로그인 화면)로 간다(PM 결정 12-15 #338 QA 3차).
 test.describe('leaving while a code request is in flight does not wait', () => {
 	const LATE = 3000;
 	/** 누른 뒤 이 안에 /more에 서야 "바로"다(늦은 응답 LATE보다 짧다) */
 	const QUICK = 1500;
-	const LATE_REPLIES = [
-		['202', { status: 202, body: { expires_in: 180, resend_after: 60 } }],
-		['401', { status: 401, body: { error: 'unauthorized' } }]
-	] as const;
+	const LATE_REPLIES: readonly (readonly ['202' | '401', Reply, string])[] = [
+		['202', { status: 202, body: { expires_in: 180, resend_after: 60 } }, 'stays_there'],
+		['401', { status: 401, body: { error: 'unauthorized' } }, 'goes_to_the_first_address']
+	];
 
-	/** 바로 /more에 서고, 늦은 응답이 온 뒤에도 그대로 /more다 */
-	async function expectLeftAtOnceAndStays(page: Page, api: FakeApi): Promise<void> {
+	/** 바로 /more에 선다. 늦은 202 뒤에는 그대로 /more, 늦은 401 뒤에는 웹 첫 주소 `/`(로그인 화면). 어느 쪽이든 지우지 않는다 */
+	async function expectLeftAtOnceThen(page: Page, api: FakeApi, late: '202' | '401'): Promise<void> {
 		await expect.poll(() => pathname(page), { timeout: QUICK }).toBe(MORE_PATH);
-		await page.waitForTimeout(LATE + 500);
-		expect(pathname(page)).toBe(MORE_PATH);
 		await expect(nicknameRow(page)).toBeVisible();
+		if (late === '202') {
+			await page.waitForTimeout(LATE + 500);
+			expect(pathname(page)).toBe(MORE_PATH);
+			await expect(nicknameRow(page)).toBeVisible();
+		} else {
+			await expect.poll(() => pathname(page), { timeout: LATE + 5000 }).toBe('/');
+			await expect(page.getByRole('button', { name: '휴대폰 번호로 로그인', exact: true })).toBeVisible();
+		}
 		await expect(otpField(page)).toHaveCount(0);
 		expect(api.callsTo('POST /me/delete')).toHaveLength(0);
 	}
 
-	for (const [name, reply] of LATE_REPLIES) {
-		test(`head_back_while_resend_after_0_00_is_in_flight_leaves_to_more_at_once_and_a_late_${name}_does_not_move_it`, async ({
+	/** 늦은 응답. 401이면 서버 세션도 끝난 것으로 둔다(그 뒤 요청도 401) */
+	const lateReply =
+		(reply: Reply, name: '202' | '401'): Override =>
+		(_c, a) => {
+			if (name === '401') a.loggedIn = false;
+			return { ...reply, delayMs: LATE };
+		};
+
+	for (const [name, reply, then] of LATE_REPLIES) {
+		test(`head_back_while_resend_after_0_00_is_in_flight_leaves_to_more_at_once_and_after_a_late_${name}_${then}`, async ({
 			page
 		}) => {
 			const api = await installApi(page, { loggedIn: true, deletePreview: PREVIEW });
@@ -485,11 +499,11 @@ test.describe('leaving while a code request is in flight does not wait', () => {
 			await page.clock.fastForward(181_000);
 			await expect(page.getByText(EXPIRED_LINE, { exact: true })).toBeVisible();
 			await expectResendShown(page, '0:00');
-			api.on('POST /me/delete/otp', () => ({ ...reply, delayMs: LATE }));
+			api.on('POST /me/delete/otp', lateReply(reply, name));
 			await resend(page).first().click();
 			await expect.poll(() => api.callsTo('POST /me/delete/otp').length).toBe(2);
 			await headBack(page).click();
-			await expectLeftAtOnceAndStays(page, api);
+			await expectLeftAtOnceThen(page, api, name);
 			if (name === '202') expect(api.loggedIn).toBe(true);
 		});
 
@@ -497,16 +511,16 @@ test.describe('leaving while a code request is in flight does not wait', () => {
 			['give_up', giveUp],
 			['head_back', headBack]
 		] as const) {
-			test(`${how}_while_get_code_is_in_flight_leaves_to_more_at_once_and_a_late_${name}_does_not_open_the_code_step`, async ({
+			test(`${how}_while_get_code_is_in_flight_leaves_to_more_at_once_without_the_code_step_and_after_a_late_${name}_${then}`, async ({
 				page
 			}) => {
 				const api = await install(page);
 				await previewFromMore(page, api);
-				api.on('POST /me/delete/otp', () => ({ ...reply, delayMs: LATE }));
+				api.on('POST /me/delete/otp', lateReply(reply, name));
 				await getCode(page).click();
 				await expect.poll(() => api.callsTo('POST /me/delete/otp').length).toBe(1);
 				await button(page).click();
-				await expectLeftAtOnceAndStays(page, api);
+				await expectLeftAtOnceThen(page, api, name);
 			});
 		}
 	}
