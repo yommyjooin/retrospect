@@ -456,9 +456,8 @@ jobs:
           tests/acceptance/visible.e2e.ts
           tests/acceptance/flow-14/states.e2e.ts
           tests/acceptance/flow-03-reveal/crowd.e2e.ts
-          tests/acceptance/diary/actions.e2e.ts
-          tests/acceptance/closed-season/before-reveal.e2e.ts
-          tests/acceptance/diary/closed-save.e2e.ts
+          tests/acceptance/closed-season
+          tests/acceptance/diary
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:

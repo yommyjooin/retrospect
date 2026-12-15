@@ -117,10 +117,10 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		}
 	});
 
-	it('web-e2e-webkit 작업이 닫힌 시즌 읽기 전용 글쓰기 파일을 돌린다(#439)', () => {
+	it('web-e2e-webkit 작업이 닫힌 시즌·다이어리 폴더 전체를 돌린다(#439)', () => {
 		// WebKit에서만 읽기 전용 입력칸 Backspace가 뒤로 가기가 되고, Tab이 버튼을 건너뛴다. chromium 전체 e2e로는 잡히지 않는다
 		const wk = job('web-e2e-webkit');
-		expect(wk).toContain('tests/acceptance/closed-season/before-reveal.e2e.ts');
-		expect(wk).toContain('tests/acceptance/diary/closed-save.e2e.ts');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/closed-season$/m);
+		expect(wk).toMatch(/^\s+tests\/acceptance\/diary$/m);
 	});
 });
