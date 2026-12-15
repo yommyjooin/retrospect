@@ -17,6 +17,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from sqlalchemy import text
+
 from tests.acceptance.support import Factory, instant
 from tests.acceptance.support_answers import (
     AFTER,
@@ -157,14 +159,28 @@ async def build_world(api: AnswerApi, make: Factory) -> AnswerWorld:
     return w
 
 
-async def prepare_viewer(api: AnswerApi, w: AnswerWorld, kind: str) -> Person:
-    """kind에 맞는 보는 계정. 필요하면 상태를 만든다(공개 전에 불러야 한다)."""
+async def prepare_viewer(
+    api: AnswerApi, w: AnswerWorld, kind: str, *, engine: Any = None
+) -> Person:
+    """kind에 맞는 보는 계정. 필요하면 상태를 만든다(공개 전에 불러야 한다).
+
+    `former_participant`(답을 모두 지운 계정)는 `engine`이 있어야 한다: 12-15 #420 뒤에는 링크
+    시즌의 마지막 보이는 답을 지울 수 없으므로(`409 last_visible_answer`), 둘째 답을 DB로 나만 보는
+    답으로 바꾼 뒤(배포 전 데이터 흉내) 지운다.
+    """
     if kind == "owner_with_answer":
         w.bodies["owner"] = marker("owner")
         w.record("owner", w.owner, api.answer(w.owner, w.code, w.q_before, w.bodies["owner"]))
         return w.owner
     if kind == "former_participant":
+        assert engine is not None, "former_participant는 engine이 필요하다"
         for name in ("p2_a", "p2_b"):
+            if name == "p2_b":
+                async with engine.begin() as conn:
+                    await conn.execute(
+                        text("UPDATE answers SET is_private = true WHERE id = :id"),
+                        {"id": uuid.UUID(w.ids[name])},
+                    )
             assert api.delete_answer(w.p2.token, w.ids[name]).status_code == 204
             del w.bodies[name], w.owners[name], w.ids[name]
             w.order.remove(name)

@@ -2,7 +2,7 @@
 
 무작위 요청 키 조합, 그 답의 질문 상태(보이는·보관한·지운 질문), 닫힌 시즌인지, 그 답의 지금
 `is_private`, 지운 시즌인지, 혼자 시즌인지, 같은 계정의 다른 보이는 답이 있는지, 시각(공개 전·공개
-시각·공개 후)에서 항상 참인 것:
+시각·공개 후. 12-15 #420: 마지막 보이는 답 판정은 시각과 상관없다)에서 항상 참인 것:
 
 - 응답 코드는 표(⑤ → ⑤a → ⑤b → ⑥ → ⑦ → `200`)로 정한 값과 같다.
 - `409`면 그 답 행(`body`, `is_private`)과 같은 계정의 다른 답 행이 그대로다.
@@ -91,7 +91,6 @@ def expected(
     season_deleted: bool,
     solo: bool,
     other_shown: bool,
-    revealed: bool,
 ) -> str | None:
     """표의 응답 코드. `None`이면 `200`."""
     has_body = "body" in payload
@@ -107,7 +106,8 @@ def expected(
     if req is not None and solo and req != current_private:
         return "solo_season"
     answer_is_visible = q_state == "visible" and not current_private
-    if req is True and answer_is_visible and revealed and not solo and not other_shown:
+    # 12-15 #420: 공개 여부와 상관없다(`revealed`는 이 판정에 들지 않는다).
+    if req is True and answer_is_visible and not solo and not other_shown:
         return "last_visible_answer"
     return None
 
@@ -182,7 +182,6 @@ def test_patch_response_always_follows_the_check_order_table_and_409_changes_not
             season_deleted=season_deleted,
             solo=solo,
             other_shown=other_shown,
-            revealed=when >= reveal,
         )
         r = aapi.patch_answer(a.token, t, payload)
         rows = fetch_answers(database_url, [t, k])

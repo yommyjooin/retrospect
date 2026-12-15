@@ -57,6 +57,9 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
+/** 누름 영역 48px(규칙 그대로). 소수점 자리 레이아웃에서 48px 요소의 상자가 47.99993… 으로 읽히는 것만 받는다(1/100px 아래 오차) */
+const TAP_MIN = 48 - 0.01;
+
 /** 로그인한 함께하지 않은 사람(털실, 이 시즌에 답 없음) */
 const OUTSIDER = { seeds: seedsWithoutMe() } as const;
 /** 남이 쓴 본문(함께하지 않은 사람에게 어디에도 없어야 한다) */
@@ -89,8 +92,8 @@ test.describe("yard for a person who has not joined (2-3, 2-4)", () => {
     expect(n).toBeGreaterThan(0);
     for (let i = 0; i < n; i += 1) {
       const box = await faceOrnaments(page).nth(i).boundingBox();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(48);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
     }
   });
 

@@ -39,7 +39,7 @@
 - 지운 시즌(`Season.deleted_at`이 `NULL`이 아님)도 같다. 묶음이 되고 `is_deleted: true`다.
 - 혼자 시즌, 주인 없는 시즌, 고정된 시즌(#173)도 같다.
 - 보는 계정이 주인이지만 보는 계정의 답이 없는 시즌은 묶음이 아니다.
-- 보는 계정이 그 시즌의 참여자인지(공개 후 보이는 답이 있는지)는 따지지 않는다. 공개 전에 모든 답을 나만 보기로 바꾼 채 공개 시각을 넘긴 계정도 그 시즌 묶음을 받는다(Q0-169f).
+- 보는 계정이 그 시즌의 참여자인지(보이는 답이 있는지)는 따지지 않는다. 나만 보는 답만 있는 계정(answers 계약 용어)도 공개 전후 그 시즌 묶음을 받는다(12-15 #420).
 - 답을 모두 지운 시즌은 그다음 요청부터 묶음이 아니다.
 - 판단은 요청을 처리하기 시작한 시점의 DB 상태로 한다.
 
@@ -60,7 +60,7 @@
 }
 ```
 
-- `revealed`는 공개 시각만 본다. 명단이 고정됐어도(`roster_fixed_at` 있음) `clock() < reveal_at`이면 `false`다. answers 계약 `hide_problem`의 `revealed`와 같은 값이다.
+- `revealed`는 공개 시각만 본다. 명단이 고정됐어도(`roster_fixed_at` 있음) `clock() < reveal_at`이면 `false`다. (12-15 #420) 마지막 보이는 답 판정(아래)에는 `revealed`를 쓰지 않는다.
 - `answers`는 그 시즌의 보는 계정의 답 전부다(나만 보는 답 포함). 빈 배열이 아니다.
 - 묶음에 시즌 주인 닉네임, 초대 코드, 함께한 사람의 수·닉네임·아이콘, `deleted_at` 시각, `closed_at` 시각, `roster_fixed_at`이 없다.
 
@@ -127,7 +127,7 @@
 ## 화면이 셀 수 있는 것 (서버가 따로 주지 않는다)
 
 - 보이는 답(#322): `question_state`가 `"visible"`이고 `is_private`가 `false`인 답이다(answers 계약 용어 "보이는 답", Q0-169j 정함 12-09 #170 목록).
-- 마지막 보이는 답: `revealed`가 `true`, `is_solo`가 `false`, `is_deleted`가 `false`인 묶음에서 보이는 답이 하나뿐이면 그 답이다(#322: 전에는 `is_private`만 셌다). `is_closed`는 이 판정에 들지 않는다(answers 계약 `hide_problem`에 닫힌 시즌 인자가 없다. 요구사항 `diary.md` "닫힌 시즌 × 공개 후: 같게 막는다"). 이 계약의 응답만으로 answers 계약 `hide_problem`과 같은 값을 얻는다(요청 때 DB 상태 기준). 서버의 거절이 최종 판단이다.
+- 마지막 보이는 답: `is_solo`가 `false`, `is_deleted`가 `false`인 묶음에서 보이는 답이 하나뿐이면 그 답이다. `revealed` 값과 상관없다(12-15 #420. 전에는 `revealed`가 `true`일 때만. #322: 전에는 `is_private`만 셌다). `is_closed`는 이 판정에 들지 않는다(answers 계약 `hide_problem`에 닫힌 시즌 인자가 없다. 요구사항 `diary.md` "닫힌 시즌 × 공개 후: 같게 막는다"). 이 계약의 응답만으로 answers 계약 `hide_problem`과 같은 값을 얻는다(요청 때 DB 상태 기준). 서버의 거절이 최종 판단이다.
 - 보관한 질문·지운 질문의 답은 보이는 답이 아니다. 그래서 그 답의 나만 보기·지우기는 마지막 보이는 답 규칙에 걸리지 않는다(answers 계약 "닫힌 시즌·보관한 질문 (#280)", Q0-169j).
 - 고쳐 남기기·다시 남기기 없음(#322, #353): `is_closed`가 `true`인 묶음에서 `is_private`가 `false`인 답의 `body`만 고치기(`is_private` 키 없음)와 모든 답의 `is_private: false`는 `409 season_closed`다(answers 계약 ⑤b). 고친 글과 함께 나만 보기(`body` + `is_private: true`)는 받는다(⑦ 마지막 보이는 답 규칙은 든다). 나만 보기(`is_private: true`만)와 지우기는 닫힌 시즌에서도 된다(Q11-169d 정함 12-09 #170, 12-05 Q10-10).
   - 나만 보는 답의 "저장"(`is_private`가 `true`인 답에 `body`, `is_private`는 `true` 그대로): Q-322c(정함 12-14 대표, 원문 "c 됨")로 닫힌 시즌에서도 받는다(answers 계약 ⑤b, #353).
@@ -172,7 +172,8 @@
 - 공개 뒤 질문: S에 공개 뒤 질문 R1이 있고, 공개 후 A가 R1에 답한다. R1은 보관·지우기가 되지 않으므로(seasons 계약 `409 reveal_question`) R1 답은 늘 `"visible"`이다.
 - 닫힌 시즌: O가 S를 닫는다. A·B·O의 다이어리에서 S 묶음은 `is_closed: true`다. 답의 `body`·`is_private`·`question_state`·순서는 닫기 전과 같다. 공개 전에 O가 다시 열면 다음 요청에서 `is_closed: false`다.
 - 닫힌 시즌 경계: 닫기 `200` 직후 요청에서 `true`, 다시 열기 `200` 직후 요청에서 `false`다.
-- 닫힌 시즌 × 공개 후 마지막 보이는 답: 닫힌 S에서 공개 후 A의 보이는 답이 하나면 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`(닫히지 않은 시즌과 같다).
+- 닫힌 시즌 × 마지막 보이는 답(공개 전후, 12-15 #420): 닫힌 S에서 A의 보이는 답이 하나면 공개 전(`reveal_at - 1µs`)에도 공개 후에도 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`(닫히지 않은 시즌과 같다).
+- (12-15 #420) 공개 전 마지막 보이는 답: 링크 시즌 S, `clock() = reveal_at - 1µs`, A의 보이는 답이 하나뿐인 묶음(`revealed: false`). 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`. `{"body"}` → `200`. 혼자 시즌 묶음의 하나뿐인 답 `DELETE` → `204`.
 - 지운 시즌 × 닫힌 시즌(Q-322a 정함 12-14 대표): O가 주인인 링크 시즌 T. 공개 전에 O와 다른 계정 C가 T에 답한다. O가 T를 닫는다. C가 자기 답을 모두 지운다. O가 T를 지운다(남의 답 행이 없어 지우기가 된다, flows 10-C, seasons 계약 `DELETE /seasons/{season_id}`). O의 다이어리에서 T 묶음은 `is_deleted: true`, `is_closed: true`이고 맨 아래 무리에 있다.
 - 키: `DiarySeason`의 키는 정확히 여덟 개(`id`, `title`, `reveal_at`, `revealed`, `is_solo`, `is_deleted`, `is_closed`, `answers`)다. `DiaryAnswer`의 키는 그대로 여덟 개다. `question_state`가 위 세 값 밖의 값이면 계약 위반이다.
 - 오류 본문은 `{"error": "<코드>"}` 하나의 키다. 이 엔드포인트의 오류 코드: `invalid_limit`, `invalid_cursor`, `unauthorized`, `unavailable`.

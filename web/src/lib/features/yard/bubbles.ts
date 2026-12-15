@@ -31,7 +31,8 @@ export async function entryBubble(
 	code: string,
 	who: { isParticipant: boolean; hasAnswer: boolean }
 ): Promise<EntryBubble> {
-	if (!who.isParticipant && !(await seen(inviteKey(code)))) return 'invite';
+	// 함께한 사람이 아니고 내 답도 하나 없을 때만(나만 보는 답만 있는 사람은 이미 남겨 본 사람, #420 P8)
+	if (!who.isParticipant && !who.hasAnswer && !(await seen(inviteKey(code)))) return 'invite';
 	if (who.hasAnswer && (await seen(hintKey(code)))) return null;
 	await mark(hintKey(code));
 	return 'hint';

@@ -418,7 +418,7 @@ def test_cookie_session_works_for_seasons_nickname_and_answers(web: WebApi) -> N
         json={
             "title": "쿠키 시즌",
             "theme": None,
-            "questions": ["올해 고마웠던 순간은?"],
+            "questions": ["올해 고마웠던 순간은?", "오늘 웃게 한 것은?"],
             "reveal_at": (web.clock() + timedelta(days=2)).isoformat(),
         },
     )
@@ -451,6 +451,8 @@ def test_cookie_session_works_for_seasons_nickname_and_answers(web: WebApi) -> N
         "PATCH", f"/answers/{answer_id}", cookie=guest.token, json={"body": "고친 답"}
     )
     assert patched.status_code == 200, patched.text
+    # 지울 답 말고 보이는 답 하나를 더 둔다(12-15 #420: 마지막 보이는 답 `DELETE`는 `409`).
+    web.answer(guest, code, season["questions"][1]["id"], "남겨 둘 답")
     deleted = web.send("DELETE", f"/answers/{answer_id}", cookie=guest.token)
     assert deleted.status_code == 204, deleted.text
     for resp in (listed, detail, summary, posted, listed_answers, patched, deleted):

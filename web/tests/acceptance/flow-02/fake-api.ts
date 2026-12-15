@@ -5,6 +5,9 @@
 //     다른 키(예: #168 임시 이름 "private")는 무시한다. 나만 보기 = {"is_private": true}, 저장 = {"body"}, 다시 남기기 = {"is_private": false}
 //     (고친 글과 함께면 "body"도). 성공 200 {"answer": AnswerItem}.
 //   - 시즌 요약 viewer = {"is_owner", "is_participant", "reveal_seen"}.
+//   - (12-15 #420) 참여자·함께한 사람 = 보이는 답(나만 보는 답이 아닌 답)이 하나 이상인 계정. 공개 전후 같다.
+//     나만 보는 답만 있는 계정(배포 전 데이터)은 참여자가 아니지만 답 목록에서 자기 답은 받는다(answer_list_scope "mine").
+//     마지막 보이는 답의 {"is_private": true}는 공개 전에도 409 last_visible_answer(hide_problem, 흐름 02는 링크 시즌).
 //   - POST /invites/{code}/reveal-seen: 공개 전 409 not_revealed, 볼 수 없는 계정 403 not_participant, 처음 201 / 이미 있으면 200,
 //     본문은 {"reveal_seen_at": str} 하나(흐름 03에서 다시 쓴다).
 // 서버 계약이 아직 없는 동작은 이슈 #168 결정 댓글(PM 12-07)의 임시 이름을 그대로 쓴다:
@@ -213,9 +216,9 @@ export class FakeApi {
 		return this.mine.find((a) => a.question_id === question.id);
 	}
 
-	/** 참여자: 답이 하나 이상(나만 보는 답도 든다, flows 0-1 Q0-4) */
+	/** 참여자: 보이는 답이 하나 이상(12-15 #420 대표 결정 A, 공개 전후 같다). 나만 보는 답만 있는 계정은 참여자가 아니다 */
 	isParticipant(): boolean {
-		return this.mine.length > 0;
+		return this.mine.some((a) => !a.is_private);
 	}
 
 	/** 공개(answers 계약 is_revealed: now >= reveal_at) */
@@ -223,7 +226,7 @@ export class FakeApi {
 		return this.clock().getTime() >= Date.parse(this.revealAt);
 	}
 
-	/** 함께한 사람: 다른 사람 + 답이 있는 나. 순서는 nickname_key 코드 포인트 오름차순(answers 계약) */
+	/** 함께한 사람: 다른 사람 + 보이는 답이 있는 나. 순서는 nickname_key 코드 포인트 오름차순(answers 계약) */
 	participants(): { nickname: string; icon: Icon; is_me: boolean }[] {
 		const out = this.others.map((nickname, n) => ({
 			nickname,
@@ -327,7 +330,7 @@ export class FakeApi {
 			case 'GET /invites/{code}/answers': {
 				if (!this.loggedIn) return this.unauthorized();
 				if (code !== CODE_NORMAL) return { status: 404, body: { error: 'not_found' } };
-				if (!this.isParticipant()) return { status: 200, body: { answers: [], next_cursor: null } };
+				// answer_list_scope: 볼 수 있는 계정이 아니어도 보는 계정의 답은 준다("mine", 나만 보는 답 포함. 12-15 #420)
 				const qid = new URL(call.url).searchParams.get('question_id');
 				// 공개 전: 보는 계정의 답만(answers 계약). leaked는 계약을 어긴 서버를 흉내 낼 때만 있다.
 				const all = [...this.mine, ...this.leaked]
@@ -393,6 +396,15 @@ export class FakeApi {
 					if (text.length < 1 || [...text].length > 2000) {
 						return { status: 400, body: { error: 'invalid_answer_body' } };
 					}
+				}
+				// hide_problem(12-15 #420): 링크 시즌에서 보이는 답을 나만 보기로 바꿔 보이는 답이 0개가 되면 공개 전후 409. 아무것도 바꾸지 않는다
+				if (
+					hasPrivate &&
+					o['is_private'] === true &&
+					!a.is_private &&
+					!this.mine.some((x) => x.id !== a.id && !x.is_private)
+				) {
+					return { status: 409, body: { error: 'last_visible_answer' } };
 				}
 				if (text !== undefined) a.body = text;
 				if (hasPrivate) a.is_private = o['is_private'] === true;

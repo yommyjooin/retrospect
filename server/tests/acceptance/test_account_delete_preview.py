@@ -31,6 +31,7 @@ from tests.acceptance.support_delete import (
     insert_answer,
     season_row,
 )
+from tests.acceptance.support_visible import force_private
 
 
 def mark(name: str) -> str:
@@ -217,8 +218,8 @@ async def test_preview_changes_nothing_in_the_database(
     assert (await season_row(auth_db, pw.seasons["empty"]["id"])) is not None
 
 
-def test_preview_reflects_the_database_at_the_time_of_the_request(
-    dapi: DeleteApi, pw: PreviewWorld
+async def test_preview_reflects_the_database_at_the_time_of_the_request(
+    dapi: DeleteApi, pw: PreviewWorld, auth_db: Any
 ) -> None:
     # 남의 답이 생기면 지울 시즌이 남길 시즌으로 옮긴다.
     dapi.answer(pw.other, pw.code("empty"), pw.q("empty", 0), "이제 남의 답")
@@ -227,6 +228,8 @@ def test_preview_reflects_the_database_at_the_time_of_the_request(
     assert pw.seasons["empty"]["id"] in [s["id"] for s in body["seasons_to_keep"]]
     # 남의 답이 지워지면 다시 지울 시즌이 된다.
     other_answer = next(a for a in dapi.answers_all(pw.other, pw.code("other")) if a["is_mine"])
+    # 마지막 보이는 답은 지울 수 없어(12-15 #420) 나만 보는 답으로 준비한 뒤 지운다.
+    await force_private(auth_db, other_answer["id"])
     assert dapi.delete_answer(pw.other.token, other_answer["id"]).status_code == 204
     body = dapi.preview_ok(pw.me)
     assert {s["id"] for s in body["seasons_to_delete"]} == {
@@ -234,6 +237,7 @@ def test_preview_reflects_the_database_at_the_time_of_the_request(
     }
     # 내 답을 지우면 개수가 준다.
     mine = next(a for a in dapi.answers_all(pw.me, pw.code("theirs")) if a["is_mine"])
+    await force_private(auth_db, mine["id"])
     assert dapi.delete_answer(pw.me.token, mine["id"]).status_code == 204
     assert dapi.preview_ok(pw.me)["answer_count"] == pw.my_answers - 1
 
@@ -257,6 +261,7 @@ async def test_the_deletion_removes_a_season_whose_other_answers_vanished_after_
     body = dapi.preview_ok(pw.me)
     assert pw.seasons["other"]["id"] in [s["id"] for s in body["seasons_to_keep"]]
     other_answer = next(a for a in dapi.answers_all(pw.other, pw.code("other")) if a["is_mine"])
+    await force_private(auth_db, other_answer["id"])  # 마지막 보이는 답(12-15 #420)
     assert dapi.delete_answer(pw.other.token, other_answer["id"]).status_code == 204
     dapi.delete_me(pw.me)
     assert await season_row(auth_db, pw.seasons["other"]["id"]) is None

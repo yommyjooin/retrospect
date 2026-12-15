@@ -54,6 +54,15 @@ class Scene:
     def post(self, p: Person, question_id: str, body: str = "답 본문") -> Any:
         return self.w.post_answer(p.token, self.code, {"question_id": question_id, "body": body})
 
+    def keep_one(self) -> None:
+        """참여자에게 보이는 답을 하나 더 둔다(공개 시각으로 옮겨 공개 뒤 질문에 남긴다).
+
+        12-15 #420: 링크 시즌의 마지막 보이는 답은 공개 전후 나만 보기·지우기가 `409`라, 그 둘의
+        이벤트를 보는 테스트는 다른 보이는 답이 있어야 한다.
+        """
+        self.w.clock.set(self.reveal)
+        assert self.post(self.member, self.q_after, "남겨 둘 답").status_code == 201
+
 
 @pytest.fixture
 def scene(logs_app_factory: LogsAppFactory) -> Scene:
@@ -171,6 +180,8 @@ def test_answer_edit_200_and_delete_204_each_leave_one_event_with_the_answers_se
     assert set(e) == EVENT_BASE_KEYS | {"season_id"}
     assert (e["season_id"], e["server_build"]) == (scene.id, "rev-ans")
 
+    scene.keep_one()
+
     with capture_lines() as cap:
         r = w.delete_answer(scene.member.token, answer["id"])
     assert r.status_code == 204, r.text
@@ -209,6 +220,7 @@ def test_answer_edit_or_delete_that_fails_leaves_no_event(scene: Scene, case: st
     answer = w.answer(scene.member, scene.code, scene.q_before, "처음 답")
     other = w.person("남")
     if case == "delete_twice_404":
+        scene.keep_one()
         assert w.delete_answer(scene.member.token, answer["id"]).status_code == 204
     if case.endswith("_400"):
         w.clock.set(scene.reveal)  # 공개 후여도 400에는 이벤트가 없다
@@ -253,6 +265,7 @@ def test_answer_edited_is_left_for_an_is_private_patch_200(
 ) -> None:
     w = scene.w
     answer = w.answer(scene.member, scene.code, scene.q_before, "처음 답")
+    scene.keep_one()
     with capture_lines() as cap:
         r = w.patch_answer(scene.member.token, answer["id"], payload)
     assert r.status_code == 200, r.text
@@ -264,6 +277,7 @@ def test_answer_edited_is_left_for_an_is_private_patch_200(
 def test_answer_edited_is_left_for_making_shared_again(scene: Scene) -> None:
     w = scene.w
     answer = w.answer(scene.member, scene.code, scene.q_before, "처음 답")
+    scene.keep_one()
     assert w.patch_answer(scene.member.token, answer["id"], {"is_private": True}).status_code == 200
     with capture_lines() as cap:
         r = w.patch_answer(scene.member.token, answer["id"], {"is_private": False})

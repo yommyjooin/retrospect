@@ -33,6 +33,7 @@ from tests.acceptance.support_season_manage import (
     make_mw,
     question_row,
 )
+from tests.acceptance.support_visible import force_private
 
 
 @pytest.fixture
@@ -250,18 +251,21 @@ def test_a_question_with_only_the_owners_answer_is_question_locked(
     assert_error(edit(m, w, 0, "주인 답 있는 질문"), 409, "question_locked")
 
 
-def test_a_single_private_answer_also_locks_the_question(m: Manage, aapi: AnswerApi, w: MW) -> None:
+async def test_a_single_private_answer_also_locks_the_question(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any
+) -> None:
     g = aapi.person("나만손님")
     a = aapi.answer(g, w.code, w.q(0), "답")
-    aapi.set_private(g, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     assert_error(edit(m, w, 0, "나만 보는 답 있는 질문"), 409, "question_locked")
 
 
-def test_after_the_only_answer_is_deleted_the_question_can_be_edited(
-    m: Manage, aapi: AnswerApi, w: MW
+async def test_after_the_only_answer_is_deleted_the_question_can_be_edited(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any
 ) -> None:
     g = aapi.person("지운손님")
     a = aapi.answer(g, w.code, w.q(0), "답")
+    await force_private(auth_db, a["id"])  # 하나뿐인 보이는 답은 지울 수 없다(12-15 #420)
     assert aapi.delete_answer(g.token, a["id"]).status_code == 204
     detail_ok(edit(m, w, 0, "답 지운 뒤 고침"))
 

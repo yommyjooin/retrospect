@@ -119,7 +119,8 @@ export interface Seed {
  * - 하늘: 질문 0(12-01 23:59:59 서울 = "12월 1일"), 질문 2. 서버 순서(created_at)에서 가장 이르다.
  * - 가람: 질문 0(12-02 00:00:00 서울 = "12월 2일"), 질문 1.
  * - 눈오리: 질문 0·1.
- * - 몽글: 공개 전에 남기고 모두 나만 보기로 바꿈(얼굴 장식은 남음, flows 0-5·Q6-8). 본문은 누구에게도 가지 않는다.
+ * - 몽글: 나만 보는 답만 있는 사람(배포 전 데이터, 12-15 #420). 함께한 사람이 아니고 얼굴 장식 명단에도 없다(공개 전에 만든 보이는 답이 없다).
+ *   본문은 누구에게도 가지 않는다. 배포 전에 이미 고정된 명단에 든 경우(P10)는 테스트가 roster로 덮는다.
  * - 다온: 공개 후에 처음 남김(얼굴 장식 없음, 함께한 사람에는 듦).
  * - 솔방울: 시즌 주인, 답 없음.
  */
@@ -166,7 +167,14 @@ export function standardSeeds(): Seed[] {
 }
 
 /** 기본 시즌에서 얼굴 장식이 되는 남(공개 전 참여, 나 빼고) */
-export const ROSTER_OTHERS = ["하늘", "가람", "눈오리", "몽글"] as const;
+export const ROSTER_OTHERS = ["하늘", "가람", "눈오리"] as const;
+/** 나만 보는 답만 있는 남(배포 전 데이터, 12-15 #420): 함께한 사람·명단 밖 */
+export const PRIVATE_ONLY_OTHER = "몽글";
+/**
+ * 12-15 배포 전에 이미 고정된 명단(P10): 그때는 나만 보는 답만 있는 몽글도 명단에 들었다. 고정된 명단은 바꾸지 않으므로
+ * 몽글의 얼굴 장식은 남고, 누르면 "아직 남겨 둔 답이 없어요"(07-after-reveal.md 195줄). 순서는 기본 명단과 같은 꼴(가나다순의 거꾸로)
+ */
+export const PRE_CHANGE_ROSTER = ["하늘", ME, "몽글", "눈오리", "가람"] as const;
 /** 몽글의 본문(어디에도 나오면 안 된다) */
 export const PRIVATE_BODIES_OF_OTHERS = [BODY.monglQ0, BODY.monglQ1] as const;
 
@@ -346,9 +354,12 @@ export class FakeApi {
     return this.clock().getTime() >= Date.parse(this.revealAt);
   }
 
-  /** 참여자: 답이 하나 이상(나만 보는 답 포함, 지금 계약) */
+  /** 참여자: 보이는 답(나만 보는 답이 아닌 답)이 하나 이상(12-15 #420 A, 공개 전후 같다). 흐름 03의 질문은 모두 보이는 질문이다 */
   hasAnswers(nickname: string | null): boolean {
-    return nickname !== null && this.answers.some((a) => a.by === nickname);
+    return (
+      nickname !== null &&
+      this.answers.some((a) => a.by === nickname && !a.is_private)
+    );
   }
 
   /** 볼 수 있는 계정(can_view_season): 시즌 주인 또는 참여자. 로그인 전은 아니다 */
@@ -357,11 +368,11 @@ export class FakeApi {
     return this.viewerIsOwner || this.hasAnswers(this.nickname);
   }
 
-  /** 함께한 사람(answers 계약 participants): 주인(닉네임 있음) + 답이 있는 계정. nickname_key 오름차순 */
+  /** 함께한 사람(answers 계약 participants): 주인(닉네임 있음) + 보이는 답이 있는 계정(12-15 #420). nickname_key 오름차순 */
   participants(): { nickname: string; icon: Icon; is_me: boolean }[] {
     const names = new Set<string>();
     if (this.owner !== null) names.add(this.owner);
-    for (const a of this.answers) names.add(a.by);
+    for (const a of this.answers) if (!a.is_private) names.add(a.by);
     return [...names]
       .map((nickname) => ({
         nickname,
@@ -373,13 +384,17 @@ export class FakeApi {
       );
   }
 
-  /** 얼굴 장식 명단: 공개 시각 전에 답을 남긴 계정(지금 나만 보는 답이어도, 지금 답이 있는 계정만). 가나다순이 아닌 순서 */
+  /** 얼굴 장식 명단(reveal-job 계약 "공개 전 참여자", 12-15 #420): created_at < reveal_at인 보이는 답이 있는 계정. 가나다순이 아닌 순서 */
   rosterNames(): string[] {
     if (this.rosterOverride) return [...this.rosterOverride];
     const reveal = Date.parse(this.revealAt);
     const names: string[] = [];
     for (const a of this.answers) {
-      if (Date.parse(a.created_at) < reveal && !names.includes(a.by))
+      if (
+        Date.parse(a.created_at) < reveal &&
+        !a.is_private &&
+        !names.includes(a.by)
+      )
         names.push(a.by);
     }
     // 가나다순의 거꾸로(명단 순서는 정해지지 않았다)
@@ -448,9 +463,13 @@ export class FakeApi {
     };
   }
 
-  /** 답 목록 범위(answer_list_scope): 볼 수 없으면 없음, 공개 전 내 답만, 공개면 내 답 모두 + 남의 나만 보는 답이 아닌 답 */
+  /** 답 목록 범위(answer_list_scope): 볼 수 없으면 내 답만, 공개 전 내 답만, 공개면 내 답 모두 + 남의 나만 보는 답이 아닌 답 */
   visibleAnswers(): Stored[] {
-    if (!this.canView()) return [];
+    // 볼 수 있는 계정이 아니면 보는 계정의 답만("mine", 나만 보는 답 포함, 12-15 #420). 답이 없으면 빈 목록
+    if (!this.canView())
+      return this.answers
+        .filter((a) => this.isMine(a))
+        .sort((a, b) => (sortKey(a) < sortKey(b) ? -1 : 1));
     const revealed = this.isRevealed();
     return this.answers
       .filter((a) => this.isMine(a) || (revealed && !a.is_private))
@@ -674,6 +693,16 @@ export class FakeApi {
       if (text.length < 1 || [...text].length > 2000) {
         return { status: 400, body: { error: "invalid_answer_body" } };
       }
+    }
+    // hide_problem(12-15 #420, 공개 전후 같다): 링크 시즌에서 보이는 답을 나만 보기로 바꿔 내 보이는 답이 0개가 되면 409, 아무것도 바꾸지 않는다.
+    // 흐름 03 시즌은 모두 링크 시즌이고 질문은 모두 보이는 질문이다
+    if (
+      hasPrivate &&
+      o["is_private"] === true &&
+      !a.is_private &&
+      !this.answers.some((x) => x.id !== a.id && this.isMine(x) && !x.is_private)
+    ) {
+      return { status: 409, body: { error: "last_visible_answer" } };
     }
     if (text !== undefined) a.body = text;
     if (hasPrivate) a.is_private = o["is_private"] === true;

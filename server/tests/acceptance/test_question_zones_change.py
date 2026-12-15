@@ -28,6 +28,7 @@ from tests.acceptance.support_season_manage import (
     detail_of,
     missing_uuid,
 )
+from tests.acceptance.support_visible import force_private
 from tests.acceptance.support_zones import (
     US,
     ZW,
@@ -62,14 +63,22 @@ def q_of(season: dict[str, Any], w: ZW, label: str) -> dict[str, Any]:
     return found[0]
 
 
-def guest_answers(aapi: AnswerApi, w: ZW, label: str, *, private: bool = False) -> None:
+def guest_answers(aapi: AnswerApi, w: ZW, label: str) -> str:
     import uuid
 
     g = aapi.person(f"손님{uuid.uuid4().hex[:8]}")
     a = aapi.answer(g, w.code, w.id_of(label), "손님 답")
+    return str(a["id"])
+
+
+async def guest_answers_maybe_private(
+    aapi: AnswerApi, w: ZW, label: str, engine: Any, *, private: bool
+) -> None:
+    """손님의 하나뿐인 답. `private`면 나만 보는 답으로 둔다(마지막 보이는 답이라 API로는 `409`,
+    12-15 #420. DB로 준비한다)."""
+    aid = guest_answers(aapi, w, label)
     if private:
-        r = aapi.patch_answer(g.token, a["id"], {"is_private": True})
-        assert r.status_code == 200, r.text
+        await force_private(engine, aid)
 
 
 # ---------------------------------------------------------------- 성공
@@ -184,10 +193,10 @@ def test_an_archived_question_keeps_its_row_place_when_another_question_changes_
 
 
 @pytest.mark.parametrize("private", [False, True], ids=["public-answer", "private-answer"])
-def test_zone_only_on_a_question_with_an_answer_is_200(
-    m: Manage, aapi: AnswerApi, w: ZW, private: bool
+async def test_zone_only_on_a_question_with_an_answer_is_200(
+    m: Manage, aapi: AnswerApi, w: ZW, auth_db: Any, private: bool
 ) -> None:
-    guest_answers(aapi, w, "A", private=private)
+    await guest_answers_maybe_private(aapi, w, "A", auth_db, private=private)
     got = ok(set_zone(m, w, w.id_of("A"), "future"))
     assert q_of(got, w, "A")["zone"] == "future"
     assert q_of(got, w, "A")["has_answers"] is True
@@ -197,7 +206,7 @@ def test_zone_only_on_a_question_with_an_answer_is_200(
 async def test_text_and_zone_on_a_question_with_an_answer_is_question_locked_and_changes_nothing(
     m: Manage, aapi: AnswerApi, w: ZW, auth_db: Any, private: bool
 ) -> None:
-    guest_answers(aapi, w, "A", private=private)
+    await guest_answers_maybe_private(aapi, w, "A", auth_db, private=private)
     before = await dump_database(auth_db)
     assert_error(text_zone(m, w, "A", "새 글", "future"), 409, "question_locked")
     assert await dump_database(auth_db) == before

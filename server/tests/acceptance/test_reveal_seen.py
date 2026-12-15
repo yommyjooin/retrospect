@@ -149,8 +149,8 @@ async def test_a_participant_with_a_private_and_a_shared_answer_can_record(
 async def test_an_account_whose_answers_were_all_made_private_before_reveal_is_403(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    # #176(Q0-169f): 공개 시각에 보이는 답이 없으면 참여자가 아니다.
-    aapi.set_private(pw.c, pw.ids["c2"], True)
+    # 보이는 답이 없으면 참여자가 아니다(12-15 #420). 나만 보는 답만 있는 계정은 DB로 준비한다.
+    await force_private(auth_db, pw.ids["c2"])
     clock.set(pw.reveal)
     assert_error(aapi.reveal_seen(pw.c.token, pw.code), 403, "not_participant")
     assert await rows_of(auth_db) == []
@@ -273,8 +273,9 @@ async def test_after_reveal_an_account_that_cannot_view_is_403_not_participant(
 async def test_a_former_participant_who_deleted_every_answer_is_403(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    # #176: 공개 후에는 마지막 보이는 답을 지울 수 없으므로 공개 전에 지운다.
+    # 12-15 #420: 마지막 보이는 답은 공개 전에도 지울 수 없다. 나만 보는 답(DB로 준비)을 지운다.
     clock.set(pw.reveal - ONE_US)
+    await force_private(auth_db, pw.ids["c2"])
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
     clock.set(pw.reveal)
     assert_error(aapi.reveal_seen(pw.c.token, pw.code), 403, "not_participant")

@@ -84,20 +84,20 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
     nick_owner, nick_member = "닉" + secrets.token_hex(4), "넥" + secrets.token_hex(4)
     nick_renamed = "낙" + secrets.token_hex(4)
     title, theme = token("title-"), token("theme-")
-    q1, q2 = token("q1-") + "?", token("q2-") + "?"
-    bodies = [token("body-") for _ in range(4)]
+    q1, q2, q3 = token("q1-") + "?", token("q2-") + "?", token("q3-") + "?"
+    bodies = [token("body-") for _ in range(5)]
     path_mark, query_mark, bad_token = token("path"), token("query"), token("badtok")
 
     with capture_lines() as cap:
         owner = w.person(nick_owner)
         season = w.new_season(
             owner,
-            [q1, {"text": q2, "answer_phase": "after_reveal"}],
+            [q1, {"text": q2, "answer_phase": "after_reveal"}, q3],
             title=title,
             theme=theme,
         )
         assert season["invite_code"] == display
-        qid1, qid2 = (q["id"] for q in season["questions"])
+        qid1, qid2, qid3 = (q["id"] for q in season["questions"])
         member = w.web_login(nickname=nick_member)
         renamed = w.put_nickname(owner.token, {"nickname": nick_renamed})
         assert renamed.status_code == 200, renamed.text
@@ -116,6 +116,8 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
         assert r.status_code == 201, r.text
         member_answer = r.json()["answer"]["id"]
         owner_answer = w.answer(owner, display, qid1, bodies[1])["id"]
+        # 지울 답 말고 보이는 답 하나를 더 둔다(12-15 #420: 마지막 보이는 답 `DELETE`는 `409`).
+        w.answer(owner, display, qid3, bodies[4])
         patched = w.send(
             "PATCH", f"/answers/{member_answer}", cookie=member.token, json={"body": bodies[2]}
         )
@@ -153,6 +155,7 @@ def test_no_line_carries_personal_data_ids_codes_paths_or_request_headers(
         theme,
         q1.rstrip("?"),
         q2.rstrip("?"),
+        q3.rstrip("?"),
         canonical,
         display,
         path_code,

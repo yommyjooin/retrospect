@@ -383,6 +383,32 @@ test.describe("archived and deleted question answers are not visible answers", (
     expect(patchCalls(api)).toHaveLength(0);
   });
 
+  test("before_reveal_archived_answer_does_not_count_so_the_only_visible_answer_is_blocked_but_the_archived_one_is_not", async ({
+    page,
+  }) => {
+    // 12-15 #420: 공개 전에도 같은 셈. 보관한 질문의 답은 보이는 답이 아니라 막히지 않는다(수용 기준 6)
+    const api = await openDiary(page, {
+      seasons: [
+        yearEnd([
+          { question: Q1, body: B1, questionState: "visible" },
+          { question: Q2, body: B2, questionState: "archived" },
+        ]),
+      ],
+    });
+    await chooseAction(page, Q1, ROW_PRIVATE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(privateSheet(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(patchCalls(api)).toHaveLength(0);
+    await chooseAction(page, Q2, ROW_PRIVATE);
+    await privateSheet(page)
+      .getByRole("button", { name: PRIVATE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, TOAST_PRIVATE)).toBeVisible();
+    expect(patchCalls(api)).toHaveLength(1);
+    await expect(tagIn(page, Q2, PRIVATE_TAG)).toBeVisible();
+  });
+
   test("archived_answer_can_be_made_private_after_reveal_even_with_one_visible_answer_left", async ({
     page,
   }) => {
@@ -583,7 +609,26 @@ test.describe("closed season", () => {
     page,
   }) => {
     // 나만 보기는 {is_private: true}만 본다(README "가정" 5). #353 뒤 ⑤b는 {body, is_private: true}도 받는다
-    const api = await openDiary(page, { seasons: [closedSeason()] });
+    // 보이는 답을 하나 더 두어 QC1이 마지막 보이는 답이 아니게 한다(12-15 #420: 공개 전에도 마지막 보이는 답은 막힌다)
+    const api = await openDiary(page, {
+      seasons: [
+        closedSeason([
+          { question: QC1, body: BC1, questionState: "visible" },
+          {
+            question: QC2,
+            body: BC2,
+            private: true,
+            createdAt: CREATED_DEC9,
+            questionState: "visible",
+          },
+          {
+            question: "닫기 전에 마지막으로 남긴 이야기는?",
+            body: "다음 겨울에 또 만나요",
+            questionState: "visible",
+          },
+        ]),
+      ],
+    });
     const id = api.answer(QC1).id;
     await chooseAction(page, QC1, ROW_PRIVATE);
     await privateSheet(page)
@@ -638,6 +683,23 @@ test.describe("closed season", () => {
     await page.waitForTimeout(300);
     expect(patchCalls(api)).toHaveLength(0);
     expect(deleteCalls(api)).toHaveLength(0);
+  });
+
+  test("closed_season_before_reveal_last_visible_answer_is_blocked_too", async ({
+    page,
+  }) => {
+    // 12-15 #420: 닫힌 시즌 × 마지막 보이는 답은 공개 전후 같다(contracts/diary.md "닫힌 시즌 × 마지막 보이는 답")
+    const api = await openDiary(page, { seasons: [closedSeason()] });
+    await chooseAction(page, QC1, ROW_PRIVATE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(privateSheet(page)).toHaveCount(0);
+    await chooseAction(page, QC1, ROW_DELETE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(deleteSheet(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(patchCalls(api)).toHaveLength(0);
+    expect(deleteCalls(api)).toHaveLength(0);
+    await expect(tagIn(page, QC1, PRIVATE_TAG)).toHaveCount(0);
   });
 
   test("season_closed_while_open_refuses_leave_again_with_one_toast_and_reloads_with_the_closed_mark", async ({

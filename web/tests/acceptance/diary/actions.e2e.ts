@@ -304,24 +304,27 @@ test.describe("delete", () => {
     await expect(diaryAnswer(page, Q2)).toBeVisible();
   });
 
-  test("before_reveal_last_answer_sheet_says_you_leave_the_people_and_the_bundle_goes_away", async ({
+  test("before_reveal_private_only_bundle_deleting_the_last_answer_uses_the_plain_line_and_the_bundle_goes_away", async ({
     page,
   }) => {
+    // 12-15 #420: 공개 전 마지막 답 확인 문장은 필요 없어졌다(요구사항 diary.md). 링크 시즌에서 그 시즌 마지막 답을 지우는 일은
+    // 나만 보는 답만 있는 사람(배포 전 데이터)에게만 생기고, 그 사람은 이미 함께한 사람이 아니다
     const api = await openDiary(page, {
-      seasons: [yearEnd([{ question: Q1, body: B1 }]), book()],
+      seasons: [yearEnd([{ question: Q3, body: B3, private: true }]), book()],
     });
-    await chooseAction(page, Q1, ROW_DELETE);
+    await chooseAction(page, Q3, ROW_DELETE);
     const sheet = deleteSheet(page);
+    await expect(sheet.getByText(DELETE_LINE, { exact: true })).toBeVisible();
     await expect(
       sheet.getByText(DELETE_LINE_LAST, { exact: true }),
-    ).toBeVisible();
-    await expect(sheet.getByText(DELETE_LINE, { exact: true })).toHaveCount(0);
+    ).toHaveCount(0);
+    await expect(sheet.getByText(/함께한 사람에서도 빠져요/)).toHaveCount(0);
     await sheet
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
       .click();
     await expect(toast(page, TOAST_DELETED)).toBeVisible();
     await expect(seasonTitle(page, T_YEAR_END)).toHaveCount(0);
-    await expect(diaryAnswer(page, Q1)).toHaveCount(0);
+    await expect(diaryAnswer(page, Q3)).toHaveCount(0);
     await expect(seasonTitle(page, T_BOOK)).toBeVisible();
     expect(deleteCalls(api)).toHaveLength(1);
   });

@@ -41,7 +41,7 @@ from tests.acceptance.support_diary import (
     set_owner_null,
     set_roster_fixed,
 )
-from tests.acceptance.support_visible import set_deleted_at, set_visibility
+from tests.acceptance.support_visible import force_private, set_deleted_at, set_visibility
 
 T0 = AUTH_T0
 DAY = timedelta(days=1)
@@ -486,9 +486,10 @@ async def test_a_season_deleted_by_its_owner_who_is_the_viewer_still_shows_the_v
 # ---------------------------------------------------------------- Q0-169f (API로 만든 상태)
 
 
-def test_an_account_that_made_every_answer_private_before_reveal_still_gets_the_bundle(
-    aapi: AnswerApi, clock: FakeClock, me: Person
+async def test_an_account_with_only_private_answers_still_gets_the_bundle_before_and_after_reveal(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, me: Person
 ) -> None:
+    # 12-15 #420: 나만 보는 답만 있는 계정(참여자 아님, 배포 전 데이터)도 그 시즌 묶음을 받는다.
     owner = aapi.person(f"주인{uuid.uuid4().hex[:6]}")
     other = aapi.person(f"참여{uuid.uuid4().hex[:6]}")
     reveal = clock() + 2 * DAY
@@ -499,7 +500,10 @@ def test_an_account_that_made_every_answer_private_before_reveal_still_gets_the_
     a2 = aapi.answer(me, code, q2, "나만 둘")["id"]
     aapi.answer(other, code, q1, "남긴 남의 답")
     aapi.set_private(me, a1, True)
-    aapi.set_private(me, a2, True)
+    # a2는 마지막 보이는 답이라 API로는 409(12-15 #420): DB로 준비한다.
+    r = aapi.patch_answer(me.token, a2, {"is_private": True})
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
+    await force_private(auth_db, a2)
     for now in (reveal - ONE_US, reveal, reveal + 10 * DAY):
         clock.set(now)
         [bundle] = diary_ok(aapi, me)["seasons"]

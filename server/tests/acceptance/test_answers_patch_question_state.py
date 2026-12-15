@@ -269,7 +269,8 @@ async def test_after_reveal_an_answer_to_an_archived_question_is_private_even_wi
 ) -> None:
     qw = build(aapi)
     qw.hide(ARCHIVE)
-    aapi.set_private(qw.a, qw.ids["k"], True)  # 공개 전: A의 보이는 답은 이제 0개
+    # A의 보이는 답은 이제 0개. K가 마지막 보이는 답이라 API로는 409(12-15 #420): DB로 준비한다.
+    await force_private(auth_db, qw.ids["k"])
     qw.go(delta)
     item = answer_ok(qw.patch({"is_private": True}))
     assert item["is_private"] is True

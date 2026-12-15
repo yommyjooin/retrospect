@@ -2,7 +2,7 @@
 // 이 파일만 고친다. 생성 타입(lib/api wire.ts)에 없는 필드를 여기서 덧붙인다.
 // - 새 답 반짝임(C-168b): GET /invites/{code}/summary 응답 summary.has_new_answers: bool(숫자 없음).
 // - 얼굴 장식 명단(C-201a, 대표 12-09 A, #76에 남김): summary.ornament_roster: [{nickname, icon, is_me}] | null.
-//   공개 뒤에만 배열(공개 시각 전에 답을 남긴 계정, 지금 나만 보는 답이어도), 공개 전 null. 순서는 정해지지 않았다.
+//   공개 뒤에만 배열(공개 전에 만든 보이는 답이 있는 사람, 지금 나만 보는 답이어도), 공개 전 null. 순서는 정해지지 않았다.
 // 나만 보기(AnswerItem.is_private, PATCH {"body"?, "is_private"?})는 계약이 생겨(#76 3덩어리, #181) 생성 타입을 쓴다(hang.ts, #190).
 import type { IconWire, SummaryResultWire } from '#lib/api/index.js';
 import { isPersonIcon } from '#lib/scene/index.js';

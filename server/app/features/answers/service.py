@@ -8,8 +8,8 @@
   (`list_answer_page`)은 `rules.answer_list_scope`의 범위를 WHERE(`_scope_where`)로 옮겨 남의 답
   행이 결과에 나오지 않는다. 수정·삭제는 내 답 행만 찾고 본문 열은 읽지 않는다.
 - 함께한 사람(참여자 + 닉네임 있는 시즌 주인)의 정의는 `_together` 한 곳에 있다. 참여자는 공개
-  전후로 다르다(`rules.is_participant`, #176): 공개 전은 답이 하나라도 있는 계정, 공개는 보이는 답이
-  하나라도 있는 계정. SQL 안의 사본은 `_participation_row` 하나다.
+  전후로 같다(`rules.is_participant`, #176, 12-15 #420): 보이는 답이 하나라도 있는 계정.
+  SQL 안의 사본은 `_participation_row` 하나다.
 - 목록은 keyset 페이지다(`created_at`, `id` 오름차순, `after` 위치 다음). OFFSET을 쓰지 않으므로
   이어 받는 사이에 답이 생기거나 지워져도 받은 답이 다시 오거나 남은 답을 건너뛰지 않는다.
 - 답 작성은 시즌마다 advisory lock(`app.core.locks`)으로 줄 세운다(검사보다 먼저 잡는다). 그래서
@@ -248,11 +248,6 @@ def _visible_in_season(season_id: uuid.UUID) -> Select[uuid.UUID]:
     return select(Question.id).where(Question.season_id == season_id, Question.state == _VISIBLE)
 
 
-def _mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnElement[bool]:
-    """이 시즌에 이 계정의 답이 있으면 참(`rules.is_participant`의 `has_answer`)."""
-    return exists().where(Answer.user_id == user_id, Answer.question_id.in_(_in_season(season_id)))
-
-
 def _visible_mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnElement[bool]:
     """이 시즌에 이 계정의 보이는 답이 있으면 참(`rules.is_participant`의 `has_visible_answer`)."""
     return exists().where(
@@ -312,17 +307,14 @@ def _season_answers(season_id: uuid.UUID) -> Select[uuid.UUID, uuid.UUID, bool]:
     )
 
 
-def _participation_row(revealed: bool, hidden: ColumnElement[bool]) -> ColumnElement[bool]:
+def _participation_row(hidden: ColumnElement[bool]) -> ColumnElement[bool]:
     """규칙의 사본: 시즌 답 한 행이 그 계정을 참여자로 만드는가(`rules.is_participant`).
 
-    계정의 행 가운데 하나라도 참이면 참여자다. 공개 전이면 모든 답(나만 보는 답 포함), 공개면 보이는
-    답(`hidden`이 아닌 답: 나만 보는 답도, 보관·지운 질문의 답도 아님, #280)만. 함께한 사람·시즌
-    요약의 참여자를 한 스냅샷 안에서 고르려고 SQL로 옮겼다.
-    `revealed`는 파이썬에서 `rules.is_revealed`로 구해 넘긴다. 단위 테스트가 DB로 모든 경우가
-    `rules.is_participant`와 같은지 확인한다.
+    계정의 행 가운데 하나라도 참이면 참여자다. 공개 전후 같이 보이는 답(`hidden`이 아닌 답: 나만
+    보는 답도, 보관·지운 질문의 답도 아님, #280, #420)만. 함께한 사람·시즌 요약의 참여자를 한
+    스냅샷 안에서 고르려고 SQL로 옮겼다. 단위 테스트가 DB로 모든 경우가 `rules.is_participant`와
+    같은지 확인한다.
     """
-    if not revealed:
-        return true()
     return hidden.is_(false())
 
 
@@ -352,12 +344,10 @@ def _together(
 
 
 async def people_count(session: AsyncSession, season: Season, *, now: datetime) -> int:
-    """함께한 사람 수(공개 전후로 참여자 정의가 다르다, #176). 닉네임은 결과 행에 나오지 않는다."""
-    revealed = _revealed(season.reveal_at, require_aware(now), season.roster_fixed_at)
+    """함께한 사람 수(참여자 정의는 공개 전후로 같다, #420). 닉네임은 결과 행에 나오지 않는다."""
+    require_aware(now)
     answers = _season_answers(season.id).subquery()
-    together = _together(
-        season, answers.c.user_id, _participation_row(revealed, answers.c.hidden)
-    ).subquery()
+    together = _together(season, answers.c.user_id, _participation_row(answers.c.hidden)).subquery()
     n = await session.scalar(select(func.count()).select_from(together))
     return int(n or 0)
 
@@ -394,7 +384,7 @@ def _can_view_sql(is_owner: bool, is_participant: ColumnElement[bool]) -> Column
 
 
 def _viewer_facts(
-    season: Season, user_id: uuid.UUID, is_owner: bool, revealed: bool
+    season: Season, user_id: uuid.UUID, is_owner: bool
 ) -> CompoundSelect[*tuple[Any, ...]]:
     """보는 계정과 함께한 사람에 관한 사실을 한 문장으로. 태그(`kind`)를 단 행들:
 
@@ -415,13 +405,9 @@ def _viewer_facts(
     sa = _season_answers(season.id).cte("sa")
     # 한 계정은 질문 하나에 답 하나(UNIQUE)라 질문마다 한 행이다.
     mine = select(sa.c.question_id, sa.c.hidden).where(sa.c.user_id == user_id).cte("mine")
-    participates = exists(
-        select(mine.c.question_id).where(_participation_row(revealed, mine.c.hidden))
-    )
+    participates = exists(select(mine.c.question_id).where(_participation_row(mine.c.hidden)))
     viewable = select(_can_view_sql(is_owner, participates).label("v")).scalar_subquery()
-    people = _together(season, sa.c.user_id, _participation_row(revealed, sa.c.hidden)).cte(
-        "people"
-    )
+    people = _together(season, sa.c.user_id, _participation_row(sa.c.hidden)).cte("people")
     no_id = null().cast(Uuid)
     no_text = null().cast(Text)
     no_bool = null().cast(Boolean)
@@ -480,20 +466,17 @@ async def read_summary(
 
     문장 둘: 질문(질문만 읽는다), 보는 계정·함께한 사람·연출 본 기록에 관한 사실(`_viewer_facts`).
     답 본문과 본문에서 나온 값은 어떤 SELECT에도 없다(공개 전후 같음). `has_mine`은 나만 보는 답도
-    센다. 참여자·함께한 사람은 공개 전이면 나만 보는 답도, 공개면 보이는 답만 센다(#176).
+    센다. 참여자·함께한 사람은 공개 전후 같이 보이는 답만 센다(#176, #420).
     볼 수 있는 계정이 아니면 함께한 사람의 닉네임이 결과 행에 나오지 않는다(수만).
     """
     require_aware(now)
     is_owner = season.owner_user_id == user_id
-    revealed = _revealed(season.reveal_at, now, season.roster_fixed_at)
     view = await view_of(session, season, now)  # 공개 전이면 공개일 질문 문장 없음(#137)
-    rows = (await session.execute(_viewer_facts(season, user_id, is_owner, revealed))).all()
+    rows = (await session.execute(_viewer_facts(season, user_id, is_owner))).all()
     mine_rows = [r for r in rows if r.kind == _MINE]
     mine = {r.question_id for r in mine_rows}
     participant = rules.is_participant(
-        has_answer=bool(mine_rows),
         has_visible_answer=any(not r.hidden for r in mine_rows),
-        revealed=revealed,
     )
     seen = any(r.kind == _SEEN for r in rows)
     if not rules.can_view_season(is_owner=is_owner, is_participant=participant):
@@ -544,7 +527,6 @@ async def list_answer_page(
     )
     facts = (
         question_ok.label("question_ok"),
-        _mine_in_season(season.id, user_id).label("has_answer"),
         _visible_mine_in_season(season.id, user_id).label("has_visible"),
     )
     reveal_at, owner_user_id = season.reveal_at, season.owner_user_id
@@ -565,9 +547,7 @@ async def list_answer_page(
     can_view = rules.can_view_season(
         is_owner=owner_user_id == user_id,
         is_participant=rules.is_participant(
-            has_answer=bool(checked.has_answer),
             has_visible_answer=bool(checked.has_visible),
-            revealed=_revealed(reveal_at, now, fixed_at),
         ),
     )
     scope = rules.answer_list_scope(can_view=can_view, revealed=_revealed(reveal_at, now, fixed_at))
@@ -664,7 +644,6 @@ class _Checked:
         self.roster_fixed_at: datetime | None = locked.roster_fixed_at
         self.closed_at: datetime | None = locked.closed_at
         self.phase: str | None = facts.phase
-        self.has_answer: bool = bool(facts.has_answer)
         self.has_visible: bool = bool(facts.has_visible)
         self.answered: bool = bool(facts.answered)
         self.n: int = int(facts.n)
@@ -722,7 +701,6 @@ async def create_answer(
                 )
                 .scalar_subquery()
                 .label("phase"),
-                _mine_in_season(season.id, user_id).label("has_answer"),
                 _visible_mine_in_season(season.id, user_id).label("has_visible"),
                 exists()
                 .where(Answer.question_id == question_id, Answer.user_id == user_id)
@@ -757,9 +735,7 @@ async def create_answer(
     can_view = rules.can_view_season(
         is_owner=checked.owner_user_id == user_id,
         is_participant=rules.is_participant(
-            has_answer=bool(checked.has_answer),
             has_visible_answer=bool(checked.has_visible),
-            revealed=_revealed(checked.reveal_at, now, checked.roster_fixed_at),
         ),
     )
     problem = rules.write_problem(
@@ -911,14 +887,12 @@ async def find_my_answer(
     )
 
 
-def _hide_problem(mine: MyAnswer, now: datetime) -> str | None:
+def _hide_problem(mine: MyAnswer) -> str | None:
     """이 답을 보이지 않게 만들면 거절인가(`rules.hide_problem`).
 
-    공개는 시각만 본다(`rules.is_revealed`). 고정된 시즌(#173)의 답은 시계가 공개일 전이면
-    그대로 지우고 고친다(`test_reveal_fixed_season_rules`).
+    공개 전후와 명단 고정 여부는 보지 않는다(#420, 12-10 결정을 덮었다).
     """
     return rules.hide_problem(
-        revealed=rules.is_revealed(reveal_at=mine.reveal_at, now=now),
         is_solo_season=mine.is_solo_season,
         is_deleted_season=mine.is_deleted_season,
         answer_is_visible=not mine.is_private and mine.question_visible,
@@ -967,7 +941,7 @@ async def update_answer(
             requested_is_private=is_private,
         )
         if problem is None and is_private:
-            problem = _hide_problem(mine, now)
+            problem = _hide_problem(mine)
         if problem is not None:
             return Refused(problem)
     values: dict[str, Any] = {}
@@ -997,12 +971,13 @@ async def update_answer(
 
 
 async def delete_answer(session: AsyncSession, mine: MyAnswer, *, now: datetime) -> Refused | None:
-    """내 답 행을 지운다. 공개 후 마지막 보이는 답이면(혼자 시즌은 제외, 시즌 주인도 같다)
+    """내 답 행을 지운다. 마지막 보이는 답이면(공개 전후 같다, #420. 혼자 시즌은 제외,
+    시즌 주인도 같다)
     지우지 않고 `last_visible_answer`(`rules.hide_problem`, #176). 나만 보는 답은 언제든 지운다.
     연출 본 기록은 건드리지 않는다. 호출자가 계정 행을 `FOR UPDATE`로 잡았다(모듈 설명).
     """
     require_aware(now)
-    problem = _hide_problem(mine, now)
+    problem = _hide_problem(mine)
     if problem is not None:
         return Refused(problem)
     await session.execute(Answer.__table__.delete().where(Answer.__table__.c.id == mine.id))
@@ -1016,7 +991,6 @@ class _Revealed:
         self.reveal_at: datetime = locked.reveal_at
         self.owner_user_id: uuid.UUID | None = locked.owner_user_id
         self.roster_fixed_at: datetime | None = locked.roster_fixed_at
-        self.has_answer: bool = bool(facts.has_answer)
         self.has_visible: bool = bool(facts.has_visible)
         self.seen_at: datetime | None = facts.seen_at
 
@@ -1051,7 +1025,6 @@ async def record_reveal_seen(
     facts = (
         await session.execute(
             select(
-                _mine_in_season(season.id, user_id).label("has_answer"),
                 _visible_mine_in_season(season.id, user_id).label("has_visible"),
                 seen_at.label("seen_at"),
             )
@@ -1060,9 +1033,7 @@ async def record_reveal_seen(
     checked = _Revealed(locked, facts)
     revealed = _revealed(checked.reveal_at, now, checked.roster_fixed_at)
     participant = rules.is_participant(
-        has_answer=bool(checked.has_answer),
         has_visible_answer=bool(checked.has_visible),
-        revealed=revealed,
     )
     can_view = rules.can_view_season(
         is_owner=checked.owner_user_id == user_id, is_participant=participant

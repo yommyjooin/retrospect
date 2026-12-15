@@ -112,6 +112,12 @@ async def ew(
     return await ew_saved.load(WorldKit(aapi, make, engine, clock, sender))
 
 
+def anchor(aapi: AnswerApi, ew: EditWorld) -> dict[str, Any]:
+    """나의 둘째 보이는 답(앞 둘). 12-15 #420 뒤에는 링크 시즌의 마지막 보이는 답을 지울 수 없으므로
+    (`409 last_visible_answer`), 지우기 자체를 보는 테스트는 이 답을 먼저 남겨 둔다."""
+    return aapi.answer(ew.me, ew.code, ew.q_before_2, f"남겨 둘 답 {uuid.uuid4().hex}")
+
+
 async def row_of(engine: Any, answer_id: str) -> dict[str, Any] | None:
     async with engine.connect() as conn:
         row = (
@@ -210,6 +216,7 @@ def test_patch_accepts_a_body_of_1_to_2000_characters_after_strip(
 def test_answer_id_in_any_form_python_uuid_accepts_is_that_answer(
     aapi: AnswerApi, ew: EditWorld, spell: Any
 ) -> None:
+    anchor(aapi, ew)
     item = patched(aapi.patch_answer(ew.me.token, spell(ew.mine["id"]), {"body": "형식"}))
     assert item["id"] == ew.mine["id"]
     assert aapi.delete_answer(ew.me.token, spell(ew.mine["id"])).status_code == 204
@@ -222,6 +229,7 @@ async def test_delete_removes_the_row_and_leaves_no_trace_of_the_body(
     aapi: AnswerApi, auth_db: Any, ew: EditWorld
 ) -> None:
     old = ew.mine["body"]
+    anchor(aapi, ew)
     r = aapi.delete_answer(ew.me.token, ew.mine["id"])
     assert r.status_code == 204, r.text
     assert r.content == b""
@@ -235,14 +243,18 @@ async def test_delete_removes_the_row_and_leaves_no_trace_of_the_body(
 def test_after_delete_the_answer_is_gone_for_every_endpoint(
     aapi: AnswerApi, ew: EditWorld, clock: FakeClock
 ) -> None:
-    # 함께한 사람: 주인, 나, 남 → 내 하나뿐인 답을 지우면 나는 빠진다.
+    # 함께한 사람: 주인, 나, 남. 나는 보이는 답이 하나 더 있어 지운 뒤에도 함께한 사람이다.
+    kept = anchor(aapi, ew)
     assert aapi.invite(ew.code).json()["season"]["people_count"] == 3
     assert aapi.delete_answer(ew.me.token, ew.mine["id"]).status_code == 204
-    assert aapi.invite(ew.code).json()["season"]["people_count"] == 2
+    assert aapi.invite(ew.code).json()["season"]["people_count"] == 3
     assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 404, "not_found")
     assert_error(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "x"}), 404, "not_found")
     clock.set(ew.reveal)
-    assert [a["id"] for a in aapi.answers_all(ew.owner, ew.code)] == [ew.others["id"]]
+    # 시계가 멈춰 있으면 `created_at`이 같을 수 있어 순서는 보지 않는다(정렬은 다른 테스트).
+    assert sorted(a["id"] for a in aapi.answers_all(ew.owner, ew.code)) == sorted(
+        [ew.others["id"], kept["id"]]
+    )
 
 
 # ---------------------------------------------------------------- ① 401
@@ -431,6 +443,9 @@ def test_patch_and_delete_succeed_one_microsecond_before_reveal(
 ) -> None:
     clock.set(ew.reveal - ONE_US)
     patched(aapi.patch_answer(ew.me.token, ew.mine["id"], {"body": "마지막 고침"}))
+    # 12-15 #420: 마지막 보이는 답의 `DELETE`는 공개 1µs 전에도 `409`.
+    assert_error(aapi.delete_answer(ew.me.token, ew.mine["id"]), 409, "last_visible_answer")
+    anchor(aapi, ew)
     assert aapi.delete_answer(ew.me.token, ew.mine["id"]).status_code == 204
 
 

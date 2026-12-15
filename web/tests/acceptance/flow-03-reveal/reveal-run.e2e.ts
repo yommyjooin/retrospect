@@ -23,6 +23,9 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
+/** 누름 영역 48px(규칙 그대로). 소수점 자리 레이아웃에서 48px 요소의 상자가 47.99993… 으로 읽히는 것만 받는다(1/100px 아래 오차) */
+const TAP_MIN = 48 - 0.01;
+
 /** 연출을 아직 보지 않은 공개 전 참여자(털실) */
 const FRESH = { revealSeenAt: null } as const;
 /** 공개 전 답이 없는 시즌 주인(남은 공개 전 참여) */
@@ -113,7 +116,7 @@ test.describe("the ask stage and five seconds (reveal-spec 2)", () => {
     await expect(myLightButton(page)).toBeVisible();
     await expect(myLightButton(page)).toBeFocused();
     const box = await myLightButton(page).boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(48);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(60);
   });
 

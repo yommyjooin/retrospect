@@ -480,8 +480,8 @@ async def test_viewer_facts_for_a_stranger_have_no_person_rows_only_the_count(sm
     season, (q,) = await _season(sm, owner)
     await _answer(sm, q, p, T0)
     async with sm() as s:
-        rows = (await s.execute(answering._viewer_facts(season, stranger, False, False))).all()
-        owner_rows = (await s.execute(answering._viewer_facts(season, owner, True, False))).all()
+        rows = (await s.execute(answering._viewer_facts(season, stranger, False))).all()
+        owner_rows = (await s.execute(answering._viewer_facts(season, owner, True))).all()
     # 볼 수 없는 계정: 닉네임이 결과 행에 없다. 수 한 행뿐.
     assert [(r.kind, r.question_id, r.nickname, r.nickname_key, r.is_me, r.n) for r in rows] == [
         ("count", None, None, None, None, 2)

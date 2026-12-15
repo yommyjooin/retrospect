@@ -34,7 +34,7 @@ from tests.acceptance.support_season_manage import (
     make_mw,
     season_row,
 )
-from tests.acceptance.support_visible import set_deleted_at
+from tests.acceptance.support_visible import force_private, set_deleted_at
 
 
 @pytest.fixture
@@ -326,7 +326,8 @@ async def test_editing_or_republishing_in_a_closed_season_is_409_season_closed(
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "원래 글")
     if body.get("is_private") is False:
-        aapi.set_private(g, a["id"], True)
+        # g의 하나뿐인 보이는 답이라 API로는 409(12-15 #420): DB로 나만 보는 답으로 둔다.
+        await force_private(auth_db, a["id"])
     detail_ok(m.close(w.owner.token, w.id))
     before = await dump_database(auth_db)
     assert_error(aapi.patch_answer(g.token, a["id"], body), 409, "season_closed")
@@ -342,13 +343,13 @@ def test_is_private_false_on_an_already_shown_answer_is_also_season_closed(
     assert_error(aapi.patch_answer(g.token, a["id"], {"is_private": False}), 409, "season_closed")
 
 
-def test_saving_a_private_answer_with_a_body_in_a_closed_season_is_200(
-    m: Manage, aapi: AnswerApi, w: MW
+async def test_saving_a_private_answer_with_a_body_in_a_closed_season_is_200(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any
 ) -> None:
     # #353(Q-322c): 나만 보는 답의 저장은 닫힌 시즌에서도 받는다. `is_private`는 `true` 그대로다.
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "원래")
-    aapi.set_private(g, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     detail_ok(m.close(w.owner.token, w.id))
     r = aapi.patch_answer(g.token, a["id"], {"is_private": True, "body": "저장"})
     assert r.status_code == 200, r.text
@@ -360,17 +361,24 @@ def test_hiding_with_is_private_true_only_is_200_in_a_closed_season(
 ) -> None:
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "원래")
+    b = aapi.answer(g, w.code, w.q(1), "남는 답")
     detail_ok(m.close(w.owner.token, w.id))
     item = aapi.set_private(g, a["id"], True)
     assert item["body"] == "원래"
     aapi.set_private(g, a["id"], True)  # 같은 값도 200
+    # 남은 하나는 마지막 보이는 답: 닫힌 시즌 공개 전에도 `409`(12-15 #420).
+    r = aapi.patch_answer(g.token, b["id"], {"is_private": True})
+    assert_error(r, 409, "last_visible_answer")
 
 
 def test_deleting_an_answer_is_204_in_a_closed_season(m: Manage, aapi: AnswerApi, w: MW) -> None:
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "원래")
+    b = aapi.answer(g, w.code, w.q(1), "남는 답")
     detail_ok(m.close(w.owner.token, w.id))
     assert aapi.delete_answer(g.token, a["id"]).status_code == 204
+    # 남은 하나는 마지막 보이는 답: 공개 전에도 `409`(12-15 #420).
+    assert_error(aapi.delete_answer(g.token, b["id"]), 409, "last_visible_answer")
 
 
 def test_answer_patch_checks_before_season_closed_still_come_first(
@@ -435,6 +443,8 @@ def test_closed_season_boundary_example_from_the_contract(
     assert_error(r, 409, "season_closed")
     assert_error(aapi.patch_answer(g.token, a["id"], {"body": "고침"}), 409, "season_closed")
     aapi.set_private(g, a["id"], True)
-    assert aapi.delete_answer(g.token, b["id"]).status_code == 204
+    # b는 이제 마지막 보이는 답: 공개 전에도 지울 수 없다(12-15 #420).
+    assert_error(aapi.delete_answer(g.token, b["id"]), 409, "last_visible_answer")
     detail_ok(m.reopen(w.owner.token, w.id))
     aapi.answer(g, w.code, w.q(2), "셋")
+    assert aapi.delete_answer(g.token, b["id"]).status_code == 204

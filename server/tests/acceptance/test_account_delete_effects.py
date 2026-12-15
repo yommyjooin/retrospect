@@ -21,6 +21,7 @@ import secrets
 import uuid
 from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass, field
+from datetime import timedelta
 from typing import Any
 
 import httpx
@@ -477,6 +478,23 @@ def test_my_answers_disappear_from_other_participants_summaries_and_people_count
     assert (before_keep["season"]["people_count"], after_keep["season"]["people_count"]) == (4, 3)
     assert dapi.invite(w.s_theirs["invite_code"]).json()["season"]["people_count"] == 2
     assert dapi.invite(w.s_keep["invite_code"]).json()["season"]["people_count"] == 3
+
+
+def test_an_account_can_be_deleted_while_it_holds_the_last_visible_answer_before_reveal(
+    dapi: DeleteApi, w: World
+) -> None:
+    # 12-15 #420(answers 계약 "계정 삭제는 이 규칙과 상관없이 내 답을 모두 지운다"): 링크 시즌의
+    # 마지막 보이는 답은 공개 1µs 전에도 지울 수 없지만(`409`), 계정 삭제는 막지 않는다.
+    code = w.s_theirs["invite_code"]
+    dapi.clock.set(instant(w.s_theirs["reveal_at"]) - timedelta(microseconds=1))
+    mine = _my_items(dapi.answers_all(w.me, code), w.me.nickname)
+    assert len(mine) == 1
+    r = dapi.delete_answer(w.me.token, mine[0]["id"])
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
+    assert dapi.invite(code).json()["season"]["people_count"] == 3
+    dapi.delete_me(w.me)
+    assert dapi.invite(code).json()["season"]["people_count"] == 2
+    assert all(a["id"] != mine[0]["id"] for a in dapi.answers_all(w.third, code))
 
 
 def test_a_season_where_i_only_participated_stays_the_same_for_its_owner_and_participants(

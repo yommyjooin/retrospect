@@ -54,12 +54,16 @@ export const TOAST_EDITED = "고쳐 남겼어요";
 export const TOAST_SAVED_PRIVATE = "나만 보기로 저장했어요";
 export const DELETE_TITLE = "이 답을 지울까요?"; // ※
 export const DELETE_LINE = "지운 답은 되돌릴 수 없어요."; // ※
+/** 옛 "공개 전 마지막 답" 확인 문장. 12-15 #420 뒤에는 쓰지 않는다(요구사항 diary.md "공개 전 마지막 답의 확인 문장: 필요 없어짐") */
 export const DELETE_LINE_LAST =
-  "지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요."; // ※
+  "지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요.";
 export const DELETE_CONFIRM = "지우기";
 export const TOAST_DELETED = "답을 지웠어요"; // ※
+/** 마지막 보이는 답 거절 토스트. 공개 전후 같은 한 문장(12-15 #420 P13, PM이 정함) */
 export const LAST_VISIBLE =
-  "공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요."; // ※
+  "이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.";
+/** 옛 문장(공개 후에만 맞던 말, 12-15 #420에서 바뀜). 어디에도 나오지 않는다 */
+export const OLD_LAST_VISIBLE = /공개 뒤에는/;
 /** 시트 안 실패 한 문장(※). 시안 표는 나만 보기 문장에 마침표가 없어 마침표는 있어도 없어도 된다 */
 export const PRIVATE_FAILED =
   /^\s*나만 보기로 바꾸지 못했어요\.\s*다시 해 주세요\.?\s*$/;

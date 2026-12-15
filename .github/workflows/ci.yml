@@ -357,10 +357,10 @@ jobs:
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
-          for f in principles private sheet write yard head-share solo-note; do
+          for f in principles private sheet write yard head-share solo-note last-visible private-only; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          for f in outsider principles read-sheet write yard; do
+          for f in outsider principles read-sheet write yard last-visible owner-last-visible; do
             grep -q "acceptance/flow-03/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 흐름 03 ② 넘겨보기(#201)

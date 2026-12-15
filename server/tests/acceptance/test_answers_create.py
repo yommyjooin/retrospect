@@ -57,6 +57,7 @@ from tests.acceptance.support_answers import (
     run_sql,
 )
 from tests.acceptance.support_icons import fresh_icon
+from tests.acceptance.support_visible import LAST_VISIBLE, force_private
 
 ANSWERS = Answer.__table__.name
 COMBINING_ACUTE = "́"
@@ -634,14 +635,18 @@ def test_a_participant_of_another_season_is_not_a_participant_here(
     )
 
 
-def test_an_account_that_deleted_all_its_answers_is_no_longer_a_participant(
-    aapi: AnswerApi, w: World, clock: FakeClock
+async def test_an_account_that_deleted_all_its_answers_is_no_longer_a_participant(
+    aapi: AnswerApi, auth_db: Any, w: World, clock: FakeClock
 ) -> None:
     me = aapi.person("지운사람")
     a = created(aapi.post_answer(me.token, w.code, body_of(w.q_before)))
     b = created(aapi.post_answer(me.token, w.code, body_of(w.q_before_2)))
     assert aapi.delete_answer(me.token, a["id"]).status_code == 204
     clock.set(w.reveal - ONE_US)
+    # 12-15 #420: 마지막 보이는 답은 공개 전에도 지울 수 없다.
+    assert_error(aapi.delete_answer(me.token, b["id"]), 409, LAST_VISIBLE)
+    # 모두 지우는 길은 나만 보는 답만 있는 계정(배포 전 데이터, DB로 준비)뿐이다.
+    await force_private(auth_db, b["id"])
     assert aapi.delete_answer(me.token, b["id"]).status_code == 204
     clock.set(w.reveal)
     assert_error(aapi.post_answer(me.token, w.code, body_of(w.q_after)), 403, "not_participant")
@@ -686,6 +691,7 @@ def test_after_deleting_my_answer_i_can_answer_the_question_again(
     aapi: AnswerApi, w: World
 ) -> None:
     me = aapi.person("다시")
+    created(aapi.post_answer(me.token, w.code, body_of(w.q_before_2, "남겨 둘 답")))
     first = created(aapi.post_answer(me.token, w.code, body_of(w.q_before, "첫 답")))
     assert aapi.delete_answer(me.token, first["id"]).status_code == 204
     again = created(aapi.post_answer(me.token, w.code, body_of(w.q_before, "새 답")))
@@ -736,7 +742,9 @@ async def test_the_1000th_answer_is_accepted_and_the_1001st_is_409_season_full(
     assert_error(aapi.post_answer(b.token, w.code, body_of(w.q_before)), 409, "season_full")
     assert_error(aapi.post_answer(a.token, w.code, body_of(w.q_before_2)), 409, "season_full")
     assert await answer_count(auth_db) == 1000
-    # 하나를 지우면 다시 받는다.
+    # 하나를 지우면 다시 받는다. a의 하나뿐인 보이는 답이라 나만 보는 답으로 준비해 지운다
+    # (12-15 #420: 마지막 보이는 답의 `DELETE`는 `409`).
+    await force_private(auth_db, first["id"])
     assert aapi.delete_answer(a.token, first["id"]).status_code == 204
     created(aapi.post_answer(b.token, w.code, body_of(w.q_before)))
     assert await answer_count(auth_db) == 1000
@@ -924,6 +932,8 @@ def test_any_body_is_stored_stripped_or_rejected_with_400(
     aapi: AnswerApi, w: World, engine: Any
 ) -> None:
     me = aapi.person("성질본문")
+    # 지울 수 있게 보이는 답 하나를 따로 남겨 둔다(마지막 보이는 답 규칙, 12-15 #420).
+    created(aapi.post_answer(me.token, w.code, body_of(w.q_before_2, "남겨 둘 답")))
 
     @given(value=BODY_TEXT)
     @settings(

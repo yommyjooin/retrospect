@@ -538,7 +538,7 @@ async def edit(request: Request, answer_id: str) -> Response:
     """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
 
     지운 시즌의 답, 지운·보관한 질문의 답(#353), 닫힌 시즌에서 남이 읽는 글이 바뀌는 요청,
-    혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다(#176).
+    혼자 시즌의 나만 보기 상태 바꾸기, 마지막 보이는 답 숨기기(공개 전후 같다)만 409다(#176, #420).
     계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
     (`account_lock="exclusive"`).
     """
@@ -582,7 +582,8 @@ async def edit(request: Request, answer_id: str) -> Response:
     },
 )
 async def delete(request: Request, answer_id: str) -> Response:
-    """내 답 지우기. 공개 후 마지막 보이는 답만 409다(혼자 시즌 제외, 시즌 주인도 같다, #176).
+    """내 답 지우기. 마지막 보이는 답(공개 전후 같다)만 409다(혼자 시즌 제외, 시즌 주인도
+    같다, #176, #420).
     계정 행을 `FOR UPDATE`로 잠근다(PATCH와 같다).
     """
 

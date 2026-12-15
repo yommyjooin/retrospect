@@ -106,7 +106,8 @@ class SeasonDeps:
     sessionmaker: async_sessionmaker[AsyncSession]
     clock: Clock
     invite_code_factory: service.CodeFactory
-    # 함께한 사람 수(answers 기능의 `people_count`, 공개 전후로 정의가 다르다). `app.main`이 넣는다.
+    # 함께한 사람 수(answers 기능의 `people_count`, 정의는 공개 전후로 같다, #420).
+    # `app.main`이 넣는다.
     people_count: _PeopleCount
 
 

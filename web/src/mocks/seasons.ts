@@ -6,7 +6,7 @@
 // - 초대 코드 S10W-S10W: 2.5초 늦게 열림. (#89)
 // - 그 밖의 초대 코드: 404. (#89)
 // - 시즌 주인 닉네임(owner_nickname): 솔방울. (#99)
-// - 시즌에 people_count가 있다(답 개수 없음). (#76)
+// - 시즌에 people_count가 있다(답 개수 없음). 함께한 사람·참여자·people_count는 보이는 답(나만 보는 답이 아닌 답)이 하나 이상인 계정이고 공개 전후 같다. (#76, #420)
 // - 함께한 사람(participants)에 아이콘이 있다. (#76)
 // - 참여자의 첫 시즌 요약은 has_new_answers: false(처음 들어옴), 그 뒤 요약은 앞 요약에서 60초가 지났을 때만 true(그 사이 남이 남긴 것처럼, 숫자 없음). 로그인하면 처음으로. (#190)
 // - 시즌 요약 viewer에 reveal_seen이 있다(연출 본 기록이 있으면 true). (#190)
@@ -56,10 +56,10 @@ function season() {
 	};
 }
 
-/** 함께한 사람: 답이 있는 계정. 닉네임 코드 포인트 오름차순(계약 answers SeasonSummary.participants) */
+/** 함께한 사람: 보이는 답이 있는 계정(#420). 닉네임 코드 포인트 오름차순(계약 answers SeasonSummary.participants) */
 function people(): { nickname: string; is_me: boolean; icon: Icon }[] {
 	const byName = new Map<string, { is_me: boolean; icon: Icon }>();
-	for (const a of [...OTHERS, ...state.mine])
+	for (const a of [...OTHERS, ...state.mine].filter((x) => !x.is_private))
 		byName.set(a.author_nickname, { is_me: a.is_mine || (byName.get(a.author_nickname)?.is_me ?? false), icon: a.author_icon });
 	return [...byName]
 		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
@@ -88,7 +88,8 @@ export async function seasonGate(code: string): Promise<Response | null> {
 	return c === SEASON_CODE ? null : err(404, 'not_found');
 }
 
-export const participant = () => state.mine.length > 0;
+/** 함께한 사람: 보이는 답(나만 보는 답이 아닌 답)이 하나 이상. 공개 전후 같다(#420) */
+export const participant = () => state.mine.some((a) => !a.is_private);
 
 // --- 시즌 만들기·관리(계약 seasons #172·#280·#295·#330, #171·#194·#294) ---
 

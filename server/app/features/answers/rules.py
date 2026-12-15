@@ -28,12 +28,11 @@ def is_revealed(*, reveal_at: datetime, now: datetime) -> bool:
     return _season_is_revealed(reveal_at, now, roster_fixed_at=None)
 
 
-def is_participant(*, has_answer: bool, has_visible_answer: bool, revealed: bool) -> bool:
-    """참여자인가. 공개 전에는 그 시즌에 답이 하나라도 있나(나만 보는 답 포함), 공개(공개 시각
-    포함)에는 보이는 답이 하나라도 있나(#176, Q0-169f). `has_visible_answer`면 `has_answer`다(부르는
-    쪽이 지킨다).
+def is_participant(*, has_visible_answer: bool) -> bool:
+    """참여자인가: 그 시즌에 보이는 답이 하나라도 있나. 공개 전후로 같다(#420). 나만 보는 답만
+    있는 계정, 보관·지운 질문의 답만 있는 계정은 참여자가 아니다.
     """
-    return has_visible_answer if revealed else has_answer
+    return has_visible_answer
 
 
 def can_view_season(*, is_owner: bool, is_participant: bool) -> bool:
@@ -96,20 +95,18 @@ def private_change_problem(
 
 def hide_problem(
     *,
-    revealed: bool,
     is_solo_season: bool,
     is_deleted_season: bool,
     answer_is_visible: bool,
     other_visible_count: int,
 ) -> str | None:
-    """답 하나를 보이지 않게 만드는 요청(보이는 답의 나만 보기, 지우기)의 거절 코드(#176).
+    """답 하나를 보이지 않게 만드는 요청(보이는 답의 나만 보기, 지우기)의 거절 코드(#176, #420).
 
-    공개 후 마지막 보이는 답이면 `"last_visible_answer"`(시즌 주인도 같다, 결정 9). 혼자 시즌
-    (`is_solo_season`), 지운 시즌(C-176a), 이미 나만 보는 답, 공개 전은 거절하지 않는다.
+    마지막 보이는 답이면 `"last_visible_answer"`(공개 전후 같다, 시즌 주인도 같다, 결정 9).
+    혼자 시즌(`is_solo_season`), 지운 시즌(C-176a), 이미 나만 보는 답은 거절하지 않는다.
     """
     if (
-        revealed
-        and not is_solo_season
+        not is_solo_season
         and not is_deleted_season
         and answer_is_visible
         and other_visible_count == 0

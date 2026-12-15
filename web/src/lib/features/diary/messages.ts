@@ -35,7 +35,6 @@ export const messages = {
 	/** 지우기 확인(임시) */
 	deleteTitle: '이 답을 지울까요?',
 	deleteLine: '지운 답은 되돌릴 수 없어요.',
-	deleteLineLast: '지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요.',
 	deleteConfirm: '지우기',
 	deleteKeep: '그대로 두기',
 	/** 지운 뒤 토스트(임시) */
@@ -44,8 +43,8 @@ export const messages = {
 	privateFailed: '나만 보기로 바꾸지 못했어요. 다시 해 주세요.',
 	deleteFailed: '지우지 못했어요. 다시 해 주세요.',
 	leaveAgainFailed: '다시 남기지 못했어요. 다시 해 주세요.',
-	/** 공개 뒤 마지막 보이는 답(6-1, 임시). 서버 409 last_visible_answer도 같은 글 */
-	lastVisible: '공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.',
+	/** 마지막 보이는 답(P13, 공개 전후 같음). 서버 409 last_visible_answer도 같은 글 */
+	lastVisible: '이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.',
 	/** 서버 거절 토스트(임시, #281 frontend-dev가 정함: 시안 4-14 문장은 닫힌 시즌·질문 보관용이라 이 셋에 맞지 않는다) */
 	soloSeason: '이 시즌은 혼자 쓰는 시즌이 되었어요.',
 	seasonDeleted: '이 시즌은 지워졌어요.',

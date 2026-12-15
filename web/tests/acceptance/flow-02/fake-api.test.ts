@@ -55,7 +55,10 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 	it('summary_for_a_participant_has_questions_participants_and_a_boolean_new_answer_flag', () => {
 		for (const flag of [true, false]) {
 			const api = new FakeApi({
-				mine: [{ question: 1, body: 'a', is_private: true }],
+				mine: [
+					{ question: 0, body: 'v' },
+					{ question: 1, body: 'a', is_private: true }
+				],
 				others: ['하늘', '가람'],
 				hasNewAnswers: flag
 			});
@@ -69,8 +72,8 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 				has_mine: boolean;
 			}[];
 			expect(qs.map((x) => x.question_id)).toEqual(QUESTIONS.map((x) => x.id));
-			expect(qs.map((x) => x.has_mine)).toEqual([false, true, false, false]);
-			// 나만 보는 답만 있어도 함께한 사람(flows 0-1 Q0-4). 순서는 nickname_key 오름차순
+			expect(qs.map((x) => x.has_mine)).toEqual([true, true, false, false]);
+			// 보이는 답이 있어 함께한 사람(12-15 #420). 순서는 nickname_key 오름차순
 			const ps = body.summary['participants'] as {
 				nickname: string;
 				is_me: boolean;
@@ -99,7 +102,12 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 	});
 
 	it('patch_is_private_true_makes_it_private_and_keeps_the_body', () => {
-		const api = new FakeApi({ mine: [{ question: 0, body: 'a' }] });
+		const api = new FakeApi({
+			mine: [
+				{ question: 0, body: 'a' },
+				{ question: 1, body: 'other' }
+			]
+		});
 		const id = api.mine[0]?.id ?? '';
 		const r = api.defaultReply(call('PATCH', `/answers/${id}`, { is_private: true }));
 		expect(r.status).toBe(200);
@@ -163,7 +171,12 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 	});
 
 	it('patch_ignores_the_temporary_private_key_next_to_a_contract_key', () => {
-		const api = new FakeApi({ mine: [{ question: 0, body: 'a' }] });
+		const api = new FakeApi({
+			mine: [
+				{ question: 0, body: 'a' },
+				{ question: 1, body: 'other' }
+			]
+		});
 		const id = api.mine[0]?.id ?? '';
 		// "private": true는 무시된다: body만 바뀌고 나만 보는 답이 되지 않는다
 		const r = api.defaultReply(call('PATCH', `/answers/${id}`, { body: 'b', [TEMP_KEY]: true }));
@@ -270,7 +283,13 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 					{ maxLength: 12 }
 				),
 				(steps) => {
-					const api = new FakeApi({ mine: [{ question: 0, body: 'start' }] });
+					// 다른 보이는 답(질문 1)이 있어 마지막 보이는 답 규칙에 걸리지 않는다(아래 따로 본다)
+					const api = new FakeApi({
+						mine: [
+							{ question: 0, body: 'start' },
+							{ question: 1, body: 'keep' }
+						]
+					});
 					const id = api.mine[0]?.id ?? '';
 					let priv = false;
 					let text = 'start';
@@ -284,7 +303,7 @@ describe('fake api follows the contract and the #168 temporary new answer flag',
 						if (s.is_private !== undefined) priv = s.is_private;
 						if (s.body !== undefined) text = s.body.trim();
 					}
-					expect(api.mine).toHaveLength(1);
+					expect(api.mine).toHaveLength(2);
 					expect(api.mine[0]?.is_private).toBe(priv);
 					expect(api.mine[0]?.body).toBe(text);
 				}
@@ -382,9 +401,23 @@ describe('fake api POST /invites/{code}/reveal-seen follows the contract', () =>
 		expect(seen(api)).toEqual({ status: 409, body: { error: 'not_revealed' } });
 	});
 
-	it('a_participant_with_only_a_private_answer_can_record_reveal_seen', () => {
+	it('an_account_with_only_a_private_answer_is_not_a_participant_and_gets_403_on_reveal_seen', () => {
+		// 12-15 #420: 나만 보는 답만 있는 계정(배포 전 데이터)은 공개 전후 참여자가 아니다
 		const api = new FakeApi({
 			mine: [{ question: 0, body: 'a', is_private: true }],
+			revealAt: REVEAL_AT,
+			clock: at(1)
+		});
+		expect(seen(api)).toEqual({ status: 403, body: { error: 'not_participant' } });
+		expect(api.revealSeenAt).toBeNull();
+	});
+
+	it('a_participant_with_one_visible_and_one_private_answer_can_record_reveal_seen', () => {
+		const api = new FakeApi({
+			mine: [
+				{ question: 0, body: 'a', is_private: true },
+				{ question: 1, body: 'b' }
+			],
 			revealAt: REVEAL_AT,
 			clock: at(1)
 		});
@@ -406,5 +439,120 @@ describe('fake api POST /invites/{code}/reveal-seen follows the contract', () =>
 	it('reveal_seen_path_has_its_own_route_key', () => {
 		expect(routeKey('POST', '/invites/7K3M-Q9TD/reveal-seen')).toBe('POST /invites/{code}/reveal-seen');
 		expect(routeKey('PATCH', '/answers/abc')).toBe('PATCH /answers/{answer_id}');
+	});
+});
+
+describe('fake api follows the 12-15 #420 shared participant rules', () => {
+	const REVEAL_AT = '2026-12-25T00:00:00+09:00';
+	const at = (ms: number) => () => new Date(Date.parse(REVEAL_AT) + ms);
+	const summary = (api: FakeApi) =>
+		api.defaultReply(call('GET', '/invites/7K3MQ9TD/summary')).body as {
+			season: { people_count: number };
+			viewer: { is_participant: boolean };
+			summary: { participants: { nickname: string }[] } | null;
+		};
+
+	for (const [id, ms] of [
+		['one_us_before_reveal', -1],
+		['at_reveal', 0],
+		['after_reveal', 60_000]
+	] as const) {
+		it(`last_visible_answer_cannot_be_made_private_${id}_and_nothing_changes`, () => {
+			const api = new FakeApi({
+				mine: [
+					{ question: 0, body: 'a' },
+					{ question: 1, body: 'b', is_private: true }
+				],
+				revealAt: REVEAL_AT,
+				clock: at(ms)
+			});
+			const id0 = api.mine[0]?.id ?? '';
+			for (const req of [{ is_private: true }, { body: '새 글', is_private: true }]) {
+				const r = api.defaultReply(call('PATCH', `/answers/${id0}`, req));
+				expect(r).toEqual({ status: 409, body: { error: 'last_visible_answer' } });
+				expect(api.mine[0]).toMatchObject({ body: 'a', is_private: false });
+			}
+		});
+	}
+
+	it('last_visible_answer_can_still_be_edited_with_body_alone', () => {
+		const api = new FakeApi({ mine: [{ question: 0, body: 'a' }] });
+		const id = api.mine[0]?.id ?? '';
+		const r = api.defaultReply(call('PATCH', `/answers/${id}`, { body: '고친 글' }));
+		expect(r.status).toBe(200);
+		expect(api.mine[0]).toMatchObject({ body: '고친 글', is_private: false });
+	});
+
+	it('with_two_visible_answers_one_can_be_made_private_and_then_the_other_is_the_last', () => {
+		const api = new FakeApi({
+			mine: [
+				{ question: 0, body: 'a' },
+				{ question: 1, body: 'b' }
+			]
+		});
+		const [a, b] = api.mine;
+		expect(api.defaultReply(call('PATCH', `/answers/${a?.id}`, { is_private: true })).status).toBe(200);
+		expect(api.defaultReply(call('PATCH', `/answers/${b?.id}`, { is_private: true }))).toEqual({
+			status: 409,
+			body: { error: 'last_visible_answer' }
+		});
+		expect(api.mine.map((x) => x.is_private)).toEqual([true, false]);
+	});
+
+	it('private_only_account_is_not_a_participant_before_or_after_reveal_but_gets_its_own_answers', () => {
+		for (const ms of [-1, 0]) {
+			const api = new FakeApi({
+				mine: [{ question: 0, body: '비밀', is_private: true }],
+				others: ['몽글'],
+				revealAt: REVEAL_AT,
+				clock: at(ms)
+			});
+			const s = summary(api);
+			expect(s.viewer.is_participant).toBe(false);
+			expect(s.summary).toBeNull();
+			expect(s.season.people_count).toBe(1);
+			const list = api.defaultReply(call('GET', '/invites/7K3MQ9TD/answers')).body as {
+				answers: AnswerItem[];
+			};
+			expect(list.answers.map((x) => [x.body, x.is_private, x.is_mine])).toEqual([['비밀', true, true]]);
+		}
+	});
+
+	it('private_only_account_cannot_post_a_second_answer_to_the_same_question', () => {
+		const api = new FakeApi({ mine: [{ question: 0, body: '비밀', is_private: true }] });
+		const r = api.defaultReply(call('POST', '/invites/7K3MQ9TD/answers', { question_id: q(0).id, body: '새 답' }));
+		expect(r).toEqual({ status: 409, body: { error: 'already_answered' } });
+	});
+
+	it('leaving_the_private_answer_again_makes_the_account_a_participant_on_the_next_request', () => {
+		const api = new FakeApi({ mine: [{ question: 0, body: '비밀', is_private: true }], others: ['몽글'] });
+		const id = api.mine[0]?.id ?? '';
+		expect(api.defaultReply(call('PATCH', `/answers/${id}`, { is_private: false })).status).toBe(200);
+		const s = summary(api);
+		expect(s.viewer.is_participant).toBe(true);
+		expect(s.season.people_count).toBe(2);
+	});
+
+	it('after_any_sequence_of_patches_at_least_one_visible_answer_remains', () => {
+		fc.assert(
+			fc.property(
+				fc.array(fc.record({ i: fc.integer({ min: 0, max: 2 }), is_private: fc.boolean() }), { maxLength: 15 }),
+				(steps) => {
+					const api = new FakeApi({
+						mine: [
+							{ question: 0, body: 'a' },
+							{ question: 1, body: 'b' },
+							{ question: 2, body: 'c', is_private: true }
+						]
+					});
+					for (const st of steps) {
+						const id = api.mine[st.i]?.id ?? '';
+						const r = api.defaultReply(call('PATCH', `/answers/${id}`, { is_private: st.is_private }));
+						expect([200, 409]).toContain(r.status);
+						expect(api.mine.some((x) => !x.is_private)).toBe(true);
+					}
+				}
+			)
+		);
 	});
 });

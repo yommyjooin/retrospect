@@ -39,6 +39,7 @@ from tests.acceptance.support_season_manage import (
     set_visibility_sql,
     visible_answers_of,
 )
+from tests.acceptance.support_visible import force_private
 
 ACTIONS = [ARCHIVE, DELETE]
 PHASES = ["before-reveal", "at-reveal", "after-reveal", "closed", "past-season"]
@@ -213,39 +214,42 @@ def test_an_answer_on_a_deleted_question_does_not_keep_x_visible(
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_an_account_whose_answer_on_the_target_is_private_is_not_counted(
-    m: Manage, aapi: AnswerApi, action: str
+async def test_an_account_whose_answer_on_the_target_is_private_is_not_counted(
+    m: Manage, aapi: AnswerApi, auth_db: Any, action: str
 ) -> None:
     s = lw(aapi)
     x = person(aapi)
     a = aapi.answer(x, s.w.code, s.a, "A 답")
-    aapi.set_private(x, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     detail_ok(hide(m, s.w, action, s.a))
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_after_reveal_an_account_with_only_a_private_answer_on_the_target_is_not_counted(
-    m: Manage, aapi: AnswerApi, clock: FakeClock, action: str
+async def test_after_reveal_an_account_with_only_a_private_answer_on_the_target_is_not_counted(
+    m: Manage, aapi: AnswerApi, auth_db: Any, clock: FakeClock, action: str
 ) -> None:
     s = lw(aapi)
     x = person(aapi)
     a = aapi.answer(x, s.w.code, s.a, "A 답")
-    aapi.set_private(x, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     clock.set(s.w.reveal_at + timedelta(days=1))
     aapi.relogin(s.w.owner)
     detail_ok(hide(m, s.w, action, s.a))
 
 
 @pytest.mark.parametrize("action", ACTIONS)
-def test_an_account_already_at_zero_visible_answers_is_not_counted(
-    m: Manage, aapi: AnswerApi, action: str
+async def test_an_account_already_at_zero_visible_answers_is_not_counted(
+    m: Manage, aapi: AnswerApi, auth_db: Any, action: str
 ) -> None:
     s = lw(aapi)
     x = person(aapi)
     a_ans = aapi.answer(x, s.w.code, s.a, "A 답")
     aapi.answer(x, s.w.code, s.b, "B 답")
     detail_ok(m.archive(s.w.owner.token, s.w.id, s.b))
-    # 공개 전이라 X는 A 답을 지울 수 있다. 이제 X의 보이는 답은 0개(B는 보관한 질문).
+    # A 답은 X의 마지막 보이는 답이라 공개 전에도 지울 수 없다(12-15 #420).
+    assert_error(aapi.delete_answer(x.token, a_ans["id"]), 409, "last_visible_answer")
+    # 나만 보는 답(DB로 준비)으로 두고 지운다. 이제 X의 보이는 답은 0개(B는 보관한 질문).
+    await force_private(auth_db, a_ans["id"])
     assert aapi.delete_answer(x.token, a_ans["id"]).status_code == 204
     if action == DELETE:
         detail_ok(m.delete_question(s.w.owner.token, s.w.id, s.b))

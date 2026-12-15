@@ -7,12 +7,14 @@ import { expect, test } from "@playwright/test";
 import {
   BODY,
   ME,
+  OWNER,
+  PRE_CHANGE_ROSTER,
   installApi,
   q,
   seedsWithoutMe,
   seoulDay,
 } from "../flow-03/fake-api";
-import { NO_SHARED_ANSWER, peopleTab, readTree, wholeDom } from "../flow-03/helpers";
+import { NO_SHARED_ANSWER, openReadSheet, openYard, peopleTab, readTree, wholeDom } from "../flow-03/helpers";
 import { personSequence } from "./flip-rules";
 import {
   EMPTY_MINE_LINE,
@@ -80,14 +82,25 @@ test.describe("person flip from the people tab (4-3)", () => {
     await expect(flipScreen(page).getByText("나만 보는 답", { exact: true }).first()).toBeVisible();
   });
 
-  test("a_person_whose_answers_are_all_private_shows_the_no_answers_yet_card", async ({ page }) => {
+  test("a_person_with_only_private_answers_is_not_in_the_people_tab", async ({ page }) => {
+    // 12-15 #420 A: 나만 보는 답만 있는 몽글은 함께한 사람이 아니다(전에는 목록에 있고 "아직 남겨 둔 답이 없어요" 카드였다)
     await installApi(page);
-    await openPersonFlipFromSheet(page, "몽글");
-    await expect(page.getByText(NO_SHARED_ANSWER, { exact: true }).first()).toBeVisible();
-    await expect(toListButton(page)).toBeVisible();
+    await openYard(page);
+    await openReadSheet(page);
+    await peopleTab(page).click();
+    await expect(readSheet(page).getByRole("listitem").filter({ hasText: "가람" })).toHaveCount(1);
+    await expect(readSheet(page).getByRole("listitem").filter({ hasText: "몽글" })).toHaveCount(0);
     const dom = await wholeDom(page);
     expect(dom).not.toContain(BODY.monglQ0);
     expect(dom).not.toContain(BODY.monglQ1);
+  });
+
+  test("an_answerless_owner_row_shows_the_no_answers_yet_card", async ({ page }) => {
+    // 답 없는 시즌 주인(솔방울)은 함께한 사람이다. 그 줄의 넘겨보기는 "아직 남겨 둔 답이 없어요"(시안 4-6)
+    await installApi(page);
+    await openPersonFlipFromSheet(page, OWNER);
+    await expect(page.getByText(NO_SHARED_ANSWER, { exact: true }).first()).toBeVisible();
+    await expect(toListButton(page)).toBeVisible();
   });
 
   test("answerless_owner_opening_their_own_row_gets_the_empty_card_with_a_write_button", async ({ page }) => {
@@ -102,7 +115,7 @@ test.describe("person flip from the people tab (4-3)", () => {
 
 test.describe("person flip end card (4-3, flows 7 next person)", () => {
   test("end_card_names_the_person_and_offers_the_next_person_in_people_order", async ({ page }) => {
-    // 함께한 사람 목록: 털실(나) → 가람 → 눈오리 → 다온 → 몽글 → 솔방울 → 하늘
+    // 함께한 사람 목록: 털실(나) → 가람 → 눈오리 → 다온 → 솔방울 → 하늘(몽글은 나만 보는 답만 있어 없다, 12-15 #420)
     await installApi(page);
     await openPersonFlipFromSheet(page, "가람");
     await walkToEnd(page);
@@ -191,7 +204,8 @@ test.describe("leaving a person flip (flows 7: back goes where you came from)", 
   });
 
   test("no_answers_yet_card_from_the_yard_offers_back_to_the_tree", async ({ page }) => {
-    await installApi(page);
+    // 마당에서 답 없는 장식에 닿는 길은 배포 전에 고정된 명단(P10)의 몽글뿐이다(12-15 #420)
+    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
     await openPersonFlipFromYard(page, "몽글");
     await expect(page.getByText(NO_SHARED_ANSWER, { exact: true }).first()).toBeVisible();
     await expect(toTreeButton(page)).toBeVisible();

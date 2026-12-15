@@ -4,9 +4,12 @@
 - 나만 보기·다시 남기기·고치기(`PATCH`) 뒤 다음 요청에서 바뀐 값이 나온다.
   `created_at`과 순서는 그대로.
 - 지우기(`DELETE`) 뒤 다음 요청에서 그 답이 없다. 그 시즌에 남은 답이 없으면 묶음도 없다.
+  링크 시즌의 마지막 보이는 답은 공개 전후 지우지 못한다(12-15 #420). 남은 답을 모두 지우는 길은
+  나만 보는 답만 남은 경우(배포 전 데이터, DB로 준비)다.
 - 지운 시즌의 답: `PATCH`는 `409 season_deleted`(다이어리 그대로), `DELETE`는 받는다.
 - 혼자 시즌의 `is_private` 바꾸기는 `409 solo_season`.
-- 마지막 보이는 답은 응답만으로 셀 수 있고, 그 답의 나만 보기는 `409 last_visible_answer`다.
+- 마지막 보이는 답은 응답만으로 셀 수 있고(`revealed`와 상관없다, 12-15 #420), 그 답의 나만 보기는
+  `409 last_visible_answer`다.
 - `GET /me/diary`는 읽기만 한다(DB가 바뀌지 않는다).
 """
 
@@ -23,7 +26,7 @@ import pytest
 from tests.acceptance.support import dump_database, instant, run_concurrently
 from tests.acceptance.support_answers import ONE_US, AnswerApi, Person, assert_error
 from tests.acceptance.support_diary import diary, diary_ok
-from tests.acceptance.support_visible import set_deleted_at, set_visibility
+from tests.acceptance.support_visible import force_private, set_deleted_at, set_visibility
 
 DAY = timedelta(days=1)
 
@@ -101,7 +104,7 @@ def test_patched_body_and_is_private_show_up_on_the_next_request_with_the_same_o
 
 
 @pytest.mark.parametrize("delta", WHEN)
-def test_a_deleted_answer_is_gone_and_deleting_the_last_one_removes_the_bundle(
+def test_a_deleted_answer_is_gone_and_the_last_visible_one_cannot_be_deleted(
     aapi: AnswerApi, delta: timedelta
 ) -> None:
     f = build(aapi)
@@ -113,13 +116,25 @@ def test_a_deleted_answer_is_gone_and_deleting_the_last_one_removes_the_bundle(
     assert aapi.delete_answer(f.me.token, f.a[1]).status_code == 204
     assert [s[0] for s in snapshot(bundle(aapi, f.me))] == f.a[:1]
     last = aapi.delete_answer(f.me.token, f.a[0])
-    if delta >= timedelta(0):
-        # 공개 후 마지막 보이는 답은 지우지 못한다(answers 계약). 묶음 그대로.
-        assert_error(last, 409, "last_visible_answer")
-        assert [s[0] for s in snapshot(bundle(aapi, f.me))] == f.a[:1]
-    else:
-        assert last.status_code == 204
-        assert diary_ok(aapi, f.me) == {"seasons": [], "next_cursor": None}
+    # 마지막 보이는 답은 공개 전후 지우지 못한다(answers 계약, 12-15 #420). 묶음 그대로.
+    assert_error(last, 409, "last_visible_answer")
+    assert [s[0] for s in snapshot(bundle(aapi, f.me))] == f.a[:1]
+
+
+@pytest.mark.parametrize("delta", WHEN)
+async def test_deleting_the_last_remaining_private_answer_removes_the_bundle(
+    aapi: AnswerApi, auth_db: Any, delta: timedelta
+) -> None:
+    f = build(aapi)
+    for aid in f.a:  # 나만 보는 답만 있는 계정(배포 전 데이터)
+        await force_private(auth_db, aid)
+    aapi.clock.set(f.reveal + delta)
+    aapi.relogin(f.me)
+    for i, aid in enumerate(f.a):
+        assert aapi.delete_answer(f.me.token, aid).status_code == 204
+        if i < len(f.a) - 1:
+            assert [s[0] for s in snapshot(bundle(aapi, f.me))] == f.a[i + 1 :]
+    assert diary_ok(aapi, f.me) == {"seasons": [], "next_cursor": None}
 
 
 async def test_in_a_deleted_season_patch_is_refused_and_the_diary_is_unchanged(
@@ -166,9 +181,27 @@ def visible_in(b: dict[str, Any]) -> list[str]:
     return [a["id"] for a in b["answers"] if not a["is_private"]]
 
 
+@pytest.mark.parametrize("delta", WHEN)
+async def test_in_a_solo_season_every_answer_can_be_deleted_and_the_bundle_goes(
+    aapi: AnswerApi, auth_db: Any, delta: timedelta
+) -> None:
+    # 혼자 시즌 묶음의 하나뿐인 답 `DELETE`는 공개 전(`reveal_at - 1µs`)에도 `204`(12-15 #420).
+    f = build(aapi, solo=True)
+    await set_visibility(auth_db, f.season["id"], "private")
+    aapi.clock.set(f.reveal + delta)
+    aapi.relogin(f.me)
+    assert bundle(aapi, f.me)["is_solo"] is True
+    for aid in f.a:
+        assert aapi.delete_answer(f.me.token, aid).status_code == 204
+    assert diary_ok(aapi, f.me) == {"seasons": [], "next_cursor": None}
+
+
 def last_visible(b: dict[str, Any]) -> str | None:
-    """계약 "화면이 셀 수 있는 것": 공개됨, 혼자 아님, 지운 시즌 아님, 보이는 답이 하나뿐."""
-    if not b["revealed"] or b["is_solo"] or b["is_deleted"]:
+    """계약 "화면이 셀 수 있는 것": 혼자 아님, 지운 시즌 아님, 보이는 답이 하나뿐.
+
+    12-15 #420: `revealed` 값과 상관없다(전에는 공개됐을 때만).
+    """
+    if b["is_solo"] or b["is_deleted"]:
         return None
     shown = visible_in(b)
     return shown[0] if len(shown) == 1 else None
@@ -186,21 +219,24 @@ def test_the_last_visible_answer_counted_from_the_diary_matches_the_servers_refu
     b = bundle(aapi, f.me)
     counted = last_visible(b)
     r = aapi.patch_answer(f.me.token, f.a[0], {"is_private": True})
-    if counted is not None:
-        assert counted == f.a[0]
-        assert_error(r, 409, "last_visible_answer")
-        assert bundle(aapi, f.me) == b
-    else:
-        assert delta < timedelta(0)
-        assert r.status_code == 200, r.text
+    # 공개 전(`revealed: false`)에도 셀 수 있고 서버도 거절한다(12-15 #420).
+    assert b["revealed"] is (delta >= timedelta(0))
+    assert counted == f.a[0]
+    assert_error(r, 409, "last_visible_answer")
+    assert bundle(aapi, f.me) == b
+    assert_error(aapi.delete_answer(f.me.token, f.a[0]), 409, "last_visible_answer")
+    # 고쳐 남기기(`{"body"}`)는 받는다.
+    edited = aapi.patch_answer(f.me.token, f.a[0], {"body": "고쳐 남김"})
+    assert edited.status_code == 200, edited.text
 
 
-def test_with_two_visible_answers_after_reveal_none_is_the_last_visible_answer(
-    aapi: AnswerApi,
+@pytest.mark.parametrize("delta", WHEN)
+def test_with_two_visible_answers_none_is_the_last_visible_answer(
+    aapi: AnswerApi, delta: timedelta
 ) -> None:
     f = build(aapi)
     aapi.set_private(f.me, f.a[2], True)
-    aapi.clock.set(f.reveal)
+    aapi.clock.set(f.reveal + delta)
     aapi.relogin(f.me)
     b = bundle(aapi, f.me)
     assert visible_in(b) == f.a[:2]

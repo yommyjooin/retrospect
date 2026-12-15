@@ -36,6 +36,7 @@ from tests.acceptance.support_private import (
     ids_of,
 )
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
+from tests.acceptance.support_visible import force_private
 
 
 @pytest.fixture(scope="module")
@@ -194,11 +195,13 @@ def test_an_answer_made_after_reveal_is_seen_at_once_by_those_who_can_view(
     assert list(seen)[-1] == mine["id"]
 
 
-def test_a_former_participant_can_come_back_after_reveal_by_answering_again(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_a_former_participant_can_come_back_after_reveal_by_answering_again(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    # #176: 공개 후에는 마지막 보이는 답을 지울 수 없으므로 공개 전에 지운다.
+    # 12-15 #420: 마지막 보이는 답은 공개 전에도 지울 수 없다. 답을 모두 지운 계정은 나만 보는 답만
+    # 있던 계정(배포 전 데이터, DB로 준비)이 그 답을 지운 경우뿐이다.
     clock.set(pw.reveal - ONE_US)
+    await force_private(auth_db, pw.ids["c2"])
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
     clock.set(pw.reveal)
     assert aapi.summary_ok(pw.c, pw.code)["summary"] is None
@@ -210,10 +213,10 @@ def test_a_former_participant_can_come_back_after_reveal_by_answering_again(
 # ================================================================ 나만 보는 답과 셈
 
 
-def test_already_answered_holds_when_the_existing_answer_is_private(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_already_answered_holds_when_the_existing_answer_is_private(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    aapi.set_private(pw.b, pw.ids["b1"], True)
+    await force_private(auth_db, pw.ids["b1"])  # b의 하나뿐인 답(API로는 409, 12-15 #420)
     for when in (pw.reveal - ONE_US, pw.reveal, pw.reveal + timedelta(days=1)):
         clock.set(when)
         assert_error(post(aapi, pw.b, pw, pw.q1), 409, "already_answered")
@@ -224,7 +227,7 @@ async def test_season_full_counts_private_answers(
 ) -> None:
     # 세계의 답 4개 중 2개를 나만 보기로 바꾸고, 밖에서 996개를 더해 1000개.
     aapi.set_private(pw.a, pw.ids["a1"], True)
-    aapi.set_private(pw.c, pw.ids["c2"], True)
+    await force_private(auth_db, pw.ids["c2"])  # c의 하나뿐인 답(API로는 409, 12-15 #420)
     at = clock() - timedelta(hours=1)
     await insert_answers(
         auth_db, [{"question_id": pw.q2, "created_at": at + i * ONE_US} for i in range(996)]

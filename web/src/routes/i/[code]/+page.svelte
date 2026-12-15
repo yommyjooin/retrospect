@@ -168,12 +168,6 @@
 		}
 		viewer = v.value;
 		const reads = revealed && (v.value.isParticipant || v.value.isOwner);
-		if (!v.value.isParticipant && !reads) {
-			myAnswers = [];
-			readable = [];
-			answersState = 'ready';
-			return;
-		}
 		if (reads) {
 			// 공개 후 읽는 사람: 내 답과 남의 공개된 답을 한 번에(#201). 실패하면 읽기 시트에 Q7-19
 			const all = await loadSeasonAnswers(code);
@@ -184,6 +178,8 @@
 			} else if (!keep) answersState = 'failed';
 			return;
 		}
+		// 함께한 사람이 아니어도(나만 보는 답만 있어도) 로그인했으면 내 답을 받는다(answer_list_scope "mine", #420 P7)
+		if (!v.value.isParticipant) readable = [];
 		const list = await loadMyAnswers(code);
 		if (list !== null) {
 			myAnswers = list;
@@ -476,8 +472,21 @@
 		await send();
 	}
 
+	/** 이 시즌에서 보이는 내 답(나만 보는 답이 아닌 답)이 이 답 하나뿐인가. 혼자 시즌은 서버가 정한다(링크 시즌은 주인도 같은 규칙, 12-10 결정 9) */
+	function isLastVisible(answer: { id: string; isPrivate: boolean }): boolean {
+		if (answer.isPrivate || owner?.visibility === 'private') return false;
+		// 보이는 질문의 답만 센다(보관·지운 질문의 답은 보이는 답이 아니다)
+		const open = new Set(season?.questions.map((q) => q.id));
+		return myAnswers.filter((a) => !a.isPrivate && open.has(a.questionId)).length === 1;
+	}
+
 	function openPrivate() {
 		if (busy) return;
+		// 마지막 보이는 답이면 확인 시트 없이 토스트 한 문장(공개 전후 같다, 03 81줄)
+		if (writer?.mine && isLastVisible(writer.mine)) {
+			notice(answerMessages.lastVisible);
+			return;
+		}
 		void pushState('', { ...page.state, confirm: 'private' });
 	}
 
@@ -509,6 +518,13 @@
 					openFirstReveal(season.code);
 				} else notice(doneNotice(action.kind));
 			}
+			return;
+		}
+		if (res.kind === 'failed' && res.error === 'last_visible_answer' && page.state.confirm) {
+			// 시트를 연 사이 마지막 보이는 답이 됨(다른 기기): 시트를 닫고 토스트, 글쓰기에 머묾(03 82줄)
+			history.back();
+			notice(answerMessages.lastVisible);
+			void refreshViewer(season.code, true);
 			return;
 		}
 		if (page.state.login || page.state.confirm) {

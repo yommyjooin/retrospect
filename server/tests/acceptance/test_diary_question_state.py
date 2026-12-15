@@ -7,8 +7,8 @@
 - `is_closed`는 그 시점에 `Season.closed_at`이 `NULL`이 아니면 `true`다. 닫힌 시즌은 묶음이 되는지,
   순서, 답의 값을 바꾸지 않는다. 지운 시즌이면서 닫힌 시즌은 `is_deleted: true`, `is_closed: true`.
 - 보이는 답 = `question_state == "visible"` 이고 `is_private == false`. 마지막 보이는 답 판정은
-  보관·지운
-  질문의 답을 세지 않고 `is_closed`는 판정에 들지 않는다.
+  보관·지운 질문의 답을 세지 않고 `is_closed`·`revealed`는 판정에 들지 않는다(12-15 #420: 공개
+  전에도 `409 last_visible_answer`). 나만 보는 답만 남은 묶음은 API로 만들 수 없어 DB로 준비한다.
 
 Q-322b·Q-322c(#353)는 이 파일에 넣지 않는다: 보관·지운 질문의 답에 `PATCH body`/`is_private: false`,
 닫힌 시즌의 나만 보는 답 "저장"은 테스트하지 않는다.
@@ -16,6 +16,7 @@ Q-322b·Q-322c(#353)는 이 파일에 넣지 않는다: 보관·지운 질문의
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -40,6 +41,7 @@ from tests.acceptance.support_diary_state import (
 )
 from tests.acceptance.support_lists import marker
 from tests.acceptance.support_season_manage import assert_error, detail_ok
+from tests.acceptance.support_visible import force_private
 
 HIDE = [pytest.param("archive", id="archive"), pytest.param("delete", id="delete")]
 STATE_OF = {"archive": "archived", "delete": "deleted"}
@@ -151,12 +153,16 @@ def test_a_deleted_question_stays_deleted_in_later_requests(w: StateWorld) -> No
         assert q2["question_state"] == "deleted"
 
 
-def test_a_bundle_with_only_a_private_answer_to_a_deleted_question_is_still_listed(
-    w: StateWorld,
+async def test_a_bundle_with_only_a_private_answer_to_a_deleted_question_is_still_listed(
+    w: StateWorld, auth_db: Any
 ) -> None:
     api = w.api
     assert api.delete_answer(w.a.token, w.ids["a_q1"]).status_code == 204
-    api.set_private(w.a, w.ids["a_q2"], True)
+    # a_q2는 A의 마지막 보이는 답이라 API로는 나만 보기가 409다(12-15 #420): DB로 준비한다.
+    assert_error(
+        api.patch_answer(w.a.token, w.ids["a_q2"], {"is_private": True}), 409, "last_visible_answer"
+    )
+    await force_private(auth_db, w.ids["a_q2"])
     w.delete_question("q2")  # A의 보이는 답이 이미 0개라 보이는 답 0 검사에 걸리지 않는다
     bundle = bundle_of(api, w.a, w.sid)
     assert [
@@ -165,12 +171,12 @@ def test_a_bundle_with_only_a_private_answer_to_a_deleted_question_is_still_list
     ] == [(w.ids["a_q2"], "deleted", True, w.texts["q2"])]
 
 
-def test_a_bundle_with_only_an_answer_to_an_archived_question_is_still_listed(
-    w: StateWorld,
+async def test_a_bundle_with_only_an_answer_to_an_archived_question_is_still_listed(
+    w: StateWorld, auth_db: Any
 ) -> None:
     api = w.api
-    api.set_private(w.a, w.ids["a_q2"], True)
     assert api.delete_answer(w.a.token, w.ids["a_q1"]).status_code == 204
+    await force_private(auth_db, w.ids["a_q2"])  # 마지막 보이는 답(API로는 409, 12-15 #420)
     w.archive("q2")
     bundle = bundle_of(api, w.a, w.sid)
     assert [(a["id"], a["question_state"]) for a in bundle["answers"]] == [
@@ -247,14 +253,23 @@ def test_with_two_visible_answers_making_one_private_after_reveal_is_allowed(
 
 
 @pytest.mark.parametrize("action", HIDE)
-def test_one_microsecond_before_reveal_the_last_visible_answer_rule_does_not_apply(
+def test_one_microsecond_before_reveal_the_last_visible_answer_rule_applies_too(
     w: StateWorld, action: str
 ) -> None:
+    # 12-15 #420(전에는 공개 전이면 규칙이 들지 않았다).
     w.hide(action, "q2")
     w.at_reveal(-ONE_US)
     bundle = bundle_of(w.api, w.a, w.sid)
     assert bundle["revealed"] is False
-    w.api.set_private(w.a, w.ids["a_q1"], True)
+    assert visible_answer_ids(bundle) == {w.ids["a_q1"]}
+    q1 = w.ids["a_q1"]
+    assert_error(
+        w.api.patch_answer(w.a.token, q1, {"is_private": True}), 409, "last_visible_answer"
+    )
+    assert_error(w.api.delete_answer(w.a.token, q1), 409, "last_visible_answer")
+    assert answer_of(bundle_of(w.api, w.a, w.sid), q1)["is_private"] is False
+    r = w.api.patch_answer(w.a.token, q1, {"body": "고쳐 남김"})
+    assert r.status_code == 200, r.text
 
 
 # ================================================================ 닫힌 시즌
@@ -321,14 +336,18 @@ def test_a_closed_season_keeps_question_states(w: StateWorld) -> None:
     assert bundle["is_closed"] is True
 
 
-def test_a_closed_season_after_reveal_still_applies_the_last_visible_answer_rule(
-    w: StateWorld,
+@pytest.mark.parametrize(
+    "delta",
+    [pytest.param(-ONE_US, id="1us-before"), pytest.param(timedelta(0), id="at-reveal")],
+)
+def test_a_closed_season_applies_the_last_visible_answer_rule_before_and_after_reveal(
+    w: StateWorld, delta: timedelta
 ) -> None:
     w.api.set_private(w.a, w.ids["a_q2"], True)
     w.close()
-    w.at_reveal()
+    w.at_reveal(delta)
     bundle = bundle_of(w.api, w.a, w.sid)
-    assert (bundle["is_closed"], bundle["revealed"]) == (True, True)
+    assert (bundle["is_closed"], bundle["revealed"]) == (True, delta >= timedelta(0))
     assert visible_answer_ids(bundle) == {w.ids["a_q1"]}
     q1 = w.ids["a_q1"]
     assert_error(
@@ -354,8 +373,12 @@ def test_a_closed_season_does_not_change_bundle_order(w: StateWorld) -> None:
 # ======================================================== 지운 시즌이면서 닫힌 시즌 (Q-322a)
 
 
-def make_t(w: StateWorld, *, close: bool, delete: bool) -> dict[str, Any]:
-    """O의 링크 시즌 T. 공개 전에 O와 C가 답한다. (닫기) → C가 답을 지운다 → (O가 T를 지운다)."""
+async def make_t(w: StateWorld, engine: Any, *, close: bool, delete: bool) -> dict[str, Any]:
+    """O의 링크 시즌 T. 공개 전에 O와 C가 답한다. (닫기) → C가 답을 지운다 → (O가 T를 지운다).
+
+    C의 답은 C의 마지막 보이는 답이라 API로는 지울 수 없다(12-15 #420). 지우기 전에 DB로 나만 보는
+    답으로 바꾼다.
+    """
     api = w.api
     c = api.person(f"씨{marker('c')[-6:]}")
     t = api.new_season(w.o, ["T 질문 하나"], reveal_at=w.reveal_at + 3 * DAY)
@@ -364,6 +387,7 @@ def make_t(w: StateWorld, *, close: bool, delete: bool) -> dict[str, Any]:
     c_answer = api.answer(c, t["invite_code"], qid, marker("c-t"))
     if close:
         detail_ok(w.m.close(w.o.token, t["id"]))
+    await force_private(engine, c_answer["id"])
     assert api.delete_answer(c.token, c_answer["id"]).status_code == 204
     if delete:
         r = w.m.delete_season(w.o.token, t["id"])
@@ -371,10 +395,10 @@ def make_t(w: StateWorld, *, close: bool, delete: bool) -> dict[str, Any]:
     return t
 
 
-def test_a_deleted_and_closed_season_has_is_deleted_true_and_is_closed_true(
-    w: StateWorld,
+async def test_a_deleted_and_closed_season_has_is_deleted_true_and_is_closed_true(
+    w: StateWorld, auth_db: Any
 ) -> None:
-    t = make_t(w, close=True, delete=True)
+    t = await make_t(w, auth_db, close=True, delete=True)
     got = diary_all(w.api, w.o)
     assert [s["id"] for s in got] == [w.sid, t["id"]], "지운 시즌 묶음은 맨 아래"
     bundle = got[-1]
@@ -390,16 +414,18 @@ def test_a_deleted_and_closed_season_has_is_deleted_true_and_is_closed_true(
         pytest.param(False, False, id="neither"),
     ],
 )
-def test_is_deleted_and_is_closed_are_given_independently(
-    w: StateWorld, close: bool, delete: bool
+async def test_is_deleted_and_is_closed_are_given_independently(
+    w: StateWorld, auth_db: Any, close: bool, delete: bool
 ) -> None:
-    t = make_t(w, close=close, delete=delete)
+    t = await make_t(w, auth_db, close=close, delete=delete)
     bundle = bundle_of(w.api, w.o, t["id"])
     assert (bundle["is_deleted"], bundle["is_closed"]) == (delete, close)
 
 
-def test_a_deleted_and_closed_season_keeps_the_owners_answer_values(w: StateWorld) -> None:
-    t = make_t(w, close=True, delete=False)
+async def test_a_deleted_and_closed_season_keeps_the_owners_answer_values(
+    w: StateWorld, auth_db: Any
+) -> None:
+    t = await make_t(w, auth_db, close=True, delete=False)
     before = bundle_of(w.api, w.o, t["id"])
     r = w.m.delete_season(w.o.token, t["id"])
     assert r.status_code == 204, r.text

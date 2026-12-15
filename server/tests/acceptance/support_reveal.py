@@ -149,7 +149,9 @@ async def seed_answer(
     created_at: datetime,
     *,
     body: str | None = None,
+    is_private: bool = False,
 ) -> uuid.UUID:
+    """답 행 하나. `is_private`는 `answers.is_private`(나만 보는 답, 배포 전 데이터 흉내)."""
     from app.db.models import Answer
 
     aid = uuid.uuid4()
@@ -162,6 +164,7 @@ async def seed_answer(
                 user_id=user_id,
                 body=body if body is not None else f"작업 답 {aid.hex}",
                 created_at=created_at,
+                is_private=is_private,
             )
         )
     return aid
@@ -307,21 +310,30 @@ class RevealWorld:
     seasons: dict[uuid.UUID, SeasonSeed] = field(default_factory=dict)
     # (시즌, 계정, created_at)
     answers: list[tuple[uuid.UUID, uuid.UUID, datetime]] = field(default_factory=list)
+    # 보이는 답이 아닌 답(나만 보는 답, 보관·지운 질문의 답). 명단을 셀 때 뺀다(12-15 #420).
+    hidden: set[int] = field(default_factory=set)
 
     def add_season(self, s: SeasonSeed) -> SeasonSeed:
         self.seasons[s.id] = s
         return s
 
-    def add_answer(self, season: uuid.UUID, user: uuid.UUID, at: datetime) -> None:
+    def add_answer(
+        self, season: uuid.UUID, user: uuid.UUID, at: datetime, *, visible: bool = True
+    ) -> None:
+        if not visible:
+            self.hidden.add(len(self.answers))
         self.answers.append((season, user, at))
 
     def due(self, now: datetime) -> set[uuid.UUID]:
         return {sid for sid, s in self.seasons.items() if s.reveal_at <= now}
 
     def expected(self, seasons: set[uuid.UUID]) -> set[tuple[uuid.UUID, uuid.UUID, datetime]]:
-        """계약 정의: 시즌마다 `created_at < reveal_at`인 답이 있는 계정, 그 가장 이른 시각."""
+        """계약 정의: 시즌마다 `created_at < reveal_at`인 보이는 답이 있는 계정, 그 가장 이른 시각
+        (12-15 #420: 나만 보는 답·보관·지운 질문의 답은 보지 않는다)."""
         first: dict[tuple[uuid.UUID, uuid.UUID], datetime] = {}
-        for sid, uid, at in self.answers:
+        for i, (sid, uid, at) in enumerate(self.answers):
+            if i in self.hidden:
+                continue
             if sid not in seasons or at >= self.seasons[sid].reveal_at:
                 continue
             key = (sid, uid)

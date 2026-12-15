@@ -64,7 +64,7 @@ export interface SeasonViewer {
 	/** 이 시즌의 공개일 연출을 본 기록이 있음(계약 answers 시즌 요약 viewer.reveal_seen, #190). 흐름 03이 연출을 한 번만 열 때 쓴다 */
 	readonly revealSeen: boolean;
 	/**
-	 * 트리 얼굴 장식 명단(공개 시각 전에 답을 남긴 계정, #201 임시 이름 `summary.ornament_roster`, features/answer pending-wire).
+	 * 트리 얼굴 장식 명단(공개 전에 만든 보이는 답이 있는 사람, #201 임시 이름 `summary.ornament_roster`, features/answer pending-wire).
 	 * 공개 전·볼 수 없는 계정은 null. 순서는 정해지지 않았다(마당이 정한다)
 	 */
 	readonly ornamentRoster: readonly SeasonParticipant[] | null;

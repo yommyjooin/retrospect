@@ -162,15 +162,15 @@ async def test_hide_and_delete_are_refused_without_writing_and_keep_the_statemen
     async with sm() as s:
         row = (await s.execute(select(Answer).where(Answer.id == a))).scalar_one()
     assert (row.body, row.is_private) == ("b", False)
-    # 같은 답을 공개 1µs 전에는 바꾼다: 쓰기까지 문장 넷.
+    # 12-15 #420: 공개 1µs 전에도 같은 판정이다. 쓰기 문장 없이 거절한다.
     statements.clear()
     async with sm.begin() as s:
         assert await lock_account(s, me, "exclusive")
         mine = await answering.find_my_answer(s, a, me)
         assert mine is not None
-        view = await answering.update_answer(s, mine, body=None, is_private=True, now=T0 - US)
-    assert isinstance(view, answering.AnswerView) and view.is_private
-    assert len(statements) == 4
+        got = await answering.update_answer(s, mine, body=None, is_private=True, now=T0 - US)
+    assert got == answering.Refused("last_visible_answer")
+    assert len(statements) == 3, statements
 
 
 async def test_solo_season_is_checked_before_last_visible_answer(sm: SM) -> None:

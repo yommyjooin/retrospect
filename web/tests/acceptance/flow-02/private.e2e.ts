@@ -30,6 +30,12 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const OLD = '뜨개 가게 2층 작업대';
 const NEW = '실 고르는 데만 한 시간';
+/** 질문 1의 보이는 답. 질문 0의 답이 마지막 보이는 답이 아니게 둔다(12-15 #420: 마지막 보이는 답은 공개 전에도 나만 보기 안 됨, last-visible.e2e.ts) */
+const KEEP = '창문 열고 환기하기';
+const TWO_VISIBLE = [
+	{ question: 0, body: OLD },
+	{ question: 1, body: KEEP }
+];
 
 function patchBodies(api: FakeApi): Record<string, unknown>[] {
 	return api.callsTo('PATCH /answers/{answer_id}').map((c) => c.body as Record<string, unknown>);
@@ -44,7 +50,7 @@ async function openPrivateSheet(page: Page): Promise<void> {
 
 test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 	test('confirm_sheet_asks_with_the_before_reveal_sentence_and_two_buttons', async ({ page }) => {
-		await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		await installApi(page, { mine: TWO_VISIBLE });
 		await openPrivateSheet(page);
 		const sheet = privateSheet(page);
 		await expect(sheet.getByText('이 답을 나만 볼까요?', { exact: true })).toBeVisible();
@@ -62,9 +68,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 		['close', '닫기']
 	] as const) {
 		test(`confirm_sheet_${id}_changes_nothing_and_returns_to_the_writer`, async ({ page }) => {
-			const api = await installApi(page, {
-				mine: [{ question: 0, body: OLD }]
-			});
+			const api = await installApi(page, { mine: TWO_VISIBLE });
 			await openPrivateSheet(page);
 			await privateSheet(page).getByRole('button', { name, exact: true }).click();
 			await expect(privateSheet(page)).toBeHidden();
@@ -77,7 +81,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 
 	test('choosing_private_sends_is_private_true_and_returns_to_the_yard_with_now_only_me', async ({ page }) => {
 		const api = await installApi(page, {
-			mine: [{ question: 0, body: OLD }],
+			mine: TWO_VISIBLE,
 			others: ['몽글']
 		});
 		const id = api.mine[0]?.id;
@@ -100,7 +104,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 	});
 
 	test('after_making_it_private_the_row_keeps_the_my_answer_chip_with_the_private_name', async ({ page }) => {
-		await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		await installApi(page, { mine: TWO_VISIBLE });
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
@@ -111,7 +115,7 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 	});
 
 	test('double_tapping_private_sends_one_request', async ({ page }) => {
-		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		const api = await installApi(page, { mine: TWO_VISIBLE });
 		api.on('PATCH /answers/{answer_id}', async (call, self) => {
 			await new Promise((r) => setTimeout(r, 800));
 			return self.defaultReply(call);
@@ -125,7 +129,11 @@ test.describe('make my answer private (4-3, 4-4, 4-5)', () => {
 });
 
 test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
-	const PRIVATE = [{ question: 0, body: OLD, is_private: true }];
+	// 질문 1에 보이는 답을 두어 함께한 사람으로 둔다(12-15 #420. 나만 보는 답만 있는 사람은 private-only.e2e.ts)
+	const PRIVATE = [
+		{ question: 0, body: OLD, is_private: true },
+		{ question: 1, body: KEEP }
+	];
 
 	test('private_answer_opens_filled_with_save_in_the_head_and_leave_again_in_one_line', async ({ page }) => {
 		await installApi(page, { mine: PRIVATE });
@@ -238,7 +246,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 	});
 
 	test('private_then_leave_again_round_trip_ends_as_a_shown_answer', async ({ page }) => {
-		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
+		const api = await installApi(page, { mine: TWO_VISIBLE });
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();

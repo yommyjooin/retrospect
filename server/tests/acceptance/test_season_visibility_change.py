@@ -35,6 +35,7 @@ from tests.acceptance.support_settings import (
     stored_season,
     without,
 )
+from tests.acceptance.support_visible import force_private
 from tests.acceptance.support_web import WebApi, assert_forbidden
 
 US = timedelta(microseconds=1)
@@ -99,12 +100,13 @@ def test_another_accounts_answer_makes_private_409_others_answered(
     assert aapi.invite(sw.code).status_code == 200
 
 
-def test_after_the_other_answer_is_deleted_private_succeeds(
-    aapi: AnswerApi, sw: SettingsWorld
+async def test_after_the_other_answer_is_deleted_private_succeeds(
+    aapi: AnswerApi, sw: SettingsWorld, auth_db: Any
 ) -> None:
     g = guest(aapi)
     item = aapi.answer(g, sw.code, sw.q_before, "곧 지울 답")
     assert_error(to(aapi, sw, "private"), 409, "others_answered")
+    await force_private(auth_db, item["id"])  # 하나뿐인 보이는 답은 지울 수 없다(12-15 #420)
     r = aapi.delete_answer(g.token, item["id"])
     assert r.status_code == 204, r.text
     assert season_ok(to(aapi, sw, "private"))["visibility"] == "private"

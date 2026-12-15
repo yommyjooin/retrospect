@@ -1,15 +1,17 @@
-"""계약: `docs/architecture/contracts/answers.md`(#176) `PATCH /answers/{answer_id}` 검사 순서 ⑥,
-`DELETE /answers/{answer_id}` 검사 순서 ③, "경계와 오류"의 "공개 후 마지막 보이는 답",
+"""계약: `docs/architecture/contracts/answers.md`(#176, 12-15 #420) `PATCH /answers/{answer_id}`
+검사 순서 ⑥, `DELETE /answers/{answer_id}` 검사 순서 ③, "경계와 오류"의 "마지막 보이는 답",
 "시즌 주인(12-10 대표 결정 9)", 판정 규칙 `hide_problem`, `contracts/events-and-logs.md`(409에는
 이벤트 없음), `contracts/seasons.md` `PUT /seasons/{season_id}/visibility`.
 
-- 공개 후 혼자 시즌이 아닌 시즌(링크·주인 없는 시즌)에서 누구든(시즌 주인 포함) 마지막 보이는
-  답에 `{"is_private": true}`(본문과 함께여도)·`DELETE` → `409 last_visible_answer`, 아무것도
-  바뀌지 않는다(본문 포함).
+- 혼자 시즌이 아닌 시즌(링크·주인 없는 시즌)에서 누구든(시즌 주인 포함) 마지막 보이는 답에
+  `{"is_private": true}`(본문과 함께여도)·`DELETE` → `409 last_visible_answer`, 아무것도 바뀌지
+  않는다(본문 포함). 공개 전후 같다: `reveal_at - 1µs`에도 `409`(12-15 #420 Q0-420a B, 전에는
+  공개 전이면 `200`/`204`).
 - `{"body"}`(고쳐 남기기)와 `{"is_private": false}`는 마지막 보이는 답이어도 `200`.
-- `reveal_at - 1µs`에는 같은 요청이 `200`/`204`.
-- 보이는 답이 둘이면 하나는 바뀌고 남은 하나가 마지막 보이는 답이 된다. 나만 보는 답은 공개 후에도
-  지운다(`204`). 공개 뒤 질문의 답도 보이는 답으로 센다(Q0-169i).
+- 혼자 시즌 주인의 마지막 보이는 답 `DELETE`는 공개 전후 `204`.
+- 보이는 답이 둘이면 하나는 바뀌고 남은 하나가 마지막 보이는 답이 된다. 나만 보는 답은 공개 전후
+  지운다(`204`). 나만 보는 답만 있는 계정은 API로 만들 수 없어 `force_private`(DB)로 준비한다.
+  공개 뒤 질문의 답도 보이는 답으로 센다(Q0-169i).
 - 링크 시즌 주인도 막힌다(12-10 대표 결정 9). 주인에게 답이 없거나 나만 보는 답만 있으면 걸리지
   않는다. 혼자 시즌에서는 누구든(시즌 주인 포함) 규칙이 들지 않는다(`DELETE` `204`).
 - 혼자 시즌인지는 요청 때의 `visibility`로 판단한다: 링크 → 혼자 시즌으로 바꾸면 그다음 요청부터
@@ -53,6 +55,7 @@ from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
 from tests.acceptance.support_visible import (
     LAST_VISIBLE,
     SOLO_SEASON,
+    force_private,
     set_visibility,
     visible_count,
 )
@@ -81,6 +84,13 @@ AT_AND_AFTER = [
     pytest.param(ONE_US, id="1us-after"),
     pytest.param(timedelta(days=365), id="365-days-after"),
 ]
+# 12-15 #420: 마지막 보이는 답 규칙은 공개 전후 같다.
+ANY_TIME = [
+    pytest.param(-timedelta(days=1), id="1-day-before"),
+    pytest.param(-ONE_US, id="1us-before"),
+    *AT_AND_AFTER,
+]
+BEFORE_AND_AT = [pytest.param(-ONE_US, id="1us-before"), pytest.param(timedelta(0), id="at-reveal")]
 
 HIDE_PAYLOADS = [
     pytest.param({"is_private": True}, id="private"),
@@ -108,8 +118,8 @@ def ok_item(r: httpx.Response) -> dict[str, Any]:
 
 
 @pytest.mark.parametrize("payload", HIDE_PAYLOADS)
-@pytest.mark.parametrize("delta", AT_AND_AFTER)
-async def test_after_reveal_making_the_last_visible_answer_private_is_409_and_changes_nothing(
+@pytest.mark.parametrize("delta", ANY_TIME)
+async def test_making_the_last_visible_answer_private_is_409_and_changes_nothing_at_any_time(
     aapi: AnswerApi,
     auth_db: Any,
     pw: PrivateWorld,
@@ -121,14 +131,15 @@ async def test_after_reveal_making_the_last_visible_answer_private_is_409_and_ch
     r = aapi.patch_answer(pw.b.token, pw.ids["b1"], payload)
     assert_error(r, 409, LAST_VISIBLE)
     assert await row_state(auth_db, pw.ids["b1"]) == before
-    # 남에게도 그대로 보인다(본문 그대로).
-    seen = {a["id"]: a["body"] for a in aapi.answers_all(pw.a, pw.code)}
-    assert seen[pw.ids["b1"]] == pw.bodies["b1"]
+    if delta >= timedelta(0):
+        # 남에게도 그대로 보인다(본문 그대로).
+        seen = {a["id"]: a["body"] for a in aapi.answers_all(pw.a, pw.code)}
+        assert seen[pw.ids["b1"]] == pw.bodies["b1"]
     assert aapi.summary_ok(pw.b, pw.code)["viewer"]["is_participant"] is True
 
 
-@pytest.mark.parametrize("delta", AT_AND_AFTER)
-async def test_after_reveal_deleting_the_last_visible_answer_is_409_and_keeps_the_row(
+@pytest.mark.parametrize("delta", ANY_TIME)
+async def test_deleting_the_last_visible_answer_is_409_and_keeps_the_row_at_any_time(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
     go_to(aapi, pw, delta)
@@ -136,14 +147,17 @@ async def test_after_reveal_deleting_the_last_visible_answer_is_409_and_keeps_th
     r = aapi.delete_answer(pw.c.token, pw.ids["c2"])
     assert_error(r, 409, LAST_VISIBLE)
     assert await row_state(auth_db, pw.ids["c2"]) == before
-    assert pw.ids["c2"] in ids_of(aapi.answers_all(pw.b, pw.code))
+    if delta >= timedelta(0):
+        assert pw.ids["c2"] in ids_of(aapi.answers_all(pw.b, pw.code))
     assert aapi.summary_ok(pw.c, pw.code)["summary"] is not None
+    assert aapi.summary_ok(pw.c, pw.code)["season"]["people_count"] == 4
 
 
+@pytest.mark.parametrize("delta", BEFORE_AND_AT)
 async def test_the_refused_request_can_be_sent_again_and_is_refused_again(
-    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
-    go_to(aapi, pw, timedelta(0))
+    go_to(aapi, pw, delta)
     before = await row_state(auth_db, pw.ids["b1"])
     for _ in range(2):
         assert_error(
@@ -156,8 +170,8 @@ async def test_the_refused_request_can_be_sent_again_and_is_refused_again(
 # ================================================================ 마지막 보이는 답: 되는 것
 
 
-@pytest.mark.parametrize("delta", AT_AND_AFTER)
-async def test_after_reveal_editing_only_the_body_of_the_last_visible_answer_is_200(
+@pytest.mark.parametrize("delta", ANY_TIME)
+async def test_editing_only_the_body_of_the_last_visible_answer_is_200_at_any_time(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
     go_to(aapi, pw, delta)
@@ -182,20 +196,26 @@ def test_after_reveal_is_private_false_on_the_last_visible_answer_is_200(
     assert item["is_private"] is False
 
 
-def test_one_microsecond_before_reveal_the_last_visible_answer_can_be_made_private(
-    aapi: AnswerApi, pw: PrivateWorld
-) -> None:
-    go_to(aapi, pw, -ONE_US)
-    item = ok_item(aapi.patch_answer(pw.b.token, pw.ids["b1"], {"is_private": True, "body": "새"}))
-    assert (item["body"], item["is_private"]) == ("새", True)
-
-
-async def test_one_microsecond_before_reveal_the_last_visible_answer_can_be_deleted(
+async def test_one_microsecond_before_reveal_the_last_visible_answer_cannot_be_made_private(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
 ) -> None:
+    # 12-15 #420: 전에는 `200`이었다.
     go_to(aapi, pw, -ONE_US)
-    assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
-    assert await row_state(auth_db, pw.ids["c2"]) is None
+    before = await row_state(auth_db, pw.ids["b1"])
+    r = aapi.patch_answer(pw.b.token, pw.ids["b1"], {"is_private": True, "body": "새"})
+    assert_error(r, 409, LAST_VISIBLE)
+    assert await row_state(auth_db, pw.ids["b1"]) == before
+    s = aapi.summary_ok(pw.b, pw.code)
+    assert s["viewer"]["is_participant"] is True and s["season"]["people_count"] == 4
+
+
+async def test_one_microsecond_before_reveal_the_last_visible_answer_cannot_be_deleted(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+) -> None:
+    # 12-15 #420: 전에는 `204`였다.
+    go_to(aapi, pw, -ONE_US)
+    assert_error(aapi.delete_answer(pw.c.token, pw.ids["c2"]), 409, LAST_VISIBLE)
+    assert await row_state(auth_db, pw.ids["c2"]) is not None
 
 
 def _hide(aapi: AnswerApi, how: str, token: str, answer_id: str) -> httpx.Response:
@@ -207,18 +227,20 @@ def _hide(aapi: AnswerApi, how: str, token: str, answer_id: str) -> httpx.Respon
 HOW = ["private", "delete"]
 
 
+@pytest.mark.parametrize("delta", BEFORE_AND_AT)
 @pytest.mark.parametrize("first", HOW)
 @pytest.mark.parametrize("second", HOW)
 async def test_with_two_visible_answers_one_can_be_hidden_and_the_other_becomes_the_last(
-    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, first: str, second: str
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, first: str, second: str, delta: timedelta
 ) -> None:
-    go_to(aapi, pw, timedelta(0))
+    go_to(aapi, pw, delta)
     r = _hide(aapi, first, pw.a.token, pw.ids["a1"])
     assert r.status_code == (200 if first == "private" else 204), r.text
     before = await row_state(auth_db, pw.ids["a2"])
     assert_error(_hide(aapi, second, pw.a.token, pw.ids["a2"]), 409, LAST_VISIBLE)
     assert await row_state(auth_db, pw.ids["a2"]) == before
     assert await visible_count(auth_db, pw.a.user_id, pw.season_id) == 1
+    assert aapi.summary_ok(pw.a, pw.code)["viewer"]["is_participant"] is True
 
 
 async def test_a_private_answer_can_be_deleted_after_reveal(
@@ -232,12 +254,14 @@ async def test_a_private_answer_can_be_deleted_after_reveal(
     assert_error(aapi.delete_answer(pw.a.token, pw.ids["a2"]), 409, LAST_VISIBLE)
 
 
-async def test_an_all_private_accounts_answers_can_all_be_deleted_after_reveal(
-    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld
+@pytest.mark.parametrize("delta", BEFORE_AND_AT)
+async def test_an_all_private_accounts_answers_can_all_be_deleted_before_and_after_reveal(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
-    aapi.set_private(pw.a, pw.ids["a1"], True)
-    aapi.set_private(pw.a, pw.ids["a2"], True)
-    go_to(aapi, pw, timedelta(0))
+    # 나만 보는 답만 있는 계정(배포 전 데이터, DB로 준비): 보이는 답이 아니라 규칙이 들지 않는다.
+    await force_private(auth_db, pw.ids["a1"])
+    await force_private(auth_db, pw.ids["a2"])
+    go_to(aapi, pw, delta)
     assert aapi.delete_answer(pw.a.token, pw.ids["a1"]).status_code == 204
     assert aapi.delete_answer(pw.a.token, pw.ids["a2"]).status_code == 204
     assert aapi.answers_ok(pw.a, pw.code) == {"answers": [], "next_cursor": None}
@@ -296,8 +320,8 @@ def test_one_accounts_rule_does_not_depend_on_other_accounts_visible_answers(
 
 
 @pytest.mark.parametrize("payload", [*HIDE_PAYLOADS, pytest.param(None, id="delete")])
-@pytest.mark.parametrize("delta", AT_AND_AFTER)
-async def test_the_owner_of_a_link_season_cannot_hide_the_last_visible_answer_after_reveal(
+@pytest.mark.parametrize("delta", ANY_TIME)
+async def test_the_owner_of_a_link_season_cannot_hide_the_last_visible_answer_at_any_time(
     aapi: AnswerApi,
     auth_db: Any,
     pw: PrivateWorld,
@@ -314,6 +338,8 @@ async def test_the_owner_of_a_link_season_cannot_hide_the_last_visible_answer_af
     assert_error(r, 409, LAST_VISIBLE)
     assert await row_state(auth_db, mine["id"]) == before
     assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 1
+    if delta < timedelta(0):
+        return  # 공개 전에는 남의 답을 받지 않는다
     # 남에게도 그대로 보인다(본문 그대로).
     seen = {a["id"]: a["body"] for a in aapi.answers_all(pw.a, pw.code)}
     assert seen[mine["id"]] == "주인의 하나뿐인 답"
@@ -334,14 +360,16 @@ async def test_the_link_season_owners_refused_hide_is_refused_again(
 
 
 @pytest.mark.parametrize("how", HOW)
-async def test_one_microsecond_before_reveal_the_link_season_owner_can_hide_the_last_visible_answer(
+async def test_1us_before_reveal_the_link_season_owner_cannot_hide_the_last_visible_answer(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, how: str
 ) -> None:
+    # 12-15 #420 (c): 공개 전에도 시즌 주인의 마지막 보이는 답은 `409`.
     mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 하나뿐인 답")
     go_to(aapi, pw, -ONE_US)
-    r = _hide(aapi, how, pw.owner.token, mine["id"])
-    assert r.status_code == (200 if how == "private" else 204), r.text
-    assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 0
+    before = await row_state(auth_db, mine["id"])
+    assert_error(_hide(aapi, how, pw.owner.token, mine["id"]), 409, LAST_VISIBLE)
+    assert await row_state(auth_db, mine["id"]) == before
+    assert await visible_count(auth_db, pw.owner.user_id, pw.season_id) == 1
 
 
 async def test_the_link_season_owner_can_edit_only_the_body_of_the_last_visible_answer(
@@ -387,7 +415,11 @@ async def test_a_link_season_owner_with_only_private_answers_can_delete_them_all
     one = aapi.answer(pw.owner, pw.code, pw.q1, "주인 하나")
     two = aapi.answer(pw.owner, pw.code, pw.q2, "주인 둘")
     aapi.set_private(pw.owner, one["id"], True)
-    aapi.set_private(pw.owner, two["id"], True)
+    # 둘째는 마지막 보이는 답이라 API로는 `409`(12-15 #420): DB로 준비한다.
+    assert_error(
+        aapi.patch_answer(pw.owner.token, two["id"], {"is_private": True}), 409, LAST_VISIBLE
+    )
+    await force_private(auth_db, two["id"])
     go_to(aapi, pw, timedelta(0))
     # 나만 보는 답에 같은 값·본문만 고치기는 200(보이는 답 수가 줄지 않는다).
     assert ok_item(aapi.patch_answer(pw.owner.token, one["id"], {"is_private": True}))["is_private"]
@@ -434,8 +466,8 @@ def put_visibility_ok(aapi: AnswerApi, token: str, season_id: str, value: str) -
     assert r.json()["season"]["visibility"] == value
 
 
-@pytest.mark.parametrize("delta", AT_AND_AFTER)
-async def test_the_owner_of_a_solo_season_can_delete_the_last_visible_answer_after_reveal(
+@pytest.mark.parametrize("delta", ANY_TIME)
+async def test_the_owner_of_a_solo_season_can_delete_the_last_visible_answer_at_any_time(
     aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, delta: timedelta
 ) -> None:
     solo = aapi.new_season(pw.owner, ["혼자 질문"], reveal_at=pw.reveal, visibility="private")

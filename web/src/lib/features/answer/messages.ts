@@ -56,6 +56,8 @@ export const messages = {
 	savedPrivate: '나만 보기로 저장했어요',
 	/** 42: 4-7 */
 	leftAgain: '다시 남겼어요',
+	/** 마지막 보이는 답을 나만 보기로 바꾸려 할 때(P13, 공개 전후 같음). 서버 409 last_visible_answer도 같은 글 */
+	lastVisible: '이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.',
 	/** 40: 나만 보기 확인 시트(4-3). 공개 전 설명 */
 	privateTitle: '이 답을 나만 볼까요?',
 	privateDesc: '다른 사람에게는 보이지 않고, 나에게는 그대로 남아요.',

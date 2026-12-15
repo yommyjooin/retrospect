@@ -86,7 +86,7 @@ export const rowLabel: Record<Row, string> = {
  * - 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 지운 질문의 답도 지우기뿐.
  * - 고치기는 보이는 질문의 답이다. 닫힌 시즌에서는 나만 보는 답의 "저장"만 된다(Q-322c: 보이는 답의 body는 409 season_closed). 보관한 질문은 409 question_archived.
  * - 나만 보기·다시 남기기는 혼자 시즌에 없다(409 solo_season). 다시 남기기(is_private false)는 닫힌 시즌·보관한 질문에 없다.
- * 공개 후 마지막 보이는 답도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
+ * 마지막 보이는 답(공개 전후)도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
  */
 export function rowsOf(season: DiarySeason, answer: DiaryAnswer): Row[] {
 	if (season.isDeleted || answer.questionState === 'deleted') return ['delete'];
@@ -105,9 +105,9 @@ export function rowsOf(season: DiarySeason, answer: DiaryAnswer): Row[] {
 /** 공개 뒤 다른 사람에게 보이는 답인가: 질문이 보이고 나만 보는 답이 아니다(계약 diary.md "화면이 셀 수 있는 것") */
 const isVisibleAnswer = (a: DiaryAnswer) => a.questionState === 'visible' && !a.isPrivate;
 
-/** 공개 후 그 계정의 마지막 보이는 답인가(계약 diary.md "화면이 셀 수 있는 것") */
+/** 그 계정의 마지막 보이는 답인가(공개 전후 같다, P16)(계약 diary.md "화면이 셀 수 있는 것") */
 export function isLastVisible(season: DiarySeason, answer: DiaryAnswer): boolean {
-	if (!season.revealed || season.isSolo || season.isDeleted || !isVisibleAnswer(answer)) return false;
+	if (season.isSolo || season.isDeleted || !isVisibleAnswer(answer)) return false;
 	return season.answers.filter(isVisibleAnswer).length === 1;
 }
 
@@ -122,15 +122,6 @@ export function questionStateTag(answer: DiaryAnswer): string | null {
 	if (answer.questionState === 'archived') return messages.archivedQuestion;
 	if (answer.questionState === 'deleted') return messages.deletedQuestion;
 	return null;
-}
-
-/**
- * 지우기 확인의 한 줄. 공개 전 그 시즌 마지막 답이면 "함께한 사람에서도 빠져요".
- * 혼자 시즌·지운 시즌에는 함께한 사람 명단의 뜻이 없어 보통 문장이다(#281 frontend-dev가 정함, 요구사항 diary.md 6-4).
- */
-export function deleteLine(season: DiarySeason): string {
-	const last = !season.revealed && !season.isSolo && !season.isDeleted && season.answers.length === 1;
-	return last ? messages.deleteLineLast : messages.deleteLine;
 }
 
 /** "나만 보는 답" 표시. 혼자 시즌의 나만 보는 답은 표시 없이 보인다(Q0-169g) */

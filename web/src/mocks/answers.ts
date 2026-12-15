@@ -2,7 +2,8 @@
 //
 // 모의 상태(docs/engineering/frontend.md 5절 "모의 API 상태" 답). 항목 하나에 한 줄로 쓴다:
 // - 답 본문에 "실패"가 있으면 503(한 번만, 다시 남기면 남는다). (#89)
-// - 모의 시즌은 공개 전이라 답 목록은 내 답만 준다(남의 답 행 없음). (#76)
+// - 모의 시즌은 공개 전이라 답 목록은 내 답만 준다(남의 답 행 없음). 함께한 사람이 아니어도(나만 보는 답만 있어도) 내 답은 준다. (#76, #420)
+// - 모의 시즌(공개 전)도 마지막 보이는 답을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 공개 전후 같다. (#420)
 // - 내가 답한 시즌 J01N-*의 답 목록은 내 답(공개 전 질문마다 하나)이고, 공개 후 시즌은 남의 답 본문도 준다. (#260)
 // - 답에 작성자 아이콘(author_icon)이 있다. (#76)
 // - 답에 is_private가 있다(내 답에서만 true). (#168)
@@ -12,10 +13,10 @@
 // - GET /me/diary의 답에 question_state가 있다. 모의 시즌 하나의 답은 늘 visible이고, 예시 묶음 둘(닫힌 시즌·공개 후 시즌)에 보관한 질문·지운 질문의 답이 있다(답이 있는 계정에만, 시즌의 질문 상태에서 계산). (#360)
 // - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 보이는 답의 body나 is_private false이면 409 season_closed, 나만 보는 답의 {body} 저장·나만 보기·DELETE는 된다. (#360, #385)
 // - 예시 답의 PATCH는 #353 검사 순서 표를 따른다: 지운 질문의 답은 409 question_deleted, 보관한 질문의 답은 body나 is_private false이면 409 question_archived({is_private: true}만이면 통과), 그 뒤 season_closed. (#385)
-// - 예시 공개 후 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
+// - 예시 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
 import { http, HttpResponse } from 'msw';
-import { joinedAnswers, joinedByCode, participant, seasonGate } from './seasons';
+import { joinedAnswers, joinedByCode, seasonGate } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
 
 // --- 다이어리 예시 묶음(#360): 질문 상태·닫힌 시즌을 손으로 볼 때 쓴다. 시즌의 질문 목록에서 question_state를 계산한다 ---
@@ -93,9 +94,12 @@ function findExample(id: unknown): { season: ExampleSeason; answer: ExampleAnswe
 	}
 	return undefined;
 }
-/** 공개 후 그 시즌의 마지막 보이는 답을 숨기거나 지우려는가(계약 answers hide_problem) */
+/** 그 시즌의 마지막 보이는 답을 숨기거나 지우려는가(계약 answers hide_problem, 공개 전후 같다 #420) */
 const hidesLastVisible = (s: ExampleSeason, a: ExampleAnswer) =>
-	isRevealed(s) && questionStateOf(s, a) === 'visible' && !a.is_private && visibleCount(s) === 1;
+	questionStateOf(s, a) === 'visible' && !a.is_private && visibleCount(s) === 1;
+
+/** 모의 시즌(공개 전)의 마지막 보이는 답을 숨기려는가(#420) */
+const hidesMineLastVisible = (a: Answer) => !a.is_private && !state.mine.some((x) => x.id !== a.id && !x.is_private);
 
 export const answerHandlers = [
 	http.get('*/invites/:code/answers', async ({ params }) => {
@@ -105,7 +109,8 @@ export const answerHandlers = [
 		const gate = await seasonGate(String(params.code));
 		if (gate) return gate;
 		// 모의 시즌은 공개 전이다: 보는 계정의 답만 준다(남의 답 행은 주지 않는다, 계약 answers #76)
-		const answers = participant() ? [...state.mine] : [];
+		// 함께한 사람이 아니어도 로그인했으면 내 답은 준다(answer_list_scope "mine", #420)
+		const answers = [...state.mine];
 		return HttpResponse.json({ answers, next_cursor: null });
 	}),
 	http.post('*/invites/:code/answers', async ({ params, request }) => {
@@ -182,6 +187,7 @@ export const answerHandlers = [
 			});
 		}
 		if (!mine) return err(404, 'not_found');
+		if (hasPrivate && b.is_private === true && hidesMineLastVisible(mine)) return err(409, 'last_visible_answer');
 		if (text !== undefined) mine.body = text;
 		if (hasPrivate) mine.is_private = b.is_private === true;
 		return HttpResponse.json({ answer: mine });
@@ -242,6 +248,8 @@ export const answerHandlers = [
 			if (ex.season.answers.length === 0) examples = exampleSeasons().filter((x) => x !== ex.season);
 			return new HttpResponse(null, { status: 204 });
 		}
+		const gone = state.mine[at];
+		if (gone && hidesMineLastVisible(gone)) return err(409, 'last_visible_answer');
 		state.mine.splice(at, 1);
 		return new HttpResponse(null, { status: 204 });
 	})

@@ -2,7 +2,8 @@
 #176).
 
 - 시즌 요약 `_viewer_facts`의 볼 수 있는 계정 식(`_can_view_sql`) = `rules.can_view_season`.
-- 참여자 행 식(`_participation_row`)으로 고른 계정 = `rules.is_participant`가 참인 계정(#176). 시즌
+- 참여자 행 식(`_participation_row`)으로 고른 계정 = `rules.is_participant`가 참인 계정(#176, 12-15
+  #420: 공개 전후 같은 정의). 시즌
   요약의 `participants`·`people_count`와 파이썬의 `participant`가 같은 집합을 본다.
 - 답 목록 범위 WHERE(`_scope_where`)에 드는 답 = `rules.can_read_answer`가 참인 답.
 - PATCH 본문 검사(`_patch_fields`)의 표, `update_answer`가 준 키만 바꾸는 것.
@@ -95,12 +96,7 @@ async def test_summary_gives_people_exactly_when_can_view_season(
         result = await answering.read_summary(s, season, viewer, now)
     expected = rules.can_view_season(is_owner=result.is_owner, is_participant=result.participant)
     assert (result.summary is not None) is expected
-    revealed = rules.is_revealed(reveal_at=T0, now=now)
-    assert result.participant is rules.is_participant(
-        has_answer=who in ("private-only", "shared"),
-        has_visible_answer=who == "shared",
-        revealed=revealed,
-    )
+    assert result.participant is rules.is_participant(has_visible_answer=who == "shared")
 
 
 # ---------------------------------------------------------------- 참여자 행 식 = is_participant
@@ -138,29 +134,23 @@ async def _shaped_season(sm: SM, owner: uuid.UUID | None) -> tuple[Season, dict[
     return season, users
 
 
-def _rule_participants(users: dict[uuid.UUID, str], revealed: bool) -> set[uuid.UUID]:
+def _rule_participants(users: dict[uuid.UUID, str]) -> set[uuid.UUID]:
+    """12-15 #420: 공개 전후 같은 정의(보이는 답이 하나 이상)."""
     out = set()
     for uid, shape in users.items():
         privacy = [p for p in SHAPES[shape] if p is not None]
-        if rules.is_participant(
-            has_answer=bool(privacy),
-            has_visible_answer=any(p is False for p in privacy),
-            revealed=revealed,
-        ):
+        if rules.is_participant(has_visible_answer=any(p is False for p in privacy)):
             out.add(uid)
     return out
 
 
-@pytest.mark.parametrize("revealed", BOOLS)
-async def test_the_participation_row_sql_selects_exactly_is_participant(
-    sm: SM, revealed: bool
-) -> None:
+async def test_the_participation_row_sql_selects_exactly_is_participant(sm: SM) -> None:
     season, users = await _shaped_season(sm, None)
     sa = answering._season_answers(season.id).subquery()
-    stmt = select(sa.c.user_id).where(answering._participation_row(revealed, sa.c.hidden))
+    stmt = select(sa.c.user_id).where(answering._participation_row(sa.c.hidden))
     async with sm() as s:
         got = set((await s.execute(stmt)).scalars())
-    assert got == _rule_participants(users, revealed)
+    assert got == _rule_participants(users)
 
 
 @pytest.mark.parametrize("now", [T0 - US, T0, T0 + timedelta(days=365)])
@@ -170,8 +160,7 @@ async def test_summary_participants_and_people_count_follow_is_participant(
 ) -> None:
     owner = await _user(sm, "zz-owner") if with_owner else None
     season, users = await _shaped_season(sm, owner)
-    revealed = rules.is_revealed(reveal_at=T0, now=now)
-    expected = {f"u-{users[u]}" for u in _rule_participants(users, revealed)}
+    expected = {f"u-{users[u]}" for u in _rule_participants(users)}
     if with_owner:
         expected.add("zz-owner")
     async with sm() as s:
@@ -181,9 +170,7 @@ async def test_summary_participants_and_people_count_follow_is_participant(
             assert result.people_count == count == len(expected)
             privacy = [p for p in SHAPES[shape] if p is not None]
             assert result.participant is rules.is_participant(
-                has_answer=bool(privacy),
-                has_visible_answer=any(p is False for p in privacy),
-                revealed=revealed,
+                has_visible_answer=any(p is False for p in privacy)
             ), shape
             if result.summary is not None:
                 assert {p.nickname for p in result.summary.participants} == expected
@@ -258,11 +245,13 @@ def test_patch_fields(body: dict[str, Any] | None, expected: object) -> None:
 
 
 async def _my_answer(sm: SM) -> tuple[uuid.UUID, uuid.UUID]:
+    """내 답 하나와, 나만 보기가 마지막 보이는 답 규칙(12-15 #420)에 걸리지 않게 둘째 보이는 답."""
     me = await _user(sm, "me")
-    _, q1, _ = await _season(sm, me)
+    _, q1, q2 = await _season(sm, me)
     async with sm.begin() as s:
         a = Answer(question_id=q1, author_nickname="me", user_id=me, body="처음")
         s.add(a)
+        s.add(Answer(question_id=q2, author_nickname="me", user_id=me, body="둘째"))
         await s.flush()
         return me, a.id
 
@@ -284,7 +273,7 @@ async def test_update_answer_changes_only_the_given_keys(
         created_at = before.created_at
         mine = await answering.find_my_answer(s, answer_id, me)
         assert mine is not None
-        # 공개 전: 마지막 보이는 답 규칙(결정 9, 주인 포함)이 끼어들지 않게 한다.
+        # 둘째 보이는 답이 있어 마지막 보이는 답 규칙(공개 전후, 12-15 #420)이 끼어들지 않는다.
         view = await answering.update_answer(s, mine, body=body, is_private=is_private, now=T0 - US)
     assert isinstance(view, answering.AnswerView)
     assert (view.body, view.is_private) == after

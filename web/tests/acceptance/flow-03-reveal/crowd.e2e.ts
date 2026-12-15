@@ -27,6 +27,9 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
+/** 누름 영역 48px(규칙 그대로). 소수점 자리 레이아웃에서 48px 요소의 상자가 47.99993… 으로 읽히는 것만 받는다(1/100px 아래 오차) */
+const TAP_MIN = 48 - 0.01;
+
 /** n명 시즌의 얼굴 장식 명단 닉네임(나 포함) */
 const rosterOf = (n: number, withMe = true) =>
   [...(withMe ? [ME] : []), ...CROWD.slice(0, n - (withMe ? 1 : 0))] as const;
@@ -106,8 +109,8 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     await expect(sign).not.toContainText("외");
     await expect(page.getByText(OLD_SIGN)).toHaveCount(0);
     const box = await sign.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(48);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
+    expect(box?.width ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
   });
 
   // #309: 마당 팻말이 정말 보인다(뷰포트 안, 장면 조상에 잘리지 않음, 글 위 점에서 elementFromPoint가 팻말을 돌려줌).

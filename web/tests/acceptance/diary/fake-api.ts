@@ -252,18 +252,16 @@ export class FakeApi {
   }
 
   /**
-   * answers 계약 hide_problem: 공개, 혼자 시즌 아님, 지운 시즌 아님, 보이는 답, 다른 보이는 답 0개.
+   * answers 계약 hide_problem(12-15 #420): 혼자 시즌 아님, 지운 시즌 아님, 보이는 답, 다른 보이는 답 0개. 공개 여부는 보지 않는다.
    * 보이는 답 = 보이는 질문(question_state "visible")의 나만 보는 답이 아닌 답(answers 계약 #280, diary 계약 #322). 닫힌 시즌은 들지 않는다.
    */
   private hideProblem(s: StoredSeason, a: DiaryAnswer): string | null {
-    const revealed = this.now() >= Date.parse(s.reveal_at);
     const visible = (x: DiaryAnswer) =>
       x.question_state === "visible" && !x.is_private;
     const otherVisible = s.answers.filter(
       (x) => x.id !== a.id && visible(x),
     ).length;
-    return revealed &&
-      !s.is_solo &&
+    return !s.is_solo &&
       !s.is_deleted &&
       visible(a) &&
       otherVisible === 0
