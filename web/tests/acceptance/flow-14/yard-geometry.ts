@@ -110,12 +110,14 @@ export async function measureYard(page: Page): Promise<YardLandmarks | string> {
 
 /** 마당이 그려질 때까지 기다렸다가 잰다 */
 export async function yardLandmarks(page: Page): Promise<YardLandmarks> {
-	let last: YardLandmarks | string = '';
+	let found: YardLandmarks | null = null;
 	await expect
 		.poll(
 			async () => {
-				last = await measureYard(page);
-				return typeof last === 'string' ? last : null;
+				const m = await measureYard(page);
+				if (typeof m === 'string') return m;
+				found = m;
+				return null;
 			},
 			{
 				timeout: 5_000,
@@ -123,7 +125,8 @@ export async function yardLandmarks(page: Page): Promise<YardLandmarks> {
 			}
 		)
 		.toBeNull();
-	return last as YardLandmarks;
+	if (found === null) throw new Error('마당을 재지 못했다');
+	return found;
 }
 
 export interface TailPixels {
