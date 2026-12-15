@@ -12,8 +12,9 @@
   - 칩 접근 이름은 지금 이름(", 내 답 고치기")을 그대로 쓴다.
   - 계약 변경 없음. server/ 변경 없음. DB 변경 없음.
 - **남은 일**:
-  - flows 07 95줄 "지금 구현은 글자만이다"와 17 C-401a 상태 갱신(planner).
-  - 데모 모의 장면(`web/src/mocks`)에 닫힌 시즌 × 나만 보는 답만 있는 사람이 없다(닫힌 모의 시즌 `J01N-BBBB`는 질문마다 내 답이 있음). 필요하면 후속.
-  - QA(qa-reviewer), 초안 PR, `acceptance-change` 라벨.
+  - 후속 #426(닫힌 시즌 보이는 답 글쓰기: 쓰던 글 대신 내 답, 아래 줄·닫기 문구, 읽기 전용 모양 대표 확인, needs-owner), #427(닫힌 시즌 사람별 넘겨보기 내 빈 장 문구), #428(데모 모의 장면).
+  - PR ready 뒤 CI, 대표 머지 승인.
+- **flows 맞춤**(planner, b6e055d): 07 95·97줄, 17 C-401a 풀림, 03 76줄 새 줄(닫힌 시즌 보이는 답 고치기, 대표 확인 전). `docs/architecture/web-client-ui.md` PaperWriter 줄에 닫힌 시즌 예외(PM).
+- **QA**(qa-reviewer, 12-15): 통과. lint·check 0 오류, test 808 통과, closed-season 64 통과, 관련 기존 폴더 304 통과, acceptance diff 0줄, CI 목록 두 곳 확인. 수동 뮤테이션 7개 모두 잡힘. 반증: 열린 시즌 "쓰기" 유지, 공개 답이 있는 함께한 사람에게 "저장"만 남지 않음, 닫힌 시즌 POST·보이는 답 PATCH 길 막힘(글쓰기를 연 채 시즌이 닫히면 서버 409, 범위 밖). 권고는 후속 #426 #427 #428로 뺐다.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/answer/ReadSheet.svelte`, `web/tests/acceptance/closed-season/README.md`.
