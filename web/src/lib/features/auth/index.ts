@@ -34,6 +34,7 @@ export {
 	readKakaoParams,
 	setKakaoHandoff,
 	takeKakaoRootHandoff,
-	takeKakaoHandoff
+	takeKakaoHandoff,
+	takeKakaoLoginHandoff
 } from './kakao';
 export type { KakaoAction, KakaoLoginOutcome, KakaoParams, KakaoReturnInfo } from './kakao';

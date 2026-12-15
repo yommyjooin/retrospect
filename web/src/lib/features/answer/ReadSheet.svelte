@@ -9,6 +9,7 @@
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 사람별 넘겨보기(onperson). 맨 아래 초대 링크(로그인한 사람).
   - 함께하지 않은 사람: [질문]은 맨 위 한 줄 + 질문 줄("{질문}, 쓰기"만, 펼침·답 카드 없음), 공개일 질문 카드는 문장만.
     [함께한 사람]은 한 줄 + 초대 링크. 답 목록을 받아도(계약 위반) 그리지 않는다(canRead가 false면 answers를 보지 않는다).
+  - 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 [질문] 칸, 맨 위 한 줄 바로 아래. 누르면 여는 쪽이 로그인 시트를 연다(onlogin).
   - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
 -->
 <script lang="ts">
@@ -48,6 +49,8 @@
 		oninvite: () => void;
 		/** 공개일 연출 다시 보기(읽는 사람만, 맨 아래) */
 		onreplay?: () => void;
+		/** 로그인 링크 "이미 답을 남겼다면 로그인"(함께하지 않은 로그인 전 사람만, #262). 없으면 링크를 그리지 않는다 */
+		onlogin?: () => void;
 	};
 
 	let {
@@ -66,7 +69,8 @@
 		onperson,
 		oncard,
 		oninvite,
-		onreplay
+		onreplay,
+		onlogin
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -181,6 +185,9 @@
 		{#if tab === 'questions'}
 			{#if !canRead}
 				<p class="lead">{messages.outsiderLead}</p>
+				{#if onlogin}
+					<button type="button" class="tlink" aria-label={messages.loginLinkLabel} onclick={onlogin}>{messages.loginLink}</button>
+				{/if}
 				<ul class="rows">
 					{#each before as q (q.id)}
 						<li>
@@ -275,6 +282,20 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 		margin-bottom: 8px;
+	}
+	/* 글자 링크(밑줄, 버튼 모양 아님). 누르는 칸은 48px */
+	.tlink {
+		display: inline-flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--tx-sub);
+		font: var(--t-body);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
 	}
 	.rows {
 		list-style: none;

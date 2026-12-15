@@ -62,6 +62,9 @@ export const messages = {
 	/** 공개일 질문 카드 머리·글쓰기 표시(3-4·6-3, 자리 문구) */
 	revealQuestion: '공개일 질문',
 	/** 함께하지 않은 사람의 질문만 시트 맨 위 한 줄(3-7, 자리 문구) */
+	/** 공개 후 읽기 시트의 로그인 링크(docs/content/season-tab-copy.md 6-B·8-A) */
+	loginLink: '이미 답을 남겼다면 로그인',
+	loginLinkLabel: '이미 답을 남겼다면 로그인, 로그인 시트 열기',
 	outsiderLead: '답을 하나 남기면 모두의 답을 읽을 수 있어요.',
 	/** 읽기 시트 [질문] 칸을 불러오지 못함(Q7-19, 한 줄은 자리 문구 content-writer) */
 	answersFailed: '답을 불러오지 못했어요.',
