@@ -121,8 +121,12 @@
 		if (busy || getWait) return;
 		busy = true;
 		getError = '';
-		const res = await requestDeleteCode();
-		busy = false;
+		let res: Awaited<ReturnType<typeof requestDeleteCode>>;
+		try {
+			res = await requestDeleteCode();
+		} finally {
+			busy = false;
+		}
 		if (!alive && res.kind !== 'unauthorized') return;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
@@ -221,9 +225,13 @@
 		notDeleted = false;
 		confirmFailed = false;
 		confirming = true;
-		const res = await confirmDelete(code);
-		confirming = false;
-		busy = false;
+		let res: Awaited<ReturnType<typeof confirmDelete>>;
+		try {
+			res = await confirmDelete(code);
+		} finally {
+			confirming = false;
+			busy = false;
+		}
 		if (res.kind !== 'deleted' && quitAfterConfirm) {
 			quitAfterConfirm = false;
 			stopTimers();
@@ -259,8 +267,12 @@
 		notDeleted = false;
 		canConfirmAgain = false;
 		confirmFailed = false;
-		const res = await requestDeleteCode();
-		busy = false;
+		let res: Awaited<ReturnType<typeof requestDeleteCode>>;
+		try {
+			res = await requestDeleteCode();
+		} finally {
+			busy = false;
+		}
 		if (!alive && res.kind !== 'unauthorized') return;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
@@ -331,9 +343,12 @@
 				<button type="button" class="btn line" onclick={quit}>{m.giveUp}</button>
 			{/if}
 		</div>
-	{:else if view === 'code' && preview && preview.maskedPhone !== null}
+	{:else if view === 'code' && preview}
 		<ScreenHead title={m.codeTitle} />
-		<p class="lead">{unsent ? m.notSent(preview.maskedPhone) : m.sentTo(preview.maskedPhone)}</p>
+		<!-- 가린 번호가 계약 모양이 아니면 번호가 든 문장을 빼고 칸은 연다(#399) -->
+		{#if preview.maskedPhone !== null}
+			<p class="lead">{unsent ? m.notSent(preview.maskedPhone) : m.sentTo(preview.maskedPhone)}</p>
+		{/if}
 		<Field
 			label={m.codeLabel}
 			inputmode="numeric"

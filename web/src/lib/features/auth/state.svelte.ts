@@ -130,13 +130,27 @@ export function markNickname(nickname: string): void {
 	auth.nickname = nickname;
 }
 
+/** 로그아웃 요청 시간 제한(다른 요청과 같은 20초, frontend.md "서버 오류·20초 시간 초과") */
+export const LOGOUT_TIMEOUT_MS = 20_000;
+
 /**
  * 로그아웃(#338): 서버 세션을 끝내고(`POST /auth/logout`) 이 기기의 쓰던 글을 지운다(D-8).
- * 204와 401(이미 끝난 세션)은 끝난 것으로 본다. 끊김은 'offline', 5xx·그 밖은 'failed': 쿠키가 남을 수 있어 로컬 상태를 지우지 않는다.
+ * 204와 401(이미 끝난 세션)은 끝난 것으로 본다. 끊김은 'offline', 5xx·20초 시간 초과·그 밖은 'failed': 쿠키가 남을 수 있어 로컬 상태를 지우지 않는다.
  */
 export async function logout(): Promise<'done' | 'offline' | 'failed'> {
 	const api = await startSession();
-	const res = await send(api, 'POST', '/auth/logout');
+	const controller = new AbortController();
+	const timer = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT_MS);
+	let res: Awaited<ReturnType<typeof send>>;
+	try {
+		res = await send(api, 'POST', '/auth/logout', { signal: controller.signal });
+	} catch (error) {
+		// 시간 초과는 5xx와 같다(#399): 시트에 머물고 로컬 상태를 지우지 않는다
+		if (controller.signal.aborted) return 'failed';
+		throw error;
+	} finally {
+		clearTimeout(timer);
+	}
 	if (!res.ok && res.status !== 401) return res.status === 0 ? 'offline' : 'failed';
 	await markSessionEnded();
 	return 'done';
