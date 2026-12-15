@@ -357,7 +357,7 @@ jobs:
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
-          for f in principles private sheet write yard; do
+          for f in principles private sheet write yard head-share; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           for f in outsider principles read-sheet write yard; do

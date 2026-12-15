@@ -7,6 +7,19 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { NEW_CODE, copiedTexts, installApi, type FakeApi } from './fake-api';
 import { createButton, inviteSheet, manageButton, shareButton, toStep4 } from './helpers';
+import {
+	awaitNotice,
+	deviceCopies,
+	deviceShareCalls,
+	distinct,
+	fakeShareDevice,
+	mostAtOnce,
+	settleShare,
+	visibleNotices,
+	watchNotices,
+	type DeviceClipboard,
+	type DeviceShare
+} from './share-device';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -302,5 +315,211 @@ test.describe('share without a device share sheet', () => {
 		const linkFailure = await nextNotice(page, before2);
 		expect(failure).toBe(linkFailure);
 		expect(failure).not.toMatch(/복사했/);
+	});
+});
+
+// 공유 결과 표(#357): 복사 대체, 거절 뒤 복사, 열린 동안 다시 누름, 결과마다 토스트 많아야 하나.
+// 기기는 share-device.ts의 fakeShareDevice로 갈아 끼운다(클립보드 API와 복사 대체를 따로 막을 수 있다).
+const LINK_COPIED = '링크를 복사했어요';
+const COPY_FAILED = /^복사하지 못했어요\.\s*길게 눌러 직접 복사해 주세요\.$/;
+
+/** 시즌 주인 마당 머리 → 초대 시트(가짜 기기를 먼저 심는다) */
+async function ownerSheetWith(page: Page, share: DeviceShare, clipboard: DeviceClipboard) {
+	const api = await installApi(page, { loggedIn: true, seasons: [{}] });
+	await fakeShareDevice(page, share, clipboard);
+	const sheet = await sheetFromYardHead(page, api);
+	return { api, sheet };
+}
+
+/** 같은 기기 조건에서 링크 "복사"를 눌렀을 때의 토스트와 복사된 글(새로 연 페이지에서 잰다) */
+async function linkCopyResult(page: Page, api: FakeApi): Promise<{ toast: string; copied: string[] }> {
+	await page.reload();
+	const sheet = await sheetFromYardHead(page, api);
+	const before = await visibleNotices(page);
+	await linkCopyIn(sheet).click();
+	const toast = await awaitNotice(page, before);
+	return {
+		toast,
+		copied: (await deviceCopies(page)).map((c) => c.text.trim())
+	};
+}
+
+test.describe('share result table in the invite sheet: copied (#357)', () => {
+	const cases: {
+		id: string;
+		share: DeviceShare;
+		clipboard: DeviceClipboard;
+		via: 'api' | 'fallback';
+	}[] = [
+		{
+			id: 'no-share-sheet-clipboard-api-refused-fallback',
+			share: 'none',
+			clipboard: 'apiBlocked',
+			via: 'fallback'
+		},
+		{
+			id: 'no-share-sheet-clipboard-api-missing-fallback',
+			share: 'none',
+			clipboard: 'apiMissing',
+			via: 'fallback'
+		},
+		{
+			id: 'share-refused-not-allowed-clipboard-api',
+			share: 'notAllowed',
+			clipboard: 'api',
+			via: 'api'
+		},
+		{
+			id: 'share-refused-not-allowed-fallback',
+			share: 'notAllowed',
+			clipboard: 'apiBlocked',
+			via: 'fallback'
+		}
+	];
+	for (const c of cases) {
+		test(`share_copies_the_address_and_shows_the_same_toast_as_link_copy__${c.id}`, async ({ page }) => {
+			const errors = collectPageErrors(page);
+			const { api, sheet } = await ownerSheetWith(page, c.share, c.clipboard);
+			const url = inviteUrlRe(api.season.invite_code);
+			const before = await visibleNotices(page);
+			await shareInSheet(sheet).click();
+			const toast = await awaitNotice(page, before);
+			expect(toast).toBe(LINK_COPIED);
+			const seen = await watchNotices(page, before, 1500);
+			expect(distinct(seen)).toEqual([LINK_COPIED]);
+			expect(mostAtOnce(seen)).toBe(1);
+			const copies = await deviceCopies(page);
+			expect(copies).toHaveLength(1);
+			expect(copies[0]?.via).toBe(c.via);
+			expect((copies[0]?.text ?? '').trim()).toMatch(url);
+			expect(await deviceShareCalls(page)).toHaveLength(c.share === 'none' ? 0 : 1);
+			await expect(sheet).toBeVisible();
+			await expect(shareInSheet(sheet)).toBeVisible();
+			expect(errors).toEqual([]);
+
+			// 같은 기기 조건에서 링크 "복사"와 결과가 같다: 같은 주소, 같은 토스트
+			const link = await linkCopyResult(page, api);
+			expect(link.toast).toBe(toast);
+			expect(link.copied).toHaveLength(1);
+			expect(link.copied[0] ?? '').toMatch(url);
+		});
+	}
+});
+
+test.describe('share result table in the invite sheet: failed (#357)', () => {
+	for (const [id, share] of [
+		['no-share-sheet', 'none'],
+		['share-refused-not-allowed', 'notAllowed']
+	] as const) {
+		test(`when_share_and_both_copies_fail_one_copy_failed_toast_shows_and_the_sheet_stays__${id}`, async ({ page }) => {
+			const errors = collectPageErrors(page);
+			const { api, sheet } = await ownerSheetWith(page, share, 'fail');
+			const before = await visibleNotices(page);
+			await shareInSheet(sheet).click();
+			const toast = await awaitNotice(page, before);
+			expect(toast).toMatch(COPY_FAILED);
+			const seen = await watchNotices(page, before, 1500);
+			expect(distinct(seen)).toEqual([toast]);
+			expect(mostAtOnce(seen)).toBe(1);
+			expect(await deviceCopies(page)).toEqual([]);
+			expect(await deviceShareCalls(page)).toHaveLength(share === 'none' ? 0 : 1);
+			await expect(sheet).toBeVisible();
+			await expect(shareInSheet(sheet)).toBeVisible();
+			expect(errors).toEqual([]);
+
+			// 같은 조건의 링크 "복사"와 같은 문장
+			await page.reload();
+			const sheet2 = await sheetFromYardHead(page, api);
+			const before2 = await visibleNotices(page);
+			await linkCopyIn(sheet2).click();
+			expect(await awaitNotice(page, before2)).toBe(toast);
+		});
+	}
+
+	test('copy_failed_says_long_press_so_the_link_address_text_can_be_selected', async ({ page }) => {
+		const { api, sheet } = await ownerSheetWith(page, 'none', 'fail');
+		const code = api.season.invite_code;
+		// 링크 상자의 주소 글자(글 또는 읽기 전용 칸). 그 글자와 조상이 user-select: none이 아니다
+		const selectable = await sheet.evaluate((root, code) => {
+			const hasCode = (t: string) => t.includes(`/i/${code}`);
+			let target: Element | null = null;
+			for (const el of Array.from(root.querySelectorAll('input, textarea'))) {
+				if (hasCode((el as HTMLInputElement).value ?? '')) target = el;
+			}
+			if (!target) {
+				const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+				for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+					if (hasCode(n.textContent ?? '')) {
+						target = n.parentElement;
+						break;
+					}
+				}
+			}
+			if (!target) return 'no address text';
+			for (let el: Element | null = target; el && el !== root.parentElement; el = el.parentElement) {
+				const st = getComputedStyle(el);
+				const us = st.userSelect || st.getPropertyValue('-webkit-user-select');
+				if (us === 'none') return `user-select none on ${el.tagName}`;
+			}
+			return 'ok';
+		}, code);
+		expect(selectable).toBe('ok');
+	});
+});
+
+test.describe('share result table in the invite sheet: cancelled and pressing again (#357)', () => {
+	test('cancelled_shows_no_toast_and_does_not_fall_back_to_copy_even_when_copy_would_work', async ({ page }) => {
+		const { sheet } = await ownerSheetWith(page, 'abort', 'api');
+		const before = await visibleNotices(page);
+		await shareInSheet(sheet).click();
+		await expect.poll(async () => (await deviceShareCalls(page)).length).toBe(1);
+		const seen = await watchNotices(page, before, 1500);
+		expect(distinct(seen)).toEqual([]);
+		expect(await deviceCopies(page)).toEqual([]);
+		await expect(sheet).toBeVisible();
+	});
+
+	for (const how of ['resolve', 'abort', 'notAllowed'] as const) {
+		test(`second_press_while_the_share_sheet_is_open_is_ignored_without_a_false_failure_toast_then_settles_${how}`, async ({
+			page
+		}) => {
+			const errors = collectPageErrors(page);
+			const { sheet } = await ownerSheetWith(page, 'pending', 'api');
+			const share = shareInSheet(sheet);
+			const before = await visibleNotices(page);
+			await share.click();
+			await expect.poll(async () => (await deviceShareCalls(page)).length).toBe(1);
+			// 버튼이 잠겼으면 눌러도 아무 일이 없어야 하고, 잠기지 않았어도 무시해야 한다
+			await share.click({ force: true, timeout: 2000 }).catch(() => undefined);
+			await share.click({ force: true, timeout: 2000 }).catch(() => undefined);
+			const whileOpen = await watchNotices(page, before, 1000);
+			expect(distinct(whileOpen)).toEqual([]);
+			expect(await deviceShareCalls(page)).toHaveLength(1);
+			expect(await deviceCopies(page)).toEqual([]);
+
+			await settleShare(page, how);
+			const after = await watchNotices(page, before, 1500);
+			if (how === 'notAllowed') {
+				expect(distinct(after)).toEqual([LINK_COPIED]);
+				expect(await deviceCopies(page)).toHaveLength(1);
+			} else {
+				expect(distinct(after)).toEqual([]);
+				expect(await deviceCopies(page)).toEqual([]);
+			}
+			expect(await deviceShareCalls(page)).toHaveLength(1);
+			await expect(sheet).toBeVisible();
+			expect(errors).toEqual([]);
+		});
+	}
+
+	test('share_button_works_again_after_the_result', async ({ page }) => {
+		const { sheet } = await ownerSheetWith(page, 'pending', 'api');
+		const share = shareInSheet(sheet);
+		await share.click();
+		await expect.poll(async () => (await deviceShareCalls(page)).length).toBe(1);
+		await settleShare(page, 'abort');
+		await expect(share).toBeEnabled();
+		await share.click();
+		await expect.poll(async () => (await deviceShareCalls(page)).length).toBe(2);
 	});
 });
