@@ -403,6 +403,10 @@ jobs:
           for f in login-row logout delete-back-name logout-timeout masked-phone; do
             grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 더보기 가린 번호 스크린리더 이름(#400)
+          for f in sr-name; do
+            grep -q "acceptance/more-linked-login/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"

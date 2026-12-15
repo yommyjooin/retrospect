@@ -9,3 +9,17 @@ export function formatMaskedPhone(server: string | null | undefined, mask: strin
 	const a = SERVER.exec(server);
 	return a ? `0${a[1]}-${mask.repeat(4)}-${a[2]}` : null;
 }
+
+const KO_DIGITS = ['공', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'];
+
+/** 숫자 글자를 한 자리씩 한글 이름으로("5678" → "오육칠팔", 0은 "공"). 숫자가 아닌 글자는 건너뛴다 */
+export function spellDigits(digits: string): string {
+	return [...digits].map((c) => KO_DIGITS[Number(c)] ?? '').join('');
+}
+
+/** 서버가 준 가린 번호에서 스크린리더 이름 재료를 뽑는다: 앞 세 자리("010")와 끝 네 자리. 모양이 안 맞으면 null(이름도 만들지 않는다, #400) */
+export function maskedPhoneParts(server: string | null | undefined): { front: string; last: string } | null {
+	if (typeof server !== 'string') return null;
+	const a = SERVER.exec(server);
+	return a?.[1] && a[2] ? { front: `0${a[1]}`, last: a[2] } : null;
+}
