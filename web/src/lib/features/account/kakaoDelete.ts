@@ -94,10 +94,3 @@ export function takeDeleteHandoff(): KakaoDeleteOutcome | null {
 	handoff = null;
 	return o;
 }
-
-/** 더보기 "연결된 로그인" 줄 값(flows 12절): 번호 계정은 서버가 준 가린 번호, 카카오 계정은 "카카오 계정". 회원번호는 보이지 않는다 */
-export function linkedLoginLabel(user: { loginMethod: 'phone' | 'kakao' | null; maskedPhone: string | null }, kakaoLabel: string): string | null {
-	if (user.loginMethod === 'kakao') return kakaoLabel;
-	if (user.loginMethod === 'phone') return user.maskedPhone;
-	return null;
-}
