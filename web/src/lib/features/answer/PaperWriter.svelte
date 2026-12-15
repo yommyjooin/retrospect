@@ -175,7 +175,7 @@
 	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
 	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
-		<textarea bind:this={area} value={body} {oninput} readonly={closed} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
+		<textarea bind:this={area} value={closed ? initialBody : body} {oninput} readonly={closed} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
 		{#if body === '' && !closed}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
 	{#if mode === 'private'}
