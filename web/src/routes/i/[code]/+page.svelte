@@ -214,11 +214,17 @@
 			const participants = summary.kind === 'ok' && summary.value.isOwner ? summary.value.participants : [];
 			const y = ownerYard(own.season, participants);
 			season = y.season;
-			viewer = y.viewer;
-			myAnswers = [];
+			// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답 고치기"다(#424)
+			const sv = summary.kind === 'ok' ? summary.value : null;
+			viewer = sv
+				? { ...y.viewer, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen, ornamentRoster: sv.ornamentRoster }
+				: y.viewer;
+			const mineList = sv ? await loadMyAnswers(own.season.code) : [];
+			myAnswers = mineList ?? [];
+			answersState = mineList === null ? 'failed' : 'ready';
 			entered = y.season.code;
 			owner = { visibility: own.season.visibility };
-			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: false });
+			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0 });
 			view = 'yard';
 			return;
 		}
@@ -361,12 +367,15 @@
 	let failedBand = $state(false);
 	let busy = $state(false);
 
+	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
+	const solo = $derived(owner?.visibility === 'private');
+
 	async function prepareWriter(questionId: string): Promise<WriterInit | null> {
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
 		const own = myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const draft = await (await drafts()).load({ code: season.code, questionId });
-		return { question, body: draft?.body ?? own?.body ?? '', mine: own, mode: writerModeOf(own) };
+		return { question, body: draft?.body ?? own?.body ?? '', mine: own, mode: solo && own ? 'edit' : writerModeOf(own) };
 	}
 
 	async function openWriter(q: SeasonQuestion) {
@@ -795,6 +804,7 @@
 				onleaveagain={(body: string) =>
 					void act(writer?.mine ? { kind: 'leave_again', answerId: writer.mine.id, body } : null)}
 				onnotice={notice}
+				noSwitch={solo}
 				{revealed}
 			/>
 		{/key}
