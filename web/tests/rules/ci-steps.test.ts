@@ -77,6 +77,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
+		expect(e2e).toContain('acceptance/account-delete/give-up.e2e.ts');
 		// 닉네임 바꾸기(#283) 아홉 파일
 		const nick = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/nickname-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(nick?.[1]?.split(' ').sort()).toEqual([
