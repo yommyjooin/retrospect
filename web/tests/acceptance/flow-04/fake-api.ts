@@ -433,7 +433,8 @@ export class FakeApi {
 		const body = (call.body ?? {}) as Record<string, unknown>;
 		switch (key) {
 			case 'GET /auth/me':
-				return { status: 200, body: { user: { id: this.userId, phone: '010-****-5678' } } };
+				// user.phone은 계약 모양 mask_phone(e164)(auth.md "계정 모양"). #399: 모양이 다른 값은 화면이 보이지 않는다
+				return { status: 200, body: { user: { id: this.userId, phone: '+8210****5678' } } };
 			case 'POST /auth/logout':
 				this.loggedIn = false;
 				return { status: 204, headers: { 'set-cookie': CLEAR_COOKIE } };
@@ -446,7 +447,7 @@ export class FakeApi {
 					status: 200,
 					body: {
 						expires_at: new Date(this.now() + 30 * 86_400_000).toISOString(),
-						user: { id: this.userId, phone: '010-****-5678' },
+						user: { id: this.userId, phone: '+8210****5678' },
 						is_new_user: this.isNewUser
 					},
 					headers: {

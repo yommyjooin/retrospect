@@ -379,8 +379,8 @@ jobs:
           for f in cards states entries closed; do
             grep -q "acceptance/flow-14/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 다이어리(#281, 질문 상태·닫힌 시즌 #360)
-          for f in entry list actions refusals principles question-state closed-save; do
+          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397)
+          for f in entry list actions refusals principles question-state closed-save closed-writer; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 공개 후 읽기 시트의 로그인 링크(#262), 남기기 → 카카오(#402)
@@ -394,12 +394,13 @@ jobs:
           grep -q 'acceptance/account-delete/look.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/otp-zero.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/give-up.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/account-delete/give-up-history.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 닉네임 바꾸기(#283)
           for f in a11y branches change-screen history-and-refresh leave more retry-timeout sheet undo; do
             grep -q "acceptance/nickname-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338)
-          for f in login-row logout delete-back-name; do
+          # 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338), 로그아웃 시간 제한·가린 번호(#399)
+          for f in login-row logout delete-back-name logout-timeout masked-phone; do
             grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 클라이언트 보고(#193)
