@@ -73,7 +73,7 @@
 	const isDigit = (ch: string) => ch >= '0' && ch <= '9';
 
 	const titles: Record<Step, string> = $derived({
-		intro: purpose === 'create' ? messages.createLoginTitle : messages.loginTitle,
+		intro: purpose === 'create' ? messages.createLoginTitle : purpose === 'login' ? messages.plainLoginTitle : messages.loginTitle,
 		phone: messages.phoneTitle,
 		otp: messages.otpTitle,
 		nickname: messages.nicknameTitle
@@ -493,7 +493,7 @@
 <Sheet title={titles[step]} size={step === 'intro' ? 'base' : 'full'} {onclose} lead={step === 'otp' ? otpBack : undefined}>
 	<div class="steps" bind:this={body}>
 		{#if step === 'intro'}
-			<p class="lead">{purpose === 'create' ? messages.createLoginLine : messages.loginLine}</p>
+			<p class="lead">{purpose === 'create' ? messages.createLoginLine : purpose === 'login' ? messages.plainLoginLine : messages.loginLine}</p>
 			{#if kakao}
 				<!-- C-30a: 두 계정 안내 한 줄. 자리는 designer가 정한다(지금은 상황 문구 아래) -->
 				<p class="note">{messages.loginOneMethod}</p>

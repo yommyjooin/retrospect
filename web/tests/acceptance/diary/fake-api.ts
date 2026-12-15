@@ -1,7 +1,8 @@
 // 다이어리 인수 테스트의 가짜 API(이슈 #281). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
 // 흐름 04 fake-api.ts(#171)의 방식을 본떠 새로 썼다(다른 폴더 파일은 고치지 않고 import하지도 않는다).
 // 계약: docs/architecture/contracts/diary.md(GET /me/diary, DiarySeason, DiaryAnswer, 페이지 나누기, "화면이 셀 수 있는 것",
-// #322 "질문 상태와 닫힌 시즌": question_state, is_closed), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과 #280 ⑤a season_closed,
+// #322 "질문 상태와 닫힌 시즌": question_state, is_closed), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과
+// #353 ⑤a question_deleted·question_archived, ⑤b season_closed("PATCH 검사 순서 표"),
 // DELETE /answers/{answer_id}, hide_problem(보이는 답 = 보이는 질문의 나만 보는 답 아닌 답), private_change_problem, AnswerItem,
 // GET /invites/{code}/summary·answers), seasons.md(InviteSeason), auth.md("웹 세션": X-Client·Origin, 401).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
@@ -135,8 +136,17 @@ const PUBLIC_ROUTES = new Set([
 ]);
 const DAY = 86_400_000;
 
+/** 가짜 API가 실제로 준 응답(덮는 함수의 응답 포함). 테스트가 거절 코드를 받았는지 직접 본다 */
+export interface Sent {
+  key: string;
+  status: number;
+  /** 본문의 error 값(없으면 undefined) */
+  error: string | undefined;
+}
+
 export class FakeApi {
   readonly calls: Call[] = [];
+  readonly sent: Sent[] = [];
   readonly overrides = new Map<string, Override>();
   loggedIn: boolean;
   readonly userId = randomUUID();
@@ -323,8 +333,22 @@ export class FakeApi {
     }
     const { s, a } = found;
     if (s.is_deleted) return { status: 409, body: { error: "season_deleted" } };
-    // ⑤a(answers 계약 #280): 닫힌 시즌에서 body 키가 있거나 is_private false면 막는다. {is_private: true}만은 받는다
-    if (s.is_closed && (hasBody || b["is_private"] === false)) {
+    // ⑤a(answers 계약 #353, Q-322b): 지운 질문은 요청 키와 상관없이, 보관한 질문은 body 키나 is_private false면 막는다
+    if (a.question_state === "deleted") {
+      return { status: 409, body: { error: "question_deleted" } };
+    }
+    if (
+      a.question_state === "archived" &&
+      (hasBody || b["is_private"] === false)
+    ) {
+      return { status: 409, body: { error: "question_archived" } };
+    }
+    // ⑤b(answers 계약 #353, Q-322c): 닫힌 시즌에서 is_private false, 또는 지금 보이는 답의 body만 고치기를 막는다.
+    // 나만 보는 답의 {body}(저장), {is_private: true}, {body, is_private: true}는 받는다
+    if (
+      s.is_closed &&
+      (b["is_private"] === false || (hasBody && !hasPrivate && !a.is_private))
+    ) {
       return { status: 409, body: { error: "season_closed" } };
     }
     if (hasPrivate && s.is_solo && b["is_private"] !== a.is_private) {
@@ -545,6 +569,15 @@ export async function installApi(
     const reply =
       (override ? await override(call, api) : undefined) ??
       api.defaultReply(call);
+    const replyError =
+      typeof reply.body === "object" && reply.body !== null
+        ? (reply.body as Record<string, unknown>)["error"]
+        : undefined;
+    api.sent.push({
+      key: routeKey(call.method, call.path),
+      status: reply.abort ? 0 : reply.status,
+      error: typeof replyError === "string" ? replyError : undefined,
+    });
     if (reply.delayMs) await new Promise((r) => setTimeout(r, reply.delayMs));
     if (reply.abort) {
       await route.abort("internetdisconnected");

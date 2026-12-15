@@ -4,6 +4,8 @@
   - 동작: ⋯ → 동작 시트 → 고치기(같은 종이 글쓰기) / 나만 보기(확인 시트) / 다시 남기기(확인 없음) / 지우기(확인 시트).
     공개 후 마지막 보이는 답의 나만 보기·지우기는 시트 없이 토스트(화면이 센다). 서버 거절(409·404)은 토스트 + 목록 다시 불러오기.
     연 채 시즌이 닫혀 409 season_closed도 같다("이 시즌은 닫혔어요.", #360).
+    연 채 질문이 보관·지워져 409 question_archived·question_deleted도 같다("이 질문은 이제 없어요.", #385). 글쓰기에서 받으면 글쓰기와 글을 남기고 문장만 보인다.
+    닫힌 시즌의 나만 보는 답은 고치기(글쓰기 머리 "저장")가 된다(Q-322c, #385).
     일반 실패는 시트에 머문다(다시 남기기는 토스트).
   - 묶음 머리 꼬리표: 지운 시즌이면 "지운 시즌"만, 아니고 닫혔으면 "닫힘"(Q-322a, #360).
   - 남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다.
@@ -27,6 +29,7 @@
 		mergeSeasons,
 		patchAnswer,
 		refusalText,
+		isQuestionGone,
 		removeAnswer,
 		rowsOf,
 		seasonTag,
@@ -176,6 +179,11 @@
 	// --- 요청 결과 ---
 	/** 서버가 받지 않는 요청: 열린 것을 닫고 토스트 + 목록 다시 불러오기(분기표 3) */
 	function refused(code: Parameters<typeof refusalText>[0]) {
+		// 글쓰기에서 질문이 없어졌다: 글쓰기와 글을 남기고 문장만 보인다(flows 3). 확인 시트에서 온 것은 아래대로
+		if (isQuestionGone(code) && writerOpen && !overlay) {
+			say(refusalText(code));
+			return;
+		}
 		closeOverlay();
 		closeWriter();
 		say(refusalText(code));

@@ -72,11 +72,13 @@ describe('rowsOf by question state and closed season (#360)', () => {
 		expect(rowsOf(season('a', []), withState(ans('1'), 'deleted'))).toEqual(['delete']);
 		expect(rowsOf(season('a', []), withState(ans('1', true), 'deleted'))).toEqual(['delete']);
 	});
-	it('closed season: no edit, no leave again, private and delete stay', () => {
+	it('closed season: edit only for a private answer (Q-322c), no leave again', () => {
 		const closed = season('a', [], { isClosed: true });
 		expect(rowsOf(closed, ans('1'))).toEqual(['private', 'delete']);
-		expect(rowsOf(closed, ans('1', true))).toEqual(['delete']);
+		expect(rowsOf(closed, ans('1', true))).toEqual(['edit', 'delete']);
+		expect(rowsOf(closed, withState(ans('1', true), 'archived'))).toEqual(['delete']);
 		expect(rowsOf(season('a', [], { isClosed: true, isSolo: true }), ans('1'))).toEqual(['delete']);
+		expect(rowsOf(season('a', [], { isClosed: true, isSolo: true }), ans('1', true))).toEqual(['edit', 'delete']);
 		expect(rowsOf(season('a', [], { isClosed: true, isDeleted: true }), ans('1'))).toEqual(['delete']);
 	});
 });

@@ -40,6 +40,8 @@ export interface InviteSeason {
 	readonly peopleCount: number;
 	/** 시즌 주인 닉네임(계약 seasons InviteSeason.owner_nickname, #99). 주인이 없거나 닉네임이 없으면 null. 초대 말풍선 말하는 이 줄이 쓴다(#188) */
 	readonly ownerNickname: string | null;
+	/** 닫힌 시즌(계약 seasons InviteSeason.closed, #280). 함께하지 않은 사람은 새로 남길 수 없다 */
+	readonly closed: boolean;
 }
 
 export interface SeasonParticipant {
@@ -109,6 +111,7 @@ function toSeason(w: InviteSeasonWire): InviteSeason {
 		revealAt: w.reveal_at,
 		peopleCount: Math.max(0, Math.floor(w.people_count)),
 		ownerNickname: w.owner_nickname ?? null,
+		closed: w.closed === true,
 		questions: w.questions
 			.filter(hasText)
 			.sort((a, b) => a.position - b.position)
