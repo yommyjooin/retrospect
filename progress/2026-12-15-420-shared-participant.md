@@ -1,3 +1,11 @@
+# 2026-12-15 #420 PM 핸드오프 (계약 단계 전)
+
+- **한 일**: `/feature` 0–0.5단계. 이슈 #420, 브랜치 `feat/420-shared-participant`(작업 폴더 `../retrospect-420`), planner 요구사항 v2 + flows 반영(3d01f16, 93b8409). 계약·코드는 아직 그대로다.
+- **결정**: 대표 결정 원문은 #420 댓글과 `shared-participant.md` 머리 표. 12-15 "지우기도 막음." → 공개 전에도 마지막 보이는 답의 나만 보기·지우기 거절(계정 삭제는 막지 않음). "나머지는 확인완료." → planner 판단 P13(거절 문장 하나), P14(대상), P15(계정 삭제), P7·P10(이전 데이터) 대표 확인. 아래 "막힌 것"의 지우기 해석은 풀렸다.
+- **남은 일**: 계약 34곳(부록 C, 동작 변경 등급, 대표 승인은 위 결정으로 받음) → test-designer(부록 A-4 T1–T10) → backend-dev 설계 메모(DB 쿼리 바뀜 → db-reviewer) → 구현(S1–S7, W1·W4–W7) → content-writer 문장(P12·P13) → QA. PM 공용 파일: glossary "함께한 사람"·"참여자"·"함께하지 않은 사람"·"시즌 탭", roadmap 6a C-40 끝남(#257), `mobile-a4.md` 12-15 결정 절, features.json 항목. 배포 전 운영 DB 나만 보는 답만 있는 계정 × 시즌 수(P10).
+- **막힌 것**: 없다.
+- **다음 시작점**: `docs/product/requirements/shared-participant.md` 부록 C를 보며 `docs/architecture/contracts/answers.md`(14, 25–28, 35, 151–187, 282, 359–373, 401, 419, 478–487)부터 계약을 고친다.
+
 # 2026-12-15 #420 함께한 사람 = 보이는 답이 하나 이상인 사람 (planner)
 
 브랜치 `feat/420-shared-participant`, 작업 폴더 `retrospect-420`. 문서만 고쳤다. 계약·코드는 고치지 않았다.
