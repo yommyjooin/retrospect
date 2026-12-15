@@ -161,8 +161,8 @@ export const answerHandlers = [
 			const qs = questionStateOf(ex.season, ex.answer);
 			if (qs === 'deleted') return err(409, 'question_deleted');
 			if (qs === 'archived' && (hasBody || (hasPrivate && b.is_private === false))) return err(409, 'question_archived');
-			// 닫힌 시즌: 나만 보는 답의 {body}는 200(Q-322c). 보이는 답의 body와 다시 남기기(is_private false)는 거절
-			if (ex.season.closed && ((hasBody && !ex.answer.is_private) || (hasPrivate && b.is_private === false))) {
+			// 닫힌 시즌: 나만 보는 답의 {body}는 200(Q-322c). `is_private` 키 없이 보이는 답의 body와 다시 남기기(is_private false)는 거절
+			if (ex.season.closed && (b.is_private === false || (hasBody && !hasPrivate && !ex.answer.is_private))) {
 				return err(409, 'season_closed');
 			}
 			if (hasPrivate && b.is_private === true && hidesLastVisible(ex.season, ex.answer)) return err(409, 'last_visible_answer');
