@@ -11,6 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type Call, type FakeApi, type Reply } from '../flow-04/fake-api';
 import { anyStatusText, otpField } from '../flow-04/helpers';
+import { EXPIRED_LINE, expectResendShown, resend } from '../flow-01/helpers';
 import { accountDeleteLink, MORE_PATH, nicknameRow } from '../nickname-change/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -447,4 +448,66 @@ test.describe('head back while the six digit check is in flight (Q12-338a B)', (
 		await expect(anyStatusText(page).first()).toBeVisible();
 		expect(api.loggedIn).toBe(false);
 	});
+});
+
+// QA 3차(#338): Q12-338a B의 "결과를 기다림"은 6자리 확인(POST /me/delete)을 보낸 뒤에만이다.
+// 인증번호 받기·다시 받기(POST /me/delete/otp)가 오가는 사이의 ←·그만두기는 "그만두기와 머리 ←" 그대로 바로 나간다.
+// 떠난 뒤 늦게 온 응답(202·401)은 화면을 움직이지 않는다: 흐름은 이 경우를 따로 정하지 않았다. 분기표 "그만두기·← × 미리 보기
+// 불러오는 중·실패"(불러오기 요청은 버린다)의 뜻을 따른 것이다(모호한 점).
+test.describe('leaving while a code request is in flight does not wait', () => {
+	const LATE = 3000;
+	/** 누른 뒤 이 안에 /more에 서야 "바로"다(늦은 응답 LATE보다 짧다) */
+	const QUICK = 1500;
+	const LATE_REPLIES = [
+		['202', { status: 202, body: { expires_in: 180, resend_after: 60 } }],
+		['401', { status: 401, body: { error: 'unauthorized' } }]
+	] as const;
+
+	/** 바로 /more에 서고, 늦은 응답이 온 뒤에도 그대로 /more다 */
+	async function expectLeftAtOnceAndStays(page: Page, api: FakeApi): Promise<void> {
+		await expect.poll(() => pathname(page), { timeout: QUICK }).toBe(MORE_PATH);
+		await page.waitForTimeout(LATE + 500);
+		expect(pathname(page)).toBe(MORE_PATH);
+		await expect(nicknameRow(page)).toBeVisible();
+		await expect(otpField(page)).toHaveCount(0);
+		expect(api.callsTo('POST /me/delete')).toHaveLength(0);
+	}
+
+	for (const [name, reply] of LATE_REPLIES) {
+		test(`head_back_while_resend_after_0_00_is_in_flight_leaves_to_more_at_once_and_a_late_${name}_does_not_move_it`, async ({
+			page
+		}) => {
+			const api = await installApi(page, { loggedIn: true, deletePreview: PREVIEW });
+			account(api, 'phone');
+			await previewFromMore(page, api);
+			await getCode(page).click();
+			await expect(otpField(page)).toBeVisible();
+			await page.clock.fastForward(181_000);
+			await expect(page.getByText(EXPIRED_LINE, { exact: true })).toBeVisible();
+			await expectResendShown(page, '0:00');
+			api.on('POST /me/delete/otp', () => ({ ...reply, delayMs: LATE }));
+			await resend(page).first().click();
+			await expect.poll(() => api.callsTo('POST /me/delete/otp').length).toBe(2);
+			await headBack(page).click();
+			await expectLeftAtOnceAndStays(page, api);
+			if (name === '202') expect(api.loggedIn).toBe(true);
+		});
+
+		for (const [how, button] of [
+			['give_up', giveUp],
+			['head_back', headBack]
+		] as const) {
+			test(`${how}_while_get_code_is_in_flight_leaves_to_more_at_once_and_a_late_${name}_does_not_open_the_code_step`, async ({
+				page
+			}) => {
+				const api = await install(page);
+				await previewFromMore(page, api);
+				api.on('POST /me/delete/otp', () => ({ ...reply, delayMs: LATE }));
+				await getCode(page).click();
+				await expect.poll(() => api.callsTo('POST /me/delete/otp').length).toBe(1);
+				await button(page).click();
+				await expectLeftAtOnceAndStays(page, api);
+			});
+		}
+	}
 });
