@@ -52,7 +52,7 @@ fi
 # SessionStart(compact|resume) 또는 직접 실행.
 echo "[PM 보드 — 이 세션이 PM이면 여기서 이어받는다. 전문가 세션이면 무시한다.]"
 echo
-fetch_board | python3 -c 'import sys; t=sys.stdin.read(); print(t[:6000] + ("\n(6,000자에서 자름. 보드를 줄인다: /pm-board)" if len(t) > 6000 else ""))'
+fetch_board | python3 -c 'import sys; t=sys.stdin.read(); n=len(t); print(t[:6000] + ("\n(6,000자에서 자름. 보드를 줄인다: /pm-board \"쓰는 법\")" if n > 6000 else ("\n(보드 %d자. 5,000자를 넘었다. 빼는 줄은 #207 댓글로 옮기고 줄인다: /pm-board \"쓰는 법\")" % n if n > 5000 else "")))'
 echo
 echo "---"
 echo "[열린 PR]"
