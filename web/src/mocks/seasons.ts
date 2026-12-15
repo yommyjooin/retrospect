@@ -23,7 +23,7 @@
 // - 내 시즌 M1NE-DDDD: 닫힌 시즌, 공개 전(다시 열기). (#171)
 // - 내 시즌 M1NE-EEEE: 혼자 시즌(GET /invites는 404, 마당은 GET /seasons로 찾음). (#171)
 // - 내 시즌 M1NE-FFFF: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 others_answered). (#171)
-// - 내가 답한 시즌(GET /seasons의 is_owner false 항목, 키 7개(#360 closed), #260): J01N-AAAA 귤껍질네 크리스마스 트리(공개 전 6일 뒤), J01N-BBBB 털실네 크리스마스 트리(공개 후 3일, 닫힌 시즌). GET /invites·요약·답 목록·reveal-seen이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
+// - 내가 답한 시즌(GET /seasons의 is_owner false 항목, 키 7개(#360 closed), #260): J01N-AAAA 귤껍질네 크리스마스 트리(공개 전 6일 뒤), J01N-BBBB 털실네 크리스마스 트리(공개 후 3일, 닫힌 시즌), J01N-CCCC 솜사탕네 크리스마스 트리(공개 전, 닫힌 시즌, 나만 보는 답만 있는 사람: summary null, 답 목록은 둘째 질문의 나만 보는 답 하나, #428). GET /invites·요약·답 목록·reveal-seen이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
 // - 시즌 만들기: 시즌 이름 "하루끝"이면 429(Retry-After 7200초), "실패"면 한 번 503. 새 시즌 코드는 차례로 N3W0-0001부터. (#171)
 import { delay, http, HttpResponse } from 'msw';
 import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Answer, type Icon } from './state';
@@ -261,13 +261,15 @@ function stageOf(revealAt: string, pastAt?: string): 'before_reveal' | 'revealed
 }
 
 /** 내가 답한 시즌(계약 JoinedSeasonItem: 일곱 키(#322 closed), id·질문 없음, #260). 공개일은 처음 부를 때 한 번 정한다 */
-type Joined = { invite_code: string; title: string; reveal_at: string; closed: boolean };
+type Joined = { invite_code: string; title: string; reveal_at: string; closed: boolean; privateOnly?: true };
 let joined: Joined[] | undefined;
 function joinedList(): Joined[] {
 	const at = (d: number) => new Date(Date.now() + d * DAY).toISOString();
 	joined ??= [
 		{ invite_code: 'J01N-AAAA', title: '귤껍질네 크리스마스 트리', reveal_at: at(6), closed: false },
-		{ invite_code: 'J01N-BBBB', title: '털실네 크리스마스 트리', reveal_at: at(-3), closed: true }
+		{ invite_code: 'J01N-BBBB', title: '털실네 크리스마스 트리', reveal_at: at(-3), closed: true },
+		// 닫힌 시즌 × 나만 보는 답만 있는 사람(#428, 계약 answers #420): 참여자가 아니다. summary null, 답 목록은 내 답 하나
+		{ invite_code: 'J01N-CCCC', title: '솜사탕네 크리스마스 트리', reveal_at: at(6), closed: true, privateOnly: true }
 	];
 	return joined;
 }
@@ -295,13 +297,28 @@ function joinedInvite(j: Joined) {
 		object_type: 'tree' as const,
 		reveal_at: j.reveal_at,
 		questions: QUESTIONS.map((x) => ({ ...x, text: x.answer_phase === 'after_reveal' && !joinedRevealed(j) ? null : x.text })),
-		people_count: OTHERS.length + 1,
+		people_count: OTHERS.length + (j.privateOnly ? 0 : 1),
 		owner_nickname: '솔방울',
 		closed: j.closed
 	};
 }
 /** 이 시즌에서 내가 남긴 답: 공개 전 질문마다 하나(모의 사용자에게 답이 있다) */
 export function joinedAnswers(j: Joined): Answer[] {
+	if (j.privateOnly) {
+		const q = QUESTIONS[1]!;
+		return [
+			{
+				id: `j-${normalize(j.invite_code)}-0`,
+				question_id: q.id,
+				author_nickname: state.nickname ?? '나',
+				author_icon: mineIcon(),
+				created_at: new Date(Date.parse(j.reveal_at) - 5 * DAY).toISOString(),
+				body: '나만 보려고 적어 둔 답이에요.',
+				is_mine: true,
+				is_private: true
+			}
+		];
+	}
 	const mine: Answer[] = QUESTIONS.filter((x) => x.answer_phase === 'before_reveal').map((x, i) => ({
 		id: `j-${normalize(j.invite_code)}-${i}`,
 		question_id: x.id,
@@ -447,6 +464,9 @@ const ownerHandlers = [
 		const j = joinedByCode(String(params.code));
 		if (!j) return undefined;
 		if (!state.loggedIn) return unauthorized();
+		if (j.privateOnly) {
+			return HttpResponse.json({ season: joinedInvite(j), viewer: { is_owner: false, is_participant: false, reveal_seen: false }, summary: null });
+		}
 		const mine = joinedAnswers(j).filter((a) => a.is_mine);
 		const revealedNow = joinedRevealed(j);
 		const key = normalize(j.invite_code)!;
@@ -466,6 +486,7 @@ const ownerHandlers = [
 		const j = joinedByCode(String(params.code));
 		if (!j) return undefined;
 		if (!state.loggedIn) return unauthorized();
+		if (j.privateOnly) return err(403, 'not_participant');
 		return revealSeen(normalize(j.invite_code)!, joinedRevealed(j));
 	}),
 	// 내 링크 시즌은 초대 코드로도 열린다. 혼자 시즌은 404. 모르는 코드는 아래 초대 핸들러로 넘긴다
