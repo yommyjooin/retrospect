@@ -45,6 +45,9 @@ import {
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
+/** 누름 영역 48px(규칙 그대로). 소수점 자리 레이아웃에서 48px 요소의 상자가 47.99993… 으로 읽히는 것만 받는다(1/100px 아래 오차) */
+const TAP_MIN = 48 - 0.01;
+
 /** 이름표를 닫는 "빈 곳": 누르지 않는 장면 위 글(공개 완료 칩) */
 async function tapEmpty(page: Page): Promise<void> {
   await revealedChip(page).click({ force: true });
@@ -134,8 +137,8 @@ test.describe("yard after reveal for a person who answered before reveal (2-1)",
     ]) {
       const box = await loc.boundingBox();
       expect(box, "bounding box").not.toBeNull();
-      expect(box?.width ?? 0).toBeGreaterThanOrEqual(48);
-      expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(TAP_MIN);
     }
   });
 
