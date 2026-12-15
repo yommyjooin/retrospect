@@ -246,6 +246,7 @@
 			if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(res.value.code);
 			view = 'yard';
 			await resumeKakaoLogin(res.value.code);
+			await resumeKakao(res.value.code); // 남기기에서 시작한 카카오(#402): 공개 전과 같은 함수
 			return;
 		}
 		bubble = await entryBubble(res.value.code, {
