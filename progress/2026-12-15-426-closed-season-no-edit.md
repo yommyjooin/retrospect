@@ -40,3 +40,8 @@
   1. [frontend-dev] 연 사이 닫힘 뒤 서버에서 다시 받은 본문이 입력칸에 나오지 않는다. `PaperWriter`의 `body`가 `initialBody`를 처음 한 번만 읽고, 마당 `{#key}`(`question.id:season.closed`)·다이어리 key가 다시 받은 뒤 바뀌지 않는다. 다이어리는 83cc080이 만든 회귀(즉시 닫힘 표시가 key 변화를 앞당김). 위 "QA 1차 뒤 고침"의 "내 답을 서버에서 다시 불러온다"는 요청까지만 맞았고 화면은 맞지 않았다. 추천: 닫힌 시즌 입력칸은 `initialBody`를 따른다.
   2. [test-designer] "다른 기기가 본문을 바꾼 뒤 닫음 → 409 → 입력칸 = 새 서버 본문" 인수 테스트가 없다(마당 공개 전·후, 다이어리). `expectFocusStaysInsideWriter`가 Tab을 한 번만 눌러 Tab 가로채기 뮤테이션이 살아남는다.
 - 권고: 빈 종이 root 포커스에서 Shift+Tab이 밖으로 나간다(#437에서 함께). 다이어리 목록 다시 받기 실패 테스트.
+
+## QA 2차 뒤 고침 (12-16)
+
+- 인수 테스트(test-designer, 150f300): 다른 기기가 본문을 바꾼 뒤 닫힘 → 409 → 입력칸 = 새 서버 본문(마당 공개 전·후, 다이어리). 다이어리 다시 받기 실패에도 읽기 전용. `expectFocusStaysInsideWriter`를 Tab 4번 + Shift+Tab 5번으로 바꿈(acceptance-change). 구현 전 12개 실패.
+- 고침(frontend-dev, eb84f93): `PaperWriter` 입력칸 값 `closed ? initialBody : body`. 닫힌 시즌 읽기 전용 칸은 다시 받은 서버 본문을 따른다. lint·check·test 816, closed-season·diary 422, flow-02·03·history-entries·read-sheet-login 395 통과. acceptance diff 0줄.
