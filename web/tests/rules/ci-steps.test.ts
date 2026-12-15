@@ -50,9 +50,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 웹 첫 주소 화면(#211) 네 파일 + #277 두 파일(guest-back, announce)
 		const flow01c = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01c\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['announce', 'arrivals', 'guest-back', 'kakao', 'landing', 'login']);
-		// 흐름 02·03(#201) 각 다섯 파일(flow-02는 #357 head-share 포함 여섯)
+		// 흐름 02·03(#201) 각 다섯 파일(flow-02는 #357 head-share, #241 solo-note 포함 일곱)
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'principles', 'private', 'sheet', 'write', 'yard']);
+		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'principles', 'private', 'sheet', 'solo-note', 'write', 'yard']);
 		const flow03 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow03?.[1]?.split(' ').sort()).toEqual(['outsider', 'principles', 'read-sheet', 'write', 'yard']);
 		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
@@ -82,6 +82,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(nick?.[1]?.split(' ').sort()).toEqual([
 			'a11y', 'branches', 'change-screen', 'history-and-refresh', 'leave', 'more', 'retry-timeout', 'sheet', 'undo'
 		]);
+		// 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338) 세 파일
+		const moreLogout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-logout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);

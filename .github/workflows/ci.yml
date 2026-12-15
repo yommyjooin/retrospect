@@ -357,7 +357,7 @@ jobs:
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
-          for f in principles private sheet write yard head-share; do
+          for f in principles private sheet write yard head-share solo-note; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           for f in outsider principles read-sheet write yard; do
@@ -392,6 +392,10 @@ jobs:
           # 닉네임 바꾸기(#283)
           for f in a11y branches change-screen history-and-refresh leave more retry-timeout sheet undo; do
             grep -q "acceptance/nickname-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338)
+          for f in login-row logout delete-back-name; do
+            grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do

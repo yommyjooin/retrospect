@@ -1,6 +1,6 @@
 <!--
   계정 삭제(web-client.md 1-2 `/more/delete`, flows 12 "계정 삭제 흐름"). 로그인한 사람만. 로그인 전이면 웹 첫 주소로(PM 12-07).
-  그만두기는 웹 첫 주소로(더보기가 아직 없다, PM 12-07). 끝나면 로그아웃 상태로 웹 첫 주소 + 토스트(12-06 6차).
+  그만두기와 머리 ←는 시즌 탭 `/seasons`로(가는 곳은 #338 대표 질문 중). 끝나면 로그아웃 상태로 웹 첫 주소 + 토스트(12-06 6차).
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';

@@ -90,7 +90,7 @@ export const state = {
 	revealSeen: {} as Record<string, string>,
 	/** 로그인 방법(#30). 카카오 계정이면 kakaoMember가 회원번호 자리(모의 이름) */
 	loginMethod: 'phone' as 'phone' | 'kakao',
-	maskedPhone: '010-****-0000' as string | null,
+	maskedPhone: '+8210****0000' as string | null,
 	kakaoMember: null as string | null,
 	/** __Host-kakao_state 쿠키 흉내: 마지막 start의 state와 목적. 카카오 엔드포인트 응답마다 지운다 */
 	kakaoState: null as { state: string; purpose: 'login' | 'account_delete' } | null
