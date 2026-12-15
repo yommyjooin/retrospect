@@ -1,6 +1,6 @@
 // CI가 인수 테스트를 조용히 건너뛰지 않는다(#87, #88). npm run test는 Node 환경이라 tests/acceptance의 Node 인수 테스트(scene)만 돌리고
 // 브라우저 인수 테스트(tests/acceptance/ui)는 뺀다. 그래서 CI 웹 작업이 npm run test:acceptance를, web-e2e 작업이 tests/acceptance의 *.e2e.ts를 돌리는지 본다.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -93,11 +93,24 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338) 세 파일 + 로그아웃 시간 제한·가린 번호(#399)
 		const moreLogout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-logout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout', 'logout-timeout', 'masked-phone']);
+		// 더보기 가린 번호 스크린리더 이름(#400) 한 파일
+		const linkedLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-linked-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(linkedLogin?.[1]?.split(' ').sort()).toEqual(['sr-name']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
+	});
+
+	it('web-e2e-webkit 작업 명령에 적힌 파일이 모두 있다(#415)', () => {
+		const wk = job('web-e2e-webkit');
+		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n)+)/.exec(wk);
+		const paths = cmd?.[1]?.trim().split(/\s+/) ?? [];
+		expect(paths.length).toBeGreaterThan(0);
+		for (const p of paths) {
+			expect(existsSync(new URL(`../../${p}`, import.meta.url)), `${p}가 없다`).toBe(true);
+		}
 	});
 });

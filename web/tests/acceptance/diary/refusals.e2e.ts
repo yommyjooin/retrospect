@@ -11,7 +11,6 @@ import {
   B2,
   B3,
   BS1,
-  DELETE_LINE_LAST,
   OLD_LAST_VISIBLE,
   QS1,
   TOAST_EDITED,
@@ -242,7 +241,7 @@ test.describe("last visible answer before reveal (12-15 #420)", () => {
     await chooseAction(page, Q2, ROW_DELETE);
     await expect(deleteSheet(page)).toBeVisible();
     await expect(
-      deleteSheet(page).getByText(DELETE_LINE_LAST, { exact: true }),
+      deleteSheet(page).getByText(/함께한 사람에서도 빠져요/),
     ).toHaveCount(0);
     await deleteSheet(page)
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
@@ -282,9 +281,7 @@ test.describe("last visible answer before reveal (12-15 #420)", () => {
     const sheet = deleteSheet(page);
     await expect(sheet).toBeVisible();
     await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
-    await expect(
-      sheet.getByText(DELETE_LINE_LAST, { exact: true }),
-    ).toHaveCount(0);
+    await expect(sheet.getByText(/함께한 사람에서도 빠져요/)).toHaveCount(0);
     await sheet
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
       .click();

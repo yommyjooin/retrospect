@@ -220,7 +220,7 @@ export async function installReadSheetApi(page: Page, o: ReadSheetLoginOptions =
 	let method: 'phone' | 'kakao' = 'phone';
 	const user = (a: FakeApi) => ({
 		id: a.userId,
-		phone: method === 'kakao' ? null : '010-****-5678',
+		phone: method === 'kakao' ? null : '+8210****5678',
 		login_method: method
 	});
 	const session = (a: FakeApi): Reply => ({
