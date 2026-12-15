@@ -14,7 +14,9 @@ import {
 	unfold
 } from '../flow-03/helpers';
 import {
+	KAKAO_FAILED,
 	KAKAO_STATE,
+	phoneLogin,
 	anyLoginLinkTrace,
 	appearsWithin,
 	ensureReadSheet,
@@ -220,6 +222,82 @@ test.describe('kakao from the link (04 카카오 돌아갈 곳 "그냥 로그인
 		await expect(skipButton(page), '공개일 연출').toBeVisible({ timeout: 10_000 });
 		await expectOnYardPath(page);
 		await page.waitForTimeout(1000);
+		expect(toasts()).toBe(0);
+	});
+
+	test('kakao_new_account_from_the_link_names_itself_with_start_button_then_lands_on_the_yard_with_the_toast', async ({
+		page
+	}) => {
+		// 1-C "새 계정·닉네임 짓기 전": 닉네임 짓기 "이 이름으로 시작하기" → 로그인한 함께하지 않은 사람의 마당 + 토스트.
+		// 04-login.md 돌아갈 곳 "그냥 로그인 × 공개 후 읽기 시트 링크"(닉네임 짓기 →) 그 마당, "어느 진입에서 어느 버튼인가"
+		const api = await installReadSheetApi(page, NEW_ACCOUNT);
+		await openGuestReadSheet(page);
+		await openLoginFromLink(page);
+		const back = cameBack(page);
+		await kakaoLogin(loginSheet(page)).click();
+		await back;
+		await expect(nicknameField(page), '닉네임 짓기').toBeVisible({ timeout: 10_000 });
+		await expect(startWithName(page)).toBeVisible();
+		await expect(leaveWithName(page)).toHaveCount(0);
+		expect(await appearsWithin(loggedInToast(page), 500), '닉네임 짓기 전 토스트 없음').toBe(false);
+		await nicknameField(page).fill(NEW_NAME);
+		await startWithName(page).click();
+		await expect(loggedInToast(page)).toBeVisible({ timeout: 10_000 });
+		await expect(loggedInToast(page)).toHaveCount(1);
+		await expect(outsiderTree(page)).toBeVisible();
+		await expectOnYardPath(page);
+		expect(api.nickname).toBe(NEW_NAME);
+		expect(api.calls.filter((c) => c.path === '/auth/kakao/start').map((c) => c.body)).toEqual([
+			{ purpose: 'login' }
+		]);
+		await ensureReadSheet(page, outsiderTree);
+		await page.waitForTimeout(500);
+		await expect(anyLoginLinkTrace(page)).toHaveCount(0);
+	});
+
+	test('kakao_cancel_from_the_link_reopens_the_login_sheet_on_the_yard_without_an_error_line', async ({ page }) => {
+		// 04-login.md 카카오 분기표 "취소(error=access_denied)": 시작한 곳 + 로그인 시트가 다시 열린다. 오류 문장 없음.
+		// 아무 계정도 생기지 않는다. 서버에 보내지 않는다
+		const toasts = await watchLoginToast(page);
+		const api = await installReadSheetApi(page, {
+			...PARTICIPANT_SEEN,
+			kakaoBack: { error: 'access_denied', error_description: 'User denied access', state: KAKAO_STATE }
+		});
+		await openGuestReadSheet(page);
+		await openLoginFromLink(page);
+		const back = cameBack(page);
+		await kakaoLogin(loginSheet(page)).click();
+		await back;
+		await expect(phoneLogin(loginSheet(page)), '로그인 시트가 다시 열린다').toBeVisible({ timeout: 10_000 });
+		await expect(kakaoLogin(loginSheet(page))).toBeVisible();
+		await expectOnYardPath(page);
+		await page.waitForTimeout(500);
+		await expect(page.getByText(KAKAO_FAILED)).toHaveCount(0);
+		await expect(loginSheet(page).getByRole('alert').filter({ hasText: /\S/ })).toHaveCount(0);
+		expect(api.calls.filter((c) => c.path === '/auth/kakao/login')).toEqual([]);
+		expect(api.loggedIn).toBe(false);
+		expect(toasts()).toBe(0);
+	});
+
+	test('kakao_failure_from_the_link_reopens_the_login_sheet_on_the_yard_with_the_kakao_failed_line', async ({
+		page
+	}) => {
+		// 04-login.md 카카오 분기표 "카카오 쪽 실패(그 밖의 error)": 시작한 곳 + 로그인 시트 + 시트 오류 자리 "카카오 실패 문장". 서버에 보내지 않는다
+		const toasts = await watchLoginToast(page);
+		const api = await installReadSheetApi(page, {
+			...PARTICIPANT_SEEN,
+			kakaoBack: { error: 'server_error', error_description: 'internal error', state: KAKAO_STATE }
+		});
+		await openGuestReadSheet(page);
+		await openLoginFromLink(page);
+		const back = cameBack(page);
+		await kakaoLogin(loginSheet(page)).click();
+		await back;
+		await expect(phoneLogin(loginSheet(page)), '로그인 시트가 다시 열린다').toBeVisible({ timeout: 10_000 });
+		await expect(loginSheet(page).getByText(KAKAO_FAILED, { exact: true }), '카카오 실패 문장').toBeVisible();
+		await expectOnYardPath(page);
+		expect(api.calls.filter((c) => c.path === '/auth/kakao/login')).toEqual([]);
+		expect(api.loggedIn).toBe(false);
 		expect(toasts()).toBe(0);
 	});
 });

@@ -30,6 +30,8 @@ export const SHEET_LINE = '로그인하면 내가 남긴 답과 시즌이 이어
 export const ONE_METHOD = '처음 로그인한 방법으로 다시 들어와야 내 답이 보여요.';
 /** 남기기에서 연 로그인 시트의 한 줄(이 입구에는 없다, 04-login.md 화면 순서 1) */
 export const LEAVE_LINE = '쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.';
+/** 카카오 실패 문장(kakao-login-copy.md 3-D, 04-login.md 카카오 분기표). 취소에는 쓰지 않는다 */
+export const KAKAO_FAILED = '카카오 로그인이 실패했어요. 다시 시도해 주세요.';
 /** 로그인 끝 토스트(04-login.md 화면 순서 5, 12-10 #211) */
 export const LOGGED_IN_TOAST = '로그인했어요';
 
@@ -199,6 +201,8 @@ export interface ReadSheetLoginOptions extends FakeApiOptions {
 	isNewUser?: boolean;
 	/** InviteSeason.closed(seasons 계약 #280). 기본 false */
 	closed?: boolean;
+	/** 카카오가 돌려보낼 때 붙이는 쿼리. 기본 { code: 'kakao-code-1', state: KAKAO_STATE }. 취소는 { error: 'access_denied', … } */
+	kakaoBack?: Record<string, string>;
 }
 
 /**
@@ -249,8 +253,9 @@ export async function installReadSheetApi(page: Page, o: ReadSheetLoginOptions =
 			return { status: 400, body: { error: 'invalid_body' } };
 		}
 		const u = new URL('/auth/kakao', c.headers['origin'] ?? 'http://localhost');
-		u.searchParams.set('code', 'kakao-code-1');
-		u.searchParams.set('state', KAKAO_STATE);
+		for (const [k, v] of Object.entries(o.kakaoBack ?? { code: 'kakao-code-1', state: KAKAO_STATE })) {
+			u.searchParams.set(k, v);
+		}
 		return { status: 200, body: { authorize_url: u.toString() } };
 	});
 	api.on('POST /auth/kakao/login', (c: Call, a) => {
