@@ -99,6 +99,7 @@ web/src/
     - `GET /me/diary`: 모의 시즌 하나(공개 전 링크 시즌)에 내 답을 묶어 준다. 답이 없으면 빈 목록, 다음 쪽 없음. (#281)
     - `DELETE /answers/{id}`: 내 답을 지운다(204), 없으면 404. (#281)
     - `GET /me/diary`의 답에 `question_state`, 묶음에 `is_closed`가 있다. 위 시즌 외에 예시 묶음 둘("닫아 둔 겨울 모임" 닫힘, "지난 겨울 책 모임" 공개 후)에 보관·지운 질문의 답이 있고(답이 있는 계정에만), 예시 답의 PATCH는 #353 검사 순서 표를 따른다: 지운 질문의 답은 409 `question_deleted`, 보관한 질문의 답은 `body`·`is_private: false`이면 409 `question_archived`, 닫힌 시즌은 `is_private` 키 없이 보이는 답의 `body`·`is_private: false`이면 409 `season_closed`(나만 보는 답의 `{body}` 저장은 200, #385). 마지막 보이는 답(`question_state` visible이고 `is_private` false, 혼자·지운 시즌 아님)의 나만 보기·지우기는 공개 전후 모두 409 `last_visible_answer`(#360, 12-15 #420).
+    - 모의 시즌 `7K3M-Q9TD`: 함께한 사람·`is_participant`·`people_count`는 보이는 답(나만 보는 답이 아닌 답)이 하나 이상인 계정이고 공개 전후 같다. 마지막 보이는 답의 `PATCH` `is_private: true`·`DELETE`는 409 `last_visible_answer`. 나만 보는 답만 있어도 `GET /invites/{code}/answers`는 내 답을 준다(`"mine"`). (#420)
   - 공개 후 마당(#201): 모의 요약(`seasons.ts`)의 `ornament_roster`는 내 링크 시즌(`M1NE-CCCC` 등)이 공개 후에만 함께한 사람 명단을 주고, 공개 전과 `7K3M-Q9TD`(늘 공개 전)는 `null`이다. 참여자의 공개 후 마당은 e2e 가짜 API(`tests/acceptance/flow-03/fake-api.ts`)로 본다. (#201)
   - 계정 삭제(`account.ts`)
     - 미리 보기: 모의 내 시즌 중 남의 답이 없는 시즌은 함께 지워지는 시즌, 있는 시즌은 주인 없이 남는 시즌. (#171)

@@ -108,6 +108,16 @@ describe('모의 API', () => {
 		expect((await patch({ is_private: 'yes' })).data).toEqual({ error: 'invalid_body' });
 		// 계약 키 밖의 키만 보내면 두 키가 다 없는 것과 같다(계약: 다른 키는 무시)
 		expect((await patch({ visible: false })).data).toEqual({ error: 'invalid_body' });
+		// 마지막 보이는 답은 공개 전에도 나만 보기로 바꿀 수 없다(#420). 보이는 답을 하나 더 남긴 뒤에는 된다
+		expect(await patch({ is_private: true })).toMatchObject({ status: 409, data: { error: 'last_visible_answer' } });
+		const season = (await api.request('GET', '/invites/{code}', { params: { code: '7K3M-Q9TD' } })).data as {
+			season: { questions: { id: string }[] };
+		};
+		const second = await api.request('POST', '/invites/{code}/answers', {
+			params: { code: '7K3M-Q9TD' },
+			body: { question_id: season.season.questions[1]?.id ?? '', body: '둘째 답' }
+		});
+		expect(second.status).toBe(201);
 		expect((await patch({ is_private: true })).data).toMatchObject({ answer: { is_private: true, body: '바다 앞 작은 카페' } });
 		expect((await patch({ body: '고친 글' })).data).toMatchObject({ answer: { is_private: true, body: '고친 글' } });
 		expect((await patch({ body: '다시', is_private: false })).data).toMatchObject({ answer: { is_private: false, body: '다시' } });

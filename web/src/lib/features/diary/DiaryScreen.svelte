@@ -23,7 +23,6 @@
 	import { deleteDiaryAnswer, loadDiaryPage, patchDiaryAnswer, type ActionResult } from './api';
 	import { messages } from './messages';
 	import {
-		deleteLine,
 		findAnswer,
 		isLastVisible,
 		mergeSeasons,
@@ -383,7 +382,7 @@
 		/>
 	{:else}
 		<DeleteSheet
-			line={deleteLine(target.season)}
+			line={messages.deleteLine}
 			{busy}
 			failure={sheetFailure}
 			onconfirm={() => void confirmDelete()}

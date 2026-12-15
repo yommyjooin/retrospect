@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-	deleteLine,
 	dayLabel,
 	findAnswer,
 	isLastVisible,
@@ -122,23 +121,17 @@ describe('isLastVisible', () => {
 		const a = ans('1');
 		expect(isLastVisible(season('s', [a, ans('2')], open), a)).toBe(false);
 	});
-	it('is false before reveal, in solo and deleted seasons, and for private answers', () => {
+	it('is the same before reveal (P16)', () => {
 		const a = ans('1');
-		expect(isLastVisible(season('s', [a]), a)).toBe(false);
+		expect(isLastVisible(season('s', [a]), a)).toBe(true);
+		expect(isLastVisible(season('s', [a, ans('2')]), a)).toBe(false);
+	});
+	it('is false in solo and deleted seasons, and for private answers', () => {
+		const a = ans('1');
 		expect(isLastVisible(season('s', [a], { ...open, isSolo: true }), a)).toBe(false);
 		expect(isLastVisible(season('s', [a], { ...open, isDeleted: true }), a)).toBe(false);
 		const p = ans('2', true);
 		expect(isLastVisible(season('s', [p], open), p)).toBe(false);
-	});
-});
-
-describe('deleteLine', () => {
-	it('says you leave the people only for a linked, unrevealed season with one answer', () => {
-		expect(deleteLine(season('s', [ans('1')]))).toBe(messages.deleteLineLast);
-		expect(deleteLine(season('s', [ans('1'), ans('2')]))).toBe(messages.deleteLine);
-		expect(deleteLine(season('s', [ans('1')], { revealed: true }))).toBe(messages.deleteLine);
-		expect(deleteLine(season('s', [ans('1')], { isSolo: true }))).toBe(messages.deleteLine);
-		expect(deleteLine(season('s', [ans('1')], { isDeleted: true }))).toBe(messages.deleteLine);
 	});
 });
 
