@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { cssY } from '#lib/scene/layout/index.js';
+	import { CENTER_Y, cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { commonMessages, type LoadFailure } from '#lib/ui/messages.js';
 	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
@@ -71,7 +71,7 @@
 		<div class="yard">
 			<Scene input={EMPTY_SCENE}>
 				{#snippet overlay(g: SceneGeom)}
-					<p class="bubble surface-paper" style:top="{cssY(g, 46)}px">{messages.tab.empty}</p>
+					<p class="bubble surface-paper" style:top="{cssY(g, CENTER_Y)}px">{messages.tab.empty}</p>
 				{/snippet}
 			</Scene>
 		</div>
@@ -307,5 +307,18 @@
 		text-align: center;
 		box-shadow: 0 3px 0 var(--ink);
 		pointer-events: none;
+	}
+	/* 꼬리: 트리를 가리킨다(design/current/flow-14-season-tab.md "구현 기준") */
+	.bubble::before {
+		content: '';
+		position: absolute;
+		top: -9px;
+		left: calc(50% - 7px);
+		width: 14px;
+		height: 14px;
+		background: var(--paper);
+		border-left: 2px solid var(--line);
+		border-top: 2px solid var(--line);
+		transform: rotate(45deg);
 	}
 </style>

@@ -5,8 +5,28 @@
   - 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)는 onclose로 알리기만 한다. history는 쓰는 쪽이 다룬다
     (열 때 pushState, 높이 바꾸기 replaceState, 닫기 history.back(), web-client-parts.md 1-3 "뒤로 가기").
   - 시트가 놓이는 곳은 뷰포트다. 아래 끝은 키보드(--kb) 위, 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px).
-  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스, 사라지면 연 요소로 돌려준다.
+  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스, 사라지면 연 요소로 돌려준다(WebKit은 누른 버튼에 포커스를 주지 않아 문서 pointerdown 캡처로 마지막 누른 요소를 기록해 쓴다. 전체 화면 글쓰기·읽기 시트 같은 dialog나 아래 시트 안의 버튼도 기록한다. 연 요소는 시트가 열리는 순간 정해진다, #304).
 -->
+<script lang="ts" module>
+	/**
+	 * 마지막으로 포인터로 누른 포커스 가능한 요소(#304). Safari(WebKit)는 버튼을 눌러도 포커스를 옮기지 않아
+	 * 열 때 document.activeElement가 body다. 키를 누르면 비워서 키보드로 연 경우는 activeElement를 쓴다.
+	 */
+	let lastPressed: HTMLElement | null = null;
+	if (typeof document !== 'undefined') {
+		document.addEventListener(
+			'pointerdown',
+			(e) => {
+				const t = e.target instanceof Element ? e.target : null;
+				const el = t?.closest<HTMLElement>('button, a[href], [role=button], [tabindex], input, select, textarea, summary');
+				lastPressed = el ?? null;
+			},
+			true
+		);
+		document.addEventListener('keydown', () => (lastPressed = null), true);
+	}
+</script>
+
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import { settle, type SheetSize } from './settle';
@@ -55,7 +75,9 @@
 
 	// --- 열기·닫기: 포커스와 inert ---
 	$effect(() => {
-		const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+		const pressed = lastPressed?.isConnected ? lastPressed : null;
+		const opener = active && active !== document.body ? active : pressed ?? active;
 		const inerted: HTMLElement[] = [];
 		for (let node: HTMLElement | null = root; node && node !== document.body; node = node.parentElement) {
 			const parent: HTMLElement | null = node.parentElement;
