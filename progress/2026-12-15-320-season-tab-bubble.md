@@ -17,3 +17,9 @@
 
 ## 다음 시작점
 - `web/src/lib/features/season/SeasonTab.svelte`
+
+## 구현 (frontend-dev)
+- `SeasonTab.svelte`: 말풍선 `top`을 `cssY(g, CENTER_Y)`로, `.bubble::before` 꼬리(14x14, top -9px, left calc(50% - 7px), 왼쪽·위 2px --line, 45도) 추가. `scene/layout/index.ts`가 `CENTER_Y`를 내보낸다.
+- 겹침: 390·360·1280 모두 별 빛·선물과 겹치지 않는다(8px 이상 띄움). 360은 글이 두 줄.
+- 스크린샷(레포 밖): `/tmp/shots320b/season-empty-{390,360,1280}.png`.
+- 검사: lint·check·vitest 794 통과, flow-14 인수 테스트 chromium-390 49 통과.
