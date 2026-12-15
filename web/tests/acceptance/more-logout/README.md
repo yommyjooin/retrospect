@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #338, #241), 2026-12-15. #399(로그아웃 시간 제한·가린 번호 규칙 하나) 더함 2026-12-15. 상태: #338 몫 구현됨, #399 `logout-timeout`·`masked-phone`은 구현 전.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #338, #241), 2026-12-15. #399(로그아웃 시간 제한·가린 번호 규칙 하나) 더함 2026-12-15. 상태: #338 몫 구현됨, #399 `logout-timeout`·`masked-phone` 구현됨(dc561f9).
 
 # 인수 테스트: 더보기 "연결된 로그인"·"로그아웃"(`/more`), 계정 삭제 ← 이름, 혼자 시즌 안내
 
