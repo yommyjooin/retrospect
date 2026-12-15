@@ -10,6 +10,7 @@ import type { FakeApi, QuestionState, SeedSeason } from "./fake-api";
 import {
   ARCHIVED_Q_TAG,
   B1,
+  B2,
   B3,
   CLOSED_TAG,
   CREATED_DEC9,
@@ -18,6 +19,7 @@ import {
   PRIVATE_CONFIRM,
   PRIVATE_TAG,
   Q1,
+  Q2,
   Q3,
   QUESTION_GONE_LINE,
   REVEAL_BOOK,
@@ -87,6 +89,16 @@ const closedSeason = (
 const openYearEnd = (): SeedSeason => ({
   ...yearEnd([
     { question: Q1, body: B1, questionState: "visible" },
+    { question: Q3, body: B3, private: true, questionState: "visible" },
+  ]),
+  closed: false,
+});
+
+/** 열린 공개 전 링크 시즌, 보이는 답 둘(Q1, Q2) + 나만 보는 답(Q3). Q1이 마지막 보이는 답이 아니다(12-15 #420: 공개 전에도 마지막 보이는 답은 나만 보기 안 됨) */
+const openYearEndTwoVisible = (): SeedSeason => ({
+  ...yearEnd([
+    { question: Q1, body: B1, questionState: "visible" },
+    { question: Q2, body: B2, questionState: "visible" },
     { question: Q3, body: B3, private: true, questionState: "visible" },
   ]),
   closed: false,
@@ -295,7 +307,7 @@ test.describe("question archived or deleted while the diary is open (4-14)", () 
     page,
   }) => {
     // 지운 질문의 답은 나만 보기도 409 question_deleted(⑤a, 요청 키와 상관없음)
-    const api = await openDiary(page, { seasons: [openYearEnd()] });
+    const api = await openDiary(page, { seasons: [openYearEndTwoVisible()] });
     const before = diaryCalls(api);
     api.on("PATCH /answers/{answer_id}", (_c, a) => {
       a.answer(Q1).question_state = "deleted";
@@ -324,7 +336,7 @@ test.describe("question archived or deleted while the diary is open (4-14)", () 
     page,
   }) => {
     // 반례: 보관한 질문의 답은 {is_private: true}만이면 200(⑤a). 거절 토스트를 띄우지 않는다
-    const api = await openDiary(page, { seasons: [openYearEnd()] });
+    const api = await openDiary(page, { seasons: [openYearEndTwoVisible()] });
     api.on("PATCH /answers/{answer_id}", (_c, a) => {
       a.answer(Q1).question_state = "archived";
       return undefined;

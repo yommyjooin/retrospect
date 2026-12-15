@@ -57,10 +57,27 @@ test.describe('yard of a person who left answers (1-1, 1-2)', () => {
 		await expect(waitingPeople(page)).toHaveCount(0);
 	});
 
-	test('participant_with_only_a_private_answer_still_stands_on_the_snow_path', async ({ page }) => {
-		// flows 2 분기표 "함께한 사람 × 나만 보는 답만 있음: 눈길에 나 있음"
+	test('person_with_only_a_private_answer_is_not_on_the_snow_path_and_sees_back_figures', async ({ page }) => {
+		// 12-15 #420 A: 나만 보는 답만 있는 사람(배포 전 데이터)은 함께하지 않은 사람과 같다(flows 02 분기표 103줄: 눈길은 뒷모습, 내가 없음)
 		await installApi(page, {
 			mine: [{ question: 0, body: '비밀', is_private: true }],
+			others: OTHERS
+		});
+		await openYard(page);
+		await expect(waitingPeople(page)).toHaveCount(OTHERS.length);
+		await expect(meButton(page, '털실')).toHaveCount(0);
+		for (const name of OTHERS) {
+			await expect(page.getByRole('button', { name, exact: true }), name).toHaveCount(0);
+		}
+	});
+
+	test('participant_with_one_visible_and_one_private_answer_stands_on_the_snow_path', async ({ page }) => {
+		// 보이는 답이 하나라도 있으면 함께한 사람(12-15 #420 A)
+		await installApi(page, {
+			mine: [
+				{ question: 0, body: '비밀', is_private: true },
+				{ question: 1, body: '보이는 답' }
+			],
 			others: OTHERS
 		});
 		await openYard(page);

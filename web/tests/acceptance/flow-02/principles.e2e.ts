@@ -51,8 +51,12 @@ async function expectNoCounts(page: Page, where: string): Promise<void> {
 test.describe('others answers and counts stay hidden before reveal', () => {
 	test('others_answer_bodies_from_a_leaking_server_appear_on_no_flow_02_screen', async ({ page }) => {
 		const marker = `LEAK-${newId()}`;
+		// 질문 1의 보이는 답: 질문 0의 답이 마지막 보이는 답이 아니라 나만 보기가 된다(12-15 #420)
 		await installApi(page, {
-			mine: [{ question: 0, body: '내 답' }],
+			mine: [
+				{ question: 0, body: '내 답' },
+				{ question: 1, body: '둘째 답' }
+			],
 			others: ['눈오리', '몽글'],
 			contractBreakingOthers: leaked(marker)
 		});

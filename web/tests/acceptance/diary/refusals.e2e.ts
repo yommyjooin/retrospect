@@ -1,4 +1,4 @@
-// 막힘과 실패: 공개 후 마지막 보이는 답의 나만 보기·지우기는 시트 없이 토스트 한 문장(화면이 센다),
+// 막힘과 실패: 마지막 보이는 답의 나만 보기·지우기는 공개 전후 시트 없이 토스트 한 문장(화면이 센다, 12-15 #420),
 // 서버 409 last_visible_answer → 시트 닫고 같은 토스트 + 목록 다시 불러오기, 409 solo_season·season_deleted·404(다른 기기) → 토스트 + 다시 불러오기,
 // 나만 보기·지우기 일반 실패(503·끊김) → 시트에 머묾 + 한 문장, 다시 누르면 다시 보냄. 다시 남기기 실패 → 토스트.
 // 명세: contracts/diary.md "화면이 셀 수 있는 것", contracts/answers.md PATCH 검사 순서 ⑤⑥⑦·DELETE ③·hide_problem,
@@ -8,7 +8,17 @@ import { expect, test } from "@playwright/test";
 import type { FakeApi } from "./fake-api";
 import {
   B1,
+  B2,
   B3,
+  BS1,
+  DELETE_LINE_LAST,
+  OLD_LAST_VISIBLE,
+  QS1,
+  TOAST_EDITED,
+  lastPatch,
+  leaveButton,
+  paper,
+  solo,
   BB1,
   BB2,
   DELETED_TAG,
@@ -52,6 +62,7 @@ const patchCalls = (api: FakeApi) => api.callsTo("PATCH /answers/{answer_id}");
 const deleteCalls = (api: FakeApi) =>
   api.callsTo("DELETE /answers/{answer_id}");
 const diaryCalls = (api: FakeApi) => api.callsTo("GET /me/diary").length;
+const EDITED = "뜨개 가게 2층 작업대, 창가 자리";
 
 /** 공개 후 링크 시즌: 보이는 답 하나(QB1) + 나만 보는 답 하나(QB2) */
 const lastVisibleBook = () =>
@@ -110,25 +121,222 @@ test.describe("last visible answer after reveal (screen counts)", () => {
     await expect(privateSheet(page)).toBeVisible();
     await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
   });
+});
 
-  test("before_reveal_the_only_visible_answer_can_still_be_made_private", async ({
+/** 공개 전 링크 시즌: 보이는 답 하나(Q1) + 나만 보는 답 하나(Q3) */
+const lastVisibleYearEnd = () =>
+  yearEnd([
+    { question: Q1, body: B1 },
+    { question: Q3, body: B3, private: true },
+  ]);
+/** 공개 전 링크 시즌: 보이는 답 둘(Q1, Q2) */
+const twoVisibleYearEnd = () =>
+  yearEnd([
+    { question: Q1, body: B1 },
+    { question: Q2, body: B2 },
+  ]);
+
+// 12-15 #420 Q0-420a B: 마지막 보이는 답 규칙은 공개 전에도 같다(contracts/diary.md "마지막 보이는 답"은 revealed와 상관없다).
+// 전의 "공개 전에는 규칙 없음"(before_reveal_the_only_visible_answer_can_still_be_made_private)을 덮는다.
+test.describe("last visible answer before reveal (12-15 #420)", () => {
+  test("before_reveal_make_private_on_the_last_visible_answer_shows_one_toast_without_a_sheet_or_request", async ({
     page,
   }) => {
-    // 공개 전에는 마지막 보이는 답 규칙이 없다(diary.md 분기표 1 아래)
-    const api = await openDiary(page, {
-      seasons: [
-        yearEnd([
-          { question: Q1, body: B1 },
-          { question: Q3, body: B3, private: true },
-        ]),
-      ],
-    });
+    const api = await openDiary(page, { seasons: [lastVisibleYearEnd()] });
     await chooseAction(page, Q1, ROW_PRIVATE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(privateSheet(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(patchCalls(api)).toHaveLength(0);
+    await expect(
+      diaryAnswer(page, Q1).getByText(PRIVATE_TAG, { exact: true }),
+    ).toHaveCount(0);
+    await expect(toast(page, TOAST_PRIVATE)).toHaveCount(0);
+  });
+
+  test("before_reveal_delete_on_the_last_visible_answer_shows_one_toast_without_a_sheet_or_request", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [lastVisibleYearEnd()] });
+    await chooseAction(page, Q1, ROW_DELETE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(deleteSheet(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(deleteCalls(api)).toHaveLength(0);
+    await expect(diaryAnswer(page, Q1)).toBeVisible();
+    await expect(toast(page, TOAST_DELETED)).toHaveCount(0);
+  });
+
+  test("before_reveal_the_toast_is_the_same_sentence_and_has_no_numbers_or_old_words", async ({
+    page,
+  }) => {
+    await openDiary(page, { seasons: [lastVisibleYearEnd()] });
+    await chooseAction(page, Q1, ROW_DELETE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    const text = await toast(page, LAST_VISIBLE).innerText();
+    expect(text).not.toMatch(/[0-9]|하나 남았/);
+    expect(text).not.toMatch(OLD_LAST_VISIBLE);
+  });
+
+  test("before_reveal_the_last_visible_answer_keeps_edit_make_private_and_delete_rows", async ({
+    page,
+  }) => {
+    // 막힐 때 모양 B: 줄은 그대로 두고 누르면 토스트. 흐린 줄을 두지 않는다
+    await openDiary(page, { seasons: [lastVisibleYearEnd()] });
+    const sheet = await openActions(page, Q1);
+    expect(await actionRows(sheet)).toEqual([ROW_EDIT, ROW_PRIVATE, ROW_DELETE]);
+    for (const row of [ROW_PRIVATE, ROW_DELETE]) {
+      await expect(
+        sheet.getByRole("button", { name: row, exact: true }),
+      ).toBeEnabled();
+      await expect(
+        sheet.getByRole("button", { name: row, exact: true }),
+      ).not.toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
+  test("before_reveal_the_last_visible_answer_can_still_be_edited", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [lastVisibleYearEnd()] });
+    await chooseAction(page, Q1, ROW_EDIT);
+    await paper(page).fill(EDITED);
+    await leaveButton(page).click();
+    await expect(toast(page, TOAST_EDITED)).toBeVisible();
+    expect(lastPatch(api)["body"]).toBe(EDITED);
+    expect(lastPatch(api)["is_private"]).not.toBe(true);
+    await expect(diaryAnswer(page, Q1)).toContainText(EDITED);
+    await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
+  });
+
+  test("before_reveal_with_two_visible_answers_one_can_be_made_private_and_then_the_other_is_refused", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [twoVisibleYearEnd()] });
+    await chooseAction(page, Q1, ROW_PRIVATE);
+    await expect(privateSheet(page)).toBeVisible();
+    await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
     await privateSheet(page)
       .getByRole("button", { name: PRIVATE_CONFIRM, exact: true })
       .click();
     await expect(toast(page, TOAST_PRIVATE)).toBeVisible();
+    await expect(
+      diaryAnswer(page, Q1).getByText(PRIVATE_TAG, { exact: true }),
+    ).toBeVisible();
     expect(patchCalls(api)).toHaveLength(1);
+    // 남은 Q2가 마지막 보이는 답: 나만 보기·지우기 모두 토스트, 요청 없음
+    await chooseAction(page, Q2, ROW_PRIVATE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(privateSheet(page)).toHaveCount(0);
+    await chooseAction(page, Q2, ROW_DELETE);
+    await expect(deleteSheet(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(patchCalls(api)).toHaveLength(1);
+    expect(deleteCalls(api)).toHaveLength(0);
+  });
+
+  test("before_reveal_with_two_visible_answers_one_can_be_deleted_and_then_the_other_is_refused", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [twoVisibleYearEnd()] });
+    await chooseAction(page, Q2, ROW_DELETE);
+    await expect(deleteSheet(page)).toBeVisible();
+    await expect(
+      deleteSheet(page).getByText(DELETE_LINE_LAST, { exact: true }),
+    ).toHaveCount(0);
+    await deleteSheet(page)
+      .getByRole("button", { name: DELETE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, TOAST_DELETED)).toBeVisible();
+    await expect(diaryAnswer(page, Q2)).toHaveCount(0);
+    await chooseAction(page, Q1, ROW_DELETE);
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(deleteSheet(page)).toHaveCount(0);
+    await page.waitForTimeout(300);
+    expect(deleteCalls(api)).toHaveLength(1);
+    await expect(diaryAnswer(page, Q1)).toBeVisible();
+  });
+
+  test("before_reveal_a_private_answer_next_to_the_last_visible_answer_can_still_be_deleted", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [lastVisibleYearEnd()] });
+    await chooseAction(page, Q3, ROW_DELETE);
+    await deleteSheet(page)
+      .getByRole("button", { name: DELETE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, TOAST_DELETED)).toBeVisible();
+    await expect(diaryAnswer(page, Q3)).toHaveCount(0);
+    expect(deleteCalls(api)).toHaveLength(1);
+    await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
+  });
+
+  test("before_reveal_solo_season_last_answer_can_be_deleted_with_the_plain_confirm", async ({
+    page,
+  }) => {
+    // 혼자 시즌에는 규칙이 들지 않는다(12-10 대표 결정 9, 공개 전후)
+    const api = await openDiary(page, {
+      seasons: [solo([{ question: QS1, body: BS1 }])],
+    });
+    await chooseAction(page, QS1, ROW_DELETE);
+    const sheet = deleteSheet(page);
+    await expect(sheet).toBeVisible();
+    await expect(toast(page, LAST_VISIBLE)).toHaveCount(0);
+    await expect(
+      sheet.getByText(DELETE_LINE_LAST, { exact: true }),
+    ).toHaveCount(0);
+    await sheet
+      .getByRole("button", { name: DELETE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, TOAST_DELETED)).toBeVisible();
+    await expect(diaryAnswer(page, QS1)).toHaveCount(0);
+    expect(deleteCalls(api)).toHaveLength(1);
+  });
+
+  test("before_reveal_server_last_visible_refusal_on_make_private_closes_the_sheet_shows_the_toast_and_reloads", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [twoVisibleYearEnd()] });
+    // 다른 기기에서 Q2를 먼저 나만 보기로 바꿨다(Q0-169h, 공개 전에도)
+    api.on("PATCH /answers/{answer_id}", (_c, a) => {
+      a.answer(Q2).is_private = true;
+      return { status: 409, body: { error: "last_visible_answer" } };
+    });
+    const before = diaryCalls(api);
+    await chooseAction(page, Q1, ROW_PRIVATE);
+    await privateSheet(page)
+      .getByRole("button", { name: PRIVATE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(privateSheet(page)).toHaveCount(0);
+    await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
+    await expect(
+      diaryAnswer(page, Q2).getByText(PRIVATE_TAG, { exact: true }),
+    ).toBeVisible();
+    await expect(
+      diaryAnswer(page, Q1).getByText(PRIVATE_TAG, { exact: true }),
+    ).toHaveCount(0);
+    await expect(toast(page, TOAST_PRIVATE)).toHaveCount(0);
+  });
+
+  test("before_reveal_server_last_visible_refusal_on_delete_closes_the_sheet_shows_the_toast_and_reloads", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [twoVisibleYearEnd()] });
+    api.on("DELETE /answers/{answer_id}", (_c, a) => {
+      a.answer(Q2).is_private = true;
+      return { status: 409, body: { error: "last_visible_answer" } };
+    });
+    const before = diaryCalls(api);
+    await chooseAction(page, Q1, ROW_DELETE);
+    await deleteSheet(page)
+      .getByRole("button", { name: DELETE_CONFIRM, exact: true })
+      .click();
+    await expect(toast(page, LAST_VISIBLE)).toBeVisible();
+    await expect(deleteSheet(page)).toHaveCount(0);
+    await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
+    await expect(diaryAnswer(page, Q1)).toBeVisible();
+    await expect(toast(page, TOAST_DELETED)).toHaveCount(0);
   });
 });
 

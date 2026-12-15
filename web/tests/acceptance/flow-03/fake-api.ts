@@ -675,6 +675,16 @@ export class FakeApi {
         return { status: 400, body: { error: "invalid_answer_body" } };
       }
     }
+    // hide_problem(12-15 #420, 공개 전후 같다): 링크 시즌에서 보이는 답을 나만 보기로 바꿔 내 보이는 답이 0개가 되면 409, 아무것도 바꾸지 않는다.
+    // 흐름 03 시즌은 모두 링크 시즌이고 질문은 모두 보이는 질문이다
+    if (
+      hasPrivate &&
+      o["is_private"] === true &&
+      !a.is_private &&
+      !this.answers.some((x) => x.id !== a.id && this.isMine(x) && !x.is_private)
+    ) {
+      return { status: 409, body: { error: "last_visible_answer" } };
+    }
     if (text !== undefined) a.body = text;
     if (hasPrivate) a.is_private = o["is_private"] === true;
     return { status: 200, body: { answer: this.toItem(a) } };
