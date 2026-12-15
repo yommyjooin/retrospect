@@ -246,6 +246,7 @@
 			if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(res.value.code);
 			view = 'yard';
 			await resumeKakaoLogin(res.value.code);
+			await resumeKakao(res.value.code); // 남기기에서 시작한 카카오(#402): 공개 전과 같은 함수
 			return;
 		}
 		bubble = await entryBubble(res.value.code, {
@@ -452,10 +453,10 @@
 	}
 
 	/** 글쓰기 머리 버튼: 새 답·고치기는 남기기, 나만 보는 답은 저장(나만 보는 채로) */
-	function headAction(body: string): AnswerAction | null {
+	function headAction(body: string, fromLoggedOut = false): AnswerAction | null {
 		if (!writer || !season) return null;
 		const { mine: own, question } = writer;
-		if (own === null) return { kind: 'leave', code: season.code, questionId: question.id, body };
+		if (own === null || fromLoggedOut) return { kind: 'leave', code: season.code, questionId: question.id, body };
 		return own.isPrivate
 			? { kind: 'save_private', answerId: own.id, body }
 			: { kind: 'edit', answerId: own.id, body };
@@ -495,7 +496,11 @@
 			if (action.kind !== 'make_private') await (await drafts()).discard({ code: season.code, questionId: writer.question.id });
 			myAnswers = upsertAnswer(myAnswers, res.answer);
 			backToYard();
-			if (!newcomer) notice(doneNotice(action.kind));
+			// 연출을 아직 안 본 함께한 사람은 들어올 때 이미 연출이 열려 있다: 토스트는 연출을 닫을 때(번호 경로와 같다)
+			if (!newcomer) {
+				if (firstReveal) heldNotice = doneNotice(action.kind);
+				else notice(doneNotice(action.kind));
+			}
 			if (sparklesMe(action.kind)) meSparkle += 1;
 			await refreshViewer(season.code, true);
 			if (newcomer) {
@@ -620,8 +625,9 @@
 		await openWriter(q);
 		await tick();
 		if (!writer) return;
-		// 로그인 시트가 끝나면(afterLogin) 이 동작을 마저 한다. act와 같게 미리 둔다
-		pending = headAction(writer.body);
+		// 로그인 시트가 끝나면(afterLogin) 이 동작을 마저 한다. 번호 로그인 경로와 같게 로그인 전 글쓰기 상태의 남기기(leave)다.
+		// 돌아온 뒤 계정의 기존 답(writer.mine)으로 고치기(edit)를 만들면 그 답을 덮어쓴다(#402). 이미 답이 있으면 서버 409가 띠가 된다
+		pending = headAction(writer.body, true);
 		if (o.kind === 'cancelled' || o.kind === 'failed') {
 			kakaoFailed = o.kind === 'failed';
 			openLogin('intro');

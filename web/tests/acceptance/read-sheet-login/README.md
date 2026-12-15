@@ -12,7 +12,7 @@
 |---|---|
 | `npx playwright test tests/acceptance/read-sheet-login --project=chromium-390 --project=chromium-360 --workers 2` | 이 폴더 e2e |
 
-- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 `link`, `sheet`, `after-login` 세 파일이 있다.
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 `link`, `sheet`, `after-login`, `kakao-leave`(#402) 네 파일이 있다.
 
 ## 테스트 방식
 
@@ -37,3 +37,30 @@
 1. 로그인 뒤 읽기 시트를 닫고 마당만 보일지, 읽기 시트를 다시 열어 둘지 명세가 말하지 않는다. 테스트는 시트가 열려 있든 아니든 "링크가 없다"와 "마당 트리가 있다"만 본다.
 2. 닫힌 시즌의 맨 위 한 줄(닫힌 시즌 문장 또는 없음, content-writer)이 정해지지 않았다. 링크가 모든 질문 글 앞에 있는지만 본다.
 3. 링크와 [질문 | 함께한 사람] 칸·시트 제목의 위아래는 정해지지 않았다. 보지 않는다. [함께한 사람] 칸에서 링크를 보일지도 보지 않는다.
+
+## `kakao-leave.e2e.ts` (#402, 2026-12-15)
+
+남기기 → 카카오 로그인 → 돌아옴 뒤에 쓰던 글이 남겨지는지 본다. 명세: `04-login.md` 화면 순서 5(로그인을 연 동작을 마저 한다), "카카오 로그인" 화면 순서 2·7과 돌아갈 곳 표 첫 세 줄, `07-after-reveal.md` "로그인한 함께하지 않은 사람"(하나 남기면 바로 연출).
+
+| 테스트 | 가짜 API | 보는 것 |
+|---|---|---|
+| `guest_leaves_before_reveal_with_kakao_…` | 흐름 01(공개 전) + 카카오 덮어쓰기 | `POST /invites/{code}/answers` 하나(쓴 글), 토스트 "남겼어요", 그 마당 |
+| `outsider_who_saw_the_reveal_leaves_with_kakao_…` | 흐름 03(공개 후), 답 없는 털실, 연출 본 기록 있음 | 같은 질문·쓴 글로 남기기 하나, 토스트 "남겼어요", 그 마당 |
+| `outsider_who_has_not_seen_the_reveal_leaves_with_kakao_…` | 위, 연출 본 기록 없음 | 남기기 하나, 그 뒤 연출("건너뛰기"). 연출 중에는 "남겼어요"가 한 번도 없고, 끝 장면 "나중에…"를 고른 뒤 보인다(04 화면 순서 5 토스트, QA 1차 권고) |
+| `new_kakao_account_from_leave_…` | 위, 새 계정 | 닉네임 짓기 주 버튼 "이 이름으로 남기기"(시작하기 아님), 짓기 전에는 남기지 않음, 지은 뒤 남기기 하나 |
+| `control_outsider_…_phone_login_…` | 공개 후, 번호 로그인 | 비교용: 같은 경로를 번호로 하면 남겨진다 |
+| `kakao_leave_before_reveal_on_a_question_this_account_already_answered_…` | 흐름 01 + 카카오, 로그인하면 첫 질문에 이 계정의 답이 생김 | 아래 "같은 질문" 기대 |
+| `control_phone_leave_before_reveal_on_a_question_this_account_already_answered_…` | 위, 번호 로그인 | 비교용: 같은 기대 |
+| `kakao_leave_after_reveal_on_a_question_this_account_already_answered_…` | 흐름 03, 함께한 사람(털실, 질문 0에 답), 연출 본 기록 있음 | 아래 "같은 질문" 기대 |
+| `control_phone_leave_after_reveal_on_a_question_this_account_already_answered_…` | 위, 번호 로그인 | 비교용: 같은 기대 |
+| `participant_who_has_not_seen_the_reveal_leaves_a_new_question_with_kakao_…` | 흐름 03, 함께한 사람, 연출 본 기록 없음, 답 없는 질문 2에 씀 | 연출("건너뛰기")이 보일 때 남기기 요청이 이미 갔다(04 돌아갈 곳 둘째 줄 "남긴 뒤 바로 연출"), PATCH 없음. 연출 중에는 "남겼어요"가 한 번도 없고, 끝 장면 "나중에…"를 고른 뒤 보인다(04 화면 순서 5 토스트, QA 2차 반려) |
+
+"같은 질문" 기대(04 돌아갈 곳 셋째 줄은 두 답 고르기지만 웹에 아직 없다. PM 판단 #402 QA 1차 반려: 그때까지 번호 경로와 같게): `POST /invites/{code}/answers` 하나(서버가 `409 already_answered`로 거절), `PATCH /answers/{id}` 없음, 기존 답 본문 그대로, 그 질문 글쓰기에 쓴 글 그대로, 띠 "남기지 못했어요. 다시 남겨 주세요.", 기기 저장(`draft:`)에 쓴 글이 남음, 토스트 "남겼어요" 없음. 두 답 고르기가 생기면 이 기대는 바뀐다(PM이 따로 이슈).
+
+2026-12-15 실행 결과(구현 `29e5432`): 공개 전 카카오와 공개 후 번호는 통과한다. 공개 후 카카오 세 테스트는 실패한다(돌아온 뒤 마당만 보이고 남기기 요청이 없다).
+
+2026-12-15 2차 실행 결과(구현 `462da06`, chromium-390): 10개 중 8개 통과, 2개 실패. 처음 다섯 테스트(연출 중 토스트 없음 검사 포함)와 번호 비교 둘, 연출 안 본 함께한 사람은 통과한다. 실패: 카카오 × 같은 질문 둘. 공개 전은 띠·글은 맞지만 남기기 요청(POST)을 보내지 않는다. 공개 후는 띠가 없다(QA가 본 덮어쓰기 경로).
+
+2026-12-15 3차 실행 결과(구현 `2ac823d`, chromium-390): 10개 중 9개 통과, 1개 실패. 실패: 연출 안 본 함께한 사람 × 카카오 × 답 없는 질문. 연출 중 "남겼어요"가 1번 나온다(QA 2차 반려).
+
+2026-12-15 4차 실행 결과(구현 `e4119bb`, chromium-390): 10개 모두 통과(QA 3차 통과).
