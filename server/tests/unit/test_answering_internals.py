@@ -445,6 +445,8 @@ def test_every_refusal_code_has_a_status() -> None:
         "solo_season",
         "season_deleted",
         "season_closed",
+        "question_deleted",
+        "question_archived",
         "not_found",
     }
     assert set(_STATUS) == codes

@@ -22,7 +22,7 @@ export { showLoginNotice } from './landing';
 export { waitKind, waitLength, FALLBACK_WAIT_SEC, SHORT_WAIT_MAX_SEC } from './wait';
 export type { WaitKind } from './wait';
 export { clampNickname, NICKNAME_MAX } from './nickname';
-export { otpDigits, OTP_LENGTH } from './otp';
+export { canAutoVerify, expiredLine, otpDigits, OTP_LENGTH } from './otp';
 export {
 	KAKAO_RETURN_PATH,
 	clearKakaoReturn,

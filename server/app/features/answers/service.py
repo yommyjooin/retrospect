@@ -91,6 +91,8 @@ _SEASON_ANSWER_LIMIT: Final = 1000
 _SOLO_VISIBILITY: Final = "private"
 # 보이는 질문(`Question.state`, #280). 보관한 질문·지운 질문에 달린 답은 보이는 답이 아니다.
 _VISIBLE: Final = "visible"
+_ARCHIVED: Final = "archived"
+_DELETED: Final = "deleted"
 
 
 @dataclass(frozen=True)
@@ -192,6 +194,7 @@ class MyAnswer:
     is_deleted_season: bool
     is_closed_season: bool  # #280: 닫힌 시즌
     question_visible: bool  # #280: 보이는 질문의 답(보관·지운 질문의 답은 보이는 답이 아니다)
+    question_state: str  # #353: 질문 상태 `visible`·`archived`·`deleted`(PATCH ⑤a)
     other_visible_count: int
 
 
@@ -903,6 +906,7 @@ async def find_my_answer(
         is_deleted_season=row.deleted_at is not None,
         is_closed_season=row.closed_at is not None,
         question_visible=row.question_state == _VISIBLE,
+        question_state=row.question_state,
         other_visible_count=int(row.other),
     )
 
@@ -933,8 +937,8 @@ async def update_answer(
     """준 값만 바꾼다(PATCH: 고쳐 남기기, 나만 보기, 다시 남기기, 저장).
 
     `body`·`is_private` 중 하나 이상은 None이 아니다(API가 검사한다). 계약 검사 ⑤~⑦(#176):
-    지운 시즌이면 `season_deleted`. `is_private` 키가 있으면 `rules.private_change_problem`
-    (`solo_season`), 나만 보기(`true`)면
+    지운 시즌이면 `season_deleted`, 질문 상태 ⑤a와 닫힌 시즌 ⑤b(#353). `is_private` 키가 있으면
+    `rules.private_change_problem`(`solo_season`), 나만 보기(`true`)면
     `rules.hide_problem`(`last_visible_answer`, 이미 나만 보는 답이면 늘 None). 거절하면 아무것도
     바꾸지 않는다. 호출자가 계정 행을 `FOR UPDATE`로 잡았다(모듈 설명).
 
@@ -945,9 +949,16 @@ async def update_answer(
     require_aware(now)
     if mine.is_deleted_season:  # 지난 회고는 고치지 않는다(계약 검사 ⑤, 대표 결정 12-10)
         return Refused("season_deleted")
-    # ⑤a. 닫힌 시즌(#280): 고쳐 남기기·저장(`body`)과 다시 남기기(`is_private: false`)는 막고,
-    # 나만 보기(`is_private: true`만)는 받는다. 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이다.
-    if mine.is_closed_season and (body is not None or is_private is False):
+    # ⑤a 질문 상태(#353): 지운 질문은 어느 요청이든, 보관한 질문은 고치기·다시 남기기를 거절한다.
+    if mine.question_state == _DELETED:
+        return Refused("question_deleted")
+    if mine.question_state == _ARCHIVED and (body is not None or is_private is False):
+        return Refused("question_archived")
+    # ⑤b 닫힌 시즌(#280, #353): 요청 뒤 남이 읽는 답이 되거나 남이 읽는 글이 바뀌는 요청만 막는다.
+    # 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이다.
+    if mine.is_closed_season and (
+        is_private is False or (body is not None and is_private is None and not mine.is_private)
+    ):
         return Refused("season_closed")
     if is_private is not None:
         problem = rules.private_change_problem(
