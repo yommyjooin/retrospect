@@ -40,6 +40,8 @@
 		/** [함께한 사람] 줄을 눌렀다 */
 		onperson: (nickname: string) => void;
 		oninvite: () => void;
+		/** 닫힌 시즌(#410, #401): 새로 쓸 수 없다. 내 답이 있는 줄만 "내 답" 칩, 답 없는 줄은 글자만 */
+		closed?: boolean;
 	};
 
 	let {
@@ -55,7 +57,8 @@
 		onpick,
 		onretry,
 		onperson,
-		oninvite
+		oninvite,
+		closed = false
 	}: Props = $props();
 
 	function rowLabel(q: SeasonQuestion): string {
@@ -131,15 +134,19 @@
 					<button type="button" class="btn line" onclick={onretry}>{commonMessages.retry}</button>
 				</div>
 			{:else}
-				<p class="lead">{messages.sheetLead}</p>
+				{#if !closed}<p class="lead">{messages.sheetLead}</p>{/if}
 				<ul class="rows" class:settling={!settled || questionsState === 'loading'} bind:this={list}>
 					{#each shown as q (q.id)}
 						{@const has = mine.has(q.id)}
 						<li>
-							<button type="button" class="row" aria-label={rowLabel(q)} onclick={() => onpick(q)}>
-								<span class="q">{q.text}</span>
-								<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
-							</button>
+							{#if closed && !has}
+								<p class="row plain"><span class="q">{q.text}</span></p>
+							{:else}
+								<button type="button" class="row" aria-label={rowLabel(q)} onclick={() => onpick(q)}>
+									<span class="q">{q.text}</span>
+									<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
+								</button>
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -217,6 +224,9 @@
 		color: var(--tx);
 		text-align: left;
 		cursor: pointer;
+	}
+	.row.plain {
+		cursor: default;
 	}
 	.q {
 		flex: 1;

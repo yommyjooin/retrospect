@@ -763,6 +763,7 @@
 			onretry={retryAnswers}
 			onperson={showPerson}
 			oninvite={() => void invite()}
+			closed={season.closed}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}
@@ -806,6 +807,7 @@
 				onnotice={notice}
 				noSwitch={solo}
 				{revealed}
+				closed={season.closed}
 			/>
 		{/key}
 	{/if}
