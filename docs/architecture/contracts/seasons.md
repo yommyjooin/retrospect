@@ -141,12 +141,12 @@
 - 성공: `200 {"seasons": [OwnedSeasonItem | JoinedSeasonItem, ...], "next_cursor": str | null}`. 키는 이 둘뿐이다. 한 번에 최대 `limit`개. 없으면 빈 배열과 `null`.
 - 목록에 드는 시즌(#257, 12-10 대표 #234 Q14-234f A, flows 14절): 지운 시즌(`deleted_at`이 있음)이 아니고 다음 둘 중 하나에 맞는 시즌.
   - 내가 주인인 시즌: `owner_user_id`가 세션 계정이다. 답이 없어도, 닉네임이 없어도, 혼자 시즌이어도 든다(지금과 같다).
-  - 내가 답한 시즌: 세션 계정의 답(`Answer.user_id`가 세션 계정)이 그 시즌에 하나 이상 있다. 나만 보기 답도 센다. 공개 전후로 같다. 주인 없는 시즌(`owner_user_id`가 `NULL`)도 든다.
-  - 이 둘이 아닌 시즌은 들지 않는다. 링크만 열어 본 시즌(답이 없는 `GET /invites/{code}`, 시즌 요약, 답 목록, 연출 본 기록 `reveal_seen`, `invite_opened` 기록, 거절된 답 작성), 남의 시즌, 답을 모두 지운 시즌은 없다.
-  - 한 시즌은 목록 전체에서 한 번만 나온다(주인이면서 답한 시즌도 한 항목, `OwnedSeasonItem`).
+  - 내가 함께한 시즌: 세션 계정의 보이는 답(`contracts/answers.md` 용어: 보이는 질문에 달린 `is_private = false` 답)이 그 시즌에 하나 이상 있다. 나만 보는 답만 있는 시즌, 보관한 질문·지운 질문에만 답이 있는 시즌은 들지 않는다. 공개 전후로 같다(12-15 #420. 전에는 나만 보는 답도 셌다). 주인 없는 시즌(`owner_user_id`가 `NULL`)도 든다.
+  - 이 둘이 아닌 시즌은 들지 않는다. 링크만 열어 본 시즌(답이 없는 `GET /invites/{code}`, 시즌 요약, 답 목록, 연출 본 기록 `reveal_seen`, `invite_opened` 기록, 거절된 답 작성), 남의 시즌, 답을 모두 지운 시즌, 나만 보는 답만 있는 시즌은 없다.
+  - 한 시즌은 목록 전체에서 한 번만 나온다(주인이면서 함께한 시즌도 한 항목, `OwnedSeasonItem`).
 - 정렬: 시즌의 `created_at` 내림차순, 같으면 시즌 `id` 문자열 오름차순(지금과 같다). 주인 시즌과 답한 시즌을 섞어 이 순서 하나로 준다. 커서는 이 위치를 담는다(`contracts/answers.md` "페이지 나누기" 그대로). 화면의 "공개일 가까운 순"은 웹이 받은 항목으로 정한다. 답한 시즌도 내 첫 답의 시각이 아니라 시즌의 `created_at`으로 놓는다. `next_cursor`는 위치만 담는 불투명한 값이라 `JoinedSeasonItem` 시즌의 위치(그 시즌 `id`를 포함할 수 있다)에서 만들어질 수 있다. 시즌 `id`만으로는 주인 아닌 계정이 그 시즌을 열 수 없다(`GET /seasons/{season_id}`는 주인만).
 - `OwnedSeasonItem`(세션 계정이 주인인 시즌): `SeasonDetail`의 키 모두 + `"is_owner": true` + `"stage"`. 키는 정확히 이것뿐이다. `SeasonDetail` 키의 값은 `GET /seasons/{season_id}`와 같다(질문 `text`는 저장된 글).
-- `JoinedSeasonItem`(세션 계정이 주인이 아니고 답한 시즌): 키는 정확히 이것뿐이다.
+- `JoinedSeasonItem`(세션 계정이 주인이 아니고 함께한 시즌): 키는 정확히 이것뿐이다.
 
   ```
   {
@@ -375,7 +375,7 @@ flows.md 10-B "누가" 줄(12-06 13차 조건, 14차 때).
 - 공개 전·공개 후·지난 시즌·닫힌 시즌 모두 같다. 이미 보이는 답이 0인 계정은 검사에 들지 않는다.
 - 거절 응답에 누구인지·몇 명인지 싣지 않는다(본문은 `{"error": "question_holds_last_visible_answer"}` 하나).
 - 동시성(답 작성): 주인의 질문 A 보관·지우기와 다른 계정 X의 A 답 작성(`POST /invites/{code}/answers`)이 동시에 와도 서로의 앞이나 뒤에 일어난 것처럼 판정한다. 답 작성은 시즌 잠금을 얻은 뒤의 질문 상태로 판단한다. 판정: X에게 그 시즌의 다른 답이 없을 때, 둘 중 정확히 하나만 성공한다(답 작성이 먼저면 보관·지우기가 `409 question_holds_last_visible_answer`, 보관·지우기가 먼저면 답 작성이 `400 invalid_question`). 모두 끝난 뒤 보관한 질문·지운 질문에 X의 답이 있으면, 그 질문의 보관·지우기 요청은 `409`였다.
-- 동시성: 시즌 주인의 보관·지우기와 다른 계정의 `PATCH /answers/{answer_id}`(나만 보기)·`DELETE /answers/{answer_id}`가 같은 시즌에 동시에 와도 서로의 앞이나 뒤에 일어난 것처럼 판정한다. 판정: 공개 후 링크 시즌에서 계정 X의 보이는 답이 질문 A와 B에 하나씩 있을 때, 주인의 A 보관과 X의 B 답 지우기가 동시에 오면 둘 중 정확히 하나는 `409`(`question_holds_last_visible_answer` 또는 `last_visible_answer`)이고, 모두 끝난 뒤 X의 보이는 답은 1개 이상이다.
+- 동시성: 시즌 주인의 보관·지우기와 다른 계정의 `PATCH /answers/{answer_id}`(나만 보기)·`DELETE /answers/{answer_id}`가 같은 시즌에 동시에 와도 서로의 앞이나 뒤에 일어난 것처럼 판정한다. 판정: 링크 시즌에서(공개 전후 같다, 12-15 #420) 계정 X의 보이는 답이 질문 A와 B에 하나씩 있을 때, 주인의 A 보관과 X의 B 답 지우기가 동시에 오면 둘 중 정확히 하나는 `409`(`question_holds_last_visible_answer` 또는 `last_visible_answer`)이고, 모두 끝난 뒤 X의 보이는 답은 1개 이상이다.
 
 ### `POST /seasons/{season_id}/close` (시즌 닫기)
 

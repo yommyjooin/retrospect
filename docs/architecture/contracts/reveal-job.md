@@ -16,13 +16,13 @@
 
 ## 용어 (이 계약 안에서)
 
-- **공개 전 참여자**: 시즌 S에서, `created_at < S.reveal_at`인 답 행이 작업이 그 시즌을 고정하는 순간에 하나 이상 있는 계정. 답 본문은 보지 않는다(행의 `user_id`, `created_at`만).
+- **공개 전 참여자**: 시즌 S에서, `created_at < S.reveal_at`이고 보이는 답(`is_private = false`이고 그 답의 질문 상태가 `visible`, `contracts/answers.md` 용어)인 답 행이 작업이 그 시즌을 고정하는 순간에 하나 이상 있는 계정. 시즌 주인도 같은 셈이다(12-15 #420 대표 결정 A "얼굴 장식도 이 기준"). 답 본문은 보지 않는다(행의 `user_id`, `created_at`, `is_private`, 질문 상태만).
 - **고정된 시즌**: `roster_fixed_at`이 `NULL`이 아닌 시즌. 고정은 되돌릴 수 없는 공개 표시다. 고정된 시즌은 `clock()`과 상관없이 공개로 본다(아래 "다른 계약에 더하는 것").
 - **얼굴 장식 명단**: 시즌 S의 공개 전 참여자 집합을 고정해 둔 것.
 
 ## 데이터
 
-- 표 `ornament_rosters`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `first_answered_at`(`timestamptz`, NOT NULL: 고정하는 순간 남아 있는 그 계정의 그 시즌 답 중 `created_at < reveal_at`인 것의 가장 이른 `created_at`. 지웠다가 다시 쓴 사람은 처음 남긴 시각이 아니라 남아 있는 답의 시각이다. flows.md C-63의 "처음 남긴 시각"과 다르다). 기본 키 `(season_id, user_id)`.
+- 표 `ornament_rosters`: `season_id`(FK `seasons.id` `ON DELETE CASCADE`), `user_id`(FK `users.id` `ON DELETE CASCADE`), `first_answered_at`(`timestamptz`, NOT NULL: 고정하는 순간 남아 있는 그 계정의 그 시즌 보이는 답 중 `created_at < reveal_at`인 것의 가장 이른 `created_at`(12-15 #420: 더 이른 나만 보는 답·보관한 질문의 답은 보지 않는다). 지웠다가 다시 쓴 사람은 처음 남긴 시각이 아니라 남아 있는 답의 시각이다. flows.md C-63의 "처음 남긴 시각"과 다르다). 기본 키 `(season_id, user_id)`.
 - `Season.roster_fixed_at: datetime | None` — 그 시즌의 명단을 고정한 작업의 `clock()` 값. 처음에는 `NULL`. 한 번 정해지면 이 계약의 어떤 동작으로도 바뀌지 않는다.
 - 계정 삭제는 `ornament_rosters`의 그 계정 행을 지운다(FK CASCADE). 계정을 지운 사람은 명단에서 빠진다(flows.md 10-D "단체 사진·얼굴 장식의 주인: 빠진다", 12-05 Q6-8). 시즌이 지워지면 그 시즌의 행도 지워진다.
 - 마이그레이션 `0014`(리비전 id `"0014"`, `down_revision` `"0013"`, #30의 `0013` 다음. 머지 순서대로 번호를 미뤘다): 위 표와 열을 만든다. 이미 있는 시즌의 `roster_fixed_at`은 `NULL`이다(다음 작업 실행이 고정한다). `downgrade`는 더한 표·열만 지운다. 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0012`와 같은 규칙, 앱 `lock_timeout` 3초보다 짧게: 마이그레이션 뒤에 줄 선 `seasons` 읽기가 3초를 넘기지 않게). 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다.
@@ -43,7 +43,8 @@
 - 동시성: `run_reveal`이 동시에 여러 번 돌아도(Cloud Scheduler 재시도, 겹친 실행) 시즌마다 `roster_fixed_at`은 한 번만 정해지고 명단 행이 겹치거나 빠지지 않는다. 동시에 돈 실행들의 `seasons_fixed` 합은 대상 시즌 수와 같다. 동시 실행 때문에 예외가 나지 않는다.
 - 답 작성·수정·삭제는 명단을 고정한 뒤에도 받는다(12-10 대표 결정 A, #173). 명단은 고정한 시점의 DB 상태의 함수이고(`roster_fixed_at`과 함께 한 번 정해진다), 고정 뒤의 쓰기는 명단 행과 `roster_fixed_at`을 바꾸지 않는다. 모든 쓰기는 같은 시즌 잠금 아래에서 하므로 각 쓰기는 고정의 앞이나 뒤 중 하나에 일어난 것처럼 끝난다. 어느 쓰기도 `503`이 아니다(판정, 모두 끝난 뒤):
   - `POST /invites/{code}/answers`가 `201`이고 그 `201`이 고정보다 먼저 끝났으며, 고정 전에 `204`로 지워지지 않았고 `created_at < reveal_at`이면, 그 계정은 명단에 있다.
-  - 공개 전에 그 시즌의 자기 답을 모두 고정보다 먼저 `204`로 지운 계정(고정 전에 공개 전 답을 다시 남기지 않음)은 명단에 없다.
+  - 고정하는 순간 `created_at < reveal_at`인 보이는 답이 0개인 계정은 명단에 없다. 예: 공개 전에 그 시즌의 자기 답을 모두 고정보다 먼저 `204`로 지운 계정(혼자 시즌, 또는 나만 보는 답만 있는 계정).
+  - (12-15 #420) 고정보다 먼저 끝난 다시 남기기(`PATCH` `is_private: false`, `200`)로 `created_at < reveal_at`인 보이는 답이 생긴 계정은 명단에 있다. 고정 뒤에 끝난 다시 남기기는 명단을 바꾸지 않는다(아래 줄).
   - 고정 뒤에 끝난 `201`·`204`·`PATCH`는 `ornament_rosters` 행과 `roster_fixed_at`을 바꾸지 않는다. 고정 뒤에 남긴 답은 `created_at < reveal_at`이어도(작업과 API 서버의 시계 어긋남) 그 계정이 명단에 없을 수 있고, 고정 뒤에 지운 답의 계정은 명단에 남는다. 이 틈은 받아들인다(12-10 대표 결정 A).
   - 관찰 방법: 명단은 고정 시점 DB 상태의 함수다. 고정이 끝난 뒤 시점에 어떤 계정이 명단에 있는지는 그 뒤의 쓰기와 상관없이 같다(쓰기 전후의 `ornament_rosters`·`roster_fixed_at`이 같다).
 - 시즌 잠금 대기 상한(db-reviewer 12-07): 작업은 한 시즌의 잠금을 1.5초보다 오래 기다리지 않는다(다른 경로의 `lock_timeout` 3초보다 짧게 — 작업 뒤에 줄 선 공개일 바꾸기·계정 삭제가 `503`이 되지 않게). 기다리다 시간이 다 된 시즌은 그 실행 안에서 다시 시도하거나 `roster_fixed_at` `NULL`로 남겨 다음 실행으로 넘긴다(`seasons_fixed`에 세지 않는다). 이 때문에 실행 전체가 예외로 끝나지 않는다. 판정: 다른 연결이 그 시즌 행을 `FOR UPDATE`로 계속 쥐고 있어도 `run_reveal`은 예외 없이 끝나고, 그 시즌은 고정되지 않으며, 다른 대상 시즌은 고정된다.
@@ -86,7 +87,10 @@
 ## 경계와 오류
 
 - `reveal_at == now` → 대상. `reveal_at == now + 1마이크로초` → 대상 아님.
-- 답 `created_at == reveal_at - 1마이크로초` → 명단에 듦. `created_at == reveal_at` → 들지 않음.
+- 보이는 답 `created_at == reveal_at - 1마이크로초` → 명단에 듦. `created_at == reveal_at` → 들지 않음.
+- (12-15 #420) 공개 전 답이 모두 나만 보는 답인 계정(DB에 직접 넣은 행) → 들지 않음. 시즌 주인도 같다.
+- (12-15 #420) 공개 전 답이 보관한 질문·지운 질문에만 있는 계정 → 들지 않음.
+- (12-15 #420) 이른 나만 보는 답 + 늦은 보이는 답(둘 다 `created_at < reveal_at`) → 명단에 들고 `first_answered_at`은 보이는 답의 `created_at`.
 - 공개 전에 답을 남겼다가 공개 전에 모두 지운 계정 → 들지 않음(12-05 Q6-8).
 - 공개 뒤 질문에만 답한 계정, 답 없는 시즌 주인 → 들지 않음(0-5 "공개 후 참여", "답 없음").
 - 공개 전 참여자 0명인 시즌 → 행 0개, `roster_fixed_at` 정해짐.
