@@ -11,7 +11,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installApi, type Call, type FakeApi, type Override, type Reply } from '../flow-04/fake-api';
 import { anyStatusText, otpField } from '../flow-04/helpers';
-import { EXPIRED_LINE, expectResendShown, resend } from '../flow-01/helpers';
+import { EXPIRED_LINE, expectResendShown, NO_RESPONSE_LINE, resend } from '../flow-01/helpers';
 import { accountDeleteLink, MORE_PATH, nicknameRow } from '../nickname-change/helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -523,5 +523,41 @@ test.describe('leaving while a code request is in flight does not wait', () => {
 				await expectLeftAtOnceThen(page, api, name);
 			});
 		}
+	}
+});
+
+// QA 4차(#338): 6자리 확인(POST /me/delete)이 실패로 끝난 뒤의 ←는 기다릴 것이 없어 바로 직전 화면으로 간다.
+// 근거: flows 12 "그만두기와 머리 ←"(←는 직전 화면), Q12-338a B는 확인 요청이 나가 있는 동안만 기다린다.
+// 실패 뒤 보이는 것: 400 → 칸 아래 오류 줄(4절 오류 표), 503 → "아직 아무것도 지워지지 않았어요." + "다시 확인"(12-07), 끊김 → 27번 줄(#362).
+test.describe('head back after the six digit check failed leaves at once', () => {
+	const QUICK = 1500;
+	for (const [name, reply, shown] of [
+		[
+			'400_invalid_code',
+			{ status: 400, body: { error: 'invalid_code' } },
+			'문자로 온 인증번호와 같은지 다시 확인해 주세요.'
+		],
+		['503', { status: 503, body: { error: 'unavailable' } }, '아직 아무것도 지워지지 않았어요.'],
+		['network_cut', { status: 0, abort: true }, NO_RESPONSE_LINE]
+	] as const) {
+		test(`head_back_after_a_${name}_check_returns_to_more_at_once_and_sends_the_check_only_once`, async ({ page }) => {
+			const api = await install(page);
+			api.on('POST /me/delete', () => reply);
+			await previewFromMore(page, api);
+			await getCode(page).click();
+			await expect(otpField(page)).toBeVisible();
+			await otpField(page).pressSequentially('123456');
+			await expect.poll(() => api.callsTo('POST /me/delete').length).toBe(1);
+			await expect(page.getByRole('alert').filter({ hasText: shown })).toBeVisible();
+			if (name === '503') await expect(page.getByRole('button', { name: '다시 확인', exact: true })).toBeVisible();
+			await headBack(page).click();
+			await expect.poll(() => pathname(page), { timeout: QUICK }).toBe(MORE_PATH);
+			await page.waitForTimeout(500);
+			expect(pathname(page)).toBe(MORE_PATH);
+			await expect(nicknameRow(page)).toBeVisible();
+			await expect(otpField(page)).toHaveCount(0);
+			expect(api.callsTo('POST /me/delete')).toHaveLength(1);
+			expect(api.loggedIn).toBe(true);
+		});
 	}
 });
