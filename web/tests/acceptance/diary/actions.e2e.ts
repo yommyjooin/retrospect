@@ -13,7 +13,6 @@ import {
   BS1,
   DELETE_CONFIRM,
   DELETE_LINE,
-  DELETE_LINE_LAST,
   DIARY_PATH,
   KEEP,
   PRIVATE_CONFIRM,
@@ -265,9 +264,7 @@ test.describe("delete", () => {
     const sheet = deleteSheet(page);
     await expect(sheet).toBeVisible();
     await expect(sheet.getByText(DELETE_LINE, { exact: true })).toBeVisible();
-    await expect(
-      sheet.getByText(DELETE_LINE_LAST, { exact: true }),
-    ).toHaveCount(0);
+    await expect(sheet.getByText(/함께한 사람에서도 빠져요/)).toHaveCount(0);
     await expect(
       sheet.getByRole("button", { name: DELETE_CONFIRM, exact: true }),
     ).toBeVisible();
@@ -315,9 +312,7 @@ test.describe("delete", () => {
     await chooseAction(page, Q3, ROW_DELETE);
     const sheet = deleteSheet(page);
     await expect(sheet.getByText(DELETE_LINE, { exact: true })).toBeVisible();
-    await expect(
-      sheet.getByText(DELETE_LINE_LAST, { exact: true }),
-    ).toHaveCount(0);
+    // 옛 "공개 전 마지막 답" 확인 문장(12-15 #420 뒤 없음)이 나오지 않는다
     await expect(sheet.getByText(/함께한 사람에서도 빠져요/)).toHaveCount(0);
     await sheet
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
@@ -359,9 +354,7 @@ test.describe("delete", () => {
     await chooseAction(page, QB2, ROW_DELETE);
     const sheet = deleteSheet(page);
     await expect(sheet.getByText(DELETE_LINE, { exact: true })).toBeVisible();
-    await expect(
-      sheet.getByText(DELETE_LINE_LAST, { exact: true }),
-    ).toHaveCount(0);
+    // 옛 "공개 전 마지막 답" 확인 문장(12-15 #420 뒤 없음)이 나오지 않는다
     await expect(sheet.getByText(/함께한 사람에서도 빠져요/)).toHaveCount(0);
     await sheet
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
