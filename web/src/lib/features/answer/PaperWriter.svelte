@@ -82,26 +82,26 @@
 		else area?.focus();
 	});
 
-	/** Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면 inert 대신: 토스트(밖)가 보조기기에 읽혀야 해서 */
+	/**
+	 * Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면 inert 대신: 토스트(밖)가 보조기기에 읽혀야 해서.
+	 * 브라우저 기본 Tab 순서에 기대지 않고 목록에서 다음·앞 요소로 직접 옮긴다(WebKit 기본 설정은 Tab이 버튼을 건너뛴다).
+	 * 닫힌 시즌의 읽기 전용 입력칸: WebKit은 편집이 없는 Backspace를 브라우저 뒤로 가기로 보내 글쓰기가 닫히므로 막는다
+	 */
 	function onkeydown(e: KeyboardEvent) {
+		if (closed && e.key === 'Backspace' && e.target instanceof HTMLTextAreaElement) {
+			e.preventDefault();
+			return;
+		}
 		if (e.key !== 'Tab' || !root) return;
 		const items = [...root.querySelectorAll<HTMLElement>('button, textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')].filter(
 			(el) => !el.hasAttribute('disabled')
 		);
-		const first = items.at(0);
-		const last = items.at(-1);
-		if (!first || !last) return;
-		const at = document.activeElement;
-		if (!root.contains(at)) {
-			e.preventDefault();
-			first.focus();
-		} else if (e.shiftKey && at === first) {
-			e.preventDefault();
-			last.focus();
-		} else if (!e.shiftKey && at === last) {
-			e.preventDefault();
-			first.focus();
-		}
+		if (items.length === 0) return;
+		e.preventDefault();
+		const at = items.indexOf(document.activeElement as HTMLElement);
+		const step = e.shiftKey ? -1 : 1;
+		const next = at === -1 ? (e.shiftKey ? items.length - 1 : 0) : (at + step + items.length) % items.length;
+		items[next]?.focus();
 	}
 
 	const line = $derived(
