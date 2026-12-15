@@ -5,7 +5,7 @@
     마지막 보이는 답(공개 전후)의 나만 보기·지우기는 시트 없이 토스트(화면이 센다). 서버 거절(409·404)은 토스트 + 목록 다시 불러오기.
     연 채 시즌이 닫혀 409 season_closed도 같다("이 시즌은 닫혔어요.", #360).
     연 채 질문이 보관·지워져 409 question_archived·question_deleted도 같다("이 질문은 이제 없어요.", #385). 글쓰기에서 받으면 글쓰기와 글을 남기고 문장만 보인다.
-    닫힌 시즌의 나만 보는 답은 고치기(글쓰기 머리 "저장")가 된다(Q-322c, #385).
+    닫힌 시즌의 답은 고치기 줄이 없다(#426 Q-426a). 글쓰기를 연 사이 시즌이 닫히면 토스트 + 같은 글쓰기가 읽기 전용(서버 본문)으로 바뀐다.
     일반 실패는 시트에 머문다(다시 남기기는 토스트).
   - 묶음 머리 꼬리표: 지운 시즌이면 "지운 시즌"만, 아니고 닫혔으면 "닫힘"(Q-322a, #360).
   - 남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다.
@@ -184,6 +184,9 @@
 		return writer ? findAnswer(seasons, writer.found.answer.id) : null;
 	}
 
+	/** 글쓰기의 시즌이 닫혔다: 읽기 전용(#426). 연 사이 닫히면 목록을 다시 받은 뒤 참이 된다 */
+	const writerClosed = $derived(writer ? (writerFound()?.season.isClosed ?? writer.found.season.isClosed) : false);
+
 	// --- 요청 결과 ---
 	/** 서버가 받지 않는 요청: 열린 것을 닫고 토스트 + 목록 다시 불러오기(분기표 3) */
 	function refused(code: Parameters<typeof refusalText>[0]) {
@@ -191,6 +194,15 @@
 		if (isQuestionGone(code) && writerOpen && !overlay) {
 			refusedInWriter = true;
 			say(refusalText(code));
+			return;
+		}
+		// 글쓰기를 연 사이 시즌이 닫힘: 글쓰기는 닫지 않고 읽기 전용으로 바꾼다(#426, 서버 본문, 쓰던 글은 기기에 남는다)
+		if (code === 'season_closed' && writerOpen && !overlay) {
+			// 목록을 다시 받지 못해도 그 시즌은 바로 닫힘으로 둔다(글쓰기가 고칠 수 있는 채로 남지 않게)
+			const sid = writer?.found.season.id;
+			if (sid) seasons = seasons.map((x) => (x.id === sid ? { ...x, isClosed: true } : x));
+			say(answerMessages.seasonClosedWhileWriting);
+			void loadFirst(true);
 			return;
 		}
 		closeOverlay();
@@ -392,7 +404,7 @@
 {/if}
 
 {#if writerOpen && writer}
-	{#key writer.found.answer.id}
+	{#key `${writer.found.answer.id}:${writerClosed}`}
 		<PaperWriter
 			code={DRAFT_CODE}
 			seasonTitle={writer.found.season.title}
@@ -402,13 +414,13 @@
 				text: writer.found.answer.questionText,
 				phase: writer.found.answer.phase
 			}}
-			initialBody={writer.body}
+			initialBody={writerClosed ? (writerFound()?.answer.body ?? writer.found.answer.body) : writer.body}
 			baseAnswerId={writer.found.answer.id}
 			mode={writerMode}
 			failed={failedBand}
 			{busy}
 			noSwitch={writer.found.season.isSolo}
-			noLeaveAgain={writer.found.season.isClosed}
+			closed={writerClosed}
 			onclose={closeWriter}
 			onhang={(body: string) => void hang(body)}
 			onprivate={privateFromWriter}

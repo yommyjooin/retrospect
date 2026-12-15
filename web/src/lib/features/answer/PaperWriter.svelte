@@ -4,6 +4,7 @@
   - 입력칸에 저절로 포커스. 자리표시자 속성은 없다. 빈 종이 위 흐린 글(web-client-ui.md 3-1 예외)은 입력칸 밖 글이다.
   - 2000자에서 더 써지지 않는다. 남은 글자 수는 보이지 않는다(12-04 Q3-1).
   - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 남기기·로그인은 여는 쪽이 한다(onhang).
+  - 닫힌 시즌(closed, #426): 입력칸 읽기 전용(여는 쪽이 서버 본문을 준다), 머리 버튼 없음, 닫기 "닫기", 아래 줄 "닫힌 시즌이라 고칠 수 없어요". 보이는 답은 "나만 보기로 바꾸기"만.
   - 흐름 02(#168) 모양 셋(mode):
     - new: 아래 줄 "{닉네임}로 남겨요". "나만 보기로 바꾸기" 없음(3-1).
     - edit: 내 답이 채워져 열림, 닫기 "고치지 않고 닫기", 아래 줄 오른쪽 끝 글자 링크 "나만 보기로 바꾸기"(4-1) → onprivate.
@@ -46,9 +47,7 @@
 		revealed?: boolean;
 		/** 나만 보기로 바꾸기 링크를 두지 않는다(혼자 시즌의 다이어리 답 고치기, #281) */
 		noSwitch?: boolean;
-		/** "다시 남기기" 링크를 두지 않는다(닫힌 시즌의 나만 보는 답: 서버가 409 season_closed로 거절한다, #397) */
-		noLeaveAgain?: boolean;
-		/** 닫힌 시즌(#410, #401): 새로 남기지 않는다. 보이는 답은 읽기만(머리 "남기기"·입력 없음), 나만 보는 답은 "저장"만("다시 남기기" 없음) */
+		/** 닫힌 시즌(#426, 대표 12-15 Q-426a): 본문을 고칠 수 없다. 입력칸은 읽기 전용(서버 본문), 머리 버튼·"다시 남기기" 없음. 보이는 답은 "나만 보기로 바꾸기"만 된다 */
 		closed?: boolean;
 	};
 
@@ -68,19 +67,47 @@
 		onnotice,
 		revealed = false,
 		noSwitch = false,
-		noLeaveAgain = false,
 		closed = false
 	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
 	let area = $state<HTMLTextAreaElement>();
 
+	let root = $state<HTMLElement>();
+	let closeBtn = $state<HTMLButtonElement>();
+
+	// 열면 포커스를 안으로(system.md 6·8절). 닫힌 시즌은 입력칸이 읽기 전용이라 닫기 버튼에 둔다(나만 보는 답엔 머리 버튼이 없다)
 	$effect(() => {
-		area?.focus();
+		if (closed) closeBtn?.focus();
+		else area?.focus();
 	});
 
+	/** Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면 inert 대신: 토스트(밖)가 보조기기에 읽혀야 해서 */
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Tab' || !root) return;
+		const items = [...root.querySelectorAll<HTMLElement>('button, textarea:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')].filter(
+			(el) => !el.hasAttribute('disabled')
+		);
+		const first = items.at(0);
+		const last = items.at(-1);
+		if (!first || !last) return;
+		const at = document.activeElement;
+		if (!root.contains(at)) {
+			e.preventDefault();
+			first.focus();
+		} else if (e.shiftKey && at === first) {
+			e.preventDefault();
+			last.focus();
+		} else if (!e.shiftKey && at === last) {
+			e.preventDefault();
+			first.focus();
+		}
+	}
+
 	const line = $derived(
-		auth.status !== 'in'
+		closed
+			? messages.closedNote
+			: auth.status !== 'in'
 			? messages.lineLoggedOut
 			: auth.nickname === null
 				? messages.lineNoNickname
@@ -90,6 +117,7 @@
 	);
 
 	function oninput(e: Event & { currentTarget: HTMLTextAreaElement }) {
+		if (closed) return;
 		const el = e.currentTarget;
 		const next = clampAnswer(el.value);
 		if (next !== el.value) el.value = next;
@@ -108,12 +136,12 @@
 	}
 
 	function hang() {
-		if (busy || blank(mode === 'private' ? messages.emptySave : messages.empty)) return;
+		if (closed || busy || blank(mode === 'private' ? messages.emptySave : messages.empty)) return;
 		onhang(body);
 	}
 
 	function leaveAgain() {
-		if (busy || blank(messages.empty)) return;
+		if (closed || busy || blank(messages.empty)) return;
 		onleaveagain(body);
 	}
 
@@ -123,18 +151,21 @@
 	}
 </script>
 
-<div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text}>
+<!-- tabindex 없음: WebKit은 버튼을 눌러도 포커스를 옮기지 않고 가장 가까운 tabindex 조상(대화 상자)에 둬서, 시트가 닫힌 뒤 돌아갈 자리를 버튼이 아닌 대화 상자로 잡는다 -->
+<!-- svelte-ignore a11y_interactive_supports_focus -->
+<div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text} bind:this={root} {onkeydown}>
 	<header class="head">
 		<button
 			type="button"
 			class="close"
-			aria-label={mode === 'new' ? messages.closeNew : messages.closeEdit}
+			bind:this={closeBtn}
+			aria-label={closed ? messages.closeClosed : mode === 'new' ? messages.closeNew : messages.closeEdit}
 			onclick={onclose}
 		>
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
-		{#if closed && mode !== 'private'}
+		{#if closed}
 			<span class="hang" aria-hidden="true"></span>
 		{:else}
 			<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
@@ -146,13 +177,13 @@
 	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
 	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
-		<textarea bind:this={area} value={body} {oninput} readonly={closed && mode !== 'private'} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
-		{#if body === ''}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
+		<textarea bind:this={area} value={closed ? initialBody : body} {oninput} readonly={closed} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
+		{#if body === '' && !closed}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
 	{#if mode === 'private'}
 		<div class="toolbar">
-			{#if noLeaveAgain || closed}
-				<p class="w">{messages.privateLineAlone}</p>
+			{#if closed}
+				<p class="w">{messages.privateLineAlone}&nbsp;· {messages.closedNote}</p>
 			{:else}
 				<p class="w tight">{messages.privateLine}</p>
 				<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>

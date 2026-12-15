@@ -84,7 +84,7 @@ export const rowLabel: Record<Row, string> = {
 /**
  * 동작 시트 줄: 서버가 받는 동작만 둔다(분기표 1·2, 계약 diary.md·answers.md ⑤a).
  * - 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 지운 질문의 답도 지우기뿐.
- * - 고치기는 보이는 질문의 답이다. 닫힌 시즌에서는 나만 보는 답의 "저장"만 된다(Q-322c: 보이는 답의 body는 409 season_closed). 보관한 질문은 409 question_archived.
+ * - 고치기는 보이는 질문의 답이다. 닫힌 시즌에서는 본문을 고칠 수 없다(#426 Q-426a: body가 있으면 409 season_closed). 보관한 질문은 409 question_archived.
  * - 나만 보기·다시 남기기는 혼자 시즌에 없다(409 solo_season). 다시 남기기(is_private false)는 닫힌 시즌·보관한 질문에 없다.
  * 마지막 보이는 답(공개 전후)도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
  */
@@ -92,8 +92,8 @@ export function rowsOf(season: DiarySeason, answer: DiaryAnswer): Row[] {
 	if (season.isDeleted || answer.questionState === 'deleted') return ['delete'];
 	const visible = answer.questionState === 'visible';
 	const rows: Row[] = [];
-	// 고치기: 보이는 질문의 답. 닫힌 시즌에서는 나만 보는 답의 "저장"만(Q-322c, ⑤b)
-	if (visible && (!season.isClosed || answer.isPrivate)) rows.push('edit');
+	// 고치기: 보이는 질문의 답. 닫힌 시즌에는 없다(#426, ⑤b)
+	if (visible && !season.isClosed) rows.push('edit');
 	if (!season.isSolo) {
 		if (!answer.isPrivate) rows.push('private');
 		else if (visible && !season.isClosed) rows.push('leave_again');

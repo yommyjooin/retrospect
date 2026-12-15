@@ -1,10 +1,12 @@
-// 닫힌 시즌의 질문 시트·읽기 시트(이슈 #410, #401) 인수 테스트의 가짜 API 덧씌우기.
+// 닫힌 시즌의 질문 시트·읽기 시트·글쓰기(이슈 #410, #401, #426) 인수 테스트의 가짜 API 덧씌우기.
 // 흐름 02(공개 전)·흐름 03(공개 후) 가짜 API를 그대로 쓰고, 닫힌 시즌의 계약 효과만 더한다.
-// 계약: seasons.md "시즌 관리"(#280) InviteSeason.closed, answers.md "닫힌 시즌·보관한 질문"(#280, #353):
+// 계약: seasons.md "시즌 관리"(#280) InviteSeason.closed, answers.md "닫힌 시즌·보관한 질문"(#280, #353, #426):
 //   - GET /invites/{code}·/summary의 season에 "closed": bool(열린 시즌도 false로 준다).
 //   - POST /invites/{code}/answers(새 답): 닫힌 시즌이면 409 season_closed.
-//   - PATCH /answers/{id} ⑤b: 닫힌 시즌이면서 is_private: false(다시 남기기)이거나,
-//     body 키가 있고 is_private 키가 없고 지금 is_private가 false(고쳐 남기기)이면 409 season_closed. 나머지는 원래 가짜 API 그대로.
+//   - PATCH /answers/{id} ⑤b(#426, Q-426a 12-15 대표): 닫힌 시즌이면서 is_private: false(다시 남기기)이거나
+//     body 키가 있으면(어느 답이든, is_private 값과 상관없이) 409 season_closed. 받는 것은 {"is_private": true}만이고,
+//     그 뒤는 원래 가짜 API 그대로(⑦ 마지막 보이는 답 포함).
+//   - 시즌은 테스트 중에 닫거나 다시 열 수 있다(setSeasonClosed). 다른 기기에서 시즌 주인이 닫은 것과 같다.
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   installApi as installBeforeApi,
@@ -18,6 +20,9 @@ import {
   type FakeApi as AfterApi,
   type FakeApiOptions as AfterOptions,
 } from "../flow-03/fake-api";
+import { paper } from "../flow-01/helpers";
+import { questionSheet } from "../flow-02/helpers";
+import { readSheet } from "../flow-03/helpers";
 import { expectReallyVisible } from "../visible";
 
 export interface SeasonState {
@@ -32,15 +37,24 @@ function withClosedFlag(r: Reply, closed: boolean): Reply {
   return { ...r, body: { ...body, season: { ...body.season, closed } } };
 }
 
-/** PATCH 본문이 ⑤b에 걸리는가 */
-function closedPatchProblem(call: Call, currentlyPrivate: boolean): boolean {
+/** PATCH 본문이 ⑤b(#426)에 걸리는가: is_private: false이거나 body 키가 있다 */
+function closedPatchProblem(call: Call): boolean {
   const b = call.body;
   if (b === null || typeof b !== "object" || Array.isArray(b)) return false;
   const o = b as Record<string, unknown>;
-  const hasBody = Object.hasOwn(o, "body");
-  const hasPrivate = Object.hasOwn(o, "is_private");
-  if (hasPrivate && o["is_private"] === false) return true;
-  return hasBody && !hasPrivate && !currentlyPrivate;
+  if (Object.hasOwn(o, "is_private") && o["is_private"] === false) return true;
+  return Object.hasOwn(o, "body");
+}
+
+/** 가짜 API마다 지금 시즌이 닫혔는지. 덮는 함수는 요청 때 이 값을 읽는다 */
+const seasonStates = new WeakMap<object, SeasonState>();
+
+/** 다른 기기에서 시즌 주인이 시즌을 닫거나(true) 다시 연다(false). 그다음 요청부터 그 상태다 */
+export function setSeasonClosed(api: object, closed: boolean): void {
+  const st = seasonStates.get(api);
+  if (!st)
+    throw new Error("installBefore·installAfter로 만든 가짜 API가 아니다");
+  st.closed = closed;
 }
 
 const SEASON_CLOSED: Reply = { status: 409, body: { error: "season_closed" } };
@@ -52,24 +66,24 @@ export async function installBefore(
 ): Promise<BeforeApi> {
   const { closed, ...rest } = o;
   const api = await installBeforeApi(page, rest);
+  const st: SeasonState = { closed };
+  seasonStates.set(api, st);
   api.on("GET /invites/{code}", (c, a) =>
-    withClosedFlag(a.defaultReply(c), closed),
+    withClosedFlag(a.defaultReply(c), st.closed),
   );
   api.on("GET /invites/{code}/summary", (c, a) =>
-    withClosedFlag(a.defaultReply(c), closed),
+    withClosedFlag(a.defaultReply(c), st.closed),
   );
-  if (closed) {
-    api.on("POST /invites/{code}/answers", (_c, a) =>
-      a.loggedIn ? SEASON_CLOSED : undefined,
-    );
-    api.on("PATCH /answers/{answer_id}", (c, a) => {
-      if (!a.loggedIn) return undefined;
-      const id = c.path.split("/").at(-1) ?? "";
-      const mine = a.mine.find((x) => x.id === id);
-      if (!mine) return undefined;
-      return closedPatchProblem(c, mine.is_private) ? SEASON_CLOSED : undefined;
-    });
-  }
+  api.on("POST /invites/{code}/answers", (_c, a) =>
+    st.closed && a.loggedIn ? SEASON_CLOSED : undefined,
+  );
+  api.on("PATCH /answers/{answer_id}", (c, a) => {
+    if (!st.closed || !a.loggedIn) return undefined;
+    const id = c.path.split("/").at(-1) ?? "";
+    const mine = a.mine.find((x) => x.id === id);
+    if (!mine) return undefined;
+    return closedPatchProblem(c) ? SEASON_CLOSED : undefined;
+  });
   return api;
 }
 
@@ -80,24 +94,24 @@ export async function installAfter(
 ): Promise<AfterApi> {
   const { closed, ...rest } = o;
   const api = await installAfterApi(page, rest);
+  const st: SeasonState = { closed };
+  seasonStates.set(api, st);
   api.on("GET /invites/{code}", (c, a) =>
-    withClosedFlag(a.defaultReply(c), closed),
+    withClosedFlag(a.defaultReply(c), st.closed),
   );
   api.on("GET /invites/{code}/summary", (c, a) =>
-    withClosedFlag(a.defaultReply(c), closed),
+    withClosedFlag(a.defaultReply(c), st.closed),
   );
-  if (closed) {
-    api.on("POST /invites/{code}/answers", (_c, a) =>
-      a.loggedIn ? SEASON_CLOSED : undefined,
-    );
-    api.on("PATCH /answers/{answer_id}", (c, a) => {
-      if (!a.loggedIn) return undefined;
-      const id = c.path.split("/").at(-1) ?? "";
-      const mine = a.answers.find((x) => x.id === id && a.isMine(x));
-      if (!mine) return undefined;
-      return closedPatchProblem(c, mine.is_private) ? SEASON_CLOSED : undefined;
-    });
-  }
+  api.on("POST /invites/{code}/answers", (_c, a) =>
+    st.closed && a.loggedIn ? SEASON_CLOSED : undefined,
+  );
+  api.on("PATCH /answers/{answer_id}", (c, a) => {
+    if (!st.closed || !a.loggedIn) return undefined;
+    const id = c.path.split("/").at(-1) ?? "";
+    const mine = a.answers.find((x) => x.id === id && a.isMine(x));
+    if (!mine) return undefined;
+    return closedPatchProblem(c) ? SEASON_CLOSED : undefined;
+  });
   return api;
 }
 
@@ -122,4 +136,136 @@ export async function expectQuestionTextShown(
   await expect(t, text).toBeVisible();
   await t.scrollIntoViewIfNeeded();
   await expectReallyVisible(t);
+}
+
+/** 글쓰기 입력칸이 정말 보인다. "없음" 검사 전에 부른다 */
+export async function expectWriterShown(page: Page): Promise<void> {
+  await expect(paper(page)).toBeVisible();
+  await expectReallyVisible(paper(page));
+}
+
+/**
+ * 닫힌 시즌 글쓰기(#426, flows 03 "닫힌 시즌 × 내 답 열기"): 입력칸이 정말 보이고, 서버의 내 답 본문을 보이고,
+ * 읽기 전용이다. 글자를 쳐도 글이 바뀌지 않는다.
+ */
+export async function expectReadOnlyWriter(
+  page: Page,
+  serverBody: string,
+): Promise<void> {
+  await expectWriterShown(page);
+  await expect(paper(page)).toHaveValue(serverBody);
+  await expect(paper(page), "입력칸 읽기 전용").not.toBeEditable();
+  await paper(page).focus();
+  await page.keyboard.type("눈");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("Backspace");
+  await expect(paper(page), "글자를 쳐도 그대로").toHaveValue(serverBody);
+}
+
+/** 이 기기의 쓰던 글(draft:* 값) 중 text가 든 것이 있다 */
+export async function deviceDraftHas(
+  page: Page,
+  text: string,
+): Promise<boolean> {
+  return page.evaluate((t) => {
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const k = localStorage.key(i);
+      if (
+        k?.startsWith("draft:") &&
+        (localStorage.getItem(k) ?? "").includes(t)
+      )
+        return true;
+    }
+    return false;
+  }, text);
+}
+
+/** 글쓰기 아래 줄 "{닉네임}로 남겨요"(flows 03). 닫힌 시즌 글쓰기에는 없다 */
+export const leaveLine = (page: Page) => page.getByText(/털실로 남겨요/);
+
+/**
+ * 닫힌 시즌의 "내 답" 칩(보이는 답). 읽기만 하므로 접근 이름은 "{질문}, 내 답 보기"(PM 판단 12-15 #426, 대표 확인 전).
+ * 열린 시즌은 "{질문}, 내 답 고치기" 그대로(flow-02 myAnswerRow, flow-03 myAnswerChip)
+ */
+export const VIEW_MY_ANSWER = "내 답 보기";
+export const closedMyAnswerRow = (p: Page, x: { text: string }) =>
+  questionSheet(p).getByRole("button", {
+    name: `${x.text}, ${VIEW_MY_ANSWER}`,
+    exact: true,
+  });
+export const closedMyAnswerChip = (p: Page, x: { text: string }) =>
+  readSheet(p).getByRole("button", {
+    name: `${x.text}, ${VIEW_MY_ANSWER}`,
+    exact: true,
+  });
+
+/**
+ * 지금 포커스가 글쓰기 대화 상자 안에 있다(system.md 6절 "열면 포커스를 안으로", 8절 "저절로 포커스: 종이 글쓰기").
+ * 글쓰기 대화 상자 = 입력칸(textarea)이 바로 든 가장 가까운 dialog. 뒤 화면(질문 시트·읽기 시트·마당)이나 body에 있으면 false.
+ * 어느 요소인지(읽기 전용 입력칸, 닫기 등)는 명세가 정하지 않아 보지 않는다.
+ */
+export async function focusIsInsideWriter(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const sel = '[role="dialog"], dialog';
+    const a = document.activeElement;
+    if (!a || a === document.body || a === document.documentElement)
+      return false;
+    const d = a.closest(sel);
+    if (!d) return false;
+    return [...d.querySelectorAll("textarea")].some(
+      (t) => t.closest(sel) === d,
+    );
+  });
+}
+
+/** Tab 몇 번·Shift+Tab 몇 번(끝에서 처음으로 도는 것까지 덮게 글쓰기 안 요소 수보다 많이) */
+const TAB_PRESSES = 4;
+const SHIFT_TAB_PRESSES = 5;
+
+/**
+ * 글쓰기를 연 뒤: 포커스가 글쓰기 안에 있고, Tab을 여러 번 눌러도, Shift+Tab을 여러 번 눌러도 누를 때마다 안에 남는다.
+ * 글쓰기 안 요소보다 많이 눌러서 마지막 요소에서 Tab, 처음 요소에서 Shift+Tab도 덮는다(QA 2차 m2·m6: Tab 한 번으로는 가두기를 뺀 구현이 통과했다).
+ */
+export async function expectFocusStaysInsideWriter(page: Page): Promise<void> {
+  await expect
+    .poll(() => focusIsInsideWriter(page), {
+      message: "열면 포커스가 글쓰기 안",
+      timeout: 3_000,
+    })
+    .toBe(true);
+  const presses = [
+    ...Array.from({ length: TAB_PRESSES }, () => "Tab"),
+    ...Array.from({ length: SHIFT_TAB_PRESSES }, () => "Shift+Tab"),
+  ];
+  for (const [i, key] of presses.entries()) {
+    await page.keyboard.press(key);
+    await expect
+      .poll(() => focusIsInsideWriter(page), {
+        message: `${key} 뒤에도 글쓰기 안(${i + 1}번째 누름)`,
+        timeout: 3_000,
+      })
+      .toBe(true);
+  }
+}
+
+/**
+ * 다른 기기에서 내가 내 답 본문을 바꿨다(시즌이 닫히기 전). 가짜 API에 저장된 내 답 본문을 바꾼다.
+ * 그다음 GET부터 새 본문을 준다. 이 기기의 글쓰기는 열린 채 처음 본문을 들고 있다.
+ */
+export function changeMyBodyElsewhere(
+  api: BeforeApi | AfterApi,
+  questionId: string,
+  body: string,
+): void {
+  if ("mine" in api) {
+    const a = api.mine.find((x) => x.question_id === questionId);
+    if (!a) throw new Error(`내 답이 없다: ${questionId}`);
+    a.body = body;
+    return;
+  }
+  const a = api.answers.find(
+    (x) => x.question_id === questionId && api.isMine(x),
+  );
+  if (!a) throw new Error(`내 답이 없다: ${questionId}`);
+  a.body = body;
 }
