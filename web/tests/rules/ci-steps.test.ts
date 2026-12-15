@@ -50,9 +50,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 웹 첫 주소 화면(#211) 네 파일 + #277 두 파일(guest-back, announce)
 		const flow01c = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01c\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['announce', 'arrivals', 'guest-back', 'kakao', 'landing', 'login']);
-		// 흐름 02·03(#201) 각 다섯 파일
+		// 흐름 02·03(#201) 각 다섯 파일(flow-02는 #357 head-share 포함 여섯)
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow02?.[1]?.split(' ').sort()).toEqual(['principles', 'private', 'sheet', 'write', 'yard']);
+		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'principles', 'private', 'sheet', 'write', 'yard']);
 		const flow03 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow03?.[1]?.split(' ').sort()).toEqual(['outsider', 'principles', 'read-sheet', 'write', 'yard']);
 		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
@@ -66,12 +66,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow04?.[1]?.split(' ').sort()).toEqual(
 			['after-create', 'create-errors', 'create-steps', 'entry', 'invite-share', 'manage', 'manage-fields', 'pixel-icons', 'principles']
 		);
-		// 시즌 탭(#260) 세 파일
+		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'entries', 'states']);
-		// 다이어리(#281) 다섯 파일
+		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
+		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360)
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'entry', 'list', 'principles', 'refusals']);
+		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'entry', 'list', 'principles', 'question-state', 'refusals']);
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');

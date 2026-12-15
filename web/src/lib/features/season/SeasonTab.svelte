@@ -3,7 +3,7 @@
   위: 제목 "시즌" + 버튼 둘(주 "새 시즌 만들기", 보조 "코드로 들어가기"). 로딩·실패 중에도 쓸 수 있다.
   아래(상태 하나): 불러오는 중(점 셋, role=status aria-busy, 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
   빈 상태(눈 마당 + 트리 + 말풍선) / "참여 중" 카드 목록(공개일 가까운 순, 카드 = 링크 하나).
-  숫자(남은 날·사람 수·답 수·시즌 수)와 "닫힘"은 그리지 않는다. 401은 onunauthorized(웹 첫 주소로).
+  숫자(남은 날·사람 수·답 수·시즌 수)는 그리지 않는다. 닫힌 시즌(`closed`)은 칩 "닫힘"(점선 테두리, #360). 401은 onunauthorized(웹 첫 주소로).
   여러 페이지 중 하나라도 실패하면 받은 카드를 버리고 실패 화면. 다시 시도는 첫 페이지부터(PM 정리 13).
   아래 탭 바는 라우트가 얹는다(이 화면은 탭 높이만큼 아래를 비운다).
 -->
@@ -13,7 +13,7 @@
 	import { cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { commonMessages, type LoadFailure } from '#lib/ui/messages.js';
-	import { cardLabel, chipText, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
+	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
 	import { messages } from './messages';
 
 	let { oncreate, oncode, onunauthorized }: { oncreate: () => void; oncode: () => void; onunauthorized: () => void } = $props();
@@ -94,6 +94,7 @@
 								<b>{card.title}</b>
 								<span class="chips">
 									<span class="chip">{chipText(card)}</span>
+									{#if card.closed}<span class="chip closed">{CLOSED_CHIP}</span>{/if}
 									{#if card.owner}<span class="chip mine">{OWNER_CHIP}</span>{/if}
 								</span>
 							</span>
@@ -219,6 +220,11 @@
 		background: var(--paper2);
 		color: var(--ink);
 		font: var(--t-meta);
+	}
+	.chip.closed {
+		background: transparent;
+		border: 1.5px dashed var(--meta);
+		color: var(--meta);
 	}
 	.chip.mine {
 		background: var(--cta);

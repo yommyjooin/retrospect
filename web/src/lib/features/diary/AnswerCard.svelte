@@ -2,13 +2,13 @@
   다이어리 답 하나(design/current/diary-more.md "화면 읽기"·"토큰 이름"): 질문 + 본문 + 날짜·표시 줄 + ⋯.
   - 본문은 세 줄 뒤 "…"와 "더 읽기"(넘칠 때만). 누르면 그 자리에서 펼치고 버튼이 사라진다.
   - ⋯ 버튼 이름 "이 답에 할 수 있는 것". 누르면 부르는 쪽이 동작 시트를 연다.
-  - 표시: 나만 보는 답은 글자 표시(혼자 시즌은 부르는 쪽이 showTag=false로 넘긴다).
+  - 표시: 나만 보는 답은 글자 표시(혼자 시즌은 부르는 쪽이 showTag=false로 넘긴다). 보관·지운 질문의 답은 "시즌에서 보관된 질문"·"시즌에서 지워진 질문"(#360)이 붙는다(나만 보는 답 표시와 함께 붙을 수 있다).
   남의 답·닉네임·개수는 이 부품이 받지 않는다.
 -->
 <script lang="ts">
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import { messages } from './messages';
-	import { dayLabel, type DiaryAnswer } from './model';
+	import { dayLabel, questionStateTag, type DiaryAnswer } from './model';
 
 	type Props = { answer: DiaryAnswer; showTag: boolean; onactions: () => void };
 	let { answer, showTag, onactions }: Props = $props();
@@ -46,6 +46,7 @@
 	<p class="meta">
 		<span class="date">{dayLabel(answer.createdAt)}</span>
 		{#if showTag}<span class="tag">{messages.privateTag}</span>{/if}
+		{#if questionStateTag(answer)}<span class="tag">{questionStateTag(answer)}</span>{/if}
 	</p>
 </article>
 
