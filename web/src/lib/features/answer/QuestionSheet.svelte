@@ -16,6 +16,7 @@
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import { messages } from './messages';
+	import SoloNote from './SoloNote.svelte';
 
 	type Props = {
 		questions: readonly SeasonQuestion[];
@@ -27,6 +28,10 @@
 		participants: readonly SeasonParticipant[];
 		/** 초대 링크 보내기를 둔다(로그인한 사람) */
 		canInvite: boolean;
+		/** 혼자 시즌(시즌 주인): 초대 코드. 있으면 [함께한 사람] 맨 아래에 안내(#241) */
+		soloCode?: string | null;
+		/** 혼자 시즌의 공개일이 지났다(혼자 시즌은 공개 뒤에도 이 시트 그대로, #201): 링크 줄 없이 짧은 문장만 */
+		soloRevealed?: boolean;
 		size?: SheetSize;
 		onclose: () => void;
 		onpick: (question: SeasonQuestion) => void;
@@ -43,6 +48,8 @@
 		questionsState,
 		participants,
 		canInvite,
+		soloCode = null,
+		soloRevealed = false,
 		size = $bindable('base'),
 		onclose,
 		onpick,
@@ -150,9 +157,11 @@
 				{/each}
 			</ul>
 			{#if canInvite}<button type="button" class="btn line invite" onclick={oninvite}>{messages.invite}</button>{/if}
+			{#if soloCode}<SoloNote beforeReveal={!soloRevealed} code={soloCode} />{/if}
 		{:else}
 			<p class="lead">{messages.peopleBeforeLeave}</p>
 			{#if canInvite}<button type="button" class="btn line invite" onclick={oninvite}>{messages.invite}</button>{/if}
+			{#if soloCode}<SoloNote beforeReveal={!soloRevealed} code={soloCode} />{/if}
 		{/if}
 	</div>
 </Sheet>
