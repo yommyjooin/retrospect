@@ -21,6 +21,7 @@ import {
 	retryButton,
 	visibleText
 } from './helpers';
+import { tailPixels, yardLandmarks } from './yard-geometry';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -72,6 +73,83 @@ test.describe('empty season tab', () => {
 		await expect(page.getByText(EMPTY_LINE)).toHaveCount(0);
 	});
 });
+
+// #421(#320 후속): 빈 상태 말풍선의 자리와 꼬리. 시안 design/current/flow-14-season-tab.md "구현 기준: 빈 상태 말풍선",
+// 정함 5(트리 중간 높이, 꼬리가 트리를 가리킴, 별·버튼을 가리지 않음). QA가 손으로 본 네 크기를 그대로 쓴다.
+// 트리·별 빛·선물은 canvas 픽셀로 잰다(yard-geometry.ts).
+//
+// 세로 중심 허용 오차: 트리 그림 높이(별 위쪽 끝 ~ 잎 아래쪽 끝)의 6%.
+// 근거: 시안은 "트리 가운데 줄"을 트리 그림의 격자 줄로 정하고(구현 기준 표 "세로 중심"), 화면에는 그 줄이 그려지지 않는다.
+// 화면에서 잴 수 있는 트리 위쪽 끝은 별 위쪽과 잎 위쪽 두 가지다(별이 트리 높이의 약 12%). 어느 끝을 쓰느냐에 따라
+// 가운데가 그 절반(약 6%)만큼 달라진다. 6%보다 좁게 잡으면 명세가 아니라 측정 방법을 검사하게 된다.
+// 12-15 화면: 네 크기 모두 2.7% 안(390x844에서 8px / 트리 304px). 6%는 390x844에서 18px, 360x640에서 15px이다.
+// 마당 높이 50%에 두는 방식(구현 기준 표 "마당 기준 top: 50%는 쓰지 않는다")은 390x844에서 트리 가운데보다 38px 아래라 잡힌다.
+const CENTER_TOLERANCE = 0.06;
+/** 시안 "겹치지 않는 조건"의 여백(px) */
+const GAP = 8;
+
+for (const [width, height] of [
+	[360, 640],
+	[360, 740],
+	[390, 844],
+	[1280, 800]
+] as const) {
+	test.describe(`empty bubble place at ${width}x${height}`, () => {
+		test.use({ viewport: { width, height } });
+
+		test(`empty_bubble_vertical_center_is_on_the_tree_middle_line_${width}x${height}`, async ({ page }) => {
+			await installApi(page, { pages: [[]] });
+			await page.goto('/seasons');
+			await expectReallyVisible(emptyLine(page));
+			const yard = await yardLandmarks(page);
+			const box = await emptyLine(page).boundingBox();
+			if (!box) throw new Error('말풍선 상자가 없다');
+			const treeMiddle = (yard.starTop + yard.treeBottom) / 2;
+			const treeHeight = yard.treeBottom - yard.starTop;
+			const center = box.y + box.height / 2;
+			expect(
+				Math.abs(center - treeMiddle),
+				`말풍선 세로 중심 ${center.toFixed(1)} / 트리 가운데 ${treeMiddle.toFixed(1)} (트리 ${yard.starTop.toFixed(0)}~${yard.treeBottom.toFixed(0)})`
+			).toBeLessThanOrEqual(treeHeight * CENTER_TOLERANCE);
+		});
+
+		test(`empty_bubble_does_not_cover_star_glow_gifts_or_buttons_${width}x${height}`, async ({ page }) => {
+			await installApi(page, { pages: [[]] });
+			await page.goto('/seasons');
+			await expectReallyVisible(emptyLine(page));
+			const yard = await yardLandmarks(page);
+			const box = await emptyLine(page).boundingBox();
+			if (!box) throw new Error('말풍선 상자가 없다');
+			// 시안: 위쪽 끝 > 별 빛 아래쪽 끝 + 8, 아래쪽 끝 < 선물 위쪽 끝 − 8
+			expect(box.y, '말풍선 위쪽 끝이 별 빛 아래쪽 끝 + 8px보다 아래').toBeGreaterThan(yard.glowBottom + GAP);
+			expect(box.y + box.height, '말풍선 아래쪽 끝이 선물 위쪽 끝 − 8px보다 위').toBeLessThan(yard.giftTop - GAP);
+			// 두 버튼(정함 5 "버튼을 가리지 않는다")과 겹치지 않고, 버튼도 정말 보인다
+			for (const button of [newSeason(page), enterByCode(page)]) {
+				const b = await button.boundingBox();
+				if (!b) throw new Error('버튼 상자가 없다');
+				expect(box.y, '말풍선이 버튼 아래에 있다').toBeGreaterThanOrEqual(b.y + b.height);
+				await expectReallyVisible(button);
+			}
+		});
+
+		test(`empty_bubble_tail_is_really_drawn_above_its_top_center_and_points_at_the_tree_${width}x${height}`, async ({ page }) => {
+			await installApi(page, { pages: [[]] });
+			await page.goto('/seasons');
+			await expectReallyVisible(emptyLine(page));
+			const yard = await yardLandmarks(page);
+			const box = await emptyLine(page).boundingBox();
+			if (!box) throw new Error('말풍선 상자가 없다');
+			// 꼬리는 가로 가운데(시안 left: calc(50% − 7px)). 말풍선 가로 가운데가 트리 가운데(별)와 8px 안
+			expect(Math.abs(box.x + box.width / 2 - yard.treeX), '꼬리(말풍선 가로 가운데)가 트리를 가리킨다').toBeLessThanOrEqual(8);
+			// 14px 마름모를 45도 돌려 위로 9px 내밀면 말풍선 위 24x12 칸에 바탕(종이) 약 30–40px², 테두리 약 20px²가 그려진다.
+			// 절반쯤을 하한으로 둔다. 옆 칸(±40px)에는 종이색이 거의 없어야 꼬리 모양이다.
+			const tail = await tailPixels(page, emptyLine(page));
+			expect(tail.paper, `꼬리 바탕(종이색) 픽셀: ${JSON.stringify(tail)}`).toBeGreaterThanOrEqual(15);
+			expect(tail.line, `꼬리 테두리 픽셀: ${JSON.stringify(tail)}`).toBeGreaterThanOrEqual(8);
+			expect(tail.paperBeside, `꼬리 옆 칸의 종이색 픽셀: ${JSON.stringify(tail)}`).toBeLessThan(tail.paper / 3);
+		});
+	});
+}
 
 test.describe('loading season tab', () => {
 	test('while_loading_a_busy_status_shows_and_no_card_shape_or_empty_line', async ({ page }) => {
