@@ -39,7 +39,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 ## CI가 도는 때 (#132)
 
 - `pr-checks.yml`: "PR 제목 (Conventional Commits)", "인수 테스트 보호". PR의 모든 이벤트(`opened, edited, synchronize, reopened, labeled, unlabeled`)에 돈다. 가볍다.
-- `ci.yml`: "server 이미지", "server", "web", "web e2e". PR은 `opened, synchronize, reopened, ready_for_review`에 돈다(본문 수정·라벨 변경으로는 다시 돌지 않는다). **초안(draft) PR에서는 모든 job이 건너뜀(=통과)으로 보고된다**(#163). "Ready for review"로 바꾸는 순간과 그 뒤 push에서 돈다. `main` push에서는 경로와 상관없이 모두 돈다.
+- `ci.yml`: "server 이미지", "server", "web", "web e2e", "web e2e (WebKit 390)". PR은 `opened, synchronize, reopened, ready_for_review`에 돈다(본문 수정·라벨 변경으로는 다시 돌지 않는다). **초안(draft) PR에서는 모든 job이 건너뜀(=통과)으로 보고된다**(#163). "Ready for review"로 바꾸는 순간과 그 뒤 push에서 돈다. `main` push에서는 경로와 상관없이 모두 돈다.
 - PR에서는 "변경 경로 감지" job(`dorny/paths-filter`)이 바뀐 파일을 보고, 관련 없는 job을 건너뛴다. 건너뛴 job은 통과로 보고된다.
 
 | 바뀐 경로 | server 이미지 | server | web | web e2e |
@@ -50,7 +50,9 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 | `design/current/a4-base.css` | 건너뜀 | 건너뜀 | 돈다(토큰 비교) | 건너뜀 |
 | `.github/workflows/**` | 돈다 | 돈다 | 돈다 | 돈다 |
 
-- `main` 브랜치 보호(2026-12-15 대표 결정)의 필수 검사는 다섯 개다: "server (lint, type, test)", "web (lint, type, test, build, API 타입)", "web e2e (Playwright Chromium)", "web e2e (WebKit 390)", "PR 제목 (Conventional Commits)". 리뷰 강제와 관리자 강제는 끈다. 엄격 모드(최신 main 위에서 다시 돌리기)도 끈다. 목록을 바꾸면 이 줄도 같이 고친다.
+"web e2e (WebKit 390)"는 "web e2e" 열과 같은 경로 필터를 따른다.
+
+- `main` 브랜치 보호(2026-12-15 대표 결정)의 필수 검사는 다섯 개다: "server (lint, type, test)", "web (lint, type, test, build, API 타입)", "web e2e (Playwright Chromium)", "web e2e (WebKit 390)", "PR 제목 (Conventional Commits)". 리뷰 강제와 관리자 강제는 끈다. 엄격 모드(최신 main 위에서 다시 돌리기)도 끈다. 목록을 바꾸면 이 줄도 같이 고친다. 엄격 모드가 꺼져 있어 두 PR이 각각 통과해도 합친 결과는 PR에서 검사되지 않는다. `main` push CI가 깨지면 바로 고친다.
 - job `name:`은 브랜치 보호의 필수 검사 이름이다. 바꾸지 않는다. 워크플로 수준 `paths`는 쓰지 않는다(검사가 아예 보고되지 않아 PR이 막힌다).
 - 무거운 테스트는 러너 여러 개로 나눠(샤딩) 동시에 돈다(#148). 필수 검사 이름은 샤드 결과를 모으는 집계 job이 보고한다. 샤드가 하나라도 실패하면 집계 job도 실패한다. 집계 job은 `always()`로 돌아서 실행이 취소돼도 실패로 보고한다.
   - "server (lint, type, test)" = "server 테스트 (1/3~3/3)" + "server 테스트 (직렬)" + 집계 job 자신의 정적 검사(ruff, format, mypy, import-linter). 명령줄 마이그레이션 왕복은 "server 테스트 (직렬)"에서 한다(#163). 테스트 샤드는 `pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`이고, 집계 job이 샤드별 커버리지를 합쳐 보고한다. 병렬 샤드는 `-m "not serial"`이고 "server 테스트 (직렬)"는 `-m serial`로 병렬 없이 돈다. `serial` 표시(`server/pyproject.toml`)는 병렬에서 CPU를 나눠 쓰면 느려지는 무거운 테스트에만 단다(지금: `test_icon_candidates.py`, #150·#235). 같은 표시를 로컬 `-n`이 건너뛴다(`docs/engineering/testing.md`).
