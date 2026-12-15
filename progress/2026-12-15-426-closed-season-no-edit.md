@@ -45,3 +45,11 @@
 
 - 인수 테스트(test-designer, 150f300): 다른 기기가 본문을 바꾼 뒤 닫힘 → 409 → 입력칸 = 새 서버 본문(마당 공개 전·후, 다이어리). 다이어리 다시 받기 실패에도 읽기 전용. `expectFocusStaysInsideWriter`를 Tab 4번 + Shift+Tab 5번으로 바꿈(acceptance-change). 구현 전 12개 실패.
 - 고침(frontend-dev, eb84f93): `PaperWriter` 입력칸 값 `closed ? initialBody : body`. 닫힌 시즌 읽기 전용 칸은 다시 받은 서버 본문을 따른다. lint·check·test 816, closed-season·diary 422, flow-02·03·history-entries·read-sheet-login 395 통과. acceptance diff 0줄.
+
+## QA 3차 (12-16): 통과
+
+- 서버 바뀜 없음, acceptance diff(150f300 뒤) 0줄. web lint·check(1166 파일 0 오류)·vitest 816, closed-season·diary 422, flow-02·03·history-entries·read-sheet-login 395 통과.
+- 반증: 열린 시즌 한글 조합 입력(CDP IME)·쓰던 글 저장·복구·고쳐 남기기 그대로. closed가 바뀌면 `{#key}`가 글쓰기를 새로 만들어 값이 튀지 않음. 다른 기기 본문 변경 뒤 409 → 새 서버 본문(마당 공개 전·후, 다이어리).
+- 뮤테이션: 2차에서 살아남은 m2·m6·m3·m4 이제 잡힘. eb84f93 되돌리기(m7)·다이어리 다시 받은 목록 무시(m9) 잡힘. 항상 `initialBody`(m8)는 지금 코드에서 동등 뮤턴트.
+- acceptance-change 대상 커밋: 74cfc67, 2791f3d, 414034f, b6e50ae, 150f300(`expectFocusStaysInsideWriter` Tab 1 → Tab 4 + Shift+Tab 5).
+- 남은 것(반려 아님): 빈 종이 root에서 Shift+Tab이 밖으로 나감(#437). 마당 409 뒤 다시 받기 실패 테스트 없음(409에서 `season.closed`가 바로 서므로 위험 낮음). C-426d(designer 시안 4-13).
