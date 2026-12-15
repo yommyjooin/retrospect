@@ -1,3 +1,41 @@
+# 2026-12-15 #420 계약 → 테스트 → 구현 (PM 세션, QA 전)
+
+- **한 일**: `/feature` 1–3단계.
+  - 계약 34곳 ac1b3ba(answers·seasons·reveal-job·diary, overview·frontend.md). PM 공용 74ec50e(용어집 참여자·함께한 사람·보이는 답·마지막 보이는 답·함께하지 않은 사람·시즌 탭, `mobile-a4.md` 12-15 절, roadmap 6a 끝남, features.json `shared-participant` passes false).
+  - 인수 테스트: server 8c5d9d6(틀린 구현 4개 모두 잡힘), web 0ef4694·433a3c1(flow-03 공유 가짜 API 새 기준)·5fc8299·2ea4190(링크 시즌 주인).
+  - 구현: server 506a6f5(S1–S7, 마이그레이션·인덱스 없음, pytest 9218 통과 + serial 13), web 1d9ddf3·3d98e02(W1–W8, W2 포함). CI 목록 11e172b·f5479c0.
+  - db-reviewer: 설계 승인(인덱스·잠금·마이그레이션 필요 없음). 구현 뒤 검토는 아래 QA 절에 보탠다.
+- **결정**:
+  - 대표: #420 댓글, `mobile-a4.md` "12-15 대표 결정 (#420 …)".
+  - PM 판단: 거절 토스트 P13 = content-writer 추천 A "이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요." 원문 "바꿀 수 없다고 띄워야"를 지키고 공개 전후 모두 맞다. P12는 공용 문장 그대로(배포 전 데이터에만 있는 상태라 따로 두지 않음).
+  - PM 판단: 링크 시즌 주인도 웹 미리 판정에 든다(12-10 결정 9, 테스트 2ea4190).
+- **남은 일**:
+  - QA(qa-reviewer) → 초안 PR(Closes #420), `acceptance-change` 라벨(PM).
+  - 배포 전 운영 DB에서 아래 SQL을 읽기 전용으로 돌려 수를 대표에게 보고(P10). 0이 아니면 대표에게 묻는다.
+  - 후속(별도 이슈): `design/current/diary-more.md` 79·115·144줄의 없어진 문장 "함께한 사람에서도 빠져요"(designer). `shared-participant.md` P12·P13·W5에 정한 문장 기록(planner). 혼자 시즌 "나만 보기 없음" 웹 인수 테스트 없음(flow-04 가짜 API). `flow-03/read-sheet.e2e.ts:209`는 부하 때 30초 한도에 걸릴 수 있다(CI에서 흔들리면 `test.slow()`).
+- **막힌 것**: 없다.
+- **다음 시작점**: QA 결과, 그다음 PR 본문 "설계" 칸에 `/private/tmp/claude-501/s/877899079319/scratchpad/420-design-memo.md`와 EXPLAIN 요약.
+
+배포 전 확인 SQL(db-reviewer 판, 읽기 전용):
+
+```sql
+BEGIN READ ONLY; SET LOCAL statement_timeout = '30s';
+SELECT
+  count(*) FILTER (WHERE NOT is_owner AND visibility <> 'private') AS list_and_participants,
+  count(DISTINCT user_id) FILTER (WHERE NOT is_owner AND visibility <> 'private') AS accounts,
+  count(*) FILTER (WHERE roster_fixed_at IS NULL) AS roster_unfixed,
+  count(*) FILTER (WHERE roster_fixed_at IS NULL AND is_owner) AS roster_unfixed_owner
+FROM (
+  SELECT q.season_id, a.user_id, s.visibility, s.roster_fixed_at,
+         (s.owner_user_id IS NOT DISTINCT FROM a.user_id) AS is_owner
+  FROM answers a JOIN questions q ON q.id = a.question_id JOIN seasons s ON s.id = q.season_id
+  WHERE s.deleted_at IS NULL
+  GROUP BY q.season_id, a.user_id, s.visibility, s.roster_fixed_at, s.owner_user_id
+  HAVING NOT bool_or(NOT a.is_private AND q.state = 'visible')
+) t;
+COMMIT;
+```
+
 # 2026-12-15 #420 PM 핸드오프 (계약 단계 전)
 
 - **한 일**: `/feature` 0–0.5단계. 이슈 #420, 브랜치 `feat/420-shared-participant`(작업 폴더 `../retrospect-420`), planner 요구사항 v2 + flows 반영(3d01f16, 93b8409). 계약·코드는 아직 그대로다.
