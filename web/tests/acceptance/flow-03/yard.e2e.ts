@@ -10,6 +10,7 @@ import {
   FIFTEEN,
   ME,
   OWNER,
+  PRE_CHANGE_ROSTER,
   ROSTER_OTHERS,
   fifteenSeeds,
   installApi,
@@ -105,11 +106,21 @@ test.describe("yard after reveal for a person who answered before reveal (2-1)",
     await expect(ornament(page, OWNER)).toHaveCount(0);
   });
 
-  test("a_person_whose_answers_are_all_private_keeps_the_ornament", async ({
+  test("a_person_with_only_private_answers_has_no_ornament", async ({
     page,
   }) => {
-    // 12-05 Q6-8, flows 0-5: 공개 전 참여는 지금 나만 보는 답이어도 장식이 남는다
+    // 12-15 #420 A(12-05 Q6-8을 덮음): 명단은 공개 전에 만든 보이는 답으로 정한다. 나만 보는 답만 있는 몽글은 장식이 없다
     await installApi(page);
+    await openYard(page);
+    await expect(ornament(page, "가람")).toHaveCount(1);
+    await expect(ornament(page, "몽글")).toHaveCount(0);
+  });
+
+  test("a_person_in_a_roster_fixed_before_the_change_keeps_the_ornament", async ({
+    page,
+  }) => {
+    // P10: 12-15 배포 전에 이미 고정된 명단은 바꾸지 않는다(07-after-reveal.md 195줄)
+    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
     await openYard(page);
     await expect(ornament(page, "몽글")).toHaveCount(1);
   });
@@ -179,7 +190,9 @@ test.describe("tapping an ornament (2-2)", () => {
     await installApi(page);
     await openYard(page);
     await ornament(page, "가람").click();
-    await ornament(page, "하늘").click({ force: true });
+    await expect(nameTag(page, "가람")).toBeVisible();
+    // 열린 이름표가 다른 장식 위에 겹칠 수 있다(장식 자리는 명단 수에 따라 바뀐다). 누름 대상이 그 장식이 되게 요소에 직접 보낸다
+    await ornament(page, "하늘").dispatchEvent("click");
     await expect(nameTag(page, "하늘")).toBeVisible();
     await expect(anyNameTag(page)).toHaveCount(1);
   });
@@ -221,8 +234,9 @@ test.describe("tapping an ornament (2-2)", () => {
   test("ornament_of_a_person_whose_answers_are_all_private_leads_to_no_answers_yet", async ({
     page,
   }) => {
-    // flows 0-5, 시안 2-2 오류 칸 "공개된 답 없음 = 4-6": "아직 남겨 둔 답이 없어요"
-    await installApi(page);
+    // flows 0-5, 시안 2-2 오류 칸 "공개된 답 없음 = 4-6": "아직 남겨 둔 답이 없어요".
+    // 12-15 #420 뒤에는 배포 전에 고정된 명단(P10)에서만 생긴다
+    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
     await openYard(page);
     await ornament(page, "몽글").click();
     await nameTag(page, "몽글").click();

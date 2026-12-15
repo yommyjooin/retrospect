@@ -16,6 +16,7 @@ import {
   overHundredSeeds,
   q,
   seedsWithoutMe,
+  standardSeeds,
   seoulDay,
   type AnswerItem,
   type Call,
@@ -95,12 +96,12 @@ describe("fake api follows the answers contract after reveal and the temporary o
     expect(at.ornament_roster).not.toBeNull();
   });
 
-  it("ornament_roster_holds_only_people_who_answered_before_reveal_including_all_private_ones", () => {
+  it("ornament_roster_holds_only_people_with_a_visible_answer_made_before_reveal", () => {
+    // 12-15 #420 A: 공개 전에 만든 보이는 답이 있어야 명단에 든다. 나만 보는 답만 있는 몽글은 없다
     const s = summaryOf(new FakeApi()) as Summary;
     const names = (s.ornament_roster ?? []).map((x) => x.nickname);
-    expect(sorted(names)).toEqual(
-      sorted([ME, "하늘", "가람", "눈오리", "몽글"]),
-    );
+    expect(sorted(names)).toEqual(sorted([ME, "하늘", "가람", "눈오리"]));
+    expect(names).not.toContain("몽글");
     // 공개 후 참여(다온)와 답 없는 시즌 주인(솔방울)은 명단에 없다(flows 0-5)
     expect(names).not.toContain("다온");
     expect(names).not.toContain(OWNER);
@@ -410,5 +411,62 @@ describe("fake api follows the answers contract after reveal and the temporary o
   it("questions_have_no_digits_and_end_with_the_reveal_question", () => {
     for (const x of QUESTIONS) expect(x.text).not.toMatch(/\d/);
     expect(QUESTIONS.at(-1)?.answer_phase).toBe("after_reveal");
+  });
+});
+
+describe("fake api follows the 12-15 #420 shared participant rules after reveal", () => {
+  it("a_person_with_only_private_answers_is_not_a_participant_nor_in_people_count", () => {
+    const api = new FakeApi();
+    const s = summaryOf(api) as Summary;
+    const names = s.participants.map((p) => p.nickname);
+    expect(names).not.toContain("몽글");
+    expect(names).toContain("다온");
+    const inv = api.defaultReply(call("GET", "/invites/7K3MQ9TD")).body as {
+      season: { people_count: number };
+    };
+    expect(inv.season.people_count).toBe(s.participants.length);
+  });
+
+  it("when_i_have_only_private_answers_i_am_not_a_participant_but_get_my_own_answers", () => {
+    const seeds = standardSeeds().map((x) =>
+      x.by === ME ? { ...x, private: true } : x,
+    );
+    const api = new FakeApi({ seeds, revealSeenAt: null });
+    expect(summaryOf(api)).toBeNull();
+    const body = api.defaultReply(call("GET", "/invites/7K3MQ9TD/summary"))
+      .body as { viewer: { is_participant: boolean } };
+    expect(body.viewer.is_participant).toBe(false);
+    const list = listAll(api);
+    expect(list.length).toBeGreaterThan(0);
+    expect(list.every((a) => a.is_mine && a.is_private)).toBe(true);
+    const seen = api.defaultReply(call("POST", "/invites/7K3MQ9TD/reveal-seen"));
+    expect(seen.status).toBe(403);
+  });
+
+  it("leaving_one_private_answer_again_makes_me_a_participant_on_the_next_request", () => {
+    const seeds = standardSeeds().map((x) =>
+      x.by === ME ? { ...x, private: true } : x,
+    );
+    const api = new FakeApi({ seeds, revealSeenAt: null });
+    const mine = listAll(api)[0];
+    if (!mine) throw new Error("내 답이 없다");
+    const r = api.defaultReply(
+      call("PATCH", `/answers/${mine.id}`, { is_private: false }),
+    );
+    expect(r.status).toBe(200);
+    expect(summaryOf(api)).not.toBeNull();
+  });
+
+  it("my_last_visible_answer_cannot_be_made_private_after_reveal", () => {
+    const seeds = standardSeeds().map((x) =>
+      x.by === ME && x.q === 1 ? { ...x, private: true } : x,
+    );
+    const api = new FakeApi({ seeds });
+    const q0 = listAll(api).find((a) => a.is_mine && !a.is_private);
+    if (!q0) throw new Error("내 보이는 답이 없다");
+    const r = api.defaultReply(
+      call("PATCH", `/answers/${q0.id}`, { is_private: true }),
+    );
+    expect(r).toEqual({ status: 409, body: { error: "last_visible_answer" } });
   });
 });

@@ -9,6 +9,7 @@ import {
   ME,
   PRIVATE_BODIES_OF_OTHERS,
   REVEAL_QUESTION,
+  PRE_CHANGE_ROSTER,
   ROSTER_OTHERS,
   installApi,
   leakedRows,
@@ -65,7 +66,8 @@ test.describe("private answers of others are nowhere", () => {
   test("others_private_answer_bodies_appear_on_no_screen_for_a_reader", async ({
     page,
   }) => {
-    await installApi(page);
+    // 몽글의 장식은 배포 전에 고정된 명단(P10)에만 있다. 그 길에서도 본문이 새지 않는다
+    await installApi(page, { roster: [...PRE_CHANGE_ROSTER] });
     await openYard(page);
     let dom = await wholeDom(page);
     await ornament(page, "몽글").click();
