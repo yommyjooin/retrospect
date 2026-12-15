@@ -11,7 +11,11 @@ export type DiaryAnswer = {
 	readonly body: string;
 	readonly createdAt: string;
 	readonly isPrivate: boolean;
+	/** 질문 상태(#322). 보관·지운 질문의 답도 서버가 보낸다 */
+	readonly questionState: QuestionState;
 };
+
+export type QuestionState = 'visible' | 'archived' | 'deleted';
 
 export type DiarySeason = {
 	readonly id: string;
@@ -20,6 +24,8 @@ export type DiarySeason = {
 	readonly revealed: boolean;
 	readonly isSolo: boolean;
 	readonly isDeleted: boolean;
+	/** 닫힌 시즌(#322). 지운 시즌이면 꼬리표는 "지운 시즌"만 보인다(Q-322a) */
+	readonly isClosed: boolean;
 	readonly answers: readonly DiaryAnswer[];
 };
 
@@ -31,7 +37,8 @@ export function toDiaryAnswer(w: DiaryAnswerWire): DiaryAnswer {
 		phase: w.answer_phase === 'after_reveal' ? 'after_reveal' : 'before_reveal',
 		body: w.body,
 		createdAt: w.created_at,
-		isPrivate: w.is_private
+		isPrivate: w.is_private,
+		questionState: w.question_state
 	};
 }
 
@@ -43,6 +50,7 @@ export function toDiarySeason(w: DiarySeasonWire): DiarySeason {
 		revealed: w.revealed,
 		isSolo: w.is_solo,
 		isDeleted: w.is_deleted,
+		isClosed: w.is_closed,
 		answers: w.answers.map(toDiaryAnswer)
 	};
 }
@@ -74,20 +82,45 @@ export const rowLabel: Record<Row, string> = {
 };
 
 /**
- * 동작 시트 줄: 서버가 받는 동작만 둔다(분기표 1·2).
- * 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 혼자 시즌은 나만 보기·다시 남기기가 없다(409 solo_season).
+ * 동작 시트 줄: 서버가 받는 동작만 둔다(분기표 1·2, 계약 diary.md·answers.md ⑤a).
+ * - 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 지운 질문의 답도 지우기뿐.
+ * - 고치기는 보이는 질문의 답이고 닫히지 않은 시즌에서만(보관한 질문·닫힌 시즌은 body 키가 409 season_closed 또는 질문 상태).
+ * - 나만 보기·다시 남기기는 혼자 시즌에 없다(409 solo_season). 다시 남기기(is_private false)는 닫힌 시즌·보관한 질문에 없다.
  * 공개 후 마지막 보이는 답도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
  */
 export function rowsOf(season: DiarySeason, answer: DiaryAnswer): Row[] {
-	if (season.isDeleted) return ['delete'];
-	if (season.isSolo) return ['edit', 'delete'];
-	return answer.isPrivate ? ['edit', 'leave_again', 'delete'] : ['edit', 'private', 'delete'];
+	if (season.isDeleted || answer.questionState === 'deleted') return ['delete'];
+	const visible = answer.questionState === 'visible';
+	const rows: Row[] = [];
+	if (visible && !season.isClosed) rows.push('edit');
+	if (!season.isSolo) {
+		if (!answer.isPrivate) rows.push('private');
+		else if (visible && !season.isClosed) rows.push('leave_again');
+	}
+	rows.push('delete');
+	return rows;
 }
+
+/** 공개 뒤 다른 사람에게 보이는 답인가: 질문이 보이고 나만 보는 답이 아니다(계약 diary.md "화면이 셀 수 있는 것") */
+const isVisibleAnswer = (a: DiaryAnswer) => a.questionState === 'visible' && !a.isPrivate;
 
 /** 공개 후 그 계정의 마지막 보이는 답인가(계약 diary.md "화면이 셀 수 있는 것") */
 export function isLastVisible(season: DiarySeason, answer: DiaryAnswer): boolean {
-	if (!season.revealed || season.isSolo || season.isDeleted || answer.isPrivate) return false;
-	return season.answers.filter((a) => !a.isPrivate).length === 1;
+	if (!season.revealed || season.isSolo || season.isDeleted || !isVisibleAnswer(answer)) return false;
+	return season.answers.filter(isVisibleAnswer).length === 1;
+}
+
+/** 묶음 머리 꼬리표: 지운 시즌이면 "지운 시즌"만, 아니고 닫혔으면 "닫힘"(Q-322a) */
+export function seasonTag(season: DiarySeason): 'deleted' | 'closed' | null {
+	if (season.isDeleted) return 'deleted';
+	return season.isClosed ? 'closed' : null;
+}
+
+/** 답의 질문 상태 표시 글. 보이는 질문이면 없다 */
+export function questionStateTag(answer: DiaryAnswer): string | null {
+	if (answer.questionState === 'archived') return messages.archivedQuestion;
+	if (answer.questionState === 'deleted') return messages.deletedQuestion;
+	return null;
 }
 
 /**
@@ -155,7 +188,7 @@ export function dayLabel(iso: string, now: Date = new Date()): string {
 }
 
 /** 서버 거절 코드 → 토스트 글. 이 넷은 다이어리를 다시 불러온다 */
-export const REFUSALS = ['last_visible_answer', 'solo_season', 'season_deleted', 'not_found'] as const;
+export const REFUSALS = ['last_visible_answer', 'solo_season', 'season_deleted', 'season_closed', 'not_found'] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
 export function refusalText(code: Refusal): string {
@@ -166,6 +199,8 @@ export function refusalText(code: Refusal): string {
 			return messages.soloSeason;
 		case 'season_deleted':
 			return messages.seasonDeleted;
+		case 'season_closed':
+			return messages.seasonClosed;
 		case 'not_found':
 			return messages.answerGone;
 	}

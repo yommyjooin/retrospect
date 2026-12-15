@@ -16,6 +16,11 @@ export const messages = {
 	empty: '아직 남긴 답이 없어요.',
 	/** 묶음 꼬리표(추천) */
 	deletedSeason: '지운 시즌',
+	/** 닫힌 시즌 꼬리표(#360, 시안 3-4). 지운 시즌이면 "지운 시즌"만 */
+	closedSeason: '닫힘',
+	/** 질문 상태 표시(#360, 시안 3-1) */
+	archivedQuestion: '시즌에서 보관된 질문',
+	deletedQuestion: '시즌에서 지워진 질문',
 	/** 표시(정함 12-04) */
 	privateTag: '나만 보는 답',
 	readMore: '더 읽기',
@@ -44,6 +49,8 @@ export const messages = {
 	/** 서버 거절 토스트(임시, #281 frontend-dev가 정함: 시안 4-14 문장은 닫힌 시즌·질문 보관용이라 이 셋에 맞지 않는다) */
 	soloSeason: '이 시즌은 혼자 쓰는 시즌이 되었어요.',
 	seasonDeleted: '이 시즌은 지워졌어요.',
+	/** 연 채 시즌이 닫혀 409 season_closed(시안 4-14) */
+	seasonClosed: '이 시즌은 닫혔어요.',
 	answerGone: '이 답은 이미 없어요.',
 	/** 아래 탭(정함 12-10 #207 5) */
 	tabDiary: '다이어리',

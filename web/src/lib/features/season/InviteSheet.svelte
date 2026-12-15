@@ -6,7 +6,7 @@
   복사 알림은 시트 안 토스트(시트 밖 알림은 시트가 열린 동안 가려진다).
 -->
 <script lang="ts">
-		import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { copyText } from './copy';
@@ -27,10 +27,18 @@
 		notice((await copyText(text)) ? done : m.copyFailed);
 	}
 
+	// 공유 창이 열린 동안 다시 누르면 무시한다(결과가 나오면 다시 누를 수 있다, #357)
+	let sharing = false;
 	async function share() {
-		const res = await shareInvite(code, m.shareText);
-		if (res === 'copied') notice(m.linkCopied);
-		else if (res === 'failed') notice(m.copyFailed);
+		if (sharing) return;
+		sharing = true;
+		try {
+			const res = await shareInvite(code, m.shareText);
+			if (res === 'copied') notice(m.linkCopied);
+			else if (res === 'failed') notice(m.copyFailed);
+		} finally {
+			sharing = false;
+		}
 	}
 </script>
 

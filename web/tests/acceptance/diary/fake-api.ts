@@ -1,7 +1,8 @@
 // 다이어리 인수 테스트의 가짜 API(이슈 #281). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
 // 흐름 04 fake-api.ts(#171)의 방식을 본떠 새로 썼다(다른 폴더 파일은 고치지 않고 import하지도 않는다).
-// 계약: docs/architecture/contracts/diary.md(GET /me/diary, DiarySeason, DiaryAnswer, 페이지 나누기, "화면이 셀 수 있는 것"),
-// answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦, DELETE /answers/{answer_id}, hide_problem, private_change_problem, AnswerItem,
+// 계약: docs/architecture/contracts/diary.md(GET /me/diary, DiarySeason, DiaryAnswer, 페이지 나누기, "화면이 셀 수 있는 것",
+// #322 "질문 상태와 닫힌 시즌": question_state, is_closed), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과 #280 ⑤a season_closed,
+// DELETE /answers/{answer_id}, hide_problem(보이는 답 = 보이는 질문의 나만 보는 답 아닌 답), private_change_problem, AnswerItem,
 // GET /invites/{code}/summary·answers), seasons.md(InviteSeason), auth.md("웹 세션": X-Client·Origin, 401).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from "node:crypto";
@@ -25,6 +26,8 @@ export const OTHER_BODY = "남의 답 본문: 귤껍질이 쓴 비밀 이야기"
 export const YARD_CODE = "7K3M-Q9TD";
 
 export type Phase = "before_reveal" | "after_reveal";
+/** 계약 DiaryAnswer.question_state(#322) */
+export type QuestionState = "visible" | "archived" | "deleted";
 
 /** 계약 DiaryAnswer(키는 정확히 이것뿐) */
 export interface DiaryAnswer {
@@ -32,7 +35,7 @@ export interface DiaryAnswer {
   question_id: string;
   question_text: string;
   answer_phase: Phase;
-  question_state: "visible";
+  question_state: QuestionState;
   body: string;
   created_at: string;
   is_private: boolean;
@@ -46,6 +49,7 @@ export interface DiarySeason {
   revealed: boolean;
   is_solo: boolean;
   is_deleted: boolean;
+  is_closed: boolean;
   answers: DiaryAnswer[];
 }
 
@@ -56,6 +60,7 @@ interface StoredSeason {
   reveal_at: string;
   is_solo: boolean;
   is_deleted: boolean;
+  is_closed: boolean;
   answers: DiaryAnswer[];
 }
 
@@ -66,6 +71,8 @@ export interface SeedAnswer {
   createdAt?: string;
   private?: boolean;
   phase?: Phase;
+  /** 질문 상태(#322). 기본 "visible" */
+  questionState?: QuestionState;
 }
 
 export interface SeedSeason {
@@ -75,6 +82,8 @@ export interface SeedSeason {
   solo?: boolean;
   /** 지운 시즌 */
   deleted?: boolean;
+  /** 닫힌 시즌(#322). 기본 false */
+  closed?: boolean;
   answers: SeedAnswer[];
 }
 
@@ -138,19 +147,26 @@ export class FakeApi {
 
   constructor(o: FakeApiOptions = {}) {
     this.loggedIn = o.loggedIn ?? true;
-    for (const seed of o.seasons ?? []) {
+    this.setSeasons(o.seasons ?? []);
+  }
+
+  /** 가짜 서버의 시즌을 모두 바꾼다(같은 페이지에서 다시 여는 성질 테스트용) */
+  setSeasons(seeds: SeedSeason[]): void {
+    this.seasons.splice(0, this.seasons.length);
+    for (const seed of seeds) {
       this.seasons.push({
         id: randomUUID(),
         title: seed.title,
         reveal_at: seed.revealAt,
         is_solo: seed.solo ?? false,
         is_deleted: seed.deleted ?? false,
+        is_closed: seed.closed ?? false,
         answers: seed.answers.map((a) => ({
           id: randomUUID(),
           question_id: randomUUID(),
           question_text: a.question,
           answer_phase: a.phase ?? "before_reveal",
-          question_state: "visible",
+          question_state: a.questionState ?? "visible",
           body: a.body,
           created_at:
             a.createdAt ?? new Date(NOW.getTime() - DAY).toISOString(),
@@ -210,6 +226,7 @@ export class FakeApi {
       revealed: this.now() >= Date.parse(s.reveal_at),
       is_solo: s.is_solo,
       is_deleted: s.is_deleted,
+      is_closed: s.is_closed,
       answers: s.answers.map((a) => ({ ...a })),
     };
   }
@@ -224,16 +241,21 @@ export class FakeApi {
     return undefined;
   }
 
-  /** answers 계약 hide_problem: 공개, 혼자 시즌 아님, 지운 시즌 아님, 보이는 답, 다른 보이는 답 0개 */
+  /**
+   * answers 계약 hide_problem: 공개, 혼자 시즌 아님, 지운 시즌 아님, 보이는 답, 다른 보이는 답 0개.
+   * 보이는 답 = 보이는 질문(question_state "visible")의 나만 보는 답이 아닌 답(answers 계약 #280, diary 계약 #322). 닫힌 시즌은 들지 않는다.
+   */
   private hideProblem(s: StoredSeason, a: DiaryAnswer): string | null {
     const revealed = this.now() >= Date.parse(s.reveal_at);
+    const visible = (x: DiaryAnswer) =>
+      x.question_state === "visible" && !x.is_private;
     const otherVisible = s.answers.filter(
-      (x) => x.id !== a.id && !x.is_private,
+      (x) => x.id !== a.id && visible(x),
     ).length;
     return revealed &&
       !s.is_solo &&
       !s.is_deleted &&
-      !a.is_private &&
+      visible(a) &&
       otherVisible === 0
       ? "last_visible_answer"
       : null;
@@ -301,6 +323,10 @@ export class FakeApi {
     }
     const { s, a } = found;
     if (s.is_deleted) return { status: 409, body: { error: "season_deleted" } };
+    // ⑤a(answers 계약 #280): 닫힌 시즌에서 body 키가 있거나 is_private false면 막는다. {is_private: true}만은 받는다
+    if (s.is_closed && (hasBody || b["is_private"] === false)) {
+      return { status: 409, body: { error: "season_closed" } };
+    }
     if (hasPrivate && s.is_solo && b["is_private"] !== a.is_private) {
       return { status: 409, body: { error: "solo_season" } };
     }
