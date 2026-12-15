@@ -25,6 +25,17 @@ test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const HINT = /트리를 누르면\s*질문에 답할 수 있어요/;
 
+/**
+ * Esc로 질문 시트를 닫고, 닫기가 끝날 때(시트가 사라질 때)까지 기다린다.
+ * 시트 닫기는 history.back()이라 비동기다(Sheet.svelte 머리말). 끝나기 전에 page.reload()를 부르면
+ * 뒤로 가기가 다시 불러오기를 끊어 reload가 load를 기다리다 멈춘다(#393). 시트가 사라진 것은 popstate로
+ * page.state가 바뀌었다는 뜻이라 그 뒤의 reload는 끊기지 않는다.
+ */
+async function closeSheetWithEscape(page: Page): Promise<void> {
+	await page.keyboard.press('Escape');
+	await expect(questionSheet(page)).toBeHidden();
+}
+
 test.describe('invite link opens the yard', () => {
 	test('invite_link_opens_the_yard_without_any_landing_screen', async ({ page }) => {
 		const api = await installApi(page);
@@ -284,7 +295,7 @@ test.describe('bubbles on entering the yard', () => {
 		await installApi(page);
 		await page.goto(YARD_PATH);
 		await openSheet(page);
-		await page.keyboard.press('Escape');
+		await closeSheetWithEscape(page);
 		await page.reload();
 		await expect(tree(page)).toBeVisible();
 		const hint = statusWith(page, HINT);
@@ -302,7 +313,7 @@ test.describe('bubbles on entering the yard', () => {
 		await installApi(page);
 		await page.goto(YARD_PATH);
 		await openSheet(page);
-		await page.keyboard.press('Escape');
+		await closeSheetWithEscape(page);
 		await page.reload();
 		await expect(statusWith(page, HINT)).toBeVisible();
 		await tree(page).click({ force: true });
@@ -314,7 +325,7 @@ test.describe('bubbles on entering the yard', () => {
 		await installApi(page);
 		await page.goto(YARD_PATH);
 		await openSheet(page);
-		await page.keyboard.press('Escape');
+		await closeSheetWithEscape(page);
 		await page.reload();
 		await expect(statusWith(page, HINT)).toBeVisible();
 		await expect(statusWith(page, HINT)).toBeHidden({ timeout: 4_000 });
