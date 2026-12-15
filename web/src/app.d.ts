@@ -9,7 +9,7 @@ declare global {
 		 * code: `/`의 코드로 들어가기 화면(처음 온 사람이 웹 첫 주소에서 "코드로 들어가기"로 연다, #211). 'link-error': 링크 오류 화면이 바로 연 것이라 ←가 기록을 바꿔 넣는다(#277). login.start 'phone'·purpose 'login': 웹 첫 주소의 번호 로그인 시트(#211). purpose 'login'의 두 번째 입구: 마당 읽기 시트의 "이미 답을 남겼다면 로그인" 링크(start 'intro', 기록 {sheet, login}, #262).
 		 * login.purpose 'create': 웹 첫 주소 "새 시즌 만들기"의 로그인 시트(#171). sheet.id 'invite': 시즌 주인 초대 시트(#171).
 		 * confirm: 글쓰기 위 나만 보기 확인 시트(#168).
-		 * reveal: 공개일 연출 다시 보기(#282). 읽기 시트 위에 쌓인다(뒤로 가기 = 읽기 시트). 처음 보는 연출은 기록을 쌓지 않는다.
+		 * reveal: 공개일 연출 다시 보기(#282). 읽기 시트 위에 쌓인다(뒤로 가기 = 읽기 시트). 들어올 때 처음 보는 연출은 기록을 쌓지 않고, 처음 남긴 직후 연출은 reveal 하나만 쌓는다(sheet 없음, #411).
 		 * flip: 공개 후 넘겨보기(#201 ②). person: target = 닉네임, question: target = 질문 id + start = 처음 보일 답 id, mixed: 한 통씩 넘겨 읽기.
 		 */
 		interface PageState {
