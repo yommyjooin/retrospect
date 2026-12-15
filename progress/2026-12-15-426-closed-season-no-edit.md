@@ -32,3 +32,11 @@
 - 고침(frontend-dev, 83cc080): 닫힌 시즌은 "닫기"에 포커스, Tab·Shift+Tab은 글쓰기 안에서 돈다. 연 사이 닫힘 409 뒤 내 답을 서버에서 다시 불러온다. 다이어리 409 뒤 그 시즌을 먼저 닫힘으로 표시. lint·check·test 816, closed-season·diary 406, flow-02·03·history-entries 351 통과. acceptance diff 0줄.
 - PM 판단: Tab 가두기 검사는 system.md 296줄(뒤 화면 `inert`)에서 따른다. 이 PR은 Tab 가로채기로 막는다(토스트가 `inert` 안에 들면 읽히지 않으므로). system.md대로 뒤 화면 `inert` + 토스트 밖으로 바꾸는 일은 #426 이전부터 있던 차이라 후속 이슈로 뺐다(437).
 - 테스트 없는 동작(코드로만): 다이어리 409 뒤 다시 불러오기 실패, 마당 409 뒤 내 답 다시 불러오기.
+
+## QA 2차 (12-16): 반려
+
+- 통과한 것: 서버 바뀜 없음(`git diff 17afbd5 HEAD -- server/` 0줄). web lint·check·vitest 816, closed-season·diary 406, flow-02·03·history-entries·read-sheet-login 395. 머지(`prepareWriter`) 양쪽 의도 살아 있음, #436 기록 규칙과 맞음. 포커스·Tab 1차 전보다 나빠진 곳 없음(#437 미룸이 회귀를 남기지 않음). 다이어리 닫힘 표시는 season_closed 분기에만.
+- 반려 사유:
+  1. [frontend-dev] 연 사이 닫힘 뒤 서버에서 다시 받은 본문이 입력칸에 나오지 않는다. `PaperWriter`의 `body`가 `initialBody`를 처음 한 번만 읽고, 마당 `{#key}`(`question.id:season.closed`)·다이어리 key가 다시 받은 뒤 바뀌지 않는다. 다이어리는 83cc080이 만든 회귀(즉시 닫힘 표시가 key 변화를 앞당김). 위 "QA 1차 뒤 고침"의 "내 답을 서버에서 다시 불러온다"는 요청까지만 맞았고 화면은 맞지 않았다. 추천: 닫힌 시즌 입력칸은 `initialBody`를 따른다.
+  2. [test-designer] "다른 기기가 본문을 바꾼 뒤 닫음 → 409 → 입력칸 = 새 서버 본문" 인수 테스트가 없다(마당 공개 전·후, 다이어리). `expectFocusStaysInsideWriter`가 Tab을 한 번만 눌러 Tab 가로채기 뮤테이션이 살아남는다.
+- 권고: 빈 종이 root 포커스에서 Shift+Tab이 밖으로 나간다(#437에서 함께). 다이어리 목록 다시 받기 실패 테스트.
