@@ -147,10 +147,12 @@ async function check(page: Page, screen: string): Promise<void> {
 
 test.describe('touch, text and placeholder rules', () => {
 	test('flow_02_screens_meet_touch_text_and_no_placeholder_rules', async ({ page }) => {
+		// 질문 2의 보이는 답: 질문 0의 답이 마지막 보이는 답이 아니라 확인 시트가 열린다(12-15 #420)
 		await installApi(page, {
 			mine: [
 				{ question: 0, body: '첫 답' },
-				{ question: 1, body: '둘째 답', is_private: true }
+				{ question: 1, body: '둘째 답', is_private: true },
+				{ question: 2, body: '셋째 답' }
 			],
 			others: ['몽글', '가람']
 		});
