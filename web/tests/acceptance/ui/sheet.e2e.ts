@@ -221,6 +221,55 @@ test.describe('시트와 뒤로 가기', () => {
 	});
 });
 
+// #304: 포인터로 연 시트도 닫으면 연 버튼으로 포커스가 돌아간다(web-client-parts.md 1-3 접근성).
+// WebKit(Safari)은 버튼을 눌러도 포커스를 옮기지 않는다. Playwright WebKit의 click·tap도 같다
+// (12-15 확인: click·tap·mouse.click 뒤 document.activeElement가 body). 그래서 webkit-390에서 이 묶음이
+// "열 때 포커스가 어디 있었나"에 기대지 않고 돌아가는지 본다. 열기 전에 포커스를 body로 둔다.
+test.describe('시트를 닫으면 연 버튼으로 포커스가 돌아간다(포인터로 열기)', () => {
+	const opener = (page: Page) => page.getByRole('button', { name: '시트 열기' });
+
+	for (const [openId, openBy] of [
+		['click', (p: Page) => opener(p).click()],
+		['tap', (p: Page) => opener(p).tap()]
+	] as const) {
+		for (const [closeId, closeBy] of [
+			['escape', (p: Page) => p.keyboard.press('Escape')],
+			['close_button_click', (p: Page) => dialog(p).getByRole('button', { name: '닫기' }).click()],
+			['close_button_tap', (p: Page) => dialog(p).getByRole('button', { name: '닫기' }).tap()],
+			['backdrop_click', (p: Page) => p.mouse.click(195, 20)],
+			['backdrop_tap', (p: Page) => p.touchscreen.tap(195, 20)]
+		] as const) {
+			test(`a sheet opened by ${openId} and closed by ${closeId} returns focus to the opener`, async ({ page }) => {
+				await page.goto('/');
+				await page.goto('/demo/sheet');
+				await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+				await openBy(page);
+				await expect(dialog(page)).toBeVisible();
+				const { base } = await geometry(page);
+				await settledTop(page, base);
+				await closeBy(page);
+				await expect(dialog(page)).toBeHidden();
+				await expect(opener(page)).toBeFocused();
+			});
+		}
+	}
+
+	test('reopening by tap and closing again still returns focus to the opener', async ({ page }) => {
+		await page.goto('/');
+		await page.goto('/demo/sheet');
+		for (let i = 0; i < 2; i += 1) {
+			await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+			await opener(page).tap();
+			await expect(dialog(page)).toBeVisible();
+			const { base } = await geometry(page);
+			await settledTop(page, base);
+			await dialog(page).getByRole('button', { name: '닫기' }).tap();
+			await expect(dialog(page)).toBeHidden();
+			await expect(opener(page)).toBeFocused();
+		}
+	});
+});
+
 test.describe('움직임', () => {
 	test('normal motion: the height change animates', async ({ page }) => {
 		await open(page);

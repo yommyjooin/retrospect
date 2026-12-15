@@ -6,6 +6,7 @@
 // 30명까지 중간 장식이 들어간다(배율 4 화면의 20명 이상 stand는 여기서 보지 않는다).
 import { expect, test } from "@playwright/test";
 import { ME, OWNER, SEEN_AT, installApi } from "../flow-03/fake-api";
+import { expectReallyVisible } from "../visible";
 import {
   myOrnament,
   openYard,
@@ -107,6 +108,17 @@ test.describe("thirty and thirty-one (0-6 경계)", () => {
     const box = await sign.boundingBox();
     expect(box?.width ?? 0).toBeGreaterThanOrEqual(48);
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(48);
+  });
+
+  // #309: 마당 팻말이 정말 보인다(뷰포트 안, 장면 조상에 잘리지 않음, 글 위 점에서 elementFromPoint가 팻말을 돌려줌).
+  // toBeVisible은 overflow에 잘리거나 덮인 것을 보지 못한다(#260 반려).
+  test("thirty_one_people_sign_is_really_visible_not_clipped_or_covered", async ({
+    page,
+  }) => {
+    await openOwnerlessCrowdYard(page, 31);
+    const sign = crowdSign(page);
+    await expect(sign).toBeVisible();
+    await expectReallyVisible(sign);
   });
 
   test("forty_people_show_the_sign_with_forty", async ({ page }) => {

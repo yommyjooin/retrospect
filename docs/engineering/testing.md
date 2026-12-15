@@ -50,6 +50,10 @@
 - `qa-reviewer` 판정과 살아남은 뮤턴트
 - PR 본문의 위험 항목
 
+### 7. 화면 글이 정말 보이는지(웹 e2e)
+
+Playwright `toBeVisible`은 요소 상자의 크기와 `visibility`만 본다. 조상의 overflow에 잘린 글과 다른 요소에 덮인 글도 통과한다(#260, #309). 장면(마당·연출) 위의 핵심 글은 `toBeVisible`에 더해 `expectReallyVisible`(`web/tests/acceptance/visible.ts`)로 본다. 이 도우미는 글 줄 위의 점이 뷰포트 안인지, 잘라 내는 조상 안인지 본다. 그 점에서 `elementFromPoint`가 그 요소를 돌려주는지도 본다. clip-path로 잘린 글은 잡힌다. 한계: `pointer-events: none`인 덮개는 보지 못한다. 글자 색(`color: transparent`, 배경과 같은 색)과 `filter`·mask는 보지 않는다. 대비는 axe `color-contrast`로 따로 본다.
+
 ## 테스트 종류와 위치
 
 | 종류 | 위치 | 작성자 | 수정 권한 |
