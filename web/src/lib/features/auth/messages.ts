@@ -5,6 +5,9 @@ export const messages = {
 	/** 8·10: 로그인 시트(남기기에서) */
 	loginTitle: '남기기 전에 로그인해요',
 	loginLine: '쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.',
+	/** 그냥 로그인 시트(공개 후 읽기 시트의 링크에서, season-tab-copy.md 7-A·7-a) */
+	plainLoginTitle: '로그인',
+	plainLoginLine: '로그인하면 내가 남긴 답과 시즌이 이어져요.',
 	loginPhone: '휴대폰 번호로 로그인',
 	/** 시즌 만들기에서 연 로그인 시트(flow-04-season.md 0-1, 정함 12-06 8차 11) */
 	createLoginTitle: '시즌을 만들기 전에 로그인해요',

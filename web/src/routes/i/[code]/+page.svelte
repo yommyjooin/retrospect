@@ -12,6 +12,8 @@
   공개일 연출(③, #282): 읽는 사람이 viewer.reveal_seen이 false인 채 들어오면 마당 앞에 연출(RevealStage)을 끼운다(firstReveal, 기록을 쌓지 않아 뒤로 가기는 들어오기 전 화면).
   연 순간 본 기록(markRevealSeen)을 한 번 보낸다. 끝 장면(RevealEnd)의 "한 통씩 넘겨 읽기" → {flip: mixed}, "나중에" → 마당.
   다시 보기는 읽기 시트 맨 아래 버튼 → {sheet, reveal} 기록 하나(뒤로 가기 = 읽기 시트, 본 기록 요청 없음).
+  공개 후 읽기 시트의 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 읽기 시트에서 "그냥 로그인"(purpose 'login', 4-1부터) 로그인 시트를 연다. 기록은 {sheet, login}.
+  끝나면 쌓은 기록을 돌아가 요약을 다시 받고, 읽는 사람이 연출을 안 봤으면 연출(토스트 없음), 아니면 토스트 "로그인했어요". 카카오는 시작한 곳이 이 마당(resumeKakaoLogin).
   새로 온 사람(함께하지 않던 사람)은 답을 처음 남긴 직후 명단을 다시 받아 연출을 연다(내 사람이 없어 안내·내 불빛 없음). 그때까지 "남겼어요" 토스트는 연출을 닫을 때 띄운다.
 
   카카오에서 돌아옴(#30, flows 4절 "돌아갈 곳"): 돌아온 주소가 넘긴 결과(takeKakaoHandoff)로 같은 기록(질문 시트 → 글쓰기 → 로그인 시트)을
@@ -42,7 +44,15 @@
 		type OwnAnswer,
 		type WriterMode
 	} from '#lib/features/answer/index.js';
-	import { auth, checkSession, LoginSheet, markLoggedOut, takeKakaoHandoff } from '#lib/features/auth/index.js';
+	import {
+		auth,
+		authMessages,
+		checkSession,
+		LoginSheet,
+		markLoggedOut,
+		takeKakaoHandoff,
+		takeKakaoLoginHandoff
+	} from '#lib/features/auth/index.js';
 	import { tick } from 'svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -235,6 +245,7 @@
 			// 읽는 사람이 연출을 본 적이 없으면 연출부터. 연 순간 한 번 본 기록을 보낸다(계약 answers reveal-seen, 실패해도 화면은 그대로)
 			if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(res.value.code);
 			view = 'yard';
+			await resumeKakaoLogin(res.value.code);
 			return;
 		}
 		bubble = await entryBubble(res.value.code, {
@@ -387,6 +398,44 @@
 
 	function openLogin(start: 'intro' | 'nickname') {
 		void pushState('', { ...page.state, login: { start } });
+	}
+
+	/** 공개 후 읽기 시트의 로그인 링크: 그냥 로그인 시트를 처음(4-1)부터 연다 */
+	function openReadLogin(start: 'intro' | 'nickname' = 'intro') {
+		void pushState('', { ...page.state, login: { start, purpose: 'login' } });
+	}
+
+	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
+	function landAfterLogin(code: string) {
+		if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(code);
+		else notice(authMessages.loggedIn);
+	}
+
+	/** 읽기 시트의 로그인 시트가 끝났다(로그인 + 닉네임 있음): 기록을 돌아가 요약을 다시 받고 계정에 맞는 마당으로 */
+	async function afterReadLogin() {
+		if (!season) return;
+		const code = season.code;
+		backToYard();
+		await refreshViewer(code, true);
+		owner = viewer?.isOwner ? { visibility: 'link' } : null;
+		center = await revealedEntryBubble(code, { canRead, hasAnswer: mine.size > 0 });
+		landAfterLogin(code);
+	}
+
+	/** 카카오에서 돌아옴(읽기 시트의 로그인 링크에서 시작한 그냥 로그인, 04 "돌아갈 곳"). 들어올 때 요약은 이미 받았다 */
+	async function resumeKakaoLogin(code: string) {
+		const o = takeKakaoLoginHandoff(resolve('/i/[code]', { code }));
+		if (!o || o.kind === 'already') return;
+		if (o.kind === 'in') {
+			if (o.nickname) landAfterLogin(code);
+			else openReadLogin('nickname');
+			return;
+		}
+		// 취소(문장 없음)·실패(카카오 실패 문장): 읽기 시트 위에 로그인 시트를 처음부터
+		kakaoFailed = o.kind === 'failed';
+		openSheet();
+		await tick();
+		openReadLogin('intro');
 	}
 
 	/** 쌓은 기록(시트·넘겨보기·글쓰기·로그인·확인)을 한 번에 돌아가 마당으로 */
@@ -549,6 +598,9 @@
 
 	// --- 카카오에서 돌아옴 ---
 	let kakaoFailed = $state(false);
+	const kakaoForLogin = $derived(
+		season ? { action: { kind: 'login' as const }, from: resolve('/i/[code]', { code: season.code }) } : null
+	);
 	const kakaoFor = $derived(
 		season && writer
 			? {
@@ -662,6 +714,8 @@
 			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
 			oninvite={() => void invite()}
 			onreplay={replay}
+			closed={season.closed}
+			onlogin={auth.status !== 'in' ? () => openReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}
 		<QuestionSheet
@@ -730,16 +784,17 @@
 			onclose={() => history.back()}
 		/>
 	{/if}
-	{#if page.state.login && writerOpen}
+	{#if page.state.login && (writerOpen || page.state.login.purpose === 'login')}
 		<LoginSheet
 			start={page.state.login.start}
-			kakao={kakaoFor}
+			purpose={page.state.login.purpose === 'login' ? 'login' : 'hang'}
+			kakao={page.state.login.purpose === 'login' ? kakaoForLogin : kakaoFor}
 			{kakaoFailed}
 			onclose={() => {
 				kakaoFailed = false;
 				history.back();
 			}}
-			ondone={afterLogin}
+			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : afterLogin}
 		/>
 	{/if}
 {/if}

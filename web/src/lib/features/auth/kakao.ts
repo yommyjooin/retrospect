@@ -187,6 +187,19 @@ export function takeKakaoHandoff(code: string): Exclude<KakaoLoginOutcome, { kin
 export function takeKakaoRootHandoff(): KakaoLoginOutcome | null {
 	const o = handoff;
 	if (o === null || (o.action.kind !== 'login' && o.action.kind !== 'create')) return null;
+	// 마당에서 시작한 그냥 로그인(#262)은 그 마당이 꺼낸다
+	if (o.action.kind === 'login' && o.to.startsWith('/i/')) return null;
+	handoff = null;
+	return o;
+}
+
+/**
+ * 마당이 부른다(#262): 공개 후 읽기 시트의 "이미 답을 남겼다면 로그인"에서 시작한 그냥 로그인 결과. 시작한 곳이 그 초대 코드의 마당일 때만 꺼낸다.
+ * 이미 로그인돼 있었으면(already) 할 일은 없지만 비우려고 돌려준다.
+ */
+export function takeKakaoLoginHandoff(to: string): KakaoLoginOutcome | null {
+	const o = handoff;
+	if (o === null || o.action.kind !== 'login' || o.to !== to) return null;
 	handoff = null;
 	return o;
 }

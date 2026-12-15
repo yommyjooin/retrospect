@@ -220,6 +220,24 @@ describe('finishKakaoLogin: 돌아온 주소 처리', () => {
 		expect(kakao.takeKakaoRootHandoff()).toBeNull();
 	});
 
+	it('마당에서 시작한 그냥 로그인(#262)은 웹 첫 주소가 건너뛰고, 시작한 곳이 같은 마당만 꺼낸다', () => {
+		const fromYard = { kind: 'in', to: '/i/7K3M-Q9TD', action: { kind: 'login' }, nickname: true } as const;
+		kakao.setKakaoHandoff(fromYard);
+		expect(kakao.takeKakaoRootHandoff()).toBeNull();
+		expect(kakao.takeKakaoLoginHandoff('/i/ZZZZ-ZZZZ')).toBeNull();
+		expect(kakao.takeKakaoLoginHandoff('/')).toBeNull();
+		expect(kakao.takeKakaoLoginHandoff('/i/7K3M-Q9TD')).toEqual(fromYard);
+		expect(kakao.takeKakaoLoginHandoff('/i/7K3M-Q9TD')).toBeNull();
+		// 웹 첫 주소에서 시작한 그냥 로그인은 그대로 꺼낸다. 마당 쪽은 꺼내지 않는다
+		const fromRoot = { kind: 'in', to: '/', action: { kind: 'login' }, nickname: true } as const;
+		kakao.setKakaoHandoff(fromRoot);
+		expect(kakao.takeKakaoLoginHandoff('/i/7K3M-Q9TD')).toBeNull();
+		expect(kakao.takeKakaoRootHandoff()).toEqual(fromRoot);
+		// 남기기 결과는 마당의 이 함수가 꺼내지 않는다
+		kakao.setKakaoHandoff({ kind: 'failed', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } });
+		expect(kakao.takeKakaoLoginHandoff('/i/7K3M-Q9TD')).toBeNull();
+	});
+
 	it('남기기 결과는 웹 첫 주소가 꺼내지 않는다', () => {
 		const hang = { kind: 'failed', to: '/i/7K3M-Q9TD', action: { kind: 'hang', code: '7K3M-Q9TD', questionId: 'q1' } } as const;
 		kakao.setKakaoHandoff(hang);
