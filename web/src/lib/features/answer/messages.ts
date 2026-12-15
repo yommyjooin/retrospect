@@ -11,6 +11,8 @@ export const messages = {
 	mine: '내 답',
 	rowWrite: (q: string) => `${q}, 쓰기`,
 	rowMine: (q: string) => `${q}, 내 답 고치기`,
+	/** 닫힌 시즌의 보이는 답: 읽기만 한다(#426, PM 판단 12-15) */
+	rowMineClosed: (q: string) => `${q}, 내 답 보기`,
 	/** 4-5: 나만 보는 답의 줄 이름(칩은 "내 답" 그대로, 12-05) */
 	rowPrivate: (q: string) => `${q}, 나만 보는 내 답 열기`,
 	/** 39·29: [질문] 칸을 불러오지 못함(2-6) */
@@ -28,6 +30,12 @@ export const messages = {
 	/** 종이 글쓰기 */
 	closeNew: '쓰지 않고 닫기',
 	closeEdit: '고치지 않고 닫기',
+	/** 닫힌 시즌 글쓰기: 고칠 것이 없다(#426, docs/content/closed-season-writer-copy.md) */
+	closeClosed: '닫기',
+	/** 닫힌 시즌 글쓰기 아래 줄(#426) */
+	closedNote: '닫힌 시즌이라 고칠 수 없어요',
+	/** 글쓰기를 연 사이 시즌이 닫혀 서버가 거절했다(409 season_closed, #426) */
+	seasonClosedWhileWriting: '이 시즌은 닫혔어요. 이제 고칠 수 없어요.',
 	leave: '남기기',
 	/** 나만 보는 답 머리 버튼(12-06 Q3-11 A) */
 	save: '저장',

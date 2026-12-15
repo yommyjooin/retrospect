@@ -11,7 +11,7 @@
 // - GET /me/diary는 모의 시즌 하나(공개 전 링크 시즌)에 내 답을 묶어 준다. 답이 없으면 빈 목록. 다음 쪽 없음(next_cursor null). (#281)
 // - DELETE /answers/{id}는 내 답을 지운다(204). 없으면 404. (#281)
 // - GET /me/diary의 답에 question_state가 있다. 모의 시즌 하나의 답은 늘 visible이고, 예시 묶음 둘(닫힌 시즌·공개 후 시즌)에 보관한 질문·지운 질문의 답이 있다(답이 있는 계정에만, 시즌의 질문 상태에서 계산). (#360)
-// - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 보이는 답의 body나 is_private false이면 409 season_closed, 나만 보는 답의 {body} 저장·나만 보기·DELETE는 된다. (#360, #385)
+// - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 body 키가 있거나 is_private false이면 409 season_closed, {is_private: true}(나만 보기)·DELETE는 된다. (#360, #385, #426)
 // - 예시 답의 PATCH는 #353 검사 순서 표를 따른다: 지운 질문의 답은 409 question_deleted, 보관한 질문의 답은 body나 is_private false이면 409 question_archived({is_private: true}만이면 통과), 그 뒤 season_closed. (#385)
 // - 예시 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
@@ -166,8 +166,8 @@ export const answerHandlers = [
 			const qs = questionStateOf(ex.season, ex.answer);
 			if (qs === 'deleted') return err(409, 'question_deleted');
 			if (qs === 'archived' && (hasBody || (hasPrivate && b.is_private === false))) return err(409, 'question_archived');
-			// 닫힌 시즌: 나만 보는 답의 {body}는 200(Q-322c). `is_private` 키 없이 보이는 답의 body와 다시 남기기(is_private false)는 거절
-			if (ex.season.closed && (b.is_private === false || (hasBody && !hasPrivate && !ex.answer.is_private))) {
+			// 닫힌 시즌(#426 Q-426a): body 키가 있으면 어느 답이든 거절, 다시 남기기(is_private false)도 거절. {is_private: true}만 받는다
+			if (ex.season.closed && (hasBody || b.is_private === false)) {
 				return err(409, 'season_closed');
 			}
 			if (hasPrivate && b.is_private === true && hidesLastVisible(ex.season, ex.answer)) return err(409, 'last_visible_answer');

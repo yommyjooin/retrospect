@@ -98,7 +98,7 @@
 	function chipLabel(q: SeasonQuestion): string {
 		const p = mine.get(q.id);
 		if (p === undefined) return messages.rowWrite(q.text);
-		return p ? messages.rowPrivate(q.text) : messages.rowMine(q.text);
+		return p ? messages.rowPrivate(q.text) : closed ? messages.rowMineClosed(q.text) : messages.rowMine(q.text);
 	}
 
 	/** 펼친 질문 줄(처음엔 모두 접힘) */

@@ -184,6 +184,9 @@
 		return writer ? findAnswer(seasons, writer.found.answer.id) : null;
 	}
 
+	/** 글쓰기의 시즌이 닫혔다: 읽기 전용(#426). 연 사이 닫히면 목록을 다시 받은 뒤 참이 된다 */
+	const writerClosed = $derived(writer ? (writerFound()?.season.isClosed ?? writer.found.season.isClosed) : false);
+
 	// --- 요청 결과 ---
 	/** 서버가 받지 않는 요청: 열린 것을 닫고 토스트 + 목록 다시 불러오기(분기표 3) */
 	function refused(code: Parameters<typeof refusalText>[0]) {
@@ -191,6 +194,12 @@
 		if (isQuestionGone(code) && writerOpen && !overlay) {
 			refusedInWriter = true;
 			say(refusalText(code));
+			return;
+		}
+		// 글쓰기를 연 사이 시즌이 닫힘: 글쓰기는 닫지 않고 읽기 전용으로 바꾼다(#426, 서버 본문, 쓰던 글은 기기에 남는다)
+		if (code === 'season_closed' && writerOpen && !overlay) {
+			say(answerMessages.seasonClosedWhileWriting);
+			void loadFirst(true);
 			return;
 		}
 		closeOverlay();
@@ -392,7 +401,7 @@
 {/if}
 
 {#if writerOpen && writer}
-	{#key writer.found.answer.id}
+	{#key `${writer.found.answer.id}:${writerClosed}`}
 		<PaperWriter
 			code={DRAFT_CODE}
 			seasonTitle={writer.found.season.title}
@@ -402,13 +411,13 @@
 				text: writer.found.answer.questionText,
 				phase: writer.found.answer.phase
 			}}
-			initialBody={writer.body}
+			initialBody={writerClosed ? (writerFound()?.answer.body ?? writer.found.answer.body) : writer.body}
 			baseAnswerId={writer.found.answer.id}
 			mode={writerMode}
 			failed={failedBand}
 			{busy}
 			noSwitch={writer.found.season.isSolo}
-			noLeaveAgain={writer.found.season.isClosed}
+			closed={writerClosed}
 			onclose={closeWriter}
 			onhang={(body: string) => void hang(body)}
 			onprivate={privateFromWriter}

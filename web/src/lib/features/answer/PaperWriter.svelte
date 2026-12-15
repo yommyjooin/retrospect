@@ -46,9 +46,7 @@
 		revealed?: boolean;
 		/** 나만 보기로 바꾸기 링크를 두지 않는다(혼자 시즌의 다이어리 답 고치기, #281) */
 		noSwitch?: boolean;
-		/** "다시 남기기" 링크를 두지 않는다(닫힌 시즌의 나만 보는 답: 서버가 409 season_closed로 거절한다, #397) */
-		noLeaveAgain?: boolean;
-		/** 닫힌 시즌(#410, #401): 새로 남기지 않는다. 보이는 답은 읽기만(머리 "남기기"·입력 없음), 나만 보는 답은 "저장"만("다시 남기기" 없음) */
+		/** 닫힌 시즌(#426, 대표 12-15 Q-426a): 본문을 고칠 수 없다. 입력칸은 읽기 전용(서버 본문), 머리 버튼·"다시 남기기" 없음. 보이는 답은 "나만 보기로 바꾸기"만 된다 */
 		closed?: boolean;
 	};
 
@@ -68,7 +66,6 @@
 		onnotice,
 		revealed = false,
 		noSwitch = false,
-		noLeaveAgain = false,
 		closed = false
 	}: Props = $props();
 
@@ -76,11 +73,13 @@
 	let area = $state<HTMLTextAreaElement>();
 
 	$effect(() => {
-		area?.focus();
+		if (!closed) area?.focus();
 	});
 
 	const line = $derived(
-		auth.status !== 'in'
+		closed
+			? messages.closedNote
+			: auth.status !== 'in'
 			? messages.lineLoggedOut
 			: auth.nickname === null
 				? messages.lineNoNickname
@@ -90,6 +89,7 @@
 	);
 
 	function oninput(e: Event & { currentTarget: HTMLTextAreaElement }) {
+		if (closed) return;
 		const el = e.currentTarget;
 		const next = clampAnswer(el.value);
 		if (next !== el.value) el.value = next;
@@ -108,12 +108,12 @@
 	}
 
 	function hang() {
-		if (busy || blank(mode === 'private' ? messages.emptySave : messages.empty)) return;
+		if (closed || busy || blank(mode === 'private' ? messages.emptySave : messages.empty)) return;
 		onhang(body);
 	}
 
 	function leaveAgain() {
-		if (busy || blank(messages.empty)) return;
+		if (closed || busy || blank(messages.empty)) return;
 		onleaveagain(body);
 	}
 
@@ -128,13 +128,13 @@
 		<button
 			type="button"
 			class="close"
-			aria-label={mode === 'new' ? messages.closeNew : messages.closeEdit}
+			aria-label={closed ? messages.closeClosed : mode === 'new' ? messages.closeNew : messages.closeEdit}
 			onclick={onclose}
 		>
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
-		{#if closed && mode !== 'private'}
+		{#if closed}
 			<span class="hang" aria-hidden="true"></span>
 		{:else}
 			<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
@@ -146,13 +146,13 @@
 	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
 	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
-		<textarea bind:this={area} value={body} {oninput} readonly={closed && mode !== 'private'} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
-		{#if body === ''}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
+		<textarea bind:this={area} value={body} {oninput} readonly={closed} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
+		{#if body === '' && !closed}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
 	{#if mode === 'private'}
 		<div class="toolbar">
-			{#if noLeaveAgain || closed}
-				<p class="w">{messages.privateLineAlone}</p>
+			{#if closed}
+				<p class="w">{messages.privateLineAlone}&nbsp;· {messages.closedNote}</p>
 			{:else}
 				<p class="w tight">{messages.privateLine}</p>
 				<button type="button" class="tlink near" onclick={leaveAgain}>{messages.leaveAgain}</button>
