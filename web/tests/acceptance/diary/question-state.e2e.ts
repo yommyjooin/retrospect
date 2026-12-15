@@ -564,7 +564,7 @@ test.describe("closed season", () => {
   test("closed_season_private_answer_has_no_leave_again_but_can_be_deleted", async ({
     page,
   }) => {
-    // 시안 4-13: 다시 남기기 없음. "저장"(고치기 줄)은 #353 전후로 달라 보지 않는다(README 모호한 점)
+    // 시안 4-13: 다시 남기기 없음. "저장"(고치기 줄)은 closed-save.e2e.ts(#385)가 본다
     await openDiary(page, { seasons: [closedSeason()] });
     const rows = await rowsOf(page, QC2);
     expect(rows).not.toContain(ROW_LEAVE_AGAIN);
@@ -582,7 +582,7 @@ test.describe("closed season", () => {
   test("closed_season_make_private_sends_only_is_private_true_and_succeeds", async ({
     page,
   }) => {
-    // ⑤a: body 키가 있으면 닫힌 시즌에서 409 season_closed. 나만 보기는 {is_private: true}만
+    // 나만 보기는 {is_private: true}만 본다(README "가정" 5). #353 뒤 ⑤b는 {body, is_private: true}도 받는다
     const api = await openDiary(page, { seasons: [closedSeason()] });
     const id = api.answer(QC1).id;
     await chooseAction(page, QC1, ROW_PRIVATE);
@@ -649,7 +649,7 @@ test.describe("closed season", () => {
     const before = diaryCalls(api);
     api.on("PATCH /answers/{answer_id}", (_call, a) => {
       a.season(T_YEAR_END).is_closed = true; // 다른 기기에서 시즌 주인이 닫았다
-      return undefined; // 기본 동작: ⑤a 409 season_closed
+      return undefined; // 기본 동작: ⑤b 409 season_closed(#353)
     });
     await chooseAction(page, Q3, ROW_LEAVE_AGAIN);
     await expect(toast(page, TOAST_SEASON_CLOSED)).toBeVisible();

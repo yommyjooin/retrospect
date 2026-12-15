@@ -30,6 +30,10 @@ export const DELETED_Q_TAG = "시즌에서 지워진 질문";
 export const CLOSED_TAG = "닫힘";
 /** #360: 연 채 시즌이 닫혀 서버가 거절했을 때 토스트(시안 4-14, content-writer 확인 전 ※) */
 export const TOAST_SEASON_CLOSED = "이 시즌은 닫혔어요."; // ※
+/** #385: 연 채 질문이 보관·지워져 서버가 거절했을 때 토스트(시안 4-14 "문구", content-writer 확인 전 ※) */
+export const TOAST_QUESTION_GONE = "이 질문은 이제 없어요."; // ※
+/** #385: 글쓰기에서 같은 거절의 문장(flows 3 "질문이 그 사이 보관·지워짐"은 끝 마침표가 없다. 있어도 없어도 된다) */
+export const QUESTION_GONE_LINE = /^\s*이 질문은 이제 없어요\.?\s*$/;
 export const READ_MORE = "더 읽기";
 export const ACTIONS_NAME = "이 답에 할 수 있는 것";
 export const ACTION_SHEET_TITLE = "이 답"; // ※
@@ -314,4 +318,18 @@ export function lastPatch(api: FakeApi): Record<string, unknown> {
   const c = api.callsTo("PATCH /answers/{answer_id}").at(-1);
   if (!c) throw new Error("PATCH /answers 요청이 없다");
   return c.body as Record<string, unknown>;
+}
+
+/** 마지막 PATCH /answers/{id}에 가짜 API가 실제로 준 응답(상태와 error). #385: 거절 코드를 테스트가 직접 본다 */
+export function lastPatchSent(api: FakeApi): {
+  status: number;
+  error?: string;
+} {
+  const r = api.sent
+    .filter((x) => x.key === "PATCH /answers/{answer_id}")
+    .at(-1);
+  if (!r) throw new Error("PATCH /answers 응답이 없다");
+  return r.error === undefined
+    ? { status: r.status }
+    : { status: r.status, error: r.error };
 }

@@ -51,6 +51,8 @@ export const messages = {
 	seasonDeleted: '이 시즌은 지워졌어요.',
 	/** 연 채 시즌이 닫혀 409 season_closed(시안 4-14) */
 	seasonClosed: '이 시즌은 닫혔어요.',
+	/** 연 채 질문이 보관·지워져 409 question_archived·question_deleted(시안 4-14, flows 3)(#385) */
+	questionGone: '이 질문은 이제 없어요.',
 	answerGone: '이 답은 이미 없어요.',
 	/** 아래 탭(정함 12-10 #207 5) */
 	tabDiary: '다이어리',
