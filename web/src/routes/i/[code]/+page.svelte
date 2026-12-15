@@ -293,11 +293,21 @@
 	let focus = $state<{ nickname: string; key: number } | null>(null);
 	let meSparkle = $state(0);
 
+	let sharing = false;
 	async function invite() {
 		if (!season) return;
 		// 시즌 주인은 초대 시트(#171). 질문 시트 위에서 눌러도 시트를 바꿔 연다
 		if (owner?.visibility === 'link') return openInvite();
-		if ((await shareInvite(season.code, season.title)) === 'copied') notice(yardMessages.copied);
+		// 공유 창이 열린 동안 다시 누르면 무시한다(#357)
+		if (sharing) return;
+		sharing = true;
+		try {
+			const res = await shareInvite(season.code, season.title);
+			if (res === 'copied') notice(yardMessages.copied);
+			else if (res === 'failed') notice(yardMessages.shareFailed);
+		} finally {
+			sharing = false;
+		}
 	}
 
 	function retryAnswers() {

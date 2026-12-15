@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #171), 2026-12-07. 고침: #191, #194(2026-12-10, 가짜 API를 #172 계약 이름으로·`manage-fields.e2e.ts`), #294(2026-12-12, 가짜 API를 #280·#295·#330 계약으로, ★ 없음), #291(2026-12-14, 초대 시트 "공유하기" `invite-share.e2e.ts`). 상태: #294·#291 바뀐 부분은 구현 전(실패가 정상).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #171), 2026-12-07. 고침: #191, #194(2026-12-10, 가짜 API를 #172 계약 이름으로·`manage-fields.e2e.ts`), #294(2026-12-12, 가짜 API를 #280·#295·#330 계약으로, ★ 없음), #291(2026-12-14, 초대 시트 "공유하기" `invite-share.e2e.ts`), #357(2026-12-15, 공유 결과 표 `invite-share.e2e.ts`·`share-device.ts`). 상태: #294·#291·#357 바뀐 부분은 구현 전(실패가 정상).
 
 # 인수 테스트: 흐름 04 — 시즌 만들기 4단계, 만든 뒤 초대 시트, 시즌 주인 머리, 시즌 관리, 닫기·지우기
 
@@ -135,6 +135,11 @@
 | `invite-share.e2e.ts`(#291) | `share_from_the_manage_invite_row_sheet_also_opens_the_device_share_sheet`: 관리 "초대 링크 보내기" → 시트만 열림 → 공유하기 → `share` 한 번 |
 | `invite-share.e2e.ts`(#291) | `without_device_share_the_address_is_copied_and_the_same_toast_as_link_copy_shows`: `share` 없음 → 주소 복사, 링크 "복사" 토스트와 같은 글, 시트 그대로 |
 | `invite-share.e2e.ts`(#291) | `without_device_share_a_failed_copy_shows_the_copy_failure_message_and_keeps_the_sheet`: `share` 없음 × 복사 실패 → 링크 "복사" 실패와 같은 문구(성공 문구 아님), 시트 그대로 |
+| `share-device.ts`(#357) | 가짜 기기: `navigator.share`(resolve·abort·notAllowed·pending·none), 클립보드 API(api·apiBlocked·apiMissing·fail), 복사 대체 `execCommand('copy')`(copy 이벤트 `clipboardData` 또는 선택한 글을 적는다). 토스트를 모으는 손잡이. `../flow-02/head-share.e2e.ts`도 쓴다 |
+| `invite-share.e2e.ts`(#357) | `share_copies_the_address_and_shows_the_same_toast_as_link_copy__{no-share-sheet-clipboard-api-refused-fallback, no-share-sheet-clipboard-api-missing-fallback, share-refused-not-allowed-clipboard-api, share-refused-not-allowed-fallback}`: 주소 한 번 복사(대체 포함), "링크를 복사했어요" 하나, 같은 조건의 링크 "복사"와 같은 주소·같은 토스트 |
+| `invite-share.e2e.ts`(#357) | `when_share_and_both_copies_fail_one_copy_failed_toast_shows_and_the_sheet_stays__{no-share-sheet, share-refused-not-allowed}`: `copyFailed` 문장 정확히 하나, 복사 없음, 시트 그대로, 링크 "복사" 실패와 같은 문장 |
+| `invite-share.e2e.ts`(#357) | `copy_failed_says_long_press_so_the_link_address_text_can_be_selected`: 링크 상자 주소 글자와 조상에 `user-select: none` 없음 |
+| `invite-share.e2e.ts`(#357) | `cancelled_shows_no_toast_and_does_not_fall_back_to_copy_even_when_copy_would_work`, `second_press_while_the_share_sheet_is_open_is_ignored_without_a_false_failure_toast_then_settles_{resolve,abort,notAllowed}`, `share_button_works_again_after_the_result`: 열린 동안 다시 눌러도 `share` 한 번·토스트 없음, 결과 뒤 다시 눌림 |
 | `pixel-icons.e2e.ts`(#233) | 시즌 주인 머리 ←("시즌 목록으로")·공유: 픽셀 그림·흰색·2px 먹 그림자, 같은 줄. 시즌 관리 ←, 관리 · 질문 다듬기 ←(머리 아이콘 하나), 만들기 1단계 × 하나, 2단계 ←·× 둘: 픽셀 그림·먹·그림자 없음. 재는 손잡이는 `pixel-icon.ts`(그려진 칸을 `isPointInFill`로 잼, `<path>`·`<rect>` 어느 쪽이든 같다) |
 | `manage.e2e.ts` | (#294) 함께한 사람은 시즌 요약 `participants`에서, 답 달린 질문 시트는 글 잠금·구역 열림, 구역만 바꾸면 `{zone}`만·새 구역 끝, 글 고치기 본문, `question_locked` 거절에 시트 남음, 공개 후·닫힌 시즌은 구역 고르기 없음, 보관·지우기 본문 `{archived}`만, `question_holds_last_visible_answer` 한 줄(누구·몇 명 없음). 상태별 줄·맨 아래(공개 전·남의 답·공개 후·닫힘 전/후·혼자 전/후), 함께한 사람 순서·숫자·번호 없음, 긴 이름 그대로, 공개일 1시간 안 오류 → 뒤 시각 저장, 서버 거절, 누가 바꾸기 둘·그사이 남김 거절, 질문 지우기 확인(그대로 두기 → 요청 없음), 지우기 요청, 마지막 질문 → 시즌 지우기 안내, 답 있는 질문·공개 후 고치기 없음, 보관 30개 ↔ 29개, 보관 요청, 시즌 지우기 확인 → 요청, 지우는 사이 남김 → 닫기 확인 → 닫기 → 마당, 닫기 확인 버튼, 다시 열기. #191: 시즌 이름 시트 빈 칸 → 요청 없음·칸 아래 오류 한 문장, `400 invalid_title` → 빈 이름 문구와 다른 한 문장·적은 값 그대로·시트 남음(문구는 글자로 보지 않음), 공개 전 `text: null`에도 주인 마당·관리가 깨지지 않음(관리 "공개일 질문"은 SeasonDetail 문장) |
 | `mock-reveal-question.test.ts` | (vitest, #191) 개발용 MSW 모의: 만든 링크 시즌의 `GET /invites/{code}`·`summary`가 공개 전 공개일 질문 `text: null`, 1밀리초 전 `null`·공개 시각부터 문장, before_reveal 문장은 그대로. `src/mocks/handlers`를 import해 응답만 본다 |
@@ -193,3 +198,7 @@
 ### #296 공개 전 질문과 공개일 질문의 개수 및 글자 수
 
 시즌 만들기 질문 한도는 공개 전 1–30개와 공개일 0–3개를 따로 센다. 만들기와 관리의 질문 글은 유니코드 코드 포인트 200자까지 받는다. 근거는 seasons 계약의 만들기·질문 더하기·글 고치기와 흐름 7·10이다.
+
+### #357 (2026-12-15, test-designer): 공유 결과 표
+
+flows 0-15 "공유 결과 표(#357)"를 `invite-share.e2e.ts`에 더하고 가짜 기기 `share-device.ts`를 새로 뒀다. #291 테스트는 그대로 둔다. 주인 아닌 마당 머리는 `../flow-02/head-share.e2e.ts`. 상태: 구현 전(복사 대체·거절 뒤 복사·열린 동안 다시 누름 테스트가 실패하는 것이 정상).

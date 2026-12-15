@@ -3,6 +3,7 @@ import { createWebPlatform } from './web';
 import type { Platform } from './types';
 
 export type * from './types';
+export { copyText } from './clipboard';
 
 let current: Promise<Platform> | null = null;
 
