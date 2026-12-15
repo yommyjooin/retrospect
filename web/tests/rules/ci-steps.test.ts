@@ -39,10 +39,10 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 인수 테스트 e2e가 목록에서 빠지면 실패하는 단계가 있다(장면, 시트, 흐름 01).
 		expect(e2e).toContain('acceptance/scene/scene.e2e.ts');
 		expect(e2e).toContain('acceptance/ui/sheet.e2e.ts');
-		// 흐름 01(#89) 열한 파일(#188 login-503·owner-bubble 포함)(#118 profile·profile-keep·nickname-face 포함)
+		// 흐름 01(#89) 열두 파일(#379 otp-resend-back, #188 login-503·owner-bubble 포함)(#118 profile·profile-keep·nickname-face 포함)
 		const flow01 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow01?.[1]?.split(' ').sort()).toEqual(
-			['entry', 'login-503', 'login-errors', 'login-hang', 'nickname-face', 'owner-bubble', 'principles', 'privacy', 'profile', 'profile-keep', 'write']
+			['entry', 'login-503', 'login-errors', 'login-hang', 'nickname-face', 'otp-resend-back', 'owner-bubble', 'principles', 'privacy', 'profile', 'profile-keep', 'write']
 		);
 		// 초대 코드(#192) 두 파일
 		const flow01b = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-01b\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
@@ -76,6 +76,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
+		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
 		// 닉네임 바꾸기(#283) 아홉 파일
 		const nick = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/nickname-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(nick?.[1]?.split(' ').sort()).toEqual([

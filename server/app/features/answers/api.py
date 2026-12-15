@@ -88,6 +88,8 @@ _STATUS: Final = {
     "solo_season": 409,
     "season_deleted": 409,
     "season_closed": 409,
+    "question_deleted": 409,
+    "question_archived": 409,
 }
 
 
@@ -520,7 +522,8 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
         **UNAUTHORIZED_DOC,
         **NOT_FOUND_DOC,
         409: {
-            "description": "`season_deleted`, `season_closed`, `solo_season`, `last_visible_answer`"
+            "description": "`season_deleted`, `question_deleted`, `question_archived`, "
+            "`season_closed`, `solo_season`, `last_visible_answer`"
         },
         **UNAVAILABLE_DOC,
     },
@@ -534,8 +537,9 @@ def _patch_fields(body: dict[str, Any] | None) -> tuple[str | None, bool | None]
 async def edit(request: Request, answer_id: str) -> Response:
     """고쳐 남기기, 나만 보기, 다시 남기기, 저장. 공개 전후 상관없이 받는다.
 
-    지운 시즌의 답, 혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다
-    (#176). 계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
+    지운 시즌의 답, 지운·보관한 질문의 답(#353), 닫힌 시즌에서 남이 읽는 글이 바뀌는 요청,
+    혼자 시즌의 나만 보기 상태 바꾸기, 공개 후 마지막 보이는 답 숨기기만 409다(#176).
+    계정 행을 `FOR UPDATE`로 잠가 같은 계정의 고치기·지우기를 줄 세운다
     (`account_lock="exclusive"`).
     """
     body = await json_object(request)

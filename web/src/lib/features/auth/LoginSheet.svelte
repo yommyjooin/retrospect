@@ -39,7 +39,7 @@
 	import { fetchIconCandidates, maskPhone, requestCode, saveProfile, verifyCode, type Wait } from './login';
 	import { messages } from './messages';
 	import { clampNickname, nicknameSuggestions, NICKNAME_MAX } from './nickname';
-	import { otpDigits, OTP_LENGTH } from './otp';
+	import { canAutoVerify, expiredLine, otpDigits, OTP_LENGTH } from './otp';
 	import { formatPhone, isMobilePhone, phoneToSend } from './phone';
 	import { auth, markLoggedIn, markLoggedOut, markProfile, refreshProfile } from './state.svelte';
 	import { forgetSent, recallSent, rememberSent } from './sentRecord';
@@ -222,7 +222,7 @@
 		return d.onExpire(() => {
 			if (expires !== d) return;
 			verifyDown = false;
-			otpError = messages.errors['otp expired'];
+			otpError = expiredLine(locked, messages.errors['otp expired']);
 			// 0:00: 칸 오류와 다시 받기가 같은 때 나타난다
 			resendShown = true;
 		});
@@ -247,7 +247,7 @@
 			lastTried = '';
 			return;
 		}
-		if (step !== 'otp' || busy || locked || code === lastTried) return;
+		if (step !== 'otp' || busy || locked || !canAutoVerify(expires) || code === lastTried) return;
 		lastTried = code;
 		void verify(code);
 	});
