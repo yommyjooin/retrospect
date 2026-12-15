@@ -131,7 +131,7 @@ type Draft = { v: 1; body: string; updatedAt: string; ownerUserId: string | null
 - `discard`·`clearAll`은 기다리던 저장도 취소한다(지운 글이 0.5초 뒤 되살아나지 않는다).
 - 30일: `updatedAt`이 지금보다 30일 넘게 앞서면 지운다. `updatedAt`을 읽을 수 없는 글도 지운다.
 - 화면 연결(시작 때 `purgeExpired`, 로그인 때 `onLogin`, 로그아웃·계정 삭제 때 `clearAll`)은 그 화면 이슈에서 한다.
-- 적용(#89): `features/answer/drafts.ts`의 `drafts()`가 저장소 하나를 앱 전체에 준다. `routes/+layout.ts`가 시작 때 부르고, 그때 `purgeExpired`를 돈다. `features/auth`의 로그인 알림(`onLogin`: 인증번호 확인 성공, 시작 때 `GET /auth/me`가 다른 계정을 알려 줌)에 `onLogin(userId)`, 로그아웃 알림(`onLogout`: `logout()`, 다른 탭의 `logout` 방송)에 `clearAll()`을 건다. 로그아웃 화면(더보기)과 계정 삭제 화면은 다음 이슈다.
+- 적용(#89): `features/answer/drafts.ts`의 `drafts()`가 저장소 하나를 앱 전체에 준다. `routes/+layout.ts`가 시작 때 부르고, 그때 `purgeExpired`를 돈다. `features/auth`의 로그인 알림(`onLogin`: 인증번호 확인 성공, 시작 때 `GET /auth/me`가 다른 계정을 알려 줌)에 `onLogin(userId)`, 로그아웃 알림(`onLogout`: `logout()`, 다른 탭의 `logout` 방송)에 `clearAll()`을 건다. 로그아웃 화면(더보기 `/more`, #338)과 계정 삭제 화면(#171)도 같은 알림을 쓴다. `logout()`은 204·401이면 지우고(`'done'`), 끊김·5xx이면 지우지 않는다.
 - 적용(#89): 종이 글쓰기(`features/answer/PaperWriter.svelte`)가 칠 때마다 `edit`한다(`ownerUserId`는 그때 로그인한 계정, 아니면 `null`). 남기기를 누르면 화면이 `flush()`한 뒤 남긴다(2-3 3을 로그인한 사람에게도 넓혔다: 끊겨 실패해도 글이 기기에 남는다). 글쓰기를 열 때 채우는 글: 쓰던 글 > 내 답 > 빈 칸. 성공(201·200)하면 `discard`.
 
 ## 3. 번호·코드·인증번호 입력 마스크

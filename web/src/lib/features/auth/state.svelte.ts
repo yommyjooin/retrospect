@@ -130,13 +130,16 @@ export function markNickname(nickname: string): void {
 	auth.nickname = nickname;
 }
 
-/** 로그아웃: 서버 세션을 끝내고 이 기기의 쓰던 글을 지운다(D-8). 화면(더보기)은 다음 이슈 */
-export async function logout(): Promise<void> {
+/**
+ * 로그아웃(#338): 서버 세션을 끝내고(`POST /auth/logout`) 이 기기의 쓰던 글을 지운다(D-8).
+ * 204와 401(이미 끝난 세션)은 끝난 것으로 본다. 끊김은 'offline', 5xx·그 밖은 'failed': 쿠키가 남을 수 있어 로컬 상태를 지우지 않는다.
+ */
+export async function logout(): Promise<'done' | 'offline' | 'failed'> {
 	const api = await startSession();
-	await send(api, 'POST', '/auth/logout');
-	markLoggedOut();
-	emitLogout();
-	(await getPlatform()).session.notify('logout');
+	const res = await send(api, 'POST', '/auth/logout');
+	if (!res.ok && res.status !== 401) return res.status === 0 ? 'offline' : 'failed';
+	await markSessionEnded();
+	return 'done';
 }
 
 /**

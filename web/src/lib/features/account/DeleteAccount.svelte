@@ -67,9 +67,27 @@
 		return waitMessages[w.kind](waitLength(w.seconds, w.kind === 'locked'));
 	}
 
+	/** 그만두기·머리 ←. 6자리 확인을 보낸 뒤 결과 전이면 받아 두고 결과를 기다린다(Q12-338a B): 204면 끝, 아니면 나간다 */
+	let quitAfterConfirm = false;
+	/** 6자리 확인(`POST /me/delete`) 요청이 나가 있는 동안만 참(다시 받기·인증번호 받기 중에는 거짓) */
+	let confirming = false;
+	let alive = true;
+	$effect(() => () => {
+		alive = false;
+	});
+
+	function quit() {
+		if (confirming) {
+			quitAfterConfirm = true;
+			return;
+		}
+		onquit();
+	}
+
 	async function load() {
 		view = 'loading';
 		const res = await loadPreview();
+		if (!alive) return;
 		if (res.kind === 'ok') {
 			const back = takeDeleteHandoff();
 			if (back?.kind === 'back') kakaoLine = back.line;
@@ -105,6 +123,7 @@
 		getError = '';
 		const res = await requestDeleteCode();
 		busy = false;
+		if (!alive && res.kind !== 'unauthorized') return;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
 			startTimers(res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC);
@@ -201,8 +220,16 @@
 		canConfirmAgain = false;
 		notDeleted = false;
 		confirmFailed = false;
+		confirming = true;
 		const res = await confirmDelete(code);
+		confirming = false;
 		busy = false;
+		if (res.kind !== 'deleted' && quitAfterConfirm) {
+			quitAfterConfirm = false;
+			stopTimers();
+			onquit();
+			return;
+		}
 		if (res.kind === 'deleted') {
 			stopTimers();
 			await markSessionEnded();
@@ -234,6 +261,7 @@
 		confirmFailed = false;
 		const res = await requestDeleteCode();
 		busy = false;
+		if (!alive && res.kind !== 'unauthorized') return;
 		if (res.kind === 'sent' || res.kind === 'unsent') {
 			unsent = res.kind === 'unsent';
 			startTimers(res.kind === 'sent' ? res.expiresIn : CODE_EXPIRES_SEC);
@@ -255,7 +283,7 @@
 	class:surface-theme={view === 'code'}
 	bind:this={body}
 >
-	<BackHead label={m.back} onclick={onquit} />
+	<BackHead label={m.back} onclick={quit} />
 	{#if view === 'loading'}
 		<p class="lead" role="status">{m.loading}</p>
 	{:else if view === 'load_failed'}
@@ -292,7 +320,7 @@
 		<div class="actions">
 			{#if preview.loginMethod === 'kakao'}
 				<KakaoDeleteConfirm {from} line={kakaoLine} />
-				<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
+				<button type="button" class="btn line" onclick={quit}>{m.giveUp}</button>
 			{:else}
 				{#if getWait}<p class="wait" role="status">{waitText(getWait.wait)}</p>{/if}
 				{#if getError}<p class="error" role="alert">{getError}</p>{/if}
@@ -300,7 +328,7 @@
 					{m.getCode}
 					{#if getWait?.deadline}<Countdown deadline={getWait.deadline} />{/if}
 				</button>
-				<button type="button" class="btn line" onclick={onquit}>{m.giveUp}</button>
+				<button type="button" class="btn line" onclick={quit}>{m.giveUp}</button>
 			{/if}
 		</div>
 	{:else if view === 'code' && preview && preview.maskedPhone !== null}

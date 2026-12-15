@@ -7,6 +7,7 @@ import {
 	type DeleteCodeSentWire,
 	type DeletePreviewWire
 } from '#lib/api/index.js';
+import { formatMaskedPhone } from './maskedPhone';
 import { FALLBACK_WAIT_SEC, startSession, waitKind, type WaitKind } from '#lib/features/auth/index.js';
 
 export interface DeletePreview {
@@ -38,7 +39,8 @@ export async function loadPreview(): Promise<PreviewResult> {
 			seasonsToKeep: res.data.seasons_to_keep.map((s) => ({ id: s.id, title: s.title })),
 			// 값이 없으면(옛 응답) 번호 계정으로 본다
 			loginMethod: me.data.user.login_method === 'kakao' ? 'kakao' : 'phone',
-			maskedPhone: me.data.user.phone ?? null
+			// 서버 값(+8210****5678)을 화면 모양(010-****-5678)으로. 모양이 다르면 서버가 가린 값 그대로(원문 번호는 오지 않는다)
+			maskedPhone: me.data.user.phone ? (formatMaskedPhone(me.data.user.phone, '*') ?? me.data.user.phone) : null
 		}
 	};
 }

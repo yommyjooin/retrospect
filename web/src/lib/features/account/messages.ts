@@ -19,7 +19,8 @@ export const messages = {
 	/** 정함(flows 12) */
 	getCode: '인증번호 받기',
 	giveUp: '그만두기',
-	back: '뒤로',
+	/** 머리 ←의 스크린리더 이름. 어느 단계에서나 계정 삭제를 그만둔다(logout-sheet-copy.md 2절, #338) */
+	back: '계정 삭제 그만두기',
 	loading: '지울 것을 확인하고 있어요',
 	/** 인증번호 */
 	codeTitle: '문자로 온 6자리를 적어 주세요',
@@ -51,6 +52,14 @@ export const messages = {
 	linkedLoginKakao: '카카오 계정',
 	/** 카카오 확인 실패 전부(6-A): start 실패, 카카오 쪽 실패, invalid_state, invalid_code, 403, 503, 끊김 */
 	deleteKakaoFailed: '아직 아무것도 지워지지 않았어요.',
+	/** 로그아웃 확인 시트와 끝 토스트(docs/content/logout-sheet-copy.md 1절, solo-season-logout-copy.md 4절, #338) */
+	logout: {
+		title: '로그아웃할까요?',
+		line: '이 기기에 쓰던 글은 지워져요.',
+		confirm: '로그아웃',
+		keep: '그대로 두기',
+		done: '로그아웃했어요'
+	},
 	errors: {
 		/** 5-B: 다른 카카오 계정으로 확인함 */
 		'POST /me/delete/kakao kakao_mismatch': '다른 카카오 계정이라서, 지우지 않았어요.'
