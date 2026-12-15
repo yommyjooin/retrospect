@@ -15,3 +15,12 @@
 - **남은 일**: QA(qa-reviewer, serial 테스트 따로 확인), 초안 PR(acceptance-change), C-426d(designer 시안 4-13).
 - **막힌 것**: 없음.
 - **다음 시작점**: `server/app/features/answers/service.py`(⑤b), `web/src/lib/features/answer/PaperWriter.svelte`, `web/tests/acceptance/closed-season/README.md`.
+
+## QA 1차 (12-15): 반려
+
+- 통과한 것: 서버 ruff·format·mypy·lint-imports, pytest `-n 2` 9235 + `-m serial` 13. 웹 lint·check·vitest 808, closed-season·diary 382, flow-02·03 314. acceptance diff 0줄. 수동 뮤테이션 13개(서버 5, 웹 8) 모두 잡힘. 앞 판 테스트를 지우며 잃은 성질 없음. 닫기와 동시 PATCH는 잠금으로 순서가 선다.
+- 반려 사유:
+  1. [frontend-dev] 닫힌 시즌 글쓰기에서 포커스가 대화 상자 안으로 가지 않는다(`PaperWriter.svelte` `if (!closed) area?.focus()`). 이 PR이 만든 회귀. system.md 296·366줄.
+  2. [frontend-dev] origin/main(#432 #436)과 `+page.svelte` `prepareWriter`에서 충돌. #436 기록 처리 뒤 새 season_closed 분기의 `backToYard()`·`history.back()` 다시 확인.
+- 권고: 연 사이 닫힘 뒤 서버 본문을 다시 불러온다(flows 03 95줄). 다이어리 409 뒤 그 시즌을 바로 닫힘으로 표시한다.
+- 테스트 빈칸: 새 답 쓰는 중 닫힘(03 96줄), 닫힌 시즌 글쓰기 포커스.
