@@ -360,7 +360,7 @@ jobs:
           for f in principles private sheet write yard head-share solo-note last-visible private-only; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          for f in outsider principles read-sheet write yard last-visible; do
+          for f in outsider principles read-sheet write yard last-visible owner-last-visible; do
             grep -q "acceptance/flow-03/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 흐름 03 ② 넘겨보기(#201)
