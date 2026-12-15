@@ -8,8 +8,8 @@
   (`list_answer_page`)은 `rules.answer_list_scope`의 범위를 WHERE(`_scope_where`)로 옮겨 남의 답
   행이 결과에 나오지 않는다. 수정·삭제는 내 답 행만 찾고 본문 열은 읽지 않는다.
 - 함께한 사람(참여자 + 닉네임 있는 시즌 주인)의 정의는 `_together` 한 곳에 있다. 참여자는 공개
-  전후로 다르다(`rules.is_participant`, #176): 공개 전은 답이 하나라도 있는 계정, 공개는 보이는 답이
-  하나라도 있는 계정. SQL 안의 사본은 `_participation_row` 하나다.
+  전후로 같다(`rules.is_participant`, #176, 12-15 #420): 보이는 답이 하나라도 있는 계정.
+  SQL 안의 사본은 `_participation_row` 하나다.
 - 목록은 keyset 페이지다(`created_at`, `id` 오름차순, `after` 위치 다음). OFFSET을 쓰지 않으므로
   이어 받는 사이에 답이 생기거나 지워져도 받은 답이 다시 오거나 남은 답을 건너뛰지 않는다.
 - 답 작성은 시즌마다 advisory lock(`app.core.locks`)으로 줄 세운다(검사보다 먼저 잡는다). 그래서
@@ -344,7 +344,7 @@ def _together(
 
 
 async def people_count(session: AsyncSession, season: Season, *, now: datetime) -> int:
-    """함께한 사람 수(공개 전후로 참여자 정의가 다르다, #176). 닉네임은 결과 행에 나오지 않는다."""
+    """함께한 사람 수(참여자 정의는 공개 전후로 같다, #420). 닉네임은 결과 행에 나오지 않는다."""
     require_aware(now)
     answers = _season_answers(season.id).subquery()
     together = _together(season, answers.c.user_id, _participation_row(answers.c.hidden)).subquery()
