@@ -69,9 +69,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
-		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360)
+		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397)
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'closed-save', 'entry', 'list', 'principles', 'question-state', 'refusals']);
+		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'closed-save', 'closed-writer', 'entry', 'list', 'principles', 'question-state', 'refusals']);
 		// 공개 후 읽기 시트의 로그인 링크(#262) 세 파일 + 남기기 → 카카오(#402)
 		const readSheetLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/read-sheet-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);
@@ -81,14 +81,15 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/account-delete/look.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/give-up.e2e.ts');
+		expect(e2e).toContain('acceptance/account-delete/give-up-history.e2e.ts');
 		// 닉네임 바꾸기(#283) 아홉 파일
 		const nick = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/nickname-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(nick?.[1]?.split(' ').sort()).toEqual([
 			'a11y', 'branches', 'change-screen', 'history-and-refresh', 'leave', 'more', 'retry-timeout', 'sheet', 'undo'
 		]);
-		// 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338) 세 파일
+		// 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338) 세 파일 + 로그아웃 시간 제한·가린 번호(#399)
 		const moreLogout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-logout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout']);
+		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout', 'logout-timeout', 'masked-phone']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);

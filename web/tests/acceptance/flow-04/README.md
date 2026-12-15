@@ -38,7 +38,7 @@
 
 | 요청 | 가짜 응답 |
 |---|---|
-| `GET /auth/me` | 로그인 상태면 `200 {user: {id, phone: "010-****-5678"}}`, 아니면 `401` |
+| `GET /auth/me` | 로그인 상태면 `200 {user: {id, phone: "+8210****5678"}}`(계약 `mask_phone` 모양. #399에서 옛 값 `"010-****-5678"`을 고침), 아니면 `401` |
 | `POST /auth/otp/request` / `verify` | `202 {expires_in:180, resend_after:60}` / 맞는 인증번호 `123456`이면 `200`(웹 응답: token 없음 + 쿠키), 틀리면 `400 invalid_code` |
 | `POST /me/icon-candidates`, `GET/POST /me/profile` | 후보 8개 / 닉네임 + 아이콘. 닉네임 없는 계정만 `201`, 있으면 `409 profile_exists` |
 | `POST /seasons` | 계약(#172 `visibility`·`question_set`, 질문 항목은 문자열 또는 `{text, answer_phase, zone}`). #295: 문자열·`zone` 없음·`null`은 `"present"`, 구역 값이 아니거나 공개 전 질문의 구역 순위가 줄면 `400 invalid_questions`, 공개일 질문의 `zone`은 무시하고 `null`. 공개 전 질문 1–30개, 공개일 질문 0–3개, 각 글 최대 200자(#296). `201 {season: SeasonDetail}`, 새 코드 `H8PX-2KQN` |

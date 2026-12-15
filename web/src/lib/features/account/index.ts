@@ -4,7 +4,6 @@ export { messages as deleteMessages } from './messages';
 export {
 	deleteWithKakao,
 	finishKakaoDelete,
-	linkedLoginLabel,
 	setDeleteHandoff,
 	takeDeleteHandoff
 } from './kakaoDelete';

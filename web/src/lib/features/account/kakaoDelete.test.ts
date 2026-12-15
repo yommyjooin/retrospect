@@ -37,7 +37,7 @@ vi.mock('#lib/platform/index.js', () => ({ getPlatform: () => Promise.resolve(pl
 vi.mock('../auth/session', () => ({ startSession: () => Promise.resolve(client) }));
 
 const authMod = await import('#lib/features/auth/index.js');
-const { finishKakaoDelete, linkedLoginLabel } = await import('./kakaoDelete');
+const { finishKakaoDelete } = await import('./kakaoDelete');
 
 const DELETE: KakaoReturn = { v: 1, action: 'account_delete', from: '/more/delete' };
 const KAKAO_USER = { id: 'u-k', phone: null, login_method: 'kakao' };
@@ -157,13 +157,5 @@ describe('finishKakaoDelete', () => {
 			afterSent: true
 		});
 		expect(authMod.auth.status).toBe('out');
-	});
-});
-
-describe('연결된 로그인', () => {
-	it('카카오 계정은 "카카오 계정", 번호 계정은 서버가 준 가린 번호', () => {
-		expect(linkedLoginLabel({ loginMethod: 'kakao', maskedPhone: null }, '카카오 계정')).toBe('카카오 계정');
-		expect(linkedLoginLabel({ loginMethod: 'phone', maskedPhone: '010-****-5678' }, '카카오 계정')).toBe('010-****-5678');
-		expect(linkedLoginLabel({ loginMethod: null, maskedPhone: null }, '카카오 계정')).toBeNull();
 	});
 });

@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe('loadPreview', () => {
 	it('번호 계정: 로그인 방법 phone과 서버가 준 가린 번호', async () => {
-		replies['GET /auth/me'] = () => res(200, { user: { id: 'u', phone: '010-****-5678', login_method: 'phone' } });
+		replies['GET /auth/me'] = () => res(200, { user: { id: 'u', phone: '+8210****5678', login_method: 'phone' } });
 		expect(await loadPreview()).toEqual({
 			kind: 'ok',
 			value: {
@@ -44,6 +44,14 @@ describe('loadPreview', () => {
 		});
 	});
 
+	it('모양이 계약과 다른 번호는 null(서버 값을 그대로 보이지 않는다, #399)', async () => {
+		for (const phone of ['010-****-5678', '+82105551234', 'abc']) {
+			replies['GET /auth/me'] = () => res(200, { user: { id: 'u', phone, login_method: 'phone' } });
+			const out = await loadPreview();
+			expect(out.kind === 'ok' && out.value.maskedPhone).toBeNull();
+		}
+	});
+
 	it('카카오 계정: 로그인 방법 kakao, 번호는 null(빈 글로 바꾸지 않는다)', async () => {
 		replies['GET /auth/me'] = () => res(200, { user: { id: 'u', phone: null, login_method: 'kakao' } });
 		const out = await loadPreview();
@@ -53,7 +61,7 @@ describe('loadPreview', () => {
 	});
 
 	it('login_method가 없는 응답은 번호 계정으로 본다', async () => {
-		replies['GET /auth/me'] = () => res(200, { user: { id: 'u', phone: '010-****-5678' } });
+		replies['GET /auth/me'] = () => res(200, { user: { id: 'u', phone: '+8210****5678' } });
 		const out = await loadPreview();
 		expect(out.kind === 'ok' && out.value.loginMethod).toBe('phone');
 	});
