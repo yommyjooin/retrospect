@@ -44,7 +44,7 @@
 
 - `settle`의 `velocityPxPerMs`는 화면 아래쪽(+y)이 양수다. `movedPx`는 누른 곳에서 움직인 거리(절댓값). "90ms 멈췄다 놓으면 튕김이 아님"은 `Sheet`가 속도를 셀 때 맞춘다(e2e가 본다).
 - `Sheet`는 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)를 `onclose`로 알리기만 한다. `history.back()`·`pushState`·`replaceState`는 쓰는 쪽(데모 페이지, 나중에 기능 화면)이 한다.
-- `Sheet`가 사라질 때 연 버튼(시트를 열려고 누른 요소)으로 포커스를 돌려준다. 포인터(click·tap)로 열어도 같다(#304). WebKit은 버튼을 눌러도 포커스를 옮기지 않아 "열릴 때 포커스를 받은 요소"가 body다. 그래서 그것을 기억하는 것만으로는 모자란다. `sheet.e2e.ts` "포인터로 열기" 묶음이 webkit-390에서 본다. 열린 동안 `Sheet` 밖은 포커스를 받을 수 없다(`inert` 또는 모달 `<dialog>`).
+- `Sheet`가 사라질 때 연 버튼(시트를 열려고 누른 요소)으로 포커스를 돌려준다. 포인터(click·tap)로 열어도 같다(#304). WebKit은 버튼을 눌러도 포커스를 옮기지 않아 "열릴 때 포커스를 받은 요소"가 body다. 그래서 그것을 기억하는 것만으로는 모자란다. `sheet.e2e.ts` "포인터로 열기" 묶음이 webkit-390에서 본다. 연 버튼이 다른 dialog(전체 화면 글쓰기, 아래 시트) 안에 있어도 같다. 겹친 시트를 닫으면 아래 시트 안의 연 버튼으로 간다. `sheet-in-dialog-focus.e2e.ts`가 본다(#304 QA 후속). 열린 동안 `Sheet` 밖은 포커스를 받을 수 없다(`inert` 또는 모달 `<dialog>`).
 - 닫기 버튼의 이름은 "닫기". 손잡이의 이름은 "크게 보기" / "원래 크기로".
 - `Sheet`의 아래 끝은 CSS `var(--kb)` 위, 키보드가 있을 때 높이는 (보이는 높이 − 56px) 이하. 테스트는 `<html>`의 `--kb`만 바꾼다(`watchKeyboard` 없이도 따라야 한다).
 - `deadline`은 `performance.now()`를 부를 때마다 전역에서 읽는다. 화면이 다시 보이면(`document`의 `visibilitychange`) 바로 다시 계산해 만료면 `onExpire`를 부른다.
@@ -66,6 +66,7 @@
 | `sheet-settle.test.ts` | parts 1-3 "놓기", 1-4 1 표 + 경계(6/7px, 0.5/0.51px/ms, 25% 정확히/1px 넘음, 절반 ±1px) + 성질 |
 | `sheet.test.ts` | parts 1-3 접근성·두 높이·손잡이·키보드, system.md 6절 |
 | `sheet.e2e.ts` | parts 1-4 2(끌기, 뒤로 가기, Esc, 움직임 줄이기) |
+| `sheet-in-dialog-focus.e2e.ts` | parts 1-3 접근성(연 버튼으로 포커스). dialog 안의 버튼으로 연 시트: 글쓰기 "남기기" → 로그인 시트, 읽기 시트 링크 → 로그인 시트(겹친 시트). 흐름 01·read-sheet-login의 가짜 API를 쓴다 |
 | `masks.test.ts` | parts 3-3 표, 커서 예, 성질 |
 | `masked-input.test.ts` | parts 3-2 지우기·붙여넣기·한글 조합, 커서 예(실제 키 입력) |
 | `deadline.test.ts` | parts 4-2·4-5 1·2(1µs 전, 0, 음수 없음, 벽시계 ±, 숨김 → 보임) |
