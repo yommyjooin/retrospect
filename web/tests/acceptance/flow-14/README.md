@@ -10,7 +10,7 @@
 
 | 명령(`web/`) | 하는 일 |
 | --- | --- |
-| `npx playwright test tests/acceptance/flow-14 --project chromium-390` | 이 폴더 e2e(`--list` 153개 = 51 × 3 프로젝트, #360 `closed` 9개·#309 정말 보임 2개 포함) |
+| `npx playwright test tests/acceptance/flow-14 --project chromium-390` | 이 폴더 e2e(`--list` 189개 = 63 × 3 프로젝트, #360 `closed` 9개·#309 정말 보임 2개·#421 말풍선 자리 12개 포함) |
 | `npx vitest run tests/acceptance/flow-14` | 라우트 검사(`routes.test.ts`, Node) |
 
 - 브라우저를 받지 못하는 곳: `PW_CHROMIUM_PATH=<chrome 경로>`. 다른 작업 폴더와 같이 돌리면 `PW_PORT=<포트>`.
