@@ -3,7 +3,8 @@
   줄(시안 diary-more 8-1): "내 계정" 라벨 + 상자(닉네임 › · 연결된 로그인 값만) + 상자(로그아웃 ›) + 카드 밖 맨 아래 "계정 삭제" 링크.
   - 연결된 로그인 줄(#338): 누르는 동작이 없다(› 없음). 번호 계정은 서버가 준 가린 번호만 "010-••••-5678 · 나에게만 보여요"(모양이 안 맞으면 값 비움), 카카오 계정은 "카카오 계정".
   - 로그아웃 줄: 확인 시트(제목·한 줄·"로그아웃"·"그대로 두기") → `POST /auth/logout`. 끝(204·이미 끝난 401)이면 부르는 쪽이 웹 첫 주소 + 토스트로 보낸다.
-    끊김·5xx는 시트를 닫지 않고 공용 실패 문장(`commonMessages`)을 시트 안에 보인다(쿠키가 남을 수 있어 로컬 상태를 지우지 않는다).
+    끊김·5xx·20초 응답 없음은 시트를 닫지 않고 공용 실패 문장(`commonMessages`)을 시트 안에 보인다(쿠키가 남을 수 있어 로컬 상태를 지우지 않는다).
+    시트는 기록 하나(#409): 열 때 pushState, 닫기·Esc도 history.back(). 보내는 중 뒤로 가기로 시트가 닫히면 결과를 기다리고, 끝이면 부르는 쪽이 보내고, 실패면 더보기에 머물며 같은 문장을 토스트로 띄운다.
   - 닉네임 줄: 지금 닉네임(`auth.nickname`)이 값이다. 짓기 전이면 "정하기"이고 누르면 닉네임 짓기(4-B, `LoginSheet`의 닉네임 단계)를
     기록 하나로 연다(pushState, 닫기·끝 = history.back()). 끝나면 더보기에 그대로 있다(짓기 끝 → 더보기).
   - 바꾸기 화면에서 돌아오면 한 번짜리 알림(handoff.ts)을 꺼낸다: 바꿨다 → 되돌리기 토스트(5초) + `GET /me/profile` 다시,
@@ -23,7 +24,7 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { takeMoreHandoff } from './handoff';
 	import { messages as accountMessages } from './messages';
-	import { formatMaskedPhone } from './maskedPhone';
+	import { formatMaskedPhone, maskedPhoneParts, spellDigits } from './maskedPhone';
 	import { changeNickname } from './nickname';
 	import { moreMessages, nicknameMessages as m } from './nickname-messages';
 
@@ -115,19 +116,28 @@
 		return masked === null ? '' : `${masked} · ${moreMessages.loginRow.onlyMe}`;
 	});
 
+	/** 가린 번호의 스크린리더 이름(#400). 번호 계정이고 서버 값 모양이 맞을 때만 */
+	const loginAria = $derived.by(() => {
+		if (auth.loginMethod === 'kakao') return null;
+		const parts = maskedPhoneParts(auth.maskedPhone);
+		return parts === null ? null : accountMessages.linkedLoginPhoneAria(spellDigits(parts.front), spellDigits(parts.last));
+	});
+
 	// --- 로그아웃 ---
-	let logoutOpen = $state(false);
+	// 시트는 기록 하나(#409, web-client-parts.md "뒤로 가기"): 열 때 pushState, 닫기·Esc·가림막도 history.back().
+	const LOGOUT_SHEET = 'logout';
+	const logoutOpen = $derived(page.state.sheet?.id === LOGOUT_SHEET);
 	let loggingOut = $state(false);
 	let logoutFailed = $state<'offline' | 'server' | null>(null);
 
 	function openLogout() {
 		logoutFailed = null;
-		logoutOpen = true;
+		void pushState('', { sheet: { id: LOGOUT_SHEET, size: 'base' } });
 	}
 
 	function closeLogout() {
 		if (loggingOut) return;
-		logoutOpen = false;
+		history.back();
 	}
 
 	async function confirmLogout() {
@@ -137,11 +147,20 @@
 		const res = await logout();
 		if (!active) return;
 		if (res === 'done') {
+			// 시트 기록을 먼저 돌아간 뒤 떠난다: 시트 기록 위에서 주소를 바꿔 넣으면 뒤로 가기가 더보기 주소에 첫 화면을 그린다
+			if (logoutOpen) {
+				history.back();
+				for (let i = 0; i < 50 && logoutOpen; i++) await new Promise((r) => setTimeout(r, 20));
+				if (!active) return;
+			}
 			onloggedout();
 			return;
 		}
 		loggingOut = false;
-		logoutFailed = res === 'offline' ? 'offline' : 'server';
+		const reason = res === 'offline' ? 'offline' : 'server';
+		// 보내는 중 뒤로 가기로 시트가 닫혔으면 실패는 토스트로(시트 안에 보이던 문장과 같다). 시트를 다시 열지 않는다
+		if (logoutOpen) logoutFailed = reason;
+		else show(reason === 'offline' ? commonMessages.noResponseLine : commonMessages.serverLine);
 	}
 
 	// --- 닉네임 짓기(4-B) ---
@@ -182,7 +201,8 @@
 			<div class="row static two">
 				<span class="stack">
 					<span class="tx k">{moreMessages.loginRow.label}</span>
-					<span class="val under">{loginValue}</span>
+					<span class="val under" aria-hidden={loginAria === null ? undefined : 'true'}>{loginValue}</span>
+					{#if loginAria !== null}<span class="sr-only">{loginAria}</span>{/if}
 				</span>
 			</div>
 		</div>

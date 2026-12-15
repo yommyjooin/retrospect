@@ -377,7 +377,7 @@ export class FakeApi {
 					body: {
 						user: {
 							id: this.userId,
-							phone: '010-****-5678',
+							phone: '+8210****5678',
 							login_method: 'phone'
 						}
 					}

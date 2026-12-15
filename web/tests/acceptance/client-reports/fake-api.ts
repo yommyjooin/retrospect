@@ -192,7 +192,7 @@ export class FakeApi {
 				return this.loggedIn
 					? {
 							status: 200,
-							body: { user: { id: randomUUID(), phone: '010-****-5678' } }
+							body: { user: { id: randomUUID(), phone: '+8210****5678' } }
 						}
 					: unauthorized;
 			case 'GET /me/profile':

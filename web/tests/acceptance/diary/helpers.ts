@@ -55,9 +55,6 @@ export const TOAST_EDITED = "고쳐 남겼어요";
 export const TOAST_SAVED_PRIVATE = "나만 보기로 저장했어요";
 export const DELETE_TITLE = "이 답을 지울까요?"; // ※
 export const DELETE_LINE = "지운 답은 되돌릴 수 없어요."; // ※
-/** 옛 "공개 전 마지막 답" 확인 문장. 12-15 #420 뒤에는 쓰지 않는다(요구사항 diary.md "공개 전 마지막 답의 확인 문장: 필요 없어짐") */
-export const DELETE_LINE_LAST =
-  "지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요.";
 export const DELETE_CONFIRM = "지우기";
 export const TOAST_DELETED = "답을 지웠어요"; // ※
 /** 마지막 보이는 답 거절 토스트. 공개 전후 같은 한 문장(12-15 #420 P13, PM이 정함) */

@@ -3,6 +3,7 @@
 // 계약 contracts/seasons.md "`GET /seasons`"(#257 OwnedSeasonItem | JoinedSeasonItem, stage, is_owner, next_cursor).
 import { expect, test } from '@playwright/test';
 import fc from 'fast-check';
+import { expectReallyVisible } from '../visible';
 import { DAY, HOUR, codeOf, cursorOf, installApi, normalizeInviteCode, seasonIn, type SeasonSeed } from './fake-api';
 import {
 	LIST_HEADING,
@@ -273,6 +274,8 @@ test.describe('season tab frame', () => {
 		await openSeasonTab(page, s.C);
 		await expect(page).toHaveTitle(TAB_TITLE);
 		await expect(listHeading(page)).toBeVisible();
+		// #408: 머리글이 정말 보인다(잘리거나 덮이지 않음)
+		await expectReallyVisible(listHeading(page));
 		expect(LIST_HEADING).toBe('참여 중');
 	});
 

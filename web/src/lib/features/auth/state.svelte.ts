@@ -138,6 +138,8 @@ export const LOGOUT_TIMEOUT_MS = 20_000;
  * 204와 401(이미 끝난 세션)은 끝난 것으로 본다. 끊김은 'offline', 5xx·20초 시간 초과·그 밖은 'failed': 쿠키가 남을 수 있어 로컬 상태를 지우지 않는다.
  */
 export async function logout(): Promise<'done' | 'offline' | 'failed'> {
+	// 20초 타이머는 startSession() 뒤에 시작해도 된다(#414): startSession()은 클라이언트 객체만 만들고 네트워크 요청이 없다.
+	// 20초가 재는 것은 POST /auth/logout 응답 기다림이다(flows 12-more "응답이 오지 않음").
 	const api = await startSession();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), LOGOUT_TIMEOUT_MS);

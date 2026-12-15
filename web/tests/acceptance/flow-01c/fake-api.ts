@@ -291,7 +291,7 @@ export class FakeApi {
 	user() {
 		return {
 			id: this.userId,
-			phone: this.loginMethod === 'kakao' ? null : '010-****-5678',
+			phone: this.loginMethod === 'kakao' ? null : '+8210****5678',
 			login_method: this.loginMethod
 		};
 	}

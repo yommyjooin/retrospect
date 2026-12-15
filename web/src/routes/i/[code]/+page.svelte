@@ -11,6 +11,7 @@
   넘겨보기 {flip}(②, AnswerFlip): 질문별·사람별·한 통씩. 시트에서 열면 읽기 시트를 그대로 둔 채 위에 얹는다(돌아오면 칸이 그대로).
   공개일 연출(③, #282): 읽는 사람이 viewer.reveal_seen이 false인 채 들어오면 마당 앞에 연출(RevealStage)을 끼운다(firstReveal, 기록을 쌓지 않아 뒤로 가기는 들어오기 전 화면).
   연 순간 본 기록(markRevealSeen)을 한 번 보낸다. 끝 장면(RevealEnd)의 "한 통씩 넘겨 읽기" → {flip: mixed}, "나중에" → 마당.
+  처음 남긴 직후 연출(#411)은 {reveal} 기록 하나(뒤로 가기 = 마당 + 토스트 "남겼어요", 앞으로 가기로 다시 열지 않음).
   다시 보기는 읽기 시트 맨 아래 버튼 → {sheet, reveal} 기록 하나(뒤로 가기 = 읽기 시트, 본 기록 요청 없음).
   공개 후 읽기 시트의 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 읽기 시트에서 "그냥 로그인"(purpose 'login', 4-1부터) 로그인 시트를 연다. 기록은 {sheet, login}.
   끝나면 쌓은 기록을 돌아가 요약을 다시 받고, 읽는 사람이 연출을 안 봤으면 연출(토스트 없음), 아니면 토스트 "로그인했어요". 카카오는 시작한 곳이 이 마당(resumeKakaoLogin).
@@ -118,8 +119,12 @@
 	let rqShown = false;
 	/** 읽는 사람: 공개 후 볼 수 있는 계정(함께한 사람·시즌 주인, flows 7 "누가 읽나") */
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
+	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
+	let firstRevealLive = $state(false);
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
-	const revealOpen = $derived(canRead && (firstReveal || page.state.reveal === true));
+	const revealOpen = $derived(
+		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
+	);
 	let entered: string | null = null;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
 	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
@@ -214,11 +219,17 @@
 			const participants = summary.kind === 'ok' && summary.value.isOwner ? summary.value.participants : [];
 			const y = ownerYard(own.season, participants);
 			season = y.season;
-			viewer = y.viewer;
-			myAnswers = [];
+			// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답 고치기"다(#424)
+			const sv = summary.kind === 'ok' ? summary.value : null;
+			viewer = sv
+				? { ...y.viewer, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen, ornamentRoster: sv.ornamentRoster }
+				: y.viewer;
+			const mineList = sv ? await loadMyAnswers(own.season.code) : [];
+			myAnswers = mineList ?? [];
+			answersState = mineList === null ? 'failed' : 'ready';
 			entered = y.season.code;
 			owner = { visibility: own.season.visibility };
-			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: false });
+			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0 });
 			view = 'yard';
 			return;
 		}
@@ -259,14 +270,44 @@
 		void markRevealSeen(code);
 	}
 
-	/** 연출(처음·다시 보기)을 닫는다. 미뤄 둔 토스트가 있으면 이때 띄운다 */
-	function closeReveal() {
-		if (page.state.reveal) backToYard();
-		firstReveal = false;
-		if (heldNotice !== null) {
-			notice(heldNotice);
-			heldNotice = null;
+	/** 처음 남긴 직후 연출(#411): 다시 보기와 같게 기록 하나로 연다. 쌓은 기록이 다 돌아간 뒤에 쌓는다. 본 기록은 연 순간 한 번 */
+	async function openRevealAfterLeave(code: string) {
+		for (let i = 0; i < 50; i++) {
+			const s = page.state;
+			if (!s.sheet && !s.flip && !s.writer && !s.login && !s.confirm && !s.reveal) break;
+			await new Promise((r) => setTimeout(r, 20));
 		}
+		firstRevealLive = true;
+		void pushState('', { reveal: true });
+		void markRevealSeen(code);
+	}
+
+	/** 미뤄 둔 토스트가 있으면 지금 띄운다(한 번만) */
+	function flushHeldNotice() {
+		if (heldNotice === null) return;
+		notice(heldNotice);
+		heldNotice = null;
+	}
+
+	/** 연출 기록이 닫힐 때(끝 장면 버튼·브라우저 뒤로 가기) 미뤄 둔 토스트를 띄운다 */
+	let prevRevealState = false;
+	$effect(() => {
+		const now = page.state.reveal === true;
+		if (prevRevealState && !now) {
+			firstRevealLive = false;
+			flushHeldNotice();
+		}
+		prevRevealState = now;
+	});
+
+	/** 연출(처음·다시 보기)을 닫는다. 기록이 있으면 돌아가고(토스트는 닫힌 뒤), 없으면 바로 토스트 */
+	function closeReveal() {
+		if (page.state.reveal) {
+			backToYard();
+			return;
+		}
+		firstReveal = false;
+		flushHeldNotice();
 	}
 
 	/** 읽기 시트 맨 아래 "공개일 연출 다시 보기": 시트 위에 연출 기록 하나(본 기록은 보내지 않는다) */
@@ -361,6 +402,9 @@
 	let failedBand = $state(false);
 	let busy = $state(false);
 
+	/** 혼자 시즌의 주인이 연 마당: 나만 보기 표시·동작이 없다(flows 03 3절 6, Q0-169g (b), #424). 남은 나만 보는 답도 "남기기"로 본문만 고친다 */
+	const solo = $derived(owner?.visibility === 'private');
+
 	async function prepareWriter(questionId: string): Promise<WriterInit | null> {
 		const question = season?.questions.find((q) => q.id === questionId);
 		if (!season || !question) return null;
@@ -368,7 +412,7 @@
 		const draft = await (await drafts()).load({ code: season.code, questionId });
 		// 닫힌 시즌은 기기에 쓰던 글이 있어도 서버 본문을 보인다(#426, 쓰던 글은 기기에 그대로 둔다)
 		const body = season.closed ? (own?.body ?? '') : (draft?.body ?? own?.body ?? '');
-		return { question, body, mine: own, mode: writerModeOf(own) };
+		return { question, body, mine: own, mode: solo && own ? 'edit' : writerModeOf(own) };
 	}
 
 	async function openWriter(q: SeasonQuestion) {
@@ -517,7 +561,7 @@
 			if (newcomer) {
 				if (canRead && viewer !== null && !viewer.revealSeen) {
 					heldNotice = doneNotice(action.kind);
-					openFirstReveal(season.code);
+					await openRevealAfterLeave(season.code);
 				} else notice(doneNotice(action.kind));
 			}
 			return;
@@ -611,10 +655,7 @@
 			}
 			void pushState('', { ...base, flip: { mode: 'mixed', target: '' } });
 			firstReveal = false;
-			if (heldNotice !== null) {
-				notice(heldNotice);
-				heldNotice = null;
-			}
+			flushHeldNotice();
 		} finally {
 			mixedBusy = false;
 		}
@@ -810,6 +851,7 @@
 				onleaveagain={(body: string) =>
 					void act(writer?.mine ? { kind: 'leave_again', answerId: writer.mine.id, body } : null)}
 				onnotice={notice}
+				noSwitch={solo}
 				{revealed}
 				closed={season.closed}
 			/>

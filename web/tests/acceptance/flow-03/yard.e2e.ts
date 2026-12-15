@@ -5,6 +5,7 @@
 // 명세: design/current/flow-03-reveal.md 2-1–2-7·"기존 시안과 다른 점"·"토큰과 부품" 접근성, flow-03-reveal.html(aria-label),
 // docs/design/flows.md 0-5·0-6·7절(마당 구성, 누르는 곳 → 결과, 분기표), #201 대표 결정(summary.ornament_roster).
 import { expect, test, type Page } from "@playwright/test";
+import { expectReallyVisible } from "../visible";
 import {
   BODY,
   FIFTEEN,
@@ -174,6 +175,8 @@ test.describe("tapping an ornament (2-2)", () => {
     await ornament(page, "가람").click();
     const tag = nameTag(page, "가람");
     await expect(tag).toBeVisible();
+    // #408: 장면 위 이름표가 정말 보인다(장면에 잘리거나 덮이지 않음)
+    await expectReallyVisible(tag);
     await expect(tag).toContainText("가람");
     await expect(tag).toContainText(NAME_TAG_LINE);
     // 이름표만: 읽기 시트가 열리지 않는다
@@ -186,6 +189,7 @@ test.describe("tapping an ornament (2-2)", () => {
     await myOrnament(page, ME).click();
     const tag = nameTag(page, ME);
     await expect(tag).toBeVisible();
+    await expectReallyVisible(tag);
     await expect(tag).toContainText(/털실\s*\(나\)/);
   });
 

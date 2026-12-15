@@ -367,16 +367,15 @@ shot("5-3","나만 보기 뒤","목록 그대로 + 토스트 \"이제 나만 봐
 shot("5-4","다시 남긴 뒤","확인 시트 없이 바로. 표시가 사라지고 토스트 \"다시 남겼어요\"(자리 문구, flows 3).",phone({body:gh(S1)+C("q1")+C("q2",{long:1})+C("q3",{cls:"fresh"}),over:toast("다시 남겼어요")}));
 var DEL=function(lead,extra){return sheet("이 답을 지울까요?",'<p class="lead">'+lead+'</p>'+TBD+(extra||"")+'<button class="btn danger" type="button">지우기</button><button class="btn line" type="button">그대로 두기</button>');};
 shot("5-5","지우기 확인","꽉 찬 빨강 \"지우기\" + \"그대로 두기\"(질문 지우기와 같게). 되돌리지 않는다.",phone({body:L1,over:DEL("지운 답은 되돌릴 수 없어요.")}));
-shot("5-6","지우기 확인 · 공개 전 그 시즌 마지막 답","결과가 답 하나보다 커서 한 문장 안에 더한다. 숫자 없음.",phone({body:gh(S1)+C("q3"),over:DEL("지운 답은 되돌릴 수 없고, 이 시즌 함께한 사람에서도 빠져요.")}));
 shot("5-7",DONE+"한마디가 달린 답 지우기 (Q11-169e B) [넘김 5]","남이 쓴 한마디도 함께 사라진다(데이터 삭제 승인 12-09 #170). 한마디가 오면 확인 문장에 그 말을 넣는다. 12/25(한마디 없음)에는 5-5 그대로.",phone({body:gh(S3)+C("r1")+C("r2"),over:DEL("지운 답은 되돌릴 수 없고, 이 답에 남은 한마디도 함께 사라져요.")}));
 shot("5-9","지운 뒤","목록에서 그 답이 빠지고 토스트. 공개 전 마지막 답이었으면 묶음이 통째로 사라진다.",phone({body:gh(S1)+C("q2",{long:1})+C("q3"),over:toast("답을 지웠어요")+'<div style="position:absolute;left:20px;right:20px;bottom:166px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
 shot("5-10","나만 보기·지우기 실패","시트에 머문다. 버튼 위 한 문장, 오류색 없음. 다시 누르면 다시 보낸다.",phone({body:L1,over:DEL("지운 답은 되돌릴 수 없어요.",'<p class="sfailline">지우지 못했어요. 다시 해 주세요.</p>')}));
 
 /* ===================== 6. 공개 후 마지막 보이는 답 ===================== */
-grp("6. 공개 후 마지막 보이는 답 (12-07 #169)","막힐 때 모양·Q0-169k 정함(12-10) · ❓Q11-169c · ❓Q0-169f");
+grp("6. 마지막 보이는 답 (12-07 #169, 공개 전도 12-15 #420)","막힐 때 모양·Q0-169k 정함(12-10) · ❓Q11-169c · ❓Q0-169f");
 var LAST=gh(S3)+C("r1")+C("r2",{tags:["나만 보는 답"]});
-shot("6-1",DONE+"막힐 때 · 누르면 토스트 (막힐 때 모양 B 정함)","동작 시트는 그대로(4-1과 같은 줄). 나만 보기로 바꾸기·지우기를 누르면 확인 시트 대신 토스트 한 문장. 두 기기·공개 시각 경계에서 서버가 거절할 때도 같은 토스트 + 목록 다시 불러오기.",phone({body:LAST,over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")+'<div style="position:absolute;left:20px;right:20px;bottom:198px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
-shot("6-3",DONE+"링크 시즌 주인의 마지막 보이는 답 (Q0-169k 정함)","링크 시즌에서는 주인도 이 규칙에 든다: 주인 본인의 답도 하나 이상은 보여야 한다. 6-1과 같은 토스트 한 문장. 서버가 거절해도 같은 토스트 + 목록 다시 불러오기.",phone({body:gh(S3)+C('r1'),over:toast("공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요.")}));
+shot("6-1",DONE+"막힐 때 · 누르면 토스트 (막힐 때 모양 B 정함)","동작 시트는 그대로(4-1과 같은 줄). 나만 보기로 바꾸기·지우기를 누르면 확인 시트 대신 토스트 한 문장. 두 기기·공개 시각 경계에서 서버가 거절할 때도 같은 토스트 + 목록 다시 불러오기.",phone({body:LAST,over:toast("이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.")+'<div style="position:absolute;left:20px;right:20px;bottom:198px;display:flex;justify-content:center;z-index:81">'+TBD+'</div>'}));
+shot("6-3",DONE+"링크 시즌 주인의 마지막 보이는 답 (Q0-169k 정함)","링크 시즌에서는 주인도 이 규칙에 든다: 주인 본인의 답도 하나 이상은 보여야 한다. 6-1과 같은 토스트 한 문장. 서버가 거절해도 같은 토스트 + 목록 다시 불러오기.",phone({body:gh(S3)+C('r1'),over:toast("이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.")}));
 shot("6-4",DONE+"혼자 시즌 주인 · 이 규칙 없음 (Q0-169k 정함)","혼자 시즌은 보는 사람이 주인뿐이라 함께한 사람 명단의 뜻이 없다. 막지 않고 보통 지우기 확인(5-5). 혼자 시즌의 마지막 답도 지울 수 있다.",phone({body:gh(S2)+C('s2'),over:DEL("지운 답은 되돌릴 수 없어요.")}));
 var PICK=sheet("이 질문에 남겨 둔 답이 있어요",'<div class="pick2"><span class="pl">남겨 둔 답 · 12월 3일</span><p>'+A.q1.b+'</p><button class="btn line" type="button">이 답으로 남기기</button></div><div class="pick2"><span class="pl">나만 보는 답 · 12월 7일</span><p>사실 서점보다 그 옆 붕어빵 가게였을지도.</p><button class="btn line" type="button">이 답으로 남기기</button></div>');
 shot("6-5",DONE+"답 둘 · 나만 보는 답 다시 남기기 (Q11-169c B)","두 답 고르기 시트(flows 3)를 다시 연다. 고르지 않은 답은 나만 보는 답. 보이는 답 수가 그대로라 마지막 보이는 답 규칙과 맞는다.",phone({body:gh(S1)+C("q1")+C("q3"),over:PICK}));
