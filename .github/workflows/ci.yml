@@ -383,6 +383,10 @@ jobs:
           for f in entry list actions refusals principles question-state closed-save; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 공개 후 읽기 시트의 로그인 링크(#262)
+          for f in link sheet after-login; do
+            grep -q "acceptance/read-sheet-login/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)

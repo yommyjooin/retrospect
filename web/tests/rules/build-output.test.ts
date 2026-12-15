@@ -79,8 +79,8 @@ describe('빌드 결과', () => {
 	it('데모 경로(/demo/*)의 데모 코드가 운영 빌드에 없다(VITE_DEMO_ROUTES 없음)', () => {
 		const js = allFiles(build).filter((f) => f.endsWith('.js'));
 		expect(js.length).toBeGreaterThan(0);
-		// SheetDemo.svelte에만 있는 글. 데모 부품이 묶이면 이 글이 JS에 들어간다.
-		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/시트 열기|demo-question/);
+		// SheetDemo.svelte에만 있는 글. 데모 부품이 묶이면 이 글이 JS에 들어간다. 운영 문구 "…로그인, 로그인 시트 열기"(#262)는 "로그인 " 뒤라 걸리지 않는다.
+		for (const f of js) expect(readFileSync(f, 'utf8'), f).not.toMatch(/demo-question|(?<!로그인 )시트 열기/);
 	});
 
 	it('보고는 sendBeacon을 쓰지 않는다(credentials include 고정, web-client-auth.md 6절, #193)', () => {
