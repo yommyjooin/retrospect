@@ -32,10 +32,12 @@
 		from: 'list' | 'tree';
 		onclose: () => void;
 		/** 내 빈 장 "질문 보고 쓰기" */
+		/** 닫힌 시즌(#427): 내 빈 장에 남기기 권유와 쓰기 버튼이 없다 */
+		closed?: boolean;
 		onwrite: () => void;
 	};
 
-	let { mode, target, start, questions, answers, participants, revealAt, from, onclose, onwrite }: Props = $props();
+	let { mode, target, start, questions, answers, participants, revealAt, from, closed = false, onclose, onwrite }: Props = $props();
 
 	/** 사람별 끝 장 "다음 사람"으로 바뀐 사람 */
 	let moved = $state<string | null>(null);
@@ -230,7 +232,9 @@
 					{:else if mode === 'person' && deck.length === 0}
 						{@render face(icon, 4)}
 						<h4>{messages.noSharedAnswer}</h4>
-						{#if isMe}
+						{#if isMe && closed}
+							{@render home(true)}
+						{:else if isMe}
 							<p>{messages.emptyMineLine}</p>
 							<button type="button" class="btn primary" onclick={onwrite}>{messages.writeFromEmpty}</button>
 							{@render home(false)}
