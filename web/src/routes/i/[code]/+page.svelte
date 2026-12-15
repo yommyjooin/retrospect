@@ -754,6 +754,7 @@
 			onretry={retryAnswers}
 			onperson={showPerson}
 			oninvite={() => void invite()}
+			closed={season.closed}
 		/>
 	{/if}
 	{#if flipOpen && page.state.flip}
@@ -796,6 +797,7 @@
 					void act(writer?.mine ? { kind: 'leave_again', answerId: writer.mine.id, body } : null)}
 				onnotice={notice}
 				{revealed}
+				closed={season.closed}
 			/>
 		{/key}
 	{/if}
