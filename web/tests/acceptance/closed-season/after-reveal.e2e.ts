@@ -43,6 +43,7 @@ import {
   writeChip,
 } from "../flow-03/helpers";
 import {
+  changeMyBodyElsewhere,
   closedMyAnswerChip,
   deviceDraftHas,
   expectQuestionTextShown,
@@ -61,6 +62,8 @@ const ALL: Question[] = [q(0), q(1), q(2), REVEAL_QUESTION];
 const SECRET = "털실만 아는 겨울 계획";
 /** 기기에 쓰던 글(서버에 없는 글) */
 const DRAFT = "기기에만 있는 고친 글";
+/** 다른 기기에서 바꾼 내 답 본문(서버의 지금 본문, 처음 연 본문과 다름) */
+const ELSEWHERE = "다른 기기에서 고친 새 본문";
 const PRIVATE_CONFIRM = "나만 보기";
 
 /** 함께한 사람 + 질문 1의 내 답을 나만 보는 답으로(질문 0은 보이는 답) */
@@ -543,4 +546,65 @@ test.describe("closed season after reveal: season closed while writing a new ans
       "다시 보내지 않는다",
     ).toHaveLength(1);
   });
+});
+
+test.describe("closed season after reveal: body changed on another device then closed while the writer is open (#426)", () => {
+  // 03 "글쓰기를 연 사이 시즌이 닫힘": 409 뒤 읽기 전용 입력칸 = 서버의 지금 본문(다른 기기가 바꾼 것). 처음 본문도 쓰던 글도 아니다(QA 2차 #426)
+  for (const c of [
+    {
+      id: "leave_of_my_shared_answer",
+      seeds: undefined,
+      question: 0,
+      first: BODY.meQ0,
+      chip: myAnswerChip,
+      head: leaveButton,
+      done: "고쳐 남겼어요",
+    },
+    {
+      id: "save_of_my_private_answer",
+      seeds: readerWithPrivateQ1,
+      question: 1,
+      first: BODY.meQ1,
+      chip: privateChip,
+      head: saveButton,
+      done: "나만 보기로 저장했어요",
+    },
+  ] as const) {
+    test(`${c.id}_after_reveal_after_another_device_changed_the_body_and_closed_shows_the_new_server_body_read_only`, async ({
+      page,
+    }) => {
+      const api = await installAfter(page, {
+        closed: false,
+        ...(c.seeds ? { seeds: c.seeds() } : {}),
+      });
+      await openAndSeeRows(page, readTree);
+      await c.chip(page, q(c.question)).click();
+      await expect(paper(page)).toHaveValue(c.first);
+      await expectWriterShown(page);
+      await replaceText(page, DRAFT);
+      await expect
+        .poll(() => deviceDraftHas(page, DRAFT), { timeout: 5_000 })
+        .toBe(true);
+      changeMyBodyElsewhere(api, q(c.question).id, ELSEWHERE);
+      setSeasonClosed(api, true);
+      await c.head(page).click();
+      await expect(anyStatusText(page).first()).toBeVisible();
+      expect(await toast(page, c.done).count(), "성공 토스트 없음").toBe(0);
+      await expectReadOnlyWriter(page, ELSEWHERE);
+      await expect(paper(page), "처음 연 본문이 아니다").not.toHaveValue(
+        c.first,
+      );
+      await expect(paper(page), "쓰던 글이 아니다").not.toHaveValue(DRAFT);
+      await expect(c.head(page)).toHaveCount(0);
+      expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
+        true,
+      );
+      await page.waitForTimeout(800);
+      expect(patchBodies(api), "다시 보내지 않는다").toHaveLength(1);
+      const mine = api.answers.find(
+        (a) => a.by === ME && a.question_id === q(c.question).id,
+      );
+      expect(mine?.body).toBe(ELSEWHERE);
+    });
+  }
 });

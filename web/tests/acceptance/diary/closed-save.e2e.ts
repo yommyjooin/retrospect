@@ -440,3 +440,98 @@ test.describe("closed season writer opened from the diary keeps focus inside (#4
     });
   }
 });
+
+test.describe("season closed while editing in the diary shows the body now on the server (#426)", () => {
+  // requirements/diary.md 분기표 3 "연 채 시즌이 닫힘"·flows 3절 "글쓰기를 연 사이 시즌이 닫힘": 409 season_closed 뒤 목록을 다시 불러오고,
+  // 글쓰기는 읽기 전용 + 서버의 지금 본문. 다른 기기가 본문을 바꾼 뒤 닫아서 서버 본문 ≠ 처음 연 본문 ≠ 쓰던 글이다(QA 2차 #426)
+  const ELSEWHERE = "다른 기기에서 고친 새 본문";
+  for (const w of [
+    {
+      id: "save_of_a_private_answer",
+      question: Q3,
+      body: B3,
+      head: "save",
+      done: TOAST_SAVED_PRIVATE,
+    },
+    {
+      id: "edit_of_a_visible_answer",
+      question: Q1,
+      body: B1,
+      head: "leave",
+      done: TOAST_EDITED,
+    },
+  ] as const) {
+    test(`season_closed_after_another_device_changed_the_body_refuses_the_${w.id}_and_shows_the_new_server_body_read_only`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [openYearEnd()] });
+      await chooseAction(page, w.question, ROW_EDIT);
+      await expect(paper(page)).toHaveValue(w.body);
+      const before = diaryCalls(api);
+      api.on("PATCH /answers/{answer_id}", (_c, a) => {
+        // 다른 기기에서 내가 본문을 바꾸고, 시즌 주인이 닫았다
+        a.answer(w.question).body = ELSEWHERE;
+        a.season(yearEnd().title).is_closed = true;
+        return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
+      });
+      await paper(page).fill(NEW_TEXT);
+      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      await expect(anyStatusText(page).first()).toBeVisible();
+      expect(await toast(page, w.done).count(), "성공 토스트 없음").toBe(0);
+      expect(lastPatchSent(api)).toEqual({
+        status: 409,
+        error: "season_closed",
+      });
+      await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
+      await expectReadOnlyDiaryWriter(page, ELSEWHERE);
+      await expect(paper(page), "처음 연 본문이 아니다").not.toHaveValue(
+        w.body,
+      );
+      await expect(paper(page), "쓰던 글이 아니다").not.toHaveValue(NEW_TEXT);
+      api.off("PATCH /answers/{answer_id}");
+      await page.waitForTimeout(800);
+      expect(patchCalls(api), "다시 보내지 않는다").toHaveLength(1);
+      expect(api.answer(w.question).body).toBe(ELSEWHERE);
+    });
+  }
+
+  for (const w of [
+    { id: "save_of_a_private_answer", question: Q3, body: B3, head: "save" },
+    { id: "edit_of_a_visible_answer", question: Q1, body: B1, head: "leave" },
+  ] as const) {
+    test(`season_closed_refusal_of_the_${w.id}_turns_the_writer_read_only_even_if_reloading_the_diary_fails`, async ({
+      page,
+    }) => {
+      // 409 season_closed는 그 자체로 시즌이 닫혔다는 답이다. 목록 다시 받기가 실패해도 글쓰기가 고칠 수 있는 채로 남지 않는다.
+      // 입력칸 값은 보지 않는다(다시 받지 못해 서버의 지금 본문을 모른다. README "#426 QA 2차 뒤 모호한 점" 8)
+      const api = await openDiary(page, { seasons: [openYearEnd()] });
+      await chooseAction(page, w.question, ROW_EDIT);
+      await expect(paper(page)).toHaveValue(w.body);
+      const before = diaryCalls(api);
+      api.on("PATCH /answers/{answer_id}", (_c, a) => {
+        a.season(yearEnd().title).is_closed = true; // 다른 기기에서 시즌 주인이 닫았다
+        a.on("GET /me/diary", () => ({
+          status: 500,
+          body: { error: "internal" },
+        })); // 다시 받기만 실패한다
+        return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
+      });
+      await paper(page).fill(NEW_TEXT);
+      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      await expect(anyStatusText(page).first()).toBeVisible();
+      expect(lastPatchSent(api)).toEqual({
+        status: 409,
+        error: "season_closed",
+      });
+      await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
+      await expect(paper(page)).toBeVisible();
+      await expect(paper(page), "입력칸 읽기 전용").not.toBeEditable();
+      await expect(saveButton(page)).toHaveCount(0);
+      await expect(leaveButton(page)).toHaveCount(0);
+      api.off("PATCH /answers/{answer_id}");
+      await page.waitForTimeout(800);
+      expect(patchCalls(api), "다시 보내지 않는다").toHaveLength(1);
+      expect(api.answer(w.question).body).toBe(w.body);
+    });
+  }
+});

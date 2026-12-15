@@ -218,7 +218,14 @@ export async function focusIsInsideWriter(page: Page): Promise<boolean> {
   });
 }
 
-/** 글쓰기를 연 뒤: 포커스가 글쓰기 안에 있고, Tab을 한 번 눌러도 안에 남는다 */
+/** Tab 몇 번·Shift+Tab 몇 번(끝에서 처음으로 도는 것까지 덮게 글쓰기 안 요소 수보다 많이) */
+const TAB_PRESSES = 4;
+const SHIFT_TAB_PRESSES = 5;
+
+/**
+ * 글쓰기를 연 뒤: 포커스가 글쓰기 안에 있고, Tab을 여러 번 눌러도, Shift+Tab을 여러 번 눌러도 누를 때마다 안에 남는다.
+ * 글쓰기 안 요소보다 많이 눌러서 마지막 요소에서 Tab, 처음 요소에서 Shift+Tab도 덮는다(QA 2차 m2·m6: Tab 한 번으로는 가두기를 뺀 구현이 통과했다).
+ */
 export async function expectFocusStaysInsideWriter(page: Page): Promise<void> {
   await expect
     .poll(() => focusIsInsideWriter(page), {
@@ -226,11 +233,39 @@ export async function expectFocusStaysInsideWriter(page: Page): Promise<void> {
       timeout: 3_000,
     })
     .toBe(true);
-  await page.keyboard.press("Tab");
-  await expect
-    .poll(() => focusIsInsideWriter(page), {
-      message: "Tab 한 번 뒤에도 글쓰기 안",
-      timeout: 3_000,
-    })
-    .toBe(true);
+  const presses = [
+    ...Array.from({ length: TAB_PRESSES }, () => "Tab"),
+    ...Array.from({ length: SHIFT_TAB_PRESSES }, () => "Shift+Tab"),
+  ];
+  for (const [i, key] of presses.entries()) {
+    await page.keyboard.press(key);
+    await expect
+      .poll(() => focusIsInsideWriter(page), {
+        message: `${key} 뒤에도 글쓰기 안(${i + 1}번째 누름)`,
+        timeout: 3_000,
+      })
+      .toBe(true);
+  }
+}
+
+/**
+ * 다른 기기에서 내가 내 답 본문을 바꿨다(시즌이 닫히기 전). 가짜 API에 저장된 내 답 본문을 바꾼다.
+ * 그다음 GET부터 새 본문을 준다. 이 기기의 글쓰기는 열린 채 처음 본문을 들고 있다.
+ */
+export function changeMyBodyElsewhere(
+  api: BeforeApi | AfterApi,
+  questionId: string,
+  body: string,
+): void {
+  if ("mine" in api) {
+    const a = api.mine.find((x) => x.question_id === questionId);
+    if (!a) throw new Error(`내 답이 없다: ${questionId}`);
+    a.body = body;
+    return;
+  }
+  const a = api.answers.find(
+    (x) => x.question_id === questionId && api.isMine(x),
+  );
+  if (!a) throw new Error(`내 답이 없다: ${questionId}`);
+  a.body = body;
 }

@@ -30,6 +30,7 @@ import {
   writeRow,
 } from "../flow-02/helpers";
 import {
+  changeMyBodyElsewhere,
   closedMyAnswerRow,
   deviceDraftHas,
   expectQuestionTextShown,
@@ -64,6 +65,8 @@ const PRIVATE_ONLY = [{ question: 0, body: SECRET, is_private: true }];
 const LAST_VISIBLE_READER = [{ question: 0, body: MY_Q0 }];
 /** 기기에 쓰던 글(서버에 없는 글) */
 const DRAFT = "기기에만 있는 고친 글";
+/** 다른 기기에서 바꾼 내 답 본문(서버의 지금 본문, 처음 연 본문과 다름) */
+const ELSEWHERE = "다른 기기에서 고친 새 본문";
 /** 마지막 보이는 답 토스트(flows 03 82줄, P13 PM 12-15. flow-02/last-visible.e2e.ts와 같은 문장) */
 const LAST_VISIBLE =
   "이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.";
@@ -704,4 +707,63 @@ test.describe("closed season before reveal: season closed while writing a new an
     ).toHaveLength(1);
     expect(api.mine.find((a) => a.question_id === q(2).id)).toBeUndefined();
   });
+});
+
+test.describe("closed season before reveal: body changed on another device then closed while the writer is open (#426)", () => {
+  // 03 "글쓰기를 연 사이 시즌이 닫힘": 409 season_closed 뒤 "내 답을 다시 불러와" 읽기 전용 입력칸에 서버의 지금 본문을 보인다.
+  // 다른 기기가 본문을 바꾼 뒤 닫아서 서버 본문 ≠ 처음 연 본문 ≠ 쓰던 글이다. 처음 본문을 그대로 두는 구현은 여기서 실패한다(QA 2차 #426)
+  for (const c of [
+    {
+      id: "leave_of_my_shared_answer",
+      mine: READER,
+      question: 0,
+      first: MY_Q0,
+      row: myAnswerRow,
+      head: leaveButton,
+      done: "고쳐 남겼어요",
+    },
+    {
+      id: "save_of_my_private_answer",
+      mine: READER_WITH_PRIVATE,
+      question: 1,
+      first: SECRET,
+      row: privateRow,
+      head: saveButton,
+      done: "나만 보기로 저장했어요",
+    },
+  ] as const) {
+    test(`${c.id}_after_another_device_changed_the_body_and_closed_shows_the_new_server_body_read_only`, async ({
+      page,
+    }) => {
+      const api = await installBefore(page, {
+        closed: false,
+        mine: [...c.mine],
+        others: OTHERS,
+      });
+      await openSheetAndSeeRows(page);
+      await c.row(page, q(c.question)).click();
+      await expect(paper(page)).toHaveValue(c.first);
+      await typeDraft(page, DRAFT);
+      changeMyBodyElsewhere(api, q(c.question).id, ELSEWHERE);
+      setSeasonClosed(api, true);
+      await c.head(page).click();
+      await expect(anyStatusText(page).first()).toBeVisible();
+      expect(await toast(page, c.done).count(), "성공 토스트 없음").toBe(0);
+      await expectReadOnlyWriter(page, ELSEWHERE);
+      await expect(paper(page), "처음 연 본문이 아니다").not.toHaveValue(
+        c.first,
+      );
+      await expect(paper(page), "쓰던 글이 아니다").not.toHaveValue(DRAFT);
+      await expect(c.head(page)).toHaveCount(0);
+      expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
+        true,
+      );
+      expect(await patchCountAfterWait(page, api), "다시 보내지 않는다").toBe(
+        1,
+      );
+      expect(
+        api.mine.find((a) => a.question_id === q(c.question).id)?.body,
+      ).toBe(ELSEWHERE);
+    });
+  }
 });
