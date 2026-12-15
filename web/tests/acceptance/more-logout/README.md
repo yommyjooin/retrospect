@@ -62,7 +62,9 @@ PM 판단(#338 브리핑, 2026-12-15): 서버 값 `"+8210****5678"`을 화면은
 
 ## 기존 테스트 변경
 
-없다. `account-delete/`는 머리 ←를 이름이 아니라 자리(화면 위 56px 안의 아이콘 버튼)로 찾는다. "뒤로" 이름에 기대는 테스트가 없어 고치지 않았다.
+`account-delete/delete.e2e.ts` 하나(2026-12-15, acceptance-change). 머리 ← 이름이 "계정 삭제 그만두기"가 되어, "지우기류 버튼이 없다"를 세는 `deleteLikeButtons`(`/지우기|지워|삭제|탈퇴/`)에 걸렸다. 이름이 정확히 "계정 삭제 그만두기"인 버튼만 셈에서 빼고 다른 지우기류 이름은 그대로 잡는다. 테스트의 뜻(마지막 지우기 버튼이 없다)은 같다. 영향 테스트: `preview_has_no_final_delete_button_only_get_code_and_give_up`, `get_code_opens_the_code_step_with_the_masked_number_and_no_fix_number`.
+
+`account-delete/`는 머리 ←를 이름이 아니라 자리(화면 위 56px 안의 아이콘 버튼)로 찾는다. "뒤로" 이름에 기대는 테스트는 없다.
 
 ## 모호한 점과 보지 않는 것
 
