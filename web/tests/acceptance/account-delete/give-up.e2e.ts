@@ -227,9 +227,14 @@ test.describe('preview back from the kakao re-check', () => {
 		kakaoReturns(api, back);
 		if (reply) api.on('POST /me/delete/kakao', (call) => reply(call));
 		await previewFromMore(page, api, 'kakao');
+		// 누르기 전 주소도 /more/delete라, 돌아온 주소(/auth/kakao)를 지난 것부터 기다린다(이동 경주를 막음)
+		const leftForKakao = page.waitForURL((u) => u.pathname === '/auth/kakao');
 		await kakaoConfirm(page).click();
+		await leftForKakao;
 		await expect.poll(() => api.callsTo('POST /auth/kakao/start').length).toBe(1);
-		await expect.poll(() => pathname(page)).toBe(DELETE_PATH);
+		// 돌아온 주소에서 미리 보기로 다시 섰다: 주소 /more/delete, 문서 불러오기 끝, 미리 보기 주 버튼
+		await page.waitForURL((u) => u.pathname === DELETE_PATH);
+		await page.waitForLoadState('load');
 		await expect(kakaoConfirm(page)).toBeVisible();
 		return api;
 	}
@@ -300,7 +305,9 @@ test.describe('preview back from the kakao re-check', () => {
 			error: 'access_denied',
 			state: STATE
 		});
+		expect(pathname(page)).toBe(DELETE_PATH);
 		await page.reload();
+		await expect.poll(() => pathname(page)).toBe(DELETE_PATH);
 		await expect(kakaoConfirm(page)).toBeVisible();
 		await giveUp(page).click();
 		await expectOnMore(page);
