@@ -17,6 +17,8 @@ export const LOAD_FAILED = '시즌을 불러오지 못했어요';
 export const RETRY = '다시 시도하기';
 export const OWNER_CHIP = '내가 만듦';
 export const REVEALED_CHIP = '공개 완료';
+/** 닫힌 시즌 표시(시안 flow-14-season-tab.md "문구", #360) */
+export const CLOSED_CHIP = '닫힘';
 /** 시즌 만들기 1단계 제목(flows 10 단계 표) */
 export const STEP1 = '무엇을 돌아볼까요?';
 
@@ -35,8 +37,9 @@ export function upcomingChip(revealAt: string): string {
 /** 시즌의 공개 칩 글자(시즌 단계로 정한다) */
 export const chipOf = (s: SeasonSeed) => (s.stage === 'revealed' ? REVEALED_CHIP : upcomingChip(s.revealAt));
 
-/** 카드 링크의 접근 이름 "{시즌 이름}, {공개 칩}[, 내가 만듦]" */
-export const cardName = (s: SeasonSeed) => `${s.title}, ${chipOf(s)}${s.owner ? `, ${OWNER_CHIP}` : ''}`;
+/** 카드 링크의 접근 이름 "{시즌 이름}, {공개 칩}[, 닫힘][, 내가 만듦]"(시안 접근 가능한 이름, #360 닫힘) */
+export const cardName = (s: SeasonSeed) =>
+	`${s.title}, ${chipOf(s)}${s.closed ? `, ${CLOSED_CHIP}` : ''}${s.owner ? `, ${OWNER_CHIP}` : ''}`;
 
 /** 시즌 하나의 카드: 접근 이름이 정확히 위 형식인 링크 */
 export const card = (p: Page, s: SeasonSeed) => p.getByRole('link', { name: cardName(s), exact: true });

@@ -10,10 +10,10 @@ web/src/
   lib/
     features/
       auth/             # 인증번호 입력, 세션
-      season/           # 시즌 만들기, 내 시즌, 시즌 탭(`SeasonTab`·`list.ts`, #260)
+      season/           # 시즌 만들기, 내 시즌, 시즌 탭(`SeasonTab`·`list.ts`, #260. #360: 닫힌 시즌 카드에 "닫힘" 칩)
       answer/           # 답 쓰기, 공개 후 읽기 시트·넘겨보기(#201), 공개일 연출 끝 장면 `RevealEnd`와 읽기 시트 맨 아래 다시 보기 버튼(#282)
       account/          # 더보기 `/more`·닉네임 바꾸기 `/more/nickname`(#283), 계정 삭제
-      diary/            # 다이어리 `/diary`: 시즌 묶음별 내 답, 동작 시트, 고치기·나만 보기·지우기(#281, 계약 diary.md)
+      diary/            # 다이어리 `/diary`: 시즌 묶음별 내 답, 동작 시트, 고치기·나만 보기·지우기(#281, 계약 diary.md). #360: 답의 질문 상태 표시·묶음 머리 "닫힘"(지운 시즌이면 "지운 시즌"만)·상태별 동작 줄은 `model.ts`가 정한다
       yard/             # 마당: 장면 위 머리·말풍선·반짝임·초대 링크 보내기(#168), 공개 후 마당 얼굴 장식(RevealedYard, #201, 16명 이상 #282), 공개일 연출(RevealStage, #282)
     ui/                 # 디자인 시스템: 버튼, 카드, 시트, 입력칸 (designer 산출물)
     scene/              # 장면 엔진: 픽셀 그림, 자리 계산, 그리기, 이미지 굽기
@@ -84,7 +84,7 @@ web/src/
     - 내 시즌 `M1NE-BBBB`: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
     - 내 시즌 `M1NE-CCCC`: 공개 후(공개일·공개일 질문·"누가" 값만). (#171)
     - 내 시즌 `M1NE-DDDD`: 닫힌 시즌, 공개 전(다시 열기). (#171)
-    - 내가 답한 시즌(`GET /seasons`의 `is_owner` false 항목, 키 6개): `J01N-AAAA`(공개 전 6일 뒤), `J01N-BBBB`(공개 후 3일). `GET /invites`·요약·답 목록·`reveal-seen`이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
+    - 내가 답한 시즌(`GET /seasons`의 `is_owner` false 항목, 키 7개, #360 `closed`): `J01N-AAAA`(공개 전 6일 뒤), `J01N-BBBB`(공개 후 3일, 닫힌 시즌). `GET /invites`·요약·답 목록·`reveal-seen`이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
     - 내 시즌 `M1NE-EEEE`: 혼자 시즌(초대 코드는 404, 마당은 `GET /seasons`로 찾음). (#171)
     - 내 시즌 `M1NE-FFFF`: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 `others_answered`). (#171)
     - 시즌 만들기: 시즌 이름 "하루끝"이면 429(7200초), "실패"면 한 번 503. 새 코드는 `N3W0-0001`부터. (#171)
@@ -98,6 +98,7 @@ web/src/
     - `PATCH` 본문에 "실패"가 있으면 한 번 503. (#168)
     - `GET /me/diary`: 모의 시즌 하나(공개 전 링크 시즌)에 내 답을 묶어 준다. 답이 없으면 빈 목록, 다음 쪽 없음. (#281)
     - `DELETE /answers/{id}`: 내 답을 지운다(204), 없으면 404. (#281)
+    - `GET /me/diary`의 답에 `question_state`, 묶음에 `is_closed`가 있다. 위 시즌 외에 예시 묶음 둘("닫아 둔 겨울 모임" 닫힘, "지난 겨울 책 모임" 공개 후)에 보관·지운 질문의 답이 있고(답이 있는 계정에만), 닫힌 시즌 PATCH는 `body` 키·`is_private: false`이면 409 `season_closed`, 공개 후 마지막 보이는 답(`question_state` visible이고 `is_private` false)의 나만 보기·지우기는 409 `last_visible_answer`. (#360)
   - 공개 후 마당(#201): 모의 요약(`seasons.ts`)의 `ornament_roster`는 내 링크 시즌(`M1NE-CCCC` 등)이 공개 후에만 함께한 사람 명단을 주고, 공개 전과 `7K3M-Q9TD`(늘 공개 전)는 `null`이다. 참여자의 공개 후 마당은 e2e 가짜 API(`tests/acceptance/flow-03/fake-api.ts`)로 본다. (#201)
   - 계정 삭제(`account.ts`)
     - 미리 보기: 모의 내 시즌 중 남의 답이 없는 시즌은 함께 지워지는 시즌, 있는 시즌은 주인 없이 남는 시즌. (#171)

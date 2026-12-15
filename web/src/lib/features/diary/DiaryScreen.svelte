@@ -3,7 +3,9 @@
   - 불러오기: GET /me/diary(시즌 묶음, 서버 순서). 끝까지 내리면 next_cursor로 다음 묶음을 받는다(무한 스크롤). 같은 시즌 id는 한 번만.
   - 동작: ⋯ → 동작 시트 → 고치기(같은 종이 글쓰기) / 나만 보기(확인 시트) / 다시 남기기(확인 없음) / 지우기(확인 시트).
     공개 후 마지막 보이는 답의 나만 보기·지우기는 시트 없이 토스트(화면이 센다). 서버 거절(409·404)은 토스트 + 목록 다시 불러오기.
+    연 채 시즌이 닫혀 409 season_closed도 같다("이 시즌은 닫혔어요.", #360).
     일반 실패는 시트에 머문다(다시 남기기는 토스트).
+  - 묶음 머리 꼬리표: 지운 시즌이면 "지운 시즌"만, 아니고 닫혔으면 "닫힘"(Q-322a, #360).
   - 남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다.
   아래 탭은 부르는 쪽(routes)이 둔다(경로 표를 아는 곳).
 -->
@@ -27,6 +29,7 @@
 		refusalText,
 		removeAnswer,
 		rowsOf,
+		seasonTag,
 		showsPrivateTag,
 		type DiarySeason,
 		type Found,
@@ -318,7 +321,8 @@
 					<section class="group">
 						<div class="gh">
 							<h2>{season.title}</h2>
-							{#if season.isDeleted}<span class="dtag">{messages.deletedSeason}</span>{/if}
+							{#if seasonTag(season) === 'deleted'}<span class="dtag">{messages.deletedSeason}</span>
+							{:else if seasonTag(season) === 'closed'}<span class="dtag">{messages.closedSeason}</span>{/if}
 						</div>
 						{#each season.answers as answer (answer.id)}
 							<AnswerCard

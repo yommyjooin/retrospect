@@ -24,6 +24,12 @@ export const TRY_AGAIN = "다시 시도하기";
 export const EMPTY_LINE = "아직 남긴 답이 없어요."; // ※
 export const PRIVATE_TAG = "나만 보는 답";
 export const DELETED_TAG = "지운 시즌";
+/** #360: 질문 상태 표시(정함 12-04, flows 5절 표)와 닫힌 시즌 꼬리표(추천, 요구사항 diary.md 분기표 2) */
+export const ARCHIVED_Q_TAG = "시즌에서 보관된 질문";
+export const DELETED_Q_TAG = "시즌에서 지워진 질문";
+export const CLOSED_TAG = "닫힘";
+/** #360: 연 채 시즌이 닫혀 서버가 거절했을 때 토스트(시안 4-14, content-writer 확인 전 ※) */
+export const TOAST_SEASON_CLOSED = "이 시즌은 닫혔어요."; // ※
 export const READ_MORE = "더 읽기";
 export const ACTIONS_NAME = "이 답에 할 수 있는 것";
 export const ACTION_SHEET_TITLE = "이 답"; // ※
