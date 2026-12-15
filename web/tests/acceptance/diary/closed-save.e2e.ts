@@ -50,6 +50,8 @@ import {
   toast,
   yearEnd,
 } from "./helpers";
+import { expectFocusStaysInsideWriter } from "../closed-season/helpers";
+import { expectReallyVisible } from "../visible";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -406,6 +408,35 @@ test.describe("question archived or deleted while writing (flows 3)", () => {
       await expect(toast(page, w.done)).toHaveCount(0);
       await expect(page.getByText(TOAST_SEASON_CLOSED)).toHaveCount(0);
       expect(api.answer(w.question).body).toBe(w.body);
+    });
+  }
+});
+
+test.describe("closed season writer opened from the diary keeps focus inside (#426)", () => {
+  // 다이어리에서는 닫힌 시즌의 글쓰기를 여는 줄이 없다(분기표 2). 닫힌 시즌 글쓰기는 연 채 시즌이 닫혀 409를 받은 뒤에만 생긴다.
+  // system.md 6절 "열면 포커스는 안으로"·8절 "종이 글쓰기 저절로 포커스": 글쓰기가 닫힌 시즌 모양으로 바뀐 뒤에도 포커스가 글쓰기 안에 있고,
+  // Tab 한 번 뒤에도 안에 남는다(누른 "남기기"·"저장"이 없어져 포커스가 뒤 화면이나 body로 빠지지 않는다). 어느 요소인지는 보지 않는다
+  for (const w of [
+    { id: "private_save", question: Q3, body: B3, head: "save" },
+    { id: "visible_edit", question: Q1, body: B1, head: "leave" },
+  ] as const) {
+    test(`focus_stays_inside_the_writer_after_a_season_closed_refusal_of_the_${w.id}`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [openYearEnd()] });
+      await chooseAction(page, w.question, ROW_EDIT);
+      await expect(paper(page)).toHaveValue(w.body);
+      await expectReallyVisible(paper(page));
+      api.on("PATCH /answers/{answer_id}", (_c, a) => {
+        a.season(yearEnd().title).is_closed = true; // 다른 기기에서 시즌 주인이 닫았다
+        return undefined; // 기본 동작(#426 계약 ⑤b): 409 season_closed
+      });
+      await paper(page).fill(NEW_TEXT);
+      await (w.head === "leave" ? leaveButton(page) : saveButton(page)).click();
+      await expect(anyStatusText(page).first()).toBeVisible();
+      await expect(paper(page)).toHaveValue(w.body);
+      await expect(paper(page)).not.toBeEditable();
+      await expectFocusStaysInsideWriter(page);
     });
   }
 });

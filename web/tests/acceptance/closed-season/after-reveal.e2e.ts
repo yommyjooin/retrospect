@@ -46,6 +46,7 @@ import {
   closedMyAnswerChip,
   deviceDraftHas,
   expectQuestionTextShown,
+  expectFocusStaysInsideWriter,
   expectReadOnlyWriter,
   expectWriterShown,
   installAfter,
@@ -453,5 +454,93 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
     await expect(paper(page)).toBeEditable();
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
+  });
+});
+
+test.describe("closed season after reveal: focus moves into the read only writer (#426)", () => {
+  // system.md 6절 시트 접근성 "열면 포커스는 안으로"·8절 "저절로 포커스를 주는 곳: 종이 글쓰기".
+  // 어느 요소인지는 보지 않는다(README 모호한 점)
+  for (const c of [
+    {
+      id: "shared",
+      seeds: standardSeeds,
+      tree: readTree,
+      chip: closedMyAnswerChip,
+      i: 0,
+      body: BODY.meQ0,
+    },
+    {
+      id: "private",
+      seeds: readerWithPrivateQ1,
+      tree: readTree,
+      chip: privateChip,
+      i: 1,
+      body: BODY.meQ1,
+    },
+    {
+      id: "private_only",
+      seeds: privateOnlyMe,
+      tree: outsiderTree,
+      chip: privateChip,
+      i: 0,
+      body: SECRET,
+    },
+  ]) {
+    test(`focus_is_inside_the_writer_of_my_${c.id}_answer_and_stays_after_tab_after_reveal_in_a_closed_season`, async ({
+      page,
+    }) => {
+      await installAfter(page, { closed: true, seeds: c.seeds() });
+      await openAndSeeRows(page, c.tree);
+      await c.chip(page, q(c.i)).click();
+      await expectWriterShown(page);
+      await expect(paper(page)).toHaveValue(c.body);
+      await expect(paper(page)).not.toBeEditable();
+      await expectFocusStaysInsideWriter(page);
+    });
+  }
+
+  test("focus_is_on_the_input_of_my_shared_answer_writer_after_reveal_in_an_open_season", async ({
+    page,
+  }) => {
+    // 반례: 열린 시즌은 지금처럼 입력칸에 포커스
+    await installAfter(page, { closed: false });
+    await openAndSeeRows(page, readTree);
+    await myAnswerChip(page, q(0)).click();
+    await expectWriterShown(page);
+    await expect(paper(page)).toBeFocused();
+    await expectFocusStaysInsideWriter(page);
+  });
+});
+
+test.describe("closed season after reveal: season closed while writing a new answer (#426)", () => {
+  test("leave_of_a_new_answer_after_the_season_closed_after_reveal_shows_a_toast_returns_to_the_yard_and_keeps_the_draft", async ({
+    page,
+  }) => {
+    // 03 3절 "글쓰기를 연 사이 시즌이 닫힘 × 내 답 없음(새 답 '남기기')"(PM 판단 12-15 #426)
+    const api = await installAfter(page, { closed: false });
+    await openAndSeeRows(page, readTree);
+    await writeChip(page, q(2)).click();
+    await expectWriterShown(page);
+    await expect(paper(page)).toHaveValue("");
+    await replaceText(page, DRAFT);
+    await expect
+      .poll(() => deviceDraftHas(page, DRAFT), { timeout: 5_000 })
+      .toBe(true);
+    setSeasonClosed(api, true);
+    await leaveButton(page).click();
+    await expect(anyStatusText(page).first()).toBeVisible();
+    expect(await toast(page, "남겼어요").count(), "성공 토스트 없음").toBe(0);
+    // 마당으로 돌아간다: 글쓰기·읽기 시트가 닫히고 트리가 보인다
+    await expect(paper(page)).toBeHidden();
+    await expect(readSheet(page)).toBeHidden();
+    await expect(readTree(page)).toBeVisible();
+    expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
+      true,
+    );
+    await page.waitForTimeout(800);
+    expect(
+      api.callsTo("POST /invites/{code}/answers"),
+      "다시 보내지 않는다",
+    ).toHaveLength(1);
   });
 });

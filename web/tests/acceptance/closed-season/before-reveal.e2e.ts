@@ -33,6 +33,7 @@ import {
   closedMyAnswerRow,
   deviceDraftHas,
   expectQuestionTextShown,
+  expectFocusStaysInsideWriter,
   expectReadOnlyWriter,
   expectWriterShown,
   installBefore,
@@ -623,5 +624,84 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await expect(paper(page)).toBeEditable();
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
+  });
+});
+
+test.describe("closed season before reveal: focus moves into the read only writer (#426)", () => {
+  // system.md 6절 시트 접근성 "열면 포커스는 안으로"·8절 "저절로 포커스를 주는 곳: 종이 글쓰기".
+  // 닫힌 시즌 글쓰기도 대화 상자이므로 포커스가 그 안에 있다. 어느 요소인지는 보지 않는다(README 모호한 점).
+  for (const c of [
+    { id: "shared", mine: READER, i: 0, body: MY_Q0, row: closedMyAnswerRow },
+    {
+      id: "private",
+      mine: READER_WITH_PRIVATE,
+      i: 1,
+      body: SECRET,
+      row: privateRow,
+    },
+    {
+      id: "private_only",
+      mine: PRIVATE_ONLY,
+      i: 0,
+      body: SECRET,
+      row: privateRow,
+    },
+  ]) {
+    test(`focus_is_inside_the_writer_of_my_${c.id}_answer_and_stays_after_tab_in_a_closed_season`, async ({
+      page,
+    }) => {
+      await installBefore(page, { closed: true, mine: c.mine, others: OTHERS });
+      await openSheetAndSeeRows(page);
+      await c.row(page, q(c.i)).click();
+      await expectWriterShown(page);
+      await expect(paper(page)).toHaveValue(c.body);
+      await expect(paper(page)).not.toBeEditable();
+      await expectFocusStaysInsideWriter(page);
+    });
+  }
+
+  test("focus_is_on_the_input_of_my_shared_answer_writer_in_an_open_season", async ({
+    page,
+  }) => {
+    // 반례: 열린 시즌은 지금처럼 입력칸에 포커스
+    await installBefore(page, { closed: false, mine: READER, others: OTHERS });
+    await openSheetAndSeeRows(page);
+    await myAnswerRow(page, q(0)).click();
+    await expectWriterShown(page);
+    await expect(paper(page)).toBeFocused();
+    await expectFocusStaysInsideWriter(page);
+  });
+});
+
+test.describe("closed season before reveal: season closed while writing a new answer (#426)", () => {
+  test("leave_of_a_new_answer_after_the_season_closed_shows_a_toast_returns_to_the_yard_and_keeps_the_draft", async ({
+    page,
+  }) => {
+    // 03 3절 "글쓰기를 연 사이 시즌이 닫힘 × 내 답 없음(새 답 '남기기')"(PM 판단 12-15 #426):
+    // 409 season_closed → 토스트, 글쓰기를 닫고 마당으로, 쓰던 글은 기기에 남는다. 다시 보내지 않는다
+    const api = await installBefore(page, {
+      closed: false,
+      mine: READER,
+      others: OTHERS,
+    });
+    await openSheetAndSeeRows(page);
+    await writeRow(page, q(2)).click();
+    await expectWriterShown(page);
+    await expect(paper(page)).toHaveValue("");
+    await typeDraft(page, DRAFT);
+    setSeasonClosed(api, true);
+    await leaveButton(page).click();
+    await expect(anyStatusText(page).first()).toBeVisible();
+    expect(await toast(page, "남겼어요").count(), "성공 토스트 없음").toBe(0);
+    await expectBackInYard(page);
+    expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
+      true,
+    );
+    await page.waitForTimeout(800);
+    expect(
+      api.callsTo("POST /invites/{code}/answers"),
+      "다시 보내지 않는다",
+    ).toHaveLength(1);
+    expect(api.mine.find((a) => a.question_id === q(2).id)).toBeUndefined();
   });
 });

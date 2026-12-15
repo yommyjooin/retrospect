@@ -198,3 +198,39 @@ export const closedMyAnswerChip = (p: Page, x: { text: string }) =>
     name: `${x.text}, ${VIEW_MY_ANSWER}`,
     exact: true,
   });
+
+/**
+ * 지금 포커스가 글쓰기 대화 상자 안에 있다(system.md 6절 "열면 포커스를 안으로", 8절 "저절로 포커스: 종이 글쓰기").
+ * 글쓰기 대화 상자 = 입력칸(textarea)이 바로 든 가장 가까운 dialog. 뒤 화면(질문 시트·읽기 시트·마당)이나 body에 있으면 false.
+ * 어느 요소인지(읽기 전용 입력칸, 닫기 등)는 명세가 정하지 않아 보지 않는다.
+ */
+export async function focusIsInsideWriter(page: Page): Promise<boolean> {
+  return page.evaluate(() => {
+    const sel = '[role="dialog"], dialog';
+    const a = document.activeElement;
+    if (!a || a === document.body || a === document.documentElement)
+      return false;
+    const d = a.closest(sel);
+    if (!d) return false;
+    return [...d.querySelectorAll("textarea")].some(
+      (t) => t.closest(sel) === d,
+    );
+  });
+}
+
+/** 글쓰기를 연 뒤: 포커스가 글쓰기 안에 있고, Tab을 한 번 눌러도 안에 남는다 */
+export async function expectFocusStaysInsideWriter(page: Page): Promise<void> {
+  await expect
+    .poll(() => focusIsInsideWriter(page), {
+      message: "열면 포커스가 글쓰기 안",
+      timeout: 3_000,
+    })
+    .toBe(true);
+  await page.keyboard.press("Tab");
+  await expect
+    .poll(() => focusIsInsideWriter(page), {
+      message: "Tab 한 번 뒤에도 글쓰기 안",
+      timeout: 3_000,
+    })
+    .toBe(true);
+}
