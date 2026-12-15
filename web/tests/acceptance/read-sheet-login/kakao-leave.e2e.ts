@@ -490,6 +490,7 @@ test.describe("after reveal: participant who has not seen the reveal leaves anot
   }) => {
     // 04 돌아갈 곳 "위 × 공개 후에 이 시즌 연출을 안 본 사람 → 남긴 뒤 바로 연출", 화면 순서 5 끝.
     // 털실은 질문 2에 답이 없다(두 답 고르기 아님). 연출이 보일 때 남기기 요청은 이미 갔다.
+    const leftToastSeen = await watchStatusText(page, "남겼어요");
     const api = await installReadSheetApi(page, PARTICIPANT_FRESH);
     await openYard(page, outsiderTree);
     await openReadSheet(page, outsiderTree);
@@ -510,5 +511,11 @@ test.describe("after reveal: participant who has not seen the reveal leaves anot
     });
     expect(api.callsTo(PATCH_ANSWER)).toHaveLength(0);
     await expectOnYardPath(page);
+    // 04 화면 순서 5 토스트: 바로 연출로 가면 "남겼어요"는 연출 끝 "나중에…"를 고를 때(6절). 연출 중에는 없다(QA 2차 반려)
+    await skipButton(page).click();
+    await expect(laterButton(page)).toBeVisible({ timeout: 10_000 });
+    expect(leftToastSeen(), '연출 중 "남겼어요"가 나온 횟수').toBe(0);
+    await laterButton(page).click();
+    await expect(toast(page, "남겼어요")).toBeVisible({ timeout: 10_000 });
   });
 });
