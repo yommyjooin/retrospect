@@ -21,6 +21,8 @@ import {
   type FakeApiOptions as AfterOptions,
 } from "../flow-03/fake-api";
 import { paper } from "../flow-01/helpers";
+import { questionSheet } from "../flow-02/helpers";
+import { readSheet } from "../flow-03/helpers";
 import { expectReallyVisible } from "../visible";
 
 export interface SeasonState {
@@ -180,3 +182,19 @@ export async function deviceDraftHas(
 
 /** 글쓰기 아래 줄 "{닉네임}로 남겨요"(flows 03). 닫힌 시즌 글쓰기에는 없다 */
 export const leaveLine = (page: Page) => page.getByText(/털실로 남겨요/);
+
+/**
+ * 닫힌 시즌의 "내 답" 칩(보이는 답). 읽기만 하므로 접근 이름은 "{질문}, 내 답 보기"(PM 판단 12-15 #426, 대표 확인 전).
+ * 열린 시즌은 "{질문}, 내 답 고치기" 그대로(flow-02 myAnswerRow, flow-03 myAnswerChip)
+ */
+export const VIEW_MY_ANSWER = "내 답 보기";
+export const closedMyAnswerRow = (p: Page, x: { text: string }) =>
+  questionSheet(p).getByRole("button", {
+    name: `${x.text}, ${VIEW_MY_ANSWER}`,
+    exact: true,
+  });
+export const closedMyAnswerChip = (p: Page, x: { text: string }) =>
+  readSheet(p).getByRole("button", {
+    name: `${x.text}, ${VIEW_MY_ANSWER}`,
+    exact: true,
+  });

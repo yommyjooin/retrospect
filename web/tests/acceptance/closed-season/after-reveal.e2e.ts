@@ -43,6 +43,7 @@ import {
   writeChip,
 } from "../flow-03/helpers";
 import {
+  closedMyAnswerChip,
   deviceDraftHas,
   expectQuestionTextShown,
   expectReadOnlyWriter,
@@ -100,8 +101,13 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
   }) => {
     const api = await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
-    await expect(myAnswerChip(page, q(0))).toBeVisible();
-    await expect(myAnswerChip(page, q(1))).toBeVisible();
+    await expect(closedMyAnswerChip(page, q(0))).toBeVisible();
+    await expect(closedMyAnswerChip(page, q(1))).toBeVisible();
+    // PM 판단 12-15 #426: 읽기만 하므로 "내 답 고치기" 이름이 없다
+    await expect(myAnswerChip(page, q(0))).toHaveCount(0);
+    await expect(
+      readSheet(page).getByRole("button", { name: /, 내 답 고치기$/ }),
+    ).toHaveCount(0);
     await expect(writeChip(page, q(2)), "답 없는 질문 줄").toHaveCount(0);
     await expect(
       writeChip(page, REVEAL_QUESTION),
@@ -118,7 +124,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
   }) => {
     const api = await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await closedMyAnswerChip(page, q(0)).click();
     await expect(paper(page)).toBeVisible();
     await expect(paper(page)).toHaveValue(BODY.meQ0);
     await expect(leaveButton(page)).toHaveCount(0);
@@ -132,7 +138,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     // 03 표: 닫힌 시즌 나만 보기 됨(털실은 보이는 답이 둘이라 마지막 보이는 답이 아니다)
     await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await closedMyAnswerChip(page, q(0)).click();
     await expect(paper(page)).toHaveValue(BODY.meQ0);
     await expect(toPrivateLink(page)).toBeVisible();
   });
@@ -160,7 +166,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
   }) => {
     const api = await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await closedMyAnswerChip(page, q(0)).click();
     await expectReadOnlyWriter(page, BODY.meQ0);
     await expect(leaveButton(page)).toHaveCount(0);
     await expect(saveButton(page)).toHaveCount(0);
@@ -188,7 +194,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 있다").toBe(
       true,
     );
-    await myAnswerChip(page, q(0)).click();
+    await closedMyAnswerChip(page, q(0)).click();
     await expectReadOnlyWriter(page, BODY.meQ0);
     await expect(paper(page)).not.toHaveValue(DRAFT);
     expect(patchBodies(api)).toHaveLength(0);
@@ -200,7 +206,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     // 털실은 보이는 답이 둘이라 질문 0이 마지막 보이는 답이 아니다
     const api = await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await closedMyAnswerChip(page, q(0)).click();
     await expectReadOnlyWriter(page, BODY.meQ0);
     await toPrivateLink(page).click();
     await expect(privateSheet(page)).toBeVisible();
@@ -284,6 +290,7 @@ test.describe("closed season after reveal: person with only a private answer (#4
     for (const x of [q(1), q(2)])
       await expect(privateChip(page, x), x.text).toHaveCount(0);
     await expect(myAnswerChip(page, q(0))).toHaveCount(0);
+    await expect(closedMyAnswerChip(page, q(0))).toHaveCount(0);
   });
 
   test("reveal_card_is_sentence_only_for_a_person_with_only_a_private_answer_in_a_closed_season", async ({
@@ -352,6 +359,8 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
   }) => {
     await installAfter(page, { closed: false });
     await openAndSeeRows(page, readTree);
+    // 반례(#426 칩 이름): 열린 시즌은 "내 답 고치기" 그대로, "내 답 보기"가 없다
+    await expect(closedMyAnswerChip(page, q(0))).toHaveCount(0);
     await myAnswerChip(page, q(0)).click();
     await expect(paper(page)).toHaveValue(BODY.meQ0);
     await expect(leaveButton(page)).toBeVisible();
