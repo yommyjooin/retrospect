@@ -387,6 +387,10 @@ jobs:
           for f in link sheet after-login kakao-leave; do
             grep -q "acceptance/read-sheet-login/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 닫힌 시즌의 질문 시트·읽기 시트(#410, #401)
+          for f in before-reveal after-reveal; do
+            grep -q "acceptance/closed-season/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)
