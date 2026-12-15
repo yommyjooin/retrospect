@@ -125,6 +125,48 @@ export async function comesBefore(a: Locator, b: Locator): Promise<boolean> {
 	);
 }
 
+export interface Rect {
+	top: number;
+	bottom: number;
+}
+
+/**
+ * 요소들의 위아래 끝(화면 좌표)을 한 프레임에서 함께 잰다. 두 프레임 연속 모든 값이 같을 때(시트 애니메이션이 멈춘 뒤)까지
+ * 기다리고 그 값을 준다. timeoutMs 안에 멈추지 않으면 실패한다.
+ */
+export async function settledRects(page: Page, locs: Locator[], timeoutMs = 5000): Promise<Rect[]> {
+	const handles = await Promise.all(locs.map((l) => l.elementHandle()));
+	let last = '';
+	let result: Rect[] = [];
+	await expect
+		.poll(
+			async () => {
+				const rects = await page.evaluate(
+					(els) =>
+						new Promise<{ top: number; bottom: number }[]>((resolve) => {
+							requestAnimationFrame(() =>
+								resolve(
+									els.map((e) => {
+										const r = (e as Element | null)?.getBoundingClientRect();
+										return { top: r?.top ?? Number.NaN, bottom: r?.bottom ?? Number.NaN };
+									})
+								)
+							);
+						}),
+					handles
+				);
+				const key = JSON.stringify(rects);
+				const still = key === last && rects.every((r) => Number.isFinite(r.top));
+				last = key;
+				result = rects;
+				return still;
+			},
+			{ message: '위치가 멈춘다', timeout: timeoutMs, intervals: [50] }
+		)
+		.toBe(true);
+	return result;
+}
+
 /**
  * 페이지보다 먼저 심는 감시: 상태 알림(role=status·alert, aria-live)에 "로그인했어요"가 나타날 때마다 센다.
  * 새로고침·주소 이동을 지나도 센 수가 남는다(테스트 쪽 함수로 보낸다). 돌려준 함수가 지금까지 센 수를 준다.

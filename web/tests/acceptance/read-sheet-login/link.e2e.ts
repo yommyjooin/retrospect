@@ -16,7 +16,8 @@ import {
 	installReadSheetApi,
 	loginLink,
 	openGuestReadSheet,
-	outsiderLead
+	outsiderLead,
+	settledRects
 } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -136,12 +137,11 @@ test.describe('where the link sits (1-C 자리, 닫힌 시즌)', () => {
 		const firstRow = writeChip(page, q(0));
 		await expect(firstRow).toBeVisible();
 		expect(await comesBefore(link, firstRow), '링크 → 첫 질문 줄').toBe(true);
-		const leadBox = await lead.boundingBox();
-		const linkBox = await link.boundingBox();
-		expect(leadBox && linkBox, '상자').toBeTruthy();
-		expect(linkBox?.y ?? 0, '링크가 한 줄 아래에 있다').toBeGreaterThanOrEqual((leadBox?.y ?? 0) + (leadBox?.height ?? 0) - 1);
-		const rowBox = await firstRow.boundingBox();
-		expect(rowBox?.y ?? 0, '첫 질문 줄은 링크 아래').toBeGreaterThanOrEqual((linkBox?.y ?? 0) + (linkBox?.height ?? 0) - 1);
+		// 시트가 올라오는 중에 재지 않는다: 세 상자를 한 프레임에서 함께 재고, 두 프레임 연속 같을 때(멈춘 뒤)의 값으로 본다
+		const [leadBox, linkBox, rowBox] = await settledRects(page, [lead, link, firstRow]);
+		if (!leadBox || !linkBox || !rowBox) throw new Error('상자를 재지 못했다');
+		expect(linkBox.top, '링크가 한 줄 아래에 있다').toBeGreaterThanOrEqual(leadBox.bottom - 1);
+		expect(rowBox.top, '첫 질문 줄은 링크 아래').toBeGreaterThanOrEqual(linkBox.bottom - 1);
 	});
 
 	test('nothing_else_stands_between_the_top_line_and_the_link', async ({ page }) => {
