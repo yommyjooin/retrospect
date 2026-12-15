@@ -21,7 +21,7 @@ concurrency:
 jobs:
   web-e2e-webkit:
     name: web e2e (WebKit 390)
-    runs-on: ubuntu-latest
+    runs-on: macos-latest
     timeout-minutes: 20
     defaults:
       run:
@@ -36,7 +36,7 @@ jobs:
       - name: 의존성 설치
         run: npm ci
       - name: Playwright 브라우저
-        run: npx playwright install --with-deps webkit
+        run: npx playwright install webkit
       - name: playwright (webkit-390)
         run: >-
           npx playwright test --project=webkit-390
