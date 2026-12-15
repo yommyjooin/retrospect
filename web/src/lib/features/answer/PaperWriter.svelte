@@ -151,7 +151,9 @@
 	}
 </script>
 
-<div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text} tabindex="-1" bind:this={root} {onkeydown}>
+<!-- tabindex 없음: WebKit은 버튼을 눌러도 포커스를 옮기지 않고 가장 가까운 tabindex 조상(대화 상자)에 둬서, 시트가 닫힌 뒤 돌아갈 자리를 버튼이 아닌 대화 상자로 잡는다 -->
+<!-- svelte-ignore a11y_interactive_supports_focus -->
+<div class="writer surface-paper" role="dialog" aria-modal="true" aria-label={question.text} bind:this={root} {onkeydown}>
 	<header class="head">
 		<button
 			type="button"
