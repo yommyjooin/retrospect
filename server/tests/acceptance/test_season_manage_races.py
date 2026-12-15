@@ -1,7 +1,8 @@
 """계약: `docs/architecture/contracts/seasons.md` "시즌 관리 (#280)"의 동시성 판정 넷(진짜 DB,
 `503` 없음).
 
-1. 보이는 답 0 검사(답 지우기·나만 보기): 공개 후 링크 시즌에서 X의 보이는 답이 A와 B에 하나씩일 때,
+1. 보이는 답 0 검사(답 지우기·나만 보기): 링크 시즌에서(공개 전후 같다, 12-15 #420) X의 보이는 답이
+   A와 B에 하나씩일 때,
    주인의 A 보관(또는 지우기)과 X의 B 답 지우기(또는 나만 보기)가 동시에 오면 정확히 하나가 `409`
    (`question_holds_last_visible_answer` 또는 `last_visible_answer`)이고, 끝난 뒤 X의 보이는 답은
    1개 이상.
@@ -72,10 +73,11 @@ class TickClock:
 # ---------------------------------------------------------------- 1. 숨기기 vs 답 지우기·나만 보기
 
 
+@pytest.mark.parametrize("phase", ["before-reveal", "at-reveal"])
 @pytest.mark.parametrize("hide_how", ["delete-answer", "private-answer"])
 @pytest.mark.parametrize("action", [ARCHIVE, DELETE])
 async def test_hiding_a_question_and_hiding_xs_other_answer_never_leave_x_at_zero(
-    aapi: AnswerApi, clock: FakeClock, auth_db: Any, action: str, hide_how: str
+    aapi: AnswerApi, clock: FakeClock, auth_db: Any, action: str, hide_how: str, phase: str
 ) -> None:
     m = Manage(aapi)
     seen: set[str] = set()
@@ -85,7 +87,10 @@ async def test_hiding_a_question_and_hiding_xs_other_answer_never_leave_x_at_zer
         x = aapi.person(f"엑스{i}{uuid.uuid4().hex[:6]}")
         aapi.answer(x, w.code, w.q(0), "A 답")
         b = aapi.answer(x, w.code, w.q(1), "B 답")
-        clock.set(w.reveal_at)
+        # 12-15 #420: 공개 전(1µs 전)에도 같은 판정이다.
+        clock.set(
+            w.reveal_at - (timedelta(microseconds=1) if phase == "before-reveal" else timedelta())
+        )
         aapi.relogin(x)
         aapi.relogin(w.owner)
         hide_x: Callable[[], httpx.Response] = (

@@ -74,6 +74,7 @@ from tests.acceptance.support_lists import (
     prepare_viewer,
 )
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
+from tests.acceptance.support_visible import force_private
 
 
 @pytest.fixture(scope="module")
@@ -610,11 +611,20 @@ async def test_a_full_season_lists_all_1001_people_on_one_response(
     assert names(resp["summary"]) == expected
 
 
-def test_a_participant_who_deletes_every_answer_leaves_the_people_who_took_part(
-    aapi: AnswerApi, tw: AnswerWorld
+async def test_a_participant_who_deletes_every_answer_leaves_the_people_who_took_part(
+    aapi: AnswerApi, engine: Any, tw: AnswerWorld
 ) -> None:
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_a"]).status_code == 204
     assert aapi.summary_ok(tw.p1, tw.code)["summary"]["participants"] == world_people(tw, tw.p1)
+    # 마지막 보이는 답은 지울 수 없다(12-15 #420).
+    r = aapi.delete_answer(tw.p2.token, tw.ids["p2_b"])
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
+    assert aapi.summary_ok(tw.p1, tw.code)["summary"]["participants"] == world_people(tw, tw.p1)
+    # 나만 보는 답(DB로 준비)이 되면 그것만으로 빠지고, 지워도 빠진 채다.
+    await force_private(engine, tw.ids["p2_b"])
+    resp = aapi.summary_ok(tw.p1, tw.code)
+    assert resp["summary"]["participants"] == people(tw.p1, tw.owner, tw.p1, tw.p3)
+    assert resp["season"]["people_count"] == 3
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     resp = aapi.summary_ok(tw.p1, tw.code)
     assert resp["summary"]["participants"] == people(tw.p1, tw.owner, tw.p1, tw.p3)
@@ -663,11 +673,12 @@ def test_an_account_that_cannot_view_gets_summary_null_and_no_nickname_but_the_o
         assert body not in r.text
 
 
-def test_an_account_that_deleted_all_its_answers_gets_summary_null(
-    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
+async def test_an_account_that_deleted_all_its_answers_gets_summary_null(
+    aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_a"]).status_code == 204
     assert aapi.summary_ok(tw.p2, tw.code)["summary"] is not None
+    await force_private(engine, tw.ids["p2_b"])  # 마지막 보이는 답(API로는 409, 12-15 #420)
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     clock.set(tw.reveal + timedelta(days=1))
     r = aapi.summary(tw.p2.token, tw.code)
@@ -744,7 +755,7 @@ TREE_LEAK_TIMES = [
 async def test_rerun_of_every_summary_select_returns_no_answer_body_not_even_the_viewers_own(
     aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
-    viewer = await prepare_viewer(aapi, tw, kind)
+    viewer = await prepare_viewer(aapi, tw, kind, engine=engine)
     clock.set(when(tw))
     selects = await capture_summary(aapi, viewer, tw.code)
     rows = await rerun_selects(engine, selects)
@@ -761,7 +772,7 @@ async def test_rerun_of_every_summary_select_returns_no_answer_body_not_even_the
 async def test_rerun_of_every_summary_select_does_not_depend_on_any_answer_body(
     aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock, kind: str, when: Any
 ) -> None:
-    viewer = await prepare_viewer(aapi, tw, kind)
+    viewer = await prepare_viewer(aapi, tw, kind, engine=engine)
     clock.set(when(tw))
     selects = await capture_summary(aapi, viewer, tw.code)
     r1 = await rerun_selects_per_statement(engine, selects)

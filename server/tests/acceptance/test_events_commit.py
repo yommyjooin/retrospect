@@ -73,8 +73,13 @@ def _answer_edit(w: WebApi) -> Act:
 
 
 def _answer_delete(w: WebApi) -> Act:
-    member, code, qid = _scene(w)
-    answer = w.answer(member, code, qid, "처음")
+    # 지울 답 말고 보이는 답 하나를 더 둔다(12-15 #420: 마지막 보이는 답 `DELETE`는 `409`).
+    owner = w.person("주인")
+    season = w.new_season(owner, ["하나", "둘"])
+    member = w.person("참여")
+    code = season["invite_code"]
+    answer = w.answer(member, code, season["questions"][0]["id"], "처음")
+    w.answer(member, code, season["questions"][1]["id"], "남겨 둘 답")
     return lambda: w.delete_answer(member.token, answer["id"])
 
 

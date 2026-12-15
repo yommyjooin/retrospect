@@ -382,8 +382,11 @@ def test_without_a_sender_seasons_invites_nickname_summary_and_answers_work(
     assert listed["next_cursor"] is None
     r = bare.patch_answer(guest.token, item["id"], {"body": "더 따뜻한 저녁"})
     assert r.status_code == 200, r.text
+    # 하나뿐인 보이는 답은 지울 수 없다(12-15 #420). 거절도 발송기 없이 된다.
     r = bare.delete_answer(guest.token, item["id"])
-    assert r.status_code == 204, r.text
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
+    r = bare.patch_answer(guest.token, item["id"], {"is_private": True})
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
 
 
 def test_without_a_sender_delete_preview_works(bare: DeleteApi, dapi: DeleteApi) -> None:

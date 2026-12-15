@@ -181,14 +181,19 @@ def test_before_reveal_a_non_participant_sees_no_answers_and_can_answer_a_before
     assert dapi.summary_ok(ow.stranger, ow.code)["viewer"]["is_participant"] is True
 
 
-def test_before_reveal_a_participant_can_edit_and_delete_their_answer(
+def test_before_reveal_a_participant_can_edit_but_not_delete_their_last_visible_answer(
     dapi: DeleteApi, ow: Ownerless, clock: FakeClock
 ) -> None:
+    # 12-15 #420: 주인 없는 시즌에서도 모든 참여자에게 마지막 보이는 답 규칙이 공개 전후 든다.
     clock.set(ow.reveal - ONE_US)
-    mine = next(a for a in dapi.answers_all(ow.p1, ow.code) if a["is_mine"])
-    r = dapi.patch_answer(ow.p1.token, mine["id"], {"body": "고친 답"})
+    mine = [a for a in dapi.answers_all(ow.p1, ow.code) if a["is_mine"]]
+    assert len(mine) == 1
+    r = dapi.patch_answer(ow.p1.token, mine[0]["id"], {"body": "고친 답"})
     assert r.status_code == 200, r.text
-    assert dapi.delete_answer(ow.p1.token, mine["id"]).status_code == 204
+    r = dapi.delete_answer(ow.p1.token, mine[0]["id"])
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
+    r = dapi.patch_answer(ow.p1.token, mine[0]["id"], {"is_private": True})
+    assert (r.status_code, r.json()) == (409, {"error": "last_visible_answer"}), r.text
 
 
 def test_an_after_reveal_question_of_an_ownerless_season_is_not_open_before_reveal(

@@ -24,6 +24,7 @@ import pytest
 from tests.acceptance.support import FakeClock, dump_database
 from tests.acceptance.support_answers import AnswerApi
 from tests.acceptance.support_season_manage import Manage, assert_error, detail_of
+from tests.acceptance.support_visible import force_private
 from tests.acceptance.support_zones import (
     US,
     ZW,
@@ -185,13 +186,14 @@ async def test_an_archived_question_is_question_locked(m: Manage, w: ZW, auth_db
 
 
 @pytest.mark.parametrize("private", [False, True], ids=["public-answer", "private-answer"])
-def test_a_question_with_an_answer_can_be_reordered(
-    m: Manage, aapi: AnswerApi, w: ZW, private: bool
+async def test_a_question_with_an_answer_can_be_reordered(
+    m: Manage, aapi: AnswerApi, w: ZW, auth_db: Any, private: bool
 ) -> None:
     g = aapi.person(f"손님{uuid.uuid4().hex[:8]}")
     a = aapi.answer(g, w.code, w.id_of("P3"), "손님 답")
     if private:
-        assert aapi.patch_answer(g.token, a["id"], {"is_private": True}).status_code == 200
+        # 손님의 하나뿐인 답이라 API로는 409(12-15 #420): DB로 나만 보는 답으로 둔다.
+        await force_private(auth_db, a["id"])
     got = ok(mv(m, w, "P3", 1))
     assert order(got, w)[1] == "P3"
 

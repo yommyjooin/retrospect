@@ -32,6 +32,7 @@ from tests.acceptance.support_season_manage import (
     question_states,
     season_row,
 )
+from tests.acceptance.support_visible import force_private
 
 
 @pytest.fixture
@@ -84,6 +85,9 @@ async def test_after_another_account_deletes_all_its_answers_the_season_can_be_d
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "남긴 답")
     assert_error(m.delete_season(w.owner.token, w.id), 409, "others_answered")
+    # 12-15 #420: 하나뿐인 보이는 답은 지울 수 없다. 나만 보는 답(DB로 준비)이면 지운다.
+    assert_error(aapi.delete_answer(g.token, a["id"]), 409, "last_visible_answer")
+    await force_private(auth_db, a["id"])
     assert aapi.delete_answer(g.token, a["id"]).status_code == 204
     deleted(m, w)
 
@@ -126,36 +130,39 @@ async def test_another_accounts_answer_is_409_others_answered_and_nothing_change
     assert (await season_row(auth_db, w.id))["deleted_at"] is None
 
 
-def test_a_single_private_answer_of_another_account_is_409(
-    m: Manage, aapi: AnswerApi, w: MW
+async def test_a_single_private_answer_of_another_account_is_409(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any
 ) -> None:
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "나만 보는 답")
-    aapi.set_private(g, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     assert_error(m.delete_season(w.owner.token, w.id), 409, "others_answered")
 
 
 @pytest.mark.parametrize("action", ["archive", "delete"])
-def test_another_accounts_answer_on_a_hidden_question_is_409(
-    m: Manage, aapi: AnswerApi, w: MW, action: str
+async def test_another_accounts_answer_on_a_hidden_question_is_409(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any, action: str
 ) -> None:
     g = guest(aapi)
     aapi.answer(g, w.code, w.q(0), "보이는 질문 답")
     hidden = aapi.answer(g, w.code, w.q(1), "숨길 질문 답")
     detail_ok(m.hide_question(action, w.owner.token, w.id, w.q(1)))
     first = next(a for a in aapi.answers_all(g, w.code) if a["id"] != hidden["id"])
+    # 남은 보이는 답이라 API로는 지울 수 없다(12-15 #420): 나만 보는 답으로 둔 뒤 지운다.
+    await force_private(auth_db, first["id"])
     assert aapi.delete_answer(g.token, first["id"]).status_code == 204
     # 이제 남의 답은 숨긴 질문에만 있다.
     assert_error(m.delete_season(w.owner.token, w.id), 409, "others_answered")
 
 
-def test_others_answered_in_the_detail_matches_whether_deleting_is_possible(
-    m: Manage, aapi: AnswerApi, w: MW
+async def test_others_answered_in_the_detail_matches_whether_deleting_is_possible(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any
 ) -> None:
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "답")
     assert detail_ok(aapi.get_season(w.owner.token, w.id))["others_answered"] is True
     assert_error(m.delete_season(w.owner.token, w.id), 409, "others_answered")
+    await force_private(auth_db, a["id"])  # 하나뿐인 보이는 답(API로는 409, 12-15 #420)
     assert aapi.delete_answer(g.token, a["id"]).status_code == 204
     assert detail_ok(aapi.get_season(w.owner.token, w.id))["others_answered"] is False
     deleted(m, w)

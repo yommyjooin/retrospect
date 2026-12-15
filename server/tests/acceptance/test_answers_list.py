@@ -76,6 +76,7 @@ from tests.acceptance.support_lists import (
     prepare_viewer,
 )
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
+from tests.acceptance.support_visible import force_private
 
 ANSWERS = Answer.__table__.name
 EMPTY: dict[str, Any] = {"answers": [], "next_cursor": None}
@@ -348,11 +349,14 @@ def test_an_account_that_cannot_view_gets_an_empty_list_and_no_nicknames(
             assert body not in r.text, name
 
 
-def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
-    aapi: AnswerApi, tw: AnswerWorld, clock: FakeClock
+async def test_an_account_that_deleted_all_its_answers_gets_an_empty_list(
+    aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock
 ) -> None:
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_a"]).status_code == 204
     assert aapi.answers_all(tw.p2, tw.code) != []
+    # 12-15 #420: 마지막 보이는 답은 지울 수 없다. 나만 보는 답(DB로 준비)이면 지운다.
+    assert_error(aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]), 409, "last_visible_answer")
+    await force_private(engine, tw.ids["p2_b"])
     assert aapi.delete_answer(tw.p2.token, tw.ids["p2_b"]).status_code == 204
     clock.set(tw.reveal + timedelta(days=1))
     assert aapi.answers_ok(tw.p2, tw.code) == EMPTY
@@ -438,7 +442,6 @@ def test_before_reveal_pages_are_the_same_whatever_others_answer(
     viewer = tw.p2  # 답 둘: p2_a(1번째), p2_b(3번째)
     base_now = clock.now  # build_world의 답은 모두 이 시각 6~10초 전에 걸렸다
     clock.set(base_now - timedelta(seconds=20))
-    others = [aapi.person(f"딴사람{i}{secrets.token_hex(2)}") for i in range(3)]
 
     def walk(limit: str | None, qid: str | None) -> list[bytes]:
         out: list[bytes] = []
@@ -472,20 +475,20 @@ def test_before_reveal_pages_are_the_same_whatever_others_answer(
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )
     def check(placements: list[tuple[int, int, int]]) -> None:
-        made: list[tuple[Person, str]] = []
+        # 예시마다 새 계정을 쓴다. 12-15 #420 뒤에는 남의 마지막 보이는 답을 지워 되돌릴 수 없다
+        # (`409 last_visible_answer`). 앞 예시의 답이 남아 있어도 성질은 같다.
+        fresh = {who: aapi.person(f"딴사람{secrets.token_hex(3)}") for who, _, _ in placements}
         try:
             for who, q, sec in placements:
                 # 공개 전 질문에 남이 거는 시각: tw의 답들 앞, 사이, 뒤 어디든.
                 clock.set(base_now - timedelta(seconds=9) + timedelta(seconds=sec))
                 qid = [tw.q_before, tw.q_before_2][q]
-                made.append((others[who], aapi.answer(others[who], tw.code, qid, "남의 답")["id"]))
+                aapi.answer(fresh[who], tw.code, qid, "남의 답")
             clock.set(tw.reveal - ONE_US)
             for shape in shapes:
                 assert walk(*shape) == baseline[shape], (shape, placements)
         finally:
             clock.set(tw.reveal - timedelta(days=1))
-            for p, answer_id in made:
-                assert aapi.delete_answer(p.token, answer_id).status_code == 204
 
     check()
 
@@ -754,7 +757,7 @@ async def test_rerun_of_every_select_before_reveal_returns_no_others_answer_body
     when: Any,
     shape: dict[str, str],
 ) -> None:
-    viewer = await prepare_viewer(aapi, tw, kind)
+    viewer = await prepare_viewer(aapi, tw, kind, engine=engine)
     clock.set(when(tw))
     mine = tw.mine(viewer)
     others = set(tw.bodies) - mine
@@ -786,7 +789,7 @@ async def test_rerun_before_reveal_does_not_depend_on_others_answer_bodies(
     when: Any,
     shape: dict[str, str],
 ) -> None:
-    viewer = await prepare_viewer(aapi, tw, kind)
+    viewer = await prepare_viewer(aapi, tw, kind, engine=engine)
     clock.set(when(tw))
     others = set(tw.bodies) - tw.mine(viewer)
 
@@ -819,7 +822,7 @@ async def test_rerun_for_an_account_that_cannot_view_after_reveal_returns_no_bod
     when: Any,
     shape: dict[str, str],
 ) -> None:
-    viewer = await prepare_viewer(aapi, tw, kind)
+    viewer = await prepare_viewer(aapi, tw, kind, engine=engine)
     clock.set(when(tw))
     assert tw.mine(viewer) & tw.in_season() == set()
     others = set(tw.bodies) - tw.mine(viewer)
@@ -841,7 +844,7 @@ async def test_rerun_after_reveal_for_a_viewer_does_depend_on_others_bodies(
     aapi: AnswerApi, engine: Any, tw: AnswerWorld, clock: FakeClock, kind: str
 ) -> None:
     # 대조군: 공개 뒤 볼 수 있는 계정은 같은 절차에서 남의 본문을 바꾸면 결과가 달라져야 한다.
-    viewer = await prepare_viewer(aapi, tw, kind)
+    viewer = await prepare_viewer(aapi, tw, kind, engine=engine)
     clock.set(tw.reveal)
     others = tw.in_season() - tw.mine(viewer)
     selects = await capture_list(aapi, viewer, tw.code)

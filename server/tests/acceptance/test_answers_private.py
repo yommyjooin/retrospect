@@ -1,12 +1,15 @@
 """계약: `docs/architecture/contracts/answers.md`(#76 3덩어리) 나만 보기·다시 남기기·저장.
 
-- "용어": 나만 보는 답(`is_private` true)은 쓴 계정에게만 보인다(시즌 주인에게도). 나만 보는 답도
-  답이다(공개 전 참여자 판정에 든다). 공개 후 참여자는 보이는 답이 있는 계정이다(#176).
+- "용어": 나만 보는 답(`is_private` true)은 쓴 계정에게만 보인다(시즌 주인에게도). 참여자는 공개
+  전후 모두 보이는 답이 있는 계정이다(12-15 #420. 전에는 공개 전에 나만 보는 답도 셌다).
+  나만 보는 답만 있는 계정은 API로 새로 생기지 않으므로(마지막 보이는 답의 나만 보기는 `409`)
+  테스트는 `force_private`(DB `UPDATE`)로 배포 전 데이터를 흉내 낸다.
 - `PATCH /answers/{answer_id}` `{"body"?, "is_private"?}`: ③ `invalid_body`(`is_private`가 JSON
   `true`/`false`가 아님, 두 키 모두 없음) ④ `invalid_answer_body`. 한 트랜잭션, 실패하면 아무것도
   바꾸지 않는다. 같은 값도 `200`. `id`, `question_id`, `created_at`, `author_nickname`은 그대로.
 - 바뀐 값은 그다음 요청부터: 나만 보기 → 쓴 계정 말고 누구의 답 목록에도 없음, 다시 남기기 → 같은
-  `created_at` 자리로. 공개 전의 나만 보기는 참여자·함께한 사람·`has_mine`을 바꾸지 않는다(#176).
+  `created_at` 자리로. 허용된 나만 보기는 공개 전후 참여자·함께한 사람·`has_mine`을 바꾸지 않는다
+  (보이는 답이 늘 하나 남는다, 12-15 #420).
 - 고치기 전 본문은 어디에도 남지 않는다.
 - 동시성: 응답은 `200`/`400`/`404`뿐, 최종 값은 `200` 요청들의 어떤 직렬 적용 결과.
 - `GET /invites/{code}/answers`: 공개 후 = 내 답 모두 + 남의 남긴 답, 남의 나만 보는 답은 행째 없음.
@@ -56,6 +59,7 @@ from tests.acceptance.support_private import (
     ids_of,
 )
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
+from tests.acceptance.support_visible import LAST_VISIBLE, force_private
 
 
 @pytest.fixture(scope="module")
@@ -359,11 +363,12 @@ def test_shared_again_with_a_new_body_is_read_by_others_next(
     assert seen[pw.ids["a1"]] == "새로 남김"
 
 
-def test_next_cursor_is_null_when_only_someone_elses_private_answers_remain(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_next_cursor_is_null_when_only_someone_elses_private_answers_remain(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    # 순서: a1, b1, a2, c2. c2(마지막)를 나만 보기로 → b가 limit 3으로 받으면 남은 것은 c2뿐.
-    aapi.set_private(pw.c, pw.ids["c2"], True)
+    # 순서: a1, b1, a2, c2. c2(마지막)를 나만 보는 답으로 → b가 limit 3으로 받으면 남은 것은 c2뿐.
+    # c2는 c의 하나뿐인 보이는 답이라 API로는 바꿀 수 없다(12-15 #420): DB로 준비한다.
+    await force_private(auth_db, pw.ids["c2"])
     clock.set(pw.reveal)
     page = aapi.answers_ok(pw.b, pw.code, limit=3)
     assert ids_of(page["answers"]) == [pw.ids["a1"], pw.ids["b1"], pw.ids["a2"]]
@@ -374,37 +379,38 @@ def test_next_cursor_is_null_when_only_someone_elses_private_answers_remain(
     assert page["next_cursor"] is None
 
 
-def test_pages_with_any_limit_skip_someone_elses_private_answers(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_pages_with_any_limit_skip_someone_elses_private_answers(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
     aapi.set_private(pw.a, pw.ids["a1"], True)
-    aapi.set_private(pw.c, pw.ids["c2"], True)
+    await force_private(auth_db, pw.ids["c2"])  # 나만 보는 답만 있는 c(배포 전 데이터)
     clock.set(pw.reveal)
     expected = [pw.ids["b1"], pw.ids["a2"]]
     for limit in (1, 2, 3, 50):
         assert listed_ids(aapi, pw.owner, pw.code, limit=limit) == expected, limit
-    # c는 자기 c2를 받는다(나만 보는 답 포함). a1은 없다. c는 공개 전에 모든 답을 나만 보기로
-    # 바꿨으므로 공개 후 참여자가 아니어서(#176 Q0-169f) 자기 답만 받는다.
+    # c는 자기 c2를 받는다(나만 보는 답 포함). a1은 없다. c는 나만 보는 답만 있어 참여자가
+    # 아니므로(12-15 #420) 자기 답만 받는다.
     assert listed_ids(aapi, pw.c, pw.code, limit=1) == [pw.ids["c2"]]
     # 다시 남기면 그다음 요청부터 참여자: 남의 남긴 답도 받는다(a1은 여전히 없다).
     aapi.set_private(pw.c, pw.ids["c2"], False)
     assert listed_ids(aapi, pw.c, pw.code, limit=1) == [pw.ids[n] for n in ("b1", "a2", "c2")]
 
 
-def test_the_season_owner_does_not_see_private_answers_even_with_no_answers_of_their_own(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_the_season_owner_does_not_see_private_answers_even_with_no_answers_of_their_own(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    for name in pw.order:
-        aapi.set_private(pw.authors[name], pw.ids[name], True)
+    for name in pw.order:  # 모두 나만 보는 답(배포 전 데이터. API로는 마지막 답이 409)
+        await force_private(auth_db, pw.ids[name])
     clock.set(pw.reveal)
     assert aapi.answers_ok(pw.owner, pw.code) == {"answers": [], "next_cursor": None}
     assert aapi.answers_ok(pw.stranger, pw.code) == {"answers": [], "next_cursor": None}
 
 
-def test_the_owners_own_private_answer_is_seen_only_by_the_owner(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_the_owners_own_private_answer_is_seen_only_by_the_owner(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
     mine = aapi.answer(pw.owner, pw.code, pw.q1, "주인의 답")
+    aapi.answer(pw.owner, pw.code, pw.q2, "주인의 둘째 답")
     aapi.set_private(pw.owner, mine["id"], True)
     clock.set(pw.reveal)
     assert mine["id"] in listed_ids(aapi, pw.owner, pw.code)
@@ -432,62 +438,102 @@ def test_before_reveal_the_author_lists_own_private_answers(
 # ================================================================ 참여자·요약
 
 
-def test_making_every_answer_private_keeps_the_author_a_participant_until_reveal(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+@pytest.mark.parametrize("when", ["before-1us", "at-reveal"], ids=["before-1us", "at-reveal"])
+async def test_making_the_last_visible_answer_private_is_409_and_the_author_stays_a_participant(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock, when: str
 ) -> None:
-    # #176(Q0-169f): 공개 전에는 참여자, 공개 시각부터 참여자가 아니다.
+    # 12-15 #420(전의 Q0-169f "공개 전 모두 나만 보기"를 덮음): a는 보이는 답 둘(a1, a2).
+    # 하나는 바뀌고 남은 하나는 공개 1µs 전에도 `409 last_visible_answer`, 아무것도 바뀌지 않는다.
+    clock.set(pw.reveal - ONE_US if when == "before-1us" else pw.reveal)
     count_before = aapi.invite(pw.code).json()["season"]["people_count"]
     aapi.set_private(pw.a, pw.ids["a1"], True)
-    aapi.set_private(pw.a, pw.ids["a2"], True)
-    assert aapi.invite(pw.code).json()["season"]["people_count"] == count_before
-    clock.set(pw.reveal - ONE_US)
+    s = aapi.summary_ok(pw.a, pw.code)
+    assert s["viewer"]["is_participant"] is True
+    assert s["season"]["people_count"] == count_before
+    for payload in ({"is_private": True}, {"is_private": True, "body": "숨기며 고침"}):
+        r = aapi.patch_answer(pw.a.token, pw.ids["a2"], payload)
+        assert_error(r, 409, LAST_VISIBLE)
+    row = await answer_row(auth_db, pw.ids["a2"])
+    assert row is not None
+    assert (row["body"], row["is_private"]) == (pw.bodies["a2"], False)
     s = aapi.summary_ok(pw.a, pw.code)
     assert s["viewer"]["is_participant"] is True
     assert s["summary"] is not None
     has_mine = {q["question_id"]: q["has_mine"] for q in s["summary"]["questions"]}
     assert has_mine == {pw.q1: True, pw.q2: True, pw.q_after: False}
-    clock.set(pw.reveal)
-    s = aapi.summary_ok(pw.a, pw.code)
-    assert s["viewer"]["is_participant"] is False
-    assert s["summary"] is None
-    assert s["season"]["people_count"] == count_before - 1
-    # 남의 남긴 답 본문을 읽지 않고, 공개 뒤 질문에 답할 수 없다.
-    bodies = {a["body"] for a in aapi.answers_all(pw.a, pw.code)}
-    assert bodies == {pw.bodies["a1"], pw.bodies["a2"]}
-    r = aapi.post_answer(pw.a.token, pw.code, {"question_id": pw.q_after, "body": "뒤 답"})
-    assert_error(r, 403, "not_participant")
+    assert s["season"]["people_count"] == count_before
+    # 고쳐 남기기(`body`만)는 마지막 보이는 답이어도 받는다.
+    patched(aapi.patch_answer(pw.a.token, pw.ids["a2"], {"body": "고쳐 남김"}))
 
 
-@pytest.mark.parametrize("revealed", [False, True], ids=["before-reveal", "after-reveal"])
-def test_a_private_only_participant_is_listed_and_counted_only_before_reveal(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock, revealed: bool
+@pytest.mark.parametrize(
+    "when", ["before-1us", "at-reveal", "after-1d"], ids=["before-1us", "at-reveal", "after-1d"]
+)
+async def test_a_private_only_account_is_neither_listed_nor_counted_before_or_after_reveal(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock, when: str
 ) -> None:
-    aapi.set_private(pw.c, pw.ids["c2"], True)
-    clock.set(pw.reveal if revealed else pw.reveal - ONE_US)
+    # 12-15 #420: 나만 보는 답만 있는 c(배포 전 데이터, DB로 준비)는 공개 전후 함께한 사람이 아니다.
+    await force_private(auth_db, pw.ids["c2"])
+    offsets = {"before-1us": -ONE_US, "at-reveal": timedelta(0), "after-1d": timedelta(days=1)}
+    clock.set(pw.reveal + offsets[when])
     for viewer in ("owner", "a", "b"):
         s = aapi.summary_ok(pw.people()[viewer], pw.code)
         assert s["summary"] is not None
         names = [p["nickname"] for p in s["summary"]["participants"]]
-        # 공개 전: 주인, a, b, c. 공개 후(#176): c는 보이는 답이 없어 빠진다.
-        assert (pw.c.nickname in names) is (not revealed), viewer
-        assert len(names) == (3 if revealed else 4)
-        assert s["season"]["people_count"] == len(names)
+        assert pw.c.nickname not in names, viewer
+        assert sorted(names) == sorted(str(p.nickname) for p in (pw.owner, pw.a, pw.b))
+        assert s["season"]["people_count"] == 3
+    assert aapi.invite(pw.code).json()["season"]["people_count"] == 3
     c_view = aapi.summary_ok(pw.c, pw.code)
-    assert c_view["viewer"]["is_participant"] is (not revealed)
-    if not revealed:
-        assert {q["question_id"]: q["has_mine"] for q in c_view["summary"]["questions"]}[pw.q2]
-    else:
-        assert c_view["summary"] is None
+    assert c_view["viewer"]["is_participant"] is False
+    assert c_view["summary"] is None
+    assert c_view["season"]["people_count"] == 3
+    # c는 공개 전후 자기 답(나만 보는 답)만 받는다.
+    got = aapi.answers_all(pw.c, pw.code)
+    assert ids_of(got) == [pw.ids["c2"]]
+    assert got[0]["is_private"] is True and got[0]["body"] == pw.bodies["c2"]
 
 
-def test_deleting_every_answer_including_private_ones_ends_participation(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_a_private_only_accounts_people_count_is_the_same_1us_before_and_at_reveal(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    aapi.set_private(pw.c, pw.ids["c2"], True)
+    await force_private(auth_db, pw.ids["c2"])
+    counts = []
+    for at in (pw.reveal - ONE_US, pw.reveal):
+        clock.set(at)
+        counts.append(aapi.invite(pw.code).json()["season"]["people_count"])
+        counts.append(aapi.summary_ok(pw.owner, pw.code)["season"]["people_count"])
+    assert counts == [3, 3, 3, 3]
+
+
+@pytest.mark.parametrize("when", ["before-1us", "at-reveal"], ids=["before-1us", "at-reveal"])
+async def test_a_private_only_account_that_shares_one_again_is_a_participant_from_the_next_request(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock, when: str
+) -> None:
+    await force_private(auth_db, pw.ids["c2"])
+    clock.set(pw.reveal - ONE_US if when == "before-1us" else pw.reveal)
+    assert aapi.summary_ok(pw.c, pw.code)["viewer"]["is_participant"] is False
+    aapi.set_private(pw.c, pw.ids["c2"], False)
+    s = aapi.summary_ok(pw.c, pw.code)
+    assert s["viewer"]["is_participant"] is True
+    assert s["summary"] is not None
+    assert pw.c.nickname in [p["nickname"] for p in s["summary"]["participants"]]
+    assert s["season"]["people_count"] == 4
+    assert aapi.invite(pw.code).json()["season"]["people_count"] == 4
+
+
+async def test_deleting_every_answer_of_a_private_only_account_keeps_it_out(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
+) -> None:
+    # 12-15 #420: 나만 보는 답만 있는 계정 B가 공개 전에 그 답을 모두 지우면(`204`) 그다음 요청에도
+    # `summary`가 `null`이고 `participants`·`people_count`에 없다.
+    await force_private(auth_db, pw.ids["c2"])
     clock.set(pw.reveal - ONE_US)
-    assert aapi.summary_ok(pw.c, pw.code)["summary"] is not None
+    s = aapi.summary_ok(pw.c, pw.code)
+    assert s["summary"] is None and s["viewer"]["is_participant"] is False
     r = aapi.delete_answer(pw.c.token, pw.ids["c2"])
     assert r.status_code == 204, r.text
+    assert await answer_row(auth_db, pw.ids["c2"]) is None
     s = aapi.summary_ok(pw.c, pw.code)
     assert s["summary"] is None
     assert s["viewer"]["is_participant"] is False
@@ -496,15 +542,21 @@ def test_deleting_every_answer_including_private_ones_ends_participation(
     assert aapi.answers_ok(pw.c, pw.code) == {"answers": [], "next_cursor": None}
     r = aapi.post_answer(pw.c.token, pw.code, {"question_id": pw.q_after, "body": "뒤"})
     assert_error(r, 403, "not_participant")
+    # 공개 후에 공개 전 질문에 하나를 남기면 그다음 요청부터 참여자다.
+    aapi.answer(pw.c, pw.code, pw.q1, "공개 뒤 처음 남김")
+    s = aapi.summary_ok(pw.c, pw.code)
+    assert s["viewer"]["is_participant"] is True and s["season"]["people_count"] == 4
 
 
-def test_after_reveal_a_private_only_account_can_delete_its_private_answer(
-    aapi: AnswerApi, pw: PrivateWorld, clock: FakeClock
+async def test_after_reveal_a_private_only_account_can_delete_its_private_answer(
+    aapi: AnswerApi, auth_db: Any, pw: PrivateWorld, clock: FakeClock
 ) -> None:
-    # 공개 전 모두 나만 보기 → 공개 후 참여자 아님. 나만 보는 답은 언제든 지운다(#176).
-    aapi.set_private(pw.c, pw.ids["c2"], True)
+    # 나만 보는 답만 있는 c(배포 전 데이터) → 공개 후 참여자 아님. 나만 보는 답은 언제든 지운다.
+    await force_private(auth_db, pw.ids["c2"])
     clock.set(pw.reveal)
     assert aapi.summary_ok(pw.c, pw.code)["summary"] is None
+    r = aapi.post_answer(pw.c.token, pw.code, {"question_id": pw.q_after, "body": "뒤 답"})
+    assert_error(r, 403, "not_participant")
     assert aapi.delete_answer(pw.c.token, pw.ids["c2"]).status_code == 204
     s = aapi.summary_ok(pw.c, pw.code)
     assert s["summary"] is None and s["season"]["people_count"] == 3

@@ -2,8 +2,10 @@
 
 - 대상: `reveal_at <= now`이고 `roster_fixed_at`이 `NULL`인 모든 시즌
   (주인 없는 시즌, `private` 포함).
-- 명단: 그 시즌의 공개 전 참여자(`created_at < reveal_at`인 답이 있는 계정)마다 행 하나,
-  `first_answered_at` = 남아 있는 그런 답 중 가장 이른 `created_at`. `roster_fixed_at = now`.
+- 명단: 그 시즌의 공개 전 참여자(`created_at < reveal_at`인 보이는 답이 있는 계정)마다 행 하나,
+  `first_answered_at` = 남아 있는 그런 보이는 답 중 가장 이른 `created_at`. `roster_fixed_at = now`.
+  보이는 답 = 보이는 질문(`state = 'visible'`)의 `is_private = false` 답(12-15 #420). 나만 보는 답,
+  보관·지운 질문의 답은 명단에도 시각에도 들지 않는다. 시즌 주인도 같다.
 - 경계, `batch_size`, naive 시계, 멱등, 한 시즌 DB 오류.
 
 행은 DB에 직접 넣는다(계약 밖에서 넣은 행). 시각은 실제 시스템 시각과 먼 값(2031)을 쓴다.
@@ -35,6 +37,7 @@ from tests.acceptance.support_reveal import (
     seed_season,
     seed_user,
 )
+from tests.acceptance.support_visible import LAST_VISIBLE, force_private, set_question_state
 
 NOW = JOB_T0
 HOUR = timedelta(hours=1)
@@ -279,7 +282,11 @@ async def test_first_answered_at_is_the_earliest_remaining_answer_not_the_first_
 async def test_accounts_that_deleted_all_answers_or_their_account_before_the_job_are_not_listed(
     dapi: Any, sessionmaker: Any, auth_db: Any
 ) -> None:
-    """공개 전에 답을 모두 지운 계정(`204`), 공개 뒤·고정 전에 계정을 지운 계정은 명단에 없다."""
+    """공개 전에 답을 모두 지운 계정(`204`), 공개 뒤·고정 전에 계정을 지운 계정은 명단에 없다.
+
+    12-15 #420: 마지막 보이는 답은 공개 전에도 지울 수 없다(`409`). 그래서 남은 하나는 DB로 나만
+    보는 답으로 둔 뒤 지운다(배포 전 데이터 흉내).
+    """
     from tests.acceptance.support import instant
 
     owner = dapi.person("작업주인")
@@ -294,13 +301,141 @@ async def test_accounts_that_deleted_all_answers_or_their_account_before_the_job
     dapi.answer(gone, code, q1, "떠날 답")
     first = dapi.answer(removed_answers, code, q1, "첫 답")
     second = dapi.answer(removed_answers, code, q2, "둘째 답")
-    for answer_id in (first["id"], second["id"]):
-        assert dapi.delete_answer(removed_answers.token, answer_id).status_code == 204
+    assert dapi.delete_answer(removed_answers.token, first["id"]).status_code == 204
+    last = dapi.delete_answer(removed_answers.token, second["id"])
+    assert (last.status_code, last.json()) == (409, {"error": LAST_VISIBLE}), last.text
+    await force_private(auth_db, second["id"])
+    assert dapi.delete_answer(removed_answers.token, second["id"]).status_code == 204
     dapi.clock.set(reveal + HOUR)
     dapi.delete_me(gone)
     await run(sessionmaker, reveal + 2 * HOUR)
     sid = uuid.UUID(season["id"])
     assert await roster(auth_db) == {(sid, uuid.UUID(stays.user_id), instant(kept["created_at"]))}
+
+
+# ---------------------------------------------------------------- 보이는 답만 (12-15 #420)
+
+
+async def test_an_account_with_only_private_answers_before_reveal_is_not_on_the_roster(
+    auth_db: Any, sessionmaker: Any
+) -> None:
+    owner = await seed_user(auth_db)
+    hidden = await seed_user(auth_db)
+    shown = await seed_user(auth_db)
+    s = await seed_season(auth_db, reveal_at=NOW - HOUR, owner=owner)
+    r = s.reveal_at
+    await seed_answer(auth_db, s.q_before, hidden, r - DAY, is_private=True)
+    await seed_answer(auth_db, s.q_before2, hidden, r - US, is_private=True)
+    await seed_answer(auth_db, s.q_before, shown, r - US)
+    result = await run(sessionmaker, NOW)
+    assert (result.seasons_fixed, result.roster_rows) == (1, 1)
+    assert await roster(auth_db) == {(s.id, shown, r - US)}
+
+
+async def test_a_season_owner_with_only_private_answers_is_not_on_the_roster(
+    auth_db: Any, sessionmaker: Any
+) -> None:
+    owner = await seed_user(auth_db)
+    guest = await seed_user(auth_db)
+    s = await seed_season(auth_db, reveal_at=NOW - HOUR, owner=owner)
+    await seed_answer(auth_db, s.q_before, owner, s.reveal_at - DAY, is_private=True)
+    await seed_answer(auth_db, s.q_before, guest, s.reveal_at - HOUR)
+    await run(sessionmaker, NOW)
+    assert await roster_users(auth_db, s.id) == {guest}
+
+
+@pytest.mark.parametrize("state", ["archived", "deleted"])
+async def test_an_account_with_pre_reveal_answers_only_on_hidden_questions_is_not_on_the_roster(
+    auth_db: Any, sessionmaker: Any, state: str
+) -> None:
+    owner = await seed_user(auth_db)
+    only_hidden = await seed_user(auth_db)
+    shown = await seed_user(auth_db)
+    s = await seed_season(auth_db, reveal_at=NOW - HOUR, owner=owner)
+    r = s.reveal_at
+    await seed_answer(auth_db, s.q_before2, only_hidden, r - DAY)
+    await seed_answer(auth_db, s.q_before2, shown, r - 2 * DAY)  # 이 시각은 들지 않는다
+    await seed_answer(auth_db, s.q_before, shown, r - HOUR)
+    await set_question_state(auth_db, str(s.q_before2), state)
+    result = await run(sessionmaker, NOW)
+    assert result.roster_rows == 1
+    assert await roster(auth_db) == {(s.id, shown, r - HOUR)}
+
+
+async def test_first_answered_at_is_the_earliest_visible_answer_not_an_earlier_private_one(
+    auth_db: Any, sessionmaker: Any
+) -> None:
+    owner = await seed_user(auth_db)
+    a = await seed_user(auth_db)
+    s = await seed_season(auth_db, reveal_at=NOW - HOUR, owner=owner)
+    r = s.reveal_at
+    await seed_answer(auth_db, s.q_before, a, r - 3 * DAY, is_private=True)
+    await seed_answer(auth_db, s.q_before2, a, r - US)
+    await run(sessionmaker, NOW)
+    assert await roster(auth_db) == {(s.id, a, r - US)}
+
+
+async def test_a_visible_answer_at_reveal_at_does_not_list_an_account_whose_earlier_one_is_private(
+    auth_db: Any, sessionmaker: Any
+) -> None:
+    owner = await seed_user(auth_db)
+    a = await seed_user(auth_db)
+    s = await seed_season(auth_db, reveal_at=NOW - HOUR, owner=owner)
+    r = s.reveal_at
+    await seed_answer(auth_db, s.q_before, a, r - DAY, is_private=True)
+    await seed_answer(auth_db, s.q_after, a, r)
+    result = await run(sessionmaker, NOW)
+    assert (result.seasons_fixed, result.roster_rows) == (1, 0)
+
+
+async def test_sharing_again_before_the_roster_is_fixed_puts_the_account_on_it(
+    dapi: Any, sessionmaker: Any, auth_db: Any
+) -> None:
+    """나만 보는 답만 있는 계정(DB로 준비)이 고정 전에 다시 남기면(`200`) 명단에 있다. 시각은 그
+    답의 `created_at`(다시 남긴 시각이 아니다)."""
+    from tests.acceptance.support import instant
+
+    owner = dapi.person("다시주인")
+    back = dapi.person("다시손님")
+    season = dapi.new_season(owner, ["공개 전 질문"])
+    code = season["invite_code"]
+    q1 = season["questions"][0]["id"]
+    reveal = instant(season["reveal_at"])
+    answer = dapi.answer(back, code, q1, "숨긴 답")
+    await force_private(auth_db, answer["id"])
+    dapi.clock.set(reveal - US)
+    r = dapi.patch_answer(back.token, answer["id"], {"is_private": False})
+    assert r.status_code == 200, r.text
+    await run(sessionmaker, reveal + HOUR)
+    sid = uuid.UUID(season["id"])
+    assert await roster(auth_db) == {(sid, uuid.UUID(back.user_id), instant(answer["created_at"]))}
+
+
+async def test_sharing_again_after_the_roster_is_fixed_does_not_change_it(
+    dapi: Any, sessionmaker: Any, auth_db: Any
+) -> None:
+    from tests.acceptance.support import instant
+
+    owner = dapi.person("뒤주인")
+    stays = dapi.person("뒤남는")
+    back = dapi.person("뒤손님")
+    season = dapi.new_season(owner, ["공개 전 질문"])
+    code = season["invite_code"]
+    q1 = season["questions"][0]["id"]
+    reveal = instant(season["reveal_at"])
+    kept = dapi.answer(stays, code, q1, "남는 답")
+    answer = dapi.answer(back, code, q1, "숨긴 답")
+    await force_private(auth_db, answer["id"])
+    await run(sessionmaker, reveal)
+    sid = uuid.UUID(season["id"])
+    expected = {(sid, uuid.UUID(stays.user_id), instant(kept["created_at"]))}
+    assert await roster(auth_db) == expected
+    dapi.clock.set(reveal + HOUR)
+    r = dapi.patch_answer(back.token, answer["id"], {"is_private": False})
+    assert r.status_code == 200, r.text
+    await run(sessionmaker, reveal + 2 * HOUR)
+    assert await roster(auth_db) == expected
+    assert await fixed_at(auth_db) == {sid: reveal}
 
 
 # ---------------------------------------------------------------- batch_size

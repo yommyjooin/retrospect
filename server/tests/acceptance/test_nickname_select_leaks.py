@@ -57,6 +57,7 @@ from tests.acceptance.support_icons import (
     icons_do_not_contain_each_other,
 )
 from tests.acceptance.support_snapshot import SavedWorld, WorldKit, save_world
+from tests.acceptance.support_visible import force_private
 
 # 역할별 아이콘. 모두 모자·장신구가 있고(색이 비교 키에 든다) `outfit_color`는 7이 아니다.
 WORLD_ICONS = {
@@ -170,6 +171,8 @@ async def build_nick_world(
     api.answer(p2, code, qs[1], body())
     clock.advance(timedelta(seconds=1))
     gone = api.answer(former, code, qs[1], body())
+    # 하나뿐인 보이는 답은 지울 수 없어(12-15 #420) 나만 보는 답으로 바꾼 뒤(DB) 지운다.
+    await force_private(engine, gone["id"])
     assert api.delete_answer(former.token, gone["id"]).status_code == 204
     clock.advance(timedelta(seconds=1))
     api.answer(stranger, other["invite_code"], other["questions"][0]["id"], body())

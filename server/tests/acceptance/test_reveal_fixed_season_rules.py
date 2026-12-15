@@ -12,6 +12,9 @@
 
 12-10 대표 결정 A: 답 작성·고치기·지우기는 고정 뒤에도 받는다(`question_closed`·`answer_locked`는
 없다, #181). 고정 뒤의 쓰기는 명단 행과 `roster_fixed_at`을 바꾸지 않는다.
+12-15 #420: 마지막 보이는 답의 나만 보기·`DELETE`는 공개 여부·고정과 상관없이
+`409 last_visible_answer`다. 그래서 고정된 시즌에서 공개 시각 전에 마지막 보이는 답의 `DELETE`도
+`409`이고, 고정되지 않은 대조 시즌도 같은 결과다(12-10 "공개 시각 전이면 지울 수 있다"는 덮였다).
 """
 
 from __future__ import annotations
@@ -39,6 +42,7 @@ from tests.acceptance.support_reveal import (
     roster,
     roster_users,
 )
+from tests.acceptance.support_visible import LAST_VISIBLE, force_private
 
 HOUR = timedelta(hours=1)
 DAY = timedelta(days=1)
@@ -198,21 +202,42 @@ async def test_editing_an_answer_of_a_fixed_season_is_taken_and_the_roster_stays
     assert ok.status_code == 200, ok.text
 
 
-async def test_deleting_an_answer_of_a_fixed_season_is_taken_and_the_account_stays_on_the_roster(
+async def test_deleting_the_last_visible_answer_of_a_fixed_season_before_reveal_at_is_409(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # 12-15 #420(T6): 고정됐어도, 고정되지 않았어도 공개 시각 전 마지막 보이는 답은 지우지 못한다.
+    p = await make_pair(aapi, auth_db)
+    await fill_roster_from_answers(auth_db, p.fixed["id"])
+    assert aapi.clock() < instant(p.fixed["reveal_at"])
+    before = await fixed_state(auth_db)
+    for season in (p.fixed, p.open):
+        count = await answer_count(auth_db, season["id"])
+        for person, answers in ((p.guest, p.guest_answer), (p.owner, p.owner_answer)):
+            mine = answers[season["id"]]["id"]
+            assert_error(aapi.delete_answer(person.token, mine), 409, LAST_VISIBLE)
+            r = aapi.patch_answer(person.token, mine, {"is_private": True})
+            assert_error(r, 409, LAST_VISIBLE)
+        assert await answer_count(auth_db, season["id"]) == count
+    assert await fixed_state(auth_db) == before
+
+
+async def test_deleting_one_of_two_answers_of_a_fixed_season_is_taken_and_the_roster_stays(
     aapi: AnswerApi, auth_db: Any
 ) -> None:
     p = await make_pair(aapi, auth_db)
     await fill_roster_from_answers(auth_db, p.fixed["id"])
+    # 고정된 시즌은 공개로 보므로 참여자는 공개 뒤 질문에 둘째 답을 남길 수 있다.
+    second = aapi.answer(p.guest, p.fixed["invite_code"], q(p.fixed, 1), "공개 뒤 둘째")
     before = await fixed_state(auth_db)
     count = await answer_count(auth_db, p.fixed["id"])
     r = aapi.delete_answer(p.guest.token, p.guest_answer[p.fixed["id"]]["id"])
     assert r.status_code == 204, r.text
     assert await answer_count(auth_db, p.fixed["id"]) == count - 1
-    # 그 시즌의 자기 답을 모두 지웠어도 고정 뒤에 지웠으니 명단에 남는다.
+    # 명단에 든 공개 전 답을 고정 뒤에 지웠어도 명단에 남는다.
     assert uuid.UUID(p.guest.user_id) in await roster_users(auth_db, uuid.UUID(p.fixed["id"]))
     assert await fixed_state(auth_db) == before
-    ok = aapi.delete_answer(p.guest.token, p.guest_answer[p.open["id"]]["id"])
-    assert ok.status_code == 204, ok.text
+    # 남은 답은 마지막 보이는 답이다.
+    assert_error(aapi.delete_answer(p.guest.token, second["id"]), 409, LAST_VISIBLE)
 
 
 # ---------------------------------------------------------------- 답 목록
@@ -310,13 +335,16 @@ async def test_deleting_an_answer_waits_for_its_season_row_lock(
 ) -> None:
     """`answers.md` `DELETE`: PATCH와 같은 시즌 잠금 아래에서 지운다."""
     p = await make_pair(aapi, auth_db)
+    extra = aapi.person(f"잠금손{uuid.uuid4().hex[:5]}")
     for season in (p.fixed, p.open):
+        # 지워지는 답: 나만 보는 답(DB로 준비). 마지막 보이는 답 규칙(12-15 #420)에 걸리지 않는다.
+        mine = aapi.answer(extra, season["invite_code"], q(season, 0), "잠금 뒤 지울 답")
+        await force_private(auth_db, mine["id"])
         count = await answer_count(auth_db, season["id"])
-        mine = p.guest_answer[season["id"]]
         r = await assert_waits_for_the_season_row(
             auth_db,
             season["id"],
-            partial(aapi.delete_answer, p.guest.token, mine["id"]),
+            partial(aapi.delete_answer, extra.token, mine["id"]),
         )
         assert r.status_code == 204, r.text
         assert await answer_count(auth_db, season["id"]) == count - 1
@@ -404,9 +432,13 @@ async def test_writes_after_a_job_with_a_clock_ahead_fixed_the_season_leave_its_
     tag = uuid.uuid4().hex[:5]
     owner = aapi.person(f"앞주{tag}")
     guest = aapi.person(f"앞손{tag}")
-    season = aapi.new_season(owner, ["공개 전 질문"], reveal_at=aapi.clock() + 2 * HOUR)
+    season = aapi.new_season(
+        owner, ["공개 전 질문", "공개 전 둘째"], reveal_at=aapi.clock() + 2 * HOUR
+    )
     code = season["invite_code"]
     mine = aapi.answer(guest, code, q(season, 0), "공개 전 답")
+    aapi.clock.advance(timedelta(seconds=1))
+    other = aapi.answer(guest, code, q(season, 1), "공개 전 둘째 답")
     reveal = instant(season["reveal_at"])
     result = await reveal_module().run_reveal(sessionmaker, lambda: reveal)
     assert result.seasons_fixed == 1
@@ -415,6 +447,7 @@ async def test_writes_after_a_job_with_a_clock_ahead_fixed_the_season_leave_its_
     assert {(r[1], r[2]) for r in before[0] if r[0] == sid} == {
         (uuid.UUID(guest.user_id), instant(mine["created_at"]))
     }
+    assert instant(mine["created_at"]) < instant(other["created_at"])
     assert before[1][sid] == reveal
     aapi.clock.set(reveal - timedelta(seconds=1))  # API 시계는 작업보다 1초 늦다
     # 고정 뒤 `clock() < reveal_at`에 남긴 공개 전 질문 답: 받지만 명단에는 없다(받아들인 틈).
@@ -428,7 +461,10 @@ async def test_writes_after_a_job_with_a_clock_ahead_fixed_the_season_leave_its_
     assert await fixed_state(auth_db) == before
     deleted = aapi.delete_answer(guest.token, mine["id"])
     assert deleted.status_code == 204, deleted.text
-    # 고정 뒤에 지운 답의 계정은 명단에 남는다.
+    # 고정 뒤에 명단의 답을 지운 계정은 명단에 남는다(first_answered_at도 그대로).
+    assert await fixed_state(auth_db) == before
+    # 남은 하나는 마지막 보이는 답: 고정된 시즌에서 공개 시각 전에도 `409`(12-15 #420).
+    assert_error(aapi.delete_answer(guest.token, other["id"]), 409, LAST_VISIBLE)
     assert await fixed_state(auth_db) == before
     # API는 이 시즌을 공개로 본다.
     assert_error(
@@ -437,4 +473,5 @@ async def test_writes_after_a_job_with_a_clock_ahead_fixed_the_season_leave_its_
         "season_revealed",
     )
     listed = aapi.answers_all(newcomer, code)
-    assert [a["body"] for a in listed] == ["늦음"]
+    # 손님의 남은 보이는 답(지울 수 없었다)과 늦은 답. `created_at` 오름차순.
+    assert [a["body"] for a in listed] == ["공개 전 둘째 답", "늦음"]

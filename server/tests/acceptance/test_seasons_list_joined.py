@@ -2,9 +2,11 @@
 `contracts/answers.md` "페이지 나누기"·"쿼리 수", `contracts/reveal-job.md`(고정된 시즌은 공개),
 seasons 계약 "지운 시즌".
 
-- 목록에 드는 시즌: 지운 시즌이 아니고, 내가 주인이거나 내 답(`Answer.user_id`)이 하나 이상 있는
-  시즌. 나만 보기 답도 센다. 주인 없는 시즌도 든다. 링크만 열어 본 시즌, 남의 시즌, 답을 모두
-  지운 시즌은 없다. 한 시즌은 한 번만(주인이면서 답한 시즌은 `OwnedSeasonItem` 하나).
+- 목록에 드는 시즌: 지운 시즌이 아니고, 내가 주인이거나 내 보이는 답(보이는 질문에 달린
+  `is_private = false` 답, answers 계약 용어)이 하나 이상 있는 시즌. 공개 전후 같다(12-15 #420.
+  전에는 나만 보는 답도 셌다). 나만 보는 답만 있는 시즌, 보관한 질문·지운 질문에만 답이 있는
+  시즌은 없다. 주인 없는 시즌도 든다. 링크만 열어 본 시즌, 남의 시즌, 답을 모두 지운 시즌은 없다.
+  한 시즌은 한 번만(주인이면서 답한 시즌은 `OwnedSeasonItem` 하나).
 - 정렬: 시즌 `created_at` 내림차순, 같으면 시즌 `id` 문자열 오름차순. 두 종류를 섞어 한 순서.
 - `OwnedSeasonItem` = `SeasonDetail` 키 + `is_owner: true` + `stage`.
   `JoinedSeasonItem` = 정확히 `invite_code`·`title`·`object_type`·`reveal_at`·`stage`·
@@ -49,7 +51,12 @@ from tests.acceptance.support_answers import AFTER, BEFORE, ONE_US, AnswerApi, P
 from tests.acceptance.support_delete import DeleteApi, season_row
 from tests.acceptance.support_lists import count_queries, insert_answers, marker
 from tests.acceptance.support_reveal import mark_fixed
-from tests.acceptance.support_visible import set_deleted_at
+from tests.acceptance.support_visible import (
+    LAST_VISIBLE,
+    force_private,
+    set_deleted_at,
+    set_question_state,
+)
 
 SEC = timedelta(seconds=1)
 DAY = timedelta(days=1)
@@ -208,12 +215,26 @@ def test_a_season_i_only_opened_by_link_is_not_listed(
     assert codes(listing(aapi, j.me)) == [j.code]  # 대조군: 답한 계정에게는 나온다
 
 
-def test_a_season_whose_answers_i_all_deleted_is_not_listed(aapi: AnswerApi) -> None:
+def test_deleting_my_last_visible_answer_is_refused_so_the_season_stays_listed(
+    aapi: AnswerApi,
+) -> None:
+    # 12-15 #420: 링크 시즌의 마지막 보이는 답은 공개 전에도 지울 수 없다.
     j = build_joined(aapi)
     second = aapi.answer(j.me, j.code, j.season["questions"][1]["id"], marker("x"))
     assert aapi.delete_answer(j.me.token, j.my_answer_id).status_code == 204
     assert codes(listing(aapi, j.me)) == [j.code], "답이 하나라도 남으면 나온다"
-    assert aapi.delete_answer(j.me.token, second["id"]).status_code == 204
+    r = aapi.delete_answer(j.me.token, second["id"])
+    assert (r.status_code, r.json()) == (409, {"error": LAST_VISIBLE}), r.text
+    assert codes(listing(aapi, j.me)) == [j.code]
+
+
+async def test_a_season_whose_answers_i_all_deleted_is_not_listed(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
+    # 답을 모두 지우는 길: 나만 보는 답만 있는 계정(배포 전 데이터, DB로 준비)이 그 답을 지운다.
+    j = build_joined(aapi)
+    await force_private(auth_db, j.my_answer_id)
+    assert aapi.delete_answer(j.me.token, j.my_answer_id).status_code == 204
     assert aapi.seasons_page(j.me.token) == {"seasons": [], "next_cursor": None}
     assert codes(listing(aapi, j.p2)) == [j.code]  # 남의 답은 그대로
 
@@ -227,22 +248,65 @@ def test_another_accounts_season_is_not_listed_even_if_others_answered_it(
     assert [(s["invite_code"], s["is_owner"]) for s in items] == [(mine["invite_code"], True)]
 
 
-@pytest.mark.parametrize(
-    "when",
-    [pytest.param(None, id="before-reveal"), pytest.param(DAY, id="after-reveal")],
-)
-def test_a_season_where_i_have_only_a_private_answer_is_listed(
-    aapi: AnswerApi, clock: FakeClock, when: timedelta | None
+LIST_TIMES = [
+    pytest.param(None, id="now-before-reveal"),
+    pytest.param(-ONE_US, id="1us-before-reveal"),
+    pytest.param(timedelta(0), id="at-reveal"),
+    pytest.param(DAY, id="after-reveal"),
+]
+
+
+@pytest.mark.parametrize("when", LIST_TIMES)
+async def test_a_season_where_i_have_only_a_private_answer_is_not_listed(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, when: timedelta | None
 ) -> None:
+    # 12-15 #420(T7): 나만 보는 답만 있는 시즌(배포 전 데이터, DB로 준비)은 공개 전후 들지 않는다.
     j = build_joined(aapi)
-    aapi.set_private(j.me, j.my_answer_id, True)
+    r = aapi.patch_answer(j.me.token, j.my_answer_id, {"is_private": True})
+    assert (r.status_code, r.json()) == (409, {"error": LAST_VISIBLE}), r.text
+    await force_private(auth_db, j.my_answer_id)
     if when is not None:
         clock.set(j.reveal + when)
         aapi.relogin(j.me)
+        aapi.relogin(j.p2)
+    assert aapi.seasons_page(j.me.token) == {"seasons": [], "next_cursor": None}
+    assert codes(listing(aapi, j.p2)) == [j.code]  # 대조군: 보이는 답이 있는 계정에게는 나온다
+
+
+@pytest.mark.parametrize("when", LIST_TIMES)
+async def test_sharing_my_private_answer_again_lists_the_season_from_the_next_request(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, when: timedelta | None
+) -> None:
+    j = build_joined(aapi)
+    await force_private(auth_db, j.my_answer_id)
+    if when is not None:
+        clock.set(j.reveal + when)
+        aapi.relogin(j.me)
+    assert listing(aapi, j.me) == []
+    aapi.set_private(j.me, j.my_answer_id, False)
     [item] = listing(aapi, j.me)
     assert item["invite_code"] == j.code
     assert item["is_owner"] is False
-    assert item["stage"] == ("before_reveal" if when is None else "revealed")
+    revealed = when is not None and when >= timedelta(0)
+    assert item["stage"] == ("revealed" if revealed else "before_reveal")
+
+
+@pytest.mark.parametrize("state", ["archived", "deleted"], ids=["archived", "deleted"])
+@pytest.mark.parametrize("when", LIST_TIMES)
+async def test_a_season_where_my_answers_are_only_on_hidden_questions_is_not_listed(
+    aapi: AnswerApi, auth_db: Any, clock: FakeClock, when: timedelta | None, state: str
+) -> None:
+    # 보관한 질문·지운 질문의 답은 보이는 답이 아니다. API로는 마지막 보이는 답이 달린 질문을
+    # 보관할 수 없으므로 질문 상태를 DB로 바꾼다.
+    j = build_joined(aapi)
+    await set_question_state(auth_db, j.season["questions"][0]["id"], state)
+    if when is not None:
+        clock.set(j.reveal + when)
+        aapi.relogin(j.me)
+    assert aapi.seasons_page(j.me.token) == {"seasons": [], "next_cursor": None}
+    # 대조군: 보이는 질문에 남기면 나온다.
+    aapi.answer(j.me, j.code, j.season["questions"][1]["id"], marker("보이는"))
+    assert codes(listing(aapi, j.me)) == [j.code]
 
 
 async def test_an_ownerless_season_i_answered_is_listed_as_a_joined_item(
@@ -753,7 +817,10 @@ def test_the_list_is_my_owned_and_answered_seasons_minus_deleted_ones_for_any_ar
             (sid, code, created, plan)
             for sid, code, created, plan in seeded
             if not plan.deleted
-            and (plan.owner == "me" or any(who == "me" for _, who, _ in plan.answers))
+            and (
+                plan.owner == "me"
+                or any(who == "me" and not private for _, who, private in plan.answers)
+            )
         ]
         want.sort(key=lambda x: (-x[2].timestamp(), str(x[0])))
         got = listing(aapi, me, limit=limit)

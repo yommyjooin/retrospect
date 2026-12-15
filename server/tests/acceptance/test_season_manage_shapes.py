@@ -9,7 +9,7 @@
   `archived`, `has_answers`(답 행이 하나라도, 나만 보는 답 포함).
 - `InviteSeason`: `closed`. `questions`는 보이는 질문만(보관·지운 질문은 `id`도 없다).
 - 시즌 요약: `season.questions`·`summary.questions`는 보이는 질문만. 참여자·함께한 사람은 보이는 답
-  정의로(공개 후 보관한 질문에만 답이 있는 계정은 참여자가 아니다. 공개 전은 답 행으로).
+  정의로(보관한 질문에만 답이 있는 계정은 공개 전후 모두 참여자가 아니다, 12-15 #420).
 - 답 목록: 보이는 질문의 답만(보는 계정의 답도). `question_id`가 보관·지운 질문이면 `400
   invalid_question`.
   보관·지운 질문의 답 본문은 이 요청의 어느 SELECT 결과 행에도 없다.
@@ -51,6 +51,7 @@ from tests.acceptance.support_season_manage import (
     detail_ok,
     make_mw,
 )
+from tests.acceptance.support_visible import force_private
 
 
 @pytest.fixture
@@ -151,28 +152,31 @@ def test_others_answered_is_false_with_only_the_owners_answers(aapi: AnswerApi) 
     assert detail_of(aapi, w)["others_answered"] is False
 
 
-def test_others_answered_is_true_with_another_accounts_answer_and_false_after_it_is_deleted(
-    aapi: AnswerApi,
+async def test_others_answered_is_true_with_another_accounts_answer_and_false_after_it_is_deleted(
+    aapi: AnswerApi, auth_db: Any
 ) -> None:
     w = make_mw(aapi)
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "손님 답")
     assert detail_of(aapi, w)["others_answered"] is True
+    await force_private(auth_db, a["id"])  # 하나뿐인 보이는 답은 지울 수 없다(12-15 #420)
     assert aapi.delete_answer(g.token, a["id"]).status_code == 204
     assert detail_of(aapi, w)["others_answered"] is False
 
 
-def test_others_answered_counts_another_accounts_private_answer(aapi: AnswerApi) -> None:
+async def test_others_answered_counts_another_accounts_private_answer(
+    aapi: AnswerApi, auth_db: Any
+) -> None:
     w = make_mw(aapi)
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "손님 답")
-    aapi.set_private(g, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     assert detail_of(aapi, w)["others_answered"] is True
 
 
 @pytest.mark.parametrize("action", ["archive", "delete"])
-def test_others_answered_counts_answers_on_archived_and_deleted_questions(
-    m: Manage, aapi: AnswerApi, action: str
+async def test_others_answered_counts_answers_on_archived_and_deleted_questions(
+    m: Manage, aapi: AnswerApi, auth_db: Any, action: str
 ) -> None:
     w = make_mw(aapi)
     g = guest(aapi)
@@ -181,6 +185,7 @@ def test_others_answered_counts_answers_on_archived_and_deleted_questions(
     detail_ok(m.hide_question(action, w.owner.token, w.id, w.q(1)))
     # 손님이 보이는 질문의 답을 지워도 숨긴 질문의 답 행이 남는다(공개 전).
     first = next(a for a in aapi.answers_all(g, w.code) if a["question_id"] == w.q(0))
+    await force_private(auth_db, first["id"])  # 남은 보이는 답이라 API로는 409(12-15 #420)
     assert aapi.delete_answer(g.token, first["id"]).status_code == 204
     assert detail_of(aapi, w)["others_answered"] is True
 
@@ -188,13 +193,13 @@ def test_others_answered_counts_answers_on_archived_and_deleted_questions(
 # ---------------------------------------------------------------- questions: archived, has_answers
 
 
-def test_has_answers_is_true_once_any_answer_row_exists_including_a_private_one(
-    aapi: AnswerApi,
+async def test_has_answers_is_true_once_any_answer_row_exists_including_a_private_one(
+    aapi: AnswerApi, auth_db: Any
 ) -> None:
     w = make_mw(aapi)
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(1), "답")
-    aapi.set_private(g, a["id"], True)
+    await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     qs = detail_of(aapi, w)["questions"]
     assert [q["has_answers"] for q in qs] == [False, True, False, False]
     aapi.answer(w.owner, w.code, w.q(2), "주인 답")
@@ -364,33 +369,54 @@ def test_invalid_question_for_a_hidden_question_comes_before_the_body_check(
 # ---------------------------------------------------------------- 참여자(공개 후 보이는 답)
 
 
-def _account_with_answers_only_on_an_archived_question(m: Manage, aapi: AnswerApi, w: MW) -> Any:
-    """공개 전에 A·B에 답한 뒤 B를 보관하고(A가 남아 통과), A 답을 지운 계정."""
+async def _account_with_answers_only_on_an_archived_question(
+    m: Manage, aapi: AnswerApi, w: MW, engine: Any
+) -> Any:
+    """공개 전에 A·B에 답한 뒤 B를 보관하고(A가 남아 통과), A 답을 지운 계정.
+
+    A 답은 이제 마지막 보이는 답이라 API로는 지울 수 없다(12-15 #420). DB로 나만 보는 답으로 둔 뒤
+    지운다(배포 전 데이터 흉내).
+    """
     x = guest(aapi, "엑스")
     a = aapi.answer(x, w.code, w.q(0), "지울 답")
     aapi.answer(x, w.code, w.q(1), "보관될 질문의 답")
     detail_ok(m.archive(w.owner.token, w.id, w.q(1)))
+    assert_error(aapi.delete_answer(x.token, a["id"]), 409, "last_visible_answer")
+    await force_private(engine, a["id"])
     assert aapi.delete_answer(x.token, a["id"]).status_code == 204
     return x
 
 
-def test_before_reveal_an_account_with_answers_only_on_archived_questions_is_a_participant(
-    m: Manage, aapi: AnswerApi, clock: FakeClock
+@pytest.mark.parametrize(
+    "delta",
+    [
+        pytest.param(-timedelta(days=1), id="1d-before"),
+        pytest.param(-timedelta(microseconds=1), id="1us-before"),
+    ],
+)
+async def test_before_reveal_an_account_answering_only_archived_questions_is_not_a_participant(
+    m: Manage, aapi: AnswerApi, auth_db: Any, clock: FakeClock, delta: timedelta
 ) -> None:
+    # 12-15 #420(d): 보관한 질문의 답은 보이는 답이 아니다. 공개 전에도 참여자가 아니고 수에 없다.
     w = make_mw(aapi)
-    x = _account_with_answers_only_on_an_archived_question(m, aapi, w)
-    clock.set(w.reveal_at - timedelta(microseconds=1))
+    x = await _account_with_answers_only_on_an_archived_question(m, aapi, w, auth_db)
+    clock.set(w.reveal_at + delta)
     x = aapi.relogin(x)
     body = aapi.summary_ok(x, w.code)
-    assert body["viewer"]["is_participant"] is True
-    assert body["season"]["people_count"] == 2  # 주인(닉네임 있음) + X
+    assert body["viewer"]["is_participant"] is False
+    assert body["summary"] is None
+    assert body["season"]["people_count"] == 1  # 주인(닉네임 있음)만
+    assert aapi.invite(w.code).json()["season"]["people_count"] == 1
+    owner = aapi.relogin(w.owner)
+    names = [p["nickname"] for p in aapi.summary_ok(owner, w.code)["summary"]["participants"]]
+    assert x.nickname not in names
 
 
-def test_after_reveal_an_account_with_answers_only_on_archived_questions_is_not_a_participant(
-    m: Manage, aapi: AnswerApi, clock: FakeClock
+async def test_after_reveal_an_account_with_answers_only_on_archived_questions_is_not_a_participant(
+    m: Manage, aapi: AnswerApi, auth_db: Any, clock: FakeClock
 ) -> None:
     w = make_mw(aapi)
-    x = _account_with_answers_only_on_an_archived_question(m, aapi, w)
+    x = await _account_with_answers_only_on_an_archived_question(m, aapi, w, auth_db)
     clock.set(w.reveal_at)
     x = aapi.relogin(x)
     body = aapi.summary_ok(x, w.code)
