@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #281), 2026-12-11. #360(질문 상태·닫힌 시즌) 더함 2026-12-15. #385(닫힌 시즌 나만 보는 답 저장·질문 보관 거절) 더함 2026-12-15. 상태: #281·#360 몫 구현됨, `closed-save.e2e.ts`(#385)는 구현 전(실패가 정상).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #281), 2026-12-11. #360(질문 상태·닫힌 시즌) 더함 2026-12-15. #385(닫힌 시즌 나만 보는 답 저장·질문 보관 거절) 더함 2026-12-15. 상태: #281·#360·#385 몫 구현됨(#385 `closed-save.e2e.ts`는 ba1b29a).
 
 # 인수 테스트: 다이어리(`/diary`, 12/25 몫)
 
@@ -21,7 +21,7 @@
 
 - `PW_CHROMIUM_PATH`, `PW_PORT`는 흐름 04 README와 같다. 구현이 없으면 테스트마다 기다림 한도까지 기다린다. `--max-failures`로 줄인다.
 - `playwright.config.ts`의 `acceptance/**/*.e2e.ts`가 이 폴더를 줍는다. 설정은 고치지 않았다.
-- CI 목록(`.github/workflows/ci.yml` web-e2e의 `playwright test --list` 검사, `tests/rules/ci-steps.test.ts`)에 이 폴더 여섯 파일(`entry`, `list`, `actions`, `refusals`, `principles`, #360 `question-state`)이 들어 있다. #385 `closed-save`는 아직 없다(frontend-dev가 더한다).
+- CI 목록(`.github/workflows/ci.yml` web-e2e의 `playwright test --list` 검사, `tests/rules/ci-steps.test.ts`)에 이 폴더 일곱 파일(`entry`, `list`, `actions`, `refusals`, `principles`, #360 `question-state`, #385 `closed-save`)이 들어 있다.
 
 ## 테스트 방식
 
