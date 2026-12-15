@@ -496,7 +496,11 @@
 			if (action.kind !== 'make_private') await (await drafts()).discard({ code: season.code, questionId: writer.question.id });
 			myAnswers = upsertAnswer(myAnswers, res.answer);
 			backToYard();
-			if (!newcomer) notice(doneNotice(action.kind));
+			// 연출을 아직 안 본 함께한 사람은 들어올 때 이미 연출이 열려 있다: 토스트는 연출을 닫을 때(번호 경로와 같다)
+			if (!newcomer) {
+				if (firstReveal) heldNotice = doneNotice(action.kind);
+				else notice(doneNotice(action.kind));
+			}
 			if (sparklesMe(action.kind)) meSparkle += 1;
 			await refreshViewer(season.code, true);
 			if (newcomer) {
