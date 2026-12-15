@@ -1,4 +1,5 @@
 """계약: `docs/architecture/contracts/answers.md` "`PATCH` 검사 순서 표 (#353)" 성질 기반 테스트.
+⑤b는 #426(Q-426a 12-15 대표)이 바꾼 판이다: 닫힌 시즌에서 `body` 키가 있으면 언제나 거절.
 
 무작위 요청 키 조합, 그 답의 질문 상태(보이는·보관한·지운 질문), 닫힌 시즌인지, 그 답의 지금
 `is_private`, 지운 시즌인지, 혼자 시즌인지, 같은 계정의 다른 보이는 답이 있는지, 시각(공개 전·공개
@@ -101,7 +102,8 @@ def expected(
         return "question_deleted"
     if q_state == "archived" and (has_body or req is False):
         return "question_archived"
-    if closed and (req is False or (has_body and req is None and not current_private)):
+    # #426(Q-426a 12-15): 닫힌 시즌에서는 `body` 키가 있으면 지금 `is_private`와 상관없이 거절.
+    if closed and (req is False or has_body):
         return "season_closed"
     if req is not None and solo and req != current_private:
         return "solo_season"
