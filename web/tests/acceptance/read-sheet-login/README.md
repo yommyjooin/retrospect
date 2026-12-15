@@ -12,7 +12,7 @@
 |---|---|
 | `npx playwright test tests/acceptance/read-sheet-login --project=chromium-390 --project=chromium-360 --workers 2` | 이 폴더 e2e |
 
-- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 `link`, `sheet`, `after-login` 세 파일이 있다.
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 `link`, `sheet`, `after-login`, `kakao-leave`(#402) 네 파일이 있다.
 
 ## 테스트 방식
 
@@ -37,3 +37,17 @@
 1. 로그인 뒤 읽기 시트를 닫고 마당만 보일지, 읽기 시트를 다시 열어 둘지 명세가 말하지 않는다. 테스트는 시트가 열려 있든 아니든 "링크가 없다"와 "마당 트리가 있다"만 본다.
 2. 닫힌 시즌의 맨 위 한 줄(닫힌 시즌 문장 또는 없음, content-writer)이 정해지지 않았다. 링크가 모든 질문 글 앞에 있는지만 본다.
 3. 링크와 [질문 | 함께한 사람] 칸·시트 제목의 위아래는 정해지지 않았다. 보지 않는다. [함께한 사람] 칸에서 링크를 보일지도 보지 않는다.
+
+## `kakao-leave.e2e.ts` (#402, 2026-12-15)
+
+남기기 → 카카오 로그인 → 돌아옴 뒤에 쓰던 글이 남겨지는지 본다. 명세: `04-login.md` 화면 순서 5(로그인을 연 동작을 마저 한다), "카카오 로그인" 화면 순서 2·7과 돌아갈 곳 표 첫 세 줄, `07-after-reveal.md` "로그인한 함께하지 않은 사람"(하나 남기면 바로 연출).
+
+| 테스트 | 가짜 API | 보는 것 |
+|---|---|---|
+| `guest_leaves_before_reveal_with_kakao_…` | 흐름 01(공개 전) + 카카오 덮어쓰기 | `POST /invites/{code}/answers` 하나(쓴 글), 토스트 "남겼어요", 그 마당 |
+| `outsider_who_saw_the_reveal_leaves_with_kakao_…` | 흐름 03(공개 후), 답 없는 털실, 연출 본 기록 있음 | 같은 질문·쓴 글로 남기기 하나, 토스트 "남겼어요", 그 마당 |
+| `outsider_who_has_not_seen_the_reveal_leaves_with_kakao_…` | 위, 연출 본 기록 없음 | 남기기 하나, 그 뒤 연출("건너뛰기") |
+| `new_kakao_account_from_leave_…` | 위, 새 계정 | 닉네임 짓기 주 버튼 "이 이름으로 남기기"(시작하기 아님), 짓기 전에는 남기지 않음, 지은 뒤 남기기 하나 |
+| `control_outsider_…_phone_login_…` | 공개 후, 번호 로그인 | 비교용: 같은 경로를 번호로 하면 남겨진다 |
+
+2026-12-15 실행 결과(구현 `29e5432`): 공개 전 카카오와 공개 후 번호는 통과한다. 공개 후 카카오 세 테스트는 실패한다(돌아온 뒤 마당만 보이고 남기기 요청이 없다).
