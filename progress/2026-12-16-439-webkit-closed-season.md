@@ -1,0 +1,48 @@
+# 2026-12-16 — WebKit 닫힌 시즌 읽기 전용 글쓰기 Backspace·Tab (#439)
+
+브랜치 `fix/439-webkit-closed-season`. #426(PR #438, 3d912f9) 위에 쌓았다. #438이 아직 머지되지 않았고, 읽기 전용 글쓰기는 #426에서 생기기 때문이다(`workflow.md` "브랜치 쌓기"). #438이 머지되면 PR의 기준을 `main`으로 바꾼다.
+
+## 35개 실패 원인 표
+
+기준 실행: 3d912f9, `--project=webkit-390 --workers 2 tests/acceptance/closed-season tests/acceptance/diary` → 35 실패, 176 통과. 같은 테스트는 chromium-390에서 모두 통과했다.
+
+| 묶음 | 수 | 실패 줄 | 원인 | 판정 | Chromium |
+|---|---|---|---|---|---|
+| A. Backspace 뒤로 가기 | 25 | `closed-season/helpers.ts:162`, `diary/closed-save.e2e.ts:356` "글자를 쳐도 그대로"(textarea 없음) | 읽기 전용 textarea에서는 편집이 일어나지 않는다. WebKit은 그 Backspace를 브라우저 뒤로 가기로 보낸다. 첫 Backspace 뒤에 `popstate`가 생기고 글쓰기(기록 항목을 씀)가 닫힌다. 로그로 확인했다: bs1 뒤 textarea 0개, popstate 1번 | 실제 동작 결함. 구현을 고친다 | 통과(textarea 그대로) |
+| B. Tab 가두기 | 10 | `closed-season/helpers.ts:247` "Tab/Shift+Tab 뒤에도 글쓰기 안(n번째)" | `PaperWriter` 가두기는 처음·끝 요소에서만 막고 가운데는 브라우저 기본 순서에 맡겼다. WebKit(Safari 기본 설정)은 Tab이 버튼을 건너뛴다. 그래서 textarea에서 Tab을 누르면 마지막 버튼을 건너뛰고 대화 상자 밖으로 나간다. 열린 시즌 반례 2개도 같은 원인이다 | 실제 동작 결함. 구현을 고친다 | 통과 |
+| 타이밍·테스트 환경 | 0 | — | 없음 | — | — |
+
+A 25개 안에 "다시 연 시즌" 반례 2개(`reopened_season_*`)가 있다. 이 테스트도 먼저 닫힌 시즌에서 `expectReadOnlyWriter`를 부른다.
+
+## 한 일
+
+- frontend-dev: `web/src/lib/features/answer/PaperWriter.svelte` `onkeydown` (fd1e589)
+  - 닫힌 시즌(`closed`)의 textarea에서 Backspace는 `preventDefault`. 열린 시즌 편집은 그대로다.
+  - Tab·Shift+Tab은 항상 `preventDefault`하고, 목록에서 다음·앞 요소로 직접 옮긴다. 끝과 처음은 이어진다.
+- PM: CI WebKit job에 `tests/acceptance/closed-season`·`tests/acceptance/diary` 폴더 전체를 더했다. `ci.yml`, `web/tests/rules/ci-steps.test.ts`(폴더 두 줄 확인. 한 줄을 지우면 실패하는 것을 확인), `docs/engineering/workflow.md` 60줄(af99200, 8caddf1).
+- 인수 테스트는 고치지 않았다: `git diff 3d912f9 -- web/tests/acceptance/`는 비어 있다. acceptance-change 라벨은 필요 없다.
+
+## 결정과 이유
+
+- 두 묶음 모두 실제 Safari에서도 생길 동작으로 본다. 테스트 탓이 아니다. B는 Safari 기본 설정("Tab으로 웹 페이지의 각 항목 강조" 꺼짐)과 같다. A는 실제 iPhone·iPad Safari에서 재현하지 않았다. 막는 코드는 Chromium 동작을 바꾸지 않아 해가 없다.
+- CI WebKit 범위(PM 판단): 처음에는 `before-reveal`·`closed-save` 두 파일로 정했다. 그 뒤 이 기계의 WebKit이 깨져(아래 "막힌 것") 로컬에서 두 폴더를 확인할 수 없게 됐다. 그래서 두 폴더 전체(211개)를 CI에서 돌린다. 이유: 기준 실행에서 35개 말고 흔들림이 없었다. WebKit job(지금 1~3분)이 chromium 샤드(약 10분)보다 짧아 CI 전체 시간은 늘지 않을 것으로 본다. **CI에서 WebKit job이 chromium 샤드보다 길어지면 두 파일로 줄인다.**
+
+## 확인 결과
+
+- chromium-390, 두 폴더: 211 통과(2.3분, PW_PORT=4439).
+- webkit-390, 두 폴더: **이 기계에서는 확인 불가**. CI("web e2e (WebKit 390)")가 확인한다.
+- frontend-dev: svelte-check 0 오류, eslint 통과, vitest 816개 통과. WebKit 점검 시험(JS click으로 열고 같은 도우미 `expectReadOnlyWriter`·`expectFocusStaysInsideWriter`)은 통과. 임시 파일은 지웠다.
+
+## 막힌 것
+
+- 이 Mac의 Playwright WebKit(webkit-2388, 1.65.2)은 실제 클릭이 모두 실패한다. 빈 페이지의 버튼 하나를 `page.click`해도 `<html> intercepts pointer events`로 시간 초과가 된다. 저장소 코드와 상관없다. 기준 실행(같은 날 앞 시간)에서는 정상이었다. 원인은 못 찾았다(화면 배율·다른 작업 폴더 Playwright 동시 실행 의심). 이 상태에서는 webkit-390 결과를 믿지 않는다.
+- 다른 작업 폴더(feature-433)가 4173 포트를 쓴다. 로컬 e2e는 `PW_PORT`로 다른 포트를 준다.
+
+## 남은 일
+
+- QA(qa-reviewer, 새 컨텍스트). 이어서 PM이 Ready로 바꾸고 CI WebKit job 결과와 시간을 본다.
+- 후속 이슈 #441: WebKit에서 편집할 수 없는 요소(버튼 등)에 포커스가 있을 때 Backspace가 뒤로 가기가 되는지. 이번 수정은 읽기 전용 textarea만 막는다.
+
+## 다음 시작점
+
+- PR 본문과 CI "web e2e (WebKit 390)" 로그. 실패하면 `web/src/lib/features/answer/PaperWriter.svelte` `onkeydown`부터 본다.
