@@ -3,7 +3,9 @@
 // 문구 docs/content/logout-sheet-copy.md 1절(제목·본문·"로그아웃"·"그대로 두기"), solo-season-logout-copy.md 4절(토스트),
 // 시안 design/current/diary-more.md 8-3·8-4, 계약 auth.md POST /auth/logout(204, 그 세션 즉시 무효, 쿠키 세션은 CSRF 검사) · GET /auth/me(로그아웃한 토큰 401),
 // web-client.md 3-2 "지울 때" 2(로그아웃하면 이 기기의 draft:*를 모두 지운다).
-// 보지 않는 것: 로그아웃 요청 실패(끊김·5xx)의 화면(흐름에 문장이 없다. README "모호한 점").
+// 로그아웃 실패(PM 판단 12-15, progress/2026-12-15-338-241-more-logout.md "결정과 이유", web-client.md 1-2 `/more` 줄):
+// 끊김·5xx면 시트를 닫지 않고 더보기에 머물며 로컬 상태를 지우지 않는다(쿠키가 남을 수 있다). 시트 안에 공용 문장(5xx "잠시 뒤에 다시 시도해 주세요.",
+// 끊김 "와이파이나 데이터를 확인하고 다시 시도해 주세요."). 다시 누르면 다시 보낸다. 401은 이미 끝난 세션으로 보고 성공과 같은 끝.
 import { expect, test } from '@playwright/test';
 import {
 	COPY,
@@ -183,5 +185,84 @@ test.describe('logout confirmed', () => {
 		await expect(toast(page, COPY.toastDone)).toBeVisible();
 		expect(api.callsTo('POST /auth/logout')).toHaveLength(1);
 		expect(api.loggedIn).toBe(false);
+	});
+});
+
+/** 공용 실패 문장(web/src/lib/ui/messages.ts commonMessages serverLine·noResponseLine) */
+const SERVER_LINE = '잠시 뒤에 다시 시도해 주세요.';
+const NO_RESPONSE_LINE = '와이파이나 데이터를 확인하고 다시 시도해 주세요.';
+
+test.describe('logout request fails', () => {
+	for (const [id, reply, line, other] of [
+		['server_503', { status: 503, body: { error: 'unavailable' } }, SERVER_LINE, NO_RESPONSE_LINE],
+		['server_500', { status: 500, body: { error: 'internal' } }, SERVER_LINE, NO_RESPONSE_LINE],
+		['no_response', { status: 0, abort: true }, NO_RESPONSE_LINE, SERVER_LINE]
+	] as const) {
+		test(`logout_${id}_keeps_the_sheet_open_on_more_with_the_common_line`, async ({ page }) => {
+			const api = await openMoreScreen(page);
+			api.on('POST /auth/logout', () => ({ ...reply }));
+			await openLogoutSheet(page);
+			await sheetConfirm(page).click();
+			await expect(logoutSheet(page).getByText(line, { exact: true })).toBeVisible();
+			await expect(logoutSheet(page)).toBeVisible();
+			await expect(page.getByText(other, { exact: true })).toHaveCount(0);
+			expect(api.callsTo('POST /auth/logout')).toHaveLength(1);
+			expect(pathname(page)).toBe(MORE_PATH);
+			await expect(toast(page, COPY.toastDone)).toHaveCount(0);
+			// 시트 버튼은 다시 누를 수 있다
+			await expect(sheetConfirm(page)).toBeEnabled();
+			await expect(sheetKeep(page)).toBeEnabled();
+		});
+
+		test(`logout_${id}_keeps_local_state_and_the_session`, async ({ page }) => {
+			const api = await openMoreScreen(page);
+			await seedDraft(page, api);
+			api.on('POST /auth/logout', () => ({ ...reply }));
+			await openLogoutSheet(page);
+			await sheetConfirm(page).click();
+			await expect(logoutSheet(page).getByText(line, { exact: true })).toBeVisible();
+			await page.waitForTimeout(500);
+			expect(await draftKeys(page)).toEqual([DRAFT_KEY]);
+			expect(api.loggedIn).toBe(true);
+			// 다시 불러와도 로그인한 채 더보기다
+			await page.reload();
+			await expectStillOnMore(page);
+			await expect(nicknameRow(page)).toContainText(ME);
+			expect(await draftKeys(page)).toEqual([DRAFT_KEY]);
+		});
+
+		test(`logout_${id}_then_confirm_again_retries_and_ends_on_the_first_address`, async ({ page }) => {
+			const api = await openMoreScreen(page);
+			await seedDraft(page, api);
+			api.on('POST /auth/logout', () => ({ ...reply }));
+			await openLogoutSheet(page);
+			await sheetConfirm(page).click();
+			await expect(logoutSheet(page).getByText(line, { exact: true })).toBeVisible();
+			api.off('POST /auth/logout');
+			await sheetConfirm(page).click();
+			await expect.poll(() => pathname(page)).toBe('/');
+			await expect(toast(page, COPY.toastDone)).toBeVisible();
+			expect(api.callsTo('POST /auth/logout')).toHaveLength(2);
+			expect(api.loggedIn).toBe(false);
+			await expect.poll(() => draftKeys(page)).toEqual([]);
+		});
+	}
+
+	test('logout_401_is_treated_as_an_ended_session_and_ends_on_the_first_address', async ({ page }) => {
+		const api = await openMoreScreen(page);
+		await seedDraft(page, api);
+		api.on('POST /auth/logout', (_c, a) => {
+			a.loggedIn = false;
+			return { status: 401, body: { error: 'unauthorized' }, headers: { 'www-authenticate': 'Bearer' } };
+		});
+		await openLogoutSheet(page);
+		await sheetConfirm(page).click();
+		await expect.poll(() => pathname(page)).toBe('/');
+		await expect(toast(page, COPY.toastDone)).toHaveCount(1);
+		await expect(toast(page, COPY.toastDone)).toBeVisible();
+		await expect(phoneLoginButton(page)).toBeVisible();
+		await expect(page.getByText(SERVER_LINE, { exact: true })).toHaveCount(0);
+		await expect.poll(() => draftKeys(page)).toEqual([]);
+		expect(api.callsTo('POST /auth/logout')).toHaveLength(1);
 	});
 });
