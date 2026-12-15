@@ -266,6 +266,67 @@ test.describe("closing the writer after a question gone refusal reloads the diar
     await expect(tagIn(page, Q3, PRIVATE_TAG)).toBeVisible();
   });
 
+  /** 한 페이지 안에서: 거절 뒤 닫기(다시 부름) → 다른 답의 글쓰기를 거절 없이 닫기(다시 부르지 않음). 거절 표시는 닫을 때 꺼진다 */
+  const AFTER_REFUSAL = [
+    {
+      id: "archived",
+      first: { question: Q1, body: B1, head: "leave" },
+      second: { question: Q3, body: B3 },
+      state: "archived" as QuestionState,
+      error: "question_archived",
+      tag: ARCHIVED_Q_TAG,
+    },
+    {
+      id: "deleted",
+      first: { question: Q3, body: B3, head: "save" },
+      second: { question: Q1, body: B1 },
+      state: "deleted" as QuestionState,
+      error: "question_deleted",
+      tag: DELETED_Q_TAG,
+    },
+  ] as const;
+
+  for (const c of AFTER_REFUSAL) {
+    test(`after_a_${c.id}_refusal_and_close_closing_another_writer_without_a_refusal_does_not_reload_again`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [openYearEnd()] });
+      // ① 글쓰기에서 거절을 받는다
+      await openWriter(page, c.first.question, c.first.body);
+      api.on("PATCH /answers/{answer_id}", (_c, a) => {
+        a.answer(c.first.question).question_state = c.state;
+        return undefined; // 기본 동작(#353 계약 ⑤a)
+      });
+      await paper(page).fill(NEW_TEXT);
+      await (c.first.head === "leave"
+        ? leaveButton(page)
+        : saveButton(page)
+      ).click();
+      await expect(page.getByText(QUESTION_GONE_LINE).first()).toBeVisible();
+      expect(lastPatchSent(api)).toEqual({ status: 409, error: c.error });
+      api.off("PATCH /answers/{answer_id}");
+      await page.waitForTimeout(800);
+      // ② 닫으면 정확히 한 번 더 부른다
+      const before = diaryCalls(api);
+      await closeWriter(page).click();
+      await expect(paper(page)).toHaveCount(0);
+      await expect.poll(() => diaryCalls(api)).toBe(before + 1);
+      await expect(tagIn(page, c.first.question, c.tag)).toBeVisible();
+      await page.waitForTimeout(800);
+      const afterFirst = diaryCalls(api);
+      expect(afterFirst).toBe(before + 1);
+      // ③ 다른 답의 글쓰기를 열고 거절 없이 ④ 닫는다: 다시 부르지 않는다
+      await openWriter(page, c.second.question, c.second.body);
+      await page.waitForTimeout(500);
+      await closeWriter(page).click();
+      await expect(paper(page)).toHaveCount(0);
+      expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
+      await page.waitForTimeout(1_200);
+      expect(diaryCalls(api)).toBe(afterFirst);
+      expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(1);
+    });
+  }
+
   test("closing_the_writer_without_a_refusal_does_not_reload_the_diary", async ({
     page,
   }) => {
