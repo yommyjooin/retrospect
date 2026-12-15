@@ -24,3 +24,11 @@
   2. [frontend-dev] origin/main(#432 #436)과 `+page.svelte` `prepareWriter`에서 충돌. #436 기록 처리 뒤 새 season_closed 분기의 `backToYard()`·`history.back()` 다시 확인.
 - 권고: 연 사이 닫힘 뒤 서버 본문을 다시 불러온다(flows 03 95줄). 다이어리 409 뒤 그 시즌을 바로 닫힘으로 표시한다.
 - 테스트 빈칸: 새 답 쓰는 중 닫힘(03 96줄), 닫힌 시즌 글쓰기 포커스.
+
+## QA 1차 뒤 고침 (12-15~16)
+
+- 머지(frontend-dev, 952b3ef): origin/main(#432 #436). `prepareWriter` 충돌은 양쪽 살림(main의 혼자 시즌 `mode`, 이 브랜치의 닫힌 시즌 서버 본문). main의 server 변경 없음(PM 확인). lint·check·test 816, closed-season·diary·history-entries 450 통과.
+- 인수 테스트(test-designer, b6e50ae): 닫힌 시즌 글쓰기 포커스(열면 안, Tab 뒤에도 안. 공개 전·후, 보이는 답·나만 보는 답·나만 보는 답만 있는 사람, 다이어리 409 뒤), 열린 시즌 반례, 새 답 쓰는 중 닫힘(토스트 + 마당 + 기기 글 남음). 구현 전 16개 실패.
+- 고침(frontend-dev, 83cc080): 닫힌 시즌은 "닫기"에 포커스, Tab·Shift+Tab은 글쓰기 안에서 돈다. 연 사이 닫힘 409 뒤 내 답을 서버에서 다시 불러온다. 다이어리 409 뒤 그 시즌을 먼저 닫힘으로 표시. lint·check·test 816, closed-season·diary 406, flow-02·03·history-entries 351 통과. acceptance diff 0줄.
+- PM 판단: Tab 가두기 검사는 system.md 296줄(뒤 화면 `inert`)에서 따른다. 이 PR은 Tab 가로채기로 막는다(토스트가 `inert` 안에 들면 읽히지 않으므로). system.md대로 뒤 화면 `inert` + 토스트 밖으로 바꾸는 일은 #426 이전부터 있던 차이라 후속 이슈로 뺐다(437).
+- 테스트 없는 동작(코드로만): 다이어리 409 뒤 다시 불러오기 실패, 마당 409 뒤 내 답 다시 불러오기.
