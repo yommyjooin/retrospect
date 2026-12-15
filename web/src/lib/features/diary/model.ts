@@ -86,7 +86,7 @@ export const rowLabel: Record<Row, string> = {
  * - 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 지운 질문의 답도 지우기뿐.
  * - 고치기는 보이는 질문의 답이다. 닫힌 시즌에서는 나만 보는 답의 "저장"만 된다(Q-322c: 보이는 답의 body는 409 season_closed). 보관한 질문은 409 question_archived.
  * - 나만 보기·다시 남기기는 혼자 시즌에 없다(409 solo_season). 다시 남기기(is_private false)는 닫힌 시즌·보관한 질문에 없다.
- * 공개 후 마지막 보이는 답도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
+ * 마지막 보이는 답(공개 전후)도 줄은 그대로 두고, 누르면 토스트(막힐 때 모양 B).
  */
 export function rowsOf(season: DiarySeason, answer: DiaryAnswer): Row[] {
 	if (season.isDeleted || answer.questionState === 'deleted') return ['delete'];

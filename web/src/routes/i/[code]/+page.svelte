@@ -475,7 +475,9 @@
 	/** 이 시즌에서 보이는 내 답(나만 보는 답이 아닌 답)이 이 답 하나뿐인가. 혼자 시즌은 서버가 정한다(링크 시즌은 주인도 같은 규칙, 12-10 결정 9) */
 	function isLastVisible(answer: { id: string; isPrivate: boolean }): boolean {
 		if (answer.isPrivate || owner?.visibility === 'private') return false;
-		return myAnswers.filter((a) => !a.isPrivate).length === 1;
+		// 보이는 질문의 답만 센다(보관·지운 질문의 답은 보이는 답이 아니다)
+		const open = new Set(season?.questions.map((q) => q.id));
+		return myAnswers.filter((a) => !a.isPrivate && open.has(a.questionId)).length === 1;
 	}
 
 	function openPrivate() {
