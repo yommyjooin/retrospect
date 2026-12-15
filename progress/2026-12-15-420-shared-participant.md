@@ -1,3 +1,11 @@
+# 2026-12-15 #420 QA (PM 세션)
+
+- **한 일**: qa-reviewer 1회차 반려 → 고침 → 2회차 통과. db-reviewer 구현 뒤 검토(3c) 승인(S6·S7 Seq Scan 없음).
+- **반려 사유(1회차)**: 서버 docstring을 바꾸고 웹 API 타입 스냅샷(`openapi.json`, `schema.d.ts`)을 다시 만들지 않아 CI "API 타입 최신 확인"이 실패할 상태. 고침: e62b718(서버 옛 주석), df2ba17(스냅샷 재생성, 다이어리 주석, 마당 미리 판정이 보이는 질문의 답만 셈), e8b98a2(flows 4곳·요구사항 문서, planner).
+- **QA 결과**: 인수 테스트 diff 비어 있음. server ruff·format·mypy·lint-imports·alembic check·왕복, pytest 9217 통과(흔들림 1: `test_client_reports_internals` 시간 검사, 따로 158 통과). web check·lint·vitest 808, 바꾼 쪽 e2e 1391 통과(흔들림 1: `flow-02/private.e2e.ts`, 따로 90/90). 뮤테이션 6개 모두 잡힘. 409 본문에 남의 정보 없음, 계정 삭제 막히지 않음. features.json `shared-participant` passes true.
+- **남은 일**: PR 머지(대표 승인). 배포 전 운영 DB SQL(아래 절). 후속 이슈: `design/current/diary-more.md` 옛 문장(designer), 혼자 시즌 "나만 보기 없음" 웹 인수 테스트, `flow-03/read-sheet.e2e.ts:209` 부하 때 시간 초과.
+- **다음 시작점**: PR의 CI 결과.
+
 # 2026-12-15 #420 계약 → 테스트 → 구현 (PM 세션, QA 전)
 
 - **한 일**: `/feature` 1–3단계.
