@@ -11,3 +11,9 @@
 - **남은 일**: 검수(qa-reviewer). 모호점 4개는 `web/tests/acceptance/read-sheet-login/README.md`(로그인 뒤 읽기 시트를 닫을지, 닫힌 시즌 맨 위 문장, 링크와 시트 탭의 위아래, "바로 아래" 허용 오차).
 - **막힌 것**: 없음. 로컬 4173 포트를 다른 작업 폴더가 잡고 있어 `PW_PORT=4262`로 돌렸다.
 - **다음 시작점**: `web/src/routes/i/[code]/+page.svelte`의 `openReadLogin`, `web/src/lib/features/answer/ReadSheet.svelte`.
+
+## QA 1차: 반려 (2026-12-15)
+
+- 동작은 명세대로다(뮤턴트 m1–m5 잡힘, 390·360 화면 확인, lint·check·unit 790·e2e 62 통과).
+- 반려 1 (frontend-dev): 문서 동기화. `docs/engineering/frontend.md:161`·`docs/architecture/web-client.md:68,84`의 `takeKakaoRootHandoff` 설명, `frontend.md` 5절 #262 줄과 CI 목록, `web/src/app.d.ts:9` 주석, `answer/messages.ts:64` 주석 자리. 덧붙여 `kakao.test.ts`에 `takeKakaoLoginHandoff`·뿌리 쪽 `/i/` 건너뛰기 단위 테스트.
+- 반려 2 (test-designer): 살아남은 뮤턴트 m6(카카오 취소·실패 뒤 로그인 시트 다시 열기), m7(카카오 새 계정 닉네임 짓기). `after-login.e2e.ts`에 두 테스트.
