@@ -2,6 +2,7 @@
 // 명세: docs/design/flows/14-season-list.md "빈 상태", 시안 design/current/flow-14-season-tab.md 14-2·14-3·14-4 "상태와 규칙",
 // 문구 #285 3-A·5-A, flows 1-C(웹 첫 주소 화면).
 import { expect, test } from '@playwright/test';
+import { expectReallyVisible } from '../visible';
 import { DAY, codeOf, installApi, seasonIn } from './fake-api';
 import {
 	EMPTY_LINE,
@@ -36,6 +37,22 @@ test.describe('empty season tab', () => {
 		await expect(failedAlert(page)).toHaveCount(0);
 		// "없어요"로 말하지 않는다(문구 #285 3절)
 		expect(await visibleText(page)).not.toMatch(/없어요/);
+	});
+
+	// #309: 빈 상태 한 줄(장면 말풍선)이 정말 보인다. #260 반려 때 장면 칸 높이가 0이라 overflow에 잘렸는데
+	// toBeVisible은 통과했다. 뷰포트 안, 조상에 잘리지 않음, 글 위 점에서 elementFromPoint가 그 글을 돌려줌을 본다.
+	test('no_seasons_empty_line_is_really_visible_not_clipped_or_covered', async ({ page }) => {
+		await installApi(page, { pages: [[]] });
+		await page.goto('/seasons');
+		await expect(emptyLine(page)).toBeVisible();
+		await expectReallyVisible(emptyLine(page));
+	});
+
+	test('only_past_seasons_empty_line_is_really_visible', async ({ page }) => {
+		await installApi(page, { pages: [[seasonIn('지난 겨울', codeOf(1), -30 * DAY, false)]] });
+		await page.goto('/seasons');
+		await expect(emptyLine(page)).toBeVisible();
+		await expectReallyVisible(emptyLine(page));
 	});
 
 	test('empty_line_is_not_shown_when_there_are_cards', async ({ page }) => {

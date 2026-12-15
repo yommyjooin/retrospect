@@ -10,7 +10,7 @@
 
 | 명령(`web/`) | 하는 일 |
 | --- | --- |
-| `npx playwright test tests/acceptance/flow-14 --project chromium-390` | 이 폴더 e2e(`--list` 147개 = 49 × 3 프로젝트, #360 `closed` 9개 포함) |
+| `npx playwright test tests/acceptance/flow-14 --project chromium-390` | 이 폴더 e2e(`--list` 153개 = 51 × 3 프로젝트, #360 `closed` 9개·#309 정말 보임 2개 포함) |
 | `npx vitest run tests/acceptance/flow-14` | 라우트 검사(`routes.test.ts`, Node) |
 
 - 브라우저를 받지 못하는 곳: `PW_CHROMIUM_PATH=<chrome 경로>`. 다른 작업 폴더와 같이 돌리면 `PW_PORT=<포트>`.
@@ -19,7 +19,7 @@
 
 ## 테스트 방식
 
-- 서버를 띄우지 않는다. `fake-api.ts`가 `context.route`로 API 주소의 모든 요청을 받는다. 다른 폴더의 파일은 import하지 않는다.
+- 서버를 띄우지 않는다. `fake-api.ts`가 `context.route`로 API 주소의 모든 요청을 받는다. 다른 폴더의 파일은 import하지 않는다. 예외: 공용 "정말 보인다" 검사 `../visible.ts`(#309).
 - `GET /seasons`는 계약 그대로 준다: `limit` 1–50(아니면 `400 invalid_limit`), `cursor`가 틀리면 `400 invalid_cursor`, 항목은 `OwnedSeasonItem`(SeasonDetail 키 + `is_owner: true` + `stage`. #360에서 `closed`·`others_answered`와 질문 `zone`·`archived`·`has_answers`를 더해 계약 모양으로 넓힘) 또는 `JoinedSeasonItem`(일곱 키, #322 `closed`). 시드 `closed`는 기본 `false`이고 #360 테스트는 값을 늘 적어 넣는다. 테스트는 `pages`로 여러 페이지를 준다.
 - 시즌 단계(`stage`)는 실제 시계 기준으로 공개 시각에서 정한다(공개 전 / 공개 뒤 14일 안 `revealed` / 그 뒤 `past`).
 - 정렬 성질은 fast-check로 본다(`card_order_and_membership_follow_the_rule_for_any_list`, 8회): 아무 목록·페이지 크기에서 카드 순서 = `past` 뺌 + `|reveal_at − 지금|` 오름차순(같으면 받은 순서).
@@ -47,7 +47,7 @@
 | 파일 | 보는 것 |
 | --- | --- |
 | `cards.e2e.ts` | 주인 시즌·답한 시즌 모두 카드, 답한 시즌만 있어도 카드, 칩 글자·"내가 만듦"은 주인만, `past` 안 보임, 정렬(가까운 순, 같은 공개 시각은 받은 순서, fast-check 성질), 카드 = 링크 하나 → `/i/{code}`, 모든 페이지를 `limit=50`으로 `next_cursor`가 `null`일 때까지, 마지막 페이지의 시즌도 함께 정렬, 다른 시간대에서도 한국 날짜, 숫자 없음(화면 글·카드 이름, 칩 날짜만 예외), 시즌마다 요약·상세를 부르지 않음, 탭 제목·머리글, 아래 탭 "시즌" 현재 탭·순서 |
-| `states.e2e.ts` | 빈 상태 문장 + 두 버튼("없어요" 없음), 카드가 있으면 빈 문장 없음, 빈 첫 페이지 뒤 다음 페이지, 불러오는 중(busy status, 카드·빈 문장·오류 없음, 두 버튼 쓸 수 있음, 만들기로 감), 실패 500·503·끊김(alert + 다시 시도하기, 빈 문장 없음), 다시 시도로 회복, 다시 실패해도 다시 시도, 실패 중 만들기로 감, 뒤 페이지 실패 → 받은 카드 없이 실패 화면·다시 시도는 첫 페이지부터(PM 정리 13), `past`만 → 빈 상태(PM 정리 14), 로그인 안 함 → `/` 웹 첫 주소 화면, 목록 401 → `/` 첫 화면(실패 문장 없음) |
+| `states.e2e.ts` | 빈 상태 문장 + 두 버튼("없어요" 없음), 빈 상태 말풍선이 정말 보임(#309: 뷰포트 안, 장면 조상에 잘리지 않음, 덮이지 않음. 계정이 비었을 때와 `past`만 있을 때), 카드가 있으면 빈 문장 없음, 빈 첫 페이지 뒤 다음 페이지, 불러오는 중(busy status, 카드·빈 문장·오류 없음, 두 버튼 쓸 수 있음, 만들기로 감), 실패 500·503·끊김(alert + 다시 시도하기, 빈 문장 없음), 다시 시도로 회복, 다시 실패해도 다시 시도, 실패 중 만들기로 감, 뒤 페이지 실패 → 받은 카드 없이 실패 화면·다시 시도는 첫 페이지부터(PM 정리 13), `past`만 → 빈 상태(PM 정리 14), 로그인 안 함 → `/` 웹 첫 주소 화면, 목록 401 → `/` 첫 화면(실패 문장 없음) |
 | `entries.e2e.ts` | "새 시즌 만들기" → `/seasons/new` 1단계(목록·빈 상태), "코드로 들어가기" → 코드 화면, ← → `/seasons`(목록·빈 상태), 그 코드 화면에서 코드로 마당에 들어감. #261: 로그인한 `/` → `/seasons`(카드·빈 상태), 카드 마당에서 뒤로 → `/seasons` |
 | `closed.e2e.ts`(#360) | 닫힌 참여 시즌 카드가 목록에 남고 "닫힘"·이름 ", 닫힘", 열린 카드엔 없음(글·이름), 닫힌 시즌이 없으면 어디에도 없음, 공개 완료 + 닫힘 이름, 주인 + 닫힘 이름 차례(닫힘이 내가 만듦 앞), 닫힌 카드도 마당으로 감, 닫힌 지난 시즌도 안 보임, 닫힌·열린 카드가 한 순서(가까운 순), fast-check 성질(6회): 닫힘 값은 순서·포함을 바꾸지 않고 이름에 "닫힘"이 든 카드 수 = 닫힌 카드 수 |
 | `routes.test.ts` | 라우트 id에 `/seasons`가 있다(`/seasons/new` 그대로) |
