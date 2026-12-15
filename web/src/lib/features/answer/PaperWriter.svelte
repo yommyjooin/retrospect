@@ -48,6 +48,8 @@
 		noSwitch?: boolean;
 		/** "다시 남기기" 링크를 두지 않는다(닫힌 시즌의 나만 보는 답: 서버가 409 season_closed로 거절한다, #397) */
 		noLeaveAgain?: boolean;
+		/** 닫힌 시즌(#410, #401): 새로 남기지 않는다. 보이는 답은 읽기만(머리 "남기기"·입력 없음), 나만 보는 답은 "저장"만("다시 남기기" 없음) */
+		closed?: boolean;
 	};
 
 	let {
@@ -66,7 +68,8 @@
 		onnotice,
 		revealed = false,
 		noSwitch = false,
-		noLeaveAgain = false
+		noLeaveAgain = false,
+		closed = false
 	}: Props = $props();
 
 	let body = $state(untrack(() => initialBody));
@@ -131,20 +134,24 @@
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
-		<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
-			><span class="pill">{mode === 'private' ? messages.save : messages.leave}</span></button
-		>
+		{#if closed && mode !== 'private'}
+			<span class="hang" aria-hidden="true"></span>
+		{:else}
+			<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
+				><span class="pill">{mode === 'private' ? messages.save : messages.leave}</span></button
+			>
+		{/if}
 	</header>
 	{#if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
 	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
 	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
-		<textarea bind:this={area} value={body} {oninput} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
+		<textarea bind:this={area} value={body} {oninput} readonly={closed && mode !== 'private'} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
 		{#if body === ''}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
 	{#if mode === 'private'}
 		<div class="toolbar">
-			{#if noLeaveAgain}
+			{#if noLeaveAgain || closed}
 				<p class="w">{messages.privateLineAlone}</p>
 			{:else}
 				<p class="w tight">{messages.privateLine}</p>

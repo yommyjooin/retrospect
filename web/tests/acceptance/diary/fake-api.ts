@@ -426,7 +426,7 @@ export class FakeApi {
       case "GET /auth/me":
         return {
           status: 200,
-          body: { user: { id: this.userId, phone: "010-****-5678" } },
+          body: { user: { id: this.userId, phone: "+8210****5678" } },
         };
       case "GET /me/nickname":
         return { status: 200, body: { nickname: MY_NICKNAME } };

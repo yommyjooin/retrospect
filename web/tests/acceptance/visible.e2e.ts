@@ -55,6 +55,35 @@ test.describe('really visible check', () => {
 		expect(await reallyVisibleProblem(target(page))).toContain('덮는다');
 	});
 
+	// #415: visible.ts 머리 주석 "clip-path로 잘린 점은 elementFromPoint가 그 요소를 돌려주지 않아 잡힌다"의 증거.
+	// clip-path는 상자 크기와 overflow를 바꾸지 않아 toBeVisible도, 넓이 검사도 통과한다. 점 검사만 잡는다.
+	test('a_line_fully_cut_by_its_own_clip_path_is_not_visible_but_toBeVisible_passes', async ({ page }) => {
+		await page390(page, `<p id="cut" style="margin:100px 20px;clip-path:inset(0 0 0 100%)">${LINE}</p>`);
+		await expect(target(page)).toBeVisible();
+		const problem = await reallyVisibleProblem(target(page));
+		expect(problem).not.toBeNull();
+		expect(problem).toContain('덮는다');
+	});
+
+	test('a_line_cut_by_an_ancestor_clip_path_is_not_visible_but_toBeVisible_passes', async ({ page }) => {
+		await page390(page, `<div id="scene" style="clip-path:inset(50%)"><p style="margin:100px 20px">${LINE}</p></div>`);
+		await expect(target(page)).toBeVisible();
+		expect(await reallyVisibleProblem(target(page))).toContain('덮는다');
+	});
+
+	test('a_line_whose_right_part_is_cut_by_clip_path_is_not_visible', async ({ page }) => {
+		// 왼쪽 절반만 남긴다: 25% 점은 보이고 75% 점은 잘린다
+		await page390(page, `<p style="margin:100px 20px;width:max-content;clip-path:inset(0 50% 0 0)">${LINE}</p>`);
+		await expect(target(page)).toBeVisible();
+		expect(await reallyVisibleProblem(target(page))).toContain('덮는다');
+	});
+
+	test('a_clip_path_that_cuts_nothing_keeps_the_line_visible', async ({ page }) => {
+		// 반례: clip-path가 있어도 글을 자르지 않으면 통과한다(clip-path만 보고 실패하지 않는다)
+		await page390(page, `<p style="margin:100px 20px;clip-path:inset(0)">${LINE}</p>`);
+		expect(await reallyVisibleProblem(target(page))).toBeNull();
+	});
+
 	test('a_line_below_the_viewport_is_not_visible', async ({ page }) => {
 		await page390(page, `<p style="position:absolute;top:5000px;left:20px">${LINE}</p>`);
 		expect(await reallyVisibleProblem(target(page))).toContain('뷰포트 밖');

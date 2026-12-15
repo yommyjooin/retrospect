@@ -2,6 +2,7 @@
 // 명세: design/current/flow-02-before.md 1-1–1-4·"문구"·"기존 시안과 다른 점"(마당 머리), docs/design/flows.md 0-14·0-15·2절(마당 구성, 첫 진입 안내,
 // 새 답 반짝임, 분기표), web-client-scene.md 4-4(사람 버튼 이름), 이슈 #168 결정 댓글(summary.has_new_answers 임시 이름).
 import { expect, test, type Page } from '@playwright/test';
+import { expectReallyVisible } from '../visible';
 import { installApi } from './fake-api';
 import {
 	HINT,
@@ -170,6 +171,8 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 		await expect(hint).toBeHidden({ timeout: 2_500 });
 		await reenter(page);
 		await expect(statusWith(page, HINT)).toBeVisible();
+		// #408: 장면 위 첫 진입 안내가 정말 보인다(장면에 잘리거나 덮이지 않음)
+		await expectReallyVisible(statusWith(page, HINT));
 	});
 
 	test('tapping_a_back_figure_closes_the_hint_and_says_leave_one_answer_to_see_who', async ({ page }) => {
@@ -178,6 +181,8 @@ test.describe('yard of a person who has not left an answer yet (1-3, 1-3B)', () 
 		await expect(statusWith(page, HINT)).toBeVisible();
 		await waitingPeople(page).first().click({ force: true });
 		await expect(statusWith(page, ANON_LINE)).toBeVisible();
+		// #408: 가린 사람(뒷모습) 말풍선이 정말 보인다
+		await expectReallyVisible(statusWith(page, ANON_LINE));
 		await expect(statusWith(page, HINT)).toHaveCount(0);
 		await expect(questionSheet(page)).toHaveCount(0);
 	});

@@ -9,7 +9,8 @@
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 사람별 넘겨보기(onperson). 맨 아래 초대 링크(로그인한 사람).
   - 함께하지 않은 사람: [질문]은 맨 위 한 줄 + 질문 줄("{질문}, 쓰기"만, 펼침·답 카드 없음), 공개일 질문 카드는 문장만.
     [함께한 사람]은 한 줄 + 초대 링크. 답 목록을 받아도(계약 위반) 그리지 않는다(canRead가 false면 answers를 보지 않는다).
-  - 닫힌 시즌(closed)이면 함께하지 않은 사람의 질문 줄은 글자만("쓰기"·맨 위 한 줄 없음).
+  - 닫힌 시즌(closed, #410 #401): 새 답을 남길 수 없으므로 어느 사람이든 "쓰기" 칩이 없다. 내 답이 있는 질문 줄에만 "내 답" 칩(내 답 읽기, 나만 보는 답은 "저장"만)을 두고, 답이 없는 줄은 글자만이다.
+    함께하지 않은 사람은 맨 위 한 줄도 없다.
   - 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 [질문] 칸, 맨 위 한 줄 바로 아래. 누르면 여는 쪽이 로그인 시트를 연다(onlogin).
   - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
 -->
@@ -52,7 +53,7 @@
 		onreplay?: () => void;
 		/** 로그인 링크 "이미 답을 남겼다면 로그인"(함께하지 않은 로그인 전 사람만, #262). 없으면 링크를 그리지 않는다 */
 		onlogin?: () => void;
-		/** 닫힌 시즌: 함께하지 않은 사람은 쓸 수 없다(질문 줄에 "쓰기" 없음, 맨 위 한 줄 없음, flows 7 "닫힌 시즌") */
+		/** 닫힌 시즌: 새로 쓸 수 없다(답 없는 질문 줄에 "쓰기" 없음, 함께하지 않은 사람은 맨 위 한 줄도 없음, flows 7 "닫힌 시즌") */
 		closed?: boolean;
 	};
 
@@ -121,9 +122,11 @@
 
 {#snippet chip(q: SeasonQuestion)}
 	{@const has = mine.has(q.id)}
-	<button type="button" class="qw" aria-label={chipLabel(q)} onclick={() => onpick(q)}>
-		<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
-	</button>
+	{#if has || !closed}
+		<button type="button" class="qw" aria-label={chipLabel(q)} onclick={() => onpick(q)}>
+			<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
+		</button>
+	{/if}
 {/snippet}
 
 {#snippet row(q: SeasonQuestion)}
@@ -195,7 +198,7 @@
 				<ul class="rows">
 					{#each before as q (q.id)}
 						<li>
-							{#if closed}
+							{#if closed && !mine.has(q.id)}
 								<p class="qpick plain"><span class="t">{q.text}</span></p>
 							{:else}
 								<button type="button" class="qpick" aria-label={chipLabel(q)} onclick={() => onpick(q)}>

@@ -24,7 +24,7 @@
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import { takeMoreHandoff } from './handoff';
 	import { messages as accountMessages } from './messages';
-	import { formatMaskedPhone } from './maskedPhone';
+	import { formatMaskedPhone, maskedPhoneParts, spellDigits } from './maskedPhone';
 	import { changeNickname } from './nickname';
 	import { moreMessages, nicknameMessages as m } from './nickname-messages';
 
@@ -116,6 +116,13 @@
 		return masked === null ? '' : `${masked} · ${moreMessages.loginRow.onlyMe}`;
 	});
 
+	/** 가린 번호의 스크린리더 이름(#400). 번호 계정이고 서버 값 모양이 맞을 때만 */
+	const loginAria = $derived.by(() => {
+		if (auth.loginMethod === 'kakao') return null;
+		const parts = maskedPhoneParts(auth.maskedPhone);
+		return parts === null ? null : accountMessages.linkedLoginPhoneAria(spellDigits(parts.front), spellDigits(parts.last));
+	});
+
 	// --- 로그아웃 ---
 	// 시트는 기록 하나(#409, web-client-parts.md "뒤로 가기"): 열 때 pushState, 닫기·Esc·가림막도 history.back().
 	const LOGOUT_SHEET = 'logout';
@@ -194,7 +201,8 @@
 			<div class="row static two">
 				<span class="stack">
 					<span class="tx k">{moreMessages.loginRow.label}</span>
-					<span class="val under">{loginValue}</span>
+					<span class="val under" aria-hidden={loginAria === null ? undefined : 'true'}>{loginValue}</span>
+					{#if loginAria !== null}<span class="sr-only">{loginAria}</span>{/if}
 				</span>
 			</div>
 		</div>

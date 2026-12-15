@@ -50,6 +50,8 @@ export const messages = {
 	deleteKakaoLoginItem: '카카오 로그인',
 	/** 더보기 "연결된 로그인" 줄 값(카카오 계정, 4-4-B. flows는 "카카오로 로그인", 대표가 고를 것 1) */
 	linkedLoginKakao: '카카오 계정',
+	/** 더보기 "연결된 로그인" 가린 번호의 스크린리더 이름(키 linkedLogin.phoneAria, docs/content/linked-login-copy.md 1절). front·last는 한글 숫자 이름 */
+	linkedLoginPhoneAria: (front: string, last: string) => `휴대폰 번호 ${front}, 가운데 가림, 끝 ${last}, 나에게만 보여요`,
 	/** 카카오 확인 실패 전부(6-A): start 실패, 카카오 쪽 실패, invalid_state, invalid_code, 403, 503, 끊김 */
 	deleteKakaoFailed: '아직 아무것도 지워지지 않았어요.',
 	/** 로그아웃 확인 시트와 끝 토스트(docs/content/logout-sheet-copy.md 1절, solo-season-logout-copy.md 4절, #338) */

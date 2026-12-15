@@ -270,6 +270,80 @@ test.describe('시트를 닫으면 연 버튼으로 포커스가 돌아간다(�
 	});
 });
 
+// #415(#304 후속): 포인터와 키보드가 섞인 경로. 다른 버튼을 누른 뒤, 연 버튼에 포커스를 두고 키로 시트를 연다.
+// 시트를 닫으면 포커스는 키로 연 버튼(연 요소)으로 돌아가야 한다. 앞서 누른 다른 버튼으로 가면 안 된다.
+// 명세: web-client-parts.md 1-3 접근성(연 버튼으로 포커스), ui/README "정한 약속"(#304). 키로 열면 연 버튼은 키를 받은 요소(포커스가 있던 요소)다(이슈 #415 3).
+// 이 데모 페이지에는 버튼이 "시트 열기" 하나라, 테스트가 "다른 버튼"을 페이지에 더한다.
+// QA 뮤턴트 c(키 입력에서 누른 기록을 비우지 않고, 누른 기록을 activeElement보다 앞세움)를 잡는다.
+test.describe('키로 연 시트는 앞서 누른 다른 버튼이 아니라 연 버튼으로 포커스가 돌아간다', () => {
+	const opener = (page: Page) => page.getByRole('button', { name: '시트 열기' });
+	const other = (page: Page) => page.getByRole('button', { name: '다른 버튼', exact: true });
+
+	async function withOtherButton(page: Page) {
+		await page.goto('/');
+		await page.goto('/demo/sheet');
+		await expect(opener(page)).toBeVisible();
+		await page.evaluate(() => {
+			const b = document.createElement('button');
+			b.type = 'button';
+			b.textContent = '다른 버튼';
+			b.style.cssText = 'position:fixed;left:20px;bottom:20px;min-width:120px;min-height:48px;z-index:1';
+			document.body.appendChild(b);
+		});
+		await expect(other(page)).toBeVisible();
+	}
+
+	for (const [pressId, pressBy] of [
+		['tap', (p: Page) => other(p).tap()],
+		['click', (p: Page) => other(p).click()]
+	] as const) {
+		for (const [key, keyId] of [
+			['Enter', 'enter'],
+			[' ', 'space']
+		] as const) {
+			for (const [closeId, closeBy] of [
+				['escape', (p: Page) => p.keyboard.press('Escape')],
+				['close_button_tap', (p: Page) => dialog(p).getByRole('button', { name: '닫기' }).tap()]
+			] as const) {
+				test(`after ${pressId}_on_another_button_a_sheet_opened_by_${keyId}_on_the_focused_opener_and_closed_by_${closeId}_returns_focus_to_the_opener`, async ({ page }) => {
+					await withOtherButton(page);
+					await pressBy(page);
+					await opener(page).focus();
+					await expect(opener(page)).toBeFocused();
+					await page.keyboard.press(key);
+					await expect(dialog(page)).toBeVisible();
+					const { base } = await geometry(page);
+					await settledTop(page, base);
+					await closeBy(page);
+					await expect(dialog(page)).toBeHidden();
+					await expect(opener(page)).toBeFocused();
+					await expect(other(page)).not.toBeFocused();
+				});
+			}
+		}
+	}
+
+	test('a_pointer_open_after_a_keyboard_open_still_returns_focus_to_the_pressed_opener', async ({ page }) => {
+		// 반대 순서: 키로 한 번 열고 닫은 뒤 포인터로 다시 열어도 연 버튼으로 돌아간다(키 기록이 남아 방해하지 않는다)
+		await withOtherButton(page);
+		await opener(page).focus();
+		await page.keyboard.press('Enter');
+		await expect(dialog(page)).toBeVisible();
+		await page.keyboard.press('Escape');
+		await expect(dialog(page)).toBeHidden();
+		await expect(opener(page)).toBeFocused();
+		await other(page).tap();
+		await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+		await opener(page).tap();
+		await expect(dialog(page)).toBeVisible();
+		const { base } = await geometry(page);
+		await settledTop(page, base);
+		await dialog(page).getByRole('button', { name: '닫기' }).tap();
+		await expect(dialog(page)).toBeHidden();
+		await expect(opener(page)).toBeFocused();
+	});
+});
+
 test.describe('움직임', () => {
 	test('normal motion: the height change animates', async ({ page }) => {
 		await open(page);

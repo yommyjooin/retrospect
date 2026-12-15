@@ -387,6 +387,10 @@ jobs:
           for f in link sheet after-login kakao-leave; do
             grep -q "acceptance/read-sheet-login/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 닫힌 시즌의 질문 시트·읽기 시트(#410, #401)
+          for f in before-reveal after-reveal; do
+            grep -q "acceptance/closed-season/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)
@@ -406,6 +410,10 @@ jobs:
           # 브라우저 기록 하나인 화면: 처음 남긴 직후 연출(#411), 로그아웃 시트(#409)
           for f in reveal-back logout-back; do
             grep -q "acceptance/history-entries/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 더보기 가린 번호 스크린리더 이름(#400)
+          for f in sr-name; do
+            grep -q "acceptance/more-linked-login/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do

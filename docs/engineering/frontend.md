@@ -11,7 +11,7 @@ web/src/
     features/
       auth/             # 인증번호 입력, 세션
       season/           # 시즌 만들기, 내 시즌, 시즌 탭(`SeasonTab`·`list.ts`, #260. #360: 닫힌 시즌 카드에 "닫힘" 칩)
-      answer/           # 답 쓰기, 공개 후 읽기 시트·넘겨보기(#201), 공개일 연출 끝 장면 `RevealEnd`와 읽기 시트 맨 아래 다시 보기 버튼(#282)
+      answer/           # 답 쓰기, 공개 후 읽기 시트·넘겨보기(#201), 공개일 연출 끝 장면 `RevealEnd`와 읽기 시트 맨 아래 다시 보기 버튼(#282). #410 #401: 닫힌 시즌(`season.closed`)에서 `QuestionSheet`·`ReadSheet`는 내 답이 있는 질문 줄에만 "내 답" 칩을 두고 답 없는 줄은 글자만이며, `PaperWriter` `closed`는 보이는 답의 머리 "남기기"·입력을 없애고 나만 보는 답은 "저장"만 둔다("다시 남기기" 없음)
       account/          # 더보기 `/more`·닉네임 바꾸기 `/more/nickname`(#283), 계정 삭제
       diary/            # 다이어리 `/diary`: 시즌 묶음별 내 답, 동작 시트, 고치기·나만 보기·지우기(#281, 계약 diary.md). #360: 답의 질문 상태 표시·묶음 머리 "닫힘"(지운 시즌이면 "지운 시즌"만)·상태별 동작 줄은 `model.ts`가 정한다. #397: 닫힌 시즌의 나만 보는 답 글쓰기는 "다시 남기기" 링크를 숨기고(`PaperWriter` `noLeaveAgain`), 글쓰기에서 409 `question_archived`·`question_deleted`를 받은 뒤 글쓰기를 닫으면 `GET /me/diary`를 한 번 다시 불러온다
       yard/             # 마당: 장면 위 머리·말풍선·반짝임·초대 링크 보내기(#168), 공개 후 마당 얼굴 장식(RevealedYard, #201, 16명 이상 #282), 공개일 연출(RevealStage, #282)

@@ -1,6 +1,6 @@
 // CI가 인수 테스트를 조용히 건너뛰지 않는다(#87, #88). npm run test는 Node 환경이라 tests/acceptance의 Node 인수 테스트(scene)만 돌리고
 // 브라우저 인수 테스트(tests/acceptance/ui)는 뺀다. 그래서 CI 웹 작업이 npm run test:acceptance를, web-e2e 작업이 tests/acceptance의 *.e2e.ts를 돌리는지 본다.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -75,6 +75,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 공개 후 읽기 시트의 로그인 링크(#262) 세 파일 + 남기기 → 카카오(#402)
 		const readSheetLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/read-sheet-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);
+		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
+		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal']);
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
@@ -93,11 +96,24 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 브라우저 기록 하나인 화면(#411 #409) 두 파일
 		const historyEntries = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/history-entries\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(historyEntries?.[1]?.split(' ').sort()).toEqual(['logout-back', 'reveal-back']);
+		// 더보기 가린 번호 스크린리더 이름(#400) 한 파일
+		const linkedLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-linked-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(linkedLogin?.[1]?.split(' ').sort()).toEqual(['sr-name']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
+	});
+
+	it('web-e2e-webkit 작업 명령에 적힌 파일이 모두 있다(#415)', () => {
+		const wk = job('web-e2e-webkit');
+		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n)+)/.exec(wk);
+		const paths = cmd?.[1]?.trim().split(/\s+/) ?? [];
+		expect(paths.length).toBeGreaterThan(0);
+		for (const p of paths) {
+			expect(existsSync(new URL(`../../${p}`, import.meta.url)), `${p}가 없다`).toBe(true);
+		}
 	});
 });
