@@ -1,6 +1,6 @@
 // CI가 인수 테스트를 조용히 건너뛰지 않는다(#87, #88). npm run test는 Node 환경이라 tests/acceptance의 Node 인수 테스트(scene)만 돌리고
 // 브라우저 인수 테스트(tests/acceptance/ui)는 뺀다. 그래서 CI 웹 작업이 npm run test:acceptance를, web-e2e 작업이 tests/acceptance의 *.e2e.ts를 돌리는지 본다.
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 const ci = readFileSync(new URL('../../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -96,5 +96,15 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		const pw = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
 		expect(pw).toContain("'acceptance/**/*.e2e.ts'");
 		expect(pw).toMatch(/VITE_DEMO_ROUTES: '1'/);
+	});
+
+	it('web-e2e-webkit 작업 명령에 적힌 파일이 모두 있다(#415)', () => {
+		const wk = job('web-e2e-webkit');
+		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n)+)/.exec(wk);
+		const paths = cmd?.[1]?.trim().split(/\s+/) ?? [];
+		expect(paths.length).toBeGreaterThan(0);
+		for (const p of paths) {
+			expect(existsSync(new URL(`../../${p}`, import.meta.url)), `${p}가 없다`).toBe(true);
+		}
 	});
 });
