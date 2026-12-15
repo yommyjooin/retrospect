@@ -472,9 +472,9 @@
 		await send();
 	}
 
-	/** 이 시즌에서 보이는 내 답(나만 보는 답이 아닌 답)이 이 답 하나뿐인가. 혼자 시즌·시즌 주인은 서버가 정한다 */
+	/** 이 시즌에서 보이는 내 답(나만 보는 답이 아닌 답)이 이 답 하나뿐인가. 혼자 시즌은 서버가 정한다(링크 시즌은 주인도 같은 규칙, 12-10 결정 9) */
 	function isLastVisible(answer: { id: string; isPrivate: boolean }): boolean {
-		if (answer.isPrivate || viewer?.isOwner || owner?.visibility === 'private') return false;
+		if (answer.isPrivate || owner?.visibility === 'private') return false;
 		return myAnswers.filter((a) => !a.isPrivate).length === 1;
 	}
 
