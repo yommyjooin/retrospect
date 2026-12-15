@@ -714,6 +714,7 @@
 			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
 			oninvite={() => void invite()}
 			onreplay={replay}
+			closed={season.closed}
 			onlogin={auth.status !== 'in' ? () => openReadLogin() : undefined}
 		/>
 	{:else if sheetOpen && !revealed}

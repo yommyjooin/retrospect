@@ -116,6 +116,7 @@ export function ownerYard(
 				.filter((q) => !q.archived)
 				.map((q) => ({ id: q.id, position: q.position, text: q.text, phase: q.phase })),
 			peopleCount: 0,
+			closed: false,
 			ownerNickname: null
 		},
 		// 연출 본 기록은 시즌 요약에만 있다(GET /seasons에 없음). 흐름 03이 주인 마당에서 쓸 때 요약을 받는다

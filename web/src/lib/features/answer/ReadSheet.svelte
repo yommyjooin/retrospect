@@ -9,6 +9,7 @@
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 사람별 넘겨보기(onperson). 맨 아래 초대 링크(로그인한 사람).
   - 함께하지 않은 사람: [질문]은 맨 위 한 줄 + 질문 줄("{질문}, 쓰기"만, 펼침·답 카드 없음), 공개일 질문 카드는 문장만.
     [함께한 사람]은 한 줄 + 초대 링크. 답 목록을 받아도(계약 위반) 그리지 않는다(canRead가 false면 answers를 보지 않는다).
+  - 닫힌 시즌(closed)이면 함께하지 않은 사람의 질문 줄은 글자만("쓰기"·맨 위 한 줄 없음).
   - 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 [질문] 칸, 맨 위 한 줄 바로 아래. 누르면 여는 쪽이 로그인 시트를 연다(onlogin).
   - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
 -->
@@ -51,6 +52,8 @@
 		onreplay?: () => void;
 		/** 로그인 링크 "이미 답을 남겼다면 로그인"(함께하지 않은 로그인 전 사람만, #262). 없으면 링크를 그리지 않는다 */
 		onlogin?: () => void;
+		/** 닫힌 시즌: 함께하지 않은 사람은 쓸 수 없다(질문 줄에 "쓰기" 없음, 맨 위 한 줄 없음, flows 7 "닫힌 시즌") */
+		closed?: boolean;
 	};
 
 	let {
@@ -70,7 +73,8 @@
 		oncard,
 		oninvite,
 		onreplay,
-		onlogin
+		onlogin,
+		closed = false
 	}: Props = $props();
 
 	const uid = $props.id();
@@ -184,19 +188,23 @@
 	<div id="{uid}-panel" role="tabpanel" aria-labelledby="{uid}-tab-{tab}">
 		{#if tab === 'questions'}
 			{#if !canRead}
-				<p class="lead">{messages.outsiderLead}</p>
+				{#if !closed}<p class="lead">{messages.outsiderLead}</p>{/if}
 				{#if onlogin}
 					<button type="button" class="tlink" aria-label={messages.loginLinkLabel} onclick={onlogin}>{messages.loginLink}</button>
 				{/if}
 				<ul class="rows">
 					{#each before as q (q.id)}
 						<li>
-							<button type="button" class="qpick" aria-label={chipLabel(q)} onclick={() => onpick(q)}>
-								<span class="t">{q.text}</span>
-								<span class="chip" class:mine={mine.has(q.id)} aria-hidden="true"
-									>{mine.has(q.id) ? messages.mine : messages.write}</span
-								>
-							</button>
+							{#if closed}
+								<p class="qpick plain"><span class="t">{q.text}</span></p>
+							{:else}
+								<button type="button" class="qpick" aria-label={chipLabel(q)} onclick={() => onpick(q)}>
+									<span class="t">{q.text}</span>
+									<span class="chip" class:mine={mine.has(q.id)} aria-hidden="true"
+										>{mine.has(q.id) ? messages.mine : messages.write}</span
+									>
+								</button>
+							{/if}
 						</li>
 					{/each}
 				</ul>
@@ -378,6 +386,9 @@
 		color: var(--tx);
 		text-align: left;
 		cursor: pointer;
+	}
+	.qpick.plain {
+		cursor: default;
 	}
 	.qa {
 		padding: 4px 0 8px;
