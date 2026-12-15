@@ -13,6 +13,10 @@
   - `ui/README` "정한 약속"의 포커스 문장을 "연 버튼(누른 요소)"으로 바꾼다. #304의 뜻이다.
   - (test-designer) 검사 기준값: 넓이 50%, opacity 0.2, 세 점.
   - CI webkit job은 macos-latest에서 돈다. 버림 PR #413으로 확인했다. ubuntu WebKit은 고치기 전 코드에서도 96 passed였다(버튼 클릭에 포커스를 준다). macOS는 13 failed였다(#304 재현). 공개 레포라 macOS 러너도 무료다.
-- **남은 일**: QA(qa-reviewer). 초안 PR. `acceptance-change` 라벨(대표). 후속 이슈: '정말 보임' 검사를 더 쓸 곳이다(흐름 02 첫 진입 안내, 가린 사람 말풍선, 이름표, 공개일 연출 끝 제목, 시즌 탭 카드 머리글).
+- **QA**:
+  - 1차(`f5050b6..65dde77`) 통과. 권고 둘(dialog 안 시트, ubuntu WebKit)은 위 보강과 macOS job으로 처리했다.
+  - 2차(`..63e5321`) 통과. 6개 파일 × webkit-390·chromium-390은 220 passed다. `ui`+`diary` webkit-390은 170 passed다. `flow-01/write`+`read-sheet-login` chromium-390은 79 passed다.
+  - 뮤턴트 a(제외 조건 되살림)와 b(닫을 때 기록을 씀)는 잡혔다. c(키보드보다 누른 기록 우선)는 살아남았다. 테스트 보강은 후속 #415다.
+- **남은 일**: `acceptance-change` 라벨(대표). `web-e2e-webkit`을 필수 검사로 둘지(대표). 후속 이슈: #408('정말 보임'을 장면 위 다른 글에 넓히기), #415(webkit job 경로 검사, clip-path·키보드 섞인 시트 포커스 테스트).
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/ui/sheet/Sheet.svelte`, `web/tests/acceptance/visible.ts`, `.github/workflows/ci.yml`의 `web-e2e-webkit`.
