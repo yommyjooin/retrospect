@@ -102,7 +102,7 @@
 | C-420g | (12-15 #420) ↔ 구현 `web/src/routes/i/[code]/+page.svelte:170-176`(함께한 사람이 아니면 내 답을 받지 않음) | 나만 보는 답만 있는 사람(배포 전 데이터)에게 "내 답" 대신 "쓰기"가 보이고 남기기가 `409 already_answered` | 규칙 쪽(P7) | 남음(frontend-dev. 배포 전 데이터에만 드러남) |
 | C-420h | (12-15 #420) ↔ Q12-6 고를 때 기록의 기준 ② "주인도 함께한 사람도 없는 시즌을 만들지 않는다" | 주인 없는 시즌에 나만 보는 답만 있는 사람만 남으면 | Q12-6 결정 문장 "남의 답이 있는 내 시즌은 남는다" | 풀림(planner 판단 P11, 바꾸지 않음) |
 | C-420i | (12-15 #420) Q0-420a B ↔ (12-07 #169) Q0-6 "공개 전 모두 지우면 빠진다", (12-04) "공개 전 나만 보기 됨", (12-10 대표, [계약 answers] `hide_problem` 아래 결정 문장) "공개 시각 전이면 마지막 보이는 답도 지우거나 나만 보기로 바꿀 수 있다" | 공개 전 마지막 보이는 답을 숨기거나 지울 수 있나 | 나중 결정. 지우기는 B 선택지 문장에서 따름(PM 확인 권함) | 풀림(0-4, 3, 11, `diary.md` 반영). 계약 남음(C-420d) |
-| C-420j | (12-15 #420) Q0-420a B ↔ 웹 문장 "공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요."(`web/src/lib/features/diary/messages.ts:48`), 다이어리 미리 판정 `isLastVisible`의 `!season.revealed`(`web/src/lib/features/diary/model.ts:110`), 모의 API(`web/src/mocks/answers.ts`) | 공개 전에 토스트 대신 확인 시트가 열리고, 문장이 공개 전에 틀린다 | 규칙 쪽 | 남음(content-writer 문장, frontend-dev. P13·P16) |
+| C-420j | (12-15 #420) Q0-420a B ↔ 웹 문장 "공개 뒤에는 다른 사람에게 보이는 답이 하나는 있어야 해요."(`web/src/lib/features/diary/messages.ts:48`), 다이어리 미리 판정 `isLastVisible`의 `!season.revealed`(`web/src/lib/features/diary/model.ts:110`), 모의 API(`web/src/mocks/answers.ts`) | 공개 전에 토스트 대신 확인 시트가 열리고, 문장이 공개 전에 틀린다 | 규칙 쪽 | 끝남(12-15 #420. 문장 P13 정함 "이 답은 바꿀 수 없어요. 이 시즌에 보이는 답이 하나는 있어야 해요.", 웹 1d9ddf3·3d98e02) |
 
 ---
 
