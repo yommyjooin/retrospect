@@ -217,6 +217,7 @@
 | `flow-01c/routes.test.ts` | 라우트 id 목록에 `/diary` | `/diary/[seasonId]`를 더함(서버 `server/tests/acceptance`는 `WEB_ROUTES`를 구현에서 읽어 목록을 고정하지 않으므로 그대로) | 시즌 안 화면 경로가 새로 생긴다(flows 11절 "주소"), 그 테스트 머리말 "다른 기능이 경로를 더하면 … 고친다" |
 | `account-switch.e2e.ts`(새, QA 반려 R1) | 없음 | A가 시즌 안 화면을 본 뒤 같은 탭(더보기 → 로그아웃) 또는 다른 탭에서 로그아웃하고 B로 로그인 → 뒤로 가기로 A의 `/diary/{시즌 id}`: A 본문(나만 보는 답 포함)이 한 번도 보이지 않음, B로 `GET /me/diary`를 다시 부름, B의 시즌 목록 화면 | AGENTS.md 원칙(답 본문은 참여자·주인만), `web-client-auth.md` 2-3·2-4(로그아웃은 메모리 상태를 끈다, 다른 탭에 알림) |
 | `action-menu` | 위로 열림은 아래 자리가 메뉴보다 작을 때만 | `menu_opens_upward_when_the_room_below_fits_the_menu_but_not_the_menu_and_the_tab_bar` 더함(아래 자리 = 메뉴 높이 + 28). 메뉴·⋯ 자리는 두 프레임 사이에 멈춘 뒤 잰다(`stableBox`, 기대 값은 같다) | M-3 "(메뉴 높이 + 탭 줄 56px)보다 작으면 위로", QA m4b, webkit 흔들림 R2 |
+| `late-response.e2e.ts`(새, QA 2차 반려 R3), `accounts.ts`(새 손잡이) | 없음 | ① A의 `GET /me/diary` 응답을 붙잡은 사이 로그아웃 → B 로그인 → 다이어리: 늦게 온 A 응답 뒤에도 B의 시즌 줄만, A의 시즌·본문이 한 번도 안 보임. ② 더 불러오기(cursor)를 붙잡은 사이 시즌 안에서 나만 보기 → 돌아와 다시 부름: 늦게 온 더 불러오기의 시즌이 섞이지 않음. `account-switch.e2e.ts`의 계정 손잡이를 `accounts.ts`로 옮김(검사는 같다) | flows 11절 "더 불러오는 중에 다시 부름 \| 늦게 온 더 불러오기 응답은 버린다", `web-client-auth.md` 2-3, AGENTS.md 원칙 |
 
 그대로 둔 것: `entry` 아래 탭 셋(다이어리·시즌·더보기) 순서. 12-16 대표 결정으로 탭이 넷(아지트·다이어리·시즌·더보기)이 됐지만 #489 범위라 고치지 않았다. #489가 고친다.
 
