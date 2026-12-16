@@ -48,7 +48,12 @@
 </svelte:head>
 
 {#if ready}
-	<MoreScreen onunauthorized={unauthorized} onloggedout={loggedOut} onchange={() => void goto(resolve('/more/nickname'))} />
+	<MoreScreen
+		onunauthorized={unauthorized}
+		onloggedout={loggedOut}
+		onchange={() => void goto(resolve('/more/nickname'))}
+		onchangeface={() => void goto(resolve('/more/face'))}
+	/>
 	<TabBar items={APP_TABS} current="/more" />
 {:else}
 	<Loading label={diaryMessages.loading} background="var(--paper)" />

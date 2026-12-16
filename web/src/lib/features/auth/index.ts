@@ -8,6 +8,8 @@ export {
 	recheckSession,
 	markLoggedOut,
 	markNickname,
+	markIcon,
+	markIconChangeable,
 	refreshProfile,
 	markSessionEnded,
 	logout,
@@ -16,6 +18,10 @@ export {
 } from './state.svelte';
 export type { AuthStatus, LoginMethod } from './state.svelte';
 export { onLogin, onLogout } from './events';
+export { FacePicker } from './faces';
+export type { FaceView } from './faces';
+export { fetchIconCandidates } from './login';
+export type { IconCandidatesResult } from './login';
 export { default as LoginSheet } from './LoginSheet.svelte';
 export { default as Landing } from './Landing.svelte';
 export { showLoginNotice } from './landing';

@@ -27,6 +27,8 @@ export const screenNames = {
 	more: '더보기',
 	/** `/more/nickname` */
 	nicknameChange: '닉네임 바꾸기',
+	/** `/more/face` 얼굴 바꾸기(#487) */
+	faceChange: '얼굴 바꾸기',
 	/** `/more/delete` */
 	accountDelete: '계정 삭제',
 	/** `/auth/kakao` 카카오에서 돌아온 뒤 기다림 */

@@ -40,6 +40,8 @@ export type IconWire = S['Icon'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];
+/** PUT /me/icon 응답(얼굴 바꾸기, 계약 answers #487) */
+export type IconChangedWire = S['IconChanged'];
 /** 시즌 주인이 받는 시즌(계약 seasons SeasonDetail) */
 export type SeasonDetailWire = S['SeasonDetail'];
 export type SeasonPageWire = S['SeasonPage'];

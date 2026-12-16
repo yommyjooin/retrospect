@@ -11,4 +11,5 @@ export type { KakaoDeleteOutcome, KakaoDeleteResult } from './kakaoDelete';
 export { default as KakaoDeleteConfirm } from './KakaoDeleteConfirm.svelte';
 export { default as MoreScreen } from './MoreScreen.svelte';
 export { default as NicknameChange } from './NicknameChange.svelte';
+export { default as FaceChange } from './FaceChange.svelte';
 export { moreMessages, nicknameMessages } from './nickname-messages';

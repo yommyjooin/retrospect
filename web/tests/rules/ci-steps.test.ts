@@ -110,6 +110,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 닉네임 줄 내 사람 아이콘(#465) 한 파일
 		const moreIcon = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-icon\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(moreIcon?.[1]?.split(' ').sort()).toEqual(['icon']);
+		// 더보기 프로필과 얼굴 바꾸기(#487) 네 파일
+		const faceChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/face-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'profile', 'screen']);
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);

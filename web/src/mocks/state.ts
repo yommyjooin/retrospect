@@ -76,6 +76,10 @@ export const state = {
 	/** 수락된(200) 후보 요청 시각(ms). 계약 answers "POST /me/icon-candidates" 요청 제한 */
 	candidateAcceptedAt: [] as number[],
 	iconTakenOnce: false,
+	/** 얼굴 바꾸기 변경권 장수(계약 answers User.icon_change_tickets, 처음 1장, #487) */
+	iconTickets: 1,
+	/** 내 잡아 둔 아이콘: 비교 키 → release_at(ms) (#487) */
+	iconHolds: {} as Record<string, number>,
 	/** 마지막 센 바꾸기 시각(ms, 계약 answers nickname_changed_at). 처음 짓기는 세지 않아 null (#283) */
 	nicknameChangedAt: null as number | null,
 	/** 내 잡아 둔 이름: 비교 키 → release_at(ms) (#283) */
@@ -104,6 +108,8 @@ const CARRIED = [
 	'icon',
 	'nicknameChangedAt',
 	'nicknameHolds',
+	'iconTickets',
+	'iconHolds',
 	'loginMethod',
 	'maskedPhone',
 	'kakaoMember',

@@ -435,6 +435,10 @@ jobs:
           for f in icon; do
             grep -q "acceptance/more-icon/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 더보기 프로필과 얼굴 바꾸기(#487)
+          for f in branches everywhere profile screen; do
+            grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do
             grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"

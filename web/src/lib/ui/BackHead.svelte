@@ -10,18 +10,20 @@
 	type Props = {
 		label: string;
 		onclick?: () => void;
+		/** ← 를 끈다(보내는 중, 얼굴 바꾸기 #487) */
+		disabled?: boolean;
 		sticky?: boolean;
 		children?: Snippet;
 		/** 줄 오른쪽 끝. 끝 버튼은 오른쪽을 -12px 당겨 둔다(← 와 같은 방식) */
 		end?: Snippet;
 	};
 
-	let { label, onclick, sticky = false, children, end }: Props = $props();
+	let { label, onclick, disabled = false, sticky = false, children, end }: Props = $props();
 </script>
 
 <header class="bh" class:sticky>
 	{#if onclick}
-		<BackButton {label} {onclick} />
+		<BackButton {label} {onclick} {disabled} />
 	{:else}
 		<span class="gap" aria-hidden="true"></span>
 	{/if}

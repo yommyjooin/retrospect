@@ -8,6 +8,9 @@
 // - 닉네임 "얼굴겹침"이면 한 번 409 icon_taken. (#118)
 // - GET /me/profile은 닉네임·아이콘. (#118)
 // - 닉네임 없는 계정의 PUT /me/nickname은 409 profile_required. (#118)
+// - GET /me/profile에 icon_changeable(변경권 1장 이상이면 true). 새 계정은 변경권 1장, 번호 끝자리 4206은 0장. (#487)
+// - PUT /me/icon은 계약 검사 순서 1–6: profile_required → invalid_body → invalid_icon → 지금 아이콘과 같은 비교 키는 200(바뀐 것 없음) → 변경권 0이면 409 icon_change_unavailable → 다른 사람이 쓰는 얼굴(모의 참여자 셋)·잡아 둔 아이콘은 409 icon_taken → 200 {icon, icon_changeable}. 바꾸면 변경권 1 줄고 떠난 얼굴을 30일 잡아 둔다. 내 답의 작성자 아이콘·함께한 사람은 같은 지금 아이콘이다. (#487)
+// - 후보에서 지금 아이콘·잡아 둔 아이콘·모의 참여자의 얼굴을 뺀다. (#487)
 // - 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409 nickname_taken). (#89)
 // - 닉네임 운영자는 막힘(400). (#89)
 // - GET /me/profile에 nickname_changeable_at(센 바꾸기 + 30일, 지금 할 수 있으면 null). (#283)
@@ -17,7 +20,7 @@
 // - 바꾸기 닉네임에 "실패"가 있으면 한 번 503, "끊김"이 있으면 네트워크 끊김. (#283)
 // - POST /me/nickname-suggestions는 "꾸밈말 + 띄어쓰기 + 이름" 3개. 이름 "제안없음"이면 0개, "제안제한"이면 429(37초). 60초 10번·3600초 100번 제한(아이콘 후보와 따로 셈). (#283)
 import { http, HttpResponse } from 'msw';
-import { err, state, unauthorized, type Icon } from './state';
+import { err, OTHERS, state, unauthorized, type Icon } from './state';
 import { apiUrl } from './apiUrl';
 
 const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람', '제안없음', '제안제한'];
@@ -29,22 +32,46 @@ export const NICKNAME_LOCK_MS = 30 * 86_400_000;
 const MODIFIERS = ['포근한', '졸린', '엉뚱한', '배고픈', '반짝이는'];
 const NOUNS = ['털실', '눈송이', '귤'];
 
-/** 후보 묶음 n번: 64가지를 차례로 8개씩(모의 값, 서버 뽑기를 흉내 내지 않는다) */
-const candidateBatch = (n: number): Icon[] =>
-	Array.from({ length: 8 }, (_v, j) => {
-		const k = (n * 8 + j) % 64;
-		return {
-			skin: k % 5,
-			hair_style: Math.floor(k / 8) % 4,
-			hair_color: k % 8,
-			headwear: k % 5,
-			headwear_color: (k * 3) % 8,
-			accessory: k % 3 === 0 ? 1 : 0,
-			accessory_color: (k * 5) % 8,
-			outfit_color: Math.floor(k / 8) % 8,
-			scarf_color: (k * 7) % 8
-		};
-	});
+/** 아이콘 비교 키(계약 answers `icon_key_of`): 없음인 부위의 색과 scarf_color는 들지 않는다 */
+export const iconKeyOf = (i: Icon): string =>
+	[i.skin, i.hair_style, i.hair_color, i.headwear, i.headwear === 0 ? '-' : i.headwear_color, i.accessory, i.accessory === 0 ? '-' : i.accessory_color, i.outfit_color].join('.');
+
+/** 지금 살아 있는 내 잡아 둔 아이콘(풀린 것은 지운다) */
+function myIconHolds(now: number): Record<string, number> {
+	for (const [k, at] of Object.entries(state.iconHolds)) if (now >= at) delete state.iconHolds[k];
+	return state.iconHolds;
+}
+
+/** 다른 계정이 쓰는 얼굴: 모의 참여자 셋 */
+const othersIconKeys = (): string[] => OTHERS.map((a) => iconKeyOf(a.author_icon));
+
+const grid = (k: number): Icon => ({
+	skin: k % 5,
+	hair_style: Math.floor(k / 8) % 4,
+	hair_color: k % 8,
+	headwear: k % 5,
+	headwear_color: (k * 3) % 8,
+	accessory: k % 3 === 0 ? 1 : 0,
+	accessory_color: (k * 5) % 8,
+	outfit_color: Math.floor(k / 8) % 8,
+	scarf_color: (k * 7) % 8
+});
+
+/** 후보 묶음 n번: 64가지를 차례로 8개씩(모의 값, 서버 뽑기를 흉내 내지 않는다). 지금 아이콘·잡아 둔 아이콘·남이 쓰는 얼굴은 뺀다(#487) */
+function candidateBatch(n: number): Icon[] {
+	const banned = new Set([...othersIconKeys(), ...Object.keys(myIconHolds(Date.now()))]);
+	if (state.icon !== null) banned.add(iconKeyOf(state.icon));
+	const out: Icon[] = [];
+	const seen = new Set<string>();
+	for (let i = 0; i < 64 && out.length < 8; i += 1) {
+		const c = grid((n * 8 + i) % 64);
+		const key = iconKeyOf(c);
+		if (banned.has(key) || seen.has(key)) continue;
+		seen.add(key);
+		out.push(c);
+	}
+	return out;
+}
 
 /** 후보 요청 제한(계약 answers): 수락된 요청이 (now - 창, now]에 이미 max번이면 막힌다. [창 ms, max] */
 const CANDIDATE_LIMITS: [number, number][] = [
@@ -135,6 +162,9 @@ function changeableAt(now: number): string | null {
 	return now < at ? new Date(at).toISOString() : null;
 }
 
+/** 얼굴 바꾸기를 할 수 있나: 닉네임이 있고 변경권 1장 이상 */
+const iconChangeable = (): boolean => state.nickname !== null && state.iconTickets >= 1;
+
 /** 다른 계정이 쓰거나 잡아 둔 키인가 */
 const takenByOthers = (k: string) => TAKEN.some((t) => nickKey(t) === k) || OTHERS_HELD.includes(k);
 
@@ -199,10 +229,33 @@ export const profileHandlers = [
 			? HttpResponse.json({
 					nickname: state.nickname,
 					icon: state.icon,
-					nickname_changeable_at: changeableAt(Date.now())
+					nickname_changeable_at: changeableAt(Date.now()),
+					icon_changeable: iconChangeable()
 				})
 			: unauthorized()
 	),
+	http.put(apiUrl('/me/icon'), async ({ request }) => {
+		if (!state.loggedIn) return unauthorized();
+		if (state.nickname === null || state.icon === null) return err(409, 'profile_required'); // 1
+		const b = await jsonObject(request);
+		if (b === null) return err(400, 'invalid_body'); // 2
+		const ic = parseIcon(b.icon);
+		if (ic === null) return err(400, 'invalid_icon'); // 3
+		const key = iconKeyOf(ic);
+		const leaving = iconKeyOf(state.icon);
+		// 4 같은 얼굴: 바뀌는 것 없음(변경권 그대로, 응답을 못 받고 다시 보낸 요청)
+		if (key === leaving) return HttpResponse.json({ icon: state.icon, icon_changeable: iconChangeable() });
+		if (state.iconTickets < 1) return err(409, 'icon_change_unavailable'); // 5
+		const holds = myIconHolds(Date.now());
+		if (othersIconKeys().includes(key)) return err(409, 'icon_taken'); // 6 (내 잡아 둔 아이콘은 되돌아갈 수 있다)
+		delete holds[key];
+		holds[leaving] = Date.now() + NICKNAME_LOCK_MS;
+		state.icon = { ...ic };
+		state.iconTickets -= 1;
+		// 답에 얼굴을 따로 저장하지 않는다: 내 답의 쓰는 사람 얼굴은 지금 아이콘이다(함께한 사람·얼굴 장식도 같은 값을 읽는다)
+		for (const a of state.mine) a.author_icon = state.icon;
+		return HttpResponse.json({ icon: state.icon, icon_changeable: iconChangeable() });
+	}),
 	http.post(apiUrl('/me/icon-candidates'), () => {
 		if (!state.loggedIn) return unauthorized();
 		if (state.candidatesLimited) return err(429, 'too_many_requests', { 'Retry-After': '37' });

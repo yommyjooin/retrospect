@@ -22,7 +22,6 @@ export const nicknameMessages = {
 	row: {
 		label: '닉네임',
 		unset: '정하기',
-		aria: (nickname: string) => `닉네임 ${nickname}, 바꾸기`,
 		ariaUnset: '닉네임, 정하기'
 	},
 	/** 바꾸기 화면 */

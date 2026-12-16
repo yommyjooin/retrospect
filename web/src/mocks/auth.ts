@@ -6,6 +6,7 @@
 // - 번호 끝자리 0000: 쓰던 번호(닉네임 "털실"과 아이콘). (#89)
 // - 번호 끝자리 1111: 쓰던 번호(닉네임 전). (#89)
 // - 번호 끝자리 4201·4202·4203: 받기 429(42·1800·86400초). (#89)
+// - 번호 끝자리 4206: 쓰던 번호(닉네임 "털실"), 얼굴 바꾸기 변경권 0장(얼굴 바꾸기 다 씀, 연필 배지 없음). (#487)
 // - 번호 끝자리 4205: 쓰던 번호(닉네임 "털실"), 이틀 전 센 바꾸기로 바꾸기 잠김(예전 이름 "보리"를 잡아 둠). (#283)
 // - 로그인(POST /auth/otp/verify): X-Client: web이면 본문에 token 없음(웹 세션), 없으면 token 있음(앱 모양). (#80)
 // - 카카오 start의 authorize_url은 같은 출처 개발용 화면 /dev/kakao(VITE_DEMO_ROUTES=1)다. 거기서 결과(새 계정·쓰던 계정·다른 계정·취소·카카오 오류·state 틀림·코드 거절·503)를 고른다. (#30)
@@ -77,7 +78,7 @@ export const authHandlers = [
 		state.loginMethod = 'phone';
 		state.maskedPhone = `+82${d.slice(1, 3)}****${tail}`;
 		state.kakaoMember = null;
-		const known = tail === '0000' || tail === '4205';
+		const known = tail === '0000' || tail === '4205' || tail === '4206';
 		state.nickname = known ? '털실' : null;
 		state.icon = known ? icon(1, 1, 2) : null;
 		const locked = tail === '4205';
@@ -91,6 +92,8 @@ export const authHandlers = [
 		state.batches = 0;
 		state.candidatesLimited = tail === '4204';
 		state.iconTakenOnce = false;
+		state.iconTickets = tail === '4206' ? 0 : 1;
+		state.iconHolds = {};
 		// 계약 auth "웹 세션": 웹 요청(X-Client: web)은 본문에 token이 없다(세션은 쿠키). 그 밖은 앱 모양(token 있음).
 		const login = {
 			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
@@ -127,6 +130,8 @@ export const authHandlers = [
 		state.batches = 0;
 		state.candidatesLimited = false;
 		state.iconTakenOnce = false;
+		state.iconTickets = 1;
+		state.iconHolds = {};
 		return HttpResponse.json({
 			expires_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
 			user: authUser(),
