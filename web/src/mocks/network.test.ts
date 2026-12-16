@@ -4,14 +4,14 @@ import { readFileSync } from 'node:fs';
 import { FetchInterceptor } from '@mswjs/interceptors/fetch';
 import { defineNetwork, InterceptorSource } from 'msw/experimental';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '#lib/api/index.js';
+import { API_BASE_URL, createApiClient } from '#lib/api/index.js';
 import { handlers } from './handlers';
 import { mockNetworkOptions } from './network';
 
 const PHONE = '01098765432';
 const OTP = '123456';
 const BODY = '콘솔표식-바다 앞 작은 카페';
-const BASE = 'http://localhost:8080';
+const BASE = API_BASE_URL;
 const METHODS = ['log', 'info', 'warn', 'error', 'debug', 'group', 'groupCollapsed', 'groupEnd'] as const;
 
 async function walkFlow(options: { quiet: boolean }): Promise<string> {
