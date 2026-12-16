@@ -18,3 +18,8 @@
 - R2(후속): webkit-390 `action-menu.e2e.ts:143` 한 번 흔들림. 가설: Bits UI Content `preventScroll` 기본 true.
 - m4b(메뉴 아래 여백 = 메뉴 높이 이상·탭 줄 포함 미만 경계) 살아남음 → 테스트 보강 후보.
 - 그 밖: lint·check·unit 857·build 통과, e2e chromium 281 통과, 번들 분리 확인, 뮤턴트 8/9 잡음. 서버 전체 pytest는 Docker 없음으로 못 돌림(변경은 WEB_ROUTES 한 줄).
+
+## QA 2차 (12-17): 반려 (테스트만)
+- R1 닫힘(01208c2: onLogout·onLogin → reset, 세대 번호). 깜박임 회귀 없음. 여백 8px. m4b 잡힘.
+- R3(반려 사유): 세대 번호 검사를 지운 뮤턴트가 diary 217개를 모두 통과. 명세 flows 11:599 "늦게 온 더 불러오기 응답은 버린다"의 테스트 없음. 개인정보에도 닿음(로그아웃 전 보낸 /me/diary가 늦게 오면 A 표지가 그려짐 — 구현은 맞음). test-designer: ① 로그아웃 전 응답이 늦게 와도 A 표지·본문 없음 ② 더 불러오는 중 다시 부르면 늦은 응답이 섞이지 않음.
+- 권고(후속): 다른 탭 로그아웃 뒤 /diary가 빈 채 남음(웹 첫 주소로 안 감).
