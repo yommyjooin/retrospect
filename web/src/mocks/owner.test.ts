@@ -90,3 +90,18 @@ describe('모의 API 흐름 04', () => {
 		expect((await api.request('GET', '/auth/me')).status).toBe(401);
 	});
 });
+
+describe('모의 J01N-CCCC: 닫힌 시즌 × 나만 보는 답만 있는 사람 (#428)', () => {
+	it('summary null, 답 목록은 나만 보는 답 하나, 연출 본 기록 403', async () => {
+		await api.request('POST', '/auth/otp/verify', { body: { phone: '01012340000', code: '123456' } });
+		const params = { code: 'J01N-CCCC' };
+		const sum = (await api.request('GET', '/invites/{code}/summary', { params })).data as { season: { closed: boolean }; viewer: { is_participant: boolean }; summary: unknown };
+		expect(sum.season.closed).toBe(true);
+		expect(sum.viewer.is_participant).toBe(false);
+		expect(sum.summary).toBeNull();
+		const list = (await api.request('GET', '/invites/{code}/answers', { params })).data as { answers: { is_mine: boolean; is_private: boolean; question_id: string }[] };
+		expect(list.answers).toHaveLength(1);
+		expect(list.answers[0]).toMatchObject({ is_mine: true, is_private: true });
+		expect((await api.request('POST', '/invites/{code}/reveal-seen', { params })).status).toBe(403);
+	});
+});

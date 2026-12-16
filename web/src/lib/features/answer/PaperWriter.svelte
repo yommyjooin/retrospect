@@ -15,6 +15,7 @@
 	import { untrack } from 'svelte';
 	import { auth } from '#lib/features/auth/index.js';
 	import type { SeasonQuestion } from '#lib/features/season/index.js';
+	import { inertBehind } from '#lib/ui/inert.js';
 	import { drafts } from './drafts';
 	import { ANSWER_MAX, clampAnswer, isBlankAnswer, type WriterMode } from './hang';
 	import { messages } from './messages';
@@ -76,6 +77,13 @@
 	let root = $state<HTMLElement>();
 	let closeBtn = $state<HTMLButtonElement>();
 
+	// 열린 동안 뒤 화면(마당·질문 시트·다이어리·아래 탭 막대)은 inert로 둔다(system.md 6절). 
+	// 토스트 영역(.toast-zone)은 inert 밖이라 "남겼어요" 같은 알림이 읽힌다(#437). 포커스를 안으로 옮기기 전에 연 요소를 잡는다.
+	$effect(() => {
+		if (!root) return;
+		return inertBehind(root, { keep: '.toast-zone' });
+	});
+
 	// 열면 포커스를 안으로(system.md 6·8절). 닫힌 시즌은 입력칸이 읽기 전용이라 닫기 버튼에 둔다(나만 보는 답엔 머리 버튼이 없다)
 	$effect(() => {
 		if (closed) closeBtn?.focus();
@@ -83,7 +91,7 @@
 	});
 
 	/**
-	 * Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면 inert 대신: 토스트(밖)가 보조기기에 읽혀야 해서.
+	 * Tab이 글쓰기 밖(뒤 화면)으로 나가지 않게 안에서 돈다. 뒤 화면은 inert지만 inert만으로는 Tab이 문서 밖(브라우저 UI)으로 나가 돌아오지 않는다.
 	 * 브라우저 기본 Tab 순서에 기대지 않고 목록에서 다음·앞 요소로 직접 옮긴다(WebKit 기본 설정은 Tab이 버튼을 건너뛴다).
 	 * 닫힌 시즌의 읽기 전용 입력칸: WebKit은 편집이 없는 Backspace를 브라우저 뒤로 가기로 보내 글쓰기가 닫히므로 막는다
 	 */

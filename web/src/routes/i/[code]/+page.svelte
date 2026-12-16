@@ -196,6 +196,23 @@
 		} else if (!keep) answersState = 'failed';
 	}
 
+	/** 혼자 시즌 마당의 요약·내 답을 받아 놓는다(#431). 요약을 못 받으면 내 답을 모르니 [질문] 칸은 불러오지 못함 */
+	let soloCode: string | null = null;
+	async function applySoloSummary(summary: Awaited<ReturnType<typeof loadViewer>>, base: NonNullable<typeof viewer>): Promise<void> {
+		if (summary.kind !== 'ok') {
+			viewer = base;
+			myAnswers = [];
+			answersState = 'failed';
+			return;
+		}
+		const sv = summary.value;
+		// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답 고치기"다(#424)
+		viewer = { ...base, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen, ornamentRoster: sv.ornamentRoster };
+		const mineList = await loadMyAnswers(soloCode ?? '');
+		myAnswers = mineList ?? [];
+		answersState = mineList === null ? 'failed' : 'ready';
+	}
+
 	async function enter(raw: string): Promise<void> {
 		view = 'loading';
 		const code = normalizeInviteCode(raw);
@@ -205,6 +222,7 @@
 		}
 		const [res] = await Promise.all([loadInvite(code), checkSession()]);
 		owner = null;
+		soloCode = null;
 		if (res.kind === 'not_found') {
 			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
 			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
@@ -224,13 +242,8 @@
 			const y = ownerYard(own.season, participants);
 			season = y.season;
 			// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답 고치기"다(#424)
-			const sv = summary.kind === 'ok' ? summary.value : null;
-			viewer = sv
-				? { ...y.viewer, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen, ornamentRoster: sv.ornamentRoster }
-				: y.viewer;
-			const mineList = sv ? await loadMyAnswers(own.season.code) : [];
-			myAnswers = mineList ?? [];
-			answersState = mineList === null ? 'failed' : 'ready';
+			soloCode = own.season.code;
+			await applySoloSummary(summary, y.viewer);
 			entered = y.season.code;
 			owner = { visibility: own.season.visibility };
 			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0 });
@@ -375,6 +388,15 @@
 	function retryAnswers() {
 		if (!season) return;
 		answersState = 'loading';
+		if (soloCode !== null && season.code === soloCode && owner !== null && viewer !== null) {
+			const code = soloCode;
+			const base = viewer;
+			void loadViewer(code).then((r) => {
+				if (r.kind === 'unauthorized') markLoggedOut();
+				else void applySoloSummary(r, base);
+			});
+			return;
+		}
 		void refreshViewer(season.code);
 	}
 

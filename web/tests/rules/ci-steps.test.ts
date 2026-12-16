@@ -52,7 +52,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['announce', 'arrivals', 'guest-back', 'kakao', 'landing', 'login']);
 		// 흐름 02·03(#201) 각 다섯 파일(flow-02는 #357 head-share, #241 solo-note, #420 last-visible·private-only 포함 아홉, flow-03은 #420 last-visible·owner-last-visible 포함 일곱)
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'last-visible', 'principles', 'private', 'private-only', 'sheet', 'solo-note', 'write', 'yard']);
+		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'last-visible', 'principles', 'private', 'private-only', 'sheet', 'solo-note', 'solo-summary-failed', 'write', 'yard']);
 		const flow03 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow03?.[1]?.split(' ').sort()).toEqual(['last-visible', 'outsider', 'owner-last-visible', 'principles', 'read-sheet', 'write', 'yard']);
 		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
@@ -71,7 +71,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
 		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397)
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'closed-save', 'closed-writer', 'entry', 'list', 'principles', 'question-state', 'refusals']);
+		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'closed-save', 'closed-writer', 'entry', 'list', 'principles', 'question-state', 'refusals', 'reload-after-writer']);
 		// 공개 후 읽기 시트의 로그인 링크(#262) 세 파일 + 남기기 → 카카오(#402)
 		const readSheetLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/read-sheet-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);

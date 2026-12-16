@@ -9,10 +9,10 @@ export type PageResult =
 	| { kind: 'login' }
 	| { kind: 'failed'; reason: LoadFailure };
 
-/** 묶음 한 쪽. cursor가 없으면 처음부터(서버 기본 20묶음) */
-export async function loadDiaryPage(cursor: string | null): Promise<PageResult> {
+/** 묶음 한 쪽. cursor가 없으면 처음부터. limit이 없으면 서버 기본 20묶음(계약 limit 1–50) */
+export async function loadDiaryPage(cursor: string | null, limit?: number): Promise<PageResult> {
 	const api = await startSession();
-	const res = await send<DiaryPageWire>(api, 'GET', '/me/diary', { query: { cursor: cursor ?? undefined } });
+	const res = await send<DiaryPageWire>(api, 'GET', '/me/diary', { query: { cursor: cursor ?? undefined, limit } });
 	if (res.ok) return { kind: 'ok', seasons: res.data.seasons.map(toDiarySeason), nextCursor: res.data.next_cursor };
 	if (res.status === 401) return { kind: 'login' };
 	return { kind: 'failed', reason: res.status === 0 ? 'no_response' : 'server' };
