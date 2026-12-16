@@ -90,7 +90,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);
 		// 남의 아지트(#501) 다섯 파일
 		const azitVisit = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-visit\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitVisit?.[1]?.split(' ').sort()).toEqual(['entry', 'principles', 'room', 'season', 'states']);
+		expect(azitVisit?.[1]?.split(' ').sort()).toEqual(['entry', 'principles', 'room', 'season', 'slash-nickname', 'states']);
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
