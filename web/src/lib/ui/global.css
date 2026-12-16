@@ -62,9 +62,15 @@ body {
 	min-height: 100dvh;
 }
 
-/* 종이 화면은 칸 밖도 같은 종이로 이어 칠한다(system.md 10-1, 로그인과 같은 방식) */
-html:has(.paper-screen) {
+/* 칸 밖은 화면과 관계없이 늘 테마색 --bg다(system.md 10-1, Q-457a). 종이 화면은 칸 안만 창 높이 전체 --paper다.
+   휴대폰(≤440)은 칸 = 창이라, 당겨 스크롤(overscroll)에서 전과 같게 html도 종이로 둔다. 글쓰기(PaperWriter)는 fixed라 이 규칙에 안 든다. */
+.col:has(.paper-screen) {
 	background: var(--paper);
+}
+@media (max-width: 440px) {
+	html:has(.paper-screen) {
+		background: var(--paper);
+	}
 }
 
 /* 움직임 줄이기(web-client-ui.md 5절). 장면 엔진은 matchMedia로 따로 검사한다. */

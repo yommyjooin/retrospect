@@ -30,7 +30,7 @@ export function watchKeyboard(): () => void {
 	};
 }
 
-/** 가운데 한 칸의 너비(tokens.css `--col-w`와 같은 식, system.md 10-1). 장면 상자를 아직 못 잰 첫 순간의 값으로만 쓴다. 잰 뒤에는 상자의 clientWidth를 본다. */
+/** 가운데 한 칸의 너비(global.css `--col-w`와 같은 식, system.md 10-1). 장면 상자를 아직 못 잰 첫 순간의 값으로만 쓴다. 잰 뒤에는 상자의 clientWidth를 본다. */
 export function columnWidth(windowWidth: number): number {
 	return windowWidth >= 900 ? 480 : Math.min(windowWidth, 440);
 }
