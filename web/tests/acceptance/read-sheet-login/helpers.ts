@@ -74,17 +74,80 @@ export async function boxOf(loc: Locator): Promise<Box> {
 	);
 }
 
-/** 두 프레임 연속 같을 때까지 기다린 상자(시트가 올라오는 중에 재지 않는다) */
+/**
+ * 요소가 든 시트(가장 가까운 dialog, 없으면 요소)와 그 조상·자손에 걸린, 끝이 있는 애니메이션·transition 가운데 아직 안 끝난 수.
+ * 무한 반복(끝 시각이 Infinity)은 빼고, 멈춘(paused) 것도 센다. Chromium이 부하에서 시작을 미룬 애니메이션(pending)도 센다.
+ */
+async function pendingAnimations(loc: Locator): Promise<number> {
+	return loc.evaluate((el) => {
+		const root = el.closest('[role="dialog"]') ?? el;
+		return document.getAnimations().filter((a) => {
+			const target = (a.effect as KeyframeEffect | null)?.target;
+			if (!(target instanceof Element)) return false;
+			if (!(root.contains(target) || target.contains(root))) return false;
+			const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
+			if (!Number.isFinite(end)) return false;
+			return a.playState !== 'finished' && a.playState !== 'idle';
+		}).length;
+	});
+}
+
+/**
+ * 요소가 든 시트(와 조상·자손)의 끝이 있는 애니메이션·transition(slide-in, top transition 등)이 모두 끝날 때까지 기다린다.
+ * 각 애니메이션의 `finished`를 기다리고, 그동안 새로 생긴 것이 없을 때까지 되풀이한다.
+ */
+export async function animationsSettled(loc: Locator, timeoutMs = 5000): Promise<void> {
+	await loc.evaluate(async (el, ms) => {
+		const root = el.closest('[role="dialog"]') ?? el;
+		const frame = () => new Promise<void>((r) => requestAnimationFrame(() => r()));
+		const t0 = performance.now();
+		while (performance.now() - t0 < ms) {
+			const running = document.getAnimations().filter((a) => {
+				const target = (a.effect as KeyframeEffect | null)?.target;
+				if (!(target instanceof Element)) return false;
+				if (!(root.contains(target) || target.contains(root))) return false;
+				const end = Number(a.effect?.getComputedTiming().endTime ?? 0);
+				if (!Number.isFinite(end)) return false;
+				return a.playState !== 'finished' && a.playState !== 'idle';
+			});
+			if (running.length === 0) {
+				await frame();
+				await frame();
+				return;
+			}
+			await Promise.race([
+				Promise.allSettled(running.map((a) => a.finished)),
+				new Promise((r) => setTimeout(r, 250))
+			]);
+		}
+	}, timeoutMs);
+	await expect
+		.poll(() => pendingAnimations(loc), { message: '시트 애니메이션이 끝난다', timeout: timeoutMs })
+		.toBe(0);
+}
+
+/** 읽기 시트가 다 올라왔다(애니메이션·transition 끝) */
+export async function sheetSettled(page: Page, timeoutMs = 5000): Promise<void> {
+	await expect(readSheet(page)).toBeVisible();
+	await animationsSettled(readSheet(page), timeoutMs);
+}
+
+/**
+ * 멈춘 상자: 먼저 시트 애니메이션이 끝나기를 기다리고, 돌고 있는 애니메이션이 없으며 80ms 간격 두 번 잰 상자가 같을 때.
+ * (부하에서 애니메이션 시작이 늦어 translateY(100%)에 머문 두 프레임을 멈춤으로 읽지 않는다, QA 1차 12-16)
+ */
 export async function settledBox(loc: Locator, timeoutMs = 5000): Promise<Box> {
+	await animationsSettled(loc, timeoutMs);
 	let last = '';
 	let box: Box = { left: Number.NaN, right: Number.NaN, top: Number.NaN, bottom: Number.NaN };
 	await expect
 		.poll(
 			async () => {
 				box = await boxOf(loc);
+				const idle = (await pendingAnimations(loc)) === 0;
 				const key = JSON.stringify(box);
-				const still = key === last && Number.isFinite(box.top);
-				last = key;
+				const still = idle && key === last && Number.isFinite(box.top);
+				last = idle ? key : '';
 				return still;
 			},
 			{ message: '상자가 멈춘다', timeout: timeoutMs, intervals: [80] }

@@ -37,6 +37,7 @@ import { expectAt, flipBack, prevAnswer } from '../flow-03-flip/helpers';
 import { withMyPrivate } from '../flow-03-flip/scenarios';
 import { installAfter } from '../closed-season/helpers';
 import { expectReallyVisible } from '../visible';
+import { animationsSettled, settledBox } from '../read-sheet-login/helpers';
 import {
 	ANSWERS_FAILED,
 	EMPTY_MINE_LINE,
@@ -77,6 +78,39 @@ function daonReversedSeeds(): Seed[] {
 		{ by: '다온', q: 1, body: BODY.daonQ1, at: '2026-12-26T01:30:00Z' },
 		{ by: '다온', q: 0, body: DAON_Q0_BODY, at: '2026-12-26T02:00:00Z' }
 	];
+}
+
+/** 사람 줄을 담고 세로로 스크롤되는 가장 가까운 조상의 scrollTop(없으면 -1) */
+async function scrollTopAbove(page: Page, nickname: string): Promise<number> {
+	return personRow(page, nickname).evaluate((el) => {
+		for (let n = el.parentElement; n; n = n.parentElement) {
+			const s = getComputedStyle(n);
+			if (/(auto|scroll|overlay)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 1) return n.scrollTop;
+		}
+		return -1;
+	});
+}
+
+/** [함께한 사람] 칸을 끝까지 내린다(잴 때마다 다시 내림). 내린 scrollTop을 준다 */
+async function scrollPeopleToEnd(page: Page, nickname: string): Promise<number> {
+	await animationsSettled(readSheet(page));
+	await expect
+		.poll(
+			() =>
+				personRow(page, nickname).evaluate((el) => {
+					for (let n = el.parentElement; n; n = n.parentElement) {
+						const s = getComputedStyle(n);
+						if (/(auto|scroll|overlay)/.test(s.overflowY) && n.scrollHeight > n.clientHeight + 1) {
+							n.scrollTop = n.scrollHeight;
+							return n.scrollHeight - n.clientHeight - n.scrollTop;
+						}
+					}
+					return Number.POSITIVE_INFINITY;
+				}),
+			{ message: '[함께한 사람] 칸이 스크롤되고 끝에 닿는다' }
+		)
+		.toBeLessThanOrEqual(1);
+	return scrollTopAbove(page, nickname);
 }
 
 async function openPeopleTab(page: Page): Promise<void> {
@@ -339,6 +373,49 @@ test.describe('opening the person flip from an unfolded line (Q7-460a B)', () =>
 		await expect(personRow(page, '하늘')).toHaveAttribute('aria-expanded', 'true');
 		await expect((await personPanel(page, '가람')).getByText(BODY.garamQ1)).toBeVisible();
 		await expect((await personPanel(page, '하늘')).getByText(BODY.skyQ2)).toBeVisible();
+	});
+
+	test('back_from_that_flip_keeps_the_people_tab_scroll_position', async ({ page }) => {
+		// 07 누르는 곳 → 결과 "넘겨보기에서 ←": 펼친 사람·스크롤 자리 그대로. 15명이라 [함께한 사람] 칸이 스크롤된다
+		await installApi(page, { seeds: fifteenSeeds() });
+		await openPeopleTab(page);
+		const last = FIFTEEN[FIFTEEN.length - 1] ?? '';
+		const panel = await unfoldPerson(page, last);
+		const scrolled = await scrollPeopleToEnd(page, last);
+		expect(scrolled, '[함께한 사람] 칸이 실제로 스크롤됐다').toBeGreaterThan(0);
+		const row = personRow(page, last);
+		const before = await settledBox(row);
+		await personAnswerLine(panel, REVEAL_QUESTION).click();
+		await expectAt(page, last, REVEAL_QUESTION);
+		await flipBack(page).click();
+		await expect(flipBack(page)).toBeHidden();
+		await expect(peopleTab(page)).toHaveAttribute('aria-selected', 'true');
+		await expect(row).toHaveAttribute('aria-expanded', 'true');
+		const after = await settledBox(row);
+		expect(Math.abs(after.top - before.top), `${last} 줄이 화면에서 같은 자리`).toBeLessThanOrEqual(2);
+		expect(await scrollTopAbove(page, last), '스크롤 자리 그대로').toBeGreaterThanOrEqual(scrolled - 2);
+	});
+
+	test('each_person_row_aria_controls_points_to_its_own_unfolded_list', async ({ page }) => {
+		// 07 접근성 "aria-controls = 펼친 목록". 가리키는 요소가 하나이고, 그 사람의 답만 담는다
+		await installApi(page);
+		await openPeopleTab(page);
+		await unfoldPerson(page, '가람');
+		await unfoldPerson(page, '하늘');
+		const garamId = await personRow(page, '가람').getAttribute('aria-controls');
+		const skyId = await personRow(page, '하늘').getAttribute('aria-controls');
+		expect(garamId, '가람 줄 aria-controls').toBeTruthy();
+		expect(skyId, '하늘 줄 aria-controls').toBeTruthy();
+		expect(garamId).not.toBe(skyId);
+		const garam = page.locator(`[id="${garamId ?? ''}"]`);
+		const sky = page.locator(`[id="${skyId ?? ''}"]`);
+		await expect(garam).toHaveCount(1);
+		await expect(sky).toHaveCount(1);
+		await expect(personAnswerLines(garam)).toHaveCount(2);
+		await expect(garam.getByText(BODY.garamQ1)).toBeVisible();
+		await expect(garam.getByText(BODY.skyQ2)).toHaveCount(0);
+		await expect(sky.getByText(BODY.skyQ2)).toBeVisible();
+		await expect(sky.getByText(BODY.garamQ1)).toHaveCount(0);
 	});
 
 	test('escape_from_that_flip_also_keeps_the_unfolded_rows', async ({ page }) => {

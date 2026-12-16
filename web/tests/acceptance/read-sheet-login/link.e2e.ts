@@ -13,6 +13,7 @@ import {
 	LINK_TEXT,
 	YARD_PATH,
 	anyLoginLinkTrace,
+	boxOf,
 	ensureReadSheet,
 	exactly,
 	fillsOf,
@@ -26,6 +27,7 @@ import {
 	outsiderLead,
 	settledBox,
 	sheetCloseIn,
+	sheetSettled,
 	type Box
 } from './helpers';
 
@@ -236,6 +238,7 @@ test.describe('where the button sits (1-C 자리 12-16 #459, Q1-459a A)', () => 
 		await openGuestReadSheet(page);
 		await expect(loginButton(readSheet(page))).toBeVisible();
 		await expect(readSheet(page).getByText(LONG_EXTRA[0] ?? '', { exact: false }).first()).toBeVisible();
+		await sheetSettled(page);
 		const scroller = await markSheetScroller(page, readSheet(page));
 		await expect(loginButton(scroller), '스크롤되는 영역 안에 버튼이 없다').toHaveCount(0);
 	});
@@ -246,12 +249,21 @@ test.describe('where the button sits (1-C 자리 12-16 #459, Q1-459a A)', () => 
 		const button = loginButton(readSheet(page));
 		await expect(button).toBeVisible();
 		await expect(readSheet(page).getByText(LONG_EXTRA[0] ?? '', { exact: false }).first()).toBeVisible();
+		await sheetSettled(page);
 		const before = await settledBox(button);
 		const scroller = await markSheetScroller(page, readSheet(page));
-		await scroller.evaluate((el) => {
-			el.scrollTop = el.scrollHeight;
-		});
-		await expect.poll(() => scroller.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+		// 내용 높이가 바뀌는 중이어도 끝에 닿도록 잴 때마다 다시 끝까지 내린다
+		await expect
+			.poll(
+				() =>
+					scroller.evaluate((el) => {
+						el.scrollTop = el.scrollHeight;
+						return el.scrollHeight - el.clientHeight - el.scrollTop;
+					}),
+				{ message: '스크롤이 끝에 닿는다' }
+			)
+			.toBeLessThanOrEqual(1);
+		expect(await scroller.evaluate((el) => el.scrollTop), '실제로 스크롤했다').toBeGreaterThan(0);
 		const after = await settledBox(button);
 		expect(Math.abs(after.top - before.top), '스크롤해도 버튼 자리 그대로').toBeLessThanOrEqual(1);
 		expect(Math.abs(after.left - before.left)).toBeLessThanOrEqual(1);
@@ -265,14 +277,27 @@ test.describe('where the button sits (1-C 자리 12-16 #459, Q1-459a A)', () => 
 		await openGuestReadSheet(page);
 		await expect(loginButton(readSheet(page))).toBeVisible();
 		await expect(readSheet(page).getByText(LONG_EXTRA[0] ?? '', { exact: false }).first()).toBeVisible();
+		await sheetSettled(page);
 		const scroller = await markSheetScroller(page, readSheet(page));
-		await scroller.evaluate((el) => {
-			el.scrollTop = el.scrollHeight;
-		});
 		const last = readSheet(page).getByText(LAST_EXTRA, { exact: false }).first();
+		const button = loginButton(readSheet(page));
+		// 잴 때마다 다시 끝까지 내린다(내용 높이가 바뀌는 중에 한 번만 내리면 끝에 닿지 않는다)
+		await expect
+			.poll(
+				async () => {
+					await scroller.evaluate((el) => {
+						el.scrollTop = el.scrollHeight;
+					});
+					const l = await boxOf(last);
+					const b = await boxOf(button);
+					return l.bottom - (b.top + 1);
+				},
+				{ message: '끝까지 내리면 맨 아래 질문 글 아래 끝이 버튼 위 끝보다 위' }
+			)
+			.toBeLessThanOrEqual(0);
 		await expectReallyVisible(last, { minVisibleShare: 0.95 });
 		const lastBox = await settledBox(last);
-		const buttonBox = await settledBox(loginButton(readSheet(page)));
+		const buttonBox = await settledBox(button);
 		expect(lastBox.bottom, '맨 아래 질문 글이 버튼 위에 있다').toBeLessThanOrEqual(buttonBox.top + 1);
 	});
 
@@ -340,6 +365,7 @@ test.describe('coming back from the login sheet (1-C 로그인 시트를 닫고 
 		await installReadSheetApi(page, { ...GUEST, extraRevealQuestions: LONG_EXTRA });
 		await openGuestReadSheet(page);
 		await expect(readSheet(page).getByText(LONG_EXTRA[0] ?? '', { exact: false }).first()).toBeVisible();
+		await sheetSettled(page);
 		const scroller = await markSheetScroller(page, readSheet(page));
 		await scroller.evaluate((el) => {
 			el.scrollTop = el.scrollHeight;
