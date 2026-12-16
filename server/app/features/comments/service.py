@@ -22,7 +22,20 @@ from dataclasses import fields
 from datetime import datetime
 from typing import Any, Final
 
-from sqlalchemy import ColumnElement, case, exists, false, func, null, or_, select
+from sqlalchemy import (
+    ARRAY,
+    ColumnElement,
+    Uuid,
+    any_,
+    case,
+    exists,
+    false,
+    func,
+    literal,
+    null,
+    or_,
+    select,
+)
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -112,9 +125,9 @@ async def list_comments(
 
     검사 순서(계약 `GET`): 없는 답·지운 시즌 `not_found` → 볼 수 있는 계정이 아님
     `not_participant` → 공개 전 `not_revealed` → 열 수 없는 답 `not_found`.
-    문장은 둘이다(인증 뺀): (1) 사실 읽기(잠금 없음). 답·질문 상태·시즌과 보는 계정의 참여 여부를
-    한 스냅샷에서 읽는다. (2) 한마디 목록: 닉네임·아이콘은 작성자 `users` 행을 JOIN으로 함께 읽는다
-    (한마디마다 따로 읽지 않는다). 시즌 행은 잠그지 않는다(모듈 설명).
+    문장은 셋이다(인증 뺀, 한마디 수와 상관없이 일정): (1) 사실 읽기(잠금 없음). 답·질문 상태·시즌과
+    보는 계정의 참여 여부를 한 스냅샷에서 읽는다. (2) 한마디 목록. (3) 작성자 닉네임·아이콘을 id
+    배열로 한꺼번에. 시즌 행은 잠그지 않는다(모듈 설명).
     """
     require_aware(now)
     mine = aliased(Answer)
@@ -165,7 +178,6 @@ async def list_comments(
     ):
         return "not_found"
 
-    author = aliased(User)
     rows = (
         await session.execute(
             select(
@@ -177,19 +189,33 @@ async def list_comments(
                 case((Answer.user_id == viewer_id, Comment.is_hidden), else_=null()).label(
                     "shown_hidden"
                 ),
-                author.nickname,
-                *_icon_columns(author),
             )
             .join(Answer, Answer.id == Comment.answer_id)
             .join(Question, Question.id == Answer.question_id)
-            .join(author, author.id == Comment.user_id)
             .where(Comment.answer_id == answer_id, *_list_filter(viewer_id))
             .order_by(Comment.created_at, Comment.id)
         )
     ).all()
+    # 작성자 행(닉네임·아이콘)은 한 문장으로 한꺼번에 읽는다(한마디마다 따로 읽지 않는다). 목록
+    # 행과 JOIN하지 않고 id 배열로 `users` PK를 찾는다: JOIN하면 한마디가 수천 개일 때 플래너가
+    # `users` 전체를 읽는 해시 조인을 고른다(answers `_together`와 같은 이유). 한마디가 없어도
+    # 같은 문장을 보내 쿼리 수가 한마디 수와 상관없이 일정하다.
+    author_ids = sorted({r.user_id for r in rows})
+    author = aliased(User)
+    authors = {
+        a.id: a
+        for a in (
+            await session.execute(
+                select(author.id, author.nickname, *_icon_columns(author)).where(
+                    author.id == any_(literal(author_ids, ARRAY(Uuid)))
+                )
+            )
+        ).all()
+    }
+    # 작성자 계정이 그사이 지워졌으면(그 한마디도 FK CASCADE로 지워진다) 건너뛴다.
     return [
         _item(
-            row=r,
+            row=authors[r.user_id],
             comment_id=r.id,
             answer_id=r.answer_id,
             created_at=r.created_at,
@@ -198,6 +224,7 @@ async def list_comments(
             is_hidden=None if r.shown_hidden is None else bool(r.shown_hidden),
         )
         for r in rows
+        if r.user_id in authors
     ]
 
 
