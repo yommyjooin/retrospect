@@ -448,6 +448,7 @@
 
 - (#353) 새 공개 이름: 오류 코드 `question_archived`, `question_deleted`(`PATCH /answers/{answer_id}` ⑤a). 새 함수·모듈은 없다. 서비스 진입점 `find_my_answer`가 돌려주는 값에 질문 상태(`question_state`)가 더해진다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#487) 새 공개 이름: `app.db.models.IconHold`(`icon_holds` 표), 열 `User.icon_change_tickets`, 오류 코드 `icon_change_unavailable`, 서비스 진입점 `app.features.accounts.service.change_icon(...)`(`PUT /me/icon`). 시그니처·동작이 바뀌는 것: `get_profile`(`icon_changeable`), `icon_candidates`·`create_profile`(잡아 둔 아이콘을 뺀다·막는다). 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- (#487, 12-17) 닉네임 변경권: 새 공개 이름은 열 `User.nickname_change_tickets`, 오류 코드 `nickname_change_unavailable`. 없어지는 공개 이름은 `app.features.accounts.service.NicknameChangeTooSoon`, 열 `User.nickname_changed_at`, 오류 코드 `nickname_change_too_soon`, `GET /me/profile`의 `nickname_changeable_at`. 시그니처·동작이 바뀌는 것: `set_nickname`(반환 값에 바뀌었는지·`nickname_changeable`), `get_profile`(`nickname_changeable`). 거절 예외는 `_`로 시작하는 이름이다. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
 ## 닫힌 시즌·보관한 질문 (#280)
 

@@ -86,3 +86,40 @@ SELECT 결과는 `k` 열뿐이고 `icon_holds`를 읽어 오지 않고 조건으
 - `_HOLD_ICON_SQL`(잡아 둔 행): `Index Scan using pk_icon_holds`(DELETE CTE) + `Insert ... ON CONFLICT` 중재자 `pk_icon_holds`. 실행 0.25 ms(FK 트리거 0.09 ms 포함). Seq Scan 없음.
 - `_CANDIDATE_SQL` 표본 가지(users 100,000행): 표본 512개 중 8개가 차는 곳까지 `Nested Loop Anti Join` 둘. `Index Scan using pk_icon_holds`(`icon_key = c.k`, 필터 `release_at > now`)와 `Index Only Scan using uq_users_icon_key`가 키마다 한 번씩. 둘째 가지는 `One-Time Filter`로 실행 안 됨. 실행 0.22 ms.
 - `_CANDIDATE_SQL` 둘째 가지(380,160행 모두 쓰임, 최악): `users` Seq Scan(380,160행) + `Hash Anti Join`에 `icon_holds` Seq Scan(20,000행, 1.3 ms)이 `Hash Anti Join` 하나로 더해졌다. 임시 파일 약 9.6 MB, 실행 462 ms. backend.md 4.1절 측정(0.5–1.1 s)과 같은 모양이고 `icon_holds`가 더한 것은 약 3 ms. 이유: 쓰인 키가 98.5% 넘을 때만 타는 가지이고 계획이 그대로다. `icon_holds`는 계정당 많아야 이사 횟수만큼(변경권 1장이면 사실상 1행)이라 실제로는 이보다 훨씬 작다.
+
+## 닉네임 변경권 (12-17 대표 결정, 계약 9a0d6cf) — 설계, 코드 전
+
+닉네임 바꾸기도 변경권 1장이다(`PUT /me/nickname`). 30일 제한·되돌리기·"모양만 바꾸기는 세지 않음"이 없어진다. 떠난 이름을 30일 잡아 두는 것(`nickname_holds`)은 그대로다. 코드는 test-designer의 인수 테스트 뒤에 고친다.
+
+### 1. 마이그레이션 0018에 함께
+- 올리기(같은 `users` ACCESS EXCLUSIVE 잠금 아래, 한 문장): `ALTER TABLE users DROP CONSTRAINT ck_users_nickname_changed_at_requires_nickname, DROP COLUMN nickname_changed_at, ADD COLUMN nickname_change_tickets integer NOT NULL DEFAULT 1, ADD CONSTRAINT ck_users_nickname_change_tickets_nonneg CHECK (nickname_change_tickets >= 0)`. `icon_change_tickets`와 같은 문장에 둘 수 있다. 기존 계정은 모두 1장(대표: 운영 데이터 없음). `nickname_changed_at`의 값은 사라진다.
+- 내리기(같은 잠금, 인덱스 → 표 → 제약·열 순서 그대로, 뒤에): `nickname_changed_at timestamptz` NULL 열과 CHECK `ck_users_nickname_changed_at_requires_nickname`(`nickname IS NOT NULL OR nickname_changed_at IS NULL`)를 다시 만들고 `nickname_change_tickets`를 지운다. 값은 되살리지 않는다(모두 NULL이라 CHECK가 바로 통과). 변경권 장수와 잡아 둔 이름 외에 바꾼 시각도 잃는다. 파일 머리 설명에 더한다.
+- 위험: backend.md 6절은 열 삭제를 "코드에서 먼저 안 쓰게 하고 다음 릴리즈"로 한다. 이번엔 한 마이그레이션에서 지운다(운영 배포가 아직 없고 계약이 그렇게 정했다, 0017과 같은 사정). 배포하면 0018 → 새 코드를 잇달아 한다. 그 사이 옛 코드가 `nickname_changed_at`을 읽으면 `GET /me/profile`·`PUT /me/nickname`이 503이다. 파일 머리에 적는다.
+- 모델: `User.nickname_changed_at`과 CHECK `nickname_changed_at_requires_nickname`을 지우고 `nickname_change_tickets`(`default=1`, `server_default=text("1")`, CHECK `nickname_change_tickets_nonneg`)를 더한다. `alembic check` 일치.
+
+### 2. `set_nickname` 새 흐름 (계정 행 FOR UPDATE는 호출자)
+1. 내 값 한 문장(RETN 앞): `nickname`, `nickname_key`, `nickname_change_tickets`. 여기서 끝나는 갈래: 닉네임 없음 `409 profile_required`, 본문 오류, **정리한 값이 지금 `nickname`과 글자까지 같으면 `200`**(변경권 0장이어도, 아무것도 안 바뀜), 변경권 0이면 `409 nickname_change_unavailable`. RETN을 잡지 않는다.
+2. 새 키가 지금 키와 다르면 `RETN`(새 키) → `taken` 확인 한 문장(다른 계정의 지금 키, 다른 계정의 풀리지 않은 잡아 둔 이름. 내 잡아 둔 이름은 걸리지 않음) → `nickname_taken`이면 끝.
+   새 키가 지금 키와 같으면(대소문자·띄어쓰기만 바뀜, 변경권은 씀) 새 키를 얻지 않으므로 RETN도 확인 문장도 없다. 지금 키는 이미 내 것이다.
+3. 쓰기: `UPDATE users SET nickname, nickname_key, nickname_change_tickets = nickname_change_tickets - 1 WHERE id = :me AND nickname_change_tickets >= 1 RETURNING nickname_change_tickets`(0행이면 `nickname_change_unavailable`, 계정 행 잠금 아래에서는 오지 않는 안전장치), `UPDATE answers SET author_nickname`, 키가 바뀌었을 때만 `nickname_holds` 한 문장(`_HOLD_SQL` 그대로: 새 키의 내 행·풀린 행을 지우고 떠난 키를 `clock() + 30일`로 upsert). 순서와 잠금 순서(계정 행 → RETN → users → answers → nickname_holds)는 그대로다.
+4. 응답 `{nickname, nickname_changeable: tickets_after >= 1}`. 같은 글자 200은 저장된 값과 `tickets >= 1`. 행동 이벤트 `nickname_set`은 실제로 바뀐 `200`만(같은 글자 200은 남기지 않음, 계약 events-and-logs). 그래서 서비스가 "바뀌었나"를 결과에 담는다.
+- 쿼리 수(HTTP 전체: 세션 + 계정 행 잠금 2 포함. 지금은 센 바꾸기 7, 같은 키 6, 거절 4, 본문 400 3):
+  - 같은 글자 200: 3
+  - 변경권 0 409 / 닉네임 없음 / 본문·닉네임 400: 3
+  - `nickname_taken` 409: 5 (읽기, RETN, 확인)
+  - 바뀌는 200, 같은 키(모양만): 5 (읽기, users UPDATE, answers UPDATE)
+  - 바뀌는 200, 다른 키: 8 (읽기, RETN, 확인, users, answers, 홀드). 지금 7에서 읽기 문장 하나 늘었다(읽기와 확인을 둘로 나눴다). 계약의 PUT 쿼리 상한은 8이다(`전의 "쿼리 상한 8"`) — 상한 안이다.
+  - 계약이 쿼리 상한을 숫자로 두었는지는 PM이 확인해 주기 바란다. 인수 테스트의 상한이 8보다 작으면 읽기와 확인을 한 문장으로 합쳐야 하고, 그러면 같은 글자 200·0장 409가 RETN을 잡게 된다.
+
+### 3. 없어지는 코드, 공개 이름
+- 지우는 것: `NicknameChangeTooSoon`(공개 클래스), `_changeable_at`, `_CHANGE_INTERVAL`(`_HOLD_DAYS`만 남음), `_Profile.changeable_at`, `_CHECK_SQL`의 `same_key`·`my_hold`·`changed_at`(이제 `taken`만), 되돌리기 분기, API의 `nickname_change_too_soon` 코드·`nickname_changeable_at` 응답 필드·OpenAPI 모델 필드, `test_icon_change_internals.py`의 `_HOLD_DAYS == _CHANGE_INTERVAL` 대조.
+- 공개 이름 변화(계약 "공개 이름" 줄에 PM이 적을 것): 
+  - 없어짐: `NicknameChangeTooSoon`, `User.nickname_changed_at`, 오류 코드 `nickname_change_too_soon`, `GET /me/profile`의 `nickname_changeable_at`.
+  - 새로 필요: `User.nickname_change_tickets`(계약에 있음), 오류 코드 `nickname_change_unavailable`(계약에 있음), 서비스의 `NicknameChangeUnavailable`(`NicknameChangeTooSoon`을 대신하는 공개 클래스. 계약 공개 이름 줄에 없으면 `_` 이름으로 바꾸거나 PM이 적는다. 나는 `_NicknameChangeUnavailable`로 가겠다). `set_nickname` 반환형은 `str`에서 `_NicknameChanged`(닉네임, 바뀌었나, changeable)로 바뀐다. 시그니처가 바뀌는 `get_profile`(`nickname_changeable`).
+- 웹: `GET /me/profile`의 `nickname_changeable_at` → `nickname_changeable`, 오류 코드, `PUT /me/nickname` 응답 `{nickname, nickname_changeable}`이 바뀌므로 frontend-dev 몫(생성 타입, 가짜 API).
+- 문서: `docs/architecture/overview.md`의 바꾸기 규칙 문단과 `nickname_holds`·`users` 설명, `server/README.md`의 `PUT /me/nickname` 예시(`nickname_change_too_soon`)를 같은 커밋에서 고친다. 기존 단위 테스트(`test_nickname_query_count_internals.py`, `test_openapi.py`, `test_answering_internals.py`의 코드 표)도 고친다.
+
+### 4. 동시성
+- 같은 계정의 동시 요청: 호출자의 계정 행 FOR UPDATE로 줄 선다. 뒤 요청의 1단계 읽기가 앞 요청의 커밋(장수 0, 새 닉네임)을 본다. 그래서 다른 글자는 `409 nickname_change_unavailable`, 같은 글자 재전송은 새 닉네임과 글자까지 같아 `200`(변경권 그대로)이다. 응답은 `200`·`409`뿐이다. `UPDATE ... WHERE nickname_change_tickets >= 1`이 두 번째 안전장치, DB CHECK가 마지막이다. 장수를 늘리는 나중 경로는 계정 행을 잠그거나 원자적 UPDATE(1단계가 장수를 RETN 앞에서 읽는다).
+- 다른 계정이 같은 새 키: 둘 다 새 키의 `RETN`으로 줄 선다. 먼저 커밋한 쪽이 `users.nickname_key`를 가진다. 뒤 요청의 확인 문장(RETN 뒤 새 스냅샷)이 그것을 보고 `409 nickname_taken`이다. 계정 A가 키 K를 떠나는 요청과 B가 K를 얻는 요청: 떠나는 키는 잠그지 않는다(한 커밋에서 users → nickname_holds로 옮겨 가 어느 스냅샷에서도 "쓰임"). 변하지 않는다.
+- 모양만 바꾸는 요청(같은 키)은 RETN을 잡지 않는다. 같은 키를 노리는 다른 계정의 요청은 이미 지금 키로 "쓰임"을 본다.
