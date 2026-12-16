@@ -80,6 +80,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
 		// 종이 글쓰기 Esc(#448)
 		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
+		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458) 다섯 파일
+		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode']);
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
@@ -144,5 +147,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 글쓰기 키 처리는 WebKit에서 다르게 움직일 수 있다(#439 Backspace·Tab). Esc도 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/writer-esc\/writer-esc\.e2e\.ts$/m);
+	});
+
+	it('web-e2e-webkit 작업이 내 답 읽기 파일을 돌린다(#479)', () => {
+		// 열린 시즌의 내 답 읽기도 글을 바꿀 수 없는 글 칸이다. WebKit의 읽기 전용 칸 키 처리(#439)를 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/read-mode\.e2e\.ts$/m);
 	});
 });

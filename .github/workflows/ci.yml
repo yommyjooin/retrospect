@@ -403,6 +403,10 @@ jobs:
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 종이 글쓰기 Esc = 닫기 ×(#448)
           grep -q 'acceptance/writer-esc/writer-esc.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          # 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
+          for f in already-answered read-mode edit-mode new-answer preview; do
+            grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)
@@ -492,6 +496,7 @@ jobs:
           tests/acceptance/read-sheet-login/link.e2e.ts
           tests/acceptance/read-sheet-people
           tests/acceptance/writer-esc/writer-esc.e2e.ts
+          tests/acceptance/my-answer/read-mode.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:

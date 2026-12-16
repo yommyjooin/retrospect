@@ -1,0 +1,107 @@
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 상태: 구현 전(대부분 지금 실패한다).
+
+# 인수 테스트: 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
+
+이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
+
+명세:
+
+- `docs/design/flows/03-answer.md` "쓰던 글 저장", "내 답 읽기와 고치기"(글쓰기 모양 셋, 아래 줄과 링크, 고치기에서 나가기, 확인 시트, 글쓰기 모양별 저장, 경계), "이미 답이 있는 질문에 새 답 남기기 — 두 답 고르기 전 (#458)", 분기표 "× '내 답'을 누름"·"닫힌 시즌 × 내 답 열기"·"글쓰기·로그인 중 새로고침"·"고치던 중 나만 보기"(Q3-12 B).
+- `02-yard-before.md` "내 답 미리보기", "내 답 미리보기 × 경계", "'내 답'을 누름". `07-after-reveal.md` 질문 줄 "쓰기"/"내 답", 읽기 시트 [질문] 접힌 줄, 칩 접근 이름. `04-login.md` 돌아갈 곳 "같은 질문에 이 계정의 답이 있음"(카카오·번호). `17-conflicts.md` C-458a, C-479a–e.
+- 요구사항 `docs/product/requirements/my-answer-read-edit.md` "수용 기준".
+- 문구 `docs/content/my-answer-read-edit-copy.md` "최종 문장"과 "PM 판단"(flows의 임시 글자와 다르면 이 파일이 맞다). 모양 `design/current/my-answer-479.md`(읽기 글 칸, 확인 시트 포커스, 미리보기 `aria-describedby`).
+- 계약: 새 계약 없음. `contracts/answers.md` `POST` 9(`409 already_answered`), `PATCH {"body"?, "is_private"?}`.
+
+## 실행
+
+| 명령(`web/`)                                                                                     | 하는 일                                     |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------- |
+| `PW_PORT=4393 npx playwright test tests/acceptance/my-answer --project=chromium-360 --workers 2` | 이 폴더 e2e                                 |
+| `npx playwright test tests/acceptance/my-answer/read-mode.e2e.ts --project=webkit-390`           | 읽기 모양을 WebKit으로(CI `web-e2e-webkit`) |
+
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 다섯 파일이 있다. WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
+
+## 테스트 방식
+
+- 가짜 API는 다른 폴더의 것을 그대로 쓴다(고치지 않는다): 공개 전 `../flow-02/fake-api.ts`, 공개 후 `../flow-03/fake-api.ts`(시계 고정), 공개 후 로그인 `../read-sheet-login/helpers.ts` `installReadSheetApi`, 닫힌 시즌 `../closed-season/helpers.ts`.
+- 공개 전 로그인: `helpers.ts` `installBeforeWithLogin`이 흐름 02 가짜 API를 처음 온 사람으로 깔고 번호(`/auth/otp/*`)·카카오(`/auth/kakao/*`, 같은 출처 `/auth/kakao?code&state`로 돌아옴)를 덮어쓰기로 더한다. `mine`은 그 계정에 이미 있는 답(다른 기기에서 남김)이다. 로그인 전에는 `401`이라 보이지 않는다.
+- 글쓰기: 글 칸이 든 dialog(`writer`). 글 칸은 입력칸(`textarea`)이거나 내 답 읽기의 읽기 글 칸(`role="article"`, 이름 "내 답", 시안 1절)이다. 둘 다 받는다(`textBox`, `textOf`).
+- 내 답 읽기(`expectReadMode`): 글 칸의 글 = 서버 본문, "닫기"(문구 7b)에 포커스, 포커스가 글을 바꿀 수 있는 곳에 없음, 글쓰기 안에 글을 바꿀 수 있는 칸(readonly·disabled가 아닌 입력칸, contenteditable)이 없음, "남기기"·"저장" 없음, [고치기] 있음(닫힌 시즌은 없음).
+- 내 답 고치기(`expectEditMode`): 입력칸 = 서버 본문(또는 고치던 글), 쓸 수 있음, 포커스, "고치지 않고 내 답으로 돌아가기"(문구 7a), 머리 "남기기"(나만 보는 답 "저장"), [고치기] 없음. 커서가 글 끝(`caretAtEnd`).
+- "묻지 않는다": 브라우저 확인 창(`confirm`·`beforeunload`), `role="alertdialog"`, 확인 시트(제목 "고친 글을 남기지 않고 나갈까요?")를 센다(`countAsks`).
+- 기기 저장: 키 모양에 기대지 않는다. 기기 저장소 전체(localStorage·sessionStorage·쿠키·IndexedDB·Cache, `../flow-01/helpers.ts` `dumpDeviceStorage`)에 글이 있는지 본다(`deviceHas`). 고치기 저장분을 어디에 두는지는 frontend-dev가 정한다(03 "새 답 쓰던 글과 따로").
+- 탭 닫기(❓Q3-479c A): 탭을 닫고(`page.close({runBeforeUnload: true})`, 확인 창이 뜨면 실패) 같은 브라우저 문맥에 새 탭을 연다. 같은 가짜 API(같은 서버 상태)를 새 탭에 잇는다(`routeSameApi`). 새로고침은 `page.reload()`.
+- 뒤로: 같은 문서 안 이동이라 `history.back()`.
+- 요청: 답을 바꾸는 요청(`/answers`의 `POST`·`PATCH`·`DELETE`)을 가짜 API 기록에서 센다.
+- 미리보기: 본문 앞 세 낱말로 보이는 요소를 찾는다(`previewOf`). 줄바꿈 없음은 `innerText`, 두 줄은 글 노드의 줄 상자 가운데 잘라 내는 조상 안에 든 줄의 수(`visibleLineCount`), 날짜·개수 없음은 질문 줄 글에 숫자가 없음으로 본다(질문·본문에 숫자가 없다). 칩의 설명(`aria-describedby`, 시안 3절)은 `toHaveAccessibleDescription`.
+- 성질 두 개(fast-check, 4회씩): 덧붙였다가 같은 수만큼 지운 글은 바뀐 글이 아니다. 어떤 본문이든 미리보기는 줄바꿈 없이 두 줄까지다.
+
+## 구현이 맞춰야 할 공개 이름
+
+| 요소                               | 셀렉터                                                                                                                                                                 | 근거                        |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| 질문 줄(열린·닫힌 시즌, 보이는 답) | 버튼 `{질문}, 내 답 보기`(정확히)                                                                                                                                      | 문구 6, 07 칩 접근 이름     |
+| 질문 줄(나만 보는 답)              | 버튼 `{질문}, 나만 보는 내 답 보기`                                                                                                                                    | 문구 덧붙임·PM 판단         |
+| 칩 설명                            | 미리보기 글. 나만 보는 답이면 앞에 "나만 보는 답,"                                                                                                                     | 07, 문구 8b, 시안 3절       |
+| [고치기]                           | 글쓰기 안 버튼 "고치기"                                                                                                                                                | 문구 8a                     |
+| 읽기 × / 고치기 × / 새 답 ×        | "닫기" / "고치지 않고 내 답으로 돌아가기" / "쓰지 않고 닫기"                                                                                                           | 문구 7a·7b, 03 화면 순서 2  |
+| 읽기 아래 줄                       | "털실 이름으로 남긴 답이에요"                                                                                                                                          | 문구 3                      |
+| 읽기 글 칸                         | `textarea`(읽기 전용) 또는 `role="article"` 이름 "내 답"                                                                                                               | 시안 1절                    |
+| 확인 시트                          | `dialog`·`alertdialog`, 이름 "고친 글을 남기지 않고 나갈까요?", 보조 줄 "남긴 답은 그대로예요", 버튼 "그만 고치기"·"계속 고치기"·"닫기", 열리면 "계속 고치기"에 포커스 | 문구 1·2, PM 판단, 시안 2절 |
+| #458 띠                            | `role="status"`, "이 질문에 남긴 답이 이미 있어요. 쓴 글은 이 기기에 그대로 둘게요."                                                                                   | 문구 4                      |
+| 띠 링크                            | 버튼 또는 링크 "남긴 답 보기"                                                                                                                                          | 문구 4a                     |
+
+## 명세 문장 ↔ 테스트
+
+| 명세(요구사항·03)                                                                                                                           | 테스트(파일)                                                                                                                                                                                                                                                                                                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 409 뒤 새 답 쓰기 모양 그대로, 쓴 글 그대로, 띠와 "남긴 답 보기"(번호·카카오, 공개 전·후)                                                   | `before_reveal_{phone,kakao}_login_on_an_already_answered_question_shows_the_band_keeps_the_text_and_never_patches`, `after_reveal_{phone,kakao}_…`(already-answered)                                                                                                                                                                |
+| 그 뒤 "남기기"를 몇 번 눌러도 PATCH 없음, 기존 본문 그대로                                                                                  | 위 넷(세 번 더 누름), `logged_in_new_answer_refused_because_another_device_answered_shows_the_band_and_never_patches`                                                                                                                                                                                                                |
+| "남긴 답 보기" → 기존 답의 내 답 읽기, 쓴 글 채우지 않음                                                                                    | `already_answered_link_opens_read_mode_of_the_existing_answer_and_never_fills_the_written_text`, `…_private_read_mode_when_the_existing_answer_is_private`, `after_reveal_already_answered_link_opens_read_mode_with_the_edit_button_of_an_open_season`                                                                              |
+| 질문 줄이 "내 답"이 된다, 닫기·Esc는 묻지 않음, 쓴 글은 기기에                                                                              | `closing_the_writer_after_the_band_does_not_ask_keeps_the_text_and_the_row_becomes_my_answer_with_the_server_preview`, `esc_after_the_band_closes_like_the_close_button_without_asking`, `band_link_on_a_private_existing_answer_row_becomes_the_private_my_answer_row`                                                              |
+| 그 뒤 "내 답" → 내 답 읽기(서버 본문). C-458a 번호 경로 새로고침                                                                            | `reopening_my_answer_after_the_band_opens_read_mode_with_the_server_body`, `phone_path_after_reload_my_answer_shows_the_server_body_not_the_text_written_before_login`                                                                                                                                                               |
+| 고치기 저장분은 새 답 쓰던 글을 덮지도 지우지도 않는다                                                                                      | `editing_and_stopping_the_existing_answer_keeps_the_text_written_before_login_on_the_device`                                                                                                                                                                                                                                         |
+| 공개 후 × 연출 안 봄 → 연출을 열지 않는다                                                                                                   | `after_reveal_already_answered_does_not_open_the_reveal_for_an_account_that_has_not_seen_it`                                                                                                                                                                                                                                         |
+| "내 답" → 내 답 읽기: 포커스 없음, 서버 본문, [고치기], 아래 줄                                                                             | `my_answer_opens_in_read_mode_with_the_server_body_focus_on_close_and_the_edit_button`, `my_answer_row_is_named_view_my_answer_and_the_old_edit_name_is_gone`(read-mode)                                                                                                                                                             |
+| 글을 누르거나 키를 쳐도 바뀌지 않음, [고치기]만 고치기를 연다                                                                               | `typing_or_tapping_the_text_in_read_mode_does_not_change_it_or_start_editing`                                                                                                                                                                                                                                                        |
+| 읽기 닫기·Esc, 새로고침, 두 기기                                                                                                            | `read_mode_close_returns_to_the_question_sheet_without_asking_or_sending`, `esc_in_read_mode_closes_it_like_the_close_button`, `reload_in_read_mode_reopens_read_mode_with_the_server_body`, `read_mode_shows_the_body_another_device_left_after_reloading`                                                                          |
+| 나만 보는 답 읽기, 읽기의 나만 보기(본문 없이), 다시 남기기(본문 없이)                                                                      | `private_answer_opens_in_read_mode_with_the_private_line_the_edit_button_and_no_private_link`, `make_private_from_read_mode_sends_is_private_true_without_a_body`, `leave_again_from_private_read_mode_sends_is_private_false_without_a_body`                                                                                        |
+| 닫힌 시즌은 [고치기] 없음, 공개 후 열린 시즌은 있음                                                                                         | `closed_season_my_answer_opens_read_mode_without_the_edit_button`, `closed_season_private_answer_opens_read_mode_without_edit_save_or_leave_again`, `counterexample_reopened_season_my_answer_has_the_edit_button`, `after_reveal_my_answer_chip_…`, `after_reveal_closed_season_…`, `after_reveal_private_only_person_…`(read-mode) |
+| [고치기] → 포커스(글 끝), 서버 본문, "남기기"/"저장"                                                                                        | `edit_button_opens_edit_mode_with_the_server_body_focus_at_the_end_and_the_leave_button`, `private_answer_edit_mode_has_the_save_button`(edit-mode)                                                                                                                                                                                  |
+| 바뀐 글 없이 ×·Esc·뒤로 → 묻지 않고 읽기로                                                                                                  | `{close,esc,back}_without_changes_returns_to_read_mode_without_asking_or_sending`, `changing_and_restoring_the_same_text_is_no_change_and_does_not_ask`, `property_any_typed_text_that_is_deleted_again_is_no_change`, `a_second_close_after_returning_to_read_mode_closes_to_the_question_sheet`                                    |
+| 바뀐 글 있으면 ×·Esc·뒤로 → 확인 시트(제목·보조 줄·포커스)                                                                                  | `{close,esc,back}_with_changes_opens_the_confirm_sheet_with_focus_on_keep_editing`, `one_changed_character_is_a_change_and_opens_the_confirm_sheet`, `deleting_one_character_is_a_change_and_opens_the_confirm_sheet`, `confirm_sheet_names_are_not_the_draft_words`                                                                 |
+| "그만 고치기": 읽기로, 서버 본문, 요청 없음, 기기에 남지 않음, 새로고침·다시 열어도 안 보임                                                 | `stop_editing_returns_to_read_mode_with_the_server_body_sends_nothing_and_leaves_nothing_on_the_device`, `after_stop_editing_reload_and_reopen_never_show_the_stopped_text`, `after_reveal_close_with_changes_asks_and_stop_editing_returns_to_read_mode`                                                                            |
+| "계속 고치기"·닫기 ×·Esc·뒤로 → 고치기에 머묾, 글 그대로, 입력칸 포커스                                                                     | `confirm_sheet_{keep_button,esc,sheet_close,back}_stays_in_edit_mode_with_the_text_and_focus_in_the_field`                                                                                                                                                                                                                           |
+| 고치기 중 새로고침 → 고치기 모양 + 고치던 글                                                                                                | `reload_while_editing_reopens_edit_mode_with_the_edited_text_without_asking`, `reload_while_editing_then_close_still_asks_because_the_text_differs_from_the_server_body`                                                                                                                                                             |
+| 탭 닫기 → 다음 "내 답"은 읽기(서버 본문), 남은 고치던 글은 지움                                                                             | `closing_the_tab_while_editing_then_my_answer_opens_read_mode_with_the_server_body`                                                                                                                                                                                                                                                  |
+| 고쳐 남기기·저장 성공 → 마당 + 토스트, 저장분 지움                                                                                          | `edited_leave_sends_the_body_returns_to_the_yard_with_the_edited_toast_and_clears_the_device_text`, `private_answer_save_with_changed_text_sends_the_body`, `after_reveal_edit_and_leave_sends_the_body_with_the_edited_toast`                                                                                                       |
+| 바뀐 글 있는 채 나만 보기 → `{body, is_private: true}`(Q3-12 B, C-479d)                                                                     | `make_private_with_changed_text_sends_the_body_and_is_private_true_in_one_request`, `make_private_without_changes_in_edit_mode_sends_is_private_true_and_keeps_the_body`                                                                                                                                                             |
+| 새 답 쓰기는 그대로(포커스, 묻지 않고 닫힘, 기기에 남음, 다시 열면 채움)                                                                    | new-answer 전부                                                                                                                                                                                                                                                                                                                      |
+| 미리보기: 서버 본문, 줄바꿈 없음, 두 줄, 날짜·개수 없음, 나만 보는 답 표시, 바로 바뀜, 닫힌 시즌, 공개 후 접힌 줄·펼치면 숨김, 남의 답 없음 | preview 전부                                                                                                                                                                                                                                                                                                                         |
+
+## 다른 폴더와 부딪히는 것(구현 뒤 바꿔야 함, acceptance-change)
+
+1. `read-sheet-login/kakao-leave.e2e.ts` "same question already answered" 네 테스트는 `409` 뒤 띠를 "남기지 못했어요. 다시 남겨 주세요."로 본다(PM #402 임시). #458 뒤 띠는 문구 4다. 구현하면 그 네 테스트가 실패한다.
+2. `flow-01/helpers.ts` `myAnswerRow`, `flow-03/helpers.ts` `myAnswerChip`(이름 "{질문}, 내 답 고치기"), `flow-02/helpers.ts` `privateRow`·`flow-03` `privateChip`("…, 나만 보는 내 답 열기"), `closeWithoutEditing`("고치지 않고 닫기")은 #479 뒤 이름과 다르다. 이것을 쓰는 테스트(flow-02 private·write·last-visible, flow-03, writer-esc `esc_on_my_answer_editor_with_no_change_…`, closed-season, diary 일부)는 "내 답"을 누르면 바로 고치기가 열린다고 본다. #479 뒤에는 읽기가 먼저 열린다.
+3. `closed-season/helpers.ts` `expectReadOnlyWriter`는 글 칸을 `textarea`로 본다. 시안 1절은 읽기 글 칸을 `role="article"`로 둔다. 닫힌 시즌의 글쓰기는 [고치기]가 없는 내 답 읽기이므로, 시안대로 하면 그 폴더가 실패한다.
+
+## 모호한 점
+
+1. 읽기 글 칸이 `textarea`(읽기 전용)인지 `role="article"` 요소인지: flows는 "입력칸 읽기만", 시안은 article. 둘 다 받는다. 위 "부딪히는 것" 3.
+2. `409` 뒤 다시 "남기기": 03은 "새 답 남기기(`POST`)만 다시 보낸다"이다. 이 폴더는 `PATCH`가 없고 보낸 것이 모두 `POST`인 것만 본다. 아무것도 보내지 않는 구현도 통과한다.
+3. `409` 뒤 글쓰기를 연 채 새로고침하면 어느 모양인지(새 답 쓰기 + 띠? 띠 없이?) 정해지지 않았다. 테스트하지 않는다. 닫은 뒤 새로고침만 본다.
+4. 확인 시트의 가림막 누름: 시안 2절은 "계속 고치기"와 같다고 한다. 가림막의 공개 이름이 없어 테스트하지 않는다.
+5. 미리보기 뒤 "…": CSS(`line-clamp`)인지 글자인지 정하지 않았다. 보이는 줄이 두 줄까지인 것만 본다.
+6. 미리보기 설명(`aria-describedby`)의 나만 보는 답 앞말: 문구 8b는 "나만 보는 답, ", 시안은 "나만 보는 답 ·". 쉼표와 가운뎃점 둘 다 받는다.
+7. 혼자 시즌(링크 없음, [고치기] 있음, 미리보기 있음): 공개 전 가짜 API(흐름 02)에 혼자 시즌이 없다(흐름 04 가짜 API를 덮어 써야 한다). 이번에 넣지 않았다.
+8. 바뀐 글 없는 고치기에서 "남기기"를 누를 때: 명세가 없다. 테스트하지 않는다.
+9. 고치기에서 바뀐 글 없이 나만 보기: 03은 "바뀐 글이 있으면 `{body, is_private: true}`, 내 답 읽기에서는 본문 없이"만 말한다. 이 폴더는 `is_private: true`와, `body`가 있으면 서버 본문과 같은 것만 본다.
+
+## 첫 실행과 변형 확인(test-designer 12-16)
+
+- 지금 구현(390a3a4 위)에서 chromium-360: 82개 중 73개 실패, 9개 통과. 통과는 새 답 쓰기 여섯(회귀 막기), 닫힌 시즌 읽기 둘, 로그인 전 미리보기 없음 하나.
+- 폐기용 사본에서 구현을 일부러 틀리게 한 변형 넷을 모두 잡았다.
+  1. 띠 글자만 문구 4로 바꾸고 `409` 뒤 다시 "남기기"가 지금처럼 `PATCH`로 덮음: `before_reveal_kakao_…`, `after_reveal_kakao_…` 실패(번호 경로는 지금도 덮지 않아 통과).
+  2. 읽기 모양에서 입력칸에 포커스: `closed_season_my_answer_opens_read_mode_without_the_edit_button`, `after_reveal_closed_season_…` 실패.
+  3. 새 답 쓰기에서 입력칸에 포커스를 주지 않음: new-answer 넷 실패.
+  4. 새 답 쓰기 닫기 ×가 기기의 쓰던 글을 지움: `close_on_a_new_answer_…` 실패.
