@@ -5,6 +5,7 @@
 //    (limit = N을 20–50으로, 50 넘으면 next_cursor로 이어 받음). 없었으면 받은 목록을 그대로 보인다.
 //  - 시즌 안 화면의 다시 부름: 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
 import type { LoadFailure } from '#lib/ui/messages.js';
+import { onLogin, onLogout } from '#lib/features/auth/index.js';
 import { loadDiaryPage } from './api';
 import { mergeSeasons, patchAnswer, removeAnswer, type DiarySeason } from './model';
 
@@ -185,3 +186,7 @@ class DiaryStore {
 }
 
 export const diary = new DiaryStore();
+
+// 로그아웃·계정이 바뀐 로그인 때 받은 답을 비운다. 안 비우면 뒤로 가기로 앞 계정의 답이 서버 요청 없이 보인다(web-client-auth.md 2-2~2-4)
+onLogout(() => diary.reset());
+onLogin(() => diary.reset());

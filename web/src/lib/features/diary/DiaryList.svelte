@@ -148,7 +148,7 @@
 	main {
 		display: flex;
 		flex-direction: column;
-		padding: 8px var(--pad) 0;
+		padding: 0 var(--pad);
 	}
 	.center {
 		min-height: 50dvh;

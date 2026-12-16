@@ -56,6 +56,7 @@
 			<!-- 투명 덮개: 메뉴 밖 어디를 눌러도 닫히고, 눌린 자리의 동작은 하지 않는다 -->
 			<div class="dm-scrim" aria-hidden="true" onclick={() => (open = false)}></div>
 		{/if}
+		<!-- preventScroll은 기본(true)을 둔다: false면 위치 방식이 fixed에서 absolute로 바뀌어 위쪽 열기·탭 줄 피하기가 어긋난다(Bits UI popper-layer-inner) -->
 		<DropdownMenu.Content
 			class="dm-content"
 			bind:ref={content}
