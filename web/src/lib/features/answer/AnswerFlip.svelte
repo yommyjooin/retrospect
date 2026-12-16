@@ -131,8 +131,16 @@
 
 	function onkey(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
-		// 지우기 확인 시트가 열려 있으면 시트가 Esc를 받는다. 입력칸에서 쓰는 중 ←/→는 글자 옮기기다
-		if (thread?.deleting) return;
+		// 지우기 확인 시트가 열려 있으면 Esc는 시트만 닫는다(아래 읽기 시트의 Esc 닫기가 같이 돌지 않게 여기서 막는다). ←/→는 넘기지 않는다
+		if (thread?.deleting) {
+			if (e.key === 'Escape') {
+				thread.cancelDelete();
+				e.preventDefault();
+				e.stopPropagation();
+			}
+			return;
+		}
+		// 입력칸에서 쓰는 중 ←/→는 글자 옮기기다
 		if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
 		if (e.key === 'ArrowRight') go(1);
 		else if (e.key === 'ArrowLeft') go(-1);
