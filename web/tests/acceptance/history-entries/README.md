@@ -112,3 +112,25 @@ QA 수동 변형 (a)(구현 `flushHeldNotice`에서 `heldNotice = null`을 뺌, 
   - 카카오 6개 실패: 본 기록 요청이 2번 간다(#440이 코드 읽기로 찾은 것이 실제로 일어난다). 들어올 때 연 연출과 로그인 끝에 연 연출이 각각 보낸다. 카카오 뒤로 가기 화면 검사(마당에 머묾, 토스트 없음)는 지금 코드에서도 지난다. 연출이 두 번 열리는 지금 동작 때문으로 보인다(가정). 본 기록을 고치면 다시 확인해야 한다.
   - 통과 4개: 두 길의 "연출 중·끝 장면 토스트 0번 + 건너뛰기 → 끝 장면"(반례), 번호의 "나중에…" 반례, 번호의 본 기록 1번.
 - 변형 확인(폐기용 사본): 맞는 구현(로그인 끝의 연출을 `openRevealAfterLeave`처럼 기록 하나로 열고 토스트를 미루지 않음, 카카오로 들어올 때 이미 연 연출이면 본 기록을 다시 보내지 않음)을 넣으면 14개 모두 통과한다. 틀린 구현: 닫을 때 토스트 "로그인했어요"(10 실패), 앞으로 가기에 연출 다시 엶(6 실패), 카카오에서 본 기록 두 번(6 실패, 카카오 전부).
+
+## QA 2차 반려 뒤 더함: 뒤로 가기가 같은 문서 안에서 닫히는지 (test-designer 12-16, #430)
+
+QA 2차 뮤턴트 M6(`i/[code]/+page.svelte` `resumeKakaoLogin`의 `if (o.nickname) landAfterLogin(code);`를 `openFirstReveal(code)`로 바꿈, Q6-430b A처럼 기록 없이 엶)에서 카카오 7개가 모두 통과했다. 가짜 카카오가 같은 출처 `/auth/kakao`로 바로 돌아와 카카오로 떠나기 전 기록 칸도 `/i/{code}`다. A에서도 뒤로 가기가 그 문서를 다시 불러오고, 본 기록이 이미 있어 연출 없는 마당이 보인다. 실제 브라우저에서 A의 뒤로 가기는 카카오 화면 쪽으로 간다(06 Q6-430b 선택지 A ②).
+
+더한 검사: `helpers.ts` `markDocument`·`expectSameDocument`. 연출이 열린 뒤 window에 표시를 심고, 첫 뒤로 가기 뒤 그 표시가 남는지 본다(같은 문서 안의 닫힘 = 연출이 기록 하나다). 06 93줄·92줄 "연출은 기록 하나로 연다 … 뒤로 가기는 연출을 닫고 공개 후 마당". 두 번째 뒤로 가기와 앞으로 가기 뒤는 보지 않는다(모호한 점 2, 앞으로 가기는 "연출이 다시 열리지 않는다"만 정해져 있다).
+
+### 바꾼 테스트(acceptance-change)
+
+| 파일 | 테스트(두 길 `phone_login`·`kakao_login` 모두) | 바꾼 것 |
+|---|---|---|
+| `helpers.ts` | (손잡이) | `markDocument`, `expectSameDocument`를 더함 |
+| `link-login-reveal-back.e2e.ts` | `link_{way}_back_during_the_reveal_closes_it_onto_the_revealed_yard_without_toast`, `link_{way}_back_on_the_end_scene_closes_it_onto_the_revealed_yard_without_toast`, `link_{way}_forward_after_closing_the_reveal_with_back_does_not_reopen_it`, `link_{way}_back_forward_back_does_not_reopen_the_reveal_and_shows_no_toast` | 연출이 열린 뒤 표시를 심고, 첫 뒤로 가기 뒤 같은 문서인지 본다 |
+| `participant-leave-back.e2e.ts` | `participant_{way}_back_during_the_reveal_after_leaving_closes_it_onto_the_revealed_yard_with_one_left_toast`, `participant_{way}_back_on_the_end_scene_of_the_reveal_after_leaving_closes_it_onto_the_revealed_yard_with_one_left_toast`, `participant_{way}_forward_after_closing_the_reveal_after_leaving_with_back_does_not_reopen_it`, `participant_{way}_back_forward_back_after_the_reveal_after_leaving_still_shows_the_left_toast_exactly_once` | 같다 |
+
+기존 검사는 하나도 빼거나 느슨하게 하지 않았다.
+
+### 실행 결과와 변형 확인 (12-16, chromium-390, 구현 `d18526c`)
+
+- 지금 구현: 이 폴더 60개 모두 통과.
+- 변형 M6(위, 폐기용 사본): `link-login-reveal-back.e2e.ts` 14개 중 카카오 뒤로 가기 4개 실패(모두 `expectSameDocument`, 표시 `null`, 주소는 그 마당), 10개 통과. 더하기 전에는 14개 모두 통과했다(QA 2차).
+- 변형 M7(폐기용 사본): `send()`에서 카카오 남기기 길(`revealAfterLeave`)이면 남긴 직후 연출을 `openFirstReveal`(기록 없음)로 엶. `participant-leave-back.e2e.ts` 12개 중 카카오 뒤로 가기 4개 실패(모두 `expectSameDocument`), 8개 통과. 더하기 전 테스트도 같은 4개가 실패했다(문서를 다시 불러와 미뤄 둔 "남겼어요"가 사라짐). 그래서 이 파일에는 M6과 같은 약점이 없었다. 토스트가 메모리 밖(예: sessionStorage)에 남는 구현이면 토스트 검사만으로는 가르지 못해, 같은 검사를 더했다.

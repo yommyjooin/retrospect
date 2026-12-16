@@ -21,7 +21,7 @@ import {
 	openLoginFromLink,
 	phoneLoginInSheet
 } from '../read-sheet-login/helpers';
-import { appearsWithin, pathOf, watchStatusText } from './helpers';
+import { appearsWithin, expectSameDocument, markDocument, pathOf, watchStatusText } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -130,9 +130,12 @@ for (const way of WAYS) {
 		test(`link_${way}_back_during_the_reveal_closes_it_onto_the_revealed_yard_without_toast`, async ({ page }) => {
 			const toasts = await watchToasts(page);
 			const api = await participantLogsInFromTheLink(page, way);
+			const mark = await markDocument(page);
 			await page.goBack();
 			// 카카오 길도 뒤로 한 번은 이 마당에 머문다(카카오 화면·마당 앞 화면으로 가지 않는다)
 			await expectRevealedYard(page);
+			// 06 93줄: 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			// 건너뛰기와 같지 않다: 끝 장면을 보이지 않는다
 			expect(await appearsWithin(endTitle(page), 1_500), '끝 장면').toBe(false);
 			await page.waitForTimeout(SETTLE_MS);
@@ -144,10 +147,13 @@ for (const way of WAYS) {
 		test(`link_${way}_back_on_the_end_scene_closes_it_onto_the_revealed_yard_without_toast`, async ({ page }) => {
 			const toasts = await watchToasts(page);
 			const api = await participantLogsInFromTheLink(page, way);
+			const mark = await markDocument(page);
 			await skipButton(page).click();
 			await expect(laterButton(page), '끝 장면').toBeVisible({ timeout: 10_000 });
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 93줄: 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			await page.waitForTimeout(SETTLE_MS);
 			await expectRevealedYard(page);
 			expectNoToast(toasts, '끝 장면에서 뒤로 가기 뒤');
@@ -157,8 +163,11 @@ for (const way of WAYS) {
 		test(`link_${way}_forward_after_closing_the_reveal_with_back_does_not_reopen_it`, async ({ page }) => {
 			const toasts = await watchToasts(page);
 			const api = await participantLogsInFromTheLink(page, way);
+			const mark = await markDocument(page);
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 93줄: 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			await page.goForward();
 			await expectNoRevealReopens(page);
 			await expectOnYardPath(page);
@@ -171,8 +180,11 @@ for (const way of WAYS) {
 		test(`link_${way}_back_forward_back_does_not_reopen_the_reveal_and_shows_no_toast`, async ({ page }) => {
 			const toasts = await watchToasts(page);
 			const api = await participantLogsInFromTheLink(page, way);
+			const mark = await markDocument(page);
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 93줄: 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			await page.goForward();
 			await expectNoRevealReopens(page);
 			// 두 번째 뒤로 가기가 가는 곳은 명세에 없다(README "모호한 점" 2). 연출이 열리지 않고 토스트가 없는 것만 본다

@@ -70,3 +70,26 @@ export async function appearsWithin(loc: Locator, timeoutMs: number): Promise<bo
 export async function expectPath(page: Page, path: string): Promise<void> {
 	await expect.poll(() => pathOf(page), `주소가 ${path}이다(지금 ${page.url()})`).toBe(path);
 }
+
+const DOC_MARK = '__heSameDocumentMark';
+
+/**
+ * 지금 문서(window)에 표시를 심는다. 같은 문서 안의 기록 이동(pushState 칸 사이 뒤로·앞으로, popstate)에는 남고,
+ * 문서를 다시 불러오거나 다른 문서(bfcache로 돌아온 앞 문서 포함)로 가면 없다. 표시 값을 돌려준다.
+ */
+export async function markDocument(page: Page): Promise<string> {
+	const mark = `doc-${Date.now()}-${Math.random()}`;
+	await page.evaluate(
+		([key, value]) => {
+			(window as unknown as Record<string, string>)[key] = value;
+		},
+		[DOC_MARK, mark] as const
+	);
+	return mark;
+}
+
+/** markDocument로 심은 표시가 그대로다: 그 뒤의 이동이 같은 문서 안에서 일어났다(문서를 다시 불러오지 않았다) */
+export async function expectSameDocument(page: Page, mark: string, when: string): Promise<void> {
+	const now = await page.evaluate((key) => (window as unknown as Record<string, string | undefined>)[key] ?? null, DOC_MARK);
+	expect(now, `${when}: 같은 문서 안에서 닫혔다(문서를 다시 불러오지 않았다, 지금 ${page.url()})`).toBe(mark);
+}

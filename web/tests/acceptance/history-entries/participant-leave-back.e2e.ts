@@ -12,7 +12,7 @@ import { ME, q, standardSeeds } from '../flow-03/fake-api';
 import { leaveButton, openReadSheet, outsiderTree, paper, readTree, writeChip, YARD_PATH } from '../flow-03/helpers';
 import { endTitle, laterButton, SEEN_POST, skipButton } from '../flow-03-reveal/helpers';
 import { expectOnYardPath, installReadSheetApi, kakaoLogin, loginSheet, phoneLoginInSheet } from '../read-sheet-login/helpers';
-import { appearsWithin, statusExactly, watchStatusText } from './helpers';
+import { appearsWithin, expectSameDocument, markDocument, statusExactly, watchStatusText } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -116,9 +116,12 @@ for (const way of WAYS) {
 		}) => {
 			const leftSeen = await watchStatusText(page, '__heParticipantLeft', LEFT);
 			const api = await participantLeavesAfterLogin(page, way);
+			const mark = await markDocument(page);
 			expect(leftSeen(), '연출 중 "남겼어요"').toBe(0);
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 92줄(#430): 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			// 건너뛰기와 같지 않다: 끝 장면을 보이지 않는다
 			expect(await appearsWithin(endTitle(page), 1_500), '끝 장면').toBe(false);
 			await expectOneLeftToast(page, leftSeen);
@@ -133,11 +136,14 @@ for (const way of WAYS) {
 		}) => {
 			const leftSeen = await watchStatusText(page, '__heParticipantLeft', LEFT);
 			const api = await participantLeavesAfterLogin(page, way);
+			const mark = await markDocument(page);
 			await skipButton(page).click();
 			await expect(laterButton(page), '끝 장면').toBeVisible({ timeout: 10_000 });
 			expect(leftSeen(), '끝 장면에서 "남겼어요"').toBe(0);
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 92줄(#430): 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			await expectOneLeftToast(page, leftSeen);
 			expect(api.callsTo(SEEN_POST)).toHaveLength(1);
 		});
@@ -147,8 +153,11 @@ for (const way of WAYS) {
 		}) => {
 			const leftSeen = await watchStatusText(page, '__heParticipantLeft', LEFT);
 			const api = await participantLeavesAfterLogin(page, way);
+			const mark = await markDocument(page);
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 92줄(#430): 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			await expect(statusExactly(page, LEFT)).toBeVisible({ timeout: 10_000 });
 			await page.goForward();
 			await expectNoRevealReopens(page);
@@ -164,8 +173,11 @@ for (const way of WAYS) {
 		}) => {
 			const leftSeen = await watchStatusText(page, '__heParticipantLeft', LEFT);
 			const api = await participantLeavesAfterLogin(page, way);
+			const mark = await markDocument(page);
 			await page.goBack();
 			await expectRevealedYard(page);
+			// 06 92줄(#430): 연출은 기록 하나로 연다. 뒤로 가기는 문서를 다시 불러오지 않고 그 기록만 돌아간다
+			await expectSameDocument(page, mark, '뒤로 가기');
 			await expectOneLeftToast(page, leftSeen);
 			await page.goForward();
 			await expectNoRevealReopens(page);
