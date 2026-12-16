@@ -37,6 +37,7 @@ import {
   DISCARD_KEEP,
   DISCARD_SUB,
   DISCARD_TITLE,
+  OLD_DISCARD_SUB,
   answerWrites,
   appendText,
   browserBack,
@@ -242,7 +243,7 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
       ).toBeVisible();
       await expect(
         sheet.getByText(DISCARD_SUB, { exact: false }),
-        "보조 줄(PM 판단)",
+        "보조 줄(12-17 대표)",
       ).toBeVisible();
       await expect(discardConfirm(page)).toBeVisible();
       await expect(
@@ -351,6 +352,8 @@ test.describe('leaving edit mode with changes opens the confirm sheet (03 고치
     await closeEdit(page).click();
     await expect(discardSheet(page)).toBeVisible();
     expect(await discardSheet(page).innerText()).not.toMatch(/버리기|버릴까요/);
+    // 보조 줄은 12-17 대표 문장이다. 앞 판 "남긴 답은 그대로예요"는 쓰지 않는다
+    expect(await discardSheet(page).innerText()).not.toContain(OLD_DISCARD_SUB);
     await expect(
       discardSheet(page).getByRole("button", {
         name: DISCARD_CONFIRM,

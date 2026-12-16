@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 상태: 구현 전(대부분 지금 실패한다).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현 전(대부분 지금 실패한다).
 
 # 인수 테스트: 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
 
@@ -10,6 +10,7 @@
 - `02-yard-before.md` "내 답 미리보기", "내 답 미리보기 × 경계", "'내 답'을 누름". `07-after-reveal.md` 질문 줄 "쓰기"/"내 답", 읽기 시트 [질문] 접힌 줄, 칩 접근 이름. `04-login.md` 돌아갈 곳 "같은 질문에 이 계정의 답이 있음"(카카오·번호). `17-conflicts.md` C-458a, C-479a–e.
 - 요구사항 `docs/product/requirements/my-answer-read-edit.md` "수용 기준".
 - 문구 `docs/content/my-answer-read-edit-copy.md` "최종 문장"과 "PM 판단"(flows의 임시 글자와 다르면 이 파일이 맞다). 모양 `design/current/my-answer-479.md`(읽기 글 칸, 확인 시트 포커스, 미리보기 `aria-describedby`).
+- 12-17 더함: 03 "임시 저장된 글"(표, 보이지 않는 곳, 지워지는 때, 경계 표), "바꿔 남기기 확인 시트"(누름 표, 보낼 때마다 묻는다), "planner 판단: 새로고침"·"planner 판단: 나만 보기". 요구사항 "임시 저장된 글". 문구 9–15와 덧붙임(나가기 확인 시트 보조 줄, 6ab2ad8). 시안 7절(74eb75a).
 - 계약: 새 계약 없음. `contracts/answers.md` `POST` 9(`409 already_answered`), `PATCH {"body"?, "is_private"?}`.
 
 ## 실행
@@ -19,7 +20,7 @@
 | `PW_PORT=4393 npx playwright test tests/acceptance/my-answer --project=chromium-360 --workers 2` | 이 폴더 e2e                                 |
 | `npx playwright test tests/acceptance/my-answer/read-mode.e2e.ts --project=webkit-390`           | 읽기 모양을 WebKit으로(CI `web-e2e-webkit`) |
 
-- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 다섯 파일이 있다. WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 일곱 파일이 있다(12-17 `temp-saved`, `replace-confirm` 더함). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
 
 ## 테스트 방식
 
@@ -34,7 +35,11 @@
 - 뒤로: 같은 문서 안 이동이라 `history.back()`.
 - 요청: 답을 바꾸는 요청(`/answers`의 `POST`·`PATCH`·`DELETE`)을 가짜 API 기록에서 센다.
 - 미리보기: 본문 앞 세 낱말로 보이는 요소를 찾는다(`previewOf`). 줄바꿈 없음은 `innerText`, 두 줄은 글 노드의 줄 상자 가운데 잘라 내는 조상 안에 든 줄의 수(`visibleLineCount`), 날짜·개수 없음은 질문 줄 글에 숫자가 없음으로 본다(질문·본문에 숫자가 없다). 칩의 설명(`aria-describedby`, 시안 3절)은 `toHaveAccessibleDescription`.
-- 성질 두 개(fast-check, 4회씩): 덧붙였다가 같은 수만큼 지운 글은 바뀐 글이 아니다. 어떤 본문이든 미리보기는 줄바꿈 없이 두 줄까지다.
+- 임시 저장된 글 만들기(`makeTempSaved`): 로그인한 사람이 질문 0 새 답 쓰기에 쓰는 사이 다른 기기에서 같은 질문에 남김(`answerElsewhere`) → "남기기" → `409` → 띠(03 #458 "생기는 길 (b)"). 번호 로그인 길 (a)와 공개 후는 한 테스트씩.
+- 다른 기기: 새 브라우저 문맥(기기 저장소 빔)에 같은 가짜 API를 잇는다.
+- 30일: 브라우저 시계(`page.clock.install` → `setSystemTime`)를 옮기고 새로고침한다. 서버(가짜 API)는 실제 시계, 공개일은 넉 달 뒤. 경계는 29일 23시간(남음)과 30일 5분(지움)이다(정확히 30일은 보지 않는다, 모호한 점 10).
+- "서버 요청 0"([불러와 고치기], [지우기]): `GET`이 아닌 요청 수가 그대로인지 본다(모호한 점 11).
+- 성질 두 개(fast-check, 4회씩): 덧붙였다가 같은 수만큼 지운 글은 바뀐 글이 아니다. 어떤 본문이든 미리보기는 줄바꿈 없이 두 줄까지다. 12-17 하나 더(3회): 불러온 고치기에서 글을 고치고 "남기기" 뒤 시트를 어떻게 닫든 `PATCH`는 0이다.
 
 ## 구현이 맞춰야 할 공개 이름
 
@@ -47,9 +52,14 @@
 | 읽기 × / 고치기 × / 새 답 ×        | "닫기" / "고치지 않고 내 답으로 돌아가기" / "쓰지 않고 닫기"                                                                                                           | 문구 7a·7b, 03 화면 순서 2  |
 | 읽기 아래 줄                       | "털실 이름으로 남긴 답이에요"                                                                                                                                          | 문구 3                      |
 | 읽기 글 칸                         | `textarea`(읽기 전용) 또는 `role="article"` 이름 "내 답"                                                                                                               | 시안 1절                    |
-| 확인 시트                          | `dialog`·`alertdialog`, 이름 "고친 글을 남기지 않고 나갈까요?", 보조 줄 "남긴 답은 그대로예요", 버튼 "그만 고치기"·"계속 고치기"·"닫기", 열리면 "계속 고치기"에 포커스 | 문구 1·2, PM 판단, 시안 2절 |
-| #458 띠                            | `role="status"`, "이 질문에 남긴 답이 이미 있어요. 쓴 글은 이 기기에 그대로 둘게요."                                                                                   | 문구 4                      |
+| 확인 시트                          | `dialog`·`alertdialog`, 이름 "고친 글을 남기지 않고 나갈까요?", 보조 줄 "지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요."(12-17), 버튼 "그만 고치기"·"계속 고치기"·"닫기", 열리면 "계속 고치기"에 포커스 | 문구 1·2, PM 판단, 시안 2절 |
+| #458 띠                            | `role="status"`, "이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요."                                                                            | 문구 9(4를 덮음, 12-17)     |
 | 띠 링크                            | 버튼 또는 링크 "남긴 답 보기"                                                                                                                                          | 문구 4a                     |
+
+| 임시 저장 줄 | `role="region"` 이름 "임시 저장된 글"(글쓰기 안), 제목 "이 기기에 임시 저장된 글이 있어요", 작은 줄 "이 글은 이 기기에만 있어요. 쓴 날부터 30일이 지나거나 로그아웃하면 지워져요." | 시안 7절, 문구 10·12 |
+| 줄의 버튼 | 버튼(또는 링크) "불러와 고치기"·"지우기". 앞에 "임시 저장된 글 "이 붙은 이름도 받는다 | 문구 11, 시안 7절 스크린리더(모호한 점 12) |
+| 지우기 확인 시트 | `dialog`·`alertdialog`, 이름 "임시 저장된 글을 지울까요?", 보조 줄 "지운 글은 다시 볼 수 없어요. 전에 남긴 답은 바뀌지 않아요.", 버튼 "그대로 두기"(처음 포커스)·"지우기"·"닫기" | 문구 13, 시안 7절 |
+| 바꿔 남기기 확인 시트 | `dialog`·`alertdialog`, 이름 "전에 남긴 답이 이 글로 바뀌어요. 남길까요?"(나만 보는 답 "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?"), 보조 줄 "바뀌기 전의 답은 다시 볼 수 없어요.", 버튼 "남기기"(나만 보는 답 "저장")·"계속 고치기"(처음 포커스)·"닫기" | 문구 14·15, 시안 7절 |
 
 ## 명세 문장 ↔ 테스트
 
@@ -76,6 +86,19 @@
 | 탭 닫기 → 다음 "내 답"은 읽기(서버 본문), 남은 고치던 글은 지움                                                                             | `closing_the_tab_while_editing_then_my_answer_opens_read_mode_with_the_server_body`                                                                                                                                                                                                                                                  |
 | 고쳐 남기기·저장 성공 → 마당 + 토스트, 저장분 지움                                                                                          | `edited_leave_sends_the_body_returns_to_the_yard_with_the_edited_toast_and_clears_the_device_text`, `private_answer_save_with_changed_text_sends_the_body`, `after_reveal_edit_and_leave_sends_the_body_with_the_edited_toast`                                                                                                       |
 | 바뀐 글 있는 채 나만 보기 → `{body, is_private: true}`(Q3-12 B, C-479d)                                                                     | `make_private_with_changed_text_sends_the_body_and_is_private_true_in_one_request`, `make_private_without_changes_in_edit_mode_sends_is_private_true_and_keeps_the_body`                                                                                                                                                             |
+| (12-17) 띠 문장 9, 번호 로그인 길 → 읽기 + 임시 저장 줄 | `band_says_the_written_text_was_temp_saved_on_this_device_and_offers_the_view_link`, `after_phone_login_409_the_band_link_shows_read_mode_with_the_temp_saved_row`(temp-saved) |
+| (12-17) 임시 저장 줄: 제목·버튼 둘·작은 줄, 본문 없음, 숫자 없음, "내 답"마다·새로고침 뒤, 나만 보는 답 | `band_link_opens_read_mode_with_the_temp_saved_row_title_buttons_and_note_without_the_text`, `temp_saved_row_shows_every_time_my_answer_opens_and_after_reload`, `temp_saved_row_shows_on_a_private_existing_answer_read_mode` |
+| (12-17) 줄이 없는 곳: 고치기, 미리보기, 닫힌 시즌, 다른 기기 | `edit_mode_from_the_plain_edit_button_has_no_temp_saved_row_and_uses_the_server_body`, `question_sheet_and_preview_never_show_the_temp_saved_row_or_text`, `closed_season_read_mode_has_no_temp_saved_row_and_keeps_the_text_on_the_device`, `another_device_has_no_temp_saved_row` |
+| (12-17) 그냥 [고치기]는 서버 본문, 묻지 않음, 임시 저장된 글 그대로 | `plain_edit_and_leave_does_not_ask_patches_the_server_body_and_keeps_the_temp_saved_text`(temp-saved), `plain_edit_{leave,make_private,private_save,leave_again}_…`(replace-confirm) |
+| (12-17) [불러와 고치기]: 임시 저장된 글로 채움, 요청 0, 바로 나가도 묻고 "그만 고치기" → 읽기 + 줄 | `load_and_edit_fills_the_field_with_the_temp_saved_text_and_sends_nothing`, `load_and_edit_private_existing_answer_has_the_save_button`, `load_and_edit_then_close_asks_and_stop_editing_returns_to_read_mode_with_the_row_again`, `load_edit_change_then_stop_editing_drops_only_the_change_and_keeps_the_temp_saved_text` |
+| (12-17) [지우기]: 시트, 포커스, "지우기"만 지움, 요청 0, 다른 닫기는 아무것도 지우지 않음 | `delete_opens_the_confirm_sheet_with_title_note_buttons_and_focus_on_keep`, `delete_confirm_removes_the_temp_saved_text_and_the_row_without_any_request`, `delete_sheet_{keep_button,esc,sheet_close,back}_closes_only_the_sheet_and_deletes_nothing` |
+| (12-17) 그 답이 지워지면 "쓰기"에 임시 저장된 글, 공개 후 줄 | `when_the_existing_answer_is_deleted_write_fills_the_new_answer_with_the_temp_saved_text`, `after_reveal_band_link_shows_the_temp_saved_row_in_an_open_season` |
+| (12-17) 30일(마지막으로 고친 때부터), [불러와 고치기]는 다시 세지 않음 | `temp_saved_row_still_shows_29_days_and_23_hours_after_writing`, `temp_saved_text_is_removed_after_30_days_and_the_row_is_gone`, `load_and_edit_does_not_restart_the_30_days` |
+| (12-17) 계약 1–4: 불러온 고치기 "남기기"·"저장" → 요청 전 시트(고쳤든 안 고쳤든), 확인 때만 `PATCH {body}`, 성공하면 임시 저장된 글 지움, 취소 넷은 요청 0·머묾·다시 물음 | `loaded_edit_leave_opens_the_replace_sheet_before_any_request_even_without_changes`, `loaded_edit_leave_after_changing_the_text_also_opens_the_replace_sheet`, `replace_sheet_leave_patches_the_loaded_text_returns_to_the_yard_and_clears_the_temp_saved_text`, `replace_sheet_{keep_button,esc,sheet_close,back}_sends_nothing_stays_in_loaded_edit_and_the_next_leave_asks_again`, `property_any_sequence_of_edits_and_cancelled_leaves_never_patches`, `private_existing_answer_loaded_edit_save_opens_the_private_replace_sheet_and_keeps_it_private`(replace-confirm) |
+| (12-17) 계약 5·6: 나만 보기 = 바꿔 남기기 시트 → 나만 보기 시트 → `{body, is_private: true}`, 마지막 보이는 답은 토스트만, 다시 남기기 → `{body, is_private: false}` | `loaded_edit_make_private_goes_through_the_replace_sheet_then_the_private_sheet_and_sends_body_and_is_private_true`, `loaded_edit_make_private_keep_editing_on_the_replace_sheet_never_opens_the_private_sheet`, `loaded_edit_make_private_cancelled_on_the_private_sheet_sends_nothing`, `loaded_edit_make_private_on_the_last_visible_answer_shows_only_the_toast`, `private_existing_answer_loaded_edit_leave_again_{goes_through_the_replace_sheet_and_sends_body_and_is_private_false,cancelled_sends_nothing}` |
+| (12-17) 계약 7·8·10: 새로고침 뒤에도 시트, 시트 열린 채 새로고침, 실패 뒤 다시 물음, 탭 닫기 → 읽기 + 줄, 불러옴 표시 없음 | `reload_in_loaded_edit_reopens_loaded_edit_and_leave_still_asks`, `reload_in_loaded_edit_then_make_private_still_goes_through_the_replace_sheet`, `reload_with_the_replace_sheet_open_reopens_loaded_edit_without_the_sheet_and_sends_nothing`, `after_confirm_a_failed_patch_{server_error,network_down}_stays_in_loaded_edit_and_the_next_leave_asks_again`, `closing_the_tab_in_loaded_edit_then_my_answer_shows_read_mode_with_the_row_and_no_load_mark` |
+| (12-17) 계약 11: 나가기 확인 시트 보조 줄, 불러온 고치기 Esc는 나가기 시트 | `{close,esc,back}_with_changes_opens_the_confirm_sheet_with_focus_on_keep_editing`, `confirm_sheet_names_are_not_the_draft_words`(edit-mode), `esc_in_loaded_edit_asks_the_discard_sheet_not_the_replace_sheet` |
+| (12-17) 공개 후 불러온 고치기 | `after_reveal_loaded_edit_leave_goes_through_the_replace_sheet_before_patching` |
 | 새 답 쓰기는 그대로(포커스, 묻지 않고 닫힘, 기기에 남음, 다시 열면 채움)                                                                    | new-answer 전부                                                                                                                                                                                                                                                                                                                      |
 | 미리보기: 서버 본문, 줄바꿈 없음, 두 줄, 날짜·개수 없음, 나만 보는 답 표시, 바로 바뀜, 닫힌 시즌, 공개 후 접힌 줄·펼치면 숨김, 남의 답 없음 | preview 전부                                                                                                                                                                                                                                                                                                                         |
 
@@ -121,6 +144,16 @@
 | `closed-season/before-reveal.e2e.ts` `rows_without_my_answer_have_no_write_chip_in_a_closed_season`, `rows_without_my_answer_show_write_chip_in_an_open_season`; `after-reveal.e2e.ts` `rows_and_reveal_card_have_no_write_chip_for_a_reader_in_a_closed_season`(`myAnswerChip` 0개), `reader_writer_of_my_shared_answer_has_leave_button_in_an_open_season`(`closedMyAnswerChip` 0개) | 열린 시즌 `내 답 고치기`와 닫힌 시즌 `내 답 보기`가 서로 없음 | 그 검사를 뺐다(이제 같은 이름). 옛 이름 `, 내 답 고치기`가 없는 검사는 남김 | #479 문구 6 |
 | `closed-season` 함께하지 않은 사람 줄 검사(정규식) | `쓰기 / 내 답 고치기 / 나만 보는 내 답 열기` 없음 | 새 이름 `내 답 보기 / 나만 보는 내 답 보기`도 없음 | #479 |
 
+12-17(대표 결정)로 기대 문장이 바뀐 테스트(테스트 코드는 공용 상수만 바뀜):
+
+| 파일 · 테스트 | 앞 판(12-16) | 지금(12-17) | 근거 |
+|---|---|---|---|
+| `my-answer/helpers.ts` `ALREADY_BAND`(`alreadyBand`) → `already-answered` 전부, `read-sheet-login/kakao-leave.e2e.ts` `…_shows_the_already_answered_band` 넷, `history-entries/kakao-leave-unfinished.e2e.ts` `expectRefused`(모든 `kakao_*refused*`) | 띠 "…쓴 글은 이 기기에 그대로 둘게요." | "이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요." | 문구 9(12-17 대표) |
+| `my-answer/helpers.ts` `DISCARD_SUB` → `edit-mode` `{close,esc,back}_with_changes_opens_the_confirm_sheet_with_focus_on_keep_editing` | 보조 줄 "남긴 답은 그대로예요" | "지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요." | 덧붙임(12-17 대표 "가 a") |
+| `edit-mode` `confirm_sheet_names_are_not_the_draft_words` | — | 앞 판 보조 줄이 없다는 검사를 더함 | 같음 |
+
+`read-sheet-login/README.md`와 `kakao-leave.e2e.ts` 주석의 띠 문장도 맞췄다.
+
 바꾸지 않은 것: `diary/`의 "고치지 않고 닫기"(03 "내 답 읽기와 고치기" 범위가 마당의 질문 시트·읽기 시트이고, 다이어리에서 연 글쓰기는 #480이 정한다).
 
 ## 모호한 점
@@ -135,6 +168,14 @@
 8. 바뀐 글 없는 고치기에서 "남기기"를 누를 때: 명세가 없다. 테스트하지 않는다.
 9. 고치기에서 바뀐 글 없이 나만 보기: 03은 "바뀐 글이 있으면 `{body, is_private: true}`, 내 답 읽기에서는 본문 없이"만 말한다. 이 폴더는 `is_private: true`와, `body`가 있으면 서버 본문과 같은 것만 본다.
 
+10. 30일 경계: 문구 12 "쓴 날부터 30일이 지나거나", 03 "마지막으로 고친 때부터 30일 뒤 지움". 정확히 30일 0초에 지우는지 남기는지 정하지 않았다. 29일 23시간(남음)과 30일 5분(지움)만 본다. 지우는 때(앱 시작, "내 답"을 열 때)도 정하지 않아 새로고침 뒤 "내 답"을 연 다음 기기 저장소를 본다.
+11. "서버에 아무것도 보내지 않는다"([불러와 고치기], [지우기]): 읽기 요청(`GET`, 예: 내 답 다시 받기)도 금지인지 정하지 않았다. `GET`이 아닌 요청이 없는 것만 본다.
+12. 줄 버튼의 접근 이름: 문구 11은 "보이는 글자 그대로", 시안 7절 스크린리더는 "임시 저장된 글 불러와 고치기"·"임시 저장된 글 지우기". 둘 다 받는다(문구 파일이 이기는 규칙 C-479e).
+13. 바꿔 남기기 확인 시트 성공 뒤 `PATCH` 본문: 03은 `{body}`. 이 폴더는 `body`가 그 글이고, `is_private`가 있으면 지금 값과 같은 것만 본다. "다시 남기기"·"나만 보기"는 03 표대로 정확히 `{body, is_private}`를 본다.
+14. 바꿔 남기기 시트를 연 채 다른 누름(예: 시트 뒤 "나만 보기로 바꾸기")은 시트가 막는다고 보고 테스트하지 않는다. 확인 뒤 `401`(같은 계정이면 다시 묻지 않고 이어 보냄)은 로그인 가짜 API를 불러온 고치기 중에 끊는 장치가 없어 테스트하지 않는다(남은 것).
+15. 불러온 고치기에서 확인 뒤 실패의 띠 문장: "지금 규칙(띠)"이라 문장을 보지 않는다. 고치기에 머무는 것과 다음 "남기기"가 다시 묻는 것만 본다.
+16. 로그아웃·계정 삭제·다른 계정 로그인 때 지움: 지금 규칙(Q3-9, Q3-170b)이라 이 폴더에서 다시 보지 않는다.
+
 ## 첫 실행과 변형 확인(test-designer 12-16)
 
 - 지금 구현(390a3a4 위)에서 chromium-360: 82개 중 73개 실패, 9개 통과. 통과는 새 답 쓰기 여섯(회귀 막기), 닫힌 시즌 읽기 둘, 로그인 전 미리보기 없음 하나.
@@ -144,7 +185,19 @@
   3. 새 답 쓰기에서 입력칸에 포커스를 주지 않음: new-answer 넷 실패.
   4. 새 답 쓰기 닫기 ×가 기기의 쓰던 글을 지움: `close_on_a_new_answer_…` 실패.
 
+## 첫 실행과 변형 확인(test-designer 12-17)
+
+- 지금 구현(e09c9d8 위)에서 chromium-360: 새 두 파일 52개 모두 실패. 모두 띠 문장(문구 9)에서 멈춘다.
+- 시험 장치 확인(폐기용 사본에서 띠 상수만 앞 판으로, 임시 저장 줄 검사를 건너뜀): 지금 구현에 이미 있는 길(그냥 [고치기], 닫힌 시즌, 다른 기기, 그 답이 지워짐, 30일 두 경계, 미리보기)의 12개가 통과했다. 띠만 앞 판으로 돌렸을 때 실패 48개의 멈춘 곳은 모두 임시 저장 줄(없음)이다.
+- 폐기용 사본에서 구현을 일부러 틀리게 한 변형 넷을 모두 잡았다.
+  1. 30일을 60일로: `temp_saved_text_is_removed_after_30_days_and_the_row_is_gone` 실패.
+  2. 30일을 29일로: `temp_saved_row_still_shows_29_days_and_23_hours_after_writing` 실패.
+  3. 그냥 [고치기]로 고쳐 남기면 그 질문의 새 답 쓰던 글(임시 저장된 글)도 지움: `plain_edit_and_leave_does_not_ask_patches_the_server_body_and_keeps_the_temp_saved_text`, `plain_edit_leave_sends_without_the_replace_sheet` 실패.
+  4. "내 답"을 열면 임시 저장된 글을 말없이 지움: 위 둘과 `edit_mode_from_the_plain_edit_button_has_no_temp_saved_row_and_uses_the_server_body` 실패.
+- 불러온 고치기·바꿔 남기기 확인 시트의 변형(확인 없이 `PATCH`, [지우기]가 글을 남김, 그냥 [고치기]에서도 시트)은 그 기능이 아직 없어 만들 수 없었다. 구현 뒤 qa-reviewer가 확인한다.
+
 ## 남은 것
 
 - 혼자 시즌의 내 답 읽기·[고치기]·미리보기: 흐름 02 가짜 API에 혼자 시즌이 없다(모호한 점 7, PM 판단 12-16). `flow-02/solo-note.e2e.ts`는 혼자 시즌 고치기에 내 답 읽기 → [고치기]로 닿는 것만 본다.
 - 다이어리에서 연 글쓰기의 읽기·고치기: #480.
+- (12-17) 바꿔 남기기 확인 뒤 `401` → 같은 계정 로그인이면 다시 묻지 않고 이어 보냄, 시트를 연 사이 그 답이 지워짐(`404`), 불러온 고치기 중 시즌이 닫힘(`409 season_closed`): 모호한 점 14, 지금 규칙의 경계라 이번에는 뺐다.

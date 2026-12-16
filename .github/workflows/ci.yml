@@ -403,8 +403,8 @@ jobs:
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 종이 글쓰기 Esc = 닫기 ×(#448)
           grep -q 'acceptance/writer-esc/writer-esc.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
-          # 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
-          for f in already-answered read-mode edit-mode new-answer preview; do
+          # 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#458 12-17)
+          for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm; do
             grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 화면 제목(#219)
