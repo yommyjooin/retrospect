@@ -2,6 +2,18 @@
 
 브랜치 `feat/457-center-column`(origin/main 9f01431에서). 대표 요청(12-16, 원문): "웹 ui는 전체적으로 반응형이 아니라 가운데에만 고정되어 있는 형태로 되면 좋을텐데.. 로그인화면처럼."
 
+## 대표 결정과 이어서 한 일 (12-16)
+
+- Q-457b 확정(원문 "b: ㅇㅇ"): 가림막은 창 전체를 덮는다. 구현은 그대로다.
+- Q-457a 확정. 대표 원문: "종이화면도 테마색으로 하는게 낫지 않나...? 중간에 바뀌면 어색한거 아니야?" → "응 그렇게 해줘."
+  - 칸 밖은 늘 테마색 `--bg`(지금은 남색)다. system.md 10-1에 반영했다(99bede5).
+  - frontend-dev(2f31456):
+    - `html:has(.paper-screen)`을 없앴다. `.col:has(.paper-screen)`이 칸 안만 종이로 칠한다.
+    - 440px 이하에서만 html을 종이로 칠한다(칸 = 창, overscroll 대비).
+    - PaperWriter에서 `paper-screen`을 뺐다.
+    - 검사: vitest 818개, center-column 98개, 종이 화면 휴대폰 회귀 681개 통과.
+- 남은 일: 시즌별 테마(`theme-fir`)를 화면에 켤 때 칸 밖도 그 테마를 따르게 한다(system.md 10-1).
+
 ## QA 1차 (통과)
 
 - qa-reviewer, HEAD b0178e0. 반려 사유 없음. `features.json` `web-center-column`의 `passes`를 `true`로 바꿨다(QA 판단).
