@@ -79,21 +79,59 @@
 | 새 답 쓰기는 그대로(포커스, 묻지 않고 닫힘, 기기에 남음, 다시 열면 채움)                                                                    | new-answer 전부                                                                                                                                                                                                                                                                                                                      |
 | 미리보기: 서버 본문, 줄바꿈 없음, 두 줄, 날짜·개수 없음, 나만 보는 답 표시, 바로 바뀜, 닫힌 시즌, 공개 후 접힌 줄·펼치면 숨김, 남의 답 없음 | preview 전부                                                                                                                                                                                                                                                                                                                         |
 
-## 다른 폴더와 부딪히는 것(구현 뒤 바꿔야 함, acceptance-change)
+## 다른 폴더와 부딪히는 것: 풀림(12-16 test-designer, PM 지시)
 
-1. `read-sheet-login/kakao-leave.e2e.ts` "same question already answered" 네 테스트는 `409` 뒤 띠를 "남기지 못했어요. 다시 남겨 주세요."로 본다(PM #402 임시). #458 뒤 띠는 문구 4다. 구현하면 그 네 테스트가 실패한다.
-2. `flow-01/helpers.ts` `myAnswerRow`, `flow-03/helpers.ts` `myAnswerChip`(이름 "{질문}, 내 답 고치기"), `flow-02/helpers.ts` `privateRow`·`flow-03` `privateChip`("…, 나만 보는 내 답 열기"), `closeWithoutEditing`("고치지 않고 닫기")은 #479 뒤 이름과 다르다. 이것을 쓰는 테스트(flow-02 private·write·last-visible, flow-03, writer-esc `esc_on_my_answer_editor_with_no_change_…`, closed-season, diary 일부)는 "내 답"을 누르면 바로 고치기가 열린다고 본다. #479 뒤에는 읽기가 먼저 열린다.
-3. `closed-season/helpers.ts` `expectReadOnlyWriter`는 글 칸을 `textarea`로 본다. 시안 1절은 읽기 글 칸을 `role="article"`로 둔다. 닫힌 시즌의 글쓰기는 [고치기]가 없는 내 답 읽기이므로, 시안대로 하면 그 폴더가 실패한다.
+1. ~~`read-sheet-login/kakao-leave.e2e.ts` 네 테스트의 `409` 띠~~: #458 띠와 링크로 바꿈(아래 acceptance-change).
+2. ~~옛 이름과 "내 답"을 누르면 바로 고치기~~: 공용 도우미를 새 이름으로 바꾸고, 고치는 테스트는 내 답 읽기 → [고치기]로 간다(아래).
+3. ~~`closed-season/helpers.ts` `expectReadOnlyWriter`가 `textarea`만 봄~~: 읽기 전용 `textarea`와 `role="article"` "내 답" 둘 다 받는다(PM 판단 12-16, 아래 모호한 점 1).
+
+## acceptance-change: #479 #458로 바꾼 기존 인수 테스트
+
+새 흐름: 질문 줄·칩 "내 답" → 내 답 읽기(닫기 "닫기", [고치기]) → [고치기] → 내 답 고치기(닫기 "고치지 않고 내 답으로 돌아가기", 바뀐 글 없으면 내 답 읽기로). `409 already_answered` 뒤 띠는 #458 문구 4와 링크 "남긴 답 보기", `PATCH` 없음.
+
+공용 도우미(이름만 바뀜, 쓰는 모든 테스트에 든다):
+
+| 파일 | 앞 판 | 지금 |
+|---|---|---|
+| `flow-01/helpers.ts` `myAnswerRow` | `{질문}, 내 답 고치기` | `{질문}, 내 답 보기`. 새 도우미 `editButton`, `openMyAnswerEditor`(누름 → [고치기] → 입력칸 쓸 수 있음) |
+| `flow-02/helpers.ts` `privateRow` | `{질문}, 나만 보는 내 답 열기` | `{질문}, 나만 보는 내 답 보기` |
+| `flow-02/helpers.ts` `closeWithoutEditing` | "고치지 않고 닫기" | "고치지 않고 내 답으로 돌아가기". 새 도우미 `closeReadMode`("닫기"), `editRow`(질문 시트 줄 → 읽기 → [고치기]) |
+| `flow-03/helpers.ts` `myAnswerChip`·`privateChip` | `, 내 답 고치기`·`, 나만 보는 내 답 열기` | `, 내 답 보기`·`, 나만 보는 내 답 보기`. `editButton`·`openMyAnswerEditor`·`closeReadMode`를 다시 내보냄 |
+| `closed-season/helpers.ts` `expectReadOnlyWriter`·`expectWriterShown`·`focusIsInsideWriter` | 글 칸 = `textarea` | 글 칸 = 읽기 전용 `textarea` 또는 `role="article"` "내 답"(`readBox`, `readBoxText`, `expectReadOnlyBody`) |
+
+"내 답"을 누른 뒤 [고치기]를 한 번 더 누르게 바꾼 테스트(기대는 그대로):
+
+- `flow-02/write.e2e.ts`: 고쳐 남기기 테스트 전부(`openRow` → `editRow`).
+- `flow-02/private.e2e.ts`, `private-only.e2e.ts`, `last-visible.e2e.ts`, `principles.e2e.ts`: `openRow(… myAnswerRow|privateRow)` → `editRow`.
+- `flow-02/solo-note.e2e.ts` `openMyAnswerWriter`(줄 이름 정규식도 새 이름), `solo-summary-failed.e2e.ts`·`solo-summary-retry.e2e.ts`(줄 이름 "내 답 보기", 누른 뒤 [고치기]).
+- `flow-03/write.e2e.ts` "only me after reveal" 아홉, `flow-03/last-visible.e2e.ts` `openMyAnswer…`, `owner-last-visible.e2e.ts` 두 여는 함수, `principles.e2e.ts` "공개 후 고치기".
+- `closed-season/before-reveal.e2e.ts`·`after-reveal.e2e.ts`·`open-season-backspace.e2e.ts`: 열린 시즌(또는 다시 연 시즌)에서 연 내 답 전부 `openMyAnswerEditor`.
+- `history-entries/kakao-leave-unfinished.e2e.ts` `refused_then_edited_from_the_read_sheet`: 읽기 시트 "내 답" → [고치기].
+- `writer-esc/writer-esc.e2e.ts`: 닫힌 시즌 Esc, 나만 보기 확인 시트 Esc 둘.
+
+기대가 바뀐 테스트:
+
+| 파일 · 테스트 | 앞 판 | 지금 | 근거 |
+|---|---|---|---|
+| `writer-esc` `esc_on_my_answer_editor_with_no_change_closes_back_to_the_question_sheet` → `esc_on_my_answer_editor_with_no_change_returns_to_read_mode_and_a_second_esc_returns_to_the_question_sheet` | 바뀐 글 없는 고치기 Esc → 질문 시트 | Esc → 내 답 읽기, 한 번 더 Esc → 질문 시트 | 03 "고치기에서 나가기" 바뀐 글 없음(❓Q3-479a A) |
+| `writer-esc` `a_second_esc_after_closing_the_private_confirm_sheet_closes_the_writer` | 두 번째 Esc → 질문 시트 | 두 번째 Esc → 내 답 읽기, 세 번째 → 질문 시트 | 같음 |
+| `flow-02/write.e2e.ts` `closing_without_editing_sends_nothing_and_returns` | "고치지 않고 닫기" → 마당 쪽으로 닫힘 | "고치지 않고 내 답으로 돌아가기" → 내 답 읽기([고치기] 보임) → "닫기" → 닫힘, `PATCH` 없음 | 문구 7a·7b |
+| `read-sheet-login/kakao-leave.e2e.ts` `{kakao,control_phone}_leave_{before,after}_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_failed_band` → `…_shows_the_already_answered_band` | 띠 "남기지 못했어요" | `role="status"` 띠 "이 질문에 남긴 답이 이미 있어요. 쓴 글은 이 기기에 그대로 둘게요." + "남긴 답 보기". `PATCH` 없음 그대로 | 03 #458, 문구 4 |
+| `history-entries/kakao-leave-unfinished.e2e.ts` `expectRefused`(모든 `kakao_*refused*`) | 띠 "남기지 못했어요" | #458 띠, `PATCH` 없음 | 같음 |
+| `closed-season/before-reveal.e2e.ts` `rows_without_my_answer_have_no_write_chip_in_a_closed_season`, `rows_without_my_answer_show_write_chip_in_an_open_season`; `after-reveal.e2e.ts` `rows_and_reveal_card_have_no_write_chip_for_a_reader_in_a_closed_season`(`myAnswerChip` 0개), `reader_writer_of_my_shared_answer_has_leave_button_in_an_open_season`(`closedMyAnswerChip` 0개) | 열린 시즌 `내 답 고치기`와 닫힌 시즌 `내 답 보기`가 서로 없음 | 그 검사를 뺐다(이제 같은 이름). 옛 이름 `, 내 답 고치기`가 없는 검사는 남김 | #479 문구 6 |
+| `closed-season` 함께하지 않은 사람 줄 검사(정규식) | `쓰기 / 내 답 고치기 / 나만 보는 내 답 열기` 없음 | 새 이름 `내 답 보기 / 나만 보는 내 답 보기`도 없음 | #479 |
+
+바꾸지 않은 것: `diary/`의 "고치지 않고 닫기"(03 "내 답 읽기와 고치기" 범위가 마당의 질문 시트·읽기 시트이고, 다이어리에서 연 글쓰기는 #480이 정한다).
 
 ## 모호한 점
 
-1. 읽기 글 칸이 `textarea`(읽기 전용)인지 `role="article"` 요소인지: flows는 "입력칸 읽기만", 시안은 article. 둘 다 받는다. 위 "부딪히는 것" 3.
+1. 읽기 글 칸이 `textarea`(읽기 전용)인지 `role="article"` 요소인지: flows는 "입력칸 읽기만", 시안은 article. PM 판단(12-16): 둘 다 받는다. `closed-season/helpers.ts`도 둘 다 받게 바꿨다.
 2. `409` 뒤 다시 "남기기": 03은 "새 답 남기기(`POST`)만 다시 보낸다"이다. 이 폴더는 `PATCH`가 없고 보낸 것이 모두 `POST`인 것만 본다. 아무것도 보내지 않는 구현도 통과한다.
 3. `409` 뒤 글쓰기를 연 채 새로고침하면 어느 모양인지(새 답 쓰기 + 띠? 띠 없이?) 정해지지 않았다. 테스트하지 않는다. 닫은 뒤 새로고침만 본다.
 4. 확인 시트의 가림막 누름: 시안 2절은 "계속 고치기"와 같다고 한다. 가림막의 공개 이름이 없어 테스트하지 않는다.
 5. 미리보기 뒤 "…": CSS(`line-clamp`)인지 글자인지 정하지 않았다. 보이는 줄이 두 줄까지인 것만 본다.
 6. 미리보기 설명(`aria-describedby`)의 나만 보는 답 앞말: 문구 8b는 "나만 보는 답, ", 시안은 "나만 보는 답 ·". 쉼표와 가운뎃점 둘 다 받는다.
-7. 혼자 시즌(링크 없음, [고치기] 있음, 미리보기 있음): 공개 전 가짜 API(흐름 02)에 혼자 시즌이 없다(흐름 04 가짜 API를 덮어 써야 한다). 이번에 넣지 않았다.
+7. 혼자 시즌(링크 없음, [고치기] 있음, 미리보기 있음): 공개 전 가짜 API(흐름 02)에 혼자 시즌이 없다. PM 판단(12-16): 이번에는 뺀다. 아래 "남은 것".
 8. 바뀐 글 없는 고치기에서 "남기기"를 누를 때: 명세가 없다. 테스트하지 않는다.
 9. 고치기에서 바뀐 글 없이 나만 보기: 03은 "바뀐 글이 있으면 `{body, is_private: true}`, 내 답 읽기에서는 본문 없이"만 말한다. 이 폴더는 `is_private: true`와, `body`가 있으면 서버 본문과 같은 것만 본다.
 
@@ -105,3 +143,8 @@
   2. 읽기 모양에서 입력칸에 포커스: `closed_season_my_answer_opens_read_mode_without_the_edit_button`, `after_reveal_closed_season_…` 실패.
   3. 새 답 쓰기에서 입력칸에 포커스를 주지 않음: new-answer 넷 실패.
   4. 새 답 쓰기 닫기 ×가 기기의 쓰던 글을 지움: `close_on_a_new_answer_…` 실패.
+
+## 남은 것
+
+- 혼자 시즌의 내 답 읽기·[고치기]·미리보기: 흐름 02 가짜 API에 혼자 시즌이 없다(모호한 점 7, PM 판단 12-16). `flow-02/solo-note.e2e.ts`는 혼자 시즌 고치기에 내 답 읽기 → [고치기]로 닿는 것만 본다.
+- 다이어리에서 연 글쓰기의 읽기·고치기: #480.

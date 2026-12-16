@@ -22,7 +22,7 @@ import {
   type Question,
   type Seed,
 } from "../flow-03/fake-api";
-import { anyStatusText } from "../flow-01/helpers";
+import { anyStatusText, openMyAnswerEditor } from "../flow-01/helpers";
 import {
   leaveAgainLink,
   leaveButton,
@@ -48,11 +48,13 @@ import {
   deviceDraftHas,
   expectQuestionTextShown,
   expectFocusStaysInsideWriter,
+  expectReadOnlyBody,
   expectReadOnlyWriter,
   expectWriterShown,
   installAfter,
   leaveLine,
   patchBodies,
+  readBoxText,
   setSeasonClosed,
 } from "./helpers";
 
@@ -84,7 +86,7 @@ function privateOnlyMe(): Seed[] {
 /** 질문 줄 오른쪽 칩 아무것(흐름 02 이름 셋) */
 const anyChip = (p: Page) =>
   readSheet(p).getByRole("button", {
-    name: /, (쓰기|내 답 고치기|나만 보는 내 답 열기)$/,
+    name: /, (쓰기|내 답 보기|나만 보는 내 답 보기|내 답 고치기|나만 보는 내 답 열기)$/,
   });
 
 /** 마당을 열고 읽기 시트를 연 뒤, 질문 글 넷(공개일 질문 포함)이 정말 보이는 것을 먼저 확인한다 */
@@ -108,7 +110,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     await expect(closedMyAnswerChip(page, q(0))).toBeVisible();
     await expect(closedMyAnswerChip(page, q(1))).toBeVisible();
     // PM 판단 12-15 #426: 읽기만 하므로 "내 답 고치기" 이름이 없다
-    await expect(myAnswerChip(page, q(0))).toHaveCount(0);
+    // #479 뒤 열린 시즌 칩도 "내 답 보기"라 이름으로는 가르지 않는다(앞 판: myAnswerChip 0개)
     await expect(
       readSheet(page).getByRole("button", { name: /, 내 답 고치기$/ }),
     ).toHaveCount(0);
@@ -129,8 +131,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     const api = await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
     await closedMyAnswerChip(page, q(0)).click();
-    await expect(paper(page)).toBeVisible();
-    await expect(paper(page)).toHaveValue(BODY.meQ0);
+    await expectReadOnlyBody(page, BODY.meQ0);
     await expect(leaveButton(page)).toHaveCount(0);
     await expect(leaveAgainLink(page)).toHaveCount(0);
     expect(patchBodies(api)).toHaveLength(0);
@@ -143,7 +144,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     await installAfter(page, { closed: true });
     await openAndSeeRows(page, readTree);
     await closedMyAnswerChip(page, q(0)).click();
-    await expect(paper(page)).toHaveValue(BODY.meQ0);
+    await expectReadOnlyBody(page, BODY.meQ0);
     await expect(toPrivateLink(page)).toBeVisible();
   });
 
@@ -187,7 +188,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     // 03 "닫힌 시즌 × 내 답 열기": 기기에 쓰던 글이 있어도 쓰지 않는다(C-426b)
     const api = await installAfter(page, { closed: false });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expectWriterShown(page);
     await replaceText(page, DRAFT);
     await expect
@@ -200,7 +201,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     );
     await closedMyAnswerChip(page, q(0)).click();
     await expectReadOnlyWriter(page, BODY.meQ0);
-    await expect(paper(page)).not.toHaveValue(DRAFT);
+    expect(await readBoxText(page)).not.toBe(DRAFT);
     expect(patchBodies(api)).toHaveLength(0);
   });
 
@@ -231,7 +232,7 @@ test.describe("closed season after reveal: read sheet of a shared participant (#
     // 03 "글쓰기를 연 사이 시즌이 닫힘"
     const api = await installAfter(page, { closed: false });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expectWriterShown(page);
     await replaceText(page, DRAFT);
     await expect
@@ -363,9 +364,8 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
   }) => {
     await installAfter(page, { closed: false });
     await openAndSeeRows(page, readTree);
-    // 반례(#426 칩 이름): 열린 시즌은 "내 답 고치기" 그대로, "내 답 보기"가 없다
-    await expect(closedMyAnswerChip(page, q(0))).toHaveCount(0);
-    await myAnswerChip(page, q(0)).click();
+    // 반례(#426 칩 이름)는 #479로 없어졌다: 열린 시즌도 "{질문}, 내 답 보기". 가르는 것은 [고치기]
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expect(paper(page)).toHaveValue(BODY.meQ0);
     await expect(leaveButton(page)).toBeVisible();
   });
@@ -375,7 +375,7 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
   }) => {
     await installAfter(page, { closed: false, seeds: readerWithPrivateQ1() });
     await openAndSeeRows(page, readTree);
-    await privateChip(page, q(1)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(1)));
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
   });
@@ -405,7 +405,7 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
   }) => {
     await installAfter(page, { closed: false, seeds: privateOnlyMe() });
     await openAndSeeRows(page, outsiderTree);
-    await privateChip(page, q(0)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(0)));
     await expect(paper(page)).toHaveValue(SECRET);
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
@@ -420,7 +420,7 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
       seeds: readerWithPrivateQ1(),
     });
     await openAndSeeRows(page, readTree);
-    await privateChip(page, q(1)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(1)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
     await replaceText(page, "조금 고친 겨울 계획");
@@ -452,7 +452,7 @@ test.describe("open season after reveal keeps writing (counterexamples for #410,
     await expectReadOnlyWriter(page, SECRET);
     setSeasonClosed(api, false); // 시즌 주인이 다시 열었다. 다시 들어온다
     await openAndSeeRows(page, outsiderTree);
-    await privateChip(page, q(0)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(0)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
     await expect(saveButton(page)).toBeVisible();
@@ -496,8 +496,7 @@ test.describe("closed season after reveal: focus moves into the read only writer
       await openAndSeeRows(page, c.tree);
       await c.chip(page, q(c.i)).click();
       await expectWriterShown(page);
-      await expect(paper(page)).toHaveValue(c.body);
-      await expect(paper(page)).not.toBeEditable();
+      await expectReadOnlyBody(page, c.body);
       await expectFocusStaysInsideWriter(page);
     });
   }
@@ -508,7 +507,7 @@ test.describe("closed season after reveal: focus moves into the read only writer
     // 반례: 열린 시즌은 지금처럼 입력칸에 포커스
     await installAfter(page, { closed: false });
     await openAndSeeRows(page, readTree);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeFocused();
     await expectFocusStaysInsideWriter(page);
@@ -578,7 +577,7 @@ test.describe("closed season after reveal: body changed on another device then c
         ...(c.seeds ? { seeds: c.seeds() } : {}),
       });
       await openAndSeeRows(page, readTree);
-      await c.chip(page, q(c.question)).click();
+      await openMyAnswerEditor(page, c.chip(page, q(c.question)));
       await expect(paper(page)).toHaveValue(c.first);
       await expectWriterShown(page);
       await replaceText(page, DRAFT);
@@ -591,10 +590,8 @@ test.describe("closed season after reveal: body changed on another device then c
       await expect(anyStatusText(page).first()).toBeVisible();
       expect(await toast(page, c.done).count(), "성공 토스트 없음").toBe(0);
       await expectReadOnlyWriter(page, ELSEWHERE);
-      await expect(paper(page), "처음 연 본문이 아니다").not.toHaveValue(
-        c.first,
-      );
-      await expect(paper(page), "쓰던 글이 아니다").not.toHaveValue(DRAFT);
+      expect(await readBoxText(page), "처음 연 본문이 아니다").not.toBe(c.first);
+      expect(await readBoxText(page), "쓰던 글이 아니다").not.toBe(DRAFT);
       await expect(c.head(page)).toHaveCount(0);
       expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
         true,

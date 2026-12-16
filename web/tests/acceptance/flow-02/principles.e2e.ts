@@ -8,7 +8,7 @@ import { installApi, newId, otherIcon, q, type AnswerItem } from './fake-api';
 import {
 	allTextAndLabels,
 	myAnswerRow,
-	openRow,
+	editRow,
 	openSheet,
 	openYard,
 	paper,
@@ -67,7 +67,7 @@ test.describe('others answers and counts stay hidden before reveal', () => {
 		await peopleTab(page).click();
 		expect(await wholeDom(page), '함께한 사람').not.toContain(marker);
 		await questionSheet(page).getByRole('tab', { name: '질문', exact: true }).click();
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		expect(await wholeDom(page), '고치기 글쓰기').not.toContain(marker);
 		await expect(paper(page)).toHaveValue('내 답');
 		await toPrivateLink(page).click();
@@ -76,7 +76,7 @@ test.describe('others answers and counts stay hidden before reveal', () => {
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
 		expect(await wholeDom(page), '나만 보기 뒤 마당').not.toContain(marker);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		expect(await wholeDom(page), '나만 보는 답 글쓰기').not.toContain(marker);
 	});
 
@@ -133,7 +133,7 @@ test.describe('others answers and counts stay hidden before reveal', () => {
 		await expectNoCounts(page, '함께한 사람');
 		expect(await questionSheet(page).innerText(), '함께한 사람 인원수').not.toMatch(/\b13\b|썼어요/);
 		await questionSheet(page).getByRole('tab', { name: '질문', exact: true }).click();
-		await openRow(page, (p) => privateRow(p, q(1)));
+		await editRow(page, (p) => privateRow(p, q(1)));
 		await expectNoCounts(page, '나만 보는 답 글쓰기');
 	});
 });
@@ -164,7 +164,7 @@ test.describe('touch, text and placeholder rules', () => {
 		await expect(questionSheet(page).getByRole('listitem').first()).toBeVisible();
 		await check(page, '함께한 사람(남긴 뒤)');
 		await questionSheet(page).getByRole('tab', { name: '질문', exact: true }).click();
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await check(page, '고치기 글쓰기');
 		await toPrivateLink(page).click();
 		await expect(privateSheet(page)).toBeVisible();
@@ -172,7 +172,7 @@ test.describe('touch, text and placeholder rules', () => {
 		await privateSheet(page).getByRole('button', { name: '그대로 두기', exact: true }).click();
 		await page.keyboard.press('Escape');
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(1)));
+		await editRow(page, (p) => privateRow(p, q(1)));
 		await check(page, '나만 보는 답 글쓰기');
 	});
 

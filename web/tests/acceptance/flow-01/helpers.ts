@@ -15,12 +15,24 @@ export const writeRow = (p: Page, q: Question) =>
 		name: `${q.text}, 쓰기`,
 		exact: true
 	});
+/** 내 답이 있는 질문 줄. #479 뒤 누르면 내 답 읽기가 열린다: 이름 "{질문}, 내 답 보기"(docs/content/my-answer-read-edit-copy.md 6) */
 export const myAnswerRow = (p: Page, q: Question) =>
 	questionSheet(p).getByRole('button', {
-		name: `${q.text}, 내 답 고치기`,
+		name: `${q.text}, 내 답 보기`,
 		exact: true
 	});
 export const paper = (p: Page) => p.locator('textarea');
+/** 내 답 읽기 머리의 [고치기](#479, 문구 8a) */
+export const editButton = (p: Page) => p.getByRole('button', { name: '고치기', exact: true });
+/**
+ * #479: "내 답" 줄·칩을 눌러 내 답 읽기를 열고 [고치기]를 눌러 내 답 고치기로 간다(03 "내 답 읽기와 고치기").
+ * 고치기의 입력칸이 쓸 수 있게 될 때까지 기다린다.
+ */
+export async function openMyAnswerEditor(page: Page, row: Locator): Promise<void> {
+	await row.click();
+	await editButton(page).click();
+	await expect(paper(page)).toBeEditable();
+}
 /** 글쓰기 머리의 주 버튼. 동사는 "남기기"(12-06 3차) */
 export const leaveButton = (p: Page) => p.getByRole('button', { name: '남기기', exact: true });
 export const closeWriter = (p: Page) => p.getByRole('button', { name: '쓰지 않고 닫기', exact: true });

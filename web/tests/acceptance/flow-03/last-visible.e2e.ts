@@ -12,6 +12,7 @@ import {
   type Seed,
 } from "./fake-api";
 import {
+  openMyAnswerEditor,
   myAnswerChip,
   openReadSheet,
   openYard,
@@ -43,7 +44,7 @@ const hidePatches = (api: FakeApi) =>
 async function openMyQ0(page: Page): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
-  await myAnswerChip(page, q(0)).click();
+  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
   await expect(paper(page)).toHaveValue(BODY.meQ0);
 }
 

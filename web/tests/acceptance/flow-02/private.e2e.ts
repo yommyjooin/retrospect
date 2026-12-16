@@ -14,7 +14,7 @@ import {
 	leaveButton,
 	meButton,
 	myAnswerRow,
-	openRow,
+	editRow,
 	openSheet,
 	openYard,
 	paper,
@@ -43,7 +43,7 @@ function patchBodies(api: FakeApi): Record<string, unknown>[] {
 
 async function openPrivateSheet(page: Page): Promise<void> {
 	await openYard(page);
-	await openRow(page, (p) => myAnswerRow(p, q(0)));
+	await editRow(page, (p) => myAnswerRow(p, q(0)));
 	await toPrivateLink(page).click();
 	await expect(privateSheet(page)).toBeVisible();
 }
@@ -138,7 +138,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 	test('private_answer_opens_filled_with_save_in_the_head_and_leave_again_in_one_line', async ({ page }) => {
 		await installApi(page, { mine: PRIVATE });
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(OLD);
 		await expect(saveButton(page)).toBeVisible();
 		await expect(leaveButton(page)).toHaveCount(0);
@@ -151,7 +151,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 	test('leave_again_link_sits_right_after_the_private_line_on_the_same_line', async ({ page }) => {
 		await installApi(page, { mine: PRIVATE });
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		const link = await leaveAgainLink(page).boundingBox();
 		if (!link) throw new Error('다시 남기기 링크가 없다');
 		// "나만 보는 답이에요 ·" 글의 마지막 줄 상자(글 노드의 Range)
@@ -182,7 +182,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		const api = await installApi(page, { mine: PRIVATE });
 		const id = api.mine[0]?.id;
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		await replaceText(page, NEW);
 		await saveButton(page).click();
 		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
@@ -203,7 +203,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 	test('saving_empty_shows_the_save_toast_stays_and_sends_nothing', async ({ page }) => {
 		const api = await installApi(page, { mine: PRIVATE });
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		await paper(page).fill('');
 		await saveButton(page).click();
 		await expect(toast(page, '한 줄만 적어도 저장할 수 있어요')).toBeVisible();
@@ -218,7 +218,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 			return self.defaultReply(call);
 		});
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		await replaceText(page, NEW);
 		await saveButton(page).dblclick();
 		await expect(toast(page, '나만 보기로 저장했어요')).toBeVisible();
@@ -229,7 +229,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 	test('leave_again_sends_the_text_with_is_private_false_and_says_left_again', async ({ page }) => {
 		const api = await installApi(page, { mine: PRIVATE, others: ['몽글'] });
 		await openYard(page);
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		await replaceText(page, NEW);
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
@@ -250,7 +250,7 @@ test.describe('private answer writer (4-6, 4-6B, 4-7)', () => {
 		await openPrivateSheet(page);
 		await privateSheet(page).getByRole('button', { name: '나만 보기', exact: true }).click();
 		await expect(toast(page, '이제 나만 봐요')).toBeVisible();
-		await openRow(page, (p) => privateRow(p, q(0)));
+		await editRow(page, (p) => privateRow(p, q(0)));
 		await expect(saveButton(page)).toBeVisible();
 		await leaveAgainLink(page).click();
 		await expect(toast(page, '다시 남겼어요')).toBeVisible();
