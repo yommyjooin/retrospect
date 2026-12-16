@@ -30,6 +30,7 @@ import {
 import {
   B_TITLE,
   addAccounts,
+  backTo,
   clearSeen,
   logInAsB,
   logOutFromMore,
@@ -47,19 +48,6 @@ const A_BODIES = [B1, B2, B3];
 const A_WATCH = textWatch(A_BODIES);
 const aSeen = seenTexts;
 const clearASeen = clearSeen;
-
-/** 기록을 거슬러 A의 시즌 안 화면 주소에 닿을 때까지 뒤로 간다(그 주소를 지나간 것도 닿은 것으로 본다) */
-async function backTo(page: Page, path: string): Promise<void> {
-  const visited: string[] = [];
-  const onNav = () => visited.push(new URL(page.url()).pathname);
-  page.on("framenavigated", onNav);
-  for (let i = 0; i < 5 && !visited.includes(path); i += 1) {
-    await page.goBack();
-    await page.waitForTimeout(400);
-  }
-  page.off("framenavigated", onNav);
-  expect(visited, `뒤로 가기로 ${path}에 닿지 못했다`).toContain(path);
-}
 
 /** 돌아온 뒤: B로 다이어리를 다시 받고, B의 시즌 목록 화면에 머물며, A의 본문은 한 번도 보이지 않았다 */
 async function expectBsDiaryWithoutA(
