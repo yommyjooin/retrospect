@@ -14,6 +14,13 @@
     - 검사: vitest 818개, center-column 98개, 종이 화면 휴대폰 회귀 681개 통과.
 - 남은 일: 시즌별 테마(`theme-fir`)를 화면에 켤 때 칸 밖도 그 테마를 따르게 한다(system.md 10-1).
 
+## QA 2차 (통과, Q-457a 변경만)
+
+- qa-reviewer, HEAD d9418ea, 범위 bdeec08..HEAD. 반려 사유 없음.
+- 검사: lint 0, svelte-check 0, vitest 818개, 종이 화면 휴대폰 회귀 681개, center-column 98개, QA 직접 검사 176개(화면 11종 × 크기 8개, chromium·webkit) 모두 통과.
+- 768 이상에서 html은 늘 `--bg`다. 종이 화면은 칸 안이 아래 끝까지 종이색이다(1280×1200, 내용이 짧은 더보기도). 440 이하에서는 전과 같다.
+- 후속: 칸 밖 색 회귀 테스트를 #467에 보탰다.
+
 ## QA 1차 (통과)
 
 - qa-reviewer, HEAD b0178e0. 반려 사유 없음. `features.json` `web-center-column`의 `passes`를 `true`로 바꿨다(QA 판단).
