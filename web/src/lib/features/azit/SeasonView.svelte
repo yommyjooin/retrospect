@@ -81,7 +81,7 @@
 		{#if status === 'hidden'}
 			<main class="gone">
 				<p>{messages.notVisitable}</p>
-				<button type="button" class="btn" onclick={back}>{messages.back}</button>
+				<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
 			</main>
 		{:else if status === 'loading'}
 			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
