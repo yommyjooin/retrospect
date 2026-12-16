@@ -178,7 +178,7 @@
   - `nickname_lookup_key(raw: str) -> str | None`: 조회 키. `clean_nickname(raw)`의 값이 길이 1–20, 금지 글자 없음, 보이는 글자 하나 이상, 비교 키가 빈 문자열 아님(answers 계약 "닉네임 규칙")을 모두 만족하면 그 값의 `nickname_key_of`. 아니면 `None`. 막는 이름(answers 계약 "막는 이름")은 보지 않는다(이미 저장된 닉네임은 막는 이름이어도 그대로라서). 예외를 올리지 않고 DB에 접근하지 않는다. 시그니처와 동작을 DB 없는 테스트로 확인한다.
   - 예: `nickname_lookup_key("Ｇｉｎｉ") == nickname_lookup_key(" gini ") == "gini"`. `nickname_lookup_key("")`, `"a" * 21`, `"Gi​ni"`, `"ㅤ"`, `"́"`, `"‍"` → `None`. `nickname_lookup_key("포근한 털실") == "포근한털실"`.
 - `app.features.answers.can_view_season_clause(*, season_id, owner_user_id, user_id) -> ColumnElement[bool]`: "볼 수 있는 계정"의 SQL 조건(answers 계약 `rules.can_view_season`과 `rules.is_participant`의 `has_visible_answer`를 SQL로 쓴 것). 인자는 열 식이나 값이다. answers 기능의 답 목록·시즌 요약도 이 조건(또는 이 조건이 부르는 같은 참여자 조건)을 쓴다. 판정을 두 곳에 다시 쓰지 않는다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
-- 새 기능 패키지 `app.features.azits`: `azits_router`(두 엔드포인트), `list_keepsakes(session, user_id, *, now, include_upcoming) -> list[...]`(위 "기념품 셈"). 기능 의존 방향은 `azits -> accounts -> answers -> seasons -> auth`다(`pyproject.toml` import-linter 층). 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- 새 기능 패키지 `app.features.azits`: `azits_router`(두 엔드포인트), `list_keepsakes(session, user_id, *, now, include_upcoming) -> list[...]`(위 "기념품 셈"). 서비스 진입점(API만 부른다): `app.features.azits.service.read_my_azit(session, user_id, now)`, `app.features.azits.service.visit_azit(session, key, viewer_id, now, *, limit, after)`와 그 결과 타입(필드는 구현이 정한다). 응답 모양 만들기(항목 dict, 커서)는 `api.py` 안에 둔다. 기능 의존 방향은 `azits -> accounts -> answers -> seasons -> auth`다(`pyproject.toml` import-linter 층). 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - 웹 경로 틀 `WEB_ROUTES`(client-reports 계약)에 `/azit/[nickname]`을 더한다(웹 화면과 같은 PR).
 
 ## 경계
