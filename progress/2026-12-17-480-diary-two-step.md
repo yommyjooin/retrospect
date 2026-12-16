@@ -1,0 +1,14 @@
+# 2026-12-17 — 다이어리 두 단계·'⋯' 작은 메뉴, 아지트 명세·시안 (#480, #483 1번, #482)
+
+- **한 일**:
+  - 명세(planner): `docs/design/flows/11-azit-diary.md` 다이어리 두 단계·책장 보강·답 동작, 아지트 12/25 조각(방 아래 기념품 목록, 시즌 없는 방 말풍선 + 방 아래 두 버튼, 첫 책장 "가구", 도착 장면), 남의 아지트 M2 초안, 한마디 모음. `docs/product/requirements/diary.md`, `azit.md`.
+  - 시안(designer): `design/current/diary-1216.*`(책장 A), `action-menu-1216.*`(① '⋯' 메뉴 M-1..M-4), `azit-room-1216.*`(a4-home 방 기준, 1–8차). 대표 비교 페이지: https://claude.ai/artifact/MCGjqmtHi44SsY693AVH1v (PNG는 커밋하지 않음).
+  - 인수 테스트(test-designer): `web/tests/acceptance/diary/` two-step·bookshelf·action-menu 새 파일 + 기존 diary 테스트 새 구조로(a752d77, 7278fb8, de02eed). 표: `web/tests/acceptance/diary/README.md` "#480 #483 바꾼 테스트". acceptance-change.
+  - 구현(frontend-dev): `/diary` 책장 목록, `/diary/[seasonId]` 시즌 안, Bits UI DropdownMenu '⋯' 메뉴, `ui/ConfirmWindow.svelte`, `features/diary/store.svelte.ts`, 시즌 안 덩어리 늦게 받기, MSW 모의 다이어리(#477), CI e2e 목록(…edc2930). 서버 `WEB_ROUTES`에 `/diary/[seasonId]`(2973b94).
+  - 문서: `docs/engineering/frontend.md`(diary 줄, Bits UI 규칙), `docs/architecture/web-client.md` 경로 표(0f9a590).
+- **결정**: 대표 결정은 #480 댓글과 flows 11 "정함" 표에 원문으로. 핵심: 다이어리 책장 1A, 답 개수 없음, 마당 가는 길 없음, '⋯' 옆 작은 메뉴(Bits UI는 이 메뉴만, 나머지 #496), 표지 색은 시즌 색 테마(내가 고르기 #491), 아래 탭 넷(아지트·다이어리·시즌·더보기, #489), 남의 아지트 12/25 "최대한 M2"(#501).
+  - 공개일 줄 임시 문구 "12월 25일에 열려요"/"…열렸어요": 인수 테스트 원칙 검사(/개/)가 "공개"에 걸려서. 최종 문구는 content-writer.
+  - 번들: bits-ui로 JS gzip +37.9KB, 시즌 안 덩어리로 늦게 받아 `/seasons`·`/more`에는 딸리지 않음.
+- **남은 일**: QA(qa-reviewer). 한마디 표시(#481/PR #495 머지 뒤). 메뉴 꼬리(M-1 마름모) 안 그림. webkit-390 e2e는 CI에서. 서버 단위 테스트 중 진짜 DB가 필요한 것(136)은 be-480 세션에서 돌리지 못함 → QA가 전체 pytest.
+- **막힌 것**: 없음.
+- **다음 시작점**: QA 결과를 이 파일에 보탠다 → 초안 PR(Closes #480, #483 1번, 후속 #484 #489 #490 #491 #496 #501, acceptance-change 라벨). 아지트 구현은 #489(웹), #501(서버 M2), #490(1/8 저장).
