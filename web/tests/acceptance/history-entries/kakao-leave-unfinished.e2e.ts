@@ -56,13 +56,11 @@ type Api = Awaited<ReturnType<typeof installReadSheetApi>>;
 /** 이 방문에 새 답 남기기가 끝나지 않는 경우(06 #442 줄) */
 type Unfinished =
   | "refused"
-  | "refused_then_edited_in_the_writer"
   | "refused_then_edited_from_the_read_sheet"
   | "question_removed"
   | "draft_empty";
 const CASES: readonly Unfinished[] = [
   "refused",
-  "refused_then_edited_in_the_writer",
   "refused_then_edited_from_the_read_sheet",
   "question_removed",
   "draft_empty",
@@ -191,19 +189,11 @@ async function settleThisVisit(
       await expectNoReveal(page, "글쓰기를 닫은 뒤");
       return;
     }
-    case "refused_then_edited_in_the_writer": {
-      // 띠가 뜬 글쓰기에서 쓴 글 그대로 다시 누른다: 내 답을 고친다(PATCH)
-      await expectRefused(page, api);
-      await leaveButton(page).click();
-      await expectEdited(page, api, BODY_WRITTEN);
-      await expectNoReveal(page, "고치기가 성공한 뒤");
-      return;
-    }
     case "refused_then_edited_from_the_read_sheet": {
       await expectRefused(page, api);
       await closeWriterAndOpenReadSheet(page);
       await expectNoReveal(page, "거절 뒤 읽기 시트");
-      // 내 답 고치기를 고른다(06 #442 줄 "뒤 내 답 고치기를 고름")
+      // 내 답 고치기를 고른다(06 #442 줄 "뒤 내 답 고치기를 고름"). 띠 글쓰기에서 다시 누르기(기존 답을 덮어씀)는 보지 않는다(README "#442" 모호한 점)
       await myAnswerChip(page, q(0)).click();
       await expect(paper(page)).toBeVisible();
       await replaceText(page, BODY_EDITED);
