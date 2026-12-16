@@ -5,6 +5,7 @@
 // 공개 전 판은 ../flow-02/fake-api.ts(공개 전 링크 시즌). 같은 브라우저 문맥(기기 저장소)의 두 페이지로 "같은 기기"를 만든다.
 import { expect, test, type Page } from "@playwright/test";
 import { installApi as installBefore } from "../flow-02/fake-api";
+import { markTourSeen } from "../tour-seen";
 import { openYard as openBeforeYard } from "../flow-02/helpers";
 import { ME, installApi, seedsWithoutMe } from "../flow-03/fake-api";
 import {
@@ -31,7 +32,7 @@ import {
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 async function enterAsReader(page: Page) {
-  const api = await installApi(page);
+  const api = await installApi(page, { tourSeen: false });
   await openYard(page);
   await expectBubble(page, AFTER.treeReader);
   return api;
@@ -77,6 +78,7 @@ test.describe("after-reveal tour", () => {
   }) => {
     // 같은 기기: 공개 전 마당에서 둘러보기를 본다
     await installBefore(page, {
+      tourSeen: false,
       mine: [{ question: 0, body: "뜨개질" }],
       others: ["몽글"],
     });
@@ -86,7 +88,7 @@ test.describe("after-reveal tour", () => {
     await page.close();
     // 공개 후 마당에서는 공개 후 판이 따로 한 번 뜬다
     const after = await context.newPage();
-    await installApi(after);
+    await installApi(after, { tourSeen: false });
     await openYard(after);
     await expectBubble(after, AFTER.treeReader);
     await skipButton(after).click();
@@ -94,6 +96,7 @@ test.describe("after-reveal tour", () => {
     // 공개 전 판은 여전히 본 것이다. 브라우저 시계(page.clock)는 문맥에 남아 지금 = 12-26이라 공개일을 다음 해로 둔다
     const before2 = await context.newPage();
     await installBefore(before2, {
+      tourSeen: false,
       mine: [{ question: 0, body: "뜨개질" }],
       others: ["몽글"],
       revealAt: "2027-12-25T00:00:00+09:00",
@@ -106,7 +109,7 @@ test.describe("after-reveal tour", () => {
     page,
   }) => {
     // 연출을 아직 안 본 함께한 사람: 이 진입은 연출이 열린다
-    const api = await installApi(page, { revealSeenAt: null });
+    const api = await installApi(page, { tourSeen: false, revealSeenAt: null });
     await page.goto(YARD_PATH);
     await expect(
       page.getByRole("group", { name: /^공개일 장면/ }),
@@ -123,7 +126,7 @@ test.describe("after-reveal tour", () => {
     page,
   }) => {
     // 함께하지 않은 사람: 트리 "하나 남기면 모두의 답이 열려요", 얼굴 "답을 하나 남기면 누구인지 보여요"
-    await installApi(page, { seeds: seedsWithoutMe() });
+    await installApi(page, { tourSeen: false, seeds: seedsWithoutMe() });
     await page.goto(YARD_PATH);
     await expect(anyTree(page)).toBeVisible();
     // 공개 후 첫 진입에 초대 말풍선이 뜨는지는 명세에 없다(README "모호한 점"). 뜨면 다음 진입에서 본다
@@ -141,5 +144,22 @@ test.describe("after-reveal tour", () => {
     await nextButton(page).click();
     await expectBubble(page, AFTER.faceOutsider);
     expect(await tour(page).innerText()).not.toContain(ME);
+  });
+  test("showing_the_first_after_bubble_writes_seen_tour_after", async ({
+    page,
+  }) => {
+    await enterAsReader(page);
+    expect(
+      await page.evaluate(() => localStorage.getItem("seen:tour-after")),
+    ).not.toBeNull();
+  });
+
+  test("a_device_that_already_has_seen_tour_after_gets_no_after_tour", async ({
+    page,
+  }) => {
+    await markTourSeen(page);
+    await installApi(page, { tourSeen: false });
+    await openYard(page);
+    await expectNoTourFor(page);
   });
 });

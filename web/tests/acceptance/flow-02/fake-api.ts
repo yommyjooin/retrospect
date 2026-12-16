@@ -15,6 +15,7 @@
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
+import { markTourSeen } from '../tour-seen';
 import {
 	API_ORIGIN,
 	CODE,
@@ -127,6 +128,8 @@ export interface MineSeed {
 }
 
 export interface FakeApiOptions {
+	/** #462: 둘러보기 봄 키를 미리 적는다(기본 true). 둘러보기를 보는 테스트(yard-tour)만 false */
+	tourSeen?: boolean;
 	/** 시작할 때 세션이 있다(기본 true: 흐름 02의 사람은 모두 로그인한 사람이다, 시안 "설정") */
 	loggedIn?: boolean;
 	/** 로그인한 계정의 닉네임(null이면 닉네임 짓기 전). 기본 '털실' */
@@ -451,6 +454,7 @@ function cors(origin: string | undefined): Record<string, string> {
 /** 이 페이지의 API 요청을 모두 가짜 API로 보낸다. 페이지를 열기 전에 부른다. */
 export async function installApi(page: Page, options: FakeApiOptions = {}): Promise<FakeApi> {
 	const api = new FakeApi(options);
+	if (options.tourSeen !== false) await markTourSeen(page); // #462: 둘러보기 말풍선을 미리 봄(web-client.md 5절)
 	await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
 		const req = route.request();
 		const headers = cors(req.headers()['origin']);

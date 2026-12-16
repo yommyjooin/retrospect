@@ -6,6 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { installApi as installFlow01 } from "../flow-01/fake-api";
 import { installApi as installOwner } from "../flow-04/fake-api";
 import { installApi } from "../flow-02/fake-api";
+import { markTourSeen } from "../tour-seen";
 import { expectReallyVisible } from "../visible";
 import {
   HINT,
@@ -41,6 +42,7 @@ const PARTICIPANT = { mine: [{ question: 0, body: "뜨개질" }], others: OTHERS
 /** 함께한 사람으로 마당에 들어와 첫 말풍선(트리)이 뜰 때까지 */
 async function enterAsParticipant(page: Page, others = OTHERS) {
   const api = await installApi(page, {
+    tourSeen: false,
     mine: [{ question: 0, body: "뜨개질" }],
     others,
   });
@@ -243,6 +245,7 @@ test.describe("shown once per device (Q2-462b A, Q2-462c A)", () => {
   test("the_seen_mark_is_per_device_not_per_season", async ({ page }) => {
     // 시즌 주인의 혼자 시즌 둘. 첫 시즌에서 둘러보기를 보면 다른 시즌에서는 뜨지 않는다
     const api = await installOwner(page, {
+      tourSeen: false,
       loggedIn: true,
       seasons: [
         { visibility: "private", code: "AAAA-2222", title: "첫 시즌" },
@@ -261,10 +264,34 @@ test.describe("shown once per device (Q2-462b A, Q2-462c A)", () => {
     page,
   }) => {
     await blockStorageWrites(page);
-    await installApi(page, PARTICIPANT);
+    await installApi(page, { ...PARTICIPANT, tourSeen: false });
     await openYard(page);
     await expectNoTourFor(page, 4_000);
     await reenter(page);
+    await expectNoTourFor(page);
+  });
+});
+
+test.describe("device mark keys (web-client.md 5절, #462)", () => {
+  test("showing_the_first_bubble_writes_seen_tour_before_and_not_seen_tour_after", async ({
+    page,
+  }) => {
+    await enterAsParticipant(page);
+    const keys = await page.evaluate(() => ({
+      before: localStorage.getItem("seen:tour-before"),
+      after: localStorage.getItem("seen:tour-after"),
+    }));
+    expect(keys.before).not.toBeNull();
+    expect(keys.after).toBeNull();
+  });
+
+  test("a_device_that_already_has_seen_tour_before_gets_no_before_tour", async ({
+    page,
+  }) => {
+    // 미리 적은 키(../tour-seen.ts, 있는 인수 테스트가 쓰는 방법)로 둘러보기가 뜨지 않는다
+    await markTourSeen(page);
+    await installApi(page, { ...PARTICIPANT, tourSeen: false });
+    await openYard(page);
     await expectNoTourFor(page);
   });
 });
@@ -275,6 +302,7 @@ test.describe("who sees what (사람에 따라)", () => {
   }) => {
     // ❓Q2-462a A: 초대 말풍선이 뜨는 진입에는 둘러보기가 없다
     await installFlow01(page, {
+      tourSeen: false,
       loggedIn: false,
       nickname: null,
       otherNicknames: OTHERS,
@@ -302,7 +330,7 @@ test.describe("who sees what (사람에 따라)", () => {
   test("logged_in_person_without_answers_gets_the_tour_on_the_entry_after_the_invite_bubble_and_no_entry_hint", async ({
     page,
   }) => {
-    await installApi(page, { others: OTHERS });
+    await installApi(page, { tourSeen: false, others: OTHERS });
     await openYard(page);
     await expect(statusWith(page, /답을 하나 남겨 주세요/)).toBeVisible();
     await expect(tour(page)).toHaveCount(0);
@@ -324,6 +352,7 @@ test.describe("who sees what (사람에 따라)", () => {
   }) => {
     // 초대 말풍선 없음(P8) → 둘러보기. 차례 2는 뒷모습
     await installApi(page, {
+      tourSeen: false,
       mine: [{ question: 0, body: "비밀", is_private: true }],
       others: OTHERS,
     });
@@ -335,6 +364,7 @@ test.describe("who sees what (사람에 따라)", () => {
 
   test("solo_season_owner_gets_tree_then_chip", async ({ page }) => {
     const api = await installOwner(page, {
+      tourSeen: false,
       loggedIn: true,
       seasons: [{ visibility: "private" }],
     });

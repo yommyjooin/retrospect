@@ -5,6 +5,7 @@
 // accounts-delete.md, client-reports.md(POST /client-reports).
 import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page, Request, Route } from '@playwright/test';
+import { markTourSeen } from '../tour-seen';
 
 /** 웹이 부르는 API 주소(흐름 01 README "API 주소"와 같은 규칙) */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -439,6 +440,7 @@ function cors(req: Request): Record<string, string> {
 export async function installApi(target: Page | BrowserContext, options: FakeApiOptions = {}): Promise<FakeApi> {
 	const context = 'context' in target ? target.context() : target;
 	const api = new FakeApi(options);
+	await markTourSeen(context); // #462: 둘러보기 말풍선을 미리 봄(web-client.md 5절)
 	context.on('close', () => api.releaseAll());
 	await context.route(`${API_ORIGIN}/**`, async (route: Route) => {
 		const req = route.request();

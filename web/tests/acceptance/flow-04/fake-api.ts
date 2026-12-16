@@ -7,6 +7,7 @@
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
+import { markTourSeen } from '../tour-seen';
 
 /** 웹이 부르는 API 주소(흐름 01 README "API 주소"와 같은 규칙) */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -209,6 +210,8 @@ export interface DeletePreview {
 }
 
 export interface FakeApiOptions {
+	/** #462: 둘러보기 봄 키를 미리 적는다(기본 true). 둘러보기를 보는 테스트(yard-tour)만 false */
+	tourSeen?: boolean;
 	loggedIn?: boolean;
 	/** 로그인한 계정의 닉네임(null이면 닉네임 짓기 전). 기본: 로그인 상태면 OWNER_NICKNAME */
 	nickname?: string | null;
@@ -940,6 +943,7 @@ export async function installApi(
 ): Promise<FakeApi> {
 	if (clock) await page.clock.install({ time: NOW });
 	const api = new FakeApi(options);
+	if (options.tourSeen !== false) await markTourSeen(page); // #462: 둘러보기 말풍선을 미리 봄(web-client.md 5절)
 	await page.addInitScript(INIT_SCRIPT);
 	await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
 		const req = route.request();

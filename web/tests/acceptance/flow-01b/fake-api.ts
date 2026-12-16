@@ -3,6 +3,7 @@
 // auth.md(로그인 전 GET /auth/me 401). 흐름 01 fake-api.ts를 본떠 이 폴더에 새로 썼다(흐름 01 파일은 import하지 않는다).
 import { randomUUID } from 'node:crypto';
 import type { Page, Request, Route } from '@playwright/test';
+import { markTourSeen } from '../tour-seen';
 
 /** 웹이 부르는 API 주소. 구현은 빌드 환경변수 VITE_API_BASE_URL, 없으면 운영 주소를 쓴다(흐름 01 README "API 주소"). */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -166,6 +167,7 @@ function cors(req: Request): Record<string, string> {
 /** 이 페이지의 API 요청을 모두 가짜 API로 보낸다. 페이지를 열기 전에 부른다. */
 export async function installApi(page: Page): Promise<FakeApi> {
 	const api = new FakeApi();
+	await markTourSeen(page); // #462: 둘러보기 말풍선을 미리 봄(web-client.md 5절)
 	await page.route(`${API_ORIGIN}/**`, async (route: Route) => {
 		const req = route.request();
 		const headers = cors(req);
