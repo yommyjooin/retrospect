@@ -65,14 +65,29 @@
 		return () => clearTimeout(t);
 	});
 
+	/** 한 번에 받는 묶음 수의 끝(계약 diary.md limit 1–50) */
+	const MIN_LIMIT = 20;
+	const MAX_LIMIT = 50;
+
+	/**
+	 * 처음부터 다시 받는다. keep이면 지금 받은 묶음 수 N만큼 받고(20–50, 50 넘으면 next_cursor로 이어 받는다),
+	 * 다 받은 뒤 한 번에 바꾼다(받는 동안 보이는 묶음을 지우지 않는다, #425 C-414a)
+	 */
 	async function loadFirst(keep: boolean) {
 		const gen = ++generation;
+		const want = keep ? seasons.length : 0;
 		if (!keep) view = 'loading';
 		moreState = 'idle';
-		const res = await loadDiaryPage(null);
+		let res = await loadDiaryPage(null, keep ? Math.min(MAX_LIMIT, Math.max(MIN_LIMIT, want)) : undefined);
 		if (gen !== generation) return;
+		let got: DiarySeason[] = res.kind === 'ok' ? res.seasons : [];
+		while (res.kind === 'ok' && res.nextCursor !== null && got.length < want) {
+			res = await loadDiaryPage(res.nextCursor, Math.min(MAX_LIMIT, Math.max(1, want - got.length)));
+			if (gen !== generation) return;
+			if (res.kind === 'ok') got = mergeSeasons(got, res.seasons);
+		}
 		if (res.kind === 'ok') {
-			seasons = mergeSeasons([], res.seasons);
+			seasons = mergeSeasons([], got);
 			nextCursor = res.nextCursor;
 			view = 'ready';
 		} else if (res.kind === 'login') {
@@ -202,6 +217,13 @@
 			const sid = writer?.found.season.id;
 			if (sid) seasons = seasons.map((x) => (x.id === sid ? { ...x, isClosed: true } : x));
 			say(answerMessages.seasonClosedWhileWriting);
+			void loadFirst(true);
+			return;
+		}
+		// 글쓰기 아래 확인 시트에서 마지막 보이는 답·혼자 시즌 거절: 확인 시트만 닫고 글쓰기에 머문다(글 그대로, #425 C-414b)
+		if ((code === 'last_visible_answer' || code === 'solo_season') && overlay?.fromWriter && writerOpen) {
+			closeOverlay();
+			say(refusalText(code));
 			void loadFirst(true);
 			return;
 		}
