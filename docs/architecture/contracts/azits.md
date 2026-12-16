@@ -113,7 +113,9 @@
 
 ### `GET /azits/{nickname}`
 
-- 경로 `nickname`: URL 디코딩한 문자열이다.
+- 경로 `nickname`: `/azits/` 뒤의 경로 전체를 URL 디코딩한 문자열이다. `/`가 들어 있어도 된다(#512, 닉네임 규칙은 `/`를 허용한다). 예: `/azits/a/b`와 `/azits/a%2Fb`의 `nickname`은 둘 다 `a/b`다. `/azits/`(빈 값)는 형식 틀림이다.
+- 이 경로의 응답은 `/`가 들어 있어도 이 절의 규칙을 따른다. 프레임워크 기본 `404`(`{"detail": ...}`)가 나오지 않는다.
+- 요청 로그의 `route`는 늘 `/azits/{nickname}`이다(events-and-logs 계약, `nickname` 값이 로그에 없다).
 - **조회 키**: `app.core.nickname.nickname_lookup_key(nickname)`(아래 "공개 이름"). 값이 `None`이면 형식 틀림이다.
 - 요청 쿼리: `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택). 규칙은 answers 계약 "페이지 나누기"와 같다. `limit`은 함께한 시즌의 수다. 다른 쿼리 이름은 무시한다.
 - 검사 순서: 인증(`503`/`401`) → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → 형식 틀림 `404` → 아래 "방문 불가" `404` → `200`.
