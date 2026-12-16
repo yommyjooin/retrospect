@@ -1,12 +1,19 @@
 # 2026-12-16 — WebKit 닫힌 시즌 읽기 전용 글쓰기 Backspace·Tab (#439)
 
+## QA 2차 (통과)
+
+- R1 닫힘: 뮤테이션 M2가 새 테스트 6개(chromium 3, webkit 3)에서 잡힌다.
+- closed-season chromium-390+webkit-390 128 통과(흔들림 없음), diary chromium-390 150 통과, vitest 817, svelte-check 0, eslint 0. 기존 인수 테스트 diff 없음.
+- M6(Backspace 막기에서 textarea 조건을 지움)는 살아남는다. 버튼 위 Backspace를 정한 명세가 없어 반려 사유가 아니다.
+- QA 발견(#441에 보탬): 닫힌 글쓰기의 기본 포커스는 "닫기" 버튼이다. 그 자리에서 Backspace를 누르면 WebKit은 글쓰기를 닫는다(열린 시즌 "남기기" 버튼에서도 같다). 버튼 위 Backspace에 대한 WebKit의 일반 동작이고, 이번 변경 때문에 생긴 것이 아니다.
+
 ## QA 1차 (반려)
 
 - R1: 열린 시즌 글쓰기에서 Backspace로 글자가 지워지는지 보는 테스트가 없다. 뮤테이션 M2(`PaperWriter.svelte:91`에서 `closed &&`를 지움)가 chromium 779개에서 살아남았다.
 - 조치: test-designer가 `web/tests/acceptance/closed-season/open-season-backspace.e2e.ts`(반례 3개: 공개 전 열린 시즌, 다시 연 시즌, 공개 후 열린 시즌)와 README를 더했다(1ad3402). 원래 구현 chromium·webkit 6/6 통과, `closed &&`를 지운 구현 6/6 실패. WebKit job에서도 돈다. PR에 acceptance-change 라벨이 필요하다.
 - 그 밖의 결과: webkit-390 두 폴더 204 통과, 7 실패(모두 시트 열기 전, `--workers 1`로 다시 돌려 통과. 다른 작업 폴더의 Playwright와 같이 돌아 흔들림). Backspace 25개·Tab 10개는 WebKit에서 모두 통과. chromium-390 closed-season+diary+flow-02 317 통과. vitest 817, svelte-check 0, eslint 0. 뮤테이션 M1·M3·M5 잡힘, M4는 WebKit에서만 잡힘.
 
-브랜치 `fix/439-webkit-closed-season`. #426(PR #438, 3d912f9) 위에 쌓았다. #438이 아직 머지되지 않았고, 읽기 전용 글쓰기는 #426에서 생기기 때문이다(`workflow.md` "브랜치 쌓기"). #438이 머지되면 PR의 기준을 `main`으로 바꾼다.
+브랜치 `fix/439-webkit-closed-season`. 처음에는 #426(PR #438, 3d912f9) 위에 쌓았다. #438이 머지된 뒤 `origin/main`(3243b7e)을 merge했다(f905abf). 충돌은 문서 7개(#445가 고친 것, main 쪽을 씀), `PaperWriter.svelte`(이 브랜치 쪽), closed-season README(이 브랜치 쪽, 표 내용은 같음)였다. main의 web·server·CI 코드는 3d912f9와 같아서 QA 결과는 그대로 유효하다.
 
 ## 35개 실패 원인 표
 
