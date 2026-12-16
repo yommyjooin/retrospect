@@ -266,4 +266,4 @@ only_mutate = [
     "app/sms.py",
     "app/kakao.py",
 ]
-also_copy = ["migrations/", "alembic.ini"]
+also_copy = ["migrations/", "alembic.ini", "loadtest/"]
