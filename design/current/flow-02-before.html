@@ -216,6 +216,19 @@ input,textarea{font-family:inherit}
 .yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:var(--t-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
 .yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+/* #462 둘러보기 말풍선 (12-16): 덮개 없음. 글 전체가 넘기기 버튼(48 이상), 아래 줄 오른쪽 글자 버튼 "건너뛰기"(마지막에는 없음). 꼬리는 가리키는 것 쪽 */
+.tbub{position:absolute;z-index:7;width:max-content;max-width:min(240px,calc(100% - 32px));background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:0 4px 0 0;text-align:left;word-break:keep-all;animation:tbin .18s ease-out}
+@keyframes tbin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.tbub .tnext{display:block;width:100%;min-height:48px;padding:10px 12px 10px 16px;background:none;border:0;color:var(--ink);font:var(--t-body);text-align:left;cursor:pointer;border-radius:12px}
+.tbub .tfoot{display:flex;justify-content:flex-end;border-top:1px solid var(--hair);margin-left:12px}
+.tbub .tskip{min-height:48px;min-width:48px;padding:0 12px;background:none;border:0;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tbub .tnext:focus,.tbub .tskip:focus{outline:none}.tbub .tnext:focus-visible,.tbub .tskip:focus-visible{outline:3px dashed var(--link);outline-offset:-3px}
+.tbub::after{content:"";position:absolute;width:12px;height:12px;background:var(--paper);transform:rotate(45deg)}
+.tbub.t-d::after{left:var(--tail-x,24px);bottom:-8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.tbub.t-u::after{left:var(--tail-x,24px);top:-8px;border-left:2px solid var(--ink);border-top:2px solid var(--ink)}
+.tbub.t-l::after{left:-8px;top:var(--tail-y,24px);border-left:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.tbub.t-r::after{right:-8px;top:var(--tail-y,24px);border-right:2px solid var(--ink);border-top:2px solid var(--ink)}
+@media (prefers-reduced-motion:reduce){.tbub{animation:none}}
 .sheet.sizable{padding-top:25px;transition:transform .2s ease-out,top .25s ease-out}
 .sheet.sizable.full{top:0}
 .sheet.sizable.dragging{transition:none}
@@ -1036,6 +1049,8 @@ function App(phone,cfg){
  /* ----- 누르기·입력 ----- */
  function onClick(e){var b=e.target.closest("[data-act]");if(!b||!phone.contains(b))return;var a=b.dataset.act;
   switch(a){
+   case "tour-next":tourNext();break;
+   case "tour-skip":endTour();break;
    case "out":case "tab":if(a==="tab"&&b.dataset.v==="시즌")break;toast("이 시안 범위 밖이에요");break;
    case "close":closeTop();break;
    case "grip":if(performance.now()-GRIP_AT<500)break;var sh=b.closest(".sheet");if(sh)setSheetFull(sh,!sh.classList.contains("full"));break;
@@ -1066,16 +1081,43 @@ function App(phone,cfg){
   if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&t.dataset&&t.dataset.act==="rseg"){var o=t.parentNode.querySelector('[data-v="'+(t.dataset.v==="q"?"p":"q")+'"]');setReadSeg(o);o.focus();e.preventDefault();}
   if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&t.dataset&&t.dataset.act==="addz"){var bs=[].slice.call(t.parentNode.children),i=bs.indexOf(t)+(e.key==="ArrowRight"?1:-1);i=(i+bs.length)%bs.length;setZone(bs[i]);bs[i].focus();e.preventDefault();}
   if(e.key==="Escape"&&LAYERS.length){closeTop();e.preventDefault();}}
- function onDown(e){if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
+ var SWALLOW=false;
+ function swallow(e){if(!SWALLOW)return;SWALLOW=false;e.stopPropagation();e.preventDefault();}
+ function onDown(e){if(TOUR&&!e.target.closest(".tbub,.tabs,.yhead .ibtn")&&base.contains(e.target)){if(TOUR.i>=TOUR.steps.length-1){endTour();return;}SWALLOW=true;tourNext();return;}if(TOUR&&e.target.closest(".tabs,.yhead .ibtn"))endTour();if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
  function destroy(){S.timers.forEach(clearTimeout);clearTimeout(tt);clearTimeout(INTRO_T);}
  function relayout(){if(S.baseKind==="yard"&&!LAYERS.length)renderYard();}
  function start(){closeAll(true);hideToast();renderYard();enterYard();}
 
+ /* ===== #462 둘러보기 말풍선 (flows 2절 "둘러보기 말풍선"). 시안용: 글은 자리 표시(content-writer가 쓰는 중). 덮개 없음 ===== */
+ var TOUR=null;
+ var TXT_TOUR={tree:"트리를 누르면 질문이 열려요",chip:"이 날, 모두의 답이 함께 열려요"};
+ function tourPerson(){var box=base.querySelector(".yard.full");if(!box)return null;var cx=(box.clientWidth||390)/2,best=null,bd=1e9;
+  [].forEach.call(box.querySelectorAll(".pp"),function(b){if(b.querySelector(".me"))return;var d=Math.abs(b.offsetLeft+b.offsetWidth/2-cx);if(d<bd){bd=d;best=b;}});return best;}
+ function tourSteps(){var st=["tree"];if(tourPerson())st.push("person");st.push("chip");return st;}
+ function relRect(el,par){var a=el.getBoundingClientRect(),b=par.getBoundingClientRect();return {l:a.left-b.left,t:a.top-b.top,r:a.right-b.left,b:a.bottom-b.top,w:a.width,h:a.height};}
+ function hideTour(){var o=base.querySelector(".tbub");if(o)o.remove();}
+ function endTour(){hideTour();TOUR=null;}
+ function showTour(i){hideIntro();hideTour();var ym=base.querySelector(".ymain");if(!ym||!TOUR)return;TOUR.i=i;var kind=TOUR.steps[i],last=i===TOUR.steps.length-1,BW=ym.clientWidth||390;
+  var txt=kind==="person"?(S.hung?"사람을 누르면 닉네임이 보여요":"답을 하나 남기면 누구인지 보여요"):TXT_TOUR[kind];
+  var b=document.createElement("div");b.className="tbub";b.setAttribute("role","group");b.setAttribute("aria-live","polite");b.setAttribute("aria-label","둘러보기");
+  b.innerHTML='<button class="tnext" type="button" data-act="tour-next">'+esc(txt)+'</button>'+(last?'':'<div class="tfoot"><button class="tskip" type="button" data-act="tour-skip">건너뛰기</button></div>');
+  if(kind==="tree"){var t0=relRect(base.querySelector(".treebtn"),ym);b.style.maxWidth=Math.max(120,Math.min(176,Math.round((t0.l+t0.r)/2-12-22)))+"px";}
+  ym.appendChild(b);var w=b.offsetWidth,h=b.offsetHeight;
+  if(kind==="tree"){var t=t0;
+   b.classList.add("t-r");b.style.left="12px";b.style.top=Math.round(t.t+6)+"px";b.style.setProperty("--tail-y","24px");}
+  else if(kind==="person"){var p=relRect(tourPerson(),ym),cx=(p.l+p.r)/2,l=Math.max(12,Math.min(Math.round(cx-w/2),BW-12-w));
+   b.classList.add("t-d");b.style.left=l+"px";b.style.top=Math.round(p.t-14-h)+"px";b.style.setProperty("--tail-x",Math.max(14,Math.min(w-26,cx-l-6))+"px");}
+  else{var c=relRect(base.querySelector(".ycap"),ym),ccx=(c.l+c.r)/2;
+   b.classList.add("t-u");b.style.left="12px";b.style.top=Math.round(c.b+18)+"px";b.style.setProperty("--tail-x",Math.max(14,Math.min(w-26,ccx-12-6))+"px");}
+  if(!BOARD){var nb=b.querySelector(".tnext");try{nb.focus({preventScroll:true});}catch(e){}}}
+ function startTour(i){TOUR={steps:tourSteps(),i:0};showTour(Math.min(i||0,TOUR.steps.length-1));}
+ function tourNext(){if(!TOUR)return;if(TOUR.i>=TOUR.steps.length-1){endTour();return;}showTour(TOUR.i+1);}
+
  /* 정지 화면용 손 (테스트가 사람 대신 누른다) */
  function sheetEl(){var L=topLayer();return L&&L.kind==="sheet"?L.els[1]:null;}
- return {start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
+ return {swallow:swallow,start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
   reenter:function(){closeAll(true);renderYard();enterYard();},yard:function(){renderYard();enterYard();},
-  tapName:function(n){hideIntro();if(YARD)YARD.tap(n);},anon:function(i){hideIntro();if(YARD&&YARD.anonTap)YARD.anonTap(i);},
+  tour:function(i){startTour(i);},tapName:function(n){hideIntro();if(YARD)YARD.tap(n);},anon:function(i){hideIntro();if(YARD&&YARD.anonTap)YARD.anonTap(i);},
   tree:function(){openAskSheet();},seg:function(){var b=host.querySelector('.sheet [data-v="p"]');if(b)setReadSeg(b);},
   bottom:function(){var p=host.querySelector('.sheet .rpan:not([hidden])');if(p)p.scrollTop=p.scrollHeight;},
   full:function(){var s=host.querySelector(".sheet.sizable");if(s)setSheetFull(s,true);},
@@ -1089,7 +1131,8 @@ function bindPhone(phone){
  phone.addEventListener("click",function(e){if(phone.__app)phone.__app.onClick(e);});
  phone.addEventListener("input",function(e){if(phone.__app)phone.__app.onInput(e);});
  phone.addEventListener("keydown",function(e){if(phone.__app)phone.__app.onKey(e);});
- phone.addEventListener("pointerdown",function(e){if(phone.__app)phone.__app.onDown(e);},true);}
+ phone.addEventListener("pointerdown",function(e){if(phone.__app)phone.__app.onDown(e);},true);
+ phone.addEventListener("click",function(e){if(phone.__app)phone.__app.swallow(e);},true);}
 var STATUS=document.querySelector("#mainPhone .status").outerHTML;
 function mkPhone(){var d=document.createElement("div");d.className="phone theme-night";
  d.innerHTML=STATUS+'<div class="screens"><div class="scr base"></div></div><div class="ptoast" role="status" aria-live="polite"></div>';bindPhone(d);return d;}
@@ -1129,6 +1172,12 @@ var SHOTS=[
  {id:"1-3B",t:"마당 · 아직 안 남긴 사람이 가린 사람을 누름",n:"12-06 6차: 말풍선 \"답을 하나 남기면 누구인지 보여요\" 한 줄(흐름 01 2-4와 같음). 다시 누르거나 빈 곳을 누르면 닫힌다.",cfg:{who:"member"},run:function(a){a.yard();a.anon(3);}},
  {id:"1-4",t:"마당 · 시즌 이름이 길 때 (40자)",n:"12-06: 시즌 이름은 두 줄까지 보이고, 넘으면 둘째 줄 끝 \"…\". 머리가 늘어난 만큼 하늘을 덮는다. 장면(트리·눈길·사람)은 움직이지 않고, 공개일 칩은 머리 아래 4px, 달은 머리 아래로 내려간다. 이름 40자는 두 줄에 다 들어가지 않는다(한 줄 약 17자).",cfg:{title:LONG_TITLE},run:function(a){a.yard();}},
  {g:"2 · 질문 시트 \"질문에 답하기\"",s:"proto-yard 그대로 + 목록 맨 아래 \"질문 보태기\", [함께한 사람] 맨 아래 \"초대 링크 보내기\""},
+ {g:"T. 둘러보기 말풍선 (#462, 12-16 대표 결정 \"처음 한 번 말풍선 2~3개\")",s:"덮개 없음 · 글은 자리 표시(content-writer 문구가 오면 바꾼다) · 눌러 넘길 수 있다"},
+ {id:"T-1",t:"둘러보기 1 · 트리",n:"공개 전 판 첫 말풍선. 트리 왼쪽 하늘 빈자리에 놓고 꼬리가 오른쪽으로 트리 윗부분을 가리킨다(트리는 하나도 덮지 않는다). 글 전체가 넘기기 버튼, 아래 줄 오른쪽 글자 버튼 \"건너뛰기\". 화면을 어둡게 덮지 않는다. 몇 번째인지 숫자·점 없음.",cfg:{who:"hung"},run:function(a){a.yard();a.tour(0);}},
+ {id:"T-2",t:"둘러보기 2 · 눈길 위 사람 (함께한 사람)",n:"가운데에 가장 가까운 내가 아닌 앞줄 사람 위. 꼬리가 아래로 그 사람을 가리킨다. 그 사람은 덮지 않는다(말풍선은 그 사람 머리 위 14px, 말풍선은 그 사람 가로 가운데에 맞춘다).",cfg:{who:"hung"},run:function(a){a.yard();a.tour(1);}},
+ {id:"T-2B",t:"둘러보기 2 · 눈길 위 뒷모습 (아직 남기지 않은 사람)",n:"뒷모습을 가리킨다. 뜻은 \"답을 하나 남기면 누구인지 보여요\"(뒷모습 눌렀을 때 말풍선과 같은 뜻). 닉네임·아이콘은 없다.",cfg:{who:"member"},run:function(a){a.yard();a.tour(1);}},
+ {id:"T-3",t:"둘러보기 3 · 공개일 칩 (마지막)",n:"칩 아래 18px, 꼬리가 위로 칩을 가리킨다. 마지막 말풍선이라 \"건너뛰기\"가 없다. 누르면 둘러보기가 끝나고 누름은 아래로 지나간다.",cfg:{who:"hung"},run:function(a){a.yard();a.tour(2);}},
+ {id:"T-3S",t:"둘러보기 · 혼자 시즌 (사람 차례 빠짐, 2개)",n:"눈길에 내가 아닌 사람이 없으면 차례 2가 빠져 말풍선 두 개(1 → 3). 이 화면은 마지막(칩).",cfg:{solo:true,who:"hung"},run:function(a){a.yard();a.tour(1);}},
  {id:"2-1",t:"질문 시트 [질문] · 남긴 사람",n:"남긴 질문은 \"내 답\"(강조색), 아닌 질문은 \"쓰기\". 개수·진행 표시 없음. 질문 줄은 두 줄 뒤 \"…\"(12-04).",run:function(a){a.yard();a.tree();}},
  {id:"2-2",t:"질문 시트 [질문] · 목록 맨 아래",n:"12-04 선택지 5-2: 목록 맨 아래 버튼 하나. 참여자는 \"질문 보태기\"(12-04). 보조 2-A(종이 위 먹 테두리, 그림자 없음).",run:function(a){a.yard();a.tree();a.bottom();}},
  {id:"2-3",t:"질문 시트 [함께한 사람] · 남기기 전",n:"남기기 전에는 남의 닉네임을 내려받지 않는다(12-05 Q0-7). 한 줄 \"답을 하나 남기면 함께한 사람이 보여요.\"(12-06 9차 4, 흐름 01 3-2와 같음) 아래에 \"초대 링크 보내기\"(12-06 Q2-7, 2-4B와 같은 보조 버튼).",cfg:{who:"member"},run:function(a){a.yard();a.tree();a.seg();}},
