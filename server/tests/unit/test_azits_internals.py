@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.db.models import Answer, Question, Season, User
 from app.features.answers import can_view_season_clause, rules
-from app.features.azits import list_keepsakes
+from app.features.azits import api, list_keepsakes
 from app.features.azits import service as azits
 from tests.unit.icons import icon_values
 
@@ -296,13 +296,13 @@ async def test_the_owner_lookup_statement_does_not_select_the_phone_columns(
 def test_the_item_shapes_have_exactly_the_contract_keys() -> None:
     received = azits._Keepsake("tree", 2026, "received", None, uuid.uuid4())
     upcoming = azits._Keepsake("tree", 2027, "upcoming", NOW, None)
-    assert set(azits._keepsake_item(received, mine=False)) == {
+    assert set(api._keepsake_item(received, mine=False)) == {
         "object_type",
         "year",
         "state",
         "reveal_at",
     }
-    mine = azits._keepsake_item(upcoming, mine=True)
+    mine = api._keepsake_item(upcoming, mine=True)
     assert set(mine) == {"object_type", "year", "state", "reveal_at", "sole_answer_id"}
     assert mine["reveal_at"] == "2026-12-17T03:00:00+00:00"
     assert mine["sole_answer_id"] is None
@@ -310,7 +310,7 @@ def test_the_item_shapes_have_exactly_the_contract_keys() -> None:
 
 def test_the_season_item_shows_the_invite_code_in_display_form() -> None:
     season = azits._JointSeason(uuid.uuid4(), "제목", NOW, "ABCD2345")
-    assert azits._season_item(season) == {
+    assert api._season_item(season) == {
         "title": "제목",
         "reveal_at": "2026-12-17T03:00:00+00:00",
         "invite_code": "ABCD-2345",

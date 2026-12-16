@@ -45,10 +45,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.clock import require_aware
-from app.core.http import encode_cursor, iso
 from app.db.models import Answer, Question, Season, User
 from app.features.answers import Icon, can_view_season_clause
-from app.invite_codes import format_invite_code
 
 # 질문 상태 `visible`(근거 답은 보이는 질문의 답), 혼자 시즌의 `visibility`(seasons 계약 #172).
 _VISIBLE: Final = "visible"
@@ -83,7 +81,7 @@ class _Owner:
 
 
 @dataclass(frozen=True)
-class _Visit:
+class Visit:
     """방문할 수 있을 때의 결과: O, 함께한 시즌 한 페이지, 뒤에 더 있는지."""
 
     owner: _Owner
@@ -93,7 +91,7 @@ class _Visit:
 
 
 @dataclass(frozen=True)
-class _Mine:
+class MyAzit:
     nickname: str | None
     icon: Icon | None
     keepsakes: list[_Keepsake]
@@ -183,31 +181,18 @@ async def list_keepsakes(
     return upcoming + received
 
 
-def _keepsake_item(k: _Keepsake, *, mine: bool) -> dict[str, Any]:
-    """응답의 기념품 한 항목. `mine`이면 `sole_answer_id` 키가 더해진다(`MyKeepsake`)."""
-    item: dict[str, Any] = {
-        "object_type": k.object_type,
-        "year": k.year,
-        "state": k.state,
-        "reveal_at": None if k.reveal_at is None else iso(k.reveal_at),
-    }
-    if mine:
-        item["sole_answer_id"] = None if k.sole_answer_id is None else str(k.sole_answer_id)
-    return item
-
-
 # ---------------------------------------------------------------- 내 아지트
 
 
-async def _read_my_azit(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> _Mine:
+async def read_my_azit(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> MyAzit:
     """`GET /me/azit`: 내 닉네임·아이콘(문장 하나)과 기념품(문장 하나)."""
     row = (
         await session.execute(select(User.nickname, *_icon_columns()).where(User.id == user_id))
     ).one_or_none()
     keepsakes = await list_keepsakes(session, user_id, now=now, include_upcoming=True)
     if row is None or row.nickname is None:
-        return _Mine(None, None, keepsakes)
-    return _Mine(row.nickname, _icon_of(row), keepsakes)
+        return MyAzit(None, None, keepsakes)
+    return MyAzit(row.nickname, _icon_of(row), keepsakes)
 
 
 # ---------------------------------------------------------------- 남의 아지트
@@ -299,7 +284,7 @@ async def _joint_page(
     return seasons, len(rows) > limit
 
 
-async def _visit_azit(
+async def visit_azit(
     session: AsyncSession,
     key: str,
     viewer_id: uuid.UUID,
@@ -307,7 +292,7 @@ async def _visit_azit(
     *,
     limit: int,
     after: tuple[datetime, uuid.UUID] | None,
-) -> _Visit | None:
+) -> Visit | None:
     """`GET /azits/{nickname}`. 방문할 수 없으면 None(`404`, 이유는 구별하지 않는다).
 
     문장 셋(O 찾기, 함께한 시즌 페이지, 기념품)은 O가 없든 방문할 수 없든 같은 글로 모두 실행한다.
@@ -321,16 +306,4 @@ async def _visit_azit(
     keepsakes = await list_keepsakes(session, owner_id, now=now, include_upcoming=False)
     if found is None or not visitable:
         return None
-    return _Visit(found[1], seasons, more, keepsakes)
-
-
-def _season_item(season: _JointSeason) -> dict[str, str]:
-    return {
-        "title": season.title,
-        "reveal_at": iso(season.reveal_at),
-        "invite_code": format_invite_code(season.invite_code),
-    }
-
-
-def _cursor_of(season: _JointSeason) -> str:
-    return encode_cursor(season.reveal_at, season.id)
+    return Visit(found[1], seasons, more, keepsakes)

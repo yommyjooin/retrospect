@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.http import error, not_found, read_page
+from app.core.http import encode_cursor, error, iso, not_found, read_page
 from app.core.nickname import nickname_lookup_key
 from app.core.openapi import (
     CLOSED,
@@ -34,6 +34,7 @@ from app.core.openapi import (
 from app.features.answers import AnswerDeps, IconDoc
 from app.features.auth import logged_in
 from app.features.azits import service
+from app.invite_codes import format_invite_code
 
 _WHAT = "azit"
 
@@ -100,6 +101,31 @@ def _deps(request: Request) -> AnswerDeps | None:
     return deps
 
 
+def _keepsake_item(k: Any, *, mine: bool) -> dict[str, Any]:
+    """응답의 기념품 한 항목. `mine`이면 `sole_answer_id` 키가 더해진다(`MyKeepsake`)."""
+    item: dict[str, Any] = {
+        "object_type": k.object_type,
+        "year": k.year,
+        "state": k.state,
+        "reveal_at": None if k.reveal_at is None else iso(k.reveal_at),
+    }
+    if mine:
+        item["sole_answer_id"] = None if k.sole_answer_id is None else str(k.sole_answer_id)
+    return item
+
+
+def _season_item(season: Any) -> dict[str, str]:
+    return {
+        "title": season.title,
+        "reveal_at": iso(season.reveal_at),
+        "invite_code": format_invite_code(season.invite_code),
+    }
+
+
+def _cursor_of(season: Any) -> str:
+    return encode_cursor(season.reveal_at, season.id)
+
+
 @azits_router.get(
     "/me/azit",
     response_model=_MyAzit,
@@ -107,11 +133,11 @@ def _deps(request: Request) -> AnswerDeps | None:
 )
 async def my_azit(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
-        mine = await service._read_my_azit(session, user_id, now)
+        mine = await service.read_my_azit(session, user_id, now)
         return {
             "nickname": mine.nickname,
             "icon": None if mine.icon is None else dataclasses.asdict(mine.icon),
-            "keepsakes": [service._keepsake_item(k, mine=True) for k in mine.keepsakes],
+            "keepsakes": [_keepsake_item(k, mine=True) for k in mine.keepsakes],
         }
 
     result = await logged_in(request, _deps(request), work, _WHAT, account_lock="none")
@@ -143,15 +169,15 @@ async def azit(request: Request, nickname: str) -> Response:
         if key is None:
             return None  # 형식 틀림: SQL 없이 404
         limit, after = page
-        visit = await service._visit_azit(session, key, user_id, now, limit=limit, after=after)
+        visit = await service.visit_azit(session, key, user_id, now, limit=limit, after=after)
         if visit is None:
             return None
-        cursor = service._cursor_of(visit.seasons[-1]) if visit.more and visit.seasons else None
+        cursor = _cursor_of(visit.seasons[-1]) if visit.more and visit.seasons else None
         return {
             "nickname": visit.owner.nickname,
             "icon": dataclasses.asdict(visit.owner.icon),
-            "keepsakes": [service._keepsake_item(k, mine=False) for k in visit.keepsakes],
-            "seasons": [service._season_item(s) for s in visit.seasons],
+            "keepsakes": [_keepsake_item(k, mine=False) for k in visit.keepsakes],
+            "seasons": [_season_item(s) for s in visit.seasons],
             "next_cursor": cursor,
         }
 
