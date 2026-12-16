@@ -2,7 +2,7 @@
 // 흐름 04 fake-api.ts(#171)의 방식을 본떠 새로 썼다(다른 폴더 파일은 고치지 않고 import하지도 않는다).
 // 계약: docs/architecture/contracts/diary.md(GET /me/diary, DiarySeason, DiaryAnswer, 페이지 나누기, "화면이 셀 수 있는 것",
 // #322 "질문 상태와 닫힌 시즌": question_state, is_closed), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과
-// #353 ⑤a question_deleted·question_archived, ⑤b season_closed("PATCH 검사 순서 표"),
+// #353 ⑤a question_deleted·question_archived, ⑤b season_closed("PATCH 검사 순서 표", #426이 ⑤b를 고침),
 // DELETE /answers/{answer_id}, hide_problem(보이는 답 = 보이는 질문의 나만 보는 답 아닌 답), private_change_problem, AnswerItem,
 // GET /invites/{code}/summary·answers), seasons.md(InviteSeason), auth.md("웹 세션": X-Client·Origin, 401).
 // MSW에 기대지 않는다: 운영과 같은 빌드(데모 경로만 켠 build-demo/)에서 브라우저의 실제 fetch를 가로챈다.
@@ -341,12 +341,9 @@ export class FakeApi {
     ) {
       return { status: 409, body: { error: "question_archived" } };
     }
-    // ⑤b(answers 계약 #353, Q-322c): 닫힌 시즌에서 is_private false, 또는 지금 보이는 답의 body만 고치기를 막는다.
-    // 나만 보는 답의 {body}(저장), {is_private: true}, {body, is_private: true}는 받는다
-    if (
-      s.is_closed &&
-      (b["is_private"] === false || (hasBody && !hasPrivate && !a.is_private))
-    ) {
+    // ⑤b(answers 계약 #426, Q-426a 12-15 대표): 닫힌 시즌에서 is_private false, 또는 body 키가 있는 요청을 막는다
+    // (어느 답이든, is_private 값과 상관없이). 받는 것은 {is_private: true}만이다(⑦은 그대로 든다)
+    if (s.is_closed && (b["is_private"] === false || hasBody)) {
       return { status: 409, body: { error: "season_closed" } };
     }
     if (hasPrivate && s.is_solo && b["is_private"] !== a.is_private) {

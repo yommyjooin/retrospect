@@ -928,11 +928,9 @@ async def update_answer(
         return Refused("question_deleted")
     if mine.question_state == _ARCHIVED and (body is not None or is_private is False):
         return Refused("question_archived")
-    # ⑤b 닫힌 시즌(#280, #353): 요청 뒤 남이 읽는 답이 되거나 남이 읽는 글이 바뀌는 요청만 막는다.
-    # 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이다.
-    if mine.is_closed_season and (
-        is_private is False or (body is not None and is_private is None and not mine.is_private)
-    ):
+    # ⑤b 닫힌 시즌(#280, #353, #426): `body` 키가 있거나 `is_private: false`면 거절한다.
+    # 나만 보기(`is_private: true`만)만 받는다. 시즌 잠금(`find_my_answer`) 아래에서 읽은 값이다.
+    if mine.is_closed_season and (is_private is False or body is not None):
         return Refused("season_closed")
     if is_private is not None:
         problem = rules.private_change_problem(

@@ -9,7 +9,7 @@
     - [함께한 사람] 나 → 가나다순, 줄을 누르면 사람별 넘겨보기(onperson). 맨 아래 초대 링크(로그인한 사람).
   - 함께하지 않은 사람: [질문]은 맨 위 한 줄 + 질문 줄("{질문}, 쓰기"만, 펼침·답 카드 없음), 공개일 질문 카드는 문장만.
     [함께한 사람]은 한 줄 + 초대 링크. 답 목록을 받아도(계약 위반) 그리지 않는다(canRead가 false면 answers를 보지 않는다).
-  - 닫힌 시즌(closed, #410 #401): 새 답을 남길 수 없으므로 어느 사람이든 "쓰기" 칩이 없다. 내 답이 있는 질문 줄에만 "내 답" 칩(내 답 읽기, 나만 보는 답은 "저장"만)을 두고, 답이 없는 줄은 글자만이다.
+  - 닫힌 시즌(closed, #410 #401): 새 답을 남길 수 없으므로 어느 사람이든 "쓰기" 칩이 없다. 내 답이 있는 질문 줄에만 "내 답" 칩(내 답 읽기만, #426)을 두고, 답이 없는 줄은 글자만이다.
     함께하지 않은 사람은 맨 위 한 줄도 없다.
   - 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 [질문] 칸, 맨 위 한 줄 바로 아래. 누르면 여는 쪽이 로그인 시트를 연다(onlogin).
   - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
@@ -98,7 +98,7 @@
 	function chipLabel(q: SeasonQuestion): string {
 		const p = mine.get(q.id);
 		if (p === undefined) return messages.rowWrite(q.text);
-		return p ? messages.rowPrivate(q.text) : messages.rowMine(q.text);
+		return p ? messages.rowPrivate(q.text) : closed ? messages.rowMineClosed(q.text) : messages.rowMine(q.text);
 	}
 
 	/** 펼친 질문 줄(처음엔 모두 접힘) */

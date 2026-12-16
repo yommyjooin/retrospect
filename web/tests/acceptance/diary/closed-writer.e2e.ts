@@ -6,6 +6,8 @@
 // 2. 글쓰기에서 409 question_archived·question_deleted 거절을 받은 뒤 글쓰기를 닫으면 GET /me/diary를 다시 불러 질문 상태 표시를 맞춘다.
 //    거절을 받지 않고 닫으면 다시 부르지 않는다. 근거: README 가정 4(서버 거절 뒤 다시 불러오기), flows 03 97·117줄, answers 계약 ⑤a.
 // 다른 기기의 바뀜은 덮는 함수 안에서 가짜 서버 상태만 바꾸고, 거절 코드는 #353 계약을 따르는 가짜 API가 정한다(README 가정 6).
+// #426(Q-426a 12-15 대표): 닫힌 시즌의 나만 보는 답 글쓰기는 읽기 전용이고 "저장"이 없다. 그래서 닫힌 시즌 글쓰기의 "저장" 테스트를 바꾸거나 뺐다
+// (README "#426 바꾼 테스트"). 닫힌 시즌 글쓰기의 모양은 closed-save.e2e.ts가 본다.
 import { expect, test, type Page } from "@playwright/test";
 import type { FakeApi, QuestionState, SeedSeason } from "./fake-api";
 import {
@@ -20,19 +22,20 @@ import {
   Q3,
   QUESTION_GONE_LINE,
   REVEAL_BOOK,
+  ROW_DELETE,
   ROW_EDIT,
-  TOAST_SAVED_PRIVATE,
+  actionRows,
+  actionSheet,
   buttonOrLink,
   chooseAction,
   diaryAnswer,
   lastPatch,
   lastPatchSent,
   leaveButton,
+  openActions,
   openDiary,
   paper,
   saveButton,
-  toast,
-  visibleText,
   yearEnd,
 } from "./helpers";
 
@@ -90,6 +93,14 @@ const PHASES = [
   { id: "after_reveal", revealed: true },
 ] as const;
 
+async function rowsOf(page: Page, question: string): Promise<string[]> {
+  const sheet = await openActions(page, question);
+  const rows = await actionRows(sheet);
+  await page.keyboard.press("Escape");
+  await expect(actionSheet(page)).toHaveCount(0);
+  return rows;
+}
+
 /** 고치기로 글쓰기를 열고 본문이 채워질 때까지 */
 async function openWriter(
   page: Page,
@@ -103,43 +114,24 @@ async function openWriter(
 
 test.describe("closed season private answer writer has no leave again link (#397 1)", () => {
   for (const ph of PHASES) {
-    test(`closed_season_private_answer_writer_keeps_the_private_line_without_the_leave_again_link_${ph.id}`, async ({
+    test(`closed_season_private_answer_has_no_edit_or_leave_again_row_${ph.id}`, async ({
       page,
     }) => {
+      // #426 acceptance-change: 앞 판 closed_season_private_answer_writer_keeps_the_private_line_without_the_leave_again_link_*는
+      // "고치기"로 연 글쓰기에 머리 "저장"과 "나만 보는 답이에요"가 있다고 보았다. 앞 판
+      // closed_season_private_answer_writer_still_saves_without_is_private_false(저장 200)도 뺐다.
+      // flows 11절·요구사항 diary.md 분기표 2(PM 판단 12-15 #426, C-426d): 닫힌 시즌 나만 보는 답의 동작 시트는 [지우기]만.
+      // 글쓰기를 여는 줄이 없으니 "다시 남기기"에 닿는 길도 없다
       const api = await openDiary(page, {
         seasons: [closedSeason(ph.revealed)],
       });
-      await openWriter(page, QC2, BC2);
-      await expect(saveButton(page)).toBeVisible();
-      await expect(
-        page.getByText(PRIVATE_LINE, { exact: false }).first(),
-      ).toBeVisible();
-      // 링크도, 꺼진 링크도, 글자만 남은 "다시 남기기"도 없다(PM 판단: 흐린 링크는 두지 않는다)
-      await expect(leaveAgainLink(page)).toHaveCount(0);
-      await expect(page.getByText(LEAVE_AGAIN)).toHaveCount(0);
-      // 링크를 숨긴 뒤 가운뎃점이 혼자 남지 않는다
-      expect(await visibleText(page)).not.toMatch(
-        new RegExp(`${PRIVATE_LINE}\\s*·`),
-      );
-      // 글쓰기를 연 것만으로는 아무것도 보내지 않는다
+      const rows = await rowsOf(page, QC2);
+      expect(rows).not.toContain(ROW_EDIT);
+      expect(rows).not.toContain(LEAVE_AGAIN);
+      expect(rows).toEqual([ROW_DELETE]);
       expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(0);
     });
   }
-
-  test("closed_season_private_answer_writer_still_saves_without_is_private_false", async ({
-    page,
-  }) => {
-    // 링크가 없어도 "저장"은 그대로다(시안 4-13 고치기 = 머리 "저장")
-    const api = await openDiary(page, { seasons: [closedSeason(false)] });
-    await openWriter(page, QC2, BC2);
-    await expect(leaveAgainLink(page)).toHaveCount(0);
-    await paper(page).fill(NEW_TEXT);
-    await saveButton(page).click();
-    await expect(toast(page, TOAST_SAVED_PRIVATE)).toBeVisible();
-    expect(lastPatch(api)["is_private"]).not.toBe(false);
-    expect(lastPatchSent(api)).toEqual({ status: 200 });
-    expect(api.answer(QC2).is_private).toBe(true);
-  });
 
   test("open_season_private_answer_writer_still_shows_the_leave_again_link", async ({
     page,
@@ -172,7 +164,8 @@ test.describe("closed season private answer writer has no leave again link (#397
   });
 });
 
-/** 글쓰기에서 거절: 고쳐 남기기(보이는 답), "저장"(나만 보는 답), 닫힌 시즌의 "저장"(⑤a가 ⑤b보다 먼저) */
+/** 글쓰기에서 거절: 고쳐 남기기(보이는 답), "저장"(나만 보는 답).
+ * #426 acceptance-change: 앞 판의 archived_save_of_a_private_answer_in_a_closed_season(닫힌 시즌의 "저장")은 뺐다. 그 글쓰기에는 이제 "저장"이 없다 */
 const WRITER_CASES = [
   {
     id: "archived_edit_of_a_visible_answer",
@@ -192,16 +185,6 @@ const WRITER_CASES = [
     state: "deleted" as QuestionState,
     error: "question_deleted",
     tag: DELETED_Q_TAG,
-    head: "save",
-  },
-  {
-    id: "archived_save_of_a_private_answer_in_a_closed_season",
-    seasons: () => [closedSeason(false)],
-    question: QC2,
-    body: BC2,
-    state: "archived" as QuestionState,
-    error: "question_archived",
-    tag: ARCHIVED_Q_TAG,
     head: "save",
   },
 ] as const;
@@ -298,9 +281,8 @@ test.describe("closing the writer after a question gone refusal reloads the diar
         return undefined; // 기본 동작(#353 계약 ⑤a)
       });
       await paper(page).fill(NEW_TEXT);
-      await (c.first.head === "leave"
-        ? leaveButton(page)
-        : saveButton(page)
+      await (
+        c.first.head === "leave" ? leaveButton(page) : saveButton(page)
       ).click();
       await expect(page.getByText(QUESTION_GONE_LINE).first()).toBeVisible();
       expect(lastPatchSent(api)).toEqual({ status: 409, error: c.error });
@@ -345,20 +327,5 @@ test.describe("closing the writer after a question gone refusal reloads the diar
     expect(diaryCalls(api)).toBe(before);
     expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(0);
     await expect(tagIn(page, Q1, ARCHIVED_Q_TAG)).toHaveCount(0);
-  });
-
-  test("closing_the_private_writer_of_a_closed_season_without_a_refusal_does_not_reload_the_diary", async ({
-    page,
-  }) => {
-    // 반례: 닫힌 시즌 나만 보는 답 글쓰기도 거절 없이 닫으면 다시 부르지 않는다
-    const api = await openDiary(page, { seasons: [closedSeason(false)] });
-    await openWriter(page, QC2, BC2);
-    await page.waitForTimeout(500);
-    const before = diaryCalls(api);
-    await closeWriter(page).click();
-    await expect(paper(page)).toHaveCount(0);
-    await expect(diaryAnswer(page, QC2)).toBeVisible();
-    await page.waitForTimeout(1_200);
-    expect(diaryCalls(api)).toBe(before);
   });
 });

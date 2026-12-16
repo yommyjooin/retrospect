@@ -8,10 +8,10 @@
 - 다시 열기: ① 열린 시즌이면 `200` ② 공개 `409 season_revealed`. 성공: `closed_at`이 `NULL`.
 - 닫힌 시즌에서 막히는 것: 질문 더하기·글 고치기·다시 보이기(`409 season_closed`), 공개일 바꾸기(3
   다음
-  3a), 새 답(6단계 다음 6a), `PATCH`의 `is_private: false`와 `is_private` 키 없이 남긴 답의 `body`
-  (⑤b, #353).
-- 막히지 않는 것: 읽기, 나만 보기(`{"is_private": true}`, 고친 글과 함께여도), 나만 보는 답의 저장
-  (`{"body"}`, #353), 답 지우기, 이름 고치기, 보관·지우기, "누가" 바꾸기, 시즌 닫기·지우기.
+  3a), 새 답(6단계 다음 6a), `PATCH`의 `is_private: false`와 `body` 키가 있는 모든 요청
+  (⑤b, #426 Q-426a. 앞 판 #353은 나만 보는 답의 저장을 받았다).
+- 막히지 않는 것: 읽기, 나만 보기(`{"is_private": true}`만), 답 지우기, 이름 고치기, 보관·지우기,
+  "누가" 바꾸기, 시즌 닫기·지우기.
 """
 
 from __future__ import annotations
@@ -343,17 +343,22 @@ def test_is_private_false_on_an_already_shown_answer_is_also_season_closed(
     assert_error(aapi.patch_answer(g.token, a["id"], {"is_private": False}), 409, "season_closed")
 
 
-async def test_saving_a_private_answer_with_a_body_in_a_closed_season_is_200(
-    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any
+@pytest.mark.parametrize(
+    "body",
+    [{"body": "저장"}, {"is_private": True, "body": "저장"}],
+    ids=["save", "save-and-is-private-true"],
+)
+async def test_saving_a_private_answer_with_a_body_in_a_closed_season_is_409_season_closed(
+    m: Manage, aapi: AnswerApi, w: MW, auth_db: Any, body: dict[str, Any]
 ) -> None:
-    # #353(Q-322c): 나만 보는 답의 저장은 닫힌 시즌에서도 받는다. `is_private`는 `true` 그대로다.
+    # #426(Q-426a 12-15 대표): 나만 보는 답의 저장도 닫힌 시즌에서는 거절한다(앞 판 #353은 200).
     g = guest(aapi)
     a = aapi.answer(g, w.code, w.q(0), "원래")
     await force_private(auth_db, a["id"])  # 하나뿐인 답(API로는 409, 12-15 #420)
     detail_ok(m.close(w.owner.token, w.id))
-    r = aapi.patch_answer(g.token, a["id"], {"is_private": True, "body": "저장"})
-    assert r.status_code == 200, r.text
-    assert (r.json()["answer"]["body"], r.json()["answer"]["is_private"]) == ("저장", True)
+    before = await dump_database(auth_db)
+    assert_error(aapi.patch_answer(g.token, a["id"], body), 409, "season_closed")
+    assert await dump_database(auth_db) == before
 
 
 def test_hiding_with_is_private_true_only_is_200_in_a_closed_season(
@@ -409,9 +414,9 @@ def test_season_closed_comes_before_solo_season_on_patch(m: Manage, aapi: Answer
     detail_ok(m.close(w.owner.token, w.id))
     r = aapi.patch_answer(w.owner.token, a["id"], {"body": "x"})
     assert_error(r, 409, "season_closed")
-    # #353: `is_private: true`가 있으면 body가 있어도 ⑤b를 지나 ⑥에서 걸린다.
+    # #426(Q-426a): `body`가 있으면 `is_private: true`가 있어도 ⑤b에서 걸린다(⑥보다 먼저).
     r = aapi.patch_answer(w.owner.token, a["id"], {"is_private": True, "body": "x"})
-    assert_error(r, 409, "solo_season")
+    assert_error(r, 409, "season_closed")
     r = aapi.patch_answer(w.owner.token, a["id"], {"is_private": True})
     assert_error(r, 409, "solo_season")
 
@@ -424,9 +429,9 @@ def test_season_closed_comes_before_last_visible_answer_on_patch(
     detail_ok(m.close(w.owner.token, w.id))
     at(aapi, clock, w.reveal_at, g)
     assert_error(aapi.patch_answer(g.token, a["id"], {"body": "x"}), 409, "season_closed")
-    # #353: 고친 글과 함께 나만 보기는 ⑤b를 지나 ⑦에서 걸린다.
+    # #426(Q-426a): 고친 글과 함께 나만 보기는 ⑤b에서 걸린다(⑦보다 먼저).
     r = aapi.patch_answer(g.token, a["id"], {"is_private": True, "body": "x"})
-    assert_error(r, 409, "last_visible_answer")
+    assert_error(r, 409, "season_closed")
     r = aapi.patch_answer(g.token, a["id"], {"is_private": True})
     assert_error(r, 409, "last_visible_answer")
     assert_error(aapi.delete_answer(g.token, a["id"]), 409, "last_visible_answer")

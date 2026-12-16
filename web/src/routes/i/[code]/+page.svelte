@@ -418,7 +418,9 @@
 		if (!season || !question) return null;
 		const own = myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const draft = await (await drafts()).load({ code: season.code, questionId });
-		return { question, body: draft?.body ?? own?.body ?? '', mine: own, mode: solo && own ? 'edit' : writerModeOf(own) };
+		// 닫힌 시즌은 기기에 쓰던 글이 있어도 서버 본문을 보인다(#426, 쓰던 글은 기기에 그대로 둔다)
+		const body = season.closed ? (own?.body ?? '') : (draft?.body ?? own?.body ?? '');
+		return { question, body, mine: own, mode: solo && own ? 'edit' : writerModeOf(own) };
 	}
 
 	async function openWriter(q: SeasonQuestion) {
@@ -570,6 +572,23 @@
 					heldNotice = doneNotice(action.kind);
 					await openRevealAfterLeave(season.code);
 				} else notice(doneNotice(action.kind));
+			}
+			return;
+		}
+		if (res.kind === 'failed' && res.error === 'season_closed') {
+			// 글쓰기를 연 사이 시즌이 닫힘(다른 기기): 토스트 + 읽기 전용(서버 본문). 쓰던 글은 기기에 남고 다시 보내지 않는다(#426, 03 95줄)
+			pending = null;
+			season = { ...season, closed: true };
+			notice(answerMessages.seasonClosedWhileWriting);
+			if (!writer.mine) backToYard(); // 새 답은 읽을 본문이 없다: 마당까지 돌아간다
+			else {
+				if (page.state.login || page.state.confirm) history.back();
+				writer = { ...writer, body: writer.mine.body };
+				// 서버의 내 답을 다시 불러와 읽기 전용으로 보인다(03 95줄). 실패하면 처음 받은 본문을 둔다
+				const qid = writer.question.id;
+				await refreshViewer(season.code, true);
+				const fresh = myAnswers.find((a) => a.questionId === qid);
+				if (fresh && writer && writer.question.id === qid) writer = { ...writer, body: fresh.body, mine: fresh };
 			}
 			return;
 		}
@@ -831,7 +850,7 @@
 		</RevealStage>
 	{/if}
 	{#if writerOpen && writer}
-		{#key writer.question.id}
+		{#key `${writer.question.id}:${season.closed}`}
 			<PaperWriter
 				code={season.code}
 				seasonTitle={season.title}

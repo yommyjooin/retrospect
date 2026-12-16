@@ -354,7 +354,7 @@
 
 - 요청: `{"body"?: str, "is_private"?: bool}`. 둘 중 하나 이상. 다른 키는 무시한다.
   - 고쳐 남기기(남긴 답): `{"body"}`. 나만 보기: `{"is_private": true}`(고친 글을 함께 저장하려면 `body`도). 다시 남기기: `{"is_private": false}`(고친 글로 다시 남기려면 `body`도). 저장(나만 보는 답): `{"body"}`.
-- 검사 순서(⑤⑥⑦은 #176, ⑤a·⑤b는 #280·#353. 표는 아래 "닫힌 시즌·보관한 질문"의 "`PATCH` 검사 순서 표"): ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body`: 본문이 JSON 객체가 아니거나 깨졌음, `body`·`is_private` 키가 둘 다 없음, 또는 `is_private` 키가 있는데 JSON `true`/`false`가 아님(`0`, `1`, `"true"`, `null` 등) ④ `body` 키가 있으면 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 시즌이 지운 시즌이면 → `409 season_deleted`(12-10 대표 결정, `body`·`is_private` 어느 키든 같다. 거절하고 아무것도 바꾸지 않는다) ⑤a 그 답의 질문이 지운 질문이면 `409 question_deleted`, 보관한 질문이면서 `body` 키가 있거나 `is_private: false`이면 `409 question_archived` ⑤b 그 답의 시즌이 닫힌 시즌이면서 `is_private: false`이거나, `body` 키가 있고 `is_private` 키가 없고 그 답의 지금 `is_private`가 `false`이면 `409 season_closed` ⑥ `is_private` 키가 있으면 `private_change_problem`(혼자 시즌이고 지금 값과 다름) → `409 solo_season` ⑦ `is_private: true`이고 그 답이 지금 보이는 답이면 `hide_problem` → `409 last_visible_answer`. 거절된 요청은 `body`도 바꾸지 않는다.
+- 검사 순서(⑤⑥⑦은 #176, ⑤a·⑤b는 #280·#353. 표는 아래 "닫힌 시즌·보관한 질문"의 "`PATCH` 검사 순서 표"): ① `401` ② `answer_id`가 UUID가 아님, 없는 답, 보는 계정의 답이 아님 → `404 not_found`(어느 경우인지 구분할 수 없다) ③ `400 invalid_body`: 본문이 JSON 객체가 아니거나 깨졌음, `body`·`is_private` 키가 둘 다 없음, 또는 `is_private` 키가 있는데 JSON `true`/`false`가 아님(`0`, `1`, `"true"`, `null` 등) ④ `body` 키가 있으면 규칙은 작성과 같다 → `400 invalid_answer_body` ⑤ 그 답의 시즌이 지운 시즌이면 → `409 season_deleted`(12-10 대표 결정, `body`·`is_private` 어느 키든 같다. 거절하고 아무것도 바꾸지 않는다) ⑤a 그 답의 질문이 지운 질문이면 `409 question_deleted`, 보관한 질문이면서 `body` 키가 있거나 `is_private: false`이면 `409 question_archived` ⑤b 그 답의 시즌이 닫힌 시즌이면서 `is_private: false`이거나 `body` 키가 있으면 `409 season_closed` ⑥ `is_private` 키가 있으면 `private_change_problem`(혼자 시즌이고 지금 값과 다름) → `409 solo_season` ⑦ `is_private: true`이고 그 답이 지금 보이는 답이면 `hide_problem` → `409 last_visible_answer`. 거절된 요청은 `body`도 바꾸지 않는다.
 - 공개 전·공개 시각·공개 후, 공개 전 질문·공개 뒤 질문 어느 경우든 받는다(12-04 Q2-2·Q3-4, 12-05 D. 전에는 공개 뒤 질문의 답이거나 공개면 `409 answer_locked`). ⑤–⑦(⑤a·⑤b 포함)에 걸리는 것만 거절한다. 고쳐 남기기(`body`만)와 다시 남기기(링크 시즌)는 마지막 보이는 답이어도 받는다(diary.md "마지막 보이는 답"). 고정된 시즌(#173)의 답도 받는다. 처리는 그 답의 시즌 행 잠금(`FOR KEY SHARE`) 아래에서 해, 공개일 예약 작업의 명단 고정과 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
 - 지운 시즌(#176)의 답은 고치지 못한다(12-10 대표 결정: "이미 지나간 회고 내용을 고칠 이유가 없다"). `PATCH`는 `body`·`is_private` 어느 것이든 `409 season_deleted`다. 읽기와 지우기(`DELETE`)만 받는다. 지운 시즌에는 `hide_problem`이 들지 않는다(C-176a, 12-10 대표 확정: 이 규칙이 지키는 읽기 자격이 지운 시즌에는 없다. 막으면 지울 길이 계정 삭제뿐이다).
 - 성공: `200 {"answer": AnswerItem}`(바뀐 뒤 값). 한 트랜잭션으로: `body` 키가 있으면 본문을 그 값(앞뒤 공백 제거)으로, `is_private` 키가 있으면 `Answer.is_private`를 그 값으로 바꾼다. 이미 같은 값이어도 `200`이다. `id`, `question_id`, `created_at`, `author_nickname`은 그대로다. 실패한 요청은 아무것도 바꾸지 않는다.
@@ -420,12 +420,12 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 - 답 작성(`POST /invites/{code}/answers`):
   - 5단계: `question_id`가 보관한 질문·지운 질문이면 `400 invalid_question`.
   - 6단계 다음(6a): 닫힌 시즌이면 `409 season_closed`. 이 판단은 시즌 잠금 아래에서 읽은 `closed_at`으로 한다.
-- `PATCH /answers/{answer_id}`(#353이 바꿈. 전에는 닫힌 시즌에서 `body` 키가 있으면 언제나 `409 season_closed`였고, 질문 상태로 거절하지 않았다):
+- `PATCH /answers/{answer_id}`(#353이 바꿈. 전에는 닫힌 시즌에서 `body` 키가 있으면 언제나 `409 season_closed`였고, 질문 상태로 거절하지 않았다. #426이 ⑤b를 다시 바꿈: 닫힌 시즌에서 `body` 키가 있으면 다시 언제나 `409 season_closed`):
   - ⑤a 질문 상태(Q-322b 정함 12-14 대표, 원문 "추천대로"): 그 답의 질문이 지운 질문이면 `409 question_deleted`다. 요청 키(`body`, `is_private: true`, `is_private: false`)와 상관없다. 지운 질문의 답은 지우기(`DELETE`)만 된다.
   - ⑤a 질문 상태: 그 답의 질문이 보관한 질문이고, `body` 키가 있거나 `is_private: false`이면 `409 question_archived`다. 보관한 질문의 답은 나만 보기(`{"is_private": true}`만)와 지우기만 된다. 이미 나만 보는 답에 `{"is_private": true}`만 보내면 `200`이다(바뀌는 것 없음).
-  - ⑤b 닫힌 시즌(Q-322c 정함 12-14 대표, 원문 "c 됨"): 그 답의 시즌이 닫힌 시즌이면 다음 둘 중 하나에 맞는 요청은 `409 season_closed`다. (1) `is_private: false`(다시 남기기). (2) `body` 키가 있고, `is_private` 키가 없고, 그 답의 지금 `is_private`가 `false`(고쳐 남기기).
-  - ⑤b 닫힌 시즌에서 받는 것: 지금 `is_private`가 `true`인 답에 `{"body"}`(저장), 어느 답에든 `{"is_private": true}`(나만 보기)와 `{"body", "is_private": true}`(고친 글과 함께 나만 보기, Q3-12). 받은 요청 뒤 그 답의 `is_private`는 언제나 `true`다. 그래서 남이 읽는 글은 바뀌지 않는다. 보이는 답의 나만 보기는 ⑦(`hide_problem`)에 걸릴 수 있다.
-  - ⑤b의 근거(PM 판단 12-15, #353): Q-322c가 받은 저장과 이미 받던 나만 보기를 차례로 보내면 `{"body", "is_private": true}`와 같은 결과가 된다. 그래서 한 요청으로 보낸 것만 막을 이유가 없다. 규칙은 "요청 뒤 남이 읽는 답이 되거나 남이 읽는 글이 바뀌는 요청만 막는다"이다.
+  - ⑤b 닫힌 시즌(Q-426a 정함 12-15 대표, 원문 "닫힌 시즌에서는 남이 읽는 글이던, 나만 읽는 글이던 고칠 수 없는 것으로 진행하자. 그런데 댓글은 달 수 있음", "응. 근데 다른 사람들과 함께하는 시즌일 경우  최소 하나는 다른 사람들에게 보여야해", #426): 그 답의 시즌이 닫힌 시즌이면 다음 둘 중 하나에 맞는 요청은 `409 season_closed`다. (1) `is_private: false`(다시 남기기). (2) `body` 키가 있음. 그 답의 지금 `is_private`, 요청의 `is_private` 값과 상관없다(고쳐 남기기, 나만 보는 답의 저장, 고친 글과 함께 나만 보기 모두).
+  - ⑤b 닫힌 시즌에서 받는 것: 어느 답에든 `{"is_private": true}`(나만 보기)만. 함께 시즌에서 보이는 답의 나만 보기는 ⑦(`hide_problem`, 마지막 보이는 답)에 걸릴 수 있다(대표 12-15 "최소 하나는 다른 사람들에게 보여야해", 지금 규칙과 같음). 거절된 요청은 아무것도 바꾸지 않는다.
+  - ⑤b의 앞 판(#353, Q-322c 12-14 "c 됨"): 닫힌 시즌의 나만 보는 답 저장과 `{"body", "is_private": true}`를 받았다. #426(12-15 대표)이 뒤집었다.
   - 질문 상태(⑤a), 닫힌 시즌(⑤b), 그 답의 지금 `is_private`는 그 답의 시즌 행 잠금(`FOR KEY SHARE`)을 얻은 뒤에 읽는다. 시즌 주인의 질문 보관·다시 보이기·지우기와 시즌 닫기·다시 열기는 이 잠금과 순서가 선다(seasons 계약). 그래서 `PATCH`는 그 요청들의 앞이나 뒤에 일어난 것처럼 판정된다.
   - 거절된 요청은 아무것도 바꾸지 않는다(`body`, `is_private` 모두 그대로).
 
@@ -442,7 +442,7 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 | ⑤ | 지운 시즌 | `409 season_deleted` |
 | ⑤a | 지운 질문 | `409 question_deleted` |
 | ⑤a | 보관한 질문이고, `body` 키가 있거나 `is_private: false` | `409 question_archived` |
-| ⑤b | 닫힌 시즌이고, `is_private: false`이거나 (`body` 키가 있고 `is_private` 키가 없고 지금 `is_private`가 `false`) | `409 season_closed` |
+| ⑤b | 닫힌 시즌이고, `is_private: false`이거나 `body` 키가 있음 | `409 season_closed` |
 | ⑥ | `is_private` 키가 있고 `private_change_problem` | `409 solo_season` |
 | ⑦ | `is_private: true`이고 지금 보이는 답이고 `hide_problem` | `409 last_visible_answer` |
 | — | 그 밖 | `200 {"answer": AnswerItem}` |
@@ -487,7 +487,7 @@ seasons 계약 "시즌 관리"(#280)가 만든 상태가 이 계약의 엔드포
 - (#176) 혼자 시즌(12-07 #169, ❓Q0-169g): 혼자 시즌 주인의 `PATCH`에서 `is_private`가 지금 값과 다르면 `409 solo_season`(본문도 그대로). 같은 값이거나 `is_private` 키가 없으면 지금과 같다. 링크 시즌에서 나만 보는 답을 둔 채 혼자 시즌으로 바꾸면 그 답은 그대로 나만 보는 답이고, 혼자 시즌에서 다시 남기기는 `409 solo_season`이다. 공개 전후 같다.
 - (#176) 지운 시즌(C-169b): 지운 시즌의 초대 코드는 `/invites/{code}/*` 모두에서 누구에게나 `404`다. 그 시즌의 답 행은 그대로 남고(`id`, 본문, `is_private`, `created_at`), 쓴 계정의 `DELETE`는 `hide_problem` 없이 받고(C-176a), `PATCH`는 `409 season_deleted`로 거절한다(12-10 대표 결정). 답이 있는 질문·시즌 행을 SQL로 지우면 DB가 거절한다(FK `RESTRICT`).
 
-- (#353) 닫힌 시즌의 저장(Q-322c): 링크 시즌 S의 참여자 A. A의 답 X는 `is_private`가 `true`, 답 Y는 `false`다. 주인이 S를 닫는다. X에 `{"body"}` → `200`, 본문이 바뀌고 `is_private`는 `true`다. X에 `{"body", "is_private": true}` → `200`. X에 `{"is_private": false}`, `{"body", "is_private": false}` → `409 season_closed`(X 그대로). Y에 `{"body"}` → `409 season_closed`(Y 그대로). Y에 `{"is_private": true}`, `{"body", "is_private": true}` → ⑦에 걸리지 않으면 `200`(뒤의 것은 본문도 바뀌고 `is_private`가 `true`가 된다). ⑦에 걸리면 `409 last_visible_answer`(Y 그대로). 주인이 S를 다시 열면 그다음 요청부터 Y의 `{"body"}`가 `200`이다. 공개 전·공개 후 같다.
+- (#426) 닫힌 시즌에서 본문 고치기 없음(Q-426a): 링크 시즌 S의 참여자 A. A의 답 X는 `is_private`가 `true`, 답 Y는 `false`다. 주인이 S를 닫는다. X에 `{"body"}`, `{"body", "is_private": true}`, `{"is_private": false}`, `{"body", "is_private": false}` → 모두 `409 season_closed`(X 본문·`is_private` 그대로). Y에 `{"body"}`, `{"body", "is_private": true}` → `409 season_closed`(Y 그대로, ⑦보다 먼저). Y에 `{"is_private": true}` → ⑦에 걸리지 않으면 `200`(본문 그대로), 걸리면 `409 last_visible_answer`(Y 그대로). X에 `{"is_private": true}` → `200`(바뀌는 것 없음). 주인이 S를 다시 열면 그다음 요청부터 X의 `{"body"}`, Y의 `{"body"}`가 `200`이다. 공개 전·공개 후 같다.
 - (#353) 보관한 질문의 답(Q-322b): 질문 Q를 주인이 보관한다. Q에 달린 A의 답에 `{"body"}`, `{"is_private": false}`, `{"body", "is_private": true}` → `409 question_archived`(답 그대로). `{"is_private": true}`만 → `200`(이미 나만 보는 답이어도 `200`). 주인이 Q를 다시 보이면 그다음 요청부터 `{"body"}`가 `200`이다. 다시 보관하면 다시 `409 question_archived`다.
 - (#353) 지운 질문의 답(Q-322b): 질문 Q를 주인이 지운다. Q에 달린 A의 답에 `{"body"}`, `{"is_private": true}`, `{"is_private": false}` → `409 question_deleted`(답 그대로). 그 답의 `DELETE` → `204`. 거절 뒤 다이어리(`GET /me/diary`)의 그 답 항목은 거절 전과 같다.
 
