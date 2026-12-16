@@ -551,7 +551,7 @@ KKKKKKK
 - 칸 너비는 안쪽 여백(좌우 `--pad` 20px)을 포함한 값이다. 로그인 `.col`과 같다(`max-width` 440, 900px 이상 480, `box-sizing: border-box`).
 - 휴대폰(360, 390, 430)은 칸 = 창이다. 지금 모양이 바뀌지 않는다. 이 규칙은 W > 440에서만 보인다.
 - 칸 높이는 창 높이 그대로다. 위아래 여백을 더하지 않는다.
-- 새 토큰 `--col-w`(`tokens.css`)를 제안한다. 값: `min(100vw, 440px)`, `@media (min-width: 900px)`에서 `480px`. 칸 안 `width: 100%`로 쓰는 쪽과 `position: fixed` 쪽이 같은 값을 읽는다. 고정 요소의 가로는 `left: max(0px, calc((100vw - var(--col-w)) / 2)); width: var(--col-w)`.
+- 새 변수 `--col-w`를 둔다(`web/src/lib/ui/global.css`의 `:root`. `tokens.css`는 시안 `a4-base.css`와 같아야 해서 넣지 않는다). 값: `min(100vw, 440px)`, `@media (min-width: 900px)`에서 `480px`. 칸 안 `width: 100%`로 쓰는 쪽과 `position: fixed` 쪽이 같은 값을 읽는다. 고정 요소의 가로는 `left: max(0px, calc((100vw - var(--col-w)) / 2)); width: var(--col-w)`.
 
 ### 칸 밖
 
@@ -562,7 +562,7 @@ KKKKKKK
 
 | 부품 | 규칙 |
 |---|---|
-| 화면 본문(머리·목록·카드) | 칸 안. `SeasonTab.svelte`의 `max-width: 480px`는 `--col-w`로 바꾼다 |
+| 화면 본문(머리·목록·카드) | 칸 안. `SeasonTab.svelte`는 `max-width: var(--col-w)` |
 | 아래 탭 막대(`TabBar`) | 가로 = 칸. 막대 바탕(`--tab-bg`)도 칸 너비까지만. 칸 밖은 `--bg` |
 | 아래 주 버튼 줄(`BottomAction`) | 가로 = 칸 |
 | 마당 장면(`Yard`, `RevealedYard`, `RevealStage`) | 장면 상자 = 칸. 배율 S·칸 크기·좌표는 창이 아니라 칸의 `clientWidth`로 정한다. 높이는 창 높이 |
@@ -601,7 +601,7 @@ KKKKKKK
 
 ### 구현 메모 (frontend-dev)
 
-- `web/src/lib/ui/tokens.css`에 `--col-w` 추가. `TabBar.svelte`, `BottomAction.svelte`, `Toast.svelte`, `ActionToast.svelte`, `sheet/Sheet.svelte`(`.sheet`; `.backdrop`은 그대로 `inset: 0`), `CodeEntry.svelte`, `answer/PaperWriter.svelte`, `answer/AnswerFlip.svelte`, `yard/Yard.svelte`, `yard/RevealedYard.svelte`, `yard/RevealStage.svelte`의 `position: fixed`가 `left: 0; right: 0` 또는 창 기준이면 칸 기준으로 바꾼다.
+- `web/src/lib/ui/global.css`에 `--col-w`·`--col-x` 추가. `TabBar.svelte`, `BottomAction.svelte`, `Toast.svelte`, `ActionToast.svelte`, `sheet/Sheet.svelte`(`.sheet`; `.backdrop`은 그대로 `inset: 0`), `CodeEntry.svelte`, `answer/PaperWriter.svelte`, `answer/AnswerFlip.svelte`, `yard/Yard.svelte`, `yard/RevealedYard.svelte`, `yard/RevealStage.svelte`의 `position: fixed`가 `left: 0; right: 0` 또는 창 기준이면 칸 기준으로 바꾼다.
 - 가장 쉬운 길: 라우트 최상위 래퍼(`+layout.svelte`)에서 `width: var(--col-w); margin-inline: auto`로 칸을 만들고, 고정 요소는 위 `left`/`width` 식을 쓴다. `transform`을 칸에 걸면 `position: fixed`가 칸 기준이 되어 편하지만, 시트 가림막이 칸에 갇히므로 쓰지 않는다.
 - 장면: `RevealStage.svelte` 78~79행과 188~189행이 `window.innerWidth`를 쓴다 → 장면 상자의 `clientWidth`로 바꾼다. `scale.ts`의 `pickScale`·`sceneGeom`은 너비를 인자로 받으므로 고치지 않는다. 넘기는 쪽만 칸 너비로 한다. `scene/watch.ts`는 이미 `clientWidth`를 본다.
 - 칸 밖 바탕: `html`/`body` 배경을 화면 `--bg`로 이어 칠한다.
