@@ -1,7 +1,7 @@
 // 남의 답 카드에서 한마디 쓰기·보기(#481 최소 범위).
 // 명세: docs/design/flows/07-after-reveal.md "한마디" 표("쓰는 곳", "여러 개", "길이")와 "최소 범위 [12/25] (#481)"
-// "쓰는 곳과 보이는 것"(남의 답 카드, 내가 쓴 한마디, 한마디 한 줄의 모양), docs/design/system.md 한마디 입력(높이 48)·8-2 키보드 속성,
-// 계약 contracts/comments.md(POST 요청 {"body"}, 성공 201 CommentItem, 순서 created_at 오름차순).
+// "쓰는 곳과 보이는 것"(남의 답 카드, 내가 쓴 한마디, 한마디 한 줄의 모양), 12-17 대표 결정(최신순, 쓰기 성공 = 맨 위·맨 위로 올림), docs/design/system.md 한마디 입력(높이 48)·8-2 키보드 속성,
+// 계약 contracts/comments.md(POST 요청 {"body"}, 성공 201 CommentItem, 순서 created_at 내림차순).
 import { expect, test } from "@playwright/test";
 import { ME, q, seoulDay } from "../flow-03/fake-api";
 import { toast } from "../flow-03/helpers";
@@ -21,7 +21,7 @@ import {
   meMark,
   sendButton,
 } from "./helpers";
-import { AT_EARLY_26, AT_LATE_25, C, othersOnGaram, withMineOnGaram } from "./scenarios";
+import { AT_EARLY_26, AT_LATE_25, C, manyOnGaram, othersOnGaram, withMineOnGaram } from "./scenarios";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -78,18 +78,28 @@ test.describe("comment input on someone else's answer card", () => {
 });
 
 test.describe("comment list on someone else's answer card", () => {
-  test("comments_show_in_written_order_with_nickname_body_and_seoul_date", async ({ page }) => {
+  test("comments_show_newest_first_with_nickname_body_and_seoul_date", async ({ page }) => {
     await installHanmadi(page, othersOnGaram());
     await openQuestionFlip(page, q(0), "가람");
     await expect(commentItems(page)).toHaveCount(2);
     const texts = await itemTexts(page);
-    // 쓴 순서: 하늘(12-25 23:59:59 서울) → 눈오리(12-26 00:00 서울). 넣은 순서는 거꾸로다
-    expect(texts[0]).toContain("하늘");
-    expect(texts[0]).toContain(C.skyOnGaram);
-    expect(texts[0]).toContain(seoulDay(AT_LATE_25));
-    expect(texts[1]).toContain("눈오리");
+    // 최신순(12-17): 눈오리(12-26 00:00 서울) → 하늘(12-25 23:59:59 서울). 넣은 순서는 쓴 순서다
+    expect(texts[0]).toContain("눈오리");
+    expect(texts[0]).toContain(C.duckOnGaram);
+    expect(texts[0]).toContain(seoulDay(AT_EARLY_26));
+    expect(texts[1]).toContain("하늘");
+    expect(texts[1]).toContain(C.skyOnGaram);
+    expect(texts[1]).toContain(seoulDay(AT_LATE_25));
+  });
+
+  test("my_comment_on_others_answer_is_placed_by_time_among_others_newest_first", async ({ page }) => {
+    await installHanmadi(page, withMineOnGaram());
+    await openQuestionFlip(page, q(0), "가람");
+    await expect(commentItems(page)).toHaveCount(3);
+    const texts = await itemTexts(page);
+    expect(texts[0]).toContain(C.meOnGaram);
     expect(texts[1]).toContain(C.duckOnGaram);
-    expect(texts[1]).toContain(seoulDay(AT_EARLY_26));
+    expect(texts[2]).toContain(C.skyOnGaram);
   });
 
   test("others_comments_on_others_answer_have_no_delete_or_hide", async ({ page }) => {
@@ -125,7 +135,7 @@ test.describe("comment list on someone else's answer card", () => {
 });
 
 test.describe("writing a comment", () => {
-  test("writing_appends_my_comment_at_the_end_clears_the_input_and_shows_the_toast", async ({ page }) => {
+  test("writing_puts_my_comment_at_the_top_clears_the_input_and_shows_the_toast", async ({ page }) => {
     const { comments } = await installHanmadi(page, othersOnGaram());
     await openQuestionFlip(page, q(0), "가람");
     await expect(commentItems(page)).toHaveCount(2);
@@ -134,14 +144,32 @@ test.describe("writing a comment", () => {
     await sendButton(page).click();
     await expect(toast(page, WROTE_TOAST)).toBeVisible();
     await expect(commentItems(page)).toHaveCount(3);
-    const last = commentItems(page).last();
-    await expect(last).toContainText(NEW_TEXT);
-    await expect(last).toContainText(meMark(ME));
+    const top = commentItems(page).first();
+    await expect(top).toContainText(NEW_TEXT);
+    await expect(top).toContainText(meMark(ME));
+    await expect(commentItems(page).last()).toContainText(C.skyOnGaram);
     await expect(input).toHaveValue("");
     const posts = comments.callsTo(POST_COMMENT);
     expect(posts).toHaveLength(1);
     expect(posts[0]?.path).toBe(`/answers/${comments.answerIdOf("가람", 0)}/comments`);
     expect((posts[0]?.body as { body?: unknown } | null)?.body).toBe(NEW_TEXT);
+  });
+
+  test("writing_after_scrolling_down_a_long_list_scrolls_the_list_back_to_the_new_comment_at_the_top", async ({
+    page,
+  }) => {
+    await installHanmadi(page, manyOnGaram());
+    await openQuestionFlip(page, q(0), "가람");
+    await expect(commentItems(page)).toHaveCount(14);
+    // 맨 아래(가장 오래된 것)까지 내린다. 맨 위 줄이 화면에서 벗어난다
+    await commentItems(page).last().scrollIntoViewIfNeeded();
+    await expect(commentItems(page).first()).not.toBeInViewport();
+    await commentInput(page, "가람").fill(NEW_TEXT);
+    await sendButton(page).click();
+    await expect(toast(page, WROTE_TOAST)).toBeVisible();
+    const top = commentItems(page).first();
+    await expect(top).toContainText(NEW_TEXT);
+    await expect(top).toBeInViewport();
   });
 
   test("first_comment_on_an_answer_without_comments_shows_up_in_the_list", async ({ page }) => {
@@ -172,10 +200,10 @@ test.describe("writing a comment", () => {
     await commentInput(page, "가람").fill(`   ${NEW_TEXT}   `);
     await sendButton(page).click();
     await expect(toast(page, WROTE_TOAST)).toBeVisible();
-    const last = commentItems(page).last();
-    await expect(last).toContainText(NEW_TEXT);
+    const top = commentItems(page).first();
+    await expect(top).toContainText(NEW_TEXT);
     // 서버가 앞뒤 공백을 뺀 글을 돌려준다. 화면은 받은 글을 보인다
-    const text = await last.innerText();
+    const text = await top.innerText();
     expect(text).not.toContain(`   ${NEW_TEXT}`);
   });
 });

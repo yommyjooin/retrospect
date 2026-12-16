@@ -13,8 +13,10 @@ export { escapeRe, exactly };
 export const placeholderFor = (nickname: string) => `${nickname}님에게 한마디`;
 /** 쓰기 토스트(flows 7 "쓰는 곳") */
 export const WROTE_TOAST = "한마디를 썼어요";
-/** 내 답 카드 빈 상태(flows 7 "내 답 카드") */
-export const MY_EMPTY_LINE = "내 답에 남은 한마디는 여기 모여요";
+/** 내 답 카드 입력 줄 자리표시(flows 7 "쓰는 곳", 12-17 planner 추천. content-writer 확인 #485에서 바뀔 수 있다: 이 상수 하나만 고친다) */
+export const MY_PLACEHOLDER = "내 답에 한마디";
+/** 12-16 판 내 답 카드 빈 상태 문장. 12-17에 뺐다(없어야 한다) */
+export const OLD_MY_EMPTY_LINE = "내 답에 남은 한마디는 여기 모여요";
 /** 숨긴 한마디 열기(flows 7 "숨긴 한마디 되돌리기") */
 export const SHOW_HIDDEN = "숨긴 한마디 보기";
 /** 불러오기 실패의 다시 시도(flows 7 Q7-19, 읽기 시트와 같은 이름) */
@@ -22,11 +24,14 @@ export const RETRY = "다시 시도하기";
 
 // ----- 넘겨보기 카드의 한마디 -----
 
-/** 입력 줄(어느 카드든): 자리표시가 "…님에게 한마디"인 입력칸 */
-export const anyCommentInput = (p: Page) => p.getByPlaceholder(/님에게 한마디$/);
-/** 이 사람 카드의 입력 줄 */
+/** 입력 줄(어느 카드든): 자리표시가 "…님에게 한마디"(남의 카드) 또는 MY_PLACEHOLDER(내 카드)인 입력칸 */
+export const anyCommentInput = (p: Page) =>
+  p.getByPlaceholder(new RegExp(`(님에게 한마디|^${escapeRe(MY_PLACEHOLDER)})$`));
+/** 이 사람 카드의 입력 줄(남의 답 카드) */
 export const commentInput = (p: Page, nickname: string) =>
   flipScreen(p).getByPlaceholder(placeholderFor(nickname), { exact: true });
+/** 내 답 카드의 입력 줄 */
+export const myCommentInput = (p: Page) => flipScreen(p).getByPlaceholder(MY_PLACEHOLDER, { exact: true });
 /** 입력 줄의 "쓰기" */
 export const sendButton = (p: Page) => flipScreen(p).getByRole("button", { name: "쓰기", exact: true });
 
@@ -35,6 +40,11 @@ export const commentList = (p: Page) => flipScreen(p).getByRole("list", { name: 
 /** 어디서든 한마디 목록(없음 검사용) */
 export const anyCommentList = (p: Page) => p.getByRole("list", { name: "한마디", exact: true });
 export const commentItems = (p: Page) => commentList(p).getByRole("listitem");
+/** 숨긴 한마디 보기를 펼친 뒤 "다시 보이기"가 있는 줄(위에서 아래로) */
+export const hiddenItems = (p: Page) =>
+  flipScreen(p)
+    .getByRole("listitem")
+    .filter({ has: p.getByRole("button", { name: /다시 보이기/ }) });
 /** 목록에서 이 글이 든 한마디 */
 export const commentItem = (p: Page, body: string) => commentItems(p).filter({ hasText: body });
 /** 넘겨보기 화면 어디서든 이 글이 든 한마디 줄(숨긴 한마디 보기 안 포함) */

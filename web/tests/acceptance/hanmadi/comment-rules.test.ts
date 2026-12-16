@@ -1,4 +1,4 @@
-// comment-rules.ts와 한마디 가짜 API(fake-comments.ts)가 계약(contracts/comments.md)대로 답하는지 본다.
+// comment-rules.ts와 한마디 가짜 API(fake-comments.ts)가 계약(contracts/comments.md, 12-17 동작 변경 포함)대로 답하는지 본다.
 // 이 검사가 틀리면 e2e의 기대도 틀린다. 브라우저 없이 Vitest(Node)에서 돈다. 성질은 fast-check로 많은 입력에 대해 본다.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import { FakeApi, ME, q, seedsWithoutMe, type Call } from "../flow-03/fake-api";
 import {
   COMMENT_LIMIT,
   COMMENT_MAX,
+  canToggleHidden,
   cleanCommentBody,
   commentsFor,
   countLeaks,
@@ -23,7 +24,17 @@ import {
   commentRouteKey,
   type CommentItem,
 } from "./fake-comments";
-import { C, GARAM_Q0, MY_Q0, myLimitOnGaram, onMyAnswer, othersOnGaram, withMineOnGaram } from "./scenarios";
+import {
+  C,
+  GARAM_Q0,
+  MY_Q0,
+  myLimitOnGaram,
+  myLimitOnMyAnswer,
+  onMyAnswer,
+  othersOnGaram,
+  withMineOnGaram,
+  withMineOnMyAnswer,
+} from "./scenarios";
 
 const ORIGIN = "http://localhost:4173";
 
@@ -132,7 +143,7 @@ describe("who sees which comment", () => {
     );
   });
 
-  it("comments_are_sorted_by_created_at_then_id", () => {
+  it("comments_are_sorted_newest_first_then_id_descending", () => {
     fc.assert(
       fc.property(fc.array(commentArb, { maxLength: 20 }), (xs) => {
         const s = sortComments(xs);
@@ -140,8 +151,16 @@ describe("who sees which comment", () => {
           const a = s[i - 1] as StoredComment;
           const b = s[i] as StoredComment;
           const d = Date.parse(a.createdAt) - Date.parse(b.createdAt);
-          expect(d < 0 || (d === 0 && a.id <= b.id)).toBe(true);
+          expect(d > 0 || (d === 0 && a.id >= b.id)).toBe(true);
         }
+      }),
+    );
+  });
+
+  it("only_the_answer_owner_may_hide_and_never_their_own_comment", () => {
+    fc.assert(
+      fc.property(commentArb, fc.constantFrom(...NAMES), (c, viewer) => {
+        expect(canToggleHidden(viewer, "가람", c)).toBe(viewer === "가람" && c.by !== "가람");
       }),
     );
   });
@@ -191,11 +210,11 @@ describe("fake comments api follows the contract", () => {
     }
   });
 
-  it("list_is_in_written_order_and_marks_mine", () => {
+  it("list_is_newest_first_and_marks_mine", () => {
     const fake = new FakeComments(new FakeApi(), withMineOnGaram());
     const xs = items(fake, fake.answerIdOf("가람", 0));
-    expect(xs.map((x) => x.body)).toEqual([C.skyOnGaram, C.duckOnGaram, C.meOnGaram]);
-    expect(xs.map((x) => x.is_mine)).toEqual([false, false, true]);
+    expect(xs.map((x) => x.body)).toEqual([C.meOnGaram, C.duckOnGaram, C.skyOnGaram]);
+    expect(xs.map((x) => x.is_mine)).toEqual([true, false, false]);
     expect(xs.every((x) => x.is_hidden === null)).toBe(true);
   });
 
@@ -216,7 +235,7 @@ describe("fake comments api follows the contract", () => {
     expect(made.body).toBe("고마워요");
     expect(made.is_mine).toBe(true);
     expect(made.is_hidden).toBeNull();
-    expect(items(fake, id).at(-1)?.body).toBe("고마워요");
+    expect(items(fake, id)[0]?.body).toBe("고마워요");
   });
 
   it("post_body_errors", () => {
@@ -229,9 +248,45 @@ describe("fake comments api follows the contract", () => {
     expect(post(fake, id, { body: "가".repeat(COMMENT_MAX) }).status).toBe(201);
   });
 
-  it("post_on_own_answer_is_409_own_answer", () => {
-    const fake = new FakeComments(new FakeApi(), []);
-    expect(post(fake, fake.answerIdOf(ME, 0), { body: "나에게" }).body).toEqual({ error: "own_answer" });
+  it("post_on_own_answer_is_201_with_is_hidden_false_and_comes_first", () => {
+    const fake = new FakeComments(new FakeApi(), onMyAnswer());
+    const id = fake.answerIdOf(ME, 0);
+    const r = post(fake, id, { body: "나에게" });
+    expect(r.status).toBe(201);
+    const made = r.body as CommentItem;
+    expect(made.is_mine).toBe(true);
+    expect(made.is_hidden).toBe(false);
+    const xs = items(fake, id);
+    expect(xs[0]?.body).toBe("나에게");
+    expect(xs[0]?.is_hidden).toBe(false);
+  });
+
+  it("no_response_is_ever_own_answer", () => {
+    const fake = new FakeComments(new FakeApi(), myLimitOnMyAnswer());
+    for (const body of [{ body: "가" }, { body: "" }, {}]) {
+      expect(post(fake, fake.answerIdOf(ME, 0), body).body).not.toEqual({ error: "own_answer" });
+    }
+  });
+
+  it("comment_on_my_private_answer_is_201_and_seen_only_by_me", () => {
+    const api = new FakeApi();
+    const fake = new FakeComments(api, onMyAnswer());
+    api.makePrivate(ME, q(0));
+    const id = fake.answerIdOf(ME, 0);
+    expect(post(fake, id, { body: "나만 보는 답에 나만" }).status).toBe(201);
+    expect(items(fake, id).map((x) => x.body)).toContain("나만 보는 답에 나만");
+    // 다른 계정(가람이 보는 계정)에게는 그 답이 없는 답과 같다: 털실이 자기 나만 보는 답에 쓴 한마디는 가람에게 가지 않는다
+    const garamApi = new FakeApi({ nickname: "가람" });
+    const garamView = new FakeComments(garamApi, withMineOnMyAnswer());
+    garamApi.makePrivate(ME, q(0));
+    const tId = garamView.answerIdOf(ME, 0);
+    expect(garamView.defaultReply(call("GET", `/answers/${tId}/comments`)).status).toBe(404);
+    expect(post(garamView, tId, { body: "몰래" }).status).toBe(404);
+  });
+
+  it("my_own_comments_on_my_answer_count_toward_the_limit", () => {
+    const fake = new FakeComments(new FakeApi(), myLimitOnMyAnswer());
+    expect(post(fake, fake.answerIdOf(ME, 0), { body: "하나 더" })).toEqual({ status: 409, body: { error: "comment_limit" } });
   });
 
   it("limit_is_twenty_per_account_per_answer_and_deleting_one_frees_a_slot", () => {
@@ -312,6 +367,14 @@ describe("fake comments api follows the contract", () => {
     expect(fake.defaultReply(call("PATCH", `/comments/${myOnGaram.id}`, { is_hidden: true })).status).toBe(404);
     expect(fake.defaultReply(call("PATCH", `/comments/${onMine.id}`, { is_hidden: "yes" })).status).toBe(400);
     expect(fake.defaultReply(call("PATCH", `/comments/${onMine.id}`, {})).status).toBe(400);
+  });
+
+  it("patch_on_my_own_comment_on_my_answer_is_404", () => {
+    const fake = new FakeComments(new FakeApi(), withMineOnMyAnswer());
+    const own = fake.comments.find((c) => c.body === C.meOnMe) as StoredComment;
+    expect(fake.defaultReply(call("PATCH", `/comments/${own.id}`, { is_hidden: true })).status).toBe(404);
+    expect(own.isHidden).toBe(false);
+    expect(fake.defaultReply(call("DELETE", `/comments/${own.id}`)).status).toBe(204);
   });
 
   it("state_changing_request_without_web_headers_is_403", () => {

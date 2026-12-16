@@ -1,10 +1,10 @@
 // 한마디 쓰기 거절·실패와 불러오기 실패(#481 최소 범위).
 // 명세: docs/design/flows/07-after-reveal.md 한마디 경계 표("쓰는 중 그 답이 나만 보기가 됨·질문이 보관·지워짐",
 // "쓰는 중 그 답을 쓴 사람이 답을 지움", "한마디 쓰기 서버 실패·네트워크 끊김"), 읽기 시트 Q7-19(불러오지 못함 → 한 줄 + "다시 시도하기"),
-// 계약 contracts/comments.md(POST 404 not_found, 409 comment_limit, GET 실패).
+// 계약 contracts/comments.md(POST 404 not_found, 409 comment_limit, GET 실패). 12-17: 내 답에 쓰기도 같은 거절·상한("쓰기 거절 × 답 상태가 바뀜" 12-17판).
 // 거절 안내 문구는 명세에 "류"로만 있다(content-writer 미정). 테스트는 글을 단정하지 않고 알림(role=status·alert)이 뜨는지만 본다.
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { q } from "../flow-03/fake-api";
+import { ME, q } from "../flow-03/fake-api";
 import { toast } from "../flow-03/helpers";
 import { flipScreen, openQuestionFlip } from "../flow-03-flip/helpers";
 import { GET_COMMENTS, POST_COMMENT } from "./fake-comments";
@@ -15,10 +15,11 @@ import {
   commentItem,
   commentItems,
   installHanmadi,
+  myCommentInput,
   sendButton,
   waitForNotice,
 } from "./helpers";
-import { C, myLimitOnGaram, othersOnGaram } from "./scenarios";
+import { C, myLimitOnGaram, myLimitOnMyAnswer, onMyAnswer, othersOnGaram } from "./scenarios";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -99,6 +100,69 @@ test.describe("server refuses the comment", () => {
   });
 });
 
+test.describe("server refuses a comment on my own answer (12-17)", () => {
+  test("my_answer_deleted_while_writing_shows_a_notice_and_keeps_the_draft", async ({ page }) => {
+    const { api, comments } = await installHanmadi(page, onMyAnswer());
+    await openQuestionFlip(page, q(0), ME);
+    await myCommentInput(page).fill(DRAFT);
+    // 다른 기기에서 내 답을 다이어리에서 지웠다 → 서버 404 not_found
+    const i = api.answers.findIndex((a) => a.by === ME && a.question_id === q(0).id);
+    api.answers.splice(i, 1);
+    await sendButton(page).click();
+    await waitForNotice(page);
+    expect(comments.callsTo(POST_COMMENT)).toHaveLength(1);
+    await expect(myCommentInput(page)).toHaveValue(DRAFT);
+    await expect(toast(page, WROTE_TOAST)).toHaveCount(0);
+    await expect(commentItem(page, DRAFT)).toHaveCount(0);
+  });
+
+  test("my_answer_question_archived_while_writing_shows_a_notice_and_keeps_the_draft", async ({ page }) => {
+    // 시즌 주인이 질문을 보관했다. 흐름 03 가짜에는 보관이 없어 계약의 응답(404 not_found)을 그대로 준다
+    const { comments } = await installHanmadi(page, onMyAnswer());
+    comments.on(POST_COMMENT, () => ({ status: 404, body: { error: "not_found" } }));
+    await openQuestionFlip(page, q(0), ME);
+    await myCommentInput(page).fill(DRAFT);
+    await sendButton(page).click();
+    await waitForNotice(page);
+    await expect(myCommentInput(page)).toHaveValue(DRAFT);
+    await expect(toast(page, WROTE_TOAST)).toHaveCount(0);
+  });
+
+  test("my_answer_comment_limit_shows_a_notice_without_numbers_and_keeps_the_draft", async ({ page }) => {
+    const { comments } = await installHanmadi(page, myLimitOnMyAnswer());
+    await openQuestionFlip(page, q(0), ME);
+    await myCommentInput(page).fill(DRAFT);
+    await sendButton(page).click();
+    const notices = await waitForNotice(page);
+    for (const t of notices) expect(t).not.toMatch(/\d/);
+    expect(comments.callsTo(POST_COMMENT)).toHaveLength(1);
+    await expect(myCommentInput(page)).toHaveValue(DRAFT);
+    await expect(toast(page, WROTE_TOAST)).toHaveCount(0);
+  });
+
+  test("my_answer_made_private_on_another_device_while_writing_is_not_refused", async ({ page }) => {
+    const { api } = await installHanmadi(page, onMyAnswer());
+    await openQuestionFlip(page, q(0), ME);
+    await myCommentInput(page).fill(DRAFT);
+    api.makePrivate(ME, q(0));
+    await sendButton(page).click();
+    await expect(toast(page, WROTE_TOAST)).toBeVisible();
+    await expect(commentItems(page).first()).toContainText(DRAFT);
+    await expect(myCommentInput(page)).toHaveValue("");
+  });
+
+  test("write_server_error_on_my_answer_shows_an_error_line_above_the_input_and_keeps_the_draft", async ({ page }) => {
+    const { comments } = await installHanmadi(page, onMyAnswer());
+    comments.on(POST_COMMENT, () => ({ status: 500, body: { error: "unavailable" } }));
+    await openQuestionFlip(page, q(0), ME);
+    const input = myCommentInput(page);
+    await input.fill(DRAFT);
+    await sendButton(page).click();
+    await expectErrorLineAbove(page, input);
+    await expect(input).toHaveValue(DRAFT);
+  });
+});
+
 test.describe("server or network failure while writing", () => {
   for (const [id, fail] of [
     ["server_error", { status: 500, body: { error: "unavailable" } }],
@@ -131,7 +195,7 @@ test.describe("server or network failure while writing", () => {
     await expect(sendButton(page)).toBeEnabled();
     await sendButton(page).click();
     await expect(toast(page, WROTE_TOAST)).toBeVisible();
-    await expect(commentItems(page).last()).toContainText(DRAFT);
+    await expect(commentItems(page).first()).toContainText(DRAFT);
     await expect(input).toHaveValue("");
     expect(comments.callsTo(POST_COMMENT)).toHaveLength(2);
     expect(comments.comments.filter((c) => c.body === DRAFT)).toHaveLength(1);

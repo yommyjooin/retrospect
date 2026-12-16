@@ -1,5 +1,5 @@
 // 한마디 가짜 API(이슈 #481). 흐름 03 ①의 가짜(../flow-03/fake-api.ts)는 그대로 두고, 그 위에 한마디 경로 네 개만 더 받는다.
-// 계약: docs/architecture/contracts/comments.md (GET·POST /answers/{answer_id}/comments, DELETE·PATCH /comments/{comment_id}).
+// 계약: docs/architecture/contracts/comments.md (GET·POST /answers/{answer_id}/comments, DELETE·PATCH /comments/{comment_id}), 12-17 동작 변경(내 답에 쓰기, 최신순) 반영.
 // 답·시즌·보는 계정의 상태는 흐름 03 가짜(FakeApi)에서 읽는다. 그래서 api.makePrivate(...)처럼 다른 기기에서 한 일도 그대로 판정된다.
 // MSW에 기대지 않는다: page.route로 브라우저의 실제 fetch를 가로챈다. installApi 뒤에 부르면 이 경로만 여기서 받는다
 // (Playwright는 나중에 등록한 route를 먼저 부르고, 이 가짜는 한마디가 아닌 요청을 route.fallback()으로 흐름 03 가짜에 넘긴다).
@@ -8,6 +8,7 @@ import type { Page, Route } from "@playwright/test";
 import { isWebRequest } from "../flow-01/fake-api";
 import { API_ORIGIN, REVEAL_QUESTION, q, type Call, type FakeApi, type Icon, type Reply } from "../flow-03/fake-api";
 import {
+  canToggleHidden,
   cleanCommentBody,
   commentsFor,
   isHiddenFor,
@@ -183,9 +184,9 @@ export class FakeComments {
     const r = this.openAnswer(call);
     if ("reply" in r) return r.reply;
     const a = r.answer;
-    // 5 혼자 시즌: 흐름 03 시즌은 함께 시즌이라 걸리지 않는다
-    if (this.api.isMine(a)) return { status: 409, body: { error: "own_answer" } };
-    if (a.is_private) return notFound;
+    // 5 혼자 시즌: 흐름 03 시즌은 함께 시즌이라 걸리지 않는다. 6 own_answer는 12-17에 없앴다(내 답에도 쓴다)
+    // 7: 남의 나만 보는 답은 404. 내 나만 보는 답에는 쓴다(그 한마디는 답 주인만 받는다)
+    if (!this.api.isMine(a) && a.is_private) return notFound;
     if (this.api.nickname === null) return { status: 409, body: { error: "nickname_required" } };
     const b = call.body;
     if (b === null || typeof b !== "object" || Array.isArray(b) || !Object.hasOwn(b, "body")) {
@@ -218,7 +219,8 @@ export class FakeComments {
     const id = decodeURIComponent(call.path.split("/")[2] ?? "");
     const c = this.comments.find((x) => x.id === id);
     const a = c ? this.api.answers.find((x) => x.id === c.answerId) : undefined;
-    if (!c || !a || !this.api.isMine(a)) return notFound;
+    // 답 주인이 아니거나, 답 주인이 자기 답에 쓴 한마디면 404(12-17 뒤 PM 판단)
+    if (!c || !a || !this.api.isMine(a) || !canToggleHidden(this.viewer(), a.by, c)) return notFound;
     const b = call.body;
     if (b === null || typeof b !== "object" || Array.isArray(b)) return { status: 400, body: { error: "invalid_body" } };
     const v = (b as Record<string, unknown>)["is_hidden"];

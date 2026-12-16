@@ -3,7 +3,7 @@
 
 /** 앞뒤 공백을 뺀 글의 최대 글자 수(계약 "경계와 오류") */
 export const COMMENT_MAX = 200;
-/** 한 계정이 한 답에 쓸 수 있는 한마디 수(❓Q7-481b 기본값 B) */
+/** 한 계정이 한 답에 쓸 수 있는 한마디 수(❓Q7-481b 기본값 B). 자기 답에 쓴 것도 든다(12-17) */
 export const COMMENT_LIMIT = 20;
 
 /** 가짜 API가 들고 있는 한마디 한 행(계약 "데이터"의 `comments` 표) */
@@ -37,12 +37,12 @@ export function cleanCommentBody(raw: unknown): string | null {
   return s;
 }
 
-/** 순서: created_at 오름차순, 같으면 id 오름차순(계약 GET 성공) */
+/** 순서: 최신순. created_at 내림차순, 같으면 id 내림차순(계약 GET 성공, 12-17 대표 "최신순으로 정렬-인스타처럼") */
 export function sortComments<T extends { createdAt: string; id: string }>(xs: readonly T[]): T[] {
   return [...xs].sort((a, b) => {
-    const d = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    const d = Date.parse(b.createdAt) - Date.parse(a.createdAt);
     if (d !== 0) return d;
-    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+    return a.id < b.id ? 1 : a.id > b.id ? -1 : 0;
   });
 }
 
@@ -59,9 +59,14 @@ export function commentsFor(viewer: string, answerOwner: string, xs: readonly St
   return sortComments(xs.filter((c) => shownTo(viewer, answerOwner, c)));
 }
 
-/** `is_hidden`: 답 주인에게만 true/false, 그 밖(쓴 계정 포함)에게는 null */
+/** `is_hidden`: 답 주인에게만 true/false, 그 밖(답 주인이 아닌 쓴 계정 포함)에게는 null. 답 주인이 자기 답에 쓴 것은 늘 false(숨기지 못한다) */
 export function isHiddenFor(viewer: string, answerOwner: string, c: StoredComment): boolean | null {
   return viewer === answerOwner ? c.isHidden : null;
+}
+
+/** 숨기기·다시 보이기를 받나(계약 PATCH): 보는 계정이 답 주인이고, 그 한마디를 답 주인 자신이 쓰지 않았다 */
+export function canToggleHidden(viewer: string, answerOwner: string, c: StoredComment): boolean {
+  return viewer === answerOwner && c.by !== answerOwner;
 }
 
 /** 이 계정이 이 답에 더 쓸 수 있나(숨긴 것 포함, 다른 계정·다른 답은 세지 않는다) */
