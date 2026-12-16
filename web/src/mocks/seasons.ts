@@ -19,7 +19,7 @@
 // - 지운 질문은 응답에 나오지 않지만 position 자리를 지킨다(계약 #295 position 불변식). (#294)
 // - 내 시즌 M1NE-AAAA: 공개 전, 남의 답 없음(맨 아래 시즌 지우기). (#171)
 // - 내 시즌 M1NE-BBBB: 공개 전, 남의 답 있음(시즌 닫기, "누가" 값만). (#171)
-// - 내 시즌 M1NE-CCCC: 공개 후(공개일·공개일 질문·"누가" 값만, 질문은 보관·지우기만). (#171)
+// - 내 시즌 M1NE-CCCC "공개한 크리스마스": 공개 후(공개일·공개일 질문·"누가" 값만, 질문은 보관·지우기만). (#171)
 // - 내 시즌 M1NE-DDDD: 닫힌 시즌, 공개 전(다시 열기). (#171)
 // - 내 시즌 M1NE-EEEE: 혼자 시즌(GET /invites는 404, 마당은 GET /seasons로 찾음). (#171)
 // - 내 시즌 M1NE-FFFF: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 others_answered). (#171)
@@ -86,7 +86,8 @@ export async function seasonGate(code: string): Promise<Response | null> {
 		await delay(2500);
 		return null;
 	}
-	return c === SEASON_CODE ? null : err(404, 'not_found');
+	// 내 시즌(M1NE-*)도 답 목록·남기기 경로가 열린다. 혼자 시즌도 마당을 본다. (#463)
+	return c === SEASON_CODE || byCode(code) ? null : err(404, 'not_found');
 }
 
 /** 함께한 사람: 보이는 답(나만 보는 답이 아닌 답)이 하나 이상. 공개 전후 같다(#420) */
@@ -199,7 +200,7 @@ function seasonsOfMine(): Owned[] {
 			others: true
 		}),
 		owned('M1NE-CCCC', {
-			title: '지난 크리스마스',
+			title: '공개한 크리스마스', // 모의: 공개 뒤 14일 전이라 단계는 revealed, 이름이 지난 시즌처럼 읽히지 않게 한다. (#463)
 			revealIn: -2 * DAY,
 			others: true
 		}),

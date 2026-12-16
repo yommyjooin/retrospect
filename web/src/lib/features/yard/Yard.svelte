@@ -13,13 +13,15 @@
   - 없는 것: 인원수, 답 개수.
 -->
 <script lang="ts">
-	import { onMount, untrack, type Snippet } from 'svelte';
+	import { onMount, tick, untrack, type Snippet } from 'svelte';
 	import { cssY, sceneHitBoxes, ME_TAG } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import { revealDay, type InviteSeason, type SeasonParticipant } from '#lib/features/season/index.js';
 	import type { EntryBubble } from './bubbles';
 	import { messages } from './messages';
 	import { nextPick, SPARKLE_MS } from './sparkle';
+	import Tour from './Tour.svelte';
+	import { beforeSteps, pickTarget, type Target } from './tour';
 	import YardTop from './YardTop.svelte';
 
 	type Props = {
@@ -39,6 +41,10 @@
 		meSparkle?: number;
 		/** 들어올 때 새 답 반짝임 한 번(sparkle.ts showsNewAnswerSparkle) */
 		newAnswers?: boolean;
+		/** 둘러보기가 떠 있다(#462, flows 2절). 시작·표시 적기는 부르는 쪽이 한다. 떠 있는 동안 첫 진입 안내·초대 말풍선은 없다 */
+		tour?: boolean;
+		/** 둘러보기가 끝났다. focusTree: 포커스를 트리로 */
+		ontourend?: (focusTree: boolean) => void;
 		/** 머리를 바꿔 끼운다(시즌 주인 머리 OwnerHead, #171). 없으면 기본 머리 */
 		head?: Snippet;
 	};
@@ -55,6 +61,8 @@
 		focus = null,
 		meSparkle = 0,
 		newAnswers = false,
+		tour = false,
+		ontourend = () => {},
 		head
 	}: Props = $props();
 
@@ -152,6 +160,41 @@
 	let bubbleHeight = $state(0);
 	let personBubbleWidth = $state(0);
 
+	// --- 둘러보기(#462): 트리 → 눈길 위 사람 → 공개일 칩 ---
+	let yardEl = $state<HTMLElement>();
+	let chip = $state<{ cx: number; bottom: number } | null>(null);
+	function measureChip() {
+		const el = yardEl?.querySelector('.chip');
+		const host = yardEl?.getBoundingClientRect();
+		if (!el || !host) return;
+		const r = el.getBoundingClientRect();
+		chip = { cx: r.left - host.left + r.width / 2, bottom: r.bottom - host.top };
+	}
+	$effect(() => {
+		if (!tour) return;
+		void tick().then(measureChip);
+		window.addEventListener('resize', measureChip);
+		return () => window.removeEventListener('resize', measureChip);
+	});
+
+	function tourSteps(g: SceneGeom) {
+		const boxes = sceneHitBoxes(input, g);
+		const treeBox = boxes.find((b) => b.id === 'tree');
+		if (!treeBox || !chip) return [];
+		const targets: Target[] = [];
+		for (const p of input.people) {
+			const b = boxes.find((x) => x.id === `seat:${p.seat}`);
+			if (b) targets.push({ id: b.id, cx: b.left + b.width / 2, top: b.top - (p.isMe ? ME_TAG : 0), bottom: b.top + b.height, isMe: p.isMe });
+		}
+		const target = pickTarget(targets, g.width / 2);
+		const who = target ? input.people.find((p) => `seat:${p.seat}` === target.id) : undefined;
+		return beforeSteps({
+			tree: treeBox,
+			person: target ? { cx: target.cx, top: target.top, named: who?.nickname !== undefined } : null,
+			chip
+		});
+	}
+
 	/** 말풍선 자리(flow-01-entry.md "초대 말풍선 자리" placeBubble): 가운데 = 장면 46칸, 위 한계 max(Y(22), 96), 아래 한계 Y(68) − 8 − 높이 */
 	function bubbleTop(g: SceneGeom, h: number): number {
 		const lo = Math.max(cssY(g, 22), 56 + 40);
@@ -196,7 +239,7 @@
 	});
 </script>
 
-<div class="yard theme-night surface-theme">
+<div class="yard theme-night surface-theme" bind:this={yardEl}>
 	<Scene {input} {onTree} {onPerson}>
 		{#snippet overlay(g: SceneGeom)}
 			{#each flashes as f (f.id)}
@@ -207,6 +250,10 @@
 					>
 				{/if}
 			{/each}
+			{#if tour}
+				{@const steps = tourSteps(g)}
+				{#if steps.length > 0}<Tour {steps} width={g.width} onend={ontourend} />{/if}
+			{/if}
 			{#if bubble !== null}
 				<div
 					class="bubble center surface-paper"

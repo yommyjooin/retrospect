@@ -629,6 +629,8 @@
 				{nowMs}
 				min={revealRange.min}
 				max={revealRange.max}
+				minAt={nowMs + HOUR_MS}
+				maxAt={nowMs + 365 * DAY_MS}
 				{error}
 				onchange={() => (error = '')}
 			/>
@@ -644,6 +646,8 @@
 				{nowMs}
 				min={transitionRange.min}
 				max={transitionRange.max}
+				minAt={Math.max(Date.parse(s.revealAt) + DAY_MS, nowMs + HOUR_MS)}
+				maxAt={Date.parse(s.revealAt) + 90 * DAY_MS}
 				{error}
 				onchange={() => (error = '')}
 			/>

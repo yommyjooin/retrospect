@@ -174,3 +174,16 @@ export const manageMessages = {
 	/** 서버 거절 그 밖 */
 	refused: '지금은 바꿀 수 없어요. 화면을 다시 열어 주세요.'
 } as const;
+
+/** 컴퓨터 달력·시각 목록(#461, 시안 pc-picker-more-1216). 이름은 flows 10 "접근성" */
+export const pickerMessages = {
+	calendarName: '날짜',
+	timeListName: '시각',
+	prevMonth: '이전 달',
+	nextMonth: '다음 달',
+	today: '오늘',
+	monthTitle: (year: number, month: number) => `${year}년 ${month}월`,
+	/** 날짜 칸 이름: "12월 25일 금요일", 오늘이면 ", 오늘" */
+	dayName: (label: string, today: boolean) => (today ? `${label}, 오늘` : label),
+	weekdays: ['일', '월', '화', '수', '목', '금', '토']
+} as const;

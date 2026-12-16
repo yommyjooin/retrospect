@@ -216,6 +216,21 @@ input,textarea{font-family:inherit}
 .yintro{position:absolute;left:20px;top:0;z-index:6;width:max-content;max-width:min(280px,calc(100% - 40px));transform:translateY(6px);background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:10px 16px;font:var(--t-body);text-align:left;word-break:keep-all;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility 0s .25s}
 .yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
+/* #462 둘러보기 말풍선 (12-16): 덮개 없음. 글 전체가 넘기기 버튼(48 이상), 아래 줄 오른쪽 글자 버튼 "건너뛰기"(마지막에는 없음). 꼬리는 가리키는 것 쪽 */
+.tbub{position:absolute;z-index:7;width:max-content;max-width:min(240px,calc(100% - 32px));background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:0;text-align:left;word-break:keep-all;animation:tbin .18s ease-out}
+@keyframes tbin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.tbub .ttext{padding:12px 16px 10px;font:var(--t-body);margin:0}
+.tbub .tfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 8px 4px}
+.tbub .tfoot.one{justify-content:flex-end}
+.tbub .tnext{min-height:48px;min-width:48px;padding:0 16px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);color:var(--ink);font:var(--t-button-s);cursor:pointer;margin-left:auto}
+.tbub .tskip{min-height:48px;min-width:48px;padding:0 8px;background:none;border:0;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tbub .tnext:focus,.tbub .tskip:focus{outline:none}.tbub .tnext:focus-visible,.tbub .tskip:focus-visible{outline:3px dashed var(--link);outline-offset:-3px}
+.tbub::after{content:"";position:absolute;width:12px;height:12px;background:var(--paper);transform:rotate(45deg)}
+.tbub.t-d::after{left:var(--tail-x,24px);bottom:-8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.tbub.t-u::after{left:var(--tail-x,24px);top:-8px;border-left:2px solid var(--ink);border-top:2px solid var(--ink)}
+.tbub.t-l::after{left:-8px;top:var(--tail-y,24px);border-left:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.tbub.t-r::after{right:-8px;top:var(--tail-y,24px);border-right:2px solid var(--ink);border-top:2px solid var(--ink)}
+@media (prefers-reduced-motion:reduce){.tbub{animation:none}}
 .sheet.sizable{padding-top:25px;transition:transform .2s ease-out,top .25s ease-out}
 .sheet.sizable.full{top:0}
 .sheet.sizable.dragging{transition:none}
@@ -1502,6 +1517,8 @@ function App(phone,cfg){
  /* ----- 누르기·입력 ----- */
  function onClick(e){var b=e.target.closest("[data-act]");if(!b||!phone.contains(b))return;var a=b.dataset.act,L=topLayer();
   switch(a){
+   case "tour-next":tourNext();break;
+   case "tour-skip":endTour();break;
    case "out":case "tab":if(a==="tab"&&b.dataset.v==="시즌")break;toast("이 시안 범위 밖이에요");break;
    case "manage":toast("시즌 관리(흐름 10) · 이 시안 범위 밖");break;
    case "invite":toast("기기의 공유 창이 열려요 · 시안 범위 밖");break;
@@ -1542,16 +1559,43 @@ function App(phone,cfg){
   var L=topLayer();
   if((e.key==="ArrowLeft"||e.key==="ArrowRight")&&L&&L.data&&L.data.seq&&!/INPUT|TEXTAREA/.test(t.tagName)){step(L,e.key==="ArrowRight"?1:-1);e.preventDefault();return;}
   if(e.key==="Escape"&&LAYERS.length){if(L.data&&L.data.seq)flipBack();else if(!(L.data&&L.data.reveal))closeTop();e.preventDefault();}}
- function onDown(e){if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
+ var SWALLOW=false;
+ function swallow(e){if(!SWALLOW)return;SWALLOW=false;e.stopPropagation();e.preventDefault();}
+ function onDown(e){if(TOUR&&!e.target.closest(".tbub,.tabs,.yhead .ibtn")&&base.contains(e.target)){if(TOUR.i>=TOUR.steps.length-1){endTour();return;}SWALLOW=true;tourNext();return;}if(TOUR&&e.target.closest(".tabs,.yhead .ibtn"))endTour();if(INTRO_T!==null&&base.contains(e.target))hideIntro();}
  function destroy(){S.timers.forEach(clearTimeout);clearTimeout(tt);clearTimeout(INTRO_T);}
  function relayout(){if(S.baseKind==="yard"&&!LAYERS.length)renderYard();}
  function start(){closeAll(true);hideToast();renderYard();if(wantsReveal())openReveal();else enterYard();}
 
+ /* ===== #462 둘러보기 말풍선 (flows 2절 "둘러보기 말풍선"). 시안용: 글은 자리 표시(content-writer가 쓰는 중). 덮개 없음 ===== */
+ var TOUR=null;
+ var TXT_TOUR={tree:canRead()?"트리를 누르면 모두의 답을 볼 수 있어요":"트리를 누르고 하나 남기면 모두의 답이 열려요"};
+ function tourPerson(){var box=base.querySelector(".yard.full");if(!box)return null;var br=box.getBoundingClientRect(),cx=br.width/2,best=null,bd=1e9;
+  [].forEach.call(box.querySelectorAll(".orn2,.pp"),function(b){if(b.querySelector(".me,.metag"))return;var r=b.getBoundingClientRect(),d=Math.abs((r.left+r.right)/2-br.left-cx);if(d<bd){bd=d;best=b;}});return best;}
+ function tourSteps(){var st=["tree"];if(tourPerson())st.push("person");return st;}
+ function relRect(el,par){var a=el.getBoundingClientRect(),b=par.getBoundingClientRect();return {l:a.left-b.left,t:a.top-b.top,r:a.right-b.left,b:a.bottom-b.top,w:a.width,h:a.height};}
+ function hideTour(){var o=base.querySelector(".tbub");if(o)o.remove();}
+ function endTour(){hideTour();TOUR=null;}
+ function showTour(i){hideIntro();hideTour();var ym=base.querySelector(".ymain");if(!ym||!TOUR)return;TOUR.i=i;var kind=TOUR.steps[i],last=i===TOUR.steps.length-1,BW=ym.clientWidth||390;
+  var txt=kind==="person"?(canRead()?"얼굴을 누르면 그 사람의 답이 보여요":"답을 하나 남기면 누구인지 보여요"):TXT_TOUR[kind];
+  var b=document.createElement("div");b.className="tbub";b.setAttribute("role","group");b.setAttribute("aria-live","polite");b.setAttribute("aria-label","마당 둘러보기");
+  b.innerHTML='<p class="ttext">'+esc(txt)+'</p>'+(last?'<div class="tfoot one"><button class="tnext" type="button" data-act="tour-next">알겠어요</button></div>':'<div class="tfoot"><button class="tskip" type="button" data-act="tour-skip">건너뛰기</button><button class="tnext" type="button" data-act="tour-next">다음</button></div>');
+  if(kind==="tree"){var t0=relRect(base.querySelector(".treebtn"),ym);b.style.maxWidth=Math.max(120,Math.min(176,Math.round((t0.l+t0.r)/2-12-22)))+"px";}
+  ym.appendChild(b);var w=b.offsetWidth,h=b.offsetHeight;
+  if(kind==="tree"){var t=t0;
+   b.classList.add("t-r");b.style.left="12px";b.style.top=Math.round(t.t+6)+"px";b.style.setProperty("--tail-y","24px");}
+  else if(kind==="person"){var p=relRect(tourPerson(),ym),cx=(p.l+p.r)/2,l=Math.max(12,Math.min(Math.round(cx-w/2),BW-12-w));
+   b.classList.add("t-d");b.style.left=l+"px";b.style.top=Math.round(p.t-14-h)+"px";b.style.setProperty("--tail-x",Math.max(14,Math.min(w-26,cx-l-6))+"px");}
+  else{var c=relRect(base.querySelector(".ycap"),ym),ccx=(c.l+c.r)/2;
+   b.classList.add("t-u");b.style.left="12px";b.style.top=Math.round(c.b+18)+"px";b.style.setProperty("--tail-x",Math.max(14,Math.min(w-26,ccx-12-6))+"px");}
+  if(!BOARD){var nb=b.querySelector(".tnext");try{nb.focus({preventScroll:true});}catch(e){}}}
+ function startTour(i){TOUR={steps:tourSteps(),i:0};showTour(Math.min(i||0,TOUR.steps.length-1));}
+ function tourNext(){if(!TOUR)return;if(TOUR.i>=TOUR.steps.length-1){endTour();return;}showTour(TOUR.i+1);}
+
  /* 정지 화면용 손 */
  function readSh(){var L=readLayer();return L?L.els[1]:null;}
- return {start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
+ return {swallow:swallow,start:start,onClick:onClick,onInput:onInput,onKey:onKey,onDown:onDown,destroy:destroy,relayout:relayout,
   reenter:function(){closeAll(true);hideToast();renderYard();if(wantsReveal())openReveal();else enterYard();},
-  yard:function(){renderYard();enterYard();},quiet:function(){S.seenIntro=true;renderYard();},
+  yard:function(){renderYard();enterYard();},quiet:function(){S.seenIntro=true;renderYard();},tour:function(i){startTour(i);},
   reveal:function(stop){renderYard();openReveal(stop);},
   tapName:function(n){hideIntro();if(YARD)YARD.tap(n);},
   tree:function(o){return openReadSheet(o);},seg:function(){var b=readSh().querySelector('[data-v="p"]');setReadSeg(b);},
@@ -1575,7 +1619,8 @@ function bindPhone(phone){
  phone.addEventListener("click",function(e){if(phone.__app)phone.__app.onClick(e);});
  phone.addEventListener("input",function(e){if(phone.__app)phone.__app.onInput(e);});
  phone.addEventListener("keydown",function(e){if(phone.__app)phone.__app.onKey(e);});
- phone.addEventListener("pointerdown",function(e){if(phone.__app)phone.__app.onDown(e);},true);}
+ phone.addEventListener("pointerdown",function(e){if(phone.__app)phone.__app.onDown(e);},true);
+ phone.addEventListener("click",function(e){if(phone.__app)phone.__app.swallow(e);},true);}
 var STATUS=document.querySelector("#mainPhone .status").outerHTML;
 function mkPhone(){var d=document.createElement("div");d.className="phone theme-night";
  d.innerHTML=STATUS+'<div class="screens"><div class="scr base"></div></div><div class="ptoast" role="status" aria-live="polite"></div>';bindPhone(d);return d;}
@@ -1614,6 +1659,10 @@ var SHOTS=[
  {id:"1-6",t:"연출 · 내가 걸어오지 않는 사람 (시즌 주인)",n:"공개 전 답이 없는 함께한 사람(시즌 주인 포함)은 연출에 나오지 않고 내 불빛 단계가 없다(12-04 Q6-4). 공개 후에 남긴 사람도 같다.",cfg:{who:"owner"},run:function(a){a.reveal({ph:"lights",f:.9});}},
  {id:"1-7",t:"연출 다시 보기 · 시작",n:"12-06 12차: 읽기 시트 맨 아래 \"공개일 연출 다시 보기\"(3-9)를 누르면 시트가 닫히고 같은 연출. 건너뛰기 있음, 탭 안내 단계도 그대로(디자이너). 끝 장면 두 버튼도 같다. \"본 기록\"은 바뀌지 않는다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tree();a.replay({ph:"walk",f:.55});}},
  {g:"2 · 공개 후 마당",s:"불 켜진 트리 + 공개 전 참여자의 얼굴 장식. 칩 \"공개 완료\"(12-02)"},
+ {g:"T. 둘러보기 말풍선 · 공개 후 판 (#462, 12-16)",s:"덮개 없음 · 칩 말풍선 없음(\"공개 완료\"는 할 일을 알리지 않는다) · 글은 자리 표시"},
+ {id:"T-1",t:"둘러보기 1 · 트리 (읽는 사람)",n:"공개 전 판과 같은 모양·자리(트리 왼쪽 하늘, 꼬리가 오른쪽으로 트리 윗부분). 뜻만 다르다: 트리를 누르면 모두의 답을 볼 수 있다. 건너뛰기 있음.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tour(0);}},
+ {id:"T-2",t:"둘러보기 2 · 얼굴 장식 (마지막)",n:"내가 아닌 누를 수 있는 얼굴 하나 위, 꼬리가 아래로. 공개 후 판은 말풍선이 둘이라 이것이 마지막이고 \"건너뛰기\"가 없다. 누르면 끝나고 누름은 아래로 지나간다. 얼굴이 작아 누를 수 없는 16명 이상 마당에서는 이 차례가 빠져 말풍선 하나(트리)다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tour(1);}},
+ {id:"T-1B",t:"둘러보기 1 · 트리 (함께하지 않은 사람)",n:"문구만 다르다: 트리를 누르고 하나 남기면 모두의 답이 열려요. 나만 보는 답만 있는 사람도 같다.",cfg:{who:"outsider",seen:"yes"},run:function(a){a.quiet();a.tour(0);}},
  {id:"2-1",t:"마당 · 공개 전에 남긴 사람 (연출 뒤 첫 진입)",n:"첫 진입 안내 \"트리를 누르면 / 모두의 답을 볼 수 있어요\"(flows 7, 공개 후 처음 한 번). 내 장식에 강조색 테두리 + \"나\".",cfg:{},run:function(a){a.yard();}},
  {id:"2-2",t:"마당 · 얼굴 장식을 누르면 (함께한 사람)",n:"한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답 넘겨보기(proto). 나머지 장식은 어둡게.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
  {id:"2-3",t:"마당 · 함께하지 않은 사람 (로그인)",n:"남기기 전 공개 후 첫 진입은 연출 없이 마당(12-06 11차 1). 얼굴 장식은 무작위 얼굴(지금 계약, 12-06 #76 2a 뒤. Q7-13 \"실제 얼굴\"은 보류). 안내 \"트리를 누르면 / 답을 읽고 남길 수 있어요\"(내 답 없음 → 들어올 때마다).",cfg:{who:"outsider"},run:function(a){a.yard();}},

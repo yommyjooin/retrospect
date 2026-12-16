@@ -33,6 +33,8 @@
 	import type { CenterBubble } from './bubbles';
 	import { messages } from './messages';
 	import OrnamentBall from './OrnamentBall.svelte';
+	import Tour from './Tour.svelte';
+	import { afterSteps, pickTarget, type Target } from './tour';
 	import { anonymousOrnamentCount, randomFace, seatOrder, standPick } from './ornaments';
 	import YardTop from './YardTop.svelte';
 	import { columnWidth } from '#lib/ui/viewport.js';
@@ -53,11 +55,28 @@
 		onenter: (nickname: string) => void;
 		/** 31명 이상 팻말: 읽기 시트 [함께한 사람] 칸으로 */
 		onsign?: () => void;
+		/** 둘러보기 공개 후 판이 떠 있다(#462, flows 7 "마당 구성"). 시작·표시 적기는 부르는 쪽이 한다 */
+		tour?: boolean;
+		ontourend?: (focusTree: boolean) => void;
 		head?: Snippet;
 	};
 
-	let { season, canRead, roster, loggedIn, bubble, onbubbleclose, onTree, onback, oninvite, onenter, onsign, head }: Props =
-		$props();
+	let {
+		season,
+		canRead,
+		roster,
+		loggedIn,
+		bubble,
+		onbubbleclose,
+		onTree,
+		onback,
+		oninvite,
+		onenter,
+		onsign,
+		tour = false,
+		ontourend = () => {},
+		head
+	}: Props = $props();
 
 	const BTN = 48;
 	const HALF = BTN / 2;
@@ -260,6 +279,21 @@
 		return c ? { ...c, half: HALF } : null;
 	}
 
+	/** 둘러보기 차례(#462): 트리 → 내가 아닌 얼굴 장식 하나(작은 장식 모양이면 없다) */
+	function tourSteps(g: SceneGeom) {
+		const treeBox = sceneHitBoxes(input, g).find((b) => b.id === 'tree');
+		if (!treeBox) return [];
+		const targets: Target[] = [];
+		if (mode !== 'mid') {
+			for (const item of items) {
+				const c = centerOf(g, item);
+				if (c) targets.push({ id: item.key, cx: c.x, top: c.y - c.half, bottom: c.y + c.half, isMe: item.isMe });
+			}
+		}
+		const face = pickTarget(targets, g.width / 2);
+		return afterSteps({ tree: treeBox, face: face ? { cx: face.cx, top: face.top } : null, reader: canRead });
+	}
+
 	function tagPlace(g: SceneGeom, item: Item, w: number, h: number) {
 		const c = centerOf(g, item);
 		if (!c) return null;
@@ -363,6 +397,10 @@
 						</div>
 					{/if}
 				{/if}
+			{/if}
+			{#if tour}
+				{@const steps = tourSteps(g)}
+				{#if steps.length > 0}<Tour {steps} width={g.width} onend={ontourend} />{/if}
 			{/if}
 			{#if bubble !== null}
 				<div

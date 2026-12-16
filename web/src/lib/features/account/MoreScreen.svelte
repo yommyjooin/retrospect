@@ -5,7 +5,7 @@
   - 로그아웃 줄: 확인 시트(제목·한 줄·"로그아웃"·"그대로 두기") → `POST /auth/logout`. 끝(204·이미 끝난 401)이면 부르는 쪽이 웹 첫 주소 + 토스트로 보낸다.
     끊김·5xx·20초 응답 없음은 시트를 닫지 않고 공용 실패 문장(`commonMessages`)을 시트 안에 보인다(쿠키가 남을 수 있어 로컬 상태를 지우지 않는다).
     시트는 기록 하나(#409): 열 때 pushState, 닫기·Esc도 history.back(). 보내는 중 뒤로 가기로 시트가 닫히면 결과를 기다리고, 끝이면 부르는 쪽이 보내고, 실패면 더보기에 머물며 같은 문장을 토스트로 띄운다.
-  - 닉네임 줄: 지금 닉네임(`auth.nickname`)이 값이다. 짓기 전이면 "정하기"이고 누르면 닉네임 짓기(4-B, `LoginSheet`의 닉네임 단계)를
+  - 닉네임 줄: 왼쪽에 내 사람 아이콘(`auth.icon`, #465, aria-hidden, 누르는 대상 없음), 불러오기 전엔 자리만. 지금 닉네임(`auth.nickname`)이 값이다. 짓기 전이면 "정하기"이고 누르면 닉네임 짓기(4-B, `LoginSheet`의 닉네임 단계)를
     기록 하나로 연다(pushState, 닫기·끝 = history.back()). 끝나면 더보기에 그대로 있다(짓기 끝 → 더보기).
   - 바꾸기 화면에서 돌아오면 한 번짜리 알림(handoff.ts)을 꺼낸다: 바꿨다 → 되돌리기 토스트(5초) + `GET /me/profile` 다시,
     불러오기 실패 → 토스트 + 다시 시도(바꾸기 화면을 다시 연다), 짓기 전 → 닉네임 짓기를 연다.
@@ -19,6 +19,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, LoginSheet, logout, markNickname, refreshProfile } from '#lib/features/auth/index.js';
+	import { PersonIcon } from '#lib/scene/index.js';
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
@@ -187,8 +188,14 @@
 					href={resolve('/more/nickname')}
 					aria-label={m.row.aria(auth.nickname)}
 				>
-					<span class="tx" aria-hidden="true">{m.row.label}</span>
-					<span class="val" aria-hidden="true">{auth.nickname}</span>
+					<!-- 내 사람 아이콘(#465): 보기만 한다. 불러오기 전·실패면 자리만 두어(visibility) 줄이 움직이지 않는다 -->
+					<span class="avatar" class:pending={auth.icon === null} aria-hidden="true">
+						{#if auth.icon !== null}<PersonIcon icon={auth.icon} size="face" cell={3} />{/if}
+					</span>
+					<span class="stack" aria-hidden="true">
+						<span class="tx k">{m.row.label}</span>
+						<span class="val under">{auth.nickname}</span>
+					</span>
 					<span class="chev" aria-hidden="true">›</span>
 				</a>
 			{:else}
@@ -303,6 +310,22 @@
 		font: var(--t-body);
 		color: var(--sub);
 		overflow-wrap: anywhere;
+	}
+	/* 시안 pc-picker-more-1216 "더보기 닉네임 줄": 동그라미 48 안에 얼굴 칸 3 */
+	.avatar {
+		width: 48px;
+		height: 48px;
+		flex: none;
+		display: grid;
+		place-items: center;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		background: var(--paper2);
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+	.avatar.pending {
+		visibility: hidden;
 	}
 	.chev {
 		color: var(--meta);

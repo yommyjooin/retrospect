@@ -2,7 +2,7 @@
   시즌 만들기 4단계(flows 10 "단계", flow-04-season.md 1-1–4-5, 시안 flow-04-season.html).
   1 무엇을 돌아볼까요?(질문 세트 카드 넷, n일 챌린지는 "준비 중"으로 누를 수 없음, 테마 칸)
   2 질문 다듬기(구역 머리글로 묶은 카드, 고치기 시트, 맨 아래 "질문 더하기" → 구역 시트, 1–30개·200자, 0개로 다음이면 오류)
-  3 공개일 · 시즌 이름(기기 선택기만, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자, 공개일 질문 0–3개)
+  3 공개일 · 시즌 이름(터치 기기는 기기 선택기, 컴퓨터는 달력·시각 목록 #461, 기본 12월 25일 저녁 7시 서울, 시즌 이름 1–40자, 공개일 질문 0–3개)
   4 누가 들어올까요?(링크가 있는 사람 / 나만) → 시즌 만들기
   - 진행 막대·단계 번호 없음(원칙). 바탕은 모두 종이, 머리는 1단계 빈칸 · ×, 2–4단계 ← · ×.
   - 단계와 시트는 이 화면 안 상태다(기록을 쌓지 않는다). 만든 뒤 이 주소는 마당으로 바뀐다(replaceState).
@@ -40,7 +40,7 @@
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
 	import { isAvailable, questionSetCopy, ZONES, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
 	import { radioKeydown } from './radio';
-	import { dateRange, dayLabel, defaultRevealAt, timeLabel } from './when';
+	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, timeLabel } from './when';
 	import DateTimeRows from './DateTimeRows.svelte';
 	import WhoCards from './WhoCards.svelte';
 
@@ -354,6 +354,8 @@
 					{nowMs}
 					min={range.min}
 					max={range.max}
+					minAt={nowMs + 1}
+					maxAt={nowMs + 365 * DAY_MS}
 					error={timeError}
 					onchange={() => (timeError = '')}
 				/>

@@ -163,6 +163,15 @@ describe('모의 API', () => {
 		expect((await api.request('POST', '/invites/{code}/reveal-seen', { params: { code: 'M1NE-AAAA' } })).status).toBe(409);
 	});
 
+	it('내 시즌(M1NE-*)의 답 목록이 열린다(#463): 공개 후 시즌 M1NE-CCCC는 200, 모르는 코드는 404', async () => {
+		await api.request('POST', '/auth/otp/verify', { body: { phone: '01012345678', code: '123456' } });
+		const ok = await api.request('GET', '/invites/{code}/answers', { params: { code: 'M1NE-CCCC' } });
+		expect(ok.status).toBe(200);
+		const summary = await api.request('GET', '/invites/{code}/summary', { params: { code: 'M1NE-CCCC' } });
+		expect(summary.data).toMatchObject({ season: { title: '공개한 크리스마스' } });
+		expect((await api.request('GET', '/invites/{code}/answers', { params: { code: 'ZZZZ-ZZZZ' } })).status).toBe(404);
+	});
+
 	it('번호 끝 4204로 로그인하면 아이콘 후보 요청이 429다', async () => {
 		await api.request('POST', '/auth/otp/verify', { body: { phone: '01012344204', code: '123456' } });
 		const res = await api.request('POST', '/me/icon-candidates');

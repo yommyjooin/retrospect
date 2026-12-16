@@ -6,6 +6,8 @@
 import { getPlatform, type SeenKey } from '#lib/platform/index.js';
 
 export type EntryBubble = 'invite' | 'hint' | null;
+/** 진입 때 정한 것: 말풍선 하나, 또는 'tour'(이번 진입에 둘러보기를 띄울 수 있다. 시작은 마당 위 시트가 닫힌 뒤, `startTour`가 표시를 적을 때) */
+export type EntryChoice = EntryBubble | 'tour';
 
 const inviteKey = (code: string): SeenKey => `seen:invite-${code}`;
 const hintKey = (code: string): SeenKey => `seen:hint-${code}`;
@@ -29,10 +31,12 @@ async function mark(key: SeenKey): Promise<void> {
 /** 이번 진입에 띄울 말풍선. 첫 진입 안내를 고르면 "봄"을 바로 적는다 */
 export async function entryBubble(
 	code: string,
-	who: { isParticipant: boolean; hasAnswer: boolean }
-): Promise<EntryBubble> {
+	who: { isParticipant: boolean; hasAnswer: boolean; closed?: boolean }
+): Promise<EntryChoice> {
 	// 함께한 사람이 아니고 내 답도 하나 없을 때만(나만 보는 답만 있는 사람은 이미 남겨 본 사람, #420 P8)
 	if (!who.isParticipant && !who.hasAnswer && !(await seen(inviteKey(code)))) return 'invite';
+	// 둘러보기(#462): 초대 말풍선이 없는 진입에서 이 기기에 공개 전 판 표시가 없고 닫힌 시즌이 아니면. 첫 진입 안내 자리에 든다
+	if (who.closed !== true && (await tourPending('before'))) return 'tour';
 	if (who.hasAnswer && (await seen(hintKey(code)))) return null;
 	await mark(hintKey(code));
 	return 'hint';
@@ -55,6 +59,34 @@ export type RevealedHint = 'read' | 'owner' | 'outsider';
 export type CenterBubble = RevealedHint | 'reveal_question';
 
 const revealedHintKey = (code: string): SeenKey => `seen:hint-revealed-${code}`;
+
+/** 둘러보기 봄 표시(#462, web-client.md 5절): 판마다 하나, 시즌 코드 없음 */
+export type TourKind = 'before' | 'after';
+const tourKey = (kind: TourKind): SeenKey => `seen:tour-${kind}`;
+
+/** 이 기기에서 이 판의 둘러보기를 아직 보지 않았다. 저장소를 읽지 못하면 본 것으로 본다(표시를 못 남기면 새로고침마다 뜬다) */
+export async function tourPending(kind: TourKind): Promise<boolean> {
+	try {
+		return (await (await getPlatform()).storage.get(tourKey(kind))) === null;
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * 둘러보기를 시작한다: 첫 말풍선이 뜰 때 표시를 적는다. 적지 못하면 false(띄우지 않는다).
+ * 그 시즌의 첫 진입 안내를 본 것으로 센다(둘러보기가 뜨는 진입에는 첫 진입 안내가 없다).
+ */
+export async function startTour(kind: TourKind, code: string): Promise<boolean> {
+	try {
+		const storage = (await getPlatform()).storage;
+		await storage.set(tourKey(kind), { v: 1, seenAt: new Date().toISOString() });
+		await mark(kind === 'before' ? hintKey(code) : revealedHintKey(code));
+		return true;
+	} catch {
+		return false;
+	}
+}
 
 export async function revealedEntryBubble(
 	code: string,

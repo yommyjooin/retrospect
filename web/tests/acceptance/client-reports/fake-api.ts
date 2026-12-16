@@ -8,6 +8,7 @@
 // 같은 페이지 안에서 숨김을 흉내 내므로(helpers.ts hide) 어느 쪽이든 잡히지만, 새 탭·팝업이 보낸 요청까지 한곳에 모으려고 context에 건다.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { expect, type BrowserContext, type Page, type Request, type Route } from '@playwright/test';
+import { markTourSeen } from '../tour-seen';
 
 /** 웹이 부르는 API 주소(flow-01 README "API 주소"와 같은 규칙): VITE_API_BASE_URL, 없으면 운영 주소 */
 export const API_ORIGIN = new URL(process.env.VITE_API_BASE_URL ?? 'https://api.retro.dogu.im').origin;
@@ -291,6 +292,7 @@ export async function beaconCalls(page: Page): Promise<string[]> {
 export async function installApi(page: Page, options: FakeApiOptions = {}): Promise<FakeApi> {
 	const api = new FakeApi(options);
 	const context: BrowserContext = page.context();
+	await markTourSeen(context); // #462: 둘러보기 말풍선을 미리 봄(web-client.md 5절)
 	await context.addInitScript(INIT_SCRIPT);
 	await context.route(`${API_ORIGIN}/**`, async (route: Route) => {
 		const req = route.request();
