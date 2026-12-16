@@ -7,7 +7,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { dayLabel, hasDayLabel } from './date-label';
 import { installApi as installDiaryApi, NOW as DIARY_NOW } from '../diary/fake-api';
-import { DIARY_PATH, Q1, QB1, QB2, diaryAnswer, diaryHeading, yearEnd } from '../diary/helpers';
+import { DIARY_PATH, Q1, QB1, QB2, T_YEAR_END, diaryAnswer, diaryHeading, enterSeason, yearEnd } from '../diary/helpers';
 import { installApi as installSeasonTabApi, codeOf, type SeasonSeed } from '../flow-14/fake-api';
 import { installApi as installBeforeApi } from '../flow-02/fake-api';
 import { openYard as openYardBefore } from '../flow-02/helpers';
@@ -32,7 +32,7 @@ test.describe('diary answer dates (0-16, 기기 시간대 UTC)', () => {
 		const after = '2025-12-31T15:00:00Z';
 		expect(dayLabel(before, DIARY_NOW)).toBe('2025년 12월 31일');
 		expect(dayLabel(after, DIARY_NOW)).toBe('1월 1일');
-		await installDiaryApi(page, {
+		const api = await installDiaryApi(page, {
 			loggedIn: true,
 			seasons: [
 				{
@@ -47,6 +47,8 @@ test.describe('diary answer dates (0-16, 기기 시간대 UTC)', () => {
 		});
 		await page.goto(DIARY_PATH);
 		await expect(diaryHeading(page)).toBeVisible();
+		// #480: 답은 시즌 안 화면에 있다
+		await enterSeason(page, api, '새해 경계 모임');
 		await expect(diaryAnswer(page, QB1)).toBeVisible();
 		const a = await diaryAnswer(page, QB1).innerText();
 		const b = await diaryAnswer(page, QB2).innerText();
@@ -68,10 +70,11 @@ test.describe('diary dates and the device clock (0-16 기준 해, 기기 시간�
 		test(id, async ({ page }) => {
 			// yearEnd()의 Q1 답은 서울 2026-12-09 01:30(UTC 12-08 16:30)
 			expect(dayLabel('2026-12-08T16:30:00Z', device)).toBe(want);
-			await installDiaryApi(page, { loggedIn: true, seasons: [yearEnd()] });
+			const api = await installDiaryApi(page, { loggedIn: true, seasons: [yearEnd()] });
 			await page.clock.setSystemTime(new Date(device));
 			await page.goto(DIARY_PATH);
 			await expect(diaryHeading(page)).toBeVisible();
+			await enterSeason(page, api, T_YEAR_END);
 			await expect(diaryAnswer(page, Q1)).toBeVisible();
 			const t = await diaryAnswer(page, Q1).innerText();
 			expect(hasDayLabel(t, want), t).toBe(true);

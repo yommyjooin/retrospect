@@ -33,7 +33,7 @@ import {
 	statusAppears,
 	writeChip
 } from '../flow-03/helpers';
-import { B1, chooseAction, diaryAnswer, diaryHeading, openDiary, Q1, ROW_EDIT, yearEnd } from '../diary/helpers';
+import { B1, chooseAction, diaryAnswer, openDiary, Q1, ROW_EDIT, seasonPathOf, T_YEAR_END, yearEnd } from '../diary/helpers';
 import {
 	closedMyAnswerRow,
 	deviceDraftHas,
@@ -218,7 +218,8 @@ test.describe('Esc on the paper writer opened from the diary (03 Esc, 11, #448)'
 		await waitDraftSaved(page, EDITED);
 		await pressEscInWriter(page);
 		await expect(paper(page)).toHaveCount(0);
-		await expect(diaryHeading(page), '연 곳(다이어리)으로 돌아간다').toBeVisible();
+		// #480: 다이어리 답은 시즌 안 화면에 있다. 연 곳(시즌 안 화면)으로 돌아간다
+		await expect.poll(() => new URL(page.url()).pathname, '연 곳(다이어리 시즌 안 화면)으로 돌아간다').toBe(seasonPathOf(api, T_YEAR_END));
 		await expect(diaryAnswer(page, Q1).first()).toBeVisible();
 		expect(await asks()).toBe(0);
 		expect(api.callsTo('PATCH /answers/{answer_id}'), '보내지 않는다').toHaveLength(0);
@@ -231,7 +232,7 @@ test.describe('Esc on the paper writer opened from the diary (03 Esc, 11, #448)'
 		await expect(paper(page)).toHaveValue(B1);
 		await pressEscInWriter(page);
 		await expect(paper(page)).toHaveCount(0);
-		await expect(diaryHeading(page)).toBeVisible();
+		await expect.poll(() => new URL(page.url()).pathname).toBe(seasonPathOf(api, T_YEAR_END));
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
 	});
 });

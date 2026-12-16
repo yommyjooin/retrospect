@@ -4,6 +4,7 @@
 // 명세: contracts/diary.md "화면이 셀 수 있는 것", contracts/answers.md PATCH 검사 순서 ⑤⑥⑦·DELETE ③·hide_problem,
 // requirements/diary.md "공개 후 마지막 보이는 답"·"막힐 때 모양"(B 정함 12-10 #207 10)·분기표 3·"빈 상태·로딩·오류",
 // design/current/diary-more.md 5-4·5-10·6-1·6-3·4-14·"상태별 규칙"·"문구".
+// #480 #483(12-16): 시즌 안 화면에서 본다. "다시 불러오기"는 시즌 안 화면의 다시 부름(flows 11절 "다시 부르기"), 동작은 ⋯ 옆 작은 메뉴.
 import { expect, test } from "@playwright/test";
 import type { FakeApi } from "./fake-api";
 import {
@@ -48,6 +49,7 @@ import {
   chooseAction,
   deleteSheet,
   diaryAnswer,
+  menuRow,
   openActions,
   openDiary,
   privateSheet,
@@ -182,15 +184,14 @@ test.describe("last visible answer before reveal (12-15 #420)", () => {
   }) => {
     // 막힐 때 모양 B: 줄은 그대로 두고 누르면 토스트. 흐린 줄을 두지 않는다
     await openDiary(page, { seasons: [lastVisibleYearEnd()] });
-    const sheet = await openActions(page, Q1);
-    expect(await actionRows(sheet)).toEqual([ROW_EDIT, ROW_PRIVATE, ROW_DELETE]);
+    const menu = await openActions(page, Q1);
+    expect(await actionRows(menu)).toEqual([ROW_EDIT, ROW_PRIVATE, ROW_DELETE]);
     for (const row of [ROW_PRIVATE, ROW_DELETE]) {
-      await expect(
-        sheet.getByRole("button", { name: row, exact: true }),
-      ).toBeEnabled();
-      await expect(
-        sheet.getByRole("button", { name: row, exact: true }),
-      ).not.toHaveAttribute("aria-disabled", "true");
+      await expect(menuRow(menu, row)).toBeEnabled();
+      await expect(menuRow(menu, row)).not.toHaveAttribute(
+        "aria-disabled",
+        "true",
+      );
     }
   });
 

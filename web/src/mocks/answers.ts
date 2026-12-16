@@ -13,6 +13,7 @@
 // - GET /me/diary의 답에 question_state가 있다. 모의 시즌 하나의 답은 늘 visible이고, 예시 묶음 둘(닫힌 시즌·공개 후 시즌)에 보관한 질문·지운 질문의 답이 있다(답이 있는 계정에만, 시즌의 질문 상태에서 계산). (#360)
 // - 다이어리 묶음에 is_closed가 있다(예시 "닫아 둔 겨울 모임"이 true). 닫힌 시즌 답의 PATCH는 body 키가 있거나 is_private false이면 409 season_closed, {is_private: true}(나만 보기)·DELETE는 된다. (#360, #385, #426)
 // - 예시 답의 PATCH는 #353 검사 순서 표를 따른다: 지운 질문의 답은 409 question_deleted, 보관한 질문의 답은 body나 is_private false이면 409 question_archived({is_private: true}만이면 통과), 그 뒤 season_closed. (#385)
+// - 다이어리 책장(#480, #477)을 손으로 볼 때: 예시 묶음이 여럿이다(다른 공개 해 2025·2024, 이름이 긴 시즌 36자, 닫힌 시즌, 지운 시즌 "지난봄 모임"). 지운 시즌의 답은 PATCH가 409 season_deleted, DELETE만 된다. 지운 시즌 묶음은 맨 아래. (#480)
 // - 예시 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
 import { http, HttpResponse } from 'msw';
@@ -28,6 +29,8 @@ type ExampleSeason = {
 	title: string;
 	reveal_at: string;
 	closed: boolean;
+	/** 지운 시즌(#480): 묶음 맨 아래, 답은 지우기만 된다 */
+	deleted?: boolean;
 	questions: ExampleQuestion[];
 	answers: ExampleAnswer[];
 };
@@ -40,7 +43,7 @@ const exQ = (n: number, text: string, o: Partial<ExampleQuestion> = {}): Example
 	...o
 });
 const exA = (q: ExampleQuestion, body: string, o: Partial<ExampleAnswer> = {}): ExampleAnswer => ({
-	id: `${q.id.slice(0, -2)}a${q.id.slice(-1)}`,
+	id: `${q.id.slice(0, -3)}a${q.id.slice(-2)}`,
 	question_id: q.id,
 	body,
 	created_at: '2026-12-09T03:00:00.000Z',
@@ -60,6 +63,10 @@ function exampleSeasons(): ExampleSeason[] {
 		const r1 = exQ(21, '올해 가장 오래 남은 장면은?');
 		const r2 = exQ(22, '책 모임에서 처음 만난 날의 기분은?', { archived: true });
 		const r3 = exQ(23, '내년에 읽고 싶은 책은?', { deleted: true });
+		const l1 = exQ(31, '지난겨울 가장 따뜻했던 순간은?');
+		const l2 = exQ(32, '올해 꼭 하고 싶은 한 가지는?');
+		const o1 = exQ(41, '그해 처음 가 본 곳은?');
+		const g1 = exQ(51, '봄에 새로 시작한 일은?');
 		examples = [
 			{
 				id: '5e1a0000-0000-4000-8000-000000000002',
@@ -76,6 +83,34 @@ function exampleSeasons(): ExampleSeason[] {
 				closed: false,
 				questions: [r1, r2, r3],
 				answers: [exA(r1, '눈 오던 날의 서점'), exA(r2, '조금 설렜어요'), exA(r3, '시집 한 권')]
+			},
+			{
+				id: '5e1a0000-0000-4000-8000-000000000004',
+				title: '우리 동네 책방 사람들과 함께하는 아주 긴 이름의 겨울 시즌 모임 이야기',
+				reveal_at: '2025-12-20T10:00:00.000Z',
+				closed: false,
+				questions: [l1, l2],
+				answers: [
+					exA(l1, '퇴근길에 산 따끈한 호떡 한 봉지. 손난로 대신 쥐고 걸었다.\n\n집에 도착할 때까지 식지 않았다.\n그 정도면 충분히 따뜻했다.\n\n다음 겨울에도 같은 골목에서 사 먹고 싶다. 같이 걷는 사람이 있다면 더 좋겠다. 이 답은 일부러 길게 적어 여덟 줄이 넘을 때 "더 읽기"가 어떻게 보이는지 손으로 볼 수 있게 했다. 마지막 문장은 접혀 있으면 보이지 않는다.', { created_at: '2025-12-12T03:00:00.000Z' }),
+					exA(l2, '창가 화분에 새 잎이 나는 걸 매일 보기', { is_private: true, created_at: '2025-12-13T03:00:00.000Z' })
+				]
+			},
+			{
+				id: '5e1a0000-0000-4000-8000-000000000005',
+				title: '2024 여름 바다 모임',
+				reveal_at: '2024-07-20T10:00:00.000Z',
+				closed: true,
+				questions: [o1],
+				answers: [exA(o1, '동해 바다, 새벽 기차', { created_at: '2024-07-10T03:00:00.000Z' })]
+			},
+			{
+				id: '5e1a0000-0000-4000-8000-000000000006',
+				title: '지난봄 모임',
+				reveal_at: '2026-05-01T10:00:00.000Z',
+				closed: false,
+				deleted: true,
+				questions: [g1],
+				answers: [exA(g1, '아침 달리기', { created_at: '2026-04-20T03:00:00.000Z' })]
 			}
 		];
 	}
@@ -97,7 +132,7 @@ function findExample(id: unknown): { season: ExampleSeason; answer: ExampleAnswe
 }
 /** 그 시즌의 마지막 보이는 답을 숨기거나 지우려는가(계약 answers hide_problem, 공개 전후 같다 #420) */
 const hidesLastVisible = (s: ExampleSeason, a: ExampleAnswer) =>
-	questionStateOf(s, a) === 'visible' && !a.is_private && visibleCount(s) === 1;
+	!s.deleted && questionStateOf(s, a) === 'visible' && !a.is_private && visibleCount(s) === 1;
 
 /** 모의 시즌(공개 전)의 마지막 보이는 답을 숨기려는가(#420) */
 const hidesMineLastVisible = (a: Answer) => !a.is_private && !state.mine.some((x) => x.id !== a.id && !x.is_private);
@@ -163,6 +198,8 @@ export const answerHandlers = [
 			}
 		}
 		if (ex) {
+			// 지운 시즌의 답은 고칠 수 없다(409 season_deleted, 검사 순서에서 ⑤a보다 앞)
+			if (ex.season.deleted) return err(409, 'season_deleted');
 			// 계약 answers PATCH 검사 순서 표(#353): ⑤a question_deleted·question_archived → ⑤b season_closed → ⑦ last_visible_answer
 			const qs = questionStateOf(ex.season, ex.answer);
 			if (qs === 'deleted') return err(409, 'question_deleted');
@@ -221,7 +258,7 @@ export const answerHandlers = [
 			reveal_at: s.reveal_at,
 			revealed: isRevealed(s),
 			is_solo: false,
-			is_deleted: false,
+			is_deleted: s.deleted === true,
 			is_closed: s.closed,
 			answers: s.answers.map((a) => ({
 				id: a.id,
@@ -234,8 +271,10 @@ export const answerHandlers = [
 				is_private: a.is_private
 			}))
 		}));
-		// 계약 순서: 공개일 내림차순(지운 시즌 아닌 묶음). 모의 시즌들은 지운 시즌이 없다
-		const seasons = (answers.length === 0 ? [] : [mock, ...extra]).sort((x, y) => Date.parse(y.reveal_at) - Date.parse(x.reveal_at));
+		// 계약 순서: 지운 시즌 아닌 묶음 먼저(공개일 내림차순), 지운 시즌 묶음은 맨 아래(공개일 내림차순)
+		const seasons = (answers.length === 0 ? [] : [mock, ...extra]).sort(
+			(x, y) => Number(x.is_deleted) - Number(y.is_deleted) || Date.parse(y.reveal_at) - Date.parse(x.reveal_at)
+		);
 		return HttpResponse.json({ seasons, next_cursor: null });
 	}),
 	http.delete(apiUrl('/answers/:id'), ({ params }) => {

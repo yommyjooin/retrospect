@@ -1,0 +1,486 @@
+<!--
+  다이어리 시즌 안 화면(flows 11절 "다이어리 두 단계" 시즌 안 화면 표, design/current/diary-1216.md 안 A "일기장 한 장"). `/diary/{시즌 id}`. 그 시즌의 내 답만.
+  - 머리: ← + 시즌 이름(자르지 않는다) + 꼬리표 "닫힘"/"지운 시즌" + 공개일 한 줄. 마당으로 가는 길은 없다(Q11-480d A). 한마디 자리는 #481 계약 뒤.
+  - 불러오기: 시즌 목록 화면에서 눌러 왔으면 받은 것(`store.svelte.ts`)을 그대로 쓴다. 주소로 바로 열면 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
+    내 다이어리에 없는 시즌(틀린 id, 남의 시즌, 내 답을 모두 지운 시즌)이면 같은 토스트와 함께 시즌 목록 화면으로 바꾼다(기록을 남기지 않음).
+  - 동작: ⋯ → 작은 메뉴(`AnswerMenu`) → 고치기(같은 종이 글쓰기) / 나만 보기(가운데 확인 창) / 다시 남기기(확인 없음) / 지우기(가운데 확인 창).
+    마지막 보이는 답(공개 전후)의 나만 보기·지우기는 창 없이 토스트(화면이 센다). 서버 거절(409·404)은 토스트 + 이 시즌을 다시 받기.
+    연 채 시즌이 닫혀 409 season_closed도 같다("이 시즌은 닫혔어요.", #360). 연 채 질문이 보관·지워져 409 question_archived·question_deleted도 같다("이 질문은 이제 없어요.", #385).
+    글쓰기에서 받으면 글쓰기와 글을 남기고 문장만 보인다. 닫힌 시즌의 답은 고치기 줄이 없다(#426). 글쓰기를 연 사이 시즌이 닫히면 토스트 + 같은 글쓰기가 읽기 전용(서버 본문)으로 바뀐다.
+    일반 실패는 창에 머문다(다시 남기기는 토스트).
+  - 그 시즌의 마지막 답을 지우면 토스트 뒤 시즌 목록 화면으로 간다(그 줄은 없다).
+  남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다. 아래 탭은 부르는 쪽(routes)이 둔다.
+-->
+<script lang="ts">
+	import { untrack } from 'svelte';
+	import { beforeNavigate, goto, pushState } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { PaperWriter, answerMessages, drafts } from '#lib/features/answer/index.js';
+	import BackHead from '#lib/ui/BackHead.svelte';
+	import { dayLabel } from '#lib/ui/day.js';
+	import Offline from '#lib/ui/Offline.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import AnswerCard from './AnswerCard.svelte';
+	import DeleteWindow from './DeleteWindow.svelte';
+	import PrivateWindow from './PrivateWindow.svelte';
+	import { deleteDiaryAnswer, patchDiaryAnswer, type ActionResult } from './api';
+	import { messages } from './messages';
+	import {
+		findAnswer,
+		isLastVisible,
+		isQuestionGone,
+		refusalText,
+		rowsOf,
+		seasonTag,
+		showsPrivateTag,
+		type Found,
+		type Row
+	} from './model';
+	import { diary } from './store.svelte';
+
+	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
+	let { seasonId, onunauthorized }: { seasonId: string; onunauthorized: () => void } = $props();
+
+	/** 쓰던 글 저장 자리(drafts의 code 칸). 마당의 초대 코드와 겹치지 않는 이름 */
+	const DRAFT_CODE = 'diary';
+
+	const season = $derived(diary.season(seasonId));
+	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
+	let lateLoading = $state(false);
+
+	$effect(() => {
+		if (season) {
+			lateLoading = false;
+			return;
+		}
+		const t = setTimeout(() => (lateLoading = true), 400);
+		return () => clearTimeout(t);
+	});
+
+	// --- 토스트 ---
+	let toast = $state<{ text: string; key: number } | null>(null);
+	let toastKey = 0;
+	function say(text: string) {
+		toastKey += 1;
+		toast = { text, key: toastKey };
+	}
+
+	// --- 목록으로 ---
+	// 시즌 목록 화면으로 가는 길이면 목록이 받은 것을 그대로 쓴다(바뀐 것이 있을 때만 다시 받는다). 메뉴만 닫는 뒤로 가기는 세지 않는다
+	beforeNavigate(({ to, type }) => {
+		if (type === 'popstate' && diary.menuOpen) return;
+		diary.reuse = to?.route.id === '/diary';
+	});
+
+	/** 시즌 목록 화면으로 간다. 시즌 목록에서 왔으면 기록을 되돌리고, 아니면(주소로 바로 엶) 목록 주소로 바꾼다 */
+	function toList(replace: boolean) {
+		diary.reuse = true;
+		if (diary.fromList && !replace) history.back();
+		else void goto(resolve('/diary'), { replaceState: true });
+	}
+
+	/** 이 시즌이 내 다이어리에 없다: 시즌 목록 화면 + 토스트(방금 띄운 문장이 있으면 그 문장) */
+	function gone() {
+		closeOverlay();
+		diary.notice = toast?.text ?? messages.seasonMissing;
+		toast = null;
+		toList(true);
+	}
+
+	// --- 불러오기 ---
+	async function boot(id: string) {
+		if (diary.season(id)) return;
+		const r = await diary.fetchSeason(id);
+		if (r === 'login') onunauthorized();
+		else if (r === 'missing') gone();
+	}
+	$effect(() => {
+		const id = seasonId;
+		untrack(() => void boot(id));
+	});
+
+	/** 서버가 받지 않은 뒤 이 시즌을 다시 받는다(처음부터 limit 50, 찾으면 멈춘다) */
+	async function reload() {
+		const r = await diary.fetchSeason(seasonId);
+		if (r === 'login') onunauthorized();
+		else if (r === 'missing') gone();
+	}
+
+	// --- 확인 창 ---
+	type Overlay = { kind: 'private' | 'delete'; id: string; fromWriter?: boolean };
+	let overlay = $state<Overlay | null>(null);
+	let busy = $state(false);
+	let sheetFailure = $state<string | null>(null);
+
+	const target = $derived<Found | null>(overlay ? findAnswer(diary.seasons, overlay.id) : null);
+
+	// 다시 받은 목록에서 그 답이 없어졌으면 창을 닫는다
+	$effect(() => {
+		if (overlay && !target) overlay = null;
+	});
+
+	function openOverlay(kind: Overlay['kind'], id: string, fromWriter = false) {
+		sheetFailure = null;
+		overlay = { kind, id, fromWriter };
+	}
+	function closeOverlay() {
+		overlay = null;
+		sheetFailure = null;
+	}
+	const openerOf = (id: string) => () => document.querySelector<HTMLElement>(`[data-answer-id="${id}"]`);
+
+	// --- 종이 글쓰기(고치기) ---
+	type WriterInit = { found: Found; body: string };
+	let writer = $state<WriterInit | null>(null);
+	let failedBand = $state(false);
+	const writerOpen = $derived(page.state.writer !== undefined && writer !== null);
+
+	// 글쓰기 위 확인 창은 글쓰기가 닫히면(뒤로 가기 포함) 같이 닫는다
+	$effect(() => {
+		if (!writerOpen && overlay?.fromWriter) closeOverlay();
+	});
+
+	// 글쓰기에서 질문이 없어졌다는 거절(409 question_archived·question_deleted)을 받았다: 글쓰기를 닫을 때 한 번 다시 받는다(#397)
+	let refusedInWriter = false;
+	$effect(() => {
+		if (!writerOpen && refusedInWriter) {
+			refusedInWriter = false;
+			void reload();
+		}
+	});
+
+	async function openWriter(found: Found) {
+		const draft = await (await drafts()).load({ code: DRAFT_CODE, questionId: found.answer.questionId });
+		writer = { found, body: draft?.body ?? found.answer.body };
+		failedBand = false;
+		void pushState('', { writer: { questionId: found.answer.questionId } });
+	}
+
+	function closeWriter() {
+		if (page.state.writer !== undefined) history.back();
+	}
+
+	function writerFound(): Found | null {
+		return writer ? findAnswer(diary.seasons, writer.found.answer.id) : null;
+	}
+
+	/** 글쓰기의 시즌이 닫혔다: 읽기 전용(#426). 연 사이 닫히면 다시 받은 뒤 참이 된다 */
+	const writerClosed = $derived(writer ? (writerFound()?.season.isClosed ?? writer.found.season.isClosed) : false);
+
+	// --- 요청 결과 ---
+	/** 서버가 받지 않는 요청: 열린 것을 닫고 토스트 + 이 시즌 다시 받기(분기표 3) */
+	function refused(code: Parameters<typeof refusalText>[0]) {
+		// 글쓰기에서 질문이 없어졌다: 글쓰기와 글을 남기고 문장만 보인다(flows 3). 확인 창에서 온 것은 아래대로
+		if (isQuestionGone(code) && writerOpen && !overlay) {
+			refusedInWriter = true;
+			say(refusalText(code));
+			return;
+		}
+		// 글쓰기를 연 사이 시즌이 닫힘: 글쓰기는 닫지 않고 읽기 전용으로 바꾼다(#426, 서버 본문, 쓰던 글은 기기에 남는다)
+		if (code === 'season_closed' && writerOpen && !overlay) {
+			// 다시 받지 못해도 그 시즌은 바로 닫힘으로 둔다(글쓰기가 고칠 수 있는 채로 남지 않게)
+			diary.markClosed(writer?.found.season.id ?? seasonId);
+			say(answerMessages.seasonClosedWhileWriting);
+			void reload();
+			return;
+		}
+		// 글쓰기 아래 확인 창에서 마지막 보이는 답·혼자 시즌 거절: 확인 창만 닫고 글쓰기에 머문다(글 그대로, #425 C-414b)
+		if ((code === 'last_visible_answer' || code === 'solo_season') && overlay?.fromWriter && writerOpen) {
+			closeOverlay();
+			say(refusalText(code));
+			void reload();
+			return;
+		}
+		closeOverlay();
+		closeWriter();
+		say(refusalText(code));
+		void reload();
+	}
+
+	/** 결과 하나를 다룬다 */
+	function settle(res: ActionResult, ok: (r: Extract<ActionResult, { kind: 'done' }>) => void, failed: () => void) {
+		if (res.kind === 'done') ok(res);
+		else if (res.kind === 'login') onunauthorized();
+		else if (res.kind === 'refused') refused(res.code);
+		else failed();
+	}
+
+	async function run(id: string, p: Parameters<typeof patchDiaryAnswer>[1], before: string) {
+		busy = true;
+		const res = await patchDiaryAnswer(id, p, before);
+		busy = false;
+		return res;
+	}
+
+	// --- 메뉴의 줄 ---
+	function pick(answerId: string, row: Row) {
+		const t = findAnswer(diary.seasons, answerId);
+		if (!t) return;
+		const { season: s, answer } = t;
+		if (row === 'edit') {
+			void openWriter(t);
+		} else if (row === 'private' || row === 'delete') {
+			if (isLastVisible(s, answer)) say(messages.lastVisible);
+			else openOverlay(row, answer.id);
+		} else void leaveAgain(t);
+	}
+
+	/** 다시 남기기: 확인 없이 바로 보낸다. 실패하면 토스트 */
+	async function leaveAgain(t: Found) {
+		if (busy) return;
+		const res = await run(t.answer.id, { is_private: false }, t.answer.body);
+		settle(
+			res,
+			(r) => {
+				diary.patch(t.answer.id, { body: r.body, isPrivate: r.isPrivate });
+				say(answerMessages.leftAgain);
+			},
+			() => say(messages.leaveAgainFailed)
+		);
+	}
+
+	async function confirmPrivate() {
+		const t = target;
+		if (!t || busy) return;
+		const fromWriter = overlay?.fromWriter === true;
+		sheetFailure = null;
+		const res = await run(t.answer.id, { is_private: true }, t.answer.body);
+		settle(
+			res,
+			(r) => {
+				diary.patch(t.answer.id, { body: r.body, isPrivate: r.isPrivate });
+				closeOverlay();
+				if (fromWriter) closeWriter();
+				say(answerMessages.madePrivate);
+			},
+			() => (sheetFailure = messages.privateFailed)
+		);
+	}
+
+	async function confirmDelete() {
+		const t = target;
+		if (!t || busy) return;
+		sheetFailure = null;
+		busy = true;
+		const res = await deleteDiaryAnswer(t.answer.id);
+		busy = false;
+		settle(
+			res,
+			() => {
+				const last = t.season.answers.length === 1;
+				diary.remove(t.answer.id);
+				closeOverlay();
+				say(messages.deleted);
+				// 그 시즌의 마지막 답이면 시즌 줄이 없어진다: 토스트와 함께 시즌 목록 화면으로
+				if (last) {
+					diary.notice = messages.deleted;
+					toList(false);
+				}
+			},
+			() => (sheetFailure = messages.deleteFailed)
+		);
+	}
+
+	// --- 글쓰기 머리·아래 줄 ---
+	/** 고치기 모양: 혼자 시즌은 나만 보는 상태여도 표시 없이 보이는 답이라 같은 "남기기" 모양이고 전환 링크가 없다(#281 정함) */
+	const writerMode = $derived(
+		writer && !writer.found.season.isSolo && writer.found.answer.isPrivate ? ('private' as const) : ('edit' as const)
+	);
+
+	/** 글쓰기에서 보낸 일이 끝났다: 쓰던 글을 지우고 값을 넣고 시즌 안 화면으로 돌아와 토스트 */
+	async function wroteDone(found: Found, r: { body: string; isPrivate: boolean }, text: string) {
+		await (await drafts()).discard({ code: DRAFT_CODE, questionId: found.answer.questionId });
+		diary.patch(found.answer.id, r);
+		closeWriter();
+		say(text);
+	}
+
+	async function hang(body: string) {
+		const w = writer;
+		if (!w || busy) return;
+		failedBand = false;
+		const { found } = w;
+		const done = writerMode === 'private' ? answerMessages.savedPrivate : answerMessages.releft;
+		const res = await run(found.answer.id, { body }, found.answer.body);
+		settle(res, (r) => void wroteDone(found, r, done), () => (failedBand = true));
+	}
+
+	async function leaveAgainFromWriter(body: string) {
+		const w = writer;
+		if (!w || busy) return;
+		failedBand = false;
+		const { found } = w;
+		const res = await run(found.answer.id, { body, is_private: false }, found.answer.body);
+		settle(res, (r) => void wroteDone(found, r, answerMessages.leftAgain), () => (failedBand = true));
+	}
+
+	/** 글쓰기 아래 "나만 보기로 바꾸기": 마지막 보이는 답이면 토스트, 아니면 확인 창 */
+	function privateFromWriter() {
+		const f = writerFound();
+		if (!f || busy) return;
+		if (isLastVisible(f.season, f.answer)) say(messages.lastVisible);
+		else openOverlay('private', f.answer.id, true);
+	}
+
+	const tag = $derived(season ? seasonTag(season) : null);
+	const day = $derived(season ? dayLabel(season.revealAt) : '');
+</script>
+
+{#if !season && diary.status === 'failed'}
+	<Offline
+		title={messages.loadFailedTitle}
+		reason={diary.failure}
+		line={messages.loadFailedLine}
+		onretry={() => void boot(seasonId)}
+	/>
+{:else}
+	<div class="screen surface-paper paper-screen">
+		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky />
+		{#if season}
+			<header class="sh">
+				<h1>{season.title}</h1>
+				<p class="sm">
+					{#if tag === 'deleted'}<span class="dtag">{messages.deletedSeason}</span>
+					{:else if tag === 'closed'}<span class="dtag">{messages.closedSeason}</span>{/if}
+					<span>{season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)}</span>
+				</p>
+			</header>
+			<main>
+				<section class="spage">
+					{#each season.answers as answer (answer.id)}
+						<AnswerCard
+							{answer}
+							showTag={showsPrivateTag(season, answer)}
+							rows={rowsOf(season, answer)}
+							onpick={(row: Row) => pick(answer.id, row)}
+						/>
+					{/each}
+				</section>
+			</main>
+		{:else}
+			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+		{/if}
+	</div>
+{/if}
+
+{#if overlay && target}
+	{#if overlay.kind === 'private'}
+		<PrivateWindow
+			{busy}
+			revealed={target.season.revealed}
+			failure={sheetFailure}
+			onconfirm={() => void confirmPrivate()}
+			onclose={closeOverlay}
+			opener={overlay.fromWriter ? undefined : openerOf(overlay.id)}
+		/>
+	{:else}
+		<DeleteWindow
+			line={messages.deleteLine}
+			{busy}
+			failure={sheetFailure}
+			onconfirm={() => void confirmDelete()}
+			onclose={closeOverlay}
+			opener={openerOf(overlay.id)}
+		/>
+	{/if}
+{/if}
+
+{#if writerOpen && writer}
+	{#key `${writer.found.answer.id}:${writerClosed}`}
+		<PaperWriter
+			code={DRAFT_CODE}
+			seasonTitle={writer.found.season.title}
+			question={{
+				id: writer.found.answer.questionId,
+				position: 0,
+				text: writer.found.answer.questionText,
+				phase: writer.found.answer.phase
+			}}
+			initialBody={writerClosed ? (writerFound()?.answer.body ?? writer.found.answer.body) : writer.body}
+			baseAnswerId={writer.found.answer.id}
+			mode={writerMode}
+			failed={failedBand}
+			{busy}
+			noSwitch={writer.found.season.isSolo}
+			closed={writerClosed}
+			onclose={closeWriter}
+			onhang={(body: string) => void hang(body)}
+			onprivate={privateFromWriter}
+			onleaveagain={(body: string) => void leaveAgainFromWriter(body)}
+			onnotice={say}
+		/>
+	{/key}
+{/if}
+
+<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
+
+<style>
+	.screen {
+		min-height: 100dvh;
+		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
+		background: var(--paper);
+		color: var(--tx);
+	}
+	.center {
+		min-height: 50dvh;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.sh {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 4px var(--pad) 12px;
+	}
+	h1 {
+		font: var(--t-scene);
+		color: var(--ink);
+		overflow-wrap: anywhere;
+	}
+	.sm {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+		font: var(--t-meta-strong);
+		color: var(--tx-meta);
+	}
+	.dtag {
+		padding: 1px 10px;
+		border: 1.5px solid var(--ink);
+		border-radius: 999px;
+		background: var(--paper2);
+		font: var(--t-label);
+		color: var(--ink);
+	}
+	main {
+		padding: 8px var(--pad) 0;
+	}
+	/* 일기장 한 장: 답이 이어진다. 왼쪽 여백선 */
+	.spage {
+		position: relative;
+		margin: 6px 0 24px;
+		padding: 2px 8px 4px 20px;
+		border: 2px solid var(--ink);
+		border-radius: 6px;
+		background: var(--paper);
+		box-shadow: var(--shadow);
+	}
+	.spage :global(article + article) {
+		border-top: 2px dotted var(--meta);
+	}
+	.spage::before {
+		content: '';
+		position: absolute;
+		left: 10px;
+		top: 0;
+		bottom: 0;
+		width: 2px;
+		background: rgb(215 38 61 / 0.55);
+	}
+</style>
