@@ -110,6 +110,7 @@
 | C-426d | (12-15 #426) 다이어리 닫힌 시즌의 나만 보는 답 동작 시트는 [지우기]만(~~PM 판단, 대표 확인 전~~ 정함 12-16 대표, 원문 "그렇게 해", #426) ↔ 시안 4-13 "고치기(머리 저장)·지우기" | 닫힌 시즌에서 "고치기" 줄이 보인다 | 규칙 쪽 | 남음(designer 시안) |
 | C-481a | 용어집 "나만 보기" 쓰지 않을 말 "숨기기" ↔ (12-06 11차 4) 한마디 "숨기기"·"숨긴 한마디 보기"(7절) | 용어집이 막은 말을 한마디 동작 이름으로 쓴다. 용어집에 한마디 숨기기 항목이 없다 | 12-06 11차 4(동작 이름 그대로) | 남음(PM 용어집: 18절 "숨기기·다시 보이기(한마디)" 제안을 항목으로 더한다. "나만 보기"의 쓰지 않을 말 "숨기기"에는 "답에 대해"를 붙인다) |
 | C-481b | 용어집 "한마디"(예정), `roadmap.md` 14줄(한마디 넘김 마지막), `features.json`(한마디 기능 줄 없음), [계약 answers] 범위 "다루지 않는 것: 한마디" ↔ (12-16 #481) 최소 범위 [12/25] | 12/25 범위와 계약이 없다 | 12-16 #481(7절 "최소 범위", 0-9) | 남음(PM: 용어집·로드맵·`features.json`, `/feature`로 한마디 계약. C-62와 함께) |
+| C-481c | (12-17 #481) 7절 "한마디": 내 답 카드에 입력 줄 "내 답에 한마디", 빈 상태 문장 없음, 최신순(쓰면 맨 위) ↔ 웹 `web/src/lib/features/answer/messages.ts:152` `myCommentsEmpty`, `web/src/lib/features/answer/comments.ts:42`·`web/src/mocks/comments.ts:88`·`web/src/lib/api/openapi.json`(`own_answer`), web 인수 테스트 `web/tests/acceptance/hanmadi/`(`helpers.ts:17` `MY_EMPTY_LINE`, `helpers.ts:25` 입력 줄을 "…님에게 한마디"로 찾음, `mine.e2e.ts` 내 답 카드 입력 줄 없음·쓴 순서, `write.e2e.ts` 쓴 순서·끝에 붙음, `comment-rules.test.ts:232` `own_answer`), 시안 `design/current/proto-yard.*`·`flow-03-reveal.*`(빈 상태 문장) | 12-16 판 규칙으로 만들어져 있다 | 대표 결정 쪽(12-17) | 남음(test-designer가 web 인수 테스트 먼저, 그다음 frontend-dev. 문구는 content-writer #485, 시안은 designer) |
 | C-426c | (12-15 #426) Q-426a ↔ (12-14 #322) Q-322c "c 됨" | 닫힌 시즌 나만 보는 답 "저장" | 나중 결정 | 풀림(0-3, 3, 7, 10-B, 11, `diary.md`, `shared-participant.md` 반영. 계약 ⑤b는 PM d0de672) |
 
 ---
