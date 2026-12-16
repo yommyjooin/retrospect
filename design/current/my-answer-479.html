@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>내 답 읽기·고치기·미리보기 (#479 #458)</title>
+<style>
+@font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Bold.ttf) format("truetype");font-display:block}
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.theme-fir{--cta-soft:#FFF4CF}.theme-night{--cta-soft:#FFE9D2}
+/* ---- 이 시안만의 규칙 (a4-base 값은 덮어쓰지 않는다) ---- */
+[hidden]{display:none!important}
+html,body{background:#24232B}
+body{min-height:100vh;padding:24px 16px 56px;font-family:var(--f-body);color:#F3F0E8}
+button{font-family:inherit;cursor:pointer}
+svg{display:block}
+h1{font:700 22px/1.4 var(--f-body);color:#fff;text-align:center}
+.intro{max-width:760px;margin:6px auto 28px;font:400 15px/1.6 var(--f-body);color:#D2CEDB;text-align:center}
+h2.sec{font:700 18px/1.4 var(--f-body);color:#fff;margin:36px auto 6px;max-width:1300px;padding-top:12px;border-top:2px solid #5A5866}
+p.secn{max-width:1300px;margin:0 auto 16px;font:400 14px/1.6 var(--f-body);color:#D2CEDB}
+.wrap{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start;max-width:1300px;margin:0 auto}
+figure.fig{display:flex;flex-direction:column;gap:8px}
+figcaption{max-width:390px;font:400 14px/1.5 var(--f-body);color:#D2CEDB}
+figcaption b{color:#fff;font-weight:700}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none}
+.phone.w360{width:360px;height:780px}
+.phone.safe{--safe-b:34px}
+.phone{--safe-b:0px}
+/* 자리 문구 표(content-writer가 쓴다) */
+.tbd{display:inline-block;margin-left:6px;padding:1px 6px;border:1.5px dashed var(--meta);border-radius:6px;font:var(--t-meta-strong);color:var(--meta);vertical-align:1px}
+.home{position:absolute;left:50%;bottom:8px;width:134px;height:5px;margin-left:-67px;border-radius:3px;background:#141414;z-index:6}
+/* 뒤 화면(마당): 가림막 아래 */
+.yardtop{padding:8px 20px;font:var(--t-title);color:var(--on-bg)}
+.yardmark{margin:40px auto 0;width:180px;height:260px;opacity:.9}
+.scrim{z-index:2}
+/* ---- 시트 ---- */
+.sheet.rs{z-index:3;display:flex;flex-direction:column;overflow:hidden;top:15%;padding:25px 20px 0;border-top:2px solid var(--ink)}
+.rs .gripbtn{position:absolute;left:50%;top:0;width:96px;height:48px;margin-left:-48px;border:0;background:none}
+.rs .gripbtn::before{content:"";position:absolute;left:28px;top:8px;width:40px;height:5px;border-radius:3px;background:#B9B3A4}
+.sh-top{display:flex;align-items:center;gap:10px;min-height:48px;flex:none}
+.sh-top h3{flex:1;font:var(--t-title)}
+.sheet .ibtn{width:48px;height:48px;margin-right:-12px;display:grid;place-items:center;border:0;background:none;color:var(--ink)}
+.rseg{flex:none;display:flex;gap:4px;padding:4px;margin:4px 0 8px;border:2px solid var(--ink);border-radius:14px;background:var(--paper2)}
+.rseg button{flex:1;min-height:48px;border:2px solid transparent;border-radius:10px;background:none;color:var(--meta);font:700 16px/1.2 var(--f-body)}
+.rseg button[aria-selected="true"]{background:var(--paper);color:var(--ink);border-color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.sh-scroll{flex:1;min-height:0;overflow-y:auto;margin:0 -20px;padding:0 20px 20px}
+.lead{font:var(--t-body);color:var(--tx-sub)}
+.lead.out{margin:6px 0 4px}
+.qpick{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:8px 2px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:700 16px/1.4 var(--f-body);color:var(--ink)}
+.qpick .t{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.qpick.static{cursor:default}
+.wchip{flex:none;min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;background:var(--paper);box-shadow:0 2px 0 var(--ink);font:700 14px/1 var(--f-body);color:#141414}
+.rqcard{margin:24px 0 8px;padding:10px 12px 12px;border:2px solid var(--ink);border-radius:12px;background:var(--paper2);box-shadow:0 3px 0 var(--ink)}
+.rqcard h4{font:700 14px/1.4 var(--f-body);color:var(--ink)}
+.rqcard p{font:700 16px/1.4 var(--f-body);padding:6px 0 0;overflow-wrap:anywhere}
+/* ---- 맨 아래 고정 자리(#459) ---- */
+.sh-foot{flex:none;margin:0 -20px;padding:12px 20px max(16px,var(--safe-b));background:var(--paper);border-top:2px dashed #CFC8B6;display:flex;justify-content:center}
+.btn.primary.login{width:auto;min-width:248px;max-width:100%;height:auto;min-height:56px;padding:12px 28px;text-align:center}
+.sh-foot.wide .btn.primary.login{width:100%}
+.btn.line{background:var(--paper);color:var(--ink);box-shadow:none;height:52px}
+.btn.line:active{transform:translateY(2px)}
+.btn.line.sm{width:auto;height:48px;padding:0 16px;font:var(--t-button-s)}
+.btn:focus{outline:none}.btn:focus-visible,.prow:focus-visible,.ans:focus-visible,.qpick:focus-visible{outline:3px dashed var(--link);outline-offset:2px}
+.btn.primary:focus-visible{outline-color:var(--ink)}
+/* ---- (나) 내 표시: 닉네임 바로 뒤, 같은 크기, 400 굵기 + --meta 색 ---- */
+.me{flex:none;font-weight:400;color:var(--meta);white-space:nowrap}
+.nm{flex:1;min-width:0;display:flex;align-items:baseline}
+.nm .nick{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* ---- [함께한 사람] 사람 줄 + 펼침(#460) ---- */
+.plist{list-style:none}
+.prow{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:4px;border:0;border-bottom:1px solid var(--hair);background:none;text-align:left;font:var(--t-row);color:var(--ink)}
+.prow:active{background:var(--cta-soft)}
+.prow .avatar{width:48px;height:48px}
+.prow .avatar svg{width:42px;height:42px}
+.prow .chv{flex:none;width:20px;color:var(--meta)}
+.pitem.mine .prow{border-bottom:2px solid #B9B3A4}
+.pitem.open .prow{border-bottom:0}
+.pans{margin:0 0 10px 27px;padding:0 0 2px 12px;border-left:3px solid #B9B3A4}
+.ans{display:flex;align-items:center;gap:8px;width:100%;min-height:72px;padding:10px 0 10px 0;border:0;border-bottom:1px dashed #CFC8B6;background:none;text-align:left;color:var(--ink)}
+.ans:last-child{border-bottom:0}
+.ans:active{background:var(--cta-soft)}
+.ans .t{flex:1;min-width:0}
+.ans .pvlab{display:block;font:var(--t-meta-strong);color:var(--meta)}
+.ans .aq{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--t-label);color:var(--meta)}
+.ans .ax{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--t-body);color:var(--ink);margin-top:2px}
+.ans .ad{display:block;font:var(--t-meta);color:var(--meta);margin-top:2px}
+.ans .go{flex:none;width:16px;text-align:center;font:400 22px/1 var(--f-body);color:var(--meta)}
+.ans.priv{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(20,20,20,.035) 8px 16px)}
+.pnote{padding:12px 0;font:var(--t-body);color:var(--tx-sub)}
+.pempty{padding:4px 0 8px}
+.pempty .h{font:var(--t-row);color:var(--ink)}
+.pempty .s{font:var(--t-body);color:var(--tx-sub);margin-top:2px}
+.pempty .btn{margin-top:12px}
+/* 불러오는 중: 편지지 줄 셋. 높이를 잡아 둬서 끝나도 튀지 않는다 */
+.pload{min-height:132px;padding:14px 0;display:flex;flex-direction:column;gap:16px}
+.pload i{display:block;height:14px;border-radius:7px;background:var(--hair)}
+.pload i:nth-child(2){width:82%}.pload i:nth-child(3){width:56%}
+@keyframes bl{50%{opacity:.45}}
+.pload i{animation:bl 1.6s ease-in-out infinite}
+.pfail{padding:12px 0 8px;text-align:center}
+.pfail p{font:var(--t-body);color:var(--ink)}
+.pfail .btn{margin-top:10px}
+.invite{margin-top:16px}
+/* ---- 질문 칸 답 카드(나 표시 예) ---- */
+.arow{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:72px;text-align:left;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px 0 var(--ink);padding:10px 8px 10px 12px;margin-bottom:10px}
+.arow .avatar{width:48px;height:48px}.arow .avatar svg{width:42px;height:42px}
+.arow .t{flex:1;min-width:0}
+.arow .n{display:flex;align-items:baseline;font:var(--t-label)}
+.arow .n .nick{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arow .x{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:var(--t-body);overflow-wrap:anywhere}
+.arow .d{display:block;font:var(--t-meta);color:var(--meta);margin-top:2px}
+.qh{font:700 16px/1.4 var(--f-body);padding:12px 0 8px;border-bottom:1px dashed #CFC8B6;margin-bottom:8px}
+/* ---- 시즌 관리 함께한 사람 격자(10절) 조각 ---- */
+.pgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:12px 8px;list-style:none;padding:4px 0}
+.pgrid button{display:flex;flex-direction:column;align-items:center;gap:4px;width:100%;min-height:96px;padding:4px 0;border:0;background:none;color:var(--ink)}
+.pgrid .avatar{width:48px;height:48px}.pgrid .avatar svg{width:42px;height:42px}
+.nk{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;max-width:100%;font:var(--t-meta-strong);line-height:1.3}
+.nk .t{min-width:0;max-width:100%;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.nk .me{font-size:13px}
+.rule{font:var(--t-body);color:var(--ink);padding:0 0 12px}
+.card2{margin:12px 0;padding:12px;border:2px solid var(--ink);border-radius:12px;background:#fff}
+.card2 h5{font:var(--t-label);color:var(--meta);margin-bottom:6px}
+/* ===== #479 #458 이 시안에서 더한 것 ===== */
+:root{--t-preview:400 14px/1.5 var(--f-body)}
+.phone{--pad:20px}
+.pscr{flex:1;min-height:0;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}
+.phone .pscr{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta)}
+/* 종이 글쓰기 머리: 높이 56, 좌우 8, 아래 2px 먹선(system.md 4절). 오른쪽 알약은 보이는 36 + 누르는 영역 48 */
+.edbar{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:2px solid var(--ink)}
+.edbar .ibtn{width:48px;height:48px;display:grid;place-items:center;border:0;background:none;color:var(--ink);flex:none}
+.edbar .ibtn.focus{outline:3px dashed var(--link);outline-offset:-3px;border-radius:12px}
+.edbar .mid{flex:1;min-width:0;text-align:center;font:var(--t-meta);color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pillb{flex:none;height:48px;min-width:48px;padding:0 12px;border:0;background:none;display:inline-flex;align-items:center;margin-right:0}
+.pillb .pl{height:36px;padding:0 16px;display:inline-flex;align-items:center;border:2px solid var(--ink);border-radius:18px;font:var(--t-button-s);color:var(--ink);background:var(--paper);box-shadow:none}
+.pillb.cta .pl{background:var(--cta);color:var(--cta-ink)}
+.pillb:active .pl{transform:translateY(2px)}
+.pillb:focus-visible{outline:3px dashed var(--link);outline-offset:-3px;border-radius:12px}
+/* 질문 줄 */
+.qline{flex:none;display:flex;align-items:flex-start;gap:10px;padding:14px var(--pad);background:var(--paper2);border-bottom:1px solid var(--hair)}
+.qline .zk{flex:none;margin-top:3px;font:var(--t-meta-strong);color:var(--ink)}
+.qline .qt{flex:1;font:var(--t-title);color:var(--ink)}
+/* 글: 쓰기(textarea)와 읽기(div)가 같은 줄 무늬·크기. 모양 바꿀 때 글자가 움직이지 않는다 */
+.edtext{flex:1;min-height:0;overflow-y:auto;padding:14px var(--pad) 0;font:18px/32px var(--f-body);color:var(--ink);background-color:var(--paper);background-image:linear-gradient(transparent 31px,#E8E2D2 31px);background-size:100% 32px;background-position:0 14px;background-attachment:local;white-space:pre-wrap;overflow-wrap:anywhere;word-break:keep-all}
+.edtext.ph{color:var(--meta)}
+textarea.edtext{display:block;width:100%;border:0;border-radius:0;resize:none;margin:0}
+.edtext.editing{box-shadow:inset 0 0 0 3px var(--cta)}
+.edtext.read{-webkit-user-select:text;user-select:text;cursor:text}
+.edtext.read:focus-visible{outline:3px dashed var(--link);outline-offset:-3px}
+.bslot{flex:none}
+.toolbar.bottom{height:72px;padding:0 12px 20px;gap:8px}
+.toolbar.bottom.rd{height:auto;min-height:72px;padding:4px 12px 20px}
+.toolbar .avatar{width:36px;height:36px}.toolbar .avatar svg{width:28px;height:28px}
+.toolbar .w{flex:1;min-width:0;font:var(--t-body);color:var(--sub)}
+.toolbar .w.tight{flex:0 1 auto}
+.toolbar .tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;flex:none;margin-left:auto}
+.toolbar .tlink.near{margin-left:-4px}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.phone.w360 .kb{height:280px}
+/* #458 띠: 남기지 못했어요 띠와 같은 자리·같은 틀, 오류가 아니라서 종이2 바탕(분홍 아님) */
+.band{flex:none;padding:10px var(--pad) 2px;background:var(--paper2);border-bottom:2px solid var(--ink);font:var(--t-body);color:var(--ink)}
+.band .tlink{margin-left:-4px;min-height:48px;display:inline-flex;align-items:center;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.band.fail{background:#FFE8E6;padding-bottom:12px}.band.fail b{color:var(--err)}
+/* 가림막 위 시트 */
+.scrim.all{z-index:20}
+.sheet.fit{z-index:21;max-height:calc(100% - 56px)}
+.sheet h2{font:var(--t-title)}
+.sheet .sx{display:flex;justify-content:space-between;align-items:center}
+.sheet .btn{margin-top:16px}.sheet .btn+.btn{margin-top:10px}
+.sheet .btn.primary{box-shadow:none}
+.sheet .lead{margin-top:6px}
+.sheet{padding-bottom:max(28px,var(--safe-b))}
+/* ---- 질문 목록 줄 + 내 답 미리보기 (#479) ---- */
+.qpick.has{align-items:flex-start;padding:10px 2px}
+.qpick .col{flex:1;min-width:0;display:block}
+.qpick .col .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.qpick .wchip,.qpick .mychip{align-self:flex-start;margin-top:0}
+.qpick .mychip{flex:none;min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;background:var(--cta);color:var(--cta-ink);font:700 14px/1 var(--f-body)}
+.pv{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;margin-top:4px;font:var(--t-preview);color:var(--tx-sub);font-weight:400}
+.pv .pvl{font:var(--t-meta-strong);color:var(--meta)}
+.pv .pvl::after{content:" ·";content:" ·" / "";margin-right:4px}
+.qpick.priv{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(20,20,20,.035) 8px 16px)}
+.grpl{display:flex;align-items:center;gap:6px;padding:16px 0 4px;font:var(--t-label);color:var(--ink)}
+.grpl .zi{width:14px;height:14px;background:var(--cta);border:2px solid var(--ink);border-radius:50%}
+/* 읽기 시트 [질문] 줄 */
+.qhd{display:flex;align-items:flex-start;gap:4px;border-bottom:1px dashed #CFC8B6}
+.qhd.open{border-bottom:0}
+.qfold{flex:1;min-width:0;display:flex;align-items:flex-start;gap:8px;min-height:64px;padding:10px 4px 10px 0;text-align:left;font:inherit;color:var(--ink);background:none;border:0}
+.qfold .t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--t-row)}
+.qfold .chv{flex:none;width:20px;color:var(--meta);margin-top:2px}
+.qw{flex:none;min-width:64px;min-height:48px;padding:6px 0 0;border:0;background:none;display:grid;place-items:start center}
+.qw .wchip,.qw .mychip{margin:0}
+.qw .mychip{min-width:56px;height:36px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--ink);border-radius:18px;background:var(--cta);color:var(--cta-ink);font:700 14px/1 var(--f-body)}
+.qhd.priv{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(20,20,20,.035) 8px 16px)}
+.qhd .pvwrap{flex:1;min-width:0}
+.qfold .t+.pv{margin-top:2px}
+.opn{padding:4px 0 12px 0}
+.arow{display:flex;gap:12px;align-items:flex-start;width:100%;min-height:72px;text-align:left;color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:10px;box-shadow:0 3px 0 var(--ink);padding:10px 8px 10px 12px;margin-bottom:10px}
+.arow .t{flex:1;min-width:0}
+.arow .n{display:flex;align-items:baseline;font:var(--t-label)}
+.arow .x{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:var(--t-body);overflow-wrap:anywhere}
+.arow .d{display:block;font:var(--t-meta);color:var(--meta);margin-top:2px}
+.sh-scroll .qpick{border-bottom:1px solid var(--hair)}
+.lead.first{margin:6px 0 0}
+</style></head><body>
+<h1>내 답 읽기 · 고치기 · 미리보기 (#479) · 띠 (#458)</h1>
+<p class="intro">2026-12-16 designer. 글자는 content-writer가 따로 쓴다(점선 "임시"는 자리 문구). 정지 화면, 360px 폭이 기준이다. 얼굴은 자리 표시 그림이다.</p>
+<main id="app"></main>
+<script>
+var ICO={down:["K.....K",".K...K.","..K.K..","...K..."],up:["...K...","..K.K..",".K...K.","K.....K"],close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"]};
+function ico(n,s){var m=ICO[n],r="";for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';return '<svg width="'+(s||18)+'" height="'+(s||18)+'" viewBox="-1 -1 '+(m[0].length+2)+' '+(m.length+2)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+var PAL=[["#F2B8A0","#3B2A20","#4C8BC9"],["#E8C27A","#222222","#C95C4C"],["#D9A07E","#6B3B1E","#5BA36B"]];
+function face(i){var p=PAL[i%PAL.length],g=["..HHHH..",".HHHHHH.",".HSSSSH.",".SKSSKS.",".SSSSSS.","..SSSS..",".CCCCCC.","CCCCCCCC"],r="";
+ for(var y=0;y<g.length;y++)for(var x=0;x<8;x++){var c=g[y][x];if(c===".")continue;r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+(c==="H"?p[1]:c==="S"?p[0]:c==="K"?"#141414":p[2])+'"/>';}
+ return '<span class="avatar" aria-hidden="true"><svg viewBox="0 0 8 8" shape-rendering="crispEdges">'+r+'</svg></span>';}
+var Q1="올해 처음 해 본 일은 무엇인가요?",Q2="요즘 나를 웃게 하는 작은 것은 무엇인가요?",Q3="올해 가장 오래 남은 장면은 무엇인가요?",Q4="내년의 나에게 전하고 싶은 한마디는 무엇인가요?";
+var T1="새벽에 혼자 한강까지 걸어 봤어요. 생각보다 오래 걸렸는데, 끝나고 나니 마음이 가벼워져서 다음 주에도 또 가 보려고요. 무엇이든 처음은 낯설지만 한 번 해 보면 달라지는 게 있더라고요.";
+var T2="퇴근길에 마시는 따뜻한 보리차 한 잔.";
+var T3="비 오는 날 우산 하나로 둘이 걷던 골목.\n그 골목의 냄새가 아직도 기억나요.\n올해 가장 오래 남았어요.";
+var SN="눈오리네 마당";
+function phone(o,inner){var cls="phone"+(o.paper?" paper":" theme-night")+(o.w360?" w360":"")+(o.safe?" safe":"");
+ return '<div class="'+cls+(o.paper?" theme-night":"")+'" role="group" aria-label="'+esc(o.cap)+'"><div class="status" style="background:'+(o.paper?'var(--paper)':'transparent')+'"><span>9:41</span><span>●●●</span></div>'+inner+(o.safe?'<div class="home"></div>':'')+'</div>';}
+var ID=0;
+function fig(cap,html){return '<figure class="fig">'+html+'<figcaption>'+cap+'</figcaption></figure>';}
+/* ---- 글쓰기 ---- */
+function pill(label,cta,aria){return '<button class="pillb'+(cta?' cta':'')+'" type="button"'+(aria?' aria-label="'+esc(aria)+'"':'')+'><span class="pl">'+label+'</span></button>';}
+function head(mode,o){o=o||{};var close=mode==="new"?"쓰지 않고 닫기":mode==="edit"?"고치지 않고 닫기":"닫기";
+ var right=mode==="new"?pill("남기기",1):mode==="edit"?pill(o.priv?"저장":"남기기",1):(o.noEdit?'<span style="width:48px;flex:none"></span>':pill("고치기",0));
+ return '<div class="edbar"><button class="ibtn'+(o.focus?' focus':'')+'" type="button" aria-label="'+close+'">'+ico("close",24)+'</button><span class="mid">'+SN+'</span>'+right+'</div>';}
+function qline(q){return '<div class="qline"><span class="zk">오늘</span><span class="qt">'+esc(q)+'</span></div>';}
+function foot(kind,o){o=o||{};var av=face(0);
+ var h='';
+ switch(kind){
+  case"new":h=av+'<span class="w">털실로 남겨요</span>';break;
+  case"readVis":h=av+'<span class="w">털실로 남긴 답이에요</span><button class="tlink" type="button">나만 보기로 바꾸기</button>';break;
+  case"readPriv":h=av+'<span class="w tight">나만 보는 답이에요&nbsp;·</span><button class="tlink near" type="button">다시 남기기</button>';break;
+  case"readSolo":h=av+'<span class="w">털실로 남긴 답이에요</span>';break;
+  case"closedVis":h='<span class="w">닫힌 시즌이라 고칠 수 없어요</span><button class="tlink" type="button">나만 보기로 바꾸기</button>';break;
+  case"closedPriv":h='<span class="w">닫힌 시즌이라 고칠 수 없어요</span>';break;
+  case"editVis":h=av+'<span class="w">털실로 남겨요</span><button class="tlink" type="button">나만 보기로 바꾸기</button>';break;
+  case"editPriv":h=av+'<span class="w tight">나만 보는 답이에요&nbsp;·</span><button class="tlink near" type="button">다시 남기기</button>';break;
+ }
+ return '<div class="toolbar bottom'+(/^read|^closed/.test(kind)?' rd':'')+'">'+h+'</div>';}
+function writer(o){var m=o.mode,txt=o.text,body;
+ if(m==="read")body='<div class="edtext read" tabindex="0" role="article" aria-label="내 답">'+esc(txt)+'</div>';
+ else body='<textarea class="edtext editing'+(txt?'':' ph')+'" aria-label="답" readonly>'+esc(txt||"떠오르는 대로 한 줄이면 충분해요.")+'</textarea>';
+ var band=o.band||"";
+ return '<div class="pscr">'+head(m,o)+qline(o.q||Q1)+'<div class="bslot">'+band+'</div>'+body+foot(o.foot,o)+(o.kb?'<div class="kb" aria-hidden="true"></div>':'')+'</div>';}
+function scr(o,html){ID++;return fig('<b>'+esc(o.title)+'</b> '+(o.note||""),phone(o,html));}
+var out=[];
+function sec(t,n,figs){return '<h2 class="sec">'+t+'</h2><p class="secn">'+n+'</p><div class="wrap">'+figs.join("")+'</div>';}
+function W(t,n,o){o.paper=1;o.w360=1;o.cap=t;return scr({title:t,note:n,paper:1,w360:1,safe:o.safeScr,cap:t},writer(o));}
+out.push(sec("1. 글쓰기 세 모양 (360px)","새 답 쓰기는 지금과 같다. 읽기와 고치기는 같은 종이·같은 줄 무늬·같은 글자라 [고치기]를 눌러도 글이 움직이지 않는다. 다른 것은 세 가지: 머리 오른쪽 알약, 키보드, 입력칸 안쪽 테두리 3px 강조색 고리(고치는 중에만).",[
+ W("1-1 새 답 쓰기","머리 오른쪽 \"남기기\"(강조색). 키보드 열림. 지금과 같다.",{mode:"new",text:"",foot:"new",kb:1}),
+ W("1-2 내 답 읽기 (보이는 답)","머리 오른쪽 [고치기](종이색 알약, 선만). 닫기 ×에 포커스(점선 고리). 키보드 없음. 글은 고를 수 있다. 아래 줄 \"털실로 남긴 답이에요\" + 링크 \"나만 보기로 바꾸기\".",{mode:"read",text:T1,foot:"readVis",focus:1}),
+ W("1-3 내 답 고치기 (보이는 답)","[고치기]를 누른 뒤. 알약이 강조색 \"남기기\"로 바뀐다. 글 칸 안쪽에 강조색 고리, 키보드 열림. 글은 그대로 같은 자리.",{mode:"edit",text:T1,foot:"editVis",kb:1}),
+ W("1-4 내 답 읽기 (나만 보는 답)","아래 줄은 지금 그대로 \"나만 보는 답이에요 · 다시 남기기\". [고치기]는 같은 자리.",{mode:"read",text:T3,q:Q3,foot:"readPriv",focus:1}),
+ W("1-5 내 답 고치기 (나만 보는 답)","머리 알약이 \"저장\". 아래 줄 그대로.",{mode:"edit",text:T3,q:Q3,priv:1,foot:"editPriv",kb:1}),
+ W("1-6 내 답 읽기 (혼자 시즌)","[고치기] 있음. 나만 보기 링크 없음.",{mode:"read",text:T2,q:Q2,foot:"readSolo",focus:1}),
+ W("1-7 내 답 읽기 (닫힌 시즌 · 보이는 답)","[고치기] 없음. 머리 오른쪽은 비움(×와 글자 가운데 자리는 그대로). 아래 줄 \"닫힌 시즌이라 고칠 수 없어요\" + 링크.",{mode:"read",text:T2,q:Q2,foot:"closedVis",noEdit:1,focus:1}),
+ W("1-8 내 답 읽기 (닫힌 시즌 · 나만 보는 답)","[고치기]·링크 없음. 한 줄만.",{mode:"read",text:T3,q:Q3,foot:"closedPriv",noEdit:1,focus:1})]));
+/* 확인 시트 */
+function confirm(desc){return '<div class="scrim all"></div><div class="sheet fit" role="dialog" aria-modal="true" aria-labelledby="cf'+(++ID)+'"><div class="grip" aria-hidden="true"></div><div class="sx"><h2 id="cf'+ID+'">고친 글을 버릴까요?</h2><button class="ibtn" type="button" aria-label="닫기">'+ico("close",24)+'</button></div>'+(desc?'<p class="lead">남긴 답은 그대로예요.</p>':'')+'<button class="btn primary" type="button">계속 고치기</button><button class="btn line" type="button">버리기</button></div>';}
+function Wc(t,n,desc,safe){var html=writer({mode:"edit",text:T1+" 다음에는 일찍 일어나서 해 뜨는 것도 볼래요.",foot:"editVis"});
+ return scr({title:t,note:n,paper:1,w360:1,safe:safe,cap:t},html.replace(/<\/div>$/,'')+confirm(desc)+'</div>');}
+out.push(sec("2. 고치다 나갈 때 확인 시트 (바뀐 글이 있을 때만)","주 버튼 = \"계속 고치기\"(강조색), 보조 = \"버리기\"(선만, 위험 색 없음). 닫기 ×·가림막·Esc·뒤로 = 계속 고치기와 같다. 이유는 .md 3절. 시트는 나만 보기 확인 시트와 같은 내용 맞춤 시트.",[
+ Wc("2-1 설명 없음 (기본)","제목 + 버튼 둘. 시트 아래 여백은 안전 영역 따라.",0,1),
+ Wc("2-2 설명 한 줄을 넣는다면","\"남긴 답은 그대로예요.\"는 자리 문장(content-writer). 넣어도 시트가 한 줄 길어질 뿐이다.",1,0)]));
+/* 목록 */
+function qrow(q,mine,pv,priv){
+ if(!mine)return '<button class="qpick" type="button" aria-label="'+esc(q)+', 쓰기"><span class="t">'+esc(q)+'</span><span class="wchip" aria-hidden="true">쓰기</span></button>';
+ var id="pv"+(++ID);
+ return '<button class="qpick has'+(priv?' priv':'')+'" type="button" aria-label="'+esc(q)+', 내 답 읽기" aria-describedby="'+id+'"><span class="col"><span class="t">'+esc(q)+'</span><span class="pv" id="'+id+'">'+(priv?'<span class="pvl">나만 보는 답</span>':'')+esc(pv)+'</span></span><span class="mychip" aria-hidden="true">내 답</span></button>';}
+function askSheet(rows,lead){return '<div class="scrim"></div><div class="sheet rs tall" role="dialog" aria-modal="true" aria-label="질문에 답하기"><button class="gripbtn" type="button" aria-label="크게 보기"></button><div class="sh-top"><h3>질문에 답하기</h3><button class="ibtn" type="button" aria-label="닫기">'+ico("close",24)+'</button></div>'
+ +'<div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" aria-selected="true">질문</button><button type="button" role="tab" aria-selected="false" tabindex="-1">함께한 사람</button></div><div class="sh-scroll" role="tabpanel"><p class="lead first">하나만 남겨도 괜찮아요.</p><div class="grpl"><i class="zi" aria-hidden="true"></i>오늘</div>'+rows+'</div></div>';}
+function yardPhone(t,n,inner,w){return scr({title:t,note:n,w360:1,safe:1,cap:t},'<div class="yardtop">'+SN+'</div>'+inner);}
+out.push(sec("3. 질문 목록의 내 답 미리보기","질문(700 16) 아래에 내 답 두 줄(400 14, 보조색). 줄바꿈은 빈칸으로 이어진다. 날짜·글자 수·개수 없음. 강조색 \"내 답\" 칩은 첫 줄 높이에 붙는다.",[
+ yardPhone("3-1 공개 전 질문 시트","쓰기 · 긴 답(두 줄 뒤 …) · 한 줄 답 · 나만 보는 답(회색 \"나만 보는 답\" + 옅은 빗금) · 줄바꿈 있는 답.",askSheet(
+  qrow(Q1,1,T1,0)+qrow(Q2,1,T2,0)+qrow(Q3,1,T3.replace(/\n/g," "),1)+qrow(Q4,0)),1),
+ yardPhone("3-2 공개 후 읽기 시트 [질문]","접힌 줄 아래 같은 미리보기. 펼친 줄(둘째)은 미리보기를 숨긴다(펼친 카드 맨 위에 내 답이 있다).",
+  '<div class="scrim"></div><div class="sheet rs tall" role="dialog" aria-modal="true" aria-label="질문별로 읽기"><button class="gripbtn" type="button" aria-label="크게 보기"></button><div class="sh-top"><h3>질문별로 읽기</h3><button class="ibtn" type="button" aria-label="닫기">'+ico("close",24)+'</button></div><div class="rseg" role="tablist" aria-label="보는 방법"><button type="button" role="tab" aria-selected="true">질문</button><button type="button" role="tab" aria-selected="false" tabindex="-1">함께한 사람</button></div><div class="sh-scroll" role="tabpanel">'
+  +qh(Q1,T1,0,0)+qhOpen(Q2,T2)+qh(Q3,T3.replace(/\n/g," "),1,0)+qh(Q4,"",0,1)+'</div></div>',1)]));
+function qh(q,pv,priv,none){var id="rp"+(++ID);
+ if(none)return '<div class="qhd"><button class="qfold" type="button" aria-expanded="false"><span class="t">'+esc(q)+'</span><span class="chv">'+ico("down",18)+'</span></button><button class="qw" type="button" aria-label="'+esc(q)+', 쓰기"><span class="wchip">쓰기</span></button></div>';
+ return '<div class="qhd'+(priv?' priv':'')+'"><button class="qfold" type="button" aria-expanded="false" aria-describedby="'+id+'"><span class="pvwrap"><span class="t">'+esc(q)+'</span><span class="pv" id="'+id+'">'+(priv?'<span class="pvl">나만 보는 답</span>':'')+esc(pv)+'</span></span><span class="chv">'+ico("down",18)+'</span></button><button class="qw" type="button" aria-label="'+esc(q)+', 내 답 읽기"><span class="mychip">내 답</span></button></div>';}
+function qhOpen(q,t){return '<div class="qhd open"><button class="qfold" type="button" aria-expanded="true"><span class="t">'+esc(q)+'</span><span class="chv">'+ico("up",18)+'</span></button><button class="qw" type="button" aria-label="'+esc(q)+', 내 답 읽기"><span class="mychip">내 답</span></button></div><div class="opn"><div class="arow">'+face(0)+'<span class="t"><span class="n"><span class="nick">털실</span><span class="me" aria-hidden="true" style="font-weight:400;color:var(--meta)">(나)</span></span><span class="x">'+esc(t)+'</span><span class="d">12월 5일</span></span></div><div class="arow">'+face(1)+'<span class="t"><span class="n">눈오리</span><span class="x">스케이트를 처음 타 봤어요.</span><span class="d">12월 6일</span></span></div></div>';}
+/* 띠 #458 */
+function band(){return '<div class="band" role="status"><p>이 질문에는 이미 남긴 답이 있어요. 쓴 글은 이 기기에 남겨 둘게요.</p><button class="tlink" type="button">남긴 답 보기</button></div>';}
+out.push(sec("4. 이미 남긴 답이 있는 질문에 새로 썼을 때 (#458, 409 뒤)","새 답 쓰기 모양 그대로 머리 아래 띠가 열린다. 자리는 \"남기지 못했어요\" 띠와 같다. 오류가 아니라 분홍이 아니라 종이2 바탕, 링크는 띠 안 둘째 줄. 쓴 글은 그대로, 머리는 \"남기기\" 그대로.",[
+ W("4-1 새 답 쓰기 + 띠","띠 문장은 임시(content-writer). \"남긴 답 보기\"를 누르면 1-2(내 답 읽기)로 바뀐다.",{mode:"new",text:"출근길에 본 첫눈이 올해 가장 오래 남았어요.",foot:"new",band:band(),kb:1}),
+ W("4-2 비교: 남기지 못했어요 띠","같은 자리·같은 틀. 오류만 분홍 바탕 + 빨간 \"남기지 못했어요.\"",{mode:"new",text:"출근길에 본 첫눈이 올해 가장 오래 남았어요.",foot:"new",band:'<div class="band fail" role="alert"><p><b>남기지 못했어요.</b> 다시 남겨 주세요.</p></div>',kb:1})]));
+document.getElementById("app").innerHTML=out.join("");
+</script></body></html>

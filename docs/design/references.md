@@ -353,3 +353,21 @@
   - 가져올 점: 내 이름 바로 뒤에 괄호로 붙여 이름은 그대로 두고 내 줄임을 알린다. "(나)"도 같다.
   - 피할 점: 내 줄을 맨 위 고정·강조색 면으로 띄우는 것(내 줄이 더 잘한 것처럼 읽힌다). 우리는 순서만 맨 위, 모양은 글자 굵기와 색 차이 하나다.
 - 질감·색: a4 그대로(새 레퍼런스 없음). 사람 줄에서 내려오는 세로선과 줄 사이 점선은 편지 묶음·절취선에서 가져온 우리 시안의 언어다.
+
+# 12-16 #479 #458 내 답 읽기·고치기·미리보기 (designer)
+
+`design/current/my-answer-479.md`에 쓴다. 검색 요약이라 원문 확인이 덜 된 것은 그렇게 적는다.
+
+- **Day One 일기 열기·고치기** (같은 구조: 쓴 글을 다시 열면 바로 고쳐지는 일기) — https://forums.dayoneapp.com/forums/topic/unable-to-edit-posts , https://dayoneapp.com/guides/day-one-for-mac/editing-and-formatting-in-day-one-for-macos/
+  - 가져올 점: 사용자 글에 "읽다가 스친 탭에 고치기로 바뀌고 키보드가 글을 가린다"는 불만이 있다. 읽기와 고치기를 가르고, 고치기로 가는 길을 누르는 버튼 하나로 만든다는 대표 결정의 근거가 된다.
+  - 피할 점: 글을 누르면 곧바로 고치기가 되는 것(Mac 도움말: 본문을 누르면 편집 시작). 우리는 글을 눌러도 바뀌지 않는다.
+- **Apple HIG 알림(Alerts)·시트(Sheets)** (같은 화면: 쓰던 것을 버리기 전 확인) — https://developer.apple.com/design/human-interface-guidelines/alerts.md , https://developer.apple.com/design/human-interface-guidelines/sheets.md (검색 요약 기준)
+  - 가져올 점: 저장 안 한 변경이 있을 때만 확인을 묻고, 위험한 선택은 의도해서 고르게 하려고 안전한 쪽(취소)을 기본으로 둔다. 그래서 주 버튼은 "계속 고치기".
+  - 피할 점: 위험 동작을 빨간 꽉 찬 버튼으로 크게 보이는 것. 우리는 아직 남기지 않은 글이라 겁주지 않는다.
+- **Material Design 확인 대화상자** (같은 화면: "Discard" 선택) — https://m2.material.io/components/dialogs , https://supabase.com/design-system/docs/ui-patterns/modality
+  - 가져올 점: 버튼 글자는 결과를 말한다("Discard" = 버리기). 글자가 길면 세로로 쌓고 확정하는 쪽을 위에 둔다. Supabase 문서는 돌아가는 쪽을 "Keep editing"으로 적는다.
+  - 피할 점: 뒤로가기·취소를 "버림"으로 읽는 옛 규칙(Material 1). 우리는 닫기·뒤로·Esc가 모두 "계속 고치기"다(글을 지키는 쪽).
+- **Apple Mail 목록 미리보기(1~5줄)** (같은 화면: 목록 줄 아래 본문 몇 줄) — https://support.apple.com/guide/mail/ (검색에서 확인한 설정 이름만. 원문 미확인)
+  - 가져올 점: 제목 아래 본문을 작고 옅게 몇 줄만 보인다. 우리도 질문 아래 내 답 두 줄.
+  - 피할 점: 줄 끝 날짜·안 읽은 개수 배지. 미리보기에 날짜·글자 수·개수를 두지 않는다.
+- 질감·색: a4 그대로(새 레퍼런스 없음). 글 칸의 줄 무늬와 종이색은 편지지에서 가져온 우리 시안의 언어다.
