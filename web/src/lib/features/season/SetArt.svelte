@@ -13,8 +13,8 @@
 			let x = 0;
 			while (x < row.length) {
 				let end = x + 1;
-				while (end < row.length && row[end] === row[x]) end++;
-				out.push({ x, y, w: end - x, fill: SET_ART_PALETTE[row[x]] ?? 'transparent' });
+				while (end < row.length && row.charAt(end) === row.charAt(x)) end++;
+				out.push({ x, y, w: end - x, fill: SET_ART_PALETTE[row.charAt(x)] ?? 'transparent' });
 				x = end;
 			}
 		});
