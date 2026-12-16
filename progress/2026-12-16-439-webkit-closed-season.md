@@ -1,5 +1,11 @@
 # 2026-12-16 — WebKit 닫힌 시즌 읽기 전용 글쓰기 Backspace·Tab (#439)
 
+## QA 1차 (반려)
+
+- R1: 열린 시즌 글쓰기에서 Backspace로 글자가 지워지는지 보는 테스트가 없다. 뮤테이션 M2(`PaperWriter.svelte:91`에서 `closed &&`를 지움)가 chromium 779개에서 살아남았다.
+- 조치: test-designer가 `web/tests/acceptance/closed-season/`에 인수 테스트를 더한다. WebKit job에서도 돈다. PR에 acceptance-change 라벨이 필요하다.
+- 그 밖의 결과: webkit-390 두 폴더 204 통과, 7 실패(모두 시트 열기 전, `--workers 1`로 다시 돌려 통과. 다른 작업 폴더의 Playwright와 같이 돌아 흔들림). Backspace 25개·Tab 10개는 WebKit에서 모두 통과. chromium-390 closed-season+diary+flow-02 317 통과. vitest 817, svelte-check 0, eslint 0. 뮤테이션 M1·M3·M5 잡힘, M4는 WebKit에서만 잡힘.
+
 브랜치 `fix/439-webkit-closed-season`. #426(PR #438, 3d912f9) 위에 쌓았다. #438이 아직 머지되지 않았고, 읽기 전용 글쓰기는 #426에서 생기기 때문이다(`workflow.md` "브랜치 쌓기"). #438이 머지되면 PR의 기준을 `main`으로 바꾼다.
 
 ## 35개 실패 원인 표
@@ -30,7 +36,7 @@ A 25개 안에 "다시 연 시즌" 반례 2개(`reopened_season_*`)가 있다. �
 ## 확인 결과
 
 - chromium-390, 두 폴더: 211 통과(2.3분, PW_PORT=4439).
-- webkit-390, 두 폴더: **이 기계에서는 확인 불가**. CI("web e2e (WebKit 390)")가 확인한다.
+- webkit-390, 두 폴더: PM 실행 때는 이 기계의 WebKit 클릭이 고장 나 확인하지 못했다. QA 1차 때는 고장이 없어져 확인했다(위 "QA 1차").
 - frontend-dev: svelte-check 0 오류, eslint 통과, vitest 816개 통과. WebKit 점검 시험(JS click으로 열고 같은 도우미 `expectReadOnlyWriter`·`expectFocusStaysInsideWriter`)은 통과. 임시 파일은 지웠다.
 
 ## 막힌 것
