@@ -58,6 +58,30 @@ async function box(l: Locator): Promise<Box> {
   if (!b) throw new Error("요소가 보이지 않는다");
   return b;
 }
+/**
+ * 자리가 멈춘 뒤의 상자(R2): 두 애니메이션 프레임 사이에 0.5px 넘게 움직이지 않을 때까지 잰다.
+ * 열리는 움직임 중간을 재지 않으려는 것이고, 기대 값은 바꾸지 않는다.
+ */
+async function stableBox(page: Page, l: Locator): Promise<Box> {
+  let prev = await box(l);
+  for (let i = 0; i < 40; i += 1) {
+    await page.evaluate(
+      () =>
+        new Promise<void>((r) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => r())),
+        ),
+    );
+    const now = await box(l);
+    const same =
+      Math.abs(now.x - prev.x) <= 0.5 &&
+      Math.abs(now.y - prev.y) <= 0.5 &&
+      Math.abs(now.width - prev.width) <= 0.5 &&
+      Math.abs(now.height - prev.height) <= 0.5;
+    if (same) return now;
+    prev = now;
+  }
+  throw new Error("메뉴 자리가 멈추지 않는다");
+}
 function viewport(page: Page): { w: number; h: number } {
   const v = page.viewportSize();
   if (!v) throw new Error("뷰포트 크기가 없다");
@@ -98,7 +122,7 @@ async function placeMoreButton(
     }, d);
     await page.waitForTimeout(150);
   }
-  const b = await box(btn);
+  const b = await stableBox(page, btn);
   expect(Math.abs(b.y - y), `⋯를 y=${y}에 두지 못했다(y=${b.y})`).toBeLessThan(
     6,
   );
@@ -136,7 +160,7 @@ test.describe("menu shape and place", () => {
     const q = QS[2] ?? "";
     const k = await placeMoreButton(page, q, 150);
     const menu = await openActions(page, q);
-    const m = await box(menu);
+    const m = await stableBox(page, menu);
     const { w, h } = viewport(page);
     // ⋯ 아래로 열린다(아래 자리가 있다)
     expect(m.y, "⋯ 아래").toBeGreaterThanOrEqual(k.y + k.height - 4);
@@ -166,12 +190,40 @@ test.describe("menu shape and place", () => {
     const { h } = viewport(page);
     const k = await placeMoreButton(page, q, h - 90 - 48);
     const menu = await openActions(page, q);
-    const m = await box(menu);
+    const m = await stableBox(page, menu);
     expect(m.y + m.height, "⋯ 위").toBeLessThanOrEqual(k.y + 4);
     expect(k.y - (m.y + m.height), "⋯ 바로 위").toBeLessThanOrEqual(24);
     expect(m.x).toBeLessThanOrEqual(k.x + k.width);
     expect(m.x + m.width).toBeGreaterThanOrEqual(k.x);
     expectInsideScreen(page, m);
+  });
+
+  test("menu_opens_upward_when_the_room_below_fits_the_menu_but_not_the_menu_and_the_tab_bar", async ({
+    page,
+  }) => {
+    // M-3 "⋯ 아래 남는 자리가 (메뉴 높이 + 탭 줄 56px)보다 작으면 위로 연다": 메뉴만 들어가는 자리여도 위로(탭 줄에 가리지 않게)
+    await openDiary(page, { seasons: [tenAnswers()] });
+    const { h } = viewport(page);
+    // 아래 자리가 넉넉한 곳에서 메뉴 높이를 잰다
+    const q0 = QS[2] ?? "";
+    await placeMoreButton(page, q0, 150);
+    const H = (await stableBox(page, await openActions(page, q0))).height;
+    await page.keyboard.press("Escape");
+    await expect(actionMenu(page)).toHaveCount(0);
+    // 아래 자리 = 메뉴 높이 + 28(메뉴 높이 이상, 메뉴 높이 + 56 미만)
+    const q = QS[4] ?? "";
+    const kh = (await box(actionsButton(diaryAnswer(page, q)))).height;
+    const k = await placeMoreButton(page, q, h - (H + 28) - kh);
+    const below = h - (k.y + k.height);
+    expect(below, "아래 자리").toBeGreaterThanOrEqual(H + 4);
+    expect(below, "아래 자리").toBeLessThan(H + 56 - 4);
+    const m = await stableBox(page, await openActions(page, q));
+    expect(m.y + m.height, "⋯ 위").toBeLessThanOrEqual(k.y + 4);
+    expect(k.y - (m.y + m.height), "⋯ 바로 위").toBeLessThanOrEqual(24);
+    expectInsideScreen(page, m);
+    // 아래 탭 줄에 가리지 않는다
+    const tab = await box(tabItem(page, "시즌"));
+    expect(m.y + m.height, "탭 줄 위").toBeLessThanOrEqual(tab.y);
   });
 
   test("answer_with_only_delete_has_the_same_more_button_and_a_one_row_menu", async ({
