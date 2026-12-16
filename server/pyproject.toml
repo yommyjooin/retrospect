@@ -247,12 +247,15 @@ source_paths = ["app/"]
 # app/features/auth/web_session.py: 인증 출처·CSRF·쿠키 규칙(#80). 보안 규칙이라 함께 뮤테이션한다.
 # app/features/*/rules.py: 보고 쓸 수 있나 판정 규칙(#76 3덩어리, backend.md 0절). 공개 전 답을 지키는
 # 판정이 모이는 곳이라 함께 뮤테이션한다.
+# app/core/nickname.py: 닉네임 글자 규칙(#501, 조회 키가 404와 거르기를 정한다). app/features/azits/service.py는
+# app/features/*/service.py에 든다(기념품 셈·함께한 시즌 조건).
 # app/features/client_reports/api.py: 보고 거르기·횟수 창·UA 규칙(#80 항목 8). 개인정보 거르기라 함께.
 only_mutate = [
     "app/core/locks.py",
     "app/core/clock.py",
     "app/core/limits.py",
     "app/core/text.py",
+    "app/core/nickname.py",
     "app/features/*/service.py",
     "app/features/*/rules.py",
     "app/features/auth/web_session.py",
