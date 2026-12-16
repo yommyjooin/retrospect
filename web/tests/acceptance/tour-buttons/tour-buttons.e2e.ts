@@ -15,6 +15,7 @@ import {
   gotItButton,
   nextButton,
   skipButton,
+  tour,
 } from "../yard-tour/helpers";
 import {
   TOL,
@@ -52,25 +53,38 @@ async function enterAfter(page: Page): Promise<void> {
   await expectBubble(page, AFTER.treeReader);
 }
 
-/** 말풍선이 자리 잡을 때까지(두 번 잰 버튼 상자가 같을 때) 기다렸다가 잰다 */
-async function settled(button: Locator): Promise<ButtonGeometry> {
-  await expect(button).toBeVisible();
-  let last: ButtonGeometry | null = null;
-  let out: ButtonGeometry | null = null;
+/** 말풍선의 (끝이 있는) 애니메이션이 끝나기를 기다린다 */
+async function animationsDone(page: Page): Promise<void> {
+  await tour(page).evaluate((el) =>
+    Promise.all(
+      el
+        .getAnimations({ subtree: true })
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ).then(() => undefined),
+  );
+}
+
+/** 말풍선이 자리 잡을 때까지(같은 순간에 잰 버튼 상자들이 세 번 연속 같을 때) 기다렸다가 함께 잰다 */
+async function settled(page: Page, buttons: Locator[]): Promise<ButtonGeometry[]> {
+  for (const b of buttons) await expect(b).toBeVisible();
+  await animationsDone(page);
+  const key = (gs: ButtonGeometry[]) =>
+    gs.map((g) => `${g.element.left.toFixed(2)},${g.element.top.toFixed(2)},${g.bubble.height.toFixed(2)}`).join("|");
+  let last = "";
+  let streak = 0;
+  let out: ButtonGeometry[] | null = null;
   await expect
     .poll(
       async () => {
-        const g = await buttonGeometry(button);
-        const same =
-          last !== null &&
-          Math.abs(last.element.top - g.element.top) < 0.01 &&
-          Math.abs(last.element.left - g.element.left) < 0.01 &&
-          Math.abs(last.bubble.height - g.bubble.height) < 0.01;
-        last = g;
-        if (same) out = g;
-        return same;
+        const gs = await Promise.all(buttons.map((b) => buttonGeometry(b)));
+        const k = key(gs);
+        streak = k === last ? streak + 1 : 0;
+        last = k;
+        if (streak >= 2) out = gs;
+        return streak >= 2;
       },
-      { timeout: 5_000, intervals: [100, 150, 250] },
+      { timeout: 5_000, intervals: [100] },
     )
     .toBe(true);
   if (!out) throw new Error("버튼을 재지 못했다");
@@ -127,9 +141,15 @@ function expectLastRow(got: ButtonGeometry): void {
   expect(centerX(got.element), `알겠어요가 오른쪽: ${fmt(got.element)} / 말풍선 ${fmt(got.bubble)}`).toBeGreaterThan(centerX(got.bubble));
 }
 
+async function settledOne(page: Page, button: Locator): Promise<ButtonGeometry> {
+  const [g] = await settled(page, [button]);
+  if (!g) throw new Error("버튼을 재지 못했다");
+  return g;
+}
+
 async function checkMiddleBubble(page: Page): Promise<void> {
-  const next = await settled(nextButton(page));
-  const skip = await settled(skipButton(page));
+  const [next, skip] = await settled(page, [nextButton(page), skipButton(page)]);
+  if (!next || !skip) throw new Error("버튼 둘을 재지 못했다");
   expectFaceButton(next, "다음");
   expectTextButton(skip);
   expectOneRowInsideBubble(skip, next);
@@ -172,7 +192,7 @@ for (const size of [
       await expectBubble(page, BEFORE.personFront);
       await nextButton(page).click();
       await expectBubble(page, BEFORE.chip);
-      expectLastRow(await settled(gotItButton(page)));
+      expectLastRow(await settledOne(page, gotItButton(page)));
     });
 
     test(`after_reveal_tree_bubble_has_the_same_button_row_${size.id}`, async ({
@@ -188,7 +208,7 @@ for (const size of [
       await enterAfter(page);
       await nextButton(page).click();
       await expectBubble(page, AFTER.faceReader);
-      expectLastRow(await settled(gotItButton(page)));
+      expectLastRow(await settledOne(page, gotItButton(page)));
     });
   });
 }

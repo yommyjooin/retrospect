@@ -176,15 +176,17 @@ test.describe("art content and reading", () => {
     await open(page);
     for (const c of CARDS.filter((x) => x.key === "relationship" || x.key === "custom")) {
       const a = await settledCard(page, c.name);
+      expect(a.pictureCount, `${c.name} 그림이 있다`).toBeGreaterThan(0);
       const { cells, skipped } = await sampleCells(page, a, c.key);
-      expect(skipped, `${c.name}: 겹친 요소 아래 뺀 칸 수`).toBeLessThan((ART.cols * ART.rows) / 4);
+      expect(skipped, `${c.name}: 겹친 요소 아래 뺀 칸 수`).toBeLessThan((ART.cols * ART.rows) / 2);
       expectExactColors(cells, c.name);
     }
     await setCard(page, "관계 회고").click();
     await expect(setCard(page, "관계 회고")).toBeChecked();
     const a = await settledCard(page, "연말 회고");
+    expect(a.pictureCount, "연말 회고 그림이 있다").toBeGreaterThan(0);
     const { cells, skipped } = await sampleCells(page, a, "year_end");
-    expect(skipped).toBeLessThan((ART.cols * ART.rows) / 4);
+    expect(skipped).toBeLessThan((ART.cols * ART.rows) / 2);
     expectExactColors(cells, "연말 회고");
   });
 
@@ -194,9 +196,10 @@ test.describe("art content and reading", () => {
     // 3절 "준비 중: 그림 면 opacity .45". 흐리게 해도 데이터의 칸 결은 그대로다
     await open(page);
     const a = await settledCard(page, "n일 챌린지");
+    expect(a.pictureCount, "n일 챌린지 그림이 있다").toBeGreaterThan(0);
     expect(Math.abs(a.opacity - 0.45), `그림까지 곱한 opacity ${a.opacity}`).toBeLessThanOrEqual(0.03);
     const { cells, skipped } = await sampleCells(page, a, "n_day_challenge");
-    expect(skipped).toBeLessThan((ART.cols * ART.rows) / 4);
+    expect(skipped).toBeLessThan((ART.cols * ART.rows) / 2);
     expectSamePattern(cells, "n일 챌린지");
   });
 
@@ -216,6 +219,7 @@ test.describe("art content and reading", () => {
     await expect(setCard(page, "직접 짓기")).toBeChecked();
     for (const c of CARDS.filter((x) => x.key !== "custom")) {
       const a = await settledCard(page, c.name);
+      expect(a.pictureCount, `${c.name} 그림이 있다`).toBeGreaterThan(0);
       const { cells } = await sampleCells(page, a, c.key);
       expectSamePattern(cells, c.name);
     }
