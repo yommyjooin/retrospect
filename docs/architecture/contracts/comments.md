@@ -149,7 +149,7 @@
   - `comment_served(*, can_open: bool, is_hidden: bool, viewer_is_answer_owner: bool, viewer_is_author: bool) -> bool`: `can_open and (not is_hidden or viewer_is_answer_owner or viewer_is_author)`.
   - 함수마다 DB 없는 테스트로 모든 인자 조합을 확인한다.
 - `app.features.comments.service`: `list_comments`, `create_comment`, `delete_comment`, `set_comment_hidden`. 라우터 `comments_router`. 모델 `app.db.models.Comment`.
-- `app.features.answers`가 새로 내보내는 것: `locked_season_of_answer(session, answer_id, viewer_id)` — 그 답의 시즌 행을 answers `PATCH`와 같은 잠금(`FOR KEY SHARE`)으로 읽고, 같은 문장에서 보는 계정의 참여 여부를 읽는다. 참여 판정 SQL을 comments에 다시 쓰지 않기 위해서다(한 벌만 둔다).
+- `app.features.answers`가 새로 내보내는 것: `locked_season_of_answer(session, answer_id, viewer_id)` — 그 답의 시즌 행을 answers `PATCH`와 같은 잠금(`FOR KEY SHARE`)으로 읽고(시즌 열만), 잠근 **뒤 다음 문장에서** 보는 계정의 참여 여부를 읽는다. 같은 문장에서 읽으면 잠금을 기다린 동안 바뀐 참여 여부를 옛 값으로 본다(db-reviewer #481 재현: 질문 보관과 겹친 POST가 `403` 대신 `201`). 참여 판정 SQL을 comments에 다시 쓰지 않기 위해서다(한 벌만 둔다).
 - `app.core.locks.RETC`: 같은 계정 × 같은 답의 한마디 상한을 직렬화하는 advisory 잠금 네임스페이스(키는 계정 id와 답 id).
 - import-linter 층: `accounts → comments → answers → seasons → auth`.
 - 그 밖의 이름은 `_`로 시작한다.
@@ -157,6 +157,8 @@
 ## 성능과 동시성
 
 - `GET` 쿼리 수는 위와 같다(인증 빼고 4개 이하, 한마디 수와 무관).
+- `GET`은 시즌 행을 잠그지 않는다. 한마디는 잠금 아래에서 공개로 판정된 `POST`만 만들고, 공개 뒤에는 공개일을 바꿀 수 없어(seasons 계약 `season_revealed`) 한마디가 있는 시즌은 다시 공개 전이 되지 않는다(db-reviewer #481 권고: 공개 순간 공개일 작업의 `FOR UPDATE`를 굶기지 않기 위해).
+- 마이그레이션 0018은 `lock_timeout` 2초 뒤 `users, answers`를 앱과 같은 순서로 먼저 잠근다(upgrade `SHARE ROW EXCLUSIVE`, downgrade `ACCESS EXCLUSIVE`, comments 포함). downgrade의 행 확인은 `EXISTS`로 한다.
 - `POST`의 상한 판정은 같은 계정 × 같은 답의 동시 요청 사이에서 순서가 선다(위 "잠금과 동시성").
 - 새 쿼리는 `EXPLAIN`을 설계 메모·PR에 붙인다.
 
