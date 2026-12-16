@@ -1,0 +1,55 @@
+// 남의 아지트 요청(계약 azits.md GET /azits/{nickname}, answers.md GET /invites/{code}/answers의 author_nickname, GET /invites/{code}/summary).
+// 새 엔드포인트는 없다. 응답은 던지지 않고 결과 모양으로 돌려준다.
+import { send, type AnswerPageWire, type AzitWire, type SummaryResultWire } from '#lib/api/index.js';
+import { startSession } from '#lib/features/auth/index.js';
+import type { LoadFailure } from '#lib/ui/messages.js';
+
+type Failed = { kind: 'failed'; reason: LoadFailure };
+const failedOf = (status: number): Failed => ({ kind: 'failed', reason: status === 0 ? 'no_response' : 'server' });
+
+export type AzitResult =
+	| { kind: 'ok'; azit: AzitWire }
+	/** 방문 불가: 모든 404가 같다(이유를 알 길이 없다, 계약 "방문 불가") */
+	| { kind: 'hidden' }
+	| { kind: 'login' }
+	| Failed;
+
+/** 방 한 쪽. cursor가 없으면 처음부터. 받은 기념품은 쪽과 상관없이 늘 전부다 */
+export async function loadAzit(nickname: string, cursor: string | null): Promise<AzitResult> {
+	const api = await startSession();
+	const res = await send<AzitWire>(api, 'GET', '/azits/{nickname}', {
+		params: { nickname },
+		query: { cursor: cursor ?? undefined }
+	});
+	if (res.ok) return { kind: 'ok', azit: res.data };
+	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 404) return { kind: 'hidden' };
+	return failedOf(res.status);
+}
+
+export type AnswersResult = { kind: 'ok'; page: AnswerPageWire } | { kind: 'login' } | { kind: 'missing' } | Failed;
+
+/** 그 시즌에서 그 사람의 답 한 쪽(서버가 거른다). 답 본문은 서버가 이미 볼 수 있는 것만 준다 */
+export async function loadOwnerAnswers(code: string, nickname: string, cursor: string | null): Promise<AnswersResult> {
+	const api = await startSession();
+	const res = await send<AnswerPageWire>(api, 'GET', '/invites/{code}/answers', {
+		params: { code },
+		query: { author_nickname: nickname, cursor: cursor ?? undefined }
+	});
+	if (res.ok) return { kind: 'ok', page: res.data };
+	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 404) return { kind: 'missing' };
+	return failedOf(res.status);
+}
+
+export type SummaryResult = { kind: 'ok'; summary: SummaryResultWire } | { kind: 'login' } | { kind: 'missing' } | Failed;
+
+/** 질문 순서를 받으려고 시즌 요약을 받는다 */
+export async function loadSummary(code: string): Promise<SummaryResult> {
+	const api = await startSession();
+	const res = await send<SummaryResultWire>(api, 'GET', '/invites/{code}/summary', { params: { code } });
+	if (res.ok) return { kind: 'ok', summary: res.data };
+	if (res.status === 401) return { kind: 'login' };
+	if (res.status === 404) return { kind: 'missing' };
+	return failedOf(res.status);
+}

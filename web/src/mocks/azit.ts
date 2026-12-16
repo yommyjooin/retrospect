@@ -45,9 +45,9 @@ export function myKeepsakes(): MyKeepsake[] {
 		if (now >= Date.parse(s.revealAt)) received.set(year, [...(received.get(year) ?? []), ...s.ids]);
 		else if (!upcoming.has(year) || s.revealAt < upcoming.get(year)!) upcoming.set(year, s.revealAt);
 	}
-	const soon: MyKeepsake[] = [...upcoming]
+	const soon = [...upcoming]
 		.filter(([year]) => !received.has(year))
-		.map(([year, at]) => ({ object_type: 'tree', year, state: 'upcoming', reveal_at: at, sole_answer_id: null }))
+		.map(([year, at]): MyKeepsake => ({ object_type: 'tree', year, state: 'upcoming', reveal_at: at, sole_answer_id: null }))
 		.sort((a, b) => (a.reveal_at! < b.reveal_at! ? -1 : 1));
 	const got: MyKeepsake[] = [...received]
 		.map(([year, ids]): MyKeepsake => ({ object_type: 'tree', year, state: 'received', reveal_at: null, sole_answer_id: ids.length === 1 ? ids[0]! : null }))
