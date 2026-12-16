@@ -77,7 +77,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal']);
+		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
@@ -95,7 +95,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout', 'logout-timeout', 'masked-phone']);
 		// 브라우저 기록 하나인 화면(#411 #409) 두 파일
 		const historyEntries = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/history-entries\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(historyEntries?.[1]?.split(' ').sort()).toEqual(['logout-back', 'reveal-back']);
+		expect(historyEntries?.[1]?.split(' ').sort()).toEqual(['link-login-reveal-back', 'logout-back', 'participant-leave-back', 'reveal-back']);
 		// 더보기 가린 번호 스크린리더 이름(#400) 한 파일
 		const linkedLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-linked-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(linkedLogin?.[1]?.split(' ').sort()).toEqual(['sr-name']);

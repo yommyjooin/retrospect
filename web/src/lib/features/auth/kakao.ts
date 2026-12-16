@@ -186,6 +186,12 @@ export function hasKakaoLeaveHandoff(code: string): boolean {
 	return o !== null && o.kind !== 'already' && o.action.kind === 'hang' && o.action.code === code;
 }
 
+/** 이 마당에서 시작한 그냥 로그인이 로그인을 마치고 돌아와 기다리나(꺼내지 않고 본다, #440) */
+export function hasKakaoLoginDone(to: string): boolean {
+	const o = handoff;
+	return o !== null && o.action.kind === 'login' && o.to === to && o.kind === 'in';
+}
+
 /**
  * 웹 첫 주소가 부른다(#211): 그냥 로그인·시즌 만들기 동작의 결과를 모두 꺼낸다. 다른 브라우저로 돌아와 시작한 곳 기록이 없으면
  * 동작은 그냥 로그인이다. 이미 로그인돼 있었으면(already) 할 일은 없지만 비우려고 돌려준다. 남기기·계정 삭제 동작은 남겨 둔다.

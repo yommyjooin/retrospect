@@ -53,6 +53,7 @@
 		markLoggedOut,
 		takeKakaoHandoff,
 		hasKakaoLeaveHandoff,
+		hasKakaoLoginDone,
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
 	import { tick } from 'svelte';
@@ -257,6 +258,10 @@
 			if (canRead && viewer !== null && !viewer.revealSeen) {
 				// 남기기에서 카카오로 돌아온 사람은 연출을 남긴 뒤에 본다(번호 로그인 길과 같다, #430)
 				if (hasKakaoLeaveHandoff(res.value.code)) revealAfterLeave = true;
+				// 읽기 시트 로그인에서 카카오로 돌아온 사람은 resumeKakaoLogin이 기록 하나로 연다(본 기록 한 번, #440)
+				else if (hasKakaoLoginDone(resolve('/i/[code]', { code: res.value.code }))) {
+					// 건너뛴다
+				}
 				else openFirstReveal(res.value.code);
 			}
 			view = 'yard';
@@ -458,7 +463,7 @@
 
 	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
 	function landAfterLogin(code: string) {
-		if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(code);
+		if (canRead && viewer !== null && !viewer.revealSeen) void openRevealAfterLeave(code);
 		else notice(authMessages.loggedIn);
 	}
 
