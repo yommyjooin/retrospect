@@ -217,11 +217,13 @@ input,textarea{font-family:inherit}
 .yintro::after{content:"";position:absolute;left:50%;bottom:-8px;width:12px;height:12px;margin-left:-7px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .yintro.on{opacity:1;visibility:visible;transform:none;transition:opacity .25s,transform .25s}
 /* #462 둘러보기 말풍선 (12-16): 덮개 없음. 글 전체가 넘기기 버튼(48 이상), 아래 줄 오른쪽 글자 버튼 "건너뛰기"(마지막에는 없음). 꼬리는 가리키는 것 쪽 */
-.tbub{position:absolute;z-index:7;width:max-content;max-width:min(240px,calc(100% - 32px));background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:0 4px 0 0;text-align:left;word-break:keep-all;animation:tbin .18s ease-out}
+.tbub{position:absolute;z-index:7;width:max-content;max-width:min(240px,calc(100% - 32px));background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:0 3px 0 var(--ink);padding:0;text-align:left;word-break:keep-all;animation:tbin .18s ease-out}
 @keyframes tbin{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
-.tbub .tnext{display:block;width:100%;min-height:48px;padding:10px 12px 10px 16px;background:none;border:0;color:var(--ink);font:var(--t-body);text-align:left;cursor:pointer;border-radius:12px}
-.tbub .tfoot{display:flex;justify-content:flex-end;border-top:1px solid var(--hair);margin-left:12px}
-.tbub .tskip{min-height:48px;min-width:48px;padding:0 12px;background:none;border:0;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tbub .ttext{padding:12px 16px 10px;font:var(--t-body);margin:0}
+.tbub .tfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 8px 8px 4px}
+.tbub .tfoot.one{justify-content:flex-end}
+.tbub .tnext{min-height:48px;min-width:48px;padding:0 16px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);color:var(--ink);font:var(--t-button-s);cursor:pointer;margin-left:auto}
+.tbub .tskip{min-height:48px;min-width:48px;padding:0 8px;background:none;border:0;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .tbub .tnext:focus,.tbub .tskip:focus{outline:none}.tbub .tnext:focus-visible,.tbub .tskip:focus-visible{outline:3px dashed var(--link);outline-offset:-3px}
 .tbub::after{content:"";position:absolute;width:12px;height:12px;background:var(--paper);transform:rotate(45deg)}
 .tbub.t-d::after{left:var(--tail-x,24px);bottom:-8px;border-right:2px solid var(--ink);border-bottom:2px solid var(--ink)}
@@ -1566,7 +1568,7 @@ function App(phone,cfg){
 
  /* ===== #462 둘러보기 말풍선 (flows 2절 "둘러보기 말풍선"). 시안용: 글은 자리 표시(content-writer가 쓰는 중). 덮개 없음 ===== */
  var TOUR=null;
- var TXT_TOUR={tree:"트리를 누르면 모두의 답을 볼 수 있어요"};
+ var TXT_TOUR={tree:canRead()?"트리를 누르면 모두의 답을 볼 수 있어요":"트리를 누르고 하나 남기면 모두의 답이 열려요"};
  function tourPerson(){var box=base.querySelector(".yard.full");if(!box)return null;var br=box.getBoundingClientRect(),cx=br.width/2,best=null,bd=1e9;
   [].forEach.call(box.querySelectorAll(".orn2,.pp"),function(b){if(b.querySelector(".me,.metag"))return;var r=b.getBoundingClientRect(),d=Math.abs((r.left+r.right)/2-br.left-cx);if(d<bd){bd=d;best=b;}});return best;}
  function tourSteps(){var st=["tree"];if(tourPerson())st.push("person");return st;}
@@ -1574,9 +1576,9 @@ function App(phone,cfg){
  function hideTour(){var o=base.querySelector(".tbub");if(o)o.remove();}
  function endTour(){hideTour();TOUR=null;}
  function showTour(i){hideIntro();hideTour();var ym=base.querySelector(".ymain");if(!ym||!TOUR)return;TOUR.i=i;var kind=TOUR.steps[i],last=i===TOUR.steps.length-1,BW=ym.clientWidth||390;
-  var txt=kind==="person"?"얼굴을 누르면 그 사람의 답을 볼 수 있어요":TXT_TOUR[kind];
-  var b=document.createElement("div");b.className="tbub";b.setAttribute("role","group");b.setAttribute("aria-live","polite");b.setAttribute("aria-label","둘러보기");
-  b.innerHTML='<button class="tnext" type="button" data-act="tour-next">'+esc(txt)+'</button>'+(last?'':'<div class="tfoot"><button class="tskip" type="button" data-act="tour-skip">건너뛰기</button></div>');
+  var txt=kind==="person"?(canRead()?"얼굴을 누르면 그 사람의 답이 보여요":"답을 하나 남기면 누구인지 보여요"):TXT_TOUR[kind];
+  var b=document.createElement("div");b.className="tbub";b.setAttribute("role","group");b.setAttribute("aria-live","polite");b.setAttribute("aria-label","마당 둘러보기");
+  b.innerHTML='<p class="ttext">'+esc(txt)+'</p>'+(last?'<div class="tfoot one"><button class="tnext" type="button" data-act="tour-next">알겠어요</button></div>':'<div class="tfoot"><button class="tskip" type="button" data-act="tour-skip">건너뛰기</button><button class="tnext" type="button" data-act="tour-next">다음</button></div>');
   if(kind==="tree"){var t0=relRect(base.querySelector(".treebtn"),ym);b.style.maxWidth=Math.max(120,Math.min(176,Math.round((t0.l+t0.r)/2-12-22)))+"px";}
   ym.appendChild(b);var w=b.offsetWidth,h=b.offsetHeight;
   if(kind==="tree"){var t=t0;
@@ -1660,6 +1662,7 @@ var SHOTS=[
  {g:"T. 둘러보기 말풍선 · 공개 후 판 (#462, 12-16)",s:"덮개 없음 · 칩 말풍선 없음(\"공개 완료\"는 할 일을 알리지 않는다) · 글은 자리 표시"},
  {id:"T-1",t:"둘러보기 1 · 트리 (읽는 사람)",n:"공개 전 판과 같은 모양·자리(트리 왼쪽 하늘, 꼬리가 오른쪽으로 트리 윗부분). 뜻만 다르다: 트리를 누르면 모두의 답을 볼 수 있다. 건너뛰기 있음.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tour(0);}},
  {id:"T-2",t:"둘러보기 2 · 얼굴 장식 (마지막)",n:"내가 아닌 누를 수 있는 얼굴 하나 위, 꼬리가 아래로. 공개 후 판은 말풍선이 둘이라 이것이 마지막이고 \"건너뛰기\"가 없다. 누르면 끝나고 누름은 아래로 지나간다. 얼굴이 작아 누를 수 없는 16명 이상 마당에서는 이 차례가 빠져 말풍선 하나(트리)다.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tour(1);}},
+ {id:"T-1B",t:"둘러보기 1 · 트리 (함께하지 않은 사람)",n:"문구만 다르다: 트리를 누르고 하나 남기면 모두의 답이 열려요. 나만 보는 답만 있는 사람도 같다.",cfg:{who:"outsider",seen:"yes"},run:function(a){a.quiet();a.tour(0);}},
  {id:"2-1",t:"마당 · 공개 전에 남긴 사람 (연출 뒤 첫 진입)",n:"첫 진입 안내 \"트리를 누르면 / 모두의 답을 볼 수 있어요\"(flows 7, 공개 후 처음 한 번). 내 장식에 강조색 테두리 + \"나\".",cfg:{},run:function(a){a.yard();}},
  {id:"2-2",t:"마당 · 얼굴 장식을 누르면 (함께한 사람)",n:"한 번 누르면 이름표, 한 번 더 누르면 그 사람의 답 넘겨보기(proto). 나머지 장식은 어둡게.",cfg:{seen:"yes"},run:function(a){a.quiet();a.tapName("눈오리");}},
  {id:"2-3",t:"마당 · 함께하지 않은 사람 (로그인)",n:"남기기 전 공개 후 첫 진입은 연출 없이 마당(12-06 11차 1). 얼굴 장식은 무작위 얼굴(지금 계약, 12-06 #76 2a 뒤. Q7-13 \"실제 얼굴\"은 보류). 안내 \"트리를 누르면 / 답을 읽고 남길 수 있어요\"(내 답 없음 → 들어올 때마다).",cfg:{who:"outsider"},run:function(a){a.yard();}},
