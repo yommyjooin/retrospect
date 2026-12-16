@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #281), 2026-12-11. #420(마지막 보이는 답 공개 전에도, 새 토스트 문장, 공개 전 마지막 답 확인 문장 없앰) 고침 2026-12-15, 구현 전. #360(질문 상태·닫힌 시즌) 더함 2026-12-15. #385(닫힌 시즌 나만 보는 답 저장·질문 보관 거절) 더함 2026-12-15. #397(닫힌 시즌 글쓰기 링크·거절 뒤 닫기) 더함 2026-12-15(`closed-writer.e2e.ts`, 구현됨 92ee687). 상태: #281·#360·#385 몫 구현됨(#385 `closed-save.e2e.ts`는 ba1b29a).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #281), 2026-12-11. #420(마지막 보이는 답 공개 전에도, 새 토스트 문장, 공개 전 마지막 답 확인 문장 없앰) 고침 2026-12-15, 구현 전. #360(질문 상태·닫힌 시즌) 더함 2026-12-15. #385(닫힌 시즌 나만 보는 답 저장·질문 보관 거절) 더함 2026-12-15. #397(닫힌 시즌 글쓰기 링크·거절 뒤 닫기) 더함 2026-12-15(`closed-writer.e2e.ts`, 구현됨 92ee687). 상태: #281·#360·#385 몫 구현됨(#385 `closed-save.e2e.ts`는 ba1b29a). #480(두 단계: 시즌 목록 화면 → 시즌 안 화면)·#483(답 동작 ⋯ 옆 작은 메뉴) 고침 2026-12-16, 구현 전(아래 "#480 #483").
 
 # 인수 테스트: 다이어리(`/diary`, 12/25 몫)
 
@@ -55,18 +55,20 @@
 | 아래 탭 | 바 | `navigation` 또는 `tablist` | 시안 1-1 |
 | 아래 탭 | 탭 | 바 안의 `link`·`tab`·`button`, 이름 정확히 "다이어리"·"시즌"·"더보기". 왼쪽부터 이 차례, 화면 아래 절반 | 정함 12-10 #207 5(D-196a A) |
 | 아래 탭 | 지금 탭 | 다이어리 화면에서 "다이어리"에 `aria-current="page"` 또는 `aria-selected="true"`. 다른 탭에는 없음 | 접근성(시안 "화면 읽기") |
-| 목록 | 묶음 머리 | 시즌 `title`이 정확히 그 글인 요소 하나(자르지 않음). 지운 시즌은 머리 곁에 글 정확히 "지운 시즌" | 시안 "상태별 규칙", 3-5 |
-| 목록 | 닫힘 꼬리표(#360) | 닫힌 시즌(`is_closed: true`, `is_deleted: false`) 머리 곁(이름 위 40px 안 ~ 그 묶음 첫 답 위)에 글 정확히 "닫힘" 하나. 다이어리 답 안에는 없다. 지운 시즌이면서 닫힌 시즌은 "지운 시즌"만 | 시안 3-4·"상태별 규칙", Q-322a |
-| 목록 | 다이어리 답 | `article`, 안에 질문 글·본문·날짜. 그 묶음 머리 아래, 다음 묶음 머리 위 | 시안 "화면 읽기" |
-| 다이어리 답 | 더 읽기 | 버튼이나 링크 "더 읽기". 세 줄 넘는 본문만. 누르면 그 자리에서 펼치고 사라짐. 접힌 동안 본문 요소(또는 article 안 조상)가 넘침을 숨긴다(`overflow` ≠ `visible`, `scrollHeight > clientHeight`) | 시안 2-5·2-6 |
+| 시즌 목록 화면(#480) | 시즌 줄 | `link`, 접근 가능한 이름에 시즌 이름 전체. 안에 공개일 한 줄(날)과 꼬리표("닫힘"/"지운 시즌")가 보인다. 답 본문·질문·개수 없음. 누르면 `/diary/{시즌 id}` | flows 11절 "다이어리 두 단계", diary-1216.md 접근성 |
+| 시즌 목록 화면(#480) | 해 머리·"지운 시즌" 머리 | `button`, 이름이 해(예: "2026" 또는 "2026년")로 시작 / "지운 시즌"으로 시작. `aria-expanded`. 처음에 최근 두 해만 `true` | flows 11절 "책장 보강" 1, diary-1216.md 2차 1 |
+| 시즌 안 화면(#480) | 경로·머리 | `/diary/{DiarySeason.id}`. 머리 ←는 화면 위 100px 안·왼쪽 1/3 안의 첫 버튼·링크(이름 보지 않음). 시즌 이름 전체, 꼬리표, 공개일 | flows 11절 "주소"·시즌 안 화면 표 |
+| 시즌 줄·시즌 안 머리 | 닫힘 꼬리표(#360) | 닫힌 시즌(`is_closed: true`, `is_deleted: false`)의 시즌 줄 안과 시즌 안 화면 머리(첫 답 위)에 글 정확히 "닫힘" 하나. 다이어리 답 안에는 없다. 지운 시즌이면서 닫힌 시즌은 "지운 시즌"만 | 시안 3-4·"상태별 규칙", Q-322a |
+| 시즌 안 화면 | 다이어리 답 | `article`, 안에 질문 글·본문·날짜. 그 시즌의 답만 | 시안 "화면 읽기" |
+| 다이어리 답 | 더 읽기·접기 | 버튼이나 링크 "더 읽기". 8줄 넘는 본문만(#480, 앞 판 세 줄). 접힌 높이는 7–9.5줄. 누르면 그 자리에서 펼치고 사라짐, "접기"가 생김. 접힌 동안 본문 요소(또는 article 안 조상)가 넘침을 숨긴다(`overflow` ≠ `visible`, `scrollHeight > clientHeight`) | flows 11절 "책장 보강" 6 |
 | 다이어리 답 | 날짜 | 서울 기준 "12월 9일", 다른 해 "2025년 11월 20일" | 정함 12-04 Q7-3 / 추천 Q7-11 |
 | 다이어리 답 | 표시 | 글 정확히 "나만 보는 답"(링크 시즌·지운 시즌의 나만 보는 답). 혼자 시즌은 없음 | 정함 12-04, Q0-169g |
 | 다이어리 답 | 질문 상태 표시(#360) | `article` 안 글 정확히 "시즌에서 보관된 질문"(`archived`) / "시즌에서 지워진 질문"(`deleted`). 보이는 질문의 답에는 없다. "나만 보는 답"과 함께 붙을 수 있다 | 정함 12-04, 시안 3-1 |
-| 다이어리 답 | ⋯ | `button` 이름 정확히 "이 답에 할 수 있는 것" | 시안 "화면 읽기" |
-| 동작 시트 | 시트 | `dialog` 이름 정확히 "이 답"(※임시), 안에 질문 글. Esc로 닫히고 포커스가 ⋯로 | 시안 "상태별 규칙" |
-| 동작 시트 | 줄 | `button`, 위에서 아래 차례(닫기 × 제외: 글이 비었거나 "닫기"·"×"인 버튼은 줄로 세지 않는다) | 분기표, 시안 4-1–4-6 |
-| 나만 보기 확인 | 시트 | `dialog` 이름 "이 답을 나만 볼까요?", 공개 전·후 설명 한 줄, 버튼 "나만 보기"·"그대로 두기" | 정함 flows 3 |
-| 지우기 확인 | 시트 | `dialog` 이름 "이 답을 지울까요?"(※), 한 줄(※), 버튼 "지우기"·"그대로 두기" | 시안 5-5·5-6 |
+| 다이어리 답 | ⋯ | `button` 이름 정확히 "이 답에 할 수 있는 것", `aria-haspopup` "menu"(또는 "true"), 열리면 `aria-expanded="true"` | 시안 "화면 읽기", action-menu-1216.md M-7 |
+| 답 동작 메뉴(#483) | 메뉴 | `menu` 하나. ⋯ 바로 아래(24px 안, 자리가 없으면 바로 위), ⋯와 가로로 겹침, 좌우 10px 안, 폭 ≤ 화면 3/4, 높이 ≤ 화면 30%. `dialog` 없음. 열면 첫 줄에 포커스, ↑↓ 이동, Esc·뒤로 가기·바깥 누름으로 닫힘(바깥의 동작은 하지 않음), 닫으면 포커스가 ⋯로 | flows 11절 "답 동작", action-menu-1216.md 안 ①·M-1–M-7 |
+| 답 동작 메뉴(#483) | 줄 | `menuitem`, 위에서 아래 차례, 높이 ≥ 51px(52) | 분기표, M-2 |
+| 나만 보기 확인 | 창 | `dialog` 또는 `alertdialog` 이름 "이 답을 나만 볼까요?", 공개 전·후 설명 한 줄, 버튼 "나만 보기"·"그대로 두기". 지우기 확인과 같은 가운데 작은 창 | 정함 flows 3, action-menu-1216.md |
+| 지우기 확인 | 창 | `dialog` 또는 `alertdialog` 이름 "이 답을 지울까요?"(※), 한 줄(※), 버튼 "지우기"·"그대로 두기". 화면 가운데(가로 ±3px, 세로 ±15%), 폭 ≤ 화면 − 40, 높이 ≤ 40%, 아래에 붙지 않음, 두 버튼 한 줄(왼쪽 "그대로 두기") | flows 11절 "답 동작", action-menu-1216.md "지우기 확인" |
 | 시트 안 실패 | 문장 | 그 `dialog` 안의 글(아래 문구) | 시안 5-10 |
 | 토스트 | 알림 | `role=status`, 글 정확히 그 문장 | 시안 "상태별 규칙" |
 | 고치기 | 글쓰기 | `textarea`(본문이 채워짐), 머리 `button` "남기기" / 나만 보는 답은 "저장"(그때 "남기기" 없음) | flows 3 Q3-11 |
@@ -84,7 +86,7 @@
 | #360 표시·꼬리표 | "시즌에서 보관된 질문" / "시즌에서 지워진 질문" / "닫힘" | 정함 / 정함 / 추천 |
 | #360 연 채 닫힘 거절 | 토스트 "이 시즌은 닫혔어요." | **임시**(시안 4-14, content-writer 확인) |
 | #385 연 채 질문 보관·지워짐 거절 | 토스트 "이 질문은 이제 없어요."(동작 시트·확인 시트에서). 글쓰기에서는 같은 문장이 화면 어딘가에(끝 마침표는 있어도 없어도 된다, flows 3절에는 없다) | **임시**(시안 4-14, content-writer 확인) |
-| 동작 시트 | 제목 "이 답", 줄 "고치기"·"나만 보기로 바꾸기"·"다시 남기기"·"지우기" | 제목 **임시**, 줄 정함 |
+| 답 동작 메뉴 | 줄 "고치기"·"나만 보기로 바꾸기"·"다시 남기기"·"지우기"(#483 뒤 제목 없음) | 줄 정함 |
 | 나만 보기 확인 | "이 답을 나만 볼까요?", 공개 전 "다른 사람에게는 보이지 않고, 나에게는 그대로 남아요.", 공개 후 "이 답에 남은 한마디도 다른 사람에게 보이지 않고, 나에게는 그대로 남아요.", "나만 보기"·"그대로 두기", 토스트 "이제 나만 봐요" | 정함(flows 3) |
 | 다시 남기기 | 토스트 "다시 남겼어요" | 자리 문구(flows 3) |
 | 고치기 | 토스트 "고쳐 남겼어요" / "나만 보기로 저장했어요" | 정함(flows 3) |
@@ -100,6 +102,9 @@
 
 | 파일 | 덮는 명세 |
 |---|---|
+| `two-step.e2e.ts`(#480) | 시즌 넷 목록 → 시즌 → 내 답 → ←·기기 뒤로 → 목록, ←·기기 뒤로가 목록으로(보던 스크롤 자리 8px 안), 주소로 바로 연 시즌 안 화면의 ←도 목록으로, 시즌 안에서 아래 탭 "다이어리" → 목록 맨 위, 바꾼 것 없이 돌아오면 다시 부르지 않음·나만 보기 뒤 돌아오면 처음부터 다시 부름, 주소로 바로 열기(처음부터 `limit` 50, 찾으면 멈춤, 120개 중 53번째는 커서로 한 번 더, 새로 고침), 내 다이어리에 없는 시즌 주소(UUID·UUID 아님) → 목록 + 토스트 + 기록 없음(뒤로 가면 앞 화면), 답을 모두 지운 시즌 주소도 같은 토스트, 연 채 다른 기기에서 그 시즌 답을 모두 지움 → 다음 404 → 목록 + 토스트, 마당 가는 길 없음, 머리의 공개일, 마지막이 아닌 답 지우기는 시즌 안에 머묾 |
+| `bookshelf.e2e.ts`(#480) | 시즌 줄: 이름·공개일(다른 해는 연도), 개수 없음(답 7개·1개, fast-check 5회: 이름·날짜 말고 숫자 없음), "닫힘" 꼬리표. 해 머리: 최근 두 해만 펼침, 나머지 해·"지운 시즌" 접힘, 누르면 그 자리에서 펼침·다시 접힘, 해 차례, 시즌 수 없음, 지운 시즌은 해 머리 밖, 더 불러온 시즌도 제 해 머리(새 옛 해는 접힘), 해는 서울 기준(기기 뉴욕). 긴 이름 40자: 표지에서 잘림·높이 같음·이름 전체, 시즌 안 머리는 자르지 않음. 표지 색: 같은 상태 표지는 바탕색 모음이 같다(Q11-480e A) |
+| `action-menu.e2e.ts`(#483) | ⋯ `aria-haspopup`·`aria-expanded`, 메뉴 자리(⋯ 아래·겹침·10px 여백)·크기(폭 ¾, 높이 30%, 줄 52)·`dialog` 없음, 아래 자리가 없으면 위로, 지우기 하나뿐인 답도 같은 ⋯(한 줄 메뉴), 줄을 고르면 닫힘, 바깥(아래 탭·다른 답 ⋯·빈 곳) 누름은 닫기만, Esc → 포커스 ⋯, 기기 뒤로 가기는 메뉴만 닫음, 키보드(Enter로 열면 첫 줄, ↑↓, Enter), 지우기·나만 보기 확인은 가운데 작은 창(왼쪽 "그대로 두기"), 그대로 두기는 요청 없음 |
 | `entry.e2e.ts` | 아래 탭 순서 다이어리·시즌·더보기, 다이어리 탭이 지금 탭(`/diary` 화면 자신의 탭만), 로그인 전 `/diary` → `/`(로그인 화면, 탭 없음, 답 없음) |
 | `list.e2e.ts` | 불러오는 중, 처음 실패(503·끊김) → "다시 시도하기" → 목록, 빈 상태 한 줄(버튼·숫자 없음), 묶음 차례(지운 시즌 맨 아래), 답이 제 묶음 아래 서버 차례로, "지운 시즌" 꼬리표, 긴 시즌 이름, 질문·본문, 세 줄 뒤 "더 읽기"·펼침, 짧은 본문은 없음, 날짜(서울, 다른 해), 모든 답에 날짜, "나만 보는 답"(링크·지운 시즌 있음, 혼자 시즌 없음), `next_cursor` `null`이면 한 번만, 커서로 다음 묶음, 두 페이지에 온 같은 시즌은 한 번, 다음 페이지 끊김 → 보인 묶음 그대로 + 토스트 "연결이 끊겼어요."(※) + "다시 시도"·"더 불러오기"로 다시 받음(QA 12-11) |
 | `actions.e2e.ts` | 분기표(공개 전 보이는 답, 나만 보는 답, 혼자 시즌, 지운 시즌, 공개 후 보이는 답 둘, 공개 후 마지막 보이는 답도 같은 줄), 동작 시트 Esc·포커스, 나만 보기 확인(공개 전·후 문장) → `PATCH {is_private: true}` → 토스트·표시, 그대로 두기, 다시 남기기(확인 없이 `PATCH {is_private: false}`), 지우기 확인 → `DELETE` → 답 빠짐·토스트, 공개 전 마지막 답 문장·묶음 빠짐, 공개 후 나만 보는 답 지우기, 공개 후 나만 보는 답만 남은 묶음의 지우기는 보통 문장(QA 12-11), 혼자 시즌·지운 시즌 마지막 답은 보통 확인, 고치기 → 글쓰기 → `PATCH {body}` → `/diary` + "고쳐 남겼어요", 나만 보는 답 "저장" → "나만 보기로 저장했어요", 공개 후 마지막 보이는 답도 고치기 됨, 고치기 실패면 글쓰기에 글 그대로 |
@@ -173,3 +178,55 @@
 
 1. 거절 뒤 상태 글은 자리 문구다(flows 3절 "위 줄 문구"). 글이 있는 상태 글과 성공 토스트가 없는 것만 본다. 토스트인지 띠인지 보지 않는다.
 2. 읽기 전용이 `readonly`인지 `disabled`인지는 보지 않는다.
+
+## #480 #483 바꾼 테스트(acceptance-change, 12-16 대표 결정)
+
+명세: flows 11절 "다이어리 두 단계: 시즌 목록 → 시즌 안 (12-16 #480)"·"책장 보강"·"답 동작 (12-16 #483)", 요구사항 `diary.md` 12-16 #480 #483, `design/current/diary-1216.md`(책장 A 2차), `design/current/action-menu-1216.md`(안 ① 다듬은 안 M-1–M-7).
+
+공통으로 바뀐 것(`helpers.ts`):
+
+| 앞 판 | 지금 | 이유 |
+|---|---|---|
+| `openDiary`: `/diary`를 열고 첫 답이 보일 때까지 | `openDiary(page, o, title?)`: `/diary`(시즌 목록 화면) → 시즌 줄을 눌러 `/diary/{id}`(시즌 안 화면) → 그 시즌 첫 답이 보일 때까지. `title`이 없으면 서버 순서 맨 위 시즌. 목록만 여는 `openDiaryList`, 줄을 누르는 `enterSeason`, `seasonPathOf`, `cover`, `yearHead`, `deletedHead`, `expandAll`, `backArrow`, `expectReadingOrder`, `isClipped` 더함 | 내 답은 시즌 안 화면에 있다(#480) |
+| `actionSheet`(`dialog` "이 답"), 줄 `button` | `actionMenu`(`menu`), 줄 `menuitem`(`menuRow`). 옛 시트는 `oldActionSheet`로 "없음"만 본다 | 동작 시트를 쓰지 않는다(#483 ①) |
+| `privateSheet`·`deleteSheet`: `dialog` | `dialog` 또는 `alertdialog`(이름 같음) | 가운데 작은 창, `role="alertdialog"`(action-menu-1216.md 1-6) |
+| `ACTION_SHEET_TITLE` "이 답" | 뺌 | 작은 메뉴에 제목이 없다 |
+
+파일별:
+
+| 파일 | 앞 판 | 지금 | 이유 |
+|---|---|---|---|
+| `list` | `bundles_follow_server_order_with_the_deleted_season_bundle_last`, `each_answer_sits_under_its_own_season_head_in_server_order` | `season_rows_follow_server_order_with_the_deleted_season_row_last`(읽는 차례, 지운 시즌 머리 펼친 뒤), `season_list_shows_season_rows_and_no_answers`, `pressing_a_season_row_opens_that_season_page_with_my_answers_only_from_that_season` | 목록에는 답이 없다. 한 선반에 책이 여럿이라 세로 자리만으로 차례를 보지 않는다 |
+| `list` | `deleted_season_head_has_the_deleted_season_tag_and_other_heads_do_not` | `deleted_season_row_has_the_deleted_season_tag_and_other_rows_do_not` + `deleted_season_page_head_has_the_deleted_season_tag_and_keeps_answers` | 꼬리표는 시즌 줄과 시즌 안 머리에 |
+| `list` | `season_head_shows_the_season_name_in_full` | 뺌 → `bookshelf` `long_name_*` 둘 | 표지는 3줄에서 자르고, 시즌 안 머리는 자르지 않는다(책장 보강 2) |
+| `list` | `long_body_is_cut_after_three_lines_with_read_more_that_opens_it_in_place` | `answer_up_to_eight_lines_is_shown_whole_without_read_more`, `answer_over_eight_lines_is_cut_at_eight_with_read_more_that_opens_in_place_and_folds_back` | 시즌 안 화면은 8줄까지 펼친 채, 넘으면 "더 읽기"·"접기"(책장 보강 6). 세 줄 규칙은 시즌 안 화면에서 덮였다 |
+| `list` | `date_is_month_and_day_in_seoul_for_this_year_and_full_for_another_year` | `date_is_month_and_day_in_seoul_for_this_year`, `date_is_full_for_another_year` | 두 시즌의 답이 한 화면에 없다 |
+| `list` | 페이지 테스트 넷(`next_cursor_brings_the_next_bundles_*`, `next_page_network_drop_keeps_shown_bundles_*`, `a_bundle_that_comes_again_*`) | 같은 뜻을 시즌 줄로(`*_season_rows_*`, `*_rows_*`, `a_season_that_comes_again_*`) | 다음 페이지는 시즌 목록 화면에서 받는다 |
+| `actions` | `action_sheet_names_the_answer_and_closes_with_escape_returning_focus_to_the_more_button` | `action_menu_closes_with_escape_returning_focus_to_the_more_button_and_no_action_sheet_opens` | 메뉴에는 "이 답"·질문 글이 없다 |
+| `actions` | 경로가 `/diary`인지 본 곳(나만 보기, 고치기, "저장") | `/diary/{시즌 id}` | 연 곳은 시즌 안 화면 |
+| `actions`, `question-state` | 그 시즌 마지막 답을 지우면 "묶음이 사라짐" | 시즌 목록 화면으로 가고 그 시즌 줄이 없다 | flows 11절 "빈 상태·로딩·오류" |
+| `actions`, `refusals` | 줄의 `button` | `menuitem` | 메뉴 |
+| `closed-writer`, `writer-esc` | 글쓰기를 닫으면 `/diary`·"다이어리" 제목 | `/diary/{시즌 id}` | 같음 |
+| `date-rule/other-screens` | `/diary`에서 답 날짜 | 시즌 줄을 눌러 시즌 안 화면에서 | 같음 |
+| `question-state` | 닫힘·지운 시즌 꼬리표를 묶음 머리 자리로(`docTop`) | 시즌 줄 안(`cover(...).getByText`)과 시즌 안 화면 머리 | 같음 |
+| `question-state` | `marks_follow_question_state_closed_and_deleted_for_any_list`(한 화면) | 같은 이름. 목록에서 시즌 줄 꼬리표를 보고, 시즌마다 들어가 답 표시를 본다 | 같음 |
+| `question-state`, `principles` | 목록 한 화면의 원칙 검사 | 시즌 목록 화면 + 시즌 안 화면 각각 | 같음 |
+| `principles` | `diary_list_with_long_answer_meets_touch_and_text_rules`, `action_sheet_and_confirm_sheets_meet_touch_and_text_rules` | `diary_list_and_season_page_with_long_answer_meet_touch_and_text_rules`, `action_menu_and_confirm_windows_meet_touch_and_text_rules` | 같음 |
+| `reload-after-writer` | C-414a 다섯(한 화면에서 받은 묶음 수만큼 다시 부름) | 시즌 안 화면 다시 부름 넷(처음부터 `limit` 50, 찾으면 멈춤, 51번째 뒤는 커서로 이어 받음, 첫 페이지면 한 번) + 돌아올 때 다섯(`limit` = 받은 수 25, 55면 50 + 커서, 3이면 20, "닫힘"은 그 줄만, 누른 줄이 같은 높이 8px 안) | flows 11절 "다시 부르기"(시즌 안 화면) + "더 불러온 묶음" B(돌아올 때) |
+| `entry` | `openDiary` | `openDiaryList` | 탭 첫 화면은 시즌 목록 화면 |
+
+그대로 둔 것: `entry` 아래 탭 셋(다이어리·시즌·더보기) 순서. 12-16 대표 결정으로 탭이 넷(아지트·다이어리·시즌·더보기)이 됐지만 #489 범위라 고치지 않았다. #489가 고친다.
+
+## #480 #483 모호한 점(test-designer 12-16)
+
+1. 시즌 안 화면 머리 ←의 이름: 명세에 없다. 테스트는 자리(위 100px·왼쪽 1/3의 첫 버튼·링크)로 찾는다.
+2. 해 머리의 접근 가능한 이름: diary-1216.md는 "해 머리(2026)"만 그렸다. 테스트는 이름이 그 해 숫자로 시작하는 `button`("2026", "2026년" 모두 됨)과 "지운 시즌"으로 시작하는 `button`을 본다. 시즌 줄은 `link`여야 한다(해 머리와 헷갈리지 않게).
+3. 공개일 한 줄 문구("12월 25일 공개 예정"/"12월 25일 공개")는 content-writer 몫이다. 테스트는 날(다른 해면 연도)만 본다. 공개 전·후가 다른 말인지는 보지 않는다.
+4. 주소의 시즌이 없을 때 토스트 문구("이 시즌에 남긴 답이 없어요" 류): 글이 있는 `role=status`와 세 경우가 같은 글인지만 본다.
+5. 메뉴의 "바깥을 누르면 그 자리의 동작은 하지 않는다"(M-4)를 다른 답의 ⋯에도 든다고 읽었다(새 메뉴를 열지 않음). 아니라면 `pressing_another_answers_more_button_while_open_only_closes_the_menu`를 뺀다.
+6. "뒤로 가기도 닫는다"(M-6)를 "메뉴만 닫고 시즌 안 화면에 머문다"로 읽었다.
+7. 표지 색(Q11-480e A): 색 테마 값이 서버에 없어 "남색"을 직접 보지 않고, 같은 상태(공개 전끼리, 공개 후끼리)의 표지가 같은 바탕색 모음인지 본다. 닫힌·지운 시즌 표지(바랜 표지)는 보지 않는다.
+8. 시즌 줄을 눌러 들어갈 때 `GET /me/diary`를 다시 부르는지는 보지 않는다(명세 없음). 주소로 바로 열 때만 본다.
+9. 돌아올 때 다시 부르는 동안 이미 보인 시즌 줄이 사라지지 않는 것은 목록이 다시 나타난 뒤부터 잰다(시즌 안 화면에서 목록으로 바뀌는 순간은 세지 않는다).
+10. 한마디 자리·새 한마디 점(#481), 아래 탭 넷·아지트(#489), 표지 오브제 그림(12/25 트리 하나)은 보지 않는다.
+11. 넓은 화면(1280)은 Playwright 프로젝트가 폰 폭(360·390)뿐이라 이 폴더에서 보지 않는다(`center-column/`이 가운데 칸을 본다).
