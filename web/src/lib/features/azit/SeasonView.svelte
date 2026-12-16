@@ -6,11 +6,12 @@
   - O의 답이 없으면 "이 시즌에 남긴 답이 없어요" + ←. 다시 부르지 않는다. 개수는 어디에도 없다.
   - 불러오기 실패는 제목 + "다시 시도하기"(Offline). 코드가 틀리거나 그사이 함께한 시즌이 아니게 되면(404) 방문 불가 화면과 같다(명세에 없는 자리, 테스트 README 모호점 4).
   - 한마디 읽기·쓰기는 이번 범위가 아니다(#495 뒤).
-  답 한 쪽은 다이어리 시즌 안 부품과 같은 모양이어야 한다(긴 답 8줄 접기·"더 읽기"). 아래 TODO 참고.
+  긴 답은 `ui/FoldedBody`(다이어리 AnswerCard 접기와 같은 규칙, 합치기는 후속)로 8줄에서 접는다.
 -->
 <script lang="ts">
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import BackHead from '#lib/ui/BackHead.svelte';
+	import FoldedBody from '#lib/ui/FoldedBody.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import type { LoadFailure } from '#lib/ui/messages.js';
 	import { loadOwnerAnswers, loadSummary } from './api';
@@ -90,11 +91,10 @@
 		{:else}
 			<main>
 				<section class="spage">
-					<!-- TODO(#501, 막힘): 다이어리 `AnswerCard`(긴 답 8줄 접기·"더 읽기")를 수정 없이 쓸 수 없어 임시로 줄만 그린다. 보고 참고 -->
 					{#each answers as a (a.id)}
 						<article class="ent">
 							<p class="et">{a.questionText}</p>
-							<p class="eb">{a.body}</p>
+							<FoldedBody body={a.body} readMore={messages.readMore} fold={messages.readFold} />
 						</article>
 					{/each}
 				</section>
@@ -162,13 +162,6 @@
 	.et {
 		font: var(--t-title);
 		color: var(--ink);
-		overflow-wrap: anywhere;
-	}
-	.eb {
-		margin-top: 8px;
-		font: 400 var(--fs-4) / 32px var(--f-body);
-		color: var(--ink);
-		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
 </style>
