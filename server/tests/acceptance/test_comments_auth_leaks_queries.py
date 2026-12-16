@@ -31,9 +31,9 @@ from tests.acceptance.support_comments import (
     marker,
 )
 from tests.acceptance.support_errors import spy_logs
-from tests.acceptance.test_auth_leaks import record_text
 from tests.acceptance.support_lists import count_queries
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
+from tests.acceptance.test_auth_leaks import record_text
 
 CAP_GET_WITHOUT_AUTH = 4
 NOT_UUIDS = ["not-a-uuid", "1234"]
