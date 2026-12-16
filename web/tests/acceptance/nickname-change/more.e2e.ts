@@ -28,7 +28,7 @@ test.describe('more screen', () => {
 		await expect(row).toHaveCount(1);
 		await expect(row).toContainText(COPY.rowLabel);
 		await expect(row).toContainText(ME);
-		// 스크린리더 이름: "닉네임 털실, 바꾸기"(copy 1)
+		// 스크린리더 이름: "닉네임 바꾸기, 지금 이름 털실"(#487 face-change-copy 4절, 앞 판 copy 1 "닉네임 털실, 바꾸기")
 		await expect(row).toHaveAccessibleName(COPY.rowAria(ME));
 	});
 

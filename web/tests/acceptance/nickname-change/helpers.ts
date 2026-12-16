@@ -14,7 +14,8 @@ export const exactly = (t: string) => new RegExp(`^\\s*${escapeRe(t)}\\s*$`);
 export const COPY = {
 	rowLabel: '닉네임', // 1
 	rowUnset: '정하기', // 1
-	rowAria: (n: string) => `닉네임 ${n}, 바꾸기`, // 1
+	// #487(12-16 대표 #483 ② + ㉠): 더보기 프로필의 이름 링크 이름. 앞 판(copy 1)은 `닉네임 ${n}, 바꾸기`였다
+	rowAria: (n: string) => `닉네임 바꾸기, 지금 이름 ${n}`, // face-change-copy.md 4절
 	rowAriaUnset: '닉네임, 정하기', // 1
 	title: '닉네임 바꾸기', // 2
 	fieldLabel: '닉네임', // 2
