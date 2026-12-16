@@ -411,8 +411,8 @@ jobs:
           for f in login-row logout delete-back-name logout-timeout masked-phone; do
             grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 브라우저 기록 하나인 화면: 처음 남긴 직후 연출(#411), 로그아웃 시트(#409), 남기기 카카오 길(#430), 읽기 시트 로그인 끝 연출(#430, #440)
-          for f in reveal-back logout-back participant-leave-back link-login-reveal-back; do
+          # 브라우저 기록 하나인 화면: 처음 남긴 직후 연출(#411), 로그아웃 시트(#409), 남기기 카카오 길(#430), 읽기 시트 로그인 끝 연출(#430, #440), 카카오로 돌아와 남기기를 끝내지 않음(#442)
+          for f in reveal-back logout-back participant-leave-back link-login-reveal-back kakao-leave-unfinished; do
             grep -q "acceptance/history-entries/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 더보기 가린 번호 스크린리더 이름(#400)
