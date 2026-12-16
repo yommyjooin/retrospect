@@ -126,8 +126,8 @@
 	>
 		<p class="text" aria-live="polite">{step.text}</p>
 		<div class="foot">
-			<button bind:this={primary} type="button" class="go" onclick={next}>{last ? t.gotIt : t.next}</button>
-			{#if !last}<button type="button" class="skip" onclick={() => onend(true)}>{t.skip}</button>{/if}
+			<button bind:this={primary} type="button" class="go" onclick={next}><span>{last ? t.gotIt : t.next}</span></button>
+			{#if !last}<button type="button" class="skip" onclick={() => onend(true)}><span>{t.skip}</span></button>{/if}
 		</div>
 	</div>
 {/if}
@@ -142,7 +142,7 @@
 		position: absolute;
 		box-sizing: border-box;
 		width: max-content;
-		padding: 12px 14px 8px;
+		padding: 12px 14px 10px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: var(--paper);
@@ -185,39 +185,52 @@
 		overflow-wrap: break-word;
 		word-break: keep-all;
 	}
+	/* 말풍선 안 버튼(system.md 5-1, #476): 줄 높이 32, 버튼 요소는 48이라 위아래로 8씩 넘친다. 보이는 모양은 안쪽 span */
 	.foot {
 		display: flex;
 		flex-direction: row-reverse;
-		flex-wrap: wrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 4px 8px;
-		margin-top: 4px;
+		height: 32px;
+		margin-top: 6px;
 	}
 	.go,
 	.skip {
-		min-height: 48px;
-		cursor: pointer;
-	}
-	.go {
-		padding: 0 16px;
-		border: 2px solid var(--ink);
-		border-radius: var(--r);
-		background: transparent;
-		color: var(--ink);
-		font: var(--t-button-s);
-	}
-	.skip {
+		display: flex;
+		align-items: center;
+		justify-content: center;
 		min-width: 48px;
-		padding: 0 4px;
+		height: 48px;
+		padding: 0;
 		border: 0;
 		background: none;
-		color: var(--link);
-		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.go span {
+		display: flex;
+		align-items: center;
+		height: 32px;
+		padding: 0 14px;
+		border-radius: var(--r);
+		background: var(--paper2);
+		color: var(--ink);
+		font: var(--t-label);
+	}
+	.skip {
+		padding: 0 8px;
+	}
+	.skip span {
+		color: var(--meta);
+		font: var(--t-label);
+		font-weight: 400;
 		text-decoration: underline;
 	}
 	.go:focus-visible,
 	.skip:focus-visible {
+		outline: none;
+	}
+	.go:focus-visible span,
+	.skip:focus-visible span {
 		outline: 3px dotted var(--ink);
 		outline-offset: 2px;
 	}
