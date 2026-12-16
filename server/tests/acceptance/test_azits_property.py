@@ -52,9 +52,14 @@ SEASONS: list[tuple[str, str, datetime, dict[str, Any]]] = [
     ("y26w", "none", datetime(2026, 12, 24, 15, 0, tzinfo=UTC), {"object_type": "wreath"}),
     ("seoul27", "none", datetime(2026, 12, 31, 15, 0, tzinfo=UTC), {}),
     ("seoul26", "none", datetime(2026, 12, 31, 14, 59, 59, 999999, tzinfo=UTC), {}),
-    ("solo", "O", datetime(2026, 6, 1, tzinfo=UTC), {"visibility": "private"}),
-    ("deleted", "X", datetime(2025, 6, 1, tzinfo=UTC), {"deleted": True}),
-    ("closed", "none", datetime(2025, 3, 1, tzinfo=UTC), {"closed": True}),
+    (
+        "solo",
+        "O",
+        datetime(2026, 6, 1, tzinfo=UTC),
+        {"visibility": "private", "object_type": "star"},
+    ),
+    ("deleted", "X", datetime(2025, 6, 1, tzinfo=UTC), {"deleted": True, "object_type": "sock"}),
+    ("closed", "none", datetime(2025, 3, 1, tzinfo=UTC), {"closed": True, "object_type": "candle"}),
     (
         "ownerless",
         "X",
@@ -65,7 +70,12 @@ SEASONS: list[tuple[str, str, datetime, dict[str, Any]]] = [
     ("f5", "none", T0 + 5 * DAY, {}),
     ("f2w", "none", T0 + 2 * DAY, {"object_type": "wreath"}),
     ("fixed", "none", T0 + 9 * DAY, {"fixed": True}),
-    ("archived", "none", datetime(2026, 4, 1, tzinfo=UTC), {"states": ["archived", "visible"]}),
+    (
+        "archived",
+        "none",
+        datetime(2026, 4, 1, tzinfo=UTC),
+        {"states": ["archived", "visible"], "object_type": "bell"},
+    ),
     ("v-owns", "V", datetime(2025, 9, 1, tzinfo=UTC), {}),
     ("o-owns-later", "O", T0 + 5 * DAY, {}),
 ]
@@ -93,12 +103,22 @@ async def pool(aapi: AnswerApi, make: Factory, auth_db: Any) -> Pool:
     return Pool(w=w, v=v, o=o, x=x, anchor=anchor)
 
 
-cell = st.tuples(
-    st.integers(0, 2),  # 누가: V, O, X
-    st.integers(0, len(SEASONS) - 1),  # 어느 시즌
-    st.integers(0, 1),  # 어느 질문
-    st.booleans(),  # 나만 보는 답인가
-)
+@st.composite
+def grids(draw: st.DrawFn) -> list[tuple[int, int, int, bool]]:
+    """(누가, 어느 시즌, 어느 질문, 나만 보는 답인가) 목록. 칸마다 답할지를 따로 뽑는다.
+
+    `sparse`가 클수록 답이 드물다(촘촘한 배치와 드문 배치를 모두 본다).
+    """
+    sparse = draw(st.sampled_from([0, 2, 6, 20, 60]))
+    pick = st.integers(0, sparse + 1)
+    out: list[tuple[int, int, int, bool]] = []
+    for who in range(3):
+        for si in range(len(SEASONS)):
+            for qi in range(2):
+                c = draw(pick)
+                if c <= 1:
+                    out.append((who, si, qi, c == 1))
+    return out
 
 
 def put_answers(url: str, p: Pool, cells: list[tuple[int, int, int, bool]]) -> list[AnswerM]:
@@ -153,13 +173,13 @@ def test_visit_keepsakes_equal_my_received_and_both_follow_the_rules(
     api = p.w.api
 
     @given(
-        cells=st.lists(cell, max_size=22),
+        cells=grids(),
         when=st.sampled_from(WHEN),
         viewer=st.sampled_from(["V", "X"]),
         limit=st.one_of(st.none(), st.integers(1, 4)),
     )
     @settings(
-        max_examples=70,
+        max_examples=150,
         deadline=None,
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )
@@ -195,9 +215,9 @@ def test_my_azit_of_every_account_follows_the_rules(
     p = pool
     api = p.w.api
 
-    @given(cells=st.lists(cell, max_size=22), when=st.sampled_from(WHEN))
+    @given(cells=grids(), when=st.sampled_from(WHEN))
     @settings(
-        max_examples=40,
+        max_examples=80,
         deadline=None,
         suppress_health_check=[HealthCheck.too_slow, HealthCheck.function_scoped_fixture],
     )

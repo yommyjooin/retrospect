@@ -223,6 +223,21 @@ async def test_solo_deleted_and_unrevealed_seasons_still_count_for_the_owners_ke
     assert keepsake_pairs(mine, "received") == keepsake_pairs(body["keepsakes"])
 
 
+@pytest.mark.parametrize("kind", ["private", "archived", "deleted-question"])
+async def test_private_answers_and_answers_on_hidden_questions_do_not_count_for_the_visitor(
+    w: AzWorld, kind: str
+) -> None:
+    v, o = w.person("근거아님보는"), w.person("근거아님주인")
+    await shared(w, "anchor", v, o, Y2024)
+    states = {"archived": ["archived"], "deleted-question": ["deleted"]}.get(kind, ["visible"])
+    await w.season("x", None, Y2026, states=states, object_type="bell")
+    await w.answer("x", 0, o, private=kind == "private")
+    assert o.nickname is not None
+    body = azit_ok(w.api, v, o.nickname)
+    assert keepsake_pairs(body["keepsakes"]) == [("tree", 2024)]
+    assert keepsake_pairs(my_azit_ok(w.api, o)["keepsakes"]) == [("tree", 2024)]
+
+
 async def test_the_owners_upcoming_keepsake_is_not_in_the_visitors_view(w: AzWorld) -> None:
     v, o = w.person("곧보는"), w.person("곧주인")
     await shared(w, "anchor", v, o, Y2024)
