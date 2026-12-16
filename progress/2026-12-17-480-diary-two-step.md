@@ -12,3 +12,9 @@
 - **남은 일**: QA(qa-reviewer). 한마디 표시(#481/PR #495 머지 뒤). 메뉴 꼬리(M-1 마름모) 안 그림. webkit-390 e2e는 CI에서. 서버 단위 테스트 중 진짜 DB가 필요한 것(136)은 be-480 세션에서 돌리지 못함 → QA가 전체 pytest.
 - **막힌 것**: 없음.
 - **다음 시작점**: QA 결과를 이 파일에 보탠다 → 초안 PR(Closes #480, #483 1번, 후속 #484 #489 #490 #491 #496 #501, acceptance-change 라벨). 아지트 구현은 #489(웹), #501(서버 M2), #490(1/8 저장).
+
+## QA 1차 (12-17): 반려
+- R1(반려 사유): 다이어리 저장소(`features/diary/store.svelte.ts`)가 로그아웃·계정 바뀜 때 비워지지 않는다. 다른 탭 logout → login(B) 뒤 뒤로 가기로 A의 시즌 안 화면(나만 보는 답 포함)이 서버 요청 없이 보인다. 같은 탭(/more 로그아웃·계정 삭제 → 로그인 → 뒤로 두 번)도 같은 길. 고칠 것: `onLogout`(그리고 `onLogin`)에서 `diary.reset()`. 인수 테스트 먼저(test-designer).
+- R2(후속): webkit-390 `action-menu.e2e.ts:143` 한 번 흔들림. 가설: Bits UI Content `preventScroll` 기본 true.
+- m4b(메뉴 아래 여백 = 메뉴 높이 이상·탭 줄 포함 미만 경계) 살아남음 → 테스트 보강 후보.
+- 그 밖: lint·check·unit 857·build 통과, e2e chromium 281 통과, 번들 분리 확인, 뮤턴트 8/9 잡음. 서버 전체 pytest는 Docker 없음으로 못 돌림(변경은 WEB_ROUTES 한 줄).
