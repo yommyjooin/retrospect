@@ -431,6 +431,10 @@ jobs:
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 넓은 화면 가운데 한 칸(#457)
+          for f in screens sheet toast widths scene-scale; do
+            grep -q "acceptance/center-column/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)

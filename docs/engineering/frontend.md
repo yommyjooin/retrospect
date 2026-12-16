@@ -127,6 +127,7 @@ web/src/
 - 시각은 서버가 UTC로 주고, 화면은 한국 시간으로 보여준다.
 - 휴대폰 화면이 기준이다. 접근성: 색만으로 뜻을 전하지 않는다, 누르는 영역 48×48px 이상, 글자 13px 이상(13px은 메타·탭 라벨만), 대비 AA, 이미지에 대체 텍스트.
 - 버튼 그림자는 면이 정한다(#314, system.md 3절). 면 컨테이너가 `--btn-shadow`·`--btn-shadow-press`·`--btn-press-y`를 정하고, `ui/button.css`의 `button.btn.primary`가 그 값을 쓴다. `.surface-theme`와 장면 위 `.on-scene`은 굵은 그림자, `.surface-paper`는 그림자 없음이다. 면 클래스가 없으면 html의 `surface-theme`를 물려받아 그림자가 생긴다. 그래서 종이 위 버튼은 조상에 `surface-paper`가 꼭 있어야 한다. 이유: 화면마다 덮어쓰지 않고 면 한 곳이 정한다. 화면 CSS에 강조 버튼 `box-shadow`를 쓰지 않는다. 머리 "남기기" 알약은 `PaperWriter`가 보이는 36px, 누르는 영역 48px로 둔다.
+- 가운데 한 칸(#457, `docs/design/system.md` 10-1): 모든 화면은 칸 `--col-w`(`global.css`, 창 900px 미만은 `min(100vw, 440px)`, 이상은 480px) 안에만 그린다. 루트 `+layout.svelte`가 칸을 만들고, 창 기준 `position: fixed` 요소(탭 막대·아래 버튼·토스트·시트·글쓰기·넘겨보기·마당·연출)는 `left: var(--col-x); width: var(--col-w)`를 쓴다. 시트 가림막만 창 전체다. 칸에 `transform`을 걸지 않는다(fixed가 갇힌다). 장면 배율은 창이 아니라 장면 상자 `clientWidth`로 고르고, 첫 그림 전 값은 `ui/viewport.ts` `columnWidth()`다. 칸 밖은 화면과 관계없이 늘 테마색 `--bg`다. 종이 화면 루트는 클래스 `paper-screen`을 달고, `global.css`가 그 화면이 있을 때 칸 안만 창 높이 전체 `--paper`로 칠한다(휴대폰 너비는 칸 = 창이라 html도 종이). `PaperWriter`는 fixed라 클래스를 달지 않는다: 칸 안만 종이, 칸 밖은 `--bg`. 새 `position: fixed` 화면 부품은 이 규칙을 따른다.
 - 개인정보(번호)는 입력 화면 밖에서 보여주지 않는다. 보여줄 때는 서버가 준 가린 번호만. 예외: 인증번호 화면의 상황 문구는 방금 입력한 번호를 가려 보인다(`010-****-5678`).
 
 ## 4. 테스트

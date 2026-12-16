@@ -360,7 +360,7 @@
 {#if view === 'failed'}
 	<Offline title={messages.loadFailedTitle} reason={failure} line={messages.loadFailedLine} onretry={() => void loadFirst(false)} />
 {:else}
-	<div class="screen surface-paper">
+	<div class="screen surface-paper paper-screen">
 		<header class="head"><h1>{messages.title}</h1></header>
 		<main>
 			{#if view === 'loading'}

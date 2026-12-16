@@ -238,7 +238,7 @@
 	const grouped = $derived(ZONES.map((z) => ({ zone: z, list: questions.filter((q) => q.zone === z) })));
 </script>
 
-<div class="flow surface-paper">
+<div class="flow surface-paper paper-screen">
 	<BackHead label={m.back} onclick={step === 1 ? undefined : back} sticky>
 		{#snippet end()}
 			<button type="button" class="icon" aria-label={m.quit} onclick={quit}>

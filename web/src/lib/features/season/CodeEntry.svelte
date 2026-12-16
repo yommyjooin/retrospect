@@ -71,7 +71,7 @@
 	}
 </script>
 
-<main class="screen surface-paper">
+<main class="screen surface-paper paper-screen">
 	{#if onback}
 		<div class="backrow"><BackButton label={messages.back} onclick={onback} /></div>
 	{/if}
@@ -145,8 +145,8 @@
 	/* 토스트 + 다시 시도(flows 1-B 분기표 "네트워크 끊김"). 다시 치거나 다시 시도할 때까지 남는다 */
 	.toast-zone {
 		position: fixed;
-		left: var(--pad);
-		right: var(--pad);
+		left: calc(var(--col-x) + var(--pad));
+		width: calc(var(--col-w) - 2 * var(--pad));
 		bottom: calc(max(var(--kb, 0px), env(safe-area-inset-bottom, 0px)) + 24px);
 		display: flex;
 		justify-content: center;

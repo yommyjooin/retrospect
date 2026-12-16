@@ -282,7 +282,9 @@
 <style>
 	.flip {
 		position: fixed;
-		inset: 0;
+		inset: 0 auto;
+		left: var(--col-x);
+		width: var(--col-w);
 		z-index: 30;
 		display: flex;
 		flex-direction: column;

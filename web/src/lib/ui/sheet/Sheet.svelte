@@ -271,8 +271,8 @@
 		--base-top: max(56px, calc(100dvh - 620px));
 		--size-top: var(--base-top);
 		position: fixed;
-		left: 0;
-		right: 0;
+		left: var(--col-x);
+		width: var(--col-w);
 		/* 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px). --kb가 0이면 min(...)이 0이다. */
 		top: max(var(--drag-top, var(--size-top)), min(56px, calc(var(--kb, 0px) * 1000)));
 		bottom: var(--kb, 0px);

@@ -35,6 +35,19 @@
 	padding: 0;
 }
 
+/* 넓은 화면 가운데 한 칸(system.md 10-1, #457). 시안 토큰(tokens.css, tokens-match 검사)이 아니라 여기에 둔다.
+   휴대폰(≤440)은 칸 = 창이라 모양이 그대로다. 칸 안 흐름 요소는 width: 100%, 창 기준 position: fixed는 left: var(--col-x); width: var(--col-w).
+   칸에 transform을 걸지 않는다(fixed가 갇힌다). */
+:root {
+	--col-w: min(100vw, 440px);
+	--col-x: max(0px, calc((100vw - var(--col-w)) / 2));
+}
+@media (min-width: 900px) {
+	:root {
+		--col-w: 480px;
+	}
+}
+
 html {
 	background: var(--bg);
 	color: var(--on-bg);
@@ -47,6 +60,17 @@ html {
 
 body {
 	min-height: 100dvh;
+}
+
+/* 칸 밖은 화면과 관계없이 늘 테마색 --bg다(system.md 10-1, Q-457a). 종이 화면은 칸 안만 창 높이 전체 --paper다.
+   휴대폰(≤440)은 칸 = 창이라, 당겨 스크롤(overscroll)에서 전과 같게 html도 종이로 둔다. 글쓰기(PaperWriter)는 fixed라 이 규칙에 안 든다. */
+.col:has(.paper-screen) {
+	background: var(--paper);
+}
+@media (max-width: 440px) {
+	html:has(.paper-screen) {
+		background: var(--paper);
+	}
 }
 
 /* 움직임 줄이기(web-client-ui.md 5절). 장면 엔진은 matchMedia로 따로 검사한다. */

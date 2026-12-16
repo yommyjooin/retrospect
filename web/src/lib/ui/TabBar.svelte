@@ -26,8 +26,8 @@
 <style>
 	.tabbar {
 		position: fixed;
-		left: 0;
-		right: 0;
+		left: var(--col-x);
+		width: var(--col-w);
 		bottom: 0;
 		display: flex;
 		padding-bottom: env(safe-area-inset-bottom, 0px);

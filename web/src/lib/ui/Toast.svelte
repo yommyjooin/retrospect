@@ -29,8 +29,8 @@
 <style>
 	.toast-zone {
 		position: fixed;
-		left: var(--pad);
-		right: var(--pad);
+		left: calc(var(--col-x) + var(--pad));
+		width: calc(var(--col-w) - 2 * var(--pad));
 		bottom: calc(max(var(--kb, 0px), env(safe-area-inset-bottom, 0px)) + 96px);
 		display: flex;
 		justify-content: center;

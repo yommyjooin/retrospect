@@ -468,7 +468,7 @@
 	{/if}
 {/snippet}
 
-<div class="manage surface-paper">
+<div class="manage surface-paper paper-screen">
 	{#if view === 'main'}
 		<BackHead label={m.back} onclick={onback} sticky><h1>{m.title}</h1></BackHead>
 		<main class="body">

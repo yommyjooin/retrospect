@@ -35,6 +35,7 @@
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { anonymousOrnamentCount, randomFace, seatOrder, standPick } from './ornaments';
 	import YardTop from './YardTop.svelte';
+	import { columnWidth } from '#lib/ui/viewport.js';
 
 	type Props = {
 		season: InviteSeason;
@@ -77,8 +78,8 @@
 		isMe: boolean;
 	};
 
-	// 장면 배율 S: 모양(big·mid·stand)을 정한다. 폭·높이는 마당 전체(고정 화면)라 창 크기와 같다
-	let boxW = $state(typeof window === 'undefined' ? 390 : window.innerWidth);
+	// 장면 배율 S: 모양(big·mid·stand)을 정한다. 폭은 칸(장면 상자 clientWidth), 높이는 창 높이
+	let boxW = $state(typeof window === 'undefined' ? 390 : columnWidth(window.innerWidth));
 	let boxH = $state(typeof window === 'undefined' ? 844 : window.innerHeight);
 	const S = $derived(pickScale({ width: boxW, height: boxH, dpr: 1 }).S);
 	/** n: 읽는 사람은 얼굴 장식 명단 수, 함께하지 않은 사람은 people_count(숫자는 팻말 글에만 보인다) */
@@ -381,7 +382,9 @@
 <style>
 	.yard {
 		position: fixed;
-		inset: 0;
+		inset: 0 auto;
+		left: var(--col-x);
+		width: var(--col-w);
 		height: 100dvh;
 		overflow: hidden;
 	}
