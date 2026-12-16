@@ -1,6 +1,9 @@
 <!--
   종이 글쓰기(flows 3절, proto-yard.md "종이 글쓰기", flow-01-entry.md 3-3·6-2, web-client-ui.md 2-3 PaperWriter).
   - 머리: 왼쪽 닫기("쓰지 않고 닫기" / 고치기면 "고치지 않고 닫기"), 가운데 시즌 이름, 오른쪽 "남기기". 닫을 때 묻지 않는다.
+  - 내 답 읽기(reading, #479): 입력칸은 읽기 전용, 포커스는 닫기 ×("닫기"), 머리 오른쪽은 보조 알약 [고치기](닫힌 시즌은 없음). 글을 눌러도 고치기로 바뀌지 않는다.
+    [고치기]를 누르면 여는 쪽이 reading을 false로 바꾼다(editFromRead: 닫기 이름 "고치지 않고 내 답으로 돌아가기", 고치던 글은 새 답 쓰던 글과 다른 칸에 저장).
+  - #458 띠(already): 새 답 쓰기 위 안내 띠 + "남긴 답 보기"(role=status, 분홍 아님).
   - 입력칸에 저절로 포커스. 자리표시자 속성은 없다. 빈 종이 위 흐린 글(web-client-ui.md 3-1 예외)은 입력칸 밖 글이다.
   - 2000자에서 더 써지지 않는다. 남은 글자 수는 보이지 않는다(12-04 Q3-1).
   - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 남기기·로그인은 여는 쪽이 한다(onhang).
@@ -13,7 +16,7 @@
     빈 채로 남기기·저장·다시 남기기는 토스트만 띄우고 머문다(공개 후 #201: 새 답 아래 줄 뒤 반 "바로 함께 읽어요", 공개일 질문은 위에 "공개일 질문")(3-5, 4-6 빈 채로 저장, 빈 채로 다시 남기기는 #168 frontend-dev: 남기기와 같은 토스트).
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { auth } from '#lib/features/auth/index.js';
 	import type { SeasonQuestion } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
@@ -51,6 +54,19 @@
 		noSwitch?: boolean;
 		/** 닫힌 시즌(#426, 대표 12-15 Q-426a): 본문을 고칠 수 없다. 입력칸은 읽기 전용(서버 본문), 머리 버튼·"다시 남기기" 없음. 보이는 답은 "나만 보기로 바꾸기"만 된다 */
 		closed?: boolean;
+		/** 내 답 읽기(#479): 입력칸 읽기 전용, 포커스는 닫기 ×, 머리 [고치기](닫힌 시즌은 없음) */
+		reading?: boolean;
+		/** 내 답 읽기에서 연 고치기(#479): 닫기 이름 7a, 고치던 글은 따로 저장한다. 다이어리는 false */
+		editFromRead?: boolean;
+		/** [고치기]를 눌렀다 */
+		onedit?: () => void;
+		/** 입력칸 글이 바뀔 때마다(바뀐 글 비교는 여는 쪽이 한다) */
+		onbody?: (body: string) => void;
+		/** 확인 시트가 닫혀 포커스를 입력칸으로 돌린다(값이 바뀔 때마다) */
+		refocus?: number;
+		/** #458: 이미 남긴 답이 있어 못 남겼다. 띠 + "남긴 답 보기" */
+		already?: boolean;
+		onseeexisting?: () => void;
 	};
 
 	let {
@@ -69,8 +85,18 @@
 		onnotice,
 		revealed = false,
 		noSwitch = false,
-		closed = false
+		closed = false,
+		reading = false,
+		editFromRead = false,
+		onedit,
+		onbody,
+		refocus = 0,
+		already = false,
+		onseeexisting
 	}: Props = $props();
+
+	/** 글을 바꿀 수 없다: 닫힌 시즌 또는 내 답 읽기 */
+	const readOnly = $derived(closed || reading);
 
 	let body = $state(untrack(() => initialBody));
 	let area = $state<HTMLTextAreaElement>();
@@ -85,10 +111,38 @@
 		return inertBehind(root, { keep: '.toast-zone' });
 	});
 
-	// 열면 포커스를 안으로(system.md 6·8절). 닫힌 시즌은 입력칸이 읽기 전용이라 닫기 버튼에 둔다(나만 보는 답엔 머리 버튼이 없다)
+	// 열면 포커스를 안으로(system.md 6·8절). 읽기 전용(닫힌 시즌·내 답 읽기)은 입력칸이 아니라 닫기 버튼에 둔다(키보드가 열리지 않는다, #479).
+	// 읽기 → 고치기로 바뀔 때도 이 효과가 다시 돈다: 입력칸 글 끝으로
 	$effect(() => {
-		if (closed) closeBtn?.focus();
-		else area?.focus();
+		if (readOnly) closeBtn?.focus();
+		else if (area) {
+			area.focus();
+			const end = area.value.length;
+			area.setSelectionRange(end, end);
+		}
+	});
+
+	// 확인 시트가 닫히면 입력칸으로(#479, 계속 고치기·닫기 ×·Esc·뒤로 모두 같다). Sheet가 돌려주는 포커스(닫기 ×)보다 뒤에 한다
+	let seenRefocus = untrack(() => refocus);
+	$effect(() => {
+		if (refocus === seenRefocus) return;
+		seenRefocus = refocus;
+		if (readOnly) return;
+		// 시트가 사라지며 연 요소(닫기 ×)로 돌려준 포커스를 바로 입력칸으로 가져온다. 한 틱 뒤에 다시 한 번(WebKit은 돌려주는 시점이 늦다)
+		area?.focus();
+		void tick().then(() => {
+			if (document.activeElement !== area) area?.focus();
+		});
+	});
+
+	// 읽기 ↔ 고치기: 입력칸 글을 여는 쪽이 준 글로 다시 채운다(그만 고치기 뒤 서버 본문, [고치기] 때 서버 본문)
+	let seenReading = untrack(() => reading);
+	$effect(() => {
+		const r = reading;
+		const b = initialBody;
+		if (r === seenReading) return;
+		seenReading = r;
+		untrack(() => (body = b));
 	});
 
 	/**
@@ -97,7 +151,7 @@
 	 * 닫힌 시즌의 읽기 전용 입력칸: WebKit은 편집이 없는 Backspace를 브라우저 뒤로 가기로 보내 글쓰기가 닫히므로 막는다
 	 */
 	function onkeydown(e: KeyboardEvent) {
-		if (closed && e.key === 'Backspace' && e.target instanceof HTMLTextAreaElement) {
+		if (readOnly && e.key === 'Backspace' && e.target instanceof HTMLTextAreaElement) {
 			e.preventDefault();
 			return;
 		}
@@ -125,7 +179,9 @@
 	const line = $derived(
 		closed
 			? messages.closedNote
-			: auth.status !== 'in'
+			: reading && auth.nickname !== null
+				? messages.readByline(auth.nickname)
+				: auth.status !== 'in'
 			? messages.lineLoggedOut
 			: auth.nickname === null
 				? messages.lineNoNickname
@@ -135,13 +191,21 @@
 	);
 
 	function oninput(e: Event & { currentTarget: HTMLTextAreaElement }) {
-		if (closed) return;
+		if (readOnly) return;
 		const el = e.currentTarget;
 		const next = clampAnswer(el.value);
 		if (next !== el.value) el.value = next;
 		body = next;
+		onbody?.(next);
 		void drafts().then((d) =>
-			d.edit({ code, questionId: question.id, body: next, ownerUserId: auth.userId, baseAnswerId })
+			d.edit({
+				code,
+				questionId: question.id,
+				body: next,
+				ownerUserId: auth.userId,
+				baseAnswerId,
+				edit: editFromRead
+			})
 		);
 	}
 
@@ -159,7 +223,9 @@
 	}
 
 	function leaveAgain() {
-		if (closed || busy || blank(messages.empty)) return;
+		if (closed || busy) return;
+		// 내 답 읽기의 "다시 남기기"는 서버 본문 그대로라 빈 글 검사가 없다(본문 없이 보낸다, 03)
+		if (!reading && blank(messages.empty)) return;
 		onleaveagain(body);
 	}
 
@@ -177,7 +243,13 @@
 			type="button"
 			class="close"
 			bind:this={closeBtn}
-			aria-label={closed ? messages.closeClosed : mode === 'new' ? messages.closeNew : messages.closeEdit}
+			aria-label={readOnly
+				? messages.closeClosed
+				: mode === 'new'
+					? messages.closeNew
+					: editFromRead
+						? messages.closeEditToRead
+						: messages.closeEdit}
 			onclick={onclose}
 		>
 			<span aria-hidden="true">×</span>
@@ -185,19 +257,35 @@
 		<p class="title">{seasonTitle}</p>
 		{#if closed}
 			<span class="hang" aria-hidden="true"></span>
+		{:else if reading}
+			<button type="button" class="hang" onclick={onedit}><span class="pill sub">{messages.editButton}</span></button>
 		{:else}
 			<button type="button" class="hang" class:pressed={busy} aria-disabled={busy} onclick={hang}
 				><span class="pill">{mode === 'private' ? messages.save : messages.leave}</span></button
 			>
 		{/if}
 	</header>
-	{#if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
+	{#if already}
+		<div class="band" role="status">
+			<p>{messages.alreadyBand}</p>
+			<button type="button" class="blink" onclick={onseeexisting}>{messages.alreadyLink}</button>
+		</div>
+	{:else if failed}<p class="banner" role="alert">{messages.failed}</p>{/if}
 	{#if question.phase === 'after_reveal'}<p class="rqmark">{messages.revealQuestion}</p>{/if}
 	<p class="question" class:after-mark={question.phase === 'after_reveal'}>{question.text}</p>
 	<div class="paper">
-		<textarea bind:this={area} value={closed ? initialBody : body} {oninput} readonly={closed} maxlength={ANSWER_MAX} aria-label={question.text}></textarea>
-		{#if body === '' && !closed}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
+		<textarea
+			bind:this={area}
+			value={closed ? initialBody : body}
+			{oninput}
+			readonly={readOnly}
+			class:read={readOnly}
+			maxlength={ANSWER_MAX}
+			aria-label={question.text}
+		></textarea>
+		{#if body === '' && !readOnly}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
+	<p class="sr-only" aria-live="polite">{editFromRead && !reading ? messages.editingNow : ''}</p>
 	{#if mode === 'private'}
 		<div class="toolbar">
 			{#if closed}
@@ -266,6 +354,10 @@
 		background: none;
 		cursor: pointer;
 	}
+	.pill.sub {
+		background: var(--paper);
+		color: var(--ink);
+	}
 	.pill {
 		display: flex;
 		align-items: center;
@@ -281,6 +373,36 @@
 	.hang:active .pill,
 	.hang.pressed .pill {
 		transform: translateY(2px);
+	}
+	/* #458: 안내 띠. 오류가 아니라 글을 지켜 둔다는 안내라 분홍이 아니다(시안 4절) */
+	.band {
+		padding: 10px var(--pad) 2px;
+		background: var(--paper2);
+		border-bottom: 2px solid var(--ink);
+		color: var(--ink);
+	}
+	.band p {
+		font: var(--t-body);
+	}
+	.blink {
+		min-height: 48px;
+		margin-left: -4px;
+		padding: 0 4px;
+		border: 0;
+		background: none;
+		color: var(--link);
+		font: var(--t-button-s);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		cursor: pointer;
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
 	}
 	.banner {
 		padding: 10px var(--pad);
@@ -316,6 +438,11 @@
 		background: repeating-linear-gradient(transparent 0 calc(1.7em - 1px), var(--hair) calc(1.7em - 1px) 1.7em);
 		color: var(--ink);
 		font: var(--t-read);
+	}
+	/* 내 답 읽기: 안쪽 고리 없음(시안 1절). 글을 고를 수는 있다 */
+	textarea.read {
+		outline: none;
+		cursor: default;
 	}
 	.hint {
 		position: absolute;

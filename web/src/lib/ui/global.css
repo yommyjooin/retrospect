@@ -42,6 +42,11 @@
 	--col-w: min(100vw, 440px);
 	--col-x: max(0px, calc((100vw - var(--col-w)) / 2));
 }
+/* 내 답 미리보기 글자(#479, system.md 1-3 `--t-preview`: 본문체 400 14/1.5, 색 `--tx-sub`). 시안 a4-base.css에 아직 없어
+   tokens-match 검사를 깨지 않도록 tokens.css가 아니라 여기에 둔다. 시안이 더하면 tokens.css로 옮긴다 */
+:root {
+	--t-preview: 400 var(--fs-2) / 1.5 var(--f-body);
+}
 @media (min-width: 900px) {
 	:root {
 		--col-w: 480px;

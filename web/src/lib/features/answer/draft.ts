@@ -6,7 +6,8 @@ import type { Draft, DraftKey, LifecycleAdapter, StorageAdapter } from '#lib/pla
 export const DRAFT_DEBOUNCE_MS = 500;
 export const DRAFT_MAX_AGE_MS = 30 * 86_400_000;
 
-export type DraftAt = { code: string; questionId: string };
+/** edit: 내 답 고치기(#479)의 고치던 글. 같은 질문의 새 답 쓰던 글과 다른 칸이다(03 "새 답 쓰던 글과 따로"). 키는 `draft:{code}:{questionId}~edit`: 기기 저장소가 `:` 둘로 나뉜 키만 받아 `:`을 쓰지 않는다 */
+export type DraftAt = { code: string; questionId: string; edit?: boolean };
 export type DraftEdit = DraftAt & {
 	body: string;
 	ownerUserId: string | null;
@@ -32,7 +33,7 @@ export interface DraftStore {
 	dispose(): void;
 }
 
-const keyOf = (at: DraftAt): DraftKey => `draft:${at.code}:${at.questionId}`;
+const keyOf = (at: DraftAt): DraftKey => `draft:${at.code}:${at.questionId}${at.edit ? '~edit' : ''}`;
 
 export function createDraftStore(deps: {
 	storage: StorageAdapter;

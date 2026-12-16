@@ -4,7 +4,7 @@
   - 공개일 질문(answer_phase after_reveal)은 공개 전에 없다(flows 2, #89 PM 결정: 처음 온 사람에게도 숨김).
   - 없는 것: 개수, n/m, 진행 막대, 남의 답 본문·개수, 구역 머리글(계약에 구역 칸이 없다).
   - 시트 제목은 칸을 바꿔도 "질문에 답하기" 그대로다(proto는 칸 따라 바뀜, #89 보고).
-  - 흐름 02(#168): 나만 보는 답은 칩 "내 답" 그대로, 줄 이름만 "…, 나만 보는 내 답 열기"(4-5).
+  - 흐름 02(#168): 나만 보는 답은 칩 "내 답" 그대로, 줄 이름만 "…, 나만 보는 내 답 보기"(4-5, #479).
     [질문] 칸은 내 답 목록(나만 보기 상태)이 있어야 그린다. 못 받으면 칸 안 한 줄 + "다시 시도하기"(2-6), 틀린 칩을 그리지 않는다.
     [함께한 사람]은 시즌 요약으로 따로 그린다: 남기기 전 한 줄 + "초대 링크 보내기"(2-3), 남긴 뒤 나 → 가나다순 + 맨 아래 초대 링크(2-4).
     사람 줄을 누르면 onperson(2-5: 시트가 닫히고 마당에 그 사람 말풍선). 초대 링크는 로그인한 사람에게만(flows 0-15).
@@ -22,6 +22,8 @@
 		questions: readonly SeasonQuestion[];
 		/** 내 답이 있는 질문 id → 나만 보는 답인가 */
 		mine: ReadonlyMap<string, boolean>;
+		/** 내 답 본문(질문 id → 서버가 준 본문). 질문 줄 아래 미리보기(#479). 남의 답은 없다 */
+		bodies?: ReadonlyMap<string, string>;
 		/** [질문] 칸 불러오기 상태(내 답 목록). failed면 2-6 */
 		questionsState: 'ready' | 'loading' | 'failed';
 		/** 서버가 준 함께한 사람(볼 수 있는 계정일 때만 있다) */
@@ -47,6 +49,7 @@
 	let {
 		questions,
 		mine,
+		bodies = new Map(),
 		questionsState,
 		participants,
 		canInvite,
@@ -64,8 +67,14 @@
 	function rowLabel(q: SeasonQuestion): string {
 		const p = mine.get(q.id);
 		if (p === undefined) return messages.rowWrite(q.text);
-		return p ? messages.rowPrivate(q.text) : closed ? messages.rowMineClosed(q.text) : messages.rowMine(q.text);
+		return p ? messages.rowPrivate(q.text) : messages.rowMine(q.text);
 	}
+
+	/** 미리보기 본문: 두 줄 안에 들어갈 만큼만 DOM에 둔다(줄바꿈은 CSS가 빈칸으로 접는다) */
+	const previewOf = (id: string): string | null => {
+		const b = bodies.get(id);
+		return b === undefined || b.trim() === '' ? null : b.slice(0, 200);
+	};
 
 	const shown = $derived(
 		[...questions].filter((q) => q.phase === 'before_reveal').sort((a, b) => a.position - b.position)
@@ -138,12 +147,29 @@
 				<ul class="rows" class:settling={!settled || questionsState === 'loading'} bind:this={list}>
 					{#each shown as q (q.id)}
 						{@const has = mine.has(q.id)}
+						{@const pv = previewOf(q.id)}
+						{@const priv = mine.get(q.id) === true}
 						<li>
 							{#if closed && !has}
 								<p class="row plain"><span class="q">{q.text}</span></p>
 							{:else}
-								<button type="button" class="row" aria-label={rowLabel(q)} onclick={() => onpick(q)}>
-									<span class="q">{q.text}</span>
+								<button
+									type="button"
+									class="row"
+									class:has-pv={pv !== null}
+									class:priv={priv && pv !== null}
+									aria-label={rowLabel(q)}
+									aria-describedby={pv !== null ? `${uid}-pv-${q.id}` : undefined}
+									onclick={() => onpick(q)}
+								>
+									<span class="tx">
+										<span class="q">{q.text}</span>
+										{#if pv !== null}
+											<span class="pv" id="{uid}-pv-{q.id}"
+												>{#if priv}<span class="pvl">{messages.privateMark} ·</span> {/if}{pv}</span
+											>
+										{/if}
+									</span>
 									<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
 								</button>
 							{/if}
@@ -226,6 +252,42 @@
 	}
 	.row.plain {
 		cursor: default;
+	}
+	.tx {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+	}
+	.tx > .q {
+		flex: none;
+	}
+	.row.has-pv {
+		align-items: flex-start;
+		padding: 10px 0;
+	}
+	.row.has-pv .chip {
+		align-self: flex-start;
+	}
+	/* 내 답 미리보기(#479, 시안 3절): 질문 아래 두 줄까지, 줄바꿈은 빈칸으로. 날짜·글자 수·개수 없음 */
+	.pv {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		font: var(--t-preview);
+		color: var(--tx-sub);
+		white-space: normal;
+	}
+	.pvl {
+		font: var(--t-meta-strong);
+		color: var(--meta);
+	}
+	/* 나만 보는 답 줄: 옅은 빗금(사람 아래 답 목록과 같은 표시) */
+	.row.priv {
+		background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 2px, transparent 2px 8px);
 	}
 	.q {
 		flex: 1;
