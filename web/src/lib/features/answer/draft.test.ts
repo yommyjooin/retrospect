@@ -1,5 +1,5 @@
 // 고치던 글(#479)은 새 답 쓰던 글과 다른 칸이고, 기기 저장소가 받는 키 모양(draft:{a}:{b})을 지킨다.
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createDraftStore, draftExpired } from './draft';
 import type { LifecycleAdapter, StorageAdapter, StorageKey } from '#lib/platform/index.js';
 
@@ -52,12 +52,17 @@ describe('임시 저장된 글(#458)', () => {
 	const at = { code: 'ABCD-EFGH', questionId: 'q1' };
 
 	it('adopt는 로그인 전에 쓴 글에 계정을 붙이고, 고친 때는 그대로 둔다(30일을 다시 세지 않는다)', async () => {
+		vi.useFakeTimers();
+		vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
 		const { storage } = fakeStorage();
 		const store = createDraftStore({ storage, lifecycle });
 		store.edit({ ...at, body: '로그인 전에 쓴 글', ownerUserId: null, baseAnswerId: null });
 		await store.flush();
 		const before = await store.load(at);
+		// 쓴 때와 계정을 붙이는 때 사이에 시계를 옮긴다(같은 밀리초면 updatedAt을 바꿔도 모른다)
+		vi.setSystemTime(new Date('2026-12-05T00:00:00Z'));
 		await store.adopt(at, 'u1');
+		vi.useRealTimers();
 		const after = await store.load(at);
 		expect(after?.ownerUserId).toBe('u1');
 		expect(after?.updatedAt).toBe(before?.updatedAt);
