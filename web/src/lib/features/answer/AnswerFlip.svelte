@@ -299,8 +299,8 @@
 		{/key}
 	</div>
 
-	{#if thread && !thread.isMine && card}
-		<CommentBar c={thread} nickname={card.authorNickname} />
+	{#if thread && card}
+		<CommentBar c={thread} nickname={card.authorNickname} mine={thread.isMine} />
 	{/if}
 
 	<nav class="fnav">

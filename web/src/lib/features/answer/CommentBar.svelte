@@ -1,5 +1,5 @@
 <!--
-  한마디 입력 줄(#481, flows 7 "쓰는 곳", system.md 한마디 입력·8-2·8-4). 남의 답 카드에만, 카드 밖 맨 아래.
+  한마디 입력 줄(#481, flows 7 "쓰는 곳", system.md 한마디 입력·8-2·8-4). 남의 답 카드와 내 답 카드(12-17) 모두, 카드 밖 맨 아래.
   입력칸 높이 48, 알약(--r-pill), 글자 16. enterkeyhint="send", autocomplete="off", 200자까지. "쓰기"는 비었거나 보내는 중이면 눌리지 않는다.
   쓰기가 거절·실패하면 입력 줄 위 오류 줄(role=alert)에 한 문장, 쓴 글은 남는다. 키보드가 올라오면 넘겨보기 화면이 --kb만큼 아래를 비워 위로 올라온다(AnswerFlip).
 -->
@@ -8,7 +8,8 @@
 	import type { CardComments } from './comments.svelte';
 	import { messages } from './messages';
 
-	let { c, nickname }: { c: CardComments; nickname: string } = $props();
+	let { c, nickname, mine = false }: { c: CardComments; nickname: string; mine?: boolean } = $props();
+	const hint = $derived(mine ? messages.myCommentPlaceholder : messages.commentPlaceholder(nickname));
 
 	function onsubmit(e: SubmitEvent) {
 		e.preventDefault();
@@ -24,8 +25,8 @@
 			type="text"
 			class="in"
 			value={c.draft}
-			placeholder={messages.commentPlaceholder(nickname)}
-			aria-label={messages.commentPlaceholder(nickname)}
+			placeholder={hint}
+			aria-label={hint}
 			maxlength={COMMENT_MAX}
 			enterkeyhint="send"
 			autocomplete="off"

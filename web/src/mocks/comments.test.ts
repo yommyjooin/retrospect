@@ -1,4 +1,4 @@
-// 모의 API(#481): 한마디가 api 클라이언트와 맞물리고 계약 판정(숨김·is_hidden·상한·own_answer)을 따른다.
+// 모의 API(#481): 한마디가 api 클라이언트와 맞물리고 계약 판정(숨김·is_hidden·상한·내 답에도 쓰기·최신순)을 따른다.
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_BASE_URL, createApiClient, type CommentItemWire } from '#lib/api/index.js';
@@ -35,8 +35,11 @@ describe('모의 API 한마디', () => {
 		expect((unhid.data as CommentItemWire).is_hidden).toBe(false);
 
 		const post = await api.request('POST', '/answers/{answer_id}/comments', { params: { answer_id: mine.id }, body: { body: '내 답에' } });
-		expect(post.status).toBe(409);
-		expect(post.data).toEqual({ error: 'own_answer' });
+		expect(post.status).toBe(201);
+		const own1 = post.data as CommentItemWire;
+		expect(own1.is_hidden).toBe(false);
+		expect((await list(mine.id)).items[0]?.id).toBe(own1.id);
+		expect((await api.request('PATCH', '/comments/{comment_id}', { params: { comment_id: own1.id }, body: { is_hidden: true } })).status).toBe(404);
 
 		const others = await list(theirs.id);
 		expect(others.items.every((c) => c.is_hidden === null)).toBe(true);

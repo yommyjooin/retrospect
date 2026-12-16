@@ -6,10 +6,17 @@ import { messages } from './messages';
 
 export type CommentsStatus = 'loading' | 'ready' | 'failed';
 
+/** 최신순: created_at 내림차순, 같으면 id 내림차순(계약 comments GET과 같다) */
+export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[] {
+	return [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+}
+
 export class CardComments {
 	items = $state<CommentItemWire[]>([]);
 	status = $state<CommentsStatus>('loading');
-	/** 입력 줄 글(남의 답 카드). 쓰기에 실패하면 그대로 남는다 */
+	/** 쓰기 성공 횟수: 목록이 새 한마디(맨 위)로 스크롤하는 신호 */
+	sentTick = $state(0);
+	/** 입력 줄 글. 쓰기에 실패하면 그대로 남는다 */
 	draft = $state('');
 	sending = $state(false);
 	/** 입력 줄 위 오류 줄 */
@@ -26,7 +33,7 @@ export class CardComments {
 
 	constructor(
 		readonly answerId: string,
-		/** 내 답 카드인가: 입력 줄이 없고, 숨기기·다시 보이기가 있다 */
+		/** 내 답 카드인가(12-17): 남이 쓴 한마디에 숨기기·다시 보이기가 있다. 입력 줄은 어느 카드든 있다 */
 		readonly isMine: boolean,
 		private readonly notify: (text: string) => void
 	) {}
@@ -43,7 +50,7 @@ export class CardComments {
 			if (this.items.length === 0) this.status = 'failed';
 			return;
 		}
-		this.items = [...res.data.items];
+		this.items = newestFirst(res.data.items);
 		this.status = 'ready';
 	}
 
@@ -53,7 +60,7 @@ export class CardComments {
 	}
 
 	async send(): Promise<void> {
-		if (this.isMine || !this.canSend) return;
+		if (!this.canSend) return;
 		const text = this.draft;
 		this.sending = true;
 		this.sendError = null;
@@ -63,7 +70,9 @@ export class CardComments {
 			this.sendError = writeFailure(res);
 			return;
 		}
-		this.items = [...this.items, res.data];
+		// 최신순(12-17): 새 한마디가 맨 위
+		this.items = newestFirst([...this.items, res.data]);
+		this.sentTick += 1;
 		// 보내는 사이 더 쓴 글이 있으면 그 글은 남긴다
 		if (this.draft === text) this.draft = '';
 		this.notify(messages.commentWrote);
@@ -105,7 +114,8 @@ export class CardComments {
 			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
 			return;
 		}
-		this.items = this.items.map((c) => (c.id === item.id ? res.data : c));
+		// 다시 보이게 한 한마디는 쓴 시각의 자리로 돌아간다
+		this.items = newestFirst(this.items.map((c) => (c.id === item.id ? res.data : c)));
 		// 숨긴 것이 하나도 없으면 "숨긴 한마디 보기"가 사라지므로 펼침도 접는다
 		if (!this.items.some((c) => c.is_hidden === true)) this.showHidden = false;
 	}

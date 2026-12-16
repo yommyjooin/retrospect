@@ -1,9 +1,9 @@
 <!--
   카드 안 한마디 구역(#481, flows 7 "한마디"·"최소 범위 [12/25]", system.md 한마디 줄·점선 구분).
   - 카드 답 아래, 2px 점선 위에 목록(role=list "한마디", 쓴 순서). 한마디 줄 = 쓴 사람 얼굴(36)·닉네임·날짜·글.
-  - 내가 쓴 것: 닉네임 옆 "(나)" + "지우기"(확인 시트는 CommentBar 옆 AnswerFlip이 연다).
-  - 내 답 카드: 남의 한마디에 "숨기기"(확인 없음). 맨 아래 "숨긴 한마디 보기"는 숨긴 것이 있을 때만(숫자 없음) → 숨긴 한마디마다 "다시 보이기".
-  - 상태: 불러오는 중(막대, 알림 없음) / 실패(한 줄 + "다시 시도하기") / 내 카드가 비면 안내 한 줄 / 남의 카드가 비면 아무것도 없다.
+  - 최신순(서버가 준 순서, 새 한마디는 맨 위). 내가 쓴 것(어느 카드든): 닉네임 옆 "(나)" + "지우기"(확인 시트는 CommentBar 옆 AnswerFlip이 연다).
+  - 내 답 카드(12-17): 남이 쓴 한마디에 "숨기기"(확인 없음). 맨 아래 "숨긴 한마디 보기"는 숨긴 것이 있을 때만(숫자 없음) → 숨긴 한마디마다 "다시 보이기".
+  - 상태: 불러오는 중(막대, 알림 없음) / 실패(한 줄 + "다시 시도하기") / 비면 아무것도 없다(12-17: 빈 상태 문장 없음).
   - 개수를 어디에도 그리지 않는다.
 -->
 <script lang="ts">
@@ -15,6 +15,14 @@
 	import { messages } from './messages';
 
 	let { c }: { c: CardComments } = $props();
+	let section = $state<HTMLElement>();
+
+	// 쓰기에 성공하면 목록을 맨 위로 올려 새 한마디(맨 위 줄)가 보이게 한다(12-17)
+	$effect(() => {
+		if (c.sentTick === 0) return;
+		void c.sentTick;
+		queueMicrotask(() => section?.querySelector('ul li')?.scrollIntoView({ block: 'nearest' }));
+	});
 </script>
 
 {#snippet row(item: CommentItemWire, mode: 'shown' | 'hidden')}
@@ -54,7 +62,7 @@
 	</li>
 {/snippet}
 
-<section class="thread" aria-busy={c.status === 'loading'}>
+<section class="thread" bind:this={section} aria-busy={c.status === 'loading'}>
 	{#if c.status === 'failed'}
 		<div class="fail">
 			<p>{messages.commentsFailed}</p>
@@ -67,8 +75,6 @@
 			<ul class="list" aria-label={messages.commentListLabel}>
 				{#each c.shown as item (item.id)}{@render row(item, 'shown')}{/each}
 			</ul>
-		{:else if c.isMine && c.hidden.length === 0}
-			<p class="empty">{messages.myCommentsEmpty}</p>
 		{/if}
 		{#if c.isMine && c.hidden.length > 0}
 			<button type="button" class="more" aria-expanded={c.showHidden} onclick={() => (c.showHidden = !c.showHidden)}
@@ -159,10 +165,6 @@
 		display: block;
 		margin: 0;
 		padding: 0;
-	}
-	.empty {
-		font: var(--t-body);
-		color: var(--meta);
 	}
 	.fail {
 		display: flex;

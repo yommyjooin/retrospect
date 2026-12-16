@@ -149,7 +149,8 @@ export const messages = {
 	commentListLabel: '한마디',
 	hiddenListLabel: '숨긴 한마디',
 	commentsFailed: '한마디를 불러오지 못했어요.',
-	myCommentsEmpty: '내 답에 남은 한마디는 여기 모여요',
+	/** 내 답 카드 입력 줄 자리표시(12-17, planner 추천 A, content-writer 확인 #485) */
+	myCommentPlaceholder: '내 답에 한마디',
 	showHidden: '숨긴 한마디 보기',
 	commentDelete: '지우기',
 	commentDeleteLabel: (nickname: string) => `${nickname}의 한마디 지우기`,

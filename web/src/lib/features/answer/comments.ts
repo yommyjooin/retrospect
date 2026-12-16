@@ -39,7 +39,7 @@ export async function setCommentHidden(commentId: string, hidden: boolean): Prom
 export function writeFailure(res: { readonly status: number; readonly error: string }): string {
 	if (res.error === 'comment_limit') return messages.commentLimit;
 	// 답 상태가 바뀜(나만 보기·보관·지움·답 지움 = 404) 또는 그 밖의 거절(403·409)
-	if (res.status === 404 || res.status === 403 || res.error === 'not_revealed' || res.error === 'own_answer' || res.error === 'solo_season') {
+	if (res.status === 404 || res.status === 403 || res.error === 'not_revealed' || res.error === 'solo_season') {
 		return messages.commentClosed;
 	}
 	return messages.commentWriteFailed;

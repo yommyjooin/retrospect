@@ -1724,7 +1724,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `not_revealed`, `solo_season`, `own_answer`, `nickname_required`, `comment_limit` */
+            /** @description `not_revealed`, `solo_season`, `nickname_required`, `comment_limit` */
             409: {
                 headers: {
                     [name: string]: unknown;

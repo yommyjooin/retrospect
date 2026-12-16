@@ -4,7 +4,7 @@
 // - 한마디는 공개 뒤인 내가 답한 시즌 J01N-BBBB(닫힌 시즌 × 공개 후)의 답에만 있다. 다른 답은 한마디가 없다(빈 상태). (#481)
 // - 눈오리의 첫 답에 한마디 둘(몽글·솔방울, 공개일 뒤), 내 첫 답에 한마디 셋(눈오리·몽글·솔방울, 몽글 것은 숨김). (#481)
 // - 숨긴 한마디는 답 주인과 쓴 사람에게만 주고, is_hidden은 답 주인에게만 값(그 밖에는 null)이다. (#481)
-// - 내 답에는 쓸 수 없다(409 own_answer). 닉네임 전이면 409 nickname_required. 한 답에 내 한마디는 20개까지(409 comment_limit). (#481)
+// - 내 답에도 쓸 수 있다(12-17, own_answer 없음, 201 `is_hidden: false`). 내 답에 내가 쓴 한마디의 숨기기는 404. 목록은 최신순. 닉네임 전이면 409 nickname_required. 한 답에 내 한마디는 20개까지(409 comment_limit). (#481)
 // - 한마디 글에 "실패"가 있으면 한 번 503(쓰기 실패 줄을 볼 때), 이어서 다시 쓰면 된다. (#481)
 // - 모르는 답·남의 한마디 지우기·내 답이 아닌 답의 숨기기는 404 not_found. 같은 한마디를 두 번 지우면 두 번째는 404. (#481)
 import { http, HttpResponse } from 'msw';
@@ -77,7 +77,7 @@ export const commentHandlers = [
 		if (!a) return err(404, 'not_found');
 		const items = all()
 			.filter((c) => c.answer_id === a.id && (!c.is_hidden || a.is_mine || c.by === 'me'))
-			.sort((x, y) => Date.parse(x.created_at) - Date.parse(y.created_at) || (x.id < y.id ? -1 : 1))
+			.sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at) || (x.id < y.id ? 1 : -1))
 			.map((c) => itemOf(c, a.is_mine));
 		return HttpResponse.json({ items });
 	}),
@@ -85,7 +85,6 @@ export const commentHandlers = [
 		if (!state.loggedIn) return unauthorized();
 		const a = revealedAnswers().find((x) => x.id === params.id);
 		if (!a) return err(404, 'not_found');
-		if (a.is_mine) return err(409, 'own_answer');
 		if (state.nickname === null) return err(409, 'nickname_required');
 		const b = await body(request);
 		if (!('body' in b)) return err(400, 'invalid_body');
@@ -106,7 +105,7 @@ export const commentHandlers = [
 			is_hidden: false
 		};
 		all().push(c);
-		return HttpResponse.json({ ...itemOf(c, false) }, { status: 201 });
+		return HttpResponse.json({ ...itemOf(c, a.is_mine) }, { status: 201 });
 	}),
 	http.delete(apiUrl('/comments/:id'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
@@ -120,7 +119,7 @@ export const commentHandlers = [
 		if (!state.loggedIn) return unauthorized();
 		const c = all().find((x) => x.id === params.id);
 		const a = c ? revealedAnswers().find((x) => x.id === c.answer_id) : undefined;
-		if (!c || !a || !a.is_mine) return err(404, 'not_found');
+		if (!c || !a || !a.is_mine || c.by === 'me') return err(404, 'not_found');
 		const b = await body(request);
 		if (typeof b.is_hidden !== 'boolean') return err(400, 'invalid_body');
 		c.is_hidden = b.is_hidden;
