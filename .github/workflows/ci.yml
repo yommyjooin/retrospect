@@ -357,7 +357,7 @@ jobs:
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
-          for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed; do
+          for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed solo-summary-retry; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           for f in outsider principles read-sheet write yard last-visible owner-last-visible; do
@@ -393,6 +393,8 @@ jobs:
           done
           # 종이 글쓰기 뒤 화면 inert, 토스트는 inert 밖(#437)
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          # 종이 글쓰기 Esc = 닫기 ×(#448)
+          grep -q 'acceptance/writer-esc/writer-esc.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)
@@ -461,6 +463,7 @@ jobs:
           tests/acceptance/closed-season
           tests/acceptance/diary
           tests/acceptance/writer-inert/writer-inert.e2e.ts
+          tests/acceptance/writer-esc/writer-esc.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:
