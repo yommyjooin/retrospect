@@ -571,7 +571,12 @@
 		if (!closed) {
 			const t = await store.load({ code, questionId });
 			if (t !== null && draftExpired(t)) await store.discard({ code, questionId });
-			else temp = t !== null && !isBlankAnswer(t.body);
+			// 주인이 이 계정이거나 없는 글만(로그인 때 남의 글은 지운다). 재로그인 직후 userId가 아직 없으면 비교하지 않는다
+			else
+				temp =
+					t !== null &&
+					!isBlankAnswer(t.body) &&
+					(t.ownerUserId === null || auth.userId === null || t.ownerUserId === auth.userId);
 		}
 		if (closed || view === 'read') {
 			if (!closed) await store.discard({ code, questionId, edit: true });
