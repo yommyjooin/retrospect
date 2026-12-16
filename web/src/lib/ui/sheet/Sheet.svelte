@@ -43,6 +43,8 @@
 		closeDisabled?: boolean;
 		/** 제목 위 왼쪽 줄(머리 ← 버튼, #290). 없으면 그리지 않는다 */
 		lead?: Snippet;
+		/** 바닥 영역(스크롤 밖 맨 아래, system.md 6절 "주 버튼은 스크롤 영역 밖 아래 고정", #459). 없으면 그리지 않는다 */
+		foot?: Snippet;
 		children: Snippet;
 	};
 
@@ -54,6 +56,7 @@
 		onclose,
 		closeDisabled = false,
 		lead,
+		foot,
 		children
 	}: Props = $props();
 
@@ -244,9 +247,10 @@
 				>닫기</button
 			>
 		</div>
-		<div class="body">
+		<div class="body" class:has-foot={foot !== undefined}>
 			{@render children()}
 		</div>
+		{#if foot}<div class="foot">{@render foot()}</div>{/if}
 	</div>
 </div>
 
@@ -351,6 +355,18 @@
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding: 0 var(--pad) env(safe-area-inset-bottom, 0px);
+	}
+	/* 바닥 영역: 스크롤하는 내용과 갈라 보이게 위에 절취선. 아래 여백은 홈 막대를 피한다 */
+	.body.has-foot {
+		padding-bottom: 20px;
+	}
+	.foot {
+		flex: none;
+		display: flex;
+		justify-content: center;
+		padding: 12px var(--pad) max(16px, env(safe-area-inset-bottom, 0px));
+		border-top: 2px dashed #cfc8b6;
+		background: var(--paper);
 	}
 	/* 시트 안 누르는 것은 48px 이상(rules 1-3). 내용 부품이 따로 정하지 않아도 지킨다. */
 	.body :global(:is(button, a[href], [role='button'])) {

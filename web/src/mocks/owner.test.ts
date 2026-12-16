@@ -1,7 +1,7 @@
 // 모의 API(#171): 시즌 만들기·관리와 계정 삭제가 api 클라이언트와 맞물린다(npm run dev로 흐름 04를 손으로 돌 때).
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient } from '#lib/api/index.js';
+import { API_BASE_URL, createApiClient } from '#lib/api/index.js';
 import { handlers } from './handlers';
 
 const server = setupServer(...handlers);
@@ -9,7 +9,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
 const api = createApiClient({
-	baseUrl: 'http://localhost:8080',
+	baseUrl: API_BASE_URL,
 	transport: { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) }
 });
 

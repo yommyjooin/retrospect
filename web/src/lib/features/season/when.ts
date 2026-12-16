@@ -1,20 +1,14 @@
 // 공개일·전환일 시각(flows 6 "공개 시각과 시간대", system.md 8-3). 서버는 UTC로 주고 화면은 한국 시간으로 보인다(frontend.md 3절).
 // 기기 선택기(<input type=date|time>)의 값은 서울 날짜·시각이다. Asia/Seoul은 서머타임이 없어 늘 +09:00이다.
 
+import { dayLabel as dayLabelOf } from '#lib/ui/day.js';
+
 const SEOUL = 'Asia/Seoul';
 export const DAY_MS = 86_400_000;
 export const HOUR_MS = 3_600_000;
 
 const dateFmt = new Intl.DateTimeFormat('en-CA', { timeZone: SEOUL, year: 'numeric', month: '2-digit', day: '2-digit' });
 const timeFmt = new Intl.DateTimeFormat('en-GB', { timeZone: SEOUL, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayFmt = new Intl.DateTimeFormat('ko-KR', { timeZone: SEOUL, month: 'long', day: 'numeric', weekday: 'long' });
-const dayYearFmt = new Intl.DateTimeFormat('ko-KR', {
-	timeZone: SEOUL,
-	year: 'numeric',
-	month: 'long',
-	day: 'numeric',
-	weekday: 'long'
-});
 
 /** 서울 날짜 YYYY-MM-DD */
 export function seoulDate(ms: number): string {
@@ -51,10 +45,9 @@ export function dateRange(nowMs: number): { min: string; max: string } {
 	return { min: seoulDate(nowMs), max: seoulDate(nowMs + 365 * DAY_MS) };
 }
 
-/** "12월 25일 금요일". 올해가 아니면 해를 붙인다 */
+/** "12월 25일 금요일". 0-16 공용 날짜 글자(`#lib/ui/day`) 위에 요일만 더한다 */
 export function dayLabel(ms: number, nowMs: number): string {
-	const sameYear = seoulDate(ms).slice(0, 4) === seoulDate(nowMs).slice(0, 4);
-	return (sameYear ? dayFmt : dayYearFmt).format(new Date(ms));
+	return dayLabelOf(ms, nowMs, { weekday: true });
 }
 
 /** "저녁 7시", "아침 9시 30분"(시안 3-1 "시각 · 저녁 7시") */

@@ -206,7 +206,7 @@
 
 	/** 혼자 시즌 마당의 요약·내 답을 받아 놓는다(#431). 요약을 못 받으면 내 답을 모르니 [질문] 칸은 불러오지 못함 */
 	let soloCode: string | null = null;
-	async function applySoloSummary(summary: Awaited<ReturnType<typeof loadViewer>>, base: NonNullable<typeof viewer>): Promise<void> {
+	async function applySoloSummary(summary: Awaited<ReturnType<typeof loadViewer>>, base: NonNullable<typeof viewer>, code = soloCode ?? ''): Promise<void> {
 		if (summary.kind !== 'ok') {
 			viewer = base;
 			myAnswers = [];
@@ -216,7 +216,9 @@
 		const sv = summary.value;
 		// 요약이 알려 준 내 답 표시·함께한 사람 여부를 따른다. 혼자 시즌 주인도 답이 있으면 [질문] 칸이 "내 답 고치기"다(#424)
 		viewer = { ...base, isParticipant: sv.isParticipant, answered: sv.answered, hasNewAnswers: sv.hasNewAnswers, revealSeen: sv.revealSeen, ornamentRoster: sv.ornamentRoster };
-		const mineList = await loadMyAnswers(soloCode ?? '');
+		const mineList = await loadMyAnswers(code);
+		// 내 답 목록을 기다리는 사이 다른 시즌으로 옮겼으면 버린다(#447)
+		if (code !== (soloCode ?? '')) return;
 		myAnswers = mineList ?? [];
 		answersState = mineList === null ? 'failed' : 'ready';
 	}
@@ -443,8 +445,13 @@
 			const code = soloCode;
 			const base = viewer;
 			void loadViewer(code).then((r) => {
-				if (r.kind === 'unauthorized') markLoggedOut();
-				else void applySoloSummary(r, base);
+				// 다시 시도 사이에 다른 시즌으로 옮겼으면 이 응답은 버린다(#447)
+				if (soloCode !== code) return;
+				if (r.kind === 'unauthorized') {
+					// 처음 불러올 때 401과 같다(enter): 로그아웃 처리 뒤 링크 오류 화면. 불러오는 중에 남지 않는다
+					markLoggedOut();
+					view = 'link_error';
+				} else void applySoloSummary(r, base, code);
 			});
 			return;
 		}
@@ -883,7 +890,7 @@
 			onclose={closeRead}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
 			onretry={retryAnswers}
-			onperson={(nickname: string) => void openFlip('person', nickname)}
+			onperson={(nickname: string, answerId: string) => void openFlip('person', nickname, answerId)}
 			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
 			oninvite={() => void invite()}
 			onreplay={replay}

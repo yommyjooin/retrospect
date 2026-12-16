@@ -131,15 +131,46 @@ export const answerCard = (p: Page, nickname: string) =>
       `^${escapeRe(nickname)}\\s*(\\(나\\))?\\s*,.*,\\s*넘겨 읽기$`,
     ),
   });
-/** [함께한 사람] 사람 줄(3-5): 이름 "{닉네임}[(나)], 답 넘겨 읽기" */
+/**
+ * [함께한 사람] 사람 줄(3-5): 펼침 버튼, 이름 "{닉네임}[(나)], 답 목록"(12-16 #460, docs/content/read-sheet-459-460-copy.md 1-A).
+ * 앞 판(#201)은 "{닉네임}[(나)], 답 넘겨 읽기"(누르면 사람별 넘겨보기)였다.
+ */
 export const personRows = (p: Page) =>
-  readSheet(p).getByRole("button", { name: /,\s*답 넘겨 읽기$/ });
+  readSheet(p).getByRole("button", { name: /,\s*답 목록$/ });
 export const personRow = (p: Page, nickname: string) =>
   readSheet(p).getByRole("button", {
     name: new RegExp(
-      `^${escapeRe(nickname)}\\s*(\\(나\\))?\\s*,\\s*답 넘겨 읽기$`,
+      `^${escapeRe(nickname)}\\s*(\\(나\\))?\\s*,\\s*답 목록$`,
     ),
   });
+/**
+ * 펼친 사람 줄의 답 목록(#460, 07 "[함께한 사람] 칸: 사람 아래 답 목록" 접근성): 사람 줄의 `aria-controls`가 가리키는 요소.
+ * 사람 줄에 `aria-controls`가 없으면 실패한다.
+ */
+export async function personPanel(page: Page, nickname: string): Promise<Locator> {
+  const row = personRow(page, nickname);
+  await expect(row).toHaveAttribute("aria-controls", /\S/);
+  const ids = ((await row.getAttribute("aria-controls")) ?? "").trim().split(/\s+/);
+  const id = (ids[0] ?? "").replace(/["\\]/g, (c) => `\\${c}`);
+  return page.locator(`[id="${id}"]`);
+}
+/** 펼친 답 줄(#460): 버튼, 이름 "{질문}, [나만 보는 답, ]{날짜}, 넘겨 읽기"(content 2) */
+export const personAnswerLines = (scope: Locator) =>
+  scope.getByRole("button", { name: /,\s*넘겨 읽기$/ });
+export const personAnswerLine = (scope: Locator, x: Question) =>
+  scope.getByRole("button", {
+    name: new RegExp(`^${escapeRe(x.text)}\\s*,.*,\\s*넘겨 읽기$`),
+  });
+/** 사람 줄을 펼친다(이미 펼쳤으면 그대로). 펼친 답 목록을 돌려준다 */
+export async function unfoldPerson(page: Page, nickname: string): Promise<Locator> {
+  const row = personRow(page, nickname);
+  await expect(row).toBeVisible();
+  if ((await row.getAttribute("aria-expanded")) !== "true") await row.click();
+  await expect(row).toHaveAttribute("aria-expanded", "true");
+  const panel = await personPanel(page, nickname);
+  await expect(panel).toBeVisible();
+  return panel;
+}
 /** 공개일 질문 카드(3-4): aria-label "공개일 질문"인 구역 */
 export const revealCard = (p: Page) =>
   readSheet(p).getByRole("region", { name: "공개일 질문", exact: true });

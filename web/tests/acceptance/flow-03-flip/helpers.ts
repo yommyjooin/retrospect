@@ -12,9 +12,10 @@ import {
   openYard,
   ornament,
   peopleTab,
-  personRow,
+  personAnswerLines,
   readSheet,
   unfold,
+  unfoldPerson,
   YARD_PATH,
 } from "../flow-03/helpers";
 
@@ -104,12 +105,17 @@ export async function openQuestionFlip(page: Page, x: Question, nickname: string
   await expect(flipBack(page)).toBeVisible();
 }
 
-/** 읽기 시트 [함께한 사람] → 사람 줄 → 사람별 넘겨보기 */
+/**
+ * 읽기 시트 [함께한 사람] → 사람 줄 펼침 → 펼친 목록의 첫 답 줄 → 사람별 넘겨보기(그 답부터).
+ * 12-16 #460: 사람 줄은 넘겨보기를 열지 않고 그 아래에 답 목록을 펼친다. 첫 답 줄부터 열면 앞 판(사람 줄 → 첫 답)과 같은 장에서 시작한다.
+ * 답이 없는 사람(빈 줄)은 이 길로 넘겨보기에 닿지 않는다(../read-sheet-people/).
+ */
 export async function openPersonFlipFromSheet(page: Page, nickname: string): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
   await peopleTab(page).click();
-  await personRow(page, nickname).click();
+  const panel = await unfoldPerson(page, nickname);
+  await personAnswerLines(panel).first().click();
   await expect(flipBack(page)).toBeVisible();
 }
 

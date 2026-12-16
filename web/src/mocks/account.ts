@@ -12,6 +12,7 @@ import { http, HttpResponse } from 'msw';
 import { checkKakao } from './auth';
 import { forgetOwnedSeasons, ownedForDelete } from './seasons';
 import { body, err, state, unauthorized } from './state';
+import { apiUrl } from './apiUrl';
 
 let codeRequests = 0;
 
@@ -30,7 +31,7 @@ function deleteAccount(): HttpResponse<null> {
 }
 
 export const accountHandlers = [
-	http.get('*/me/delete/preview', () => {
+	http.get(apiUrl('/me/delete/preview'), () => {
 		if (!state.loggedIn) return unauthorized();
 		const { toDelete, toKeep } = ownedForDelete();
 		return HttpResponse.json({
@@ -39,14 +40,14 @@ export const accountHandlers = [
 			seasons_to_keep: toKeep
 		});
 	}),
-	http.post('*/me/delete/otp', () => {
+	http.post(apiUrl('/me/delete/otp'), () => {
 		if (!state.loggedIn) return unauthorized();
 		if (state.loginMethod === 'kakao') return err(409, 'wrong_login_method');
 		codeRequests += 1;
 		if (codeRequests % 2 === 0) return err(503, 'unavailable');
 		return HttpResponse.json({ expires_in: 180, resend_after: 60 }, { status: 202 });
 	}),
-	http.post('*/me/delete', async ({ request }) => {
+	http.post(apiUrl('/me/delete'), async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
 		if (state.loginMethod === 'kakao') return err(409, 'wrong_login_method');
 		const code = (await body(request)).code;
@@ -56,7 +57,7 @@ export const accountHandlers = [
 		if (code !== '123456') return err(400, 'invalid_code');
 		return deleteAccount();
 	}),
-	http.post('*/me/delete/kakao', async ({ request }) => {
+	http.post(apiUrl('/me/delete/kakao'), async ({ request }) => {
 		const b = await body(request);
 		if (!state.loggedIn) {
 			state.kakaoState = null;

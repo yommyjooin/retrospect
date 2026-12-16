@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cardLabel, chipText, sortByNearest, type SeasonCard } from './list';
 
 const card = (title: string, revealAt: string, extra: Partial<SeasonCard> = {}): SeasonCard => ({
@@ -12,6 +12,13 @@ const card = (title: string, revealAt: string, extra: Partial<SeasonCard> = {}):
 });
 
 describe('season tab list', () => {
+	// 칩 날짜는 기기 지금의 서울 해가 기준이다(0-16). 해가 바뀌어도 기대가 흔들리지 않게 시계를 고정한다
+	beforeEach(() => {
+		vi.useFakeTimers({ toFake: ['Date'] });
+		vi.setSystemTime(new Date('2026-12-16T03:00:00Z'));
+	});
+	afterEach(() => vi.useRealTimers());
+
 	it('chip_is_the_korean_date_or_revealed', () => {
 		expect(chipText(card('a', '2026-12-24T15:00:00Z'))).toBe('12월 25일 공개 예정');
 		expect(chipText(card('a', '2026-12-24T15:00:00Z', { revealed: true }))).toBe('공개 완료');

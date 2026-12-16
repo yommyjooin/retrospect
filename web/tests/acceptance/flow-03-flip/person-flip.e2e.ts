@@ -1,4 +1,4 @@
-// 사람별 넘겨보기(시안 4-3·4-6·4-7): [함께한 사람] 사람 줄·마당 이름표에서 열림, 머리에 그 사람 닉네임, 질문 순서,
+// 사람별 넘겨보기(시안 4-3·4-6·4-7): [함께한 사람] 펼친 답 줄(12-16 #460)·마당 이름표에서 열림, 머리에 그 사람 닉네임, 질문 순서,
 // 카드의 질문·서울 날짜, 내 나만 보는 답은 회색 표시와 함께(내 것만), 남의 나만 보는 답 없음, 끝 장 "다음 사람"(함께한 사람 목록 순서),
 // 끝 장의 돌아가기(시트에서 왔으면 "목록으로 돌아가기", 마당에서 왔으면 "트리로 돌아가기"), ←·Esc = 들어온 곳.
 // 명세: docs/design/flows/07-after-reveal.md "넘겨보기"(사람별 "다음 사람", 끝 장, 왼쪽 위 ←)·"누르는 곳 → 결과"·읽기 시트 Q7-20 줄,
@@ -7,20 +7,16 @@ import { expect, test } from "@playwright/test";
 import {
   BODY,
   ME,
-  OWNER,
   PRE_CHANGE_ROSTER,
   installApi,
   q,
-  seedsWithoutMe,
   seoulDay,
 } from "../flow-03/fake-api";
 import { NO_SHARED_ANSWER, openReadSheet, openYard, peopleTab, readTree, wholeDom } from "../flow-03/helpers";
 import { personSequence } from "./flip-rules";
 import {
-  EMPTY_MINE_LINE,
   END,
   PERSON_END,
-  WRITE_FROM_EMPTY,
   anyNextPersonButton,
   expectAt,
   flipBack,
@@ -95,22 +91,9 @@ test.describe("person flip from the people tab (4-3)", () => {
     expect(dom).not.toContain(BODY.monglQ1);
   });
 
-  test("an_answerless_owner_row_shows_the_no_answers_yet_card", async ({ page }) => {
-    // 답 없는 시즌 주인(솔방울)은 함께한 사람이다. 그 줄의 넘겨보기는 "아직 남겨 둔 답이 없어요"(시안 4-6)
-    await installApi(page);
-    await openPersonFlipFromSheet(page, OWNER);
-    await expect(page.getByText(NO_SHARED_ANSWER, { exact: true }).first()).toBeVisible();
-    await expect(toListButton(page)).toBeVisible();
-  });
-
-  test("answerless_owner_opening_their_own_row_gets_the_empty_card_with_a_write_button", async ({ page }) => {
-    // 시안 4-7, flows 7 "[함께한 사람] 내 줄 × 내 답 없음"
-    await installApi(page, { viewerIsOwner: true, seeds: seedsWithoutMe() });
-    await openPersonFlipFromSheet(page, ME);
-    await expect(page.getByText(NO_SHARED_ANSWER, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(EMPTY_MINE_LINE, { exact: true }).first()).toBeVisible();
-    await expect(page.getByRole("button", { name: WRITE_FROM_EMPTY, exact: true })).toBeVisible();
-  });
+  // 12-16 #460: 답 없는 사람(답 없는 주인, 내 답 없는 나)의 줄은 넘겨보기를 열지 않고 그 줄 아래에 빈 줄을 펼친다.
+  // 앞 판의 두 테스트(an_answerless_owner_row_shows_the_no_answers_yet_card,
+  // answerless_owner_opening_their_own_row_gets_the_empty_card_with_a_write_button)는 ../read-sheet-people/unfold.e2e.ts로 옮겼다.
 });
 
 test.describe("person flip end card (4-3, flows 7 next person)", () => {

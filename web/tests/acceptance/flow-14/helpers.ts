@@ -1,6 +1,7 @@
 // 흐름 14 시즌 탭(이슈 #260)을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·화면에 보이는 글자만 쓴다
 // (README "구현이 맞춰야 할 공개 이름"). data-testid·클래스 이름은 쓰지 않는다.
 import { expect, type Locator, type Page } from '@playwright/test';
+import { dayLabel } from '../date-rule/date-label';
 import { normalizeInviteCode, type SeasonSeed } from './fake-api';
 
 export const SEASON_TAB_PATH = '/seasons';
@@ -22,16 +23,12 @@ export const CLOSED_CHIP = '닫힘';
 /** 시즌 만들기 1단계 제목(flows 10 단계 표) */
 export const STEP1 = '무엇을 돌아볼까요?';
 
-/** "M월 D일 공개 예정"(한국 시간 날짜, 앞 0 없음) */
-export function upcomingChip(revealAt: string): string {
-	const parts = new Intl.DateTimeFormat('en-US', {
-		timeZone: 'Asia/Seoul',
-		month: 'numeric',
-		day: 'numeric'
-	}).formatToParts(new Date(revealAt));
-	const month = parts.find((p) => p.type === 'month')?.value;
-	const day = parts.find((p) => p.type === 'day')?.value;
-	return `${month}월 ${day}일 공개 예정`;
+/**
+ * "M월 D일 공개 예정"(한국 시간 날짜, 앞 0 없음). 공개일의 서울 해가 지금의 서울 해와 다르면 "YYYY년 M월 D일 공개 예정"
+ * (flows 0-16, 12-16 #459 "모든 화면 같은 규칙"). 이 폴더는 브라우저 시계를 고정하지 않아 지금은 실제 시각이다.
+ */
+export function upcomingChip(revealAt: string, now = Date.now()): string {
+	return `${dayLabel(revealAt, now)} 공개 예정`;
 }
 
 /** 시즌의 공개 칩 글자(시즌 단계로 정한다) */

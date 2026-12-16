@@ -185,8 +185,11 @@ for (const way of WAYS) {
 			await page.goForward();
 			await expectNoRevealReopens(page);
 			// 두 번째 뒤로 가기가 가는 곳은 명세에 없다(README "모호한 점" 2). 연출이 열리지 않고 토스트가 더 뜨지 않는 것만 본다
-			await page.goBack();
+			// 가는 곳이 다른 문서(마당 앞 화면)일 수 있어 그 문서의 load를 기다리지 않는다(#443). 화면은 아래 검사가 기다린다
+			await page.goBack({ waitUntil: 'commit' });
 			await expectRevealClosed(page);
+			// commit 직후에는 화면이 아직 그려지지 않아 위 검사가 바로 지날 수 있다. 연출이 뒤늦게 뜨지 않는지 기다려 본다(#443)
+			expect(await appearsWithin(skipButton(page), 2_000), '건너뛰기').toBe(false);
 			await page.waitForTimeout(AFTER_TOAST_MS);
 			expect(leftSeen(), '뒤로·앞으로·뒤로 뒤 "남겼어요"가 나온 횟수').toBe(1);
 			expect(api.callsTo(SEEN_POST)).toHaveLength(1);

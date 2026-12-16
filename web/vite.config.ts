@@ -68,6 +68,8 @@ export default defineConfig(({ command, mode }) => {
 		test: {
 			expect: { requireAssertions: true },
 			environment: 'node',
+			// 모의 API 핸들러는 API 기본 주소(API_BASE_URL)로 맞춘다(#450). 테스트의 API 주소를 개발 기본값과 같게 고정한다.
+			env: { VITE_API_BASE_URL: 'http://localhost:8080' },
 			include: ['src/**/*.{test,spec}.ts', 'tests/rules/**/*.test.ts', 'tests/acceptance/**/*.test.ts'],
 			// tests/acceptance/ui는 브라우저 인수 테스트(Vitest browser mode)라 Node에서 돌지 않는다. npm run test:acceptance가 돌린다.
 			exclude: [...configDefaults.exclude, 'tests/acceptance/ui/**'],

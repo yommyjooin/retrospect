@@ -27,6 +27,7 @@
 // - 시즌 만들기: 시즌 이름 "하루끝"이면 429(Retry-After 7200초), "실패"면 한 번 503. 새 시즌 코드는 차례로 N3W0-0001부터. (#171)
 import { delay, http, HttpResponse } from 'msw';
 import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Answer, type Icon } from './state';
+import { apiUrl } from './apiUrl';
 
 const SEASON_CODE = '7K3MQ9TD';
 const OFFLINE_CODE = '0FF11NE0';
@@ -455,13 +456,13 @@ const SEASON_OPTIONS = {
 };
 
 const ownerHandlers = [
-	http.get('*/season-options', () => HttpResponse.json(SEASON_OPTIONS)),
+	http.get(apiUrl('/season-options'), () => HttpResponse.json(SEASON_OPTIONS)),
 	// 내가 답한 시즌(J01N-*, #260): 코드로 열리고 요약에 내 답이 있다
-	http.get('*/invites/:code', ({ params }) => {
+	http.get(apiUrl('/invites/:code'), ({ params }) => {
 		const j = joinedByCode(String(params.code));
 		return j ? HttpResponse.json({ season: joinedInvite(j) }) : undefined;
 	}),
-	http.get('*/invites/:code/summary', ({ params }) => {
+	http.get(apiUrl('/invites/:code/summary'), ({ params }) => {
 		const j = joinedByCode(String(params.code));
 		if (!j) return undefined;
 		if (!state.loggedIn) return unauthorized();
@@ -483,7 +484,7 @@ const ownerHandlers = [
 			}
 		});
 	}),
-	http.post('*/invites/:code/reveal-seen', ({ params }) => {
+	http.post(apiUrl('/invites/:code/reveal-seen'), ({ params }) => {
 		const j = joinedByCode(String(params.code));
 		if (!j) return undefined;
 		if (!state.loggedIn) return unauthorized();
@@ -491,12 +492,12 @@ const ownerHandlers = [
 		return revealSeen(normalize(j.invite_code)!, joinedRevealed(j));
 	}),
 	// 내 링크 시즌은 초대 코드로도 열린다. 혼자 시즌은 404. 모르는 코드는 아래 초대 핸들러로 넘긴다
-	http.get('*/invites/:code', ({ params }) => {
+	http.get(apiUrl('/invites/:code'), ({ params }) => {
 		const s = byCode(String(params.code));
 		if (!s) return undefined;
 		return s.visibility === 'link' ? HttpResponse.json({ season: inviteOf(s) }) : err(404, 'not_found');
 	}),
-	http.get('*/invites/:code/summary', ({ params }) => {
+	http.get(apiUrl('/invites/:code/summary'), ({ params }) => {
 		const s = byCode(String(params.code));
 		if (!s) return undefined;
 		if (!state.loggedIn) return unauthorized();
@@ -518,7 +519,7 @@ const ownerHandlers = [
 			}
 		});
 	}),
-	http.get('*/seasons', () => {
+	http.get(apiUrl('/seasons'), () => {
 		if (!state.loggedIn) return unauthorized();
 		return HttpResponse.json({
 			seasons: [
@@ -532,7 +533,7 @@ const ownerHandlers = [
 			next_cursor: null
 		});
 	}),
-	http.post('*/seasons', async ({ request }) => {
+	http.post(apiUrl('/seasons'), async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const b = await body(request);
 		const title = textOf(b.title);
@@ -586,13 +587,13 @@ const ownerHandlers = [
 		seasonsOfMine().unshift(s);
 		return ok(s, 201);
 	}),
-	http.get('*/seasons/:id', ({ params }) => {
+	http.get(apiUrl('/seasons/:id'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		return s ? ok(s) : err(404, 'not_found');
 	}),
 	// 공개일 바꾸기(계약 #172, #280 3a). 순서: 401 → 404 → 409 season_revealed → 409 season_closed → 400 invalid_body → 400 invalid_reveal_at
-	http.put('*/seasons/:id/reveal-at', async ({ params, request }) => {
+	http.put(apiUrl('/seasons/:id/reveal-at'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -608,7 +609,7 @@ const ownerHandlers = [
 		return ok(s);
 	}),
 	// "누가" 바꾸기(계약 #172). 순서: 401 → 404 → 409 season_revealed → 400 invalid_body → 400 invalid_visibility → 409 others_answered
-	http.put('*/seasons/:id/visibility', async ({ params, request }) => {
+	http.put(apiUrl('/seasons/:id/visibility'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -625,7 +626,7 @@ const ownerHandlers = [
 		return ok(s);
 	}),
 	// 시즌 이름 고치기(계약 #280). 순서: 401 → 404 → 409 season_past → 400 invalid_body → 400 invalid_title. 다른 키는 무시한다
-	http.patch('*/seasons/:id', async ({ params, request }) => {
+	http.patch(apiUrl('/seasons/:id'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -638,7 +639,7 @@ const ownerHandlers = [
 	}),
 	// 지난 시즌 전환 시각 바꾸기(계약 #330). 순서: 401 → 404 → 409 season_past → 400 invalid_body
 	// → 400 invalid_past_season_at(형식, 공개일 + 1일 ~ + 90일, 지금 + 1시간 이후). 공개 전·후·닫힌 시즌 모두 받는다
-	http.put('*/seasons/:id/past-season-at', async ({ params, request }) => {
+	http.put(apiUrl('/seasons/:id/past-season-at'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -654,7 +655,7 @@ const ownerHandlers = [
 	}),
 	// 질문 더하기(계약 #280·#295). 순서: 401 → 404 → 409 season_revealed → 409 season_closed → 400 invalid_question_text
 	// → 400 invalid_zone → 409 duplicate_question → 409 too_many_questions(보이는 공개 전 30개, 행 200개). 그 구역의 끝 자리
-	http.post('*/seasons/:id/questions', async ({ params, request }) => {
+	http.post(apiUrl('/seasons/:id/questions'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -672,7 +673,7 @@ const ownerHandlers = [
 	}),
 	// 질문 고치기·보관·다시 보이기·구역 바꾸기·순서 바꾸기(계약 #280·#295).
 	// 키 묶음은 {text}, {archived}, {zone}, {text, zone}, {zone_index} 중 하나(아니면 400 invalid_body)
-	http.patch('*/seasons/:id/questions/:qid', async ({ params, request }) => {
+	http.patch(apiUrl('/seasons/:id/questions/:qid'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		const x = s?.questions.find((y) => y.id === params.qid);
@@ -728,7 +729,7 @@ const ownerHandlers = [
 		return ok(s);
 	}),
 	// 질문 지우기(계약 #280): 200 {season}. 순서: 409 reveal_question → 409 last_question(보관한 질문은 제외)
-	http.delete('*/seasons/:id/questions/:qid', ({ params }) => {
+	http.delete(apiUrl('/seasons/:id/questions/:qid'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		const x = s?.questions.find((y) => y.id === params.qid);
@@ -740,7 +741,7 @@ const ownerHandlers = [
 		s.questions.splice(s.questions.indexOf(x), 1);
 		return ok(s);
 	}),
-	http.post('*/seasons/:id/close', ({ params }) => {
+	http.post(apiUrl('/seasons/:id/close'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -748,7 +749,7 @@ const ownerHandlers = [
 		s.closed = true;
 		return ok(s);
 	}),
-	http.post('*/seasons/:id/reopen', ({ params }) => {
+	http.post(apiUrl('/seasons/:id/reopen'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -757,7 +758,7 @@ const ownerHandlers = [
 		s.closed = false;
 		return ok(s);
 	}),
-	http.delete('*/seasons/:id', ({ params }) => {
+	http.delete(apiUrl('/seasons/:id'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const s = byId(params.id);
 		if (!s) return err(404, 'not_found');
@@ -790,11 +791,11 @@ export function forgetOwnedSeasons(): void {
 }
 
 const inviteHandlers = [
-	http.get('*/invites/:code', async ({ params }) => {
+	http.get(apiUrl('/invites/:code'), async ({ params }) => {
 		const gate = await seasonGate(String(params.code));
 		return gate ?? HttpResponse.json({ season: season() });
 	}),
-	http.get('*/invites/:code/summary', async ({ params }) => {
+	http.get(apiUrl('/invites/:code/summary'), async ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const gate = await seasonGate(String(params.code));
 		if (gate) return gate;
@@ -820,7 +821,7 @@ const inviteHandlers = [
 		});
 	}),
 	// 연출 본 기록(계약 answers): 401 → 404 → 공개 전 409 not_revealed → 볼 수 없음 403 not_participant → 201 / 200(같은 값)
-	http.post('*/invites/:code/reveal-seen', async ({ params }) => {
+	http.post(apiUrl('/invites/:code/reveal-seen'), async ({ params }) => {
 		const raw = String(params.code);
 		const s = byCode(raw);
 		if (s) {

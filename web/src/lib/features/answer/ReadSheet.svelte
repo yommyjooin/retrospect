@@ -6,23 +6,26 @@
       펼치면 답 카드: 내 답 맨 위 → 가나다순, 얼굴 + 닉네임 + 두 줄 + 서울 날짜(created_at). 내 나만 보는 답은 회색 "나만 보는 답".
       내가 답하지 않은 질문에 빈 자리 없음. 맨 아래 따로 놓인 공개일 질문 카드(같은 줄 모양).
     - 답 목록을 받지 못하면 칸 세로 가운데 한 줄 + "다시 시도하기"(Q7-19). [함께한 사람]은 시즌 요약으로 따로.
-    - [함께한 사람] 나 → 가나다순, 줄을 누르면 사람별 넘겨보기(onperson). 맨 아래 초대 링크(로그인한 사람).
+    - [함께한 사람] 나 → 가나다순, 줄을 누르면 그 줄 아래에 그 사람의 답 목록이 펼쳐진다(#460, 여럿 펼침, 처음엔 모두 접힘).
+      답 줄(질문 + 답 미리보기 + 날짜)을 누르면 사람별 넘겨보기를 그 답부터(onperson). 맨 아래 초대 링크(로그인한 사람).
   - 함께하지 않은 사람: [질문]은 맨 위 한 줄 + 질문 줄("{질문}, 쓰기"만, 펼침·답 카드 없음), 공개일 질문 카드는 문장만.
     [함께한 사람]은 한 줄 + 초대 링크. 답 목록을 받아도(계약 위반) 그리지 않는다(canRead가 false면 answers를 보지 않는다).
   - 닫힌 시즌(closed, #410 #401): 새 답을 남길 수 없으므로 어느 사람이든 "쓰기" 칩이 없다. 내 답이 있는 질문 줄에만 "내 답" 칩(내 답 읽기만, #426)을 두고, 답이 없는 줄은 글자만이다.
     함께하지 않은 사람은 맨 위 한 줄도 없다.
-  - 로그인 링크(#262, flows 1-C): 로그인 전 함께하지 않은 사람의 [질문] 칸, 맨 위 한 줄 바로 아래. 누르면 여는 쪽이 로그인 시트를 연다(onlogin).
+  - 로그인 버튼(#262 #459, flows 1-C): 로그인 전 함께하지 않은 사람의 시트 바닥 영역(스크롤 밖, 두 칸·닫힌 시즌 모두 같은 자리) 주 버튼.
+    누르면 여는 쪽이 로그인 시트를 연다(onlogin). onlogin이 없으면(로그인한 사람) 그리지 않는다.
   - "공개일 연출 다시 보기"(3-9, #282)는 읽는 사람의 [질문] 칸 맨 아래 글자 버튼이다(onreplay). 없는 것: 개수, 순위, 진행 막대.
 -->
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
-	import { seoulDay } from '#lib/features/season/index.js';
-	import { PersonIcon } from '#lib/scene/index.js';
+		import { PersonIcon } from '#lib/scene/index.js';
+	import { dayLabel } from '#lib/ui/day.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import { messages } from './messages';
+	import { personDeck } from './flip';
 	import { peopleOrder, readingOrder, type ReadAnswer } from './read';
 
 	type Tab = 'questions' | 'people';
@@ -44,14 +47,14 @@
 		onclose: () => void;
 		onpick: (question: SeasonQuestion) => void;
 		onretry: () => void;
-		/** [함께한 사람] 줄: 사람별 넘겨보기 */
-		onperson: (nickname: string) => void;
+		/** [함께한 사람] 펼친 답 줄: 사람별 넘겨보기를 그 답부터(answerId) */
+		onperson: (nickname: string, answerId: string) => void;
 		/** 답 카드: 질문별 넘겨보기 */
 		oncard: (answer: ReadAnswer) => void;
 		oninvite: () => void;
 		/** 공개일 연출 다시 보기(읽는 사람만, 맨 아래) */
 		onreplay?: () => void;
-		/** 로그인 링크 "이미 답을 남겼다면 로그인"(함께하지 않은 로그인 전 사람만, #262). 없으면 링크를 그리지 않는다 */
+		/** 로그인 버튼 "이미 답을 남겼다면 로그인"(함께하지 않은 로그인 전 사람만, #262 #459). 없으면 버튼을 그리지 않는다 */
 		onlogin?: () => void;
 		/** 닫힌 시즌: 새로 쓸 수 없다(답 없는 질문 줄에 "쓰기" 없음, 함께하지 않은 사람은 맨 위 한 줄도 없음, flows 7 "닫힌 시즌") */
 		closed?: boolean;
@@ -108,6 +111,16 @@
 		else open.add(id);
 	}
 
+	/** 펼친 사람(닉네임, 처음엔 모두 접힘) */
+	const openPeople = new SvelteSet<string>();
+	function togglePerson(nickname: string) {
+		if (openPeople.has(nickname)) openPeople.delete(nickname);
+		else openPeople.add(nickname);
+	}
+	const questionText = $derived(new Map(questions.map((q) => [q.id, q.text])));
+	/** 한 사람의 답(질문 순서). 읽을 수 있는 답만 */
+	const personAnswers = (nickname: string) => personDeck(answers, questions, nickname);
+
 	const TABS: { id: Tab; label: string }[] = [
 		{ id: 'questions', label: messages.tabQuestions },
 		{ id: 'people', label: messages.tabPeople }
@@ -150,7 +163,7 @@
 	<div class="qa" id="{uid}-qa-{q.id}" hidden={!isOpen}>
 		{#if isOpen}
 			{#each list as a (a.id)}
-				{@const day = seoulDay(a.createdAt)}
+				{@const day = dayLabel(a.createdAt)}
 				<button
 					type="button"
 					class="arow"
@@ -161,7 +174,7 @@
 					<span class="at">
 						{#if a.isPrivate}<span class="pv">{messages.privateMark}</span>{/if}
 						<span class="n"
-							>{a.authorNickname}{#if a.isMine}<span class="own" aria-hidden="true">{messages.me}</span>{/if}</span
+							><span class="nk">{a.authorNickname}</span>{#if a.isMine}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
 						>
 						<span class="x">{a.body}</span>
 						<span class="d">{day}</span>
@@ -172,7 +185,61 @@
 	</div>
 {/snippet}
 
-<Sheet title={messages.readTitle} sizable tall bind:size {onclose}>
+{#snippet loginFoot()}
+	<button type="button" class="btn primary login" aria-label={messages.loginLinkLabel} onclick={onlogin}
+		>{messages.loginLink}</button
+	>
+{/snippet}
+
+{#snippet personPanel(p: SeasonParticipant)}
+	{@const list = personAnswers(p.nickname)}
+	{#if answersState === 'failed'}
+		<div class="pfail">
+			<p role="alert">{messages.answersFailed}</p>
+			<button type="button" class="btn line" onclick={onretry}>{commonMessages.retry}</button>
+		</div>
+	{:else if answersState === 'loading'}
+		<div class="pload" aria-busy="true" role="status" aria-label={messages.loadingPanel}>
+			<i style:width="100%"></i><i style:width="82%"></i><i style:width="56%"></i>
+		</div>
+	{:else if list.length === 0}
+		<div class="pempty">
+			<p class="pe-t">{messages.noSharedAnswer}</p>
+			{#if p.isMe && !closed}
+				<p class="pe-s">{messages.emptyMineLine}</p>
+				<button type="button" class="btn line sm" onclick={() => (tab = 'questions')}>{messages.writeFromEmpty}</button>
+			{/if}
+		</div>
+	{:else}
+		<ul class="pans">
+			{#each list as a (a.id)}
+				{@const day = dayLabel(a.createdAt)}
+				{@const qt = questionText.get(a.questionId) ?? ''}
+				<li>
+					<button
+						type="button"
+						class="parow"
+						class:priv={a.isPrivate}
+						aria-label={messages.personAnswerLabel(qt, a.isPrivate, day)}
+						onclick={() => onperson(p.nickname, a.id)}
+					>
+						<span class="pt">
+							{#if a.isPrivate}<span class="pv">{messages.privateMark}</span>{/if}
+							<span class="pq">{qt}</span>
+							<span class="x">{a.body}</span>
+							<span class="d">{day}</span>
+						</span>
+						<svg class="go" viewBox="0 0 9 9" width="16" height="16" aria-hidden="true" shape-rendering="crispEdges">
+							<path d="M3 1h1v1H3zM4 2h1v1H4zM5 3h1v1H5zM6 4h1v1H6zM5 5h1v1H5zM4 6h1v1H4zM3 7h1v1H3z" fill="currentColor" />
+						</svg>
+					</button>
+				</li>
+			{/each}
+		</ul>
+	{/if}
+{/snippet}
+
+<Sheet title={messages.readTitle} sizable tall bind:size {onclose} foot={onlogin ? loginFoot : undefined}>
 	<div class="tabs" role="tablist">
 		{#each TABS as t (t.id)}
 			<button
@@ -192,9 +259,6 @@
 		{#if tab === 'questions'}
 			{#if !canRead}
 				{#if !closed}<p class="lead">{messages.outsiderLead}</p>{/if}
-				{#if onlogin}
-					<button type="button" class="tlink" aria-label={messages.loginLinkLabel} onclick={onlogin}>{messages.loginLink}</button>
-				{/if}
 				<ul class="rows">
 					{#each before as q (q.id)}
 						<li>
@@ -241,18 +305,28 @@
 			{/if}
 		{:else if people.length > 0}
 			<ul class="people">
-				{#each people as p (p.nickname)}
-					<li class:me={p.isMe}>
+				{#each people as p, n (p.nickname)}
+					{@const isOpen = openPeople.has(p.nickname)}
+					<li class:mine={p.isMe}>
 						<button
 							type="button"
 							class="person"
 							aria-label={messages.personLabel(p.nickname, p.isMe)}
-							onclick={() => onperson(p.nickname)}
+							aria-expanded={isOpen}
+							aria-controls="{uid}-pa-{n}"
+							onclick={() => togglePerson(p.nickname)}
 						>
 							<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-							<span class="name">{p.nickname}</span>
-							{#if p.isMe}<span class="me-tag" aria-hidden="true">{messages.me}</span>{/if}
+							<span class="n"
+								><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
+							>
+							<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+								<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
+							</svg>
 						</button>
+						<div class="pa" id="{uid}-pa-{n}" hidden={!isOpen}>
+							{#if isOpen}{@render personPanel(p)}{/if}
+						</div>
 					</li>
 				{/each}
 			</ul>
@@ -293,20 +367,6 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 		margin-bottom: 8px;
-	}
-	/* 글자 링크(밑줄, 버튼 모양 아님). 누르는 칸은 48px */
-	.tlink {
-		display: inline-flex;
-		align-items: center;
-		min-height: 48px;
-		padding: 0;
-		border: 0;
-		background: none;
-		color: var(--tx-sub);
-		font: var(--t-body);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		cursor: pointer;
 	}
 	.rows {
 		list-style: none;
@@ -422,18 +482,24 @@
 		font: var(--t-meta-strong);
 		color: var(--meta);
 	}
+	/* 닉네임 + 내 표시 "(나)"(#459): 닉네임만 줄임표, (나)는 줄지 않고 가볍게(400, --meta) */
 	.n {
 		font: var(--t-row);
 		display: flex;
-		align-items: center;
-		gap: 6px;
+		align-items: baseline;
+		min-width: 0;
 	}
-	.own,
-	.me-tag {
-		padding: 0 6px;
-		background: var(--cta);
-		color: var(--cta-ink);
-		font: var(--t-meta-strong);
+	.nk {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.me {
+		flex: none;
+		white-space: nowrap;
+		font-weight: 400;
+		color: var(--meta);
 	}
 	.x {
 		font: var(--t-body);
@@ -479,7 +545,7 @@
 	.people li {
 		border-bottom: 1px solid var(--hair);
 	}
-	.people li.me {
+	.people li.mine {
 		border-bottom: 2px solid #b9b3a4;
 	}
 	.person {
@@ -508,9 +574,127 @@
 		overflow: hidden;
 		box-sizing: border-box;
 	}
-	.name {
-		font: var(--t-row);
+	.person .n {
+		flex: 1;
 		color: var(--tx);
+	}
+	.person .chev {
+		margin-right: 4px;
+	}
+	/* 펼친 답 목록(#460): 사람 줄 바로 아래, 왼쪽 세로선 */
+	.pa {
+		margin-left: 27px;
+		padding-left: 12px;
+		border-left: 3px solid #b9b3a4;
+	}
+	.pans {
+		list-style: none;
+	}
+	.pans li + li {
+		border-top: 1px dashed #cfc8b6;
+	}
+	.parow {
+		width: 100%;
+		min-height: 72px;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 0;
+		border: 0;
+		background: none;
+		color: var(--tx);
+		text-align: left;
+		cursor: pointer;
+	}
+	.parow.priv {
+		background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 2px, transparent 2px 8px);
+	}
+	.pt {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.pq {
+		font: var(--t-label);
+		color: var(--meta);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
+	.go {
+		flex: none;
+		color: var(--meta);
+	}
+	.pempty {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 12px 0 16px;
+	}
+	.pe-t {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.pe-s {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.pfail {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 12px 0 16px;
+	}
+	.pfail p {
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.pload {
+		min-height: 132px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 16px 0;
+	}
+	.pload i {
+		display: block;
+		height: 14px;
+		border-radius: 7px;
+		background: var(--hair);
+		animation: breathe 1.6s ease-in-out infinite;
+	}
+	@keyframes breathe {
+		50% {
+			opacity: 0.45;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.pload i {
+			animation: none;
+		}
+	}
+	/* 로그인 버튼(#459): 시트 바닥 영역 가운데, 알맞은 너비. 이 시트의 강조색 면은 이 버튼 하나 */
+	.btn.login {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: auto;
+		min-width: 248px;
+		max-width: 100%;
+		min-height: 56px;
+		padding: 8px 28px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: var(--cta);
+		color: var(--cta-ink);
+		font: var(--t-button);
+		cursor: pointer;
 	}
 	.invite {
 		margin: 20px 0 24px;

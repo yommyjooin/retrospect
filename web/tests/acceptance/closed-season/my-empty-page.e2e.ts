@@ -1,4 +1,4 @@
-// 닫힌 시즌 × 공개 후 × 답 없는 시즌 주인의 [함께한 사람] 내 줄 빈 장(이슈 #427).
+// 닫힌 시즌 × 공개 후 × 답 없는 시즌 주인의 내 사람별 넘겨보기 빈 장(이슈 #427). 12-16 #460 뒤 마당에서 들어올 때만.
 // 명세: docs/design/flows/07-after-reveal.md "누르는 곳 → 결과" 표 "[함께한 사람] 내 줄 × 내 답 없음 × 닫힌 시즌(답 없는 시즌 주인, #427)":
 // 사람별 넘겨보기의 빈 장은 "아직 남겨 둔 답이 없어요" + 주 버튼 하나(남의 빈 장과 같다: 읽기 시트에서 왔으면 "목록으로 돌아가기",
 // 마당에서 왔으면 "트리로 돌아가기"). "질문을 골라 지금 남겨도 바로 함께 읽어요."와 [질문 보고 쓰기]는 없다. 그 자리에 문장은 두지 않는다
@@ -26,7 +26,9 @@ import { expectReallyVisible } from "../visible";
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 type From = "sheet" | "yard";
-const FROMS: readonly From[] = ["sheet", "yard"];
+// 12-16 #460: 읽기 시트 [함께한 사람] 내 줄은 넘겨보기를 열지 않고 그 줄 아래에 빈 줄을 펼친다(07 "[함께한 사람] 칸").
+// 그래서 이 빈 장에 닿는 길은 마당뿐이다. 시트 쪽(펼친 빈 줄, 닫힌 시즌은 한 줄만)은 ../read-sheet-people/unfold.e2e.ts가 본다.
+const FROMS: readonly From[] = ["yard"];
 
 /** 답 없는 시즌 주인(털실)으로 공개 후 시즌을 깐다. 마당에서 들어가면 명단에 내 얼굴 장식을 둔다 */
 async function installOwnerWithoutAnswers(page: Page, closed: boolean, from: From): Promise<void> {

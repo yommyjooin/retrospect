@@ -2,7 +2,7 @@
 // PUT /me/nickname 검사 순서 1–6(모양만 바꾸기·되돌리기·센 바꾸기, 잡아 둔 이름 30일), POST /me/nickname-suggestions(429 포함).
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '#lib/api/index.js';
+import { API_BASE_URL, createApiClient } from '#lib/api/index.js';
 import { handlers } from './handlers';
 import { NICKNAME_LOCK_MS, nickKey } from './profile';
 import { state } from './state';
@@ -12,7 +12,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
 const api = createApiClient({
-	baseUrl: 'http://localhost:8080',
+	baseUrl: API_BASE_URL,
 	transport: { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) }
 });
 
