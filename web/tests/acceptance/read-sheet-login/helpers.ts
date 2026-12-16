@@ -50,6 +50,116 @@ export const loginLink = (p: Page | Locator) =>
 		.getByRole('button', { name: LINK_NAME, exact: true })
 		.or(p.getByRole('link', { name: LINK_NAME, exact: true }));
 
+/** 12-16 #459: 링크가 아니라 버튼이다. 역할 button, 이름이 정확히 8-A */
+export const loginButton = (p: Page | Locator) => p.getByRole('button', { name: LINK_NAME, exact: true });
+
+/** 상자(화면 좌표) */
+export interface Box {
+	left: number;
+	right: number;
+	top: number;
+	bottom: number;
+}
+
+/** 요소 상자를 한 프레임에서 잰다 */
+export async function boxOf(loc: Locator): Promise<Box> {
+	return loc.evaluate(
+		(el) =>
+			new Promise<Box>((resolve) =>
+				requestAnimationFrame(() => {
+					const r = el.getBoundingClientRect();
+					resolve({ left: r.left, right: r.right, top: r.top, bottom: r.bottom });
+				})
+			)
+	);
+}
+
+/** 두 프레임 연속 같을 때까지 기다린 상자(시트가 올라오는 중에 재지 않는다) */
+export async function settledBox(loc: Locator, timeoutMs = 5000): Promise<Box> {
+	let last = '';
+	let box: Box = { left: Number.NaN, right: Number.NaN, top: Number.NaN, bottom: Number.NaN };
+	await expect
+		.poll(
+			async () => {
+				box = await boxOf(loc);
+				const key = JSON.stringify(box);
+				const still = key === last && Number.isFinite(box.top);
+				last = key;
+				return still;
+			},
+			{ message: '상자가 멈춘다', timeout: timeoutMs, intervals: [80] }
+		)
+		.toBe(true);
+	return box;
+}
+
+/**
+ * 읽기 시트 안에서 지금 세로로 스크롤되는 가장 큰 요소(overflow-y auto/scroll, 내용이 넘침)에 표식을 달고 그 Locator를 준다.
+ * 넘치는 요소가 없으면 실패한다(내용을 길게 깔고 부른다).
+ */
+export async function markSheetScroller(page: Page, sheet: Locator): Promise<Locator> {
+	const found = await sheet.evaluate((root) => {
+		let best: Element | null = null;
+		let bestArea = 0;
+		for (const el of [root, ...Array.from(root.querySelectorAll('*'))]) {
+			const s = getComputedStyle(el);
+			if (!/(auto|scroll|overlay)/.test(s.overflowY)) continue;
+			if (el.scrollHeight <= el.clientHeight + 1) continue;
+			const r = el.getBoundingClientRect();
+			const area = r.width * r.height;
+			if (area > bestArea) {
+				best = el;
+				bestArea = area;
+			}
+		}
+		document.querySelectorAll('[data-rsl-scroller]').forEach((e) => e.removeAttribute('data-rsl-scroller'));
+		if (!best) return false;
+		best.setAttribute('data-rsl-scroller', '1');
+		return true;
+	});
+	expect(found, '읽기 시트 안에 세로로 스크롤되는 영역이 있다').toBe(true);
+	return page.locator('[data-rsl-scroller="1"]');
+}
+
+/** 요소와 그 자손(::before·::after 포함)이 칠한 바탕색들(투명 빼고, rgb 문자열) */
+export async function fillsOf(loc: Locator): Promise<string[]> {
+	return loc.evaluate((el) => {
+		const out = new Set<string>();
+		const nodes = [el, ...Array.from(el.querySelectorAll('*'))];
+		for (const n of nodes) {
+			for (const pseudo of [null, '::before', '::after']) {
+				const c = getComputedStyle(n, pseudo).backgroundColor;
+				const m = /rgba?\(([^)]+)\)/.exec(c);
+				if (!m?.[1]) continue;
+				const parts = m[1].split(/[ ,/]+/).filter(Boolean).map(Number);
+				const alpha = parts.length > 3 ? (parts[3] ?? 1) : 1;
+				if (alpha < 0.5) continue;
+				out.add(`rgb(${parts[0]}, ${parts[1]}, ${parts[2]})`);
+			}
+		}
+		return [...out];
+	});
+}
+
+/** rgb 문자열이 주황인가: 색상 15–40°, 채도 0.6 이상, 밝기 0.4–0.75(--cta 주황 #FF8A1F는 약 29°. 노랑 #F5C842는 약 45°라 빠진다) */
+export function isOrange(rgb: string): boolean {
+	const m = /rgb\((\d+), (\d+), (\d+)\)/.exec(rgb);
+	if (!m) return false;
+	const [r, g, b] = [Number(m[1]) / 255, Number(m[2]) / 255, Number(m[3]) / 255];
+	const max = Math.max(r, g, b);
+	const min = Math.min(r, g, b);
+	const l = (max + min) / 2;
+	const d = max - min;
+	if (d === 0) return false;
+	const s = d / (1 - Math.abs(2 * l - 1));
+	let h: number;
+	if (max === r) h = ((g - b) / d) % 6;
+	else if (max === g) h = (b - r) / d + 2;
+	else h = (r - g) / d + 4;
+	h = (h * 60 + 360) % 360;
+	return h >= 15 && h <= 40 && s >= 0.6 && l >= 0.4 && l <= 0.75;
+}
+
 /** 링크 글자나 이름이 조금이라도 든 것(없어야 하는 곳에서 센다). 이름·글 둘 다 본다 */
 export const anyLoginLinkTrace = (p: Page) =>
 	p
