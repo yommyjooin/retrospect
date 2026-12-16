@@ -1,6 +1,7 @@
 // 둘러보기 말풍선 안 버튼(이슈 #476): "다음"·"알겠어요"는 보이는 높이 32의 면(테두리 없음), "건너뛰기"는 글자 버튼(400, 밑줄),
 // 둘은 한 줄(왼쪽 건너뛰기, 오른쪽 다음), 버튼 요소(누르는 영역)는 48 × 48 이상이고 말풍선 밖으로 나가지 않는다.
-// 명세: docs/design/system.md 5-1 "말풍선 안 버튼"(표, 줄, "테스트가 재는 값" (1)–(4)), 9-5 둘러보기 말풍선 "구조",
+// 명세: docs/design/system.md 5-1 "말풍선 안 버튼"(표, 줄, "폭과 줄 규칙", 불변 조건 (a)–(e), "Tab 순서", "테스트가 재는 값" (1)–(3)),
+// 9-5 둘러보기 말풍선 "구조"·"자리"(트리 말풍선 폭 식, 바닥 148),
 // docs/design/flows/02-yard-before.md "둘러보기 말풍선"(공개 전 판 1·2·3), 07-after-reveal.md(공개 후 판 1·2).
 // 가짜 API는 ../flow-02/fake-api.ts(공개 전), ../flow-03/fake-api.ts(공개 후)를 tourSeen: false로 쓴다(고치지 않음).
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -22,9 +23,13 @@ import {
   buttonGeometry,
   centerX,
   centerY,
+  focusRing,
   fmt,
+  grow,
   outside,
+  overlaps,
   type ButtonGeometry,
+  type Rect,
 } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -216,8 +221,306 @@ for (const size of [
 test("narrow_360_bubble_still_keeps_skip_and_next_on_one_row_with_48_targets_inside", async ({
   page,
 }) => {
-  // 5-1 "두 줄로 나누지 않는다". 가장 좁은 프로젝트 폭(360)에서도. chromium-360에서만 돈다
+  // 5-1 "폭과 줄 규칙": 360은 바닥 148이라 한 줄. 가장 좁은 프로젝트 폭(360). chromium-360에서만 돈다
   test.skip(test.info().project.name !== "chromium-360", "360 폭 프로젝트에서만");
   await enterBefore(page);
   await checkMiddleBubble(page);
+});
+
+// ---------------------------------------------------------------------------
+// 5-1 "폭과 줄 규칙"(12-16, QA 1차 반려 뒤): 불변 조건 (a)–(e), 말풍선 폭, 포커스 점선, Tab 순서.
+// 320·390·1280은 창 크기를 테스트가 정한다(chromium-360에서 건너뛴다). 360은 chromium-360에서만 돈다.
+// ---------------------------------------------------------------------------
+
+/** 5-1 "틈 6": 한쪽 포커스 점선(바깥 5)이 다른 쪽 글자에 닿지 않는 최소 틈 */
+const MIN_GAP = 6;
+/** 포커스 점선: 3px 점선 --ink, 간격 2 → 보이는 면(글자 버튼은 글자) 바깥 5 */
+const RING_WIDTH = 3;
+const RING_OFFSET = 2;
+const RING_OUT = RING_WIDTH + RING_OFFSET;
+/** 글자 폭을 잰 값은 소수점이 생긴다. 틈 6과 ROW_MIN 비교에만 쓰는 반올림 여유 */
+const SUBPX = 0.5;
+
+/** 트리 말풍선 폭(테두리 포함, 5-1 표·9-5 "바닥 148") */
+const TREE_BUBBLE_WIDTH: Record<string, number> = { "320": 120, "360": 148, "390": 149, "1280": 176 };
+
+type Size = { id: string; viewport: { width: number; height: number } };
+const S320: Size = { id: "320", viewport: { width: 320, height: 740 } };
+const S390: Size = { id: "390", viewport: { width: 390, height: 844 } };
+const S1280: Size = { id: "1280", viewport: { width: 1280, height: 800 } };
+
+function rowsOf(skip: ButtonGeometry, next: ButtonGeometry): "one" | "two" {
+  return Math.abs(centerY(skip.element) - centerY(next.element)) <= TOL ? "one" : "two";
+}
+
+/** 5-1 "ROW_MIN = S + 틈 6 + G": 실제로 잰 "건너뛰기" 글자 폭과 "다음" 면 폭으로 */
+function rowMin(skip: ButtonGeometry, next: ButtonGeometry): number {
+  return skip.glyphs.width + MIN_GAP + (next.painted?.width ?? Number.NaN);
+}
+
+const intersects = (a: Rect, b: Rect) => overlaps(a, b);
+
+/** 불변 조건 (a)–(e). where는 실패 문장에 붙는 자리 이름 */
+function expectInvariants(skip: ButtonGeometry, next: ButtonGeometry, where: string): void {
+  const d = `${where}: 건너뛰기 요소 ${fmt(skip.element)} 글자 ${fmt(skip.glyphs)} / 다음 요소 ${fmt(next.element)} 면 ${fmt(next.painted)} 글자 ${fmt(next.glyphs)} / 말풍선 글 칸 ${fmt(next.bubbleContent)}`;
+  expect(next.painted, `${d} "다음"의 보이는 면이 없다`).not.toBeNull();
+  if (!next.painted) return;
+  const face = next.painted;
+
+  // (a) 보이는 면은 자기 누름 요소 안에 가로로 들어간다. 글자 버튼은 글자가 요소 안에 든다
+  expect(face.left, `${d} (a) 다음 면 왼쪽이 요소 안`).toBeGreaterThanOrEqual(next.element.left - TOL);
+  expect(face.right, `${d} (a) 다음 면 오른쪽이 요소 안`).toBeLessThanOrEqual(next.element.right + TOL);
+  expect(skip.glyphs.left, `${d} (a) 건너뛰기 글자 왼쪽이 요소 안`).toBeGreaterThanOrEqual(skip.element.left - TOL);
+  expect(skip.glyphs.right, `${d} (a) 건너뛰기 글자 오른쪽이 요소 안`).toBeLessThanOrEqual(skip.element.right + TOL);
+
+  // (b) 보이는 면과 포커스 점선(바깥 5)은 다른 버튼의 글자와 겹치지 않는다. 누름 요소끼리도 겹치지 않는다
+  expect(intersects(face, skip.glyphs), `${d} (b) 다음 면이 건너뛰기 글자를 덮는다`).toBe(false);
+  expect(intersects(grow(face, RING_OUT), skip.glyphs), `${d} (b) 다음의 포커스 점선 자리(면 바깥 5)가 건너뛰기 글자에 닿는다`).toBe(false);
+  expect(intersects(grow(skip.glyphs, RING_OUT), next.glyphs), `${d} (b) 건너뛰기의 포커스 점선 자리(글자 바깥 5)가 다음 글자에 닿는다`).toBe(false);
+  expect(intersects(skip.element, next.element), `${d} (b) 누름 요소끼리 겹친다`).toBe(false);
+
+  // (c) 누름 요소는 둘 다 48 × 48 이상이고 말풍선 안쪽(테두리 안)에 든다
+  for (const [name, g] of [["건너뛰기", skip], ["다음", next]] as const) {
+    expect(g.element.width, `${d} (c) ${name} 요소 폭 ≥ 48`).toBeGreaterThanOrEqual(MIN_TARGET - 0.01);
+    expect(g.element.height, `${d} (c) ${name} 요소 높이 ≥ 48`).toBeGreaterThanOrEqual(MIN_TARGET - 0.01);
+    expect(outside(g.element, g.bubbleInner), `${d} (c) ${name} 요소가 말풍선 안쪽 ${fmt(g.bubbleInner)} 밖`).toEqual([]);
+  }
+
+  // (e) 말풍선 안쪽 폭 ≥ ROW_MIN이면 한 줄, 아니면 두 줄. 어느 쪽이든 글자가 줄(글 칸) 밖으로 나가지 않는다
+  const content = next.bubbleContent;
+  const need = rowMin(skip, next);
+  const want = content.width >= need - SUBPX ? "one" : "two";
+  expect(rowsOf(skip, next), `${d} (e) 안쪽 폭 ${content.width.toFixed(1)} / ROW_MIN ${need.toFixed(1)}(잰 값)`).toBe(want);
+  for (const [name, r] of [["건너뛰기 글자", skip.glyphs], ["다음 면", face], ["다음 글자", next.glyphs]] as const) {
+    expect(r.left, `${d} (e) ${name} 왼쪽이 글 칸 안`).toBeGreaterThanOrEqual(content.left - TOL);
+    expect(r.right, `${d} (e) ${name} 오른쪽이 글 칸 안`).toBeLessThanOrEqual(content.right + TOL);
+  }
+  expect(outside(next.glyphs, face), `${d} (e) 다음 글자가 면 밖`).toEqual([]);
+
+  if (want === "one") {
+    // (b) 한 줄: "건너뛰기" 글자 오른쪽 끝과 "다음" 면 왼쪽 끝의 틈 ≥ 6
+    const gap = face.left - skip.glyphs.right;
+    expect(gap, `${d} (b) 글자–면 틈 ${gap.toFixed(2)} ≥ 6`).toBeGreaterThanOrEqual(MIN_GAP - SUBPX);
+    // (d) 한 줄: 세로 가운데가 같고 면 높이 32 ± 1
+    expect(Math.abs(centerY(skip.element) - centerY(next.element)), `${d} (d) 세로 가운데`).toBeLessThanOrEqual(TOL);
+    expect(Math.abs(face.height - FACE_HEIGHT), `${d} (d) 면 높이 32`).toBeLessThanOrEqual(TOL);
+    // 한 줄 가로 배치: 건너뛰기 글자가 글 왼쪽 선, 다음 면 오른쪽 끝이 글 오른쪽 선
+    expect(Math.abs(skip.glyphs.left - content.left), `${d} 건너뛰기 글자가 글 왼쪽 선`).toBeLessThanOrEqual(TOL);
+    expect(Math.abs(face.right - content.right), `${d} 다음 면이 글 오른쪽 선`).toBeLessThanOrEqual(TOL);
+  } else {
+    // 두 줄: 위 줄 오른쪽 "다음", 아래 줄 왼쪽 "건너뛰기". 요소 높이 48로 쌓아 겹치지 않는다
+    expect(next.element.bottom, `${d} 두 줄: 다음이 위 줄`).toBeLessThanOrEqual(skip.element.top + TOL);
+    expect(Math.abs(face.right - content.right), `${d} 두 줄: 다음 면이 글 오른쪽 선`).toBeLessThanOrEqual(TOL);
+    expect(Math.abs(skip.glyphs.left - content.left), `${d} 두 줄: 건너뛰기 글자가 글 왼쪽 선`).toBeLessThanOrEqual(TOL);
+  }
+}
+
+async function measureRow(page: Page): Promise<{ next: ButtonGeometry; skip: ButtonGeometry }> {
+  const [next, skip] = await settled(page, [nextButton(page), skipButton(page)]);
+  if (!next || !skip) throw new Error("버튼 둘을 재지 못했다");
+  return { next, skip };
+}
+
+async function expectTreeBubbleWidth(page: Page, id: string): Promise<void> {
+  const { next } = await measureRow(page);
+  const want = TREE_BUBBLE_WIDTH[id];
+  if (want === undefined) throw new Error(`폭 기준이 없다: ${id}`);
+  expect(Math.abs(next.bubble.width - want), `트리 말풍선 폭 ${next.bubble.width.toFixed(1)} / 기준 ${want}(${id})`).toBeLessThanOrEqual(TOL);
+}
+
+/** 글자 둘레 점선의 세로 여유: 글자 상자(Range)는 줄 높이보다 낮아, 글 줄 상자에 그린 점선은 위아래로 조금 더 나간다 */
+const TEXT_LINE_SLACK = 4;
+
+/**
+ * 포커스 점선 하나: 3px 점선 --ink, 간격 2, 그 바깥 끝이 around를 사방 5만큼 넓힌 상자(±1).
+ * kind "text"(글자 버튼)는 가로만 ±1이고, 세로는 글자에서 5 이상 5 + TEXT_LINE_SLACK 이하.
+ */
+async function expectRing(button: Locator, around: Rect, name: string, kind: "face" | "text" = "face"): Promise<Rect> {
+  // 프로그램 포커스. Tab은 말풍선 밖으로 나가면 둘러보기를 끝내므로(02 접근성 5) 쓰지 않는다
+  await button.evaluate((b) => (b as HTMLElement).focus({ preventScroll: true, focusVisible: true }));
+  const ring = await focusRing(button);
+  expect(ring.focused, `${name}에 포커스가 가지 않았다`).toBe(true);
+  expect(ring.focusVisible, `${name}: 포커스 표시(:focus-visible)를 켜지 못했다(측정 전제)`).toBe(true);
+  expect(ring.outlines.length, `${name}: 포커스 점선(outline)이 없다`).toBeGreaterThan(0);
+  const o = ring.outlines.find((x) => x.style === "dotted") ?? ring.outlines[0];
+  if (!o) throw new Error("outline 없음");
+  const d = `${name}: outline ${o.style} ${o.width}px offset ${o.offset} ${o.color} 바깥 끝 ${fmt(o.rect)} / 기준 ${fmt(grow(around, RING_OUT))}`;
+  expect(o.style, `${d} 점선`).toBe("dotted");
+  expect(Math.abs(o.width - RING_WIDTH), `${d} 3px`).toBeLessThanOrEqual(0.01);
+  expect(Math.abs(o.offset - RING_OFFSET), `${d} 간격 2`).toBeLessThanOrEqual(0.01);
+  expect(o.color, `${d} --ink`).toBe(INK);
+  const want = grow(around, RING_OUT);
+  const exact = kind === "face" ? (["left", "top", "right", "bottom"] as const) : (["left", "right"] as const);
+  for (const k of exact) {
+    expect(Math.abs(o.rect[k] - want[k]), `${d} ${k}`).toBeLessThanOrEqual(TOL);
+  }
+  if (kind === "text") {
+    const up = around.top - o.rect.top;
+    const down = o.rect.bottom - around.bottom;
+    for (const [k, v] of [["위", up], ["아래", down]] as const) {
+      expect(v, `${d} ${k} 글자 바깥 ${v.toFixed(1)} ≥ 5`).toBeGreaterThanOrEqual(RING_OUT - TOL);
+      expect(v, `${d} ${k} 글자 바깥 ${v.toFixed(1)} ≤ 5 + ${TEXT_LINE_SLACK}`).toBeLessThanOrEqual(RING_OUT + TEXT_LINE_SLACK);
+    }
+  }
+  return o.rect;
+}
+
+/** 포커스 점선: "다음"은 보이는 면 둘레, "건너뛰기"는 글자 둘레. 점선이 다른 버튼의 글자와 겹치지 않는다((b)) */
+async function checkFocusRings(page: Page): Promise<void> {
+  const { next, skip } = await measureRow(page);
+  if (!next.painted) throw new Error("다음 면이 없다");
+  const nextRing = await expectRing(nextButton(page), next.painted, "다음");
+  expect(intersects(nextRing, skip.glyphs), `(b) 다음 포커스 점선 ${fmt(nextRing)}이 건너뛰기 글자 ${fmt(skip.glyphs)}에 닿는다`).toBe(false);
+  const skipRing = await expectRing(skipButton(page), skip.glyphs, "건너뛰기", "text");
+  expect(intersects(skipRing, next.glyphs), `(b) 건너뛰기 포커스 점선 ${fmt(skipRing)}이 다음 글자 ${fmt(next.glyphs)}에 닿는다`).toBe(false);
+  // 프로그램 포커스로 둘러보기가 끝나지 않았다
+  await expect(tour(page)).toBeVisible();
+}
+
+/** Tab 순서 = 화면 순서. 한 줄: 건너뛰기 → 다음, 두 줄: 다음 → 건너뛰기 */
+async function checkTabOrder(page: Page, browserName: string): Promise<void> {
+  const { next, skip } = await measureRow(page);
+  const rows = rowsOf(skip, next);
+  const skipFirst = await skipButton(page).evaluate(
+    (s, n) => Boolean(s.compareDocumentPosition(n as Node) & Node.DOCUMENT_POSITION_FOLLOWING),
+    await nextButton(page).elementHandle(),
+  );
+  expect(skipFirst, `문서 순서: ${rows === "one" ? "한 줄이면 건너뛰기 → 다음" : "두 줄이면 다음 → 건너뛰기"}`).toBe(rows === "one");
+  // 키보드로도 확인한다. WebKit은 Tab이 버튼에 닿지 않아(시스템 설정) Chromium에서만
+  if (browserName !== "chromium") return;
+  // 처음 포커스는 "다음"(02 접근성 2)
+  await expect(nextButton(page)).toBeFocused();
+  if (rows === "one") {
+    await page.keyboard.press("Shift+Tab");
+    await expect(skipButton(page), "한 줄: 다음에서 Shift+Tab이 건너뛰기로 간다").toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(nextButton(page), "한 줄: 건너뛰기에서 Tab이 다음으로 간다").toBeFocused();
+  } else {
+    await page.keyboard.press("Tab");
+    await expect(skipButton(page), "두 줄: 다음에서 Tab이 건너뛰기로 간다").toBeFocused();
+  }
+  await expect(tour(page), "말풍선 안에서 옮긴 포커스는 둘러보기를 끝내지 않는다").toBeVisible();
+}
+
+for (const size of [S320, S390, S1280]) {
+  test.describe(`tour bubble width and row rules ${size.id}`, () => {
+    test.use({ viewport: size.viewport });
+    test.beforeEach(() => {
+      test.skip(
+        test.info().project.name === "chromium-360",
+        "창 크기를 테스트가 정한다(chromium-390·webkit-390에서 돈다)",
+      );
+    });
+
+    test(`tree_bubble_width_follows_the_floor_148_and_cap_176_rule_${size.id}`, async ({ page }) => {
+      await enterBefore(page);
+      await expectTreeBubbleWidth(page, size.id);
+    });
+
+    test(`before_tree_bubble_buttons_keep_invariants_a_to_e_${size.id}`, async ({ page }) => {
+      await enterBefore(page);
+      const { next, skip } = await measureRow(page);
+      expectInvariants(skip, next, `공개 전 트리 ${size.id}`);
+      if (size.id === "320") {
+        expect(rowsOf(skip, next), "320: 안쪽 폭 88 < 116이라 두 줄").toBe("two");
+      } else {
+        expect(rowsOf(skip, next), `${size.id}: 한 줄`).toBe("one");
+      }
+    });
+
+    test(`before_person_bubble_buttons_keep_invariants_a_to_e_${size.id}`, async ({ page }) => {
+      await enterBefore(page);
+      await nextButton(page).click();
+      await expectBubble(page, BEFORE.personFront);
+      const { next, skip } = await measureRow(page);
+      expectInvariants(skip, next, `공개 전 사람 ${size.id}`);
+    });
+
+    test(`after_reveal_tree_bubble_buttons_keep_invariants_a_to_e_${size.id}`, async ({ page }) => {
+      await enterAfter(page);
+      const { next, skip } = await measureRow(page);
+      expectInvariants(skip, next, `공개 후 트리 ${size.id}`);
+    });
+
+    test(`focus_ring_is_a_3px_dotted_ink_outline_5px_outside_the_face_or_text_and_never_touches_the_other_label_${size.id}`, async ({
+      page,
+    }) => {
+      await enterBefore(page);
+      await checkFocusRings(page);
+    });
+
+    test(`tab_order_follows_screen_order_${size.id === "320" ? "next_then_skip_on_two_rows" : "skip_then_next_on_one_row"}_${size.id}`, async ({
+      page,
+      browserName,
+    }) => {
+      await enterBefore(page);
+      await checkTabOrder(page, browserName);
+    });
+  });
+}
+
+test.describe("tour bubble last button focus ring", () => {
+  test.use({ viewport: S390.viewport });
+  test("last_bubble_got_it_focus_ring_is_a_3px_dotted_ink_outline_5px_outside_its_face_390", async ({ page }) => {
+    test.skip(test.info().project.name === "chromium-360", "창 크기를 테스트가 정한다");
+    await enterBefore(page);
+    // 넘기기는 키보드로(02 접근성 3: Enter는 다음 말풍선). 마우스 누름 뒤에는 WebKit이 프로그램 포커스에 포커스 표시를 켜지 않는다
+    await expect(nextButton(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectBubble(page, BEFORE.personFront);
+    await expect(nextButton(page)).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expectBubble(page, BEFORE.chip);
+    const got = await settledOne(page, gotItButton(page));
+    if (!got.painted) throw new Error("알겠어요 면이 없다");
+    await expectRing(gotItButton(page), got.painted, "알겠어요");
+    expect(outside(got.painted, got.element), `알겠어요 면 ${fmt(got.painted)}이 요소 ${fmt(got.element)} 밖`).toEqual([]);
+  });
+});
+
+test.describe("tour bubble 360 floor", () => {
+  test.beforeEach(() => {
+    test.skip(test.info().project.name !== "chromium-360", "360 폭 프로젝트에서만");
+  });
+
+  test("tree_bubble_width_is_raised_to_the_floor_148_at_360", async ({ page }) => {
+    await enterBefore(page);
+    await expectTreeBubbleWidth(page, "360");
+  });
+
+  test("before_tree_bubble_buttons_keep_invariants_a_to_e_at_360_where_the_gap_is_exactly_the_minimum", async ({
+    page,
+  }) => {
+    // QA 1차 반려 자리: 360에서 "다음" 면이 "건너뛰기" 글자를 덮었다
+    await enterBefore(page);
+    const { next, skip } = await measureRow(page);
+    expectInvariants(skip, next, "공개 전 트리 360");
+    expect(rowsOf(skip, next), "360: 바닥 148이라 한 줄").toBe("one");
+  });
+
+  test("before_person_bubble_buttons_keep_invariants_a_to_e_at_360", async ({ page }) => {
+    await enterBefore(page);
+    await nextButton(page).click();
+    await expectBubble(page, BEFORE.personFront);
+    const { next, skip } = await measureRow(page);
+    expectInvariants(skip, next, "공개 전 사람 360");
+  });
+
+  test("after_reveal_tree_bubble_buttons_keep_invariants_a_to_e_at_360", async ({ page }) => {
+    await enterAfter(page);
+    const { next, skip } = await measureRow(page);
+    expectInvariants(skip, next, "공개 후 트리 360");
+  });
+
+  test("focus_ring_is_a_3px_dotted_ink_outline_5px_outside_the_face_or_text_and_never_touches_the_other_label_at_360", async ({
+    page,
+  }) => {
+    await enterBefore(page);
+    await checkFocusRings(page);
+  });
+
+  test("tab_order_follows_screen_order_skip_then_next_on_one_row_at_360", async ({ page, browserName }) => {
+    await enterBefore(page);
+    await checkTabOrder(page, browserName);
+  });
 });
