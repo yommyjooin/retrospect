@@ -255,7 +255,9 @@
 <style>
 	.yard {
 		position: fixed;
-		inset: 0;
+		inset: 0 auto;
+		left: var(--col-x);
+		width: var(--col-w);
 		height: 100dvh;
 		overflow: hidden;
 	}

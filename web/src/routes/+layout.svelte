@@ -17,4 +17,15 @@
 	});
 </script>
 
-{@render children()}
+<!-- 가운데 한 칸(system.md 10-1, #457). 창 기준 고정 요소는 이 칸에 갇히지 않고 --col-x·--col-w를 읽는다. -->
+<div class="col">
+	{@render children()}
+</div>
+
+<style>
+	.col {
+		width: var(--col-w);
+		min-height: 100dvh;
+		margin-inline: auto;
+	}
+</style>

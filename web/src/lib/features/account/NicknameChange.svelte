@@ -217,7 +217,7 @@
 	}
 </script>
 
-<main class="screen surface-paper">
+<main class="screen surface-paper paper-screen">
 	<BackHead label={m.change.closeAria} onclick={close} />
 	<ScreenHead title={m.change.title} {line} />
 	<form class="form" {onsubmit} novalidate aria-busy={loading}>

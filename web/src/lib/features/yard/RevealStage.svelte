@@ -26,6 +26,7 @@
 	import { PersonIcon, Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
 	import type { SeasonParticipant } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
+	import { columnWidth } from '#lib/ui/viewport.js';
 	import { messages } from './messages';
 	import OrnamentBall from './OrnamentBall.svelte';
 	import { seatOrder, standPick } from './ornaments';
@@ -75,7 +76,7 @@
 	type Who = SeasonParticipant & { orn: number; snow: number | null };
 	const model = untrack(() => {
 		const g0 = sceneGeom({
-			width: window.innerWidth,
+			width: columnWidth(window.innerWidth),
 			height: window.innerHeight,
 			dpr: window.devicePixelRatio || 1
 		});
@@ -185,7 +186,7 @@
 	}
 
 	// ----- 그림 -----
-	let bw = $state(typeof window === 'undefined' ? 390 : window.innerWidth);
+	let bw = $state(typeof window === 'undefined' ? 390 : columnWidth(window.innerWidth));
 	let bh = $state(typeof window === 'undefined' ? 844 : window.innerHeight);
 	const g: SceneGeom = $derived(
 		sceneGeom({ width: bw, height: bh, dpr: typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1 })
@@ -426,7 +427,9 @@
 <style>
 	.reveal {
 		position: fixed;
-		inset: 0;
+		inset: 0 auto;
+		left: var(--col-x);
+		width: var(--col-w);
 		z-index: 30;
 		height: 100dvh;
 		overflow: hidden;

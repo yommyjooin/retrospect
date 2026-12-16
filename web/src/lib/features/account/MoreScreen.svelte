@@ -175,7 +175,7 @@
 	}
 </script>
 
-<main class="screen surface-paper">
+<main class="screen surface-paper paper-screen">
 	<header class="head"><h1>{moreMessages.title}</h1></header>
 	<div class="body">
 		<p class="grp">{moreMessages.accountLabel}</p>

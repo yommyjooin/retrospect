@@ -113,7 +113,7 @@
 		display: flex;
 		flex-direction: column;
 		width: 100%;
-		max-width: 480px;
+		max-width: var(--col-w);
 		margin: 0 auto;
 		padding-bottom: var(--tab-h);
 		background: var(--bg);

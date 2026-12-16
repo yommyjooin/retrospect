@@ -292,6 +292,7 @@
 <main
 	class="screen"
 	class:surface-paper={view !== 'code'}
+	class:paper-screen={view !== 'code'}
 	class:surface-theme={view === 'code'}
 	bind:this={body}
 >

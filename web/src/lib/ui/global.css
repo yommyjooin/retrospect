@@ -49,6 +49,11 @@ body {
 	min-height: 100dvh;
 }
 
+/* 종이 화면은 칸 밖도 같은 종이로 이어 칠한다(system.md 10-1, 로그인과 같은 방식) */
+html:has(.paper-screen) {
+	background: var(--paper);
+}
+
 /* 움직임 줄이기(web-client-ui.md 5절). 장면 엔진은 matchMedia로 따로 검사한다. */
 @media (prefers-reduced-motion: reduce) {
 	*,
