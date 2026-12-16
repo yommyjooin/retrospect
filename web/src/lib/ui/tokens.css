@@ -58,15 +58,6 @@
 	--tab-h: 64px;
 	--btn-h: 56px;
 	--row-h: 56px;
-	/* 넓은 화면 가운데 한 칸(system.md 10-1, #457). 휴대폰(≤440)은 칸 = 창이라 모양이 그대로다.
-	   칸 안 흐름 요소는 width: 100%, 창 기준 position: fixed는 left: var(--col-x); width: var(--col-w). transform은 걸지 않는다(fixed가 갇힌다). */
-	--col-w: min(100vw, 440px);
-	--col-x: max(0px, calc((100vw - var(--col-w)) / 2));
-}
-@media (min-width: 900px) {
-	:root {
-		--col-w: 480px;
-	}
 }
 
 /* 색 테마(web-client-ui.md 1-3). 기본은 남색(app.html의 <html class="theme-night">). 시즌 화면 맨 바깥이 바꾼다. */
