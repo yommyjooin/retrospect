@@ -394,6 +394,30 @@ async def test_the_answer_owner_can_comment_on_their_own_private_answer_and_only
     assert len(await comment_rows(auth_db, w.a1)) == 1
 
 
+def test_a_comment_on_your_own_private_answer_reaches_others_after_sharing_again(
+    capi: CommentApi, w: CommentWorld
+) -> None:
+    w.open()
+    before = capi.write(w.b, w.a1, "나만 보기 전")
+    capi.clock.advance(timedelta(seconds=1))
+    capi.set_private(w.a, w.a1, True)
+    own = capi.write(w.a, w.a1, "나만 보는 동안 내가")
+    capi.clock.advance(timedelta(seconds=1))
+    for p in (w.b, w.c, w.owner):
+        got = capi.get_comments(p.token, w.a1)
+        assert_error(got, 404, "not_found")
+        assert "나만 보는 동안 내가" not in got.text
+    capi.set_private(w.a, w.a1, False)
+    for p in (w.b, w.c, w.owner):
+        items = capi.comments_ok(p, w.a1)
+        assert [i["id"] for i in items] == [own["id"], before["id"]], p.nickname
+        assert all(i["is_hidden"] is None for i in items)
+        assert items[0]["is_mine"] is False
+        assert items[0]["author_nickname"] == w.a.nickname
+    owner_view = [(i["id"], i["is_hidden"]) for i in capi.comments_ok(w.a, w.a1)]
+    assert owner_view == [(own["id"], False), (before["id"], False)]
+
+
 async def test_own_private_answer_passes_step_7_so_a_bad_body_is_400(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
