@@ -67,6 +67,12 @@
 		/** #458: 이미 남긴 답이 있어 못 남겼다. 띠 + "남긴 답 보기" */
 		already?: boolean;
 		onseeexisting?: () => void;
+		/** 내 답 읽기 × 임시 저장된 글이 있다(#458 Q3-458b): 글 칸 아래 임시 저장 줄 */
+		temp?: boolean;
+		ontempload?: () => void;
+		ontempdelete?: () => void;
+		/** 불러온 고치기(#458): 고치던 글 저장분에 불러옴 표시를 함께 적는다(새로고침 뒤에도 남기기가 확인 시트를 거친다) */
+		loaded?: boolean;
 	};
 
 	let {
@@ -92,7 +98,11 @@
 		onbody,
 		refocus = 0,
 		already = false,
-		onseeexisting
+		onseeexisting,
+		temp = false,
+		ontempload,
+		ontempdelete,
+		loaded = false
 	}: Props = $props();
 
 	/** 글을 바꿀 수 없다: 닫힌 시즌 또는 내 답 읽기 */
@@ -127,12 +137,16 @@
 	$effect(() => {
 		if (refocus === seenRefocus) return;
 		seenRefocus = refocus;
-		if (readOnly) return;
 		// 시트가 사라지며 연 요소(닫기 ×)로 돌려준 포커스를 바로 입력칸으로 가져온다. 한 틱 뒤에 다시 한 번(WebKit은 돌려주는 시점이 늦다)
-		area?.focus();
+		// 읽기 모양(임시 저장된 글을 지운 뒤)은 닫기 ×로
+		const target = () => (readOnly ? closeBtn : area);
+		target()?.focus();
 		void tick().then(() => {
-			if (document.activeElement !== area) area?.focus();
+			if (document.activeElement !== target()) target()?.focus();
 		});
+		// 눌렀던 버튼이 사라진 시트(지우기 확인 등)는 기록을 돌아간 뒤에 닫힌다: 닫힌 뒤에도 한 번 더 맞춘다
+		if (readOnly)
+			for (const ms of [60, 200]) setTimeout(() => document.activeElement !== target() && target()?.focus(), ms);
 	});
 
 	// 읽기 ↔ 고치기: 입력칸 글을 여는 쪽이 준 글로 다시 채운다(그만 고치기 뒤 서버 본문, [고치기] 때 서버 본문)
@@ -204,7 +218,8 @@
 				body: next,
 				ownerUserId: auth.userId,
 				baseAnswerId,
-				edit: editFromRead
+				edit: editFromRead,
+				loaded: editFromRead && loaded
 			})
 		);
 	}
@@ -285,6 +300,21 @@
 		></textarea>
 		{#if body === '' && !readOnly}<p class="hint" aria-hidden="true">{messages.paperHint}</p>{/if}
 	</div>
+	{#if reading && temp && !closed}
+		<!-- 임시 저장 줄(#458, 시안 7절): 글 본문은 줄에 없다. 남은 날 수·글자 수·날짜·경고색 없음 -->
+		<div class="tmp" role="region" aria-label={messages.tempRegion}>
+			<p class="tt">{messages.tempTitle}</p>
+			<div class="tb">
+				<button type="button" class="tload" aria-label={messages.tempLoadLabel} onclick={ontempload}
+					>{messages.tempLoad}</button
+				>
+				<button type="button" class="tlink tdel" aria-label={messages.tempDeleteLabel} onclick={ontempdelete}
+					>{messages.tempDelete}</button
+				>
+			</div>
+			<p class="tn">{messages.tempNote}</p>
+		</div>
+	{/if}
 	<p class="sr-only" aria-live="polite">{editFromRead && !reading ? messages.editingNow : ''}</p>
 	{#if mode === 'private'}
 		<div class="toolbar">
@@ -395,6 +425,42 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		cursor: pointer;
+	}
+	/* 임시 저장 줄(#458, 시안 7절): 입력칸 밖, 글 칸 바로 아래. 종이2 바탕, 위 2px 잉크 선. 강조색 없음 */
+	.tmp {
+		padding: 10px var(--pad) 8px;
+		background: var(--paper2);
+		border-top: 2px solid var(--ink);
+		color: var(--ink);
+	}
+	.tt {
+		font: var(--t-row);
+	}
+	.tb {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		margin-top: 4px;
+	}
+	.tload {
+		min-height: 48px;
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		background: var(--paper);
+		color: var(--ink);
+		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.tdel {
+		min-width: 48px;
+		min-height: 48px;
+		padding: 0 12px;
+		color: var(--link);
+	}
+	.tn {
+		font: var(--t-meta);
+		color: var(--tx-meta);
 	}
 	.sr-only {
 		position: absolute;

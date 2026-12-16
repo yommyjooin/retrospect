@@ -12,7 +12,15 @@ export type DraftEdit = DraftAt & {
 	body: string;
 	ownerUserId: string | null;
 	baseAnswerId: string | null;
+	/** 불러온 고치기(#458): [불러와 고치기]로 연 고치기의 글 */
+	loaded?: boolean;
 };
+
+/** 마지막으로 고친 때부터 30일이 지났다(깨진 날짜도 지난 것으로 본다) */
+export function draftExpired(d: Draft, now = Date.now()): boolean {
+	const at = Date.parse(d.updatedAt);
+	return Number.isNaN(at) || now - at > DRAFT_MAX_AGE_MS;
+}
 
 export interface DraftStore {
 	/** 글이 바뀔 때마다 부른다. 0.5초 뒤 저장한다. */
@@ -25,6 +33,11 @@ export interface DraftStore {
 	discard(at: DraftAt): Promise<void>;
 	/** 로그아웃·계정 삭제: draft:*와 iconDraft를 모두 지운다. seen:*는 남긴다. */
 	clearAll(): Promise<void>;
+	/**
+	 * 그 글에 이 계정을 붙인다(#458: 로그인 전에 쓴 글이 409로 임시 저장된 글이 될 때). 고친 때는 그대로라 30일을 다시 세지 않는다.
+	 * 글이 없으면 아무것도 하지 않는다
+	 */
+	adopt(at: DraftAt, userId: string): Promise<void>;
 	/** 로그인 성공: 주인이 null도 아니고 이 계정도 아닌 글을 지운다. */
 	onLogin(userId: string): Promise<void>;
 	/** 앱 시작 때: 30일 넘게 고치지 않은 글을 지운다. */
@@ -93,7 +106,8 @@ export function createDraftStore(deps: {
 				body: e.body,
 				updatedAt: new Date().toISOString(),
 				ownerUserId: e.ownerUserId,
-				baseAnswerId: e.baseAnswerId
+				baseAnswerId: e.baseAnswerId,
+				...(e.loaded ? { loaded: true } : {})
 			});
 			const t = timers.get(key);
 			if (t !== undefined) clearTimeout(t);
@@ -123,6 +137,26 @@ export function createDraftStore(deps: {
 			const keys = (await storage.keys('draft:')) as DraftKey[];
 			await Promise.all([...keys.map((k) => removeQuietly(k)), removeQuietly('iconDraft')]);
 		},
+		async adopt(at, userId) {
+			const key = keyOf(at);
+			const mem = memory.get(key);
+			let d: Draft | null = mem ?? null;
+			if (d === null) {
+				try {
+					d = await storage.get(key);
+				} catch {
+					d = null;
+				}
+			}
+			if (d === null || d.ownerUserId === userId) return;
+			const next: Draft = { ...d, ownerUserId: userId };
+			if (mem) memory.set(key, next);
+			try {
+				await storage.set(key, next);
+			} catch {
+				// 저장 공간 없음 등. 메모리의 글로 계속한다.
+			}
+		},
 		async onLogin(userId) {
 			const foreign = (d: Draft | null) => d !== null && d.ownerUserId !== null && d.ownerUserId !== userId;
 			for (const [k, d] of [...memory]) if (foreign(d)) forget(k);
@@ -130,11 +164,7 @@ export function createDraftStore(deps: {
 		},
 		async purgeExpired() {
 			const now = Date.now();
-			const old = (d: Draft | null) => {
-				if (d === null) return false;
-				const at = Date.parse(d.updatedAt);
-				return Number.isNaN(at) || now - at > DRAFT_MAX_AGE_MS;
-			};
+			const old = (d: Draft | null) => d !== null && draftExpired(d, now);
 			for (const [k, d] of await storedDrafts()) {
 				if (old(d) && !memory.has(k)) await removeQuietly(k);
 			}

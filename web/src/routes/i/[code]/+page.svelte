@@ -33,7 +33,11 @@
 		AnswerFlip,
 		answerMessages,
 		doneNotice,
+		draftExpired,
+		isBlankAnswer,
 		DiscardSheet,
+		ReplaceSheet,
+		DeleteTempSheet,
 		drafts,
 		loadSeasonAnswers,
 		ReadSheet,
@@ -507,6 +511,10 @@
 		view: WriterView;
 		/** 고치기를 연 때의 글(서버 본문). 바뀐 글인지 비교하는 기준 */
 		base: string;
+		/** 임시 저장된 글이 있다(#458): 이 질문에 내 답이 있고 그 질문의 새 답 쓰던 글이 남아 있다. 닫힌 시즌에는 보이지 않는다 */
+		temp: boolean;
+		/** 불러온 고치기(#458 Q3-458b): [불러와 고치기]로 연 고치기. 본문을 보내는 모든 누름이 바꿔 남기기 확인 시트를 거친다 */
+		loaded: boolean;
 	};
 	let writer = $state<WriterInit | null>(null);
 	let failedBand = $state(false);
@@ -556,15 +564,23 @@
 		const store = await drafts();
 		if (own === null || view === 'new') {
 			const draft = closed ? null : await store.load({ code, questionId });
-			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '' };
+			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '', temp: false, loaded: false };
+		}
+		// 임시 저장된 글(#458): 새 답 쓰던 글 칸의 글. 30일이 지났으면 지운다(마지막으로 고친 때부터, 03 "지워지는 때")
+		let temp = false;
+		if (!closed) {
+			const t = await store.load({ code, questionId });
+			if (t !== null && draftExpired(t)) await store.discard({ code, questionId });
+			else temp = t !== null && !isBlankAnswer(t.body);
 		}
 		if (closed || view === 'read') {
 			if (!closed) await store.discard({ code, questionId, edit: true });
-			return { question, body: own.body, mine: own, mode, view: 'read', base: own.body };
+			return { question, body: own.body, mine: own, mode, view: 'read', base: own.body, temp, loaded: false };
 		}
 		const draft = await store.load({ code, questionId, edit: true });
-		const body = draft !== null && draft.baseAnswerId === own.id ? draft.body : own.body;
-		return { question, body, mine: own, mode, view: 'edit', base: own.body };
+		const mine = draft !== null && draft.baseAnswerId === own.id;
+		const body = mine ? draft.body : own.body;
+		return { question, body, mine: own, mode, view: 'edit', base: own.body, temp, loaded: mine && draft.loaded === true };
 	}
 
 	/** 준비한 글쓰기를 화면에 올린다. 고치기면 바뀐 글 비교 기준을 잡는다 */
@@ -595,10 +611,84 @@
 		if (!writer?.mine || writer.view !== 'read' || season?.closed) return;
 		const own = writer.mine;
 		pendingNav = true; // page.state는 한 틱 늦게 바뀐다: 그 사이 어긋남을 모양 맞추기로 오해하지 않게
-		writer = { ...writer, view: 'edit', body: own.body, base: own.body };
+		writer = { ...writer, view: 'edit', body: own.body, base: own.body, loaded: false };
 		editBase = own.body;
 		editText = own.body;
 		void keepState({ ...page.state, writer: writerState(writer.question.id, 'edit') });
+	}
+
+	/**
+	 * 임시 저장 줄의 [불러와 고치기](#458 Q3-458b): 임시 저장된 글로 채운 고치기를 연다(불러온 고치기). 서버에 아무것도 보내지 않는다.
+	 * 고치던 글 저장분을 바로 만들어 불러옴 표시를 함께 적는다(새로고침 뒤에도 남기기가 확인 시트를 거친다). 임시 저장된 글 자체는 그대로 둔다
+	 */
+	async function loadTemp() {
+		if (!writer?.mine || writer.view !== 'read' || !writer.temp || !season || season.closed) return;
+		const own = writer.mine;
+		const qid = writer.question.id;
+		const store = await drafts();
+		const t = await store.load({ code: season.code, questionId: qid });
+		if (t === null || isBlankAnswer(t.body) || writer?.question.id !== qid || writer.view !== 'read') return;
+		pendingNav = true;
+		writer = { ...writer, view: 'edit', body: t.body, base: own.body, loaded: true };
+		editBase = own.body;
+		editText = t.body;
+		store.edit({ code: season.code, questionId: qid, body: t.body, ownerUserId: auth.userId, baseAnswerId: own.id, edit: true, loaded: true });
+		void store.flush();
+		void keepState({ ...page.state, writer: writerState(qid, 'edit') });
+	}
+
+	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
+	function askDeleteTemp() {
+		void pushState('', { ...page.state, confirm: 'deleteTemp' });
+	}
+
+	async function deleteTemp() {
+		if (!writer || !season) return;
+		const qid = writer.question.id;
+		await (await drafts()).discard({ code: season.code, questionId: qid });
+		if (writer?.question.id === qid) writer = { ...writer, temp: false };
+		history.back();
+		// 눌렀던 [지우기]가 사라졌다: 포커스를 읽기 모양의 닫기 ×로(Sheet가 돌려줄 자리가 없다)
+		refocus = ++refocusCount;
+	}
+
+	// --- 바꿔 남기기 확인 시트(#458 Q3-458b, 03): 불러온 고치기에서 본문을 보내기 전에 한 번 묻는다 ---
+	type ReplaceNext = { kind: 'act'; action: AnswerAction } | { kind: 'private' };
+	let replaceNext = $state<ReplaceNext | null>(null);
+
+	function askReplace(next: ReplaceNext) {
+		if (busy) return;
+		replaceNext = next;
+		// 새로고침 뒤에도 불러온 고치기가 다시 열리도록 이 기록도 남긴다. 시트는 다시 열지 않는다(아래 시작 때 확인)
+		void keepState({ ...page.state, confirm: 'replace' });
+	}
+
+	/** 시트 "남기기"·"저장": 보낸다. 나만 보기는 이어서 나만 보기 확인 시트(기록 하나를 바꿔 끼운다, 뒤로 가기는 고치기까지) */
+	function confirmReplace() {
+		const next = replaceNext;
+		if (!next || busy) return;
+		if (next.kind === 'act') void act(next.action);
+		else void replaceState('', { ...page.state, confirm: 'private' });
+	}
+
+	/** 머리 버튼(남기기·저장): 불러온 고치기는 먼저 묻는다 */
+	function pressHead(body: string) {
+		const action = headAction(body);
+		if (!action) return;
+		if (writer?.view === 'edit' && writer.loaded) askReplace({ kind: 'act', action });
+		else void act(action);
+	}
+
+	/** 나만 보는 답의 "다시 남기기" */
+	function pressLeaveAgain(body: string) {
+		if (!writer?.mine) return;
+		const action: AnswerAction =
+			// 내 답 읽기의 다시 남기기는 서버 본문 그대로라 본문 없이 보낸다(#479)
+			writer.view === 'read'
+				? { kind: 'leave_again', answerId: writer.mine.id }
+				: { kind: 'leave_again', answerId: writer.mine.id, body };
+		if (writer.view === 'edit' && writer.loaded) askReplace({ kind: 'act', action });
+		else void act(action);
 	}
 
 	const discardEditDraft = async (questionId: string) =>
@@ -612,7 +702,7 @@
 		void discardEditDraft(writer.question.id);
 		pendingNav = true;
 		forgetOnArrival = pops === 2;
-		writer = { ...writer, view: 'read', body: own.body, base: own.body };
+		writer = { ...writer, view: 'read', body: own.body, base: own.body, loaded: false };
 		history.go(-pops);
 	}
 
@@ -693,11 +783,24 @@
 	});
 
 	// 확인 시트가 닫히면(계속 고치기·닫기 ×·Esc·뒤로) 입력칸으로 포커스(#479)
+	// 바꿔 남기기 확인 시트(#458)도 같다. 나만 보기 확인 시트로 바꿔 끼우는 동안은 돌리지 않는다
 	let hadDiscard = false;
 	$effect(() => {
-		const now = page.state.confirm === 'discard';
-		if (hadDiscard && !now) refocus = ++refocusCount;
+		const c = page.state.confirm;
+		const now = c === 'discard' || c === 'replace';
+		if (hadDiscard && !now && c !== 'private') refocus = ++refocusCount;
 		hadDiscard = now;
+	});
+
+	// 바꿔 남기기 확인 시트가 열린 채 새로고침: 시트는 닫힌 채 불러온 고치기로 다시 연다(03 경계). 아무것도 보내지 않았다.
+	// 그 기록 바로 아래가 불러온 고치기 기록이라 한 칸 돌아간다
+	let startChecked = false;
+	$effect(() => {
+		if (view !== 'yard' || startChecked) return;
+		startChecked = true;
+		untrack(() => {
+			if (page.state.confirm === 'replace' && replaceNext === null) history.back();
+		});
 	});
 
 	const writerOpen = $derived(
@@ -802,6 +905,11 @@
 			notice(answerMessages.lastVisible);
 			return;
 		}
+		// 불러온 고치기는 나만 보기 확인 시트 앞에 바꿔 남기기 확인 시트를 거친다(#458 planner 판단: 두 시트를 차례로)
+		if (writer?.view === 'edit' && writer.loaded) {
+			askReplace({ kind: 'private' });
+			return;
+		}
 		void pushState('', { ...page.state, confirm: 'private' });
 	}
 
@@ -819,8 +927,12 @@
 			revealAfterLeave = false;
 			// 저장분 정리(#479 03 "글쓰기 모양별 저장"): 고치기는 고치던 글만 지운다. 새 답 쓰던 글은 덮지도 지우지도 않는다. 내 답 읽기의 나만 보기·다시 남기기는 건드리지 않는다
 			const store = await drafts();
-			if (writer.view === 'edit') await store.discard({ code: season.code, questionId: writer.question.id, edit: true });
-			else if (action.kind === 'leave') await store.discard({ code: season.code, questionId: writer.question.id });
+			if (writer.view === 'edit') {
+				await store.discard({ code: season.code, questionId: writer.question.id, edit: true });
+				// 불러온 고치기가 남기면 그 글(임시 저장된 글)은 이제 남긴 답이다. 그냥 [고치기]는 임시 저장된 글을 건드리지 않는다(#458)
+				if (writer.loaded) await store.discard({ code: season.code, questionId: writer.question.id });
+			} else if (action.kind === 'leave') await store.discard({ code: season.code, questionId: writer.question.id });
+			replaceNext = null;
 			editBase = null;
 			myAnswers = upsertAnswer(myAnswers, res.answer);
 			backToYard();
@@ -870,6 +982,8 @@
 			if (page.state.login || page.state.confirm) history.back();
 			failedBand = false;
 			alreadyBand = true;
+			// 쓴 글은 이때부터 임시 저장된 글이다: 그 글에 이 계정을 붙인다(Q3-170b 이유 ①). 고친 때는 그대로라 30일을 다시 세지 않는다
+			if (auth.userId !== null) await (await drafts()).adopt({ code: season.code, questionId: writer.question.id }, auth.userId);
 			await refreshViewer(season.code, true);
 			return;
 		}
@@ -1158,6 +1272,10 @@
 				failed={failedBand}
 				already={alreadyBand}
 				onseeexisting={() => void seeExisting()}
+				temp={writer.temp}
+				loaded={writer.loaded}
+				ontempload={() => void loadTemp()}
+				ontempdelete={askDeleteTemp}
 				{busy}
 				reading={writer.view === 'read'}
 				editFromRead={writer.view === 'edit'}
@@ -1165,17 +1283,9 @@
 				onbody={(body: string) => (editText = body)}
 				{refocus}
 				onclose={closeWriter}
-				onhang={(body: string) => void act(headAction(body))}
+				onhang={pressHead}
 				onprivate={openPrivate}
-				onleaveagain={(body: string) =>
-					void act(
-						writer?.mine
-							? // 내 답 읽기의 다시 남기기는 서버 본문 그대로라 본문 없이 보낸다(#479)
-								writer.view === 'read'
-								? { kind: 'leave_again', answerId: writer.mine.id }
-								: { kind: 'leave_again', answerId: writer.mine.id, body }
-							: null
-					)}
+				onleaveagain={pressLeaveAgain}
 				onnotice={notice}
 				noSwitch={solo}
 				{revealed}
@@ -1186,13 +1296,14 @@
 	{#if page.state.confirm === 'private' && writerOpen && writer?.mine}
 		{@const target = writer.mine}
 		{@const editing = writer.view === 'edit'}
+		{@const loadedEdit = writer.loaded}
 		<PrivateSheet
 			{busy}
 			{revealed}
 			onconfirm={() =>
 				void act(
 					// 바뀐 글이 있는 고치기는 고친 글과 함께 한 요청으로(Q3-12 B, C-479d). 읽기·바뀐 글 없음은 본문 없이
-					editing && editDirty()
+					editing && (editDirty() || loadedEdit)
 						? { kind: 'make_private', answerId: target.id, body: editText }
 						: { kind: 'make_private', answerId: target.id }
 				)}
@@ -1201,6 +1312,17 @@
 	{/if}
 	{#if page.state.confirm === 'discard' && writerOpen && writer?.view === 'edit'}
 		<DiscardSheet onstop={stopEditing} onkeep={() => history.back()} />
+	{/if}
+	{#if page.state.confirm === 'replace' && writerOpen && writer?.view === 'edit' && replaceNext}
+		<ReplaceSheet
+			privateAnswer={replaceNext.kind === 'act' && replaceNext.action.kind === 'save_private'}
+			{busy}
+			onconfirm={confirmReplace}
+			onkeep={() => history.back()}
+		/>
+	{/if}
+	{#if page.state.confirm === 'deleteTemp' && writerOpen && writer?.view === 'read'}
+		<DeleteTempSheet ondelete={() => void deleteTemp()} onkeep={() => history.back()} />
 	{/if}
 	{#if page.state.login && (writerOpen || page.state.login.purpose === 'login')}
 		<LoginSheet
