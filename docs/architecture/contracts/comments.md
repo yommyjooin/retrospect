@@ -144,7 +144,14 @@
 ## 공개 이름
 
 - `app.features.comments` 기능 폴더(`server-foundation.md` "기능 폴더"). 라우터는 `create_app`에 붙인다.
-- `app.features.comments.rules`: 위 "판정" 함수들. 이름은 설계 메모에서 정하고 이 절에 적는다.
+- `app.features.comments.rules` (위 "판정"):
+  - `can_open_answer(*, is_mine: bool, is_private: bool, question_visible: bool) -> bool`: `question_visible and (is_mine or not is_private)`.
+  - `comment_served(*, can_open: bool, is_hidden: bool, viewer_is_answer_owner: bool, viewer_is_author: bool) -> bool`: `can_open and (not is_hidden or viewer_is_answer_owner or viewer_is_author)`.
+  - 함수마다 DB 없는 테스트로 모든 인자 조합을 확인한다.
+- `app.features.comments.service`: `list_comments`, `create_comment`, `delete_comment`, `set_comment_hidden`. 라우터 `comments_router`. 모델 `app.db.models.Comment`.
+- `app.features.answers`가 새로 내보내는 것: `locked_season_of_answer(session, answer_id, viewer_id)` — 그 답의 시즌 행을 answers `PATCH`와 같은 잠금(`FOR KEY SHARE`)으로 읽고, 같은 문장에서 보는 계정의 참여 여부를 읽는다. 참여 판정 SQL을 comments에 다시 쓰지 않기 위해서다(한 벌만 둔다).
+- `app.core.locks.RETC`: 같은 계정 × 같은 답의 한마디 상한을 직렬화하는 advisory 잠금 네임스페이스(키는 계정 id와 답 id).
+- import-linter 층: `accounts → comments → answers → seasons → auth`.
 - 그 밖의 이름은 `_`로 시작한다.
 
 ## 성능과 동시성
