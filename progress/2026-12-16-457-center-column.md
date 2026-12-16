@@ -2,6 +2,17 @@
 
 브랜치 `feat/457-center-column`(origin/main 9f01431에서). 대표 요청(12-16, 원문): "웹 ui는 전체적으로 반응형이 아니라 가운데에만 고정되어 있는 형태로 되면 좋을텐데.. 로그인화면처럼."
 
+## QA 1차 (통과)
+
+- qa-reviewer, HEAD b0178e0. 반려 사유 없음. `features.json` `web-center-column`의 `passes`를 `true`로 바꿨다(QA 판단).
+- 검사: lint 0, svelte-check 0, vitest 818개 통과, center-column chromium-390·webkit-390 98개 통과. 휴대폰 회귀(chromium-360·390, 16폴더) 3122개 통과, 2개 건너뜀, 0개 실패. `git diff 6319485 -- web/tests/acceptance/`는 비어 있다.
+- 뮤테이션: M1·M1b(900 경계), M2(440 값), M4(가림막을 칸 기준으로), M5(루트 칸 지우기)는 잡혔다.
+- 살아남은 뮤턴트: M3(`columnWidth()`가 창 너비를 돌려줌), M6(AnswerFlip `inset: 0`), M7(PaperWriter `inset: 0`), M8(BottomAction). 직접 잰 값과 스크린샷으로는 칸 안이다. 테스트 빈칸은 후속 #467에 있다.
+- 직접 본 화면: 1280에서 13장, 768에서 3장(`~/.claude/jobs/84399d2e/tmp/qa/shots/`). 시즌 만들기의 아래 버튼도 칸 안이다.
+- 후속
+  - #467: 테스트 빈칸, `columnWidth` 주석의 tokens.css를 global.css로.
+  - #468: 칸 식 `100vw`와 스크롤 막대. Windows에서 고정 요소가 약 7.5px 어긋날 수 있다. 재현하지 못했다.
+
 ## 한 일
 
 - PM: `features.json`에 `web-center-column` 추가(5fb26d5, `passes: false`).
@@ -39,7 +50,8 @@
 
 ## 남은 일
 
-- QA(qa-reviewer).
+- 대표 답: Q-457a, Q-457b(이슈 #457).
+- 머지: 대표 승인 뒤 PM이 한다.
 - 테스트의 한계: RevealStage가 연출을 열 때 창 너비로 한 번 정하는 값은 테스트가 잡지 못한다(center-column README "한계").
 - `columnWidth()`(JS)와 `--col-w`(CSS)는 같은 식을 두 곳에 쓴다. 식을 바꾸면 두 곳을 함께 고친다.
 - 제안(planner): `docs/design/flows/00-common-states.md`에 "넓은 화면은 system.md 10-1을 따른다" 한 줄.
