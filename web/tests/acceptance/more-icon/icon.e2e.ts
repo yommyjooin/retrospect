@@ -1,21 +1,23 @@
 // 더보기의 내 사람 아이콘(#465, #487이 모양을 덮음).
-// 명세: docs/design/flows/12-more.md "더보기 프로필과 얼굴 바꾸기"(12-16 대표 #483 ② + 연필 배지 ㉠이 "닉네임 줄의 내 사람 아이콘"의 모양을 덮었다:
-// 닉네임 줄 왼쪽 아이콘 → 맨 위 큰 얼굴, 얼굴을 누르면 얼굴 바꾸기), "닉네임 줄의 내 사람 아이콘" 조건 표 중 여전히 맞는 줄(짓기 전 아이콘 없음,
-// 닉네임을 바꿔도 아이콘 그대로), 요구사항 person-icon-nickname.md D, answers 계약 GET /me/profile의 icon(닉네임이 없으면 null).
-// 가짜 API: ../nickname-change/fake-api.ts(GET /me/profile = {nickname, icon, nickname_changeable_at}, 기본 아이콘 testIcon(3)).
+// 명세: docs/design/flows/12-more.md "더보기 프로필과 프로필 수정"(12-16 대표 #483 ② + 연필 배지 ㉠, 12-17 프로필 수정 한 화면이
+// "닉네임 줄의 내 사람 아이콘"의 모양을 덮었다: 닉네임 줄 왼쪽 아이콘 → 맨 위 큰 얼굴, 덩어리를 누르면 프로필 수정), "닉네임 줄의 내 사람 아이콘"
+// 조건 표 중 여전히 맞는 줄(짓기 전 아이콘 없음, 닉네임을 바꿔도 아이콘 그대로), 요구사항 person-icon-nickname.md D, answers 계약 GET /me/profile의 icon.
+// 가짜 API: ../nickname-change/fake-api.ts(GET /me/profile = {nickname, icon, nickname_changeable, icon_changeable}, 기본 아이콘 testIcon(3)).
 // 큰 얼굴 찾기는 ../face-change/helpers.ts의 markBigFace(화면 위쪽 절반의 80px 이상 그림 요소 하나)를 쓴다.
-// 얼굴 링크 이름·aria-hidden·누르는 곳 나누기는 ../face-change/profile.e2e.ts가 본다(README "옮긴 테스트").
+// 덩어리 링크 이름·aria-hidden은 ../face-change/profile.e2e.ts가 본다(README "옮긴 테스트").
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { bigFace, markBigFace } from "../face-change/helpers";
-import { ME, installApi, testIcon } from "../nickname-change/fake-api";
 import {
-  COPY,
-  MORE_PATH,
-  changeAndSeeToast,
-  changeTitle,
-  nicknameRow,
-  openMore,
-} from "../nickname-change/helpers";
+  backButton,
+  bigFace,
+  COPY as PROFILE_COPY,
+  markBigFace,
+  profileLink,
+  sendNickname,
+  statusWith,
+  waitProfileReady,
+} from "../face-change/helpers";
+import { ME, installApi, testIcon } from "../nickname-change/fake-api";
+import { COPY, MORE_PATH, nicknameRow } from "../nickname-change/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -104,7 +106,8 @@ test("more_has_no_redraw_or_decorate_control_for_the_icon", async ({
 test("person_without_a_nickname_has_no_icon_or_stand_in_picture_in_the_row", async ({
   page,
 }) => {
-  await openMore(page, { nickname: null });
+  await installApi(page, { nickname: null });
+  await page.goto(MORE_PATH);
   const row = nicknameRow(page);
   await expect(row).toContainText(COPY.rowUnset);
   await expect(row).toHaveAccessibleName(COPY.rowAriaUnset);
@@ -119,10 +122,15 @@ test("changing_the_nickname_keeps_the_same_icon", async ({ page }) => {
   await openMoreWithIcon(page);
   await expect.poll(() => markBigFace(page)).toBe(1);
   const before = await bigFace(page).screenshot({ animations: "disabled" });
-  await nicknameRow(page).click();
-  await expect(changeTitle(page)).toBeVisible();
-  await changeAndSeeToast(page, "보리");
-  await expect(nicknameRow(page)).toContainText("보리");
+  await profileLink(page, ME).click();
+  await waitProfileReady(page);
+  await sendNickname(page, "보리");
+  await expect(
+    statusWith(page, PROFILE_COPY.toastNicknameChanged),
+  ).toBeVisible();
+  // 얼굴은 아직 고칠 수 있어 화면에 머문다. 머리 ←로 더보기
+  await backButton(page).click();
+  await expect(profileLink(page, "보리")).toBeVisible();
   await expect.poll(() => markBigFace(page)).toBe(1);
   const after = await bigFace(page).screenshot({ animations: "disabled" });
   expect(

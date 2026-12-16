@@ -531,7 +531,8 @@ export class FakeApi {
               body: {
                 nickname: this.nickname,
                 icon: this.nickname === null ? null : SAVED_ICON,
-                nickname_changeable_at: null,
+                nickname_changeable: this.nickname !== null,
+                icon_changeable: this.nickname !== null,
               },
             }
           : this.unauthorized();
