@@ -42,7 +42,7 @@ const paper = (p: Page) => p.locator('textarea');
 const retryButton = (p: Page) => questionSheet(p).getByRole('button', { name: RETRY, exact: true });
 const failedLine = (p: Page) => questionSheet(p).getByText(FAILED_LINE, { exact: true });
 const anyWriteRow = (p: Page) => questionSheet(p).getByRole('button', { name: /, 쓰기$/ });
-const row = (p: Page, text: string, chip: '쓰기' | '내 답 고치기') =>
+const row = (p: Page, text: string, chip: '쓰기' | '내 답 보기') =>
 	questionSheet(p).getByRole('button', { name: `${text}, ${chip}`, exact: true });
 /** 마당 머리 ←(flows 2 "마당 구성", ../flow-02/helpers.ts backButton) */
 const yardBack = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
@@ -165,7 +165,7 @@ async function openSoloSheet(page: Page, code: string): Promise<void> {
 
 /** B 시즌 질문 시트가 B의 값으로 그려졌다: B 둘째 질문에 내 답, 첫 질문은 쓰기, A의 질문·실패 줄 없음 */
 async function expectSheetOfB(page: Page): Promise<void> {
-	await expect(row(page, QUESTIONS_B[1]!.text, '내 답 고치기')).toBeVisible();
+	await expect(row(page, QUESTIONS_B[1]!.text, '내 답 보기')).toBeVisible();
 	await expect(row(page, QUESTIONS_B[0]!.text, '쓰기')).toBeVisible();
 	await expect(failedLine(page)).toHaveCount(0);
 	for (const x of QUESTIONS_A) await expect(questionSheet(page).getByText(x.text)).toHaveCount(0);
@@ -269,7 +269,9 @@ test.describe('solo season owner retry after the summary failed (#447)', () => {
 		await expect.poll(() => pathOf(page)).toBe(`/i/${CODE_B}`);
 		await expectSheetOfB(page);
 		// B의 내 답을 열면 B의 본문이다(A의 답이 섞이지 않는다)
-		await row(page, QUESTIONS_B[1]!.text, '내 답 고치기').click();
+		// #479: "내 답"은 내 답 읽기를 연다. [고치기]를 누르면 입력칸이 B의 본문이다
+		await row(page, QUESTIONS_B[1]!.text, '내 답 보기').click();
+		await page.getByRole('button', { name: '고치기', exact: true }).click();
 		await expect(paper(page)).toHaveValue(MINE_B);
 	});
 
@@ -286,7 +288,7 @@ test.describe('solo season owner retry after the summary failed (#447)', () => {
 		await expect(failedLine(page)).toBeVisible();
 		await expect(retryButton(page)).toBeVisible();
 		await expect(anyWriteRow(page)).toHaveCount(0);
-		await expect(questionSheet(page).getByRole('button', { name: /, 내 답 고치기$/ })).toHaveCount(0);
+		await expect(questionSheet(page).getByRole('button', { name: /, (내 답 고치기|내 답 보기)$/ })).toHaveCount(0);
 		for (const x of QUESTIONS_A) await expect(questionSheet(page).getByText(x.text)).toHaveCount(0);
 	});
 

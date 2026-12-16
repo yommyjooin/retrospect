@@ -11,9 +11,11 @@ import { CODE, type Question } from "./fake-api";
 
 export {
   closeWriter,
+  editButton,
   escapeRe,
   exactly,
   leaveButton,
+  openMyAnswerEditor,
   paper,
   phoneLogin,
   placeholderCount,
@@ -28,6 +30,7 @@ export {
   PRIVATE_DESC_BEFORE,
   allTextAndLabels,
   backButton,
+  closeReadMode,
   closeWithoutEditing,
   inviteButtons,
   leaveAgainLink,
@@ -114,12 +117,12 @@ export const writeChip = (p: Page, x: Question) =>
   readSheet(p).getByRole("button", { name: `${x.text}, 쓰기`, exact: true });
 export const myAnswerChip = (p: Page, x: Question) =>
   readSheet(p).getByRole("button", {
-    name: `${x.text}, 내 답 고치기`,
+    name: `${x.text}, 내 답 보기`,
     exact: true,
   });
 export const privateChip = (p: Page, x: Question) =>
   readSheet(p).getByRole("button", {
-    name: `${x.text}, 나만 보는 내 답 열기`,
+    name: `${x.text}, 나만 보는 내 답 보기`,
     exact: true,
   });
 /** 답 카드(3-2): 이름 "{닉네임}[(나)], [나만 보는 답, ]{12월 N일}, 넘겨 읽기" */

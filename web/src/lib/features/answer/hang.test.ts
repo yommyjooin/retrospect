@@ -51,6 +51,10 @@ describe('PATCH /answers/{answer_id} 본문', () => {
 		expect(patchBodyOf({ kind: 'make_private', answerId: 'a' })).toEqual({ is_private: true });
 		expect(patchBodyOf({ kind: 'leave_again', answerId: 'a', body: 'x' })).toEqual({ body: 'x', is_private: false });
 	});
+	it('#479: 내 답 읽기의 나만 보기·다시 남기기는 본문 없이, 바뀐 글이 있는 고치기의 나만 보기는 본문과 한 요청(C-479d)', () => {
+		expect(patchBodyOf({ kind: 'leave_again', answerId: 'a' })).toEqual({ is_private: false });
+		expect(patchBodyOf({ kind: 'make_private', answerId: 'a', body: 'x' })).toEqual({ body: 'x', is_private: true });
+	});
 	it('계약 키(body, is_private) 밖의 키를 싣지 않는다', () => {
 		const actions = [
 			{ kind: 'edit', answerId: 'a', body: 'x' },

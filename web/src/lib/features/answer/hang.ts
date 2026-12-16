@@ -45,10 +45,10 @@ export type AnswerAction =
 	| { readonly kind: 'edit'; readonly answerId: string; readonly body: string }
 	/** 나만 보는 답 "저장"(PATCH body, 나만 보는 채로) */
 	| { readonly kind: 'save_private'; readonly answerId: string; readonly body: string }
-	/** 나만 보기(PATCH is_private: true) */
-	| { readonly kind: 'make_private'; readonly answerId: string }
-	/** 다시 남기기(PATCH body + is_private: false) */
-	| { readonly kind: 'leave_again'; readonly answerId: string; readonly body: string };
+	/** 나만 보기(PATCH is_private: true). body가 있으면 고친 글과 한 요청으로 보낸다(#479, C-479d) */
+	| { readonly kind: 'make_private'; readonly answerId: string; readonly body?: string }
+	/** 다시 남기기(PATCH is_private: false). body가 없으면 서버 본문 그대로(내 답 읽기, #479) */
+	| { readonly kind: 'leave_again'; readonly answerId: string; readonly body?: string };
 
 /** 해낸 뒤 마당에서 띄우는 토스트(3-3·4-2·4-4·4-6B·4-7) */
 export function doneNotice(kind: AnswerAction['kind']): string {
@@ -91,8 +91,8 @@ function own(item: AnswerItemWire): OwnAnswer | null {
 /**
  * PATCH 요청 본문(계약 answers PATCH {"body"?, "is_private"?}). leave는 POST라 없다. 두 키 밖의 키는 싣지 않는다.
  * - 고쳐 남기기, 나만 보는 답 "저장"(나만 보는 채로): {"body"}
- * - 나만 보기(4-3): {"is_private": true}. 고치던 글은 보내지 않는다(❓Q3-12, #168: 고치던 글은 기기에 남는다)
- * - 다시 남기기(4-7): {"body", "is_private": false}. 지금 글과 함께 남에게 보이게
+ * - 나만 보기(4-3): {"is_private": true}. 내 답 읽기에서는 본문 없이, 바뀐 글이 있는 고치기에서는 {"body", "is_private": true} 한 요청(#479 C-479d)
+ * - 다시 남기기(4-7): {"body", "is_private": false}. 지금 글과 함께 남에게 보이게. 내 답 읽기에서는 본문 없이 {"is_private": false}
  */
 export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): AnswerPatchWire {
 	switch (action.kind) {
@@ -100,9 +100,9 @@ export function patchBodyOf(action: Exclude<AnswerAction, { kind: 'leave' }>): A
 		case 'save_private':
 			return { body: clampAnswer(action.body) };
 		case 'make_private':
-			return { is_private: true };
+			return action.body === undefined ? { is_private: true } : { body: clampAnswer(action.body), is_private: true };
 		case 'leave_again':
-			return { body: clampAnswer(action.body), is_private: false };
+			return action.body === undefined ? { is_private: false } : { body: clampAnswer(action.body), is_private: false };
 	}
 }
 

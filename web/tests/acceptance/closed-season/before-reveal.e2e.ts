@@ -11,6 +11,7 @@
 // 아래 줄·닫기 이름(자리 문구)은 content-writer 몫이라 글자를 보지 않는다. "털실로 남겨요"가 없음만 본다.
 import { expect, test, type Page } from "@playwright/test";
 import { q } from "../flow-02/fake-api";
+import { openMyAnswerEditor } from "../flow-01/helpers";
 import {
   anyStatusText,
   expectBackInYard,
@@ -35,11 +36,13 @@ import {
   deviceDraftHas,
   expectQuestionTextShown,
   expectFocusStaysInsideWriter,
+  expectReadOnlyBody,
   expectReadOnlyWriter,
   expectWriterShown,
   installBefore,
   leaveLine,
   patchBodies,
+  readBoxText,
   setSeasonClosed,
 } from "./helpers";
 
@@ -111,7 +114,7 @@ test.describe("closed season before reveal: question sheet of a shared participa
     await expect(closedMyAnswerRow(page, q(0))).toBeVisible();
     await expect(closedMyAnswerRow(page, q(1))).toBeVisible();
     // PM 판단 12-15 #426: 읽기만 하므로 "내 답 고치기" 이름이 없다
-    await expect(myAnswerRow(page, q(0))).toHaveCount(0);
+    // #479 뒤 열린 시즌 줄도 "내 답 보기"라 이름으로는 가르지 않는다(앞 판: myAnswerRow 0개)
     await expect(
       questionSheet(page).getByRole("button", { name: /, 내 답 고치기$/ }),
     ).toHaveCount(0);
@@ -128,8 +131,7 @@ test.describe("closed season before reveal: question sheet of a shared participa
     await installBefore(page, { closed: true, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
     await closedMyAnswerRow(page, q(0)).click();
-    await expect(paper(page)).toBeVisible();
-    await expect(paper(page)).toHaveValue(MY_Q0);
+    await expectReadOnlyBody(page, MY_Q0);
   });
 
   test("writer_of_my_shared_answer_has_no_leave_button_in_a_closed_season", async ({
@@ -143,7 +145,7 @@ test.describe("closed season before reveal: question sheet of a shared participa
     });
     await openSheetAndSeeRows(page);
     await closedMyAnswerRow(page, q(0)).click();
-    await expect(paper(page)).toHaveValue(MY_Q0);
+    await expectReadOnlyBody(page, MY_Q0);
     await expect(leaveButton(page)).toHaveCount(0);
     await expect(leaveAgainLink(page)).toHaveCount(0);
     expect(patchBodies(api)).toHaveLength(0);
@@ -156,7 +158,7 @@ test.describe("closed season before reveal: question sheet of a shared participa
     await installBefore(page, { closed: true, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
     await closedMyAnswerRow(page, q(0)).click();
-    await expect(paper(page)).toHaveValue(MY_Q0);
+    await expectReadOnlyBody(page, MY_Q0);
     await expect(toPrivateLink(page)).toBeVisible();
   });
 
@@ -233,7 +235,7 @@ test.describe("closed season before reveal: read only writer of my answer (#426)
         others: OTHERS,
       });
       await openSheetAndSeeRows(page);
-      await c.row(page, q(c.i)).click();
+      await openMyAnswerEditor(page, c.row(page, q(c.i)));
       await typeDraft(page, DRAFT);
       // 다른 기기에서 시즌 주인이 닫았다. 다시 들어온다
       setSeasonClosed(api, true);
@@ -243,7 +245,7 @@ test.describe("closed season before reveal: read only writer of my answer (#426)
       );
       await c.closedRow(page, q(c.i)).click();
       await expectReadOnlyWriter(page, c.body);
-      await expect(paper(page)).not.toHaveValue(DRAFT);
+      expect(await readBoxText(page)).not.toBe(DRAFT);
       await expect(leaveButton(page)).toHaveCount(0);
       await expect(saveButton(page)).toHaveCount(0);
       expect(patchBodies(api)).toHaveLength(0);
@@ -305,7 +307,7 @@ test.describe("closed season before reveal: season closed while the writer is op
       others: OTHERS,
     });
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await typeDraft(page, DRAFT);
     setSeasonClosed(api, true);
     await leaveButton(page).click();
@@ -333,7 +335,7 @@ test.describe("closed season before reveal: season closed while the writer is op
       others: OTHERS,
     });
     await openSheetAndSeeRows(page);
-    await privateRow(page, q(1)).click();
+    await openMyAnswerEditor(page, privateRow(page, q(1)));
     await typeDraft(page, DRAFT);
     setSeasonClosed(api, true);
     await saveButton(page).click();
@@ -364,7 +366,7 @@ test.describe("closed season before reveal: season closed while the writer is op
       others: OTHERS,
     });
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await typeDraft(page, DRAFT);
     setSeasonClosed(api, true);
     await toPrivateLink(page).click();
@@ -435,7 +437,7 @@ test.describe("closed season before reveal: person who has not joined (#410)", (
         await expect(writeRow(page, q(i)), q(i).text).toHaveCount(0);
       await expect(
         questionSheet(page).getByRole("button", {
-          name: /, (쓰기|내 답 고치기|나만 보는 내 답 열기)$/,
+          name: /, (쓰기|내 답 보기|나만 보는 내 답 보기|내 답 고치기|나만 보는 내 답 열기)$/,
         }),
       ).toHaveCount(0);
       expect(api.callsTo("POST /invites/{code}/answers")).toHaveLength(0);
@@ -490,8 +492,8 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await installBefore(page, { closed: false, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
     await expect(myAnswerRow(page, q(0))).toBeVisible();
-    // 반례(#426 칩 이름): 열린 시즌은 "내 답 고치기" 그대로, "내 답 보기"가 없다
-    await expect(closedMyAnswerRow(page, q(0))).toHaveCount(0);
+    // 반례(#426 칩 이름)는 #479로 없어졌다: 열린 시즌도 "{질문}, 내 답 보기"
+    // #479 뒤 닫힌 시즌과 이름이 같다(앞 판: closedMyAnswerRow 0개). 가르는 것은 [고치기]
     await expect(writeRow(page, q(2))).toBeVisible();
   });
 
@@ -509,7 +511,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
   }) => {
     await installBefore(page, { closed: false, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expect(paper(page)).toHaveValue(MY_Q0);
     await expect(leaveButton(page)).toBeVisible();
   });
@@ -523,7 +525,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
       others: OTHERS,
     });
     await openSheetAndSeeRows(page);
-    await privateRow(page, q(1)).click();
+    await openMyAnswerEditor(page, privateRow(page, q(1)));
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
   });
@@ -540,7 +542,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await expect(privateRow(page, q(0))).toBeVisible();
     await expect(writeRow(page, q(1))).toBeVisible();
     await expect(writeRow(page, q(2))).toBeVisible();
-    await privateRow(page, q(0)).click();
+    await openMyAnswerEditor(page, privateRow(page, q(0)));
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveAgainLink(page)).toBeVisible();
   });
@@ -555,7 +557,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
       others: OTHERS,
     });
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expectWriterShown(page);
     await expect(paper(page)).toHaveValue(MY_Q0);
     await expect(paper(page)).toBeEditable();
@@ -580,7 +582,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
       others: OTHERS,
     });
     await openSheetAndSeeRows(page);
-    await privateRow(page, q(1)).click();
+    await openMyAnswerEditor(page, privateRow(page, q(1)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
     await replaceText(page, "조금 고친 겨울 계획");
@@ -611,7 +613,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
     await expectReadOnlyWriter(page, MY_Q0);
     setSeasonClosed(api, false); // 시즌 주인이 다시 열었다. 다시 들어온다
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
     await expect(leaveButton(page)).toBeVisible();
@@ -622,7 +624,7 @@ test.describe("open season before reveal keeps writing (counterexamples for #410
       "다시 연 시즌에서 고친 글",
     );
     await openSheet(page);
-    await privateRow(page, q(1)).click();
+    await openMyAnswerEditor(page, privateRow(page, q(1)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeEditable();
     await expect(saveButton(page)).toBeVisible();
@@ -657,8 +659,8 @@ test.describe("closed season before reveal: focus moves into the read only write
       await openSheetAndSeeRows(page);
       await c.row(page, q(c.i)).click();
       await expectWriterShown(page);
-      await expect(paper(page)).toHaveValue(c.body);
-      await expect(paper(page)).not.toBeEditable();
+      await expectReadOnlyBody(page, c.body);
+      // #479: 글 칸은 읽기 전용 입력칸이거나 article "내 답"(expectReadOnlyBody)
       await expectFocusStaysInsideWriter(page);
     });
   }
@@ -669,7 +671,7 @@ test.describe("closed season before reveal: focus moves into the read only write
     // 반례: 열린 시즌은 지금처럼 입력칸에 포커스
     await installBefore(page, { closed: false, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expectWriterShown(page);
     await expect(paper(page)).toBeFocused();
     await expectFocusStaysInsideWriter(page);
@@ -741,7 +743,7 @@ test.describe("closed season before reveal: body changed on another device then 
         others: OTHERS,
       });
       await openSheetAndSeeRows(page);
-      await c.row(page, q(c.question)).click();
+      await openMyAnswerEditor(page, c.row(page, q(c.question)));
       await expect(paper(page)).toHaveValue(c.first);
       await typeDraft(page, DRAFT);
       changeMyBodyElsewhere(api, q(c.question).id, ELSEWHERE);
@@ -750,10 +752,8 @@ test.describe("closed season before reveal: body changed on another device then 
       await expect(anyStatusText(page).first()).toBeVisible();
       expect(await toast(page, c.done).count(), "성공 토스트 없음").toBe(0);
       await expectReadOnlyWriter(page, ELSEWHERE);
-      await expect(paper(page), "처음 연 본문이 아니다").not.toHaveValue(
-        c.first,
-      );
-      await expect(paper(page), "쓰던 글이 아니다").not.toHaveValue(DRAFT);
+      expect(await readBoxText(page), "처음 연 본문이 아니다").not.toBe(c.first);
+      expect(await readBoxText(page), "쓰던 글이 아니다").not.toBe(DRAFT);
       await expect(c.head(page)).toHaveCount(0);
       expect(await deviceDraftHas(page, DRAFT), "쓰던 글은 기기에 남는다").toBe(
         true,

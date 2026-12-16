@@ -35,6 +35,8 @@
 		canRead: boolean;
 		/** 내 답이 있는 질문 id → 나만 보는 답인가 */
 		mine: ReadonlyMap<string, boolean>;
+		/** 내 답 본문(질문 id → 서버가 준 본문). 접힌 질문 줄 아래 미리보기(#479). 남의 답은 없다 */
+		bodies?: ReadonlyMap<string, string>;
 		/** 답 목록 불러오기(읽는 사람). failed면 Q7-19 */
 		answersState: 'ready' | 'loading' | 'failed';
 		/** 읽을 수 있는 답(읽는 사람에게만 여는 쪽이 준다) */
@@ -64,6 +66,7 @@
 		questions,
 		canRead,
 		mine,
+		bodies = new Map(),
 		answersState,
 		answers,
 		participants,
@@ -101,8 +104,14 @@
 	function chipLabel(q: SeasonQuestion): string {
 		const p = mine.get(q.id);
 		if (p === undefined) return messages.rowWrite(q.text);
-		return p ? messages.rowPrivate(q.text) : closed ? messages.rowMineClosed(q.text) : messages.rowMine(q.text);
+		return p ? messages.rowPrivate(q.text) : messages.rowMine(q.text);
 	}
+
+	/** 접힌 줄의 미리보기 본문(펼치면 없다). 내 답 본문만 */
+	const previewOf = (id: string): string | null => {
+		const b = bodies.get(id);
+		return b === undefined || b.trim() === '' ? null : b.slice(0, 200);
+	};
 
 	/** 펼친 질문 줄(처음엔 모두 접힘) */
 	const open = new SvelteSet<string>();
@@ -133,10 +142,10 @@
 	}
 </script>
 
-{#snippet chip(q: SeasonQuestion)}
+{#snippet chip(q: SeasonQuestion, pvId: string | undefined = undefined)}
 	{@const has = mine.has(q.id)}
 	{#if has || !closed}
-		<button type="button" class="qw" aria-label={chipLabel(q)} onclick={() => onpick(q)}>
+		<button type="button" class="qw" aria-label={chipLabel(q)} aria-describedby={pvId} onclick={() => onpick(q)}>
 			<span class="chip" class:mine={has} aria-hidden="true">{has ? messages.mine : messages.write}</span>
 		</button>
 	{/if}
@@ -145,20 +154,30 @@
 {#snippet row(q: SeasonQuestion)}
 	{@const isOpen = open.has(q.id)}
 	{@const list = byQuestion[q.id] ?? []}
-	<div class="qhd">
+	{@const pv = isOpen ? null : previewOf(q.id)}
+	{@const priv = mine.get(q.id) === true}
+	<div class="qhd" class:has-pv={pv !== null} class:priv={priv && pv !== null}>
 		<button
 			type="button"
 			class="qfold"
+			aria-label={q.text}
 			aria-expanded={isOpen}
 			aria-controls="{uid}-qa-{q.id}"
 			onclick={() => toggle(q.id)}
 		>
-			<span class="t">{q.text}</span>
+			<span class="tx">
+				<span class="t">{q.text}</span>
+				{#if pv !== null}
+					<span class="pv" id="{uid}-pv-{q.id}"
+						>{#if priv}<span class="pvl">{messages.privateMark} ·</span> {/if}{pv}</span
+					>
+				{/if}
+			</span>
 			<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
 				<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
 			</svg>
 		</button>
-		{@render chip(q)}
+		{@render chip(q, pv !== null ? `${uid}-pv-${q.id}` : undefined)}
 	</div>
 	<div class="qa" id="{uid}-qa-{q.id}" hidden={!isOpen}>
 		{#if isOpen}
@@ -265,8 +284,25 @@
 							{#if closed && !mine.has(q.id)}
 								<p class="qpick plain"><span class="t">{q.text}</span></p>
 							{:else}
-								<button type="button" class="qpick" aria-label={chipLabel(q)} onclick={() => onpick(q)}>
-									<span class="t">{q.text}</span>
+								{@const pv = previewOf(q.id)}
+								{@const priv = mine.get(q.id) === true}
+								<button
+									type="button"
+									class="qpick"
+									class:has-pv={pv !== null}
+									class:priv={priv && pv !== null}
+									aria-label={chipLabel(q)}
+									aria-describedby={pv !== null ? `${uid}-pv-${q.id}` : undefined}
+									onclick={() => onpick(q)}
+								>
+									<span class="tx">
+										<span class="t">{q.text}</span>
+										{#if pv !== null}
+											<span class="pv" id="{uid}-pv-{q.id}"
+												>{#if priv}<span class="pvl">{messages.privateMark} ·</span> {/if}{pv}</span
+											>
+										{/if}
+									</span>
 									<span class="chip" class:mine={mine.has(q.id)} aria-hidden="true"
 										>{mine.has(q.id) ? messages.mine : messages.write}</span
 									>
@@ -394,6 +430,43 @@
 		text-align: left;
 		cursor: pointer;
 	}
+	.tx {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.tx > .t {
+		flex: none;
+	}
+	.qhd.has-pv {
+		align-items: flex-start;
+	}
+	.qhd.has-pv .qfold {
+		padding: 10px 0;
+	}
+	.qhd.has-pv .qw {
+		margin-top: 10px;
+	}
+	/* 접힌 줄의 내 답 미리보기(#479, 시안 3절): 질문 아래 두 줄까지. 펼치면 없다 */
+	.pv {
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		font: var(--t-preview);
+		color: var(--tx-sub);
+		white-space: normal;
+	}
+	.pvl {
+		font: var(--t-meta-strong);
+		color: var(--meta);
+	}
+	.qhd.priv {
+		background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 2px, transparent 2px 8px);
+	}
 	.t {
 		flex: 1;
 		font: var(--t-row);
@@ -449,6 +522,13 @@
 		color: var(--tx);
 		text-align: left;
 		cursor: pointer;
+	}
+	.qpick.has-pv {
+		align-items: flex-start;
+		padding: 10px 0;
+	}
+	.qpick.priv {
+		background: repeating-linear-gradient(135deg, rgb(0 0 0 / 0.035) 0 2px, transparent 2px 8px);
 	}
 	.qpick.plain {
 		cursor: default;

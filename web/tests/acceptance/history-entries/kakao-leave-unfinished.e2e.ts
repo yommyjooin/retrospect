@@ -2,7 +2,7 @@
 // 명세: docs/design/flows/06-reveal.md 연출 분기표 "바로 위 줄 × 카카오로 돌아왔는데 이 방문에 새 답 남기기가 끝나지 않음"(#442),
 // ❓Q6-442a는 12-16 대표가 A로 정했다(원문 "Q6-442: 지금처럼"): 이 방문에는 연출을 열지 않는다. 본 기록 요청을 보내지 않는다.
 // 다음 진입에 첫 연출(89줄)을 본다. 고치기(edit)만 성공해도 연출을 열지 않는다.
-// 끝나지 않는 경우(06 #442 줄): 남기기가 거절됨(409 already_answered, 지금 웹은 글쓰기 띠) 뒤 머묾 또는 내 답 고치기,
+// 끝나지 않는 경우(06 #442 줄): 남기기가 거절됨(409 already_answered, 글쓰기 띠. #458 뒤 띠 문장은 "이 질문에 남긴 답이 이미 있어요. …") 뒤 머묾 또는 내 답 고치기,
 // 그 질문이 그 사이 없어짐(마당만 보임), 기기의 쓰던 글이 빔(글쓰기만 열림).
 // 반례(06 #442 줄 끝): 이 방문에 다른 질문에 새 답을 남기면(고치기 전) 그 뒤에 연출을 연다(92줄).
 // 남기기가 끝나는 경우(남긴 직후 연출)는 ./participant-leave-back.e2e.ts와 ../read-sheet-login/kakao-leave.e2e.ts가 본다.
@@ -11,9 +11,9 @@ import { ME, q, standardSeeds, type Question } from "../flow-03/fake-api";
 import {
   closeWithoutEditing,
   closeWriter,
-  LEAVE_FAILED,
   leaveButton,
   myAnswerChip,
+  openMyAnswerEditor,
   openReadSheet,
   outsiderTree,
   paper,
@@ -35,6 +35,7 @@ import {
   kakaoLogin,
   loginSheet,
 } from "../read-sheet-login/helpers";
+import { alreadyBand } from "../my-answer/helpers";
 import { appearsWithin, statusExactly, watchStatusText } from "./helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
@@ -132,12 +133,13 @@ async function expectNoReveal(page: Page, when: string): Promise<void> {
   await expect(laterButton(page), `${when}: 끝 장면 버튼`).toHaveCount(0);
 }
 
-/** 남기기가 거절됐다(409 already_answered): 띠 "남기지 못했어요", 그 질문 글쓰기에 쓴 글 그대로, 남기기 요청 하나 */
+/**
+ * 남기기가 거절됐다(409 already_answered): #458 띠 "이 질문에 남긴 답이 이미 있어요. …"(role=status, 앞 판 "남기지 못했어요"),
+ * 그 질문 글쓰기에 쓴 글 그대로, 남기기 요청 하나, 덮어쓰기(PATCH) 없음
+ */
 async function expectRefused(page: Page, api: Api): Promise<void> {
-  await expect(
-    page.getByText(LEAVE_FAILED),
-    '띠 "남기지 못했어요"',
-  ).toBeVisible({ timeout: 10_000 });
+  await expect(alreadyBand(page), "#458 띠").toBeVisible({ timeout: 10_000 });
+  expect(api.callsTo(PATCH_ANSWER), "덮어쓰지 않는다(#458)").toHaveLength(0);
   await expect(paper(page), "그 질문 글쓰기, 쓴 글 그대로").toHaveValue(
     BODY_WRITTEN,
   );
@@ -148,7 +150,7 @@ async function expectRefused(page: Page, api: Api): Promise<void> {
   });
 }
 
-/** 글쓰기의 닫기: 새 답 글쓰기 "쓰지 않고 닫기" 또는 고치기 글쓰기 "고치지 않고 닫기"(거절 뒤 글쓰기가 어느 쪽인지 명세가 정하지 않는다) */
+/** 글쓰기의 닫기: 새 답 글쓰기 "쓰지 않고 닫기" 또는 고치기 글쓰기의 닫기(#479 "고치지 않고 내 답으로 돌아가기")(거절 뒤 글쓰기가 어느 쪽인지 명세가 정하지 않는다) */
 const writerClose = (p: Page) => closeWriter(p).or(closeWithoutEditing(p));
 
 /** 고치기가 성공했다: 토스트 "고쳐 남겼어요", 내 답 고치기 요청 하나(본문 body), 새 답 남기기는 거절된 하나뿐 */
@@ -194,7 +196,7 @@ async function settleThisVisit(
       await closeWriterAndOpenReadSheet(page);
       await expectNoReveal(page, "거절 뒤 읽기 시트");
       // 내 답 고치기를 고른다(06 #442 줄 "뒤 내 답 고치기를 고름"). 띠 글쓰기에서 다시 누르기(기존 답을 덮어씀)는 보지 않는다(README "#442" 모호한 점)
-      await myAnswerChip(page, q(0)).click();
+      await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
       await expect(paper(page)).toBeVisible();
       await replaceText(page, BODY_EDITED);
       await leaveButton(page).click();

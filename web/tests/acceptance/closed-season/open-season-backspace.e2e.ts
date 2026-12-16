@@ -7,6 +7,7 @@
 // 입력은 키보드(page.keyboard)로 한다. 한글 IME 차이를 피하려고 ASCII 글자를 친다.
 import { expect, test, type Page } from "@playwright/test";
 import { q } from "../flow-02/fake-api";
+import { openMyAnswerEditor } from "../flow-01/helpers";
 import {
   myAnswerRow,
   openSheet,
@@ -104,7 +105,7 @@ test.describe("open season writer: backspace deletes text and keeps the writer o
   }) => {
     await installBefore(page, { closed: false, mine: READER, others: OTHERS });
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expectBackspaceDeletesInOpenWriter(page, MY_Q0);
   });
 
@@ -122,7 +123,7 @@ test.describe("open season writer: backspace deletes text and keeps the writer o
     await expectReadOnlyWriter(page, MY_Q0);
     setSeasonClosed(api, false); // 시즌 주인이 다시 열었다. 다시 들어온다
     await openSheetAndSeeRows(page);
-    await myAnswerRow(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
     await expectBackspaceDeletesInOpenWriter(page, MY_Q0);
   });
 
@@ -131,7 +132,7 @@ test.describe("open season writer: backspace deletes text and keeps the writer o
   }) => {
     await installAfter(page, { closed: false });
     await openReadSheetAndSeeRows(page);
-    await myAnswerChip(page, q3(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q3(0)));
     await expectBackspaceDeletesInOpenWriter(page, BODY.meQ0);
   });
 });

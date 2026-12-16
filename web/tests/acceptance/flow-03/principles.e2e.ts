@@ -17,6 +17,7 @@ import {
   seedsWithoutMe,
 } from "./fake-api";
 import {
+  openMyAnswerEditor,
   allTextAndLabels,
   answerCard,
   myAnswerChip,
@@ -192,7 +193,7 @@ test.describe("touch targets and text size on new screens", () => {
     await expectComfortable(page, "함께한 사람");
     await page.goto("/i/7K3M-Q9TD");
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expect(paper(page)).toBeVisible();
     await expectComfortable(page, "공개 후 고치기");
   });
