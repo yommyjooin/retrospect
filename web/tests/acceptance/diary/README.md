@@ -214,6 +214,7 @@
 | `principles` | `diary_list_with_long_answer_meets_touch_and_text_rules`, `action_sheet_and_confirm_sheets_meet_touch_and_text_rules` | `diary_list_and_season_page_with_long_answer_meet_touch_and_text_rules`, `action_menu_and_confirm_windows_meet_touch_and_text_rules` | 같음 |
 | `reload-after-writer` | C-414a 다섯(한 화면에서 받은 묶음 수만큼 다시 부름) | 시즌 안 화면 다시 부름 넷(처음부터 `limit` 50, 찾으면 멈춤, 51번째 뒤는 커서로 이어 받음, 첫 페이지면 한 번) + 돌아올 때 다섯(`limit` = 받은 수 25, 55면 50 + 커서, 3이면 20, "닫힘"은 그 줄만, 누른 줄이 같은 높이 8px 안) | flows 11절 "다시 부르기"(시즌 안 화면) + "더 불러온 묶음" B(돌아올 때) |
 | `entry` | `openDiary` | `openDiaryList` | 탭 첫 화면은 시즌 목록 화면 |
+| `flow-01c/routes.test.ts` | 라우트 id 목록에 `/diary` | `/diary/[seasonId]`를 더함(서버 `server/tests/acceptance`는 `WEB_ROUTES`를 구현에서 읽어 목록을 고정하지 않으므로 그대로) | 시즌 안 화면 경로가 새로 생긴다(flows 11절 "주소"), 그 테스트 머리말 "다른 기능이 경로를 더하면 … 고친다" |
 
 그대로 둔 것: `entry` 아래 탭 셋(다이어리·시즌·더보기) 순서. 12-16 대표 결정으로 탭이 넷(아지트·다이어리·시즌·더보기)이 됐지만 #489 범위라 고치지 않았다. #489가 고친다.
 
