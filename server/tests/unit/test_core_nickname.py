@@ -38,3 +38,27 @@ def test_lookup_key_is_the_key_of_the_cleaned_value_when_the_value_is_storable()
     for raw in ("  A  b ", "\u3000지\u00a0니", "e\u0301", "\u2764\ufe0f"):
         cleaned = core_nickname.clean_nickname(raw)
         assert core_nickname.nickname_lookup_key(raw) == core_nickname.nickname_key_of(cleaned)
+
+
+@pytest.mark.parametrize(
+    ("code_point", "expected"),
+    [
+        (0xFDCF, False),
+        (0xFDD0, True),
+        (0xFDEF, True),
+        (0xFDF0, False),
+        (0xFFFD, False),
+        (0xFFFE, True),
+        (0xFFFF, True),
+        (0x1FFFD, False),
+        (0x1FFFE, True),
+        (0x1FFFF, True),
+        (0x10FFFE, True),
+        (0x10FFFF, True),
+        (0x41, False),
+    ],
+)
+def test_noncharacters_are_the_fdd0_range_and_the_last_two_of_every_plane(
+    code_point: int, expected: bool
+) -> None:
+    assert core_nickname._is_noncharacter(chr(code_point)) is expected
