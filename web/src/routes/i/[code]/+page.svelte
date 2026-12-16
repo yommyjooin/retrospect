@@ -52,6 +52,8 @@
 		LoginSheet,
 		markLoggedOut,
 		takeKakaoHandoff,
+		hasKakaoLeaveHandoff,
+		hasKakaoLoginDone,
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
 	import { tick } from 'svelte';
@@ -121,6 +123,8 @@
 	const canRead = $derived(revealed && viewer !== null && (viewer.isParticipant || viewer.isOwner));
 	/** 처음 남긴 직후 연출의 기록이 열려 있다(#411). 앞으로 가기로 다시 온 낡은 기록은 연출을 열지 않는다 */
 	let firstRevealLive = $state(false);
+	/** 카카오에서 남기기로 돌아와 들어올 때 첫 연출을 미뤘다(#430): 연출은 남긴 뒤에 연다 */
+	let revealAfterLeave = false;
 	/** 연출이 열려 있다: 처음 보는 연출 또는 다시 보기 */
 	const revealOpen = $derived(
 		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
@@ -250,7 +254,16 @@
 			bubble = null;
 			center = await revealedEntryBubble(res.value.code, { canRead, hasAnswer: mine.size > 0 });
 			// 읽는 사람이 연출을 본 적이 없으면 연출부터. 연 순간 한 번 본 기록을 보낸다(계약 answers reveal-seen, 실패해도 화면은 그대로)
-			if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(res.value.code);
+			revealAfterLeave = false;
+			if (canRead && viewer !== null && !viewer.revealSeen) {
+				// 남기기에서 카카오로 돌아온 사람은 연출을 남긴 뒤에 본다(번호 로그인 길과 같다, #430)
+				if (hasKakaoLeaveHandoff(res.value.code)) revealAfterLeave = true;
+				// 읽기 시트 로그인에서 카카오로 돌아온 사람은 resumeKakaoLogin이 기록 하나로 연다(본 기록 한 번, #440)
+				else if (hasKakaoLoginDone(resolve('/i/[code]', { code: res.value.code }))) {
+					// 건너뛴다
+				}
+				else openFirstReveal(res.value.code);
+			}
 			view = 'yard';
 			await resumeKakaoLogin(res.value.code);
 			await resumeKakao(res.value.code); // 남기기에서 시작한 카카오(#402): 공개 전과 같은 함수
@@ -450,7 +463,7 @@
 
 	/** 로그인을 마친 뒤 마당이 그려질 것: 연출을 안 본 읽는 사람은 연출(토스트 없음), 그 밖은 토스트 "로그인했어요" */
 	function landAfterLogin(code: string) {
-		if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(code);
+		if (canRead && viewer !== null && !viewer.revealSeen) void openRevealAfterLeave(code);
 		else notice(authMessages.loggedIn);
 	}
 
@@ -546,7 +559,8 @@
 		if (res.kind === 'done') {
 			pending = null;
 			// 공개 뒤 처음 남기는 사람(읽는 사람이 아니던 사람)은 남긴 직후 연출을 본다(시안 6-2A)
-			const newcomer = revealed && !canRead && action.kind === 'leave';
+			const newcomer = revealed && (!canRead || revealAfterLeave) && action.kind === 'leave';
+			revealAfterLeave = false;
 			// 나만 보기는 고치던 글을 보내지 않는다. 그 글은 기기에 남아 다시 열면 채워진다(❓Q3-12, 시안 "디자이너가 판단한 것")
 			if (action.kind !== 'make_private') await (await drafts()).discard({ code: season.code, questionId: writer.question.id });
 			myAnswers = upsertAnswer(myAnswers, res.answer);
@@ -827,6 +841,7 @@
 			participants={viewer?.participants ?? []}
 			revealAt={season.revealAt}
 			from={page.state.sheet ? 'list' : 'tree'}
+			closed={season.closed}
 			onclose={() => history.back()}
 			onwrite={writeFromFlip}
 		/>
