@@ -391,6 +391,14 @@ jobs:
           for f in before-reveal after-reveal my-empty-page; do
             grep -q "acceptance/closed-season/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 읽기 시트 (나)·[함께한 사람] 사람 아래 답 목록(#459, #460)
+          for f in unfold me-mark; do
+            grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 화면 날짜 규칙 0-16(#459)
+          for f in read-sheet-dates other-screens; do
+            grep -q "acceptance/date-rule/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 종이 글쓰기 뒤 화면 inert, 토스트는 inert 밖(#437)
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 화면 제목(#219)
@@ -461,6 +469,8 @@ jobs:
           tests/acceptance/closed-season
           tests/acceptance/diary
           tests/acceptance/writer-inert/writer-inert.e2e.ts
+          tests/acceptance/read-sheet-login/link.e2e.ts
+          tests/acceptance/read-sheet-people
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:
