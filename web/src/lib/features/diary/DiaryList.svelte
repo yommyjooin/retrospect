@@ -1,0 +1,228 @@
+<!--
+  다이어리 시즌 목록 화면(flows 11절 "다이어리 두 단계", 책장 보강, design/current/diary-1216.md 안 A). `/diary`. 로그인한 사람의 내 답이 있는 시즌만.
+  - 시즌 줄 = 표지(`Cover`). 누르면 시즌 안 화면. 답 본문·개수는 보이지 않는다.
+  - 공개일의 해마다 머리(해 머리)로 묶는다. 처음에는 가장 최근 두 해만 펼치고 나머지 해와 "지운 시즌"은 접는다(`shelf.ts`). 머리에 시즌 수를 쓰지 않는다.
+  - 선반 하나에 두 권씩. 목록 끝에 닿으면 next_cursor로 다음 시즌을 받는다. 받은 시즌은 제 해 머리 안에 든다.
+  - 받은 시즌은 `store.svelte.ts`에 있다. 시즌 안 화면에서 돌아오면 바꾼 것이 있을 때만 다시 받는다.
+  - 이 화면은 초대 코드 요청을 하지 않고, 남의 답·닉네임·개수를 받지도 그리지도 않는다. 아래 탭은 부르는 쪽(routes)이 둔다.
+-->
+<script lang="ts">
+	import Offline from '#lib/ui/Offline.svelte';
+	import PixelIcon from '#lib/ui/PixelIcon.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import Cover from './Cover.svelte';
+	import { messages } from './messages';
+	import { groupShelf, isOpen, shelves } from './shelf';
+	import { diary, type Settled } from './store.svelte';
+
+	/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
+	let { onunauthorized }: { onunauthorized: () => void } = $props();
+
+	/** 불러오는 중 글은 잠깐 걸리는 일에는 띄우지 않는다 */
+	let lateLoading = $state(false);
+
+	// --- 토스트 ---
+	let toast = $state<{ text: string; key: number } | null>(null);
+	let toastKey = 0;
+	function say(text: string) {
+		toastKey += 1;
+		toast = { text, key: toastKey };
+	}
+
+	function settled(r: Settled) {
+		if (r === 'login') onunauthorized();
+	}
+
+	// 열릴 때(그리기 전): 다른 화면이 남긴 토스트를 보이고, 시즌 안 화면에서 돌아오는 길이면 받은 목록을 쓰고 아니면 처음부터 받는다
+	if (diary.notice !== null) {
+		say(diary.notice);
+		diary.notice = null;
+	}
+	void diary.enterList().then(settled);
+
+	$effect(() => {
+		if (diary.status !== 'loading') {
+			lateLoading = false;
+			return;
+		}
+		const t = setTimeout(() => (lateLoading = true), 400);
+		return () => clearTimeout(t);
+	});
+
+	async function loadMore() {
+		const r = await diary.loadMore();
+		if (r === 'failed') say(messages.dropped);
+		settled(r);
+	}
+
+	// 목록 맨 아래 표지가 보이면 다음 시즌을 받는다. 받은 뒤에도 보이면 다시 받는다(관찰자를 새로 만든다)
+	let sentinel = $state<HTMLElement>();
+	$effect(() => {
+		const el = sentinel;
+		void diary.nextCursor;
+		void diary.moreState;
+		if (!el || diary.moreState !== 'idle') return;
+		const io = new IntersectionObserver((entries) => {
+			if (entries.some((e) => e.isIntersecting)) void loadMore();
+		});
+		io.observe(el);
+		return () => io.disconnect();
+	});
+
+	const groups = $derived(groupShelf(diary.seasons));
+</script>
+
+{#if diary.status === 'failed'}
+	<Offline
+		title={messages.loadFailedTitle}
+		reason={diary.failure}
+		line={messages.loadFailedLine}
+		onretry={() => void diary.loadFirst(false).then(settled)}
+	/>
+{:else}
+	<div class="screen surface-paper paper-screen">
+		<header class="head"><h1>{messages.title}</h1></header>
+		<main>
+			{#if diary.status !== 'ready'}
+				<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+			{:else if diary.seasons.length === 0}
+				<p class="center">{messages.empty}</p>
+			{:else}
+				{#each groups as group, i (group.key)}
+					{@const open = isOpen(groups, i, diary.toggled)}
+					<section class="group">
+						<button
+							type="button"
+							class="yhb"
+							class:fold={!open}
+							aria-expanded={open}
+							onclick={() => diary.toggle(group.key, !open)}
+						>
+							<span class="yt">{group.kind === 'year' ? group.year : messages.deletedSeason}</span>
+							<span class="yl" aria-hidden="true"></span>
+							<span class="chev" class:up={open} aria-hidden="true"><PixelIcon glyph="back" /></span>
+						</button>
+						{#if open}
+							{#each shelves(group.seasons) as shelf (shelf[0]?.id)}
+								<div class="shelf">
+									<div class="row">
+										{#each shelf as season (season.id)}
+											<Cover {season} />
+										{/each}
+										{#if shelf.length === 1}<span class="empty-slot" aria-hidden="true"></span>{/if}
+									</div>
+									<div class="plank" aria-hidden="true"></div>
+								</div>
+							{/each}
+						{/if}
+					</section>
+				{/each}
+				{#if diary.nextCursor !== null}
+					{#if diary.moreState === 'failed'}
+						<button type="button" class="btn line more" onclick={() => ((diary.moreState = 'idle'), void loadMore())}
+							>{messages.loadMore}</button
+						>
+					{:else}
+						<div class="sentinel" bind:this={sentinel} aria-hidden="true"></div>
+					{/if}
+				{/if}
+			{/if}
+		</main>
+	</div>
+{/if}
+
+<Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
+
+<style>
+	.screen {
+		min-height: 100dvh;
+		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
+		background: var(--paper);
+		color: var(--tx);
+	}
+	.head {
+		display: flex;
+		align-items: center;
+		min-height: 56px;
+		padding: 0 var(--pad);
+	}
+	h1 {
+		font: var(--t-scene);
+		color: var(--ink);
+	}
+	main {
+		display: flex;
+		flex-direction: column;
+		padding: 8px var(--pad) 0;
+	}
+	.center {
+		min-height: 50dvh;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		text-align: center;
+		font: var(--t-body);
+		color: var(--tx-sub);
+	}
+	.group {
+		display: flex;
+		flex-direction: column;
+	}
+	/* 해 머리: 머리 전체가 누르는 곳(높이 48), 오른쪽 ⌃/⌄ */
+	.yhb {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		min-height: 48px;
+		margin-top: 8px;
+		padding: 0;
+		border: 0;
+		background: none;
+		font: var(--t-title);
+		color: var(--ink);
+		text-align: left;
+		cursor: pointer;
+	}
+	.yl {
+		flex: 1;
+		border-top: 2px dotted var(--ink);
+	}
+	.yhb.fold .yl {
+		border-top-style: solid;
+		border-top-width: 1px;
+		border-top-color: var(--hair);
+	}
+	.chev {
+		flex: none;
+		display: inline-flex;
+		transform: rotate(-90deg);
+	}
+	.chev.up {
+		transform: rotate(90deg);
+	}
+	.shelf {
+		margin-top: 2px;
+	}
+	.row {
+		display: flex;
+		gap: 14px;
+		align-items: flex-end;
+	}
+	.empty-slot {
+		flex: 1;
+	}
+	.plank {
+		height: 12px;
+		margin: 0 -6px 18px;
+		background: #b8895a;
+		border: 2px solid var(--ink);
+		border-radius: 2px;
+	}
+	.sentinel {
+		height: 1px;
+	}
+	.more {
+		margin-top: 8px;
+	}
+</style>
