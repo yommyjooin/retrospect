@@ -1,7 +1,7 @@
 // 모의 API가 api 클라이언트와 맞물린다(서버 없이 npm run dev가 쓰는 handlers).
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createApiClient } from '#lib/api/index.js';
+import { API_BASE_URL, createApiClient } from '#lib/api/index.js';
 import { handlers } from './handlers';
 
 const server = setupServer(...handlers);
@@ -10,7 +10,7 @@ afterAll(() => server.close());
 
 describe('모의 API', () => {
 	const api = createApiClient({
-		baseUrl: 'http://localhost:8080',
+		baseUrl: API_BASE_URL,
 		transport: { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) }
 	});
 

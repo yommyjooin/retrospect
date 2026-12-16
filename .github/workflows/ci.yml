@@ -357,7 +357,7 @@ jobs:
           done
           grep -q 'acceptance/page-titles/root-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 흐름 02·03(#201)
-          for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed; do
+          for f in principles private sheet write yard head-share solo-note last-visible private-only solo-summary-failed solo-summary-retry; do
             grep -q "acceptance/flow-02/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           for f in outsider principles read-sheet write yard last-visible owner-last-visible; do
@@ -401,6 +401,8 @@ jobs:
           done
           # 종이 글쓰기 뒤 화면 inert, 토스트는 inert 밖(#437)
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          # 종이 글쓰기 Esc = 닫기 ×(#448)
+          grep -q 'acceptance/writer-esc/writer-esc.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)
@@ -417,8 +419,8 @@ jobs:
           for f in login-row logout delete-back-name logout-timeout masked-phone; do
             grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 브라우저 기록 하나인 화면: 처음 남긴 직후 연출(#411), 로그아웃 시트(#409), 남기기 카카오 길(#430), 읽기 시트 로그인 끝 연출(#430, #440)
-          for f in reveal-back logout-back participant-leave-back link-login-reveal-back; do
+          # 브라우저 기록 하나인 화면: 처음 남긴 직후 연출(#411), 로그아웃 시트(#409), 남기기 카카오 길(#430), 읽기 시트 로그인 끝 연출(#430, #440), 카카오로 돌아와 남기기를 끝내지 않음(#442)
+          for f in reveal-back logout-back participant-leave-back link-login-reveal-back kakao-leave-unfinished; do
             grep -q "acceptance/history-entries/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 더보기 가린 번호 스크린리더 이름(#400)
@@ -471,6 +473,7 @@ jobs:
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts
           tests/acceptance/read-sheet-people
+          tests/acceptance/writer-esc/writer-esc.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:

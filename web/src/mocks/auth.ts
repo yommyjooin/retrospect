@@ -13,6 +13,7 @@
 // - 카카오 code mock-expired: 400 invalid_code. mock-down: 503. state가 마지막 start와 다르거나 목적이 다르면 400 invalid_state. (#30)
 import { http, HttpResponse } from 'msw';
 import { body, carryForKakao, err, icon, state, unauthorized } from './state';
+import { apiUrl } from './apiUrl';
 
 /** 모의 카카오 회원(code → 회원번호 자리, 닉네임·아이콘) */
 const KAKAO_MEMBERS: Record<string, { member: string; userId: string; nickname: string | null }> = {
@@ -47,17 +48,17 @@ const digitsOf = (v: unknown) => (typeof v === 'string' ? v.replace(/\D/g, '') :
 const isMobile = (d: string) => /^01[016789]\d{7,8}$/.test(d);
 
 export const authHandlers = [
-	http.get('*/health', () => HttpResponse.json({ status: 'ok' })),
+	http.get(apiUrl('/health'), () => HttpResponse.json({ status: 'ok' })),
 
-	http.get('*/auth/me', () =>
+	http.get(apiUrl('/auth/me'), () =>
 		state.loggedIn ? HttpResponse.json({ user: authUser() }) : unauthorized()
 	),
-	http.post('*/auth/logout', () => {
+	http.post(apiUrl('/auth/logout'), () => {
 		if (!state.loggedIn) return unauthorized();
 		state.loggedIn = false;
 		return new HttpResponse(null, { status: 204 });
 	}),
-	http.post('*/auth/otp/request', async ({ request }) => {
+	http.post(apiUrl('/auth/otp/request'), async ({ request }) => {
 		const d = digitsOf((await body(request)).phone);
 		if (!isMobile(d)) return err(400, 'invalid_phone');
 		const limits: Record<string, string> = { '4201': '42', '4202': '1800', '4203': '86400' };
@@ -65,7 +66,7 @@ export const authHandlers = [
 		if (ra) return err(429, 'too_many_requests', { 'Retry-After': ra });
 		return HttpResponse.json({ expires_in: 180, resend_after: 60 }, { status: 202 });
 	}),
-	http.post('*/auth/otp/verify', async ({ request }) => {
+	http.post(apiUrl('/auth/otp/verify'), async ({ request }) => {
 		const b = await body(request);
 		const d = digitsOf(b.phone);
 		if (!isMobile(d)) return err(400, 'invalid_phone');
@@ -99,7 +100,7 @@ export const authHandlers = [
 		const web = request.headers.get('X-Client') === 'web';
 		return HttpResponse.json(web ? login : { token: 'mock-token-not-for-web', ...login });
 	}),
-	http.post('*/auth/kakao/start', async ({ request }) => {
+	http.post(apiUrl('/auth/kakao/start'), async ({ request }) => {
 		const purpose = (await body(request)).purpose;
 		if (purpose !== 'login' && purpose !== 'account_delete') return err(400, 'invalid_body');
 		const st = `mock-state-${Math.random().toString(36).slice(2, 10)}`;
@@ -109,7 +110,7 @@ export const authHandlers = [
 		back.searchParams.set('state', st);
 		return HttpResponse.json({ authorize_url: back.toString() });
 	}),
-	http.post('*/auth/kakao/login', async ({ request }) => {
+	http.post(apiUrl('/auth/kakao/login'), async ({ request }) => {
 		const r = checkKakao(await body(request), 'login');
 		if (!r.ok) return r.res;
 		state.loggedIn = true;

@@ -1,7 +1,7 @@
 // 모의 API(#201): 요약의 ornament_roster(임시 이름)가 공개 후에만 명단을 준다.
 import { setupServer } from 'msw/node';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createApiClient } from '#lib/api/index.js';
+import { API_BASE_URL, createApiClient } from '#lib/api/index.js';
 import { summaryOrnamentRoster } from '#lib/features/answer/index.js';
 import { handlers } from './handlers';
 
@@ -10,7 +10,7 @@ beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
 afterAll(() => server.close());
 
 const api = createApiClient({
-	baseUrl: 'http://localhost:8080',
+	baseUrl: API_BASE_URL,
 	transport: { credentials: 'include', client: 'web', authorization: () => Promise.resolve(null) }
 });
 
