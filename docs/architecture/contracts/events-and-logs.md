@@ -162,7 +162,7 @@
 | `invite_opened` | `GET /invites/{code}` `200` | `season_id`(시즌 UUID 문자열), `season_phase`(`"before_reveal"` 또는 `"after_reveal"`), `signed_in`(bool) |
 | `otp_requested` | `POST /auth/otp/request` `202` | 없음 |
 | `login_succeeded` | `POST /auth/otp/verify` `200`, `POST /auth/kakao/login` `200`(#30) | `is_new_user`(bool, 응답 본문 값과 같음), `method`(`"phone"` 또는 `"kakao"`, 응답 `user.login_method`와 같음, #30) |
-| `nickname_set` | `POST /me/profile` `201`, `PUT /me/nickname` `200` | `first_time`(bool) |
+| `nickname_set` | `POST /me/profile` `201`, `PUT /me/nickname` `200`(#487: 실제로 바뀐 요청만. 같은 글자 다시 보냄의 `200`은 남기지 않는다) | `first_time`(bool) |
 | `season_created` | `POST /seasons` `201` | `season_id` |
 | `answer_written` | `POST /invites/{code}/answers` `201` | `season_id`, `question_phase`(그 질문의 `answer_phase`: `"before_reveal"` 또는 `"after_reveal"`) |
 | `answer_edited` | `PATCH /answers/{answer_id}` `200`(본문 고치기, 나만 보기, 다시 남기기, 저장 모두. #76 3덩어리) | `season_id`(그 답의 질문이 속한 시즌) |
