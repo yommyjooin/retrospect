@@ -315,3 +315,20 @@
 - **Kakao Developers 카카오 로그인 디자인 가이드** (같은 화면: 카카오 계정의 다시 확인 버튼, 12-09 #189 대조 때 더함) — https://developers.kakao.com/docs/latest/ko/kakaologin/design-guide
   - 가져올 점: 카카오 모양 버튼은 #FEE500·말풍선 심볼·모서리 12px·레이블 "카카오 로그인"/"로그인"으로 정해져 있다 → 계정 삭제의 "카카오로 확인하기"는 카카오 모양이 아니라 우리 주 버튼으로 둔다(안 A).
   - 피할 점: 카카오 모양에 다른 레이블("카카오로 확인하기")을 넣기, 심볼 없는 노랑 버튼.
+
+---
+
+# 12-16 #459 #460 읽기 시트 (designer)
+
+`design/current/read-sheet-459-460.md`에 쓴다. 글로 본 문서(그림 파일 없음). 웹 검색 결과 요약이라 원문 확인이 덜 된 것은 그렇게 적는다.
+
+- **eBay Playbook 바텀 시트** (같은 화면: 바닥에서 올라오는 시트, 아래 고정 버튼) — https://playbook.ebay.com/design-system/components/bottom-sheet
+  - 가져올 점: 시트를 머리·내용·바닥(footer) 영역으로 나누고, 버튼은 스크롤하는 내용이 아니라 바닥 영역에 둔다. 그래서 로그인 버튼을 스크롤 영역 밖 고정 자리에 둔다.
+  - 피할 점: 안전 영역 여백은 이 문서에 없다(검색 요약 기준). 홈 막대 폰에서 버튼이 막대에 붙지 않게 우리가 `max(16, 안전 영역)`을 따로 정한다.
+- **Apple HIG 공개 컨트롤(Disclosure controls)과 목록(Lists and tables)** (같은 화면: 사람 줄을 누르면 아래가 펼쳐지는 목록) — https://developer.apple.com/design/human-interface-guidelines/disclosure-controls , https://developer.apple.com/design/human-interface-guidelines/lists-and-tables
+  - 가져올 점: 펼침과 이동을 다른 표시로 가른다. 펼침은 아래·위로 돌아가는 꺾쇠, 다른 화면으로 들어가는 줄은 오른쪽 꺾쇠. 그래서 사람 줄은 ⌄·⌃, 펼친 답 줄(넘겨보기로 감)은 ›.
+  - 피할 점: 줄 끝에 개수 배지를 다는 것. 우리는 사람 줄에 답 개수를 붙이지 않는다(원칙: 개수 경쟁 없음).
+- **Zoom 참가자 목록의 "(Me)" 표시** (같은 구조: 여럿이 함께 보는 목록에서 내 줄 알아보기) — https://community.zoom.com/t5/Zoom-Meetings/Identification/m-p/233478 (공식 문서가 아니라 사용자 글. 이름 뒤에 "(Me)"가 붙는다는 점만 본다)
+  - 가져올 점: 내 이름 바로 뒤에 괄호로 붙여 이름은 그대로 두고 내 줄임을 알린다. "(나)"도 같다.
+  - 피할 점: 내 줄을 맨 위 고정·강조색 면으로 띄우는 것(내 줄이 더 잘한 것처럼 읽힌다). 우리는 순서만 맨 위, 모양은 글자 굵기와 색 차이 하나다.
+- 질감·색: a4 그대로(새 레퍼런스 없음). 사람 줄에서 내려오는 세로선과 줄 사이 점선은 편지 묶음·절취선에서 가져온 우리 시안의 언어다.
