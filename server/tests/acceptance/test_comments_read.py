@@ -5,8 +5,9 @@
   `409 not_revealed`(답 주인에게도) → `404 not_found`(남의 나만 보는 답, 보관·지운 질문의 답).
   2와 5는 구분할 수 없는 같은 응답이다.
 - 성공 `200 {"items": [...]}`: 숨기지 않은 한마디는 모두, 숨긴 한마디는 답 주인과 쓴 계정에게만.
-  순서는 `created_at` 오름차순, 같으면 `id` 문자열 오름차순.
-- `is_hidden`: 답 주인에게만 bool, 그 밖(쓴 계정 포함)에게는 `null`. `is_mine`: 쓴 계정에게만 true.
+  순서는 최신순(12-17 대표): `created_at` 내림차순, 같으면 `id` 문자열 내림차순.
+- `is_hidden`: 답 주인에게만 bool, 그 밖(답 주인이 아닌 쓴 계정 포함)에게는 `null`. 답 주인이 자기
+  답에 쓴 한마디는 답 주인에게 늘 `false`. `is_mine`: 쓴 계정에게만 true.
 - 공개 경계: `reveal_at - 1µs` `409`, `reveal_at` `200`. 고정된 시즌은 그 전에도 공개다.
 """
 
@@ -54,7 +55,7 @@ def bodies(items: list[dict[str, Any]]) -> list[str]:
 # ================================================================ 성공과 모양
 
 
-def test_a_participant_reads_the_comments_on_anothers_answer_in_written_order(
+def test_a_participant_reads_the_comments_on_anothers_answer_newest_first(
     capi: CommentApi, w: CommentWorld
 ) -> None:
     w.open()
@@ -65,8 +66,8 @@ def test_a_participant_reads_the_comments_on_anothers_answer_in_written_order(
     third = capi.write(w.b, w.a1, "셋째 한마디")
     for viewer in (w.owner, w.a, w.b, w.c):
         items = capi.comments_ok(viewer, w.a1)
-        assert ids(items) == [first["id"], second["id"], third["id"]], viewer.nickname
-        assert bodies(items) == ["첫 한마디", "둘째 한마디", "셋째 한마디"]
+        assert ids(items) == [third["id"], second["id"], first["id"]], viewer.nickname
+        assert bodies(items) == ["셋째 한마디", "둘째 한마디", "첫 한마디"]
         assert {i["answer_id"] for i in items} == {w.a1}
 
 
@@ -125,23 +126,23 @@ def test_created_at_is_the_clock_at_writing_and_does_not_change(
     assert instant(item["created_at"]) == at
 
 
-def test_comments_written_at_the_same_instant_are_ordered_by_id_string(
+def test_comments_written_at_the_same_instant_are_ordered_by_id_string_descending(
     capi: CommentApi, w: CommentWorld
 ) -> None:
     w.open()
     made = [capi.write(p, w.a1, f"같은 때 {i}") for i, p in enumerate([w.b, w.c, w.b, w.c, w.b])]
     items = capi.comments_ok(w.owner, w.a1)
-    assert ids(items) == sorted(m["id"] for m in made)
+    assert ids(items) == sorted((m["id"] for m in made), reverse=True)
 
 
-def test_order_is_by_created_at_before_id(capi: CommentApi, w: CommentWorld) -> None:
+def test_order_is_newest_created_at_first_before_id(capi: CommentApi, w: CommentWorld) -> None:
     w.open()
     made = []
     for i in range(6):
         made.append(capi.write(w.b if i % 2 else w.c, w.a1, f"차례 {i}"))
         capi.clock.advance(timedelta(microseconds=1))
     items = capi.comments_ok(w.owner, w.a1)
-    assert ids(items) == [m["id"] for m in made]
+    assert ids(items) == [m["id"] for m in reversed(made)]
 
 
 # ================================================================ is_mine, is_hidden
@@ -185,8 +186,8 @@ def test_a_hidden_comment_reaches_only_the_answer_owner_and_its_author(
     capi.clock.advance(timedelta(seconds=1))
     hidden = capi.write(w.b, w.a1, secret)
     capi.hide(w.a, hidden["id"], True)
-    assert ids(capi.comments_ok(w.a, w.a1)) == [shown["id"], hidden["id"]]
-    assert ids(capi.comments_ok(w.b, w.a1)) == [shown["id"], hidden["id"]]
+    assert ids(capi.comments_ok(w.a, w.a1)) == [hidden["id"], shown["id"]]
+    assert ids(capi.comments_ok(w.b, w.a1)) == [hidden["id"], shown["id"]]
     for viewer in (w.c, w.owner):
         r = capi.get_comments(viewer.token, w.a1)
         assert r.status_code == 200, r.text
@@ -216,7 +217,7 @@ def test_unhiding_shows_the_comment_to_everyone_again_in_its_old_place(
     capi.hide(w.a, first["id"], True)
     assert ids(capi.comments_ok(w.owner, w.a1)) == [second["id"]]
     capi.hide(w.a, first["id"], False)
-    assert ids(capi.comments_ok(w.owner, w.a1)) == [first["id"], second["id"]]
+    assert ids(capi.comments_ok(w.owner, w.a1)) == [second["id"], first["id"]]
 
 
 # ================================================================ 검사 순서
@@ -334,7 +335,7 @@ async def test_anothers_private_answer_is_404_and_the_answer_owner_still_reads_e
         r = capi.get_comments(viewer.token, w.a1)
         assert_error(r, 404, "not_found")
         assert secret not in r.text
-    assert ids(capi.comments_ok(w.a, w.a1)) == [made["id"], hidden["id"]]
+    assert ids(capi.comments_ok(w.a, w.a1)) == [hidden["id"], made["id"]]
 
 
 @pytest.mark.parametrize("state", ["archived", "deleted"])

@@ -8,7 +8,8 @@
 
 `PATCH`:
 - 검사 순서: 인증 → `404 not_found`(UUID 아님, 없는 한마디, 보는 계정이 답 주인이 아님. 쓴 계정도
-  `404`) → `400 invalid_body`(JSON 객체 아님·깨짐, `is_hidden` 없음, 값이 JSON bool 아님).
+  `404`. 답 주인이 자기 답에 쓴 한마디도 `404`, 12-17) → `400 invalid_body`(JSON 객체 아님·깨짐,
+  `is_hidden` 없음, 값이 JSON bool 아님).
 - 성공 `200`: 바뀐 뒤의 `CommentItem`(답 주인 시점). 같은 값이면 바뀌는 것 없이 `200`.
   `created_at`·`body`는 바뀌지 않는다. 다른 키는 무시한다. 상태와 상관없이 받는다.
 """
@@ -344,3 +345,58 @@ def test_a_hidden_comment_stays_hidden_after_private_and_share_again(
     assert [i["id"] for i in capi.comments_ok(w.c, w.a1)] == [shown["id"]]
     owner_view = {i["id"]: i["is_hidden"] for i in capi.comments_ok(w.a, w.a1)}
     assert owner_view == {shown["id"]: False, hidden["id"]: True}
+
+
+# ================================================================ 12-17: 자기 답에 쓴 한마디
+
+
+@pytest.mark.parametrize("value", [True, False], ids=["hide", "show"])
+async def test_the_answer_owners_own_comment_cannot_be_hidden_and_patch_is_404(
+    capi: CommentApi, w: CommentWorld, auth_db: Any, value: bool
+) -> None:
+    w.open()
+    own = capi.write(w.a, w.a1, "내 답에 내가")
+    before = await row_of(auth_db, own["id"])
+    r = capi.patch_comment(w.a.token, own["id"], {"is_hidden": value})
+    assert_error(r, 404, "not_found")
+    assert await row_of(auth_db, own["id"]) == before
+    for p in (w.b, w.owner):
+        assert_error(capi.patch_comment(p.token, own["id"], {"is_hidden": value}), 404, "not_found")
+    [item] = capi.comments_ok(w.a, w.a1)
+    assert item["is_hidden"] is False
+
+
+async def test_the_own_comment_patch_404_wins_over_an_invalid_body_and_matches_other_404s(
+    capi: CommentApi, w: CommentWorld
+) -> None:
+    w.open()
+    own = capi.write(w.a, w.a1, "내 것")
+    assert_error(capi.patch_comment_raw(w.a.token, own["id"], b"{"), 404, "not_found")
+    own_r = capi.patch_comment(w.a.token, own["id"], {"is_hidden": True})
+    missing = capi.patch_comment(w.a.token, str(uuid.uuid4()), {"is_hidden": True})
+    assert comparable(own_r) == comparable(missing)
+
+
+async def test_the_answer_owner_deletes_their_own_comment_on_their_own_answer(
+    capi: CommentApi, w: CommentWorld, auth_db: Any
+) -> None:
+    w.open()
+    own = capi.write(w.a, w.a1, "지울 내 것")
+    other = capi.write(w.b, w.a1, "남의 것")
+    assert capi.delete_comment(w.a.token, own["id"]).status_code == 204
+    assert await row_of(auth_db, own["id"]) is None
+    # 답 주인이어도 남이 쓴 한마디는 지우지 못한다(숨기기만).
+    assert_error(capi.delete_comment(w.a.token, other["id"]), 404, "not_found")
+
+
+def test_hiding_others_still_works_when_the_answer_owner_also_commented(
+    capi: CommentApi, w: CommentWorld
+) -> None:
+    w.open()
+    own = capi.write(w.a, w.a1, "내 것")
+    capi.clock.advance(timedelta(seconds=1))
+    other = capi.write(w.b, w.a1, "남의 것")
+    capi.hide(w.a, other["id"], True)
+    assert [i["id"] for i in capi.comments_ok(w.c, w.a1)] == [own["id"]]
+    owner_view = [(i["id"], i["is_hidden"]) for i in capi.comments_ok(w.a, w.a1)]
+    assert owner_view == [(other["id"], True), (own["id"], False)]

@@ -232,8 +232,10 @@ async def test_a_link_season_next_to_a_solo_season_is_still_a_link_season(
     capi.clock.set(link.reveal + HOUR)
     await set_column(auth_db, "seasons", "visibility", solo.id, "private")
     capi.write(link.b, link.a1, "링크 시즌")
-    assert_error(capi.post_comment(link.a.token, link.a1, {"body": "x"}), 409, "own_answer")
-    assert await comment_count(auth_db) == 1
+    # 12-17: 답 주인도 자기 답에 쓴다(혼자 시즌이 섞이면 `solo_season`이 된다).
+    own = capi.write(link.a, link.a1, "내 답에")
+    assert own["is_hidden"] is False
+    assert await comment_count(auth_db) == 2
 
 
 def test_a_solo_season_owners_own_answer_is_solo_season_next_to_a_link_season(
@@ -284,8 +286,6 @@ def expected(
         return 409, "not_revealed"
     if method == "POST" and solo:
         return 409, "solo_season"
-    if method == "POST" and viewer_role == "answer_owner":
-        return 409, "own_answer"
     return (200, None) if method == "GET" else (201, None)
 
 

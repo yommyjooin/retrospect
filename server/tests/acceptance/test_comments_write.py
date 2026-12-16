@@ -2,13 +2,15 @@
 "경계와 오류"의 글 길이·공개 경계·상한.
 
 - 검사 순서(앞에서 걸리면 뒤는 보지 않고 아무것도 저장하지 않는다): 인증 → `404 not_found` →
-  `403 not_participant` → `409 not_revealed` → `409 solo_season` → `409 own_answer` →
-  `404 not_found`(남의 나만 보는 답, 보관·지운 질문) → `409 nickname_required` →
+  `403 not_participant` → `409 not_revealed` → `409 solo_season` →
+  `404 not_found`(남의 나만 보는 답, 보관·지운 질문. 자기 답도 같다) → `409 nickname_required` →
   `400 invalid_body` → `400 invalid_comment_body` → `409 comment_limit`.
 - 막지 않는 것: 닫힌 시즌, 지난 시즌, 마지막 보이는 답, 주인 없는 시즌, 공개 뒤 질문의 답.
-- 성공 `201`: `CommentItem`(`is_mine: true`, `is_hidden: null`). 저장은 앞뒤 공백을 뺀 `body`,
+- 12-17 대표: `409 own_answer`는 없다. 자기 답(자기 나만 보는 답 포함, 보이는 질문)에도 쓴다.
+- 성공 `201`: `CommentItem`(`is_mine: true`, `is_hidden`은 남의 답 `null`·자기 답 `false`).
+  저장은 앞뒤 공백을 뺀 `body`,
   `created_at = clock()`, `is_hidden = false`. 다른 키는 무시한다. 같은 글 두 번은 둘 다 저장.
-- 상한: 계정마다 답마다 20개(숨긴 것 포함, 지운 것은 세지 않음).
+- 상한: 계정마다 답마다 20개(숨긴 것 포함, 자기 답에 쓴 것 포함, 지운 것은 세지 않음).
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from tests.acceptance.support_comments import (
     build_comment_world,
     comment_count,
     comment_rows,
+    marker,
     set_column,
 )
 from tests.acceptance.support_season_manage import Manage
@@ -305,7 +308,7 @@ async def test_the_reveal_boundary_is_exactly_reveal_at(
     capi.write(w.b, w.a1, "정각")
 
 
-async def test_not_revealed_wins_over_solo_own_answer_and_a_bad_body(
+async def test_not_revealed_wins_over_solo_season_and_a_bad_body(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     await set_column(auth_db, "seasons", "visibility", w.season_id, "private")
@@ -322,7 +325,7 @@ async def test_a_fixed_season_takes_comments_before_reveal_at(
     capi.write(w.b, w.a1, "고정된 시즌")
 
 
-async def test_a_solo_season_is_409_solo_season_before_own_answer_and_private_answer(
+async def test_a_solo_season_is_409_solo_season_for_own_and_others_and_private_answers(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     w.open()
@@ -344,23 +347,87 @@ def test_the_solo_season_owner_cannot_comment_on_their_own_answer(capi: CommentA
     assert_error(capi.post_comment(owner.token, mine["id"], {"body": "x"}), 409, "solo_season")
 
 
-async def test_commenting_on_your_own_answer_is_409_own_answer(
+async def test_the_answer_owner_can_comment_on_their_own_answer(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     w.open()
-    assert_error(capi.post_comment(w.a.token, w.a1, {"body": "내 답"}), 409, "own_answer")
-    await assert_nothing_saved(auth_db)
+    r = capi.post_comment(w.a.token, w.a1, {"body": "  내 답에 한마디  "})
+    assert r.status_code == 201, r.text
+    item = r.json()
+    assert item["is_mine"] is True
+    assert item["is_hidden"] is False
+    assert item["body"] == "내 답에 한마디"
+    assert item["author_nickname"] == w.a.nickname
+    [row] = await comment_rows(auth_db, w.a1)
+    assert str(row["user_id"]) == w.a.user_id
+    assert row["is_hidden"] is False
+    [own_view] = capi.comments_ok(w.a, w.a1)
+    assert own_view["is_hidden"] is False and own_view["is_mine"] is True
+    for p in (w.b, w.owner):
+        [other_view] = capi.comments_ok(p, w.a1)
+        assert other_view["id"] == item["id"]
+        assert other_view["is_hidden"] is None and other_view["is_mine"] is False
 
 
-async def test_own_answer_wins_over_a_private_answer_and_a_bad_body(
+def test_own_answer_error_code_never_appears(capi: CommentApi, w: CommentWorld) -> None:
+    w.open()
+    for _ in range(3):
+        r = capi.post_comment(w.a.token, w.a1, {"body": "또"})
+        assert r.status_code == 201, r.text
+    assert "own_answer" not in capi.post_comment_raw(w.a.token, w.a1, b"{").text
+
+
+async def test_the_answer_owner_can_comment_on_their_own_private_answer_and_only_they_get_it(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     w.open()
     capi.set_private(w.a, w.a1, True)
-    assert_error(capi.post_comment_raw(w.a.token, w.a1, b"{"), 409, "own_answer")
-    await set_column(auth_db, "questions", "state", w.q1, "archived")
-    assert_error(capi.post_comment(w.a.token, w.a1, {"body": ""}), 409, "own_answer")
+    secret = marker("own-private")
+    r = capi.post_comment(w.a.token, w.a1, {"body": secret})
+    assert r.status_code == 201, r.text
+    assert r.json()["is_hidden"] is False
+    assert [i["body"] for i in capi.comments_ok(w.a, w.a1)] == [secret]
+    for p in (w.b, w.c, w.owner):
+        got = capi.get_comments(p.token, w.a1)
+        assert_error(got, 404, "not_found")
+        assert secret not in got.text
+    assert len(await comment_rows(auth_db, w.a1)) == 1
+
+
+async def test_own_private_answer_passes_step_7_so_a_bad_body_is_400(
+    capi: CommentApi, w: CommentWorld, auth_db: Any
+) -> None:
+    w.open()
+    capi.set_private(w.a, w.a1, True)
+    assert_error(capi.post_comment_raw(w.a.token, w.a1, b"{"), 400, "invalid_body")
+    assert_error(capi.post_comment(w.a.token, w.a1, {"body": ""}), 400, "invalid_comment_body")
     await assert_nothing_saved(auth_db)
+
+
+@pytest.mark.parametrize("state", ["archived", "deleted"])
+@pytest.mark.parametrize("private", [False, True], ids=["shared", "private"])
+async def test_own_answer_on_an_archived_or_deleted_question_is_404_before_a_bad_body(
+    capi: CommentApi, w: CommentWorld, auth_db: Any, state: str, private: bool
+) -> None:
+    w.open()
+    if private:
+        capi.set_private(w.a, w.a1, True)
+    await set_column(auth_db, "questions", "state", w.q1, state)
+    assert_error(capi.post_comment(w.a.token, w.a1, {"body": "x"}), 404, "not_found")
+    assert_error(capi.post_comment_raw(w.a.token, w.a1, b"{"), 404, "not_found")
+    await assert_nothing_saved(auth_db)
+
+
+async def test_comments_on_your_own_answer_count_toward_the_limit(
+    capi: CommentApi, w: CommentWorld, auth_db: Any
+) -> None:
+    w.open()
+    for i in range(LIMIT):
+        capi.write(w.a, w.a1, f"내 답 {i}")
+    assert_error(capi.post_comment(w.a.token, w.a1, {"body": "넘침"}), 409, "comment_limit")
+    capi.write(w.b, w.a1, "다른 계정은 센다 밖")
+    capi.write(w.a, w.answers["a2"], "내 다른 답")
+    assert len(await comment_rows(auth_db, w.a1)) == LIMIT + 1
 
 
 async def test_anothers_private_answer_is_404_and_wins_over_a_bad_body(

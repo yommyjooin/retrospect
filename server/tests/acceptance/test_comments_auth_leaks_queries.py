@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -163,7 +164,8 @@ def test_every_error_body_has_exactly_one_error_key(capi: CommentApi, w: Comment
     made = capi.write(w.b, w.a1, "x")
     responses = [
         capi.get_comments(w.stranger.token, w.a1),
-        capi.post_comment(w.a.token, w.a1, {"body": "x"}),
+        capi.post_comment(w.stranger.token, w.a1, {"body": "x"}),
+        capi.post_comment(w.b.token, str(uuid.uuid4()), {"body": "x"}),
         capi.post_comment(w.b.token, w.a1, {"body": ""}),
         capi.post_comment_raw(w.b.token, w.a1, b"{"),
         capi.delete_comment(w.a.token, made["id"]),

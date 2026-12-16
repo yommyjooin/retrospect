@@ -62,11 +62,11 @@ async def test_a_private_answer_hides_its_comments_from_others_and_sharing_again
     for p in (w.b, w.c, w.owner):
         assert_error(capi.get_comments(p.token, w.a1), 404, "not_found")
         assert_error(capi.post_comment(p.token, w.a1, {"body": "x"}), 404, "not_found")
-    assert ids(capi.comments_ok(w.a, w.a1)) == [one["id"], two["id"]]
+    assert ids(capi.comments_ok(w.a, w.a1)) == [two["id"], one["id"]]
     assert await all_ids(auth_db) == {one["id"], two["id"]}
     capi.set_private(w.a, w.a1, False)
     for p in (w.b, w.c, w.owner):
-        assert ids(capi.comments_ok(p, w.a1)) == [one["id"], two["id"]]
+        assert ids(capi.comments_ok(p, w.a1)) == [two["id"], one["id"]]
     capi.write(w.b, w.a1, "다시 쓴다")
 
 
@@ -86,12 +86,12 @@ def test_archiving_the_question_closes_the_answers_comments_to_everyone_until_sh
     assert r.status_code == 200, r.text
     for p in (w.owner, w.a, w.b, w.c):
         assert_error(capi.get_comments(p.token, w.a1), 404, "not_found")
-    # 답 주인의 POST는 6단계 `own_answer`가 7단계보다 먼저다(계약 모호점으로 보고).
-    for p in (w.owner, w.b, w.c):
+    # 12-17: 답 주인의 POST도 7단계 404다.
+    for p in (w.owner, w.a, w.b, w.c):
         assert_error(capi.post_comment(p.token, w.a1, {"body": "x"}), 404, "not_found")
     r = m.unarchive(w.owner.token, w.season_id, w.q1)
     assert r.status_code == 200, r.text
-    assert ids(capi.comments_ok(w.c, w.a1)) == [shown["id"], hidden["id"]]
+    assert ids(capi.comments_ok(w.c, w.a1)) == [hidden["id"], shown["id"]]
     assert ids(capi.comments_ok(w.b, w.a1)) == [shown["id"]]
     assert ids(capi.comments_ok(w.owner, w.a1)) == [shown["id"]]
     owner_view = {i["id"]: i["is_hidden"] for i in capi.comments_ok(w.a, w.a1)}

@@ -5,10 +5,13 @@
    같다. 거절이면 행이 늘지 않고, 응답에 한마디 본문이 나오지 않는다. `GET` 200이면 "한마디를
    내려주나"대로다.
 2. 어떤 순서로 쓰고·숨기고·다시 보이고·지워도:
-   - 제3자(시즌 주인)의 `GET` = 숨기지 않은 한마디들, `created_at`·`id` 순서. `is_hidden`은 `null`.
+   - 제3자(시즌 주인)의 `GET` = 숨기지 않은 한마디들, 최신순(`created_at`·`id` 내림차순, 12-17).
+     `is_hidden`은 `null`.
    - 답 주인의 `GET` = 남은 한마디 모두, 같은 순서, `is_hidden`은 지금 값.
    - 쓴 계정의 `GET` = 숨기지 않은 것 + 자기가 쓴 숨긴 것, `is_hidden`은 `null`.
    - 남의 한마디 지우기·답 주인이 아닌 계정의 숨기기는 `404`이고 바뀌는 것이 없다.
+   - 답 주인도 자기 답에 쓴다(12-17). 그 한마디는 숨길 수 없고(`PATCH` `404`) 답 주인에게
+     `is_hidden: false`다.
 
 상태는 계약에 있는 열(`seasons.deleted_at`, `seasons.visibility`, `seasons.roster_fixed_at`,
 `answers.is_private`, `questions.state`)과 표 `comments`를 SQL로 바꿔 만든다.
@@ -22,7 +25,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 import pytest
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, example, given, settings
 from hypothesis import strategies as st
 
 # isort: split
@@ -77,8 +80,6 @@ def expected(
         return 409, "not_revealed"
     if method == "POST" and solo:
         return 409, "solo_season"
-    if method == "POST" and viewer == "answer_owner":
-        return 409, "own_answer"
     can_open = q_state == "visible" and (viewer == "answer_owner" or not private)
     if not can_open:
         return 404, "not_found"
@@ -127,6 +128,54 @@ def test_get_and_post_always_follow_the_check_order(capi: CommentApi, database_u
         payload=st.sampled_from(["ok", "broken", "empty"]),
     )
     @SETTINGS
+    @example(
+        method="POST",
+        viewer="answer_owner",
+        deleted=False,
+        solo=False,
+        private=True,
+        q_state="visible",
+        when="after",
+        fixed=False,
+        hidden=False,
+        payload="ok",
+    )
+    @example(
+        method="POST",
+        viewer="answer_owner",
+        deleted=False,
+        solo=False,
+        private=True,
+        q_state="archived",
+        when="after",
+        fixed=False,
+        hidden=False,
+        payload="ok",
+    )
+    @example(
+        method="POST",
+        viewer="answer_owner",
+        deleted=False,
+        solo=False,
+        private=False,
+        q_state="visible",
+        when="after",
+        fixed=False,
+        hidden=False,
+        payload="ok",
+    )
+    @example(
+        method="POST",
+        viewer="answer_owner",
+        deleted=False,
+        solo=False,
+        private=False,
+        q_state="archived",
+        when="after",
+        fixed=False,
+        hidden=False,
+        payload="ok",
+    )
     def check(
         method: str,
         viewer: str,
@@ -204,7 +253,8 @@ def test_get_and_post_always_follow_the_check_order(capi: CommentApi, database_u
             return
         if method == "POST":
             assert len(rows) == 2
-            assert assert_comment_item(r.json())["is_hidden"] is None
+            want_hidden = False if viewer == "answer_owner" else None
+            assert assert_comment_item(r.json())["is_hidden"] is want_hidden
             assert secret not in r.text
             return
         items = r.json()["items"]
@@ -229,7 +279,7 @@ class Model:
 
 OPS = st.lists(
     st.one_of(
-        st.tuples(st.just("write"), st.sampled_from(["b", "c"]), st.booleans()),
+        st.tuples(st.just("write"), st.sampled_from(["a", "b", "c"]), st.booleans()),
         st.tuples(st.just("hide"), st.integers(0, 30), st.booleans()),
         st.tuples(st.just("delete"), st.integers(0, 30), st.booleans()),
         st.tuples(st.just("delete_other"), st.integers(0, 30), st.booleans()),
@@ -241,7 +291,7 @@ OPS = st.lists(
 
 
 def _order(models: list[Model]) -> list[Model]:
-    return sorted(models, key=lambda m: (m.created_at, m.id))
+    return sorted(models, key=lambda m: (m.created_at, m.id), reverse=True)
 
 
 def test_any_sequence_of_writes_hides_and_deletes_gives_each_viewer_the_right_list(
@@ -271,15 +321,18 @@ def test_any_sequence_of_writes_hides_and_deletes_gives_each_viewer_the_right_li
                 continue
             target = models[arg % len(models)]
             if op == "hide":
-                capi.hide(w.a, target.id, flag)
-                target.hidden = flag
+                if target.author == "a":  # 답 주인이 자기 답에 쓴 한마디는 숨기지 않는다
+                    r = capi.patch_comment(w.a.token, target.id, {"is_hidden": flag})
+                    assert r.status_code == 404, r.text
+                else:
+                    capi.hide(w.a, target.id, flag)
+                    target.hidden = flag
             elif op == "delete":
                 r = capi.delete_comment(people[target.author].token, target.id)
                 assert r.status_code == 204, r.text
                 models.remove(target)
             elif op == "delete_other":
-                other = "c" if target.author == "b" else "b"
-                for who in (other, "a", "owner"):
+                for who in [x for x in ("a", "b", "c", "owner") if x != target.author]:
                     r = capi.delete_comment(people[who].token, target.id)
                     assert r.status_code == 404, r.text
             else:  # hide_other
