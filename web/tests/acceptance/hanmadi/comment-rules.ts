@@ -1,0 +1,86 @@
+// 한마디 계약(docs/architecture/contracts/comments.md)의 판정을 순수 함수로 옮긴 것. 가짜 API(fake-comments.ts)가 이 함수로 답한다.
+// 구현을 흉내 내지 않는다. 계약 문장만 옮긴다. comment-rules.test.ts가 이 계산을 검사한다.
+
+/** 앞뒤 공백을 뺀 글의 최대 글자 수(계약 "경계와 오류") */
+export const COMMENT_MAX = 200;
+/** 한 계정이 한 답에 쓸 수 있는 한마디 수(❓Q7-481b 기본값 B) */
+export const COMMENT_LIMIT = 20;
+
+/** 가짜 API가 들고 있는 한마디 한 행(계약 "데이터"의 `comments` 표) */
+export interface StoredComment {
+  id: string;
+  answerId: string;
+  /** 쓴 계정의 닉네임 */
+  by: string;
+  body: string;
+  /** ISO 시각 */
+  createdAt: string;
+  isHidden: boolean;
+}
+
+/** 글자 수: 코드 포인트 수(answers 계약 "공통"의 글자 수) */
+export const charCount = (s: string): number => [...s].length;
+
+/** 금지 글자: 제어 문자(줄바꿈·탭 포함). answers 계약 "공통"의 금지 글자 중 가짜가 흉내 내는 몫 */
+const isForbidden = (s: string): boolean =>
+  [...s].some((ch) => {
+    const c = ch.codePointAt(0) ?? 0;
+    return c <= 0x1f || c === 0x7f;
+  });
+
+/** 요청 `body`를 저장할 값으로. 틀리면 null(→ 400 invalid_comment_body) */
+export function cleanCommentBody(raw: unknown): string | null {
+  if (typeof raw !== "string") return null;
+  const s = raw.trim();
+  if (s.length === 0 || charCount(s) > COMMENT_MAX) return null;
+  if (isForbidden(s)) return null;
+  return s;
+}
+
+/** 순서: created_at 오름차순, 같으면 id 오름차순(계약 GET 성공) */
+export function sortComments<T extends { createdAt: string; id: string }>(xs: readonly T[]): T[] {
+  return [...xs].sort((a, b) => {
+    const d = Date.parse(a.createdAt) - Date.parse(b.createdAt);
+    if (d !== 0) return d;
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+  });
+}
+
+/**
+ * 한마디를 내려주나(계약 "판정"): 답을 열 수 있을 때, 숨기지 않은 한마디는 내려준다.
+ * 숨긴 한마디는 보는 계정이 답 주인이거나 쓴 계정일 때만.
+ */
+export function shownTo(viewer: string, answerOwner: string, c: StoredComment): boolean {
+  return !c.isHidden || viewer === answerOwner || viewer === c.by;
+}
+
+/** 한 답의 한마디 중 보는 계정에게 내려주는 것, 계약 순서대로 */
+export function commentsFor(viewer: string, answerOwner: string, xs: readonly StoredComment[]): StoredComment[] {
+  return sortComments(xs.filter((c) => shownTo(viewer, answerOwner, c)));
+}
+
+/** `is_hidden`: 답 주인에게만 true/false, 그 밖(쓴 계정 포함)에게는 null */
+export function isHiddenFor(viewer: string, answerOwner: string, c: StoredComment): boolean | null {
+  return viewer === answerOwner ? c.isHidden : null;
+}
+
+/** 이 계정이 이 답에 더 쓸 수 있나(숨긴 것 포함, 다른 계정·다른 답은 세지 않는다) */
+export function underLimit(by: string, answerId: string, xs: readonly StoredComment[]): boolean {
+  return xs.filter((c) => c.by === by && c.answerId === answerId).length < COMMENT_LIMIT;
+}
+
+/**
+ * 화면 글에서 한마디 개수가 숫자로 보이는 곳(flows 7 최소 범위 "개수").
+ * - "한마디 3", "한마디(3)", "한마디: 3" 꼴, "3개" 꼴은 개수가 무엇이든 잡는다.
+ * - allowed(날짜 글 등 원래 숫자가 있는 글)를 지운 뒤 남은 글에 count와 같은 숫자가 따로 서 있으면 잡는다.
+ * 돌려주는 값은 걸린 조각들이다. 빈 배열이면 개수가 보이지 않는다.
+ */
+export function countLeaks(text: string, count: number, allowed: readonly string[] = []): string[] {
+  const out: string[] = [];
+  for (const m of text.matchAll(/한마디\s*[(:·]?\s*\d+/gu)) out.push(m[0]);
+  for (const m of text.matchAll(/\d+\s*개/gu)) out.push(m[0]);
+  let rest = text;
+  for (const a of allowed) rest = rest.split(a).join(" ");
+  for (const m of rest.matchAll(/\d+/gu)) if (Number(m[0]) === count) out.push(m[0]);
+  return out;
+}
