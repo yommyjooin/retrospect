@@ -220,6 +220,14 @@ input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2p
 .opt.done{background:#9ED9B0}
 @media (max-width:430px){body{padding:8px 0}.doc,.board{padding:0 12px}}
 
+
+/* ===== 컴퓨터 1280×800 화면 (system.md 10-1: 가운데 480 한 칸, 칸 밖은 늘 테마색) ===== */
+.shot.wide{width:1280px}
+.desk{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--bg);flex:none;border-radius:6px;box-shadow:0 0 0 2px #000}
+.desk .phone.col{position:absolute;left:400px;top:0;width:480px;height:800px;border-radius:0;box-shadow:none}
+.desk .side{position:absolute;top:0;bottom:0;width:400px;background:rgba(0,0,0,.45);z-index:50}
+.desk .side.l{left:0}.desk .side.r{right:0}
+
 /* ===== diary-1216 추가분 (a4-base 값은 덮어쓰지 않는다) ===== */
 .ibtn.back{color:var(--ink)}
 .dscroll .sc{display:block}
@@ -486,6 +494,9 @@ var W1={q:"이번 겨울에 꼭 해 보고 싶은 것은?",b:"아침 일찍 첫�
 var W2={q:"요즘 자주 떠오르는 말은?",b:"천천히 해도 괜찮다.",d:"12월 2일"};
 function innerB(name,sum,body){return head(name,true)+'<div class="dscroll">'+sum+body+'</div>'+tabs("다이어리");}
 function sumB(s,sub,soon){return '<div class="pcsum">'+(s.my?'<p class="vm" style="margin:0">'+s.n+'</p><p class="vn">'+s.my+'</p>':'<p class="vn">'+s.n+'</p>')+'<p class="vm">'+sub+'</p><span class="pm'+(soon?' soon':'')+'" aria-hidden="true">'+s.d.replace(/^\d+년 /,"").replace("월 ","/").replace("일","")+'</span></div>';}
+
+function deskT(inner,over,dim,cls){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+(over||'')+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
+function shotW(id,t,note,p){SHOTS.push('<section class="shot wide" aria-label="'+id+' '+t+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
 var MORE='<p class="morerow" role="status">'+ico("sand",18)+'불러오는 중…</p>';
 function listM(shift,fn){return fn(shift,MORE);}
 
@@ -503,6 +514,11 @@ shot("B-2","목록 · 아래로 내림","닫힘, 지운 시즌(바랜 우표).",
 shot("B-3","시즌 안 · 공개 후","접힌 봉투(질문 + 첫 줄 + 날짜). 눌러 펼친 한 통에 본문 전체 + 절취선 아래 한마디. 새 한마디가 온 접힌 봉투에 점.",phoneT({inner:innerB("밑줄 대신 질문",sumB(SEA[2],"11월 30일 공개"),env(Object.assign({open:1},R1))+env(R2)+env(Object.assign({},R3)))}));
 shot("B-4","시즌 안 · 공개 전","봉투 모두 접힘. 한마디 자리 없음. 점선 소인.",phoneT({inner:innerB("2026 연말 회고",sumB(SEA[0],"12월 25일 공개 예정. 그 전에는 이 답을 나만 봐요.",1),env(S1)+env(S2)+env(S3))}));
 shot("B-5","빈 상태","편지 그림 하나 + 한 줄.",phoneT({inner:head("다이어리")+'<div class="cen2">'+ico("mail",40)+'<p class="t">아직 남긴 답이 없어요.</p><span class="tbd" style="align-self:center">임시 문구</span></div>'+tabs("다이어리")}));
+grp("컴퓨터 1280×800","가운데 480px 한 칸, 칸 밖은 테마색(system.md 10-1). 두 안의 시즌 목록·시즌 안.");
+shotW("A-8","컴퓨터 · 안 A 시즌 목록","칸 480px 안에서 책 두 권씩. 칸 밖은 남색.",deskT(head("다이어리")+'<div class="dscroll"><div class="sc">'+shelfA()+'</div></div>'+tabs("다이어리")));
+shotW("A-9","컴퓨터 · 안 A 시즌 안","한 장이 칸 폭으로 이어진다.",deskT(innerA(SEA[2],"",spage([R1,R2,R3]))));
+shotW("B-6","컴퓨터 · 안 B 시즌 목록","엽서가 칸 폭 한 장씩.",deskT(head("다이어리")+'<div class="dscroll"><div class="sc">'+SEA.map(function(s,i){return (i===0||SEA[i-1].y!==s.y?'<h2 class="yh">'+s.y+'</h2>':'')+pcard(s);}).join("")+'</div></div>'+tabs("다이어리")));
+shotW("B-7","컴퓨터 · 안 B 시즌 안","접힌 봉투와 펼친 한 통.",deskT(innerB("밑줄 대신 질문",sumB(SEA[2],"11월 30일 공개"),env(Object.assign({open:1},R1))+env(R2)+env(Object.assign({},R3)))));
 document.getElementById("board").innerHTML=SHOTS.join("");
 
 </script>

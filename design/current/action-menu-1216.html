@@ -220,6 +220,14 @@ input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2p
 .opt.done{background:#9ED9B0}
 @media (max-width:430px){body{padding:8px 0}.doc,.board{padding:0 12px}}
 
+
+/* ===== 컴퓨터 1280×800 화면 (system.md 10-1: 가운데 480 한 칸, 칸 밖은 늘 테마색) ===== */
+.shot.wide{width:1280px}
+.desk{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--bg);flex:none;border-radius:6px;box-shadow:0 0 0 2px #000}
+.desk .phone.col{position:absolute;left:400px;top:0;width:480px;height:800px;border-radius:0;box-shadow:none}
+.desk .side{position:absolute;top:0;bottom:0;width:400px;background:rgba(0,0,0,.45);z-index:50}
+.desk .side.l{left:0}.desk .side.r{right:0}
+
 /* ===== action-menu-1216 추가분 ===== */
 .opt.rec{background:#F5C842}
 .phone.w360{width:360px;height:780px}
@@ -324,6 +332,9 @@ Object.assign(ICO,{
  trash:["..KKK..","KKKKKKK",".K.K.K.",".K.K.K.",".K.K.K.",".K.K.K.",".KKKKK."],
  up:["...K...","..KKK..",".K.K.K.","...K...","...K...","...K...","...K..."]
 });
+
+function deskT(inner,over,dim,cls){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+(over||'')+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
+function shotW(id,t,note,p){SHOTS.push('<section class="shot wide" aria-label="'+id+' '+t+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
 var ACT={
  one:[["trash","지우기"]],
  vis:[["pencil","고치기"],["lock","나만 보기로 바꾸기"],["trash","지우기"]],
@@ -369,6 +380,11 @@ shot("1-7","안 ① · 확인 = 작은 창(한마디 있음)","문장이 두 줄
 shot("2-5","안 ② · 확인 = 작은 시트(한마디 없음)","메뉴 시트와 같은 자리·모양. 높이 약 205px.",P(0,body(card(A1)+card(A2)),csheet(0)));
 shot("2-6","안 ② · 확인 = 작은 시트(한마디 있음)","",P(0,body(card(A1)+card(A2)),csheet(1)));
 shot("2-7","360px 폭 · 확인(한마디 있음)","세 줄이 되어도 시트가 화면을 덮지 않는다.",P(1,body(card(A1)+card(A2)),csheet(1)));
+grp("컴퓨터 1280×800","팝오버는 ⋯ 옆(칸 안), 시트·확인은 칸 폭 480(system.md 6, 10-1). 가림막은 창 전체.");
+shotW("1-8","컴퓨터 · 안 ① 메뉴 열림","⋯ 아래에 붙는다. 칸 밖은 가려지지 않는다(가림막 없음).",deskT(body(cardMenu(A1,"vis")+card(A2)+card(A3))+'<div class="catch" aria-hidden="true"></div>'));
+shotW("1-9","컴퓨터 · 안 ① 지우기 확인","칸 가운데 작은 창, 가림막은 창 전체.",deskT(body(card(A1)+card(A2)),dlg(1),1));
+shotW("2-8","컴퓨터 · 안 ② 메뉴 열림","칸 폭 480의 작은 시트, 칸 아래에 붙는다. 가림막은 창 전체.",deskT(body(card(A1)+card(A2)+card(A3)),miniSheet("vis"),1));
+shotW("2-9","컴퓨터 · 안 ② 지우기 확인","같은 자리의 작은 시트.",deskT(body(card(A1)+card(A2)),csheet(1),1));
 document.getElementById("board").innerHTML=SHOTS.join("");
 
 </script>

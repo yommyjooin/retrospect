@@ -95,3 +95,7 @@
 ## 점검 결과
 
 `design/tools/check.py action-menu-1216.html`: fir·night 모두 콘솔 0 · 48px 미만 0 · 13px 미만 0 · 대비 미달 0. 스크린샷 `/tmp/shots-480/action-menu-1216/<fir|night>/NN.png`.
+
+## 컴퓨터 1280×800 화면
+
+`action-menu-1216.html` 맨 아래 "컴퓨터 1280×800" 묶음. 가운데 480px 한 칸, 칸 밖은 늘 테마색(`system.md` 10-1). 시트는 칸 폭, 가림막은 창 전체, 팝오버는 칸 안 ⋯ 옆.

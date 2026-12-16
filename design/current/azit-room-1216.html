@@ -220,6 +220,14 @@ input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2p
 .opt.done{background:#9ED9B0}
 @media (max-width:430px){body{padding:8px 0}.doc,.board{padding:0 12px}}
 
+
+/* ===== 컴퓨터 1280×800 화면 (system.md 10-1: 가운데 480 한 칸, 칸 밖은 늘 테마색) ===== */
+.shot.wide{width:1280px}
+.desk{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--bg);flex:none;border-radius:6px;box-shadow:0 0 0 2px #000}
+.desk .phone.col{position:absolute;left:400px;top:0;width:480px;height:800px;border-radius:0;box-shadow:none}
+.desk .side{position:absolute;top:0;bottom:0;width:400px;background:rgba(0,0,0,.45);z-index:50}
+.desk .side.l{left:0}.desk .side.r{right:0}
+
 /* ===== azit-room-1216 추가분 ===== */
 .opt.rec{background:#F5C842}
 .hdr{flex:none;height:56px;display:flex;align-items:center;padding:0 20px}
@@ -324,6 +332,9 @@ Object.assign(ICO,{home:["...K...","..KKK..",".KKKKK.","KKKKKKK",".K...K.",".K.K
  spark:["...K...","...K...","KKKKKKK","...K...","...K..."]});
 function azTabs(){var T=[["home","아지트"],["tree","시즌"],["more","더보기"]];
  return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t,i){return '<button type="button"'+(i===0?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
+
+function deskT(inner,over,dim,cls){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+(over||'')+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
+function shotW(id,t,note,p){SHOTS.push('<section class="shot wide" aria-label="'+id+' '+t+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
 function R(x,y,w,h,f){return '<rect x="'+x+'" y="'+y+'" width="'+w+'" height="'+h+'" fill="'+f+'"/>';}
 function tree(cx,top,rowsH,tiers,withStar){ // tiers: array of width arrays
  var s="",y=top;
@@ -402,6 +413,9 @@ shot("R-3","기념품 도착 장면","탁자 위로 트리가 떨어진 모습(�
 grp("1/8 첫 화면 (Q11-482c B)","방 → 버튼 줄(꾸미기·한마디) → 다이어리 시즌 목록. 참여 중 카드 없음. 탭 이름 '아지트'(Q11-482b A).");
 shot("R-4","아지트 첫 화면","방 264px, 버튼 줄(꾸미기 강조 하나 + 한마디 보조, 새 한마디 점), 그 아래 다이어리 시즌 줄. 시즌 줄을 누르면 시즌 안 화면.",p018());
 shot("R-5","몇 해 쌓인 방(방향 예시)","2026·2027 트리와 다른 오브제 예시(종류 미정). 칸·개수·등급 없음.",azPhone());
+grp("컴퓨터 1280×800","가운데 480px 한 칸. 방 그림은 칸 폭에 맞춰 위아래를 잘라 낸다(픽셀 비율 유지).");
+var dRoom='<div class="roomtop"><div class="room" style="height:230px">'+roomSvg('tree',"0 4 130 68").replace('preserveAspectRatio="none"','preserveAspectRatio="xMidYMid slice"')+hs(194,22,72,170,"2026 크리스마스 트리")+'</div></div>';
+shotW("R-6","컴퓨터 · 12/25 시즌 목록 위 방","R-1의 컴퓨터 폭.",deskT(head("다이어리")+'<div class="dscroll" style="padding:0 0 24px">'+dRoom+'<div style="padding:0 var(--pad)">'+rowsHtml(4)+'</div></div>'+tabs2("다이어리")));
 document.getElementById("board").innerHTML=SHOTS.join("");
 
 </script>
