@@ -8,7 +8,6 @@
   아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import type { AzitWire } from '#lib/api/index.js';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
@@ -16,6 +15,7 @@
 	import type { LoadFailure } from '#lib/ui/messages.js';
 	import { loadAzit } from './api';
 	import { messages } from './messages';
+	import { azitSeasonPath } from './path';
 	import Room from './Room.svelte';
 
 	/** `back`: 이전 화면으로(부르는 쪽이 기록 유무를 안다). `onunauthorized`: 세션이 끝났다(401) */
@@ -117,7 +117,8 @@
 				<ul class="rows">
 					{#each seasons as s (s.invite_code)}
 						<li>
-							<a class="row surface-paper" href={resolve('/azit/[nickname]/[code]', { nickname: roomName, code: s.invite_code })}>
+							<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitSeasonPath가 resolve로 만든 주소(닉네임 %2F 인코딩, #512) -->
+							<a class="row surface-paper" href={azitSeasonPath(roomName, s.invite_code)}>
 								<span class="t">{s.title}</span>
 								<span class="d">{messages.revealDone(dayLabel(s.reveal_at))}</span>
 							</a>

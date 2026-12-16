@@ -19,7 +19,7 @@
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
 		import { PersonIcon } from '#lib/scene/index.js';
-	import { resolve } from '$app/paths';
+	import { azitRoomPath } from '#lib/features/azit/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
@@ -363,7 +363,8 @@
 								</svg>
 							</button>
 							{#if !p.isMe}
-								<a class="azit" href={resolve('/azit/[nickname]', { nickname: p.nickname })} aria-label={messages.azitLinkLabel(p.nickname)}>{messages.azitLink}</a>
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소(닉네임 %2F 인코딩, #512) -->
+									<a class="azit" href={azitRoomPath(p.nickname)} aria-label={messages.azitLinkLabel(p.nickname)}>{messages.azitLink}</a>
 							{/if}
 						</div>
 						<div class="pa" id="{uid}-pa-{n}" hidden={!isOpen}>

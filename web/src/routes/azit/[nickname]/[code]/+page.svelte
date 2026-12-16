@@ -9,7 +9,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
-	import { SeasonView } from '#lib/features/azit/index.js';
+	import { SeasonView, azitRoomPath } from '#lib/features/azit/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../../app-tabs';
@@ -40,7 +40,8 @@
 	/** 앞 화면(방)으로. 주소로 바로 열었으면 그 사람의 방으로 간다 */
 	function back() {
 		if (fromApp) history.back();
-		else void goto(resolve('/azit/[nickname]', { nickname }), { replaceState: true });
+		// eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소(#512)
+		else void goto(azitRoomPath(nickname), { replaceState: true });
 	}
 
 	function unauthorized() {

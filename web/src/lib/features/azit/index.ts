@@ -3,6 +3,7 @@
 export { default as AzitRoom } from './AzitRoom.svelte';
 export { default as SeasonView } from './SeasonView.svelte';
 export { default as Room } from './Room.svelte';
+export { azitRoomPath, azitSeasonPath } from './path';
 export { keepsakeLostByDeleting, keepsakeName } from './keepsake';
 export type { KeepsakeKey, MyKeepsakeInput } from './keepsake';
 export { messages as azitMessages } from './messages';
