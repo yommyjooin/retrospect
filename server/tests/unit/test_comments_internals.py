@@ -398,3 +398,33 @@ async def test_hiding_checks_ownership_before_the_body(sm: SM) -> None:
             assert await service.set_comment_hidden(s, cid, owner, bad) == "invalid_body"
         done = await service.set_comment_hidden(s, cid, owner, {"is_hidden": True})
     assert isinstance(done, dict) and done["is_hidden"] is True
+
+
+async def test_the_answer_owner_cannot_hide_a_comment_the_owner_wrote(sm: SM) -> None:
+    """답 주인이 자기 답에 쓴 한마디는 숨기기(`PATCH`)가 `not_found`다(12-17)."""
+    owner, other = await _users(sm, "ow", "ot")
+    _, (q1,) = await _season(sm, owner, 1)
+    answer = await _answer(sm, q1, owner)
+    own = await _comment(sm, answer, owner)
+    theirs = await _comment(sm, answer, other)
+    async with sm.begin() as s:
+        assert await service.set_comment_hidden(s, own, owner, {"is_hidden": True}) == "not_found"
+        assert await service.set_comment_hidden(s, own, owner, None) == "not_found"
+        done = await service.set_comment_hidden(s, theirs, owner, {"is_hidden": True})
+    assert isinstance(done, dict) and done["is_hidden"] is True
+
+
+async def test_the_list_is_newest_first_with_ties_by_id_descending(sm: SM) -> None:
+    owner, author = await _users(sm, "ow", "au")
+    _, (q1,) = await _season(sm, owner, 1)
+    answer = await _answer(sm, q1, owner)
+    async with sm.begin() as s:
+        rows = [
+            Comment(answer_id=answer, user_id=author, body=b, created_at=T0 + timedelta(seconds=d))
+            for b, d in (("old", 0), ("new", 2), ("mid", 1))
+        ]
+        s.add_all(rows)
+    async with sm() as s:
+        got = await service.list_comments(s, answer, owner, T0 + timedelta(days=1))
+    assert isinstance(got, list)
+    assert [c["body"] for c in got] == ["new", "mid", "old"]

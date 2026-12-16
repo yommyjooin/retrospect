@@ -121,7 +121,7 @@ def _list_filter(viewer_id: uuid.UUID) -> list[ColumnElement[bool]]:
 async def list_comments(
     session: AsyncSession, answer_id: uuid.UUID, viewer_id: uuid.UUID, now: datetime
 ) -> list[dict[str, Any]] | str:
-    """한 답의 한마디 목록(`created_at`, `id` 오름차순) 또는 거절 코드.
+    """한 답의 한마디 목록(최신순: `created_at`, `id` 내림차순) 또는 거절 코드.
 
     검사 순서(계약 `GET`): 없는 답·지운 시즌 `not_found` → 볼 수 있는 계정이 아님
     `not_participant` → 공개 전 `not_revealed` → 열 수 없는 답 `not_found`.
@@ -193,7 +193,7 @@ async def list_comments(
             .join(Answer, Answer.id == Comment.answer_id)
             .join(Question, Question.id == Answer.question_id)
             .where(Comment.answer_id == answer_id, *_list_filter(viewer_id))
-            .order_by(Comment.created_at, Comment.id)
+            .order_by(Comment.created_at.desc(), Comment.id.desc())
         )
     ).all()
     # 작성자 행(닉네임·아이콘)은 한 문장으로 한꺼번에 읽는다(한마디마다 따로 읽지 않는다). 목록
@@ -238,7 +238,9 @@ async def create_comment(
     payload: dict[str, Any] | None,
     now: datetime,
 ) -> dict[str, Any] | str:
-    """남의 답에 한마디를 쓴다. 만든 `CommentItem` 또는 거절 코드(거절하면 저장하지 않는다).
+    """답에 한마디를 쓴다(남의 답과 내 답, 12-17). 만든 `CommentItem` 또는 거절 코드.
+
+    거절하면 저장하지 않는다.
 
     `payload`는 요청 본문(JSON 객체, 아니면 None). 검사 순서는 계약 `POST`의 2~11단계다. 호출자가
     계정 행을 `FOR SHARE`로 잡았다(인증 기본값).
@@ -300,10 +302,9 @@ async def create_comment(
     ).first()
     if facts is None:  # 그사이 답이 지워졌다
         return "not_found"
-    if facts.user_id == viewer_id:
-        return "own_answer"
+    own = facts.user_id == viewer_id  # 자기 답에도 쓴다(12-17 대표)
     if not rules.can_open_answer(
-        is_mine=False,
+        is_mine=own,
         is_private=bool(facts.is_private),
         question_visible=facts.question_state == _VISIBLE,
     ):
@@ -332,7 +333,7 @@ async def create_comment(
         created_at=made.created_at,
         body=body,
         is_mine=True,
-        is_hidden=None,
+        is_hidden=False if own else None,
     )
 
 
@@ -366,7 +367,10 @@ async def set_comment_hidden(
     않는다(한 문장, 시즌·답 상태와 상관없이 받는다). `created_at`·`body`는 바꾸지 않는다.
     """
     table = Comment.__table__
-    owns_answer = exists().where(Answer.id == table.c.answer_id, Answer.user_id == viewer_id)
+    # 답 주인이 자기 답에 쓴 한마디는 숨기지 않는다(`404`, 12-17).
+    owns_answer = exists().where(
+        Answer.id == table.c.answer_id, Answer.user_id == viewer_id, table.c.user_id != viewer_id
+    )
     hidden = payload.get("is_hidden") if payload is not None else None
     if type(hidden) is not bool:  # JSON true/false만(0, 1, "true", null, 키 없음은 아니다)
         found = await session.scalar(

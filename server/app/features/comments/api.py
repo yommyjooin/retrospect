@@ -46,7 +46,6 @@ _STATUS: Final = {
     "not_found": 404,
     "not_revealed": 409,
     "nickname_required": 409,
-    "own_answer": 409,
     "solo_season": 409,
     "comment_limit": 409,
 }
@@ -121,10 +120,7 @@ async def list_comments(request: Request, answer_id: str) -> Response:
         **UNAUTHORIZED_DOC,
         403: {"description": "`not_participant`"},
         **NOT_FOUND_DOC,
-        409: {
-            "description": "`not_revealed`, `solo_season`, `own_answer`, `nickname_required`, "
-            "`comment_limit`"
-        },
+        409: {"description": "`not_revealed`, `solo_season`, `nickname_required`, `comment_limit`"},
         **UNAVAILABLE_DOC,
     },
     openapi_extra=request_body(_NewComment),

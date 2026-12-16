@@ -288,7 +288,7 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 
 ```
 curl localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN"
-                                         # 200 {"items": [CommentItem, ...]}, 공개 전 409 not_revealed, 볼 수 있는 계정이 아니면 403 not_participant
+                                         # 200 {"items": [CommentItem, ...]}(최신순), 공개 전 409 not_revealed, 볼 수 있는 계정이 아니면 403 not_participant
 curl -X POST localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"body":"좋았어요"}'  # 201 CommentItem, 한 계정이 한 답에 20개까지(409 comment_limit)
 curl -X DELETE localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN"  # 204, 내가 쓴 한마디만(아니면 404)
@@ -296,7 +296,7 @@ curl -X PATCH localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOK
   -H 'Content-Type: application/json' -d '{"is_hidden":true}'  # 200, 내 답에 달린 남의 한마디 숨기기·다시 보이기
 ```
 
-공개 뒤에, 그 시즌의 볼 수 있는 계정(참여자·시즌 주인)이 남의 답(나만 보는 답 제외)에 쓴다. 한마디 행은
+공개 뒤에, 그 시즌의 볼 수 있는 계정(참여자·시즌 주인)이 남의 답(남의 나만 보는 답 제외)과 자기 답에 쓴다(12-17). 목록은 최신순이다. 답 주인이 자기 답에 쓴 한마디는 숨길 수 없다(`PATCH` 404). 한마디 행은
 답이나 쓴 계정이 지워지면 함께 지워진다. 마이그레이션 `0018`을 내릴 때 한마디가 있으면 실패한다.
 
 ### 다이어리 (계약: `docs/architecture/contracts/diary.md`, #281)
