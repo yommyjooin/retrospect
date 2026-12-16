@@ -159,7 +159,7 @@ body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:
 .cal [role=gridcell] button:focus{outline:none}
 .cal [role=gridcell] button:focus-visible,.cal button.foc{outline:3px dashed var(--link);outline-offset:1px}
 .cal [aria-selected=true] button{background:var(--cta);border-color:var(--ink);font-weight:700;color:var(--cta-ink)}
-.cal .dis{color:var(--meta);cursor:default;font-weight:400}
+.cal [role=gridcell] button.dis{color:var(--meta);cursor:default;font-weight:400}.cal [role=gridcell] button.dis:hover{background:none}
 .cal .tdy{display:block;font:var(--t-meta);font-size:13px;line-height:1;margin-top:1px}
 /* 시각 목록 */
 .tl ul{list-style:none;max-height:288px;overflow-y:auto;padding:4px;scrollbar-width:thin}
@@ -242,7 +242,7 @@ function calHTML(o){ /* o: y,m, sel:{y,m,d}, hov, foc, tab(구르는 tabindex �
   for(var c=0;c<7;c++,d++){
    if(d<1||d>n){h+='<span role="gridcell"></span>';continue;}
    var key=k(y,m,d),ok=key>=MINK&&key<=MAXK,isSel=o.sel&&o.sel.y===y&&o.sel.m===m&&o.sel.d===d,isT=key===k(TODAY.y,TODAY.m,TODAY.d),lab=dayLabel(y,m,d)+(isT?", 오늘":"");
-   if(!ok){h+='<span role="gridcell" aria-disabled="true" aria-label="'+lab+'"><span class="dis">'+d+'</span></span>';continue;}
+   if(!ok){h+='<span role="gridcell"><button type="button" class="dis" aria-disabled="true" tabindex="-1" aria-label="'+lab+'">'+d+'</button></span>';continue;}
    h+='<span role="gridcell"'+(isSel?' aria-selected="true"':'')+'><button type="button" data-d="'+d+'" tabindex="'+((o.tab||0)===d?0:-1)+'" aria-label="'+lab+'"'+(isT?' aria-current="date"':'')
     +(o.hov===d||o.foc===d?' class="'+(o.hov===d?'hov':'foc')+'"':'')+'>'+d+(isT?'<span class="tdy">오늘</span>':'')+'</button></span>';}
   h+='</div>';}

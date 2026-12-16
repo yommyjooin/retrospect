@@ -37,7 +37,7 @@
 | 달력 머리 | 48 높이. 이전·다음 48 × 48 버튼(`aria-label`은 content-writer), 제목 `--t-row` "2026년 12월", `aria-live="polite"` |
 | 요일 줄 | 높이 32, `--t-label` `--sub`, 일요일 시작, `role="columnheader"`(`aria-label` 요일 이름) |
 | 날짜 칸 | 높이 48, 폭 7등분, 모서리 10, `--fs-3`. `role="gridcell"` 안에 `<button>` |
-| 날짜 칸 상태 | 호버 `--cta-soft` 면 / 포커스 3px 점선 `--link` 바깥선(offset 1) / 고름 `--cta` 면 + 2px `--ink` 테두리 + 700 + `--cta-ink` 글자 + `aria-selected="true"` / 오늘 숫자 아래 13px "오늘" + `aria-current="date"` / 범위 밖 `<span>`(버튼 아님) `--meta` 글자 + 칸 `aria-disabled="true"` |
+| 날짜 칸 상태 | 호버 `--cta-soft` 면 / 포커스 3px 점선 `--link` 바깥선(offset 1) / 고름 `--cta` 면 + 2px `--ink` 테두리 + 700 + `--cta-ink` 글자 + `aria-selected="true"` / 오늘 숫자 아래 13px "오늘" + `aria-current="date"` / 범위 밖 `<button aria-disabled="true">`(누르면 아무 일 없음, 포커스는 화살표로 지나감. 모양은 `--meta` 글자, 면·호버 없음) |
 | 날짜 칸 이름 | "12월 25일 금요일", 오늘이면 ", 오늘"을 더한다. 범위 밖 칸도 같은 이름 |
 | 시각 목록 | `role="listbox"` 이름 "시각". 줄 `role="option"` 높이 48, 글자 `--t-body`("저녁 7시", "저녁 7시 30분"), 최대 높이 288(6줄) 스크롤, 안쪽 4. 상태는 날짜 칸과 같다 |
 | 열린 줄 | `aria-expanded="true"`, `--cta-soft` 면, › 아래로 90도(0.12초) |
@@ -60,13 +60,13 @@
 | 둘 다 | Esc | 팝오버만 닫는다. 값 그대로, 포커스는 그 줄로 |
 | 둘 다 | 바깥 누르기 | 팝오버만 닫는다. 누름은 아래로 지나가지 않는다 |
 
-범위 밖 날짜로는 포커스가 가지 않는다. 눌러도 값이 바뀌지 않고 팝오버가 닫히지 않는다(시안은 범위 안으로 당겨 둔다).
+범위 밖 날짜는 `aria-disabled` 버튼이라 포커스가 화살표로 지나간다. 눌러도 값이 바뀌지 않고 팝오버가 닫히지 않는다(시안은 범위 안으로 당겨 둔다).
 
 ### test-designer가 확인할 관찰 가능한 사실
 
 1. 컴퓨터(`(hover: hover) and (pointer: fine)` 참)에서 "날짜" 줄을 누르면 `role="dialog"` 이름 "날짜"가 보이고 `showPicker`는 불리지 않는다. 터치(거짓)에서는 `showPicker`가 불리고 dialog가 없다.
 2. 날짜 버튼을 누르면 줄 값이 바뀌고 dialog가 사라지고 포커스가 "날짜" 줄에 있다.
-3. 범위 밖 날짜(오늘 이전, 오늘 + 365일 뒤)는 `button`이 아니고 `aria-disabled="true"`다. 눌러도 줄 값이 같고 dialog가 남는다.
+3. 범위 밖 날짜(오늘 이전, 오늘 + 365일 뒤)는 `role=button` + `aria-disabled="true"`다. 눌러도 줄 값이 같고 dialog가 남는다.
 4. 첫 달에는 "이전 달" 버튼이 없고, 끝 달에는 "다음 달" 버튼이 없다. 둘 다 `disabled`·흐린 버튼이 아니라 DOM에 없다.
 5. 고른 날짜는 `aria-selected="true"`, 오늘은 `aria-current="date"`와 글자 "오늘".
 6. "시각" 줄을 누르면 `role="listbox"` 이름 "시각"이 열리고 옵션이 48개다(없는 값이면 49개). 고른 옵션이 `aria-selected="true"`. 열려 있던 달력은 닫힌다.
