@@ -5,17 +5,18 @@
 - 목록의 참여 여부 사본(GET의 EXISTS) = `locked_season_of_answer`(답 쓰기) = `rules.is_participant`.
 - 잠금 순서: 참여자가 아니면 답 행을 잠그기 전에 거절한다(계정 삭제와의 교착을 막는 순서). 참여자는
   답 행 `FOR SHARE`로 줄 선다.
-- 본문 규칙(`parse_comment_body`), 숨기기 본문 검사.
+- 본문 규칙(`_parse_comment_body`), 숨기기 본문 검사.
 """
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
@@ -233,6 +234,99 @@ async def test_a_participant_waits_on_the_answer_row_lock(sm: SM, unit_engine: A
         await holder.close()
 
 
+async def _wait_until_blocked(engine: AsyncEngine, holder_pid: int) -> None:
+    async with engine.connect() as conn:
+        for _ in range(500):
+            blocked = (
+                await conn.execute(
+                    text(
+                        "SELECT count(*) FROM pg_stat_activity "
+                        "WHERE :h = ANY(pg_blocking_pids(pid)) AND datname = current_database()"
+                    ),
+                    {"h": holder_pid},
+                )
+            ).scalar_one()
+            if blocked:
+                return
+            await asyncio.sleep(0.02)
+    pytest.fail("POST가 답 행 잠금을 기다리지 않았다")
+
+
+async def test_a_post_waiting_on_the_answer_row_while_the_answer_is_deleted_is_not_found(
+    sm: SM, unit_engine: AsyncEngine
+) -> None:
+    """답 행 `FOR SHARE`를 기다리는 사이 그 답이 지워지면 잠금 뒤 다시 읽어 `not_found`다
+    (한마디 행 없음, `503`이 아니다)."""
+    owner, author, viewer = await _users(sm, "ow", "au", "vi")
+    _, (q1, q2) = await _season(sm, owner, 2)
+    target = await _answer(sm, q1, author)
+    await _answer(sm, q2, viewer)
+
+    async def post() -> str | dict[str, object]:
+        async with sm.begin() as s:
+            return await service.create_comment(s, target, viewer, {"body": "x"}, T0)
+
+    holder = AsyncSession(unit_engine)
+    try:
+        await holder.execute(select(Answer.id).where(Answer.id == target).with_for_update())
+        pid = int((await holder.execute(text("SELECT pg_backend_pid()"))).scalar_one())
+        task = asyncio.create_task(post())
+        await _wait_until_blocked(unit_engine, pid)
+        await holder.execute(text("DELETE FROM answers WHERE id = :a"), {"a": target})
+        await holder.commit()
+        assert await task == "not_found"
+    finally:
+        await holder.close()
+    async with sm() as s:
+        assert await s.scalar(select(func.count()).select_from(Comment)) == 0
+
+
+async def test_locked_season_of_answer_returns_the_season_of_that_answer(sm: SM) -> None:
+    """시즌이 여럿이어도 그 답의 시즌 값(id, 공개일, 주인 여부, 혼자 시즌)을 돌려준다."""
+    first_owner, owner, author, viewer = await _users(sm, "f1", "ow", "au", "vi")
+    first, _ = await _season(sm, first_owner, 1)
+    second, (q,) = await _season(sm, owner, 1)
+    later = T0 + timedelta(days=30)
+    async with sm.begin() as s:
+        await s.execute(
+            text("UPDATE seasons SET reveal_at = :t, visibility = 'private' WHERE id = :s"),
+            {"t": later, "s": second},
+        )
+    target = await _answer(sm, q, author)
+    async with sm.begin() as s:
+        got = await locked_season_of_answer(s, target, viewer)
+        mine = await locked_season_of_answer(s, target, owner)
+    assert got is not None and mine is not None
+    assert got.season_id == second != first
+    assert got.reveal_at == later
+    assert got.is_solo is True
+    assert got.is_owner is False and mine.is_owner is True
+
+
+async def test_locked_season_of_answer_takes_a_key_share_lock(
+    sm: SM, unit_engine: AsyncEngine
+) -> None:
+    """시즌 행 `FOR KEY SHARE`: 질문 관리 같은 `FOR NO KEY UPDATE`는 막지 않고, 공개일 바꾸기·
+    작업의 `FOR UPDATE`는 막는다."""
+    owner, author, viewer = await _users(sm, "ow", "au", "vi")
+    season, (q,) = await _season(sm, owner, 1)
+    target = await _answer(sm, q, author)
+    async with sm.begin() as s:
+        assert await locked_season_of_answer(s, target, viewer) is not None
+        async with unit_engine.connect() as other:
+            await other.execute(text("SET lock_timeout = '300ms'"))
+            await other.execute(
+                text("SELECT id FROM seasons WHERE id = :s FOR NO KEY UPDATE"), {"s": season}
+            )
+            await other.rollback()
+            await other.execute(text("SET lock_timeout = '300ms'"))
+            with pytest.raises(DBAPIError):
+                await other.execute(
+                    text("SELECT id FROM seasons WHERE id = :s FOR UPDATE"), {"s": season}
+                )
+            await other.rollback()
+
+
 async def test_posting_locks_only_the_answer_row(sm: SM, unit_engine: AsyncEngine) -> None:
     """`FOR SHARE OF answers`만 건다. 질문 행까지 `FOR SHARE`로 잠그면 질문 관리(`UPDATE questions`,
     `FOR NO KEY UPDATE`)와 서로 막는다."""
@@ -288,7 +382,7 @@ async def test_posting_does_not_wait_on_other_comments_row_locks_of_the_answer(
     ],
 )
 def test_parse_comment_body(raw: object, expected: str | None) -> None:
-    assert service.parse_comment_body(raw) == expected
+    assert service._parse_comment_body(raw) == expected
 
 
 async def test_hiding_checks_ownership_before_the_body(sm: SM) -> None:

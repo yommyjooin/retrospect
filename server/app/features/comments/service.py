@@ -90,7 +90,7 @@ def _item(
     }
 
 
-def parse_comment_body(raw: object) -> str | None:
+def _parse_comment_body(raw: object) -> str | None:
     """문자열, 금지 글자 없음, 앞뒤 공백 제거 값이 1~200자면 그 값. 아니면 None."""
     return clean_text(raw, _COMMENT_BODY_MAX)
 
@@ -312,7 +312,7 @@ async def create_comment(
         return "nickname_required"
     if payload is None or "body" not in payload:
         return "invalid_body"
-    body = parse_comment_body(payload["body"])
+    body = _parse_comment_body(payload["body"])
     if body is None:
         return "invalid_comment_body"
     if int(facts.taken) >= _COMMENT_LIMIT:
