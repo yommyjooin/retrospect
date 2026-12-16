@@ -1,15 +1,20 @@
-"""계약: `docs/architecture/contracts/answers.md` "데이터"(#487).
+"""계약: `docs/architecture/contracts/answers.md` "데이터"(#487, 닉네임 변경권은 12-17).
 
 - `User.icon_change_tickets: int`: NOT NULL, ORM 기본값과 DB `server_default` 모두 `1`, CHECK
   `icon_change_tickets >= 0`.
 - `icon_holds`: `icon_key`(빈 문자열이 아닌 문자열, UNIQUE), `user_id`(FK `users.id`
   `ON DELETE CASCADE`), `release_at`(시간대 있는 시각, NOT NULL).
-- 마이그레이션(번호는 머지 순서대로 `"0018"` 또는 `"0019"`): `users.icon_change_tickets`(이미 있는
-  계정은 모두 `1`)와 `icon_holds` 표를 만든다. `downgrade`는 더한 열·표만 지운다. 올리기·내리기 모두
-  첫머리에 `SET LOCAL lock_timeout = '2s'`(`0014`와 같은 규칙).
+- `User.nickname_change_tickets: int`: NOT NULL, ORM 기본값과 DB `server_default` 모두 `1`, CHECK
+  `nickname_change_tickets >= 0`. `User.nickname_changed_at`은 지운다.
+- 마이그레이션(번호는 머지 순서대로 `"0018"` 또는 `"0019"`): `users.icon_change_tickets`·
+  `users.nickname_change_tickets`(이미 있는 계정은 모두 `1`)와 `icon_holds` 표를 만들고,
+  `users.nickname_changed_at`과 그 CHECK를 지운다. `downgrade`는 더한 열·표를 지우고
+  `nickname_changed_at`을 `NULL`로 다시 만든다(값은 되살리지 않는다). 올리기·내리기 모두 첫머리에
+  `SET LOCAL lock_timeout = '2s'`(`0014`와 같은 규칙).
 
-번호가 머지 순서로 정해지므로 리비전 id를 박지 않는다: head에서 한 단계씩 내려가며 `icon_holds`와
-`icon_change_tickets`가 함께 없어지는 단계를 찾는다. 그 단계의 아래 리비전을 `before`라 부른다.
+번호가 머지 순서로 정해지므로 리비전 id를 박지 않는다: head에서 한 단계씩 내려가며 `icon_holds`,
+두 변경권 열, `nickname_changed_at`이 함께 바뀌는 단계를 찾는다. 그 단계의 아래 리비전을 `before`라
+부른다. 다시 만든 `nickname_changed_at`의 CHECK는 계약이 정하지 않아 보지 않는다.
 UNIQUE는 기본 키로 구현될 수 있으므로 제약 이름은 보지 않고 동작(중복 거절)만 본다.
 """
 
@@ -73,8 +78,16 @@ async def tables(url: str) -> set[str]:
     return {r[0] for r in rows}
 
 
-async def has_icon_change(url: str) -> tuple[bool, bool]:
-    return "icon_holds" in await tables(url), "icon_change_tickets" in await columns(url, "users")
+async def has_icon_change(url: str) -> tuple[bool, bool, bool, bool]:
+    """(icon_holds 있음, icon_change_tickets 있음, nickname_change_tickets 있음,
+    nickname_changed_at 없음). head에서는 모두 참, 아래 리비전에서는 모두 거짓."""
+    cols = await columns(url, "users")
+    return (
+        "icon_holds" in await tables(url),
+        "icon_change_tickets" in cols,
+        "nickname_change_tickets" in cols,
+        "nickname_changed_at" not in cols,
+    )
 
 
 async def every_user(url: str) -> list[tuple[Any, ...]]:
@@ -109,6 +122,10 @@ async def seed(url: str) -> list[uuid.UUID]:
             values["icon_key"] = icon_key_of({k: cols[f"icon_{k}"] for k in ICON_KEYS})
         out.append(await insert_user(url, **values))
     out.append(await insert_user(url))
+    # 아래 리비전에서 센 바꾸기를 한 적 있는 계정(지울 열에 값이 있다).
+    await _exec(
+        url, "UPDATE users SET nickname_changed_at = :t WHERE id = :i", {"t": BASE, "i": out[0]}
+    )
     return out
 
 
@@ -119,16 +136,16 @@ async def before(migrated: str, engine: Any) -> Any:
     await truncate_public_tables(engine)
     await engine.dispose()
     try:
-        assert await has_icon_change(url) == (True, True), "head에 icon_holds·열이 없다"
+        assert await has_icon_change(url) == (True, True, True, True), "head가 #487 모양이 아니다"
         icon_rev: str | None = None
         for _ in range(MAX_STEPS):
             [current] = await version(url)
             run_alembic(url, "downgrade", "-1")
             state = await has_icon_change(url)
-            if state == (False, False):
+            if state == (False, False, False, False):
                 icon_rev = current
                 break
-            assert state == (True, True), f"표와 열이 서로 다른 리비전에서 생긴다: {state}"
+            assert state == (True, True, True, True), f"서로 다른 리비전에서 바뀐다: {state}"
         assert icon_rev is not None, f"{MAX_STEPS}단계 안에 #487 리비전을 찾지 못했다"
         [below] = await version(url)
         assert icon_rev in {"0018", "0019"}, icon_rev
@@ -155,6 +172,36 @@ async def test_the_icon_migration_gives_every_existing_account_one_ticket(before
     assert {r[0]: r[1] for r in rows} == {i: 1 for i in ids}
     assert await every_user(url) == users_before
     assert await _rows(url, "SELECT count(*) FROM icon_holds") == [(0,)]
+
+
+async def test_the_migration_gives_every_existing_account_one_nickname_ticket_and_drops_changed_at(
+    before: Any,
+) -> None:
+    url, _below, icon_rev = before
+    ids = await seed(url)  # ids[0]은 nickname_changed_at이 있는 계정
+    users_before = await every_user(url)
+    run_alembic(url, "upgrade", icon_rev)
+    rows = await _rows(url, "SELECT id, nickname_change_tickets FROM users")
+    assert {r[0]: r[1] for r in rows} == {i: 1 for i in ids}
+    cols = await columns(url, "users")
+    assert "nickname_changed_at" not in cols
+    assert await every_user(url) == users_before
+    tickets = cols["nickname_change_tickets"]
+    assert tickets[0] in {"integer", "smallint", "bigint"} and tickets[1] == "NO", tickets
+    assert tickets[2] is not None and "1" in tickets[2], tickets
+    fresh = await insert_user(url)  # server_default 1
+    assert await _rows(
+        url, "SELECT nickname_change_tickets FROM users WHERE id = :i", {"i": fresh}
+    ) == [(1,)]
+    # 닉네임이 없는 계정도 0장으로 둘 수 있다(전의 nickname_changed_at CHECK 같은 묶임이 없다).
+    await _exec(url, "UPDATE users SET nickname_change_tickets = 0 WHERE id = :i", {"i": ids[2]})
+    for bad in (-1, None):
+        with pytest.raises(DBAPIError):
+            await _exec(
+                url,
+                "UPDATE users SET nickname_change_tickets = :n WHERE id = :i",
+                {"n": bad, "i": ids[0]},
+            )
 
 
 async def test_after_the_icon_migration_the_column_and_table_have_the_contract_shape(
@@ -202,7 +249,7 @@ async def test_after_the_icon_migration_the_column_and_table_have_the_contract_s
     ]
 
 
-async def test_downgrade_of_the_icon_migration_drops_only_what_it_added_and_upgrade_works_again(
+async def test_downgrade_drops_what_it_added_restores_changed_at_as_null_and_upgrade_works_again(
     before: Any,
 ) -> None:
     url, below, icon_rev = before
@@ -212,6 +259,7 @@ async def test_downgrade_of_the_icon_migration_drops_only_what_it_added_and_upgr
     users_before = await every_user(url)
     run_alembic(url, "upgrade", icon_rev)
     await _exec(url, "UPDATE users SET icon_change_tickets = 0 WHERE id = :i", {"i": ids[0]})
+    await _exec(url, "UPDATE users SET nickname_change_tickets = 0 WHERE id = :i", {"i": ids[1]})
     await _exec(
         url,
         "INSERT INTO icon_holds (icon_key, user_id, release_at) VALUES (:k, :u, :r)",
@@ -219,12 +267,16 @@ async def test_downgrade_of_the_icon_migration_drops_only_what_it_added_and_upgr
     )
     run_alembic(url, "downgrade", below)
     assert await version(url) == [below]
-    assert await columns(url, "users") == user_cols
+    assert await columns(url, "users") == user_cols  # nickname_changed_at이 같은 모양으로 돌아온다
     assert await tables(url) == table_names
     assert await every_user(url) == users_before
+    # 값은 되살리지 않는다: 모두 NULL.
+    assert await _rows(url, "SELECT count(*) FROM users WHERE nickname_changed_at IS NOT NULL") == [
+        (0,)
+    ]
     run_alembic(url, "upgrade", icon_rev)
-    rows = await _rows(url, "SELECT id, icon_change_tickets FROM users")
-    assert {r[0]: r[1] for r in rows} == {i: 1 for i in ids}  # 다시 올리면 모두 1장
+    rows = await _rows(url, "SELECT id, icon_change_tickets, nickname_change_tickets FROM users")
+    assert {r[0]: (r[1], r[2]) for r in rows} == {i: (1, 1) for i in ids}  # 다시 올리면 모두 1장
 
 
 # ---------------------------------------------------------------- 잠금 대기 상한 (lock_timeout 2초)

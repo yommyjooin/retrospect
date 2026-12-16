@@ -479,7 +479,7 @@ def test_a_cookie_session_reads_its_profile_gets_icon_candidates_and_makes_its_p
     assert before.json() == {
         "nickname": None,
         "icon": None,
-        "nickname_changeable_at": None,
+        "nickname_changeable": False,
         "icon_changeable": False,
     }
     cands = web.send("POST", "/me/icon-candidates", cookie=p.token)
@@ -494,11 +494,11 @@ def test_a_cookie_session_reads_its_profile_gets_icon_candidates_and_makes_its_p
     assert made.json() == {"nickname": "지니", "icon": chosen}
     after = web.send("GET", "/me/profile", cookie=p.token)
     assert after.status_code == 200, after.text
-    # 처음 짓기는 센 바꾸기가 아니다: 지은 바로 뒤 `nickname_changeable_at`은 null(#76 2b).
+    # 처음 짓기는 변경권을 쓰지 않는다: 지은 바로 뒤 `nickname_changeable`은 true(#487).
     profile = {
         "nickname": "지니",
         "icon": chosen,
-        "nickname_changeable_at": None,
+        "nickname_changeable": True,
         "icon_changeable": True,
     }
     assert after.json() == profile

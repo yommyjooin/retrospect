@@ -161,12 +161,12 @@ def test_every_state_changing_method_from_a_cookie_is_csrf_checked(web: WebApi) 
         assert r.status_code == 403, (method, path, "no X-Client", r.status_code, r.text)
     assert len(web.sender.sent) == sent_before, "403 요청은 문자를 보내지 않는다"
     assert web.get_nickname(guest.token).json()["nickname"] == "손님"
-    # 처음 짓기만 했고 403인 PUT은 센 바꾸기가 아니므로 `nickname_changeable_at`은 null이다
-    # (`contracts/answers.md` `GET /me/profile`, #76 2b).
+    # 처음 짓기만 했고 403인 PUT은 변경권을 쓰지 않으므로 `nickname_changeable`은 true다
+    # (`contracts/answers.md` `GET /me/profile`, #487).
     assert web.get_profile(guest.token).json() == {
         "nickname": "손님",
         "icon": guest.icon,
-        "nickname_changeable_at": None,
+        "nickname_changeable": True,
         "icon_changeable": True,
     }
     items = web.answers_all(guest, code)
@@ -185,7 +185,7 @@ def test_a_cookie_first_profile_without_csrf_pass_is_403_and_saves_nothing(web: 
     assert web.get_profile(p.token).json() == {
         "nickname": None,
         "icon": None,
-        "nickname_changeable_at": None,
+        "nickname_changeable": False,
         "icon_changeable": False,
     }
     ok = web.send("POST", "/me/profile", cookie=p.token, json=body)

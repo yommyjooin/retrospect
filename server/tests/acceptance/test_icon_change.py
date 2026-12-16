@@ -161,7 +161,7 @@ async def test_without_a_nickname_put_icon_is_409_profile_required_before_any_bo
     assert body == {
         "nickname": None,
         "icon": None,
-        "nickname_changeable_at": None,
+        "nickname_changeable": False,
         "icon_changeable": False,
     }
     # 나중에 처음 짓기는 그대로 된다(변경권도 그대로).
@@ -310,11 +310,7 @@ async def test_other_keys_in_the_body_are_ignored_and_the_nickname_does_not_chan
     assert r.status_code == 200, r.text
     assert r.json() == {"icon": K[1], "icon_changeable": False}
     body = profile_full(aapi, p)
-    assert (body["nickname"], body["icon"], body["nickname_changeable_at"]) == (
-        "나는나",
-        K[1],
-        None,
-    )
+    assert (body["nickname"], body["icon"], body["nickname_changeable"]) == ("나는나", K[1], True)
     assert aapi.get_nickname(p.token).json() == {"nickname": "나는나"}
     assert await tickets(auth_db, p.user_id) == 0
 
@@ -529,7 +525,7 @@ async def test_a_change_saves_all_nine_values_spends_one_ticket_and_holds_the_ol
     assert profile_full(aapi, p) == {
         "nickname": "나야",
         "icon": new,
-        "nickname_changeable_at": None,
+        "nickname_changeable": True,  # 닉네임 변경권은 따로 센다
         "icon_changeable": False,
     }
     # 다른 계정은 그대로다.
@@ -688,7 +684,7 @@ async def test_icon_changeable_is_true_exactly_when_a_named_account_has_a_ticket
     assert body == {
         "nickname": "나야",
         "icon": K[0],
-        "nickname_changeable_at": None,
+        "nickname_changeable": True,  # 닉네임 변경권은 따로 센다(1장 그대로)
         "icon_changeable": expected,
     }
     # 변경권 장수는 응답에 나오지 않는다.

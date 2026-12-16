@@ -1,7 +1,7 @@
 """닉네임 보강(#76 2b) 인수 테스트 도우미.
 
 계약: `docs/architecture/contracts/answers.md` "닉네임 규칙"(비교 키에서 U+0020을 뺌), "막는 이름",
-"데이터"(`nickname_changed_at`, `nickname_holds`, 0010), "`PUT /me/nickname`",
+"데이터"(`nickname_change_tickets`(#487), `nickname_holds`, 0010), "`PUT /me/nickname`",
 "`POST /me/nickname-suggestions`" (0f09585, 12-06 대표 승인).
 
 기대값은 계약 문장을 그대로 옮긴 이 모듈의 함수로 계산한다(구현을 보지 않았다).
@@ -20,7 +20,7 @@ from typing import Any
 
 import httpx
 
-from tests.acceptance.support import SERVER_DIR, instant
+from tests.acceptance.support import SERVER_DIR
 from tests.acceptance.support_answers import (
     AnswerApi,
     Person,
@@ -39,19 +39,20 @@ __all__ = [
     "Words",
     "active_holds",
     "assert_suggestions",
-    "changed_at",
     "hold_rows",
     "insert_holds",
     "insert_named_users",
     "is_blocked",
     "key_owners",
     "load_words",
+    "nickname_tickets",
     "profile_now",
     "put_ok",
+    "set_nickname_tickets",
     "word_key",
 ]
 
-# 계약 "GET /me/profile": "30일"은 정확히 30 x 86400초다.
+# 계약 "PUT /me/nickname": 잡아 두는 "30일"은 정확히 30 x 86400초다.
 DAYS_30 = timedelta(seconds=30 * 86400)
 
 WORDS_FILE = SERVER_DIR / "app" / "nickname_words.toml"
@@ -143,10 +144,21 @@ def acceptable(nickname: str, words: Words) -> bool:
 # ---------------------------------------------------------------- API
 
 
-def put_ok(api: AnswerApi, p: Person, nickname: str) -> str:
+def put_ok(
+    api: AnswerApi, p: Person, nickname: str, *, changeable_after: bool | None = None
+) -> str:
+    """`PUT /me/nickname` 200. 응답은 `{"nickname", "nickname_changeable"}`(#487).
+
+    `changeable_after`를 주면 `nickname_changeable`이 그 값인지도 본다.
+    """
     r = api.put_nickname(p.token, {"nickname": nickname})
     assert r.status_code == 200, (nickname, r.status_code, r.text)
-    assert r.json() == {"nickname": nickname_result(nickname)}, r.text
+    body = r.json()
+    assert set(body) == {"nickname", "nickname_changeable"}, body
+    assert body["nickname"] == nickname_result(nickname), r.text
+    assert type(body["nickname_changeable"]) is bool, body
+    if changeable_after is not None:
+        assert body["nickname_changeable"] is changeable_after, body
     p.nickname = r.json()["nickname"]
     saved: str = r.json()["nickname"]
     return saved
@@ -157,13 +169,8 @@ def profile_now(api: AnswerApi, p: Person) -> dict[str, Any]:
     r = api.get_profile(p.token)
     assert r.status_code == 200, r.text
     body: dict[str, Any] = r.json()
-    assert set(body) == {"nickname", "icon", "nickname_changeable_at", "icon_changeable"}, body
+    assert set(body) == {"nickname", "icon", "nickname_changeable", "icon_changeable"}, body
     return body
-
-
-def changeable_at(api: AnswerApi, p: Person) -> datetime | None:
-    value = profile_now(api, p)["nickname_changeable_at"]
-    return None if value is None else instant(value)
 
 
 def assert_suggestions(r: httpx.Response) -> list[str]:
@@ -184,17 +191,31 @@ def assert_invalid_nickname(r: httpx.Response) -> None:
 # ---------------------------------------------------------------- DB (계약 이름만)
 
 
-async def changed_at(engine: Any, user_id: str) -> datetime | None:
+async def nickname_tickets(engine: Any, user_id: str) -> int:
+    """`users.nickname_change_tickets`(#487)."""
     from sqlalchemy import text
 
     async with engine.connect() as conn:
         value = (
             await conn.execute(
-                text("SELECT nickname_changed_at FROM users WHERE id = :id"),
+                text("SELECT nickname_change_tickets FROM users WHERE id = :id"),
                 {"id": uuid.UUID(user_id)},
             )
         ).scalar_one()
-    return value  # type: ignore[no-any-return]
+    assert type(value) is int, value
+    return value
+
+
+async def set_nickname_tickets(engine: Any, user_id: str, n: int) -> None:
+    """닉네임 변경권 장수를 계약 밖에서 정한다(계약: 어느 엔드포인트도 늘리지 않는다)."""
+    from sqlalchemy import text
+
+    async with engine.begin() as conn:
+        result = await conn.execute(
+            text("UPDATE users SET nickname_change_tickets = :n WHERE id = :id"),
+            {"n": n, "id": uuid.UUID(user_id)},
+        )
+        assert result.rowcount == 1
 
 
 async def hold_rows(engine: Any, user_id: str | None = None) -> dict[str, tuple[str, datetime]]:

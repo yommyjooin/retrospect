@@ -166,11 +166,12 @@ def test_login_that_is_not_200_leaves_no_event(logs_app_factory: LogsAppFactory,
 # ---------------------------------------------------------------- nickname_set
 
 
-def test_nickname_set_first_time_is_true_on_profile_201_and_false_on_every_nickname_200(
-    logs_app_factory: LogsAppFactory,
+@pytest.mark.parametrize("change", ["Gini", "보리"], ids=["case-only", "new-key"])
+def test_nickname_set_first_time_is_true_on_profile_201_and_false_on_a_real_change(
+    logs_app_factory: LogsAppFactory, change: str
 ) -> None:
-    """처음 짓기(`POST /me/profile` 201)는 `true`, 바꾸기(`PUT /me/nickname` 200)는 어느 단계든
-    `false`: 저장 모양만 바꾸기(3), 같은 값 다시 저장, 센 바꾸기(5), 되돌리기(4)."""
+    """처음 짓기(`POST /me/profile` 201)는 `true`, 실제로 바뀐 `PUT /me/nickname` 200은 `false`
+    (대소문자만 바꾸기도 실제로 바뀐 것이다, #487). 같은 글자 다시 보냄의 200은 남기지 않는다."""
     w = logs_app_factory(k_revision="rev-nick")
     p = w.person()
     with capture_lines() as cap:
@@ -180,16 +181,33 @@ def test_nickname_set_first_time_is_true_on_profile_201_and_false_on_every_nickn
     assert set(e) == EVENT_BASE_KEYS | {"first_time"}
     assert (e["first_time"], e["platform"], e["server_build"]) == (True, "other", "rev-nick")
 
-    got = []
-    for name in ("Gini", "Gini", "보리", "gini"):
-        with capture_lines() as cap:
-            r = w.put_nickname(p.token, {"nickname": name})
-        assert r.status_code == 200, (name, r.text)
-        e = assert_one_event(cap, "nickname_set")
-        assert set(e) == EVENT_BASE_KEYS | {"first_time"}
-        assert (e["platform"], e["server_build"]) == ("other", "rev-nick")
-        got.append(e["first_time"])
-    assert got == [False, False, False, False], "같은 값으로 다시 저장한 200도 이벤트가 남고 false"
+    with capture_lines() as cap:
+        r = w.put_nickname(p.token, {"nickname": change})
+    assert r.status_code == 200, r.text
+    assert r.json() == {"nickname": change, "nickname_changeable": False}
+    e = assert_one_event(cap, "nickname_set")
+    assert set(e) == EVENT_BASE_KEYS | {"first_time"}
+    assert (e["first_time"], e["platform"], e["server_build"]) == (False, "other", "rev-nick")
+
+
+@pytest.mark.parametrize("before_retry", ["after-change", "right-after-profile"])
+def test_sending_the_same_nickname_again_is_200_and_leaves_no_nickname_set_event(
+    logs_app_factory: LogsAppFactory, before_retry: str
+) -> None:
+    """#487: `nickname_set`은 실제로 바뀐 `PUT /me/nickname` 200에서만 남는다."""
+    w = logs_app_factory()
+    p = w.person("다시닉")
+    name = "다시닉"
+    if before_retry == "after-change":
+        name = "바꾼다시닉"
+        first = w.put_nickname(p.token, {"nickname": name})
+        assert first.status_code == 200, first.text
+    with capture_lines() as cap:
+        for _ in range(2):
+            r = w.put_nickname(p.token, {"nickname": f" {name} "})
+            assert r.status_code == 200, r.text
+            assert r.json()["nickname"] == name
+    assert [e["event"] for e in cap.events()] == []
 
 
 def test_nickname_set_by_cookie_has_platform_web(logs_app_factory: LogsAppFactory) -> None:
@@ -230,7 +248,7 @@ def test_same_profile_sent_again_is_200_and_leaves_no_second_event(
     "case",
     [
         "taken_409",
-        "too_soon_409",
+        "unavailable_409",
         "profile_required_409",
         "invalid_400",
         "no_token_401",
@@ -244,16 +262,16 @@ def test_nickname_that_is_not_200_leaves_no_event(
     w.person("가진닉")
     p: Person = w.web_login(nickname="내닉")
     nameless = w.person()
-    if case == "too_soon_409":
+    if case == "unavailable_409":
         first = w.send("PUT", "/me/nickname", cookie=p.token, json={"nickname": "한번바꾼닉"})
         assert first.status_code == 200, first.text
     with capture_lines() as cap:
         if case == "taken_409":
             r = w.put_nickname(p.token, {"nickname": "가진닉"})
             expected, error = 409, "nickname_taken"
-        elif case == "too_soon_409":
+        elif case == "unavailable_409":
             r = w.put_nickname(p.token, {"nickname": "또바꾼닉"})
-            expected, error = 409, "nickname_change_too_soon"
+            expected, error = 409, "nickname_change_unavailable"
         elif case == "profile_required_409":
             r = w.put_nickname(nameless.token, {"nickname": "새닉"})
             expected, error = 409, "profile_required"

@@ -52,7 +52,7 @@ LIGATURE_SALLA = "\ufdfa"  # NFKC로 18자가 되는 한 글자
 def put_ok(api: AnswerApi, p: Person, nickname: str) -> str:
     r = api.put_nickname(p.token, {"nickname": nickname})
     assert r.status_code == 200, (nickname, r.text)
-    assert set(r.json()) == {"nickname"}, r.text
+    assert set(r.json()) == {"nickname", "nickname_changeable"}, r.text  # #487
     value: str = r.json()["nickname"]
     return value
 
@@ -395,7 +395,7 @@ def test_a_first_profile_with_a_forbidden_character_is_400_and_the_account_stays
     assert aapi.get_profile(p.token).json() == {
         "nickname": None,
         "icon": None,
-        "nickname_changeable_at": None,
+        "nickname_changeable": False,
         "icon_changeable": False,
     }
 

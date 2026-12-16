@@ -47,7 +47,7 @@ __all__ = [
 DAYS_30 = timedelta(seconds=30 * 86400)
 
 # 계약 "`GET /me/profile`"(#76 2a, 2b, #487): 키는 정확히 이것뿐이다. 변경권 장수는 나오지 않는다.
-PROFILE_KEYS = frozenset({"nickname", "icon", "nickname_changeable_at", "icon_changeable"})
+PROFILE_KEYS = frozenset({"nickname", "icon", "nickname_changeable", "icon_changeable"})
 
 
 def named_icons(n: int, *, outfit: int = 3) -> list[dict[str, int]]:
