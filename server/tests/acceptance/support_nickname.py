@@ -153,11 +153,11 @@ def put_ok(api: AnswerApi, p: Person, nickname: str) -> str:
 
 
 def profile_now(api: AnswerApi, p: Person) -> dict[str, Any]:
-    """`GET /me/profile` 200. 키가 정확히 셋인지 본다."""
+    """`GET /me/profile` 200. 키가 정확히 넷인지 본다(`icon_changeable`은 #487)."""
     r = api.get_profile(p.token)
     assert r.status_code == 200, r.text
     body: dict[str, Any] = r.json()
-    assert set(body) == {"nickname", "icon", "nickname_changeable_at"}, body
+    assert set(body) == {"nickname", "icon", "nickname_changeable_at", "icon_changeable"}, body
     return body
 
 

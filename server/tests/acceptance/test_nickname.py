@@ -426,6 +426,7 @@ async def test_put_nickname_on_an_account_without_a_nickname_is_409_profile_requ
         "nickname": None,
         "icon": None,
         "nickname_changeable_at": None,
+        "icon_changeable": False,
     }
     assert await stored_user(auth_db, b.user_id) == (None, None)
     assert get_value(aapi, a) == "Gini"

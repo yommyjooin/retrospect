@@ -396,6 +396,7 @@ def test_a_first_profile_with_a_forbidden_character_is_400_and_the_account_stays
         "nickname": None,
         "icon": None,
         "nickname_changeable_at": None,
+        "icon_changeable": False,
     }
 
 

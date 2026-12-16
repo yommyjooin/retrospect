@@ -100,8 +100,9 @@ def profile_of(api: AnswerApi, p: Person) -> dict[str, Any]:
     assert r.status_code == 200, r.text
     body: dict[str, Any] = r.json()
     # #76 2b: `nickname_changeable_at`도 있다. 이 파일의 계정은 센 바꾸기를 하지 않아 늘 null이다.
-    assert set(body) == {"nickname", "icon", "nickname_changeable_at"}, body
+    assert set(body) == {"nickname", "icon", "nickname_changeable_at", "icon_changeable"}, body
     assert body.pop("nickname_changeable_at") is None, body
+    assert body.pop("icon_changeable") is (body["nickname"] is not None), body  # #487
     return body
 
 

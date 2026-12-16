@@ -127,7 +127,12 @@ def authors(api: AnswerApi, p: Person, code: str) -> list[str]:
 
 def test_changeable_at_is_null_for_an_account_without_a_nickname(aapi: AnswerApi) -> None:
     p = aapi.person()
-    assert profile_now(aapi, p) == {"nickname": None, "icon": None, "nickname_changeable_at": None}
+    assert profile_now(aapi, p) == {
+        "nickname": None,
+        "icon": None,
+        "nickname_changeable_at": None,
+        "icon_changeable": False,
+    }
 
 
 # ---------------------------------------------------------------- 처음 짓기와 첫 센 바꾸기

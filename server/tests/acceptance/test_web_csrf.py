@@ -167,6 +167,7 @@ def test_every_state_changing_method_from_a_cookie_is_csrf_checked(web: WebApi) 
         "nickname": "손님",
         "icon": guest.icon,
         "nickname_changeable_at": None,
+        "icon_changeable": True,
     }
     items = web.answers_all(guest, code)
     assert [(a["id"], a["body"]) for a in items] == [(answer["id"], "처음 답")]
@@ -185,6 +186,7 @@ def test_a_cookie_first_profile_without_csrf_pass_is_403_and_saves_nothing(web: 
         "nickname": None,
         "icon": None,
         "nickname_changeable_at": None,
+        "icon_changeable": False,
     }
     ok = web.send("POST", "/me/profile", cookie=p.token, json=body)
     assert ok.status_code == 201, ok.text

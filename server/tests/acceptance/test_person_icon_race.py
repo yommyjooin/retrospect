@@ -149,4 +149,5 @@ async def test_one_account_saving_twice_while_the_first_is_uncommitted_saves_onc
         "nickname": "Gini",
         "icon": FIRST_ICON,
         "nickname_changeable_at": None,
+        "icon_changeable": True,
     }
