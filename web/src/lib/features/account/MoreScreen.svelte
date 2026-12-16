@@ -23,6 +23,7 @@
 	import ActionToast from '#lib/ui/ActionToast.svelte';
 	import { commonMessages } from '#lib/ui/messages.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import TabHead from '#lib/ui/TabHead.svelte';
 	import { takeMoreHandoff } from './handoff';
 	import { messages as accountMessages } from './messages';
 	import { formatMaskedPhone, maskedPhoneParts, spellDigits } from './maskedPhone';
@@ -177,7 +178,7 @@
 </script>
 
 <main class="screen surface-paper paper-screen">
-	<header class="head"><h1>{moreMessages.title}</h1></header>
+	<TabHead title={moreMessages.title} />
 	<div class="body">
 		<p class="grp">{moreMessages.accountLabel}</p>
 		<div class="card">
@@ -264,16 +265,6 @@
 		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
 		background: var(--paper);
 		color: var(--tx);
-	}
-	.head {
-		display: flex;
-		align-items: center;
-		min-height: 56px;
-		padding: 0 var(--pad);
-	}
-	h1 {
-		font: var(--t-scene);
-		color: var(--ink);
 	}
 	.body {
 		display: flex;

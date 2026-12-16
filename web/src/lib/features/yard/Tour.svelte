@@ -25,6 +25,11 @@
 
 	const t = messages.tour;
 	const EDGE = 12;
+	/** 말풍선 최소 폭(system.md 5-1 "폭과 줄 규칙"): 건너뛰기 글자 + 틈 6 + 다음 면 + 안쪽 좌우 28 + 테두리 4 */
+	const BUBBLE_FLOOR = 148;
+	/** 말풍선 오른쪽 끝에서 꼬리 끝까지, 그리고 꼬리 끝과 트리 가운데 사이의 최소 틈 */
+	const TAIL = 8;
+	const CENTER_GAP = 12;
 
 	let index = $state(0);
 	const at = $derived(Math.min(index, steps.length - 1));
@@ -87,18 +92,25 @@
 		const a = s.anchor;
 		if (a.kind === 'tree') {
 			const cx = a.box.left + a.box.width / 2;
-			const maxW = Math.max(120, Math.min(176, cx - 34 - EDGE));
-			return { dir: 'right' as const, left: EDGE, top: a.box.top + 6, maxW, shift: 0, x: 0 };
+			const value = cx - 34 - EDGE;
+			// 바닥 폭을 지키면 트리 가운데를 덮는 좁은 화면은 한 줄을 포기하고 두 줄로 내린다(폭은 전 규칙)
+			const two = !last && EDGE + BUBBLE_FLOOR + TAIL + CENTER_GAP > cx;
+			const maxW = two ? Math.max(120, value) : Math.max(BUBBLE_FLOOR, Math.min(176, value));
+			return { dir: 'right' as const, left: EDGE, top: a.box.top + 6, maxW, shift: 0, x: 0, two };
 		}
 		if (a.kind === 'chip') {
-			return { dir: 'up' as const, left: EDGE, top: a.bottom + 18, maxW: 240, shift: 0, x: Math.max(12, Math.min(bw - 24, a.cx - EDGE - 6)) };
+			return { dir: 'up' as const, left: EDGE, top: a.bottom + 18, maxW: 240, shift: 0, x: Math.max(12, Math.min(bw - 24, a.cx - EDGE - 6)), two: false };
 		}
 		// 사람·얼굴: 가운데를 사람에 맞추되 화면 안 12px
 		const half = bw / 2;
 		const left = Math.max(EDGE + half, Math.min(width - EDGE - half, a.cx));
-		return { dir: 'down' as const, left, top: Math.max(96, a.top - 14 - bh), maxW: 240, shift: a.cx - left, x: 0 };
+		return { dir: 'down' as const, left, top: Math.max(96, a.top - 14 - bh), maxW: 240, shift: a.cx - left, x: 0, two: false };
 	});
 </script>
+
+{#snippet skipButton()}
+	<button type="button" class="skip" onclick={() => onend(true)}><span>{t.skip}</span></button>
+{/snippet}
 
 {#if step && place}
 	{#if !last}
@@ -123,11 +135,14 @@
 		style:--tail="{place.dir === 'down' ? place.shift : place.x}px"
 		class:center={place.dir === 'down'}
 		class:pass={last}
+			class:two={place.two}
 	>
 		<p class="text" aria-live="polite">{step.text}</p>
+		<!-- 문서 순서 = 화면 순서: 한 줄이면 건너뛰기 → 다음, 두 줄이면 다음 → 건너뛰기 -->
 		<div class="foot">
-			<button bind:this={primary} type="button" class="go" onclick={next}>{last ? t.gotIt : t.next}</button>
-			{#if !last}<button type="button" class="skip" onclick={() => onend(true)}>{t.skip}</button>{/if}
+			{#if !last && !place.two}{@render skipButton()}{/if}
+			<button bind:this={primary} type="button" class="go" onclick={next}><span>{last ? t.gotIt : t.next}</span></button>
+			{#if !last && place.two}{@render skipButton()}{/if}
 		</div>
 	</div>
 {/if}
@@ -142,7 +157,7 @@
 		position: absolute;
 		box-sizing: border-box;
 		width: max-content;
-		padding: 12px 14px 8px;
+		padding: 12px 14px 10px;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: var(--paper);
@@ -185,39 +200,72 @@
 		overflow-wrap: break-word;
 		word-break: keep-all;
 	}
+	/* 말풍선 안 버튼(system.md 5-1, #476): 줄 높이 32, 버튼 요소는 48이라 위아래로 8씩 넘친다. 보이는 모양은 안쪽 span */
 	.foot {
 		display: flex;
-		flex-direction: row-reverse;
-		flex-wrap: wrap;
+		flex-wrap: nowrap;
 		align-items: center;
 		justify-content: space-between;
-		gap: 4px 8px;
-		margin-top: 4px;
+		column-gap: 6px;
+		height: 32px;
+		margin-top: 6px;
+	}
+	/* 두 줄(좁은 화면): 위 줄 오른쪽 다음, 아래 줄 왼쪽 건너뛰기. 각 줄은 요소 높이 48로 쌓는다 */
+	.two .foot {
+		flex-direction: column;
+		align-items: stretch;
+		height: auto;
+		margin-top: -2px;
+	}
+	.two .go {
+		align-self: flex-end;
+	}
+	.two .skip {
+		align-self: flex-start;
 	}
 	.go,
 	.skip {
-		min-height: 48px;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		flex: none;
+		min-width: 48px;
+		height: 48px;
+		white-space: nowrap;
+		padding: 0;
+		border: 0;
+		background: none;
 		cursor: pointer;
 	}
 	.go {
-		padding: 0 16px;
-		border: 2px solid var(--ink);
+		margin-left: auto;
+	}
+	.go span {
+		display: flex;
+		align-items: center;
+		height: 32px;
+		padding: 0 14px;
 		border-radius: var(--r);
-		background: transparent;
+		background: var(--paper2);
 		color: var(--ink);
-		font: var(--t-button-s);
+		font: var(--t-label);
 	}
 	.skip {
-		min-width: 48px;
-		padding: 0 4px;
-		border: 0;
-		background: none;
-		color: var(--link);
-		font: var(--t-button-s);
+		padding: 0 0 0 8px;
+		margin-left: -8px;
+	}
+	.skip span {
+		color: var(--meta);
+		font: var(--t-label);
+		font-weight: 400;
 		text-decoration: underline;
 	}
 	.go:focus-visible,
 	.skip:focus-visible {
+		outline: none;
+	}
+	.go:focus-visible span,
+	.skip:focus-visible span {
 		outline: 3px dotted var(--ink);
 		outline-offset: 2px;
 	}
