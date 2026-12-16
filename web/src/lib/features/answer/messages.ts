@@ -17,7 +17,8 @@ export const messages = {
 	rowPrivate: (q: string) => `${q}, 나만 보는 내 답 열기`,
 	/** 39·29: [질문] 칸을 불러오지 못함(2-6) */
 	questionsFailed: '질문을 불러오지 못했어요.',
-	me: '나',
+	/** 닉네임 바로 뒤 내 표시(12-16 #459, 대표 원문 "\"나\"를 (나) 로 바꿔줘"). 장면의 "나"는 yard 문구라 그대로다 */
+	me: '(나)',
 	/** 4: [함께한 사람] 남기기 전(12-06 9차) */
 	peopleBeforeLeave: '답을 하나 남기면 함께한 사람이 보여요.',
 	/** 38: 초대 링크 버튼([함께한 사람] 맨 아래, 남기기 전 한 줄 아래) */
@@ -90,8 +91,13 @@ export const messages = {
 	/** 답 카드 이름(html arowHTML): "{닉네임}[(나)], [나만 보는 답, ]{12월 N일}, 넘겨 읽기" */
 	cardLabel: (nickname: string, isMe: boolean, isPrivate: boolean, day: string) =>
 		`${nickname}${isMe ? '(나)' : ''}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
-	/** [함께한 사람] 줄 이름(html prowsHTML) */
-	personLabel: (nickname: string, isMe: boolean) => `${nickname}${isMe ? '(나)' : ''}, 답 넘겨 읽기`,
+	/** [함께한 사람] 사람 줄 이름: 누르면 그 줄 아래에 답 목록이 펼쳐진다(#460, docs/content/read-sheet-459-460-copy.md 1-A). 펼침은 aria-expanded가 알린다 */
+	personLabel: (nickname: string, isMe: boolean) => `${nickname}${isMe ? '(나)' : ''}, 답 목록`,
+	/** 펼친 답 줄 이름(copy 2): "{질문}, [나만 보는 답, ]{날짜}, 넘겨 읽기" */
+	personAnswerLabel: (question: string, isPrivate: boolean, day: string) =>
+		`${question}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
+	/** 펼친 자리를 불러오는 중(스크린리더) */
+	loadingPanel: '불러오는 중',
 	/** 공개 후 새 답 아래 줄 뒤 반(6-1, 자리 문구). "모두에게"는 쓰지 않는다 */
 	lineAfterReveal: '바로 함께 읽어요',
 	/** 40: 나만 보기 확인 시트 공개 후 설명(12-06 9차 40, 6-4) */

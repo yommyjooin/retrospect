@@ -154,11 +154,10 @@
 		{:else if people.length > 0}
 			<ul class="people">
 				{#each people as p (p.nickname)}
-					<li class:me={p.isMe}>
+					<li class:mine={p.isMe}>
 						<button type="button" class="person" onclick={() => onperson(p.nickname)}>
 							<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-							<span class="name">{p.nickname}</span>
-							{#if p.isMe}<span class="me-tag">{messages.me}</span>{/if}
+							<span class="n"><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me">{messages.me}</span>{/if}</span>
 						</button>
 					</li>
 				{/each}
@@ -290,7 +289,7 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	.people li.me {
+	.people li.mine {
 		border-bottom: 2px solid #b9b3a4;
 	}
 	/* 목록 얼굴: 그림 14×14칸 × 3px = 42px, 동그라미 48px(person-icon-parts.md 4절, 12-06 대표) */
@@ -306,14 +305,24 @@
 		overflow: hidden;
 		box-sizing: border-box;
 	}
-	.name {
+	/* 닉네임 + 내 표시 "(나)"(#459): 닉네임만 줄임표, (나)는 줄지 않고 가볍게 */
+	.n {
+		display: flex;
+		align-items: baseline;
+		min-width: 0;
 		font: var(--t-row);
 		color: var(--tx);
 	}
-	.me-tag {
-		padding: 0 6px;
-		background: var(--cta);
-		color: var(--cta-ink);
-		font: var(--t-meta-strong);
+	.nk {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.me {
+		flex: none;
+		white-space: nowrap;
+		font-weight: 400;
+		color: var(--meta);
 	}
 </style>

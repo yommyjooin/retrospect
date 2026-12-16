@@ -5,7 +5,6 @@ export {
 	loadViewer,
 	markRevealSeen,
 	revealDay,
-	seoulDay,
 	seoulStamp,
 	isRevealedAt,
 	FIRST_LOAD_TIMEOUT_MS

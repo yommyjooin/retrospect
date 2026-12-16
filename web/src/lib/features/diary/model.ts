@@ -159,25 +159,8 @@ export function removeAnswer(seasons: readonly DiarySeason[], answerId: string):
 		.filter((s) => s.answers.length > 0);
 }
 
-const dayParts = new Intl.DateTimeFormat('ko-KR', {
-	timeZone: 'Asia/Seoul',
-	year: 'numeric',
-	month: 'numeric',
-	day: 'numeric'
-});
-
-function seoulYmd(iso: string): { y: number; m: number; d: number } {
-	const parts = dayParts.formatToParts(new Date(iso));
-	const num = (type: string) => Number(parts.find((p) => p.type === type)?.value);
-	return { y: num('year'), m: num('month'), d: num('day') };
-}
-
-/** 날짜(서울 기준). 올해는 "12월 9일", 다른 해는 "2025년 11월 20일"(12-04 Q7-3, 추천 Q7-11) */
-export function dayLabel(iso: string, now: Date = new Date()): string {
-	const t = seoulYmd(iso);
-	const n = seoulYmd(now.toISOString());
-	return t.y === n.y ? `${t.m}월 ${t.d}일` : `${t.y}년 ${t.m}월 ${t.d}일`;
-}
+// 날짜 글자는 화면 공통 규칙 0-16 한 함수(`#lib/ui/day`)다(#459). 다이어리 답 카드·묶음이 같은 이름으로 쓴다
+export { dayLabel } from '#lib/ui/day.js';
 
 /** 서버 거절 코드 → 토스트 글. 이 코드들은 다이어리를 다시 불러온다 */
 export const REFUSALS = [

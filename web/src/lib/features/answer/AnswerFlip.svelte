@@ -10,10 +10,11 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { seoulDay, seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
+	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { mixedDeck, nextPerson, personDeck, questionDeck } from './flip';
+	import { dayLabel } from '#lib/ui/day.js';
 	import { messages } from './messages';
 	import type { ReadAnswer } from './read';
 
@@ -21,7 +22,7 @@
 		mode: 'person' | 'question' | 'mixed';
 		/** person: 닉네임, question: 질문 id, mixed: 쓰지 않는다 */
 		target: string;
-		/** question: 처음 보일 답 id */
+		/** question·person: 처음 보일 답 id(사람별은 [함께한 사람] 펼친 답 줄에서 올 때, #460) */
 		start?: string;
 		questions: readonly SeasonQuestion[];
 		answers: readonly ReadAnswer[];
@@ -63,7 +64,7 @@
 				: mixedDeck(answers, questions, seeded(seed))
 	);
 
-	let i = $state(untrack(() => (mode === 'question' ? Math.max(0, deck.findIndex((a) => a.id === start)) : 0)));
+	let i = $state(untrack(() => (mode === 'question' || mode === 'person' ? Math.max(0, deck.findIndex((a) => a.id === start)) : 0)));
 	let dir = $state<'next' | 'prev' | null>(null);
 	/** 머리 질문 펼침(넘기면 접힘) */
 	let unfolded = $state(false);
@@ -206,13 +207,13 @@
 						<p class="lq" class:padded={mode === 'mixed'}>{qText.get(card.questionId) ?? ''}</p>
 					{/if}
 					{#if mode === 'person'}
-						<p class="meta">{seoulDay(card.createdAt)}</p>
+						<p class="meta">{dayLabel(card.createdAt)}</p>
 					{:else}
 						<div class="lwho">
 							{@render face(card.authorIcon, 3)}
 							<span>
 								<b>{card.authorNickname}{#if card.isMine}<span class="own" aria-hidden="true">{messages.me}</span>{/if}</b>
-								<span class="meta">{seoulDay(card.createdAt)}</span>
+								<span class="meta">{dayLabel(card.createdAt)}</span>
 							</span>
 						</div>
 					{/if}
@@ -331,9 +332,12 @@
 		font: var(--t-label);
 		color: var(--on-bg-sub);
 	}
+	/* 내 표시 "(나)"(#459): 닉네임 바로 뒤, 줄지 않고 가볍게(400, 닉네임보다 옅게) */
 	.own {
-		margin-left: 4px;
-		font: var(--t-pixel);
+		flex: none;
+		white-space: nowrap;
+		font-weight: 400;
+		opacity: 0.75;
 	}
 	.avatar {
 		flex: none;
