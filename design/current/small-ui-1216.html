@@ -17,6 +17,7 @@ h1.pg{font:var(--t-scene);margin:0 0 4px}
 .phone{flex:none}
 .phone.wide{width:1280px;height:760px}
 .phone.w320{width:320px}
+.phone.w360{width:360px}
 .phone.wide.paper{background:var(--bg);color:var(--on-bg)}
 .phone.wide .status{color:var(--on-bg)}
 .col{width:100%;max-width:480px;margin:0 auto;flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden}
@@ -71,12 +72,20 @@ h1.pg{font:var(--t-scene);margin:0 0 4px}
 .tbub.old .skip{min-width:48px;padding:0 4px;border:0;background:none;color:var(--link);font:var(--t-button-s);text-decoration:underline}
 /* 새: 보이는 모양 32, 누르는 영역 48(버튼 요소가 48, 보이는 모양은 안쪽 span) */
 .tbub.new{padding:12px 14px 10px}
-.tbub.new .foot{height:32px;margin-top:6px;flex-wrap:nowrap}
+.tbub.new .foot{height:32px;margin-top:6px;flex-wrap:nowrap;flex-direction:row}
+.tbub.new{min-width:148px}
+.tbub.new .go,.tbub.new .skip{flex:none}
+.tbub.new.two{min-width:0}
+.tbub.new.two .foot{height:auto;flex-direction:column;align-items:stretch;margin-top:6px}
+.tbub.new.two .go{align-self:flex-end;margin-top:-8px}
+.tbub.new.two .skip{align-self:flex-start;margin-top:0}
+.tbub.new.two{padding-bottom:2px}
 .tbub.new .go,.tbub.new .skip{display:flex;align-items:center;justify-content:center;min-width:48px;border:0;background:none;padding:0 0;color:var(--ink)}
 .tbub.new .go span{display:flex;align-items:center;height:32px;padding:0 14px;border-radius:var(--r);background:var(--paper2);font:var(--t-label)}
-.tbub.new .skip{padding:0 8px;color:var(--meta)}
+.tbub.new .skip{padding:0 0 0 8px;margin-left:-8px;color:var(--meta)}
 .tbub.new .skip span{font:var(--t-label);font-weight:400;text-decoration:underline}
 .tbub.new .go:focus-visible span,.tbub.new .skip:focus-visible span{outline:3px dotted var(--ink);outline-offset:2px}
+.focusgo .tbub .go span{outline:3px dotted var(--ink);outline-offset:2px}
 .showhit .tbub button{outline:1px dashed #1F5FA8;outline-offset:0;background:rgba(31,95,168,.12)!important}
 /* 질문 세트 카드 */
 .fscroll{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad)}
@@ -175,18 +184,21 @@ shot("A-5","새 규칙 · 시즌 · 넓은 화면 1280","칸 480 안에서 왼�
 shot("A-6","새 규칙 · 다이어리 · 넓은 화면 1280","종이 칸 480, 칸 밖은 테마색(10-1).",phone("paper theme-night",diaryBody(),true,true),true);
 
 /* ---------- #476 ---------- */
-function tour(cls,last,wide){var cell=wide?480:390;
- var b='<div class="tbub '+cls+'" role="group" aria-label="마당 둘러보기" style="left:12px;top:'+(wide?340:450)+'px"><p class="text">트리를 누르면 모두의 답을 볼 수 있어요</p><div class="foot">'
+function tour(cls,last,wide,mw){var cell=wide?480:390;
+ var b='<div class="tbub '+cls+'" role="group" aria-label="마당 둘러보기" style="left:12px;top:'+(wide?340:450)+'px'+(mw?';max-width:'+mw+'px':'')+'"><p class="text">트리를 누르면 모두의 답을 볼 수 있어요</p><div class="foot">'
   +(cls==="old"?'<button class="go" type="button">'+(last?'알겠어요':'다음')+'</button>'+(last?'':'<button class="skip" type="button">건너뛰기</button>')
-   :'<button class="go" type="button"><span>'+(last?'알겠어요':'다음')+'</span></button>'+(last?'':'<button class="skip" type="button"><span>건너뛰기</span></button>'))+'</div></div>';
+   :(cls==="new two"?'<button class="go" type="button"><span>다음</span></button><button class="skip" type="button"><span>건너뛰기</span></button>':(last?'':'<button class="skip" type="button"><span>건너뛰기</span></button>')+'<button class="go" type="button"><span>'+(last?'알겠어요':'다음')+'</span></button>'))+'</div></div>';
  return '<div class="stage">'+artSvg("year_end","art")+b+'</div>';}
-function tphone(cls,last,wide,extra){return '<div class="phone theme-night'+(wide?' wide':'')+(extra?' '+extra:'')+'">'+ST+(wide?'<div class="col" style="flex:1;position:relative"><div class="stage" style="position:absolute;inset:0">'+tour(cls,last,true).replace(/^<div class="stage">/,'').replace(/<\/div>$/,'')+'</div></div>':tour(cls,last,false))+'</div>';}
+function tphone(cls,last,wide,extra,mw){return '<div class="phone theme-night'+(wide?' wide':'')+(extra?' '+extra:'')+'">'+ST+(wide?'<div class="col" style="flex:1;position:relative"><div class="stage" style="position:absolute;inset:0">'+tour(cls,last,true).replace(/^<div class="stage">/,'').replace(/<\/div>$/,'')+'</div></div>':tour(cls,last,false,mw))+'</div>';}
 grp("#476 둘러보기 말풍선 안 버튼");
 shot("B-1","지금","\"다음\"이 테두리 있는 48 높이 상자라 말풍선보다 무겁다.",tphone("old",false,false));
-shot("B-2","새 규칙 · 말풍선 안 버튼","\"다음\"은 보이는 높이 32의 옅은 면(테두리 없음), \"건너뛰기\"는 밑줄 글자. 한 줄, 왼쪽 건너뛰기 · 오른쪽 다음. 누르는 영역은 둘 다 48 이상.",tphone("new",false,false));
+shot("B-2","새 규칙 · 폰 390","말풍선 폭 149(식 값). 안쪽 117, 필요 116, 글자 사이 틈 7. \"다음\"은 보이는 높이 32의 옅은 면(테두리 없음), \"건너뛰기\"는 밑줄 글자. 누르는 영역은 둘 다 48 이상.",tphone("new",false,false,"",149));
 shot("B-3","새 규칙 · 마지막 말풍선","\"알겠어요\" 하나. 같은 작은 모양.",tphone("new",true,false));
 shot("B-4","새 규칙 · 누르는 영역 보기","파란 점선 = 누르는 영역(버튼 요소). 보이는 모양 32 위아래로 8씩 넓다.",tphone("new",false,false,"showhit"));
-shot("B-5","새 규칙 · 넓은 화면 1280","칸 480 안. 폭 176 이하 규칙은 그대로.",tphone("new",false,true),true);
+shot("B-5","새 규칙 · 넓은 화면 1280","칸 480 안. 폭 176(위 한계), 안쪽 144, 글자 사이 틈 34.",tphone("new",false,true,"",176),true);
+shot("B-6","새 규칙 · 폰 360(QA 반려 자리)","식 값 134가 바닥 148로 올라간다. 안쪽 116 = 필요 116, 글자 사이 틈 6. 건너뛰기 글자를 \"다음\" 면이 덮지 않는다. 오른쪽 끝 160, 꼬리 끝 168, 트리 가운데 180.",tphone("new",false,false,"",148).replace('class="phone theme-night','class="phone w360 theme-night'));
+shot("B-7","새 규칙 · 폰 360 · 포커스와 누름 영역","\"다음\"에 포커스(점선은 면 바깥 5). 파란 점선이 누름 요소: \"건너뛰기\"는 글자 왼쪽 8 + 글자, \"다음\"은 면 폭. 둘이 겹치지 않는다.",tphone("new",false,false,"showhit",148).replace('class="phone','class="phone w360 focusgo').replace('class="phone w360 focusgo w360','class="phone w360 focusgo'));
+shot("B-8","새 규칙 · 폰 320 · 두 줄","안쪽 폭 88 < 116이라 두 줄. 위 오른쪽 \"다음\", 아래 왼쪽 \"건너뛰기\". 폭 120(전 규칙). Tab 순서도 이 순서.",tphone("new two",false,false,"",120).replace('class="phone','class="phone w320'));
 
 /* ---------- #464 ---------- */
 var SETS=[["year_end","연말 회고","크리스마스 트리"],["n_day_challenge","n일 챌린지","하루 한 질문"],["relationship","관계 회고","곁에 있는 사람"],["custom","직접 짓기","빈 질문지에서"]];

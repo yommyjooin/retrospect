@@ -18,10 +18,13 @@
 | A-5 | #478 | 시즌 · 1280 | 칸 안 x=20 |
 | A-6 | #478 | 다이어리 · 1280 | 종이 칸, 칸 밖 테마색 |
 | B-1 | #476 | 지금 말풍선 | "다음" 48 높이 테두리 상자 |
-| B-2 | #476 | 새 말풍선 | 다음(면 32) · 건너뛰기(글자) 한 줄 |
+| B-2 | #476 | 새 말풍선 · 390 | 폭 149, 틈 7, 다음(면 32) · 건너뛰기(글자) 한 줄 |
 | B-3 | #476 | 마지막 말풍선 | "알겠어요" 하나 |
 | B-4 | #476 | 누르는 영역 보기 | 점선 = 48 이상 |
-| B-5 | #476 | 새 말풍선 · 1280 | |
+| B-5 | #476 | 새 말풍선 · 1280 | 폭 176, 틈 34 |
+| B-6 | #476 | 새 말풍선 · 360 | 폭 148(바닥), 틈 6. QA 반려 자리 |
+| B-7 | #476 | 360 · 포커스와 누름 영역 | 점선이 겹치지 않음 |
+| B-8 | #476 | 320 · 두 줄 | 안쪽 폭 88 < 116 |
 | C-0 | #464 | 그림 넷 2배 | |
 | C-1 | #464 | 1단계 · 390 | 골라짐 · 준비 중 |
 | C-2 | #464 | 1단계 · 320 | |
@@ -58,7 +61,9 @@ web `Tour.svelte` 고칠 곳(frontend-dev):
 1. `.go`, `.skip`은 버튼 요소 `min-height: 48px`, 안쪽에 `<span>`을 두고 보이는 모양은 `span`에 준다.
 2. `.go span`: `height: 32px; padding: 0 14px; background: var(--paper2); border-radius: var(--r); font: var(--t-label)`. 테두리 없음.
 3. `.skip span`: `font: var(--t-label); font-weight: 400; color: var(--meta); text-decoration: underline`.
-4. `.foot`: `height: 32px; margin-top: 6px; align-items: center; flex-wrap: nowrap`. `.tbub` 안쪽 `12px 14px 10px`.
+4. `.foot`: `height: 32px; margin-top: 6px; align-items: center; flex-wrap: nowrap; justify-content: space-between`, `row-reverse` 없음. 문서 순서는 건너뛰기 → 다음. `.go`·`.skip`은 `flex: none`. `.skip`은 `padding: 0 0 0 8px; margin-left: -8px`. `.tbub` 안쪽 `12px 14px 10px`.
+   - 트리 말풍선 폭: `maxW = max(148, min(176, cx − 34 − EDGE))`, 안쪽 폭이 116 미만이면 `.two`(두 줄: 다음 위 오른쪽, 건너뛰기 아래 왼쪽, 폭 `max(120, 식 값)`). 숫자와 불변 조건은 `system.md` 5-1 "폭과 줄 규칙".
+   - 시안은 글자 폭이 건너뛰기 48.5, 다음 면 52.2로 잰다(시안 글꼴). 앱은 QA가 잰 54·56을 기준으로 148을 정했다. 시안이 더 헐겁게 보여도 규칙은 앱 값이다.
 5. 포커스: `button:focus-visible span { outline: 3px dotted var(--ink); outline-offset: 2px }`.
 
 ## 3. #464 질문 세트 카드 그림
