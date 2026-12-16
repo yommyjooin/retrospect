@@ -218,9 +218,11 @@ test.describe('season tab cards use the Korea date', () => {
 		};
 		await installApi(page, { pages: [[s]] });
 		await openSeasonTab(page);
+		// 공개일은 늘 다음 해다(0-16, 12-16 #459): "{year}년 1월 1일 공개 예정"
+		expect(upcomingChip(s.revealAt)).toBe(`${year}년 1월 1일 공개 예정`);
 		await expect(
 			page.getByRole('link', {
-				name: '새해 첫 숲, 1월 1일 공개 예정',
+				name: `새해 첫 숲, ${year}년 1월 1일 공개 예정`,
 				exact: true
 			})
 		).toBeVisible();
@@ -238,7 +240,7 @@ test.describe('season tab has no numbers', () => {
 		await installApi(page, { pages: [seeds.slice(0, 7), seeds.slice(7)] });
 		await openSeasonTab(page);
 		for (const x of seeds) await expect(card(page, x)).toBeVisible();
-		const text = (await visibleText(page)).replace(/\d{1,2}월 \d{1,2}일 공개 예정/g, '');
+		const text = (await visibleText(page)).replace(/(\d{4}년 )?\d{1,2}월 \d{1,2}일 공개 예정/g, '');
 		expect(text).not.toMatch(/[0-9０-９]/);
 	});
 
@@ -253,7 +255,7 @@ test.describe('season tab has no numbers', () => {
 			.locator('a[href*="/i/"]')
 			.evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') ?? e.textContent ?? '').trim()));
 		expect(labels.length).toBe(2);
-		for (const l of labels) expect(l.replace(/\d{1,2}월 \d{1,2}일 공개 예정/g, '')).not.toMatch(/[0-9０-９]/);
+		for (const l of labels) expect(l.replace(/(\d{4}년 )?\d{1,2}월 \d{1,2}일 공개 예정/g, '')).not.toMatch(/[0-9０-９]/);
 	});
 
 	test('season_tab_asks_only_for_the_season_list_not_per_season_details', async ({ page }) => {

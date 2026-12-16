@@ -1,6 +1,6 @@
 > 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #262), 2026-12-15. 상태: 구현 전(링크가 보여야 하는 테스트는 지금 실패한다).
 
-# 인수 테스트: 공개 후 읽기 시트의 로그인 링크 (#262)
+# 인수 테스트: 공개 후 읽기 시트의 로그인 버튼 (#262, 자리·모양 #459)
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
@@ -26,8 +26,9 @@
 
 | 요소 | 셀렉터 | 근거 |
 |---|---|---|
-| 링크 | 읽기 시트 안 버튼이나 링크, 이름 정확히 "이미 답을 남겼다면 로그인, 로그인 시트 열기". 보이는 글 정확히 "이미 답을 남겼다면 로그인". 밑줄(`text-decoration: underline` 또는 아래 테두리) | copy 6-B·8-A |
-| 링크 자리 | 맨 위 한 줄 "답을 하나 남기면 모두의 답을 읽을 수 있어요." 다음, 첫 질문 줄 앞(문서 순서·위아래). 둘 사이에 보이는 글 없음. 닫힌 시즌은 모든 질문 글 앞 | 1-C 자리·닫힌 시즌 |
+| 로그인 버튼(#459) | 읽기 시트 안 **버튼**(링크 아님), 이름 정확히 "이미 답을 남겼다면 로그인, 로그인 시트 열기". 보이는 글 정확히 "이미 답을 남겼다면 로그인". 밑줄 없음. 면(요소·자손·`::before/::after` 바탕) 중 주황(색상 15–40°)이 있고, 글쓰기 머리 "남기기"의 주황과 같은 색. 높이 48px 이상 | copy 6-B·8-A, read-sheet-459-460-copy 5, 1-C 모양(12-16 대표 "주황색으로") |
+| 버튼 자리(#459) | 시트 맨 아래 가운데: 버튼 아래 끝이 시트가 보이는 아래 끝에서 48px 안, 가로 가운데 ±2px. 세로로 스크롤되는 시트 영역 밖(그 안에 없음), 끝까지 스크롤해도 자리 ±1px 그대로·덮이지 않음, 끝까지 내리면 맨 아래 공개일 질문 글은 버튼 위. [질문]·[함께한 사람] 두 칸 모두 같은 자리. 닫힌 시즌도 같음 | 1-C 자리·두 칸·겹침·닫힌 시즌, ❓Q1-459a A |
+| 로그인 시트를 닫고 돌아옴(#459) | 같은 칸, 같은 스크롤 자리, 버튼 같은 자리 | 1-C |
 | 로그인 시트 | 읽기 시트가 아닌 `dialog`. 글 "로그인"(제목), "로그인하면 내가 남긴 답과 시즌이 이어져요.", 두 계정 안내, 버튼 "휴대폰 번호로 로그인"·카카오. 번호 칸 없음(4-1부터). "나중에" 없음, 남기기 한 줄 없음. 닫기 "닫기" | copy 7-A·7-a, 04 화면 순서 1 |
 | 로그인 뒤 | 주소 `/i/{code}`(정규형이 같은 코드). 토스트 `role="status"` 정확히 "로그인했어요". 연출은 "건너뛰기". 주인 "관리". 함께한 사람 트리 "트리: 모두의 답 읽기", 함께하지 않은 사람 "트리: 질문 보기" | 1-C 두 번째 표, flow-03 README |
 | 새 계정 | "닉네임" 칸 + "이 이름으로 시작하기"("이 이름으로 남기기" 없음) | 1-C, Q4-7 |
@@ -37,6 +38,26 @@
 1. 로그인 뒤 읽기 시트를 닫고 마당만 보일지, 읽기 시트를 다시 열어 둘지 명세가 말하지 않는다. 테스트는 시트가 열려 있든 아니든 "링크가 없다"와 "마당 트리가 있다"만 본다.
 2. 닫힌 시즌의 맨 위 한 줄(닫힌 시즌 문장 또는 없음, content-writer)이 정해지지 않았다. 링크가 모든 질문 글 앞에 있는지만 본다.
 3. 링크와 [질문 | 함께한 사람] 칸·시트 제목의 위아래는 정해지지 않았다. 보지 않는다. [함께한 사람] 칸에서 링크를 보일지도 보지 않는다.
+
+## #459 판(test-designer, 2026-12-16)
+
+12-16 대표(#459) "'이미 답을 남겼다면 로그인' 버튼을 맨 아래 가운데로 옮겨주고, 주황색으로". 누가 보나·언제·누르면·로그인 끝은 그대로라 `sheet.e2e.ts`·`after-login.e2e.ts`·`kakao-leave.e2e.ts`는 바꾸지 않았다(`loginLink`는 버튼이든 링크든 찾는다). `link.e2e.ts`만 바꿨다(acceptance-change):
+
+| 앞 판 | 지금 | 이유 |
+|---|---|---|
+| `the_login_link_is_an_underlined_text_link` | `the_login_entry_is_a_button_not_a_link`, `the_login_button_is_not_an_underlined_text_link`, `the_login_button_is_filled_orange`, `the_login_button_has_the_same_fill_as_the_writer_leave_button` | 모양: 주 버튼(주황) |
+| `the_link_sits_right_below_the_top_line_and_above_the_questions`, `nothing_else_stands_between_the_top_line_and_the_link` | `the_login_button_sits_at_the_bottom_center_of_the_read_sheet`, `…_is_seen_without_scrolling_and_nothing_covers_it`, `…_is_outside_the_scrolling_area`, `…_stays_put_while_the_sheet_content_scrolls_to_the_end`, `the_last_question_card_can_scroll_clear_of_the_login_button`, `…_is_on_the_people_tab_too_at_the_same_place` | 자리: 맨 아래 가운데 고정, 두 칸 |
+| `closed_season_guest_read_sheet_has_the_link_at_the_top` | `closed_season_guest_read_sheet_has_the_button_at_the_bottom_center` | 닫힌 시즌 자리도 같음 |
+| 이름의 `link` | `button` | 나머지 테스트는 단언 그대로(로그인한 사람의 시트는 [함께한 사람] 칸도 본다) |
+| (없음) | `closing_the_login_sheet_opened_on_the_people_tab_keeps_that_tab_and_the_button_at_the_bottom`, `closing_the_login_sheet_keeps_the_scroll_position_of_the_read_sheet` | 1-C "로그인 시트를 닫고 돌아옴" |
+
+내용을 길게 하려고 흐름 03 가짜 API의 `extraRevealQuestions`로 공개일 질문 열둘을 더 둔다(함께하지 않은 사람도 공개일 질문 문장을 본다).
+
+#459 모호한 점:
+
+1. "시트 아래쪽에 붙음"의 여백: designer 몫이라 버튼 아래 끝과 시트가 보이는 아래 끝 사이 48px 안만 본다.
+2. "주황": 토큰 이름을 보지 않고 칠한 색의 색상 각도(15–40°)와 "남기기"와 같은 색으로 본다. 테마가 바뀌어 `--cta`가 노랑(약 45°)이 되면 첫 검사는 실패한다(대표 원문이 "주황").
+3. 스크롤 영역은 시트 안에서 세로로 넘치는 가장 큰 요소(`overflow-y: auto|scroll`)로 찾는다. 스크롤을 시트 밖(문서)에 두면 이 검사는 실패한다(`system.md` 시트 규칙은 시트 안 스크롤).
 
 ## `kakao-leave.e2e.ts` (#402, 2026-12-15)
 

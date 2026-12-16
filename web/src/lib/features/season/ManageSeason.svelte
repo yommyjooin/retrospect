@@ -505,8 +505,9 @@
 					{#each orderedPeople as p (p.nickname)}
 						<li>
 							<span class="face"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-							<span class="pn" title={p.nickname}>{p.nickname}</span>
-							{#if p.isMe}<span class="me">{m.me}</span>{/if}
+							<span class="nm"
+								><span class="pn" title={p.nickname}>{p.nickname}</span>{#if p.isMe}<span class="me">{m.me}</span>{/if}</span
+							>
 						</li>
 					{/each}
 				</ul>
@@ -842,6 +843,7 @@
 		align-items: center;
 		gap: 4px;
 		min-width: 0;
+		min-height: 96px;
 	}
 	.face {
 		display: flex;
@@ -849,18 +851,32 @@
 		justify-content: center;
 		height: 48px;
 	}
-	.pn {
+	/* 닉네임(두 줄까지 "…") 뒤에 내 표시 "(나)"(#459). (나)는 줄임표에 먹히지 않고 자리가 없으면 아랫줄로 내려간다 */
+	.nm {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: baseline;
 		max-width: 100%;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		min-width: 0;
 		font: var(--t-meta);
 		color: var(--ink);
 	}
+	.pn {
+		min-width: 0;
+		max-width: 100%;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
 	.me {
-		font: var(--t-pixel);
-		font-size: var(--fs-1);
-		color: var(--ink);
+		flex: none;
+		white-space: nowrap;
+		font-weight: 400;
+		color: var(--meta);
 	}
 	.note {
 		font: var(--t-body);

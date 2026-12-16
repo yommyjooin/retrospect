@@ -4,7 +4,7 @@
 // design/current/flow-03-reveal.md "토큰과 부품" 접근성(aria-live 문장, ←/→ 키, Esc = 뒤로, 움직임 줄이기: 넘겨보기 미끄러짐 없음).
 import { expect, test, type Page } from "@playwright/test";
 import { BODY, ME, installApi, q } from "../flow-03/fake-api";
-import { peopleTab, personRow } from "../flow-03/helpers";
+import { peopleTab, personAnswerLines, unfoldPerson } from "../flow-03/helpers";
 import {
   expectAt,
   flipScreen,
@@ -133,9 +133,10 @@ test.describe("no counts (principles: no score, rank or progress)", () => {
   });
 });
 
-/** 이미 연 읽기 시트에서 [함께한 사람] → 가람 */
+/** 이미 연 읽기 시트에서 [함께한 사람] → 가람 줄 펼침 → 첫 답 줄(12-16 #460) */
 async function openPersonFlipFromSheetAgain(page: Page): Promise<void> {
   await peopleTab(page).click();
-  await personRow(page, "가람").click();
+  const panel = await unfoldPerson(page, "가람");
+  await personAnswerLines(panel).first().click();
   await expectAt(page, "가람", q(0));
 }

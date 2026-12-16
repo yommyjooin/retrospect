@@ -13,6 +13,7 @@ import {
 } from '#lib/api/index.js';
 import { summaryHasNewAnswers, summaryOrnamentRoster } from '#lib/features/answer/index.js';
 import { startSession } from '#lib/features/auth/index.js';
+import { dayLabel } from '#lib/ui/day.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 
 export type QuestionPhase = 'before_reveal' | 'after_reveal';
@@ -193,13 +194,6 @@ export async function markRevealSeen(code: string): Promise<RevealSeenResult> {
 	return recordRevealSeen(await startSession(), code);
 }
 
-const chipFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'long', day: 'numeric' });
-
-/** 한국 시간 날짜 "12월 25일"(frontend.md 3절: 서버 UTC → 화면 한국 시간). 공개일 칩, 답 카드 날짜(flows 7 Q7-11, #201) */
-export function seoulDay(iso: string): string {
-	return chipFormat.format(new Date(iso));
-}
-
 const stampFormat = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' });
 
 /** 소인 날짜 "12.25"(한 통씩 넘겨 읽기 카드, flow-03-reveal.md 4-4). 한국 시간 */
@@ -209,9 +203,9 @@ export function seoulStamp(iso: string): string {
 	return `${part('month')}.${part('day')}`;
 }
 
-/** 공개일 칩의 날짜 */
+/** 공개일 칩의 날짜(0-16: 해가 다르면 연도) */
 export function revealDay(revealAt: string): string {
-	return seoulDay(revealAt);
+	return dayLabel(revealAt);
 }
 
 /**

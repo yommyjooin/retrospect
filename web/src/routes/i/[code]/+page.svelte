@@ -835,7 +835,7 @@
 			onclose={closeRead}
 			onpick={(q: SeasonQuestion) => void openWriter(q)}
 			onretry={retryAnswers}
-			onperson={(nickname: string) => void openFlip('person', nickname)}
+			onperson={(nickname: string, answerId: string) => void openFlip('person', nickname, answerId)}
 			oncard={(a: ReadAnswer) => void openFlip('question', a.questionId, a.id)}
 			oninvite={() => void invite()}
 			onreplay={replay}

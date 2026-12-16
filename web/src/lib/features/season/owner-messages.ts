@@ -110,7 +110,7 @@ export const manageMessages = {
 	invite: '초대 링크 보내기',
 	people: '함께한 사람',
 	peopleLine: '닉네임만 보이고, 휴대폰 번호는 시즌 주인에게도 보이지 않아요.',
-	me: '나',
+	me: '(나)',
 	save: '저장',
 	/** 시트 */
 	titleSheet: '시즌 이름',

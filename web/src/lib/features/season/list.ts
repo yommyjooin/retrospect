@@ -3,7 +3,7 @@
 // 정렬: |reveal_at − 지금| 오름차순, 같으면 받은 순서(PM 정리 4). 숫자(남은 날·사람 수·답 수·시즌 수)는 모델에 없다.
 import { send, type SeasonPageWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
-import { seoulDay } from './invite';
+import { dayLabel } from '#lib/ui/day.js';
 
 export interface SeasonCard {
 	/** 초대 코드 XXXX-XXXX(마당 경로 /i/{code}) */
@@ -27,7 +27,7 @@ const MAX_PAGES = 40;
 
 /** 공개 칩 글자: 공개 완료 / "M월 D일 공개 예정"(한국 시간 날짜) */
 export function chipText(card: Pick<SeasonCard, 'revealed' | 'revealAt'>): string {
-	return card.revealed ? '공개 완료' : `${seoulDay(card.revealAt)} 공개 예정`;
+	return card.revealed ? '공개 완료' : `${dayLabel(card.revealAt)} 공개 예정`;
 }
 
 export const OWNER_CHIP = '내가 만듦';
