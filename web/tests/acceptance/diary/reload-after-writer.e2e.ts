@@ -1,6 +1,8 @@
 // 글쓰기 결과 뒤 다이어리 다시 부르기(이슈 #425, #414 후속).
 // 명세: docs/design/flows/11-azit-diary.md "글쓰기 결과 뒤 다이어리 다시 부르기 (12-15 #414)":
-//   - 표: 409 season_closed → 글쓰기 바로 닫힘 + 거절 한 문장 + 바로 다시 부름("닫힘" 꼬리표). 404 not_found → 바로 닫힘 + 거절 한 문장 +
+//   - 표: 409 season_closed → 거절 한 문장 + 바로 다시 부름("닫힘" 꼬리표). 글쓰기는 flows 03-answer.md 3절 95줄(#426 Q-426a, PM 판단 12-15)
+//     "글쓰기를 연 사이 시즌이 닫힘 × 내 답 고치기"를 따른다: 글쓰기에 머물고 닫힌 시즌 모양(읽기 전용, 서버 본문)으로 바뀐다
+//     (11절 표의 "글쓰기 바로 닫힘"은 낡은 줄, PM 판단으로 3절을 따른다). 404 not_found → 바로 닫힘 + 거절 한 문장 +
 //     바로 다시 부름(그 카드가 없어짐). 409 last_visible_answer·409 solo_season(글쓰기 아래 "나만 보기로 바꾸기" 확인 시트) →
 //     확인 시트만 닫힘, 토스트, 글쓰기에 머묾·글 그대로, 바로 다시 부름(solo_season이면 나만 보기 동작이 사라짐).
 //   - "더 불러온 묶음" planner 판단 B: 받은 묶음 수 N만큼 처음부터 다시 받는다. 첫 요청 limit = N(20보다 작으면 20, 50보다 크면 50),
@@ -23,6 +25,7 @@ import {
   buttonOrLink,
   chooseAction,
   diaryAnswer,
+  expectReadOnlyDiaryWriter,
   leaveButton,
   openActions,
   actionRows,
@@ -38,6 +41,8 @@ test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const NEW_TEXT = "실 고르는 데만 한 시간";
 const CLOSE_WRITER = "고치지 않고 닫기";
+/** 닫힌 시즌 모양(읽기 전용) 글쓰기의 닫기 */
+const CLOSE_READ_ONLY = "닫기";
 const DAY = 86_400_000;
 
 const pad = (i: number) => String(i).padStart(2, "0");
@@ -90,9 +95,10 @@ async function reloadCalls(api: FakeApi, from: number): Promise<Call[]> {
 }
 
 /**
- * 글쓰기가 닫힌 뒤 화면에서 글이 정확히 text인 맨 끝 요소 수의 가장 작은 값을 잰다(MutationObserver).
+ * 다이어리 목록에서 글이 정확히 text인 맨 끝 요소 수의 가장 작은 값을 잰다(MutationObserver).
  * 다시 부름 중에 더 불러온 묶음이 잠깐이라도 사라지면(첫 페이지만 받고 무한 스크롤이 다시 채움) 0이 남는다.
- * 글쓰기 머리에도 시즌 이름이 있어 글쓰기(textarea)가 있는 동안은 세지 않는다.
+ * 글쓰기 머리에도 시즌 이름이 있어 글쓰기(textarea를 품은 role=dialog, docs/design/system.md 6절 시트) 안은 세지 않는다.
+ * 글쓰기가 dialog가 아니면 글쓰기가 있는 동안은 세지 않는다.
  */
 async function watchMinCount(
   page: Page,
@@ -104,9 +110,14 @@ async function watchMinCount(
       const w = window as unknown as Record<string, number>;
       w[key] = Number.POSITIVE_INFINITY;
       const check = () => {
-        if (document.querySelector("textarea")) return;
+        const ta = document.querySelector("textarea");
+        const box = ta?.closest('[role="dialog"]') ?? null;
+        if (ta && !box) return;
         const n = Array.from(document.querySelectorAll("body *")).filter(
-          (el) => el.children.length === 0 && el.textContent?.trim() === text,
+          (el) =>
+            el.children.length === 0 &&
+            el.textContent?.trim() === text &&
+            !(box && box.contains(el)),
         ).length;
         w[key] = Math.min(w[key] ?? Number.POSITIVE_INFINITY, n);
       };
@@ -123,6 +134,19 @@ async function watchMinCount(
       (key) => (window as unknown as Record<string, number>)[key] ?? -1,
       key,
     );
+}
+
+/**
+ * 409 season_closed 뒤(flows 03 3절 95줄): 글쓰기에 머물고 읽기 전용, 서버 본문(closed-save와 같은 단언).
+ * 그다음 닫는다. 닫기 이름 "닫기": flows 03 76·77줄, docs/content/closed-season-writer-copy.md 추천(화면 이름·스크린 리더 이름).
+ */
+async function expectReadOnlyThenClose(
+  page: Page,
+  serverBody: string,
+): Promise<void> {
+  await expectReadOnlyDiaryWriter(page, serverBody);
+  await buttonOrLink(page, CLOSE_READ_ONLY).click();
+  await expect(paper(page)).toHaveCount(0);
 }
 
 async function openWriter(
@@ -155,11 +179,11 @@ test.describe("reload after a writer refusal keeps the more loaded bundles (C-41
     const min25 = await watchMinCount(page, title(25));
     const before = diaryCalls(api).length;
     await leaveButton(page).click();
-    // 글쓰기는 바로 닫히고 거절 한 문장
-    await expect(paper(page)).toHaveCount(0);
+    // 거절 한 문장. 글쓰기는 머물고 닫힌 시즌 모양(읽기 전용, 서버 본문)으로 바뀐다
     await expect(anyStatusText(page).first()).toBeVisible();
     await expect(toast(page, TOAST_EDITED)).toHaveCount(0);
     const calls = await reloadCalls(api, before);
+    await expectReadOnlyThenClose(page, ba(23));
     // 처음부터, limit = 받은 묶음 수(25)
     expect(calls[0]?.query.get("cursor")).toBeNull();
     expect(calls[0]?.query.get("limit")).toBe(String(N));
@@ -218,8 +242,8 @@ test.describe("reload after a writer refusal keeps the more loaded bundles (C-41
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
     await leaveButton(page).click();
-    await expect(paper(page)).toHaveCount(0);
     const calls = await reloadCalls(api, before);
+    await expectReadOnlyThenClose(page, ba(2));
     expect(calls[0]?.query.get("cursor")).toBeNull();
     expect(calls[0]?.query.get("limit")).toBe("50");
     // 받은 묶음(50)이 N(55)보다 적고 next_cursor가 있으니 이어 받는다
@@ -248,8 +272,8 @@ test.describe("reload after a writer refusal keeps the more loaded bundles (C-41
     await paper(page).fill(NEW_TEXT);
     const before = diaryCalls(api).length;
     await leaveButton(page).click();
-    await expect(paper(page)).toHaveCount(0);
     const calls = await reloadCalls(api, before);
+    await expectReadOnlyThenClose(page, ba(2));
     expect(calls[0]?.query.get("cursor")).toBeNull();
     expect(["20", null]).toContain(calls[0]?.query.get("limit"));
     await expectAllBundles(page, N);
