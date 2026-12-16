@@ -26,6 +26,7 @@ from datetime import datetime
 from typing import Any, Final
 
 from sqlalchemy import (
+    ARRAY,
     ColumnElement,
     DateTime,
     Select,
@@ -39,6 +40,7 @@ from sqlalchemy import (
     or_,
     select,
     tuple_,
+    type_coerce,
     union_all,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -161,13 +163,13 @@ async def list_keepsakes(
         func.count(Answer.id).filter(revealed).label("n_received"),
         func.min(Season.reveal_at).filter(~revealed).label("upcoming_at"),
         # `min(uuid)`가 없어서 첫 원소를 쓴다. 받은 근거 답이 정확히 하나일 때만 쓰는 값이다.
-        func.array_agg(Answer.id).filter(revealed).label("received_ids"),
+        type_coerce(func.array_agg(Answer.id).filter(revealed), ARRAY(Uuid))[1].label("sole_id"),
     ).group_by(Season.object_type, year.element)
     out: list[_Keepsake] = []
     for r in (await session.execute(stmt)).all():
         n = int(r.n_received)
         if n > 0:
-            sole = r.received_ids[0] if n == 1 else None
+            sole = r.sole_id if n == 1 else None
             out.append(_Keepsake(r.object_type, int(r.year), _RECEIVED, None, sole))
         else:
             out.append(_Keepsake(r.object_type, int(r.year), _UPCOMING, r.upcoming_at, None))
