@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -55,6 +56,7 @@ async def test_a_private_answer_hides_its_comments_from_others_and_sharing_again
 ) -> None:
     w.open()
     one = capi.write(w.b, w.a1, "하나")
+    capi.clock.advance(timedelta(seconds=1))
     two = capi.write(w.c, w.a1, "둘")
     capi.set_private(w.a, w.a1, True)
     for p in (w.b, w.c, w.owner):
@@ -76,6 +78,7 @@ def test_archiving_the_question_closes_the_answers_comments_to_everyone_until_sh
 ) -> None:
     w.open()
     shown = capi.write(w.b, w.a1, "보이는 것")
+    capi.clock.advance(timedelta(seconds=1))
     hidden = capi.write(w.c, w.a1, "숨긴 것")
     capi.hide(w.a, hidden["id"], True)
     m = Manage(capi)
@@ -83,10 +86,13 @@ def test_archiving_the_question_closes_the_answers_comments_to_everyone_until_sh
     assert r.status_code == 200, r.text
     for p in (w.owner, w.a, w.b, w.c):
         assert_error(capi.get_comments(p.token, w.a1), 404, "not_found")
+    # 답 주인의 POST는 6단계 `own_answer`가 7단계보다 먼저다(계약 모호점으로 보고).
+    for p in (w.owner, w.b, w.c):
         assert_error(capi.post_comment(p.token, w.a1, {"body": "x"}), 404, "not_found")
     r = m.unarchive(w.owner.token, w.season_id, w.q1)
     assert r.status_code == 200, r.text
-    assert ids(capi.comments_ok(w.b, w.a1)) == [shown["id"], hidden["id"]]
+    assert ids(capi.comments_ok(w.c, w.a1)) == [shown["id"], hidden["id"]]
+    assert ids(capi.comments_ok(w.b, w.a1)) == [shown["id"]]
     assert ids(capi.comments_ok(w.owner, w.a1)) == [shown["id"]]
     owner_view = {i["id"]: i["is_hidden"] for i in capi.comments_ok(w.a, w.a1)}
     assert owner_view == {shown["id"]: False, hidden["id"]: True}

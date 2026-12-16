@@ -182,6 +182,7 @@ def test_a_hidden_comment_reaches_only_the_answer_owner_and_its_author(
     w.open()
     secret = marker("hidden-comment")
     shown = capi.write(w.c, w.a1, "보이는 한마디")
+    capi.clock.advance(timedelta(seconds=1))
     hidden = capi.write(w.b, w.a1, secret)
     capi.hide(w.a, hidden["id"], True)
     assert ids(capi.comments_ok(w.a, w.a1)) == [shown["id"], hidden["id"]]
@@ -325,6 +326,7 @@ async def test_anothers_private_answer_is_404_and_the_answer_owner_still_reads_e
     w.open()
     secret = marker("on-private")
     made = capi.write(w.b, w.a1, secret)
+    capi.clock.advance(timedelta(seconds=1))
     hidden = capi.write(w.c, w.a1, "숨긴 것")
     capi.hide(w.a, hidden["id"], True)
     capi.set_private(w.a, w.a1, True)

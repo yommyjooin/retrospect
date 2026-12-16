@@ -31,6 +31,7 @@ from tests.acceptance.support_comments import (
     marker,
 )
 from tests.acceptance.support_errors import spy_logs
+from tests.acceptance.test_auth_leaks import record_text
 from tests.acceptance.support_lists import count_queries
 from tests.acceptance.support_web import ORIGIN, WebApi, WebAppFactory
 
@@ -205,7 +206,11 @@ def test_no_comment_body_or_phone_number_reaches_errors_or_logs(
     for r in errors:
         for s in (ok_secret, long_secret, stranger_secret, own_secret):
             assert s not in r.text
-    logs = spy.text()
+    # SQLAlchemy 엔진의 SQL 반향(`sqlalchemy.engine`, DEBUG로 낮췄을 때만 나오는 매개변수 줄)은
+    # 뺀다. INSERT의 매개변수에 본문이 있는 것은 저장 자체다. 그 밖의 모든 로거를 본다.
+    logs = "\n".join(
+        record_text(r) for r in spy.records if not r.name.startswith("sqlalchemy.engine")
+    )
     for s in (ok_secret, long_secret, stranger_secret, own_secret):
         assert s not in logs, s
         assert s.split("-")[-1] not in logs, s
