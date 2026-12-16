@@ -16,23 +16,23 @@
 |---|---|---|
 | v2 → v3 바뀐 것 | [`flows/changes-v3.md`](flows/changes-v3.md) | 111 |
 | 읽는 법 | [`flows/how-to-read.md`](flows/how-to-read.md) | 47 |
-| 0. 공통 상태표 | [`flows/00-common-states.md`](flows/00-common-states.md) | 377 |
+| 0. 공통 상태표 | [`flows/00-common-states.md`](flows/00-common-states.md) | 423 |
 | 1. 처음 들어오기 | [`flows/01-entry.md`](flows/01-entry.md) | 544 |
-| 2. 마당 공개 전 | [`flows/02-yard-before.md`](flows/02-yard-before.md) | 178 |
+| 2. 마당 공개 전 | [`flows/02-yard-before.md`](flows/02-yard-before.md) | 322 |
 | 3. 답 쓰기·남기기 | [`flows/03-answer.md`](flows/03-answer.md) | 212 |
 | 4. 로그인 | [`flows/04-login.md`](flows/04-login.md) | 432 |
 | 5. 질문 보태기(참여자) · 질문 더하기·고치기·보관·지우기(시즌 주인) | [`flows/05-questions.md`](flows/05-questions.md) | 229 |
 | 6. 공개일 | [`flows/06-reveal.md`](flows/06-reveal.md) | 145 |
-| 7. 공개 후 마당·읽기 | [`flows/07-after-reveal.md`](flows/07-after-reveal.md) | 296 |
+| 7. 공개 후 마당·읽기 | [`flows/07-after-reveal.md`](flows/07-after-reveal.md) | 311 |
 | 8. 기념품 [12/25 넘김 4] | [`flows/08-keepsake.md`](flows/08-keepsake.md) | 47 |
 | 9. 지난 시즌 [1/8 전] | [`flows/09-past-season.md`](flows/09-past-season.md) | 111 |
-| 10. 시즌 만들기와 관리 | [`flows/10-season-manage.md`](flows/10-season-manage.md) | 255 |
+| 10. 시즌 만들기와 관리 | [`flows/10-season-manage.md`](flows/10-season-manage.md) | 334 |
 | 11. 아지트 · 다이어리 · 한마디 모음 · 하늘 · 공유 이미지 | [`flows/11-azit-diary.md`](flows/11-azit-diary.md) | 76 |
-| 12. 더보기 | [`flows/12-more.md`](flows/12-more.md) | 413 |
+| 12. 더보기 | [`flows/12-more.md`](flows/12-more.md) | 533 |
 | 13. 알림 | [`flows/13-notifications.md`](flows/13-notifications.md) | 29 |
 | 14. 시즌 목록 (하단 탭 "시즌") [12/25] | [`flows/14-season-list.md`](flows/14-season-list.md) | 38 |
 | 15. 데이터 모델에 없는 것 (backend-dev 계약 작업용, #76) | [`flows/15-data-model-gaps.md`](flows/15-data-model-gaps.md) | 62 |
-| 16. 대표와 정할 것 | [`flows/16-owner-decisions.md`](flows/16-owner-decisions.md) | 489 |
-| 17. 부딪침 목록 | [`flows/17-conflicts.md`](flows/17-conflicts.md) | 95 |
-| 18. 용어 제안 (PM이 용어집에) | [`flows/18-terms.md`](flows/18-terms.md) | 45 |
+| 16. 대표와 정할 것 | [`flows/16-owner-decisions.md`](flows/16-owner-decisions.md) | 534 |
+| 17. 부딪침 목록 | [`flows/17-conflicts.md`](flows/17-conflicts.md) | 114 |
+| 18. 용어 제안 (PM이 용어집에) | [`flows/18-terms.md`](flows/18-terms.md) | 47 |
 | 부록. 결정 대조표 (v3) | [`flows/appendix-decisions.md`](flows/appendix-decisions.md) | 466 |
