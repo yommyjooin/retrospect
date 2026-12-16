@@ -18,6 +18,7 @@
 import { http, HttpResponse } from 'msw';
 import { joinedAnswers, joinedByCode, seasonGate } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
+import { apiUrl } from './apiUrl';
 
 // --- 다이어리 예시 묶음(#360): 질문 상태·닫힌 시즌을 손으로 볼 때 쓴다. 시즌의 질문 목록에서 question_state를 계산한다 ---
 type ExampleQuestion = { id: string; text: string; archived: boolean; deleted: boolean };
@@ -102,7 +103,7 @@ const hidesLastVisible = (s: ExampleSeason, a: ExampleAnswer) =>
 const hidesMineLastVisible = (a: Answer) => !a.is_private && !state.mine.some((x) => x.id !== a.id && !x.is_private);
 
 export const answerHandlers = [
-	http.get('*/invites/:code/answers', async ({ params }) => {
+	http.get(apiUrl('/invites/:code/answers'), async ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const j = joinedByCode(String(params.code));
 		if (j) return HttpResponse.json({ answers: joinedAnswers(j), next_cursor: null });
@@ -113,7 +114,7 @@ export const answerHandlers = [
 		const answers = [...state.mine];
 		return HttpResponse.json({ answers, next_cursor: null });
 	}),
-	http.post('*/invites/:code/answers', async ({ params, request }) => {
+	http.post(apiUrl('/invites/:code/answers'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const gate = await seasonGate(String(params.code));
 		if (gate) return gate;
@@ -142,7 +143,7 @@ export const answerHandlers = [
 		state.mine.push(answer);
 		return HttpResponse.json({ answer }, { status: 201 });
 	}),
-	http.patch('*/answers/:id', async ({ params, request }) => {
+	http.patch(apiUrl('/answers/:id'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const mine = state.mine.find((a) => a.id === params.id);
 		const ex = mine ? undefined : findExample(params.id);
@@ -192,7 +193,7 @@ export const answerHandlers = [
 		if (hasPrivate) mine.is_private = b.is_private === true;
 		return HttpResponse.json({ answer: mine });
 	}),
-	http.get('*/me/diary', () => {
+	http.get(apiUrl('/me/diary'), () => {
 		if (!state.loggedIn) return unauthorized();
 		const answers = state.mine.map((a) => ({
 			id: a.id,
@@ -237,7 +238,7 @@ export const answerHandlers = [
 		const seasons = (answers.length === 0 ? [] : [mock, ...extra]).sort((x, y) => Date.parse(y.reveal_at) - Date.parse(x.reveal_at));
 		return HttpResponse.json({ seasons, next_cursor: null });
 	}),
-	http.delete('*/answers/:id', ({ params }) => {
+	http.delete(apiUrl('/answers/:id'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
 		const at = state.mine.findIndex((a) => a.id === params.id);
 		if (at < 0) {

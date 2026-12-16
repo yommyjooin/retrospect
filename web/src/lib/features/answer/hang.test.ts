@@ -1,7 +1,7 @@
 // 나만 보기·저장·다시 남기기의 요청 본문과 is_private 읽기(계약 answers #76 3덩어리 #181, #190).
 import { describe, expect, it } from 'vitest';
 import type { AnswerItemWire } from '#lib/api/index.js';
-import { isPrivateAnswer, patchBodyOf } from './hang';
+import { isPrivateAnswer, patchBodyOf, writerEscCloses } from './hang';
 
 const icon = {
 	skin: 0,
@@ -68,5 +68,22 @@ describe('PATCH /answers/{answer_id} 본문', () => {
 			body: 'a'.repeat(2000),
 			is_private: false
 		});
+	});
+});
+
+describe('writerEscCloses (#448)', () => {
+	const esc = { key: 'Escape', isComposing: false, keyCode: 27 };
+	it('Esc closes when focus is inside the writer', () => {
+		expect(writerEscCloses(esc, true)).toBe(true);
+	});
+	it('does not close while composing Hangul', () => {
+		expect(writerEscCloses({ ...esc, isComposing: true }, true)).toBe(false);
+		expect(writerEscCloses({ ...esc, keyCode: 229 }, true)).toBe(false);
+	});
+	it('does not close when a sheet above the writer has the focus', () => {
+		expect(writerEscCloses(esc, false)).toBe(false);
+	});
+	it('ignores other keys', () => {
+		expect(writerEscCloses({ ...esc, key: 'a' }, true)).toBe(false);
 	});
 });

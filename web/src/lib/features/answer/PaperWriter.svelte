@@ -4,6 +4,7 @@
   - 입력칸에 저절로 포커스. 자리표시자 속성은 없다. 빈 종이 위 흐린 글(web-client-ui.md 3-1 예외)은 입력칸 밖 글이다.
   - 2000자에서 더 써지지 않는다. 남은 글자 수는 보이지 않는다(12-04 Q3-1).
   - 쓰던 글: 바뀌면 0.5초 뒤, 화면이 숨으면 바로 기기에 저장(drafts). 남기기·로그인은 여는 쪽이 한다(onhang).
+  - Esc는 닫기 ×와 같다(#448, 보내는 중 동작은 ❓Q3-448a 결정 전이라 × 그대로). 한글 조합 중에는 닫지 않는다.
   - 닫힌 시즌(closed, #426): 입력칸 읽기 전용(여는 쪽이 서버 본문을 준다), 머리 버튼 없음, 닫기 "닫기", 아래 줄 "닫힌 시즌이라 고칠 수 없어요". 보이는 답은 "나만 보기로 바꾸기"만.
   - 흐름 02(#168) 모양 셋(mode):
     - new: 아래 줄 "{닉네임}로 남겨요". "나만 보기로 바꾸기" 없음(3-1).
@@ -17,7 +18,7 @@
 	import type { SeasonQuestion } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
 	import { drafts } from './drafts';
-	import { ANSWER_MAX, clampAnswer, isBlankAnswer, type WriterMode } from './hang';
+	import { ANSWER_MAX, clampAnswer, isBlankAnswer, writerEscCloses, type WriterMode } from './hang';
 	import { messages } from './messages';
 	import { withRo } from './particle';
 
@@ -98,6 +99,15 @@
 	function onkeydown(e: KeyboardEvent) {
 		if (closed && e.key === 'Backspace' && e.target instanceof HTMLTextAreaElement) {
 			e.preventDefault();
+			return;
+		}
+		if (e.key === 'Escape') {
+			// Esc = 닫기 ×(#448). 한글 조합 중에는 입력기가 받는다. 위에 시트가 열려 있으면(포커스가 글쓰기 밖) 그 시트가 받는다.
+			// 같은 Esc를 뒤 시트(Sheet.svelte 창 수준 keydown)가 받지 않게 막는다
+			if (!writerEscCloses(e, !!root && root.contains(document.activeElement))) return;
+			e.preventDefault();
+			e.stopPropagation();
+			onclose();
 			return;
 		}
 		if (e.key !== 'Tab' || !root) return;

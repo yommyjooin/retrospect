@@ -52,7 +52,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(flow01c?.[1]?.split(' ').sort()).toEqual(['announce', 'arrivals', 'guest-back', 'kakao', 'landing', 'login']);
 		// 흐름 02·03(#201) 각 다섯 파일(flow-02는 #357 head-share, #241 solo-note, #420 last-visible·private-only 포함 아홉, flow-03은 #420 last-visible·owner-last-visible 포함 일곱)
 		const flow02 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-02\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'last-visible', 'principles', 'private', 'private-only', 'sheet', 'solo-note', 'solo-summary-failed', 'write', 'yard']);
+		expect(flow02?.[1]?.split(' ').sort()).toEqual(['head-share', 'last-visible', 'principles', 'private', 'private-only', 'sheet', 'solo-note', 'solo-summary-failed', 'solo-summary-retry', 'write', 'yard']);
 		const flow03 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-03\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow03?.[1]?.split(' ').sort()).toEqual(['last-visible', 'outsider', 'owner-last-visible', 'principles', 'read-sheet', 'write', 'yard']);
 		// 흐름 03 ② 넘겨보기(#201) 다섯 파일
@@ -78,6 +78,8 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
+		// 종이 글쓰기 Esc(#448)
+		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
@@ -95,7 +97,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout', 'logout-timeout', 'masked-phone']);
 		// 브라우저 기록 하나인 화면(#411 #409) 두 파일
 		const historyEntries = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/history-entries\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(historyEntries?.[1]?.split(' ').sort()).toEqual(['link-login-reveal-back', 'logout-back', 'participant-leave-back', 'reveal-back']);
+		expect(historyEntries?.[1]?.split(' ').sort()).toEqual([
+			'kakao-leave-unfinished', 'link-login-reveal-back', 'logout-back', 'participant-leave-back', 'reveal-back'
+		]);
 		// 더보기 가린 번호 스크린리더 이름(#400) 한 파일
 		const linkedLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-linked-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(linkedLogin?.[1]?.split(' ').sort()).toEqual(['sr-name']);
@@ -122,5 +126,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/closed-season$/m);
 		expect(wk).toMatch(/^\s+tests\/acceptance\/diary$/m);
+	});
+
+	it('web-e2e-webkit 작업이 종이 글쓰기 Esc 파일을 돌린다(#448)', () => {
+		// 글쓰기 키 처리는 WebKit에서 다르게 움직일 수 있다(#439 Backspace·Tab). Esc도 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/writer-esc\/writer-esc\.e2e\.ts$/m);
 	});
 });

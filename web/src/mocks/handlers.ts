@@ -1,6 +1,6 @@
 // 모의 API(MSW). npm run dev가 서버 없이 돈다(VITE_MOCK_API=1, .env.development). 개발 서버 전용이다:
 // 운영 빌드는 hooks.client.ts의 import.meta.env.DEV 조건이 이 파일을 묶지 않는다(tests/rules/build-output.test.ts).
-// 응답 모양은 계약 문서(docs/architecture/contracts/*.md)를 따른다. 주소는 API 주소와 상관없이 경로로 맞춘다(*/경로).
+// 응답 모양은 계약 문서(docs/architecture/contracts/*.md)를 따른다. 주소는 API 기본 주소(API_BASE_URL) + 경로다(apiUrl.ts). 같은 출처의 Vite 모듈 요청은 받지 않는다(#450).
 //
 // 이 파일은 기능별 핸들러를 모아 내보내기만 한다. 핸들러와 모의 상태 목록은 기능 파일 머리에 있다:
 // auth.ts(로그인·인증번호·카카오), profile.ts(닉네임·아이콘 후보·/me), seasons.ts(초대·시즌·시즌 만들기·관리), answers.ts(답),

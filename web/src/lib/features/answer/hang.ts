@@ -153,3 +153,11 @@ export async function loadMyAnswers(code: string): Promise<OwnAnswer[] | null> {
 export function upsertAnswer(list: readonly OwnAnswer[], answer: OwnAnswer): OwnAnswer[] {
 	return [...list.filter((a) => a.id !== answer.id && a.questionId !== answer.questionId), answer];
 }
+
+/**
+ * 글쓰기가 이 Esc로 닫는가(#448). 한글 조합 중(isComposing, 일부 브라우저는 keyCode 229)이면 입력기가 받는다.
+ * `focusInside`는 포커스가 글쓰기 안에 있는지다. 위에 시트가 열려 있으면 포커스가 밖이라 그 시트가 받는다.
+ */
+export function writerEscCloses(e: { key: string; isComposing: boolean; keyCode: number }, focusInside: boolean): boolean {
+	return e.key === 'Escape' && !e.isComposing && e.keyCode !== 229 && focusInside;
+}

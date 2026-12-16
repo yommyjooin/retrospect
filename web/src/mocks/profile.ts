@@ -18,6 +18,7 @@
 // - POST /me/nickname-suggestions는 "꾸밈말 + 띄어쓰기 + 이름" 3개. 이름 "제안없음"이면 0개, "제안제한"이면 429(37초). 60초 10번·3600초 100번 제한(아이콘 후보와 따로 셈). (#283)
 import { http, HttpResponse } from 'msw';
 import { err, state, unauthorized, type Icon } from './state';
+import { apiUrl } from './apiUrl';
 
 const TAKEN = ['눈오리', '몽글', '솔방울', '크리스마스눈사람', '제안없음', '제안제한'];
 /** 다른 계정이 잡아 둔 이름(비교 키). 쓰는 이름과 같게 409 nickname_taken(계약 answers 검사 6) */
@@ -192,8 +193,8 @@ function suggestionsFor(v: string): string[] {
 }
 
 export const profileHandlers = [
-	http.get('*/me/nickname', () => (state.loggedIn ? HttpResponse.json({ nickname: state.nickname }) : unauthorized())),
-	http.get('*/me/profile', () =>
+	http.get(apiUrl('/me/nickname'), () => (state.loggedIn ? HttpResponse.json({ nickname: state.nickname }) : unauthorized())),
+	http.get(apiUrl('/me/profile'), () =>
 		state.loggedIn
 			? HttpResponse.json({
 					nickname: state.nickname,
@@ -202,7 +203,7 @@ export const profileHandlers = [
 				})
 			: unauthorized()
 	),
-	http.post('*/me/icon-candidates', () => {
+	http.post(apiUrl('/me/icon-candidates'), () => {
 		if (!state.loggedIn) return unauthorized();
 		if (state.candidatesLimited) return err(429, 'too_many_requests', { 'Retry-After': '37' });
 		const now = Date.now();
@@ -213,7 +214,7 @@ export const profileHandlers = [
 		state.batches += 1;
 		return HttpResponse.json({ candidates });
 	}),
-	http.post('*/me/profile', async ({ request }) => {
+	http.post(apiUrl('/me/profile'), async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
 		let raw: unknown;
 		try {
@@ -240,7 +241,7 @@ export const profileHandlers = [
 		state.icon = { ...ic };
 		return HttpResponse.json({ nickname: v, icon: state.icon }, { status: 201 });
 	}),
-	http.put('*/me/nickname', async ({ request }) => {
+	http.put(apiUrl('/me/nickname'), async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
 		// 바꾸기 전용. 닉네임 없는 계정은 본문 검사보다 먼저 409 profile_required(처음 짓기는 POST /me/profile)
 		if (state.nickname === null) return err(409, 'profile_required');
@@ -278,7 +279,7 @@ export const profileHandlers = [
 		state.nickname = v;
 		return HttpResponse.json({ nickname: v });
 	}),
-	http.post('*/me/nickname-suggestions', async ({ request }) => {
+	http.post(apiUrl('/me/nickname-suggestions'), async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const b = await jsonObject(request);
 		if (b === null) return err(400, 'invalid_body');
