@@ -84,6 +84,7 @@ from app.features.answers import (
 )
 from app.features.auth import AuthDeps
 from app.features.auth import router as auth_router
+from app.features.azits import azits_router
 from app.features.client_reports import router as client_reports_router
 from app.features.seasons import SeasonDeps, invites_router, seasons_router
 from app.invite_codes import generate_invite_code
@@ -759,6 +760,7 @@ def create_app(
     app.include_router(delete_router)
     app.include_router(answers_router)
     app.include_router(diary_router)
+    app.include_router(azits_router)
     # 마지막에 넣는다: 라우터 lifespan이 시작할 때 모든 경로가 든 OpenAPI 경로 목록을 만든다.
     app.include_router(client_reports_router)
     return app

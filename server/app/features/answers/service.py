@@ -255,12 +255,17 @@ def _visible_mine_in_season(season_id: Any, user_id: Any) -> ColumnElement[bool]
     `season_id`·`user_id`는 값이나 바깥 문장의 열 식이다(`can_view_season_clause`가 열 식을 넘긴다).
     참여자 조건은 이 식 하나다. 시즌 요약·답 목록·아지트의 함께한 시즌이 모두 이것을 쓴다.
     """
-    return exists().where(
-        Answer.user_id == user_id,
-        Answer.is_private.is_(false()),
-        Answer.question_id == Question.id,
-        Question.season_id == season_id,
-        Question.state == _VISIBLE,
+    # 바깥 문장의 열(`season_id`, `user_id`)은 바깥 FROM에 맞추고 답·질문 표는 늘 이 문장 안에 둔다.
+    return (
+        exists()
+        .where(
+            Answer.user_id == user_id,
+            Answer.is_private.is_(false()),
+            Answer.question_id == Question.id,
+            Question.season_id == season_id,
+            Question.state == _VISIBLE,
+        )
+        .correlate_except(Answer, Question)
     )
 
 
