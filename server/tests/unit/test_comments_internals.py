@@ -157,6 +157,21 @@ async def test_the_participation_copies_agree_with_is_participant(
     assert (got == "not_participant") is (not participant)
 
 
+async def test_a_visible_answer_in_another_season_does_not_make_a_participant(sm: SM) -> None:
+    """참여 여부는 그 답의 시즌 안의 보이는 답만 본다(다른 시즌의 답은 상관없다)."""
+    owner, author, viewer = await _users(sm, "ow", "au", "vi")
+    _, (q1,) = await _season(sm, owner, 1)
+    _, (other_q,) = await _season(sm, owner, 1)
+    target = await _answer(sm, q1, author)
+    await _answer(sm, other_q, viewer)
+    async with sm() as s:
+        assert await service.list_comments(s, target, viewer, T0) == "not_participant"
+    async with sm.begin() as s:
+        locked = await locked_season_of_answer(s, target, viewer)
+    assert locked is not None
+    assert locked.is_participant is False
+
+
 async def test_the_answer_of_a_deleted_season_has_no_locked_season(sm: SM) -> None:
     author, viewer = await _user(sm, "au"), await _user(sm, "vi")
     season, (q,) = await _season(sm, None, 1)
@@ -213,6 +228,27 @@ async def test_a_participant_waits_on_the_answer_row_lock(sm: SM, unit_engine: A
             async with sm.begin() as s:
                 await _short_lock_timeout(s)
                 await service.create_comment(s, target, viewer, {"body": "x"}, T0)
+    finally:
+        await holder.rollback()
+        await holder.close()
+
+
+async def test_posting_locks_only_the_answer_row(sm: SM, unit_engine: AsyncEngine) -> None:
+    """`FOR SHARE OF answers`만 건다. 질문 행까지 `FOR SHARE`로 잠그면 질문 관리(`UPDATE questions`,
+    `FOR NO KEY UPDATE`)와 서로 막는다."""
+    owner, author, viewer = await _users(sm, "ow", "au", "vi")
+    _, (q1, q2) = await _season(sm, owner, 2)
+    target = await _answer(sm, q1, author)
+    await _answer(sm, q2, viewer)
+    holder = AsyncSession(unit_engine)
+    try:
+        await holder.execute(
+            text("SELECT id FROM questions WHERE id = :q FOR NO KEY UPDATE"), {"q": q1}
+        )
+        async with sm.begin() as s:
+            await _short_lock_timeout(s)
+            got = await service.create_comment(s, target, viewer, {"body": "x"}, T0)
+        assert isinstance(got, dict)
     finally:
         await holder.rollback()
         await holder.close()
