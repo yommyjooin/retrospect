@@ -407,6 +407,10 @@ jobs:
           for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm; do
             grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
+          grep -q 'acceptance/tab-title/tab-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/tour-buttons/tour-buttons.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          grep -q 'acceptance/set-card-art/set-card-art.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 화면 제목(#219)
           grep -q 'acceptance/page-titles/titles.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 계정 삭제(#171)

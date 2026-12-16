@@ -371,3 +371,27 @@
   - 가져올 점: 제목 아래 본문을 작고 옅게 몇 줄만 보인다. 우리도 질문 아래 내 답 두 줄.
   - 피할 점: 줄 끝 날짜·안 읽은 개수 배지. 미리보기에 날짜·글자 수·개수를 두지 않는다.
 - 질감·색: a4 그대로(새 레퍼런스 없음). 글 칸의 줄 무늬와 종이색은 편지지에서 가져온 우리 시안의 언어다.
+
+---
+
+# 12-16 작은 화면 손질 (designer)
+
+`design/current/small-ui-1216.md`에 쓴다. 이슈 #478 #476 #464 #483. 웹 검색 요약이라 원문 확인이 덜 된 것은 그렇게 적는다. 페이지를 직접 열 수 없었던 곳(JS 화면, 403)은 검색 결과 요약만 봤다.
+
+- **Google 계정 개편(안드로이드, 2025-07 보도)** (같은 화면: 계정 맨 위의 큰 얼굴 + 이름) — https://9to5google.com/2025/07/16/google-account-expressive-redesign/
+  - 가져올 점: 맨 위에 큰 프로필 얼굴과 이름을 한 덩어리로 둔다.
+  - 피할 점: 스크롤하면 머리가 위에 붙는 동작(우리 더보기는 짧다), 이메일·저장 용량 같은 수치를 얼굴 아래에 쌓는 것(개수 경쟁처럼 보임).
+- **SAP Fiori iOS 프로필 머리** (같은 화면: 프로필 머리의 이름) — https://www.sap.com/design-system/fiori-design-ios/v25-8/components/headers/profile-header/usage (직접 열기 403, 검색 요약)
+  - 가져올 점: 프로필 머리는 사람 이름과 함께 둔다. 이름 없는 얼굴만의 머리는 쓰지 않는다.
+  - 피할 점: 프로필 완성도·배지 같은 달성 표시.
+- **screensdesign 프로필 화면 모음** (같은 화면: 프로필 화면 사례 여럿) — https://screensdesign.com/articles/mobile-app-profile-screen-design-examples/
+  - 가져올 점: 편집 진입은 소유자가 기대하는 자리에 둔다. 설정·삭제 같은 관리 항목은 프로필 머리와 나눈다(우리는 로그아웃·삭제를 카드 아래로 나눈다).
+  - 피할 점: 포인트·검색 횟수를 프로필에 노출하는 사례(Roame "Points"), "Elite" 같은 등급 표시.
+- **Apple HIG 설정의 계정 줄** — 위 "12-16 #461 #465"에서 이미 적었다. 왼쪽 정렬 줄(지금 모양). 이번 큰 얼굴 머리의 비교 기준이다.
+- **카카오톡 프로필 개편(2019 보도자료)** (같은 화면: 내 프로필) — https://www.kakaocorp.com/page/detail/7687 (검색 요약)
+  - 가져올 점: 프로필 영역을 크게 키우고 편집 입구를 따로 둔다.
+  - 피할 점: 배경 사진·상태 메시지 같은 꾸밈 칸을 늘리는 것(우리는 닉네임과 얼굴 하나).
+- **Adobe Spectrum 코치마크 · Material 3 풍부한 툴팁(Compose RichTooltip)** (같은 구조: 말풍선 안 동작) — https://spectrum.adobe.com/page/coach-mark , https://developer.android.com/develop/ui/compose/components/tooltip
+  - 가져올 점: 말풍선 안 동작은 큰 버튼이 아니라 글자 버튼(Material은 `TextButton`)이다. 동작은 둘 이하, 건너뛰기는 말 없는 보조.
+  - 피할 점: 단계 수 표시, 어두운 덮개(위 항목과 같다).
+- 질감·색: a4 그대로. 카드 그림은 우리 장면 팔레트와 사람 아이콘 방식(칸 격자 → SVG `rect`)을 쓴다. 남의 그림 파일은 넣지 않았다.

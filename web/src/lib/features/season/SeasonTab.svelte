@@ -12,6 +12,7 @@
 	import { resolve } from '$app/paths';
 	import { CENTER_Y, cssY } from '#lib/scene/layout/index.js';
 	import { Scene, type SceneGeom, type SceneInput } from '#lib/scene/index.js';
+	import TabHead from '#lib/ui/TabHead.svelte';
 	import { commonMessages, type LoadFailure } from '#lib/ui/messages.js';
 	import { cardLabel, chipText, CLOSED_CHIP, loadSeasonList, OWNER_CHIP, type SeasonCard } from './list';
 	import { messages } from './messages';
@@ -43,9 +44,7 @@
 </script>
 
 <main class="tab surface-theme">
-	<header class="top">
-		<h1>{messages.tab.title}</h1>
-	</header>
+	<TabHead title={messages.tab.title} />
 	<div class="acts">
 		<button type="button" class="btn primary" onclick={oncreate}>
 			<svg width="20" height="20" viewBox="0 0 7 7" shape-rendering="crispEdges" aria-hidden="true" focusable="false"
@@ -119,18 +118,10 @@
 		background: var(--bg);
 		color: var(--tx);
 	}
-	.top {
-		padding: 56px var(--pad) 12px;
-	}
-	h1 {
-		font: var(--t-screen);
-		color: var(--tx);
-		text-shadow: var(--title-shadow);
-	}
 	.acts {
 		display: flex;
 		gap: 12px;
-		padding: 4px var(--pad) 16px;
+		padding: 8px var(--pad) 16px;
 	}
 	.btn {
 		flex: 1;

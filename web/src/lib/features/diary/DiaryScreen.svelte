@@ -16,6 +16,7 @@
 	import { page } from '$app/state';
 	import { PaperWriter, PrivateSheet, answerMessages, drafts } from '#lib/features/answer/index.js';
 	import Offline from '#lib/ui/Offline.svelte';
+	import TabHead from '#lib/ui/TabHead.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import AnswerCard from './AnswerCard.svelte';
 	import ActionSheet from './ActionSheet.svelte';
@@ -361,7 +362,7 @@
 	<Offline title={messages.loadFailedTitle} reason={failure} line={messages.loadFailedLine} onretry={() => void loadFirst(false)} />
 {:else}
 	<div class="screen surface-paper paper-screen">
-		<header class="head"><h1>{messages.title}</h1></header>
+		<TabHead title={messages.title} />
 		<main>
 			{#if view === 'loading'}
 				<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
@@ -460,16 +461,6 @@
 		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
 		background: var(--paper);
 		color: var(--tx);
-	}
-	.head {
-		display: flex;
-		align-items: center;
-		min-height: 56px;
-		padding: 0 var(--pad);
-	}
-	h1 {
-		font: var(--t-scene);
-		color: var(--ink);
 	}
 	main {
 		display: flex;

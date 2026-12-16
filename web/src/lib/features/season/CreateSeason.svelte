@@ -38,6 +38,7 @@
 	import type { CreateSeasonBodyWire, VisibilityWire, ZoneWire } from './manage-wire';
 	import { createMessages as m, visibilityNames, zoneNames } from './owner-messages';
 	import QuestionEditSheet from './QuestionEditSheet.svelte';
+	import SetArt from './SetArt.svelte';
 	import { isAvailable, questionSetCopy, ZONES, type AvailableQuestionSet, type QuestionSetId } from './question-sets';
 	import { radioKeydown } from './radio';
 	import { DAY_MS, dateRange, dayLabel, defaultRevealAt, timeLabel } from './when';
@@ -267,8 +268,11 @@
 							aria-label="{s.name}, {m.preparing}"
 							tabindex="-1"
 						>
-							<span class="tname">{s.name}</span>
-							<span class="tline">{s.line}</span>
+							<span class="face off"><SetArt art={option.key} /></span>
+							<span class="nm2">
+								<span class="tname">{s.name}</span>
+								<span class="tline">{s.line}</span>
+							</span>
 							<span class="stamp">{m.preparing}</span>
 						</button>
 					{:else}
@@ -282,8 +286,11 @@
 							onclick={() => pickSet(option)}
 							onkeydown={radioKeydown}
 						>
-							<span class="tname">{s.name}</span>
-							<span class="tline">{s.line}</span>
+							<span class="face"><SetArt art={option.key} /></span>
+							<span class="nm2">
+								<span class="tname">{s.name}</span>
+								<span class="tline">{s.line}</span>
+							</span>
 							{#if set === id}<span class="chk" aria-hidden="true">✓</span>{/if}
 						</button>
 					{/if}
@@ -536,11 +543,9 @@
 		position: relative;
 		display: flex;
 		flex-direction: column;
-		align-items: flex-start;
-		justify-content: flex-end;
-		gap: 4px;
-		min-height: 120px;
-		padding: 14px;
+		align-items: stretch;
+		padding: 0;
+		overflow: hidden;
 		border: 2px solid var(--line);
 		border-radius: var(--r);
 		background: #fff;
@@ -563,6 +568,26 @@
 	.tset.off .tname {
 		color: var(--meta);
 	}
+	/* 그림 면: 높이 84(아래 선 2 포함), 그림을 가운데 둔다(#464) */
+	.face {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		box-sizing: border-box;
+		height: 84px;
+		background: var(--paper2);
+		border-bottom: 2px solid var(--ink);
+	}
+	.face.off {
+		opacity: 0.45;
+	}
+	.nm2 {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 4px;
+		padding: 8px 12px 10px;
+	}
 	.tname {
 		font: var(--t-row);
 	}
@@ -572,20 +597,20 @@
 	}
 	.stamp {
 		position: absolute;
-		top: 12px;
-		left: 12px;
+		top: 10px;
+		right: 8px;
 		padding: 4px 8px;
 		border: 2px solid var(--ink);
 		border-radius: 6px;
 		background: var(--paper);
 		color: var(--ink);
 		font: var(--t-pixel);
-		transform: rotate(-4deg);
+		transform: rotate(-6deg);
 	}
 	.chk {
 		position: absolute;
-		top: 10px;
-		right: 10px;
+		top: 8px;
+		right: 8px;
 		width: 30px;
 		height: 30px;
 		display: flex;
