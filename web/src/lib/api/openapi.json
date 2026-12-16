@@ -143,6 +143,85 @@
         "title": "AuthUser",
         "type": "object"
       },
+      "CommentItem": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_id": {
+            "format": "uuid",
+            "title": "Answer Id",
+            "type": "string"
+          },
+          "author_icon": {
+            "$ref": "#/components/schemas/Icon",
+            "description": "쓴 계정의 지금 아이콘"
+          },
+          "author_nickname": {
+            "description": "쓴 계정의 지금 닉네임",
+            "title": "Author Nickname",
+            "type": "string"
+          },
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "is_hidden": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "보는 계정이 답 주인이면 true/false. 그 밖의 계정(쓴 계정 포함)은 null",
+            "title": "Is Hidden"
+          },
+          "is_mine": {
+            "description": "쓴 계정이 보는 계정이면 true",
+            "title": "Is Mine",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "answer_id",
+          "author_nickname",
+          "author_icon",
+          "created_at",
+          "body",
+          "is_mine",
+          "is_hidden"
+        ],
+        "title": "CommentItem",
+        "type": "object"
+      },
+      "CommentList": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CommentItem"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "CommentList",
+        "type": "object"
+      },
       "CurrentUser": {
         "additionalProperties": false,
         "properties": {
@@ -1729,6 +1808,213 @@
         "summary": "Edit"
       }
     },
+    "/answers/{answer_id}/comments": {
+      "get": {
+        "description": "한 답의 한마디. 시즌 행을 잠그지 않는다(contracts/comments.md \"성능과 동시성\").",
+        "operationId": "list_comments_answers__answer_id__comments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "title": "Answer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_participant`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_revealed`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "List Comments"
+      },
+      "post": {
+        "description": "남의 답에 한마디 쓰기. 계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다\n(`service.create_comment`).",
+        "operationId": "create_comment_answers__answer_id__comments_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "answer_id",
+            "required": true,
+            "schema": {
+              "title": "Answer Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "body": {
+                    "description": "앞뒤 공백을 지운 1-200자",
+                    "title": "Body",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "body"
+                ],
+                "title": "NewComment",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_comment_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`, `not_participant`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_revealed`, `solo_season`, `own_answer`, `nickname_required`, `comment_limit`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Create Comment"
+      }
+    },
     "/auth/kakao/login": {
       "post": {
         "description": "카카오에서 돌아온 `code`·`state`로 로그인한다. 성공하면 세션 쿠키(웹 요청만 받는다).",
@@ -2434,6 +2720,185 @@
           }
         },
         "summary": "Send Client Reports"
+      }
+    },
+    "/comments/{comment_id}": {
+      "delete": {
+        "description": "내가 쓴 한마디 지우기. 한 문장이라 계정 행을 잠그지 않는다.",
+        "operationId": "delete_comment_comments__comment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Delete Comment"
+      },
+      "patch": {
+        "description": "내 답에 달린 남의 한마디 숨기기·다시 보이기. 한 문장이라 계정 행을 잠그지 않는다.",
+        "operationId": "set_comment_hidden_comments__comment_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "comment_id",
+            "required": true,
+            "schema": {
+              "title": "Comment Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "is_hidden": {
+                    "title": "Is Hidden",
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "is_hidden"
+                ],
+                "title": "CommentHidden",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CommentItem"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Set Comment Hidden"
       }
     },
     "/health": {
