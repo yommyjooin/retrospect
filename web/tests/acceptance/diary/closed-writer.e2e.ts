@@ -16,7 +16,6 @@ import {
   B3,
   CREATED_DEC9,
   DELETED_Q_TAG,
-  DIARY_PATH,
   PRIVATE_TAG,
   Q1,
   Q3,
@@ -24,8 +23,9 @@ import {
   REVEAL_BOOK,
   ROW_DELETE,
   ROW_EDIT,
+  T_YEAR_END,
   actionRows,
-  actionSheet,
+  actionMenu,
   buttonOrLink,
   chooseAction,
   diaryAnswer,
@@ -36,6 +36,7 @@ import {
   openDiary,
   paper,
   saveButton,
+  seasonPathOf,
   yearEnd,
 } from "./helpers";
 
@@ -97,7 +98,7 @@ async function rowsOf(page: Page, question: string): Promise<string[]> {
   const sheet = await openActions(page, question);
   const rows = await actionRows(sheet);
   await page.keyboard.press("Escape");
-  await expect(actionSheet(page)).toHaveCount(0);
+  await expect(actionMenu(page)).toHaveCount(0);
   return rows;
 }
 
@@ -211,7 +212,8 @@ test.describe("closing the writer after a question gone refusal reloads the diar
       const before = diaryCalls(api);
       await closeWriter(page).click();
       await expect(paper(page)).toHaveCount(0);
-      expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
+      // #480: 글쓰기를 닫으면 연 곳(시즌 안 화면)으로 돌아간다
+      expect(new URL(page.url()).pathname).toBe(seasonPathOf(api, T_YEAR_END));
       // 닫으면 한 번 더 부른다
       await expect.poll(() => diaryCalls(api)).toBe(before + 1);
       // 다시 불러온 목록에만 있는 표시: 다시 부르지 않으면 보이지 않는다
@@ -302,7 +304,8 @@ test.describe("closing the writer after a question gone refusal reloads the diar
       await page.waitForTimeout(500);
       await closeWriter(page).click();
       await expect(paper(page)).toHaveCount(0);
-      expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
+      // #480: 글쓰기를 닫으면 연 곳(시즌 안 화면)으로 돌아간다
+      expect(new URL(page.url()).pathname).toBe(seasonPathOf(api, T_YEAR_END));
       await page.waitForTimeout(1_200);
       expect(diaryCalls(api)).toBe(afterFirst);
       expect(api.callsTo("PATCH /answers/{answer_id}")).toHaveLength(1);
@@ -321,7 +324,8 @@ test.describe("closing the writer after a question gone refusal reloads the diar
     const before = diaryCalls(api);
     await closeWriter(page).click();
     await expect(paper(page)).toHaveCount(0);
-    expect(new URL(page.url()).pathname).toBe(DIARY_PATH);
+    // #480: 글쓰기를 닫으면 연 곳(시즌 안 화면)으로 돌아간다
+    expect(new URL(page.url()).pathname).toBe(seasonPathOf(api, T_YEAR_END));
     await expect(diaryAnswer(page, Q1)).toBeVisible();
     await page.waitForTimeout(1_200);
     expect(diaryCalls(api)).toBe(before);

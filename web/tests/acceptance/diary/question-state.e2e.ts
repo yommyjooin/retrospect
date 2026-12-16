@@ -5,6 +5,7 @@
 // "닫힌 시즌·보관한 질문 (#280)"(⑤a season_closed, hide_problem의 보이는 답), requirements/diary.md 분기표 2·3,
 // flows 11절 "다이어리"(Q-322a), flows 5절 "보관·지우기를 했을 때 보이는 것", design/current/diary-more.md 3-1·3-4·3-5·4-5·4-6·4-7·4-13·4-14·
 // "상태별 규칙"(묶음 머리)·"문구".
+// #480(12-16): 묶음 머리의 꼬리표는 시즌 목록 화면의 시즌 줄(표지)과 시즌 안 화면 머리에 있다. 답은 시즌 안 화면에 있다.
 import { expect, test, type Page } from "@playwright/test";
 import fc from "fast-check";
 import { findSmallText, findSmallTouchTargets } from "../../e2e/principles";
@@ -16,7 +17,6 @@ import {
   B3,
   BB1,
   BB2,
-  BG1,
   CLOSED_TAG,
   CREATED_DEC9,
   DELETED_Q_TAG,
@@ -33,7 +33,6 @@ import {
   QB1,
   QB2,
   QB3,
-  QG1,
   ROW_DELETE,
   ROW_EDIT,
   ROW_LEAVE_AGAIN,
@@ -45,19 +44,23 @@ import {
   T_GONE,
   T_YEAR_END,
   actionRows,
-  actionSheet,
+  actionMenu,
   book,
   chooseAction,
+  cover,
   deleteSheet,
+  deletedHead,
   diaryAnswer,
   diaryHeading,
   docTop,
+  enterSeason,
+  expandAll,
   gone,
   lastPatch,
   openActions,
   openDiary,
+  openDiaryList,
   privateSheet,
-  seasonTitle,
   toast,
   visibleText,
   yearEnd,
@@ -151,12 +154,15 @@ async function rowsOf(page: Page, question: string): Promise<string[]> {
   const sheet = await openActions(page, question);
   const rows = await actionRows(sheet);
   await page.keyboard.press("Escape");
-  await expect(actionSheet(page)).toHaveCount(0);
+  await expect(actionMenu(page)).toHaveCount(0);
   return rows;
 }
 
 const tagIn = (page: Page, question: string, tag: string) =>
   diaryAnswer(page, question).getByText(tag, { exact: true });
+/** 시즌 줄(표지) 안의 꼬리표 */
+const coverTag = (page: Page, title: string, tag: string) =>
+  cover(page, title).getByText(tag, { exact: true });
 
 const PHASES = [
   { id: "before_reveal", seasons: yearEndStates, q: [Q1, Q2, Q3] },
@@ -264,7 +270,7 @@ test.describe("question state marks", () => {
         ]),
       ],
     });
-    await expect(seasonTitle(page, T_YEAR_END)).toBeVisible();
+    await expect(page.getByText(T_YEAR_END, { exact: true }).first()).toBeVisible();
     await expect(diaryAnswer(page, Q2)).toContainText(B2);
     await expect(tagIn(page, Q2, DELETED_Q_TAG)).toBeVisible();
     await expect(tagIn(page, Q2, PRIVATE_TAG)).toBeVisible();
@@ -480,26 +486,33 @@ test.describe("archived and deleted question answers are not visible answers", (
   test("deleted_question_answer_that_is_the_last_answer_can_be_deleted_after_reveal_and_the_bundle_goes_away", async ({
     page,
   }) => {
-    const api = await openDiary(page, {
-      seasons: [
-        yearEnd(),
-        book([
-          {
-            question: QB3,
-            body: B3,
-            phase: "after_reveal",
-            questionState: "deleted",
-          },
-        ]),
-      ],
-    });
+    const api = await openDiary(
+      page,
+      {
+        seasons: [
+          yearEnd(),
+          book([
+            {
+              question: QB3,
+              body: B3,
+              phase: "after_reveal",
+              questionState: "deleted",
+            },
+          ]),
+        ],
+      },
+      T_BOOK,
+    );
     await chooseAction(page, QB3, ROW_DELETE);
     await expect(deleteSheet(page)).toBeVisible();
     await deleteSheet(page)
       .getByRole("button", { name: DELETE_CONFIRM, exact: true })
       .click();
     await expect(toast(page, TOAST_DELETED)).toBeVisible();
-    await expect(seasonTitle(page, T_BOOK)).toHaveCount(0);
+    // 마지막 답을 지우면 시즌 목록 화면으로 가고 그 줄은 없다(#480 flows 11절 "빈 상태·로딩·오류")
+    await expect.poll(() => new URL(page.url()).pathname).toBe(DIARY_PATH);
+    await expect(cover(page, T_YEAR_END)).toBeVisible();
+    await expect(cover(page, T_BOOK)).toHaveCount(0);
     expect(deleteCalls(api)).toHaveLength(1);
   });
 });
@@ -508,27 +521,30 @@ test.describe("closed season", () => {
   test("closed_season_head_has_the_closed_mark_and_an_open_season_head_does_not", async ({
     page,
   }) => {
-    // 서버 순서: 겨울 뜨개 모임(12/24, 닫힘) 위에 연말 회고(12/25, 열림)
-    await openDiary(page, { seasons: [openYearEnd(), closedSeason()] });
+    // #480 acceptance-change: 묶음 머리 → 시즌 줄(표지)과 시즌 안 화면 머리. 서버 순서: 연말 회고(12/25, 열림) 다음 겨울 뜨개 모임(12/24, 닫힘)
+    const api = await openDiaryList(page, {
+      seasons: [openYearEnd(), closedSeason()],
+    });
+    await expect(coverTag(page, T_CLOSED, CLOSED_TAG)).toHaveCount(1);
+    await expect(coverTag(page, T_CLOSED, CLOSED_TAG)).toBeVisible();
+    await expect(coverTag(page, T_YEAR_END, CLOSED_TAG)).toHaveCount(0);
+    await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(1);
+    // 시즌 안 화면: 머리에 하나, 다이어리 답 안에는 없다
+    await enterSeason(page, api, T_CLOSED);
     const tag = page.getByText(CLOSED_TAG, { exact: true });
     await expect(tag).toHaveCount(1);
     await expect(tag).toBeVisible();
-    const tagTop = await docTop(tag);
-    // 꼬리표는 닫힌 시즌 머리 곁(이름 언저리, 그 묶음 첫 답 위). 열린 묶음 머리와 그 답들 곁에는 없다
-    expect(tagTop).toBeGreaterThanOrEqual(
-      (await docTop(seasonTitle(page, T_CLOSED))) - 40,
-    );
-    expect(tagTop).toBeLessThan(await docTop(diaryAnswer(page, QC1)));
-    expect(tagTop).toBeGreaterThan(await docTop(diaryAnswer(page, Q3)));
-    // 표시는 답이 아니라 묶음 머리에 붙는다
+    expect(await docTop(tag)).toBeLessThan(await docTop(diaryAnswer(page, QC1)));
     await expect(
       diaryAnswer(page, QC1).getByText(CLOSED_TAG, { exact: true }),
     ).toHaveCount(0);
   });
 
   test("open_season_alone_shows_no_closed_mark", async ({ page }) => {
-    await openDiary(page, { seasons: [openYearEnd()] });
-    await expect(seasonTitle(page, T_YEAR_END)).toBeVisible();
+    const api = await openDiaryList(page, { seasons: [openYearEnd()] });
+    await expect(cover(page, T_YEAR_END)).toBeVisible();
+    await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(0);
+    await enterSeason(page, api, T_YEAR_END);
     await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(0);
   });
 
@@ -554,9 +570,15 @@ test.describe("closed season", () => {
   test("deleted_and_closed_season_shows_only_the_deleted_season_mark", async ({
     page,
   }) => {
-    // Q-322a(12-14 대표): is_deleted true, is_closed true → "지운 시즌"만
-    await openDiary(page, { seasons: [openYearEnd(), closedGoneSeason()] });
-    await expect(seasonTitle(page, T_CLOSED_GONE)).toBeVisible();
+    // Q-322a(12-14 대표): is_deleted true, is_closed true → "지운 시즌"만. #480: 시즌 줄과 시즌 안 머리 둘 다
+    const api = await openDiaryList(page, {
+      seasons: [openYearEnd(), closedGoneSeason()],
+    });
+    await expandAll(page);
+    await expect(coverTag(page, T_CLOSED_GONE, DELETED_TAG)).toHaveCount(1);
+    await expect(coverTag(page, T_CLOSED_GONE, CLOSED_TAG)).toHaveCount(0);
+    await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(0);
+    await enterSeason(page, api, T_CLOSED_GONE);
     await expect(page.getByText(DELETED_TAG, { exact: true })).toHaveCount(1);
     await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(0);
     await expect(diaryAnswer(page, QCG1)).toContainText(BCG1);
@@ -565,18 +587,18 @@ test.describe("closed season", () => {
   test("closed_season_next_to_a_deleted_and_closed_season_keeps_its_own_closed_mark", async ({
     page,
   }) => {
-    // 반례: "지운 시즌"만 보이는 규칙은 지운 시즌 묶음에만 든다
-    await openDiary(page, {
+    // 반례: "지운 시즌"만 보이는 규칙은 지운 시즌 줄에만 든다
+    await openDiaryList(page, {
       seasons: [closedSeason(), closedGoneSeason(), gone()],
     });
-    const closedTag = page.getByText(CLOSED_TAG, { exact: true });
-    await expect(closedTag).toHaveCount(1);
-    expect(await docTop(closedTag)).toBeLessThan(
-      await docTop(diaryAnswer(page, QC1)),
-    );
-    await expect(page.getByText(DELETED_TAG, { exact: true })).toHaveCount(2);
-    await expect(diaryAnswer(page, QG1)).toContainText(BG1);
-    await expect(seasonTitle(page, T_GONE)).toBeVisible();
+    await expandAll(page);
+    await expect(coverTag(page, T_CLOSED, CLOSED_TAG)).toHaveCount(1);
+    await expect(coverTag(page, T_CLOSED, DELETED_TAG)).toHaveCount(0);
+    for (const t of [T_CLOSED_GONE, T_GONE]) {
+      await expect(coverTag(page, t, DELETED_TAG), t).toHaveCount(1);
+      await expect(coverTag(page, t, CLOSED_TAG), t).toHaveCount(0);
+    }
+    await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(1);
   });
 
   test("closed_season_visible_answer_offers_only_make_private_and_delete", async ({
@@ -718,7 +740,7 @@ test.describe("closed season", () => {
     await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
     await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(1);
     await expect(tagIn(page, Q3, PRIVATE_TAG)).toBeVisible();
-    await expect(actionSheet(page)).toHaveCount(0);
+    await expect(actionMenu(page)).toHaveCount(0);
     expect(api.answer(Q3).is_private).toBe(true);
   });
 });
@@ -770,10 +792,32 @@ test.describe("marks for any diary", () => {
         api.setSeasons(seeds);
         await page.goto(DIARY_PATH);
         await expect(diaryHeading(page)).toBeVisible();
+        const top = api.seasons[0];
+        if (top)
+          await expect(
+            cover(page, top.title).or(deletedHead(page)).first(),
+          ).toBeVisible();
+        await expandAll(page);
+        // 시즌 목록 화면: 시즌 줄마다 꼬리표("지운 시즌"이 "닫힘"보다 먼저, Q-322a)
         for (const [i, s] of list.entries()) {
           const seed = seeds[i];
           if (!seed) continue;
-          await expect(seasonTitle(page, seed.title)).toHaveCount(1);
+          await expect(cover(page, seed.title)).toHaveCount(1);
+          await expect(coverTag(page, seed.title, CLOSED_TAG)).toHaveCount(
+            s.closed && !s.deleted ? 1 : 0,
+          );
+          await expect(coverTag(page, seed.title, DELETED_TAG)).toHaveCount(
+            s.deleted ? 1 : 0,
+          );
+        }
+        await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(
+          list.filter((s) => s.closed && !s.deleted).length,
+        );
+        // 시즌 안 화면: 답마다 표시, 머리에 꼬리표 하나
+        for (const [i, s] of list.entries()) {
+          const seed = seeds[i];
+          if (!seed) continue;
+          await enterSeason(page, api, seed.title);
           for (const [j, a] of s.answers.entries()) {
             const q = seed.answers[j]?.question ?? "";
             await expect(diaryAnswer(page, q)).toHaveCount(1);
@@ -790,13 +834,16 @@ test.describe("marks for any diary", () => {
               a.private && !s.solo ? 1 : 0,
             );
           }
+          await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(
+            s.closed && !s.deleted ? 1 : 0,
+          );
+          await expect(page.getByText(DELETED_TAG, { exact: true })).toHaveCount(
+            s.deleted ? 1 : 0,
+          );
+          await page.goBack();
+          await expect.poll(() => new URL(page.url()).pathname).toBe(DIARY_PATH);
+          await expandAll(page);
         }
-        await expect(page.getByText(CLOSED_TAG, { exact: true })).toHaveCount(
-          list.filter((s) => s.closed && !s.deleted).length,
-        );
-        await expect(page.getByText(DELETED_TAG, { exact: true })).toHaveCount(
-          list.filter((s) => s.deleted).length,
-        );
       }),
       { numRuns: 6 },
     );
@@ -804,33 +851,50 @@ test.describe("marks for any diary", () => {
 });
 
 test.describe("principles with question state and closed season", () => {
-  test("marks_add_no_counts_scores_or_progress", async ({ page }) => {
-    await openDiary(page, {
-      seasons: [yearEndStates(), bookStates(), closedSeason(), closedGoneSeason()],
-    });
-    const text = await visibleText(page);
+  const noCounts = (text: string) => {
     expect(text).not.toMatch(/\d+\s*개/);
     expect(text).not.toMatch(/\d+\s*명/);
     expect(text).not.toMatch(/답\s*\d+/);
     expect(text).not.toMatch(/\d+\s*\/\s*\d+/);
     expect(text).not.toMatch(/연속|랭킹|점수|달성/);
+  };
+
+  test("marks_add_no_counts_scores_or_progress", async ({ page }) => {
+    const api = await openDiaryList(page, {
+      seasons: [yearEndStates(), bookStates(), closedSeason(), closedGoneSeason()],
+    });
+    await expandAll(page);
+    noCounts(await visibleText(page));
     await expect(page.getByRole("progressbar")).toHaveCount(0);
     await expect(page.locator("progress")).toHaveCount(0);
+    for (const t of [T_YEAR_END, T_BOOK, T_CLOSED]) {
+      await enterSeason(page, api, t);
+      noCounts(await visibleText(page));
+      await expect(page.getByRole("progressbar")).toHaveCount(0);
+      await page.goBack();
+      await expect.poll(() => new URL(page.url()).pathname).toBe(DIARY_PATH);
+    }
   });
 
-  test("list_with_marks_and_closed_season_action_sheet_meet_touch_and_text_rules", async ({
+  test("list_with_marks_and_closed_season_action_menu_meet_touch_and_text_rules", async ({
     page,
   }) => {
-    await openDiary(page, {
+    const api = await openDiaryList(page, {
       seasons: [yearEndStates(), closedSeason(), closedGoneSeason()],
     });
+    await expandAll(page);
     expect(await findSmallTouchTargets(page), "목록: 48px 미만").toEqual([]);
     expect(await findSmallText(page), "목록: 13px 미만").toEqual([]);
+    await enterSeason(page, api, T_YEAR_END);
+    expect(await findSmallTouchTargets(page), "시즌 안: 48px 미만").toEqual([]);
+    expect(await findSmallText(page), "시즌 안: 13px 미만").toEqual([]);
+    await page.goBack();
+    await enterSeason(page, api, T_CLOSED);
     await openActions(page, QC1);
     await page.waitForTimeout(400);
-    expect(await findSmallTouchTargets(page), "닫힌 시즌 동작 시트").toEqual(
+    expect(await findSmallTouchTargets(page), "닫힌 시즌 답 동작 메뉴").toEqual(
       [],
     );
-    expect(await findSmallText(page), "닫힌 시즌 동작 시트").toEqual([]);
+    expect(await findSmallText(page), "닫힌 시즌 답 동작 메뉴").toEqual([]);
   });
 });

@@ -24,10 +24,22 @@ export const messages = {
 	/** 표시(정함 12-04) */
 	privateTag: '나만 보는 답',
 	readMore: '더 읽기',
+	/** 긴 답을 펼친 뒤(책장 보강 6) */
+	readFold: '접기',
 	/** ⋯ 버튼 이름 */
 	actions: '이 답에 할 수 있는 것',
-	/** 동작 시트(제목은 임시) */
-	actionTitle: '이 답',
+	/**
+	 * 시즌 줄·시즌 안 머리의 공개일 한 줄(임시, content-writer 확인 전. 날 글자는 ui/day.ts 0-16).
+	 * "공개"를 쓰지 않는다: 인수 테스트(bookshelf `season_row_shows_name_and_reveal_day_and_no_answer_count`)가 시즌 줄의 날짜 밖 글에서 "개"를 찾는다("공개"의 개).
+	 * 말은 시안 읽는 이름(diary-1216.md "열린 날(에 열려요/에 열렸어요)")을 따른다.
+	 */
+	revealPlanned: (day: string) => `${day}에 열려요`,
+	revealDone: (day: string) => `${day}에 열렸어요`,
+	/** 시즌 안 화면 머리 ←의 읽는 이름(정해지지 않음, 임시) */
+	backToList: '시즌 목록으로',
+	/** 주소의 시즌이 내 다이어리에 없을 때 시즌 목록 화면에 띄우는 토스트(임시, content-writer 확인 전) */
+	seasonMissing: '이 시즌에 남긴 답이 없어요',
+	/** 답 동작 메뉴의 줄(#483, 줄 이름 정함. 메뉴에는 제목이 없다) */
 	rowEdit: '고치기',
 	rowPrivate: '나만 보기로 바꾸기',
 	rowLeaveAgain: '다시 남기기',
