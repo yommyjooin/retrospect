@@ -27,3 +27,9 @@
 ## QA 3차 (12-17): 반려 (테스트만)
 - R3 닫힘(c2dd707 late-response ①② , 세대 번호 뮤턴트 잡음). account-switch 도우미 이동은 단언 그대로.
 - R4(반려 사유): reset()의 세대 증가(store.svelte.ts:47)를 지운 뮤턴트가 살아남음. 순서: A 응답 붙잡기 → 로그아웃 → B 로그인 → A 응답 풀기(B는 다이어리를 아직 열지 않음) → B가 SPA 안에서 A 시즌 주소로. 원본은 /diary + B로 다시 부름, 뮤턴트는 A 본문이 보임. test-designer가 테스트 하나.
+
+## QA 4차 (12-17): 통과
+- R4 닫힘(7e6e099). R1·R3·R4 닫힘, R2 재현 없음(webkit 220/220). lint·check 통과, e2e diary chromium-390 220·webkit-390 220 통과. 세대 번호·reset 뮤턴트 모두 잡힘(onLogin만/onLogout만 남김은 살아남음, 반려 아님).
+- features.json diary passes → true.
+- 후속: #504(다른 탭 로그아웃 뒤 다이어리 빈 화면 — 그 화면에서 A의 줄·본문이 사라지는지 보는 테스트도 함께), webkit 메뉴 열림 순간 자리 시각 확인.
+- **다음 시작점**: 초안 PR → ready → CI → 대표 머지 승인. 아지트는 #489(웹 탭), #501(M2, 세션 M), #490(1/8).
