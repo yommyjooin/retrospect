@@ -87,12 +87,16 @@
 		RevealedYard,
 		RevealStage,
 		revealedEntryBubble,
+		startTour,
+		tourPending,
 		type CenterBubble,
+		type TourKind,
 		showsNewAnswerSparkle,
 		sparklesMe,
 		Yard,
 		yardMessages,
-		type EntryBubble
+		type EntryBubble,
+		type EntryChoice
 	} from '#lib/features/yard/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
 
@@ -107,6 +111,10 @@
 	/** [질문] 칸 불러오기(내 답 목록과 나만 보기 상태). failed면 시트에 2-6 */
 	let answersState = $state<'ready' | 'loading' | 'failed'>('ready');
 	let bubble = $state<EntryBubble>(null);
+	/** 둘러보기(#462): 이번 진입에 띄울 판(시트가 닫히면 시작). tourOn: 떠 있다 */
+	let tourKind = $state<TourKind | null>(null);
+	let tourOn = $state(false);
+	let tourStarting = false;
 	/** 공개 후 모양으로 그린다(#201). 들어올 때 정한다 */
 	let revealed = $state(false);
 	/** 공개 후 읽을 수 있는 답(읽는 사람만, loadSeasonAnswers) */
@@ -215,6 +223,8 @@
 
 	async function enter(raw: string): Promise<void> {
 		view = 'loading';
+		tourKind = null;
+		tourOn = false;
 		const code = normalizeInviteCode(raw);
 		if (code === null) {
 			view = 'link_error';
@@ -246,7 +256,7 @@
 			await applySoloSummary(summary, y.viewer);
 			entered = y.season.code;
 			owner = { visibility: own.season.visibility };
-			bubble = await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0 });
+			setEntryBubble(await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0, closed: y.season.closed }));
 			view = 'yard';
 			return;
 		}
@@ -265,7 +275,14 @@
 		firstReveal = false;
 		if (revealed) {
 			bubble = null;
-			center = await revealedEntryBubble(res.value.code, { canRead, hasAnswer: mine.size > 0 });
+			// 둘러보기 공개 후 판(#462): 연출이 열리는 진입·닫힌 시즌의 함께하지 않은 사람에게는 없다. 뜨는 진입에는 첫 진입 안내가 없다
+			const revealPending = canRead && viewer !== null && !viewer.revealSeen;
+			if (!revealPending && !(res.value.closed && !canRead) && (await tourPending('after'))) {
+				center = null;
+				tourKind = 'after';
+			} else {
+				center = await revealedEntryBubble(res.value.code, { canRead, hasAnswer: mine.size > 0 });
+			}
 			// 읽는 사람이 연출을 본 적이 없으면 연출부터. 연 순간 한 번 본 기록을 보낸다(계약 answers reveal-seen, 실패해도 화면은 그대로)
 			revealAfterLeave = false;
 			if (canRead && viewer !== null && !viewer.revealSeen) {
@@ -282,12 +299,46 @@
 			await resumeKakao(res.value.code); // 남기기에서 시작한 카카오(#402): 공개 전과 같은 함수
 			return;
 		}
-		bubble = await entryBubble(res.value.code, {
-			isParticipant: (viewer?.isParticipant ?? false) || (viewer?.isOwner ?? false),
-			hasAnswer: mine.size > 0
-		});
+		setEntryBubble(
+			await entryBubble(res.value.code, {
+				isParticipant: (viewer?.isParticipant ?? false) || (viewer?.isOwner ?? false),
+				hasAnswer: mine.size > 0,
+				closed: res.value.closed
+			})
+		);
 		view = 'yard';
 		await resumeKakao(res.value.code);
+	}
+
+	/** 진입 말풍선을 정한다. 'tour'는 말풍선이 아니라 둘러보기(공개 전 판) 예약이다 */
+	function setEntryBubble(b: EntryChoice) {
+		if (b === 'tour') {
+			bubble = null;
+			tourKind = 'before';
+		} else bubble = b;
+	}
+
+	/** 마당 위에 시트·글쓰기 같은 기록이 없고 마당만 보일 때 둘러보기를 시작한다. 시작할 때 표시를 적고, 적지 못하면 띄우지 않는다 */
+	$effect(() => {
+		const kind = tourKind;
+		if (kind === null || tourOn || tourStarting || view !== 'yard' || season === null) return;
+		const st = page.state;
+		if (st.sheet || st.flip || st.writer || st.login || st.confirm || st.reveal || firstReveal || (revealed && revealOpen)) return;
+		const code = season.code;
+		tourStarting = true;
+		void startTour(kind, code).then((ok) => {
+			tourStarting = false;
+			if (tourKind !== kind || season?.code !== code) return;
+			if (ok) tourOn = true;
+			else tourKind = null;
+		});
+	});
+
+	/** 둘러보기가 끝났다. focusTree: 건너뛰기·알겠어요·Esc는 포커스를 트리로 */
+	function endTour(focusTree: boolean) {
+		tourOn = false;
+		tourKind = null;
+		if (focusTree) void tick().then(() => document.querySelector<HTMLElement>('.scene .hit.tree')?.focus());
 	}
 
 	/** 처음 보는 연출을 연다(기록은 쌓지 않는다). 본 기록은 연 순간 한 번 */
@@ -792,6 +843,8 @@
 			onback={() => void goto(resolve('/'))}
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
+			tour={tourOn && tourKind === 'after'}
+			ontourend={endTour}
 			head={owner ? ownerHead : undefined}
 		/>
 		{/if}
@@ -808,6 +861,8 @@
 		oninvite={() => void invite()}
 		{focus}
 		{meSparkle}
+		tour={tourOn && tourKind === 'before'}
+		ontourend={endTour}
 		newAnswers={showsNewAnswerSparkle({ loggedIn: auth.status === 'in', hasNewAnswers: viewer?.hasNewAnswers ?? false })}
 	/>
 	{/if}

@@ -60,5 +60,23 @@ export const messages = {
 	/** 31명 이상 팻말 글(자리 문구, 대표 12-11: 숫자를 보인다)과 버튼 이름(reveal-spec 6-2) */
 	signText: (count: number) => `함께한 ${count}명`,
 	signLabel: (total: number) => `함께한 사람 ${total}명 모두 보기, 닉네임 가나다순`,
-	signLabelOutsider: '함께한 사람 보기'
+	signLabelOutsider: '함께한 사람 보기',
+	// --- 둘러보기 말풍선(#462, flows 2절·7절, 확정 문구 PM·content-writer 12-16) ---
+	tour: {
+		/** 스크린리더 묶음 이름 */
+		name: '마당 둘러보기',
+		next: '다음',
+		gotIt: '알겠어요',
+		skip: '건너뛰기',
+		/** 공개 전 판 */
+		tree: '트리를 누르면 질문이 열려요',
+		personFront: '사람을 누르면 닉네임이 보여요',
+		personBack: '답을 하나 남기면 누구인지 보여요',
+		chip: '이 날 모두의 답이 함께 공개돼요',
+		/** 공개 후 판: 읽는 사람 / 함께하지 않은 사람 */
+		treeReader: '트리를 누르면 모두의 답을 볼 수 있어요',
+		treeOutsider: '트리를 누르고 하나 남기면 모두의 답이 열려요',
+		faceReader: '얼굴을 누르면 그 사람의 답이 보여요',
+		faceOutsider: '답을 하나 남기면 누구인지 보여요'
+	}
 } as const;
