@@ -10,12 +10,12 @@ web/src/
   lib/
     features/
       auth/             # 인증번호 입력, 세션
-      season/           # 시즌 만들기, 내 시즌, 공개일·전환일 고르기 `DateTimeRows`(#461: 터치는 기기 선택기, 컴퓨터 `(hover: hover) and (pointer: fine)`는 `CalendarPopover` 달력·`TimeListPopover` 시각 목록, 계산은 `picker.ts`, 자리·닫기는 `popover.ts`), 시즌 탭(`SeasonTab`·`list.ts`, #260. #360: 닫힌 시즌 카드에 "닫힘" 칩)
+      season/           # 시즌 만들기, 내 시즌, 공개일·전환일 고르기 `DateTimeRows`(#461: 터치는 기기 선택기, 컴퓨터 `(hover: hover) and (pointer: fine)`는 `CalendarPopover` 달력·`TimeListPopover` 시각 목록, 계산은 `picker.ts`, 자리·닫기는 `popover.ts`), 시즌 탭(`SeasonTab`·`list.ts`, #260. #360: 닫힌 시즌 카드에 "닫힘" 칩), 시즌 만들기 1단계 질문 세트 카드 그림(`SetArt`·`question-set-art.ts`, #464)
       answer/           # 답 쓰기, 공개 후 읽기 시트·넘겨보기(#201), 공개일 연출 끝 장면 `RevealEnd`와 읽기 시트 맨 아래 다시 보기 버튼(#282). #410 #401: 닫힌 시즌(`season.closed`)에서 `QuestionSheet`·`ReadSheet`는 내 답이 있는 질문 줄에만 "내 답" 칩을 두고 답 없는 줄은 글자만이며, `PaperWriter` `closed`는 보이는 답·나만 보는 답 모두 입력칸을 읽기 전용(서버 본문, 기기에 쓰던 글은 안 씀)으로 하고 머리 버튼·"다시 남기기"를 없앤다(#426, 대표 12-15 Q-426a). 보이는 답은 "나만 보기로 바꾸기"만 된다. 닫힌 시즌 보이는 답의 칩 이름은 ", 내 답 보기"다. 글쓰기를 연 사이 시즌이 닫혀 409 `season_closed`를 받으면 토스트 + 같은 글쓰기가 읽기 전용으로 바뀐다(쓰던 글은 기기에 남고 다시 보내지 않는다)
       account/          # 더보기 `/more`(#465: 닉네임 줄 왼쪽에 내 사람 아이콘)·닉네임 바꾸기 `/more/nickname`(#283), 계정 삭제
       diary/            # 다이어리 두 단계(#480): 시즌 목록 `/diary`(책장 표지, 공개일 해 머리 접기, 지운 시즌 머리) → 시즌 안 `/diary/[seasonId]`(내 답, 8줄 넘으면 더 읽기). 두 화면이 받은 시즌을 `store.svelte.ts`에 함께 둔다. 답 동작은 '⋯' 옆 작은 메뉴(Bits UI DropdownMenu, #483), 지우기·나만 보기 확인은 가운데 작은 창(`ui/ConfirmWindow.svelte`). 고치기·나만 보기·지우기(#281, 계약 diary.md). #360: 답의 질문 상태 표시·묶음 머리 "닫힘"(지운 시즌이면 "지운 시즌"만)·상태별 동작 줄은 `model.ts`가 정한다. #397: 글쓰기에서 409 `question_archived`·`question_deleted`를 받은 뒤 글쓰기를 닫으면 `GET /me/diary`를 한 번 다시 불러온다
       yard/             # 마당: 장면 위 머리·말풍선·반짝임·초대 링크 보내기(#168), 공개 후 마당 얼굴 장식(RevealedYard, #201, 16명 이상 #282), 공개일 연출(RevealStage, #282), 둘러보기 말풍선(`Tour.svelte` 부품·`tour.ts` 차례 계산·`bubbles.ts` `startTour` 표시 적기, #462: 공개 전 판은 `Yard`, 공개 후 판은 `RevealedYard` 안에 그린다. 시작은 `routes/i/[code]` 마당이 시트 없이 보일 때)
-    ui/                 # 디자인 시스템: 버튼, 카드, 시트, 입력칸 (designer 산출물)
+    ui/                 # 디자인 시스템: 버튼, 카드, 시트, 입력칸 (designer 산출물). 탭 첫 화면 머리 `TabHead`(시즌·다이어리·더보기가 함께 씀, #478)
     scene/              # 장면 엔진: 픽셀 그림, 자리 계산, 그리기, 이미지 굽기
     platform/           # 플랫폼 어댑터: 웹/앱 차이(진동, 공유, 사진첩, 토큰, 딥링크)
     api/                # 서버 API 클라이언트와 자동 생성 타입

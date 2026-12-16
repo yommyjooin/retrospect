@@ -93,6 +93,10 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
 		// 종이 글쓰기 Esc(#448)
 		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
+		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
+		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
+		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
+		expect(e2e).toContain('acceptance/set-card-art/set-card-art.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/titles.e2e.ts');
 		expect(e2e).toContain('acceptance/page-titles/root-title.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/delete.e2e.ts');
