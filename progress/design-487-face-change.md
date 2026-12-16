@@ -28,16 +28,18 @@ nickname_holds와 같은 방식이다(`advisory lock` + 한 문장 확인). 행 
 ## 3. `PUT /me/icon` 트랜잭션 (서비스 `change_icon`, 요청 제한 없음)
 
 호출자: 로그인 + 계정 행 `FOR UPDATE`(auth `logged_in`)가 세션 조회 포함 기존 쿼리다. 아래는 서비스 안의 쿼리.
+db-reviewer 권고 3을 따라 1단계 한 문장에 닉네임·9개 값·`icon_key`·변경권을 함께 읽는다(구현 반영).
 
-1. (API) 닉네임이 NULL이면 `409 profile_required` — `get_nickname`과 같은 1쿼리, 본문 검사보다 앞(1단계). 안 들어가려면 2에 합칠 수 있으나 본문 검사가 닉네임 검사 뒤라 분리한다.
-2. 계약 4~6단계는 API에서 `parse_icon`(2·3단계) 뒤 `change_icon` 호출.
-3. `RETI` 잠금 `SELECT pg_advisory_xact_lock(...)` — 1쿼리. 새 비교 키가 지금 키와 같으면(4단계) 잠그지 않고 먼저 읽는다: 먼저 `users` 행을 읽어(계정 행이 이미 잠겨 있어 안전) 같으면 잠금 없이 `200`. 이 읽기가 +1쿼리.
-4. `_CHECK_SQL` 한 문장(새 스냅샷): `old_key`, `tickets`, `taken`(남의 `users.icon_key = :k` 또는 남의 `icon_holds`에서 `release_at > :now`), `my_hold`. 결과는 내 값과 참·거짓뿐이다. 1쿼리.
-5. `UPDATE users SET icon_* = :..., icon_change_tickets = icon_change_tickets - 1 WHERE id = :me AND icon_change_tickets >= 1 RETURNING icon_change_tickets` — 1쿼리. 같은 계정 동시 요청은 호출자의 계정 행 FOR UPDATE로 이미 줄 서고, `WHERE ... >= 1`이 두 번째 안전장치(DB CHECK가 마지막)다. 0행이면 `icon_change_unavailable`(4에서 이미 0이면 5 전에 거절).
-6. 잡아 둔 행 한 문장(`nickname_holds`의 `_HOLD_SQL` 사본): `WITH gone AS (DELETE FROM icon_holds WHERE icon_key = :k AND (user_id = :me OR release_at <= :now)) INSERT INTO icon_holds (icon_key, user_id, release_at) VALUES (:old, :me, :release) ON CONFLICT (icon_key) DO UPDATE SET user_id = EXCLUDED.user_id, release_at = EXCLUDED.release_at WHERE icon_holds.user_id = EXCLUDED.user_id OR icon_holds.release_at <= :now RETURNING 1` — 1쿼리. 0행이면 예외 → 503(API 밖 직접 쓰기뿐).
-7. `icon_changeable` = (RETURNING 값 >= 1). 커밋은 호출자.
+1. 내 값 한 문장(RETI 앞, 계정 행이 이미 잠겨 있어 안전). 여기서 끝나는 갈래: 닉네임 없음 `409 profile_required`, 본문 `400 invalid_body`·`invalid_icon`(API가 아닌 서비스가 순서대로 판단), 새 비교 키 = 지금 `icon_key`이면 `200`(저장된 값, 변경권 그대로), 변경권 0이면 `409 icon_change_unavailable`. RETI를 잡지 않는다.
+2. `RETI` 잠금(`pg_advisory_xact_lock`, 둘째 키 = 새 비교 키 번호) — 1쿼리.
+3. `_TAKEN_SQL` 한 문장(새 스냅샷): 다른 계정의 `users.icon_key = :k` 또는 다른 계정의 `icon_holds`(`release_at > :now`)이면 참. 결과는 참·거짓 하나. 내 잡아 둔 행은 걸리지 않는다.
+4. `UPDATE users SET icon_*, icon_change_tickets = icon_change_tickets - 1 WHERE id = :me AND icon_change_tickets >= 1 RETURNING icon_change_tickets` — 같은 계정 동시 요청은 호출자의 계정 행 FOR UPDATE로 이미 줄 서고, `>= 1`이 두 번째 안전장치(DB CHECK가 마지막).
+5. 잡아 둔 행 한 문장(`nickname_holds`의 `_HOLD_SQL` 사본, `_HOLD_ICON_SQL`): `WITH gone AS (DELETE ... 새 키의 내 행·풀린 행) INSERT (떠난 키, me, now+30일) ON CONFLICT DO UPDATE WHERE 내 행 또는 풀린 행 RETURNING 1`. 0행이면 예외 → 503(API 밖 직접 쓰기뿐).
+6. `icon_changeable` = (RETURNING 값 >= 1). 커밋은 호출자.
 
-쿼리 수(서비스): 같은 키 `200`은 읽기 1, 바뀌는 `200`은 잠금 1 + 확인 1 + UPDATE 1 + 홀드 1 = 4(+ API의 닉네임 확인 1). `answers` 행은 건드리지 않는다(`author_icon`은 `users`에서 읽는다는 계약).
+장수를 늘리는 나중 경로는 계정 행 잠금이나 원자적 UPDATE를 쓴다(1단계가 장수를 RETI 앞에서 읽기 때문). 주석을 `models.py`와 서비스 머리말에 적었다. 모델 `server_default=text("1")`과 마이그레이션 `DEFAULT 1`은 같은 글자다.
+
+쿼리 수(HTTP 전체: 세션 조회 + 계정 행 잠금 2 포함, 단위 테스트로 고정): 본문 오류·같은 키 200·변경권 0 409 = 3, 남이 쓰는 키 409 = 5(+RETI +확인), 바뀌는 200 = 7(+RETI +확인 +UPDATE +홀드). `GET /me/profile`은 3 그대로.
 
 ## 4. `POST /me/icon-candidates`
 
@@ -48,11 +50,12 @@ SELECT 결과는 `k` 열뿐이고 `icon_holds`를 읽어 오지 않고 조건으
 ## 5. 마이그레이션
 
 - 번호 `0018`, `down_revision = "0017"`. #481이 `0018_comments`를 먼저 머지하면 이 파일을 `0019_icon_change.py`로 바꾸고 `down_revision = "0018"`로 고친다(머지 순서대로 뒤 PR이 민다. 계약 문장과 같다).
-- `SET LOCAL lock_timeout = '2s'`를 올리기·내리기 첫머리에(0014와 같다).
-- `ALTER TABLE users ADD COLUMN icon_change_tickets integer NOT NULL DEFAULT 1`: PG 11+에서 상수 기본값은 카탈로그만 바뀌고 테이블을 다시 쓰지 않는다. 대신 ACCESS EXCLUSIVE를 잠깐 잡으므로 `lock_timeout`이 필요하다.
-- CHECK는 backend.md 6절대로 `NOT VALID`로 넣고 `VALIDATE CONSTRAINT`를 따로 돌린다(검증은 SHARE UPDATE EXCLUSIVE).
-- `icon_holds` 새 표는 잠금 이슈 없음. 일반 `CREATE INDEX`(새 빈 표).
-- downgrade: `icon_holds` 표와 열(CHECK 포함)을 지운다. **데이터를 잃는다**(변경권 장수, 잡아 둔 아이콘). 파일 맨 위 주석에 적는다. 내리면 떠난 아이콘이 바로 다른 계정에 열린다.
+- 올리기·내리기 첫머리: `SET LOCAL lock_timeout = '2s'; LOCK TABLE users IN ACCESS EXCLUSIVE MODE`(0014·0017과 같다. db-reviewer 지적 1).
+- `ALTER TABLE users ADD COLUMN icon_change_tickets integer NOT NULL DEFAULT 1, ADD CONSTRAINT ck_users_icon_change_tickets_nonneg CHECK (icon_change_tickets >= 0)`: PG 11+에서 상수 기본값은 표를 다시 쓰지 않는다.
+- CHECK는 **바로 검증하는 CHECK**로 넣는다(backend.md 6절의 예외, 0010과 같은 이유). 처음 메모의 "NOT VALID → VALIDATE는 SHARE UPDATE EXCLUSIVE" 설명은 틀렸다: `env.py`가 마이그레이션 전체를 한 트랜잭션으로 돌리므로 ACCESS EXCLUSIVE를 쥔 채라 나눠도 잠금 시간이 줄지 않는다. 모든 행이 기본값 1이라 검증은 한 번 읽기다.
+- `icon_holds`: 새 빈 표(PK `pk_icon_holds`, CHECK `ck_icon_holds_icon_key_nonempty`, FK `fk_icon_holds_user_id_users` ON DELETE CASCADE)와 일반 `CREATE INDEX ix_icon_holds_user_id`.
+- downgrade: 같은 lock_timeout + LOCK TABLE users 뒤 인덱스 → 표 → 제약·열 순서로 지운다. **데이터를 잃는다**(변경권 장수, 잡아 둔 아이콘). 파일 머리에 적었다.
+- 배포 순서: 마이그레이션(0018) 먼저 → 새 코드. 파일 머리에 적었다.
 - 검사: `alembic check`(모델 일치), upgrade/downgrade 왕복.
 
 ## 6. 새 공개 이름
@@ -66,3 +69,20 @@ SELECT 결과는 `k` 열뿐이고 `icon_holds`를 읽어 오지 않고 조건으
 ## 문서 (같은 커밋)
 
 `docs/architecture/overview.md`(데이터 모델·API), `server/README.md`(있다면), 서비스 모듈 머리말, `docs/engineering/backend.md` 5절 `RETI` 설명 한 줄(제안만, 이 파일은 내 범위 밖이면 PM에게).
+
+## db-reviewer(설계)
+
+판정 "고칠 것" → 반영 결과:
+
+1. 마이그레이션 첫머리 `SET LOCAL lock_timeout = '2s'; LOCK TABLE users IN ACCESS EXCLUSIVE MODE`, 올리기·내리기 모두. 내리기는 인덱스 → 표 → 제약·열. 번호 0018(#481이 먼저 머지되면 0019), 데이터를 잃는 내리기, 배포 순서(마이그레이션 → 새 코드)를 파일 머리에 적었다. 반영함.
+2. "NOT VALID → VALIDATE" 설명 정정(5절). 바로 검증하는 CHECK, backend.md 6절의 예외(0010 머리말과 같다). 반영함.
+3. 낮은 권고 전부 따름: 1단계에 9개 값·`icon_key`·장수를 함께 읽어 같은 키 200·변경권 0 409는 RETI 없이 끝낸다. RETI 뒤 확인 문장에는 `taken`만 둔다. 장수를 늘리는 나중 경로는 계정 행 잠금이나 원자적 UPDATE를 쓴다는 주석(`models.py`, 서비스 머리말). 모델 `server_default=text("1")`과 마이그레이션 `DEFAULT 1`은 같은 글자.
+
+## EXPLAIN (구현 뒤)
+
+2026-12-17, 로컬 Postgres, 별도 빈 DB에 `users` 100,000행(표본 가지) 또는 380,160행(둘째 가지, 모든 키가 쓰임) + `icon_holds` 20,000행(풀리지 않음). `EXPLAIN (ANALYZE, BUFFERS)`.
+
+- `_TAKEN_SQL`(PUT 확인 문장): `InitPlan`의 `Index Scan using uq_users_icon_key`(buffers 3) + `Index Scan using pk_icon_holds`(buffers 2). 실행 0.03 ms. Seq Scan 없음.
+- `_HOLD_ICON_SQL`(잡아 둔 행): `Index Scan using pk_icon_holds`(DELETE CTE) + `Insert ... ON CONFLICT` 중재자 `pk_icon_holds`. 실행 0.25 ms(FK 트리거 0.09 ms 포함). Seq Scan 없음.
+- `_CANDIDATE_SQL` 표본 가지(users 100,000행): 표본 512개 중 8개가 차는 곳까지 `Nested Loop Anti Join` 둘. `Index Scan using pk_icon_holds`(`icon_key = c.k`, 필터 `release_at > now`)와 `Index Only Scan using uq_users_icon_key`가 키마다 한 번씩. 둘째 가지는 `One-Time Filter`로 실행 안 됨. 실행 0.22 ms.
+- `_CANDIDATE_SQL` 둘째 가지(380,160행 모두 쓰임, 최악): `users` Seq Scan(380,160행) + `Hash Anti Join`에 `icon_holds` Seq Scan(20,000행, 1.3 ms)이 `Hash Anti Join` 하나로 더해졌다. 임시 파일 약 9.6 MB, 실행 462 ms. backend.md 4.1절 측정(0.5–1.1 s)과 같은 모양이고 `icon_holds`가 더한 것은 약 3 ms. 이유: 쓰인 키가 98.5% 넘을 때만 타는 가지이고 계획이 그대로다. `icon_holds`는 계정당 많아야 이사 횟수만큼(변경권 1장이면 사실상 1행)이라 실제로는 이보다 훨씬 작다.

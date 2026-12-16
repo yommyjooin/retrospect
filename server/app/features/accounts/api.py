@@ -3,10 +3,10 @@
 `/me/nickname` (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`"):
 로그인이 필요하다. 실패 로그의 what은 `"answer"`다(옮기기 전 이름을 그대로 둔다).
 
-`/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions` (contracts/answers.md
+`/me/profile`, `/me/icon`, `/me/icon-candidates`, `/me/nickname-suggestions` (contracts/answers.md
 "`GET /me/profile`", "`POST /me/profile`", "`POST /me/icon-candidates`", #76 2a,
 "`POST /me/nickname-suggestions`", #76 2b): 로그인이 필요하다.
-실패 로그의 what은 `"profile"`, `"icon candidates"`, `"nickname suggestions"`다.
+실패 로그의 what은 `"profile"`, `"icon change"`, `"icon candidates"`, `"nickname suggestions"`다.
 문서 모델 `Icon`은 answers 기능의 것(`IconDoc`)을 함께 쓴다.
 
 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`
@@ -76,6 +76,7 @@ _WHAT_KAKAO = "kakao account delete"
 _NICKNAME_WHAT = "answer"
 _WHAT_PROFILE = "profile"
 _WHAT_ICON_CANDIDATES = "icon candidates"
+_WHAT_ICON_CHANGE = "icon change"
 _WHAT_SUGGESTIONS = "nickname suggestions"
 
 # 닉네임·처음 짓기 오류 코드 → 상태 코드(contracts/answers.md).
@@ -86,6 +87,7 @@ _NICKNAME_STATUS: Final = {
     "nickname_taken": 409,
     "nickname_change_too_soon": 409,
     "icon_taken": 409,
+    "icon_change_unavailable": 409,
     "profile_exists": 409,
     "profile_required": 409,
 }
@@ -125,7 +127,15 @@ _MyProfile = create_model(
         datetime | None,
         Field(description="센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null"),
     ),
+    icon_changeable=(
+        bool,
+        Field(description="얼굴 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)"),
+    ),
 )
+_IconChanged = create_model(
+    "IconChanged", __config__=CLOSED, icon=(IconDoc, ...), icon_changeable=(bool, ...)
+)
+_IconRequest = create_model("IconRequest", icon=(dict[str, int], ...))
 _SavedProfile = create_model(
     "SavedProfile", __config__=CLOSED, nickname=(str, ...), icon=(IconDoc, ...)
 )
@@ -275,11 +285,16 @@ async def get_profile(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
         profile = await service.get_profile(session, user_id, now)
         if profile is None:
-            return {**_profile_body(None, None), "nickname_changeable_at": None}
+            return {
+                **_profile_body(None, None),
+                "nickname_changeable_at": None,
+                "icon_changeable": False,
+            }
         at = profile.changeable_at
         return {
             **_profile_body(profile.nickname, profile.icon),
             "nickname_changeable_at": None if at is None else iso(at),
+            "icon_changeable": profile.icon_changeable,
         }
 
     result = await logged_in(request, _deps(request), work, _WHAT_PROFILE)
@@ -337,6 +352,39 @@ async def post_profile(request: Request) -> Response:
     if status == 201:
         log_event(request, "nickname_set", first_time=True)
     return JSONResponse(payload, status_code=status)
+
+
+@nickname_router.put(
+    "/icon",
+    response_model=_IconChanged,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_icon`"},
+        **UNAUTHORIZED_DOC,
+        409: {"description": "`profile_required`, `icon_change_unavailable`, `icon_taken`"},
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_IconRequest, icon="Icon"),
+)
+async def put_icon(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> dict[str, Any] | _Refused:
+        result = await service.change_icon(session, user_id, body, now)
+        if isinstance(result, str):
+            return _nickname_refused(result)
+        return {"icon": _icon_body(result.icon), "icon_changeable": result.changeable}
+
+    # 계정 행을 바꾸므로 FOR UPDATE(같은 계정의 동시 요청·처음 짓기·후보와 줄 선다).
+    result = await logged_in(
+        request, _deps(request), work, _WHAT_ICON_CHANGE, account_lock="exclusive"
+    )
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, _Refused):
+        return error(result.status, result.code)
+    return JSONResponse(result)
 
 
 @nickname_router.post(

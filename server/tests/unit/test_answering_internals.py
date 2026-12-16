@@ -427,6 +427,7 @@ def test_every_refusal_code_has_a_status() -> None:
         "nickname_taken": 409,
         "nickname_change_too_soon": 409,
         "icon_taken": 409,
+        "icon_change_unavailable": 409,
         "profile_exists": 409,
         "profile_required": 409,
     }
