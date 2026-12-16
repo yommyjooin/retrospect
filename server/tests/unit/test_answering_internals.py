@@ -25,6 +25,7 @@ from sqlalchemy import event, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.core import locks
+from app.core import nickname as core_nickname
 from app.core import text as core_text
 from app.db.models import Answer, Question, Season, User
 from app.features.accounts import service as nicknames
@@ -102,8 +103,8 @@ def test_spaces_are_collapsed_before_the_length_check() -> None:
     ],
 )
 def test_clean_nickname(value: str, cleaned: str) -> None:
-    assert nicknames._clean_nickname(value) == cleaned
-    assert nicknames._clean_nickname(cleaned) == cleaned
+    assert core_nickname.clean_nickname(value) == cleaned
+    assert core_nickname.clean_nickname(cleaned) == cleaned
 
 
 @pytest.mark.parametrize(
@@ -144,7 +145,7 @@ def test_clean_nickname(value: str, cleaned: str) -> None:
     ],
 )
 def test_nickname_problem(nickname: str, problem: str | None) -> None:
-    assert nicknames._nickname_problem(nickname) == problem
+    assert core_nickname._format_problem(nickname) == problem
 
 
 def test_the_rules_follow_unicode_15_0_0() -> None:
@@ -169,7 +170,7 @@ def test_the_rules_follow_unicode_15_0_0() -> None:
     ],
 )
 def test_nickname_key_of_is_python_lower_without_key_removed_chars(nickname: str, key: str) -> None:
-    assert nicknames.nickname_key_of(nickname) == key
+    assert core_nickname.nickname_key_of(nickname) == key
 
 
 # ---------------------------------------------------------------- 마이그레이션 0006 (DB 없음)
@@ -210,7 +211,7 @@ def _all_code_points() -> Iterator[str]:
 def test_migration_0006_fixed_char_rules_match_the_service_for_every_code_point() -> None:
     m = _migration_0006()
     for c in _all_code_points():
-        assert m._forbidden(c) == nicknames._is_forbidden_nickname_char(c), hex(ord(c))
+        assert m._forbidden(c) == core_nickname._is_forbidden_nickname_char(c), hex(ord(c))
 
 
 NICKNAME_SAMPLES = [
@@ -242,15 +243,15 @@ NICKNAME_SAMPLES = [
 @pytest.mark.parametrize("value", NICKNAME_SAMPLES)
 def test_migration_0006_fixed_rules_match_the_service(value: str) -> None:
     m = _migration_0006()
-    assert m._clean(value) == nicknames._clean_nickname(value)
-    cleaned = nicknames._clean_nickname(value)
+    assert m._clean(value) == core_nickname.clean_nickname(value)
+    cleaned = core_nickname.clean_nickname(value)
     # 0006 키는 띄어쓰기를 남긴다. 지금 키(#76 2b)는 그것에서 U+0020만 더 뺀 값이다.
-    assert m._key(cleaned).replace(" ", "") == nicknames.nickname_key_of(cleaned)
+    assert m._key(cleaned).replace(" ", "") == core_nickname.nickname_key_of(cleaned)
     assert (m._problem(cleaned) is None) == (nicknames.parse_nickname(cleaned) is not None)
     if cleaned != value:
         assert m._problem(value) == "not_cleaned"
     m10 = _migration_0010()
-    assert m10._key(cleaned) == nicknames.nickname_key_of(cleaned)
+    assert m10._key(cleaned) == core_nickname.nickname_key_of(cleaned)
     assert m10._key_0006(cleaned) == m._key(cleaned)
 
 
@@ -330,7 +331,7 @@ def test_migration_0006_refuses_rows_and_names_only_ids_and_reasons(
     assert reason in message
     assert str(ids[-1]) in message
     for nick, _ in rows:
-        for text in (nick.strip(), nicknames.nickname_key_of(nick.strip())):
+        for text in (nick.strip(), core_nickname.nickname_key_of(nick.strip())):
             assert not text or text not in message, text
 
 
@@ -482,7 +483,7 @@ async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
     async with sm.begin() as s:
         user = User(
             nickname=nickname,
-            nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            nickname_key=None if nickname is None else core_nickname.nickname_key_of(nickname),
             **({} if nickname is None else icon_values()),
         )
         s.add(user)
@@ -507,7 +508,7 @@ async def _season(sm: SM, owner: uuid.UUID, *phases: str) -> tuple[Season, list[
 async def test_the_database_has_no_check_tying_the_key_to_the_nickname(sm: SM) -> None:
     # 0006이 0005의 ASCII 키 CHECK를 지웠다. 키는 파이썬에서만 계산한다.
     async with sm.begin() as s:
-        s.add(User(nickname="Ä", nickname_key=nicknames.nickname_key_of("Ä"), **icon_values()))
+        s.add(User(nickname="Ä", nickname_key=core_nickname.nickname_key_of("Ä"), **icon_values()))
         s.add(User(nickname="Gi\u200dni", nickname_key="gini", **icon_values()))
     async with sm() as s:
         keys = set((await s.execute(select(User.nickname_key))).scalars())
