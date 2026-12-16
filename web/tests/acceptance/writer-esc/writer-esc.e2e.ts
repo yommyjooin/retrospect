@@ -3,7 +3,7 @@
 // 같은 문서 "쓰던 글 저장"(닫을 때 묻지 않는다, 글은 기기에 남는다, 다시 열면 채운다), 분기표 "닫기 × 바뀐 글 있음",
 // docs/design/system.md 6절 "닫는 법"(닫기 버튼, 가림막, Esc), flows 11절(다이어리에서 연 글쓰기도 같다),
 // 07절 공개일 질문 말풍선(읽기 시트를 처음 닫을 때. 글쓰기를 닫는 것은 읽기 시트를 닫는 것이 아니다).
-// 테스트하지 않는 것: 보내는 중의 Esc·닫기 ×(❓Q3-448a, 대표 결정 대기). 두 답 고르기 위의 Esc(README "모호한 점").
+// 테스트하지 않는 것: 두 답 고르기 위의 Esc(README "모호한 점" 1), 보내는 중의 Esc·닫기 ×(❓Q3-448a, 대표 결정 대기, README "모호한 점" 2).
 // 가짜 API는 다른 폴더의 것을 그대로 쓴다(고치지 않는다): 공개 전 ../flow-02, 공개 후 ../flow-03, 다이어리 ../diary,
 // 닫힌 시즌 ../closed-season/helpers.ts installBefore.
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -316,7 +316,7 @@ test.describe('Esc with a sheet over the paper writer closes only that sheet (03
 
 test.describe('Esc while composing Korean text does not close the writer (03 Esc, #448)', () => {
 	test('esc_during_hangul_composition_does_not_close_the_writer', async ({ page, browserName }) => {
-		// Playwright로 조합 상태를 만드는 길은 Chromium CDP(Input.imeSetComposition)뿐이다. WebKit은 건너뛴다(README)
+		// Playwright로 조합 상태를 만드는 길은 Chromium CDP(Input.imeSetComposition)뿐이다. WebKit은 건너뛴다(README "모호한 점" 3)
 		test.skip(browserName !== 'chromium', '조합 상태는 Chromium CDP로만 만든다');
 		await installBeforeApi(page);
 		await openYard(page);

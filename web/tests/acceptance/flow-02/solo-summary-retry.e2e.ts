@@ -3,7 +3,7 @@
 // docs/architecture/web-client.md 70줄 "요약을 못 받으면 [질문] 칸은 '불러오지 못함'('다시 시도하기'는 요약과 내 답을 다시 받는다, #431)".
 // 401 뒤 화면: web-client-auth.md 50줄 "요청이 401이면 markLoggedOut()(쓰던 글은 남는다)", flows 12-more.md 39줄
 // "같은 브라우저의 다른 탭: 그 탭은 다음 요청의 401 … 으로 웹 첫 주소 화면(토스트 없음)", 01-entry.md 483줄
-// "다른 기기에서 계정을 지운 뒤·세션이 끝난 뒤 401 → 웹 첫 주소(추천)". 마당(02)에는 401 줄이 따로 없다(README "모호한 점" #447).
+// "다른 기기에서 계정을 지운 뒤·세션이 끝난 뒤 401 → 웹 첫 주소(추천)". 마당(02)에는 401 줄이 따로 없다(README "모호한 점과 테스트하지 않은 것" 12(#447)).
 // 늦은 응답: 시즌 A의 다시 시도 응답이 시즌 B로 옮긴 뒤에 오면 B 화면을 바꾸지 않는다(02 130줄 "[질문]과 [함께한 사람]은 따로 불러오고
 // 따로 실패한다"의 칸은 지금 연 시즌의 칸이다. 다른 시즌의 값을 그리면 틀린 칩이 된다, solo-summary-failed.e2e.ts와 같은 기준).
 // 가짜 API는 ../flow-04/fake-api.ts(혼자 시즌·시즌 주인)를 쓰고 고치지 않는다. 시즌 요약·답 목록만 시즌 코드별로 덮는다.
@@ -232,7 +232,7 @@ test.describe('solo season owner retry after the summary failed (#447)', () => {
 		const before = summaryCalls(solo.api, CODE_A);
 		await retryButton(page).click();
 		await waitForCall(solo.api, 'GET /invites/{code}/summary', CODE_A, before);
-		// 불러오는 중(줄도 실패 줄도 없는 [질문] 칸)에 남지 않는다. 401 뒤 가는 화면은 마당(02)에 정해져 있지 않다(README "모호한 점" #447):
+		// 불러오는 중(줄도 실패 줄도 없는 [질문] 칸)에 남지 않는다. 401 뒤 가는 화면은 마당(02)에 정해져 있지 않다(README "모호한 점과 테스트하지 않은 것" 12(#447)):
 		// 질문 시트를 떠났거나(웹 첫 주소 등), 시트에 남으면 "불러오지 못함" 모양이다
 		await expect
 			.poll(
