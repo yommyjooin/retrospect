@@ -95,6 +95,19 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/me/diary", "get"): {"200", "400", "401", "503"},
     ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
     ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
+    # 한마디(#481).
+    ("/answers/{answer_id}/comments", "get"): {"200", "401", "403", "404", "409", "503"},
+    ("/answers/{answer_id}/comments", "post"): {
+        "201",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "503",
+    },
+    ("/comments/{comment_id}", "delete"): {"204", "401", "403", "404", "503"},
+    ("/comments/{comment_id}", "patch"): {"200", "400", "401", "403", "404", "503"},
     ("/client-reports", "post"): {"204"},
 }
 
@@ -130,6 +143,8 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/auth/kakao/login", "post"): {"code", "state"},
     ("/me/delete/kakao", "post"): {"code", "state"},
     ("/answers/{answer_id}", "patch"): {"body", "is_private"},
+    ("/answers/{answer_id}/comments", "post"): {"body"},
+    ("/comments/{comment_id}", "patch"): {"is_hidden"},
     ("/client-reports", "post"): {"platform", "build", "signed_in", "items"},
 }
 
@@ -147,6 +162,17 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "is_mine",
         "is_private",
     },
+    "CommentItem": {
+        "id",
+        "answer_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+        "is_hidden",
+    },
+    "CommentList": {"items"},
     "Icon": {
         "skin",
         "hair_style",
