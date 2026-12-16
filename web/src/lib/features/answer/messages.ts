@@ -141,5 +141,28 @@ export const messages = {
 	mixedRead: '한 통씩 넘겨 읽기',
 	/** 읽기 시트 맨 아래 연출 다시 보기(3-9, 자리 문구) */
 	replay: '공개일 연출 다시 보기',
-	readLater: '나중에 트리에서 골라 읽을게요'
+	readLater: '나중에 트리에서 골라 읽을게요',
+	// --- 한마디(#481, flows 7 "한마디"·"최소 범위 [12/25]"). 명세에 "류"로만 있는 문구는 content-writer 확인 필요 ---
+	commentPlaceholder: (nickname: string) => `${nickname}님에게 한마디`,
+	commentSend: '쓰기',
+	commentWrote: '한마디를 썼어요',
+	commentListLabel: '한마디',
+	hiddenListLabel: '숨긴 한마디',
+	commentsFailed: '한마디를 불러오지 못했어요.',
+	myCommentsEmpty: '내 답에 남은 한마디는 여기 모여요',
+	showHidden: '숨긴 한마디 보기',
+	commentDelete: '지우기',
+	commentDeleteLabel: (nickname: string) => `${nickname}의 한마디 지우기`,
+	commentHide: '숨기기',
+	commentHideLabel: (nickname: string) => `${nickname}의 한마디 숨기기`,
+	commentUnhide: '다시 보이기',
+	commentUnhideLabel: (nickname: string) => `${nickname}의 한마디 다시 보이기`,
+	deleteCommentTitle: '이 한마디를 지울까요?',
+	deleteCommentDesc: '지우면 되돌릴 수 없어요.',
+	deleteCommentFailed: '지우지 못했어요. 다시 해 주세요.',
+	hideFailed: '숨기지 못했어요. 다시 해 주세요.',
+	unhideFailed: '다시 보이게 하지 못했어요. 다시 해 주세요.',
+	commentWriteFailed: '쓰지 못했어요. 다시 해 주세요.',
+	commentClosed: '이 답에는 이제 한마디를 쓸 수 없어요.',
+	commentLimit: '이 답에는 더 쓸 수 없어요.'
 } as const;
