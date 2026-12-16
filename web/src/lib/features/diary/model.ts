@@ -71,7 +71,7 @@ export function mergeSeasons(current: readonly DiarySeason[], incoming: readonly
 	return out;
 }
 
-/** 동작 시트의 줄(위에서 아래 차례) */
+/** 답 동작 메뉴의 줄(위에서 아래 차례, #483) */
 export type Row = 'edit' | 'private' | 'leave_again' | 'delete';
 
 export const rowLabel: Record<Row, string> = {
@@ -82,7 +82,7 @@ export const rowLabel: Record<Row, string> = {
 };
 
 /**
- * 동작 시트 줄: 서버가 받는 동작만 둔다(분기표 1·2, 계약 diary.md·answers.md ⑤a).
+ * 답 동작 메뉴 줄: 서버가 받는 동작만 둔다(분기표 1·2, 계약 diary.md·answers.md ⑤a).
  * - 지운 시즌은 지우기뿐(PATCH는 409 season_deleted). 지운 질문의 답도 지우기뿐.
  * - 고치기는 보이는 질문의 답이다. 닫힌 시즌에서는 본문을 고칠 수 없다(#426 Q-426a: body가 있으면 409 season_closed). 보관한 질문은 409 question_archived.
  * - 나만 보기·다시 남기기는 혼자 시즌에 없다(409 solo_season). 다시 남기기(is_private false)는 닫힌 시즌·보관한 질문에 없다.
