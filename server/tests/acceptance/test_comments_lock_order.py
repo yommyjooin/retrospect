@@ -7,8 +7,8 @@
 기다리는 것을 `pg_locks`로 확인한 뒤 커밋한다. 잠금 뒤에 읽었다면 `POST`는 바뀐 상태로 판정된다.
 
 API로는 마지막 보이는 답을 품은 질문 보관·나만 보기가 거절되므로
-(`question_holds_last_visible_answer`, `last_visible_answer`), 바뀐 상태는 테스트 연결이 직접 만든다. 판정이 보는 것은 "보관이 먼저
-끝났다"는 결과 상태뿐이다.
+(`question_holds_last_visible_answer`, `last_visible_answer`), 바뀐 상태는 테스트 연결이 직접
+만든다. 판정이 보는 것은 "보관이 먼저 끝났다"는 결과 상태뿐이다.
 """
 
 from __future__ import annotations
