@@ -255,12 +255,19 @@ textarea.edtext{display:block;width:100%;border:0;border-radius:0;resize:none;ma
 /* #458 띠: 남기지 못했어요 띠와 같은 자리·같은 틀, 오류가 아니라서 종이2 바탕(분홍 아님) */
 .band{flex:none;padding:10px var(--pad) 2px;background:var(--paper2);border-bottom:2px solid var(--ink);font:var(--t-body);color:var(--ink)}
 .band .tlink{margin-left:-4px;min-height:48px;display:inline-flex;align-items:center;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.tmp{flex:none;padding:10px var(--pad) 8px;background:var(--paper2);border-top:2px solid var(--ink)}
+.tmp .tt{font:var(--t-row);color:var(--ink)}
+.tmp .tb{display:flex;align-items:center;gap:4px;margin:2px 0 0;margin-left:0}
+.tmp .tb .btn.line.sm{margin:0;box-shadow:none}
+.tmp .tb .tlink{min-height:48px;min-width:48px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;color:var(--link);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0}
+.tmp .tn{font:var(--t-meta);color:var(--tx-meta)}
+.sheet .btn.line.warn{color:var(--err)}
 .band.fail{background:#FFE8E6;padding-bottom:12px}.band.fail b{color:var(--err)}
 /* 가림막 위 시트 */
 .scrim.all{z-index:20}
 .sheet.fit{z-index:21;max-height:calc(100% - 56px)}
 .sheet h2{font:var(--t-title)}
-.sheet .sx{display:flex;justify-content:space-between;align-items:center}
+.sheet .sx{display:flex;justify-content:space-between;align-items:center;gap:8px}.sheet .sx .ibtn{flex:none}
 .sheet .btn{margin-top:16px}.sheet .btn+.btn{margin-top:10px}
 .sheet .btn.primary{box-shadow:none}
 .sheet .lead{margin-top:6px}
@@ -341,7 +348,7 @@ function writer(o){var m=o.mode,txt=o.text,body;
  if(m==="read")body='<div class="edtext read" tabindex="0" role="article" aria-label="내 답">'+esc(txt)+'</div>';
  else body='<textarea class="edtext editing'+(txt?'':' ph')+'" aria-label="답" readonly>'+esc(txt||"떠오르는 대로 한 줄이면 충분해요.")+'</textarea>';
  var band=o.band||"";
- return '<div class="pscr">'+head(m,o)+qline(o.q||Q1)+'<div class="bslot">'+band+'</div>'+body+foot(o.foot,o)+(o.kb?'<div class="kb" aria-hidden="true"></div>':'')+'</div>';}
+ return '<div class="pscr">'+head(m,o)+qline(o.q||Q1)+'<div class="bslot">'+band+'</div>'+body+(o.tmp||'')+foot(o.foot,o)+(o.kb?'<div class="kb" aria-hidden="true"></div>':'')+'</div>';}
 function scr(o,html){ID++;return fig('<b>'+esc(o.title)+'</b> '+(o.note||""),phone(o,html));}
 var out=[];
 function sec(t,n,figs){return '<h2 class="sec">'+t+'</h2><p class="secn">'+n+'</p><div class="wrap">'+figs.join("")+'</div>';}
@@ -356,11 +363,12 @@ out.push(sec("1. 글쓰기 세 모양 (360px)","새 답 쓰기는 지금과 같�
  W("1-7 내 답 읽기 (닫힌 시즌 · 보이는 답)","[고치기] 없음. 머리 오른쪽은 비움(×와 글자 가운데 자리는 그대로). 아래 줄 \"닫힌 시즌이라 고칠 수 없어요\" + 링크.",{mode:"read",text:T2,q:Q2,foot:"closedVis",noEdit:1,focus:1}),
  W("1-8 내 답 읽기 (닫힌 시즌 · 나만 보는 답)","[고치기]·링크 없음. 한 줄만.",{mode:"read",text:T3,q:Q3,foot:"closedPriv",noEdit:1,focus:1})]));
 /* 확인 시트 */
-function confirm(desc){return '<div class="scrim all"></div><div class="sheet fit" role="dialog" aria-modal="true" aria-labelledby="cf'+(++ID)+'"><div class="grip" aria-hidden="true"></div><div class="sx"><h2 id="cf'+ID+'">고친 글을 남기지 않고 나갈까요?</h2><button class="ibtn" type="button" aria-label="닫기">'+ico("close",24)+'</button></div><p class="lead">남긴 답은 그대로예요</p><button class="btn primary" type="button">계속 고치기</button><button class="btn line" type="button">그만 고치기</button></div>';}
-function Wc(t,n,desc,safe){var html=writer({mode:"edit",text:T1+" 다음에는 일찍 일어나서 해 뜨는 것도 볼래요.",foot:"editVis"});
- return scr({title:t,note:n,paper:1,w360:1,safe:safe,cap:t},html.replace(/<\/div>$/,'')+confirm(desc)+'</div>');}
+function confirm(o){var id="cf"+(++ID);return '<div class="scrim all"></div><div class="sheet fit" role="dialog" aria-modal="true" aria-labelledby="'+id+'"><div class="grip" aria-hidden="true"></div><div class="sx"><h2 id="'+id+'">'+o.t+'</h2><button class="ibtn" type="button" aria-label="닫기">'+ico("close",24)+'</button></div>'+(o.lead?'<p class="lead">'+o.lead+'</p>':'')+'<button class="btn primary" type="button">'+o.p+'</button><button class="btn line'+(o.warn?' warn':'')+'" type="button">'+o.s+'</button></div>';}
+var CF1={t:"고친 글을 남기지 않고 나갈까요?",lead:"지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요.",p:"계속 고치기",s:"그만 고치기"};
+function Wc(t,n,cf,safe,o){o=o||{mode:"edit",text:T1+" 다음에는 일찍 일어나서 해 뜨는 것도 볼래요.",foot:"editVis"};var html=writer(o);
+ return scr({title:t,note:n,paper:1,w360:1,safe:safe,cap:t},html.replace(/<\/div>$/,'')+confirm(cf)+'</div>');}
 out.push(sec("2. 고치다 나갈 때 확인 시트 (바뀐 글이 있을 때만)","주 버튼 = \"계속 고치기\"(강조색), 보조 = \"그만 고치기\"(선만, 위험 색 없음). 닫기 ×·가림막·Esc·뒤로 = 계속 고치기와 같다. 이유는 .md 3절. 시트는 나만 보기 확인 시트와 같은 내용 맞춤 시트.",[
- Wc("2-1 확인 시트","제목 + 보조 줄 \"남긴 답은 그대로예요\" + 버튼 둘. 문장은 docs/content/my-answer-read-edit-copy.md. 시트 아래 여백은 안전 영역 따라.",1,1)]));
+ Wc("2-1 확인 시트","제목 + 보조 줄 \"지금 고친 내용은 사라져요. 전에 남긴 답은 바뀌지 않아요.\"(12-17 대표) + 버튼 둘. 문장은 docs/content/my-answer-read-edit-copy.md. 시트 아래 여백은 안전 영역 따라.",CF1,1)]));
 /* 목록 */
 function qrow(q,mine,pv,priv){
  if(!mine)return '<button class="qpick" type="button" aria-label="'+esc(q)+', 쓰기"><span class="t">'+esc(q)+'</span><span class="wchip" aria-hidden="true">쓰기</span></button>';
@@ -380,9 +388,19 @@ function qh(q,pv,priv,none){var id="rp"+(++ID);
  return '<div class="qhd'+(priv?' priv':'')+'"><button class="qfold" type="button" aria-expanded="false" aria-describedby="'+id+'"><span class="pvwrap"><span class="t">'+esc(q)+'</span><span class="pv" id="'+id+'">'+(priv?'<span class="pvl">나만 보는 답</span>':'')+esc(pv)+'</span></span><span class="chv">'+ico("down",18)+'</span></button><button class="qw" type="button" aria-label="'+esc(q)+', 내 답 보기"><span class="mychip">내 답</span></button></div>';}
 function qhOpen(q,t){return '<div class="qhd open"><button class="qfold" type="button" aria-expanded="true"><span class="t">'+esc(q)+'</span><span class="chv">'+ico("up",18)+'</span></button><button class="qw" type="button" aria-label="'+esc(q)+', 내 답 보기"><span class="mychip">내 답</span></button></div><div class="opn"><div class="arow">'+face(0)+'<span class="t"><span class="n"><span class="nick">털실</span><span class="me" aria-hidden="true" style="font-weight:400;color:var(--meta)">(나)</span></span><span class="x">'+esc(t)+'</span><span class="d">12월 5일</span></span></div><div class="arow">'+face(1)+'<span class="t"><span class="n">눈오리</span><span class="x">스케이트를 처음 타 봤어요.</span><span class="d">12월 6일</span></span></div></div>';}
 /* 띠 #458 */
-function band(){return '<div class="band" role="status"><p>이 질문에 남긴 답이 이미 있어요. 쓴 글은 이 기기에 그대로 둘게요.</p><button class="tlink" type="button">남긴 답 보기</button></div>';}
+function band(){return '<div class="band" role="status"><p>이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요.</p><button class="tlink" type="button">남긴 답 보기</button></div>';}
 out.push(sec("4. 이미 남긴 답이 있는 질문에 새로 썼을 때 (#458, 409 뒤)","새 답 쓰기 모양 그대로 머리 아래 띠가 열린다. 자리는 \"남기지 못했어요\" 띠와 같다. 오류가 아니라 분홍이 아니라 종이2 바탕, 링크는 띠 안 둘째 줄. 쓴 글은 그대로, 머리는 \"남기기\" 그대로.",[
  W("4-1 새 답 쓰기 + 띠","띠 문장은 임시(content-writer). \"남긴 답 보기\"를 누르면 1-2(내 답 읽기)로 바뀐다.",{mode:"new",text:"출근길에 본 첫눈이 올해 가장 오래 남았어요.",foot:"new",band:band(),kb:1}),
  W("4-2 비교: 남기지 못했어요 띠","같은 자리·같은 틀. 오류만 분홍 바탕 + 빨간 \"남기지 못했어요.\"",{mode:"new",text:"출근길에 본 첫눈이 올해 가장 오래 남았어요.",foot:"new",band:'<div class="band fail" role="alert"><p><b>남기지 못했어요.</b> 다시 남겨 주세요.</p></div>',kb:1})]));
+
+/* 임시 저장 줄 (12-17) */
+function tmpRow(){return '<div class="tmp" role="region" aria-label="임시 저장된 글"><p class="tt">이 기기에 임시 저장된 글이 있어요</p><div class="tb"><button class="btn line sm" type="button" aria-label="임시 저장된 글 불러와 고치기">불러와 고치기</button><button class="tlink" type="button" aria-label="임시 저장된 글 지우기">지우기</button></div><p class="tn">이 글은 이 기기에만 있어요. 쓴 날부터 30일이 지나거나 로그아웃하면 지워져요.</p></div>';}
+var TD="출근길에 본 첫눈이 올해 가장 오래 남았어요.";
+out.push(sec("5. 임시 저장된 글 (12-17 대표 결정)","409 뒤 \"남긴 답 보기\"로 들어온 내 답 읽기에만 줄이 있다. 줄은 입력칸 밖, 아래 줄 바로 위. 글 본문은 보이지 않는다. 닫힌 시즌(1-7)과 고치기(1-3)에는 줄이 없다. 문장은 모두 임시(content-writer).",[
+ W("5-1 내 답 읽기 + 임시 저장 줄","줄: 종이2 바탕, 위 2px 먹선. 제목(700 16) · [불러와 고치기](보조 작은 버튼 48) + 글자 링크 [지우기](48) · 작은 줄(13, 보조색). 글 칸이 그만큼 줄어 안에서 스크롤한다. 강조색 없음.",{mode:"read",text:T1,foot:"readVis",focus:1,tmp:tmpRow()}),
+ W("5-2 같은 줄 (나만 보는 답)","나만 보는 답의 읽기 모양에도 같은 줄. 아래 줄은 지금 그대로.",{mode:"read",text:T3,q:Q3,foot:"readPriv",focus:1,tmp:tmpRow()}),
+ Wc("5-3 [지우기] 확인 시트","제목 · 보조 줄(임시) · 주 \"그대로 두기\"(강조) · 보조 \"지우기\"(선만, 글자만 --err). 꽉 찬 빨강은 쓰지 않는다. 이유는 .md 7절.",{t:"임시 저장된 글을 지울까요?",lead:"지운 글은 되살릴 수 없어요. 남긴 답은 그대로예요.",p:"그대로 두기",s:"지우기",warn:1},1,{mode:"read",text:T1,foot:"readVis",tmp:tmpRow()}),
+ W("5-4 [불러와 고치기] 뒤 내 답 고치기","입력칸이 임시 저장된 글로 채워진다. 머리는 \"남기기\"(강조) 그대로. 임시 저장 줄은 없다. 아래 줄은 지금 그대로.",{mode:"edit",text:TD,foot:"editVis",kb:1}),
+ Wc("5-5 남기기를 누르면 (임시 저장된 글로 고친 경우)","글이 서버 본문과 다를 때만. 제목 \"전에 남긴 답이 이 글로 바뀌어요. 남길까요?\"(임시) · 주 \"계속 고치기\"(강조) · 보조 \"남기기\"(선만, 위험 색 없음). 이유는 .md 7절.",{t:"전에 남긴 답이 이 글로 바뀌어요. 남길까요?",p:"계속 고치기",s:"남기기"},1,{mode:"edit",text:TD,foot:"editVis"})]));
 document.getElementById("app").innerHTML=out.join("");
 </script></body></html>
