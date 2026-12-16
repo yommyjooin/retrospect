@@ -353,9 +353,9 @@ async def test_the_two_kinds_of_404_cannot_be_told_apart(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     w.open()
-    capi.write(w.c, w.b1, "비 답에 한마디")
-    capi.set_private(w.b, w.b1, True)
-    private_one = capi.get_comments(w.c.token, w.b1)
+    capi.write(w.c, w.answers["b1"], "비 답에 한마디")
+    capi.set_private(w.b, w.answers["b1"], True)
+    private_one = capi.get_comments(w.c.token, w.answers["b1"])
     missing = capi.get_comments(w.c.token, str(uuid.uuid4()))
     not_uuid = capi.get_comments(w.c.token, "not-a-uuid")
     await set_column(auth_db, "questions", "state", w.q1, "archived")
