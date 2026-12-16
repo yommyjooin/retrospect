@@ -1,0 +1,200 @@
+<!--
+  카드 안 한마디 구역(#481, flows 7 "한마디"·"최소 범위 [12/25]", system.md 한마디 줄·점선 구분).
+  - 카드 답 아래, 2px 점선 위에 목록(role=list "한마디", 쓴 순서). 한마디 줄 = 쓴 사람 얼굴(36)·닉네임·날짜·글.
+  - 내가 쓴 것: 닉네임 옆 "(나)" + "지우기"(확인 시트는 CommentBar 옆 AnswerFlip이 연다).
+  - 내 답 카드: 남의 한마디에 "숨기기"(확인 없음). 맨 아래 "숨긴 한마디 보기"는 숨긴 것이 있을 때만(숫자 없음) → 숨긴 한마디마다 "다시 보이기".
+  - 상태: 불러오는 중(막대, 알림 없음) / 실패(한 줄 + "다시 시도하기") / 내 카드가 비면 안내 한 줄 / 남의 카드가 비면 아무것도 없다.
+  - 개수를 어디에도 그리지 않는다.
+-->
+<script lang="ts">
+	import { PersonIcon } from '#lib/scene/index.js';
+	import { dayLabel } from '#lib/ui/day.js';
+	import { commonMessages } from '#lib/ui/messages.js';
+	import type { CommentItemWire } from '#lib/api/index.js';
+	import type { CardComments } from './comments.svelte';
+	import { messages } from './messages';
+
+	let { c }: { c: CardComments } = $props();
+</script>
+
+{#snippet row(item: CommentItemWire, mode: 'shown' | 'hidden')}
+	<li class="c">
+		<span class="av" aria-hidden="true"><PersonIcon icon={item.author_icon} size="face" cell={2} /></span>
+		<div class="cb">
+			<p class="cw">
+				<b>{item.author_nickname}{#if item.is_mine}<span class="own">{messages.me}</span>{/if}</b>
+				<span class="cd">{dayLabel(item.created_at)}</span>
+			</p>
+			<p class="ct">{item.body}</p>
+		</div>
+		{#if item.is_mine}
+			<button
+				type="button"
+				class="act"
+				aria-label={messages.commentDeleteLabel(item.author_nickname)}
+				onclick={() => c.askDelete(item)}>{messages.commentDelete}</button
+			>
+		{:else if c.isMine && mode === 'shown'}
+			<button
+				type="button"
+				class="act"
+				aria-label={messages.commentHideLabel(item.author_nickname)}
+				aria-disabled={c.busyId !== null}
+				onclick={() => c.setHidden(item, true)}>{messages.commentHide}</button
+			>
+		{:else if c.isMine && mode === 'hidden'}
+			<button
+				type="button"
+				class="act"
+				aria-label={messages.commentUnhideLabel(item.author_nickname)}
+				aria-disabled={c.busyId !== null}
+				onclick={() => c.setHidden(item, false)}>{messages.commentUnhide}</button
+			>
+		{/if}
+	</li>
+{/snippet}
+
+<section class="thread" aria-busy={c.status === 'loading'}>
+	{#if c.status === 'failed'}
+		<div class="fail">
+			<p>{messages.commentsFailed}</p>
+			<button type="button" class="btn line" onclick={() => c.load()}>{commonMessages.retry}</button>
+		</div>
+	{:else if c.status === 'loading'}
+		<div class="wait" aria-hidden="true"><span></span><span></span></div>
+	{:else}
+		{#if c.shown.length > 0}
+			<ul class="list" aria-label={messages.commentListLabel}>
+				{#each c.shown as item (item.id)}{@render row(item, 'shown')}{/each}
+			</ul>
+		{:else if c.isMine && c.hidden.length === 0}
+			<p class="empty">{messages.myCommentsEmpty}</p>
+		{/if}
+		{#if c.isMine && c.hidden.length > 0}
+			<button type="button" class="more" aria-expanded={c.showHidden} onclick={() => (c.showHidden = !c.showHidden)}
+				>{messages.showHidden}</button
+			>
+			{#if c.showHidden}
+				<ul class="list" aria-label={messages.hiddenListLabel}>
+					{#each c.hidden as item (item.id)}{@render row(item, 'hidden')}{/each}
+				</ul>
+			{/if}
+		{/if}
+	{/if}
+</section>
+
+<style>
+	.thread {
+		flex: none;
+		margin-top: 16px;
+		padding-top: 12px;
+		border-top: 2px dotted var(--meta);
+	}
+	.list {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		margin: 0 0 8px;
+		padding: 0;
+		list-style: none;
+	}
+	.c {
+		display: flex;
+		align-items: flex-start;
+		gap: 10px;
+	}
+	.av {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 36px;
+		height: 36px;
+		border: 2px solid var(--line);
+		border-radius: 50%;
+		background: var(--paper2);
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+	.cb {
+		flex: 1;
+		min-width: 0;
+	}
+	.cw {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 2px 8px;
+		font: var(--t-label);
+		color: var(--ink);
+	}
+	.own {
+		font-weight: 400;
+		opacity: 0.75;
+	}
+	.cd {
+		font: var(--t-meta);
+		color: var(--meta);
+	}
+	.ct {
+		font: var(--t-body);
+		white-space: pre-wrap;
+		overflow-wrap: anywhere;
+		word-break: keep-all;
+	}
+	.act,
+	.more {
+		flex: none;
+		min-width: 48px;
+		min-height: 48px;
+		margin: -8px -6px -8px 0;
+		padding: 0 8px;
+		border: 0;
+		background: none;
+		color: var(--meta);
+		font: var(--t-meta-strong);
+		text-decoration: underline;
+		cursor: pointer;
+	}
+	.more {
+		display: block;
+		margin: 0;
+		padding: 0;
+	}
+	.empty {
+		font: var(--t-body);
+		color: var(--meta);
+	}
+	.fail {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		font: var(--t-body);
+		color: var(--ink);
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: 52px;
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button-s);
+		cursor: pointer;
+	}
+	.wait {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.wait span {
+		display: block;
+		height: 14px;
+		border-radius: 7px;
+		background: var(--hair);
+	}
+	.wait span:last-child {
+		width: 60%;
+	}
+</style>

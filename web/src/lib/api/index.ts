@@ -6,6 +6,7 @@ export type {
 	ApiClientOptions,
 	ApiMethod,
 	ApiPath,
+	PendingApiPath,
 	ApiResponse,
 	RequestOptions,
 	SessionTransport
@@ -26,3 +27,4 @@ export type {
 	OpenAnswer,
 	SealedAnswer
 } from './answers';
+export type { CommentItemWire, CommentListWire } from './pending-comments';

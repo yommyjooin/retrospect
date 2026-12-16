@@ -16,7 +16,12 @@ export interface SessionTransport {
 	authorization(): Promise<string | null>;
 }
 
-export type ApiPath = keyof paths;
+/**
+ * 서버 OpenAPI에 아직 없는 경로(계약 comments.md, #481). 서버가 `/openapi.json`에 올리면 `npm run api:types`로 생성 타입에 들어오고
+ * 이 이름과 `pending-comments.ts`는 지운다.
+ */
+export type PendingApiPath = '/answers/{answer_id}/comments' | '/comments/{comment_id}';
+export type ApiPath = keyof paths | PendingApiPath;
 export type ApiMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface ApiResponse {

@@ -1,0 +1,112 @@
+// 카드 하나의 한마디 상태(#481). 넘겨보기 카드마다 하나 만들고, 목록(카드 안)과 입력 줄(카드 밖)이 같이 쓴다.
+// 서버 응답이 정한다: 목록은 서버가 준 것만, 숨김은 서버가 준 is_hidden(답 주인에게만 값)으로 가른다.
+import type { CommentItemWire } from '#lib/api/index.js';
+import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure } from './comments';
+import { messages } from './messages';
+
+export type CommentsStatus = 'loading' | 'ready' | 'failed';
+
+export class CardComments {
+	items = $state<CommentItemWire[]>([]);
+	status = $state<CommentsStatus>('loading');
+	/** 입력 줄 글(남의 답 카드). 쓰기에 실패하면 그대로 남는다 */
+	draft = $state('');
+	sending = $state(false);
+	/** 입력 줄 위 오류 줄 */
+	sendError = $state<string | null>(null);
+	/** 지우기 확인 시트가 가리키는 한마디 */
+	deleting = $state<CommentItemWire | null>(null);
+	deleteBusy = $state(false);
+	/** 지우기 실패 한 문장(시트 안) */
+	deleteError = $state<string | null>(null);
+	/** "숨긴 한마디 보기"를 펼쳤는가 */
+	showHidden = $state(false);
+	/** 숨기기·다시 보이기가 도는 한마디 */
+	busyId = $state<string | null>(null);
+
+	constructor(
+		readonly answerId: string,
+		/** 내 답 카드인가: 입력 줄이 없고, 숨기기·다시 보이기가 있다 */
+		readonly isMine: boolean,
+		private readonly notify: (text: string) => void
+	) {}
+
+	/** 보이는 목록: 답 주인에게는 숨기지 않은 것만, 그 밖에는 서버가 준 그대로 */
+	readonly shown = $derived(this.items.filter((c) => c.is_hidden !== true));
+	readonly hidden = $derived(this.items.filter((c) => c.is_hidden === true));
+	readonly canSend = $derived(!this.sending && !isBlankComment(this.draft));
+
+	async load(): Promise<void> {
+		if (this.items.length === 0) this.status = 'loading';
+		const res = await loadComments(this.answerId);
+		if (!res.ok) {
+			if (this.items.length === 0) this.status = 'failed';
+			return;
+		}
+		this.items = [...res.data.items];
+		this.status = 'ready';
+	}
+
+	setDraft(value: string): void {
+		this.draft = value.length > COMMENT_MAX ? value.slice(0, COMMENT_MAX) : value;
+		this.sendError = null;
+	}
+
+	async send(): Promise<void> {
+		if (this.isMine || !this.canSend) return;
+		const text = this.draft;
+		this.sending = true;
+		this.sendError = null;
+		const res = await postComment(this.answerId, text);
+		this.sending = false;
+		if (!res.ok) {
+			this.sendError = writeFailure(res);
+			return;
+		}
+		this.items = [...this.items, res.data];
+		// 보내는 사이 더 쓴 글이 있으면 그 글은 남긴다
+		if (this.draft === text) this.draft = '';
+		this.notify(messages.commentWrote);
+	}
+
+	askDelete(item: CommentItemWire): void {
+		this.deleting = item;
+		this.deleteError = null;
+	}
+
+	cancelDelete(): void {
+		if (this.deleteBusy) return;
+		this.deleting = null;
+		this.deleteError = null;
+	}
+
+	async confirmDelete(): Promise<void> {
+		const target = this.deleting;
+		if (!target || this.deleteBusy) return;
+		this.deleteBusy = true;
+		this.deleteError = null;
+		const res = await deleteComment(target.id);
+		this.deleteBusy = false;
+		// 이미 지워진 한마디(404)도 목록에서 뺀다
+		if (!res.ok && res.status !== 404) {
+			this.deleteError = messages.deleteCommentFailed;
+			return;
+		}
+		this.items = this.items.filter((c) => c.id !== target.id);
+		this.deleting = null;
+	}
+
+	async setHidden(item: CommentItemWire, hidden: boolean): Promise<void> {
+		if (this.busyId !== null) return;
+		this.busyId = item.id;
+		const res = await setCommentHidden(item.id, hidden);
+		this.busyId = null;
+		if (!res.ok) {
+			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
+			return;
+		}
+		this.items = this.items.map((c) => (c.id === item.id ? res.data : c));
+		// 숨긴 것이 하나도 없으면 "숨긴 한마디 보기"가 사라지므로 펼침도 접는다
+		if (!this.items.some((c) => c.is_hidden === true)) this.showHidden = false;
+	}
+}

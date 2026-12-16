@@ -6,10 +6,16 @@
   - 한 통씩(mixed): 섞인 순서, 카드에 소인 "12.25 도착"(4-4). 내 나만 보는 답은 뺀다.
   넘기기: 아래 ←/→, 좌우 스와이프(Pointer Events), 키보드 ←/→. 왼쪽 위 ←·Esc = 들어온 곳(onclose). 움직임 줄이기는 global.css가 애니메이션을 끈다.
   순번·진행 막대·개수 없음. 받은 답(ReadAnswer)만 그린다. 남의 나만 보는 답은 서버가 주지 않고 read.ts가 한 번 더 거른다.
-  한마디(입력 줄)와 공개일 연출 본체는 이 화면에 없다.
+  한마디(#481): 카드 안 목록(CommentThread), 카드 밖 맨 아래 입력 줄(CommentBar, 남의 답 카드만), 지우기 확인 시트. 카드마다 상태 하나(CardComments)를 이 화면이 들고 있는다.
+  공개일 연출 본체는 이 화면에 없다.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import Toast from '#lib/ui/Toast.svelte';
+	import CommentBar from './CommentBar.svelte';
+	import CommentThread from './CommentThread.svelte';
+	import { CardComments } from './comments.svelte';
 	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
 	import { PersonIcon } from '#lib/scene/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
@@ -91,6 +97,23 @@
 					: messages.readTitle
 	);
 
+	// --- 한마디(#481): 카드마다 상태 하나. 다시 돌아온 카드는 쓰던 글을 그대로 두고 목록만 다시 받는다 ---
+	let toast = $state<string | null>(null);
+	let toastKey = $state(0);
+	const notify = (text: string) => {
+		toast = text;
+		toastKey += 1;
+	};
+	const threads: Record<string, CardComments> = {};
+	const thread = $derived.by(() => {
+		if (!card) return null;
+		return (threads[card.id] ??= new CardComments(card.id, card.isMine, notify));
+	});
+	$effect(() => {
+		const t = thread;
+		if (t) untrack(() => void t.load());
+	});
+
 	function go(step: 1 | -1) {
 		const ni = Math.min(deck.length, Math.max(0, i + step));
 		if (ni === i) return;
@@ -108,6 +131,17 @@
 
 	function onkey(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+		// 지우기 확인 시트가 열려 있으면 Esc는 시트만 닫는다(아래 읽기 시트의 Esc 닫기가 같이 돌지 않게 여기서 막는다). ←/→는 넘기지 않는다
+		if (thread?.deleting) {
+			if (e.key === 'Escape') {
+				thread.cancelDelete();
+				e.preventDefault();
+				e.stopPropagation();
+			}
+			return;
+		}
+		// 입력칸에서 쓰는 중 ←/→는 글자 옮기기다
+		if (e.target instanceof HTMLInputElement && e.key !== 'Escape') return;
 		if (e.key === 'ArrowRight') go(1);
 		else if (e.key === 'ArrowLeft') go(-1);
 		else if (e.key === 'Escape') onclose();
@@ -218,6 +252,7 @@
 						</div>
 					{/if}
 					<p class="lans">{card.body}</p>
+					{#if thread}<CommentThread c={thread} />{/if}
 				</article>
 			{:else}
 				<article
@@ -264,6 +299,10 @@
 		{/key}
 	</div>
 
+	{#if thread && !thread.isMine && card}
+		<CommentBar c={thread} nickname={card.authorNickname} />
+	{/if}
+
 	<nav class="fnav">
 		<button type="button" class="rbtn" aria-label={messages.flipPrev} disabled={i === 0} onclick={() => go(-1)}>
 			<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
@@ -277,6 +316,23 @@
 		</button>
 	</nav>
 	<p class="sr-only" role="status">{live}</p>
+	<Toast text={toast} key={toastKey} onhide={() => (toast = null)} />
+	{#if thread?.deleting}
+		<Sheet title={messages.deleteCommentTitle} onclose={() => thread?.cancelDelete()} closeDisabled={thread.deleteBusy}>
+			<div class="dsheet">
+				<p class="dlead">{messages.deleteCommentDesc}</p>
+				{#if thread.deleteError}<p class="dfail" role="alert">{thread.deleteError}</p>{/if}
+				<button
+					type="button"
+					class="btn primary"
+					class:pressed={thread.deleteBusy}
+					aria-disabled={thread.deleteBusy}
+					onclick={() => thread?.confirmDelete()}>{messages.commentDelete}</button
+				>
+				<button type="button" class="btn line" onclick={() => thread?.cancelDelete()}>{messages.privateKeep}</button>
+			</div>
+		</Sheet>
+	{/if}
 </div>
 
 <style>
@@ -290,6 +346,9 @@
 		flex-direction: column;
 		background: var(--bg);
 		color: var(--on-bg);
+		/* 키보드가 화면 높이를 줄이지 않는 기기(iOS)에서는 입력 줄이 키보드 위로 온다(system.md 8-4) */
+		padding-bottom: var(--kb, 0px);
+		box-sizing: border-box;
 	}
 	.fhd {
 		flex: none;
@@ -521,6 +580,21 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
+	}
+	.dsheet {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding-bottom: 24px;
+	}
+	.dlead {
+		font: var(--t-body);
+		color: var(--tx-sub);
+		margin-bottom: 8px;
+	}
+	.dfail {
+		font: var(--t-body-strong);
+		color: var(--ink);
 	}
 	.fnav {
 		flex: none;
