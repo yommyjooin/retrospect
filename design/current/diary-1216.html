@@ -242,6 +242,20 @@ input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2p
 .yh{display:flex;align-items:center;gap:10px;margin:22px 0 12px;font:var(--t-title);color:var(--ink)}
 .yh::after{content:"";flex:1;border-top:2px dotted var(--ink)}
 .yh:first-child{margin-top:6px}
+.yh{margin:14px 0 6px}
+.yhb{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;background:none;border:0;font:var(--t-title);color:var(--ink);text-align:left}
+.yhb .yl{flex:1;border-top:2px dotted var(--ink)}
+.yhb svg{flex:none;color:var(--ink)}
+.yh.fold .yl{border-top-style:solid;border-top-width:1px;border-top-color:var(--hair)}
+.cover .band span{display:block}
+.cover .csm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .eb2.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
+.ent .rd{display:flex;min-height:48px;align-items:center}
+.nlist .hnote{margin:8px 10px 4px -6px}
+.nlist .hnote:nth-child(even){transform:rotate(.8deg)}
+.nlist .hnote p.t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.nmore{display:flex;justify-content:flex-start;min-height:48px;align-items:center}
+.sc.dk2{display:block}
 .shrow{display:flex;gap:14px;align-items:flex-end;margin-top:2px}
 .plank{height:12px;margin:0 -6px 18px;background:#B8895A;border:2px solid var(--ink);border-radius:2px}
 .cover{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:196px;padding:14px 10px 12px 24px;background:var(--bg);color:var(--on-bg);border:2px solid var(--ink);border-radius:4px 10px 10px 4px;text-decoration:none;overflow:hidden}
@@ -410,12 +424,21 @@ Object.assign(ICO,{
  mail:["KKKKKKK","KK...KK","K.K.K.K","K..K..K","K.....K","KKKKKKK"],
  lock:["..KKK..",".K...K.",".K...K.","KKKKKKK","KKK.KKK","KKK.KKK","KKKKKKK"],
  down:["K.....K",".K...K.","..K.K..","...K..."],
+ up:["...K...","..K.K..",".K...K.","K.....K"],
+ cake:[".K..K..K.",".K..K..K.","KKKKKKKKK","K.K.K.K.K","KKKKKKKKK","K.......K","K.......K","KKKKKKKKK"],
+ pot:["..K...K..",".KKK.KKK.","..KK.KK..","...KKK...","....K....","KKKKKKKKK",".K.....K.",".KKKKKKK."],
+ bottle:["...KKK...","...K.K...","..KKKKK..",".K.....K.",".K.KKK.K.",".K.K.K.K.",".K.KKK.K.",".K.....K.","..KKKKK.."],
  sprout:["..K.K..",".KK.KK.","KKKKKKK","..KKK..","...K...","...K...","..KKK.."]
 });
 function phoneT(o){return '<div class="phone paper theme-night">'+STATUS+o.inner+(o.over||'')+'</div>';}
 var D=function(d){return '<span class="adate">'+d+'</span>';};
 var TAGSOFT='<span class="dtag soft">나만 보는 답</span>';
 /* ---- 시즌 자료 ---- */
+
+Object.assign(ICO,{home:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."]});
+/* 12-16 대표 확정: 아래 탭 넷 = 아지트 · 다이어리 · 시즌 · 더보기 */
+function tabs(on){var T=[["home","아지트"],["book","다이어리"],["tree","시즌"],["more","더보기"]];
+ return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t){var o=t[1]===on;return '<button type="button"'+(o?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
 var SEA=[
  {n:"2026 연말 회고",y:"2026",st:"soon",d:"12월 25일",t:"fir"},
  {n:"혼자 쓰는 겨울 노트",y:"2026",st:"soon",d:"12월 20일",t:"night"},
@@ -429,13 +452,14 @@ function dline(s){return s.d+(s.st==="soon"?" 공개 예정":" 공개");}
 function sname(s,cls){return s.my?'<span class="csm">'+s.n+'</span><span class="'+cls+'">'+s.my+'</span>':'<span class="'+cls+'">'+s.n+'</span>';}
 /* ====== 안 A ====== */
 function cover(s,i){
- var st=s.st==="soon"?'<span class="band">'+dline(s)+'</span>':'<span class="cst">'+dline(s)+'</span>';
+ var st=s.st==="soon"?'<span class="band"><span>'+s.d+'</span><span>공개 예정</span></span>':'<span class="cst">'+dline(s)+'</span>';
  var tg=(s.closed?'<span class="dtag">닫힘</span>':'')+(s.del?'<span class="dtag">지운 시즌</span>':'');
  var lab=(s.my||s.n)+(s.my?", 시즌 이름 "+s.n:"")+", "+dline(s)+(s.closed?", 닫힘":"")+(s.del?", 지운 시즌":"")+(s.han?", 새 한마디가 있어요":"");
- return '<a class="cover theme-'+s.t+(s.del?' gone':'')+(s.han?' hm':'')+(i%2?'':' tall')+'" href="#" aria-label="'+lab+'">'+sname(s,"cn")+'<span class="cico">'+ico("tree",34)+'</span>'+tg+st+(s.han?'<span class="newdot" aria-hidden="true"></span>':'')+'</a>';}
-function shelfA(){var h="",cur=null,row=[];
+ return '<a class="cover theme-'+s.t+(s.del?' gone':'')+(s.han?' hm':'')+(i%2?'':' tall')+'" href="#" aria-label="'+lab+'">'+sname(s,"cn")+'<span class="cico">'+ico(s.obj||"tree",34)+'</span>'+tg+st+(s.han?'<span class="newdot" aria-hidden="true"></span>':'')+'</a>';}
+function yhead(y,open){return '<h2 class="yh'+(open?'':' fold')+'"><button class="yhb" type="button" aria-expanded="'+open+'"><span>'+y+'</span><span class="yl"></span>'+ico(open?"up":"down",16)+'</button></h2>';}
+function shelfA(list,openYears){list=list||SEA;var h="",cur=null,row=[],op=true;
  function flush(){if(row.length){h+='<div class="shrow">'+row.join("")+(row.length<2?'<span style="flex:1"></span>':'')+'</div><div class="plank"></div>';row=[];}}
- SEA.forEach(function(s,i){if(s.y!==cur){flush();cur=s.y;h+='<h2 class="yh">'+s.y+'</h2>';}row.push(cover(s,i));if(row.length===2)flush();});
+ list.forEach(function(s,i){if(s.y!==cur){flush();cur=s.y;op=!openYears||openYears.indexOf(s.y)>=0;h+=yhead(s.y,op);}if(op){row.push(cover(s,i));if(row.length===2)flush();}});
  flush();return h;}
 function listA(shift){return phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc" style="margin-top:'+(shift||0)+'px">'+shelfA()+'</div></div>'+tabs("다이어리")});}
 function leaf(o){
@@ -508,6 +532,54 @@ shot("A-4","시즌 안 · 공개 후(내 제목 있음)","머리: ← + 제목(�
 shot("A-5","시즌 안 · 공개 전","한마디 자리 없음. 한 줄 안내 + 내 답만.",phoneT({inner:innerA(SEA[0],SEAL,spage([S1,S2,S3]))}));
 shot("A-6","시즌 안 · 혼자 시즌","나만 보는 답 표시 없음, 한마디 자리 없음, 안내 띠 없음.",phoneT({inner:innerA(SEA[1],"",spage([W1,W2]))}));
 shot("A-7","빈 상태 · 남긴 답이 하나도 없음","책 그림 하나 + 한 줄. 버튼·숫자 없음.",phoneT({inner:head("다이어리")+'<div class="cen2">'+ico("book",40)+'<p class="t">아직 남긴 답이 없어요.</p><span class="tbd" style="align-self:center">임시 문구</span></div>'+tabs("다이어리")}));
+
+/* ===== 2차: 연도 많음 · 긴 제목 · 오브제 · 색 · 한마디 여럿 · 긴 답 ===== */
+var YS=[
+ {n:"2026 연말 회고",y:"2026",st:"soon",d:"12월 25일",t:"fir"},
+ {n:"가을 독서 모임",my:"밑줄 대신 질문",y:"2026",st:"open",d:"11월 30일",t:"night",han:1},
+ {n:"2025 연말 회고",y:"2025",st:"open",d:"2025년 12월 25일",t:"fir"},
+ {n:"가을 산책 모임",y:"2025",st:"open",d:"2025년 10월 15일",t:"night"},
+ {n:"봄 독서 모임",y:"2024",st:"open",d:"2024년 4월 20일",t:"fir"},
+ {n:"2023 연말 회고",y:"2023",st:"open",d:"2023년 12월 25일",t:"night"},
+ {n:"2022 연말 회고",y:"2022",st:"open",d:"2022년 12월 25일",t:"fir"},
+ {n:"2022 여름 모임",y:"2022",st:"open",d:"2022년 8월 14일",t:"night"},
+ {n:"첫 연말 회고",y:"2021",st:"open",d:"2021년 12월 25일",t:"fir"},
+ {n:"봄 새 학기 다짐",y:"지운 시즌",st:"open",d:"2025년 4월 1일",t:"fir",del:1}
+];
+var LONGN="아주 긴 이름의 시즌을 한 번 그려 보는 시험용 제목이에요 끝까지 보여요";
+var LONGM="올해의 끝에서 나에게 천천히 건네는 아주 긴 한마디를 적어 보았습니다요요";
+function yshelf(open,shift){return phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc" style="margin-top:'+shift+'px">'+shelfA(YS,open)+'</div></div>'+tabs("다이어리")});}
+grp("2차 · 연도가 많을 때 (2021–2026, 여섯 해)","규칙: 해 머리는 누르면 접고 펼치는 한 줄(48px). 처음에는 가장 최근 두 해만 펼치고 나머지 해와 지운 시즌은 접어서 시작한다. 접힌 해 머리에 숫자를 쓰지 않는다.");
+shot("Y-1","처음 상태","2026·2025 펼침. 2024~2021과 지운 시즌은 한 줄씩 접힘(머리 오른쪽 ⌄). 접힌 머리는 점선이 가는 실선으로 바뀐다.",yshelf(["2026","2025"],-180));
+shot("Y-2","2022를 펼친 상태","접힌 머리를 누르면 그 자리에서 책이 펼쳐진다. 다른 해는 그대로 접혀 있다. 펼친 머리는 ⌃.",yshelf(["2026","2025","2022"],-420));
+grp("2차 · 긴 제목 (이름·내 제목 최대 40자)","규칙: 표지의 제목은 3줄까지 보이고 넘치면 3째 줄 끝에서 \"…\". 내 제목이 있을 때 위의 시즌 이름은 1줄 \"…\". 시즌 안 머리는 자르지 않고 모두 보인다(위쪽 ← 줄은 1줄 \"…\"). 스크린리더 이름에는 전체가 들어간다.");
+var LT=[{n:LONGN,y:"2026",st:"open",d:"11월 30일",t:"night"},{n:LONGN,my:LONGM,y:"2026",st:"open",d:"8월 31일",t:"fir"},{n:"가을 독서 모임",y:"2026",st:"open",d:"11월 1일",t:"fir"}];
+shot("T-1","목록 · 40자 제목","왼쪽: 이름 40자 → 3줄 \"…\". 오른쪽: 내 제목 40자(3줄 \"…\") + 위에 이름 40자(1줄 \"…\"). 책 높이는 같다.",phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc">'+yhead("2026",true)+'<div class="shrow">'+cover(LT[0],0)+cover(LT[1],1)+'</div><div class="plank"></div><div class="shrow">'+cover(LT[2],2)+'<span style="flex:1"></span></div><div class="plank"></div></div></div>'+tabs("다이어리")}));
+shot("T-2","시즌 안 · 40자 제목","위 ← 줄은 1줄 \"…\". 머리 본문에는 내 제목(40자)과 시즌 이름(40자)이 줄바꿈되어 전부 보인다.",phoneT({inner:innerA(LT[1],"",spage([R1]))}));
+grp("2차 · 오브제가 트리가 아닐 때","규칙: 표지 그림 = 시즌의 오브제(`object_type`)에 맞는 단색 픽셀 그림(`--gold`, 34px). 모르는 오브제는 책 그림. 그림만 바뀌고 표지 틀·위치·크기는 같다. 오브제가 바뀌어도 표지 색은 오브제를 따르지 않는다(아래 색 규칙).");
+var OB=[{n:"2026 연말 회고",obj:"tree",t:"fir",d:"12월 25일",st:"open"},{n:"서른 번째 생일",obj:"cake",t:"night",d:"10월 3일",st:"open"},{n:"우리 동네 봄",obj:"pot",t:"fir",d:"4월 5일",st:"open"},{n:"바닷가 병편지",obj:"bottle",t:"night",d:"8월 15일",st:"open"},{n:"새 오브제(앱이 모르는 값)",obj:"book",t:"fir",d:"1월 9일",st:"open"}];
+shot("O-1","오브제마다 다른 표지 그림","트리·케이크·화분·병편지(a4-home 예시 오브제)와 모르는 값(책). 모두 같은 틀.",phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc">'+yhead("2026",true)+'<div class="shrow">'+cover(OB[0],0)+cover(OB[1],1)+'</div><div class="plank"></div><div class="shrow">'+cover(OB[2],2)+cover(OB[3],3)+'</div><div class="plank"></div><div class="shrow">'+cover(OB[4],4)+'<span style="flex:1"></span></div><div class="plank"></div></div></div>'+tabs("다이어리")}));
+grp("2차 · 표지 색 규칙","1순위 시즌 테마(`theme`)가 정한 `--bg`·`--bg2`·`--on-bg`. 테마가 없거나 앱이 모르는 값이면 기본 `theme-night`. 오브제나 순서로 정하지 않는다(시즌이 늘어도 색이 바뀌지 않게).");
+var CL=[{n:"전나무 테마",obj:"tree",t:"fir",d:"11월 30일",st:"open"},{n:"밤 테마",obj:"tree",t:"night",d:"11월 29일",st:"open"},{n:"테마 없음 → 기본(밤)",obj:"cake",t:"night",d:"11월 28일",st:"open"},{n:"모르는 테마 → 기본(밤)",obj:"pot",t:"night",d:"11월 27일",st:"open"}];
+shot("C-1","테마에서 오는 색","두 테마와 기본값. 새 테마가 생기면 그 테마의 `--bg` 세 값으로 표지가 그려진다(표지 CSS는 안 바뀐다). 바탕 위 흰 글자 대비는 각 테마가 정한 `--on-bg`로 지킨다.",phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc">'+yhead("2026",true)+'<div class="shrow">'+cover(CL[0],0)+cover(CL[1],1)+'</div><div class="plank"></div><div class="shrow">'+cover(CL[2],2)+cover(CL[3],3)+'</div><div class="plank"></div></div></div>'+tabs("다이어리")}));
+var NT=[["다람","저도 그 문장에서 한참 멈췄어요."],["눈오리","밑줄 대신 질문, 저도 해 볼게요."],["귤껍질","다음 모임이 벌써 기다려져요. 얇은 시집 좋아요."],["몽글","그 문장 덕에 오래 이야기했네요."],["솔방울","고마워요."],["도토리묵","저는 이 책 처음 읽었는데 다 같이 이야기하니 이해가 달라졌어요."],["두부","다음엔 같이 밑줄 그어요."],["파랑","좋은 모임이었어요."]];
+function notes(list,open){var show=open?list:list.slice(0,2),h='<div class="nlist">'+show.map(function(n){return '<div class="hnote"><p class="hl">'+ico("mail",16)+'한마디</p><p class="t"><b>'+n[0]+'</b> '+n[1]+'</p></div>';}).join("")+'</div>';
+ if(list.length>2)h+='<div class="nmore"><button class="tlink" type="button" aria-expanded="'+!!open+'">'+(open?'접기':'한마디 더 보기')+'</button></div>';return h;}
+function entN(o,list,open,long){return '<section class="ent" aria-label="'+o.d+'에 남긴 답"><div class="eh"><h3 class="et">'+o.q+'</h3><button class="ibtn ekeb" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div><p class="em">'+o.d+'</p><p class="eb2'+(long&&!open?' clamp':'')+'">'+o.b+'</p>'+(long?'<div class="rd"><button class="tlink" type="button" aria-expanded="'+!!open+'">'+(open?'접기':'더 읽기')+'</button></div>':'')+notes(list,open)+'</section>';}
+grp("2차 · 시즌 안 · 한마디가 여럿일 때","규칙: 한마디는 답 바로 아래 쪽지로 쌓는다. 처음에는 2개까지 보이고(순서는 #481 계약), 더 있으면 글자 링크 \"한마디 더 보기\"(숫자 없음)로 그 자리에서 모두 펼치고 \"접기\"로 되돌린다. 쪽지 한 장은 3줄까지(넘치면 \"…\", 전체는 #481 한마디 보기). 한마디 하나는 쪽지 한 장.");
+var R1m=Object.assign({},R1);
+shot("N-1","한마디 1개","쪽지 한 장. 링크 없음.",phoneT({inner:innerA(SEA[2],"",'<article class="spage"><i class="tape" aria-hidden="true"></i>'+entN(R1m,[NT[0]],false,false)+'</article>')}));
+shot("N-2","한마디 3개(처음 상태)","쪽지 2장 + \"한마디 더 보기\". 개수 숫자 없음. 링크를 눌러야 셋째가 보인다.",phoneT({inner:innerA(SEA[2],"",'<article class="spage"><i class="tape" aria-hidden="true"></i>'+entN(R1m,NT.slice(0,3),false,false)+'</article>')}));
+shot("N-3","한마디가 많을 때 · 펼침(8개)","펼치면 모두 쪽지로 이어진다. 끝에 \"접기\". 개수 표시 없이 길이로만 알 수 있다.",phoneT({inner:innerA(SEA[2],"",'<article class="spage"><i class="tape" aria-hidden="true"></i>'+entN(R1m,NT,true,false)+'</article>')}));
+grp("2차 · 시즌 안 · 답이 길 때 (답 최대 2000자)","규칙: 본문이 8줄(약 130자)까지는 전부 보인다. 넘으면 8줄에서 \"…\"로 끊고 글자 링크 \"더 읽기\"를 둔다. 누르면 그 자리에서 전체가 펼쳐지고 본문 끝에 \"접기\". 한마디는 본문 접힘과 상관없이 늘 답 아래에 보인다.");
+var LONGB="올해는 유난히 길게 느껴졌다. 봄에는 새 일을 시작했고, 여름에는 처음으로 혼자 먼 곳에 다녀왔고, 가을에는 오래 미뤄 둔 책을 한 권씩 읽었다. 돌아보니 큰 사건보다 작은 장면이 더 오래 남는다. 비 오는 날 서점 창가에 앉아 있던 오후, 퇴근길에 먹은 따뜻한 국수 한 그릇, 친구와 나눈 길고 싱거운 통화. 그때는 그냥 지나간다고 생각했는데 이렇게 적어 놓고 보니 하나하나가 나를 여기까지 데려왔다. 내년에는 조금 더 천천히 걷고, 더 자주 멈춰서 둘러보고 싶다. 서두르지 않아도 괜찮다는 말을 올해 처음으로 믿게 되었으니까. 마지막으로, 이 글을 읽을 미래의 나에게 한 가지만 부탁하고 싶다. 잘 지내고 있다면 그걸로 충분하다고, 못 지내고 있어도 괜찮다고, 그냥 한 번 웃어 주기를.";
+var LA={q:"올해를 한 문장으로 적어 본다면?",b:LONGB,d:"12월 9일"};
+shot("L-1","긴 답 · 접힘","8줄 뒤 \"…\" + \"더 읽기\". 아래 답은 바로 이어서 보인다.",phoneT({inner:innerA(SEA[2],"",'<article class="spage"><i class="tape" aria-hidden="true"></i>'+entN(LA,[NT[0]],false,true)+ent(R2)+'</article>')}));
+shot("L-2","긴 답 · 펼침","전체가 펼쳐진다(2000자면 약 130줄). 본문 끝에 \"접기\", 그 아래 한마디. 위쪽은 스크롤로 지나갔다.",phoneT({inner:head("가을 독서 모임",true)+'<div class="dscroll"><div class="sc" style="margin-top:-330px">'+'<article class="spage"><i class="tape" aria-hidden="true"></i>'+entN(LA,[NT[0]],true,true)+'</article></div></div>'+tabs("다이어리")}));
+
+function deskA(inner){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+'</div></div>';}
+shotW("Y-3","컴퓨터 · 연도 접기","Y-1의 컴퓨터 폭. 칸 480 한 칸.",deskA(head("다이어리")+'<div class="dscroll"><div class="sc" style="margin-top:-60px">'+shelfA(YS,["2026","2025"])+'</div></div>'+tabs("다이어리")));
+shotW("N-4","컴퓨터 · 한마디 여럿","N-2의 컴퓨터 폭.",deskA(head("가을 독서 모임",true)+'<div class="dscroll"><div class="sc"><article class="spage"><i class="tape" aria-hidden="true"></i>'+entN(R1m,NT.slice(0,3),false,false)+'</article></div></div>'+tabs("다이어리")));
 grp("안 B. 엽서 + 접힌 봉투","목록 = 우표·소인이 붙은 엽서 · 시즌 안 = 새 모양 접힌 봉투(Q11-480c의 A·B·C와 다른 D, 눌러 펼침)");
 shot("B-1","시즌 목록 화면","엽서 한 장 = 시즌 줄 하나. 우표 = 시즌 그림, 소인 = 공개일(공개 전은 점선). 이름·공개일 줄·꼬리표. 답 개수 없음. 새 한마디 점.",listB(0));
 shot("B-2","목록 · 아래로 내림","닫힘, 지운 시즌(바랜 우표).",listB(-440));

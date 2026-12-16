@@ -262,6 +262,10 @@ input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2p
 .dbtn .btn{flex:1;min-width:0;height:52px;margin:0;font:var(--t-button-s);box-shadow:none}
 .sheet.mini .dbtn .btn{margin:0}
 .sheet.mini .ctop{padding-top:12px}
+.pop.m{min-width:232px;padding:6px;box-shadow:0 6px 0 rgba(0,0,0,.22),var(--shadow)}
+.pop.m button{min-height:52px}
+.hit{position:absolute;z-index:31;right:2px;top:2px;width:48px;height:48px;border:2px dashed var(--link);border-radius:10px;pointer-events:none}
+.tapzone{position:absolute;left:0;right:0;z-index:20;background:repeating-linear-gradient(135deg,rgba(0,0,0,.05) 0 8px,transparent 8px 16px);pointer-events:none}
 .mark{position:absolute;right:12px;top:8px;z-index:90;padding:2px 8px;border:1.5px dashed var(--ink);border-radius:6px;background:var(--paper);font:var(--t-meta-strong);color:var(--ink)}
 
 </style>
@@ -335,6 +339,11 @@ Object.assign(ICO,{
 
 function deskT(inner,over,dim,cls){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+(over||'')+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
 function shotW(id,t,note,p){SHOTS.push('<section class="shot wide" aria-label="'+id+' '+t+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
+
+Object.assign(ICO,{home:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."]});
+/* 12-16 대표 확정: 아래 탭 넷 = 아지트 · 다이어리 · 시즌 · 더보기 */
+function tabs(on){var T=[["home","아지트"],["book","다이어리"],["tree","시즌"],["more","더보기"]];
+ return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t){var o=t[1]===on;return '<button type="button"'+(o?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
 var ACT={
  one:[["trash","지우기"]],
  vis:[["pencil","고치기"],["lock","나만 보기로 바꾸기"],["trash","지우기"]],
@@ -347,6 +356,8 @@ var A2={q:"올해 새로 해 본 것은?",b:"처음으로 혼자 기차를 타�
 var A3={q:"요즘 하루 중 가장 좋아하는 시간은?",b:"퇴근하고 불 끄기 전 십 분. 아무것도 안 하는 시간.",d:"12월 8일"};
 var A4={q:"다가올 날, 내년 이맘때 떠올리면 웃음이 날 장면은?",b:"오래된 친구들과 김장하고 수육 먹는 장면.",d:"12월 9일",tags:["나만 보는 답"]};
 function menuHtml(kind,up){return '<div class="pop'+(up?' up':'')+'" role="menu" aria-label="이 답에 할 수 있는 것">'+ACT[kind].map(function(r){return '<button type="button" role="menuitem" class="'+(r[1]==="지우기"?'del':'')+'">'+ico(r[0],20)+r[1]+'</button>';}).join("")+'</div>';}
+function menuM(kind,up){return menuHtml(kind,up).replace('class="pop','class="pop m').replace('role="menu"',(up?'style="top:auto;bottom:calc(100% - 6px)" ':'')+'role="menu"');}
+function cardMenuM(o,kind,up){var h=card(o).replace('class="ibtn kebab" type="button"','class="ibtn kebab on" type="button" aria-haspopup="menu" aria-expanded="true"');return h.replace('</article>',menuM(kind,up)+'</article>');}
 function cardMenu(o,kind,up){
  var h=card(o);
  h=h.replace('class="ibtn kebab" type="button"','class="ibtn kebab on" type="button" aria-haspopup="menu" aria-expanded="true"');
@@ -371,6 +382,12 @@ shot("2-3","360px 폭 · 혼자 시즌(타일 둘)","타일 둘이면 각각 넓
 function confirmBtns(){return '<div class="dbtn"><button class="btn line" type="button">그대로 두기</button><button class="btn danger" type="button">지우기</button></div>';}
 function dlg(han){return '<div class="scrim"></div><div class="dlg" role="alertdialog" aria-modal="true" aria-label="이 답을 지울까요?"><h3>이 답을 지울까요?</h3><p>'+(han?'지운 답은 되돌릴 수 없고, 이 답에 남은 한마디도 함께 사라져요.':'지운 답은 되돌릴 수 없어요.')+'</p>'+confirmBtns()+'</div>';}
 function csheet(han){return '<div class="scrim"></div><div class="sheet mini" role="alertdialog" aria-modal="true" aria-label="이 답을 지울까요?"><div class="grip"></div><div class="ctop"><h3 class="ct">이 답을 지울까요?</h3><p class="cp">'+(han?'지운 답은 되돌릴 수 없고, 이 답에 남은 한마디도 함께 사라져요.':'지운 답은 되돌릴 수 없어요.')+'</p></div>'+confirmBtns()+'</div>';}
+
+grp("2차 · 안 ① 모바일 다듬기 (390 · 위쪽 답과 아래쪽 답)","규칙: (1) ⋯ 누를 곳 48×48(점선), 카드 오른쪽 안쪽 (2) 메뉴 줄 52px, 폭 232px(글자 \"나만 보기로 바꾸기\"가 한 줄), 오른쪽 가장자리에서 10px 안쪽 (3) 위·아래 어느 쪽이든 메뉴가 화면 밖으로 나가지 않게 열릴 쪽을 고른다: ⋯ 아래 남는 자리가 메뉴 높이 + 탭 줄(56px)보다 작으면 위로 (4) 메뉴 밖 아무 데나 누르면 닫힘(투명, 가림막 없음). 닫힐 때 누른 곳의 일은 하지 않는다 (5) 지우기를 누르면 가운데 확인 창(1-6)이 뜬다. 메뉴는 닫힌다. (6) 뒤로가기·Esc도 닫는다.");
+shot("M-1","위쪽 답 · 아래로 열림","첫째 답. ⋯ 아래 자리가 충분하다. 점선 = 눌리는 범위 48×48.",P(0,body(cardMenuM(A1,"vis")+card(A2)+card(A3))+'<div class="catch" aria-hidden="true"></div><i class="hit" style="top:161px;right:26px"></i>'));
+shot("M-2","아래쪽 답 · 위로 열림","셋째 답은 탭 줄 바로 위. ⋯ 아래에 메뉴 높이만큼 자리가 없어 메뉴가 위로 열리고, 화살꼬리는 아래로 향한다. 답 본문은 일부 가려진다(메뉴가 뜬 동안만).",P(0,body(card(A1)+card(A2)+cardMenuM(A3,"vis",true))+'<div class="catch" aria-hidden="true"></div>'));
+shot("M-3","메뉴 밖 누르기 = 닫기","메뉴가 열린 동안 빗금 부분(메뉴 밖 전체)이 닫는 자리다. 탭 줄도 막힌다(닫히기만 하고 이동은 안 됨).",P(0,body(cardMenuM(A1,"vis")+card(A2)+card(A3))+'<div class="catch" aria-hidden="true"></div><div class="tapzone" style="top:96px;bottom:0"></div>'));
+shotW("M-4","컴퓨터 · 안 ① 다듬은 메뉴(위쪽 답)","팝오버는 ⋯ 아래에 붙고 칸 밖으로 나가지 않는다. 가림막 없음.",deskT(body(cardMenuM(A1,"vis")+card(A2)+card(A3))+'<div class="catch" aria-hidden="true"></div>'));
 grp("동작이 하나인 답","닫힌 시즌의 나만 보는 답, 지운 시즌의 답 등(planner 11절 \"답 동작\" 표). 진입은 다른 답과 같은 ⋯.");
 shot("1-5","안 ① · 줄 하나","메뉴에 지우기만. 진입 모양이 다른 답과 같다.",P(0,body(cardMenu(A4,"one")+card(A2))+'<div class="catch" aria-hidden="true"></div>'));
 shot("2-4","안 ② · 타일 하나","타일 하나. 크기는 셋일 때와 같다(왼쪽 정렬).",P(0,body(card(A4)+card(A2)),miniSheet("one")));

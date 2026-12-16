@@ -99,3 +99,47 @@
 ## 컴퓨터 1280×800 화면
 
 `action-menu-1216.html` 맨 아래 "컴퓨터 1280×800" 묶음. 가운데 480px 한 칸, 칸 밖은 늘 테마색(`system.md` 10-1). 시트는 칸 폭, 가림막은 창 전체, 팝오버는 칸 안 ⋯ 옆.
+
+---
+
+## 2차 (12/16): 모바일에서 '⋯' 옆 작은 메뉴가 괜찮은가
+
+대표 질문: "... 옆 작은 메뉴가 익숙한데, 이거 모바일로도 사용성 괜찮을지 모르겠네. 다른 레퍼런스들은 어떻게 처리?"
+결론: 안 ①(팝오버)은 모바일에서도 쓸 수 있다. 조건이 셋 있다: 줄 48px 이상, 가장자리에서 안쪽으로, 아래 자리가 모자라면 위로 열기. 이 조건을 지킨 모양이 M-1~M-3이다. 추천은 그대로 안 ②(작은 시트)이고, 안 ①을 고르면 아래 규칙으로 간다.
+
+### 사례 표 (12/16 다시 조사: 도움말·공식 문서에서 직접 읽은 것만 "확인")
+읽는 법: 서비스 도움말은 "⋯를 누르고 지우기를 고른다"까지만 쓰고, 메뉴가 팝오버인지 시트인지는 거의 쓰지 않는다. 그래서 "형태"가 문서에 있는 것과 "진입 위치만" 있는 것을 나눈다. 형태까지 확인한 서비스는 없다. 형태를 문서로 확인한 것은 공식 플랫폼 문서 3건이다. 추측으로 채우지 않았다.
+
+| 사례 | 문서가 말하는 것 | 형태 | 출처 |
+|---|---|---|---|
+| Android 팝업 메뉴 (공식) | "A popup menu displays a vertical list of items that's anchored to the view that invokes the menu." "It appears below the anchor view if there is room, or above the view otherwise." "The menu is dismissed when the user selects an item or taps outside the menu area." | 확인: 팝오버. 아래 우선, 자리 없으면 위. 바깥 누르면 닫힘 | https://developer.android.com/develop/ui/views/components/menus |
+| Material Components Android (공식) | 팝업 메뉴는 누른 뷰에 붙는다(anchor). 놓이는 자리는 "열게 한 요소에 따라" 달라진다. 줄 높이·누르는 곳 크기는 이 문서에 없다. | 확인: 팝오버(붙음) | https://github.com/material-components/material-components-android/blob/master/docs/components/Menu.md |
+| Flutter PopupMenuButton (공식 프레임워크) | "Displays a menu when pressed." 메뉴는 버튼 "over or under"에 놓이고, 고르지 않고 닫으면 `onCanceled`. | 확인: 팝오버(위·아래) | https://api.flutter.dev/flutter/material/PopupMenuButton-class.html |
+| WAI-ARIA 메뉴 버튼 패턴 | 버튼은 `aria-haspopup="menu"`, 열리면 `aria-expanded="true"`. Enter·Space로 열면 첫 줄에 포커스. | 접근성 규칙(형태 아님) | https://www.w3.org/WAI/ARIA/apg/patterns/menu-button/ |
+| Day One 도움말 | 항목을 열고 오른쪽 위 More(•••)를 누른 뒤 Move to Trash. 이 경로는 확인 단계 없음, 목록에서 밀어 지우는 경로만 확인 단계 있음. | 문서상 미상(메뉴인지 시트인지) | https://dayoneapp.com/guides/tips-and-tutorials/deleting-an-entry-and-deleting-media-in-day-one/ |
+| Notion 모바일 도움말 | 모바일에는 마우스 올림이 없어 ••• 와 + 아이콘이 보인다. ••• 안에 Page history·Export가 있다. | 문서상 미상 | https://www.notion.com/help/notion-for-mobile , https://www.notion.com/help/workspaces-on-mobile |
+| Apple 메모(아이폰 사용 설명서) | 목록에서 왼쪽으로 밀거나, 노트를 길게 눌러 삭제. ⋯ 진입이 아니다. | 길게 누르기. ⋯ 형태는 미상 | https://support.apple.com/en-kz/guide/iphone/ipha61270292/15.0/ios |
+| Slack 블로그(도움말 아님) | 메시지를 길게 누르면 읽지 않음·링크 복사·고치기 등. ⋯ 진입이 아니다. | 문서상 미상 | https://slack.com/blog/productivity/get-more-from-slack-on-mobile |
+
+확인하지 못한 것(페이지가 스크립트로 그려져 본문을 읽지 못했거나 공식 문서가 없음). 이전 표에 "확인"으로 쓴 것을 여기서 내린다.
+- Apple HIG(pull-down buttons, menus)와 UIMenu 문서: 페이지가 제목만 읽혀 인용하지 못했다. 이전 표의 iOS 행은 "미확인"이다.
+- Material 3 menus·bottom sheets: 같은 이유로 본문을 읽지 못했다.
+- Instagram, Threads: 공식 도움말을 읽지 못했다. 제3자 글만 있다("점 세 개 → 수정"). 형태는 미상.
+- 카카오톡, 네이버 블로그: 공식 도움말을 찾지 못했다. 제3자 글만 있다.
+- X 도움말: 접근 거부(403).
+
+결론: 서비스 5건 이상에서 "⋯를 누르면 팝오버가 뜬다"를 문서로 확인하지 못했다. 근거가 되는 것은 공식 플랫폼 문서(Android, Material Components, Flutter) 3건이다. 셋 다 "버튼에 붙는 팝오버, 아래 우선·위 대체, 바깥 누르면 닫힘"이다. 서비스별 실제 모양은 실기기에서 직접 열어 보고 채워야 한다(대표 휴대폰 5분이면 된다: Instagram, 카카오톡, 네이버 블로그, Notion, Day One, Gmail).
+
+### 모바일 다듬은 안 ① (M-1, M-2, M-3)
+1. ⋯ 누르는 곳: 48×48(M-1의 점선). 카드 오른쪽 안쪽.
+2. 메뉴 줄 52px, 폭 232px. "나만 보기로 바꾸기"가 한 줄에 들어간다. 오른쪽 가장자리에서 10px 안쪽.
+3. 여는 방향: ⋯ 아래 남는 자리가 (메뉴 높이 + 탭 줄 56px)보다 작으면 위로 연다(M-2). 꼬리는 ⋯를 가리킨다.
+4. 메뉴 밖 어디를 눌러도 닫힌다. 닫을 때 그 자리의 동작(탭 이동 포함)은 하지 않는다(M-3). 가림막은 없다.
+5. 지우기를 누르면 메뉴가 닫히고 가운데 확인 창이 뜬다(1-6, 1-7).
+6. 뒤로 가기와 Esc도 닫는다. 메뉴가 열리면 포커스가 첫 줄로 간다.
+7. 스크린리더: 메뉴 `role="menu"`, 줄 `role="menuitem"`, ⋯ 버튼 `aria-haspopup="menu"` `aria-expanded`.
+
+### 남은 위험
+- 손가락이 ⋯를 가려 메뉴 위치가 어긋나 보일 수 있다. 꼬리와 ⋯ 눌린 색으로 줄인다.
+- 아래쪽 답에서 메뉴가 위로 열리면 위 답 일부를 가린다(메뉴가 뜬 동안만).
+- 서비스별 모양은 실기기에서 직접 보고 채운다(위 "확인하지 못한 것").
