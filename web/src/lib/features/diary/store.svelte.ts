@@ -26,6 +26,8 @@ class DiaryStore {
 	toggled = $state<Record<string, boolean>>({});
 	/** 시즌 안에서 서버 상태를 바꿨거나 다시 불렀다: 목록으로 돌아올 때 다시 받는다 */
 	dirty = false;
+	/** 시즌 목록 화면에서 눌러 이 시즌 안 화면에 왔다(← 가 기록을 되돌려 보던 자리로 돌아간다). 길 이름 표시는 routes가 `setFromList`로 한다 */
+	fromList = false;
 	/** 시즌 안 화면에서 목록으로 가는 중이다: 목록이 받은 값을 그대로 쓴다 */
 	reuse = false;
 	/** 답 동작 메뉴가 열려 있다(뒤로 가기는 메뉴만 닫는다, AnswerMenu) */
@@ -34,6 +36,11 @@ class DiaryStore {
 	notice: string | null = null;
 	/** 처음부터 다시 받을 때마다 올린다. 늦게 온 옛 응답을 버린다 */
 	private generation = 0;
+
+	/** 이 화면에 온 길이 시즌 목록 화면인가(routes가 afterNavigate에서 알린다. 시즌 안 화면 덩어리는 늦게 와서 스스로 알 수 없다) */
+	setFromList(value: boolean): void {
+		this.fromList = value;
+	}
 
 	reset(): void {
 		this.generation += 1;

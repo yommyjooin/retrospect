@@ -13,7 +13,7 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import { afterNavigate, beforeNavigate, goto, pushState } from '$app/navigation';
+	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { PaperWriter, answerMessages, drafts } from '#lib/features/answer/index.js';
@@ -67,11 +67,6 @@
 	}
 
 	// --- 목록으로 ---
-	/** 시즌 목록 화면에서 눌러 왔다(← 가 기록을 되돌린다) */
-	let fromList = false;
-	afterNavigate(({ from }) => {
-		fromList = from?.route.id === '/diary';
-	});
 	// 시즌 목록 화면으로 가는 길이면 목록이 받은 것을 그대로 쓴다(바뀐 것이 있을 때만 다시 받는다). 메뉴만 닫는 뒤로 가기는 세지 않는다
 	beforeNavigate(({ to, type }) => {
 		if (type === 'popstate' && diary.menuOpen) return;
@@ -81,7 +76,7 @@
 	/** 시즌 목록 화면으로 간다. 시즌 목록에서 왔으면 기록을 되돌리고, 아니면(주소로 바로 엶) 목록 주소로 바꾼다 */
 	function toList(replace: boolean) {
 		diary.reuse = true;
-		if (fromList && !replace) history.back();
+		if (diary.fromList && !replace) history.back();
 		else void goto(resolve('/diary'), { replaceState: true });
 	}
 

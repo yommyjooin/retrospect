@@ -8,9 +8,9 @@
 -->
 <script lang="ts">
 	import Offline from '#lib/ui/Offline.svelte';
-	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import Cover from './Cover.svelte';
+	import { warmSeasonPage } from './lazy';
 	import { messages } from './messages';
 	import { groupShelf, isOpen, shelves } from './shelf';
 	import { diary, type Settled } from './store.svelte';
@@ -39,6 +39,8 @@
 		diary.notice = null;
 	}
 	void diary.enterList().then(settled);
+	// 시즌 줄을 누르기 전에 시즌 안 화면 덩어리를 받아 둔다
+	warmSeasonPage();
 
 	$effect(() => {
 		if (diary.status !== 'loading') {
@@ -100,7 +102,9 @@
 						>
 							<span class="yt">{group.kind === 'year' ? group.year : messages.deletedSeason}</span>
 							<span class="yl" aria-hidden="true"></span>
-							<span class="chev" class:up={open} aria-hidden="true"><PixelIcon glyph="back" /></span>
+							<svg class="chev" class:up={open} width="20" height="12" viewBox="0 0 7 4" shape-rendering="crispEdges" aria-hidden="true" focusable="false"
+								><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 2h1v1H4zM5 1h1v1H5zM6 0h1v1H6z" fill="currentColor" /></svg
+							>
 						</button>
 						{#if open}
 							{#each shelves(group.seasons) as shelf (shelf[0]?.id)}
@@ -193,13 +197,13 @@
 		border-top-width: 1px;
 		border-top-color: var(--hair);
 	}
+	/* ⌄ 접힘, ⌃ 펼침 */
 	.chev {
 		flex: none;
-		display: inline-flex;
-		transform: rotate(-90deg);
+		color: var(--ink);
 	}
 	.chev.up {
-		transform: rotate(90deg);
+		transform: rotate(180deg);
 	}
 	.shelf {
 		margin-top: 2px;

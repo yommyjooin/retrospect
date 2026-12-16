@@ -4,7 +4,7 @@
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
-	import { goto } from '$app/navigation';
+	import { afterNavigate, goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
@@ -14,6 +14,9 @@
 	import { APP_TABS } from '../../app-tabs';
 
 	let ready = $state(false);
+
+	// 시즌 안 화면은 늦게 받는 덩어리라 온 길을 여기서 알린다: 시즌 목록 화면에서 눌러 왔으면 ←가 기록을 되돌린다
+	afterNavigate(({ from }) => diary.setFromList(from?.route.id === '/diary'));
 
 	$effect(() => {
 		void (async () => {
