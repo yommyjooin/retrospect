@@ -181,6 +181,8 @@ async def test_the_database_checks_body_length_1_to_200(
 ) -> None:
     w: CommentWorld = build_comment_world(capi)
     body = "가" * length
+    # 표가 있고 맞는 행은 들어간다(표가 없어서 실패하는 것과 구분한다).
+    await insert_comment(mig, answer_id=w.a1, user_id=uuid.UUID(w.b.user_id), body="기준")
     if ok:
         await insert_comment(mig, answer_id=w.a1, user_id=uuid.UUID(w.b.user_id), body=body)
         return
