@@ -10,7 +10,7 @@ web/src/
   lib/
     features/
       auth/             # 인증번호 입력, 세션
-      season/           # 시즌 만들기, 내 시즌, 시즌 탭(`SeasonTab`·`list.ts`, #260. #360: 닫힌 시즌 카드에 "닫힘" 칩)
+      season/           # 시즌 만들기, 내 시즌, 공개일·전환일 고르기 `DateTimeRows`(#461: 터치는 기기 선택기, 컴퓨터 `(hover: hover) and (pointer: fine)`는 `CalendarPopover` 달력·`TimeListPopover` 시각 목록, 계산은 `picker.ts`, 자리·닫기는 `popover.ts`), 시즌 탭(`SeasonTab`·`list.ts`, #260. #360: 닫힌 시즌 카드에 "닫힘" 칩)
       answer/           # 답 쓰기, 공개 후 읽기 시트·넘겨보기(#201), 공개일 연출 끝 장면 `RevealEnd`와 읽기 시트 맨 아래 다시 보기 버튼(#282). #410 #401: 닫힌 시즌(`season.closed`)에서 `QuestionSheet`·`ReadSheet`는 내 답이 있는 질문 줄에만 "내 답" 칩을 두고 답 없는 줄은 글자만이며, `PaperWriter` `closed`는 보이는 답·나만 보는 답 모두 입력칸을 읽기 전용(서버 본문, 기기에 쓰던 글은 안 씀)으로 하고 머리 버튼·"다시 남기기"를 없앤다(#426, 대표 12-15 Q-426a). 보이는 답은 "나만 보기로 바꾸기"만 된다. 닫힌 시즌 보이는 답의 칩 이름은 ", 내 답 보기"다. 글쓰기를 연 사이 시즌이 닫혀 409 `season_closed`를 받으면 토스트 + 같은 글쓰기가 읽기 전용으로 바뀐다(쓰던 글은 기기에 남고 다시 보내지 않는다)
       account/          # 더보기 `/more`(#465: 닉네임 줄 왼쪽에 내 사람 아이콘)·닉네임 바꾸기 `/more/nickname`(#283), 계정 삭제
       diary/            # 다이어리 `/diary`: 시즌 묶음별 내 답, 동작 시트, 고치기·나만 보기·지우기(#281, 계약 diary.md). #360: 답의 질문 상태 표시·묶음 머리 "닫힘"(지운 시즌이면 "지운 시즌"만)·상태별 동작 줄은 `model.ts`가 정한다. #397: 글쓰기에서 409 `question_archived`·`question_deleted`를 받은 뒤 글쓰기를 닫으면 `GET /me/diary`를 한 번 다시 불러온다

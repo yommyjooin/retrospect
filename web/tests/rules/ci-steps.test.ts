@@ -99,6 +99,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 가린 번호 스크린리더 이름(#400) 한 파일
 		const linkedLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-linked-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(linkedLogin?.[1]?.split(' ').sort()).toEqual(['sr-name']);
+		// 더보기 닉네임 줄 내 사람 아이콘(#465) 한 파일
+		const moreIcon = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-icon\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(moreIcon?.[1]?.split(' ').sort()).toEqual(['icon']);
+		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
+		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
 		// 클라이언트 보고(#193) 다섯 파일
 		const reports = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/client-reports\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(reports?.[1]?.split(' ').sort()).toEqual(['api-errors', 'errors', 'page-view', 'transport', 'web-vitals']);

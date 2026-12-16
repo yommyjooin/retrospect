@@ -417,6 +417,14 @@ jobs:
           for f in sr-name; do
             grep -q "acceptance/more-linked-login/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 더보기 닉네임 줄 내 사람 아이콘(#465)
+          for f in icon; do
+            grep -q "acceptance/more-icon/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 컴퓨터 공개일 달력·시각 목록(#461)
+          for f in create manage touch; do
+            grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 클라이언트 보고(#193)
           for f in transport page-view errors api-errors web-vitals; do
             grep -q "acceptance/client-reports/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -460,6 +468,7 @@ jobs:
           tests/acceptance/flow-03-reveal/crowd.e2e.ts
           tests/acceptance/closed-season
           tests/acceptance/diary
+          tests/acceptance/date-time-desktop
           tests/acceptance/writer-inert/writer-inert.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.

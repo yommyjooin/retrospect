@@ -3,9 +3,15 @@
   빠른 고르기 칩·달력 시트·"까지 n밤"은 없다(12-06 11차). 날짜 min·max는 서울 날짜.
   값은 서울 날짜·시각을 시각(ms)으로 바꿔 bind한다. 오류는 줄 아래 한 문장(role=alert).
   숨은 칸은 크기 0이라 누르는 것으로 세지 않고, 글자는 16px 이상이다(원칙 검사).
+  컴퓨터(`(hover: hover) and (pointer: fine)`, 부품을 열 때 한 번 판단, #461)는 기기 선택기 대신 직접 그린 달력(날짜 줄)과 시각 목록(시각 줄)을
+  줄 아래에 연다(`showPicker()`를 부르지 않는다). 한 번에 하나만 열린다. 범위는 부르는 쪽이 준다: 날짜 min·max, 시각 minAt·maxAt.
 -->
 <script lang="ts">
+	import { tick } from 'svelte';
+	import CalendarPopover from './CalendarPopover.svelte';
 	import { createMessages as m } from './owner-messages';
+	import { isFinePointer } from './picker';
+	import TimeListPopover from './TimeListPopover.svelte';
 	import { dayLabel, seoulDate, seoulInstant, seoulTime, timeLabel } from './when';
 
 	type Props = {
@@ -13,16 +19,57 @@
 		nowMs: number;
 		min: string;
 		max: string;
+		/** 컴퓨터 시각 목록: 이 시각보다 앞·뒤 줄은 범위 밖. 없으면 날짜 범위만 */
+		minAt?: number;
+		maxAt?: number;
 		error?: string;
 		onchange?: () => void;
 	};
 
-	let { value = $bindable(), nowMs, min, max, error = '', onchange }: Props = $props();
+	let { value = $bindable(), nowMs, min, max, minAt, maxAt, error = '', onchange }: Props = $props();
 
 	const uid = $props.id();
 	const errorId = `${uid}-error`;
 	let dateInput = $state<HTMLInputElement>();
 	let timeInput = $state<HTMLInputElement>();
+
+	/** 컴퓨터인가: 이 부품이 열릴 때 한 번 정한다(열린 사이 마우스를 꽂아도 바꾸지 않는다) */
+	const fine = isFinePointer();
+	let shown = $state<'date' | 'time' | null>(null);
+	let rowsEl = $state<HTMLElement>();
+	let dateRowEl = $state<HTMLButtonElement>();
+	let timeRowEl = $state<HTMLButtonElement>();
+
+	function toggle(kind: 'date' | 'time') {
+		shown = shown === kind ? null : kind;
+	}
+
+	async function close(kind: 'date' | 'time', focusRow: boolean) {
+		if (shown !== kind) return;
+		shown = null;
+		if (focusRow) {
+			await tick();
+			(kind === 'date' ? dateRowEl : timeRowEl)?.focus();
+		}
+	}
+
+	function pickDate(ymd: string) {
+		const next = seoulInstant(ymd, seoulTime(value));
+		if (Number.isFinite(next)) {
+			value = next;
+			onchange?.();
+		}
+		void close('date', true);
+	}
+
+	function pickTime(time: string) {
+		const next = seoulInstant(seoulDate(value), time);
+		if (Number.isFinite(next)) {
+			value = next;
+			onchange?.();
+		}
+		void close('time', true);
+	}
 
 	function open(el: HTMLInputElement | undefined) {
 		if (!el) return;
@@ -45,27 +92,43 @@
 	}
 </script>
 
-<div class="irows">
+<div class="irows" bind:this={rowsEl}>
 	<button
+		bind:this={dateRowEl}
 		type="button"
 		class="irw"
+		class:open={shown === 'date'}
+		aria-haspopup={fine ? 'dialog' : undefined}
+		aria-expanded={fine ? shown === 'date' : undefined}
 		aria-describedby={error ? errorId : undefined}
-		onclick={() => open(dateInput)}
+		onclick={() => (fine ? toggle('date') : open(dateInput))}
 	>
 		<span class="key">{m.dateKey}</span>
 		<span class="val">{dayLabel(value, nowMs)}</span>
 	</button>
 	<button
+		bind:this={timeRowEl}
 		type="button"
 		class="irw"
+		class:open={shown === 'time'}
+		aria-haspopup={fine ? 'listbox' : undefined}
+		aria-expanded={fine ? shown === 'time' : undefined}
 		aria-describedby={error ? errorId : undefined}
-		onclick={() => open(timeInput)}
+		onclick={() => (fine ? toggle('time') : open(timeInput))}
 	>
 		<span class="key">{m.timeKey}</span>
 		<span class="val">{timeLabel(value)}</span>
 	</button>
 </div>
 <p id={errorId} class="error" role="alert">{error}</p>
+{#if fine && rowsEl}
+	{#if shown === 'date'}
+		<CalendarPopover {value} {nowMs} {min} {max} anchor={rowsEl} onpick={pickDate} onclose={(focusRow: boolean) => close('date', focusRow)} />
+	{:else if shown === 'time'}
+		<TimeListPopover {value} {minAt} {maxAt} anchor={rowsEl} onpick={pickTime} onclose={(focusRow: boolean) => close('time', focusRow)} />
+	{/if}
+{/if}
+{#if !fine}
 <div class="pickers">
 	<input
 		bind:this={dateInput}
@@ -88,6 +151,7 @@
 		onchange={read}
 	/>
 </div>
+{/if}
 
 <style>
 	.irows {
@@ -125,7 +189,20 @@
 	}
 	.val::after {
 		content: ' ›';
+		display: inline-block;
 		color: var(--sub);
+		transition: transform 0.12s;
+	}
+	.irw.open {
+		background: var(--cta-soft, #ffe9d2);
+	}
+	.irw.open .val::after {
+		transform: rotate(90deg);
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.val::after {
+			transition: none;
+		}
 	}
 	.error {
 		min-height: 1lh;
