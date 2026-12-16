@@ -843,24 +843,16 @@
             "description": "닉네임 짓기 전이면 null(아이콘과 함께)",
             "title": "Nickname"
           },
-          "nickname_changeable_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null",
-            "title": "Nickname Changeable At"
+          "nickname_changeable": {
+            "description": "닉네임 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)",
+            "title": "Nickname Changeable",
+            "type": "boolean"
           }
         },
         "required": [
           "nickname",
           "icon",
-          "nickname_changeable_at",
+          "nickname_changeable",
           "icon_changeable"
         ],
         "title": "MyProfile",
@@ -1129,10 +1121,15 @@
           "nickname": {
             "title": "Nickname",
             "type": "string"
+          },
+          "nickname_changeable": {
+            "title": "Nickname Changeable",
+            "type": "boolean"
           }
         },
         "required": [
-          "nickname"
+          "nickname",
+          "nickname_changeable"
         ],
         "title": "SavedNickname",
         "type": "object"
@@ -3681,7 +3678,7 @@
                 }
               }
             },
-            "description": "`profile_required`, `nickname_change_too_soon`, `nickname_taken`"
+            "description": "`profile_required`, `nickname_change_unavailable`, `nickname_taken`"
           },
           "503": {
             "content": {

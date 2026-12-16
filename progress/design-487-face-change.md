@@ -108,8 +108,8 @@ SELECT 결과는 `k` 열뿐이고 `icon_holds`를 읽어 오지 않고 조건으
   - 변경권 0 409 / 닉네임 없음 / 본문·닉네임 400: 3
   - `nickname_taken` 409: 5 (읽기, RETN, 확인)
   - 바뀌는 200, 같은 키(모양만): 5 (읽기, users UPDATE, answers UPDATE)
-  - 바뀌는 200, 다른 키: 8 (읽기, RETN, 확인, users, answers, 홀드). 지금 7에서 읽기 문장 하나 늘었다(읽기와 확인을 둘로 나눴다). 계약의 PUT 쿼리 상한은 8이다(`전의 "쿼리 상한 8"`) — 상한 안이다.
-  - 계약이 쿼리 상한을 숫자로 두었는지는 PM이 확인해 주기 바란다. 인수 테스트의 상한이 8보다 작으면 읽기와 확인을 한 문장으로 합쳐야 하고, 그러면 같은 글자 200·0장 409가 RETN을 잡게 된다.
+  - 바뀌는 200, 다른 키: 8 (읽기, RETN, 확인, users, answers, 홀드). 지금 7에서 읽기 문장 하나 늘었다(읽기와 확인을 둘로 나눴다). 계약에 숫자 상한은 없고 인수 테스트의 상한 8 안이다(아래 정정).
+  - 정정(db-reviewer): "계약의 PUT 쿼리 상한은 8"은 틀렸다. 계약 `PUT /me/nickname`에 숫자 상한은 없다(8은 다른 엔드포인트). PM 결정: 계약에 상한을 더하지 않고, 인수 `test_nickname_query_counts.py`의 상한 8이 지킨다. 읽기와 확인을 합치지 않는다. 구현 뒤 실제 수는 위 표와 같다(단위 `test_nickname_query_count_internals.py`가 정확한 값으로 고정).
 
 ### 3. 없어지는 코드, 공개 이름
 - 지우는 것: `NicknameChangeTooSoon`(공개 클래스), `_changeable_at`, `_CHANGE_INTERVAL`(`_HOLD_DAYS`만 남음), `_Profile.changeable_at`, `_CHECK_SQL`의 `same_key`·`my_hold`·`changed_at`(이제 `taken`만), 되돌리기 분기, API의 `nickname_change_too_soon` 코드·`nickname_changeable_at` 응답 필드·OpenAPI 모델 필드, `test_icon_change_internals.py`의 `_HOLD_DAYS == _CHANGE_INTERVAL` 대조.

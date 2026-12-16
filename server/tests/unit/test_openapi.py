@@ -160,7 +160,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "outfit_color",
         "scarf_color",
     },
-    "MyProfile": {"nickname", "icon", "nickname_changeable_at", "icon_changeable"},
+    "MyProfile": {"nickname", "icon", "nickname_changeable", "icon_changeable"},
     "NicknameSuggestions": {"suggestions"},
     "SavedProfile": {"nickname", "icon"},
     "IconCandidates": {"candidates"},
@@ -528,9 +528,9 @@ def test_real_responses_match_the_documented_models(
         check.call("PUT", "/me/icon", None, token=owner, json={"icon": candidates[3]})
         check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
         check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
-        # #76 2b: 센 바꾸기 뒤에는 `nickname_changeable_at`이 시각이고, 두 번째는 409다.
+        # #487 12-17: 바꾼 뒤에는 `nickname_changeable`이 false이고, 두 번째는 409다.
         changed = check.call("GET", "/me/profile", nickname._MyProfile, token=other).json()
-        assert changed["nickname_changeable_at"] is not None
+        assert changed["nickname_changeable"] is False
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "cc"})
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "나"})
         suggestions = check.call(

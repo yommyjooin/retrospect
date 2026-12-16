@@ -1026,10 +1026,10 @@ export interface components {
              */
             nickname: string | null;
             /**
-             * Nickname Changeable At
-             * @description 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null
+             * Nickname Changeable
+             * @description 닉네임 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)
              */
-            nickname_changeable_at: string | null;
+            nickname_changeable: boolean;
         };
         /** NicknameSuggestions */
         NicknameSuggestions: {
@@ -1174,6 +1174,8 @@ export interface components {
         SavedNickname: {
             /** Nickname */
             nickname: string;
+            /** Nickname Changeable */
+            nickname_changeable: boolean;
         };
         /** SavedProfile */
         SavedProfile: {
@@ -2879,7 +2881,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `profile_required`, `nickname_change_too_soon`, `nickname_taken` */
+            /** @description `profile_required`, `nickname_change_unavailable`, `nickname_taken` */
             409: {
                 headers: {
                     [name: string]: unknown;

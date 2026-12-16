@@ -43,6 +43,7 @@ async def test_generated_icon_key_matches_python_for_every_key_with_random_none_
         await s.execute(text("CREATE TEMP TABLE t (LIKE users INCLUDING GENERATED) ON COMMIT DROP"))
         await s.execute(text("ALTER TABLE t ADD COLUMN n integer"))
         await s.execute(text("ALTER TABLE t ALTER COLUMN icon_change_tickets SET DEFAULT 1"))
+        await s.execute(text("ALTER TABLE t ALTER COLUMN nickname_change_tickets SET DEFAULT 1"))
         names = ", ".join(_COLUMNS)
         unnests = ", ".join(f"CAST(:{c} AS integer[])" for c in _COLUMNS)
         await s.execute(

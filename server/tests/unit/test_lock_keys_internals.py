@@ -13,7 +13,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
-from sqlalchemy import Integer, func, literal, select
+from sqlalchemy import Integer, func, literal, select, update
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
@@ -225,7 +225,11 @@ async def test_set_nickname_waits_only_for_the_lock_of_its_new_key(sm: SM, impat
 
     ns = locks.RETN
     # 다른 키("gini")의 잠금은 상관없다.
-    assert await _while_holding(sm, ns, nicknames._lock_key("gini"), change("Tree")) == "Tree"
+    changed = await _while_holding(sm, ns, nicknames._lock_key("gini"), change("Tree"))
+    assert changed == nicknames._NicknameChanged("Tree", True, False)
+    # 변경권을 다시 준다(한 장이면 위에서 썼다). 장수 0이면 RETN을 잡지 않고 끝난다.
+    async with sm.begin() as s:
+        await s.execute(update(User).where(User.id == me).values(nickname_change_tickets=1))
     # 새 키("leaf")의 잠금을 쥐고 있으면 기다리다 lock_timeout.
     with pytest.raises(DBAPIError) as info:
         await _while_holding(sm, ns, nicknames._lock_key("leaf"), change("Leaf"))

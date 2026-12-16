@@ -51,8 +51,7 @@
 	<MoreScreen
 		onunauthorized={unauthorized}
 		onloggedout={loggedOut}
-		onchange={() => void goto(resolve('/more/nickname'))}
-		onchangeface={() => void goto(resolve('/more/face'))}
+		onchange={() => void goto(resolve('/more/profile'))}
 	/>
 	<TabBar items={APP_TABS} current="/more" />
 {:else}

@@ -1,27 +1,7 @@
-// 얼굴 바꾸기 요청(계약 answers.md: GET /me/profile의 icon_changeable, PUT /me/icon, 검사 순서 1–6).
+// 얼굴 바꾸기 요청(계약 answers.md: PUT /me/icon, 검사 순서 1–6). 프로필 읽기는 profile.ts.
 // 화면이 고르기 쉬운 결과로 바꾼다. 후보 요청(POST /me/icon-candidates)은 처음 짓기와 같은 `FacePicker`가 부른다.
-import { send, type ApiResult, type IconChangedWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
-import { markIcon, startSession } from '#lib/features/auth/index.js';
-
-export type FaceProfileResult =
-	/** named: 닉네임·아이콘이 있다(짓기 전이 아니다). changeable: 얼굴을 바꿀 수 있다. icon: 지금 얼굴 */
-	| { kind: 'ok'; named: boolean; changeable: boolean; icon: IconWire | null }
-	| { kind: 'unauthorized' }
-	| { kind: 'failed' };
-
-/** GET /me/profile. 얼굴 바꾸기 화면을 열 때 부른다. 받으면 메모리 상태(auth)도 맞춘다 */
-export async function loadFaceProfile(): Promise<FaceProfileResult> {
-	const api = await startSession();
-	const res = await send<MyProfileWire>(api, 'GET', '/me/profile');
-	if (res.ok) {
-		const icon = res.data.nickname !== null ? res.data.icon : null;
-		const changeable = icon !== null && res.data.icon_changeable === true;
-		if (icon !== null) markIcon(icon, changeable);
-		return { kind: 'ok', named: icon !== null, changeable, icon };
-	}
-	if (res.status === 401) return { kind: 'unauthorized' };
-	return { kind: 'failed' };
-}
+import { send, type ApiResult, type IconChangedWire, type IconWire } from '#lib/api/index.js';
+import { startSession } from '#lib/features/auth/index.js';
 
 export type IconChangeResult =
 	| { kind: 'ok'; icon: IconWire; changeable: boolean }

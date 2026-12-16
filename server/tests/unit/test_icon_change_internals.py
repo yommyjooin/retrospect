@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -117,7 +117,12 @@ def test_migration_0018_uses_the_names_the_models_declare() -> None:
     assert "LOCK TABLE users IN ACCESS EXCLUSIVE MODE" in text
     assert "DEFAULT 1" in text
     user_checks = {str(c.name) for c in User.__table__.constraints if "tickets" in str(c.name)}
-    assert user_checks == {"ck_users_icon_change_tickets_nonneg"}
+    assert user_checks == {
+        "ck_users_icon_change_tickets_nonneg",
+        "ck_users_nickname_change_tickets_nonneg",
+    }
+    assert "nickname_changed_at" not in User.__table__.c
+    assert "ck_users_nickname_changed_at_requires_nickname" in text
     names = {str(c.name) for c in IconHold.__table__.constraints}
     assert {
         "pk_icon_holds",
@@ -129,5 +134,5 @@ def test_migration_0018_uses_the_names_the_models_declare() -> None:
 
 
 def test_the_icon_hold_period_is_the_nickname_hold_period_and_the_lock_is_reti() -> None:
-    assert service._HOLD_DAYS == service._CHANGE_INTERVAL
+    assert timedelta(seconds=30 * 86400) == service._HOLD_DAYS
     assert RETI == 0x52455449

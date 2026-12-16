@@ -10,6 +10,7 @@ export {
 	markNickname,
 	markIcon,
 	markIconChangeable,
+	markNicknameChangeable,
 	refreshProfile,
 	markSessionEnded,
 	logout,

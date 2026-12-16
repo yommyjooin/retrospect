@@ -120,16 +120,12 @@ class User(Base):
         ),
         CheckConstraint(f"num_nulls({_ICON_NULLS}) IN (0, 9)", name="icon_all_or_none"),
         CheckConstraint("(nickname IS NULL) = (icon_skin IS NULL)", name="icon_with_nickname"),
-        # 센 바꾸기 시각은 닉네임이 있는 계정에만 있다(0010, #76 2b).
-        CheckConstraint(
-            "nickname IS NOT NULL OR nickname_changed_at IS NULL",
-            name="nickname_changed_at_requires_nickname",
-        ),
         # 로그인 방법은 계정마다 많아야 하나다: 번호(`phone_hash`) 또는 카카오(`kakao_hash`)(0013,
         # #30).
         CheckConstraint("num_nonnulls(phone_hash, kakao_hash) <= 1", name="one_login_method"),
-        # 얼굴 바꾸기 변경권(0018, #487)은 0장 아래로 내려가지 않는다.
+        # 변경권(0018, #487)은 0장 아래로 내려가지 않는다.
         CheckConstraint("icon_change_tickets >= 0", name="icon_change_tickets_nonneg"),
+        CheckConstraint("nickname_change_tickets >= 0", name="nickname_change_tickets_nonneg"),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -154,8 +150,14 @@ class User(Base):
     icon_key: Mapped[str | None] = mapped_column(
         Text, Computed(_ICON_KEY_SQL, persisted=True), unique=True
     )
-    # 마지막 센 바꾸기(`PUT /me/nickname`) 시각(#76 2b). 처음 짓기는 세지 않아 NULL 그대로다.
-    nickname_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # 닉네임 변경권 장수(#487, 12-17). `PUT /me/nickname`이 실제로 바꿀 때만 1 줄인다. 처음 짓기·
+    # 제안·거절은 세지 않는다. 늘리는 길은 이 계약 밖이다. 그 길은 계정 행을 FOR UPDATE로 잠그거나
+    # `SET nickname_change_tickets = nickname_change_tickets + n`처럼 한 문장으로 늘려야 한다
+    # (`set_nickname`은 RETN 앞에서 계정 행을 잠근 호출자 아래에서 장수를 읽는다).
+    # DB 기본값은 마이그레이션 0018의 `DEFAULT 1`과 같은 글자다.
+    nickname_change_tickets: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1")
+    )
     # 얼굴 바꾸기 변경권 장수(#487). `PUT /me/icon`이 실제로 바꿀 때만 1 줄인다. 처음 짓기·후보는
     # 세지 않는다. 늘리는 길은 이 계약 밖(예정)이다. 그 길은 계정 행을 FOR UPDATE로 잠그거나 한
     # 문장으로 `SET icon_change_tickets = icon_change_tickets + n`처럼 원자적으로 늘려야 한다
