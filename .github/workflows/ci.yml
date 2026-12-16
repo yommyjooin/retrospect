@@ -391,6 +391,10 @@ jobs:
           for f in before-reveal after-reveal my-empty-page; do
             grep -q "acceptance/closed-season/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 남의 아지트(#501)
+          for f in room states season entry principles; do
+            grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 읽기 시트 (나)·[함께한 사람] 사람 아래 답 목록(#459, #460)
           for f in unfold me-mark; do
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
