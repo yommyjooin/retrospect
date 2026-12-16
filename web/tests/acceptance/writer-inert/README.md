@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #437), 2026-12-16. 상태: 구현 전(chromium-390에서 10개 중 6개가 지금 코드에서 실패한다. 4개는 반례·회귀로 통과한다).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #437), 2026-12-16. 상태: 구현됨(c700257, QA 통과 12-16). 구현 전에는 chromium-390에서 10개 중 6개가 실패했다.
 
 # 인수 테스트: 종이 글쓰기 뒤 화면 inert, 토스트는 inert 밖
 
@@ -36,4 +36,4 @@
 ## 모호한 점
 
 1. 마당 글쓰기가 열린 동안 질문 시트를 DOM에 남기는지 명세가 정하지 않는다(지금은 없앤다). 테스트는 남아 있으면 `inert`인지만 본다.
-2. WebKit은 접근성 트리를 읽는 API가 없어 포커스 판단만 본다. 이 로컬 Mac의 webkit-390에서는 이 폴더 테스트가 준비 단계(마당 트리를 눌러도 질문 시트가 열리지 않음, 다이어리 ⋯ 누름을 `<html>`이 가로챔)에서 멈춘다. 기존 `diary/actions.e2e.ts`의 고치기 테스트도 같은 곳에서 멈춰 이 폴더 탓이 아니다. CI WebKit 목록(`ci.yml` web-e2e-webkit)에 넣을지는 PM 몫.
+2. WebKit은 접근성 트리를 읽는 API가 없어 포커스 판단만 본다. 구현 뒤 로컬 webkit-390에서 이 폴더는 모두 통과했고(12-16 frontend-dev·QA), CI WebKit 목록(`ci.yml` web-e2e-webkit)에 넣었다.
