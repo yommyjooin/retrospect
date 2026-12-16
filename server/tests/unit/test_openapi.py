@@ -383,7 +383,7 @@ def test_query_parameters(spec: dict[str, Any]) -> None:
         "cursor": {"type": "string", "minLength": 1, "maxLength": 200},
     }
     answers_query = query("/invites/{code}/answers")
-    assert set(answers_query) == {"question_id", "limit", "cursor"}
+    assert set(answers_query) == {"question_id", "author_nickname", "limit", "cursor"}
     assert answers_query["limit"] == {
         "type": "integer",
         "minimum": 1,

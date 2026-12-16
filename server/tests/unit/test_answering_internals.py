@@ -436,6 +436,7 @@ def test_every_refusal_code_has_a_status() -> None:
         "invalid_body",
         "nickname_required",
         "invalid_question",
+        "invalid_nickname",
         "invalid_answer_body",
         "question_not_open",
         "not_participant",
