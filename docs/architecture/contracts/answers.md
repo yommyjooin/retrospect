@@ -4,15 +4,15 @@
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 상태: 확정
-- 관련 기능(features.json id): `account-nickname`, `person-icon`, `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
+- 관련 기능(features.json id): `account-nickname`, `person-icon`, `icon-change`(#487), `guest-answer`, `reveal-hidden`, `tree-view`, `after-reveal-question`
 - 관련 요구사항: `docs/product/requirements/guest-answer.md`, `docs/product/requirements/person-icon-nickname.md`, `docs/product/requirements/diary.md`(#176)
-- 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로), #76(3덩어리: 공개 후 쓰기, 나만 보기, 연출 본 기록), #176(12-07 #169 결정: 공개 후 보이는 답, 혼자 시즌 나만 보기, 지운 시즌), #280(닫힌 시즌·보관한 질문이 답에 주는 효과)
+- 관련 이슈: #28, #18, #32(닉네임 규칙을 RFC 8266 방식으로), #76(3덩어리: 공개 후 쓰기, 나만 보기, 연출 본 기록), #176(12-07 #169 결정: 공개 후 보이는 답, 혼자 시즌 나만 보기, 지운 시즌), #280(닫힌 시즌·보관한 질문이 답에 주는 효과), #487(얼굴 바꾸기, 변경권, 잡아 둔 아이콘)
 - 기반 계약: `docs/architecture/server-foundation.md` (`User`, `Question`, `Answer`, `AnswerView`), `contracts/auth.md` (Bearer 세션, `create_app`, `clock`), `contracts/seasons.md` (초대 코드, `InviteSeason`, 질문 종류)
 
 ## 범위
 
-- 다루는 것: 계정 닉네임 정하기·보기, 초대 코드로 답 작성, 내 답 수정·삭제, 나만 보기·다시 남기기, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한, 공개일 연출 본 기록, 마지막 보이는 답 지키기(공개 전후, 12-15 #420)·혼자 시즌의 나만 보기 거절·지운 시즌(#176).
-- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·시즌 지우기·질문 보관·지우기 엔드포인트(seasons 계약 "시즌 관리", #280. 이 계약은 그 상태가 답에 주는 효과만 정한다: 아래 "닫힌 시즌·보관한 질문"), 다이어리(내 답 전부 조회, `contracts/diary.md` #281), 아지트 조회(`contracts/azits.md` #501. 이 계약은 답 목록의 `author_nickname` 거르기만 정한다).
+- 다루는 것: 계정 닉네임 정하기·보기, 얼굴 바꾸기(#487), 초대 코드로 답 작성, 내 답 수정·삭제, 나만 보기·다시 남기기, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한, 공개일 연출 본 기록, 마지막 보이는 답 지키기(공개 전후, 12-15 #420)·혼자 시즌의 나만 보기 거절·지운 시즌(#176).
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디(`contracts/comments.md`, #481), 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·시즌 지우기·질문 보관·지우기 엔드포인트(seasons 계약 "시즌 관리", #280. 이 계약은 그 상태가 답에 주는 효과만 정한다: 아래 "닫힌 시즌·보관한 질문"), 다이어리(내 답 전부 조회, `contracts/diary.md` #281), 아지트 조회(`contracts/azits.md` #501. 이 계약은 답 목록의 `author_nickname` 거르기만 정한다).
 
 ## 실행 환경
 
@@ -40,9 +40,14 @@
 - 마이그레이션 `0006`: 이미 있는 행의 `nickname_key`를 새 규칙으로 다시 계산한다. 다시 계산한 키가 겹치거나, 이미 있는 `nickname`이 새 규칙의 정리 결과와 다르거나, 그 값을 `PUT /me/nickname`으로 보냈을 때 `400 invalid_nickname`이 될 값이면(금지 글자, 보이는 글자 없음, 길이, 빈 키) 업그레이드가 실패한다(지금 운영 데이터 없음). 실패하면 0006이 바꾼 것은 하나도 남지 않는다(행의 `nickname`·`nickname_key`는 0005 상태 그대로). 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0006은 이 계약의 규칙을 리비전 안에 고정해 두고 앱 코드를 import하지 않는다(나중에 규칙이 바뀌어도 0006의 동작은 같다). `downgrade`는 0005 규칙(ASCII `A`–`Z`만 소문자)으로 키를 되돌린다.
 - `User`의 사람 아이콘(#76 2a, 12-06 대표): 9개 정수 열 `icon_skin`, `icon_hair_style`, `icon_hair_color`, `icon_headwear`, `icon_headwear_color`, `icon_accessory`, `icon_accessory_color`, `icon_outfit_color`, `icon_scarf_color`(각각 아래 "사람 아이콘"의 범위 CHECK)와 `User.icon_key: str | None`(UNIQUE). 9개 열과 `icon_key`는 모두 `NULL`이거나 모두 `NULL`이 아니다. `nickname`이 `NULL`이면 아이콘도 `NULL`이고, `nickname`이 있으면 아이콘도 있다(DB CHECK). `icon_key`는 늘 `icon_key_of(그 계정의 9개 값)`이고 이것을 DB가 보장한다(생성 열 또는 CHECK. 앱이 따로 계산해 넣지 않는다).
 - 마이그레이션 `0009`(리비전 id `"0009"`, `down_revision` `"0008"`, 2a): 이미 `nickname`이 있는 계정마다 아직 아무도 안 쓰는 `icon_key`의 아이콘을 하나씩 넣는다(지금 운영 데이터 없음). `downgrade`는 추가한 열·제약만 지운다.
-- (#76 2b, 12-06 대표 승인) `User.nickname_changed_at: datetime | None` — 마지막 **센 바꾸기**(아래 `PUT /me/nickname`)의 시각. 처음 짓기(`POST /me/profile`)는 세지 않으므로 그 뒤에도 `NULL`이다. `nickname`이 `NULL`이면 `nickname_changed_at`도 `NULL`이다(DB CHECK).
+- ~~(#76 2b, 12-06 대표 승인) `User.nickname_changed_at: datetime | None` — 마지막 **센 바꾸기**(아래 `PUT /me/nickname`)의 시각. 처음 짓기(`POST /me/profile`)는 세지 않으므로 그 뒤에도 `NULL`이다. `nickname`이 `NULL`이면 `nickname_changed_at`도 `NULL`이다(DB CHECK).~~ (#487 12-17: 열을 지운다. 30일 제한이 없어졌다)
+- (#487, 12-17 대표 결정) `User.nickname_change_tickets: int` — 이 계정의 닉네임 **변경권** 장수. NOT NULL, ORM 기본값과 DB `server_default` 모두 `1`, CHECK `nickname_change_tickets >= 0`. `PUT /me/nickname`이 실제로 바꿀 때만 1 줄인다. 처음 짓기, 제안 요청, 실패한 요청은 바꾸지 않는다. 이 계약의 어느 엔드포인트도 늘리지 않는다. 얼굴 변경권(`icon_change_tickets`)과 따로 센다.
 - (#76 2b) **잡아 둔 이름** 표 `nickname_holds`: `user_id`(FK `users.id` `ON DELETE CASCADE`), `nickname_key`(UNIQUE), `release_at`. 바꾸기로 떠난 이름의 비교 키다. `clock() < release_at`인 행만 잡아 둔 이름이다(`clock() >= release_at`이면 풀린 것으로 본다. 풀린 행을 언제 지울지는 정하지 않는다).
 - (#76 2b) 마이그레이션 `0010`(리비전 id `"0010"`, `down_revision` `"0009"`): 이미 있는 행의 `nickname_key`를 새 규칙(U+0020도 뺌)으로 다시 계산하고, 위 열과 표, 닉네임 제안 요청 기록 표를 만든다. 다시 계산한 키가 둘 이상의 계정에서 같으면 업그레이드가 실패한다(12-06 N10, 지금 운영 데이터 없음). 실패하면 0010이 바꾼 것은 하나도 남지 않는다. 실패 메시지와 로그에는 닉네임·키의 글자가 나오지 않는다(계정 id와 이유만). 0010은 규칙을 리비전 안에 고정하고 앱 코드를 import하지 않는다. `downgrade`는 키를 0009 규칙(0006 규칙, 띄어쓰기를 빼지 않음)으로 다시 계산하고 더한 열·표를 지운다.
+- (#487, 12-16 대표 결정) `User.icon_change_tickets: int` — 이 계정의 **변경권**(얼굴 바꾸기) 장수. NOT NULL, ORM 기본값과 DB `server_default` 모두 `1`, CHECK `icon_change_tickets >= 0`. `PUT /me/icon`이 실제로 아이콘을 바꿀 때만 1 줄인다. 처음 짓기(`POST /me/profile`), 후보 요청, 실패한 요청은 바꾸지 않는다. 이 계약의 어느 엔드포인트도 늘리지 않는다(이벤트로 늘리는 길은 이 계약 밖, 예정). 닉네임 변경권(`nickname_change_tickets`)과 따로 센다.
+- (#487) **잡아 둔 아이콘** 표 `icon_holds`: `icon_key`(빈 문자열이 아닌 문자열, UNIQUE. 기본 키로 둔다. `nickname_holds`와 같다), `user_id`(FK `users.id` `ON DELETE CASCADE`), `release_at`(시간대 있는 시각, NOT NULL). 얼굴 바꾸기로 떠난 아이콘의 비교 키다. 9개 부위 값은 두지 않는다. `clock() < release_at`인 행만 잡아 둔 아이콘이다(`clock() >= release_at`이면 풀린 것으로 본다. 풀린 행을 언제 지울지는 정하지 않는다). 계정을 지우면 그 계정의 행도 함께 지워진다. 그래서 그 비교 키는 바로 다른 계정이 쓸 수 있다(accounts-delete 계약 "삭제한 계정의 아이콘은 바로 다른 계정이 정할 수 있다"와 같은 규칙).
+- (#487) 한 비교 키는 지금 아이콘(`users.icon_key`)과 잡아 둔 아이콘(풀리지 않은 `icon_holds` 행)을 통틀어 많아야 한 계정의 것이다. 어떤 요청이 끝난 뒤에도 이 규칙이 지켜진다.
+- (#487) 마이그레이션(`"0018"`, #487이 먼저 머지됨. #481 한마디는 이 뒤 `"0019"`·`"0020"`): `users.icon_change_tickets`·`users.nickname_change_tickets`(이미 있는 계정은 모두 `1`. 12-17 대표: 운영 데이터가 없어 이미 바꾼 계정이 없다)와 `icon_holds` 표를 만들고, `users.nickname_changed_at`과 그 CHECK를 지운다. `downgrade`는 더한 열·표를 지우고 `nickname_changed_at`을 `NULL`로 다시 만들고 그 CHECK(`nickname`이 `NULL`이면 `nickname_changed_at`도 `NULL`)도 다시 만든다(값은 되살리지 않는다). 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0014`와 같은 규칙).
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나(나만 보는 답 포함).
 - (#176, C-169b) 답이 있는 질문 행은 지울 수 없다: FK `answers.question_id → questions.id`는 `ON DELETE RESTRICT`다(전에는 `CASCADE`). 그래서 답이 있는 질문의 시즌 행도 지울 수 없다(`questions.season_id`의 `CASCADE`가 막힌다). 이 계약과 계정 삭제 계약의 어느 경로도 답 행이 남은 질문·시즌 행을 지우지 않는다(계정 삭제는 내 답을 먼저 지우고, 남의 답이 남은 시즌은 지우지 않는다).
@@ -117,7 +122,7 @@
 - 모든 엔드포인트는 로그인이 필요하다. `401`, `WWW-Authenticate: Bearer`, Bearer 헤더 형식, naive `clock`의 `503` 순서는 seasons 계약 "실행 환경"과 같다. 세션 쿠키 인증, CSRF `403`(준비 안 됨 `503` 바로 뒤), CORS, 캐시 금지는 auth 계약 "웹 세션"을 따른다(#80).
 - 인증은 경로의 다른 검사(초대 코드 형식, `answer_id` 형식, 존재 여부)보다 먼저다. 순서: 준비 안 됨 `503` → 쿠키 출처의 CSRF `403`(auth 계약 "웹 세션") → 헤더 없음·형식 틀림 `401` → naive `clock` `503` → 세션 조회(DB) 실패는 `503`, 모르는·만료된 토큰은 `401` → 그 뒤 엔드포인트별 검사. 따라서 형식이 맞는 토큰이 있으면 형식이 틀린 초대 코드나 UUID가 아닌 `answer_id`도 naive `clock`이면 `503`, 세션 조회 중 DB 오류면 `503`이다. "DB를 거치지 않고 `404`"는 초대 코드로 시즌을 찾는 SELECT를 하지 않는다는 뜻이다.
 - 요청·응답 본문은 JSON. 오류 본문은 항상 `{"error": "<코드>"}` 하나의 키만 갖는다.
-- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_change_too_soon`, `nickname_required`, `invalid_icon`, `icon_taken`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_not_open`, `not_participant`, `not_revealed`, `already_answered`, `season_full`, `last_visible_answer`, `solo_season`, `season_deleted`, `season_closed`, `question_archived`, `question_deleted`, `unauthorized`, `forbidden`, `not_found`, `unavailable`. (#76 3덩어리에서 `question_closed`, `answer_locked`는 없어졌다. 이 계약의 어느 응답에도 나오지 않는다.)
+- 오류 코드: `invalid_body`, `invalid_nickname`, `nickname_taken`, `nickname_change_unavailable`, `nickname_required`, `invalid_icon`, `icon_taken`, `icon_change_unavailable`, `profile_exists`, `profile_required`, `too_many_requests`, `invalid_question`, `invalid_answer_body`, `question_not_open`, `not_participant`, `not_revealed`, `already_answered`, `season_full`, `last_visible_answer`, `solo_season`, `season_deleted`, `season_closed`, `question_archived`, `question_deleted`, `unauthorized`, `forbidden`, `not_found`, `unavailable`. (#76 3덩어리에서 `question_closed`, `answer_locked`는 없어졌다. 이 계약의 어느 응답에도 나오지 않는다.)
 - 글자 수는 유니코드 코드 포인트 수(파이썬 `len`). "앞뒤 공백 제거"는 파이썬 `str.strip()`(인자 없음).
 - 금지 글자: U+0000과 짝 없는 서로게이트(U+D800–U+DFFF). 닉네임과 답 본문에 들어 있으면 그 필드의 `400`이다.
 - 시각 필드는 seasons 계약과 같은 ISO 8601 + UTC 오프셋 문자열.
@@ -195,43 +200,75 @@
 
 ### `GET /me/profile` (#76 2a)
 
-- 성공: `200 {"nickname": str | null, "icon": Icon | null, "nickname_changeable_at": str | null}` — 보는 계정의 지금 값. `nickname`·`icon`은 둘 다 있거나 둘 다 `null`이다.
-- (#76 2b) `nickname_changeable_at`: 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각(`nickname_changed_at + 30일`). 지금 할 수 있거나 닉네임이 없으면 `null`. "30일"은 정확히 30 × 86400초다.
+- 성공: `200 {"nickname": str | null, "icon": Icon | null, "nickname_changeable": bool, "icon_changeable": bool}` — 보는 계정의 지금 값. `nickname`·`icon`은 둘 다 있거나 둘 다 `null`이다.
+- (#487, 12-17) `nickname_changeable`: 닉네임이 있고 `nickname_change_tickets >= 1`이면 `true`. 닉네임이 없거나 변경권이 0장이면 `false`. 전의 `nickname_changeable_at`(30일 시각)은 응답에서 없어졌다.
+- (#487) `icon_changeable`: 닉네임이 있고 `icon_change_tickets >= 1`이면 `true`. 닉네임이 없거나 변경권이 0장이면 `false`. 변경권 장수는 응답에 나오지 않는다.
 
 ### `POST /me/icon-candidates` (#76 2a)
 
 - 요청 본문은 보지 않는다.
-- 성공: `200 {"candidates": [Icon, ...]}` — 정확히 8개(안 쓰인 비교 키가 8개보다 적으면 남은 것 모두, 0개면 빈 배열). 닉네임을 이미 지은 계정도 부를 수 있다. 8개의 `icon_key`는 서로 다르고, 응답을 만들 때 어떤 계정의 `icon_key`와도 같지 않다. 서버는 후보를 잡아 두지 않는다(같은 후보가 다른 계정에게도 갈 수 있다). 후보는 안 쓰인 비교 키 중에서 무작위로 고른다(분포는 테스트하지 않는다). `headwear`·`accessory`가 0인 후보의 색 값도 범위 안이다.
+- 성공: `200 {"candidates": [Icon, ...]}` — 정확히 8개(안 쓰인 비교 키가 8개보다 적으면 남은 것 모두, 0개면 빈 배열). 닉네임을 이미 지은 계정도 부를 수 있다. 8개의 `icon_key`는 서로 다르고, 응답을 만들 때 어떤 계정의 `icon_key`와도 같지 않고, 어떤 계정(보는 계정 포함)의 잡아 둔 아이콘과도 같지 않다(#487). 서버는 후보를 잡아 두지 않는다(같은 후보가 다른 계정에게도 갈 수 있다). 후보는 안 쓰인 비교 키 중에서 무작위로 고른다(분포는 테스트하지 않는다). `headwear`·`accessory`가 0인 후보의 색 값도 범위 안이다.
 - 요청 제한: 이 계정의 수락된 요청이 `(now - 60초, now]`에 이미 10번이면, 또는 `(now - 3600초, now]`에 이미 100번이면 `429 {"error": "too_many_requests"}` + `Retry-After`(auth 계약의 `Retry-After` 규칙과 같다: 가장 늦게 풀리는 제한까지 남은 초를 올림, 1 이상). "수락된 요청"은 `200`으로 끝난 요청이다. 거절된 요청(`429`, `401`, `503`)은 세지 않는다. 계정 단위이고 다른 계정에 영향이 없다. 시각은 `clock()`.
-- 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 아이콘 값·`icon_key`·닉네임이 없다(안 쓰였는지는 후보의 비교 키를 조건으로 넣어 확인한다).
+- 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 아이콘 값·`icon_key`·닉네임, 다른 계정의 `icon_holds` 행 값이 없다(안 쓰였는지는 후보의 비교 키를 조건으로 넣어 확인한다).
 - 동시성: 같은 계정이 동시에 많이 요청해도 제한을 넘는 수락은 없다. 응답은 `200` 또는 `429`뿐이다.
 
 ### `POST /me/profile` (#76 2a, 처음 짓기)
 
 - 요청: `{"nickname": str, "icon": Icon}`. 다른 키는 무시한다.
-- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다: ① `400 invalid_body` ② `nickname`(`PUT /me/nickname`과 같은 규칙, 막는 이름 포함) `400 invalid_nickname` ③ `icon` `400 invalid_icon` ④ 이미 닉네임이 있는 계정이면: 저장된 `nickname_key`와 요청 닉네임의 키가 같고 저장된 아이콘 9개 값이 요청과 모두 같으면 `200 {"nickname", "icon"}`(저장된 값, 바뀌는 것 없음), 아니면 `409 profile_exists` ⑤ 다른 계정의 `nickname_key`이거나 다른 계정이 잡아 둔 이름(#76 2b)이면 `409 nickname_taken` ⑥ 다른 계정의 `icon_key`와 같으면 `409 icon_taken`.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다: ① `400 invalid_body` ② `nickname`(`PUT /me/nickname`과 같은 규칙, 막는 이름 포함) `400 invalid_nickname` ③ `icon` `400 invalid_icon` ④ 이미 닉네임이 있는 계정이면: 저장된 `nickname_key`와 요청 닉네임의 키가 같고 저장된 아이콘 9개 값이 요청과 모두 같으면 `200 {"nickname", "icon"}`(저장된 값, 바뀌는 것 없음), 아니면 `409 profile_exists` ⑤ 다른 계정의 `nickname_key`이거나 다른 계정이 잡아 둔 이름(#76 2b)이면 `409 nickname_taken` ⑥ 다른 계정의 `icon_key`와 같거나 다른 계정이 잡아 둔 아이콘이면(#487) `409 icon_taken`.
 - 성공: `201 {"nickname": str, "icon": Icon}`. `nickname`·`nickname_key`·아이콘 9개 값·`icon_key`를 한 트랜잭션으로 저장한다. 실패한 요청은 아무것도 바꾸지 않는다.
 - 서버가 준 후보인지는 따지지 않는다(범위 안이고 아무도 안 쓰면 받는다, 12-06 N3).
 - 동시성: 서로 다른 계정이 같은 `icon_key`(또는 같은 `nickname_key`)로 동시에 요청하면 정확히 하나만 `201`이고 나머지는 `409 icon_taken`(또는 `409 nickname_taken`)이다. 같은 계정이 동시에 여러 번 요청하면 저장은 한 번이고, 먼저 저장한 요청이 `201`, 나머지는 ④의 규칙대로 `200` 또는 `409 profile_exists`다. 어느 경우도 `503`이 아니다.
+
+### `PUT /me/icon` (#487, 얼굴 바꾸기)
+
+- 요청: `{"icon": Icon}`. 다른 키는 무시한다. 닉네임은 바꾸지 않는다.
+- 검사 순서. 앞 단계에서 걸리면 뒤는 보지 않는다. 걸린 요청은 아무것도 바꾸지 않는다:
+  1. 보는 계정의 `nickname`이 `NULL`이면 본문 검사보다 먼저 `409 profile_required`(`PUT /me/nickname`과 같다).
+  2. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`.
+  3. `icon`이 "사람 아이콘"의 `Icon`이 아니면 `400 invalid_icon`.
+  4. `icon_key_of(icon)`이 보는 계정의 지금 `icon_key`와 같으면 `200`. 저장된 9개 값을 돌려주고 아무것도 바꾸지 않는다(변경권 그대로, 잡아 두는 것 없음). `scarf_color`처럼 비교 키에 들지 않는 값만 달라도 저장하지 않는다. 이 단계는 변경권 검사보다 먼저다. 그래서 응답을 못 받고 다시 보낸 요청은 변경권이 0장이어도 `200`이다.
+  5. `icon_change_tickets`가 0이면 `409 icon_change_unavailable`.
+  6. 다른 계정의 `icon_key`이거나 다른 계정이 잡아 둔 아이콘이면 `409 icon_taken`. 보는 계정 자신이 잡아 둔 아이콘은 여기서 걸리지 않는다.
+- 성공(4 말고): `200`. 한 트랜잭션으로 다음을 모두 한다:
+  - 9개 아이콘 열을 요청 값으로 바꾼다(`icon_key`는 DB가 다시 계산한다).
+  - `icon_change_tickets`를 1 줄인다.
+  - 떠나는 비교 키(바꾸기 전 `icon_key`)를 보는 계정의 잡아 둔 아이콘으로 둔다. `release_at = clock() + 30일`(정확히 30 × 86400초). 이미 보는 계정이 잡아 둔 키면 `release_at`만 새로 한다.
+  - 새 비교 키가 보는 계정 자신이 잡아 둔 아이콘이었으면 그 행을 지운다.
+  - 답 행은 바꾸지 않는다. `author_icon`은 쓴 계정의 지금 아이콘이므로 다음 요청부터 모든 답·함께한 사람·시즌 요약에 새 아이콘이 나온다(지난 시즌 포함).
+- 응답 본문(4·성공 모두): `{"icon": Icon, "icon_changeable": bool}`. `icon`은 요청 뒤 저장된 9개 값, `icon_changeable`은 요청 뒤 상태로 `GET /me/profile`과 같은 규칙이다.
+- 서버가 준 후보인지는 따지지 않는다(`POST /me/profile`과 같다, 12-06 N3).
+- 요청 제한은 없다(변경권이 한도다). 후보 요청(`POST /me/icon-candidates`)의 요청 제한과 기록에 들지 않는다.
+- 경계: 계정 A가 아이콘 K를 떠난 시각이 `t`이면, 다른 계정 B의 `PUT /me/icon`·`POST /me/profile`이 K로 `t + 30일 - 1마이크로초`에 `409 icon_taken`, `t + 30일`에 성공(`200`·`201`). `POST /me/icon-candidates`는 `t + 30일 - 1마이크로초`까지 K를 후보로 주지 않는다.
+- 예: A의 아이콘이 K1, 변경권 1장이다. `PUT /me/icon` K2 → `200 {"icon": K2, "icon_changeable": false}`, K1은 A가 잡아 둔 아이콘. 다시 K2 → `200`(바뀌는 것 없음). K3 → `409 icon_change_unavailable`. B가 K1으로 `POST /me/profile` → `409 icon_taken`.
+- 숨김: 응답과 이 요청의 SELECT 결과 행 어디에도 다른 계정의 아이콘 값·닉네임·`icon_key`, 다른 계정의 `icon_holds` 행 값이 없다(쓰이는지는 요청의 비교 키를 조건으로 넣은 `EXISTS`의 참·거짓으로만 확인한다). 응답은 겹친 상대가 지금 쓰는 계정인지 잡아 둔 계정인지 알리지 않는다(둘 다 `icon_taken`).
+- 동시성: 같은 계정이 서로 다른 아이콘으로 동시에 여러 번 요청하면 응답은 `200` 또는 `409`뿐이다(`503`이 아니다). 변경권 1장으로 실제로 바뀌는 `200`은 많아야 하나다. 끝난 뒤 `icon_change_tickets`는 0 이상이고, 처음 장수에서 실제로 바뀐 `200`의 수를 뺀 값이다. 끝난 뒤 그 계정의 아이콘은 실제로 바뀐 `200`의 값이거나(바뀐 것이 없으면) 처음 값이다.
+- 동시성: 응답을 못 받고 같은 아이콘을 다시 보낸 요청이 첫 요청과 겹쳐도 응답은 `200` 또는 `409 icon_change_unavailable`이다(`503`이 아니다). 변경권은 한 번만 줄어든다.
+- 동시성: 서로 다른 계정이 같은 비교 키로 동시에 `PUT /me/icon` 또는 `POST /me/profile`을 보내면 많아야 하나만 성공하고 나머지는 `409 icon_taken`이다(`503`이 아니다). 한 계정이 K를 떠나는 `PUT /me/icon`과 다른 계정의 K로 저장하는 요청이 동시에 와도 그 다른 계정은 `409 icon_taken`이다(K는 지금 아이콘이거나 잡아 둔 아이콘이다).
 
 ### `PUT /me/nickname`
 
 - (#76 2a) 닉네임 바꾸기 전용이다. 보는 계정의 `nickname`이 `NULL`이면 본문 검사보다 먼저 `409 profile_required`이고 바뀌는 것은 없다(처음 짓기는 `POST /me/profile`). 아이콘은 바꾸지 않는다.
 
 - 요청: `{"nickname": str}`. 다른 키는 무시한다.
-- 검사 순서(#76 2b, 12-06 대표 승인). 앞 단계에서 걸리면 뒤는 보지 않는다:
+- 검사 순서(#487, 12-17 대표 결정. 전의 #76 2b 순서 — 모양만 바꾸기는 세지 않음, 되돌리기, 30일 제한 — 를 덮는다). 앞 단계에서 걸리면 뒤는 보지 않는다. 걸린 요청은 아무것도 바꾸지 않는다:
   1. 본문이 JSON 객체가 아니거나 깨졌으면 `400 invalid_body`.
   2. `nickname`: 문자열이어야 한다. "닉네임 규칙"으로 정리한 값이 1–20자이고 금지 글자가 없고 막는 이름이 아니어야 한다. 아니면 `400 invalid_nickname`. 저장·응답은 정리한 값.
-  3. 비교 키가 보는 계정의 지금 `nickname_key`와 같으면(예: `gini` → `Gini`, `지니` → `지 니`): `200`. 저장 모양만 바꾼다. 센 바꾸기가 아니고(`nickname_changed_at` 그대로) 아무것도 잡아 두지 않는다. 30일 제한과 상관없다.
-  4. 비교 키가 보는 계정 자신이 잡아 둔 이름이면 **되돌리기**: 30일 제한과 상관없이 받는다. 센 바꾸기가 아니다(`nickname_changed_at` 그대로). 그 잡아 둔 행은 없어진다.
-  5. 그 밖은 **센 바꾸기**: `nickname_changed_at`이 있고 `clock() < nickname_changed_at + 30일`이면 `409 nickname_change_too_soon`. 바뀌는 것은 없다.
-  6. 다른 계정의 `nickname_key`와 같거나 다른 계정이 잡아 둔 이름이면 `409 nickname_taken`. 바뀌는 것은 없다.
-- 성공(3·4·5): `200 {"nickname": str}`. `User.nickname`, `User.nickname_key`, 그 계정의 모든 답의 `author_nickname`을 한 트랜잭션으로 바꾼다. 4·5에서는 같은 트랜잭션에서 떠나는 이름의 비교 키를 보는 계정의 잡아 둔 이름으로 두고 `release_at = clock() + 30일`(이미 보는 계정이 잡아 둔 키면 `release_at`만 새로), 5에서는 `nickname_changed_at = clock()`. 실패한 요청은 아무것도 바꾸지 않는다.
-- 처음 짓기(`POST /me/profile`)는 세지 않는다. 그래서 지은 바로 뒤에도 센 바꾸기를 한 번 할 수 있다(12-06 대표).
-- 경계: 센 바꾸기 뒤 `nickname_changed_at + 30일 - 1마이크로초`에 다른 이름으로 바꾸면 `409 nickname_change_too_soon`, `+ 30일`에 `200`. 잡아 둔 이름은 `release_at - 1마이크로초`에 다른 계정이 쓰면 `409 nickname_taken`, `release_at`에 성공.
-- 예: A가 `지니`를 `보리`로 바꾼다(센 바꾸기, `지니` 잡아 둠). 다음 날 `지니`로 되돌린다(`200`, `보리` 잡아 둠, `지니`는 풀림이 아니라 다시 A의 지금 이름). 그다음 `구름`으로 바꾸면 첫 바꾸기 + 30일 전까지 `409 nickname_change_too_soon`.
+  3. 정리한 값이 보는 계정의 지금 `nickname`과 글자까지 같으면 `200`. 바뀌는 것이 없다(변경권 그대로, 잡아 두는 것 없음). 이 단계는 변경권 검사보다 먼저다. 그래서 응답을 못 받고 다시 보낸 요청은 변경권이 0장이어도 `200`이다.
+  4. `nickname_change_tickets`가 0이면 `409 nickname_change_unavailable`.
+  5. 다른 계정의 `nickname_key`와 같거나 다른 계정이 잡아 둔 이름이면 `409 nickname_taken`. 보는 계정 자신이 잡아 둔 이름은 여기서 걸리지 않는다.
+- 성공(3 말고): `200`. 한 트랜잭션으로 다음을 모두 한다:
+  - `User.nickname`, `User.nickname_key`, 그 계정의 모든 답의 `author_nickname`을 바꾼다.
+  - `nickname_change_tickets`를 1 줄인다. 비교 키가 같은 바꾸기(대소문자·띄어쓰기만, 예: `gini` → `Gini`, `지니` → `지 니`)도 1장을 쓴다(12-16 확정).
+  - 비교 키가 바뀌면 떠나는 비교 키를 보는 계정의 잡아 둔 이름으로 둔다. `release_at = clock() + 30일`(정확히 30 × 86400초). 이미 보는 계정이 잡아 둔 키면 `release_at`만 새로 한다. 비교 키가 같으면 아무것도 잡아 두지 않는다.
+  - 새 비교 키가 보는 계정 자신이 잡아 둔 이름이었으면 그 행을 지운다(되돌리기가 아니라 보통 바꾸기다. 변경권을 쓴다).
+- 응답 본문(3·성공 모두): `{"nickname": str, "nickname_changeable": bool}`. `nickname`은 요청 뒤 저장된 값, `nickname_changeable`은 요청 뒤 상태로 `GET /me/profile`과 같은 규칙이다.
+- 처음 짓기(`POST /me/profile`)는 변경권을 쓰지 않는다. 그래서 지은 바로 뒤에도 바꾸기를 한 번 할 수 있다(12-06 대표, 12-16 확정).
+- 경계: 잡아 둔 이름은 `release_at - 1마이크로초`에 다른 계정이 쓰면 `409 nickname_taken`, `release_at`에 성공.
+- 예: A가 `지니`, 변경권 1장이다. `보리`로 바꾼다 → `200 {"nickname": "보리", "nickname_changeable": false}`, `지니`는 A가 잡아 둔 이름. 다시 `보리` → `200`(바뀌는 것 없음). `지니` → `409 nickname_change_unavailable`(되돌리기 없음). B가 `지니`로 `POST /me/profile` → `409 nickname_taken`.
 - 동시성: 서로 다른 계정이 같은 키의 닉네임(누구의 지금 키·잡아 둔 키든)을 동시에 요청하면 많아야 하나만 `200`(또는 `POST /me/profile`의 `201`)이고 나머지는 `409 nickname_taken`이다(`503`이 아니다). 모두 끝난 뒤 한 비교 키는 지금 키와 잡아 둔 키를 통틀어 많아야 한 계정의 것이다.
-- 동시성: 같은 계정이 서로 다른 닉네임으로 동시에 여러 번 요청하면 응답은 `200` 또는 `409`뿐이다(`503`이 아니다). 그중 센 바꾸기로 `200`을 받는 것은 많아야 하나다. 끝난 뒤 그 계정의 `nickname`은 `200`을 받은 값 중 하나이고, 그 계정의 모든 답의 `author_nickname`이 그 값과 같다.
+- 동시성: 같은 계정이 서로 다른 닉네임으로 동시에 여러 번 요청하면 응답은 `200` 또는 `409`뿐이다(`503`이 아니다). 변경권 1장으로 실제로 바뀌는 `200`은 많아야 하나다. 끝난 뒤 `nickname_change_tickets`는 처음 장수에서 실제로 바뀐 `200`의 수를 뺀 값이다. 끝난 뒤 그 계정의 `nickname`은 실제로 바뀐 `200`의 값이거나(바뀐 것이 없으면) 처음 값이고, 그 계정의 모든 답의 `author_nickname`이 그 값과 같다.
+- 동시성: 응답을 못 받고 같은 닉네임을 다시 보낸 요청이 첫 요청과 겹쳐도 응답은 `200` 또는 `409 nickname_change_unavailable`이다(`503`이 아니다). 변경권은 한 번만 줄어든다.
 
 ### `POST /me/nickname-suggestions` (#76 2b, 12-06 대표 N9)
 
@@ -417,6 +454,8 @@
 - (#501) 새 공개 이름: `app.features.answers.can_view_season_clause`, `app.core.nickname`의 세 함수(`contracts/azits.md` "공개 이름"). `nickname_key_of`의 정의가 `app.core.nickname`으로 옮겨 가고 `app.features.accounts.nickname_key_of`는 같은 객체를 다시 내보낸다. `list_answer_page`의 시그니처에 거르기 값이 더해진다(동작은 HTTP 규칙으로만 정한다).
 
 - (#353) 새 공개 이름: 오류 코드 `question_archived`, `question_deleted`(`PATCH /answers/{answer_id}` ⑤a). 새 함수·모듈은 없다. 서비스 진입점 `find_my_answer`가 돌려주는 값에 질문 상태(`question_state`)가 더해진다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- (#487) 새 공개 이름: `app.db.models.IconHold`(`icon_holds` 표), 열 `User.icon_change_tickets`, 오류 코드 `icon_change_unavailable`, 서비스 진입점 `app.features.accounts.service.change_icon(...)`(`PUT /me/icon`). 시그니처·동작이 바뀌는 것: `get_profile`(`icon_changeable`), `icon_candidates`·`create_profile`(잡아 둔 아이콘을 뺀다·막는다). 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
+- (#487, 12-17) 닉네임 변경권: 새 공개 이름은 열 `User.nickname_change_tickets`, 오류 코드 `nickname_change_unavailable`. 없어지는 공개 이름은 `app.features.accounts.service.NicknameChangeTooSoon`, 열 `User.nickname_changed_at`, 오류 코드 `nickname_change_too_soon`, `GET /me/profile`의 `nickname_changeable_at`. 시그니처·동작이 바뀌는 것: `set_nickname`(반환 값에 바뀌었는지·`nickname_changeable`), `get_profile`(`nickname_changeable`). 거절 예외는 `_`로 시작하는 이름이다. 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 
 ## 닫힌 시즌·보관한 질문 (#280)
 

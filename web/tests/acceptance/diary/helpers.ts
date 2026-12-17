@@ -1,6 +1,6 @@
 // 다이어리 화면을 따라가는 손잡이와 준비 데이터. 셀렉터는 역할·접근 가능한 이름·글만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 흐름 04·02 helpers.ts에서 필요한 것을 본떠 새로 썼다(다른 폴더 파일은 import하지 않는다).
-import { expect, type Locator, type Page } from "@playwright/test";
+import { errors, expect, type Locator, type Page } from "@playwright/test";
 import {
   installApi,
   type FakeApi,
@@ -233,13 +233,32 @@ export const deletedHead = (p: Page) =>
 
 /** 시즌 목록 화면의 접힌 머리(해·"지운 시즌")를 모두 펼친다 */
 export async function expandAll(page: Page): Promise<void> {
-  for (let i = 0; i < 30; i += 1) {
-    const closed = page.locator(
-      'button[aria-expanded="false"], [role="button"][aria-expanded="false"]',
-    );
-    if ((await closed.count()) === 0) return;
-    await closed.first().click();
+  const closed = page.locator(
+    'button[aria-expanded="false"], [role="button"][aria-expanded="false"]',
+  );
+  // #514: 센 뒤 클릭 전에 머리가 스스로 펼쳐지면(뒤로 가기 뒤 등) 제한 없는 click이 시험 제한(180초)까지 멈췄다.
+  // 클릭은 짧게 기다리고, 못 하면 다시 센다. 상한에 닿으면 멈춤을 숨기지 않고 실패한다.
+  const maxTries = 30;
+  for (let i = 0; i < maxTries; i += 1) {
+    const before = await closed.count();
+    if (before === 0) return;
+    try {
+      await closed.first().click({ timeout: 2_000 });
+    } catch (e) {
+      if (e instanceof errors.TimeoutError) continue; // 그 사이 펼쳐짐 → 다시 센다
+      throw e;
+    }
+    // 클릭이 닿았으면 접힌 머리 수가 줄어들 때까지(다시 셀 때 같은 머리를 두 번 누르지 않게)
+    await expect
+      .poll(() => closed.count(), { timeout: 2_000 })
+      .toBeLessThan(before)
+      .catch(() => undefined); // 줄지 않으면 다음 바퀴에서 다시 센다
   }
+  const left = await closed.count();
+  if (left > 0)
+    throw new Error(
+      `expandAll: ${maxTries}번 시도한 뒤에도 접힌 머리 ${left}개가 남았다`,
+    );
 }
 
 /** 로그인한 사람이 다이어리 탭 첫 화면(시즌 목록 화면)을 열고 목록(또는 빈 상태)이 보일 때까지 */

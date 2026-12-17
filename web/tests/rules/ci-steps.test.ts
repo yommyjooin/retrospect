@@ -113,11 +113,6 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(e2e).toContain('acceptance/account-delete/otp-zero.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/give-up.e2e.ts');
 		expect(e2e).toContain('acceptance/account-delete/give-up-history.e2e.ts');
-		// 닉네임 바꾸기(#283) 아홉 파일
-		const nick = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/nickname-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(nick?.[1]?.split(' ').sort()).toEqual([
-			'a11y', 'branches', 'change-screen', 'history-and-refresh', 'leave', 'more', 'retry-timeout', 'sheet', 'undo'
-		]);
 		// 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338) 세 파일 + 로그아웃 시간 제한·가린 번호(#399)
 		const moreLogout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-logout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(moreLogout?.[1]?.split(' ').sort()).toEqual(['delete-back-name', 'login-row', 'logout', 'logout-timeout', 'masked-phone']);
@@ -132,6 +127,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 닉네임 줄 내 사람 아이콘(#465) 한 파일
 		const moreIcon = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-icon\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(moreIcon?.[1]?.split(' ').sort()).toEqual(['icon']);
+		// 더보기 프로필과 프로필 수정(#487) 다섯 파일
+		const faceChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/face-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'nickname', 'profile', 'screen']);
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);

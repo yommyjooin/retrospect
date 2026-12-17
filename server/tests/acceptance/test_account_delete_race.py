@@ -99,7 +99,7 @@ async def test_deleting_while_the_same_account_answers_renames_and_creates_seaso
     host = api.person("동시주인")
     target = api.new_season(host, [f"질문 {i}" for i in range(10)])
     qids = [q["id"] for q in target["questions"]]
-    # #76 2b: 두 PUT은 둘 다 센 바꾸기라 하나는 `409 nickname_change_too_soon`일 수 있다.
+    # #487: 두 PUT은 변경권 1장을 다투므로 하나는 `409 nickname_change_unavailable`일 수 있다.
     allowed: dict[str, set[int]] = {
         "post": {201, 401},
         "put": {200, 401, 409},
@@ -166,7 +166,7 @@ async def test_deleting_while_the_same_account_answers_renames_and_creates_seaso
                 if r.status_code == 401:
                     assert _err(r) == "unauthorized"
                 if r.status_code == 409:
-                    assert _err(r) == "nickname_change_too_soon"
+                    assert _err(r) == "nickname_change_unavailable"  # #487
         assert await leftovers(auth_db, me.user_id) == (0, 0, 0), rnd
         api.clock.advance(1 * SEC)
 

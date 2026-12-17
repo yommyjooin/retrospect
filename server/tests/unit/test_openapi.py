@@ -85,6 +85,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/me/nickname", "put"): {"200", "400", "401", "403", "409", "503"},
     ("/me/profile", "get"): {"200", "401", "503"},
     ("/me/profile", "post"): {"200", "201", "400", "401", "403", "409", "503"},
+    ("/me/icon", "put"): {"200", "400", "401", "403", "409", "503"},
     ("/me/icon-candidates", "post"): {"200", "401", "403", "429", "503"},
     ("/me/nickname-suggestions", "post"): {"200", "400", "401", "403", "429", "503"},
     ("/me/delete/preview", "get"): {"200", "401", "503"},
@@ -97,6 +98,20 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     ("/azits/{nickname}", "get"): {"200", "400", "401", "404", "503"},
     ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
     ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
+    # 한마디(#481).
+    ("/answers/{answer_id}/comments", "get"): {"200", "401", "403", "404", "409", "503"},
+    ("/answers/{answer_id}/comments", "post"): {
+        "201",
+        "400",
+        "401",
+        "403",
+        "404",
+        "409",
+        "429",
+        "503",
+    },
+    ("/comments/{comment_id}", "delete"): {"204", "401", "403", "404", "503"},
+    ("/comments/{comment_id}", "patch"): {"200", "400", "401", "403", "404", "503"},
     ("/client-reports", "post"): {"204"},
 }
 
@@ -126,12 +141,15 @@ REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/invites/{code}/answers", "post"): {"question_id", "body"},
     ("/me/nickname", "put"): {"nickname"},
     ("/me/profile", "post"): {"nickname", "icon"},
+    ("/me/icon", "put"): {"icon"},
     ("/me/nickname-suggestions", "post"): {"nickname"},
     ("/me/delete", "post"): {"code"},
     ("/auth/kakao/start", "post"): {"purpose"},
     ("/auth/kakao/login", "post"): {"code", "state"},
     ("/me/delete/kakao", "post"): {"code", "state"},
     ("/answers/{answer_id}", "patch"): {"body", "is_private"},
+    ("/answers/{answer_id}/comments", "post"): {"body"},
+    ("/comments/{comment_id}", "patch"): {"is_hidden"},
     ("/client-reports", "post"): {"platform", "build", "signed_in", "items"},
 }
 
@@ -149,6 +167,17 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "is_mine",
         "is_private",
     },
+    "CommentItem": {
+        "id",
+        "answer_id",
+        "author_nickname",
+        "author_icon",
+        "created_at",
+        "body",
+        "is_mine",
+        "is_hidden",
+    },
+    "CommentList": {"items"},
     "Icon": {
         "skin",
         "hair_style",
@@ -160,7 +189,7 @@ CONTRACT_SHAPES: dict[str, set[str]] = {
         "outfit_color",
         "scarf_color",
     },
-    "MyProfile": {"nickname", "icon", "nickname_changeable_at"},
+    "MyProfile": {"nickname", "icon", "nickname_changeable", "icon_changeable"},
     "NicknameSuggestions": {"suggestions"},
     "SavedProfile": {"nickname", "icon"},
     "IconCandidates": {"candidates"},
@@ -521,11 +550,16 @@ def test_real_responses_match_the_documented_models(
         check.call(
             "PUT", "/me/nickname", nickname._SavedNickname, token=other, json={"nickname": "bb"}
         )
+        # #487: 얼굴 바꾸기. 변경권 1장으로 한 번 바뀌고, 다음은 409다.
+        check.call(
+            "PUT", "/me/icon", nickname._IconChanged, token=owner, json={"icon": candidates[2]}
+        )
+        check.call("PUT", "/me/icon", None, token=owner, json={"icon": candidates[3]})
         check.call("GET", "/me/nickname", nickname._MyNickname, token=owner)
         check.call("GET", "/me/profile", nickname._MyProfile, token=owner)
-        # #76 2b: 센 바꾸기 뒤에는 `nickname_changeable_at`이 시각이고, 두 번째는 409다.
+        # #487 12-17: 바꾼 뒤에는 `nickname_changeable`이 false이고, 두 번째는 409다.
         changed = check.call("GET", "/me/profile", nickname._MyProfile, token=other).json()
-        assert changed["nickname_changeable_at"] is not None
+        assert changed["nickname_changeable"] is False
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "cc"})
         check.call("PUT", "/me/nickname", None, token=other, json={"nickname": "나"})
         suggestions = check.call(

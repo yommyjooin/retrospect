@@ -5,7 +5,7 @@
   - 닫기(Esc·가림막·닫기 버튼·아래로 끌어 닫힘)는 onclose로 알리기만 한다. history는 쓰는 쪽이 다룬다
     (열 때 pushState, 높이 바꾸기 replaceState, 닫기 history.back(), web-client-parts.md 1-3 "뒤로 가기").
   - 시트가 놓이는 곳은 뷰포트다. 아래 끝은 키보드(--kb) 위, 키보드가 있으면 위끝은 56px 아래(높이 ≤ 보이는 높이 − 56px).
-  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스, 사라지면 연 요소로 돌려준다(WebKit은 누른 버튼에 포커스를 주지 않아 문서 pointerdown 캡처로 마지막 누른 요소를 기록해 쓴다. 전체 화면 글쓰기·읽기 시트 같은 dialog나 아래 시트 안의 버튼도 기록한다. 연 요소는 시트가 열리는 순간 정해진다, #304).
+  - 접근성: role="dialog" aria-modal, 제목으로 이름. 열린 동안 뒤 화면 inert. 열면 닫기 버튼에 포커스(`focusTitle`이면 제목에, #487), 사라지면 연 요소로 돌려준다(WebKit은 누른 버튼에 포커스를 주지 않아 문서 pointerdown 캡처로 마지막 누른 요소를 기록해 쓴다. 전체 화면 글쓰기·읽기 시트 같은 dialog나 아래 시트 안의 버튼도 기록한다. 연 요소는 시트가 열리는 순간 정해진다, #304).
 -->
 <script lang="ts" module>
 	/**
@@ -41,6 +41,8 @@
 		onclose: () => void;
 		/** 닫기 버튼을 끈다(보내는 중, #283). Esc·가림막은 부르는 쪽 onclose가 무시한다 */
 		closeDisabled?: boolean;
+		/** 열 때 포커스를 닫기 버튼이 아니라 제목에 둔다(프로필 수정 확인 시트 #487: 제목부터 읽는다). 기본은 닫기 버튼 */
+		focusTitle?: boolean;
 		/** 제목 위 왼쪽 줄(머리 ← 버튼, #290). 없으면 그리지 않는다 */
 		lead?: Snippet;
 		/** 바닥 영역(스크롤 밖 맨 아래, system.md 6절 "주 버튼은 스크롤 영역 밖 아래 고정", #459). 없으면 그리지 않는다 */
@@ -55,6 +57,7 @@
 		tall = false,
 		onclose,
 		closeDisabled = false,
+		focusTitle = false,
 		lead,
 		foot,
 		children
@@ -65,6 +68,7 @@
 
 	let root: HTMLElement;
 	let closeButton: HTMLButtonElement;
+	let titleEl: HTMLElement;
 
 	/** 끄는 동안 위끝(px). null이면 높이(size)대로 놓인다. */
 	let dragTop = $state<number | null>(null);
@@ -92,7 +96,7 @@
 				}
 			}
 		}
-		closeButton.focus();
+		(focusTitle ? titleEl : closeButton).focus();
 		return () => {
 			for (const el of inerted) el.inert = false;
 			if (opener?.isConnected) opener.focus();
@@ -242,7 +246,7 @@
 		{/if}
 		{#if lead}<div class="lead">{@render lead()}</div>{/if}
 		<div class="head">
-			<h2 id={titleId}>{title}</h2>
+			<h2 id={titleId} bind:this={titleEl} tabindex="-1">{title}</h2>
 			<button type="button" class="close" bind:this={closeButton} disabled={closeDisabled} onclick={onclose}
 				>닫기</button
 			>
@@ -332,6 +336,7 @@
 	}
 	h2 {
 		flex: 1;
+		outline: none;
 		font: var(--t-title);
 		color: var(--tx);
 	}

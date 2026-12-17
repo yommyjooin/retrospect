@@ -107,11 +107,12 @@ source_modules = ["app.core", "app.features", "app.main"]
 forbidden_modules = ["app.api", "app.services"]
 
 [[tool.importlinter.contracts]]
-name = "기능 의존 방향: azits -> accounts -> answers -> seasons -> auth"
+name = "기능 의존 방향: azits -> accounts -> comments -> answers -> seasons -> auth"
 type = "layers"
 layers = [
     "app.features.azits",
     "app.features.accounts",
+    "app.features.comments",
     "app.features.answers",
     "app.features.seasons",
     "app.features.auth",
@@ -169,12 +170,26 @@ allowed_importers = ["app.features.seasons"]
 [[tool.importlinter.contracts]]
 name = "answers 내부 모듈은 answers 안에서만"
 type = "protected"
-protected_modules = [
-    "app.features.answers.api",
-    "app.features.answers.rules",
-    "app.features.answers.service",
-]
+protected_modules = ["app.features.answers.api", "app.features.answers.service"]
 allowed_importers = ["app.features.answers"]
+
+# 판정 규칙은 한마디(comments)도 부른다(contracts/comments.md "판정": 공개·볼 수 있는 계정은
+# answers의 판정을 부르고 정의를 다시 쓰지 않는다).
+[[tool.importlinter.contracts]]
+name = "answers.rules는 answers와 comments만"
+type = "protected"
+protected_modules = ["app.features.answers.rules"]
+allowed_importers = ["app.features.answers", "app.features.comments"]
+
+[[tool.importlinter.contracts]]
+name = "comments 내부 모듈은 comments 안에서만"
+type = "protected"
+protected_modules = [
+    "app.features.comments.api",
+    "app.features.comments.rules",
+    "app.features.comments.service",
+]
+allowed_importers = ["app.features.comments"]
 
 [[tool.importlinter.contracts]]
 name = "accounts 내부 모듈은 accounts 안에서만"

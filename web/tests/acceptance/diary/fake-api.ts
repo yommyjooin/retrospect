@@ -428,7 +428,15 @@ export class FakeApi {
       case "GET /me/nickname":
         return { status: 200, body: { nickname: MY_NICKNAME } };
       case "GET /me/profile":
-        return { status: 200, body: { nickname: MY_NICKNAME, icon: MY_ICON } };
+        return {
+          status: 200,
+          body: {
+            nickname: MY_NICKNAME,
+            icon: MY_ICON,
+            nickname_changeable: true,
+            icon_changeable: true,
+          },
+        };
       case "GET /seasons":
         return { status: 200, body: { seasons: [], next_cursor: null } };
       case "GET /me/diary":

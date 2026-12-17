@@ -5,7 +5,8 @@
 - 상한: `POST /me/profile` 7, `PUT /me/nickname` 8(답 수와 상관없음),
   `POST /me/nickname-suggestions` 5.
 
-`PUT /me/nickname`은 성공의 세 갈래(같은 키, 되돌리기, 센 바꾸기)를 답 0개와 50개에서 센다.
+`PUT /me/nickname`은 성공의 네 갈래(#487: 같은 글자, 같은 키 다른 모양, 새 키, 자신이 잡아 둔 키)를
+답 0개와 50개에서 센다. 변경권 2장 이상은 DB에 직접 넣는다.
 """
 
 from __future__ import annotations
@@ -28,6 +29,8 @@ from tests.acceptance.support_nickname import (
     insert_holds,
     insert_named_users,
     load_words,
+    nickname_tickets,
+    set_nickname_tickets,
 )
 
 CAP_PROFILE = 7
@@ -49,22 +52,22 @@ def assert_within(
 
 
 @pytest.mark.parametrize("answers", [0, 50], ids=["no-answers", "50-answers"])
-def test_every_kind_of_nickname_change_takes_at_most_8_queries_whatever_the_answer_count(
-    aapi: AnswerApi, clock: FakeClock, answers: int
+async def test_every_kind_of_nickname_change_takes_at_most_8_queries_whatever_the_answer_count(
+    aapi: AnswerApi, clock: FakeClock, auth_db: Any, answers: int
 ) -> None:
     a = aapi.person("지니")
+    await set_nickname_tickets(auth_db, a.user_id, 3)
     for s in range(answers // 10):
         season = aapi.new_season(a, [f"질문{i}" for i in range(10)])
         for q in season["questions"]:
             aapi.answer(a, season["invite_code"], q["id"], f"답{s}-{q['id'][:4]}")
     put = aapi.put_nickname
+    assert_within(lambda: put(a.token, {"nickname": "지니"}), CAP_PUT, "same text")
     assert_within(lambda: put(a.token, {"nickname": "지 니"}), CAP_PUT, "same key")
-    assert_within(lambda: put(a.token, {"nickname": "보리"}), CAP_PUT, "counted change")
+    assert_within(lambda: put(a.token, {"nickname": "보리"}), CAP_PUT, "new key")
     clock.advance(timedelta(days=1))
-    assert_within(lambda: put(a.token, {"nickname": "지니"}), CAP_PUT, "revert")
-    clock.advance(DAYS_30)
-    aapi.relogin(a)
-    assert_within(lambda: put(a.token, {"nickname": "구름"}), CAP_PUT, "counted change 2")
+    assert_within(lambda: put(a.token, {"nickname": "지니"}), CAP_PUT, "own held key")
+    assert await nickname_tickets(auth_db, a.user_id) == 0
 
 
 @pytest.mark.parametrize("others", [0, 2000], ids=["no-other-accounts", "2000-accounts"])

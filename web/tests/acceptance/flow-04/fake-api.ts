@@ -461,7 +461,15 @@ export class FakeApi {
 			case 'GET /me/nickname':
 				return { status: 200, body: { nickname: this.nickname } };
 			case 'GET /me/profile':
-				return { status: 200, body: { nickname: this.nickname, icon: this.icon } };
+				return {
+					status: 200,
+					body: {
+						nickname: this.nickname,
+						icon: this.icon,
+						nickname_changeable: this.nickname !== null,
+						icon_changeable: this.nickname !== null
+					}
+				};
 			case 'POST /me/icon-candidates':
 				return { status: 200, body: { candidates: Array.from({ length: 8 }, (_v, j) => testIcon(j)) } };
 			case 'POST /me/profile': {

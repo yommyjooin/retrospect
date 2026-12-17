@@ -5,9 +5,9 @@ Python 3.12 + FastAPI + SQLAlchemy 2 (async) + PostgreSQL 16. 모듈 계약은
 [`docs/architecture/overview.md`](../docs/architecture/overview.md).
 
 코드는 코어(`app/core/` + `config.py`, `db/`, `security/`, `sms.py`, `invite_codes.py`)와 기능
-(`app/features/{auth,seasons,answers,accounts,azits}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
+(`app/features/{auth,seasons,answers,comments,accounts,azits}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
 코어는 기능을 import하지 않고, 기능은 다른 기능의 패키지(`__init__.py`가 내보낸 이름)만 쓴다. 방향은
-azits → accounts → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
+azits → accounts → comments → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
 
 ## 준비
 
@@ -240,8 +240,8 @@ curl -X PATCH localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorization
 띄어쓰기를 무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자·막는 이름은 받지 않는다. 계약
 "닉네임 규칙", "막는 이름").
 처음에는 `POST /me/profile`로 닉네임과 사람 아이콘을 함께 짓고(후보는 `POST /me/icon-candidates`), `PUT /me/nickname`은
-바꾸기만 한다(센 바꾸기는 30일에 한 번, 떠난 이름은 30일 잡아 둔다, 되돌리기는 언제든). 겹치면 화면이
-`POST /me/nickname-suggestions`로 제안을 받는다. 마이그레이션 `0010` 이상이 필요하다.
+바꾸기만 한다(변경권 1장, 떠난 이름은 30일 잡아 둔다, 되돌리기라는 따로 길은 없다). 겹치면 화면이
+`POST /me/nickname-suggestions`로 제안을 받는다. 마이그레이션 `0010` 이상이 필요하다(얼굴 바꾸기는 `0018` 이상).
 
 막는 이름과 제안 낱말 목록은 `app/nickname_words.toml` 하나다(배열 6개: `impersonation_exact`,
 `impersonation_contains`, `profanity`, `profanity_allow`, `modifiers`, `nouns`). 바꾸기는 PR로만 한다. 앱은
@@ -253,14 +253,17 @@ Unicode 15.0.0)로 고정한다. venv가 다른 버전이면 `uv venv --python 3
 
 ```bash
 curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required,
-                                                     # 30일 안 두 번째 센 바꾸기면 409 nickname_change_too_soon
+  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니","nickname_changeable":bool}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required,
+                                                     # 변경권 0장이면 409 nickname_change_unavailable(같은 글자 다시 보냄은 200)
 curl localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN"            # 200 {"nickname": ... | null}
+curl -X PUT localhost:8080/me/icon -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"icon":{...}}'                                # 200 {"icon":Icon,"icon_changeable":bool}(얼굴 바꾸기 #487, 변경권 1장, 떠난 아이콘은 30일 잡아 둠),
+                                                     # 변경권 0이면 409 icon_change_unavailable, 남이 쓰거나 잡아 둔 얼굴이면 409 icon_taken
 curl -X POST localhost:8080/me/icon-candidates -H "Authorization: Bearer $TOKEN"  # 200 {"candidates":[Icon x 8]}, 1분 10·1시간 100 넘으면 429
 curl -X POST localhost:8080/me/profile -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"nickname":"지니","icon":{"skin":0,"hair_style":1,"hair_color":2,"headwear":0,"headwear_color":0,"accessory":1,"accessory_color":3,"outfit_color":4,"scarf_color":5}}'
                                                      # 201 처음 짓기, 같은 것을 다시 보내면 200, 겹치면 409
-curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon", "nickname_changeable_at"} (null 가능)
+curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon", "nickname_changeable", "icon_changeable"} (nickname·icon은 null 가능)
 curl -X POST localhost:8080/me/nickname-suggestions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"nickname":"지니"}'                              # 200 {"suggestions":[str x 0-3]}, 1분 10·1시간 100 넘으면 429
 curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer $TOKEN" \
@@ -283,6 +286,21 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지(나만 보는 답도 센다). 답 목록은 참여자와 시즌
 주인에게만 답을 보여 주고, 공개 전에는 내 답만, 공개 뒤에는 내 답과 남의 남긴 답(남의 나만 보는 답은 없음)을
 준다. 판정은 `app/features/answers/rules.py`(계약 "판정 규칙").
+
+### 한마디 (계약: `docs/architecture/contracts/comments.md`, #481)
+
+```
+curl localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN"
+                                         # 200 {"items": [CommentItem, ...]}(최신순), 공개 전 409 not_revealed, 볼 수 있는 계정이 아니면 403 not_participant
+curl -X POST localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"body":"좋았어요"}'  # 201 CommentItem, 한 계정이 60초에 10개까지(11번째 429 too_many_requests, Retry-After), 한 답에 쓰는 개수 상한은 없다
+curl -X DELETE localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN"  # 204, 내가 쓴 한마디만(아니면 404)
+curl -X PATCH localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"is_hidden":true}'  # 200, 내 답에 달린 남의 한마디 숨기기·다시 보이기
+```
+
+공개 뒤에, 그 시즌의 볼 수 있는 계정(참여자·시즌 주인)이 남의 답(남의 나만 보는 답 제외)과 자기 답에 쓴다(12-17). 목록은 최신순이다. 답 주인이 자기 답에 쓴 한마디는 숨길 수 없다(`PATCH` 404). 한마디 행은
+답이나 쓴 계정이 지워지면 함께 지워진다. 마이그레이션 `0019`를 내릴 때 한마디가 있으면 실패한다.
 
 ### 다이어리 (계약: `docs/architecture/contracts/diary.md`, #281)
 

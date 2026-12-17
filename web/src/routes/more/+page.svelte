@@ -7,7 +7,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { deleteMessages, MoreScreen } from '#lib/features/account/index.js';
-	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
+	import { auth, checkSession } from '#lib/features/auth/index.js';
 	import { diaryMessages } from '#lib/features/diary/index.js';
 	import { showNotice } from '#lib/ui/notice/notice.svelte.js';
 	import Loading from '#lib/ui/Loading.svelte';
@@ -37,10 +37,6 @@
 		void goto(resolve('/'), { replaceState: true });
 	}
 
-	function unauthorized() {
-		markLoggedOut();
-		void goto(resolve('/'), { replaceState: true });
-	}
 </script>
 
 <svelte:head>
@@ -48,7 +44,10 @@
 </svelte:head>
 
 {#if ready}
-	<MoreScreen onunauthorized={unauthorized} onloggedout={loggedOut} onchange={() => void goto(resolve('/more/nickname'))} />
+	<MoreScreen
+		onloggedout={loggedOut}
+		onchange={() => void goto(resolve('/more/profile'))}
+	/>
 	<TabBar items={APP_TABS} current="/more" />
 {:else}
 	<Loading label={diaryMessages.loading} background="var(--paper)" />
