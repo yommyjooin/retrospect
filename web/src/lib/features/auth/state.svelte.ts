@@ -20,6 +20,10 @@ class AuthState {
 	nickname = $state<string | null>(null);
 	/** 내 사람 아이콘(서버 값). 닉네임과 함께 있거나 함께 없다 */
 	icon = $state<IconWire | null>(null);
+	/** 얼굴 바꾸기를 할 수 있나(`GET /me/profile`의 icon_changeable, #487). null이면 모름(받기 전·실패): 연필 배지를 보이지 않는다 */
+	iconChangeable = $state<boolean | null>(null);
+	/** 닉네임 바꾸기를 할 수 있나(`GET /me/profile`의 nickname_changeable, #487 12-17). null이면 모름 */
+	nicknameChangeable = $state<boolean | null>(null);
 	/** 로그인 방법(#30, 계약 auth "계정 모양"). 계정 삭제 다시 확인과 더보기 "연결된 로그인"이 쓴다. 메모리만 */
 	loginMethod = $state<LoginMethod | null>(null);
 	/** 서버가 준 가린 번호(번호 계정만, 카카오 계정은 null). 더보기 "연결된 로그인"에만. 메모리만 */
@@ -39,6 +43,8 @@ function setOut(): void {
 	auth.userId = null;
 	auth.nickname = null;
 	auth.icon = null;
+	auth.iconChangeable = null;
+	auth.nicknameChangeable = null;
 	auth.loginMethod = null;
 	auth.maskedPhone = null;
 }
@@ -58,7 +64,14 @@ async function readProfile(signal?: AbortSignal): Promise<void> {
 		const both = res.data.nickname !== null && res.data.icon !== null;
 		auth.nickname = both ? res.data.nickname : null;
 		auth.icon = both ? res.data.icon : null;
+		// 키가 없으면 false로 본다(링크·배지 없음). 서버는 늘 두 키를 준다(계약 answers)
+		auth.iconChangeable = both ? res.data.icon_changeable === true : null;
+		auth.nicknameChangeable = both ? res.data.nickname_changeable === true : null;
 	} else if (res.status === 401) setOut();
+	else {
+		auth.iconChangeable = null;
+		auth.nicknameChangeable = null;
+	}
 }
 
 /** 닉네임·아이콘을 서버에서 다시 읽는다. 취소된 조회는 메모리 상태에 반영하지 않는다. */
@@ -105,6 +118,8 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	setUser(user);
 	auth.nickname = null;
 	auth.icon = null;
+	auth.iconChangeable = null;
+	auth.nicknameChangeable = null;
 	checking = Promise.resolve();
 	await readProfile();
 	if (auth.userId === null) return;
@@ -123,11 +138,31 @@ export function markLoggedOut(): void {
 export function markProfile(nickname: string, icon: IconWire): void {
 	auth.nickname = nickname;
 	auth.icon = icon;
+	// 변경권은 응답에 없다: 더보기가 `GET /me/profile`로 맞춘다
+	auth.iconChangeable = null;
+	auth.nicknameChangeable = null;
 }
 
-/** 닉네임을 바꿨다(PUT /me/nickname 200, #283): 아이콘은 그대로 두고 닉네임만 응답 값으로 */
-export function markNickname(nickname: string): void {
+/** 얼굴을 바꿨다(PUT /me/icon 200, #487): 응답의 아이콘과 바꿀 수 있나로 맞춘다 */
+export function markIcon(icon: IconWire, changeable: boolean): void {
+	auth.icon = icon;
+	auth.iconChangeable = changeable;
+}
+
+/** 얼굴 바꾸기를 할 수 있나만 맞춘다(다른 기기에서 이미 바꿈 409 등, #487). null은 모름 */
+export function markIconChangeable(changeable: boolean | null): void {
+	auth.iconChangeable = changeable;
+}
+
+/** 닉네임을 바꿨다(PUT /me/nickname 200, #283·#487): 아이콘은 그대로 두고 닉네임만 응답 값으로. 바꿀 수 있나를 주면 함께 맞춘다 */
+export function markNickname(nickname: string, changeable?: boolean): void {
 	auth.nickname = nickname;
+	if (changeable !== undefined) auth.nicknameChangeable = changeable;
+}
+
+/** 닉네임 바꾸기를 할 수 있나만 맞춘다(다른 기기에서 이미 바꿈 409 등). null은 모름 */
+export function markNicknameChangeable(changeable: boolean | null): void {
+	auth.nicknameChangeable = changeable;
 }
 
 /** 로그아웃 요청 시간 제한(다른 요청과 같은 20초, frontend.md "서버 오류·20초 시간 초과") */

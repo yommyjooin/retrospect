@@ -399,7 +399,9 @@ export class FakeApi {
 							accessory_color: 4,
 							outfit_color: 5,
 							scarf_color: 6
-						}
+						},
+						nickname_changeable: true,
+						icon_changeable: true
 					}
 				};
 			case 'GET /season-options':

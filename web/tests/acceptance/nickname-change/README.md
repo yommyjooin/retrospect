@@ -1,71 +1,121 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #283), 2026-12-12. 상태: 구현 전(테스트는 지금 실패한다).
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #283, 2026-12-12). 고침: test-designer(이슈 #487, 2026-12-17). 상태: 공용 가짜 API·손잡이만 남음.
 
-# 인수 테스트: 더보기(`/more`)와 닉네임 바꾸기(`/more/nickname`)
+# 더보기 공용 가짜 API와 손잡이 (옛 닉네임 바꾸기 #283)
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).
 
-명세: `docs/design/flows/12-more.md` "항목"과 "닉네임 바꾸기 흐름"(상태, 화면 순서, 분기표 두 개, 되돌리기 토스트, 경계), 시안 `design/current/flow-12-nickname-change.md`, 계약 `contracts/answers.md`(`GET /me/profile`, `PUT /me/nickname`, `POST /me/nickname-suggestions`), 문구 `docs/content/nickname-change-copy.md`(커밋 9164ddf). PM 범위(12-12): `/more`에는 "닉네임" 줄과 "계정 삭제" 링크, 아래 탭 "더보기"는 `/more`, 로그인 전이면 `/`.
+#487(12-17 대표 결정)으로 닉네임 바꾸기 화면(`/more/nickname`)과 얼굴 바꾸기 화면이 **프로필 수정**(`/more/profile`) 한 화면이 됐다. 닉네임도 변경권 1장이고 30일 제한과 되돌리기는 없어졌다(`docs/design/flows/12-more.md` "더보기 프로필과 프로필 수정", 옛 "닉네임 바꾸기 흐름"은 기록). 이 폴더의 e2e 아홉 파일은 지웠다. 남은 닉네임 규칙 테스트는 `../face-change/nickname.e2e.ts`로 옮겼다(아래 표).
 
-## 실행
+이 폴더에는 다른 폴더가 함께 쓰는 두 파일만 남는다:
 
-| 명령(`web/`) | 하는 일 |
-|---|---|
-| `npx playwright test tests/acceptance/nickname-change --project=chromium-390` | 이 폴더 e2e |
-
-- 가짜 API는 이 폴더 `fake-api.ts`(page.route, 계약 모양). 브라우저 시계는 `NOW`(서울 2026-12-12 10:00)에 둔다. 토스트 5초는 `page.clock.pauseAt`·`runFor`로 잰다.
-- 아래 탭 테스트만 다이어리 폴더의 `openDiary`·`tabItem`을 가져다 쓴다(고치지 않는다).
+| 파일          | 쓰는 곳                                                                           | 내용                                                                                                                                              |
+| ------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fake-api.ts` | `face-change`, `more-icon`, `more-logout`, `more-linked-login`, `history-entries` | page.route 가짜 API. 계약 `contracts/answers.md`(커밋 9a0d6cf) 모양                                                                               |
+| `helpers.ts`  | 위 폴더와 `account-delete`                                                        | `MORE_PATH`, `PROFILE_PATH`, `nicknameRow`(더보기 프로필 입구), `accountDeleteLink`, `pauseClock`, `visibleText`, `pathname`, `expectNoMoreCalls` |
 
 ## 가짜 API 모양(계약 그대로)
 
-| 요청 | 가짜 응답 |
-|---|---|
-| `GET /me/profile` | `{nickname, icon, nickname_changeable_at}`. `lockedUntil`을 주면 그 시각, 아니면 `null` |
-| `PUT /me/nickname` | 계약 검사 순서: `profile_required` → `invalid_body` → `invalid_nickname`(빈 값, 21자, 막는 이름) → 모양만 바꾸기 200 → 내 잡아 둔 이름이면 되돌리기 200(세지 않음) → 잠김이면 `409 nickname_change_too_soon` → 남의 이름·남이 잡아 둔 이름이면 `409 nickname_taken` → 센 바꾸기 200(떠난 이름 30일 잡아 둠) |
-| `POST /me/nickname-suggestions` | `{suggestions}`. 기본 "포근한/졸린/엉뚱한 {이름}". `suggestions` 옵션으로 차례대로 줄 목록 |
+| 요청                            | 가짜 응답                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /me/profile`               | `{nickname, icon, nickname_changeable, icon_changeable}`. 각 값은 닉네임이 있고 그 변경권이 1장 이상이면 `true`                                                                                                                                                                                                                                                  |
+| `PUT /me/nickname`              | 계약 검사 순서: `profile_required` → `invalid_body` → `invalid_nickname`(빈 값, 21자, 막는 이름) → 지금 닉네임과 글자까지 같으면 `200`(바뀌는 것 없음) → 변경권 0이면 `409 nickname_change_unavailable` → 남의 이름·남이 잡아 둔 이름이면 `409 nickname_taken` → `200 {nickname, nickname_changeable}`(변경권 1 줄임, 비교 키가 바뀌면 떠난 이름을 30일 잡아 둠) |
+| `POST /me/nickname-suggestions` | `{suggestions}`. 기본 "포근한/졸린/엉뚱한 {이름}". `suggestions` 옵션으로 차례대로 줄 목록                                                                                                                                                                                                                                                                       |
+| `POST /me/icon-candidates`      | `{candidates}` 8개. `batches` 옵션으로 차례대로 줄 묶음                                                                                                                                                                                                                                                                                                          |
+| `PUT /me/icon`                  | 계약 검사 순서 1–6. `200 {icon, icon_changeable}`                                                                                                                                                                                                                                                                                                                |
 
-`api.on('PUT /me/nickname', …)`로 503·끊김(`abort`)·401·400을 덮는다. `api.lockFromAnotherDevice()`는 다른 기기의 센 바꾸기를 흉내 낸다.
+옵션 `nicknameTickets`·`iconTickets`(기본 1)로 변경권을 정한다. 시나리오: `api.on(key, …)`, `api.changeNicknameFromAnotherDevice(name)`, `api.changeIconFromAnotherDevice(icon)`, `api.takeIconByAnotherAccount(icon)`.
 
-## 구현이 맞춰야 할 공개 이름
+## 옮김/없앰 (#487 12-17)
 
-| 화면 | 요소 | 셀렉터 | 근거 |
-|---|---|---|---|
-| 더보기 | 닉네임 줄 | 이름이 "닉네임"으로 시작하는 `button`·`link` 하나. 접근 가능한 이름 정확히 "닉네임 {닉네임}, 바꾸기", 짓기 전 "닉네임, 정하기". 글 "닉네임"과 지금 닉네임(짓기 전 "정하기")이 보인다 | copy 1 |
-| 더보기 | 계정 삭제 | `link` "계정 삭제", `href` `/more/delete`, 닉네임 줄보다 아래 | flows 12 항목, PM 12-12 |
-| 아래 탭 | 더보기 | 다이어리 화면 탭 "더보기"의 `href` 경로가 `/more` | PM 12-12 |
-| 바꾸기 | 제목 | `heading` "닉네임 바꾸기" | copy 2 |
-| 바꾸기 | 칸 | 라벨 정확히 "닉네임"(`getByLabel`). 지금 닉네임이 채워져 있다. 20자까지 | flows 화면 순서 2 |
-| 바꾸기 | 주 버튼 | `button` "바꾸기". 칸 값이 지금 닉네임과 글자까지 같으면 꺼짐. 불러오는 중에는 칸과 함께 꺼짐 | flows 화면 순서 1·2 |
-| 바꾸기 | 닫기 | `button`·`link` 이름 정확히 "닫기, 더보기로 돌아가기" | copy 2 |
-| 바꾸기 | 제목 아래 한 줄 | 글 정확히 copy 3-B(바꿀 수 있음) 또는 "{때}부터 다른 닉네임으로 바꿀 수 있어요."(잠김). {때} = 기기 시간대, 분이 있으면 다음 정시, "1월 9일 오후 4시" 꼴 | copy 3 |
-| 시트 | 대화 상자 | `role=dialog`, `aria-modal="true"`, 글 "닉네임을 바꿀까요?", 지금 닉네임, 칸 값. 30일 안내 정확히 "다른 닉네임으로 바꾸면 30일 동안 또 바꿀 수 없어요."는 바꿀 수 있음에서만 | copy 4, 12-12 PM |
-| 시트 | 스크린리더 줄 | 글이나 `aria-label`이 정확히 "지금 닉네임 {예전}, 바꿀 닉네임 {새 이름}". "→" 글이 있으면 `aria-hidden` 안 | copy 4 |
-| 시트 | 버튼 | `button` "바꾸기", "취소", "닫기"(×). 보내는 중 "취소"·"닫기"는 `disabled`, Escape·바깥 누르기도 닫지 않는다 | flows 화면 순서 4 |
-| 시트 | 바깥 누르기 | 화면 위쪽 가운데(x = 폭/2, y = 40)를 누르면 가림막을 누른 것 | flows 화면 순서 3 |
-| 칸 아래 | 오류 | `role=alert`, 글 정확히 copy 5의 문장. 칸 `aria-describedby`의 id 중 하나가 그 글을 담는다 | copy 5, 시안 원칙 점검 |
-| 칸 아래 | 기다림 꼬리표 | `role=status`, 글 정확히 "지금은 다른 닉네임으로 바꿀 수 없어요."(alert 아님), `aria-describedby`로 잇는다 | copy 5 |
-| 칸 아래 | 제안 칩 | `role=group` 이름 "닉네임 제안" 안의 `button`들, 글은 서버 제안 그대로 | copy 5, 4-B |
-| 토스트 | 글 | `role=status` 안에 copy 6 문장(마침표 없음) | copy 6, flows "알림 줄로 읽힌다" |
-| 토스트 | 버튼 | `button` "되돌리기", "다시 시도하기". "되돌리기" 48px 이상 | copy 6 |
-| 짓기 | 4-B | `heading` "닉네임을 지어 주세요", 빈 칸 "닉네임". `profile_required` 뒤에는 `button` "이 이름으로 시작하기", 끝나면 `/more` | flows 분기표, 04-login 4-B |
+옮긴 곳은 모두 `../face-change/`의 파일이다. "없앰"은 12-17 대표 결정("바뀌기 전 이름으로 되돌리기는 없애고", 30일 규칙 없음, 한 화면)으로 명세에서 사라진 동작이다.
 
-## 파일과 명세
+### `more.e2e.ts`
 
-| 파일 | 덮는 명세 |
-|---|---|
-| `more.e2e.ts` | 더보기 닉네임 줄(지금 닉네임, 스크린리더 이름, 계정 삭제보다 위), 줄 → `/more/nickname`, 200 뒤 줄 = 응답 `nickname`, 짓기 전 "정하기" → 닉네임 짓기, 로그인 전 `/more`·`/more/nickname` → `/`, 아래 탭 "더보기" → `/more` |
-| `change-screen.e2e.ts` | 칸 미리 채움, 바꿀 수 있음의 한 줄, "다른 얼굴" 없음, 불러오는 중 꺼짐, 같은 글자면 주 버튼 꺼짐, 21자째 안 써짐, 빈 칸·띄어쓰기만 → 시트 없이 오류, 닫기 → 더보기(값 버림), 잠김 한 줄({때} 올림·정시·1분 지남·기기 시간대·남은 날 수 없음), 열 때 `GET /me/profile` 실패 → 더보기 + 토스트 + 다시 시도(자동 재시도 없음) |
-| `sheet.e2e.ts` | 바꿀 수 있음·잠김 모두 시트, 잠김 시트에 30일·{때} 없음, 시트 "바꾸기" 전에는 `PUT` 0개, 보낼 값은 칸 값 그대로, 스크린리더 줄, 모달, 취소·×·Escape·바깥·뒤로 → 아무것도 안 보냄·칸 값 그대로, 보내는 중 닫기 꺼짐·두 번 눌러도 요청 하나, 200 → 더보기 + 토스트 + `GET /me/profile` 다시, 세지 않는 바꾸기도 토스트, 센 바꾸기 뒤 다시 열면 잠김 |
-| `branches.e2e.ts` | 겹침 + 서버 제안 칩(누르면 칸만), 띄어쓰기만 다른 겹침, 남이 잡아 둔 이름, 제안 0개·429·503·끊김 → 칩 없는 문장, 고른 제안이 그 사이 잡힘 → 새 제안, 잠김 × 남의 이름 → 기다림 꼬리표(칩·겹침 문구 없음, {때} 한 번), 다른 기기에서 잠김 → `GET /me/profile` 다시·잠김 한 줄, 막는 이름, 저장 뒤 막힌 이름의 띄어쓰기 고침, `profile_required` → 짓기 → 더보기, 401 → `/`, 503·끊김 → 토스트 + 다시 시도(자동 재시도 없음), 다시 누르면 시트를 다시 거침 |
-| `undo.e2e.ts` | 토스트(`status`) + 되돌리기, 되돌리기 = 시트 없이 바로 `PUT`(보내기 전 닉네임), 되돌린 토스트에 버튼·잠김 풀림 말 없음, 되돌린 뒤에도 잠김(Q12-283e), 모양만 바꾸기 뒤 되돌리기, 더보기를 떠나면 토스트 사라짐, 5초(시계), 포커스·포인터 동안 멈춤, 막는 이름 실패, 503·끊김·409 → 되돌리지 못했어요 + 다시 시도(같은 요청, 시트 없음, 줄은 `GET /me/profile`로), 401 → `/` |
-| `leave.e2e.ts` | (QA 1차) 보내는 중 뒤로 떠나기 → 되돌리기 토스트 없음·다음에 더보기를 열면 새 닉네임(뒤로 두 칸까지·한 칸), 불러오는 중 ←·뒤로로 떠난 뒤 실패 → 한 칸 더 뒤로 가지 않음, 200 뒤 뒤로: 주소와 화면이 늘 맞음, 뒤로 한 번이 더보기 앞 화면 |
-| `retry-timeout.e2e.ts` | (QA 1차) 바꾸기 실패(503·끊김) 토스트 "다시 시도하기" → 시트 다시, 시트 "바꾸기" 전에는 `PUT` 없음(PM ③), `PUT` 20초 무응답 = 끊김 줄(PM 12-12, 시계), 되돌린 결과·다시 시도 토스트는 5초보다 짧음(PM ⑤), 되돌린 뒤 포커스가 body가 아님 |
-| `a11y.e2e.ts` | 터치 48px·글자 13px(더보기, 바꾸기 화면, 시트, 제안 칩, 토스트 버튼), 닫기 이름, 빈 칸 오류 `alert` + `aria-describedby` |
+| 지운 테스트                                                                    | 옮김/없앰                                                                                                                                                               |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `more_nickname_row_shows_the_current_nickname`                                 | 옮김: `profile.e2e.ts` `*_block_is_one_link_named_profile_edit_with_the_nickname`                                                                                       |
+| `more_nickname_row_is_above_the_account_delete_link_which_goes_to_more_delete` | 없앰(이 작업의 범위 밖). 계정 삭제 링크는 `account-delete/`가 본다                                                                                                      |
+| `tapping_the_nickname_row_opens_the_change_screen_at_more_nickname`            | 옮김: `profile.e2e.ts` `*_link_goes_to_more_profile`                                                                                                                    |
+| `row_shows_the_nickname_from_the_put_response_after_a_change`                  | 옮김: `nickname.e2e.ts` `locked_nickname_shows_the_saved_value_from_the_response`, `success_with_the_face_already_used_up_goes_to_more_with_the_toast_and_the_new_name` |
+| `row_for_an_unnamed_account_reads_set_and_opens_nickname_naming`               | 옮김: `profile.e2e.ts` `unnamed_account_has_no_big_profile_and_the_old_set_row`(짓기로 가는 길은 #283 그대로라 줄 이름만 본다)                                          |
+| `logged_out_${id}_goes_to_the_first_address`                                   | 옮김: `branches.e2e.ts` `logged_out_direct_open_goes_to_the_first_address`(`/more`만 열던 쪽은 다른 폴더가 본다)                                                        |
+| `bottom_tab_more_goes_to_more`                                                 | 없앰(이 작업의 범위 밖. 아래 탭은 다이어리·시즌 탭 테스트가 본다)                                                                                                       |
 
-## 보지 않는 것
+### `change-screen.e2e.ts`
 
-- "연결된 로그인"·"로그아웃" 줄(PM 12-12, 후속 이슈).
-- 보내는 중 시트 "바꾸기"의 눌린 모양(그림), 5초가 끝나는 바로 그 순간의 누름(시계 경계가 흔들린다).
-- 탭 닫기·새로고침 뒤 결과(서버가 가른다).
-- 짓기 전 줄로 연 닉네임 짓기의 주 버튼 이름과 끝난 뒤 가는 곳(흐름이 정하지 않음, 보고 "모호한 점").
-- 보내는 중 뒤로 한 번이 시트 기록만 닫아 바꾸기 주소에 머문 때, 200 뒤 더보기로 옮기는지(흐름이 정하지 않음). 토스트가 없는 것만 본다.
-- 기본 토스트 길이의 값(테스트는 "5초보다 짧다"만 본다).
+| 지운 테스트                                                                                                                                                                                                                                                 | 옮김/없앰                                                                                                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `field_is_prefilled_with_the_current_nickname_and_the_open_line_shows`                                                                                                                                                                                      | 옮김: `nickname.e2e.ts` `field_is_prefilled_…`, `screen.e2e.ts` `both_changeable_shows_…`(한 줄)                                                                                                     |
+| `change_screen_has_no_other_face_button`                                                                                                                                                                                                                    | 없앰: 한 화면에 얼굴 영역이 생겼다                                                                                                                                                                   |
+| `field_and_main_button_are_off_while_the_profile_loads`                                                                                                                                                                                                     | 옮김: `screen.e2e.ts` `while_the_profile_loads_both_areas_are_empty_and_buttons_are_off`                                                                                                             |
+| `main_button_is_off_when_the_value_equals_the_current_nickname_to_the_letter`                                                                                                                                                                               | 옮김: `nickname.e2e.ts` `field_is_prefilled_…_button_is_off_while_it_is_the_same`, `button_turns_on_…`                                                                                               |
+| `field_does_not_take_a_21st_character`                                                                                                                                                                                                                      | 옮김: 같은 이름                                                                                                                                                                                      |
+| `blank_field_${id}_shows_the_error_under_the_field_without_a_sheet_or_request`                                                                                                                                                                              | 옮김: 같은 이름                                                                                                                                                                                      |
+| `close_returns_to_more_without_asking_and_drops_the_typed_value`                                                                                                                                                                                            | 옮김: `screen.e2e.ts` `back_returns_to_more_without_asking_drops_what_was_typed_and_sends_nothing`                                                                                                   |
+| `locked_line_rounds_minutes_up_to_the_next_hour_in_the_device_time_zone`, `locked_line_keeps_an_exact_hour_as_it_is`, `locked_line_rounds_one_minute_past_the_hour_up`, `locked_line_shows_no_day_count`, `locked_line_uses_the_device_time_zone_not_seoul` | 없앰: 30일 잠김 시각 한 줄이 없다                                                                                                                                                                    |
+| `locked_field_and_main_button_stay_on`                                                                                                                                                                                                                      | 없앰(반대가 됨): 잠긴 닉네임 영역은 칸·버튼이 없다. `nickname.e2e.ts`·`screen.e2e.ts`의 `expectNicknameLocked`                                                                                       |
+| `profile_load_failure_on_open_stays_on_more_with_a_toast_and_no_automatic_retry`, `profile_load_failure_retry_asks_for_the_profile_again`                                                                                                                   | 옮김: `branches.e2e.ts` `profile_${id}_on_open_returns_to_more_with_toast_and_retry_and_no_automatic_retry`, `profile_failure_retry_asks_for_the_profile_again`(토스트 "프로필을 불러오지 못했어요") |
+
+### `sheet.e2e.ts`
+
+| 지운 테스트                                                                                                                                                  | 옮김/없앰                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `open_state_main_button_opens_the_sheet_with_both_names_and_the_30_day_line_and_sends_nothing`                                                               | 옮김: `nickname.e2e.ts` `button_opens_a_modal_sheet_with_the_new_nickname_and_the_one_time_line_and_sends_nothing`(30일 줄 대신 "한 번만" 줄, 30일 글이 없음을 본다)          |
+| `open_state_sheet_has_the_30_day_line_even_for_a_spacing_only_change`                                                                                        | 없앰: 30일 줄 없음. 띄어쓰기만 고침은 `spacing_only_change_turns_the_button_on_and_uses_the_ticket`                                                                           |
+| `locked_state_main_button_opens_the_sheet_without_the_30_day_line_and_sends_nothing_until_confirm`, `locked_state_sheet_shows_for_a_spacing_only_change_too` | 없앰: 잠긴 닉네임은 바꾸지 못한다                                                                                                                                             |
+| `sheet_new_name_is_the_field_value_as_typed_and_the_request_sends_it`                                                                                        | 옮김: `sheet_shows_the_field_value_as_typed_and_the_request_sends_it`                                                                                                         |
+| `sheet_names_line_reads_current_and_new_nickname_for_screen_readers`                                                                                         | 없앰: 시트 이름 줄 모양("예전 → 새" 또는 새 이름만)을 designer가 고른다. 새 닉네임 글이 보이는지만 본다                                                                       |
+| `sheet_is_a_modal_dialog`                                                                                                                                    | 옮김: `button_opens_a_modal_sheet_…`(`aria-modal`)                                                                                                                            |
+| `sheet_${id}_closes_only_the_sheet_keeps_the_value_and_sends_nothing`, `sheet_browser_back_closes_only_the_sheet_and_sends_nothing`                          | 옮김: `nickname_sheet_${id}_closes_only_the_sheet_keeps_the_value_and_sends_nothing`(뒤로 포함 다섯 길)                                                                       |
+| `while_sending_the_sheet_cannot_be_closed_and_a_double_press_sends_one_request`                                                                              | 옮김: `double_pressing_change_sends_one_request`, `while_sending_the_sheet_stays_and_cancel_close_and_back_are_off`                                                           |
+| `success_closes_sheet_and_screen_returns_to_more_with_the_toast_and_refetches_profile`                                                                       | 옮김(바뀜): `success_with_the_face_still_changeable_stays_…`(머묾), `success_with_the_face_already_used_up_goes_to_more_…`, `screen_asks_for_the_profile_again_after_success` |
+| `uncounted_change_${id}_also_shows_the_undo_toast`                                                                                                           | 없앰: 세지 않는 바꾸기·되돌리기가 없다. 모양만 바꾸기도 변경권을 쓴다(`case_only_…`, `spacing_only_…`)                                                                        |
+| `counted_change_locks_the_screen_on_the_next_open`                                                                                                           | 옮김(바뀜): 성공 뒤 그 자리에서 잠긴다(`success_with_the_face_still_changeable_stays_and_locks_the_nickname_area_with_a_toast`)                                               |
+
+### `branches.e2e.ts`
+
+| 지운 테스트                                                                                                                                                                                                                                                                                                                                                      | 옮김/없앰                                                                                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `taken_name_shows_the_error_and_server_suggestion_chips_and_a_chip_only_fills_the_field`, `taken_name_differing_only_by_spacing_is_still_taken`, `name_held_by_another_account_looks_the_same_as_a_taken_name`, `taken_name_with_${id}_shows_the_no_suggestion_line_and_no_chips`, `picked_suggestion_taken_in_the_meantime_shows_the_error_and_new_suggestions` | 옮김: `nickname.e2e.ts` 같은 이름                                                                                                                                                          |
+| `locked_with_a_name_someone_else_uses_shows_the_wait_tag_without_chips_or_time`                                                                                                                                                                                                                                                                                  | 없앰: 기다림 꼬리표가 없다. 변경권 0이면 겹침보다 먼저 `nickname_change_unavailable`(`unavailable_is_shown_even_when_the_name_is_also_taken`)                                              |
+| `opened_as_open_then_locked_from_another_device_shows_the_wait_tag_and_the_locked_line`                                                                                                                                                                                                                                                                          | 옮김(바뀜): `nickname_changed_on_another_device_locks_the_area_with_that_name_and_a_toast`, `…_with_the_face_used_up_goes_to_more_with_the_toast`                                          |
+| `blocked_name_shows_the_error_under_the_field_and_stays`, `stored_name_that_became_blocked_cannot_take_a_spacing_fix_and_keeps_the_name`                                                                                                                                                                                                                         | 옮김: 같은 이름                                                                                                                                                                            |
+| `profile_required_opens_nickname_naming_and_naming_returns_to_more`                                                                                                                                                                                                                                                                                              | 옮김(바뀜): `profile_required_goes_to_more`(새 분기표: "받으면 더보기로")                                                                                                                  |
+| `session_ended_401_goes_to_the_first_address`                                                                                                                                                                                                                                                                                                                    | 옮김: 같은 이름                                                                                                                                                                            |
+| `send_failure_${id}_shows_a_toast_with_retry_keeps_the_value_and_does_not_retry_by_itself`                                                                                                                                                                                                                                                                       | 옮김: 같은 이름                                                                                                                                                                            |
+| `pressing_the_main_button_again_after_a_cut_goes_through_the_sheet_again`                                                                                                                                                                                                                                                                                        | 옮김: `send_failure_${id}_retry_opens_the_sheet_again_and_sends_only_after_confirm`, `pressing_again_after_a_cut_that_already_changed_the_name_goes_through_the_sheet_and_uses_one_ticket` |
+
+### `undo.e2e.ts` — 모두 없앰
+
+되돌리기가 없다(12-17 대표). 13개(`change_shows_the_toast_as_a_status_line_with_an_undo_button`, `undo_sends_the_nickname_before_the_change_at_once_without_any_dialog`, `undone_toast_has_no_undo_button_and_does_not_say_the_lock_is_gone`, `undo_after_a_counted_change_keeps_the_change_lock`, `undo_after_a_spacing_only_change_sends_the_name_as_it_was_before`, `undo_toast_disappears_with_its_button_when_leaving_more`, `undo_toast_stays_for_5_seconds_then_goes`, `undo_toast_waits_while_the_undo_button_has_focus`, `undo_toast_waits_while_the_pointer_is_over_the_undo_button`, `undo_to_a_name_that_became_blocked_shows_a_toast_and_keeps_the_new_name`, `undo_failure_${id}_shows_a_toast_with_retry_and_syncs_the_row_without_retrying_by_itself`, `undo_failure_${id}_retry_resends_the_same_request_without_a_dialog`, `undo_401_goes_to_the_first_address`). 되돌리기 버튼이 없음은 `screen.e2e.ts`·`nickname.e2e.ts`의 성공 테스트가 본다.
+
+### `leave.e2e.ts`
+
+| 지운 테스트                                                                                                                       | 옮김/없앰                                                                                                                        |
+| --------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `leaving_by_${id}_while_the_change_is_sending_shows_no_undo_toast_and_more_shows_the_new_name_next_time`                          | 없앰: 되돌리기 토스트가 없다. "결과는 다음에 더보기를 열 때"는 `GET /me/profile`로 보이는 것이라 따로 보지 않는다                |
+| `leaving_by_${id}_while_the_profile_loads_then_a_failure_does_not_move_the_person_again`                                          | 없앰: 프로필 수정의 같은 경우를 흐름이 따로 정하지 않았다(README "모호한 점")                                                    |
+| `after_a_change_back_never_shows_the_more_screen_at_the_change_address`, `after_a_change_one_back_goes_to_the_screen_before_more` | 없앰: 성공 뒤 화면에 머무는 경우가 생겨 옛 기록 규칙이 맞지 않는다. 둘 다 잠겨 더보기로 갈 때의 기록 규칙은 흐름이 정하지 않았다 |
+
+### `retry-timeout.e2e.ts`
+
+| 지운 테스트                                                                                                                                                                                                                                                | 옮김/없앰                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| `change_failure_${id}_retry_opens_the_sheet_again_and_sends_only_after_confirm`                                                                                                                                                                            | 옮김: `send_failure_${id}_retry_opens_the_sheet_again_and_sends_only_after_confirm` |
+| `change_with_no_answer_in_20_seconds_is_treated_like_a_cut`                                                                                                                                                                                                | 옮김: 같은 이름                                                                     |
+| `undone_toast_goes_sooner_than_the_5_second_undo_toast`, `undo_failure_retry_toast_goes_sooner_than_the_5_second_undo_toast`, `change_failure_retry_toast_goes_sooner_than_the_5_second_undo_toast`, `focus_does_not_fall_to_the_body_after_pressing_undo` | 없앰: 5초 되돌리기 토스트가 없다                                                    |
+
+### `a11y.e2e.ts`
+
+| 지운 테스트                                                                  | 옮김/없앰                                                                         |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| `more_screen_targets_are_at_least_48px`                                      | 옮김(바뀜): `profile.e2e.ts` `link_touch_area_is_at_least_120_wide_and_170_tall`  |
+| `change_screen_targets_are_at_least_48px`, `sheet_targets_are_at_least_48px` | 옮김: `screen.e2e.ts` `screen_and_sheet_touch_targets_are_at_least_48px`          |
+| `suggestion_chips_are_at_least_48px`                                         | 옮김: 같은 이름                                                                   |
+| `undo_toast_button_is_at_least_48px`                                         | 없앰: 되돌리기 버튼이 없다                                                        |
+| `close_button_is_named_close_back_to_more`                                   | 옮김(바뀜): 머리 ← 이름 "프로필 수정 그만두기"(`backButton`으로 찾는 모든 테스트) |
+| `blank_error_is_an_alert_tied_to_the_field`                                  | 옮김: `blank_error_is_tied_to_the_field`                                          |
+
+### `history-and-refresh.e2e.ts` — 모두 없앰
+
+`undo_uses_the_exact_name_saved_after_back_closed_the_pending_sheet`, `a_profile_response_from_before_undo_does_not_replace_the_undone_nickname`은 되돌리기가 없어 없앴다. `going_forward_after_a_direct_entry_change_keeps_the_address_and_screen_in_sync`, `going_forward_after_the_session_ends_keeps_the_login_address_and_screen_in_sync`는 성공 뒤 "더보기로 돌아가기"를 전제로 했다. 새 흐름은 성공 뒤 머물 수 있고, 기록 규칙을 다시 정하지 않았다.

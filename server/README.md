@@ -240,8 +240,8 @@ curl -X PATCH localhost:8080/seasons/$SEASON_ID/questions/$QID -H "Authorization
 띄어쓰기를 무시해 서비스 전체에서 겹치지 않는다. 보이지 않는 글자·미할당 글자·막는 이름은 받지 않는다. 계약
 "닉네임 규칙", "막는 이름").
 처음에는 `POST /me/profile`로 닉네임과 사람 아이콘을 함께 짓고(후보는 `POST /me/icon-candidates`), `PUT /me/nickname`은
-바꾸기만 한다(센 바꾸기는 30일에 한 번, 떠난 이름은 30일 잡아 둔다, 되돌리기는 언제든). 겹치면 화면이
-`POST /me/nickname-suggestions`로 제안을 받는다. 마이그레이션 `0010` 이상이 필요하다.
+바꾸기만 한다(변경권 1장, 떠난 이름은 30일 잡아 둔다, 되돌리기라는 따로 길은 없다). 겹치면 화면이
+`POST /me/nickname-suggestions`로 제안을 받는다. 마이그레이션 `0010` 이상이 필요하다(얼굴 바꾸기는 `0018` 이상).
 
 막는 이름과 제안 낱말 목록은 `app/nickname_words.toml` 하나다(배열 6개: `impersonation_exact`,
 `impersonation_contains`, `profanity`, `profanity_allow`, `modifiers`, `nouns`). 바꾸기는 PR로만 한다. 앱은
@@ -253,14 +253,17 @@ Unicode 15.0.0)로 고정한다. venv가 다른 버전이면 `uv venv --python 3
 
 ```bash
 curl -X PUT localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
-  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니"}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required,
-                                                     # 30일 안 두 번째 센 바꾸기면 409 nickname_change_too_soon
+  -d '{"nickname":"지니"}'                              # 200 {"nickname":"지니","nickname_changeable":bool}, 겹치면 409 nickname_taken, 짓기 전이면 409 profile_required,
+                                                     # 변경권 0장이면 409 nickname_change_unavailable(같은 글자 다시 보냄은 200)
 curl localhost:8080/me/nickname -H "Authorization: Bearer $TOKEN"            # 200 {"nickname": ... | null}
+curl -X PUT localhost:8080/me/icon -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"icon":{...}}'                                # 200 {"icon":Icon,"icon_changeable":bool}(얼굴 바꾸기 #487, 변경권 1장, 떠난 아이콘은 30일 잡아 둠),
+                                                     # 변경권 0이면 409 icon_change_unavailable, 남이 쓰거나 잡아 둔 얼굴이면 409 icon_taken
 curl -X POST localhost:8080/me/icon-candidates -H "Authorization: Bearer $TOKEN"  # 200 {"candidates":[Icon x 8]}, 1분 10·1시간 100 넘으면 429
 curl -X POST localhost:8080/me/profile -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"nickname":"지니","icon":{"skin":0,"hair_style":1,"hair_color":2,"headwear":0,"headwear_color":0,"accessory":1,"accessory_color":3,"outfit_color":4,"scarf_color":5}}'
                                                      # 201 처음 짓기, 같은 것을 다시 보내면 200, 겹치면 409
-curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon", "nickname_changeable_at"} (null 가능)
+curl localhost:8080/me/profile -H "Authorization: Bearer $TOKEN"             # 200 {"nickname", "icon", "nickname_changeable", "icon_changeable"} (nickname·icon은 null 가능)
 curl -X POST localhost:8080/me/nickname-suggestions -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
   -d '{"nickname":"지니"}'                              # 200 {"suggestions":[str x 0-3]}, 1분 10·1시간 100 넘으면 429
 curl -X POST localhost:8080/invites/K7MQ-XP2R/answers -H "Authorization: Bearer $TOKEN" \

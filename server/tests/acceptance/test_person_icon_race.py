@@ -148,5 +148,6 @@ async def test_one_account_saving_twice_while_the_first_is_uncommitted_saves_onc
     assert apps[0].get_profile(me.token).json() == {
         "nickname": "Gini",
         "icon": FIRST_ICON,
-        "nickname_changeable_at": None,
+        "nickname_changeable": True,
+        "icon_changeable": True,
     }

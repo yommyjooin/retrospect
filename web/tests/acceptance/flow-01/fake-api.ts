@@ -434,7 +434,15 @@ export class FakeApi {
 				return this.loggedIn ? { status: 200, body: { nickname: this.nickname } } : this.unauthorized();
 			case 'GET /me/profile':
 				return this.loggedIn
-					? { status: 200, body: { nickname: this.nickname, icon: this.icon } }
+					? {
+							status: 200,
+							body: {
+								nickname: this.nickname,
+								icon: this.icon,
+								nickname_changeable: this.nickname !== null,
+								icon_changeable: this.nickname !== null
+							}
+						}
 					: this.unauthorized();
 			case 'POST /me/icon-candidates': {
 				if (!this.loggedIn) return this.unauthorized();

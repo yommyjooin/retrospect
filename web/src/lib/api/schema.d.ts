@@ -442,6 +442,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/icon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Icon */
+        put: operations["put_icon_me_icon_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/icon-candidates": {
         parameters: {
             query?: never;
@@ -983,6 +1000,12 @@ export interface components {
              */
             candidates: components["schemas"]["Icon"][];
         };
+        /** IconChanged */
+        IconChanged: {
+            icon: components["schemas"]["Icon"];
+            /** Icon Changeable */
+            icon_changeable: boolean;
+        };
         /** InviteResult */
         InviteResult: {
             season: components["schemas"]["InviteSeason"];
@@ -1213,15 +1236,20 @@ export interface components {
             /** @description 닉네임 짓기 전이면 null(닉네임과 함께) */
             icon: components["schemas"]["Icon"] | null;
             /**
+             * Icon Changeable
+             * @description 얼굴 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)
+             */
+            icon_changeable: boolean;
+            /**
              * Nickname
              * @description 닉네임 짓기 전이면 null(아이콘과 함께)
              */
             nickname: string | null;
             /**
-             * Nickname Changeable At
-             * @description 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null
+             * Nickname Changeable
+             * @description 닉네임 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)
              */
-            nickname_changeable_at: string | null;
+            nickname_changeable: boolean;
         };
         /** NicknameSuggestions */
         NicknameSuggestions: {
@@ -1366,6 +1394,8 @@ export interface components {
         SavedNickname: {
             /** Nickname */
             nickname: string;
+            /** Nickname Changeable */
+            nickname_changeable: boolean;
         };
         /** SavedProfile */
         SavedProfile: {
@@ -3252,6 +3282,79 @@ export interface operations {
             };
         };
     };
+    put_icon_me_icon_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    icon: components["schemas"]["Icon"];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IconChanged"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_icon` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden` */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `profile_required`, `icon_change_unavailable`, `icon_taken` */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     icon_candidates_me_icon_candidates_post: {
         parameters: {
             query?: never;
@@ -3406,7 +3509,7 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `profile_required`, `nickname_change_too_soon`, `nickname_taken` */
+            /** @description `profile_required`, `nickname_change_unavailable`, `nickname_taken` */
             409: {
                 headers: {
                     [name: string]: unknown;
