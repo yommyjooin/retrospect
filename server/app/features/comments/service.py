@@ -18,8 +18,8 @@
 from __future__ import annotations
 
 import uuid
-from dataclasses import fields
-from datetime import datetime
+from dataclasses import dataclass, fields
+from datetime import datetime, timedelta
 from typing import Any, Final
 
 from sqlalchemy import (
@@ -35,11 +35,12 @@ from sqlalchemy import (
     null,
     or_,
     select,
+    true,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.core.clock import require_aware
+from app.core.clock import require_aware, seconds_until
 from app.core.http import iso
 from app.core.locks import RETC, advisory_xact_lock, hashed_lock_key
 from app.core.text import clean_text
@@ -50,8 +51,20 @@ from app.features.comments import rules
 from app.features.seasons import is_revealed
 
 _COMMENT_BODY_MAX: Final = 200
-# 한 계정이 한 답에 쓸 수 있는 한마디(숨긴 것 포함, 지운 것은 행이 없어 세지 않는다. ❓Q7-481b).
-_COMMENT_LIMIT: Final = 20
+# 요청 수 제한(Q7-481b A, 12-17): 한 계정이 직전 60초 창 `(now - 60초, now]`에 만든
+# 한마디(어느 답이든,
+# 숨긴 것 포함, 지금 있는 행만)가 이미 10개면 거절한다. 개수 상한은 없다.
+_RATE_LIMIT: Final = 10
+_RATE_WINDOW: Final = timedelta(seconds=60)
+
+
+@dataclass(frozen=True)
+class _TooManyRequests:
+    """`create_comment`의 거절: 요청 수 제한. `retry_after`는 정수 초(올림, 최소 1)."""
+
+    retry_after: int
+
+
 # 보이는 질문(`Question.state`). 보관한 질문·지운 질문의 답은 열 수 없다.
 _VISIBLE: Final = "visible"
 
@@ -237,18 +250,19 @@ async def create_comment(
     viewer_id: uuid.UUID,
     payload: dict[str, Any] | None,
     now: datetime,
-) -> dict[str, Any] | str:
+) -> dict[str, Any] | str | _TooManyRequests:
     """답에 한마디를 쓴다(남의 답과 내 답, 12-17). 만든 `CommentItem` 또는 거절 코드.
 
     거절하면 저장하지 않는다.
 
-    `payload`는 요청 본문(JSON 객체, 아니면 None). 검사 순서는 계약 `POST`의 2~11단계다. 호출자가
+    `payload`는 요청 본문(JSON 객체, 아니면 None). 검사 순서는 계약 `POST`의 2~11단계다(5단계 없음).
+    호출자가
     계정 행을 `FOR SHARE`로 잡았다(인증 기본값).
 
     잠금 순서(전부 한 트랜잭션, 이 순서를 바꾸지 않는다):
-    1. `RETC`(계정과 답의 짝): 같은 계정이 같은 답에 동시에 보낸 요청만 줄 세운다. 잠근 **뒤**
-       별도 문장에서 센다(그래서 20개를 넘지 않는다).
-    2. 시즌 행 `FOR KEY SHARE`(`locked_season_of_answer`): 5~7단계의 판정을 나만 보기·질문 보관·
+    1. `RETC`(계정): 같은 계정이 동시에 보낸 요청(어느 답이든)만 줄 세운다. 잠근 **뒤** 별도
+       문장에서 60초 창 안의 개수를 센다(그래서 창 안 10개를 넘지 않는다).
+    2. 시즌 행 `FOR KEY SHARE`(`locked_season_of_answer`): 3·6·7단계의 판정을 나만 보기·질문 보관·
        시즌 닫기·시즌 지우기·답 지우기의 앞이나 뒤에 일어난 것처럼 만든다.
     3. 참여 여부(`locked_season_of_answer` 안의 별도 문장, 잠그지 않는다): 2의 잠금을 기다린 동안
        바뀐 것을 본다. **참여자가 아니면 답 행을 잠그기 전에 `not_participant`로 끝낸다.** 이
@@ -257,13 +271,14 @@ async def create_comment(
        지울 시즌 행 삭제)와 교착한다(삭제가 답 행을 쥐고 시즌 행을, 이 요청이 시즌 `KEY SHARE`를
        쥐고 답 행을 기다린다). 참여자가 있는 시즌은 삭제가 지우지 않는다.
     4. 답 행 `FOR SHARE`: 같은 답의 나만 보기·답 지우기(`FOR UPDATE`)와 순서가 선다. 잠근 뒤 같은
-       문장에서 `is_private`·`user_id`·질문 상태·보는 계정의 한마디 개수를 읽는다. `FOR SHARE`끼리는
-       서로 막지 않는다.
+       문장에서 `is_private`·`user_id`·질문 상태·보는 계정의 창 안 한마디 개수와
+       가장 이른 시각을 읽는다.
+       `FOR SHARE`끼리는 서로 막지 않는다.
     5. INSERT.
     답 행을 다시 읽으므로 답 지우기와 겹쳐도 `503`이 아니라 `not_found`다.
     """
     require_aware(now)
-    await advisory_xact_lock(session, RETC, hashed_lock_key(viewer_id.bytes + answer_id.bytes))
+    await advisory_xact_lock(session, RETC, hashed_lock_key(viewer_id.bytes))
     season = await locked_season_of_answer(session, answer_id, viewer_id)
     if season is None:
         return "not_found"
@@ -274,15 +289,16 @@ async def create_comment(
         return "not_participant"
     if not is_revealed(season.reveal_at, now, roster_fixed_at=season.roster_fixed_at):
         return "not_revealed"
-    if season.is_solo:
-        return "solo_season"
 
     viewer = aliased(User)
-    taken = (
-        select(func.count())
-        .select_from(Comment)
-        .where(Comment.user_id == viewer_id, Comment.answer_id == answer_id)
-        .scalar_subquery()
+    window = (
+        select(func.count().label("n"), func.min(Comment.created_at).label("earliest"))
+        .where(
+            Comment.user_id == viewer_id,
+            Comment.created_at > now - _RATE_WINDOW,
+            Comment.created_at <= now,
+        )
+        .subquery("w")
     )
     facts = (
         await session.execute(
@@ -292,10 +308,12 @@ async def create_comment(
                 Question.state.label("question_state"),
                 viewer.nickname,
                 *_icon_columns(viewer),
-                taken.label("taken"),
+                window.c.n.label("taken"),
+                window.c.earliest,
             )
             .join(Question, Question.id == Answer.question_id)
             .join(viewer, viewer.id == viewer_id)
+            .join(window, true())
             .where(Answer.id == answer_id)
             .with_for_update(of=Answer, read=True)
         )
@@ -316,8 +334,8 @@ async def create_comment(
     body = _parse_comment_body(payload["body"])
     if body is None:
         return "invalid_comment_body"
-    if int(facts.taken) >= _COMMENT_LIMIT:
-        return "comment_limit"
+    if int(facts.taken) >= _RATE_LIMIT:
+        return _TooManyRequests(seconds_until(facts.earliest + _RATE_WINDOW, now))
 
     made = (
         await session.execute(

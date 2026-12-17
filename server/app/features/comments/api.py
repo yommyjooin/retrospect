@@ -23,10 +23,11 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.http import error, json_object, not_found
+from app.core.http import error, json_object, not_found, too_many_requests
 from app.core.openapi import (
     CLOSED,
     NOT_FOUND_DOC,
+    TOO_MANY_DOC,
     UNAUTHORIZED_DOC,
     UNAVAILABLE_DOC,
     request_body,
@@ -46,8 +47,6 @@ _STATUS: Final = {
     "not_found": 404,
     "not_revealed": 409,
     "nickname_required": 409,
-    "solo_season": 409,
-    "comment_limit": 409,
 }
 
 _CommentItem = create_model(
@@ -77,7 +76,9 @@ def _deps(request: Request) -> AnswerDeps | None:
     return deps
 
 
-def _refused(code: str) -> JSONResponse:
+def _refused(code: str | service._TooManyRequests) -> JSONResponse:
+    if isinstance(code, service._TooManyRequests):
+        return too_many_requests(code.retry_after)
     return error(_STATUS[code], code)
 
 
@@ -120,20 +121,22 @@ async def list_comments(request: Request, answer_id: str) -> Response:
         **UNAUTHORIZED_DOC,
         403: {"description": "`not_participant`"},
         **NOT_FOUND_DOC,
-        409: {"description": "`not_revealed`, `solo_season`, `nickname_required`, `comment_limit`"},
+        409: {"description": "`not_revealed`, `nickname_required`"},
+        **TOO_MANY_DOC,
         **UNAVAILABLE_DOC,
     },
     openapi_extra=request_body(_NewComment),
 )
 async def create_comment(request: Request, answer_id: str) -> Response:
-    """남의 답에 한마디 쓰기. 계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다
+    """답에 한마디 쓰기(남의 답과 내 답). 429는 `Retry-After`가 붙는다.
+    계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다
     (`service.create_comment`)."""
     wanted = parse_uuid(answer_id)
     payload = await json_object(request)
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
-    ) -> dict[str, Any] | str:
+    ) -> dict[str, Any] | str | service._TooManyRequests:
         if wanted is None:
             return "not_found"
         return await service.create_comment(session, wanted, user_id, payload, now)
@@ -141,7 +144,7 @@ async def create_comment(request: Request, answer_id: str) -> Response:
     result = await logged_in(request, _deps(request), work, _WHAT)
     if isinstance(result, Response):
         return result
-    if isinstance(result, str):
+    if isinstance(result, str | service._TooManyRequests):
         return _refused(result)
     return JSONResponse(result, status_code=201)
 

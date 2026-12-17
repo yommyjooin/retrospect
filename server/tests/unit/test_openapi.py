@@ -104,6 +104,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
         "403",
         "404",
         "409",
+        "429",
         "503",
     },
     ("/comments/{comment_id}", "delete"): {"204", "401", "403", "404", "503"},

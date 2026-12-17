@@ -290,7 +290,7 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 curl localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN"
                                          # 200 {"items": [CommentItem, ...]}(최신순), 공개 전 409 not_revealed, 볼 수 있는 계정이 아니면 403 not_participant
 curl -X POST localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN" \
-  -H 'Content-Type: application/json' -d '{"body":"좋았어요"}'  # 201 CommentItem, 한 계정이 한 답에 20개까지(409 comment_limit)
+  -H 'Content-Type: application/json' -d '{"body":"좋았어요"}'  # 201 CommentItem, 한 계정이 60초에 10개까지(11번째 429 too_many_requests, Retry-After), 한 답에 쓰는 개수 상한은 없다
 curl -X DELETE localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN"  # 204, 내가 쓴 한마디만(아니면 404)
 curl -X PATCH localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN" \
   -H 'Content-Type: application/json' -d '{"is_hidden":true}'  # 200, 내 답에 달린 남의 한마디 숨기기·다시 보이기

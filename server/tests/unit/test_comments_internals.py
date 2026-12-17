@@ -262,7 +262,7 @@ async def test_a_post_waiting_on_the_answer_row_while_the_answer_is_deleted_is_n
     target = await _answer(sm, q1, author)
     await _answer(sm, q2, viewer)
 
-    async def post() -> str | dict[str, object]:
+    async def post() -> object:
         async with sm.begin() as s:
             return await service.create_comment(s, target, viewer, {"body": "x"}, T0)
 
@@ -428,3 +428,71 @@ async def test_the_list_is_newest_first_with_ties_by_id_descending(sm: SM) -> No
         got = await service.list_comments(s, answer, owner, T0 + timedelta(days=1))
     assert isinstance(got, list)
     assert [c["body"] for c in got] == ["new", "mid", "old"]
+
+
+async def _post_n(sm: SM, answer: uuid.UUID, viewer: uuid.UUID, n: int, at: datetime) -> None:
+    async with sm.begin() as s:
+        s.add_all(
+            Comment(
+                answer_id=answer, user_id=viewer, body="c", created_at=at + timedelta(seconds=i)
+            )
+            for i in range(n)
+        )
+
+
+async def test_the_rate_window_counts_all_answers_and_is_open_at_now_minus_60_seconds(
+    sm: SM,
+) -> None:
+    owner, author, viewer = await _users(sm, "ow", "au", "vi")
+    _, (q1, q2, q3) = await _season(sm, owner, 3)
+    target = await _answer(sm, q1, author)
+    other = await _answer(sm, q2, author)
+    await _answer(sm, q3, viewer)
+    now = T0 + timedelta(days=1)
+    # 10개: 하나는 정확히 now-60초(창 밖), 아홉은 창 안(다른 답에 섞어서).
+    async with sm.begin() as s:
+        s.add(
+            Comment(
+                answer_id=other, user_id=viewer, body="c", created_at=now - timedelta(seconds=60)
+            )
+        )
+    await _post_n(sm, other, viewer, 5, now - timedelta(seconds=30))
+    await _post_n(sm, target, viewer, 4, now - timedelta(seconds=20))
+    async with sm.begin() as s:
+        made = await service.create_comment(s, target, viewer, {"body": "x"}, now)
+    assert isinstance(made, dict)  # 창 안 9개 → 10번째는 받는다
+    async with sm.begin() as s:
+        refused = await service.create_comment(s, target, viewer, {"body": "y"}, now)
+    # 창 안 10개. 가장 이른 것은 now-30초 → 30초 뒤(올림 30).
+    assert refused == service._TooManyRequests(30)
+    async with sm() as s:
+        assert await s.scalar(select(func.count()).select_from(Comment)) == 11
+
+
+async def test_a_solo_season_owner_can_comment_on_their_own_answer(sm: SM) -> None:
+    owner = (await _users(sm, "ow"))[0]
+    season, (q,) = await _season(sm, owner, 1)
+    async with sm.begin() as s:
+        await s.execute(
+            text("UPDATE seasons SET visibility = 'private' WHERE id = :s"), {"s": season}
+        )
+    own = await _answer(sm, q, owner)
+    async with sm.begin() as s:
+        made = await service.create_comment(s, own, owner, {"body": "x"}, T0)
+    assert isinstance(made, dict) and made["is_hidden"] is False
+
+
+async def test_the_rate_lock_is_per_account_not_per_answer(
+    sm: SM, unit_engine: AsyncEngine
+) -> None:
+    """같은 계정의 다른 답 POST도 `RETC`에서 줄 선다(창은 답이 아니라 계정 단위)."""
+    owner, author, viewer = await _users(sm, "ow", "au", "vi")
+    _, (q1, q2, q3) = await _season(sm, owner, 3)
+    a1 = await _answer(sm, q1, author)
+    a2 = await _answer(sm, q2, author)
+    await _answer(sm, q3, viewer)
+    async with sm.begin() as first, sm.begin() as second:
+        assert isinstance(await service.create_comment(first, a1, viewer, {"body": "a"}, T0), dict)
+        await _short_lock_timeout(second)
+        with pytest.raises(DBAPIError):
+            await service.create_comment(second, a2, viewer, {"body": "b"}, T0)

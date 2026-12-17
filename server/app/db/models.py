@@ -376,7 +376,8 @@ class Comment(Base):
     답 행이 지워지거나 쓴 계정 행이 지워지면 함께 지워진다(FK CASCADE). 같은 글 두 번도 저장한다
     (UNIQUE 없음). `created_at`은 `clock()`으로 넣는다(기본값 없음, 어느 요청도 바꾸지 않는다).
     인덱스 둘: 목록 정렬과 답 지울 때의 CASCADE는 `(answer_id, created_at, id)`, 계정 지울 때의
-    CASCADE와 계정과 답의 짝 상한 세기는 `(user_id, answer_id)`가 받친다. 마이그레이션 0018이 같은
+    CASCADE와 계정의 60초 창 요청 수 세기(0019)는 `(user_id, created_at)`가 받친다.
+    마이그레이션 0018·0019가 같은
     이름으로 만든다.
     """
 
@@ -384,7 +385,7 @@ class Comment(Base):
     __table_args__ = (
         CheckConstraint(f"char_length(body) BETWEEN 1 AND {_COMMENT_BODY_MAX}", name="body_length"),
         Index("ix_comments_answer_id_created_at_id", "answer_id", "created_at", "id"),
-        Index("ix_comments_user_id_answer_id", "user_id", "answer_id"),
+        Index("ix_comments_user_id_created_at", "user_id", "created_at"),
     )
 
     id: Mapped[uuid.UUID] = _id()
