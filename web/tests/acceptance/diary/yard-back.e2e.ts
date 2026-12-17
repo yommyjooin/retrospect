@@ -7,7 +7,7 @@
 // (← 화면 읽기 이름 "다이어리 시즌으로", 그 밖 "시즌 목록으로").
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { markTourSeen } from "../tour-seen";
-import { type FakeApi, type SeedSeason } from "./fake-api";
+import { installApi, type FakeApi, type SeedSeason } from "./fake-api";
 import {
   CLOSED_TAG,
   DELETED_TAG,
@@ -15,7 +15,9 @@ import {
   T_YEAR_END,
   backArrow,
   diaryAnswer,
+  DIARY_PATH,
   openDiary,
+  openDiaryList,
   seasonPathOf,
   yearEnd,
 } from "./helpers";
@@ -479,5 +481,56 @@ test.describe("yard back after the owner opens manage, closes the season, or ope
     await expect(yardBack(page, BACK_TO_DIARY)).toBeVisible();
     await yardBack(page, BACK_TO_DIARY).click();
     await expect.poll(() => pathname(page)).toBe(seasonPath);
+  });
+});
+
+// --- 관리를 주소로 연 뒤 브라우저 뒤로 관리에 돌아온 경우(QA 5차 반려 12-17) ---
+// flows 11 "마당 ← (12-17 #544)" 새로 고침 이유: 들어온 곳을 모를 때 history.back()을 쓰지 않는다(링크로 바로 연 사람이 사이트를 떠난다).
+// 관리 ←는 그 마당으로 간다(flow-04). 어느 차례로 관리에 왔든 관리 ←는 마당 주소에 서고 사이트를 떠나지 않는다.
+// 마당에서 연 관리의 ←가 마당 기록으로 돌아가는 것은 위 after_going_to_manage_and_back_by_manage_back_arrow_… 가 본다.
+
+/** 관리 ←를 누르면 그 마당 주소에 서고(사이트를 떠나지 않고) 1초 뒤에도 그대로다 */
+async function expectManageBackLandsOnYard(page: Page, yardPath: string): Promise<void> {
+  await (await backArrow(page)).click();
+  await expect
+    .poll(() => page.url(), { message: "관리 ←는 마당으로(사이트를 떠나지 않는다)" })
+    .toMatch(/^https?:\/\//);
+  await expect.poll(() => pathname(page), { message: "관리 ←는 마당 주소" }).toBe(yardPath);
+  await expect(anyTree(page)).toBeVisible();
+  await page.waitForTimeout(1_000);
+  expect(page.url(), "about:blank 등 사이트 밖이 아니다").toMatch(/^https?:\/\//);
+  expect(pathname(page), "1초 뒤에도 마당").toBe(yardPath);
+}
+
+/** 관리 화면 → ← → 마당 → 브라우저 뒤로 → 관리 → ← → 다시 마당 */
+async function manageBackTwiceAroundBrowserBack(page: Page, yardPath: string): Promise<void> {
+  await expect(manageHeading(page)).toBeVisible();
+  await expectManageBackLandsOnYard(page, yardPath);
+  await page.goBack();
+  await expect.poll(() => pathname(page)).toBe(`${yardPath}/manage`);
+  await expect(manageHeading(page)).toBeVisible();
+  await expectManageBackLandsOnYard(page, yardPath);
+}
+
+test.describe("manage back when manage was opened by its address (QA 5차)", () => {
+  test("manage_opened_by_address_in_a_fresh_tab_back_then_browser_back_then_back_again_stays_on_the_yard_not_leaving_the_site", async ({
+    page,
+  }) => {
+    // (a) 탭 첫 칸에서 관리 주소를 바로 연다
+    await installApi(page, { loggedIn: true, seasons: [OWNED] });
+    const yardPath = "/i/7K3M-Q9TD";
+    await page.goto(`${yardPath}/manage`);
+    await manageBackTwiceAroundBrowserBack(page, yardPath);
+  });
+
+  test("manage_opened_by_address_after_the_diary_back_then_browser_back_then_back_again_stays_on_the_yard_not_the_diary", async ({
+    page,
+  }) => {
+    // (b) 다이어리를 연 뒤 같은 탭에서 관리 주소를 연다
+    await openDiaryList(page, { seasons: [OWNED] });
+    expect(pathname(page)).toBe(DIARY_PATH);
+    const yardPath = "/i/7K3M-Q9TD";
+    await page.goto(`${yardPath}/manage`);
+    await manageBackTwiceAroundBrowserBack(page, yardPath);
   });
 });
