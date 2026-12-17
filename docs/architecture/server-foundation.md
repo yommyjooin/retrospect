@@ -177,7 +177,7 @@
 
 ### `app.core.locks`
 
-- 네임스페이스 상수(int4): `RETR = 0x52455452`(인증: 번호), `RETS = 0x52455453`(시즌 만들기: 계정), `RETN = 0x5245544E`(닉네임), `RETA = 0x52455441`(답 쓰기: 시즌), `RETI = 0x52455449`(처음 짓기: 아이콘 비교 키 번호, #76 2a). 새 네임스페이스는 여기에만 추가한다.
+- 네임스페이스 상수(int4): `RETR = 0x52455452`(인증: 번호), `RETS = 0x52455453`(시즌 만들기: 계정), `RETN = 0x5245544E`(닉네임), `RETA = 0x52455441`(답 쓰기: 시즌), `RETI = 0x52455449`(처음 짓기·얼굴 바꾸기: 얻는 아이콘 비교 키 번호, #76 2a, #487). 새 네임스페이스는 여기에만 추가한다.
 - `async def advisory_xact_lock(session: AsyncSession, namespace: int, key: int) -> None`: `pg_advisory_xact_lock(namespace, key)`를 실행한다. 잠금은 트랜잭션 끝까지 간다. `server/app`에서 `pg_advisory_xact_lock`을 부르는 곳은 이 함수와 아래 `advisory_xact_locks`뿐이다(둘 다 이 모듈).
 - `async def advisory_xact_locks(session: AsyncSession, *locks: tuple[int, int]) -> None`: `(namespace, key)` 잠금 여럿을 SELECT 한 문장의 대상 목록에 두고 잡는다. PostgreSQL이 대상 목록을 왼쪽부터 평가하므로 `locks` 순서대로 잡힌다(#76 2a 처음 짓기의 RETN → RETI).
 - `def hashed_lock_key(data: bytes) -> int`: `data`의 SHA-256 앞 4바이트를 big-endian signed int4로 읽은 값.
@@ -228,7 +228,7 @@
 
 ## 기능 폴더 (#46, ADR 0008)
 
-- 기능 코드는 `app/features/{auth,seasons,answers,accounts,azits}/`에 있다. 각 폴더는 `api.py`(라우터), `service.py`(규칙·쿼리·잠금), `__init__.py`(공개 이름)다. auth에는 내부 모듈 `web_session.py`(웹 세션 쿠키·인증 출처·CSRF, #80)가 더 있다. answers에는 판정 규칙 모듈 `rules.py`(순수 함수 6개, `contracts/answers.md` "판정 규칙", #76 3덩어리)가 더 있다. 같은 기능 안에서만 import한다(인수 테스트는 계약 경로 `app.features.answers.rules`로 직접 부른다). 닉네임, 사람 아이콘의 처음 짓기·후보(`/me/profile`, `/me/icon-candidates`), 계정 삭제는 `accounts`다. 아이콘 모양 `Icon`과 문서 모델 `IconDoc`은 답·참여자에 실리므로 `answers`에 두고 `accounts`가 가져다 쓴다(방향 accounts → answers).
+- 기능 코드는 `app/features/{auth,seasons,answers,comments,accounts,azits}/`에 있다. 각 폴더는 `api.py`(라우터), `service.py`(규칙·쿼리·잠금), `__init__.py`(공개 이름)다. auth에는 내부 모듈 `web_session.py`(웹 세션 쿠키·인증 출처·CSRF, #80)가 더 있다. answers에는 판정 규칙 모듈 `rules.py`(순수 함수 6개, `contracts/answers.md` "판정 규칙", #76 3덩어리)가 더 있다. 같은 기능 안에서만 import한다. 예외는 `answers.rules` 하나로, 한마디(comments, #481)도 공개·볼 수 있는 계정 판정을 부른다(인수 테스트는 계약 경로 `app.features.answers.rules`로 직접 부른다). comments에는 판정 규칙 모듈 `rules.py`(순수 함수 2개, `contracts/comments.md` "판정")가 있다. 닉네임, 사람 아이콘의 처음 짓기·후보(`/me/profile`, `/me/icon-candidates`), 계정 삭제는 `accounts`다. 아이콘 모양 `Icon`과 문서 모델 `IconDoc`은 답·참여자에 실리므로 `answers`에 두고 `accounts`가 가져다 쓴다(방향 accounts → answers).
 - 기능 밖에서는 `app.features.<기능>`(패키지)만 import한다. 내부 모듈(`app.features.<기능>.api`, `.service`)은 같은 기능 안에서만 import한다. `import-linter`(`uv run lint-imports`)가 검사한다.
 - 기능 사이 방향은 한쪽이다: `azits` → `accounts` → `answers` → `seasons` → `auth`. 거꾸로 쓰는 값(로그인 없는 `GET /invites/{code}`의 `people_count`)은 `app.main`이 주입한다.
 - 라우트 처리 함수 이름은 밑줄 규칙의 예외다. OpenAPI `operationId`가 이 이름에서 나오고 웹 타입(`web/src/lib/api/openapi.json`)이 그것을 쓴다. `app.main`의 라우터 등록 순서도 바꾸지 않는다.

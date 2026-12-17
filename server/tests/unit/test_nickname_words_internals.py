@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import random
 import tomllib
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
@@ -114,17 +114,8 @@ def test_blocked_is_the_last_problem() -> None:
     assert nicknames.parse_nickname(" 운 영 자 ") is None
 
 
-def test_the_change_interval_is_the_same_in_both_modules() -> None:
-    assert nicknames._CHANGE_INTERVAL == nicknames._HOLD_DAYS == timedelta(seconds=30 * 86400)
-
-
-def test_changeable_at_is_null_from_exactly_30_days() -> None:
-    t = datetime(2031, 1, 1, tzinfo=UTC)
-    assert nicknames._changeable_at(None, t) is None
-    assert nicknames._changeable_at(t, t + timedelta(days=30) - timedelta(microseconds=1)) == (
-        t + timedelta(days=30)
-    )
-    assert nicknames._changeable_at(t, t + timedelta(days=30)) is None
+def test_the_hold_period_is_exactly_30_days() -> None:
+    assert timedelta(seconds=30 * 86400) == nicknames._HOLD_DAYS
 
 
 class _FixedRandom(random.Random):

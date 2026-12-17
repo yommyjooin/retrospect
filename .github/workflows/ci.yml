@@ -301,10 +301,10 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
 
-  # Playwright를 러너 3개로 나눈다. --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
+  # Playwright를 러너 4개로 나눈다(#538). --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
   # 비공개 레포 러너는 vCPU 2개라 워커가 1개뿐이다. 러너를 늘리는 것이 워커를 늘리는 것보다 확실하다.
   web-e2e:
-    name: web e2e (${{ matrix.shard }}/3)
+    name: web e2e (${{ matrix.shard }}/4)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
@@ -312,7 +312,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: web
@@ -399,6 +399,10 @@ jobs:
           for f in unfold me-mark; do
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 한마디(#481)
+          for f in write mine failure visibility; do
+            grep -q "acceptance/hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 날짜 규칙 0-16(#459)
           for f in read-sheet-dates other-screens; do
             grep -q "acceptance/date-rule/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -423,10 +427,6 @@ jobs:
           grep -q 'acceptance/account-delete/otp-zero.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/give-up.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/give-up-history.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
-          # 닉네임 바꾸기(#283)
-          for f in a11y branches change-screen history-and-refresh leave more retry-timeout sheet undo; do
-            grep -q "acceptance/nickname-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
-          done
           # 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338), 로그아웃 시간 제한·가린 번호(#399)
           for f in login-row logout delete-back-name logout-timeout masked-phone; do
             grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -442,6 +442,10 @@ jobs:
           # 더보기 닉네임 줄 내 사람 아이콘(#465)
           for f in icon; do
             grep -q "acceptance/more-icon/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 더보기 프로필과 프로필 수정(#487, 얼굴·닉네임 한 화면)
+          for f in branches everywhere nickname profile screen; do
+            grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do
@@ -462,7 +466,7 @@ jobs:
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
-        run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/3
+        run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/4
 
   # WebKit(Safari) 확인(#304). 12/25 사용자 다수가 iPhone이다. 전체 e2e는 chromium만 돌리고,
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.
@@ -503,6 +507,7 @@ jobs:
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts
           tests/acceptance/read-sheet-people
+          tests/acceptance/hanmadi
           tests/acceptance/writer-esc/writer-esc.e2e.ts
           tests/acceptance/my-answer/read-mode.e2e.ts
 

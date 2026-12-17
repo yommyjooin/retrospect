@@ -45,6 +45,7 @@ from tests.acceptance.support import (
     Factory,
     FakeClock,
     RecordingSender,
+    distinct_hex,
     e164,
     instant,
     phone_leak_forms,
@@ -477,7 +478,7 @@ def test_before_reveal_pages_are_the_same_whatever_others_answer(
     def check(placements: list[tuple[int, int, int]]) -> None:
         # 예시마다 새 계정을 쓴다. 12-15 #420 뒤에는 남의 마지막 보이는 답을 지워 되돌릴 수 없다
         # (`409 last_visible_answer`). 앞 예시의 답이 남아 있어도 성질은 같다.
-        fresh = {who: aapi.person(f"딴사람{secrets.token_hex(3)}") for who, _, _ in placements}
+        fresh = {who: aapi.person(f"딴사람{distinct_hex(6)}") for who, _, _ in placements}
         try:
             for who, q, sec in placements:
                 # 공개 전 질문에 남이 거는 시각: tw의 답들 앞, 사이, 뒤 어디든.

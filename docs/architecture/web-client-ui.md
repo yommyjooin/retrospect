@@ -104,6 +104,7 @@
 ### 3-1. 자리와 개수
 
 - 입력 부품 `Field`는 `label`과 `error` 두 글 자리만 받는다. `placeholder` 속성을 받지 않는다(9-3 자리표시자 없음).
+- 예외(#481, flows 0-13 표 "한마디 입력 줄"): 넘겨보기 아래 한마디 입력칸(`features/answer/CommentBar.svelte`)만 자리표시 "{닉네임}님에게 한마디"를 둔다. 이 한 곳에만 lint 주석(`eslint-disable no-restricted-syntax`)으로 연다.
 - 칸 아래는 오류 자리다. 오류가 없으면 비어 있다. 오류 글은 `aria-describedby`로 칸에 잇고 칸에 `aria-invalid="true"`를 단다(system.md 8-1).
 - 화면 머리 부품 `ScreenHead`는 `title`과 `line`(0개 또는 1개)만 받는다(9-1 "제목, 한 줄, 오류").
 - 적용(#87): `web/src/lib/ui/Field.svelte`(props `label`, `error`, `value`, 나머지 input 속성. `placeholder`는 props 타입에 없고 실행 중에도 버린다). id는 `$props.id()`로 만들어 한 화면의 칸끼리 겹치지 않는다. 오류 자리는 `ui/InlineNote.svelte`(`<p role="alert">`, 기다림은 `kind="wait"`의 `role="status"`)이며 늘 있고 오류가 없으면 비어 있다. 모양(#243, 대표 2026-12-10): 상자 없이 글 `--t-error` + 왼쪽 7x7 칸(칸 2px) 경고 아이콘, 기다림은 400 `--tx` + 모래시계. 글색은 `--tx-err`(종이 위 `--err`, 테마 바탕 위 `--err-on-bg` #FFB4AB). `--err-on-bg`는 `web/src/lib/ui/tokens.css`와 `design/current/a4-base.css`에 같은 값으로 있다(`tokens-match` 검사). 면별 `--tx-err` 연결만 `global.css`에 둔다. 로그인 시트의 `.errtag` 상자와 `BoxedInput`의 오류·기다림도 같은 부품을 쓴다. 계정 삭제 확인 `503`(`KakaoDeleteConfirm`)은 그대로다. 오류가 있을 때만 `aria-invalid="true"`와 `aria-describedby`를 단다. 바탕은 종이(`.surface-paper`) 위를 기준으로 대비를 맞춘다(PM 결정: test-designer 해석 채택). `web/src/lib/ui/ScreenHead.svelte`(props `title`, `line?`. 제목은 `<h1>` `--t-screen`, 한 줄은 `--t-body` `--tx-sub`).

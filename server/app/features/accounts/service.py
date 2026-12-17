@@ -1,4 +1,4 @@
-"""accounts 기능의 규칙·쿼리·잠금: 닉네임과 계정 삭제.
+"""accounts 기능의 규칙·쿼리·잠금: 닉네임, 얼굴 바꾸기, 계정 삭제.
 
 ## 닉네임 (docs/architecture/contracts/answers.md "닉네임 규칙", "막는 이름", "`GET /me/nickname`",
 "`PUT /me/nickname`")
@@ -19,23 +19,30 @@
   오류 문구에는 배열 이름만 담고 낱말은 담지 않는다. 막는 이름에 걸렸는지와 걸린 낱말은 로그에
   남기지 않는다.
 
-닉네임 바꾸기(`set_nickname`, #76 2b):
+닉네임 바꾸기(`set_nickname`, #76 2b, #487 12-17에 변경권 1장으로 바뀜):
 
-- 검사 순서(계약 3-6): 같은 키 → 내가 잡아 둔 키(되돌리기) → 센 바꾸기 30일 → 다른 계정의 지금 키나
-  아직 안 풀린 잡아 둔 키(409). 판단에 쓰는 값은 잠근 뒤 한 문장(`_CHECK_SQL`)으로 읽는다.
-- 키를 **얻는** 요청은 새 키마다 트랜잭션 안의 advisory lock(`app.core.locks` "RETN", 둘째 키 =
-  키의 SHA-256 앞 4바이트)으로 줄 세운다. 키를 얻는 곳은 여기와 `create_profile`뿐이고 둘 다 이
-  잠금을 쥔 채 확인·쓰기를 하고 커밋까지 놓지 않는다. 잠근 뒤의 확인은 READ COMMITTED 새 스냅샷이라
-  앞서 같은 키를 얻은 요청의 커밋을 본다.
+- 검사 순서(계약 `PUT /me/nickname` 3-5): 정리한 값이 지금 닉네임과 글자까지 같으면 200(변경권
+  그대로) → 변경권 0장이면 409 `nickname_change_unavailable` → 다른 계정의 지금 키나 아직 안 풀린
+  잡아 둔 키면 409 `nickname_taken`. 내가 잡아 둔 이름은 걸리지 않는다(되돌리기라는 따로 길은 없고
+  보통 바꾸기다). 앞 둘은 계정 행을 잠근 호출자 아래의 읽기 한 문장(닉네임, 키, 장수)으로 판단하므로
+  RETN을 잡지 않는다.
+- 비교 키가 바뀌는 요청만 새 키를 **얻는다**. 얻는 요청은 새 키마다 트랜잭션 안의 advisory lock
+  (`app.core.locks` "RETN", 둘째 키 = 키의 SHA-256 앞 4바이트)으로 줄 세운다. 키를 얻는 곳은 여기와
+  `create_profile`뿐이고 둘 다 이 잠금을 쥔 채 확인·쓰기를 하고 커밋까지 놓지 않는다. 잠근 뒤의 확인
+  (`_TAKEN_NICKNAME_SQL`)은 READ COMMITTED 새 스냅샷이라 앞서 같은 키를 얻은 요청의 커밋을 본다.
+  비교 키가 같은 바꾸기(대소문자·띄어쓰기만)는 키를 얻지 않으므로 잠그지도 확인하지도 않고 변경권만
+  쓴다.
 - **떠나는** 키는 잠그지 않는다. 떠나는 키는 한 커밋 안에서 내 `users` 행에서 내 잡아 둔 행으로 옮겨
   가므로, 그 키를 노리는 다른 요청의 확인 문장은 커밋 전 스냅샷(지금 키로 보임)이든 뒤
   스냅샷(잡아 둔 키로 보임)이든 늘 "쓰임"을 본다. 그래서 지금 키와 잡아 둔 키를 통틀어 한 키는 한
   계정의 것이다(backend.md 3절 예외: 시각에 따라 달라 DB 제약으로 둘 수 없다).
-- 같은 계정의 동시 요청은 호출자가 잡은 계정 행 `FOR UPDATE`로 줄 선다. 뒤 요청의 확인 문장은 앞
-  요청이 커밋한 `nickname_changed_at`을 보므로 센 바꾸기는 하나만 된다.
-- 잡아 둔 행 문장(`_HOLD_SQL`)은 얻는 키의 내 행(되돌리기)이나 풀린 남의 행을 지우고, 떠나는 키를 내
-  잡아 둔 행으로 둔다(내 행이면 `release_at`만 새로, 풀린 남의 행이면 넘겨받음). 아직 안 풀린 남의
-  행과 부딪치면(API 밖 직접 쓰기) 0행이라 예외로 끝난다(503).
+- 같은 계정의 동시 요청은 호출자가 잡은 계정 행 `FOR UPDATE`로 줄 선다. 뒤 요청의 읽기는 앞 요청이
+  커밋한 장수·닉네임을 보므로 바뀌는 요청은 변경권 한 장당 하나다. `UPDATE ... WHERE
+  nickname_change_tickets >= 1`이 두 번째 안전장치, DB CHECK가 마지막이다. 장수를 늘리는 나중 경로는
+  계정 행을 잠그거나 원자적 UPDATE를 써야 한다(읽기가 RETN 앞에서 장수를 보기 때문이다).
+- 잡아 둔 행 문장(`_HOLD_SQL`)은 얻는 키의 내 행이나 풀린 남의 행을 지우고, 떠나는 키를 내 잡아 둔
+  행으로 둔다(내 행이면 `release_at`만 새로, 풀린 남의 행이면 넘겨받음). 아직 안 풀린 남의 행과
+  부딪치면(API 밖 직접 쓰기) 0행이라 예외로 끝난다(503).
 - 잠금 순서(교착 방지): 계정 행 `FOR UPDATE`(호출자) → RETN → 내 `users` 행 → 내 `answers` 행 →
   `nickname_holds` 행(마지막). 잡아 둔 행을 맨 끝에 두는 이유: 남의 풀린 행을 지우거나 넘겨받을 때
   그 계정이 삭제 중이면 삭제는 (내 답 행을 먼저 지워 잠근 뒤) 계정 행 CASCADE로 그 잡아 둔 행을
@@ -68,10 +75,13 @@
   하나뿐이라 어느 트랜잭션이든 순서가 같아 교착이 없다.
   `PUT /me/nickname`은 RETN 하나만 잡는다. 잠금 순서: 계정 행 FOR UPDATE(호출자) → RETN → RETI.
 - 후보(`icon_candidates`)는 비교 키 번호 512개를 무작위로 뽑아, 그중 안 쓰인 키만 SQL이 돌려준다
-  (`NOT EXISTS`). 쓰인 키를 읽어 오지 않으므로 결과 행에 다른 계정의 아이콘·닉네임이 없다. 512개 중
-  8개가 안 될 때만(키 공간이 거의 찼을 때) 같은 문장의 둘째 가지가 키 공간 전체에서 고른다.
+  (`NOT EXISTS`). 지금 아이콘뿐 아니라 풀리지 않은 잡아 둔 아이콘(`icon_holds`, 보는 계정 것
+  포함, #487)도 뺀다. 쓰인 키를 읽어 오지 않으므로 결과 행에 다른 계정의 아이콘·닉네임이 없다.
+  512개 중 8개가 안 될 때만(키 공간이 거의 찼을 때) 같은 문장의 둘째 가지가 키 공간 전체에서 고른다.
 - 요청 제한은 계정 행 FOR UPDATE(호출자)로 같은 계정의 요청을 줄 세우고, `icon_candidate_requests`의
   수락 기록으로 센다(auth의 인증번호 요청 제한과 같은 창 규칙). 기록은 200으로 끝날 요청만 남긴다.
+- 처음 짓기의 아이콘 겹침은 다른 계정의 지금 키와 다른 계정이 아직 안 풀린 채 잡아 둔 키
+  (`icon_holds`, #487)를 같은 문장에서 본다.
 - 처음 짓기의 닉네임 겹침은 다른 계정의 지금 키와 아직 안 풀린 잡아 둔 키(`nickname_holds`, #76
   2b)를 같은 문장에서 본다. 처음 짓기는 잡아 둔 행을 쓰지 않는다(떠나는 이름이 없다. 남의 풀린 행은
   그 키를 나중에 떠날 때 `set_nickname`이 넘겨받는다).
@@ -83,6 +93,24 @@
   앞이다(계약 순서). 쿼리 상한(5) 때문에 다시 뽑지 않는다. 제안은 잡아 두지 않는다. 요청 제한은
   아이콘 후보와 같은 규칙, 다른 기록 표(`nickname_suggestion_requests`)다.
 - 시각은 호출자가 넘긴 `now`(`clock()`)만 쓴다. 커밋은 호출자가 한다. 닉네임은 로그에 남기지 않는다.
+
+## 얼굴 바꾸기 (#487, contracts/answers.md "`PUT /me/icon`", "잡아 둔 아이콘")
+
+닉네임 바꾸기(`set_nickname`)와 같은 방식을 아이콘 비교 키에 옮겼다. 표는 `icon_holds`,
+잠금은 `RETI`다.
+
+- 변경권(`users.icon_change_tickets`)은 한 장이다. 실제로 바뀔 때만 1 줄인다. 처음 짓기·후보·거절은
+  세지 않는다. 장수를 늘리는 길은 계약 밖(예정)이다. 그 길은 계정 행을 FOR UPDATE로 잠그거나
+  한 문장 `SET icon_change_tickets = icon_change_tickets + n`으로 늘려야 한다. 이 함수가 RETI 앞에서
+  장수를 읽기 때문이다(같은 계정의 요청은 호출자의 계정 행 잠금으로 줄 선다).
+- 쿼리 순서: ① 내 값(닉네임, 9개 값, `icon_key`, 장수) 한 문장. 닉네임 없음·본문 오류·같은 키 200·
+  변경권 0은 여기서 끝난다(RETI를 잡지 않는다). ② `RETI`(얻는 새 키 번호) ③ 확인 문장(`_TAKEN_SQL`,
+  남이 쓰는지만, 새 스냅샷) ④ `users` UPDATE(변경권 1 줄임, 9개 값) ⑤ 잡아 둔 행 문장(`_HOLD_SQL`).
+- 얻는 키만 잠근다. 떠나는 키는 한 커밋에서 `users`에서 `icon_holds`로 옮겨 가므로 그 키를 노리는
+  확인 문장은 늘 "쓰임"을 본다(닉네임과 같은 이유). 잠금 순서: 계정 행 FOR UPDATE(호출자) → RETI
+  하나 → 내 `users` 행 → `icon_holds` 행(맨 끝: 남의 풀린 행을 지우거나 넘겨받을 때 그 계정이 삭제
+  중이어도 순환이 없다). `create_profile`의 RETN → RETI와 부딪치지 않는다(이 함수는 RETI만).
+- 답 행은 건드리지 않는다. `author_icon`은 `users`에서 읽는다.
 
 ## 계정 삭제 (docs/architecture/contracts/accounts-delete.md)
 
@@ -115,7 +143,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from importlib.resources import files
 from importlib.resources.abc import Traversable
-from typing import Final
+from typing import Any, Final
 
 from sqlalchemy import (
     ARRAY,
@@ -147,6 +175,7 @@ from app.db.models import (
     AuthPhoneState,
     AuthSession,
     IconCandidateRequest,
+    IconHold,
     NicknameHold,
     NicknameSuggestionRequest,
     Otp,
@@ -165,11 +194,6 @@ from app.security.keys import PhoneCrypto
 @dataclass(frozen=True)
 class NicknameTaken:
     """다른 계정이 같은 `nickname_key`를 쓰거나 아직 안 풀린 잡아 둔 이름으로 가졌다. 응답은 409."""
-
-
-@dataclass(frozen=True)
-class NicknameChangeTooSoon:
-    """센 바꾸기인데 마지막 센 바꾸기 + 30일 전이다. 응답은 `409 nickname_change_too_soon`."""
 
 
 @dataclass(frozen=True)
@@ -325,7 +349,7 @@ def _lock_key(key: str) -> int:
 
 # ---------------------------------------------------------------- 바꾸기
 
-# 센 바꾸기 간격과 잡아 두는 기간. 계약: 정확히 30 x 86400초.
+# 떠난 이름·아이콘을 잡아 두는 기간. 계약: 정확히 30 x 86400초.
 _HOLD_DAYS: Final = timedelta(days=30)
 
 _BINDS: Final = (
@@ -334,24 +358,18 @@ _BINDS: Final = (
     bindparam("now", type_=DateTime(timezone=True)),
 )
 
-# 잠근 뒤의 한 문장(새 스냅샷). 결과는 내 값과 참·거짓뿐이다(다른 계정의 닉네임·키가 나오지 않는다).
-# `old_key`는 내 지금 키다.
-_CHECK_SQL: Final = sql_text(
+# 잠근 뒤의 한 문장(새 스냅샷). 결과는 참·거짓 하나뿐이다(다른 계정의 닉네임·키가 나오지 않는다).
+# 규칙: 다른 계정의 지금 키이거나 다른 계정이 아직 안 풀린 채 잡아 둔 키면 쓰임. 내 잡아 둔 키는
+# 걸리지 않는다.
+_TAKEN_NICKNAME_SQL: Final = sql_text(
     """
-SELECT u.nickname IS NULL AS no_profile,
-       u.nickname_key = :k AS same_key,
-       u.nickname_key AS old_key,
-       u.nickname_changed_at AS changed_at,
-       EXISTS (SELECT 1 FROM nickname_holds h
-               WHERE h.nickname_key = :k AND h.user_id = :me AND h.release_at > :now) AS my_hold,
-       EXISTS (SELECT 1 FROM users o WHERE o.nickname_key = :k AND o.id <> :me)
+SELECT EXISTS (SELECT 1 FROM users o WHERE o.nickname_key = :k AND o.id <> :me)
        OR EXISTS (SELECT 1 FROM nickname_holds h
                   WHERE h.nickname_key = :k AND h.user_id <> :me AND h.release_at > :now) AS taken
-FROM users u WHERE u.id = :me
 """
 ).bindparams(*_BINDS)
 
-# 얻는 키 `k`: 내 행(되돌리기)이나 풀린 남의 행을 지운다. 떠나는 키 `old`: 내 잡아 둔 행으로 둔다.
+# 얻는 키 `k`: 내 행이나 풀린 남의 행을 지운다. 떠나는 키 `old`: 내 잡아 둔 행으로 둔다.
 # 이미 있으면 내 행이면 `release_at`만 새로, 풀린 남의 행이면 넘겨받는다. 안 풀린 남의 행이면 0행.
 # `k`와 `old`는 다른 키라 두 부분은 서로 다른 행을 다룬다.
 _HOLD_SQL: Final = sql_text(
@@ -377,62 +395,71 @@ class _HeldByAnother(RuntimeError):
     """떠나는 키를 다른 계정이 아직 안 풀린 채 잡아 두었다(API 밖 직접 쓰기). 503으로 끝난다."""
 
 
-def _changeable_at(changed_at: datetime | None, now: datetime) -> datetime | None:
-    """센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 할 수 있으면 None."""
-    if changed_at is None:
-        return None
-    at = changed_at + _HOLD_DAYS
-    return at if now < at else None
+@dataclass(frozen=True)
+class _NicknameChanged:
+    """`set_nickname`이 받아들인 결과(바뀐 것이 없는 200 포함). `changed`: 실제로 바뀌었나(행동
+    이벤트를 남길지), `changeable`: 요청 뒤 변경권이 1장 이상인가."""
+
+    nickname: str
+    changed: bool
+    changeable: bool
 
 
 async def set_nickname(
     session: AsyncSession, user_id: uuid.UUID, nickname: str, now: datetime
-) -> str | NicknameTaken | NicknameChangeTooSoon | ProfileRequired:
-    """계약 검사 3-6 뒤 바꾼 값. `nickname`은 `parse_nickname`을 통과한 값이다. 호출자가 계정 행을
-    FOR UPDATE로 잠갔다. 거절이면 아무것도 쓰지 않는다."""
+) -> _NicknameChanged | NicknameTaken | ProfileRequired | str:
+    """계약 검사 3-5와 쓰기. `nickname`은 `parse_nickname`을 통과한 값이다. 호출자가 계정 행을
+    FOR UPDATE로 잠갔다. 거절이면 아무것도 쓰지 않는다. 변경권 0장이면 오류 코드
+    `"nickname_change_unavailable"`."""
     require_aware(now)
-    key = nickname_key_of(nickname)
-    # 네임스페이스 "RETN", 둘째 키는 새 `nickname_key`에서 뽑는다(`_lock_key`).
-    await advisory_xact_lock(session, RETN, _lock_key(key))
-    row = (await session.execute(_CHECK_SQL, {"me": user_id, "k": key, "now": now})).one()
-    if row.no_profile:
+    row = (
+        await session.execute(
+            select(User.nickname, User.nickname_key, User.nickname_change_tickets).where(
+                User.id == user_id
+            )
+        )
+    ).one()
+    current: str | None = row.nickname
+    old_key: str | None = row.nickname_key
+    tickets: int = row.nickname_change_tickets
+    if current is None:
         return ProfileRequired()
-    counted = False
-    hold = True
-    if row.same_key:
-        hold = False  # 3: 모양만 바꾼다
-    elif not row.my_hold:  # 4가 아니면 5·6: 센 바꾸기
-        if _changeable_at(row.changed_at, now) is not None:
-            return NicknameChangeTooSoon()
-        if row.taken:
+    if nickname == current:  # 3: 바뀌는 것 없음(변경권이 0장이어도)
+        return _NicknameChanged(current, False, tickets >= 1)
+    if tickets < 1:  # 4
+        return "nickname_change_unavailable"
+    key = nickname_key_of(nickname)
+    moved = key != old_key
+    params = {"me": user_id, "k": key, "now": now}
+    if moved:
+        # 네임스페이스 "RETN", 둘째 키는 새 `nickname_key`에서 뽑는다(`_lock_key`).
+        await advisory_xact_lock(session, RETN, _lock_key(key))
+        if (await session.execute(_TAKEN_NICKNAME_SQL, params)).scalar_one():  # 5
             return NicknameTaken()
-        counted = True
-    values: dict[str, object] = {"nickname": nickname, "nickname_key": key}
-    if counted:
-        values["nickname_changed_at"] = now
-    await session.execute(
+    left = await session.scalar(
         update(User)
-        .where(User.id == user_id)
-        .values(values)
+        .where(User.id == user_id, User.nickname_change_tickets >= 1)
+        .values(
+            nickname=nickname,
+            nickname_key=key,
+            nickname_change_tickets=User.nickname_change_tickets - 1,
+        )
+        .returning(User.nickname_change_tickets)
         .execution_options(synchronize_session=False)
     )
+    if left is None:  # 계정 행 잠금 아래에서는 오지 않는다. 마지막 안전장치.
+        return "nickname_change_unavailable"
     await session.execute(
         update(Answer)
         .where(Answer.user_id == user_id)
         .values(author_nickname=nickname)
         .execution_options(synchronize_session=False)
     )
-    if hold:
-        params = {
-            "me": user_id,
-            "k": key,
-            "now": now,
-            "old": row.old_key,
-            "release": now + _HOLD_DAYS,
-        }
-        if (await session.execute(_HOLD_SQL, params)).first() is None:
+    if moved:
+        hold = {**params, "old": old_key, "release": now + _HOLD_DAYS}
+        if (await session.execute(_HOLD_SQL, hold)).first() is None:
             raise _HeldByAnother
-    return nickname
+    return _NicknameChanged(nickname, True, left >= 1)
 
 
 # ---------------------------------------------------------------- 사람 아이콘과 처음 짓기
@@ -460,9 +487,6 @@ _SAMPLE: Final = 512
 
 _RNG: Final = secrets.SystemRandom()
 
-# 센 바꾸기 간격(계약: 정확히 30 x 86400초). `_HOLD_DAYS`와 같아야 한다
-# (단위 테스트가 대조).
-_CHANGE_INTERVAL: Final = timedelta(days=30)
 _SUGGESTIONS: Final = 3
 _NOUN_PAIRS: Final = 64
 
@@ -474,8 +498,18 @@ class _Profile:
     nickname: str
     icon: Icon
     created: bool = False
-    # 센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각(#76 2b). `get_profile`만 채운다.
-    changeable_at: datetime | None = None
+    # 닉네임 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상, #487). `get_profile`만 채운다.
+    nickname_changeable: bool = False
+    # 얼굴 바꾸기를 할 수 있나(변경권 1장 이상, #487). `get_profile`만 채운다.
+    icon_changeable: bool = False
+
+
+@dataclass(frozen=True)
+class _IconChanged:
+    """`change_icon`이 받아들인 결과(바뀐 것이 없는 200 포함): 저장된 아이콘과 요청 뒤 상태."""
+
+    icon: Icon
+    changeable: bool
 
 
 def parse_icon(raw: object) -> Icon | None:
@@ -570,24 +604,29 @@ def _stored_icon(values: tuple[int | None, ...]) -> Icon | None:
 
 
 async def get_profile(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> _Profile | None:
-    """보는 계정의 닉네임, 아이콘, 센 바꾸기를 할 수 있게 되는 시각. 닉네임 짓기 전이면 None.
+    """보는 계정의 닉네임, 아이콘, 닉네임·얼굴 바꾸기를 할 수 있나.
+    닉네임 짓기 전이면 None.
 
     닉네임과 아이콘은 함께 있거나 함께 없다(DB CHECK).
     """
     require_aware(now)
     row = (
         await session.execute(
-            select(User.nickname, User.nickname_changed_at, *_icon_columns()).where(
-                User.id == user_id
-            )
+            select(
+                User.nickname,
+                User.nickname_change_tickets,
+                User.icon_change_tickets,
+                *_icon_columns(),
+            ).where(User.id == user_id)
         )
     ).one()
-    nickname, changed_at, *values = tuple(row)
+    nickname, nickname_tickets, tickets, *values = tuple(row)
     icon = _stored_icon(tuple(values))
     if nickname is None or icon is None:
         return None
-    at = None if changed_at is None else changed_at + _CHANGE_INTERVAL
-    return _Profile(nickname, icon, changeable_at=at if at is not None and now < at else None)
+    return _Profile(
+        nickname, icon, nickname_changeable=nickname_tickets >= 1, icon_changeable=tickets >= 1
+    )
 
 
 # ---------------------------------------------------------------- 처음 짓기
@@ -622,7 +661,14 @@ async def create_profile(
                         NicknameHold.release_at > now,
                     ),
                 ).label("nickname_taken"),
-                exists().where(other.icon_key == icon_key, other.id != user_id).label("icon_taken"),
+                or_(
+                    exists().where(other.icon_key == icon_key, other.id != user_id),
+                    exists().where(
+                        IconHold.icon_key == icon_key,
+                        IconHold.user_id != user_id,
+                        IconHold.release_at > now,
+                    ),
+                ).label("icon_taken"),
             ).where(User.id == user_id)
         )
     ).one()
@@ -645,6 +691,96 @@ async def create_profile(
     return _Profile(nickname, icon, created=True)
 
 
+# ---------------------------------------------------------------- 얼굴 바꾸기
+
+# 잠근 뒤의 한 문장(새 스냅샷). 결과는 참·거짓 하나뿐이다(다른 계정의 아이콘·키가 나오지 않는다).
+# 보는 계정 자신이 잡아 둔 아이콘은 걸리지 않는다(되돌리기). 규칙: 다른 계정의 지금 아이콘이거나
+# 다른 계정이 아직 안 풀린 채 잡아 둔 아이콘이면 쓰임.
+_TAKEN_SQL: Final = sql_text(
+    """
+SELECT EXISTS (SELECT 1 FROM users o WHERE o.icon_key = :k AND o.id <> :me)
+       OR EXISTS (SELECT 1 FROM icon_holds h
+                  WHERE h.icon_key = :k AND h.user_id <> :me AND h.release_at > :now) AS taken
+"""
+).bindparams(*_BINDS)
+
+# `_HOLD_SQL`의 사본(표만 다르다). 얻는 키 `k`: 내 행(되돌리기)이나 풀린 남의 행을 지운다. 떠나는
+# 키 `old`: 내 잡아 둔 행으로 둔다. 이미 있으면 내 행이면 `release_at`만 새로, 풀린 남의 행이면
+# 넘겨받는다. 안 풀린 남의 행이면 0행(API 밖 직접 쓰기뿐). `k`와 `old`는 다른 키다.
+_HOLD_ICON_SQL: Final = sql_text(
+    """
+WITH gone AS (
+    DELETE FROM icon_holds
+    WHERE icon_key = :k AND (user_id = :me OR release_at <= :now)
+)
+INSERT INTO icon_holds (icon_key, user_id, release_at) VALUES (:old, :me, :release)
+ON CONFLICT (icon_key) DO UPDATE
+    SET user_id = EXCLUDED.user_id, release_at = EXCLUDED.release_at
+    WHERE icon_holds.user_id = EXCLUDED.user_id OR icon_holds.release_at <= :now
+RETURNING 1
+"""
+).bindparams(
+    *_BINDS,
+    bindparam("old", type_=Text()),
+    bindparam("release", type_=DateTime(timezone=True)),
+)
+
+
+async def change_icon(
+    session: AsyncSession, user_id: uuid.UUID, body: dict[str, Any] | None, now: datetime
+) -> _IconChanged | str:
+    """`PUT /me/icon`의 계약 검사 1~6과 쓰기. `body`는 JSON 객체(아니면 None). 호출자가 계정 행을
+    FOR UPDATE로 잠갔다. 거절이면 오류 코드 문자열이고 아무것도 쓰지 않는다.
+
+    같은 비교 키로 보내면(바뀌는 것 없음) 변경권이 0장이어도 저장된 값으로 200이다.
+    """
+    require_aware(now)
+    row = (
+        await session.execute(
+            select(
+                User.nickname,
+                User.icon_key,
+                User.icon_change_tickets,
+                *_icon_columns(),
+            ).where(User.id == user_id)
+        )
+    ).one()
+    nickname, old_key, tickets, *values = tuple(row)
+    if nickname is None:
+        return "profile_required"
+    if body is None:
+        return "invalid_body"
+    icon = parse_icon(body.get("icon"))
+    if icon is None:
+        return "invalid_icon"
+    saved = _stored_icon(tuple(values))
+    if saved is None or old_key is None:
+        raise RuntimeError("named account without icon")  # DB CHECK `icon_with_nickname`
+    key = _icon_key_of(icon)
+    if key == old_key:
+        return _IconChanged(saved, tickets >= 1)
+    if tickets < 1:
+        return "icon_change_unavailable"
+    # 얻는 키만 잠근다(네임스페이스 "RETI", 둘째 키는 비교 키 번호). 떠나는 키는 잠그지 않는다.
+    await advisory_xact_lock(session, RETI, _key_number(icon))
+    params = {"me": user_id, "k": key, "now": now}
+    if (await session.execute(_TAKEN_SQL, params)).scalar_one():
+        return "icon_taken"
+    left = await session.scalar(
+        update(User)
+        .where(User.id == user_id, User.icon_change_tickets >= 1)
+        .values(**_icon_values(icon), icon_change_tickets=User.icon_change_tickets - 1)
+        .returning(User.icon_change_tickets)
+        .execution_options(synchronize_session=False)
+    )
+    if left is None:  # 계정 행 잠금 아래에서는 오지 않는다. 마지막 안전장치.
+        return "icon_change_unavailable"
+    hold = {**params, "old": old_key, "release": now + _HOLD_DAYS}
+    if (await session.execute(_HOLD_ICON_SQL, hold)).first() is None:
+        raise _HeldByAnother
+    return _IconChanged(icon, left >= 1)
+
+
 # ---------------------------------------------------------------- 아이콘 후보
 
 # 둘째 가지(`every_key`)는 380,160개 키를 만드는 식이다. `AS MATERIALIZED`와 그 안의
@@ -654,6 +790,7 @@ _CANDIDATE_SQL: Final = sql_text(
 WITH sample AS (
     SELECT c.k, c.o FROM unnest(:keys) WITH ORDINALITY AS c(k, o)
     WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.icon_key = c.k)
+      AND NOT EXISTS (SELECT 1 FROM icon_holds h WHERE h.icon_key = c.k AND h.release_at > :now)
     ORDER BY c.o LIMIT 8
 ), enough AS (SELECT count(*) = 8 AS ok FROM sample),
 every_key AS MATERIALIZED (
@@ -669,9 +806,10 @@ SELECT k FROM sample WHERE (SELECT ok FROM enough)
 UNION ALL
 (SELECT e.k FROM every_key e
  WHERE NOT EXISTS (SELECT 1 FROM users u WHERE u.icon_key = e.k)
+   AND NOT EXISTS (SELECT 1 FROM icon_holds h WHERE h.icon_key = e.k AND h.release_at > :now)
  ORDER BY random() LIMIT 8)
 """
-).bindparams(bindparam("keys", type_=ARRAY(Text)))
+).bindparams(bindparam("keys", type_=ARRAY(Text)), bindparam("now", type_=DateTime(timezone=True)))
 
 
 def _limit_release(times: list[datetime], now: datetime) -> datetime | None:
@@ -731,7 +869,7 @@ async def icon_candidates(
         return limited
 
     keys = [_key_of_number(n) for n in _RNG.sample(range(_KEY_SPACE), _SAMPLE)]
-    free = list((await session.scalars(_CANDIDATE_SQL, {"keys": keys})).all())
+    free = list((await session.scalars(_CANDIDATE_SQL, {"keys": keys, "now": now})).all())
 
     await _record(session, IconCandidateRequest, user_id, now)
     return [_icon_of_key(k) for k in free[:_CANDIDATES]]

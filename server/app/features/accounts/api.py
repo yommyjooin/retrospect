@@ -3,10 +3,10 @@
 `/me/nickname` (docs/architecture/contracts/answers.md "`GET /me/nickname`", "`PUT /me/nickname`"):
 로그인이 필요하다. 실패 로그의 what은 `"answer"`다(옮기기 전 이름을 그대로 둔다).
 
-`/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions` (contracts/answers.md
+`/me/profile`, `/me/icon`, `/me/icon-candidates`, `/me/nickname-suggestions` (contracts/answers.md
 "`GET /me/profile`", "`POST /me/profile`", "`POST /me/icon-candidates`", #76 2a,
 "`POST /me/nickname-suggestions`", #76 2b): 로그인이 필요하다.
-실패 로그의 what은 `"profile"`, `"icon candidates"`, `"nickname suggestions"`다.
+실패 로그의 what은 `"profile"`, `"icon change"`, `"icon candidates"`, `"nickname suggestions"`다.
 문서 모델 `Icon`은 answers 기능의 것(`IconDoc`)을 함께 쓴다.
 
 `/me/delete/preview`, `/me/delete/otp`, `/me/delete`
@@ -40,7 +40,7 @@ from pydantic import Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.clock import Clock
-from app.core.http import error, iso, json_object, too_many_requests, unavailable
+from app.core.http import error, json_object, too_many_requests, unavailable
 from app.core.limits import Limited
 from app.core.openapi import (
     CLOSED,
@@ -76,6 +76,7 @@ _WHAT_KAKAO = "kakao account delete"
 _NICKNAME_WHAT = "answer"
 _WHAT_PROFILE = "profile"
 _WHAT_ICON_CANDIDATES = "icon candidates"
+_WHAT_ICON_CHANGE = "icon change"
 _WHAT_SUGGESTIONS = "nickname suggestions"
 
 # 닉네임·처음 짓기 오류 코드 → 상태 코드(contracts/answers.md).
@@ -84,8 +85,9 @@ _NICKNAME_STATUS: Final = {
     "invalid_nickname": 400,
     "invalid_icon": 400,
     "nickname_taken": 409,
-    "nickname_change_too_soon": 409,
+    "nickname_change_unavailable": 409,
     "icon_taken": 409,
+    "icon_change_unavailable": 409,
     "profile_exists": 409,
     "profile_required": 409,
 }
@@ -115,17 +117,27 @@ _MyNickname = create_model(
     __config__=CLOSED,
     nickname=(str | None, Field(description="정한 적 없으면 null")),
 )
-_SavedNickname = create_model("SavedNickname", __config__=CLOSED, nickname=(str, ...))
+_SavedNickname = create_model(
+    "SavedNickname", __config__=CLOSED, nickname=(str, ...), nickname_changeable=(bool, ...)
+)
 _MyProfile = create_model(
     "MyProfile",
     __config__=CLOSED,
     nickname=(str | None, Field(description="닉네임 짓기 전이면 null(아이콘과 함께)")),
     icon=(IconDoc | None, Field(description="닉네임 짓기 전이면 null(닉네임과 함께)")),
-    nickname_changeable_at=(
-        datetime | None,
-        Field(description="센 바꾸기를 지금 할 수 없으면 할 수 있게 되는 시각. 아니면 null"),
+    nickname_changeable=(
+        bool,
+        Field(description="닉네임 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)"),
+    ),
+    icon_changeable=(
+        bool,
+        Field(description="얼굴 바꾸기를 할 수 있나(닉네임이 있고 변경권 1장 이상)"),
     ),
 )
+_IconChanged = create_model(
+    "IconChanged", __config__=CLOSED, icon=(IconDoc, ...), icon_changeable=(bool, ...)
+)
+_IconRequest = create_model("IconRequest", icon=(dict[str, int], ...))
 _SavedProfile = create_model(
     "SavedProfile", __config__=CLOSED, nickname=(str, ...), icon=(IconDoc, ...)
 )
@@ -215,7 +227,9 @@ async def get_nickname(request: Request) -> Response:
     responses={
         400: {"description": "`invalid_body`, `invalid_nickname`"},
         **UNAUTHORIZED_DOC,
-        409: {"description": ("`profile_required`, `nickname_change_too_soon`, `nickname_taken`")},
+        409: {
+            "description": ("`profile_required`, `nickname_change_unavailable`, `nickname_taken`")
+        },
         **UNAVAILABLE_DOC,
     },
     openapi_extra=request_body(_NicknameRequest),
@@ -224,10 +238,12 @@ async def put_nickname(request: Request) -> Response:
     body = await json_object(request)
     nickname = None if body is None else service.parse_nickname(body.get("nickname"))
 
-    async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> str | _Refused:
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> tuple[bool, dict[str, Any]] | _Refused:
         # 닉네임 바꾸기 전용(#76 2a): 처음 짓기 전이면 본문보다 먼저 409. 계정 행을 FOR UPDATE로
         # 잠갔으므로 처음 짓기(`POST /me/profile`)와 겹쳐도 이 판단과 쓰기 사이에 바뀌지 않는다.
-        # 본문이 맞으면 `set_nickname`이 확인 문장 하나로 함께 판단한다(쿼리 하나를 아낀다).
+        # 본문이 맞으면 `set_nickname`이 읽기 한 문장으로 함께 판단한다(쿼리 하나를 아낀다).
         if nickname is None:
             if await service.get_nickname(session, user_id) is None:
                 return _nickname_refused("profile_required")
@@ -235,11 +251,11 @@ async def put_nickname(request: Request) -> Response:
         saved = await service.set_nickname(session, user_id, nickname, now)
         if isinstance(saved, service.ProfileRequired):
             return _nickname_refused("profile_required")
-        if isinstance(saved, service.NicknameChangeTooSoon):
-            return _nickname_refused("nickname_change_too_soon")
         if isinstance(saved, service.NicknameTaken):
             return _nickname_refused("nickname_taken")
-        return saved
+        if isinstance(saved, str):
+            return _nickname_refused(saved)
+        return saved.changed, {"nickname": saved.nickname, "nickname_changeable": saved.changeable}
 
     # 계정 행을 바꾸므로 FOR UPDATE로 잠근다(같은 계정의 답 작성·계정 삭제와 줄 선다).
     result = await logged_in(
@@ -249,11 +265,14 @@ async def put_nickname(request: Request) -> Response:
         return result
     if isinstance(result, _Refused):
         return error(result.status, result.code)
-    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트"). `first_time`은 이 요청 전에 닉네임이
-    # null이었는지다. null이면 `set_nickname`이 같은 잠금 안에서 `profile_required`로 거절하므로
-    # (#76 2a) `200`이면 언제나 false다. 확인 문장을 더하지 않는다.
-    log_event(request, "nickname_set", first_time=False)
-    return JSONResponse({"nickname": result})
+    changed, payload = result
+    # 커밋 뒤(contracts/events-and-logs.md "행동 이벤트"). 실제로 바뀐 `200`만 남긴다(같은 글자를
+    # 다시 보낸 `200`은 남기지 않는다, #487). `first_time`은 이 요청 전에 닉네임이 null이었는지다.
+    # null이면 `set_nickname`이 같은 잠금 안에서 `profile_required`로 거절하므로(#76 2a) `200`이면
+    # 언제나 false다. 확인 문장을 더하지 않는다.
+    if changed:
+        log_event(request, "nickname_set", first_time=False)
+    return JSONResponse(payload)
 
 
 # ---------------------------------------------------------------- /me/profile, /me/icon-candidates
@@ -275,11 +294,15 @@ async def get_profile(request: Request) -> Response:
     async def work(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> dict[str, Any]:
         profile = await service.get_profile(session, user_id, now)
         if profile is None:
-            return {**_profile_body(None, None), "nickname_changeable_at": None}
-        at = profile.changeable_at
+            return {
+                **_profile_body(None, None),
+                "nickname_changeable": False,
+                "icon_changeable": False,
+            }
         return {
             **_profile_body(profile.nickname, profile.icon),
-            "nickname_changeable_at": None if at is None else iso(at),
+            "nickname_changeable": profile.nickname_changeable,
+            "icon_changeable": profile.icon_changeable,
         }
 
     result = await logged_in(request, _deps(request), work, _WHAT_PROFILE)
@@ -337,6 +360,39 @@ async def post_profile(request: Request) -> Response:
     if status == 201:
         log_event(request, "nickname_set", first_time=True)
     return JSONResponse(payload, status_code=status)
+
+
+@nickname_router.put(
+    "/icon",
+    response_model=_IconChanged,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_icon`"},
+        **UNAUTHORIZED_DOC,
+        409: {"description": "`profile_required`, `icon_change_unavailable`, `icon_taken`"},
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_IconRequest, icon="Icon"),
+)
+async def put_icon(request: Request) -> Response:
+    body = await json_object(request)
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> dict[str, Any] | _Refused:
+        result = await service.change_icon(session, user_id, body, now)
+        if isinstance(result, str):
+            return _nickname_refused(result)
+        return {"icon": _icon_body(result.icon), "icon_changeable": result.changeable}
+
+    # 계정 행을 바꾸므로 FOR UPDATE(같은 계정의 동시 요청·처음 짓기·후보와 줄 선다).
+    result = await logged_in(
+        request, _deps(request), work, _WHAT_ICON_CHANGE, account_lock="exclusive"
+    )
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, _Refused):
+        return error(result.status, result.code)
+    return JSONResponse(result)
 
 
 @nickname_router.post(

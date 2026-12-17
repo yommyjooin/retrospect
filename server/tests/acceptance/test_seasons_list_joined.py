@@ -43,6 +43,7 @@ from tests.acceptance.support import (
     FakeClock,
     assert_joined_season_item,
     assert_owned_season_item,
+    distinct_hex,
     instant,
     random_invite_code,
     season_detail_part,
@@ -75,7 +76,8 @@ def display(code: str) -> str:
 
 
 def nick(prefix: str) -> str:
-    return f"{prefix}{secrets.token_hex(3)}"
+    # 성질 테스트는 예시마다 계정을 새로 만든다. 꼬리표가 겹치지 않아야 한다(#510).
+    return f"{prefix}{distinct_hex(6)}"
 
 
 def listing(api: AnswerApi, p: Person, *, limit: int | None = None) -> list[dict[str, Any]]:

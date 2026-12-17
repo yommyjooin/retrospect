@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, datetime
 from typing import Any
 
 import httpx
@@ -103,13 +103,17 @@ def test_each_branch_of_the_2b_endpoints_takes_the_designed_number_of_queries(
     other_body = {"nickname": "하늘", "icon": _icon(client, other, 1)}
     assert client.post("/me/profile", headers=other, json=other_body).status_code == 201
 
+    # 변경권 1장(#487, 12-17). 세션 + 계정 행 잠금 + 읽기 = 3에서 끝나는 갈래.
     assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "나"}), 400) == 3
-    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "지 니"}), 200) == 6
-    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "하늘"}), 409) == 4
-    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "보리"}), 200) == 7
-    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "구름"}), 409) == 4
-    client.clock.now += timedelta(days=1)
-    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "지니"}), 200) == 7
+    # 남이 쓰는 키: + RETN + 확인 문장.
+    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "하늘"}), 409) == 5
+    # 바뀌는 200, 같은 키(띄어쓰기만): RETN·확인·잡아 두기 없이 users, answers UPDATE.
+    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "지 니"}), 200) == 5
+    # 같은 글자 200과 변경권 0 409는 읽기에서 끝난다.
+    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "지 니"}), 200) == 3
+    assert _count(lambda: put("/me/nickname", headers=me, json={"nickname": "보리"}), 409) == 3
+    # 바뀌는 200, 다른 키: + RETN + 확인 + users + answers + 잡아 둔 행.
+    assert _count(lambda: put("/me/nickname", headers=other, json={"nickname": "구름"}), 200) == 8
     assert _count(lambda: client.get("/me/profile", headers=me), 200) == 3
 
     post = client.post

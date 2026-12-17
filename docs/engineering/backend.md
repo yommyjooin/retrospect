@@ -30,7 +30,7 @@ server/app/
 
 - 코어(`app/core/`와 기반 모듈)는 기능을 import하지 않는다. 두 기능 이상이 쓰는 부품은 코어에 둔다(한 기능 안에 두고 다른 기능이 빌려 쓰지 않는다).
 - 기능끼리는 상대 기능의 `__init__.py`가 내보낸 이름만 쓴다. 내부 모듈(`api.py`, `service.py`)은 같은 기능 안에서만 import한다. 다른 기능의 API 파일을 직접 import하지 않는다.
-- 기능 사이 방향은 한쪽이다: azits → accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
+- 기능 사이 방향은 한쪽이다: azits → accounts → comments → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
 - 위 규칙은 CI의 `import-linter`(`uv run lint-imports`, 설정은 `server/pyproject.toml` `[tool.importlinter]`)가 검사한다.
 - 판정 규칙(누가, 언제, 무엇을 보고 쓸 수 있나)은 `rules.py`의 순수 함수로 둔다. 인자는 이미 읽은 값과 `now`뿐이다. DB, 세션, 시계 호출, HTTP 객체를 쓰지 않는다. `service.py`는 데이터를 읽어 이 함수에 묻고, 같은 판정을 다른 곳에서 다시 쓰지 않는다. 테스트는 DB 없이 경우의 수를 표로 돌린다(ADR 0008 12-07 보충, #76의 남은 덩어리부터. 이미 머지된 코드는 그 판정을 고칠 때 옮긴다).
   - 판정을 쿼리 안으로 옮겨야 할 때(본문을 가져와 파이썬에서 거르면 안 되는 목록 WHERE, 한 스냅샷에서 닉네임 행을 고르는 식)는 그 식을 함수 하나(`_` 이름)에 두고 "규칙의 사본"이라고 주석에 적고, `tests/unit/`에서 DB로 모든 경우가 규칙 함수와 같은지 묶는다(#76 3덩어리: answers `_scope_where` = `can_read_answer`, `_can_view_sql` = `can_view_season`. #176: `_participation_row` = `is_participant`).
@@ -97,7 +97,7 @@ server/app/
 
 - 같은 자원에 대한 "읽고 → 판단하고 → 쓰기"는 잠근다. 지금 방식은 트랜잭션 안의 `pg_advisory_xact_lock(네임스페이스, 키)`다.
   - 잠금 실행은 `app.core.locks.advisory_xact_lock`(여러 잠금을 한 문장으로 잡을 때는 `advisory_xact_locks`)으로만 한다(`pg_advisory_xact_lock`을 직접 쓰지 않는다).
-  - 네임스페이스는 기능마다 고정 4글자이고 `app/core/locks.py`에 상수로 모여 있다: 인증 `RETR`, 시즌 생성 `RETS`, 닉네임 `RETN`, 답 쓰기 `RETA`, 사람 아이콘 `RETI`(처음 짓기. 둘째 키는 비교 키 번호 0–380,159라 겹치지 않는다. 같은 문장에서 `RETN` 뒤에만 잡는다). 새로 쓰면 그 파일과 이 목록에 추가한다.
+  - 네임스페이스는 기능마다 고정 4글자이고 `app/core/locks.py`에 상수로 모여 있다: 인증 `RETR`, 시즌 생성 `RETS`, 닉네임 `RETN`, 답 쓰기 `RETA`, 한마디 `RETC`(계정의 60초 창 요청 수 판정 직렬화. 키는 계정 id의 해시), 사람 아이콘 `RETI`(처음 짓기와 얼굴 바꾸기 #487. 얻는 비교 키 번호만 잡는다. 떠나는 키는 한 커밋에서 `users`에서 `icon_holds`로 옮겨 가므로 잠그지 않는다. 둘째 키는 비교 키 번호 0–380,159라 겹치지 않는다. `RETN`과 함께 잡을 때는 같은 문장에서 `RETN` 뒤에 잡는다). `RETI` 앞에서 읽는 `icon_change_tickets`는 같은 계정의 요청이 계정 행 `FOR UPDATE`로 줄 서 있을 때만 안전하다. 장수를 늘리는 새 경로는 계정 행을 잠그거나 `SET x = x + n`처럼 원자적으로 쓴다. 새로 쓰면 그 파일과 이 목록에 추가한다.
   - 키는 UUID 앞 4바이트가 아니라 해시에서 만든다(`hashed_lock_key`, UUIDv7은 앞부분이 시각이라 겹친다).
   - 잠금 대기에는 상한이 있어야 한다(`lock_timeout`). 시간 초과는 `503 unavailable`.
   - 한 트랜잭션에서 잠금은 하나만 잡는다. 둘이 필요하면 항상 같은 순서로 잡고 이유를 적는다.
@@ -166,4 +166,5 @@ server/app/
 - 만료된 세션·인증번호 행 정리 작업: 구현됨(#284, `app/jobs/cleanup.py`, 계약 `contracts/cleanup-job.md`). 운영 Job·Scheduler 설정은 대표 승인 대기(`docs/ops/deploy.md` 7-1절).
 - 후보 요청 기록(`icon_candidate_requests`) 정리 작업. 그 계정이 다시 수락될 때만 1시간 지난 행을 지우므로, 그 뒤 요청이 없는 계정의 행(계정당 최대 100행)은 남는다.
 - 풀린 잡아 둔 이름(`nickname_holds`, `release_at <= now()`)과 닉네임 제안 요청 기록(`nickname_suggestion_requests`) 정리 작업. 정확성에는 필요 없지만(PUT이 넘겨받음) 지난 이름 키를 오래 두지 않기 위해(#76 2b). RETN은 잡지 않는다. PUT의 잡아 둔 행 문장과 교착하지 않게 1000행씩 키 순서로 잠근다: `DELETE FROM nickname_holds WHERE nickname_key IN (SELECT nickname_key FROM nickname_holds WHERE release_at <= now() ORDER BY nickname_key LIMIT 1000 FOR UPDATE SKIP LOCKED)`(db-reviewer 3c).
+- 풀린 잡아 둔 아이콘(`icon_holds`, `release_at <= now()`) 정리 작업(#487). 정확성에는 필요 없다(`PUT /me/icon`이 넘겨받는다). 닉네임 정리와 같은 방식이다: RETI를 잡지 않고, 1000행씩 키 순서로 `FOR UPDATE SKIP LOCKED`.
 - 자동 백업과 복구 연습 한 번.

@@ -15,6 +15,7 @@ from app.features.answers.service import (
     Icon,
     can_view_season_clause,
     lock_season_key,
+    locked_season_of_answer,
     people_count,
     season_lock_key,
 )
@@ -29,6 +30,7 @@ __all__ = [
     "diary_router",
     "invite_answers_router",
     "lock_season_key",
+    "locked_season_of_answer",
     "people_count",
     "season_lock_key",
 ]

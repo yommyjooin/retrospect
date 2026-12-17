@@ -20,7 +20,7 @@ from tests.acceptance.support import FakeClock
 from tests.acceptance.support_answers import assert_error, nickname_key_of, temp_nickname
 from tests.acceptance.support_delete import DeleteApi, account_footprint, footprint_left
 from tests.acceptance.support_icons import fresh_icon
-from tests.acceptance.support_nickname import hold_rows, put_ok
+from tests.acceptance.support_nickname import hold_rows, put_ok, set_nickname_tickets
 
 OLD = "잡힌옛이름Qzv"
 OLD_2 = "두번째옛이름Wkx"
@@ -76,8 +76,9 @@ async def test_deleting_removes_the_accounts_holds_and_request_records(
     dapi: DeleteApi, auth_db: Any, clock: FakeClock
 ) -> None:
     me = dapi.person(OLD)
+    await set_nickname_tickets(auth_db, me.user_id, 2)  # 2장은 API로 만들 수 없다(#487)
     put_ok(dapi, me, "새이름Qzv")
-    put_ok(dapi, me, OLD)  # 되돌리기: 이제 `새이름Qzv`를 잡아 둔다
+    put_ok(dapi, me, OLD)  # 자신이 잡아 둔 이름으로: 이제 `새이름Qzv`를 잡아 둔다
     other = dapi.person(temp_nickname())
     other_old = nickname_key_of(other.nickname or "")
     put_ok(dapi, other, OLD_2)  # 다른 계정이 잡아 둔 `other_old`는 남아야 한다

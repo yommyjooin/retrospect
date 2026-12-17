@@ -303,7 +303,7 @@ async def test_another_account_asking_for_the_same_key_while_the_first_is_uncomm
         second_r.text,
     )
     assert first_r.status_code == 200, first_r.text
-    assert first_r.json() == {"nickname": first_value}
+    assert first_r.json() == {"nickname": first_value, "nickname_changeable": False}
     assert_error(second_r, 409, "nickname_taken")
 
     assert await _rows_with_key(auth_db, key) == [first.user_id]
