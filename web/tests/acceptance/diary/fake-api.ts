@@ -113,6 +113,9 @@ export interface SeedSeason {
   /**
    * #544 2차: 내가 주인인 링크 시즌(기본 false). 켜면 요약 viewer.is_owner true, InviteSeason에 closed·zone과 공개일 질문 하나,
    * GET /seasons·GET /seasons/{id}·POST /seasons/{id}/close(관리 화면)를 흉내 낸다. 남의 답이 있는 시즌으로 둔다(others_answered)
+   * QA 6차(12-17): `solo`와 함께 켜면 혼자 시즌(visibility "private") 주인이다. seasons 계약대로 GET /invites/{code}는 404,
+   * 시즌 요약은 주인에게 열리고, SeasonDetail·GET /seasons 항목의 visibility는 "private", others_answered는 false, people_count는 1이다.
+   * `solo`만 켠 시드(owned 없음)의 응답은 전과 같다
    */
   owned?: boolean;
   answers: SeedAnswer[];
@@ -450,7 +453,7 @@ export class FakeApi {
       title: s.title,
       theme: null,
       object_type: "tree",
-      visibility: "link",
+      visibility: s.is_solo ? "private" : "link",
       question_set: "year_end",
       reveal_at: s.reveal_at,
       contribute_closes_at: new Date(reveal - 72 * HOUR).toISOString(),
@@ -459,7 +462,7 @@ export class FakeApi {
       invite_code: s.code,
       questions: this.ownedQuestions(s),
       closed: s.is_closed,
-      others_answered: true,
+      others_answered: !s.is_solo,
     };
   }
 
@@ -487,7 +490,7 @@ export class FakeApi {
           answer_phase: x.answer_phase,
           zone: x.zone,
         })),
-        people_count: 2,
+        people_count: s.is_solo ? 1 : 2,
         owner_nickname: MY_NICKNAME,
         closed: s.is_closed,
       };
@@ -583,6 +586,8 @@ export class FakeApi {
       case "DELETE /answers/{answer_id}":
         return this.deleteAnswer(parts[2]);
       case "GET /invites/{code}":
+        // QA 6차: 내가 주인인 혼자 시즌의 초대 코드 경로는 404(seasons 계약 "혼자 시즌의 초대 코드 경로", flow-04 가짜와 같다)
+        if (yard?.is_owned && yard.is_solo) return { status: 404, body: { error: "not_found" } };
         return yard
           ? { status: 200, body: { season: this.inviteSeason(yard) } }
           : { status: 404, body: { error: "not_found" } };

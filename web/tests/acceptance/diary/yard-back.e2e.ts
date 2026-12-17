@@ -12,13 +12,16 @@ import {
   CLOSED_TAG,
   DELETED_TAG,
   Q1,
+  T_SOLO,
   T_YEAR_END,
   backArrow,
   diaryAnswer,
   DIARY_PATH,
   openDiary,
   openDiaryList,
+  QS1,
   seasonPathOf,
+  solo,
   yearEnd,
 } from "./helpers";
 
@@ -533,4 +536,50 @@ test.describe("manage back when manage was opened by its address (QA 5차)", () 
     await page.goto(`${yardPath}/manage`);
     await manageBackTwiceAroundBrowserBack(page, yardPath);
   });
+});
+
+// --- 혼자 시즌 주인의 "시즌 관리 열기" 링크로 간 관리(QA 6차 반려 12-17) ---
+// requirements/diary.md: 혼자 시즌도 다이어리 시즌 안 화면에 마당 길이 있다. flows 11 "마당 ← (12-17 #544)" 셋째 줄("관리" 등을 열고 닫은 뒤 → 들어온 곳).
+// 링크 공개 이름은 flow-02/solo-note.e2e.ts(0-15, 문구 solo-season-logout-copy.md 2절): 질문 시트 [함께한 사람]의
+// 링크(또는 버튼) "시즌 관리 열기, 링크 시즌으로 바꾸는 곳". 혼자 시즌 공개 전 관리에는 "시즌 닫기"가 없다(flow-04 manage.e2e.ts 혼자 전).
+
+/** 내가 주인인 공개 전 혼자 시즌(가짜 solo + owned: GET /invites/{code} 404, 마당은 GET /seasons로 찾는다) */
+const SOLO_OWNED: SeedSeason = { ...solo(), code: "S0X0-NT26", owned: true };
+const SOLO_MANAGE_NAME = "시즌 관리 열기, 링크 시즌으로 바꾸는 곳";
+
+test.describe("solo season owner: manage opened from the people tab link (QA 6차)", () => {
+  for (const way of ["manage_back_arrow", "browser_back"] as const) {
+    test(`after_opening_manage_from_the_solo_people_tab_link_and_leaving_it_by_${way}_yard_back_still_returns_to_the_diary_season_page`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [SOLO_OWNED] }, T_SOLO);
+      const seasonPath = seasonPathOf(api, T_SOLO);
+      await goToYard(page, T_SOLO);
+      const yardPath = pathname(page);
+      await expect(yardBack(page, BACK_TO_DIARY), "준비: 혼자 시즌 주인 마당의 ← 이름은 연 곳").toBeVisible();
+      await anyTree(page).click({ force: true });
+      const sheet = page.getByRole("dialog").filter({ has: page.getByRole("tab", { name: "함께한 사람", exact: true }) });
+      await expect(sheet).toBeVisible();
+      await sheet.getByRole("tab", { name: "함께한 사람", exact: true }).evaluate((el) => (el as HTMLElement).click());
+      const manageLink = sheet
+        .getByRole("link", { name: SOLO_MANAGE_NAME, exact: true })
+        .or(sheet.getByRole("button", { name: SOLO_MANAGE_NAME, exact: true }));
+      await expect(manageLink).toBeVisible();
+      await manageLink.evaluate((el) => (el as HTMLElement).click());
+      await expect(manageHeading(page)).toBeVisible();
+      expect(pathname(page)).toBe(`${yardPath.replace(/\/$/, "")}/manage`);
+      if (way === "manage_back_arrow") await (await backArrow(page)).click();
+      else await page.goBack();
+      await expect.poll(() => pathname(page), { message: "관리에서 나오면 마당" }).toBe(yardPath);
+      await expect(yardBack(page, BACK_TO_DIARY), "관리를 다녀와도 ← 이름이 그대로").toBeVisible();
+      await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
+      // 시트를 연 기록으로 돌아오면 질문 시트가 조금 늦게 다시 열릴 수 있다. 열려 있으면 닫고 ←를 누른다
+      await expect(async () => {
+        await closeEverythingInYard(page);
+        await yardBack(page, BACK_TO_DIARY).click({ timeout: 1_000 });
+      }).toPass();
+      await expect.poll(() => pathname(page), { message: "그 시즌 안 화면으로" }).toBe(seasonPath);
+      await expect(diaryAnswer(page, QS1).first()).toBeVisible();
+    });
+  }
 });
