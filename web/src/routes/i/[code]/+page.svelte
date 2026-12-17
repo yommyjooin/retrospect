@@ -17,6 +17,10 @@
   끝나면 쌓은 기록을 돌아가 요약을 다시 받고, 읽는 사람이 연출을 안 봤으면 연출(토스트 없음), 아니면 토스트 "로그인했어요". 카카오는 시작한 곳이 이 마당(resumeKakaoLogin).
   새로 온 사람(함께하지 않던 사람)은 답을 처음 남긴 직후 명단을 다시 받아 연출을 연다(내 사람이 없어 안내·내 불빛 없음). 그때까지 "남겼어요" 토스트는 연출을 닫을 때 띄운다.
 
+  기념품 도착 장면(#489, flows 8 Q8-1, features/azit `ArrivalScene`): 공개 후 그 시즌에서 함께한 사람(요약 is_participant)이 이 기기에 그 해 키(seen:keepsake-tree-{서울 해})가 없을 때 한 번.
+  뜨는 때 셋: ① 한 통씩 넘겨 읽기 끝 장 "트리로 가기" ② 마당 머리 ←(시즌 목록으로)로 처음 나갈 때 ③ 공개 후 처음 남긴 직후(공개일 연출이 열리면 연출을 닫을 때, 연출을 가리지 않는다).
+  키는 장면이 뜰 때 적고 적지 못하면 띄우지 않는다. 버튼 "이 자리에 두기" → /azit. 아지트 탭 설정이 꺼져 있으면 장면 없이 지금처럼 나간다.
+
   내 답 읽기·고치기(#479, flows 3절): "내 답"은 글쓰기를 읽기 모양으로 연다({sheet, writer: {view: 'read'}}). [고치기]는 기록 하나를 더 쌓는다
   ({view: 'edit'}, 뒤로 가기 = 읽기). 바뀐 글이 있는 고치기에서 ×·Esc·뒤로는 확인 시트 {confirm: 'discard'}(기록 하나)를 연다.
   이미 답이 있는 질문에 새 답을 남기려다 409 already_answered를 받으면(#458) 새 답 쓰기 그대로 띠 + "남긴 답 보기"를 보이고 PATCH는 보내지 않는다.
@@ -65,6 +69,7 @@
 		hasKakaoLoginDone,
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
+	import { ArrivalScene, claimKeepsakeScene, seoulYear } from '#lib/features/azit/index.js';
 	import { tick, untrack } from 'svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -147,6 +152,10 @@
 		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
 	);
 	let entered: string | null = null;
+	/** 기념품 도착 장면(#489, flows 8 Q8-1)이 떠 있다. year = 기념품 해(그 시즌 공개일의 서울 해) */
+	let arrival = $state<{ year: number } | null>(null);
+	/** 공개 후 처음 남긴 직후 연출이 열렸다: 연출을 닫을 때 도착 장면을 띄운다(③, 연출을 가리지 않는다) */
+	let arrivalAfterReveal = false;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
 	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
 
@@ -413,12 +422,40 @@
 
 	/** 연출(처음·다시 보기)을 닫는다. 기록이 있으면 돌아가고(토스트는 닫힌 뒤), 없으면 바로 토스트 */
 	function closeReveal() {
+		if (arrivalAfterReveal) {
+			arrivalAfterReveal = false;
+			void showArrival();
+		}
 		if (page.state.reveal) {
 			backToYard();
 			return;
 		}
 		firstReveal = false;
 		flushHeldNotice();
+	}
+
+	/**
+	 * 기념품 도착 장면(#489, flows 8 Q8-1·11 도착 장면 표). 그 시즌에서 함께한 사람(요약 `is_participant`)이고 이 기기에 그 해 "장면 봄" 키가 없으면
+	 * 키를 적고 장면을 띄운다(적지 못하면 띄우지 않는다). 띄웠으면 true. 설정이 꺼져 있으면(대비책) 늘 false.
+	 */
+	async function showArrival(): Promise<boolean> {
+		if (arrival !== null || !revealed || season === null || viewer?.isParticipant !== true) return false;
+		const year = seoulYear(season.revealAt);
+		if (!(await claimKeepsakeScene(year))) return false;
+		arrival = { year };
+		return true;
+	}
+
+	/** 마당 머리 ←(시즌 목록으로): 도착 장면을 아직 보지 않았으면 먼저 장면(②) */
+	async function leaveYard() {
+		if (await showArrival()) return;
+		void goto(resolve('/'));
+	}
+
+	/** 장면 버튼 "이 자리에 두기": 내 아지트로 */
+	function placeArrival() {
+		arrival = null;
+		void goto(resolve('/azit'));
 	}
 
 	/** 읽기 시트 맨 아래 "공개일 연출 다시 보기": 시트 위에 연출 기록 하나(본 기록은 보내지 않는다) */
@@ -972,8 +1009,12 @@
 			if (newcomer) {
 				if (canRead && viewer !== null && !viewer.revealSeen) {
 					heldNotice = doneNotice(action.kind);
+					arrivalAfterReveal = true;
 					await openRevealAfterLeave(season.code);
-				} else notice(doneNotice(action.kind));
+				} else {
+					notice(doneNotice(action.kind));
+					await showArrival();
+				}
 			}
 			return;
 		}
@@ -1098,6 +1139,8 @@
 				void replaceState('', base);
 			}
 			void pushState('', { ...base, flip: { mode: 'mixed', target: '' } });
+			// 한 통씩 끝 장에서 도착 장면이 뜬다(①): 연출을 닫을 때의 장면은 쓰지 않는다
+			arrivalAfterReveal = false;
 			firstReveal = false;
 			flushHeldNotice();
 		} finally {
@@ -1164,7 +1207,7 @@
 	<OwnerHead
 		title={season?.title ?? ''}
 		canShare={owner?.visibility === 'link'}
-		onback={() => void goto(resolve('/'))}
+		onback={() => void leaveYard()}
 		onshare={openInvite}
 		onmanage={openManage}
 	/>
@@ -1193,7 +1236,7 @@
 			onbubbleclose={() => (center = null)}
 			onTree={openSheet}
 			onsign={openPeople}
-			onback={() => void goto(resolve('/'))}
+			onback={() => void leaveYard()}
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
@@ -1276,6 +1319,11 @@
 			from={page.state.sheet ? 'list' : 'tree'}
 			closed={season.closed}
 			onclose={() => history.back()}
+			onfinish={() => {
+				// 한 통씩 넘겨 읽기 끝 장 "트리로 가기"(①): 마당으로 돌아오고 도착 장면
+				history.back();
+				void showArrival();
+			}}
 			onwrite={writeFromFlip}
 		/>
 	{/if}
@@ -1364,5 +1412,8 @@
 			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : afterLogin}
 		/>
 	{/if}
+{/if}
+{#if arrival}
+	<ArrivalScene kind="keepsake" year={arrival.year} onplace={placeArrival} />
 {/if}
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />

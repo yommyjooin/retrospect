@@ -17,6 +17,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { PaperWriter, answerMessages, drafts } from '#lib/features/answer/index.js';
+	import { keepsakeLine } from '#lib/features/azit/index.js';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -120,13 +121,25 @@
 		if (overlay && !target) overlay = null;
 	});
 
+	/** 확인 창의 기념품 줄(#513): 창을 열 때 `GET /me/azit`로 판정한다. 받지 못하면 줄 없이 창 그대로 */
+	let keepsakeExtra = $state<string | null>(null);
+	let lineToken = 0;
+
 	function openOverlay(kind: Overlay['kind'], id: string, fromWriter = false) {
 		sheetFailure = null;
+		keepsakeExtra = null;
 		overlay = { kind, id, fromWriter };
+		const mine = (lineToken += 1);
+		void keepsakeLine(id, kind).then((line) => {
+			// 그사이 창을 닫았거나 다른 창을 열었으면 버린다
+			if (mine === lineToken) keepsakeExtra = line;
+		});
 	}
 	function closeOverlay() {
+		lineToken += 1;
 		overlay = null;
 		sheetFailure = null;
+		keepsakeExtra = null;
 	}
 	const openerOf = (id: string) => () => document.querySelector<HTMLElement>(`[data-answer-id="${id}"]`);
 
@@ -367,6 +380,7 @@
 {#if overlay && target}
 	{#if overlay.kind === 'private'}
 		<PrivateWindow
+			extra={keepsakeExtra}
 			{busy}
 			revealed={target.season.revealed}
 			failure={sheetFailure}
@@ -377,6 +391,7 @@
 	{:else}
 		<DeleteWindow
 			line={messages.deleteLine}
+			extra={keepsakeExtra}
 			{busy}
 			failure={sheetFailure}
 			onconfirm={() => void confirmDelete()}

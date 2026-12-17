@@ -218,7 +218,7 @@ export async function expectAllContentInColumn(
   await expectNoSideScroll(page);
 }
 
-/** 아래 탭 막대: "다이어리"·"시즌"·"더보기"를 담은 navigation(또는 tablist) */
+/** 아래 탭 막대: "다이어리"·"더보기"를 담은 navigation(또는 tablist). #489 아지트 탭이 켜져도(탭 넷) 같은 막대다 */
 export const tabBar = (p: Page) =>
   p
     .getByRole("navigation")

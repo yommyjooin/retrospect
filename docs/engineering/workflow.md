@@ -56,7 +56,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 - job `name:`은 브랜치 보호의 필수 검사 이름이다. 바꾸지 않는다. 워크플로 수준 `paths`는 쓰지 않는다(검사가 아예 보고되지 않아 PR이 막힌다).
 - 무거운 테스트는 러너 여러 개로 나눠(샤딩) 동시에 돈다(#148). 필수 검사 이름은 샤드 결과를 모으는 집계 job이 보고한다. 샤드가 하나라도 실패하면 집계 job도 실패한다. 집계 job은 `always()`로 돌아서 실행이 취소돼도 실패로 보고한다.
   - "server (lint, type, test)" = "server 테스트 (1/3~3/3)" + "server 테스트 (직렬)" + 집계 job 자신의 정적 검사(ruff, format, mypy, import-linter). 명령줄 마이그레이션 왕복은 "server 테스트 (직렬)"에서 한다(#163). 테스트 샤드는 `pytest -n 2 --splits 3 --group N --splitting-algorithm least_duration`이고, 집계 job이 샤드별 커버리지를 합쳐 보고한다. 병렬 샤드는 `-m "not serial"`이고 "server 테스트 (직렬)"는 `-m serial`로 병렬 없이 돈다. `serial` 표시(`server/pyproject.toml`)는 병렬에서 CPU를 나눠 쓰면 느려지는 무거운 테스트에만 단다(지금: `test_icon_candidates.py`, #150·#235). 같은 표시를 로컬 `-n`이 건너뛴다(`docs/engineering/testing.md`).
-  - "web e2e (Playwright Chromium)" = "web e2e (1/3~3/3)". 샤드는 `--fully-parallel --shard=N/3`이다. 샤드 job 키는 `web-e2e`, 집계 job 키는 `web-e2e-status`다(`web/tests/rules/ci-steps.test.ts`가 `web-e2e` 키 안의 명령을 본다).
+  - "web e2e (Playwright Chromium)" = "web e2e (1/4~4/4)". 샤드는 `--fully-parallel --shard=N/4`이다(#489에서 3 → 4: 샤드마다 20분 제한에 걸림). 샤드 job 키는 `web-e2e`, 집계 job 키는 `web-e2e-status`다(`web/tests/rules/ci-steps.test.ts`가 `web-e2e` 키 안의 명령을 본다).
   - "web e2e (WebKit 390)"(job 키 `web-e2e-webkit`, #304)는 WebKit에서만 다르게 움직이는 동작을 보는 파일만 `--project=webkit-390`으로 돌린다. 전체 e2e는 chromium만 돈다. macOS 러너(`macos-latest`)에서 돈다. Linux WebKit은 버튼을 누르면 포커스를 옮겨 Safari와 다르게 움직이기 때문이다(#413에서 확인). 파일·폴더 목록은 `ci.yml`의 그 job에 한 줄에 하나씩 둔다. 닫힌 시즌 읽기 전용 글쓰기(Backspace, Tab 가두기)가 WebKit에서만 깨져서 `closed-season`·`diary` 폴더는 전체를 돌린다(#439). 컴퓨터 달력·시각 목록 `date-time-desktop`, 둘러보기 말풍선 `yard-tour`도 폴더 전체다(#461 #462, 포커스·키보드·Tab). 필수 검사다.
 - 샤드 수를 바꾸면 matrix 값과 명령의 분모(`/3`, `--splits 3`)를 같이 바꾼다.
 - CI 테스트 DB는 `fsync`, `synchronous_commit`, `full_page_writes`를 끈 채로 돈다. 테스트용 DB에만 쓴다. 1초 넘는 문장과 그 실행 계획(`auto_explain`, `log_analyze` 없이)을 Postgres 로그에 남긴다. 실패한 job 로그 끝에서 본다(#150).
@@ -69,7 +69,7 @@ PR은 squash 머지하므로 **PR 제목이 최종 커밋 메시지**가 된다.
 
 | 규칙 | 내용 |
 |---|---|
-| 전체 e2e | 로컬이 아니라 CI에서 돈다. PR을 "Ready for review"로 바꾸면 3개 샤드로 돈다 |
+| 전체 e2e | 로컬이 아니라 CI에서 돈다. PR을 "Ready for review"로 바꾸면 4개 샤드로 돈다 |
 | 로컬 검증 | 바꾼 쪽의 lint·type·단위·관련 테스트 파일만. 전체 e2e를 에이전트 여러 개가 동시에 돌리지 않는다(컴퓨터 부하로 흔들림이 생긴다, #220) |
 | 초안 PR | 작업 중에는 초안으로 연다. 초안에서는 무거운 job이 건너뜀이라 push마다 CI가 돌지 않는다 |
 | QA 뒤 | qa-reviewer 통과 뒤 PM이 "Ready for review"로 바꾼다. CI 결과로 마무리한다 |
