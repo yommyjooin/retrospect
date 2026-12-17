@@ -301,10 +301,10 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
 
-  # Playwright를 러너 3개로 나눈다. --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
+  # Playwright를 러너 4개로 나눈다(#538). --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
   # 비공개 레포 러너는 vCPU 2개라 워커가 1개뿐이다. 러너를 늘리는 것이 워커를 늘리는 것보다 확실하다.
   web-e2e:
-    name: web e2e (${{ matrix.shard }}/3)
+    name: web e2e (${{ matrix.shard }}/4)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
@@ -312,7 +312,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         working-directory: web
@@ -470,7 +470,7 @@ jobs:
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
-        run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/3
+        run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/4
 
   # WebKit(Safari) 확인(#304). 12/25 사용자 다수가 iPhone이다. 전체 e2e는 chromium만 돌리고,
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.

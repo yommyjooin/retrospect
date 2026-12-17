@@ -595,7 +595,12 @@ async def test_a_full_season_lists_all_1001_people_on_one_response(
     owner = aapi.person("주인")
     season = aapi.new_season(owner, ["하나"])
     at = aapi.clock() - timedelta(hours=1)
-    nicknames = [f"{secrets.token_hex(4)}참" for _ in range(1000)]
+    # 서로 다른 8자리 hex를 뽑는다(#510). `token_hex(4)` 1000개는 생일 충돌로 `nickname_key`
+    # 유일 제약에 걸릴 수 있었다. `sample`은 무작위 순서로 돌려준다. 그래서 넣는 순서와
+    # `nickname_key` 순서가 같지 않고, 정렬하지 않는 구현은 아래 단언에서 실패한다.
+    nicknames = [f"{n:08x}참" for n in secrets.SystemRandom().sample(range(16**8), 1000)]
+    assert len({nickname_key_of(n) for n in nicknames}) == 1000
+    assert nicknames != sorted(nicknames, key=nickname_key_of)
     user_ids = await insert_users(auth_db, nicknames, at)
     qid = season["questions"][0]["id"]
     await insert_answers(
