@@ -21,7 +21,7 @@
 | `PW_PORT=4393 npx playwright test tests/acceptance/my-answer --project=chromium-360 --workers 2` | 이 폴더 e2e                                 |
 | `npx playwright test tests/acceptance/my-answer/read-mode.e2e.ts --project=webkit-390`           | 읽기 모양을 WebKit으로(CI `web-e2e-webkit`) |
 
-- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 여덟 파일이 있다(12-17 `temp-saved`, `replace-confirm`, #506 `replace-confirm-401`(6992cec) 더함). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 여덟 파일이 있다(12-17 `temp-saved`, `replace-confirm`, #506 `replace-confirm-401`(#539) 더함. #529에서는 ci.yml을 바꾸지 않으려고 뺐다가 #539에서 넣음). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
 
 ## 테스트 방식
 
