@@ -403,6 +403,10 @@ jobs:
           for f in unfold me-mark; do
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 남의 아지트 시즌 안 한마디(#511)
+          for f in view write failure access parity principles; do
+            grep -q "acceptance/azit-hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 한마디(#481)
           for f in write mine failure visibility; do
             grep -q "acceptance/hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -512,6 +516,7 @@ jobs:
           tests/acceptance/read-sheet-login/link.e2e.ts
           tests/acceptance/read-sheet-people
           tests/acceptance/hanmadi
+          tests/acceptance/azit-hanmadi
           tests/acceptance/writer-esc/writer-esc.e2e.ts
           tests/acceptance/my-answer/read-mode.e2e.ts
           tests/acceptance/azit-tab/tabs.e2e.ts

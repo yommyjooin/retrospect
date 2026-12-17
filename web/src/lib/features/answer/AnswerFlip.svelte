@@ -11,9 +11,9 @@
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
-	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import CommentBar from './CommentBar.svelte';
+	import CommentDeleteSheet from './CommentDeleteSheet.svelte';
 	import CommentThread from './CommentThread.svelte';
 	import { CardComments } from './comments.svelte';
 	import { seoulStamp, type SeasonParticipant, type SeasonQuestion } from '#lib/features/season/index.js';
@@ -319,22 +319,7 @@
 	</nav>
 	<p class="sr-only" role="status">{live}</p>
 	<Toast text={toast} key={toastKey} onhide={() => (toast = null)} />
-	{#if thread?.deleting}
-		<Sheet title={messages.deleteCommentTitle} onclose={() => thread?.cancelDelete()} closeDisabled={thread.deleteBusy}>
-			<div class="dsheet">
-				<p class="dlead">{messages.deleteCommentDesc}</p>
-				{#if thread.deleteError}<p class="dfail" role="alert">{thread.deleteError}</p>{/if}
-				<button
-					type="button"
-					class="btn primary"
-					class:pressed={thread.deleteBusy}
-					aria-disabled={thread.deleteBusy}
-					onclick={() => thread?.confirmDelete()}>{messages.commentDelete}</button
-				>
-				<button type="button" class="btn line" onclick={() => thread?.cancelDelete()}>{messages.privateKeep}</button>
-			</div>
-		</Sheet>
-	{/if}
+	{#if thread}<CommentDeleteSheet c={thread} />{/if}
 </div>
 
 <style>
@@ -582,21 +567,6 @@
 	.btn.primary {
 		background: var(--cta);
 		color: var(--cta-ink);
-	}
-	.dsheet {
-		display: flex;
-		flex-direction: column;
-		gap: 12px;
-		padding-bottom: 24px;
-	}
-	.dlead {
-		font: var(--t-body);
-		color: var(--tx-sub);
-		margin-bottom: 8px;
-	}
-	.dfail {
-		font: var(--t-body-strong);
-		color: var(--ink);
 	}
 	.fnav {
 		flex: none;
