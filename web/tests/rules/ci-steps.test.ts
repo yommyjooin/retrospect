@@ -96,9 +96,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
 		// 종이 글쓰기 Esc(#448)
 		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
-		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인 일곱 파일
+		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#506 401 포함) 여덟 파일
 		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'temp-saved']);
+		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'temp-saved']);
 		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
 		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
 		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
