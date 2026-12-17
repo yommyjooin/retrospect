@@ -134,9 +134,24 @@
 		cursor: default;
 	}
 	/* 오류 줄도 아래 안내 줄처럼 가운데(아이콘 + 글을 한 덩이로, 줄이 바뀌어도 가운데 글줄). #548 */
-	.err :global(.note) {
+	.err {
+		display: flex;
 		justify-content: center;
+	}
+	.err :global(.note) {
+		width: fit-content;
+		max-width: 100%;
 		text-align: center;
+	}
+	/* 좁은 화면에서 두 줄이 되면 상자 폭을 줄여 아이콘이 첫 줄 옆에 붙게 한다(넓으면 한 줄이라 필요 없다) */
+	@media (max-width: 480px) {
+		.err :global(.note) {
+			max-width: 17em;
+		}
+	}
+	/* 두 줄이 되면 줄 길이를 맞춰 상자가 글에 붙는다(아이콘이 첫 줄 옆에 붙는다) */
+	.err :global(.note span) {
+		text-wrap: balance;
 	}
 	.note {
 		margin-top: 2px;
