@@ -1,18 +1,19 @@
 # 다이어리 계약 (내 답 전부 조회)
 
-> 독자: 에이전트. 상태: 확정(#281). #322 고침(12-14 대표 승인, `acceptance-change`).
+> 독자: 에이전트. 상태: 확정(#281). #322 고침(12-14 대표 승인, `acceptance-change`). #544 고침(12-17 대표 결정, `acceptance-change`).
 > 이 문서는 인수 테스트와 구현이 함께 따르는 계약이다. 테스트는 이 문서만 보고 쓰고, 구현은 이 문서를 만족시킨다.
 > 바꿀 때는 `docs/engineering/workflow.md`의 "계약 변경 등급"을 따른다.
 
 - 관련 기능(features.json id): `diary`(PM 제안)
 - 관련 요구사항: `docs/product/requirements/diary.md`
-- 관련 이슈: #281, #176(지운 시즌, 마지막 보이는 답), #280(질문 상태, 닫힌 시즌), #322(이 계약에 질문 상태와 닫힌 시즌을 더함)
+- 관련 이슈: #281, #176(지운 시즌, 마지막 보이는 답), #280(질문 상태, 닫힌 시즌), #322(이 계약에 질문 상태와 닫힌 시즌을 더함), #544(묶음에 초대 코드를 더함)
 - 기반 계약: `contracts/answers.md`(용어, 판정 규칙, "닫힌 시즌·보관한 질문 (#280)", `PATCH`·`DELETE /answers/{answer_id}`, 페이지 나누기, 쿼리 수 셈), `contracts/seasons.md`(지운 시즌, 열람 범위, "시즌 관리 (#280)"의 용어: 보이는 질문·보관한 질문·지운 질문·닫힌 시즌), `contracts/auth.md`(Bearer 세션, 웹 세션)
 
 ## 범위
 
 - 다루는 것: 보는 계정의 답 전부를 시즌 묶음으로 주는 `GET /me/diary`. 나만 보는 답, 혼자 시즌의 답, 지운 시즌의 답, 닫힌 시즌의 답, 보관한 질문·지운 질문의 답이 든다.
 - (#322) 답마다 질문 상태(`question_state`)를 주고, 묶음마다 닫힌 시즌인지(`is_closed`)를 준다. 아래 "질문 상태와 닫힌 시즌 (#322)".
+- (#544) 묶음마다 그 시즌 마당으로 가는 초대 코드(`invite_code`)를 준다. 아래 "초대 코드 (#544)".
 - 고치기·나만 보기·다시 남기기·지우기는 새 엔드포인트가 없다. 다이어리 화면은 answers 계약의 `PATCH /answers/{answer_id}`, `DELETE /answers/{answer_id}`를 쓴다. 그 규칙(`409 last_visible_answer`, `409 solo_season`, `409 season_deleted`)은 바뀌지 않는다.
 - 다루지 않는 것(예정):
   - 나만 보는 제목(Q9-2). 저장할 곳이 아직 없다. 후속 이슈.
@@ -56,13 +57,14 @@
   "is_solo": bool,           // Season.visibility == "private" (요청 때 값)
   "is_deleted": bool,        // Season.deleted_at IS NOT NULL
   "is_closed": bool,         // Season.closed_at IS NOT NULL (#322)
+  "invite_code": str | null, // 보여주는 형 "XXXX-XXXX". 지운 시즌이면 null (#544)
   "answers": [DiaryAnswer, ...]
 }
 ```
 
 - `revealed`는 공개 시각만 본다. 명단이 고정됐어도(`roster_fixed_at` 있음) `clock() < reveal_at`이면 `false`다. (12-15 #420) 마지막 보이는 답 판정(아래)에는 `revealed`를 쓰지 않는다.
 - `answers`는 그 시즌의 보는 계정의 답 전부다(나만 보는 답 포함). 빈 배열이 아니다.
-- 묶음에 시즌 주인 닉네임, 초대 코드, 함께한 사람의 수·닉네임·아이콘, `deleted_at` 시각, `closed_at` 시각, `roster_fixed_at`이 없다.
+- 묶음에 시즌 주인 닉네임, 함께한 사람의 수·닉네임·아이콘, `deleted_at` 시각, `closed_at` 시각, `roster_fixed_at`이 없다. ~~초대 코드도 없다.~~ (#544) 초대 코드는 아래 "초대 코드 (#544)" 규칙으로 준다.
 
 #### `DiaryAnswer`
 
@@ -96,6 +98,18 @@
 - `is_closed`는 요청을 처리하기 시작한 시점에 `Season.closed_at`이 `NULL`이 아니면 `true`다(seasons 계약 용어 "닫힌 시즌"). 다시 열면 그다음 요청부터 `false`다. 근거: flows 11절 "닫힌 시즌의 답: 그대로 있다"(12-05), 요구사항 `diary.md` 분기표 "닫힌 시즌: 묶음 머리에 '닫힘' 한 단어"(추천, 14절 시즌 카드와 같게)와 서버 표 "닫힌 시즌인지".
 - 결정(Q-322a 정함 12-14 대표, 원문 "추천대로"): 지운 시즌이면서 닫힌 시즌인 묶음은 `is_deleted: true`, `is_closed: true`다. 서버는 두 값을 따로 준다. 화면은 "지운 시즌" 표시만 보인다.
 - 닫힌 시즌은 묶음이 되는지, 순서, 답의 값을 바꾸지 않는다(flows 11절 "닫힌 시즌의 답: 그대로 있다", 12-05).
+
+#### 초대 코드 (#544)
+
+근거: 대표 결정(12-17, 원문 "다이어리에서 마당으로 가는 링크 추가해줘."). 이 결정이 Q11-480d(12-16, 원문 "5번은 마당으로 가는길 없는걸로.")를 바꿨다. flows 11 "다이어리". 설계 메모 `progress/design-544-diary-to-madang.md`(PM이 ㉠을 고름: 화면이 `GET /seasons`에서 찾는 길은 `JoinedSeasonItem`에 `id`가 없고, 나만 보는 답만 있는 시즌이 목록에 없어 길이 사라진다).
+
+- `is_deleted`가 `false`인 묶음의 `invite_code`는 그 시즌 `Season.invite_code`의 보여주는 형(`XXXX-XXXX`, seasons 계약 "초대 코드")이다. 시즌 탭(`GET /seasons`)과 `GET /seasons/{season_id}`가 그 시즌에 주는 값과 같다.
+- `is_deleted`가 `true`인 묶음의 `invite_code`는 `null`이다. 지운 시즌은 모든 초대 코드 경로(`GET /invites/{code}`, `/invites/{code}/*`)에서 누구에게나 `404`다(seasons 계약 "지운 시즌").
+- 그 밖의 묶음에서 `invite_code`는 `null`이 아니다. 닫힌 시즌, 혼자 시즌, 주인 없는 시즌, 고정된 시즌, 공개 전·후·지난 시즌, 나만 보는 답만 있는 시즌, 보관한 질문·지운 질문에만 답이 있는 시즌도 문자열이다.
+- 값은 요청을 처리하기 시작한 시점의 `deleted_at`으로 정한다. 시즌을 지우면 그다음 요청부터 `null`이다. 한 번 `null`이 된 묶음은 다시 문자열이 되지 않는다(`deleted_at`은 `NULL`로 돌아가지 않는다).
+- 혼자 시즌 묶음을 받는 계정은 늘 그 시즌 주인이다. 이것은 다른 계약이 보장하는 사실이다: 주인이 아닌 계정의 답 행이 있으면 `"private"`로 바꾸기가 `409 others_answered`다(seasons 계약 `PUT /seasons/{season_id}/visibility` 6번, 동시성 문장 포함). 혼자 시즌에 주인이 아닌 계정은 답을 쓸 수 없다(`404`). 그래서 이 엔드포인트는 혼자 시즌에 따로 `null`을 주지 않는다. 혼자 시즌 주인은 로그인 경로(`/invites/{code}/summary`, seasons 계약 "혼자 시즌의 초대 코드 경로")로 마당을 연다.
+- 새지 않는 것: 이 엔드포인트가 주는 초대 코드는 보는 계정의 답이 있는 시즌의 코드뿐이다. 답을 남기려면 그 코드가 필요했다(`POST /invites/{code}/answers`). 혼자 시즌은 주인이 `SeasonDetail`로 이미 받는다.
+- 이 변경은 다른 응답에 초대 코드를 더하지 않는다. 남의 아지트(`GET /azits/{nickname}`)의 키와 "새지 않는 것"은 그대로다(azits 계약). 남의 다이어리를 주는 길은 여전히 없다.
 
 #### 순서
 
@@ -143,7 +157,7 @@
 
 ## 성능과 동시성
 
-- 쿼리 수: 성공 요청에 4개 이하. 묶음·답 수와 상관없다. `question_state`·`is_closed`를 더해도 같다(#322). 셈은 answers 계약 "쿼리 수"와 같다.
+- 쿼리 수: 성공 요청에 4개 이하. 묶음·답 수와 상관없다. `question_state`·`is_closed`를 더해도 같다(#322). `invite_code`를 더해도 같다(#544). 셈은 answers 계약 "쿼리 수"와 같다.
 - 한 응답의 답은 최대 `limit` × 200개다. 보관하거나 지운 질문의 답도 포함한다. 시즌의 질문 행은 최대 200개이고 계정마다 한 질문에 답을 1개 둘 수 있다(answers·seasons 계약).
 - 잠금을 잡지 않는다. 같은 계정의 `PATCH`·`DELETE`와 동시에 와도 응답은 `200`이다. 응답은 요청 중 어느 한 시점의 상태다(한 문장으로 읽거나 같은 스냅숏에서 읽는다).
 
@@ -157,6 +171,19 @@
 - 나만 보기·다시 남기기·고치기(`PATCH`) 뒤 다음 요청에서 바뀐 값이 나온다. `created_at`과 순서는 그대로다.
 - 지우기(`DELETE`) 뒤 다음 요청에서 그 답이 없다. 그 시즌에 남은 답이 없으면 묶음도 없다.
 - 계정 삭제 뒤 같은 번호로 새 계정을 만들면 그 계정의 다이어리는 빈 목록이다(accounts-delete 계약).
+
+### 초대 코드의 경계 (#544, 인수 테스트가 쓴다)
+
+준비: 링크 시즌 S(주인 O), 참여자 A·B. A·B·O가 S에 답한다.
+
+- 형식: A의 다이어리에서 S 묶음의 `invite_code`는 `XXXX-XXXX` 모양이다. 정규형으로 바꾸면 S의 `Season.invite_code`와 같다. O의 `GET /seasons/{S}`의 `invite_code`, B의 `GET /seasons` S 항목의 `invite_code`와 같다.
+- 마당이 열림: 그 값으로 부른 `GET /invites/{code}`가 `200`이고 시즌이 S다.
+- 닫힌 시즌: O가 S를 닫는다. A의 다이어리에서 S 묶음의 `invite_code`는 닫기 전과 같다. `GET /invites/{code}`는 `200`이다.
+- 지운 시즌: 다른 링크 시즌 T(주인 O). 공개 전에 O와 C가 답하고, C가 답을 모두 지우고, O가 T를 지운다. O의 다이어리에서 T 묶음은 `is_deleted: true`, `invite_code: null`이다. 지우기 바로 앞 요청에서는 문자열이었다.
+- 혼자 시즌: O가 혼자 시즌 P를 만들고 답한다. O의 다이어리에서 P 묶음의 `invite_code`는 P의 코드다. O가 그 값으로 부른 `GET /invites/{code}/summary`는 `200`이다.
+- 시즌 탭에 없는 시즌: A가 링크 시즌 U에 나만 보는 답만 둔다(배포 전 데이터처럼 DB로 만든다). A의 `GET /seasons`에 U가 없다. A의 다이어리에서 U 묶음의 `invite_code`는 U의 코드다.
+- 남에게 새지 않음: D는 S에 답하지 않은 계정이다. D의 다이어리 응답과 그 요청의 SELECT 결과 행 어디에도 S의 초대 코드(정규형·보여주는 형)가 없다. D가 A의 아지트를 보는 `GET /azits/{A}` 응답과 SELECT 결과 행에도 S의 초대 코드가 없다(D와 A의 함께한 시즌이 아니다).
+- 키: 지운 시즌 묶음에도 `invite_code` 키는 있다(값 `null`). 키가 빠지지 않는다.
 
 ### 질문 상태와 닫힌 시즌의 경계 (#322, 인수 테스트가 쓴다)
 
@@ -175,7 +202,7 @@
 - 닫힌 시즌 × 마지막 보이는 답(공개 전후, 12-15 #420): 닫힌 S에서 A의 보이는 답이 하나면 공개 전(`reveal_at - 1µs`)에도 공개 후에도 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`(닫히지 않은 시즌과 같다).
 - (12-15 #420) 공개 전 마지막 보이는 답: 링크 시즌 S, `clock() = reveal_at - 1µs`, A의 보이는 답이 하나뿐인 묶음(`revealed: false`). 그 답의 `{"is_private": true}`·`DELETE` → `409 last_visible_answer`. `{"body"}` → `200`. 혼자 시즌 묶음의 하나뿐인 답 `DELETE` → `204`.
 - 지운 시즌 × 닫힌 시즌(Q-322a 정함 12-14 대표): O가 주인인 링크 시즌 T. 공개 전에 O와 다른 계정 C가 T에 답한다. O가 T를 닫는다. C가 자기 답을 모두 지운다. O가 T를 지운다(남의 답 행이 없어 지우기가 된다, flows 10-C, seasons 계약 `DELETE /seasons/{season_id}`). O의 다이어리에서 T 묶음은 `is_deleted: true`, `is_closed: true`이고 맨 아래 무리에 있다.
-- 키: `DiarySeason`의 키는 정확히 여덟 개(`id`, `title`, `reveal_at`, `revealed`, `is_solo`, `is_deleted`, `is_closed`, `answers`)다. `DiaryAnswer`의 키는 그대로 여덟 개다. `question_state`가 위 세 값 밖의 값이면 계약 위반이다.
+- 키: `DiarySeason`의 키는 정확히 아홉 개(`id`, `title`, `reveal_at`, `revealed`, `is_solo`, `is_deleted`, `is_closed`, `invite_code`, `answers`)다(#544에서 여덟 → 아홉). `DiaryAnswer`의 키는 그대로 여덟 개다. `question_state`가 위 세 값 밖의 값이면 계약 위반이다.
 - 오류 본문은 `{"error": "<코드>"}` 하나의 키다. 이 엔드포인트의 오류 코드: `invalid_limit`, `invalid_cursor`, `unauthorized`, `unavailable`.
 
 ## 대표 확인 (#322)
