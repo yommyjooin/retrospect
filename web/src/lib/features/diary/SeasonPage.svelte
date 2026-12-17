@@ -9,6 +9,7 @@
     연 채 시즌이 닫혀 409 season_closed도 같다("이 시즌은 닫혔어요.", #360). 연 채 질문이 보관·지워져 409 question_archived·question_deleted도 같다("이 질문은 이제 없어요.", #385).
     글쓰기에서 받으면 글쓰기와 글을 남기고 문장만 보인다. 닫힌 시즌의 답은 고치기 줄이 없다(#426). 글쓰기를 연 사이 시즌이 닫히면 토스트 + 같은 글쓰기가 읽기 전용(서버 본문)으로 바뀐다.
     일반 실패는 창에 머문다(다시 남기기는 토스트).
+    지우기 확인 창의 한 줄은 공용 `DeleteJudge`(#525, 마당 내 답 읽기와 같다): 공개 후 한마디가 있으면 한마디 문장, 한마디 판정이 끝나야 보낸다(실패면 창에 머문다).
   - 그 시즌의 마지막 답을 지우면 토스트 뒤 시즌 목록 화면으로 간다(그 줄은 없다).
   남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다(코드는 /me/diary 응답에 있다). 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
@@ -26,6 +27,7 @@
 	import Toast from '#lib/ui/Toast.svelte';
 	import AnswerCard from './AnswerCard.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
+	import { DeleteJudge } from './delete-judge.svelte';
 	import PrivateWindow from './PrivateWindow.svelte';
 	import { deleteDiaryAnswer, patchDiaryAnswer, type ActionResult } from './api';
 	import { messages } from './messages';
@@ -136,12 +138,19 @@
 	/** 확인 창의 기념품 줄(#513): 창을 열 때 `GET /me/azit`로 판정한다. 받지 못하면 줄 없이 창 그대로 */
 	let keepsakeExtra = $state<string | null>(null);
 	let lineToken = 0;
+	/** 지우기 확인 창의 한 줄 판정(#525): 한마디 + 기념품. 마당 내 답 읽기와 같은 함수 */
+	const judge = new DeleteJudge();
 
 	function openOverlay(kind: Overlay['kind'], id: string, fromWriter = false) {
 		sheetFailure = null;
 		keepsakeExtra = null;
 		overlay = { kind, id, fromWriter };
 		const mine = (lineToken += 1);
+		if (kind === 'delete') {
+			judge.start(id, findAnswer(diary.seasons, id)?.season.revealed === true);
+			return;
+		}
+		judge.reset();
 		void keepsakeLine(id, kind).then((line) => {
 			// 그사이 창을 닫았거나 다른 창을 열었으면 버린다
 			if (mine === lineToken) keepsakeExtra = line;
@@ -149,6 +158,7 @@
 	}
 	function closeOverlay() {
 		lineToken += 1;
+		judge.reset();
 		overlay = null;
 		sheetFailure = null;
 		keepsakeExtra = null;
@@ -288,6 +298,23 @@
 		if (!t || busy) return;
 		sheetFailure = null;
 		busy = true;
+		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
+		const ready = await judge.ready();
+		if (ready.kind === 'stale') {
+			busy = false;
+			return;
+		}
+		if (ready.kind === 'login') {
+			busy = false;
+			closeOverlay();
+			onunauthorized();
+			return;
+		}
+		if (ready.kind === 'stay') {
+			busy = false;
+			sheetFailure = ready.failure;
+			return;
+		}
 		const res = await deleteDiaryAnswer(t.answer.id);
 		busy = false;
 		settle(
@@ -414,8 +441,8 @@
 		/>
 	{:else}
 		<DeleteWindow
-			line={messages.deleteLine}
-			extra={keepsakeExtra}
+			line={judge.line}
+			extra={judge.extra}
 			{busy}
 			failure={sheetFailure}
 			onconfirm={() => void confirmDelete()}

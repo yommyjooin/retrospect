@@ -58,6 +58,7 @@
 		type OwnAnswer,
 		type WriterMode
 	} from '#lib/features/answer/index.js';
+	import { AnswerMenu, DeleteJudge, DeleteWindow, deleteDiaryAnswer, diaryMessages, refusalText } from '#lib/features/diary/index.js';
 	import {
 		auth,
 		authMessages,
@@ -757,6 +758,108 @@
 		// 새로고침 뒤에도 내 답 읽기가 다시 열리도록 이 기록도 남긴다. 시트는 다시 열지 않는다(아래 시작 때 확인, #508)
 		void keepState({ ...page.state, confirm: 'deleteTemp' });
 	}
+	// --- 내 답 읽기의 답 지우기(#525): 다이어리와 같은 확인 창·같은 한 줄 판정(features/diary) ---
+	const judge = new DeleteJudge();
+	/** 지우기 확인 창의 실패 문장(창에 머문다) */
+	let deleteFailure = $state<string | null>(null);
+	/** 이 화면에서 메뉴로 지우기 확인 창을 연 적이 있는가. 새로고침으로 기록만 남았으면 false(창을 다시 열지 않는다) */
+	let answerDeleteAsked = $state(false);
+	/** 닫을 때마다 올린다: 판정·요청을 기다리는 사이 창이 닫혔는지 안다 */
+	let deleteRun = 0;
+
+	/** 메뉴의 "지우기": 마지막 보이는 답이면 토스트만, 아니면 확인 창(기록 하나) */
+	function askDeleteAnswer() {
+		const own = writer?.mine;
+		if (busy || !own || !season || writer?.view !== 'read') return;
+		if (isLastVisible(own)) {
+			notice(diaryMessages.lastVisible);
+			return;
+		}
+		deleteFailure = null;
+		answerDeleteAsked = true;
+		deleteRun += 1;
+		judge.start(own.id, revealed);
+		// 새로고침 뒤에도 내 답 읽기가 다시 열리도록 이 기록도 남긴다. 창은 다시 열지 않는다(아래 시작 때 확인)
+		void keepState({ ...page.state, confirm: 'deleteAnswer' });
+	}
+
+	// 확인 창이 닫히면(그대로 두기·Esc·뒤로·지운 뒤·401) 판정과 실패 문장을 비운다
+	$effect(() => {
+		if (page.state.confirm === 'deleteAnswer') return;
+		untrack(() => {
+			deleteRun += 1;
+			judge.reset();
+			deleteFailure = null;
+			answerDeleteAsked = false;
+		});
+	});
+
+	async function confirmDeleteAnswer() {
+		const own = writer?.mine;
+		if (!own || !season || busy) return;
+		const code = season.code;
+		const qid = own.questionId;
+		const run = (deleteRun += 1);
+		const open = () => run === deleteRun && page.state.confirm === 'deleteAnswer';
+		busy = true; // 두 번 눌러도 한 번만 보낸다
+		deleteFailure = null;
+		const ready = await judge.ready();
+		if (!open() || ready.kind === 'stale') {
+			busy = false;
+			return;
+		}
+		if (ready.kind === 'login') {
+			busy = false;
+			await deleteLoggedOut();
+			return;
+		}
+		if (ready.kind === 'stay') {
+			busy = false;
+			deleteFailure = ready.failure;
+			return;
+		}
+		const res = await deleteDiaryAnswer(own.id);
+		busy = false;
+		if (!open()) return;
+		if (res.kind === 'done') {
+			// 확인 창과 글쓰기를 닫고 글쓰기를 연 시트로. 고치기 저장분은 지우고 임시 저장된 글은 남긴다(새 답 쓰던 글로)
+			editBase = null;
+			void discardEditDraft(qid);
+			myAnswers = myAnswers.filter((a) => a.id !== own.id);
+			history.go(-2);
+			notice(diaryMessages.deleted);
+			await refreshViewer(code, true);
+			return;
+		}
+		if (res.kind === 'login') {
+			await deleteLoggedOut();
+			return;
+		}
+		if (res.kind === 'refused') {
+			const text = res.code === 'not_found' ? answerMessages.answerGone : refusalText(res.code);
+			if (res.code === 'last_visible_answer' || res.code === 'solo_season') {
+				// 연 사이 마지막 보이는 답이 됨: 창만 닫고 내 답 읽기에 머문다
+				history.back();
+				notice(text);
+			} else {
+				// 이미 지웠음(다른 기기·다이어리) 같은 거절: 창과 글쓰기를 닫고 고치기 저장분을 지운다
+				editBase = null;
+				void discardEditDraft(qid);
+				history.go(-2);
+				notice(text);
+			}
+			await refreshViewer(code, true);
+			return;
+		}
+		deleteFailure = diaryMessages.deleteFailed;
+	}
+
+	/** 지우기 중 401: 창을 닫고 로그인 시트. 이어 보내지 않는다(다시 누르면 창부터, 03 "401 뒤 이어 보내지 않음") */
+	async function deleteLoggedOut() {
+		pending = null;
+		await lostSession();
+	}
+
 	/** 이 화면에서 [지우기]를 눌러 시트를 연 적이 있는가. 새로고침으로 기록만 남았으면 false(시트를 다시 열지 않는다) */
 	let deleteAsked = $state(false);
 
@@ -918,7 +1021,12 @@
 		startChecked = true;
 		untrack(() => {
 			const c = page.state.confirm;
-			if ((c === 'replace' && replaceNext === null) || (c === 'deleteTemp' && !deleteAsked)) history.back();
+			if (
+				(c === 'replace' && replaceNext === null) ||
+				(c === 'deleteTemp' && !deleteAsked) ||
+				(c === 'deleteAnswer' && !answerDeleteAsked)
+			)
+				history.back();
 		});
 	});
 
@@ -1521,6 +1629,11 @@
 			{/snippet}
 		</RevealStage>
 	{/if}
+	{#snippet answerMenu()}
+		{#if writer?.mine}
+			<AnswerMenu answerId={writer.mine.id} rows={['delete']} onpick={askDeleteAnswer} />
+		{/if}
+	{/snippet}
 	{#if writerOpen && writer}
 		{#key `${writer.question.id}:${season.closed}`}
 			<PaperWriter
@@ -1551,6 +1664,7 @@
 				noSwitch={solo}
 				{revealed}
 				closed={season.closed}
+				menu={writer.view === 'read' && writer.mine ? answerMenu : undefined}
 			/>
 		{/key}
 	{/if}
@@ -1580,6 +1694,18 @@
 			{busy}
 			onconfirm={confirmReplace}
 			onkeep={() => history.back()}
+		/>
+	{/if}
+	{#if page.state.confirm === 'deleteAnswer' && answerDeleteAsked && writerOpen && writer?.view === 'read' && writer.mine}
+		{@const target = writer.mine}
+		<DeleteWindow
+			line={judge.line}
+			extra={judge.extra}
+			{busy}
+			failure={deleteFailure}
+			onconfirm={() => void confirmDeleteAnswer()}
+			onclose={() => history.back()}
+			opener={() => document.querySelector<HTMLElement>(`[data-answer-id="${target.id}"]`)}
 		/>
 	{/if}
 	{#if page.state.confirm === 'deleteTemp' && deleteAsked && writerOpen && writer?.view === 'read'}

@@ -395,3 +395,43 @@
   - 가져올 점: 말풍선 안 동작은 큰 버튼이 아니라 글자 버튼(Material은 `TextButton`)이다. 동작은 둘 이하, 건너뛰기는 말 없는 보조.
   - 피할 점: 단계 수 표시, 어두운 덮개(위 항목과 같다).
 - 질감·색: a4 그대로. 카드 그림은 우리 장면 팔레트와 사람 아이콘 방식(칸 격자 → SVG `rect`)을 쓴다. 남의 그림 파일은 넣지 않았다.
+
+---
+
+# 12-17 프로필 수정 다시 · 다이어리 상태 칩 (designer)
+
+`design/current/profile-edit-542.md`, `design/current/diary-chip-541.md`에 쓴다. 이슈 #542 #541. 웹 검색 요약(2026-12-17)이라 원문 전체를 읽지는 않은 것이 있다. 아래 "직접 읽음"만 페이지를 열어 확인했다.
+
+- **SAP Fiori 아바타 사용법** (같은 화면: 얼굴 그림 위 연필 배지) — https://www.sap.com/design-system/fiori-design-web/v1-145/ui-elements/avatar/usage (검색 요약)
+  - 가져올 점: 사용자 사진 위 연필 배지 = "고치기" 신호. 배지는 보이되 사진을 압도하지 않는다.
+  - 피할 점: 마우스를 올려야 나타나는 표시(폰에는 올림이 없다). 배지를 달성·완성 표시로 바꾸는 것.
+- **Mozilla 버그 1978171 "아바타 편집 링크가 'Edit'만 읽힌다"** (같은 화면: 접근 이름) — https://bugzilla.mozilla.org/show_bug.cgi?id=1978171 (검색 요약)
+  - 가져올 점: 연필 배지 단추의 이름은 "얼굴 바꾸기"처럼 무엇을 바꾸는지 적는다("편집"만 두지 않는다).
+  - 피할 점: 아이콘만 있고 이름이 없는 단추.
+- **Apple HIG 텍스트 필드·레이블** (같은 구조: 칸 머리와 입력칸) — https://developer.apple.com/design/human-interface-guidelines/text-fields (검색 요약)
+  - 가져올 점: 칸마다 머리 글이 있어 어느 입력이 어느 글자에 속하는지 한눈에 보인다. 칸 머리는 값 글자와 다른 층이다.
+  - 피할 점: 칸마다 머리 모양을 달리하는 것(이번 대표 지적).
+- **GOV.UK 태그(Tag) 컴포넌트** (같은 구조: 상태 표시 글자) — https://design-system.service.gov.uk/components/tag/ (직접 읽음)
+  - 가져올 점: 상태 태그는 누르는 것이 아니다(링크·버튼으로 만들지 않는다). 글자는 보통 굵기, 문장 첫 글자만 대문자. 색은 꼭 필요한 만큼만, 같은 태그는 어디서나 같은 모양.
+  - 피할 점: 태그 종류를 늘려 색으로 가르는 것(우리는 한 모양). 태그에 개수를 붙이는 것.
+- **Material 3 칩(assist·suggestion)** (같은 화면: 제안 칩) — https://developer.android.com/develop/ui/compose/components/chip (검색 요약)
+  - 가져올 점: 누르는 칩(제안)과 보여 주기만 하는 표시는 모양이 달라야 한다. 닉네임 제안 칩은 48, 상태 칩은 누르지 않는 작은 표시.
+  - 피할 점: 상태 표시를 누르는 칩 모양으로 그려 눌러도 되는 것처럼 보이게 하는 것.
+- 질감·색: a4 그대로(새 레퍼런스 없음). 연필 배지·얼굴 그림은 12-16 `small-ui-1216.html` D-7 것을 다시 쓴다. 남의 그림 파일은 넣지 않았다.
+
+---
+
+# 12-17 아지트 첫 화면·시즌 안 배치 (#543, designer)
+
+`design/current/azit-layout-543.md`에 쓴다. 웹 검색 요약이라 원문 확인이 덜 된 것은 그렇게 적는다.
+
+- **Apple Books 서가(iOS 12 개편 뒤)** (같은 화면: 표지가 줄지어 놓인 서가) — https://www.macstories.net/stories/apple-books-a-love-letter-to-readers/ , https://tidbits.com/2018/09/21/inside-ios-12-there-is-no-i-in-books/ (검색 요약, 원문 미확인)
+  - 가져올 점: 표지가 주인공이고 줄이 서가를 말없이 암시한다. 흉내 낸 책등·그림자로 깊이를 준다. 모음은 표지 줄.
+  - 피할 점: 읽은 권수·"Finished" 연표처럼 다 읽은 것을 세어 쌓는 모양(우리는 개수·달성 표시가 없다).
+- **Material 3 Large top app bar** (같은 구조: 시즌 안 화면의 큰 머리) — https://developer.android.com/reference/kotlin/androidx/compose/material3/LargeTopAppBar.composable , https://www.sap.com/design-system/fiori-design-android/v26-4/components/m3-standard-components/top-app-bar/usage (검색 요약. 이미지 머리 규칙은 공식 페이지에서 확인하지 못했다)
+  - 가져올 점: 큰 머리로 시작해 스크롤하면 작은 머리로 접힌다. 제목은 짧게. 머리가 내용 위에 한 덩어리로 있어 위에 붙어 보이지 않는다.
+  - 피할 점: 접힘 단계마다 움직임이 많은 연출(움직임 줄이기에서 멈춘다).
+- **Animal Crossing Happy Home Network** (같은 구조: 남의 방을 보러 가는 곳) — https://nookipedia.com/wiki/Happy_Home_Network (검색 요약)
+  - 가져올 점: 남의 방은 방 그림이 주인공이고 둘러보는 일이 가볍다.
+  - 피할 점: 방을 많이 지은 뒤에야 열리는 단계 잠금, 마음에 든 디자이너 따르기·인기 순위(우리는 개수·랭킹을 만들지 않는다).
+- 질감·색: 기존 `azit-room-1216` 방 그림과 a4 그대로. 남의 그림 파일은 넣지 않았다.

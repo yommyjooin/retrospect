@@ -107,6 +107,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#506 401 포함) 여덟 파일
 		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'replace-confirm-401', 'temp-saved']);
+		// 마당 내 답 지우기(#525) 네 파일
+		const madangDelete = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/madang-delete\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(madangDelete?.[1]?.split(' ').sort()).toEqual(['failures', 'flow', 'same-window', 'window-lines']);
 		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
 		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
 		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
@@ -185,5 +188,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 아래 탭은 모든 화면에 있다. 탭 넷(한 칸 97px)과 아이콘을 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/azit-tab\/tabs\.e2e\.ts$/m);
+	});
+
+	it('web-e2e-webkit 작업이 마당 내 답 지우기 파일을 돌린다(#525)', () => {
+		// 내 답 읽기 머리의 ⋯ 메뉴(Bits UI)·확인 창·지운 뒤 시트 돌아가기를 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/madang-delete\/flow\.e2e\.ts$/m);
 	});
 });
