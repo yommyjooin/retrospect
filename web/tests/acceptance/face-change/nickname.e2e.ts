@@ -58,23 +58,146 @@ async function expectStayed(
   expect(api.nicknameTickets).toBe(1);
 }
 
+/** "닉네임 바꾸기"가 보이고 눌 수 있다 */
+async function expectNicknameButtonShown(page: Page): Promise<void> {
+  await expect(nicknameButton(page)).toHaveCount(1);
+  await expect(nicknameButton(page)).toBeVisible();
+  await expect(nicknameButton(page)).toBeEnabled();
+}
+
+/** 칸 아래 오류 문장과 제안 칩 글자(지금 상태) */
+async function errorAndChips(
+  page: Page,
+): Promise<{ alerts: string[]; chips: string[] }> {
+  return {
+    alerts: (await alertWith(page).allInnerTexts()).map((t) => t.trim()),
+    chips: (
+      await suggestionGroup(page).getByRole("button").allInnerTexts()
+    ).map((t) => t.trim()),
+  };
+}
+
 test.describe("nickname field", () => {
-  test("field_is_prefilled_with_the_current_nickname_and_the_button_is_off_while_it_is_the_same", async ({
+  // 12-17 #542: 칸 값이 지금 닉네임과 글자까지 같으면 "닉네임 바꾸기"가 없다(꺼진 버튼으로도 두지 않는다)
+  test("field_is_prefilled_with_the_current_nickname_and_there_is_no_nickname_button_while_it_is_the_same", async ({
     page,
   }) => {
     await openProfileEdit(page);
     await expectNicknameOpen(page, ME);
-    await expect(nicknameButton(page)).toBeDisabled();
+    await expect(nicknameButton(page)).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: /닉네임 바꾸기/, disabled: true }),
+    ).toHaveCount(0);
   });
 
-  test("button_turns_on_when_the_value_differs_and_off_again_when_it_is_the_same", async ({
+  test("button_appears_when_the_value_differs_and_disappears_again_when_it_is_the_same", async ({
     page,
   }) => {
     await openProfileEdit(page);
     await nicknameField(page).fill("보리");
-    await expect(nicknameButton(page)).toBeEnabled();
+    await expectNicknameButtonShown(page);
     await nicknameField(page).fill(ME);
-    await expect(nicknameButton(page)).toBeDisabled();
+    await expect(nicknameButton(page)).toHaveCount(0);
+    await nicknameField(page).fill("보리");
+    await expectNicknameButtonShown(page);
+  });
+
+  // 한 글자라도 다르면 보인다: 하나 더함, 하나 지움, 하나 바꿈, 키로 하나 쳐서 하나 지움
+  const oneCharOff = [
+    ["one_char_added", `${ME}a`],
+    ["one_char_removed", ME.slice(0, -1)],
+    ["one_char_replaced", `${ME.slice(0, -1)}꽃`],
+  ] as const;
+  for (const [id, typed] of oneCharOff) {
+    test(`button_appears_when_${id}`, async ({ page }) => {
+      await openProfileEdit(page);
+      await nicknameField(page).fill(typed);
+      await expectNicknameButtonShown(page);
+    });
+  }
+
+  test("typing_one_key_shows_the_button_and_deleting_it_hides_the_button", async ({
+    page,
+  }) => {
+    await openProfileEdit(page);
+    await nicknameField(page).focus();
+    await page.keyboard.press("End");
+    await page.keyboard.type("a");
+    await expect(nicknameField(page)).toHaveValue(`${ME}a`);
+    await expectNicknameButtonShown(page);
+    await page.keyboard.press("Backspace");
+    await expect(nicknameField(page)).toHaveValue(ME);
+    await expect(nicknameButton(page)).toHaveCount(0);
+  });
+
+  const formOnlyShown = [
+    ["case_only", "gini", "Gini"],
+    ["spacing_only", "지니", "지 니"],
+  ] as const;
+  for (const [id, now, typed] of formOnlyShown) {
+    test(`${id}_difference_shows_the_button_and_the_same_value_hides_it`, async ({
+      page,
+    }) => {
+      await openProfileEdit(page, { nickname: now });
+      await expect(nicknameButton(page)).toHaveCount(0);
+      await nicknameField(page).fill(typed);
+      await expectNicknameButtonShown(page);
+      await nicknameField(page).fill(now);
+      await expect(nicknameButton(page)).toHaveCount(0);
+    });
+  }
+
+  test("button_appearing_is_not_announced_in_a_live_region", async ({
+    page,
+  }) => {
+    await openProfileEdit(page);
+    await nicknameField(page).fill("보리");
+    await expectNicknameButtonShown(page);
+    const live = page.locator(
+      '[aria-live="polite"], [aria-live="assertive"], [role="status"], [role="alert"]',
+    );
+    await expect(live.filter({ hasText: COPY.nicknameButton })).toHaveCount(0);
+  });
+
+  test("tab_from_the_field_goes_to_the_nickname_button", async ({ page }) => {
+    await openProfileEdit(page);
+    await nicknameField(page).fill("보리");
+    await expectNicknameButtonShown(page);
+    await nicknameField(page).focus();
+    await page.keyboard.press("Tab");
+    await expect(nicknameButton(page)).toBeFocused();
+  });
+
+  // 되돌려 적어 버튼이 없어져도 칸 아래 오류·제안 칩은 그것 때문에 바뀌지 않는다(그 줄의 규칙대로).
+  // 그 줄의 규칙(적으면 오류가 지워지는지)은 이 테스트가 정하지 않는다: 다른 값을 적었을 때와 같은지만 본다.
+  test("going_back_to_the_current_nickname_after_a_taken_error_hides_the_button_but_keeps_the_error_and_chips_as_another_edit_would", async ({
+    page,
+  }) => {
+    await openProfileEdit(page);
+    await sendNickname(page, "눈오리");
+    await expect(alertWith(page)).toHaveText(exactly(COPY.taken));
+    await expect(suggestionGroup(page).getByRole("button")).not.toHaveCount(0);
+    await nicknameField(page).fill("눈오리2");
+    await expectNicknameButtonShown(page);
+    const afterOtherEdit = await errorAndChips(page);
+    await nicknameField(page).fill(ME);
+    await expect(nicknameButton(page)).toHaveCount(0);
+    expect(await errorAndChips(page)).toEqual(afterOtherEdit);
+  });
+
+  test("going_back_to_the_current_nickname_after_a_blank_error_hides_the_button_but_keeps_the_error_as_another_edit_would", async ({
+    page,
+  }) => {
+    await openProfileEdit(page);
+    await nicknameField(page).fill("");
+    await nicknameButton(page).click();
+    await expect(alertWith(page)).toHaveText(exactly(COPY.empty));
+    await nicknameField(page).fill("보리");
+    await expectNicknameButtonShown(page);
+    const afterOtherEdit = await errorAndChips(page);
+    await nicknameField(page).fill(ME);
+    await expect(nicknameButton(page)).toHaveCount(0);
+    expect(await errorAndChips(page)).toEqual(afterOtherEdit);
   });
 
   const formOnly = [
@@ -82,13 +205,13 @@ test.describe("nickname field", () => {
     ["spacing_only", "지니", "지 니"],
   ] as const;
   for (const [id, now, typed] of formOnly) {
-    test(`${id}_change_turns_the_button_on_and_uses_the_ticket`, async ({
+    test(`${id}_change_shows_the_button_and_uses_the_ticket`, async ({
       page,
     }) => {
       const api = await openProfileEdit(page, { nickname: now });
       await expectNicknameOpen(page, now);
       await nicknameField(page).fill(typed);
-      await expect(nicknameButton(page)).toBeEnabled();
+      await expectNicknameButtonShown(page);
       await sendNickname(page, typed);
       await expect(statusWith(page, COPY.toastNicknameChanged)).toBeVisible();
       expect(api.sentNicknames()).toEqual([typed]);
@@ -110,11 +233,13 @@ test.describe("nickname field", () => {
     ["ideographic_space_only", "　"],
   ] as const;
   for (const [id, value] of blanks) {
-    test(`blank_field_${id}_shows_the_error_under_the_field_without_a_sheet_or_request`, async ({
+    // 12-17 #542: 빈 칸도 지금 닉네임과 다르므로 버튼이 보인다(띄어쓰기만 있어도 같다)
+    test(`blank_field_${id}_shows_the_button_and_pressing_it_shows_the_error_under_the_field_without_a_sheet_or_request`, async ({
       page,
     }) => {
       const api = await openProfileEdit(page);
       await nicknameField(page).fill(value);
+      await expectNicknameButtonShown(page);
       await nicknameButton(page).click();
       await expect(alertWith(page)).toHaveText(exactly(COPY.empty));
       await expect(sheet(page)).toHaveCount(0);

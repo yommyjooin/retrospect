@@ -475,7 +475,7 @@
 			<section class="block" aria-labelledby="info-h">
 				<div class="bh">
 					<h2 class="label" id="info-h">{m.info}</h2>
-					{#if s.closed}<span class="tag">{m.closedTag}</span>{/if}
+					{#if s.closed}<span class="status-chip">{m.closedTag}</span>{/if}
 				</div>
 				<div class="rows">
 					{@render row(m.rowTitle, s.title, rules.title, () => open({ kind: 'title' }))}
@@ -781,13 +781,6 @@
 	.label {
 		font: var(--t-label);
 		color: var(--tx);
-	}
-	.tag {
-		padding: 2px 8px;
-		border: 1.5px solid var(--ink);
-		border-radius: 999px;
-		font: var(--t-meta-strong);
-		color: var(--ink);
 	}
 	.rows {
 		display: flex;

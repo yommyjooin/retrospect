@@ -2,6 +2,7 @@
 @import './tokens.css';
 @import './fonts.css';
 @import './button.css';
+@import './chip.css';
 
 /* 오류 글색(system.md 9-4, #243). 값은 tokens.css의 --err-on-bg.
    종이 위는 --err, 테마 바탕(fir·night) 위는 밝은 --err-on-bg. */
