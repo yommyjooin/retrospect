@@ -25,4 +25,11 @@
 - **QA 1차(504fa58)**: 통과. 수동 뮤테이션 5개 중 4개 잡힘. preload hover 변형은 살아남았지만 동작이 같다(`/i/[code]`에 load가 없음). 권고 3개는 후속 이슈 #556(needs-triage).
 - **자리 변경(12-17 대표, 원문 "마당 보기를 \"12월 24일의 열려요\" 와 같은 줄의 맨 오른쪽에 배치")**: 1차 QA 뒤에 왔다. designer가 시안 3차 절을 고쳤다(옛 자리는 취소선). test-designer가 자리 테스트를 바꾸고 두 줄 이름 테스트를 더했다(74f5b73). frontend-dev가 링크를 꼬리표·공개일 줄 맨 오른쪽으로 옮겼다(9fd4319). diary 폴더 chromium-390 240 통과. features.json 단계 문장도 고쳤다.
 - **QA 2차(fd9610a, 자리 변경분)**: 통과. 뮤테이션 4개 중 3개 잡힘. `margin-left: auto`만 빼는 변형은 390 한 줄에서 동작이 같아 살아남았다. 권고 둘(줄바꿈 때 오른쪽 끝, 탭 순서 테스트)은 #556 댓글. features.json diary `passes: true`.
-- **다음 시작점**: 초안 PR(Closes #544)을 연다. 머지는 대표 승인 뒤. 대표 답(Q11-544a·b·c)이 B로 오면 새 작업.
+- **PR #559**: 초안으로 열고 ready로 바꿔 CI가 모두 통과했다. 대표 답이 와서 다시 초안으로 돌렸다.
+- **2차: 대표 답(12-17, 원문)** Q11-544c "다이어리에서 연 마당이면 뒤로가기처럼 다이어리로 가야하는게 아닌가...??" → B. Q11-544a "둔다. 함께 한 시즌만 보이니까 마당도 갈 수 있는거지?" → B. Q11-544b "링크오류" → A.
+  - planner: flows 11 "마당 ← (12-17 #544)", "남의 아지트에서 마당으로 가는 길", 2절·14절 C-544c 풀림(6dcb17e). designer: `azit-room-1216.md` 8차(머리 아래 새 줄 맨 오른쪽, 3e1fb0d). content-writer: ← 이름 "다이어리 시즌으로", "{닉네임}의 아지트 시즌으로".
+  - test-designer(e6ff595): `diary/yard-back.e2e.ts` 13, `azit-visit/yard-link.e2e.ts` 23. PM이 CI 목록에 둘을 넣었다.
+  - frontend-dev(98d7814): `goto(..., { state: { yardFrom } })`로 연 곳을 기록한다. 마당 ←는 `history.go(-n)`으로 연 곳에 돌아간다(SvelteKit 내부 `historyIndex`를 읽는다. 못 읽으면 "시즌 목록으로"). 새로 고침 뒤에는 기록을 쓰지 않는다(가정 확인됨). 돌아오면 다이어리·남의 아지트가 다시 부른다. 남의 아지트는 화면 스냅숏(`return-snapshot.ts`, 한 번 쓰고 비움, 계정이 다르면 안 씀)으로 먼저 그려 스크롤 자리를 지킨다.
+  - 검사: check·lint 통과, vitest 940, e2e chromium-390(diary·azit-visit·azit-hanmadi·azit-tab·flow-02·flow-04·writer-inert) 778 통과·4 건너뜀.
+  - 알려진 한계: 마당 A → 다른 마당 B → 뒤로 A의 시트 기록에 서면 A의 ←가 "시즌 목록으로". 분기표 밖의 드문 경우.
+- **다음 시작점**: 2차분(6dcb17e..) QA 결과를 이 파일에 보탠다. 통과면 PR #559를 ready로.
