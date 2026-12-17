@@ -509,7 +509,7 @@
 	}
 
 	function openManage() {
-		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }));
+		if (season) void goto(resolve('/i/[code]/manage', { code: season.code }), { state: { manageFromYard: true } });
 	}
 
 	function closeBubble(kind: 'invite' | 'hint') {

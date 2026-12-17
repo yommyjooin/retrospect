@@ -12,6 +12,7 @@ declare global {
 		 * confirm: 글쓰기 위 나만 보기 확인 시트(#168) 또는 고치기에서 나갈 때 확인 시트('discard', #479, 기록 하나), 불러온 고치기에서 보내기 전 바꿔 남기기 확인 시트('replace', #458), 임시 저장된 글 지우기 확인 시트('deleteTemp', #458).
 		 * reveal: 공개일 연출 다시 보기(#282). 읽기 시트 위에 쌓인다(뒤로 가기 = 읽기 시트). 들어올 때 처음 보는 연출은 기록을 쌓지 않고, 처음 남긴 직후 연출은 reveal 하나만 쌓는다(sheet 없음, #411).
 		 * yardFrom: 다이어리·남의 아지트 시즌 안 화면의 "마당 보기"로 연 마당의 들어온 곳(#544). 마당 ←가 그곳으로 돌아간다. 문서를 새로 불러오면 쓰지 않는다(features/yard entry.ts).
+		 * manageFromYard: 마당이 연 시즌 관리 기록(#544). 관리 ←·닫기 뒤가 이 표시가 있을 때만 history.back()으로 마당 기록에 돌아간다(없으면 마당 주소로 goto). 새로 고침·주소로 연 관리에는 없다.
 		 * flip: 공개 후 넘겨보기(#201 ②). person: target = 닉네임, question: target = 질문 id + start = 처음 보일 답 id, mixed: 한 통씩 넘겨 읽기.
 		 */
 		interface PageState {
@@ -22,6 +23,7 @@ declare global {
 			confirm?: 'private' | 'discard' | 'replace' | 'deleteTemp';
 			reveal?: true;
 			yardFrom?: { kind: 'diary' } | { kind: 'azit'; nickname: string };
+			manageFromYard?: true;
 			flip?: { mode: 'person' | 'question' | 'mixed'; target: string; start?: string };
 		}
 	}
