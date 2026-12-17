@@ -12,7 +12,7 @@
 ## 범위
 
 - 다루는 것: 계정 닉네임 정하기·보기, 얼굴 바꾸기(#487), 초대 코드로 답 작성, 내 답 수정·삭제, 나만 보기·다시 남기기, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한, 공개일 연출 본 기록, 마지막 보이는 답 지키기(공개 전후, 12-15 #420)·혼자 시즌의 나만 보기 거절·지운 시즌(#176).
-- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·시즌 지우기·질문 보관·지우기 엔드포인트(seasons 계약 "시즌 관리", #280. 이 계약은 그 상태가 답에 주는 효과만 정한다: 아래 "닫힌 시즌·보관한 질문"), 다이어리(내 답 전부 조회, `contracts/diary.md` #281).
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·시즌 지우기·질문 보관·지우기 엔드포인트(seasons 계약 "시즌 관리", #280. 이 계약은 그 상태가 답에 주는 효과만 정한다: 아래 "닫힌 시즌·보관한 질문"), 다이어리(내 답 전부 조회, `contracts/diary.md` #281), 아지트 조회(`contracts/azits.md` #501. 이 계약은 답 목록의 `author_nickname` 거르기만 정한다).
 
 ## 실행 환경
 
@@ -327,8 +327,8 @@
 시즌의 답을 페이지로 나눠 준다(#44). 예전 트리 조회(`/tree`)의 `answers` 규칙을 그대로 옮겼다.
 
 - 인증(401), `code`(404)는 시즌 요약과 같다.
-- 요청 쿼리: `question_id`(선택, 이 시즌의 질문 하나만), `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택).
-- 검사 순서: `401` → `404` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → `question_id`가 UUID가 아니거나(빈 값 포함), 같은 이름이 여러 번이거나, 이 시즌의 질문이 아니면 `400 invalid_question`. 이 검사들은 볼 수 있는 계정인지와 상관없이 먼저 한다.
+- 요청 쿼리: `question_id`(선택, 이 시즌의 질문 하나만), `author_nickname`(선택, #501, 한 사람의 답만), `limit`(선택, 기본 `50`, `1`–`100`), `cursor`(선택).
+- 검사 순서: `401` → `404` → `limit` `400 invalid_limit` → `cursor` `400 invalid_cursor` → `question_id`가 UUID가 아니거나(빈 값 포함), 같은 이름이 여러 번이거나, 이 시즌의 질문이 아니면 `400 invalid_question` → (#501) `author_nickname`이 여러 번 오거나 조회 키(`app.core.nickname.nickname_lookup_key`, `contracts/azits.md` "공개 이름")가 `None`이면(빈 값 포함) `400 invalid_nickname`. 이 검사들은 볼 수 있는 계정인지와 상관없이 먼저 한다.
 - 성공: `200 {"answers": [AnswerItem, ...], "next_cursor": str | null}`
   - 주는 답은 `answer_list_scope`(위 "판정 규칙")가 정한 범위의 답이다(`question_id`가 있으면 그 질문의 답만). `created_at` 오름차순, 같으면 `id` 문자열 오름차순. 한 번에 최대 `limit`개. `next_cursor`도 그 범위의 답만으로 정한다(남은 것이 범위 밖의 답뿐이면 `null`).
   - 볼 수 있는 계정이 아니면 보는 계정의 답만 준다(`"mine"`, #176). 답이 없는 계정에게는 `{"answers": [], "next_cursor": null}`이다(공개 전후 모두). 나만 보는 답만 있는 계정은 공개 전후 자기 답(나만 보는 답)만 받는다(Q0-169f "내 답은 그대로", 12-15 #420).
@@ -337,13 +337,18 @@
   - 고정된 시즌(#173, `contracts/reveal-job.md`)은 공개다(`answer_list_scope`의 `revealed`가 참). 목록은 잠금 없이 읽은 `roster_fixed_at`도 쓸 수 있다(공개 전으로 잘못 보는 쪽은 덜 보여 줄 뿐이다).
   - 공개 전·공개 판단(#172, seasons 계약 `PUT /seasons/{season_id}/reveal-at`): 잠금 없이 읽은 `reveal_at`으로 공개 전이면 그대로 공개 전이다(바꾼 공개일은 늘 지금 + 1시간 이후라 이 판단이 뒤집히지 않는다). 공개로 보이면 그 시즌의 공개일 바꾸기와 같은 잠금 아래에서 `reveal_at`·열람 범위·주인을 다시 읽어 다시 판단한다(공개 전으로 돌아갔으면 공개 전, `private`이고 주인이 아니면 `404`). 공개 직전 목록 요청이 잠금을 잡지 않아 공개일 바꾸기를 막지 않는다(db-reviewer 12-07: 늘 잠그면 공개일 부하에서 바꾸기가 `statement_timeout`에 걸린다). 판정: 공개 직전에 받아들여진 공개일 바꾸기가 커밋되기를 기다리는 동안 들어온 목록 요청은 새 `reveal_at`으로 판단한다(바꾼 값이 아직 공개 전이면 남의 답 본문을 주지 않는다).
   - `is_mine`은 `Answer.user_id`가 보는 계정이면 `true`.
+  - (#501) `author_nickname` 거르기: 범위(`answer_list_scope`)를 먼저 정하고, 그 범위 **안에서** `nickname_key`가 조회 키와 같은 계정의 답만 남긴다. 판정: 같은 DB 상태·같은 `clock()`·같은 다른 쿼리에서 거른 응답의 답 목록(끝까지 이어 받은 것)은, 거르지 않은 응답의 답 목록 중 `nickname_key_of(author_nickname)`이 조회 키와 같은 답만 같은 순서로 남긴 것과 같다.
+  - (#501) 조회 키와 같은 계정이 없거나 그 계정의 답이 범위에 없으면 `200 {"answers": [], "next_cursor": null}`이다(`404`가 아니다). 그래서 응답으로 모르는 닉네임과 답이 없는 사람을 구별할 수 없다.
+  - (#501) 거르기는 아지트 공개 설정(`contracts/azits.md`)을 보지 않는다. 그 시즌 마당에서 이미 읽을 수 있는 답만 나온다.
+  - (#501) `next_cursor`와 `limit`은 거른 뒤의 답으로 정한다. 거른 범위에 남은 답이 없으면 `next_cursor`는 `null`이다.
 - 새지 않는 것(판정 기준): 아래 세 경우, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 해당 답 본문과 본문에서 파생된 값(길이, 해시, 일부분)이 없다.
   1. 공개 전 요청(보는 계정이 시즌 주인이거나 참여자여도): 보는 계정이 아닌 사람의 답 본문.
   2. 볼 수 있는 계정이 아닌 요청(공개 뒤여도): 보는 계정이 아닌 사람의 답 본문.
   3. 어느 요청이든(#76 3덩어리): 보는 계정이 아닌 사람의 나만 보는 답 본문.
 - 공개 전 요청의 응답에는 다른 계정의 답 `id`, 닉네임, `created_at`이 나오지 않는다(`next_cursor` 포함). 어느 요청의 응답에도 다른 계정의 나만 보는 답의 `id`, `created_at`이 나오지 않는다(`next_cursor` 포함).
 - 볼 수 있는 계정이 아니면 응답에 다른 계정의 닉네임이 나오지 않고, 이 요청에서 실행된 모든 SELECT를 같은 파라미터로 다시 실행했을 때 결과 행 어디에도 다른 계정의 `nickname`·`nickname_key`·`icon_key`가 없고, 한 행에 다른 계정의 아이콘 9개 값이 모두 함께 나오지 않는다(아이콘 값은 작은 정수라 하나만으로는 판정하지 않는다).
-- 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다.
+- 쿼리 수: 6개 이하("쿼리 수"). 답 수와 상관없다. `author_nickname`이 있어도 같다(#501).
+- (#501) 새지 않는 것(위 세 경우)과 공개 전 응답 규칙은 `author_nickname`이 있어도 같다. `author_nickname`에 어느 닉네임을 넣어도 범위 밖의 답(공개 전 남의 답, 남의 나만 보는 답, 볼 수 있는 계정이 아닌 요청의 남의 답)은 응답과 SQL 결과 행에 나오지 않는다.
 
 ### 페이지 나누기 (공통, #44)
 
@@ -352,7 +357,7 @@
 - `limit`: 쿼리 문자열이 ASCII 숫자만으로 된 10진 정수이고 범위 안이어야 한다. 앞자리 0은 괜찮다(`05` = 5). 없으면 기본값. 빈 문자열, 부호(`+`, `-`), 공백, 소수점, 범위 밖 → `400 invalid_limit`. 같은 이름이 여러 번 오면 `400 invalid_limit`.
 - `cursor`: 불투명한 문자열이다. 클라이언트는 받은 `next_cursor`를 그대로 돌려보낼 뿐 해석하지 않는다. 서버가 위치로 해석할 수 없는 값(깨진 값, 빈 문자열, 길이 1–200 밖, 같은 이름이 여러 번)이면 `400 invalid_cursor`. 커서는 서명하지 않는다: 손으로 고쳤더라도 위치로 해석되면 그 위치 다음부터 준다(위치만 담으므로 남의 항목이 나오지 않는다). 다른 엔드포인트가 준 커서도 해석되면 같은 규칙이다.
 - `next_cursor`: 이번 페이지 뒤에 정렬 순서상 남은 항목이 있으면 문자열, 없으면 `null`. 마지막 페이지가 정확히 `limit`개로 끝나면 `null`이어야 한다(빈 다음 페이지를 만들지 않는다).
-- 커서는 "정렬 순서에서 이 항목 다음"이라는 위치만 담는다. 계정·시즌·필터를 담지 않는다. 다른 계정·다른 시즌·다른 `question_id`와 함께 보낸 커서는 그 요청의 목록에서 같은 위치 다음부터 준다(남의 항목이 나오지 않는다).
+- 커서는 "정렬 순서에서 이 항목 다음"이라는 위치만 담는다. 계정·시즌·필터를 담지 않는다. 다른 계정·다른 시즌·다른 `question_id`·다른 `author_nickname`(#501)과 함께 보낸 커서는 그 요청의 목록에서 같은 위치 다음부터 준다(남의 항목이 나오지 않는다).
 - 이어 받는 사이에 항목이 생기거나 지워져도: 이미 받은 항목이 다시 오지 않는다. 첫 요청부터 끝까지 있었던 항목은 빠지지 않는다. 지워진 항목은 그 뒤 페이지에 나오지 않는다.
 - 커서에 들어 있는 항목이 그사이 지워져도 커서는 유효하다(같은 위치 다음부터).
 - 응답 본문·`next_cursor`에 계정 id, 번호, 답 본문이 들어가지 않는다.
@@ -361,7 +366,7 @@
 
 - 셈: 요청 하나를 처리하는 동안 `sqlalchemy.engine.Engine` 클래스에 건 `before_cursor_execute` 이벤트가 불린 횟수.
 - 상한은 그 엔드포인트가 성공(2xx)하는 요청에 적용한다. 데이터 수(시즌·질문·답·참여자 수)와 상관없다.
-- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5, `GET /me/diary` 4(`contracts/diary.md`). 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
+- 상한: `GET /seasons` 4, `GET /invites/{code}/summary` 8(#76 3덩어리에서 7 → 8, `viewer.reveal_seen`), `GET /invites/{code}/answers` 6, `POST /invites/{code}/answers` 9, `POST /invites/{code}/reveal-seen` 7, `POST /me/icon-candidates` 5, `POST /me/profile` 7, `GET /me/profile` 3, `PUT /me/nickname` 8(답 수와 상관없음), `POST /me/nickname-suggestions` 5, `GET /me/diary` 4(`contracts/diary.md`), `GET /me/azit` 3·`GET /azits/{nickname}` 5(`contracts/azits.md`, #501). 혼자 시즌 주인의 `/invites/{code}/*` 요청도 같은 상한이다(#172).
 
 ### `POST /invites/{code}/answers`
 
@@ -445,6 +450,8 @@
 
 - (#76 3덩어리) 새 공개 이름: 모듈 `app.features.answers.rules`와 그 함수 6개(위 "판정 규칙", 시그니처·동작을 테스트한다). 모델 `app.db.models.RevealSeen`, `Answer.is_private` 열. `AnswerView.is_private: bool`. 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `app.features.answers.service.update_answer`(PATCH, 시그니처 변경), `app.features.answers.service.record_reveal_seen`. `read_summary`·`list_answer_page`·`create_answer`·`delete_answer`는 판정을 `rules`에 묻도록 바뀐다(이름 그대로).
 - (#176) 새 공개 이름: `rules.is_participant`, `rules.private_change_problem`, `rules.hide_problem`(위 "판정 규칙", 시그니처·동작을 테스트한다. 12-15 #420에서 `is_participant`·`hide_problem`의 인자가 바뀌었다. `answer_list_scope`의 반환 값에서 `"none"`이 빠졌다). 모델 열 `Season.deleted_at`(seasons 계약). 서비스 진입점(동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다): `update_answer`·`delete_answer`(시그니처에 `now` 추가, 거절 결과를 돌려줌), `find_my_answer`가 돌려주는 값(시즌 사실·같은 시즌의 다른 보이는 답 수 추가).
+
+- (#501) 새 공개 이름: `app.features.answers.can_view_season_clause`, `app.core.nickname`의 세 함수(`contracts/azits.md` "공개 이름"). `nickname_key_of`의 정의가 `app.core.nickname`으로 옮겨 가고 `app.features.accounts.nickname_key_of`는 같은 객체를 다시 내보낸다. `list_answer_page`의 시그니처에 거르기 값이 더해진다(동작은 HTTP 규칙으로만 정한다).
 
 - (#353) 새 공개 이름: 오류 코드 `question_archived`, `question_deleted`(`PATCH /answers/{answer_id}` ⑤a). 새 함수·모듈은 없다. 서비스 진입점 `find_my_answer`가 돌려주는 값에 질문 상태(`question_state`)가 더해진다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
 - (#487) 새 공개 이름: `app.db.models.IconHold`(`icon_holds` 표), 열 `User.icon_change_tickets`, 오류 코드 `icon_change_unavailable`, 서비스 진입점 `app.features.accounts.service.change_icon(...)`(`PUT /me/icon`). 시그니처·동작이 바뀌는 것: `get_profile`(`icon_changeable`), `icon_candidates`·`create_profile`(잡아 둔 아이콘을 뺀다·막는다). 동작은 위 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.

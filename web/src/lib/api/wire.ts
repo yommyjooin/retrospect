@@ -16,6 +16,13 @@ export type AnswerResultWire = S['AnswerResult'];
 /** GET /me/diary 응답(계약 diary.md, #281) */
 export type DiaryPageWire = S['DiaryPage'];
 export type DiarySeasonWire = S['DiarySeason'];
+/** GET /azits/{nickname}(남의 아지트, 계약 azits.md #501): 방 주인·받은 기념품·함께한 시즌 한 페이지 */
+export type AzitWire = S['Azit'];
+export type JointSeasonWire = S['JointSeason'];
+export type KeepsakeWire = S['Keepsake'];
+/** GET /me/azit(내 아지트): 받은 기념품과 곧 올 기념품 */
+export type MyAzitWire = S['MyAzit'];
+export type MyKeepsakeWire = S['MyKeepsake'];
 export type DiaryAnswerWire = S['DiaryAnswer'];
 /** PATCH /answers/{answer_id} 요청 본문 {"body"?, "is_private"?}(계약 answers #76 3덩어리, #181) */
 export type AnswerPatchWire = NonNullable<

@@ -3,11 +3,13 @@
 ## 닉네임 (docs/architecture/contracts/answers.md "닉네임 규칙", "막는 이름", "`GET /me/nickname`",
 "`PUT /me/nickname`")
 
-- 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리(`_clean_nickname`):
-  NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 제거 → 연속 U+0020을 하나로. 정리한 값이 1~20자이고,
-  금지 글자(`_is_forbidden_nickname_char`)가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가 하나 이상이고,
-  키가 빈 문자열이 아니고, 막는 이름이 아니어야 한다. 겹침은 `nickname_key_of`(정리한 값의
-  `str.lower()`에서 U+200D·U+FE0E·U+FE0F와 U+0020을 지운 값, #76 2b)로 판단한다.
+- 닉네임 규칙은 RFC 8266 Nickname 프로필을 따른다(계약 "닉네임 규칙"). 정리·글자 규칙·비교 키는
+  `app.core.nickname`에 있다(#501, 답 목록 거르기와 아지트 조회가 같이 쓴다).
+  정리(`clean_nickname`)한 값이 1~20자이고, 금지 글자가 없고, 보이는 글자(`L*`·`N*`·`P*`·`S*`)가
+  하나 이상이고, 키가 빈 문자열이 아니어야 한다. 여기서는 막는 이름이 아니어야 한다는 규칙을
+  더한다. 겹침은
+  `nickname_key_of`(정리한 값의 `str.lower()`에서 U+200D·U+FE0E·U+FE0F와 U+0020을 지운 값,
+  #76 2b)로 판단한다.
 - 미할당 글자(`Cn`)·NFKC·`lower()`는 파이썬 `unicodedata`(3.12 = Unicode 15.0.0)를 따른다.
 - 키는 파이썬에서만 계산한다. DB의 `lower()`는 정렬 규칙(locale)과 서버 버전에 따라 달라질 수 있어
   키를 DB CHECK로 묶지 않는다. 마이그레이션 0006·0010은 이 규칙의 고정 사본을 따로 가진다(이 모듈을
@@ -133,10 +135,8 @@ from __future__ import annotations
 
 import functools
 import hmac
-import re
 import secrets
 import tomllib
-import unicodedata
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -168,6 +168,7 @@ from sqlalchemy.orm import InstrumentedAttribute, aliased
 from app.core.clock import require_aware, seconds_until
 from app.core.limits import Limited
 from app.core.locks import RETI, RETN, advisory_xact_lock, advisory_xact_locks, hashed_lock_key
+from app.core.nickname import clean_nickname, nickname_key_of, nickname_lookup_key
 from app.db.models import (
     OTP_PURPOSE_ACCOUNT_DELETE,
     Answer,
@@ -188,43 +189,6 @@ from app.features.auth import Accepted, Issued, Rejected, check_code, request_ot
 from app.security.keys import PhoneCrypto
 
 # ---------------------------------------------------------------- 닉네임
-
-_NICKNAME_MAX: Final = 20
-
-_ZWJ: Final = "\u200d"
-_VS15: Final = "\ufe0e"
-_VS16: Final = "\ufe0f"
-# 저장 값에는 남고 금지도 아니지만 비교 키에서는 지우는 글자.
-_KEY_REMOVED: Final = frozenset({_ZWJ, _VS15, _VS16})
-# 비교 키에서 지우는 글자 전부: 위 3개와 U+0020(#76 2b, 띄어쓰기는 비교에서 뺀다).
-_KEY_DROPPED: Final = _KEY_REMOVED | {" "}
-# `Cs`(짝 없는 서로게이트)·`Cn`(미할당)도 여기서 막는다. U+0000은 `Cc`다.
-_FORBIDDEN_CATEGORIES: Final = frozenset({"Cc", "Cf", "Co", "Cs", "Cn", "Zl", "Zp"})
-# 계약의 Default_Ignorable_Code_Point 고정 목록(양 끝 포함). 한글 채움 문자 4개도 여기 들어 있다.
-_DEFAULT_IGNORABLE_RANGES: Final[tuple[tuple[int, int], ...]] = (
-    (0x00AD, 0x00AD),
-    (0x034F, 0x034F),
-    (0x061C, 0x061C),
-    (0x115F, 0x1160),
-    (0x17B4, 0x17B5),
-    (0x180B, 0x180F),
-    (0x200B, 0x200F),
-    (0x202A, 0x202E),
-    (0x2060, 0x206F),
-    (0x3164, 0x3164),
-    (0xFE00, 0xFE0F),
-    (0xFEFF, 0xFEFF),
-    (0xFFA0, 0xFFA0),
-    (0xFFF0, 0xFFF8),
-    (0x1BCA0, 0x1BCA3),
-    (0x1D173, 0x1D17A),
-    (0xE0000, 0xE0FFF),
-)
-_BRAILLE_BLANK: Final = "\u2800"
-# 보이는 글자: 일반 범주의 첫 글자가 L, N, P, S.
-_VISIBLE_CATEGORY_GROUPS: Final = frozenset("LNPS")
-
-_SPACE_RUN: Final = re.compile(" {2,}")
 
 
 @dataclass(frozen=True)
@@ -270,7 +234,7 @@ class _Words:
 
 
 def _word_key(word: str) -> str:
-    return nickname_key_of(_clean_nickname(word))
+    return nickname_key_of(clean_nickname(word))
 
 
 def _load_words(source: Traversable) -> _Words:
@@ -351,67 +315,15 @@ def _is_blocked(key: str, words: _Words) -> bool:
 # ---------------------------------------------------------------- 규칙
 
 
-def _clean_nickname(value: str) -> str:
-    """정리: ① NFKC ② `Zs`를 모두 U+0020으로 ③ 앞뒤 U+0020 제거 ④ 연속 U+0020을 하나로.
-
-    U+0020만 지운다. 탭·줄바꿈 같은 다른 보이지 않는 글자는 남겨 금지 글자 검사가 막게 한다.
-    """
-    value = unicodedata.normalize("NFKC", value)
-    value = "".join(" " if unicodedata.category(c) == "Zs" else c for c in value)
-    return _SPACE_RUN.sub(" ", value.strip(" "))
-
-
-def _is_noncharacter(c: str) -> bool:
-    """U+FDD0~U+FDEF와 모든 평면의 마지막 두 글자(U+xxFFFE, U+xxFFFF)."""
-    o = ord(c)
-    return 0xFDD0 <= o <= 0xFDEF or o & 0xFFFE == 0xFFFE
-
-
-def _is_default_ignorable(c: str) -> bool:
-    o = ord(c)
-    return any(lo <= o <= hi for lo, hi in _DEFAULT_IGNORABLE_RANGES)
-
-
-def _is_forbidden_nickname_char(c: str) -> bool:
-    """금지 글자 한 글자 판정. "키에서 지우는 글자" 3개는 허용한다."""
-    if c in _KEY_REMOVED:
-        return False
-    return (
-        unicodedata.category(c) in _FORBIDDEN_CATEGORIES
-        or _is_default_ignorable(c)
-        or _is_noncharacter(c)
-        or c == _BRAILLE_BLANK
-    )
-
-
-def _has_forbidden_nickname_chars(value: str) -> bool:
-    return any(_is_forbidden_nickname_char(c) for c in value)
-
-
-def _has_visible_char(value: str) -> bool:
-    """일반 범주가 `L*`·`N*`·`P*`·`S*`인 글자가 하나 이상이면 True."""
-    return any(unicodedata.category(c)[0] in _VISIBLE_CATEGORY_GROUPS for c in value)
-
-
-def nickname_key_of(nickname: str) -> str:
-    """비교 키: 정리한 값에 `str.lower()`, 그다음 "키에서 지우는 글자"와 U+0020을 모두 지운 값."""
-    return "".join(c for c in nickname.lower() if c not in _KEY_DROPPED)
-
-
 def _nickname_problem(nickname: str) -> str | None:
     """정리한 값으로 저장할 수 없는 이유. 저장할 수 있으면 None.
 
+    글자 규칙은 `app.core.nickname`이 판단한다(`"format"`). 막는 이름(`"blocked"`)은 여기서만 본다.
     이유는 고정된 짧은 말이고 닉네임 글자나 걸린 낱말을 담지 않는다(로그에 남지 않게).
     """
-    if not 1 <= len(nickname) <= _NICKNAME_MAX:
-        return "length"
-    if _has_forbidden_nickname_chars(nickname):
-        return "forbidden_char"
-    if not _has_visible_char(nickname):
-        return "no_visible_char"
-    key = nickname_key_of(nickname)
-    if not key:
-        return "empty_key"
+    key = nickname_lookup_key(nickname)
+    if key is None:
+        return "format"
     if _is_blocked(key, _words()):
         return "blocked"
     return None
@@ -421,7 +333,7 @@ def parse_nickname(raw: object) -> str | None:
     """문자열이고, 정리한 값을 저장할 수 있으면(`_nickname_problem`이 None) 그 값. 아니면 None."""
     if not isinstance(raw, str):
         return None
-    value = _clean_nickname(raw)
+    value = clean_nickname(raw)
     return None if _nickname_problem(value) is not None else value
 
 

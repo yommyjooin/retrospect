@@ -11,6 +11,7 @@ server/app/
   core/                # 기능을 모르는 공통 부품 (server-foundation "`app.core`")
     locks.py           # advisory lock: 네임스페이스, advisory_xact_lock, hashed_lock_key
     clock.py, limits.py, text.py   # 시계, Limited, 입력 글자 검사
+    nickname.py        # 닉네임 글자 규칙: 정리, 비교 키, 조회 키 (#501)
     http.py            # 오류 응답, 트랜잭션, 본문 읽기, log_failure, 페이지 나누기
     openapi.py         # 문서 도우미
   api/common.py, services/answers.py   # 계약 경로용 다시 내보내기만. 새 코드는 import하지 않는다
@@ -19,6 +20,7 @@ server/app/
     seasons/           # contracts/seasons.md
     answers/           # contracts/answers.md
     accounts/          # 닉네임, 계정 삭제
+    azits/             # 아지트 조회·기념품 셈 (contracts/azits.md, #501)
       __init__.py      # 이 기능의 공개 이름만 내보낸다
       api.py           # 라우터
       service.py       # 쿼리, 잠금, 규칙 적용
@@ -28,7 +30,7 @@ server/app/
 
 - 코어(`app/core/`와 기반 모듈)는 기능을 import하지 않는다. 두 기능 이상이 쓰는 부품은 코어에 둔다(한 기능 안에 두고 다른 기능이 빌려 쓰지 않는다).
 - 기능끼리는 상대 기능의 `__init__.py`가 내보낸 이름만 쓴다. 내부 모듈(`api.py`, `service.py`)은 같은 기능 안에서만 import한다. 다른 기능의 API 파일을 직접 import하지 않는다.
-- 기능 사이 방향은 한쪽이다: accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
+- 기능 사이 방향은 한쪽이다: azits → accounts → answers → seasons → auth. 거꾸로 필요한 값은 `app.main`이 주입한다(예: `SeasonDeps.people_count`).
 - 위 규칙은 CI의 `import-linter`(`uv run lint-imports`, 설정은 `server/pyproject.toml` `[tool.importlinter]`)가 검사한다.
 - 판정 규칙(누가, 언제, 무엇을 보고 쓸 수 있나)은 `rules.py`의 순수 함수로 둔다. 인자는 이미 읽은 값과 `now`뿐이다. DB, 세션, 시계 호출, HTTP 객체를 쓰지 않는다. `service.py`는 데이터를 읽어 이 함수에 묻고, 같은 판정을 다른 곳에서 다시 쓰지 않는다. 테스트는 DB 없이 경우의 수를 표로 돌린다(ADR 0008 12-07 보충, #76의 남은 덩어리부터. 이미 머지된 코드는 그 판정을 고칠 때 옮긴다).
   - 판정을 쿼리 안으로 옮겨야 할 때(본문을 가져와 파이썬에서 거르면 안 되는 목록 WHERE, 한 스냅샷에서 닉네임 행을 고르는 식)는 그 식을 함수 하나(`_` 이름)에 두고 "규칙의 사본"이라고 주석에 적고, `tests/unit/`에서 DB로 모든 경우가 규칙 함수와 같은지 묶는다(#76 3덩어리: answers `_scope_where` = `can_read_answer`, `_can_view_sql` = `can_view_season`. #176: `_participation_row` = `is_participant`).

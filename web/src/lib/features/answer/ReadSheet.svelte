@@ -19,6 +19,7 @@
 <script lang="ts">
 	import type { SeasonParticipant, SeasonQuestion } from '#lib/features/season/index.js';
 		import { PersonIcon } from '#lib/scene/index.js';
+	import { azitRoomPath } from '#lib/features/azit/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
@@ -344,22 +345,28 @@
 				{#each people as p, n (p.nickname)}
 					{@const isOpen = openPeople.has(p.nickname)}
 					<li class:mine={p.isMe}>
-						<button
-							type="button"
-							class="person"
-							aria-label={messages.personLabel(p.nickname, p.isMe)}
-							aria-expanded={isOpen}
-							aria-controls="{uid}-pa-{n}"
-							onclick={() => togglePerson(p.nickname)}
-						>
-							<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
-							<span class="n"
-								><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
+						<div class="prow">
+							<button
+								type="button"
+								class="person"
+								aria-label={messages.personLabel(p.nickname, p.isMe)}
+								aria-expanded={isOpen}
+								aria-controls="{uid}-pa-{n}"
+								onclick={() => togglePerson(p.nickname)}
 							>
-							<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
-								<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
-							</svg>
-						</button>
+								<span class="avatar"><PersonIcon icon={p.icon} size="face" cell={3} /></span>
+								<span class="n"
+									><span class="nk">{p.nickname}</span>{#if p.isMe}<span class="me" aria-hidden="true">{messages.me}</span>{/if}</span
+								>
+								<svg class="chev" class:up={isOpen} viewBox="0 0 9 9" width="18" height="18" aria-hidden="true" shape-rendering="crispEdges">
+									<path d="M1 3h1v1H1zM2 4h1v1H2zM3 5h1v1H3zM4 6h1v1H4zM5 5h1v1H5zM6 4h1v1H6zM7 3h1v1H7z" fill="currentColor" />
+								</svg>
+							</button>
+							{#if !p.isMe}
+								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- azitRoomPath가 resolve로 만든 주소(닉네임 %2F 인코딩, #512) -->
+									<a class="azit" href={azitRoomPath(p.nickname)} aria-label={messages.azitLinkLabel(p.nickname)}>{messages.azitLink}</a>
+							{/if}
+						</div>
 						<div class="pa" id="{uid}-pa-{n}" hidden={!isOpen}>
 							{#if isOpen}{@render personPanel(p)}{/if}
 						</div>
@@ -628,7 +635,26 @@
 	.people li.mine {
 		border-bottom: 2px solid #b9b3a4;
 	}
+	.prow {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.azit {
+		flex: none;
+		min-width: 48px;
+		min-height: 48px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		padding: 0 6px;
+		font: var(--t-meta-strong);
+		color: var(--tx-link);
+		text-decoration: underline;
+	}
 	.person {
+		flex: 1;
+		min-width: 0;
 		width: 100%;
 		min-height: var(--row-h);
 		display: flex;

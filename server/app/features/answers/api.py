@@ -8,7 +8,8 @@
 먼저다(`app.features.auth.logged_in`). 형식이 틀린 초대 코드는 세션을 확인한 뒤 시즌을 찾는
 SELECT 없이 404다.
 
-`GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id 순서로 검사한다.
+`GET /invites/{code}/answers`는 401 → 404 → limit → cursor → question_id → author_nickname 순서로
+검사한다.
 
 응답의 답(`AnswerItem`)에는 계정 id, 번호가 없다. 로그에는 예외 종류 이름만 남긴다.
 
@@ -45,6 +46,7 @@ from app.core.http import (
     not_found,
     read_page,
 )
+from app.core.nickname import nickname_lookup_key
 from app.core.openapi import (
     CLOSED,
     NOT_FOUND_DOC,
@@ -76,6 +78,7 @@ _PAGE_MAX = 100
 _STATUS: Final = {
     "invalid_body": 400,
     "invalid_question": 400,
+    "invalid_nickname": 400,
     "invalid_answer_body": 400,
     "not_participant": 403,
     "not_found": 404,
@@ -214,7 +217,7 @@ _RevealSeenResult = create_model(
 )
 
 # `GET /invites/{code}/answers` 쿼리 문서. 값은 `read_page`·`_question_filter`가 직접 읽는다.
-# 문서 순서: question_id → limit → cursor.
+# 문서 순서: question_id → author_nickname → limit → cursor.
 _PAGE_PARAMS: Final[list[dict[str, Any]]] = [
     {
         "name": "question_id",
@@ -222,6 +225,13 @@ _PAGE_PARAMS: Final[list[dict[str, Any]]] = [
         "required": False,
         "description": "이 시즌의 질문 하나만",
         "schema": {"type": "string", "format": "uuid"},
+    },
+    {
+        "name": "author_nickname",
+        "in": "query",
+        "required": False,
+        "description": "이 닉네임의 계정이 남긴 답만(범위 안에서)",
+        "schema": {"type": "string"},
     },
     *page_params(_PAGE_DEFAULT, _PAGE_MAX),
 ]
@@ -343,11 +353,27 @@ def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
     return wanted is not None, wanted
 
 
+def _author_filter(request: Request) -> tuple[bool, str | None]:
+    """(맞는지, 조회 키). 없으면 (True, None).
+
+    여러 번이거나 조회 키가 없으면(빈 값·길이 밖·금지 글자) (False, None).
+    """
+    values = request.query_params.getlist("author_nickname")
+    if not values:
+        return True, None
+    key = nickname_lookup_key(values[0]) if len(values) == 1 else None
+    return key is not None, key
+
+
 @invite_answers_router.get(
     "/{code}/answers",
     response_model=_AnswerPage,
     responses={
-        400: {"description": "`invalid_limit`, `invalid_cursor`, `invalid_question`"},
+        400: {
+            "description": (
+                "`invalid_limit`, `invalid_cursor`, `invalid_question`, `invalid_nickname`"
+            )
+        },
         **UNAUTHORIZED_DOC,
         **NOT_FOUND_DOC,
         **UNAVAILABLE_DOC,
@@ -356,9 +382,11 @@ def _question_filter(request: Request) -> tuple[bool, uuid.UUID | None]:
 )
 async def list_page(request: Request, code: str) -> Response:
     normal = _invite_code(code)
-    # 쿼리 검사는 DB가 필요 없지만 401 → 404 → limit → cursor → question_id 순서로 알린다.
+    # 쿼리 검사는 DB가 필요 없지만 401 → 404 → limit → cursor → question_id → author_nickname
+    # 순서로 알린다.
     page = read_page(request.query_params, default=_PAGE_DEFAULT, maximum=_PAGE_MAX)
     question_ok, question_id = _question_filter(request)
+    author_ok, author_key = _author_filter(request)
 
     async def work(
         session: AsyncSession, user_id: uuid.UUID, now: datetime
@@ -374,7 +402,14 @@ async def list_page(request: Request, code: str) -> Response:
             return service.Refused("invalid_question")
         limit, after = page
         return await service.list_answer_page(
-            session, season, user_id, now, question_id=question_id, limit=limit, after=after
+            session,
+            season,
+            user_id,
+            now,
+            question_id=question_id,
+            author=(author_ok, author_key),
+            limit=limit,
+            after=after,
         )
 
     result = await logged_in(request, _deps(request), work, _WHAT)

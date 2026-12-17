@@ -15,6 +15,7 @@ from typing import Any
 
 import pytest
 
+from app.core.nickname import nickname_key_of
 from app.features.accounts import service as nicknames
 
 WORDS = Path(nicknames.__file__).resolve().parents[2] / "nickname_words.toml"
@@ -109,7 +110,7 @@ def test_overlapping_profanity_spans_must_each_be_covered() -> None:
 
 def test_blocked_is_the_last_problem() -> None:
     assert nicknames._nickname_problem("관리자") == "blocked"
-    assert nicknames._nickname_problem("가" * 21) == "length"
+    assert nicknames._nickname_problem("가" * 21) == "format"
     assert nicknames.parse_nickname(" 운 영 자 ") is None
 
 
@@ -136,8 +137,8 @@ def test_candidates_put_every_modifier_plus_name_first_then_noun_pairs() -> None
     assert set(rest) <= pairs
     for key, value in out.items():
         assert nicknames.parse_nickname(value) == value
-        assert nicknames.nickname_key_of(value) == key
-    assert nicknames.nickname_key_of("Qz 별") not in out
+        assert nickname_key_of(value) == key
+    assert nickname_key_of("Qz 별") not in out
 
 
 def test_candidates_skip_modifier_plus_name_that_is_too_long_or_blocked() -> None:

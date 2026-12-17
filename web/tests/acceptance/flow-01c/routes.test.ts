@@ -13,6 +13,8 @@ const ROUTES_DIR = join(import.meta.dirname, '..', '..', '..', 'src', 'routes');
 const ROUTE_IDS_BEFORE_211 = [
 	'/',
 	'/auth/kakao',
+	'/azit/[nickname]', // #501 남의 아지트 방 화면
+	'/azit/[nickname]/[code]', // #501 남의 아지트 시즌 안 화면
 	'/demo/sheet',
 	'/dev/kakao',
 	'/dev/scene',

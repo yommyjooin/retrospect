@@ -132,6 +132,9 @@ export const messages = {
 		`${nickname}${isMe ? '(나)' : ''}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,
 	/** [함께한 사람] 사람 줄 이름: 누르면 그 줄 아래에 답 목록이 펼쳐진다(#460, docs/content/read-sheet-459-460-copy.md 1-A). 펼침은 aria-expanded가 알린다 */
 	personLabel: (nickname: string, isMe: boolean) => `${nickname}${isMe ? '(나)' : ''}, 답 목록`,
+	/** [함께한 사람] 다른 사람 줄 오른쪽 링크(#501): 그 사람의 아지트로. 보이는 글과 읽는 이름(content-writer 12-17) */
+	azitLink: '아지트',
+	azitLinkLabel: (nickname: string) => `${nickname}의 아지트로 가기`,
 	/** 펼친 답 줄 이름(copy 2): "{질문}, [나만 보는 답, ]{날짜}, 넘겨 읽기" */
 	personAnswerLabel: (question: string, isPrivate: boolean, day: string) =>
 		`${question}${isPrivate ? ', 나만 보는 답' : ''}, ${day}, 넘겨 읽기`,

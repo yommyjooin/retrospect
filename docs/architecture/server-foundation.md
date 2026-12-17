@@ -182,6 +182,13 @@
 - `async def advisory_xact_locks(session: AsyncSession, *locks: tuple[int, int]) -> None`: `(namespace, key)` 잠금 여럿을 SELECT 한 문장의 대상 목록에 두고 잡는다. PostgreSQL이 대상 목록을 왼쪽부터 평가하므로 `locks` 순서대로 잡힌다(#76 2a 처음 짓기의 RETN → RETI).
 - `def hashed_lock_key(data: bytes) -> int`: `data`의 SHA-256 앞 4바이트를 big-endian signed int4로 읽은 값.
 
+### `app.core.nickname` (#501)
+
+- 닉네임 글자 규칙의 순수 함수(DB·세션·시계 없음, 예외를 올리지 않음). 정의는 `contracts/azits.md` "공개 이름". 옮기기 전(`app.features.accounts.service`)과 동작이 같다.
+- `def clean_nickname(value: str) -> str`: NFKC → `Zs`를 U+0020으로 → 앞뒤 U+0020 지움 → 연속 U+0020 하나로.
+- `def nickname_key_of(nickname: str) -> str`: 비교 키. `app.features.accounts.nickname_key_of`는 같은 객체를 다시 내보낸다.
+- `def nickname_lookup_key(raw: str) -> str | None`: `clean_nickname(raw)`가 길이 1–20, 금지 글자 없음, 보이는 글자 하나 이상, 빈 키 아님을 만족하면 그 비교 키, 아니면 None. 막는 이름은 보지 않는다.
+
 ### `app.core.clock`
 
 - `Clock = Callable[[], datetime]`
@@ -221,15 +228,16 @@
 
 ## 기능 폴더 (#46, ADR 0008)
 
-- 기능 코드는 `app/features/{auth,seasons,answers,accounts}/`에 있다. 각 폴더는 `api.py`(라우터), `service.py`(규칙·쿼리·잠금), `__init__.py`(공개 이름)다. auth에는 내부 모듈 `web_session.py`(웹 세션 쿠키·인증 출처·CSRF, #80)가 더 있다. answers에는 판정 규칙 모듈 `rules.py`(순수 함수 6개, `contracts/answers.md` "판정 규칙", #76 3덩어리)가 더 있다. 같은 기능 안에서만 import한다(인수 테스트는 계약 경로 `app.features.answers.rules`로 직접 부른다). 닉네임, 사람 아이콘의 처음 짓기·후보(`/me/profile`, `/me/icon-candidates`), 계정 삭제는 `accounts`다. 아이콘 모양 `Icon`과 문서 모델 `IconDoc`은 답·참여자에 실리므로 `answers`에 두고 `accounts`가 가져다 쓴다(방향 accounts → answers).
+- 기능 코드는 `app/features/{auth,seasons,answers,accounts,azits}/`에 있다. 각 폴더는 `api.py`(라우터), `service.py`(규칙·쿼리·잠금), `__init__.py`(공개 이름)다. auth에는 내부 모듈 `web_session.py`(웹 세션 쿠키·인증 출처·CSRF, #80)가 더 있다. answers에는 판정 규칙 모듈 `rules.py`(순수 함수 6개, `contracts/answers.md` "판정 규칙", #76 3덩어리)가 더 있다. 같은 기능 안에서만 import한다(인수 테스트는 계약 경로 `app.features.answers.rules`로 직접 부른다). 닉네임, 사람 아이콘의 처음 짓기·후보(`/me/profile`, `/me/icon-candidates`), 계정 삭제는 `accounts`다. 아이콘 모양 `Icon`과 문서 모델 `IconDoc`은 답·참여자에 실리므로 `answers`에 두고 `accounts`가 가져다 쓴다(방향 accounts → answers).
 - 기능 밖에서는 `app.features.<기능>`(패키지)만 import한다. 내부 모듈(`app.features.<기능>.api`, `.service`)은 같은 기능 안에서만 import한다. `import-linter`(`uv run lint-imports`)가 검사한다.
-- 기능 사이 방향은 한쪽이다: `accounts` → `answers` → `seasons` → `auth`. 거꾸로 쓰는 값(로그인 없는 `GET /invites/{code}`의 `people_count`)은 `app.main`이 주입한다.
+- 기능 사이 방향은 한쪽이다: `azits` → `accounts` → `answers` → `seasons` → `auth`. 거꾸로 쓰는 값(로그인 없는 `GET /invites/{code}`의 `people_count`)은 `app.main`이 주입한다.
 - 라우트 처리 함수 이름은 밑줄 규칙의 예외다. OpenAPI `operationId`가 이 이름에서 나오고 웹 타입(`web/src/lib/api/openapi.json`)이 그것을 쓴다. `app.main`의 라우터 등록 순서도 바꾸지 않는다.
 - 기능별 공개 이름(`__init__.py`가 내보내는 것, 이 밖의 이름은 기능 밖에서 쓰지 않는다):
   - `app.features.auth`: `router`, `AuthDeps`, `logged_in`, `request_otp`, `check_code`, `Accepted`, `Issued`, `Rejected`, `OTP_TTL`, `RESEND_INTERVAL`, `clear_session_cookie`(웹 세션 쿠키 지우기, contracts/auth.md "웹 세션", #80). #30에서 더함(12-09 PM 확정, 설계 메모 3a): `kakao_state_ok(request, state, purpose) -> bool`(state 쿠키 규칙), `clear_kakao_state_cookie(response) -> None`(state 쿠키 지우기), `KAKAO_PURPOSE_ACCOUNT_DELETE`(`"account_delete"`), `AuthDeps.kakao: KakaoClient | None`(필드 추가, 카카오 꺼짐이면 `None`). accounts의 `POST /me/delete/kakao`가 쓴다. 같은 작업에서 더함(12-09 PM 확정): `logged_in`의 키워드 인자 `csrf`(기본은 지금 동작: 쿠키 출처만 CSRF 검사. `"always"`면 Bearer여도 401 판정보다 먼저 검사)와 `account_lock`(기본은 지금 동작. `"none"`이면 계정 행을 잠그지 않는다), `call_kakao_login(kakao, code) -> KakaoLogin | JSONResponse`(실패면 보낼 응답을 돌려준다: 인가 코드 형식 검사와 `KakaoCodeRejected` → `400 invalid_code`, 그 밖 → `503` + WARNING 한 줄, `contracts/auth.md` "카카오 호출 실패의 응답"을 한 벌로), `LoggedIn`·`CurrentUser`의 `login_method: Literal["phone", "kakao"]`, `LoggedIn.phone: str | None`. 이 이름들은 기능 사이 내부 이음새이고 동작은 HTTP 인수 테스트가 본다(새 인수 테스트 없음)
   - `app.features.seasons`: `seasons_router`, `invites_router`, `SeasonDeps`, `invite_season`, `find_by_invite_code`, `find_invite_with_owner_nickname`(#99, `contracts/answers.md` "공개 이름". 둘 다 #172에서 `viewer_id` 키워드 인자), `view_of`(`view_of(session, season, now)`: `InviteSeason`을 만든다. `now`로 공개 전 공개일 질문 문장을 가린다, #137), `SeasonView`(#172 `question_set`), `AFTER_REVEAL`, `is_revealed`(#172, 정의는 `app.features.seasons.rules`. answers가 공개 판단에 쓴다). 모듈 `app.features.seasons.rules`(#172, 순수 함수 `is_revealed`, `reveal_at_change_ok`, `contribute_closes_at`, `past_season_at`(#330 `interval` 인자), #280: `is_past_season`(#330 `interval` 인자), `question_text_key`)는 기능 안에서만 import한다(다른 기능은 패키지가 내보낸 `is_revealed`). 기능 안 진입점 `service.change_reveal_at`, `service.change_visibility`, `service.change_past_season_at`(#330), `service.Refused`(contracts/seasons.md "공개 이름 (#172)"), #280: `service.rename_season`, `service.add_question`, `service.change_question`, `service.delete_question`, `service.close_season`, `service.reopen_season`, `service.delete_season`(같은 기능의 `api.py`만 쓴다)
-  - `app.features.answers`: `invite_answers_router`, `answers_router`, `AnswerDeps`, `AnswerView`, `Icon`(사람 아이콘 9개 값, frozen dataclass), `IconDoc`(OpenAPI 문서 모델 `Icon`, 응답에 영향 없음), `people_count(session, season, *, now)`(#176에서 `now` 추가), `season_lock_key`, `lock_season_key`
-  - `app.features.accounts`: `nickname_router`(`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions`), `delete_router`, `AccountDeps`(#30: 필드 `kakao: KakaoClient | None`를 `sms_sender`와 같은 모양으로 더함, 12-09 PM 확정), `nickname_key_of`(부하 테스트 `loadtest/seed.py`도 쓴다), `suggestion_words`(#76 2b: `create_app`이 시작할 때 불러 막는 이름 목록 `app/nickname_words.toml`을 미리 읽는다. 틀리면 예외로 끝나 앱이 시작하지 않는다)
+  - `app.features.answers`: `invite_answers_router`, `answers_router`, `AnswerDeps`, `AnswerView`, `Icon`(사람 아이콘 9개 값, frozen dataclass), `IconDoc`(OpenAPI 문서 모델 `Icon`, 응답에 영향 없음), `people_count(session, season, *, now)`(#176에서 `now` 추가), `can_view_season_clause`(#501: 볼 수 있는 계정의 SQL 조건), `season_lock_key`, `lock_season_key`
+  - `app.features.accounts`: `nickname_router`(`/me/nickname`, `/me/profile`, `/me/icon-candidates`, `/me/nickname-suggestions`), `delete_router`, `AccountDeps`(#30: 필드 `kakao: KakaoClient | None`를 `sms_sender`와 같은 모양으로 더함, 12-09 PM 확정), `nickname_key_of`(정의는 `app.core.nickname`, 같은 객체를 다시 내보낸다. 부하 테스트 `loadtest/seed.py`도 쓴다), `suggestion_words`(#76 2b: `create_app`이 시작할 때 불러 막는 이름 목록 `app/nickname_words.toml`을 미리 읽는다. 틀리면 예외로 끝나 앱이 시작하지 않는다)
+  - `app.features.azits`(#501, 계약 `contracts/azits.md`): `azits_router`(`GET /me/azit`, `GET /azits/{nickname}`), `list_keepsakes(session, user_id, *, now, include_upcoming)`. 요청 상태는 answers의 `AnswerDeps`를 쓴다(새 의존 객체 없음).
 - `app.jobs`(#173): 기능 위의 층. 예약 작업(`python -m app.jobs.reveal`, `python -m app.jobs.cleanup` #284 `contracts/cleanup-job.md`). import 규칙은 `contracts/reveal-job.md` "코드 자리".
 - `app.api`와 `app.services`에는 계약 경로를 위한 다시 내보내기만 남는다: `app.api.common`(`log_failure`, `read_page`, `encode_cursor`), `app.services.answers`(`AnswerView`). 새 코드는 이 경로를 import하지 않는다.
 

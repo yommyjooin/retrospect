@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.config import DatabaseSettings
 from app.core import locks
+from app.core.nickname import nickname_key_of
 from app.db.models import Question, Season, User
 from app.db.session import create_engine, create_sessionmaker
 from app.features.accounts import service as nicknames
@@ -194,7 +195,7 @@ async def _user(sm: SM, nickname: str | None) -> uuid.UUID:
     async with sm.begin() as s:
         user = User(
             nickname=nickname,
-            nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            nickname_key=None if nickname is None else nickname_key_of(nickname),
             **({} if nickname is None else icon_values()),
         )
         s.add(user)
