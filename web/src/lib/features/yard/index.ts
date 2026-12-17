@@ -4,6 +4,9 @@ export type { EntryBubble, EntryChoice, RevealedHint, CenterBubble, TourKind } f
 export { sparklesMe, showsNewAnswerSparkle } from './sparkle';
 export type { AnswerOutcome } from './sparkle';
 export { messages as yardMessages } from './messages';
+// 시즌 안 화면에서 연 마당의 들어온 곳(#544)
+export { leaveToOrigin, noteYardNavigation, yardBackLabel, yardLinkClick, yardOrigin } from './entry';
+export type { YardFrom } from './entry';
 export { default as Yard } from './Yard.svelte';
 export { default as RevealedYard } from './RevealedYard.svelte';
 export { default as RevealStage } from './RevealStage.svelte';

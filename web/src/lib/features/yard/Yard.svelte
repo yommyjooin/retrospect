@@ -34,6 +34,8 @@
 		onbubbleclose: (kind: 'invite' | 'hint') => void;
 		onTree: () => void;
 		onback: () => void;
+		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
+		backLabel?: string;
 		oninvite: () => void;
 		/** [함께한 사람]에서 고른 사람(2-5): 반짝 + 말풍선. key가 바뀔 때마다 한 번 */
 		focus?: { nickname: string; key: number } | null;
@@ -57,6 +59,7 @@
 		onbubbleclose,
 		onTree,
 		onback,
+		backLabel,
 		oninvite,
 		focus = null,
 		meSparkle = 0,
@@ -296,7 +299,7 @@
 			{/if}
 		{/snippet}
 	</Scene>
-	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {oninvite} />
+	<YardTop title={season.title} {loggedIn} chip={messages.revealChip(day)} {head} {onback} {backLabel} {oninvite} />
 </div>
 
 <style>

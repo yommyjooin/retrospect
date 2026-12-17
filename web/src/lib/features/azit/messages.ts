@@ -13,6 +13,9 @@ export const messages = {
 	back: '돌아가기',
 	/** 머리 ←의 읽는 이름 */
 	backLabel: '뒤로',
+	/** 시즌 안 화면의 마당 길(#544, docs/content/diary-to-madang-copy.md 6-3: 다이어리와 같은 말). 읽는 이름에 보이는 글자가 들어 있다 */
+	toMadang: '마당 보기',
+	toMadangLabel: (seasonTitle: string) => `${seasonTitle} 마당 보기`,
 	/** 시즌 안 빈 상태 */
 	seasonEmpty: '이 시즌에 남긴 답이 없어요',
 	/** 불러오는 중 */

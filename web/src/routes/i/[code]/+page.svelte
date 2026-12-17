@@ -30,7 +30,7 @@
 -->
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
-	import { goto, pushState, replaceState } from '$app/navigation';
+	import { afterNavigate, goto, pushState, replaceState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import {
@@ -98,6 +98,11 @@
 	import {
 		entryBubble,
 		inviteBubbleSeen,
+		leaveToOrigin,
+		noteYardNavigation,
+		yardBackLabel,
+		yardOrigin,
+		type YardFrom,
 		RevealedYard,
 		RevealStage,
 		revealedEntryBubble,
@@ -446,9 +451,34 @@
 		return true;
 	}
 
-	/** 마당 머리 ←(시즌 목록으로): 도착 장면을 아직 보지 않았으면 먼저 장면(②) */
+	// --- 마당 ←가 가는 곳(#544, flows 11 "마당 ← (12-17 #544)") ---
+	// 다이어리·남의 아지트 시즌 안 화면에서 연 마당이면 그 화면(브라우저 뒤로 가기와 같다, 마당 안 시트 기록은 건너뛴다). 그 밖은 `/`(시즌 탭)
+	/** 들어온 곳을 가르는 열쇠: 이 마당의 초대 코드(정규형) */
+	const yardKey = () => normalizeInviteCode(page.params.code ?? '') ?? (page.params.code ?? '');
+	let origin = $state<YardFrom | null>(null);
+	afterNavigate(({ type }) => {
+		const code = yardKey();
+		noteYardNavigation(type, code, page.state.yardFrom);
+		origin = yardOrigin(code);
+	});
+	const backLabel = $derived(yardBackLabel(origin));
+	/** ←를 눌렀고 돌아가는 중이다(두 번 눌러도 한 번) */
+	let leaving = false;
+
+	/** 마당 머리 ←: 도착 장면을 아직 보지 않았으면 먼저 장면(②) */
 	async function leaveYard() {
-		if (await showArrival()) return;
+		if (leaving) return;
+		leaving = true;
+		if (await showArrival()) {
+			leaving = false;
+			return;
+		}
+		if (leaveToOrigin(yardKey())) {
+			// 돌아가는 동안 한 번 더 누르는 것을 막는다(돌아가지 못한 채 남아도 풀린다)
+			setTimeout(() => (leaving = false), 1500);
+			return;
+		}
+		leaving = false;
 		void goto(resolve('/'));
 	}
 
@@ -1360,6 +1390,7 @@
 		title={season?.title ?? ''}
 		canShare={owner?.visibility === 'link'}
 		onback={() => void leaveYard()}
+		{backLabel}
 		onshare={openInvite}
 		onmanage={openManage}
 	/>
@@ -1389,6 +1420,7 @@
 			onTree={openSheet}
 			onsign={openPeople}
 			onback={() => void leaveYard()}
+			{backLabel}
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
@@ -1404,7 +1436,8 @@
 		loggedIn={auth.status === 'in'}
 		onbubbleclose={closeBubble}
 		onTree={openSheet}
-		onback={() => void goto(resolve('/'))}
+		onback={() => void leaveYard()}
+		{backLabel}
 		head={owner ? ownerHead : undefined}
 		oninvite={() => void invite()}
 		{focus}

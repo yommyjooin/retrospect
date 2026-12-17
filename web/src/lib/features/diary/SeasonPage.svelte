@@ -19,6 +19,7 @@
 	import { page } from '$app/state';
 	import { PaperWriter, answerMessages, drafts } from '#lib/features/answer/index.js';
 	import { keepsakeLine } from '#lib/features/azit/index.js';
+	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -93,6 +94,7 @@
 	// --- 불러오기 ---
 	async function boot(id: string) {
 		if (diary.season(id)) return;
+		diary.refreshOnReturn = false; // 처음 받는 것이 곧 다시 받는 것이다
 		const r = await diary.fetchSeason(id);
 		if (r === 'login') onunauthorized();
 		else if (r === 'missing') gone();
@@ -100,6 +102,15 @@
 	$effect(() => {
 		const id = seasonId;
 		untrack(() => void boot(id));
+	});
+
+	// 마당에서 돌아왔다(#544): 받아 둔 시즌이 있으면 화면을 그대로 두고 서버에서 다시 받는다(보던 자리를 잃지 않게). 시즌이 없어졌으면 목록으로(gone)
+	$effect(() => {
+		if (!diary.refreshOnReturn || !season) return;
+		untrack(() => {
+			diary.refreshOnReturn = false;
+			void reload();
+		});
 	});
 
 	/** 서버가 받지 않은 뒤 이 시즌을 다시 받는다(처음부터 limit 50, 찾으면 멈춘다) */
@@ -366,7 +377,8 @@
 							href={resolve('/i/[code]', { code: season.inviteCode })}
 							data-sveltekit-preload-data="off"
 							data-sveltekit-preload-code="off"
-							aria-label={messages.toMadangLabel(season.title)}>{messages.toMadang}</a
+							aria-label={messages.toMadangLabel(season.title)}
+							onclick={(e) => yardLinkClick(e, season.inviteCode ?? '', { kind: 'diary' })}>{messages.toMadang}</a
 						>
 					{/if}
 				</div>

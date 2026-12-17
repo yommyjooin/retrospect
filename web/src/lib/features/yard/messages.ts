@@ -20,6 +20,10 @@ export const messages = {
 	meMark: '(나)',
 	/** 마당 머리 ←(flows 2 "마당 구성") */
 	back: '시즌 목록으로',
+	/** 다이어리 시즌 안 화면에서 연 마당의 ←(#544, docs/content/diary-to-madang-copy.md 6절) */
+	backToDiarySeason: '다이어리 시즌으로',
+	/** 남의 아지트 시즌 안 화면에서 연 마당의 ←(#544, 6절). 닉네임은 자르지 않는다 */
+	backToAzitSeason: (nickname: string) => `${nickname}의 아지트 시즌으로`,
 	/** 38: 마당 머리 공유(초대) 버튼 aria-label */
 	invite: '초대 링크 보내기',
 	/** 공유 창이 없어 주소를 복사했을 때(flow-04-season.md 5-2와 같은 문구) */
