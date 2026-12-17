@@ -16,5 +16,7 @@
   - planner가 찾은 flows 11 부딪침 4개: "끄면" 줄, "V가 그 시즌을 떠남", "⏳ #495", nickname_required 입력 줄(hanmadi 모호한 점 14). 후속 이슈로 남긴다.
   - qa-reviewer 검수.
 - **QA 1차(반려)**: 동작 오류는 없다. 두 화면이 다르게 동작하는 경우도 없다. 사유는 셋이다. ① system.md 8-5 "지금 코드" 칸이 구현 전 상태다. ② `CommentThread.svelte` 4행 머리 주석이 낡았다(확인 시트는 `CommentDeleteSheet`가 연다). ③ POST `409 not_revealed`와 `nickname_required`의 문장을 확인하는 테스트가 없다(뮤턴트 M4·M6 생존). 권고 가운데 늦게 닿는 401이 새 로그인을 끊는 경우, `expire()`가 쓴 글·한마디를 비우지 않는 점은 #545 범위라 같이 고친다. `leaving`이 없어도 SvelteKit이 겹친 이동을 합친다(M1 생존).
+- **1차 반려 뒤 고친 것**: `6beb3d8`(8-5 지금 코드 칸, gone 줄 `role="status"`, 오류 줄 여백 4px), `7dae64e`(`comments.test.ts`의 `writeFailure` 표, 세션 세대 `sessionEpoch()`, `expire()`가 글·목록을 비움). vitest는 945개다.
+- **QA 2차(반려)**: 1차 사유 ①②③은 풀렸다. 새로 생긴 사유는 셋이다. R1: `setOut()`이 로그아웃 때도 세대를 올린다. 그래서 다른 탭에서 로그아웃한 뒤 도착한 401을 무시한다. 그 카드는 "불러오는 중"에서 멈추고, 명세 "모든 요청 401 → 웹 첫 주소"를 어긴다(`comments.svelte.ts:114`). R2: 8-5 "읽을 수 없게 된 답" 줄의 지금 코드 칸이 낡았다. R3: gone 줄 `role="status"`를 지키는 테스트가 없다. 권고: 다른 탭에서 계정이 바뀌면(`check()`) 세대를 올린다. `web-client-auth.md`에 `sessionEpoch`를 적는다. `leaving`의 역할을 테스트하거나 줄인다. PM 결정: R1은 방법 (b)로 고친다(세대는 로그인할 때와 계정이 바뀔 때만 오른다).
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/answer/comments.svelte.ts`(`expire`, `gone`), 테스트 `web/tests/acceptance/hanmadi/request-results.ts`.
