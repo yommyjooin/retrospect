@@ -628,7 +628,7 @@ function bubMine(lines){
   var nm='말풍선 고치기. 지금 '+lines.join(", ");
   return '<button class="bub" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span><span class="penb" aria-hidden="true">'+PENI.replace('width="19" height="19"','width="17" height="17"')+'</span></button>';
 }
-function bubGuide(){return '<button class="bub guide" type="button" aria-label="말풍선 쓰기"<span class="g" aria-hidden="true">눌러서 말풍선을 쓸 수 있어요</span></button>';}
+function bubGuide(){return '<button class="bub guide" type="button" aria-label="말풍선 쓰기"><span class="g" aria-hidden="true">눌러서 말풍선을 쓸 수 있어요</span></button>';}
 function otherHome(w,lines){
   var k=w/390;
   return head("다람의 아지트")+'<div class="xroom">'+room({y:20,h:380,w:w,keep:"tree",label:"다람의 아지트 방. 책장과 트리가 놓여 있다."})+at(k,bubOther(lines))+'</div><span class="xlab" id="o'+w+'">함께한 시즌</span><div class="xlist" role="list" aria-labelledby="o'+w+'">'+cardRich(S[0],"다람")+'</div>'+tabs("");
@@ -686,9 +686,7 @@ out+=frame("mine-edit-final","고침 표시 확정 · 모서리 연필 원 배�
 out+='<h2 class="sechn">쓰기 시트 · 남은 글자 12/20 · 순서 ≡</h2>';
 out+=frame("write-sheet-390","말풍선 쓰기 시트(12/20, ≡)",CAP.ws,390,mineHome(390,at(1,bubMine([T18,LINES[1]])))+sheet([T18,LINES[1]]));
 out+='<h2 class="sechn">칸 배치 비교 (대표 12-17: "x버튼과 12/20이 텍스트박스 아래에 있는거 어색")</h2>';
-out+=panel("field-opt-a","A · 지금: 칸 안 ×, 칸 아래 12/20, 칸 밖 오른쪽 ≡",'비교용(3차 그대로). 칸 296폭. 숫자는 칸 밖 아래, × 는 칸 안. 글 영역 약 226px(14자).',vopts([0,1].map(function(i){return hrow(i,[T12,T18][i]);})));
-out+=panel("field-opt-b","B · 12/20 칸 안 오른쪽, 칸 밖 오른쪽 [×][≡]",'숫자가 칸 안 오른쪽 끝(13/400 --meta, 글은 오른쪽 56px 앞에서 끝남). × 는 칸 밖으로 나와 ≡ 옆(둘 다 48×48, 칸과 6px, 서로 6px). 칸이 242폭으로 좁아져 글 영역 약 174px(11자). 칸 아래 줄이 없어져 한 칸 높이 56.',vopts([rowB(0,T12),rowB(1,T18)]));
-out+=panel("field-opt-c","C · 칸 밖 [≡][칸][×], 12/20은 초점 칸만",'구글 폼 선택지처럼 손잡이는 왼쪽, 지우기는 오른쪽, 모두 칸 밖(48×48, 칸과 6px). 12/20은 글을 쓰고 있는(초점) 칸 아래 오른쪽에만 보인다. 다른 칸은 숫자 줄 자리(18)만 비워 높이가 흔들리지 않는다(visibility). 칸 242폭, 글 영역 약 210px(15자). 시안은 첫째 칸에 초점.',vopts([rowC(0,T12,true),rowC(1,T18,false)]));
+out+=panel("field-opt-a","A · 확정(대표 12-17): 칸 안 ×, 칸 아래 12/20, 칸 밖 오른쪽 ≡",'칸 배치 확정(3차 그대로). 칸 296폭. 숫자는 칸 밖 아래, × 는 칸 안. 글 영역 약 226px(14자).',vopts([0,1].map(function(i){return hrow(i,[T12,T18][i]);})));
 function cstates(f){return [["평소 · 12자",T12],["끝에 가까움 · 18자",T18],["꽉 참 · 20자",T20]].map(function(x){return '<p class="ms">'+x[0]+'</p>'+f(x[1]);}).join("");}
 out+=panel("write-count-3","남은 글자 · 칸 바로 아래 오른쪽 12/20",'칸 안이 아니라 칸 바로 아래 오른쪽(13/400, --meta, 칸 오른쪽 끝에서 4px 안쪽). 20/20이 되면 숫자 20만 진하게(700, --ink), "/20"은 그대로. 색·경고 문구·아이콘 없음. 숫자는 읽기 프로그램이 따로 읽지 않는다(aria-hidden). 20자에 닿아도 따로 읽거나 보이는 문장은 없다(12/20이 그 일을 한다). 칸 오른쪽에는 ×가 있어 글은 오른쪽 54px 안쪽에서 끝나고, 18~20자 글은 칸 안에서 옆으로 밀린다. 12·18·20자는 ≡가 있는 모양(칸이 2개 이상일 때).',cstates(function(t){return '<div class="wrow2">'+hrow(0,t)+'</div>';}));
 var O3=[LINES[0],LINES[1],LINES[2]];
