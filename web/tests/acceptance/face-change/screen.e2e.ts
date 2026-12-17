@@ -12,7 +12,7 @@ import {
   confirmFace,
   COPY,
   currentFaceImg,
-  expectCurrentFace,
+  exactly,
   expectDrawnFrom,
   expectFaceLocked,
   expectFaceOpen,
@@ -55,16 +55,16 @@ const undoButton = (p: Page) =>
   p.getByRole("button", { name: COPY.undo, exact: true });
 
 test.describe("profile edit screen", () => {
-  test("both_changeable_shows_title_back_face_area_and_nickname_area", async ({
+  test("both_changeable_shows_title_back_face_button_and_nickname_field_without_the_nickname_button", async ({
     page,
   }) => {
     await openProfileEdit(page);
     await expect(profileTitle(page)).toBeVisible();
     await expect(backButton(page)).toBeVisible();
-    await expectCurrentFace(page, OLD_ICON);
-    await expectFaceOpen(page);
+    await expectFaceOpen(page, OLD_ICON);
     await expectNicknameOpen(page, ME);
-    await expect(nicknameButton(page)).toBeVisible();
+    // 12-17 #542: 칸에 지금 닉네임이 차 있으니 처음에는 "닉네임 바꾸기"가 없다(꺼진 버튼으로도 두지 않는다)
+    await expect(nicknameButton(page)).toHaveCount(0);
     await expect(onceLines(page)).toHaveCount(2);
     await expect(lockedLines(page)).toHaveCount(0);
   });
@@ -87,6 +87,46 @@ test.describe("profile edit screen", () => {
     await expectNicknameOpen(page, ME);
     await expect(onceLines(page)).toHaveCount(1);
     await expect(lockedLines(page)).toHaveCount(1);
+  });
+
+  test("locked_face_picture_is_an_image_not_a_button_and_pressing_it_does_nothing", async ({
+    page,
+  }) => {
+    const api = await openProfileEdit(page, { iconTickets: 0 });
+    await expectFaceLocked(page, OLD_ICON);
+    await currentFaceImg(page).click();
+    await expect(submitFaceButton(page)).toHaveCount(0);
+    await expect(otherFaceButton(page)).toHaveCount(0);
+    await expect(faceButton(page)).toHaveCount(0);
+    await expectNoMoreCalls(page, api, "POST /me/icon-candidates", 0, 800);
+  });
+
+  test("face_button_is_named_only_change_face_by_aria_label_without_visible_text_or_face_parts", async ({
+    page,
+  }) => {
+    await openProfileEdit(page);
+    await expect(faceButton(page)).toHaveAccessibleName(
+      exactly(COPY.faceButton),
+    );
+    await expect(faceButton(page)).toHaveAttribute(
+      "aria-label",
+      COPY.faceButton,
+    );
+    expect((await faceButton(page).innerText()).trim()).toBe("");
+    // 그림과 배지는 aria-hidden: 버튼 안에 이름 있는 그림이 없고, 지금 얼굴의 부위 설명을 읽지 않는다
+    await expect(faceButton(page).getByRole("img")).toHaveCount(0);
+    await expect(faceButton(page)).not.toHaveAccessibleName(
+      new RegExp(escapeRe(lookWordsUpToOutfit(OLD_ICON))),
+    );
+    // 따로 있던 글자 버튼이 없다: 이름에 "얼굴 바꾸기"가 든 버튼은 하나
+    await expect(page.getByRole("button", { name: /얼굴 바꾸기/ })).toHaveCount(
+      1,
+    );
+  });
+
+  test("face_button_draws_the_current_face_inside_it", async ({ page }) => {
+    await openProfileEdit(page);
+    await expectFaceOpen(page, OLD_ICON);
   });
 
   test("title_gets_the_first_focus", async ({ page }) => {
@@ -195,6 +235,8 @@ test.describe("face area choosing", () => {
     expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(1);
     expect(pathname(page)).toBe(PROFILE_PATH);
     await expectNewFace(page, FIRST);
+    // 12-17 #542: 고르는 동안 "얼굴 바꾸기"(그림 + 배지) 버튼이 없다
+    await expect(faceButton(page)).toHaveCount(0);
     await expect(otherFaceButton(page)).toBeEnabled();
     await expect(stopFaceButton(page)).toBeEnabled();
     // 닉네임 영역은 그대로 있다
@@ -217,6 +259,7 @@ test.describe("face area choosing", () => {
     await expect(submitFaceButton(page)).toBeVisible();
     await expect(newFaceImg(page)).toHaveCount(0);
     await expect(submitFaceButton(page)).toBeDisabled();
+    await expect(faceButton(page)).toHaveCount(0);
     release();
     await expectNewFace(page, FIRST);
     await expect(submitFaceButton(page)).toBeEnabled();
@@ -288,10 +331,9 @@ test.describe("face area choosing", () => {
     const api = await openProfileEdit(page);
     await startFaceChoosing(page);
     await stopFaceButton(page).click();
-    await expectFaceOpen(page);
+    await expectFaceOpen(page, OLD_ICON);
     await expect(newFaceImg(page)).toHaveCount(0);
     await expect(submitFaceButton(page)).toHaveCount(0);
-    await expectCurrentFace(page, OLD_ICON);
     expect(pathname(page)).toBe(PROFILE_PATH);
     await expectNoMoreCalls(page, api, "PUT /me/icon", 0, 500);
     expect(api.iconTickets).toBe(1);
