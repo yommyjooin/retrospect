@@ -1,6 +1,7 @@
 """계약: `docs/architecture/contracts/comments.md`(#481) "데이터".
 
-- 마이그레이션 `0018`(리비전 id `"0018"`, `down_revision` `"0017"`)이 표 `comments`를 만든다:
+- 마이그레이션 `0019`(리비전 id `"0019"`, `down_revision` `"0018"` = #487 `0018_icon_change`.
+  12-17 main 합침으로 0018에서 밀림)이 표 `comments`를 만든다:
   `id` UUID 기본 키, `answer_id` FK `answers.id` `ON DELETE CASCADE` NOT NULL, `user_id` FK
   `users.id` `ON DELETE CASCADE` NOT NULL, `body` text NOT NULL CHECK `char_length(body)` 1-200,
   `is_hidden` bool NOT NULL 기본값 `false`, `created_at` 시간대 있는 시각 NOT NULL.
@@ -117,19 +118,19 @@ async def insert_comment(
 # ================================================================ 리비전과 스키마
 
 
-async def test_revision_0018_comes_right_after_0017_and_adds_the_comments_table(
+async def test_revision_0019_comes_right_after_0018_and_adds_the_comments_table(
     mig: str, engine: Any
 ) -> None:
     url = mig
     await engine.dispose()
-    run_alembic(url, "downgrade", "0017")
-    assert await version(url) == ["0017"]
-    assert "comments" not in await tables(url)
-    run_alembic(url, "upgrade", "0018")
+    run_alembic(url, "downgrade", "0018")
     assert await version(url) == ["0018"]
+    assert "comments" not in await tables(url)
+    run_alembic(url, "upgrade", "0019")
+    assert await version(url) == ["0019"]
     assert "comments" in await tables(url)
     run_alembic(url, "downgrade", "-1")
-    assert await version(url) == ["0017"]
+    assert await version(url) == ["0018"]
     run_alembic(url, "upgrade", "head")
 
 
@@ -224,11 +225,11 @@ async def test_deleting_a_user_row_or_an_answer_row_deletes_their_comments(
 async def test_downgrade_without_comments_round_trips(mig: str, engine: Any) -> None:
     url = mig
     await engine.dispose()
-    run_alembic(url, "downgrade", "0017")
+    run_alembic(url, "downgrade", "0018")
     run_alembic(url, "upgrade", "head")
-    run_alembic(url, "downgrade", "0017")
-    run_alembic(url, "upgrade", "0018")
-    assert await version(url) == ["0018"]
+    run_alembic(url, "downgrade", "0018")
+    run_alembic(url, "upgrade", "0019")
+    assert await version(url) == ["0019"]
     assert "comments" in await tables(url)
     run_alembic(url, "upgrade", "head")
 
@@ -250,7 +251,7 @@ async def test_downgrade_fails_and_changes_nothing_when_a_comment_exists(
     await engine.dispose()
 
     with caplog.at_level(logging.DEBUG):
-        result = alembic_command(url, "downgrade", "0017")
+        result = alembic_command(url, "downgrade", "0018")
     assert result.returncode != 0, "한마디가 있으면 downgrade는 실패한다"
     output = result.stdout + result.stderr + caplog.text
     assert secret not in output
@@ -262,6 +263,6 @@ async def test_downgrade_fails_and_changes_nothing_when_a_comment_exists(
 
     # 한마디를 지우면 내릴 수 있다.
     await _exec(url, "DELETE FROM comments")
-    run_alembic(url, "downgrade", "0017")
-    assert await version(url) == ["0017"]
+    run_alembic(url, "downgrade", "0018")
+    assert await version(url) == ["0018"]
     run_alembic(url, "upgrade", "head")
