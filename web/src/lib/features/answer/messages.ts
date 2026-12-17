@@ -204,5 +204,6 @@ export const messages = {
 	unhideFailed: '다시 보이게 하지 못했어요. 다시 해 주세요.',
 	commentWriteFailed: '쓰지 못했어요. 다시 해 주세요.',
 	commentClosed: '이 답에는 이제 한마디를 쓸 수 없어요.',
-	commentLimit: '이 답에는 더 쓸 수 없어요.'
+	/** 429 too_many_requests(12-17 Q7-481b A): 숫자 없음. 문구 content-writer 확인 필요 */
+	commentTooMany: '잠시 뒤에 다시 써 주세요.'
 } as const;

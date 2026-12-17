@@ -1897,7 +1897,7 @@
         "summary": "List Comments"
       },
       "post": {
-        "description": "남의 답에 한마디 쓰기. 계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다\n(`service.create_comment`).",
+        "description": "답에 한마디 쓰기(남의 답과 내 답). 429는 `Retry-After`가 붙는다.\n계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다\n(`service.create_comment`).",
         "operationId": "create_comment_answers__answer_id__comments_post",
         "parameters": [
           {
@@ -1999,7 +1999,26 @@
                 }
               }
             },
-            "description": "`not_revealed`, `solo_season`, `nickname_required`, `comment_limit`"
+            "description": "`not_revealed`, `nickname_required`"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`too_many_requests`",
+            "headers": {
+              "Retry-After": {
+                "description": "제한이 풀릴 때까지 남은 초(올림)",
+                "schema": {
+                  "minimum": 1,
+                  "type": "integer"
+                }
+              }
+            }
           },
           "503": {
             "content": {

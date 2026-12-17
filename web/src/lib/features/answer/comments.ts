@@ -35,12 +35,11 @@ export async function setCommentHidden(commentId: string, hidden: boolean): Prom
 	});
 }
 
-/** 쓰기 거절·실패 → 입력 줄 위 오류 줄 글. 숫자는 쓰지 않는다 */
+/** 쓰기 거절·실패 → 입력 줄 위 오류 줄 글. 숫자·남은 초는 쓰지 않는다(Retry-After는 화면에 내지 않는다) */
 export function writeFailure(res: { readonly status: number; readonly error: string }): string {
-	if (res.error === 'comment_limit') return messages.commentLimit;
-	// 답 상태가 바뀜(나만 보기·보관·지움·답 지움 = 404) 또는 그 밖의 거절(403·409)
-	if (res.status === 404 || res.status === 403 || res.error === 'not_revealed' || res.error === 'solo_season') {
-		return messages.commentClosed;
-	}
+	// 요청 수 제한(429 too_many_requests, 12-17 Q7-481b A)
+	if (res.status === 429) return messages.commentTooMany;
+	// 답 상태가 바뀜(나만 보기·보관·지움·답 지움 = 404) 또는 그 밖의 거절(403·409 not_revealed)
+	if (res.status === 404 || res.status === 403 || res.error === 'not_revealed') return messages.commentClosed;
 	return messages.commentWriteFailed;
 }

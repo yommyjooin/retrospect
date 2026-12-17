@@ -232,6 +232,15 @@
 		if (code !== (soloCode ?? '')) return;
 		myAnswers = mineList ?? [];
 		answersState = mineList === null ? 'failed' : 'ready';
+		// 공개 뒤: 읽기 시트·넘겨보기가 쓰는 답 목록(주인은 내 답뿐이다)
+		if (revealed && mineList !== null) {
+			const all = await loadSeasonAnswers(code);
+			if (code !== (soloCode ?? '')) return;
+			if (all !== null) {
+				myAnswers = all.mine;
+				readable = all.all;
+			} else answersState = 'failed';
+		}
 	}
 
 	async function enter(raw: string): Promise<void> {
@@ -249,12 +258,14 @@
 		if (res.kind === 'not_found') {
 			// 혼자 시즌은 주인에게만 열린다(#171): 내 시즌에서 찾는다
 			const own = auth.status === 'in' ? await findOwnedSeason(code) : null;
-			// 혼자 시즌의 공개 후 모양은 흐름 03 범위 밖이라 공개 전 마당 그대로 둔다(#201)
 			revealed = false;
+			readable = [];
 			if (own?.kind !== 'ok') {
 				view = 'link_error';
 				return;
 			}
+			// 혼자 시즌도 공개 뒤에는 링크 시즌과 같은 공개 후 마당·읽기 시트·넘겨보기다(flows 0-3 "그 밖", 12-17 #481 Q7-481c B)
+			revealed = isRevealedAt(own.season.revealAt);
 			const summary = await loadViewer(own.season.code);
 			if (summary.kind === 'unauthorized') {
 				markLoggedOut();
@@ -269,6 +280,16 @@
 			await applySoloSummary(summary, y.viewer);
 			entered = y.season.code;
 			owner = { visibility: own.season.visibility };
+			firstReveal = false;
+			if (revealed) {
+				bubble = null;
+				center = await revealedEntryBubble(y.season.code, { canRead, hasAnswer: mine.size > 0 });
+				revealAfterLeave = false;
+				if (canRead && viewer !== null && !viewer.revealSeen) openFirstReveal(y.season.code);
+				view = 'yard';
+				return;
+			}
+			center = null;
 			setEntryBubble(await entryBubble(y.season.code, { isParticipant: true, hasAnswer: mine.size > 0, closed: y.season.closed }));
 			view = 'yard';
 			return;

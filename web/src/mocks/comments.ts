@@ -4,7 +4,7 @@
 // - 한마디는 공개 뒤인 내가 답한 시즌 J01N-BBBB(닫힌 시즌 × 공개 후)의 답에만 있다. 다른 답은 한마디가 없다(빈 상태). (#481)
 // - 눈오리의 첫 답에 한마디 둘(몽글·솔방울, 공개일 뒤), 내 첫 답에 한마디 셋(눈오리·몽글·솔방울, 몽글 것은 숨김). (#481)
 // - 숨긴 한마디는 답 주인과 쓴 사람에게만 주고, is_hidden은 답 주인에게만 값(그 밖에는 null)이다. (#481)
-// - 내 답에도 쓸 수 있다(12-17, own_answer 없음, 201 `is_hidden: false`). 내 답에 내가 쓴 한마디의 숨기기는 404. 목록은 최신순. 닉네임 전이면 409 nickname_required. 한 답에 내 한마디는 20개까지(409 comment_limit). (#481)
+// - 내 답에도 쓸 수 있다(12-17, own_answer 없음, 201 `is_hidden: false`). 내 답에 내가 쓴 한마디의 숨기기는 404. 목록은 최신순. 닉네임 전이면 409 nickname_required. 개수 상한은 없다(12-17 Q7-481b A). 계정마다 60초에 10개를 넘으면 429 too_many_requests + Retry-After. 혼자 시즌이라고 거절하지 않는다(solo_season 없음, Q7-481c B). (#481)
 // - 한마디 글에 "실패"가 있으면 한 번 503(쓰기 실패 줄을 볼 때), 이어서 다시 쓰면 된다. (#481)
 // - 모르는 답·남의 한마디 지우기·내 답이 아닌 답의 숨기기는 404 not_found. 같은 한마디를 두 번 지우면 두 번째는 404. (#481)
 import { http, HttpResponse } from 'msw';
@@ -23,7 +23,9 @@ type Stored = {
 	is_hidden: boolean;
 };
 
-const LIMIT = 20;
+/** 계정마다 60초에 10개(계약 POST 11단계) */
+const RATE = 10;
+const WINDOW_MS = 60_000;
 const MAX = 200;
 let comments: Stored[] | undefined;
 let failedOnce = false;
@@ -90,7 +92,13 @@ export const commentHandlers = [
 		if (!('body' in b)) return err(400, 'invalid_body');
 		const text = typeof b.body === 'string' ? b.body.trim() : '';
 		if (text === '' || [...text].length > MAX) return err(400, 'invalid_comment_body');
-		if (all().filter((c) => c.answer_id === a.id && c.by === 'me').length >= LIMIT) return err(409, 'comment_limit');
+		const recent = all()
+			.filter((c) => c.by === 'me' && Date.now() - Date.parse(c.created_at) < WINDOW_MS)
+			.map((c) => Date.parse(c.created_at));
+		if (recent.length >= RATE) {
+			const wait = Math.max(1, Math.ceil((Math.min(...recent) + WINDOW_MS - Date.now()) / 1000));
+			return err(429, 'too_many_requests', { 'Retry-After': String(wait) });
+		}
 		if (text.includes('실패') && !failedOnce) {
 			failedOnce = true;
 			return err(503, 'unavailable');

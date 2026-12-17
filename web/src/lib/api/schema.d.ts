@@ -51,7 +51,8 @@ export interface paths {
         put?: never;
         /**
          * Create Comment
-         * @description 남의 답에 한마디 쓰기. 계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다
+         * @description 답에 한마디 쓰기(남의 답과 내 답). 429는 `Retry-After`가 붙는다.
+         *     계정 행 `FOR SHARE`(인증 기본값) → `RETC` → 시즌 → 답 순서다
          *     (`service.create_comment`).
          */
         post: operations["create_comment_answers__answer_id__comments_post"];
@@ -1724,9 +1725,20 @@ export interface operations {
                     "application/json": components["schemas"]["Error"];
                 };
             };
-            /** @description `not_revealed`, `solo_season`, `nickname_required`, `comment_limit` */
+            /** @description `not_revealed`, `nickname_required` */
             409: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `too_many_requests` */
+            429: {
+                headers: {
+                    /** @description 제한이 풀릴 때까지 남은 초(올림) */
+                    "Retry-After"?: number;
                     [name: string]: unknown;
                 };
                 content: {
