@@ -2,7 +2,7 @@
 // 명세: contracts/diary.md "초대 코드 (#544)"(DiarySeason.invite_code: 지운 시즌 null, 그 밖에 "XXXX-XXXX"),
 // docs/design/flows/11-azit-diary.md "다이어리에서 마당으로 가는 길 (12-17 #544)"(분기표: invite_code가 문자열이면 길, null이면 길 없음,
 // 화면은 is_solo·revealed·is_closed로 거르지 않음, 시즌 줄에는 길 없음), design/current/diary-1216.md "3차 (12/17, #544)"
-// (머리 줄 오른쪽 글자 링크, <a href>, href = /i/{invite_code}, 새 창 없음, 높이 48px, 지운 시즌은 흐린 길·빈 자리 없음),
+// (시즌 이름 아래 공개일 줄 맨 오른쪽 글자 링크(12-17 대표 결정으로 머리 줄에서 옮김), <a href>, href = /i/{invite_code}, 새 창 없음, 높이 48px, 지운 시즌은 흐린 길·빈 자리 없음),
 // docs/content/diary-to-madang-copy.md(보이는 글자 "마당 보기", 화면 읽기 이름 "{시즌 이름} 마당 보기").
 // 대표 질문 Q11-544a·b·c(남의 아지트, 지운 뒤 누름, 마당 ←)는 답 전이라 여기서 보지 않는다.
 import { expect, test, type Locator, type Page } from "@playwright/test";
@@ -15,6 +15,7 @@ import {
 } from "./fake-api";
 import {
   DIARY_PATH,
+  QB1,
   T_BOOK,
   T_GONE,
   T_SOLO,
@@ -224,6 +225,92 @@ const OPEN_CASES: OpenCase[] = [
   },
 ];
 
+/** 시즌 이름이 390에서 두 줄이 되는 긴 시즌(공개일 "11월 28일"은 답 날짜와 겹치지 않는다) */
+const LONG_NAME = "동네 골목 뜨개질과 겨울 산책을 함께 하는 이웃 모임";
+const LONG_NAME_Q = "골목 산책에서 가장 오래 머문 곳은?";
+const LONG_NAME_SEASON: SeedSeason = {
+  title: LONG_NAME,
+  revealAt: PAST,
+  code: "L0NG-NAME",
+  answers: [
+    {
+      question: LONG_NAME_Q,
+      body: "모퉁이 붕어빵 가게",
+      createdAt: "2026-11-20T03:00:00Z",
+    },
+  ],
+};
+
+type Box = { x: number; y: number; width: number; height: number };
+const midY = (b: Box) => b.y + b.height / 2;
+
+/**
+ * 시즌 안 화면 머리글의 공개일 글 자리. 공개일 문구는 content-writer라 날(예 "11월 30일")만 찾는다
+ * (two-step.e2e.ts 머리 공개일 테스트와 같다). 글 순서에서 처음 나오는 그 날 글자의 상자
+ */
+async function revealDayBox(page: Page, day: string): Promise<Box | null> {
+  return page.evaluate((d) => {
+    const walker = document.createTreeWalker(
+      document.body,
+      NodeFilter.SHOW_TEXT,
+    );
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const text = n.textContent ?? "";
+      const at = text.indexOf(d);
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(n, at);
+      range.setEnd(n, at + d.length);
+      const r = range.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      return { x: r.x, y: r.y, width: r.width, height: r.height };
+    }
+    return null;
+  }, day);
+}
+
+/**
+ * 마당 길이 공개일 줄의 맨 오른쪽 끝에 있다:
+ * 세로 가운데가 공개일 글과 12px 안, 공개일 글보다 오른쪽, 오른쪽 끝이 본문 칸(첫 답 카드 폭) 90% 지점 이상이고 화면 안,
+ * 위끝이 시즌 이름 아래끝보다 아래, ← 와 같은 줄이 아니다
+ */
+async function expectYardLinkOnRevealRow(
+  page: Page,
+  title: string,
+  day: string,
+  firstQuestion: string,
+): Promise<void> {
+  const back = await backArrow(page); // 맨 위로 올린다
+  const link = yardLink(page, title);
+  await expect(link).toBeVisible();
+  const vw = page.viewportSize()?.width ?? 390;
+  const lb = await link.boundingBox();
+  const bb = await back.boundingBox();
+  const nb = await page.getByText(title, { exact: true }).first().boundingBox();
+  const cb = await diaryAnswer(page, firstQuestion).first().boundingBox();
+  const db = await revealDayBox(page, day);
+  if (!lb || !bb || !nb || !cb || !db)
+    throw new Error(
+      "마당 길·←·시즌 이름·첫 답·공개일 글 중 보이지 않는 것이 있다",
+    );
+
+  expect(
+    Math.abs(midY(lb) - midY(db)),
+    "공개일 글과 같은 줄(세로 가운데 12px 안)",
+  ).toBeLessThanOrEqual(12);
+  expect(lb.x, "공개일 글보다 오른쪽").toBeGreaterThanOrEqual(db.x + db.width);
+  expect(
+    lb.x + lb.width,
+    "줄의 맨 오른쪽 끝(본문 칸 90% 지점 이상)",
+  ).toBeGreaterThanOrEqual(cb.x + cb.width * 0.9);
+  expect(lb.x + lb.width, "화면 밖으로 나가지 않는다").toBeLessThanOrEqual(vw);
+  expect(lb.y, "시즌 이름 아래").toBeGreaterThanOrEqual(nb.y + nb.height - 1);
+  expect(
+    Math.abs(midY(lb) - midY(bb)),
+    "← 의 머리 줄이 아니다",
+  ).toBeGreaterThan(12);
+}
+
 test.describe("season page has a link to its yard", () => {
   test("season_page_has_a_link_named_season_name_madang_bogi_to_its_invite_code", async ({
     page,
@@ -275,30 +362,28 @@ test.describe("season page has a link to its yard", () => {
     });
   }
 
-  test("yard_link_sits_at_the_right_end_of_the_season_page_head_on_the_same_row_as_back", async ({
+  test("yard_link_sits_at_the_right_end_of_the_reveal_date_row", async ({
     page,
   }) => {
-    // diary-1216.md 3차 "자리": 머리 줄(←와 같은 줄)의 오른쪽 끝, 시즌 이름 위
+    // diary-1216.md 3차 "자리"(12-17 대표 "마당 보기를 \"12월 24일의 열려요\" 와 같은 줄의 맨 오른쪽에 배치"):
+    // 시즌 이름 아래 공개일 줄의 맨 오른쪽 끝. ← 의 머리 줄이 아니다
     await openDiary(page, { seasons: [book()] }, T_BOOK);
-    const back = await backArrow(page);
-    const link = yardLink(page, T_BOOK);
-    const vw = page.viewportSize()?.width ?? 390;
-    const lb = await link.boundingBox();
-    const bb = await back.boundingBox();
-    if (!lb || !bb) throw new Error("← 또는 마당 길이 보이지 않는다");
-    expect(lb.y + lb.height, "화면 맨 위 100px 안").toBeLessThanOrEqual(100);
-    expect(lb.x + lb.width / 2, "오른쪽 절반").toBeGreaterThan(vw / 2);
-    expect(lb.x + lb.width, "화면 밖으로 나가지 않는다").toBeLessThanOrEqual(
-      vw,
-    );
-    const center = (b: { y: number; height: number }) => b.y + b.height / 2;
-    expect(
-      Math.abs(center(lb) - center(bb)),
-      "←와 같은 줄",
-    ).toBeLessThanOrEqual(12);
-    const name = page.getByText(T_BOOK, { exact: true }).first();
-    const nb = await name.boundingBox();
-    if (nb) expect(lb.y, "시즌 이름 위").toBeLessThan(nb.y);
+    await expectYardLinkOnRevealRow(page, T_BOOK, "11월 30일", QB1);
+  });
+
+  test("yard_link_stays_on_the_reveal_date_row_when_the_season_name_wraps_to_two_lines", async ({
+    page,
+  }) => {
+    // 이름이 길어 두 줄이어도 링크는 이름 줄이 아니라 그 아래 공개일 줄 오른쪽 끝에 있다(diary-1216.md 3차 "폭" 390)
+    await openDiary(page, { seasons: [LONG_NAME_SEASON] }, LONG_NAME);
+    const name = page.getByText(LONG_NAME, { exact: true }).first();
+    const lines = await name.evaluate((el) => {
+      const lh = parseFloat(getComputedStyle(el).lineHeight);
+      const h = el.getBoundingClientRect().height;
+      return Number.isFinite(lh) && lh > 0 ? h / lh : 0;
+    });
+    expect(lines, "준비: 시즌 이름이 두 줄 이상").toBeGreaterThanOrEqual(1.5);
+    await expectYardLinkOnRevealRow(page, LONG_NAME, "11월 28일", LONG_NAME_Q);
   });
 
   test("yard_link_touch_target_is_at_least_44px_high", async ({ page }) => {
