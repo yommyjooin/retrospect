@@ -290,7 +290,7 @@
 |---|---|
 | 줄 | `display: flex; justify-content: flex-end`, 높이 48px(링크가 정함), 좌우 `--pad`(`main`과 같다) |
 | 링크 | 다이어리 3차 "정한 것" 표의 모양·크기·읽기 이름·초점·누름 값을 그대로 쓴다: 글자 링크, 밑줄 3px 띄움, `--t-button-s`, `--link`, 높이 48px 이상, 안쪽 여백 12px, `margin-right: -12px`로 글자 끝을 `--pad` 선에 맞춘다, `white-space: nowrap`. 다이어리 `SeasonPage`의 `.yard`와 같은 값 |
-| 글자 | `docs/content/diary-to-madang-copy.md`의 다이어리 문구와 같은 것을 쓴다(content-writer가 이 화면 읽기 이름만 더한다: 시즌 이름이 없으므로 `aria-label`에 방 주인 닉네임을 넣는 안 등) |
+| 글자 | `docs/content/diary-to-madang-copy.md`의 다이어리 문구와 같은 것을 쓴다. ~~(content-writer가 이 화면 읽기 이름만 더한다: 시즌 이름이 없으므로 `aria-label`에 방 주인 닉네임을 넣는 안 등)~~ 정함(12-17): 시즌 이름은 이 화면이 이미 받는 시즌 요약(`/invites/{code}/summary`)의 `season.title`을 쓴다. `aria-label` "{시즌 이름} 마당 보기"(`diary-to-madang-copy.md` 6-3). 화면에 시즌 이름을 새로 보이게 하지는 않는다 |
 | `href` | `resolve('/i/[code]', { code })` 의 `code`는 이 화면 주소의 초대 코드. 새 요청·서버 변경 없음 |
 | 새 부품 | 없다 |
 
@@ -324,5 +324,5 @@
 
 ### 명세 확인 필요 (planner)
 
-- 이 화면의 마당 ←(Q11-544c B)가 "남의 아지트 시즌 안 화면으로" 돌아오는지(다이어리 길과 같게). 이 화면이 들어온 곳을 기록 상태로 알려야 한다.
-- 시즌 이름이 이 화면에 없어 `aria-label`에 시즌 이름을 못 넣는다. 닉네임으로 갈음해도 되는지 content-writer와 정한다.
+- ~~이 화면의 마당 ←(Q11-544c B)가 "남의 아지트 시즌 안 화면으로" 돌아오는지(다이어리 길과 같게). 이 화면이 들어온 곳을 기록 상태로 알려야 한다.~~ 풀림: 마당 ←는 이 화면으로 돌아온다(대표 12-17 Q11-544c B, flows 11 "마당 ← (12-17 #544)"). 읽기 이름 "{닉네임}의 아지트 시즌으로".
+- ~~시즌 이름이 이 화면에 없어 `aria-label`에 시즌 이름을 못 넣는다. 닉네임으로 갈음해도 되는지 content-writer와 정한다.~~ 풀림: 닉네임으로 갈음하지 않고 시즌 이름(`season.title`)을 쓴다(위 글자 행).
