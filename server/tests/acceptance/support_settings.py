@@ -14,7 +14,12 @@ from typing import Any
 import httpx
 from sqlalchemy import text
 
-from tests.acceptance.support import PAST_INTERVALS, assert_season_detail, instant
+from tests.acceptance.support import (
+    PAST_INTERVALS,
+    assert_season_detail,
+    distinct_hex,
+    instant,
+)
 from tests.acceptance.support_answers import AFTER, AnswerApi, Person
 
 __all__ = [
@@ -96,7 +101,7 @@ def make_world(
     visibility: str | None = None,
     nickname: str = "주인",
 ) -> SettingsWorld:
-    owner = owner or aapi.person(f"{nickname}{uuid.uuid4().hex[:6]}")
+    owner = owner or aapi.person(f"{nickname}{distinct_hex(6)}")
     extra: dict[str, Any] = {}
     if visibility is not None:
         extra["visibility"] = visibility

@@ -74,6 +74,7 @@ __all__ = [
     "count_rows",
     "create_auth_app",
     "dashed",
+    "distinct_hex",
     "dump_database",
     "e164",
     "edit_key",
@@ -751,6 +752,8 @@ async def dump_database(engine: Any) -> tuple[str, list[bytes]]:
     """`public` 스키마 모든 테이블의 모든 행.
 
     돌려주는 것: 행 전체를 `::text`로 바꾼 텍스트, bytea 열의 원래 바이트 목록.
+    두 값은 행의 물리 순서에 기대지 않는다(#520). 행 텍스트 줄과 bytea 목록은 정렬해서 돌려준다.
+    정렬은 개수를 바꾸지 않는다. 그래서 같은 값이 하나 늘거나 줄어도 `==` 비교가 다르다고 본다.
     """
     from sqlalchemy import text
 
@@ -761,7 +764,10 @@ async def dump_database(engine: Any) -> tuple[str, list[bytes]]:
         tables = list(
             (
                 await conn.execute(
-                    text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+                    text(
+                        "SELECT tablename FROM pg_tables WHERE schemaname = 'public' "
+                        "ORDER BY tablename"
+                    )
                 )
             ).scalars()
         )
@@ -773,7 +779,8 @@ async def dump_database(engine: Any) -> tuple[str, list[bytes]]:
             await conn.execute(
                 text(
                     "SELECT table_name, column_name FROM information_schema.columns "
-                    "WHERE table_schema = 'public' AND data_type = 'bytea'"
+                    "WHERE table_schema = 'public' AND data_type = 'bytea' "
+                    "ORDER BY table_name, column_name"
                 )
             )
         ).all()
@@ -782,7 +789,24 @@ async def dump_database(engine: Any) -> tuple[str, list[bytes]]:
                 text(f"SELECT {preparer.quote(column)} FROM {preparer.quote(table)}")  # noqa: S608
             )
             raw.extend(bytes(v) for v in result.scalars() if v is not None)
-    return "\n".join(rows_text), raw
+    return "\n".join(sorted(rows_text)), sorted(raw)
+
+
+# 이 프로세스에서 `distinct_hex`가 이미 내준 값. 병렬 워커는 프로세스와 DB가 따로라 겹쳐도 된다.
+_issued_hex: set[str] = set()
+
+
+def distinct_hex(n_chars: int) -> str:
+    """무작위 소문자 hex `n_chars`자. 이 프로세스에서 이미 내준 값은 다시 내주지 않는다(#510).
+
+    짧은 무작위 꼬리표로 한 테스트 안에서 닉네임을 여럿 만들면 생일 충돌로 `nickname_key` 유일
+    제약에 걸릴 수 있다. 이 함수는 만들 때부터 겹치지 않게 한다. 값의 순서는 무작위로 남는다.
+    """
+    while True:
+        value = secrets.token_hex((n_chars + 1) // 2)[:n_chars]
+        if value not in _issued_hex:
+            _issued_hex.add(value)
+            return value
 
 
 # ------------------------------------------- 시즌 계약(contracts/seasons.md)용 도우미
