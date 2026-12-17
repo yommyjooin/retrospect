@@ -197,7 +197,7 @@ export class FakeApi {
 						}
 					: unauthorized;
 			case 'GET /me/profile':
-				return this.loggedIn ? { status: 200, body: { nickname: '털실', icon: SAVED_ICON } } : unauthorized;
+				return this.loggedIn ? { status: 200, body: { nickname: '털실', icon: SAVED_ICON, nickname_changeable: true, icon_changeable: true } } : unauthorized;
 			case 'GET /me/nickname':
 				return this.loggedIn ? { status: 200, body: { nickname: '털실' } } : unauthorized;
 			case 'GET /seasons':
