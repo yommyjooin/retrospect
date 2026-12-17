@@ -64,10 +64,9 @@ async function readProfile(signal?: AbortSignal): Promise<void> {
 		const both = res.data.nickname !== null && res.data.icon !== null;
 		auth.nickname = both ? res.data.nickname : null;
 		auth.icon = both ? res.data.icon : null;
-		// 서버는 늘 두 키를 준다(계약 answers). 키가 아예 없으면(변경권 이전의 가짜 API) 고칠 수 있는 것으로 본다:
-		// 링크는 보이고, 프로필 수정 화면이 `GET /me/profile`로 다시 보고 고칠 것이 없으면 더보기로 돌려보낸다.
-		auth.iconChangeable = both ? (res.data.icon_changeable ?? true) : null;
-		auth.nicknameChangeable = both ? (res.data.nickname_changeable ?? true) : null;
+		// 키가 없으면 false로 본다(링크·배지 없음). 서버는 늘 두 키를 준다(계약 answers)
+		auth.iconChangeable = both ? res.data.icon_changeable === true : null;
+		auth.nicknameChangeable = both ? res.data.nickname_changeable === true : null;
 	} else if (res.status === 401) setOut();
 	else {
 		auth.iconChangeable = null;

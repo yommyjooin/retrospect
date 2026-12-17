@@ -385,6 +385,7 @@
 	async function confirmNickname() {
 		if (!sheetOpen || sending) return;
 		const value = clampNickname(text);
+		const before = nickname;
 		leftConfirmation = false;
 		sending = true;
 		const res = await changeNickname(value);
@@ -403,10 +404,9 @@
 				void sync();
 				return;
 			}
-			if (res.changeable) {
-				// 바뀐 것 없음(같은 글자)이고 변경권이 남았다: 머문다
+			if (res.changeable && res.nickname === before) {
+				// 바뀐 것 없음(같은 글자, 변경권 그대로): 토스트 없이 시트만 닫고 머문다
 				closeSheet();
-				show(m.toast.nicknameChanged);
 				return;
 			}
 			return finished('nickname', 'changed', m.toast.nicknameChanged);
