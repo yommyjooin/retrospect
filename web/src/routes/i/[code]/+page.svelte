@@ -456,9 +456,10 @@
 	/** 들어온 곳을 가르는 열쇠: 이 마당의 초대 코드(정규형) */
 	const yardKey = () => normalizeInviteCode(page.params.code ?? '') ?? (page.params.code ?? '');
 	let origin = $state<YardFrom | null>(null);
-	afterNavigate(({ type }) => {
+	afterNavigate(({ type, shallow }) => {
+		// shallow(시트·내 답 읽기·고치기의 keepState·pushState)는 noteYardNavigation이 건너뛴다
 		const code = yardKey();
-		noteYardNavigation(type, code, page.state.yardFrom);
+		noteYardNavigation(type, code, page.state.yardFrom, shallow);
 		origin = yardOrigin(code);
 	});
 	const backLabel = $derived(yardBackLabel(origin));

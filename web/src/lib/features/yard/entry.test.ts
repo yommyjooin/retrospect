@@ -69,6 +69,19 @@ describe('마당에 들어온 곳(#544)', () => {
 		expect(yardOrigin('AAAA-BBBB')).toEqual({ kind: 'diary' });
 	});
 
+	it('shallow 이동(내 답 읽기·고치기의 keepState)은 상태에 yardFrom이 없어도 들어온 곳을 지우지 않는다', () => {
+		setHistory(5);
+		noteYardNavigation('goto', 'AAAA-BBBB', { kind: 'azit', nickname: '가람' });
+		setHistory(6);
+		noteYardNavigation('goto', 'AAAA-BBBB', undefined, true);
+		expect(yardOrigin('AAAA-BBBB')).toEqual({ kind: 'azit', nickname: '가람' });
+		setHistory(7);
+		noteYardNavigation('popstate', 'AAAA-BBBB', { kind: 'diary' }, true); // 펼쳐진 yardFrom이 딸려 온 시트 기록
+		expect(yardOrigin('AAAA-BBBB')).toEqual({ kind: 'azit', nickname: '가람' });
+		expect(leaveToOrigin('AAAA-BBBB')).toBe(true);
+		expect(go).toHaveBeenCalledWith(-3);
+	});
+
 	it('기록 자리를 못 읽으면 들어온 곳을 모르는 것으로 둔다(이름을 거짓으로 말하지 않는다)', () => {
 		setHistory(null);
 		noteYardNavigation('goto', 'AAAA-BBBB', { kind: 'diary' });

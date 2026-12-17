@@ -16,6 +16,11 @@ export type ReturnSnapshot = {
 
 let kept: ReturnSnapshot | null = null;
 
+/** 로그아웃·계정이 바뀐 로그인 때 남긴 화면을 비운다 */
+export function dropSnapshot(): void {
+	kept = null;
+}
+
 export function keepSnapshot(snapshot: ReturnSnapshot): void {
 	kept = snapshot;
 }

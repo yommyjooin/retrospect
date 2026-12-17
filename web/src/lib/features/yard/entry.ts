@@ -36,7 +36,15 @@ export function yardLinkClick(e: MouseEvent, code: string, from: YardFrom): void
  * 앱 안 이동(goto)이나 기록 되돌림(popstate)으로 들어온 기록이 `yardFrom`을 갖고 있으면 그 자리를 기억한다.
  * 그 밖의 새 이동(링크 등)과 문서 불러오기(enter)는 비운다. popstate인데 상태가 없으면(마당 안 시트 기록) 그대로 둔다.
  */
-export function noteYardNavigation(type: string | null, code: string, yardFrom: YardFrom | undefined): void {
+export function noteYardNavigation(
+	type: string | null,
+	code: string,
+	yardFrom: YardFrom | undefined,
+	shallow = false
+): void {
+	// 마당 안 시트·내 답 읽기·고치기는 shallow 이동(`goto(..., { shallow: true })`, pushState)이다. 마당이 바뀐 것이 아니고
+	// 그 기록에는 yardFrom이 없을 수 있다(SvelteKit 3.5 `Navigation.shallow`). 들어온 곳은 그대로 둔다
+	if (shallow) return;
 	if (type === 'enter') {
 		entry = null;
 		return;
@@ -47,6 +55,11 @@ export function noteYardNavigation(type: string | null, code: string, yardFrom: 
 		return;
 	}
 	if (type !== 'popstate') entry = null;
+}
+
+/** 로그아웃·계정이 바뀐 로그인 때 들어온 곳을 비운다 */
+export function resetYardEntry(): void {
+	entry = null;
 }
 
 /** 이 마당의 들어온 곳. 없으면 null */
