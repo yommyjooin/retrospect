@@ -91,15 +91,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 남의 아지트(#501) 다섯 파일 + '/' 든 닉네임(#512)
 		const azitVisit = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-visit\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitVisit?.[1]?.split(' ').sort()).toEqual(['entry', 'principles', 'room', 'season', 'slash-nickname', 'states']);
-<<<<<<< HEAD
 		// 남의 아지트 시즌 안 한마디(#511) 여섯 파일
 		const azitHanmadi = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-hanmadi\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitHanmadi?.[1]?.split(' ').sort()).toEqual(['access', 'failure', 'parity', 'principles', 'view', 'write']);
-=======
 		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일
 		const azitTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-tab\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'tabs']);
->>>>>>> origin/main
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
