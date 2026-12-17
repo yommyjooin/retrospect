@@ -14,3 +14,13 @@
 - **남은 일**: QA(qa-reviewer). PR 본문에 `acceptance-change` 라벨이 필요하다고 적는다.
 - **막힌 것**: 없음. 참고: 이 머신에는 `postgres` 계정이 없어서 `postgresql+asyncpg://yejinjang@localhost:5432/retrospect_test_t520`을 썼다.
 - **다음 시작점**: QA 결과를 이 파일에 보탠다 → 초안 PR(Closes #520, #510은 서버 항목만. 다이어리 항목은 #521).
+
+## QA 1차 (12-17): 통과
+- 반증 시도 세 가지 모두 깨지지 않았다.
+  - 1001명 테스트: 넣는 순서·id·created_at 순서가 key 순서와 같아질 확률은 1/1000!이다.
+  - dump: 정렬 단위는 행 문자열이다. 줄바꿈이 든 값을 쪼개지 않고, `표이름:` 접두어로 다른 표로 옮겨 간 행도 다르다고 본다.
+  - distinct_hex: 모양이 같고, hypothesis 재현에 주는 영향이 없다.
+- 뮤테이션: 정렬 없음·reverse는 3/3 잡힘. 원문 nickname 키는 mixed_script 테스트가 잡음. `key.upper()`는 살아남음. 예전부터 있던 빈틈이다(후속 #536).
+- dump 탐침 6개 결과가 맞다. 물리 위치만 옮기면 같다고 보고, 예전 도우미에서는 #520을 재현한다.
+- 50회 50/50. 전체 pytest -n 2: 9484 통과, serial 13 통과. ruff·format·mypy 통과.
+- **다음 시작점**: 초안 PR. 대표·PM이 ready로 바꾸고 CI → 머지 승인.
