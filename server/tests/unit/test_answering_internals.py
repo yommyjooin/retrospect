@@ -426,8 +426,9 @@ def test_every_refusal_code_has_a_status() -> None:
         "invalid_nickname": 400,
         "invalid_icon": 400,
         "nickname_taken": 409,
-        "nickname_change_too_soon": 409,
+        "nickname_change_unavailable": 409,
         "icon_taken": 409,
+        "icon_change_unavailable": 409,
         "profile_exists": 409,
         "profile_required": 409,
     }
@@ -541,7 +542,9 @@ async def test_set_nickname_rewrites_only_my_answers(sm: SM) -> None:
         s.add(Answer(question_id=q, author_nickname="old", user_id=me, body="b"))
         s.add(Answer(question_id=q, author_nickname="other", user_id=other, body="b"))
     async with sm.begin() as s:
-        assert await nicknames.set_nickname(s, me, "New", T0) == "New"
+        assert await nicknames.set_nickname(s, me, "New", T0) == nicknames._NicknameChanged(
+            "New", True, False
+        )
     async with sm() as s:
         names = sorted((await s.execute(select(Answer.author_nickname))).scalars())
         assert await nicknames.get_nickname(s, me) == "New"

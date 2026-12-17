@@ -423,10 +423,6 @@ jobs:
           grep -q 'acceptance/account-delete/otp-zero.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/give-up.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/account-delete/give-up-history.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
-          # 닉네임 바꾸기(#283)
-          for f in a11y branches change-screen history-and-refresh leave more retry-timeout sheet undo; do
-            grep -q "acceptance/nickname-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
-          done
           # 더보기 연결된 로그인·로그아웃, 계정 삭제 ← 이름(#338), 로그아웃 시간 제한·가린 번호(#399)
           for f in login-row logout delete-back-name logout-timeout masked-phone; do
             grep -q "acceptance/more-logout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -442,6 +438,10 @@ jobs:
           # 더보기 닉네임 줄 내 사람 아이콘(#465)
           for f in icon; do
             grep -q "acceptance/more-icon/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 더보기 프로필과 프로필 수정(#487, 얼굴·닉네임 한 화면)
+          for f in branches everywhere nickname profile screen; do
+            grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do

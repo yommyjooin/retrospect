@@ -365,14 +365,16 @@ def test_a_taken_nickname_change_leaves_owner_nickname_unchanged(
     assert owner_nickname_of(aapi, ow.code) == ow.owner.nickname
 
 
-def test_every_change_in_a_row_is_reflected_on_the_very_next_request(
-    aapi: AnswerApi, clock: FakeClock
+async def test_every_change_in_a_row_is_reflected_on_the_very_next_request(
+    aapi: AnswerApi, auth_db: Any
 ) -> None:
-    # #76 2b(answers 계약 `PUT /me/nickname` 3~5): 센 바꾸기 뒤 30일 안의 센 바꾸기는 `409`.
-    # 그래서 연달아 바꾸기는 30일 제한과 상관없는 경로(저장 모양만 바꾸기, 되돌리기)와
-    # 30일 뒤의 센 바꾸기를 섞는다. 바뀔 때마다 바로 다음 요청이 바뀐 값을 보여야 한다.
+    # #487: 바꾸기마다 변경권 1장을 쓴다. 2장 이상은 API로 만들 수 없어 DB에 넣는다.
+    # 바뀔 때마다 바로 다음 요청이 바뀐 값을 보여야 한다.
+    from tests.acceptance.support_nickname import set_nickname_tickets
+
     first = unique("처음")
     owner = aapi.person(first)
+    await set_nickname_tickets(auth_db, owner.user_id, 3)
     code = aapi.new_season(owner, ["하나"])["invite_code"]
     assert owner_nickname_of(aapi, code) == first
 
@@ -382,15 +384,10 @@ def test_every_change_in_a_row_is_reflected_on_the_very_next_request(
         assert r.json()["nickname"] == value
         assert owner_nickname_of(aapi, code) == value
 
-    counted_at = clock()
     second = unique("바꿈")
-    change_to(second)  # 센 바꾸기(처음 이름은 주인이 잡아 둔다)
-    change_to(second.lower())  # 저장 모양만 바꾸기(키가 같다)
-    change_to(first)  # 되돌리기(자신이 잡아 둔 이름)
-    # 세션도 30일에 끝나므로 30일 뒤 시계에서 다시 로그인한다.
-    clock.set(counted_at + timedelta(days=30))
-    aapi.relogin(owner)
-    change_to(unique("또바꿈"))  # 첫 센 바꾸기 + 정확히 30일: 다시 센 바꾸기가 된다
+    change_to(second)  # 처음 이름은 주인이 잡아 둔다
+    change_to(second.lower())  # 대소문자만(키가 같다)
+    change_to(first)  # 자신이 잡아 둔 이름
 
 
 # ---------------------------------------------------------------- null

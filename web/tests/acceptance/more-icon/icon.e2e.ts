@@ -1,20 +1,23 @@
-// 더보기 닉네임 줄의 내 사람 아이콘(#465).
-// 명세: docs/design/flows/12-more.md "닉네임 줄의 내 사람 아이콘"(조건 표, 누르는 대상 없음, aria-hidden, 줄 이름 그대로, 바꾸기 없음),
-// docs/product/requirements/person-icon-nickname.md(더보기 아이콘 줄), answers 계약 GET /me/profile의 icon(닉네임이 없으면 null).
-// 가짜 API: ../nickname-change/fake-api.ts(GET /me/profile = {nickname, icon, nickname_changeable_at}, 기본 아이콘 testIcon(3)).
-// 아이콘이 어떤 요소인지(svg·img·canvas)는 정하지 않았다. "닉네임 글보다 왼쪽에 있는 그림 요소"로 찾는다(README "명세를 읽은 방법").
+// 더보기의 내 사람 아이콘(#465, #487이 모양을 덮음).
+// 명세: docs/design/flows/12-more.md "더보기 프로필과 프로필 수정"(12-16 대표 #483 ② + 연필 배지 ㉠, 12-17 프로필 수정 한 화면이
+// "닉네임 줄의 내 사람 아이콘"의 모양을 덮었다: 닉네임 줄 왼쪽 아이콘 → 맨 위 큰 얼굴, 덩어리를 누르면 프로필 수정), "닉네임 줄의 내 사람 아이콘"
+// 조건 표 중 여전히 맞는 줄(짓기 전 아이콘 없음, 닉네임을 바꿔도 아이콘 그대로), 요구사항 person-icon-nickname.md D, answers 계약 GET /me/profile의 icon.
+// 가짜 API: ../nickname-change/fake-api.ts(GET /me/profile = {nickname, icon, nickname_changeable, icon_changeable}, 기본 아이콘 testIcon(3)).
+// 큰 얼굴 찾기는 ../face-change/helpers.ts의 markBigFace(화면 위쪽 절반의 80px 이상 그림 요소 하나)를 쓴다.
+// 덩어리 링크 이름·aria-hidden은 ../face-change/profile.e2e.ts가 본다(README "옮긴 테스트").
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { ME, installApi, testIcon } from "../nickname-change/fake-api";
 import {
-  CHANGE_PATH,
-  COPY,
-  MORE_PATH,
-  changeAndSeeToast,
-  changeTitle,
-  nicknameRow,
-  openMore,
-  pathname,
-} from "../nickname-change/helpers";
+  backButton,
+  bigFace,
+  COPY as PROFILE_COPY,
+  markBigFace,
+  profileLink,
+  sendNickname,
+  statusWith,
+  waitProfileReady,
+} from "../face-change/helpers";
+import { ME, installApi, testIcon } from "../nickname-change/fake-api";
+import { COPY, MORE_PATH, nicknameRow } from "../nickname-change/helpers";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -63,7 +66,6 @@ async function markIconsLeftOf(
     { anchorText, selector: GRAPHIC },
   );
 }
-const markedIcon = (p: Page) => p.locator('[data-td-icon="1"]');
 
 async function openMoreWithIcon(page: Page, iconNo?: number) {
   const api = await installApi(page);
@@ -74,65 +76,28 @@ async function openMoreWithIcon(page: Page, iconNo?: number) {
   return api;
 }
 
-test("named_person_sees_their_person_icon_left_of_the_nickname_in_the_more_row", async ({
-  page,
-}) => {
-  await openMoreWithIcon(page);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), ME)).toBe(1);
-  const icon = markedIcon(page);
-  await expect(icon).toBeVisible();
-  const box = await icon.boundingBox();
-  expect(box && box.width >= 16 && box.height >= 16, "알아볼 만한 크기").toBe(
-    true,
-  );
-});
-
-test("the_icon_is_hidden_from_screen_readers_and_the_row_name_is_unchanged", async ({
-  page,
-}) => {
-  await openMoreWithIcon(page);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), ME)).toBe(1);
-  const hidden = await markedIcon(page).evaluate(
-    (el) => el.closest('[aria-hidden="true"]') !== null,
-  );
-  expect(hidden, '아이콘(또는 그 조상)에 aria-hidden="true"').toBe(true);
-  await expect(nicknameRow(page)).toHaveAccessibleName(COPY.rowAria(ME));
-  await expect(nicknameRow(page).getByRole("img")).toHaveCount(0);
-});
-
 test("the_icon_drawing_comes_from_my_profile_icon", async ({
   page,
   context,
 }) => {
   // 다른 아이콘이면 다른 그림이다(빈 자리·고정 그림이 아니다)
   await openMoreWithIcon(page, 1);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), ME)).toBe(1);
-  const a = await markedIcon(page).screenshot({ animations: "disabled" });
+  await expect.poll(() => markBigFace(page)).toBe(1);
+  const a = await bigFace(page).screenshot({ animations: "disabled" });
   const other = await context.newPage();
   await openMoreWithIcon(other, 6);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(other), ME)).toBe(1);
-  const b = await markedIcon(other).screenshot({ animations: "disabled" });
+  await expect.poll(() => markBigFace(other)).toBe(1);
+  const b = await bigFace(other).screenshot({ animations: "disabled" });
   expect(a.equals(b), "아이콘 1과 6의 그림이 같으면 안 된다").toBe(false);
 });
 
-test("pressing_the_icon_opens_the_nickname_change_screen_like_the_rest_of_the_row", async ({
+test("more_has_no_redraw_or_decorate_control_for_the_icon", async ({
   page,
 }) => {
+  // 얼굴 바꾸기(#487)는 있다. 다시 뽑기·꾸미기(아지트 1/8)와 "아이콘" 이름의 조작은 없다
   await openMoreWithIcon(page);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), ME)).toBe(1);
-  const box = await markedIcon(page).boundingBox();
-  if (!box) throw new Error("아이콘 상자가 없다");
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(changeTitle(page)).toBeVisible();
-  expect(pathname(page)).toBe(CHANGE_PATH);
-});
-
-test("there_is_no_way_to_change_or_redraw_the_icon_on_more", async ({
-  page,
-}) => {
-  await openMoreWithIcon(page);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), ME)).toBe(1);
-  for (const re of [/얼굴/, /아이콘/, /다시 뽑/, /꾸미/]) {
+  await expect.poll(() => markBigFace(page)).toBe(1);
+  for (const re of [/아이콘/, /다시 뽑/, /꾸미/]) {
     await expect(page.getByRole("button", { name: re })).toHaveCount(0);
     await expect(page.getByRole("link", { name: re })).toHaveCount(0);
   }
@@ -141,7 +106,8 @@ test("there_is_no_way_to_change_or_redraw_the_icon_on_more", async ({
 test("person_without_a_nickname_has_no_icon_or_stand_in_picture_in_the_row", async ({
   page,
 }) => {
-  await openMore(page, { nickname: null });
+  await installApi(page, { nickname: null });
+  await page.goto(MORE_PATH);
   const row = nicknameRow(page);
   await expect(row).toContainText(COPY.rowUnset);
   await expect(row).toHaveAccessibleName(COPY.rowAriaUnset);
@@ -154,14 +120,19 @@ test("person_without_a_nickname_has_no_icon_or_stand_in_picture_in_the_row", asy
 
 test("changing_the_nickname_keeps_the_same_icon", async ({ page }) => {
   await openMoreWithIcon(page);
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), ME)).toBe(1);
-  const before = await markedIcon(page).screenshot({ animations: "disabled" });
-  await nicknameRow(page).click();
-  await expect(changeTitle(page)).toBeVisible();
-  await changeAndSeeToast(page, "보리");
-  await expect(nicknameRow(page)).toContainText("보리");
-  await expect.poll(() => markIconsLeftOf(nicknameRow(page), "보리")).toBe(1);
-  const after = await markedIcon(page).screenshot({ animations: "disabled" });
+  await expect.poll(() => markBigFace(page)).toBe(1);
+  const before = await bigFace(page).screenshot({ animations: "disabled" });
+  await profileLink(page, ME).click();
+  await waitProfileReady(page);
+  await sendNickname(page, "보리");
+  await expect(
+    statusWith(page, PROFILE_COPY.toastNicknameChanged),
+  ).toBeVisible();
+  // 얼굴은 아직 고칠 수 있어 화면에 머문다. 머리 ←로 더보기
+  await backButton(page).click();
+  await expect(profileLink(page, "보리")).toBeVisible();
+  await expect.poll(() => markBigFace(page)).toBe(1);
+  const after = await bigFace(page).screenshot({ animations: "disabled" });
   expect(
     after.equals(before),
     "닉네임을 바꿔도 아이콘은 그대로(12-06 답 N13)",

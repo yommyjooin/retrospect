@@ -21,7 +21,7 @@ RETR: Final = 0x52455452  # 인증: 번호("RETR")
 RETS: Final = 0x52455453  # 시즌 만들기: 계정("RETS")
 RETN: Final = 0x5245544E  # 닉네임: 새 nickname_key("RETN")
 RETA: Final = 0x52455441  # 답 쓰기: 시즌("RETA")
-RETI: Final = 0x52455449  # 처음 짓기: 아이콘 비교 키 번호("RETI")
+RETI: Final = 0x52455449  # 처음 짓기·얼굴 바꾸기: 얻는 아이콘 비교 키 번호("RETI")
 
 
 def hashed_lock_key(data: bytes) -> int:
