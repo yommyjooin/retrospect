@@ -4,8 +4,7 @@
 // - 기념품 판정: `keepsakeLine`(azit). 받지 못하면 줄 없이 창 그대로라 지우기를 막지 않는다.
 // - 보내기 전(`ready`): 한마디 판정이 끝나야 보낸다. 판정이 실패했으면 보내지 않고 실패 문장, 다시 누르면 판정부터 다시 한다.
 //   다시 판정한 결과로 한 줄이 바뀌면(한마디 있음) 보내지 않고 바뀐 줄을 보여 한 번 더 누르게 한다. 같으면 보낸다.
-import { loadComments } from '#lib/features/answer/index.js';
-import { keepsakeLine } from '#lib/features/azit/index.js';
+// answer·azit는 늦게 받는다: 이 기능의 index.ts는 아래 탭 화면도 import하므로 정적으로 import하면 그 묶음에 글쓰기·아지트 코드가 딸려 간다(AnswerMenuLazy와 같은 이유)
 import { messages } from './messages';
 
 /** 판정 시간 제한(flows 03 "20초") */
@@ -28,6 +27,7 @@ async function judgeComments(answerId: string): Promise<CommentVerdict> {
 		timer = setTimeout(() => resolve('timeout'), JUDGE_TIMEOUT_MS);
 	});
 	try {
+		const { loadComments } = await import('#lib/features/answer/index.js');
 		const res = await Promise.race([loadComments(answerId), timeout]);
 		if (res === 'timeout') return 'failed';
 		if (res.ok) return res.data.items.length > 0 ? 'some' : 'none';
@@ -65,7 +65,10 @@ export class DeleteJudge {
 		void comments.then((v) => {
 			if (mine === this.#run && v === 'some') this.line = messages.deleteLineWithComments;
 		});
-		void keepsakeLine(answerId, 'delete').then((l) => {
+		void import('#lib/features/azit/index.js')
+			.then((m) => m.keepsakeLine(answerId, 'delete'))
+			.catch(() => null)
+			.then((l) => {
 			// 그사이 창을 닫았거나 다른 창을 열었으면 버린다
 			if (mine === this.#run) this.extra = l;
 		});
