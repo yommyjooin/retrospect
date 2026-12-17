@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>프로필 수정 3안 (#542)</title>
+<title>프로필 수정 고른 안 A (#542)</title>
 <style>
 @font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
 @font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
@@ -167,10 +167,24 @@ h1.pg{font:var(--t-scene);margin:0 0 4px}
 .old .lab{font:var(--t-meta);color:var(--meta)}
 .old .nlab{font:var(--t-label);color:var(--ink)}
 .btn.line:disabled{background:transparent;border-style:dashed;color:var(--sub);cursor:default}
+.hd{flex:none;height:56px;display:flex;align-items:center;padding:0 var(--pad)}
+.hd h1{font:var(--t-scene);color:var(--tx)}
+.scroll{flex:1;min-height:0;overflow:hidden;padding:8px var(--pad) 0;display:flex;flex-direction:column}
+.mcard{padding:0 16px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:12px}
+.mrow{display:flex;align-items:center;gap:12px;min-height:56px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--hair);color:var(--ink);font:inherit}
+.mrow:last-child{border-bottom:0}.mrow.two{min-height:72px}
+.mrow .k{display:flex;flex-direction:column;flex:1;min-width:0}.mrow .k b{font:var(--t-row)}.mrow .k span{font:var(--t-body);color:var(--sub);overflow-wrap:anywhere}
+.chev{margin-left:auto;font:var(--t-title);color:var(--meta)}
+.dzone{padding-top:12px}.dzone .tlink{min-height:48px;display:inline-flex;align-items:center;background:none;border:0;font:var(--t-button-s);text-decoration:underline;color:var(--err)}
+.prof{display:flex;flex-direction:column;align-items:center;gap:10px;padding:16px 0 4px;width:100%;color:var(--ink);text-decoration:none;min-height:48px}
+.prof .avwrap{position:relative;display:block;width:120px;height:120px}
+.pname{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pname .lab{font:var(--t-label);color:var(--tx)}
+.pname .nm{font:var(--t-title);color:var(--ink)}
 </style></head>
 <body>
-<h1 class="pg">프로필 수정 — 얼굴과 닉네임이 다른 행동으로 읽히는 3안 (#542)</h1>
-<p class="lede">상태 넷(둘 다 있음 · 얼굴 다 씀 · 닉네임 다 씀 · 닉네임 편집 중)을 안마다 390 폰과 1280 가운데 한 칸으로 그렸다. 문구는 지금 문구 그대로. 노란 글자 = 그 안의 "무엇을 누르나" 한 문장. 칸 머리·보조 문장·버튼 글자는 세 안 모두 같은 글자 규칙(system.md 9-8)을 쓴다. 얼굴 고르기·확인 시트는 바뀌지 않아 그리지 않았다.</p>
+<h1 class="pg">프로필 수정 — 고른 안 A, 얼굴 배지를 "바꾸기" 아이콘으로 (#542)</h1>
+<p class="lede">대표 12-17 선택: 안 A로 하되 연필 아이콘을 바꾸는 아이콘으로. 배지 후보 둘(badge-1 · badge-2), 고른 안의 네 상태(390·1280), 더보기(연필 배지 그대로, 닉네임 라벨만 칸 머리 규칙). 문구는 지금 문구 그대로.</p>
 <div id="board" class="board"></div>
 <script>
 var PAL={K:"#141414",W:"#FFFFFF",S:"#FFD9B3",C:"#F4A8A0",E:"#1B1530",H:"#D7263D",h:"#FFFFFF",j:"#D7263D",F:"#2E7D4A",O:"#8E5BB5"};
@@ -180,9 +194,10 @@ function outline(map){var h=map.length,w=map[0].length,o=[];for(var y=-1;y<=h;y+
 function pix(map){var r="";for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c===".")continue;r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+PAL[c]+'"/>';}
  return '<svg viewBox="0 0 '+map[0].length+' '+map.length+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
 var AVO=outline(AV);
-function ico(name,s){var M={pen:[".....K.","....KKK","...KKK.","..KKK..",".KKK...","KKK....","KK....."],warn:["...K...","..KKK..","..K.K..",".KK.KK.",".KKKKK.","KKK.KKK","KKKKKKK"]};
+function ico(name,s){var M={swap:["......K..","......KK.","KKKKKKKKK","......KK.","..K...K..",".KK......","KKKKKKKKK",".KK......","..K......"],cyc:["..KKKKK..",".K....KKK","K......K.","K........",".........","........K",".K......K","KKK....K.","..KKKKK.."],tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],book:["KKK.KKK","K.KKK.K","K..K..K","K..K..K","K..K..K","K..K..K","KKKKKKK"],more:["........","........","KK.KK.KK","KK.KK.KK","........"],pen:[".....K.","....KKK","...KKK.","..KKK..",".KKK...","KKK....","KK....."],warn:["...K...","..KKK..","..K.K..",".KK.KK.",".KKKKK.","KKK.KKK","KKKKKKK"]};
  var m=M[name],r="";for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
- var pad=name==="pen"?1:0;
+ var pad=(name==="pen"||name==="tree"||name==="book"||name==="more")?1:0;
+ if(name==="swap"||name==="cyc"){return '<svg width="'+(m[0].length*3)+'" height="'+(m.length*3)+'" viewBox="0 0 '+m[0].length+' '+m.length+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
  return '<svg width="'+s+'" height="'+s+'" viewBox="'+(-pad)+' '+(-pad)+' '+(m[0].length+2*pad)+' '+(m.length+2*pad)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
 var ST='<div class="status"><span>9:41</span><span>●●●</span></div>';
 var N=0;
@@ -203,9 +218,9 @@ function vNow(s){
  var nick='<section class="sec old"><div class="fld"><label class="nlab" for="'+id+'">닉네임</label><input id="'+id+'" class="inp" value="털실" readonly></div><p class="once">'+ONCE+'</p><button class="btn line" type="button" disabled>닉네임 바꾸기</button></section>';
  return head()+'<main class="pe" style="gap:24px">'+face+nick+'</main>';}
 /* ---- A: 얼굴 = 누르는 그림 + 연필 배지, 닉네임 = 입력칸 ---- */
-function vA(s){
+function vA(s,bd){bd=bd||"swap";
  var on=s!=="face-used";
- var av='<span class="avwrap"><span class="bigav" aria-hidden="true">'+pix(AVO)+'</span>'+(on?'<span class="badge" aria-hidden="true">'+ico("pen",21)+'</span>':'')+'</span>';
+ var av='<span class="avwrap"><span class="bigav" aria-hidden="true">'+pix(AVO)+'</span>'+(on?'<span class="badge" aria-hidden="true">'+ico(bd,21)+'</span>':'')+'</span>';
  var fb=on?'<button class="facebtn" type="button" aria-label="얼굴 바꾸기">'+av+'</button>':'<div class="facebtn static" role="img" aria-label="지금 얼굴">'+av+'</div>';
  var face='<section class="sec" role="group" aria-labelledby="fl'+(++N)+'"><p class="lab" id="fl'+N+'">얼굴</p><div class="faceblock">'+fb+'<p class="once cap">'+(on?ONCE:LOCK)+'</p></div></section>';
  var nick;
@@ -237,18 +252,25 @@ function vC(s){
  return head()+'<main class="pe" style="gap:'+(s==="edit"?'16px':'24px')+'">'+face+nick+'</main>';}
 var SH=[];
 function frame(id,inner,wide){return '<div id="'+id+'" class="phone paper theme-night'+(wide?' wide':'')+'">'+ST+(wide?'<div class="col">'+inner+'</div>':inner)+'</div>';}
-function shot(id,title,memo,fn,s,wide){SH.push('<section class="shot'+(wide?' wide':'')+'"><h2>'+id+' · '+title+'</h2><p class="memo">'+memo+'</p>'+frame(id,fn(s),wide)+'</section>');}
-var STATES=[["","둘 다 변경권 있음"],["face-used","얼굴 변경권 다 씀"],["nick-used","닉네임 변경권 다 씀"],["edit","닉네임 편집 중 · 겹침 오류 + 제안 칩"]];
-function group(key,name,press,fn,memo){
- SH.push('<h2 class="grp" style="flex:0 0 100%">'+name+'</h2><p class="press" style="flex:0 0 100%">무엇을 누르나: '+press+'</p>');
- STATES.forEach(function(st){var sfx=st[0]===""?"":"-"+st[0];shot(key+"-390"+sfx,st[1]+" · 390",memo[st[0]]||"",fn,st[0]);});
- STATES.forEach(function(st){var sfx=st[0]===""?"":"-"+st[0];shot(key+"-1280"+sfx,st[1]+" · 1280","칸 480 가운데, 칸 밖은 테마색(system.md 10-1).",fn,st[0],true);});
-}
-SH.push('<h2 class="grp" style="flex:0 0 100%">지금 화면 (비교용)</h2><p class="press" style="flex:0 0 100%">지금은 두 칸이 같은 모양이다: 칸 머리 둘이 다르고(얼굴 회색 작게 / 닉네임 굵은 검정), 한 줄도 버튼도 같은 큰 버튼 두 개다.</p>');
-shot("now-390","지금 · 둘 다 변경권 있음 · 390","닉네임 버튼은 칸이 그대로면 점선(꺼짐).",vNow,"");
-group("a","A · 얼굴은 연필 배지가 붙은 그림, 닉네임은 입력칸","얼굴은 그림(연필 배지)을 누른다. 닉네임은 칸에 새 이름을 적고 \"닉네임 바꾸기\"를 누른다.",vA,{"":"닉네임 버튼은 칸이 지금 이름과 달라졌을 때만 나타난다(제안). 얼굴 그림 전체(120)가 누르는 곳.","edit":"버튼이 나타난다. 오류는 칸 아래 꼬리표, 칩은 칸에 채우기만 한다."});
-group("b","B · 줄 둘: 얼굴 줄은 ›, 닉네임 줄은 연필","줄을 누른다. 얼굴 줄(›)은 얼굴 고르기로 넘어가고, 닉네임 줄(연필)은 그 자리에서 입력칸이 열린다.",vB,{"":"두 줄이 한 카드 안. 줄 전체가 누르는 곳(88). 큰 버튼이 없다.","edit":"닉네임 줄이 펴져 칸이 된다. 얼굴 줄은 그대로."});
-group("c","C · 얼굴은 큰 그림 + 글자 링크, 닉네임은 입력칸","얼굴은 그림 아래 밑줄 글자 \"얼굴 바꾸기\"를 누른다. 닉네임은 칸에 적고 \"닉네임 바꾸기\"를 누른다.",vC,{"":"연필 그림을 모르는 사람도 글자로 읽는다. 링크(밑줄)와 버튼(테두리)으로 두 행동의 모양이 갈린다.","edit":"A와 같은 닉네임 쪽."});
+function shot(id,title,memo,inner,wide){SH.push('<section class="shot'+(wide?' wide':'')+'"><h2>'+id+' · '+title+'</h2><p class="memo">'+memo+'</p>'+frame(id,inner,wide)+'</section>');}
+function grp(t,press){SH.push('<h2 class="grp" style="flex:0 0 100%">'+t+'</h2>'+(press?'<p class="press" style="flex:0 0 100%">'+press+'</p>':''));}
+/* 더보기 (연필 배지 #487 ㉠ 그대로, 칸 머리 "닉네임"만 --t-label) */
+function tabs(on){return '<nav class="tabs" aria-label="큰 이동">'+[["book","다이어리"],["tree","시즌"],["more","더보기"]].map(function(t){return '<a href="#"'+(t[1]===on?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</a>';}).join("")+'</nav>';}
+function more(){
+ return '<header class="hd"><h1>더보기</h1></header><div class="scroll"><section aria-label="내 계정"><a class="prof" href="#" aria-label="프로필 수정, 닉네임 털실"><span class="avwrap"><span class="bigav" aria-hidden="true">'+pix(AVO)+'</span><span class="badge" aria-hidden="true">'+ico("pen",21)+'</span></span><span class="pname"><span class="lab">닉네임</span><span class="nm">털실</span></span></a>'
+ +'<div class="mcard" style="margin-top:16px"><div class="mrow two"><span class="k"><b>연결된 로그인</b><span>010-••••-5678 · 나에게만 보여요</span></span></div></div></section>'
+ +'<div class="mcard"><button class="mrow" type="button"><span class="k"><b>로그아웃</b></span><span class="chev">›</span></button></div><div class="dzone"><button class="tlink" type="button">계정 삭제</button></div></div>'+tabs("더보기");}
+function badgeSheet(){var o='';[["swap","badge-1 가로 화살표 둘(⇄) · 9×9"],["cyc","badge-2 도는 화살표 둘(⟲⟳) · 9×9"]].forEach(function(b){o+='<figure style="margin:0;text-align:center"><span class="badge" style="position:static;display:inline-grid;transform:scale(4);margin:60px 60px 70px">'+ico(b[0],21)+'</span><figcaption style="font-size:13px;color:#4A4F57">'+b[1]+'</figcaption></figure>';});return o;}
+grp("배지 아이콘 후보 둘 (얼굴 배지, 36 원 안)","얼굴을 \"바꾼다\"가 읽히는지 본다. 배지 크기 36 · 위치(오른쪽 −6, 아래 −2)는 안 A 그대로.");
+SH.push('<section class="shot wide" style="width:auto"><h2>badge-zoom · 배지 4배 확대</h2><div id="badge-zoom" style="display:flex;gap:40px;background:var(--paper);padding:8px 40px;border-radius:8px;width:max-content">'+badgeSheet()+'</div></section>');
+shot("badge-1","후보 1 ⇄ 가로 화살표 둘 (추천) · 390","오른쪽으로 가는 화살표와 왼쪽으로 가는 화살표. 서로 바꾼다(교환)로 읽힌다. 돌아가는 모양이 아니라 새로고침·되돌리기로 읽히지 않는다.",vA("","swap"));
+shot("badge-2","후보 2 ⟲⟳ 도는 화살표 둘 · 390","두 화살표가 도는 모양. 흔한 바꾸기·갱신 그림이지만 새로고침으로 읽힐 수 있다.",vA("","cyc"));
+grp("고른 안 A (배지 = 후보 1 추천) · 상태 넷","얼굴은 그림(바꾸기 배지)을 누른다. 닉네임은 칸에 새 이름을 적고 \"닉네임 바꾸기\"를 누른다. 닉네임 버튼은 칸 글자를 고쳤을 때만 보인다.");
+var PS=[["","둘 다 변경권 있음","닉네임 버튼은 칸이 지금 이름과 같으면 DOM에 없다. 얼굴 그림 전체가 누르는 곳(132)."],["edit","닉네임 편집 중 · 겹침 오류 + 제안 칩","칸을 고치면 버튼이 나타난다. 칩은 칸에 채우기만 한다."],["face-used","얼굴 변경권 다 씀","배지 없음, 단추 아님."],["nick-used","닉네임 변경권 다 씀","칸 없음, 값 + 이미 바꿨어요."]];
+PS.forEach(function(st){var sfx=st[0]===""?"":"-"+st[0];shot("pick-390"+sfx,st[1]+" · 390",st[2],vA(st[0]));});
+PS.forEach(function(st){var sfx=st[0]===""?"":"-"+st[0];shot("pick-1280"+sfx,st[1]+" · 1280","칸 480 가운데, 칸 밖은 테마색(system.md 10-1).",vA(st[0]),true);});
+grp("더보기 (연필 배지는 바꾸지 않는다)","더보기의 연필은 눌러서 프로필 수정으로 간다는 진입 표시(#487 ㉠). 프로필 수정 안의 얼굴 배지는 얼굴을 바꾼다는 행동 표시라 다른 그림이다. 닉네임 라벨은 칸 머리 규칙(--t-label 14/700 --tx).");
+shot("more-390","더보기 · 닉네임 라벨 = 칸 머리 규칙 · 390","라벨 닉네임 14/700 먹색, 이름 --t-title. 연필 배지 그대로.",more());
 document.getElementById("board").innerHTML=SH.join("");
 </script>
 </body></html>

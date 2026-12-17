@@ -144,12 +144,11 @@ h1.pg{font:var(--t-scene);margin:0 0 4px}
 .cnow .tag{padding:1px 8px;border:1.5px dashed var(--meta);border-radius:999px;font:var(--t-label);color:var(--meta)}
 .cnow .dtag{display:inline-flex;align-self:flex-start;padding:1px 10px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper2);font:var(--t-label);color:var(--ink)}
 /* ===== 안 A: 글자만 작게 + 가는 윤곽 (13 / 400, 1px 실선 = 글자색, 바탕 없음, 높이 22) ===== */
-.cA .tag,.cA .dtag{display:inline-flex;align-items:center;align-self:flex-start;min-height:22px;padding:0 8px;border:1px solid currentColor;border-radius:999px;background:none;font:var(--t-meta);color:var(--tx-meta)}
-.cA .cover .dtag{color:var(--on-bg-sub)}
-.cA .cover.gone .dtag{color:var(--meta)}
 /* ===== 안 B: 옅은 면 알약 (13 / 400, 면 --paper2 + 1px --hair, 글자 --ink, 높이 22) ===== */
-.cB .tag,.cB .dtag{display:inline-flex;align-items:center;align-self:flex-start;min-height:22px;padding:0 8px;border:1px solid var(--hair);border-radius:999px;background:var(--paper2);font:var(--t-meta);color:var(--ink)}
-.cB .cover.gone .dtag{background:var(--paper)}
+.cP .tag,.cP .dtag{display:inline-flex;align-items:center;align-self:flex-start;box-sizing:border-box;height:22px;padding:4.75px 8px 3.25px;border:1px solid var(--hair);border-radius:999px;background:var(--paper2);font:var(--t-meta);line-height:13px;color:var(--ink)}
+.cP .cover.gone .dtag{background:var(--paper)}
+.zoom3{display:flex;flex-wrap:wrap;gap:36px 48px;padding:36px 48px;background:var(--paper);--tx-meta:var(--meta);width:max-content;max-width:1280px}
+.zoom3 .tag,.zoom3 .dtag{zoom:3}
 </style></head>
 <body>
 <h1 class="pg">다이어리 상태 칩 — 2안 (#541)</h1>
@@ -171,12 +170,10 @@ function frame(id,cls,wide){var inner=screen();return '<div id="'+id+'" class="p
 function shot(id,title,memo,cls,wide){SH.push('<section class="shot'+(wide?' wide':'')+'"><h2>'+id+' · '+title+'</h2><p class="memo">'+memo+'</p>'+frame(id,cls,wide)+'</section>');}
 SH.push('<h2 class="grp" style="flex:0 0 100%">지금</h2>');
 shot("chip-now-390","지금 · 390","점선·실선 둘, 14px 굵게, 높이 26. 답 글보다 눈에 띈다.","cnow");
-SH.push('<h2 class="grp" style="flex:0 0 100%">A · 글자만 작게, 가는 윤곽</h2><p class="press" style="flex:0 0 100%">칩은 누르지 않는다(글자 표시). 13px 보통 굵기 + 1px 실선 윤곽(글자색), 바탕 없음, 높이 22.</p>');
-shot("chip-a-390","A · 390","표지(어두운 면 위)는 윤곽·글자가 밝은 보조색, 지운 시즌 표지는 회색.","cA");
-shot("chip-a-1280","A · 1280","칸 480 가운데(system.md 10-1).","cA",true);
-SH.push('<h2 class="grp" style="flex:0 0 100%">B · 옅은 면 알약</h2><p class="press" style="flex:0 0 100%">칩은 누르지 않는다(글자 표시). 13px 보통 굵기 + 옅은 면(--paper2) + 1px --hair 윤곽, 글자 먹색, 높이 22.</p>');
-shot("chip-b-390","B · 390","표지 위에서도 같은 옅은 면(지금 닫힘·지운 시즌 칩의 면 모양을 이어 간다).","cB");
-shot("chip-b-1280","B · 1280","칸 480 가운데.","cB",true);
+SH.push('<h2 class="grp" style="flex:0 0 100%">고른 안(옛 B) · 옅은 면 알약, 글자 가운데 맞춤</h2><p class="press" style="flex:0 0 100%">13px 보통 굵기 + 옅은 면(--paper2) + 1px --hair 윤곽, 글자 먹색, 높이 22, line-height 13px, 안쪽 여백 위 4.75 · 좌우 8 · 아래 3.25(글꼴이 위로 치우쳐 보여서 글자를 아래로 내렸다).</p>');
+shot("chip-pick-390","고른 안 · 390","표지 위 닫힘(옅은 면), 지운 시즌 표지(종이 면), 시즌 머리 닫힘, 답 아래 나만 보는 답·보관된 질문·지워진 질문.","cP");
+shot("chip-pick-1280","고른 안 · 1280","칸 480 가운데(system.md 10-1).","cP",true);
+SH.push('<section class="shot wide" style="width:auto"><h2>chip-pick-zoom · 칩 4종 3배 확대</h2><p class="memo" style="max-width:none">닫힘 · 지운 시즌 · 나만 보는 답 · 시즌에서 보관된 질문. 실제 크기의 3배(같은 CSS에 zoom 3). 글자가 칩 안 위아래·좌우 가운데에 있는지 본다.</p><div id="chip-pick-zoom" class="cP zoom3"><span class="dtag">닫힘</span><span class="dtag">지운 시즌</span><span class="tag">나만 보는 답</span><span class="tag">시즌에서 보관된 질문</span></div></section>');
 document.getElementById("board").innerHTML=SH.join("");
 </script>
 </body></html>

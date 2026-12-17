@@ -445,48 +445,6 @@ svg{display:block}
 .plate .kk{flex:none;width:56px;height:56px;border-radius:10px;border:2px solid var(--ink);display:grid;place-items:center;background:#E5F0E8}
 .plate b{display:block;font:24px/1.25 var(--f-title);color:var(--on-bg);overflow-wrap:anywhere}
 .plate span.m{display:block;font:var(--t-meta);color:var(--on-bg-sub);margin-top:2px}
-/* (나) 책장 */
-.cab{flex:none;position:relative;margin:0;padding:12px 14px 0;background:#6E3F22;border-top:2px solid var(--ink);color:#fff}
-.cab .cl{display:block;padding:0 2px 8px;font:var(--t-label);color:#FFF3D6}
-.shelfrow{position:relative;display:flex;align-items:flex-end;gap:10px;padding:12px 12px 0;background:#3E2412;border:2px solid var(--ink);border-bottom:0;margin-bottom:12px}
-.shelfrow::after{content:"";position:absolute;left:-2px;right:-2px;bottom:-12px;height:12px;background:#B8895A;border:2px solid var(--ink);border-radius:2px}
-.shelfrow+.shelfrow{margin-top:12px}
-.bk{position:relative;flex:none;width:98px;height:138px;display:flex;flex-direction:column;gap:6px;padding:10px 6px 8px 18px;border:2px solid var(--ink);border-radius:3px 8px 8px 3px;color:#fff;text-decoration:none;overflow:hidden}
-.bk::before{content:"";position:absolute;left:0;top:0;bottom:0;width:10px;background:rgba(0,0,0,.28);border-right:2px solid var(--ink)}
-.bk b{font:var(--t-title);font-size:15px;line-height:1.3;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
-.bk .dd{margin-top:auto;font:var(--t-meta-strong);color:#fff}
-.bk.big{width:124px;height:176px;padding:12px 8px 10px 22px}
-.bk.big b{font-size:18px}
-.bk:active{transform:translateY(2px)}
-.bk.sm{width:76px;height:104px;padding:8px 4px 6px 14px;transform:rotate(-4deg);flex:none}
-.bk.sm b{font-size:13px;-webkit-line-clamp:4}
-.prop{flex:none;align-self:flex-end}
-.woodband{flex:none;display:flex;align-items:center;gap:16px;padding:16px var(--pad) 14px;background:#6E3F22;border-bottom:12px solid #B8895A;box-shadow:0 2px 0 var(--ink);margin-bottom:14px;color:#fff}
-.woodband .tx b{display:block;font:24px/1.25 var(--f-title);color:#fff;overflow-wrap:anywhere}
-.woodband .tx span{display:block;font:var(--t-meta);color:#FFF3D6;margin-top:4px}
-/* (다) 방이 자라고 시즌은 아래 종이 */
-.xsheet{flex:none;position:relative;margin-top:-22px;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:20px 20px 0 0;padding:10px var(--pad) 8px;overflow:hidden}
-.xsheet .label{display:block;padding:6px 0 2px;color:var(--meta)}
-.xrow{display:flex;align-items:center;gap:12px;min-height:68px;border-bottom:1px solid var(--hair);text-decoration:none;color:var(--ink)}
-.xrow:last-child{border-bottom:0}
-.xrow .kk{flex:none;width:48px;height:48px;border-radius:10px;border:2px solid var(--ink);display:grid;place-items:center;background:#E5F0E8}
-.xrow .tx{flex:1;min-width:0;line-height:1.35}
-.xrow .tx b{display:block;font:var(--t-title);overflow-wrap:anywhere}
-.xrow .tx .m{display:block;font:var(--t-meta);color:var(--meta)}
-.strip{flex:none;position:relative;height:210px;overflow:hidden;border-bottom:2px solid var(--ink);background:var(--bg)}
-.strip svg.room{position:absolute;inset:0;width:100%;height:100%}
-.strip::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,4,30,.62) 0,rgba(10,4,30,.35) 40%,rgba(10,4,30,.82) 100%);pointer-events:none}
-.strip .gh2{position:relative;z-index:1}
-.strip .gh2 .ibtn{color:#fff}
-.strip .st{position:absolute;z-index:1;left:0;right:0;top:0;height:44px;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
-.strip .big{position:absolute;z-index:1;left:var(--pad);right:var(--pad);bottom:12px}
-.strip .big h1{display:block;font:26px/1.2 var(--f-title);color:#fff;text-shadow:2px 2px 0 var(--ink);overflow-wrap:anywhere}
-.strip .big .dtag{margin-top:6px}
-.note{margin:2px 0 12px;padding:12px 14px;background:var(--paper2);color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);font:var(--t-body)}
-.note .tbd2{color:var(--sub);border-color:var(--sub)}
-.back{display:flex;align-items:center;justify-content:center;min-height:52px;margin:0 0 12px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);font:700 16px/1.3 var(--f-body);text-decoration:none}
-.chips2{display:flex;gap:8px;margin-bottom:12px;overflow:hidden}
-.chips2 a{flex:none;min-height:48px;display:inline-flex;align-items:center;padding:0 14px;border:2px solid var(--ink);border-radius:24px;background:var(--paper);color:var(--ink);font:700 15px/1 var(--f-body);text-decoration:none}
 .xans{flex:1;min-height:0;overflow:hidden;padding:14px var(--pad) 0}
 .xans .ans{margin-bottom:12px}
 .ans .wr{margin-top:10px}
@@ -494,6 +452,27 @@ svg{display:block}
 .sechn{flex-basis:100%;margin:6px 0 0;padding:18px 0 6px;border-bottom:2px solid #5A5866;font:700 17px/1.4 var(--f-body);color:#fff}
 .xbtns{flex:none;padding:12px var(--pad) 0;display:flex;flex-direction:column;gap:10px}
 .xbtn{display:flex;align-items:center;justify-content:center;min-height:52px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--ink);font:700 17px/1.3 var(--f-body);text-decoration:none}
+
+/* 시즌 여러 개: 목록 영역만 스크롤 */
+.xwrap{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
+.xlist.scrolly{overflow-y:auto;padding-bottom:12px;gap:10px;scrollbar-width:thin;scrollbar-color:var(--on-bg-sub) transparent}
+.xlist.scrolly::-webkit-scrollbar{width:4px}
+.xlist.scrolly::-webkit-scrollbar-thumb{background:var(--on-bg-sub);border-radius:2px}
+.xwrap::after,.xwrap::before{content:"";position:absolute;left:0;right:0;height:30px;pointer-events:none;z-index:1;opacity:0}
+.xwrap::after{bottom:0;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.55))}
+.xwrap::before{top:0;background:linear-gradient(0deg,rgba(0,0,0,0),rgba(0,0,0,.55))}
+.xwrap.fade-b::after,.xwrap.fade-t::before{opacity:1}
+.sc.sm2{flex:none;flex-direction:row;align-items:center;gap:12px;min-height:64px;padding:6px 14px 6px 6px}
+.sc.sm2 .kk{width:48px;height:48px}
+.sc.sm2 .tt{flex:1;min-width:0}
+.sc.sm2 .tt b{font:var(--t-title);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc.sm2 .chev{flex:none;font:var(--t-title);color:var(--meta)}
+/* 시즌 안: 화면 폭을 꽉 채운 띠 */
+.band{flex:none;display:flex;align-items:center;gap:16px;padding:18px var(--pad);background:var(--bg);color:var(--on-bg);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);margin-bottom:0}
+.band .kk{flex:none;width:64px;height:64px;border-radius:10px;border:2px solid var(--ink);display:grid;place-items:center;background:#E5F0E8}
+.band .bt{min-width:0}
+.band .bt b{display:block;font:24px/1.25 var(--f-title);color:var(--on-bg);overflow-wrap:anywhere}
+.band .bt .m{display:block;font:var(--t-meta);color:var(--on-bg-sub);margin-top:2px}
 
 </style>
 </head>
@@ -509,7 +488,8 @@ var S=[
  {t:"가을 독서 모임",d:"11월 20일에 열렸어요",dd:"11월 20일",sp:"book",px:4,c:"#7A3B1E",p:"#F3E1CC",q:"이번 책에서 오래 남은 문장은?",a:"“우리는 늘 조금 늦게 안다.” 모임에서 이 문장 이야기를 오래 했다."},
  {t:"여름 병편지",d:"8월 15일에 열렸어요",dd:"8월 15일",sp:"bottle",px:4,c:"#1F5F7A",p:"#D9ECF5",q:"여름의 나에게 하고 싶은 말은?",a:"물 많이 마시고, 쉬는 날엔 진짜로 쉬어."},
  {t:"우리 동네 봄",d:"3월 21일에 열렸어요",dd:"3월 21일",sp:"pot",px:3,c:"#2E6B3F",p:"#E5F0E8",q:"올봄 가장 자주 간 곳은?",a:"집 앞 천변. 매주 같은 벤치에 앉았다."},
- {t:"솔방울네 크리스마스",d:"2025년 12월 25일에 열렸어요",dd:"2025년 12월 25일",sp:"tree",px:2,c:"#1E4D36",p:"#E5F0E8",q:"올해 가장 고마웠던 순간은?",a:"눈 오는 날 아무 말 없이 우산을 들어 준 일."}
+ {t:"솔방울네 크리스마스",d:"2025년 12월 25일에 열렸어요",dd:"2025년 12월 25일",sp:"tree",px:2,c:"#1E4D36",p:"#E5F0E8",q:"올해 가장 고마웠던 순간은?",a:"눈 오는 날 아무 말 없이 우산을 들어 준 일."},
+ {t:"새해 첫 편지",d:"2025년 1월 1일에 열렸어요",dd:"2025년 1월 1일",sp:"bottle",px:4,c:"#1F5F7A",p:"#D9ECF5",q:"",a:""}
 ];
 var ANS=[
  ["이번 책에서 오래 남은 문장은?","11월 20일","“우리는 늘 조금 늦게 안다.” 모임에서 이 문장 이야기를 오래 했다."],
@@ -532,49 +512,19 @@ function frame(id,title,cap,w,inner,paper,theme){
 }
 /* ---------- (가) 얇은 방 + 풍부한 시즌 카드 ---------- */
 function cardRich(s,owner){return '<a class="sc card" href="#" aria-label="'+s.t+', '+s.d+'. '+owner+'의 답 보기"><span class="top"><span class="kk" style="background:'+s.p+'" aria-hidden="true">'+sp(s)+'</span><span class="tt"><b>'+s.t+'</b><span class="m">'+s.d+'</span></span></span><span class="qa"><span class="q" style="display:block">'+s.q+'</span><span class="a">'+s.a+'</span></span><span class="go"><span>'+owner+'의 답 보기</span><span aria-hidden="true">›</span></span></a>';}
-function cardCompact(s,owner){return '<a class="sc cm card" href="#" aria-label="'+s.t+', '+s.d+'. '+owner+'의 답 보기"><span class="top"><span class="kk" style="background:'+s.p+'" aria-hidden="true">'+sp(s)+'</span><span class="tt"><b>'+s.t+'</b><span class="m">'+s.d+'</span></span><span class="chev" aria-hidden="true">›</span></span><span class="qa"><span class="a">'+s.a+'</span></span></a>';}
-function A_first(w,n){
+function cardSmall(s,owner){return '<a class="sc sm2 card" href="#" aria-label="'+s.t+', '+s.d+'. '+owner+'의 답 보기"><span class="kk" style="background:'+s.p+'" aria-hidden="true">'+sp(s,s.sp==="tree"?2:3)+'</span><span class="tt"><b>'+s.t+'</b><span class="m">'+s.d+'</span></span><span class="chev" aria-hidden="true">›</span></a>';}
+/* 시즌 1개: 방 380 + 큰 카드(그대로). 시즌 여러 개: 방 380(같은 크기) + 작은 카드 목록만 스크롤. scrolled면 목록을 끝까지 내린 상태 */
+function A_first(w,n,scrolled){
   var one=n===1;
-  var r=room({y:one?20:60,h:one?(w===390?380:340):(w===390?250:230),w:w,keep:one?"tree":"tree,cake,pot"});
-  var list=one?cardRich(S[0],"다람"):S.slice(0,n).map(function(s){return cardCompact(s,"다람");}).join("");
-  return head("다람의 아지트")+'<div class="xroom">'+r+'</div><span class="xlab" id="v'+w+n+'">함께한 시즌</span><div class="xlist" role="list" aria-labelledby="v'+w+n+'">'+list+'</div>'+tabs("");
+  var r=room({y:20,h:(w===390?380:340),w:w,keep:one?"tree":"tree"});
+  if(one)return head("다람의 아지트")+'<div class="xroom">'+r+'</div><span class="xlab" id="v'+w+n+'">함께한 시즌</span><div class="xlist" role="list" aria-labelledby="v'+w+n+'">'+cardRich(S[0],"다람")+'</div>'+tabs("");
+  var list=S.slice(0,n).map(function(s){return cardSmall(s,"다람");}).join("");
+  return head("다람의 아지트")+'<div class="xroom">'+r+'</div><span class="xlab" id="v'+w+n+(scrolled?'s':'')+'">함께한 시즌</span><div class="xwrap '+(scrolled?'fade-t':'fade-b')+'"><div class="xlist grow scrolly'+(scrolled?' atend':'')+'" role="list" tabindex="0" aria-labelledby="v'+w+n+(scrolled?'s':'')+'">'+list+'</div></div>'+tabs("");
 }
 function ansCards(k,wr){var o="";for(var i=0;i<k;i++){o+='<article class="ans"><h3>'+ANS[i][0]+'</h3><p class="dm">다람 · '+ANS[i][1]+'</p><p class="b">'+ANS[i][2]+'</p>'+(wr?'<div class="wr"><span class="in">다람에게 한마디</span><span class="go">쓰기</span></div>':'')+'</article>';}return o;}
 function A_season(w){
   var s=S[0];
-  return head(face()+" 다람")+'<div class="plate"><span class="kk" style="background:'+s.p+'" aria-hidden="true">'+sp(s)+'</span><span><b>'+s.t+'</b><span class="m">'+s.d+'</span></span></div><div class="xans" style="padding-top:0">'+ansCards(3,true)+'</div>'+tabs("");
-}
-/* ---------- (나) 시즌 = 책장의 책 ---------- */
-function book(s,small){return '<a class="bk'+(small?' sm':'')+'" href="#" style="background:'+s.c+'" aria-label="'+s.t+', '+s.d+'. 시즌 안 보기"><b>'+s.t+'</b>'+(small?'':'<span class="dd">'+s.dd+'</span>')+'</a>';}
-var PROPS=['<svg class="prop" data-sprite="lampS" data-px="3" aria-hidden="true" focusable="false"></svg>','<svg class="prop" data-sprite="mug" data-px="3" aria-hidden="true" focusable="false"></svg>','<svg class="prop" data-sprite="books" data-px="3" aria-hidden="true" focusable="false"></svg>'];
-function B_first(w,n){
-  var one=n===1, per=w===390?3:4;
-  var PR=PROPS;
-  if(one)PR=PROPS.map(function(p){return p.replace('data-px="3"','data-px="5"');});
-  var r=room({y:one?20:60,h:one?(w===390?350:320):(w===390?230:220),w:w,keep:one?"tree":"tree,cake,pot"});
-  var rows="",i=0,k=0;
-  while(i<n){var row=S.slice(i,Math.min(i+per,n)),h="";row.forEach(function(s){h+=book(s);});
-    if(one)h=h.replace('class="bk"','class="bk big"')+PR[1]+PR[0];
-    else if(row.length<per){var m=Math.min(per-row.length,2);for(var q=0;q<m;q++)h+=PR[(k+q)%3];}
-    rows+='<div class="shelfrow" role="list">'+h+'</div>';i+=per;k++;}
-  return head("다람의 아지트")+'<div class="xroom">'+r+'</div><div class="cab" style="flex:1;min-height:0;overflow:hidden"><span class="cl">책장 · 함께한 시즌</span>'+rows+'</div>'+tabs("");
-}
-function B_season(w){
-  var s=S[0];
-  return head(face()+" 다람")+'<div class="woodband">'+book(s,true)+'<span class="tx"><b>'+s.t+'</b><span>'+s.d+'</span></span></div><div class="xans" style="padding-top:0">'+ansCards(2,true)+'</div>'+tabs("");
-}
-/* ---------- (다) 방이 자라고 시즌은 아래 종이 ---------- */
-function C_first(w,n){
-  var r=room({fill:true,keep:n===1?"tree":"tree,cake,pot"});
-  var rows=S.slice(0,n).map(function(s){return '<a class="xrow" href="#" aria-label="'+s.t+', '+s.d+'. 시즌 안 보기"><span class="kk" style="background:'+s.p+'" aria-hidden="true">'+sp(s,s.sp==="tree"?2:(s.px===4?3:2))+'</span><span class="tx"><b>'+s.t+'</b><span class="m">'+s.d+'</span></span><span class="chev" aria-hidden="true">›</span></a>';}).join("");
-  return head("다람의 아지트")+'<div class="xroom fill">'+r+'</div><div class="xsheet"><span class="label">함께한 시즌</span><div role="list">'+rows+'</div></div>'+tabs("");
-}
-function C_season(w,others){
-  var s=S[0], top=w===390?'<div class="status st"></div>':'';
-  var r=room({fill:true,keep:"tree"}).replace('xMidYMid slice','xMidYMin slice');
-  var strip='<div class="strip" style="'+(w===390?'':'height:152px')+'">'+r+top+head("",{style:"margin-top:"+(w===390?44:0)+"px"}).replace('<h1 class="htitle"></h1>','')+'<div class="big"><h1>'+s.t+'</h1><span class="dtag">'+face()+' 다람 · '+s.dd+'</span></div></div>';
-  var ch=others?'<span class="label" style="display:block;padding:0 0 6px;font:var(--t-label);color:var(--meta)">함께한 다른 시즌</span><div class="chips2">'+S.slice(1,3).map(function(o){return '<a href="#">'+o.t+'</a>';}).join("")+'</div>':'';
-  return strip+'<div class="xans" style="padding-top:14px">'+ansCards(2,true)+'<div class="note">여기까지가 다람이 이 시즌에 남긴 답이에요 <span class="tbd2">임시 문구</span></div>'+ch+'</div>'+tabs("");
+  return head(face()+" 다람")+'<div class="band"><span class="kk" style="background:'+s.p+'" aria-hidden="true">'+sp(s)+'</span><span class="bt"><b>'+s.t+'</b><span class="m">'+s.d+'</span></span></div><div class="xans">'+ansCards(3,true)+'</div>'+tabs("");
 }
 /* ---------- 지금 화면, 내 아지트 ---------- */
 function NOW(){
@@ -585,42 +535,29 @@ function MINE(w,n){
   var kk=function(sp0,blur){return '<span class="kk" style="background:#E5F0E8'+(blur?';filter:blur(1.5px)':'')+'" aria-hidden="true"><svg data-sprite="tree" data-px="2" aria-hidden="true" focusable="false"></svg></span>';};
   var soon='<div class="sc card" style="padding-bottom:12px"><span class="top">'+kk(0,true)+'<span class="tt"><b>2026 크리스마스 트리</b><span class="m">12월 25일에 열린 뒤 받아요</span></span></span></div>';
   var got='<div class="sc card" style="padding-bottom:12px"><span class="top">'+kk(0,false)+'<span class="tt"><b>2025 크리스마스 트리</b><span class="m">2025년 12월 25일에 열렸어요</span></span></span></div>';
-  return tabhead("아지트")+'<div class="xroom">'+room({y:25,h:350,w:w,keep:"tree",label:"내 아지트 방. 책장과 트리가 놓여 있다."})+'</div><span class="xlab" id="mk">기념품</span><div class="xlist" role="list" aria-labelledby="mk">'+soon+got+'</div>'+tabs("home");
+  return tabhead("아지트")+'<div class="xroom">'+room({y:20,h:380,w:w,keep:"tree",label:"내 아지트 방. 책장과 트리가 놓여 있다."})+'</div><span class="xlab" id="mk">기념품</span><div class="xlist" role="list" aria-labelledby="mk">'+soon+got+'</div>'+tabs("home");
 }
 var out="";
 var CAP={
- a1:'방 330px로 줄이고, 시즌 카드 한 장에 시즌 이름·공개일·첫 질문과 주인의 답 한 줄·"답 보기"를 담는다. 아래 빈 밤하늘이 없다.',
- a4:'시즌 4개: 방 250px, 카드는 작은 판(이름·공개일·답 한 줄). 4번째 카드는 스크롤로 이어진다.',
- as:'시즌 안: 머리 아래에 시즌 이름 판(이름·공개일·기념품 그림)이 먼저 와서 머리가 위에 붙어 보이지 않는다. 답마다 쓰기 줄.',
- b1:'시즌 1개: 방 400px 아래에 책장. 책 한 권 = 시즌 하나. 책 옆에 소품(램프·머그)을 두어 빈 칸이 아니다.',
- b4:'시즌 4개: 책장이 한 줄 3권씩. 줄이 늘어 아래로 스크롤.',
- bs:'시즌 안: 머리 아래에 책장 판(책 표지 + 시즌 이름·공개일). 그 아래 답.',
- c1:'시즌 1개: 방이 남는 높이만큼 커지고(그림 확대), 시즌 줄은 아래 종이에 앉는다.',
- c4:'시즌 4개: 종이가 커지고 방은 줄어든다(확대 없음).',
- cs:'시즌 안: 머리 자리에 방 띠(그림 위 헤더) + 큰 시즌 이름. 답 아래에 안내 한 줄(임시)과 다른 시즌 칩.'
+ a1:'시즌 1개(그대로): 방 380 + 큰 카드 한 장(이름·공개일·첫 질문과 주인의 답 한 줄). 아래 빈 밤하늘이 없다.',
+ m4:'시즌 여러 개(4개): 방은 시즌 1개 화면과 같은 380. 카드는 첫 질문·답 한 줄이 없는 작은 카드(그림 + 이름 + 공개일 + ›). 방·머리·탭은 제자리이고 카드 목록 영역만 스크롤된다. 4번째 카드가 아래에서 잘려 보이고 가장자리가 어둑해서 더 있음을 알린다.',
+ m4s:'목록만 끝까지 스크롤한 뒤: 방·머리·탭은 같은 자리. 목록이 위로 올라가 4번째 카드가 다 보이고, 위쪽 가장자리가 어둑해서 위에 더 있음을 알린다.',
+ se:'시즌 안: 시즌 이름이 카드가 아니라 화면 폭을 꽉 채운 띠(테마 바탕색, 테두리·그림자 없음). 띠 안 그림은 기념품 그림(책 표지 아님). 답마다 쓰기 줄.'
 };
-out+='<h2 class="sechn">지금(기준): 방 340 + 시즌 줄 하나. 아래 절반이 빈 밤하늘</h2>';
+out+='<h2 class="sechn">고른 안 (가) — 시즌 1개는 그대로, 여러 개는 방을 줄이지 않고 목록만 스크롤, 시즌 안은 꽉 찬 띠</h2>';
+out+=frame("azit-a-390","(가) 첫 화면 · 남의 아지트 · 시즌 1개 (그대로)",CAP.a1,390,A_first(390,1));
+out+=frame("azit-pick-many-390","(가) 첫 화면 · 시즌 4개 · 스크롤 전",CAP.m4,390,A_first(390,4,false));
+out+=frame("azit-pick-many-390-scrolled","(가) 첫 화면 · 시즌 4개 · 목록만 끝까지 스크롤한 뒤",CAP.m4s,390,A_first(390,4,true));
+out+=frame("azit-pick-season-390","(가) 시즌 안 · 꽉 찬 띠",CAP.se,390,A_season(390),true);
+out+=frame("azit-pick-mine-390","(가) 내 아지트(#489) 같은 판",'방 380(시즌 1개 화면과 같은 크기) + 같은 카드 부품. 목록이 시즌이 아니라 기념품이다(곧 올 것은 그림만 흐림). 누를 곳 없음(12/25).',390,MINE(390),false);
+out+=frame("azit-pick-1280","(가) 첫 화면 · 1280 · 시즌 1개",'칸 480 한 칸(system.md 10-1).',1280,A_first(480,1));
+out+=frame("azit-pick-many-1280","(가) 첫 화면 · 1280 · 시즌 5개 · 스크롤 전",'칸 480. 390과 같은 방식: 방·머리·탭은 고정, 목록만 스크롤.',1280,A_first(480,5,false));
+out+=frame("azit-pick-season-1280","(가) 시즌 안 · 1280",'칸 480. 띠는 칸 폭을 꽉 채운다.',1280,A_season(480),true);
+out+='<h2 class="sechn">비교</h2>';
 out+=frame("azit-now-390","지금 화면(1개)",'대표 테스트 12-17 화면. 비교용.',390,NOW());
-out+='<h2 class="sechn">(가) 방을 줄이고 시즌 카드를 풍부하게</h2>';
-out+=frame("azit-a-390","(가) 첫 화면 · 남의 아지트 · 시즌 1개",CAP.a1,390,A_first(390,1));
-out+=frame("azit-a-3-390","(가) 첫 화면 · 시즌 4개",CAP.a4,390,A_first(390,4));
-out+=frame("azit-a-season-390","(가) 시즌 안",CAP.as,390,A_season(390),true);
-out+=frame("azit-a-mine-390","(가) 내 아지트(#489) 같은 부품",'같은 방 + 카드 부품. 목록이 시즌이 아니라 기념품이다(곧 올 것은 흐림). 시즌 이름 없음, 누를 곳 없음(12/25).',390,MINE(390),false);
-out+=frame("azit-a-1280","(가) 첫 화면 · 1280",'칸 480 한 칸(system.md 10-1). 시즌 1개.',1280,A_first(480,1));
-out+=frame("azit-a-season-1280","(가) 시즌 안 · 1280",'칸 480.',1280,A_season(480),true);
-out+='<h2 class="sechn">(나) 시즌을 방 안 물건으로 — 책장의 책 한 권 = 시즌</h2>';
-out+=frame("azit-b-390","(나) 첫 화면 · 남의 아지트 · 시즌 1개",CAP.b1,390,B_first(390,1));
-out+=frame("azit-b-3-390","(나) 첫 화면 · 시즌 4개",CAP.b4,390,B_first(390,4));
-out+=frame("azit-b-season-390","(나) 시즌 안",CAP.bs,390,B_season(390),true);
-out+=frame("azit-b-1280","(나) 첫 화면 · 1280",'칸 480, 한 줄 4권. 시즌 1개.',1280,B_first(480,1));
-out+=frame("azit-b-season-1280","(나) 시즌 안 · 1280",'칸 480.',1280,B_season(480),true);
-out+='<h2 class="sechn">(다) 방이 남는 만큼 커지고, 시즌은 아래 종이에. 시즌 안은 방 띠 머리</h2>';
-out+=frame("azit-c-390","(다) 첫 화면 · 남의 아지트 · 시즌 1개",CAP.c1,390,C_first(390,1));
-out+=frame("azit-c-3-390","(다) 첫 화면 · 시즌 4개",CAP.c4,390,C_first(390,4));
-out+=frame("azit-c-season-390","(다) 시즌 안",CAP.cs,390,C_season(390,false),true);
-out+=frame("azit-c-1280","(다) 첫 화면 · 1280",'칸 480. 시즌 1개.',1280,C_first(480,1));
-out+=frame("azit-c-season-1280","(다) 시즌 안 · 1280",'칸 480.',1280,C_season(480,false),true);
 document.getElementById("board").innerHTML=out;
+function toEnd(){[].forEach.call(document.querySelectorAll(".xlist.atend"),function(e){e.scrollTop=e.scrollHeight;});}
+toEnd();window.addEventListener("load",toEnd);setTimeout(toEnd,300);setTimeout(toEnd,1200);
 })();
 
 </script>
