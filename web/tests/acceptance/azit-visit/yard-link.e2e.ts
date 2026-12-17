@@ -9,14 +9,16 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import fc from 'fast-check';
 import { markTourSeen } from '../tour-seen';
-import { installApi, normalizeCode, type FakeApi, type FakeApiOptions, type SeedQuestion } from './fake-api';
+import { ME, installApi, normalizeCode, type FakeApi, type FakeApiOptions, type SeedQuestion } from './fake-api';
 import {
 	CODE_BOOK,
 	CODE_XMAS,
 	O,
+	O_BODY_C,
 	O_SPACED,
 	QA,
 	QB,
+	QC,
 	SEASON_EMPTY,
 	SEASON_OWNER,
 	T_BOOK,
@@ -24,10 +26,13 @@ import {
 	answerOf,
 	backArrow,
 	decodedPath,
+	book,
 	garam,
+	lastYear,
 	openRoom,
 	openSeason,
 	seasonPath,
+	seasonRow,
 	waitRoomReady,
 	world,
 	xmas
@@ -546,5 +551,136 @@ test.describe('property', () => {
 			}),
 			{ numRuns: 4 }
 		);
+	});
+});
+
+// --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17) ---
+// flows 11 "마당 ← (12-17 #544)": 셋째 줄(초대 시트·"관리" 등을 열고 닫은 뒤 → 들어온 곳), 넷째 줄(공개 후 연출이 먼저 뜬 뒤 → 들어온 곳),
+// 여섯째 줄(마당에서 다시 마당 길로 다른 마당을 엶 → 마지막 마당의 ←는 그 마당의 들어온 곳), "돌아온 화면" 남의 아지트 줄(다시 부른다).
+// 관리 화면 공개 이름은 flow-04 README(버튼 "관리", heading "시즌 관리", "시즌 닫기" → 확인 시트 "시즌 닫기", 관리 ←는 위·왼쪽 아이콘 버튼).
+// 연출 공개 이름은 flow-03-reveal helpers("건너뛰기", 끝 장면 "나중에 트리에서 골라 읽을게요").
+
+const manageButton = (p: Page) => p.getByRole('button', { name: '관리', exact: true });
+const manageHeading = (p: Page) => p.getByRole('heading', { name: '시즌 관리', exact: true });
+
+/** 내가(털실) 크리스마스 시즌의 주인인 세계. 가람과는 그대로 함께한 시즌이다(분기표 "함께한 시즌 × V가 시즌 주인") */
+function iOwnXmas(): FakeApiOptions {
+	const o = world();
+	o.seasons = [lastYear(), { ...xmas(), owner: ME }, book()];
+	return o;
+}
+
+async function openManageFromYard(page: Page, yardPath: string): Promise<void> {
+	await manageButton(page).click();
+	await expect(manageHeading(page)).toBeVisible();
+	expect(pathname(page)).toBe(`${yardPath.replace(/\/$/, '')}/manage`);
+}
+
+async function expectBackToGaramSeason(page: Page): Promise<void> {
+	await expect(yardBack(page, backToAzitSeason(O)), '← 이름이 그대로 연 곳').toBeVisible();
+	await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
+	await yardBack(page, backToAzitSeason(O)).click();
+	await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+	await expect(answerOf(page, QA)).toBeVisible();
+}
+
+test.describe('yard back after manage, closing, invite sheet, reveal, and a chained yard', () => {
+	for (const how of ['manage_back_arrow', 'browser_back'] as const) {
+		test(`owner_going_to_manage_and_back_by_${how}_keeps_yard_back_to_the_azit_season_page`, async ({ page }) => {
+			await openReadySeason(page, iOwnXmas());
+			await goToYard(page, T_XMAS);
+			const yardPath = pathname(page);
+			await expect(yardBack(page, backToAzitSeason(O)), '준비: 주인 마당에서도 ← 이름은 연 곳').toBeVisible();
+			await openManageFromYard(page, yardPath);
+			if (how === 'manage_back_arrow') await (await backArrow(page)).click();
+			else await page.goBack();
+			await expect.poll(() => pathname(page)).toBe(yardPath);
+			await expect(anyTree(page)).toBeVisible();
+			await expectBackToGaramSeason(page);
+		});
+	}
+
+	test('owner_closing_the_season_in_manage_lands_on_the_yard_whose_back_still_returns_to_the_azit_season_page', async ({
+		page
+	}) => {
+		const api = await openReadySeason(page, iOwnXmas());
+		await goToYard(page, T_XMAS);
+		const yardPath = pathname(page);
+		await openManageFromYard(page, yardPath);
+		await page.getByRole('button', { name: '시즌 닫기', exact: true }).click();
+		await page.getByRole('dialog').getByRole('button', { name: '시즌 닫기', exact: true }).click();
+		await expect.poll(() => api.callsTo('POST /seasons/{id}/close').length).toBe(1);
+		await expect.poll(() => pathname(page), { message: '닫은 뒤 마당으로' }).toBe(yardPath);
+		await expect(anyTree(page)).toBeVisible();
+		await expectBackToGaramSeason(page);
+	});
+
+	test('owner_opening_and_closing_the_invite_sheet_keeps_yard_back_to_the_azit_season_page', async ({ page }) => {
+		await openReadySeason(page, iOwnXmas());
+		await goToYard(page, T_XMAS);
+		await page.getByRole('button', { name: '초대 링크 보내기', exact: true }).first().click();
+		const sheet = page.getByRole('dialog', { name: '초대 링크 보내기' });
+		await expect(sheet).toBeVisible();
+		await closeSheet(page, sheet);
+		await expect(anyTree(page)).toBeVisible();
+		await expectBackToGaramSeason(page);
+	});
+
+	test('when_the_reveal_plays_first_the_yard_back_after_it_still_returns_to_the_azit_season_page', async ({ page }) => {
+		// 가짜 revealSeen false: 이 시즌 연출을 아직 안 봤다 → 마당 앞에 연출(6절)
+		const o = world();
+		o.seasons = [lastYear(), { ...xmas(), revealSeen: false }, book()];
+		await openReadySeason(page, o);
+		await yardLink(page, T_XMAS).click();
+		await expect.poll(() => isYardPath(pathname(page))).toBe(true);
+		const skip = page.getByRole('button', { name: '건너뛰기', exact: true });
+		const later = page.getByRole('button', { name: '나중에 트리에서 골라 읽을게요', exact: true });
+		await expect(skip.or(later).first(), '준비: 연출이 먼저 뜬다').toBeVisible({ timeout: 15_000 });
+		if (await skip.isVisible()) await skip.click();
+		await expect(later).toBeVisible({ timeout: 15_000 });
+		await later.click();
+		await expect(anyTree(page)).toBeVisible();
+		await expectBackToGaramSeason(page);
+	});
+
+	test('a_yard_opened_again_from_another_azit_reached_from_the_first_yard_has_back_to_the_nearest_azit_season_page', async ({
+		page
+	}) => {
+		// 가람의 시즌 안 → 마당 → 읽기 시트 [함께한 사람] 하늘의 아지트 → 하늘의 크리스마스 시즌 안 → 마당. 마지막 마당의 ←는 하늘의 시즌 안
+		const SKY = '하늘';
+		const o = world();
+		o.owners = [...(o.owners ?? []), { nickname: SKY, joint: [CODE_XMAS] }];
+		await openReadySeason(page, o);
+		await goToYard(page, T_XMAS);
+		await anyTree(page).click({ force: true });
+		const sheet = page.getByRole('dialog').first();
+		await sheet.getByRole('tab', { name: '함께한 사람', exact: true }).click();
+		await sheet.getByRole('link', { name: new RegExp(SKY) }).click();
+		await expect.poll(() => decodedPath(page)).toBe(`/azit/${SKY}`);
+		await seasonRow(page, T_XMAS).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(SKY, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+		await goToYard(page, T_XMAS);
+		await expect(yardBack(page, backToAzitSeason(SKY)), '가장 가까운 연 곳').toBeVisible();
+		await expect(yardBack(page, backToAzitSeason(O))).toHaveCount(0);
+		await yardBack(page, backToAzitSeason(SKY)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(SKY, CODE_XMAS));
+	});
+
+	test('returned_azit_season_page_shows_what_the_server_says_now_an_owner_answer_gone_meanwhile_is_not_shown', async ({
+		page
+	}) => {
+		// "돌아온 화면" 남의 아지트 시즌 안 화면: 다시 부른다. 마당에 있는 동안 가람의 QC 답이 서버에서 없어졌다
+		const api = await openReadySeason(page);
+		await expect(answerOf(page, QC)).toContainText(O_BODY_C);
+		await goToYard(page, T_XMAS);
+		const s = api.seasonByCode(CODE_XMAS);
+		if (!s) throw new Error('준비: 크리스마스 시즌이 없다');
+		const i = s.answers.findIndex((a) => a.body === O_BODY_C);
+		s.answers.splice(i, 1);
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+		await expect(answerOf(page, QC)).toHaveCount(0);
 	});
 });

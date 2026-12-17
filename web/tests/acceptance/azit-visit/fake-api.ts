@@ -88,6 +88,11 @@ export interface SeedSeason {
 	owner?: string | null;
 	/** 닫힌 시즌(InviteSeason.closed, seasons 계약 #280). 기본 false. #544 마당 길 테스트가 쓴다 */
 	closed?: boolean;
+	/**
+	 * #544 2차: 보는 계정이 이 시즌 연출을 이미 봤는가(요약 viewer.reveal_seen). 기본 true.
+	 * false면 공개 후 마당이 연출을 먼저 띄운다. POST /invites/{code}/reveal-seen이 true로 바꾼다
+	 */
+	revealSeen?: boolean;
 }
 
 export interface SeedKeepsake {
@@ -158,6 +163,9 @@ interface StoredSeason {
 	reveal_at: string;
 	owner: string | null;
 	closed: boolean;
+	/** #544 2차: Season.id(관리 화면 GET /seasons/{id}) */
+	id: string;
+	revealSeen: boolean;
 	questions: StoredQuestion[];
 	answers: StoredAnswer[];
 }
@@ -204,7 +212,8 @@ export function routeKey(method: string, path: string): string {
 			(_m, tail: string | undefined) => `/invites/{code}${tail ?? ''}`
 		)
 		.replace(/^\/azits\/[^/]+$/, '/azits/{nickname}')
-		.replace(/^\/answers\/[^/]+$/, '/answers/{answer_id}');
+		.replace(/^\/answers\/[^/]+$/, '/answers/{answer_id}')
+		.replace(/^\/seasons\/[^/]+(\/close)?$/, (_m, tail: string | undefined) => `/seasons/{id}${tail ?? ''}`);
 	return `${method} ${tpl}`;
 }
 
@@ -264,6 +273,8 @@ export class FakeApi {
 				reveal_at: seed.revealAt,
 				owner: seed.owner === undefined ? null : seed.owner,
 				closed: seed.closed ?? false,
+				id: randomUUID(),
+				revealSeen: seed.revealSeen ?? true,
 				questions,
 				answers: (seed.answers ?? []).map((a) => {
 					const q = questions[a.q];
@@ -370,6 +381,44 @@ export class FakeApi {
 		};
 	}
 
+	/** #544 2차: 보는 계정이 이 시즌의 주인인가 */
+	isMine(s: StoredSeason): boolean {
+		return s.owner !== null && lookupKey(s.owner) === lookupKey(this.myNickname);
+	}
+
+	/** #544 2차: seasons 계약 SeasonDetail(내가 주인인 시즌만, 관리 화면) */
+	seasonDetail(s: StoredSeason) {
+		const HOUR = 3_600_000;
+		const reveal = Date.parse(s.reveal_at);
+		return {
+			id: s.id,
+			title: s.title,
+			theme: null,
+			object_type: 'tree',
+			visibility: 'link',
+			question_set: 'year_end',
+			reveal_at: s.reveal_at,
+			contribute_closes_at: new Date(reveal - 72 * HOUR).toISOString(),
+			past_season_at: new Date(reveal + 14 * DAY).toISOString(),
+			created_at: new Date(reveal - 30 * DAY).toISOString(),
+			invite_code: s.code,
+			questions: s.questions.map((x) => ({
+				...x,
+				archived: false,
+				has_answers: s.answers.some((a) => a.question_id === x.id)
+			})),
+			closed: s.closed,
+			others_answered: s.answers.some((a) => lookupKey(a.by) !== lookupKey(this.myNickname))
+		};
+	}
+
+	private ownedSeasonItem(s: StoredSeason) {
+		const reveal = Date.parse(s.reveal_at);
+		const now = NOW.getTime();
+		const stage = now < reveal ? 'before_reveal' : now < reveal + 14 * DAY ? 'revealed' : 'past';
+		return { ...this.seasonDetail(s), is_owner: true, stage };
+	}
+
 	private inviteSeason(s: StoredSeason) {
 		const revealed = NOW.getTime() >= Date.parse(s.reveal_at);
 		const people = this.people(s);
@@ -410,7 +459,8 @@ export class FakeApi {
 			status: 200,
 			body: {
 				season: this.inviteSeason(s),
-				viewer: { is_owner: false, is_participant: true, reveal_seen: true },
+				// #544 2차: 시즌 주인(owner)이 보는 계정이면 주인이다(기본 세계의 주인은 솔방울이라 false 그대로)
+				viewer: { is_owner: this.isMine(s), is_participant: true, reveal_seen: s.revealSeen },
 				summary: {
 					questions: s.questions.map((x) => ({
 						question_id: x.id,
@@ -494,7 +544,28 @@ export class FakeApi {
 			case 'GET /me/diary':
 				return { status: 200, body: { seasons: [], next_cursor: null } };
 			case 'GET /seasons':
-				return { status: 200, body: { seasons: [], next_cursor: null } };
+				// #544 2차: 내가 주인인 시즌만 OwnedSeasonItem으로(없으면 지금처럼 빈 목록)
+				return {
+					status: 200,
+					body: {
+						seasons: this.seasons.filter((x) => this.isMine(x)).map((x) => this.ownedSeasonItem(x)),
+						next_cursor: null
+					}
+				};
+			case 'GET /seasons/{id}': {
+				const own = this.seasons.find((x) => x.id === call.path.split('/')[2] && this.isMine(x));
+				return own ? { status: 200, body: { season: this.seasonDetail(own) } } : this.notFound();
+			}
+			case 'POST /seasons/{id}/close': {
+				const own = this.seasons.find((x) => x.id === call.path.split('/')[2] && this.isMine(x));
+				if (!own) return this.notFound();
+				own.closed = true;
+				return { status: 200, body: { season: this.seasonDetail(own) } };
+			}
+			case 'POST /invites/{code}/reveal-seen':
+				if (!season) return this.notFound();
+				season.revealSeen = true;
+				return { status: 204 };
 			case 'GET /azits/{nickname}':
 				return this.azit(call);
 			case 'GET /invites/{code}':

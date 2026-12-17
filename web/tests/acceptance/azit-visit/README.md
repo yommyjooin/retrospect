@@ -89,6 +89,8 @@ content-writer가 정하는 중이라 전체 일치로 보지 않는다. 위 표
 
 QA 3차 반려(12-17)로 더함: 마당 안에서 읽기 시트 → "{질문}, 내 답 보기"(앱의 닫기, 브라우저 뒤로), [고치기] 열고 닫기, 답 카드 → 넘겨보기 → "뒤로"를 거친 뒤에도 ← 이름 "{닉네임}의 아지트 시즌으로"·그 시즌 안 화면. ← 두 번 눌러도 한 번만 돌아간다.
 
+QA 4차 반려(12-17)로 더함: 내가 크리스마스 시즌 주인일 때 "관리" 왕복(관리 ←, 브라우저 뒤로)·관리에서 시즌 닫기·초대 시트 뒤, 연출이 먼저 뜬 뒤(시드 `revealSeen: false`), 마당 → 읽기 시트 [함께한 사람] 하늘의 아지트 → 하늘의 시즌 안 → 다시 마당(← = "하늘의 아지트 시즌으로", 가장 가까운 연 곳), 마당에 있는 동안 서버에서 없어진 가람의 답이 돌아온 화면에 없음. `fake-api.ts`: 시드 `owner`가 보는 계정이면 요약 `viewer.is_owner` true, `GET /seasons`·`GET /seasons/{id}`·`POST /seasons/{id}/close`. 시즌마다 `id`. 시드 `revealSeen`(기본 true)과 `POST /invites/{code}/reveal-seen`. 기본 세계 응답은 전과 같다(주인 솔방울, 연출 봄).
+
 `fake-api.ts`: 시드 `closed`(기본 `false`)를 더해 `InviteSeason.closed`로 준다. 다른 테스트는 기본값이라 바뀌지 않는다.
 CI 목록(`ci.yml` web-e2e, `tests/rules/ci-steps.test.ts`)에 `yard-link`를 더해야 한다(PM 몫).
 

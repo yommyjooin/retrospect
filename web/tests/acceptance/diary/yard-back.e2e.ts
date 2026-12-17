@@ -9,9 +9,11 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { markTourSeen } from "../tour-seen";
 import { type FakeApi, type SeedSeason } from "./fake-api";
 import {
+  CLOSED_TAG,
   DELETED_TAG,
   Q1,
   T_YEAR_END,
+  backArrow,
   diaryAnswer,
   openDiary,
   seasonPathOf,
@@ -400,5 +402,82 @@ test.describe("season became unopenable while the diary season page was open (Q1
     await expect(page.getByText(DELETED_TAG).first()).toBeVisible();
     await expect(yardLink(page, T_YEAR_END), "지운 시즌이 되었으니 길이 사라진다").toHaveCount(0);
     await expect(diaryAnswer(page, Q1).first()).toBeVisible();
+  });
+});
+
+// --- 마당 ← 표의 남은 줄(QA 4차 반려 12-17): 내가 주인인 시즌의 마당에서 "관리", 관리에서 시즌 닫기, 초대 시트 ---
+// flows 11 "마당 ← (12-17 #544)" 셋째 줄 "질문 시트, 읽기 시트, 넘겨보기, 초대 시트, '관리' 등을 열고 닫은 뒤 → 들어온 곳".
+// 관리 화면 공개 이름은 flow-04 README: 마당 머리 버튼 "관리", 관리 heading "시즌 관리", 맨 아래 "시즌 닫기" → 확인 시트 "시즌 닫기",
+// 관리 ←는 화면 위·왼쪽의 아이콘 버튼(이름 보지 않음, flow-04와 같다). 초대 시트는 dialog "초대 링크 보내기"(flow-04 helpers).
+
+/** 내가 주인인 공개 전 링크 시즌(가짜 owned: 관리 화면 요청까지 흉내 낸다) */
+const OWNED: SeedSeason = { ...yearEnd(), code: "7K3M-Q9TD", owned: true };
+const manageButton = (p: Page) => p.getByRole("button", { name: "관리", exact: true });
+const manageHeading = (p: Page) => p.getByRole("heading", { name: "시즌 관리", exact: true });
+
+/** 주인 마당에서 "관리"를 눌러 관리 화면이 그려질 때까지 */
+async function openManageFromYard(page: Page, yardPath: string): Promise<void> {
+  await manageButton(page).click();
+  await expect(manageHeading(page)).toBeVisible();
+  expect(pathname(page)).toBe(`${yardPath.replace(/\/$/, "")}/manage`);
+}
+
+test.describe("yard back after the owner opens manage, closes the season, or opens the invite sheet", () => {
+  for (const how of ["manage_back_arrow", "browser_back"] as const) {
+    test(`after_going_to_manage_and_back_by_${how}_yard_back_still_returns_to_the_diary_season_page`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [OWNED] }, T_YEAR_END);
+      const seasonPath = seasonPathOf(api, T_YEAR_END);
+      await goToYard(page, T_YEAR_END);
+      const yardPath = pathname(page);
+      await expect(yardBack(page, BACK_TO_DIARY), "준비: 주인 마당에서도 ← 이름은 연 곳").toBeVisible();
+      await openManageFromYard(page, yardPath);
+      if (how === "manage_back_arrow") await (await backArrow(page)).click();
+      else await page.goBack();
+      await expect.poll(() => pathname(page)).toBe(yardPath);
+      await expect(anyTree(page)).toBeVisible();
+      await expect(yardBack(page, BACK_TO_DIARY), "관리를 다녀와도 ← 이름이 그대로").toBeVisible();
+      await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
+      await yardBack(page, BACK_TO_DIARY).click();
+      await expect.poll(() => pathname(page)).toBe(seasonPath);
+      await expect(diaryAnswer(page, Q1).first()).toBeVisible();
+    });
+  }
+
+  test("after_closing_the_season_in_manage_and_landing_on_the_yard_yard_back_returns_to_the_diary_season_page_showing_closed", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [OWNED] }, T_YEAR_END);
+    const seasonPath = seasonPathOf(api, T_YEAR_END);
+    await goToYard(page, T_YEAR_END);
+    const yardPath = pathname(page);
+    await openManageFromYard(page, yardPath);
+    await page.getByRole("button", { name: "시즌 닫기", exact: true }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "시즌 닫기", exact: true }).click();
+    await expect.poll(() => api.callsTo("POST /seasons/{id}/close").length).toBe(1);
+    await expect.poll(() => pathname(page), { message: "닫은 뒤 마당으로" }).toBe(yardPath);
+    await expect(anyTree(page)).toBeVisible();
+    await expect(yardBack(page, BACK_TO_DIARY), "닫은 뒤 돌아온 마당의 ← 이름이 그대로").toBeVisible();
+    await yardBack(page, BACK_TO_DIARY).click();
+    await expect.poll(() => pathname(page)).toBe(seasonPath);
+    // 돌아온 화면은 다시 부른다: 닫힌 시즌 꼬리표
+    await expect(page.getByText(CLOSED_TAG, { exact: true }).first()).toBeVisible();
+  });
+
+  test("after_opening_and_closing_the_invite_sheet_yard_back_still_returns_to_the_diary_season_page", async ({
+    page,
+  }) => {
+    const api = await openDiary(page, { seasons: [OWNED] }, T_YEAR_END);
+    const seasonPath = seasonPathOf(api, T_YEAR_END);
+    await goToYard(page, T_YEAR_END);
+    await page.getByRole("button", { name: "초대 링크 보내기", exact: true }).first().click();
+    const sheet = page.getByRole("dialog", { name: "초대 링크 보내기" });
+    await expect(sheet).toBeVisible();
+    await closeSheet(page, sheet);
+    await expect(anyTree(page)).toBeVisible();
+    await expect(yardBack(page, BACK_TO_DIARY)).toBeVisible();
+    await yardBack(page, BACK_TO_DIARY).click();
+    await expect.poll(() => pathname(page)).toBe(seasonPath);
   });
 });
