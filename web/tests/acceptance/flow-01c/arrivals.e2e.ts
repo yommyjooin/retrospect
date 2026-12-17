@@ -16,6 +16,7 @@ import {
 	backButton,
 	codeField,
 	codeLink,
+	seasonTabCodeButton,
 	codeScreenSeen,
 	dialog,
 	enterButton,
@@ -201,7 +202,7 @@ test.describe('logout or deletion in another tab', () => {
 		const a = await context.newPage();
 		await a.goto('/');
 		await expectSeasonTab(a);
-		await codeLink(a).click();
+		await seasonTabCodeButton(a).click();
 		await codeField(a).pressSequentially('7K3M');
 		const b = await context.newPage();
 		await toLastDeleteDigit(b, api);

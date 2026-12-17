@@ -414,6 +414,33 @@ test.describe("delete the temp saved text (03 [지우기], 문구 13)", () => {
       expect(nonGetCalls(api).length).toBe(before);
     });
   }
+
+  test("reload_with_the_delete_sheet_open_reopens_read_mode_with_the_row_and_keeps_the_temp_saved_text", async ({
+    page,
+  }) => {
+    // 03 경계 표 "지우기 확인 시트(임시 저장된 글)가 열린 채 새로고침"(planner 판단 12-17 #508, A):
+    // 시트는 닫힌 채 내 답 읽기(서버 본문), 포커스는 닫기 ×, 임시 저장 줄 보임, 임시 저장된 글 그대로, 보낸 것 없음
+    const api = await tempSavedReadMode(page);
+    await tempDelete(page).click();
+    await expect(deleteSheet(page)).toBeVisible();
+    const before = nonGetCalls(api).length;
+    await page.reload();
+    await expect(writer(page)).toBeVisible();
+    await page.waitForTimeout(500);
+    await expect(deleteSheet(page), "시트는 닫힌 채").toHaveCount(0);
+    await expectReadMode(page, EXISTING);
+    await expectTempRow(page, WRITTEN);
+    expect(
+      await deviceHas(page, WRITTEN),
+      "임시 저장된 글이 말없이 지워지지 않는다",
+    ).toBe(true);
+    expect(nonGetCalls(api).length, "아무것도 보내지 않았다").toBe(before);
+    expect(serverBody(api)).toBe(EXISTING);
+    // 줄은 그대로 쓴다: [지우기]는 시트를 다시 연다
+    await tempDelete(page).click();
+    await expect(deleteSheet(page)).toBeVisible();
+    await expect(deleteKeep(page)).toBeFocused();
+  });
 });
 
 test.describe("where the temp saved row does not show (03 보이지 않는 곳, 경계)", () => {

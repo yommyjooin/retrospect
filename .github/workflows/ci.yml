@@ -301,7 +301,7 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
 
-  # Playwright를 러너 4개로 나눈다(#538). --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
+  # Playwright를 러너 4개로 나눈다(#538, #489: 3개일 때 샤드마다 17–20분으로 20분 제한에 걸림). --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
   # 비공개 레포 러너는 vCPU 2개라 워커가 1개뿐이다. 러너를 늘리는 것이 워커를 늘리는 것보다 확실하다.
   web-e2e:
     name: web e2e (${{ matrix.shard }}/4)
@@ -394,6 +394,10 @@ jobs:
           # 남의 아지트(#501)
           for f in room states season entry principles slash-nickname; do
             grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513)
+          for f in tabs room shelf arrival keepsake-line logout principles; do
+            grep -q "acceptance/azit-tab/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 읽기 시트 (나)·[함께한 사람] 사람 아래 답 목록(#459, #460)
           for f in unfold me-mark; do
@@ -515,6 +519,7 @@ jobs:
           tests/acceptance/azit-hanmadi
           tests/acceptance/writer-esc/writer-esc.e2e.ts
           tests/acceptance/my-answer/read-mode.e2e.ts
+          tests/acceptance/azit-tab/tabs.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:

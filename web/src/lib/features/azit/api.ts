@@ -1,6 +1,6 @@
 // 남의 아지트 요청(계약 azits.md GET /azits/{nickname}, answers.md GET /invites/{code}/answers의 author_nickname, GET /invites/{code}/summary).
 // 새 엔드포인트는 없다. 응답은 던지지 않고 결과 모양으로 돌려준다.
-import { send, type AnswerPageWire, type AzitWire, type SummaryResultWire } from '#lib/api/index.js';
+import { send, type AnswerPageWire, type AzitWire, type MyAzitWire, type SummaryResultWire } from '#lib/api/index.js';
 import { startSession } from '#lib/features/auth/index.js';
 import type { LoadFailure } from '#lib/ui/messages.js';
 
@@ -27,7 +27,18 @@ export async function loadAzit(nickname: string, cursor: string | null): Promise
 	return failedOf(res.status);
 }
 
-export type AnswersResult = { kind: 'ok'; page: AnswerPageWire } | { kind: 'login' } | { kind: 'missing' } | Failed;
+export type MyAzitResult = { kind: 'ok'; azit: MyAzitWire } | { kind: 'login' } | Failed;
+
+/** 내 아지트(계약 azits.md `GET /me/azit`): 내 닉네임·아이콘과 기념품. 화면은 셈하지 않고 서버가 준 순서 그대로 쓴다 */
+export async function loadMyAzit(): Promise<MyAzitResult> {
+	const api = await startSession();
+	const res = await send<MyAzitWire>(api, 'GET', '/me/azit');
+	if (res.ok) return { kind: 'ok', azit: res.data };
+	if (res.status === 401) return { kind: 'login' };
+	return failedOf(res.status);
+}
+
+export type AnswersResult ={ kind: 'ok'; page: AnswerPageWire } | { kind: 'login' } | { kind: 'missing' } | Failed;
 
 /** 그 시즌에서 그 사람의 답 한 쪽(서버가 거른다). 답 본문은 서버가 이미 볼 수 있는 것만 준다 */
 export async function loadOwnerAnswers(code: string, nickname: string, cursor: string | null): Promise<AnswersResult> {

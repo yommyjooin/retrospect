@@ -30,10 +30,31 @@ export type Draw =
 	| { kind: 'poly'; poly: Poly }
 	| { kind: 'line'; line: Line }
 	| { kind: 'rects'; rects: readonly Rect[] }
-	| { kind: 'keepsake'; key: KeepsakeKey; rects: readonly Rect[]; box: Rect };
+	| { kind: 'keepsake'; key: KeepsakeKey; rects: readonly Rect[]; box: Rect }
+	/** 이름이 있는 가구 하나(책장). 그림 안 그림이라 접근 이름과 장면 강조(빛 테두리·튀기)를 붙인다 */
+	| { kind: 'part'; name: 'bookshelf'; draws: readonly Draw[]; box: Rect };
 
 const poly = (list: readonly Pt[], fill: string, stroke = false): Draw => ({ kind: 'poly', poly: { points: pts(list), fill, stroke } });
 const line = (a: Pt, b: Pt, color: string, width: number): Draw => ({ kind: 'line', line: { a, b, color, width } });
+
+/** 그림 묶음의 바깥 상자(다각형 꼭짓점의 최소·최대). 장면 강조 테두리가 쓴다 */
+function boundsOf(list: readonly Draw[]): Rect {
+	let x0 = Infinity;
+	let y0 = Infinity;
+	let x1 = -Infinity;
+	let y1 = -Infinity;
+	for (const it of list) {
+		if (it.kind !== 'poly') continue;
+		for (const pair of it.poly.points.split(' ')) {
+			const [x, y] = pair.split(',').map(Number) as [number, number];
+			x0 = Math.min(x0, x);
+			y0 = Math.min(y0, y);
+			x1 = Math.max(x1, x);
+			y1 = Math.max(y1, y);
+		}
+	}
+	return { x: x0, y: y0, w: x1 - x0, h: y1 - y0, fill: 'none' };
+}
 
 /** 상자 하나(윗면·왼면·오른면과 그림자) */
 function box(i: number, j: number, w: number, d: number, h: number, c: readonly [string, string, string]): Draw[] {
@@ -172,11 +193,12 @@ export function roomDraws(keepsakes: readonly KeepsakeKey[]): Draw[] {
 	d.push(poly([rw(1.7, 46), rw(3.9, 46), add(rw(3.9, 42), TB, 0.22), add(rw(1.7, 42), TB, 0.22)], '#F4E7CF', OL));
 	d.push(poly([rw(1.35, 120), rw(1.9, 120), rw(1.75, 40), rw(1.3, 40)], '#C8283B', OL));
 	d.push(poly([rw(3.7, 120), rw(4.25, 120), rw(4.3, 40), rw(3.85, 40)], '#C8283B', OL));
-	// 책장(왼벽)
-	d.push(...box(0, 2.1, 0.75, 1.7, 82, ['#8A5A2B', '#6E4421', '#5E3A1C']));
+	// 책장(왼벽): 모두가 가진 첫 가구. 이름이 있는 한 묶음이다
+	const shelf: Draw[] = [];
+	shelf.push(...box(0, 2.1, 0.75, 1.7, 82, ['#8A5A2B', '#6E4421', '#5E3A1C']));
 	const cols = ['#D7263D', '#F5C842', '#3E7FC6', '#2F8A4E', '#F4E7CF', '#8E5BC4', '#FF8A1F'];
 	[10, 36, 60].forEach((h0, sh) => {
-		d.push(poly([up(fp(0.75, 2.1), h0 - 2), up(fp(0.75, 3.8), h0 - 2), up(fp(0.75, 3.8), h0), up(fp(0.75, 2.1), h0)], '#3E2412'));
+		shelf.push(poly([up(fp(0.75, 2.1), h0 - 2), up(fp(0.75, 3.8), h0 - 2), up(fp(0.75, 3.8), h0), up(fp(0.75, 2.1), h0)], '#3E2412'));
 		for (let k = 0, jj = 2.2; jj < 3.65; k += 1) {
 			const bw = 0.09 + ((k * 7 + sh) % 3) * 0.03;
 			const bh = 14 + ((k * 5 + sh * 3) % 4) * 3;
@@ -184,10 +206,11 @@ export function roomDraws(keepsakes: readonly KeepsakeKey[]): Draw[] {
 				jj += 0.12;
 				continue;
 			}
-			d.push(poly([up(fp(0.75, jj), h0), up(fp(0.75, jj + bw), h0), up(fp(0.75, jj + bw), h0 + bh), up(fp(0.75, jj), h0 + bh)], cols[(k * 3 + sh) % 7]!, OL));
+			shelf.push(poly([up(fp(0.75, jj), h0), up(fp(0.75, jj + bw), h0), up(fp(0.75, jj + bw), h0 + bh), up(fp(0.75, jj), h0 + bh)], cols[(k * 3 + sh) % 7]!, OL));
 			jj += bw + 0.015;
 		}
 	});
+	d.push({ kind: 'part', name: 'bookshelf', draws: shelf, box: boundsOf(shelf) });
 	// 방석(아바타 자리), 낮은 상과 머그
 	d.push(...box(1.55, 3.25, 0.95, 0.95, 7, ['#F5C842', '#D9A21B', '#B8860B']));
 	d.push(...box(3.35, 2.6, 1.15, 0.9, 16, ['#8A5A2B', '#6E4421', '#5E3A1C']));
@@ -205,6 +228,11 @@ export function roomDraws(keepsakes: readonly KeepsakeKey[]): Draw[] {
 		d.push({ kind: 'keepsake', key, rects: s.rects, box: s.box });
 	}
 	return d;
+}
+
+/** 기념품 목록 줄의 작은 그림(방에 놓이는 것과 같은 그림, 칸 하나 = 1). 오브제는 12/25에 트리 하나다 */
+export function keepsakeIcon(): { w: number; h: number; rects: readonly Rect[] } {
+	return { w: TREE[0]?.length ?? 0, h: TREE.length, rects: sprite(TREE, 1, 0, 0) };
 }
 
 /** 방석 위 아바타의 발 자리(그림 상자 안 비율). 아바타는 부르는 쪽이 그림 위에 얹는다 */

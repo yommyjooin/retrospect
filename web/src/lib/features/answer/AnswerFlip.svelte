@@ -38,13 +38,15 @@
 		/** 들어온 곳: 시트에서 왔으면 list(끝 장 "목록으로 돌아가기"), 마당에서 왔으면 tree */
 		from: 'list' | 'tree';
 		onclose: () => void;
+		/** 한 통씩 넘겨 읽기 끝 장 "트리로 가기"(#489: 기념품 도착 장면이 이 끝에 뜬다). 없으면 onclose */
+		onfinish?: () => void;
 		/** 내 빈 장 "질문 보고 쓰기" */
 		/** 닫힌 시즌(#427): 내 빈 장에 남기기 권유와 쓰기 버튼이 없다 */
 		closed?: boolean;
 		onwrite: () => void;
 	};
 
-	let { mode, target, start, questions, answers, participants, revealAt, from, closed = false, onclose, onwrite }: Props = $props();
+	let { mode, target, start, questions, answers, participants, revealAt, from, closed = false, onclose, onfinish, onwrite }: Props = $props();
 
 	/** 사람별 끝 장 "다음 사람"으로 바뀐 사람 */
 	let moved = $state<string | null>(null);
@@ -264,7 +266,7 @@
 					{#if mode === 'mixed'}
 						<h4>{messages.mixedEndTitle}</h4>
 						<p>{messages.mixedEndLine}</p>
-						<button type="button" class="btn primary" onclick={onclose}>{messages.toTreeGo}</button>
+						<button type="button" class="btn primary" onclick={onfinish ?? onclose}>{messages.toTreeGo}</button>
 					{:else if mode === 'person' && deck.length === 0}
 						{@render face(icon, 4)}
 						<h4>{messages.noSharedAnswer}</h4>

@@ -4,6 +4,7 @@
 import { expect, test } from '@playwright/test';
 import fc from 'fast-check';
 import { expectReallyVisible } from '../visible';
+import { AZIT_TAB_ON } from '../../../src/lib/features/azit/tab-switch';
 import { DAY, HOUR, codeOf, cursorOf, installApi, normalizeInviteCode, seasonIn, type SeasonSeed } from './fake-api';
 import {
 	LIST_HEADING,
@@ -291,14 +292,11 @@ test.describe('season tab frame', () => {
 		await expect(seasonTab).toHaveAttribute('aria-current', 'page');
 		const href = (await seasonTab.getAttribute('href')) ?? '';
 		expect(new URL(href, page.url()).pathname).toBe('/seasons');
-		// 탭 순서는 다이어리·시즌·더보기, 웹에 화면이 있는 탭만(PM 정리 11). 다른 탭은 현재 탭이 아니다
+		// 탭은 아지트·다이어리·시즌·더보기(#489, 12-16 대표 "응 그렇게 하자."). 대비책(AZIT_TAB_ON 꺼짐)이면 다이어리·시즌·더보기
+		// (PM 정리 11, acceptance-change #489). 다른 탭은 현재 탭이 아니다
 		const labels = (await nav.getByRole('link').allInnerTexts()).map((t) => t.trim());
-		const order = ['다이어리', '시즌', '더보기'];
-		expect(
-			labels.every((l) => order.includes(l)),
-			labels.join(',')
-		).toBe(true);
-		expect(labels).toEqual([...labels].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
+		const order = AZIT_TAB_ON ? ['아지트', '다이어리', '시즌', '더보기'] : ['다이어리', '시즌', '더보기'];
+		expect(labels, labels.join(',')).toEqual(order);
 		await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
 	});
 });

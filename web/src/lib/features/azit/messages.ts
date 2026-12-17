@@ -26,6 +26,32 @@ export const messages = {
 	/** 긴 답(다이어리와 같은 말) */
 	readMore: '더 읽기',
 	readFold: '접기',
-	/** 빠지는 지우기 확인 창에 붙이는 덧붙임(확인 창은 다이어리·마당 내 답 쪽, 이번 범위 밖) */
-	keepsakeLost: (name: string) => `이 답을 지우면 방의 ${name}도 사라져요`
+	/** 빠지는 지우기 확인 창에 붙이는 덧붙임(확인 창은 다이어리·마당 내 답 쪽) */
+	keepsakeLost: (name: string) => `이 답을 지우면 방의 ${name}도 사라져요`,
+	/** 나만 보기 확인 창의 덧붙임(azit-tab-copy.md 10절) */
+	keepsakeLostPrivate: (name: string) => `이 답을 나만 보기로 바꾸면 방의 ${name}도 사라져요`,
+
+	// ----- 내 아지트 탭 `/azit`(#489, 문구 docs/content/azit-tab-copy.md) -----
+	/** 목록 없음 말풍선(2절) */
+	bubble: '시즌에 답을 남기면 기념품이 도착해요',
+	/** 방 아래 두 버튼(3절, 시즌 탭과 같은 글자) */
+	enterByCode: '초대 코드로 들어가기',
+	newSeason: '새 시즌 만들기',
+	/** 곧 올 기념품의 공개일 줄(4절). day는 ui/day.ts */
+	upcomingLine: (day: string) => `${day}에 열린 뒤 받아요`,
+	/** 불러오기 실패 한 줄(6절). 버튼은 ui commonMessages.retry */
+	keepsakesFailed: '기념품을 불러오지 못했어요',
+	/** 방 그림·그림 접근 이름(9절) */
+	myRoomArt: '내 아지트 방',
+	myIcon: '내 아이콘',
+	bookshelf: '책장',
+	/** 기념품 도착 장면(7절) */
+	arrivalTitle: '기념품이 도착했어요',
+	arrivalArt: (name: string) => `${name}이 방 탁자 위에 놓였어요`,
+	/** 두 장면의 버튼(7·8절) */
+	place: '이 자리에 두기',
+	/** 첫 책장 장면(8절) */
+	shelfTitle: '방에 책장이 놓였어요',
+	shelfLine: '여기는 나만의 아지트예요',
+	shelfArt: '방 한쪽에 놓인 책장'
 } as const;

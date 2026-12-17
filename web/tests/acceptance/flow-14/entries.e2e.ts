@@ -1,4 +1,4 @@
-// 흐름 14 시즌 탭 위의 두 버튼(이슈 #260 PM 정리 7): 주 "새 시즌 만들기"(→ /seasons/new), 보조 "코드로 들어가기"(→ 기존 코드 화면,
+// 흐름 14 시즌 탭 위의 두 버튼(이슈 #260 PM 정리 7): 주 "새 시즌 만들기"(→ /seasons/new), 보조 "초대 코드로 들어가기"(#489 12-17 대표, 앞 판 "코드로 들어가기". → 기존 코드 화면,
 // 거기서 ←는 시즌 탭). 명세: docs/design/flows/14-season-list.md "상단", 시안 design/current/flow-14-season-tab.md "상태와 규칙"
 // ("코드로 들어가기: 코드 화면(7-1)이 열린다. 시즌 탭에서 열면 ←는 시즌 탭으로 간다"), flows 1-B.
 import { expect, test } from '@playwright/test';

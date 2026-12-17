@@ -45,7 +45,8 @@ export const card = (p: Page, s: SeasonSeed) => p.getByRole('link', { name: card
 const buttonOrLink = (p: Page | Locator, name: string) =>
 	p.getByRole('button', { name, exact: true }).or(p.getByRole('link', { name, exact: true }));
 export const newSeason = (p: Page) => buttonOrLink(p, '새 시즌 만들기');
-export const enterByCode = (p: Page) => buttonOrLink(p, '코드로 들어가기');
+/** 시즌 탭 코드 버튼. #489 12-17 대표 결정 "초대 코드로 들어가기, 새 시즌 만들기 로 맞추고"(acceptance-change) */
+export const enterByCode = (p: Page) => buttonOrLink(p, '초대 코드로 들어가기');
 export const retryButton = (p: Page) => buttonOrLink(p, RETRY);
 
 /** 코드로 들어가기 화면(7-1, 흐름 01-B·01-C와 같은 이름) */

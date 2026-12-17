@@ -1,6 +1,6 @@
 <!--
   시즌 탭(web-client.md 1-2 `/seasons`, flows 14, design/current/flow-14-season-tab.md 14-1–14-4, 이슈 #260).
-  위: 제목 "시즌" + 버튼 둘(주 "새 시즌 만들기", 보조 "코드로 들어가기"). 로딩·실패 중에도 쓸 수 있다.
+  위: 제목 "시즌" + 버튼 둘(주 "새 시즌 만들기", 보조 "초대 코드로 들어가기"). 로딩·실패 중에도 쓸 수 있다.
   아래(상태 하나): 불러오는 중(점 셋, role=status aria-busy, 카드 모양 없음) / 불러오지 못함(role=alert + "다시 시도하기") /
   빈 상태(눈 마당 + 트리 + 말풍선) / "참여 중" 카드 목록(공개일 가까운 순, 카드 = 링크 하나).
   숫자(남은 날·사람 수·답 수·시즌 수)는 그리지 않는다. 닫힌 시즌(`closed`)은 칩 "닫힘"(점선 테두리, #360). 401은 onunauthorized(웹 첫 주소로).
@@ -51,7 +51,7 @@
 				><path d="M3 0h1v7H3zM0 3h7v1H0z" fill="currentColor" /></svg
 			>{messages.newSeason}
 		</button>
-		<button type="button" class="btn ghostline" onclick={oncode}>{messages.enterByCode}</button>
+		<button type="button" class="btn ghostline" onclick={oncode}>{messages.enterByCodeTab}</button>
 	</div>
 
 	{#if view.kind === 'loading'}
