@@ -2,6 +2,7 @@
   종이 글쓰기(flows 3절, proto-yard.md "종이 글쓰기", flow-01-entry.md 3-3·6-2, web-client-ui.md 2-3 PaperWriter).
   - 머리: 왼쪽 닫기("쓰지 않고 닫기" / 고치기면 "고치지 않고 닫기"), 가운데 시즌 이름, 오른쪽 "남기기". 닫을 때 묻지 않는다.
   - 내 답 읽기(reading, #479): 입력칸은 읽기 전용, 포커스는 닫기 ×("닫기"), 머리 오른쪽은 보조 알약 [고치기](닫힌 시즌은 없음). 글을 눌러도 고치기로 바뀌지 않는다.
+    머리 [고치기] 옆에 ⋯(`menu` 자리, #525)가 있다: 열린·닫힌 시즌 모두. 새 답 쓰기·고치기에는 없다.
     [고치기]를 누르면 여는 쪽이 reading을 false로 바꾼다(editFromRead: 닫기 이름 "고치지 않고 내 답으로 돌아가기", 고치던 글은 새 답 쓰던 글과 다른 칸에 저장).
   - #458 띠(already): 새 답 쓰기 위 안내 띠 + "남긴 답 보기"(role=status, 분홍 아님).
   - 입력칸에 저절로 포커스. 자리표시자 속성은 없다. 빈 종이 위 흐린 글(web-client-ui.md 3-1 예외)은 입력칸 밖 글이다.
@@ -16,7 +17,7 @@
     빈 채로 남기기·저장·다시 남기기는 토스트만 띄우고 머문다(공개 후 #201: 새 답 아래 줄 뒤 반 "바로 함께 읽어요", 공개일 질문은 위에 "공개일 질문")(3-5, 4-6 빈 채로 저장, 빈 채로 다시 남기기는 #168 frontend-dev: 남기기와 같은 토스트).
 -->
 <script lang="ts">
-	import { tick, untrack } from 'svelte';
+	import { tick, untrack, type Snippet } from 'svelte';
 	import { auth } from '#lib/features/auth/index.js';
 	import type { SeasonQuestion } from '#lib/features/season/index.js';
 	import { inertBehind } from '#lib/ui/inert.js';
@@ -73,6 +74,8 @@
 		ontempdelete?: () => void;
 		/** 불러온 고치기(#458): 고치던 글 저장분에 불러옴 표시를 함께 적는다(새로고침 뒤에도 남기기가 확인 시트를 거친다) */
 		loaded?: boolean;
+		/** 내 답 읽기 머리의 ⋯ 자리(#525): 제목과 [고치기] 사이. 읽기 모양에서만 그린다. 메뉴·확인 창은 여는 쪽이 정한다(다이어리 부품 `AnswerMenu`) */
+		menu?: Snippet;
 	};
 
 	let {
@@ -102,7 +105,8 @@
 		temp = false,
 		ontempload,
 		ontempdelete,
-		loaded = false
+		loaded = false,
+		menu
 	}: Props = $props();
 
 	/** 글을 바꿀 수 없다: 닫힌 시즌 또는 내 답 읽기 */
@@ -270,6 +274,7 @@
 			<span aria-hidden="true">×</span>
 		</button>
 		<p class="title">{seasonTitle}</p>
+		{#if reading && menu}{@render menu()}{/if}
 		{#if closed}
 			<span class="hang" aria-hidden="true"></span>
 		{:else if reading}
