@@ -52,7 +52,7 @@
 			<button type="button" class="btn primary" disabled={leaving} onclick={onphone}>{messages.loginPhone}</button>
 			<KakaoButton label={messages.landingKakao} {leaving} onclick={startKakao} />
 			{#if kakaoError}
-				<InlineNote text={messages.landingKakaoFailed} />
+				<div class="err"><InlineNote text={messages.landingKakaoFailed} /></div>
 			{/if}
 			<p class="note">{messages.landingOneMethod}</p>
 		</section>
@@ -132,6 +132,28 @@
 		color: var(--sub);
 		box-shadow: none;
 		cursor: default;
+	}
+	/* 오류 줄도 아래 안내 줄처럼 가운데. 공용 InlineNote(flex)를 이 화면에서만 블록 글줄로 바꿔, 아이콘이 글 첫 줄 앞에 글자처럼 붙고 줄마다 가운데다. #548 */
+	.err {
+		display: flex;
+		justify-content: center;
+	}
+	.err :global(.note) {
+		display: block;
+		text-align: center;
+		max-width: 100%;
+	}
+	.err :global(.note .glyph) {
+		display: inline-block;
+		vertical-align: -1px;
+		margin: 0 6px 0 0;
+	}
+	/* 좁은 화면: 글이 두 줄로 꺾이는 폭(15em)으로 줄여 가운데에 둔다. 넓은 화면은 한 줄이라 줄이지 않는다 */
+	@media (max-width: 480px) {
+		.err :global(.note) {
+			max-width: 15em;
+			margin-inline: auto;
+		}
 	}
 	.note {
 		margin-top: 2px;

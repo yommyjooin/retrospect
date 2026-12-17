@@ -3,7 +3,7 @@
 //
 // 모의 상태(#89, docs/engineering/frontend.md 5절 "모의 API 상태"). 항목 하나에 한 줄로 쓴다:
 // - 세션은 메모리 값이다(쿠키를 흉내 내지 않는다). 새로고침하면 로그인 전으로 돌아간다. (#89)
-// - 카카오에 다녀오는 한 번만 세션·state를 이 탭의 sessionStorage(mock:kakao)로 넘긴다(전체 페이지 이동이라 메모리가 사라진다). 돌아온 페이지가 한 번 읽고 지운다. (#30)
+// - 카카오에 다녀오는 한 번만 세션·state를 이 탭의 sessionStorage(mock:kakao)로 넘긴다(전체 페이지 이동이라 메모리가 사라진다). /dev/kakao는 읽기만 하고, /auth/kakao 등 그 밖의 주소가 읽고 지운다. (#30, #548)
 import { HttpResponse } from 'msw';
 
 /** InviteSeason 질문(계약 seasons: 다섯 키, #295 zone. 공개일 질문의 zone은 null) */
@@ -101,6 +101,8 @@ export const state = {
 };
 
 const CARRY_KEY = 'mock:kakao';
+/** 가짜 카카오 화면 주소(routes/dev/kakao) */
+const KAKAO_DEMO_PATH = '/dev/kakao';
 const CARRIED = [
 	'loggedIn',
 	'userId',
@@ -128,12 +130,16 @@ export function carryForKakao(): void {
 	tabStore()?.setItem(CARRY_KEY, JSON.stringify(snap));
 }
 
-/** 모의 API가 켜질 때 한 번: 넘겨 둔 것이 있으면 되살리고 지운다 */
+/**
+ * 모의 API가 켜질 때 한 번: 넘겨 둔 것이 있으면 되살린다.
+ * 가짜 카카오 화면(/dev/kakao)은 거쳐 가는 페이지다: 되살리되 지우지 않고 /auth/kakao 로드까지 남긴다(#548).
+ * 그 밖의 주소에서 열리면 지운다(한 번만 쓴다. 카카오 화면에서 그냥 나가도 세션이 남지 않는다).
+ */
 export function restoreCarried(): void {
 	const store = tabStore();
 	const raw = store?.getItem(CARRY_KEY) ?? null;
 	if (raw === null) return;
-	store?.removeItem(CARRY_KEY);
+	if (globalThis.location?.pathname !== KAKAO_DEMO_PATH) store?.removeItem(CARRY_KEY);
 	try {
 		Object.assign(state, JSON.parse(raw) as Partial<typeof state>);
 	} catch {

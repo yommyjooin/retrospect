@@ -47,7 +47,7 @@ web/src/
     - 번호 끝자리 `4201`·`4202`·`4203`: 받기 429(42·1800·86400초). (#89)
     - `X-Client: web` 로그인 응답에는 token이 없다. (#80)
     - 세션은 메모리 값이라 새로고침하면 로그인 전이다(`state.ts`). (#89)
-    - 카카오에 다녀오는 한 번만 모의 세션·state를 탭 저장소(`mock:kakao`)로 넘긴다(전체 페이지 이동). (#30)
+    - 카카오에 다녀오는 한 번만 모의 세션·state를 탭 저장소(`mock:kakao`)로 넘긴다(전체 페이지 이동). 가짜 카카오 화면 `/dev/kakao`는 되살리기만 하고 지우지 않는다. `/auth/kakao` 로드(전체 페이지 이동 둘째)까지 남기고, 그 밖의 주소에서 열리면 지운다. (#30, #548)
     - 카카오 start의 `authorize_url`은 가짜 카카오 화면 `/dev/kakao`(데모 플래그). 결과를 골라 돌아온 주소 `/auth/kakao`로 간다. (#30)
     - 카카오 code `mock-new` 새 계정, `mock-known` 쓰던 계정(닉네임 "귤빛"), `mock-other` 다른 계정. (#30)
     - 카카오 code `mock-expired` 400 `invalid_code`, `mock-down` 503, state가 다르거나 목적이 다르면 400 `invalid_state`. (#30)
