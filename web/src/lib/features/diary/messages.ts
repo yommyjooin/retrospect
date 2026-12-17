@@ -66,6 +66,8 @@ export const messages = {
 	questionGone: '이 질문은 이제 없어요.',
 	answerGone: '이 답은 이미 없어요.',
 	/** 아래 탭(정함 12-10 #207 5) */
+	/** 아지트 탭(#489, azit-tab-copy.md 1절). 브라우저 탭 제목은 "아지트 · Retrospect" */
+	tabAzit: '아지트',
 	tabDiary: '다이어리',
 	tabSeasons: '시즌',
 	tabMore: '더보기'

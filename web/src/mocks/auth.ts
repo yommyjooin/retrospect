@@ -77,7 +77,7 @@ export const authHandlers = [
 		state.loginMethod = 'phone';
 		state.maskedPhone = `+82${d.slice(1, 3)}****${tail}`;
 		state.kakaoMember = null;
-		const known = tail === '0000' || tail === '4205';
+		const known = tail === '0000' || tail === '4205' || ['4891', '4892', '4893', '4894'].includes(tail);
 		state.nickname = known ? '털실' : null;
 		state.icon = known ? icon(1, 1, 2) : null;
 		const locked = tail === '4205';

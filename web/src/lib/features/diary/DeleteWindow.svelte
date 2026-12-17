@@ -8,13 +8,15 @@
 
 	type Props = {
 		line: string;
+		/** 기념품이 빠지는 지우기의 덧붙임 줄(#513). 없으면 그리지 않는다 */
+		extra?: string | null;
 		busy: boolean;
 		failure: string | null;
 		onconfirm: () => void;
 		onclose: () => void;
 		opener?: () => HTMLElement | null;
 	};
-	let { line, busy, failure, onconfirm, onclose, opener }: Props = $props();
+	let { line, extra = null, busy, failure, onconfirm, onclose, opener }: Props = $props();
 </script>
 
 <ConfirmWindow
@@ -23,6 +25,7 @@
 	confirm={messages.deleteConfirm}
 	keep={messages.deleteKeep}
 	tone="danger"
+	{extra}
 	{busy}
 	{failure}
 	{onconfirm}

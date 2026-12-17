@@ -3,12 +3,15 @@
   왼쪽 "그대로 두기"(보조), 오른쪽 동작(주 또는 위험). 폭 = 칸 − 40, 아래에 붙지 않는다. role="alertdialog", 열린 동안 뒤 화면 inert.
   - Esc·가림막·"그대로 두기"는 onclose로 알리기만 한다. 보내는 중(busy)에는 동작 버튼이 눌린 모양으로 남고 두 번 보내지 않는다.
   - 실패는 버튼 위 굵은 한 문장(role="alert"). 창에 머문다.
+  - `extra`가 있으면 기존 줄 아래에 한 줄을 더한다(#513). 버튼은 그대로다.
   - 열면 "그대로 두기"에 포커스(안전한 쪽), 닫히면 opener()가 돌려주는 요소로 돌려준다. 기능을 모른다.
 -->
 <script lang="ts">
 	type Props = {
 		title: string;
 		line: string;
+		/** 기존 줄 아래에 덧붙이는 한 줄(기념품이 빠지는 지우기, #513). 없으면 그리지 않는다 */
+		extra?: string | null;
 		/** 오른쪽 동작 버튼 글 */
 		confirm: string;
 		/** 왼쪽 "그대로 두기" 글 */
@@ -23,7 +26,7 @@
 		opener?: () => HTMLElement | null;
 	};
 
-	let { title, line, confirm, keep, tone, busy = false, failure = null, onconfirm, onclose, opener }: Props = $props();
+	let { title, line, extra = null, confirm, keep, tone, busy = false, failure = null, onconfirm, onclose, opener }: Props = $props();
 
 	const uid = $props.id();
 	let root: HTMLElement;
@@ -68,10 +71,11 @@
 		role="alertdialog"
 		aria-modal="true"
 		aria-labelledby="{uid}-t"
-		aria-describedby="{uid}-d"
+		aria-describedby={extra ? `${uid}-d ${uid}-x` : `${uid}-d`}
 	>
 		<h2 id="{uid}-t">{title}</h2>
 		<p id="{uid}-d" class="line">{line}</p>
+		{#if extra}<p id="{uid}-x" class="line">{extra}</p>{/if}
 		{#if failure}<p class="fail" role="alert">{failure}</p>{/if}
 		<div class="btns">
 			<button type="button" class="btn keep" bind:this={keepButton} onclick={onclose}>{keep}</button>

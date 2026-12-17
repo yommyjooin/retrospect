@@ -1,6 +1,6 @@
 <!--
   남의 아지트 방 화면(web-client.md 1-2 `/azit/[nickname]`, flows 11 "남의 아지트", #501). 로그인한 사람만. 로그인 전이면 웹 첫 주소로.
-  내 닉네임과 같은 주소면 서버를 부르지 않고 `/diary`로 보낸다(PM 결정 12-17: 내 아지트 탭 #489가 `/azit`를 만들면 그때 바꾼다).
+  내 닉네임과 같은 주소면 서버를 부르지 않고 내 아지트 탭 `/azit`로 보낸다(#489). 아지트 탭 설정이 꺼져 있으면(대비책) `/diary`로 보낸다.
   조립만 한다: 세션 확인 → 방 화면(features/azit `AzitRoom`) + 아래 탭(지금 탭 없음: 남의 방은 내 탭이 아니다).
 -->
 <script lang="ts">
@@ -9,7 +9,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
-	import { AzitRoom } from '#lib/features/azit/index.js';
+	import { AzitRoom, AZIT_TAB_ON } from '#lib/features/azit/index.js';
 	import Loading from '#lib/ui/Loading.svelte';
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../app-tabs';
@@ -30,7 +30,7 @@
 				return;
 			}
 			if (auth.nickname === name) {
-				await goto(resolve('/diary'), { replaceState: true });
+				await goto(resolve(AZIT_TAB_ON ? '/azit' : '/diary'), { replaceState: true });
 				return;
 			}
 			ready = true;

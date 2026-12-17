@@ -65,6 +65,7 @@
 		hasKakaoLoginDone,
 		takeKakaoLoginHandoff
 	} from '#lib/features/auth/index.js';
+	import { ArrivalScene, claimKeepsakeScene, seoulYear } from '#lib/features/azit/index.js';
 	import { tick, untrack } from 'svelte';
 	import Loading from '#lib/ui/Loading.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
@@ -147,6 +148,10 @@
 		canRead && (firstReveal || (page.state.reveal === true && (page.state.sheet !== undefined || firstRevealLive)))
 	);
 	let entered: string | null = null;
+	/** 기념품 도착 장면(#489, flows 8 Q8-1)이 떠 있다. year = 기념품 해(그 시즌 공개일의 서울 해) */
+	let arrival = $state<{ year: number } | null>(null);
+	/** 공개 후 처음 남긴 직후 연출이 열렸다: 연출을 닫을 때 도착 장면을 띄운다(③, 연출을 가리지 않는다) */
+	let arrivalAfterReveal = false;
 	/** 시즌 주인이면 그 시즌의 "누가"(#171) */
 	let owner = $state<{ visibility: SeasonVisibility } | null>(null);
 
@@ -392,12 +397,40 @@
 
 	/** 연출(처음·다시 보기)을 닫는다. 기록이 있으면 돌아가고(토스트는 닫힌 뒤), 없으면 바로 토스트 */
 	function closeReveal() {
+		if (arrivalAfterReveal) {
+			arrivalAfterReveal = false;
+			void showArrival();
+		}
 		if (page.state.reveal) {
 			backToYard();
 			return;
 		}
 		firstReveal = false;
 		flushHeldNotice();
+	}
+
+	/**
+	 * 기념품 도착 장면(#489, flows 8 Q8-1·11 도착 장면 표). 그 시즌에서 함께한 사람(요약 `is_participant`)이고 이 기기에 그 해 "장면 봄" 키가 없으면
+	 * 키를 적고 장면을 띄운다(적지 못하면 띄우지 않는다). 띄웠으면 true. 설정이 꺼져 있으면(대비책) 늘 false.
+	 */
+	async function showArrival(): Promise<boolean> {
+		if (arrival !== null || !revealed || season === null || viewer?.isParticipant !== true) return false;
+		const year = seoulYear(season.revealAt);
+		if (!(await claimKeepsakeScene(year))) return false;
+		arrival = { year };
+		return true;
+	}
+
+	/** 마당 머리 ←(시즌 목록으로): 도착 장면을 아직 보지 않았으면 먼저 장면(②) */
+	async function leaveYard() {
+		if (await showArrival()) return;
+		void goto(resolve('/'));
+	}
+
+	/** 장면 버튼 "이 자리에 두기": 내 아지트로 */
+	function placeArrival() {
+		arrival = null;
+		void goto(resolve('/azit'));
 	}
 
 	/** 읽기 시트 맨 아래 "공개일 연출 다시 보기": 시트 위에 연출 기록 하나(본 기록은 보내지 않는다) */
@@ -951,8 +984,12 @@
 			if (newcomer) {
 				if (canRead && viewer !== null && !viewer.revealSeen) {
 					heldNotice = doneNotice(action.kind);
+					arrivalAfterReveal = true;
 					await openRevealAfterLeave(season.code);
-				} else notice(doneNotice(action.kind));
+				} else {
+					notice(doneNotice(action.kind));
+					await showArrival();
+				}
 			}
 			return;
 		}
@@ -1077,6 +1114,8 @@
 				void replaceState('', base);
 			}
 			void pushState('', { ...base, flip: { mode: 'mixed', target: '' } });
+			// 한 통씩 끝 장에서 도착 장면이 뜬다(①): 연출을 닫을 때의 장면은 쓰지 않는다
+			arrivalAfterReveal = false;
 			firstReveal = false;
 			flushHeldNotice();
 		} finally {
@@ -1143,7 +1182,7 @@
 	<OwnerHead
 		title={season?.title ?? ''}
 		canShare={owner?.visibility === 'link'}
-		onback={() => void goto(resolve('/'))}
+		onback={() => void leaveYard()}
 		onshare={openInvite}
 		onmanage={openManage}
 	/>
@@ -1172,7 +1211,7 @@
 			onbubbleclose={() => (center = null)}
 			onTree={openSheet}
 			onsign={openPeople}
-			onback={() => void goto(resolve('/'))}
+			onback={() => void leaveYard()}
 			oninvite={() => void invite()}
 			onenter={(nickname: string) => void openFlip('person', nickname)}
 			tour={tourOn && tourKind === 'after'}
@@ -1254,6 +1293,11 @@
 			from={page.state.sheet ? 'list' : 'tree'}
 			closed={season.closed}
 			onclose={() => history.back()}
+			onfinish={() => {
+				// 한 통씩 넘겨 읽기 끝 장 "트리로 가기"(①): 마당으로 돌아오고 도착 장면
+				history.back();
+				void showArrival();
+			}}
 			onwrite={writeFromFlip}
 		/>
 	{/if}
@@ -1342,5 +1386,8 @@
 			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : afterLogin}
 		/>
 	{/if}
+{/if}
+{#if arrival}
+	<ArrivalScene kind="keepsake" year={arrival.year} onplace={placeArrival} />
 {/if}
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />
