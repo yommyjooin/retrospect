@@ -52,7 +52,7 @@
 			<button type="button" class="btn primary" disabled={leaving} onclick={onphone}>{messages.loginPhone}</button>
 			<KakaoButton label={messages.landingKakao} {leaving} onclick={startKakao} />
 			{#if kakaoError}
-				<InlineNote text={messages.landingKakaoFailed} />
+				<div class="err"><InlineNote text={messages.landingKakaoFailed} /></div>
 			{/if}
 			<p class="note">{messages.landingOneMethod}</p>
 		</section>
@@ -132,6 +132,11 @@
 		color: var(--sub);
 		box-shadow: none;
 		cursor: default;
+	}
+	/* 오류 줄도 아래 안내 줄처럼 가운데(아이콘 + 글을 한 덩이로, 줄이 바뀌어도 가운데 글줄). #548 */
+	.err :global(.note) {
+		justify-content: center;
+		text-align: center;
 	}
 	.note {
 		margin-top: 2px;
