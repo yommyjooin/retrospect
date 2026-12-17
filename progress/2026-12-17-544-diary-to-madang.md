@@ -1,0 +1,25 @@
+# 2026-12-17 — 다이어리 시즌 안 화면에서 그 시즌 마당으로 가는 길 (#544)
+
+- **한 일**:
+  - planner: flows 11 Q11-480d를 새 결정으로 고쳤다(옛 결정은 취소선). 새 절 "다이어리에서 마당으로 가는 길 (12-17 #544)", ❓ Q11-544a·b·c. requirements `diary.md`도 고쳤다(f5b4c0e).
+  - PM 계약: `contracts/diary.md` `DiarySeason.invite_code: str | null`(보여주는 형, 지운 시즌 null). 키 여덟 → 아홉(d2631ad, 명확화 뒤 커밋).
+  - designer: `design/current/diary-1216.md` "3차 (12/17, #544)" — 머리 줄 오른쪽 글자 링크. content-writer: `docs/content/diary-to-madang-copy.md` — "마당 보기", aria-label "{시즌 이름} 마당 보기".
+  - test-designer 서버(3299606): `test_diary_invite_code.py`, `test_diary_invite_code_property.py`, 기존 키 수 테스트 고침. 웹(bf7d0d8): `web/tests/acceptance/diary/yard-link.e2e.ts` 20개, 가짜 API에 `invite_code`, `two-step.e2e.ts`의 "마당 길 없음" 테스트 뺌.
+  - db-reviewer: 설계 승인. 계획 같음, 쿼리 수 같음, 내 답 없는 시즌의 코드는 결과 행에 0개.
+  - backend-dev(c6627a9): `read_diary`의 `page` CTE에 `Season.invite_code`. docstring에 "mine 조건이 걸린 page CTE에서만 읽는다".
+  - frontend-dev(454ae37): API 타입, `model.ts` `inviteCode`, `SeasonPage.svelte` `BackHead` `end` 링크, 모의 API.
+  - PM: CI 다이어리 목록에 `yard-link`(`ci.yml`, `ci-steps.test.ts`). `features.json` diary 단계 하나 더함, `passes: false`(QA 판정 전). AGENTS.md web 줄.
+- **결정**:
+  - 계약 ㉠(다이어리 응답에 `invite_code`)을 골랐다. ㉡(웹이 `GET /seasons`에서 찾기)은 버렸다. 이유: `JoinedSeasonItem`에 `id`가 없어 맞출 수 없다. 나만 보는 답만 있는 시즌은 `GET /seasons`에 없어 길이 사라진다. 페이지를 끝까지 읽어야 한다. 설계 메모 `progress/design-544-diary-to-madang.md`.
+  - 지운 시즌은 서버가 `null`을 준다. 웹은 `invite_code`만 보고 길을 그린다.
+  - 혼자 시즌에 방어용 `null`을 두지 않는다. 혼자 시즌 묶음을 받는 계정은 늘 주인이다(seasons 계약 `409 others_answered`).
+  - 등급: 동작 변경. 대표 결정 12-17 "다이어리에서 마당으로 가는 링크 추가해줘."를 승인으로 봤다. PR에 `acceptance-change` 라벨 필요(대표가 붙임).
+  - 남의 아지트 응답은 바꾸지 않았다.
+- **검증**:
+  - 서버: ruff·format·mypy·lint-imports 통과(`lint.txt`). alembic check·왕복 통과. pytest 전체 `-n 4` 10018 passed, 18 skipped. serial 18 passed. (출력: 세션 tmp `pytest-full-pm.txt`, `pytest-serial-pm.txt`)
+  - 웹: `npm run check` 오류 0, 단위 933 통과, lint 통과, `web/tests/acceptance/diary/` chromium-390 239 통과. 스크린샷 390·1280·지운 시즌·긴 이름 확인(레포에 커밋 안 함).
+- **남은 일**:
+  - 대표 답 대기(이슈 #544 needs-owner): Q11-544c(마당 ←), Q11-544a(남의 아지트에도 길), Q11-544b(지운 뒤 누름). 지금은 기본값(A·A·A)으로 만들었다. B로 정해지면 후속 작업.
+  - 로컬 DB 정리: `retro_544_td`, `retro_544_be`(+`_gw*`), `retro_544_explain`.
+- **막힌 것**: 없음.
+- **다음 시작점**: QA 결과를 이 파일에 보탠다. 그 뒤 초안 PR(Closes #544).
