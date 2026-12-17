@@ -504,36 +504,26 @@ svg{display:block}
 .bub.out{opacity:0;transform:translateY(4px)}
 button.bub{cursor:pointer}
 /* 안내 말풍선(내 아지트에 말풍선이 없을 때만, 나만 보임): 모양은 진짜 말풍선. 바탕 옅은 금색(안내 쪽지색), 글씨 가는 굵기, 위에 "나만 보여요" */
-.bub.guide{flex-direction:column;align-items:flex-start;gap:0;padding:6px 14px 8px;background:#FFF3C2;font-weight:400;animation:bob 2.4s ease-in-out infinite}
+.bub.guide{flex-direction:column;align-items:flex-start;gap:0;padding:12px 14px 10px;background:#FFF3C2;font-weight:400;animation:bob 2.4s ease-in-out infinite}
 .bub.guide::after{background:#FFF3C2}
-.bub.guide small{display:block;font:700 13px/1.4 var(--f-body);color:var(--sub)}
+.bub.guide small{display:block;font:400 13px/1.4 var(--f-body);color:var(--sub);margin-bottom:2px}
 .bub.guide .g{font:400 15px/1.4 var(--f-body);color:var(--ink)}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .bub .pen{flex:none;display:block}
-/* 고침 표시 2안: 말풍선 모서리 연필 원 배지(프로필 수정 배지와 같은 짜임) */
+/* 고침 표시(확정): 말풍선 모서리 연필 원 배지(프로필 수정 배지와 같은 짜임). 보이는 원 32, 누르는 영역 48(::after). 말풍선 전체가 한 단추 */
 .bub .penb{position:absolute;right:-12px;top:-15px;width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);color:var(--ink);display:grid;place-items:center;box-shadow:0 2px 0 var(--ink)}
-/* 고침 표시 3안: 말풍선 아래 글자 단추 "고치기"(누르는 영역 92x52, 보이는 이름표 34) */
-.bub .edtab{position:absolute;right:0;top:100%;width:92px;height:52px;padding:7px 0 0;background:none;border:0;display:flex;align-items:flex-start;justify-content:center;color:var(--ink)}
-.bub .edtab>span{display:flex;align-items:center;justify-content:center;gap:5px;width:84px;height:34px;background:var(--paper2);border:2px solid var(--ink);border-radius:12px;font:700 14px/1 var(--f-body)}
-/* 고침 표시 1안: 표시 없음 + 처음 한 번만 뜨는 쪽지 */
-.tag{position:absolute;left:-120px;bottom:60px;z-index:3;background:var(--gold);color:var(--ink);border:2px solid var(--ink);border-radius:16px;padding:8px 14px;min-height:40px;font:700 14px/1.4 var(--f-body);box-shadow:0 3px 0 var(--ink);white-space:nowrap}
-.tag::after{content:"";position:absolute;bottom:-9px;left:112px;width:14px;height:14px;background:var(--gold);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
+.bub .penb::after{content:"";position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px 0 0 -24px}
 .sheet{z-index:5}
 .sheet.tall{min-height:480px;padding:12px var(--pad) 28px}
 .sheet h2{font:700 20px/1.4 var(--f-body);color:var(--ink)}
 .sheet .grip{margin-bottom:16px}
 .wrow{display:flex;gap:6px;align-items:center;margin-top:10px}
 .wrow2{margin-top:12px}
+.wlist{display:flex;flex-direction:column;gap:12px}
 .wf{flex:1;position:relative;display:block}
-.wf input{width:100%;height:56px;padding:0 52px 0 14px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:16px/1.4 var(--f-body)}
+.wf input{width:100%;height:56px;padding:0 54px 0 12px;border:2px solid var(--ink);border-radius:12px;background:#fff;color:var(--ink);font:15px/1.4 var(--f-body)}
 .wf input.foc,.wf input:focus{outline:3px solid var(--link);outline-offset:1px}
-.wf .wx{position:absolute;right:0;top:4px;width:48px;height:48px;background:none;border:0;font:700 22px/1 var(--f-body);color:var(--meta)}
-.wup{flex:none;width:48px;height:48px;border:2px solid var(--ink);border-radius:12px;background:var(--paper2);font:700 16px/1 var(--f-body);color:var(--ink)}
 .wadd{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;margin-top:10px;border:2px dashed var(--ink);border-radius:12px;background:none;font:700 16px/1 var(--f-body);color:var(--ink)}
-.wline{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:0 2px 0 4px}
-.wline.tall{min-height:48px}
-.wleft{font-size:13px;line-height:1.4;color:var(--meta)}
-.wfirst{flex:none;min-height:48px;padding:0 4px 0 14px;background:none;border:0;color:var(--link);font:700 14px/1.3 var(--f-body);text-decoration:underline;text-underline-offset:3px}
 .sheet .pair{padding-top:16px;align-items:flex-start}
 .sheet .pair .btn{height:52px;margin:0;flex:1;width:auto}
 .seq{display:flex;flex-direction:column;gap:12px;background:var(--bg);color:var(--on-bg);padding:16px 16px 28px;border-radius:12px;box-shadow:0 0 0 2px #000}
@@ -547,18 +537,26 @@ button.bub{cursor:pointer}
 .msh .ms{font:700 13px/1.4 var(--f-body);color:var(--meta);margin:14px 0 0}
 .msh .ms:first-child{margin-top:0}
 .msh .wrow2{margin-top:6px}
-.hdl{flex:none;width:48px;height:48px;background:none;border:0;display:grid;place-items:center}
-.hdl i{display:block;width:20px;height:17px;background:repeating-linear-gradient(to bottom,var(--ink) 0 3px,transparent 3px 7px)}
-.wrow.lift .wf input{transform:translateY(-3px);box-shadow:0 6px 0 var(--ink),0 0 0 3px var(--gold)}
-.ins{height:4px;margin:4px 0 0;background:var(--gold);border:1px solid var(--ink);border-radius:2px}
+.hdl{flex:none;width:48px;height:48px;background:none;border:2px solid transparent;display:grid;place-items:center}
+.hdl i{display:block}
 .mnote{font-size:13px;line-height:1.5;color:var(--meta);margin-top:10px}
-.wf .nn{position:absolute;right:50px;bottom:3px;font:13px/1.4 var(--f-body);color:var(--meta)}
-.wf.pad2 input{padding-right:100px}
+.wf .nn{position:absolute;right:14px;top:0;bottom:0;display:flex;align-items:center;font:400 14px/1 var(--f-body);color:var(--meta);pointer-events:none}
+.wf .nn.full{color:var(--ink);font-weight:700}
+.hdl{touch-action:none;cursor:grab;color:var(--ink);border-radius:12px}
+.hdl:focus-visible{outline:3px solid var(--link);outline-offset:1px}
+.hdl i{width:22px;height:16px;background:repeating-linear-gradient(to bottom,var(--ink) 0 4px,transparent 4px 6px)}
+.wrow.lifted .wf input{transform:translateY(-4px) rotate(-1.5deg);box-shadow:0 8px 0 rgba(20,20,20,.35),0 0 0 3px var(--gold);background:#fff}
+.wrow.lifted .hdl{background:var(--gold);border:2px solid var(--ink)}
+.wrow.slot .wf input{border-style:dashed;border-color:#8A6A00;background:#FFF9E0}
+.wrow.dropped .wf input{box-shadow:0 0 0 3px var(--gold)}
+.wrow.dim .wf input{background:var(--paper2)}
+.slotmk{margin:6px 0 0;height:4px;border-radius:2px;background:var(--gold);border:1px solid var(--ink)}
+.wrow.slot{cursor:pointer}
 .k3 .kt .px{display:block}
 </style>
 </head>
 <body>
-<header class="doc-head"><div><h1>아지트 말풍선 · 쓰는 곳 확정, 고침 표시, 쓰기 시트 (#552)</h1><p>아지트 주인이 사람 위에 짧은 말을 띄운다(최대 3개·20자·4초, 가정값). 쓰는 곳은 안 1 변형(안내 말풍선)으로 확정. 고침 표시 3안, 쓰기 시트(남은 글자 3안, 순서 3안). 설명은 azit-bubble-552.md. 방 그림은 azit-layout-543 그대로. 문구는 임시.</p></div><button class="themebtn" type="button" id="themebtn" aria-label="테마 바꾸기. 지금 전나무">테마: 전나무 ⇄ 밤</button></header>
+<header class="doc-head"><div><h1>아지트 말풍선 · 쓰는 곳 확정, 고침 표시, 쓰기 시트 (#552)</h1><p>아지트 주인이 사람 위에 짧은 말을 띄운다(최대 3개·20자·4초, 가정값). 쓰는 곳(안내 말풍선), 고침 표시(연필 원 배지), 남은 글자(12/20), 순서(≡ 손잡이)가 모두 확정(대표 12-17). 고르지 않은 안은 지웠다. 설명은 azit-bubble-552.md. 방 그림은 azit-layout-543 그대로. 문구는 임시.</p></div><button class="themebtn" type="button" id="themebtn" aria-label="테마 바꾸기. 지금 전나무">테마: 전나무 ⇄ 밤</button></header>
 <main class="board" id="board"></main>
 <script>
 (function(){
@@ -600,12 +598,10 @@ var PENI='<svg class="pen" width="19" height="19" viewBox="-1 -1 9 9" shape-rend
 /* 사람 머리 위 끝 = 방 그림 좌표 (144,160)를 폭 배율 k로 늘린 자리. 말풍선 꼬리 끝이 여기 닿는다 */
 function at(k,html){return '<div class="bubw" style="--tx:'+Math.round(144*k)+'px;--ty:'+Math.round(160*k)+'px">'+html+'</div>';}
 function bubOther(lines){return '<span class="vh">다람이 걸어 둔 말. '+lines.join(". ")+'</span><div class="bub" aria-hidden="true" data-lines="'+lines.join("|")+'"><span>'+lines[0]+'</span></div>';}
-/* mode: none(표시 없음) | hint(표시 없음 + 처음 한 번 쪽지) | pen(모서리 연필 원) | tab(아래 "고치기" 단추) */
-function bubMine(lines,mode){
+/* 고침 표시(확정): 말풍선 모서리 연필 원 배지. 말풍선 전체가 한 단추, 배지는 그림(aria-hidden) */
+function bubMine(lines){
   var nm='말풍선 고치기. 지금 '+lines.join(", ");
-  if(mode==="tab")return '<div class="bub" data-lines="'+lines.join("|")+'"><span>'+lines[0]+'</span><button class="edtab" type="button" aria-label="'+nm+'"><span aria-hidden="true">'+PENI.replace('width="19" height="19"','width="16" height="16"')+'고치기</span></button></div>';
-  if(mode==="pen")return '<button class="bub" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span><span class="penb" aria-hidden="true">'+PENI.replace('width="19" height="19"','width="17" height="17"')+'</span></button>';
-  return (mode==="hint"?'<span class="tag" role="note">눌러서 고칠 수 있어요</span>':'')+'<button class="bub" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span></button>';
+  return '<button class="bub" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span><span class="penb" aria-hidden="true">'+PENI.replace('width="19" height="19"','width="17" height="17"')+'</span></button>';
 }
 function bubGuide(){return '<button class="bub guide" type="button" aria-label="말풍선 쓰기. 나만 보이는 안내예요"><small aria-hidden="true">나만 보여요</small><span class="g" aria-hidden="true">눌러서 말풍선을 쓸 수 있어요</span></button>';}
 function otherHome(w,lines){
@@ -623,54 +619,44 @@ function mineHome(w,over){
 }
 function ktile(sprite,px,txt,on){return '<button class="kt'+(on?' on':'')+'" type="button"><svg data-sprite="'+sprite+'" data-px="'+px+'" aria-hidden="true" focusable="false"></svg><span>'+txt+'</span></button>';}
 var NMS=["첫째","둘째","셋째"];
-function winput(i,t,o){o=o||{};return '<label class="wf'+(o.pad?' pad2':'')+'"><span class="vh">'+NMS[i]+' 줄. 스무 글자까지</span><input type="text" maxlength="20" value="'+t+'"'+(o.foc?' class="foc"':'')+'><button class="wx" type="button" aria-label="'+NMS[i]+' 줄 지우기">×</button>'+(o.nn?'<span class="nn" aria-hidden="true">'+t.length+'/20</span>':'')+'</label>';}
-/* 남은 글자 추천(count-1): 3자 이하로 남았을 때만 그 줄 아래에 한 줄. 평소엔 아무것도 없다 */
-function cnt1(t){var n=20-t.length;return n>0&&n<=3?'<span class="wleft" role="status">'+n+'자 남았어요</span>':(n===0?'<span class="wleft" role="status">여기까지 쓸 수 있어요</span>':'<span class="wleft"></span>');}
-/* 순서 추천(order-2): 줄 아래 오른쪽 자리에 첫째는 "먼저 보여요" 표시, 나머지는 "먼저 보이기" 단추 */
-function wrow2(i,t,o){o=o||{};var r=i===0?'<span class="mark">먼저 보여요</span>':'<button class="wfirst" type="button" aria-label="'+NMS[i]+' 줄을 먼저 보이기">먼저 보이기</button>';
-  return '<div class="wrow2">'+winput(i,t,o)+'<div class="wline'+(i>0?' tall':'')+'">'+(o.left||'<span class="wleft"></span>')+r+'</div></div>';}
+function winput(i,t){return '<label class="wf"><span class="vh">'+NMS[i]+' 줄. 스무 글자까지</span><input type="text" maxlength="20" value="'+t+'"><span class="nn'+(t.length===20?' full':'')+'" aria-hidden="true">'+t.length+'/20</span></label>';}
+/* 한 줄 = 입력칸(남은 글자 12/20은 칸 안 오른쪽) + 오른쪽 ≡ 손잡이(48x48). 입력칸과 손잡이는 겹치지 않는다 */
+function hrow(i,t,cls){var on=cls&&cls.indexOf("lifted")>=0;return '<div class="wrow'+(cls?' '+cls:'')+'" style="margin-top:0">'+winput(i,t)+'<button class="hdl" type="button" aria-label="'+NMS[i]+' 줄 '+(on?'옮기는 중. 놓을 자리를 누르세요. 취소는 다시 누르기':'옮기기')+'"'+(on?' aria-pressed="true"':'')+'><i></i></button></div>';}
+function wlist(rows){return '<div class="wlist">'+rows+'</div>';}
 function sheet(lines){
-  var L=lines.map(function(t,i){return wrow2(i,t,{foc:i===0,left:i===0?cnt1(t):null});}).join("");
+  var L=wlist(lines.map(function(t,i){return hrow(i,t);}).join(""));
   var add=lines.length<3?'<button class="wadd" type="button">＋ 한 줄 더</button>':'';
-  return '<div class="scrim" style="z-index:2"></div><div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grip"></div><h2 id="sh">말풍선 쓰기</h2><p class="sub" style="margin-top:2px">들른 사람도 볼 수 있어요. (임시 문구)</p>'+L+add+'<div class="pair"><button class="btn primary" type="button">저장</button><button class="btn paper" type="button">닫기</button></div></div>';
+  return '<div class="scrim" style="z-index:2"></div><div class="sheet tall" role="dialog" aria-modal="true" aria-labelledby="sh"><div class="grip"></div><h2 id="sh">말풍선 쓰기</h2><p class="sub" style="margin-top:2px">들른 사람도 볼 수 있어요. (임시 문구)</p><div style="margin-top:12px">'+L+'</div>'+add+'<p class="mnote" style="margin-top:8px">≡를 누르거나 끌면 순서를 바꿔요. 위에 있는 줄이 먼저 보여요. (임시 문구)</p><div class="pair"><button class="btn primary" type="button">저장</button><button class="btn paper" type="button">닫기</button></div></div>';
 }
+
 function panel(id,title,cap,inner){return '<section class="shot" id="'+id+'" aria-label="'+id+' '+title+'"><h2>'+id+' · '+title+'</h2><p class="cap">'+cap+'</p><div class="msh">'+inner+'</div></section>';}
 var T18="오늘은 천천히 쉬어 가는 중이에요",T12="책 추천은 언제든 환영",T20="오늘은 천천히 쉬어 가는 중이에요^^";
 var out="";
 var CAP={
  show:'남의 아지트(다람의 방): 방 안 주인 사람 위에 말풍선. 여러 줄이면 같은 자리에서 4초마다 글만 바뀐다(옅어졌다 나타남). 점·개수 표시 없음. 이 장면은 첫 줄. 말풍선이 하나도 없으면 아무것도 그리지 않는다(#543 azit-a-390과 같다). 안내 말풍선은 남에게 보이지 않는다.',
- mine:'내 아지트, 말풍선 있음. 고침 표시는 추천 안(mine-edit-3): 말풍선 아래 "고치기" 단추. 붓 그림은 없앴다. 남의 눈에는 "고치기"가 없다.',
+ mine:'내 아지트, 말풍선 있음. 고침 표시는 확정(대표 12-17): 말풍선 모서리 연필 원 배지. 남의 눈에는 배지가 없다.',
  seq:'같은 자리에서 4초마다 글만 바뀐다. 한 바퀴 돌면 첫 줄에서 멈춘다(WCAG 2.2.2). 움직임 줄이기 설정이면 첫 줄만. 아래 두 줄은 "안내 말풍선(나만 보임)"과 "내가 쓴 말풍선"을 나란히 놓아 구분을 보인다. 20자 줄은 꽉 찬 경우.',
- fin:'확정(대표 12-17): 내 아지트에 말풍선이 없으면 내 사람 위에 안내 말풍선이 떠 있다. 진짜 말풍선 모양(점선 아님)이지만 바탕이 옅은 금색, 글씨가 가늘고, 위에 "나만 보여요"가 있어서 내가 쓴 말풍선(흰 바탕, 굵은 글씨)과 구분된다. 누르면 쓰기 시트. 남에게는 아무것도 안 보인다. 숫자·"0/3" 없음.',
- e1:'고침 표시 안 1: 표시 없음. 말풍선 전체가 단추이고 누르면 쓰기 시트가 열린다. 처음 한 번만 금색 쪽지 "눌러서 고칠 수 있어요"가 말풍선 위에 뜬다(이 장면은 그 한 번). 쪽지가 사라진 뒤에는 눌린다는 단서가 없다.',
- e2:'고침 표시 안 2: 말풍선 오른쪽 위 모서리에 연필 원 배지(프로필 수정 배지와 같은 짜임: 36 대신 32, 종이색 원, 2px 먹 테두리, 아래 그림자). 말풍선 전체가 단추. 그림만 있고 글자가 없다.',
- e3:'고침 표시 안 3 (추천): 말풍선 아래에 작은 이름표 "고치기"(연필 + 글자). 누르는 곳은 "고치기" 단추(92×52). 말풍선 자체는 글자만 보여 준다. 글자가 있어서 "고치는 곳"이 바로 읽힌다.',
- ws:'쓰기 시트(새): 제목 "말풍선 쓰기", 보조 한 줄. 시트가 이전보다 높다(최소 높이 480). 위 방은 사람과 말풍선까지만 보이고, 입력칸은 56 높이에 줄 사이가 더 떨어졌다. 줄 아래 한 줄에 왼쪽은 남은 글자(3자 이하일 때만), 오른쪽은 순서("먼저 보여요" 표시 / "먼저 보이기" 단추). 추천 조합(count-1 + order-2).',
+ fin:'확정(대표 12-17): 내 아지트에 말풍선이 없으면 내 사람 위에 안내 말풍선이 떠 있다. 2차 고침: "나만 보여요" 줄을 위 테두리에서 내리고(위 안쪽 여백 6 → 12) 굵기를 가볍게(700 → 400). 본문과의 위계는 크기(13 대 15)와 색(--sub 대 --ink)으로 유지. 누르면 쓰기 시트. 남에게는 아무것도 안 보인다. 숫자·"0/3" 없음.',
+ ef:'고침 표시 확정(대표 12-17 "연필 원 배치"): 말풍선 오른쪽 위 모서리에 연필 원 배지(보이는 원 32, 종이색, 2px 먹 테두리, 아래 그림자 2px). 누르는 영역은 48×48(원 둘레로 8px씩 넓게). 말풍선 전체도 같은 한 단추라서 어디를 눌러도 쓰기 시트가 열린다. 배지는 그림일 뿐 따로 단추가 아니다.',
+ ws:'쓰기 시트(대표 12-17 반영): 남은 글자는 칸 안 오른쪽 "12/20"(20/20이면 숫자만 진하게). 줄마다 오른쪽 ≡ 손잡이(48×48) 하나. ▲▼·"먼저 보이기" 단추 없음. 입력칸과 손잡이 사이 6px, 겹치지 않는다. 줄 지우기 ×는 뺐다(글을 모두 지우고 저장하면 줄이 없어진다).',
  fin1280:'확정, 1280: 칸 480 한 칸(system.md 10-1). 390과 같다. 안내 말풍선이 사람 위에 있다.'
 };
 out+='<h2 class="sechn">보이는 모양 (남의 아지트·내 아지트 공통)</h2>';
 out+=frame("bubble-show-390","남의 아지트 · 말풍선 보임",CAP.show,390,otherHome(390,LINES));
-out+=frame("bubble-show-mine-390","내 아지트 · 말풍선 보임(고칠 수 있음, 추천 표시)",CAP.mine,390,mineHome(390,at(1,bubMine(LINES,"tab"))));
+out+=frame("bubble-show-mine-390","내 아지트 · 말풍선 있음(연필 원 배지)",CAP.mine,390,mineHome(390,at(1,bubMine(LINES))));
 out+='<section class="shot" id="bubble-seq" aria-label="bubble-seq 바뀌는 모양과 안내 말풍선 비교"><h2>bubble-seq · 바뀌는 모양, 안내와 내 것 비교</h2><p class="cap">'+CAP.seq+'</p><div class="seq theme-fir"><div class="st"><span class="t">처음</span><div class="bub" aria-hidden="true">'+LINES[0]+'</div></div><div class="st"><span class="t">4초 뒤</span><div class="bub" aria-hidden="true">'+LINES[1]+'</div></div><div class="st"><span class="t">8초 뒤</span><div class="bub" aria-hidden="true">'+LINES[2]+'</div></div><div class="st"><span class="t">20자</span><div class="bub" aria-hidden="true">'+T20+'</div></div><div class="st"><span class="t">안내(나만)</span><div class="bub guide" aria-hidden="true"><small>나만 보여요</small><span class="g">눌러서 말풍선을 쓸 수 있어요</span></div></div><div class="st"><span class="t">내가 쓴 것</span><div class="bub" aria-hidden="true">'+LINES[0]+'</div></div></div></section>';
 out+='<h2 class="sechn">쓰는 곳 확정 · 내 아지트에 말풍선이 없을 때</h2>';
 out+=frame("entry-final-390","말풍선 없음 · 안내 말풍선(확정)",CAP.fin,390,mineHome(390,at(1,bubGuide())));
-out+='<h2 class="sechn">말풍선이 있을 때 · "누르면 고친다" 표시 세 안</h2>';
-out+=frame("mine-edit-1","고침 표시 1 · 표시 없음 + 처음 한 번 쪽지",CAP.e1,390,mineHome(390,at(1,bubMine(LINES,"hint"))));
-out+=frame("mine-edit-2","고침 표시 2 · 모서리 연필 원 배지",CAP.e2,390,mineHome(390,at(1,bubMine(LINES,"pen"))));
-out+=frame("mine-edit-3","고침 표시 3 · 아래 고치기 단추 (추천)",CAP.e3,390,mineHome(390,at(1,bubMine(LINES,"tab"))));
-out+='<h2 class="sechn">쓰기 시트 (새) · 남은 글자 세 안 · 순서 세 안</h2>';
-out+=frame("write-sheet-390","말풍선 쓰기 시트 (추천 조합)",CAP.ws,390,mineHome(390,at(1,bubMine([T18,LINES[1]],"none")))+sheet([T18,LINES[1]]));
+out+='<h2 class="sechn">말풍선이 있을 때 · 고침 표시(확정)</h2>';
+out+=frame("mine-edit-final","고침 표시 확정 · 모서리 연필 원 배지",CAP.ef,390,mineHome(390,at(1,bubMine(LINES))));
+out+='<h2 class="sechn">쓰기 시트 · 남은 글자 12/20 · 순서 ≡</h2>';
+out+=frame("write-sheet-390","말풍선 쓰기 시트(12/20, ≡)",CAP.ws,390,mineHome(390,at(1,bubMine([T18,LINES[1]])))+sheet([T18,LINES[1]]));
 function cstates(f){return [["평소 · 12자",T12],["끝에 가까움 · 18자",T18],["꽉 참 · 20자",T20]].map(function(x){return '<p class="ms">'+x[0]+'</p>'+f(x[1]);}).join("");}
-out+=panel("write-count-1","남은 글자 1 · 3자 남았을 때만 (추천)",'평소엔 아무것도 없다. 3자 이하로 남으면 그 줄 아래 왼쪽에 한 줄이 생기고(읽기 프로그램에는 그때만 알림), 20자에서는 "여기까지 쓸 수 있어요". 채움 막대·분수 없음이라 경쟁·진행률로 읽히지 않는다. 문구는 임시.',cstates(function(t){return '<div class="wrow2">'+winput(0,t,{foc:true})+'<div class="wline">'+cnt1(t)+'</div></div>';}));
-out+=panel("write-count-2","남은 글자 2 · 늘 같은 한 줄 안내",'숫자를 세지 않는다. 입력 중인 줄 아래에 늘 "한 줄은 20자까지예요"가 있고, 20자가 되면 같은 자리 글이 "꽉 찼어요"로 바뀐다. 한도를 처음부터 알려 조용하지만, 줄마다 반복되면 어수선하다.',cstates(function(t){var n=20-t.length;return '<div class="wrow2">'+winput(0,t,{foc:true})+'<div class="wline"><span class="wleft">'+(n===0?'꽉 찼어요':'한 줄은 20자까지예요')+'</span></div></div>';}));
-out+=panel("write-count-3","남은 글자 3 · 칸 안 오른쪽 12/20",'가장 흔한 방식. 칸 안 오른쪽 아래 작은 "12/20". 판단: 분수는 채우는 만큼 진행률·달성처럼 읽힐 수 있고, 칸 안 오른쪽 자리를 써서 긴 글과 숫자가 맞닿는다(아래 20자 칸 참고). 원칙상 추천하지 않는다.',cstates(function(t){return '<div class="wrow2">'+winput(0,t,{foc:true,nn:true,pad:true})+'<div class="wline"></div></div>';}));
+out+=panel("write-count-3","남은 글자 · 칸 안 오른쪽 12/20(확정)",'대표 12-17 확정. 칸 안 오른쪽에 "12/20"(14/400, --meta). 20/20이 되면 숫자만 진하게(700, --ink). 색을 바꾸거나 경고 문구를 더하지 않는다. 글자는 오른쪽 끝에서 54px 안쪽에서 끝나(padding-right 54) 숫자와 겹치지 않는다. 숫자는 읽기 프로그램이 따로 읽지 않는다(aria-hidden). 20자에 닿으면 숨은 알림 "스무 글자까지 다 썼어요"(임시)를 한 번 읽는다.',cstates(function(t){return '<div class="wrow2">'+hrow(0,t)+'</div>';}));
 var O3=[LINES[0],LINES[1],LINES[2]];
-out+=panel("order-1","순서 1 · 손잡이 끌어서 옮기기 + 눌러서 위·아래",'줄 왼쪽 손잡이(48×48). 끌어서 옮긴다. 끌 수 없는 사람을 위해 손잡이를 한 번 누르면 그 줄 오른쪽에 ▲ ▼ 단추(48×48)가 열린다(아래 둘째 줄이 그 상태). 키보드는 손잡이에서 위·아래 화살표, 읽기 프로그램은 "위로 옮기기·아래로 옮기기" 동작. 단점: 줄마다 왼쪽 48이 비어 입력칸이 좁아진다. 위에 있는 줄이 먼저 보인다는 것을 글 한 줄로 알려야 한다.',
- [0,1,2].map(function(i){var open=i===1;return '<div class="wrow2"><div class="wrow" style="margin-top:0"><button class="hdl" type="button" aria-label="'+NMS[i]+' 줄 옮기기. 끌어서 옮기거나, 눌러서 위아래 단추를 엽니다"><i></i></button>'+winput(i,O3[i])+(open?'<button class="wup" type="button" aria-label="'+NMS[i]+' 줄을 한 칸 위로">▲</button><button class="wup" type="button" aria-label="'+NMS[i]+' 줄을 한 칸 아래로">▼</button>':'')+'</div></div>';}).join("")+'<p class="mnote">위에 있는 줄이 먼저 보여요. (임시 문구)</p>');
-out+=panel("order-2","순서 2 · 먼저 보여요 / 먼저 보이기 (추천)",'끌지 않는다. 첫째 줄 아래에 "먼저 보여요" 표시, 나머지 줄 아래에는 "먼저 보이기" 단추(높이 48). 누르면 그 줄이 맨 위로 올라가고 나머지는 한 칸씩 내려간다. 줄이 최대 3개라 어떤 순서든 두 번 안에 된다. 숫자(1·2·3)를 쓰지 않아 순위로 읽히지 않는다. 단추 하나라 키보드·읽기 프로그램이 그대로 쓴다.',
- [0,1,2].map(function(i){return wrow2(i,O3[i],{});}).join(""));
-out+=panel("order-3","순서 3 · 길게 눌러 옮기기",'줄을 길게 누르면 줄이 떠오르고(그림자·금색 테두리) 놓을 자리에 금색 선이 생긴다(아래 둘째 줄이 그 상태). 끌기만으로는 안 되므로 뜬 줄 오른쪽에 ▲ ▼ 단추(48×48)가 같이 뜬다. 키보드는 줄에서 Alt+화살표, 읽기 프로그램은 "위로·아래로 옮기기" 동작. 단점: 길게 누르는 것을 모르면 알 길이 없어서 글 한 줄 안내가 꼭 필요하다.',
- [0,1,2].map(function(i){var lift=i===1;return '<div class="wrow2"><div class="wrow'+(lift?' lift':'')+'" style="margin-top:0">'+winput(i,O3[i])+(lift?'<button class="wup" type="button" aria-label="'+NMS[i]+' 줄을 한 칸 위로">▲</button><button class="wup" type="button" aria-label="'+NMS[i]+' 줄을 한 칸 아래로">▼</button>':'')+'</div></div>'+(lift?'<div class="ins" aria-hidden="true"></div>':'');}).join("")+'<p class="mnote">줄을 길게 누르면 옮길 수 있어요. 위에 있는 줄이 먼저 보여요. (임시 문구)</p>');
+out+=panel("order-idle","순서 · 평소",'줄마다 오른쪽 ≡ 손잡이(48×48). ▲▼·"먼저 보이기" 단추 없음. 숫자 1·2·3 없음. 위에 있는 줄이 먼저 보인다.',wlist([0,1,2].map(function(i){return hrow(i,O3[i]);}).join(""))+'<p class="mnote">≡를 누르거나 끌면 순서를 바꿔요. 위에 있는 줄이 먼저 보여요. (임시 문구)</p>');
+out+=panel("order-lifted","순서 · 줄이 들린 상태",'≡를 한 번 눌렀거나, 줄을 길게 눌렀거나, 끌기 시작하면 이 모양이다. 들린 줄(셋째): 살짝 기울고(-1.5도), 위로 4px 뜨고, 그림자가 깊고, 금색 테두리, ≡ 금색 바탕. 다른 줄(첫째·둘째)은 점선 테두리 + 옅은 금색 바탕(놓을 자리). 금색 선은 지금 놓으면 들어갈 자리(끌고 있을 때 손가락을 따라 움직인다). 누르기만으로 옮길 때는 놓을 자리가 된 줄을 누르면 들린 줄이 그 줄 자리로 들어간다.',wlist(hrow(0,O3[0],'slot')+'<div class="slotmk" aria-hidden="true" style="margin:-8px 0"></div>'+hrow(1,O3[1],'slot')+hrow(2,O3[2],'lifted'))+'<p class="mnote" role="status">셋째 줄을 들었어요. 옮길 자리를 누르세요. 취소는 ≡를 다시 누르기. (임시 문구)</p>');
+out+=panel("order-dropped","순서 · 옮긴 뒤",'둘째 줄 자리를 눌렀거나 끌어서 놓은 결과. 옮긴 줄은 금색 테두리가 1초 남았다 사라진다(움직임 줄이기면 바로 사라짐). 알림 문장은 읽기 프로그램이 읽는다(role="status"). 화면에도 같은 글이 13px로 한 번 뜬다. 문구는 임시.',wlist(hrow(0,O3[0])+hrow(1,O3[2],'dropped')+hrow(2,O3[1]))+'<p class="mnote" role="status">셋째 줄을 둘째로 옮겼어요. (임시 문구)</p>');
 out+='<h2 class="sechn">확정 · 1280</h2>';
 out+=frame("entry-final-1280","말풍선 없음 · 안내 말풍선 · 1280(확정)",CAP.fin1280,1280,mineHome(480,at(480/390,bubGuide())));
 document.getElementById("board").innerHTML=out;
