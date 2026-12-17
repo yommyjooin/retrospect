@@ -32,4 +32,5 @@
   - frontend-dev(98d7814): `goto(..., { state: { yardFrom } })`로 연 곳을 기록한다. 마당 ←는 `history.go(-n)`으로 연 곳에 돌아간다(SvelteKit 내부 `historyIndex`를 읽는다. 못 읽으면 "시즌 목록으로"). 새로 고침 뒤에는 기록을 쓰지 않는다(가정 확인됨). 돌아오면 다이어리·남의 아지트가 다시 부른다. 남의 아지트는 화면 스냅숏(`return-snapshot.ts`, 한 번 쓰고 비움, 계정이 다르면 안 씀)으로 먼저 그려 스크롤 자리를 지킨다.
   - 검사: check·lint 통과, vitest 940, e2e chromium-390(diary·azit-visit·azit-hanmadi·azit-tab·flow-02·flow-04·writer-inert) 778 통과·4 건너뜀.
   - 알려진 한계: 마당 A → 다른 마당 B → 뒤로 A의 시트 기록에 서면 A의 ←가 "시즌 목록으로". 분기표 밖의 드문 경우.
-- **다음 시작점**: 2차분(6dcb17e..) QA 결과를 이 파일에 보탠다. 통과면 PR #559를 ready로.
+- **QA 3차(325d35c, 2차분): 반려.** 사유: 마당 안에서 "내 답 보기"·고치기를 열면 `keepState`의 shallow `goto`가 `afterNavigate`를 부르고, `page.state`에 `yardFrom`이 없어 `entry.ts`가 연 곳 기억을 지운다. 그 뒤 ←가 시즌 탭으로 간다(명세: 들어온 곳). 인수 테스트는 시트(`pushState`)만 열고 닫아 이 경로를 놓쳤다. 고칠 것: test-designer — 내 답 보기 열고 닫은 뒤 ← 테스트 둘(다이어리, 남의 아지트). frontend-dev — `afterNavigate`에서 shallow 건너뛰기, `entry.test.ts`에 shallow 경우. 권고(같이 함): 로그아웃 때 스냅숏·`entry` 비우기, `...page.state` 펼침의 `yardFrom`, 알려진 한계 문서화. 검사 명령은 모두 통과(e2e 1004).
+- **다음 시작점**: 위 고칠 것 → QA 다시. 통과면 PR #559를 ready로.
