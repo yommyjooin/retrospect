@@ -19,4 +19,5 @@
 - **막힌 것**: 로컬 webkit 환경.
 - **QA(qa-reviewer, 새 컨텍스트)**: 통과. lint 0, check 0/0, vitest 941, chromium-390 e2e 451 통과 2 skip, acceptance diff 없음. 수동 뮤테이션 5개(판정 안 기다림, 404를 실패로, 마지막 보이는 답 거르기 뺌, 지운 뒤 다시 받기 뺌, 401 뒤 이어 보냄) 모두 잡힘. webkit-390은 이 기기에서 기준선도 실패(질문 시트가 열리지 않음) → CI WebKit 작업으로 확인.
 - **후속**: #562(지운 뒤 `readable` 갱신, 덮지 않은 경계 테스트, 메뉴 자리), #563(flows 11·07·requirements/diary.md 맞추기).
-- **다음 시작점**: PR의 CI WebKit 작업(`madang-delete/flow.e2e.ts`) 결과를 본다. 초록이면 features.json `web-madang-answer-delete` passes를 true로.
+- **CI**: WebKit 작업은 macOS 러너가 없어 두 번 취소된 뒤, 세 번째 실행(문서 커밋 push)에서 통과했다. 모든 검사 초록. features.json `web-madang-answer-delete` passes true.
+- **다음 시작점**: 머지 승인 대기(PR #564). 머지 뒤 후속 #562 #563.
