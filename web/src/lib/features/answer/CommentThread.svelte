@@ -1,7 +1,7 @@
 <!--
   카드 안 한마디 구역(#481, flows 7 "한마디"·"최소 범위 [12/25]", system.md 한마디 줄·점선 구분).
   - 카드 답 아래, 2px 점선 위에 목록(role=list "한마디", 최신순). 한마디 줄 = 쓴 사람 얼굴(36)·닉네임·날짜·글.
-  - 최신순(서버가 준 순서, 새 한마디는 맨 위). 내가 쓴 것(어느 카드든): 닉네임 옆 "(나)" + "지우기"(확인 시트는 CommentBar 옆 AnswerFlip이 연다).
+  - 최신순(서버가 준 순서, 새 한마디는 맨 위). 내가 쓴 것(어느 카드든): 닉네임 옆 "(나)" + "지우기"(확인 시트는 CommentDeleteSheet가 연다. 넘겨보기 AnswerFlip과 남의 아지트 SeasonView가 함께 쓴다).
   - 내 답 카드(12-17): 남이 쓴 한마디에 "숨기기"(확인 없음). 맨 아래 "숨긴 한마디 보기"는 숨긴 것이 있을 때만(숫자 없음) → 숨긴 한마디마다 "다시 보이기".
   - 상태: 불러오는 중(막대, 알림 없음) / 실패(한 줄 + "다시 시도하기"; 403·404면 "이 답의 한마디를 이제 볼 수도 쓸 수도 없어요." 한 줄만) / 비면 아무것도 없다(12-17: 빈 상태 문장 없음).
   - 개수를 어디에도 그리지 않는다.
@@ -64,7 +64,7 @@
 
 <section class="thread" bind:this={section} aria-busy={c.status === 'loading'}>
 	{#if c.status === 'gone'}
-		<p class="gone">{messages.commentClosed}</p>
+		<p class="gone" role="status">{messages.commentClosed}</p>
 	{:else if c.status === 'failed'}
 		<div class="fail">
 			<p>{messages.commentsFailed}</p>

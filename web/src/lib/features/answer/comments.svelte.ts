@@ -3,7 +3,7 @@
 import type { CommentItemWire } from '#lib/api/index.js';
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import { markLoggedOut } from '#lib/features/auth/index.js';
+import { markLoggedOut, sessionEpoch } from '#lib/features/auth/index.js';
 import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure, type WriteNote } from './comments';
 import { messages } from './messages';
 
@@ -62,9 +62,10 @@ export class CardComments {
 
 	async load(): Promise<void> {
 		if (this.items.length === 0) this.status = 'loading';
+		const epoch = sessionEpoch();
 		const res = await loadComments(this.answerId);
 		if (!res.ok) {
-			if (res.status === 401) return this.expire();
+			if (res.status === 401) return this.expire(epoch);
 			// 볼 수 없게 된 답(403·404): 받은 목록이 있었어도 지우고 한 줄만. 다시 시도 없음
 			if (res.status === 403 || res.status === 404) {
 				this.items = [];
@@ -88,10 +89,11 @@ export class CardComments {
 		const text = this.draft;
 		this.sending = true;
 		this.sendNote = null;
+		const epoch = sessionEpoch();
 		const res = await postComment(this.answerId, text);
 		this.sending = false;
 		if (!res.ok) {
-			if (res.status === 401) return this.expire();
+			if (res.status === 401) return this.expire(epoch);
 			this.sendNote = writeFailure(res);
 			return;
 		}
@@ -103,10 +105,17 @@ export class CardComments {
 		this.notify(messages.commentWrote);
 	}
 
-	/** 401: 열린 지우기 확인 시트를 닫고, 쓴 글은 기기에 남기지 않은 채(저장하지 않는다) 첫 주소로 */
-	private expire(): void {
+	/**
+	 * 401: 요청을 보낸 뒤 세션이 바뀌었으면(다시 로그인했거나 이미 로그아웃 처리됨) 옛 세션의 늦은 401이라 무시한다.
+	 * 아니면 열린 지우기 시트를 닫고, 이 부품의 쓴 글·받은 한마디를 비운 뒤(방어용) 첫 주소로 간다.
+	 */
+	private expire(epoch: number): void {
+		// 이동 중(leaving)에 같은 세션의 다른 요청이 늦게 401을 받은 것은 정리만 하고 이동은 다시 하지 않는다
+		if (epoch !== sessionEpoch() && !leaving) return;
 		this.deleting = null;
 		this.deleteError = null;
+		this.draft = '';
+		this.items = [];
 		leaveForFirstAddress();
 	}
 
@@ -126,9 +135,10 @@ export class CardComments {
 		if (!target || this.deleteBusy) return;
 		this.deleteBusy = true;
 		this.deleteError = null;
+		const epoch = sessionEpoch();
 		const res = await deleteComment(target.id);
 		this.deleteBusy = false;
-		if (!res.ok && res.status === 401) return this.expire();
+		if (!res.ok && res.status === 401) return this.expire(epoch);
 		// 이미 지워진 한마디(404)도 목록에서 뺀다
 		if (!res.ok && res.status !== 404) {
 			this.deleteError = messages.deleteCommentFailed;
@@ -141,10 +151,11 @@ export class CardComments {
 	async setHidden(item: CommentItemWire, hidden: boolean): Promise<void> {
 		if (this.busyId !== null) return;
 		this.busyId = item.id;
+		const epoch = sessionEpoch();
 		const res = await setCommentHidden(item.id, hidden);
 		this.busyId = null;
 		if (!res.ok) {
-			if (res.status === 401) return this.expire();
+			if (res.status === 401) return this.expire(epoch);
 			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
 			return;
 		}

@@ -38,7 +38,12 @@ export type LoginMethod = AuthUserWire['login_method'];
 export const auth = new AuthState();
 
 
+/** 세션 세대: 로그아웃(401 포함)·로그인 때마다 올라간다. 요청을 보낼 때의 값과 401이 올 때의 값이 다르면 그 401은 옛 세션 것이다 */
+let epoch = 0;
+export const sessionEpoch = (): number => epoch;
+
 function setOut(): void {
+	epoch += 1;
 	auth.status = 'out';
 	auth.userId = null;
 	auth.nickname = null;
@@ -115,6 +120,7 @@ export function recheckSession(): Promise<void> {
 /** 로그인 성공 뒤(인증번호 확인·카카오, 서버가 쿠키를 줬다). 닉네임·아이콘을 다시 읽는다 */
 export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	const userId = user.id;
+	epoch += 1;
 	setUser(user);
 	auth.nickname = null;
 	auth.icon = null;
