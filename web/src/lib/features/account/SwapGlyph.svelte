@@ -1,17 +1,17 @@
 <!--
-  "얼굴 바꾸기" 배지 안의 그림(#542, design/current/profile-edit-542.md 배지 ⇄): 픽셀 8×8칸, 칸 3px → 24×24(대표 12-17 확정, 원 36 안 정가운데).
-  배지 아이콘을 바꿀 때 이 파일의 PATH만 바꾼다. 색은 currentColor.
+  "얼굴 바꾸기" 배지 안의 그림(#542, design/current/profile-edit-542.md 배지 후보 1 ⇄): 픽셀 9×9칸, 칸 3px → 27×27.
+  배지 아이콘을 바꿀 때(대표가 후보 2 ⟲⟳를 고르면) 이 파일의 PATH만 바꾼다. 색은 currentColor.
 -->
 <script lang="ts">
-	/** 8×8 격자(시안 .md): 위 화살표 오른쪽, 아래 화살표 왼쪽 */
+	/** 후보 1 ⇄ 격자(시안 .md): 위 화살표 오른쪽, 아래 화살표 왼쪽 */
 	const PATH =
-		'M5 0h1v1h-1z M6 1h1v1h-1z M3 2h5v1h-5z M2 3h1v1h-1z M6 3h1v1h-1z M1 4h1v1h-1z M5 4h1v1h-1z M0 5h5v1h-5z M1 6h1v1h-1z M2 7h1v1h-1z';
+		'M6 0h1v1H6zM6 1h2v1H6zM0 2h9v1H0zM6 3h2v1H6zM2 4h1v1H2zM6 4h1v1H6zM1 5h2v1H1zM0 6h9v1H0zM1 7h2v1H1zM2 8h1v1H2z';
 </script>
 
 <svg
-	width="24"
-	height="24"
-	viewBox="0 0 8 8"
+	width="27"
+	height="27"
+	viewBox="0 0 9 9"
 	shape-rendering="crispEdges"
 	aria-hidden="true"
 	focusable="false"><path d={PATH} fill="currentColor" /></svg
