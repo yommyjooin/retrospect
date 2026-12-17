@@ -503,10 +503,9 @@ svg{display:block}
 .bub::after{content:"";position:absolute;bottom:-9px;left:112px;width:14px;height:14px;background:var(--paper);border-right:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(45deg)}
 .bub.out{opacity:0;transform:translateY(4px)}
 button.bub{cursor:pointer}
-/* 안내 말풍선(내 아지트에 말풍선이 없을 때만, 나만 보임): 모양은 진짜 말풍선. 바탕 옅은 금색(안내 쪽지색), 글씨 가는 굵기, 위에 "나만 보여요" */
-.bub.guide{flex-direction:column;align-items:flex-start;gap:0;padding:12px 14px 10px;background:#FFF3C2;font-weight:400;animation:bob 2.4s ease-in-out infinite}
+/* 안내 말풍선(내 아지트에 말풍선이 없을 때만, 나만 보임): 모양은 진짜 말풍선. 바탕 옅은 금색(안내 쪽지색), 글씨 가는 굵기, "나만 보여요" 줄 없음(대표 12-17), 여백은 내가 쓴 말풍선과 같다 */
+.bub.guide{background:#FFF3C2;font-weight:400;animation:bob 2.4s ease-in-out infinite}
 .bub.guide::after{background:#FFF3C2}
-.bub.guide small{display:block;font:400 13px/1.4 var(--f-body);color:var(--sub);margin-bottom:2px}
 .bub.guide .g{font:400 15px/1.4 var(--f-body);color:var(--ink)}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
 .bub .pen{flex:none;display:block}
@@ -614,7 +613,7 @@ function bubMine(lines){
   var nm='말풍선 고치기. 지금 '+lines.join(", ");
   return '<button class="bub" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span><span class="penb" aria-hidden="true">'+PENI.replace('width="19" height="19"','width="17" height="17"')+'</span></button>';
 }
-function bubGuide(){return '<button class="bub guide" type="button" aria-label="말풍선 쓰기. 나만 보이는 안내예요"><small aria-hidden="true">나만 보여요</small><span class="g" aria-hidden="true">눌러서 말풍선을 쓸 수 있어요</span></button>';}
+function bubGuide(){return '<button class="bub guide" type="button" aria-label="말풍선 쓰기"<span class="g" aria-hidden="true">눌러서 말풍선을 쓸 수 있어요</span></button>';}
 function otherHome(w,lines){
   var k=w/390;
   return head("다람의 아지트")+'<div class="xroom">'+room({y:20,h:380,w:w,keep:"tree",label:"다람의 아지트 방. 책장과 트리가 놓여 있다."})+at(k,bubOther(lines))+'</div><span class="xlab" id="o'+w+'">함께한 시즌</span><div class="xlist" role="list" aria-labelledby="o'+w+'">'+cardRich(S[0],"다람")+'</div>'+tabs("");
@@ -648,7 +647,7 @@ var CAP={
  show:'남의 아지트(다람의 방): 방 안 주인 사람 위에 말풍선. 여러 줄이면 같은 자리에서 4초마다 글만 바뀐다(옅어졌다 나타남). 점·개수 표시 없음. 이 장면은 첫 줄. 말풍선이 하나도 없으면 아무것도 그리지 않는다(#543 azit-a-390과 같다). 안내 말풍선은 남에게 보이지 않는다.',
  mine:'내 아지트, 말풍선 있음. 고침 표시는 확정(대표 12-17): 말풍선 모서리 연필 원 배지. 남의 눈에는 배지가 없다.',
  seq:'같은 자리에서 4초마다 글만 바뀐다. 한 바퀴 돌면 첫 줄에서 멈춘다(WCAG 2.2.2). 움직임 줄이기 설정이면 첫 줄만. 아래 두 줄은 "안내 말풍선(나만 보임)"과 "내가 쓴 말풍선"을 나란히 놓아 구분을 보인다. 20자 줄은 꽉 찬 경우.',
- fin:'확정(대표 12-17): 내 아지트에 말풍선이 없으면 내 사람 위에 안내 말풍선이 떠 있다. 2차 고침: "나만 보여요" 줄을 위 테두리에서 내리고(위 안쪽 여백 6 → 12) 굵기를 가볍게(700 → 400). 본문과의 위계는 크기(13 대 15)와 색(--sub 대 --ink)으로 유지. 누르면 쓰기 시트. 남에게는 아무것도 안 보인다. 숫자·"0/3" 없음.',
+ fin:'확정(대표 12-17): 내 아지트에 말풍선이 없으면 내 사람 위에 안내 말풍선이 떠 있다. 3차 고침: "나만 보여요" 줄을 지웠다(대표 12-17). 한 줄 안내이고 위아래 여백은 내가 쓴 말풍선과 같다. 옅은 금색 바탕과 가는 굵기(400)는 그대로 둬 구별한다. 누르면 쓰기 시트. 남에게는 아무것도 안 보인다. 숫자·"0/3" 없음.',
  ef:'고침 표시 확정(대표 12-17 "연필 원 배치"): 말풍선 오른쪽 위 모서리에 연필 원 배지(보이는 원 32, 종이색, 2px 먹 테두리, 아래 그림자 2px). 누르는 영역은 48×48(원 둘레로 8px씩 넓게). 말풍선 전체도 같은 한 단추라서 어디를 눌러도 쓰기 시트가 열린다. 배지는 그림일 뿐 따로 단추가 아니다.',
  ws:'쓰기 시트(3차, 대표 12-17 "1로 해봐"): 칸 안 오른쪽 ×(지우기, 누르는 영역 48), 칸 밖 오른쪽 ≡(48×48), 칸 바로 아래 오른쪽 12/20(13px, 20/20이면 숫자만 진하게). × 누르면 그 칸이 바로 없어진다(확인 없음, 저장 전에는 닫기로 되돌림). 이 시트는 직접 눌러 볼 수 있다. 자리표시자 "하고 싶은 말", 입력 글씨 16px, 글이 길면 칸 안에서 옆으로 밀린다.',
  fin1280:'확정, 1280: 칸 480 한 칸(system.md 10-1). 390과 같다. 안내 말풍선이 사람 위에 있다.'
@@ -656,7 +655,7 @@ var CAP={
 out+='<h2 class="sechn">보이는 모양 (남의 아지트·내 아지트 공통)</h2>';
 out+=frame("bubble-show-390","남의 아지트 · 말풍선 보임",CAP.show,390,otherHome(390,LINES));
 out+=frame("bubble-show-mine-390","내 아지트 · 말풍선 있음(연필 원 배지)",CAP.mine,390,mineHome(390,at(1,bubMine(LINES))));
-out+='<section class="shot" id="bubble-seq" aria-label="bubble-seq 바뀌는 모양과 안내 말풍선 비교"><h2>bubble-seq · 바뀌는 모양, 안내와 내 것 비교</h2><p class="cap">'+CAP.seq+'</p><div class="seq theme-fir"><div class="st"><span class="t">처음</span><div class="bub" aria-hidden="true">'+LINES[0]+'</div></div><div class="st"><span class="t">4초 뒤</span><div class="bub" aria-hidden="true">'+LINES[1]+'</div></div><div class="st"><span class="t">8초 뒤</span><div class="bub" aria-hidden="true">'+LINES[2]+'</div></div><div class="st"><span class="t">20자</span><div class="bub" aria-hidden="true">'+T20+'</div></div><div class="st"><span class="t">안내(나만)</span><div class="bub guide" aria-hidden="true"><small>나만 보여요</small><span class="g">눌러서 말풍선을 쓸 수 있어요</span></div></div><div class="st"><span class="t">내가 쓴 것</span><div class="bub" aria-hidden="true">'+LINES[0]+'</div></div></div></section>';
+out+='<section class="shot" id="bubble-seq" aria-label="bubble-seq 바뀌는 모양과 안내 말풍선 비교"><h2>bubble-seq · 바뀌는 모양, 안내와 내 것 비교</h2><p class="cap">'+CAP.seq+'</p><div class="seq theme-fir"><div class="st"><span class="t">처음</span><div class="bub" aria-hidden="true">'+LINES[0]+'</div></div><div class="st"><span class="t">4초 뒤</span><div class="bub" aria-hidden="true">'+LINES[1]+'</div></div><div class="st"><span class="t">8초 뒤</span><div class="bub" aria-hidden="true">'+LINES[2]+'</div></div><div class="st"><span class="t">20자</span><div class="bub" aria-hidden="true">'+T20+'</div></div><div class="st"><span class="t">안내(나만)</span><div class="bub guide" aria-hidden="true"><span class="g">눌러서 말풍선을 쓸 수 있어요</span></div></div><div class="st"><span class="t">내가 쓴 것</span><div class="bub" aria-hidden="true">'+LINES[0]+'</div></div></div></section>';
 out+='<h2 class="sechn">쓰는 곳 확정 · 내 아지트에 말풍선이 없을 때</h2>';
 out+=frame("entry-final-390","말풍선 없음 · 안내 말풍선(확정)",CAP.fin,390,mineHome(390,at(1,bubGuide())));
 out+='<h2 class="sechn">말풍선이 있을 때 · 고침 표시(확정)</h2>';
