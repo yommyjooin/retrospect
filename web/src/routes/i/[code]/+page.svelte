@@ -1232,6 +1232,7 @@
 			answers={canRead ? readable : []}
 			participants={canRead ? (viewer?.participants ?? []) : []}
 			canInvite={auth.status === 'in' && owner?.visibility !== 'private'}
+			soloCode={owner?.visibility === 'private' ? season.code : null}
 			bind:size={sheetSize}
 			bind:tab={readTab}
 			onclose={closeRead}
