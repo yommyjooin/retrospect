@@ -23,6 +23,8 @@ export const screenNames = {
 	seasonManage: '시즌 관리',
 	/** `/diary` 다이어리 */
 	diary: '다이어리',
+	/** `/azit/{닉네임}`·`/azit/{닉네임}/{코드}` 남의 아지트(#501). 닉네임은 제목에 넣지 않는다 */
+	azit: '아지트',
 	/** `/more` 더보기(#283). 아래 탭 글자와 같다 */
 	more: '더보기',
 	/** `/more/nickname` */

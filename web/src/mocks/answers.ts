@@ -16,15 +16,17 @@
 // - 다이어리 책장(#480, #477)을 손으로 볼 때: 예시 묶음이 여럿이다(다른 공개 해 2025·2024, 이름이 긴 시즌 36자, 닫힌 시즌, 지운 시즌 "지난봄 모임"). 지운 시즌의 답은 PATCH가 409 season_deleted, DELETE만 된다. 지운 시즌 묶음은 맨 아래. (#480)
 // - 예시 시즌은 마지막 보이는 답(question_state visible이고 is_private false)을 나만 보기로 바꾸거나 지우면 409 last_visible_answer. 보관·지운 질문의 답은 보이는 답이 아니다. (#360)
 // - PATCH 본문에 "실패"가 있으면 한 번 503(저장·고쳐 남기기·다시 남기기 실패 띠를 볼 때). (#168)
+// - GET /invites/{code}/answers의 author_nickname은 계약대로 그 사람의 답만 거른다(빈 값·두 번·형식 틀림 400 invalid_nickname, 모르는 닉네임은 빈 목록). 내 링크 시즌(POST /seasons로 만든 시즌)의 답 목록·남기기는 그 시즌의 질문만 본다. (#501)
 import { http, HttpResponse } from 'msw';
-import { joinedAnswers, joinedByCode, seasonGate } from './seasons';
+import { lookupKey } from './azit-key';
+import { joinedAnswers, joinedByCode, ownedQuestion, ownedQuestionIds, seasonGate } from './seasons';
 import { body, err, icon, QUESTIONS, state, unauthorized, type Answer } from './state';
 import { apiUrl } from './apiUrl';
 
 // --- 다이어리 예시 묶음(#360): 질문 상태·닫힌 시즌을 손으로 볼 때 쓴다. 시즌의 질문 목록에서 question_state를 계산한다 ---
-type ExampleQuestion = { id: string; text: string; archived: boolean; deleted: boolean };
-type ExampleAnswer = { id: string; question_id: string; body: string; created_at: string; is_private: boolean };
-type ExampleSeason = {
+export type ExampleQuestion = { id: string; text: string; archived: boolean; deleted: boolean };
+export type ExampleAnswer = { id: string; question_id: string; body: string; created_at: string; is_private: boolean };
+export type ExampleSeason = {
 	id: string;
 	title: string;
 	reveal_at: string;
@@ -51,7 +53,7 @@ const exA = (q: ExampleQuestion, body: string, o: Partial<ExampleAnswer> = {}): 
 	...o
 });
 let examples: ExampleSeason[] | null = null;
-function exampleSeasons(): ExampleSeason[] {
+export function exampleSeasons(): ExampleSeason[] {
 	if (state.mine.length === 0) {
 		examples = null;
 		return [];
@@ -138,16 +140,29 @@ const hidesLastVisible = (s: ExampleSeason, a: ExampleAnswer) =>
 const hidesMineLastVisible = (a: Answer) => !a.is_private && !state.mine.some((x) => x.id !== a.id && !x.is_private);
 
 export const answerHandlers = [
-	http.get(apiUrl('/invites/:code/answers'), async ({ params }) => {
+	http.get(apiUrl('/invites/:code/answers'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
-		const j = joinedByCode(String(params.code));
-		if (j) return HttpResponse.json({ answers: joinedAnswers(j), next_cursor: null });
-		const gate = await seasonGate(String(params.code));
-		if (gate) return gate;
+		const code = String(params.code);
+		const j = joinedByCode(code);
+		if (!j) {
+			const gate = await seasonGate(code);
+			if (gate) return gate;
+		}
+		// 계약 answers #501: author_nickname은 한 번만, 조회 키가 있어야 한다. 아니면 400. 모르는 닉네임은 빈 목록
+		const authors = new URL(request.url).searchParams.getAll('author_nickname');
+		let key: string | null = null;
+		if (authors.length > 0) {
+			key = authors.length === 1 ? lookupKey(authors[0]!) : null;
+			if (key === null) return err(400, 'invalid_nickname');
+		}
+		const byAuthor = (list: Answer[]) =>
+			key === null ? list : list.filter((a) => lookupKey(a.author_nickname) === key);
+		if (j) return HttpResponse.json({ answers: byAuthor(joinedAnswers(j)), next_cursor: null });
 		// 모의 시즌은 공개 전이다: 보는 계정의 답만 준다(남의 답 행은 주지 않는다, 계약 answers #76)
 		// 함께한 사람이 아니어도 로그인했으면 내 답은 준다(answer_list_scope "mine", #420)
-		const answers = [...state.mine];
-		return HttpResponse.json({ answers, next_cursor: null });
+		const own = ownedQuestionIds(code);
+		const answers = state.mine.filter((a) => (own === null ? QUESTIONS.some((q) => q.id === a.question_id) : own.has(a.question_id)));
+		return HttpResponse.json({ answers: byAuthor(answers), next_cursor: null });
 	}),
 	http.post(apiUrl('/invites/:code/answers'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
@@ -155,7 +170,9 @@ export const answerHandlers = [
 		if (gate) return gate;
 		if (state.nickname === null) return err(409, 'nickname_required');
 		const b = await body(request);
-		const q = QUESTIONS.find((x) => x.id === b.question_id);
+		// 내 링크 시즌(POST /seasons로 만든 시즌)은 그 시즌의 질문만 받는다(#501). 그 밖은 모의 시즌의 질문
+		const own = ownedQuestionIds(String(params.code));
+		const q = own === null ? QUESTIONS.find((x) => x.id === b.question_id) : ownedQuestion(String(params.code), b.question_id);
 		if (!q) return err(400, 'invalid_question');
 		const text = typeof b.body === 'string' ? b.body.trim() : '';
 		if (text === '' || [...text].length > 2000) return err(400, 'invalid_answer_body');

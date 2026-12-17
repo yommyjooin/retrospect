@@ -76,6 +76,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
+from sqlalchemy.sql.elements import ClauseElement
 
 from app.core.clock import require_aware
 from app.core.http import iso
@@ -248,12 +249,47 @@ def _visible_in_season(season_id: uuid.UUID) -> Select[uuid.UUID]:
     return select(Question.id).where(Question.season_id == season_id, Question.state == _VISIBLE)
 
 
-def _visible_mine_in_season(season_id: uuid.UUID, user_id: uuid.UUID) -> ColumnElement[bool]:
-    """이 시즌에 이 계정의 보이는 답이 있으면 참(`rules.is_participant`의 `has_visible_answer`)."""
-    return exists().where(
-        Answer.user_id == user_id,
-        Answer.question_id.in_(_visible_in_season(season_id)),
-        Answer.is_private.is_(false()),
+def _visible_mine_in_season(season_id: Any, user_id: Any) -> ColumnElement[bool]:
+    """이 시즌에 이 계정의 보이는 답이 있으면 참(`rules.is_participant`의 `has_visible_answer`).
+
+    `season_id`·`user_id`는 값이나 바깥 문장의 열 식이다(`can_view_season_clause`가 열 식을 넘긴다).
+    참여자 조건은 이 식 하나다. 시즌 요약·답 목록·아지트의 함께한 시즌이 모두 이것을 쓴다.
+    """
+    # 바깥 문장의 열(`season_id`, `user_id`)은 바깥 FROM에 맞추고 답·질문 표는 늘 이 문장 안에 둔다.
+    return (
+        exists()
+        .where(
+            Answer.user_id == user_id,
+            Answer.is_private.is_(false()),
+            Answer.question_id == Question.id,
+            Question.season_id == season_id,
+            Question.state == _VISIBLE,
+        )
+        .correlate_except(Answer, Question)
+    )
+
+
+def _uuid_expr(value: Any) -> Any:
+    """열 식(ORM 속성 포함)은 그대로, 값은 UUID 바인드로. `None`은 NULL 바인드."""
+    if isinstance(value, ClauseElement) or hasattr(value, "__clause_element__"):
+        return value
+    return literal(value, Uuid)
+
+
+def can_view_season_clause(
+    *, season_id: Any, owner_user_id: Any, user_id: Any
+) -> ColumnElement[bool]:
+    """볼 수 있는 계정(시즌 주인 또는 참여자)의 SQL 조건(`rules.can_view_season` +
+    `rules.is_participant`의 SQL 사본).
+
+    인자는 열 식이나 값이다. 주인 없는 시즌(`owner_user_id`가 NULL)은 주인 쪽이 늘 거짓이다.
+    참여자 쪽은 `_visible_mine_in_season` 하나를 쓴다(판정을 두 곳에 다시 쓰지 않는다).
+    """
+    owner = _uuid_expr(owner_user_id)
+    viewer = _uuid_expr(user_id)
+    return or_(
+        and_(owner.is_not(None), owner == viewer),
+        _visible_mine_in_season(_uuid_expr(season_id), viewer),
     )
 
 
@@ -497,6 +533,7 @@ async def list_answer_page(
     now: datetime,
     *,
     question_id: uuid.UUID | None,
+    author: tuple[bool, str | None] = (True, None),
     limit: int,
     after: tuple[datetime, uuid.UUID] | None,
 ) -> tuple[list[AnswerView], bool] | Refused:
@@ -508,6 +545,11 @@ async def list_answer_page(
       남의 답)은
       결과에 나오지 않고, `limit + 1`도 이 조건 안에서 세므로 뒤에 더 있는지도 범위 안의 답만으로
       정해진다. 본문을 읽은 뒤 파이썬에서 거르지 않는다.
+    - `author`(#501) = (맞는지, 조회 키). 맞지 않으면(여러 번·조회 키 없음) `invalid_nickname`(질문
+      검사 뒤, 볼 수 있는 계정인지보다 먼저). 키가 있으면 범위 **안에서** `nickname_key`가 이 조회
+      키인 계정의 답만 남긴다. 범위 조건에 AND로 더하므로 새는 답이 없고, `limit + 1`과 뒤에 더
+      있는지도 거른 뒤로 정한다. 모르는 키는 빈 목록이다(스칼라 하위 질의가 NULL이라 어떤 행도
+      맞지 않는다). 문장 수는 그대로다.
     - `after`는 정렬 순서의 위치다(계정·시즌·필터를 담지 않는다). 그 위치의 답이 지워졌어도 된다.
     - 공개 전·공개(#172): 이미 읽은 `season.reveal_at`으로 공개 전이면 그대로 공개 전이다. 공개로
       보이면 검사 문장을 시즌 행 `FOR KEY SHARE`로 바꿔 `reveal_at`·열람 범위·주인을 다시 읽고 그
@@ -544,6 +586,9 @@ async def list_answer_page(
         checked = (await session.execute(select(*facts))).one()
     if not checked.question_ok:
         return Refused("invalid_question")
+    author_ok, author_key = author
+    if not author_ok:
+        return Refused("invalid_nickname")
     can_view = rules.can_view_season(
         is_owner=owner_user_id == user_id,
         is_participant=rules.is_participant(
@@ -571,6 +616,11 @@ async def list_answer_page(
     )
     if question_id is not None:
         page = page.where(Answer.question_id == question_id)
+    if author_key is not None:
+        page = page.where(
+            Answer.user_id
+            == select(User.id).where(User.nickname_key == author_key).scalar_subquery()
+        )
     if after is not None:
         at, after_id = after
         page = page.where(

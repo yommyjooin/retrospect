@@ -4,8 +4,9 @@
 기능 밖에서는 여기서 내보내는 이름만 쓴다(server-foundation "기능 폴더").
 """
 
+from app.core.nickname import nickname_key_of
 from app.features.accounts.api import AccountDeps, delete_router, nickname_router
-from app.features.accounts.service import nickname_key_of, suggestion_words
+from app.features.accounts.service import suggestion_words
 
 __all__ = [
     "AccountDeps",

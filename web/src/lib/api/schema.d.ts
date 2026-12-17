@@ -144,6 +144,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/azits/{nickname}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Azit */
+        get: operations["azit_azits__nickname__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/client-reports": {
         parameters: {
             query?: never;
@@ -259,6 +276,23 @@ export interface paths {
         };
         /** Summary */
         get: operations["summary_invites__code__summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/azit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Azit */
+        get: operations["my_azit_me_azit_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -673,6 +707,27 @@ export interface components {
              */
             phone: string | null;
         };
+        /** Azit */
+        Azit: {
+            icon: components["schemas"]["Icon"];
+            /**
+             * Keepsakes
+             * @description 받은 기념품 전부. 페이지와 상관없다
+             */
+            keepsakes: components["schemas"]["Keepsake"][];
+            /**
+             * Next Cursor
+             * @description 다음 페이지 커서. 없으면 null
+             */
+            next_cursor: string | null;
+            /** Nickname */
+            nickname: string;
+            /**
+             * Seasons
+             * @description 함께한 시즌 한 페이지
+             */
+            seasons: components["schemas"]["JointSeason"][];
+        };
         /** CurrentUser */
         CurrentUser: {
             user: components["schemas"]["AuthUser"];
@@ -943,6 +998,21 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** JointSeason */
+        JointSeason: {
+            /**
+             * Invite Code
+             * @description 보여주는 형 `XXXX-XXXX`
+             */
+            invite_code: string;
+            /**
+             * Reveal At
+             * Format: date-time
+             */
+            reveal_at: string;
+            /** Title */
+            title: string;
+        };
         /** KakaoStarted */
         KakaoStarted: {
             /**
@@ -950,6 +1020,30 @@ export interface components {
              * @description 카카오 인가 주소. 전체 페이지로 이동한다
              */
             authorize_url: string;
+        };
+        /** Keepsake */
+        Keepsake: {
+            /**
+             * Object Type
+             * @description `Season.object_type`(지금은 tree)
+             */
+            object_type: string;
+            /**
+             * Reveal At
+             * @description 늘 null
+             */
+            reveal_at: null;
+            /**
+             * State
+             * @description 남의 아지트에는 받은 기념품만
+             * @constant
+             */
+            state: "received";
+            /**
+             * Year
+             * @description 기념품 해(공개일의 Asia/Seoul 해)
+             */
+            year: number;
         };
         /** LoginCodeSent */
         LoginCodeSent: {
@@ -979,6 +1073,40 @@ export interface components {
              */
             token: string;
             user: components["schemas"]["AuthUser"];
+        };
+        /** MyAzit */
+        MyAzit: {
+            /** @description 닉네임을 짓기 전이면 null */
+            icon: components["schemas"]["Icon"] | null;
+            /** Keepsakes */
+            keepsakes: components["schemas"]["MyKeepsake"][];
+            /**
+             * Nickname
+             * @description 닉네임을 짓기 전이면 null
+             */
+            nickname: string | null;
+        };
+        /** MyKeepsake */
+        MyKeepsake: {
+            /** Object Type */
+            object_type: string;
+            /**
+             * Reveal At
+             * @description upcoming이면 그 항목의 공개 전 시즌 중 가장 이른 공개일, 아니면 null
+             */
+            reveal_at: string | null;
+            /**
+             * Sole Answer Id
+             * @description 받은 기념품의 근거 답이 정확히 하나면 그 답 id(지우면 기념품이 빠진다)
+             */
+            sole_answer_id: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "received" | "upcoming";
+            /** Year */
+            year: number;
         };
         /** MyNickname */
         MyNickname: {
@@ -1844,6 +1972,70 @@ export interface operations {
             };
         };
     };
+    azit_azits__nickname__get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                /** @description 앞 응답의 `next_cursor` */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                nickname: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Azit"];
+                };
+            };
+            /** @description `invalid_limit`, `invalid_cursor` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `not_found` */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     send_client_reports_client_reports_post: {
         parameters: {
             query?: never;
@@ -2019,6 +2211,8 @@ export interface operations {
             query?: {
                 /** @description 이 시즌의 질문 하나만 */
                 question_id?: string;
+                /** @description 이 닉네임의 계정이 남긴 답만(범위 안에서) */
+                author_nickname?: string;
                 limit?: number;
                 /** @description 앞 응답의 `next_cursor` */
                 cursor?: string;
@@ -2040,7 +2234,7 @@ export interface operations {
                     "application/json": components["schemas"]["AnswerPage"];
                 };
             };
-            /** @description `invalid_limit`, `invalid_cursor`, `invalid_question` */
+            /** @description `invalid_limit`, `invalid_cursor`, `invalid_question`, `invalid_nickname` */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -2279,6 +2473,46 @@ export interface operations {
             /** @description `not_found` */
             404: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    my_azit_me_azit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAzit"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
                     [name: string]: unknown;
                 };
                 content: {
