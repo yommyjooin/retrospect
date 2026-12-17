@@ -12,7 +12,7 @@
 ## 범위
 
 - 다루는 것: 계정 닉네임 정하기·보기, 얼굴 바꾸기(#487), 초대 코드로 답 작성, 내 답 수정·삭제, 나만 보기·다시 남기기, 시즌 요약, 공개 전 질문·공개 뒤 질문의 답 받는 기간, 시즌당 답 개수 제한, 공개일 연출 본 기록, 마지막 보이는 답 지키기(공개 전후, 12-15 #420)·혼자 시즌의 나만 보기 거절·지운 시즌(#176).
-- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디, 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·시즌 지우기·질문 보관·지우기 엔드포인트(seasons 계약 "시즌 관리", #280. 이 계약은 그 상태가 답에 주는 효과만 정한다: 아래 "닫힌 시즌·보관한 질문"), 다이어리(내 답 전부 조회, `contracts/diary.md` #281), 아지트 조회(`contracts/azits.md` #501. 이 계약은 답 목록의 `author_nickname` 거르기만 정한다).
+- 다루지 않는 것: 답장, 시즌 주인의 답 관리, IP별 제한, 한마디(`contracts/comments.md`, #481), 공개 시각 얼굴 장식 명단(flows C-63), 같은 질문에 계정의 답 둘(두 답 고르기, flows C-47. 이 계약에서는 질문 하나에 계정의 답 하나 그대로), 새 답 반짝임 시각(flows Q2-6), 시즌 닫기·시즌 지우기·질문 보관·지우기 엔드포인트(seasons 계약 "시즌 관리", #280. 이 계약은 그 상태가 답에 주는 효과만 정한다: 아래 "닫힌 시즌·보관한 질문"), 다이어리(내 답 전부 조회, `contracts/diary.md` #281), 아지트 조회(`contracts/azits.md` #501. 이 계약은 답 목록의 `author_nickname` 거르기만 정한다).
 
 ## 실행 환경
 
@@ -47,7 +47,7 @@
 - (#487, 12-16 대표 결정) `User.icon_change_tickets: int` — 이 계정의 **변경권**(얼굴 바꾸기) 장수. NOT NULL, ORM 기본값과 DB `server_default` 모두 `1`, CHECK `icon_change_tickets >= 0`. `PUT /me/icon`이 실제로 아이콘을 바꿀 때만 1 줄인다. 처음 짓기(`POST /me/profile`), 후보 요청, 실패한 요청은 바꾸지 않는다. 이 계약의 어느 엔드포인트도 늘리지 않는다(이벤트로 늘리는 길은 이 계약 밖, 예정). 닉네임 변경권(`nickname_change_tickets`)과 따로 센다.
 - (#487) **잡아 둔 아이콘** 표 `icon_holds`: `icon_key`(빈 문자열이 아닌 문자열, UNIQUE. 기본 키로 둔다. `nickname_holds`와 같다), `user_id`(FK `users.id` `ON DELETE CASCADE`), `release_at`(시간대 있는 시각, NOT NULL). 얼굴 바꾸기로 떠난 아이콘의 비교 키다. 9개 부위 값은 두지 않는다. `clock() < release_at`인 행만 잡아 둔 아이콘이다(`clock() >= release_at`이면 풀린 것으로 본다. 풀린 행을 언제 지울지는 정하지 않는다). 계정을 지우면 그 계정의 행도 함께 지워진다. 그래서 그 비교 키는 바로 다른 계정이 쓸 수 있다(accounts-delete 계약 "삭제한 계정의 아이콘은 바로 다른 계정이 정할 수 있다"와 같은 규칙).
 - (#487) 한 비교 키는 지금 아이콘(`users.icon_key`)과 잡아 둔 아이콘(풀리지 않은 `icon_holds` 행)을 통틀어 많아야 한 계정의 것이다. 어떤 요청이 끝난 뒤에도 이 규칙이 지켜진다.
-- (#487) 마이그레이션(번호는 머지 순서대로: 지금 `main`의 다음 번호 `"0018"`, #481의 `0018_comments`가 먼저 머지되면 `"0019"`): `users.icon_change_tickets`·`users.nickname_change_tickets`(이미 있는 계정은 모두 `1`. 12-17 대표: 운영 데이터가 없어 이미 바꾼 계정이 없다)와 `icon_holds` 표를 만들고, `users.nickname_changed_at`과 그 CHECK를 지운다. `downgrade`는 더한 열·표를 지우고 `nickname_changed_at`을 `NULL`로 다시 만들고 그 CHECK(`nickname`이 `NULL`이면 `nickname_changed_at`도 `NULL`)도 다시 만든다(값은 되살리지 않는다). 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0014`와 같은 규칙).
+- (#487) 마이그레이션(`"0018"`, #487이 먼저 머지됨. #481 한마디는 이 뒤 `"0019"`·`"0020"`): `users.icon_change_tickets`·`users.nickname_change_tickets`(이미 있는 계정은 모두 `1`. 12-17 대표: 운영 데이터가 없어 이미 바꾼 계정이 없다)와 `icon_holds` 표를 만들고, `users.nickname_changed_at`과 그 CHECK를 지운다. `downgrade`는 더한 열·표를 지우고 `nickname_changed_at`을 `NULL`로 다시 만들고 그 CHECK(`nickname`이 `NULL`이면 `nickname_changed_at`도 `NULL`)도 다시 만든다(값은 되살리지 않는다). 올리기·내리기 모두 첫머리에 `SET LOCAL lock_timeout = '2s'`(`0014`와 같은 규칙).
 - `Question.answer_phase: str` — `"before_reveal"` | `"after_reveal"`. NOT NULL, ORM 기본값과 DB `server_default` 모두 `"before_reveal"`, CHECK 제약.
 - `Answer`: `user_id` NOT NULL, `(question_id, user_id)`에 UNIQUE 제약(#70). 한 계정은 질문 하나에 답 하나(나만 보는 답 포함).
 - (#176, C-169b) 답이 있는 질문 행은 지울 수 없다: FK `answers.question_id → questions.id`는 `ON DELETE RESTRICT`다(전에는 `CASCADE`). 그래서 답이 있는 질문의 시즌 행도 지울 수 없다(`questions.season_id`의 `CASCADE`가 막힌다). 이 계약과 계정 삭제 계약의 어느 경로도 답 행이 남은 질문·시즌 행을 지우지 않는다(계정 삭제는 내 답을 먼저 지우고, 남의 답이 남은 시즌은 지우지 않는다).

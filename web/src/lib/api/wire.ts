@@ -44,6 +44,10 @@ export type SavedNicknameWire = S['SavedNickname'];
 export type NicknameSuggestionsWire = S['NicknameSuggestions'];
 /** 사람 아이콘 9개 값(계약 answers.md "사람 아이콘", #76 2a). 서버가 뽑는다(12-06) */
 export type IconWire = S['Icon'];
+/** 한마디 한 줄(계약 comments.md "한마디 (`CommentItem`)", #481) */
+export type CommentItemWire = S['CommentItem'];
+/** GET /answers/{answer_id}/comments 성공 본문 */
+export type CommentListWire = S['CommentList'];
 export type IconCandidatesWire = S['IconCandidates'];
 export type MyProfileWire = S['MyProfile'];
 export type SavedProfileWire = S['SavedProfile'];

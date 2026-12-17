@@ -399,6 +399,10 @@ jobs:
           for f in unfold me-mark; do
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 한마디(#481)
+          for f in write mine failure visibility; do
+            grep -q "acceptance/hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 화면 날짜 규칙 0-16(#459)
           for f in read-sheet-dates other-screens; do
             grep -q "acceptance/date-rule/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -503,6 +507,7 @@ jobs:
           tests/acceptance/writer-inert/writer-inert.e2e.ts
           tests/acceptance/read-sheet-login/link.e2e.ts
           tests/acceptance/read-sheet-people
+          tests/acceptance/hanmadi
           tests/acceptance/writer-esc/writer-esc.e2e.ts
           tests/acceptance/my-answer/read-mode.e2e.ts
 

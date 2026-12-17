@@ -321,6 +321,67 @@ def _locked_season(season_id: uuid.UUID, *columns: Any) -> Select[*tuple[Any, ..
     )
 
 
+@dataclass(frozen=True)
+class _AnswerSeason:
+    """`locked_season_of_answer`의 결과: 그 답의 시즌 사실(시즌 행 잠금 아래에서 읽은 값)과 보는
+    계정이 참여자인지."""
+
+    season_id: uuid.UUID
+    reveal_at: datetime
+    roster_fixed_at: datetime | None
+    is_solo: bool
+    is_owner: bool
+    is_participant: bool
+
+
+async def locked_season_of_answer(
+    session: AsyncSession, answer_id: uuid.UUID, viewer_id: uuid.UUID
+) -> _AnswerSeason | None:
+    """그 답의 시즌 행을 `FOR KEY SHARE`로 잠그고(시즌 열만), 잠근 **뒤 다음 문장에서** 보는
+    계정의 참여 여부를 읽는다. 답이 없거나 그 시즌이 지운 시즌이면 None.
+
+    문장 둘이다. 시즌 잠금 문장은 시즌 열만 읽는다(답은 위치를 찾는 하위 질의뿐). 참여 여부를 같은
+    문장에서 읽으면 잠금을 기다리는 동안 바뀐 것(질문 보관, 나만 보기)을 옛 스냅샷으로 보고(READ
+    COMMITTED는 잠근 행만 다시 확인한다), 참여자가 아닌데 참여자로 판정한다(db-reviewer #481: 질문
+    보관과 겹친 POST가 `403` 대신 `201`). 그래서 참여 여부는 잠그지 않는 별도 문장이다. 이 문장은
+    답 행을 잠그지 않는다: 호출자가 참여자임을 확인한 **뒤에야** 답 행을 잠근다. 참여 판정을 이
+    문장이나 답 행 잠금 뒤로 옮기면 계정 삭제(답 지우기 → 지울 시즌 지우기)와 교착이 생긴다.
+
+    시즌 잠금은 `PATCH /answers/{id}`와 같다. 공개일·열람 범위 바꾸기(`FOR UPDATE`), 공개일 예약
+    작업의 명단 고정과 서로의 앞이나 뒤에 일어난 것처럼 끝난다.
+    """
+    of_answer = (
+        select(Question.season_id)
+        .join(Answer, Answer.question_id == Question.id)
+        .where(Answer.id == answer_id)
+        .scalar_subquery()
+    )
+    season = (
+        await session.execute(
+            select(
+                Season.id,
+                Season.reveal_at,
+                Season.roster_fixed_at,
+                Season.visibility,
+                Season.owner_user_id,
+            )
+            .where(Season.id == of_answer, Season.deleted_at.is_(None))
+            .with_for_update(of=Season, read=True, key_share=True)
+        )
+    ).first()
+    if season is None:
+        return None
+    participant = await session.scalar(select(_visible_mine_in_season(season.id, viewer_id)))
+    return _AnswerSeason(
+        season_id=season.id,
+        reveal_at=season.reveal_at,
+        roster_fixed_at=season.roster_fixed_at,
+        is_solo=season.visibility == _SOLO_VISIBILITY,
+        is_owner=season.owner_user_id == viewer_id,
+        is_participant=bool(participant),
+    )
+
+
 def _hidden_from(locked: Any, user_id: uuid.UUID) -> bool:
     """잠금 아래 다시 읽은 시즌 행이 이 계정에게 없는 것과 같은지: 혼자 시즌인데 주인이 아니다
     (#172 "혼자 시즌의 초대 코드 경로"). 행이 없으면(지워짐) 호출자가 따로 본다."""

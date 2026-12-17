@@ -379,6 +379,41 @@ class OrnamentRoster(Base):
     first_answered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
+_COMMENT_BODY_MAX = 200
+
+
+class Comment(Base):
+    """한마디 하나(#481, contracts/comments.md "데이터"): 한 계정이 남의 답 하나에 쓴 짧은 글.
+
+    답 행이 지워지거나 쓴 계정 행이 지워지면 함께 지워진다(FK CASCADE). 같은 글 두 번도 저장한다
+    (UNIQUE 없음). `created_at`은 `clock()`으로 넣는다(기본값 없음, 어느 요청도 바꾸지 않는다).
+    인덱스 둘: 목록 정렬과 답 지울 때의 CASCADE는 `(answer_id, created_at, id)`, 계정 지울 때의
+    CASCADE와 계정의 60초 창 요청 수 세기(0020)는 `(user_id, created_at)`가 받친다.
+    마이그레이션 0019·0020이 같은
+    이름으로 만든다.
+    """
+
+    __tablename__ = "comments"
+    __table_args__ = (
+        CheckConstraint(f"char_length(body) BETWEEN 1 AND {_COMMENT_BODY_MAX}", name="body_length"),
+        Index("ix_comments_answer_id_created_at_id", "answer_id", "created_at", "id"),
+        Index("ix_comments_user_id_created_at", "user_id", "created_at"),
+    )
+
+    id: Mapped[uuid.UUID] = _id()
+    answer_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("answers.id", ondelete="CASCADE"), nullable=False
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    is_hidden: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=false()
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+
+
 # ---------------------------------------------------------------- 인증 (contracts/auth.md)
 
 OTP_MAX_WRONG_ATTEMPTS = 5

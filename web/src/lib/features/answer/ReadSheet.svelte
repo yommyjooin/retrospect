@@ -25,6 +25,7 @@
 	import type { SheetSize } from '#lib/ui/sheet/settle.js';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import SoloNote from './SoloNote.svelte';
 	import { messages } from './messages';
 	import { personDeck } from './flip';
 	import { peopleOrder, readingOrder, type ReadAnswer } from './read';
@@ -44,6 +45,8 @@
 		answers: readonly ReadAnswer[];
 		participants: readonly SeasonParticipant[];
 		canInvite: boolean;
+		/** 혼자 시즌 주인(#481 Q7-481c B): [함께한 사람] 맨 아래 "혼자 쓰는 시즌이에요."(공개 뒤라 링크 줄 없음). 시즌 초대 코드 */
+		soloCode?: string | null;
 		size?: SheetSize;
 		/** 보이는 칸. 여는 쪽이 [질문] 칸으로 돌려 놓을 수 있게 묶는다(내 빈 장 "질문 보고 쓰기") */
 		tab?: Tab;
@@ -72,6 +75,7 @@
 		answers,
 		participants,
 		canInvite,
+		soloCode = null,
 		size = $bindable('base'),
 		tab = $bindable('questions'),
 		onclose,
@@ -374,9 +378,11 @@
 				{/each}
 			</ul>
 			{#if canInvite}<button type="button" class="btn line invite" onclick={oninvite}>{messages.invite}</button>{/if}
+			{#if soloCode}<SoloNote beforeReveal={false} code={soloCode} />{/if}
 		{:else}
 			<p class="lead">{messages.peopleBeforeLeave}</p>
 			{#if canInvite}<button type="button" class="btn line invite" onclick={oninvite}>{messages.invite}</button>{/if}
+			{#if soloCode}<SoloNote beforeReveal={false} code={soloCode} />{/if}
 		{/if}
 	</div>
 </Sheet>

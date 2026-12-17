@@ -5,9 +5,9 @@ Python 3.12 + FastAPI + SQLAlchemy 2 (async) + PostgreSQL 16. 모듈 계약은
 [`docs/architecture/overview.md`](../docs/architecture/overview.md).
 
 코드는 코어(`app/core/` + `config.py`, `db/`, `security/`, `sms.py`, `invite_codes.py`)와 기능
-(`app/features/{auth,seasons,answers,accounts,azits}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
+(`app/features/{auth,seasons,answers,comments,accounts,azits}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
 코어는 기능을 import하지 않고, 기능은 다른 기능의 패키지(`__init__.py`가 내보낸 이름)만 쓴다. 방향은
-azits → accounts → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
+azits → accounts → comments → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
 
 ## 준비
 
@@ -286,6 +286,21 @@ curl -X POST localhost:8080/invites/K7MQ-XP2R/reveal-seen -H "Authorization: Bea
 한 계정은 질문 하나에 답 하나, 시즌 하나에 답 1000개까지(나만 보는 답도 센다). 답 목록은 참여자와 시즌
 주인에게만 답을 보여 주고, 공개 전에는 내 답만, 공개 뒤에는 내 답과 남의 남긴 답(남의 나만 보는 답은 없음)을
 준다. 판정은 `app/features/answers/rules.py`(계약 "판정 규칙").
+
+### 한마디 (계약: `docs/architecture/contracts/comments.md`, #481)
+
+```
+curl localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN"
+                                         # 200 {"items": [CommentItem, ...]}(최신순), 공개 전 409 not_revealed, 볼 수 있는 계정이 아니면 403 not_participant
+curl -X POST localhost:8080/answers/$ANSWER_ID/comments -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"body":"좋았어요"}'  # 201 CommentItem, 한 계정이 60초에 10개까지(11번째 429 too_many_requests, Retry-After), 한 답에 쓰는 개수 상한은 없다
+curl -X DELETE localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN"  # 204, 내가 쓴 한마디만(아니면 404)
+curl -X PATCH localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"is_hidden":true}'  # 200, 내 답에 달린 남의 한마디 숨기기·다시 보이기
+```
+
+공개 뒤에, 그 시즌의 볼 수 있는 계정(참여자·시즌 주인)이 남의 답(남의 나만 보는 답 제외)과 자기 답에 쓴다(12-17). 목록은 최신순이다. 답 주인이 자기 답에 쓴 한마디는 숨길 수 없다(`PATCH` 404). 한마디 행은
+답이나 쓴 계정이 지워지면 함께 지워진다. 마이그레이션 `0019`를 내릴 때 한마디가 있으면 실패한다.
 
 ### 다이어리 (계약: `docs/architecture/contracts/diary.md`, #281)
 
