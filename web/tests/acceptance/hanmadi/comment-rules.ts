@@ -3,8 +3,9 @@
 
 /** 앞뒤 공백을 뺀 글의 최대 글자 수(계약 "경계와 오류") */
 export const COMMENT_MAX = 200;
-/** 한 계정이 한 답에 쓸 수 있는 한마디 수(❓Q7-481b 기본값 B). 자기 답에 쓴 것도 든다(12-17) */
-export const COMMENT_LIMIT = 20;
+/** 요청 수 제한: 한 계정이 60초 창 안에 만들 수 있는 한마디 수(어느 답이든). 개수 상한은 없다(12-17 Q7-481b A) */
+export const RATE_LIMIT = 10;
+export const RATE_WINDOW_MS = 60_000;
 
 /** 가짜 API가 들고 있는 한마디 한 행(계약 "데이터"의 `comments` 표) */
 export interface StoredComment {
@@ -69,9 +70,24 @@ export function canToggleHidden(viewer: string, answerOwner: string, c: StoredCo
   return viewer === answerOwner && c.by !== answerOwner;
 }
 
-/** 이 계정이 이 답에 더 쓸 수 있나(숨긴 것 포함, 다른 계정·다른 답은 세지 않는다) */
-export function underLimit(by: string, answerId: string, xs: readonly StoredComment[]): boolean {
-  return xs.filter((c) => c.by === by && c.answerId === answerId).length < COMMENT_LIMIT;
+/** 창 `(now - 60초, now]` 안에 이 계정이 만든 한마디(어느 답이든, 숨긴 것 포함. 지운 것은 행이 없어 세지 않는다) */
+export function inWindow(by: string, nowMs: number, xs: readonly StoredComment[]): StoredComment[] {
+  return xs.filter((c) => {
+    const t = Date.parse(c.createdAt);
+    return c.by === by && t > nowMs - RATE_WINDOW_MS && t <= nowMs;
+  });
+}
+
+/** 지금 하나 더 쓰면 429인가(계약 POST 11단계) */
+export function isRateLimited(by: string, nowMs: number, xs: readonly StoredComment[]): boolean {
+  return inWindow(by, nowMs, xs).length >= RATE_LIMIT;
+}
+
+/** `Retry-After`(정수 초, 1 이상): 창 안 가장 이른 created_at + 60초까지 남은 초를 올림 */
+export function retryAfterSeconds(by: string, nowMs: number, xs: readonly StoredComment[]): number {
+  const times = inWindow(by, nowMs, xs).map((c) => Date.parse(c.createdAt));
+  if (times.length === 0) return 1;
+  return Math.max(1, Math.ceil((Math.min(...times) + RATE_WINDOW_MS - nowMs) / 1000));
 }
 
 /**

@@ -4,7 +4,10 @@ import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { FakeApi, ME, q, seedsWithoutMe, type Call } from "../flow-03/fake-api";
 import {
-  COMMENT_LIMIT,
+  RATE_LIMIT,
+  RATE_WINDOW_MS,
+  isRateLimited,
+  retryAfterSeconds,
   COMMENT_MAX,
   canToggleHidden,
   cleanCommentBody,
@@ -28,8 +31,8 @@ import {
   C,
   GARAM_Q0,
   MY_Q0,
-  myLimitOnGaram,
-  myLimitOnMyAnswer,
+  manyMineOnGaram,
+  rateLimitedByMe,
   onMyAnswer,
   othersOnGaram,
   withMineOnGaram,
@@ -262,7 +265,7 @@ describe("fake comments api follows the contract", () => {
   });
 
   it("no_response_is_ever_own_answer", () => {
-    const fake = new FakeComments(new FakeApi(), myLimitOnMyAnswer());
+    const fake = new FakeComments(new FakeApi(), onMyAnswer());
     for (const body of [{ body: "가" }, { body: "" }, {}]) {
       expect(post(fake, fake.answerIdOf(ME, 0), body).body).not.toEqual({ error: "own_answer" });
     }
@@ -284,27 +287,72 @@ describe("fake comments api follows the contract", () => {
     expect(post(garamView, tId, { body: "몰래" }).status).toBe(404);
   });
 
-  it("my_own_comments_on_my_answer_count_toward_the_limit", () => {
-    const fake = new FakeComments(new FakeApi(), myLimitOnMyAnswer());
-    expect(post(fake, fake.answerIdOf(ME, 0), { body: "하나 더" })).toEqual({ status: 409, body: { error: "comment_limit" } });
-  });
-
-  it("limit_is_twenty_per_account_per_answer_and_deleting_one_frees_a_slot", () => {
-    const fake = new FakeComments(new FakeApi(), myLimitOnGaram());
+  it("there_is_no_count_limit_per_answer", () => {
+    const fake = new FakeComments(new FakeApi(), manyMineOnGaram());
     const id = fake.answerIdOf("가람", 0);
-    expect(fake.commentsOn(id)).toHaveLength(COMMENT_LIMIT);
-    expect(post(fake, id, { body: "하나 더" })).toEqual({ status: 409, body: { error: "comment_limit" } });
-    // 다른 답에는 쓸 수 있다
-    expect(post(fake, fake.answerIdOf("하늘", 0), { body: "하늘에게" }).status).toBe(201);
-    const first = fake.commentsOn(id)[0] as StoredComment;
-    expect(fake.defaultReply(call("DELETE", `/comments/${first.id}`)).status).toBe(204);
-    expect(post(fake, id, { body: "하나 더" }).status).toBe(201);
+    expect(fake.commentsOn(id)).toHaveLength(21);
+    expect(post(fake, id, { body: "스물두 번째" }).status).toBe(201);
   });
 
-  it("hidden_comments_count_toward_the_limit", () => {
-    const seeds = myLimitOnGaram().map((s, i) => ({ ...s, hidden: i % 2 === 0 }));
+  it("no_response_is_ever_comment_limit_or_solo_season", () => {
+    const fake = new FakeComments(new FakeApi(), [...manyMineOnGaram(), ...rateLimitedByMe()]);
+    for (const id of [fake.answerIdOf("가람", 0), fake.answerIdOf(ME, 0)]) {
+      const body = post(fake, id, { body: "가" }).body as { error?: string } | undefined;
+      expect(["comment_limit", "solo_season"]).not.toContain(body?.error);
+    }
+  });
+
+  it("eleventh_comment_within_sixty_seconds_across_answers_is_429_with_retry_after", () => {
+    const fake = new FakeComments(new FakeApi(), rateLimitedByMe());
+    const r = post(fake, fake.answerIdOf("눈오리", 0), { body: "하나 더" });
+    expect(r.status).toBe(429);
+    expect(r.body).toEqual({ error: "too_many_requests" });
+    const ra = Number(r.headers?.["retry-after"]);
+    expect(Number.isInteger(ra) && ra >= 1 && ra <= 60).toBe(true);
+  });
+
+  it("tenth_is_201_eleventh_is_429_and_rejected_requests_are_not_counted", () => {
+    let now = Date.parse("2026-12-26T12:00:00+09:00");
+    const fake = new FakeComments(new FakeApi({ clock: () => new Date(now) }), []);
+    const ids = [fake.answerIdOf("가람", 0), fake.answerIdOf("하늘", 0), fake.answerIdOf(ME, 0)];
+    for (let i = 0; i < RATE_LIMIT; i += 1) {
+      expect(post(fake, ids[i % ids.length] ?? "", { body: `한마디 ${"가나다라마바사아자차"[i] ?? ""}` }).status).toBe(201);
+      now += 1_000;
+    }
+    expect(post(fake, ids[0] ?? "", { body: "넘침" }).status).toBe(429);
+    expect(post(fake, ids[0] ?? "", { body: "또 넘침" }).status).toBe(429);
+    expect(fake.comments).toHaveLength(RATE_LIMIT);
+    // 첫 한마디가 창을 벗어나면 하나 쓸 수 있다(거절된 두 요청은 세지 않았다)
+    now = Date.parse("2026-12-26T12:00:00+09:00") + RATE_WINDOW_MS;
+    expect(post(fake, ids[0] ?? "", { body: "창이 지남" }).status).toBe(201);
+    expect(post(fake, ids[0] ?? "", { body: "다시 넘침" }).status).toBe(429);
+  });
+
+  it("other_accounts_comments_are_not_counted", () => {
+    const seeds = rateLimitedByMe().map((x) => ({ ...x, by: "눈오리" }));
     const fake = new FakeComments(new FakeApi(), seeds);
-    expect(post(fake, fake.answerIdOf("가람", 0), { body: "하나 더" }).status).toBe(409);
+    expect(post(fake, fake.answerIdOf("가람", 0), { body: "내 첫 한마디" }).status).toBe(201);
+  });
+
+  it("rate_window_rule_properties", () => {
+    const now = Date.parse("2026-12-26T12:00:00+09:00");
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: -120_000, max: 0 }), { maxLength: 15 }), (offsets) => {
+        const xs: StoredComment[] = offsets.map((o, i) => ({
+          id: `id-${i}`,
+          answerId: `a-${i % 3}`,
+          by: ME,
+          body: "가",
+          createdAt: new Date(now + o).toISOString(),
+          isHidden: i % 2 === 0,
+        }));
+        const inside = offsets.filter((o) => o > -RATE_WINDOW_MS).length;
+        expect(isRateLimited(ME, now, xs)).toBe(inside >= RATE_LIMIT);
+        const ra = retryAfterSeconds(ME, now, xs);
+        expect(ra).toBeGreaterThanOrEqual(1);
+        expect(ra).toBeLessThanOrEqual(60);
+      }),
+    );
   });
 
   it("before_reveal_get_and_post_are_409_not_revealed", () => {

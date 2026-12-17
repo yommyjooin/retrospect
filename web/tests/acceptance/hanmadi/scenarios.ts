@@ -1,8 +1,8 @@
 // 한마디 인수 테스트의 시험 한마디. 답·사람은 흐름 03 기본 시즌(../flow-03/fake-api.ts standardSeeds) 그대로다.
 // 기본 시즌: 털실(나) 질문 0·1, 가람 질문 0·1, 눈오리 질문 0·1, 하늘 질문 0·2, 다온 질문 1, 솔방울(주인, 답 없음).
 // 본문에 숫자가 없다(개수 표시 검사가 본문에 걸리지 않게).
-import { ME } from "../flow-03/fake-api";
-import { COMMENT_LIMIT } from "./comment-rules";
+import { ME, NOW } from "../flow-03/fake-api";
+import { RATE_LIMIT } from "./comment-rules";
 import type { CommentSeed } from "./fake-comments";
 
 /** 한마디를 다는 남의 답: 가람의 질문 0 답(질문별 넘겨보기에서 내 답 바로 다음 장) */
@@ -55,14 +55,29 @@ export function withMineOnGaram(hidden = false): CommentSeed[] {
   return [...othersOnGaram(), { on: GARAM_Q0, by: ME, body: C.meOnGaram, at: AT_NOON_26, hidden }];
 }
 
-/** 가람 답에 내가 이미 상한(20개)만큼 씀 */
-export function myLimitOnGaram(): CommentSeed[] {
-  const names = "가나다라마바사아자차카타파하거너더러머버".split("");
-  return Array.from({ length: COMMENT_LIMIT }, (_, i) => ({
+/** 가람 답에 내가 이미 21개를 씀(하루 전, 요청 수 창 밖). 개수 상한이 없어 더 쓸 수 있다 */
+export function manyMineOnGaram(n = 21): CommentSeed[] {
+  const names = "가나다라마바사아자차카타파하거너더러머버서".split("");
+  return Array.from({ length: n }, (_, i) => ({
     on: GARAM_Q0,
     by: ME,
-    body: `털실의 한마디 ${names[i] ?? "끝"}`,
+    body: `털실의 지난 한마디 ${names[i] ?? "끝"}`,
     at: new Date(Date.parse(AT_EARLY_26) + i * 60_000).toISOString(),
+  }));
+}
+
+/**
+ * 내가 지금(NOW) 기준 60초 안에 쓴 한마디 10개(요청 수 제한에 닿음). 가람 답·하늘 답·내 답에 나눠 쓴다(여러 답을 함께 센다).
+ * 가짜 시계는 NOW에 고정이라 이 시즌에서 한 번 더 쓰면 429다
+ */
+export function rateLimitedByMe(): CommentSeed[] {
+  const on = [GARAM_Q0, { by: "하늘", q: 0 } as const, MY_Q0];
+  const names = "가나다라마바사아자차".split("");
+  return Array.from({ length: RATE_LIMIT }, (_, i) => ({
+    on: on[i % on.length] ?? GARAM_Q0,
+    by: ME,
+    body: `방금 쓴 한마디 ${names[i] ?? "끝"}`,
+    at: new Date(Date.parse(NOW) - (i + 1) * 5_000).toISOString(),
   }));
 }
 
@@ -81,9 +96,4 @@ export function onMyAnswer(hiddenBy: readonly string[] = []): CommentSeed[] {
 /** onMyAnswer + 내가 내 답에 쓴 한마디(12-26 00:30 서울, 하늘과 눈오리 사이). 화면(최신순): 눈오리 → 나 → 하늘 → 가람 */
 export function withMineOnMyAnswer(hiddenBy: readonly string[] = []): CommentSeed[] {
   return [...onMyAnswer(hiddenBy), { on: MY_Q0, by: ME, body: C.meOnMe, at: AT_HALF_PAST_26 }];
-}
-
-/** 내 답에 내가 이미 상한(20개)만큼 씀 */
-export function myLimitOnMyAnswer(): CommentSeed[] {
-  return myLimitOnGaram().map((x) => ({ ...x, on: MY_Q0, body: x.body.replace("털실의", "털실이 내 답에 쓴") }));
 }

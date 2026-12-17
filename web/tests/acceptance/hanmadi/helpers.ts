@@ -17,6 +17,11 @@ export const WROTE_TOAST = "한마디를 썼어요";
 export const MY_PLACEHOLDER = "내 답에 한마디";
 /** 12-16 판 내 답 카드 빈 상태 문장. 12-17에 뺐다(없어야 한다) */
 export const OLD_MY_EMPTY_LINE = "내 답에 남은 한마디는 여기 모여요";
+/**
+ * 요청 수 거절(429) 오류 줄의 추천 문구(flows 7 "쓰기 거절 × 요청 수", "류". 글자는 content-writer #485).
+ * 테스트는 이 글을 단정하지 않는다(자리·숫자 없음·"쓰기"가 막히지 않음만 본다). 문구가 정해지면 이 상수 하나로 고정한다
+ */
+export const RATE_LIMITED_HINT = "잠시 뒤에 다시 써 주세요";
 /** 숨긴 한마디 열기(flows 7 "숨긴 한마디 되돌리기") */
 export const SHOW_HIDDEN = "숨긴 한마디 보기";
 /** 불러오기 실패의 다시 시도(flows 7 Q7-19, 읽기 시트와 같은 이름) */

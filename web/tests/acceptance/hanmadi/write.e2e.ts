@@ -21,7 +21,7 @@ import {
   meMark,
   sendButton,
 } from "./helpers";
-import { AT_EARLY_26, AT_LATE_25, C, manyOnGaram, othersOnGaram, withMineOnGaram } from "./scenarios";
+import { AT_EARLY_26, AT_LATE_25, C, manyMineOnGaram, manyOnGaram, othersOnGaram, withMineOnGaram } from "./scenarios";
 
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
@@ -205,6 +205,21 @@ test.describe("writing a comment", () => {
     // 서버가 앞뒤 공백을 뺀 글을 돌려준다. 화면은 받은 글을 보인다
     const text = await top.innerText();
     expect(text).not.toContain(`   ${NEW_TEXT}`);
+  });
+});
+
+test.describe("no count limit (Q7-481b A)", () => {
+  test("i_can_write_a_22nd_comment_on_one_answer", async ({ page }) => {
+    // 가람 답에 내가 하루 전 21개를 썼다(요청 수 창 밖). 개수 상한이 없어 22번째도 써진다
+    const { comments } = await installHanmadi(page, manyMineOnGaram());
+    await openQuestionFlip(page, q(0), "가람");
+    await expect(commentItems(page)).toHaveCount(21);
+    await commentInput(page, "가람").fill(NEW_TEXT);
+    await sendButton(page).click();
+    await expect(toast(page, WROTE_TOAST)).toBeVisible();
+    await expect(commentItems(page)).toHaveCount(22);
+    await expect(commentItems(page).first()).toContainText(NEW_TEXT);
+    expect(comments.commentsOn(comments.answerIdOf("가람", 0)).filter((c) => c.by === ME)).toHaveLength(22);
   });
 });
 
