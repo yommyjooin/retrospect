@@ -184,7 +184,7 @@ h1.pg{font:var(--t-scene);margin:0 0 4px}
 </style></head>
 <body>
 <h1 class="pg">프로필 수정 — 고른 안 A, 얼굴 배지를 "바꾸기" 아이콘으로 (#542)</h1>
-<p class="lede">대표 12-17 선택: 안 A로 하되 연필 아이콘을 바꾸는 아이콘으로. 배지 후보 둘(badge-1 · badge-2), 고른 안의 네 상태(390·1280), 더보기(연필 배지 그대로, 닉네임 라벨만 칸 머리 규칙). 문구는 지금 문구 그대로.</p>
+<p class="lede">대표 12-17 선택: 안 A로 하되 연필 아이콘을 바꾸는 아이콘으로. 배지 확정(badge-final), 고른 안의 네 상태(390·1280), 더보기(연필 배지 그대로, 닉네임 라벨만 칸 머리 규칙). 문구는 지금 문구 그대로.</p>
 <div id="board" class="board"></div>
 <script>
 var PAL={K:"#141414",W:"#FFFFFF",S:"#FFD9B3",C:"#F4A8A0",E:"#1B1530",H:"#D7263D",h:"#FFFFFF",j:"#D7263D",F:"#2E7D4A",O:"#8E5BB5"};
@@ -194,7 +194,7 @@ function outline(map){var h=map.length,w=map[0].length,o=[];for(var y=-1;y<=h;y+
 function pix(map){var r="";for(var y=0;y<map.length;y++)for(var x=0;x<map[y].length;x++){var c=map[y][x];if(c===".")continue;r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="'+PAL[c]+'"/>';}
  return '<svg viewBox="0 0 '+map[0].length+' '+map.length+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
 var AVO=outline(AV);
-function ico(name,s){var M={swap:["......K..","......KK.","KKKKKKKKK","......KK.","..K...K..",".KK......","KKKKKKKKK",".KK......","..K......"],cyc:["..KKKKK..",".K....KKK","K......K.","K........",".........","........K",".K......K","KKK....K.","..KKKKK.."],tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],book:["KKK.KKK","K.KKK.K","K..K..K","K..K..K","K..K..K","K..K..K","KKKKKKK"],more:["........","........","KK.KK.KK","KK.KK.KK","........"],pen:[".....K.","....KKK","...KKK.","..KKK..",".KKK...","KKK....","KK....."],warn:["...K...","..KKK..","..K.K..",".KK.KK.",".KKKKK.","KKK.KKK","KKKKKKK"]};
+function ico(name,s){var M={swap:[".....K..","......K.","...KKKKK","..K...K.",".K...K..","KKKKK...",".K......","..K....."],cyc:["..KKKKK..",".K....KKK","K......K.","K........",".........","........K",".K......K","KKK....K.","..KKKKK.."],tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],book:["KKK.KKK","K.KKK.K","K..K..K","K..K..K","K..K..K","K..K..K","KKKKKKK"],more:["........","........","KK.KK.KK","KK.KK.KK","........"],pen:[".....K.","....KKK","...KKK.","..KKK..",".KKK...","KKK....","KK....."],warn:["...K...","..KKK..","..K.K..",".KK.KK.",".KKKKK.","KKK.KKK","KKKKKKK"]};
  var m=M[name],r="";for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
  var pad=(name==="pen"||name==="tree"||name==="book"||name==="more")?1:0;
  if(name==="swap"||name==="cyc"){return '<svg width="'+(m[0].length*3)+'" height="'+(m.length*3)+'" viewBox="0 0 '+m[0].length+' '+m.length+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
@@ -260,12 +260,10 @@ function more(){
  return '<header class="hd"><h1>더보기</h1></header><div class="scroll"><section aria-label="내 계정"><a class="prof" href="#" aria-label="프로필 수정, 닉네임 털실"><span class="avwrap"><span class="bigav" aria-hidden="true">'+pix(AVO)+'</span><span class="badge" aria-hidden="true">'+ico("pen",21)+'</span></span><span class="pname"><span class="lab">닉네임</span><span class="nm">털실</span></span></a>'
  +'<div class="mcard" style="margin-top:16px"><div class="mrow two"><span class="k"><b>연결된 로그인</b><span>010-••••-5678 · 나에게만 보여요</span></span></div></div></section>'
  +'<div class="mcard"><button class="mrow" type="button"><span class="k"><b>로그아웃</b></span><span class="chev">›</span></button></div><div class="dzone"><button class="tlink" type="button">계정 삭제</button></div></div>'+tabs("더보기");}
-function badgeSheet(){var o='';[["swap","badge-1 가로 화살표 둘(⇄) · 9×9"],["cyc","badge-2 도는 화살표 둘(⟲⟳) · 9×9"]].forEach(function(b){o+='<figure style="margin:0;text-align:center"><span class="badge" style="position:static;display:inline-grid;transform:scale(4);margin:60px 60px 70px">'+ico(b[0],21)+'</span><figcaption style="font-size:13px;color:#4A4F57">'+b[1]+'</figcaption></figure>';});return o;}
-grp("배지 아이콘 후보 둘 (얼굴 배지, 36 원 안)","얼굴을 \"바꾼다\"가 읽히는지 본다. 배지 크기 36 · 위치(오른쪽 −6, 아래 −2)는 안 A 그대로.");
-SH.push('<section class="shot wide" style="width:auto"><h2>badge-zoom · 배지 4배 확대</h2><div id="badge-zoom" style="display:flex;gap:40px;background:var(--paper);padding:8px 40px;border-radius:8px;width:max-content">'+badgeSheet()+'</div></section>');
-shot("badge-1","후보 1 ⇄ 가로 화살표 둘 (추천) · 390","오른쪽으로 가는 화살표와 왼쪽으로 가는 화살표. 서로 바꾼다(교환)로 읽힌다. 돌아가는 모양이 아니라 새로고침·되돌리기로 읽히지 않는다.",vA("","swap"));
-shot("badge-2","후보 2 ⟲⟳ 도는 화살표 둘 · 390","두 화살표가 도는 모양. 흔한 바꾸기·갱신 그림이지만 새로고침으로 읽힐 수 있다.",vA("","cyc"));
-grp("고른 안 A (배지 = 후보 1 추천) · 상태 넷","얼굴은 그림(바꾸기 배지)을 누른다. 닉네임은 칸에 새 이름을 적고 \"닉네임 바꾸기\"를 누른다. 닉네임 버튼은 칸 글자를 고쳤을 때만 보인다.");
+function badgeSheet(){return '<figure style="margin:0;text-align:center"><span class="badge" style="position:static;display:inline-grid;transform:scale(4);margin:60px 60px 70px">'+ico("swap",21)+'</span><figcaption style="font-size:13px;color:#4A4F57">확정 ⇄ · 8×8 격자, 칸 3px, 24×24, 원 36 그대로</figcaption></figure>';}
+grp("확정한 배지 (대표 12-17: 1번, 원 크기 유지, 안 화살표 8×8)","원 36·위치(오른쪽 −6, 아래 −2)는 그대로. 안 그림만 8×8 격자(칸 3px)로 다시 그렸다.");
+SH.push('<section class="shot wide" style="width:auto"><h2>badge-final · 배지 4배 확대</h2><div id="badge-final" style="display:flex;background:var(--paper);padding:8px 40px;border-radius:8px;width:max-content">'+badgeSheet()+'</div></section>');
+grp("고른 안 A (배지 = ⇄ 확정) · 상태 넷","얼굴은 그림(바꾸기 배지)을 누른다. 닉네임은 칸에 새 이름을 적고 \"닉네임 바꾸기\"를 누른다. 닉네임 버튼은 칸 글자를 고쳤을 때만 보인다.");
 var PS=[["","둘 다 변경권 있음","닉네임 버튼은 칸이 지금 이름과 같으면 DOM에 없다. 얼굴 그림 전체가 누르는 곳(132)."],["edit","닉네임 편집 중 · 겹침 오류 + 제안 칩","칸을 고치면 버튼이 나타난다. 칩은 칸에 채우기만 한다."],["face-used","얼굴 변경권 다 씀","배지 없음, 단추 아님."],["nick-used","닉네임 변경권 다 씀","칸 없음, 값 + 이미 바꿨어요."]];
 PS.forEach(function(st){var sfx=st[0]===""?"":"-"+st[0];shot("pick-390"+sfx,st[1]+" · 390",st[2],vA(st[0]));});
 PS.forEach(function(st){var sfx=st[0]===""?"":"-"+st[0];shot("pick-1280"+sfx,st[1]+" · 1280","칸 480 가운데, 칸 밖은 테마색(system.md 10-1).",vA(st[0]),true);});

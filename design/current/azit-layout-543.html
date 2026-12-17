@@ -287,6 +287,28 @@ svg{display:block}
 .kr b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .km{display:block;font-size:14px;color:var(--sub)}
 .kic{flex:none;display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;background:#E5F0E8;color:#1E4D36}
+
+/* 내 아지트: 아직 못 받은 기념품 가림 3안 (그림 정체를 그리지 않는다) */
+.hk{position:relative;flex:none;width:56px;height:56px;border-radius:10px;border:2px solid var(--ink);overflow:hidden;display:block}
+.hk i{position:absolute;display:block}
+.hk1{background:#241C3D;background-image:radial-gradient(circle at 50% 50%,rgba(255,243,194,.18),rgba(0,0,0,0) 70%)}
+.hk1 .st{left:7px;top:7px;width:38px;height:38px;border:2px dashed #FFF3C2;border-radius:50%;transform:rotate(-12deg)}
+.hk1 .q{left:0;top:0;width:100%;height:100%;display:grid;place-items:center;font:700 32px/1 var(--f-body);color:#FFF3C2}
+.hk2{background:#D9B98A}
+.hk2 .v{left:23px;top:0;width:10px;height:100%;background:#D7263D;border-left:2px solid var(--ink);border-right:2px solid var(--ink)}
+.hk2 .h{left:0;top:23px;width:100%;height:10px;background:#D7263D;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.hk2 .b1,.hk2 .b2{top:12px;width:12px;height:12px;background:#D7263D;border:2px solid var(--ink);border-radius:50% 50% 0 50%}
+.hk2 .b1{left:12px;transform:rotate(-20deg)}
+.hk2 .b2{left:30px;transform:scaleX(-1) rotate(-20deg)}
+.hk2 .k{left:21px;top:21px;width:14px;height:14px;background:#D7263D;border:2px solid var(--ink);border-radius:50%}
+.hk3{background:#F3E9D2;overflow:visible}
+.hk3 .fl{left:0;top:0;width:100%;height:100%;border-radius:8px;background:linear-gradient(to bottom right,transparent 49%,var(--ink) 49%,var(--ink) 53%,transparent 53%) 0 0/50% 60% no-repeat,linear-gradient(to bottom left,transparent 49%,var(--ink) 49%,var(--ink) 53%,transparent 53%) 100% 0/50% 60% no-repeat}
+.hk3 .pm{left:14px;top:16px;width:34px;height:34px;border:2px solid var(--ink);border-radius:50%;background:rgba(243,233,210,.9);display:grid;place-items:center;font:700 13px/1 var(--f-body);color:var(--ink);transform:rotate(-14deg)}
+.hk3 .wv{left:-2px;top:31px;width:26px;height:10px;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);transform:rotate(-14deg);opacity:.0}
+.hk3 .sp{width:7px;height:7px;background:#F5C842;border:1.5px solid var(--ink);transform:rotate(45deg);animation:tw 2.4s ease-in-out infinite}
+.hk3 .sp.a{left:-7px;top:-7px}.hk3 .sp.b{right:-7px;top:10px;animation-delay:.8s}.hk3 .sp.c{left:30px;bottom:-7px;animation-delay:1.6s}
+@keyframes tw{0%,100%{opacity:.25;transform:rotate(45deg) scale(.7)}50%{opacity:1;transform:rotate(45deg) scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.hk3 .sp{animation:none;opacity:1}}
 .kic.soon svg{filter:blur(2.5px);opacity:.75}
 .kc.soon,.kr.soon{background:var(--paper)}
 .bubble.mid{left:50%;margin-left:-130px;width:260px;top:48px}
@@ -531,9 +553,10 @@ function NOW(){
   var s=S[0];
   return head("다람의 아지트")+'<div class="xroom">'+room({y:22,h:340,w:390,keep:"tree"})+'</div><span class="xlab">함께한 시즌</span><div class="xlist"><a class="card" href="#" style="display:flex;flex-direction:column;justify-content:center;min-height:64px;padding:8px 14px;color:var(--ink);text-decoration:none"><b style="font:var(--t-title)">'+s.t+'</b><span style="font:var(--t-meta);color:var(--meta)">'+s.d+'</span></a></div>'+tabs("");
 }
-function MINE(w,n){
+function MINE(w,v){
   var kk=function(sp0,blur){return '<span class="kk" style="background:#E5F0E8'+(blur?';filter:blur(1.5px)':'')+'" aria-hidden="true"><svg data-sprite="tree" data-px="2" aria-hidden="true" focusable="false"></svg></span>';};
-  var soon='<div class="sc card" style="padding-bottom:12px"><span class="top">'+kk(0,true)+'<span class="tt"><b>2026 크리스마스 트리</b><span class="m">12월 25일에 열린 뒤 받아요</span></span></span></div>';
+  var HK={1:'<span class="hk hk1" aria-hidden="true"><i class="st"></i><i class="q">?</i></span>',2:'<span class="hk hk2" aria-hidden="true"><i class="v"></i><i class="h"></i><i class="b1"></i><i class="b2"></i><i class="k"></i></span>',3:'<span class="hk hk3" aria-hidden="true"><i class="fl"></i><i class="pm">12.25</i><i class="sp a"></i><i class="sp b"></i><i class="sp c"></i></span>'};
+  var soon='<div class="sc card" style="padding-bottom:12px"><span class="top">'+HK[v||3]+'<span class="tt"><b>2026 크리스마스 트리</b><span class="m">12월 25일에 열린 뒤 받아요</span></span></span></div>';
   var got='<div class="sc card" style="padding-bottom:12px"><span class="top">'+kk(0,false)+'<span class="tt"><b>2025 크리스마스 트리</b><span class="m">2025년 12월 25일에 열렸어요</span></span></span></div>';
   return tabhead("아지트")+'<div class="xroom">'+room({y:20,h:380,w:w,keep:"tree",label:"내 아지트 방. 책장과 트리가 놓여 있다."})+'</div><span class="xlab" id="mk">기념품</span><div class="xlist" role="list" aria-labelledby="mk">'+soon+got+'</div>'+tabs("home");
 }
@@ -549,7 +572,9 @@ out+=frame("azit-a-390","(가) 첫 화면 · 남의 아지트 · 시즌 1개 (�
 out+=frame("azit-pick-many-390","(가) 첫 화면 · 시즌 4개 · 스크롤 전",CAP.m4,390,A_first(390,4,false));
 out+=frame("azit-pick-many-390-scrolled","(가) 첫 화면 · 시즌 4개 · 목록만 끝까지 스크롤한 뒤",CAP.m4s,390,A_first(390,4,true));
 out+=frame("azit-pick-season-390","(가) 시즌 안 · 꽉 찬 띠",CAP.se,390,A_season(390),true);
-out+=frame("azit-pick-mine-390","(가) 내 아지트(#489) 같은 판",'방 380(시즌 1개 화면과 같은 크기) + 같은 카드 부품. 목록이 시즌이 아니라 기념품이다(곧 올 것은 그림만 흐림). 누를 곳 없음(12/25).',390,MINE(390),false);
+out+=frame("mine-hide-1","내 아지트 · 가림 1 어두운 그림자 + 물음표 도장",'내 아지트(#489) 곧 올 기념품 가림. 방 380 + 같은 카드 부품. 누를 곳 없음(12/25). 문장 "12월 25일에 열린 뒤 받아요" 그대로. 칸 전체가 어두운 밤색, 물음표 도장 하나. 모양 정보가 없다.',390,MINE(390,1),false);
+out+=frame("mine-hide-2","내 아지트 · 가림 2 포장지·리본 상자",'내 아지트(#489) 곧 올 기념품 가림. 방 380 + 같은 카드 부품. 누를 곳 없음(12/25). 문장 "12월 25일에 열린 뒤 받아요" 그대로. 포장지와 붉은 리본으로 싼 상자. 안은 모른다.',390,MINE(390,2),false);
+out+=frame("mine-hide-3","내 아지트 · 가림 3 소인 찍힌 봉투 + 반짝임 (추천)",'내 아지트(#489) 곧 올 기념품 가림. 방 380 + 같은 카드 부품. 누를 곳 없음(12/25). 문장 "12월 25일에 열린 뒤 받아요" 그대로. 봉투 겉에 12.25 소인, 가장자리에 반짝임 셋(움직임 줄이기에서는 멈춤).',390,MINE(390,3),false);
 out+=frame("azit-pick-1280","(가) 첫 화면 · 1280 · 시즌 1개",'칸 480 한 칸(system.md 10-1).',1280,A_first(480,1));
 out+=frame("azit-pick-many-1280","(가) 첫 화면 · 1280 · 시즌 5개 · 스크롤 전",'칸 480. 390과 같은 방식: 방·머리·탭은 고정, 목록만 스크롤.',1280,A_first(480,5,false));
 out+=frame("azit-pick-season-1280","(가) 시즌 안 · 1280",'칸 480. 띠는 칸 폭을 꽉 채운다.',1280,A_season(480),true);
