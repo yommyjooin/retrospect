@@ -40,4 +40,6 @@
 - **5차 반려 고침**: test-designer 회귀 테스트 둘(626b5a7, 앞 코드에서 about:blank·/diary로 실패 확인). frontend-dev(ea360c1): 마당 `openManage`·`SoloNote` 링크가 `goto(관리, { state: { manageFromYard: true } })`. 관리는 `page.state.manageFromYard`일 때만 `history.back()`, 아니면 goto. `from` 판단 지움. 닫기 뒤 앞으로 가기에서 닫힌 시즌 관리가 다시 열리는 것은 받음(PM 판단: 관리는 닫힌 시즌을 다룬다). e2e 1026 통과, 0 실패. 불안정 테스트는 #565.
 - **QA 6차(0e7ed45): 반려(테스트만).** 5차 사유 풀림(고침 앞 2 실패), `manageFromYard`가 새로 고침·다른 길에 남지 않음(SvelteKit 563·3593줄), e2e 1026 통과 0 실패. 사유: SoloNote 링크에서 표시를 빼도(M2) 707개 통과. 다이어리 → 혼자 시즌 마당 → 질문 시트 [함께한 사람] "시즌 관리 열기" → 관리 ← 뒤 마당 ←가 "시즌 목록으로"가 되는 것을 잡는 테스트가 없다. 고칠 것: test-designer — diary 가짜에 혼자 시즌 주인 마당(`GET /invites/{code}` 404, `visibility: "private"`)과 그 테스트. frontend-dev 할 일 없음. 후속 권고: SoloNote로 연 관리 ← 뒤 질문 시트가 다시 열린 채 보임(브라우저 뒤로와 같음, planner 판단).
 - **6차 반려 고침(12-18)**: test-designer가 혼자 시즌 [함께한 사람] "시즌 관리 열기" → 관리 ←·브라우저 뒤로 → 마당 ← 테스트 둘을 더했다. diary 가짜는 `solo`+`owned` 시드만 넓혔다(`GET /invites` 404, `visibility: "private"`). HEAD 통과. SoloNote 표시를 뺀 변형에서 관리 ← 테스트가 실패한다. diary/·flow-04/ 426 통과. 혼자 시즌에는 "시즌 닫기"가 없어(flows 10) 닫기 경우는 없다.
-- **다음 시작점**: QA 7차(5ebd3aa..) 결과를 보탠다. 통과면 `passes: true`, PR #559 ready.
+- **QA 7차(7d1d34e): 통과.** SoloNote 표시를 뺀 변형에서 관리 ← 테스트 실패, `history.go` 자리를 어긋낸 변형에서 둘 다 실패. 가짜는 기존 시드 응답 그대로, 계약과 맞음. check·lint·vitest 941, e2e diary/·flow-02/·flow-04/·azit-visit/ 637 통과. features.json diary·azit-visit #544 단계 `passes: true`.
+- **남은 일**: 후속 #556(QA 권고 모음), #565(불안정 테스트). planner 판단: SoloNote로 연 관리에서 ← 뒤 질문 시트가 다시 열린 채 보임(#556에 적음).
+- **다음 시작점**: PR #559 ready → CI → 대표 머지 승인.
