@@ -2,8 +2,7 @@
 
 계약: docs/architecture/contracts/comments.md `POST` 11단계(#481 Q7-481b A, 12-17).
 
-- 한 계정이 지난 60초 창에 만든 한마디를 세는 문장(`user_id = $1 AND created_at > $2 AND
-  created_at <= $3`)은 `(user_id, answer_id)` 인덱스로는 그 계정의 모든 행을 읽는다(3만 행에서
+- 한 계정이 지난 60초 창에 만든 한마디를 세는 문장(`user_id = $1 AND created_at > $2`)은 `(user_id, answer_id)` 인덱스로는 그 계정의 모든 행을 읽는다(3만 행에서
   버퍼 388, 1.3ms). `(user_id, created_at)`는 창 안의 행만 읽는다(Index Only Scan, 버퍼 4).
 - `ix_comments_user_id_answer_id`는 지운다: 답별 개수 세기가 없어졌고, 계정을 지울 때의 CASCADE는
   새 인덱스의 앞 열 `user_id`가 받친다.

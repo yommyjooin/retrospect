@@ -51,11 +51,13 @@ from app.features.comments import rules
 from app.features.seasons import is_revealed
 
 _COMMENT_BODY_MAX: Final = 200
-# 요청 수 제한(Q7-481b A, 12-17): 한 계정이 직전 60초 창 `(now - 60초, now]`에 만든
+# 요청 수 제한(Q7-481b A, 12-17): 한 계정이 `now - 60초` 뒤의 창 `(now - 60초, ∞)`에 만든
 # 한마디(어느 답이든,
 # 숨긴 것 포함, 지금 있는 행만)가 이미 10개면 거절한다. 개수 상한은 없다.
 _RATE_LIMIT: Final = 10
 _RATE_WINDOW: Final = timedelta(seconds=60)
+# 위 경계는 없다: `now`는 `RETC`를 잡기 전에 읽은 값이라, 시계를 먼저 읽고 잠금을 늦게 잡은 요청이
+# 나중 시계 요청이 커밋한 행을 놓치면 창이 11개가 된다(db-reviewer #481).
 
 
 @dataclass(frozen=True)
@@ -296,7 +298,6 @@ async def create_comment(
         .where(
             Comment.user_id == viewer_id,
             Comment.created_at > now - _RATE_WINDOW,
-            Comment.created_at <= now,
         )
         .subquery("w")
     )
