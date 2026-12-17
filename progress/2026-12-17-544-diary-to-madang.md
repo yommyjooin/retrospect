@@ -33,4 +33,5 @@
   - 검사: check·lint 통과, vitest 940, e2e chromium-390(diary·azit-visit·azit-hanmadi·azit-tab·flow-02·flow-04·writer-inert) 778 통과·4 건너뜀.
   - 알려진 한계: 마당 A → 다른 마당 B → 뒤로 A의 시트 기록에 서면 A의 ←가 "시즌 목록으로". 분기표 밖의 드문 경우.
 - **QA 3차(325d35c, 2차분): 반려.** 사유: 마당 안에서 "내 답 보기"·고치기를 열면 `keepState`의 shallow `goto`가 `afterNavigate`를 부르고, `page.state`에 `yardFrom`이 없어 `entry.ts`가 연 곳 기억을 지운다. 그 뒤 ←가 시즌 탭으로 간다(명세: 들어온 곳). 인수 테스트는 시트(`pushState`)만 열고 닫아 이 경로를 놓쳤다. 고칠 것: test-designer — 내 답 보기 열고 닫은 뒤 ← 테스트 둘(다이어리, 남의 아지트). frontend-dev — `afterNavigate`에서 shallow 건너뛰기, `entry.test.ts`에 shallow 경우. 권고(같이 함): 로그아웃 때 스냅숏·`entry` 비우기, `...page.state` 펼침의 `yardFrom`, 알려진 한계 문서화. 검사 명령은 모두 통과(e2e 1004).
-- **다음 시작점**: 위 고칠 것 → QA 다시. 통과면 PR #559를 ready로.
+- **반려 고침**: test-designer가 내 답 읽기·고치기·넘겨보기 뒤 ← 테스트 9개를 더했다(bf3a740, HEAD에서 7개 실패 확인). frontend-dev(ee16079): `afterNavigate`의 `shallow`(SvelteKit 3.5.0 공개 타입 `NavigationBase.shallow`)를 `noteYardNavigation`에 넘겨 shallow면 기억을 바꾸지 않는다. `...page.state` 펼침은 모두 shallow라 기록 자리가 어긋나지 않는다. 로그아웃·로그인 때 `resetYardEntry`·`dropSnapshot`. 알려진 한계는 `frontend.md`에 적었다. vitest 941, e2e 960 통과. PM: features.json diary·azit-visit에 단계 한 줄씩(`passes: false`), AGENTS.md web 줄.
+- **다음 시작점**: QA 4차(90c89e7..) 결과를 보탠다. 통과면 `passes: true`, PR #559 ready.
