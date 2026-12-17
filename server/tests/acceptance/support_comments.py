@@ -27,13 +27,16 @@ from tests.acceptance.support_web import WebApi
 
 __all__ = [
     "COMMENT_ITEM_KEYS",
-    "LIMIT",
     "MAX_BODY",
     "ONE_US",
+    "RATE",
+    "SPACING",
+    "WINDOW",
     "CommentApi",
     "CommentWorld",
     "as_comment_api",
     "assert_comment_item",
+    "assert_too_many",
     "build_comment_world",
     "clear_comments_sync",
     "comment_count",
@@ -41,13 +44,20 @@ __all__ = [
     "comment_rows_sync",
     "fetch_sync",
     "marker",
+    "retry_after",
     "run_sync",
     "set_column",
 ]
 
 ONE_US = timedelta(microseconds=1)
 MAX_BODY = 200
-LIMIT = 20
+# 계약 `POST` 11단계(12-17 Q7-481b A): 한 계정이 창 `(now - 60초, now]` 안에
+# 10개를 만들었으면 `429`.
+RATE = 10
+WINDOW = timedelta(seconds=60)
+# 이 간격으로 쓰면 어느 창에도 9개까지만 든다(60 / 7 < 9). 요청 수 제한과 상관없는 테스트가
+# 한마디를 많이 쓸 때 쓴다.
+SPACING = timedelta(seconds=7)
 
 # 계약 "한마디 (`CommentItem`)": 키는 정확히 이것뿐이다.
 COMMENT_ITEM_KEYS = frozenset(
@@ -64,6 +74,30 @@ COMMENT_ITEM_KEYS = frozenset(
 )
 
 _NO_BODY = object()
+
+
+def retry_after(created: list[datetime], now: datetime) -> int | None:
+    """모형. 이 계정이 만든(지금 남아 있는) 한마디의 `created_at` 목록으로 정한 판정.
+
+    수락이면 `None`, 아니면 `Retry-After`(창 안 가장 이른 `created_at` + 60초까지 남은 초를
+    올림, 1 이상). 창은 `(now - 60초, now]`.
+    """
+    inside = [t for t in created if now - WINDOW < t <= now]
+    if len(inside) < RATE:
+        return None
+    left_us = (min(inside) + WINDOW - now) // ONE_US
+    return max(1, -(-left_us // 1_000_000))
+
+
+def assert_too_many(r: httpx.Response, seconds: int | None = None) -> None:
+    """`429 {"error": "too_many_requests"}`와 `Retry-After`(정수 초, 1 이상)."""
+    assert r.status_code == 429, (r.status_code, r.text)
+    assert r.json() == {"error": "too_many_requests"}, r.text
+    value = r.headers.get("retry-after")
+    assert value is not None, "429에는 Retry-After 헤더가 있어야 한다"
+    assert value.isdigit() and int(value) >= 1, value
+    if seconds is not None:
+        assert int(value) == seconds, (value, seconds)
 
 
 def assert_comment_item(item: object) -> dict[str, Any]:
@@ -169,6 +203,11 @@ class CommentApi(WebApi):
         r = self.post_comment(p.token, answer_id, {"body": body})
         assert r.status_code == 201, r.text
         return assert_comment_item(r.json())
+
+    def write_spaced(self, p: Person, answer_id: str, body: str) -> dict[str, Any]:
+        """시계를 `SPACING`만큼 옮긴 뒤 `write`. 요청 수 제한에 걸리지 않게 많이 쓸 때 쓴다."""
+        self.clock.advance(SPACING)
+        return self.write(p, answer_id, body)
 
     def hide(self, owner: Person, comment_id: str, value: bool) -> dict[str, Any]:
         """`PATCH` 200을 확인하고 바뀐 뒤의 `CommentItem`을 돌려준다."""

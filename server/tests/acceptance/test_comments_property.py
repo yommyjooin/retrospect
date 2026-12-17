@@ -12,6 +12,7 @@
    - 남의 한마디 지우기·답 주인이 아닌 계정의 숨기기는 `404`이고 바뀌는 것이 없다.
    - 답 주인도 자기 답에 쓴다(12-17). 그 한마디는 숨길 수 없고(`PATCH` `404`) 답 주인에게
      `is_hidden: false`다.
+   - 한 계정이 60초 창 안에 10개를 만들었으면 `429`(Q7-481b A). 모형은 `retry_after`.
 
 상태는 계약에 있는 열(`seasons.deleted_at`, `seasons.visibility`, `seasons.roster_fixed_at`,
 `answers.is_private`, `questions.state`)과 표 `comments`를 SQL로 바꿔 만든다.
@@ -37,11 +38,13 @@ from tests.acceptance.support_comments import (
     CommentWorld,
     as_comment_api,
     assert_comment_item,
+    assert_too_many,
     build_comment_world,
     clear_comments_sync,
     comment_rows_sync,
     fetch_sync,
     marker,
+    retry_after,
     run_sync,
 )
 from tests.acceptance.support_web import WebApi
@@ -78,8 +81,8 @@ def expected(
         return 403, "not_participant"
     if not revealed:
         return 409, "not_revealed"
-    if method == "POST" and solo:
-        return 409, "solo_season"
+    # 12-17 대표 Q7-481c B: 혼자 시즌 단계(전의 `409 solo_season`)는 없다.
+    # `solo`는 판정에 들지 않는다.
     can_open = q_state == "visible" and (viewer == "answer_owner" or not private)
     if not can_open:
         return 404, "not_found"
@@ -128,6 +131,42 @@ def test_get_and_post_always_follow_the_check_order(capi: CommentApi, database_u
         payload=st.sampled_from(["ok", "broken", "empty"]),
     )
     @SETTINGS
+    @example(
+        method="POST",
+        viewer="answer_owner",
+        deleted=False,
+        solo=True,
+        private=False,
+        q_state="visible",
+        when="after",
+        fixed=False,
+        hidden=False,
+        payload="ok",
+    )
+    @example(
+        method="POST",
+        viewer="participant",
+        deleted=False,
+        solo=True,
+        private=False,
+        q_state="visible",
+        when="after",
+        fixed=False,
+        hidden=True,
+        payload="ok",
+    )
+    @example(
+        method="POST",
+        viewer="season_owner",
+        deleted=False,
+        solo=True,
+        private=False,
+        q_state="visible",
+        when="1us-before",
+        fixed=False,
+        hidden=False,
+        payload="broken",
+    )
     @example(
         method="POST",
         viewer="answer_owner",
@@ -286,7 +325,7 @@ OPS = st.lists(
         st.tuples(st.just("hide_other"), st.integers(0, 30), st.booleans()),
     ),
     min_size=1,
-    max_size=14,
+    max_size=24,
 )
 
 
@@ -301,6 +340,8 @@ def test_any_sequence_of_writes_hides_and_deletes_gives_each_viewer_the_right_li
     people = {"a": w.a, "b": w.b, "c": w.c, "owner": w.owner}
 
     @given(ops=OPS)
+    @example(ops=[("write", "b", False)] * 11 + [("delete", 3, False), ("write", "b", True)])
+    @example(ops=[("write", "a", False)] * 10 + [("hide", 0, True), ("write", "a", False)])
     @settings(
         max_examples=40,
         deadline=None,
@@ -314,6 +355,12 @@ def test_any_sequence_of_writes_hides_and_deletes_gives_each_viewer_the_right_li
             if flag:  # 같은 시각을 만들려고 시계를 가끔만 움직인다
                 capi.clock.advance(timedelta(microseconds=1))
             if op == "write":
+                now = capi.clock()
+                late = retry_after([m.created_at for m in models if m.author == arg], now)
+                if late is not None:
+                    r = capi.post_comment(people[arg].token, w.a1, {"body": "넘침"})
+                    assert_too_many(r, late)
+                    continue
                 item = capi.write(people[arg], w.a1, f"{arg}-{len(models)}")
                 models.append(Model(item["id"], arg, instant(item["created_at"]), False))
                 continue

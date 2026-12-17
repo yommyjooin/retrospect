@@ -22,8 +22,8 @@ import pytest
 from tests.acceptance.support import phone_leak_forms, tables_renamed
 from tests.acceptance.support_answers import assert_error, assert_unauthorized
 from tests.acceptance.support_comments import (
-    LIMIT,
     MAX_BODY,
+    RATE,
     CommentApi,
     CommentWorld,
     as_comment_api,
@@ -200,9 +200,10 @@ def test_no_comment_body_or_phone_number_reaches_errors_or_logs(
             capi.delete_comment(w.c.token, made["id"]),
             capi.delete_comment(w.b.token, made["id"]),
         ]
-        for i in range(LIMIT):
+        for i in range(RATE):
             capi.write(w.c, w.answers["b1"], f"채움 {i}")
         responses.append(capi.post_comment(w.c.token, w.answers["b1"], {"body": own_secret}))
+    assert responses[-1].status_code == 429, responses[-1].text
     errors = [r for r in responses if r.status_code >= 400]
     assert len(errors) >= 6
     for r in errors:
@@ -265,13 +266,13 @@ def test_get_takes_the_same_small_number_of_queries_whatever_the_comment_count(
     assert empty <= cap, (empty, cap)
     first = capi.write(w.b, w.a1, "첫")
     one = {p.nickname: _get_queries(capi, p.token, w.a1) for p in (w.owner, w.a, w.b)}
-    for i in range(LIMIT - 1):
-        capi.write(w.b, w.a1, f"비 {i}")
-    for i in range(LIMIT):
-        capi.write(w.c, w.a1, f"씨 {i}")
+    for i in range(19):
+        capi.write_spaced(w.b, w.a1, f"비 {i}")
+    for i in range(20):
+        capi.write_spaced(w.c, w.a1, f"씨 {i}")
     capi.hide(w.a, first["id"], True)
     many = {p.nickname: _get_queries(capi, p.token, w.a1) for p in (w.owner, w.a, w.b)}
-    assert len(capi.comments_ok(w.a, w.a1)) == 2 * LIMIT
+    assert len(capi.comments_ok(w.a, w.a1)) == 40
     for name in one:
         assert one[name] <= cap, (name, one[name], cap)
         assert many[name] == one[name], (name, one[name], many[name])

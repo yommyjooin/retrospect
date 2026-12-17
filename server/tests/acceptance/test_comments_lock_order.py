@@ -155,9 +155,29 @@ async def test_a_post_waiting_while_the_target_question_is_archived_is_404(
     assert await comment_count(auth_db) == 0
 
 
-async def test_a_post_waiting_while_the_season_becomes_solo_is_409_solo_season(
+async def test_a_post_waiting_while_the_season_is_deleted_is_404(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
+    w.open()
+    r = await post_while_season_locked(
+        auth_db,
+        w.season_id,
+        [
+            (
+                "UPDATE seasons SET deleted_at = :t WHERE id = :s",
+                {"t": w.reveal, "s": uuid.UUID(w.season_id)},
+            )
+        ],
+        lambda: capi.post_comment(w.b.token, w.a1, {"body": "겹친 한마디"}),
+    )
+    assert_error(r, 404, "not_found")
+    assert await comment_count(auth_db) == 0
+
+
+async def test_a_post_waiting_while_the_season_becomes_private_is_still_201(
+    capi: CommentApi, w: CommentWorld, auth_db: Any
+) -> None:
+    """12-17 대표 Q7-481c B: 열람 범위는 `POST` 판정에 들지 않는다(전의 `409 solo_season`)."""
     w.open()
     r = await post_while_season_locked(
         auth_db,
@@ -170,8 +190,8 @@ async def test_a_post_waiting_while_the_season_becomes_solo_is_409_solo_season(
         ],
         lambda: capi.post_comment(w.b.token, w.a1, {"body": "겹친 한마디"}),
     )
-    assert_error(r, 409, "solo_season")
-    assert await comment_count(auth_db) == 0
+    assert r.status_code == 201, r.text
+    assert await comment_count(auth_db) == 1
 
 
 async def test_control_a_post_waiting_on_an_unchanged_season_is_201(

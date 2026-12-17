@@ -1,9 +1,10 @@
 """계약: `docs/architecture/contracts/comments.md`(#481) "용어"의 "볼 수 있는 계정은 그 답의
 시즌으로 판단한다", "실행 환경"의 공개 판정, `GET`·`POST` 검사 순서.
 
-시즌이 여럿일 때 판정(지운 시즌, 볼 수 있는 계정, 공개, 혼자 시즌)은 그 답의 시즌 행 하나로만
+시즌이 여럿일 때 판정(지운 시즌, 볼 수 있는 계정, 공개)은 그 답의 시즌 행 하나로만
 한다. 다른 시즌의 공개일·고정·열람 범위·주인·참여는 섞이지 않는다. 만든 순서(먼저 만든 시즌,
-나중 만든 시즌)를 바꿔도 같다.
+나중 만든 시즌)를 바꿔도 같다. 12-17 대표 Q7-481c B: 혼자 시즌 단계(`409 solo_season`)는 없다.
+열람 범위는 `POST` 판정에 들지 않는다.
 
 성질: 시즌 셋의 속성(공개 여부, 고정, 열람 범위, 지운 시즌)을 무작위로 정해도, 응답 = 그 답의
 시즌 속성만으로 계산한 값.
@@ -212,16 +213,17 @@ async def test_an_owner_of_both_seasons_is_checked_per_season(
 
 
 @ORDERS
-async def test_a_solo_season_next_to_a_link_season_is_still_solo(
+async def test_a_private_season_next_to_a_link_season_takes_comments_by_the_same_steps(
     capi: CommentApi, auth_db: Any, revealed_first: bool
 ) -> None:
     link, solo = two_seasons(capi, revealed_first=revealed_first)
     capi.clock.set(solo.reveal + HOUR)
     await set_column(auth_db, "seasons", "visibility", solo.id, "private")
-    assert_error(capi.post_comment(solo.b.token, solo.a1, {"body": "x"}), 409, "solo_season")
-    assert_error(capi.post_comment(solo.a.token, solo.a1, {"body": "x"}), 409, "solo_season")
+    assert capi.write(solo.b, solo.a1, "남의 답")["is_hidden"] is None
+    assert capi.write(solo.a, solo.a1, "내 답")["is_hidden"] is False
+    assert_error(capi.post_comment(link.b.token, solo.a1, {"body": "x"}), 403, "not_participant")
     capi.write(link.b, link.a1, "링크 시즌은 된다")
-    assert await comment_count(auth_db) == 1
+    assert await comment_count(auth_db) == 3
 
 
 @ORDERS
@@ -232,23 +234,31 @@ async def test_a_link_season_next_to_a_solo_season_is_still_a_link_season(
     capi.clock.set(link.reveal + HOUR)
     await set_column(auth_db, "seasons", "visibility", solo.id, "private")
     capi.write(link.b, link.a1, "링크 시즌")
-    # 12-17: 답 주인도 자기 답에 쓴다(혼자 시즌이 섞이면 `solo_season`이 된다).
+    # 12-17: 답 주인도 자기 답에 쓴다. 옆 시즌의 열람 범위는 섞이지 않는다.
     own = capi.write(link.a, link.a1, "내 답에")
     assert own["is_hidden"] is False
     assert await comment_count(auth_db) == 2
 
 
-def test_a_solo_season_owners_own_answer_is_solo_season_next_to_a_link_season(
+def test_a_solo_season_owner_comments_on_their_own_answer_next_to_a_link_season(
     capi: CommentApi,
 ) -> None:
     t = capi.clock()
     link = make_season(capi, t + timedelta(days=1))
     owner = capi.person(f"혼{secrets.token_hex(3)}")
-    season = capi.new_season(owner, ["혼자"], reveal_at=t + timedelta(days=1), visibility="private")
+    season = capi.new_season(owner, ["혼자"], reveal_at=t + timedelta(days=3), visibility="private")
     mine = capi.answer(owner, season["invite_code"], season["questions"][0]["id"], "혼자 답")
     capi.clock.set(t + timedelta(days=1, hours=1))
-    assert_error(capi.post_comment(owner.token, mine["id"], {"body": "x"}), 409, "solo_season")
+    # 옆 링크 시즌은 공개됐지만 혼자 시즌은 공개 전: 그 답의 시즌으로 판정한다.
+    assert_error(capi.post_comment(owner.token, mine["id"], {"body": "x"}), 409, "not_revealed")
     capi.write(link.b, link.a1, "링크")
+    assert_error(capi.post_comment(owner.token, link.a1, {"body": "x"}), 403, "not_participant")
+    capi.clock.set(t + timedelta(days=3))
+    item = capi.write(owner, mine["id"], "혼자 시즌 내 답에")
+    assert item["is_hidden"] is False
+    assert item["is_mine"] is True
+    assert [i["id"] for i in capi.comments_ok(owner, mine["id"])] == [item["id"]]
+    assert_error(capi.post_comment(link.b.token, mine["id"], {"body": "x"}), 403, "not_participant")
 
 
 @ORDERS
@@ -284,8 +294,7 @@ def expected(
         return 403, "not_participant"
     if not revealed:
         return 409, "not_revealed"
-    if method == "POST" and solo:
-        return 409, "solo_season"
+    # 12-17 대표 Q7-481c B: 혼자 시즌 단계는 없다. `solo`는 판정에 들지 않는다.
     return (200, None) if method == "GET" else (201, None)
 
 

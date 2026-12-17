@@ -2,15 +2,18 @@
 "경계와 오류"의 글 길이·공개 경계·상한.
 
 - 검사 순서(앞에서 걸리면 뒤는 보지 않고 아무것도 저장하지 않는다): 인증 → `404 not_found` →
-  `403 not_participant` → `409 not_revealed` → `409 solo_season` →
+  `403 not_participant` → `409 not_revealed` →
   `404 not_found`(남의 나만 보는 답, 보관·지운 질문. 자기 답도 같다) → `409 nickname_required` →
-  `400 invalid_body` → `400 invalid_comment_body` → `409 comment_limit`.
+  `400 invalid_body` → `400 invalid_comment_body` → `429 too_many_requests`.
+- 12-17 대표 Q7-481c B: `409 solo_season`은 없다. 이 코드는 어느 응답에도 나오지 않는다.
+  혼자 시즌의 주인도 자기 답에 쓴다(`test_comments_solo_season.py`).
+- 12-17 대표 Q7-481b A: `409 comment_limit`은 없다. 개수 상한 대신 요청 수 제한
+  (`test_comments_rate_limit.py`).
 - 막지 않는 것: 닫힌 시즌, 지난 시즌, 마지막 보이는 답, 주인 없는 시즌, 공개 뒤 질문의 답.
 - 12-17 대표: `409 own_answer`는 없다. 자기 답(자기 나만 보는 답 포함, 보이는 질문)에도 쓴다.
 - 성공 `201`: `CommentItem`(`is_mine: true`, `is_hidden`은 남의 답 `null`·자기 답 `false`).
   저장은 앞뒤 공백을 뺀 `body`,
   `created_at = clock()`, `is_hidden = false`. 다른 키는 무시한다. 같은 글 두 번은 둘 다 저장.
-- 상한: 계정마다 답마다 20개(숨긴 것 포함, 자기 답에 쓴 것 포함, 지운 것은 세지 않음).
 """
 
 from __future__ import annotations
@@ -25,12 +28,13 @@ import pytest
 from tests.acceptance.support import instant
 from tests.acceptance.support_answers import AFTER, assert_error, json_bytes
 from tests.acceptance.support_comments import (
-    LIMIT,
     MAX_BODY,
     ONE_US,
+    RATE,
     CommentApi,
     CommentWorld,
     as_comment_api,
+    assert_too_many,
     build_comment_world,
     comment_count,
     comment_rows,
@@ -308,13 +312,14 @@ async def test_the_reveal_boundary_is_exactly_reveal_at(
     capi.write(w.b, w.a1, "정각")
 
 
-async def test_not_revealed_wins_over_solo_season_and_a_bad_body(
+async def test_not_revealed_wins_over_a_bad_body_whatever_the_visibility(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     await set_column(auth_db, "seasons", "visibility", w.season_id, "private")
     w.open(w.reveal - ONE_US)
     assert_error(capi.post_comment_raw(w.a.token, w.a1, b"{"), 409, "not_revealed")
     assert_error(capi.post_comment_raw(w.b.token, w.a1, b"{"), 409, "not_revealed")
+    await assert_nothing_saved(auth_db)
 
 
 async def test_a_fixed_season_takes_comments_before_reveal_at(
@@ -325,26 +330,21 @@ async def test_a_fixed_season_takes_comments_before_reveal_at(
     capi.write(w.b, w.a1, "고정된 시즌")
 
 
-async def test_a_solo_season_is_409_solo_season_for_own_and_others_and_private_answers(
+async def test_visibility_is_not_a_post_step_so_a_private_season_follows_the_same_steps(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
+    """5단계가 없어졌다(Q7-481c B). 이 상태(참여자가 있는 혼자 시즌)는 API로는 생기지 않는다
+    (seasons 계약 `others_answered`). 계약 열을 SQL로 바꿔, 열람 범위가 `POST` 판정에 들지 않는
+    것만 본다."""
     w.open()
     capi.set_private(w.c, w.answers["c1"], True)
     await set_column(auth_db, "seasons", "visibility", w.season_id, "private")
-    assert_error(capi.post_comment(w.b.token, w.a1, {"body": "x"}), 409, "solo_season")
-    assert_error(capi.post_comment(w.a.token, w.a1, {"body": "x"}), 409, "solo_season")
-    assert_error(capi.post_comment(w.b.token, w.answers["c1"], {"body": "x"}), 409, "solo_season")
-    assert_error(capi.post_comment_raw(w.owner.token, w.a1, b"{"), 409, "solo_season")
-    await assert_nothing_saved(auth_db)
-
-
-def test_the_solo_season_owner_cannot_comment_on_their_own_answer(capi: CommentApi) -> None:
-    owner = capi.person(f"혼자{uuid.uuid4().hex[:6]}")
-    reveal = capi.clock() + timedelta(days=2)
-    season = capi.new_season(owner, ["하나"], reveal_at=reveal, visibility="private")
-    mine = capi.answer(owner, season["invite_code"], season["questions"][0]["id"], "혼자 답")
-    capi.clock.set(reveal)
-    assert_error(capi.post_comment(owner.token, mine["id"], {"body": "x"}), 409, "solo_season")
+    assert capi.write(w.b, w.a1, "남의 답")["is_hidden"] is None
+    assert capi.write(w.a, w.a1, "내 답")["is_hidden"] is False
+    assert_error(capi.post_comment(w.b.token, w.answers["c1"], {"body": "x"}), 404, "not_found")
+    assert_error(capi.post_comment_raw(w.owner.token, w.a1, b"{"), 400, "invalid_body")
+    assert_error(capi.post_comment(w.stranger.token, w.a1, {"body": "x"}), 403, "not_participant")
+    assert len(await comment_rows(auth_db, w.a1)) == 2
 
 
 async def test_the_answer_owner_can_comment_on_their_own_answer(
@@ -442,16 +442,15 @@ async def test_own_answer_on_an_archived_or_deleted_question_is_404_before_a_bad
     await assert_nothing_saved(auth_db)
 
 
-async def test_comments_on_your_own_answer_count_toward_the_limit(
+async def test_comments_on_your_own_answer_count_toward_the_request_limit(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     w.open()
-    for i in range(LIMIT):
+    for i in range(RATE):
         capi.write(w.a, w.a1, f"내 답 {i}")
-    assert_error(capi.post_comment(w.a.token, w.a1, {"body": "넘침"}), 409, "comment_limit")
-    capi.write(w.b, w.a1, "다른 계정은 센다 밖")
-    capi.write(w.a, w.answers["a2"], "내 다른 답")
-    assert len(await comment_rows(auth_db, w.a1)) == LIMIT + 1
+    assert_too_many(capi.post_comment(w.a.token, w.answers["a2"], {"body": "내 다른 답"}), 60)
+    capi.write(w.b, w.a1, "다른 계정은 세지 않는다")
+    assert len(await comment_rows(auth_db, w.a1)) == RATE + 1
 
 
 async def test_anothers_private_answer_is_404_and_wins_over_a_bad_body(
@@ -506,12 +505,12 @@ async def test_a_private_answer_404_wins_over_nickname_required(
     assert_error(capi.post_comment(owner.token, a1, {"body": "x"}), 404, "not_found")
 
 
-async def test_invalid_body_wins_over_invalid_comment_body_and_the_limit(
+async def test_invalid_body_wins_over_invalid_comment_body_and_too_many_requests(
     capi: CommentApi, w: CommentWorld, auth_db: Any
 ) -> None:
     w.open()
-    for i in range(LIMIT):
-        capi.write(w.b, w.a1, f"채우기 {i}")
+    for i in range(RATE):
+        capi.write(w.b, w.a1 if i % 2 else w.answers["c1"], f"채우기 {i}")
     assert_error(capi.post_comment_raw(w.b.token, w.a1, b"[]"), 400, "invalid_body")
     assert_error(capi.post_comment(w.b.token, w.a1, {"body": ""}), 400, "invalid_comment_body")
     assert_error(
@@ -519,55 +518,8 @@ async def test_invalid_body_wins_over_invalid_comment_body_and_the_limit(
         400,
         "invalid_comment_body",
     )
-    assert_error(capi.post_comment(w.b.token, w.a1, {"body": "ok"}), 409, "comment_limit")
-    assert await comment_count(auth_db) == LIMIT
-
-
-# ================================================================ 상한
-
-
-async def test_the_20th_comment_is_accepted_and_the_21st_is_409(
-    capi: CommentApi, w: CommentWorld, auth_db: Any
-) -> None:
-    w.open()
-    for i in range(LIMIT):
-        capi.write(w.b, w.a1, f"{i}번째")
-    r = capi.post_comment(w.b.token, w.a1, {"body": "21번째"})
-    assert_error(r, 409, "comment_limit")
-    assert "21번째" not in r.text
-    assert len(await comment_rows(auth_db, w.a1)) == LIMIT
-
-
-async def test_deleting_one_at_the_limit_lets_one_more_in(
-    capi: CommentApi, w: CommentWorld, auth_db: Any
-) -> None:
-    w.open()
-    made = [capi.write(w.b, w.a1, f"{i}") for i in range(LIMIT)]
-    assert_error(capi.post_comment(w.b.token, w.a1, {"body": "넘침"}), 409, "comment_limit")
-    r = capi.delete_comment(w.b.token, made[7]["id"])
-    assert r.status_code == 204, r.text
-    capi.write(w.b, w.a1, "다시")
-    assert_error(capi.post_comment(w.b.token, w.a1, {"body": "또 넘침"}), 409, "comment_limit")
-    assert len(await comment_rows(auth_db, w.a1)) == LIMIT
-
-
-def test_hidden_comments_count_toward_the_limit(capi: CommentApi, w: CommentWorld) -> None:
-    w.open()
-    made = [capi.write(w.b, w.a1, f"{i}") for i in range(LIMIT)]
-    for m in made[:5]:
-        capi.hide(w.a, m["id"], True)
-    assert_error(capi.post_comment(w.b.token, w.a1, {"body": "넘침"}), 409, "comment_limit")
-
-
-def test_the_limit_is_per_account_and_per_answer(capi: CommentApi, w: CommentWorld) -> None:
-    w.open()
-    for i in range(LIMIT):
-        capi.write(w.b, w.a1, f"{i}")
-    capi.write(w.c, w.a1, "다른 계정")
-    capi.write(w.owner, w.a1, "주인")
-    capi.write(w.b, w.answers["a2"], "다른 답")
-    capi.write(w.b, w.answers["c1"], "또 다른 답")
-    assert_error(capi.post_comment(w.b.token, w.a1, {"body": "넘침"}), 409, "comment_limit")
+    assert_too_many(capi.post_comment(w.b.token, w.a1, {"body": "ok"}), 60)
+    assert await comment_count(auth_db) == RATE
 
 
 # ================================================================ 막지 않는 것
