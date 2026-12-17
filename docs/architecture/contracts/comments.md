@@ -40,7 +40,7 @@
   - `is_hidden` bool NOT NULL, 기본값(ORM·DB `server_default`) `false`.
   - `created_at` 시간대 있는 시각 NOT NULL. 쓴 시각(`clock()`). 어느 요청도 바꾸지 않는다.
 - 인덱스·잠금 방식은 db-reviewer 권고를 따른다(설계 메모).
-- 마이그레이션 `0018`(리비전 id `"0018"`, `down_revision` `"0017"`): 표를 만든다. `downgrade`는 표를 지운다. 한마디 행이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(남이 쓴 글을 조용히 지우지 않는다. 실패 메시지와 로그에 본문이 나오지 않는다).
+- 마이그레이션 `0019`(리비전 id `"0019"`, `down_revision` `"0018"` = #487 `0018_icon_change`. 12-17 main 합침으로 0018에서 밀림): 표를 만든다. `downgrade`는 표를 지운다. 한마디 행이 하나라도 있으면 `downgrade`는 실패하고 아무것도 바꾸지 않는다(남이 쓴 글을 조용히 지우지 않는다. 실패 메시지와 로그에 본문이 나오지 않는다).
 - 답 행이 지워지면 그 답의 한마디도 지워진다(FK). 다이어리 답 지우기(answers `DELETE /answers/{answer_id}`)와 계정 삭제(내 답을 지운다)가 여기에 든다. 계정 행이 지워지면 그 계정이 쓴 한마디도 지워진다. 지운 한마디의 흔적(행, 개수, "지운 한마디" 표시)은 어디에도 남지 않는다(flows 7절 한마디 경계, 12-06 6차·7차, Q11-169e).
 
 ## 공통
@@ -162,7 +162,7 @@
 
 - `GET` 쿼리 수는 위와 같다(인증 빼고 4개 이하, 한마디 수와 무관).
 - `GET`은 시즌 행을 잠그지 않는다. 한마디는 잠금 아래에서 공개로 판정된 `POST`만 만들고, 공개 뒤에는 공개일을 바꿀 수 없어(seasons 계약 `season_revealed`) 한마디가 있는 시즌은 다시 공개 전이 되지 않는다(db-reviewer #481 권고: 공개 순간 공개일 작업의 `FOR UPDATE`를 굶기지 않기 위해).
-- 마이그레이션 0018은 `lock_timeout` 2초 뒤 `users, answers`를 앱과 같은 순서로 먼저 잠근다(upgrade `SHARE ROW EXCLUSIVE`, downgrade `ACCESS EXCLUSIVE`, comments 포함). downgrade의 행 확인은 `EXISTS`로 한다.
+- 마이그레이션 0019(한마디 표)는 `lock_timeout` 2초 뒤 `users, answers`를 앱과 같은 순서로 먼저 잠근다(upgrade `SHARE ROW EXCLUSIVE`, downgrade `ACCESS EXCLUSIVE`, comments 포함). downgrade의 행 확인은 `EXISTS`로 한다.
 - `POST`의 요청 수 판정은 같은 계정의 동시 요청 사이에서 순서가 선다(위 "잠금과 동시성").
 - 새 쿼리는 `EXPLAIN`을 설계 메모·PR에 붙인다.
 
