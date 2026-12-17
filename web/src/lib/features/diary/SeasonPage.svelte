@@ -1,6 +1,6 @@
 <!--
   다이어리 시즌 안 화면(flows 11절 "다이어리 두 단계" 시즌 안 화면 표, design/current/diary-1216.md 안 A "일기장 한 장"). `/diary/{시즌 id}`. 그 시즌의 내 답만.
-  - 머리: ← + 시즌 이름(자르지 않는다) + 꼬리표 "닫힘"/"지운 시즌" + 공개일 한 줄. 머리 줄 오른쪽 끝에 그 시즌 마당으로 가는 글자 링크 "마당 보기"(#544, 12-17 대표 결정이 Q11-480d A를 바꿈).
+  - 머리: ← + 시즌 이름(자르지 않는다) + 꼬리표 "닫힘"/"지운 시즌" + 공개일 한 줄. 꼬리표·공개일 줄 맨 오른쪽 끝에 그 시즌 마당으로 가는 글자 링크 "마당 보기"(#544, 12-17 대표 결정 "공개일과 같은 줄의 맨 오른쪽"이 Q11-480d A를 바꿈. ← 머리 줄에는 두지 않는다).
     `invite_code`가 문자열이면 `<a href="/i/{code}">`, null(지운 시즌)이면 길이 없다(빈 자리도 없다). 누르기 전에는 /invites/* 요청이 없다(preload 끔). 한마디 자리는 #481 계약 뒤.
   - 불러오기: 시즌 목록 화면에서 눌러 왔으면 받은 것(`store.svelte.ts`)을 그대로 쓴다. 주소로 바로 열면 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
     내 다이어리에 없는 시즌(틀린 id, 남의 시즌, 내 답을 모두 지운 시즌)이면 같은 토스트와 함께 시즌 목록 화면으로 바꾼다(기록을 남기지 않음).
@@ -350,27 +350,26 @@
 	/>
 {:else}
 	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky>
-			{#snippet end()}
-				{#if season?.inviteCode}
-					<a
-						class="yard"
-						href={resolve('/i/[code]', { code: season.inviteCode })}
-						data-sveltekit-preload-data="off"
-						data-sveltekit-preload-code="off"
-						aria-label={messages.toMadangLabel(season.title)}>{messages.toMadang}</a
-					>
-				{/if}
-			{/snippet}
-		</BackHead>
+		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky />
 		{#if season}
 			<header class="sh">
 				<h1>{season.title}</h1>
-				<p class="sm">
-					{#if tag === 'deleted'}<span class="dtag">{messages.deletedSeason}</span>
-					{:else if tag === 'closed'}<span class="dtag">{messages.closedSeason}</span>{/if}
-					<span>{season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)}</span>
-				</p>
+				<div class="sm">
+					<p class="sl">
+						{#if tag === 'deleted'}<span class="dtag">{messages.deletedSeason}</span>
+						{:else if tag === 'closed'}<span class="dtag">{messages.closedSeason}</span>{/if}
+						<span>{season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)}</span>
+					</p>
+					{#if season.inviteCode}
+						<a
+							class="yard"
+							href={resolve('/i/[code]', { code: season.inviteCode })}
+							data-sveltekit-preload-data="off"
+							data-sveltekit-preload-code="off"
+							aria-label={messages.toMadangLabel(season.title)}>{messages.toMadang}</a
+						>
+					{/if}
+				</div>
 			</header>
 			<main>
 				<section class="spage">
@@ -470,8 +469,17 @@
 		color: var(--ink);
 		overflow-wrap: anywhere;
 	}
+	/* 꼬리표·공개일 줄: 왼쪽 글 + 맨 오른쪽 마당 길(#544 12-17) */
 	.sm {
 		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 4px 8px;
+	}
+	.sl {
+		display: flex;
+		flex: 1 1 12rem;
+		min-width: 0;
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
@@ -496,6 +504,9 @@
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		white-space: nowrap;
+		flex: none;
+		margin-left: auto;
+		margin-right: -12px;
 	}
 	main {
 		padding: 8px var(--pad) 0;
