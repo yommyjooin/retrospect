@@ -24,6 +24,7 @@
 	import Toast from '#lib/ui/Toast.svelte';
 	import AnswerCard from './AnswerCard.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
+	import { DeleteJudge } from './delete-judge.svelte';
 	import PrivateWindow from './PrivateWindow.svelte';
 	import { deleteDiaryAnswer, patchDiaryAnswer, type ActionResult } from './api';
 	import { messages } from './messages';
@@ -124,12 +125,19 @@
 	/** 확인 창의 기념품 줄(#513): 창을 열 때 `GET /me/azit`로 판정한다. 받지 못하면 줄 없이 창 그대로 */
 	let keepsakeExtra = $state<string | null>(null);
 	let lineToken = 0;
+	/** 지우기 확인 창의 한 줄 판정(#525): 한마디 + 기념품. 마당 내 답 읽기와 같은 함수 */
+	const judge = new DeleteJudge();
 
 	function openOverlay(kind: Overlay['kind'], id: string, fromWriter = false) {
 		sheetFailure = null;
 		keepsakeExtra = null;
 		overlay = { kind, id, fromWriter };
 		const mine = (lineToken += 1);
+		if (kind === 'delete') {
+			judge.start(id, findAnswer(diary.seasons, id)?.season.revealed === true);
+			return;
+		}
+		judge.reset();
 		void keepsakeLine(id, kind).then((line) => {
 			// 그사이 창을 닫았거나 다른 창을 열었으면 버린다
 			if (mine === lineToken) keepsakeExtra = line;
@@ -137,6 +145,7 @@
 	}
 	function closeOverlay() {
 		lineToken += 1;
+		judge.reset();
 		overlay = null;
 		sheetFailure = null;
 		keepsakeExtra = null;
@@ -276,6 +285,23 @@
 		if (!t || busy) return;
 		sheetFailure = null;
 		busy = true;
+		// 한마디 판정이 끝나야 보낸다(#525 Q3-525b B). 실패면 창에 머문다
+		const ready = await judge.ready();
+		if (ready.kind === 'stale') {
+			busy = false;
+			return;
+		}
+		if (ready.kind === 'login') {
+			busy = false;
+			closeOverlay();
+			onunauthorized();
+			return;
+		}
+		if (ready.kind === 'stay') {
+			busy = false;
+			sheetFailure = ready.failure;
+			return;
+		}
 		const res = await deleteDiaryAnswer(t.answer.id);
 		busy = false;
 		settle(
@@ -390,8 +416,8 @@
 		/>
 	{:else}
 		<DeleteWindow
-			line={messages.deleteLine}
-			extra={keepsakeExtra}
+			line={judge.line}
+			extra={judge.extra}
 			{busy}
 			failure={sheetFailure}
 			onconfirm={() => void confirmDelete()}

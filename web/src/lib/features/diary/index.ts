@@ -3,3 +3,11 @@ export { default as DiaryList } from './DiaryList.svelte';
 export { default as SeasonPage } from './SeasonPageLazy.svelte';
 export { diary } from './store.svelte';
 export { messages as diaryMessages } from './messages';
+// 답 지우기 확인 창과 그 한 줄 판정(#525): 마당 내 답 읽기도 같은 부품·같은 판정을 쓴다. 답 동작 메뉴(⋯)도 같다
+export { default as DeleteWindow } from './DeleteWindow.svelte';
+export { default as AnswerMenu } from './AnswerMenu.svelte';
+export { DeleteJudge } from './delete-judge.svelte';
+export type { DeleteReady } from './delete-judge.svelte';
+export { deleteDiaryAnswer } from './api';
+export type { ActionResult } from './api';
+export { refusalText } from './model';

@@ -44,12 +44,13 @@ export const messages = {
 	rowPrivate: '나만 보기로 바꾸기',
 	rowLeaveAgain: '다시 남기기',
 	rowDelete: '지우기',
-	/** 지우기 확인(임시) */
+	/** 지우기 확인(정함: 대표 12-09 #170 Q11-169e B, 문구 my-answer-read-edit-copy.md "#525"). 한마디가 있으면 한 줄이 아래 문장으로 바뀐다 */
 	deleteTitle: '이 답을 지울까요?',
 	deleteLine: '지운 답은 되돌릴 수 없어요.',
+	deleteLineWithComments: '지운 답은 되돌릴 수 없고, 이 답에 남은 한마디도 함께 사라져요.',
 	deleteConfirm: '지우기',
 	deleteKeep: '그대로 두기',
-	/** 지운 뒤 토스트(임시) */
+	/** 지운 뒤 토스트(정함, 문구 #525 W3) */
 	deleted: '답을 지웠어요',
 	/** 실패 한 문장(임시, 5-10). 시트 안 둘, 토스트 하나 */
 	privateFailed: '나만 보기로 바꾸지 못했어요. 다시 해 주세요.',
@@ -64,7 +65,7 @@ export const messages = {
 	seasonClosed: '이 시즌은 닫혔어요.',
 	/** 연 채 질문이 보관·지워져 409 question_archived·question_deleted(시안 4-14, flows 3)(#385) */
 	questionGone: '이 질문은 이제 없어요.',
-	answerGone: '이 답은 이미 없어요.',
+	answerGone: '이 답은 이제 없어요',
 	/** 아래 탭(정함 12-10 #207 5) */
 	/** 아지트 탭(#489, azit-tab-copy.md 1절). 브라우저 탭 제목은 "아지트 · Retrospect" */
 	tabAzit: '아지트',
