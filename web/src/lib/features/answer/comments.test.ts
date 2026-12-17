@@ -14,8 +14,7 @@ const m = vi.hoisted(() => ({
 
 vi.mock('#lib/features/auth/index.js', () => ({
 	markLoggedOut: () => {
-		m.markLoggedOut();
-		m.epoch += 1; // 실제 markLoggedOut도 세션 세대를 올린다
+		m.markLoggedOut(); // 실제 markLoggedOut(setOut)은 세션 세대를 올리지 않는다
 	},
 	sessionEpoch: () => m.epoch
 }));
@@ -94,7 +93,7 @@ describe('401', () => {
 		await Promise.all([a.load(), b.load(), a.confirmDelete()]);
 		expect(m.goto).toHaveBeenCalledTimes(1);
 		expect(m.markLoggedOut).toHaveBeenCalledTimes(1);
-		expect(a.deleting).toBeNull(); // 늦게 온 같은 세션의 401도 정리는 한다
+		expect(a.deleting).toBeNull();
 		release();
 	});
 
@@ -108,6 +107,29 @@ describe('401', () => {
 		await c.load();
 		expect(m.goto).toHaveBeenCalledTimes(2);
 		release();
+	});
+
+	it('다른 탭 로그아웃(세대 그대로) 뒤 온 401은 이동한다', async () => {
+		const c = make();
+		let answer!: (v: unknown) => void;
+		m.loadComments.mockReturnValue(new Promise((r) => (answer = r)));
+		const loading = c.load();
+		m.markLoggedOut(); // 다른 탭 로그아웃: setOut만 돌았다, 세대는 그대로
+		answer(fail(401));
+		await loading;
+		expect(m.goto).toHaveBeenCalledTimes(1);
+		release();
+	});
+
+	it('다른 탭에서 다른 계정으로 바뀐 뒤(세대가 오름) 늦게 온 401은 무시한다', async () => {
+		const c = make();
+		let answer!: (v: unknown) => void;
+		m.loadComments.mockReturnValue(new Promise((r) => (answer = r)));
+		const loading = c.load();
+		m.epoch += 1;
+		answer(fail(401));
+		await loading;
+		expect(m.goto).not.toHaveBeenCalled();
 	});
 
 	it('요청을 보낸 뒤 다시 로그인해 세대가 바뀌었으면 늦은 401을 무시한다', async () => {

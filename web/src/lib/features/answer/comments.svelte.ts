@@ -110,8 +110,7 @@ export class CardComments {
 	 * 아니면 열린 지우기 시트를 닫고, 이 부품의 쓴 글·받은 한마디를 비운 뒤(방어용) 첫 주소로 간다.
 	 */
 	private expire(epoch: number): void {
-		// 이동 중(leaving)에 같은 세션의 다른 요청이 늦게 401을 받은 것은 정리만 하고 이동은 다시 하지 않는다
-		if (epoch !== sessionEpoch() && !leaving) return;
+		if (epoch !== sessionEpoch()) return;
 		this.deleting = null;
 		this.deleteError = null;
 		this.draft = '';

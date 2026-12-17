@@ -38,12 +38,14 @@ export type LoginMethod = AuthUserWire['login_method'];
 export const auth = new AuthState();
 
 
-/** 세션 세대: 로그아웃(401 포함)·로그인 때마다 올라간다. 요청을 보낼 때의 값과 401이 올 때의 값이 다르면 그 401은 옛 세션 것이다 */
+/**
+ * 세션 세대: 새 세션이 생길 때만 오른다(`markLoggedIn`, `check()`가 다른 user id로 로그인을 확인할 때). 로그아웃(`setOut`)에서는 오르지 않는다.
+ * 요청을 보낼 때의 값과 401이 올 때의 값이 다르면 그 401은 옛 세션 것이다. 읽는 곳: 한마디 `CardComments`.
+ */
 let epoch = 0;
 export const sessionEpoch = (): number => epoch;
 
 function setOut(): void {
-	epoch += 1;
 	auth.status = 'out';
 	auth.userId = null;
 	auth.nickname = null;
@@ -99,6 +101,7 @@ async function check(): Promise<void> {
 		return;
 	}
 	const before = auth.userId;
+	if (before !== res.data.user.id) epoch += 1;
 	setUser(res.data.user);
 	await readProfile();
 	if (auth.userId !== null) auth.status = 'in';
