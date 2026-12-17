@@ -11,8 +11,8 @@
   - 한마디 GET이 403·404·409면 지금 `CardComments`처럼 그 답 아래 실패 한 줄 + "다시 시도하기"가 된다. 바꾸지 않았다(테스트 README 모호점 5는 planner 확인 대기).
   - 숨기기는 없다. `isMine=false`라 `CommentThread`가 숨기기 버튼을 그리지 않는다.
 - **남은 일**:
-  - AGENTS.md 레포 구조 web 줄(azit 설명)은 PM이 고친다.
-  - CI 목록(`ci.yml` web-e2e, `tests/rules/ci-steps.test.ts`)에 `azit-hanmadi` e2e 여섯을 더한다(PM 몫).
+  - AGENTS.md web 줄과 CI 목록(`ci.yml` web-e2e·webkit-390, `ci-steps.test.ts`)은 PM이 고쳤다(297d623, 이 커밋).
+  - 로컬 webkit-390은 `/azit/*`·넘겨보기 모두 클릭이 "`<html>` intercepts pointer events"로 실패한다. main CI(fea953d)의 webkit-390 `hanmadi`는 통과했으므로 로컬 환경 문제로 본다(가정). PR CI의 webkit-390 결과로 확인한다.
   - 답장(1/8 뒤).
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/azit/SeasonView.svelte`. 한마디 규칙을 바꿀 때는 `features/answer/comments.svelte.ts`에서 바꾼다(넘겨보기와 같이 바뀐다).
