@@ -147,7 +147,7 @@ async def my_azit(request: Request) -> Response:
 
 
 @azits_router.get(
-    "/azits/{nickname}",
+    "/azits/{nickname:path}",
     response_model=_Azit,
     responses={
         400: {"description": "`invalid_limit`, `invalid_cursor`"},

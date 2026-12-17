@@ -613,8 +613,14 @@ class _RequestLog:
                 _log_request(scope, headers, status, started)
 
 
+_CONVERTER = re.compile(r"\{(\w+):\w+\}")
+
+
 def _log_request(scope: Scope, headers: Headers, status: int, started: int) -> None:
     route = getattr(scope.get("route"), "path", None)
+    if isinstance(route, str):
+        # 경로 변환자(`{nickname:path}`, #512)는 틀에서 뺀다. 로그의 route는 늘 `{이름}` 모양이다.
+        route = _CONVERTER.sub(r"{\1}", route)
     line = {
         "log_kind": "request",
         "method": str(scope["method"]).upper(),
