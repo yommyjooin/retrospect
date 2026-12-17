@@ -14,9 +14,9 @@
   - 부품은 옮기지 않았다. `DeleteWindow`가 있는 `features/diary`에 공용 판정을 두고, `answer`는 `diary`를 import하지 않는다(조립은 route).
 - **검사(frontend-dev)**: lint 통과, check 0/0, vitest 940 통과, chromium-390 e2e(madang-delete + diary + azit-tab/keepsake-line + my-answer) 451 통과 2 skip. webkit-390은 이 기기에서 기준선(1823f8e)도 실패해(openSheet 시간 초과) 돌리지 못했다 → CI WebKit 작업으로 본다.
 - **남은 일**:
-  - 대표 답: Q3-525a, Q3-525b.
+  - ~~대표 답: Q3-525a, Q3-525b.~~ 12-17 대표 정함: "A: 추천대로"(P2), "B: ㅇㅋ"(B). 구현 그대로.
   - 다른 flows 제안(planner): 11절 확인 표에 Q3-525b 규칙과 "마당 내 답 읽기"를, 07절 한마디 경계 표에 "마당 내 답 읽기"를 더한다. `requirements/diary.md` 15줄(C-525c). `mobile-a4.md`에 12-17 #525 원문.
 - **막힌 것**: 로컬 webkit 환경.
 - **QA(qa-reviewer, 새 컨텍스트)**: 통과. lint 0, check 0/0, vitest 941, chromium-390 e2e 451 통과 2 skip, acceptance diff 없음. 수동 뮤테이션 5개(판정 안 기다림, 404를 실패로, 마지막 보이는 답 거르기 뺌, 지운 뒤 다시 받기 뺌, 401 뒤 이어 보냄) 모두 잡힘. webkit-390은 이 기기에서 기준선도 실패(질문 시트가 열리지 않음) → CI WebKit 작업으로 확인.
 - **후속**: #562(지운 뒤 `readable` 갱신, 덮지 않은 경계 테스트, 메뉴 자리), #563(flows 11·07·requirements/diary.md 맞추기).
-- **다음 시작점**: PR의 CI WebKit 작업(`madang-delete/flow.e2e.ts`) 결과를 본다. 초록이면 features.json `web-madang-answer-delete` passes를 true로. 대표 답(Q3-525a·b)이 추천과 다르면 `routes/i/[code]/+page.svelte`와 `features/diary/delete-judge.svelte.ts`를 고친다.
+- **다음 시작점**: PR의 CI WebKit 작업(`madang-delete/flow.e2e.ts`) 결과를 본다. 초록이면 features.json `web-madang-answer-delete` passes를 true로.
