@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현됨(ac2d5e9). QA 2차에서 chromium-360·webkit-390 모두 134 passed.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #458, #479), 2026-12-16. 12-17: 임시 저장된 글·바꿔 남기기 확인(대표 결정 12-17) 더함. 상태: 구현됨(ac2d5e9). QA 2차에서 chromium-360·webkit-390 모두 134 passed. 12-17 #506 #508: 확인 뒤 `401`·`404`·`409`와 지우기 시트 새로고침 더함(`replace-confirm-401.e2e.ts`, `session.ts`, `temp-saved` 한 테스트).
 
 # 인수 테스트: 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458)
 
@@ -11,7 +11,8 @@
 - 요구사항 `docs/product/requirements/my-answer-read-edit.md` "수용 기준".
 - 문구 `docs/content/my-answer-read-edit-copy.md` "최종 문장"과 "PM 판단"(flows의 임시 글자와 다르면 이 파일이 맞다). 모양 `design/current/my-answer-479.md`(읽기 글 칸, 확인 시트 포커스, 미리보기 `aria-describedby`).
 - 12-17 더함: 03 "임시 저장된 글"(표, 보이지 않는 곳, 지워지는 때, 경계 표), "바꿔 남기기 확인 시트"(누름 표, 보낼 때마다 묻는다), "planner 판단: 새로고침"·"planner 판단: 나만 보기". 요구사항 "임시 저장된 글". 문구 9–15와 덧붙임(나가기 확인 시트 보조 줄, 6ab2ad8). 시안 7절(74eb75a).
-- 계약: 새 계약 없음. `contracts/answers.md` `POST` 9(`409 already_answered`), `PATCH {"body"?, "is_private"?}`.
+- 12-17 #506 #508 더함: 03 "planner 판단: 고치기 중 `401`과 계정 (12-17 #506)"(표, 그냥 [고치기]의 `401`, "절대 일어나지 않는다"), "경계" 표 `401` 줄, "임시 저장된 글" 경계 표(시트를 연 사이 그 답이 지워짐·시즌이 닫힘, 지우기 확인 시트가 열린 채 새로고침, 확인 뒤 `401`). `04-login.md` 화면 순서 1–3, 분기표 "로그인 중 시트를 닫음"·"번호·닉네임 단계에서 새로고침". 문구 5.
+- 계약: 새 계약 없음. `contracts/answers.md` `POST` 9(`409 already_answered`), `PATCH {"body"?, "is_private"?}`(① `401` ② `404` ⑤b `409 season_closed`). `contracts/auth.md` 로그인 응답 `user.id`, `GET /auth/me`.
 
 ## 실행
 
@@ -20,7 +21,7 @@
 | `PW_PORT=4393 npx playwright test tests/acceptance/my-answer --project=chromium-360 --workers 2` | 이 폴더 e2e                                 |
 | `npx playwright test tests/acceptance/my-answer/read-mode.e2e.ts --project=webkit-390`           | 읽기 모양을 WebKit으로(CI `web-e2e-webkit`) |
 
-- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 일곱 파일이 있다(12-17 `temp-saved`, `replace-confirm` 더함). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 일곱 파일이 있다(12-17 `temp-saved`, `replace-confirm` 더함). `replace-confirm-401`(#506)은 아직 목록에 없다. PM이 `ci.yml`과 `ci-steps.test.ts`에 더한다(이 폴더 밖). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
 
 ## 테스트 방식
 
@@ -39,6 +40,10 @@
 - 다른 기기: 새 브라우저 문맥(기기 저장소 빔)에 같은 가짜 API를 잇는다.
 - 30일: 브라우저 시계(`page.clock.install` → `setSystemTime`)를 옮기고 새로고침한다. 서버(가짜 API)는 실제 시계, 공개일은 넉 달 뒤. 경계는 29일 23시간(남음)과 30일 5분(지움)이다(정확히 30일은 보지 않는다, 모호한 점 10).
 - "서버 요청 0"([불러와 고치기], [지우기]): `GET`이 아닌 요청 수가 그대로인지 본다(모호한 점 11).
+- 세션 끊기와 계정 둘(#506, `session.ts` `addAccounts`): 공개 전 가짜 API에 덮어쓰기로 `GET /auth/me`·`POST /auth/otp/*`를 단다. `cut()`은 다음 요청부터 세션을 없앤다(모든 로그인 필요 요청이 `401`). 번호 로그인은 `nextLogin`이 `"same"`이면 같은 `user.id`, `"other"`이면 다른 `user.id`(닉네임 "솔방울", 질문 1에 그 계정의 답 하나)의 세션을 준다. 다른 계정이 되면 서버의 내 답이 그 계정의 것으로 바뀌고 앞 계정의 답은 서버에 그대로 남는다(`previousMine`). 그래서 새 세션으로 앞 계정의 답에 `PATCH`를 보내면 가짜 API는 `404`를 준다. 테스트는 그 `PATCH`가 나간 것 자체를 실패로 본다.
+- 로그인 시트(#506): 한 줄 문장에 기대지 않는다. 번호 로그인 버튼·번호 칸·인증번호 칸 가운데 하나가 든 dialog다(`loginDialog`, 모호한 점 17). 닫기는 그 안의 "닫기"·Esc·`history.back()`.
+- 잠깐 뜨는 글(#506, `watchTexts`): 페이지보다 먼저 심은 감시가 보이는 글(`document.body.innerText`)에 바꿔 남기기 확인 시트 제목·나만 보기 시트 제목·"이 답은 이제 없어요"·"남기지 못했어요"·"로그인했어요"가 나타날 때마다 시각과 함께 센다. "다시 열지 않는다"는 로그인 직전 시각 뒤의 수가 0인 것이다.
+- 앞 계정의 글이 없음(#506): 화면의 보이는 글과 모든 입력칸 값(`screenText`)에 앞 계정의 글(임시 저장된 글, 덧붙인 글, 앞 계정의 서버 본문 둘)이 없고, 기기 저장소(`deviceHas`)에 임시 저장된 글·덧붙인 글이 없다. 마당, 질문 시트, 새 계정의 질문 0 새 답 쓰기(빈 칸)에서 본다.
 - 성질 두 개(fast-check, 4회씩): 덧붙였다가 같은 수만큼 지운 글은 바뀐 글이 아니다. 어떤 본문이든 미리보기는 줄바꿈 없이 두 줄까지다. 12-17 하나 더(3회): 불러온 고치기에서 글을 고치고 "남기기" 뒤 시트를 어떻게 닫든 `PATCH`는 0이다.
 
 ## 구현이 맞춰야 할 공개 이름
@@ -99,6 +104,14 @@
 | (12-17) 계약 7·8·10: 새로고침 뒤에도 시트, 시트 열린 채 새로고침, 실패 뒤 다시 물음, 탭 닫기 → 읽기 + 줄, 불러옴 표시 없음 | `reload_in_loaded_edit_reopens_loaded_edit_and_leave_still_asks`, `reload_in_loaded_edit_then_make_private_still_goes_through_the_replace_sheet`, `reload_with_the_replace_sheet_open_reopens_loaded_edit_without_the_sheet_and_sends_nothing`, `after_confirm_a_failed_patch_{server_error,network_down}_stays_in_loaded_edit_and_the_next_leave_asks_again`, `closing_the_tab_in_loaded_edit_then_my_answer_shows_read_mode_with_the_row_and_no_load_mark` |
 | (12-17) 계약 11: 나가기 확인 시트 보조 줄, 불러온 고치기 Esc는 나가기 시트 | `{close,esc,back}_with_changes_opens_the_confirm_sheet_with_focus_on_keep_editing`, `confirm_sheet_names_are_not_the_draft_words`(edit-mode), `esc_in_loaded_edit_asks_the_discard_sheet_not_the_replace_sheet` |
 | (12-17) 공개 후 불러온 고치기 | `after_reveal_loaded_edit_leave_goes_through_the_replace_sheet_before_patching` |
+| (12-17 #506) 확인된 보냄 `401` → 같은 계정 번호 로그인: 시트를 다시 열지 않고 그 모양 그대로 한 번 더, 성공하면 마당 + 토스트, 임시 저장된 글 지움. 또 `401`이면 다시 로그인 시트 | `after_confirm_401_same_account_login_resends_the_loaded_text_without_reopening_the_replace_sheet`, `after_confirm_401_same_account_login_resends_{make_private,leave_again}_in_the_same_shape_without_asking_again`, `after_confirm_401_and_login_a_second_401_opens_the_login_sheet_again_and_the_next_login_resends`(replace-confirm-401) |
+| (12-17 #506) 확인된 보냄 `401` → 다른 계정: `/answers`의 `PATCH`·`POST`·`DELETE` 0, 기기·화면에 앞 계정의 글 없음, 글쓰기 닫힘, 마당 다시 받음 + "로그인했어요", "이 답은 이제 없어요"·"남기지 못했어요" 없음, 앞 계정의 답 그대로 | `after_confirm_401_other_account_login_sends_no_answer_request_and_leaves_no_previous_account_text`, `after_confirm_401_other_account_login_never_sends_the_confirmed_{make_private,leave_again}` |
+| (12-17 #506) 로그인 시트 ×·Esc·뒤로: 요청 0, 불러온 고치기, 글 그대로, 입력칸 포커스, 다음 "남기기"는 다시 묻고 확인하면 다시 `401` → 로그인 시트 | `after_confirm_401_closing_the_login_sheet_by_{close_button,esc,back}_stays_in_loaded_edit_sends_nothing_and_the_next_leave_asks_again` |
+| (12-17 #506) 이어 보낸 요청 실패: 서버 오류·끊김 → 머묾 + 다시 물음, `404` → "이 답은 이제 없어요" + 글쓰기 닫힘 + 내 답 다시 받음 + 고치던 글 지움, `409 season_closed` → 닫힌 시즌 읽기 + 글은 기기에 | `after_confirm_401_and_same_account_login_a_failed_resend_{server_error,network_down}_stays_in_loaded_edit_and_the_next_leave_asks_again`, `after_confirm_401_and_same_account_login_a_resend_404_shows_the_answer_is_gone_and_closes_the_writer`, `after_confirm_401_and_same_account_login_a_resend_409_season_closed_shows_closed_read_mode_and_keeps_the_text_on_the_device` |
+| (12-17) 경계 표: 시트를 연 사이 그 답이 지워짐(`404`), 시즌이 닫힘(`409 season_closed`) | `replace_sheet_open_while_the_answer_is_deleted_elsewhere_then_leave_gets_404_and_shows_the_answer_is_gone`, `replace_sheet_open_while_the_season_is_closed_then_leave_gets_409_and_shows_closed_read_mode` |
+| (12-17 #506) 그냥 [고치기]의 `401`: 같은 계정은 묻지 않고 이어 보냄, 다른 계정은 `PATCH` 0 + 고치기 저장분 지움, 로그인 시트를 닫으면 고치기에 머물고 다음 "남기기"는 묻지 않음 | `plain_edit_401_same_account_login_resends_without_asking`, `plain_edit_401_other_account_login_sends_nothing_and_clears_the_edit_text`, `plain_edit_401_closing_the_login_sheet_stays_in_edit_and_the_next_leave_sends_without_asking` |
+| (12-17 #506) 로그인 시트를 연 채(번호 단계) 새로고침: 불러온 고치기 + 로그인 시트, 로그인을 끝내도 저절로 `PATCH` 없음, 다음 "남기기"는 다시 물음 | `reload_at_the_phone_step_reopens_loaded_edit_and_finishing_login_does_not_resend_and_the_next_leave_asks_again` |
+| (12-17 #508) 지우기 확인 시트가 열린 채 새로고침: 시트 없음, 내 답 읽기(서버 본문, 닫기 × 포커스), 임시 저장 줄, 임시 저장된 글 그대로, `GET`이 아닌 요청 0 | `reload_with_the_delete_sheet_open_reopens_read_mode_with_the_row_and_keeps_the_temp_saved_text`(temp-saved) |
 | 새 답 쓰기는 그대로(포커스, 묻지 않고 닫힘, 기기에 남음, 다시 열면 채움)                                                                    | new-answer 전부                                                                                                                                                                                                                                                                                                                      |
 | 미리보기: 서버 본문, 줄바꿈 없음, 두 줄, 날짜·개수 없음, 나만 보는 답 표시, 바로 바뀜, 닫힌 시즌, 공개 후 접힌 줄·펼치면 숨김, 남의 답 없음 | preview 전부                                                                                                                                                                                                                                                                                                                         |
 
@@ -172,9 +185,15 @@
 11. "서버에 아무것도 보내지 않는다"([불러와 고치기], [지우기]): 읽기 요청(`GET`, 예: 내 답 다시 받기)도 금지인지 정하지 않았다. `GET`이 아닌 요청이 없는 것만 본다.
 12. 줄 버튼의 접근 이름: 문구 11은 "보이는 글자 그대로", 시안 7절 스크린리더는 "임시 저장된 글 불러와 고치기"·"임시 저장된 글 지우기". 둘 다 받는다(문구 파일이 이기는 규칙 C-479e).
 13. 바꿔 남기기 확인 시트 성공 뒤 `PATCH` 본문: 03은 `{body}`. 이 폴더는 `body`가 그 글이고, `is_private`가 있으면 지금 값과 같은 것만 본다. "다시 남기기"·"나만 보기"는 03 표대로 정확히 `{body, is_private}`를 본다.
-14. 바꿔 남기기 시트를 연 채 다른 누름(예: 시트 뒤 "나만 보기로 바꾸기")은 시트가 막는다고 보고 테스트하지 않는다. 확인 뒤 `401`(같은 계정이면 다시 묻지 않고 이어 보냄)은 로그인 가짜 API를 불러온 고치기 중에 끊는 장치가 없어 테스트하지 않는다(남은 것).
+14. 바꿔 남기기 시트를 연 채 다른 누름(예: 시트 뒤 "나만 보기로 바꾸기")은 시트가 막는다고 보고 테스트하지 않는다. ~~확인 뒤 `401`은 끊는 장치가 없어 테스트하지 않는다~~ 12-17 #506: `session.ts`가 세션을 끊고 같은·다른 계정으로 로그인시킨다. `replace-confirm-401.e2e.ts`가 본다.
 15. 불러온 고치기에서 확인 뒤 실패의 띠 문장: "지금 규칙(띠)"이라 문장을 보지 않는다. 고치기에 머무는 것과 다음 "남기기"가 다시 묻는 것만 본다.
-16. 로그아웃·계정 삭제·다른 계정 로그인 때 지움: 지금 규칙(Q3-9, Q3-170b)이라 이 폴더에서 다시 보지 않는다.
+16. 로그아웃·계정 삭제·다른 계정 로그인 때 지움: 지금 규칙(Q3-9, Q3-170b)이라 이 폴더에서 다시 보지 않는다. 예외: 확인 뒤 `401` → 다른 계정(#506)은 `replace-confirm-401`이 본다.
+17. (#506) `401` 뒤 로그인 시트의 한 줄: 03은 "로그인 시트(지금 규칙)"라고만 한다. 남기기에서 연 시트의 줄("쓴 글은 그대로 있어요. 로그인하면 바로 남겨져요.")인지 정하지 않았다. 줄을 보지 않는다.
+18. (#506) 다른 계정 로그인 뒤 토스트: 04 화면 순서 5는 "남기기에서 왔으면 '로그인했어요'는 띄우지 않는다"이고, 03 #506 표는 "토스트 '로그인했어요'"다. 03 #506 표를 따른다(나타난 적이 있는지만 본다).
+19. (#506) "이 답은 이제 없어요"(문구 5)의 자리와 "닫기": 03은 "글쓰기를 닫고"다. 이 폴더는 문장이 보이고 글쓰기(글 칸이 든 dialog)가 닫히는 것을 본다. 문장이 글쓰기 안에 남아 "닫기"를 눌러야 닫히는 모양이면 실패한다. `404` 뒤 임시 저장된 글(새 답 쓰던 글)을 지우는지는 명세가 없다. 고치던 글(덧붙인 글)이 지워지는 것만 본다.
+20. (#506) 로그인 시트를 연 채 새로고침: 세션이 없는 채 다시 불러오므로 `GET /auth/me`·요약이 `401`이다. 03은 "불러온 고치기로 다시 연다"고 한다. 로그인을 끝낸 뒤 어디에 있는지는 명세가 없다. 이 폴더는 로그인 시트가 닫히고 불러온 고치기(글 그대로)에 머문다고 본다. 번호 단계에서 새로고침만 본다(인증번호 단계는 04가 번호 입력부터 다시 연다).
+21. (#506) `409 season_closed` 뒤 닫힌 시즌 내 답 읽기의 포커스와 토스트 문장은 보지 않는다(분기표 "위 줄 문구 토스트"의 문장이 이 폴더에 없다). "그 밖의 `409`"(`question_archived`·`question_deleted`·`season_deleted`)는 그 오류의 지금 규칙이라 보지 않는다.
+22. (#506) "그 모양 그대로": 이어 보낸 `PATCH`의 본문이 첫 `PATCH`(401을 받은 것)의 본문과 같은지 본다. 남기기는 `{body}`이고 `is_private`가 있으면 지금 값과 같은 것만 본다(모호한 점 13).
 
 ## 첫 실행과 변형 확인(test-designer 12-16)
 
@@ -196,8 +215,23 @@
   4. "내 답"을 열면 임시 저장된 글을 말없이 지움: 위 둘과 `edit_mode_from_the_plain_edit_button_has_no_temp_saved_row_and_uses_the_server_body` 실패.
 - 불러온 고치기·바꿔 남기기 확인 시트의 변형(확인 없이 `PATCH`, [지우기]가 글을 남김, 그냥 [고치기]에서도 시트)은 그 기능이 아직 없어 만들 수 없었다. 구현 뒤 qa-reviewer가 확인한다.
 
+## 첫 실행과 변형 확인(test-designer 12-17 #506 #508)
+
+- 지금 구현(8e787a8 위)에서 chromium-360: 새 테스트 21개 가운데 3개 통과, 18개 실패.
+  - 통과: `plain_edit_401_same_account_login_resends_without_asking`(지금 규칙), 경계 표 둘(`replace_sheet_open_while_the_answer_is_deleted_elsewhere_…`, `replace_sheet_open_while_the_season_is_closed_…`).
+  - 불러온 고치기의 확인 뒤 `401` 열다섯과 새로고침 하나: 로그인 시트가 열리지 않고 "남기지 못했어요" 띠가 뜬다(`expectLoginSheet`에서 멈춤).
+  - `plain_edit_401_other_account_…`: 다른 계정 세션으로 `PATCH`가 나간다. `plain_edit_401_closing_the_login_sheet_…`: 로그인 시트를 닫은 뒤 입력칸에 포커스가 없다.
+  - `reload_with_the_delete_sheet_open_…`(#508): 새로고침 뒤 글쓰기가 열리지 않는다.
+- 폐기용 사본에서 구현을 바꾼 변형으로 시험 장치를 확인했다.
+  - M0(장치 확인): 확인 뒤 `401`이면 바꿔 남기기 확인 시트 기록을 로그인 시트 기록으로 바꿔 끼우고, 로그인 뒤 지금처럼 이어 보낸다. 같은 계정의 남기기·나만 보기 테스트가 통과했다. 다른 계정 테스트는 "새로 로그인한 계정으로 /answers의 PATCH·POST·DELETE가 나가지 않는다"에서 실패했다(다른 계정이어도 `PATCH`를 보내는 변형을 잡는다).
+  - M2: M0 + 로그인 뒤 바꿔 남기기 확인 시트를 다시 연다: `after_confirm_401_same_account_login_resends_the_loaded_text_…`가 "한 번 더 보낸다"에서 실패.
+  - #508 고침(지우기 시트 기록을 새로고침에 남기고 시작 때 한 칸 돌아감): `reload_with_the_delete_sheet_open_…` 통과.
+  - M4: 새로고침 때 [지우기]를 한 것으로 본다: "시트는 닫힌 채"에서 실패. M4b: 시트는 닫고 임시 저장된 글만 말없이 지운다: "임시 저장된 글이 말없이 지워지지 않는다"에서 실패.
+
 ## 남은 것
 
 - 혼자 시즌의 내 답 읽기·[고치기]·미리보기: 흐름 02 가짜 API에 혼자 시즌이 없다(모호한 점 7, PM 판단 12-16). `flow-02/solo-note.e2e.ts`는 혼자 시즌 고치기에 내 답 읽기 → [고치기]로 닿는 것만 본다.
 - 다이어리에서 연 글쓰기의 읽기·고치기: #480.
-- (12-17) 바꿔 남기기 확인 뒤 `401` → 같은 계정 로그인이면 다시 묻지 않고 이어 보냄, 시트를 연 사이 그 답이 지워짐(`404`), 불러온 고치기 중 시즌이 닫힘(`409 season_closed`): 모호한 점 14, 지금 규칙의 경계라 이번에는 뺐다.
+- ~~(12-17) 바꿔 남기기 확인 뒤 `401`, 시트를 연 사이 그 답이 지워짐(`404`), 불러온 고치기 중 시즌이 닫힘(`409 season_closed`)~~ 12-17 #506에서 `replace-confirm-401.e2e.ts`가 본다.
+- (#506) 카카오 길: 03 #506 표의 카카오 줄(돌아오면 불러온 고치기를 되살리고 이어 보냄, 다른 계정이면 보내지 않음). `04-login.md` 4절 "돌아갈 곳" 표에 "고쳐 남기기" 줄이 아직 없다. PM이 후속 이슈로 뺐다.
+- (#506) 다른 계정이 닉네임 짓기 전 계정일 때(닉네임 짓기 → 마당), 로그인 실패(인증번호 잠금 등) 뒤 머묾, 그 밖의 `409`.
