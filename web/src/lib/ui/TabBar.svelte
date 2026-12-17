@@ -75,6 +75,9 @@
 		color: var(--tab-ink);
 		text-decoration: none;
 	}
+	svg {
+		display: block;
+	}
 	a[aria-current='page'] {
 		color: var(--tab-on);
 	}

@@ -126,7 +126,7 @@
 		position: absolute;
 		left: 0;
 		right: 0;
-		top: 20%;
+		top: 4%;
 		display: flex;
 		justify-content: center;
 		padding: 0 12px;
