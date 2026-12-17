@@ -1,14 +1,31 @@
 // 카드 하나의 한마디 상태(#481). 넘겨보기 카드마다 하나 만들고, 목록(카드 안)과 입력 줄(카드 밖)이 같이 쓴다.
 // 서버 응답이 정한다: 목록은 서버가 준 것만, 숨김은 서버가 준 is_hidden(답 주인에게만 값)으로 가른다.
 import type { CommentItemWire } from '#lib/api/index.js';
-import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure } from './comments';
+import { goto } from '$app/navigation';
+import { resolve } from '$app/paths';
+import { markLoggedOut } from '#lib/features/auth/index.js';
+import { COMMENT_MAX, deleteComment, isBlankComment, loadComments, postComment, setCommentHidden, writeFailure, type WriteNote } from './comments';
 import { messages } from './messages';
 
-export type CommentsStatus = 'loading' | 'ready' | 'failed';
+export type CommentsStatus = 'loading' | 'ready' | 'failed' | 'gone';
 
 /** 최신순: created_at 내림차순, 같으면 id 내림차순(계약 comments GET과 같다) */
 export function newestFirst(list: readonly CommentItemWire[]): CommentItemWire[] {
 	return [...list].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0));
+}
+
+/**
+ * 세션이 끝났다(어느 한마디 요청이든 401): 웹 첫 주소로 한 번만 간다(앱의 다른 화면과 같은 길: markLoggedOut + goto('/')).
+ * 토스트·문장 없음. 여러 요청이 함께 401을 받아도, 여러 카드가 있어도 이동은 한 번이다.
+ */
+let leaving = false;
+function leaveForFirstAddress(): void {
+	if (leaving) return;
+	leaving = true;
+	markLoggedOut();
+	void goto(resolve('/'), { replaceState: true }).finally(() => {
+		leaving = false;
+	});
 }
 
 export class CardComments {
@@ -20,7 +37,7 @@ export class CardComments {
 	draft = $state('');
 	sending = $state(false);
 	/** 입력 줄 위 오류 줄 */
-	sendError = $state<string | null>(null);
+	sendNote = $state<WriteNote | null>(null);
 	/** 지우기 확인 시트가 가리키는 한마디 */
 	deleting = $state<CommentItemWire | null>(null);
 	deleteBusy = $state(false);
@@ -47,6 +64,13 @@ export class CardComments {
 		if (this.items.length === 0) this.status = 'loading';
 		const res = await loadComments(this.answerId);
 		if (!res.ok) {
+			if (res.status === 401) return this.expire();
+			// 볼 수 없게 된 답(403·404): 받은 목록이 있었어도 지우고 한 줄만. 다시 시도 없음
+			if (res.status === 403 || res.status === 404) {
+				this.items = [];
+				this.status = 'gone';
+				return;
+			}
 			if (this.items.length === 0) this.status = 'failed';
 			return;
 		}
@@ -56,18 +80,19 @@ export class CardComments {
 
 	setDraft(value: string): void {
 		this.draft = value.length > COMMENT_MAX ? value.slice(0, COMMENT_MAX) : value;
-		this.sendError = null;
+		this.sendNote = null;
 	}
 
 	async send(): Promise<void> {
 		if (!this.canSend) return;
 		const text = this.draft;
 		this.sending = true;
-		this.sendError = null;
+		this.sendNote = null;
 		const res = await postComment(this.answerId, text);
 		this.sending = false;
 		if (!res.ok) {
-			this.sendError = writeFailure(res);
+			if (res.status === 401) return this.expire();
+			this.sendNote = writeFailure(res);
 			return;
 		}
 		// 최신순(12-17): 새 한마디가 맨 위
@@ -76,6 +101,13 @@ export class CardComments {
 		// 보내는 사이 더 쓴 글이 있으면 그 글은 남긴다
 		if (this.draft === text) this.draft = '';
 		this.notify(messages.commentWrote);
+	}
+
+	/** 401: 열린 지우기 확인 시트를 닫고, 쓴 글은 기기에 남기지 않은 채(저장하지 않는다) 첫 주소로 */
+	private expire(): void {
+		this.deleting = null;
+		this.deleteError = null;
+		leaveForFirstAddress();
 	}
 
 	askDelete(item: CommentItemWire): void {
@@ -96,6 +128,7 @@ export class CardComments {
 		this.deleteError = null;
 		const res = await deleteComment(target.id);
 		this.deleteBusy = false;
+		if (!res.ok && res.status === 401) return this.expire();
 		// 이미 지워진 한마디(404)도 목록에서 뺀다
 		if (!res.ok && res.status !== 404) {
 			this.deleteError = messages.deleteCommentFailed;
@@ -111,6 +144,7 @@ export class CardComments {
 		const res = await setCommentHidden(item.id, hidden);
 		this.busyId = null;
 		if (!res.ok) {
+			if (res.status === 401) return this.expire();
 			this.notify(hidden ? messages.hideFailed : messages.unhideFailed);
 			return;
 		}

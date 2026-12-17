@@ -184,14 +184,14 @@ export const messages = {
 	/** 읽기 시트 맨 아래 연출 다시 보기(3-9, 자리 문구) */
 	replay: '공개일 연출 다시 보기',
 	readLater: '나중에 트리에서 골라 읽을게요',
-	// --- 한마디(#481, flows 7 "한마디"·"최소 범위 [12/25]"). 명세에 "류"로만 있는 문구는 content-writer 확인 필요 ---
+	// --- 한마디(#481, flows 7 "한마디"·"최소 범위 [12/25]"). 문구는 12-17 #485 확정 ---
 	commentPlaceholder: (nickname: string) => `${nickname}님에게 한마디`,
 	commentSend: '쓰기',
 	commentWrote: '한마디를 썼어요',
 	commentListLabel: '한마디',
 	hiddenListLabel: '숨긴 한마디',
 	commentsFailed: '한마디를 불러오지 못했어요.',
-	/** 내 답 카드 입력 줄 자리표시(12-17, planner 추천 A, content-writer 확인 #485) */
+	/** 내 답 카드 입력 줄 자리표시(12-17, planner 추천 A, 확정 12-17 #485) */
 	myCommentPlaceholder: '내 답에 한마디',
 	showHidden: '숨긴 한마디 보기',
 	commentDelete: '지우기',
@@ -206,7 +206,10 @@ export const messages = {
 	hideFailed: '숨기지 못했어요. 다시 해 주세요.',
 	unhideFailed: '다시 보이게 하지 못했어요. 다시 해 주세요.',
 	commentWriteFailed: '쓰지 못했어요. 다시 해 주세요.',
-	commentClosed: '이 답에는 이제 한마디를 쓸 수 없어요.',
-	/** 429 too_many_requests(12-17 Q7-481b A): 숫자 없음. 문구 content-writer 확인 필요 */
+	/** GET·POST 403·404 같은 한 문장(flows 7 "한마디 요청 결과", Q7-485a A) */
+	commentClosed: '이 답의 한마디를 이제 볼 수도 쓸 수도 없어요.',
+	/** POST 409 nickname_required */
+	commentNicknameRequired: '닉네임을 지으면 한마디를 쓸 수 있어요.',
+	/** 429 too_many_requests(12-17 Q7-481b A): 숫자 없음 */
 	commentTooMany: '잠시 뒤에 다시 써 주세요.'
 } as const;
