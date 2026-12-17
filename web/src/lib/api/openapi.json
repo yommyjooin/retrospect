@@ -143,6 +143,55 @@
         "title": "AuthUser",
         "type": "object"
       },
+      "Azit": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "$ref": "#/components/schemas/Icon"
+          },
+          "keepsakes": {
+            "description": "받은 기념품 전부. 페이지와 상관없다",
+            "items": {
+              "$ref": "#/components/schemas/Keepsake"
+            },
+            "title": "Keepsakes",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "다음 페이지 커서. 없으면 null",
+            "title": "Next Cursor"
+          },
+          "nickname": {
+            "title": "Nickname",
+            "type": "string"
+          },
+          "seasons": {
+            "description": "함께한 시즌 한 페이지",
+            "items": {
+              "$ref": "#/components/schemas/JointSeason"
+            },
+            "title": "Seasons",
+            "type": "array"
+          }
+        },
+        "required": [
+          "nickname",
+          "icon",
+          "keepsakes",
+          "seasons",
+          "next_cursor"
+        ],
+        "title": "Azit",
+        "type": "object"
+      },
       "CommentItem": {
         "additionalProperties": false,
         "properties": {
@@ -785,6 +834,32 @@
         "title": "JoinedSeasonItem",
         "type": "object"
       },
+      "JointSeason": {
+        "additionalProperties": false,
+        "properties": {
+          "invite_code": {
+            "description": "보여주는 형 `XXXX-XXXX`",
+            "title": "Invite Code",
+            "type": "string"
+          },
+          "reveal_at": {
+            "format": "date-time",
+            "title": "Reveal At",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "reveal_at",
+          "invite_code"
+        ],
+        "title": "JointSeason",
+        "type": "object"
+      },
       "KakaoStarted": {
         "additionalProperties": false,
         "properties": {
@@ -798,6 +873,40 @@
           "authorize_url"
         ],
         "title": "KakaoStarted",
+        "type": "object"
+      },
+      "Keepsake": {
+        "additionalProperties": false,
+        "properties": {
+          "object_type": {
+            "description": "`Season.object_type`(지금은 tree)",
+            "title": "Object Type",
+            "type": "string"
+          },
+          "reveal_at": {
+            "description": "늘 null",
+            "title": "Reveal At",
+            "type": "null"
+          },
+          "state": {
+            "const": "received",
+            "description": "남의 아지트에는 받은 기념품만",
+            "title": "State",
+            "type": "string"
+          },
+          "year": {
+            "description": "기념품 해(공개일의 Asia/Seoul 해)",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object_type",
+          "year",
+          "state",
+          "reveal_at"
+        ],
+        "title": "Keepsake",
         "type": "object"
       },
       "LoginCodeSent": {
@@ -849,6 +958,104 @@
           "is_new_user"
         ],
         "title": "LoginResult",
+        "type": "object"
+      },
+      "MyAzit": {
+        "additionalProperties": false,
+        "properties": {
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Icon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "닉네임을 짓기 전이면 null"
+          },
+          "keepsakes": {
+            "items": {
+              "$ref": "#/components/schemas/MyKeepsake"
+            },
+            "title": "Keepsakes",
+            "type": "array"
+          },
+          "nickname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "닉네임을 짓기 전이면 null",
+            "title": "Nickname"
+          }
+        },
+        "required": [
+          "nickname",
+          "icon",
+          "keepsakes"
+        ],
+        "title": "MyAzit",
+        "type": "object"
+      },
+      "MyKeepsake": {
+        "additionalProperties": false,
+        "properties": {
+          "object_type": {
+            "title": "Object Type",
+            "type": "string"
+          },
+          "reveal_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "upcoming이면 그 항목의 공개 전 시즌 중 가장 이른 공개일, 아니면 null",
+            "title": "Reveal At"
+          },
+          "sole_answer_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "받은 기념품의 근거 답이 정확히 하나면 그 답 id(지우면 기념품이 빠진다)",
+            "title": "Sole Answer Id"
+          },
+          "state": {
+            "enum": [
+              "received",
+              "upcoming"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "object_type",
+          "year",
+          "state",
+          "reveal_at",
+          "sole_answer_id"
+        ],
+        "title": "MyKeepsake",
         "type": "object"
       },
       "MyNickname": {
@@ -2471,6 +2678,106 @@
         "summary": "Otp Verify"
       }
     },
+    "/azits/{nickname}": {
+      "get": {
+        "operationId": "azit_azits__nickname__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "nickname",
+            "required": true,
+            "schema": {
+              "title": "Nickname",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "description": "앞 응답의 `next_cursor`",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Azit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_limit`, `invalid_cursor`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`not_found`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Azit"
+      }
+    },
     "/client-reports": {
       "post": {
         "operationId": "send_client_reports_client_reports_post",
@@ -3043,6 +3350,15 @@
             }
           },
           {
+            "description": "이 닉네임의 계정이 남긴 답만(범위 안에서)",
+            "in": "query",
+            "name": "author_nickname",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "in": "query",
             "name": "limit",
             "required": false,
@@ -3084,7 +3400,7 @@
                 }
               }
             },
-            "description": "`invalid_limit`, `invalid_cursor`, `invalid_question`"
+            "description": "`invalid_limit`, `invalid_cursor`, `invalid_question`, `invalid_nickname`"
           },
           "401": {
             "content": {
@@ -3415,6 +3731,53 @@
           }
         },
         "summary": "Summary"
+      }
+    },
+    "/me/azit": {
+      "get": {
+        "operationId": "my_azit_me_azit_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyAzit"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "My Azit"
       }
     },
     "/me/delete": {

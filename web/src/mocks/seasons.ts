@@ -336,6 +336,17 @@ export function joinedAnswers(j: Joined): Answer[] {
 }
 
 const codeKey = (raw: string) => normalize(raw);
+/** 내 링크 시즌(POST /seasons로 만든 시즌, M1NE-*)의 보이는 질문 id. 그 시즌이 아니면 null(#501) */
+export function ownedQuestionIds(raw: string): Set<string> | null {
+	const s = byCode(raw);
+	return s ? new Set(s.questions.filter((x) => !x.archived).map((x) => x.id)) : null;
+}
+/** 내 링크 시즌의 보이는 질문 하나(없으면 undefined) */
+export function ownedQuestion(raw: string, id: unknown): { id: string; answer_phase: 'before_reveal' | 'after_reveal' } | undefined {
+	return byCode(raw)?.questions.find((x) => x.id === id && !x.archived);
+}
+/** 모의 초대 시즌(7K3M-Q9TD)의 공개일(늘 공개 전) */
+export const mockSeasonRevealAt = revealAt;
 const byCode = (raw: string) => seasonsOfMine().find((s) => normalize(s.invite_code) === codeKey(raw));
 const byId = (id: unknown) => seasonsOfMine().find((s) => s.id === id);
 const revealed = (s: Owned) => Date.now() >= Date.parse(s.reveal_at);

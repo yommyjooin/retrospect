@@ -13,6 +13,7 @@ from app.features.answers.api import (
 from app.features.answers.service import (
     AnswerView,
     Icon,
+    can_view_season_clause,
     lock_season_key,
     locked_season_of_answer,
     people_count,
@@ -25,6 +26,7 @@ __all__ = [
     "Icon",
     "IconDoc",
     "answers_router",
+    "can_view_season_clause",
     "diary_router",
     "invite_answers_router",
     "lock_season_key",

@@ -1,0 +1,161 @@
+// 남의 아지트 방 화면의 상태(#501): 불러오는 중, 실패 → "다시 시도하기", 방문 불가(모든 404가 같은 화면, 이유 없음),
+// 로그인 전(401) → 웹 첫 주소, 내 닉네임 주소 → 서버를 부르기 전에 /diary(PM 결정 12-17: #489가 /azit를 만들기 전까지).
+// 명세: docs/design/flows/11-azit-diary.md "남의 아지트" 상태 이름(방문 가능·방문 불가·내 아지트), 자리 표 "방문 불가" 칸,
+// "서버가 내려주는 것과 숨기는 것" 방문 불가 응답, 경계 표 "불러오는 중 / 실패"·"`401`", contracts/azits.md "방문 불가 (`404`)".
+// PM 범위(이슈 #501 12-17) 1·3·4·7.
+import { expect, test, type Page } from '@playwright/test';
+import { ME, installApi } from './fake-api';
+import {
+	LOADING,
+	LOAD_FAILED,
+	NOT_VISITABLE,
+	O,
+	REASON_WORDS,
+	STRANGER,
+	T_BOOK,
+	T_XMAS,
+	backArrow,
+	decodedPath,
+	headerText,
+	keepsakeIn,
+	roomPath,
+	seasonRow,
+	tryAgain,
+	visibleText,
+	waitRoomReady,
+	world
+} from './helpers';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+test.describe('loading and failure (방 그림 + 목록 자리 한 줄)', () => {
+	test('shows_a_loading_line_while_the_azit_is_on_its_way', async ({ page }) => {
+		const api = await installApi(page, world());
+		api.on('GET /azits/{nickname}', (call, a) => ({ ...a.defaultReply(call), delayMs: 2500 }));
+		await page.goto(roomPath(O));
+		await expect(page.getByText(LOADING).first()).toBeVisible();
+		await expect(tryAgain(page)).toHaveCount(0);
+		await expect(seasonRow(page, T_XMAS)).toHaveCount(0);
+		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		await waitRoomReady(page, T_XMAS);
+		await expect(page.getByText(LOADING)).toHaveCount(0);
+	});
+
+	test('server_failure_shows_one_line_and_try_again_then_the_list_after_retry', async ({ page }) => {
+		const api = await installApi(page, world());
+		api.on('GET /azits/{nickname}', () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto(roomPath(O));
+		await expect(tryAgain(page)).toBeVisible();
+		await expect(page.getByText(LOAD_FAILED).first()).toBeVisible();
+		await expect(seasonRow(page, T_XMAS)).toHaveCount(0);
+		// 실패는 방문 불가가 아니다
+		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		api.off('GET /azits/{nickname}');
+		const before = api.callsTo('GET /azits/{nickname}').length;
+		await tryAgain(page).click();
+		await waitRoomReady(page, T_XMAS);
+		expect(api.callsTo('GET /azits/{nickname}').length).toBeGreaterThan(before);
+		await expect(tryAgain(page)).toHaveCount(0);
+		await expect(page.getByText(LOAD_FAILED)).toHaveCount(0);
+	});
+
+	test('network_drop_shows_try_again_and_retry_brings_the_list', async ({ page }) => {
+		const api = await installApi(page, world());
+		api.on('GET /azits/{nickname}', () => ({ status: 0, abort: true }));
+		await page.goto(roomPath(O));
+		await expect(tryAgain(page)).toBeVisible();
+		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+		api.off('GET /azits/{nickname}');
+		await tryAgain(page).click();
+		await waitRoomReady(page, T_XMAS);
+	});
+
+	test('failure_draws_no_keepsakes_and_no_season_rows', async ({ page }) => {
+		const api = await installApi(page, world());
+		api.on('GET /azits/{nickname}', () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto(roomPath(O));
+		await expect(tryAgain(page)).toBeVisible();
+		await expect(keepsakeIn(page, 2026)).toHaveCount(0);
+		await expect(page.getByRole('link', { name: new RegExp(T_BOOK) })).toHaveCount(0);
+	});
+});
+
+/** 방문 불가 화면의 보이는 글(닉네임은 빈칸으로) */
+async function notVisitableText(page: Page, nickname: string): Promise<string> {
+	await page.goto(roomPath(nickname));
+	await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
+	await page.waitForTimeout(300);
+	return (await visibleText(page)).replace(/\s+/g, ' ').trim();
+}
+
+test.describe('not visitable (404)', () => {
+	test('unknown_nickname_shows_the_not_visitable_line_with_a_back_control', async ({ page }) => {
+		await installApi(page, world());
+		await page.goto(roomPath('없는이름'));
+		await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
+		await expect(await backArrow(page)).toBeVisible();
+		await expect(tryAgain(page), '방문 불가는 실패가 아니다: 다시 시도하기 없음').toHaveCount(0);
+		await expect(page.getByRole('link', { name: new RegExp(T_XMAS) })).toHaveCount(0);
+	});
+
+	test('not_visitable_line_does_not_say_why', async ({ page }) => {
+		await installApi(page, world());
+		await page.goto(roomPath(STRANGER));
+		const line = page.getByText(NOT_VISITABLE).first();
+		await expect(line).toBeVisible();
+		expect(await visibleText(page)).not.toMatch(REASON_WORDS);
+	});
+
+	test('not_visitable_screen_does_not_show_the_nickname_or_keepsakes', async ({ page }) => {
+		// 귤껍질은 가짜 서버에 있고 받은 기념품도 있지만 함께한 시즌이 없다 → 404. 화면에 이름·기념품이 없다
+		await installApi(page, world());
+		await page.goto(roomPath(STRANGER));
+		await expect(page.getByText(NOT_VISITABLE).first()).toBeVisible();
+		expect(await visibleText(page)).not.toContain(STRANGER);
+		expect(await headerText(page)).not.toContain(STRANGER);
+		await expect(keepsakeIn(page, 2026)).toHaveCount(0);
+	});
+
+	test('every_not_visitable_case_shows_the_same_screen', async ({ page }) => {
+		await installApi(page, world());
+		const unknown = await notVisitableText(page, '없는이름');
+		// 있는 계정, 함께한 시즌 없음
+		expect(await notVisitableText(page, STRANGER)).toBe(unknown);
+		// 형식 틀림(21자, 보이지 않는 글자)도 같다
+		expect(await notVisitableText(page, 'a'.repeat(21))).toBe(unknown);
+		expect(await notVisitableText(page, 'Gi\u200bni')).toBe(unknown);
+	});
+
+	test('not_visitable_screen_is_the_same_when_the_server_404s_a_known_owner', async ({ page }) => {
+		// 가람이 그사이 닉네임을 바꿈·계정을 지움·함께한 시즌이 없어짐 → 서버는 모두 같은 404
+		const api = await installApi(page, world());
+		const baseline = await notVisitableText(page, '없는이름');
+		api.on('GET /azits/{nickname}', () => ({ status: 404, body: { error: 'not_found' } }));
+		const garamGone = (await notVisitableText(page, O)).replaceAll(O, '');
+		expect(garamGone).toBe(baseline);
+	});
+});
+
+test.describe('login and my own nickname', () => {
+	test('logged_out_person_opening_an_azit_address_lands_on_the_first_address', async ({ page }) => {
+		await installApi(page, { ...world(), loggedIn: false });
+		await page.goto(roomPath(O));
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+		await expect(seasonRow(page, T_XMAS)).toHaveCount(0);
+	});
+
+	test('logged_out_person_opening_an_azit_season_address_lands_on_the_first_address', async ({ page }) => {
+		await installApi(page, { ...world(), loggedIn: false });
+		await page.goto(`${roomPath(O)}/7K3M-Q9TD`);
+		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
+	});
+
+	test('my_own_nickname_address_goes_to_the_diary_without_asking_the_azit', async ({ page }) => {
+		const api = await installApi(page, world());
+		await page.goto(roomPath(ME));
+		await expect.poll(() => decodedPath(page)).toBe('/diary');
+		await page.waitForTimeout(500);
+		expect(api.azitCalls(), '내 닉네임으로 GET /azits/{nickname}를 부르지 않는다').toEqual([]);
+		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
+	});
+});

@@ -5,9 +5,9 @@ Python 3.12 + FastAPI + SQLAlchemy 2 (async) + PostgreSQL 16. 모듈 계약은
 [`docs/architecture/overview.md`](../docs/architecture/overview.md).
 
 코드는 코어(`app/core/` + `config.py`, `db/`, `security/`, `sms.py`, `invite_codes.py`)와 기능
-(`app/features/{auth,seasons,answers,comments,accounts}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
+(`app/features/{auth,seasons,answers,comments,accounts,azits}/`, 각각 `api.py`·`service.py`·`__init__.py`) 두 층이다.
 코어는 기능을 import하지 않고, 기능은 다른 기능의 패키지(`__init__.py`가 내보낸 이름)만 쓴다. 방향은
-accounts → comments → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
+azits → accounts → comments → answers → seasons → auth. 규칙: [`docs/engineering/backend.md`](../docs/engineering/backend.md) 0절.
 
 ## 준비
 

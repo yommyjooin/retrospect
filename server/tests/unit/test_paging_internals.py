@@ -20,8 +20,8 @@ from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 from starlette.datastructures import QueryParams
 
 from app.core import http as common
+from app.core.nickname import nickname_key_of
 from app.db.models import Answer, Question, Season, User
-from app.features.accounts import service as nicknames
 from app.features.answers import service as answering
 from app.features.answers.service import AnswerView, Icon
 from app.features.seasons import service as seasons_service
@@ -132,7 +132,7 @@ async def _user(sm: SM, nickname: str | None = None) -> uuid.UUID:
     async with sm.begin() as s:
         user = User(
             nickname=nickname,
-            nickname_key=None if nickname is None else nicknames.nickname_key_of(nickname),
+            nickname_key=None if nickname is None else nickname_key_of(nickname),
             **({} if nickname is None else icon_values()),
         )
         s.add(user)
@@ -514,7 +514,7 @@ _NAMES = ["🎄트리", "하늘", "Zeta", "가나다", "❤b", "alpha", "9lives"
 
 
 def test_people_are_sorted_by_nickname_key_code_points() -> None:
-    people = [(n, nicknames.nickname_key_of(n), _ICON, n == "하늘") for n in _NAMES]
+    people = [(n, nickname_key_of(n), _ICON, n == "하늘") for n in _NAMES]
     got = answering._by_nickname_key(people)
     assert [p.nickname for p in got] == [
         "9lives",
