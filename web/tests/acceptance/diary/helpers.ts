@@ -8,6 +8,7 @@ import {
   type SeedSeason,
 } from "./fake-api";
 import { expectReallyVisible } from "../visible";
+import { AZIT_TAB_ON } from "../../../src/lib/features/azit/tab-switch";
 
 /** 다이어리 경로(가정: web-client.md 1-2에 아직 없다. README "가정") */
 export const DIARY_PATH = "/diary";
@@ -17,7 +18,13 @@ export const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 export const exactly = (t: string) => new RegExp(`^\\s*${escapeRe(t)}\\s*$`);
 
 // --- 문구(design/current/diary-more.md "문구". ※ = 임시, README "문구") ---
-export const TAB_NAMES = ["다이어리", "시즌", "더보기"] as const;
+/**
+ * 아래 탭 이름, 왼쪽부터. #489(12-16 대표 "응 그렇게 하자."): 아지트·다이어리·시즌·더보기 넷.
+ * 대비책(flows 11 "대비책", PM 결정 12-17 `AZIT_TAB_ON` 꺼짐): 다이어리·시즌·더보기 셋.
+ */
+export const TAB_NAMES: readonly string[] = AZIT_TAB_ON
+  ? ["아지트", "다이어리", "시즌", "더보기"]
+  : ["다이어리", "시즌", "더보기"];
 export const LOADING = "불러오는 중…";
 export const LOAD_FAIL_TITLE = "다이어리를 불러오지 못했어요"; // ※
 export const LOAD_FAIL_LINE = "연결을 확인하고 다시 시도해 주세요."; // ※
@@ -417,7 +424,7 @@ export async function nonTabControls(page: Page): Promise<string[]> {
           ).trim(),
         ),
     );
-  return names.filter((n) => !(TAB_NAMES as readonly string[]).includes(n));
+  return names.filter((n) => !TAB_NAMES.includes(n));
 }
 
 /** 마지막 PATCH /answers/{id} 요청 본문 */

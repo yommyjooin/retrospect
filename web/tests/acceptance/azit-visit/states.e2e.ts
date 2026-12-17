@@ -1,9 +1,11 @@
 // 남의 아지트 방 화면의 상태(#501): 불러오는 중, 실패 → "다시 시도하기", 방문 불가(모든 404가 같은 화면, 이유 없음),
 // 로그인 전(401) → 웹 첫 주소, 내 닉네임 주소 → 서버를 부르기 전에 /diary(PM 결정 12-17: #489가 /azit를 만들기 전까지).
+// #489: 아지트 탭이 켜지면(AZIT_TAB_ON) 내 닉네임 주소는 /azit(acceptance-change).
 // 명세: docs/design/flows/11-azit-diary.md "남의 아지트" 상태 이름(방문 가능·방문 불가·내 아지트), 자리 표 "방문 불가" 칸,
 // "서버가 내려주는 것과 숨기는 것" 방문 불가 응답, 경계 표 "불러오는 중 / 실패"·"`401`", contracts/azits.md "방문 불가 (`404`)".
 // PM 범위(이슈 #501 12-17) 1·3·4·7.
 import { expect, test, type Page } from '@playwright/test';
+import { AZIT_TAB_ON } from '../../../src/lib/features/azit/tab-switch';
 import { ME, installApi } from './fake-api';
 import {
 	LOADING,
@@ -150,10 +152,12 @@ test.describe('login and my own nickname', () => {
 		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 	});
 
-	test('my_own_nickname_address_goes_to_the_diary_without_asking_the_azit', async ({ page }) => {
+	test('my_own_nickname_address_goes_to_my_own_place_without_asking_the_azit', async ({ page }) => {
+		// #489(acceptance-change): 아지트 탭이 켜지면 내 닉네임 주소는 `/azit`(flows 11 "남의 아지트" 주소, 계약 azits.md 방문 불가 3
+		// "화면은 /azit로 보낸다"). 대비책(AZIT_TAB_ON 꺼짐)이면 지금처럼 `/diary`.
 		const api = await installApi(page, world());
 		await page.goto(roomPath(ME));
-		await expect.poll(() => decodedPath(page)).toBe('/diary');
+		await expect.poll(() => decodedPath(page)).toBe(AZIT_TAB_ON ? '/azit' : '/diary');
 		await page.waitForTimeout(500);
 		expect(api.azitCalls(), '내 닉네임으로 GET /azits/{nickname}를 부르지 않는다').toEqual([]);
 		await expect(page.getByText(NOT_VISITABLE)).toHaveCount(0);
