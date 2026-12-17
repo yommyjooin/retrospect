@@ -543,7 +543,7 @@
 </main>
 
 {#if sheetOpen && sheetArea === 'face' && icon !== null && faceShown !== null}
-	<Sheet title={m.faceSheet.title} onclose={onSheetClose} closeDisabled={sending}>
+	<Sheet title={m.faceSheet.title} onclose={onSheetClose} closeDisabled={sending} focusTitle>
 		<div class="confirm">
 			<div class="pair">
 				<PersonIcon icon={icon} size="large" cell={4} label={m.faceSheet.nowAria(describePerson(icon))} />
@@ -564,7 +564,7 @@
 		</div>
 	</Sheet>
 {:else if sheetOpen && sheetArea === 'nickname'}
-	<Sheet title={m.nicknameSheet.title} onclose={onSheetClose} closeDisabled={sending}>
+	<Sheet title={m.nicknameSheet.title} onclose={onSheetClose} closeDisabled={sending} focusTitle>
 		<div class="confirm">
 			<p class="names" aria-hidden="true">
 				<span>{nickname}</span>

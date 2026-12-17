@@ -13,8 +13,8 @@
 // - 후보에서 지금 아이콘·잡아 둔 아이콘·모의 참여자의 얼굴을 뺀다. (#487)
 // - 닉네임 눈오리·몽글·솔방울·크리스마스눈사람은 이미 있음(409 nickname_taken). (#89)
 // - 닉네임 운영자는 막힘(400). (#89)
-// - GET /me/profile에 nickname_changeable_at(센 바꾸기 + 30일, 지금 할 수 있으면 null). (#283)
-// - PUT /me/nickname은 계약 검사 순서 1–6: 모양만 바꾸기·되돌리기(내 잡아 둔 이름)는 30일과 상관없이 200, 센 바꾸기는 30일 잠김(409 nickname_change_too_soon), 떠난 이름은 30일 잡아 둠. (#283)
+// - GET /me/profile에 nickname_changeable(닉네임 변경권 1장 이상이면 true). 새 계정은 변경권 1장, 번호 끝자리 4205는 0장. (#487 12-17)
+// - PUT /me/nickname은 계약 검사 순서: profile_required → invalid_body → invalid_nickname → 지금 닉네임과 같은 글자는 200(바뀐 것 없음, 변경권 그대로) → 변경권 0이면 409 nickname_change_unavailable → 다른 사람이 쓰거나 잡아 둔 이름은 409 nickname_taken → 200 {nickname, nickname_changeable}. 대소문자·띄어쓰기만 바꿔도 변경권 1 줄고, 떠난 이름을 30일 잡아 둔다. (#487)
 // - 막는 이름: 운영자·관리자·Retrospect·탈퇴한 사용자를 품은 이름, "나", 시발·rape(시발점·grape는 됨). (#283)
 // - 닉네임 "잡아둔이름"은 다른 계정이 잡아 둔 이름(409 nickname_taken). (#283)
 // - 바꾸기 닉네임에 "실패"가 있으면 한 번 503, "끊김"이 있으면 네트워크 끊김. (#283)
@@ -155,15 +155,11 @@ function myHolds(now: number): Record<string, number> {
 	return state.nicknameHolds;
 }
 
-/** 센 바꾸기를 할 수 있게 되는 시각(ISO), 지금 할 수 있거나 닉네임이 없으면 null */
-function changeableAt(now: number): string | null {
-	if (state.nickname === null || state.nicknameChangedAt === null) return null;
-	const at = state.nicknameChangedAt + NICKNAME_LOCK_MS;
-	return now < at ? new Date(at).toISOString() : null;
-}
-
 /** 얼굴 바꾸기를 할 수 있나: 닉네임이 있고 변경권 1장 이상 */
 const iconChangeable = (): boolean => state.nickname !== null && state.iconTickets >= 1;
+
+/** 닉네임 바꾸기를 할 수 있나: 닉네임이 있고 변경권 1장 이상 */
+const nicknameChangeable = (): boolean => state.nickname !== null && state.nicknameTickets >= 1;
 
 /** 다른 계정이 쓰거나 잡아 둔 키인가 */
 const takenByOthers = (k: string) => TAKEN.some((t) => nickKey(t) === k) || OTHERS_HELD.includes(k);
@@ -229,7 +225,7 @@ export const profileHandlers = [
 			? HttpResponse.json({
 					nickname: state.nickname,
 					icon: state.icon,
-					nickname_changeable_at: changeableAt(Date.now()),
+					nickname_changeable: nicknameChangeable(),
 					icon_changeable: iconChangeable()
 				})
 			: unauthorized()
@@ -310,27 +306,16 @@ export const profileHandlers = [
 		const now = Date.now();
 		const k = nickKey(v);
 		const leaving = nickKey(state.nickname);
-		const holds = myHolds(now);
-		if (k === leaving) {
-			// 3 모양만 바꾸기: 세지 않고 잡아 두지 않는다
-			state.nickname = v;
-			return HttpResponse.json({ nickname: v });
-		}
-		if (k in holds) {
-			// 4 되돌리기: 세지 않는다. 돌아간 이름은 잡아 둔 이름에서 빠지고 떠나는 이름을 30일 잡아 둔다
-			delete holds[k];
-			holds[leaving] = now + NICKNAME_LOCK_MS;
-			state.nickname = v;
-			return HttpResponse.json({ nickname: v });
-		}
-		// 5 센 바꾸기
-		if (changeableAt(now) !== null) return err(409, 'nickname_change_too_soon');
-		// 6 겹침
-		if (takenByOthers(k)) return err(409, 'nickname_taken');
-		holds[leaving] = now + NICKNAME_LOCK_MS;
-		state.nicknameChangedAt = now;
+		// 3 지금 닉네임과 글자까지 같다(앞뒤 공백 정리 뒤): 바뀐 것 없음, 변경권 그대로
+		if (v === state.nickname) return HttpResponse.json({ nickname: v, nickname_changeable: nicknameChangeable() });
+		// 4 변경권 없음
+		if (state.nicknameTickets < 1) return err(409, 'nickname_change_unavailable');
+		// 5 겹침: 다른 계정이 쓰거나 잡아 둔 이름. 모양만 바꾸기(내 이름의 비교 키와 같음)는 겹침이 아니다
+		if (k !== leaving && takenByOthers(k)) return err(409, 'nickname_taken');
+		myHolds(now)[leaving] = now + NICKNAME_LOCK_MS;
+		state.nicknameTickets -= 1;
 		state.nickname = v;
-		return HttpResponse.json({ nickname: v });
+		return HttpResponse.json({ nickname: v, nickname_changeable: nicknameChangeable() });
 	}),
 	http.post(apiUrl('/me/nickname-suggestions'), async ({ request }) => {
 		if (!state.loggedIn) return unauthorized();

@@ -33,15 +33,13 @@
 	import { profileMessages } from './profile-messages';
 
 	type Props = {
-		/** 세션이 끝났다(401): 부르는 쪽이 웹 첫 주소로 보낸다 */
-		onunauthorized: () => void;
 		/** 로그아웃을 마쳤다(서버 세션 끝, 쓰던 글 지움): 부르는 쪽이 웹 첫 주소 + 토스트로 보낸다 */
 		onloggedout: () => void;
 		/** 프로필 수정 화면을 연다(프로필 불러오기 실패의 다시 시도하기) */
 		onchange: () => void;
 	};
 
-	let { onunauthorized, onloggedout, onchange }: Props = $props();
+	let { onloggedout, onchange }: Props = $props();
 
 	type ToastView = {
 		text: string;

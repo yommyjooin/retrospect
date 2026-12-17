@@ -47,8 +47,7 @@
 | `/diary` | 다이어리: 내 답을 시즌 묶음별로(`features/diary`, #281). 아래 탭 다이어리·시즌·더보기(지금 탭 다이어리). 로그인 전이면 `/` | 필요 |
 | `/me`, `/sky` | 아지트, 하늘 | 필요 |
 | `/more` | 더보기: "내 계정" 라벨 + 상자(닉네임 › · "연결된 로그인" 값만) + 상자(로그아웃 ›) + 카드 밖 맨 아래 "계정 삭제" 링크, 아래 탭(`features/account` `MoreScreen`, #283, #338). 로그아웃 시트는 같은 경로의 방문 기록(`{sheet: {id: 'logout'}}`) 하나로 연다(#409). 보내는 중 뒤로 가면 시트만 닫고 결과를 기다려, 끝이면 `/` + 토스트, 실패면 더보기 + 토스트(흐름 12). 로그인 전이면 `/`. "연결된 로그인"은 누르는 동작이 없고, 값은 서버 가린 번호(`user.phone` `+8210****5678`)에서 만든 "010-••••-5678 · 나에게만 보여요"(`formatMaskedPhone`, 계약 모양 `+82XX****NNNN`만 받고 국내 화면 모양 `010-****-5678`도 틀린 모양이다. 모양이 안 맞으면 값 비움, #399) 또는 "카카오 계정"의 번호 값은 `aria-hidden`이고, 같은 자리의 `sr-only` 글이 스크린리더 이름이다("휴대폰 번호 공일공, 가운데 가림, 끝 오육칠팔, 나에게만 보여요", `maskedPhoneParts`·`spellDigits`, 서버 값 모양이 안 맞으면 이름도 없음, #400). "로그아웃"은 확인 시트("로그아웃할까요?" / "이 기기에 쓰던 글은 지워져요." / "로그아웃"·"그대로 두기") → `POST /auth/logout`. 204와 401(이미 끝난 세션)이면 `markSessionEnded`와 같이 메모리 상태·`draft:*`·`iconDraft`를 지우고 다른 탭에 알린 뒤 `/`(replace) + 토스트 "로그아웃했어요". 끊김·5xx·20초 시간 초과(`LOGOUT_TIMEOUT_MS`, 시간 초과는 5xx와 같은 서버 오류 문장)이면 시트를 닫지 않고 시트 안에 공용 실패 문장(`commonMessages.noResponseLine`·`serverLine`)을 보인다(쿠키가 남을 수 있어 로컬 상태를 지우지 않는다). 누르는 중에는 두 버튼이 꺼진다 | 필요 |
-| `/more/face` | 얼굴 바꾸기(`features/account` `FaceChange`, #487, 흐름 12). 확인 시트는 같은 경로의 방문 기록(`{sheet: {id: 'face-confirm'}}`) 하나로 연다(`/more/nickname`과 같은 방식). 열면 `GET /me/profile`, 바꿀 수 있을 때만 `POST /me/icon-candidates`(후보는 처음 짓기 `FacePicker`와 같다, web-client-scene.md 3-3). 짓기 전·변경권 없음이면 더보기로 바꿔 넣는다. 로그인 전이면 `/` | 필요 |
-| `/more/nickname` | 닉네임 바꾸기(`features/account` `NicknameChange`, #283, 흐름 12). 확인 시트는 같은 경로의 방문 기록(`{sheet: {id: 'nickname-confirm'}}`) 하나로 연다. 더보기에서 열어 바꾸면 화면과 시트 기록을 함께 되돌린다. 화면을 떠났다가 앞으로 가기로 이전 시트 기록에 돌아오면 주 버튼을 눌러야 시트가 열린다. 요청 중 뒤로 가면 늦은 응답으로 이동하거나 알리지 않는다. 로그인 전이면 `/` | 필요 |
+| `/more/profile` | 프로필 수정(`features/account` `ProfileEdit`, #487 12-17, 흐름 12). 얼굴 바꾸기와 닉네임 바꾸기(#283)를 합친 한 화면이다(옛 `/more/face`·`/more/nickname`은 없다). 확인 시트는 같은 경로의 방문 기록 하나(`{sheet: {id: 'face-confirm'}}` 또는 `'nickname-confirm'`, 한 번에 하나)로 연다. 열면 `GET /me/profile`, 후보(`POST /me/icon-candidates`)는 "얼굴 바꾸기"를 눌러야 부른다(`FacePicker`, web-client-scene.md 3-3). 짓기 전·고칠 것 없음이면 문장 없이 더보기로 바꿔 넣는다. 더보기에서 열어 바꾸면 화면과 시트 기록을 함께 되돌린다. 요청 중 뒤로 가면 늦은 응답으로 이동하지 않고 알리지 않는다. 로그인 전이면 `/` | 필요 |
 | `/more/delete` | 계정 삭제(`web-client-rules.md` 7-3) | 필요 |
 | `/auth/kakao` | 카카오가 돌려보내는 주소(#30). 화면은 기다림 하나. 로그인과 계정 삭제 다시 확인이 같은 주소다(아래 3-3 "카카오") | 필요 없음 |
 
@@ -58,7 +57,7 @@
 - 화면은 경로의 코드를 seasons 계약 `normalize_invite_code`와 같은 규칙으로 고친 뒤 `replaceState`로 `XXXX-XXXX` 모양으로 바꾼다.
 - 시트(질문 시트, 읽기 시트, 로그인 시트)는 경로가 아니다. 추천: SvelteKit shallow routing(`pushState`)으로 기록을 하나 쌓는다. 그래서 뒤로 가기(안드로이드 뒤로 버튼 포함)가 시트를 닫는다.
 - 모르는 경로는 "링크를 열 수 없음" 화면(flows 1-A)이다. 응답 상태는 200이다(SPA 한계).
-- 새 웹 라우트는 같은 PR에서 클라이언트 보고 경로 목록(`WEB_ROUTES`)에 등록한다. #283에서는 `/more`와 `/more/nickname`을, #487에서는 `/more/face`를 등록한다. 세부는 [클라이언트 보고 계약](contracts/client-reports.md#경로-틀).
+- 새 웹 라우트는 같은 PR에서 클라이언트 보고 경로 목록(`WEB_ROUTES`)에 등록한다. #283에서는 `/more`와 `/more/nickname`을 등록했고, #487(12-17)에서는 `/more/nickname`을 `/more/profile`로 바꾼다. 세부는 [클라이언트 보고 계약](contracts/client-reports.md#경로-틀).
 - 적용(#89):
   1. `/`(`routes/+page.svelte`): ~~로그인 여부와 상관없이 코드 입구(`features/season` `CodeEntry`)~~ 세션에 따라 화면이 갈린다(#211, 아래 적용(#211)). 로그인한 사람은 #211까지 `CodeEntry` + "새 시즌 만들기" 임시 화면이었고(#171), #261부터 `/seasons`로 보낸다(아래 적용(#261)).
   2. `/i/[code]`(`routes/i/[code]/+page.svelte`): 경로의 코드를 `normalizeInviteCode`(계약 규칙)로 고친다. 형식이 틀리면 요청 없이 링크 오류다. 시즌을 받으면 서버가 준 `invite_code`(`XXXX-XXXX`)로 `replaceState`한다.

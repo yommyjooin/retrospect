@@ -80,8 +80,8 @@ export const state = {
 	iconTickets: 1,
 	/** 내 잡아 둔 아이콘: 비교 키 → release_at(ms) (#487) */
 	iconHolds: {} as Record<string, number>,
-	/** 마지막 센 바꾸기 시각(ms, 계약 answers nickname_changed_at). 처음 짓기는 세지 않아 null (#283) */
-	nicknameChangedAt: null as number | null,
+	/** 닉네임 바꾸기 변경권 장수(계약 answers User.nickname_change_tickets, 처음 1장, #487 12-17) */
+	nicknameTickets: 1,
 	/** 내 잡아 둔 이름: 비교 키 → release_at(ms) (#283) */
 	nicknameHolds: {} as Record<string, number>,
 	/** "실패"가 든 바꾸기의 503을 이미 한 번 줬는가 (#283) */
@@ -106,7 +106,7 @@ const CARRIED = [
 	'userId',
 	'nickname',
 	'icon',
-	'nicknameChangedAt',
+	'nicknameTickets',
 	'nicknameHolds',
 	'iconTickets',
 	'iconHolds',
