@@ -378,8 +378,8 @@
 		min-height: 48px;
 	}
 	.who .lab {
-		font: var(--t-meta);
-		color: var(--meta);
+		font: var(--t-label);
+		color: var(--tx);
 	}
 	.who .nm {
 		max-width: 280px;
@@ -401,7 +401,7 @@
 	.grp {
 		margin: 0 0 8px;
 		font: var(--t-label);
-		color: var(--meta);
+		color: var(--tx);
 	}
 	.card.second {
 		margin-top: 16px;

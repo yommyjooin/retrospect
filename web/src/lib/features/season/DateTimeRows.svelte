@@ -181,7 +181,7 @@
 		flex: none;
 		width: 88px;
 		font: var(--t-label);
-		color: var(--sub);
+		color: var(--tx);
 	}
 	.val {
 		flex: 1;
