@@ -379,8 +379,8 @@ jobs:
           for f in cards states entries closed; do
             grep -q "acceptance/flow-14/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397)
-          for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer; do
+          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483)
+          for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer two-step bookshelf action-menu; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 공개 후 읽기 시트의 로그인 링크(#262), 남기기 → 카카오(#402)
@@ -403,6 +403,10 @@ jobs:
           grep -q 'acceptance/writer-inert/writer-inert.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           # 종이 글쓰기 Esc = 닫기 ×(#448)
           grep -q 'acceptance/writer-esc/writer-esc.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
+          # 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인(#458 12-17)
+          for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm; do
+            grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
           grep -q 'acceptance/tab-title/tab-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/tour-buttons/tour-buttons.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
@@ -496,6 +500,7 @@ jobs:
           tests/acceptance/read-sheet-login/link.e2e.ts
           tests/acceptance/read-sheet-people
           tests/acceptance/writer-esc/writer-esc.e2e.ts
+          tests/acceptance/my-answer/read-mode.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:

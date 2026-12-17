@@ -17,6 +17,7 @@ import {
   type Seed,
 } from "./fake-api";
 import {
+  openMyAnswerEditor,
   LEAVE_FAILED,
   PRIVATE_DESC_AFTER,
   PRIVATE_DESC_BEFORE,
@@ -213,7 +214,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await expect(paper(page)).toHaveValue(BODY.meQ0);
     await expect(closeWithoutEditing(page)).toBeVisible();
     await expect(toPrivateLink(page)).toBeVisible();
@@ -226,7 +227,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await toPrivateLink(page).click();
     const sheet = privateSheet(page);
     await expect(sheet).toBeVisible();
@@ -248,7 +249,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await toPrivateLink(page).click();
     await privateSheet(page)
       .getByRole("button", { name: "그대로 두기", exact: true })
@@ -263,7 +264,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await toPrivateLink(page).click();
     await privateSheet(page)
       .getByRole("button", { name: "나만 보기", exact: true })
@@ -284,7 +285,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await toPrivateLink(page).click();
     await privateSheet(page)
       .getByRole("button", { name: "나만 보기", exact: true })
@@ -303,7 +304,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page);
     await openYard(page);
     await openReadSheet(page);
-    await myAnswerChip(page, q(0)).click();
+    await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
     await replaceText(page, "고쳐 남기는 목도리 이야기");
     await leaveButton(page).click();
     await expect(toast(page, "고쳐 남겼어요")).toBeVisible();
@@ -320,7 +321,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await privateChip(page, q(1)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(1)));
     await expect(paper(page)).toHaveValue(BODY.meQ1);
     await expect(saveButton(page)).toBeVisible();
     await expect(leaveButton(page)).toHaveCount(0);
@@ -334,7 +335,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await privateChip(page, q(1)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(1)));
     await leaveAgainLink(page).click();
     await expect(toast(page, "다시 남겼어요")).toBeVisible();
     const patches = patchesOf(api);
@@ -351,7 +352,7 @@ test.describe("only me after reveal (6-4, 6-5)", () => {
     const api = await installApi(page, { seeds: withMyPrivateQ1() });
     await openYard(page);
     await openReadSheet(page);
-    await privateChip(page, q(1)).click();
+    await openMyAnswerEditor(page, privateChip(page, q(1)));
     await replaceText(page, "혼자 고쳐 둔 아침 이야기");
     await saveButton(page).click();
     await expect(toast(page, "나만 보기로 저장했어요")).toBeVisible();

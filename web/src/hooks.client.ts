@@ -39,7 +39,22 @@ function startClientReports(): void {
 	addEventListener('pagehide', () => flushReports());
 }
 
+/**
+ * 열려 있던 시트·글쓰기는 새로고침·뒤로·앞으로에서만 되살린다(persistState, 03 "새로고침").
+ * 주소를 다시 열어 들어온 것(navigate)은 새 방문이라 기록에 남은 상태를 버린다. SvelteKit이 기록을 읽기 전(init)에 한다.
+ */
+function forgetStateOnFreshVisit(): void {
+	const nav: PerformanceEntry | undefined = performance.getEntriesByType('navigation')[0];
+	// 새로고침·뒤로·앞으로라고 알려 준 때만 남긴다. 기록이 없거나 주소로 들어온 것(navigate)이면 새 방문이다
+	if (nav instanceof PerformanceNavigationTiming && nav.type !== 'navigate') return;
+	const entry = history.state as Record<string, { persistState?: boolean } | undefined> | null;
+	const meta = entry?.['sveltekit:metadata'];
+	if (!entry || !meta?.persistState) return;
+	history.replaceState({ ...entry, 'sveltekit:metadata': { ...meta, persistState: false } }, '');
+}
+
 export const init: ClientInit = async () => {
+	forgetStateOnFreshVisit();
 	startClientReports();
 	// 개발 서버에서만 모의 API를 켠다. 운영 빌드에는 MSW와 worker 파일이 들어가지 않는다(tests/rules/build-output.test.ts).
 	if (import.meta.env.DEV && import.meta.env.VITE_MOCK_API === '1') {

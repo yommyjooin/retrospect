@@ -10,7 +10,7 @@ import {
 	expectBackInYard,
 	leaveButton,
 	myAnswerRow,
-	openRow,
+	editRow,
 	openSheet,
 	openYard,
 	paper,
@@ -36,7 +36,7 @@ const patches = (api: FakeApi) =>
 
 async function openMyAnswer(page: Page, i: number): Promise<void> {
 	if (!(await paper(page).isVisible())) {
-		await openRow(page, (p) => myAnswerRow(p, q(i)));
+		await editRow(page, (p) => myAnswerRow(p, q(i)));
 	}
 }
 
@@ -105,7 +105,7 @@ test.describe('last visible answer before reveal in the yard writer', () => {
 		expect(api.mine.map((a) => a.is_private)).toEqual([true, false]);
 		// 남은 하나(질문 1)가 마지막 보이는 답
 		await openSheet(page);
-		await openRow(page, (p) => myAnswerRow(p, q(1)));
+		await editRow(page, (p) => myAnswerRow(p, q(1)));
 		await toPrivateLink(page).click();
 		await expect(toast(page, LAST_VISIBLE)).toBeVisible();
 		await expect(privateSheet(page)).toHaveCount(0);

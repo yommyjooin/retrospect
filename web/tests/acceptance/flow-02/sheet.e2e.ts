@@ -34,7 +34,7 @@ test.describe('questions tab (2-1, 4-5)', () => {
 		await expect(questionSheet(page).getByText('하나만 남겨도 괜찮아요.', { exact: true })).toBeVisible();
 		await expect(myAnswerRow(page, q(0))).toBeVisible();
 		await expect(myAnswerRow(page, q(0))).toContainText('내 답');
-		// 4-5: 칩은 "내 답" 그대로, 이름만 "…, 나만 보는 내 답 열기"(12-05)
+		// 4-5: 칩은 "내 답" 그대로, 이름만 "…, 나만 보는 내 답 보기"(12-05, #479 PM 판단으로 "열기" → "보기")
 		await expect(privateRow(page, q(1))).toBeVisible();
 		await expect(privateRow(page, q(1))).toContainText('내 답');
 		await expect(myAnswerRow(page, q(1))).toHaveCount(0);

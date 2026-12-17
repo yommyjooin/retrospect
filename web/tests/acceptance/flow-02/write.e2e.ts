@@ -1,18 +1,22 @@
 // 글쓰기: 새 답(3-1), 닉네임 전(3-2, 흐름 01 5-1로 가는 데까지), 남겼어요(3-3), 남기지 못했어요(3-4), 빈 채로 남기기(3-5),
 // 고쳐 남기기(4-1 내 답이 채워져 열림·"고치지 않고 닫기"·2000자, 4-2 고쳐 남겼어요).
+// #479: "내 답"은 내 답 읽기를 연다. 고치기는 [고치기]를 누른 뒤다(editRow). 고치기의 닫기는 내 답 읽기로 돌아간다.
 // 명세: design/current/flow-02-before.md 3-1–3-5·4-1·4-2·"문구", docs/design/flows.md 3절(화면 순서, 분기표, 빈 상태·로딩·오류),
 // contracts/answers.md(POST /invites/{code}/answers, PATCH /answers/{answer_id} {"body"}).
 import { expect, test } from '@playwright/test';
 import { installApi, nonContractPatchKeys, q } from './fake-api';
 import {
 	LEAVE_FAILED,
+	closeReadMode,
 	closeWithoutEditing,
 	closeWriter,
+	editButton,
 	expectBackInYard,
 	leaveButton,
 	meButton,
 	myAnswerRow,
 	nicknameField,
+	editRow,
 	openRow,
 	openSheet,
 	openYard,
@@ -133,7 +137,7 @@ test.describe('leaving fails (3-4)', () => {
 			body: { error: 'unavailable' }
 		}));
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await replaceText(page, NEW);
 		await leaveButton(page).click();
 		await expect(page.getByText(LEAVE_FAILED)).toBeVisible();
@@ -147,7 +151,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 	test('my_answer_opens_filled_with_focus_and_keep_close_label_and_private_link', async ({ page }) => {
 		await installApi(page, { mine: [{ question: 0, body: OLD }] });
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(OLD);
 		await expect(paper(page)).toBeFocused();
 		await expect(closeWithoutEditing(page)).toBeVisible();
@@ -161,7 +165,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 		const start = 'a'.repeat(1995);
 		await installApi(page, { mine: [{ question: 0, body: start }] });
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await paper(page).press('End');
 		await page.keyboard.insertText('b'.repeat(10));
 		await expect.poll(async () => (await paper(page).inputValue()).length).toBe(2000);
@@ -171,8 +175,11 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 	test('closing_without_editing_sends_nothing_and_returns', async ({ page }) => {
 		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await closeWithoutEditing(page).click();
+		// #479: 고치기에서 나가면 내 답 읽기로(❓Q3-479a A). 한 번 더 닫으면 연 곳
+		await expect(editButton(page)).toBeVisible();
+		await closeReadMode(page).click();
 		await expect(paper(page)).toBeHidden();
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
 	});
@@ -181,7 +188,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
 		const id = api.mine[0]?.id;
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await replaceText(page, NEW);
 		await leaveButton(page).click();
 		await expect(toast(page, '고쳐 남겼어요')).toBeVisible();
@@ -196,7 +203,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 		expect(nonContractPatchKeys(body)).toEqual([]);
 		expect(api.callsTo('POST /invites/{code}/answers')).toHaveLength(0);
 		// 다시 열면 고친 글
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(NEW);
 	});
 
@@ -206,7 +213,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 			others: ['몽글']
 		});
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await replaceText(page, NEW);
 		await leaveButton(page).click();
 		await expect(toast(page, '고쳐 남겼어요')).toBeVisible();
@@ -216,7 +223,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 	test('leaving_an_emptied_edit_shows_the_toast_and_sends_nothing', async ({ page }) => {
 		const api = await installApi(page, { mine: [{ question: 0, body: OLD }] });
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await paper(page).fill('');
 		await leaveButton(page).click();
 		await expect(toast(page, '한 줄만 적어도 남길 수 있어요')).toBeVisible();
@@ -231,7 +238,7 @@ test.describe('editing my answer (4-1, 4-2)', () => {
 			return self.defaultReply(call);
 		});
 		await openYard(page);
-		await openRow(page, (p) => myAnswerRow(p, q(0)));
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await replaceText(page, NEW);
 		await leaveButton(page).dblclick();
 		await expect(toast(page, '고쳐 남겼어요')).toBeVisible();

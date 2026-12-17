@@ -17,6 +17,7 @@ const ROUTE_IDS_BEFORE_211 = [
 	'/dev/kakao',
 	'/dev/scene',
 	'/diary', // #281 다이어리
+	'/diary/[seasonId]', // #480 다이어리 시즌 안 화면
 	'/i/[code]',
 	'/i/[code]/manage',
 	'/more', // #283 더보기

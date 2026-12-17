@@ -69,9 +69,22 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
-		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397)
+		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397) + 두 단계·책장·답 동작 메뉴(#480 #483)
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(diary?.[1]?.split(' ').sort()).toEqual(['actions', 'closed-save', 'closed-writer', 'entry', 'list', 'principles', 'question-state', 'refusals', 'reload-after-writer']);
+		expect(diary?.[1]?.split(' ').sort()).toEqual([
+			'action-menu',
+			'actions',
+			'bookshelf',
+			'closed-save',
+			'closed-writer',
+			'entry',
+			'list',
+			'principles',
+			'question-state',
+			'refusals',
+			'reload-after-writer',
+			'two-step'
+		]);
 		// 공개 후 읽기 시트의 로그인 링크(#262) 세 파일 + 남기기 → 카카오(#402)
 		const readSheetLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/read-sheet-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);
@@ -80,6 +93,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
 		// 종이 글쓰기 Esc(#448)
 		expect(e2e).toContain('acceptance/writer-esc/writer-esc.e2e.ts');
+		// 내 답 읽기·고치기·미리보기(#479), 이미 답이 있는 질문에 새 답 남기기(#458), 임시 저장된 글·바꿔 남기기 확인 일곱 파일
+		const myAnswer = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/my-answer\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(myAnswer?.[1]?.split(' ').sort()).toEqual(['already-answered', 'edit-mode', 'new-answer', 'preview', 'read-mode', 'replace-confirm', 'temp-saved']);
 		// 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
 		expect(e2e).toContain('acceptance/tab-title/tab-title.e2e.ts');
 		expect(e2e).toContain('acceptance/tour-buttons/tour-buttons.e2e.ts');
@@ -146,5 +162,11 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 글쓰기 키 처리는 WebKit에서 다르게 움직일 수 있다(#439 Backspace·Tab). Esc도 두 브라우저에서 본다
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/writer-esc\/writer-esc\.e2e\.ts$/m);
+	});
+
+	it('web-e2e-webkit 작업이 내 답 읽기 파일을 돌린다(#479)', () => {
+		// 열린 시즌의 내 답 읽기도 글을 바꿀 수 없는 글 칸이다. WebKit의 읽기 전용 칸 키 처리(#439)를 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/read-mode\.e2e\.ts$/m);
 	});
 });

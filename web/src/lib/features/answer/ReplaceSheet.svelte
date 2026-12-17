@@ -1,0 +1,80 @@
+<!--
+  바꿔 남기기 확인 시트(#458 Q3-458b, 12-17 대표 "2로 하고", flows 3절 "바꿔 남기기 확인 시트", 문구 14·15, design/current/my-answer-479.md 7절).
+  - 불러온 고치기([불러와 고치기]로 연 고치기)에서 본문을 보내기 전에 뜬다. 전에 남긴 답이 이 글로 바뀐다는 것을 묻는다.
+  - 제목: 보이는 답 "전에 남긴 답이 이 글로 바뀌어요. 남길까요?" / 나만 보는 답 "전에 저장한 나만 보는 답이 이 글로 바뀌어요. 저장할까요?". 보조 줄 "바뀌기 전의 답은 다시 볼 수 없어요."
+  - 주 버튼(강조) "계속 고치기", 보조 버튼 "남기기"(나만 보는 답 "저장"). 열리면 "계속 고치기"에 포커스. 위험 색 없음(시안 7절).
+  - 닫기 ×·가림막·Esc·뒤로는 "계속 고치기"와 같다(onkeep): 아무것도 보내지 않는다.
+-->
+<script lang="ts">
+	import { tick } from 'svelte';
+	import Sheet from '#lib/ui/sheet/Sheet.svelte';
+	import { messages } from './messages';
+
+	type Props = {
+		/** 나만 보는 답을 고치고 있다(제목·버튼 글자만 다르다) */
+		privateAnswer: boolean;
+		busy: boolean;
+		/** "남기기"·"저장" */
+		onconfirm: () => void;
+		/** "계속 고치기"·닫기 ×·가림막·Esc·뒤로 */
+		onkeep: () => void;
+	};
+
+	let { privateAnswer, busy, onconfirm, onkeep }: Props = $props();
+
+	let keepBtn = $state<HTMLButtonElement>();
+	// Sheet는 열면 닫기 ×에 포커스를 둔다. 주 버튼이 그 뒤에 받는다
+	$effect(() => {
+		const el = keepBtn;
+		if (!el) return;
+		void tick().then(() => el.focus());
+	});
+
+	function confirm() {
+		if (busy) return;
+		onconfirm();
+	}
+</script>
+
+<Sheet title={privateAnswer ? messages.replaceTitlePrivate : messages.replaceTitle} onclose={onkeep}>
+	<div class="fit">
+		<p class="lead">{messages.replaceSub}</p>
+		<button type="button" class="btn primary" bind:this={keepBtn} onclick={onkeep}>{messages.discardKeep}</button>
+		<button type="button" class="btn line" class:pressed={busy} aria-disabled={busy} onclick={confirm}
+			>{privateAnswer ? messages.replaceSave : messages.replaceLeave}</button
+		>
+	</div>
+</Sheet>
+
+<style>
+	.fit {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding-bottom: 24px;
+	}
+	.lead {
+		font: var(--t-body);
+		color: var(--tx-sub);
+		margin-bottom: 8px;
+	}
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		width: 100%;
+		min-height: var(--btn-h);
+		padding: 0 16px;
+		border: 2px solid var(--line);
+		border-radius: var(--r);
+		font: var(--t-button);
+		cursor: pointer;
+	}
+	.btn.primary {
+		background: var(--cta);
+		color: var(--cta-ink);
+	}
+	.btn.pressed {
+		transform: translateY(2px);
+	}
+</style>

@@ -11,6 +11,8 @@ import { installApi as installBeforeApi, q, type FakeApi as BeforeApi } from '..
 import {
 	closeWithoutEditing,
 	closeWriter,
+	editButton,
+	editRow,
 	leaveButton,
 	myAnswerRow,
 	openSheet,
@@ -33,7 +35,7 @@ import {
 	statusAppears,
 	writeChip
 } from '../flow-03/helpers';
-import { B1, chooseAction, diaryAnswer, diaryHeading, openDiary, Q1, ROW_EDIT, yearEnd } from '../diary/helpers';
+import { B1, chooseAction, diaryAnswer, openDiary, Q1, ROW_EDIT, seasonPathOf, T_YEAR_END, yearEnd } from '../diary/helpers';
 import {
 	closedMyAnswerRow,
 	deviceDraftHas,
@@ -145,14 +147,22 @@ test.describe('Esc on the paper writer opened from the question sheet (03 Esc, #
 		expect(answerWrites(api)).toHaveLength(0);
 	});
 
-	test('esc_on_my_answer_editor_with_no_change_closes_back_to_the_question_sheet', async ({ page }) => {
+	test('esc_on_my_answer_editor_with_no_change_returns_to_read_mode_and_a_second_esc_returns_to_the_question_sheet', async ({
+		page
+	}) => {
+		// #479 acceptance-change: 앞 판 esc_on_my_answer_editor_with_no_change_closes_back_to_the_question_sheet.
+		// 03 "고치기에서 나가기" 바뀐 글 없음: 닫기 × = Esc = 내 답 읽기로(❓Q3-479a A). 내 답 읽기의 Esc는 연 곳으로
 		const api = await installBeforeApi(page, { mine: TWO_VISIBLE });
 		await openYard(page);
 		await openSheet(page);
-		await myAnswerRow(page, q(0)).click();
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await expect(paper(page)).toHaveValue(MY_Q0);
 		await expect(closeWithoutEditing(page)).toBeVisible();
 		await pressEscInWriter(page);
+		await expect(editButton(page), '내 답 읽기로 돌아간다').toBeVisible();
+		await expect(questionSheet(page)).toBeHidden();
+		await page.keyboard.press('Escape');
+		await expect(editButton(page)).toHaveCount(0);
 		await expect(paper(page)).toHaveCount(0);
 		await expect(questionSheet(page)).toBeVisible();
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
@@ -218,7 +228,8 @@ test.describe('Esc on the paper writer opened from the diary (03 Esc, 11, #448)'
 		await waitDraftSaved(page, EDITED);
 		await pressEscInWriter(page);
 		await expect(paper(page)).toHaveCount(0);
-		await expect(diaryHeading(page), '연 곳(다이어리)으로 돌아간다').toBeVisible();
+		// #480: 다이어리 답은 시즌 안 화면에 있다. 연 곳(시즌 안 화면)으로 돌아간다
+		await expect.poll(() => new URL(page.url()).pathname, '연 곳(다이어리 시즌 안 화면)으로 돌아간다').toBe(seasonPathOf(api, T_YEAR_END));
 		await expect(diaryAnswer(page, Q1).first()).toBeVisible();
 		expect(await asks()).toBe(0);
 		expect(api.callsTo('PATCH /answers/{answer_id}'), '보내지 않는다').toHaveLength(0);
@@ -231,7 +242,7 @@ test.describe('Esc on the paper writer opened from the diary (03 Esc, 11, #448)'
 		await expect(paper(page)).toHaveValue(B1);
 		await pressEscInWriter(page);
 		await expect(paper(page)).toHaveCount(0);
-		await expect(diaryHeading(page)).toBeVisible();
+		await expect.poll(() => new URL(page.url()).pathname).toBe(seasonPathOf(api, T_YEAR_END));
 		expect(api.callsTo('PATCH /answers/{answer_id}')).toHaveLength(0);
 	});
 });
@@ -241,7 +252,7 @@ test.describe('Esc on the read-only writer of a closed season (03 Esc, Q-426a, #
 		const api = await installBefore(page, { closed: false, mine: [{ question: 0, body: MY_Q0 }] });
 		await openYard(page);
 		await openSheet(page);
-		await myAnswerRow(page, q(0)).click();
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await replaceText(page, DRAFT);
 		await waitDraftSaved(page, DRAFT);
 		// 다른 기기에서 시즌 주인이 닫았다. 다시 들어온다
@@ -265,7 +276,7 @@ test.describe('Esc with a sheet over the paper writer closes only that sheet (03
 		const api = await installBeforeApi(page, { mine: TWO_VISIBLE });
 		await openYard(page);
 		await openSheet(page);
-		await myAnswerRow(page, q(0)).click();
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await replaceText(page, DRAFT);
 		await toPrivateLink(page).click();
 		await expect(privateSheet(page)).toBeVisible();
@@ -297,17 +308,20 @@ test.describe('Esc with a sheet over the paper writer closes only that sheet (03
 	});
 
 	test('a_second_esc_after_closing_the_private_confirm_sheet_closes_the_writer', async ({ page }) => {
-		// 맨 위 것부터 하나씩: 확인 시트 → 글쓰기 → 질문 시트
+		// 맨 위 것부터 하나씩: 확인 시트 → 고치기 → 내 답 읽기 → 질문 시트(#479)
 		await installBeforeApi(page, { mine: TWO_VISIBLE });
 		await openYard(page);
 		await openSheet(page);
-		await myAnswerRow(page, q(0)).click();
+		await editRow(page, (p) => myAnswerRow(p, q(0)));
 		await toPrivateLink(page).click();
 		await expect(privateSheet(page)).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(privateSheet(page)).toHaveCount(0);
 		await expect(paper(page)).toBeVisible();
 		await pressEscInWriter(page);
+		// #479: 바뀐 글 없는 고치기의 Esc는 내 답 읽기로. 한 번 더 Esc → 질문 시트
+		await expect(editButton(page)).toBeVisible();
+		await page.keyboard.press('Escape');
 		await expect(paper(page)).toHaveCount(0);
 		await expect(questionSheet(page)).toBeVisible();
 		await expect(tree(page)).toBeAttached();

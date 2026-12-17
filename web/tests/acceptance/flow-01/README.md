@@ -68,7 +68,7 @@
 | 질문 시트 | 시트 | `role="dialog"` 이름 "질문에 답하기"(`questionSheet`) | parts README(`Sheet` `title`) |
 | 질문 시트 | 칸 | `role="tab"` "질문"(`aria-selected="true"`로 시작), "함께한 사람" | proto-yard |
 | 질문 시트 | 첫 줄 | 글 "하나만 남겨도 괜찮아요." | flow-01-entry "문구"(12-06 3차) |
-| 질문 시트 | 질문 줄 | 버튼 이름 `{질문 전체}, 쓰기` / `{질문 전체}, 내 답 고치기`(정확히) | proto-yard |
+| 질문 시트 | 질문 줄 | 버튼 이름 `{질문 전체}, 쓰기` / `{질문 전체}, 내 답 보기`(정확히, #479 앞 판 `내 답 고치기`). 누르면 내 답 읽기, [고치기]로 고치기(`openMyAnswerEditor`) | proto-yard, #479 |
 | 함께한 사람 칸 | 남기기 전 한 줄 | "답을 하나 남기면 함께한 사람이 보여요." | 12-06 9차 4 |
 | 함께한 사람 칸 | 사람 줄 / 얼굴 | `role="listitem"`(닉네임 글이 든 줄) 안의 첫 `canvas`·`img`·`svg`·`[role=img]`, 42×42px | person-icon-parts.md 4절 |
 | 종이 글쓰기 | 입력칸 | `textarea` 하나(`paper`), 열리면 포커스, `placeholder` 속성 없음 | flows 3, system.md 9-3 |

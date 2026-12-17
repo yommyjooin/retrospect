@@ -25,6 +25,8 @@ export interface Draft {
 	readonly updatedAt: string;
 	readonly ownerUserId: string | null;
 	readonly baseAnswerId: string | null;
+	/** 불러온 고치기의 고치던 글(#458 03 "바꿔 남기기 확인 시트"): 새로고침 뒤에도 남기기가 확인 시트를 거친다. 탭을 닫으면 그 글과 함께 지운다 */
+	readonly loaded?: boolean;
 }
 /** 사람 아이콘 9개 값(계약 answers "사람 아이콘"). platform은 api를 모르므로 같은 모양을 여기 둔다. */
 export interface IconDraftIcon {

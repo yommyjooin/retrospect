@@ -37,7 +37,6 @@ export const TOAST_QUESTION_GONE = "이 질문은 이제 없어요."; // ※
 export const QUESTION_GONE_LINE = /^\s*이 질문은 이제 없어요\.?\s*$/;
 export const READ_MORE = "더 읽기";
 export const ACTIONS_NAME = "이 답에 할 수 있는 것";
-export const ACTION_SHEET_TITLE = "이 답"; // ※
 export const ROW_EDIT = "고치기";
 export const ROW_PRIVATE = "나만 보기로 바꾸기";
 export const ROW_LEAVE_AGAIN = "다시 남기기";
@@ -171,12 +170,26 @@ export const diaryAnswer = (p: Page, question: string) =>
   p.getByRole("article").filter({ hasText: question });
 export const actionsButton = (scope: Locator) =>
   scope.getByRole("button", { name: ACTIONS_NAME, exact: true });
-export const actionSheet = (p: Page) =>
-  p.getByRole("dialog", { name: ACTION_SHEET_TITLE, exact: true });
-export const privateSheet = (p: Page) =>
-  p.getByRole("dialog", { name: PRIVATE_TITLE, exact: true });
-export const deleteSheet = (p: Page) =>
-  p.getByRole("dialog", { name: DELETE_TITLE, exact: true });
+/**
+ * 답 동작 메뉴(#483 ① ⋯ 옆 작은 메뉴, design/current/action-menu-1216.md M-7): role=menu, 줄은 role=menuitem.
+ * 동작 시트(아래에서 올라오는 창)는 다이어리 답 동작에서 쓰지 않는다(flows 11절 "답 동작 (12-16 #483)").
+ */
+export const actionMenu = (p: Page) => p.getByRole("menu");
+/** 메뉴의 줄 하나 */
+export const menuRow = (menu: Locator, row: string) =>
+  menu.getByRole("menuitem", { name: row, exact: true });
+/** 확인 창: dialog 또는 alertdialog(action-menu-1216.md 1-6 "role=alertdialog"), 이름이 정확히 그 제목 */
+const confirmNamed = (p: Page, name: string) =>
+  p
+    .getByRole("alertdialog", { name, exact: true })
+    .or(p.getByRole("dialog", { name, exact: true }));
+/** 나만 보기 확인(#483: 지우기 확인과 같은 가운데 작은 창, action-menu-1216.md "지우기 확인") */
+export const privateSheet = (p: Page) => confirmNamed(p, PRIVATE_TITLE);
+/** 지우기 확인(#483: 화면 가운데 작은 창, flows 11절 "답 동작") */
+export const deleteSheet = (p: Page) => confirmNamed(p, DELETE_TITLE);
+/** 옛 동작 시트(dialog "이 답"). #483 뒤에는 어디에도 없다 */
+export const oldActionSheet = (p: Page) =>
+  p.getByRole("dialog", { name: "이 답", exact: true });
 export const buttonOrLink = (scope: Page | Locator, name: string) =>
   scope
     .getByRole("button", { name, exact: true })
@@ -191,35 +204,127 @@ export const leaveButton = (p: Page) =>
 export const saveButton = (p: Page) =>
   p.getByRole("button", { name: "저장", exact: true });
 
-/** 로그인한 사람이 다이어리를 열고 목록(또는 빈 상태)이 보일 때까지 */
-export async function openDiary(
+// --- 두 단계(#480): 시즌 목록 화면(책장) → 시즌 안 화면(/diary/{시즌 id}) ---
+
+/** 시즌 안 화면 경로(flows 11절 "주소": 시즌 id는 DiarySeason.id) */
+export const seasonPathOf = (api: FakeApi, title: string) =>
+  `${DIARY_PATH}/${api.season(title).id}`;
+
+/**
+ * 시즌 줄(책장의 표지 한 권). 링크이고 접근 가능한 이름에 시즌 이름 전체가 든다
+ * (design/current/diary-1216.md 접근성 "시즌 덩어리 전체가 <a>", 2차 2 "스크린리더 이름에는 전체 제목").
+ */
+export const cover = (p: Page, title: string) =>
+  p.getByRole("link", { name: new RegExp(escapeRe(title)) });
+
+/** 해 머리(flows 11절 "책장 보강" 1): 누르는 곳이고 이름이 그 해로 시작한다(diary-1216.md 2차 1, aria-expanded) */
+export const yearHead = (p: Page, year: number) =>
+  p.getByRole("button", { name: new RegExp(`^\\s*${year}(?!\\d)`) });
+/** "지운 시즌" 머리(flows 11절 "책장 보강" 1: 처음에 접힌다) */
+export const deletedHead = (p: Page) =>
+  p.getByRole("button", { name: /^\s*지운 시즌/ });
+
+/** 시즌 목록 화면의 접힌 머리(해·"지운 시즌")를 모두 펼친다 */
+export async function expandAll(page: Page): Promise<void> {
+  for (let i = 0; i < 30; i += 1) {
+    const closed = page.locator(
+      'button[aria-expanded="false"], [role="button"][aria-expanded="false"]',
+    );
+    if ((await closed.count()) === 0) return;
+    await closed.first().click();
+  }
+}
+
+/** 로그인한 사람이 다이어리 탭 첫 화면(시즌 목록 화면)을 열고 목록(또는 빈 상태)이 보일 때까지 */
+export async function openDiaryList(
   page: Page,
   o: FakeApiOptions = {},
 ): Promise<FakeApi> {
   const api = await installApi(page, { loggedIn: true, ...o });
   await page.goto(DIARY_PATH);
   await expect(diaryHeading(page)).toBeVisible();
-  const first = api.seasons[0]?.answers[0];
+  const first = api.seasons[0];
   if (first)
-    await expect(diaryAnswer(page, first.question_text).first()).toBeVisible();
+    await expect(
+      cover(page, first.title).or(deletedHead(page)).first(),
+    ).toBeVisible();
   return api;
 }
 
-/** 다이어리 답의 ⋯를 눌러 동작 시트를 연다 */
+/** 시즌 목록 화면에서 그 시즌 줄을 눌러 시즌 안 화면으로 간다(접힌 머리 안이면 먼저 펼친다) */
+export async function enterSeason(
+  page: Page,
+  api: FakeApi,
+  title: string,
+): Promise<void> {
+  const c = cover(page, title);
+  if (!(await c.isVisible())) await expandAll(page);
+  await c.scrollIntoViewIfNeeded();
+  await c.click();
+  await expect
+    .poll(() => new URL(page.url()).pathname)
+    .toBe(seasonPathOf(api, title));
+  const first = api.season(title).answers[0];
+  if (first)
+    await expect(diaryAnswer(page, first.question_text).first()).toBeVisible();
+}
+
+/**
+ * 다이어리를 열고 시즌 하나의 시즌 안 화면까지 간다(#480 뒤 내 답은 시즌 안 화면에 있다).
+ * title이 없으면 서버 순서 맨 위 시즌. 그 시즌의 첫 답이 보일 때까지 기다린다.
+ */
+export async function openDiary(
+  page: Page,
+  o: FakeApiOptions = {},
+  title?: string,
+): Promise<FakeApi> {
+  const api = await openDiaryList(page, o);
+  const target = title ?? api.seasons[0]?.title;
+  if (target !== undefined) await enterSeason(page, api, target);
+  return api;
+}
+
+/**
+ * 시즌 안 화면 머리의 ←(flows 11절 화면 순서 2). 이름이 정해지지 않아(README "모호한 점") 자리로 찾는다:
+ * 화면 맨 위 100px 안, 왼쪽 1/3 안의 첫 버튼·링크(아래 탭 밖). 화면을 맨 위로 올린 뒤 찾는다.
+ */
+export async function backArrow(page: Page): Promise<Locator> {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const all = page.locator("button, a[href], [role=button], [role=link]");
+  const idx = await all.evaluateAll((els) => {
+    const vw = window.innerWidth;
+    return els.findIndex((el) => {
+      const r = el.getBoundingClientRect();
+      return (
+        r.width > 0 &&
+        r.height > 0 &&
+        r.top >= -1 &&
+        r.bottom <= 100 &&
+        r.left < vw / 3 &&
+        getComputedStyle(el).visibility !== "hidden" &&
+        el.closest("nav, [role=navigation], [role=tablist]") === null
+      );
+    });
+  });
+  if (idx < 0) throw new Error("시즌 안 화면 머리의 ←를 찾지 못했다");
+  return all.nth(idx);
+}
+
+/** 다이어리 답의 ⋯를 눌러 답 동작 메뉴를 연다 */
 export async function openActions(
   page: Page,
   question: string,
 ): Promise<Locator> {
   await actionsButton(diaryAnswer(page, question)).click();
-  const sheet = actionSheet(page);
-  await expect(sheet).toBeVisible();
-  return sheet;
+  const menu = actionMenu(page);
+  await expect(menu).toBeVisible();
+  return menu;
 }
 
-/** 동작 시트의 줄 이름(닫기 × 빼고, 위에서 아래 차례) */
-export async function actionRows(sheet: Locator): Promise<string[]> {
-  const names = await sheet
-    .getByRole("button")
+/** 메뉴의 줄 이름(위에서 아래 차례) */
+export async function actionRows(menu: Locator): Promise<string[]> {
+  const names = await menu
+    .getByRole("menuitem")
     .evaluateAll((els) =>
       els
         .filter(
@@ -238,14 +343,14 @@ export async function actionRows(sheet: Locator): Promise<string[]> {
   return names.filter((n) => n !== "" && n !== "닫기" && n !== "×");
 }
 
-/** 동작 시트에서 줄 하나를 누른다 */
+/** 답 동작 메뉴에서 줄 하나를 누른다 */
 export async function chooseAction(
   page: Page,
   question: string,
   row: string,
 ): Promise<void> {
-  const sheet = await openActions(page, question);
-  await sheet.getByRole("button", { name: row, exact: true }).click();
+  const menu = await openActions(page, question);
+  await menuRow(menu, row).click();
 }
 
 /** 화면 맨 위에서 잰 요소의 세로 자리 */
@@ -357,4 +462,62 @@ export async function expectReadOnlyDiaryWriter(
   await expect(saveButton(page)).toHaveCount(0);
   await expect(leaveButton(page)).toHaveCount(0);
   await expect(buttonOrLink(page, "다시 남기기")).toHaveCount(0);
+}
+
+/** 요소의 문서 안 자리(왼쪽 위). 스크롤과 상관없이 */
+export async function docBox(
+  l: Locator,
+): Promise<{ top: number; left: number; width: number; height: number }> {
+  return l.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      top: r.top + window.scrollY,
+      left: r.left + window.scrollX,
+      width: r.width,
+      height: r.height,
+    };
+  });
+}
+
+/**
+ * 시즌 줄이 읽는 차례(위에서 아래, 같은 선반이면 왼쪽에서 오른쪽)로 놓였다.
+ * 책장은 한 선반에 책 여럿을 둘 수 있어(diary-1216.md A-1 "두 권씩 한 줄") 세로 자리만으로 보지 않는다.
+ */
+export async function expectReadingOrder(
+  page: Page,
+  titles: readonly string[],
+): Promise<void> {
+  const boxes = [];
+  for (const t of titles) {
+    await expect(cover(page, t), t).toHaveCount(1);
+    boxes.push(await docBox(cover(page, t)));
+  }
+  for (let i = 1; i < boxes.length; i += 1) {
+    const a = boxes[i - 1];
+    const b = boxes[i];
+    if (!a || !b) continue;
+    const after =
+      b.top > a.top + 2 || (Math.abs(b.top - a.top) <= 2 && b.left > a.left);
+    expect(after, `${titles[i]}는 ${titles[i - 1]} 뒤에 놓인다`).toBe(true);
+  }
+}
+
+/** 본문의 끝 글이 접혀(넘친 조상이 잘라) 보이지 않는가. 다이어리 답(article)까지 올라가며 본다 */
+export async function isClipped(tail: Locator): Promise<boolean> {
+  return tail.evaluate((el) => {
+    for (
+      let n: HTMLElement | null = el as HTMLElement;
+      n;
+      n = n.parentElement
+    ) {
+      if (
+        n.scrollHeight > n.clientHeight + 1 &&
+        getComputedStyle(n).overflow !== "visible"
+      )
+        return true;
+      if (n.tagName === "ARTICLE" || n.getAttribute("role") === "article")
+        return false;
+    }
+    return false;
+  });
 }
