@@ -1,0 +1,444 @@
+// 남의 아지트 시즌 안 화면(`/azit/{닉네임}/{초대 코드}`)의 그 시즌 마당 길과, 거기서 연 마당의 ←(#544 2차).
+// 대표 결정(12-17, 원문): Q11-544a B "둔다. 함께 한 시즌만 보이니까 마당도 갈 수 있는거지?",
+// Q11-544c B "다이어리에서 연 마당이면 뒤로가기처럼 다이어리로 가야하는게 아닌가...??"(남의 아지트도 같은 규칙: Q11-544a B 선택지 "←는 ❓Q11-544c와 같게").
+// 명세: docs/design/flows/11-azit-diary.md "남의 아지트에서 마당으로 가는 길 (12-17 #544)"(분기표: 함께한 시즌·닫힌 시즌·빈 상태에 있다,
+// 불러오는 중·실패·방문 불가·방 화면 목록 줄에는 없다, 길이 쓰는 값 = 그 시즌 초대 코드), "마당 ← (12-17 #544)"(아지트에서 연 마당 → 그 시즌 안 화면·보던 스크롤 자리,
+// 새로 고침 → 시즌 탭, "돌아온 화면" 남의 아지트 시즌 안 화면: 다시 부른다), design/current/azit-room-1216.md "8차 (12/17, #544)"(자리: 머리 아래 첫 줄 맨 오른쪽,
+// 답 카드 위, BackHead 슬롯이 아니다, 높이 48px, 탭 순서 ← → 마당 길 → 답), docs/content/diary-to-madang-copy.md 6절(길 글자 "마당 보기",
+// aria-label "{시즌 이름} 마당 보기", ← 이름 "{닉네임}의 아지트 시즌으로", 그 밖 "시즌 목록으로").
+import { expect, test, type Locator, type Page } from '@playwright/test';
+import fc from 'fast-check';
+import { markTourSeen } from '../tour-seen';
+import { installApi, normalizeCode, type FakeApi, type FakeApiOptions, type SeedQuestion } from './fake-api';
+import {
+	CODE_BOOK,
+	CODE_XMAS,
+	O,
+	O_SPACED,
+	QA,
+	SEASON_EMPTY,
+	SEASON_OWNER,
+	T_BOOK,
+	T_XMAS,
+	answerOf,
+	backArrow,
+	decodedPath,
+	garam,
+	openRoom,
+	openSeason,
+	seasonPath,
+	waitRoomReady,
+	world,
+	xmas
+} from './helpers';
+
+test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+test.beforeEach(async ({ page }) => {
+	// 둘러보기·도착 장면이 마당 머리를 덮지 않게(../tour-seen.ts, 마당 테스트들이 쓰는 방법)
+	await markTourSeen(page);
+});
+
+/** 보이는 글자(문구 6-3 = 1절). 끝의 "›"는 aria-hidden으로 붙을 수 있다(다이어리 yard-link와 같다) */
+const YARD_TEXT = '마당 보기';
+const YARD_TEXT_ONLY = /^\s*마당 보기\s*›?\s*$/;
+/** 화면 읽기 이름(문구 6-3): "{시즌 이름} 마당 보기" */
+const yardLink = (p: Page, title: string) => p.getByRole('link', { name: `${title} ${YARD_TEXT}`, exact: true });
+/** 마당 길로 읽힐 만한 것 전부(이름에 "마당"이 든 링크·버튼, /i/ 주소 링크) */
+const anyYardControl = (p: Page) =>
+	p
+		.getByRole('link', { name: /마당/ })
+		.or(p.getByRole('button', { name: /마당/ }))
+		.or(p.locator('a[href*="/i/"]'));
+
+/** 마당 ←의 화면 읽기 이름(문구 6-4) */
+const backToAzitSeason = (nickname: string) => `${nickname}의 아지트 시즌으로`;
+const BACK_TO_LIST = '시즌 목록으로';
+const SEASON_TAB_PATH = '/seasons';
+const yardBack = (p: Page, name: string) =>
+	p.getByRole('button', { name, exact: true }).or(p.getByRole('link', { name, exact: true }));
+/** 마당의 트리(공개 후 함께한 사람 "트리: 모두의 답 읽기" 등, 흐름 03 이름 "트리: …") */
+const anyTree = (p: Page) => p.getByRole('button', { name: /^트리: / });
+
+const pathname = (page: Page) => new URL(page.url()).pathname;
+const isYardPath = (path: string) => /^\/i\/[^/]+\/?$/.test(path);
+/** 시즌 안 화면 경로를 URL 디코딩한 것(decodedPath와 견준다) */
+const seasonAt = (nickname: string, code: string) => decodeURIComponent(seasonPath(nickname, code));
+
+/** 경로가 /i/{code}면 그 코드의 정규형, 아니면 null(보여 주는 형·정규형 모두 받는다) */
+function yardCodeOf(path: string): string | null {
+	const m = /^\/i\/([^/]+)\/?$/.exec(path);
+	if (!m?.[1]) return null;
+	try {
+		return normalizeCode(decodeURIComponent(m[1]));
+	} catch {
+		return null;
+	}
+}
+
+async function hrefPath(link: Locator): Promise<string> {
+	return link.evaluate((el) => new URL(el.getAttribute('href') ?? '', location.href).pathname);
+}
+
+/** O의 답 목록 요청(시즌 안 화면만 author_nickname을 붙인다. 마당의 답 목록 요청은 붙이지 않는다) */
+const ownerAnswerCalls = (api: FakeApi) =>
+	api.callsTo('GET /invites/{code}/answers').filter((c) => c.query.getAll('author_nickname').length > 0).length;
+
+/** 그 시즌의 마당 길이 하나, 보이는 글자 "마당 보기", href /i/{그 시즌 코드}, 새 창 아님 */
+async function expectYardLinkOf(page: Page, title: string, code: string): Promise<void> {
+	const link = yardLink(page, title);
+	await expect(link, `${title}: 마당 길`).toHaveCount(1);
+	await expect(link).toBeVisible();
+	await expect(link).toContainText(YARD_TEXT);
+	expect((await link.innerText()).trim(), '보이는 글자는 마당 보기뿐').toMatch(YARD_TEXT_ONLY);
+	expect(yardCodeOf(await hrefPath(link)), `${title}: href는 /i/{그 시즌 코드}`).toBe(normalizeCode(code));
+	const target = await link.getAttribute('target');
+	expect(target === null || target === '_self', '새 창으로 열지 않는다').toBe(true);
+	await expect(anyYardControl(page), '이 화면의 마당 길은 하나').toHaveCount(1);
+}
+
+/** 화면이 그 상태로 머문 뒤(요청이 오간 뒤) 마당 길이 없다 */
+async function expectNoYardLinkAfterSettle(page: Page): Promise<void> {
+	await page.waitForTimeout(1_500);
+	await expect(anyYardControl(page)).toHaveCount(0);
+	await expect(page.getByText(YARD_TEXT)).toHaveCount(0);
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+const midY = (b: Box) => b.y + b.height / 2;
+
+/**
+ * 자리(8차): 머리 줄(←)이 아니라 그 아래, 아래 기준(첫 답 카드나 빈 상태 한 줄) 위, 오른쪽 끝(기준 폭 90% 지점 이상, 화면 안), 누를 곳 44px 이상
+ */
+async function expectYardLinkBelowHeadAboveBody(page: Page, title: string, body: Locator, widthRef: Locator): Promise<void> {
+	const back = await backArrow(page); // 맨 위로 올린다
+	const link = yardLink(page, title);
+	await expect(link).toBeVisible();
+	const vw = page.viewportSize()?.width ?? 390;
+	const lb = await link.boundingBox();
+	const bb = await back.boundingBox();
+	const cb = await body.boundingBox();
+	const wb = await widthRef.boundingBox();
+	if (!lb || !bb || !cb || !wb) throw new Error('마당 길·←·본문 중 보이지 않는 것이 있다');
+	expect(Math.abs(midY(lb) - midY(bb)), '← 의 머리 줄이 아니다').toBeGreaterThan(12);
+	expect(lb.y, '머리(←) 아래').toBeGreaterThanOrEqual(bb.y + bb.height - 1);
+	expect(lb.y + lb.height, '본문(첫 답 카드·빈 상태) 위').toBeLessThanOrEqual(cb.y + 1);
+	expect(lb.x + lb.width, '줄의 맨 오른쪽 끝(본문 칸 90% 지점 이상)').toBeGreaterThanOrEqual(wb.x + wb.width * 0.9);
+	expect(lb.x + lb.width, '화면 밖으로 나가지 않는다').toBeLessThanOrEqual(vw);
+	expect(lb.height, '누를 곳 44px 이상').toBeGreaterThanOrEqual(44);
+}
+
+/** 앞 요소가 문서 순서(탭 순서)에서 뒤 요소보다 먼저인가 */
+async function precedes(a: Locator, b: Locator): Promise<boolean> {
+	const other = await b.elementHandle();
+	return a.evaluate((x, y) => !!y && (x.compareDocumentPosition(y) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0, other);
+}
+
+/** 마당 길을 눌러 마당에 들어가고 트리가 보일 때까지 */
+async function goToYard(page: Page, title: string): Promise<void> {
+	await yardLink(page, title).click();
+	await expect.poll(() => isYardPath(pathname(page))).toBe(true);
+	await expect(anyTree(page)).toBeVisible();
+}
+
+/** 열린 시트(dialog)를 닫는다: Esc, 안 닫히면 "닫기" */
+async function closeSheet(page: Page, sheet: Locator): Promise<void> {
+	await page.keyboard.press('Escape');
+	try {
+		await expect(sheet).toBeHidden({ timeout: 1_500 });
+	} catch {
+		await page.getByRole('button', { name: '닫기', exact: true }).first().click();
+		await expect(sheet).toBeHidden();
+	}
+}
+
+/** 시즌 안 화면을 열고 가람의 첫 답이 보일 때까지 */
+async function openReadySeason(page: Page, o: FakeApiOptions = world()): Promise<FakeApi> {
+	const api = await openSeason(page, O, CODE_XMAS, o);
+	await expect(answerOf(page, QA)).toBeVisible();
+	return api;
+}
+
+test.describe('the yard link on the season page', () => {
+	test('season_page_has_a_link_named_season_name_madang_bogi_to_its_invite_code', async ({ page }) => {
+		await openReadySeason(page);
+		await expectYardLinkOf(page, T_XMAS, CODE_XMAS);
+	});
+
+	test('another_season_page_of_the_same_owner_links_to_that_season_code_and_name', async ({ page }) => {
+		// 첫 시즌이 아닌 다른 함께한 시즌: 그 시즌의 이름·코드(다른 시즌 것이 아니다)
+		await openSeason(page, O, CODE_BOOK);
+		await expect(answerOf(page, QA)).toBeVisible();
+		await expectYardLinkOf(page, T_BOOK, CODE_BOOK);
+		await expect(yardLink(page, T_XMAS)).toHaveCount(0);
+	});
+
+	test('empty_season_page_with_no_owner_answers_still_has_the_yard_link', async ({ page }) => {
+		// 분기표 "시즌 안 빈 상태 | 있다": 솔방울은 크리스마스 시즌 주인이고 답이 없다
+		await openSeason(page, SEASON_OWNER, CODE_XMAS);
+		await expect(page.getByText(SEASON_EMPTY).first()).toBeVisible();
+		await expectYardLinkOf(page, T_XMAS, CODE_XMAS);
+	});
+
+	test('closed_season_page_still_has_the_yard_link', async ({ page }) => {
+		// 분기표 "함께한 시즌 × 닫힌 시즌 | 있다"
+		const o = world();
+		o.seasons = (o.seasons ?? []).map((s) => (s.code === CODE_XMAS ? { ...s, closed: true } : s));
+		await openReadySeason(page, o);
+		await expectYardLinkOf(page, T_XMAS, CODE_XMAS);
+	});
+
+	test('yard_link_sits_on_its_own_row_below_the_head_above_the_first_answer_at_the_right_end', async ({ page }) => {
+		await openReadySeason(page);
+		const first = page.getByRole('article').first();
+		await expectYardLinkBelowHeadAboveBody(page, T_XMAS, first, first);
+	});
+
+	test('on_the_empty_season_page_the_yard_link_sits_below_the_head_above_the_empty_line', async ({ page }) => {
+		await openSeason(page, SEASON_OWNER, CODE_XMAS);
+		const empty = page.getByText(SEASON_EMPTY).first();
+		await expect(empty).toBeVisible();
+		// 빈 상태에는 답 카드가 없어 본문 칸 폭을 main(없으면 body)으로 잰다
+		const column = (await page.locator('main').count()) > 0 ? page.locator('main').first() : page.locator('body');
+		await expectYardLinkBelowHeadAboveBody(page, T_XMAS, empty, column);
+	});
+
+	test('tab_order_is_back_then_yard_link_then_the_first_answer', async ({ page }) => {
+		await openReadySeason(page);
+		const back = await backArrow(page);
+		const link = yardLink(page, T_XMAS);
+		expect(await precedes(back, link), '← 다음이 마당 길').toBe(true);
+		expect(await precedes(link, page.getByRole('article').first()), '마당 길 다음이 첫 답').toBe(true);
+	});
+
+	test('hovering_or_focusing_the_yard_link_does_not_leave_the_season_page', async ({ page }) => {
+		// 이 화면은 요약·답 목록을 이미 부르므로 요청 수가 아니라 주소로 본다: 누르기 전에는 마당으로 가지 않는다
+		await openReadySeason(page);
+		const link = yardLink(page, T_XMAS);
+		await link.hover();
+		await link.focus();
+		await page.waitForTimeout(1_000);
+		expect(decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(anyTree(page)).toHaveCount(0);
+	});
+});
+
+test.describe('no yard link', () => {
+	const SEASON_KEYS = ['GET /azits/{nickname}', 'GET /invites/{code}/summary', 'GET /invites/{code}/answers'];
+
+	test('no_yard_link_while_the_season_page_is_loading', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true, ...world() });
+		for (const key of SEASON_KEYS) api.on(key, (call, a) => ({ ...a.defaultReply(call), delayMs: 3_000 }));
+		await page.goto(seasonPath(O, CODE_XMAS));
+		await page.waitForTimeout(800);
+		await expect(page.getByRole('article')).toHaveCount(0);
+		await expect(anyYardControl(page), '불러오는 중에는 없다').toHaveCount(0);
+		// 준비되면 생긴다(위 검사가 빈 화면이라 통과한 것이 아님)
+		await expect(answerOf(page, QA)).toBeVisible({ timeout: 10_000 });
+		await expect(yardLink(page, T_XMAS)).toBeVisible();
+	});
+
+	test('no_yard_link_when_the_season_page_fails_to_load', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true, ...world() });
+		for (const key of SEASON_KEYS) api.on(key, () => ({ status: 503, body: { error: 'unavailable' } }));
+		await page.goto(seasonPath(O, CODE_XMAS));
+		await expect.poll(() => api.calls.length).toBeGreaterThan(0);
+		await expectNoYardLinkAfterSettle(page);
+		await expect(page.getByRole('article')).toHaveCount(0);
+	});
+
+	test('no_yard_link_when_the_network_drops_while_loading', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true, ...world() });
+		for (const key of SEASON_KEYS) api.on(key, () => ({ status: 0, abort: true }));
+		await page.goto(seasonPath(O, CODE_XMAS));
+		await expectNoYardLinkAfterSettle(page);
+	});
+
+	test('no_yard_link_on_the_not_visitable_screen', async ({ page }) => {
+		const api = await installApi(page, { loggedIn: true, ...world() });
+		for (const key of SEASON_KEYS) api.on(key, () => ({ status: 404, body: { error: 'not_found' } }));
+		await page.goto(seasonPath(O, CODE_XMAS));
+		await expectNoYardLinkAfterSettle(page);
+		await expect(page.getByRole('article')).toHaveCount(0);
+	});
+
+	test('room_page_season_rows_have_no_yard_link', async ({ page }) => {
+		// 분기표 "방 화면의 함께한 시즌 목록 줄 | 두지 않는다"
+		await openRoom(page);
+		await waitRoomReady(page, T_XMAS);
+		await expect(anyYardControl(page)).toHaveCount(0);
+		await expect(page.getByText(YARD_TEXT)).toHaveCount(0);
+	});
+});
+
+test.describe('pressing the yard link and the yard back', () => {
+	test('pressing_the_yard_link_opens_that_season_yard', async ({ page }) => {
+		const api = await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		expect(yardCodeOf(pathname(page))).toBe(normalizeCode(CODE_XMAS));
+		await expect.poll(() => api.callsTo('GET /invites/{code}').length).toBeGreaterThan(0);
+		for (const c of api.callsTo('GET /invites/{code}'))
+			expect(normalizeCode(decodeURIComponent(c.path.split('/')[2] ?? '')), c.url).toBe(normalizeCode(CODE_XMAS));
+	});
+
+	test('yard_back_is_named_nickname_azit_season_and_returns_to_that_azit_season_page', async ({ page }) => {
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await expect(yardBack(page, backToAzitSeason(O))).toHaveCount(1);
+		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();
+		await expect(yardBack(page, BACK_TO_LIST), '다른 곳에서 연 마당의 이름이 아니다').toHaveCount(0);
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+		await expect(yardLink(page, T_XMAS)).toBeVisible();
+	});
+
+	test('yard_back_name_carries_a_nickname_with_spaces_as_it_is_and_returns_to_that_address', async ({ page }) => {
+		const o = world();
+		o.seasons = [xmas([{ by: O_SPACED, q: 0, body: '털모자를 쓰고 걷던 길' }])];
+		o.owners = [{ nickname: O_SPACED, joint: [CODE_XMAS] }];
+		await openSeason(page, O_SPACED, CODE_XMAS, o);
+		await expect(answerOf(page, QA)).toBeVisible();
+		await goToYard(page, T_XMAS);
+		await expect(yardBack(page, backToAzitSeason(O_SPACED))).toBeVisible();
+		await yardBack(page, backToAzitSeason(O_SPACED)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O_SPACED, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+	});
+
+	test('returning_to_the_azit_season_page_by_yard_back_asks_the_owner_answers_again', async ({ page }) => {
+		// "돌아온 화면" 남의 아지트 시즌 안 화면: 다시 부른다(O의 답·한마디)
+		const api = await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await page.waitForTimeout(500);
+		const onYard = ownerAnswerCalls(api);
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect
+			.poll(() => ownerAnswerCalls(api), { message: '돌아오면 author_nickname 답 목록을 다시 부른다' })
+			.toBeGreaterThan(onYard);
+		await expect(answerOf(page, QA)).toBeVisible();
+	});
+
+	test('after_opening_and_closing_a_sheet_in_the_yard_one_yard_back_press_returns_to_the_azit_season_page', async ({
+		page
+	}) => {
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await anyTree(page).click({ force: true });
+		const sheet = page.getByRole('dialog').first();
+		await expect(sheet).toBeVisible();
+		await closeSheet(page, sheet);
+		await expect(anyTree(page)).toBeVisible();
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+	});
+
+	test('yard_back_returns_to_about_the_scroll_position_the_azit_season_page_was_at', async ({ page }) => {
+		const texts = Array.from({ length: 12 }, (_, i) => `겨울 이야기 질문 ${'가나다라마바사아자차카타'[i] ?? ''}의 답은?`);
+		const questions: SeedQuestion[] = texts.map((text) => ({ text, zone: 'present' }));
+		const o = world();
+		o.seasons = [
+			{
+				...xmas([]),
+				questions,
+				answers: texts.map((_, i) => ({
+					by: O,
+					q: i,
+					body: '창가에 앉아 오래 생각했다. 눈이 내리는 골목을 보며 따뜻한 차를 마셨다. 그날의 이야기를 천천히 적어 두었다.'
+				}))
+			}
+		];
+		o.owners = [garam([CODE_XMAS])];
+		await openSeason(page, O, CODE_XMAS, o);
+		const deep = answerOf(page, texts[9] ?? '');
+		await expect(deep).toBeVisible();
+		await deep.scrollIntoViewIfNeeded();
+		await page.evaluate(() => window.scrollBy(0, 200));
+		await page.waitForTimeout(300);
+		const before = await page.evaluate(() => window.scrollY);
+		expect(before, '준비: 화면을 아래로 내렸다').toBeGreaterThan(300);
+		// 길은 위로 사라졌다. 스크롤을 움직이지 않고 누른다(요소의 click: 라우터가 받는 실제 클릭 사건)
+		await yardLink(page, T_XMAS).evaluate((el) => (el as HTMLElement).click());
+		await expect.poll(() => isYardPath(pathname(page))).toBe(true);
+		await expect(anyTree(page)).toBeVisible();
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(deep).toBeVisible();
+		await expect
+			.poll(async () => Math.abs((await page.evaluate(() => window.scrollY)) - before), {
+				message: `보던 스크롤 자리(${before}px) 근처로 돌아온다`
+			})
+			.toBeLessThanOrEqual(120);
+	});
+
+	test('reloading_a_yard_opened_from_the_azit_makes_its_back_the_season_list', async ({ page }) => {
+		// 분기표 "위 둘의 마당을 새로 고침 → 시즌 탭(지금 규칙)"
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await page.reload();
+		await expect(anyTree(page)).toBeVisible();
+		await expect(yardBack(page, BACK_TO_LIST)).toBeVisible();
+		await expect(yardBack(page, backToAzitSeason(O))).toHaveCount(0);
+		await yardBack(page, BACK_TO_LIST).click();
+		await expect.poll(() => pathname(page)).toBe(SEASON_TAB_PATH);
+	});
+
+	test('yard_opened_by_its_address_after_visiting_the_azit_keeps_back_named_season_list', async ({ page }) => {
+		// 분기표 "주소로 바로 엶 … 그 밖의 모든 마당 → 시즌 탭". 아지트를 먼저 보고 주소로 마당을 연다
+		await openReadySeason(page);
+		await page.goto(`/i/${CODE_XMAS}`);
+		await expect(anyTree(page)).toBeVisible();
+		await expect(yardBack(page, BACK_TO_LIST)).toBeVisible();
+		await expect(yardBack(page, backToAzitSeason(O))).toHaveCount(0);
+	});
+
+	test('browser_back_from_a_yard_opened_on_the_azit_returns_to_the_azit_season_page', async ({ page }) => {
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await page.goBack();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+	});
+});
+
+test.describe('property', () => {
+	test('for_any_joint_season_name_and_code_the_season_page_links_to_that_code_named_after_that_season', async ({
+		page
+	}) => {
+		test.setTimeout(180_000);
+		const api = await installApi(page, { loggedIn: true, ...world() });
+		const alphabet = [...'0123456789ABCDEFGHJKMNPQRSTVWXYZ'];
+		const arb = fc.record({
+			words: fc.array(fc.constantFrom('눈', '겨울', '숲길', '모임', '2026', '달빛', '귤', '마을'), {
+				minLength: 1,
+				maxLength: 4
+			}),
+			code: fc.array(fc.constantFrom(...alphabet), { minLength: 8, maxLength: 8 }),
+			empty: fc.boolean()
+		});
+		await fc.assert(
+			fc.asyncProperty(arb, async ({ words, code, empty }) => {
+				const title = `${words.join(' ')} 시즌`;
+				const shown = `${code.slice(0, 4).join('')}-${code.slice(4).join('')}`;
+				api.setWorld(
+					[
+						{
+							code: shown,
+							title,
+							revealAt: '2026-12-20T19:00:00+09:00',
+							answers: empty ? [] : [{ by: O, q: 0, body: '눈 오는 골목' }]
+						}
+					],
+					[garam([shown])]
+				);
+				await page.goto(seasonPath(O, shown));
+				if (empty) await expect(page.getByText(SEASON_EMPTY).first()).toBeVisible();
+				else await expect(answerOf(page, QA)).toBeVisible();
+				await expectYardLinkOf(page, title, shown);
+			}),
+			{ numRuns: 4 }
+		);
+	});
+});

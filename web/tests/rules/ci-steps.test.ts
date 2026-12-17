@@ -84,6 +84,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			'refusals',
 			'reload-after-writer',
 			'two-step',
+			'yard-back',
 			'yard-link'
 		]);
 		// 공개 후 읽기 시트의 로그인 링크(#262) 세 파일 + 남기기 → 카카오(#402)
@@ -91,7 +92,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(readSheetLogin?.[1]?.split(' ').sort()).toEqual(['after-login', 'kakao-leave', 'link', 'sheet']);
 		// 남의 아지트(#501) 다섯 파일 + '/' 든 닉네임(#512)
 		const azitVisit = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-visit\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitVisit?.[1]?.split(' ').sort()).toEqual(['entry', 'principles', 'room', 'season', 'slash-nickname', 'states']);
+		expect(azitVisit?.[1]?.split(' ').sort()).toEqual(['entry', 'principles', 'room', 'season', 'slash-nickname', 'states', 'yard-link']);
 		// 남의 아지트 시즌 안 한마디(#511) 여섯 파일
 		const azitHanmadi = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-hanmadi\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitHanmadi?.[1]?.split(' ').sort()).toEqual(['access', 'failure', 'parity', 'principles', 'view', 'write']);

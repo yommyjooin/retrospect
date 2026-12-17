@@ -86,6 +86,8 @@ export interface SeedSeason {
 	answers?: SeedAnswer[];
 	/** 시즌 주인 닉네임(InviteSeason.owner_nickname) */
 	owner?: string | null;
+	/** 닫힌 시즌(InviteSeason.closed, seasons 계약 #280). 기본 false. #544 마당 길 테스트가 쓴다 */
+	closed?: boolean;
 }
 
 export interface SeedKeepsake {
@@ -155,6 +157,7 @@ interface StoredSeason {
 	title: string;
 	reveal_at: string;
 	owner: string | null;
+	closed: boolean;
 	questions: StoredQuestion[];
 	answers: StoredAnswer[];
 }
@@ -260,6 +263,7 @@ export class FakeApi {
 				title: seed.title,
 				reveal_at: seed.revealAt,
 				owner: seed.owner === undefined ? null : seed.owner,
+				closed: seed.closed ?? false,
 				questions,
 				answers: (seed.answers ?? []).map((a) => {
 					const q = questions[a.q];
@@ -384,7 +388,7 @@ export class FakeApi {
 			})),
 			people_count: people.length,
 			owner_nickname: s.owner,
-			closed: false
+			closed: s.closed
 		};
 	}
 
