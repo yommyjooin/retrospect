@@ -69,7 +69,7 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 시즌 탭(#260) 세 파일 + 닫힌 시즌 카드(#360)
 		const flow14 = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/flow-14\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(flow14?.[1]?.split(' ').sort()).toEqual(['cards', 'closed', 'entries', 'states']);
-		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397) + 두 단계·책장·답 동작 메뉴(#480 #483)
+		// 다이어리(#281) 다섯 파일 + 질문 상태·닫힌 시즌(#360) + 닫힌 시즌 저장(#385)·글쓰기(#397) + 두 단계·책장·답 동작 메뉴(#480 #483) + 마당 길(#544)
 		const diary = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/diary\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(diary?.[1]?.split(' ').sort()).toEqual([
 			'action-menu',
@@ -83,7 +83,8 @@ describe('CI가 인수 테스트를 돌린다', () => {
 			'question-state',
 			'refusals',
 			'reload-after-writer',
-			'two-step'
+			'two-step',
+			'yard-link'
 		]);
 		// 공개 후 읽기 시트의 로그인 링크(#262) 세 파일 + 남기기 → 카카오(#402)
 		const readSheetLogin = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/read-sheet-login\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);

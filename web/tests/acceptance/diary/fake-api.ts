@@ -1,7 +1,7 @@
 // 다이어리 인수 테스트의 가짜 API(이슈 #281). 서버를 띄우지 않고 page.route로 계약 모양의 응답을 준다.
 // 흐름 04 fake-api.ts(#171)의 방식을 본떠 새로 썼다(다른 폴더 파일은 고치지 않고 import하지도 않는다).
 // 계약: docs/architecture/contracts/diary.md(GET /me/diary, DiarySeason, DiaryAnswer, 페이지 나누기, "화면이 셀 수 있는 것",
-// #322 "질문 상태와 닫힌 시즌": question_state, is_closed), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과
+// #322 "질문 상태와 닫힌 시즌": question_state, is_closed, #544 "초대 코드": invite_code), answers.md(PATCH /answers/{answer_id} 검사 순서 ①–⑦과
 // #353 ⑤a question_deleted·question_archived, ⑤b season_closed("PATCH 검사 순서 표", #426이 ⑤b를 고침),
 // DELETE /answers/{answer_id}, hide_problem(보이는 답 = 보이는 질문의 나만 보는 답 아닌 답), private_change_problem, AnswerItem,
 // GET /invites/{code}/summary·answers), seasons.md(InviteSeason), auth.md("웹 세션": X-Client·Origin, 401).
@@ -23,8 +23,25 @@ export const MY_NICKNAME = "털실";
 export const OTHER_NICKNAME = "귤껍질";
 export const OTHER_BODY = "남의 답 본문: 귤껍질이 쓴 비밀 이야기";
 
-/** 마당 탭 테스트에 쓰는 링크 시즌의 초대 코드 */
-export const YARD_CODE = "7K3M-Q9TD";
+/** seasons 계약 초대 코드 글자(0-9, A-Z에서 I·L·O·U 뺀 32자) */
+const CODE_ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+
+/** 시드에 코드가 없을 때 i번째 시즌의 초대 코드(보여주는 형 "XXXX-XXXX"). 시즌마다 다르다 */
+export function defaultInviteCode(i: number): string {
+  const a = CODE_ALPHABET[Math.floor(i / 32) % 32] ?? "0";
+  const b = CODE_ALPHABET[i % 32] ?? "0";
+  return `D1AR-YZ${a}${b}`;
+}
+
+/** seasons 계약 normalize_invite_code. 형식이 틀리면 null */
+export function normalizeInviteCode(raw: string): string | null {
+  const t = raw
+    .replace(/[- \t]/g, "")
+    .replace(/[a-z]/g, (c) => c.toUpperCase())
+    .replace(/O/g, "0")
+    .replace(/[IL]/g, "1");
+  return /^[0-9ABCDEFGHJKMNPQRSTVWXYZ]{8}$/.test(t) ? t : null;
+}
 
 export type Phase = "before_reveal" | "after_reveal";
 /** 계약 DiaryAnswer.question_state(#322) */
@@ -51,6 +68,8 @@ export interface DiarySeason {
   is_solo: boolean;
   is_deleted: boolean;
   is_closed: boolean;
+  /** #544: 보여주는 형 "XXXX-XXXX". 지운 시즌이면 null */
+  invite_code: string | null;
   answers: DiaryAnswer[];
 }
 
@@ -62,6 +81,8 @@ interface StoredSeason {
   is_solo: boolean;
   is_deleted: boolean;
   is_closed: boolean;
+  /** 그 시즌의 초대 코드(보여주는 형). 응답에서는 지운 시즌이면 null로 준다 */
+  code: string;
   answers: DiaryAnswer[];
 }
 
@@ -85,6 +106,8 @@ export interface SeedSeason {
   deleted?: boolean;
   /** 닫힌 시즌(#322). 기본 false */
   closed?: boolean;
+  /** 초대 코드(#544, 보여주는 형). 기본 defaultInviteCode(시드 차례) */
+  code?: string;
   answers: SeedAnswer[];
 }
 
@@ -163,7 +186,7 @@ export class FakeApi {
   /** 가짜 서버의 시즌을 모두 바꾼다(같은 페이지에서 다시 여는 성질 테스트용) */
   setSeasons(seeds: SeedSeason[]): void {
     this.seasons.splice(0, this.seasons.length);
-    for (const seed of seeds) {
+    for (const [i, seed] of seeds.entries()) {
       this.seasons.push({
         id: randomUUID(),
         title: seed.title,
@@ -171,6 +194,7 @@ export class FakeApi {
         is_solo: seed.solo ?? false,
         is_deleted: seed.deleted ?? false,
         is_closed: seed.closed ?? false,
+        code: seed.code ?? defaultInviteCode(i),
         answers: seed.answers.map((a) => ({
           id: randomUUID(),
           question_id: randomUUID(),
@@ -237,6 +261,7 @@ export class FakeApi {
       is_solo: s.is_solo,
       is_deleted: s.is_deleted,
       is_closed: s.is_closed,
+      invite_code: s.is_deleted ? null : s.code,
       answers: s.answers.map((a) => ({ ...a })),
     };
   }
@@ -261,10 +286,7 @@ export class FakeApi {
     const otherVisible = s.answers.filter(
       (x) => x.id !== a.id && visible(x),
     ).length;
-    return !s.is_solo &&
-      !s.is_deleted &&
-      visible(a) &&
-      otherVisible === 0
+    return !s.is_solo && !s.is_deleted && visible(a) && otherVisible === 0
       ? "last_visible_answer"
       : null;
   }
@@ -369,15 +391,27 @@ export class FakeApi {
     return { status: 204 };
   }
 
-  /** 마당 탭 테스트용 링크 시즌: 첫 번째 지운 시즌·혼자 시즌이 아닌 묶음 */
-  private yardSeason(): StoredSeason | undefined {
-    return this.seasons.find((s) => !s.is_solo && !s.is_deleted);
+  /**
+   * 주소의 초대 코드(정규형으로 맞춤)가 가리키는 시즌(#544). 지운 시즌은 모든 초대 코드 경로에서 404(seasons 계약 "지운 시즌").
+   * 마당의 모양은 이 폴더가 보지 않는다. 다이어리에서 누른 길이 그 시즌 마당을 부르는지만 본다.
+   */
+  private yardSeason(rawCode: string | undefined): StoredSeason | undefined {
+    let code: string | null = null;
+    try {
+      code = normalizeInviteCode(decodeURIComponent(rawCode ?? ""));
+    } catch {
+      code = null;
+    }
+    if (code === null) return undefined;
+    return this.seasons.find(
+      (s) => !s.is_deleted && normalizeInviteCode(s.code) === code,
+    );
   }
 
   private inviteSeason(s: StoredSeason) {
     const revealed = this.now() >= Date.parse(s.reveal_at);
     return {
-      invite_code: YARD_CODE,
+      invite_code: s.code,
       title: s.title,
       theme: null,
       object_type: "tree",
@@ -418,7 +452,7 @@ export class FakeApi {
         headers: { "www-authenticate": "Bearer" },
       };
     }
-    const yard = this.yardSeason();
+    const yard = parts[1] === "invites" ? this.yardSeason(parts[2]) : undefined;
     switch (key) {
       case "GET /auth/me":
         return {
@@ -456,7 +490,7 @@ export class FakeApi {
           body: {
             season: this.inviteSeason(yard),
             viewer: {
-              is_owner: false,
+              is_owner: yard.is_solo, // 혼자 시즌 묶음을 받는 계정은 늘 주인이다(diary 계약 #544)
               is_participant: true,
               reveal_seen: true,
             },
@@ -465,10 +499,16 @@ export class FakeApi {
                 question_id: a.question_id,
                 has_mine: true,
               })),
-              participants: [
-                { nickname: OTHER_NICKNAME, icon: OTHER_ICON, is_me: false },
-                { nickname: MY_NICKNAME, icon: MY_ICON, is_me: true },
-              ],
+              participants: yard.is_solo
+                ? [{ nickname: MY_NICKNAME, icon: MY_ICON, is_me: true }]
+                : [
+                    {
+                      nickname: OTHER_NICKNAME,
+                      icon: OTHER_ICON,
+                      is_me: false,
+                    },
+                    { nickname: MY_NICKNAME, icon: MY_ICON, is_me: true },
+                  ],
             },
           },
         };
