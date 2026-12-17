@@ -12,6 +12,7 @@ import {
 	backButton,
 	codeField,
 	codeLink,
+	seasonTabCodeButton,
 	enterButton,
 	expectGuestCodeScreen,
 	expectLanding,
@@ -133,9 +134,9 @@ test.describe('kept code is dropped when the session ends in another tab', () =>
 		const api = await installApi(context, { loggedIn: true });
 		const a = await context.newPage();
 		await a.goto('/');
-		// #261: 로그인한 `/`는 시즌 탭. 코드 화면은 시즌 탭의 "코드로 들어가기"로 연다
+		// #261: 로그인한 `/`는 시즌 탭. 코드 화면은 시즌 탭의 "초대 코드로 들어가기"(#489 12-17 대표)로 연다
 		await expectSeasonTab(a);
-		await codeLink(a).click();
+		await seasonTabCodeButton(a).click();
 		await codeField(a).pressSequentially(CODE_NORMAL);
 		await enterButton(a).click();
 		await expect(tree(a)).toBeVisible();

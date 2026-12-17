@@ -53,6 +53,15 @@ export const codeLink = (p: Page | Locator) =>
 export const oneMethodNotice = (p: Page) => p.getByText(ONE_METHOD);
 export const kakaoFailedAlert = (p: Page) => p.getByRole('alert').filter({ hasText: KAKAO_FAILED });
 
+/**
+ * 시즌 탭의 코드 버튼(링크나 버튼). 12-17 대표 결정(#489, 원문 "초대 코드로 들어가기, 새 시즌 만들기 로 맞추고"): "초대 코드로 들어가기".
+ * 웹 첫 주소 화면·링크 오류 화면의 "코드로 들어가기"(codeLink)와 다른 글자다(acceptance-change #489).
+ */
+export const seasonTabCodeButton = (p: Page | Locator) =>
+	p
+		.getByRole('link', { name: '초대 코드로 들어가기', exact: true })
+		.or(p.getByRole('button', { name: '초대 코드로 들어가기', exact: true }));
+
 // --- 코드로 들어가기 화면 ---
 export const codeField = (p: Page) => p.getByLabel('초대 코드', { exact: true });
 export const enterButton = (p: Page) => p.getByRole('button', { name: '들어가기', exact: true });
@@ -114,14 +123,14 @@ export const SEASON_TAB_TITLE = '시즌 · Retrospect';
 export const seasonTabEmptyLine = (p: Page) => p.getByText(SEASON_TAB_EMPTY_LINE, { exact: true });
 
 /**
- * 로그인한 사람이 닿는 시즌 탭(#261 PM 정리 1·2): 주소 `/seasons`, 빈 상태 문장, 위 두 버튼("새 시즌 만들기"·"코드로 들어가기").
+ * 로그인한 사람이 닿는 시즌 탭(#261 PM 정리 1·2): 주소 `/seasons`, 빈 상태 문장, 위 두 버튼("새 시즌 만들기"·"초대 코드로 들어가기", #489 12-17 대표).
  * 웹 첫 주소 화면의 로그인 버튼·두 계정 안내와 코드 칸은 없다.
  */
 export async function expectSeasonTab(page: Page): Promise<void> {
 	await expect.poll(() => pathOf(page)).toBe(SEASON_TAB_PATH);
 	await expect(seasonTabEmptyLine(page)).toBeVisible();
 	await expect(newSeason(page)).toBeVisible();
-	await expect(codeLink(page)).toBeVisible();
+	await expect(seasonTabCodeButton(page)).toBeVisible();
 	await expect(codeField(page)).toHaveCount(0);
 	await expect(phoneLogin(page)).toHaveCount(0);
 	await expect(kakaoLogin(page)).toHaveCount(0);

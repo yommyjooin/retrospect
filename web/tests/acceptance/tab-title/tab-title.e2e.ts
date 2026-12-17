@@ -125,7 +125,7 @@ test.describe("phone 390x844", () => {
     await installTabsApi(page);
     await page.goto("/seasons");
     const t = await settledTitle(page);
-    for (const name of ["새 시즌 만들기", "코드로 들어가기"]) {
+    for (const name of ["새 시즌 만들기", "초대 코드로 들어가기"]) {
       const b = await seasonTabAction(page, name).boundingBox();
       if (!b) throw new Error(`${name} 상자가 없다`);
       expect(
