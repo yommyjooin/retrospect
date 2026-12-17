@@ -12,15 +12,15 @@
   `(answer_id, created_at, id)`는 한마디 목록의 정렬과 답을 지울 때의 CASCADE를,
   `ix_comments_user_id_answer_id` `(user_id, answer_id)`는 계정을 지울 때의 CASCADE와 계정과 답의 짝
   상한 세기를 받친다.
-- **잠금**(db-reviewer #481): `SET LOCAL lock_timeout = '2s'`(0014~0017과 같은 이유) 뒤에 `users`와
+- **잠금**(db-reviewer #481): `SET LOCAL lock_timeout = '2s'`(0014~0018과 같은 이유) 뒤에 `users`와
   `answers`를 `SHARE ROW EXCLUSIVE`로 먼저 잠근다(FK를 달 때 두 표에 잡히는 잠금을 한 번에, 앱과 같은
   순서로). 못 잡으면 실패하고 아무것도 바뀌지 않으니 다시 돌린다. 내리기는 `users`, `answers`,
   `comments`를 `ACCESS EXCLUSIVE`로 잠근 뒤 `EXISTS`로 확인하므로 확인한 뒤 들어온 행이 없다.
-- 배포: 0018 먼저 → 새 코드(새 표만 더하니 옛 코드는 영향이 없다). 되돌릴 때는 코드 먼저 →
-  `downgrade 0017`.
+- 배포: 0019 먼저 → 새 코드(새 표만 더하니 옛 코드는 영향이 없다). 되돌릴 때는 코드 먼저 →
+  `downgrade 0018`.
 
-Revision ID: 0018
-Revises: 0017
+Revision ID: 0019
+Revises: 0018
 Create Date: 2026-12-16 00:00:00
 """
 
@@ -29,8 +29,8 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from alembic import op
 
-revision: str = "0018"
-down_revision: str | None = "0017"
+revision: str = "0019"
+down_revision: str | None = "0018"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 
@@ -74,12 +74,12 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     if op.get_context().as_sql:
-        raise RuntimeError("0018 내리기는 한마디가 있는지 확인하므로 --sql로 만들 수 없다.")
+        raise RuntimeError("0019 내리기는 한마디가 있는지 확인하므로 --sql로 만들 수 없다.")
     op.execute("SET LOCAL lock_timeout = '2s'")
     op.execute("LOCK TABLE users, answers, comments IN ACCESS EXCLUSIVE MODE")
     if op.get_bind().scalar(sa.text("SELECT EXISTS (SELECT 1 FROM comments)")):
         raise RuntimeError(
-            "0018: comments exist; downgrading would delete what people wrote. Delete them first."
+            "0019: comments exist; downgrading would delete what people wrote. Delete them first."
         )
     op.drop_index(_BY_USER, table_name=_TABLE)
     op.drop_index(_BY_ANSWER, table_name=_TABLE)
