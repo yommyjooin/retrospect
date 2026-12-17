@@ -34,7 +34,7 @@ import {
   TOAST_SAVED_PRIVATE,
   TOAST_SEASON_CLOSED,
   actionRows,
-  actionSheet,
+  actionMenu,
   anyStatusText,
   chooseAction,
   diaryAnswer,
@@ -117,7 +117,7 @@ async function rowsOf(page: Page, question: string): Promise<string[]> {
   const sheet = await openActions(page, question);
   const rows = await actionRows(sheet);
   await page.keyboard.press("Escape");
-  await expect(actionSheet(page)).toHaveCount(0);
+  await expect(actionMenu(page)).toHaveCount(0);
   return rows;
 }
 
@@ -293,7 +293,7 @@ test.describe("question archived or deleted while the diary is open (4-14)", () 
       await chooseAction(page, Q3, ROW_LEAVE_AGAIN);
       await expect(toast(page, TOAST_QUESTION_GONE)).toBeVisible();
       expect(lastPatchSent(api)).toEqual({ status: 409, error: g.error });
-      await expect(actionSheet(page)).toHaveCount(0);
+      await expect(actionMenu(page)).toHaveCount(0);
       await expect.poll(() => diaryCalls(api)).toBeGreaterThan(before);
       // 다시 불러온 목록에만 있는 표시: 다시 불러오지 않으면 보이지 않는다
       await expect(tagIn(page, Q3, g.tag)).toBeVisible();

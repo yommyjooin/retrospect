@@ -5,7 +5,7 @@
 // flows 03-answer.md 3절 분기표 81줄·123줄. 토스트 문장은 P13(PM 12-15).
 // 가짜 API는 흐름 03 것(viewerIsOwner: 초대 링크로 들어온 시즌 주인 = 링크 시즌). 공개 전은 revealAt을 NOW 뒤로 둔다.
 import { expect, test, type Page } from "@playwright/test";
-import { myAnswerRow, questionSheet } from "../flow-01/helpers";
+import { myAnswerRow, openMyAnswerEditor, questionSheet } from "../flow-01/helpers";
 import {
   ME,
   installApi,
@@ -47,20 +47,20 @@ function ownerSeeds(two: boolean): Seed[] {
 
 const myAnswers = (api: FakeApi) => api.answers.filter((a) => a.by === ME);
 
-/** 공개 전 마당: 트리("질문 보기") → 질문 시트 → 질문 0 "내 답 고치기" → 글쓰기 */
+/** 공개 전 마당: 트리("질문 보기") → 질문 시트 → 질문 0 "내 답" → 내 답 읽기 → [고치기] → 글쓰기(#479) */
 async function openMyQ0BeforeReveal(page: Page): Promise<void> {
   await openYard(page, outsiderTree);
   await outsiderTree(page).click({ force: true });
   await expect(questionSheet(page)).toBeVisible();
-  await myAnswerRow(page, q(0)).click();
+  await openMyAnswerEditor(page, myAnswerRow(page, q(0)));
   await expect(paper(page)).toHaveValue(OWNER_Q0);
 }
 
-/** 공개 후 마당: 트리("모두의 답 읽기") → 읽기 시트 → 질문 0 "내 답" → 글쓰기 */
+/** 공개 후 마당: 트리("모두의 답 읽기") → 읽기 시트 → 질문 0 "내 답" → 내 답 읽기 → [고치기] → 글쓰기(#479) */
 async function openMyQ0AfterReveal(page: Page): Promise<void> {
   await openYard(page);
   await openReadSheet(page);
-  await myAnswerChip(page, q(0)).click();
+  await openMyAnswerEditor(page, myAnswerChip(page, q(0)));
   await expect(paper(page)).toHaveValue(OWNER_Q0);
 }
 

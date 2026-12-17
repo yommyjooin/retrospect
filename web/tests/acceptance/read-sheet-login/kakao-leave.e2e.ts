@@ -30,8 +30,8 @@ import {
   seedsWithoutMe,
   standardSeeds,
 } from "../flow-03/fake-api";
+import { alreadyBand, alreadyLink } from "../my-answer/helpers";
 import {
-  LEAVE_FAILED,
   openReadSheet,
   openYard,
   outsiderTree,
@@ -312,7 +312,8 @@ test.describe("after reveal: outsider leaves → kakao → back (04 돌아갈 �
 // ----- 같은 질문에 이 계정의 답이 있음(04 돌아갈 곳 "위 × 같은 질문에 이 계정의 답이 있음") -----
 // 명세는 두 답 고르기(3절)지만 웹에 아직 없다. PM 판단(#402 QA 1차 반려): 그때까지 카카오 경로를 번호 경로와 같게 한다.
 // 덮어쓰지 않는다(PATCH 없음), 남기기 요청(POST)을 보내 서버 거절(409 already_answered)을 받는다,
-// 띠 "남기지 못했어요. 다시 남겨 주세요."(04 돌아갈 곳 "위 × 남기기 실패": 그 질문 글쓰기, 쓴 글 그대로), 쓴 글은 기기에 남는다.
+// 띠는 #458 띠 "이 질문에 남긴 답이 이미 있어요. 방금 쓴 글은 이 기기에 임시 저장했어요." + "남긴 답 보기"(03 #458, 앞 판 "남기지 못했어요. 다시 남겨 주세요."),
+// 그 질문 글쓰기, 쓴 글 그대로, 쓴 글은 기기에 남는다. 그 띠에서 다시 "남기기"를 눌러도 덮어쓰지 않는 것은 ../my-answer/already-answered.e2e.ts가 본다.
 // 같은 조건의 번호 경로 인수 테스트가 없어 비교 테스트(control_…)를 함께 둔다. 두 경로가 같은 기대 함수를 쓴다.
 
 const EXISTING_BEFORE = "다른 기기에서 공개 전에 먼저 남긴 답";
@@ -350,10 +351,9 @@ async function expectRefusedBeforeReveal(
   page: Page,
   api: BeforeRevealApi,
 ): Promise<void> {
-  await expect(
-    page.getByText(LEAVE_FAILED),
-    '띠 "남기지 못했어요"',
-  ).toBeVisible({ timeout: 10_000 });
+  // #458: 띠 "이 질문에 남긴 답이 이미 있어요. …"(role=status)와 링크 "남긴 답 보기"(앞 판 "남기지 못했어요")
+  await expect(alreadyBand(page), "#458 띠").toBeVisible({ timeout: 10_000 });
+  await expect(alreadyLink(page), '띠 안 "남긴 답 보기"').toBeVisible();
   await expect(paper(page), "그 질문 글쓰기, 쓴 글 그대로").toHaveValue(
     BODY_DUP_BEFORE,
   );
@@ -380,7 +380,7 @@ async function expectRefusedBeforeReveal(
 }
 
 test.describe("before reveal: same question already answered by this account (04, PM #402)", () => {
-  test("kakao_leave_before_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_failed_band", async ({
+  test("kakao_leave_before_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_already_answered_band", async ({
     page,
   }) => {
     const api = await installBeforeRevealApi(page);
@@ -399,7 +399,7 @@ test.describe("before reveal: same question already answered by this account (04
     expect(page.url()).not.toMatch(/code=|state=|error=/);
   });
 
-  test("control_phone_leave_before_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_failed_band", async ({
+  test("control_phone_leave_before_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_already_answered_band", async ({
     page,
   }) => {
     const api = await installBeforeRevealApi(page, {
@@ -434,10 +434,9 @@ async function expectRefusedAfterReveal(
   page: Page,
   api: AfterRevealApi,
 ): Promise<void> {
-  await expect(
-    page.getByText(LEAVE_FAILED),
-    '띠 "남기지 못했어요"',
-  ).toBeVisible({ timeout: 10_000 });
+  // #458: 띠 "이 질문에 남긴 답이 이미 있어요. …"(role=status)와 링크 "남긴 답 보기"(앞 판 "남기지 못했어요")
+  await expect(alreadyBand(page), "#458 띠").toBeVisible({ timeout: 10_000 });
+  await expect(alreadyLink(page), '띠 안 "남긴 답 보기"').toBeVisible();
   await expect(paper(page), "그 질문 글쓰기, 쓴 글 그대로").toHaveValue(
     BODY_DUP_AFTER,
   );
@@ -463,7 +462,7 @@ async function expectRefusedAfterReveal(
 }
 
 test.describe("after reveal: same question already answered by this account (04, PM #402)", () => {
-  test("kakao_leave_after_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_failed_band", async ({
+  test("kakao_leave_after_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_already_answered_band", async ({
     page,
   }) => {
     const api = await installReadSheetApi(page, PARTICIPANT_SEEN);
@@ -474,7 +473,7 @@ test.describe("after reveal: same question already answered by this account (04,
     expect(page.url()).not.toMatch(/code=|state=|error=/);
   });
 
-  test("control_phone_leave_after_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_failed_band", async ({
+  test("control_phone_leave_after_reveal_on_a_question_this_account_already_answered_does_not_overwrite_and_shows_the_already_answered_band", async ({
     page,
   }) => {
     const api = await installReadSheetApi(page, PARTICIPANT_SEEN);

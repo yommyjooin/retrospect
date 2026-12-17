@@ -1,18 +1,20 @@
 // 흐름 02 화면을 따라가는 손잡이. 셀렉터는 역할·접근 가능한 이름·시안 문구만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 흐름 01과 같은 이름(트리, 질문 시트, 질문 줄, 글쓰기, 토스트)은 flow-01/helpers.ts에서 가져온다.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { exactly, paper, questionSheet, tree } from '../flow-01/helpers';
+import { exactly, openMyAnswerEditor, paper, questionSheet, tree } from '../flow-01/helpers';
 import { CODE, type Question } from './fake-api';
 
 export {
 	anyStatusText,
 	closeWriter,
+	editButton,
 	escapeRe,
 	exactly,
 	leaveButton,
 	meButton,
 	myAnswerRow,
 	nicknameField,
+	openMyAnswerEditor,
 	paper,
 	placeholderCount,
 	questionSheet,
@@ -32,10 +34,10 @@ export const HINT = /트리를 누르면\s*질문에 답할 수 있어요/;
 /** 글이 정확히 이것인 role=status(토스트). "남겼어요"가 "고쳐 남겼어요"·"다시 남겼어요"에 걸리지 않게 정확히 비교한다 */
 export const toast = (p: Page, text: string) => p.getByRole('status').filter({ hasText: exactly(text) });
 
-/** 나만 보는 답의 질문 줄(4-5): 칩은 "내 답", 이름은 "{질문}, 나만 보는 내 답 열기" */
+/** 나만 보는 답의 질문 줄(4-5): 칩은 "내 답", 이름은 "{질문}, 나만 보는 내 답 보기"(#479 PM 판단, 앞 판 "열기") */
 export const privateRow = (p: Page, x: Question) =>
 	questionSheet(p).getByRole('button', {
-		name: `${x.text}, 나만 보는 내 답 열기`,
+		name: `${x.text}, 나만 보는 내 답 보기`,
 		exact: true
 	});
 
@@ -43,9 +45,11 @@ export const privateRow = (p: Page, x: Question) =>
 export const backButton = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
 /** 초대 링크 보내기: 마당 머리 공유 버튼(aria-label)과 [함께한 사람] 맨 아래 버튼이 같은 이름이다 */
 export const inviteButtons = (p: Page) => p.getByRole('button', { name: '초대 링크 보내기', exact: true });
-/** 고치기 글쓰기의 닫기(4-1) */
+/** 고치기 글쓰기의 닫기(4-1). #479 뒤 내 답 읽기로 돌아간다(문구 7a, 앞 판 "고치지 않고 닫기") */
 export const closeWithoutEditing = (p: Page) =>
-	p.getByRole('button', { name: '고치지 않고 닫기', exact: true });
+	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });
+/** 내 답 읽기의 닫기(문구 7b): 연 곳으로 */
+export const closeReadMode = (p: Page) => p.getByRole('button', { name: '닫기', exact: true });
 /** 나만 보는 답 글쓰기의 머리 버튼(4-6) */
 export const saveButton = (p: Page) => p.getByRole('button', { name: '저장', exact: true });
 
@@ -97,6 +101,12 @@ export async function openRow(page: Page, row: (p: Page) => Locator): Promise<vo
 	if (!(await questionSheet(page).isVisible())) await openSheet(page);
 	await row(page).click();
 	await expect(paper(page)).toBeVisible();
+}
+
+/** #479: 질문 시트에서 "내 답" 줄을 눌러 내 답 읽기 → [고치기] → 내 답 고치기 */
+export async function editRow(page: Page, row: (p: Page) => Locator): Promise<void> {
+	if (!(await questionSheet(page).isVisible())) await openSheet(page);
+	await openMyAnswerEditor(page, row(page));
 }
 
 /** 글쓰기와 시트가 모두 닫혀 마당에 있다 */

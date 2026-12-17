@@ -160,7 +160,7 @@ test.describe("solo season owner yard when the summary fails (#431)", () => {
       questionSheet(page).getByText(FAILED_LINE, { exact: true }),
     ).toHaveCount(0);
     const mineRow = questionSheet(page).getByRole("button", {
-      name: new RegExp(`^${escapeRe(firstText)}, 내 답 고치기$`),
+      name: new RegExp(`^${escapeRe(firstText)}, 내 답 보기$`),
     });
     await expect(mineRow).toBeVisible();
     await expect(
@@ -169,7 +169,9 @@ test.describe("solo season owner yard when the summary fails (#431)", () => {
         exact: true,
       }),
     ).toHaveCount(0);
+    // #479: "내 답" → 내 답 읽기 → [고치기]
     await mineRow.click();
+    await page.getByRole("button", { name: "고치기", exact: true }).click();
     await expect(paper(page)).toHaveValue(MINE);
   });
 
@@ -184,7 +186,7 @@ test.describe("solo season owner yard when the summary fails (#431)", () => {
     );
     await expect(
       questionSheet(page).getByRole("button", {
-        name: `${firstText}, 내 답 고치기`,
+        name: `${firstText}, 내 답 보기`,
         exact: true,
       }),
     ).toBeVisible();

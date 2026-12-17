@@ -2,6 +2,7 @@
 // 명세: flows 11절 "다이어리" 들어가는 길(Q11-5 A, D-196a A 탭 순서), flows 2절 "아래 탭: 로그인한 사람에게만",
 // requirements/diary.md "들어오는 길"·자격 표(처음 온 사람: 없음), design/current/diary-more.md 1-1·"흐름과 탭 수",
 // web-client.md 1-2(로그인 필요 경로는 로그인 전이면 `/`. `/more/delete`와 같게, README "가정").
+// #480(12-16): 다이어리 탭 첫 화면은 시즌 목록 화면이다(openDiaryList). 아래 탭 넷(아지트·다이어리·시즌·더보기)은 #489가 고친다.
 import { expect, test } from "@playwright/test";
 import { installApi } from "./fake-api";
 import {
@@ -10,7 +11,7 @@ import {
   TAB_NAMES,
   book,
   diaryHeading,
-  openDiary,
+  openDiaryList,
   tabBar,
   tabItem,
   yearEnd,
@@ -22,7 +23,7 @@ test.describe("bottom tab", () => {
   test("diary_screen_has_bottom_tabs_diary_season_more_in_that_order", async ({
     page,
   }) => {
-    await openDiary(page, { seasons: [yearEnd()] });
+    await openDiaryList(page, { seasons: [yearEnd()] });
     await expect(tabBar(page).first()).toBeVisible();
     for (const name of TAB_NAMES)
       await expect(tabItem(page, name)).toBeVisible();
@@ -45,7 +46,7 @@ test.describe("bottom tab", () => {
   test("diary_tab_is_marked_as_the_current_tab_on_the_diary_screen", async ({
     page,
   }) => {
-    await openDiary(page, { seasons: [yearEnd()] });
+    await openDiaryList(page, { seasons: [yearEnd()] });
     const diary = tabItem(page, "다이어리");
     const current = await diary.evaluate(
       (el) =>

@@ -235,7 +235,7 @@ test.describe('solo season writer has no make private link', () => {
 	const toPrivate = (p: Page) => buttonOrLink(p, '나만 보기로 바꾸기');
 	const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-	/** 시즌 주인으로 마당을 열고 트리 → 질문 시트 → 첫 공개 전 질문의 내 답 → 고치기 글쓰기 */
+	/** 시즌 주인으로 마당을 열고 트리 → 질문 시트 → 첫 공개 전 질문의 내 답 → 내 답 읽기 → [고치기] → 고치기 글쓰기(#479) */
 	async function openMyAnswerWriter(page: Page, seed: SeedSeason, o: { isPrivate?: boolean } = {}): Promise<FakeApi> {
 		const api = await installApi(page, { loggedIn: true, seasons: [seed] });
 		ownerHasAnAnswer(api, o);
@@ -247,10 +247,11 @@ test.describe('solo season writer has no make private link', () => {
 		await expect(questionSheet(page)).toBeVisible();
 		// 혼자 시즌의 남은 나만 보는 답에서 질문 줄 이름이 무엇인지는 명세가 정하지 않는다. 둘 다 받는다
 		const row = questionSheet(page).getByRole('button', {
-			name: new RegExp(`^${escapeRe(first.text)}, (내 답 고치기|나만 보는 내 답 열기)$`)
+			name: new RegExp(`^${escapeRe(first.text)}, (내 답 보기|나만 보는 내 답 보기)$`)
 		});
 		await expect(row).toHaveCount(1);
 		await row.click();
+		await page.getByRole('button', { name: '고치기', exact: true }).click();
 		await expect(paper(page)).toHaveValue(MINE);
 		return api;
 	}
