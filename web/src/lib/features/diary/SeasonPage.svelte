@@ -1,6 +1,7 @@
 <!--
   다이어리 시즌 안 화면(flows 11절 "다이어리 두 단계" 시즌 안 화면 표, design/current/diary-1216.md 안 A "일기장 한 장"). `/diary/{시즌 id}`. 그 시즌의 내 답만.
-  - 머리: ← + 시즌 이름(자르지 않는다) + 꼬리표 "닫힘"/"지운 시즌" + 공개일 한 줄. 마당으로 가는 길은 없다(Q11-480d A). 한마디 자리는 #481 계약 뒤.
+  - 머리: ← + 시즌 이름(자르지 않는다) + 꼬리표 "닫힘"/"지운 시즌" + 공개일 한 줄. 머리 줄 오른쪽 끝에 그 시즌 마당으로 가는 글자 링크 "마당 보기"(#544, 12-17 대표 결정이 Q11-480d A를 바꿈).
+    `invite_code`가 문자열이면 `<a href="/i/{code}">`, null(지운 시즌)이면 길이 없다(빈 자리도 없다). 누르기 전에는 /invites/* 요청이 없다(preload 끔). 한마디 자리는 #481 계약 뒤.
   - 불러오기: 시즌 목록 화면에서 눌러 왔으면 받은 것(`store.svelte.ts`)을 그대로 쓴다. 주소로 바로 열면 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
     내 다이어리에 없는 시즌(틀린 id, 남의 시즌, 내 답을 모두 지운 시즌)이면 같은 토스트와 함께 시즌 목록 화면으로 바꾼다(기록을 남기지 않음).
   - 동작: ⋯ → 작은 메뉴(`AnswerMenu`) → 고치기(같은 종이 글쓰기) / 나만 보기(가운데 확인 창) / 다시 남기기(확인 없음) / 지우기(가운데 확인 창).
@@ -9,7 +10,7 @@
     글쓰기에서 받으면 글쓰기와 글을 남기고 문장만 보인다. 닫힌 시즌의 답은 고치기 줄이 없다(#426). 글쓰기를 연 사이 시즌이 닫히면 토스트 + 같은 글쓰기가 읽기 전용(서버 본문)으로 바뀐다.
     일반 실패는 창에 머문다(다시 남기기는 토스트).
   - 그 시즌의 마지막 답을 지우면 토스트 뒤 시즌 목록 화면으로 간다(그 줄은 없다).
-  남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다. 아래 탭은 부르는 쪽(routes)이 둔다.
+  남의 답·닉네임·개수를 받지도 그리지도 않는다. 이 화면은 초대 코드 요청을 하지 않는다(코드는 /me/diary 응답에 있다). 아래 탭은 부르는 쪽(routes)이 둔다.
 -->
 <script lang="ts">
 	import { untrack } from 'svelte';
@@ -349,7 +350,19 @@
 	/>
 {:else}
 	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky />
+		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky>
+			{#snippet end()}
+				{#if season?.inviteCode}
+					<a
+						class="yard"
+						href={resolve('/i/[code]', { code: season.inviteCode })}
+						data-sveltekit-preload-data="off"
+						data-sveltekit-preload-code="off"
+						aria-label={messages.toMadangLabel(season.title)}>{messages.toMadang}</a
+					>
+				{/if}
+			{/snippet}
+		</BackHead>
 		{#if season}
 			<header class="sh">
 				<h1>{season.title}</h1>
@@ -472,6 +485,17 @@
 		background: var(--paper2);
 		font: var(--t-label);
 		color: var(--ink);
+	}
+	.yard {
+		display: inline-flex;
+		align-items: center;
+		min-height: 48px;
+		padding: 0 12px;
+		font: var(--t-button-s);
+		color: var(--link);
+		text-decoration: underline;
+		text-underline-offset: 3px;
+		white-space: nowrap;
 	}
 	main {
 		padding: 8px var(--pad) 0;
