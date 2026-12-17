@@ -530,6 +530,7 @@
 							disabled={busy}
 							bind:value={text}
 							{error}
+							reserveError={false}
 							describedby={nicknameLineId}
 						/>
 						<p class="once" id={nicknameLineId}>{m.onceLine}</p>
