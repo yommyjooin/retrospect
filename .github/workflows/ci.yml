@@ -423,6 +423,10 @@ jobs:
           for f in already-answered read-mode edit-mode new-answer preview temp-saved replace-confirm replace-confirm-401; do
             grep -q "acceptance/my-answer/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 마당 내 답 지우기(#525)
+          for f in flow window-lines failures same-window; do
+            grep -q "acceptance/madang-delete/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 세 탭 제목 한 자리(#478), 둘러보기 말풍선 안 버튼(#476), 질문 세트 카드 그림(#464)
           grep -q 'acceptance/tab-title/tab-title.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
           grep -q 'acceptance/tour-buttons/tour-buttons.e2e.ts' "$RUNNER_TEMP/pw-list.txt"
