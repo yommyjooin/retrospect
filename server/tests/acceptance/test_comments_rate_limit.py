@@ -3,15 +3,17 @@
 12-17 대표 Q7-481b A(원문 "응 no limit"): 한마디 개수 상한(`409 comment_limit`)은 없다.
 대신 요청 수 제한이 있다.
 
-- 11단계 `429 too_many_requests`: 보는 계정이 창 `(now - 60초, now]` 안에 만든 한마디(어느 답이든,
-  숨긴 것 포함, 지운 것은 행이 없어 세지 않음)가 이미 10개.
+- 11단계 `429 too_many_requests`: 보는 계정이 만든 한마디 중 `created_at`이 `now - 60초`보다 뒤인
+  것(어느 답이든, 숨긴 것 포함, 지운 것은 행이 없어 세지 않음)이 이미 10개. 위 경계는 없다:
+  `now`보다 뒤 시각인 행도 센다(5fdb6c6). 시계를 먼저 읽고 잠금을 늦게 잡은 요청이, 시계를 늦게
+  읽고 먼저 커밋한 요청의 행을 놓치지 않게 하기 위해서다(db-reviewer #481).
 - `Retry-After`(정수 초, 1 이상) = 창 안 가장 이른 `created_at` + 60초까지 남은 초를 올림.
 - 10번째 `201`, 11번째 `429`. 창이 지나면 다시 `201`. 한 계정이 한 답에 21개 이상 쓸 수 있다.
   다른 계정의 한마디는 세지 않는다. 여러 답에 쓴 한마디를 함께 센다. 거절된 요청은 세지 않는다.
 - 11단계는 마지막 단계다. 앞 단계(`403`, `409 not_revealed`, `404`, `400`)가 먼저다.
 
-성질: 쓰기·지우기·숨기기·시간 흐름을 무작위로 섞어도, 응답(`201` 또는 `429`와 `Retry-After`) =
-그 계정이 지금 가진 한마디의 `created_at`만으로 계산한 값.
+성질: 쓰기·지우기·숨기기·시간 흐름(시계가 조금 뒤로 가는 것 포함)을 무작위로 섞어도,
+응답(`201` 또는 `429`와 `Retry-After`) = 그 계정이 지금 가진 한마디의 `created_at`만으로 계산한 값.
 """
 
 from __future__ import annotations
@@ -170,6 +172,47 @@ async def test_after_the_earliest_comments_leave_the_window_the_next_earliest_se
     assert await _rows_by(auth_db, w.b.user_id) == 16
 
 
+# ======================================================== 시계를 먼저 읽고 잠금을 늦게 잡은 요청
+
+
+async def test_a_request_with_an_earlier_clock_counts_a_row_committed_with_a_later_clock(
+    capi: CommentApi, w: CommentWorld, auth_db: Any
+) -> None:
+    """db-reviewer #481 재현(5fdb6c6): 같은 계정의 두 요청. B가 시계를 먼저 읽고(T), A가 늦게
+    읽었지만(T+1ms) 먼저 커밋했다. B의 판정 때 A의 행은 `created_at`이 B의 `now`보다 뒤다.
+    위 경계가 없으므로 그 행도 세어 B는 `429`다. 요청마다 `clock()`을 정해 이 순서를 고정한다."""
+    w.open()
+    t = w.reveal + timedelta(minutes=5)
+    capi.clock.set(t - timedelta(seconds=10))
+    for i in range(RATE - 1):
+        capi.write(w.b, w.a1, f"미리 {i}")
+    capi.clock.set(t + timedelta(milliseconds=1))
+    a = capi.write(w.b, w.answers["c1"], "A: 늦게 읽은 시계, 먼저 커밋")
+    assert instant(a["created_at"]) == t + timedelta(milliseconds=1)
+    capi.clock.set(t)
+    r = capi.post_comment(w.b.token, w.a1, {"body": "B: 먼저 읽은 시계, 늦게 커밋"})
+    assert_too_many(r, 50)
+    assert await _rows_by(auth_db, w.b.user_id) == RATE
+
+
+async def test_rows_later_than_now_alone_fill_the_window(
+    capi: CommentApi, w: CommentWorld, auth_db: Any
+) -> None:
+    w.open()
+    t = w.reveal + timedelta(minutes=5)
+    capi.clock.set(t + timedelta(milliseconds=1))
+    for i in range(RATE):
+        capi.write(w.b, w.a1, f"늦은 시계 {i}")
+    capi.clock.set(t)
+    # 가장 이른 `created_at`(t + 1ms) + 60초 - t = 60.001초 → 올림 61.
+    assert_too_many(capi.post_comment(w.b.token, w.a1, {"body": "넘침"}), 61)
+    capi.clock.set(t + timedelta(milliseconds=1) + WINDOW - ONE_US)
+    assert_too_many(capi.post_comment(w.b.token, w.a1, {"body": "넘침"}), 1)
+    capi.clock.set(t + timedelta(milliseconds=1) + WINDOW)
+    capi.write(w.b, w.a1, "창이 지남")
+    assert await _rows_by(auth_db, w.b.user_id) == RATE + 1
+
+
 # ================================================================ 무엇을 세나
 
 
@@ -309,6 +352,8 @@ class Made:
 
 
 WAITS = [
+    -timedelta(seconds=30),
+    -timedelta(milliseconds=1),
     timedelta(0),
     ONE_US,
     timedelta(seconds=1),
@@ -341,16 +386,25 @@ def test_any_mix_of_writes_deletes_hides_and_waits_matches_the_window_model(
 
     @given(ops=RATE_OPS)
     @example(ops=_ELEVEN_B)
-    @example(ops=[*_ELEVEN_B, ("wait", 5, 0), ("write", "b", 0), ("wait", 6, 0), ("write", "b", 1)])
+    @example(
+        ops=[
+            *[("write", "b", 0)] * 9,
+            ("wait", 4, 0),
+            ("write", "b", 1),
+            ("wait", 1, 0),
+            ("write", "b", 2),
+        ]
+    )
+    @example(ops=[*_ELEVEN_B, ("wait", 7, 0), ("write", "b", 0), ("wait", 8, 0), ("write", "b", 1)])
     @example(ops=[*_ELEVEN_B, ("delete", 2, 0), ("write", "b", 2), ("write", "b", 3)])
     @example(ops=[*_ELEVEN_B, ("hide", 1, 0), ("write", "b", 0), ("write", "c", 0)])
     @example(
         ops=[
             *[("write", "b", 0)] * 5,
-            ("wait", 4, 0),
+            ("wait", 6, 0),
             *[("write", "b", 1)] * 5,
             ("write", "b", 2),
-            ("wait", 4, 0),
+            ("wait", 6, 0),
             ("write", "b", 3),
             *[("write", "b", 0)] * 5,
             ("write", "b", 0),

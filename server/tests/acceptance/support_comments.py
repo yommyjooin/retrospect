@@ -51,8 +51,8 @@ __all__ = [
 
 ONE_US = timedelta(microseconds=1)
 MAX_BODY = 200
-# 계약 `POST` 11단계(12-17 Q7-481b A): 한 계정이 창 `(now - 60초, now]` 안에
-# 10개를 만들었으면 `429`.
+# 계약 `POST` 11단계(12-17 Q7-481b A, 5fdb6c6): 한 계정이 만든 한마디 중 `created_at`이
+# `now - 60초`보다 뒤인 것(`now`보다 뒤 시각인 행도 센다)이 10개면 `429`.
 RATE = 10
 WINDOW = timedelta(seconds=60)
 # 이 간격으로 쓰면 어느 창에도 9개까지만 든다(60 / 7 < 9). 요청 수 제한과 상관없는 테스트가
@@ -80,9 +80,10 @@ def retry_after(created: list[datetime], now: datetime) -> int | None:
     """모형. 이 계정이 만든(지금 남아 있는) 한마디의 `created_at` 목록으로 정한 판정.
 
     수락이면 `None`, 아니면 `Retry-After`(창 안 가장 이른 `created_at` + 60초까지 남은 초를
-    올림, 1 이상). 창은 `(now - 60초, now]`.
+    올림, 1 이상). 창은 `now - 60초`보다 뒤인 모든 행이다. 위 경계는 없다: `now`보다 뒤 시각인
+    행(시계를 늦게 읽고 먼저 커밋한 요청의 행)도 센다(5fdb6c6, db-reviewer #481).
     """
-    inside = [t for t in created if now - WINDOW < t <= now]
+    inside = [t for t in created if t > now - WINDOW]
     if len(inside) < RATE:
         return None
     left_us = (min(inside) + WINDOW - now) // ONE_US
