@@ -16,4 +16,8 @@ export { default as ReplaceSheet } from './ReplaceSheet.svelte';
 export { default as DeleteTempSheet } from './DeleteTempSheet.svelte';
 export { default as ReadSheet } from './ReadSheet.svelte';
 export { default as AnswerFlip } from './AnswerFlip.svelte';
+export { CardComments } from './comments.svelte';
+export { default as CommentThread } from './CommentThread.svelte';
+export { default as CommentBar } from './CommentBar.svelte';
+export { default as CommentDeleteSheet } from './CommentDeleteSheet.svelte';
 export { default as RevealEnd } from './RevealEnd.svelte';

@@ -8,7 +8,8 @@
 	import type { CardComments } from './comments.svelte';
 	import { messages } from './messages';
 
-	let { c, nickname, mine = false }: { c: CardComments; nickname: string; mine?: boolean } = $props();
+	/** inline: 카드(article) 안에 놓을 때(남의 아지트, #511). 좌우 여백 24를 없앤다(카드 안쪽 여백이 대신한다) */
+	let { c, nickname, mine = false, inline = false }: { c: CardComments; nickname: string; mine?: boolean; inline?: boolean } = $props();
 	const hint = $derived(mine ? messages.myCommentPlaceholder : messages.commentPlaceholder(nickname));
 
 	function onsubmit(e: SubmitEvent) {
@@ -17,7 +18,7 @@
 	}
 </script>
 
-<form class="bar" {onsubmit}>
+<form class="bar" class:inline {onsubmit}>
 	{#if c.sendError}<p class="err" role="alert">{c.sendError}</p>{/if}
 	<div class="row">
 		<!-- eslint-disable no-restricted-syntax -- 한마디 입력 줄만 자리표시를 둔다(flows 0-13 표, Q7-17 정함 12-09 #170) -->
@@ -41,6 +42,9 @@
 	.bar {
 		flex: none;
 		padding: 4px 24px 6px;
+	}
+	.bar.inline {
+		padding: 4px 0 6px;
 	}
 	.err {
 		margin: 0 0 6px 4px;
