@@ -620,6 +620,26 @@
 		const own = myAnswers.find((a) => a.questionId === questionId) ?? null;
 		const mode: WriterMode = solo && own ? 'edit' : writerModeOf(own);
 		const store = await drafts();
+		// 로그인 시트를 연 채 새로고침(03 #506): 세션이 없어 서버의 내 답을 모른다. 고치기 저장분으로 불러온 고치기를 다시 연다.
+		// 서버 본문·나만 보기 여부는 로그인이 끝난 뒤 받는다(afterLogin). 그 전에는 보내지 않는다(로그인 시트가 위에 있다)
+		if (own === null && view === 'edit' && !closed && auth.status !== 'in') {
+			const d = await store.load({ code, questionId, edit: true });
+			if (d !== null && d.baseAnswerId !== null && !isBlankAnswer(d.body)) {
+				const stub: OwnAnswer = {
+					kind: 'mine',
+					isMine: true,
+					id: d.baseAnswerId,
+					questionId,
+					authorNickname: '',
+					// 화면에 그리지 않는 자리: 로그인 뒤 서버의 내 답으로 바뀐다
+					authorIcon: {} as OwnAnswer['authorIcon'],
+					createdAt: '',
+					body: '',
+					isPrivate: false
+				};
+				return { question, body: d.body, mine: stub, mode: 'edit', view: 'edit', base: '', temp: false, loaded: d.loaded === true };
+			}
+		}
 		if (own === null || view === 'new') {
 			const draft = closed ? null : await store.load({ code, questionId });
 			return { question, body: draft?.body ?? '', mine: null, mode: 'new', view: 'new', base: '', temp: false, loaded: false };
@@ -702,8 +722,12 @@
 
 	/** 임시 저장 줄의 [지우기]: 확인 시트(#458). 기기 안의 일이라 서버에 아무것도 보내지 않는다 */
 	function askDeleteTemp() {
-		void pushState('', { ...page.state, confirm: 'deleteTemp' });
+		deleteAsked = true;
+		// 새로고침 뒤에도 내 답 읽기가 다시 열리도록 이 기록도 남긴다. 시트는 다시 열지 않는다(아래 시작 때 확인, #508)
+		void keepState({ ...page.state, confirm: 'deleteTemp' });
 	}
+	/** 이 화면에서 [지우기]를 눌러 시트를 연 적이 있는가. 새로고침으로 기록만 남았으면 false(시트를 다시 열지 않는다) */
+	let deleteAsked = $state(false);
 
 	async function deleteTemp() {
 		if (!writer || !season) return;
@@ -862,7 +886,8 @@
 		if (view !== 'yard' || startChecked) return;
 		startChecked = true;
 		untrack(() => {
-			if (page.state.confirm === 'replace' && replaceNext === null) history.back();
+			const c = page.state.confirm;
+			if ((c === 'replace' && replaceNext === null) || (c === 'deleteTemp' && !deleteAsked)) history.back();
 		});
 	});
 
@@ -872,6 +897,21 @@
 
 	// --- 남기기·고쳐 남기기·저장·다시 남기기·나만 보기 ---
 	let pending: AnswerAction | null = null;
+	/**
+	 * 세션이 끝난 때(또는 끝난 채 누른 때) 고치던 답의 계정(03 #506). 로그인이 끝난 뒤 새로 로그인한 계정과 견준다.
+	 * undefined면 견줄 것이 없다(새 답 남기기). null이면 계정을 모른다: 다른 계정과 같게 다룬다
+	 */
+	let sessionOwner: string | null | undefined = undefined;
+	/** 로그인 시트를 새로 열어야 할 때(또 401) 올린다: 시트가 처음 단계부터 다시 시작한다 */
+	let loginKey = $state(0);
+
+	/** 지금 세션의 계정. 이미 로그인 전이면 고치기 저장분에 붙은 계정(Q3-170b) */
+	async function previousAccount(): Promise<string | null> {
+		if (auth.userId !== null) return auth.userId;
+		if (!writer || !season) return null;
+		const d = await (await drafts()).load({ code: season.code, questionId: writer.question.id, edit: true });
+		return d?.ownerUserId ?? null;
+	}
 
 	function openLogin(start: 'intro' | 'nickname') {
 		void pushState('', { ...page.state, login: { start } });
@@ -947,6 +987,7 @@
 		await (await drafts()).flush();
 		if (auth.status !== 'in' || auth.nickname === null) {
 			busy = false;
+			if (writer?.mine && action.kind !== 'leave') sessionOwner = await previousAccount();
 			openLogin(auth.status !== 'in' ? 'intro' : 'nickname');
 			return;
 		}
@@ -1064,6 +1105,10 @@
 			history.go(-depth);
 			notice(answerMessages.answerGone);
 			await refreshViewer(season.code, true);
+			return;
+		}
+		if (res.kind === 'login' && writer.mine) {
+			await lostSession();
 			return;
 		}
 		if (page.state.login || page.state.confirm) {
@@ -1197,10 +1242,117 @@
 		}
 	}
 
-	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다 */
+	/**
+	 * 이미 있는 답을 보내다 401(03 #506, 확인된 보냄·그냥 [고치기] 모두): 로그인 시트를 연다. 불러온 고치기는 그 아래 그대로, 글 그대로.
+	 * 바꿔 남기기 확인 시트는 로그인 시트로 바꿔 끼운다(다시 열지 않는다). 로그인 시트가 이미 열려 있었으면(또 401) 처음부터 다시 연다
+	 */
+	async function lostSession() {
+		sessionOwner = await previousAccount();
+		// 로그인 전 상태로 바꾸지 않는다: 로그인 시트를 닫고 다시 누르면 보내 보고 서버의 401로 다시 시트를 연다(03 #506 "로그인 시트를 닫음")
+		await (await drafts()).flush();
+		replaceNext = null;
+		const s = page.state;
+		if (s.login) {
+			loginKey += 1;
+			return;
+		}
+		if (s.confirm) {
+			void keepState({ ...s, confirm: undefined, login: { start: 'intro' } }, true);
+		} else openLogin('intro');
+	}
+
+	/** 다른 계정으로 로그인했다: 앞 계정의 글을 모두 지우고 보내지 않는다. 마당은 새로 로그인한 계정으로 다시 받는다(03 #506) */
+	async function leaveOtherAccount() {
+		if (!writer || !season) return;
+		const code = season.code;
+		const qid = writer.question.id;
+		pending = null;
+		sessionOwner = undefined;
+		replaceNext = null;
+		editBase = null;
+		writer = null;
+		const store = await drafts();
+		await store.discard({ code, questionId: qid, edit: true });
+		await store.discard({ code, questionId: qid });
+		backToYard();
+		myAnswers = [];
+		await refreshViewer(code, true);
+		owner = viewer?.isOwner ? { visibility: 'link' } : null;
+		notice(authMessages.loggedIn);
+	}
+
+	/** 로그인 시트가 끝났다(로그인 + 닉네임 있음): 하던 일을 마저 한다. 다른 계정이면 보내지 않는다 */
 	function afterLogin() {
+		const a = pending;
+		if (a && a.kind !== 'leave' && sessionOwner !== undefined && writer?.mine) {
+			if (sessionOwner === null || sessionOwner !== auth.userId) {
+				void leaveOtherAccount();
+				return;
+			}
+		}
+		// 보낼 것이 없다(로그인 시트를 연 채 새로고침): 저절로 보내지 않고 시트만 닫는다
+		if (!a) {
+			void settleAfterReload();
+			return;
+		}
 		void send();
 	}
+
+	/** 로그인 시트를 연 채 새로고침한 뒤 로그인이 끝났다: 서버의 내 답으로 고치기를 맞추고 시트를 닫는다. 그 답이 이 계정에 없으면 다른 계정이다 */
+	async function settleAfterReload() {
+		if (!writer || !season) {
+			history.back();
+			return;
+		}
+		const qid = writer.question.id;
+		const stub = writer.mine;
+		await refreshViewer(season.code, true);
+		const fresh = myAnswers.find((x) => x.questionId === qid && x.id === stub?.id);
+		if (!fresh) {
+			await leaveOtherAccount();
+			return;
+		}
+		if (writer?.question.id === qid) writer = { ...writer, mine: fresh, mode: writerModeOf(fresh), base: fresh.body };
+		editBase = fresh.body;
+		history.back();
+	}
+
+	/** 로그인 시트를 닫았다(×·Esc·뒤로). 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506) */
+	function closeLogin() {
+		kakaoFailed = false;
+		history.back();
+	}
+
+	// 글쓰기와 로그인 시트가 한꺼번에 열리면(로그인 시트를 연 채 새로고침) 글쓰기가 먼저 뒤 화면을 inert로 둬서 로그인 시트가 눌리지 않는다.
+	// 글쓰기가 뜬 다음 틱에 로그인 시트를 그린다
+	let loginAfterWriter = $state(false);
+	$effect(() => {
+		if (page.state.login === undefined || !writerOpen) {
+			loginAfterWriter = false;
+			return;
+		}
+		let live = true;
+		void tick().then(() => {
+			if (live) loginAfterWriter = true;
+		});
+		return () => (live = false);
+	});
+
+	// 로그인 시트가 닫혔다(×·Esc·뒤로, 보낸 결과 포함): 이미 있는 답을 고치던 중이면 보낼 것을 버리고 입력칸으로 포커스(03 #506)
+	let hadLogin = false;
+	$effect(() => {
+		const now = page.state.login !== undefined;
+		if (hadLogin && !now) {
+			untrack(() => {
+				if (writer?.mine && writer.view === 'edit') {
+					pending = null;
+					sessionOwner = undefined;
+					refocus = ++refocusCount;
+				}
+			});
+		}
+		hadLogin = now;
+	});
 </script>
 
 {#snippet ownerHead()}
@@ -1396,21 +1548,20 @@
 			onkeep={() => history.back()}
 		/>
 	{/if}
-	{#if page.state.confirm === 'deleteTemp' && writerOpen && writer?.view === 'read'}
+	{#if page.state.confirm === 'deleteTemp' && deleteAsked && writerOpen && writer?.view === 'read'}
 		<DeleteTempSheet ondelete={() => void deleteTemp()} onkeep={() => history.back()} />
 	{/if}
-	{#if page.state.login && (writerOpen || page.state.login.purpose === 'login')}
+	{#if page.state.login && ((writerOpen && loginAfterWriter) || page.state.login.purpose === 'login')}
+		{#key loginKey}
 		<LoginSheet
 			start={page.state.login.start}
 			purpose={page.state.login.purpose === 'login' ? 'login' : 'hang'}
 			kakao={page.state.login.purpose === 'login' ? kakaoForLogin : kakaoFor}
 			{kakaoFailed}
-			onclose={() => {
-				kakaoFailed = false;
-				history.back();
-			}}
+			onclose={closeLogin}
 			ondone={page.state.login.purpose === 'login' ? () => void afterReadLogin() : afterLogin}
 		/>
+		{/key}
 	{/if}
 {/if}
 {#if arrival}

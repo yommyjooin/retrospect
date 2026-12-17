@@ -6,7 +6,7 @@
 // 요구사항 docs/product/requirements/my-answer-read-edit.md "임시 저장된 글". 문구 docs/content/my-answer-read-edit-copy.md 14·15.
 // 모양 design/current/my-answer-479.md 7절(처음 포커스 "계속 고치기", 닫기 ×·Esc·뒤로 = "계속 고치기").
 // 계약: contracts/answers.md PATCH {"body"?, "is_private"?}. 새 계약 없음.
-// 테스트하지 않는 것: 시트 가림막 누름(공개 이름 없음, README 모호한 점 4), 확인 뒤 401(다른 폴더의 로그인 규칙).
+// 테스트하지 않는 것: 시트 가림막 누름(공개 이름 없음, README 모호한 점 4). 확인 뒤 401·404·409는 replace-confirm-401.e2e.ts(#506).
 import { expect, test, type Page } from "@playwright/test";
 import fc from "fast-check";
 import { q as qBefore, type FakeApi as BeforeApi } from "../flow-02/fake-api";
