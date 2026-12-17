@@ -16,3 +16,10 @@
   - 답장(1/8 뒤).
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/azit/SeasonView.svelte`. 한마디 규칙을 바꿀 때는 `features/answer/comments.svelte.ts`에서 바꾼다(넘겨보기와 같이 바뀐다).
+
+## QA (qa-reviewer, 12-17): 통과
+- check·lint 0, vitest 923 통과, build 통과. e2e chromium-390: azit-hanmadi·hanmadi·azit-visit·flow-03-flip 266 통과. azit-hanmadi chromium-360 66 통과. webkit은 PR CI에서 본다.
+- 수동 뮤테이션 5개(isMine true, 첫 답만 load, 다른 닉네임, 지우기 → 취소, 최신순 뒤집기) 모두 잡힘. `inline` 여백 변형은 살아남음(모양, 명세 밖).
+- 테스트 빈틈·모호점 → 후속 #545(한마디 401 → 웹 첫 주소, CommentThread 옛 주석), #546(한마디 GET 403·404·409 화면, 쓰기 실패 줄 자리, X-4 문장).
+- 권고(반려 아님): 자리표시 닉네임이 URL의 표기를 쓴다(머리와 같음, #501부터). answer ↔ azit index 순환 import는 지금 문제없음, 모듈 수준 코드가 생기면 공용 층으로 옮긴다.
+- **다음 시작점**: PR CI의 webkit-390 결과. 실패하면 `/azit/*` 클릭 "`<html>` intercepts pointer events"를 먼저 본다.
