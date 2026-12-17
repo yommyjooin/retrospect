@@ -395,6 +395,10 @@ jobs:
           for f in room states season entry principles slash-nickname; do
             grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513)
+          for f in tabs room shelf arrival keepsake-line logout principles; do
+            grep -q "acceptance/azit-tab/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 읽기 시트 (나)·[함께한 사람] 사람 아래 답 목록(#459, #460)
           for f in unfold me-mark; do
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
