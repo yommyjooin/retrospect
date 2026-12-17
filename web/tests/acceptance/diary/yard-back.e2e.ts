@@ -106,6 +106,37 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
   }
 }
 
+// --- 마당 안 다른 화면(내 답 읽기·고치기). 흐름 01·02 공개 이름: 질문 줄 "{질문}, 내 답 보기", 읽기 머리 "고치기", 읽기 닫기 "닫기",
+// 고치기 닫기 "고치지 않고 내 답으로 돌아가기"(docs/content/my-answer-read-edit-copy.md, flow-02 helpers) ---
+const myAnswerRow = (p: Page, question: string) =>
+  p.getByRole("dialog").getByRole("button", { name: `${question}, 내 답 보기`, exact: true });
+const editButton = (p: Page) => p.getByRole("button", { name: "고치기", exact: true });
+const closeReadMode = (p: Page) => p.getByRole("button", { name: "닫기", exact: true });
+const closeWithoutEditing = (p: Page) =>
+  p.getByRole("button", { name: "고치지 않고 내 답으로 돌아가기", exact: true });
+const paperField = (p: Page) => p.locator("textarea");
+
+/** 마당에서 트리 → 시트 → "{질문}, 내 답 보기"로 내 답 읽기를 연다 */
+async function openMyAnswerRead(page: Page, question: string): Promise<void> {
+  await anyTree(page).click({ force: true });
+  await expect(myAnswerRow(page, question)).toBeVisible();
+  await myAnswerRow(page, question).click();
+  await expect(editButton(page)).toBeVisible();
+}
+
+/** 남은 시트·글쓰기를 모두 닫고 마당(트리)만 남긴다 */
+async function closeEverythingInYard(page: Page): Promise<void> {
+  for (let i = 0; i < 6; i += 1) {
+    const open = (await page.getByRole("dialog").count()) + (await paperField(page).count());
+    if (open === 0) break;
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+  }
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(paperField(page)).toHaveCount(0);
+  await expect(anyTree(page)).toBeVisible();
+}
+
 test.describe("yard back from a yard opened on the diary season page", () => {
   test("yard_back_is_named_diary_season_and_returns_to_that_diary_season_page", async ({
     page,
@@ -165,6 +196,56 @@ test.describe("yard back from a yard opened on the diary season page", () => {
     await expect.poll(() => pathname(page)).toBe(seasonPath);
     await expect(diaryAnswer(page, Q1).first()).toBeVisible();
   });
+
+  // 분기표 "마당 안에서 다른 화면(질문 시트, 읽기 시트, 넘겨보기 …)을 열고 닫은 뒤 → 들어온 곳". 내 답 읽기·고치기도 마당 안 화면이다(QA 3차 반려 12-17)
+  for (const how of ["app_close", "browser_back"] as const) {
+    test(`after_opening_my_answer_read_from_the_question_sheet_and_closing_it_by_${how}_yard_back_still_returns_to_the_diary_season_page`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [YEAR_END] }, T_YEAR_END);
+      const seasonPath = seasonPathOf(api, T_YEAR_END);
+      await goToYard(page, T_YEAR_END);
+      const yardPath = pathname(page);
+      await openMyAnswerRead(page, Q1);
+      if (how === "app_close") await closeReadMode(page).first().click();
+      else await page.goBack();
+      await expect(editButton(page)).toHaveCount(0);
+      expect(pathname(page), "아직 그 마당").toBe(yardPath);
+      await closeEverythingInYard(page);
+      await expect(yardBack(page, BACK_TO_DIARY), "← 이름이 그대로 다이어리 시즌으로").toBeVisible();
+      await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
+      await yardBack(page, BACK_TO_DIARY).click();
+      await expect.poll(() => pathname(page)).toBe(seasonPath);
+      await expect(diaryAnswer(page, Q1).first()).toBeVisible();
+    });
+
+    test(`after_opening_my_answer_edit_and_closing_it_by_${how}_yard_back_still_returns_to_the_diary_season_page`, async ({
+      page,
+    }) => {
+      const api = await openDiary(page, { seasons: [YEAR_END] }, T_YEAR_END);
+      const seasonPath = seasonPathOf(api, T_YEAR_END);
+      await goToYard(page, T_YEAR_END);
+      await openMyAnswerRead(page, Q1);
+      await editButton(page).click();
+      await expect(paperField(page)).toBeEditable();
+      if (how === "app_close") {
+        await closeWithoutEditing(page).click();
+        await expect(editButton(page)).toBeVisible();
+        await closeReadMode(page).first().click();
+      } else {
+        // 고치기 → 뒤로 → 내 답 읽기(읽기에도 읽기 전용 입력칸이 있다) → 뒤로
+        await page.goBack();
+        await expect(closeWithoutEditing(page), "고치기가 닫혔다").toHaveCount(0);
+        if ((await editButton(page).count()) > 0) await page.goBack();
+      }
+      await expect(editButton(page)).toHaveCount(0);
+      await closeEverythingInYard(page);
+      await expect(yardBack(page, BACK_TO_DIARY), "← 이름이 그대로 다이어리 시즌으로").toBeVisible();
+      await yardBack(page, BACK_TO_DIARY).click();
+      await expect.poll(() => pathname(page)).toBe(seasonPath);
+      await expect(diaryAnswer(page, Q1).first()).toBeVisible();
+    });
+  }
 
   test("returning_to_the_diary_season_page_by_yard_back_asks_the_diary_again", async ({
     page,

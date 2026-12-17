@@ -16,6 +16,7 @@ import {
 	O,
 	O_SPACED,
 	QA,
+	QB,
 	SEASON_EMPTY,
 	SEASON_OWNER,
 	T_BOOK,
@@ -150,6 +151,35 @@ async function closeSheet(page: Page, sheet: Locator): Promise<void> {
 		await page.getByRole('button', { name: '닫기', exact: true }).first().click();
 		await expect(sheet).toBeHidden();
 	}
+}
+
+// --- 마당 안 다른 화면(QA 3차 반려 12-17). 흐름 01·03 공개 이름: 읽기 시트 칩 "{질문}, 내 답 보기", 읽기 머리 "고치기", 읽기 닫기 "닫기",
+// 고치기 닫기 "고치지 않고 내 답으로 돌아가기", 답 카드 "{닉네임}, …, 넘겨 읽기", 넘겨보기 ← "뒤로"(flow-03·flow-03-flip helpers) ---
+const myAnswerChip = (p: Page, question: string) =>
+	p.getByRole('dialog').getByRole('button', { name: `${question}, 내 답 보기`, exact: true });
+const editButton = (p: Page) => p.getByRole('button', { name: '고치기', exact: true });
+const closeReadMode = (p: Page) => p.getByRole('button', { name: '닫기', exact: true });
+const closeWithoutEditing = (p: Page) =>
+	p.getByRole('button', { name: '고치지 않고 내 답으로 돌아가기', exact: true });
+const paperField = (p: Page) => p.locator('textarea');
+const foldRow = (p: Page, question: string) => p.getByRole('dialog').getByRole('button', { name: question, exact: true });
+const answerCardOf = (p: Page, nickname: string) =>
+	p.getByRole('dialog').getByRole('button', { name: new RegExp(`^${nickname}\\s*(\\(나\\))?\\s*,.*,\\s*넘겨 읽기$`) });
+const flipBack = (p: Page) => p.getByRole('button', { name: '뒤로', exact: true });
+
+/** 남은 시트·글쓰기·넘겨보기를 모두 닫고 마당(트리)만 남긴다 */
+async function closeEverythingInYard(page: Page): Promise<void> {
+	for (let i = 0; i < 6; i += 1) {
+		const open =
+			(await page.getByRole('dialog').count()) + (await paperField(page).count()) + (await flipBack(page).count());
+		if (open === 0) break;
+		if ((await flipBack(page).count()) > 0) await flipBack(page).first().click();
+		else await page.keyboard.press('Escape');
+		await page.waitForTimeout(400);
+	}
+	await expect(page.getByRole('dialog')).toHaveCount(0);
+	await expect(paperField(page)).toHaveCount(0);
+	await expect(anyTree(page)).toBeVisible();
 }
 
 /** 시즌 안 화면을 열고 가람의 첫 답이 보일 때까지 */
@@ -332,6 +362,82 @@ test.describe('pressing the yard link and the yard back', () => {
 		await expect(anyTree(page)).toBeVisible();
 		await yardBack(page, backToAzitSeason(O)).click();
 		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+	});
+
+	// 분기표 "마당 안에서 다른 화면(질문 시트, 읽기 시트, 넘겨보기 …)을 열고 닫은 뒤 → 들어온 곳". 내 답 읽기·고치기·넘겨보기도 마당 안 화면이다
+	for (const how of ['app_close', 'browser_back'] as const) {
+		test(`after_opening_my_answer_read_in_the_yard_and_closing_it_by_${how}_yard_back_still_returns_to_the_azit_season_page`, async ({
+			page
+		}) => {
+			// 털실(나)은 크리스마스 시즌 QB에 답했다(helpers xmas)
+			await openReadySeason(page);
+			await goToYard(page, T_XMAS);
+			const yardPath = pathname(page);
+			await anyTree(page).click({ force: true });
+			await expect(myAnswerChip(page, QB)).toBeVisible();
+			await myAnswerChip(page, QB).click();
+			await expect(editButton(page)).toBeVisible();
+			if (how === 'app_close') await closeReadMode(page).first().click();
+			else await page.goBack();
+			await expect(editButton(page)).toHaveCount(0);
+			expect(pathname(page), '아직 그 마당').toBe(yardPath);
+			await closeEverythingInYard(page);
+			await expect(yardBack(page, backToAzitSeason(O)), '← 이름이 그대로').toBeVisible();
+			await expect(yardBack(page, BACK_TO_LIST)).toHaveCount(0);
+			await yardBack(page, backToAzitSeason(O)).click();
+			await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+			await expect(answerOf(page, QA)).toBeVisible();
+		});
+	}
+
+	test('after_opening_my_answer_edit_in_the_yard_and_closing_it_yard_back_still_returns_to_the_azit_season_page', async ({
+		page
+	}) => {
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await anyTree(page).click({ force: true });
+		await myAnswerChip(page, QB).click();
+		await editButton(page).click();
+		await expect(paperField(page)).toBeEditable();
+		await closeWithoutEditing(page).click();
+		await expect(editButton(page)).toBeVisible();
+		await closeReadMode(page).first().click();
+		await closeEverythingInYard(page);
+		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+	});
+
+	test('after_opening_and_closing_the_flip_view_from_the_read_sheet_yard_back_still_returns_to_the_azit_season_page', async ({
+		page
+	}) => {
+		// 공개 후 마당: 읽기 시트 → 질문 줄 펼침 → 가람의 답 카드 → 넘겨보기 → "뒤로"
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await anyTree(page).click({ force: true });
+		await foldRow(page, QA).click();
+		await answerCardOf(page, O).first().click();
+		await expect(flipBack(page)).toBeVisible();
+		await flipBack(page).click();
+		await closeEverythingInYard(page);
+		await expect(yardBack(page, backToAzitSeason(O))).toBeVisible();
+		await yardBack(page, backToAzitSeason(O)).click();
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await expect(answerOf(page, QA)).toBeVisible();
+	});
+
+	test('pressing_yard_back_twice_goes_back_only_once_and_not_past_the_azit_season_page', async ({ page }) => {
+		// 분기표 "← 두 번 누름 | 한 번만 돌아간다. 들어온 곳보다 더 앞으로 가지 않는다"
+		await openReadySeason(page);
+		await goToYard(page, T_XMAS);
+		await yardBack(page, backToAzitSeason(O)).evaluate((el) => {
+			(el as HTMLElement).click();
+			(el as HTMLElement).click();
+		});
+		await expect.poll(() => decodedPath(page)).toBe(seasonAt(O, CODE_XMAS));
+		await page.waitForTimeout(1_000);
+		expect(decodedPath(page), '방 화면이나 그 앞으로 가지 않는다').toBe(seasonAt(O, CODE_XMAS));
 		await expect(answerOf(page, QA)).toBeVisible();
 	});
 
