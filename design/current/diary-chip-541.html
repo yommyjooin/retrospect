@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>다이어리 상태 칩 2안 (#541)</title>
+<style>
+@font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Bold.ttf) format("truetype");font-display:block}
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-preview:400 var(--fs-2)/1.5 var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ---- 이 시안 전용 (다이어리 상태 칩 #541) ---- */
+body{background:#2A2A33;color:#fff;font-family:var(--f-body);margin:0;padding:24px;word-break:keep-all}
+h1.pg{font:var(--t-scene);margin:0 0 4px}
+.lede{font-size:14px;color:#D8D8E4;max-width:900px;margin:0 0 16px;line-height:1.6}
+.grp{font:700 18px/1.4 var(--f-body);margin:44px 0 6px;padding-top:12px;border-top:1px solid #666}
+.press{font-size:15px;line-height:1.5;color:#FFE08A;max-width:900px;margin:0 0 14px}
+.board{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start}
+.shot{width:390px}.shot.wide{width:1280px}
+.shot h2{font:700 14px/1.4 var(--f-body);margin:0 0 4px;color:#fff}
+.shot .memo{font-size:13px;line-height:1.5;color:#D8D8E4;margin:0 0 8px;max-width:390px}.shot.wide .memo{max-width:900px}
+.phone{flex:none}
+.phone.wide{width:1280px;height:844px}
+.phone.wide.paper{background:var(--bg);color:var(--on-bg)}
+.phone.wide .status{color:var(--on-bg)}
+.col{width:100%;max-width:480px;margin:0 auto;flex:1;min-height:0;display:flex;flex-direction:column;position:relative;overflow:hidden;background:var(--paper);color:var(--ink);--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--title-shadow:none}
+.status span{font:600 15px/1 var(--f-body)}
+.gh{flex:none;height:56px;display:flex;align-items:center;padding:0 var(--pad)}
+.gh h1{font:var(--t-scene);color:var(--ink)}
+.dscroll{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad) 24px}
+/* 시즌 표지 둘 (Cover.svelte 모양. 칩 자리만 이 시안의 대상) */
+.shelf{display:flex;gap:12px;margin-bottom:20px}
+.cover{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:150px;padding:14px 10px 12px 24px;background:var(--bg);color:var(--on-bg);border:2px solid var(--ink);border-radius:4px 10px 10px 4px;overflow:hidden}
+.cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:13px;background:var(--bg2);border-right:2px solid var(--ink)}
+.cover .cn{font:var(--t-title);color:var(--on-bg)}
+.cover .cst{font:var(--t-meta-strong);color:var(--on-bg-sub);margin-top:auto}
+.cover.gone{background:var(--paper2);color:var(--ink);border-style:dashed}
+.cover.gone::before{background:var(--hair)}
+.cover.gone .cn{color:var(--ink)}.cover.gone .cst{color:var(--meta)}
+/* 시즌 묶음 머리와 답 (AnswerCard.svelte) */
+.vol{padding:0 0 12px;border-bottom:2px solid var(--ink)}
+.vol .vn{font:var(--t-title);color:var(--ink)}
+.vol .vm{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font:var(--t-body);color:var(--sub)}
+.ent{padding:12px 0 14px;border-bottom:1px solid var(--hair)}
+.ent .et{font:var(--t-title);color:var(--ink)}
+.ent .em{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:2px;font:var(--t-meta);color:var(--tx-meta)}
+.ent .eb{margin-top:8px;font:400 var(--fs-4)/32px var(--f-body);color:var(--ink);background:linear-gradient(transparent 31px,#ddd5bf 31px) 0 0/100% 32px}
+/* ===== 지금: 점선 알약(나만 보는 답·보관된 질문)과 실선 알약(닫힘·지운 시즌)이 둘, 굵은 14 ===== */
+.cnow .tag{padding:1px 8px;border:1.5px dashed var(--meta);border-radius:999px;font:var(--t-label);color:var(--meta)}
+.cnow .dtag{display:inline-flex;align-self:flex-start;padding:1px 10px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper2);font:var(--t-label);color:var(--ink)}
+/* ===== 안 A: 글자만 작게 + 가는 윤곽 (13 / 400, 1px 실선 = 글자색, 바탕 없음, 높이 22) ===== */
+.cA .tag,.cA .dtag{display:inline-flex;align-items:center;align-self:flex-start;min-height:22px;padding:0 8px;border:1px solid currentColor;border-radius:999px;background:none;font:var(--t-meta);color:var(--tx-meta)}
+.cA .cover .dtag{color:var(--on-bg-sub)}
+.cA .cover.gone .dtag{color:var(--meta)}
+/* ===== 안 B: 옅은 면 알약 (13 / 400, 면 --paper2 + 1px --hair, 글자 --ink, 높이 22) ===== */
+.cB .tag,.cB .dtag{display:inline-flex;align-items:center;align-self:flex-start;min-height:22px;padding:0 8px;border:1px solid var(--hair);border-radius:999px;background:var(--paper2);font:var(--t-meta);color:var(--ink)}
+.cB .cover.gone .dtag{background:var(--paper)}
+</style></head>
+<body>
+<h1 class="pg">다이어리 상태 칩 — 2안 (#541)</h1>
+<p class="lede">같은 무리 칩(닫힘 · 지운 시즌 · 시즌에서 보관된 질문 · 시즌에서 지워진 질문 · 나만 보는 답)을 한 규칙으로. 문구·화면 구조는 그대로, 칩 모양만 바꾼다. 칩은 누르는 것이 아니라서 48px 규칙을 쓰지 않는다. 글자는 13px 이상.</p>
+<div id="board" class="board"></div>
+<script>
+var ST='<div class="status"><span>9:41</span><span>●●●</span></div>';
+function screen(){
+ return '<header class="gh"><h1>다이어리</h1></header><div class="dscroll">'
+ +'<div class="shelf">'
+ +'<div class="cover"><p class="cn">우리 반 연말 회고</p><span class="dtag">닫힘</span><p class="cst">12월 25일 공개</p></div>'
+ +'<div class="cover gone"><p class="cn">봄 새 학기 다짐</p><span class="dtag">지운 시즌</span><p class="cst">2025년 4월 1일</p></div></div>'
+ +'<div class="vol"><p class="vn">우리 반 연말 회고</p><p class="vm"><span>12월 25일, 공개됐어요</span><span class="dtag">닫힘</span></p></div>'
+ +'<article class="ent"><p class="et">올해 가장 오래 남은 장면은 무엇인가요?</p><p class="em"><span>12월 9일</span><span class="tag">나만 보는 답</span><span class="tag">시즌에서 보관된 질문</span></p><p class="eb">비 오던 날 같이 우산을 썼던 일.</p></article>'
+ +'<article class="ent"><p class="et">내년에 이어 가고 싶은 것은 무엇인가요?</p><p class="em"><span>12월 8일</span><span class="tag">시즌에서 지워진 질문</span></p><p class="eb">저녁 산책.</p></article>'
+ +'</div>';}
+var SH=[];
+function frame(id,cls,wide){var inner=screen();return '<div id="'+id+'" class="phone paper theme-night '+cls+(wide?' wide':'')+'">'+ST+(wide?'<div class="col">'+inner+'</div>':inner)+'</div>';}
+function shot(id,title,memo,cls,wide){SH.push('<section class="shot'+(wide?' wide':'')+'"><h2>'+id+' · '+title+'</h2><p class="memo">'+memo+'</p>'+frame(id,cls,wide)+'</section>');}
+SH.push('<h2 class="grp" style="flex:0 0 100%">지금</h2>');
+shot("chip-now-390","지금 · 390","점선·실선 둘, 14px 굵게, 높이 26. 답 글보다 눈에 띈다.","cnow");
+SH.push('<h2 class="grp" style="flex:0 0 100%">A · 글자만 작게, 가는 윤곽</h2><p class="press" style="flex:0 0 100%">칩은 누르지 않는다(글자 표시). 13px 보통 굵기 + 1px 실선 윤곽(글자색), 바탕 없음, 높이 22.</p>');
+shot("chip-a-390","A · 390","표지(어두운 면 위)는 윤곽·글자가 밝은 보조색, 지운 시즌 표지는 회색.","cA");
+shot("chip-a-1280","A · 1280","칸 480 가운데(system.md 10-1).","cA",true);
+SH.push('<h2 class="grp" style="flex:0 0 100%">B · 옅은 면 알약</h2><p class="press" style="flex:0 0 100%">칩은 누르지 않는다(글자 표시). 13px 보통 굵기 + 옅은 면(--paper2) + 1px --hair 윤곽, 글자 먹색, 높이 22.</p>');
+shot("chip-b-390","B · 390","표지 위에서도 같은 옅은 면(지금 닫힘·지운 시즌 칩의 면 모양을 이어 간다).","cB");
+shot("chip-b-1280","B · 1280","칸 480 가운데.","cB",true);
+document.getElementById("board").innerHTML=SH.join("");
+</script>
+</body></html>
