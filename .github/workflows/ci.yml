@@ -404,11 +404,11 @@ jobs:
             grep -q "acceptance/read-sheet-people/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 남의 아지트 시즌 안 한마디(#511)
-          for f in view write failure access parity principles; do
+          for f in view write failure access parity principles request-results parity-results; do
             grep -q "acceptance/azit-hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 한마디(#481)
-          for f in write mine failure visibility; do
+          for f in write mine failure visibility request-results; do
             grep -q "acceptance/hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 화면 날짜 규칙 0-16(#459)
