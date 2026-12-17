@@ -2,7 +2,9 @@
 // 셀렉터는 역할·접근 가능한 이름·글만 쓴다(README "구현이 맞춰야 할 공개 이름").
 // 문구: docs/content/face-change-copy.md(커밋 8f26ba4, 추천 굵은 글). 흐름: docs/design/flows/12-more.md "더보기 프로필과 프로필 수정".
 // 두 영역(얼굴·닉네임)을 묶는 요소(그룹·섹션)는 정하지 않았다(라벨을 눈에 보이게 둘지는 designer). 그래서 영역은
-// 그 영역에만 있는 것(버튼 "얼굴 바꾸기", 칸 "닉네임", 버튼 "닉네임 바꾸기")과 한 줄의 개수로 가린다.
+// 그 영역에만 있는 것(버튼 "얼굴 바꾸기", 칸 "닉네임")과 한 줄의 개수로 가린다. 12-17 #542: 버튼 "닉네임 바꾸기"는
+// 칸 값이 지금 닉네임과 다를 때만 있으므로 닉네임 영역을 가리는 데 쓰지 않는다.
+// 12-17 #542: 얼굴 영역 "얼굴 바꾸기"는 얼굴 그림 + "바꾸기" 배지가 버튼 하나다(이름은 aria-label, 보이는 글자 없음).
 import { expect, type Locator, type Page } from "@playwright/test";
 import {
   colorCounts,
@@ -169,6 +171,7 @@ export const onceLines = (p: Page) => p.getByText(COPY.onceLine);
 export const lockedLines = (p: Page) => p.getByText(COPY.lockedLine);
 
 // 얼굴 영역
+/** 얼굴 그림 + "바꾸기" 배지 버튼(12-17 #542). 이름 정확히 "얼굴 바꾸기" — 부위 설명을 읽지 않는다 */
 export const faceButton = (p: Page) =>
   p.getByRole("button", { name: COPY.faceButton, exact: true });
 export const otherFaceButton = (p: Page) =>
@@ -210,10 +213,30 @@ export const alertWith = (p: Page) =>
 export const suggestionGroup = (p: Page) =>
   p.getByRole("group", { name: COPY.suggestionGroup, exact: true });
 
-/** 얼굴 영역이 고칠 수 있음(보기)이다 */
-export async function expectFaceOpen(page: Page): Promise<void> {
-  await expect(faceButton(page)).toBeVisible();
-  await expect(faceButton(page)).toBeEnabled();
+/**
+ * 얼굴 영역이 고칠 수 있음(보기)이다(12-17 #542 안 A): 버튼 "얼굴 바꾸기" 하나가 얼굴 그림 + 배지다.
+ * - 이름은 aria-label "얼굴 바꾸기", 보이는 글자가 없다. 그림과 배지는 aria-hidden(버튼 안에 이름 있는 그림이 없다).
+ * - 지금 얼굴 role=img("지금 얼굴: …")는 얼굴 잠김일 때만 있다(flows 스크린리더).
+ * - icon을 주면 버튼 안 그림이 그 아이콘으로 그려졌는지 머리색 픽셀로 본다.
+ */
+export async function expectFaceOpen(page: Page, icon?: Icon): Promise<void> {
+  const b = faceButton(page);
+  await expect(b).toHaveCount(1);
+  await expect(b).toBeVisible();
+  await expect(b).toBeEnabled();
+  await expect(b).toHaveAttribute("aria-label", COPY.faceButton);
+  expect((await b.innerText()).trim(), "얼굴 버튼에 보이는 글자가 없다").toBe(
+    "",
+  );
+  await expect(b.getByRole("img")).toHaveCount(0);
+  await expect(currentFaceImg(page)).toHaveCount(0);
+  if (icon) {
+    await expect
+      .poll(() => hairPixels(page, b, icon), {
+        message: "얼굴 버튼 안 그림이 지금 얼굴",
+      })
+      .toBeGreaterThan(8);
+  }
 }
 /** 얼굴 영역이 잠김이다: "얼굴 바꾸기"·고르기 버튼이 없고(꺼진 버튼도 두지 않는다) 지금 얼굴이 보인다 */
 export async function expectFaceLocked(page: Page, icon: Icon): Promise<void> {

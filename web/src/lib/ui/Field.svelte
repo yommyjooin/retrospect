@@ -20,6 +20,8 @@
 		isCounted?: (ch: string) => boolean;
 		/** 칸이 틀린 게 아닌 안내(칸 아래 alert만, aria-invalid·붉은 테두리 없음) */
 		soft?: boolean;
+		/** false면 오류가 없을 때 오류 자리를 비워 두지 않는다(칸과 아래 글이 붙는다. 오류가 생기면 아래가 밀린다). 기본 true */
+		reserveError?: boolean;
 	};
 
 	let {
@@ -31,6 +33,7 @@
 		format,
 		isCounted,
 		soft = false,
+		reserveError = true,
 		...rest
 	}: Props = $props();
 
@@ -68,7 +71,7 @@
 			aria-describedby={describedby}
 		/>
 	{/if}
-	{#if !invalidOutside}
+	{#if !invalidOutside && (reserveError || error)}
 		<InlineNote id={errorId} text={error} />
 	{/if}
 </div>

@@ -4,9 +4,9 @@
   - 열면 `GET /me/profile`을 먼저 받는다(받기 전에는 두 영역이 비고 버튼이 없다). 짓기 전이거나 고칠 것이 없으면 문장 없이 더보기로 바꿔 넣는다.
     못 받으면 더보기로 돌아가 토스트 + 다시 시도. 후보(`POST /me/icon-candidates`)는 "얼굴 바꾸기"를 눌러야 부른다(후보 요청 한도를 아낀다).
   - 위에서부터 얼굴 영역, 닉네임 영역. 영역마다 고칠 수 있음(한 줄 "한 번만 바꿀 수 있어요." + 버튼)과 잠김(한 줄 "이미 바꿨어요.", 버튼·칸 없음)이 있다.
-  - 얼굴 영역: 보기 → "얼굴 바꾸기" → 고르기(새 얼굴·"다른 얼굴"·"이 얼굴로 바꾸기"·"그만두기") → 확인 시트 → `PUT /me/icon`.
+  - 얼굴 영역: 보기(그림 + "바꾸기" 배지가 단추 하나, 이름 "얼굴 바꾸기", #542) → 고르기(새 얼굴·"다른 얼굴"·"이 얼굴로 바꾸기"·"그만두기") → 확인 시트 → `PUT /me/icon`.
     새 얼굴은 서버 후보의 첫째, "다른 얼굴"은 다음 후보(처음 짓기와 같은 `FacePicker`). 기기에 임시 저장하지 않는다(새로고침하면 보기로 돌아간다).
-  - 닉네임 영역: 칸(지금 닉네임, 20자) + "닉네임 바꾸기"(칸이 지금 닉네임과 같으면 꺼짐) → 빈 칸이면 칸 아래 오류, 아니면 확인 시트 → `PUT /me/nickname`.
+  - 닉네임 영역: 칸(지금 닉네임, 20자) + "닉네임 바꾸기"(칸이 지금 닉네임과 같으면 버튼이 없고, 고치면 나타난다. #542) → 빈 칸이면 칸 아래 오류, 아니면 확인 시트 → `PUT /me/nickname`.
     겹침이면 칸 아래 오류 + 제안 칩(칩은 칸에 채우기만 한다), 막는 이름이면 칸 아래 오류.
   - 확인 시트는 한 번에 하나(기록 하나, 닫기·Esc·가림막도 history.back()). 보내는 중에는 시트의 닫기·취소·Esc·가림막, 머리 ←, 다른 버튼이 꺼지고 요청은 하나다.
     한 번 누름으로 변경권 두 장이 나가지 않는다.
@@ -45,6 +45,7 @@
 	import Countdown from '#lib/ui/time/Countdown.svelte';
 	import { startDeadline, type Deadline } from '#lib/ui/time/deadline.js';
 	import { changeIcon } from './face';
+	import SwapGlyph from './SwapGlyph.svelte';
 	import { setMoreHandoff } from './handoff';
 	import { changeNickname, suggestNicknames } from './nickname';
 	import { loadEditProfile } from './profile';
@@ -487,25 +488,34 @@
 						>{m.submitFace}</button
 					>
 					<button type="button" class="btn line" disabled={sending} onclick={stopChoosing}>{m.stopFace}</button>
+				{:else if faceEditable}
+					<!-- 그림 전체가 단추 하나(이름 aria-label, 그림·배지 aria-hidden). 따로 큰 버튼을 두지 않는다 -->
+					<button
+						bind:this={faceButton}
+						type="button"
+						class="facebtn"
+						disabled={busy}
+						aria-label={m.changeFace}
+						aria-describedby={faceLineId}
+						onclick={() => void startChoosing()}
+					>
+						<span class="avwrap" aria-hidden="true">
+							<span class="bigav">
+								{#if icon}<PersonIcon icon={icon} size="face" cell={8} />{/if}
+							</span>
+							<span class="badge"><SwapGlyph /></span>
+						</span>
+					</button>
+					<p class="once cap" id={faceLineId}>{m.onceLine}</p>
 				{:else}
-					<div class="face-box">
-						{#if icon}
-							<PersonIcon icon={icon} size="large" cell={5} label={m.nowFaceAria(describePerson(icon))} />
-						{/if}
+					<div class="facebtn static" role="img" aria-label={icon ? m.nowFaceAria(describePerson(icon)) : undefined}>
+						<span class="avwrap" aria-hidden="true">
+							<span class="bigav">
+								{#if icon}<PersonIcon icon={icon} size="face" cell={8} />{/if}
+							</span>
+						</span>
 					</div>
-					{#if faceEditable}
-						<p class="once" id={faceLineId}>{m.onceLine}</p>
-						<button
-							bind:this={faceButton}
-							type="button"
-							class="btn line"
-							disabled={busy}
-							aria-describedby={faceLineId}
-							onclick={() => void startChoosing()}>{m.changeFace}</button
-						>
-					{:else}
-						<p class="once">{m.lockedLine}</p>
-					{/if}
+					<p class="once cap">{m.lockedLine}</p>
 				{/if}
 			</section>
 
@@ -520,6 +530,7 @@
 							disabled={busy}
 							bind:value={text}
 							{error}
+							reserveError={false}
 							describedby={nicknameLineId}
 						/>
 						<p class="once" id={nicknameLineId}>{m.onceLine}</p>
@@ -530,7 +541,9 @@
 								{/each}
 							</div>
 						{/if}
-						<button type="submit" class="btn line" disabled={busy || suggesting || sameAsCurrent}>{m.changeNickname}</button>
+						{#if !sameAsCurrent}
+								<button type="submit" class="btn line" disabled={busy || suggesting}>{m.changeNickname}</button>
+							{/if}
 					</form>
 				{:else}
 					<p class="lab" aria-hidden="true">{m.nicknameLabel}</p>
@@ -609,9 +622,68 @@
 		flex-direction: column;
 		gap: 12px;
 	}
+	/* 칸 머리(system.md 9-8): --t-label --tx */
 	.lab {
-		font: var(--t-meta);
-		color: var(--meta);
+		font: var(--t-label);
+		color: var(--tx);
+	}
+	.cap {
+		text-align: center;
+	}
+	/* 얼굴 그림 120 + 오른쪽 아래 배지 36(더보기 프로필과 같은 틀). 단추의 누르는 영역은 그림 + 안쪽 6 = 132 */
+	.facebtn {
+		align-self: center;
+		display: block;
+		padding: 6px;
+		margin: -6px 0;
+		border: 0;
+		background: none;
+		color: inherit;
+		cursor: pointer;
+	}
+	.facebtn.static {
+		cursor: default;
+	}
+	.facebtn:focus-visible {
+		outline: 3px dotted var(--ink);
+		outline-offset: 2px;
+	}
+	.facebtn:active:not(:disabled) .bigav {
+		transform: translateY(3px);
+		box-shadow: var(--shadow-press);
+	}
+	.avwrap {
+		position: relative;
+		display: block;
+		width: 120px;
+		height: 120px;
+	}
+	.bigav {
+		width: 120px;
+		height: 120px;
+		display: grid;
+		place-items: center;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		background: var(--paper2);
+		box-shadow: var(--shadow);
+		overflow: hidden;
+		box-sizing: border-box;
+	}
+	.badge {
+		position: absolute;
+		right: -6px;
+		bottom: -2px;
+		width: 36px;
+		height: 36px;
+		display: grid;
+		place-items: center;
+		border: 2px solid var(--ink);
+		border-radius: 50%;
+		background: var(--paper);
+		color: var(--ink);
+		box-shadow: 0 2px 0 var(--ink);
+		box-sizing: border-box;
 	}
 	.once {
 		font: var(--t-body);
@@ -651,7 +723,7 @@
 		border-radius: 24px;
 		background: var(--paper);
 		color: var(--ink);
-		font: var(--t-label);
+		font: var(--t-button-s);
 		cursor: pointer;
 	}
 	.btn {

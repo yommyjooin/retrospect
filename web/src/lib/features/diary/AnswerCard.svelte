@@ -40,8 +40,8 @@
 	</div>
 	<p class="em">
 		<span class="date">{dayLabel(answer.createdAt)}</span>
-		{#if showTag}<span class="tag">{messages.privateTag}</span>{/if}
-		{#if questionStateTag(answer)}<span class="tag">{questionStateTag(answer)}</span>{/if}
+		{#if showTag}<span class="status-chip">{messages.privateTag}</span>{/if}
+		{#if questionStateTag(answer)}<span class="status-chip">{questionStateTag(answer)}</span>{/if}
 	</p>
 	<p class="eb" class:clamp={!open} bind:this={bodyEl}>{answer.body}</p>
 	{#if long && !open}
@@ -80,13 +80,6 @@
 		margin-top: -6px;
 		font: var(--t-meta);
 		color: var(--tx-meta);
-	}
-	.tag {
-		padding: 1px 8px;
-		border: 1.5px dashed var(--meta);
-		border-radius: 999px;
-		font: var(--t-label);
-		color: var(--meta);
 	}
 	.eb {
 		margin-top: 8px;

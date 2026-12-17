@@ -1,0 +1,17 @@
+/* 상태 칩(닫힘·지운 시즌·나만 보는 답·시즌에서 보관된/지워진 질문): 누르지 않는 글자 표시. 값은 한 곳(system.md 9-8 끝, 시안 diary-chip-541.md 안 B, #541).
+   글자는 line-height 13에 안쪽 여백 위 4.75 · 아래 3.25로 칩 가운데에 둔다(한글 글꼴의 위쪽 치우침을 뺀 값).
+   면은 --chip-bg(없으면 --paper2). 지운 시즌 표지 위는 표지가 --chip-bg를 --paper로 준다.
+   눌러서 동작하는 칩(제안 칩)은 이 모양이 아니다(--t-button-s 48). 칩마다 여백을 따로 주지 않는다. */
+.status-chip {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: 22px;
+	padding: 4.75px 8px 3.25px;
+	border: 1px solid var(--hair);
+	border-radius: 999px;
+	background: var(--chip-bg, var(--paper2));
+	font: var(--t-meta);
+	line-height: 13px;
+	color: var(--ink);
+}

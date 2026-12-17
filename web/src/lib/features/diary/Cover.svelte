@@ -20,8 +20,8 @@
 
 <a class="cover" class:gone={season.isDeleted} href={resolve('/diary/[seasonId]', { seasonId: season.id })}>
 	<span class="cn">{season.title}</span>
-	{#if tag === 'deleted'}<span class="dtag">{messages.deletedSeason}</span>
-	{:else if tag === 'closed'}<span class="dtag">{messages.closedSeason}</span>{/if}
+	{#if tag === 'deleted'}<span class="status-chip dtag">{messages.deletedSeason}</span>
+	{:else if tag === 'closed'}<span class="status-chip dtag">{messages.closedSeason}</span>{/if}
 	<!-- 오브제 그림: 12/25는 트리 하나(앱이 모르는 오브제는 책 그림, 서버 값은 새 오브제 전에) -->
 	<svg class="cico" width="34" height="34" viewBox="-1 -1 9 11" shape-rendering="crispEdges" aria-hidden="true" focusable="false">
 		<path d="M3 0h1v1H3zM2 1h3v1H2zM3 2h1v1H3zM2 3h3v1H2zM1 4h5v1H1zM2 5h3v1H2zM1 6h5v1H1zM0 7h7v1H0zM3 8h1v1H3z" fill="currentColor" />
@@ -79,12 +79,6 @@
 	}
 	.dtag {
 		align-self: flex-start;
-		padding: 1px 10px;
-		border: 1.5px solid var(--ink);
-		border-radius: 999px;
-		background: var(--paper2);
-		font: var(--t-label);
-		color: var(--ink);
 	}
 	.cico {
 		margin-top: auto;
@@ -110,6 +104,7 @@
 		border-style: dashed;
 		background: var(--paper2);
 		color: var(--ink);
+		--chip-bg: var(--paper);
 	}
 	.cover.gone::before {
 		background: var(--hair);
