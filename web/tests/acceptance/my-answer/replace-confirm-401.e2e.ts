@@ -697,4 +697,83 @@ test.describe("reload with the login sheet open after a confirmed send got 401 (
     await expect(toastExactly(page, "고쳐 남겼어요")).toBeVisible();
     expect(mineQ0(s.api)?.body).toBe(LOADED);
   });
+
+  test("reload_at_the_phone_step_then_other_account_login_sends_nothing_closes_the_writer_and_leaves_no_previous_account_text", async ({
+    page,
+  }) => {
+    // 03 #506 표 "로그인 시트를 연 채 새로고침" × 새로고침 뒤 로그인한 계정 ≠ 앞 계정, "절대 일어나지 않는다"
+    const s = await loadedEdit(page);
+    s.acc.nextLogin = "other";
+    await confirmedSendGets401(page, s);
+    await goToPhoneStep(page);
+    await page.reload();
+    await expect(writer(page), "불러온 고치기로 다시 연다").toBeVisible();
+    await expect(paper(page)).toHaveValue(LOADED);
+    await expectLoginSheet(page);
+    const writesBefore = newWrites(s);
+    await phoneLoginInSheet(page);
+    await expect.poll(() => s.acc.logins()).toBe(1);
+    await page.waitForTimeout(1_500);
+    expect(
+      newWrites(s),
+      "새로 로그인한 계정으로 /answers의 PATCH·POST·DELETE가 나가지 않는다",
+    ).toBe(writesBefore);
+    expect(patches(s.api), "PATCH는 401을 받은 하나 그대로").toHaveLength(1);
+    await expect(writer(page), "글쓰기를 닫는다").toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await expect
+      .poll(() => deviceHas(page, WRITTEN), {
+        message: "앞 계정이 붙은 글을 지운다",
+      })
+      .toBe(false);
+    await expectNoPreviousAccountText(page, "마당");
+    expect(
+      s.acc.previousMine.find((a) => a.question_id === qBefore(0).id)?.body,
+      "앞 계정의 답은 서버에 그대로",
+    ).toBe(EXISTING);
+  });
+
+  test("edit_text_saved_while_logged_out_after_reload_is_treated_as_another_account_and_never_sent_by_the_other_account", async ({
+    page,
+  }) => {
+    // 03 #506 "계정이 붙지 않은 고치기 저장분은 생기지 않는다. 만약 있으면 다른 계정과 같이 다룬다(기준 ①이 먼저)".
+    // 새로고침 뒤 세션이 없는 채 고친 글은 계정을 알 수 없는 채 저장될 수 있다. 그 글도 다른 계정의 요청으로 나가지 않는다
+    const s = await loadedEdit(page);
+    s.acc.nextLogin = "other";
+    await confirmedSendGets401(page, s);
+    await goToPhoneStep(page);
+    await page.reload();
+    await expect(writer(page)).toBeVisible();
+    await expect(paper(page)).toHaveValue(LOADED);
+    await closeLoginSheet(page, "esc");
+    await appendText(page, "X");
+    await page.waitForTimeout(1_200);
+    await leaveIn(page).click();
+    await expect(replaceSheetVisibleAnswer(page)).toBeVisible();
+    await replaceLeave(page).click();
+    await expectLoginSheet(page);
+    const writesBefore = newWrites(s);
+    const patchesBefore = patches(s.api).length;
+    await phoneLoginInSheet(page);
+    await expect.poll(() => s.acc.logins()).toBe(1);
+    await page.waitForTimeout(1_500);
+    expect(
+      newWrites(s),
+      "새로 로그인한 계정으로 /answers의 PATCH·POST·DELETE가 나가지 않는다",
+    ).toBe(writesBefore);
+    expect(patches(s.api), "로그인 뒤 PATCH 없음").toHaveLength(patchesBefore);
+    await expect(writer(page), "글쓰기를 닫는다").toHaveCount(0, {
+      timeout: 10_000,
+    });
+    await expect
+      .poll(() => deviceHas(page, WRITTEN), {
+        message: "계정을 모르는 고치기 저장분도 지운다",
+      })
+      .toBe(false);
+    await expectNoPreviousAccountText(page, "마당");
+    expect(
+      s.acc.previousMine.find((a) => a.question_id === qBefore(0).id)?.body,
+    ).toBe(EXISTING);
+  });
 });

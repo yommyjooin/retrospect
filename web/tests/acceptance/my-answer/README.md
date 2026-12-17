@@ -21,7 +21,7 @@
 | `PW_PORT=4393 npx playwright test tests/acceptance/my-answer --project=chromium-360 --workers 2` | 이 폴더 e2e                                 |
 | `npx playwright test tests/acceptance/my-answer/read-mode.e2e.ts --project=webkit-390`           | 읽기 모양을 WebKit으로(CI `web-e2e-webkit`) |
 
-- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 일곱 파일이 있다(12-17 `temp-saved`, `replace-confirm` 더함). `replace-confirm-401`(#506)은 아직 목록에 없다. PM이 `ci.yml`과 `ci-steps.test.ts`에 더한다(이 폴더 밖). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
+- CI 목록(`ci.yml` `playwright test --list` 단계, `tests/rules/ci-steps.test.ts`)에 여덟 파일이 있다(12-17 `temp-saved`, `replace-confirm`, #506 `replace-confirm-401`(6992cec) 더함). WebKit 작업은 `read-mode.e2e.ts`를 돌린다.
 
 ## 테스트 방식
 
@@ -111,6 +111,8 @@
 | (12-17) 경계 표: 시트를 연 사이 그 답이 지워짐(`404`), 시즌이 닫힘(`409 season_closed`) | `replace_sheet_open_while_the_answer_is_deleted_elsewhere_then_leave_gets_404_and_shows_the_answer_is_gone`, `replace_sheet_open_while_the_season_is_closed_then_leave_gets_409_and_shows_closed_read_mode` |
 | (12-17 #506) 그냥 [고치기]의 `401`: 같은 계정은 묻지 않고 이어 보냄, 다른 계정은 `PATCH` 0 + 고치기 저장분 지움, 로그인 시트를 닫으면 고치기에 머물고 다음 "남기기"는 묻지 않음 | `plain_edit_401_same_account_login_resends_without_asking`, `plain_edit_401_other_account_login_sends_nothing_and_clears_the_edit_text`, `plain_edit_401_closing_the_login_sheet_stays_in_edit_and_the_next_leave_sends_without_asking` |
 | (12-17 #506) 로그인 시트를 연 채(번호 단계) 새로고침: 불러온 고치기 + 로그인 시트, 로그인을 끝내도 저절로 `PATCH` 없음, 다음 "남기기"는 다시 물음 | `reload_at_the_phone_step_reopens_loaded_edit_and_finishing_login_does_not_resend_and_the_next_leave_asks_again` |
+| (12-17 #506) 로그인 시트를 연 채 새로고침 × 다른 계정으로 로그인: `/answers` 요청 0(PATCH는 401을 받은 하나 그대로), 글쓰기 닫힘, 화면·기기에 앞 계정의 글 없음 | `reload_at_the_phone_step_then_other_account_login_sends_nothing_closes_the_writer_and_leaves_no_previous_account_text` |
+| (12-17 #506) 계정이 붙지 않은 고치기 저장분은 다른 계정과 같이 다룬다: 새로고침 뒤 세션 없이 고친 글(로그인 시트 Esc → 한 글자 → 남기기 → 확인 → 로그인 시트)도 다른 계정 로그인 뒤 보내지 않고 지운다, 글쓰기 닫힘 | `edit_text_saved_while_logged_out_after_reload_is_treated_as_another_account_and_never_sent_by_the_other_account` |
 | (12-17 #508) 지우기 확인 시트가 열린 채 새로고침: 시트 없음, 내 답 읽기(서버 본문, 닫기 × 포커스), 임시 저장 줄, 임시 저장된 글 그대로, `GET`이 아닌 요청 0 | `reload_with_the_delete_sheet_open_reopens_read_mode_with_the_row_and_keeps_the_temp_saved_text`(temp-saved) |
 | 새 답 쓰기는 그대로(포커스, 묻지 않고 닫힘, 기기에 남음, 다시 열면 채움)                                                                    | new-answer 전부                                                                                                                                                                                                                                                                                                                      |
 | 미리보기: 서버 본문, 줄바꿈 없음, 두 줄, 날짜·개수 없음, 나만 보는 답 표시, 바로 바뀜, 닫힌 시즌, 공개 후 접힌 줄·펼치면 숨김, 남의 답 없음 | preview 전부                                                                                                                                                                                                                                                                                                                         |
