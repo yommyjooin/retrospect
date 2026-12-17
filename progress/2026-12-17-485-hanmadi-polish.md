@@ -15,5 +15,6 @@
   - ❓Q7-546a(#546 댓글, needs-owner): 403·404 뒤 보이는 답 본문을 어떻게 할지. 기본값은 추천 A(본문을 그대로 둔다)로 구현했다. B·C로 정하면 flows 7 표와 테스트 a를 고친다.
   - planner가 찾은 flows 11 부딪침 4개: "끄면" 줄, "V가 그 시즌을 떠남", "⏳ #495", nickname_required 입력 줄(hanmadi 모호한 점 14). 후속 이슈로 남긴다.
   - qa-reviewer 검수.
+- **QA 1차(반려)**: 동작 오류는 없다. 두 화면이 다르게 동작하는 경우도 없다. 사유는 셋이다. ① system.md 8-5 "지금 코드" 칸이 구현 전 상태다. ② `CommentThread.svelte` 4행 머리 주석이 낡았다(확인 시트는 `CommentDeleteSheet`가 연다). ③ POST `409 not_revealed`와 `nickname_required`의 문장을 확인하는 테스트가 없다(뮤턴트 M4·M6 생존). 권고 가운데 늦게 닿는 401이 새 로그인을 끊는 경우, `expire()`가 쓴 글·한마디를 비우지 않는 점은 #545 범위라 같이 고친다. `leaving`이 없어도 SvelteKit이 겹친 이동을 합친다(M1 생존).
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/answer/comments.svelte.ts`(`expire`, `gone`), 테스트 `web/tests/acceptance/hanmadi/request-results.ts`.
