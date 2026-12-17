@@ -177,4 +177,10 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		const wk = job('web-e2e-webkit');
 		expect(wk).toMatch(/^\s+tests\/acceptance\/my-answer\/read-mode\.e2e\.ts$/m);
 	});
+
+	it('web-e2e-webkit 작업이 아래 탭 넷 파일을 돌린다(#489)', () => {
+		// 아래 탭은 모든 화면에 있다. 탭 넷(한 칸 97px)과 아이콘을 두 브라우저에서 본다
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/^\s+tests\/acceptance\/azit-tab\/tabs\.e2e\.ts$/m);
+	});
 });
