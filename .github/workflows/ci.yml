@@ -460,7 +460,7 @@ jobs:
             grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567)
-          for f in mine visit season-band wide; do
+          for f in mine visit season-band wide room-height; do
             grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)
