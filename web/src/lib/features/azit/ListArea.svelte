@@ -65,7 +65,7 @@
 		flex: none;
 		padding: 14px var(--pad) 6px;
 		font: var(--t-label);
-		color: var(--on-bg-sub);
+		color: var(--on-bg);
 	}
 	.wrap {
 		position: relative;
