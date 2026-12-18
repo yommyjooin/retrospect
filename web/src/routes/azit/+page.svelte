@@ -19,6 +19,8 @@
 	import { APP_TABS } from '../app-tabs';
 
 	let ready = $state(false);
+	/** 같은 탭을 다시 누를 때마다 올라가 목록 영역을 맨 위로 되돌린다 */
+	let topSignal = $state(0);
 	/** 첫 책장 장면이 떠 있다 */
 	let shelf = $state(false);
 
@@ -66,11 +68,12 @@
 	<div hidden={codeOpen}>
 		{#if !shelf}<h1 class="sr-only">{screenNames.azit}</h1>{/if}
 		<MyAzit
+			{topSignal}
 			oncreate={() => void goto(resolve('/seasons/new'))}
 			oncode={() => void pushState('', { code: true })}
 			onunauthorized={unauthorized}
 		/>
-		{#if !shelf}<TabBar items={APP_TABS} current="/azit" />{/if}
+		{#if !shelf}<TabBar items={APP_TABS} current="/azit" onsame={() => (topSignal += 1)} />{/if}
 	</div>
 	{#if shelf}
 		<ArrivalScene kind="shelf" onplace={() => (shelf = false)} />

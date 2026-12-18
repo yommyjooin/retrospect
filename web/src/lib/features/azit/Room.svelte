@@ -14,7 +14,7 @@
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import { keepsakeName, type KeepsakeKey } from './keepsake';
 	import { messages } from './messages';
-	import { avatarFoot, OUTLINE, ROOM_VIEW, roomDraws, type Draw, type Rect } from './room-art';
+	import { avatarFoot, avatarFootPoint, OUTLINE, ROOM_VIEW, ROOM_VIEW_FIXED, roomDraws, type Draw, type Rect } from './room-art';
 
 	type Highlight = { kind: 'shelf' } | { kind: 'keepsake'; key: KeepsakeKey; drop?: boolean };
 	type Props = {
@@ -28,14 +28,20 @@
 		/** 있으면 사람 아이콘이 이름 있는 그림이 된다 */
 		iconLabel?: string;
 		describeParts?: boolean;
+		/** 방 높이를 CSS 변수 `--azit-room-h` 하나로 고정한다(방 화면 #543). 아니면 칸 폭에 맞춰 커진다(장면) */
+		fixed?: boolean;
 		highlight?: Highlight | null;
 		/** 방 그림 위에 얹는 것(말풍선 등). 누르지 못하는 겹침 칸 안에 그려진다 */
 		children?: Snippet;
 	};
-	let { keepsakes, icon, label, artRole = 'group', iconLabel, describeParts = true, highlight = null, children }: Props = $props();
+	let { keepsakes, icon, label, artRole = 'group', iconLabel, describeParts = true, fixed = false, highlight = null, children }: Props = $props();
 
 	const draws = $derived(roomDraws(keepsakes));
 	const foot = avatarFoot();
+	const point = avatarFootPoint();
+	/** 높이 고정 방의 그림 배율: 폭에 맞추되 높이가 모자라면 높이에 맞춘다(slice). 방 상자 크기에서 센다 */
+	const SCALE = 'max(100cqw / 390, 100cqh / 400)';
+	const view = $derived(fixed ? ROOM_VIEW_FIXED : ROOM_VIEW);
 	const hasIcon = $derived(icon !== null && icon !== undefined);
 	const person = $derived(toPersonIcon(icon));
 
@@ -93,9 +99,10 @@
 	{/if}
 {/snippet}
 
-<div class="room">
+<div class="room" class:fixed>
 	<svg
-		viewBox="{ROOM_VIEW.x} {ROOM_VIEW.y} {ROOM_VIEW.w} {ROOM_VIEW.h}"
+		viewBox="{view.x} {view.y} {view.w} {view.h}"
+		preserveAspectRatio={fixed ? 'xMidYMin slice' : undefined}
 		shape-rendering="crispEdges"
 		role={artRole}
 		aria-label={label}
@@ -105,8 +112,8 @@
 	{#if hasIcon}
 		<span
 			class="avatar"
-			style:left="{foot.left * 100}%"
-			style:top="{foot.top * 100}%"
+			style:left={fixed ? `calc(50cqw + ${point.x - 195} * ${SCALE})` : `${foot.left * 100}%`}
+			style:top={fixed ? `calc(${point.y - ROOM_VIEW_FIXED.y} * ${SCALE})` : `${foot.top * 100}%`}
 			role={iconLabel ? 'img' : undefined}
 			aria-label={iconLabel}
 			aria-hidden={iconLabel ? undefined : true}
@@ -123,6 +130,13 @@
 		width: 100%;
 		aspect-ratio: 390 / 340;
 		background: #1a1038;
+	}
+	/* 높이 고정(#543): 방 높이는 `--azit-room-h` 한 곳(global.css). 그림 상자 = 방 상자라 방 그림 이름이 붙은 svg가 방 크기다 */
+	.room.fixed {
+		aspect-ratio: auto;
+		height: var(--azit-room-h);
+		overflow: hidden;
+		container-type: size;
 	}
 	svg {
 		display: block;

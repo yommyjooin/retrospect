@@ -9,7 +9,7 @@
 // - 번호 끝자리 4206: 쓰던 번호(닉네임 "털실"), 얼굴 변경권 0장(닉네임만 고칠 수 있음, 프로필 수정에서 얼굴이 "이미 바꿨어요."). (#487)
 // - 번호 끝자리 4205: 쓰던 번호(닉네임 "털실"), 닉네임 변경권 0장(얼굴만 고칠 수 있음, 예전 이름 "보리"를 잡아 둠). (#487, 옛 30일 잠김 계정을 바꿨다)
 // - 번호 끝자리 4207: 쓰던 번호(닉네임 "털실"), 얼굴·닉네임 변경권 모두 0장(고칠 것 없음: 더보기에 링크·배지 없음). (#487)
-// - 번호 끝자리 4891·4892·4893·4894: 쓰던 번호(닉네임 "털실"과 아이콘). GET /me/azit의 기념품이 번호마다 고정이다(azit.ts). (#489)
+// - 번호 끝자리 4891~4895: 쓰던 번호(닉네임 "털실"과 아이콘). GET /me/azit의 기념품이 번호마다 고정이다(azit.ts). (#489)
 // - 로그인(POST /auth/otp/verify): X-Client: web이면 본문에 token 없음(웹 세션), 없으면 token 있음(앱 모양). (#80)
 // - 카카오 start의 authorize_url은 같은 출처 개발용 화면 /dev/kakao(VITE_DEMO_ROUTES=1)다. 거기서 결과(새 계정·쓰던 계정·다른 계정·취소·카카오 오류·state 틀림·코드 거절·503)를 고른다. (#30)
 // - 카카오 code mock-new: 새 카카오 계정(닉네임 전). mock-known: 쓰던 카카오 계정(닉네임 "귤빛"). mock-other: 다른 카카오 계정. (#30)
@@ -80,7 +80,7 @@ export const authHandlers = [
 		state.loginMethod = 'phone';
 		state.maskedPhone = `+82${d.slice(1, 3)}****${tail}`;
 		state.kakaoMember = null;
-		const known = ['0000', '4205', '4206', '4207', '4891', '4892', '4893', '4894'].includes(tail);
+		const known = ['0000', '4205', '4206', '4207', '4891', '4892', '4893', '4894', '4895'].includes(tail);
 		state.nickname = known ? '털실' : null;
 		state.icon = known ? icon(1, 1, 2) : null;
 		const nicknameUsed = tail === '4205' || tail === '4207';

@@ -5,6 +5,8 @@
   - 불러오지 못함: 한 줄 + "다시 시도하기". 방만 보인다. 실패를 "목록 없음"으로 보이지 않는다(기념품 없음으로 잘못 알리지 않는다).
   - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 버튼 둘(흰 바탕·검정 글씨). 목록 틀을 그리지 않는다.
   - 목록 있음: 방 아래 줄 목록. 곧 올 기념품은 그림을 흐리게 + 공개일 줄, 받은 기념품은 이름뿐. 방에는 받은 기념품만 놓는다.
+  배치(#543): 머리·방(높이 고정 `--azit-room-h`)·목록 칸 머리·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다. 방 아래 자리는 상태가 달라도 같은 크기다.
+  곧 올 기념품 그림은 blur(4px)(`KeepsakeArt`). 방 안 주인 말풍선 자리(#552)는 비워 둔다.
   기념품 셈은 서버가 한다(계약 azits.md `GET /me/azit`). 화면은 서버가 준 순서 그대로 그리고 `state`로 나눌 뿐 세지 않는다. 누르는 곳이 없다(12/25).
 -->
 <script lang="ts">
@@ -15,10 +17,18 @@
 	import { loadMyAzit } from './api';
 	import { keepsakeName } from './keepsake';
 	import { messages } from './messages';
+	import KeepsakeArt from './KeepsakeArt.svelte';
+	import ListArea from './ListArea.svelte';
 	import Room from './Room.svelte';
-	import { avatarFoot, keepsakeIcon } from './room-art';
+	import { avatarFootPoint } from './room-art';
 
-	let { oncode, oncreate, onunauthorized }: { oncode: () => void; oncreate: () => void; onunauthorized: () => void } = $props();
+	/** `topSignal`: 값이 바뀌면 목록 영역을 맨 위로(같은 탭을 다시 눌렀을 때, 방은 그대로) */
+	let {
+		oncode,
+		oncreate,
+		onunauthorized,
+		topSignal = 0
+	}: { oncode: () => void; oncreate: () => void; onunauthorized: () => void; topSignal?: number } = $props();
 
 	type View = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; azit: MyAzitWire };
 	let view = $state<View>({ kind: 'loading' });
@@ -57,8 +67,8 @@
 	const empty = $derived(view.kind === 'ready' && items.length === 0);
 	const icon = $derived(view.kind === 'ready' ? view.azit.icon : null);
 
-	const pic = keepsakeIcon();
-	const foot = avatarFoot();
+	/** 말풍선 꼬리: 방 그림 배율에 맞춘 아이콘 가로 자리(Room의 아이콘과 같은 식) */
+	const foot = avatarFootPoint();
 </script>
 
 <main class="screen surface-theme">
@@ -67,56 +77,58 @@
 		{icon}
 		label={messages.myRoomArt}
 		artRole="img"
+		fixed
 		iconLabel={messages.myIcon}
 	>
 		{#if empty}
 			<div class="speech">
 				<!-- 꼬리: 방석 위 내 사람 아이콘을 가리킨다(아이콘이 없으면 꼬리도 없다) -->
-				{#if icon}<i class="tail" style:left="{foot.left * 100}%" aria-hidden="true"></i>{/if}
+				{#if icon}<i class="tail" style:left="calc(50cqw + {foot.x - 195} * max(100cqw / 390, 100cqh / 400))" aria-hidden="true"></i>{/if}
 				<p class="bubble">{messages.bubble}</p>
 			</div>
 		{/if}
 	</Room>
 
-	<div class="under">
-		{#if view.kind === 'loading'}
-			<p class="note" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
-		{:else if view.kind === 'failed'}
-			<div class="failbox" role="alert">
-				<p class="note">{messages.keepsakesFailed}</p>
-				<button type="button" class="btn line" onclick={() => void load()}>{commonMessages.retry}</button>
-			</div>
-		{:else if empty}
-			<div class="start">
-				<button type="button" class="btn line" onclick={oncode}>{messages.enterByCode}</button>
-				<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
-			</div>
-		{:else}
-			<ul class="items">
-				{#each items as k (`${k.object_type}-${k.year}`)}
-					<li class="item surface-paper" class:soon={k.state === 'upcoming'}>
-						<span class="pic" aria-hidden="true">
-							<svg viewBox="0 0 {pic.w} {pic.h}" shape-rendering="crispEdges" focusable="false">
-								{#each pic.rects as r, n (n)}<rect x={r.x} y={r.y} width={r.w} height={r.h} fill={r.fill} />{/each}
-							</svg>
-						</span>
-						<span class="tx">
-							<b>{keepsakeName(k)}</b>
-							{#if k.state === 'upcoming' && k.reveal_at}
-								<span class="d">{messages.upcomingLine(dayLabel(k.reveal_at))}</span>
-							{/if}
-						</span>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</div>
+	{#if view.kind === 'ready' && !empty}
+		<ListArea {topSignal} title={messages.keepsakesLabel}>
+			{#each items as k (`${k.object_type}-${k.year}`)}
+				<div class="item surface-paper" role="listitem">
+					<KeepsakeArt size={56} soon={k.state === 'upcoming'} />
+					<span class="tx">
+						<b>{keepsakeName(k)}</b>
+						{#if k.state === 'upcoming' && k.reveal_at}
+							<span class="d">{messages.upcomingLine(dayLabel(k.reveal_at))}</span>
+						{/if}
+					</span>
+				</div>
+			{/each}
+		</ListArea>
+	{:else}
+		<div class="under">
+			{#if view.kind === 'loading'}
+				<p class="note" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
+			{:else if view.kind === 'failed'}
+				<div class="failbox" role="alert">
+					<p class="note">{messages.keepsakesFailed}</p>
+					<button type="button" class="btn line" onclick={() => void load()}>{commonMessages.retry}</button>
+				</div>
+			{:else if empty}
+				<div class="start">
+					<button type="button" class="btn line" onclick={oncode}>{messages.enterByCode}</button>
+					<button type="button" class="btn line" onclick={oncreate}>{messages.newSeason}</button>
+				</div>
+			{/if}
+		</div>
+	{/if}
 </main>
 
 <style>
 	.screen {
-		min-height: 100dvh;
-		padding-bottom: calc(var(--tab-h) + 32px + env(safe-area-inset-bottom, 0px));
+		display: flex;
+		flex-direction: column;
+		height: 100dvh;
+		overflow: hidden;
+		padding-bottom: calc(var(--tab-h) + env(safe-area-inset-bottom, 0px));
 		background: var(--bg);
 		color: var(--on-bg);
 		--tx: var(--on-bg);
@@ -156,8 +168,12 @@
 		border-bottom: 2px solid var(--ink);
 		transform: rotate(45deg);
 	}
+	/* 목록 없음·불러오는 중·실패: 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {
-		padding: 20px var(--pad) 0;
+		flex: 1;
+		min-height: 0;
+		overflow-y: auto;
+		padding: 20px var(--pad) 12px;
 	}
 	.note {
 		min-height: 24px;
@@ -179,39 +195,17 @@
 		flex-direction: column;
 		gap: 12px;
 	}
-	.items {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
-		list-style: none;
-	}
 	.item {
 		display: flex;
 		align-items: center;
 		gap: 12px;
 		min-height: 64px;
-		padding: 8px 14px;
+		padding: 8px 14px 8px 8px;
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
 		background: var(--paper);
 		color: var(--ink);
 		box-shadow: var(--shadow);
-	}
-	.pic {
-		flex: none;
-		display: grid;
-		place-items: center;
-		width: 48px;
-		height: 48px;
-	}
-	.pic svg {
-		display: block;
-		width: 34px;
-		height: 40px;
-	}
-	/* 곧 올 기념품: 같은 그림을 흐리게(대표 "블러처리") */
-	.soon .pic {
-		filter: blur(2.5px);
 	}
 	.tx {
 		flex: 1;

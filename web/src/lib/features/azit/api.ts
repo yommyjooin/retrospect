@@ -14,12 +14,15 @@ export type AzitResult =
 	| { kind: 'login' }
 	| Failed;
 
-/** 방 한 쪽. cursor가 없으면 처음부터. 받은 기념품은 쪽과 상관없이 늘 전부다 */
+/** 한 번에 받는 시즌 수(flows 11 "더 불러오기": `limit` 50) */
+const AZIT_PAGE = 50;
+
+/** 방 한 쪽(`limit` 50). cursor가 없으면 처음부터. 받은 기념품은 쪽과 상관없이 늘 전부다 */
 export async function loadAzit(nickname: string, cursor: string | null): Promise<AzitResult> {
 	const api = await startSession();
 	const res = await send<AzitWire>(api, 'GET', '/azits/{nickname}', {
 		params: { nickname },
-		query: { cursor: cursor ?? undefined }
+		query: { limit: AZIT_PAGE, cursor: cursor ?? undefined }
 	});
 	if (res.ok) return { kind: 'ok', azit: res.data };
 	if (res.status === 401) return { kind: 'login' };

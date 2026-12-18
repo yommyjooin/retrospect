@@ -113,6 +113,45 @@ describe('Field: 오류 자리', () => {
 	});
 });
 
+/** Field 한 덩어리(무대 바로 아래에서 칸을 담은 요소)의 높이 */
+function fieldHeight(target: HTMLElement): number {
+	const input = target.querySelector('input')!;
+	const root = [...target.children].find((c) => c.contains(input)) as HTMLElement;
+	return root.getBoundingClientRect().height;
+}
+
+// #553: 기본(reserveError 생략)은 오류가 없을 때도 오류 자리를 비워 둔다(InlineNote "text가 비면 글자 줄 하나만큼 자리",
+// system.md 9-4). reserveError={false}만 자리를 비우지 않는다(닉네임 칸, #542).
+describe('Field: 오류 자리 예약(기본)', () => {
+	it('by_default_the_error_place_is_kept_while_there_is_no_error', async () => {
+		const kept = paperStage();
+		await render(Field, { props: { label: '휴대폰 번호', value: '' }, target: kept });
+		const notKept = paperStage();
+		await render(Field, { props: { label: '휴대폰 번호', value: '', reserveError: false }, target: notKept });
+		// 예약한 자리는 오류 글 한 줄(13px 이상)만큼이다
+		expect(fieldHeight(kept) - fieldHeight(notKept)).toBeGreaterThanOrEqual(13);
+	});
+
+	it('by_default_an_error_appearing_does_not_push_what_is_below', async () => {
+		const target = paperStage();
+		const r = await render(Field, { props: { label: '휴대폰 번호', value: '' }, target });
+		const before = fieldHeight(target);
+		await r.rerender({ error: ERR });
+		flushSync();
+		expect(r.container.querySelector('[role=alert]')?.textContent).toContain(ERR);
+		expect(Math.abs(fieldHeight(target) - before)).toBeLessThanOrEqual(0.5);
+	});
+
+	it('with_reserve_error_false_an_error_appearing_pushes_what_is_below', async () => {
+		const target = paperStage();
+		const r = await render(Field, { props: { label: '휴대폰 번호', value: '', reserveError: false }, target });
+		const before = fieldHeight(target);
+		await r.rerender({ error: ERR });
+		flushSync();
+		expect(fieldHeight(target) - before).toBeGreaterThanOrEqual(13);
+	});
+});
+
 describe('Field: 크기와 대비(rules 1-3)', () => {
 	it('input is at least 48px tall and its text at least 16px; other text at least 13px', async () => {
 		const { container, input } = await mountField(ERR);
