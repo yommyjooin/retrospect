@@ -109,7 +109,7 @@
 	void load(restored !== null);
 
 	// 돌아온 화면은 보던 스크롤 자리로 다시 선다. 그려진 뒤에도 높이가 달라진다("더 읽기" 줄, 글꼴이 늦게 와서 줄 높이가 바뀜).
-	// 그때마다 문서가 짧아 자리가 밀리므로, 높이가 바뀔 때 다시 맞춘다. 사람이 스크롤·누름을 시작하거나 2초가 지나면 그만둔다
+	// 그때마다 문서가 짧아 자리가 밀리므로, 높이가 바뀔 때와 스크롤이 움직일 때 다시 맞춘다. 사람이 스크롤·누름을 시작하거나 2초가 지나면 그만둔다
 	onMount(() => {
 		if (!restored) return;
 		const target = restored.scrollY;
@@ -118,9 +118,12 @@
 		};
 		const ro = new ResizeObserver(apply);
 		ro.observe(document.body);
+		// SvelteKit이 자기 복원 자리로 늦게 옮겨도(scroll 사건) 사람이 만진 것이 아니면 보던 자리로 되돌린다
+		window.addEventListener('scroll', apply, { passive: true });
 		const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
 		const stop = () => {
 			ro.disconnect();
+			window.removeEventListener('scroll', apply);
 			clearTimeout(timer);
 			for (const e of events) window.removeEventListener(e, stop);
 		};
