@@ -240,11 +240,12 @@ describe('CI의 필수 검사 이름과 집계(#572, #577)', () => {
 		expect(e2e).not.toMatch(/--retries/);
 	});
 
-	it('web-e2e 작업이 샤드 4개·워커 4개로 돌고 테스트별 시간 JSON을 올린다(#577)', () => {
+	it('web-e2e 작업이 샤드 5개·워커 4개로 돌고 테스트별 시간 JSON을 올린다(#577)', () => {
 		const e2e = job('web-e2e');
-		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4\]$/m);
+		expect(e2e).toMatch(/^ {4}name: web e2e \(\$\{\{ matrix\.shard \}\}\/5\)$/m);
+		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4, 5\]$/m);
 		expect(e2e).toMatch(
-			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/4 --reporter=github,json$/m
+			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/5 --reporter=github,json$/m
 		);
 		expect(e2e).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n)+)/.exec(e2e)?.[1] ?? '';

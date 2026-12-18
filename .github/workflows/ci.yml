@@ -301,13 +301,14 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
 
-  # Playwright를 러너 4개로 나눈다(#538, #489: 3개일 때 샤드마다 17–20분으로 20분 제한에 걸림). --fully-parallel이라 테스트 단위로 나뉜다. #148
+  # Playwright를 러너 5개로 나눈다(#538 #489: 3 → 4, #577: 4 → 5). --fully-parallel이라 테스트 단위로 나뉜다. #148
   # 샤드는 테스트 수로 나눈 연속 구간이다. 프로젝트(360, 390) 순서, 그 안은 파일 이름 순서라 1·3은 account-delete…flow-01c, 2·4는 flow-01c…e2e다.
   # 뒤쪽 절반의 테스트가 더 느려서 2·4가 오래 걸린다(#577, run 50234848951: 11.7, 15.9, 12.8, 17.8분).
   # 워커 4개(#577): 공개 레포 ubuntu 러너는 vCPU 4개인데 Playwright 기본값(코어의 절반)은 2개다.
+  # 워커 4개·샤드 4개(PR #580 run 50324797564): 7.9, 9.8, 7.9, 11.4분(job 12분 3초). 테스트별 시간으로 나눠 보면 샤드 5개는 가장 긴 샤드가 약 9분이다.
   # 테스트마다 걸린 시간은 pw-results-N 산출물(JSON)에 남는다. 샤드 균형을 다시 볼 때 쓴다.
   web-e2e:
-    name: web e2e (${{ matrix.shard }}/4)
+    name: web e2e (${{ matrix.shard }}/5)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: ubuntu-latest
@@ -315,7 +316,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5]
     defaults:
       run:
         working-directory: web
@@ -489,7 +490,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: |
           nproc
-          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/4 --reporter=github,json
+          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/5 --reporter=github,json
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
         with:
