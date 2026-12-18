@@ -19,11 +19,19 @@ export function cleanBubble(raw: string): string {
 export const bubbleLength = (raw: string): number =>
   [...cleanBubble(raw)].length;
 
-/** 20자를 넘으면 뒤에서부터 잘라 앞 20자만 남긴다(붙여 넣기도 같다) */
+/** 붙여 넣기: 20자를 넘으면 뒤에서부터 잘라 앞 20자만 남긴다 */
 export function fitBubble(raw: string): string {
-  if (bubbleLength(raw) <= BUBBLE_LEN) return raw;
-  const chars = [...raw];
-  while (chars.length > 0 && bubbleLength(chars.join("")) > BUBBLE_LEN)
-    chars.pop();
-  return chars.join("");
+	if (bubbleLength(raw) <= BUBBLE_LEN) return raw;
+	const chars = [...raw];
+	while (chars.length > 0 && bubbleLength(chars.join('')) > BUBBLE_LEN) chars.pop();
+	return chars.join('');
+}
+
+/**
+ * 입력 한 번을 받는다. 20자를 넘는 입력은 받지 않고 이전 값 그대로 둔다(커서 자리도 그대로).
+ * 한 번에 많이 들어온 것(붙여 넣기)은 앞 20자만 남긴다. `pasted`는 이번 입력이 몇 글자를 더했는지가 아니라 붙여 넣기인지다.
+ */
+export function acceptBubbleInput(prev: string, next: string, pasted: boolean): string {
+	if (bubbleLength(next) <= BUBBLE_LEN) return next;
+	return pasted ? fitBubble(next) : prev;
 }

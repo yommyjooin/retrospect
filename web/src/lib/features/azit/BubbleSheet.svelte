@@ -10,7 +10,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { saveBubbles } from './api';
-	import { BUBBLE_LEN, BUBBLE_MAX, bubbleLength, cleanBubble, fitBubble } from './bubble-text';
+	import { BUBBLE_LEN, BUBBLE_MAX, bubbleLength, cleanBubble, acceptBubbleInput } from './bubble-text';
 	import { bubbleNth, messages as m } from './messages';
 	import PixelIcon from '#lib/ui/PixelIcon.svelte';
 	import Sheet from '#lib/ui/sheet/Sheet.svelte';
@@ -54,9 +54,20 @@
 
 	function oninput(row: Row, e: Event & { currentTarget: HTMLInputElement }) {
 		const el = e.currentTarget;
-		const fitted = fitBubble(el.value);
-		if (fitted !== el.value) el.value = fitted;
-		row.text = fitted;
+		const prev = row.text;
+		const next = el.value;
+		const type = e instanceof InputEvent ? e.inputType : '';
+		// 붙여 넣기·끌어 놓기·한 번에 여러 글자가 들어온 입력은 앞 20자만 남긴다. 글자 하나를 더한 입력은 20자를 넘으면 받지 않는다
+		const pasted = type.includes('Paste') || type === 'insertFromDrop' || [...next].length - [...prev].length > 1;
+		const accepted = acceptBubbleInput(prev, next, pasted);
+		if (accepted !== next) {
+			const caret = el.selectionStart ?? next.length;
+			el.value = accepted;
+			// 받지 않은 입력은 커서를 그 입력 앞에 둔다(가운데 글자 넣기가 끝으로 튀지 않는다)
+			const back = accepted === prev ? Math.max(0, caret - (next.length - prev.length)) : accepted.length;
+			el.setSelectionRange(back, back);
+		}
+		row.text = accepted;
 		error = null;
 	}
 

@@ -100,7 +100,7 @@
 	<span class="face {tone}" class:bob={tone === 'guide'}>
 		<!-- 꼬리는 말풍선 뒤에 깔려 윗절반이 가려진다 -->
 		{#if icon}<i class="tail" style:left="{tailX}px" aria-hidden="true"></i>{/if}
-		<span class="bubble">
+		<span class="bubble" class:has-badge={badge}>
 			{#key index}<span class="t">{text}</span>{/key}
 			{#if badge}<span class="badge" aria-hidden="true"><PixelIcon glyph="pencil" /></span>{/if}
 		</span>
@@ -185,6 +185,10 @@
 		display: flex;
 		align-items: center;
 		justify-content: center;
+	}
+	/* 연필 배지가 오른쪽 위 모서리에서 안쪽으로 20px 들어온다: 끝 글자와 겹치지 않게 오른쪽 여백을 늘린다 */
+	.bubble.has-badge {
+		padding-right: 30px;
 	}
 	.guide .bubble {
 		background: #fff3c2;
