@@ -279,7 +279,9 @@ describe('CI의 필수 검사 이름과 집계(#572, #577)', () => {
 			'tests/acceptance/azit-tab/tabs.e2e.ts',
 			'tests/acceptance/madang-delete/flow.e2e.ts',
 			'tests/acceptance/azit-layout',
-			'tests/acceptance/face-change/nickname-same.e2e.ts'
+			'tests/acceptance/face-change/nickname-same.e2e.ts',
+			'tests/acceptance/azit-bubble/sheet.e2e.ts',
+			'tests/acceptance/azit-bubble/save.e2e.ts'
 		];
 		const wk = job('web-e2e-webkit');
 		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n?)+)/.exec(wk);
