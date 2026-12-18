@@ -108,13 +108,26 @@
 	}
 	void load(restored !== null);
 
-	// 돌아온 화면은 보던 스크롤 자리로 다시 선다. 그려진 직후 "더 읽기" 줄이 생겨 높이가 달라지므로 그것까지 그려진 뒤 한 번 맞춘다
+	// 돌아온 화면은 보던 스크롤 자리로 다시 선다. 그려진 뒤에도 높이가 달라진다("더 읽기" 줄, 글꼴이 늦게 와서 줄 높이가 바뀜).
+	// 그때마다 문서가 짧아 자리가 밀리므로, 높이가 바뀔 때 다시 맞춘다. 사람이 스크롤·누름을 시작하거나 2초가 지나면 그만둔다
 	onMount(() => {
 		if (!restored) return;
-		let frame = requestAnimationFrame(() => {
-			frame = requestAnimationFrame(() => window.scrollTo(0, restored.scrollY));
-		});
-		return () => cancelAnimationFrame(frame);
+		const target = restored.scrollY;
+		const apply = () => {
+			if (Math.abs(window.scrollY - target) > 1) window.scrollTo(0, target);
+		};
+		const ro = new ResizeObserver(apply);
+		ro.observe(document.body);
+		const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+		const stop = () => {
+			ro.disconnect();
+			clearTimeout(timer);
+			for (const e of events) window.removeEventListener(e, stop);
+		};
+		const timer = setTimeout(stop, 2000);
+		for (const e of events) window.addEventListener(e, stop, { passive: true });
+		apply();
+		return stop;
 	});
 
 	/** 마당 길을 누르며 지금 화면을 남긴다 */
