@@ -8,7 +8,7 @@
   - 불러오기: 시즌 요약(질문 순서)과 `GET /invites/{code}/answers?author_nickname=O`를 next_cursor 끝까지 받는다. 서버가 그 시즌에서 볼 수 있는 답만 준다.
   - O의 답이 없으면 "이 시즌에 남긴 답이 없어요" + ←. 다시 부르지 않는다. 개수는 어디에도 없다.
   - 불러오기 실패는 제목 + "다시 시도하기"(Offline). 코드가 틀리거나 그사이 함께한 시즌이 아니게 되면(404) 방문 불가 화면과 같다(명세에 없는 자리, 테스트 README 모호점 4).
-  - 한마디(#511): 답(article)마다 그 답의 한마디 목록(최신순)과 쓰기 줄. 넘겨보기의 부품(features/answer `CardComments`·`CommentThread`·`CommentBar`·`CommentDeleteSheet`)을 그대로 쓴다. 답마다 상태 하나(isMine=false, 이 화면은 방 주인의 답만), 토스트와 지우기 시트는 화면에 하나. 숨기기는 없다(내 답이 아니므로). 불러오기·쓰기 실패·요청 수 규칙은 CardComments 그대로(한마디 GET이 403·404·409면 그 답 아래 실패 한 줄 + "다시 시도하기").
+  - 한마디(#511): 답(article)마다 그 답의 한마디 목록(최신순)과 쓰기 줄. 넘겨보기의 부품(features/answer `CardComments`·`CommentThread`·`CommentBar`·`CommentDeleteSheet`)을 그대로 쓴다. 답마다 상태 하나(isMine=false, 이 화면은 방 주인의 답만), 토스트와 지우기 시트는 화면에 하나. 숨기기는 없다(내 답이 아니므로). 불러오기·쓰기 실패·요청 수 규칙은 CardComments 그대로(한마디 GET이 409·5xx·끊김이면 그 답 아래 실패 한 줄 + "다시 시도하기", 403·404면 "이 답의 한마디를 이제 볼 수도 쓸 수도 없어요." 한 줄만, 401이면 웹 첫 주소로).
   긴 답은 `ui/FoldedBody`(다이어리 AnswerCard 접기와 같은 규칙, 합치기는 후속)로 8줄에서 접는다.
 -->
 <script lang="ts">

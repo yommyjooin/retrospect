@@ -12,7 +12,7 @@ import {
 	O_SEASON,
 	answerArticle,
 	datesIn,
-	expectErrorLineNextTo,
+	expectErrorLineAbove,
 	inputIn,
 	itemsIn,
 	onGaramQ1,
@@ -61,7 +61,7 @@ test.describe('touch and text rules', () => {
 		const a0 = answerArticle(page, q(0));
 		await inputIn(a0).fill('보내지 못한 한마디');
 		await sendIn(a0).click();
-		await expectErrorLineNextTo(a0, inputIn(a0));
+		await expectErrorLineAbove(a0, inputIn(a0));
 		await check(page, '한마디 쓰기 실패');
 	});
 });
