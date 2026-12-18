@@ -673,7 +673,7 @@ KKKKKKK
 | 시즌 관리 | 상태 표시 `.tag` | `season/ManageSeason.svelte:786-791` (`--t-meta-strong`) | 칩 규칙(#541)에서 따로 정한다 |
 | 더보기 | 프로필 라벨 `.who .lab` | `account/MoreScreen.svelte:380-383` (`--t-meta` `--meta`) | 어긋남(더보기 안 "닉네임" 라벨. 12-16 대표가 ② 작은 라벨로 고른 것이라 대표가 확인) |
 | 더보기 | 묶음 머리 `.grp` | `account/MoreScreen.svelte:401-405` (`--t-label` `--meta`) | 어긋남(색 `--meta` → `--tx`) |
-| 아지트 | 구역 머리 `.label` | `azit/AzitRoom.svelte:175-179` (`--t-label` `--on-bg-sub`) | 어긋남(테마 바탕 위 `--tx`는 `--on-bg`) |
+| 아지트 | 구역 머리 `.lh` | `web/src/lib/features/azit/ListArea.svelte` `.lh` (`--t-label` `--on-bg`) | 맞춤(#543) |
 
 - 어긋남 8곳은 모두 글자 값 하나씩이다. 고치는 일은 frontend-dev가 맡는다(이슈 #542 후속). 더보기 `.who .lab`만 대표 결정과 겹쳐서 대표가 본 뒤에 바꾼다.
 
