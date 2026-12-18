@@ -1,10 +1,10 @@
 // 남의 아지트 시즌 안 화면의 한마디 불러오기 실패, 쓰기 실패·거절·요청 수(#511).
 // 명세: docs/design/flows/11-azit-diary.md "남의 아지트" 경계 표("쓰기 중 방문 불가로 바뀜": #495 규칙으로 판정,
-// "쓰기 실패(네트워크)": 입력 글을 지우지 않고 한 줄 + 다시 보내기(마당 쓰기와 같게), "요청 수": 마당과 같은 안내, 숫자 없음),
+// "쓰기 실패": 12-17 #546에 그 답의 입력 줄 위 오류 줄·"쓰기"를 다시 누름으로 바뀜, "요청 수": 마당과 같은 안내, 숫자 없음),
 // docs/design/flows/07-after-reveal.md "화면 상태"(한마디 불러오기 실패: 한마디 자리에 한 줄 + "다시 시도하기", 답과 입력 줄은 그대로,
 // 쓰기 거절 × 답 상태가 바뀜, 쓰기 거절 × 요청 수(429): 입력 줄 위 오류 줄, 숫자·남은 초 없음, "쓰기"는 막지 않음, 쓰기 실패 × 서버 오류·끊김),
 // 계약 contracts/comments.md(POST 403 not_participant, 404 not_found, 409 nickname_required, 429 too_many_requests + Retry-After).
-// 거절 안내·오류 줄 문구는 "류"(content-writer #485 미정)라 글을 단정하지 않는다(../hanmadi/README와 같다).
+// 거절 안내·오류 줄 문구는 여기서 보지 않는다. 응답마다의 자리·역할·GONE_LINE은 request-results.e2e.ts(flows 7 "한마디 요청 결과")가 본다.
 import { expect, test, type Page } from '@playwright/test';
 import type { Reply } from '../flow-03/fake-api';
 import { GET_COMMENTS, POST_COMMENT } from '../hanmadi/fake-comments';
@@ -16,7 +16,7 @@ import {
 	O_SEASON,
 	answerArticle,
 	errorLinesIn,
-	expectErrorLineNextTo,
+	expectErrorLineAbove,
 	inputIn,
 	itemIn,
 	itemsIn,
@@ -80,13 +80,13 @@ test.describe('server or network failure while writing', () => {
 		['service_unavailable', { status: 503, body: { error: 'unavailable' } }],
 		['network_lost', { status: 0, abort: true }]
 	] as const) {
-		test(`write_${id}_shows_an_error_line_next_to_the_input_and_keeps_the_draft`, async ({ page }) => {
+		test(`write_${id}_shows_an_error_line_above_the_input_and_keeps_the_draft`, async ({ page }) => {
 			const { comments } = await openAzitSeason(page, othersOnGaram());
 			comments.on(POST_COMMENT, () => fail);
 			const a0 = answerArticle(page, q(0));
 			await inputIn(a0).fill(DRAFT);
 			await sendIn(a0).click();
-			await expectErrorLineNextTo(a0, inputIn(a0));
+			await expectErrorLineAbove(a0, inputIn(a0));
 			await expect(inputIn(a0)).toHaveValue(DRAFT);
 			await expect(toast(page, WROTE_TOAST)).toHaveCount(0);
 			await expect(itemsIn(a0)).toHaveCount(2);
@@ -101,7 +101,7 @@ test.describe('server or network failure while writing', () => {
 		const a0 = answerArticle(page, q(0));
 		await inputIn(a0).fill(DRAFT);
 		await sendIn(a0).click();
-		await expectErrorLineNextTo(a0, inputIn(a0));
+		await expectErrorLineAbove(a0, inputIn(a0));
 		await expect(sendIn(a0)).toBeEnabled();
 		await sendIn(a0).click();
 		await expect(toast(page, WROTE_TOAST)).toBeVisible();
@@ -118,7 +118,7 @@ test.describe('server or network failure while writing', () => {
 		const a1 = answerArticle(page, q(1));
 		await inputIn(a0).fill(DRAFT);
 		await sendIn(a0).click();
-		await expectErrorLineNextTo(a0, inputIn(a0));
+		await expectErrorLineAbove(a0, inputIn(a0));
 		await expect(inputIn(a1)).toHaveValue('');
 		await expect(errorLinesIn(a1)).toHaveCount(0);
 	});
@@ -180,7 +180,7 @@ test.describe('too many comment requests (429)', () => {
 		const a0 = answerArticle(page, q(0));
 		await inputIn(a0).fill(DRAFT);
 		await sendIn(a0).click();
-		await expectErrorLineNextTo(a0, inputIn(a0));
+		await expectErrorLineAbove(a0, inputIn(a0));
 		await expectNoNumberInErrorLines(page);
 		await expect(inputIn(a0)).toHaveValue(DRAFT);
 		await expect(toast(page, WROTE_TOAST)).toHaveCount(0);
@@ -195,7 +195,7 @@ test.describe('too many comment requests (429)', () => {
 		const a0 = answerArticle(page, q(0));
 		await inputIn(a0).fill(DRAFT);
 		await sendIn(a0).click();
-		await expectErrorLineNextTo(a0, inputIn(a0));
+		await expectErrorLineAbove(a0, inputIn(a0));
 		await expect(sendIn(a0)).toBeEnabled();
 		await sendIn(a0).click();
 		await expect(toast(page, WROTE_TOAST)).toBeVisible();
@@ -209,7 +209,7 @@ test.describe('too many comment requests (429)', () => {
 		const a0 = answerArticle(page, q(0));
 		await inputIn(a0).fill(DRAFT);
 		await sendIn(a0).click();
-		await expectErrorLineNextTo(a0, inputIn(a0));
+		await expectErrorLineAbove(a0, inputIn(a0));
 		expect(await page.evaluate(() => document.body.innerText)).not.toContain('37');
 	});
 });
