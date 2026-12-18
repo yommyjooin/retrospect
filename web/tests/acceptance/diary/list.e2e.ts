@@ -232,7 +232,9 @@ test.describe("diary answer on the season page", () => {
     await expect(diaryAnswer(page, Q3)).toContainText(B3);
   });
 
-  test("answer_up_to_eight_lines_is_shown_whole_without_read_more", async ({
+  // #568 acceptance-change(12-19 대표 U1·4줄 "ㅇㅇ"): 시즌 안 화면 목록 카드는 4줄 뒤 흐림, "더 읽기"·"접기" 없음, 누르면 한 장에 본문 전체.
+  // 새 규칙은 ../season-view/list-card.e2e.ts·one-page.e2e.ts가 본다.
+  test.skip("answer_up_to_eight_lines_is_shown_whole_without_read_more", async ({
     page,
   }) => {
     // #480 acceptance-change: 앞 판은 세 줄 뒤 "더 읽기"였다. 시즌 안 화면은 8줄까지 펼친 채(flows 11절 "책장 보강" 6)
@@ -252,7 +254,9 @@ test.describe("diary answer on the season page", () => {
     await expect(buttonOrLink(a, READ_MORE)).toHaveCount(0);
   });
 
-  test("answer_over_eight_lines_is_cut_at_eight_with_read_more_that_opens_in_place_and_folds_back", async ({
+  // #568 acceptance-change(12-19 대표 U1·4줄 "ㅇㅇ"): 시즌 안 화면 목록 카드는 4줄 뒤 흐림, "더 읽기"·"접기" 없음, 누르면 한 장에 본문 전체.
+  // 새 규칙은 ../season-view/list-card.e2e.ts·one-page.e2e.ts가 본다.
+  test.skip("answer_over_eight_lines_is_cut_at_eight_with_read_more_that_opens_in_place_and_folds_back", async ({
     page,
   }) => {
     const api = await openDiary(page, {
