@@ -216,7 +216,8 @@ export async function expectStays(page: Page, cands: readonly string[], expected
 	const end = Date.now() + ms;
 	while (Date.now() < end) {
 		expect(await shownNames(page, cands), `${why} 말풍선 글이 바뀌었다`).toEqual(expected === null ? [] : [expected]);
-		await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50))));
+		// 페이지 시계가 멈춰 있어 페이지 안 타이머(rAF·setTimeout)로 기다리면 끝나지 않는다. 테스트 쪽 실제 시간으로 기다린다
+		await new Promise((r) => setTimeout(r, 50));
 	}
 }
 
