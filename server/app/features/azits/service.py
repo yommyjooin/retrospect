@@ -389,8 +389,6 @@ async def replace_bubbles(
         raise _Refused("nickname_required")
     if cleaned is None:
         raise _Refused(code)
-    # UPDATE가 0행이었는데 그사이 닉네임이 생겼다(드문 경주). 한 번 더 쓴다.
-    stored = await _write(session, user_id, cleaned)
-    if stored is None:
-        raise _Refused("unauthorized")
-    return stored
+    # UPDATE가 0행이었는데 SELECT에는 닉네임이 있다: 그사이 처음 짓기가 커밋됐다. 요청이 도착했을 때는
+    # 닉네임이 없었으므로 409로 끝낸다(다시 쓰면 쿼리가 4개가 된다).
+    raise _Refused("nickname_required")
