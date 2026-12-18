@@ -44,7 +44,7 @@
 		return () => ro.disconnect();
 	});
 
-	/** 화면 안과 아래 400px 안에 들어오면 한 번 알린다(위쪽은 넉넉히 둔다: 이미 지나간 카드도 부른다) */
+	/** 화면 안과 아래 400px 안에 들어오면 한 번 알린다(명세 그대로, 위쪽 여유 없음) */
 	function near(node: HTMLElement) {
 		const io = new IntersectionObserver(
 			(entries) => {
@@ -53,7 +53,7 @@
 					onnear();
 				}
 			},
-			{ rootMargin: '1000px 0px 400px 0px' }
+			{ rootMargin: '0px 0px 400px 0px' }
 		);
 		io.observe(node);
 		return { destroy: () => io.disconnect() };
