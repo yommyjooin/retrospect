@@ -112,7 +112,8 @@ class _Account:
                 nick = (await c.execute(text("SELECT nickname FROM users"))).scalar_one()
             return tickets, holds, answers, nick
 
-        return _db(self.url, read)
+        state: tuple[int, list[str], list[str], str] = _db(self.url, read)
+        return state
 
     def set_tickets(self, n: int) -> None:
         async def go(engine: Any) -> None:
@@ -128,7 +129,7 @@ SAME_AFTER_CLEAN = [
     pytest.param("털실", " 털실", id="leading-space"),
     pytest.param("털실", "  털실  ", id="both-ends"),
     pytest.param("지 니", "지  니", id="inner-double-space"),
-    pytest.param("Gini", "_FULLWIDTH_GINI", id="fullwidth"),
+    pytest.param("Gini", _FULLWIDTH_GINI, id="fullwidth"),
     pytest.param("지 니", "지" + _IDEOGRAPHIC_SPACE + "니", id="zs-ideographic-space"),
     pytest.param("털실", "털실" + _IDEOGRAPHIC_SPACE, id="trailing-zs"),
     pytest.param("지 니", "지" + _NBSP + "니", id="zs-nbsp"),
@@ -154,7 +155,7 @@ def test_clean_different_value_with_same_key_still_costs_a_ticket(
 ) -> None:
     """대조: 정리한 값이 다르면(대소문자만) 키가 같아도 1장을 쓴다(계약 "12-16 확정")."""
     me = _Account(client, unit_db_url, "gini")
-    r = me.put("_FULLWIDTH_GINI")
+    r = me.put(_FULLWIDTH_GINI)
     assert r.status_code == 200 and r.json()["nickname"] == "Gini"
     assert me.state() == (0, [], ["Gini"], "Gini")
 
@@ -163,5 +164,5 @@ def test_clean_different_value_with_zero_tickets_is_409(client: Any, unit_db_url
     me = _Account(client, unit_db_url, "털실")
     me.set_tickets(0)
     r = me.put("털실2")
-    assert r.status_code == 409 and r.json()["error"]["code"] == "nickname_change_unavailable"
+    assert r.status_code == 409 and r.json() == {"error": "nickname_change_unavailable"}
     assert me.state() == (0, [], ["털실"], "털실")
