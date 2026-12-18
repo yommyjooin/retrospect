@@ -29,6 +29,7 @@
 - `hidden.config.ts`는 `web/playwright.config.ts`를 그대로 쓰고 모든 프로젝트의 `storageState`에 키 하나(`dev:azit-bubble=off`, 출처 `http://localhost:${PW_PORT}`)만 더한다.
 - 한계: 테스트가 `browser.newContext()`로 만든 새 컨텍스트, `localStorage.clear()`를 부르는 테스트에는 키가 없다.
 - 기대: 숨김 판에서 azit-tab·azit-visit·azit-layout이 보통 판과 같은 결과다(숨김 판은 "12/25 아지트 탭 화면" 그대로).
+- CI: `hidden.config.ts`는 CI에서 돌지 않는다(CI는 기본 `playwright.config.ts`만 쓰고, 이 파일은 `*.e2e.ts`가 아니라 테스트로 잡히지 않는다). 이 폴더의 `hidden.e2e.ts`는 키를 스스로 적어 기본 설정으로 CI에서 돈다. 기존 폴더를 숨김 판으로 돌리는 것은 로컬 확인용이다. CI에서도 돌리려면 PM이 `ci.yml`에 `-c` 한 단계를 더해야 한다.
 
 ## 테스트 방식
 
