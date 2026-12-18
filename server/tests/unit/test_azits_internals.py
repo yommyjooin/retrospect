@@ -356,15 +356,18 @@ async def test_replace_bubbles_refuses_in_contract_order_and_keeps_the_list(sm: 
     await _replace(sm, u, ["keep"])
     cases: list[tuple[list[str] | None, str]] = [
         (None, "invalid_body"),
-        (["a", "b", "c", "d"], "invalid_body"),
-        (["ok", "시발"], "invalid_bubble"),
+        (["Zq1", "Zq2", "Zq3", "Zq4"], "invalid_body"),
+        (["Zq5", "시발"], "invalid_bubble"),
         (["a" * 21], "invalid_bubble"),
     ]
     for bubbles, code in cases:
         refused = await _replace(sm, u, bubbles)
         assert isinstance(refused, azits._Refused)
         assert refused.code == code
-        assert code not in str(bubbles)  # 오류에 글을 담지 않는다
+        # 오류 값(코드·예외 문자열)에 보낸 글이 없다.
+        for text_ in bubbles or []:
+            assert text_ not in refused.code
+            assert text_ not in str(refused)
     assert await _bubbles_of(sm, u) == ["keep"]
     # 닉네임이 없으면 본문과 상관없이 409가 먼저, 계정이 없으면 unauthorized.
     nobody = await _nickname_less(sm)

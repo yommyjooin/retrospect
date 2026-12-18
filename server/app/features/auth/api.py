@@ -547,7 +547,7 @@ async def logged_in[T](
 
     `csrf="always"`(#30 카카오 엔드포인트)면 인증 출처와 상관없이 CSRF를 401 판정보다 먼저 본다.
     `account_lock="none"`이면 계정 행을 잠그지도 확인하지도 않는다(문장 하나가 준다). 세션 조회와
-    `work`의 문장 사이에 계정이 지워질 수 있으므로 `work`가 그 경우를 다룬다(읽기만 하는 단계용).
+    `work`의 문장 사이에 계정이 지워질 수 있으므로 `work`가 그 경우를 다룬다(읽기만 하는 단계와, 한 문장 UPDATE가 스스로 행을 잠그는 단계 `PUT /me/azit/bubbles`용).
     """
     if deps is None:
         return unavailable()
