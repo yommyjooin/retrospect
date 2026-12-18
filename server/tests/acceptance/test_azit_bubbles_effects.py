@@ -134,7 +134,12 @@ def test_logs_have_no_bubble_text_or_blocked_word_and_use_the_route(
 ) -> None:
     saved = [marker("Log"), marker("Log")]
     blocked = ["Zq시발Zq", "rapeXq", "Zq씨발"]
-    with caplog.at_level(logging.DEBUG), capture_lines() as cap:
+    # 모든 레벨: 루트와 앱 로거(`app`, 앱이 INFO로 둔다)를 잠시 DEBUG로 내린다.
+    with (
+        caplog.at_level(logging.DEBUG),
+        caplog.at_level(logging.DEBUG, logger="app"),
+        capture_lines() as cap,
+    ):
         assert put_bubbles_ok(web, owner, saved) == saved
         for text in blocked:
             r = put_bubbles(web, owner.token, {"bubbles": [text]})
