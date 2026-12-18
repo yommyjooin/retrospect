@@ -315,3 +315,142 @@ def test_the_season_item_shows_the_invite_code_in_display_form() -> None:
         "reveal_at": "2026-12-17T03:00:00+00:00",
         "invite_code": "ABCD-2345",
     }
+
+
+# ---------------------------------------------------------------- 말풍선 (#552)
+
+
+async def _nickname_less(sm: SM) -> uuid.UUID:
+    async with sm.begin() as s:
+        user = User()
+        s.add(user)
+        await s.flush()
+        return user.id
+
+
+async def _bubbles_of(sm: SM, user_id: uuid.UUID) -> list[str]:
+    async with sm() as s:
+        return list(await s.scalar(select(User.azit_bubbles).where(User.id == user_id)) or [])
+
+
+async def _replace(
+    sm: SM, user_id: uuid.UUID, bubbles: list[str] | None
+) -> list[str] | azits._Refused:
+    try:
+        async with sm.begin() as s:
+            return await azits.replace_bubbles(s, user_id, bubbles)
+    except azits._Refused as refused:
+        return refused
+
+
+async def test_replace_bubbles_stores_the_cleaned_list_in_order(sm: SM) -> None:
+    u = await _user(sm, "u")
+    assert await _replace(sm, u, ["  b  ", "\uff21\uff22", "b"]) == ["b", "AB", "b"]
+    assert await _bubbles_of(sm, u) == ["b", "AB", "b"]
+    assert await _replace(sm, u, []) == []
+    assert await _bubbles_of(sm, u) == []
+
+
+async def test_replace_bubbles_refuses_in_contract_order_and_keeps_the_list(sm: SM) -> None:
+    u = await _user(sm, "u")
+    await _replace(sm, u, ["keep"])
+    cases: list[tuple[list[str] | None, str]] = [
+        (None, "invalid_body"),
+        (["Zq1", "Zq2", "Zq3", "Zq4"], "invalid_body"),
+        (["Zq5", "시발"], "invalid_bubble"),
+        (["a" * 21], "invalid_bubble"),
+    ]
+    for bubbles, code in cases:
+        refused = await _replace(sm, u, bubbles)
+        assert isinstance(refused, azits._Refused)
+        assert refused.code == code
+        # 오류 값(코드·예외 문자열)에 보낸 글이 없다.
+        for text_ in bubbles or []:
+            assert text_ not in refused.code
+            assert text_ not in str(refused)
+    assert await _bubbles_of(sm, u) == ["keep"]
+    # 닉네임이 없으면 본문과 상관없이 409가 먼저, 계정이 없으면 unauthorized.
+    nobody = await _nickname_less(sm)
+    for bubbles in (None, ["시발"], ["ok"], ["a"] * 4):
+        refused = await _replace(sm, nobody, bubbles)
+        assert isinstance(refused, azits._Refused)
+        assert refused.code == "nickname_required"
+    refused = await _replace(sm, uuid.uuid4(), ["ok"])
+    assert isinstance(refused, azits._Refused)
+    assert refused.code == "unauthorized"
+    assert str(refused) == "unauthorized"
+
+
+async def test_replace_bubbles_success_is_one_statement_and_refusal_reads_the_nickname_once(
+    sm: SM, unit_engine: AsyncEngine
+) -> None:
+    u = await _user(sm, "u")
+    seen: list[str] = []
+
+    def capture(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        seen.append(statement.split(" ", 1)[0])
+
+    event.listen(unit_engine.sync_engine, "before_cursor_execute", capture)
+    try:
+        await _replace(sm, u, ["a"])
+        ok = list(seen)
+        seen.clear()
+        await _replace(sm, u, ["시발"])
+    finally:
+        event.remove(unit_engine.sync_engine, "before_cursor_execute", capture)
+    assert ok == ["UPDATE"]
+    assert seen == ["SELECT"]
+
+
+async def test_the_database_refuses_a_malformed_bubble_list(sm: SM) -> None:
+    from sqlalchemy import text
+    from sqlalchemy.exc import IntegrityError
+
+    u = await _user(sm, "u")
+    bad = [
+        "ARRAY['a','b','c','d']",
+        "ARRAY['']",
+        f"ARRAY['{'x' * 21}']",
+        "ARRAY['a', NULL]",
+        "ARRAY[NULL]::text[]",
+        "ARRAY[ARRAY['a'],ARRAY['b']]",
+        "'[0:0]={a}'::text[]",
+        "NULL",
+    ]
+    for value in bad:
+        with pytest.raises(IntegrityError):
+            async with sm.begin() as s:
+                await s.execute(
+                    text(f"UPDATE users SET azit_bubbles = {value} WHERE id = :i"),  # noqa: S608
+                    {"i": u},
+                )
+    async with sm.begin() as s:
+        await s.execute(
+            text("UPDATE users SET azit_bubbles = ARRAY['a','b','c'] WHERE id = :i"), {"i": u}
+        )
+    assert await _bubbles_of(sm, u) == ["a", "b", "c"]
+
+
+async def test_a_missing_owner_runs_the_bubble_statement_with_the_same_text_and_no_rows(
+    sm: SM, unit_engine: AsyncEngine
+) -> None:
+    viewer = await _user(sm, "viewer")
+    owner = await _user(sm, "owner")
+    await _replace(sm, owner, ["secret-marker"])
+    seen: list[list[str]] = []
+
+    def capture(conn: Any, cursor: Any, statement: str, *rest: Any) -> None:
+        seen[-1].append(statement)
+
+    event.listen(unit_engine.sync_engine, "before_cursor_execute", capture)
+    try:
+        for key in ("owner", "nobody"):  # 함께한 시즌이 없어 둘 다 방문 불가
+            seen.append([])
+            async with sm() as s:
+                assert await azits.visit_azit(s, key, viewer, NOW, limit=5, after=None) is None
+    finally:
+        event.remove(unit_engine.sync_engine, "before_cursor_execute", capture)
+    assert len(seen[0]) == 4
+    assert seen[0][-1] == seen[1][-1]
+    assert "azit_bubbles" in seen[0][-1]
+    assert not any("azit_bubbles" in st for st in seen[0][:-1])

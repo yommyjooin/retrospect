@@ -456,8 +456,12 @@ jobs:
             grep -q "acceptance/more-icon/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 더보기 프로필과 프로필 수정(#487, 얼굴·닉네임 한 화면)
-          for f in branches everywhere nickname profile screen; do
+          for f in branches everywhere nickname nickname-same profile screen; do
             grep -q "acceptance/face-change/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
+          # 아지트 배치 (가) 2차·시즌 안 머리 안 3(#543 #567)
+          for f in mine visit season-band wide room-height; do
+            grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do
@@ -484,6 +488,8 @@ jobs:
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.
   # 파일을 더하면 아래 목록에 한 줄씩 더한다.
   # macOS 러너에서 돈다. Linux(GTK·WPE) WebKit은 버튼을 누르면 포커스를 옮겨 #304를 재현하지 못한다(버림 PR #413: ubuntu 96 passed, macOS 13 failed).
+  # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
+  # 샤드로 나누지 않는다. macOS 러너를 여러 개 받아야 하고, 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714, 50062122890).
   web-e2e-webkit:
     name: web e2e (WebKit 390)
     needs: changes
@@ -506,7 +512,7 @@ jobs:
         run: npx playwright install webkit
       - name: playwright (webkit-390)
         run: >-
-          npx playwright test --project=webkit-390
+          npx playwright test --project=webkit-390 --workers=3 --fully-parallel
           tests/acceptance/ui/sheet.e2e.ts
           tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts
           tests/acceptance/visible.e2e.ts
@@ -525,6 +531,8 @@ jobs:
           tests/acceptance/my-answer/read-mode.e2e.ts
           tests/acceptance/azit-tab/tabs.e2e.ts
           tests/acceptance/madang-delete/flow.e2e.ts
+          tests/acceptance/azit-layout
+          tests/acceptance/face-change/nickname-same.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:

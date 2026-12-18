@@ -298,18 +298,36 @@ def _spans(key: str, word: str) -> list[tuple[int, int]]:
     return out
 
 
-def _is_blocked(key: str, words: _Words) -> bool:
-    """계약 "막는 이름" 1-3. `key`는 정리한 닉네임의 비교 키."""
-    if key in words.exact:
-        return True
-    if any(w in key for w in words.contains):
-        return True
+def _profanity_hit(key: str, words: _Words) -> bool:
+    """계약 "막는 이름" 3: 욕설 낱말이 `allow` 낱말의 자리에 덮이지 않고 나타난다.
+
+    닉네임(`_is_blocked`)과 아지트 말풍선(`bubble_problem`)이 함께 쓴다(거르기는 한 벌).
+    """
     allowed = [span for w in words.allow for span in _spans(key, w)]
     return any(
         not any(a <= s and e <= b for a, b in allowed)
         for p in words.profanity
         for s, e in _spans(key, p)
     )
+
+
+def _is_blocked(key: str, words: _Words) -> bool:
+    """계약 "막는 이름" 1-3. `key`는 정리한 닉네임의 비교 키."""
+    if key in words.exact:
+        return True
+    if any(w in key for w in words.contains):
+        return True
+    return _profanity_hit(key, words)
+
+
+def bubble_problem(raw: str) -> bool:
+    """아지트 말풍선 글을 저장할 수 없으면 True(`contracts/azits.md` "말풍선 글 규칙" 2·3).
+
+    `raw`를 정리한 값이 닉네임 글자 규칙을 어기거나 욕설에 걸린다. 사칭 낱말은 보지 않는다. DB를
+    보지 않고 걸린 낱말을 남기지 않는다.
+    """
+    key = nickname_lookup_key(raw)
+    return key is None or _profanity_hit(key, _words())
 
 
 # ---------------------------------------------------------------- 규칙

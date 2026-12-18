@@ -1,7 +1,10 @@
 <!--
   남의 아지트 시즌 안 화면(flows 11 "남의 아지트" 자리 표 "시즌 안 화면"·"답 순서"·"시즌 안 빈 상태", design/current/azit-room-1216.md V-2·X-4).
   `/azit/{닉네임}/{초대 코드}`. 그 시즌에서 방 주인(O)의 답만, 시즌 마당의 질문 순서(요약 `questions`)로.
-  - 머리: ← + O의 닉네임(방 주인의 얼굴은 답이 있을 때). 시즌 이름·공개일은 머리에 두지 않는다.
+  - 머리와 띠(안 3, #567·#543): ← 줄(56, 위에 고정) + 꽉 찬 띠(`--bg`, 칸 폭, 카드 아님)가 한 덩어리다. 띠: 기념품 그림 64 + `<h1>` 시즌 이름 + 주인 줄(O의 얼굴 28 + "{O}의 답") + 공개일 줄.
+    시즌 이름·공개일은 시즌 요약에서(새 요청 없음). ← 줄 오른쪽에 링크 "마당 보기"(`/i/{코드}`, 맨 위·내린 뒤 모두 같은 자리).
+    내린 뒤 상태(`<h1>` 아래 끝 ≤ ← 줄 아래 끝 56): ← 줄 가운데에 시즌 이름(`aria-hidden`, 한 줄 …)과 아래 2 먹 선. 올리면 사라진다(움직임 없음).
+    받는 중: 띠 자리(키 174)를 바탕색으로만 그린다(글·그림·링크 없음). 실패·404에는 띠가 없다.
   - 불러오기: 시즌 요약(질문 순서)과 `GET /invites/{code}/answers?author_nickname=O`를 next_cursor 끝까지 받는다. 서버가 그 시즌에서 볼 수 있는 답만 준다.
   - O의 답이 없으면 "이 시즌에 남긴 답이 없어요" + ←. 다시 부르지 않는다. 개수는 어디에도 없다.
   - 불러오기 실패는 제목 + "다시 시도하기"(Offline). 코드가 틀리거나 그사이 함께한 시즌이 아니게 되면(404) 방문 불가 화면과 같다(명세에 없는 자리, 테스트 README 모호점 4).
@@ -12,7 +15,10 @@
 	import { onMount, untrack } from 'svelte';
 	import type { CommentItemWire } from '#lib/api/index.js';
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
+	import { resolve } from '$app/paths';
+	import BackButton from '#lib/ui/BackButton.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
+	import { dayLabel } from '#lib/ui/day.js';
 	import FoldedBody from '#lib/ui/FoldedBody.svelte';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
@@ -20,9 +26,9 @@
 	import { auth } from '#lib/features/auth/index.js';
 	import { keepSnapshot, takeSnapshot } from './return-snapshot';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
-	import { resolve } from '$app/paths';
 	import type { LoadFailure } from '#lib/ui/messages.js';
 	import { loadOwnerAnswers, loadSummary } from './api';
+	import KeepsakeArt from './KeepsakeArt.svelte';
 	import { messages } from './messages';
 	import { orderOwnerAnswers, type OwnerAnswer } from './model';
 
@@ -40,8 +46,8 @@
 	let status = $state<Status>(restored ? 'ready' : 'loading');
 	let failure = $state<LoadFailure>('server');
 	let answers = $state<OwnerAnswer[]>(restored?.answers ?? []);
-	/** 시즌 이름: 시즌 요약의 `season.title`. 화면에는 보이지 않고 마당 길의 읽는 이름에만 쓴다(#544) */
-	let seasonTitle = $state(restored?.title ?? '');
+	/** 띠의 시즌 이름·공개일(시즌 요약 `season`). 돌아온 화면은 남겨 둔 것으로 띠도 바로 그린다(#544) */
+	let season = $state<{ title: string; revealAt: string } | null>(restored?.season ?? null);
 	let lateLoading = $state(false);
 
 	// --- 한마디(#511): 답마다 상태 하나. 화면이 ready가 된 뒤 답마다 한 번 불러온다 ---
@@ -91,7 +97,7 @@
 			items.push(...r.page.answers);
 			cursor = r.page.next_cursor;
 		} while (cursor !== null);
-		seasonTitle = summary.summary.season.title;
+		season = { title: summary.summary.season.title, revealAt: summary.summary.season.reveal_at };
 		const next = orderOwnerAnswers(items, summary.summary);
 		const same = silent && next.length === answers.length && next.every((a, i) => a.id === answers[i]?.id);
 		answers = next;
@@ -138,7 +144,7 @@
 		keepSnapshot({
 			key,
 			viewer: auth.nickname,
-			title: seasonTitle,
+			season,
 			answers,
 			comments: new Map([...threads].map(([id, t]): [string, CommentItemWire[]] => [id, t.items])),
 			scrollY: window.scrollY
@@ -155,40 +161,79 @@
 	});
 
 	const face = $derived(answers[0]?.icon);
+
+	// 내린 뒤 상태: <h1> 아래 끝이 ← 줄 아래 끝(56) 위로 지나갔다(스크롤할 것이 없으면 늘 맨 위 상태)
+	const BAR_H = 56;
+	let titleEl = $state<HTMLElement>();
+	let scrolled = $state(false);
+	$effect(() => {
+		const el = titleEl;
+		if (!el) {
+			scrolled = false;
+			return;
+		}
+		const update = () => (scrolled = el.getBoundingClientRect().bottom <= BAR_H);
+		update();
+		window.addEventListener('scroll', update, { passive: true });
+		window.addEventListener('resize', update);
+		const ro = new ResizeObserver(update);
+		ro.observe(el);
+		return () => {
+			window.removeEventListener('scroll', update);
+			window.removeEventListener('resize', update);
+			ro.disconnect();
+		};
+	});
 </script>
+
+{#snippet yardLink()}
+	<!-- 누르기 전에는 /invites/* 요청이 없다(preload 끔). 눌러 들어온 곳을 기록 상태에 넣어 마당 ←가 이 화면으로 온다(#544) -->
+	<a
+		class="yard"
+		href={resolve('/i/[code]', { code })}
+		data-sveltekit-preload-data="off"
+		data-sveltekit-preload-code="off"
+		onclick={(e) => {
+			keepForReturn();
+			yardLinkClick(e, code, { kind: 'azit', nickname });
+		}}>{messages.viewYard}</a
+	>
+{/snippet}
 
 {#if status === 'failed'}
 	<Offline title={messages.seasonFailedTitle} reason={failure} line={messages.failedLine} onretry={() => void load()} />
+{:else if status === 'hidden'}
+	<div class="screen surface-paper paper-screen">
+		<BackHead label={messages.backLabel} onclick={back} sticky />
+		<main class="gone">
+			<p>{messages.notVisitable}</p>
+			<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
+		</main>
+	</div>
 {:else}
 	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backLabel} onclick={back} sticky>
-			{#if status === 'ready'}
-				{#if face}<span class="face" aria-hidden="true"><PersonIcon icon={toPersonIcon(face)} size="face" cell={3} /></span>{/if}
-				<h1>{nickname}</h1>
+		<!-- ← 줄(56, 위에 고정)과 띠가 한 덩어리다. 내린 뒤 상태에는 가운데에 시즌 이름과 아래 선 -->
+		<header class="bar surface-theme" class:scrolled>
+			<BackButton label={messages.backLabel} onclick={back} />
+			{#if scrolled && season}<span class="bt" aria-hidden="true">{season.title}</span>{:else}<span class="bt gap"></span>{/if}
+			{#if status === 'ready'}{@render yardLink()}{/if}
+		</header>
+		<section class="band surface-theme">
+			{#if status === 'ready' && season}
+				<KeepsakeArt size={64} />
+				<div class="bx">
+					<h1 bind:this={titleEl}>{season.title}</h1>
+					<p class="own">
+						{#if face}<span class="face" aria-hidden="true"><PersonIcon icon={toPersonIcon(face)} size="face" cell={2} /></span>{/if}
+						<span>{messages.ownerAnswers(nickname)}</span>
+					</p>
+					<p class="day">{messages.revealDone(dayLabel(season.revealAt))}</p>
+				</div>
 			{/if}
-		</BackHead>
-		{#if status === 'hidden'}
-			<main class="gone">
-				<p>{messages.notVisitable}</p>
-				<button type="button" class="btn line sm" onclick={back}>{messages.back}</button>
-			</main>
-		{:else if status === 'loading'}
+		</section>
+		{#if status === 'loading'}
 			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
 		{:else}
-			<!-- 그 시즌 마당으로 가는 길(#544, 8차): 머리 아래 한 줄의 맨 오른쪽. 답이 없어도 있다. 누르기 전에는 /invites/* 요청이 없다(preload 끔) -->
-			<div class="go">
-				<a
-					class="yard"
-					href={resolve('/i/[code]', { code })}
-					data-sveltekit-preload-data="off"
-					data-sveltekit-preload-code="off"
-					aria-label={messages.toMadangLabel(seasonTitle)}
-					onclick={(e) => {
-						keepForReturn();
-						yardLinkClick(e, code, { kind: 'azit', nickname });
-					}}>{messages.toMadang}</a
-				>
-			</div>
 			{#if answers.length === 0}
 				<p class="center">{messages.seasonEmpty}</p>
 			{:else}
@@ -221,17 +266,79 @@
 		background: var(--paper);
 		color: var(--tx);
 	}
-	h1 {
+	/* ← 줄: 높이 56, 위에 고정. 줄 안 시즌 이름은 남는 폭만 쓰고 "마당 보기"를 밀어내지 않는다 */
+	.bar {
+		position: sticky;
+		top: 0;
+		z-index: 4;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		height: 56px;
+		padding: 0 var(--pad);
+		background: var(--bg);
+		color: var(--on-bg);
+	}
+	/* 내린 뒤 상태의 아래 선: 줄 높이를 바꾸지 않으려고 그림자로 긋는다 */
+	.bar.scrolled {
+		box-shadow: 0 2px 0 var(--ink);
+	}
+	.bt {
 		flex: 1;
 		min-width: 0;
 		font: var(--t-scene);
-		color: var(--ink);
+		color: var(--on-bg);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.yard {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		min-height: 48px;
+		margin-right: -12px;
+		padding: 0 12px;
+		font: var(--t-button-s);
+		color: var(--on-bg);
+		text-decoration: underline;
+	}
+	.yard:focus-visible {
+		outline: 3px solid var(--cta);
+		outline-offset: -3px;
+	}
+	/* 띠: 칸 폭을 꽉 채운다(카드 아님). 받는 중에도 같은 키(174 = ← 줄 56 + 118) */
+	.band {
+		display: flex;
+		align-items: flex-start;
+		gap: 16px;
+		min-height: 118px;
+		padding: 4px var(--pad) 20px;
+		background: var(--bg);
+		color: var(--on-bg);
+		border-bottom: 2px solid var(--ink);
+	}
+	.bx {
+		flex: 1;
+		min-width: 0;
+	}
+	h1 {
+		font: 24px / 1.25 var(--f-title);
+		color: var(--on-bg);
 		overflow-wrap: anywhere;
+	}
+	.own {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-top: 6px;
+		font: var(--t-title);
+		color: var(--on-bg);
 	}
 	.face {
 		flex: none;
-		width: 44px;
-		height: 44px;
+		width: 28px;
+		height: 28px;
 		display: grid;
 		place-items: center;
 		border: 2px solid var(--ink);
@@ -239,6 +346,11 @@
 		background: var(--paper2);
 		overflow: hidden;
 		box-sizing: border-box;
+	}
+	.day {
+		margin-top: 2px;
+		font: var(--t-meta);
+		color: var(--on-bg-sub);
 	}
 	.center,
 	.gone {
@@ -254,25 +366,7 @@
 		color: var(--tx-sub);
 	}
 	main:not(.gone) {
-		padding: 0 var(--pad);
-	}
-	/* 마당 길 줄(#544, 8차): 머리 아래, 답 카드 위. 오른쪽 끝. 다이어리 SeasonPage의 .yard와 같은 값 */
-	.go {
-		display: flex;
-		justify-content: flex-end;
-		padding: 8px var(--pad) 0;
-	}
-	.yard {
-		display: inline-flex;
-		align-items: center;
-		min-height: 48px;
-		padding: 0 12px;
-		margin-right: -12px;
-		font: var(--t-button-s);
-		color: var(--link);
-		text-decoration: underline;
-		text-underline-offset: 3px;
-		white-space: nowrap;
+		padding: 14px var(--pad) 0;
 	}
 	.spage {
 		margin: 6px 0 24px;

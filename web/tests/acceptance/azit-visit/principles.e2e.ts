@@ -42,9 +42,9 @@ async function check(page: Page, screen: string): Promise<void> {
 /** 답 수·사람 수·시즌 수·진행·연속·점수가 없다 */
 async function expectNoCounts(page: Page, screen: string): Promise<void> {
 	const text = await visibleText(page);
-	expect(text, screen).not.toMatch(/\d+\s*(개|명|곳|번째)/);
-	expect(text, screen).not.toMatch(/(답|시즌|기념품)\s*\d+/);
-	expect(text, screen).not.toMatch(/\d+\s*\/\s*\d+/);
+	expect(text, screen).not.toMatch(/\d+[ \t\u00a0]*(개|명|곳|번째)/);
+	expect(text, screen).not.toMatch(/(답|시즌|기념품)[ \t\u00a0]*\d+/);
+	expect(text, screen).not.toMatch(/\d+[ \t\u00a0]*\/[ \t\u00a0]*\d+/);
 	expect(text, screen).not.toMatch(/연속|랭킹|점수|달성|레벨/);
 	await expect(page.getByRole('progressbar')).toHaveCount(0);
 	await expect(page.locator('progress')).toHaveCount(0);

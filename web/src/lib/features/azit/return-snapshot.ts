@@ -7,7 +7,8 @@ import type { OwnerAnswer } from './model';
 export type ReturnSnapshot = {
 	key: string;
 	viewer: string | null;
-	title: string;
+	/** 띠의 시즌 이름·공개일 */
+	season: { title: string; revealAt: string } | null;
 	answers: OwnerAnswer[];
 	comments: Map<string, CommentItemWire[]>;
 	/** 누른 때의 스크롤 자리 */

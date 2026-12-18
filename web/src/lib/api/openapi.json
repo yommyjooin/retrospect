@@ -146,6 +146,14 @@
       "Azit": {
         "additionalProperties": false,
         "properties": {
+          "bubbles": {
+            "description": "O의 말풍선 목록 전부. 페이지와 상관없다",
+            "items": {
+              "type": "string"
+            },
+            "title": "Bubbles",
+            "type": "array"
+          },
           "icon": {
             "$ref": "#/components/schemas/Icon"
           },
@@ -187,9 +195,28 @@
           "icon",
           "keepsakes",
           "seasons",
-          "next_cursor"
+          "next_cursor",
+          "bubbles"
         ],
         "title": "Azit",
+        "type": "object"
+      },
+      "Bubbles": {
+        "additionalProperties": false,
+        "properties": {
+          "bubbles": {
+            "description": "저장한 목록(정리한 값, 보낸 순서)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Bubbles",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bubbles"
+        ],
+        "title": "Bubbles",
         "type": "object"
       },
       "CommentItem": {
@@ -994,6 +1021,14 @@
       "MyAzit": {
         "additionalProperties": false,
         "properties": {
+          "bubbles": {
+            "description": "말풍선 목록. 닉네임을 짓기 전이면 []",
+            "items": {
+              "type": "string"
+            },
+            "title": "Bubbles",
+            "type": "array"
+          },
           "icon": {
             "anyOf": [
               {
@@ -1028,7 +1063,8 @@
         "required": [
           "nickname",
           "icon",
-          "keepsakes"
+          "keepsakes",
+          "bubbles"
         ],
         "title": "MyAzit",
         "type": "object"
@@ -3812,6 +3848,108 @@
           }
         },
         "summary": "My Azit"
+      }
+    },
+    "/me/azit/bubbles": {
+      "put": {
+        "description": "내 말풍선 목록 전체를 바꾼다. 닉네임이 없으면 409가 본문 검사보다 먼저다.",
+        "operationId": "put_azit_bubbles_me_azit_bubbles_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "bubbles": {
+                    "description": "바꿀 말풍선 목록 전체. 빈 배열은 모두 비움",
+                    "items": {
+                      "type": "string"
+                    },
+                    "title": "Bubbles",
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "bubbles"
+                ],
+                "title": "NewBubbles",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Bubbles"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`invalid_body`, `invalid_bubble`"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unauthorized`",
+            "headers": {
+              "WWW-Authenticate": {
+                "description": "항상 `Bearer`",
+                "schema": {
+                  "const": "Bearer",
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`forbidden`(웹 세션 CSRF)"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`nickname_required`"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "`unavailable`"
+          }
+        },
+        "summary": "Put Azit Bubbles"
       }
     },
     "/me/delete": {

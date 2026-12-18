@@ -9,7 +9,7 @@
 // - 모르는 답·남의 한마디 지우기·내 답이 아닌 답의 숨기기는 404 not_found. 같은 한마디를 두 번 지우면 두 번째는 404. (#481)
 import { http, HttpResponse } from 'msw';
 import { apiUrl } from './apiUrl';
-import { joinedAnswers, joinedByCode } from './seasons';
+import { joinedAll, joinedAnswers, joinedByCode } from './seasons';
 import { body, err, icon, OTHERS, state, unauthorized, type Answer, type Icon } from './state';
 
 type Stored = {
@@ -32,10 +32,11 @@ let failedOnce = false;
 
 const OTHER_ICONS: Record<string, Icon> = Object.fromEntries(OTHERS.map((o) => [o.author_nickname, o.author_icon]));
 
-/** 한마디를 둘 수 있는 답: 공개 뒤인 J01N-BBBB의 답 */
+/** 한마디를 둘 수 있는 답: 공개 뒤인 J01N-BBBB의 답(남의 아지트 배치용 시즌 S8A0-*의 답도, #543). 시드 한마디는 J01N-BBBB 답에만 단다 */
 function revealedAnswers(): Answer[] {
-	const j = joinedByCode('J01N-BBBB');
-	return j ? joinedAnswers(j) : [];
+	return joinedAll()
+		.filter((j) => j.invite_code === 'J01N-BBBB' || j.azitOnly !== undefined)
+		.flatMap((j) => joinedAnswers(j));
 }
 
 function seed(): Stored[] {

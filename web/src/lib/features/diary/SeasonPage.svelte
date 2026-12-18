@@ -394,8 +394,8 @@
 				<h1>{season.title}</h1>
 				<div class="sm">
 					<p class="sl">
-						{#if tag === 'deleted'}<span class="dtag">{messages.deletedSeason}</span>
-						{:else if tag === 'closed'}<span class="dtag">{messages.closedSeason}</span>{/if}
+						{#if tag === 'deleted'}<span class="status-chip">{messages.deletedSeason}</span>
+						{:else if tag === 'closed'}<span class="status-chip">{messages.closedSeason}</span>{/if}
 						<span>{season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)}</span>
 					</p>
 					{#if season.inviteCode}
@@ -524,14 +524,6 @@
 		gap: 8px;
 		font: var(--t-meta-strong);
 		color: var(--tx-meta);
-	}
-	.dtag {
-		padding: 1px 10px;
-		border: 1.5px solid var(--ink);
-		border-radius: 999px;
-		background: var(--paper2);
-		font: var(--t-label);
-		color: var(--ink);
 	}
 	.yard {
 		display: inline-flex;
