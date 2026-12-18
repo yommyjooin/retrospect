@@ -589,8 +589,8 @@ function B1(s,o){o=o||{};
   var top='<div class="sband">'+sbar(o.scrolledTitle,o)+(o.scrolled?'':(o.loading?'<div class="sbody ld"></div>':sbody(s,o)))+'</div>';
   return top+'<div class="xpaper">'+o.body+'</div>'+tabs("");
 }
-function paperAns(k,from,shift){var o="";for(var i=from;i<from+k;i++){o+='<article class="ans"><h3>'+ANS[i%3][0]+'</h3><p class="dm">다람 · '+ANS[i%3][1]+'</p><p class="b">'+ANS[i%3][2]+'</p><div class="wr"><span class="in">다람에게 한마디</span><span class="go">쓰기</span></div></article>';}return '<div class="xans" style="'+(shift?'margin-top:-'+shift+'px':'')+'">'+o+'</div>';}
-function f1(s,o){o=o||{};o.body=o.body||paperAns(3,0);return B1(s,o);}
+function paperAns(k,from,shift,mine){var o="";for(var i=from;i<from+k;i++){o+='<article class="ans"><h3>'+ANS[i%3][0]+'</h3><p class="dm">'+(mine?'':'다람 · ')+ANS[i%3][1]+'</p><p class="b">'+ANS[i%3][2]+'</p>'+(mine?'':'<div class="wr"><span class="in">다람에게 한마디</span><span class="go">쓰기</span></div>')+'</article>';}return '<div class="xans" style="'+(shift?'margin-top:-'+shift+'px':'')+'">'+o+'</div>';}
+function f1(s,o){o=o||{};if(o.body===undefined)o.body=paperAns(3,0);return B1(s,o);}
 /* 안 2: 종이 머리(위 여백 12) + 아래 띠(543 그대로) */
 function B2(s){
   var h='<div class="gh2 up"><button class="ibtn" type="button" aria-label="뒤로">'+BACK+'</button>'+face()+'<h1 class="htitle nick">다람</h1><a class="lnk2" href="#">마당 보기</a></div>';
@@ -624,7 +624,7 @@ out+=frame("s3-long-390","안 3 · 390 · 긴 시즌 이름",CAP.long,390,f1(LON
 out+=frame("s3-long-390-scrolled","안 3 · 390 · 긴 시즌 이름 · 아래로 내린 뒤",'머리 제목은 한 줄에서 …로 잘린다.',390,f1(LONG,{scrolled:true,collapsed:true,scrolledTitle:LONG.t,body:paperAns(3,1,70)}),false);
 out+=frame("s3-empty-390","안 3 · 390 · 답 없음",CAP.empty,390,f1(s0,{body:'<p class="cn">이 시즌에 남긴 답이 없어요</p>'}),false);
 out+=frame("s3-load-390","안 3 · 390 · 불러오는 중",CAP.load,390,f1(s0,{loading:true,noLink:true,body:''}),false);
-out+=frame("s3-diary-390","안 3 · 390 · 내 다이어리 시즌 안(닫힌 시즌)",CAP.dia,390,f1({t:"가을 독서 모임",d:"11월 20일에 열렸어요",sp:"book",px:4,p:"#F3E1CC"},{own:false,chip:"닫힘",noLink:true,body:paperAns(3,0)}),false);
+out+=frame("s3-diary-390","안 3 · 390 · 내 다이어리 시즌 안(닫힌 시즌)",CAP.dia,390,f1({t:"가을 독서 모임",d:"11월 20일에 열렸어요",sp:"book",px:4,p:"#F3E1CC"},{own:false,chip:"닫힘",noLink:true,body:paperAns(3,0,0,true)}),false);
 document.getElementById("board").innerHTML=out;
 
 function toEnd(){[].forEach.call(document.querySelectorAll(".xlist.atend"),function(e){e.scrollTop=e.scrollHeight;});}
