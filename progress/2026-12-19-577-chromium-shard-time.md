@@ -16,3 +16,11 @@
   - #577 5번(main WebKit 두 실패 재현)과 #579는 frontend-dev가 `fix/579-kakao-delete-401`(../retro-579)에서 조사 중이다. 결과에 따라 이 PR 또는 따로.
 - **막힌 것**: 없음.
 - **다음 시작점**: PR #580 CI의 "web e2e (N/4)" 로그 `Running N tests using 4 workers`와 시간, 산출물 `pw-results-N`.
+
+## QA (qa-reviewer, 2026-12-19): 통과, CI 확인 남음
+
+- 기존 ci-steps 검사는 줄지 않았다(더한 줄만). 원인 주장(연속 구간, 2·4가 뒤쪽 절반, 워커 2)을 `--list --shard`와 job 로그로 다시 확인했다.
+- `PLAYWRIGHT_JSON_OUTPUT_FILE`은 설치된 1.65.2 소스로 확인했다. 파일이 정해지면 JSON이 로그에 나오지 않고, 종료 코드는 그대로다.
+- 뮤테이션 13개 중 12개를 잡았다. 살아남은 하나는 server 집계 job의 `always()` → `!cancelled()`다. 이번 PR 전부터 있던 빈틈이라 후속 이슈로 만든다.
+- 산출물에는 비밀이 없다(MSW 모의 API, 가짜 번호·토큰).
+- CI에서 확인: `nproc` 4, `using 4 workers`, 네 샤드 12분 안, 실패·flaky 없음, `pw-results-1~4` 올라감, WebKit 12분 안.
