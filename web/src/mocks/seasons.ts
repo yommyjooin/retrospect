@@ -24,6 +24,7 @@
 // - 내 시즌 M1NE-EEEE: 혼자 시즌(GET /invites는 404, 마당은 GET /seasons로 찾음). (#171)
 // - 내 시즌 M1NE-FFFF: 지우는 사이 남김(시즌 지우기·링크 → 혼자가 한 번 409 others_answered). (#171)
 // - 내가 답한 시즌(GET /seasons의 is_owner false 항목, 키 7개(#360 closed), #260): J01N-AAAA 귤껍질네 크리스마스 트리(공개 전 6일 뒤), J01N-BBBB 털실네 크리스마스 트리(공개 후 3일, 닫힌 시즌), J01N-CCCC 솜사탕네 크리스마스 트리(공개 전, 닫힌 시즌, 나만 보는 답만 있는 사람: summary null, 답 목록은 둘째 질문의 나만 보는 답 하나, #428). GET /invites·요약·답 목록·reveal-seen이 열리고 내 답이 공개 전 질문마다 있다(공개 후는 남의 답 본문도). (#260)
+// - 남의 아지트 배치용 시즌(#543, `azitOnly`): 시즌 탭(GET /seasons)에는 나오지 않고 `/azit/{닉네임}`에서만 보인다. 모두 공개 뒤(지난 날), 코드 S8A0-NNNN. 눈오리: J01N-BBBB 포함 8개(긴 시즌 이름 하나, 답 많은 시즌 하나). 솔방울: J01N-BBBB 포함 52개(`limit` 50이면 next_cursor가 나온다). 몽글: J01N-BBBB 하나(큰 카드).
 // - 시즌 만들기: 시즌 이름 "하루끝"이면 429(Retry-After 7200초), "실패"면 한 번 503. 새 시즌 코드는 차례로 N3W0-0001부터. (#171)
 import { delay, http, HttpResponse } from 'msw';
 import { body, err, OTHERS, QUESTIONS, state, unauthorized, type Answer, type Icon } from './state';
@@ -263,7 +264,39 @@ function stageOf(revealAt: string, pastAt?: string): 'before_reveal' | 'revealed
 }
 
 /** 내가 답한 시즌(계약 JoinedSeasonItem: 일곱 키(#322 closed), id·질문 없음, #260). 공개일은 처음 부를 때 한 번 정한다 */
-type Joined = { invite_code: string; title: string; reveal_at: string; closed: boolean; privateOnly?: true };
+type Joined = {
+	invite_code: string;
+	title: string;
+	reveal_at: string;
+	closed: boolean;
+	privateOnly?: true;
+	/** 남의 아지트 배치용(#543): 시즌 탭에 나오지 않는다. `by` 사람의 함께한 시즌이고 그 사람의 답이 `answers`개 더 있다 */
+	azitOnly?: { by: string; answers: number };
+};
+
+/** 남의 아지트 배치용 시즌(#543). 눈오리 7개 + 솔방울 51개. 공개일은 J01N-BBBB(3일 전)보다 앞, 늦은 것부터 */
+function azitOnlySeasons(at: (d: number) => string): Joined[] {
+	const code = (n: number) => `S8A0-${String(n).padStart(4, '0')}`;
+	const duck = ['겨울 뜨개 모임', '여름 바다 일기', '봄 소풍 기록', '가을 독서 모임', '새벽 달리기 클럽', '눈사람과 털장갑과 군고구마를 좋아하는 우리 동네 겨울 모임 2025', '동네 사진 산책'];
+	const out: Joined[] = duck.map((title, i) => ({
+		invite_code: code(i + 1),
+		title,
+		reveal_at: at(-10 - i * 20),
+		closed: true,
+		// 답 많은 시즌: 겨울 뜨개 모임에 눈오리의 답이 열두 개 더
+		azitOnly: { by: '눈오리', answers: i === 0 ? 12 : 0 }
+	}));
+	for (let n = 0; n < 51; n += 1) {
+		out.push({
+			invite_code: code(100 + n),
+			title: `솔방울네 모임 ${'가나다라마바사아자차카타파하'[n % 14]}${n + 1}`,
+			reveal_at: at(-10 - n * 7),
+			closed: true,
+			azitOnly: { by: '솔방울', answers: 0 }
+		});
+	}
+	return out;
+}
 let joined: Joined[] | undefined;
 function joinedList(): Joined[] {
 	const at = (d: number) => new Date(Date.now() + d * DAY).toISOString();
@@ -271,20 +304,31 @@ function joinedList(): Joined[] {
 		{ invite_code: 'J01N-AAAA', title: '귤껍질네 크리스마스 트리', reveal_at: at(6), closed: false },
 		{ invite_code: 'J01N-BBBB', title: '털실네 크리스마스 트리', reveal_at: at(-3), closed: true },
 		// 닫힌 시즌 × 나만 보는 답만 있는 사람(#428, 계약 answers #420): 참여자가 아니다. summary null, 답 목록은 내 답 하나
-		{ invite_code: 'J01N-CCCC', title: '솜사탕네 크리스마스 트리', reveal_at: at(6), closed: true, privateOnly: true }
+		{ invite_code: 'J01N-CCCC', title: '솜사탕네 크리스마스 트리', reveal_at: at(6), closed: true, privateOnly: true },
+		...azitOnlySeasons(at)
 	];
 	return joined;
 }
+/** 모든 모의 함께한 시즌(남의 아지트 배치용 포함). 한마디 모의가 쓴다 */
+export const joinedAll = (): Joined[] => joinedList();
+/** 그 사람(조회 키 `key`)의 아지트에 나오는 함께한 시즌: 공개일 늦은 순(계약 azits). J01N-BBBB는 모의 사람 모두와 함께한 시즌이다 */
+export function azitSeasonsOf(match: (nickname: string) => boolean): Joined[] {
+	return joinedList()
+		.filter((j) => (j.azitOnly ? match(j.azitOnly.by) : j.invite_code === 'J01N-BBBB'))
+		.sort((a, b) => (a.reveal_at < b.reveal_at ? 1 : a.reveal_at > b.reveal_at ? -1 : 0));
+}
 function joinedSeasons() {
-	return joinedList().map((j) => ({
-		closed: j.closed,
-		invite_code: j.invite_code,
-		is_owner: false as const,
-		object_type: 'tree' as const,
-		reveal_at: j.reveal_at,
-		stage: stageOf(j.reveal_at),
-		title: j.title
-	}));
+	return joinedList()
+		.filter((j) => !j.azitOnly)
+		.map((j) => ({
+			closed: j.closed,
+			invite_code: j.invite_code,
+			is_owner: false as const,
+			object_type: 'tree' as const,
+			reveal_at: j.reveal_at,
+			stage: stageOf(j.reveal_at),
+			title: j.title
+		}));
 }
 /** 코드로 찾는다(J01N-*). 아니면 undefined */
 export function joinedByCode(raw: string): Joined | undefined {
@@ -332,6 +376,22 @@ export function joinedAnswers(j: Joined): Answer[] {
 		is_private: false
 	}));
 	if (!joinedRevealed(j)) return mine;
+	if (j.azitOnly) {
+		// 남의 아지트 배치용(#543): 답 id가 시즌마다 달라야 한다. 그 사람의 답이 `answers`개 더 있다(질문마다 돌려 가며)
+		const key = normalize(j.invite_code)!;
+		const others = OTHERS.map((a) => ({ ...a, id: `j-${key}-${a.id}`, body: '함께한 사람이 남긴 답이에요.' }));
+		const by = OTHERS.find((a) => a.author_nickname === j.azitOnly!.by);
+		const extra: Answer[] = by
+			? Array.from({ length: j.azitOnly.answers }, (_, n) => ({
+					...by,
+					id: `j-${key}-x${n}`,
+					question_id: QUESTIONS[n % QUESTIONS.length]!.id,
+					created_at: new Date(Date.parse(j.reveal_at) - (n + 1) * 3_600_000).toISOString(),
+					body: `${by.author_nickname}의 ${n + 1}번째 답이에요. 그날 있었던 일을 조금 길게 적어 보았어요.`
+				}))
+			: [];
+		return [...mine, ...others, ...extra];
+	}
 	return [...mine, ...OTHERS.map((a) => ({ ...a, body: '함께한 사람이 남긴 답이에요.' }))];
 }
 

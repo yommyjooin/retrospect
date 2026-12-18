@@ -2,14 +2,14 @@
 //
 // 모의 상태(docs/engineering/frontend.md 5절 "모의 API 상태" 아지트). 항목 하나에 한 줄로 쓴다:
 // - GET /me/azit: 내 닉네임·아이콘과 기념품. 기념품은 다이어리 예시 시즌(답이 있는 계정에만)의 보이는 답에서 계산한다. 공개 뒤 해마다 received(근거 답이 하나뿐이면 sole_answer_id), 공개 전은 upcoming. (#501)
-// - GET /azits/{nickname}: 모의 사람 눈오리·몽글·솔방울(함께한 시즌 J01N-BBBB 하나)만 열린다. 그 밖(모르는·내 닉네임·형식 틀림)은 모두 같은 404 not_found. (#501)
+// - GET /azits/{nickname}: 모의 사람 눈오리·몽글·솔방울만 열린다. 함께한 시즌: 몽글 1개(J01N-BBBB, 큰 카드), 눈오리 8개(긴 시즌 이름·답 많은 시즌 포함), 솔방울 52개(`limit` 50이면 next_cursor). 그 밖(모르는·내 닉네임·형식 틀림)은 모두 같은 404 not_found. (#501, #543)
 // - 내 닉네임을 앞뒤 빈칸이나 대소문자만 바꿔도 같은 404다(조회 키로 맞춤). (#501)
-// - 번호 끝자리 4891~4894로 로그인하면 GET /me/azit의 keepsakes가 고정 네 상태다(쓰던 번호: 닉네임 "털실"과 아이콘). 4891 목록 없음, 4892 곧 올 것만(공개일은 다음 12월 25일 19시), 4893 받은 것만(둘, 근거 답 없음), 4894 받은 것 둘 + 곧 올 것. (#489)
+// - 번호 끝자리 4891~4895로 로그인하면 GET /me/azit의 keepsakes가 고정 상태다(쓰던 번호: 닉네임 "털실"과 아이콘). 4891 목록 없음, 4892 곧 올 것만(공개일은 다음 12월 25일 19시), 4893 받은 것만(둘, 근거 답 없음), 4894 받은 것 둘 + 곧 올 것, 4895 목록 넘침(곧 올 것 하나 + 받은 것 아홉). (#489, #543)
 import { http, HttpResponse } from 'msw';
 import { exampleSeasons, type ExampleSeason } from './answers';
 import { lookupKey } from './azit-key';
 import { apiUrl } from './apiUrl';
-import { joinedByCode, mockSeasonRevealAt, participant } from './seasons';
+import { azitSeasonsOf, joinedByCode, mockSeasonRevealAt, participant } from './seasons';
 import { err, OTHERS, state, unauthorized } from './state';
 
 /** 서울 날짜의 해(계약 azits.md "기념품 해") */
@@ -72,7 +72,7 @@ function nextChristmas(): string {
 const upcomingTree = (reveal: string): MyKeepsake => ({ object_type: 'tree', year: seoulYear(reveal), state: 'upcoming', reveal_at: reveal, sole_answer_id: null });
 const receivedTree = (year: number): MyKeepsake => ({ object_type: 'tree', year, state: 'received', reveal_at: null, sole_answer_id: null });
 
-/** 번호 끝자리 4891~4894의 고정 기념품(계약 순서: 곧 올 것 먼저, 받은 것은 해 늦은 순). 그 밖의 번호는 null(예시 시즌으로 계산) */
+/** 번호 끝자리 4891~4895의 고정 기념품(계약 순서: 곧 올 것 먼저, 받은 것은 해 늦은 순). 그 밖의 번호는 null(예시 시즌으로 계산) */
 function fixedKeepsakes(): MyKeepsake[] | null {
 	const tail = state.maskedPhone?.slice(-4);
 	const reveal = nextChristmas();
@@ -81,6 +81,7 @@ function fixedKeepsakes(): MyKeepsake[] | null {
 	if (tail === '4892') return [upcomingTree(reveal)];
 	if (tail === '4893') return [receivedTree(year - 1), receivedTree(year - 2)];
 	if (tail === '4894') return [upcomingTree(reveal), receivedTree(year - 1), receivedTree(year - 2)];
+	if (tail === '4895') return [upcomingTree(reveal), ...Array.from({ length: 9 }, (_, i) => receivedTree(year - 1 - i))];
 	return null;
 }
 
@@ -107,9 +108,10 @@ export const azitHandlers = [
 		if (key === null) return notFound();
 		if (state.nickname !== null && lookupKey(state.nickname) === key) return notFound();
 		const owner = OTHERS.find((a) => lookupKey(a.author_nickname) === key);
+		const mine = azitSeasonsOf((n) => lookupKey(n) === key);
 		const j = joinedByCode('J01N-BBBB');
 		if (!owner || !j) return notFound();
-		const all = [{ title: j.title, reveal_at: j.reveal_at, invite_code: j.invite_code }];
+		const all = mine.map((s) => ({ title: s.title, reveal_at: s.reveal_at, invite_code: s.invite_code }));
 		const page = all.slice(start, start + limit);
 		return HttpResponse.json({
 			nickname: owner.author_nickname,
