@@ -463,6 +463,10 @@ jobs:
           for f in mine visit season-band wide room-height; do
             grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 아지트 주인 말풍선(#552)
+          for f in delete-line hidden mine principles save sheet visit; do
+            grep -q "acceptance/azit-bubble/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 컴퓨터 공개일 달력·시각 목록(#461)
           for f in create manage touch; do
             grep -q "acceptance/date-time-desktop/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -533,6 +537,8 @@ jobs:
           tests/acceptance/madang-delete/flow.e2e.ts
           tests/acceptance/azit-layout
           tests/acceptance/face-change/nickname-same.e2e.ts
+          tests/acceptance/azit-bubble/sheet.e2e.ts
+          tests/acceptance/azit-bubble/save.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:
