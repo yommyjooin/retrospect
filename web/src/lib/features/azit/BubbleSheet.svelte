@@ -2,7 +2,8 @@
   아지트 말풍선 쓰기 시트(#552, flows 11 "쓰기 시트", design/current/azit-bubble-552.md, 문구 azit-bubble-copy.md 1–4·6절). 내 아지트에서만 연다.
   - 칸 = 부르는 쪽이 준 저장된 목록(`initial`). 비었으면 빈 칸 하나(초점). 칸마다 입력·× 지우기(빈 칸에는 없음)·≡ 옮기기(칸이 둘 이상일 때)·12/20.
   - 20자는 정리한 값의 코드 포인트로 센다. 넘기려 하면 입력이 멈춘다(붙여 넣기는 앞 20자). 넘었다는 글을 띄우지 않는다.
-  - 순서: ≡에서 ↑↓ 키로 한 칸, 또는 ≡를 눌러 들고 놓을 칸의 ≡를 누른다(다시 누르면 취소). 끌기는 아직 없다(보고에 적음).
+  - 순서(대표 12-17): ≡를 눌러 끌기(바로 들린다, 시트 밖에서 놓으면 취소), 칸 바깥 여백을 400ms 길게 눌러 들고 끌기(입력칸·단추 위에서는 시작하지 않는다),
+    키보드 ↑↓ 한 칸, 끌지 않는 길: ≡를 눌러 들고 놓을 칸의 ≡를 누른다(다시 누르면 취소). 끌기는 포인터 이벤트만 쓴다(라이브러리 없음).
   - 저장: 빈 칸을 뺀 목록 전체를 한 번에 보낸다. 바뀐 것이 없으면 보내지 않고 닫는다. 닫기·Esc는 묻지 않고 버린다. 고친 글을 기기에 남기지 않는다.
   - 저장 중: 단추 "저장 중", 칸·단추 모두 못 누른다. 오류는 시트 안 한 줄에 쓰고 글은 남는다(자동으로 다시 보내지 않는다).
 -->
@@ -114,6 +115,117 @@
 		}
 	}
 
+	// --- 끌기·길게 누르기(포인터) ---
+	type Drag = { id: number; dy: number; target: number; from: number };
+	let drag = $state<Drag | null>(null);
+	/** 방금 옮긴 칸(금색 테두리가 1초 남는다) */
+	let dropped = $state<number | null>(null);
+	let droppedTimer: ReturnType<typeof setTimeout> | undefined;
+	const rowEls: Record<number, HTMLLIElement | undefined> = {};
+	const LONG_PRESS_MS = 400;
+	const MOVE_SLOP = 8;
+	/** 끌기로 끝난 뒤 따라오는 click을 누르기로 세지 않는다 */
+	let suppressClick = false;
+
+	/** 포인터로 칸 id를 끌기 시작한다. 이 뒤로 window가 움직임·떼기를 듣는다 */
+	function startDrag(id: number, pointerId: number, startY: number, fromGrip: boolean, pending: boolean) {
+		const from = rows.findIndex((r) => r.id === id);
+		const spans = rows.map((r) => {
+			const rect = rowEls[r.id]?.getBoundingClientRect();
+			return { id: r.id, mid: rect ? rect.top + rect.height / 2 : 0 };
+		});
+		const own = spans[from]?.mid ?? 0;
+		/** 끌기로 인정하는 움직임(≡에서 누르기만 한 것은 누르기 길로 남긴다) */
+		let moved = !pending;
+		if (!pending) drag = { id, dy: 0, target: from, from };
+		const onMove = (e: PointerEvent) => {
+			if (e.pointerId !== pointerId) return;
+			const dy = e.clientY - startY;
+			if (!moved) {
+				if (Math.abs(dy) < 4) return;
+				moved = true;
+				lifted = null;
+			}
+			const center = own + dy;
+			const target = spans.filter((x, k) => k !== from && x.mid < center).length;
+			drag = { id, dy, target, from };
+			if (e.cancelable) e.preventDefault();
+		};
+		const finish = (e: PointerEvent, cancel: boolean) => {
+			if (e.pointerId !== pointerId) return;
+			window.removeEventListener('pointermove', onMove);
+			window.removeEventListener('pointerup', onUp);
+			window.removeEventListener('pointercancel', onCancel);
+			const d = drag;
+			drag = null;
+			if (!moved || d === null) return;
+			suppressClick = true;
+			const dialog = rowEls[id]?.closest('[role=dialog]')?.getBoundingClientRect();
+			const inside =
+				dialog !== undefined && e.clientX >= dialog.left && e.clientX <= dialog.right && e.clientY >= dialog.top && e.clientY <= dialog.bottom;
+			if (cancel || !inside || d.target === d.from) return;
+			clearTimeout(droppedTimer);
+			dropped = id;
+			droppedTimer = setTimeout(() => (dropped = null), 1000);
+			void moveTo(id, d.target, fromGrip);
+		};
+		const onUp = (e: PointerEvent) => finish(e, false);
+		const onCancel = (e: PointerEvent) => finish(e, true);
+		window.addEventListener('pointermove', onMove, { passive: false });
+		window.addEventListener('pointerup', onUp);
+		window.addEventListener('pointercancel', onCancel);
+	}
+
+	function onGripDown(id: number, e: PointerEvent) {
+		if (busy || e.button !== 0) return;
+		startDrag(id, e.pointerId, e.clientY, true, true);
+	}
+
+	function onGripClick(id: number) {
+		if (suppressClick) {
+			suppressClick = false;
+			return;
+		}
+		onGrip(id);
+	}
+
+	/** 칸 바깥 여백을 400ms 누르면 들린다. 입력칸·단추 위에서는 시작하지 않는다 */
+	function onRowDown(id: number, e: PointerEvent & { currentTarget: HTMLLIElement }) {
+		if (busy || e.button !== 0 || (e.target instanceof Element && e.target.closest('input, button'))) return;
+		const li = e.currentTarget;
+		const { pointerId, clientX, clientY } = e;
+		const y = clientY;
+		const x = clientX;
+		const cleanup = () => {
+			clearTimeout(timer);
+			window.removeEventListener('pointermove', watch);
+			window.removeEventListener('pointerup', cleanup);
+			window.removeEventListener('pointercancel', cleanup);
+		};
+		const watch = (ev: PointerEvent) => {
+			if (ev.pointerId !== pointerId) return;
+			if (Math.hypot(ev.clientX - x, ev.clientY - y) > MOVE_SLOP) cleanup();
+		};
+		const timer = setTimeout(() => {
+			cleanup();
+			lifted = null;
+			// 들린 채 손가락을 움직여도 화면이 스크롤되지 않게 한다(터치 시작 때 정한 touch-action은 바꿀 수 없어 touchmove를 막는다)
+			const stop = (ev: TouchEvent) => ev.cancelable && ev.preventDefault();
+			li.addEventListener('touchmove', stop, { passive: false });
+			const off = () => {
+				li.removeEventListener('touchmove', stop);
+				window.removeEventListener('pointerup', off);
+				window.removeEventListener('pointercancel', off);
+			};
+			window.addEventListener('pointerup', off);
+			window.addEventListener('pointercancel', off);
+			startDrag(id, pointerId, y, false, false);
+		}, LONG_PRESS_MS);
+		window.addEventListener('pointermove', watch);
+		window.addEventListener('pointerup', cleanup);
+		window.addEventListener('pointercancel', cleanup);
+	}
+
 	function close() {
 		if (!busy) onclose();
 	}
@@ -142,7 +254,17 @@
 	<ul class="rows">
 		{#each rows as row, i (row.id)}
 			{@const len = bubbleLength(row.text)}
-			<li class="row">
+			<li
+				bind:this={rowEls[row.id]}
+				class="row"
+				class:lifting={drag?.id === row.id && drag.dy !== 0}
+				class:slot={drag !== null && drag.id !== row.id}
+				class:above={drag !== null && drag.target < drag.from && drag.target === i && drag.id !== row.id}
+				class:below={drag !== null && drag.target > drag.from && drag.target === i && drag.id !== row.id}
+				class:dropped={dropped === row.id}
+				style:transform={drag?.id === row.id ? `translateY(${drag.dy}px)` : undefined}
+				onpointerdown={(e) => onRowDown(row.id, e)}
+			>
 				<div class="line">
 					<div class="box">
 						<!-- eslint-disable no-restricted-syntax -- 자리표시자는 빈 칸 글이다(문구 2절 "하고 싶은 말", 대표 확인 12-17). 칸 이름은 aria-label이 따로 맡는다 -->
@@ -173,7 +295,8 @@
 							aria-label={lifted === row.id ? m.bubbleLifted(nth(i)) : m.bubbleMove(nth(i))}
 							aria-pressed={lifted === row.id}
 							disabled={busy}
-							onclick={() => onGrip(row.id)}
+							onclick={() => onGripClick(row.id)}
+							onpointerdown={(e) => onGripDown(row.id, e)}
 							onkeydown={(e) => onGripKey(row.id, e)}><span aria-hidden="true">≡</span></button
 						>
 					{/if}
@@ -274,7 +397,47 @@
 		outline-offset: -3px;
 	}
 	/* ≡ : 칸 밖 오른쪽, 48×48 */
+	.row {
+		position: relative;
+		border-radius: var(--r);
+		/* 끄는 동안 줄이 손가락을 따라 움직인다 */
+		-webkit-touch-callout: none;
+	}
+	.row.lifting {
+		z-index: 2;
+		background: var(--paper);
+		box-shadow: 0 8px 0 rgb(20 20 20 / 0.35);
+		outline: 3px solid #f5c842;
+	}
+	.row.slot {
+		background: #fff9e0;
+	}
+	.row.dropped {
+		outline: 3px solid #f5c842;
+	}
+	.row.above::before,
+	.row.below::after {
+		content: '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		height: 4px;
+		border-radius: 2px;
+		background: #f5c842;
+	}
+	.row.above::before {
+		top: -8px;
+	}
+	.row.below::after {
+		bottom: -8px;
+	}
+	@media (prefers-reduced-motion: no-preference) {
+		.row.lifting {
+			rotate: -1.5deg;
+		}
+	}
 	.grip {
+		touch-action: none;
 		flex: none;
 		width: 48px;
 		height: 48px;
