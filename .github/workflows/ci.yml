@@ -499,7 +499,7 @@ jobs:
 
   # WebKit(Safari) 확인(#304). 12/25 사용자 다수가 iPhone이다. 전체 e2e는 chromium만 돌리고,
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.
-  # 파일을 더하면 아래 목록에 한 줄씩 더한다.
+  # 파일을 더하면 아래 목록에 한 줄씩 더한다. web/tests/rules/ci-steps.test.ts의 기대 목록에도 같은 줄을 더한다(#572).
   # macOS 러너에서 돈다. Linux(GTK·WPE) WebKit은 버튼을 누르면 포커스를 옮겨 #304를 재현하지 못한다(버림 PR #413: ubuntu 96 passed, macOS 13 failed).
   # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
   # 샤드로 나누지 않는다. macOS 러너를 여러 개 받아야 하고, 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714, 50062122890).
