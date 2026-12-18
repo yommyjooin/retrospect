@@ -91,14 +91,14 @@ __all__ = [
 
 SEOUL = ZoneInfo("Asia/Seoul")
 
-# 계약 "`GET /me/azit`": 응답 키는 정확히 이것뿐이다.
-MY_AZIT_KEYS = frozenset({"nickname", "icon", "keepsakes"})
+# 계약 "`GET /me/azit`": 응답 키는 정확히 이것뿐이다(`bubbles`는 #552).
+MY_AZIT_KEYS = frozenset({"nickname", "icon", "keepsakes", "bubbles"})
 # 계약 "`MyKeepsake`": 키는 정확히 이것뿐이다.
 MY_KEEPSAKE_KEYS = frozenset({"object_type", "year", "state", "reveal_at", "sole_answer_id"})
 # 계약 "`Keepsake` (남의 아지트)": 키는 정확히 이것뿐이다.
 KEEPSAKE_KEYS = frozenset({"object_type", "year", "state", "reveal_at"})
-# 계약 "`GET /azits/{nickname}`" 성공: 응답 키는 정확히 이것뿐이다.
-AZIT_KEYS = frozenset({"nickname", "icon", "keepsakes", "seasons", "next_cursor"})
+# 계약 "`GET /azits/{nickname}`" 성공: 응답 키는 정확히 이것뿐이다(`bubbles`는 #552).
+AZIT_KEYS = frozenset({"nickname", "icon", "keepsakes", "seasons", "next_cursor", "bubbles"})
 # 계약 "`JointSeason`": 키는 정확히 이것뿐이다.
 JOINT_SEASON_KEYS = frozenset({"title", "reveal_at", "invite_code"})
 
@@ -450,8 +450,11 @@ def my_azit(
 def assert_my_azit_body(body: object) -> dict[str, Any]:
     assert isinstance(body, dict), body
     assert set(body) == MY_AZIT_KEYS, sorted(body)
+    assert isinstance(body["bubbles"], list), body
+    assert all(isinstance(b, str) for b in body["bubbles"]), body
     if body["nickname"] is None:
         assert body["icon"] is None, body
+        assert body["bubbles"] == [], body
     else:
         assert isinstance(body["nickname"], str), body
         assert_icon(body["icon"])
@@ -500,6 +503,8 @@ def assert_azit_body(body: object, *, limit: int = 50) -> dict[str, Any]:
     assert set(body) == AZIT_KEYS, sorted(body)
     assert isinstance(body["nickname"], str), body
     assert_icon(body["icon"])
+    assert isinstance(body["bubbles"], list), body
+    assert all(isinstance(b, str) for b in body["bubbles"]), body
     assert isinstance(body["keepsakes"], list), body
     for k in body["keepsakes"]:
         assert isinstance(k, dict) and set(k) == KEEPSAKE_KEYS, k
@@ -538,7 +543,8 @@ def azit_all(
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """`next_cursor`를 따라 끝까지. (모든 페이지의 seasons, 첫 페이지 본문)을 돌려준다.
 
-    페이지마다 `keepsakes`·`nickname`·`icon`이 같은지(페이지와 상관없이 전부) 확인한다.
+    페이지마다 `keepsakes`·`nickname`·`icon`·`bubbles`(#552)가 같은지(페이지와 상관없이 전부)
+    확인한다.
     """
     out: list[dict[str, Any]] = []
     first: dict[str, Any] | None = None
@@ -548,7 +554,7 @@ def azit_all(
         if first is None:
             first = body
         else:
-            for key in ("nickname", "icon", "keepsakes"):
+            for key in ("nickname", "icon", "keepsakes", "bubbles"):
                 assert body[key] == first[key], (key, body[key], first[key])
         out.extend(body["seasons"])
         cursor = body["next_cursor"]

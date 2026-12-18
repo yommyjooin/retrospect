@@ -458,3 +458,20 @@
   - 가져올 점: 일기 한 편이 카드 한 장. 눌러서 전체 화면으로 읽는다.
   - 피할 점: 날짜로 찾기 어려운 긴 피드(리뷰의 불만). 제안 문구로 쓰기를 재촉하는 것.
 - 질감·색: a4 그대로(줄 노트, 구멍, 붉은 줄은 `diary-1216` 값). 남의 그림 파일은 넣지 않았다.
+
+---
+
+# 12-18 시즌 안 화면 머리 (#567, designer)
+
+`design/current/azit-season-head-567.md`에 쓴다. 웹 검색 요약이라 원문 확인이 덜 된 것은 그렇게 적는다.
+
+- **Apple HIG 내비게이션 바** (같은 구조: 화면 머리와 제목) — https://developer.apple.com/design/human-interface-guidelines/navigation-bars (검색 요약, 원문 미확인)
+  - 가져올 점: 큰 제목은 스크롤하면 작은 제목으로 바뀌고 맨 위로 오면 다시 커진다. 사람이 어디에 있는지 계속 알려 준다. 큰 제목 머리는 경계선을 숨겨 제목과 내용을 한 덩어리로 느끼게 한다.
+  - 피할 점: 접힘 때 길게 움직이는 연출(우리는 움직임 없이 제목이 나타나기만 한다).
+- **Android Large·Medium top app bar** (같은 화면 종류: 접히는 큰 머리) — https://developer.android.com/reference/kotlin/androidx/compose/material3/MediumTopAppBar.composable , https://developer.android.com/develop/ui/compose/quick-guides/content/display-app-bar (검색 요약)
+  - 가져올 점: 제목이 아이콘 줄 아래 놓이는 큰 머리가 처음 상태이고, 스크롤하면 작은 머리로 줄어든다. ← 같은 동작 줄이 제목 줄과 나뉘어 있다.
+  - 피할 점: 위로 살짝 올릴 때마다 머리가 다시 나타나는 동작(enter always). 우리는 ← 줄만 늘 고정이다.
+- **Animal Crossing Happy Home Network** (같은 구조: 남의 방을 보러 가는 곳, 12-17 항목과 같은 출처) — https://nookipedia.com/wiki/Happy_Home_Network
+  - 가져올 점: 남의 방은 주인과 방이 먼저 나오고 둘러보는 일이 가볍다. 우리는 시즌 안에서 주인 줄(얼굴 + 이름)을 제목 바로 아래에 둔다.
+  - 피할 점: 인기 순위·따르기 수(우리는 개수·랭킹을 만들지 않는다).
+- 질감·색: 2차 시안과 같은 a4 토큰·기념품 그림. 남의 그림 파일은 넣지 않았다.

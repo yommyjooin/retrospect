@@ -31,7 +31,6 @@ import {
 	backArrow,
 	buttonOrLink,
 	decodedPath,
-	headerText,
 	isClipped,
 	openSeason,
 	visibleText,
@@ -164,10 +163,30 @@ test.describe('long answers (다이어리와 같게)', () => {
 });
 
 test.describe('head and empty', () => {
+	// #567 안 3(12-18 대표): 주인 닉네임은 머리 줄이 아니라 띠의 주인 줄에 있다(시즌 이름 <h1> 아래, 첫 답 위)
 	test('season_page_head_shows_the_owner_nickname_and_a_back_control', async ({ page }) => {
 		await openSeason(page);
 		await expect(answerOf(page, QA)).toBeVisible();
-		expect(await headerText(page)).toContain(O);
+		await page.evaluate(() => window.scrollTo(0, 0));
+		const h1 = await page.getByRole('heading', { level: 1 }).boundingBox();
+		const first = await page.getByRole('article').first().boundingBox();
+		expect(h1, '띠의 시즌 이름').not.toBeNull();
+		expect(first, '첫 답').not.toBeNull();
+		const ownerLine = await page.evaluate(
+			({ name, top, bottom }) => {
+				const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+				for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+					if (!(n.textContent ?? '').includes(name)) continue;
+					const r = document.createRange();
+					r.selectNodeContents(n);
+					const b = r.getBoundingClientRect();
+					if (b.height > 0 && b.top >= top - 1 && b.bottom <= bottom + 1) return true;
+				}
+				return false;
+			},
+			{ name: O, top: (h1?.y ?? 0) + (h1?.height ?? 0), bottom: first?.y ?? 0 }
+		);
+		expect(ownerLine, '시즌 이름 아래·첫 답 위에 주인 닉네임').toBe(true);
 		await expect(await backArrow(page)).toBeVisible();
 	});
 
@@ -186,7 +205,8 @@ test.describe('head and empty', () => {
 		await openSeason(page, SEASON_OWNER, CODE_XMAS);
 		await expect(page.getByText(SEASON_EMPTY).first()).toBeVisible();
 		const text = await visibleText(page);
-		expect(text).not.toMatch(/\d+\s*(개|명)/);
-		expect(text).not.toMatch(/답\s*\d+/);
+		// 줄을 넘어 맞추지 않는다(띠의 주인 줄 "가람의 답" 다음 줄이 공개일 "12월 25일…"이다, #567 안 3)
+		expect(text).not.toMatch(/\d+[ \t\u00a0]*(개|명)/);
+		expect(text).not.toMatch(/답[ \t\u00a0]*\d+/);
 	});
 });

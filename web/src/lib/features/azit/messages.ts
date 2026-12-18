@@ -4,8 +4,16 @@ export const messages = {
 	roomTitle: (nickname: string) => `${nickname}의 아지트`,
 	/** 방 그림 대체 글 */
 	roomArt: (nickname: string) => `${nickname}의 아지트 방`,
+	/** 머리 제목에서 닉네임 뒤 글자(닉네임은 따로 한 글 조각으로 그린다) */
+	roomTitleSuffix: '의 아지트',
 	/** 방 아래 목록 제목 */
 	jointSeasons: '함께한 시즌',
+	/** 시즌 카드의 누르는 글(#543). 카드 읽는 이름은 "{시즌 이름}, {공개일 줄}. {닉네임}의 답 보기" */
+	viewAnswers: (owner: string) => `${owner}의 답 보기`,
+	/** 시즌 안 화면 ← 줄 오른쪽 링크(#567, 마당 `/i/{코드}`) */
+	viewYard: '마당 보기',
+	/** 시즌 안 화면 주인 줄(#567) */
+	ownerAnswers: (owner: string) => `${owner}의 답`,
 	/** 시즌 줄의 공개일 한 줄(날 글자는 ui/day.ts, 다이어리 시즌 줄과 같은 말) */
 	revealDone: (day: string) => `${day}에 열렸어요`,
 	/** 방문 불가: 이유를 말하지 않는다. 버튼은 이전 화면으로 */
@@ -34,6 +42,8 @@ export const messages = {
 	// ----- 내 아지트 탭 `/azit`(#489, 문구 docs/content/azit-tab-copy.md) -----
 	/** 목록 없음 말풍선(2절) */
 	bubble: '시즌에 답을 남기면 기념품이 도착해요',
+	/** 내 아지트 목록 칸 머리(#543). 목록 영역 접근 이름도 이 글자 */
+	keepsakesLabel: '기념품',
 	/** 방 아래 두 버튼(3절, 시즌 탭과 같은 글자) */
 	enterByCode: '초대 코드로 들어가기',
 	newSeason: '새 시즌 만들기',

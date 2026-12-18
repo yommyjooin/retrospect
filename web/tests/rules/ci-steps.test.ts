@@ -91,9 +91,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 남의 아지트(#501) 다섯 파일 + '/' 든 닉네임(#512)
 		const azitVisit = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-visit\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitVisit?.[1]?.split(' ').sort()).toEqual(['entry', 'principles', 'room', 'season', 'slash-nickname', 'states']);
-		// 남의 아지트 시즌 안 한마디(#511) 여섯 파일
+		// 남의 아지트 시즌 안 한마디(#511) 여섯 파일 + 요청 결과(#546 #545) 두 파일
 		const azitHanmadi = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-hanmadi\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(azitHanmadi?.[1]?.split(' ').sort()).toEqual(['access', 'failure', 'parity', 'principles', 'view', 'write']);
+		expect(azitHanmadi?.[1]?.split(' ').sort()).toEqual(['access', 'failure', 'parity', 'parity-results', 'principles', 'request-results', 'view', 'write']);
 		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일
 		const azitTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-tab\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'tabs']);
@@ -133,9 +133,12 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 더보기 닉네임 줄 내 사람 아이콘(#465) 한 파일
 		const moreIcon = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/more-icon\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(moreIcon?.[1]?.split(' ').sort()).toEqual(['icon']);
-		// 더보기 프로필과 프로필 수정(#487) 다섯 파일
+		// 더보기 프로필과 프로필 수정(#487) 다섯 파일 + 닉네임 정리 비교(#551)
 		const faceChange = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/face-change\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
-		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'nickname', 'profile', 'screen']);
+		expect(faceChange?.[1]?.split(' ').sort()).toEqual(['branches', 'everywhere', 'nickname', 'nickname-same', 'profile', 'screen']);
+		// 아지트 배치 (가) 2차·시즌 안 머리·방 높이 규칙(#543 #567) 다섯 파일
+		const azitLayout = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-layout\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(azitLayout?.[1]?.split(' ').sort()).toEqual(['mine', 'room-height', 'season-band', 'visit', 'wide']);
 		// 컴퓨터 공개일 달력·시각 목록(#461) 세 파일
 		const dateTime = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/date-time-desktop\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(dateTime?.[1]?.split(' ').sort()).toEqual(['create', 'manage', 'touch']);
@@ -161,6 +164,16 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		for (const p of paths) {
 			expect(existsSync(new URL(`../../${p}`, import.meta.url)), `${p}가 없다`).toBe(true);
 		}
+	});
+
+	it('web-e2e-webkit 작업이 macOS 러너 하나에서 워커 3개로 돈다(#566)', () => {
+		// Playwright 기본 워커는 코어의 절반이다. macOS 러너(vCPU 3개)에서는 1개라 786개 테스트가 18분 걸렸다.
+		// 샤드로 나누면 macOS 러너를 여러 개 받아야 한다. 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714).
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/runs-on: macos-latest\n/);
+		expect(wk).not.toMatch(/strategy:|matrix:|--shard/);
+		expect(wk).toMatch(/npx playwright test --project=webkit-390 --workers=3 --fully-parallel\n/);
+		expect(wk).not.toMatch(/continue-on-error/);
 	});
 
 	it('web-e2e-webkit 작업이 닫힌 시즌·다이어리 폴더 전체를 돌린다(#439)', () => {

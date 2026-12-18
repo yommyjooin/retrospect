@@ -48,6 +48,7 @@
 	import SwapGlyph from './SwapGlyph.svelte';
 	import { setMoreHandoff } from './handoff';
 	import { changeNickname, suggestNicknames } from './nickname';
+	import { cleanNickname } from './nickname-clean';
 	import { loadEditProfile } from './profile';
 	import { profileMessages as m } from './profile-messages';
 
@@ -105,8 +106,8 @@
 	let suggestions = $state<string[]>([]);
 	/** 겹침 뒤 제안을 받는 중 */
 	let suggesting = $state(false);
-	/** 닉네임 칸이 지금 닉네임과 같다(앞뒤 공백은 서버 정리와 같게 뺀다) */
-	const sameAsCurrent = $derived(text.trim() === nickname);
+	/** 닉네임 칸이 지금 닉네임과 같다(서버 clean_nickname과 같은 정리로 비교한다. trim() 쓰지 않음, #551) */
+	const sameAsCurrent = $derived(cleanNickname(text) === nickname);
 
 	// --- 확인 시트·보내기 ---
 	let sending = $state(false);

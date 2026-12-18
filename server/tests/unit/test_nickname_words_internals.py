@@ -156,3 +156,38 @@ def test_every_modifier_noun_pair_is_a_valid_unblocked_name() -> None:
         for n in nouns:
             pair = f"{m} {n}"
             assert nicknames.parse_nickname(pair) == pair, pair
+
+
+@pytest.mark.parametrize(
+    ("raw", "problem"),
+    [
+        ("안녕", False),
+        ("  안녕  ", False),
+        ("나", False),  # 사칭 낱말은 말풍선에서 쓰지 않는다
+        ("관리자님 고마워요", False),
+        ("Retrospect 좋아요", False),
+        ("시발", True),
+        ("시 발", True),  # 띄어쓰기는 비교 키에서 빠진다
+        ("시발점", False),
+        ("rape", True),
+        ("grape", False),
+        ("", True),
+        ("   ", True),
+        ("a" * 20, False),
+        ("a" * 21, True),
+        ("안녕\n하세요", True),
+        ("\ud800", True),  # 짝 없는 서로게이트
+    ],
+)
+def test_bubble_problem_is_the_nickname_format_and_profanity_rules_only(
+    raw: str, problem: bool
+) -> None:
+    assert nicknames.bubble_problem(raw) is problem
+
+
+def test_bubble_problem_and_nickname_blocking_share_one_profanity_function() -> None:
+    words = nicknames._words()
+    for word in words.profanity:
+        assert nicknames._profanity_hit(word, words)
+        assert nicknames._is_blocked(word, words)
+        assert nicknames.bubble_problem(word)
