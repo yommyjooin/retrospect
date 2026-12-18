@@ -95,6 +95,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
     # #76 3덩어리: `answer_locked`(409)가 없어졌다.
     ("/me/diary", "get"): {"200", "400", "401", "503"},
     ("/me/azit", "get"): {"200", "401", "503"},
+    ("/me/azit/bubbles", "put"): {"200", "400", "401", "403", "409", "503"},
     ("/azits/{nickname}", "get"): {"200", "400", "401", "404", "503"},
     ("/answers/{answer_id}", "patch"): {"200", "400", "401", "403", "404", "409", "503"},
     ("/answers/{answer_id}", "delete"): {"204", "401", "403", "404", "409", "503"},
@@ -118,6 +119,7 @@ EXPECTED: dict[tuple[str, str], set[str]] = {
 # 요청 본문을 문서에 적은 엔드포인트와 그 속성.
 REQUEST_BODIES: dict[tuple[str, str], set[str]] = {
     ("/auth/otp/request", "post"): {"phone"},
+    ("/me/azit/bubbles", "put"): {"bubbles"},
     ("/auth/otp/verify", "post"): {"phone", "code"},
     ("/seasons", "post"): {
         "title",
