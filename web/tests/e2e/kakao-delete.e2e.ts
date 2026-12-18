@@ -136,10 +136,15 @@ test.describe('계정 삭제: 카카오 계정', () => {
 	});
 
 	test('보내기 전부터 세션이 없음(401): 웹 첫 주소, 끝 토스트 없음', async ({ page }) => {
+		// 미리 보기를 연 뒤, 카카오로 가기 전에 세션이 끝났다(30일, 다른 탭 로그아웃, 다른 기기에서 삭제).
+		// 실제 서버에서 세션이 없으면 삭제 요청만이 아니라 GET /auth/me도 401이다(auth.md "웹 세션", accounts-delete.md 인증 순서).
+		// 그래서 삭제 요청만 401로 답하지 않고 세션 자체를 없앤다(#579). POST /auth/kakao/start는 세션을 보지 않는다.
 		const api = await openKakaoPreview(page, { code: 'c-1', state: STATE }, () => ({
 			status: 401,
-			body: { error: 'unauthorized' }
+			body: { error: 'unauthorized' },
+			headers: { 'www-authenticate': 'Bearer' }
 		}));
+		api.loggedIn = false;
 		await kakaoConfirm(page).click();
 		await expect.poll(() => new URL(page.url()).pathname).toBe('/');
 		// 처음 온 사람의 `/`: 웹 첫 주소 화면(코드 칸이 아니라 로그인 버튼, flows 1-C)
