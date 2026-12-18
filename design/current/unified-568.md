@@ -75,7 +75,7 @@ U1 쪼개기(PM 판단용): ① 머리(G2) ② `AnswerListCard` + 두 화면 교
 
 토큰: 새 토큰 없음. 띠 `.hu`(G2 값), 카드 `.lc`(2px 먹, `--r`, 안쪽 12 16), 날짜 `--t-meta-strong`, 질문 `--t-title`, 본문 `--t-body`, 한 장 본문 `--t-read` 줄 노트(32px 줄 `#DDD5BF`), 미리보기 면 `--paper2` 모서리 8, 링크 "한마디 보기 ›"는 `--t-button-s` `--link` 48, 둥근 버튼 52(`AnswerFlip`의 `.rbtn`).
 
-접근성: 카드는 `article`, 질문 줄이 링크 하나(늘린 영역), 읽는 이름은 "11월 20일에 남긴 답. 질문. 한마디 보기". "더 읽기"는 `aria-expanded`. 한 장 열면 포커스를 한 장 제목으로, ←로 닫으면 연 카드로. 한 장은 `role="dialog"` 가 아니라 `AnswerFlip` 그대로(`aria-modal`).
+접근성: 카드는 `article`, 질문 줄이 링크 하나(늘린 영역), 읽는 이름은 "11월 20일에 남긴 답. 질문. 한마디 보기". "더 읽기"는 `aria-expanded`. 한 장 열면 포커스를 한 장 제목으로, ←로 닫으면 연 카드로. 한 장은 `AnswerFlip` 그대로(`role="dialog"`, `aria-modal`).
 
 ## 바뀌는 명세 문장 (planner 몫, 고른 뒤)
 
