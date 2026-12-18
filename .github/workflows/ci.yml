@@ -411,6 +411,10 @@ jobs:
           for f in view write failure access parity principles request-results parity-results; do
             grep -q "acceptance/azit-hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
+          # 시즌 안 화면 공통: 목록 카드·한 장 화면(#568)
+          for f in list-card one-page loading failure diary draft wide; do
+            grep -q "acceptance/season-view/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
+          done
           # 한마디(#481)
           for f in write mine failure visibility request-results; do
             grep -q "acceptance/hanmadi/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
@@ -547,6 +551,7 @@ jobs:
           tests/acceptance/madang-delete/flow.e2e.ts
           tests/acceptance/azit-layout
           tests/acceptance/face-change/nickname-same.e2e.ts
+          tests/acceptance/season-view/one-page.e2e.ts
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:
