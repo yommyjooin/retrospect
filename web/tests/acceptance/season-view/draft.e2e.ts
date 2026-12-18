@@ -3,13 +3,17 @@
 // (답 id마다 화면 메모리, 기기 저장소에 두지 않음, 넘김·돌아옴·닫았다 다시 엶·다른 답을 엶, 보내기 성공은 그 답만 비움,
 // 실패·거절은 남김, 시즌 안 화면을 떠나면·새로 고치면 모두 버림).
 import { expect, test, type Page } from "@playwright/test";
-import { POST_COMMENT, type Opened, type ScreenId } from "./fake";
+import { backArrow } from "../azit-visit/helpers";
+import { watchArrivals } from "../hanmadi/request-results";
+import { AZIT_TITLE, POST_COMMENT, type Opened, type ScreenId } from "./fake";
 import {
   WROTE_TOAST,
   answers,
   card,
+  escapeRe,
   expectShown,
   nextButton,
+  onePage,
   openCard,
   openList,
   pageBack,
@@ -98,18 +102,27 @@ for (const screen of SCREENS) {
       await expect(pageInput(page, o)).toHaveValue(DRAFT_A);
     });
 
-    test("a_failed_send_keeps_the_draft_after_flipping_away_and_back", async ({
+    test("a_send_refused_with_5xx_or_429_keeps_the_draft_after_flipping_away_and_back", async ({
       page,
     }) => {
       const o = await openList(page, screen, { answers: answers(2) });
-      o.comments.on(POST_COMMENT, () => ({
-        status: 503,
-        body: { error: "service_unavailable" },
-      }));
+      // 첫 보내기는 503, 둘째는 429(Retry-After 37)
+      o.comments.on(POST_COMMENT, () =>
+        o.comments.callsTo(POST_COMMENT).length <= 1
+          ? { status: 503, body: { error: "service_unavailable" } }
+          : {
+              status: 429,
+              body: { error: "too_many_requests" },
+              headers: { "retry-after": "37" },
+            },
+      );
       await openCard(page, o.questions[0] ?? "");
       await pageInput(page, o).fill(DRAFT_A);
       await pageSend(page).click();
       await expect.poll(() => o.comments.callsTo(POST_COMMENT).length).toBe(1);
+      await expect(pageInput(page, o)).toHaveValue(DRAFT_A);
+      await pageSend(page).click();
+      await expect.poll(() => o.comments.callsTo(POST_COMMENT).length).toBe(2);
       await expect(pageInput(page, o)).toHaveValue(DRAFT_A);
       await nextButton(page).click();
       await showAt(page, o, 1);
@@ -140,21 +153,65 @@ for (const screen of SCREENS) {
       await expect(pageInput(page, o)).toHaveValue("");
     });
 
-    test("leaving_the_season_page_and_coming_back_drops_all_drafts", async ({
+    test("leaving_by_the_head_arrow_and_coming_back_drops_drafts_without_any_confirm", async ({
       page,
     }) => {
       const o = await openList(page, screen, {
         answers: answers(2),
         viaParent: true,
       });
+      let confirms = 0;
+      page.on("dialog", (d) => {
+        confirms += 1;
+        void d.dismiss();
+      });
       await openCard(page, o.questions[0] ?? "");
       await pageInput(page, o).fill(DRAFT_A);
       await pageBack(page).click();
-      await page.goBack();
+      await expect(onePage(page)).toHaveCount(0);
+      // 시즌 안 화면 머리의 ←로 떠난다. 확인 창(앱의 dialog·브라우저 confirm)이 없다
+      await (await backArrow(page)).click();
       await expect
         .poll(() => decodeURIComponent(new URL(page.url()).pathname))
         .toBe(decodeURIComponent(o.parentPath));
-      await page.goForward();
+      await expect(
+        page.getByRole("dialog").filter({ visible: true }),
+      ).toHaveCount(0);
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
+      expect(confirms, "떠날 때 확인 창이 없다").toBe(0);
+      // 앱 안 길(방 화면의 시즌 줄 / 책장의 표지)로 다시 온다
+      const title = screen === "azit" ? AZIT_TITLE : o.pageHead;
+      await page
+        .getByRole("link", { name: new RegExp(escapeRe(title)) })
+        .first()
+        .click();
+      await expect(card(page, o.questions[0] ?? "")).toBeVisible();
+      await openCard(page, o.questions[0] ?? "");
+      await expect(pageInput(page, o)).toHaveValue("");
+    });
+
+    test("after_a_401_and_logging_in_again_the_same_answer_has_an_empty_input", async ({
+      page,
+    }) => {
+      const o = await openList(page, screen, {
+        answers: answers(2),
+        noGoto: true,
+      });
+      const setLoggedIn = (v: boolean) => {
+        if (o.azit) o.azit.loggedIn = v;
+        if (o.diary) o.diary.loggedIn = v;
+      };
+      const arrivals = await watchArrivals(page);
+      await page.goto(o.path);
+      await expect(card(page, o.questions[0] ?? "")).toBeVisible();
+      await openCard(page, o.questions[0] ?? "");
+      await pageInput(page, o).fill(DRAFT_A);
+      setLoggedIn(false);
+      await pageSend(page).click();
+      await expect.poll(() => arrivals(), { timeout: 8_000 }).toBe(1);
+      expect(await storedText(page)).not.toContain(DRAFT_A);
+      setLoggedIn(true);
+      await page.goto(o.path);
       await expect(card(page, o.questions[0] ?? "")).toBeVisible();
       await openCard(page, o.questions[0] ?? "");
       await expect(pageInput(page, o)).toHaveValue("");
