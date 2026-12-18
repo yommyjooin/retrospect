@@ -30,3 +30,20 @@
   - 12-22 판단: 늦으면 `AZIT_BUBBLE_ENABLED = false`로 낸다.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/azit/BubbleSheet.svelte`, `web/tests/acceptance/azit-bubble/README.md`. 숨김 판으로 기존 테스트 돌리기: `npx playwright test -c tests/acceptance/azit-bubble/hidden.config.ts tests/acceptance/azit-tab tests/acceptance/azit-visit tests/acceptance/azit-layout --project=chromium-390`.
+
+## QA (qa-reviewer, 12-19, 6d8139d)
+
+- 판정: 반려 1건(머지 뒤 CI). 화면·모의 API·테스트는 통과.
+  - 막는 것: origin/main 05ccd44(#577 #572)의 `web/tests/rules/ci-steps.test.ts`가 WebKit 경로 목록을 정확히 비교한다. 이 브랜치(3a0fe5b)가 `azit-bubble/save.e2e.ts`·`sheet.e2e.ts`를 WebKit job에 더해, main과 합친 트리에서 그 테스트가 실패한다(`expected [22] to deeply equal [20]`). 고칠 것(PM): main으로 rebase하고 ci-steps의 WebKit 기대 목록에 두 파일을 더한다. 그 뒤 `npx vitest run tests/rules/ci-steps.test.ts`만 다시 본다.
+- 검사: lint 0, `npm run check` 0 오류, vitest 88파일 1034 통과, Playwright(azit-bubble·azit-tab·azit-visit·azit-layout·azit-hanmadi·account-delete·madang-delete × chromium-390·360·webkit-390) 1900 통과 56 건너뜀, 숨김 판 설정(`hidden.config.ts`, chromium-390) 277 통과. `AZIT_BUBBLE_ENABLED=false`로 바꾼 빌드: check·lint 0, azit-tab·azit-visit·azit-layout·account-delete·hidden 통과, delete-line 4개만 실패(보통 판 테스트라 예상대로).
+- 인수 테스트: 구현 커밋 4개는 `web/tests/acceptance/`를 건드리지 않았다. 9049696(`bubbles: []`)·ba02704(앞 줄 "내가 남긴 답", 쓰기 안내 단추 하나 예외)는 명세와 맞고 단언을 약하게 하지 않는다(쓰기 안내가 있는지는 mine.e2e가 본다).
+- 모의 API·계약·서버: 키 모양, 검사 순서(401 → 409 → invalid_body → invalid_bubble → 200), 오류 코드가 같다.
+- 수동 뮤테이션 6개: 5개 잡힘(남의 방 고치기 단추, 움직임 줄이기 무시, 숨김 키 무시, UTF-16 셈, 저장 순서 뒤집기). 살아남음 1개: 시트가 열린 동안 멈추지 않음(시트가 방을 가려 보이지 않고, 닫으면 첫 글로 돌아가는 것은 잡힘).
+- ≡ 끌기·길게 누르기(chromium 직접 확인): ≡ 끌기, ≡ 두 번 누르기, 같은 ≡ 다시 누르기(취소), 시트 밖에서 놓기(취소), 마우스·터치 길게 누르기가 모두 된다. 빠르게 밀면 시트가 스크롤된다(칸 위·12/20 줄 위). 길게 눌러 끄는 동안에는 스크롤되지 않는다. WebKit은 다른 작업 폴더의 Playwright와 겹쳐 시간 초과라 확인하지 못했다.
+- 권고(막지 않음):
+  - 모의 `deleteAccount`와 다른 번호 로그인이 `state.bubbles`를 비우지 않는다(`web/src/mocks/account.ts`, `auth.ts`). 지운 계정의 말풍선이 데모에서 다시 보인다.
+  - 12-22에 숨김 판으로 내면 보통 판 인수 테스트(mine·visit·sheet·save·principles·delete-line)가 CI에서 실패한다. 스위치를 바꿀 때 함께 할 일을 정해 둔다.
+  - 길게 누르기 자리는 12/20 줄(높이 약 18px)뿐이다. 터치가 위쪽에 닿으면 입력칸으로 간다. 실기기에서 확인한다.
+  - 20자에서 칸 가운데에 쓰면 그 글자가 들어가고 끝 글자가 빠진다(`fitBubble`). 커서도 끝으로 간다.
+  - 연필 배지가 한 줄 말풍선의 끝 글자에 조금 겹친다(390·1280). 색 `#fff3c2`·`#f5c842`·`#fff9e0`을 토큰 대신 그대로 쓴다.
+- features.json `azit-bubble`: 여섯 단계가 테스트로 덮인다. rebase 뒤 CI가 통과하면 `passes: true`를 권고한다.
