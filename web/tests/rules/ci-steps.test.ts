@@ -166,6 +166,16 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		}
 	});
 
+	it('web-e2e-webkit 작업이 macOS 러너 하나에서 워커 3개로 돈다(#566)', () => {
+		// Playwright 기본 워커는 코어의 절반이다. macOS 러너(vCPU 3개)에서는 1개라 786개 테스트가 18분 걸렸다.
+		// 샤드로 나누면 macOS 러너를 여러 개 받아야 한다. 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714).
+		const wk = job('web-e2e-webkit');
+		expect(wk).toMatch(/runs-on: macos-latest\n/);
+		expect(wk).not.toMatch(/strategy:|matrix:|--shard/);
+		expect(wk).toMatch(/npx playwright test --project=webkit-390 --workers=3 --fully-parallel\n/);
+		expect(wk).not.toMatch(/continue-on-error/);
+	});
+
 	it('web-e2e-webkit 작업이 닫힌 시즌·다이어리 폴더 전체를 돌린다(#439)', () => {
 		// WebKit에서만 읽기 전용 입력칸 Backspace가 뒤로 가기가 되고, Tab이 버튼을 건너뛴다. chromium 전체 e2e로는 잡히지 않는다
 		const wk = job('web-e2e-webkit');

@@ -9,6 +9,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import (
+    ARRAY,
     BigInteger,
     Boolean,
     CheckConstraint,
@@ -102,6 +103,19 @@ def _created_at() -> Mapped[datetime]:
     )
 
 
+# 마이그레이션 0021의 CHECK 식과 같은 글자다. alembic check는 CHECK 식을 비교하지 않으니
+# 눈으로 맞춘다.
+_BUBBLES_SHAPE_SQL = """CASE
+  WHEN cardinality(azit_bubbles) = 0 THEN true
+  WHEN array_ndims(azit_bubbles) = 1 AND array_lower(azit_bubbles, 1) = 1
+       AND cardinality(azit_bubbles) <= 3 THEN
+    (char_length(azit_bubbles[1]) BETWEEN 1 AND 20) IS TRUE
+    AND (cardinality(azit_bubbles) < 2 OR char_length(azit_bubbles[2]) BETWEEN 1 AND 20) IS TRUE
+    AND (cardinality(azit_bubbles) < 3 OR char_length(azit_bubbles[3]) BETWEEN 1 AND 20) IS TRUE
+  ELSE false
+END"""
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
@@ -126,6 +140,9 @@ class User(Base):
         # 변경권(0018, #487)은 0장 아래로 내려가지 않는다.
         CheckConstraint("icon_change_tickets >= 0", name="icon_change_tickets_nonneg"),
         CheckConstraint("nickname_change_tickets >= 0", name="nickname_change_tickets_nonneg"),
+        # 아지트 말풍선(0021, #552): 1차원 배열, 3개 이하, 각 글 길이 1-20.
+        # NULL 원소는 `IS TRUE`로 거절한다.
+        CheckConstraint(_BUBBLES_SHAPE_SQL, name="azit_bubbles_shape"),
     )
 
     id: Mapped[uuid.UUID] = _id()
@@ -165,6 +182,12 @@ class User(Base):
     # DB 기본값은 마이그레이션 0018의 `DEFAULT 1`과 같은 글자다.
     icon_change_tickets: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default=text("1")
+    )
+    # 아지트 말풍선 목록(#552, contracts/azits.md). 순서가 있고 정리한 값이다.
+    # 상한 3(N)은 CHECK도 담는다.
+    # DB 기본값은 마이그레이션 0021의 `DEFAULT '{}'::text[]`와 같은 글자다.
+    azit_bubbles: Mapped[list[str]] = mapped_column(
+        ARRAY(Text), nullable=False, server_default=text("'{}'::text[]")
     )
 
 

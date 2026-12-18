@@ -488,6 +488,8 @@ jobs:
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.
   # 파일을 더하면 아래 목록에 한 줄씩 더한다.
   # macOS 러너에서 돈다. Linux(GTK·WPE) WebKit은 버튼을 누르면 포커스를 옮겨 #304를 재현하지 못한다(버림 PR #413: ubuntu 96 passed, macOS 13 failed).
+  # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
+  # 샤드로 나누지 않는다. macOS 러너를 여러 개 받아야 하고, 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714, 50062122890).
   web-e2e-webkit:
     name: web e2e (WebKit 390)
     needs: changes
@@ -510,7 +512,7 @@ jobs:
         run: npx playwright install webkit
       - name: playwright (webkit-390)
         run: >-
-          npx playwright test --project=webkit-390
+          npx playwright test --project=webkit-390 --workers=3 --fully-parallel
           tests/acceptance/ui/sheet.e2e.ts
           tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts
           tests/acceptance/visible.e2e.ts
