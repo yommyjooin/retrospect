@@ -1,7 +1,7 @@
 """아지트 말풍선(#552) 인수 테스트 도우미.
 
-계약: `docs/architecture/contracts/azits.md` "아지트 말풍선 (#552)". 구현을 보지 않고 계약 문장만으로
-기대값을 계산한다.
+계약: `docs/architecture/contracts/azits.md` "아지트 말풍선 (#552)". 구현을 보지 않고 계약
+문장만으로 기대값을 계산한다.
 
 - 상한 N은 이 모듈의 `BUBBLE_CAP` 하나에만 둔다(❓Q11-552a 대표 답으로 바뀔 수 있다).
 - 말풍선 글 규칙 = 닉네임 글자 규칙(`nickname_result`) + "막는 이름" 3번(욕설)만. 사칭 낱말(1·2번)은
@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import secrets
+
 import httpx
 
 from tests.acceptance.support import _auth_headers
@@ -28,9 +29,9 @@ from tests.acceptance.support_azits import my_azit_ok
 from tests.acceptance.support_nickname import Words
 
 __all__ = [
+    "BUBBLES_PATH",
     "BUBBLE_CAP",
     "BUBBLE_MAX_LEN",
-    "BUBBLES_PATH",
     "assert_bubbles_body",
     "assert_invalid_body",
     "assert_invalid_bubble",
@@ -143,5 +144,8 @@ def assert_invalid_body(r: httpx.Response) -> None:
 
 
 def assert_invalid_bubble(r: httpx.Response) -> None:
-    """`400 {"error": "invalid_bubble"}`. 본문에 다른 키가 없다(어느 글·어느 규칙인지 알리지 않음)."""
+    """`400 {"error": "invalid_bubble"}`. 본문에 다른 키가 없다.
+
+    어느 글·어느 규칙인지 알리지 않는다.
+    """
     assert_error(r, 400, "invalid_bubble")

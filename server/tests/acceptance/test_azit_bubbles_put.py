@@ -1,5 +1,5 @@
-"""계약: `docs/architecture/contracts/azits.md` "아지트 말풍선 (#552)" `PUT /me/azit/bubbles`, "말풍선 글
-규칙", "경계 (#552)".
+"""계약: `docs/architecture/contracts/azits.md` "아지트 말풍선 (#552)"
+`PUT /me/azit/bubbles`, "말풍선 글 규칙", "경계 (#552)".
 
 - 요청 `{"bubbles": [str, ...]}`. 다른 키는 무시한다. 바꾸는 목록은 늘 세션 계정의 것이다.
 - 검사 순서(앞에서 걸리면 뒤는 보지 않고 아무것도 바꾸지 않는다): 인증(`401`, 웹 세션이면 CSRF
@@ -265,7 +265,7 @@ INVALID_BODIES: list[Any] = [
     pytest.param({"bubbles": ["a", {"text": "b"}]}, id="text-then-object"),
     pytest.param({"bubbles": [1.5, "a"]}, id="float-then-text"),
     pytest.param({"bubbles": ["시발", 1]}, id="bad-text-then-number"),
-    pytest.param({"bubbles": [""] + [1]}, id="empty-text-then-number"),
+    pytest.param({"bubbles": ["", 1]}, id="empty-text-then-number"),
     pytest.param({"bubbles": ["a"] * (BUBBLE_CAP + 1)}, id="cap-plus-one"),
     pytest.param({"bubbles": ["시발"] * (BUBBLE_CAP + 1)}, id="cap-plus-one-bad-texts"),
     pytest.param({"bubbles": ["a" * 21] * (BUBBLE_CAP + 1)}, id="cap-plus-one-long-texts"),
@@ -292,7 +292,15 @@ def test_an_invalid_body_is_400_invalid_body_and_keeps_the_list(
         b"\xff\xfe",
         b"{'bubbles': []}",
     ],
-    ids=["empty", "json-null", "not-json", "cut-off", "trailing-comma", "not-utf8", "single-quotes"],
+    ids=[
+        "empty",
+        "json-null",
+        "not-json",
+        "cut-off",
+        "trailing-comma",
+        "not-utf8",
+        "single-quotes",
+    ],
 )
 def test_a_broken_json_body_is_400_invalid_body_and_keeps_the_list(
     web: WebApi, owner: Person, content: bytes
@@ -314,12 +322,12 @@ def test_n_bubbles_are_accepted_and_n_plus_one_is_invalid_body(web: WebApi, owne
 INVALID_TEXTS = [
     pytest.param("", id="empty"),
     pytest.param("   ", id="spaces-only"),
-    pytest.param("　　", id="ideographic-spaces-only"),
-    pytest.param("​", id="zero-width-space-only"),
-    pytest.param("Gi​ni", id="zero-width-space-inside"),
-    pytest.param("ㅤ", id="hangul-filler"),
-    pytest.param("́", id="combining-only"),
-    pytest.param("‍", id="zwj-only"),
+    pytest.param("\u3000\u3000", id="ideographic-spaces-only"),
+    pytest.param("\u200b", id="zero-width-space-only"),
+    pytest.param("Gi\u200bni", id="zero-width-space-inside"),
+    pytest.param("\u3164", id="hangul-filler"),
+    pytest.param("\u0301", id="combining-only"),
+    pytest.param("\u200d", id="zwj-only"),
     pytest.param("a" * 21, id="21-ascii"),
     pytest.param("가" * 21, id="21-hangul"),
     pytest.param("👍🏽" * 10 + "a", id="21-code-points-emoji"),
@@ -334,7 +342,7 @@ INVALID_TEXTS = [
     pytest.param("시발점시발", id="allow-then-profanity"),
     pytest.param("rape", id="rape"),
     pytest.param("RAPE", id="rape-upper"),
-    pytest.param("ｒａｐｅ", id="rape-fullwidth"),
+    pytest.param("\uff52\uff41\uff50\uff45", id="rape-fullwidth"),
     pytest.param("오늘 시발 같다", id="profanity-in-sentence"),
 ]
 
@@ -377,7 +385,7 @@ def test_the_invalid_bubble_response_does_not_tell_which_text_or_rule(
 ) -> None:
     responses = [
         put_bubbles(web, owner.token, {"bubbles": [text]})
-        for text in ("시발", "a" * 21, "안녕\n하세요", "", "​")
+        for text in ("시발", "a" * 21, "안녕\n하세요", "", "\u200b")
     ]
     responses.append(put_bubbles(web, owner.token, {"bubbles": ["좋아", "시발"]}))
     first = responses[0]
@@ -392,9 +400,9 @@ def test_the_invalid_bubble_response_does_not_tell_which_text_or_rule(
 
 ACCEPTED = [
     pytest.param("  안녕  ", "안녕", id="trim-spaces"),
-    pytest.param("ＡＢ", "AB", id="fullwidth-nfkc"),
+    pytest.param("\uff21\uff22", "AB", id="fullwidth-nfkc"),
     pytest.param("좋은   하루", "좋은 하루", id="inner-spaces-collapse"),
-    pytest.param("좋은　하루", "좋은 하루", id="ideographic-space-to-space"),
+    pytest.param("좋은\u3000하루", "좋은 하루", id="ideographic-space-to-space"),
     pytest.param("a" * 20, "a" * 20, id="20-ascii"),
     pytest.param("가" * 20, "가" * 20, id="20-hangul"),
     pytest.param(" " + "가" * 20 + " ", "가" * 20, id="20-after-trim"),
@@ -415,7 +423,7 @@ ACCEPTED = [
 def test_the_accepted_examples_follow_from_the_contract_rule() -> None:
     words = load_words()
     for p in ACCEPTED:
-        raw, cleaned = p.values
+        raw, cleaned = (str(v) for v in p.values)
         assert bubble_result(raw, words) == cleaned, p.id
         assert len(cleaned) <= BUBBLE_MAX_LEN
 
@@ -475,7 +483,7 @@ def test_a_new_list_replaces_the_whole_old_list(web: WebApi, owner: Person) -> N
 
 
 def test_get_my_azit_right_after_a_put_has_the_same_bubbles(web: WebApi, owner: Person) -> None:
-    for items in (["하나"], markers(BUBBLE_CAP), [], ["  둘  ", "Ａ"]):
+    for items in (["하나"], markers(BUBBLE_CAP), [], ["  둘  ", "\uff21"]):
         saved = put_bubbles_ok(web, owner, items)
         assert my_bubbles(web, owner) == saved
 

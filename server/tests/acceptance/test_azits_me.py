@@ -2,7 +2,8 @@
 "순서",
 "경계" (#501).
 
-- 응답 키는 정확히 `nickname`, `icon`, `keepsakes`, `bubbles`(#552). 닉네임을 짓기 전이면 `nickname`·`icon`은 `null`.
+- 응답 키는 정확히 `nickname`, `icon`, `keepsakes`, `bubbles`(#552). 닉네임을 짓기 전이면
+  `nickname`·`icon`은 `null`, `bubbles`는 `[]`.
 - `keepsakes`는 V의 받은 기념품과 곧 올 기념품. 같은 (`object_type`, 기념품 해)의 받은 기념품이
   있으면
   곧 올 기념품은 없다. 곧 올 기념품의 `reveal_at`은 그 항목의 공개 전 시즌 중 가장 이른 값.

@@ -2,8 +2,8 @@
 
 - 글 규칙을 따로 쓰지 않고 닉네임 규칙을 그대로 쓴다: 글자 규칙(= `nickname_lookup_key(raw)`가
   `None`이 아님) + "막는 이름" 3번(욕설, 같은 방법). 사칭 낱말(1·2번)은 쓰지 않는다.
-- 닉네임으로 `400 invalid_nickname`이 되는 욕설 글은 말풍선에서도 `400 invalid_bubble`이다(목록 파일의
-  `profanity` 낱말 모두에 대해 성질로 확인).
+- 닉네임으로 `400 invalid_nickname`이 되는 욕설 글은 말풍선에서도 `400 invalid_bubble`이다
+  (목록 파일의 `profanity` 낱말 모두에 대해 성질로 확인).
 - 같은 낱말 목록·같은 욕설 함수를 쓴다(거르기 두 벌 없음): 목록 파일의 모든 낱말에서 두 엔드포인트의
   판정이 욕설 쪽으로 같다.
 
@@ -154,10 +154,10 @@ FRAGMENTS = st.sampled_from(
             "점",
             "g",
             " ",
-            "　",
-            "Ａ",
+            "\u3000",
+            "\uff21",
             "\n",
-            "​",
+            "\u200b",
             "\t",
             "😀",
         }
@@ -204,7 +204,9 @@ def test_any_unicode_text_is_accepted_exactly_when_the_nickname_character_rules_
 
 def test_a_list_is_saved_only_when_every_text_passes(web: WebApi, owner: Person) -> None:
     words = load_words()
-    texts = st.sampled_from(["좋아", "  고마워 ", "시발", "grape", "rape", "a" * 21, "나", "\n", ""])
+    texts = st.sampled_from(
+        ["좋아", "  고마워 ", "시발", "grape", "rape", "a" * 21, "나", "\n", ""]
+    )
 
     @given(items=st.lists(texts, min_size=0, max_size=BUBBLE_CAP))
     @PROPERTY_SETTINGS
