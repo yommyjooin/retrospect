@@ -3,7 +3,7 @@
 import { expect, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { FakeApi, type Call, type Reply } from "./fake-api";
-import { tabItem } from "./helpers";
+import { tabItem, toast } from "./helpers";
 import { logoutRow, sheetConfirm, logoutSheet } from "../more-logout/helpers";
 import {
   PHONE_DIGITS,
@@ -127,7 +127,15 @@ export async function logOutFromMore(page: Page): Promise<void> {
   await expect(phoneLogin(page)).toBeVisible();
 }
 
-/** 웹 첫 주소에서 번호로 B 로그인 */
+/** 로그인 끝 토스트(flow-01c README "로그인 뒤") */
+export const LOGGED_IN_TOAST = "로그인했어요";
+
+/**
+ * 웹 첫 주소에서 번호로 B 로그인. 끝은 사용자가 보는 도착: 시즌 탭(`/seasons`) + 토스트 "로그인했어요"
+ * (flows 01 4절 "웹 첫 주소 × 로그인 안 함": 로그인 → 시즌 탭).
+ * 로그인 버튼이 사라진 것만으로는 끝이 아니다: 그때 앱은 아직 시트를 닫고 시즌 탭으로 옮기는 중이라,
+ * 바로 page.goto를 부르면 앱의 이동이 그 문서 이동을 끊는다(net::ERR_ABORTED, #557).
+ */
 export async function logInAsB(page: Page, acc: Accounts): Promise<void> {
   await phoneLogin(page).click();
   await phoneField(page).pressSequentially(PHONE_DIGITS);
@@ -135,6 +143,8 @@ export async function logInAsB(page: Page, acc: Accounts): Promise<void> {
   await otpField(page).pressSequentially(OTP);
   await expect.poll(() => acc.who).toBe("B");
   await expect(phoneLogin(page)).toHaveCount(0);
+  await expect.poll(() => new URL(page.url()).pathname).toBe("/seasons");
+  await expect(toast(page, LOGGED_IN_TOAST)).toBeVisible();
 }
 
 /** 페이지보다 먼저 심는 감시: 이 글들 중 하나가 보이는 글(innerText)에 한 번이라도 나오면 window.__seen에 적는다 */

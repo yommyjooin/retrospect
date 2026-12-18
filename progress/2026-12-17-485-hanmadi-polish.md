@@ -1,0 +1,26 @@
+# 2026-12-17 — 한마디 문구·모양 확정, 401이면 웹 첫 주소, GET 실패와 쓰기 실패 줄 자리 (#485 #545 #546)
+
+- **한 일**:
+  - 명세(planner, `be0f5fc` `190d707`): flows 7에 새 소절 "한마디 요청 결과 (12-17 #546 #545)"를 더했다. 요청(GET·POST·DELETE·PATCH) × 응답마다 화면을 정한다. flows 11 남의 아지트 경계 표가 같은 규칙을 따른다. 쓰기 실패 오류 줄은 두 문서 모두 입력 줄 위다(Q7-19). "다시 보내기" 버튼은 없다. 다시 보내려면 "쓰기"를 다시 누른다.
+  - 모양(designer, `66f32aa`): `docs/design/system.md` 8-5 "한마디 줄과 입력 줄". 429는 9-4 기다림 꼬리표(`role="status"`)다. `design/current/azit-room-1216.md` X-4와 V-1·V-2의 `own_answer` 문장을 12-17 계약에 맞췄다.
+  - 문구(content-writer): 임시 문구는 그대로 확정했다. 새 문장은 두 개다. GET·POST 403·404는 "이 답의 한마디를 이제 볼 수도 쓸 수도 없어요."이고, 409 `nickname_required`는 "닉네임을 지으면 한마디를 쓸 수 있어요."다.
+  - 인수 테스트(test-designer, `d3ec303`): `hanmadi/request-results.ts`가 같은 테스트를 넘겨보기와 아지트에 건다. 아지트에는 `azit-hanmadi/parity-results.e2e.ts`가 더 있다. 구현 전에는 202개 중 27개가 실패했다. 틀린 구현 3개(아지트만 401, 실패 줄 아래, 401을 일반 실패로)를 모두 잡았다. CI 목록 검사에 새 파일 3개를 더했다(`3f2480d`).
+  - 구현(frontend-dev, `3dfc10f`): 부품 `CardComments`(`web/src/lib/features/answer/comments.svelte.ts`) 한 곳만 고쳤다. 상태 `gone`을 더했다. 401은 `CardComments.expire()`로 모인다. 모듈 변수 `leaving`이 있어 이동은 한 번만 한다. 이동은 `markLoggedOut()` 뒤 `goto('/', {replaceState})`다. 화면 파일(`AnswerFlip`, `SeasonView`)은 401을 따로 다루지 않는다.
+  - 검증(frontend-dev 보고, PM이 로그 끝 확인): lint·svelte-check 0 오류, vitest 931개 통과. chromium-390에서 hanmadi·azit-hanmadi·flow-03·flow-03-flip·flow-03-reveal·azit-visit 472개가 모두 통과했다. `git diff d3ec303 -- web/tests/acceptance/`는 비어 있다.
+- **결정**:
+  - 원칙에 닿지 않는 문구 질문(Q7-485a A: 같은 상태는 같은 문장, Q7-485b)과 429 모양(9-4를 따름)은 PM이 판단했다.
+  - 401 뒤에는 시즌 탭으로 간다. 한마디 화면으로 돌아오지 않는다. 쓴 글은 기기에 남기지 않는다(planner 판단. 기기에 남기면 다른 계정이 그 글을 본다).
+  - `docs/design/flows/00-common-states.md` 225행의 "content-writer 확인 #485"를 "확인함"으로 고쳤다(PM, 표기만).
+- **남은 일**:
+  - Q7-546a: 12-17 대표 "추천으로" → A로 정함(구현과 같다. 고칠 것 없음).
+  - planner가 찾은 flows 11 부딪침 4개: "끄면" 줄, "V가 그 시즌을 떠남", "⏳ #495", nickname_required 입력 줄(hanmadi 모호한 점 14). 후속 이슈로 남긴다.
+  - 후속 이슈 #555, #557, #558(QA 3차 관찰을 댓글로 더함), #560(이동이 끝난 뒤 늦게 온 같은 세션 401이 다시 이동함).
+  - 머지는 PM이 대표 승인 뒤에 한다.
+- **QA 1차(반려)**: 동작 오류는 없다. 두 화면이 다르게 동작하는 경우도 없다. 사유는 셋이다. ① system.md 8-5 "지금 코드" 칸이 구현 전 상태다. ② `CommentThread.svelte` 4행 머리 주석이 낡았다(확인 시트는 `CommentDeleteSheet`가 연다). ③ POST `409 not_revealed`와 `nickname_required`의 문장을 확인하는 테스트가 없다(뮤턴트 M4·M6 생존). 권고 가운데 늦게 닿는 401이 새 로그인을 끊는 경우, `expire()`가 쓴 글·한마디를 비우지 않는 점은 #545 범위라 같이 고친다. `leaving`이 없어도 SvelteKit이 겹친 이동을 합친다(M1 생존).
+- **1차 반려 뒤 고친 것**: `6beb3d8`(8-5 지금 코드 칸, gone 줄 `role="status"`, 오류 줄 여백 4px), `7dae64e`(`comments.test.ts`의 `writeFailure` 표, 세션 세대 `sessionEpoch()`, `expire()`가 글·목록을 비움). vitest는 945개다.
+- **QA 2차(반려)**: 1차 사유 ①②③은 풀렸다. 새로 생긴 사유는 셋이다. R1: `setOut()`이 로그아웃 때도 세대를 올린다. 그래서 다른 탭에서 로그아웃한 뒤 도착한 401을 무시한다. 그 카드는 "불러오는 중"에서 멈추고, 명세 "모든 요청 401 → 웹 첫 주소"를 어긴다(`comments.svelte.ts:114`). R2: 8-5 "읽을 수 없게 된 답" 줄의 지금 코드 칸이 낡았다. R3: gone 줄 `role="status"`를 지키는 테스트가 없다. 권고: 다른 탭에서 계정이 바뀌면(`check()`) 세대를 올린다. `web-client-auth.md`에 `sessionEpoch`를 적는다. `leaving`의 역할을 테스트하거나 줄인다. PM 결정: R1은 방법 (b)로 고친다(세대는 로그인할 때와 계정이 바뀔 때만 오른다).
+- **2차 반려 뒤 고친 것**: `355316a`. 세대는 `markLoggedIn`과 `check()`가 다른 user id를 확인할 때만 오른다. `setOut`은 세대를 올리지 않는다. `expire()`의 `leaving` 예외를 지웠다. 새 테스트는 `session-epoch.test.ts`, `CommentThread.test.ts`(gone 줄 role)이고, `comments.test.ts`에 2개를 더했다. `web-client-auth.md` 2-2에 `sessionEpoch`를 적었다. vitest는 952개다. 후속 이슈는 #555(flows 11 부딪침), #557(azit-tab logout e2e 불안정), #558(다른 탭 로그아웃 뒤 남의 답 화면)이다.
+- **QA 3차(통과)**: R1·R2·R3이 풀렸다. 실제 auth 모듈로 세대를 반증했다. 받아야 할 401(다른 탭 로그아웃, readProfile·recheckSession 401, 동시 401)은 모두 한 번 이동한다. 무시해야 할 늦은 401(다시 로그인, 다른 계정)은 모두 무시한다. 뮤턴트 7개가 모두 잡혔다. lint 0, check 0 오류, vitest 952개 통과. chromium-390 e2e 1163개 통과, 0 실패(hanmadi, azit-hanmadi, flow-03 셋, azit-visit, azit-tab, more-logout, diary, flow-01, read-sheet-login). 권고 둘은 #560, #558 댓글로 남겼다.
+- **머지 전 CI (12-18)**: CI 세 번 가운데 두 번, chromium 3/4 샤드가 `azit-tab/logout.e2e.ts:62`(#557) 하나로 실패했다. 대표 승인으로 실패한 job을 한 번 다시 돌렸지만 다시 실패했다. 그래서 대표 승인을 받아 #557을 이 PR에서 고쳤다(`450df6e`, test-designer). 원인은 공유 helper `diary/accounts.ts` `logInAsB`가 로그인 뒤 앱이 시즌 탭으로 옮기기 전에 끝난 것이다. 그때 테스트의 `page.goto`가 앱의 이동에 끊겼다. 이제 helper는 `/seasons`와 토스트 "로그인했어요"를 기다린다. 고친 뒤 30번씩 두 번 돌려 60번 모두 통과했다. main(#525, #564)을 합칠 때 `frontend.md` 충돌을 풀었다. WebKit 390은 19분 57초로 제한(20분)에 닿았다(후속 #566).
+- **막힌 것**: 없음.
+- **다음 시작점**: `web/src/lib/features/answer/comments.svelte.ts`(`expire`, `gone`), 테스트 `web/tests/acceptance/hanmadi/request-results.ts`.
