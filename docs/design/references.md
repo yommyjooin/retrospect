@@ -435,3 +435,26 @@
   - 가져올 점: 남의 방은 방 그림이 주인공이고 둘러보는 일이 가볍다.
   - 피할 점: 방을 많이 지은 뒤에야 열리는 단계 잠금, 마음에 든 디자이너 따르기·인기 순위(우리는 개수·랭킹을 만들지 않는다).
 - 질감·색: 기존 `azit-room-1216` 방 그림과 a4 그대로. 남의 그림 파일은 넣지 않았다.
+
+---
+
+# 12-18 다이어리 방향·한마디 실패 (#568 #567, designer)
+
+`design/current/diary-options-568.md`에 쓴다. 웹 검색 요약이라 원문 전체를 읽지는 않았다.
+
+- **GOV.UK 오류 요약** (같은 화면: 한마디 실패가 여러 곳일 때) — https://design-system.service.gov.uk/components/error-summary (검색 요약)
+  - 가져올 점: 여러 곳이 실패해도 말은 페이지 맨 위 한 곳에서 한 번 한다.
+  - 피할 점: 곳마다 같은 말을 되풀이하는 것(이번 대표 지적). 오류 빨강으로 겁주는 것(우리는 오류색을 쓰지 않는다).
+- **Material 3 스낵바** (같은 화면: 바닥에 뜨는 한 줄) — https://m3.material.io/components/snackbar/overview (검색 요약. 공식 페이지는 읽지 못했다)
+  - 가져올 점: 바닥에 한 번에 하나만 뜬다. 행동은 글자 하나.
+  - 피할 점: 아래 고정 요소(탭, 쓰기 줄) 위에 쌓아 붐비는 것.
+- **IBM Carbon 알림 패턴** (같은 화면: 한 줄 알림) — https://carbondesignsystem.com/patterns/notification-pattern (검색 요약)
+  - 가져올 점: 알림은 두 줄 안, 관련된 곳 가까이. 같은 종류가 쌓이면 하나로 묶는다.
+  - 피할 점: 개수를 알림에 넣는 것("3개 실패").
+- **Day One 목록** (같은 구조: 날짜 아래 일기 목록) — https://dayoneapp.com/guides/tips-and-tutorials/timeline-view-customization/ (검색 요약)
+  - 가져올 점: 날짜 머리 아래 한 줄씩. 훑기 쉽다. 안 2의 날짜 칸.
+  - 피할 점: 연속 기록·"N일째" 표시, 사진 썸네일 겹침 같은 복잡한 배치.
+- **Apple Journal** (같은 화면: 일기 카드) — https://www.macstories.net/reviews/apples-journal-app-journaling-for-all/ (검색 요약)
+  - 가져올 점: 일기 한 편이 카드 한 장. 눌러서 전체 화면으로 읽는다.
+  - 피할 점: 날짜로 찾기 어려운 긴 피드(리뷰의 불만). 제안 문구로 쓰기를 재촉하는 것.
+- 질감·색: a4 그대로(줄 노트, 구멍, 붉은 줄은 `diary-1216` 값). 남의 그림 파일은 넣지 않았다.

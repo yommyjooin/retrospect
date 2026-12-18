@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>다이어리 방향 3안 + 한마디 실패 3안 (#568 #567)</title>
+<style>
+@font-face{font-family:"Black Han Sans";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/blackhansans/BlackHanSans-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:400;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Regular.ttf) format("truetype");font-display:block}
+@font-face{font-family:"Gothic A1";font-weight:700;src:url(https://raw.githubusercontent.com/google/fonts/main/ofl/gothica1/GothicA1-Bold.ttf) format("truetype");font-display:block}
+/* a4 공통 — 폰 사용성(a3) + 손맛·계절감. docs/design/mobile-a4.md. 파일마다 고치지 않는다.
+   12-05 글자 규칙(docs/design/system.md 1절 확정): 글자 토큰(--fs-*, --lh-*, --t-*), 면 글자색(--tx*), --err, 간판체 대체 글꼴을 더했다.
+   예전 변수 이름(--sub, --meta, --link, --danger 등)은 그대로 쓸 수 있다(별칭). 쓰는 법: font:var(--t-body); color:var(--tx) */
+/* 간판체(Black Han Sans)에 없는 글자(한글 2,581자 밖, "·…♥" 등)는 굵은 본문체(Gothic A1 800)로 대신 그린다.
+   font-family 대체 순서에는 굵기를 줄 수 없어서, 800 한 벌만 가리키는 이름을 따로 둔다(굵기 서술자 없음 = 400 자리에 800 모양이 들어간다). */
+@font-face{font-family:"Title Fill";src:local("Gothic A1 ExtraBold"),local("GothicA1-ExtraBold"),local("Gothic A1 Bold"),local("GothicA1-Bold")}
+:root{
+  --brand-name:"Retrospect(가칭)"; --reveal-name:"도착하는 날";
+  --paper:#FFFDF6; --paper2:#F1EEE4; --ink:#141414; --sub:#4A4F57; --meta:#565C66; --line:#141414; --hair:#D9D4C7;
+  --gold:#F5C842; --red:#D7263D; --orange:#FF8A1F; --link:#1F5FA8;
+  /* 글자 빨강은 하나(종이 위 7.2:1). --danger는 예전 이름(system.md 5-1 #B01E30)의 별칭 */
+  --err:#A81B2E; --danger:var(--err);
+  /* 테마 바탕 위 오류 글(--err는 대비 1.2~2.1이라 못 읽음). 대비 5.7 이상, system.md 9-4 */
+  --err-on-bg:#FFB4AB;
+  --r:12px; --r-sheet:20px; --shadow:0 4px 0 var(--ink); --shadow-press:0 1px 0 var(--ink);
+  /* 글꼴 셋: 본문체, 간판체(화면 제목·장면 제목만), 픽셀(15px 짧은 도장 글자만, 12-04 3-C) */
+  --f-body:"Gothic A1","Noto Sans KR",system-ui,sans-serif;
+  --f-title:"Black Han Sans","Title Fill","Gothic A1",sans-serif;
+  --f-pixel:"Galmuri14","Galmuri11",monospace;
+  /* 크기 단계와 줄 간격 (system.md 1-2). 화면에서는 아래 --t-* 역할을 쓴다 */
+  --fs-1:13px; --fs-2:14px; --fs-3:16px; --fs-4:18px; --fs-5:22px; --fs-6:26px; --fs-px:15px;
+  --lh-one:1; --lh-title:1.25; --lh-ui:1.4; --lh-body:1.6; --lh-read:1.7;
+  /* 역할 (system.md 1-3). font 줄임 값이라 letter-spacing은 따로 0 */
+  --t-screen:400 var(--fs-6)/var(--lh-title) var(--f-title);
+  --t-scene:400 var(--fs-5)/var(--lh-title) var(--f-title);
+  --t-title:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-row:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-body:400 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-body-strong:700 var(--fs-3)/var(--lh-body) var(--f-body);
+  --t-read:400 var(--fs-4)/var(--lh-read) var(--f-body);
+  --t-input:400 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-label:700 var(--fs-2)/var(--lh-ui) var(--f-body);
+  --t-button:700 var(--fs-4)/var(--lh-ui) var(--f-body);
+  --t-button-s:700 var(--fs-3)/var(--lh-ui) var(--f-body);
+  --t-error:700 var(--fs-2)/var(--lh-body) var(--f-body);
+  --t-meta:400 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-meta-strong:700 var(--fs-1)/var(--lh-ui) var(--f-body);
+  --t-pixel:400 var(--fs-px)/var(--lh-one) var(--f-pixel);
+  --t-code:700 var(--fs-6)/var(--lh-one) var(--f-body);
+  --pad:20px; --tab-h:64px; --btn-h:56px; --row-h:56px;
+}
+/* 강조(accent)는 장식·면에만. 바탕 위 글씨로 쓰지 않는다(전나무 빨강/초록 1.95:1). 시즌 테마: 바탕(bg), 바탕 위 글씨(on-bg), 바탕 위 보조 글씨(on-bg-sub), 주 버튼(cta, cta-ink), 강조(accent) */
+.theme-fir{--bg:#1E4D36;--bg2:#163B29;--on-bg:#FFFFFF;--on-bg-sub:#CFE3D6;--cta:#F5C842;--cta-ink:#141414;--accent:#D7263D;--tab-bg:#122F21;--tab-on:#F5C842;--tab-ink:#CFE3D6}
+.theme-night{--bg:#16224A;--bg2:#0F1836;--on-bg:#FFFFFF;--on-bg-sub:#C9D3EE;--cta:#FF8A1F;--cta-ink:#141414;--accent:#F5C842;--tab-bg:#0D1530;--tab-on:#FF8A1F;--tab-ink:#C9D3EE}
+*{box-sizing:border-box;margin:0;padding:0}
+/* 글자색은 면이 정한다 (system.md 1-4): 테마 바탕 위 / 종이 위 */
+.phone{--tx:var(--on-bg);--tx-sub:var(--on-bg-sub);--tx-meta:var(--on-bg-sub);--tx-link:var(--on-bg);--title-shadow:2px 2px 0 var(--ink)}
+.phone.paper,.paper,.card,.sheet{--tx:var(--ink);--tx-sub:var(--sub);--tx-meta:var(--meta);--tx-link:var(--link);--title-shadow:none}
+.phone{width:390px;height:844px;position:relative;overflow:hidden;background:var(--bg);color:var(--on-bg);font-family:var(--f-body);font-size:16px;line-height:1.6;display:flex;flex-direction:column;word-break:keep-all;overflow-wrap:break-word}
+.phone.paper{background:var(--paper);color:var(--ink)}
+.status{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font:600 15px/1 var(--f-body)}
+.top{flex:none;min-height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.top .ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit}
+.top .tbtn{min-width:48px;height:48px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;background:none;border:0;color:inherit;font:var(--t-button-s)}
+.top .ttl{flex:1;font:700 17px/1.3 var(--f-body)}
+/* 간판체 기본 = 장면 제목 22. 화면 제목 26은 각 시안의 .htitle.s(--t-screen) */
+.htitle{font:var(--t-scene);letter-spacing:0;color:var(--tx);-webkit-text-stroke:0;text-shadow:var(--title-shadow)}
+.body{flex:1;overflow:hidden;padding:0 var(--pad)}
+.label{font:var(--t-pixel);color:var(--on-bg-sub);letter-spacing:0}
+.card{background:var(--paper);color:var(--ink);border:2px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow)}
+.card .label,.sheet .label,.paper .label{color:var(--meta)}
+.sub{color:var(--on-bg-sub);font-size:14px}
+.card .sub,.paper .sub,.sheet .sub{color:var(--sub)}
+.meta{color:var(--on-bg-sub);font-size:13px}
+.card .meta,.paper .meta,.sheet .meta{color:var(--meta)}
+.btn{height:var(--btn-h);width:100%;border-radius:var(--r);border:2px solid var(--line);font:var(--t-button);display:flex;align-items:center;justify-content:center;gap:8px;box-shadow:var(--shadow);transition:transform .06s,box-shadow .06s;color:var(--ink)}
+.btn:active,.btn.pressed{transform:translateY(3px);box-shadow:var(--shadow-press)}
+.btn.primary{background:var(--cta);color:var(--cta-ink)}
+/* 12-11 대표: 버튼 그림자는 장면 위에서만. 종이·시트·카드 위 강조 버튼은 그림자 없이 2px 테두리 + 강조색 면(system.md 3절) */
+.paper .btn.primary,.sheet .btn.primary,.card .btn.primary,.leaf .btn.primary{box-shadow:none}
+.paper .btn.primary:active,.sheet .btn.primary:active,.card .btn.primary:active,.leaf .btn.primary:active{transform:translateY(2px);box-shadow:none}
+.btn.paper{background:var(--paper)}
+.btn.ghost{background:none;border:0;box-shadow:none;color:var(--on-bg);text-decoration:underline;height:48px}
+.paper .btn.ghost,.card .btn.ghost,.sheet .btn.ghost{color:var(--link)}
+.cta{flex:none;padding:12px var(--pad) 16px}
+.row{min-height:var(--row-h);display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--hair)}
+.tile{min-height:88px;border-radius:var(--r);border:2px solid var(--line);box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font:700 14px/1.2 var(--f-body);color:var(--ink)}
+.tabs{flex:none;height:calc(var(--tab-h) + 20px);padding-bottom:20px;display:flex;background:var(--tab-bg);border-top:2px solid var(--ink)}
+.phone.paper .tabs{background:var(--paper2)}
+.tabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);text-decoration:none;min-height:48px}
+.phone.paper .tabs a{color:var(--meta)}
+.tabs a.on{color:var(--tab-on)}
+.phone.paper .tabs a.on{color:var(--ink);box-shadow:inset 0 3px 0 var(--cta)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--paper);color:var(--ink);border-top:2px solid var(--ink);border-radius:var(--r-sheet) var(--r-sheet) 0 0;padding:8px var(--pad) 28px}
+.sheet .grip{width:40px;height:5px;border-radius:3px;background:#B9B3A4;margin:0 auto 12px}
+.scrim{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.chip{min-height:48px;padding:0 16px;border-radius:24px;border:2px solid var(--line);display:inline-flex;align-items:center;font-size:15px;background:var(--paper);color:var(--ink)}
+.chip.on{background:var(--cta);color:var(--cta-ink)}
+.avatar{width:48px;height:48px;border-radius:50%;border:2px solid var(--ink);background:var(--paper2);display:grid;place-items:center;overflow:hidden;flex:none}
+.scene{margin:0 calc(-1 * var(--pad));position:relative}
+.stamp{position:absolute;transform:rotate(-8deg)}
+.kb{height:291px;background:#D1D5DB;flex:none}
+.toolbar{height:52px;display:flex;align-items:center;gap:8px;padding:0 12px;border-top:2px solid var(--ink);background:var(--paper2);color:var(--ink);flex:none}
+/* 바뀌는 숫자(남은 시간, 다시 받기 초): 폭 고정 */
+.num{font-weight:700;font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* ===== 흐름 01–04에서 옮긴 조각 (값 그대로) ===== */
+[hidden]{display:none!important}
+html,body{background:#24232B}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;gap:14px;padding:16px 12px 40px;font-family:var(--f-body);color:#F3F0E8}
+svg{display:block}
+button{font-family:inherit;cursor:pointer}
+input,textarea{font-family:inherit}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.phone{border-radius:28px;box-shadow:0 0 0 2px #000,0 16px 40px rgba(0,0,0,.4);flex:none;word-break:keep-all}
+.theme-fir{--cta-soft:#FFF4CF}
+.theme-night{--cta-soft:#FFE9D2}
+.ibtn{width:48px;height:48px;display:grid;place-items:center;background:none;border:0;color:inherit;flex:none}
+.ibtn svg{image-rendering:pixelated}
+.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:var(--t-meta-strong);color:var(--tab-ink);background:none;border:0;min-height:48px}
+.tabs button.on{color:var(--tab-on)}
+.ptoast{position:absolute;left:20px;right:20px;bottom:120px;z-index:80;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:12px;box-shadow:var(--shadow);padding:12px 16px;font:var(--t-body-strong);text-align:center}
+.ptoast.act{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:4px 8px 4px 16px}
+.tlink{min-height:48px;min-width:48px;display:inline-flex;align-items:center;color:var(--on-bg);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;background:none;border:0;cursor:pointer;flex:none}
+.paper .tlink,.sheet .tlink,.card .tlink,.ptoast .tlink{color:var(--link)}
+.sheet{display:flex;flex-direction:column;overflow:hidden;z-index:20;max-height:calc(100% - 56px)}
+.scrim{z-index:19}
+.sh-top{display:flex;align-items:center;gap:10px;min-height:56px;flex:none}
+.sh-top h3{flex:1;font:var(--t-title);color:var(--ink)}
+.sheet .ibtn{margin-right:-12px;color:var(--ink)}
+.sheet .lead{flex:none;font:var(--t-body);color:var(--tx-sub);margin:0 0 4px}
+.sheet .btn{margin-top:16px}
+.sheet .btn+.btn{margin-top:10px}
+.btn.line{background:none;border-color:var(--on-bg);color:var(--on-bg);box-shadow:none;height:52px}
+.paper .btn.line,.sheet .btn.line,.card .btn.line{background:var(--paper);border-color:var(--ink);color:var(--ink)}
+.btn.line.sm{height:48px;width:auto;padding:0 16px;font:var(--t-button-s)}
+.btn.danger{background:var(--err);color:#FFFFFF}
+.dl{display:flex;align-items:center;justify-content:center;width:100%;height:48px;margin-top:8px;background:none;border:0;color:var(--err);font:var(--t-button-s);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.tbd{display:inline-block;align-self:flex-start;margin-top:12px;padding:2px 8px;border:1.5px dashed var(--meta);border-radius:6px;font:var(--t-meta-strong);color:var(--meta)}
+.edbar{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px;border-bottom:2px solid var(--ink)}
+.edbar .ibtn{color:var(--ink)}
+.edbar .mid{flex:1;text-align:center;font:var(--t-meta);color:var(--meta);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hang{height:48px;width:auto;padding:0 20px;font:var(--t-button-s);border-radius:24px;flex:none}
+.qline{flex:none;display:flex;align-items:flex-start;gap:10px;padding:14px var(--pad);background:var(--paper2);border-bottom:1px solid var(--hair)}
+.qline .qt{flex:1;font:var(--t-title);color:var(--ink)}
+.edtext{flex:1;width:100%;min-height:0;border:0;resize:none;padding:14px var(--pad) 0;font:18px/32px var(--f-body);color:var(--ink);background-color:var(--paper);background-image:linear-gradient(transparent 31px,#E8E2D2 31px);background-size:100% 32px;background-position:0 14px}
+.toolbar.bottom{height:72px;padding-bottom:20px}
+.toolbar .w{font:var(--t-body);color:var(--sub);flex:1;min-width:0}
+.toolbar .w.tight{flex:0 1 auto}
+.toolbar .tlink{color:var(--link);margin-left:auto}
+.toolbar .tlink.near{margin-left:-4px}
+.flab{display:block;font:var(--t-label);color:var(--ink);margin:16px 0 8px}
+input.field{width:100%;height:56px;background:#FFFFFF;color:var(--ink);border:2px solid var(--ink);border-radius:var(--r);padding:0 16px;font:var(--t-input);outline:none}
+
+/* ===== 이번 시안 추가분 (docs: diary-more.md "기존 시안과 다른 점") ===== */
+/* 아래 탭은 어디서나 테마색(12-03). a4-base의 종이 화면 탭(--paper2)을 이 시안에서 덮는다 */
+.phone.paper .tabs.th{background:var(--tab-bg)}
+.phone.paper .tabs.th button{color:var(--tab-ink)}
+.phone.paper .tabs.th button.on{color:var(--tab-on)}
+.tabs.th{position:relative;z-index:5}
+/* 일반 헤더(system.md 4): 탭 첫 화면은 ← 없이 제목을 왼쪽 20px에서. 종이 위 간판체 22 먹, 그림자 없음 */
+.gh{flex:none;height:56px;display:flex;align-items:center;gap:4px;padding:0 8px}
+.gh .ibtn{color:var(--ink)}
+.gh .htitle{flex:1;color:var(--ink);text-shadow:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gh.tabfirst{padding-left:20px}
+.gh.sub .htitle{text-align:center}
+.dscroll{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad) 24px;position:relative}
+/* 시즌 묶음 머리: 시즌 이름(작은 제목 18) + 한 낱말 꼬리표, 아래 2px 먹선(장부 줄) */
+.grp-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:20px 0 8px;margin-bottom:12px;border-bottom:2px solid var(--ink)}
+.grp-h:first-child{padding-top:8px}
+.grp-h .gn{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.grp-h .gsm{flex-basis:100%;font:var(--t-meta);color:var(--meta);margin-bottom:-6px}
+.grp-h .grow{flex:1}
+.grp-h .tlink{margin:-8px 0}
+/* 꼬리표(글자 표시, 스위치 모양 아님 12-04). 나만 보는 답은 회색(12-05) */
+.dtag{display:inline-flex;align-items:center;min-height:26px;padding:0 8px;border:1.5px solid var(--ink);border-radius:999px;background:var(--paper2);font:var(--t-label);color:var(--ink);white-space:nowrap}
+.dtag.soft{border-style:dashed;border-color:var(--meta);background:none;color:var(--meta)}
+/* 다이어리 답(화면 요소, 용어 제안) */
+.acard{position:relative;padding:14px 8px 8px 16px;margin-bottom:12px}
+.acard .ahead{display:flex;align-items:flex-start;gap:4px}
+.acard .aq{flex:1;min-width:0;font:var(--t-row);color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding-top:2px}
+.acard .aq.gone{font:var(--t-body);color:var(--meta)}
+.acard .kebab{margin:-12px -4px -8px 0;color:var(--ink)}
+.acard .abody{margin:8px 8px 0 0;font:var(--t-read);color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.acard .abody.open{display:block}
+.acard .afoot{display:flex;align-items:center;flex-wrap:wrap;gap:6px 8px;min-height:48px;padding-right:8px}
+.acard .adate{font:var(--t-meta);color:var(--meta)}
+.acard .afoot .tlink{margin-left:auto}
+.acard.fresh{background:var(--cta-soft)}
+.acard.dim{background:var(--paper2)}
+/* 안 A(❓D-196b 대안): 다이어리 답 아래 글자 링크 줄 */
+.alinks{display:flex;gap:4px 12px;flex-wrap:wrap;border-top:1px solid var(--hair);margin:4px 8px 0 0}
+.alinks .tlink.del{color:var(--err)}
+/* 동작 시트: 질문 한 줄 머리 + 동작 줄(56). 지우기는 빨간 글자(꽉 찬 빨강은 확인 시트 마지막 버튼에만) */
+.sheet .sqt{font:var(--t-body);color:var(--sub);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin:-4px 0 8px}
+.actrow{display:flex;align-items:center;width:100%;min-height:56px;padding:0 4px;border:0;border-top:1px solid var(--hair);background:none;text-align:left;font:var(--t-row);color:var(--ink)}
+.actrow.del{color:var(--err)}
+.actrow:last-child{margin-bottom:4px}
+/* 시트 안 실패 한 줄(flows 3 나만 보기 실패와 같게): 버튼 위, 오류색 아님(한 동작만 막힘, system.md 5-1) */
+.sfailline{margin-top:12px;font:var(--t-body-strong);color:var(--ink)}
+/* 빈 상태·불러오는 중·처음 실패: 화면 가운데 */
+.center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:0 var(--pad);text-align:center}
+.center .t{font:var(--t-title);color:var(--ink)}
+.center .s{font:var(--t-body);color:var(--sub)}
+.center .btn{margin-top:8px}
+.center svg{image-rendering:pixelated}
+.center .tbd{align-self:center;margin-top:0}
+/* 화면 목록 */
+.doc{width:min(1100px,100%);font-size:15px;line-height:1.6;color:#D2CEDB}
+.doc h1{font:700 22px/1.4 var(--f-body);color:#FFFFFF}
+.doc p{margin-top:4px}
+.doc b{color:#FFFFFF}
+.board{display:flex;flex-wrap:wrap;gap:36px 28px;justify-content:center;max-width:1720px}
+.grp{flex-basis:100%;font:700 17px/1.4 var(--f-body);color:#FFFFFF;border-bottom:2px solid #5A5866;padding:18px 0 6px}
+.grp small{font:400 14px var(--f-body);color:#D2CEDB;margin-left:8px}
+.shot{width:390px;display:flex;flex-direction:column;gap:8px}
+.shot>h3{font:700 15px/1.4 var(--f-body);color:#FFFFFF}
+.shot>.note{font-size:14px;line-height:1.55;color:#D2CEDB;min-height:44px}
+.opt{display:inline-block;padding:0 6px;border-radius:4px;background:#F5C842;color:#141414;font-weight:700;margin-right:4px}
+.opt.alt{background:#D2CEDB}
+.opt.done{background:#9ED9B0}
+@media (max-width:430px){body{padding:8px 0}.doc,.board{padding:0 12px}}
+
+
+/* ===== 컴퓨터 1280×800 화면 (system.md 10-1: 가운데 480 한 칸, 칸 밖은 늘 테마색) ===== */
+.shot.wide{width:1280px}
+.desk{position:relative;width:1280px;height:800px;overflow:hidden;background:var(--bg);flex:none;border-radius:6px;box-shadow:0 0 0 2px #000}
+.desk .phone.col{position:absolute;left:400px;top:0;width:480px;height:800px;border-radius:0;box-shadow:none}
+.desk .side{position:absolute;top:0;bottom:0;width:400px;background:rgba(0,0,0,.45);z-index:50}
+.desk .side.l{left:0}.desk .side.r{right:0}
+
+/* ===== diary-1216 추가분 (a4-base 값은 덮어쓰지 않는다) ===== */
+.ibtn.back{color:var(--ink)}
+.dscroll .sc{display:block}
+.opt.rec{background:#F5C842}
+/* ---------- 공통: 시즌 안 머리 ---------- */
+.vol{padding:6px 0 14px;margin-bottom:18px;border-bottom:2px solid var(--ink)}
+.vol .vn{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.vol .vm{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:4px;font:var(--t-body);color:var(--sub)}
+.sealnote{display:flex;gap:10px;align-items:flex-start;margin:0 0 20px;padding:10px 12px;border:2px dashed var(--ink);border-radius:6px;background:var(--paper2);font:var(--t-body);color:var(--ink)}
+.sealnote svg{flex:none;margin-top:3px;color:var(--ink)}
+/* ================= 안 A: 책장 + 일기장 쪽 ================= */
+.yh{display:flex;align-items:center;gap:10px;margin:22px 0 12px;font:var(--t-title);color:var(--ink)}
+.yh::after{content:"";flex:1;border-top:2px dotted var(--ink)}
+.yh:first-child{margin-top:6px}
+.yh{margin:14px 0 6px}
+.yhb{display:flex;align-items:center;gap:10px;width:100%;min-height:48px;background:none;border:0;font:var(--t-title);color:var(--ink);text-align:left}
+.yhb .yl{flex:1;border-top:2px dotted var(--ink)}
+.yhb svg{flex:none;color:var(--ink)}
+.yh.fold .yl{border-top-style:solid;border-top-width:1px;border-top-color:var(--hair)}
+.cover .band span{display:block}
+.cover .csm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .eb2.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:8;overflow:hidden}
+.ent .rd{display:flex;min-height:48px;align-items:center}
+.nlist .hnote{margin:8px 10px 4px -6px}
+.nlist .hnote:nth-child(even){transform:rotate(.8deg)}
+.nlist .hnote p.t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.nmore{display:flex;justify-content:flex-start;min-height:48px;align-items:center}
+.sc.dk2{display:block}
+.shrow{display:flex;gap:14px;align-items:flex-end;margin-top:2px}
+.plank{height:12px;margin:0 -6px 18px;background:#B8895A;border:2px solid var(--ink);border-radius:2px}
+.cover{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:8px;min-height:196px;padding:14px 10px 12px 24px;background:var(--bg);color:var(--on-bg);border:2px solid var(--ink);border-radius:4px 10px 10px 4px;text-decoration:none;overflow:hidden}
+.cover.tall{min-height:214px}
+.cover::before{content:"";position:absolute;left:0;top:0;bottom:0;width:13px;background:var(--bg2);border-right:2px solid var(--ink)}
+.cover.hm .cn{padding-right:26px}
+.cover .cn{font:var(--t-title);color:var(--on-bg);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.cover .cico{margin-top:auto;color:var(--gold)}
+.cover .cico svg{image-rendering:pixelated}
+.cover .cst{font:var(--t-meta-strong);color:var(--on-bg-sub)}
+.cover .band{margin:0 -10px 0 -24px;padding:5px 10px 5px 24px;border-top:2px solid var(--ink);border-bottom:2px solid var(--ink);background:repeating-linear-gradient(135deg,var(--paper) 0 7px,var(--paper2) 7px 14px);font:var(--t-meta-strong);color:var(--ink)}
+.cover .dtag{align-self:flex-start}
+.cover .mailmark{position:absolute;top:10px;right:8px;width:26px;height:26px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:50%}
+.cover.gone{background:var(--paper2);color:var(--ink);border-style:dashed}
+.cover.gone::before{background:var(--hair)}
+.cover.gone .cn{color:var(--ink)}
+.cover.gone .cico{color:var(--meta)}
+.cover.gone .cst{color:var(--sub)}
+.cover:active{transform:translateY(2px)}
+.cover.theme-fir,.cover.theme-night{--tx:var(--on-bg)}
+/* 일기장 쪽 */
+.leaf{position:relative;margin:0 0 28px;padding:10px 6px 8px 48px;background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:var(--shadow)}
+.leaf::before{content:"";position:absolute;left:36px;top:0;bottom:0;width:2px;background:rgba(215,38,61,.55)}
+.leaf::after{content:"";position:absolute;left:9px;top:0;bottom:0;width:16px;background:radial-gradient(circle,transparent 0 3px,var(--ink) 3.5px 5px,transparent 5.5px) 0 20px/16px 64px repeat-y}
+.leaf .tape{position:absolute;top:-12px;width:60px;height:20px;background:rgba(245,200,66,.8);border:1px solid rgba(20,20,20,.3);z-index:1}
+.leaf .tape.l{left:58px;transform:rotate(-4deg)}
+.leaf .tape.r{right:44px;transform:rotate(3deg)}
+.lhead{position:relative;display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px;min-height:40px;padding-right:44px}
+.lhead .ldate{font:var(--t-label);color:var(--sub)}
+.lhead .kebab{position:absolute;right:-6px;top:-6px;color:var(--ink)}
+.lq{margin-top:2px;font:var(--t-row);color:var(--ink);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;padding-right:8px}
+.lbody{margin-top:8px;padding-right:12px;font:400 18px/32px var(--f-body);color:var(--ink);background:linear-gradient(transparent 31px,#DDD5BF 31px) 0 0/100% 32px;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.lbody.open{display:block}
+.lfoot{display:flex;justify-content:flex-end;min-height:0}
+.lfoot .tlink{margin-right:4px}
+.leaf.priv{border-style:dashed;border-color:var(--meta);box-shadow:none}
+.leaf.priv .lbody{background-color:transparent}
+.hnote{position:relative;margin:12px 10px 6px -6px;padding:9px 12px 10px;background:var(--cta-soft);border:2px solid var(--ink);border-radius:2px 12px 2px 12px;transform:rotate(-1deg)}
+.hnote .hl{display:flex;align-items:center;gap:6px;font:var(--t-label);color:var(--ink)}
+.hnote .hl svg{color:var(--ink)}
+.hnote p{font:var(--t-body);color:var(--ink)}
+.hnote p b{font-weight:700}
+/* ================= 안 B: 엽서 + 봉투·편지 ================= */
+.pc{position:relative;display:block;min-height:116px;margin-bottom:16px;padding:14px 140px 14px 16px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:4px;box-shadow:var(--shadow);text-decoration:none}
+.pc .pn{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.pc .ps{margin-top:4px;font:var(--t-body);color:var(--sub)}
+.pc .pt{display:flex;gap:6px;margin-top:8px}
+.pc:active{transform:translateY(2px)}
+.stp{position:absolute;top:12px;right:14px;width:72px;height:90px;padding:5px;background:var(--paper);border:2px dashed var(--ink)}
+.stp .art{height:100%;display:grid;place-items:center;background:var(--bg);color:var(--gold);border:2px solid var(--ink)}
+.stp.sepia .art{background:var(--paper2);color:var(--meta)}
+.stp svg{image-rendering:pixelated}
+.pm{position:absolute;right:80px;bottom:10px;width:54px;height:54px;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:rgba(255,253,246,.7);font:var(--t-meta-strong);color:var(--ink);transform:rotate(-14deg)}
+.pm.soon{border-style:dashed;color:var(--sub);background:none}
+.pcsum{position:relative;margin:0 0 20px;padding:12px 100px 12px 14px;border:2px solid var(--ink);border-radius:4px;background:var(--paper)}
+.pcsum .vn{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.pcsum .vm{margin-top:4px;font:var(--t-body);color:var(--sub)}
+.pcsum .pm{right:14px;bottom:auto;top:12px}
+.env{position:relative;margin-bottom:16px;background:var(--paper2);border:2px solid var(--ink);border-radius:4px;box-shadow:var(--shadow)}
+.env .flap{height:30px;background:linear-gradient(to bottom right,transparent calc(50% - 1px),var(--ink) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)) left/50% 100% no-repeat,linear-gradient(to bottom left,transparent calc(50% - 1px),var(--ink) calc(50% - 1px) calc(50% + 1px),transparent calc(50% + 1px)) right/50% 100% no-repeat}
+.env.open .flap{transform:scaleY(-1);height:22px;margin-bottom:-2px}
+.env .eb{padding:0 10px 8px 16px}
+.env .eopen{display:block;width:calc(100% - 44px);min-height:48px;padding:4px 0;background:none;border:0;text-align:left;color:var(--ink)}
+.env .eq{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;font:var(--t-row);color:var(--ink)}
+.env .ep{display:block;margin-top:2px;font:var(--t-body);color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.env .kebab{position:absolute;right:2px;top:30px;color:var(--ink)}
+.env.open .kebab{top:24px}
+.env .ef{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;min-height:32px}
+.env .ef .adate{font:var(--t-meta);color:var(--meta)}
+.env .gotmail{position:absolute;top:8px;right:10px;width:34px;height:28px;display:grid;place-items:center;background:var(--paper);color:var(--ink);border:2px dashed var(--ink)}
+.letter{margin:2px 12px 14px 12px;padding:12px 14px 10px;background:#FFFFFF;border:2px solid var(--ink);border-radius:2px}
+.letter .lqq{font:var(--t-row);color:var(--ink);padding-bottom:8px;border-bottom:2px dotted var(--meta);overflow-wrap:anywhere}
+.letter .lbb{margin-top:10px;font:var(--t-read);color:var(--ink);overflow-wrap:anywhere}
+.letter .lsign{margin-top:8px;display:flex;justify-content:flex-end;align-items:center;gap:8px;font:var(--t-meta);color:var(--meta)}
+.slip{margin:12px -14px -10px;padding:10px 14px 12px;background:var(--cta-soft);border-top:2px dashed var(--ink)}
+.slip .hl{display:flex;align-items:center;gap:6px;font:var(--t-label);color:var(--ink)}
+.slip p{font:var(--t-body);color:var(--ink)}
+.cen2{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:0 var(--pad) 40px;text-align:center}
+.cen2 svg{image-rendering:pixelated;color:var(--ink)}
+.cen2 .t{font:var(--t-body);color:var(--ink)}
+.cen2 .s{font:var(--t-body);color:var(--sub)}
+.newdot{position:absolute;top:10px;right:10px;width:14px;height:14px;border-radius:50%;background:var(--cta);border:2px solid var(--ink)}
+.csm{font:var(--t-meta);color:var(--on-bg-sub);margin-bottom:-4px}
+.cover.gone .csm{color:var(--sub)}
+.pc .psm{font:var(--t-meta);color:var(--meta);margin-bottom:-2px}
+.morerow{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:8px 0;font:var(--t-body);color:var(--sub)}
+.morerow svg{color:var(--ink)}
+/* 시즌 안(안 A): 일기장 한 장을 이어 읽는다. 질문 = 소제목 */
+.spage{position:relative;margin:6px 0 24px;padding:14px 8px 4px 48px;background:var(--paper);border:2px solid var(--ink);border-radius:6px;box-shadow:var(--shadow)}
+.spage::before{content:"";position:absolute;left:36px;top:0;bottom:0;width:2px;background:rgba(215,38,61,.55)}
+.spage::after{content:"";position:absolute;left:9px;top:0;bottom:0;width:16px;background:radial-gradient(circle,transparent 0 3px,var(--ink) 3.5px 5px,transparent 5.5px) 0 20px/16px 72px repeat-y}
+.spage .tape{position:absolute;top:-12px;left:58px;width:60px;height:20px;background:rgba(245,200,66,.8);border:1px solid rgba(20,20,20,.3);transform:rotate(-4deg);z-index:1}
+.ent{position:relative;padding:12px 0 14px}
+.ent+.ent{border-top:2px dotted var(--meta)}
+.ent.priv{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(20,20,20,.035) 8px 16px)}
+.ent .eh{display:flex;align-items:flex-start;gap:4px}
+.ent .et{flex:1;min-width:0;font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.ent .ekeb{margin:-10px -2px -6px 0;color:var(--ink)}
+.ent .em{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:2px;font:var(--t-meta);color:var(--meta)}
+.ent .eb2{margin-top:6px;padding-right:12px;font:400 18px/32px var(--f-body);color:var(--ink);background:linear-gradient(transparent 31px,#DDD5BF 31px) 0 0/100% 32px;overflow-wrap:anywhere}
+.memo{margin:10px 0 0;font:400 13px/1.5 var(--f-body);color:#D2CEDB}
+
+
+/* ======================================================================
+   diary-options-568 추가분 (a4-base·diary-1216 값은 덮어쓰지 않는다. 새 클래스만)
+   ====================================================================== */
+/* 상태 칩 (#541 고른 안: 13/400, --paper2 면 + 1px --hair, 높이 22, line-height 13, 안쪽 위 4.75 · 아래 3.25) */
+.sch{display:inline-flex;align-items:center;align-self:flex-start;box-sizing:border-box;height:22px;padding:4.75px 8px 3.25px;border:1px solid var(--hair);border-radius:999px;background:var(--paper2);font:var(--t-meta);line-height:13px;color:var(--ink);white-space:nowrap}
+/* 머리줄: ← + 어디서 왔는지(또는 주인 얼굴·닉네임). 화면 제목은 아래 띠가 맡는다 */
+.oh{flex:none;height:56px;display:flex;align-items:center;gap:6px;padding:0 8px;background:var(--paper)}
+.oh .ibtn{color:var(--ink)}
+.oh .ol{font:var(--t-row);color:var(--ink)}
+.fav{flex:none;position:relative;display:inline-block;width:36px;height:36px;border:2px solid var(--ink);border-radius:50%;background:#FFF3D6}
+.fav::before,.fav::after{content:"";position:absolute;top:13px;width:3px;height:3px;border-radius:50%;background:var(--ink)}
+.fav::before{left:9px}.fav::after{right:9px}
+.fav.sm{width:32px;height:32px}.fav.sm::before,.fav.sm::after{top:11px}.fav.sm::before{left:7px}.fav.sm::after{right:7px}
+/* 시즌 안 머리 띠: 아지트 (가) "꽉 찬 띠"(azit-layout-543)와 같은 값 */
+.hb{flex:none;display:flex;align-items:center;gap:16px;padding:18px var(--pad);background:var(--bg);color:var(--on-bg);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.hb .kk{flex:none;width:64px;height:64px;border-radius:10px;border:2px solid var(--ink);display:grid;place-items:center;background:#E5F0E8;color:#1E4D36}
+.hb .kk svg{image-rendering:pixelated}
+.hb .bt{min-width:0}
+.hb .bt .sm{display:block;font:var(--t-meta);color:var(--on-bg-sub)}
+.hb .bt b{display:block;font:24px/1.25 var(--f-title);color:var(--on-bg);overflow-wrap:anywhere}
+.hb .bt .m{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font:var(--t-meta);color:var(--on-bg-sub)}
+.hb.tight{padding:12px var(--pad)}
+.hb.tight .kk{width:48px;height:48px}
+.hb.tight .bt b{font-size:20px}
+/* 한마디 줄 (CommentThread.svelte 값) */
+.cl{list-style:none;display:flex;flex-direction:column;gap:12px;margin:0;padding:0}
+.cr{display:flex;align-items:flex-start;gap:10px}
+.cr .cb{flex:1;min-width:0}
+.cr .cw{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font:var(--t-label);color:var(--ink)}
+.cr .cd{font:var(--t-meta);color:var(--meta)}
+.cr .ct{font:var(--t-body);color:var(--ink);overflow-wrap:anywhere}
+.th3{margin-top:12px;padding-top:12px;border-top:2px dotted var(--meta)}
+/* ---------- ② 한마디 불러오기 실패 ---------- */
+.xs{flex:1;min-height:0;overflow:hidden;padding:14px var(--pad) 0}
+.xa{background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:14px 16px 16px;margin-bottom:12px;color:var(--ink)}
+.xa h3{font:var(--t-title);color:var(--ink)}
+.xa .dm{font:var(--t-meta-strong);color:var(--sub);margin-top:2px}
+.xa .b{font:var(--t-body);color:var(--ink);margin-top:6px}
+.wr{display:flex;gap:8px;align-items:center;margin-top:10px}
+.wr .in{flex:1;min-height:48px;display:flex;align-items:center;padding:0 12px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--sub);font:var(--t-body)}
+.wr .go{flex:none;min-height:48px;padding:0 16px;display:flex;align-items:center;border:2px solid var(--ink);border-radius:999px;background:var(--cta);color:var(--cta-ink);font:700 16px/1 var(--f-body)}
+.th2{margin-top:14px;padding-top:12px;border-top:2px dotted var(--meta)}
+.th2 .fl{font:var(--t-body);color:var(--ink)}
+.th2 .btn.line{margin-top:10px}
+.th2.lk{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;padding-top:4px}
+.th2.lk .fl{font:var(--t-meta);color:var(--meta)}
+.th2.lk .tlink{min-height:48px}
+.fstrip{flex:none;display:flex;align-items:center;gap:12px;padding:8px var(--pad);background:var(--paper2);border-bottom:1px solid var(--hair);margin:-14px calc(-1 * var(--pad)) 14px}
+.fstrip p{flex:1;font:var(--t-body);color:var(--ink)}
+.fstrip .btn.line.sm{flex:none;margin:0}
+.fstrip.in{margin:14px 0 0;padding:12px 0 0;background:none;border-bottom:0;border-top:2px dotted var(--meta)}
+.fbar{display:flex;align-items:center;gap:10px;padding:6px 6px 6px 14px;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);box-shadow:0 4px 0 var(--ink);color:var(--ink)}
+.fbar p{flex:1;font:var(--t-body-strong);color:var(--ink)}
+.fbar .btn.line.sm{flex:none;margin:0}
+.fbar.abs{position:absolute;left:var(--pad);right:var(--pad);bottom:100px;z-index:30}
+.fbar.abs.f{bottom:84px}
+.fw{flex:1;min-height:0;display:flex;padding:14px var(--pad) 12px}
+.fc{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:16px;color:var(--ink)}
+.fc .fq{font:var(--t-title);color:var(--ink)}
+.fc .dm{font:var(--t-meta-strong);color:var(--sub);margin-top:2px}
+.fc .fb{font:var(--t-read);color:var(--ink);margin-top:10px}
+.writebar{flex:none;display:flex;gap:8px;align-items:center;padding:8px var(--pad);background:var(--paper2);border-top:2px solid var(--ink)}
+.writebar .in{flex:1;min-height:48px;display:flex;align-items:center;padding:0 12px;border:2px solid var(--ink);border-radius:var(--r);background:var(--paper);color:var(--sub);font:var(--t-body)}
+.writebar .go{flex:none;min-height:48px;padding:0 16px;display:flex;align-items:center;background:var(--cta);color:var(--cta-ink);border:2px solid var(--ink);border-radius:999px;font:700 16px/1 var(--f-body)}
+/* ---------- #568 공통 ---------- */
+.sec2{flex:1;min-height:0;overflow:hidden;padding:0 var(--pad) 24px}
+.kb2{flex:none;margin:-10px -6px -6px 0;color:var(--ink)}
+.q2{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.m2{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:4px;font:var(--t-meta);color:var(--meta)}
+.rd2{display:flex;align-items:center;min-height:48px}
+/* ---------- 안 1: 책장 + 일기장 한 장, 머리·여백·한마디 부품만 맞춤 ---------- */
+.o1 .shrow{align-items:stretch}
+.o1 .cover,.o1 .cover.tall{min-height:184px}
+.o1 .cover .cico{display:grid;place-items:center;width:44px;height:44px;border:2px solid var(--ink);border-radius:10px;background:#E5F0E8;color:#1E4D36}
+.o1 .cover .cico svg{width:28px;height:28px}
+.o1 .cover.gone .cico{background:var(--paper);color:var(--meta)}
+.o1 .cover .dtag{display:inline-flex;align-items:center;align-self:flex-start;box-sizing:border-box;min-height:0;height:22px;padding:4.75px 8px 3.25px;border:1px solid var(--hair);border-radius:999px;background:var(--paper2);font:var(--t-meta);line-height:13px;color:var(--ink)}
+.o1 .cover.gone .dtag{background:var(--paper)}
+.o1 .spage{margin:16px 0 24px}
+.o1 .ent .eb2{font:400 18px/32px var(--f-body)}
+.o1 .ent.priv{background:repeating-linear-gradient(135deg,transparent 0 8px,rgba(20,20,20,.035) 8px 16px)}
+.o1 .ent .em{align-items:center}
+/* ---------- 안 2: 줄기(날짜 칸 + 세로선 + 내용) ---------- */
+.r2{display:flex;align-items:stretch;text-decoration:none;color:var(--ink)}
+.r2 .dt{flex:none;width:54px;padding:2px 10px 0 0;text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+.r2 .dt .mo{font:var(--t-meta);color:var(--meta)}
+.r2 .dt .dy{font:var(--t-title);color:var(--ink)}
+.r2 .sp{flex:none;width:22px;position:relative}
+.r2 .sp::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:2px;background:var(--ink)}
+.r2 .sp i{position:absolute;left:2px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.r2 .sp i.on{background:var(--cta)}
+.r2 .sp i.soon{border-style:dashed}
+.r2:last-child .sp::before{bottom:auto;height:14px}
+.r2 .c2{flex:1;min-width:0;padding:0 0 22px 8px}
+.r2.gone{color:var(--meta)}
+.r2.gone .sp::before{background:var(--meta)}
+.r2 .c2 .tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.r2 .c2 .row2{display:flex;align-items:flex-start;gap:10px}
+.r2 .c2 .tx .sm{font:var(--t-meta);color:var(--meta)}
+.r2 .c2 .tx b{font:var(--t-title);color:var(--ink);overflow-wrap:anywhere}
+.r2 .c2 .tx .m{font:var(--t-meta);color:var(--meta)}
+.r2 .c2 .tx .tg{display:flex;flex-wrap:wrap;gap:4px 6px;margin-top:2px}
+.r2 .kk{flex:none;margin-left:auto;width:44px;height:44px;border:2px solid var(--ink);border-radius:10px;display:grid;place-items:center;background:#E5F0E8;color:#1E4D36}
+.r2.gone .kk{background:var(--paper2);color:var(--meta)}
+.r2 .kk svg{width:28px;height:28px;image-rendering:pixelated}
+.yh2{display:flex;align-items:center;gap:10px;margin:18px 0 12px;font:var(--t-title);color:var(--ink)}
+.yh2::after{content:"";flex:1;border-top:2px dotted var(--ink)}
+.yh2:first-child{margin-top:8px}
+.a2 .c2{padding-bottom:26px}
+.a2 .eb3{margin-top:6px;font:var(--t-read);color:var(--ink);overflow-wrap:anywhere}
+.a2.priv .eb3{color:var(--ink)}
+.a2 .th3{margin-top:12px}
+.a2 .row2{display:flex;align-items:flex-start;gap:4px}
+.a2 .row2 .q2{flex:1}
+.a2 .m2x{margin-top:6px}
+.stem0{flex:1;display:flex;padding:28px 20px 0 20px;align-items:flex-start;gap:14px}
+.stem0 .sp0{flex:none;position:relative;width:22px;align-self:stretch}
+.stem0 .sp0::before{content:"";position:absolute;left:9px;top:-28px;height:36px;width:0;border-left:2px dotted var(--ink)}
+.stem0 .sp0 i{position:absolute;left:2px;top:6px;width:16px;height:16px;border-radius:50%;background:var(--paper);border:2px solid var(--ink)}
+.stem0 p{font:var(--t-body);color:var(--ink);padding-top:1px}
+/* ---------- 안 3: 한 장씩 ---------- */
+.d3{flex:1;min-height:0;display:flex;flex-direction:column;padding:16px 0 0;background:var(--paper)}
+.d3 .stage{position:relative;flex:1;min-height:0;margin:0 var(--pad);}
+.d3 .nxt{position:absolute;left:14px;right:-10px;top:12px;bottom:-4px;background:var(--paper2);border:2px solid var(--ink);border-radius:var(--r)}
+.d3 .prv{position:absolute;left:-10px;width:18px;top:12px;bottom:-4px;background:var(--paper2);border:2px solid var(--ink);border-radius:var(--r)}
+.d3 .lt{position:absolute;inset:0;display:flex;flex-direction:column;overflow:hidden;background:var(--paper);border:2px solid var(--ink);border-radius:var(--r);padding:12px 16px 14px}
+.d3 .lt.priv{border-style:dashed;border-color:var(--meta)}
+.d3 .lt .top3{display:flex;align-items:center;gap:8px;min-height:32px}
+.d3 .lt .top3 .dd{font:var(--t-label);color:var(--sub)}
+.d3 .lt .kb2{margin-left:auto}
+.d3 .lt .q2{margin-top:6px}
+.d3 .lt .bd{flex:1;min-height:0;margin-top:10px;font:400 18px/32px var(--f-body);color:var(--ink);overflow-wrap:anywhere;background:linear-gradient(transparent 31px,#DDD5BF 31px) 0 0/100% 32px}
+.d3 .lt .th3{flex:none;margin-top:14px}
+.d3 .lt .grow{display:none}
+.d3 .nv{flex:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px var(--pad) 12px}
+.d3 .nv .btn{width:auto;margin:0;padding:0 18px;height:48px;font:var(--t-button-s);border-radius:24px}
+.d3 .nv .btn.primary{box-shadow:none}
+.d3 .nv .sp1{flex:1}
+.letterempty{display:flex;align-items:center;justify-content:center;text-align:center;flex:1;padding:0 24px}
+.letterempty p{font:var(--t-body);color:var(--ink)}
+/* 이 시안 화면의 비교 라벨 */
+.shot .tagline{display:flex;gap:6px;flex-wrap:wrap;margin-top:-2px}
+.when{display:inline-block;padding:0 6px;border-radius:4px;font-weight:700;font-size:13px;color:#141414}
+.when.s{background:#9ED9B0}.when.l{background:#F5C842}
+
+</style>
+</head>
+<body>
+<div class="doc">
+ <h1>다이어리 방향 3안 + 한마디 불러오기 실패 3안 (#568, #567 ②)</h1>
+ <p>두 묶음이다. <b>② 한마디 불러오기 실패</b>(남의 아지트와 넘겨보기가 같은 규칙)와 <b>#568 다이어리 전체</b>(안 1·2·3 + 지금). 노란 <span class="opt rec">추천</span> = 디자이너 추천. <span class="when s">12/25 전 가능</span> = 작은 변경, <span class="when l">1/8 뒤(구조)</span> = 목록·시즌 안 구조를 바꾼다. 데이터·계약은 어느 안도 바꾸지 않는다. 문구는 지금 앱 문구 그대로(content-writer 확인 전). 자세한 규칙·토큰·질문은 <b>diary-options-568.md</b>. 시즌 안 머리 자체(#567 ①)는 다른 세션이 그린다. 여기서는 아지트 (가) 띠 값을 그대로 썼다.</p>
+</div>
+<div class="board" id="board"></div>
+<script>
+/* ===== 픽셀 아이콘 (flow-02 ICO 그대로 + 새로 book) ===== */
+var ICO={
+ tree:["...K...","..KKK..","...K...","..KKK..",".KKKKK.","..KKK..",".KKKKK.","KKKKKKK","...K..."],
+ more:["........","........","KK.KK.KK","KK.KK.KK","........"],
+ close:["K.....K",".K...K.","..K.K..","...K...","..K.K..",".K...K.","K.....K"],
+ back:["...K...","..K....",".K.....","KKKKKKK",".K.....","..K....","...K..."],
+ /* 새로(❓D-196a): 다이어리 탭 = 펼친 책. 같은 픽셀 규칙(1칸 선) */
+ book:["KKK.KKK","K.KKK.K","K..K..K","K..K..K","K..K..K","K..K..K","KKKKKKK"],
+ sand:["KKKKKKK",".K...K.","..K.K..","...K...","..K.K..",".K...K.","KKKKKKK"]
+};
+function ico(name,size){var m=ICO[name],s=size||22,r="";
+ for(var y=0;y<m.length;y++)for(var x=0;x<m[y].length;x++)if(m[y][x]==="K")r+='<rect x="'+x+'" y="'+y+'" width="1" height="1" fill="currentColor"/>';
+ return '<svg width="'+s+'" height="'+s+'" viewBox="-1 -1 '+(m[0].length+2)+' '+(m.length+2)+'" shape-rendering="crispEdges" aria-hidden="true" focusable="false">'+r+'</svg>';}
+
+var STATUS='<div class="status" aria-hidden="true"><span>9:41</span><span>●●●</span></div>';
+/* 아래 탭(D-196a A 정함): 다이어리 · 시즌 · 더보기 */
+function tabs(on,order){var T=order==="B"?[["tree","시즌"],["book","다이어리"],["more","더보기"]]:[["book","다이어리"],["tree","시즌"],["more","더보기"]];
+ if(order==="Q115B")T=[["tree","시즌"],["more","더보기"]];
+ return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t){var o=t[1]===on;return '<button type="button"'+(o?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
+function head(t,back){return back?'<div class="gh sub"><button class="ibtn" type="button" aria-label="뒤로">'+ico("back")+'</button><h1 class="htitle">'+t+'</h1><span style="width:48px;flex:none"></span></div>':'<div class="gh tabfirst"><h1 class="htitle">'+t+'</h1></div>';}
+var TBD='<span class="tbd">임시 문구</span>';
+function tbd(){return ' <span class="tbd" style="margin:0">임시</span>';}
+
+/* 다이어리 답. o: q, b(본문), d(날짜), tags[], open, gone(질문 글 없음), links(안 A), cls */
+function card(o){
+ var tags=(o.tags||[]).map(function(t){return '<span class="dtag'+(t==="나만 보는 답"?' soft':'')+'">'+t+'</span>';}).join("");
+ var q=o.gone?'<p class="aq gone">질문 글은 남지 않았어요'+tbd()+'</p>':'<p class="aq">'+o.q+'</p>';
+ return '<article class="acard card'+(o.cls?' '+o.cls:'')+'">'
+  +'<div class="ahead">'+q+(o.links?'':'<button class="ibtn kebab" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button>')+'</div>'
+  +'<p class="abody'+(o.open?' open':'')+'">'+o.b+'</p>'
+  +'<div class="afoot"><span class="adate">'+(o.d||"12월 9일")+'</span>'+tags+(o.long&&!o.open?'<button class="tlink" type="button">더 읽기</button>':'')+'</div>'
+  +(o.links?'<div class="alinks">'+o.links.map(function(l){return '<button class="tlink'+(l==="지우기"?' del':'')+'" type="button">'+l+'</button>';}).join("")+'</div>':'')
+  +'</article>';}
+function gh(name,tags,extra){return '<div class="grp-h">'+(extra&&extra.small?'<span class="gsm">'+extra.small+'</span>':'')+'<span class="gn">'+name+'</span>'+(tags||[]).map(function(t){return '<span class="dtag">'+t+'</span>';}).join("")+(extra&&extra.link?'<span class="grow"></span><button class="tlink" type="button">'+extra.link+'</button>':'')+'</div>';}
+
+/* 시트 */
+function sheet(title,inner,opt){opt=opt||{};
+ return '<div class="scrim"></div><div class="sheet" role="dialog" aria-modal="true" aria-label="'+title.replace(/<[^>]+>/g,"")+'"><div class="grip"></div>'
+  +'<div class="sh-top"><h3>'+title+'</h3>'+(opt.noclose?'':'<button class="ibtn" type="button" aria-label="닫기">'+ico("close")+'</button>')+'</div>'+inner+'</div>';}
+function actSheet(q,rows){return sheet("이 답",'<p class="sqt">'+q+'</p>'+rows.map(function(r){return '<button class="actrow'+(r==="지우기"?' del':'')+'" type="button">'+r+'</button>';}).join(""));}
+function toast(t,act){return act?'<div class="ptoast act" role="status"><span>'+t+'</span><button class="tlink" type="button">'+act+'</button></div>':'<div class="ptoast" role="status" style="bottom:100px">'+t+'</div>';}
+
+/* 폰 하나 */
+function phone(o){
+ return '<div class="phone paper theme-night">'+STATUS
+  +(o.raw?o.raw:(o.head||head("다이어리"))+'<div class="dscroll">'+(o.body||"")+'</div>'+(o.tabs===false?'':tabs(o.tabs||"다이어리",o.order)))
+  +(o.over||"")+'</div>';}
+var SHOTS=[];
+function grp(t,s){SHOTS.push('<h2 class="grp">'+t+(s?'<small>'+s+'</small>':'')+'</h2>');}
+function shot(id,t,note,p){SHOTS.push('<section class="shot" aria-label="'+id+' '+t.replace(/<[^>]+>/g,"")+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
+var REC='<span class="opt">추천</span>', ALT='<span class="opt alt">대안</span>', DONE='<span class="opt done">정함</span>';
+
+
+Object.assign(ICO,{
+ mail:["KKKKKKK","KK...KK","K.K.K.K","K..K..K","K.....K","KKKKKKK"],
+ lock:["..KKK..",".K...K.",".K...K.","KKKKKKK","KKK.KKK","KKK.KKK","KKKKKKK"],
+ down:["K.....K",".K...K.","..K.K..","...K..."],
+ up:["...K...","..K.K..",".K...K.","K.....K"],
+ cake:[".K..K..K.",".K..K..K.","KKKKKKKKK","K.K.K.K.K","KKKKKKKKK","K.......K","K.......K","KKKKKKKKK"],
+ pot:["..K...K..",".KKK.KKK.","..KK.KK..","...KKK...","....K....","KKKKKKKKK",".K.....K.",".KKKKKKK."],
+ bottle:["...KKK...","...K.K...","..KKKKK..",".K.....K.",".K.KKK.K.",".K.K.K.K.",".K.KKK.K.",".K.....K.","..KKKKK.."],
+ sprout:["..K.K..",".KK.KK.","KKKKKKK","..KKK..","...K...","...K...","..KKK.."]
+});
+function phoneT(o){return '<div class="phone paper theme-night">'+STATUS+o.inner+(o.over||'')+'</div>';}
+var D=function(d){return '<span class="adate">'+d+'</span>';};
+var TAGSOFT='<span class="dtag soft">나만 보는 답</span>';
+/* ---- 시즌 자료 ---- */
+
+Object.assign(ICO,{home:["...KK...","..KKKK..",".KKKKKK.","KKKKKKKK",".K....K.",".K.KK.K.",".K.KK.K.",".KKKKKK."]});
+/* 12-16 대표 확정: 아래 탭 넷 = 아지트 · 다이어리 · 시즌 · 더보기 */
+function tabs(on){var T=[["home","아지트"],["book","다이어리"],["tree","시즌"],["more","더보기"]];
+ return '<nav class="tabs th" aria-label="큰 이동">'+T.map(function(t){var o=t[1]===on;return '<button type="button"'+(o?' class="on" aria-current="page"':'')+'>'+ico(t[0],24)+t[1]+'</button>';}).join("")+'</nav>';}
+var SEA=[
+ {n:"2026 연말 회고",y:"2026",st:"soon",d:"12월 25일",t:"fir"},
+ {n:"혼자 쓰는 겨울 노트",y:"2026",st:"soon",d:"12월 20일",t:"night"},
+ {n:"가을 독서 모임",my:"밑줄 대신 질문",y:"2026",st:"open",d:"11월 30일",t:"night",han:1},
+ {n:"여름 바다 여행 돌아보기",y:"2026",st:"open",d:"8월 31일",t:"fir",closed:1},
+ {n:"2025 연말 회고",y:"2025",st:"open",d:"2025년 12월 25일",t:"fir"},
+ {n:"가을 산책 모임",y:"2025",st:"open",d:"2025년 10월 15일",t:"night"},
+ {n:"봄 새 학기 다짐",y:"지운 시즌",st:"open",d:"2025년 4월 1일",t:"fir",del:1}
+];
+function dline(s){return s.d+(s.st==="soon"?" 공개 예정":" 공개");}
+function sname(s,cls){return s.my?'<span class="csm">'+s.n+'</span><span class="'+cls+'">'+s.my+'</span>':'<span class="'+cls+'">'+s.n+'</span>';}
+/* ====== 안 A ====== */
+function cover(s,i){
+ var st=s.st==="soon"?'<span class="band"><span>'+s.d+'</span><span>공개 예정</span></span>':'<span class="cst">'+dline(s)+'</span>';
+ var tg=(s.closed?'<span class="dtag">닫힘</span>':'')+(s.del?'<span class="dtag">지운 시즌</span>':'');
+ var lab=(s.my||s.n)+(s.my?", 시즌 이름 "+s.n:"")+", "+dline(s)+(s.closed?", 닫힘":"")+(s.del?", 지운 시즌":"")+(s.han?", 새 한마디가 있어요":"");
+ return '<a class="cover theme-'+s.t+(s.del?' gone':'')+(s.han?' hm':'')+(i%2?'':' tall')+'" href="#" aria-label="'+lab+'">'+sname(s,"cn")+'<span class="cico">'+ico(s.obj||"tree",34)+'</span>'+tg+st+(s.han?'<span class="newdot" aria-hidden="true"></span>':'')+'</a>';}
+function yhead(y,open){return '<h2 class="yh'+(open?'':' fold')+'"><button class="yhb" type="button" aria-expanded="'+open+'"><span>'+y+'</span><span class="yl"></span>'+ico(open?"up":"down",16)+'</button></h2>';}
+function shelfA(list,openYears){list=list||SEA;var h="",cur=null,row=[],op=true;
+ function flush(){if(row.length){h+='<div class="shrow">'+row.join("")+(row.length<2?'<span style="flex:1"></span>':'')+'</div><div class="plank"></div>';row=[];}}
+ list.forEach(function(s,i){if(s.y!==cur){flush();cur=s.y;op=!openYears||openYears.indexOf(s.y)>=0;h+=yhead(s.y,op);}if(op){row.push(cover(s,i));if(row.length===2)flush();}});
+ flush();return h;}
+function listA(shift){return phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc" style="margin-top:'+(shift||0)+'px">'+shelfA()+'</div></div>'+tabs("다이어리")});}
+function leaf(o){
+ return '<article class="leaf'+(o.priv?' priv':'')+'" aria-label="'+o.d+'에 남긴 답">'+(o.tape?'<i class="tape '+o.tape+'" aria-hidden="true"></i>':'')
+ +'<div class="lhead"><span class="ldate">'+o.d+'</span>'+(o.priv?TAGSOFT:'')+'<button class="ibtn kebab" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div>'
+ +'<p class="lq">'+o.q+'</p><p class="lbody'+(o.open?' open':'')+'">'+o.b+'</p>'
+ +(o.long?'<div class="lfoot"><button class="tlink" type="button">더 읽기</button></div>':'')
+ +(o.han?'<div class="hnote"><p class="hl">'+ico("mail",16)+'한마디</p><p><b>다람</b> '+o.han+'</p></div>':'')
+ +'</article>';}
+var P={
+ r1:{q:"이번 책에서 오래 남은 문장은?",b:"“우리는 늘 조금 늦게 안다.” 모임에서 이 문장 이야기를 오래 했다.",d:"11월 20일",han:"저도 그 문장에서 한참 멈췄어요.",tape:"l"},
+ r2:{q:"다음 모임에서 읽고 싶은 책은?",b:"겨울에 어울리는 얇은 시집.",d:"11월 28일",priv:1,tape:"r"},
+ r3:{q:"이 모임에서 새로 알게 된 것이 있다면?",b:"같은 책도 사람마다 밑줄 친 곳이 다르다는 것. 내가 그냥 넘긴 문장을 다른 사람은 한참 붙들고 있었다. 그래서 다음에는 밑줄 대신 질문을 적어 가 보려고 한다.",d:"11월 29일",long:1,tape:"l"},
+ s1:{q:"올해 나를 신나게 한 작은 물건이나 장소는?",b:"동네 끝 작은 서점의 창가 자리. 비 오는 날 거기 앉아 있으면 시간이 천천히 갔다.",d:"12월 3일",tape:"l"},
+ s2:{q:"올해 새로 해 본 것은?",b:"처음으로 혼자 기차를 타고 바다를 보러 갔다. 생각보다 무섭지 않았고, 돌아오는 길에 창밖을 보며 올해 있었던 일들을 하나씩 떠올렸다. 다 적으려니 길어져서 몇 가지만 남겨 둔다.",d:"12월 5일",long:1,tape:"r"},
+ s3:{q:"다가올 날, 내년 이맘때 문득 떠올리면 웃음이 날 장면 하나는?",b:"오래된 친구들과 김장하고 수육 먹는 장면.",d:"12월 9일",priv:1,tape:"l"}
+};
+function volA(name,meta,tagsHtml){return '<div class="vol"><p class="vn">'+name+'</p><p class="vm">'+meta+tagsHtml+'</p></div>';}
+function innerA(name,meta,body){return head(name,true)+'<div class="dscroll">'+body+'</div>'+tabs("다이어리");}
+/* ====== 안 B ====== */
+function stamp(s){return '<span class="stp'+(s.del?' sepia':'')+'" aria-hidden="true"><span class="art">'+ico("tree",32)+'</span></span>'+(s.st==="soon"?'<span class="pm soon" aria-hidden="true">'+s.d.replace(/^\d+년 /,"").replace("월 ","/").replace("일","")+'</span>':'<span class="pm" aria-hidden="true">'+s.d.replace(/^\d+년 /,"").replace("월 ","/").replace("일","")+'</span>');}
+function pcard(s){
+ var tg=(s.closed?'<span class="dtag">닫힘</span>':'')+(s.del?'<span class="dtag">지운 시즌</span>':'');
+ var lab=(s.my||s.n)+(s.my?", 시즌 이름 "+s.n:"")+", "+dline(s)+(s.closed?", 닫힘":"")+(s.del?", 지운 시즌":"")+(s.han?", 새 한마디가 있어요":"");
+ return '<a class="pc" href="#" aria-label="'+lab+'">'+(s.my?'<p class="psm">'+s.n+'</p>':'')+'<p class="pn">'+(s.my||s.n)+'</p><p class="ps">'+dline(s)+'</p>'+(tg?'<div class="pt">'+tg+'</div>':'')+stamp(s)+(s.han?'<span class="newdot" style="right:auto;left:auto;top:-7px;right:-7px" aria-hidden="true"></span>':'')+'</a>';}
+function listB(shift){var h="",cur=null;SEA.forEach(function(s){if(s.y!==cur){cur=s.y;h+='<h2 class="yh">'+s.y+'</h2>';}h+=pcard(s);});
+ return phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc" style="margin-top:'+(shift||0)+'px">'+h+'</div></div>'+tabs("다이어리")});}
+function env(o){
+ var open=!!o.open;
+ var s='<article class="env'+(open?' open':'')+'" aria-label="'+o.d+'에 남긴 답"><div class="flap" aria-hidden="true"></div>';
+ s+='<div class="eb"><button class="eopen" type="button" aria-expanded="'+open+'"><span class="eq">'+o.q+'</span>'+(open?'':'<span class="ep">'+o.b+'</span>')+'</button>';
+ if(!open)s+='<div class="ef">'+D(o.d)+(o.priv?TAGSOFT:'')+'</div>';
+ s+='</div><button class="ibtn kebab" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button>';
+ if(o.han&&!open)s+='<span class="newdot" style="top:-7px;right:-7px" role="img" aria-label="새 한마디가 있어요"></span>';
+ if(open){s+='<div class="letter"><p class="lbb" style="margin-top:0">'+o.b+'</p><div class="lsign">'+(o.priv?TAGSOFT:'')+D(o.d)+'</div>'
+   +(o.han?'<div class="slip"><p class="hl">'+ico("mail",16)+'한마디</p><p><b>다람</b> '+o.han+'</p></div>':'')+'</div>';}
+ return s+'</article>';}
+function innerB(name,sum,body){return head(name,true)+'<div class="dscroll">'+sum+body+'</div>'+tabs("다이어리");}
+
+
+function ent(o){
+ return '<section class="ent'+(o.priv?' priv':'')+'" aria-label="'+o.d+'에 남긴 답"><div class="eh"><h3 class="et">'+o.q+'</h3><button class="ibtn ekeb" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div>'
+ +'<p class="em">'+o.d+(o.priv?' '+TAGSOFT:'')+'</p><p class="eb2">'+o.b+'</p>'
+ +(o.han?'<div class="hnote"><p class="hl">'+ico("mail",16)+'한마디</p><p><b>다람</b> '+o.han+'</p></div>':'')+'</section>';}
+function spage(list){return '<article class="spage"><i class="tape" aria-hidden="true"></i>'+list.map(ent).join("")+'</article>';}
+function volA(s,note){return '<div class="vol">'+(s.my?'<p class="vm" style="margin:0">'+s.n+'</p><p class="vn">'+s.my+'</p>':'<p class="vn">'+s.n+'</p>')+'<p class="vm">'+dline(s)+(s.closed?' <span class="dtag">닫힘</span>':'')+'</p></div>'+(note||'');}
+function innerA(s,note,body){return head(s.my||s.n,true)+'<div class="dscroll">'+volA(s,note)+body+'</div>'+tabs("다이어리");}
+var SEAL='<p class="sealnote">'+ico("lock",18)+'<span>12월 25일에 함께 열려요. 그 전에는 이 답을 나만 봐요.</span></p>';
+var R1={q:"이번 책에서 오래 남은 문장은?",b:"“우리는 늘 조금 늦게 안다.” 모임에서 이 문장 이야기를 오래 했다.",d:"11월 20일",han:"저도 그 문장에서 한참 멈췄어요."};
+var R2={q:"다음 모임에서 읽고 싶은 책은?",b:"겨울에 어울리는 얇은 시집.",d:"11월 28일",priv:1};
+var R3={q:"이 모임에서 새로 알게 된 것이 있다면?",b:"같은 책도 사람마다 밑줄 친 곳이 다르다는 것. 내가 그냥 넘긴 문장을 다른 사람은 한참 붙들고 있었다. 그래서 다음에는 밑줄 대신 질문을 적어 가 보려고 한다.",d:"11월 29일",han:"밑줄 대신 질문, 저도 해 볼게요."};
+var S1={q:"올해 나를 신나게 한 작은 물건이나 장소는?",b:"동네 끝 작은 서점의 창가 자리. 비 오는 날 거기 앉아 있으면 시간이 천천히 갔다.",d:"12월 3일"};
+var S2={q:"올해 새로 해 본 것은?",b:"처음으로 혼자 기차를 타고 바다를 보러 갔다. 생각보다 무섭지 않았다.",d:"12월 5일"};
+var S3={q:"다가올 날, 내년 이맘때 떠올리면 웃음이 날 장면은?",b:"오래된 친구들과 김장하고 수육 먹는 장면.",d:"12월 9일",priv:1};
+var W1={q:"이번 겨울에 꼭 해 보고 싶은 것은?",b:"아침 일찍 첫눈 밟기.",d:"12월 1일"};
+var W2={q:"요즘 자주 떠오르는 말은?",b:"천천히 해도 괜찮다.",d:"12월 2일"};
+function innerB(name,sum,body){return head(name,true)+'<div class="dscroll">'+sum+body+'</div>'+tabs("다이어리");}
+function sumB(s,sub,soon){return '<div class="pcsum">'+(s.my?'<p class="vm" style="margin:0">'+s.n+'</p><p class="vn">'+s.my+'</p>':'<p class="vn">'+s.n+'</p>')+'<p class="vm">'+sub+'</p><span class="pm'+(soon?' soon':'')+'" aria-hidden="true">'+s.d.replace(/^\d+년 /,"").replace("월 ","/").replace("일","")+'</span></div>';}
+
+function deskT(inner,over,dim,cls){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+(over||'')+'</div>'+(dim?'<div class="side l"></div><div class="side r"></div>':'')+'</div>';}
+function shotW(id,t,note,p){SHOTS.push('<section class="shot wide" aria-label="'+id+' '+t+'"><h3>'+id+' · '+t+'</h3><p class="note">'+note+'</p>'+p+'</section>');}
+var MORE='<p class="morerow" role="status">'+ico("sand",18)+'불러오는 중…</p>';
+function listM(shift,fn){return fn(shift,MORE);}
+
+
+/* ===== 2차: 연도 많음 · 긴 제목 · 오브제 · 색 · 한마디 여럿 · 긴 답 ===== */
+var YS=[
+ {n:"2026 연말 회고",y:"2026",st:"soon",d:"12월 25일",t:"fir"},
+ {n:"가을 독서 모임",my:"밑줄 대신 질문",y:"2026",st:"open",d:"11월 30일",t:"night",han:1},
+ {n:"2025 연말 회고",y:"2025",st:"open",d:"2025년 12월 25일",t:"fir"},
+ {n:"가을 산책 모임",y:"2025",st:"open",d:"2025년 10월 15일",t:"night"},
+ {n:"봄 독서 모임",y:"2024",st:"open",d:"2024년 4월 20일",t:"fir"},
+ {n:"2023 연말 회고",y:"2023",st:"open",d:"2023년 12월 25일",t:"night"},
+ {n:"2022 연말 회고",y:"2022",st:"open",d:"2022년 12월 25일",t:"fir"},
+ {n:"2022 여름 모임",y:"2022",st:"open",d:"2022년 8월 14일",t:"night"},
+ {n:"첫 연말 회고",y:"2021",st:"open",d:"2021년 12월 25일",t:"fir"},
+ {n:"봄 새 학기 다짐",y:"지운 시즌",st:"open",d:"2025년 4월 1일",t:"fir",del:1}
+];
+var LONGN="아주 긴 이름의 시즌을 한 번 그려 보는 시험용 제목이에요 끝까지 보여요";
+var LONGM="올해의 끝에서 나에게 천천히 건네는 아주 긴 한마디를 적어 보았습니다요요";
+function yshelf(open,shift){return phoneT({inner:head("다이어리")+'<div class="dscroll"><div class="sc" style="margin-top:'+shift+'px">'+shelfA(YS,open)+'</div></div>'+tabs("다이어리")});}
+var LT=[{n:LONGN,y:"2026",st:"open",d:"11월 30일",t:"night"},{n:LONGN,my:LONGM,y:"2026",st:"open",d:"8월 31일",t:"fir"},{n:"가을 독서 모임",y:"2026",st:"open",d:"11월 1일",t:"fir"}];
+var OB=[{n:"2026 연말 회고",obj:"tree",t:"fir",d:"12월 25일",st:"open"},{n:"서른 번째 생일",obj:"cake",t:"night",d:"10월 3일",st:"open"},{n:"우리 동네 봄",obj:"pot",t:"fir",d:"4월 5일",st:"open"},{n:"바닷가 병편지",obj:"bottle",t:"night",d:"8월 15일",st:"open"},{n:"새 오브제(앱이 모르는 값)",obj:"book",t:"fir",d:"1월 9일",st:"open"}];
+var CL=[{n:"전나무 테마",obj:"tree",t:"fir",d:"11월 30일",st:"open"},{n:"밤 테마",obj:"tree",t:"night",d:"11월 29일",st:"open"},{n:"테마 없음 → 기본(밤)",obj:"cake",t:"night",d:"11월 28일",st:"open"},{n:"모르는 테마 → 기본(밤)",obj:"pot",t:"night",d:"11월 27일",st:"open"}];
+var NT=[["다람","저도 그 문장에서 한참 멈췄어요."],["눈오리","밑줄 대신 질문, 저도 해 볼게요."],["귤껍질","다음 모임이 벌써 기다려져요. 얇은 시집 좋아요."],["몽글","그 문장 덕에 오래 이야기했네요."],["솔방울","고마워요."],["도토리묵","저는 이 책 처음 읽었는데 다 같이 이야기하니 이해가 달라졌어요."],["두부","다음엔 같이 밑줄 그어요."],["파랑","좋은 모임이었어요."]];
+function notes(list,open){var show=open?list:list.slice(0,2),h='<div class="nlist">'+show.map(function(n){return '<div class="hnote"><p class="hl">'+ico("mail",16)+'한마디</p><p class="t"><b>'+n[0]+'</b> '+n[1]+'</p></div>';}).join("")+'</div>';
+ if(list.length>2)h+='<div class="nmore"><button class="tlink" type="button" aria-expanded="'+!!open+'">'+(open?'접기':'한마디 더 보기')+'</button></div>';return h;}
+function entN(o,list,open,long){return '<section class="ent" aria-label="'+o.d+'에 남긴 답"><div class="eh"><h3 class="et">'+o.q+'</h3><button class="ibtn ekeb" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div><p class="em">'+o.d+'</p><p class="eb2'+(long&&!open?' clamp':'')+'">'+o.b+'</p>'+(long?'<div class="rd"><button class="tlink" type="button" aria-expanded="'+!!open+'">'+(open?'접기':'더 읽기')+'</button></div>':'')+notes(list,open)+'</section>';}
+var R1m=Object.assign({},R1);
+var LONGB="올해는 유난히 길게 느껴졌다. 봄에는 새 일을 시작했고, 여름에는 처음으로 혼자 먼 곳에 다녀왔고, 가을에는 오래 미뤄 둔 책을 한 권씩 읽었다. 돌아보니 큰 사건보다 작은 장면이 더 오래 남는다. 비 오는 날 서점 창가에 앉아 있던 오후, 퇴근길에 먹은 따뜻한 국수 한 그릇, 친구와 나눈 길고 싱거운 통화. 그때는 그냥 지나간다고 생각했는데 이렇게 적어 놓고 보니 하나하나가 나를 여기까지 데려왔다. 내년에는 조금 더 천천히 걷고, 더 자주 멈춰서 둘러보고 싶다. 서두르지 않아도 괜찮다는 말을 올해 처음으로 믿게 되었으니까. 마지막으로, 이 글을 읽을 미래의 나에게 한 가지만 부탁하고 싶다. 잘 지내고 있다면 그걸로 충분하다고, 못 지내고 있어도 괜찮다고, 그냥 한 번 웃어 주기를.";
+var LA={q:"올해를 한 문장으로 적어 본다면?",b:LONGB,d:"12월 9일"};
+
+function deskA(inner){return '<div class="desk theme-night"><div class="phone paper theme-night col">'+STATUS+inner+'</div></div>';}
+
+/* ======================================================================
+   diary-options-568: 한마디 실패 + 다이어리 방향 3안
+   ====================================================================== */
+function sch(t){return '<span class="sch">'+t+'</span>';}
+function phoneX(inner,over,theme,cls){return '<div class="phone paper '+(theme||'theme-night')+(cls?' '+cls:'')+'">'+STATUS+inner+(over||'')+'</div>';}
+function deskX(inner,over,theme,cls){return '<div class="desk '+(theme||'theme-night')+'"><div class="phone paper '+(theme||'theme-night')+' col'+(cls?' '+cls:'')+'">'+STATUS+inner+(over||'')+'</div></div>';}
+function oh(label,face){return '<div class="oh"><button class="ibtn" type="button" aria-label="뒤로">'+ico("back")+'</button>'+(face?'<span class="fav sm" aria-hidden="true"></span>':'')+'<h1 class="ol">'+label+'</h1></div>';}
+/* 시즌 안 머리 띠. s: SEA 항목(또는 같은 모양). 내 제목(my)이 있으면 시즌 이름이 위에 작게 */
+function band(s,o){o=o||{};
+ var tg=(s.closed?sch("닫힘"):"")+(s.del?sch("지운 시즌"):"");
+ var d=s.dd||(s.d+(s.st==="soon"?" 공개 예정":" 공개"));
+ return '<div class="hb theme-'+s.t+(o.tight?' tight':'')+'"><span class="kk" aria-hidden="true">'+ico("tree",o.tight?30:40)+'</span><span class="bt">'+(s.my?'<span class="sm">'+s.n+'</span>':'')+'<h2 style="display:contents"><b>'+(s.my||s.n)+'</b></h2><span class="m"><span>'+d+'</span>'+tg+'</span></span></div>';}
+function cmt(c){return '<li class="cr"><span class="fav" aria-hidden="true"></span><div class="cb"><p class="cw"><b>'+c[0]+'</b><span class="cd">'+c[1]+'</span></p><p class="ct">'+c[2]+'</p></div></li>';}
+function thread(list){return list&&list.length?'<ul class="cl th3" aria-label="한마디">'+list.map(cmt).join("")+'</ul>':'';}
+var CM1=[["눈오리","11월 21일","저도 그 문장에서 한참 멈췄어요."]];
+var CM3=[["솔방울","11월 30일","밑줄 대신 질문, 저도 해 볼게요."],["눈오리","11월 30일","다음엔 같이 적어 봐요."]];
+var FAILT="한마디를 불러오지 못했어요.",RETRY="다시 시도하기";
+
+/* ---------- ② 한마디 불러오기 실패 ---------- */
+var AZ=[["이번 책에서 오래 남은 문장은?","11월 20일","“우리는 늘 조금 늦게 안다.” 모임에서 이 문장 이야기를 오래 했다."],["다음 모임에서 읽고 싶은 책은?","11월 21일","얇은 시집 한 권."],["모임이 끝나고 가장 먼저 한 일은?","11월 21일","집에 와서 밑줄 친 곳을 다시 읽었다."],["이 모임에서 새로 알게 된 것은?","11월 22일","같은 책도 밑줄이 사람마다 다르다는 것."],["다음 모임에서 해 보고 싶은 것은?","11월 23일","각자 질문 하나씩 적어 오기."]];
+function wr(){return '<div class="wr"><span class="in">다람에게 한마디</span><span class="go">쓰기</span></div>';}
+function thNow(){return '<div class="th2"><p class="fl" role="status">'+FAILT+'</p><button class="btn line" type="button">'+RETRY+'</button></div>';}
+function thLink(){return '<div class="th2 lk"><p class="fl" role="status">'+FAILT+'</p><button class="tlink" type="button">'+RETRY+'</button></div>';}
+function stripHtml(inner){return '<div class="fstrip'+(inner?' in':'')+'" role="status"><p>'+FAILT+'</p><button class="btn line sm" type="button">'+RETRY+'</button></div>';}
+function barHtml(cls){return '<div class="fbar abs'+(cls||'')+'" role="status"><p>'+FAILT+'</p><button class="btn line sm" type="button">'+RETRY+'</button></div>';}
+var AZS={n:"가을 독서 모임",d:"11월 20일에 열렸어요",dd:"11월 20일에 열렸어요",t:"fir",st:"open"};
+function azCards(mode,k){return AZ.slice(0,k||5).map(function(a,i){var th="";
+  if(mode==="now")th=thNow();
+  else if(mode==="c")th=i===0?thread(CM1).replace('th3','th3 loaded'):(i===1?thLink():"");
+  return '<article class="xa"><h3>'+a[0]+'</h3><p class="dm">다람 · '+a[1]+'</p><p class="b">'+a[2]+'</p>'+th+wr()+'</article>';}).join("");}
+function azitInner(v){var mode=v==="now"?"now":(v==="c"?"c":"clean");
+ return oh("다람",true)+band(AZS)+'<div class="xs">'+(v==="a"?stripHtml():"")+azCards(mode)+'</div>'+tabs("");}
+function azitPhone(v){return phoneX(azitInner(v),v==="b"?barHtml():"","theme-fir");}
+function flipInner(v){var th=v==="now"?thNow():(v==="a"?stripHtml(1):(v==="c"?thLink():""));
+ return oh("다람",true)+'<div class="fw"><div class="fc"><h2 class="fq">'+AZ[0][0]+'</h2><p class="dm">다람 · '+AZ[0][1]+'</p><p class="fb">'+AZ[0][2]+'</p>'+th+'</div></div><div class="writebar"><span class="in">다람에게 한마디</span><span class="go">쓰기</span></div>';}
+function flipPhone(v){return phoneX(flipInner(v),v==="b"?barHtml(" f"):"","theme-fir");}
+
+/* ---------- #568 공통 자료 ---------- */
+var S3=SEA[2];            /* 가을 독서 모임 · 내 제목 "밑줄 대신 질문" · 공개 후 · night */
+var E1=Object.assign({},R1,{cm:CM1}), E2=Object.assign({},R2), E3=Object.assign({},R3,{cm:CM3});
+function dhead(){return head("다이어리");}
+function wrapList(h){return '<div class="dscroll"><div class="sc">'+h+'</div></div>';}
+
+/* 안 1 */
+function d1ent(o){return '<section class="ent'+(o.priv?' priv':'')+'" aria-label="'+o.d+'에 남긴 답"><div class="eh"><h3 class="et">'+o.q+'</h3><button class="ibtn ekeb" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div><p class="em"><span>'+o.d+'</span>'+(o.priv?sch("나만 보는 답"):"")+'</p><p class="eb2">'+o.b+'</p>'+thread(o.cm)+'</section>';}
+function d1Season(s,list,note){return oh("다이어리")+band(s)+'<div class="sec2">'+(note||"")+'<article class="spage">'+list.map(d1ent).join("")+'</article></div>'+tabs("다이어리");}
+function d1List(shift){return dhead()+wrapList('<div style="margin-top:'+(shift||0)+'px">'+shelfA()+'</div>')+tabs("다이어리");}
+function d1Empty(){return dhead()+'<div class="cen2"><span class="kk2" aria-hidden="true">'+ico("book",36)+'</span><p class="t">아직 남긴 답이 없어요.</p></div>'+tabs("다이어리");}
+
+/* 안 2 */
+function d2row(s){var soon=s.st==="soon",m=s.d.replace(/^\d+년 /,"").match(/(\d+)월 (\d+)일/);
+ var tg=(s.closed?sch("닫힘"):"")+(s.del?sch("지운 시즌"):"");
+ var lab=(s.my||s.n)+(s.my?", 시즌 이름 "+s.n:"")+", "+dline(s)+(s.closed?", 닫힘":"")+(s.del?", 지운 시즌":"")+(s.han?", 새 한마디가 있어요":"");
+ return '<a class="r2'+(s.del?' gone':'')+'" href="#" aria-label="'+lab+'"><span class="dt" aria-hidden="true"><span class="mo">'+m[1]+'월</span><span class="dy">'+m[2]+'일</span></span><span class="sp" aria-hidden="true"><i class="'+(s.han?'on ':'')+(soon?'soon':'')+'"></i></span><span class="c2"><span class="row2"><span class="tx">'+(s.my?'<span class="sm">'+s.n+'</span>':'')+'<b>'+(s.my||s.n)+'</b><span class="m">'+(soon?'공개 예정':'공개')+'</span>'+(tg?'<span class="tg">'+tg+'</span>':'')+'</span><span class="kk" aria-hidden="true">'+ico("tree",30)+'</span></span></span></a>';}
+function d2List(){var h="",cur=null,open=false;SEA.forEach(function(s){if(s.y!==cur){if(open)h+='</div>';cur=s.y;h+='<h2 class="yh2">'+s.y+'</h2><div>';open=true;}h+=d2row(s);});if(open)h+='</div>';
+ return dhead()+wrapList(h)+tabs("다이어리");}
+function d2ans(o){var m=o.d.match(/(\d+)월 (\d+)일/);
+ return '<section class="r2 a2'+(o.priv?' priv':'')+'" aria-label="'+o.d+'에 남긴 답"><span class="dt" aria-hidden="true"><span class="mo">'+m[1]+'월</span><span class="dy">'+m[2]+'일</span></span><span class="sp" aria-hidden="true"><i></i></span><div class="c2"><div class="row2"><h3 class="q2">'+o.q+'</h3><button class="ibtn kb2" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div>'+(o.priv?'<div class="m2x">'+sch("나만 보는 답")+'</div>':'')+'<p class="eb3">'+o.b+'</p>'+thread(o.cm)+'</div></section>';}
+function d2Season(s,list,note){return oh("다이어리")+band(s)+'<div class="sec2" style="padding-top:18px">'+(note||"")+'<div>'+list.map(d2ans).join("")+'</div></div>'+tabs("다이어리");}
+function d2Empty(){return dhead()+'<div class="stem0"><span class="sp0" aria-hidden="true"><i></i></span><p>아직 남긴 답이 없어요.</p></div>'+tabs("다이어리");}
+
+/* 안 3 */
+function d3card(o,nav){return '<div class="d3"><div class="stage">'+(nav.prev?'<span class="prv" aria-hidden="true"></span>':'')+(nav.next?'<span class="nxt" aria-hidden="true"></span>':'')+'<article class="lt'+(o.priv?' priv':'')+'" aria-label="'+o.d+'에 남긴 답"><div class="top3"><span class="dd">'+o.d+'</span>'+(o.priv?sch("나만 보는 답"):"")+'<button class="ibtn kb2" type="button" aria-label="이 답에 할 수 있는 것">'+ico("more",24)+'</button></div><h3 class="q2">'+o.q+'</h3><p class="bd">'+o.b+'</p><span class="grow"></span>'+thread(o.cm)+'</article></div><div class="nv">'+(nav.prev?'<button class="btn line" type="button">‹ 앞 장</button>':'<span class="sp1"></span>')+(nav.next?'<button class="btn primary" type="button">다음 장 ›</button>':'<span class="sp1"></span>')+'</div></div>';}
+function d3Season(s,o,nav,note){return oh("다이어리")+band(s,{tight:1})+(note||"")+d3card(o,nav)+tabs("다이어리");}
+function d3Empty(){return dhead()+'<div class="letterempty"><p>아직 남긴 답이 없어요.</p></div>'+tabs("다이어리");}
+
+/* ======================== 화면 목록 ======================== */
+var S_='<span class="when s">12/25 전 가능</span>', L_='<span class="when l">1/8 뒤(구조)</span>';
+grp("② 한마디 불러오기 실패 — 남의 아지트 시즌 안(답 다섯 개가 모두 실패한 때) · 넘겨보기 카드","답이 다섯 개여도 말하는 곳은 한 곳. 같은 부품(CardComments)이 아지트와 넘겨보기에 같은 규칙을 쓴다");
+shot("cm-now-390","지금 · 답마다 문장 + 큰 버튼","답 다섯 개가 모두 실패하면 '다시 시도하기' 버튼이 다섯 개. 대표가 이상하다고 한 화면(12-18).",azitPhone("now"));
+shot("cm-a-390",REC+"안 A · 맨 위 한 줄 + 버튼 하나","띠 아래 첫 줄에 한 번만 말한다. 답 카드는 깨끗하다(한마디 자리가 비어 있고 쓰기 줄만). 누르면 실패한 것만 다시 부른다. 스크롤하면 위로 올라간다.",azitPhone("a"));
+shot("cm-b-390","안 B · 바닥에 뜨는 막대","화면 아래에 떠 있고 스크롤해도 따라온다. 엄지가 닿는다. 단점: 쓰기 줄·아래 탭과 겹쳐 붐빈다(넘겨보기는 쓰기 줄이 고정이라 더 붐빔).",azitPhone("b"));
+shot("cm-c-390","안 C · 하나만 실패하면 그 카드 안 글자 링크","첫 카드는 한마디를 받았고 둘째 카드만 실패: 그 카드 안에 작은 글자 한 줄 + 글자 링크. 둘 이상 실패하면 안 A의 맨 위 한 줄로 바뀐다(규칙 두 갈래).",azitPhone("c"));
+shot("cf-now-390","넘겨보기 · 지금","카드 한 장이라 큰 버튼 하나는 이상하지 않지만 크다.",flipPhone("now"));
+shot("cf-a-390",REC+"넘겨보기 · 안 A","한마디 자리에 한 줄 + 작은 보조 버튼(48). 아지트의 맨 위 한 줄과 같은 부품이다(카드가 한 장이라 카드 안에 둔다).",flipPhone("a"));
+shot("cf-b-390","넘겨보기 · 안 B","고정 쓰기 줄 바로 위에 막대가 겹쳐 쌓인다.",flipPhone("b"));
+shot("cf-c-390","넘겨보기 · 안 C","한 장이므로 늘 '하나만 실패' 경우: 카드 안 글자 링크.",flipPhone("c"));
+shotW("cm-a-1280","1280 · 안 A (아지트)","칸 480 가운데.",deskX(azitInner("a"),"","theme-fir"));
+
+grp("#568 다이어리 방향 — 지금","책장(표지) → 시즌 안(일기장 한 장). 머리는 가운데 제목, 한마디는 기울어진 쪽지.");
+shot("now-shelf-390","지금 · 책장","표지 나무 픽셀, 어긋난 높이, 두 가지 칩 모양(#541 이전 값을 쓰는 시안 코드).",phoneX(dhead()+wrapList(shelfA())+tabs("다이어리")));
+shot("now-season-390","지금 · 시즌 안","머리: ← + 가운데 제목(시즌 이름이 한 번 더 나옴), 한 장에 테이프·구멍·붉은 줄·쪽지.",phoneX(innerA(S3,"",spage([R1,R2,R3]))));
+shot("now-empty-390","지금 · 빈 다이어리","책 그림 + 한 줄.",phoneX(dhead()+'<div class="cen2">'+ico("book",40)+'<p class="t">아직 남긴 답이 없어요.</p></div>'+tabs("다이어리")));
+
+grp("안 1. 책장·일기장은 그대로, 머리와 여백과 한마디 부품만 아지트와 맞춤","머리 = ← 다이어리 + 꽉 찬 띠(아지트 (가)와 같은 값). 한마디 = 아지트·넘겨보기와 같은 줄 모양. "+S_);
+shot("d1-shelf-390","안 1 · 책장",S_+" 표지 높이를 같게, 그림은 아지트의 기념품 그림 칸, 칩은 #541 값. 구조는 그대로.",phoneX(d1List(0),"","theme-night","o1"));
+shot("d1-season-390","안 1 · 시즌 안",S_+" 머리가 ← 다이어리 + 띠(이름 간판체, 내 제목이면 시즌 이름이 위에 작게). 테이프·기울임 없음. 한마디는 다른 화면과 같은 줄.",phoneX(d1Season(S3,[E1,E2,E3]),"","theme-night","o1"));
+shot("d1-before-390","안 1 · 시즌 안, 공개 전",S_+" 한마디 자리 없음. 안내 한 줄 + 내 답만.",phoneX(d1Season(SEA[0],[Object.assign({},S1)],SEAL),"","theme-night","o1"));
+shot("d1-empty-390","안 1 · 빈 다이어리",S_+" 그림 칸 하나 + 한 줄.",phoneX(d1Empty(),"","theme-night","o1"));
+shotW("d1-season-1280","안 1 · 1280 시즌 안","칸 480 가운데. 띠는 칸 폭을 채운다.",deskX(d1Season(S3,[E1,E2,E3]),"","theme-night","o1"));
+
+grp("안 2. 줄기: 날짜 칸 + 세로선, 책장 대신 줄","시즌이 많아지면 한눈에 훑는다. 시즌 안은 날짜가 왼쪽에 서서 일기 목록처럼 읽힌다. "+L_);
+shot("d2-list-390","안 2 · 목록",L_+" 해 머리 아래 세로선에 시즌이 매달린다. 한 줄 = 공개일(왼쪽) + 이름 + 칩 + 그림. 새 한마디는 선 위 점(숫자 없음).",phoneX(d2List(),"","theme-night"));
+shot("d2-season-390","안 2 · 시즌 안",L_+" 같은 띠 머리. 답마다 왼쪽에 날짜, 질문·본문·한마디가 이어진다. 카드·테두리 없음.",phoneX(d2Season(S3,[E1,E2,E3]),"","theme-night"));
+shot("d2-empty-390","안 2 · 빈 다이어리",L_+" 선이 점 하나에서 끝나고 한 줄.",phoneX(d2Empty(),"","theme-night"));
+shotW("d2-list-1280","안 2 · 1280 목록","칸 480 가운데.",deskX(d2List(),"","theme-night"));
+
+grp("안 3. 한 장씩: 시즌 안을 목록 대신 한 번에 한 장(넘겨보기와 같은 몸)","목록은 안 1의 책장. 시즌 안에서 답 한 장이 화면을 채우고 앞·뒤 장으로 넘긴다. 쪽 수·진행 표시 없음. "+L_);
+shot("d3-first-390","안 3 · 시즌 안 첫 장",L_+" 띠는 낮게(그림 48). 답 한 장 + 한마디. 오른쪽 가장자리에 다음 장이 살짝 보인다. 첫 장에는 '앞 장'이 없다(사라진다. 흐리게 두지 않는다).",phoneX(d3Season(S3,E1,{next:1}),"","theme-night"));
+shot("d3-mid-390","안 3 · 둘째 장(나만 보는 답)",L_+" 칩과 점선 테두리. 한마디가 없으면 그 자리를 그리지 않는다.",phoneX(d3Season(S3,E2,{prev:1,next:1}),"","theme-night"));
+shot("d3-before-390","안 3 · 공개 전",L_+" 안내 한 줄 + 내 답 한 장. 한마디 자리 없음.",phoneX(d3Season(SEA[0],S1,{next:1},SEAL.replace('class="sealnote"','class="sealnote" style="margin:12px 20px 0"')),"","theme-night"));
+shot("d3-empty-390","안 3 · 빈 다이어리",L_+" 한 줄만. 빈 쪽·빈 칸을 그리지 않는다.",phoneX(d3Empty(),"","theme-night"));
+shotW("d3-first-1280","안 3 · 1280 첫 장","칸 480 가운데.",deskX(d3Season(S3,E1,{next:1}),"","theme-night"));
+
+document.getElementById("board").innerHTML=SHOTS.join("");
+
+</script>
+</body>
+</html>
