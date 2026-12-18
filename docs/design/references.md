@@ -475,3 +475,24 @@
   - 가져올 점: 남의 방은 주인과 방이 먼저 나오고 둘러보는 일이 가볍다. 우리는 시즌 안에서 주인 줄(얼굴 + 이름)을 제목 바로 아래에 둔다.
   - 피할 점: 인기 순위·따르기 수(우리는 개수·랭킹을 만들지 않는다).
 - 질감·색: 2차 시안과 같은 a4 토큰·기념품 그림. 남의 그림 파일은 넣지 않았다.
+
+---
+
+# 12-19 시즌 안 통합: 목록 카드 → 한 장 (#568, designer)
+
+`design/current/unified-568.md`에 쓴다. 웹 검색 요약이라 원문 전체를 읽지는 않았다. 아래에 "추정"이라고 적은 것은 검색으로 확인하지 못했다.
+
+- **Instagram 피드와 글 상세** (같은 구조: 목록 카드에 댓글 미리보기, 눌러서 상세, 입력 칸은 상세에 하나) — https://medium.com/@vinaydeepak/the-curious-case-of-instagram-comments-11190f1b6291 (검색 요약. 입력 칸 위치는 추정)
+  - 가져올 점: 피드에는 댓글을 몇 줄만 미리 보이고 "모두 보기"로 상세에 들어간다. 입력은 상세에 하나. 우리는 목록에 미리보기 하나 + "한마디 보기 ›".
+  - 피할 점: 좋아요·댓글 수 표시. 피드마다 입력 칸을 두는 것(이번 대표 지적).
+- **Journey 목록→한 편** (같은 화면: 일기 목록에서 한 편 열기) — https://support.journey.cloud/en/categories/app-interface-functionalities/articles/timeline-interface-in-journey (검색 요약)
+  - 가져올 점: 목록 줄은 미리보기 글 + 날짜. 한 편은 따로 큰 화면.
+  - 피할 점: 리뷰가 지적한 두 가지: 한 편을 열기 어려운 것(길게 눌러야 함), 닫으면 목록 자리로 돌아가지 않는 것. 우리는 카드 전체가 누르는 곳이고 ←는 같은 자리로 돌아간다.
+- **Day One 일기 목록** (12-18 항목과 같은 출처) — https://dayoneapp.com/guides/tips-and-tutorials/timeline-view-customization/ (검색 요약)
+  - 가져올 점: 목록에서는 몇 줄만 보이고 한 편은 눌러서 읽는다.
+  - 피할 점: 연속 기록 표시.
+- **긴 글 "더 보기" 접기** — https://baymard.com/blog/truncation-design , https://next.primer.style/accessibility/patterns/truncation (검색 요약. Medium 자체는 확인하지 못했다)
+  - 가져올 점: "더 보기"는 접힌 글 바로 아래에 둔다. 아주 길 때만 접는다. 접힌 상태는 `aria-expanded`로 알린다.
+  - 피할 점: 몇 글자만 더 나오는 "더 보기".
+- **BeReal·Locket 한 장씩** — 이번에는 검색하지 않았다. 12-18 Apple Journal 항목과 앱 안 넘겨보기(`AnswerFlip`)를 기준으로 삼았다(추정이 아니라 우리 코드).
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
