@@ -1,7 +1,14 @@
-"""`GET /me/azit`, `GET /azits/{nickname}` 엔드포인트 (docs/architecture/contracts/azits.md).
+"""`GET /me/azit`, `GET /azits/{nickname}`, `PUT /me/azit/bubbles` 엔드포인트
+(docs/architecture/contracts/azits.md).
 
-둘 다 로그인이 필요하다(`app.features.auth.logged_in`). 읽기만 하므로 계정 행을 잠그지 않는다
-(`account_lock="none"`, 세션 조회가 문장 하나로 계정을 확인한다).
+모두 로그인이 필요하다(`app.features.auth.logged_in`). 계정 행을 따로 잠그지 않는다
+(`account_lock="none"`, 세션 조회가 문장 하나로 계정을 확인한다). `PUT`의 잠금은 UPDATE의
+행 잠금이다.
+
+`PUT /me/azit/bubbles`의 검사 순서: 인증(웹 세션이면 CSRF) → `409 nickname_required` →
+`400 invalid_body` → `400 invalid_bubble`. 본문 모양(`invalid_body`)은 여기서 보고 판정은
+`service.replace_bubbles`가 한다(닉네임을 먼저 보려면 본문이 틀려도 그 함수를 부른다). 말풍선 글과
+걸린 낱말은 로그·오류에 남기지 않는다.
 
 `GET /azits/{nickname}`의 검사 순서: 인증 → `limit` → `cursor` → 형식 틀림 `404`(SQL 없음) →
 방문 불가 `404` → `200`. 조회 키는 `app.core.nickname.nickname_lookup_key`다. 로그에는 닉네임을
@@ -22,7 +29,15 @@ from fastapi.responses import JSONResponse
 from pydantic import Field, create_model
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.http import encode_cursor, error, iso, not_found, read_page
+from app.core.http import (
+    encode_cursor,
+    error,
+    iso,
+    json_object,
+    not_found,
+    read_page,
+    unauthorized,
+)
 from app.core.nickname import nickname_lookup_key
 from app.core.openapi import (
     CLOSED,
@@ -30,6 +45,7 @@ from app.core.openapi import (
     UNAUTHORIZED_DOC,
     UNAVAILABLE_DOC,
     page_params,
+    request_body,
 )
 from app.features.answers import AnswerDeps, IconDoc
 from app.features.auth import logged_in
@@ -77,6 +93,7 @@ _MyAzit = create_model(
     nickname=(str | None, Field(description="닉네임을 짓기 전이면 null")),
     icon=(IconDoc | None, Field(description="닉네임을 짓기 전이면 null")),
     keepsakes=(list[_MyKeepsake], ...),
+    bubbles=(list[str], Field(description="말풍선 목록. 닉네임을 짓기 전이면 []")),
 )
 _JointSeason = create_model(
     "JointSeason",
@@ -93,7 +110,23 @@ _Azit = create_model(
     keepsakes=(list[_Keepsake], Field(description="받은 기념품 전부. 페이지와 상관없다")),
     seasons=(list[_JointSeason], Field(description="함께한 시즌 한 페이지")),
     next_cursor=(str | None, Field(description="다음 페이지 커서. 없으면 null")),
+    bubbles=(list[str], Field(description="O의 말풍선 목록 전부. 페이지와 상관없다")),
 )
+_NewBubbles = create_model(
+    "NewBubbles",
+    bubbles=(list[str], Field(description="바꿀 말풍선 목록 전체. 빈 배열은 모두 비움")),
+)
+_Bubbles = create_model(
+    "Bubbles",
+    __config__=CLOSED,
+    bubbles=(list[str], Field(description="저장한 목록(정리한 값, 보낸 순서)")),
+)
+# 계약의 오류 코드 → 상태 코드. `unauthorized`·`forbidden`·`unavailable`은 인증이 낸다.
+_BUBBLE_STATUS: Final = {
+    "nickname_required": 409,
+    "invalid_body": 400,
+    "invalid_bubble": 400,
+}
 
 
 def _deps(request: Request) -> AnswerDeps | None:
@@ -138,11 +171,56 @@ async def my_azit(request: Request) -> Response:
             "nickname": mine.nickname,
             "icon": None if mine.icon is None else dataclasses.asdict(mine.icon),
             "keepsakes": [_keepsake_item(k, mine=True) for k in mine.keepsakes],
+            "bubbles": mine.bubbles,
         }
 
     result = await logged_in(request, _deps(request), work, _WHAT, account_lock="none")
     if isinstance(result, Response):
         return result
+    return JSONResponse(result)
+
+
+def _bubble_list(payload: dict[str, Any] | None) -> list[str] | None:
+    """본문 모양: JSON 객체에 `bubbles` 배열이 있고 원소가 모두 문자열이면 그 목록. 아니면 None."""
+    if payload is None:
+        return None
+    raw = payload.get("bubbles")
+    if not isinstance(raw, list) or not all(isinstance(b, str) for b in raw):
+        return None
+    return list(raw)
+
+
+@azits_router.put(
+    "/me/azit/bubbles",
+    response_model=_Bubbles,
+    responses={
+        400: {"description": "`invalid_body`, `invalid_bubble`"},
+        **UNAUTHORIZED_DOC,
+        403: {"description": "`forbidden`(웹 세션 CSRF)"},
+        409: {"description": "`nickname_required`"},
+        **UNAVAILABLE_DOC,
+    },
+    openapi_extra=request_body(_NewBubbles),
+)
+async def put_azit_bubbles(request: Request) -> Response:
+    """내 말풍선 목록 전체를 바꾼다. 닉네임이 없으면 409가 본문 검사보다 먼저다."""
+    bubbles = _bubble_list(await json_object(request))
+
+    async def work(
+        session: AsyncSession, user_id: uuid.UUID, now: datetime
+    ) -> dict[str, Any] | str:
+        try:
+            return {"bubbles": await service.replace_bubbles(session, user_id, bubbles)}
+        except service._Refused as refused:
+            return refused.code
+
+    result = await logged_in(request, _deps(request), work, _WHAT, account_lock="none")
+    if isinstance(result, Response):
+        return result
+    if isinstance(result, str):
+        if result == "unauthorized":
+            return unauthorized()
+        return error(_BUBBLE_STATUS[result], result)
     return JSONResponse(result)
 
 
@@ -179,6 +257,7 @@ async def azit(request: Request, nickname: str) -> Response:
             "keepsakes": [_keepsake_item(k, mine=False) for k in visit.keepsakes],
             "seasons": [_season_item(s) for s in visit.seasons],
             "next_cursor": cursor,
+            "bubbles": visit.bubbles,
         }
 
     result = await logged_in(request, _deps(request), work, _WHAT, account_lock="none")

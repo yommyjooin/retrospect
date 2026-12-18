@@ -302,6 +302,16 @@ curl -X PATCH localhost:8080/comments/$COMMENT_ID -H "Authorization: Bearer $TOK
 공개 뒤에, 그 시즌의 볼 수 있는 계정(참여자·시즌 주인)이 남의 답(남의 나만 보는 답 제외)과 자기 답에 쓴다(12-17). 목록은 최신순이다. 답 주인이 자기 답에 쓴 한마디는 숨길 수 없다(`PATCH` 404). 한마디 행은
 답이나 쓴 계정이 지워지면 함께 지워진다. 마이그레이션 `0019`를 내릴 때 한마디가 있으면 실패한다.
 
+### 아지트 말풍선 (계약: `docs/architecture/contracts/azits.md` "아지트 말풍선", #552)
+
+```
+curl -X PUT localhost:8080/me/azit/bubbles -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' -d '{"bubbles":["안녕","반가워"]}'
+                                         # 200 {"bubbles": [...]}(정리한 값), 목록 전체를 바꾼다. []는 모두 비움
+```
+
+글은 3개까지, 각 1-20자이고 닉네임 글자 규칙과 욕설 목록(`app/nickname_words.toml`의 `profanity`)을 따른다(사칭 낱말은 안 막는다). 거절: `409 nickname_required`(닉네임 전) → `400 invalid_body`(모양, 4개 이상) → `400 invalid_bubble`. 읽기는 `GET /me/azit`·`GET /azits/{nickname}`의 `bubbles`. 마이그레이션 `0021`을 내리면 모든 말풍선 글을 잃는다.
+
 ### 다이어리 (계약: `docs/architecture/contracts/diary.md`, #281)
 
 ```

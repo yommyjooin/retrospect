@@ -6,10 +6,11 @@
 
 from app.core.nickname import nickname_key_of
 from app.features.accounts.api import AccountDeps, delete_router, nickname_router
-from app.features.accounts.service import suggestion_words
+from app.features.accounts.service import bubble_problem, suggestion_words
 
 __all__ = [
     "AccountDeps",
+    "bubble_problem",
     "delete_router",
     "nickname_key_of",
     "nickname_router",

@@ -2,7 +2,8 @@
 시즌",
 "기념품 셈", "경계" (#501).
 
-- 응답 키는 정확히 `nickname`, `icon`, `keepsakes`, `seasons`, `next_cursor`. `JointSeason` 키는
+- 응답 키는 정확히 `nickname`, `icon`, `keepsakes`, `seasons`, `next_cursor`, `bubbles`(#552).
+  `JointSeason` 키는
   정확히
   `title`, `reveal_at`, `invite_code`(보여주는 형).
 - `seasons`: 함께한 시즌(혼자 시즌 아님, 지운 시즌 아님, 공개됨, V와 O가 둘 다 볼 수 있는 계정).
@@ -12,7 +13,7 @@
   같은 DB·`clock()`에서 O의 `GET /me/azit`의 `received` 항목과 (`object_type`, `year`)
   목록·순서가 같다.
 - 대소문자·띄어쓰기·전각만 다른 경로도 같은 아지트. 응답 `nickname`은 O가 저장한 모양.
-- 쿼리 수 5 이하(함께한 시즌·답·기념품 수와 상관없음).
+- 쿼리 수 6 이하(함께한 시즌·답·기념품·말풍선 수와 상관없음, #552에서 5 → 6).
 """
 
 from __future__ import annotations
@@ -76,7 +77,7 @@ async def test_a_shared_revealed_season_gives_200_with_exactly_the_contract_keys
     s = await shared(w, "s", v, o, Y2026)
     assert o.nickname is not None
     body = azit_ok(w.api, v, o.nickname)
-    assert set(body) == {"nickname", "icon", "keepsakes", "seasons", "next_cursor"}
+    assert set(body) == {"nickname", "icon", "keepsakes", "seasons", "next_cursor", "bubbles"}
     assert body["nickname"] == o.nickname
     assert body["icon"] == o.icon
     assert body["keepsakes"] == [
@@ -502,7 +503,7 @@ async def test_after_a_rename_the_new_nickname_opens_the_azit(w: AzWorld) -> Non
 
 
 @pytest.mark.parametrize("size", [1, 8], ids=["one", "many"])
-async def test_a_visit_runs_at_most_five_queries_whatever_the_data_size(
+async def test_a_visit_runs_at_most_six_queries_whatever_the_data_size(
     w: AzWorld, size: int
 ) -> None:
     v, o = w.person("쿼리수"), w.person("주인")
@@ -516,4 +517,4 @@ async def test_a_visit_runs_at_most_five_queries_whatever_the_data_size(
         with count_queries() as captured:
             r = azit(w.api, v.token, o.nickname, limit=limit)
         assert r.status_code == 200, r.text
-        assert len(captured) <= 5, [c.statement for c in captured]
+        assert len(captured) <= 6, [c.statement for c in captured]

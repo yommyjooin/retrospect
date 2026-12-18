@@ -2,7 +2,8 @@
 "순서",
 "경계" (#501).
 
-- 응답 키는 정확히 `nickname`, `icon`, `keepsakes`. 닉네임을 짓기 전이면 `nickname`·`icon`은 `null`.
+- 응답 키는 정확히 `nickname`, `icon`, `keepsakes`, `bubbles`(#552). 닉네임을 짓기 전이면
+  `nickname`·`icon`은 `null`, `bubbles`는 `[]`.
 - `keepsakes`는 V의 받은 기념품과 곧 올 기념품. 같은 (`object_type`, 기념품 해)의 받은 기념품이
   있으면
   곧 올 기념품은 없다. 곧 올 기념품의 `reveal_at`은 그 항목의 공개 전 시즌 중 가장 이른 값.
@@ -13,7 +14,7 @@
   하나면 그 답 id. 공개 전 시즌의 답은 세지 않는다. `upcoming`은 늘 `null`.
 - 순서: `upcoming`(reveal_at 오름차순, 같으면 object_type) 다음 `received`(year 내림차순, 같으면
   object_type).
-- 쿼리 수 3 이하(데이터 수와 상관없음).
+- 쿼리 수 4 이하(데이터 수와 상관없음, #552에서 3 → 4).
 """
 
 from __future__ import annotations
@@ -64,13 +65,13 @@ def test_my_azit_without_a_nickname_has_null_nickname_and_icon_and_no_keepsakes(
     token, _ = aapi.login_user()
     r = my_azit(aapi, token)
     assert r.status_code == 200, r.text
-    assert r.json() == {"nickname": None, "icon": None, "keepsakes": []}
+    assert r.json() == {"nickname": None, "icon": None, "keepsakes": [], "bubbles": []}
 
 
 def test_my_azit_has_exactly_the_contract_keys_and_my_nickname_and_icon(aapi: AnswerApi) -> None:
     me = aapi.person("내아지트Ab")
     body = my_azit_ok(aapi, me)
-    assert set(body) == {"nickname", "icon", "keepsakes"}
+    assert set(body) == {"nickname", "icon", "keepsakes", "bubbles"}
     assert body["nickname"] == me.nickname
     assert body["icon"] == me.icon
     assert body["keepsakes"] == []
@@ -466,7 +467,7 @@ async def test_upcoming_come_first_by_reveal_at_then_received_by_year_descending
 
 
 @pytest.mark.parametrize("size", [0, 1, 12], ids=["empty", "one", "many"])
-async def test_my_azit_runs_at_most_three_queries_whatever_the_data_size(
+async def test_my_azit_runs_at_most_four_queries_whatever_the_data_size(
     w: AzWorld, size: int
 ) -> None:
     me = w.person("쿼리수")
@@ -479,5 +480,5 @@ async def test_my_azit_runs_at_most_three_queries_whatever_the_data_size(
     with count_queries() as captured:
         r = my_azit(w.api, me.token)
     assert r.status_code == 200, r.text
-    assert len(captured) <= 3, [c.statement for c in captured]
+    assert len(captured) <= 4, [c.statement for c in captured]
     assert normalize_my(r.json()["keepsakes"]) == w.my(me)

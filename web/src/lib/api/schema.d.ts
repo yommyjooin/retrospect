@@ -351,6 +351,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/azit/bubbles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Azit Bubbles
+         * @description 내 말풍선 목록 전체를 바꾼다. 닉네임이 없으면 409가 본문 검사보다 먼저다.
+         */
+        put: operations["put_azit_bubbles_me_azit_bubbles_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/delete": {
         parameters: {
             query?: never;
@@ -776,6 +796,11 @@ export interface components {
         };
         /** Azit */
         Azit: {
+            /**
+             * Bubbles
+             * @description O의 말풍선 목록 전부. 페이지와 상관없다
+             */
+            bubbles: string[];
             icon: components["schemas"]["Icon"];
             /**
              * Keepsakes
@@ -794,6 +819,14 @@ export interface components {
              * @description 함께한 시즌 한 페이지
              */
             seasons: components["schemas"]["JointSeason"][];
+        };
+        /** Bubbles */
+        Bubbles: {
+            /**
+             * Bubbles
+             * @description 저장한 목록(정리한 값, 보낸 순서)
+             */
+            bubbles: string[];
         };
         /** CommentItem */
         CommentItem: {
@@ -1191,6 +1224,11 @@ export interface components {
         };
         /** MyAzit */
         MyAzit: {
+            /**
+             * Bubbles
+             * @description 말풍선 목록. 닉네임을 짓기 전이면 []
+             */
+            bubbles: string[];
             /** @description 닉네임을 짓기 전이면 null */
             icon: components["schemas"]["Icon"] | null;
             /** Keepsakes */
@@ -2937,6 +2975,83 @@ export interface operations {
                 headers: {
                     /** @description 항상 `Bearer` */
                     "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unavailable` */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    put_azit_bubbles_me_azit_bubbles_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Bubbles
+                     * @description 바꿀 말풍선 목록 전체. 빈 배열은 모두 비움
+                     */
+                    bubbles: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bubbles"];
+                };
+            };
+            /** @description `invalid_body`, `invalid_bubble` */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `unauthorized` */
+            401: {
+                headers: {
+                    /** @description 항상 `Bearer` */
+                    "WWW-Authenticate"?: "Bearer";
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `forbidden`(웹 세션 CSRF) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description `nickname_required` */
+            409: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content: {

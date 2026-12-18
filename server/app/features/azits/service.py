@@ -14,6 +14,10 @@
 - 함께한 시즌 문장은 O의 후보 시즌(O의 답이 달린 질문의 시즌 UNION ALL O가 주인인 시즌)에서
   출발한다. 후보 없이 `seasons` 전체를 읽지 않는다(db-reviewer 12-17). 후보 안에서 V와 O가 둘 다
   볼 수 있는 계정인지(`can_view_season_clause`)를 본다.
+- 말풍선(#552): `GET /azits/{nickname}`의 넷째 문장은 O의 `azit_bubbles`만 읽는다. 방문할 수 없으면
+  O 자리가 NULL 바인드라 0행이다(`_find_owner`에는 이 열이 없다. 방문 불가여도 O의 행을
+  돌려주기 때문이다).
+  `replace_bubbles`는 `UPDATE ... RETURNING` 한 문장으로 쓴다(행 잠금이 겹친 요청을 줄 세운다).
 - 서비스는 `commit()`을 부르지 않는다. 닉네임과 답 본문은 로그에 남기지 않고 어떤 SELECT에도 답
   본문 열이 없다.
 """
@@ -42,17 +46,22 @@ from sqlalchemy import (
     tuple_,
     type_coerce,
     union_all,
+    update,
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.core.clock import require_aware
+from app.core.nickname import clean_nickname
 from app.db.models import Answer, Question, Season, User
+from app.features.accounts import bubble_problem
 from app.features.answers import Icon, can_view_season_clause
 
 # 질문 상태 `visible`(근거 답은 보이는 질문의 답), 혼자 시즌의 `visibility`(seasons 계약 #172).
 _VISIBLE: Final = "visible"
 _SOLO_VISIBILITY: Final = "private"
+# 말풍선 상한 N(contracts/azits.md). 마이그레이션 0021의 CHECK도 3을 담는다.
+_BUBBLE_CAP: Final = 3
 _RECEIVED: Final = "received"
 _UPCOMING: Final = "upcoming"
 # 기념품 해는 한국 시간으로 센다. GROUP BY와 SELECT가 같은 글이 되게 바인드가 아닌 글자로 쓴다.
@@ -90,6 +99,7 @@ class Visit:
     seasons: list[_JointSeason]
     more: bool
     keepsakes: list[_Keepsake]
+    bubbles: list[str]
 
 
 @dataclass(frozen=True)
@@ -97,6 +107,16 @@ class MyAzit:
     nickname: str | None
     icon: Icon | None
     keepsakes: list[_Keepsake]
+    bubbles: list[str]
+
+
+class _Refused(Exception):
+    """`replace_bubbles`가 거절했다. `code`는 `unauthorized`, `nickname_required`, `invalid_body`,
+    `invalid_bubble` 중 하나다(글이나 낱말을 담지 않는다)."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 _ICON_FIELDS: Final = tuple(f.name for f in fields(Icon))
@@ -189,12 +209,14 @@ async def list_keepsakes(
 async def read_my_azit(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> MyAzit:
     """`GET /me/azit`: 내 닉네임·아이콘(문장 하나)과 기념품(문장 하나)."""
     row = (
-        await session.execute(select(User.nickname, *_icon_columns()).where(User.id == user_id))
+        await session.execute(
+            select(User.nickname, User.azit_bubbles, *_icon_columns()).where(User.id == user_id)
+        )
     ).one_or_none()
     keepsakes = await list_keepsakes(session, user_id, now=now, include_upcoming=True)
     if row is None or row.nickname is None:
-        return MyAzit(None, None, keepsakes)
-    return MyAzit(row.nickname, _icon_of(row), keepsakes)
+        return MyAzit(None, None, keepsakes, [])
+    return MyAzit(row.nickname, _icon_of(row), keepsakes, list(row.azit_bubbles))
 
 
 # ---------------------------------------------------------------- 남의 아지트
@@ -306,6 +328,67 @@ async def visit_azit(
     owner_id = found[0] if found is not None and visitable else None
     seasons, more = await _joint_page(session, owner_id, viewer_id, now, limit=limit, after=after)
     keepsakes = await list_keepsakes(session, owner_id, now=now, include_upcoming=False)
+    # 방문할 수 없어도 같은 글로 실행한다(O 자리 NULL → 0행). 404에서는 말풍선 글이 결과에 없다.
+    bubbles = list(
+        (
+            await session.scalars(select(User.azit_bubbles).where(User.id == _uuid(owner_id)))
+        ).one_or_none()
+        or []
+    )
     if found is None or not visitable:
         return None
-    return Visit(found[1], seasons, more, keepsakes)
+    return Visit(found[1], seasons, more, keepsakes, bubbles)
+
+
+# ---------------------------------------------------------------- 말풍선 바꾸기
+
+
+def _cleaned(bubbles: list[str]) -> list[str] | None:
+    """정리한 글 목록. 한 글이라도 규칙(`bubble_problem`)을 어기면 None."""
+    if any(bubble_problem(b) for b in bubbles):
+        return None
+    return [clean_nickname(b) for b in bubbles]
+
+
+async def _write(session: AsyncSession, user_id: uuid.UUID, cleaned: list[str]) -> list[str] | None:
+    """닉네임이 있는 계정의 목록을 바꾼다. 바뀐 행이 없으면(계정 없음·닉네임 없음) None."""
+    stored = await session.scalar(
+        update(User)
+        .where(User.id == user_id, User.nickname.is_not(None))
+        .values(azit_bubbles=cleaned)
+        .returning(User.azit_bubbles)
+        .execution_options(synchronize_session=False)
+    )
+    return None if stored is None else list(stored)
+
+
+async def replace_bubbles(
+    session: AsyncSession, user_id: uuid.UUID, bubbles: list[str] | None
+) -> list[str]:
+    """`PUT /me/azit/bubbles`: 보는 계정의 말풍선 목록 전체를 바꾸고 저장한 목록을 돌려준다.
+
+    돌려주는 목록은 정리한 값이다. `bubbles`가 None이면 본문 모양이 틀린 것이다(`invalid_body`).
+    검사 순서는 계약대로 `409 nickname_required` → `400 invalid_body` → `400 invalid_bubble`이라
+    본문이 틀려도 닉네임을 먼저 본다. 거절은 `_Refused`(글과 낱말을 담지 않는다). 성공 경로는 문장
+    하나(`UPDATE ... WHERE nickname IS NOT NULL RETURNING`)이고, 0행이거나 본문이 틀리면 닉네임
+    상태를 읽는 문장 하나를 더한다.
+    """
+    cleaned: list[str] | None = None
+    code = "invalid_body"
+    if bubbles is not None and len(bubbles) <= _BUBBLE_CAP:
+        cleaned = _cleaned(bubbles)
+        code = "invalid_bubble"
+    if cleaned is not None:
+        stored = await _write(session, user_id, cleaned)
+        if stored is not None:
+            return stored
+    row = (await session.execute(select(User.nickname).where(User.id == user_id))).one_or_none()
+    if row is None:
+        raise _Refused("unauthorized")
+    if row.nickname is None:
+        raise _Refused("nickname_required")
+    if cleaned is None:
+        raise _Refused(code)
+    # UPDATE가 0행이었는데 SELECT에는 닉네임이 있다: 그사이 처음 짓기가 커밋됐다.
+    # 요청이 도착했을 때는 닉네임이 없었으므로 409로 끝낸다(다시 쓰면 쿼리가 4개가 된다).
+    raise _Refused("nickname_required")
