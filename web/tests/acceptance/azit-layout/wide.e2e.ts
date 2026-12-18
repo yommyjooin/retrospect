@@ -5,10 +5,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { AZIT_TAB_ON, openAzit } from '../azit-tab/helpers';
 import { received, upcoming, type MyKeepsake } from '../azit-tab/fake-api';
 import { installApi, type FakeApi, type FakeApiOptions } from '../azit-visit/fake-api';
-import { CODE_XMAS, O, VERY_LONG_BODY, roomPath, seasonPath, xmas } from '../azit-visit/helpers';
+import { CODE_XMAS, O, VERY_LONG_BODY, backArrow, roomPath, seasonPath, xmas } from '../azit-visit/helpers';
 import {
 	FIXED_VIEWPORT_SKIP,
-	SAME_BG,
 	band,
 	boxOf,
 	columnFor,
@@ -21,7 +20,6 @@ import {
 	myRoom,
 	near,
 	ownerRoom,
-	rowLuma,
 	scrollListTo,
 	visitList,
 	waitFrames,
@@ -140,9 +138,21 @@ test.describe('wide screen 1280x800', () => {
 		await page.goto(seasonPath(O, CODE_XMAS));
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(T_XMAS);
 		const col = columnFor(1280);
-		const inside = await rowLuma(page, col.x + 3, 0, 40);
-		const outside = await rowLuma(page, col.x - 20, 0, 40);
-		expect(Math.abs((inside[20] ?? 0) - (outside[20] ?? 0)), '칸 밖은 띠 색이 아니다').toBeGreaterThan(SAME_BG);
+		// 칸 밖과 띠는 둘 다 --bg라 색으로 가를 수 없다. 띠와 ← 줄 요소의 상자가 칸(x 400, 폭 480)과 같은지 본다
+		const b = await band(page);
+		expect(near(b.x, col.x) && near(b.width, col.width), `띠 x ${b.x} 폭 ${b.width}`).toBe(true);
+		const back = await backArrow(page);
+		const barBox = () =>
+			back.evaluate((el, w) => {
+				for (let e: HTMLElement | null = el as HTMLElement; e && e !== document.body; e = e.parentElement) {
+					const r = e.getBoundingClientRect();
+					if (r.width >= w - 1) return { x: r.left, y: r.top, width: r.width, height: r.height };
+				}
+				return null;
+			}, col.width);
+		const bar0 = await barBox();
+		expect(bar0, '← 줄').not.toBeNull();
+		expect(near(bar0?.x ?? -1, col.x) && near(bar0?.width ?? -1, col.width), `← 줄 ${JSON.stringify(bar0)}`).toBe(true);
 		const link = page.getByRole('link', { name: '마당 보기', exact: true });
 		const l0 = await boxOf(link, '마당 보기');
 		expect(l0.x + l0.width, '마당 보기가 칸 안').toBeLessThanOrEqual(col.x + col.width + 1);
@@ -151,8 +161,12 @@ test.describe('wide screen 1280x800', () => {
 		await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(800);
 		const l1 = await boxOf(link, '마당 보기');
 		expect(near(l0.y, l1.y) && near(l0.x, l1.x), `마당 보기 ${fmt(l0)} → ${fmt(l1)}`).toBe(true);
-		const barInside = await rowLuma(page, col.x + 3, 0, 40);
-		const barOutside = await rowLuma(page, col.x - 20, 0, 40);
-		expect(Math.abs((barInside[20] ?? 0) - (barOutside[20] ?? 0)), '내린 뒤에도 ← 줄은 칸 안').toBeGreaterThan(SAME_BG);
+		const backBox = await back.boundingBox();
+		expect(backBox && backBox.y >= -1 && backBox.y + backBox.height <= 57, '내린 뒤에도 ←가 위에 고정').toBe(true);
+		const bar1 = await barBox();
+		expect(
+			bar1 !== null && near(bar1.x, col.x) && near(bar1.width, col.width) && bar1.y + bar1.height > 0,
+			`내린 뒤 ← 줄이 칸 안: ${JSON.stringify(bar1)}`
+		).toBe(true);
 	});
 });

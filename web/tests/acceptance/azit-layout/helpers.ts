@@ -358,11 +358,10 @@ export async function band(page: Page): Promise<BandFacts> {
 
 // ----- 화면 픽셀 세로줄(시즌 안 머리 안 3, #567) -----
 
-/**
- * 화면 좌표 x부터 폭 3px, y0..y1 세로줄을 찍어 줄(y)마다 평균 밝기(0–255)를 돌려준다. 결과[i] = y0 + i 줄.
- * 문서 스크롤과 상관없이 지금 화면에 보이는 그대로다.
- */
-export async function rowLuma(page: Page, x: number, y0: number, y1: number): Promise<number[]> {
+export type Rgb = [number, number, number];
+
+/** 화면 좌표 x부터 폭 3px, y0..y1 세로줄의 줄(y)마다 평균 색. 결과[i] = y0 + i 줄 */
+export async function rowRgb(page: Page, x: number, y0: number, y1: number): Promise<Rgb[]> {
 	const png = await page.screenshot({
 		clip: { x, y: y0, width: 3, height: y1 - y0 },
 		animations: 'disabled',
@@ -378,34 +377,68 @@ export async function rowLuma(page: Page, x: number, y0: number, y1: number): Pr
 		const ctx = c.getContext('2d');
 		if (!ctx) throw new Error('canvas 없음');
 		ctx.drawImage(img, 0, 0);
-		const out: number[] = [];
+		const out: [number, number, number][] = [];
 		for (let y = 0; y < img.height; y += 1) {
 			const d = ctx.getImageData(0, y, img.width, 1).data;
-			let s = 0;
-			for (let k = 0; k < d.length; k += 4) s += 0.2126 * (d[k] ?? 0) + 0.7152 * (d[k + 1] ?? 0) + 0.0722 * (d[k + 2] ?? 0);
-			out.push(s / (d.length / 4));
+			const n = d.length / 4;
+			let r = 0;
+			let g = 0;
+			let b = 0;
+			for (let k = 0; k < d.length; k += 4) {
+				r += d[k] ?? 0;
+				g += d[k + 1] ?? 0;
+				b += d[k + 2] ?? 0;
+			}
+			out.push([r / n, g / n, b / n]);
 		}
 		return out;
 	}, png.toString('base64'));
 }
 
-/** 먹 선으로 보는 어둠: 바탕보다 25 이상 어둡다 */
-export const INK_DROP = 25;
-/** 같은 바탕으로 보는 흔들림 */
-export const SAME_BG = 8;
+/**
+ * 그 화면 점에 놓인 요소가 물려받은 테마 색 `--bg`(띠 바탕)와 `--ink`(먹 선)를 RGB로 읽는다.
+ * 테마(전나무·밤 등)마다 값이 달라서 밝기 차이 고정값으로 보지 않고 이 두 색과 비교한다.
+ */
+export async function themeColours(page: Page, x: number, y: number): Promise<{ bg: Rgb; ink: Rgb }> {
+	return page.evaluate(
+		([px, py]) => {
+			const at = document.elementFromPoint(px, py) ?? document.body;
+			const cs = getComputedStyle(at);
+			const toRgb = (v: string): [number, number, number] => {
+				const probe = document.createElement('span');
+				probe.style.color = v.trim();
+				document.body.appendChild(probe);
+				const m = /rgba?\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)/.exec(getComputedStyle(probe).color);
+				probe.remove();
+				return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : [NaN, NaN, NaN];
+			};
+			return { bg: toRgb(cs.getPropertyValue('--bg')), ink: toRgb(cs.getPropertyValue('--ink')) };
+		},
+		[x, y] as const
+	);
+}
+
+export const colourDistance = (a: Rgb, b: Rgb) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+/** 바탕과 같은 색으로 보는 거리 */
+export const SAME_COLOUR = 10;
+
+/** 그 줄 색이 먹 선인가: `--bg`보다 `--ink`에 가깝다 */
+export const isInk = (px: Rgb, c: { bg: Rgb; ink: Rgb }) => colourDistance(px, c.ink) < colourDistance(px, c.bg);
+/** 그 줄 색이 띠 바탕인가 */
+export const isBg = (px: Rgb, c: { bg: Rgb; ink: Rgb }) => colourDistance(px, c.bg) <= SAME_COLOUR;
 
 /**
- * 띠(안 3)를 칸 왼쪽 끝 +3px 세로줄로 잰다: y=0부터 바탕이 한 색으로 이어지는 마지막 줄과 그 아래 먹 선(2px)의 자리.
- * 반환: bg = y 2–10 평균, lineTop = 바탕보다 INK_DROP 이상 어두운 첫 줄(없으면 -1), uniformUntil = 바탕과 SAME_BG 안인 마지막 줄.
+ * 띠(안 3)를 칸 왼쪽 끝 +3px 세로줄로 잰다. 색은 그 자리 요소의 `--bg`·`--ink`(테마마다 다름)와 비교한다.
+ * 반환: uniformUntil = y 0부터 `--bg`와 같은 색이 이어지는 마지막 줄, lineTop = `--ink`에 더 가까운 첫 줄(없으면 -1), lineRows = 그 선의 줄 수.
  */
-export async function bandStrip(page: Page, maxY = 400): Promise<{ bg: number; lineTop: number; lineRows: number; uniformUntil: number; rows: number[] }> {
+export async function bandStrip(page: Page, maxY = 400): Promise<{ lineTop: number; lineRows: number; uniformUntil: number }> {
 	const col = columnFor(page.viewportSize()?.width ?? 0);
-	const rows = await rowLuma(page, col.x + 3, 0, maxY);
-	const bg = rows.slice(2, 11).reduce((a, b) => a + b, 0) / 9;
+	const c = await themeColours(page, col.x + 3, 20);
+	const rows = await rowRgb(page, col.x + 3, 0, maxY);
 	let uniformUntil = -1;
-	for (let y = 0; y < rows.length && Math.abs((rows[y] ?? 0) - bg) <= SAME_BG; y += 1) uniformUntil = y;
-	const lineTop = rows.findIndex((v) => v <= bg - INK_DROP);
+	for (let y = 0; y < rows.length && isBg(rows[y] ?? [NaN, NaN, NaN], c); y += 1) uniformUntil = y;
+	const lineTop = rows.findIndex((px) => isInk(px, c));
 	let lineRows = 0;
-	if (lineTop >= 0) for (let y = lineTop; y < rows.length && (rows[y] ?? 0) <= bg - INK_DROP; y += 1) lineRows += 1;
-	return { bg, lineTop, lineRows, uniformUntil, rows };
+	if (lineTop >= 0) for (let y = lineTop; y < rows.length && isInk(rows[y] ?? [NaN, NaN, NaN], c); y += 1) lineRows += 1;
+	return { lineTop, lineRows, uniformUntil };
 }

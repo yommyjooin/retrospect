@@ -10,7 +10,7 @@ import { NOW, installApi, type FakeApi, type FakeApiOptions } from '../azit-visi
 import { CODE_XMAS, O, VERY_LONG_BODY, backArrow, seasonPath, xmas } from '../azit-visit/helpers';
 import { reallyVisibleProblem } from '../visible';
 import { REVEAL_XMAS, T_XMAS } from './visit-world';
-import { INK_DROP, SAME_BG, band, bandStrip, boxOf, columnFor, fmt, near, rowLuma, sameBox } from './helpers';
+import { band, bandStrip, boxOf, columnFor, fmt, isInk, near, rowRgb, sameBox, themeColours } from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -43,8 +43,13 @@ async function openSeason(page: Page, title = T_XMAS): Promise<FakeApi> {
 }
 
 async function scrollToY(page: Page, y: number): Promise<void> {
-	await page.evaluate((v) => window.scrollTo(0, v), y);
-	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(y);
+	// 문서가 그보다 짧으면 끝까지(그래도 h1은 ← 줄 뒤로 지나간다)
+	const target = await page.evaluate(
+		(v) => Math.min(v, Math.floor(document.documentElement.scrollHeight - window.innerHeight)),
+		y
+	);
+	await page.evaluate((v) => window.scrollTo(0, v), target);
+	await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(target);
 	await page.evaluate(() => new Promise<void>((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
 }
 
@@ -61,7 +66,21 @@ async function barTitleShown(page: Page, title: string): Promise<boolean> {
 		if (!(await one.isVisible())) continue;
 		const b = await one.boundingBox();
 		if (!b || b.y + b.height > BAR_H + 1) continue;
-		if ((await reallyVisibleProblem(one)) === null) return true;
+		// 말줄임(…)으로 잘린 글은 글 폭이 상자보다 넓어 글 줄 점 검사(visible.ts)가 상자 밖 점을 잰다.
+		// 그래서 상자로 본다: 상자 가운데 점이 그 요소를 맞히고, 조상까지 곱한 투명도가 0.2 넘는다
+		const seen = await one.evaluate((el) => {
+			const r = el.getBoundingClientRect();
+			if (r.width < 1 || r.height < 1) return false;
+			let op = 1;
+			for (let e: Element | null = el; e; e = e.parentElement) op *= Number(getComputedStyle(e).opacity);
+			if (op <= 0.2) return false;
+			const prev = (el as HTMLElement).style.pointerEvents;
+			(el as HTMLElement).style.pointerEvents = 'auto';
+			const hit = document.elementFromPoint(r.left + Math.min(r.width / 2, 20), r.top + r.height / 2);
+			(el as HTMLElement).style.pointerEvents = prev;
+			return hit !== null && (hit === el || el.contains(hit));
+		});
+		if (seen) return true;
 	}
 	return false;
 }
@@ -95,7 +114,7 @@ test.describe('top state', () => {
 	test('band_is_one_colour_from_y_0_with_no_line_under_the_back_bar_and_a_2px_line_at_174', async ({ page }) => {
 		await openSeason(page, SHORT);
 		const s = await bandStrip(page);
-		expect(s.uniformUntil, `y 0부터 한 색(← 줄과 띠 몸 사이 선 없음). 바탕 ${s.bg.toFixed(0)}`).toBeGreaterThanOrEqual(BAND_H - 4);
+		expect(s.uniformUntil, `y 0부터 한 색(← 줄과 띠 몸 사이 선 없음).`).toBeGreaterThanOrEqual(BAND_H - 4);
 		expect(near(s.lineTop, BAND_H - 2, 1), `아래 선 위 y ${s.lineTop}`).toBe(true);
 		expect(near(s.lineRows, 2, 1), `아래 선 두께 ${s.lineRows}`).toBe(true);
 	});
@@ -209,15 +228,15 @@ test.describe('scrolled state', () => {
 
 	test('a_2px_line_shows_under_the_back_bar_only_in_the_scrolled_state', async ({ page }) => {
 		await openSeason(page);
-		const top = await rowLuma(page, columnFor(page.viewportSize()?.width ?? 0).x + 3, 0, 64);
-		const bg = top[10] ?? 0;
-		for (const y of [BAR_H, BAR_H + 1]) expect(Math.abs((top[y] ?? 0) - bg), `맨 위 상태 y ${y}에 선이 없다`).toBeLessThanOrEqual(SAME_BG);
+		const x = columnFor(page.viewportSize()?.width ?? 0).x + 3;
+		const c = await themeColours(page, x, 20);
+		const top = await rowRgb(page, x, 0, 64);
+		for (const y of [BAR_H, BAR_H + 1]) expect(isInk(top[y] ?? [NaN, NaN, NaN], c), `맨 위 상태 y ${y}에 선이 없다`).toBe(false);
 		await scrollToY(page, 400);
 		await expect
 			.poll(async () => {
-				const r = await rowLuma(page, columnFor(page.viewportSize()?.width ?? 0).x + 3, 0, 64);
-				const b = r[10] ?? 0;
-				return [BAR_H, BAR_H + 1].every((y) => (r[y] ?? 255) <= b - INK_DROP);
+				const r = await rowRgb(page, x, 0, 64);
+				return [BAR_H, BAR_H + 1].every((y) => isInk(r[y] ?? [NaN, NaN, NaN], c));
 			}, '내린 뒤 y 56–57에 먹 선')
 			.toBe(true);
 	});

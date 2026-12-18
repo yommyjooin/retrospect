@@ -201,7 +201,8 @@ test.describe('list area accessibility', () => {
 		await expect(list.getByRole('listitem')).toHaveCount(5);
 		for (let i = 0; i < 5; i += 1) {
 			await expect(
-				list.getByRole('listitem').filter({ has: card(page, titleOf(i), nthSeason(i).revealAt) }),
+				// has는 listitem 안에서 찾는다: 목록을 다시 찾지 않고 링크만 본다
+				list.getByRole('listitem').filter({ has: page.getByRole('link', { name: cardName(titleOf(i), nthSeason(i).revealAt) }) }),
 				titleOf(i)
 			).toHaveCount(1);
 		}
