@@ -204,7 +204,8 @@ export class FakeApi {
 			body: {
 				nickname: this.viewer,
 				icon: this.viewerIcon(),
-				keepsakes: this.isOwnerViewing() ? this.keepsakes.map((k) => ({ ...k })) : []
+				keepsakes: this.isOwnerViewing() ? this.keepsakes.map((k) => ({ ...k })) : [],
+				bubbles: []
 			}
 		};
 	}
@@ -223,7 +224,8 @@ export class FakeApi {
 					.filter((k) => k.state === 'received')
 					.map((k) => ({ object_type: k.object_type, year: k.year, state: 'received', reveal_at: null })),
 				seasons: [{ ...JOINT }],
-				next_cursor: null
+				next_cursor: null,
+				bubbles: []
 			}
 		};
 	}

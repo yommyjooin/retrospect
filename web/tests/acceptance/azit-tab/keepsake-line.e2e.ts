@@ -73,7 +73,7 @@ const soonSeason = (): SeedSeason => ({
 function azitReturns(api: DiaryApi, keepsakes: (api: DiaryApi) => MyKeepsake[]): void {
 	api.on('GET /me/azit', (_c, a) => ({
 		status: 200,
-		body: { nickname: '털실', icon: null, keepsakes: keepsakes(a) }
+		body: { nickname: '털실', icon: null, keepsakes: keepsakes(a), bubbles: [] }
 	}));
 }
 
