@@ -35,11 +35,19 @@ export async function setCommentHidden(commentId: string, hidden: boolean): Prom
 	});
 }
 
-/** 쓰기 거절·실패 → 입력 줄 위 오류 줄 글. 숫자·남은 초는 쓰지 않는다(Retry-After는 화면에 내지 않는다) */
-export function writeFailure(res: { readonly status: number; readonly error: string }): string {
+export interface WriteNote {
+	readonly text: string;
+	/** wait: 429(기다림 꼬리표, role=status). error: 그 밖(role=alert) */
+	readonly kind: 'error' | 'wait';
+}
+
+/** 쓰기 거절·실패 → 입력 줄 위 줄. 숫자·남은 초는 쓰지 않는다(Retry-After는 화면에 내지 않는다) */
+export function writeFailure(res: { readonly status: number; readonly error: string }): WriteNote {
 	// 요청 수 제한(429 too_many_requests, 12-17 Q7-481b A)
-	if (res.status === 429) return messages.commentTooMany;
-	// 답 상태가 바뀜(나만 보기·보관·지움·답 지움 = 404) 또는 그 밖의 거절(403·409 not_revealed)
-	if (res.status === 404 || res.status === 403 || res.error === 'not_revealed') return messages.commentClosed;
-	return messages.commentWriteFailed;
+	if (res.status === 429) return { text: messages.commentTooMany, kind: 'wait' };
+	// 답 상태가 바뀜(나만 보기·보관·지움·답 지움): GET 403·404와 같은 한 문장
+	if (res.status === 404 || res.status === 403) return { text: messages.commentClosed, kind: 'error' };
+	if (res.status === 409 && res.error === 'nickname_required') return { text: messages.commentNicknameRequired, kind: 'error' };
+	// 5xx·끊김·400·409 not_revealed
+	return { text: messages.commentWriteFailed, kind: 'error' };
 }

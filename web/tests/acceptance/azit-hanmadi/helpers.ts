@@ -53,10 +53,10 @@ export const errorLinesIn = (article: Locator) =>
 		.filter({ hasNotText: WROTE_TOAST });
 
 /**
- * 그 답 안에서 입력칸 바로 곁(위 또는 아래 120px 안)에 오류 줄이 보일 때까지 기다린다.
- * flows 7(Q7-19)은 "입력 줄 위", flows 11 경계 표는 "그 줄 아래 한 줄"이라 위·아래를 모두 받는다(README 모호한 점 3).
+ * 그 답 안에서 입력칸 바로 위(120px 안)에 오류 줄이 보일 때까지 기다린다. 아래는 받지 않는다.
+ * flows 11 경계 표 "쓰기 실패"(12-17 #546): 그 답의 입력 줄 위 오류 줄, flows 7 Q7-19, system.md 8-5 "입력 줄 바로 위".
  */
-export async function expectErrorLineNextTo(article: Locator, input: Locator): Promise<void> {
+export async function expectErrorLineAbove(article: Locator, input: Locator): Promise<void> {
 	const lines = errorLinesIn(article);
 	await expect(lines.first()).toBeVisible({ timeout: 5_000 });
 	await expect
@@ -68,13 +68,11 @@ export async function expectErrorLineNextTo(article: Locator, input: Locator): P
 				for (let i = 0; i < n; i += 1) {
 					const b = await lines.nth(i).boundingBox();
 					if (!b || b.height <= 0) continue;
-					const above = b.y + b.height <= ib.y + 1 && b.y + b.height >= ib.y - 120;
-					const below = b.y >= ib.y + ib.height - 1 && b.y <= ib.y + ib.height + 120;
-					if (above || below) return true;
+					if (b.y + b.height <= ib.y + 1 && b.y + b.height >= ib.y - 120) return true;
 				}
 				return false;
 			},
-			{ timeout: 5_000, message: '입력 줄 바로 곁에 오류 줄이 없다' }
+			{ timeout: 5_000, message: '입력 줄 바로 위에 오류 줄이 없다' }
 		)
 		.toBe(true);
 }
