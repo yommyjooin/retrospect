@@ -104,7 +104,6 @@
 		return release;
 	});
 
-	const live = $derived(item?.questionText ?? '');
 </script>
 
 <svelte:window onkeydown={onkey} />
@@ -128,7 +127,7 @@
 	</header>
 
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div class="stage" {onpointerdown} {onpointerup} onpointercancel={() => (drag = null)}>
+	<div class="stage" aria-live="polite" {onpointerdown} {onpointerup} onpointercancel={() => (drag = null)}>
 		{#key item?.id}
 			{#if item}
 				<article class="leaf surface-paper cur" class:in-next={dir === 'next'} class:in-prev={dir === 'prev'} class:priv={item.isPrivate}>
@@ -159,7 +158,6 @@
 			<button type="button" class="rbtn" aria-label={messages.flipNext} onclick={() => go(1)}>{@render arrow(false)}</button>
 		{/if}
 	</nav>
-	<p class="sr-only" aria-live="polite">{live}</p>
 	<Toast text={toast} key={toastKey} onhide={onhidetoast} />
 	{#if thread}<CommentDeleteSheet c={thread} />{/if}
 </div>
@@ -283,7 +281,9 @@
 		font: var(--t-title);
 		overflow-wrap: anywhere;
 	}
+	/* 본문이 남는 자리를 채워 한마디 구역이 종이 아래(입력 줄 바로 위)에 앉는다(넘겨보기 카드와 같다) */
 	.lans {
+		flex: 1 0 auto;
 		margin-top: 12px;
 		padding-right: 4px;
 		font: 400 var(--fs-4) / 32px var(--f-body);

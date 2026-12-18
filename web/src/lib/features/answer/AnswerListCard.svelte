@@ -86,6 +86,7 @@
 <style>
 	.kc {
 		position: relative;
+		isolation: isolate;
 		margin-bottom: 12px;
 		padding: 12px 16px 0;
 		border: 2px solid var(--ink);
@@ -136,6 +137,7 @@
 		content: '';
 		position: absolute;
 		inset: 0;
+		z-index: 1;
 		border-radius: inherit;
 	}
 	.go:focus-visible {
@@ -146,8 +148,8 @@
 		outline-offset: 2px;
 	}
 	/* 본문: 4줄 뒤 흐림(줄 높이 --lh-body 1.6, 아래 34px가 흐려진다) */
+	/* 질문 단추의 ::after(z-index 1)가 카드 전체를 덮어 본문 위를 눌러도 한 장이 열린다 */
 	.b {
-		position: relative;
 		max-height: calc(4 * 1.6em);
 		overflow: hidden;
 		font: var(--t-body);
@@ -155,15 +157,10 @@
 		white-space: pre-wrap;
 		overflow-wrap: anywhere;
 	}
-	.b.cut::after {
-		content: '';
-		position: absolute;
-		left: 0;
-		right: 0;
-		bottom: 0;
-		height: 34px;
-		background: linear-gradient(rgba(255, 253, 246, 0), var(--paper));
-		pointer-events: none;
+	/* 4줄을 넘으면 아래 34px가 흐려진다("더 있다"만 알린다) */
+	.b.cut {
+		-webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
+		mask-image: linear-gradient(to bottom, #000 calc(100% - 34px), transparent);
 	}
 	.band {
 		display: flex;
