@@ -11,6 +11,12 @@ export type Line = { readonly a: Pt; readonly b: Pt; readonly color: string; rea
 /** 그림 상자(시안 data-vb "0 22 390 340": 위아래 빈 여백을 잘라 340px) */
 export const ROOM_VIEW = { x: 0, y: 22, w: 390, h: 340 } as const;
 
+/**
+ * 높이를 고정한 방 화면(#543)의 그림 상자: 위 20부터 400까지. 칸 폭에 맞춰 키우고(`xMidYMin slice`) 위에서부터 칸 높이만큼만 보인다.
+ * 390×380이면 배율 1로 20~400, 480×340이면 배율 1.23으로 20~296이 보인다(시안 azit-layout-543 `A_first`).
+ */
+export const ROOM_VIEW_FIXED = { x: 0, y: 20, w: 390, h: 400 } as const;
+
 const F0: Pt = [195, 160];
 const TA: Pt = [30, 15];
 const TB: Pt = [-30, 15];
@@ -239,4 +245,10 @@ export function keepsakeIcon(): { w: number; h: number; rects: readonly Rect[] }
 export function avatarFoot(): { left: number; top: number } {
 	const c = up(fp(2.02, 3.72), 5);
 	return { left: (c[0] - ROOM_VIEW.x) / ROOM_VIEW.w, top: (c[1] - ROOM_VIEW.y) / ROOM_VIEW.h };
+}
+
+/** 방석 위 아바타의 발 자리(그림 값 좌표). 높이를 고정한 방(`ROOM_VIEW_FIXED`)에서 배율에 맞춰 놓는 데 쓴다 */
+export function avatarFootPoint(): { x: number; y: number } {
+	const c = up(fp(2.02, 3.72), 5);
+	return { x: c[0], y: c[1] };
 }

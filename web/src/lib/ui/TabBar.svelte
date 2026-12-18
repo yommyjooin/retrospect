@@ -10,7 +10,8 @@
 
 	/** href는 앱 경로(기본 경로 없이)다. ui는 앱의 경로 표를 몰라 string으로 받는다. icon: 도트 그림(줄마다 한 줄, "K"가 점) */
 	type Tab = { href: string; label: string; icon?: readonly string[] };
-	let { items, current }: { items: Tab[]; current: string } = $props();
+	/** onsame: 지금 탭을 다시 눌렀다(#543: 아지트 탭은 목록 영역을 맨 위로). 이동은 그대로 일어난다 */
+	let { items, current, onsame }: { items: Tab[]; current: string; onsame?: () => void } = $props();
 
 	/**
 	 * 기본 경로를 붙인다(SvelteKit resolve). 경로가 경로 표에 있는지는 쓰는 쪽(routes)이 맞춘다.
@@ -30,7 +31,11 @@
 
 <nav class="tabbar" aria-label="아래 탭">
 	{#each items as item (item.href)}
-		<a href={link(item.href)} aria-current={item.href === current ? 'page' : undefined}>
+		<a
+			href={link(item.href)}
+			aria-current={item.href === current ? 'page' : undefined}
+			onclick={() => item.href === current && onsame?.()}
+		>
 			{#if item.icon}
 				<svg
 					width="24"

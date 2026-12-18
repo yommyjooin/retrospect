@@ -49,6 +49,17 @@
 	}
 }
 
+/* 아지트 방 화면의 방 높이(#543, flows 11 "방 크기 값"). 방 높이는 이 변수 한 곳에서만 정한다.
+   390×844: 380, 넓은 화면(칸 480): 340. 짧은 화면의 높이는 ❓Q11-543c(대표 대기) — 정해지면 화면 높이 조건만 여기에 더한다. */
+:root {
+	--azit-room-h: 380px;
+}
+@media (min-width: 900px) {
+	:root {
+		--azit-room-h: 340px;
+	}
+}
+
 html {
 	background: var(--bg);
 	color: var(--on-bg);

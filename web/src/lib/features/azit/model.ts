@@ -39,3 +39,23 @@ export function orderOwnerAnswers(
 	items.sort((x, y) => x.rank - y.rank || x.n - y.n);
 	return items.map((i) => i.answer);
 }
+
+/** 큰 카드의 질문 한 줄과 O의 답 한 줄(flows 11 "큰 카드" 표 "첫 질문") */
+export type FirstLines = { readonly question: string; readonly answer: string | null };
+
+/**
+ * 시즌 마당의 질문 순서에서 O의 답이 있는 첫 질문과 그 답. O의 답이 하나도 없으면 보이는 첫 질문만(답 줄 없음). 질문이 없으면 null.
+ * `answers`는 `author_nickname=O`로 거른 그 시즌의 답 전부다(서버가 볼 수 있는 것만 준다).
+ */
+export function firstLines(answers: AnswerPageWire['answers'], summary: SummaryResultWire): FirstLines | null {
+	const first = orderOwnerAnswers(answers, summary)[0];
+	if (first) return { question: first.questionText, answer: first.body };
+	const byPosition = [...summary.season.questions].sort((a, b) => a.position - b.position);
+	const order = summary.summary?.questions.map((q) => q.question_id) ?? byPosition.map((q) => q.id);
+	const text = new Map(summary.season.questions.map((q) => [q.id, q.text]));
+	for (const id of order) {
+		const t = text.get(id);
+		if (t !== null && t !== undefined) return { question: t, answer: null };
+	}
+	return null;
+}
