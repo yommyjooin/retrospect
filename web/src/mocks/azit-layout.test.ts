@@ -34,6 +34,7 @@ beforeAll(async () => {
 	// 끝자리 4895: 내 아지트 기념품 넘침. 닉네임 "털실"과 아이콘이 이미 있는 번호다
 	const login = await request('POST', '/auth/otp/verify', { body: { phone: '01012344895', code: '123456' } });
 	expect(login.status).toBe(200);
+	expect((login.data as { is_new_user: boolean }).is_new_user).toBe(false);
 });
 
 describe('mock my azit overflow (4895)', () => {
