@@ -513,3 +513,19 @@
   - 가져올 점: 자른 자리를 흐리게 하고 그 아래에 단추. 안 B의 근거.
   - 피할 점: 짧은 글에도 흐려짐을 거는 것.
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+---
+
+# 12-19 U1 "열 수 있음" 표시 (#568, designer)
+
+`design/current/u1-568.md`에 쓴다. 웹 검색 요약이다.
+
+- **Apple HIG 목록·공개 화살표(disclosure indicator)** (같은 구조: 목록 줄을 누르면 상세로 간다) — https://developer.apple.com/design/human-interface-guidelines/lists-and-tables.md , https://developer.apple.com/design/human-interface-guidelines/disclosure-controls.md (검색 요약)
+  - 가져올 점: 줄 끝의 › 는 "눌러서 더 안으로 들어간다"는 표시이고, 줄 전체가 누르는 곳이다. 따로 "상세 보기" 글자를 두지 않는다. 안 A·B의 근거.
+  - 피할 점: 같은 줄에 › 와 "정보(i)" 단추를 함께 두는 것(동작이 둘). 우리는 다이어리 ⋯ 메뉴만 예외.
+- **Material 카드 눌림 상태** (같은 화면: 카드 전체가 눌리는 면) — https://m2.material.io/go/design-states (검색 요약. 누르는 카드에 눈에 띄는 표시가 필요한지는 확인하지 못했다)
+  - 가져올 점: 눌림 상태(내려앉음)로 "눌렸다"를 알린다. 안 C의 근거.
+  - 피할 점: 표시 없이 눌림만 있는 카드를 처음 보는 사람이 알아채는지는 근거를 찾지 못했다(안 C의 약점).
+- **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
+- **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
