@@ -95,6 +95,12 @@ async function scrollH1BottomTo(page: Page, bottom: number): Promise<void> {
 	const now = await boxOf(h1(page), 'h1');
 	const sy = await page.evaluate(() => window.scrollY);
 	await scrollToY(page, Math.round(sy + now.y + now.height - bottom));
+	// 문서가 짧아 scrollToY가 목표보다 덜 내리면 경계를 잰 것이 아니다. 그때는 실패한다
+	const after = await boxOf(h1(page), 'h1');
+	expect(
+		near(after.y + after.height, bottom),
+		`h1 아래 끝 ${after.y + after.height}, 목표 ${bottom}(스크롤이 목표에 닿지 못함)`
+	).toBe(true);
 }
 
 test.describe('top state', () => {
