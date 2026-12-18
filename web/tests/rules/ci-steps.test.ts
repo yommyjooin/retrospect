@@ -207,3 +207,79 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		expect(wk).toMatch(/^\s+tests\/acceptance\/madang-delete\/flow\.e2e\.ts$/m);
 	});
 });
+
+/** 작업 본문의 `name:` 줄(작업 머리 바로 다음 줄) 전체. */
+function jobNameLine(name: string): string | undefined {
+	return job(name).split('\n')[1];
+}
+
+describe('CI의 필수 검사 이름과 집계(#572, #577)', () => {
+	// job `name:`은 main 브랜치 보호의 필수 검사 이름이다(workflow.md "CI 사용 규칙"). 부분 일치가 아니라 줄 전체를 본다.
+	it.each([
+		['web-e2e-webkit', 'web e2e (WebKit 390)'],
+		['web-e2e-status', 'web e2e (Playwright Chromium)'],
+		['server', 'server (lint, type, test)']
+	])('%s 작업의 name 줄이 정확히 필수 검사 이름 "%s"이다', (key, name) => {
+		expect(jobNameLine(key)).toBe(`    name: ${name}`);
+	});
+
+	it('Chromium 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다', () => {
+		const status = job('web-e2e-status');
+		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
+		expect(needs).toContain('web-e2e');
+		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
+		expect(status).toMatch(/^ {4}if: \$\{\{ always\(\) && /m);
+		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e\.result \}\}$/m);
+		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
+		expect(status).not.toMatch(/continue-on-error/);
+	});
+
+	it('web-e2e 샤드 job은 실패를 감추지 않는다(continue-on-error·retries 없음)', () => {
+		const e2e = job('web-e2e');
+		expect(e2e).not.toMatch(/continue-on-error/);
+		expect(e2e).not.toMatch(/--retries/);
+	});
+
+	it('web-e2e 작업이 샤드 4개·워커 4개로 돌고 테스트별 시간 JSON을 올린다(#577)', () => {
+		const e2e = job('web-e2e');
+		expect(e2e).toMatch(/^ {8}shard: \[1, 2, 3, 4\]$/m);
+		expect(e2e).toMatch(
+			/^ {10}npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/4 --reporter=github,json$/m
+		);
+		expect(e2e).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
+		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n)+)/.exec(e2e)?.[1] ?? '';
+		expect(upload, 'JSON 산출물 업로드 단계가 없다').not.toBe('');
+		expect(upload).toMatch(/^ {10}name: pw-results-\$\{\{ matrix\.shard \}\}$/m);
+		expect(upload).toMatch(/^ {10}path: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
+	});
+
+	it('web-e2e-webkit 작업이 돌리는 경로 목록이 기대 목록과 정확히 같다(#572)', () => {
+		// 목록에 경로를 더하거나 빼면 ci.yml과 함께 여기도 고친다. 병렬 PR 충돌을 줄이려고 한 줄에 경로 하나를 쓴다.
+		const expected = [
+			'tests/acceptance/ui/sheet.e2e.ts',
+			'tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts',
+			'tests/acceptance/visible.e2e.ts',
+			'tests/acceptance/flow-14/states.e2e.ts',
+			'tests/acceptance/flow-03-reveal/crowd.e2e.ts',
+			'tests/acceptance/closed-season',
+			'tests/acceptance/diary',
+			'tests/acceptance/date-time-desktop',
+			'tests/acceptance/yard-tour',
+			'tests/acceptance/writer-inert/writer-inert.e2e.ts',
+			'tests/acceptance/read-sheet-login/link.e2e.ts',
+			'tests/acceptance/read-sheet-people',
+			'tests/acceptance/hanmadi',
+			'tests/acceptance/azit-hanmadi',
+			'tests/acceptance/writer-esc/writer-esc.e2e.ts',
+			'tests/acceptance/my-answer/read-mode.e2e.ts',
+			'tests/acceptance/azit-tab/tabs.e2e.ts',
+			'tests/acceptance/madang-delete/flow.e2e.ts',
+			'tests/acceptance/azit-layout',
+			'tests/acceptance/face-change/nickname-same.e2e.ts'
+		];
+		const wk = job('web-e2e-webkit');
+		const cmd = /npx playwright test[^\n]*\n((?:\s+tests\/[^\n]+\n?)+)/.exec(wk);
+		const paths = cmd?.[1]?.trim().split(/\s+/) ?? [];
+		expect([...paths].sort()).toEqual([...expected].sort());
+	});
+});
