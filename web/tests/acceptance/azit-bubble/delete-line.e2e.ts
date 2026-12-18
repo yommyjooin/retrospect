@@ -25,7 +25,8 @@ test.describe('account delete preview bubble row', () => {
 			const rows = await goneRows(page);
 			const at = rows.indexOf(COPY.deleteRow);
 			expect(at, `줄: ${rows.join(' | ')}`).toBeGreaterThan(0);
-			expect(rows[at - 1], '바로 앞 줄은 내 답 줄').toMatch(/^내 답/);
+			// 내 답 줄 글은 flows 12 "내가 남긴 답 모두"(copy 8절은 "내 답 모두"라 부른다)
+			expect(rows[at - 1], '바로 앞 줄은 내 답 줄').toMatch(/^(내가 남긴 답|내 답)/);
 		});
 	}
 
