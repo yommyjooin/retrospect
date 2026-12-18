@@ -242,7 +242,7 @@
 ### 공개 이름 (#552)
 
 - `app.features.accounts.bubble_problem(raw: str) -> bool`(정의는 `app.features.accounts.service`): 위 "말풍선 글 규칙" 2·3번에 걸리면 `True`. 닉네임 거르기와 같은 낱말 목록·같은 욕설 함수를 쓴다(거르기를 두 벌 두지 않는다). 예외를 올리지 않고 DB에 접근하지 않는다. 동작은 HTTP 규칙으로만 정하고 따로 테스트하지 않는다.
-- `app.features.azits.service.replace_bubbles(session, user_id, bubbles: list[str]) -> list[str]`(정리한 목록을 돌려준다). 동작은 HTTP 규칙으로만 정한다.
+- `app.features.azits.service.replace_bubbles(session, user_id, bubbles: list[str] | None) -> list[str]`(정리한 목록을 돌려준다. `None`은 본문 모양이 틀림이다. 검사 순서에서 `409`가 `400`보다 먼저라 같은 함수가 닉네임부터 본다). 동작은 HTTP 규칙으로만 정한다.
 
 ### 경계 (#552)
 
