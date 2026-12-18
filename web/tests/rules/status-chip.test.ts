@@ -10,7 +10,6 @@ const CHIP_CSS = join(src, 'lib/ui/chip.css');
 
 /** 상태 칩을 그리는 화면(#553 이슈 + 다이어리 시즌 장) */
 const CHIP_SCREENS = [
-	'lib/features/diary/AnswerCard.svelte',
 	'lib/features/diary/Cover.svelte',
 	'lib/features/diary/SeasonPage.svelte',
 	'lib/features/season/ManageSeason.svelte'

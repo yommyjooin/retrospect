@@ -11,6 +11,7 @@ declare global {
 		 * writer.view: 'read' 내 답 읽기, 'edit' 내 답 고치기(#479), 없으면 새 답 쓰기. 읽기에서 [고치기]를 누르면 기록 하나를 더 쌓는다(뒤로 가기 = 내 답 읽기).
 		 * confirm: 글쓰기 위 나만 보기 확인 시트(#168) 또는 고치기에서 나갈 때 확인 시트('discard', #479, 기록 하나), 불러온 고치기에서 보내기 전 바꿔 남기기 확인 시트('replace', #458), 임시 저장된 글 지우기 확인 시트('deleteTemp', #458), 내 답 읽기의 답 지우기 확인 창('deleteAnswer', #525, 다이어리와 같은 창).
 		 * reveal: 공개일 연출 다시 보기(#282). 읽기 시트 위에 쌓인다(뒤로 가기 = 읽기 시트). 들어올 때 처음 보는 연출은 기록을 쌓지 않고, 처음 남긴 직후 연출은 reveal 하나만 쌓는다(sheet 없음, #411).
+		 * answerPage: 시즌 안 화면(남의 아지트·다이어리)의 한 장 화면(#568). 기록 하나를 더하고 주소는 그대로다. 넘겨도 더하지 않는다.
 		 * flip: 공개 후 넘겨보기(#201 ②). person: target = 닉네임, question: target = 질문 id + start = 처음 보일 답 id, mixed: 한 통씩 넘겨 읽기.
 		 */
 		interface PageState {
@@ -20,6 +21,7 @@ declare global {
 			code?: true | 'link-error';
 			confirm?: 'private' | 'discard' | 'replace' | 'deleteTemp' | 'deleteAnswer';
 			reveal?: true;
+			answerPage?: true;
 			flip?: { mode: 'person' | 'question' | 'mixed'; target: string; start?: string };
 		}
 	}

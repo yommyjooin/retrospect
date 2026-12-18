@@ -22,4 +22,6 @@ export { loadComments } from './comments';
 export { default as CommentThread } from './CommentThread.svelte';
 export { default as CommentBar } from './CommentBar.svelte';
 export { default as CommentDeleteSheet } from './CommentDeleteSheet.svelte';
+export { default as AnswerList } from './AnswerList.svelte';
+export type { ListAnswer } from './list-item';
 export { default as RevealEnd } from './RevealEnd.svelte';
