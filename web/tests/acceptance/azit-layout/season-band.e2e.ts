@@ -34,11 +34,45 @@ function longWorld(title = T_XMAS): FakeApiOptions {
 const h1 = (p: Page) => p.getByRole('heading', { level: 1 });
 const yardLink = (p: Page) => p.getByRole('link', { name: '마당 보기', exact: true });
 
+/** 이 페이지에서 보냈지만 아직 끝나지 않은 요청 수를 센다. 페이지를 열기 전에 부른다 */
+function countPending(page: Page): () => number {
+	const open = new Set<unknown>();
+	page.on('request', (r) => open.add(r));
+	page.on('requestfinished', (r) => open.delete(r));
+	page.on('requestfailed', (r) => open.delete(r));
+	return () => open.size;
+}
+
+/**
+ * 화면이 다 그려질 때까지 기다린다: 끝나지 않은 요청이 없고, 문서 높이가 두 프레임 동안 같다.
+ * 첫 답이 보인 뒤에도 답마다 한마디를 늦게 받아 문서 높이가 바뀐다(#577 측정: 390에서 1790 → 1758).
+ * 그 전에 재고 내리면 위의 답이 줄어든 만큼 스크롤 앵커가 scrollY를 옮겨 목표에 닿지 못한다(800 → 790)
+ */
+async function settled(page: Page, pending: () => number): Promise<void> {
+	const twoFrames = () =>
+		page.evaluate(
+			() =>
+				new Promise<[number, number]>((r) => {
+					const a = document.documentElement.scrollHeight;
+					requestAnimationFrame(() => requestAnimationFrame(() => r([a, document.documentElement.scrollHeight])));
+				})
+		);
+	await expect
+		.poll(async () => {
+			if (pending() > 0) return false;
+			const [a, b] = await twoFrames();
+			return pending() === 0 && a === b;
+		}, '요청이 끝나고 문서 높이가 두 프레임 동안 같다')
+		.toBe(true);
+}
+
 async function openSeason(page: Page, title = T_XMAS): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true, ...longWorld(title) });
+	const pending = countPending(page);
 	await page.goto(seasonPath(O, CODE_XMAS));
 	await expect(h1(page)).toHaveText(title);
 	await expect(page.getByRole('article').first()).toBeVisible();
+	await settled(page, pending);
 	return api;
 }
 
@@ -164,8 +198,10 @@ test.describe('top state', () => {
 			seasons: [{ ...xmas([{ by: O, q: 0, body: '짧은 답' }]), title: SHORT }],
 			owners: [{ nickname: O, keepsakes: [], joint: [CODE_XMAS] }]
 		});
+		const pending = countPending(page);
 		await page.goto(seasonPath(O, CODE_XMAS));
 		await expect(h1(page)).toHaveText(SHORT);
+		await settled(page, pending);
 		const d = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 		test.skip(d > 0, '이 폭에서는 짧은 답 하나도 화면보다 길다');
 		await page.mouse.wheel(0, 400);
