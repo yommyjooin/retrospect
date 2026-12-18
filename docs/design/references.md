@@ -496,3 +496,20 @@
   - 피할 점: 몇 글자만 더 나오는 "더 보기".
 - **BeReal·Locket 한 장씩** — 이번에는 검색하지 않았다. 12-18 Apple Journal 항목과 앱 안 넘겨보기(`AnswerFlip`)를 기준으로 삼았다(추정이 아니라 우리 코드).
 - 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+---
+
+# 12-19 U2 펼침 표시 (#568, designer)
+
+`design/current/u2-568.md`에 쓴다. 웹 검색 요약이다.
+
+- **W3C APG 펼침(disclosure card)·아코디언 패턴** (같은 구조: 카드가 제자리에서 펼쳐지는 것) — https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-card , https://www.w3.org/WAI/ARIA/apg/patterns/accordion (검색 요약)
+  - 가져올 점: 펼치는 단추는 `aria-expanded`를 가진 단추 하나. 꺾쇠는 접힘이면 아래, 펼침이면 위. 카드 전체를 한 단추로 감싸지 않고 전용 단추를 둔다(읽는 이름이 길어진다).
+  - 피할 점: 단추 없이 카드 전체에 클릭만 거는 것(키보드·화면 읽기가 못 쓴다).
+- **Instagram "더 보기"와 "댓글 모두 보기"** (같은 앱 안에서 다른 목적지는 다른 말) — https://medium.com/@vinaydeepak/the-curious-case-of-instagram-comments-11190f1b6291 (12-19 앞 항목과 같은 출처, 검색 요약)
+  - 가져올 점: 글 펼치기("더 보기")와 다른 화면으로 가기("댓글 모두 보기")는 말이 다르다. 목적지가 같으면 말도 하나로 한다. 우리 U2는 목적지가 하나(제자리 펼침)라 말도 하나.
+  - 피할 점: 같은 동작에 이름을 셋 붙이는 것(이번 대표 질문).
+- **Wikimedia "Read more" 흐려짐** (같은 화면: 긴 글 아래가 흐려지고 단추) — https://phabricator.wikimedia.org/T432187 (검색 요약)
+  - 가져올 점: 자른 자리를 흐리게 하고 그 아래에 단추. 안 B의 근거.
+  - 피할 점: 짧은 글에도 흐려짐을 거는 것.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
