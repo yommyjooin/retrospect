@@ -355,6 +355,38 @@ test.describe("nickname confirm sheet", () => {
     release();
     await expect(statusWith(page, COPY.toastNicknameChanged)).toBeVisible();
   });
+
+  // #553: 시트 뒤 화면의 얼굴 단추도 보내는 중에는 꺼진다(flows 12-more.md 화면 순서 5 "화면의 다른 버튼은 꺼진다").
+  // 모달 시트가 뒤 화면을 aria에서 빼도 단추 자체가 꺼져 있어야 하므로 includeHidden으로 찾는다.
+  test("while_sending_the_nickname_the_face_button_behind_the_sheet_is_off", async ({
+    page,
+  }) => {
+    const api = await openProfileEdit(page);
+    const face = page.getByRole("button", {
+      name: COPY.faceButton,
+      exact: true,
+      includeHidden: true,
+    });
+    await expect(face).toHaveCount(1);
+    await expect(face).toBeEnabled();
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((r) => {
+      release = r;
+    });
+    api.on("PUT /me/nickname", async (call) => {
+      await gate;
+      return api.putNickname(call.body);
+    });
+    await sendNickname(page, "보리");
+    await expect.poll(() => api.callsTo("PUT /me/nickname").length).toBe(1);
+    await expect(sheet(page)).toBeVisible();
+    await expect(face).toHaveCount(1);
+    await expect(face).toBeDisabled();
+    expect(api.callsTo("POST /me/icon-candidates")).toHaveLength(0);
+    release();
+    await expect(statusWith(page, COPY.toastNicknameChanged)).toBeVisible();
+    await expect(face).toBeEnabled();
+  });
 });
 
 test.describe("nickname change succeeds", () => {
