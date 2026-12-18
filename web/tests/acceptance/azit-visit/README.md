@@ -81,11 +81,20 @@ content-writer가 정하는 중이라 전체 일치로 보지 않는다. 위 표
 ## #544 2차: 시즌 안 화면의 마당 길과 마당 ←(test-designer 12-17)
 
 대표 결정(12-17, 원문): Q11-544a "둔다. 함께 한 시즌만 보이니까 마당도 갈 수 있는거지?", Q11-544c "다이어리에서 연 마당이면 뒤로가기처럼 다이어리로 가야하는게 아닌가...??"(남의 아지트도 같은 규칙).
-명세: flows 11 "남의 아지트에서 마당으로 가는 길 (12-17 #544)", "마당 ← (12-17 #544)", `design/current/azit-room-1216.md` "8차 (12/17, #544)", `docs/content/diary-to-madang-copy.md` 6절.
+명세: flows 11 "남의 아지트에서 마당으로 가는 길 (12-17 #544)", "머리와 띠: 안 3(12-18 #567)" 표 "마당 보기:" 줄들, "마당 ← (12-17 #544)", `docs/content/diary-to-madang-copy.md` 6절(← 이름). ~~`design/current/azit-room-1216.md` "8차 (12/17, #544)"~~ 12-18 #567 안 3이 덮음.
+
+### 12-18 #567 안 3에 맞춤(test-designer 12-18)
+
+12-18 대표 #567 "안 3으로 진행. 마당보기 링크 남김."으로 "마당 보기"는 ← 줄 오른쪽 끝에 있고(맨 위·내린 뒤 같은 자리), 접근 이름은 보이는 글자 "마당 보기"다. Q11-567a는 PM 12-18이 Q11-544c B로 닫았다: 아지트에서 연 마당의 ←는 "{닉네임}의 아지트 시즌으로"이고 그 시즌 안 화면으로 간다(이 파일의 ← 테스트 그대로).
+
+- 찾는 방법: `yardLink(page)` = `link` 이름 정확히 "마당 보기". `goToYard(page)`도 시즌 이름을 받지 않는다. ← 동작 테스트(연 곳으로, 120px 스크롤 자리, 다시 부르기, 관리 왕복 등)의 단언은 그대로다.
+- 이름 바꿈: `season_page_has_a_link_named_season_name_madang_bogi_to_its_invite_code` → `season_page_has_a_link_named_madang_bogi_to_its_invite_code`, `another_season_page_of_the_same_owner_links_to_that_season_code_and_name` → `another_season_page_of_the_same_owner_links_to_that_season_code`(이제 이름으로 두 시즌을 가를 수 없어 href 코드로 가른다), `for_any_joint_season_name_and_code_the_season_page_links_to_that_code_named_after_that_season` → `for_any_joint_season_name_and_code_the_season_page_links_to_that_code_named_madang_bogi_only`, `on_the_empty_season_page_the_yard_link_sits_below_the_head_above_the_empty_line` → `on_the_empty_season_page_the_yard_link_sits_in_the_back_bar_row_at_the_right`(단언을 안 3 자리로 바꿈).
+- 지움: `yard_link_sits_on_its_own_row_below_the_head_above_the_first_answer_at_the_right_end`. 이유: 8차 자리(머리 아래 새 줄)는 안 3이 덮었다. 안 3 자리(← 줄 안, 오른쪽 절반, 48 이상, 내려도 같은 자리·보임)는 `../azit-layout/season-band.e2e.ts` `yard_link_sits_at_the_right_of_the_back_bar_with_a_48px_target`, `back_button_and_yard_link_keep_their_place_after_scrolling`, `yard_link_stays_visible_in_the_scrolled_state`가 본다. 같은 것을 두 번 쓰지 않는다. 빈 상태의 자리는 season-band가 보지 않아(빈 상태는 보이는지만) 여기 남겼다.
+- 겹침을 알고 남긴 것: `season_page_has_a_link_named_madang_bogi_to_its_invite_code`와 `tab_order_is_back_then_yard_link_then_the_first_answer`는 season-band의 `yard_link_is_a_link_named_as_it_reads_to_the_season_yard`, `focus_goes_back_then_yard_link_then_the_first_answer_card`와 겹친다. 앞의 것은 다른 시즌·빈 상태·닫힌 시즌·성질 테스트가 쓰는 `expectYardLinkOf`의 기본 경우(마당 길 하나, 새 창 아님)라서, 뒤의 것은 WebKit에서도 도는 문서 순서 검사라서 남겼다.
 
 | 파일 | 덮는 명세 |
 |---|---|
-| `yard-link.e2e.ts`(새 파일) | 시즌 안 화면(답 있음, 빈 상태, 닫힌 시즌, 다른 함께한 시즌)에 링크 하나: 이름 정확히 "{시즌 이름} 마당 보기", 글자 "마당 보기", href `/i/{그 시즌 코드}`, 새 창 아님. 자리: ← 머리 줄 아래, 첫 답 카드(빈 상태 한 줄) 위, 오른쪽 끝(본문 칸 90% 이상, 화면 안), 44px 이상. 문서 순서 ← → 길 → 첫 답. 올려 두기·초점으로 주소가 바뀌지 않음. 불러오는 중·`503`·끊김·`404`(방문 불가)·방 화면에는 없음. 누르면 그 시즌 마당, ← 이름 "{닉네임}의 아지트 시즌으로"(띄어쓰기 든 닉네임 그대로), 누르면 그 시즌 안 화면 주소와 보던 스크롤 자리, 돌아오면 `author_nickname` 답 목록을 다시 부름, 시트를 열고 닫은 뒤에도 ← 한 번, 브라우저 뒤로도 같은 곳. 새로 고친 마당과 주소로 연 마당은 "시즌 목록으로". fast-check 4회: 어떤 시즌 이름·코드(빈 상태 포함)든 그 이름·코드의 링크 |
+| `yard-link.e2e.ts`(새 파일) | 시즌 안 화면(답 있음, 빈 상태, 닫힌 시즌, 다른 함께한 시즌)에 링크 하나: 이름 정확히 "마당 보기"(시즌 이름이 붙은 이름의 링크 없음, 12-18 #567), 글자 "마당 보기", href `/i/{그 시즌 코드}`, 새 창 아님. 빈 상태의 자리: ←와 같은 줄, ← 오른쪽, 오른쪽 절반, 화면 안, 48 이상(답이 있을 때의 자리는 `../azit-layout/season-band.e2e.ts`). 문서 순서 ← → 길 → 첫 답. 올려 두기·초점으로 주소가 바뀌지 않음. 불러오는 중·`503`·끊김·`404`(방문 불가)·방 화면에는 없음. 누르면 그 시즌 마당, ← 이름 "{닉네임}의 아지트 시즌으로"(띄어쓰기 든 닉네임 그대로), 누르면 그 시즌 안 화면 주소와 보던 스크롤 자리, 돌아오면 `author_nickname` 답 목록을 다시 부름, 시트를 열고 닫은 뒤에도 ← 한 번, 브라우저 뒤로도 같은 곳. 새로 고친 마당과 주소로 연 마당은 "시즌 목록으로". fast-check 4회: 어떤 시즌 이름·코드(빈 상태 포함)든 그 코드의 링크, 이름은 "마당 보기"뿐 |
 
 QA 3차 반려(12-17)로 더함: 마당 안에서 읽기 시트 → "{질문}, 내 답 보기"(앱의 닫기, 브라우저 뒤로), [고치기] 열고 닫기, 답 카드 → 넘겨보기 → "뒤로"를 거친 뒤에도 ← 이름 "{닉네임}의 아지트 시즌으로"·그 시즌 안 화면. ← 두 번 눌러도 한 번만 돌아간다.
 
@@ -96,8 +105,9 @@ CI 목록(`ci.yml` web-e2e, `tests/rules/ci-steps.test.ts`)에 `yard-link`를 �
 
 ## #544 2차 모호한 점
 
-1. 시즌 안 화면에는 시즌 이름 글이 없다(8차 "자리"). 링크 이름의 시즌 이름은 flows 11대로 요약(`GET /invites/{code}/summary`)의 `season.title`로 본다. 8차 "명세 확인 필요"의 닉네임 갈음 안은 flows와 문구 6-3이 덮었다고 읽었다.
+1. ~~시즌 안 화면에는 시즌 이름 글이 없다(8차 "자리"). 링크 이름의 시즌 이름은 flows 11대로 요약의 `season.title`로 본다.~~ 12-18 #567 안 3: 링크 이름은 "마당 보기"뿐이라 풀렸다.
 2. 시즌 안 화면의 불러오기 실패·방문 불가 화면 모양이 명세에 없다(위 모호한 점 4). 그래서 `GET /azits/{nickname}`·요약·답 목록을 모두 `503`·끊김·`404`로 덮고 1.5초 뒤 길이 없는지만 본다. 지금 구현에는 길이 없어 이 넷은 지금도 통과한다.
 3. "누르기 전 마당 요청 없음"은 이 화면이 요약·답 목록을 이미 불러 요청 수로 가를 수 없다. 주소가 그대로이고 트리가 없는지로 본다.
-4. 빈 상태의 "본문 칸 90%"는 답 카드가 없어 `main`(없으면 `body`) 폭으로 잰다.
+4. ~~빈 상태의 "본문 칸 90%"는 답 카드가 없어 `main`(없으면 `body`) 폭으로 잰다.~~ 12-18 #567: 빈 상태 자리는 ← 줄 기준이라 쓰지 않는다. "← 줄 오른쪽 끝"은 season-band와 같게 "오른쪽 절반"으로 본다(끝에서 몇 px인지 명세에 값이 없다).
 5. 스크롤 자리와 다시 부르기는 다이어리 `yard-back.e2e.ts`와 같은 방법(120px 안, 요청 수 늘어남)으로 본다.
+6. 다이어리 시즌 안 화면의 "마당 보기" 접근 이름은 "{시즌 이름} 마당 보기"이고 남의 아지트는 "마당 보기"다(flows 11 "남의 아지트에서 마당으로 가는 길" 셋째 문단, PM이 하나로 맞출지 정함). 이 파일은 남의 아지트 쪽만 본다. 맞추면 이 파일이나 다이어리 `yard-link` 테스트 하나가 바뀐다.

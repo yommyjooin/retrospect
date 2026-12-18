@@ -3,7 +3,8 @@
 // 내린 뒤 상태(<h1> 아래 끝 ≤ 56)에는 ← 줄 가운데에 시즌 이름(aria-hidden, 제목 아님, 한 줄 …)과 ← 줄 아래 선이 나타나고, 올리면 사라진다.
 // "마당 보기" 링크(/i/{초대 코드}, ← 줄 오른쪽, 고정), 초점 순서 ← → 마당 보기 → 답 카드, 불러오는 중(띠 174, 링크 없음), 실패·404(띠 없음),
 // 긴 이름(<h1>은 줄을 바꿔 다 보이고 ← 줄만 …), 390·360·1280(칸 480 안).
-// 명세: docs/design/flows/11-azit-diary.md "배치 (가) 2차: 남의 아지트" "시즌 안 화면" 표(커밋 5cd9fec). ❓Q11-567a = A(마당의 ←는 지금 규칙)라 새 테스트가 없다.
+// 명세: docs/design/flows/11-azit-diary.md "배치 (가) 2차: 남의 아지트" "시즌 안 화면" 표(커밋 5cd9fec). Q11-567a는 PM 12-18이 Q11-544c B로 닫음:
+// 아지트에서 연 마당의 ←("{닉네임}의 아지트 시즌으로")는 ../azit-visit/yard-link.e2e.ts가 본다. 여기 "device back"은 기기 뒤로 가기라 그대로다.
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { dayLabel } from '../date-rule/date-label';
 import { NOW, installApi, type FakeApi, type FakeApiOptions } from '../azit-visit/fake-api';
