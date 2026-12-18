@@ -11,6 +11,7 @@ import {
 	band,
 	boxOf,
 	columnFor,
+	countPending,
 	expectDocumentDoesNotScroll,
 	fixedBoxes,
 	fixedProblems,
@@ -21,6 +22,7 @@ import {
 	near,
 	ownerRoom,
 	scrollListTo,
+	settled,
 	visitList,
 	waitFrames,
 	type Box
@@ -135,8 +137,11 @@ test.describe('wide screen 1280x800', () => {
 			],
 			owners: [{ nickname: O, keepsakes: [], joint: [CODE_XMAS] }]
 		});
+		const pending = countPending(page);
 		await page.goto(seasonPath(O, CODE_XMAS));
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(T_XMAS);
+		// 한마디까지 받아 문서 높이가 멈춘 뒤 잰다. 그 전에 내리면 스크롤 앵커가 scrollY를 옮긴다(#577)
+		await settled(page, pending);
 		const col = columnFor(1280);
 		// 칸 밖과 띠는 둘 다 --bg라 색으로 가를 수 없다. 띠와 ← 줄 요소의 상자가 칸(x 400, 폭 480)과 같은지 본다
 		const b = await band(page);

@@ -463,3 +463,35 @@ export async function bandStrip(page: Page, maxY = 400): Promise<{ lineTop: numb
 	if (lineTop >= 0) for (let y = lineTop; y < rows.length && isInk(rows[y] ?? [NaN, NaN, NaN], c); y += 1) lineRows += 1;
 	return { lineTop, lineRows, uniformUntil };
 }
+
+/** 이 페이지에서 보냈지만 아직 끝나지 않은 요청 수를 센다. 페이지를 열기 전에 부른다 */
+export function countPending(page: Page): () => number {
+	const open = new Set<unknown>();
+	page.on('request', (r) => open.add(r));
+	page.on('requestfinished', (r) => open.delete(r));
+	page.on('requestfailed', (r) => open.delete(r));
+	return () => open.size;
+}
+
+/**
+ * 화면이 다 그려질 때까지 기다린다: 끝나지 않은 요청이 없고, 문서 높이가 두 프레임 동안 같다.
+ * 남의 아지트 시즌 안 화면은 첫 답이 보인 뒤에도 답마다 한마디를 늦게 받아 문서 높이가 바뀐다(#577 측정: 390에서 1790 → 1758, 360에서 1790 → 1835).
+ * 그 전에 재고 내리면 위의 답 높이가 바뀐 만큼 스크롤 앵커가 scrollY를 옮겨 목표에 닿지 못한다(390 800 → 790, 360 800 → 816)
+ */
+export async function settled(page: Page, pending: () => number): Promise<void> {
+	const twoFrames = () =>
+		page.evaluate(
+			() =>
+				new Promise<[number, number]>((r) => {
+					const a = document.documentElement.scrollHeight;
+					requestAnimationFrame(() => requestAnimationFrame(() => r([a, document.documentElement.scrollHeight])));
+				})
+		);
+	await expect
+		.poll(async () => {
+			if (pending() > 0) return false;
+			const [a, b] = await twoFrames();
+			return pending() === 0 && a === b;
+		}, '요청이 끝나고 문서 높이가 두 프레임 동안 같다')
+		.toBe(true);
+}
