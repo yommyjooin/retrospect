@@ -175,7 +175,7 @@
 	.label {
 		padding: 14px 0 6px;
 		font: var(--t-label);
-		color: var(--on-bg-sub);
+		color: var(--on-bg);
 	}
 	.rows {
 		display: flex;
