@@ -5,10 +5,12 @@
 // - 눈오리의 첫 답에 한마디 둘(몽글·솔방울, 공개일 뒤), 내 첫 답에 한마디 셋(눈오리·몽글·솔방울, 몽글 것은 숨김). (#481)
 // - 숨긴 한마디는 답 주인과 쓴 사람에게만 주고, is_hidden은 답 주인에게만 값(그 밖에는 null)이다. (#481)
 // - 내 답에도 쓸 수 있다(12-17, own_answer 없음, 201 `is_hidden: false`). 내 답에 내가 쓴 한마디의 숨기기는 404. 목록은 최신순. 닉네임 전이면 409 nickname_required. 개수 상한은 없다(12-17 Q7-481b A). 계정마다 60초에 10개를 넘으면 429 too_many_requests + Retry-After. 혼자 시즌이라고 거절하지 않는다(solo_season 없음, Q7-481c B). (#481)
+// - 다이어리 예시 시즌의 내 답에도 한마디가 열린다(#568): 공개 뒤·지운 시즌 아님·보이는 질문의 답. 공개 전 시즌의 답은 GET 409 not_revealed, 지운 시즌·보관/지운 질문의 답은 404. 시드는 "지난 겨울 책 모임"의 첫 답(눈오리·솔방울, 몽글 것은 숨김)과 긴 이름 2025 시즌의 첫 답(눈오리). (#568)
 // - 한마디 글에 "실패"가 있으면 한 번 503(쓰기 실패 줄을 볼 때), 이어서 다시 쓰면 된다. (#481)
 // - 모르는 답·남의 한마디 지우기·내 답이 아닌 답의 숨기기는 404 not_found. 같은 한마디를 두 번 지우면 두 번째는 404. (#481)
 import { http, HttpResponse } from 'msw';
 import { apiUrl } from './apiUrl';
+import { exampleSeasons } from './answers';
 import { joinedAll, joinedAnswers, joinedByCode } from './seasons';
 import { body, err, icon, OTHERS, state, unauthorized, type Answer, type Icon } from './state';
 
@@ -39,6 +41,30 @@ function revealedAnswers(): Answer[] {
 		.flatMap((j) => joinedAnswers(j));
 }
 
+/** 다이어리 예시 시즌의 내 답 중 한마디를 두는 시드 답(시즌 "지난 겨울 책 모임"·긴 이름 2025 시즌의 첫 답, answers.ts `exampleSeasons`의 id 규칙) */
+const EX_BOOK_FIRST = '7e5a0000-0000-4000-8000-000000000a21';
+const EX_LONG_FIRST = '7e5a0000-0000-4000-8000-000000000a31';
+
+type Gate = { kind: 'ok'; answer: Answer } | { kind: 'not_revealed' } | { kind: 'not_found' };
+
+/** 한마디를 읽고 쓸 답을 찾는다: 공개 뒤 시즌의 답, 다이어리 예시 시즌의 내 답(계약 comments 검사 순서의 시즌·질문 상태 판정만 흉내 낸다) */
+function gateOf(id: unknown): Gate {
+	const a = revealedAnswers().find((x) => x.id === id);
+	if (a) return { kind: 'ok', answer: a };
+	for (const s of exampleSeasons()) {
+		const mine = s.answers.find((x) => x.id === id);
+		if (!mine) continue;
+		const q = s.questions.find((x) => x.id === mine.question_id);
+		if (s.deleted === true || q?.deleted === true || q?.archived === true) return { kind: 'not_found' };
+		if (Date.now() < Date.parse(s.reveal_at)) return { kind: 'not_revealed' };
+		return {
+			kind: 'ok',
+			answer: { id: mine.id, question_id: mine.question_id, author_nickname: state.nickname ?? '나', author_icon: state.icon ?? icon(1, 1, 2), created_at: mine.created_at, body: mine.body, is_mine: true, is_private: mine.is_private }
+		};
+	}
+	return { kind: 'not_found' };
+}
+
 function seed(): Stored[] {
 	const answers = revealedAnswers();
 	const base = Date.parse(joinedByCode('J01N-BBBB')?.reveal_at ?? '') || Date.now();
@@ -55,6 +81,13 @@ function seed(): Stored[] {
 	add(mine, '눈오리', at(1), '이 답을 읽고 오래 생각했어요.');
 	add(mine, '몽글', at(2), '저도 그런 적이 있어요.', true);
 	add(mine, '솔방울', at(3), '함께 있어서 좋았어요.');
+	// 다이어리 예시 시즌(#568): 눈오리·솔방울 한마디와 숨긴 한마디 하나(답 주인에게만 보인다)
+	const stub = (id: string): Answer => ({ id, question_id: '', author_nickname: '', author_icon: icon(1, 1, 2), created_at: '', body: null, is_mine: true, is_private: false });
+	const dayAt = (h: number) => new Date(Date.parse('2026-12-14T00:00:00+09:00') + h * 3_600_000).toISOString();
+	add(stub(EX_BOOK_FIRST), '눈오리', dayAt(1), '그 서점, 저도 가 보고 싶어요.');
+	add(stub(EX_BOOK_FIRST), '몽글', dayAt(2), '이 장면은 조용히 간직하고 싶어요.', true);
+	add(stub(EX_BOOK_FIRST), '솔방울', dayAt(3), '눈 오는 날의 서점이라니, 따뜻하네요.');
+	add(stub(EX_LONG_FIRST), '눈오리', new Date(Date.parse('2025-12-21T00:00:00+09:00')).toISOString(), '호떡 냄새가 여기까지 오는 것 같아요.');
 	return out;
 }
 
@@ -76,8 +109,10 @@ function itemOf(c: Stored, viewerOwnsAnswer: boolean) {
 export const commentHandlers = [
 	http.get(apiUrl('/answers/:id/comments'), ({ params }) => {
 		if (!state.loggedIn) return unauthorized();
-		const a = revealedAnswers().find((x) => x.id === params.id);
-		if (!a) return err(404, 'not_found');
+		const g = gateOf(params.id);
+		if (g.kind === 'not_found') return err(404, 'not_found');
+		if (g.kind === 'not_revealed') return err(409, 'not_revealed');
+		const a = g.answer;
 		const items = all()
 			.filter((c) => c.answer_id === a.id && (!c.is_hidden || a.is_mine || c.by === 'me'))
 			.sort((x, y) => Date.parse(y.created_at) - Date.parse(x.created_at) || (x.id < y.id ? 1 : -1))
@@ -86,8 +121,10 @@ export const commentHandlers = [
 	}),
 	http.post(apiUrl('/answers/:id/comments'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
-		const a = revealedAnswers().find((x) => x.id === params.id);
-		if (!a) return err(404, 'not_found');
+		const g = gateOf(params.id);
+		if (g.kind === 'not_found') return err(404, 'not_found');
+		if (g.kind === 'not_revealed') return err(409, 'not_revealed');
+		const a = g.answer;
 		if (state.nickname === null) return err(409, 'nickname_required');
 		const b = await body(request);
 		if (!('body' in b)) return err(400, 'invalid_body');
@@ -127,7 +164,8 @@ export const commentHandlers = [
 	http.patch(apiUrl('/comments/:id'), async ({ params, request }) => {
 		if (!state.loggedIn) return unauthorized();
 		const c = all().find((x) => x.id === params.id);
-		const a = c ? revealedAnswers().find((x) => x.id === c.answer_id) : undefined;
+		const g = c ? gateOf(c.answer_id) : null;
+		const a = g?.kind === 'ok' ? g.answer : undefined;
 		if (!c || !a || !a.is_mine || c.by === 'me') return err(404, 'not_found');
 		const b = await body(request);
 		if (typeof b.is_hidden !== 'boolean') return err(400, 'invalid_body');

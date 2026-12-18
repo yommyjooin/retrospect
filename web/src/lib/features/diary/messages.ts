@@ -23,9 +23,6 @@ export const messages = {
 	deletedQuestion: '시즌에서 지워진 질문',
 	/** 표시(정함 12-04) */
 	privateTag: '나만 보는 답',
-	readMore: '더 읽기',
-	/** 긴 답을 펼친 뒤(책장 보강 6) */
-	readFold: '접기',
 	/** ⋯ 버튼 이름 */
 	actions: '이 답에 할 수 있는 것',
 	/**

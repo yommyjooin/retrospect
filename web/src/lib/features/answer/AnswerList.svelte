@@ -73,9 +73,13 @@
 	/** 마지막으로 본 장의 번호(답이 빠졌을 때 다음 카드를 정한다) */
 	let lastIndex = 0;
 
+	/** 기록이 쌓인 것을 한 번 봤다(`pushState`는 비동기라 쌓이기 전에 "닫혔다"로 읽지 않으려고) */
+	let armed = false;
+
 	function open(id: string) {
 		openId = id;
 		curId = id;
+		armed = false;
 		void pushState('', { answerPage: true });
 	}
 	/** ← · Esc: 기록을 되돌린다. 기기 뒤로 가기와 같은 길이다 */
@@ -94,11 +98,17 @@
 
 	// 기록이 되돌려져 한 장이 닫혔다(←, 기기 뒤로 가기)
 	$effect(() => {
-		if (openId === null || page.state.answerPage !== undefined) return;
+		if (openId === null) return;
+		if (page.state.answerPage !== undefined) {
+			armed = true;
+			return;
+		}
+		if (!armed) return;
 		// 글쓰기 같은 다른 화면이 같은 기록 자리에 올라왔을 뿐이면 닫지 않는다(그 화면이 돌아오면 다시 보인다)
 		if (Object.keys(page.state).length > 0) return;
 		const flipped = curId !== openId;
 		const id = curId;
+		armed = false;
 		openId = null;
 		showCard(id, flipped);
 	});
