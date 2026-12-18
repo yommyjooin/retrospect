@@ -47,3 +47,17 @@
   - 20자에서 칸 가운데에 쓰면 그 글자가 들어가고 끝 글자가 빠진다(`fitBubble`). 커서도 끝으로 간다.
   - 연필 배지가 한 줄 말풍선의 끝 글자에 조금 겹친다(390·1280). 색 `#fff3c2`·`#f5c842`·`#fff9e0`을 토큰 대신 그대로 쓴다.
 - features.json `azit-bubble`: 여섯 단계가 테스트로 덮인다. rebase 뒤 CI가 통과하면 `passes: true`를 권고한다.
+
+## QA 2차 (qa-reviewer, 12-19, 58de2f1..4e210d9)
+
+- 판정: 통과. 1차 반려(머지 뒤 ci-steps)가 풀렸다.
+- 검사(merge 95d6569 뒤): lint 0, `npm run check` 0 오류, vitest 88파일 1043 통과(ci-steps 17 통과), Playwright azit-bubble·azit-layout chromium-390 통과(QA 임시 spec 4개 포함 228 통과).
+- 인수 테스트: `git log --no-merges ba02704..HEAD -- web/tests/acceptance/`에는 05ccd44(main)만 있다. 97af04c는 `tests/rules/ci-steps.test.ts`의 WebKit 기대 목록에 두 파일만 더했다.
+- 4e210d9 직접 확인(임시 spec, 커밋 안 함):
+  - 20자 칸 가운데에 글자를 쓰면 받지 않는다. 값과 커서(5)가 그대로다. 한 글자 지운 뒤 쓰면 그 자리에 들어가고 커서가 그 뒤에 있다.
+  - 붙여 넣기(`insertFromPaste`)는 앞 20자, 20/20. 한 번에 여러 글자(`insertText` 25자)도 앞 20자다.
+  - 배지 여백: 390 스크린샷에서 끝 글자와 배지가 겹치지 않는다(한 줄 말, 꽉 찬 말).
+  - 모의 계정 삭제·번호 로그인·카카오 로그인이 `state.bubbles`를 비운다(코드 확인).
+- WebKit: 이 맥에서는 판단할 수 없다. 브랜치의 sheet·save(webkit-390) 41개와 바꾸지 않은 origin/main 05ccd44의 azit-tab/tabs·face-change/nickname-same 6개가 똑같이 "html intercepts pointer events" 시간 초과로 실패한다. 1차(6d8139d)에서는 같은 맥에서 WebKit이 모두 통과했다. 환경 문제로 보고 CI WebKit job에 넘긴다.
+- features.json `azit-bubble`: CI(WebKit job 포함)가 통과하면 `passes: true`를 권고한다.
+- 남은 권고는 #592·#593.
