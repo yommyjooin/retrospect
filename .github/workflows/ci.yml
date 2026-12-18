@@ -301,8 +301,11 @@ jobs:
           npm run api:types
           git diff --exit-code -- src/lib/api/openapi.json src/lib/api/schema.d.ts
 
-  # Playwright를 러너 4개로 나눈다(#538, #489: 3개일 때 샤드마다 17–20분으로 20분 제한에 걸림). --fully-parallel이라 파일이 아니라 테스트 단위로 고르게 나뉜다. #148
-  # 비공개 레포 러너는 vCPU 2개라 워커가 1개뿐이다. 러너를 늘리는 것이 워커를 늘리는 것보다 확실하다.
+  # Playwright를 러너 4개로 나눈다(#538, #489: 3개일 때 샤드마다 17–20분으로 20분 제한에 걸림). --fully-parallel이라 테스트 단위로 나뉜다. #148
+  # 샤드는 테스트 수로 나눈 연속 구간이다. 프로젝트(360, 390) 순서, 그 안은 파일 이름 순서라 1·3은 account-delete…flow-01c, 2·4는 flow-01c…e2e다.
+  # 뒤쪽 절반의 테스트가 더 느려서 2·4가 오래 걸린다(#577, run 50234848951: 11.7, 15.9, 12.8, 17.8분).
+  # 워커 4개(#577): 공개 레포 ubuntu 러너는 vCPU 4개인데 Playwright 기본값(코어의 절반)은 2개다.
+  # 테스트마다 걸린 시간은 pw-results-N 산출물(JSON)에 남는다. 샤드 균형을 다시 볼 때 쓴다.
   web-e2e:
     name: web e2e (${{ matrix.shard }}/4)
     needs: changes
@@ -482,7 +485,17 @@ jobs:
       - name: playwright
         if: steps.detect.outputs.present == 'true'
         # webServer가 VITE_DEMO_ROUTES=1 빌드(build-demo/)로 /demo/*, /dev/* 데모 경로를 띄운다(playwright.config.ts)
-        run: npx playwright test --project=chromium-360 --project=chromium-390 --fully-parallel --shard=${{ matrix.shard }}/4
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
+        run: |
+          nproc
+          npx playwright test --project=chromium-360 --project=chromium-390 --workers=4 --fully-parallel --shard=${{ matrix.shard }}/4 --reporter=github,json
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() && steps.detect.outputs.present == 'true' }}
+        with:
+          name: pw-results-${{ matrix.shard }}
+          path: ${{ runner.temp }}/pw-results.json
+          retention-days: 7
 
   # WebKit(Safari) 확인(#304). 12/25 사용자 다수가 iPhone이다. 전체 e2e는 chromium만 돌리고,
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.
