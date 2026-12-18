@@ -39,3 +39,14 @@
 
 - 집계 job은 그대로이고 needs.web-e2e가 matrix 전체를 본다. 필수 검사 목록(브랜치 보호 API)에 샤드 이름은 없다. 뮤테이션 4개(matrix [1..4], `/4`, job 이름 `/4`, 집계가 webkit 결과를 봄) 모두 잡힘.
 - 권고 반영: ci.yml 샤드 주석을 4샤드 때 일로 고쳐 씀, 위 시뮬레이션 문장 고침. 5/5 예상 job 시간 약 10–10.5분, 여유 1.5–2분. 테스트가 늘면 5/5가 먼저 12분에 닿는다.
+
+## CI 2차 (run 50328158803, 워커 4·샤드 5)
+
+- 다섯 샤드 job 시간: 6분 56초, 8분 32초, 7분 37초, 8분 14초, 8분 12초. 모두 12분 안.
+- 3/5에서 한 시험이 실패했다: `[chromium-390] azit-layout/season-band.e2e.ts:279 yard_link_stays_visible_in_the_scrolled_state`, `scrollToY`의 poll이 Expected 800, Received 790.
+- 원인(test-designer 측정, QA 재현): 남의 아지트 시즌 안 화면은 첫 답이 보인 뒤 답마다 `GET /answers/{id}/comments`를 받는다. 응답이 오면 답 높이가 바뀐다(390: 문서 1790 → 1758, 360: 1790 → 1835). 시험이 그 전에 `scrollTo(800)`을 하면 Chromium 스크롤 앵커가 scrollY를 790(390)·816(360)으로 옮긴다. 워커 4개에서 가짜 API 처리가 늦어져 이 틈에 걸리기 쉬워졌다. 테스트끼리 나누는 상태는 아니다. 고치기 전 코드도 로컬 `--repeat-each=3 --workers=4`에서 한 번 실패했다(360, 816).
+- 고친 것(test-designer, 5ae031c dbb7670): `azit-layout/helpers.ts`에 `countPending`·`settled`(끝나지 않은 요청 0 + 문서 높이가 두 프레임 같음). `season-band.e2e.ts`의 `openSeason` 끝과 `page_with_nothing_to_scroll…` 높이 재기 전, `wide.e2e.ts` 시즌 안 시험에 넣었다. 단언·skip·시간 제한은 그대로다. 불러오는 중을 보는 시험은 `openSeason`을 쓰지 않아 그대로다.
+- 전·후: 한마디 응답을 스크롤 직후에 풀면 고치기 전 매번 실패, 고친 뒤 매번 통과. `tests/acceptance/azit-layout --repeat-each=5 --workers=4` 1080 passed.
+- QA(qa-reviewer): 통과. 앱 뮤테이션 3개(스크롤하면 마당 보기 숨김, ← 줄 position: static, 마당 보기 visibility: hidden) 모두 잡힘. 시간은 늘지 않음.
+- 인수 테스트 파일을 바꾸었으므로 `acceptance-change` 라벨(PM).
+- 남은 일(후속 이슈): 한마디를 받으면 답 카드 높이가 32–45px 바뀌어 빨리 내린 사람은 화면이 튀는 것을 본다. 명세 위반은 아니다.
