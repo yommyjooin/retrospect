@@ -87,7 +87,7 @@
 	.kc {
 		position: relative;
 		isolation: isolate;
-		margin-bottom: 8px;
+		margin-bottom: 12px;
 		padding: 12px 16px 0;
 		border: 2px solid var(--ink);
 		border-radius: var(--r);
@@ -103,7 +103,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		min-height: 28px;
+		min-height: 32px;
 	}
 	.dm {
 		font: var(--t-meta-strong);
@@ -113,7 +113,7 @@
 	.kb {
 		position: relative;
 		z-index: 2;
-		margin: -10px -12px -10px auto;
+		margin: -6px -12px -6px auto;
 	}
 	.q {
 		margin: 2px 0 0;
