@@ -235,16 +235,16 @@ function jobIf(name: string): string | undefined {
  * 그래서 초안·경로 조건이 샤드 job과 같다. 조건이 어긋나면 샤드가 돌 때 집계 job이 건너뛰고(건너뜀=통과),
  * 샤드가 실패해도 필수 검사가 통과한다.
  */
-function expectAggregateIf(status: string, shards: string): void {
+function expectAggregateIf(status: string, shards: string, filter: 'e2e' | 'server' = 'e2e'): void {
 	const shardIf = jobIf(shards);
-	// 샤드 job의 if도 통째로 고정한다. 둘을 함께 바꾸면(예: e2e == 'false') web을 바꾼 PR에서 e2e가 돌지 않고 필수 검사가 건너뜀=통과가 된다.
+	// 샤드 job의 if도 통째로 고정한다. 둘을 함께 바꾸면(예: e2e == 'false') 바뀐 PR에서 샤드가 돌지 않고 필수 검사가 건너뜀=통과가 된다.
 	expect(shardIf).toBe(
-		"${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}"
+		`\${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.${filter} != 'false') }}`
 	);
 	expect(jobIf(status)).toBe(shardIf?.replace('!cancelled()', 'always()'));
 }
 
-describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
+describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 	// job `name:`은 main 브랜치 보호의 필수 검사 이름이다(workflow.md "CI 사용 규칙"). 부분 일치가 아니라 줄 전체를 본다.
 	it.each([
 		['web-e2e-webkit-status', 'web e2e (WebKit 390)'],
@@ -263,6 +263,18 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e\.result \}\}$/m);
 		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
 		expect(status).not.toMatch(/continue-on-error/);
+	});
+
+	it('server 집계 job이 테스트 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#581)', () => {
+		const status = job('server');
+		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
+		expect(needs).toEqual(['changes', 'server-test']);
+		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
+		expectAggregateIf('server', 'server-test', 'server');
+		expect(status).toMatch(/^ {10}TESTS: \$\{\{ needs\.server-test\.result \}\}$/m);
+		expect(status).toMatch(/^ {10}test "\$TESTS" = "success"$/m);
+		expect(status).not.toMatch(/continue-on-error/);
+		expect(job('server-test')).not.toMatch(/continue-on-error|--reruns|pytest-rerunfailures/);
 	});
 
 	it('WebKit 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#595)', () => {
