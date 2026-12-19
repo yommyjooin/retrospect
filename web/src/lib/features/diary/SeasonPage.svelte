@@ -451,7 +451,7 @@
 			title={season?.title ?? null}
 			day={season ? (season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)) : ''}
 			{tags}
-			{dayEnd}
+			dayEnd={season?.inviteCode ? dayEnd : undefined}
 			bandMin={90}
 		/>
 		{#if season}
@@ -542,19 +542,21 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
-	/* 공개일 줄 맨 오른쪽 마당 길(#544 12-17). 띠 위에 얹히므로 --on-bg 색이 아니라 링크색을 쓰지 않고 띠 글자색을 따른다 */
+	/* 공개일 줄 맨 오른쪽 마당 길(#544). 색은 화면 바탕이 정한 --tx-link(.surface-theme에서 --on-bg). 누름 영역 48px는 두고 줄 높이만 24px: 박스를 줄 윗면(시즌 이름 아래 2px 틈 안)에 맞추고 아래로 내민다. 시즌 이름과 겹치지 않는다(yard-link 인수 테스트) */
 	.yard {
 		display: inline-flex;
-		align-items: center;
+		align-items: flex-start;
 		min-height: 48px;
 		padding: 0 12px;
 		font: var(--t-button-s);
-		color: var(--on-bg);
+		line-height: 24px;
+		color: var(--tx-link);
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		white-space: nowrap;
 		flex: none;
 		margin-right: -12px;
+		margin-block: -2px -22px;
 	}
 	/* 공개 전 안내 한 줄(목록 맨 위) */
 	.note {
