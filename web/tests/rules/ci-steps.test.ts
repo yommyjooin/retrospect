@@ -277,6 +277,24 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 		expect(job('server-test')).not.toMatch(/continue-on-error|--reruns|pytest-rerunfailures/);
 	});
 
+	it('server-test 작업이 샤드 5개와 직렬 하나로 돌고, 샤드 수와 --splits가 같다(#589)', () => {
+		const st = job('server-test');
+		const groups = [...st.matchAll(/^ {10}- \{ group: "(\w+)", label: "([^"]+)" \}$/gm)].map((m) => [m[1], m[2]]);
+		expect(groups).toEqual([
+			['1', '1/5'],
+			['2', '2/5'],
+			['3', '3/5'],
+			['4', '4/5'],
+			['5', '5/5'],
+			['serial', '직렬']
+		]);
+		expect(st).toMatch(
+			/^ {12}uv run pytest -n 2 -m "not serial" --splits 5 --group "\$GROUP" --splitting-algorithm least_duration --cov=app --cov-report=$/m
+		);
+		expect(st).toMatch(/^ {12}uv run pytest -m serial --cov=app --cov-report=$/m);
+		expect(st).toMatch(/^ {6}fail-fast: false$/m);
+	});
+
 	it('WebKit 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#595)', () => {
 		const status = job('web-e2e-webkit-status');
 		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
