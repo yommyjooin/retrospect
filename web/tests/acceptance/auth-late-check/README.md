@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #583), 2026-12-19. 고침: 계약 6(7f2d63d)·QA R2·R4, QA P3, 2026-12-19. 상태: 계약 1–6 구현됨(c3cc5f5). c3cc5f5에서 이 폴더 e2e 520/520(`--repeat-each=20`, QA 2차)과 모듈 시험 `late-check.test.ts` 모두 통과.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #583, 후속 #598 #599 #600), 2026-12-19. 고침: 계약 6(7f2d63d)·QA R2·R4, QA P3, 2026-12-19. 상태: 계약 1–6 구현됨(c3cc5f5). c3cc5f5에서 이 폴더 e2e 520/520(`--repeat-each=20`, QA 2차)과 모듈 시험 `late-check.test.ts` 모두 통과. 계약 7–11(#598 #599 #600)은 구현 전이다. 그 시험은 아래 "계약 7–11" 절.
 
 # 인수 테스트: 늦은 세션 확인(#583)
 
@@ -11,7 +11,8 @@
 | 명령(`web/`) | 하는 일 |
 |---|---|
 | `npx playwright test tests/acceptance/auth-late-check --project=chromium-390 --project=chromium-360` | 이 폴더 e2e |
-| `npx vitest run src/lib/features/auth/late-check.test.ts` | 모듈 시험 |
+| `npx vitest run src/lib/features/auth/late-check.test.ts` | 모듈 시험(계약 1–6) |
+| `npx vitest run src/lib/features/auth/late-check-followups.test.ts` | 모듈 시험(계약 7·8, 가짜 시계) |
 
 ## 가짜 서버
 
@@ -63,6 +64,50 @@
 
 - 못 잡은 셋은 화면에 드러나지 않는다: 늦은 프로필 200은 로그아웃된 메모리에 닉네임을 다시 채우지만 `/`, `/more`, `/diary`, `/seasons`, `/more/profile`, `/seasons/new`, 초대 마당 어디에도 보이지 않았다. 같은 탭의 로그인 시트(번호·인증번호 단계)와 그 탭에서 다른 새 계정으로 로그인한 직후(닉네임 짓기)에도 옛 닉네임이 보이지 않았다(지금 코드, 2026-12-19). 그래서 "프로필 200이 401보다 늦게 닿아 닉네임·아이콘을 다시 채움"(계약 3, HTTP/2 응답 순서)은 e2e로 볼 수 없다. 모듈 수준 시험은 구현 쪽이 맡는다(PM 12-19).
 
+## 계약 7–11(#598 #599 #600)
+
+명세: `web-client-auth.md` 2-2 "늦은 세션 확인" 7–11(9814fbf, 11의 화면 목록 f8918e6), `flows/01-entry.md` 12절 새 두 줄(2462a9f). 지금 코드는 9814fbf(계약 7–11 구현 전). chromium-390·360.
+
+| 파일 | 시험 | 계약 | 지금 코드 |
+|---|---|---|---|
+| `follow-logout.e2e.ts` | `checking_{seasons,more,diary}_{auth_me,profile}_held_goes_to_web_first_address_on_other_tab_logout_before_check_ends`(6개) | 11 | **실패**(붙잡은 동안 그 화면에 머묾) |
+| | `checking_diary_season_page_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | **실패** |
+| | `checking_more_profile_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | **실패** |
+| | `checking_seasons_goes_to_web_first_address_on_other_tab_account_delete_before_check_ends` | 11 | **실패** |
+| | `loaded_diary_goes_to_web_first_address_on_other_tab_logout` | 11 | **실패**(`/diary`에 머묾) |
+| `login-wait-timeout.e2e.ts` | `sheet_login_overtaken_by_a_check_that_does_not_end_in_20s_shows_the_server_line_and_stays` | 7, flows 12절 | **실패**(20초 뒤에도 문구 없음) |
+| `profile-response.e2e.ts` | `late_put_nickname_200_from_previous_account_does_not_reach_the_next_account` | 9, 10 | 통과(아래) |
+| | `late_post_profile_201_from_previous_account_does_not_reach_the_next_account` | 9, 10 | **실패**(더보기에 앞 계정의 "첫이름") |
+| `late-check-followups.test.ts`(모듈) | `login_waiting_for_a_new_check_fails_after_20s_without_login_alerts` | 7 | **실패** |
+| | `check_finishing_after_the_failed_login_still_applies_200_as_logged_in` | 7, 5 | **실패** |
+| | `being_overtaken_again_does_not_restart_the_20s` | 7 | **실패** |
+| | `time_before_the_overtake_does_not_count_toward_the_20s` | 7 | 통과 |
+| | `check_finishing_within_20s_still_ends_the_login_as_success` | 7, 6 | 통과 |
+| | `late_refresh_200_sent_before_a_refresh_401_does_not_fill_nickname` | 8 | **실패** |
+| | `late_login_profile_200_sent_before_a_refresh_401_does_not_set_in` | 8 | **실패** |
+| | `late_check_profile_200_sent_before_a_refresh_401_does_not_set_in` | 8 | **실패** |
+| | `late_refresh_200_sent_before_a_check_profile_401_does_not_fill_nickname` | 8 | 통과 |
+| | `discarded_refresh_401_after_logout_and_new_login_changes_nothing` | 8 | 통과 |
+| | `discarded_check_401_after_a_newer_check_succeeded_changes_nothing` | 8 | 통과 |
+
+- 계약 11 시험은 확인 응답(`GET /auth/me` 또는 `GET /me/profile`)을 붙잡은 채로 `/`와 로그인 버튼을 본다. 기다림은 expect 기본 시간뿐이다. 그 뒤 응답을 놓고 끝날 때까지 기다린 뒤에도 `/`에 머무는지 본다.
+- `late_put_nickname_200…`이 지금 코드에서 통과하는 까닭: 더보기 화면(ProfileEdit)이 다른 탭 알림으로 화면을 떠나 늦은 응답을 쓰지 않는 것으로 보인다(추측, 구현은 읽지 않았다). 회귀를 막는 몫이다.
+- 계약 9·10 e2e는 늦은 응답 뒤 새로고침 없이 더보기로 가고, 더보기의 프로필 다시 읽기를 붙잡은 채 메모리로 그린 닉네임을 본다.
+
+### 변형(2026-12-19, 커밋하지 않은 사본, 이 폴더 e2e chromium-390·360 + 모듈)
+
+| 구현 | 결과 |
+|---|---|
+| 고친 구현의 밑그림(7: 20초 한 번, 8: 401은 markLoggedOut, 9: 로그아웃·로그인 세대를 보낼 때 잡아 비교, 11: 레이아웃이 out이면 replace) | 이 폴더 e2e 52/52, 새 세 파일 5번 반복 130/130, 모듈 109/109 |
+| 7: 20초 없음(지금 코드) | 모듈 계약 7 셋 실패, `login-wait-timeout` 실패 |
+| 7: 다시 밀릴 때마다 20초를 새로 시작 | `being_overtaken_again_does_not_restart_the_20s` 실패(잡음) |
+| 8: 다시 읽기의 401이 세대를 올리지 않음(확인의 401은 올림) | 모듈 계약 8 셋 실패(잡음) |
+| 9: 처음 짓기 응답이 세대를 보지 않음 | `late_post_profile_201…` 실패(잡음) |
+| 11: 따라가지 않음(지금 코드) | `follow-logout` 10개 실패 |
+| 11: 화면이 처음 확인이 끝나기를 기다린 뒤 따라감 | `follow-logout` 9개 실패, `loaded_diary…`만 통과(잡음) |
+
+- 밑그림 11(모든 out에 바로 replace)은 기존 `more-logout` 7개를 깼다: 이 탭의 로그아웃이 보이는 토스트("로그아웃했어요")가 사라졌다. 이 탭의 로그아웃·계정 삭제는 지금 길(flows 12-more)을 지켜야 한다. 구현이 정한다.
+
 ## WebKit
 
 - 로컬 macOS WebKit(Playwright 1.65.2)에서는 이 폴더도 기존 시험(`more-logout`, CI WebKit 목록의 `azit-tab/tabs`)도 누르기가 `<html> intercepts pointer events`로 막혀 실패한다. 환경 문제라 WebKit 결과는 이 폴더에서 확인하지 못했다.
@@ -71,4 +116,8 @@
 ## 모호한 점
 
 1. 계약 4를 같은 탭의 로그인으로 만들 길이 하나뿐이다. `/`는 확인 중에 로그인 버튼을 그리지 않고(1-C), 카카오 돌아온 주소(`/auth/kakao`)는 시작 확인이 끝난 뒤에 `POST /auth/kakao/login`을 보낸다(측정). 그래서 "세션이 이미 끝난 브라우저 → 다른 탭 로그아웃(401, 끝으로 봄) 알림 → 확인을 기다리던 탭이 로그인 버튼을 그림 → 그 탭에서 로그인" 순서로 만들었다.
-2. 계약 3의 "401을 받은 화면은 `/`로 간다"를 다른 탭 logout 알림에도 적용하는지 계약이 말하지 않는다. 시작 확인 중인 `/seasons` 탭은 다른 탭 logout 알림 뒤에도 `/seasons`에 머물렀다(측정). 그래서 다른 탭 logout 시험은 탭 A를 `/`에서 시작한다.
+2. (계약 11, 9814fbf로 풀림) 계약 3의 "401을 받은 화면은 `/`로 간다"를 다른 탭 logout 알림에도 적용하는지 계약이 말하지 않았다. 시작 확인 중인 `/seasons` 탭은 다른 탭 logout 알림 뒤에도 `/seasons`에 머물렀다(측정). 그래서 다른 탭 logout 시험은 탭 A를 `/`에서 시작한다.
+3. 계약 9 "새 확인만 있었으면 적용"은 시험하지 않았다. 화면에서는 새 확인이 프로필을 다시 읽어 결과가 같다. 모듈에서는 `markNickname`·`markIcon`·`markNicknameChangeable`·`markIconChangeable`·`markProfile`이 "언제 보냈는지"를 받지 않아 볼 수 없다. 모듈로 보려면 보낼 때 세대를 잡는 공개 이름(예: 보낸 때 값을 주는 함수 + 그 값을 받는 mark 함수, 또는 요청을 보내는 공개 함수)이 필요하다.
+4. `PUT /me/icon`은 e2e로 보지 않았다. 늦은 얼굴 응답이 다음 계정의 얼굴로 들어가도 화면 이름(닉네임)처럼 글자로 가릴 수 없다. 같은 길은 `PUT /me/nickname` 시험이 본다.
+5. 계약 7의 실패 뒤 상태(`checking`인지 `out`인지)를 계약이 말하지 않는다. 시험은 `in`이 아님만 본다. e2e에서 늦은 확인 200 뒤 시즌 탭으로 가는 것은 01-entry "다른 탭에서 로그인" 줄을 따른 추천이다.
+6. 계약 11의 시즌 만들기(`/seasons/new`)·관리·아지트는 시험하지 않았다(브리핑 범위 밖).
