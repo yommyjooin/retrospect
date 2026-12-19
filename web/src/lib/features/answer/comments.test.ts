@@ -145,4 +145,20 @@ describe('401', () => {
 		expect(m.goto).not.toHaveBeenCalled();
 		expect(c.draft).toBe('새 세션의 글');
 	});
+
+	it('같은 답의 불러오기가 진행 중이면 요청을 하나로 묶어 결과를 같이 쓴다', async () => {
+		const c = make();
+		let done!: (v: unknown) => void;
+		m.loadComments.mockReturnValue(new Promise((r) => (done = r)));
+		const first = c.load();
+		const second = c.load();
+		expect(m.loadComments).toHaveBeenCalledTimes(1);
+		done({ ok: true, status: 200, data: { items: [item('c1')] } });
+		await Promise.all([first, second]);
+		expect(c.items).toHaveLength(1);
+		// 끝난 뒤에는 다시 부를 수 있다
+		m.loadComments.mockResolvedValue({ ok: true, status: 200, data: { items: [] } });
+		await c.load();
+		expect(m.loadComments).toHaveBeenCalledTimes(2);
+	});
 });

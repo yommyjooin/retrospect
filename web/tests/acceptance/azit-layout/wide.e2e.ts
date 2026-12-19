@@ -11,6 +11,7 @@ import {
 	band,
 	boxOf,
 	columnFor,
+	countPending,
 	expectDocumentDoesNotScroll,
 	fixedBoxes,
 	fixedProblems,
@@ -21,6 +22,7 @@ import {
 	near,
 	ownerRoom,
 	scrollListTo,
+	settled,
 	visitList,
 	waitFrames,
 	type Box
@@ -135,8 +137,11 @@ test.describe('wide screen 1280x800', () => {
 			],
 			owners: [{ nickname: O, keepsakes: [], joint: [CODE_XMAS] }]
 		});
+		const pending = countPending(page);
 		await page.goto(seasonPath(O, CODE_XMAS));
 		await expect(page.getByRole('heading', { level: 1 })).toHaveText(T_XMAS);
+		// 한마디까지 받아 문서 높이가 멈춘 뒤 잰다. 그 전에 내리면 스크롤 앵커가 scrollY를 옮긴다(#577)
+		await settled(page, pending);
 		const col = columnFor(1280);
 		// 칸 밖과 띠는 둘 다 --bg라 색으로 가를 수 없다. 띠와 ← 줄 요소의 상자가 칸(x 400, 폭 480)과 같은지 본다
 		const b = await band(page);
@@ -157,8 +162,13 @@ test.describe('wide screen 1280x800', () => {
 		const l0 = await boxOf(link, '마당 보기');
 		expect(l0.x + l0.width, '마당 보기가 칸 안').toBeLessThanOrEqual(col.x + col.width + 1);
 		expect(l0.x).toBeGreaterThanOrEqual(col.x - 1);
-		await page.evaluate(() => window.scrollTo(0, 800));
-		await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(800);
+		// #568: 목록 카드가 4줄로 짧아져 문서가 800만큼 내려가지 않을 수 있다. 띠(174)를 넘게 내릴 수 있는 만큼 내린다
+		const target = await page.evaluate(() =>
+			Math.min(800, Math.floor(document.documentElement.scrollHeight - window.innerHeight))
+		);
+		expect(target, '띠를 지나 내릴 수 있다').toBeGreaterThan(200);
+		await page.evaluate((y) => window.scrollTo(0, y), target);
+		await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(target);
 		const l1 = await boxOf(link, '마당 보기');
 		expect(near(l0.y, l1.y) && near(l0.x, l1.x), `마당 보기 ${fmt(l0)} → ${fmt(l1)}`).toBe(true);
 		const backBox = await back.boundingBox();

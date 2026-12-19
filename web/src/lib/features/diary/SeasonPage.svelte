@@ -1,7 +1,8 @@
 <!--
-  다이어리 시즌 안 화면(flows 11절 "다이어리 두 단계" 시즌 안 화면 표, design/current/diary-1216.md 안 A "일기장 한 장"). `/diary/{시즌 id}`. 그 시즌의 내 답만.
-  - 머리: ← + 시즌 이름(자르지 않는다) + 꼬리표 "닫힘"/"지운 시즌" + 공개일 한 줄. 꼬리표·공개일 줄 맨 오른쪽 끝에 그 시즌 마당으로 가는 글자 링크 "마당 보기"(#544, 12-17 대표 결정 "공개일과 같은 줄의 맨 오른쪽"이 Q11-480d A를 바꿈. ← 머리 줄에는 두지 않는다).
-    `invite_code`가 문자열이면 `<a href="/i/{code}">`, null(지운 시즌)이면 길이 없다(빈 자리도 없다). 누르기 전에는 /invites/* 요청이 없다(preload 끔). 한마디 자리는 #481 계약 뒤.
+  다이어리 시즌 안 화면(flows 11절 "다이어리 두 단계"·"시즌 안 화면 공통" #568). `/diary/{시즌 id}`. 그 시즌의 내 답만.
+  - 머리: `SeasonHead`(← 줄 + 꽉 찬 띠: 시즌 이름 + 공개일 줄, 끝에 꼬리표 "닫힘"/"지운 시즌"). 공개일 줄 맨 오른쪽 끝에 그 시즌 마당으로 가는 글자 링크 "마당 보기"(#544, 12-17 대표 결정 "공개일과 같은 줄의 맨 오른쪽"이 Q11-480d A를 바꿈. ← 머리 줄에는 두지 않는다).
+    `invite_code`가 문자열이면 `<a href="/i/{code}">`, null(지운 시즌)이면 길이 없다(빈 자리도 없다). 누르기 전에는 /invites/* 요청이 없다(preload 끔).
+  - 답 목록: `features/answer` `AnswerList`(목록 카드 + 한 장 화면 + 답마다 한마디, #568). ⋯ 메뉴는 목록 카드와 한 장 모두.
   - 불러오기: 시즌 목록 화면에서 눌러 왔으면 받은 것(`store.svelte.ts`)을 그대로 쓴다. 주소로 바로 열면 처음부터 limit 50으로 받아 그 시즌 id를 찾고 찾으면 멈춘다.
     내 다이어리에 없는 시즌(틀린 id, 남의 시즌, 내 답을 모두 지운 시즌)이면 같은 토스트와 함께 시즌 목록 화면으로 바꾼다(기록을 남기지 않음).
   - 동작: ⋯ → 작은 메뉴(`AnswerMenu`) → 고치기(같은 종이 글쓰기) / 나만 보기(가운데 확인 창) / 다시 남기기(확인 없음) / 지우기(가운데 확인 창).
@@ -18,14 +19,13 @@
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { PaperWriter, answerMessages, drafts } from '#lib/features/answer/index.js';
-	import { keepsakeLine } from '#lib/features/azit/index.js';
+	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
+	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { yardLinkClick } from '#lib/features/yard/index.js';
-	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import AnswerCard from './AnswerCard.svelte';
+	import AnswerMenu from './AnswerMenu.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
 	import { DeleteJudge } from './delete-judge.svelte';
 	import PrivateWindow from './PrivateWindow.svelte';
@@ -40,6 +40,7 @@
 		seasonTag,
 		showsPrivateTag,
 		type Found,
+		questionStateTag,
 		type Row
 	} from './model';
 	import { diary } from './store.svelte';
@@ -81,7 +82,8 @@
 	/** 시즌 목록 화면으로 간다. 시즌 목록에서 왔으면 기록을 되돌리고, 아니면(주소로 바로 엶) 목록 주소로 바꾼다 */
 	function toList(replace: boolean) {
 		diary.reuse = true;
-		if (diary.fromList && !replace) history.back();
+		// 한 장 화면이 열려 있으면 기록이 하나 더 쌓여 있다(#568)
+		if (diary.fromList && !replace) history.go(page.state.answerPage !== undefined ? -2 : -1);
 		else void goto(resolve('/diary'), { replaceState: true });
 	}
 
@@ -377,7 +379,62 @@
 
 	const tag = $derived(season ? seasonTag(season) : null);
 	const day = $derived(season ? dayLabel(season.revealAt) : '');
+
+	/** 목록 카드·한 장 화면에 넘기는 모양. 한마디를 부르는 답은 공개 후, 지운 시즌이 아님, 보이는 질문의 답(flows 11 "한마디를 부르는 답") */
+	const items = $derived<ListAnswer[]>(
+		season
+			? season.answers.map((a) => {
+					const chip = questionStateTag(a);
+					return {
+						id: a.id,
+						questionText: a.questionText,
+						body: a.body,
+						createdAt: a.createdAt,
+						isPrivate: a.isPrivate,
+						tags: [...(showsPrivateTag(season, a) ? [messages.privateTag] : []), ...(chip ? [chip] : [])],
+						commentable: season.revealed && !season.isDeleted && a.questionState === 'visible',
+						isMine: true,
+						authorNickname: ''
+					};
+				})
+			: []
+	);
 </script>
+
+{#snippet cardMenu(a: ListAnswer)}
+	{@const f = season ? findAnswer([season], a.id) : null}
+	{#if f}
+		<AnswerMenu answerId={a.id} rows={rowsOf(f.season, f.answer)} onpick={(row: Row) => pick(a.id, row)} />
+	{/if}
+{/snippet}
+
+{#snippet tags()}
+	{#if tag === 'deleted'}<span class="status-chip">{messages.deletedSeason}</span>
+	{:else if tag === 'closed'}<span class="status-chip">{messages.closedSeason}</span>{/if}
+{/snippet}
+
+{#snippet dayEnd()}
+	{#if season?.inviteCode}
+		<a
+			class="yard"
+			href={resolve('/i/[code]', { code: season.inviteCode })}
+			data-sveltekit-preload-data="off"
+			data-sveltekit-preload-code="off"
+			aria-label={messages.toMadangLabel(season.title)}
+			onclick={(e) => yardLinkClick(e, season?.inviteCode ?? '', { kind: 'diary' })}>{messages.toMadang}</a
+		>
+	{/if}
+{/snippet}
+
+{#snippet pageHead()}
+	<span class="hn">{season?.title ?? ''}</span>
+{/snippet}
+
+{#snippet beforeNote()}
+	{#if season && !season.revealed && !season.isDeleted}
+		<p class="note">{season.isSolo ? messages.beforeNoteSolo(day) : messages.beforeNote(day)}</p>
+	{/if}
+{/snippet}
 
 {#if !season && diary.status === 'failed'}
 	<Offline
@@ -388,39 +445,18 @@
 	/>
 {:else}
 	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky />
+		<SeasonHead
+			backLabel={messages.backToList}
+			onback={() => toList(false)}
+			title={season?.title ?? null}
+			day={season ? (season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)) : ''}
+			{tags}
+			{dayEnd}
+			bandMin={90}
+		/>
 		{#if season}
-			<header class="sh">
-				<h1>{season.title}</h1>
-				<div class="sm">
-					<p class="sl">
-						{#if tag === 'deleted'}<span class="status-chip">{messages.deletedSeason}</span>
-						{:else if tag === 'closed'}<span class="status-chip">{messages.closedSeason}</span>{/if}
-						<span>{season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)}</span>
-					</p>
-					{#if season.inviteCode}
-						<a
-							class="yard"
-							href={resolve('/i/[code]', { code: season.inviteCode })}
-							data-sveltekit-preload-data="off"
-							data-sveltekit-preload-code="off"
-							aria-label={messages.toMadangLabel(season.title)}
-							onclick={(e) => yardLinkClick(e, season.inviteCode ?? '', { kind: 'diary' })}>{messages.toMadang}</a
-						>
-					{/if}
-				</div>
-			</header>
 			<main>
-				<section class="spage">
-					{#each season.answers as answer (answer.id)}
-						<AnswerCard
-							{answer}
-							showTag={showsPrivateTag(season, answer)}
-							rows={rowsOf(season, answer)}
-							onpick={(row: Row) => pick(answer.id, row)}
-						/>
-					{/each}
-				</section>
+				<AnswerList {items} {pageHead} menu={cardMenu} note={beforeNote} />
 			</main>
 		{:else}
 			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
@@ -497,71 +533,33 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	.sh {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 4px var(--pad) 12px;
+	main {
+		padding: 14px var(--pad) 0;
 	}
-	h1 {
-		font: var(--t-scene);
-		color: var(--ink);
-		overflow-wrap: anywhere;
-	}
-	/* 꼬리표·공개일 줄: 왼쪽 글 + 맨 오른쪽 마당 길(#544 12-17) */
-	.sm {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 4px 8px;
-	}
-	.sl {
-		display: flex;
-		flex: 1 1 12rem;
+	.hn {
 		min-width: 0;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		font: var(--t-meta-strong);
-		color: var(--tx-meta);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
+	/* 공개일 줄 맨 오른쪽 마당 길(#544 12-17). 띠 위에 얹히므로 --on-bg 색이 아니라 링크색을 쓰지 않고 띠 글자색을 따른다 */
 	.yard {
 		display: inline-flex;
 		align-items: center;
 		min-height: 48px;
 		padding: 0 12px;
 		font: var(--t-button-s);
-		color: var(--link);
+		color: var(--on-bg);
 		text-decoration: underline;
 		text-underline-offset: 3px;
 		white-space: nowrap;
 		flex: none;
-		margin-left: auto;
 		margin-right: -12px;
 	}
-	main {
-		padding: 8px var(--pad) 0;
-	}
-	/* 일기장 한 장: 답이 이어진다. 왼쪽 여백선 */
-	.spage {
-		position: relative;
-		margin: 6px 0 24px;
-		padding: 2px 8px 4px 20px;
-		border: 2px solid var(--ink);
-		border-radius: 6px;
-		background: var(--paper);
-		box-shadow: var(--shadow);
-	}
-	.spage :global(article + article) {
-		border-top: 2px dotted var(--meta);
-	}
-	.spage::before {
-		content: '';
-		position: absolute;
-		left: 10px;
-		top: 0;
-		bottom: 0;
-		width: 2px;
-		background: rgb(215 38 61 / 0.55);
+	/* 공개 전 안내 한 줄(목록 맨 위) */
+	.note {
+		margin-bottom: 12px;
+		font: var(--t-meta);
+		color: var(--tx-meta);
 	}
 </style>

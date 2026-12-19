@@ -11,7 +11,20 @@ import { NOW, installApi, type FakeApi, type FakeApiOptions } from '../azit-visi
 import { CODE_XMAS, O, VERY_LONG_BODY, backArrow, seasonPath, xmas } from '../azit-visit/helpers';
 import { reallyVisibleProblem } from '../visible';
 import { REVEAL_XMAS, T_XMAS } from './visit-world';
-import { band, bandStrip, boxOf, columnFor, fmt, isInk, near, rowRgb, sameBox, themeColours } from './helpers';
+import {
+	band,
+	bandStrip,
+	boxOf,
+	columnFor,
+	countPending,
+	fmt,
+	isInk,
+	near,
+	rowRgb,
+	sameBox,
+	settled,
+	themeColours
+} from './helpers';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
@@ -37,9 +50,11 @@ const yardLink = (p: Page) => p.getByRole('link', { name: '마당 보기', exact
 
 async function openSeason(page: Page, title = T_XMAS): Promise<FakeApi> {
 	const api = await installApi(page, { loggedIn: true, ...longWorld(title) });
+	const pending = countPending(page);
 	await page.goto(seasonPath(O, CODE_XMAS));
 	await expect(h1(page)).toHaveText(title);
 	await expect(page.getByRole('article').first()).toBeVisible();
+	await settled(page, pending);
 	return api;
 }
 
@@ -165,8 +180,10 @@ test.describe('top state', () => {
 			seasons: [{ ...xmas([{ by: O, q: 0, body: '짧은 답' }]), title: SHORT }],
 			owners: [{ nickname: O, keepsakes: [], joint: [CODE_XMAS] }]
 		});
+		const pending = countPending(page);
 		await page.goto(seasonPath(O, CODE_XMAS));
 		await expect(h1(page)).toHaveText(SHORT);
+		await settled(page, pending);
 		const d = await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight);
 		test.skip(d > 0, '이 폭에서는 짧은 답 하나도 화면보다 길다');
 		await page.mouse.wheel(0, 400);

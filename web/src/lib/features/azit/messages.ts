@@ -32,9 +32,6 @@ export const messages = {
 	failedLine: '연결을 확인하고 다시 시도해 주세요.',
 	/** 다음 페이지 */
 	loadMore: '더 보기',
-	/** 긴 답(다이어리와 같은 말) */
-	readMore: '더 읽기',
-	readFold: '접기',
 	/** 빠지는 지우기 확인 창에 붙이는 덧붙임(확인 창은 다이어리·마당 내 답 쪽) */
 	keepsakeLost: (name: string) => `이 답을 지우면 방의 ${name}도 사라져요`,
 	/** 나만 보기 확인 창의 덧붙임(azit-tab-copy.md 10절) */

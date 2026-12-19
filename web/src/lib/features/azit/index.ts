@@ -7,6 +7,7 @@ import { clearSceneKeys } from './scene-keys';
 
 export { default as AzitRoom } from './AzitRoom.svelte';
 export { default as SeasonView } from './SeasonView.svelte';
+export { default as SeasonHead } from './SeasonHead.svelte';
 export { default as Room } from './Room.svelte';
 export { default as MyAzit } from './MyAzit.svelte';
 export { default as ArrivalScene } from './ArrivalScene.svelte';

@@ -60,7 +60,17 @@ export class CardComments {
 	readonly hidden = $derived(this.items.filter((c) => c.is_hidden === true));
 	readonly canSend = $derived(!this.sending && !isBlankComment(this.draft));
 
-	async load(): Promise<void> {
+	/** 진행 중인 GET. 같은 답의 요청은 하나로 묶어 결과를 같이 쓴다(목록 "다시 시도하기"와 한 장 "다시 시도하기"가 겹쳐도 요청은 하나, #568) */
+	private inflight: Promise<void> | null = null;
+
+	load(): Promise<void> {
+		this.inflight ??= this.fetch().finally(() => {
+			this.inflight = null;
+		});
+		return this.inflight;
+	}
+
+	private async fetch(): Promise<void> {
 		if (this.items.length === 0) this.status = 'loading';
 		const epoch = sessionEpoch();
 		const res = await loadComments(this.answerId);
