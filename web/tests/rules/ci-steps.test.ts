@@ -169,14 +169,26 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		}
 	});
 
-	it('web-e2e-webkit 작업이 macOS 러너 하나에서 워커 3개로 돈다(#566)', () => {
-		// Playwright 기본 워커는 코어의 절반이다. macOS 러너(vCPU 3개)에서는 1개라 786개 테스트가 18분 걸렸다.
-		// 샤드로 나누면 macOS 러너를 여러 개 받아야 한다. 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714).
+	it('web-e2e-webkit 작업이 macOS 러너 샤드 2개에서 워커 3개로 돌고 테스트별 시간 JSON을 올린다(#566, #595)', () => {
+		// Playwright 기본 워커는 코어의 절반이다. macOS 러너(vCPU 3개)에서는 1개라 786개 테스트가 18분 걸렸다(#566).
+		// 939개가 느린 러너에서 19.3분 걸려 20분 제한에 닿았다(main run 50338887552). 그래서 샤드 2개로 나눈다(#595).
 		const wk = job('web-e2e-webkit');
-		expect(wk).toMatch(/runs-on: macos-latest\n/);
-		expect(wk).not.toMatch(/strategy:|matrix:|--shard/);
-		expect(wk).toMatch(/npx playwright test --project=webkit-390 --workers=3 --fully-parallel\n/);
+		expect(wk).toMatch(/^ {4}runs-on: macos-latest$/m);
+		expect(wk).toMatch(/^ {4}name: web e2e \(WebKit 390 \$\{\{ matrix\.shard \}\}\/2\)$/m);
+		expect(wk).toMatch(/^ {6}fail-fast: false$/m);
+		expect(wk).toMatch(/^ {8}shard: \[1, 2\]$/m);
+		expect(wk).toMatch(
+			/^ {10}npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=\$\{\{ matrix\.shard \}\}\/2 --reporter=github,json$/m
+		);
+		expect(wk).toMatch(/^ {10}PLAYWRIGHT_JSON_OUTPUT_FILE: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
+		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
+		expect(upload, 'JSON 산출물 업로드 단계가 없다').not.toBe('');
+		expect(upload).toMatch(/^ {10}name: pw-webkit-results-\$\{\{ matrix\.shard \}\}$/m);
+		expect(upload).toMatch(/^ {10}path: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
+		// 실패한 샤드의 시간 JSON도 남긴다(#588 진단 자료)
+		expect(upload).toMatch(/^ {8}if: \$\{\{ !cancelled\(\) \}\}$/m);
 		expect(wk).not.toMatch(/continue-on-error/);
+		expect(wk).not.toMatch(/--retries/);
 	});
 
 	it('web-e2e-webkit 작업이 닫힌 시즌·다이어리 폴더 전체를 돌린다(#439)', () => {
@@ -216,10 +228,29 @@ function jobNameLine(name: string): string | undefined {
 	return job(name).split('\n')[1];
 }
 
-describe('CI의 필수 검사 이름과 집계(#572, #577)', () => {
+/** 작업 본문의 `if:` 줄(4칸 들여쓰기) 값. */
+function jobIf(name: string): string | undefined {
+	return /^ {4}if: (.*)$/m.exec(job(name))?.[1];
+}
+
+/**
+ * 집계 job의 if는 샤드 job의 if에서 `!cancelled()`만 `always()`로 바꾼 것이다(#595 QA).
+ * 그래서 초안·경로 조건이 샤드 job과 같다. 조건이 어긋나면 샤드가 돌 때 집계 job이 건너뛰고(건너뜀=통과),
+ * 샤드가 실패해도 필수 검사가 통과한다.
+ */
+function expectAggregateIf(status: string, shards: string): void {
+	const shardIf = jobIf(shards);
+	// 샤드 job의 if도 통째로 고정한다. 둘을 함께 바꾸면(예: e2e == 'false') web을 바꾼 PR에서 e2e가 돌지 않고 필수 검사가 건너뜀=통과가 된다.
+	expect(shardIf).toBe(
+		"${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}"
+	);
+	expect(jobIf(status)).toBe(shardIf?.replace('!cancelled()', 'always()'));
+}
+
+describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 	// job `name:`은 main 브랜치 보호의 필수 검사 이름이다(workflow.md "CI 사용 규칙"). 부분 일치가 아니라 줄 전체를 본다.
 	it.each([
-		['web-e2e-webkit', 'web e2e (WebKit 390)'],
+		['web-e2e-webkit-status', 'web e2e (WebKit 390)'],
 		['web-e2e-status', 'web e2e (Playwright Chromium)'],
 		['server', 'server (lint, type, test)']
 	])('%s 작업의 name 줄이 정확히 필수 검사 이름 "%s"이다', (key, name) => {
@@ -229,10 +260,21 @@ describe('CI의 필수 검사 이름과 집계(#572, #577)', () => {
 	it('Chromium 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다', () => {
 		const status = job('web-e2e-status');
 		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
-		expect(needs).toContain('web-e2e');
+		expect(needs).toEqual(['changes', 'web-e2e']);
 		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
-		expect(status).toMatch(/^ {4}if: \$\{\{ always\(\) && /m);
+		expectAggregateIf('web-e2e-status', 'web-e2e');
 		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e\.result \}\}$/m);
+		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
+		expect(status).not.toMatch(/continue-on-error/);
+	});
+
+	it('WebKit 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#595)', () => {
+		const status = job('web-e2e-webkit-status');
+		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
+		expect(needs).toEqual(['changes', 'web-e2e-webkit']);
+		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
+		expectAggregateIf('web-e2e-webkit-status', 'web-e2e-webkit');
+		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e-webkit\.result \}\}$/m);
 		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
 		expect(status).not.toMatch(/continue-on-error/);
 	});
