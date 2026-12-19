@@ -40,11 +40,15 @@ async function open(page: Page) {
 }
 
 /**
- * 손잡이를 잡고 dy만큼 끈다. pauseMs > 0이면 놓기 전에 멈춘다.
- * 크로미움에서 pauseMs가 0이면 CDP로 이벤트 시각을 직접 준다(스텝당 10ms). 판정이 쓰는 속도가
- * 실제 시계가 아니라 이벤트 시각에서 나오므로, 컴퓨터 부하와 상관없이 빠른 끌기가 된다(#220).
+ * 손잡이를 잡고 dy만큼 끈다. pauseMs > 0이면 놓기 전에 실제로 멈춘다(느린 끌기).
+ * pauseMs가 0이면 빠른 끌기다. 판정이 쓰는 속도는 실제 시계가 아니라 포인터 이벤트의 timeStamp에서 나온다.
+ * 그래서 이벤트 시각을 스텝당 10ms로 정해, 컴퓨터 부하와 상관없이 빠른 끌기가 되게 한다.
+ * - 크로미움: CDP로 이벤트 시각을 직접 준다(#220).
+ * - 그 밖(WebKit): page.mouse의 진짜 이벤트를 그대로 보내고, window 캡처 단계에서 그 이벤트의 timeStamp만
+ *   정한 값으로 덮는다(#582). 앱 핸들러·포인터 캡처·Svelte 위임은 그대로 지난다.
+ * stallMs는 마지막 move와 놓기 사이에 넣는 실제 지연이다. 느린 러너가 멈춘 경우를 흉내 낸다(#582).
  */
-async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0 } = {}) {
+async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0, stallMs = 0 } = {}) {
 	const box = await handle(page).boundingBox();
 	if (!box) throw new Error('손잡이가 없다');
 	const x = box.x + box.width / 2;
@@ -65,6 +69,7 @@ async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0 } = {}) {
 				});
 			await send('mousePressed', y, 0);
 			for (let i = 1; i <= steps; i += 1) await send('mouseMoved', y + (dy * i) / steps, i);
+			if (stallMs) await page.waitForTimeout(stallMs);
 			await send('mouseReleased', y + dy, steps + 1);
 		} finally {
 			await cdp.detach();
@@ -72,12 +77,41 @@ async function drag(page: Page, dy: number, { steps = 4, pauseMs = 0 } = {}) {
 		return;
 	}
 	await page.mouse.move(x, y);
-	await page.mouse.down();
-	for (let i = 1; i <= steps; i += 1) {
-		await page.mouse.move(x, y + (dy * i) / steps);
+	if (pauseMs === 0) await stampPointerEvents(page);
+	try {
+		await page.mouse.down();
+		for (let i = 1; i <= steps; i += 1) {
+			await page.mouse.move(x, y + (dy * i) / steps);
+		}
+		if (pauseMs) await page.waitForTimeout(pauseMs);
+		if (stallMs) await page.waitForTimeout(stallMs);
+		await page.mouse.up();
+	} finally {
+		if (pauseMs === 0) await unstampPointerEvents(page);
 	}
-	if (pauseMs) await page.waitForTimeout(pauseMs);
-	await page.mouse.up();
+}
+
+const STAMP_KEY = '__sheetE2eUnstamp';
+
+/** 이제부터 오는 pointerdown·move·up의 timeStamp를 10ms 간격 값으로 덮는다(#582). 진짜 이벤트 객체에 고유 속성을 더할 뿐이다. */
+async function stampPointerEvents(page: Page) {
+	await page.evaluate((key) => {
+		const t0 = performance.now();
+		let i = 0;
+		const stamp = (e: Event) => {
+			Object.defineProperty(e, 'timeStamp', { value: t0 + i * 10, configurable: true });
+			i += 1;
+		};
+		const types = ['pointerdown', 'pointermove', 'pointerup'] as const;
+		for (const t of types) window.addEventListener(t, stamp, { capture: true });
+		(window as unknown as Record<string, () => void>)[key] = () => {
+			for (const t of types) window.removeEventListener(t, stamp, { capture: true });
+		};
+	}, STAMP_KEY);
+}
+
+async function unstampPointerEvents(page: Page) {
+	await page.evaluate((key) => (window as unknown as Record<string, (() => void) | undefined>)[key]?.(), STAMP_KEY);
 }
 
 test.describe('시트 끌기', () => {
@@ -99,6 +133,23 @@ test.describe('시트 끌기', () => {
 		await handle(page).click();
 		await settledTop(page, 0);
 		await drag(page, 80);
+		const { base } = await geometry(page);
+		await settledTop(page, base);
+	});
+
+	// #582: 느린 러너가 마지막 move와 놓기 사이에 실제로 200ms 멈춰도 빠른 끌기는 빠른 끌기다.
+	// 판정은 이벤트 시각으로 하므로, 실제 시계에 기대는 drag()라면 여기서 실패한다.
+	test('a fast flick down from base still closes when the runner stalls 200ms before release', async ({ page }) => {
+		await open(page);
+		await drag(page, 80, { stallMs: 200 });
+		await expect(dialog(page)).toBeHidden();
+	});
+
+	test('a fast flick down from full still returns to base when the runner stalls 200ms before release', async ({ page }) => {
+		await open(page);
+		await handle(page).click();
+		await settledTop(page, 0);
+		await drag(page, 80, { stallMs: 200 });
 		const { base } = await geometry(page);
 		await settledTop(page, base);
 	});
