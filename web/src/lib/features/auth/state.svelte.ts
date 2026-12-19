@@ -125,7 +125,11 @@ async function check(): Promise<void> {
 		return;
 	}
 	const before = auth.userId;
-	if (before !== res.data.user.id) epoch += 1;
+	if (before !== res.data.user.id) {
+		epoch += 1;
+		// 다른 계정을 확인했다: 다른 탭 로그아웃 알림을 놓쳤어도 앞 계정이 보낸 늦은 응답이 들어오지 않게 한다(계약 10)
+		identityGen += 1;
+	}
 	setUser(res.data.user);
 	if (!(await readProfile())) return;
 	if (auth.userId !== null) auth.status = 'in';
@@ -170,11 +174,14 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 		});
 		let waited: Promise<void>;
 		let outcome: 'done' | 'timeout';
-		do {
-			waited = checking ?? Promise.resolve();
-			outcome = await Promise.race([waited.then(() => 'done' as const), deadline]);
-		} while (outcome === 'done' && waited !== checking && loggedOutAt === logoutGen);
-		clearTimeout(timer);
+		try {
+			do {
+				waited = checking ?? Promise.resolve();
+				outcome = await Promise.race([waited.then(() => 'done' as const), deadline]);
+			} while (outcome === 'done' && waited !== checking && loggedOutAt === logoutGen);
+		} finally {
+			clearTimeout(timer);
+		}
 		if (outcome === 'timeout') {
 			// 실패로 끝난다. 알림은 없다. 그 확인이 늦게 끝나 로그인 상태가 되면 그때 알린다
 			if (loggedOutAt === logoutGen && auth.status !== 'in') unannounced = userId;
@@ -232,7 +239,8 @@ export function markNickname(nickname: string, changeable?: boolean, sentAt?: nu
 }
 
 /** 닉네임 바꾸기를 할 수 있나만 맞춘다(다른 기기에서 이미 바꿈 409 등). null은 모름 */
-export function markNicknameChangeable(changeable: boolean | null): void {
+export function markNicknameChangeable(changeable: boolean | null, sentAt?: number): void {
+	if (sentAt !== undefined && sentAt !== identityGen) return;
 	auth.nicknameChangeable = changeable;
 }
 

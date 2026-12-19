@@ -37,8 +37,11 @@
 		people = [];
 		failed = null;
 		const code = normalizeInviteCode(raw);
+		const path = page.url.pathname;
 		await checkSession();
 		if (version !== loadVersion) return;
+		// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났다(#598 계약 11): 늦은 확인 결과로 이동하지 않는다
+		if (page.url.pathname !== path) return;
 		if (code === null || auth.status !== 'in') {
 			await goto(yard(code ?? raw), { replaceState: true });
 			return;

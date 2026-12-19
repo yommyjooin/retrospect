@@ -4,6 +4,7 @@
   만들면 이 주소를 마당 /i/{코드}로 바꾸고(replaceState), 링크 시즌이면 초대 시트를 연다(혼자 시즌은 마당만, 12-06 13차).
 -->
 <script lang="ts">
+	import { page } from '$app/state';
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -23,7 +24,10 @@
 
 	async function load() {
 		options = null;
+		const path = page.url.pathname;
 		await checkSession();
+		// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났다(#598 계약 11): 늦은 확인 결과로 만들기용 로그인 시트를 열지 않는다
+		if (page.url.pathname !== path) return;
 		if (auth.status !== 'in' || auth.nickname === null) {
 			const start = auth.status === 'in' ? 'nickname' : 'intro';
 			await goto(resolve('/'), { replaceState: true, state: { login: { start, purpose: 'create' } } });

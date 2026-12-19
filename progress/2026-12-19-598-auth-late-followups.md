@@ -10,6 +10,7 @@
   - 11은 화면마다 고치지 않고 레이아웃 한 곳에서 한다. 트리거는 `watchSessionChanges`의 logout 경로뿐이라 이 탭 로그아웃의 "로그아웃했어요" 토스트는 그대로다.
   - 새 공개 이름: `authGeneration`(auth/index.ts), `auth.tabLogouts`. `markProfile`·`markIcon`·`markNickname`에 선택 인자 `sentAt`.
   - `login.test.ts`의 `saveProfile` 시험 한 줄에 `sentAt: 0`을 더했다(결과 모양이 바뀜).
-- **남은 일**: #605(쓰던 글 규칙), #607(초대 마당 로그인 전 모습). 화면 안의 `GET /me/profile`(`loadEditProfile`)의 `markIcon`·`markNickname`에는 `sentAt`을 걸지 않았다(계약 9는 세 쓰기 요청만 정한다). WebKit 390은 확인하지 못했다(로컬은 `<html>` intercepts pointer events 환경 실패).
+- **QA 1차 반려(R1, 2026-12-20)**: `loadEditProfile`이 보내기 전 세대 없이 `markIcon`·`markNickname`을 불러, 로그아웃 뒤 다른 계정으로 로그인한 탭에 앞 계정 값이 들어갔다. 고침: `authGeneration()`을 세 mark(와 `markNicknameChangeable`)에 넘긴다. 새로 찾은 빨강 `checking_season_manage_…`: 관리 화면이 확인을 기다린 뒤 마당으로 이동했다. 고침: `manage`·`seasons/new`는 기다린 뒤 주소가 바뀌었으면 돌아간다. 같은 모양(`await checkSession()` 뒤 `goto`)을 찾았다: 나머지 화면(`/seasons`, `/diary`, `/diary/[seasonId]`, `/more`, `/more/profile`, `/more/delete`, `/azit`, `/azit/[nickname]`, `/azit/[nickname]/[code]`)은 로그인 전이면 늘 `/`로 보내므로 늦은 결과도 같은 곳이라 고치지 않았다(로그인 상태면 이 탭이 이미 다른 탭 로그인을 따라간 것). QA 권고: 기다림 시계를 `finally`에서 지움, `check()`가 다른 계정을 확인하면 `identityGen`도 올림.
+- **남은 일**: #605(쓰던 글 규칙), #607(초대 마당 로그인 전 모습), #609(계약 12). WebKit 390은 확인하지 못했다(로컬은 `<html>` intercepts pointer events 환경 실패).
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/auth/state.svelte.ts`의 `markLoggedIn`.
