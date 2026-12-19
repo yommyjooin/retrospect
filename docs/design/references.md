@@ -436,6 +436,31 @@
   - 피할 점: 방을 많이 지은 뒤에야 열리는 단계 잠금, 마음에 든 디자이너 따르기·인기 순위(우리는 개수·랭킹을 만들지 않는다).
 - 질감·색: 기존 `azit-room-1216` 방 그림과 a4 그대로. 남의 그림 파일은 넣지 않았다.
 
+---
+
+# 12-18 다이어리 방향·한마디 실패 (#568 #567, designer)
+
+`design/current/diary-options-568.md`에 쓴다. 웹 검색 요약이라 원문 전체를 읽지는 않았다.
+
+- **GOV.UK 오류 요약** (같은 화면: 한마디 실패가 여러 곳일 때) — https://design-system.service.gov.uk/components/error-summary (검색 요약)
+  - 가져올 점: 여러 곳이 실패해도 말은 페이지 맨 위 한 곳에서 한 번 한다.
+  - 피할 점: 곳마다 같은 말을 되풀이하는 것(이번 대표 지적). 오류 빨강으로 겁주는 것(우리는 오류색을 쓰지 않는다).
+- **Material 3 스낵바** (같은 화면: 바닥에 뜨는 한 줄) — https://m3.material.io/components/snackbar/overview (검색 요약. 공식 페이지는 읽지 못했다)
+  - 가져올 점: 바닥에 한 번에 하나만 뜬다. 행동은 글자 하나.
+  - 피할 점: 아래 고정 요소(탭, 쓰기 줄) 위에 쌓아 붐비는 것.
+- **IBM Carbon 알림 패턴** (같은 화면: 한 줄 알림) — https://carbondesignsystem.com/patterns/notification-pattern (검색 요약)
+  - 가져올 점: 알림은 두 줄 안, 관련된 곳 가까이. 같은 종류가 쌓이면 하나로 묶는다.
+  - 피할 점: 개수를 알림에 넣는 것("3개 실패").
+- **Day One 목록** (같은 구조: 날짜 아래 일기 목록) — https://dayoneapp.com/guides/tips-and-tutorials/timeline-view-customization/ (검색 요약)
+  - 가져올 점: 날짜 머리 아래 한 줄씩. 훑기 쉽다. 안 2의 날짜 칸.
+  - 피할 점: 연속 기록·"N일째" 표시, 사진 썸네일 겹침 같은 복잡한 배치.
+- **Apple Journal** (같은 화면: 일기 카드) — https://www.macstories.net/reviews/apples-journal-app-journaling-for-all/ (검색 요약)
+  - 가져올 점: 일기 한 편이 카드 한 장. 눌러서 전체 화면으로 읽는다.
+  - 피할 점: 날짜로 찾기 어려운 긴 피드(리뷰의 불만). 제안 문구로 쓰기를 재촉하는 것.
+- 질감·색: a4 그대로(줄 노트, 구멍, 붉은 줄은 `diary-1216` 값). 남의 그림 파일은 넣지 않았다.
+
+---
+
 # 12-18 시즌 안 화면 머리 (#567, designer)
 
 `design/current/azit-season-head-567.md`에 쓴다. 웹 검색 요약이라 원문 확인이 덜 된 것은 그렇게 적는다.
@@ -450,3 +475,57 @@
   - 가져올 점: 남의 방은 주인과 방이 먼저 나오고 둘러보는 일이 가볍다. 우리는 시즌 안에서 주인 줄(얼굴 + 이름)을 제목 바로 아래에 둔다.
   - 피할 점: 인기 순위·따르기 수(우리는 개수·랭킹을 만들지 않는다).
 - 질감·색: 2차 시안과 같은 a4 토큰·기념품 그림. 남의 그림 파일은 넣지 않았다.
+
+---
+
+# 12-19 시즌 안 통합: 목록 카드 → 한 장 (#568, designer)
+
+`design/current/unified-568.md`에 쓴다. 웹 검색 요약이라 원문 전체를 읽지는 않았다. 아래에 "추정"이라고 적은 것은 검색으로 확인하지 못했다.
+
+- **Instagram 피드와 글 상세** (같은 구조: 목록 카드에 댓글 미리보기, 눌러서 상세, 입력 칸은 상세에 하나) — https://medium.com/@vinaydeepak/the-curious-case-of-instagram-comments-11190f1b6291 (검색 요약. 입력 칸 위치는 추정)
+  - 가져올 점: 피드에는 댓글을 몇 줄만 미리 보이고 "모두 보기"로 상세에 들어간다. 입력은 상세에 하나. 우리는 목록에 미리보기 하나 + "한마디 보기 ›".
+  - 피할 점: 좋아요·댓글 수 표시. 피드마다 입력 칸을 두는 것(이번 대표 지적).
+- **Journey 목록→한 편** (같은 화면: 일기 목록에서 한 편 열기) — https://support.journey.cloud/en/categories/app-interface-functionalities/articles/timeline-interface-in-journey (검색 요약)
+  - 가져올 점: 목록 줄은 미리보기 글 + 날짜. 한 편은 따로 큰 화면.
+  - 피할 점: 리뷰가 지적한 두 가지: 한 편을 열기 어려운 것(길게 눌러야 함), 닫으면 목록 자리로 돌아가지 않는 것. 우리는 카드 전체가 누르는 곳이고 ←는 같은 자리로 돌아간다.
+- **Day One 일기 목록** (12-18 항목과 같은 출처) — https://dayoneapp.com/guides/tips-and-tutorials/timeline-view-customization/ (검색 요약)
+  - 가져올 점: 목록에서는 몇 줄만 보이고 한 편은 눌러서 읽는다.
+  - 피할 점: 연속 기록 표시.
+- **긴 글 "더 보기" 접기** — https://baymard.com/blog/truncation-design , https://next.primer.style/accessibility/patterns/truncation (검색 요약. Medium 자체는 확인하지 못했다)
+  - 가져올 점: "더 보기"는 접힌 글 바로 아래에 둔다. 아주 길 때만 접는다. 접힌 상태는 `aria-expanded`로 알린다.
+  - 피할 점: 몇 글자만 더 나오는 "더 보기".
+- **BeReal·Locket 한 장씩** — 이번에는 검색하지 않았다. 12-18 Apple Journal 항목과 앱 안 넘겨보기(`AnswerFlip`)를 기준으로 삼았다(추정이 아니라 우리 코드).
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+---
+
+# 12-19 U2 펼침 표시 (#568, designer)
+
+`design/current/u2-568.md`에 쓴다. 웹 검색 요약이다.
+
+- **W3C APG 펼침(disclosure card)·아코디언 패턴** (같은 구조: 카드가 제자리에서 펼쳐지는 것) — https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-card , https://www.w3.org/WAI/ARIA/apg/patterns/accordion (검색 요약)
+  - 가져올 점: 펼치는 단추는 `aria-expanded`를 가진 단추 하나. 꺾쇠는 접힘이면 아래, 펼침이면 위. 카드 전체를 한 단추로 감싸지 않고 전용 단추를 둔다(읽는 이름이 길어진다).
+  - 피할 점: 단추 없이 카드 전체에 클릭만 거는 것(키보드·화면 읽기가 못 쓴다).
+- **Instagram "더 보기"와 "댓글 모두 보기"** (같은 앱 안에서 다른 목적지는 다른 말) — https://medium.com/@vinaydeepak/the-curious-case-of-instagram-comments-11190f1b6291 (12-19 앞 항목과 같은 출처, 검색 요약)
+  - 가져올 점: 글 펼치기("더 보기")와 다른 화면으로 가기("댓글 모두 보기")는 말이 다르다. 목적지가 같으면 말도 하나로 한다. 우리 U2는 목적지가 하나(제자리 펼침)라 말도 하나.
+  - 피할 점: 같은 동작에 이름을 셋 붙이는 것(이번 대표 질문).
+- **Wikimedia "Read more" 흐려짐** (같은 화면: 긴 글 아래가 흐려지고 단추) — https://phabricator.wikimedia.org/T432187 (검색 요약)
+  - 가져올 점: 자른 자리를 흐리게 하고 그 아래에 단추. 안 B의 근거.
+  - 피할 점: 짧은 글에도 흐려짐을 거는 것.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.
+
+---
+
+# 12-19 U1 "열 수 있음" 표시 (#568, designer)
+
+`design/current/u1-568.md`에 쓴다. 웹 검색 요약이다.
+
+- **Apple HIG 목록·공개 화살표(disclosure indicator)** (같은 구조: 목록 줄을 누르면 상세로 간다) — https://developer.apple.com/design/human-interface-guidelines/lists-and-tables.md , https://developer.apple.com/design/human-interface-guidelines/disclosure-controls.md (검색 요약)
+  - 가져올 점: 줄 끝의 › 는 "눌러서 더 안으로 들어간다"는 표시이고, 줄 전체가 누르는 곳이다. 따로 "상세 보기" 글자를 두지 않는다. 안 A·B의 근거.
+  - 피할 점: 같은 줄에 › 와 "정보(i)" 단추를 함께 두는 것(동작이 둘). 우리는 다이어리 ⋯ 메뉴만 예외.
+- **Material 카드 눌림 상태** (같은 화면: 카드 전체가 눌리는 면) — https://m2.material.io/go/design-states (검색 요약. 누르는 카드에 눈에 띄는 표시가 필요한지는 확인하지 못했다)
+  - 가져올 점: 눌림 상태(내려앉음)로 "눌렸다"를 알린다. 안 C의 근거.
+  - 피할 점: 표시 없이 눌림만 있는 카드를 처음 보는 사람이 알아채는지는 근거를 찾지 못했다(안 C의 약점).
+- **Journey·Day One·Apple Journal** (앞 항목, 12-19) — 목록 줄·카드는 줄 전체가 상세로 가는 하나의 동작이다. 별도 "더 읽기" 글자 링크는 확인하지 못했다.
+- **Instagram** (앞 항목) — "더 보기"(제자리)와 "댓글 모두 보기"(상세)처럼 목적지가 다를 때만 말을 나눈다. U1은 목적지가 하나라 말이 없다.
+- 질감·색: a4 그대로. 남의 이미지 파일은 넣지 않았다.

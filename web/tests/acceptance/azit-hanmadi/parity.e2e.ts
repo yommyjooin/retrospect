@@ -24,6 +24,10 @@ import {
 	toast
 } from './helpers';
 
+// #568 acceptance-change(12-19 대표 U1): 시즌 안 화면 목록에는 한마디 목록·입력 줄·답마다 "다시 시도하기"가 없다(목록 카드 + 한 장 화면).
+// 이 파일은 앞 판(답 article 안의 한마디)을 본다. 새 규칙은 ../season-view/(목록 카드·한 장·부르는 때·실패 줄)와 이 폴더 request-results·parity-results(한 장 화면)가 본다.
+test.skip(true, '#568: 시즌 안 목록에서 한마디가 한 장 화면으로 옮겼다(../season-view)');
+
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
 const KNOWN = [C.meOnGaram, C.duckOnGaram, C.skyOnGaram, Q1_NEW, Q1_OLD];

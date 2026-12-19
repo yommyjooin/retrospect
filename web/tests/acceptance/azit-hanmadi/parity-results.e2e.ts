@@ -9,6 +9,7 @@ import { GONE_LINE, WROTE_TOAST, confirmDelete, deleteIn, deleteSheet } from '..
 import { DRAFT, UNAUTHORIZED, endSession, linesBelowInput, noticeLines } from '../hanmadi/request-results';
 import { C, othersOnGaram, withMineOnGaram } from '../hanmadi/scenarios';
 import { flipSurface, type Surface } from '../hanmadi/surface';
+import { PREVIEW_FAIL } from '../season-view/helpers';
 import { azitSurface } from './surface';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
@@ -129,7 +130,10 @@ async function outcome(page: Page, s: Surface, c: Case): Promise<Record<string, 
 		alertAbove: (await linesWithRole('alert')).length > 0,
 		statusAbove: (await linesWithRole('status')).length > 0,
 		linesBelowInput: hasInput ? (await linesBelowInput(scope, input)).length : 0,
-		noticesOutsideTheAnswer: pageNotices.filter((t) => !scopeNotices.includes(t) && t !== WROTE_TOAST).length,
+		// #568: 남의 아지트는 한 장 뒤 목록 맨 위에 미리보기 실패 줄(role=status) 하나가 있다(flows 11 "미리보기 실패 줄"). 그 줄은 세지 않는다
+		noticesOutsideTheAnswer: pageNotices.filter(
+			(t) => !scopeNotices.includes(t) && t !== WROTE_TOAST && !(s.id === 'azit' && t.startsWith(PREVIEW_FAIL))
+		).length,
 		deleteSheetOpen: (await deleteSheet(page).count()) > 0,
 		resendButton: (await scope.getByRole('button', { name: /다시 보내기/ }).count()) > 0
 	};
