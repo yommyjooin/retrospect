@@ -98,7 +98,11 @@ jobs:
         if: always() && steps.detect.outputs.present == 'true'
         run: docker logs api 2>&1 | tail -50 || true
 
-  # pytest를 러너 3개로 나눈다(pytest-split, server/.test_durations 기준). 러너 안에서는 xdist 워커 2개.
+  # pytest를 러너 5개로 나눈다(pytest-split, server/.test_durations 기준). 러너 안에서는 xdist 워커 2개.
+  # 5개(#589): 3개일 때 샤드가 9.7–18.6분이었다(20분 제한). 샤드 사이 테스트 시간은 고르게 나뉘었다(로컬 측정 11.1–11.7분).
+  # 느린 샤드는 실행마다 달랐다. 그래서 러너 속도 차이로 본다. 워커를 늘리지 않은 이유: vCPU 4개를 Postgres와 나눠 쓰고,
+  # 잠금 시간 제한(2초 등)을 재는 테스트가 있다.
+  # --durations=30: 샤드가 다시 느려지면 러너 탓인지 테스트 탓인지 로그로 가린다(#589 QA).
   # 워커마다 DB를 따로 쓴다(server/tests/conftest.py가 retrospect_test_gw0 등을 만든다). #148
   # `serial` 표시 테스트(server/pyproject.toml markers)는 병렬에서 CPU를 나눠 쓰면 느려지므로 "직렬" 러너에서 따로 돈다.
   # 로컬 `pytest -n`도 같은 표시를 본다(server/tests/conftest.py). #235
@@ -112,9 +116,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { group: "1", label: "1/3" }
-          - { group: "2", label: "2/3" }
-          - { group: "3", label: "3/3" }
+          - { group: "1", label: "1/5" }
+          - { group: "2", label: "2/5" }
+          - { group: "3", label: "3/5" }
+          - { group: "4", label: "4/5" }
+          - { group: "5", label: "5/5" }
           - { group: "serial", label: "직렬" }
     defaults:
       run:
@@ -182,7 +188,7 @@ jobs:
           if [ "$GROUP" = "serial" ]; then
             uv run pytest -m serial --cov=app --cov-report=
           else
-            uv run pytest -n 2 -m "not serial" --splits 3 --group "$GROUP" --splitting-algorithm least_duration --cov=app --cov-report=
+            uv run pytest -n 2 -m "not serial" --splits 5 --group "$GROUP" --splitting-algorithm least_duration --cov=app --cov-report= --durations=30
           fi
       # .coverage는 숨김 파일이라 include-hidden-files가 있어야 올라간다
       - uses: actions/upload-artifact@v5
