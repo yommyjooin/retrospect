@@ -27,17 +27,17 @@
 | 파일 | 시험 | 계약 | 구현 전(f709102) | 42c4346 | c3cc5f5 |
 |---|---|---|---|---|---|
 | `after-logout.e2e.ts` | `late_auth_me_200_after_401_keeps_web_first_address_and_login_button` | 3 | 통과 | 통과 | 통과 |
-| | `late_profile_200_after_other_tab_logout_keeps_this_tab_logged_out` | 1(다른 탭 logout), 3 | 통과 | 통과 |
-| | `late_auth_me_200_after_other_tab_logout_keeps_this_tab_logged_out` | 1, 3 | 통과 | 통과 |
-| | `after_late_check_logout_moving_to_more_in_same_tab_shows_no_nickname` | 3 | 통과 | 통과 |
-| | `after_late_profile_and_other_tab_logout_moving_to_more_shows_no_nickname` | 3 | 통과 | 통과 |
+| | `late_profile_200_after_other_tab_logout_keeps_this_tab_logged_out` | 1(다른 탭 logout), 3 | 통과 | 통과 | 통과 |
+| | `late_auth_me_200_after_other_tab_logout_keeps_this_tab_logged_out` | 1, 3 | 통과 | 통과 | 통과 |
+| | `after_late_check_logout_moving_to_more_in_same_tab_shows_no_nickname` | 3 | 통과 | 통과 | 통과 |
+| | `after_late_profile_and_other_tab_logout_moving_to_more_shows_no_nickname` | 3 | 통과 | 통과 | 통과 |
 | `after-login.e2e.ts` | `late_401_check_sent_before_other_tab_login_does_not_log_this_tab_out` | 2(새 세션 확인) | **실패** | 통과 | 통과 |
-| | `late_401_check_sent_before_login_in_same_tab_does_not_log_this_tab_out` | 4 | **실패** | 통과 |
+| | `late_401_check_sent_before_login_in_same_tab_does_not_log_this_tab_out` | 4 | **실패** | 통과 | 통과 |
 | `new-check-after-logout.e2e.ts` | `other_tab_login_after_logout_logs_this_tab_back_in` | 5 | 통과 | 통과 | 통과 |
-| | `new_check_after_logout_applies_even_while_an_older_check_is_still_late` | 2, 5 | 통과 | 통과 |
+| | `new_check_after_logout_applies_even_while_an_older_check_is_still_late` | 2, 5 | 통과 | 통과 | 통과 |
 | `delete-401.e2e.ts` | `preview_load_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 | 통과 | 통과 |
-| | `code_request_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 | 통과 |
-| | `delete_confirm_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 | 통과 |
+| | `code_request_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 | 통과 | 통과 |
+| | `delete_confirm_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 | 통과 | 통과 |
 | `login-overtaken.e2e.ts` | `login_whose_profile_read_is_overtaken_by_other_tab_login_shows_no_failure_and_ends_logged_in` | 6 | — | **실패**(시트에 실패 문구) | 통과 |
 
 - 모듈 시험: `web/src/lib/features/auth/late-check.test.ts`(vitest)가 화면에 드러나지 않는 메모리 상태(닉네임·아이콘·userId·로그인 방법·로그인 알림·다른 탭 알림)를 본다. 구현 전 10개 중 8개 실패. 42c4346에서 16개 중 계약 6의 셋 실패(`login_superseded_by_new_check_…` 셋), 나머지 통과. c3cc5f5에서 모두 통과.
