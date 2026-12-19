@@ -4,7 +4,7 @@
 // (⋯ 는 한 장을 열지 않음, 한 장의 ⋯, 나만 보기 성공은 다시 부르지 않고 열린 채, 지우기 성공은 한 장을 닫고 다음 카드),
 // "미리보기할 한마디"(숨김 표시가 아닌 첫 한마디), 경계 표 "답 주인이 한 장에서 최근 한마디를 숨김".
 // 07-after-reveal.md "다이어리의 한마디 표시 [12/25]", "`409`가 생기는 경우" 4. features.json steps 6·7·8.
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import {
   DELETE_CONFIRM,
   PRIVATE_CONFIRM,
@@ -45,6 +45,31 @@ import {
 test.use({ timezoneId: "Asia/Seoul", locale: "ko-KR" });
 
 const S = "diary" as const;
+
+// 공개 전 안내 한 줄(flows 11 "다이어리 시즌 안 화면에만 있는 것" "공개 전 시즌", docs/content/diary-before-reveal-note-copy.md).
+// 문장이 다시 바뀌면 이 두 상수만 고친다. 혼자 시즌 문장(2-A)은 content-writer가 다시 볼 수 있다.
+const REVEAL_DAY = "12월 25일";
+const NOTE_LINKED = `${REVEAL_DAY}에 함께 열려요. 그 전에는 다른 사람이 볼 수 없어요.`;
+const NOTE_SOLO = `이 시즌은 나만 봐요. ${REVEAL_DAY}에 한마디를 쓸 수 있어요.`;
+/** 어느 안내 문장의 조각이든(공개 후에는 없어야 한다) */
+const ANY_NOTE =
+  /함께 열려요|그 전에는|볼 수 없어요|한마디를 쓸 수 있어요|나만 봐요/;
+
+/** 안내 줄이 목록 맨 위(첫 카드 위)에 있다 */
+async function expectNoteAboveFirstCard(
+  page: Page,
+  note: Locator,
+  firstQuestion: string,
+): Promise<void> {
+  await expect(note).toHaveCount(1);
+  await expect(note).toBeVisible();
+  const n = await note.boundingBox();
+  const c = await card(page, firstQuestion).boundingBox();
+  expect(
+    (n?.y ?? 0) + (n?.height ?? 0),
+    "안내 줄은 첫 카드 위",
+  ).toBeLessThanOrEqual((c?.y ?? 0) + 1);
+}
 
 test.describe("diary answers that never load comments", () => {
   test("a_season_before_reveal_loads_no_comments_and_its_pages_have_no_input", async ({
@@ -119,6 +144,40 @@ test.describe("diary answers that never load comments", () => {
   });
 });
 
+test.describe("diary note above the list before reveal", () => {
+  test("a_linked_season_before_reveal_shows_the_together_note_above_the_list", async ({
+    page,
+  }) => {
+    const o = await openList(page, S, {
+      answers: answers(2),
+      diarySeason: { revealAt: DIARY_REVEAL_FUTURE, title: "2026 연말 회고" },
+    });
+    const note = page.getByText(NOTE_LINKED, { exact: true });
+    await expectNoteAboveFirstCard(page, note, o.questions[0] ?? "");
+    await expect(page.getByText(NOTE_SOLO)).toHaveCount(0);
+  });
+
+  test("a_solo_season_before_reveal_shows_the_solo_note_without_together", async ({
+    page,
+  }) => {
+    const o = await openList(page, S, {
+      answers: answers(2),
+      diarySeason: {
+        revealAt: DIARY_REVEAL_FUTURE,
+        solo: true,
+        title: "혼자 쓰는 겨울 노트",
+      },
+    });
+    const note = page.getByText(NOTE_SOLO, { exact: true });
+    await expectNoteAboveFirstCard(page, note, o.questions[0] ?? "");
+    // 혼자 시즌에는 "함께"·"다른 사람"이 맞지 않는다(copy 문서 "문제 두 가지" 2, 2-B를 버린 이유)
+    const text = await page.evaluate(() => document.body.innerText);
+    expect(text).not.toMatch(/함께/);
+    expect(text).not.toMatch(/다른 사람/);
+    await expect(page.getByText(NOTE_LINKED)).toHaveCount(0);
+  });
+});
+
 test.describe("diary answers that load comments", () => {
   test("my_private_answer_shows_comments_and_an_input_for_me", async ({
     page,
@@ -149,6 +208,8 @@ test.describe("diary answers that load comments", () => {
       diarySeason: { closed: true },
     });
     await expect(card(page, o.questions[0] ?? "")).toContainText(C_NEW);
+    // 공개 후 시즌에는 공개 전 안내 줄이 없다
+    await expect(page.getByText(ANY_NOTE)).toHaveCount(0);
     await openCard(page, o.questions[0] ?? "");
     await expect(
       onePage(page).getByPlaceholder(MY_PLACEHOLDER, { exact: true }),
@@ -167,6 +228,7 @@ test.describe("diary answers that load comments", () => {
     await expect(card(page, o.questions[0] ?? "")).not.toContainText(
       PRIVATE_TAG,
     );
+    await expect(page.getByText(ANY_NOTE)).toHaveCount(0);
     await openCard(page, o.questions[0] ?? "");
     await expect(
       onePage(page).getByPlaceholder(MY_PLACEHOLDER, { exact: true }),
