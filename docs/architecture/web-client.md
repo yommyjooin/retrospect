@@ -86,7 +86,7 @@
   3. "코드로 들어가기"는 같은 주소의 shallow 상태 `{code: true}`다(`App.PageState.code`). `CodeEntry`를 `onback`(←, 이름 "뒤로")과 함께, "새 시즌 만들기" 없이 그린다. ←는 `history.back()`이다(마당에서 돌아온 화면도 같다). 링크 오류 화면이 `{code: 'link-error'}`를 넣어 보냈으면 `replaceState`로 상태를 지운다(#277). 코드 칸은 `snapshot()`으로 남긴다. 화면 보기는 새로 보내지 않는다(shallow 기록).
   4. "휴대폰 번호로 로그인"은 로그인 시트를 번호 입력부터 연다(`LoginSheet` `start="phone"`, `purpose="login"`, 기록 `{login: {start: 'phone', purpose: 'login'}}`, 닉네임 버튼 "이 이름으로 시작하기"). 끝나면 시트 기록을 `history.back()`으로 닫고 `/seasons`로 replace하며 토스트 "로그인했어요"(`showLoginNotice`, 시즌 탭이 그린다, #261). 닫는 동안은 바탕만 그려 뒤로 가기가 끝난 단계를 다시 열지 않는다.
   5. 카카오: 동작 `login`, 시작한 곳 `/`. 돌아오면 `/`가 `takeKakaoRootHandoff()`로 결과를 꺼낸다(`/auth/kakao`가 기록 없이 열려도 동작은 `login`. 시작한 곳이 `/i/`면 건너뛰고 그 마당이 `takeKakaoLoginHandoff(to)`로 꺼낸다, #262). 로그인 + 닉네임 있음 → `/seasons` + 토스트(#261). 닉네임 전 → 닉네임 짓기 시트(`/` 위, 다른 브라우저로 돌아온 새 계정도 같다). 취소 → 웹 첫 주소 화면(문장 없음). 실패 → 웹 첫 주소 화면 + 카카오 버튼 아래 `role="alert"` 문장. `start` 실패도 같은 자리.
-  6. 다른 탭: 로그인(`auth.tabLogins`가 늘면 열린 로그인 시트를 닫고 토스트 없음, 이 탭은 `/seasons`로)·로그아웃·계정 삭제(로그인한 사람의 시즌 탭이 토스트 없이 `/`로, 칸 값 버림, #261)를 따라간다. 계정 삭제 끝은 세션 확인 중을 거치지 않는다(`markSessionEnded`가 `out`으로 만든다).
+  6. 다른 탭: 로그인(`auth.tabLogins`가 늘면 열린 로그인 시트를 닫고 토스트 없음, 이 탭은 `/seasons`로)·로그아웃·계정 삭제(로그인이 필요한 화면이 세션 확인 중에도 기다리지 않고 토스트 없이 `/`로, 칸 값 버림, #261 #598. `auth.tabLogouts`를 `routes/+layout.svelte`가 본다)를 따라간다. 계정 삭제 끝은 세션 확인 중을 거치지 않는다(`markSessionEnded`가 `out`으로 만든다).
   7. `/seasons/new` "그만두기"는 `/seasons`로 간다(#261. Q1-211b B의 `/` 되돌이 없음은 `/`가 로그인한 사람을 그리지 않게 되어 사라졌다).
   8. 로그인 시트의 확인 `503`(flows 4절 "확인 `503` 규칙", 12-07): 칸 아래 "인증번호 확인이 실패했어요. 잠시 뒤에 다시 시도해 주세요." + "다시 확인" 버튼(`VerifyCodeResult` `unavailable`). 칸을 고치거나 다시 받으면 사라진다. 계정 삭제 쪽은 이 작업이 건드리지 않았다.
 - 적용(#260, 흐름 14 시즌 탭):

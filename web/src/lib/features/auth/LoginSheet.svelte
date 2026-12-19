@@ -439,7 +439,7 @@
 		const res = await saveProfile(value, icon);
 		busy = false;
 		if (res.kind === 'ok') {
-			markProfile(res.nickname, res.icon);
+			markProfile(res.nickname, res.icon, res.sentAt);
 			await faces.saved();
 			ondone();
 		} else if (res.kind === 'taken') {

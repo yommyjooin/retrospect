@@ -85,7 +85,7 @@ describe('saveProfile', () => {
 	it('POST /me/profile 한 요청에 닉네임과 아이콘 9개 키만 보낸다', async () => {
 		reply = () => res(201, { nickname: '지니', icon: ICON });
 		const extra = { ...ICON, icon_key: '1.1.1.3.2.0.-.1' } as IconWire;
-		expect(await saveProfile('지니', extra)).toEqual({ kind: 'ok', nickname: '지니', icon: ICON });
+		expect(await saveProfile('지니', extra)).toEqual({ kind: 'ok', nickname: '지니', icon: ICON, sentAt: 0 });
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.method).toBe('POST');
 		expect(calls[0]?.path).toBe('/me/profile');

@@ -12,6 +12,7 @@ import {
 	type WebLoginResultWire
 } from '#lib/api/index.js';
 import { isPersonIcon } from '#lib/scene/index.js';
+import { authGeneration } from './state.svelte';
 import { startSession } from './session';
 import { FALLBACK_WAIT_SEC, waitKind, type WaitKind } from './wait';
 
@@ -37,7 +38,7 @@ export type VerifyCodeResult =
 	| { kind: 'failed' };
 
 export type SaveProfileResult =
-	| { kind: 'ok'; nickname: string; icon: IconWire }
+	| { kind: 'ok'; nickname: string; icon: IconWire; sentAt: number }
 	/** 닉네임 칸 오류: 빈 값·막힌 이름(400 invalid_nickname·invalid_body) */
 	| { kind: 'invalid' }
 	/** 409 nickname_taken: 닉네임 칸 오류, 얼굴은 그대로 */
@@ -131,8 +132,9 @@ export async function saveProfile(nickname: string, icon: IconWire): Promise<Sav
 			scarf_color: icon.scarf_color
 		}
 	};
+	const sentAt = authGeneration();
 	const res = await send<SavedProfileWire>(api, 'POST', '/me/profile', { body });
-	if (res.ok) return { kind: 'ok', nickname: res.data.nickname, icon: res.data.icon };
+	if (res.ok) return { kind: 'ok', nickname: res.data.nickname, icon: res.data.icon, sentAt };
 	if (res.status === 0) return { kind: 'offline' };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	switch (res.error) {

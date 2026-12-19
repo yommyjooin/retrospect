@@ -6,10 +6,10 @@ import {
 	type NicknameSuggestionsWire,
 	type SavedNicknameWire
 } from '#lib/api/index.js';
-import { startSession } from '#lib/features/auth/index.js';
+import { authGeneration, startSession } from '#lib/features/auth/index.js';
 
 export type ChangeResult =
-	| { kind: 'ok'; nickname: string; changeable: boolean }
+	| { kind: 'ok'; nickname: string; changeable: boolean; sentAt: number }
 	/** 400: 막는 글자·이름(이유를 구분하지 않는다) */
 	| { kind: 'invalid' }
 	/** 409 nickname_taken: 다른 사람이 쓰거나 잡아 둔 이름 */
@@ -25,6 +25,7 @@ export type ChangeResult =
 /** PUT /me/nickname. 닉네임은 칸 값 그대로 보낸다(정리는 서버가 한다) */
 export async function changeNickname(nickname: string): Promise<ChangeResult> {
 	const api = await startSession();
+	const sentAt = authGeneration();
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 20_000);
 	try {
@@ -32,7 +33,7 @@ export async function changeNickname(nickname: string): Promise<ChangeResult> {
 			body: { nickname },
 			signal: controller.signal
 		});
-		return toChangeResult(res);
+		return toChangeResult(res, sentAt);
 	} catch (error) {
 		if (controller.signal.aborted) return { kind: 'failed' };
 		throw error;
@@ -41,8 +42,8 @@ export async function changeNickname(nickname: string): Promise<ChangeResult> {
 	}
 }
 
-function toChangeResult(res: ApiResult<SavedNicknameWire>): ChangeResult {
-	if (res.ok) return { kind: 'ok', nickname: res.data.nickname, changeable: res.data.nickname_changeable };
+function toChangeResult(res: ApiResult<SavedNicknameWire>, sentAt: number): ChangeResult {
+	if (res.ok) return { kind: 'ok', nickname: res.data.nickname, changeable: res.data.nickname_changeable, sentAt };
 	if (res.status === 401) return { kind: 'unauthorized' };
 	if (res.status === 400) return { kind: 'invalid' };
 	if (res.status === 409) {
