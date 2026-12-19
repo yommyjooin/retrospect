@@ -27,7 +27,8 @@ export default defineConfig({
 		url: `http://localhost:${port}/`,
 		reuseExistingServer: false
 	},
-	use: { baseURL: `http://localhost:${port}`, hasTouch: true },
+	// 실패한 테스트만 trace를 test-results/에 남긴다. CI는 실패한 job에서 이 폴더를 산출물로 올린다(#582).
+	use: { baseURL: `http://localhost:${port}`, hasTouch: true, trace: 'retain-on-failure' },
 	projects: [
 		{ name: 'chromium-360', use: { ...chromium, viewport: { width: 360, height: 740 } } },
 		{ name: 'chromium-390', use: { ...chromium, viewport: { width: 390, height: 844 } } },

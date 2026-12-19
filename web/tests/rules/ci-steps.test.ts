@@ -296,6 +296,22 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 		expect(upload).toMatch(/^ {10}path: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 	});
 
+	it('실패한 e2e의 trace를 남기고, web-e2e·web-e2e-webkit이 실패할 때만 test-results를 올린다(#582)', () => {
+		const config = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
+		expect(config).toMatch(/trace: 'retain-on-failure'/);
+		for (const [name, artifact, cond] of [
+			['web-e2e', 'pw-traces', "failure\\(\\) && steps\\.detect\\.outputs\\.present == 'true'"],
+			['web-e2e-webkit', 'pw-webkit-traces', 'failure\\(\\)']
+		] as const) {
+			const steps = [...job(name).matchAll(/- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/g)].map((m) => m[1] ?? '');
+			const traces = steps.find((s) => s.includes(`name: ${artifact}-`));
+			expect(traces, `${name}에 trace 업로드 단계가 없다`).toBeDefined();
+			expect(traces).toMatch(new RegExp(`^ {8}if: \\$\\{\\{ ${cond} \\}\\}$`, 'm'));
+			expect(traces).toMatch(new RegExp(`^ {10}name: ${artifact}-\\$\\{\\{ matrix\\.shard \\}\\}$`, 'm'));
+			expect(traces).toMatch(/^ {10}path: web\/test-results\/$/m);
+		}
+	});
+
 	it('web-e2e-webkit 작업이 돌리는 경로 목록이 기대 목록과 정확히 같다(#572)', () => {
 		// 목록에 경로를 더하거나 빼면 ci.yml과 함께 여기도 고친다. 병렬 PR 충돌을 줄이려고 한 줄에 경로 하나를 쓴다.
 		const expected = [
