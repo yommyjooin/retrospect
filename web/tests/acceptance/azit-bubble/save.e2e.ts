@@ -9,6 +9,7 @@ import {
 	PUT_KEY,
 	addButton,
 	editButton,
+	expectFirstShown,
 	expectShown,
 	field,
 	fieldValues,
@@ -123,8 +124,9 @@ test.describe('saving bubbles', () => {
 		await expect(sheet(page)).toHaveCount(0);
 		expect(sentLists(putBodies(api))).toEqual([[]]);
 		await expect(page.getByRole('alertdialog'), '확인 창 없음').toHaveCount(0);
+		await expectFirstShown(page, GUIDES, COPY.keepsakeGuide, '비운 뒤 기념품 안내부터');
 		await expect(toast(page, COPY.clearedToast)).toBeVisible();
-		await expectShown(page, ['지울 말', ...GUIDES], COPY.writeGuide, '비운 뒤 쓰기 안내');
+		await expectShown(page, ['지울 말', ...GUIDES], COPY.keepsakeGuide, '비운 뒤 기념품 안내부터');
 		await expect(guideButton(page)).toHaveCount(1);
 	});
 

@@ -210,6 +210,22 @@ export async function expectShown(page: Page, cands: readonly string[], expected
 		.toEqual(expected === null ? [] : [expected]);
 }
 
+/**
+ * 후보 중 처음 보이는 글이 이것이어야 한다. 아무것도 안 보이는 동안(불러오는 중·페이드 시작)은 기다리고,
+ * 무엇이 처음 보이면 그때 바로 판정한다. expectShown은 5초까지 기다려 4초 뒤 바뀐 글도 받아 버리므로 첫 글의 자리를 못 고정한다.
+ * 주소를 열거나 목록이 바뀐 직후(4초가 지나기 전)에 부른다.
+ */
+export async function expectFirstShown(page: Page, cands: readonly string[], expected: string, why = ''): Promise<void> {
+	const end = Date.now() + 5_000;
+	let seen: string[] = [];
+	while (Date.now() < end) {
+		seen = await shownNames(page, cands);
+		if (seen.length > 0) break;
+		await new Promise((r) => setTimeout(r, 30));
+	}
+	expect(seen, `${why} 처음 보이는 말풍선 글이 "${expected}" 하나여야 한다`).toEqual([expected]);
+}
+
 /** ms(실제 시간) 동안 후보 중 이것만 보이고 바뀌지 않는다. 가짜 시계를 이미 넘긴 뒤 화면이 따라오는지 확인한다 */
 export async function expectStays(page: Page, cands: readonly string[], expected: string | null, why = '', ms = 900) {
 	await expectShown(page, cands, expected, why);
@@ -244,10 +260,11 @@ export class Ticker {
 	}
 }
 
-/** 첫 글이 보인 뒤 시계를 멈추고 4초씩 넘기며 보이는 글을 차례로 확인한다 */
+/** 처음 보이는 글이 sequence[0]인지 본 뒤(expectFirstShown) 시계를 멈추고 4초씩 넘기며 보이는 글을 차례로 확인한다 */
 export async function expectRotation(page: Page, cands: readonly string[], sequence: readonly string[]): Promise<Ticker> {
 	const [first, ...rest] = sequence;
 	if (first === undefined) throw new Error('sequence가 비었다');
+	await expectFirstShown(page, cands, first, '처음');
 	await expectShown(page, cands, first, '처음');
 	await freezeClock(page);
 	const t = new Ticker(page);
