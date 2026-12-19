@@ -9,7 +9,7 @@
   곧 올 기념품 그림은 blur(4px)(`KeepsakeArt`).
   말풍선 자리(#552, flows 11 "분기표: 내 아지트"): 사람 머리 위 한 자리(`SpeechBubble`). 받은 뒤에만 정한다(불러오는 중·실패는 비운다).
   - 닉네임 있음 + 내 말풍선 있음: 내 말풍선(연필 배지, 눌러 쓰기 시트). 목록이 여럿이면 4초마다 끝없이 돈다.
-  - 닉네임 있음 + 목록 빔: 안내 말풍선(누르면 쓰기 시트). 기념품 목록 없음이면 ① 쓰기 안내 → ② 기념품 안내가 차례로 돈다. 기념품이 있으면 ①만.
+  - 닉네임 있음 + 목록 빔: 안내 말풍선(누르면 쓰기 시트). 기념품 목록 없음이면 ① 기념품 안내 → ② 쓰기 안내가 차례로 돈다(대표 12-19, 움직임 줄이기면 ①에서 멈춘다). 기념품이 있으면 쓰기 안내만.
   - 닉네임 짓기 전: 기념품 목록 없음일 때만 기념품 안내 하나(단추 아님, 돌지 않는다). 기념품이 있으면 아무것도 없다.
   - 숨김 판(`bubbleEnabled()` false): 말풍선·안내·시트가 없다. 기념품 목록 없음이면 기념품 안내 하나(옛 모양 그대로).
   쓰기 시트가 열린 동안 돌기를 멈추고 닫으면 첫 글부터. 저장하면 서버가 돌려준 목록으로 그린다(다시 부르지 않는다).
@@ -95,7 +95,7 @@
 		if (!bubblesOn || !named) return empty ? keepsakeGuide : null;
 		const first = bubbles[0];
 		if (first !== undefined) return { texts: bubbles, tone: 'paper', label: messages.bubbleEditLabel(first), badge: true, press: true };
-		const texts = empty ? [messages.writeGuide, messages.bubble] : [messages.writeGuide];
+		const texts = empty ? [messages.bubble, messages.writeGuide] : [messages.writeGuide];
 		return { texts, tone: 'guide', label: messages.bubbleSheetTitle, press: true };
 	});
 

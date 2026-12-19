@@ -69,7 +69,7 @@ export const messages = {
 	/** 시트 제목(1절). 안내 말풍선 단추 이름도 같다(5절) */
 	bubbleSheetTitle: '말풍선 쓰기',
 	bubbleSheetSub: '아지트에 방문한 사람에게 보여요.',
-	/** 쓰기 안내(5·7절 ①). 기념품 안내(7절 ②)는 `bubble` */
+	/** 쓰기 안내(5·7절 ②, 대표 12-19 기념품 안내가 먼저). 기념품 안내(7절 ①)는 `bubble` */
 	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
 	/** 연필 배지가 붙은 말풍선 단추 이름(5절) */
 	bubbleEditLabel: (first: string) => `말풍선 고치기. 지금 ${first}`,
