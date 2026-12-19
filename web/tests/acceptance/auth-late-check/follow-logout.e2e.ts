@@ -63,6 +63,8 @@ async function expectFirstAddressBeforeAndAfterRelease(
 	expect(pathname(a)).toBe('/');
 	expect(tracker.navigations.slice(mark).filter((p) => p !== '/')).toEqual([]);
 	await expect(phoneLogin(a)).toBeVisible();
+	// 놓은 뒤에도 시트(만들기용 로그인 시트 포함)·토스트가 없다(QA M13)
+	await expectNoSheetNoToast(a);
 }
 
 /** 바꿔 넣은 웹 첫 주소: 시트(만들기용 로그인 시트 포함)도 토스트도 없다 */

@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #583, 후속 #598 #599 #600), 2026-12-19. 고침: 계약 6(7f2d63d)·QA R2·R4, QA P3, 2026-12-19. 상태: 계약 1–6 구현됨(c3cc5f5). c3cc5f5에서 이 폴더 e2e 520/520(`--repeat-each=20`, QA 2차)과 모듈 시험 `late-check.test.ts` 모두 통과. 계약 7–11(#598 #599 #600)은 ff23f7a에서 구현됐다. 그 시험과 ff23f7a 결과(e2e 74개 중 72 통과, 모듈은 `late-profile-response.test.ts` 둘 실패)는 아래 "계약 7–11" 절. 2026-12-20 QA 1차 공백을 메움.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #583, 후속 #598 #599 #600), 2026-12-19. 고침: 계약 6(7f2d63d)·QA R2·R4, QA P3, 2026-12-19. 상태: 계약 1–6 구현됨(c3cc5f5). c3cc5f5에서 이 폴더 e2e 520/520(`--repeat-each=20`, QA 2차)과 모듈 시험 `late-check.test.ts` 모두 통과. 계약 7–11(#598 #599 #600)은 ff23f7a에서 구현됐다. 그 시험과 ff23f7a 결과(e2e 74개 중 72 통과, 모듈은 `late-profile-response.test.ts` 둘 실패)는 아래 "계약 7–11" 절. 2026-12-20 QA 1차 공백을 메움. QA 2차(R2, 98de4ca) 시험은 아래 "QA 2차" 절.
 
 # 인수 테스트: 늦은 세션 확인(#583)
 
@@ -157,3 +157,19 @@
 
 - M5가 `more-logout`에 드러나지 않는 까닭(추측, 구현은 사본에서 변형 자리만 봤다): 이 탭의 로그아웃은 스스로 토스트와 함께 `/`로 간다. 넓힌 따라가기의 바꿔 넣기도 같은 `/`라 토스트를 지운 흔적이 끝 화면에 남지 않는다. 이 회귀는 `create-401.e2e.ts`가 잡는다.
 - `checking_season_manage…`의 ff23f7a 실패: 바꿔 넣은 뒤 늦은 확인 응답이 끝나면 `/i/{코드}`(마당)로 간다. 계약 11 "그 뒤 늦게 온 확인 응답은 2에 따라 버린다"와 어긋난다.
+
+### QA 2차(R2, 98de4ca)
+
+계약 11 "그 뒤 늦게 온 확인 응답은 2에 따라 버린다". 확인(`GET /auth/me`)을 붙잡은 탭이 다른 탭 로그아웃으로 `/`에 간 뒤 사람이 다음 일을 한다. 그 뒤 응답을 놓아도 화면이 움직이지 않아야 한다.
+
+| 파일 | 시험 | 98de4ca | 대조 사본 |
+|---|---|---|---|
+| `after-follow.e2e.ts` | `followed_from_{seasons,diary,more,diary_season,more_profile,more_delete,azit,other_azit,other_azit_season}_login_sheet_opened_on_first_address_stays_open_with_its_input_after_late_check`(9개) | **실패** 8개(시트가 닫힘). `more_profile`만 통과 | 통과 |
+| | `followed_from_{seasons,diary,more}_invite_yard_entered_by_code_stays_after_late_check`(3개) | **실패**(마당에서 `/`로 끌려 나옴) | 통과 |
+| `follow-logout.e2e.ts` | `expectFirstAddressBeforeAndAfterRelease`: 놓은 뒤에도 시트·토스트 없음(QA M13) | 통과 | 통과 |
+| `late-check-followups.test.ts`(모듈) | `put_nickname_and_icon_results_sent_before_a_check_found_another_account_do_not_change_memory`(계약 10, QA M11) | 통과 | — |
+
+- 화면 9개 모두 (가)를, `/seasons`·`/diary`·`/more`는 (나)도 본다. chromium-390·360.
+- 대조 사본: 98de4ca의 로그인이 필요한 화면 9개가 `checkSession()`을 기다리기 전 주소를 잡고, 기다린 뒤 주소가 바뀌었으면 아무것도 하지 않게 고친 사본(커밋하지 않음). 이 폴더 e2e 98/98, 새 두 파일 3번 반복 192/192.
+- 변형: M13(시즌 만들기의 주소 검사 뺌)은 `checking_seasons_new_*` 둘이 놓은 뒤 시트 단언에서 잡는다. M11(확인이 다른 계정을 확인할 때 세대를 올리지 않음)은 새 모듈 시험이 잡는다.
+- M11 시험은 계약 10 안이다: 이 탭이 알림을 놓쳤어도 서버에서는 로그아웃 뒤 다른 계정 로그인이 있었다.

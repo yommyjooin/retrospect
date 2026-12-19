@@ -385,3 +385,27 @@ describe('닉네임·얼굴을 바꾼 응답은 보낸 때의 세대를 본다(�
 		expect(s.auth.iconChangeable).toBe(false);
 	});
 });
+
+describe('알림을 놓친 탭이 확인으로 다른 계정을 알게 됨(계약 10)', () => {
+	it('put_nickname_and_icon_results_sent_before_a_check_found_another_account_do_not_change_memory', async () => {
+		// QA M11: 다른 탭 logout 알림을 놓쳤다. 새 확인이 u2를 확인한다(서버에서는 로그아웃 뒤 다른 계정 로그인)
+		await loggedIn();
+		const at = s.authGeneration();
+		autoRespond('/auth/me', me200('u2'));
+		autoRespond('/me/profile', {
+			ok: true,
+			status: 200,
+			data: { nickname: '다른이', icon: OTHER_ICON, nickname_changeable: false, icon_changeable: false }
+		});
+		await s.recheckSession();
+		auto.clear();
+		expect(s.auth.userId).toBe('u2');
+		s.markNickname('새이름', true, at);
+		s.markIcon(ICON, true, at);
+		s.markProfile('첫이름', ICON, at);
+		expect(s.auth.nickname).toBe('다른이');
+		expect(s.auth.icon).toEqual(OTHER_ICON);
+		expect(s.auth.nicknameChangeable).toBe(false);
+		expect(s.auth.iconChangeable).toBe(false);
+	});
+});
