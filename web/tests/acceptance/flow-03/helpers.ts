@@ -126,8 +126,9 @@ export const privateChip = (p: Page, x: Question) =>
     exact: true,
   });
 /** 답 카드(3-2): 이름 "{닉네임}[(나)], [나만 보는 답, ]{12월 N일}, 넘겨 읽기" */
+const CARD_NAME = /,\s*넘겨 읽기$/;
 export const answerCards = (p: Page) =>
-  readSheet(p).getByRole("button", { name: /,\s*넘겨 읽기$/ });
+  readSheet(p).getByRole("button", { name: CARD_NAME });
 export const answerCard = (p: Page, nickname: string) =>
   readSheet(p).getByRole("button", {
     name: new RegExp(
@@ -138,8 +139,9 @@ export const answerCard = (p: Page, nickname: string) =>
  * [함께한 사람] 사람 줄(3-5): 펼침 버튼, 이름 "{닉네임}[(나)], 답 목록"(12-16 #460, docs/content/read-sheet-459-460-copy.md 1-A).
  * 앞 판(#201)은 "{닉네임}[(나)], 답 넘겨 읽기"(누르면 사람별 넘겨보기)였다.
  */
+const PERSON_ROW_NAME = /,\s*답 목록$/;
 export const personRows = (p: Page) =>
-  readSheet(p).getByRole("button", { name: /,\s*답 목록$/ });
+  readSheet(p).getByRole("button", { name: PERSON_ROW_NAME });
 export const personRow = (p: Page, nickname: string) =>
   readSheet(p).getByRole("button", {
     name: new RegExp(
@@ -233,22 +235,65 @@ export async function closeReadSheet(page: Page): Promise<void> {
 
 /** 지금 보이는 답 카드의 닉네임(위에서 아래로). 카드 이름 앞의 닉네임만 */
 export async function cardNicknames(page: Page): Promise<string[]> {
-  return namesBeforeComma(answerCards(page));
+  return namesBeforeComma(readSheet(page), answerCards(page), CARD_NAME);
 }
 
 /** [함께한 사람]의 사람 줄 닉네임(위에서 아래로) */
 export async function personRowNicknames(page: Page): Promise<string[]> {
-  return namesBeforeComma(personRows(page));
+  return namesBeforeComma(readSheet(page), personRows(page), PERSON_ROW_NAME);
 }
 
-/** 접근 가능한 이름의 첫 쉼표 앞(닉네임), "(나)"는 뺀다 */
-async function namesBeforeComma(list: Locator): Promise<string[]> {
-  const out: string[] = [];
+/**
+ * 접근 가능한 이름의 첫 쉼표 앞(닉네임), "(나)"는 뺀다.
+ * 이름은 scope의 aria 스냅샷(ariaSnapshotJSON) 한 번에서 읽는다(#595). 앞 판은 요소마다 accessibleName을 불러
+ * 요소 수의 제곱으로 느렸다(230개에 5.6초).
+ * 스냅샷에서 고르는 규칙은 list(scope.getByRole("button", { name }))와 같다: 역할 button, 접근 가능한 이름이 name에 맞음,
+ * 문서(트리) 순서. 같은 요소를 읽었는지 확인한다: 개수가 list.count()와 같고, 첫·끝 이름이 accessibleName(list.nth())과 같다.
+ * 다르면 던진다(조용히 다른 목록을 비교하지 않게).
+ */
+async function namesBeforeComma(
+  scope: Locator,
+  list: Locator,
+  name: RegExp,
+): Promise<string[]> {
+  const names = buttonNamesIn(await scope.ariaSnapshotJSON(), name);
   const n = await list.count();
-  for (let i = 0; i < n; i += 1) {
-    const name = await accessibleName(list.nth(i));
-    out.push((name.split(",")[0] ?? "").replace(/\s*\(나\)\s*$/, "").trim());
+  if (names.length !== n)
+    throw new Error(
+      `aria 스냅샷의 버튼 ${names.length}개와 getByRole ${n}개가 다르다`,
+    );
+  if (n > 0) {
+    const first = await accessibleName(list.first());
+    const last = await accessibleName(list.last());
+    if (first !== names[0] || last !== names[n - 1])
+      throw new Error(
+        `aria 스냅샷과 getByRole의 첫·끝 이름이 다르다: ${JSON.stringify([names[0], names[n - 1]])} / ${JSON.stringify([first, last])}`,
+      );
   }
+  return names.map((x) =>
+    (x.split(",")[0] ?? "").replace(/\s*\(나\)\s*$/, "").trim(),
+  );
+}
+
+/** ariaSnapshotJSON 트리를 앞에서부터(문서 순서) 돌며 역할 button이고 이름이 name에 맞는 노드의 이름 */
+function buttonNamesIn(tree: unknown, name: RegExp): string[] {
+  const out: string[] = [];
+  const walk = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const child of node) walk(child);
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    const { role, name: own, children } = node as {
+      role?: unknown;
+      name?: unknown;
+      children?: unknown;
+    };
+    if (role === "button" && typeof own === "string" && name.test(own))
+      out.push(own);
+    walk(children);
+  };
+  walk(tree);
   return out;
 }
 
