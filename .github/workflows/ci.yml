@@ -511,6 +511,14 @@ jobs:
           name: pw-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/pw-results.json
           retention-days: 7
+      # 실패한 테스트의 error-context.md·화면(playwright.config.ts screenshot: only-on-failure)을 실패한 job에서만 올린다(#582).
+      - uses: actions/upload-artifact@v5
+        if: ${{ failure() && steps.detect.outputs.present == 'true' }}
+        with:
+          name: pw-failures-${{ matrix.shard }}
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
 
   # WebKit(Safari) 확인(#304). 12/25 사용자 다수가 iPhone이다. 전체 e2e는 chromium만 돌리고,
   # WebKit에서만 다르게 움직이는 동작(버튼을 눌러도 포커스가 옮겨지지 않음 등)을 보는 파일만 webkit-390에서 돌린다.
@@ -578,6 +586,14 @@ jobs:
         with:
           name: pw-webkit-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/pw-results.json
+          retention-days: 7
+      # 실패한 테스트의 error-context.md·화면을 실패한 job에서만 올린다(#582).
+      - uses: actions/upload-artifact@v5
+        if: ${{ failure() }}
+        with:
+          name: pw-webkit-failures-${{ matrix.shard }}
+          path: web/test-results/
+          if-no-files-found: ignore
           retention-days: 7
 
   # 필수 검사 이름("web e2e (WebKit 390)")을 지키는 집계 job(#595). WebKit 샤드가 하나라도 실패하거나 취소되면 실패한다.
