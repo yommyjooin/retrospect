@@ -12,7 +12,8 @@
   긴 답은 `ui/FoldedBody`(다이어리 AnswerCard 접기와 같은 규칙, 합치기는 후속)로 8줄에서 접는다.
 -->
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import type { CommentItemWire } from '#lib/api/index.js';
 	import { PersonIcon, toPersonIcon } from '#lib/scene/index.js';
 	import { resolve } from '$app/paths';
 	import BackButton from '#lib/ui/BackButton.svelte';
@@ -22,6 +23,9 @@
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
 	import { CardComments, CommentBar, CommentDeleteSheet, CommentThread } from '#lib/features/answer/index.js';
+	import { auth } from '#lib/features/auth/index.js';
+	import { keepSnapshot, takeSnapshot } from './return-snapshot';
+	import { yardLinkClick } from '#lib/features/yard/index.js';
 	import type { LoadFailure } from '#lib/ui/messages.js';
 	import { loadOwnerAnswers, loadSummary } from './api';
 	import KeepsakeArt from './KeepsakeArt.svelte';
@@ -35,12 +39,15 @@
 		onunauthorized
 	}: { nickname: string; code: string; back: () => void; onunauthorized: () => void } = $props();
 
+	const key = untrack(() => `${nickname}/${code}`);
+	const restored = takeSnapshot(key, auth.nickname);
+
 	type Status = 'loading' | 'ready' | 'failed' | 'hidden';
-	let status = $state<Status>('loading');
+	let status = $state<Status>(restored ? 'ready' : 'loading');
 	let failure = $state<LoadFailure>('server');
-	let answers = $state<OwnerAnswer[]>([]);
-	/** 띠의 시즌 이름·공개일(시즌 요약 `season`) */
-	let season = $state<{ title: string; revealAt: string } | null>(null);
+	let answers = $state<OwnerAnswer[]>(restored?.answers ?? []);
+	/** 띠의 시즌 이름·공개일(시즌 요약 `season`). 돌아온 화면은 남겨 둔 것으로 띠도 바로 그린다(#544) */
+	let season = $state<{ title: string; revealAt: string } | null>(restored?.season ?? null);
 	let lateLoading = $state(false);
 
 	// --- 한마디(#511): 답마다 상태 하나. 화면이 ready가 된 뒤 답마다 한 번 불러온다 ---
@@ -50,7 +57,21 @@
 		toast = text;
 		toastKey += 1;
 	}
-	let threads = $state.raw(new Map<string, CardComments>());
+	/** 답마다 한마디 상태. 돌아온 화면은 남겨 둔 한마디를 먼저 보인다 */
+	function threadsFor(list: readonly OwnerAnswer[], carried?: Map<string, CommentItemWire[]>) {
+		return new Map(
+			list.map((a): [string, CardComments] => {
+				const c = new CardComments(a.id, false, notify);
+				const items = carried?.get(a.id);
+				if (items) {
+					c.items = items;
+					c.status = 'ready';
+				}
+				return [a.id, c];
+			})
+		);
+	}
+	let threads = $state.raw(restored ? threadsFor(restored.answers, restored.comments) : new Map<string, CardComments>());
 	/** 지우기 확인 시트는 화면에 하나: 지우려는 한마디가 있는 답의 상태 */
 	const deleting = $derived([...threads.values()].find((t) => t.deleting) ?? null);
 	$effect(() => {
@@ -59,12 +80,12 @@
 		untrack(() => all.forEach((t) => void t.load()));
 	});
 
-	async function load() {
-		status = 'loading';
+	async function load(silent = false) {
+		if (!silent) status = 'loading';
 		const summary = await loadSummary(code);
 		if (summary.kind === 'login') return onunauthorized();
 		if (summary.kind === 'missing') return void (status = 'hidden');
-		if (summary.kind === 'failed') return fail(summary.reason);
+		if (summary.kind === 'failed') return silent ? undefined : fail(summary.reason);
 		// 답 쪽을 끝까지 받는다(서버가 이어 받을 자리를 next_cursor로 준다)
 		const items = [];
 		let cursor: string | null = null;
@@ -72,20 +93,63 @@
 			const r = await loadOwnerAnswers(code, nickname, cursor);
 			if (r.kind === 'login') return onunauthorized();
 			if (r.kind === 'missing') return void (status = 'hidden');
-			if (r.kind === 'failed') return fail(r.reason);
+			if (r.kind === 'failed') return silent ? undefined : fail(r.reason);
 			items.push(...r.page.answers);
 			cursor = r.page.next_cursor;
 		} while (cursor !== null);
 		season = { title: summary.summary.season.title, revealAt: summary.summary.season.reveal_at };
-		answers = orderOwnerAnswers(items, summary.summary);
-		threads = new Map(answers.map((a): [string, CardComments] => [a.id, new CardComments(a.id, false, notify)]));
+		const next = orderOwnerAnswers(items, summary.summary);
+		const same = silent && next.length === answers.length && next.every((a, i) => a.id === answers[i]?.id);
+		answers = next;
+		// 돌아와 다시 받은 답이 그대로면 한마디 상태도 그대로 둔다(다시 받는 것은 위 효과가 한 번 한다)
+		if (!same) {
+			const carried = new Map([...threads].map(([id, t]): [string, CommentItemWire[]] => [id, t.items]));
+			threads = threadsFor(answers, carried);
+		}
 		status = 'ready';
 	}
 	function fail(reason: LoadFailure) {
 		failure = reason;
 		status = 'failed';
 	}
-	void load();
+	void load(restored !== null);
+
+	// 돌아온 화면은 보던 스크롤 자리로 다시 선다. 그려진 뒤에도 높이가 달라진다("더 읽기" 줄, 글꼴이 늦게 와서 줄 높이가 바뀜).
+	// 그때마다 문서가 짧아 자리가 밀리므로, 높이가 바뀔 때와 스크롤이 움직일 때 다시 맞춘다. 사람이 스크롤·누름을 시작하거나 2초가 지나면 그만둔다
+	onMount(() => {
+		if (!restored) return;
+		const target = restored.scrollY;
+		const apply = () => {
+			if (Math.abs(window.scrollY - target) > 1) window.scrollTo(0, target);
+		};
+		const ro = new ResizeObserver(apply);
+		ro.observe(document.body);
+		// SvelteKit이 자기 복원 자리로 늦게 옮겨도(scroll 사건) 사람이 만진 것이 아니면 보던 자리로 되돌린다
+		window.addEventListener('scroll', apply, { passive: true });
+		const events = ['wheel', 'touchstart', 'keydown', 'pointerdown'] as const;
+		const stop = () => {
+			ro.disconnect();
+			window.removeEventListener('scroll', apply);
+			clearTimeout(timer);
+			for (const e of events) window.removeEventListener(e, stop);
+		};
+		const timer = setTimeout(stop, 2000);
+		for (const e of events) window.addEventListener(e, stop, { passive: true });
+		apply();
+		return stop;
+	});
+
+	/** 마당 길을 누르며 지금 화면을 남긴다 */
+	function keepForReturn() {
+		keepSnapshot({
+			key,
+			viewer: auth.nickname,
+			season,
+			answers,
+			comments: new Map([...threads].map(([id, t]): [string, CommentItemWire[]] => [id, t.items])),
+			scrollY: window.scrollY
+		});
+	}
 
 	$effect(() => {
 		if (status !== 'loading') {
@@ -123,7 +187,17 @@
 </script>
 
 {#snippet yardLink()}
-	<a class="yard" href={resolve('/i/[code]', { code })}>{messages.viewYard}</a>
+	<!-- 누르기 전에는 /invites/* 요청이 없다(preload 끔). 눌러 들어온 곳을 기록 상태에 넣어 마당 ←가 이 화면으로 온다(#544) -->
+	<a
+		class="yard"
+		href={resolve('/i/[code]', { code })}
+		data-sveltekit-preload-data="off"
+		data-sveltekit-preload-code="off"
+		onclick={(e) => {
+			keepForReturn();
+			yardLinkClick(e, code, { kind: 'azit', nickname });
+		}}>{messages.viewYard}</a
+	>
 {/snippet}
 
 {#if status === 'failed'}
@@ -159,26 +233,28 @@
 		</section>
 		{#if status === 'loading'}
 			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
-		{:else if answers.length === 0}
-			<p class="center">{messages.seasonEmpty}</p>
 		{:else}
-			<main>
-				<section class="spage">
-					{#each answers as a (a.id)}
-						{@const t = threads.get(a.id)}
-						<article class="ent">
-							<p class="et">{a.questionText}</p>
-							<FoldedBody body={a.body} readMore={messages.readMore} fold={messages.readFold} />
-							{#if t}
-								<CommentThread c={t} />
-								<CommentBar c={t} {nickname} inline />
-							{/if}
-						</article>
-					{/each}
-				</section>
-			</main>
-			<Toast text={toast} key={toastKey} onhide={() => (toast = null)} />
-			{#if deleting}<CommentDeleteSheet c={deleting} />{/if}
+			{#if answers.length === 0}
+				<p class="center">{messages.seasonEmpty}</p>
+			{:else}
+				<main>
+					<section class="spage">
+						{#each answers as a (a.id)}
+							{@const t = threads.get(a.id)}
+							<article class="ent">
+								<p class="et">{a.questionText}</p>
+								<FoldedBody body={a.body} readMore={messages.readMore} fold={messages.readFold} />
+								{#if t}
+									<CommentThread c={t} />
+									<CommentBar c={t} {nickname} inline />
+								{/if}
+							</article>
+						{/each}
+					</section>
+				</main>
+				<Toast text={toast} key={toastKey} onhide={() => (toast = null)} />
+				{#if deleting}<CommentDeleteSheet c={deleting} />{/if}
+			{/if}
 		{/if}
 	</div>
 {/if}

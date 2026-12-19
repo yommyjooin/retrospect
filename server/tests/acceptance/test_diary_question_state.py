@@ -63,10 +63,13 @@ def answers_without_state(bundle: dict[str, Any]) -> list[dict[str, Any]]:
 # ================================================================ 키
 
 
-def test_a_diary_season_has_exactly_eight_keys_including_is_closed(w: StateWorld) -> None:
+def test_a_diary_season_has_exactly_nine_keys_including_is_closed_and_invite_code(
+    w: StateWorld,
+) -> None:
     bundle = bundle_of(w.api, w.a, w.sid)
     assert set(bundle) == DIARY_SEASON_KEYS
-    assert len(DIARY_SEASON_KEYS) == 8 and "is_closed" in DIARY_SEASON_KEYS
+    assert len(DIARY_SEASON_KEYS) == 9  # #544: 여덟 → 아홉
+    assert "is_closed" in DIARY_SEASON_KEYS and "invite_code" in DIARY_SEASON_KEYS
     assert bundle["is_closed"] is False
     assert "closed_at" not in bundle
 
@@ -431,7 +434,10 @@ async def test_a_deleted_and_closed_season_keeps_the_owners_answer_values(
     assert r.status_code == 204, r.text
     after = bundle_of(w.api, w.o, t["id"])
     assert after["answers"] == before["answers"]
-    assert without(after, "is_deleted") == without(before, "is_deleted")
+    # #544: 지운 시즌 묶음의 `invite_code`는 `null`이 된다(test_diary_invite_code.py).
+    assert without(after, "is_deleted", "invite_code") == without(
+        before, "is_deleted", "invite_code"
+    )
     assert instant(after["reveal_at"]) == instant(before["reveal_at"])
 
 

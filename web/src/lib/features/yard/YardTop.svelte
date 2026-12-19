@@ -16,10 +16,12 @@
 		chip: string;
 		head?: Snippet;
 		onback: () => void;
+		/** ←의 읽는 이름. 없으면 "시즌 목록으로"(#544) */
+		backLabel?: string;
 		oninvite: () => void;
 	};
 
-	let { title, loggedIn, chip, head, onback, oninvite }: Props = $props();
+	let { title, loggedIn, chip, head, onback, backLabel, oninvite }: Props = $props();
 </script>
 
 <div class="top">
@@ -28,7 +30,7 @@
 	{:else}
 		<header class="head" class:signed={loggedIn}>
 			{#if loggedIn}
-				<button type="button" class="ibtn" aria-label={messages.back} onclick={onback}>
+				<button type="button" class="ibtn" aria-label={backLabel ?? messages.back} onclick={onback}>
 					<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
 						<path d="M1 4h7v1H1zM2 3h1v1H2zM3 2h1v1H3zM4 1h1v1H4zM2 5h1v1H2zM3 6h1v1H3zM4 7h1v1H4z" fill="currentColor" />
 					</svg>

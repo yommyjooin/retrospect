@@ -383,8 +383,8 @@ jobs:
           for f in cards states entries closed; do
             grep -q "acceptance/flow-14/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483)
-          for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer two-step bookshelf action-menu; do
+          # 다이어리(#281, 질문 상태·닫힌 시즌 #360, 닫힌 시즌 글쓰기 #397, 두 단계·책장·답 동작 메뉴 #480 #483, 마당 길 #544)
+          for f in entry list actions refusals principles question-state closed-save closed-writer reload-after-writer two-step bookshelf action-menu yard-link yard-back; do
             grep -q "acceptance/diary/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 공개 후 읽기 시트의 로그인 링크(#262), 남기기 → 카카오(#402)
@@ -395,8 +395,8 @@ jobs:
           for f in before-reveal after-reveal my-empty-page; do
             grep -q "acceptance/closed-season/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 남의 아지트(#501)
-          for f in room states season entry principles slash-nickname; do
+          # 남의 아지트(#501), 마당 길(#544)
+          for f in room states season entry principles slash-nickname yard-link; do
             grep -q "acceptance/azit-visit/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 아래 탭 넷·내 아지트 방·첫 책장·도착 장면·기념품이 빠지는 지우기 줄(#489, #513)

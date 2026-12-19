@@ -57,8 +57,19 @@ __all__ = [
 
 DIARY_RESPONSE_KEYS = frozenset({"seasons", "next_cursor"})
 # 계약 "`DiarySeason`": 키는 정확히 이것뿐이다. #322: `is_closed`를 더해 여덟 개.
+# #544: `invite_code`를 더해 아홉 개.
 DIARY_SEASON_KEYS = frozenset(
-    {"id", "title", "reveal_at", "revealed", "is_solo", "is_deleted", "is_closed", "answers"}
+    {
+        "id",
+        "title",
+        "reveal_at",
+        "revealed",
+        "is_solo",
+        "is_deleted",
+        "is_closed",
+        "invite_code",
+        "answers",
+    }
 )
 # 계약 "`DiaryAnswer`"(#322): `question_state`의 값은 이 셋뿐이다.
 QUESTION_STATES = ("visible", "archived", "deleted")

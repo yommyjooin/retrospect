@@ -320,7 +320,7 @@ GET /me/diary?limit=20&cursor=...   # 로그인. 200 {"seasons": [...], "next_cu
 
 내 답이 있는 시즌(나만 보는 답, 혼자 시즌, 지운 시즌 포함)을 묶음으로 준다. `limit`은 시즌 묶음의 수(1~50,
 기본 20)다. 다른 사람의 답은 오지 않는다. 지운 시즌 묶음은 맨 아래다. 커서는 이 엔드포인트가 준 것만
-받는다(`400 invalid_cursor`).
+받는다(`400 invalid_cursor`). 묶음마다 `invite_code`(`XXXX-XXXX`, 지운 시즌이면 `null`, #544)가 있다.
 
 ### 카카오 로그인 (계약: `docs/architecture/contracts/auth.md` "카카오 로그인", #30)
 

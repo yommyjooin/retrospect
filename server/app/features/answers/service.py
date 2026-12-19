@@ -85,6 +85,7 @@ from app.core.text import clean_text, parse_uuid
 from app.db.models import Answer, Question, RevealSeen, Season, User
 from app.features.answers import rules
 from app.features.seasons import SeasonView, is_revealed, view_of
+from app.invite_codes import format_invite_code
 
 _BODY_MAX: Final = 2000
 _SEASON_ANSWER_LIMIT: Final = 1000
@@ -1235,7 +1236,9 @@ async def read_diary(
     시즌 한 페이지(보는 계정의 답이 있는 시즌, `limit + 1`개)와 그 시즌의 내 답을 CTE 한 문장으로
     읽는다(READ COMMITTED에서 시즌과 답이 다른 시점이 되지 않게). 잠금을 잡지 않는다. 답은
     `Answer.user_id = 보는 계정` 조건으로만 읽고 `users`·다른 계정의 행은 읽지 않는다. 시즌 주인·
-    초대 코드·명단 고정 시각도 읽지 않는다.
+    명단 고정 시각도 읽지 않는다. `invite_code`(#544)는 `mine` 조건이 걸린 `page` CTE에서만
+    읽는다. 그 열을 LIMIT 앞 다른 `seasons` 조인이나 서브쿼리로 옮기지 않는다(보는 계정의 답이
+    있는 시즌의 코드만 읽는다). 지운 시즌이면 `None`으로 바꿔 내려준다.
     """
     require_aware(now)
     position: _DiaryPosition | None = None
@@ -1255,6 +1258,7 @@ async def read_diary(
             Season.title,
             Season.reveal_at,
             Season.visibility,
+            Season.invite_code,
             deleted.label("deleted"),
             Season.closed_at.is_not(None).label("closed"),
         )
@@ -1270,6 +1274,7 @@ async def read_diary(
                 page.c.title,
                 page.c.reveal_at,
                 page.c.visibility,
+                page.c.invite_code,
                 page.c.deleted,
                 page.c.closed,
                 Question.id.label("question_id"),
@@ -1306,6 +1311,7 @@ async def read_diary(
                 "is_solo": row.visibility == _SOLO_VISIBILITY,
                 "is_deleted": row.deleted,
                 "is_closed": row.closed,
+                "invite_code": None if row.deleted else format_invite_code(row.invite_code),
                 "answers": [],
             }
             keys[row.id] = (row.deleted, row.reveal_at, row.id)

@@ -1,0 +1,51 @@
+# 2026-12-17 — 다이어리 시즌 안 화면에서 그 시즌 마당으로 가는 길 (#544)
+
+- **한 일**:
+  - planner: flows 11 Q11-480d를 새 결정으로 고쳤다(옛 결정은 취소선). 새 절 "다이어리에서 마당으로 가는 길 (12-17 #544)", ❓ Q11-544a·b·c. requirements `diary.md`도 고쳤다(f5b4c0e).
+  - PM 계약: `contracts/diary.md` `DiarySeason.invite_code: str | null`(보여주는 형, 지운 시즌 null). 키 여덟 → 아홉(d2631ad, 명확화 뒤 커밋).
+  - designer: `design/current/diary-1216.md` "3차 (12/17, #544)" — 머리 줄 오른쪽 글자 링크. content-writer: `docs/content/diary-to-madang-copy.md` — "마당 보기", aria-label "{시즌 이름} 마당 보기".
+  - test-designer 서버(3299606): `test_diary_invite_code.py`, `test_diary_invite_code_property.py`, 기존 키 수 테스트 고침. 웹(bf7d0d8): `web/tests/acceptance/diary/yard-link.e2e.ts` 20개, 가짜 API에 `invite_code`, `two-step.e2e.ts`의 "마당 길 없음" 테스트 뺌.
+  - db-reviewer: 설계 승인. 계획 같음, 쿼리 수 같음, 내 답 없는 시즌의 코드는 결과 행에 0개.
+  - backend-dev(c6627a9): `read_diary`의 `page` CTE에 `Season.invite_code`. docstring에 "mine 조건이 걸린 page CTE에서만 읽는다".
+  - frontend-dev(454ae37): API 타입, `model.ts` `inviteCode`, `SeasonPage.svelte` `BackHead` `end` 링크, 모의 API.
+  - PM: CI 다이어리 목록에 `yard-link`(`ci.yml`, `ci-steps.test.ts`). `features.json` diary 단계 하나 더함, `passes: false`(QA 판정 전). AGENTS.md web 줄.
+- **결정**:
+  - 계약 ㉠(다이어리 응답에 `invite_code`)을 골랐다. ㉡(웹이 `GET /seasons`에서 찾기)은 버렸다. 이유: `JoinedSeasonItem`에 `id`가 없어 맞출 수 없다. 나만 보는 답만 있는 시즌은 `GET /seasons`에 없어 길이 사라진다. 페이지를 끝까지 읽어야 한다. 설계 메모 `progress/design-544-diary-to-madang.md`.
+  - 지운 시즌은 서버가 `null`을 준다. 웹은 `invite_code`만 보고 길을 그린다.
+  - 혼자 시즌에 방어용 `null`을 두지 않는다. 혼자 시즌 묶음을 받는 계정은 늘 주인이다(seasons 계약 `409 others_answered`).
+  - 등급: 동작 변경. 대표 결정 12-17 "다이어리에서 마당으로 가는 링크 추가해줘."를 승인으로 봤다. PR에 `acceptance-change` 라벨 필요(대표가 붙임).
+  - 남의 아지트 응답은 바꾸지 않았다.
+- **검증**:
+  - 서버: ruff·format·mypy·lint-imports 통과(`lint.txt`). alembic check·왕복 통과. pytest 전체 `-n 4` 10018 passed, 18 skipped. serial 18 passed. (출력: 세션 tmp `pytest-full-pm.txt`, `pytest-serial-pm.txt`)
+  - 웹: `npm run check` 오류 0, 단위 933 통과, lint 통과, `web/tests/acceptance/diary/` chromium-390 239 통과. 스크린샷 390·1280·지운 시즌·긴 이름 확인(레포에 커밋 안 함).
+- **남은 일**:
+  - 대표 답 대기(이슈 #544 needs-owner): Q11-544c(마당 ←), Q11-544a(남의 아지트에도 길), Q11-544b(지운 뒤 누름). 지금은 기본값(A·A·A)으로 만들었다. B로 정해지면 후속 작업.
+  - 로컬 DB 정리: `retro_544_td`, `retro_544_be`(+`_gw*`), `retro_544_explain`.
+- **막힌 것**: 없음.
+- **QA 1차(504fa58)**: 통과. 수동 뮤테이션 5개 중 4개 잡힘. preload hover 변형은 살아남았지만 동작이 같다(`/i/[code]`에 load가 없음). 권고 3개는 후속 이슈 #556(needs-triage).
+- **자리 변경(12-17 대표, 원문 "마당 보기를 \"12월 24일의 열려요\" 와 같은 줄의 맨 오른쪽에 배치")**: 1차 QA 뒤에 왔다. designer가 시안 3차 절을 고쳤다(옛 자리는 취소선). test-designer가 자리 테스트를 바꾸고 두 줄 이름 테스트를 더했다(74f5b73). frontend-dev가 링크를 꼬리표·공개일 줄 맨 오른쪽으로 옮겼다(9fd4319). diary 폴더 chromium-390 240 통과. features.json 단계 문장도 고쳤다.
+- **QA 2차(fd9610a, 자리 변경분)**: 통과. 뮤테이션 4개 중 3개 잡힘. `margin-left: auto`만 빼는 변형은 390 한 줄에서 동작이 같아 살아남았다. 권고 둘(줄바꿈 때 오른쪽 끝, 탭 순서 테스트)은 #556 댓글. features.json diary `passes: true`.
+- **PR #559**: 초안으로 열고 ready로 바꿔 CI가 모두 통과했다. 대표 답이 와서 다시 초안으로 돌렸다.
+- **2차: 대표 답(12-17, 원문)** Q11-544c "다이어리에서 연 마당이면 뒤로가기처럼 다이어리로 가야하는게 아닌가...??" → B. Q11-544a "둔다. 함께 한 시즌만 보이니까 마당도 갈 수 있는거지?" → B. Q11-544b "링크오류" → A.
+  - planner: flows 11 "마당 ← (12-17 #544)", "남의 아지트에서 마당으로 가는 길", 2절·14절 C-544c 풀림(6dcb17e). designer: `azit-room-1216.md` 8차(머리 아래 새 줄 맨 오른쪽, 3e1fb0d). content-writer: ← 이름 "다이어리 시즌으로", "{닉네임}의 아지트 시즌으로".
+  - test-designer(e6ff595): `diary/yard-back.e2e.ts` 13, `azit-visit/yard-link.e2e.ts` 23. PM이 CI 목록에 둘을 넣었다.
+  - frontend-dev(98d7814): `goto(..., { state: { yardFrom } })`로 연 곳을 기록한다. 마당 ←는 `history.go(-n)`으로 연 곳에 돌아간다(SvelteKit 내부 `historyIndex`를 읽는다. 못 읽으면 "시즌 목록으로"). 새로 고침 뒤에는 기록을 쓰지 않는다(가정 확인됨). 돌아오면 다이어리·남의 아지트가 다시 부른다. 남의 아지트는 화면 스냅숏(`return-snapshot.ts`, 한 번 쓰고 비움, 계정이 다르면 안 씀)으로 먼저 그려 스크롤 자리를 지킨다.
+  - 검사: check·lint 통과, vitest 940, e2e chromium-390(diary·azit-visit·azit-hanmadi·azit-tab·flow-02·flow-04·writer-inert) 778 통과·4 건너뜀.
+  - 알려진 한계: 마당 A → 다른 마당 B → 뒤로 A의 시트 기록에 서면 A의 ←가 "시즌 목록으로". 분기표 밖의 드문 경우.
+- **QA 3차(325d35c, 2차분): 반려.** 사유: 마당 안에서 "내 답 보기"·고치기를 열면 `keepState`의 shallow `goto`가 `afterNavigate`를 부르고, `page.state`에 `yardFrom`이 없어 `entry.ts`가 연 곳 기억을 지운다. 그 뒤 ←가 시즌 탭으로 간다(명세: 들어온 곳). 인수 테스트는 시트(`pushState`)만 열고 닫아 이 경로를 놓쳤다. 고칠 것: test-designer — 내 답 보기 열고 닫은 뒤 ← 테스트 둘(다이어리, 남의 아지트). frontend-dev — `afterNavigate`에서 shallow 건너뛰기, `entry.test.ts`에 shallow 경우. 권고(같이 함): 로그아웃 때 스냅숏·`entry` 비우기, `...page.state` 펼침의 `yardFrom`, 알려진 한계 문서화. 검사 명령은 모두 통과(e2e 1004).
+- **반려 고침**: test-designer가 내 답 읽기·고치기·넘겨보기 뒤 ← 테스트 9개를 더했다(bf3a740, HEAD에서 7개 실패 확인). frontend-dev(ee16079): `afterNavigate`의 `shallow`(SvelteKit 3.5.0 공개 타입 `NavigationBase.shallow`)를 `noteYardNavigation`에 넘겨 shallow면 기억을 바꾸지 않는다. `...page.state` 펼침은 모두 shallow라 기록 자리가 어긋나지 않는다. 로그아웃·로그인 때 `resetYardEntry`·`dropSnapshot`. 알려진 한계는 `frontend.md`에 적었다. vitest 941, e2e 960 통과. PM: features.json diary·azit-visit에 단계 한 줄씩(`passes: false`), AGENTS.md web 줄.
+- **QA 4차(662889d): 반려.** 3차 사유는 풀렸다(옛 코드에서 7 실패 재현, HEAD 통과, SvelteKit 런타임 `shallow` 확인, e2e 1013 통과). 새 사유: 같은 분기표 줄의 "관리". 시즌 주인이 연 마당 → "관리" → 관리 ←(`manage/+page.svelte:84` `goto(yard(code))`, 상태 없는 push) → 마당 ←가 "시즌 목록으로". `onclosed`(85줄 `replaceState`)도 같다. 고칠 것: test-designer — 주인 시즌 가짜를 넓혀 관리 왕복 뒤 ← 테스트(다이어리·남의 아지트). frontend-dev — 마당에서 앱 안 이동으로 연 관리면 `history.back()`으로 마당 기록에 돌아감(새 기록 금지), `onclosed`도. 후속(needs-triage): 로그아웃·로그인 비우기 단위 테스트(뮤테이션 살아남음), `clearSceneKeysOnLogout` 이름.
+- **4차 반려 고침**: test-designer가 남은 분기표 줄을 모두 덮었다(49331de, 12개: 관리 ←·브라우저 뒤로, 관리에서 닫기, 초대 시트, 연출 먼저, 이어 연 마당, 돌아온 아지트 화면 갱신. HEAD에서 관리 4개 실패 확인). 가짜 두 개를 넓혔다(주인 시즌, `revealSeen`). 뺀 줄: 다이어리 경로의 연출 먼저, 다이어리→마당→아지트→마당(같은 규칙을 아지트 경로로 덮음). frontend-dev(ff6c0a7): 관리 `afterNavigate`의 `from?.route.id === '/i/[code]'`이면 관리 ←·닫기 뒤를 `history.back()`, 아니면 지금처럼 `goto`. e2e 1023 통과, 1 실패 `azit-tab/logout.e2e.ts:62`(6번 중 1번, 기준선 비교 전).
+- **QA 5차(d64e5b4): 반려.** 4차 사유는 풀림(되돌리면 4 실패). 새 회귀(ff6c0a7): 관리의 `from`만으로 `history.back()`을 정해, 브라우저 뒤로로 뒤쪽 마당에서 관리에 돌아오면 `from`이 마당이 된다. 주소로 연 관리 → ← → 뒤로 → ← 에서 `about:blank`(사이트 떠남) 또는 `/diary`. 명세(flows 11 새로 고침 이유)가 피하라고 한 것. 고칠 것: frontend-dev — 마당이 관리를 열 때 기록 상태에 표시(`manageFromYard`, `SoloNote` 링크 포함), 관리는 `page.state`의 표시로 정한다. test-designer — 위 회귀 테스트. 권고: 닫기 뒤 `history.back()`이면 앞으로 가기에서 닫힌 시즌 관리가 다시 열림(planner 판단). 불안정 `azit-tab/logout.e2e.ts:62`는 main에서도 9/40 실패 — 이 브랜치와 무관, 후속.
+- **5차 반려 고침**: test-designer 회귀 테스트 둘(626b5a7, 앞 코드에서 about:blank·/diary로 실패 확인). frontend-dev(ea360c1): 마당 `openManage`·`SoloNote` 링크가 `goto(관리, { state: { manageFromYard: true } })`. 관리는 `page.state.manageFromYard`일 때만 `history.back()`, 아니면 goto. `from` 판단 지움. 닫기 뒤 앞으로 가기에서 닫힌 시즌 관리가 다시 열리는 것은 받음(PM 판단: 관리는 닫힌 시즌을 다룬다). e2e 1026 통과, 0 실패. 불안정 테스트는 #565.
+- **QA 6차(0e7ed45): 반려(테스트만).** 5차 사유 풀림(고침 앞 2 실패), `manageFromYard`가 새로 고침·다른 길에 남지 않음(SvelteKit 563·3593줄), e2e 1026 통과 0 실패. 사유: SoloNote 링크에서 표시를 빼도(M2) 707개 통과. 다이어리 → 혼자 시즌 마당 → 질문 시트 [함께한 사람] "시즌 관리 열기" → 관리 ← 뒤 마당 ←가 "시즌 목록으로"가 되는 것을 잡는 테스트가 없다. 고칠 것: test-designer — diary 가짜에 혼자 시즌 주인 마당(`GET /invites/{code}` 404, `visibility: "private"`)과 그 테스트. frontend-dev 할 일 없음. 후속 권고: SoloNote로 연 관리 ← 뒤 질문 시트가 다시 열린 채 보임(브라우저 뒤로와 같음, planner 판단).
+- **6차 반려 고침(12-18)**: test-designer가 혼자 시즌 [함께한 사람] "시즌 관리 열기" → 관리 ←·브라우저 뒤로 → 마당 ← 테스트 둘을 더했다. diary 가짜는 `solo`+`owned` 시드만 넓혔다(`GET /invites` 404, `visibility: "private"`). HEAD 통과. SoloNote 표시를 뺀 변형에서 관리 ← 테스트가 실패한다. diary/·flow-04/ 426 통과. 혼자 시즌에는 "시즌 닫기"가 없어(flows 10) 닫기 경우는 없다.
+- **QA 7차(7d1d34e): 통과.** SoloNote 표시를 뺀 변형에서 관리 ← 테스트 실패, `history.go` 자리를 어긋낸 변형에서 둘 다 실패. 가짜는 기존 시드 응답 그대로, 계약과 맞음. check·lint·vitest 941, e2e diary/·flow-02/·flow-04/·azit-visit/ 637 통과. features.json diary·azit-visit #544 단계 `passes: true`.
+- **남은 일**: 후속 #556(QA 권고 모음), #565(불안정 테스트). planner 판단: SoloNote로 연 관리에서 ← 뒤 질문 시트가 다시 열린 채 보임(#556에 적음).
+- **CI 첫 실행(12-18, run 50085715990): 실패.** `azit-visit/yard-link.e2e.ts:449`(보던 스크롤 자리로 돌아옴)이 chromium-360(3396px)·390(3040px)에서 188px 어긋남. 맥에서는 글꼴 지연·CPU 느림으로도 재현 안 됨. frontend-dev가 Playwright 리눅스 이미지(v1.65.2-noble)로 재현(기준선 8번 중 1번, 3040 → 3228, 그 뒤 그대로). 원인: 돌아온 화면이 `requestAnimationFrame` 두 번 뒤 `scrollTo`를 한 번만 불러, 그 뒤 높이 변화나 SvelteKit의 늦은 스크롤 복원을 되돌리지 못함. 고침(dec4cc5, bd17cc3, `azit/SeasonView.svelte`만): body `ResizeObserver`와 `window` `scroll` 사건마다 보던 자리로 다시 맞추고, wheel·touchstart·keydown·pointerdown이나 2초 뒤 그만둠. 리눅스·맥 모두 `yard-link.e2e.ts` `--repeat-each=20` 360·390 각 700/700(`fe6-linux-repeat-*.txt`, `fe6-repeat-*.txt`). 인수 테스트 바뀌지 않음. 앞서 만든 #565는 PM이 #557로 합침.
+- **QA 8차(767826a): 통과.** 원인 설명이 SvelteKit 3.5.0 `finish_navigation` → `restore_scroll`(onMount보다 늦음)과 맞음. 사람의 스크롤(휠·터치·PageDown·Space·End·Tab·1280 스크롤바 끌기)은 빼앗지 않음(chromium 390·360, webkit 390 측정). 입력 사건 없는 스크롤(`scrollBy`·`scrollIntoView`)은 2초 안에 되돌려짐. 정리(리스너 해제, 두 번 돌아옴, 처음 연 화면, 새로 고침) 이상 없음. check·lint·vitest 951, e2e 516 통과. 변형 셋(scroll 맞추기 빼기, 입력 중지 빼기, 2초 한도 빼기)이 살아남음 → 후속 #570(명세 한 줄, 테스트, 입력 없는 스크롤).
+- **CI 둘째(984d85f, main 두 번째 합침 뒤)**: Chromium e2e 네 판, 서버, web 통과. WebKit 390은 테스트 실패 없이 약 810/838에서 20분 제한으로 취소. #566(세션 C가 고침). 메인 PM에게 알림.
+- **main 셋째 합침(12-18, 3f77fa9, origin/main 4dd5b73: #566·#575·#576)**: 충돌 4파일. #576(#567 안 3)이 남의 아지트 시즌 안 화면에 "마당 보기"를 따로 넣어 겹쳤다. PM 판정(메인 PM 동의 12-18): 남의 아지트의 자리·모양·접근 이름은 #567 안 3(← 줄 오른쪽 끝, 고정, "마당 보기")을 따른다. 대표 12-18 원문 "안 3으로 진행. 마당보기 링크 남김."이 12-17 designer 자리보다 나중이기 때문이다. 마당 ←는 Q11-544c B이고, Q11-567a는 "PM 12-18: Q11-544c B로 닫음"이다. 다이어리는 #544 그대로다. planner가 흐름 11을, frontend-dev가 SeasonView·SeasonPage·frontend.md·return-snapshot(`season {title, revealAt}`)·messages를 풀었다. test-designer(933cd35)가 azit-visit/yard-link 자리·이름 테스트를 안 3에 맞췄다. 머리 아래 자리 테스트는 season-band가 덮어서 지웠고, 동작 단언은 그대로다. features.json azit-visit 문장도 고쳤다. 후속: #578(접근 이름 하나로, 문구·567 시안 정리), #579(kakao-delete 401 뒤 "/seasons", CI run 50231788961, 이 브랜치는 auth·routes·account에서 main과 차이 0, 로컬 280/280).
+- **QA 9차(933cd35): 통과.** 3자 대조에서 사라진 변경 없음. check·lint·vitest 1008. 바뀐 파일 4개 e2e는 103 통과, 부하로 4 실패했으나 다시 돌리면 12/12 통과. 스크롤 360·390 20/20. 넓은 폴더 실행은 메인 PM 지시(전체 e2e는 CI)로 멈췄다. 뮤테이션: yardLinkClick 빼기·keepForReturn 빼기는 잡혔고, 스냅숏 season 빼기는 살아남았다(후속, 띠 먼저 그리기 테스트).
+- **CI(b0b70d9, 12-18)**: 16개 모두 통과, MERGEABLE CLEAN. WebKit 390 14분 20초(워커 3개, #566). web e2e 4/4 19분 04초(#577 근거). kakao-delete:138 통과(#579는 그대로). 살아남은 뮤테이션 M3는 #570 댓글로 넘겼다.
+- **다음 시작점**: 대표 머지(이 PR은 ci.yml을 고친다). 머지 뒤 후속 #556·#570·#578·#579·#557.

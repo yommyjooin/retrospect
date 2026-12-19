@@ -14,7 +14,8 @@
 	import TabBar from '#lib/ui/TabBar.svelte';
 	import { APP_TABS } from '../../../app-tabs';
 
-	let ready = $state(false);
+	// 받아 둔 로그인이 있으면 처음부터 그린다(마당에서 돌아온 화면이 보던 스크롤 자리를 잃지 않게, #544)
+	let ready = $state(auth.status === 'in' && auth.nickname !== page.params.nickname);
 	let fromApp = false;
 	afterNavigate(({ from }) => (fromApp = from !== null));
 
