@@ -507,7 +507,7 @@
 		color: var(--tx-sub);
 	}
 	main {
-		padding: 14px var(--pad) 0;
+		padding: 10px var(--pad) 0;
 	}
 	.hn {
 		min-width: 0;
@@ -517,7 +517,7 @@
 	}
 	/* 공개 전 안내 한 줄(목록 맨 위) */
 	.note {
-		margin-bottom: 12px;
+		margin-bottom: 8px;
 		font: var(--t-meta);
 		color: var(--tx-meta);
 	}
