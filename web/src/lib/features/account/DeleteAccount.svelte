@@ -11,6 +11,7 @@
 -->
 <script lang="ts">
 	import { tick } from 'svelte';
+	import { bubbleEnabled } from '#lib/features/azit/index.js';
 	import { canAutoVerify, expiredLine, markSessionEnded, OTP_LENGTH, otpDigits, waitLength } from '#lib/features/auth/index.js';
 	import Field from '#lib/ui/Field.svelte';
 	import BackHead from '#lib/ui/BackHead.svelte';
@@ -53,9 +54,12 @@
 	let body = $state<HTMLElement>();
 	/** 카카오에서 돌아와 미리 보기에 보일 한 문장(돌아온 주소 처리가 정함) */
 	let kakaoLine = $state<'mismatch' | 'failed' | null>(null);
-	const goneItems = $derived(
-		preview?.loginMethod === 'kakao' ? [m.deleteKakaoLoginItem, ...m.gone.slice(1)] : [...m.gone]
-	);
+	const goneItems = $derived.by(() => {
+		const items: string[] = preview?.loginMethod === 'kakao' ? [m.deleteKakaoLoginItem, ...m.gone.slice(1)] : [...m.gone];
+		// "내가 남긴 답 모두" 줄(셋째) 바로 다음에 "아지트 말풍선"(#552). 숨김 판이면 줄이 없다
+		if (bubbleEnabled()) items.splice(3, 0, m.goneBubble);
+		return items;
+	});
 
 	let toast = $state<{ text: string; key: number } | null>(null);
 	function notice(text: string) {

@@ -34,7 +34,7 @@ async function setUp(page: Page): Promise<{ api: DiaryApi; acc: Accounts }> {
 	api.on('GET /me/azit', () =>
 		acc.who === null
 			? undefined
-			: { status: 200, body: { nickname: acc.who === 'A' ? '털실' : '솔방울', icon: null, keepsakes: [] } }
+			: { status: 200, body: { nickname: acc.who === 'A' ? '털실' : '솔방울', icon: null, keepsakes: [], bubbles: [] } }
 	);
 	return { api, acc };
 }

@@ -374,7 +374,7 @@ export async function addDeleteLayer(
       if (typeof azit !== "function") return azit;
       return {
         status: 200,
-        body: { nickname: "털실", icon: null, keepsakes: azit(yard) },
+        body: { nickname: "털실", icon: null, keepsakes: azit(yard), bubbles: [] },
       };
     }
     if (method === "GET" && path === "/me/diary") {

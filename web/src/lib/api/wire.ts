@@ -22,6 +22,8 @@ export type JointSeasonWire = S['JointSeason'];
 export type KeepsakeWire = S['Keepsake'];
 /** GET /me/azit(내 아지트): 받은 기념품과 곧 올 기념품 */
 export type MyAzitWire = S['MyAzit'];
+/** PUT /me/azit/bubbles 200(#552) */
+export type BubblesWire = S['Bubbles'];
 export type MyKeepsakeWire = S['MyKeepsake'];
 export type DiaryAnswerWire = S['DiaryAnswer'];
 /** PATCH /answers/{answer_id} 요청 본문 {"body"?, "is_private"?}(계약 answers #76 3덩어리, #181) */

@@ -6,7 +6,13 @@
   - 목록 없음(`keepsakes`가 비었다): 방 가운데 말풍선 한 줄 + 방 아래 버튼 둘(흰 바탕·검정 글씨). 목록 틀을 그리지 않는다.
   - 목록 있음: 방 아래 줄 목록. 곧 올 기념품은 그림을 흐리게 + 공개일 줄, 받은 기념품은 이름뿐. 방에는 받은 기념품만 놓는다.
   배치(#543): 머리·방(높이 고정 `--azit-room-h`)·목록 칸 머리·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다. 방 아래 자리는 상태가 달라도 같은 크기다.
-  곧 올 기념품 그림은 blur(4px)(`KeepsakeArt`). 방 안 주인 말풍선 자리(#552)는 비워 둔다.
+  곧 올 기념품 그림은 blur(4px)(`KeepsakeArt`).
+  말풍선 자리(#552, flows 11 "분기표: 내 아지트"): 사람 머리 위 한 자리(`SpeechBubble`). 받은 뒤에만 정한다(불러오는 중·실패는 비운다).
+  - 닉네임 있음 + 내 말풍선 있음: 내 말풍선(연필 배지, 눌러 쓰기 시트). 목록이 여럿이면 4초마다 끝없이 돈다.
+  - 닉네임 있음 + 목록 빔: 안내 말풍선(누르면 쓰기 시트). 기념품 목록 없음이면 ① 기념품 안내 → ② 쓰기 안내가 차례로 돈다(대표 12-19, 움직임 줄이기면 ①에서 멈춘다). 기념품이 있으면 쓰기 안내만.
+  - 닉네임 짓기 전: 기념품 목록 없음일 때만 기념품 안내 하나(단추 아님, 돌지 않는다). 기념품이 있으면 아무것도 없다.
+  - 숨김 판(`bubbleEnabled()` false): 말풍선·안내·시트가 없다. 기념품 목록 없음이면 기념품 안내 하나(옛 모양 그대로).
+  쓰기 시트가 열린 동안 돌기를 멈추고 닫으면 첫 글부터. 저장하면 서버가 돌려준 목록으로 그린다(다시 부르지 않는다).
   기념품 셈은 서버가 한다(계약 azits.md `GET /me/azit`). 화면은 서버가 준 순서 그대로 그리고 `state`로 나눌 뿐 세지 않는다. 누르는 곳이 없다(12/25).
 -->
 <script lang="ts">
@@ -14,13 +20,16 @@
 	import type { MyAzitWire } from '#lib/api/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import Toast from '#lib/ui/Toast.svelte';
 	import { loadMyAzit } from './api';
+	import { bubbleEnabled } from './bubble-flag';
+	import BubbleSheet from './BubbleSheet.svelte';
+	import SpeechBubble from './SpeechBubble.svelte';
 	import { keepsakeName } from './keepsake';
 	import { messages } from './messages';
 	import KeepsakeArt from './KeepsakeArt.svelte';
 	import ListArea from './ListArea.svelte';
 	import Room from './Room.svelte';
-	import { avatarFootPoint } from './room-art';
 
 	/** `topSignal`: 값이 바뀌면 목록 영역을 맨 위로(같은 탭을 다시 눌렀을 때, 방은 그대로) */
 	let {
@@ -40,6 +49,7 @@
 	async function load() {
 		const mine = (token += 1);
 		view = { kind: 'loading' };
+		savedList = null;
 		const res = await loadMyAzit();
 		if (mine !== token) return;
 		if (res.kind === 'login') onunauthorized();
@@ -67,8 +77,34 @@
 	const empty = $derived(view.kind === 'ready' && items.length === 0);
 	const icon = $derived(view.kind === 'ready' ? view.azit.icon : null);
 
-	/** 말풍선 꼬리: 방 그림 배율에 맞춘 아이콘 가로 자리(Room의 아이콘과 같은 식) */
-	const foot = avatarFootPoint();
+	// --- 말풍선(#552) ---
+	/** 판: 보통 판이면 말풍선·안내·시트가 있다. 숨김 판이면 없다 */
+	const bubblesOn = bubbleEnabled();
+	/** 저장 응답의 목록(서버가 정리한 값). 방을 다시 부르면 지운다 */
+	let savedList = $state<string[] | null>(null);
+	const named = $derived(view.kind === 'ready' && view.azit.nickname !== null);
+	const bubbles = $derived(savedList ?? (view.kind === 'ready' ? view.azit.bubbles : []));
+	let sheetOpen = $state(false);
+	let toast = $state<string | null>(null);
+	let toastKey = $state(0);
+
+	type Spot = { texts: string[]; tone: 'paper' | 'guide'; label?: string; badge?: boolean; press: boolean } | null;
+	const spot = $derived.by((): Spot => {
+		if (view.kind !== 'ready') return null;
+		const keepsakeGuide = { texts: [messages.bubble], tone: 'guide' as const, press: false };
+		if (!bubblesOn || !named) return empty ? keepsakeGuide : null;
+		const first = bubbles[0];
+		if (first !== undefined) return { texts: bubbles, tone: 'paper', label: messages.bubbleEditLabel(first), badge: true, press: true };
+		const texts = empty ? [messages.bubble, messages.writeGuide] : [messages.writeGuide];
+		return { texts, tone: 'guide', label: messages.bubbleSheetTitle, press: true };
+	});
+
+	function saved(list: string[]) {
+		savedList = list;
+		sheetOpen = false;
+		toast = list.length > 0 ? messages.bubbleSaved : messages.bubbleCleared;
+		toastKey += 1;
+	}
 </script>
 
 <main class="screen surface-theme">
@@ -80,14 +116,35 @@
 		fixed
 		iconLabel={messages.myIcon}
 	>
-		{#if empty}
-			<div class="speech">
-				<!-- 꼬리: 방석 위 내 사람 아이콘을 가리킨다(아이콘이 없으면 꼬리도 없다) -->
-				{#if icon}<i class="tail" style:left="calc(50cqw + {foot.x - 195} * max(100cqw / 390, 100cqh / 400))" aria-hidden="true"></i>{/if}
-				<p class="bubble">{messages.bubble}</p>
-			</div>
+		{#if spot}
+			<SpeechBubble
+				texts={spot.texts}
+				tone={spot.tone}
+				icon={icon !== null}
+				label={spot.label}
+				badge={spot.badge}
+				paused={sheetOpen}
+				onpress={spot.press ? () => (sheetOpen = true) : undefined}
+			/>
 		{/if}
 	</Room>
+
+	{#if sheetOpen}
+		<BubbleSheet
+			initial={bubbles}
+			onclose={() => (sheetOpen = false)}
+			onsaved={saved}
+			onnickname={() => {
+				sheetOpen = false;
+				void load();
+			}}
+			onunauthorized={() => {
+				sheetOpen = false;
+				onunauthorized();
+			}}
+		/>
+	{/if}
+	<Toast text={toast} key={toastKey} onhide={() => (toast = null)} />
 
 	{#if view.kind === 'ready' && !empty}
 		<ListArea {topSignal} title={messages.keepsakesLabel}>
@@ -132,41 +189,6 @@
 		background: var(--bg);
 		color: var(--on-bg);
 		--tx: var(--on-bg);
-	}
-	/* 방 가운데 말풍선: 방 그림 위, 가로 가운데. 아이콘 위쪽에서 한 줄로 */
-	.speech {
-		position: absolute;
-		left: 0;
-		right: 0;
-		top: 4%;
-		display: flex;
-		justify-content: center;
-		padding: 0 12px;
-	}
-	.bubble {
-		position: relative;
-		z-index: 1;
-		width: max-content;
-		max-width: 100%;
-		padding: 10px 14px;
-		border: 2px solid var(--ink);
-		border-radius: 14px;
-		background: var(--paper);
-		color: var(--ink);
-		font: var(--t-body-strong);
-		text-align: center;
-		box-shadow: 0 3px 0 var(--ink);
-	}
-	.tail {
-		position: absolute;
-		bottom: -7px;
-		width: 14px;
-		height: 14px;
-		margin-left: -7px;
-		background: var(--paper);
-		border-right: 2px solid var(--ink);
-		border-bottom: 2px solid var(--ink);
-		transform: rotate(45deg);
 	}
 	/* 목록 없음·불러오는 중·실패: 방 아래 남는 자리(목록 영역과 같은 자리) */
 	.under {

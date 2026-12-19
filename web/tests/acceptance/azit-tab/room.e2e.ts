@@ -312,7 +312,16 @@ test.describe('received (받은 것 있음)', () => {
 		ON();
 		await openAzit(page, { keepsakes: [upcoming(XMAS), received(2025), received(2024)] });
 		await expect(keepsakeItems(page)).toHaveCount(3);
-		expect(await controlsOutsideTabs(page)).toEqual([]);
+		// #552(flows 11 "아지트 말풍선" 분기표: 곧 올 것만·받은 것 있음 × 닉네임 있음 × 말풍선 목록 빔 → 쓰기 안내만):
+		// 안내 말풍선 단추("말풍선 쓰기") 하나만 예외다. 숨김 판이면 그 단추도 없어 누를 곳이 하나도 없다
+		const guide = page.getByRole('button', { name: '말풍선 쓰기', exact: true });
+		expect(await guide.count(), '안내 말풍선 단추는 많아야 하나').toBeLessThanOrEqual(1);
+		const guideNames =
+			(await guide.count()) === 1
+				? [(await guide.innerText()).trim(), ((await guide.getAttribute('aria-label')) ?? '').trim()]
+				: [];
+		const others = (await controlsOutsideTabs(page)).filter((n) => !guideNames.includes(n));
+		expect(others).toEqual([]);
 		const text = await page.evaluate(() => document.body.innerText);
 		expect(text).not.toMatch(/꾸미기|한마디|참여 중|하늘/);
 	});
