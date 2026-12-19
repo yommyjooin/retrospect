@@ -289,10 +289,12 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 			['serial', '직렬']
 		]);
 		expect(st).toMatch(
-			/^ {12}uv run pytest -n 2 -m "not serial" --splits 5 --group "\$GROUP" --splitting-algorithm least_duration --cov=app --cov-report=$/m
+			/^ {12}uv run pytest -n 2 -m "not serial" --splits 5 --group "\$GROUP" --splitting-algorithm least_duration --cov=app --cov-report= --durations=30$/m
 		);
 		expect(st).toMatch(/^ {12}uv run pytest -m serial --cov=app --cov-report=$/m);
 		expect(st).toMatch(/^ {6}fail-fast: false$/m);
+		// timeout-minutes만 올려 느린 샤드를 감추지 않는다(#589 금지)
+		expect(st).toMatch(/^ {4}timeout-minutes: 20$/m);
 	});
 
 	it('WebKit 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#595)', () => {
