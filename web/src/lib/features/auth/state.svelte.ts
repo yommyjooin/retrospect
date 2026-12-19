@@ -45,6 +45,15 @@ export const auth = new AuthState();
 let epoch = 0;
 export const sessionEpoch = (): number => epoch;
 
+/**
+ * 상태 세대(#583, web-client-auth.md 2-2 "늦은 세션 확인"): 로그아웃·로그인·새 세션 확인이 시작될 때 오른다.
+ * 세션 확인과 프로필 읽기는 보낼 때의 값을 기억했다가, 응답이 올 때 값이 다르면 상태를 바꾸지 않는다.
+ * `sessionEpoch()`와 다른 값이다.
+ */
+let stateGen = 0;
+/** 로그아웃으로만 오르는 세대. 밀린 로그인이 "로그아웃 때문"인지 "새 확인 때문"인지 가른다(계약 6) */
+let logoutGen = 0;
+
 function setOut(): void {
 	auth.status = 'out';
 	auth.userId = null;
@@ -62,10 +71,12 @@ function setUser(user: AuthUserWire): void {
 	auth.maskedPhone = user.login_method === 'phone' ? user.phone : null;
 }
 
-async function readProfile(signal?: AbortSignal): Promise<void> {
+/** 응답을 상태에 적용했으면 true. 늦은 응답(보낸 뒤 세대가 바뀜)과 취소된 조회는 false */
+async function readProfile(signal?: AbortSignal): Promise<boolean> {
+	const sent = stateGen;
 	const api = await startSession();
 	const res = await send<MyProfileWire>(api, 'GET', '/me/profile', { signal });
-	if (signal?.aborted) return;
+	if (signal?.aborted || sent !== stateGen) return false;
 	if (res.ok) {
 		// 닉네임과 아이콘은 함께 있거나 함께 없다. 하나만 오면 짓기 전으로 본다
 		const both = res.data.nickname !== null && res.data.icon !== null;
@@ -79,6 +90,7 @@ async function readProfile(signal?: AbortSignal): Promise<void> {
 		auth.iconChangeable = null;
 		auth.nicknameChangeable = null;
 	}
+	return true;
 }
 
 /** 닉네임·아이콘을 서버에서 다시 읽는다. 취소된 조회는 메모리 상태에 반영하지 않는다. */
@@ -93,8 +105,11 @@ export async function refreshProfile(signal?: AbortSignal): Promise<void> {
 let checking: Promise<void> | null = null;
 
 async function check(): Promise<void> {
+	const sent = ++stateGen;
 	const api = await startSession();
 	const res = await send<CurrentUserWire>(api, 'GET', '/auth/me');
+	// 보낸 뒤 로그아웃·로그인·새 확인이 있었다: 이 응답은 늦은 것이다
+	if (sent !== stateGen) return;
 	if (!res.ok) {
 		// 401: 로그인 전. 끊김: 로그인 전으로 보고, 걸 때 다시 묻는다(서버가 401로 바로잡는다).
 		setOut();
@@ -103,7 +118,7 @@ async function check(): Promise<void> {
 	const before = auth.userId;
 	if (before !== res.data.user.id) epoch += 1;
 	setUser(res.data.user);
-	await readProfile();
+	if (!(await readProfile())) return;
 	if (auth.userId !== null) auth.status = 'in';
 	if (before !== auth.userId && auth.userId !== null) emitLogin(auth.userId);
 }
@@ -124,13 +139,29 @@ export function recheckSession(): Promise<void> {
 export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	const userId = user.id;
 	epoch += 1;
+	stateGen += 1;
 	setUser(user);
 	auth.nickname = null;
 	auth.icon = null;
 	auth.iconChangeable = null;
 	auth.nicknameChangeable = null;
 	checking = Promise.resolve();
-	await readProfile();
+	const loggedOutAt = logoutGen;
+	if (!(await readProfile())) {
+		// 로그아웃 때문에 버려졌다: 상태를 바꾸지 않고 끝난다
+		if (loggedOutAt !== logoutGen) return;
+		// 새 세션 확인 때문에 버려졌다(계약 6): 그 확인을 기다린 뒤 끝난다. 확인이 또 밀리면 새 확인을 기다린다
+		let waited: Promise<void>;
+		do {
+			waited = checking ?? Promise.resolve();
+			await waited;
+		} while (waited !== checking && loggedOutAt === logoutGen);
+		if (loggedOutAt !== logoutGen || auth.status !== 'in' || auth.userId === null) return;
+		// 같은 계정이면 확인은 알림을 보내지 않는다: 이 로그인이 한 번 보낸다. 다른 계정이면 확인이 이미 보냈다
+		if (auth.userId === userId) emitLogin(userId);
+		(await getPlatform()).session.notify('login');
+		return;
+	}
 	if (auth.userId === null) return;
 	auth.status = 'in';
 	emitLogin(userId);
@@ -139,6 +170,8 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
 export function markLoggedOut(): void {
+	stateGen += 1;
+	logoutGen += 1;
 	setOut();
 	checking = Promise.resolve();
 }

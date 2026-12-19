@@ -23,9 +23,6 @@ export const messages = {
 	deletedQuestion: '시즌에서 지워진 질문',
 	/** 표시(정함 12-04) */
 	privateTag: '나만 보는 답',
-	readMore: '더 읽기',
-	/** 긴 답을 펼친 뒤(책장 보강 6) */
-	readFold: '접기',
 	/** ⋯ 버튼 이름 */
 	actions: '이 답에 할 수 있는 것',
 	/**
@@ -35,6 +32,9 @@ export const messages = {
 	 */
 	revealPlanned: (day: string) => `${day}에 열려요`,
 	revealDone: (day: string) => `${day}에 열렸어요`,
+	/** 공개 전 시즌 목록 맨 위 안내 한 줄(임시, content-writer 몫. 혼자 시즌은 "함께"가 맞지 않는다) */
+	beforeNote: (day: string) => `${day}에 함께 열려요. 그 전에는 이 답을 나만 봐요.`,
+	beforeNoteSolo: (day: string) => `${day}에 열려요. 그 전에는 이 답을 나만 봐요.`,
 	/** 시즌 안 화면 머리 ←의 읽는 이름(정해지지 않음, 임시) */
 	backToList: '시즌 목록으로',
 	/** 주소의 시즌이 내 다이어리에 없을 때 시즌 목록 화면에 띄우는 토스트(임시, content-writer 확인 전) */

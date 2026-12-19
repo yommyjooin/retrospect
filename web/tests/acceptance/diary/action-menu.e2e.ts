@@ -291,9 +291,22 @@ test.describe("closing the menu", () => {
   }) => {
     const api = await openDiary(page, { seasons: [tenAnswers()] });
     await openActions(page, QS[0] ?? "");
-    const a = await box(diaryAnswer(page, QS[2] ?? ""));
-    await page.mouse.click(a.x + 12, a.y + a.height / 2);
+    // #568: 목록 카드가 높아져(4줄 흐림 + 아래 띠) n번째 카드의 가운데가 화면 밖일 수 있다.
+    // 누르는 점은 화면 안, 메뉴 밖, 아래 탭 위(위 줄 테스트가 따로 본다)에 고른다. 화면 왼쪽 끝 12px, 메뉴 아래(자리가 없으면 위) 40px
+    const m = await stableBox(page, actionMenu(page));
+    const vh = page.viewportSize()?.height ?? 0;
+    const tabTop = (await box(tabItem(page, "시즌"))).y;
+    const below = m.y + m.height + 40;
+    const y = below < Math.min(vh, tabTop) - 8 ? below : m.y - 40;
+    const x = 12;
+    expect(y, "누르는 점이 화면 안").toBeGreaterThan(0);
+    expect(y, "누르는 점이 아래 탭 위").toBeLessThan(Math.min(vh, tabTop));
+    expect(x, "누르는 점이 메뉴 밖").toBeLessThan(m.x);
+    await page.mouse.click(x, y);
     await expect(actionMenu(page)).toHaveCount(0);
+    // 닫을 때 그 자리의 동작(카드를 눌러 한 장 화면 열기 등)은 하지 않는다(M-4)
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("dialog").filter({ visible: true })).toHaveCount(0);
     expect(patchOrDelete(api)).toEqual([]);
   });
 
