@@ -237,7 +237,10 @@ function jobIf(name: string): string | undefined {
  */
 function expectAggregateIf(status: string, shards: string): void {
 	const shardIf = jobIf(shards);
-	expect(shardIf, `${shards}의 if 줄이 없다`).toMatch(/^\$\{\{ !cancelled\(\) && /);
+	// 샤드 job의 if도 통째로 고정한다. 둘을 함께 바꾸면(예: e2e == 'false') web을 바꾼 PR에서 e2e가 돌지 않고 필수 검사가 건너뜀=통과가 된다.
+	expect(shardIf).toBe(
+		"${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}"
+	);
 	expect(jobIf(status)).toBe(shardIf?.replace('!cancelled()', 'always()'));
 }
 
