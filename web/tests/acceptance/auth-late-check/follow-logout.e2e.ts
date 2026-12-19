@@ -38,7 +38,11 @@ async function twoTabsWithCheckingA(context: BrowserContext, where: string, key:
 	const a = await context.newPage();
 	const tracker = trackApi(a);
 	const held = holdNext(api, key, { page: a });
-	await a.goto(where.replace('{seasonId}', api.season.id));
+	await a.goto(
+		where
+			.replace('{seasonId}', api.season.id)
+			.replace('{code}', api.season.invite_code)
+	);
 	expect((await held.arrived).status).toBe(200);
 	return { api, a, b, tracker, held };
 }
@@ -96,6 +100,26 @@ test.describe('login-required screens follow logout without waiting for the chec
 		context
 	}) => {
 		const { a, b, tracker, held } = await twoTabsWithCheckingA(context, '/diary/{seasonId}', 'GET /auth/me');
+		await logoutFromMore(b);
+		await expectFirstAddressBeforeAndAfterRelease(a, held, 'GET /auth/me', tracker);
+	});
+
+	test('checking_season_manage_goes_to_web_first_address_on_other_tab_logout_before_check_ends', async ({
+		context
+	}) => {
+		const { a, b, tracker, held } = await twoTabsWithCheckingA(context, '/i/{code}/manage', 'GET /auth/me');
+		await logoutFromMore(b);
+		await expectFirstAddressBeforeAndAfterRelease(a, held, 'GET /auth/me', tracker);
+	});
+
+	test('checking_other_azit_goes_to_web_first_address_on_other_tab_logout_before_check_ends', async ({
+		context
+	}) => {
+		const { a, b, tracker, held } = await twoTabsWithCheckingA(
+			context,
+			`/azit/${encodeURIComponent('다른이')}`,
+			'GET /auth/me'
+		);
 		await logoutFromMore(b);
 		await expectFirstAddressBeforeAndAfterRelease(a, held, 'GET /auth/me', tracker);
 	});

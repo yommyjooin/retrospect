@@ -286,6 +286,22 @@ describe('세션 확인·다시 읽기의 401은 로그아웃과 같다(계약 8
 		expectOut();
 	});
 
+	it('late_refresh_200_sent_after_a_check_started_does_not_fill_nickname_once_that_check_gets_401', async () => {
+		// QA M3b: 확인 시작 → 다시 읽기 보냄 → 확인의 GET /auth/me 401 → 늦은 다시 읽기 200
+		await loggedIn();
+		const check = s.recheckSession();
+		await until(() => count('/auth/me') === 1);
+		const refresh = s.refreshProfile();
+		await until(() => count('/me/profile') === 1);
+		await respond('/auth/me', r401);
+		await check;
+		expectOut();
+		await respond('/me/profile', profile200('귤껍질', OTHER_ICON));
+		await refresh;
+		await flush();
+		expectOut();
+	});
+
 	it('discarded_refresh_401_after_logout_and_new_login_changes_nothing', async () => {
 		await loggedIn();
 		const refresh = s.refreshProfile();
@@ -317,5 +333,55 @@ describe('세션 확인·다시 읽기의 401은 로그아웃과 같다(계약 8
 		await flush();
 		expect(s.auth.status).toBe('in');
 		expect(s.auth.nickname).toBe('솔방울');
+	});
+});
+
+describe('닉네임·얼굴을 바꾼 응답은 보낸 때의 세대를 본다(계약 9·10)', () => {
+	/** u1로 로그인해 보낼 때의 세대를 잡고, 로그아웃 뒤 u2("다른이", 변경권 둘 다 false)로 로그인한다 */
+	async function sentThenOtherAccount(): Promise<number> {
+		await loggedIn();
+		const at = s.authGeneration();
+		s.markLoggedOut();
+		autoRespond('/me/profile', {
+			ok: true,
+			status: 200,
+			data: { nickname: '다른이', icon: OTHER_ICON, nickname_changeable: false, icon_changeable: false }
+		});
+		await s.markLoggedIn(user('u2'));
+		auto.delete('/me/profile');
+		expect(s.auth.nickname).toBe('다른이');
+		return at;
+	}
+
+	it('put_nickname_result_sent_before_logout_and_other_login_does_not_change_nickname', async () => {
+		const at = await sentThenOtherAccount();
+		s.markNickname('새이름', true, at);
+		expect(s.auth.nickname).toBe('다른이');
+		expect(s.auth.nicknameChangeable).toBe(false);
+	});
+
+	it('put_icon_result_sent_before_logout_and_other_login_does_not_change_icon', async () => {
+		const at = await sentThenOtherAccount();
+		s.markIcon(ICON, true, at);
+		expect(s.auth.icon).toEqual(OTHER_ICON);
+		expect(s.auth.iconChangeable).toBe(false);
+	});
+
+	it('post_profile_result_sent_before_logout_and_other_login_does_not_change_nickname_or_icon', async () => {
+		const at = await sentThenOtherAccount();
+		s.markProfile('첫이름', ICON, at);
+		expect(s.auth.nickname).toBe('다른이');
+		expect(s.auth.icon).toEqual(OTHER_ICON);
+	});
+
+	it('put_nickname_and_icon_results_with_the_current_generation_are_applied', async () => {
+		await loggedIn();
+		const at = s.authGeneration();
+		s.markNickname('새이름', false, at);
+		s.markIcon(OTHER_ICON, false, at);
+		expect(s.auth.nickname).toBe('새이름');
+		expect(s.auth.nicknameChangeable).toBe(false);
+		expect(s.auth.icon).toEqual(OTHER_ICON);
+		expect(s.auth.iconChangeable).toBe(false);
 	});
 });

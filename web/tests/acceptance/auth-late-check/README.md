@@ -1,4 +1,4 @@
-> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #583, 후속 #598 #599 #600), 2026-12-19. 고침: 계약 6(7f2d63d)·QA R2·R4, QA P3, 2026-12-19. 상태: 계약 1–6 구현됨(c3cc5f5). c3cc5f5에서 이 폴더 e2e 520/520(`--repeat-each=20`, QA 2차)과 모듈 시험 `late-check.test.ts` 모두 통과. 계약 7–11(#598 #599 #600)은 구현 전이다. 그 시험은 아래 "계약 7–11" 절.
+> 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #583, 후속 #598 #599 #600), 2026-12-19. 고침: 계약 6(7f2d63d)·QA R2·R4, QA P3, 2026-12-19. 상태: 계약 1–6 구현됨(c3cc5f5). c3cc5f5에서 이 폴더 e2e 520/520(`--repeat-each=20`, QA 2차)과 모듈 시험 `late-check.test.ts` 모두 통과. 계약 7–11(#598 #599 #600)은 ff23f7a에서 구현됐다. 그 시험과 ff23f7a 결과(e2e 74개 중 72 통과, 모듈은 `late-profile-response.test.ts` 둘 실패)는 아래 "계약 7–11" 절. 2026-12-20 QA 1차 공백을 메움.
 
 # 인수 테스트: 늦은 세션 확인(#583)
 
@@ -68,31 +68,43 @@
 
 명세: `web-client-auth.md` 2-2 "늦은 세션 확인" 7–11(9814fbf, 11의 화면 목록 f8918e6, 11의 대상은 다른 탭 알림만 ca9a339, 9의 "새 확인만" f6953e4), `flows/01-entry.md` 12절 새 두 줄(2462a9f). 지금 코드는 9814fbf(계약 7–11 구현 전). chromium-390·360.
 
-| 파일 | 시험 | 계약 | 지금 코드 |
-|---|---|---|---|
-| `follow-logout.e2e.ts` | `checking_{seasons,more,diary,seasons_new,azit}_{auth_me,profile}_held_goes_to_web_first_address_on_other_tab_logout_before_check_ends`(10개, 시트·토스트 없음도 봄) | 11 | **실패**(붙잡은 동안 그 화면에 머묾) |
-| | `checking_diary_season_page_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | **실패** |
-| | `checking_more_profile_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | **실패** |
-| | `checking_seasons_goes_to_web_first_address_on_other_tab_account_delete_before_check_ends` | 11 | **실패** |
-| | `loaded_diary_goes_to_web_first_address_on_other_tab_logout` | 11 | **실패**(`/diary`에 머묾) |
-| | `loaded_season_create_goes_to_web_first_address_without_login_sheet_on_other_tab_logout` | 11(Q1-598a A) | **실패**(`/seasons/new`에 머묾) |
-| | `loaded_azit_tab_goes_to_web_first_address_on_other_tab_logout` | 11 | 통과(회귀 몫. 가짜 서버에 아지트 끝점이 없어 기념품 실패 줄인 채로 본다) |
-| | `invite_yard_stays_on_its_address_on_other_tab_logout` | 11 끝 문장(대상 아님) | 통과(회귀 몫) |
-| | `writing_in_invite_yard_stays_on_the_yard_address_on_other_tab_logout` | 11 끝 문장 | 통과(회귀 몫) |
-| `login-wait-timeout.e2e.ts` | `sheet_login_overtaken_by_a_check_that_does_not_end_in_20s_shows_the_server_line_and_stays` | 7, flows 12절 | **실패**(20초 뒤에도 문구 없음) |
-| `profile-response.e2e.ts` | `late_put_nickname_200_from_previous_account_does_not_reach_the_next_account` | 9, 10 | 통과(아래) |
-| | `late_post_profile_201_from_previous_account_does_not_reach_the_next_account` | 9, 10 | **실패**(더보기에 앞 계정의 "첫이름") |
-| `late-check-followups.test.ts`(모듈) | `login_waiting_for_a_new_check_fails_after_20s_without_login_alerts` | 7 | **실패** |
-| | `check_finishing_after_the_failed_login_still_applies_200_as_logged_in` | 7, 5 | **실패** |
-| | `being_overtaken_again_does_not_restart_the_20s` | 7 | **실패** |
-| | `time_before_the_overtake_does_not_count_toward_the_20s` | 7 | 통과 |
-| | `check_finishing_within_20s_still_ends_the_login_as_success` | 7, 6 | 통과 |
-| | `late_refresh_200_sent_before_a_refresh_401_does_not_fill_nickname` | 8 | **실패** |
-| | `late_login_profile_200_sent_before_a_refresh_401_does_not_set_in` | 8 | **실패** |
-| | `late_check_profile_200_sent_before_a_refresh_401_does_not_set_in` | 8 | **실패** |
-| | `late_refresh_200_sent_before_a_check_profile_401_does_not_fill_nickname` | 8 | 통과 |
-| | `discarded_refresh_401_after_logout_and_new_login_changes_nothing` | 8 | 통과 |
-| | `discarded_check_401_after_a_newer_check_succeeded_changes_nothing` | 8 | 통과 |
+| 파일 | 시험 | 계약 | 구현 전(9814fbf) | ff23f7a |
+|---|---|---|---|---|
+| `follow-logout.e2e.ts` | `checking_{seasons,more,diary,seasons_new,azit}_{auth_me,profile}_held_goes_to_web_first_address_on_other_tab_logout_before_check_ends`(10개, 시트·토스트 없음도 봄) | 11 | **실패**(붙잡은 동안 그 화면에 머묾) | 통과 |
+| | `checking_diary_season_page_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | **실패** | 통과 |
+| | `checking_more_profile_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | **실패** | 통과 |
+| | `checking_seasons_goes_to_web_first_address_on_other_tab_account_delete_before_check_ends` | 11 | **실패** | 통과 |
+| | `loaded_diary_goes_to_web_first_address_on_other_tab_logout` | 11 | **실패**(`/diary`에 머묾) | 통과 |
+| | `loaded_season_create_goes_to_web_first_address_without_login_sheet_on_other_tab_logout` | 11(Q1-598a A) | **실패**(`/seasons/new`에 머묾) | 통과 |
+| | `loaded_azit_tab_goes_to_web_first_address_on_other_tab_logout` | 11 | 통과(회귀 몫. 가짜 서버에 아지트 끝점이 없어 기념품 실패 줄인 채로 본다) | 통과 |
+| | `invite_yard_stays_on_its_address_on_other_tab_logout` | 11 끝 문장(대상 아님) | 통과(회귀 몫) | 통과 |
+| | `writing_in_invite_yard_stays_on_the_yard_address_on_other_tab_logout` | 11 끝 문장 | 통과(회귀 몫) | 통과 |
+| `login-wait-timeout.e2e.ts` | `sheet_login_overtaken_by_a_check_that_does_not_end_in_20s_shows_the_server_line_and_stays` | 7, flows 12절 | **실패**(20초 뒤에도 문구 없음) | 통과 |
+| `profile-response.e2e.ts` | `late_put_nickname_200_from_previous_account_does_not_reach_the_next_account` | 9, 10 | 통과(아래) | 통과 |
+| | `late_post_profile_201_from_previous_account_does_not_reach_the_next_account` | 9, 10 | **실패**(더보기에 앞 계정의 "첫이름") | 통과 |
+| `late-check-followups.test.ts`(모듈) | `login_waiting_for_a_new_check_fails_after_20s_without_login_alerts` | 7 | **실패** | 통과 |
+| | `check_finishing_after_the_failed_login_still_applies_200_as_logged_in` | 7, 5 | **실패** | 통과 |
+| | `being_overtaken_again_does_not_restart_the_20s` | 7 | **실패** | 통과 |
+| | `time_before_the_overtake_does_not_count_toward_the_20s` | 7 | 통과 | 통과 |
+| | `check_finishing_within_20s_still_ends_the_login_as_success` | 7, 6 | 통과 | 통과 |
+| | `late_refresh_200_sent_before_a_refresh_401_does_not_fill_nickname` | 8 | **실패** | 통과 |
+| | `late_login_profile_200_sent_before_a_refresh_401_does_not_set_in` | 8 | **실패** | 통과 |
+| | `late_check_profile_200_sent_before_a_refresh_401_does_not_set_in` | 8 | **실패** | 통과 |
+| | `late_refresh_200_sent_before_a_check_profile_401_does_not_fill_nickname` | 8 | 통과 | 통과 |
+| | `discarded_refresh_401_after_logout_and_new_login_changes_nothing` | 8 | 통과 | 통과 |
+| | `discarded_check_401_after_a_newer_check_succeeded_changes_nothing` | 8 | 통과 | 통과 |
+| `follow-logout.e2e.ts`(QA 1차 뒤) | `checking_season_manage_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | — | **실패**(놓기 전 `/`, 확인 응답을 놓은 뒤 `/i/{코드}`로 감) |
+| | `checking_other_azit_goes_to_web_first_address_on_other_tab_logout_before_check_ends` | 11 | — | 통과 |
+| `create-401.e2e.ts` | `season_create_request_401_opens_the_login_sheet_for_create` | 11 아님(#561, flows 01-entry 1-C) | — | 통과(회귀 몫) |
+| `late-check-followups.test.ts`(모듈) | `late_refresh_200_sent_after_a_check_started_does_not_fill_nickname_once_that_check_gets_401` | 8 | — | 통과 |
+| | `put_nickname_result_sent_before_logout_and_other_login_does_not_change_nickname` | 9 | — | 통과 |
+| | `put_icon_result_sent_before_logout_and_other_login_does_not_change_icon` | 9 | — | 통과 |
+| | `post_profile_result_sent_before_logout_and_other_login_does_not_change_nickname_or_icon` | 9 | — | 통과 |
+| | `put_nickname_and_icon_results_with_the_current_generation_are_applied` | 9 | — | 통과 |
+| `src/lib/features/account/late-profile-response.test.ts`(모듈) | `late_edit_profile_read_from_previous_account_does_not_reach_the_next_account` | 10(QA R1) | — | **실패**(앞 계정의 "솔방울"이 들어감) |
+| | `late_edit_profile_read_before_naming_from_previous_account_does_not_clear_next_account_tickets` | 10 | — | **실패**(변경권이 null이 됨) |
+| | `late_put_nickname_from_previous_account_applied_with_its_sent_at_does_not_reach_the_next_account` | 9, 10 | — | 통과 |
+| | `late_put_icon_from_previous_account_applied_with_its_sent_at_does_not_reach_the_next_account` | 9, 10 | — | 통과 |
 
 - 계약 11 시험에는 요청의 401 경우가 없다(ca9a339: 401은 2-3과 각 화면 flows를 따른다).
 - 계약 11 시험은 확인 응답(`GET /auth/me` 또는 `GET /me/profile`)을 붙잡은 채로 `/`와 로그인 버튼을 본다. 기다림은 expect 기본 시간뿐이다. 그 뒤 응답을 놓고 끝날 때까지 기다린 뒤에도 `/`에 머무는지 본다.
@@ -113,7 +125,7 @@
 | 11: 초대 마당도 웹 첫 주소로 보냄(대상을 넓게) | `invite_yard_stays…`·`writing_in_invite_yard…` 주소 단언에서 실패, 3번 반복 12/12(잡음) |
 | 밑그림 11에 `/seasons/new`·`/azit` 더함 | 이 폴더 e2e 모두 통과(마당 모습 시험은 #607로 옮겨 지움) |
 
-- 밑그림 주의: 이 탭의 로그아웃·계정 삭제 길(토스트 "로그아웃했어요")은 지킨다. 밑그림 11(모든 out에 바로 replace)은 기존 `tests/acceptance/more-logout/`(`logout.e2e.ts`·`logout-timeout.e2e.ts`) 7개를 깼다: 그 토스트가 사라졌다. 이 회귀는 `more-logout`이 본다. 계약 11은 다른 탭 알림만이고(ca9a339), 요청의 401은 각 화면 flows(#561 시즌 만들기 중 401 → 만들기용 로그인 시트)를 따른다. 그 회귀는 `flow-04` 시험이 본다.
+- 밑그림 주의: 이 탭의 로그아웃·계정 삭제 길(토스트 "로그아웃했어요")은 지킨다. 밑그림 11(모든 out에 바로 replace)은 기존 `tests/acceptance/more-logout/`(`logout.e2e.ts`·`logout-timeout.e2e.ts`) 7개를 깼다: 그 토스트가 사라졌다. 계약 11은 다른 탭 알림만이고(ca9a339), 요청의 401은 각 화면 flows를 따른다. 시즌 만들기 중 401 → 만들기용 로그인 시트(#561)는 `create-401.e2e.ts`가 본다(앞 판의 "flow-04가 본다"는 틀렸다. flow-04에 그 시험은 없다).
 
 ## WebKit
 
@@ -130,3 +142,18 @@
 6. 계약 11의 시즌 관리·남의 아지트는 시험하지 않았다. 시즌 만들기·아지트 탭은 시험한다.
 7. (3a28009로 풀림: 범위 밖) 초대 마당이 다른 탭 로그아웃 뒤 언제 로그인 전 모습으로 바뀌는지는 #607이다. 계약 11은 주소를 바꾸지 않음만 정한다. 모습 시험(efe97c3의 `invite_yard_shows_the_logged_out_look…`)은 지웠고 #607에서 되살린다.
 8. 다른 탭 로그아웃 알림 뒤 이 탭 글쓰기의 쓰던 글: #605. 시험은 주소만 본다.
+
+### QA 1차 변형(2026-12-20, ff23f7a 사본, chromium-390 + 모듈)
+
+| 변형 | 결과 |
+|---|---|
+| R1 고친 밑그림(`loadEditProfile`가 보낼 때 세대를 잡고 다르면 메모리를 바꾸지 않음) | 모듈 158/158 통과 |
+| M3b: 확인의 `GET /auth/me` 401이 세대를 올리지 않음 | `late_refresh_200_sent_after_a_check_started…` 실패(잡음) |
+| M4n: `markNickname`이 `sentAt`을 보지 않음 | `put_nickname_result_sent_before_logout…`·`late_put_nickname_from_previous_account…` 실패(잡음) |
+| M4i: `markIcon`이 `sentAt`을 보지 않음 | `put_icon_result_sent_before_logout…`·`late_put_icon_from_previous_account…` 실패(잡음) |
+| M5: 모든 `markLoggedOut`이 `tabLogouts`를 올림 | `season_create_request_401…` 실패(잡음). `more-logout` 64개는 모두 통과: 이 탭의 로그아웃 토스트에는 드러나지 않았다 |
+| M7: 따라가는 화면 목록에서 시즌 관리를 뺌 | `checking_season_manage…` 놓기 전 단언에서 실패(잡음) |
+| M7: 아지트는 `/azit`만(남의 아지트 뺌) | `checking_other_azit…` 실패(잡음) |
+
+- M5가 `more-logout`에 드러나지 않는 까닭(추측, 구현은 사본에서 변형 자리만 봤다): 이 탭의 로그아웃은 스스로 토스트와 함께 `/`로 간다. 넓힌 따라가기의 바꿔 넣기도 같은 `/`라 토스트를 지운 흔적이 끝 화면에 남지 않는다. 이 회귀는 `create-401.e2e.ts`가 잡는다.
+- `checking_season_manage…`의 ff23f7a 실패: 바꿔 넣은 뒤 늦은 확인 응답이 끝나면 `/i/{코드}`(마당)로 간다. 계약 11 "그 뒤 늦게 온 확인 응답은 2에 따라 버린다"와 어긋난다.
