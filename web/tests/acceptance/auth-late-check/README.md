@@ -34,6 +34,12 @@
 | | `late_401_check_sent_before_login_in_same_tab_does_not_log_this_tab_out` | 4 | **실패** |
 | `new-check-after-logout.e2e.ts` | `other_tab_login_after_logout_logs_this_tab_back_in` | 5 | 통과 |
 | | `new_check_after_logout_applies_even_while_an_older_check_is_still_late` | 2, 5 | 통과 |
+| `delete-401.e2e.ts` | `preview_load_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 |
+| | `code_request_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 |
+| | `delete_confirm_401_goes_to_web_first_address_logged_out` | 1, 3 | 통과 |
+
+- 모듈 시험: `web/src/lib/features/auth/late-check.test.ts`(vitest)가 화면에 드러나지 않는 메모리 상태(닉네임·아이콘·userId·로그인 방법·로그인 알림)를 본다. 지금 코드에서 10개 중 8개 실패.
+- PR #584 QA 권고 M1(로그아웃 처리 빼기): `kakaoDelete.ts`의 401 분기는 `late_auth_me_200_after_401…`·`after_late_check_logout_moving_to_more…`가 잡는다(확인이 늦는 동안 로그인 버튼이 보여야 함). `/more/delete`의 `unauthorized()`는 `preview_load_401…`·`code_request_401…`가 잡는다. `delete_confirm_401…`은 그 변형을 잡지 않는다(그 401은 다른 길로 끝난다). 끝 상태만 본다.
 
 - 계약 3의 시험은 지금 코드에서 통과한다. 까닭: 정직한 서버에서는 늦은 `GET /auth/me` 200 뒤의 프로필 요청이 로그아웃 뒤에 나가서 401이다. 늦은 프로필 200만 오면 지금 코드는 로그인 상태로 되돌리지 않는다. 이 시험들은 회귀를 막는 몫이다.
 - #579의 `/seasons` 되돌림은 "로그아웃 뒤에 늦은 `/auth/me` 200과 그 뒤 프로필 200"이 둘 다 와야 생긴다. 세션이 끝난 서버에서 로그아웃 뒤에 보낸 프로필 요청이 200일 수 없어 이 폴더에서는 만들지 않는다.
