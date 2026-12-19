@@ -51,6 +51,8 @@ export const sessionEpoch = (): number => epoch;
  * `sessionEpoch()`와 다른 값이다.
  */
 let stateGen = 0;
+/** 로그아웃으로만 오르는 세대. 밀린 로그인이 "로그아웃 때문"인지 "새 확인 때문"인지 가른다(계약 6) */
+let logoutGen = 0;
 
 function setOut(): void {
 	auth.status = 'out';
@@ -144,7 +146,22 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 	auth.iconChangeable = null;
 	auth.nicknameChangeable = null;
 	checking = Promise.resolve();
-	if (!(await readProfile())) return;
+	const loggedOutAt = logoutGen;
+	if (!(await readProfile())) {
+		// 로그아웃 때문에 버려졌다: 상태를 바꾸지 않고 끝난다
+		if (loggedOutAt !== logoutGen) return;
+		// 새 세션 확인 때문에 버려졌다(계약 6): 그 확인을 기다린 뒤 끝난다. 확인이 또 밀리면 새 확인을 기다린다
+		let waited: Promise<void>;
+		do {
+			waited = checking ?? Promise.resolve();
+			await waited;
+		} while (waited !== checking && loggedOutAt === logoutGen);
+		if (loggedOutAt !== logoutGen || auth.status !== 'in' || auth.userId === null) return;
+		// 같은 계정이면 확인은 알림을 보내지 않는다: 이 로그인이 한 번 보낸다. 다른 계정이면 확인이 이미 보냈다
+		if (auth.userId === userId) emitLogin(userId);
+		(await getPlatform()).session.notify('login');
+		return;
+	}
 	if (auth.userId === null) return;
 	auth.status = 'in';
 	emitLogin(userId);
@@ -154,6 +171,7 @@ export async function markLoggedIn(user: AuthUserWire): Promise<void> {
 /** 401을 받았다: 메모리 상태를 끈다. 쓰던 글은 남는다(web-client-auth.md 2-3) */
 export function markLoggedOut(): void {
 	stateGen += 1;
+	logoutGen += 1;
 	setOut();
 	checking = Promise.resolve();
 }
