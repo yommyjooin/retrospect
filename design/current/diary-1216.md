@@ -217,8 +217,8 @@ planner 명세(0381505)에서 정해진 것은 따랐다. 아래는 시안을 �
 | 모양 | 글자 링크(system.md 5절 `.btn.ghost`/`.tlink`): 테두리·바탕 없음, 밑줄(아래 3px 띄움), `--t-button-s`(700 16/1.4), 색 `--tx-link`(띠 위라 흰 글씨 `--on-bg` 밑줄. `--link` 파랑은 남색·전나무 띠 위에서 대비가 모자라 쓰지 않는다. 12-19 #568 띠 위로 확정) |
 | 글자 | 문구: content-writer. 끝에 `›` 를 붙이면 `aria-hidden` (시즌 관리 열기 줄과 같은 방식) |
 | 요소 | `<a href>` (마당 주소로 가는 이동이라 버튼이 아니라 링크). `href` = `resolve('/i/[code]')`에 서버가 준 `invite_code`. 안 쓰는 `target`·새 창 없음 |
-| 크기 | 누를 곳 높이 48px 이상(`.yard`에 `margin-block: -12px`를 줘서 줄이 차지하는 높이는 24), 좌우 안쪽 여백 12px. 오른쪽은 `margin-right: -12px`로 글자 끝을 여백선(`--pad`)에 맞춘다(옛 `end` 규칙과 같은 값) |
-| 세로 맞춤 | 줄은 `display: flex; align-items: center; justify-content: space-between; gap: 8px`. 링크(48px)가 줄 높이를 정하고, 공개일 글은 그 안에서 세로 가운데. 누름 48은 위아래 12px씩 제목 아래·띠 아래 여백(20)에 겹쳐 얹히므로 띠 높이는 `bandMin` 90 그대로다(4+30+2+24+20=80 → 90이 받친다). 링크가 줄 높이를 늘리지 않는다. (옛 판: 줄이 약 48px 높아짐 → 12-19 확인에서 바뀜) |
+| 크기 | 누를 곳 높이 48px 이상(`.yard`는 `align-items: flex-start; line-height: 24px; margin-block: -2px -22px`: 박스 윗면을 줄 윗면에 맞추고 아래로만 내밀어 줄이 차지하는 높이는 24. 위아래로 12px씩 내미는 `-12px`는 제목 글자와 9px 겹쳐서 쓰지 않는다), 좌우 안쪽 여백 12px. 오른쪽은 `margin-right: -12px`로 글자 끝을 여백선(`--pad`)에 맞춘다(옛 `end` 규칙과 같은 값) |
+| 세로 맞춤 | 줄은 `display: flex; align-items: center; justify-content: space-between; gap: 8px`. 링크 글자 줄(24)이 줄 높이를 정하고, 공개일 글과 같은 줄에 선다(링크는 `align-items: flex-start`). 누름 48은 아래로만 24px 내밀어 띠 아래 여백(20)+테두리(2)에 겹쳐 얹히고(띠 밖으로 나가지 않는다, 제목 위로도 안 올라간다) 글자는 공개일 글과 같은 줄 높이 24로 맞아서 띠 높이는 `bandMin` 90 그대로다(4+30+2+24+20=80 → 90이 받친다). 링크가 줄 높이를 늘리지 않는다. (옛 판: 줄이 약 48px 높아짐 → 12-19 확인에서 바뀜) |
 | 줄 구성 | 순서는 공개일 → 꼬리표("닫힘"·"지운 시즌") → 마당 보기(12-19 #568 U1: 꼬리표는 공개일 줄 끝. 옛 "꼬리표 + 공개일"은 낡음). 왼쪽 묶음 `flex: 1 1 auto; min-width: 0`(공개일 + 꼬리표, 줄바꿈 허용). 링크 `flex: 0 0 auto`, `white-space: nowrap`, `margin-left: auto`. 링크는 늘 오른쪽 끝 |
 | 새 부품 | 없다. 공개일 줄 안의 글자 링크 스타일. 글자 링크 스타일이 `.tlink`로 화면마다 복사돼 있으니, 같은 값(위 표)을 이 화면 `<style>`에 두면 된다 |
 | 읽기 이름 | `aria-label`에 보이는 글자가 모두 들어 있어야 한다(WCAG label in name). 문구: content-writer(`docs/content/diary-to-madang-copy.md` 초안) |
