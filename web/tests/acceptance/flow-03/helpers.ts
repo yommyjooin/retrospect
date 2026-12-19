@@ -250,6 +250,8 @@ export async function personRowNicknames(page: Page): Promise<string[]> {
  * 스냅샷에서 고르는 규칙은 list(scope.getByRole("button", { name }))와 같다: 역할 button, 접근 가능한 이름이 name에 맞음,
  * 문서(트리) 순서. 같은 요소를 읽었는지 확인한다: 개수가 list.count()와 같고, 첫·끝 이름이 accessibleName(list.nth())과 같다.
  * 다르면 던진다(조용히 다른 목록을 비교하지 않게).
+ * 한계: 스냅샷은 aria-owns를 따라 자식 순서를 바꾸고, getByRole은 DOM 순서다. 앱이 aria-owns를 쓰면 가운데 순서가
+ * 어긋날 수 있고 첫·끝 대조는 일부만 잡는다. 2026-12-19 web/src에는 aria-owns가 없다(#595 QA).
  */
 async function namesBeforeComma(
   scope: Locator,

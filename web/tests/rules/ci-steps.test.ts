@@ -181,6 +181,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		const upload = /- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/.exec(wk)?.[1] ?? '';
 		expect(upload, 'JSON 산출물 업로드 단계가 없다').not.toBe('');
 		expect(upload).toMatch(/^ {10}name: pw-webkit-results-\$\{\{ matrix\.shard \}\}$/m);
+		expect(upload).toMatch(/^ {10}path: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
+		// 실패한 샤드의 시간 JSON도 남긴다(#588 진단 자료)
+		expect(upload).toMatch(/^ {8}if: \$\{\{ !cancelled\(\) \}\}$/m);
 		expect(wk).not.toMatch(/continue-on-error/);
 		expect(wk).not.toMatch(/--retries/);
 	});
@@ -222,6 +225,22 @@ function jobNameLine(name: string): string | undefined {
 	return job(name).split('\n')[1];
 }
 
+/** 작업 본문의 `if:` 줄(4칸 들여쓰기) 값. */
+function jobIf(name: string): string | undefined {
+	return /^ {4}if: (.*)$/m.exec(job(name))?.[1];
+}
+
+/**
+ * 집계 job의 if는 샤드 job의 if에서 `!cancelled()`만 `always()`로 바꾼 것이다(#595 QA).
+ * 그래서 초안·경로 조건이 샤드 job과 같다. 조건이 어긋나면 샤드가 돌 때 집계 job이 건너뛰고(건너뜀=통과),
+ * 샤드가 실패해도 필수 검사가 통과한다.
+ */
+function expectAggregateIf(status: string, shards: string): void {
+	const shardIf = jobIf(shards);
+	expect(shardIf, `${shards}의 if 줄이 없다`).toMatch(/^\$\{\{ !cancelled\(\) && /);
+	expect(jobIf(status)).toBe(shardIf?.replace('!cancelled()', 'always()'));
+}
+
 describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 	// job `name:`은 main 브랜치 보호의 필수 검사 이름이다(workflow.md "CI 사용 규칙"). 부분 일치가 아니라 줄 전체를 본다.
 	it.each([
@@ -235,9 +254,9 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 	it('Chromium 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다', () => {
 		const status = job('web-e2e-status');
 		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
-		expect(needs).toContain('web-e2e');
+		expect(needs).toEqual(['changes', 'web-e2e']);
 		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
-		expect(status).toMatch(/^ {4}if: \$\{\{ always\(\) && /m);
+		expectAggregateIf('web-e2e-status', 'web-e2e');
 		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e\.result \}\}$/m);
 		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
 		expect(status).not.toMatch(/continue-on-error/);
@@ -246,9 +265,9 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 	it('WebKit 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#595)', () => {
 		const status = job('web-e2e-webkit-status');
 		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
-		expect(needs).toContain('web-e2e-webkit');
+		expect(needs).toEqual(['changes', 'web-e2e-webkit']);
 		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
-		expect(status).toMatch(/^ {4}if: \$\{\{ always\(\) && /m);
+		expectAggregateIf('web-e2e-webkit-status', 'web-e2e-webkit');
 		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e-webkit\.result \}\}$/m);
 		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
 		expect(status).not.toMatch(/continue-on-error/);
