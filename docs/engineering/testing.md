@@ -72,4 +72,6 @@ uv run pytest tests/acceptance    # 인수 테스트만
 uv run mutmut run --max-children 1   # 뮤테이션 (느림, DB 공유라 병렬 금지)
 ```
 
+로컬 WebKit e2e(`--project=webkit-390`)는 Mac 화면이 잠기면 click이 모두 "intercepts pointer events"로 실패한다(#582). 이 실패는 판정 근거로 쓰지 않는다. WebKit 결과는 CI WebKit 샤드로 본다.
+
 커버리지는 참고 지표다. 목표치를 채우려고 의미 없는 테스트를 쓰지 않는다.
