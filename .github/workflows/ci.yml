@@ -503,13 +503,20 @@ jobs:
   # 파일을 더하면 아래 목록에 한 줄씩 더한다. web/tests/rules/ci-steps.test.ts의 기대 목록에도 같은 줄을 더한다(#572).
   # macOS 러너에서 돈다. Linux(GTK·WPE) WebKit은 버튼을 누르면 포커스를 옮겨 #304를 재현하지 못한다(버림 PR #413: ubuntu 96 passed, macOS 13 failed).
   # 워커 3개(#566): macOS 러너는 vCPU 3개인데 Playwright 기본값(코어의 절반)은 1개라 786개 테스트가 18분 걸렸다.
-  # 샤드로 나누지 않는다. macOS 러너를 여러 개 받아야 하고, 러너를 받지 못한 job은 약 15–18분 뒤 취소된다(main run 50028741714, 50062122890).
+  # 샤드 2개(#595 #588): 939개가 보통 11.6–14.6분인데, 느린 러너에서는 19.3분이 걸려 20분 제한에 닿아 취소됐다(main run 50338887552).
+  # 샤드 하나가 약 절반이다. 필수 검사 이름은 아래 집계 job(web-e2e-webkit-status)이 지킨다.
+  # 남은 위험: 샤드마다 macOS 러너를 받아야 한다. 12-17에 GitHub이 macOS 러너를 약 15분 주지 못해 job이 취소됐다
+  # ("capacity constraints", main run 50028741714, 50062122890). 그때는 한 시간대 전체가 부족했다. 다시 나오면 새 이슈(run 번호와 시간대)로 남긴다.
   web-e2e-webkit:
-    name: web e2e (WebKit 390)
+    name: web e2e (WebKit 390 ${{ matrix.shard }}/2)
     needs: changes
     if: ${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
     runs-on: macos-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     defaults:
       run:
         working-directory: web
@@ -525,8 +532,10 @@ jobs:
       - name: Playwright 브라우저
         run: npx playwright install webkit
       - name: playwright (webkit-390)
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/pw-results.json
         run: >-
-          npx playwright test --project=webkit-390 --workers=3 --fully-parallel
+          npx playwright test --project=webkit-390 --workers=3 --fully-parallel --shard=${{ matrix.shard }}/2 --reporter=github,json
           tests/acceptance/ui/sheet.e2e.ts
           tests/acceptance/ui/sheet-in-dialog-focus.e2e.ts
           tests/acceptance/visible.e2e.ts
@@ -547,6 +556,28 @@ jobs:
           tests/acceptance/madang-delete/flow.e2e.ts
           tests/acceptance/azit-layout
           tests/acceptance/face-change/nickname-same.e2e.ts
+      - uses: actions/upload-artifact@v5
+        if: ${{ !cancelled() }}
+        with:
+          name: pw-webkit-results-${{ matrix.shard }}
+          path: ${{ runner.temp }}/pw-results.json
+          retention-days: 7
+
+  # 필수 검사 이름("web e2e (WebKit 390)")을 지키는 집계 job(#595). WebKit 샤드가 하나라도 실패하거나 취소되면 실패한다.
+  web-e2e-webkit-status:
+    name: web e2e (WebKit 390)
+    needs: [changes, web-e2e-webkit]
+    # 실행이 취소돼도 이 job은 돌아서 실패로 보고한다(!cancelled()면 건너뜀=통과가 될 수 있다).
+    if: ${{ always() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 샤드 결과
+        env:
+          SHARDS: ${{ needs.web-e2e-webkit.result }}
+        run: |
+          echo "web-e2e-webkit=$SHARDS"
+          test "$SHARDS" = "success"
 
   # 필수 검사 이름("web e2e (Playwright Chromium)")을 지키는 집계 job. 샤드가 하나라도 실패하면 실패한다.
   web-e2e-status:
