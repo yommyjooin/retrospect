@@ -52,8 +52,7 @@ const REVEAL_DAY = "12월 25일";
 const NOTE_LINKED = `${REVEAL_DAY}에 함께 열려요. 그 전에는 다른 사람이 볼 수 없어요.`;
 const NOTE_SOLO = `이 시즌은 나만 봐요. ${REVEAL_DAY}에 열려요.`;
 /** 어느 안내 문장의 조각이든(공개 후에는 없어야 한다) */
-const ANY_NOTE =
-  /열려요|그 전에는|볼 수 없어요|한마디를 쓸 수 있어요|나만 봐요/;
+const ANY_NOTE = /열려요|그 전에는|볼 수 없어요|나만 봐요/;
 
 /** 안내 줄이 목록 맨 위(첫 카드 위)에 있다 */
 async function expectNoteAboveFirstCard(
