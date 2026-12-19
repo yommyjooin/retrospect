@@ -501,11 +501,11 @@ jobs:
           name: pw-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/pw-results.json
           retention-days: 7
-      # 실패한 테스트의 trace(playwright.config.ts trace: retain-on-failure)를 실패한 job에서만 올린다(#582).
+      # 실패한 테스트의 error-context.md·화면(playwright.config.ts screenshot: only-on-failure)을 실패한 job에서만 올린다(#582).
       - uses: actions/upload-artifact@v5
         if: ${{ failure() && steps.detect.outputs.present == 'true' }}
         with:
-          name: pw-traces-${{ matrix.shard }}
+          name: pw-failures-${{ matrix.shard }}
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7
@@ -575,11 +575,11 @@ jobs:
           name: pw-webkit-results-${{ matrix.shard }}
           path: ${{ runner.temp }}/pw-results.json
           retention-days: 7
-      # 실패한 테스트의 trace를 실패한 job에서만 올린다(#582).
+      # 실패한 테스트의 error-context.md·화면을 실패한 job에서만 올린다(#582).
       - uses: actions/upload-artifact@v5
         if: ${{ failure() }}
         with:
-          name: pw-webkit-traces-${{ matrix.shard }}
+          name: pw-webkit-failures-${{ matrix.shard }}
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7

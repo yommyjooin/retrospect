@@ -299,12 +299,14 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 		expect(upload).toMatch(/^ {10}path: \$\{\{ runner\.temp \}\}\/pw-results\.json$/m);
 	});
 
-	it('실패한 e2e의 trace를 남기고, web-e2e·web-e2e-webkit이 실패할 때만 test-results를 올린다(#582)', () => {
+	it('실패한 e2e의 화면을 남기고(trace는 끔), web-e2e·web-e2e-webkit이 실패할 때만 test-results를 올린다(#582)', () => {
 		const config = readFileSync(new URL('../../playwright.config.ts', import.meta.url), 'utf8');
-		expect(config).toMatch(/trace: 'retain-on-failure'/);
+		expect(config).toMatch(/screenshot: 'only-on-failure'/);
+		// 모든 테스트를 기록하는 trace는 CI 샤드를 느리게 해 시간에 민감한 시험을 깼다(PR #603 run 50500801903)
+		expect(config).not.toMatch(/trace: '(on|retain-on-failure)'/);
 		for (const [name, artifact, cond] of [
-			['web-e2e', 'pw-traces', "failure\\(\\) && steps\\.detect\\.outputs\\.present == 'true'"],
-			['web-e2e-webkit', 'pw-webkit-traces', 'failure\\(\\)']
+			['web-e2e', 'pw-failures', "failure\\(\\) && steps\\.detect\\.outputs\\.present == 'true'"],
+			['web-e2e-webkit', 'pw-webkit-failures', 'failure\\(\\)']
 		] as const) {
 			const steps = [...job(name).matchAll(/- uses: actions\/upload-artifact@v\d+\n((?: {8}[^\n]*\n| {10}[^\n]*\n?)+)/g)].map((m) => m[1] ?? '');
 			const traces = steps.find((s) => s.includes(`name: ${artifact}-`));
