@@ -436,7 +436,7 @@ pytest는 테스트 DB에 마이그레이션을 올렸다가 끝에 `downgrade b
 ```bash
 uv run pytest -n 2                # pytest-xdist 워커 2개. 워커마다 DB를 따로 쓴다 (serial 표시 테스트는 건너뜀)
 uv run pytest -m serial           # 건너뛴 무거운 테스트. -n 없이 따로 돈다 (CI 직렬 러너와 같다)
-uv run pytest --splits 3 --group 1 --splitting-algorithm least_duration -n 2   # 3묶음 중 1번 (CI 샤드)
+uv run pytest --splits 5 --group 1 --splitting-algorithm least_duration -n 2   # 5묶음 중 1번 (CI 샤드)
 ```
 
 - `-n`을 주면 `tests/conftest.py`가 워커마다 `<TEST_DATABASE_URL의 DB 이름>_gw0`, `_gw1`… DB를

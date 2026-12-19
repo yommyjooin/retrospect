@@ -18,6 +18,7 @@ export type { KeepsakeLineKind } from './keepsake-line';
 // 아지트 탭 되돌리기 설정과 장면 "봄" 표시(#489)
 export { AZIT_TAB_ON } from './tab-switch';
 export { claimKeepsakeScene, claimShelfScene, seoulYear } from './scene-keys';
+export { bubbleEnabled } from './bubble-flag';
 export { messages as azitMessages } from './messages';
 
 /** 로그아웃·계정 삭제 때 장면 봄 표시(`seen:keepsake-*`·`seen:furniture-bookshelf`)를 지우게 한다. 앱 시작 때 한 번(돌려준 함수를 부르면 그만 듣는다) */

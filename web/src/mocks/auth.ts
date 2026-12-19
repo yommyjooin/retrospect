@@ -89,6 +89,8 @@ export const authHandlers = [
 		state.nicknameFailedOnce = false;
 		state.suggestionAcceptedAt = [];
 		state.mine = [];
+		// 다른 계정이 들어왔다: 말풍선 목록은 계정마다 따로다(#552)
+		state.bubbles = [];
 		state.lastSummaryAt = null;
 		state.revealSeen = {};
 		state.batches = 0;
@@ -129,6 +131,7 @@ export const authHandlers = [
 		state.nicknameHolds = {};
 		state.suggestionAcceptedAt = [];
 		state.mine = [];
+		state.bubbles = [];
 		state.batches = 0;
 		state.candidatesLimited = false;
 		state.iconTakenOnce = false;

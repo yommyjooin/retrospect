@@ -63,7 +63,8 @@ async function routeAzits(page: Page): Promise<string[]> {
 							icon: iconFor(7),
 							keepsakes: [{ object_type: 'tree', year: 2026, state: 'received', reveal_at: null }],
 							seasons: [{ title: DEFAULT_TITLE, reveal_at: REVEAL_AT, invite_code: CODE }],
-							next_cursor: null
+							next_cursor: null,
+							bubbles: []
 						}
 					: { error: 'not_found' }
 			)

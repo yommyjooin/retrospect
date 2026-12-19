@@ -64,7 +64,7 @@ describe('mock GET /me/azit (#501)', () => {
 		const res = await request('GET', '/me/azit');
 		expect(res.status).toBe(200);
 		const body = res.data as Record<string, unknown>;
-		expect(Object.keys(body).sort()).toEqual(['icon', 'keepsakes', 'nickname']);
+		expect(Object.keys(body).sort()).toEqual(['bubbles', 'icon', 'keepsakes', 'nickname']);
 		expect(body['nickname']).toBe(NICK);
 		expect(body['icon']).not.toBeNull();
 	});

@@ -78,6 +78,8 @@ export const state = {
 	iconTakenOnce: false,
 	/** 얼굴 바꾸기 변경권 장수(계약 answers User.icon_change_tickets, 처음 1장, #487) */
 	iconTickets: 1,
+	/** 내 아지트 말풍선 목록(계약 azits `bubbles`, 정리한 값, 순서 있음. 닉네임이 있어야 바뀐다, #552) */
+	bubbles: [] as string[],
 	/** 내 잡아 둔 아이콘: 비교 키 → release_at(ms) (#487) */
 	iconHolds: {} as Record<string, number>,
 	/** 닉네임 바꾸기 변경권 장수(계약 answers User.nickname_change_tickets, 처음 1장, #487 12-17) */
@@ -112,6 +114,7 @@ const CARRIED = [
 	'nicknameHolds',
 	'iconTickets',
 	'iconHolds',
+	'bubbles',
 	'loginMethod',
 	'maskedPhone',
 	'kakaoMember',

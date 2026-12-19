@@ -12,6 +12,8 @@ export const messages = {
 		'내가 남긴 답 모두(나만 보는 답 포함)',
 		'내가 남의 답에 쓴 한마디'
 	],
+	/** "내 답 모두" 줄 다음에 더하는 줄(#552, azit-bubble-copy.md 8절). 개수를 적지 않는다. 숨김 판이면 더하지 않는다 */
+	goneBubble: '아지트 말풍선',
 	deletedSeasonsLabel: '함께 지워지는 시즌',
 	deletedSeasonsLine: '나 말고 아무도 답을 남기지 않은 내 시즌이에요.',
 	keptSeasonsLabel: '주인 없이 남는 시즌',
