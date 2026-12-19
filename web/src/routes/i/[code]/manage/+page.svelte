@@ -6,6 +6,7 @@
 <script lang="ts">
 	import { pageTitle, screenNames } from '#lib/ui/page-title.js';
 	import { goto } from '$app/navigation';
+	import { stayingHere } from '../../../session-here';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import { auth, checkSession, markLoggedOut } from '#lib/features/auth/index.js';
@@ -37,11 +38,10 @@
 		people = [];
 		failed = null;
 		const code = normalizeInviteCode(raw);
-		const path = page.url.pathname;
+		// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났으면 늦은 확인 결과로 이동하지 않는다(#598 계약 11)
+		const here = stayingHere();
 		await checkSession();
-		if (version !== loadVersion) return;
-		// 기다리는 사이 다른 탭 로그아웃으로 이 화면을 떠났다(#598 계약 11): 늦은 확인 결과로 이동하지 않는다
-		if (page.url.pathname !== path) return;
+		if (version !== loadVersion || !here()) return;
 		if (code === null || auth.status !== 'in') {
 			await goto(yard(code ?? raw), { replaceState: true });
 			return;
