@@ -40,7 +40,7 @@ async function keepsakesFor(tail: string): Promise<MyKeepsake[]> {
 	const res = await request('GET', '/me/azit');
 	expect(res.status).toBe(200);
 	const body = res.data as Record<string, unknown>;
-	expect(Object.keys(body).sort()).toEqual(['icon', 'keepsakes', 'nickname']);
+	expect(Object.keys(body).sort()).toEqual(['bubbles', 'icon', 'keepsakes', 'nickname']);
 	return body['keepsakes'] as MyKeepsake[];
 }
 

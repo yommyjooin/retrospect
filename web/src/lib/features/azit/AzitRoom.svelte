@@ -1,7 +1,8 @@
 <!--
   남의 아지트 방 화면(flows 11 "남의 아지트"·"배치 (가) 2차: 남의 아지트", design/current/azit-layout-543.md). `/azit/{닉네임}`. 로그인한 사람만.
   - 배치(#543): 머리(← + "{닉네임}의 아지트")·방(높이 고정 `--azit-room-h`, 곧 올 기념품·흐린 그림 없음)·목록 칸 머리 "함께한 시즌"·아래 탭은 제자리, 목록 영역(`ListArea`) 하나만 스크롤된다.
-    방 안 주인 말풍선 자리(#552)는 비워 둔다.
+    방 안 주인 말풍선(#552): 받은 뒤 `bubbles`가 있으면 주인 머리 위에 보인다(`SpeechBubble` advance: 여럿이면 4초마다 돌고, 누르면 다음 글, 누른 뒤엔 저절로 돌지 않는다. 쓰기 시트·배지 없음).
+    불러오는 중·실패·방문 불가·빈 목록·숨김 판은 비운다. 시즌 안 화면(`SeasonView`)에는 없다.
   - 시즌 하나(첫 응답 `seasons` 1개, `next_cursor` null) = 큰 카드: 이름·공개일·점선·첫 질문 한 줄·O의 답 두 줄·"{O}의 답 보기 ›".
     질문·답은 시즌 요약 + 답 목록(`author_nickname=O`) 두 요청으로 받는다(Q11-543b A). 받는 중·실패에는 질문·답 줄 없이 둔다(오류 줄 없음).
     시즌 여럿 = 작은 카드(높이 64, 이름·공개일·›): 아지트 조회 하나만 쓴다. 카드 전체가 링크 하나(시즌 안 화면).
@@ -16,6 +17,8 @@
 	import BackHead from '#lib/ui/BackHead.svelte';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
+	import { bubbleEnabled } from './bubble-flag';
+	import SpeechBubble from './SpeechBubble.svelte';
 	import { loadAzit, loadOwnerAnswers, loadSummary } from './api';
 	import KeepsakeArt from './KeepsakeArt.svelte';
 	import ListArea from './ListArea.svelte';
@@ -49,6 +52,7 @@
 			status = 'hidden';
 		} else {
 			azit = r.azit;
+			bubbles = r.azit.bubbles;
 			seasons = r.azit.seasons;
 			next = r.azit.next_cursor;
 			status = 'ready';
@@ -114,6 +118,10 @@
 		if (linesFor === code) lines = firstLines(items, summary.summary);
 	}
 
+	/** 말풍선 판(숨김 판이면 남의 방에도 없다)과 첫 응답의 목록(다음 페이지는 목록을 바꾸지 않는다) */
+	const bubblesOn = bubbleEnabled();
+	let bubbles = $state<string[]>([]);
+
 	const roomName = $derived(azit?.nickname ?? nickname);
 	/** 카드 읽는 이름: "{시즌 이름}, {공개일 줄}. {닉네임}의 답 보기" */
 	const cardName = (s: AzitWire['seasons'][number]) =>
@@ -136,7 +144,11 @@
 			label={messages.roomArt(roomName)}
 			artRole="img"
 			fixed
-		/>
+		>
+			{#if status === 'ready' && bubblesOn && bubbles.length > 0}
+				<SpeechBubble texts={bubbles} tone="paper" icon={azit?.icon !== null && azit?.icon !== undefined} advance reading={bubbles} />
+			{/if}
+		</Room>
 		{#if status === 'ready'}
 			<ListArea title={messages.jointSeasons}>
 				{#each seasons as s (s.invite_code)}

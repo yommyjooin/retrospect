@@ -100,6 +100,9 @@ describe('CI가 인수 테스트를 돌린다', () => {
 		// 아래 탭 넷·내 아지트(#489, #513) 일곱 파일
 		const azitTab = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-tab\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(azitTab?.[1]?.split(' ').sort()).toEqual(['arrival', 'keepsake-line', 'logout', 'principles', 'room', 'shelf', 'tabs']);
+		// 아지트 주인 말풍선(#552) 일곱 파일
+		const azitBubble = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/azit-bubble\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
+		expect(azitBubble?.[1]?.split(' ').sort()).toEqual(['delete-line', 'hidden', 'mine', 'principles', 'save', 'sheet', 'visit']);
 		// 닫힌 시즌의 질문 시트·읽기 시트(#410, #401) 두 파일
 		const closedSeason = /for f in ([\w -]+); do\n\s+grep -q "acceptance\/closed-season\/\$f\.e2e\.ts" "\$RUNNER_TEMP\/pw-list\.txt"\n\s+done/.exec(e2e);
 		expect(closedSeason?.[1]?.split(' ').sort()).toEqual(['after-reveal', 'before-reveal', 'my-empty-page']);
@@ -238,16 +241,16 @@ function jobIf(name: string): string | undefined {
  * 그래서 초안·경로 조건이 샤드 job과 같다. 조건이 어긋나면 샤드가 돌 때 집계 job이 건너뛰고(건너뜀=통과),
  * 샤드가 실패해도 필수 검사가 통과한다.
  */
-function expectAggregateIf(status: string, shards: string): void {
+function expectAggregateIf(status: string, shards: string, filter: 'e2e' | 'server' = 'e2e'): void {
 	const shardIf = jobIf(shards);
-	// 샤드 job의 if도 통째로 고정한다. 둘을 함께 바꾸면(예: e2e == 'false') web을 바꾼 PR에서 e2e가 돌지 않고 필수 검사가 건너뜀=통과가 된다.
+	// 샤드 job의 if도 통째로 고정한다. 둘을 함께 바꾸면(예: e2e == 'false') 바뀐 PR에서 샤드가 돌지 않고 필수 검사가 건너뜀=통과가 된다.
 	expect(shardIf).toBe(
-		"${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.e2e != 'false') }}"
+		`\${{ !cancelled() && github.event.pull_request.draft != true && (github.event_name == 'push' || needs.changes.outputs.${filter} != 'false') }}`
 	);
 	expect(jobIf(status)).toBe(shardIf?.replace('!cancelled()', 'always()'));
 }
 
-describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
+describe('CI의 필수 검사 이름과 집계(#572, #577, #595, #581)', () => {
 	// job `name:`은 main 브랜치 보호의 필수 검사 이름이다(workflow.md "CI 사용 규칙"). 부분 일치가 아니라 줄 전체를 본다.
 	it.each([
 		['web-e2e-webkit-status', 'web e2e (WebKit 390)'],
@@ -266,6 +269,38 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 		expect(status).toMatch(/^ {10}SHARDS: \$\{\{ needs\.web-e2e\.result \}\}$/m);
 		expect(status).toMatch(/^ {10}test "\$SHARDS" = "success"$/m);
 		expect(status).not.toMatch(/continue-on-error/);
+	});
+
+	it('server 집계 job이 테스트 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#581)', () => {
+		const status = job('server');
+		const needs = /^ {4}needs: \[([^\]]*)\]$/m.exec(status)?.[1]?.split(',').map((s) => s.trim()) ?? [];
+		expect(needs).toEqual(['changes', 'server-test']);
+		// 실행이 취소돼도 돌아서 실패로 보고한다. !cancelled()면 건너뜀=통과가 될 수 있다.
+		expectAggregateIf('server', 'server-test', 'server');
+		expect(status).toMatch(/^ {10}TESTS: \$\{\{ needs\.server-test\.result \}\}$/m);
+		expect(status).toMatch(/^ {10}test "\$TESTS" = "success"$/m);
+		expect(status).not.toMatch(/continue-on-error/);
+		expect(job('server-test')).not.toMatch(/continue-on-error|--reruns|pytest-rerunfailures/);
+	});
+
+	it('server-test 작업이 샤드 5개와 직렬 하나로 돌고, 샤드 수와 --splits가 같다(#589)', () => {
+		const st = job('server-test');
+		const groups = [...st.matchAll(/^ {10}- \{ group: "(\w+)", label: "([^"]+)" \}$/gm)].map((m) => [m[1], m[2]]);
+		expect(groups).toEqual([
+			['1', '1/5'],
+			['2', '2/5'],
+			['3', '3/5'],
+			['4', '4/5'],
+			['5', '5/5'],
+			['serial', '직렬']
+		]);
+		expect(st).toMatch(
+			/^ {12}uv run pytest -n 2 -m "not serial" --splits 5 --group "\$GROUP" --splitting-algorithm least_duration --cov=app --cov-report= --durations=30$/m
+		);
+		expect(st).toMatch(/^ {12}uv run pytest -m serial --cov=app --cov-report=$/m);
+		expect(st).toMatch(/^ {6}fail-fast: false$/m);
+		// timeout-minutes만 올려 느린 샤드를 감추지 않는다(#589 금지)
+		expect(st).toMatch(/^ {4}timeout-minutes: 20$/m);
 	});
 
 	it('WebKit 집계 job이 샤드 결과를 모아 샤드 하나라도 실패하면 실패한다(#595)', () => {
@@ -322,6 +357,8 @@ describe('CI의 필수 검사 이름과 집계(#572, #577, #595)', () => {
 			'tests/acceptance/madang-delete/flow.e2e.ts',
 			'tests/acceptance/azit-layout',
 			'tests/acceptance/face-change/nickname-same.e2e.ts',
+			'tests/acceptance/azit-bubble/sheet.e2e.ts',
+			'tests/acceptance/azit-bubble/save.e2e.ts',
 			'tests/acceptance/season-view/one-page.e2e.ts'
 		];
 		const wk = job('web-e2e-webkit');

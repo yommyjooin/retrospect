@@ -76,7 +76,7 @@ async function setUp(
 	await seedDeviceKeys(page, [...TOUR_KEYS, SHELF_KEY, ...extraKeys], ['seen:keepsake-*']);
 	api.on('GET /me/azit', () => ({
 		status: 200,
-		body: { nickname: ME, icon: MY_ICON, keepsakes: [received(keepsakeYear)] }
+		body: { nickname: ME, icon: MY_ICON, keepsakes: [received(keepsakeYear)], bubbles: [] }
 	}));
 	return api;
 }
