@@ -135,7 +135,9 @@ test.describe('owner answers in yard question order', () => {
 });
 
 test.describe('long answers (다이어리와 같게)', () => {
-	test('answer_over_eight_lines_is_folded_with_read_more_that_opens_in_place_and_folds_back', async ({ page }) => {
+	// #568 acceptance-change(12-19 대표 U1·4줄 "ㅇㅇ"): 목록 카드는 4줄 뒤 흐림이고 "더 읽기"·"접기"가 없다. 카드를 누르면 한 장에 본문 전체.
+	// 새 규칙은 ../season-view/list-card.e2e.ts(a_long_body_stops_after_four_lines_with_a_fade)·one-page.e2e.ts가 본다.
+	test.skip('answer_over_eight_lines_is_folded_with_read_more_that_opens_in_place_and_folds_back', async ({ page }) => {
 		const o = world();
 		o.seasons = [xmas([{ by: O, q: 0, body: VERY_LONG_BODY }, { by: O, q: 2, body: O_BODY_C }])];
 		await openSeason(page, O, CODE_XMAS, o);

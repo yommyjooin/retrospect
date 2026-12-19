@@ -1,5 +1,7 @@
 > 독자: frontend-dev(구현), qa-reviewer, PM. 작성: test-designer(이슈 #511), 2026-12-17. 상태: 구현 전(지금 실패한다). 2026-12-17 #546 #545(한마디 요청 결과)로 `request-results`·`parity-results`를 더하고 오류 줄 자리를 "위"로 좁힘.
 
+> **#568 acceptance-change(2026-12-19, test-designer)**: 대표 U1(12-19)로 시즌 안 목록에는 한마디 목록·입력 줄·답마다 "다시 시도하기"가 없다. 카드를 누르면 한 장 화면이다. 그래서 `view`·`write`·`failure`·`parity`·`principles`는 파일 첫머리 `test.skip`으로 멈췄다(앞 판 기록으로 남김). `surface.ts`는 가람 질문 0 답의 **한 장 화면**을 가리키도록 바꿨다. 그래서 `request-results`·`parity-results`(07 "한마디 요청 결과" 표)는 한 장 화면에서 그대로 돈다. `access`는 그대로다. 새 규칙은 `../season-view/README.md`.
+
 # 인수 테스트: 남의 아지트 시즌 안 화면의 한마디(`/azit/{닉네임}/{초대 코드}`)
 
 이 폴더의 파일은 구현이 고치지 않는다. 테스트가 틀렸다고 생각하면 고치지 말고 보고한다(`docs/engineering/testing.md`).

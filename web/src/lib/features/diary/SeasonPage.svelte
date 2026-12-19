@@ -17,13 +17,12 @@
 	import { beforeNavigate, goto, pushState } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { PaperWriter, answerMessages, drafts } from '#lib/features/answer/index.js';
-	import { keepsakeLine } from '#lib/features/azit/index.js';
-	import BackHead from '#lib/ui/BackHead.svelte';
+	import { AnswerList, PaperWriter, answerMessages, drafts, type ListAnswer } from '#lib/features/answer/index.js';
+	import { SeasonHead, keepsakeLine } from '#lib/features/azit/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import Offline from '#lib/ui/Offline.svelte';
 	import Toast from '#lib/ui/Toast.svelte';
-	import AnswerCard from './AnswerCard.svelte';
+	import AnswerMenu from './AnswerMenu.svelte';
 	import DeleteWindow from './DeleteWindow.svelte';
 	import { DeleteJudge } from './delete-judge.svelte';
 	import PrivateWindow from './PrivateWindow.svelte';
@@ -38,6 +37,7 @@
 		seasonTag,
 		showsPrivateTag,
 		type Found,
+		questionStateTag,
 		type Row
 	} from './model';
 	import { diary } from './store.svelte';
@@ -79,7 +79,8 @@
 	/** 시즌 목록 화면으로 간다. 시즌 목록에서 왔으면 기록을 되돌리고, 아니면(주소로 바로 엶) 목록 주소로 바꾼다 */
 	function toList(replace: boolean) {
 		diary.reuse = true;
-		if (diary.fromList && !replace) history.back();
+		// 한 장 화면이 열려 있으면 기록이 하나 더 쌓여 있다(#568)
+		if (diary.fromList && !replace) history.go(page.state.answerPage !== undefined ? -2 : -1);
 		else void goto(resolve('/diary'), { replaceState: true });
 	}
 
@@ -365,7 +366,49 @@
 
 	const tag = $derived(season ? seasonTag(season) : null);
 	const day = $derived(season ? dayLabel(season.revealAt) : '');
+
+	/** 목록 카드·한 장 화면에 넘기는 모양. 한마디를 부르는 답은 공개 후, 지운 시즌이 아님, 보이는 질문의 답(flows 11 "한마디를 부르는 답") */
+	const items = $derived<ListAnswer[]>(
+		season
+			? season.answers.map((a) => {
+					const chip = questionStateTag(a);
+					return {
+						id: a.id,
+						questionText: a.questionText,
+						body: a.body,
+						createdAt: a.createdAt,
+						isPrivate: a.isPrivate,
+						tags: [...(showsPrivateTag(season, a) ? [messages.privateTag] : []), ...(chip ? [chip] : [])],
+						commentable: season.revealed && !season.isDeleted && a.questionState === 'visible',
+						isMine: true,
+						authorNickname: ''
+					};
+				})
+			: []
+	);
 </script>
+
+{#snippet cardMenu(a: ListAnswer)}
+	{@const f = season ? findAnswer([season], a.id) : null}
+	{#if f}
+		<AnswerMenu answerId={a.id} rows={rowsOf(f.season, f.answer)} onpick={(row: Row) => pick(a.id, row)} />
+	{/if}
+{/snippet}
+
+{#snippet tags()}
+	{#if tag === 'deleted'}<span class="status-chip">{messages.deletedSeason}</span>
+	{:else if tag === 'closed'}<span class="status-chip">{messages.closedSeason}</span>{/if}
+{/snippet}
+
+{#snippet pageHead()}
+	<span class="hn">{season?.title ?? ''}</span>
+{/snippet}
+
+{#snippet beforeNote()}
+	{#if season && !season.revealed && !season.isDeleted}
+		<p class="note">{season.isSolo ? messages.beforeNoteSolo(day) : messages.beforeNote(day)}</p>
+	{/if}
+{/snippet}
 
 {#if !season && diary.status === 'failed'}
 	<Offline
@@ -376,27 +419,17 @@
 	/>
 {:else}
 	<div class="screen surface-paper paper-screen">
-		<BackHead label={messages.backToList} onclick={() => toList(false)} sticky />
+		<SeasonHead
+			backLabel={messages.backToList}
+			onback={() => toList(false)}
+			title={season?.title ?? null}
+			day={season ? (season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)) : ''}
+			{tags}
+			bandMin={90}
+		/>
 		{#if season}
-			<header class="sh">
-				<h1>{season.title}</h1>
-				<p class="sm">
-					{#if tag === 'deleted'}<span class="status-chip">{messages.deletedSeason}</span>
-					{:else if tag === 'closed'}<span class="status-chip">{messages.closedSeason}</span>{/if}
-					<span>{season.revealed ? messages.revealDone(day) : messages.revealPlanned(day)}</span>
-				</p>
-			</header>
 			<main>
-				<section class="spage">
-					{#each season.answers as answer (answer.id)}
-						<AnswerCard
-							{answer}
-							showTag={showsPrivateTag(season, answer)}
-							rows={rowsOf(season, answer)}
-							onpick={(row: Row) => pick(answer.id, row)}
-						/>
-					{/each}
-				</section>
+				<AnswerList {items} {pageHead} menu={cardMenu} note={beforeNote} />
 			</main>
 		{:else}
 			<p class="center" aria-live="polite">{lateLoading ? messages.loading : ''}</p>
@@ -473,48 +506,19 @@
 		font: var(--t-body);
 		color: var(--tx-sub);
 	}
-	.sh {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		padding: 4px var(--pad) 12px;
-	}
-	h1 {
-		font: var(--t-scene);
-		color: var(--ink);
-		overflow-wrap: anywhere;
-	}
-	.sm {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 8px;
-		font: var(--t-meta-strong);
-		color: var(--tx-meta);
-	}
 	main {
-		padding: 8px var(--pad) 0;
+		padding: 14px var(--pad) 0;
 	}
-	/* 일기장 한 장: 답이 이어진다. 왼쪽 여백선 */
-	.spage {
-		position: relative;
-		margin: 6px 0 24px;
-		padding: 2px 8px 4px 20px;
-		border: 2px solid var(--ink);
-		border-radius: 6px;
-		background: var(--paper);
-		box-shadow: var(--shadow);
+	.hn {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
-	.spage :global(article + article) {
-		border-top: 2px dotted var(--meta);
-	}
-	.spage::before {
-		content: '';
-		position: absolute;
-		left: 10px;
-		top: 0;
-		bottom: 0;
-		width: 2px;
-		background: rgb(215 38 61 / 0.55);
+	/* 공개 전 안내 한 줄(목록 맨 위) */
+	.note {
+		margin-bottom: 12px;
+		font: var(--t-meta);
+		color: var(--tx-meta);
 	}
 </style>

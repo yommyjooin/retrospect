@@ -211,5 +211,10 @@ export const messages = {
 	/** POST 409 nickname_required */
 	commentNicknameRequired: '닉네임을 지으면 한마디를 쓸 수 있어요.',
 	/** 429 too_many_requests(12-17 Q7-481b A): 숫자 없음 */
-	commentTooMany: '잠시 뒤에 다시 써 주세요.'
+	commentTooMany: '잠시 뒤에 다시 써 주세요.',
+	// --- 시즌 안 화면 목록 카드·한 장 화면(#568, flows 11 "시즌 안 화면 공통") ---
+	/** 목록 카드의 읽는 이름 */
+	listCardLabel: (day: string) => `${day}에 남긴 답`,
+	/** 카드 아래 띠: 미리보기할 한마디가 없을 때 */
+	openWord: '열기'
 } as const;
