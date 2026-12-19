@@ -3,14 +3,13 @@
 //     기다리지 않고 바로 웹 첫 주소(`/`)로 바꿔 넣는다. "불러오는 중"이어도, 확인이 끝난 뒤여도 같다. 늦게 온 확인 응답은 버린다.
 // 확인 응답을 붙잡은 채로 "/"와 로그인 버튼을 단언한다(기다림은 expect 기본 시간까지, 고정 sleep 없음). 그 뒤 놓아도 "/"에 머문다.
 // 대상은 다른 탭의 logout·계정 삭제 알림뿐이다(ca9a339). 요청의 401은 이 파일이 보지 않는다(2-3, #561).
-// 시즌 만들기(/seasons/new)도 만들기용 로그인 시트 없이 웹 첫 주소(Q1-598a A). 초대 마당(/i/[code])은 대상이 아니다: 같은 주소에서 로그인 전 모습.
+// 시즌 만들기(/seasons/new)도 만들기용 로그인 시트 없이 웹 첫 주소(Q1-598a A). 초대 마당(/i/[code])은 대상이 아니다: 주소를 바꾸지 않는다(3a28009). 모습이 바뀌는 때는 #607.
 // 재측정(2026-12-19, 652c35e): 확인 중인 /seasons·/more·/diary 탭은 응답을 놓을 때까지 "불러오는 중"에 머물렀다. 확인이 끝난 /diary는 머물렀다.
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import {
 	holdNext,
 	installSharedApi,
 	logoutFromMore,
-	OWNER_NICKNAME,
 	otpField,
 	pathname,
 	phoneLogin,
@@ -176,16 +175,11 @@ test('loaded_azit_tab_goes_to_web_first_address_on_other_tab_logout', async ({ c
 });
 
 test.describe('screens usable without login are not the target of contract 11', () => {
-	/** 마당의 "나" 버튼("{닉네임}(나)"). 로그인 전 마당은 뒷모습뿐이고 닉네임이 없다(flows 01-entry 1절 표) */
+	/** 마당의 "나" 버튼("{닉네임}(나)"). 로그인한 채 연 마당인지 보는 표지 */
 	const meInYard = (p: Page) => p.getByRole('button', { name: /\(나\)$/ });
-	/** 마당 머리의 ←. 로그인 전 마당에는 없다(같은 표 "아래 탭·← 없음") */
+	/** 마당 머리의 ←. 로그인한 채 연 마당인지 보는 표지. 로그인 전 모습으로 바뀌는 때는 #607 */
 	const backInYard = (p: Page) => p.getByRole('button', { name: '시즌 목록으로', exact: true });
 
-	async function expectLoggedOutYard(a: Page) {
-		await expect(backInYard(a)).toHaveCount(0);
-		await expect(meInYard(a)).toHaveCount(0);
-		await expect(a.getByText(OWNER_NICKNAME)).toHaveCount(0);
-	}
 
 	/** 로그인한 채 연 초대 마당("나" 버튼이 보임). B는 더보기 */
 	async function yardOpenWhileLoggedIn(context: BrowserContext) {
@@ -214,15 +208,6 @@ test.describe('screens usable without login are not the target of contract 11', 
 		await expect(phoneLogin(a)).toHaveCount(0);
 	});
 
-	test('invite_yard_shows_the_logged_out_look_on_other_tab_logout', async ({ context }) => {
-		const { a, b, tracker, yard } = await yardOpenWhileLoggedIn(context);
-		await logoutFromMore(b);
-		await a.bringToFront();
-		await expectLoggedOutYard(a);
-		await settle(a, tracker);
-		expect(pathname(a)).toBe(yard);
-	});
-
 	test('writing_in_invite_yard_stays_on_the_yard_address_on_other_tab_logout', async ({ context }) => {
 		const { a, b, tracker, yard } = await yardOpenWhileLoggedIn(context);
 		await a.getByRole('button', { name: '트리: 질문 보기' }).click();
@@ -240,6 +225,10 @@ test.describe('screens usable without login are not the target of contract 11', 
 		expect(pathname(a)).toBe(yard);
 		expect(tracker.navigations.slice(mark).filter((p) => p !== yard)).toEqual([]);
 		await expect(phoneLogin(a)).toHaveCount(0);
-		// 쓰던 글이 남는지는 계약이 정하지 않는다(README 모호한 점 8)
+		// 쓰던 글이 남는지는 #605. 글쓰기를 닫은 뒤에도 마당 주소다
+		const close = a.getByRole('button', { name: '쓰지 않고 닫기', exact: true });
+		if (await close.isVisible()) await close.click();
+		await settle(a, tracker);
+		expect(pathname(a)).toBe(yard);
 	});
 });

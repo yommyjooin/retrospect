@@ -79,7 +79,6 @@
 | | `loaded_azit_tab_goes_to_web_first_address_on_other_tab_logout` | 11 | 통과(회귀 몫. 가짜 서버에 아지트 끝점이 없어 기념품 실패 줄인 채로 본다) |
 | | `invite_yard_stays_on_its_address_on_other_tab_logout` | 11 끝 문장(대상 아님) | 통과(회귀 몫) |
 | | `writing_in_invite_yard_stays_on_the_yard_address_on_other_tab_logout` | 11 끝 문장 | 통과(회귀 몫) |
-| | `invite_yard_shows_the_logged_out_look_on_other_tab_logout` | 11 끝 문장 "로그인 전 모습으로 바뀐다" | **실패**(마당이 로그인한 모습 그대로: ←·관리·"솔방울(나)") |
 | `login-wait-timeout.e2e.ts` | `sheet_login_overtaken_by_a_check_that_does_not_end_in_20s_shows_the_server_line_and_stays` | 7, flows 12절 | **실패**(20초 뒤에도 문구 없음) |
 | `profile-response.e2e.ts` | `late_put_nickname_200_from_previous_account_does_not_reach_the_next_account` | 9, 10 | 통과(아래) |
 | | `late_post_profile_201_from_previous_account_does_not_reach_the_next_account` | 9, 10 | **실패**(더보기에 앞 계정의 "첫이름") |
@@ -112,7 +111,7 @@
 | 11: 따라가지 않음(지금 코드) | `follow-logout` 10개 실패 |
 | 11: 화면이 처음 확인이 끝나기를 기다린 뒤 따라감 | `follow-logout` 9개 실패, `loaded_diary…`만 통과(잡음. 시즌 만들기·마당 시험을 더하기 전에 잼) |
 | 11: 초대 마당도 웹 첫 주소로 보냄(대상을 넓게) | `invite_yard_stays…`·`writing_in_invite_yard…` 주소 단언에서 실패, 3번 반복 12/12(잡음) |
-| 밑그림 11에 `/seasons/new` 더함 | 이 폴더 e2e 68개 중 66 통과. `invite_yard_shows_the_logged_out_look…` 둘만 실패: 밑그림은 마당 화면을 고치지 않았다 |
+| 밑그림 11에 `/seasons/new`·`/azit` 더함 | 이 폴더 e2e 모두 통과(마당 모습 시험은 #607로 옮겨 지움) |
 
 - 밑그림 주의: 이 탭의 로그아웃·계정 삭제 길(토스트 "로그아웃했어요")은 지킨다. 밑그림 11(모든 out에 바로 replace)은 기존 `tests/acceptance/more-logout/`(`logout.e2e.ts`·`logout-timeout.e2e.ts`) 7개를 깼다: 그 토스트가 사라졌다. 이 회귀는 `more-logout`이 본다. 계약 11은 다른 탭 알림만이고(ca9a339), 요청의 401은 각 화면 flows(#561 시즌 만들기 중 401 → 만들기용 로그인 시트)를 따른다. 그 회귀는 `flow-04` 시험이 본다.
 
@@ -129,5 +128,5 @@
 4. `PUT /me/icon`은 e2e로 보지 않았다. 늦은 얼굴 응답이 다음 계정의 얼굴로 들어가도 화면 이름(닉네임)처럼 글자로 가릴 수 없다. 같은 길은 `PUT /me/nickname` 시험이 본다.
 5. 계약 7의 실패 뒤 상태(`checking`인지 `out`인지)를 계약이 말하지 않는다. 시험은 `in`이 아님만 본다. e2e에서 늦은 확인 200 뒤 시즌 탭으로 가는 것은 01-entry "다른 탭에서 로그인" 줄을 따른 추천이다.
 6. 계약 11의 시즌 관리·남의 아지트는 시험하지 않았다. 시즌 만들기·아지트 탭은 시험한다.
-7. 초대 마당의 "로그인 전 모습"(`invite_yard_shows_the_logged_out_look…`)을 시험은 머리 ←("시즌 목록으로")·"{닉네임}(나)" 버튼·주인 닉네임 글자가 없음으로 본다(flows 01-entry 1절 표: 처음 온 사람은 뒷모습, 아래 탭·← 없음). 지금 코드는 다른 탭 로그아웃 뒤에도 마당이 바뀌지 않는다. 이 일이 #598 범위인지, 로그인 전 모습의 기준이 이것으로 맞는지 PM이 정한다.
-8. 다른 탭 로그아웃 알림 뒤 이 탭의 글쓰기에서 쓰던 글이 남는지 계약이 정하지 않는다(2-3 표: 이 탭의 로그아웃은 지움, 401은 남김). 시험은 주소만 본다.
+7. (3a28009로 풀림: 범위 밖) 초대 마당이 다른 탭 로그아웃 뒤 언제 로그인 전 모습으로 바뀌는지는 #607이다. 계약 11은 주소를 바꾸지 않음만 정한다. 모습 시험(efe97c3의 `invite_yard_shows_the_logged_out_look…`)은 지웠고 #607에서 되살린다.
+8. 다른 탭 로그아웃 알림 뒤 이 탭 글쓰기의 쓰던 글: #605. 시험은 주소만 본다.
