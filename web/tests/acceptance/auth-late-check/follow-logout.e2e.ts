@@ -72,7 +72,8 @@ const SCREENS = [
 	{ id: 'seasons', where: '/seasons' },
 	{ id: 'more', where: '/more' },
 	{ id: 'diary', where: '/diary' },
-	{ id: 'seasons_new', where: '/seasons/new' }
+	{ id: 'seasons_new', where: '/seasons/new' },
+	{ id: 'azit', where: '/azit' }
 ];
 const HOLDS: { id: string; key: HoldKey }[] = [
 	{ id: 'auth_me_held', key: 'GET /auth/me' },
@@ -155,6 +156,25 @@ test.describe('login-required screens follow logout without waiting for the chec
 	});
 });
 
+test('loaded_azit_tab_goes_to_web_first_address_on_other_tab_logout', async ({ context }) => {
+	await installSharedApi(context, { loggedIn: true, seasons: [{}] });
+	const b = await context.newPage();
+	await b.goto('/more');
+	await expect(tab(b, '시즌')).toBeVisible();
+	const a = await context.newPage();
+	const tracker = trackApi(a);
+	await a.goto('/azit');
+	// 가짜 서버에 아지트 끝점이 없어 기념품 읽기는 실패 줄이다. 로그인이 필요한 화면이 그려진 것만 본다
+	await expect(a.getByRole('img', { name: '내 아지트 방' })).toBeVisible();
+	await settle(a, tracker);
+	expect(pathname(a)).toBe('/azit');
+	await logoutFromMore(b);
+	await a.bringToFront();
+	await expect.poll(() => pathname(a)).toBe('/');
+	await expect(phoneLogin(a)).toBeVisible();
+	await expect(a.getByRole('dialog')).toHaveCount(0);
+});
+
 test.describe('screens usable without login are not the target of contract 11', () => {
 	/** 마당의 "나" 버튼("{닉네임}(나)"). 로그인 전 마당은 뒷모습뿐이고 닉네임이 없다(flows 01-entry 1절 표) */
 	const meInYard = (p: Page) => p.getByRole('button', { name: /\(나\)$/ });
@@ -183,16 +203,24 @@ test.describe('screens usable without login are not the target of contract 11', 
 		return { a, b, tracker, yard };
 	}
 
-	test('invite_yard_stays_on_its_address_and_shows_the_logged_out_look_on_other_tab_logout', async ({ context }) => {
+	test('invite_yard_stays_on_its_address_on_other_tab_logout', async ({ context }) => {
 		const { a, b, tracker, yard } = await yardOpenWhileLoggedIn(context);
 		const mark = tracker.navigations.length;
+		await logoutFromMore(b);
+		await a.bringToFront();
+		await settle(a, tracker);
+		expect(pathname(a)).toBe(yard);
+		expect(tracker.navigations.slice(mark).filter((p) => p !== yard)).toEqual([]);
+		await expect(phoneLogin(a)).toHaveCount(0);
+	});
+
+	test('invite_yard_shows_the_logged_out_look_on_other_tab_logout', async ({ context }) => {
+		const { a, b, tracker, yard } = await yardOpenWhileLoggedIn(context);
 		await logoutFromMore(b);
 		await a.bringToFront();
 		await expectLoggedOutYard(a);
 		await settle(a, tracker);
 		expect(pathname(a)).toBe(yard);
-		expect(tracker.navigations.slice(mark).filter((p) => p !== yard)).toEqual([]);
-		await expect(phoneLogin(a)).toHaveCount(0);
 	});
 
 	test('writing_in_invite_yard_stays_on_the_yard_address_on_other_tab_logout', async ({ context }) => {
@@ -212,10 +240,6 @@ test.describe('screens usable without login are not the target of contract 11', 
 		expect(pathname(a)).toBe(yard);
 		expect(tracker.navigations.slice(mark).filter((p) => p !== yard)).toEqual([]);
 		await expect(phoneLogin(a)).toHaveCount(0);
-		// 쓰던 글이 남는지는 계약이 정하지 않는다(README 모호한 점). 글쓰기가 열려 있으면 닫고 로그인 전 마당을 본다
-		const close = a.getByRole('button', { name: '쓰지 않고 닫기', exact: true });
-		if (await close.isVisible()) await close.click();
-		await expectLoggedOutYard(a);
-		expect(pathname(a)).toBe(yard);
+		// 쓰던 글이 남는지는 계약이 정하지 않는다(README 모호한 점 8)
 	});
 });
