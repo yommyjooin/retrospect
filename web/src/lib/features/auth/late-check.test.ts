@@ -7,9 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const sendMock = vi.hoisted(() => vi.fn());
 const emitLogin = vi.hoisted(() => vi.fn());
+const notify = vi.hoisted(() => vi.fn());
 vi.mock('#lib/api/index.js', () => ({ send: sendMock }));
 vi.mock('./session', () => ({ startSession: () => Promise.resolve({}) }));
-vi.mock('#lib/platform/index.js', () => ({ getPlatform: () => Promise.resolve({ session: { notify: vi.fn() } }) }));
+vi.mock('#lib/platform/index.js', () => ({ getPlatform: () => Promise.resolve({ session: { notify } }) }));
 vi.mock('./events', () => ({ emitLogin, emitLogout: vi.fn() }));
 
 type State = typeof import('./state.svelte');
@@ -67,6 +68,7 @@ beforeEach(async () => {
 	auto = new Map();
 	sendMock.mockReset();
 	emitLogin.mockReset();
+	notify.mockReset();
 	sendMock.mockImplementation((_api: unknown, _method: string, path: string) =>
 		auto.has(path) ? Promise.resolve(auto.get(path)) : new Promise((resolve) => pending.push({ path, resolve }))
 	);
@@ -82,6 +84,7 @@ async function loggedIn(): Promise<void> {
 	expect(s.auth.status).toBe('in');
 	expect(s.auth.nickname).toBe('솔방울');
 	emitLogin.mockReset();
+	notify.mockReset();
 }
 
 function expectOut(): void {
@@ -233,5 +236,139 @@ describe('로그아웃 뒤 새 세션 확인(계약 5)', () => {
 		expect(s.auth.userId).toBe('u2');
 		expect(s.auth.nickname).toBe('귤껍질');
 		expect(s.auth.icon).toEqual(OTHER_ICON);
+	});
+});
+
+/** 이 탭이 다른 탭에 login을 알린 횟수(platform session.notify('login')) */
+const loginNotices = () => notify.mock.calls.filter((c) => c[0] === 'login').length;
+const profileCalls = () => pending.filter((p) => p.path === '/me/profile').length;
+
+/** 프로미스가 끝났는지 본다(끝날 때 표시) */
+function track(p: Promise<void>): { done: () => boolean } {
+	let done = false;
+	void p.then(() => (done = true));
+	return { done: () => done };
+}
+
+describe('새 확인에 밀린 로그인(계약 6)', () => {
+	it('login_superseded_by_new_check_waits_for_it_then_succeeds_with_one_login_alert', async () => {
+		const login = s.markLoggedIn(user('u1'));
+		const state = track(login);
+		await vi.waitFor(() => expect(profileCalls()).toBe(1));
+		const check = s.recheckSession();
+		await vi.waitFor(() => expect(pending.some((p) => p.path === '/auth/me')).toBe(true));
+		// 로그인의 프로필 응답이 먼저 온다: 새 확인 때문에 버려진다
+		await respond('/me/profile', profile200('솔방울'));
+		await flush();
+		expect(state.done()).toBe(false);
+		await respond('/auth/me', me200('u1'));
+		await flush();
+		expect(state.done()).toBe(false);
+		await respond('/me/profile', profile200('솔방울'));
+		await login;
+		// 로그인이 돌아온 때: 성공(in), 같은 계정 알림 꼭 한 번, 다른 탭에 login
+		expect(s.auth.status).toBe('in');
+		expect(s.auth.userId).toBe('u1');
+		expect(s.auth.nickname).toBe('솔방울');
+		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(loginNotices()).toBe(1);
+		await check;
+		await flush();
+		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(loginNotices()).toBe(1);
+	});
+
+	it('login_profile_arriving_between_the_new_check_steps_still_waits_for_the_check', async () => {
+		const login = s.markLoggedIn(user('u1'));
+		const state = track(login);
+		await vi.waitFor(() => expect(profileCalls()).toBe(1));
+		const check = s.recheckSession();
+		await respond('/auth/me', me200('u1'));
+		// 새 확인의 프로필 요청이 나간 뒤 로그인의 프로필 응답이 온다(먼저 보낸 것이 먼저 온다)
+		await vi.waitFor(() => expect(profileCalls()).toBe(2));
+		await respond('/me/profile', profile200('솔방울'));
+		await flush();
+		expect(state.done()).toBe(false);
+		await respond('/me/profile', profile200('솔방울'));
+		await login;
+		expect(s.auth.status).toBe('in');
+		expect(emitLogin.mock.calls).toEqual([['u1']]);
+		expect(loginNotices()).toBe(1);
+		await check;
+		await flush();
+		expect(emitLogin.mock.calls).toEqual([['u1']]);
+	});
+
+	it('login_superseded_by_new_check_of_another_account_alerts_only_that_account', async () => {
+		const login = s.markLoggedIn(user('u1'));
+		await vi.waitFor(() => expect(profileCalls()).toBe(1));
+		const check = s.recheckSession();
+		await respond('/me/profile', profile200('솔방울'));
+		await respond('/auth/me', me200('u2'));
+		await respond('/me/profile', profile200('귤껍질', OTHER_ICON));
+		await login;
+		expect(s.auth.status).toBe('in');
+		expect(s.auth.userId).toBe('u2');
+		expect(s.auth.nickname).toBe('귤껍질');
+		expect(emitLogin.mock.calls).toEqual([['u2']]);
+		expect(loginNotices()).toBe(1);
+		await check;
+		await flush();
+		expect(emitLogin.mock.calls).toEqual([['u2']]);
+	});
+
+	it('login_discarded_by_logout_ends_without_changing_state_or_alerting', async () => {
+		const login = s.markLoggedIn(user('u1'));
+		await vi.waitFor(() => expect(profileCalls()).toBe(1));
+		s.markLoggedOut();
+		await respond('/me/profile', profile200('솔방울'));
+		await login;
+		await flush();
+		expectOut();
+		expect(emitLogin).not.toHaveBeenCalled();
+		expect(loginNotices()).toBe(0);
+	});
+});
+
+describe('버려진 응답은 로그인 알림을 보내지 않는다(계약 2, QA R2)', () => {
+	it('check_profile_discarded_by_new_login_sends_no_login_alert_and_does_not_set_in', async () => {
+		const old = s.checkSession();
+		await respond('/auth/me', me200('u1'));
+		await vi.waitFor(() => expect(profileCalls()).toBe(1));
+		const login = s.markLoggedIn(user('u2'));
+		await vi.waitFor(() => expect(profileCalls()).toBe(2));
+		// 옛 확인의 프로필 응답(먼저 보낸 것)이 온다: 버려진다
+		await respond('/me/profile', profile200('솔방울'));
+		await old;
+		await flush();
+		expect(emitLogin).not.toHaveBeenCalled();
+		expect(s.auth.status).not.toBe('in');
+		expect(s.auth.nickname).toBeNull();
+		await respond('/me/profile', profile200('귤껍질', OTHER_ICON));
+		await login;
+		await flush();
+		expect(s.auth.status).toBe('in');
+		expect(s.auth.userId).toBe('u2');
+		expect(emitLogin.mock.calls).toEqual([['u2']]);
+	});
+
+	it('check_profile_discarded_by_new_check_sends_no_login_alert_and_does_not_set_in', async () => {
+		const old = s.checkSession();
+		await respond('/auth/me', me200('u1'));
+		await vi.waitFor(() => expect(profileCalls()).toBe(1));
+		const fresh = s.recheckSession();
+		await vi.waitFor(() => expect(pending.some((p) => p.path === '/auth/me')).toBe(true));
+		await respond('/me/profile', profile200('솔방울'));
+		await old;
+		await flush();
+		expect(emitLogin).not.toHaveBeenCalled();
+		expect(s.auth.status).not.toBe('in');
+		expect(s.auth.nickname).toBeNull();
+		await respond('/auth/me', me200('u1'));
+		await respond('/me/profile', profile200('솔방울'));
+		await fresh;
+		await flush();
+		expect(s.auth.status).toBe('in');
+		expect(s.auth.nickname).toBe('솔방울');
 	});
 });
