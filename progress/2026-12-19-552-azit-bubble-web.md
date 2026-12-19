@@ -61,3 +61,15 @@
 - WebKit: 이 맥에서는 판단할 수 없다. 브랜치의 sheet·save(webkit-390) 41개와 바꾸지 않은 origin/main 05ccd44의 azit-tab/tabs·face-change/nickname-same 6개가 똑같이 "html intercepts pointer events" 시간 초과로 실패한다. 1차(6d8139d)에서는 같은 맥에서 WebKit이 모두 통과했다. 환경 문제로 보고 CI WebKit job에 넘긴다.
 - features.json `azit-bubble`: CI(WebKit job 포함)가 통과하면 `passes: true`를 권고한다.
 - 남은 권고는 #592·#593.
+
+## QA 3차 (qa-reviewer, 12-19, edb0bae..6a2058c)
+
+- 판정: 반려 1건(이 노트). 구현·테스트·문서 넷은 통과.
+  - 막는 것: 이 노트 "결정" 절 14줄 "빈 아지트의 두 안내는 ① 쓰기 안내 → ② 기념품 안내 순서다. … 움직임 줄이기면 ①에서 멈춘다"가 지금 구현(① 기념품 안내 → ② 쓰기 안내, 기념품 안내에서 멈춤)과 다르다. 고칠 것(PM): 그 줄을 취소선으로 두고 대표 12-19 원문을 붙인다(flows 11·requirements와 같은 방식).
+- 인수 테스트(c4e50a2): 단언이 약해지지 않았다. `expectFirstShown`은 후보 글이 처음 보이는 때를 기다려 그 글 하나인지 바로 본다(5초 안에 아무것도 안 보이면 실패). 사본으로 옛 순서(`[writeGuide, bubble]`)를 넣으면 mine.e2e 5개·save.e2e 1개, 모두 6개가 실패한다(r3-mut-oldorder.txt). 되돌렸다.
+- 구현 커밋 6a2058c는 `web/tests/acceptance/`를 건드리지 않았다(`git diff c4e50a2 -- web/tests/acceptance/` 빈 값).
+- 문서 넷(flows 11, requirements/azit.md, copy 7절, 시안 .md)과 구현이 같다: ① 기념품 안내 → ② 쓰기 안내, 움직임 줄이기면 기념품 안내에서 멈춤, 비운 뒤 기념품 안내부터, 누르면 쓰기 시트, 단추 이름 "말풍선 쓰기". 옛 순서는 취소선이나 "바뀌었다"는 기록으로만 남았다.
+- 검사: lint 0, `npm run check` 0 오류, vitest 88파일 1043 통과, Playwright azit-bubble·azit-tab·azit-layout chromium-390 313 통과 4 건너뜀. WebKit: 이번에는 이 맥에서 돈다. azit-bubble mine·save·sheet webkit-390 66 통과.
+- 끝없이 도는 말풍선을 멈추는 길(쓰기 시트 열기 말고, 지금 구현에서 실제로 되는 것만):
+  - 내 방(내 말풍선 여럿, 빈 아지트 안내): 기기의 움직임 줄이기 설정 하나뿐이다. 켜 두면 첫 말풍선 또는 기념품 안내에서 멈춘다. 탭이 가려진 동안은 세지 않지만 돌아오면 다시 돈다.
+  - 남의 방: 움직임 줄이기, 그리고 말풍선을 마우스·손가락으로 누르기(다음 글로 바뀌고, 방을 다시 열 때까지 저절로 돌지 않는다). 키보드로는 누를 수 없다(그 단추는 `aria-hidden`, `tabindex=-1`). 화면 읽기는 숨은 글로 모든 말풍선을 한 번씩 읽고, 바뀌는 글은 읽지 않는다.
