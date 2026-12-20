@@ -5,7 +5,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { backArrow } from "../azit-visit/helpers";
 import { watchArrivals } from "../hanmadi/request-results";
-import { AZIT_TITLE, POST_COMMENT, type Opened, type ScreenId } from "./fake";
+import { AZIT_CODE, AZIT_TITLE, POST_COMMENT, type Opened, type ScreenId } from "./fake";
+import { tabBar } from "../azit-tab/helpers";
 import {
   WROTE_TOAST,
   answers,
@@ -131,6 +132,61 @@ for (const screen of SCREENS) {
       await expect(pageInput(page, o)).toHaveValue(DRAFT_A);
     });
 
+    for (const [id, reply] of [
+      ["bad_request_400", { status: 400, body: { error: "invalid_comment_body" } }],
+      ["forbidden_403", { status: 403, body: { error: "not_participant" } }],
+      ["not_found_404", { status: 404, body: { error: "not_found" } }],
+      ["not_revealed_409", { status: 409, body: { error: "not_revealed" } }],
+      ["nickname_required_409", { status: 409, body: { error: "nickname_required" } }],
+    ] as const) {
+      test(`a_send_refused_with_${id}_keeps_the_draft_after_flipping_away_and_back`, async ({
+        page,
+      }) => {
+        // flows 11 "쓰던 글" "보내기 실패·거절(… 400, 403, 404, 409, 429)": 그 답의 쓰던 글이 남는다
+        const o = await openList(page, screen, { answers: answers(2) });
+        o.comments.on(POST_COMMENT, () => reply);
+        await openCard(page, o.questions[0] ?? "");
+        await pageInput(page, o).fill(DRAFT_A);
+        await pageSend(page).click();
+        await expect.poll(() => o.comments.callsTo(POST_COMMENT).length).toBe(1);
+        await expect(
+          onePage(page).getByRole("alert").filter({ hasText: /\S/ }).first(),
+        ).toBeVisible();
+        await expect(pageInput(page, o)).toHaveValue(DRAFT_A);
+        await nextButton(page).click();
+        await showAt(page, o, 1);
+        await expect(pageInput(page, o)).toHaveValue("");
+        await prevButton(page).click();
+        await showAt(page, o, 0);
+        await expect(pageInput(page, o)).toHaveValue(DRAFT_A);
+      });
+    }
+
+    test("leaving_by_a_bottom_tab_and_coming_back_drops_drafts", async ({
+      page,
+    }) => {
+      // flows 11 "쓰던 글" "시즌 안 화면을 떠남: 다른 주소로 감(아래 탭, …)": 모든 답의 쓰던 글을 버린다
+      const o = await openList(page, screen, { answers: answers(2) });
+      await openCard(page, o.questions[0] ?? "");
+      await pageInput(page, o).fill(DRAFT_A);
+      await nextButton(page).click();
+      await showAt(page, o, 1);
+      await pageInput(page, o).fill(DRAFT_B);
+      await pageBack(page).click();
+      await expect(onePage(page)).toHaveCount(0);
+      await tabBar(page).getByRole("link", { name: "더보기", exact: true }).click();
+      await expect
+        .poll(() => decodeURIComponent(new URL(page.url()).pathname))
+        .not.toBe(decodeURIComponent(o.path));
+      await page.goBack();
+      await expect(card(page, o.questions[0] ?? "")).toBeVisible();
+      await openCard(page, o.questions[0] ?? "");
+      await expect(pageInput(page, o)).toHaveValue("");
+      await nextButton(page).click();
+      await showAt(page, o, 1);
+      await expect(pageInput(page, o)).toHaveValue("");
+    });
+
     test("drafts_are_kept_only_in_screen_memory_not_on_the_device", async ({
       page,
     }) => {
@@ -218,3 +274,24 @@ for (const screen of SCREENS) {
     });
   });
 }
+
+test.describe("drafts on azit one page and the yard link", () => {
+  test("leaving_by_the_yard_link_and_coming_back_drops_drafts", async ({
+    page,
+  }) => {
+    // flows 11 "쓰던 글" "다른 주소로 감(… 마당 보기 등)". "마당 보기"는 남의 아지트 머리 띠에만 있다("두 화면이 다른 곳")
+    const o = await openList(page, "azit", { answers: answers(2) });
+    await openCard(page, o.questions[0] ?? "");
+    await pageInput(page, o).fill(DRAFT_A);
+    await pageBack(page).click();
+    await expect(onePage(page)).toHaveCount(0);
+    await page.getByRole("link", { name: /마당 보기$/ }).first().click();
+    await expect
+      .poll(() => decodeURIComponent(new URL(page.url()).pathname))
+      .toBe(`/i/${AZIT_CODE}`);
+    await page.goBack();
+    await expect(card(page, o.questions[0] ?? "")).toBeVisible();
+    await openCard(page, o.questions[0] ?? "");
+    await expect(pageInput(page, o)).toHaveValue("");
+  });
+});

@@ -298,3 +298,57 @@ test.describe("diary actions menu with the one page", () => {
     await expect(card(page, q0)).toContainText(C_NEW);
   });
 });
+
+test.describe("diary season head tag", () => {
+  for (const [id, season, tag] of [
+    ["closed", { closed: true }, "닫힘"],
+    ["deleted", { deleted: true }, "지운 시즌"],
+  ] as const) {
+    test(`the_${id}_tag_sits_at_the_end_of_the_reveal_day_line`, async ({
+      page,
+    }) => {
+      // flows 11 "두 화면이 다른 곳" 머리 띠(다이어리): 꼬리표 "닫힘"/"지운 시즌"은 공개일 줄 끝
+      const o = await openList(page, S, {
+        answers: answers(2),
+        diarySeason: season,
+      });
+      const firstTop = await card(page, o.questions[0] ?? "").evaluate(
+        (el) => el.getBoundingClientRect().top,
+      );
+      const r = await page.evaluate(
+        ({ tag, day, above }) => {
+          const rects: { text: string; l: number; r: number; t: number; b: number }[] = [];
+          const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            const text = (n.textContent ?? "").trim();
+            const el = n.parentElement;
+            if (!text || !el || el.closest('[role="dialog"]')) continue;
+            const cs = getComputedStyle(el);
+            if (cs.visibility === "hidden" || cs.display === "none") continue;
+            const range = document.createRange();
+            range.selectNodeContents(n);
+            const b = range.getBoundingClientRect();
+            if (!b.width || !b.height || b.bottom > above + 1) continue;
+            rects.push({ text, l: b.left, r: b.right, t: b.top, b: b.bottom });
+          }
+          const dayLine = rects.find((x) => x.text.includes(day));
+          const chip = rects.find((x) => x.text === tag);
+          if (!dayLine || !chip) return { dayLine, chip, sameRow: false, after: false, last: [] as string[] };
+          const cy = (chip.t + chip.b) / 2;
+          const sameRow = cy > dayLine.t && cy < dayLine.b;
+          const after = chip.l >= dayLine.r - 1;
+          const last = rects
+            .filter((x) => x !== chip && x.l >= chip.r - 1 && (x.t + x.b) / 2 > dayLine.t && (x.t + x.b) / 2 < dayLine.b)
+            .map((x) => x.text);
+          return { dayLine, chip, sameRow, after, last };
+        },
+        { tag, day: "11월 30일", above: firstTop },
+      );
+      expect(r.dayLine, "머리에 공개일 줄").toBeTruthy();
+      expect(r.chip, `머리에 꼬리표 ${tag}`).toBeTruthy();
+      expect(r.sameRow, "꼬리표는 공개일 줄과 같은 줄").toBe(true);
+      expect(r.after, "꼬리표는 공개일 글 뒤").toBe(true);
+      expect(r.last, "꼬리표 오른쪽에 같은 줄 글이 없다(줄 끝)").toEqual([]);
+    });
+  }
+});
