@@ -1,10 +1,11 @@
 // 남의 아지트(/azit/{닉네임})의 아지트 말풍선(#552). 판은 보통.
 // 명세: docs/design/flows/11-azit-diary.md "아지트 말풍선"(보이는 곳, 분기표: 남의 방, "누른 뒤 멈춤", 도는 규칙, 경계 "남의 방 목록 다음 페이지"),
-// 시안 design/current/azit-bubble-552.md "내 것·남의 것"(그림은 aria-hidden + 숨은 글 하나).
+// 시안 design/current/azit-bubble-552.md "내 것·남의 것". #593 뒤 말풍선 단추·화면 읽기·멈춤은 pause.e2e.ts.
 // 가짜 API = ../azit-visit/fake-api.ts(나 = 털실, O = 가람, 지금 = 서울 2026-12-26 낮) + world.ts 덮개.
 import { expect, test } from '@playwright/test';
 import { CODE_XMAS, seasonPath } from '../azit-visit/helpers';
 import { COPY } from './copy';
+import { useNormalBubbleEdition } from './hidden-edition';
 import {
 	O,
 	Ticker,
@@ -14,17 +15,20 @@ import {
 	expectStays,
 	freezeClock,
 	guideButton,
-	occurrences,
 	openVisit,
 	ownerRoom,
 	prepareVisit,
-	readableText,
 	roomPath,
 	sheet,
 	shownTexts
 } from './world';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
 
 const B1 = '가람의 첫 말';
 const B2 = '겨울엔 붕어빵';
@@ -109,26 +113,20 @@ test.describe('visited azit bubbles', () => {
 		await expectShown(page, ALL, B1);
 		await expect(editButton(page)).toHaveCount(0);
 		await expect(guideButton(page)).toHaveCount(0);
-		await expect(page.getByRole('button', { name: /말풍선/ }), '남의 방에 말풍선 단추가 없다').toHaveCount(0);
+		// #593: 목록 여럿이면 말풍선 자체가 단추 하나("가람의 말풍선. 지금 …", pause.e2e.ts). 고치기·쓰기·멈춤 단추는 없다
+		await expect(
+			page.getByRole('button', { name: /말풍선 (고치기|쓰기|멈추기|이어 보기)/ }),
+			'남의 방에 고치기·쓰기·멈춤 단추가 없다'
+		).toHaveCount(0);
+		await expect(page.getByRole('button', { name: /말풍선/ }), '말풍선 단추는 하나뿐').toHaveCount(1);
 		await pressShownBubble(page, B1);
 		await expect(sheet(page)).toHaveCount(0);
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 		expect(api.calls.filter((c) => c.method === 'PUT'), '남의 방에서 PUT 없음').toEqual([]);
 	});
 
-	test('visit_screen_reader_reads_all_bubbles_once_in_order_from_one_hidden_text', async ({ page }) => {
-		await openVisit(page, THREE);
-		await expectShown(page, ALL, B1);
-		const read = await readableText(page);
-		for (const b of THREE) expect(occurrences(read, b), `"${b}"를 한 번 읽는다`).toBe(1);
-		const at = THREE.map((b) => read.indexOf(b));
-		expect(at, '말풍선 목록 순서대로').toEqual([...at].sort((a, b) => a - b));
-		// 도는 동안 읽는 글이 바뀌지 않는다
-		await freezeClock(page);
-		await new Ticker(page).step();
-		await expectShown(page, ALL, B2);
-		expect(await readableText(page)).toBe(read);
-	});
+	// #593으로 바뀜: 목록 여럿이면 모든 글을 읽던 숨은 글을 없애고 말풍선 단추 이름이 지금 보이는 글을 읽는다(copy 10절).
+	// 화면 읽기 테스트는 pause.e2e.ts(visit_screen_reader_reads_only_the_shown_text_…, visit_room_with_one_bubble_…)로 옮겼다.
 
 	test('while_the_visit_room_is_loading_the_bubble_spot_is_empty', async ({ page }) => {
 		const { api } = await prepareVisit(page, THREE);

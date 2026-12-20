@@ -37,9 +37,14 @@
 		onloggedout: () => void;
 		/** 프로필 수정 화면을 연다(프로필 불러오기 실패의 다시 시도하기) */
 		onchange: () => void;
+		/**
+		 * 로그아웃을 보내는 중이거나 마치고 떠나는 중이다(#631). 부르는 쪽은 이 동안 세션이 끝났다고 스스로 이동하지 않는다:
+		 * 로그아웃이 상태를 끈 뒤 시트 기록을 되돌리기 전에 주소를 바꿔 넣으면 시트 칸이 첫 주소가 되고, 되돌린 뒤 `/more`에 첫 화면이 그려진다.
+		 */
+		loggingOut?: boolean;
 	};
 
-	let { onloggedout, onchange }: Props = $props();
+	let { onloggedout, onchange, loggingOut = $bindable(false) }: Props = $props();
 
 	type ToastView = {
 		text: string;
@@ -105,7 +110,6 @@
 	// 시트는 기록 하나(#409, web-client-parts.md "뒤로 가기"): 열 때 pushState, 닫기·Esc·가림막도 history.back().
 	const LOGOUT_SHEET = 'logout';
 	const logoutOpen = $derived(page.state.sheet?.id === LOGOUT_SHEET);
-	let loggingOut = $state(false);
 	let logoutFailed = $state<'offline' | 'server' | null>(null);
 
 	function openLogout() {

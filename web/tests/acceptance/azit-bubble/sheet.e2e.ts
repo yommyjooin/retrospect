@@ -3,6 +3,7 @@
 // 문구 docs/content/azit-bubble-copy.md 1–3·6절, 시안 design/current/azit-bubble-552.md "쓰기 시트"(입력 글씨 16px, 키보드 화살표).
 import { expect, test, type Page } from '@playwright/test';
 import { COPY, MAX_LEN, codePoints } from './copy';
+import { useNormalBubbleEdition } from './hidden-edition';
 import {
 	PUT_KEY,
 	addButton,
@@ -23,6 +24,11 @@ import {
 } from './world';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
 
 /** 빈 아지트에서 쓰기 시트를 연다 */
 async function openEmptySheet(page: Page) {

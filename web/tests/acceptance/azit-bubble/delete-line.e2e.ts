@@ -5,8 +5,14 @@
 import { expect, test, type Page } from '@playwright/test';
 import { COPY } from './copy';
 import { NOTHING, WITH_ANSWERS, bubbleRow, openDeletePreview } from './delete-preview';
+import { useNormalBubbleEdition } from './hidden-edition';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
 
 /** "지워지는 것" 줄 글(위에서 아래). 아지트 말풍선 줄이 든 목록 */
 async function goneRows(page: Page): Promise<string[]> {

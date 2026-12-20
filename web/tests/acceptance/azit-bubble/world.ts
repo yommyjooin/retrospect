@@ -244,8 +244,17 @@ export async function expectStays(page: Page, cands: readonly string[], expected
  * 첫 글이 보인 직후에 부른다. 화면이 4초 타이머를 건 때와 멈춘 때의 차이는 0.4초보다 작다고 본다.
  */
 export async function freezeClock(page: Page): Promise<void> {
-	const now = await page.evaluate(() => Date.now());
-	await page.clock.pauseAt(now + 10);
+	// 페이지 시각을 읽은 뒤 pauseAt까지 10ms가 넘게 지나면(느린 CI WebKit) "Cannot fast-forward to the past"가 난다.
+	// 여유를 늘리지 않고(첫 Ticker step의 0.4초 여유를 지킨다) 시각을 다시 읽어 다시 시도한다
+	for (let attempt = 1; ; attempt += 1) {
+		const now = await page.evaluate(() => Date.now());
+		try {
+			await page.clock.pauseAt(now + 10);
+			return;
+		} catch (e) {
+			if (attempt >= 8 || !/to the past/i.test(String(e))) throw e;
+		}
+	}
 }
 
 /** 도는 시계: 처음 한 번은 4초 + 0.4초(바뀜 0.3초 여유), 그다음은 4초씩 */
@@ -326,4 +335,125 @@ export async function liveAround(page: Page, texts: readonly string[]): Promise<
 		}
 		return out;
 	}, texts);
+}
+
+// ----- 멈춤(#593) -----
+
+/** 내 아지트 멈춤 배지(⏸, 돌 때). copy 9절 */
+export const pauseBadge = (p: Page) => p.getByRole('button', { name: COPY.pauseBadge, exact: true });
+/** 내 아지트 멈춤 배지(▶, 배지 멈춤일 때). copy 9절 */
+export const resumeBadge = (p: Page) => p.getByRole('button', { name: COPY.resumeBadge, exact: true });
+/** 멈춤 배지(⏸·▶ 어느 쪽이든) */
+export const anyBadge = (p: Page) =>
+	p.getByRole('button', { name: new RegExp(`^(${COPY.pauseBadge}|${COPY.resumeBadge})$`) });
+/** 남의 방 말풍선 단추(목록 여럿). 이름 "{닉네임}의 말풍선. 지금 {보이는 글}"(copy 10절) */
+export const visitBubbleButton = (p: Page, nickname = O) =>
+	p.getByRole('button', { name: new RegExp(`^${nickname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}의 말풍선\\. 지금 `) });
+
+/** Tab을 눌러 target에 초점이 갈 때까지(최대 tries번). 가지 않으면 실패한다 */
+export async function tabTo(page: Page, target: Locator, tries = 40): Promise<void> {
+	for (let i = 0; i < tries; i += 1) {
+		await page.keyboard.press('Tab');
+		if (await target.evaluate((el) => el === document.activeElement).catch(() => false)) return;
+	}
+	throw new Error('Tab으로 초점이 가지 않았다');
+}
+
+/** 지금 초점을 가진 요소가 이 글을 품는지(글 또는 aria-label). body는 세지 않는다 */
+export async function focusHolds(page: Page, text: string): Promise<boolean> {
+	return page.evaluate((t) => {
+		const el = document.activeElement;
+		if (!el || el === document.body || el === document.documentElement) return false;
+		return (el.textContent ?? '').includes(t) || (el.getAttribute('aria-label') ?? '').includes(t);
+	}, text);
+}
+
+/**
+ * 화면 읽기가 읽는 글의 근사(#593): aria-hidden·display none·visibility hidden 밖에서, aria-label이 있는 요소는 그 이름만 읽고
+ * 안을 읽지 않는다(이름이 내용을 덮는다). 그 밖은 글 마디를 문서 차례로 잇는다.
+ */
+export async function spokenText(page: Page): Promise<string> {
+	return page.evaluate(() => {
+		const parts: string[] = [];
+		const visit = (n: Node) => {
+			if (n.nodeType === Node.TEXT_NODE) {
+				const t = (n.textContent ?? '').trim();
+				if (t) parts.push(t);
+				return;
+			}
+			if (!(n instanceof Element)) return;
+			if (['SCRIPT', 'STYLE', 'TEMPLATE'].includes(n.tagName)) return;
+			if (n.getAttribute('aria-hidden') === 'true') return;
+			const cs = getComputedStyle(n);
+			if (cs.display === 'none' || cs.visibility === 'hidden') return;
+			const label = n.getAttribute('aria-label');
+			if (label !== null && label.trim() !== '') {
+				parts.push(label.trim());
+				return;
+			}
+			for (const c of Array.from(n.childNodes)) visit(c);
+		};
+		visit(document.body);
+		return parts.join('\n');
+	});
+}
+
+/** 설명: aria-description, 없으면 aria-describedby가 가리키는 글 */
+export async function descriptionOf(target: Locator): Promise<string> {
+	return target.evaluate((el) => {
+		const own = el.getAttribute('aria-description');
+		if (own !== null) return own.trim();
+		const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
+		return ids
+			.map((id) => (document.getElementById(id)?.textContent ?? '').trim())
+			.join(' ')
+			.trim();
+	});
+}
+
+/** 알림 자리(aria-live·role=status/alert/log)의 글 모두 */
+export async function liveRegionText(page: Page): Promise<string> {
+	return page.evaluate(() =>
+		Array.from(
+			document.querySelectorAll<HTMLElement>('[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"]')
+		)
+			.map((n) => n.textContent ?? '')
+			.join('|')
+	);
+}
+
+/**
+ * 실제 시간 ms 동안 measure()가 돌려준 세로 자리(px)의 최대 - 최소. 흔들림(2.4초 주기 위아래 3px)을 잰다.
+ * 흔들리면 1px 이상, 서 있으면 0.5px 미만이라고 본다. 샘플이 8개 미만이면 실패한다.
+ */
+export async function verticalRange(measure: () => Promise<number | null>, ms = 2_700): Promise<number> {
+	const ys: number[] = [];
+	const end = Date.now() + ms;
+	while (Date.now() < end) {
+		const y = await measure();
+		if (y !== null) ys.push(y);
+		await new Promise((r) => setTimeout(r, 40));
+	}
+	expect(ys.length, '자리를 잰 횟수').toBeGreaterThanOrEqual(8);
+	return Math.max(...ys) - Math.min(...ys);
+}
+
+/** 보이는 말풍선 글(text)의 세로 흔들림 폭 */
+export const textMotion = (page: Page, text: string, ms?: number) =>
+	verticalRange(async () => (await shownTexts(page, [text]))[0]?.box.y ?? null, ms);
+
+/** 요소의 세로 흔들림 폭 */
+export const boxMotion = (target: Locator, ms?: number) =>
+	verticalRange(async () => (await target.boundingBox())?.y ?? null, ms);
+
+/** 기기 저장소(localStorage·sessionStorage)와 쿠키 */
+export async function deviceState(page: Page): Promise<string> {
+	return page.evaluate(() => {
+		const dump = (s: Storage) =>
+			Array.from({ length: s.length }, (_, i) => s.key(i) ?? '')
+				.sort()
+				.map((k) => `${k}=${s.getItem(k)}`)
+				.join(';');
+		return `${dump(localStorage)}#${dump(sessionStorage)}#${document.cookie}`;
+	});
 }

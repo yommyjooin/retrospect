@@ -119,7 +119,7 @@
 	</svg>
 {/snippet}
 
-<div class="flip" role="dialog" aria-modal="true" aria-labelledby="answer-page-head" bind:this={root}>
+<div class="flip surface-theme" role="dialog" aria-modal="true" aria-labelledby="answer-page-head" bind:this={root}>
 	<header class="fhd">
 		<button type="button" class="back" aria-label={messages.flipBack} onclick={onclose}>{@render arrow(true)}</button>
 		<h2 class="mid" id="answer-page-head" tabindex="-1" bind:this={heading}>{@render head()}</h2>

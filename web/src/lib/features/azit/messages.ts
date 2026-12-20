@@ -71,6 +71,12 @@ export const messages = {
 	writeGuide: '눌러서 말풍선을 쓸 수 있어요',
 	/** 연필 배지가 붙은 말풍선 단추 이름(5절) */
 	bubbleEditLabel: (first: string) => `말풍선 고치기. 지금 ${first}`,
+	/** 멈춤 배지 이름(9절, #593). 상태는 이름이 바뀌는 것으로 알린다(aria-pressed 없음) */
+	bubblePause: '말풍선 멈추기',
+	bubbleResume: '말풍선 이어 보기',
+	/** 남의 방 말풍선 단추 이름·설명(10절, #593). 목록이 여럿일 때만 */
+	visitBubbleLabel: (nickname: string, shown: string) => `${nickname}의 말풍선. 지금 ${shown}`,
+	visitBubbleHint: '누르면 다음 말풍선이 보여요',
 	/** 칸(2절)·칸 안 단추(3절). 순서 말은 첫째·둘째·셋째 */
 	bubbleAdd: '＋ 말풍선 추가',
 	bubbleOrderHint: '≡를 누르거나 끌어서 순서를 바꿔요. 위에 있는 말풍선이 먼저 보여요.',

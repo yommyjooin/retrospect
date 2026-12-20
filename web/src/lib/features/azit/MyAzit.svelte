@@ -12,6 +12,7 @@
   - 닉네임 있음 + 목록 빔: 안내 말풍선(누르면 쓰기 시트). 기념품 목록 없음이면 ① 기념품 안내 → ② 쓰기 안내가 차례로 돈다(대표 12-19, 움직임 줄이기면 ①에서 멈춘다). 기념품이 있으면 쓰기 안내만.
   - 닉네임 짓기 전: 기념품 목록 없음일 때만 기념품 안내 하나(단추 아님, 돌지 않는다). 기념품이 있으면 아무것도 없다.
   - 숨김 판(`bubbleEnabled()` false): 말풍선·안내·시트가 없다. 기념품 목록 없음이면 기념품 안내 하나(옛 모양 그대로).
+  움직이는 말풍선(내 말풍선 여럿, 안내 말풍선)에는 왼쪽 위 멈춤 배지(#593, `SpeechBubble` `pausable`). 혼자 뜬 기념품 안내는 흔들지 않고 배지도 없다.
   쓰기 시트가 열린 동안 돌기를 멈추고 닫으면 첫 글부터. 저장하면 서버가 돌려준 목록으로 그린다(다시 부르지 않는다).
   기념품 셈은 서버가 한다(계약 azits.md `GET /me/azit`). 화면은 서버가 준 순서 그대로 그리고 `state`로 나눌 뿐 세지 않는다. 누르는 곳이 없다(12/25).
 -->
@@ -98,15 +99,15 @@
 	let toast = $state<string | null>(null);
 	let toastKey = $state(0);
 
-	type Spot = { texts: string[]; tone: 'paper' | 'guide'; label?: string; badge?: boolean; press: boolean } | null;
+	type Spot = { texts: string[]; tone: 'paper' | 'guide'; label?: string; badge?: boolean; press: boolean; pausable?: boolean; still?: boolean } | null;
 	const spot = $derived.by((): Spot => {
 		if (view.kind !== 'ready') return null;
-		const keepsakeGuide = { texts: [messages.bubble], tone: 'guide' as const, press: false };
+		const keepsakeGuide = { texts: [messages.bubble], tone: 'guide' as const, press: false, still: true };
 		if (!bubblesOn || !named) return empty ? keepsakeGuide : null;
 		const first = bubbles[0];
-		if (first !== undefined) return { texts: bubbles, tone: 'paper', label: messages.bubbleEditLabel(first), badge: true, press: true };
+		if (first !== undefined) return { texts: bubbles, tone: 'paper', label: messages.bubbleEditLabel(first), badge: true, press: true, pausable: bubbles.length > 1 };
 		const texts = empty ? [messages.bubble, messages.writeGuide] : [messages.writeGuide];
-		return { texts, tone: 'guide', label: messages.bubbleSheetTitle, press: true };
+		return { texts, tone: 'guide', label: messages.bubbleSheetTitle, press: true, pausable: true };
 	});
 
 	function saved(list: string[]) {
@@ -133,6 +134,8 @@
 				icon={icon !== null}
 				label={spot.label}
 				badge={spot.badge}
+				pausable={spot.pausable}
+				still={spot.still}
 				paused={sheetOpen}
 				onpress={spot.press ? () => (sheetOpen = true) : undefined}
 			/>

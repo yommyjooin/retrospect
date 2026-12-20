@@ -9,6 +9,10 @@ import { GET_COMMENTS, type Opened, type Reply, type ScreenId } from "./fake";
 import {
   C_NEW,
   GONE_LINE,
+  LONG_TAIL,
+  SHORT_BODIES,
+  expectShown,
+  nextButton,
   OPEN_WORD,
   PREVIEW_FAIL,
   RETRY,
@@ -307,6 +311,83 @@ for (const screen of SCREENS) {
       await expect(line.first()).not.toContainText(/\d|초|개/);
       await expect(pageInput(page, o)).toHaveValue("너무 빨리 쓴 한마디");
       await expect(pageSend(page)).toBeEnabled();
+    });
+
+    test("the_failure_line_scrolls_with_the_list_and_is_not_pinned", async ({
+      page,
+    }) => {
+      // flows 11 "미리보기 실패 줄" "스크롤": 줄은 목록과 함께 스크롤된다(고정하지 않는다)
+      const all = Array.from({ length: 8 }, (_, i) => i);
+      const o = await openList(page, screen, {
+        answers: answers(8, all),
+        noGoto: true,
+      });
+      failGets(o, [0]);
+      await page.goto(o.path);
+      await expect(previewFailLine(page)).toHaveCount(1);
+      await page.waitForTimeout(300);
+      const lineBefore = await viewportTop(previewFailLine(page));
+      const cardBefore = await viewportTop(card(page, o.questions[0] ?? ""));
+      const y0 = await page.evaluate(() => window.scrollY);
+      await page.evaluate(() => window.scrollBy(0, 200));
+      await page.waitForTimeout(300);
+      const moved = (await page.evaluate(() => window.scrollY)) - y0;
+      expect(moved, "목록이 200px 내려갔다").toBeGreaterThan(150);
+      const lineAfter = await viewportTop(previewFailLine(page));
+      const cardAfter = await viewportTop(card(page, o.questions[0] ?? ""));
+      expect(
+        Math.abs(lineBefore - lineAfter - moved),
+        "줄은 스크롤만큼 같이 올라간다",
+      ).toBeLessThan(1);
+      expect(
+        Math.abs(lineAfter - lineBefore - (cardAfter - cardBefore)),
+        "줄과 첫 카드가 같이 움직인다",
+      ).toBeLessThan(1);
+    });
+
+    test("tapping_a_card_while_offline_opens_the_page_and_keeps_received_comments", async ({
+      page,
+    }) => {
+      // flows 11 경계 "네트워크가 끊긴 채 카드를 누름": 한 장이 열린다(본문은 이미 있다). 받은 한마디는 그대로
+      const o = await openList(page, screen, {
+        answers: answers(3),
+        comments: twoOn(screen, 0),
+      });
+      const q0 = o.questions[0] ?? "";
+      await expect(card(page, q0)).toContainText(C_NEW);
+      await expect.poll(() => gets(o)).toEqual([1, 1, 1]);
+      o.comments.on(GET_COMMENTS, () => ({ status: 0, abort: true }));
+      await openCard(page, q0);
+      await expect(onePage(page)).toContainText(SHORT_BODIES[0]);
+      await expect(pageItems(page)).toHaveCount(2);
+      await expect(onePage(page)).not.toContainText(PREVIEW_FAIL);
+      await settle(page, 600);
+      expect(gets(o), "받은 답은 다시 부르지 않는다").toEqual([1, 1, 1]);
+    });
+
+    test("tapping_through_to_an_unloaded_answer_while_offline_loads_it_once_and_shows_the_page_failure_line", async ({
+      page,
+    }) => {
+      // 같은 경계 줄: 부르지 않음이면 부르고, 실패하면 한마디 자리 실패 한 줄(+ "다시 시도하기")
+      const all = Array.from({ length: 14 }, (_, i) => i);
+      const o = await openList(page, screen, { answers: answers(14, all) });
+      const last = o.ids[13] ?? "";
+      await settle(page, 600);
+      expect(o.comments.getsOf(last), "끝 답은 아직 부르지 않았다").toBe(0);
+      o.comments.on(GET_COMMENTS, () => ({ status: 0, abort: true }));
+      await openCard(page, o.questions[0] ?? "");
+      for (let i = 1; i <= 13; i += 1) {
+        await nextButton(page).click();
+        await expectShown(page, o.questions, o.questions[i] ?? "");
+      }
+      await expect(onePage(page)).toContainText(LONG_TAIL);
+      await expect(onePage(page)).toContainText(PREVIEW_FAIL);
+      await expect(
+        onePage(page).getByRole("button", { name: RETRY, exact: true }),
+      ).toHaveCount(1);
+      await expect(pageInput(page, o)).toBeVisible();
+      await settle(page, 600);
+      expect(o.comments.getsOf(last)).toBe(1);
     });
 
     test("many_comment_requests_answered_401_go_to_the_web_front_once", async ({

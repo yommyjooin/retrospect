@@ -3,6 +3,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import fc from 'fast-check';
 import { COPY } from './copy';
+import { useNormalBubbleEdition } from './hidden-edition';
 import {
 	editButton,
 	expectRotation,
@@ -19,6 +20,11 @@ import {
 } from './world';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
 
 const THREE = ['첫 번째 말', '두 번째 말', '세 번째 말'];
 
