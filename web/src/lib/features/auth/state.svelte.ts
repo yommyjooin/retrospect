@@ -132,8 +132,14 @@ if (typeof window !== 'undefined') {
 
 /** 세션 확인이 실패로 끝났다(응답 없음·5xx·20초). 로그인했는지 모르니 `status`는 그대로 두고 화면이 가를 표시만 올린다(계약 12) */
 function failCheck(): void {
-	if (auth.status === 'unknown') auth.checkFailed = true;
+	if (auth.status === 'unknown') {
+		auth.checkFailed = true;
+		failureSeen = false;
+	}
 }
+
+/** 실패한 확인의 결과를 어느 화면이 한 번이라도 봤는지. 첫 화면이 늦게 붙어도(느린 기기) 그 실패를 덮어쓰는 새 확인을 보내지 않는다 */
+let failureSeen = false;
 
 async function runCheck(sent: number): Promise<void> {
 	try {
@@ -215,7 +221,14 @@ export function checkSession(): Promise<void> {
  * `await`를 더하지 않는 함수다(화면이 기다림을 직접 한다, `routes/session-here.ts`).
  */
 export function settleSession(): Promise<void> {
-	return auth.status === 'unknown' && auth.checkFailed ? recheckSession() : checkSession();
+	if (auth.status === 'unknown' && auth.checkFailed) {
+		if (!failureSeen) {
+			failureSeen = true;
+			return checkSession();
+		}
+		return recheckSession();
+	}
+	return checkSession();
 }
 
 /** 다른 탭의 로그인·로그아웃 알림을 받으면 다시 확인한다(web-client-auth.md 2-4) */
