@@ -116,6 +116,8 @@
 		type EntryChoice
 	} from '#lib/features/yard/index.js';
 	import Toast from '#lib/ui/Toast.svelte';
+	import ActionToast from '#lib/ui/ActionToast.svelte';
+	import { commonMessages } from '#lib/ui/messages.js';
 
 	type View = 'loading' | 'link_error' | 'load_failed' | 'yard';
 	const SHEET_ID = 'questions';
@@ -1033,6 +1035,7 @@
 	}
 
 	/** 읽기 시트의 로그인 링크를 눌렀다. 세션 확인이 실패한 채였으면 시트 전에 다시 확인한다(#609): 로그인함 → 시트 없이 마당을 로그인한 사람으로 다시 받는다(토스트 없음) */
+	let retryToast = $state<{ text: string; key: number } | null>(null);
 	async function pressReadLogin() {
 		if (auth.status === 'unknown' && auth.checkFailed && season) {
 			const code = season.code;
@@ -1040,6 +1043,11 @@
 			if ((auth.status as AuthStatus) === 'in') {
 				await refreshViewer(code, true);
 				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+				return;
+			}
+			if (auth.status === 'unknown') {
+				// 다시 확인도 실패: 로그인 시트 없이 토스트 + 다시 시도(1-A "마당을 본 뒤 네트워크 끊김")
+				retryToast = { text: commonMessages.noResponseLine, key: (retryToast?.key ?? 0) + 1 };
 				return;
 			}
 		}
@@ -1115,6 +1123,12 @@
 			if ((auth.status as AuthStatus) === 'in' && season) {
 				await refreshViewer(season.code, true);
 				owner = viewer?.isOwner ? { visibility: 'link' } : null;
+			} else if (auth.status === 'unknown') {
+				// 다시 확인도 실패: 로그인 시트를 열지 않고 남기기 실패 띠(3절 "네트워크 끊김"). 글은 그대로
+				busy = false;
+				alreadyBand = false;
+				failedBand = true;
+				return;
 			}
 		}
 		if (auth.status !== 'in' || auth.nickname === null) {
@@ -1767,4 +1781,10 @@
 {#if arrival}
 	<ArrivalScene kind="keepsake" year={arrival.year} onplace={placeArrival} />
 {/if}
+<ActionToast
+	text={retryToast?.text ?? null}
+	key={retryToast?.key}
+	action={{ label: commonMessages.retry, onclick: () => void pressReadLogin() }}
+	onhide={() => (retryToast = null)}
+/>
 <Toast text={toast?.text ?? null} key={toast?.key} onhide={() => (toast = null)} />

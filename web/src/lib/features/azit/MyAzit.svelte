@@ -17,6 +17,7 @@
 -->
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
+	import { sessionEpoch } from '#lib/features/auth/index.js';
 	import type { MyAzitWire } from '#lib/api/index.js';
 	import { dayLabel } from '#lib/ui/day.js';
 	import { commonMessages } from '#lib/ui/messages.js';
@@ -58,9 +59,10 @@
 		const mine = (token += 1);
 		view = { kind: 'loading' };
 		savedList = null;
+		const epoch = sessionEpoch();
 		const res = await loadMyAzit();
-		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 화면 몫의 이동은 부르는 쪽이 정한다
-		if (res.kind === 'login') onunauthorized();
+		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 다만 보낸 뒤 새 세션이 생겼으면 옛 세션의 401이라 알리지 않는다(계약 15)
+		if (res.kind === 'login' && epoch === sessionEpoch()) onunauthorized();
 		if (mine !== token) return;
 		if (res.kind === 'login') return;
 		if (res.kind === 'failed') view = { kind: 'failed' };
