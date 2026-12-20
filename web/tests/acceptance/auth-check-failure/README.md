@@ -49,6 +49,10 @@
 | | `late_401_from_{seasons,season_manage}_keeps_the_invite_yard_entered_from_first_address` | 15 | 통과 |
 | | `late_401_from_seasons_after_moving_to_the_invite_yard_keeps_the_yard_address_with_logged_out_look` | 15, 13 | 실패("(나)"가 남음) |
 | | `late_401_from_seasons_after_moving_to_more_replaces_with_web_first_address` | 15 | 실패(더보기에 머묾) |
+| `check-failure-seen.e2e.ts` (716560e) | `after_try_again_also_fails_on_seasons_tab_to_diary_checks_again_and_opens_diary` | 적용 줄 settleSession: recheckSession 실패는 받은 것(QA 5차 R1) | 실패(새 확인 0번) |
+| | `late_cut_of_the_timed_out_seasons_check_does_not_undo_seen_and_diary_checks_again` | 같은 확인의 두 번째 실패(QA 5차 R2) | 실패(새 확인 0번) |
+| | `diary_check_failing_after_seasons_failure_then_tab_to_more_checks_again_and_opens_more` | 화면이 기다린 확인의 실패(QA 뮤테이션 E) | 통과(회귀 막기) |
+| | `after_login_recheck_fails_on_first_address_the_next_screen_checks_again` | 시트 전 다시 확인의 실패 | 실패(새 확인 0번) |
 
 | `check-failure-followups.e2e.ts` | `diary_error_state_stays_after_late_200_until_try_again_then_loads`, `diary_error_state_goes_to_web_first_address_on_late_401` | 12 "20초 뒤 늦은 응답의 화면"(6afd75e) | 실패 |
 | | `first_address_after_timeout_goes_to_season_tab_on_late_200` | 같음 | 통과 |
