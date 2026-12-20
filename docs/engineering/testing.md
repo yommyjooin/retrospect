@@ -59,7 +59,9 @@ Playwright `toBeVisible`은 요소 상자의 크기와 `visibility`만 본다. �
 | 종류 | 위치 | 작성자 | 수정 권한 |
 |---|---|---|---|
 | 인수(명세) | `server/tests/acceptance/` | test-designer | 대표 승인 필요 |
+| 웹 인수(명세) | `web/tests/acceptance/` | test-designer | test-designer만(구현 에이전트는 고치지 않음) |
 | 단위 | `server/tests/unit/` | backend-dev | 자유 |
+| 웹 단위·화면 | `web/src/**/*.test.ts`, `web/tests/e2e/`, `web/tests/rules/` | frontend-dev | 자유 |
 | 성질 기반 | 두 곳 모두 가능 | 둘 다 | 위치 규칙 따름 |
 
 ## 실행
