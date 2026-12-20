@@ -1,5 +1,5 @@
 // 로그인 상태(web-client-auth.md 2-2). 메모리에만 둔다. 기기 저장소에 쓰지 않는다.
-// 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전. 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
+// 앱이 시작할 때 GET /auth/me: 200이면 로그인, 401이면 로그인 전, 끊김·5xx·20초는 세션 확인 실패(모름 그대로, `auth.checkFailed`, #609). 로그인했으면 GET /me/profile로 닉네임·아이콘을 안다
 // (둘 다 null이면 닉네임 짓기 전, 계약 answers #76 2a).
 // 웹은 토큰을 읽지도 저장하지도 않는다(세션은 API 쿠키). 로그인 응답 본문의 token도 읽지 않는다.
 import { send, type AuthUserWire, type CurrentUserWire, type IconWire, type MyProfileWire } from '#lib/api/index.js';
@@ -180,9 +180,12 @@ async function runCheck(sent: number): Promise<void> {
 	}
 }
 
+/** 화면이 기다리는 쪽: 확인(`checking`)이 끝나거나 20초가 지나면 풀린다. 로그인 기다림(`markLoggedIn`)은 확인 자체를 기다린다(계약 6·7) */
+const screenWait = new WeakMap<Promise<void>, Promise<void>>();
+
 /**
  * 세션 확인(`GET /auth/me` → `GET /me/profile`). 끝은 셋이다(계약 12): 401 = `markLoggedOut`, 확인 실패 = `auth.checkFailed`, 중단 = 아무것도 안 함.
- * 20초 안에 끝나지 않으면 실패로 보고 기다리는 쪽을 놓아 준다. 응답은 그 뒤에 늦게 와도 세대가 같으면 상태에 적용한다.
+ * 20초 안에 끝나지 않으면 실패로 보고 화면의 기다림을 놓아 준다(`screenWait`). 확인 자체는 계속 돌아, 응답이 늦게 와도 세대가 같으면 상태에 적용한다.
  * 20초 시계는 `setTimeout`이다(`AbortSignal.timeout` 금지: 시험이 `page.clock`으로 시계를 흘린다).
  */
 function check(): Promise<void> {
@@ -195,13 +198,16 @@ function check(): Promise<void> {
 			resolve();
 		}, SESSION_CHECK_TIMEOUT_MS);
 	});
-	return Promise.race([work, deadline]).finally(() => clearTimeout(timer));
+	screenWait.set(work, Promise.race([work, deadline]));
+	const stop = () => clearTimeout(timer);
+	work.then(stop, stop);
+	return work;
 }
 
 /** GET /auth/me로 세션을 확인한다. 한 번만 보낸다(다시 보려면 recheckSession) */
 export function checkSession(): Promise<void> {
 	checking ??= check();
-	return checking;
+	return screenWait.get(checking) ?? checking;
 }
 
 /**
@@ -215,7 +221,7 @@ export function settleSession(): Promise<void> {
 /** 다른 탭의 로그인·로그아웃 알림을 받으면 다시 확인한다(web-client-auth.md 2-4) */
 export function recheckSession(): Promise<void> {
 	checking = check();
-	return checking;
+	return screenWait.get(checking) ?? checking;
 }
 
 /** 로그인 성공 뒤(인증번호 확인·카카오, 서버가 쿠키를 줬다). 닉네임·아이콘을 다시 읽는다 */
@@ -364,9 +370,12 @@ export async function watchSessionChanges(): Promise<void> {
 			markLoggedOut();
 			emitLogout();
 			auth.tabLogouts += 1;
-		} else
-			void recheckSession().then(() => {
+		} else {
+			// 확인 자체를 기다린다(20초 뒤 늦게 끝나도 로그인을 따라간다). 화면용 20초 기다림은 쓰지 않는다
+			checking = check();
+			void checking.then(() => {
 				if (auth.status === 'in') auth.tabLogins += 1;
 			});
+		}
 	});
 }

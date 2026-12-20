@@ -47,19 +47,29 @@ export class SessionGate {
 		const here = stayingHere();
 		await (retry ? recheckSession() : settleSession());
 		if (!here()) return;
-		await this.#decide(here, retry);
+		const rest = this.#decide(here, retry);
+		if (rest) await rest;
 	}
 
-	async #decide(here: () => boolean, retry: boolean): Promise<void> {
+	/** 기다림이 없는 갈래는 같은 마이크로태스크 안에서 끝낸다(목록 복귀 때 스크롤 복원보다 화면이 먼저 그려져야 한다) */
+	#decide(here: () => boolean, retry: boolean): Promise<void> | void {
 		if (auth.status === 'in') {
 			this.failed = false;
-			const go = await this.#options.onIn?.();
-			if (go === false || !here()) return;
-			this.ready = true;
-		} else if (auth.status === 'out') {
+			const onIn = this.#options.onIn;
+			if (!onIn) {
+				this.ready = true;
+				return;
+			}
+			return (async () => {
+				const go = await onIn();
+				if (go === false || !here()) return;
+				this.ready = true;
+			})();
+		}
+		if (auth.status === 'out') {
 			this.failed = false;
-			if (this.#options.onOut) await this.#options.onOut(retry);
-			else await goto(resolve('/'), { replaceState: true });
-		} else this.failed = true;
+			return this.#options.onOut ? this.#options.onOut(retry) : goto(resolve('/'), { replaceState: true });
+		}
+		this.failed = true;
 	}
 }
