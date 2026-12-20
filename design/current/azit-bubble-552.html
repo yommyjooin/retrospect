@@ -524,6 +524,12 @@ button.bub{border-style:solid;text-align:left}
 .pzb::before{content:"";position:absolute;left:8px;top:8px;box-sizing:border-box;width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);background:var(--paper);box-shadow:0 2px 0 var(--ink)}
 .pzb svg{position:relative;display:block}
 .pzb:focus-visible::before,.pzb.fv::before{outline:3px solid var(--link);outline-offset:2px}
+.pzb.corner{left:auto;top:auto;right:6px;bottom:6px;z-index:4}
+.bub .pst{display:none;order:-1;flex:none}
+.bubg.paused .bub .pst{display:block}
+.pmenu{position:absolute;left:0;top:calc(100% + 18px);z-index:4;width:168px;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:14px;box-shadow:0 3px 0 var(--ink);overflow:hidden}
+.pmenu button{display:block;width:100%;height:48px;padding:0 16px;border:0;background:none;color:var(--ink);font:600 15px/1 var(--f-body);text-align:left;cursor:pointer}
+.pmenu button+button{border-top:2px solid var(--ink)}
 @media (prefers-reduced-motion: reduce){.pzb{display:none}}
 .pzspec{display:flex;flex-wrap:wrap;gap:28px;align-items:flex-end;padding:28px 24px 20px;background:var(--paper2,#EFE6D2);border:2px solid var(--ink);border-radius:12px}
 .pzspec .pc{display:flex;flex-direction:column;align-items:center;gap:10px;font:400 13px/1.4 var(--f-body);color:var(--ink)}
@@ -649,11 +655,12 @@ function bubOther(lines,o){o=o||{};
   var nm='다람이 걸어 둔 말. '+lines.join(". ");
   return '<div class="bubg'+(o.pz?' hz':'')+'"><button class="bub'+(o.fv?' fv':'')+'" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span></button>'+(o.pz?pzb(false,o.pzfv):'')+'</div>';}
 /* 고침 표시(확정): 말풍선 모서리 연필 원 배지. 말풍선 전체가 한 단추, 배지는 그림(aria-hidden) */
+function cpzb(p,fv){return '<button class="pzb corner'+(fv?' fv':'')+'" type="button" data-paused="'+(p?1:0)+'" aria-label="'+(p?'말풍선 다시 돌리기':'말풍선 멈추기')+'">'+(p?PZ_PLAY:PZ_PAUSE)+'</button>';}
 function bubMine(lines,o){o=o||{};
   var nm='말풍선 고치기. 지금 '+lines.join(", ");
-  return '<div class="bubg hz"><button class="bub'+(o.fv?' fv':'')+'" type="button" data-lines="'+lines.join("|")+'" aria-label="'+nm+'"><span>'+lines[0]+'</span><span class="penb" aria-hidden="true">'+PENI.replace('width="19" height="19"','width="17" height="17"')+'</span></button>'+(o.nopz?'':pzb(!!o.paused,o.pzfv))+'</div>';
+  return '<div class="bubg'+(o.pzb?' hz':'')+(o.paused&&o.body?' paused':'')+'"><button class="bub'+(o.fv?' fv':'')+'"'+(o.body?' data-body="pause"':'')+' type="button" data-lines="'+lines.join("|")+'" aria-label="'+(o.body?(o.paused?'말풍선 다시 돌리기':'말풍선 멈추기'):nm)+'"><span>'+lines[0]+'</span><span class="pst" aria-hidden="true">'+PZ_PLAY+'</span><span class="penb" aria-hidden="true">'+PENI.replace('width="19" height="19"','width="17" height="17"')+'</span></button>'+(o.pzb?pzb(!!o.paused,o.pzfv):'')+(o.menu?'<div class="pmenu" role="menu" aria-label="말풍선"><button type="button" role="menuitem">고치기</button><button type="button" role="menuitem">멈추기</button></div>':'')+'</div>';
 }
-function bubGuide(t,o){o=o||{};return '<div class="bubg hz"><button class="bub guide'+(o.fv?' fv':'')+'" type="button" aria-label="말풍선 쓰기"><span class="g" aria-hidden="true">'+(t||'눌러서 말풍선을 쓸 수 있어요')+'</span></button>'+pzb(!!o.paused,o.pzfv)+'</div>';}
+function bubGuide(t,o){o=o||{};return '<div class="bubg'+(o.pzb?' hz':'')+'"><button class="bub guide'+(o.fv?' fv':'')+'" type="button" aria-label="말풍선 쓰기"><span class="g" aria-hidden="true">'+(t||'눌러서 말풍선을 쓸 수 있어요')+'</span></button>'+(o.pzb?pzb(!!o.paused,o.pzfv):'')+'</div>';}
 function otherHome(w,lines,o){
   var k=w/390;
   return head("다람의 아지트")+'<div class="xroom">'+room({y:20,h:380,w:w,keep:"tree",label:"다람의 아지트 방. 책장과 트리가 놓여 있다."})+at(k,bubOther(lines,o))+'</div><span class="xlab" id="o'+w+'">함께한 시즌</span><div class="xlist" role="list" aria-labelledby="o'+w+'">'+cardRich(S[0],"다람")+'</div>'+tabs("");
@@ -723,11 +730,18 @@ out+='<h2 class="sechn">확정 · 1280</h2>';
 out+=frame("entry-final-1280","말풍선 없음 · 안내 말풍선 · 1280(확정)",CAP.fin1280,1280,mineHome(480,at(480/390,bubGuide())));
 out+='<h2 class="sechn">#593 멈춤 방법 (WCAG 2.2.2) · 새 장면</h2>';
 out+=frame("pause-other-focus-390","남의 아지트 · 1안 · 키보드 포커스",'1안, 남의 방: 새 단추 없음. 말풍선이 키보드로 닿는 단추가 됐다(전엔 aria-hidden·tabindex -1). Tab으로 닿으면 초점 고리(3px --link)가 생기고 그동안 글이 바뀌지 않는다. 누르면(Enter·Space·탭·클릭) 다음 글로 넘어가고 그 뒤 저절로 돌지 않는다(방을 다시 열면 돎). 이름은 모든 말풍선을 한 번 읽는 글.',390,otherHome(390,LINES,{fv:1}));
-out+=frame("pause-mine-focus-390","내 아지트 · 멈춤 배지 + 말풍선 포커스",'내 방의 새 것: 말풍선 왼쪽 위 모서리에 멈춤 원 배지(연필 배지의 거울, 보이는 원 32, 누르는 영역 48). 돌고 있을 때는 ⏸. 이 장면은 말풍선 단추에 초점이 있는 모양(고리가 두 배지 둘레를 지난다). 초점·마우스가 올라가 있는 동안 글이 바뀌지 않는다(덤이며, 멈춤 수단으로 세지 않는다).',390,mineHome(390,at(1,bubMine(LINES,{fv:1}))));
-out+=frame("pause-guide-paused-390","빈 아지트 안내 · 멈춤 상태(▶) + 배지 포커스",'멈춘 모양: 배지 그림이 ⏸에서 ▶로 바뀐다(다른 표시 없음). 이름 "말풍선 다시 돌리기". 글은 멈춘 그 글에 서 있다. 안내 말풍선도 같은 배지(둘이 번갈아 도는 동안과 위아래 흔들림 구간). 초점이 배지에 있는 모양.',390,mineHome(390,at(1,bubGuide('시즌에 답을 남기면 기념품이 도착해요',{paused:1,pzfv:1}))));
+out+=frame("pause-mine-focus-390","내 아지트 · 멈춤 배지 + 말풍선 포커스",'내 방의 새 것: 말풍선 왼쪽 위 모서리에 멈춤 원 배지(연필 배지의 거울, 보이는 원 32, 누르는 영역 48). 돌고 있을 때는 ⏸. 이 장면은 말풍선 단추에 초점이 있는 모양(고리가 두 배지 둘레를 지난다). 초점·마우스가 올라가 있는 동안 글이 바뀌지 않는다(덤이며, 멈춤 수단으로 세지 않는다).',390,mineHome(390,at(1,bubMine(LINES,{fv:1,pzb:1}))));
+out+=frame("pause-guide-paused-390","빈 아지트 안내 · 멈춤 상태(▶) + 배지 포커스",'멈춘 모양: 배지 그림이 ⏸에서 ▶로 바뀐다(다른 표시 없음). 이름 "말풍선 다시 돌리기". 글은 멈춘 그 글에 서 있다. 안내 말풍선도 같은 배지(둘이 번갈아 도는 동안과 위아래 흔들림 구간). 초점이 배지에 있는 모양.',390,mineHome(390,at(1,bubGuide('시즌에 답을 남기면 기념품이 도착해요',{paused:1,pzfv:1,pzb:1}))));
 out+=frame("pause-opt2-other-390","남의 아지트 · 2안 · 같은 배지를 남의 방에도",'2안: 남의 방에도 같은 멈춤 배지. 보이는 단추가 하나 는다. 말풍선 누르기(다음 글 + 멈춤)는 그대로. 아무 말풍선이 여럿일 때만(하나뿐이면 배지 없음). 개수는 보이지 않지만 "여럿"임은 드러난다.',390,otherHome(390,LINES,{pz:1}));
-out+=frame("pause-mine-1280","내 아지트 · 멈춤 상태 · 1280",'1280, 칸 480 한 칸(system.md 10-1). 390과 같다. 멈춤 상태(▶).',1280,mineHome(480,at(480/390,bubMine(LINES,{paused:1}))));
+out+=frame("pause-mine-1280","내 아지트 · 멈춤 상태 · 1280",'1280, 칸 480 한 칸(system.md 10-1). 390과 같다. 멈춤 상태(▶).',1280,mineHome(480,at(480/390,bubMine(LINES,{paused:1,pzb:1}))));
 out+='<section class="shot" id="pause-badge-spec" aria-label="pause-badge-spec 멈춤 배지 상태"><h2>pause-badge-spec · 멈춤 배지 상태와 크기</h2><p class="cap">원 32, 테두리 2px --ink, 아래 그림자 0 2px 0, 그림 17(7×7 도트). 점선 상자는 누르는 영역 48×48. 돌아감과 멈춤은 같은 자리에서 그림만 바뀐다(색·크기 변화 없음).</p><div class="pzspec theme-fir"><div class="pc"><span class="hitbox">'+pzb(false)+'</span><span>돌아감 ⏸ · "말풍선 멈추기"</span></div><div class="pc"><span class="hitbox">'+pzb(true)+'</span><span>멈춤 ▶ · "말풍선 다시 돌리기"</span></div><div class="pc"><span class="hitbox">'+pzb(false,1)+'</span><span>초점(3px --link, 2px 띄움)</span></div></div></section>';
+out+='<h2 class="sechn">#593 2차 · 양옆 두 배지 말고 다른 안(대표 12-20 "버튼이 양옆에 두개 있는게 별로")</h2>';
+out+=frame("pause-alt1-body-390","안 1 · 몸통 = 멈춤, 연필 배지 = 고치기(멈춤 상태)",'안 1: 배지는 오른쪽 위 연필 하나뿐. 말풍선 몸통을 누르면 멈춤/다시 돌기(멈추면 몸통 안 왼쪽에 ▶ 표시). 연필 배지를 누르면 쓰기 시트. 남의 방도 같은 원리(몸통 누르기 = 다음 글 + 멈춤). 빈 아지트 안내는 글이 "눌러서 말풍선을 쓸 수 있어요"라 몸통이 시트를 열어야 해서 이 안은 안내에서 어긋난다.',390,mineHome(390,at(1,bubMine(LINES,{body:1,paused:1}))));
+out+=frame("pause-alt2-menu-390","안 2 · 연필 하나, 누르면 작은 메뉴(고치기 / 멈추기)",'안 2: 말풍선(연필 배지 하나)을 누르면 메뉴가 열린다. 고치기 = 쓰기 시트, 멈추기 = 멈춤. 쓰기까지 탭이 한 번 늘어난다(가볍게 원칙과 부딪힘). 안내 말풍선은 바로 시트.',390,mineHome(390,at(1,bubMine(LINES,{menu:1}))));
+out+=frame("pause-alt3-corner-390","안 3(추천) · 연필 하나 + 방 모서리에 멈춤 원 하나",'안 3: 말풍선은 연필 배지 하나(지금 확정 모양 그대로). 멈춤은 방 오른쪽 아래 모서리의 원 하나(말풍선에서 떨어져 있음, 보이는 원 32·누르는 영역 48). 말풍선 누르기는 그대로(쓰기 시트). 남의 방도 같은 자리에 같은 원을 둘 수 있다.',390,mineHome(390,at(1,bubMine(LINES))+cpzb(false)));
+out+=frame("pause-alt3-guide-390","안 3 · 빈 아지트 안내 + 방 모서리 멈춤(초점)",'안 3, 빈 아지트: 안내 말풍선은 그대로(배지 없음), 멈춤 원은 방 모서리. 멈춤 상태 ▶, 초점 고리.',390,mineHome(390,at(1,bubGuide('시즌에 답을 남기면 기념품이 도착해요'))+cpzb(true,1)));
+out+=frame("pause-alt3-other-390","안 3 · 남의 아지트 · 같은 모서리 멈춤",'안 3, 남의 방: 같은 자리에 같은 멈춤 원(말풍선이 둘 이상일 때만). 말풍선 누르기(다음 글 + 멈춤)는 그대로.',390,head("다람의 아지트")+'<div class="xroom">'+room({y:20,h:380,w:390,keep:"tree",label:"다람의 아지트 방. 책장과 트리가 놓여 있다."})+at(1,bubOther(LINES))+cpzb(false)+'</div><span class="xlab" id="o3">함께한 시즌</span><div class="xlist" role="list" aria-labelledby="o3">'+cardRich(S[0],"다람")+'</div>'+tabs(""));
+out+=frame("pause-alt3-corner-1280","안 3(추천) · 내 아지트 · 1280",'1280, 칸 480 한 칸. 멈춤 원은 방 칸 모서리.',1280,mineHome(480,at(480/390,bubMine(LINES))+cpzb(false)));
 document.getElementById("board").innerHTML=out;
 
 /* 쓰기 시트 시안(write-sheet-390)만 직접 눌러 볼 수 있다: × 누르면 그 칸이 없어진다(확인 없음). 마지막 하나는 칸을 비우고 남긴다. 저장은 시안에 없음 */
@@ -768,7 +782,7 @@ document.getElementById("board").innerHTML=out;
    #593: 마우스·초점이 올라가 있는 동안 멈춤(덤). 멈춤 배지를 누르면 다시 누를 때까지 멈춤. 남의 방 말풍선을 누르면 다음 글 + 그 뒤 저절로 돌지 않음. 직접 눌러 볼 수 있다 */
 var RM=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 if(!RM)[].forEach.call(document.querySelectorAll(".bubg"),function(g){
-  var b=g.querySelector(".bub"),pz=g.querySelector(".pzb"),L=(b.dataset.lines||"").split("|"),t=b.querySelector("span"),i=0,hold=false,up=!!(pz&&pz.dataset.paused==="1"),stopped=false,other=!b.querySelector(".penb")&&!b.classList.contains("guide");
+  var b=g.querySelector(".bub"),pz=(g.closest(".xroom")||g).querySelector(".pzb"),L=(b.dataset.lines||"").split("|"),t=b.querySelector("span"),i=0,hold=false,up=!!(pz&&pz.dataset.paused==="1"),stopped=false,other=!b.querySelector(".penb")&&!b.classList.contains("guide");
   if(L.length<2)return;
   function show(){b.classList.add("out");setTimeout(function(){t.textContent=L[i%L.length];b.classList.remove("out");},300);}
   setInterval(function(){if(up||hold||stopped)return;i++;show();},4000);
@@ -777,6 +791,7 @@ if(!RM)[].forEach.call(document.querySelectorAll(".bubg"),function(g){
   g.addEventListener("focusin",function(){hold=true;});
   g.addEventListener("focusout",function(){hold=false;});
   if(other)b.addEventListener("click",function(){stopped=true;i++;show();});
+  if(b.dataset.body==="pause")b.addEventListener("click",function(){up=!up;g.classList.toggle("paused",up);b.setAttribute("aria-label",up?"말풍선 다시 돌리기":"말풍선 멈추기");});
   if(pz)pz.addEventListener("click",function(){up=!up;pz.dataset.paused=up?1:0;pz.setAttribute("aria-label",up?"말풍선 다시 돌리기":"말풍선 멈추기");pz.innerHTML=up?PZ_PLAY:PZ_PAUSE;});
 });
 })();
