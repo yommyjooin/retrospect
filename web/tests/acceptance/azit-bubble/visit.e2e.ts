@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { CODE_XMAS, seasonPath } from '../azit-visit/helpers';
 import { COPY } from './copy';
+import { useNormalBubbleEdition } from './hidden-edition';
 import {
 	O,
 	Ticker,
@@ -25,6 +26,11 @@ import {
 } from './world';
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
+
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
 
 const B1 = '가람의 첫 말';
 const B2 = '겨울엔 붕어빵';

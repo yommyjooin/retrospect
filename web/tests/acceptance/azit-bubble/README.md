@@ -13,13 +13,25 @@
 | 명령(`web/`) | 하는 일 |
 |---|---|
 | `PW_PORT=4188 npx playwright test tests/acceptance/azit-bubble --project=chromium-390 --project=chromium-360 --project=webkit-390` | 이 폴더 e2e(보통 판 + `hidden.e2e.ts` 숨김 판) |
-| `npx vitest run tests/acceptance/azit-bubble` | 모의 API 모양(`mock-bubbles.test.ts`) |
+| `npx vitest run tests/acceptance/azit-bubble` | 모의 API 모양(`mock-bubbles.test.ts`), 판 판정(`bubble-flag.test.ts`) |
 
 - CI 목록(`ci.yml` web-e2e `playwright test --list`, `tests/rules/ci-steps.test.ts`)에 `mine`, `visit`, `sheet`, `save`, `principles`, `hidden`, `delete-line`을 더한다(PM 몫).
 
+## 판 스위치와 12-22 스위치 절차
+
+판 스위치(PM 판단 12-20, #592): 운영 빌드는 상수 `AZIT_BUBBLE_ENABLED`(`web/src/lib/features/azit/bubble-flag.ts`)만 본다. 데모 빌드(`VITE_DEMO_ROUTES=1`, Playwright가 쓰는 빌드)에서는 기기 키 `localStorage['dev:azit-bubble']`가 두 방향으로 상수를 이긴다: `'off'`면 숨김 판, `'on'`이면 보통 판. 키가 없거나 다른 값이면 상수를 따른다.
+
+| 쓰는 곳 | 방법 |
+|---|---|
+| 보통 판 e2e(`mine`·`visit`·`sheet`·`save`·`principles`·`delete-line`) | 파일 맨 위 `test.beforeEach(({ context }) => useNormalBubbleEdition(context))`(`hidden-edition.ts`). 키 `'on'` |
+| 숨김 판 e2e(`hidden`) | `useHiddenBubbleEdition(page)`. 키 `'off'` |
+| 판정 단위 테스트(`bubble-flag.test.ts`) | 순수 함수 `bubbleEditionEnabled({ enabled, demoBuild, deviceKey })`의 표(상수 true·false × 빌드 × 키 없음·`on`·`off`·다른 값)와, `bubbleEnabled()`이 운영 빌드·저장소 없음·막힌 저장소에서 상수를 따르는 것 |
+
+**12-22 스위치 절차.** 말풍선을 숨기고 내기로 하면 `bubble-flag.ts`의 `AZIT_BUBBLE_ENABLED`를 `false`로 바꾸는 한 줄만 고친다. 이 폴더의 테스트는 판을 스스로 정하므로(보통 판 `'on'`, 숨김 판 `'off'`) 고치지 않아도 CI를 그대로 통과한다. `ci.yml`·테스트 목록도 고치지 않는다. 확인(`web/`): `npx vitest run tests/acceptance/azit-bubble`, `PW_PORT=4188 npx playwright test tests/acceptance/azit-bubble --project=chromium-390`. 다시 켤 때는 `true`로 되돌린다. 숨김 판에서 다른 폴더(azit-tab·azit-visit·azit-layout)는 키가 없어 상수(숨김 판)로 돈다. 그 폴더들은 두 판에서 같은 결과를 기대한다(아래).
+
 ## 숨김 판으로 기존 테스트 돌리기
 
-숨김 판 스위치(PM 판단 12-19): 운영은 상수 `AZIT_BUBBLE_ENABLED`(`web/src/lib/features/azit/bubble-flag.ts`). 데모 빌드(`VITE_DEMO_ROUTES=1`, Playwright가 쓰는 빌드)에서만 `localStorage['dev:azit-bubble'] = 'off'`이면 숨김 판이다.
+상수가 `true`인 동안 다른 폴더를 숨김 판으로 돌려 보는 로컬 확인이다.
 
 | 쓰는 곳 | 방법 |
 |---|---|
@@ -61,7 +73,8 @@
 | 쓰기 시트 | 오류 줄 | 시트 안 글 정확히 "쓸 수 없는 말이 있어요. 다른 말로 바꿔 주세요."(400 `invalid_bubble`) / "저장하지 못했어요. 잠시 뒤에 다시 해 주세요."(503·끊김·403·400 `invalid_body`) | copy 4절, flows 오류 표 |
 | 토스트 | 저장 뒤 | 글 정확히 "말풍선을 저장했어요" / 빈 목록이면 "말풍선을 비웠어요" | copy 4절 |
 | 계정 삭제 | 지워지는 것 줄 | `listitem` 글 정확히 "아지트 말풍선", 바로 앞 `listitem`이 "내 답"으로 시작. 번호·카카오 모두. 답이 없어도 있다. 숨김 판이면 없음 | copy 8절, flows 12 |
-| 숨김 판 | 스위치 | 데모 빌드에서 `localStorage['dev:azit-bubble'] === 'off'` | flows 공통 상태 "판" |
+| 숨김 판 | 스위치 | 운영은 상수 `AZIT_BUBBLE_ENABLED`. 데모 빌드에서 `localStorage['dev:azit-bubble']`이 `'off'`면 숨김, `'on'`이면 보통, 그 밖은 상수 | flows 공통 상태 "판", PM 판단 12-20(#592) |
+| 판 판정 | 함수 | `bubble-flag.ts`가 `AZIT_BUBBLE_ENABLED`, `bubbleEnabled()`, 순수 함수 `bubbleEditionEnabled({ enabled, demoBuild, deviceKey }): boolean`을 내보낸다 | #592 |
 
 ## 파일과 명세
 
@@ -74,6 +87,7 @@
 | `save.e2e.ts` | PUT 하나에 목록 전체·칸 순서·경로에 닉네임 없음, 빈 칸·공백 칸 빠짐, ≡로 바꾼 순서, 저장 뒤 닫힘·토스트·첫 글·안내 없어짐·배지 단추, 응답의 정리한 값으로 그림, 모두 비우기 → `[]`·확인 없음·비웠어요·안내(기념품 안내부터), 바뀐 것 없음 → PUT 없음·토스트 없음, 저장 중(이름·꺼짐·칸 못 고침·PUT 하나), 400 `invalid_bubble` 줄·글 남음, 503·끊김·403·`invalid_body` → 실패 줄·글 남음·자동 재시도 없음·다시 저장, 409 → 시트 닫고 방 다시 부름, 401 → `/` |
 | `principles.e2e.ts` | 내 방·시트·남의 방에 개수·"n개 중"·본 사람 수 없음(시트는 12/20만), 말풍선·안내 자리와 조상에 `aria-live`·`role=status/log/alert/marquee/timer` 없음, fast-check 순서 성질 |
 | `hidden.e2e.ts` | 숨김 판: 키가 앱보다 먼저, 내 방 말풍선·배지·안내 없음(서버 목록이 있어도), 빈 아지트는 기념품 안내 혼자·돌지 않음, 시트 없음·PUT 없음, 남의 방 없음, 계정 삭제 줄 없음 |
+| `bubble-flag.test.ts` | 판 판정: 데모 빌드 키 없음 → 상수(true·false), `on` → 보통(상수 false여도), `off` → 숨김(상수 true여도), 운영 빌드 → 키 무시, 정확히 `on`·`off`만 이김(대소문자·공백·다른 낱말은 상수, fast-check), `bubbleEnabled()`은 운영 빌드·저장소 없음·막힌 저장소에서 상수를 따르고 던지지 않음 |
 | `delete-line.e2e.ts` | "아지트 말풍선" 줄이 "내 답" 줄 바로 다음(번호·카카오), 답·시즌 없어도 있음, 숫자 없음 |
 
 ## 테스트하지 않는 것
