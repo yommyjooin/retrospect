@@ -6,11 +6,23 @@
 // "줄이 생기거나 사라짐 × 스크롤이 맨 위": 카드가 줄 높이 + 아래 여백만큼 내려간다).
 // 받기 전 높이는 한마디 GET을 붙잡은 채(holdGet) 잰다. 붙잡았다는 증거(요청이 닿음, 띠가 "열기")를 먼저 단언하고, 기다리지 않고 바로 잰다.
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { type CommentSeed, type Hold, type Opened, type Reply, type ScreenId } from "./fake";
+import { ME, type CommentSeed, type Hold, type Opened, type Reply, type ScreenId } from "./fake";
 import {
+  C_MINE,
   C_NEW,
   C_OLD,
   OPEN_WORD,
+  RETRY,
+  WROTE_TOAST,
+  meMark,
+  onePage,
+  openCard,
+  pageBack,
+  pageInput,
+  pageItems,
+  pageSend,
+  toast,
+  twoOn,
   answers,
   card,
   cards,
@@ -233,5 +245,265 @@ for (const screen of SCREENS) {
       ).toBeLessThan(1);
       expect(Math.abs(hAfter - hBefore), "보던 카드 높이").toBeLessThan(1);
     });
+
+    for (const [id, status, error] of [
+      ["forbidden_403", 403, "not_participant"],
+      ["not_found_404", 404, "not_found"],
+    ] as const) {
+      test(`an_answer_that_became_unreadable_${id}_keeps_card_heights_and_the_document_height`, async ({
+        page,
+      }) => {
+        // "카드 아래 띠의 높이": 읽을 수 없게 된 답도 다른 상태와 같다
+        const { o, holds, responses } = await openHeld(page, screen, twoOn(screen, 0));
+        const before = await shape(page);
+        for (const h of holds) h.release({ status, body: { error } });
+        await expect.poll(responses, { timeout: 8_000 }).toBe(N);
+        await expect(previewFailLine(page)).toHaveCount(0);
+        await expect(card(page, o.questions[0] ?? "")).toContainText(OPEN_WORD);
+        await frames(page);
+        const after = await shape(page);
+        expect(Math.abs(after.doc - before.doc), "문서 높이").toBeLessThan(1);
+        for (let i = 0; i < N; i += 1)
+          expect(
+            Math.abs((after.cards[i] ?? 0) - (before.cards[i] ?? 0)),
+            `카드 ${i} 높이 ${before.cards[i]} → ${after.cards[i]}`,
+          ).toBeLessThan(1);
+      });
+    }
+
+    for (const [id, body] of [
+      ["two_hundred_characters", "별빛 아래 긴 산책 끝에 ".repeat(20).slice(0, 200)],
+      ["no_spaces", "가".repeat(120) + "x".repeat(80)],
+    ] as const) {
+      test(`a_long_preview_${id}_stays_one_line_with_an_ellipsis_and_keeps_the_card_height`, async ({
+        page,
+      }) => {
+        // "미리보기 글이 긺": 띠는 한 줄, 넘친 글은 …, 띠 높이는 짧은 글과 같다
+        const seeds = [{ on: 0, by: "하늘", body, at: commentAt(screen, 0) }];
+        const { o, holds, responses } = await openHeld(page, screen, seeds);
+        const before = await shape(page);
+        for (const h of holds) h.release();
+        await expect.poll(responses, { timeout: 8_000 }).toBe(N);
+        await expect(card(page, o.questions[0] ?? "")).not.toContainText(OPEN_WORD);
+        await frames(page);
+        const after = await shape(page);
+        expect(
+          Math.abs((after.cards[0] ?? 0) - (before.cards[0] ?? 0)),
+          `긴 미리보기 카드 높이 ${before.cards[0]} → ${after.cards[0]}`,
+        ).toBeLessThan(1);
+        expect(Math.abs(after.doc - before.doc), "문서 높이").toBeLessThan(1);
+        const line = await card(page, o.questions[0] ?? "").evaluate((el, head) => {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+            if (!(n.textContent ?? "").includes(head)) continue;
+            // 미리보기 글을 담은 블록(한 줄로 자르는 요소)
+            let box = n.parentElement;
+            while (box && getComputedStyle(box).display === "inline")
+              box = box.parentElement;
+            if (!box) return null;
+            const cs = getComputedStyle(box);
+            const lh =
+              parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.5;
+            return {
+              lines: box.getBoundingClientRect().height / lh,
+              ellipsis: cs.textOverflow,
+              cut: box.scrollWidth > box.clientWidth + 1,
+            };
+          }
+          return null;
+        }, body.slice(0, 12));
+        expect(line, "미리보기 글이 카드에 있다").not.toBeNull();
+        expect(line?.lines ?? 9, "띠의 미리보기는 한 줄").toBeLessThan(1.6);
+        expect(line?.ellipsis, "넘친 글은 …").toBe("ellipsis");
+        expect(line?.cut, "글이 잘려 있다").toBe(true);
+      });
+    }
+
+    test("writing_and_deleting_on_a_page_keep_the_card_height_including_my_own_preview", async ({
+      page,
+    }) => {
+      // "미리보기가 바뀜(쓰기, 지우기 …)": 목록 카드 높이가 바뀌지 않는다. 내 한마디("(나)")가 미리보기가 되는 경우를 넣는다
+      const o = await openList(page, screen, {
+        answers: answers(3),
+        comments: [{ on: 1, by: "하늘", body: C_OLD, at: commentAt(screen, 0) }],
+      });
+      const heightOf = (q: string) =>
+        card(page, q).evaluate((el) => el.getBoundingClientRect().height);
+      for (const [i, start] of [
+        [0, OPEN_WORD],
+        [1, C_OLD],
+      ] as const) {
+        const q = o.questions[i] ?? "";
+        await expect(card(page, q)).toContainText(start);
+        const h0 = await heightOf(q);
+        await openCard(page, q);
+        await pageInput(page, o).fill(C_MINE);
+        await pageSend(page).click();
+        await expect(toast(page, WROTE_TOAST)).toBeVisible();
+        await pageBack(page).click();
+        await expect(card(page, q)).toContainText(meMark(ME));
+        await frames(page);
+        expect(
+          Math.abs((await heightOf(q)) - h0),
+          `카드 ${i}: 내 한마디가 미리보기가 되어도 높이 그대로`,
+        ).toBeLessThan(1);
+        await openCard(page, q);
+        await pageItems(page)
+          .filter({ hasText: C_MINE })
+          .getByRole("button", { name: /지우기/ })
+          .click();
+        await page
+          .getByRole("dialog")
+          .filter({ has: page.getByRole("button", { name: "지우기", exact: true }) })
+          .filter({ hasNot: page.getByRole("button", { name: "뒤로", exact: true }) })
+          .getByRole("button", { name: "지우기", exact: true })
+          .click();
+        await expect(pageItems(page).filter({ hasText: C_MINE })).toHaveCount(0);
+        await pageBack(page).click();
+        await expect(card(page, q)).toContainText(start);
+        await frames(page);
+        expect(
+          Math.abs((await heightOf(q)) - h0),
+          `카드 ${i}: 지운 뒤 높이 그대로`,
+        ).toBeLessThan(1);
+      }
+    });
+
+    test("a_preview_change_on_a_page_does_not_shift_the_spot_you_return_to", async ({
+      page,
+    }) => {
+      // "한 장 화면을 닫고 돌아옴": 한 장에서 미리보기가 바뀌어도 돌아온 자리가 밀리지 않는다
+      const all = Array.from({ length: 8 }, (_, i) => i);
+      const o = await openList(page, screen, { answers: answers(8, all) });
+      const q = o.questions[4] ?? "";
+      await card(page, q).evaluate((el) => el.scrollIntoView({ block: "center" }));
+      await expect.poll(() => o.comments.getsOf(o.ids[4] ?? "")).toBe(1);
+      await expect.poll(() => o.comments.getsOf(o.ids[3] ?? "")).toBe(1);
+      await page.waitForTimeout(300);
+      const before = await viewportTop(card(page, q));
+      await openCard(page, q);
+      await pageInput(page, o).fill(C_MINE);
+      await pageSend(page).click();
+      await expect(toast(page, WROTE_TOAST)).toBeVisible();
+      await pageBack(page).click();
+      await expect(onePage(page)).toHaveCount(0);
+      await expect(card(page, q)).toContainText(meMark(ME));
+      await frames(page);
+      expect(
+        Math.abs((await viewportTop(card(page, q))) - before),
+        "돌아온 자리",
+      ).toBeLessThan(1);
+    });
+
+    test("the_failure_line_going_away_while_scrolled_down_keeps_the_card_being_read_in_place", async ({
+      page,
+    }) => {
+      // "줄이 생기거나 사라짐 × 스크롤이 맨 위가 아님": 사라질 때도 보던 카드 위치 차이 1px 미만
+      // 보던 카드 아래에 문서가 넉넉히 남게 둔다(문서 끝에 붙어 있으면 줄어든 높이만큼 스크롤이 저절로 줄어 변화를 가린다)
+      const all = Array.from({ length: 20 }, (_, i) => i);
+      const o = await openList(page, screen, {
+        answers: answers(20, all),
+        noGoto: true,
+      });
+      const lastId = o.ids[10] ?? "";
+      const hold = o.comments.holdGet(lastId);
+      await page.goto(o.path);
+      await expect(card(page, o.questions[0] ?? "")).toBeVisible();
+      const ref = card(page, o.questions[9] ?? "");
+      await ref.evaluate((el) => el.scrollIntoView({ block: "start" }));
+      await expect.poll(() => hold.reached(), { timeout: 8_000 }).toBe(true);
+      hold.release(S503);
+      await expect(previewFailLine(page)).toHaveCount(1);
+      await frames(page);
+      const room = await page.evaluate(() => ({
+        y: window.scrollY,
+        below:
+          (document.scrollingElement ?? document.documentElement).scrollHeight -
+          window.scrollY -
+          window.innerHeight,
+      }));
+      expect(room.y, "맨 위가 아니다").toBeGreaterThan(0);
+      expect(room.below, "아래에 문서가 줄 높이보다 넉넉히 남았다").toBeGreaterThan(400);
+      // 다시 시도는 성공한다(붙잡기 덮어쓰기를 걷는다). 단추는 화면 위로 지나가 있어 스크롤하지 않고 누른다
+      o.comments.offAnswer(lastId);
+      const topBefore = await viewportTop(ref);
+      await previewFailLine(page)
+        .getByRole("button", { name: RETRY, exact: true })
+        .evaluate((b) => (b as HTMLButtonElement).click());
+      await expect(previewFailLine(page)).toHaveCount(0);
+      await frames(page);
+      expect(o.comments.getsOf(lastId)).toBe(2);
+      expect(
+        Math.abs((await viewportTop(ref)) - topBefore),
+        "줄이 사라져도 보던 카드는 그 자리",
+      ).toBeLessThan(1);
+    });
+
+    test("the_failure_line_going_away_at_the_top_pulls_cards_up_by_the_line_and_its_gap", async ({
+      page,
+    }) => {
+      // "줄이 생기거나 사라짐 × 스크롤이 맨 위": 줄이 사라지면 카드가 줄 높이 + 아래 여백만큼 올라간다
+      const { o, holds, responses } = await openHeld(page, screen, []);
+      for (const h of holds) h.release(S503);
+      await expect.poll(responses, { timeout: 8_000 }).toBe(N);
+      await expect(previewFailLine(page)).toHaveCount(1);
+      await frames(page);
+      const lineTop = await viewportTop(previewFailLine(page));
+      const before = await shape(page);
+      expect(before.scrollY).toBe(0);
+      const grow = (before.tops[0] ?? 0) - lineTop;
+      expect(grow).toBeGreaterThan(0);
+      for (const id of o.ids) o.comments.offAnswer(id);
+      await previewFailLine(page).getByRole("button", { name: RETRY, exact: true }).click();
+      await expect(previewFailLine(page)).toHaveCount(0);
+      await frames(page);
+      const after = await shape(page);
+      expect(after.scrollY, "맨 위 그대로").toBe(0);
+      for (let i = 0; i < N; i += 1) {
+        expect(
+          Math.abs((before.tops[i] ?? 0) - (after.tops[i] ?? 0) - grow),
+          `카드 ${i}는 ${grow}만큼 올라간다`,
+        ).toBeLessThan(1);
+        expect(
+          Math.abs((after.cards[i] ?? 0) - (before.cards[i] ?? 0)),
+          `카드 ${i} 높이`,
+        ).toBeLessThan(1);
+      }
+    });
   });
 }
+
+test.describe("card heights when the owner hides and unhides on the diary page", () => {
+  test("hiding_and_unhiding_the_preview_comment_keep_the_card_height", async ({
+    page,
+  }) => {
+    // "미리보기가 바뀜(… 숨기기, 다시 보이기)": 숨기기·다시 보이기는 답 주인(다이어리)에게만 있다
+    const o = await openList(page, "diary", {
+      answers: answers(2),
+      comments: [{ on: 0, by: "하늘", body: C_OLD, at: commentAt("diary", 0) }],
+    });
+    const q = o.questions[0] ?? "";
+    await expect(card(page, q)).toContainText(C_OLD);
+    const heightOf = () =>
+      card(page, q).evaluate((el) => el.getBoundingClientRect().height);
+    const h0 = await heightOf();
+    await openCard(page, q);
+    await pageItems(page)
+      .filter({ hasText: C_OLD })
+      .getByRole("button", { name: /숨기기/ })
+      .click();
+    await expect(pageItems(page).filter({ hasText: C_OLD })).toHaveCount(0);
+    await pageBack(page).click();
+    await expect(card(page, q)).toContainText(OPEN_WORD);
+    await frames(page);
+    expect(Math.abs((await heightOf()) - h0), "숨긴 뒤").toBeLessThan(1);
+    await openCard(page, q);
+    await onePage(page).getByRole("button", { name: "숨긴 한마디 보기", exact: true }).click();
+    await onePage(page).getByRole("button", { name: /다시 보이기/ }).first().click();
+    await expect(pageItems(page).filter({ hasText: C_OLD }).first()).toBeVisible();
+    await pageBack(page).click();
+    await expect(card(page, q)).toContainText(C_OLD);
+    await frames(page);
+    expect(Math.abs((await heightOf()) - h0), "다시 보인 뒤").toBeLessThan(1);
+  });
+});

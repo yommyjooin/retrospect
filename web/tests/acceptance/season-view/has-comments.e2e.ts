@@ -2,7 +2,7 @@
 // 명세: docs/design/flows/11-azit-diary.md "시즌 안 화면 공통" "이 절의 ❓ (#590)" Q11-590a 표
 // (받음 × 미리보기할 한마디 있음 → 설명 "한마디 있음" 하나, 그 밖 상태(한마디 0, 모두 숨김, 불러오는 중, 실패, 부르지 않음, 읽을 수 없게 된 답) → aria-describedby 없음,
 // 미리보기가 생김·없어짐 → 붙이고 뗌, 알리지 않음(띠·질문 단추에 aria-live·role="status" 없음), 띠는 그대로 aria-hidden, 카드 aria-label 그대로).
-// 구현 전(2026-12-20): 이 파일의 "있음" 쪽 시험은 지금 실패한다. 구현은 frontend-dev가 PR #559 머지 뒤에 한다(README "Q11-590a").
+// 구현됨(3969b8b, 2026-12-20). 처음 쓸 때는 "있음" 쪽이 기능이 없어 실패했다(README "Q11-590a").
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { type CommentSeed, type Opened, type Reply, type ScreenId } from "./fake";
 import {

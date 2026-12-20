@@ -11,6 +11,7 @@
 import { createRequire } from "node:module";
 import { expect, test, type Page } from "@playwright/test";
 import { findSmallText, findSmallTouchTargets } from "../../e2e/principles";
+import { RATE_LIMITED_HINT } from "../hanmadi/helpers";
 import { GET_COMMENTS, ME, POST_COMMENT, type ScreenId } from "./fake";
 import {
   C_MINE,
@@ -294,6 +295,25 @@ for (const screen of SCREENS) {
         onePage(page).getByRole("alert").filter({ hasText: /\S/ }).first(),
       ).toBeVisible();
       await expectPrinciples(page, "한마디 쓰기 실패 한 장");
+    });
+
+    test("a_page_with_the_wait_line_after_too_many_requests_meets_touch_text_and_axe_rules", async ({
+      page,
+    }) => {
+      // #614 완료 기준: 429 기다림 줄("잠시 뒤에 다시 써 주세요.", role=status)도 어두운 바탕 위에서 대비 AA
+      const o = await openList(page, screen, { answers: answers(2) });
+      o.comments.on(POST_COMMENT, () => ({
+        status: 429,
+        body: { error: "too_many_requests" },
+        headers: { "retry-after": "37" },
+      }));
+      await openCard(page, o.questions[0] ?? "");
+      await pageInput(page, o).fill("너무 빨리 쓴 한마디");
+      await pageSend(page).click();
+      await expect(
+        onePage(page).getByRole("status").filter({ hasText: RATE_LIMITED_HINT }).first(),
+      ).toBeVisible();
+      await expectPrinciples(page, "한마디 요청 수 기다림 줄 한 장");
     });
   });
 }
