@@ -59,9 +59,11 @@
 		view = { kind: 'loading' };
 		savedList = null;
 		const res = await loadMyAzit();
-		if (mine !== token) return;
+		// 401은 이 화면을 떠난 뒤에 와도 세션 소식이다: 상태만 로그아웃으로 한다(#612). 화면 몫의 이동은 부르는 쪽이 정한다
 		if (res.kind === 'login') onunauthorized();
-		else if (res.kind === 'failed') view = { kind: 'failed' };
+		if (mine !== token) return;
+		if (res.kind === 'login') return;
+		if (res.kind === 'failed') view = { kind: 'failed' };
 		else view = { kind: 'ready', azit: res.azit };
 	}
 

@@ -15,7 +15,6 @@
 	import { page } from '$app/state';
 	import { auth, markLoggedOut } from '#lib/features/auth/index.js';
 	import { untrack } from 'svelte';
-	import { stayingHere } from '../session-here';
 	import { SessionGate } from '../session-gate.svelte';
 	import { CodeEntry, SeasonTab } from '#lib/features/season/index.js';
 	import { SKY } from '#lib/scene/index.js';

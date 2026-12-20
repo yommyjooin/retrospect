@@ -1149,7 +1149,18 @@
 		void pushState('', { ...page.state, confirm: 'private' });
 	}
 
+	/** 이 마당의 동작이 보낸 요청이 가는 중이다. 그 요청의 401이면 그 동작의 규칙이 먼저라 글쓰기를 닫지 않는다(계약 13) */
+	let actionInFlight = false;
 	async function send() {
+		actionInFlight = true;
+		try {
+			await sendInner();
+		} finally {
+			actionInFlight = false;
+		}
+	}
+
+	async function sendInner() {
 		const action = pending;
 		if (!action || !writer || !season) return;
 		busy = true;
@@ -1454,6 +1465,45 @@
 		kakaoFailed = false;
 		history.back();
 	}
+
+	/**
+	 * 로그아웃을 따라 같은 주소에서 로그인 전 모습으로 바꾼다(#607, 계약 13): "(나)"·←·관리·내 답을 없애고 열린 시트·넘겨보기·한 장·연출을 닫는다. 토스트 없음.
+	 * 다른 탭의 로그아웃·계정 삭제 알림이면(#605, 계약 14) 열린 글쓰기도 닫는다: 쓰던 글은 알림이 이미 지웠고 닫으면 입력이 없어 다시 저장되지 않는다.
+	 * 마당 동작이 보낸 요청의 401이면 그 동작의 규칙이 먼저다(글쓰기는 그대로, 로그인 시트): 데이터만 바꾸고 기록은 건드리지 않는다
+	 */
+	function showLoggedOutLook(fromOtherTab: boolean) {
+		viewer = null;
+		myAnswers = [];
+		readable = [];
+		owner = null;
+		answersState = 'ready';
+		center = null;
+		firstReveal = false;
+		if (actionInFlight && !fromOtherTab) return;
+		tourOn = false;
+		pending = null;
+		sessionOwner = undefined;
+		replaceNext = null;
+		editBase = null;
+		writer = null;
+		backToYard();
+	}
+
+	let seenTabLogouts = auth.tabLogouts;
+	let wasLoggedIn = false;
+	$effect(() => {
+		const status = auth.status;
+		const tabLogouts = auth.tabLogouts;
+		untrack(() => {
+			const fromOtherTab = tabLogouts !== seenTabLogouts;
+			seenTabLogouts = tabLogouts;
+			if (status === 'in') wasLoggedIn = true;
+			else if (status === 'out' && (wasLoggedIn || fromOtherTab)) {
+				wasLoggedIn = false;
+				showLoggedOutLook(fromOtherTab);
+			}
+		});
+	});
 
 	// 글쓰기와 로그인 시트가 한꺼번에 열리면(로그인 시트를 연 채 새로고침) 글쓰기가 먼저 뒤 화면을 inert로 둬서 로그인 시트가 눌리지 않는다.
 	// 글쓰기가 뜬 다음 틱에 로그인 시트를 그린다
