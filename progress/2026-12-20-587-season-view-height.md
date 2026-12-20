@@ -21,3 +21,13 @@
 - 1차 사유(M6·M8·M9, 403/404 띠, 돌아온 자리, 429 axe, "구현 전" 문장)는 모두 풀림. 대상 세 파일 × 세 프로젝트 225/225, height repeat-each=3 243/243, lint·check 0.
 - 사유: 새 뮤턴트 M12(`.pv`의 `overflow: hidden`만 지움)가 살아남음. 긴 미리보기 시험이 계산된 `text-overflow`만 보고 실제로 잘리는지는 보지 않음 → test-designer가 overflow가 잘리는지 단언을 더함.
 - M10(사라질 때 맨 위에서도 보정)은 동등 뮤턴트. 권고: 돌아온 자리 시험의 측정 전 `waitForTimeout(300)`을 안정 poll로.
+
+## QA 3차 (12-20, qa-reviewer, HEAD 924a2d1): 통과
+- 2차 사유(M12)가 풀림. 긴 미리보기 시험이 미리보기 블록의 `overflow-x`(hidden·clip)와 보이는 글 끝 ≤ 꺾쇠·카드 끝을 본다. 앱 코드는 바뀌지 않음.
+- 뮤턴트 M12·M6, 새 M13(`.pv` `flex: none`), 새 M14(`.pv` `margin-right: -48px`)가 모두 잡힘(각 12/12 실패).
+- height.e2e.ts 세 프로젝트 repeat-each=3 243/243 통과. eslint 0, svelte-check 0.
+- 돌아온 자리 시험의 측정 전 기다림을 스크롤 안정 poll로 바꿈(2차 권고).
+
+## 다음 시작점
+- PR(초안 → ready → CI). ci.yml을 고쳐 머지는 대표.
+- 후속: #615(예외 뒤 불러오는 중에 남음), #619(360 다이어리 공개일 줄 한 줄 단언·띠 높이).
