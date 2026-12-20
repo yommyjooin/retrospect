@@ -300,14 +300,15 @@ test.describe("diary actions menu with the one page", () => {
 });
 
 test.describe("diary season head tag", () => {
-  for (const [id, season, tag] of [
-    ["closed", { closed: true }, "닫힘"],
-    ["deleted", { deleted: true }, "지운 시즌"],
+  // flows 11 "두 화면이 다른 곳" 머리 띠(다이어리): 공개일 줄은 왼쪽부터 공개일 → 꼬리표 "닫힘"/"지운 시즌" → (오른쪽 끝) "마당 보기".
+  // "마당 보기" 줄: 지운 시즌에는 없다(invite_code null). 닫힌 시즌에는 꼬리표 "닫힘"과 함께 있다(12-17 대표 #544, #559 뒤)
+  for (const [id, season, tag, after] of [
+    ["closed", { closed: true }, "닫힘", ["마당 보기"]],
+    ["deleted", { deleted: true }, "지운 시즌", []],
   ] as const) {
-    test(`the_${id}_tag_sits_at_the_end_of_the_reveal_day_line`, async ({
+    test(`the_${id}_tag_follows_the_reveal_day_on_one_line_${after.length ? "before_the_yard_link" : "at_the_line_end"}`, async ({
       page,
     }) => {
-      // flows 11 "두 화면이 다른 곳" 머리 띠(다이어리): 꼬리표 "닫힘"/"지운 시즌"은 공개일 줄 끝
       const o = await openList(page, S, {
         answers: answers(2),
         diarySeason: season,
@@ -333,22 +334,27 @@ test.describe("diary season head tag", () => {
           }
           const dayLine = rects.find((x) => x.text.includes(day));
           const chip = rects.find((x) => x.text === tag);
-          if (!dayLine || !chip) return { dayLine, chip, sameRow: false, after: false, last: [] as string[] };
-          const cy = (chip.t + chip.b) / 2;
-          const sameRow = cy > dayLine.t && cy < dayLine.b;
-          const after = chip.l >= dayLine.r - 1;
-          const last = rects
-            .filter((x) => x !== chip && x.l >= chip.r - 1 && (x.t + x.b) / 2 > dayLine.t && (x.t + x.b) / 2 < dayLine.b)
+          if (!dayLine || !chip) return { found: false, sameRow: false, afterDay: false, rightOfChip: [] as string[] };
+          const onRow = (x: { t: number; b: number }) => {
+            const cy = (x.t + x.b) / 2;
+            return cy > dayLine.t && cy < dayLine.b;
+          };
+          const rightOfChip = rects
+            .filter((x) => x !== chip && x.l >= chip.r - 1 && onRow(x))
+            .sort((a, b) => a.l - b.l)
             .map((x) => x.text);
-          return { dayLine, chip, sameRow, after, last };
+          return { found: true, sameRow: onRow(chip), afterDay: chip.l >= dayLine.r - 1, rightOfChip };
         },
         { tag, day: "11월 30일", above: firstTop },
       );
-      expect(r.dayLine, "머리에 공개일 줄").toBeTruthy();
-      expect(r.chip, `머리에 꼬리표 ${tag}`).toBeTruthy();
+      expect(r.found, `머리에 공개일 줄과 꼬리표 ${tag}`).toBe(true);
       expect(r.sameRow, "꼬리표는 공개일 줄과 같은 줄").toBe(true);
-      expect(r.after, "꼬리표는 공개일 글 뒤").toBe(true);
-      expect(r.last, "꼬리표 오른쪽에 같은 줄 글이 없다(줄 끝)").toEqual([]);
+      expect(r.afterDay, "꼬리표는 공개일 글 뒤").toBe(true);
+      expect(r.rightOfChip, "꼬리표 오른쪽 같은 줄에는 (닫힘이면) 마당 보기 하나뿐").toEqual([...after]);
+      await expect(
+        page.getByRole("link", { name: /마당 보기$/ }),
+        after.length ? "닫힌 시즌에는 마당 보기가 있다" : "지운 시즌에는 마당 보기가 없다",
+      ).toHaveCount(after.length);
     });
   }
 });
