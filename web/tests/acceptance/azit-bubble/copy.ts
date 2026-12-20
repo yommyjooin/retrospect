@@ -1,5 +1,6 @@
 // 아지트 말풍선(#552) 인수 테스트의 정한 문구와 글 규칙. 문구는 docs/content/azit-bubble-copy.md(16ccb8c) 그대로이고 이 파일에만 둔다.
 // 글 규칙(정리·코드 포인트 셈)은 contracts/azits.md "말풍선 글 규칙"(clean_nickname)을 테스트 쪽에서 다시 쓴 것이다. 구현 코드를 보지 않았다.
+// 9·10절(#593 멈춤 배지·남의 방 말풍선 단추)은 2026-12-20 문서 그대로.
 // 문구가 바뀌면 PM이 이 파일을 같은 작업에서 고친다.
 
 export const COPY = {
@@ -29,8 +30,17 @@ export const COPY = {
 	/** 5절 연필 배지가 붙은 말풍선 단추 이름 "말풍선 고치기. 지금 {첫 말풍선 글}" */
 	editButtonPrefix: '말풍선 고치기',
 	/** 8절 계정 삭제 "지워지는 것" 줄 */
-	deleteRow: '아지트 말풍선'
+	deleteRow: '아지트 말풍선',
+	/** 9절 멈춤 배지 이름(⏸, 돌 때) #593 */
+	pauseBadge: '말풍선 멈추기',
+	/** 9절 멈춤 배지 이름(▶, 배지 멈춤일 때) #593 */
+	resumeBadge: '말풍선 이어 보기',
+	/** 10절 남의 방 말풍선 단추 설명(aria-description) #593 */
+	visitDescription: '누르면 다음 말풍선이 보여요'
 } as const;
+
+/** 10절 남의 방 말풍선 단추 이름(목록 여럿) #593 */
+export const visitBubbleName = (nickname: string, shown: string) => `${nickname}의 말풍선. 지금 ${shown}`;
 
 /** 칸 순서 말(2절·3절: 첫째·둘째·셋째) */
 export const ORD = ['첫째', '둘째', '셋째'] as const;

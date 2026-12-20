@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { received, upcoming } from '../azit-tab/fake-api';
 import { COPY } from './copy';
+import { BUBBLE_EDITION_KEY, useNormalBubbleEdition } from './hidden-edition';
 import {
 	Ticker,
 	editButton,
@@ -27,6 +28,11 @@ import {
 
 test.use({ timezoneId: 'Asia/Seoul', locale: 'ko-KR' });
 
+// 보통 판(#592): 상수 AZIT_BUBBLE_ENABLED와 상관없이, 앱보다 먼저 기기 키 dev:azit-bubble='on'을 적는다(hidden-edition.ts)
+test.beforeEach(async ({ context }) => {
+	await useNormalBubbleEdition(context);
+});
+
 const XMAS = '2026-12-25T19:00:00+09:00';
 const B1 = '오늘은 뜨개 하는 날';
 const B2 = '귤 까먹는 중';
@@ -37,6 +43,12 @@ const GUIDES = [COPY.keepsakeGuide, COPY.writeGuide];
 const ALL = [...THREE, ...GUIDES];
 
 test.describe('my azit bubbles', () => {
+	test('normal_edition_key_is_on_the_device_before_the_app_runs', async ({ page }) => {
+		await openMine(page, { bubbles: [B1], keepsakes: [received(2025)] });
+		expect(await page.evaluate((k) => localStorage.getItem(k), BUBBLE_EDITION_KEY)).toBe('on');
+		await expect(editButton(page)).toHaveCount(1);
+	});
+
 	test('my_room_with_one_bubble_shows_it_above_my_icon_inside_the_room', async ({ page }) => {
 		await openMine(page, { bubbles: [B1], keepsakes: [received(2025)] });
 		await expectShown(page, ALL, B1);
