@@ -10,3 +10,9 @@
 - **남은 일**: 후속 #615. 전체 e2e는 CI에서 돈다.
 - **막힌 것**: 없음.
 - **다음 시작점**: `web/src/lib/features/answer/AnswerListCard.svelte`, `web/tests/acceptance/season-view/has-comments.e2e.ts`. qa-reviewer 검수.
+
+## QA 1차 (12-20, qa-reviewer, HEAD b1af376): 반려
+- 앱 코드(Q11-590a 설명, #614 오류 글색)는 명세와 맞음. lint·check·vitest 1108·e2e 729/6 skip 통과.
+- 사유: 높이 규칙 표 중 긴 미리보기·미리보기 바뀜·실패 줄 사라짐(내려 본 채)에 시험이 없어 뮤턴트 셋(M6 긴 미리보기 줄 넘김, M8 내 한마디 미리보기 띠 60px, M9 실패 줄 사라질 때 자리 안 맞춤)이 살아남음 → test-designer가 height.e2e에 더함. 403/404 띠 높이, 한 장에서 미리보기 바뀐 뒤 돌아온 자리도.
+- 함께: season-view README·has-comments 머리의 "구현 전" 문장 정리, 429 기다림 줄 axe 시험(#614 완료 기준).
+- 권고: AnswerFlip의 surface-theme은 넘겨보기에 원래 문제가 없었고 일관성으로 맞춘 것이다(마당 html이 이미 surface-theme).
