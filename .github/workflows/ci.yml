@@ -477,8 +477,8 @@ jobs:
           for f in mine visit season-band wide room-height; do
             grep -q "acceptance/azit-layout/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
-          # 아지트 주인 말풍선(#552)
-          for f in delete-line hidden mine principles save sheet visit; do
+          # 아지트 주인 말풍선(#552), 말풍선 멈춤(#593)
+          for f in delete-line hidden mine pause principles save sheet visit; do
             grep -q "acceptance/azit-bubble/$f.e2e.ts" "$RUNNER_TEMP/pw-list.txt"
           done
           # 컴퓨터 공개일 달력·시각 목록(#461)
@@ -580,6 +580,7 @@ jobs:
           tests/acceptance/face-change/nickname-same.e2e.ts
           tests/acceptance/azit-bubble/sheet.e2e.ts
           tests/acceptance/azit-bubble/save.e2e.ts
+          tests/acceptance/azit-bubble/pause.e2e.ts
           tests/acceptance/season-view/one-page.e2e.ts
       - uses: actions/upload-artifact@v5
         if: ${{ !cancelled() }}
