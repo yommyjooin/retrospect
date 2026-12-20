@@ -124,7 +124,7 @@
 
 ### 지금 실패하는 시험 (구현 버그)
 
-- `one-page-hanmadi.e2e.ts` `a_page_with_a_write_error_line_meets_touch_text_and_axe_rules`(두 화면): 입력 줄 위 오류 줄 "쓰지 못했어요. 다시 해 주세요."가 axe `color-contrast` 위반이다(글자 `#a81b2e`, 바탕 `#16224a`, 2.1:1, 기준 4.5:1). 오류 줄이 종이가 아니라 한 장 화면의 어두운 바탕 위에 있다. `web-client-rules.md` 1-3 "대비 AA".
+- `one-page-hanmadi.e2e.ts` `a_page_with_a_write_error_line_meets_touch_text_and_axe_rules`(두 화면): 입력 줄 위 오류 줄 "쓰지 못했어요. 다시 해 주세요."가 axe `color-contrast` 위반이다(글자 `#a81b2e`, 바탕 `#16224a`, 2.1:1, 기준 4.5:1). 오류 줄이 종이가 아니라 한 장 화면의 어두운 바탕 위에 있다. `web-client-rules.md` 1-3 "대비 AA". 후속 #614.
 
 ### 테스트 자체 검증 (2026-12-20, 폐기용 사본에 틀린 구현)
 
