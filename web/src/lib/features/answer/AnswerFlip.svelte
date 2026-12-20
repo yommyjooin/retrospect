@@ -195,7 +195,7 @@
 	>
 {/snippet}
 
-<div class="flip" role="dialog" aria-modal="true" aria-label={title} bind:this={root}>
+<div class="flip surface-theme" role="dialog" aria-modal="true" aria-label={title} bind:this={root}>
 	<header class="fhd">
 		<button type="button" class="back" aria-label={messages.flipBack} bind:this={back} onclick={onclose}>
 			<svg viewBox="0 0 9 9" width="22" height="22" aria-hidden="true" shape-rendering="crispEdges">
