@@ -11,6 +11,7 @@ import {
   logoutRow,
   pathname,
   phoneLogin,
+  serveEmptyDiary,
   settle,
   tab,
   trackApi,
@@ -55,6 +56,98 @@ test("late_401_of_a_request_sent_before_logout_and_login_again_keeps_the_new_ses
   expect(pathname(page)).toBe("/seasons");
   await expect(phoneLogin(page)).toHaveCount(0);
   // 상태가 로그인 그대로: 더보기에 닉네임과 로그아웃 줄
+  await tab(page, "더보기").click();
+  await expect.poll(() => pathname(page)).toBe("/more");
+  await expect(logoutRow(page)).toBeVisible();
+  await expect(
+    page.getByText(OWNER_NICKNAME, { exact: true }).first(),
+  ).toBeVisible();
+  await settle(page, tracker);
+  expect(pathname(page)).toBe("/more");
+});
+
+test("late_401_of_a_diary_request_sent_before_leaving_logout_and_login_again_keeps_the_new_session", async ({
+  page,
+}) => {
+  await installSharedApi(page.context(), {
+    loggedIn: true,
+    nickname: OWNER_NICKNAME,
+    isNewUser: false,
+    seasons: [{}],
+  }).then(serveEmptyDiary);
+  const tracker = trackApi(page);
+  const delayed = await delayRequests(
+    page,
+    (m, p) => m === "GET" && p === "/me/diary",
+  );
+  await page.goto("/diary");
+  await delayed.arrived;
+  delayed.stop();
+  // 다이어리를 떠나 더보기에서 로그아웃 → 웹 첫 주소 → 같은 계정으로 다시 로그인 → 시즌 탭(새 세션)
+  await tab(page, "더보기").click();
+  await expect(logoutRow(page)).toBeVisible();
+  await logoutFromMore(page);
+  await expect(phoneLogin(page)).toBeVisible();
+  await loginByPhone(page);
+  // 옛 세션이 보낸 다이어리 요청의 늦은 401
+  const late = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/me/diary" && r.status() === 401,
+  );
+  await delayed.answerAll(401);
+  await late;
+  await settle(page, tracker);
+  expect(pathname(page)).toBe("/seasons");
+  await expect(phoneLogin(page)).toHaveCount(0);
+  await tab(page, "더보기").click();
+  await expect.poll(() => pathname(page)).toBe("/more");
+  await expect(logoutRow(page)).toBeVisible();
+  await expect(
+    page.getByText(OWNER_NICKNAME, { exact: true }).first(),
+  ).toBeVisible();
+  await settle(page, tracker);
+  expect(pathname(page)).toBe("/more");
+});
+
+test("late_401_of_a_diary_season_request_sent_before_leaving_logout_and_login_again_keeps_the_new_session", async ({
+  page,
+}) => {
+  const api = await installSharedApi(page.context(), {
+    loggedIn: true,
+    nickname: OWNER_NICKNAME,
+    isNewUser: false,
+    seasons: [{}],
+  });
+  serveEmptyDiary(api);
+  const tracker = trackApi(page);
+  const delayed = await delayRequests(page);
+  await page.goto(`/diary/${api.season.id}`);
+  await delayed.arrived;
+  delayed.stop();
+  const heldPaths = delayed.paths();
+  // 같은 문서 안에서(앱 안 링크) 더보기로 떠난다 → 로그아웃 → 웹 첫 주소 → 같은 계정으로 다시 로그인 → 시즌 탭(새 세션)
+  await page.evaluate(() => {
+    const el = document.createElement("a");
+    el.href = "/more";
+    el.id = "go-612-diary";
+    el.textContent = "go-612-diary";
+    (document.querySelector("main") ?? document.body).appendChild(el);
+    // 불러오는 중 화면이 링크를 덮어 누를 수 없어 DOM click으로 누른다(앱 라우터가 같은 문서 안에서 옮긴다)
+    el.click();
+  });
+  await expect.poll(() => pathname(page)).toBe("/more");
+  await expect(logoutRow(page)).toBeVisible();
+  await logoutFromMore(page);
+  await expect(phoneLogin(page)).toBeVisible();
+  await loginByPhone(page);
+  // 옛 세션이 보낸 다이어리 시즌 안 요청의 늦은 401
+  const late = page.waitForResponse(
+    (r) => heldPaths.includes(new URL(r.url()).pathname) && r.status() === 401,
+  );
+  await delayed.answerAll(401);
+  await late;
+  await settle(page, tracker);
+  expect(pathname(page)).toBe("/seasons");
+  await expect(phoneLogin(page)).toHaveCount(0);
   await tab(page, "더보기").click();
   await expect.poll(() => pathname(page)).toBe("/more");
   await expect(logoutRow(page)).toBeVisible();
