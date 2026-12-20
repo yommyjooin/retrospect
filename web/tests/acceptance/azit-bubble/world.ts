@@ -244,8 +244,17 @@ export async function expectStays(page: Page, cands: readonly string[], expected
  * 첫 글이 보인 직후에 부른다. 화면이 4초 타이머를 건 때와 멈춘 때의 차이는 0.4초보다 작다고 본다.
  */
 export async function freezeClock(page: Page): Promise<void> {
-	const now = await page.evaluate(() => Date.now());
-	await page.clock.pauseAt(now + 10);
+	// 페이지 시각을 읽은 뒤 pauseAt까지 10ms가 넘게 지나면(느린 CI WebKit) "Cannot fast-forward to the past"가 난다.
+	// 여유를 늘리지 않고(첫 Ticker step의 0.4초 여유를 지킨다) 시각을 다시 읽어 다시 시도한다
+	for (let attempt = 1; ; attempt += 1) {
+		const now = await page.evaluate(() => Date.now());
+		try {
+			await page.clock.pauseAt(now + 10);
+			return;
+		} catch (e) {
+			if (attempt >= 8 || !/to the past/i.test(String(e))) throw e;
+		}
+	}
 }
 
 /** 도는 시계: 처음 한 번은 4초 + 0.4초(바뀜 0.3초 여유), 그다음은 4초씩 */
